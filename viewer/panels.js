@@ -1740,7 +1740,8 @@ function setupPanels(A) {
           });
         },
         children: [ { name: 'Task name + start→finish beside the picked element' }, { name: 'Trade + float, critical-path marker' }, { name: 'One extra line on hover' }, { name: 'No schedule yet? Tap to generate one on the fly' } ] },
-      { id: 'section',    name: 'Section Cut',     key: 'x', pill: false, icon: I.scissors.svg, fn: function() { if (A.toggleSection) A.toggleSection(); }, isActive: function() { return !!A.sectionOn; },
+      { id: 'section',    name: 'Section Cut',     key: 'x', pill: false, platform: 'desktop', icon: I.scissors.svg,   // MOBILE_PERF WO-7: the section cut + scissors are office tools (owner 2026-11-28) and section_cut.js / grid_scissors.js are not loaded on a phone — the drawer / rail / Help list / Pill Icons skip a platform:'desktop' row (the same rule as 'tm' above)
+        fn: function() { if (A.toggleSection) A.toggleSection(); }, isActive: function() { return !!A.sectionOn; },
         children: [ { name: 'Y axis (vertical)' }, { name: 'X axis (lateral)' }, { name: 'Z axis (depth)' }, { name: 'Slider 0–100%' }, { name: 'Bookmarks' } ] },
       // PILL_DRAWER_REORGANIZATION.md §1 Visual FX — absorbed into the Palette (sunglass) panel.
       // Screenshot hold-chip DELETED (§DELETIONS — screenshot itself removed below).

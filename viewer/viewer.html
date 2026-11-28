@@ -57,6 +57,7 @@
 <link rel="preload" as="script" href="lp_apply_restore.js?v=65b1e513" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="lp_hud.js?v=f405b7bc" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_load_path.js?v=efdcee18" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="wing_2d.js?v=0035c93e" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_ledger_ticker.js?v=460ecc18" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_flythru_dims.js?v=44f0ff9d" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="../common/flythru_maths.js?v=c4ae8e9f" media="(min-device-width: 1024px)">
@@ -76,6 +77,22 @@
 <link rel="preload" as="script" href="rule_findings_film.js?v=a25e61cc" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="whatif.js?v=cc6ce268" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="whatif_panel.js?v=5f20011f" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_dims.js?v=1909aacc" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_config.js?v=0115fc75" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_views.js?v=b0183657" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_door_arcs.js?v=9e1d6600" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="section_cut.js?v=0cc9e579" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="elevation.js?v=372e9d76" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_contours.js?v=f9be77cd" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_dim_chains.js?v=1b38a638" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_state.js?v=9ac5f011" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_kinematics.js?v=f6c0129b" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_recompose.js?v=9f4518dd" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="doc_canvas.js?v=37a393cc" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_drag.js?v=564dbddc" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_scissors.js?v=81cac306" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_overlay.js?v=7c1ef5b1" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_assembler.js?v=81ecd707" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="schedule_gate.js?v=6394adef" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpm_schedule.js?v=7340283f" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="shim_bonds.js?v=e86f0e8c" media="(min-device-width: 1024px)">
@@ -963,7 +980,7 @@ var _DESK = [
   ['glass_fresnel.js?v=a4effd9c', 'sky_portal.js?v=cd992ad4'],
   ['cpe_room_title.js?v=da778eec', 'cpe_day_counter.js?v=bd3831b4', 'cpe_path_overview.js?v=9543115e', 'cpe_resource_panel.js?v=1dcf8a89', 'cpe_storey_reveal.js?v=bf540a26', 'cpe_freeze_perf.js?v=5ffc431e'],
   ['lp_chain.js?v=4429368b', 'lp_geom_pick.js?v=baacaec7', 'lp_build.js?v=f86606af', 'lp_backdrop_diag.js?v=9a3c45e4', 'lp_apply_restore.js?v=65b1e513', 'lp_hud.js?v=f405b7bc', 'cpe_load_path.js?v=efdcee18'],
-  ['cpe_ledger_ticker.js?v=460ecc18'],
+  ['wing_2d.js?v=0035c93e', 'cpe_ledger_ticker.js?v=460ecc18'],
   ['cpe_flythru_dims.js?v=44f0ff9d'],
   ['../common/flythru_maths.js?v=c4ae8e9f', 'cpe_flythru_cues.js?v=1eaa4486', 'cpe_flythru_datum.js?v=977b6253'],
   ['cpe_sun_compass.js?v=0d973d21', 'cpe_slab_beat.js?v=af6e3766', 'cpe_linear_beat.js?v=129acd5e', 'cpe_indoor_beats.js?v=63fc0038', 'cpe_flyout_beats.js?v=396d4633', 'cpe_film_boxes.js?v=7d820c74'],
@@ -971,6 +988,11 @@ var _DESK = [
   ['structural_sanity.js?v=9079d6ba', 'egress_sanity.js?v=f54270bd'],
   ['rule_report.js?v=a49a2d0f', 'rule_checklist.js?v=570dfcd5', 'rule_findings_film.js?v=a25e61cc'],
   ['whatif.js?v=cc6ce268', 'whatif_panel.js?v=5f20011f'],
+  ['grid_dims.js?v=1909aacc', 'grid_config.js?v=0115fc75', 'grid_views.js?v=b0183657', 'grid_door_arcs.js?v=9e1d6600', 'section_cut.js?v=0cc9e579', 'elevation.js?v=372e9d76', 'grid_contours.js?v=f9be77cd', 'grid_dim_chains.js?v=1b38a638'],
+  ['grid_state.js?v=9ac5f011'],
+  ['grid_kinematics.js?v=f6c0129b', 'grid_recompose.js?v=9f4518dd'],
+  ['doc_canvas.js?v=37a393cc'],
+  ['grid_drag.js?v=564dbddc', 'grid_scissors.js?v=81cac306', 'grid_overlay.js?v=7c1ef5b1', 'grid_assembler.js?v=81ecd707'],
   ['schedule_gate.js?v=6394adef'],
   ['cpm_schedule.js?v=7340283f', 'shim_bonds.js?v=e86f0e8c', 'gantt_model.js?v=504eb163', 'zone_index.js?v=83db7db4', 'support_sweep.js?v=630afe68', 'tm_core.js?v=88a832af', 'tm_render.js?v=9c2dc95f', 'tm_panel.js?v=5721defd', 'tm_sched_xray.js?v=b78cf9ad', 'tm_gantt_build.js?v=23c6193e', 'tm_gantt_edit.js?v=cad5ff12', 'tm_dash.js?v=76577267', 'tm_lifecycle_api.js?v=9e4db84b', 'time_machine.js?v=467e154e'],
   ['schedule_read_4d.js?v=f8359849'],
@@ -1022,7 +1044,7 @@ function _desk(i) {
 <script src="streaming.js?v=443c6f6b" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
 <script src="dlod.js?v=55a1c81e" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
 <script src="lod400_upgrade.js?v=6f9d8745" onerror="console.warn('§LOAD_FAIL lod400_upgrade.js')"></script>
-<script src="panels.js?v=a269546b" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
+<script src="panels.js?v=18a997af" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
 <script src="tools.js?v=4f449597" onerror="console.warn('§LOAD_FAIL tools.js')"></script>
 <script src="picking.js?v=5d4ad557" onerror="console.warn('§LOAD_FAIL picking.js')"></script>
 <script src="hover_name.js?v=9e09462a" onerror="console.warn('§LOAD_FAIL hover_name.js — hover-name disabled')"></script>
@@ -1037,7 +1059,6 @@ function _desk(i) {
 <script src="cpe_road_panels.js?v=05775a57" onerror="console.warn('§LOAD_FAIL cpe_road_panels.js — §ALTC_PANELS road cards disabled')"></script>
 <script>_desk(6)</script>
 <script src="civil_sections.js?v=d80972a8" onerror="console.warn('§LOAD_FAIL civil_sections.js — §LONG_SECTION/§CROSS_SECTION disabled')"></script>
-<script src="wing_2d.js?v=0035c93e" onerror="console.warn('§LOAD_FAIL wing_2d.js — 2D wand disabled')"></script>
 <script>_desk(7)</script>
 <script src="cpe_escape_route.js?v=13088569" onerror="console.warn('§LOAD_FAIL cpe_escape_route.js — escape route reveal disabled')"></script>
 <script>_desk(8)</script>
@@ -1125,14 +1146,7 @@ function _desk(i) {
 <script src="mep_coordination.js?v=2a92dace" onerror="console.warn('§LOAD_FAIL mep_coordination.js — MEP coordination disabled')"></script>
 <script src="real_placement_resolver.js?v=7a0e03ad" onerror="console.warn('§RPR LOAD_FAIL real_placement_resolver.js')"></script>
 <script src="routewalker.js?v=df164421" onerror="console.warn('§LOAD_FAIL routewalker.js — MEP generation disabled')"></script>
-<script src="grid_dims.js?v=1909aacc"></script>
-<script src="grid_config.js?v=0115fc75" onerror="console.warn('[GridConfig] grid_config.js skipped')"></script>
-<script src="grid_views.js?v=b0183657" onerror="console.warn('[GridViews] grid_views.js skipped')"></script>
-<script src="grid_door_arcs.js?v=9e1d6600" onerror="console.warn('[DoorArcs] grid_door_arcs.js skipped')"></script>
-<script src="section_cut.js?v=0cc9e579" onerror="console.warn('[SectionCut] section_cut.js skipped')"></script>
-<script src="elevation.js?v=372e9d76" onerror="console.warn('[Elevation] elevation.js skipped')"></script>
-<script src="grid_contours.js?v=f9be77cd" onerror="console.warn('[GridContours] grid_contours.js skipped')"></script>
-<script src="grid_dim_chains.js?v=1b38a638" onerror="console.warn('[DimChains] grid_dim_chains.js skipped')"></script>
+<script>_desk(15)</script>
 <!-- kernel_ops: loaded ONCE as ../erp/kernel_ops.js above (v13). The viewer-local copy (v8) used
      to be re-loaded here and CLOBBERED v13 — silently breaking blue_fold.js/whatif.js, which call
      v13-only discardBranch/acceptBranchUpTo. Do not re-add a second kernel_ops include.
@@ -1146,7 +1160,7 @@ function _desk(i) {
 <script src="bom_extract.js?v=db87433f" onerror="console.warn('[BOMExtract] bom_extract.js skipped')"></script>
 <script src="verb_expand.js?v=0533cf14" onerror="console.warn('[VerbExpand] verb_expand.js skipped')"></script>
 <script src="bom_walker.js?v=5237c605" onerror="console.warn('[BOMWalker] bom_walker.js skipped')"></script>
-<script src="grid_state.js?v=9ac5f011" onerror="console.warn('[GridState] grid_state.js skipped')"></script>
+<script>_desk(16)</script>
 <script src="bom_engine/bom_strategies.js?v=b50e5862" onerror="console.warn('[BomStrategies] bom_strategies.js skipped')"></script>
 <script src="bom_engine/bom_constraints.js?v=f5ac4ca7" onerror="console.warn('[BomConstraints] bom_constraints.js skipped')"></script>
 <script src="bom_engine/bom_diff.js?v=b55299bf" onerror="console.warn('[BomDiff] bom_diff.js skipped')"></script>
@@ -1154,15 +1168,11 @@ function _desk(i) {
 <script src="bom_engine/bom_tree.js?v=932654f1" onerror="console.warn('[BomTree] bom_tree.js skipped')"></script>
 <script src="bom_engine/bom_grid.js?v=d745b663" onerror="console.warn('[BomGrid] bom_grid.js skipped')"></script>
 <script src="bom_engine/bom_rules.js?v=f17ef80b" onerror="console.warn('[BomRules] bom_rules.js skipped')"></script>
-<script src="grid_kinematics.js?v=f6c0129b" onerror="console.warn('[GridKinematics] grid_kinematics.js skipped')"></script>
-<script src="grid_recompose.js?v=9f4518dd" onerror="console.warn('[GridRecompose] grid_recompose.js skipped')"></script>
+<script>_desk(17)</script>
 <script src="materialize.js?v=665fada9" onerror="console.warn('[Materialize] materialize.js skipped')"></script>
-<script src="doc_canvas.js?v=37a393cc" onerror="console.warn('[DocCanvas] doc_canvas.js skipped')"></script>
+<script>_desk(18)</script>
 <script src="cost_panel.js?v=f14af733" onerror="console.warn('[CostPanel] cost_panel.js skipped')"></script>
-<script src="grid_drag.js?v=564dbddc" onerror="console.warn('[GridDrag] grid_drag.js skipped')"></script>
-<script src="grid_scissors.js?v=81cac306" onerror="console.warn('[GridScissors] grid_scissors.js skipped')"></script>
-<script src="grid_overlay.js?v=7c1ef5b1" onerror="console.warn('[GridOverlay] grid_overlay.js skipped — file not found or error')"></script>
-<script src="grid_assembler.js?v=81ecd707" onerror="console.warn('[GridAssembler] grid_assembler.js skipped')"></script>
+<script>_desk(19)</script>
 <script src="print_sheet.js?v=73bc4a51" onerror="console.warn('[PrintSheet] print_sheet.js skipped')"></script>
 <script src="ghostglass.js?v=bd53c19b" onerror="console.warn('§LOAD_FAIL ghostglass.js')"></script>
 <script src="wizard_orientation.js?v=ca2dfd97" onerror="console.warn('§LOAD_FAIL wizard_orientation.js')"></script>
@@ -1181,7 +1191,7 @@ function _desk(i) {
   console.log('§CORE_EDGE set by=viewer.html nowMs=Y uuid=Y perfMs=Y');
 })();
 </script>
-<script>_desk(15)</script>
+<script>_desk(20)</script>
 <!-- §S50 cell-grain schedule (4D_GANTT_TM_REFACTOR.md §S50): location axis before the engine that
      gates on it. room_walker load here is idempotent with navigate_find's lazy loader (it checks
      window.RoomWalker first). If any of the three fail, cpm_schedule logs §CELL_GATE unavailable
@@ -1189,7 +1199,7 @@ function _desk(i) {
 <script src="lib/room_walker.js?v=ec1b5507" onerror="console.warn('§LOAD_FAIL lib/room_walker.js — compiled rooms unavailable, schedule falls back to graph engine')"></script>
 <script src="lib/level_deriver.js?v=6a7decce" onerror="console.warn('§LOAD_FAIL lib/level_deriver.js — level axis unavailable, schedule falls back to graph engine')"></script>
 <script src="location_axis.js?v=10de9201" onerror="console.warn('§LOAD_FAIL location_axis.js — cell gate unavailable, schedule falls back to graph engine')"></script>
-<script>_desk(16)</script>
+<script>_desk(21)</script>
 <!-- §CEILING_CLOSEUP (bim-compiler 4D_MODEL_INTEGRITY §Q.39): the shim-anchor bond table; ScheduleGate.applyGeometryReclass reads it (a ceiling is close-up work). -->
 <!-- §S53 (F3, 4D_GANTT_TM_REFACTOR.md): the Gantt bar MODEL, extracted out of time_machine.js.
      Must load BEFORE time_machine.js — its computeDays/buildGanttTasks wrappers call it. -->
@@ -1205,23 +1215,23 @@ function _desk(i) {
      lazy bundle) so a plain hover/pick can resolve it before Find has ever been opened. Order
      vs schedule_author.js does not matter — both are read via a lazy `global.X` lookup at CALL
      time, never at load time (see schedule_read_4d.js's own windowForGuid/readTasks). -->
-<script>_desk(17)</script>
+<script>_desk(22)</script>
 <!-- §S7-OPEN: the #info-4d RENDERER. Eager (not in APP.loadNavigate's lazy bundle) so a plain
      3D-canvas click via picking.js can render the construction window without the Find panel having
      been opened first. find_erp_push.js's _show4DWindow delegates to this same module — one renderer,
      two call sites, never a second copy. -->
 <script src="info_dxf2bim.js?v=df27caab" onerror="console.warn('§LOAD_FAIL info_dxf2bim.js')"></script>
 <script src="info_class_help.js?v=c1eb833f" onerror="console.warn('§LOAD_FAIL info_class_help.js')"></script>
-<script>_desk(18)</script>
+<script>_desk(23)</script>
 <script src="schedule_author.js?v=e99c5572" onerror="console.warn('§LOAD_FAIL schedule_author.js')"></script>
 <!-- §S7-INJECT (TM_4D5D_VARIANCE_LANE §S7-INJECT): "generate the programme once, on the fly" trigger
      + honest progress/persist reporting. Depends on ScheduleAuthor (loaded above) and, lazily at
      call time, window.tm4DTemplate (time_machine.js) / window._4dTemplate — never loads a second
      copy of the template (§S7-GRAIN/§S7-INJECT-WHERE). Order vs schedule_author_ui.js does not
      matter (lazy global lookups, never load-time). -->
-<script>_desk(19)</script>
+<script>_desk(24)</script>
 <script src="error_reporter.js?v=db166b3b" onerror="console.warn('§LOAD_FAIL error_reporter.js')"></script>
-<script>_desk(20)</script>
+<script>_desk(25)</script>
 <!-- HR_BIM_Asset spatial lenses (prompts/RESUME_HR_BIM_ASSET.md §RESUME NEXT#2). ADDITIVE peer module: the
      witnessed engine (hr_bim_asset/*) loads first → self.Hba* globals; hba_lens.js binds it to the scene via
      a MeshPort over A.guidMap and data-gates the two pill icons. Inert (skipped) if any file is absent. -->
@@ -1385,6 +1395,6 @@ window.addEventListener('beforeinstallprompt', function(e) {
 </script>
 <!-- §GI_LIVE (2026-09-23): Alt+S bounce still — desktop + WebGPU + three r186 only; elsewhere it logs §GI_STILL_OFF and Alt+S is unchanged -->
 <!-- the last run of the phone gate (no tag of the generator is left in this place: gi_still.js is a desk site; _desk(i) calls are hand-kept) -->
-<script>_desk(21)</script>
+<script>_desk(26)</script>
 </body>
 </html>
