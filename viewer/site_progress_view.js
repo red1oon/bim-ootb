@@ -45,7 +45,8 @@
       var db = await A._siteStore(), proj = (function () { var r = db.exec('SELECT c_project_id, note, value FROM c_project WHERE value = ?', [A.activeBuilding]); return r.length ? { id: r[0].values[0][0], note: r[0].values[0][1], value: r[0].values[0][2] } : null; })();
       if (!proj) return { proj: null };
       var SP = root.SiteProgress; if (!SP) throw new Error('erp/site_progress.js is not loaded');
-      var fold = SP.siteProgress(db, proj.id, A.requestResolver(db, proj));
+      var RL = await A.requestLedger();   // WO-36: the Requests are the ERP's own view (base + signed tip), not a copy in the viewer's store
+      var fold = RL.LC.withTipQuery(function () { return SP.siteProgress(db, proj.id, A.requestResolver(db, proj)); });
       return { proj: proj, fold: fold };
     }
 

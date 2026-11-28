@@ -46,9 +46,9 @@
     var tbl = rows(db, "SELECT ad_table_id FROM ad_table WHERE lower(tablename) = 'c_projectline'")[0], lineTable = tbl ? tbl.ad_table_id : null;
     var lines = rows(db, "SELECT pl.c_projectline_id AS id, pl.line, pl.m_product_id, pl.plannedqty, p.value AS pvalue FROM c_projectline pl LEFT JOIN m_product p ON p.m_product_id = pl.m_product_id " +
       "WHERE pl.c_project_id = ? AND pl.isactive = 'Y' ORDER BY pl.line, pl.c_projectline_id", [projectId]);
-    var reqs = rows(db, "SELECT * FROM r_request WHERE c_project_id = ? AND isactive = 'Y' ORDER BY r_request_id", [projectId]);
+    var reqs = rows(db, "SELECT * FROM r_request WHERE c_project_id = ? AND isactive = 'Y' ORDER BY ABS(r_request_id)", [projectId]);   // WO-36: a row made through the ledger has the pk -opId, so 'later' is the larger ABS
     var ups = {};   // request id -> [{ id, result, at }] in R_RequestUpdate_ID order
-    if (reqs.length) rows(db, 'SELECT r_requestupdate_id AS id, r_request_id AS rid, result, created FROM r_requestupdate WHERE r_request_id IN (' + reqs.map(function () { return '?'; }).join(',') + ') ORDER BY r_requestupdate_id',
+    if (reqs.length) rows(db, 'SELECT r_requestupdate_id AS id, r_request_id AS rid, result, created FROM r_requestupdate WHERE r_request_id IN (' + reqs.map(function () { return '?'; }).join(',') + ') ORDER BY ABS(r_requestupdate_id)',   // WO-36: -opId pks: the later Update has the larger ABS
       reqs.map(function (r) { return r.r_request_id; })).forEach(function (u) { (ups[u.rid] = ups[u.rid] || []).push(u); });
 
     function lineOf(r) {

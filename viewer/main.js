@@ -1481,8 +1481,8 @@ async function initViewer() {
       init: function() { window.setupRouteLine(APP); window.setupTaskMission(APP); }, ready: function() { return !!(APP.loadMission && APP.drawRoutePoints); } },
     // WO-25: the desktop processor (Find › ERP › "Prepare site mission"); desktop only (phoneGroup hq), never requested at boot
     // WO-28: the same row also carries the site-progress fold (erp/site_progress.js) and its view (the Find "Show site progress" toggle)
-    missionproc: { src: ['../erp/request_changed.js?v=99075e1a', '../erp/ad_site_task_overlay.js?v=178c8e39', '../erp/site_progress.js?v=c13a1cdc', 'mission_processor.js?v=14d67984', 'site_progress_view.js?v=cee6917e'],
-      init: function() { window.setupMissionProcessor(APP); window.setupSiteProgressView(APP); }, ready: function() { return !!(APP.prepareMission && window.RequestChanged && window.AdSiteTaskOverlay && window.SiteProgress && APP.siteProgressToggle); } },
+    missionproc: { src: ['../erp/op_upcaster.js?v=0', '../erp/erp_signer.js?v=0', '../erp/crud_core.js?v=0', '../erp/ledger_core.js?v=0', '../erp/ad_access.js?v=0', '../erp/idmp_session.js?v=0', 'request_ledger.js?v=0', '../erp/request_changed.js?v=99075e1a', '../erp/ad_site_task_overlay.js?v=178c8e39', '../erp/site_progress.js?v=c13a1cdc', 'mission_processor.js?v=14d67984', 'site_progress_view.js?v=cee6917e'],
+      init: function() { window.setupRequestLedger(APP); window.setupMissionProcessor(APP); window.setupSiteProgressView(APP); }, ready: function() { return !!(APP.prepareMission && APP.requestLedger && window.RequestChanged && window.AdSiteTaskOverlay && window.SiteProgress && APP.siteProgressToggle); } },
     // WO-26: the phone's "Missions" drawer row (viewer/panels.js) — the missions HQ sent, opened with the 'tasks' loader; never requested at boot
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],
       init: function() { window.setupMissionInbox(APP); }, ready: function() { return !!APP.listMissions; } }

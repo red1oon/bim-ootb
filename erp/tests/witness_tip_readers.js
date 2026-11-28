@@ -152,7 +152,7 @@ var BASE_OK = [
       ['a second tip reader returns', '/erp/idempiere.html', "  function _sysConfig(name, clientId) {", "  function _tipSql(sql) { return _sqlRows(sql); }\n  function _sysConfig(name, clientId) {", ['TR2']],
       ['process-parameter lookup reads the bundle', '/erp/idempiere.html', "var rows = _sqlRows('SELECT ' + key + ' AS k, ' + disp", "var rows = _baseRows('SELECT ' + key + ' AS k, ' + disp", ['TR1', 'TR2']],
       ['a fold base read through the tip (double count)', '/erp/idempiere.html', "var base = _baseRows('SELECT * FROM ad_userquery", "var base = _sqlRows('SELECT * FROM ad_userquery", ['TR2']],
-      ['no statement hint: every written table shadowed per read', '/erp/crud_overlay.js', "    if (!sql || !all.length) return all;\n    var words", "    if (true) return all;\n    var words", ['TR3']],
+      ['no statement hint: every written table shadowed per read', '/erp/ledger_core.js', "      if (!sql || !all.length) return all;\n      var words", "      if (true) return all;\n      var words", ['TR3']],   // WO-36: _tipTablesFor moved to erp/ledger_core.js (2 spaces deeper)
       ['nested read re-shadows what the outer holds', '/erp/crud_overlay.js', "                      if (held) want = want.filter(function (t) { return !held.have[t]; });\n", "", ['TR4']]
     ];
     MUTANTS.forEach(function (m) {

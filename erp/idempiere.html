@@ -698,6 +698,7 @@
 <script src="model_match.js?v=3c75280a"></script>
 <script src="model_order.js?v=a840a494"></script>
 <script src="model_invoice.js?v=7bca140e"></script>
+<script src="request_changed.js"></script>
 <script src="model_master.js?v=bd7e5a57"></script>
 <script src="model_rma.js?v=d8e96d21"></script>
 <script src="model_project.js?v=e3457624"></script>
@@ -858,6 +859,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <script src="erp_shard.js?v=393c765c"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
 <script src="crud_core.js?v=ee2d30be"></script>
+<script src="ledger_core.js"></script>
 <script src="crud_overlay.js?v=bf82036f"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
@@ -1549,7 +1551,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       description: 'SQLite twin ' + (document.documentElement.getAttribute('data-version') || ''), ad_role_id: App.roleId, logindate: ts.slice(0, 10) + ' 00:00:00', processed: 'N', created: ts, updated: ts } });
     c.applyOpGroup([op], function (cr) {
       _sessionRow = cr && cr.committed && cr.ids && cr.ids.length ? -Number(cr.ids[0]) : null;
-      console.log('§UDP8-SESSION open user=' + App.actor + ' role=' + App.roleId + ' client=' + App.clientId + ' websession=' + ws + ' committed=' + !!(cr && cr.committed) + ' row=' + _sessionRow);
+      var dl = c.deviceLogin ? c.deviceLogin() : null;   // WO-36 D: the ONE reader the viewer's site-mission code uses to find the signed-in user of this device must find THIS row
+      console.log('§UDP8-SESSION open user=' + App.actor + ' role=' + App.roleId + ' client=' + App.clientId + ' websession=' + ws + ' committed=' + !!(cr && cr.committed) + ' row=' + _sessionRow + ' device_login=' + (dl ? 'user=' + dl.actor + ' role=' + dl.roleId + ' session=' + dl.session : 'none'));
     });
   }
   function _sessionClose() {

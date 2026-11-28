@@ -36,6 +36,9 @@
 // STATUS MOVE (only for prepared Requests, only after the file validates through TaskMission.validate with refused=0): R_Status_ID -> the status after New (Next_Status_ID, else the next SeqNo of the
 //      category), in ONE SAVEPOINT, each through RequestChanged.requestChanged (erp/request_changed.js): the History row (R_RequestAction, the previous status) as legacy writes it on a status change.
 //      A file that does not validate moves NOTHING.
+// WO-36 - REQUESTS HAVE ONE HOME: every r_request / r_requestaction / r_requestupdate / r_standardresponse / r_resolution / r_requesttype / r_status read below is the ERP's own view (base + signed tip, viewer/request_ledger.js tr()),
+//        and every Request write is ONE signed op group through the ERP's ledger funnel (erp/ledger_core.js), recorded under the ERP user signed in on this device; no login = refused, nothing written.
+//        The Project-Order tables (c_project, c_projectline, m_product ...) are still read from the viewer's store (the existing overlay).
 // THE STORE: the Kernel ERP database is the page's shared Project-Order store (ProjOrderState.shared — the same instance the › ERP push writes), persisted to OPFS after the move.
 (function (root) {
   'use strict';
@@ -56,12 +59,20 @@
       return PS.shared(SQL, function () { return A.cachedFetch('../erp/ad_seed.db'); }, 'mission_processor').then(function (st) { return st.db; });
     }
 
+    // WO-36: the ledger (request_ledger.js): tr() reads a Request table as the ERP shows it (base + signed tip); only valid after `await ledger()`
+    var _RL = null;
+    async function ledger() { if (!_RL) { if (!A.requestLedger) await A.lazy('missionproc'); _RL = await A.requestLedger(); } return _RL; }
+    function tr(sql, p) { return _RL.rows(sql, p || []); }
+    // one Request change as signed ops (the rules of erp/request_changed.js) - {ok, ops} | {ok:false, error}
+    function opsFor(id, changes, o) { var d = _RL.ops(id, changes, o); return d; }
+
     // the Site Task rows: the ERP's boot overlay (erp/ad_site_task_overlay.js, the ONE owner of the rows, outside the Team base hash) is ensured on this store; a no-op when the rows are there
     async function siteTask(db) {
+      await ledger();
       var O = window.AdSiteTaskOverlay; if (!O || !O.ensure) throw new Error('erp/ad_site_task_overlay.js is not loaded');
-      var r0 = O.ensure(db), how = r0.added ? 'ensured ' + r0.added + ' rows' : 'present', cat = rows(db, 'SELECT r_statuscategory_id AS id FROM r_statuscategory WHERE r_statuscategory_uu=?', [CAT_UU])[0];
+      var r0 = O.ensure(db), how = r0.added ? 'ensured ' + r0.added + ' rows' : 'present', cat = tr('SELECT r_statuscategory_id AS id FROM r_statuscategory WHERE r_statuscategory_uu=?', [CAT_UU])[0];
       if (!cat) throw new Error('no Site Task status category');
-      var sts = rows(db, "SELECT * FROM r_status WHERE r_statuscategory_id=? AND isactive='Y' ORDER BY seqno", [cat.id]);
+      var sts = tr("SELECT * FROM r_status WHERE r_statuscategory_id=? AND isactive='Y' ORDER BY seqno", [cat.id]);
       var nw = sts.filter(function (s) { return s.isdefault === 'Y' && s.isopen === 'Y'; })[0];   // MStatus.getDefault: the default status of the category, ORDER BY SeqNo
       if (!nw) throw new Error('the Site Task category has no default open status');
       // legacy keeps Next_Status_ID only with a timeout (MStatus.java:278): when it is cleared, the next SeqNo is the order of the category
@@ -161,22 +172,24 @@
       if (!A.db || !A.dbQuery) return fail('no model is open');
       if (!window.TaskMission || !window.TaskMission.validate) await A.lazy('tasks');   // the mission file's own validator (viewer/task_mission.js) — one owner
       if (!(A.walkStoreyLevels && A.walkStoreyLevels.length) && typeof A.cacheStoreyLevels === 'function') A.cacheStoreyLevels();
-      var db = await kernelDb(), ST = await siteTask(db);
+      var db = await kernelDb(); await ledger();
+      var G = await _RL.guard(); if (!G.ok) { log('§MISSION_PREPARE project=' + projectId + ' REFUSED ' + G.why); return { mission: null, prepared: [], skipped: skipped, counts: counts, error: G.why, refused_login: true }; }
+      var ST = await siteTask(db);
       var proj = rows(db, 'SELECT * FROM c_project WHERE c_project_id=?', [projectId])[0];
       if (!proj) return fail('no Project Order ' + projectId);
-      var reqs = rows(db, 'SELECT r.*, t.r_requesttype_uu AS type_uu, t.name AS type_name FROM r_request r JOIN r_requesttype t ON t.r_requesttype_id = r.r_requesttype_id ' +
+      var reqs = tr('SELECT r.*, t.r_requesttype_uu AS type_uu, t.name AS type_name FROM r_request r JOIN r_requesttype t ON t.r_requesttype_id = r.r_requesttype_id ' +
         "WHERE r.c_project_id = ? AND r.isactive = 'Y' AND t.r_statuscategory_id = ? AND r.r_status_id = ? ORDER BY (r.datestartplan IS NULL), r.datestartplan, r.documentno", [projectId, ST.cat, ST.nw.r_status_id]);
       var R = await roomsReady();   // loads the Find stack too (FindErpPush, RoomGraph), so it comes before the pushed-set read
       var pushed = pushedOf(proj.note);
       log('§MISSION_PREPARE_SCOPE project=' + projectId + ' value=' + proj.value + ' new_requests=' + reqs.length + ' pushed_set=' + pushed.n + ' rooms=' + (R.graph ? 'graph(' + Object.keys(R.graph.nodesByGuid).length + ' nodes)' : 'none') + (R.note ? ' (' + R.note + ')' : ''));
 
       // WO-31 lists: the Outcome list (same for every type) and the checklist of each Request (its Standard Response, else the pasted Result, else none)
-      var resolutions = rows(db, "SELECT r_resolution_uu AS uu, r_resolution_id AS id, name FROM r_resolution WHERE isactive = 'Y' AND ad_client_id IN (?, 0) ORDER BY name, r_resolution_id", [proj.ad_client_id])
+      var resolutions = tr("SELECT r_resolution_uu AS uu, r_resolution_id AS id, name FROM r_resolution WHERE isactive = 'Y' AND ad_client_id IN (?, 0) ORDER BY name, r_resolution_id", [proj.ad_client_id])
         .map(function (x) { return { id: x.uu || ('R' + x.id), name: x.name }; });
       function lines(text) { return String(text == null ? '' : text).split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l !== ''; }); }
       function checklistOf(r) {
         var out = { source: 'none', lines: [] };
-        if (r.r_standardresponse_id != null) { var sr = rows(db, 'SELECT responsetext FROM r_standardresponse WHERE r_standardresponse_id=?', [r.r_standardresponse_id])[0]; if (sr && lines(sr.responsetext).length) out = { source: 'response', lines: lines(sr.responsetext) }; }
+        if (r.r_standardresponse_id != null) { var sr = tr('SELECT responsetext FROM r_standardresponse WHERE r_standardresponse_id=?', [r.r_standardresponse_id])[0]; if (sr && lines(sr.responsetext).length) out = { source: 'response', lines: lines(sr.responsetext) }; }
         if (out.source === 'none' && r.r_status_id === ST.nw.r_status_id && lines(r.result).length) out = { source: 'result', lines: lines(r.result) };   // still New (the query above): legacy's pasted Standard Response
         log('§MISSION_CHECKLIST request=' + r.r_request_id + ' documentno=' + r.documentno + ' source=' + out.source + ' lines=' + out.lines.length);
         return out;
@@ -268,7 +281,7 @@
           project: String(proj.value || proj.c_project_id), model: { db: dbPath, version: vTag }, materials: materials };
         if (role) meta.role = role;
         var file = { v: 1, mission: meta, types: g.types, tasks: g.tasks };
-        var ids = g.prepared.slice(), uus = ids.map(function (id) { var q = rows(db, 'SELECT r_request_uu AS uu FROM r_request WHERE r_request_id=?', [id])[0]; return q && q.uu ? q.uu : ('R' + id); });
+        var ids = g.prepared.slice(), uus = ids.map(function (id) { var q = tr('SELECT r_request_uu AS uu FROM r_request WHERE r_request_id=?', [id])[0]; return q && q.uu ? q.uu : ('R' + id); });
         missions.push({ id: meta.id, role: role, role_id: g.role_id, mission: file, prepared: ids, requests: uus });
         log('§MISSION_GROUP mission=' + meta.id + ' role=' + (role || 'none') + ' role_id=' + (g.role_id == null ? 'none' : g.role_id) + ' requests=' + ids.length + ' tasks=' + g.tasks.length);
       });
@@ -292,24 +305,21 @@
       }
       if (!result.prepared.length) { line(' (nothing to prepare: no status moves)'); return result; }
 
-      // the status move: ONE savepoint, every prepared Request, the History row of each by the legacy rule
-      var RC = window.RequestChanged; if (!RC) return fail('erp/request_changed.js is not loaded');
-      var alloc = window.ProjFold && window.ProjFold._allocator ? window.ProjFold._allocator(db) : null, moved = [];
-      db.run('SAVEPOINT mission_prepare');
-      try {
-        for (var i = 0; i < result.prepared.length; i++) {
-          var m = RC.requestChanged(db, result.prepared[i], { r_status_id: ST.next.r_status_id }, { alloc: alloc });
-          if (!m.ok) throw new Error('request ' + result.prepared[i] + ': ' + m.error);
-          moved.push(m.action_id);
-        }
-        db.run('RELEASE mission_prepare');
-      } catch (e) {
-        try { db.run('ROLLBACK TO mission_prepare'); db.run('RELEASE mission_prepare'); } catch (e2) { /* nothing open */ }
-        result.prepared.forEach(function (id) { skipped.push({ request: id, why: 'not prepared — the status move failed: ' + e.message }); });
-        result.error = 'status move failed: ' + e.message; result.prepared = []; line(' status_move=ROLLED_BACK ' + JSON.stringify(e.message)); return result;
+      // the status move: ONE signed op group in the ERP's ledger, every prepared Request, the History row of each by the legacy rule (RequestChanged.requestOps)
+      var all = [], moved = [];
+      for (var i = 0; i < result.prepared.length; i++) {
+        var d = opsFor(result.prepared[i], { r_status_id: ST.next.r_status_id });
+        if (!d.ok) { result.prepared.forEach(function (id) { skipped.push({ request: id, why: 'not prepared - the status move failed: ' + d.error }); }); result.error = 'status move failed: ' + d.error; result.prepared = []; line(' status_move=REFUSED ' + JSON.stringify(d.error)); return result; }
+        all = all.concat(d.ops); d.ops.forEach(function (o) { if (o.op_type === 'CRUD_CREATE' && o.table === 'r_requestaction') moved.push(true); });
       }
-      var saved = false; try { saved = await window.ProjOrderState.persistShared(db, 'mission_processor'); } catch (e3) { saved = false; }
-      result.saved = saved; result.history = moved;
+      var cr = await _RL.commit(all);
+      if (!cr || !cr.committed) {
+        var why = (cr && cr.reason) || 'not committed';
+        result.prepared.forEach(function (id) { skipped.push({ request: id, why: 'not prepared - the status move failed: ' + why }); });
+        result.error = 'status move failed: ' + why; result.prepared = []; line(' status_move=NOT_COMMITTED ' + JSON.stringify(why)); return result;
+      }
+      var saved = true;   // the ledger append IS the save (IndexedDB, signed)
+      result.saved = saved; result.history = moved; result.gid = cr.gid;
       line(' status_move=' + ST.nw.name + '->' + ST.next.name + ' history_rows=' + moved.length + ' saved=' + saved);
       return result;
     };
@@ -349,27 +359,21 @@
     // (`requests`: their R_Request_UUs, taken from the mission file the phone opened). A Request in any other status (already On site, or further) is left alone — applying the same pickup twice changes nothing.
     A.applyMissionPickup = async function (rep) {
       var res = { mission: rep && rep.mission, moved: 0, already: 0, missing: 0, history: [] };
-      var db = await kernelDb(), ST = await siteTask(db), RC = window.RequestChanged;
-      if (!RC) throw new Error('erp/request_changed.js is not loaded');
+      var db = await kernelDb(); await ledger();
+      var G = await _RL.guard(); if (!G.ok) { res.refused = G.why; log('§MISSION_ONSITE mission=' + res.mission + ' REFUSED ' + G.why); return res; }
+      var ST = await siteTask(db);
       if (!ST.onsite) throw new Error('the Site Task category has no status after ' + ST.next.name);
       var uus = (rep && Array.isArray(rep.requests) ? rep.requests : []).map(String).filter(function (x, i, a) { return a.indexOf(x) === i; });
-      var alloc = window.ProjFold && window.ProjFold._allocator ? window.ProjFold._allocator(db) : null;
-      db.run('SAVEPOINT mission_pickup');
-      try {
-        uus.forEach(function (uu) {
-          var q = rows(db, 'SELECT r_request_id AS id, r_status_id AS st FROM r_request WHERE r_request_uu = ?', [uu])[0];
-          if (!q) { res.missing++; return; }
-          if (Number(q.st) !== Number(ST.next.r_status_id)) { res.already++; return; }   // R2 marker: the "still Prepared" guard
-          var m = RC.requestChanged(db, q.id, { r_status_id: ST.onsite.r_status_id }, { alloc: alloc });
-          if (!m.ok) throw new Error('request ' + q.id + ': ' + m.error);
-          res.moved++; res.history.push(m.action_id);
-        });
-        db.run('RELEASE mission_pickup');
-      } catch (e) {
-        try { db.run('ROLLBACK TO mission_pickup'); db.run('RELEASE mission_pickup'); } catch (e2) { /* nothing open */ }
-        throw e;
-      }
-      if (res.moved) { try { res.saved = await window.ProjOrderState.persistShared(db, 'mission_processor'); } catch (e3) { res.saved = false; } }
+      var all = [];
+      uus.forEach(function (uu) {
+        var q = tr('SELECT r_request_id AS id, r_status_id AS st FROM r_request WHERE r_request_uu = ?', [uu])[0];
+        if (!q) { res.missing++; return; }
+        if (Number(q.st) !== Number(ST.next.r_status_id)) { res.already++; return; }   // R2 marker: the "still Prepared" guard
+        var d = opsFor(q.id, { r_status_id: ST.onsite.r_status_id });
+        if (!d.ok) throw new Error('request ' + q.id + ': ' + d.error);
+        all = all.concat(d.ops); res.moved++; res.history.push(true);
+      });
+      if (all.length) { var cr = await _RL.commit(all); if (!cr || !cr.committed) throw new Error('the pickup was not committed: ' + ((cr && cr.reason) || '?')); res.saved = true; }
       log('§MISSION_ONSITE mission=' + res.mission + ' moved=' + res.moved + ' already=' + res.already + (res.missing ? ' missing=' + res.missing : '') + ' history_rows=' + res.history.length + ' by=' + (rep && rep.by || 'none') + (res.moved ? ' saved=' + res.saved : ''));
       return res;
     };
@@ -398,7 +402,7 @@
       return x.slice(0, 8) + '-' + x.slice(8, 12) + '-5' + x.slice(13, 16) + '-8' + x.slice(17, 20) + '-' + x.slice(20, 32);
     }
     var GUID_LINE = /^[0-9A-Za-z_$]{22}$/;
-    function idByUU(db, table, uuCol, idCol, v, prefix) { if (v == null || v === '') return null; var r = rows(db, 'SELECT ' + idCol + ' AS id FROM ' + table + ' WHERE ' + uuCol + ' = ?', [String(v)])[0]; if (r) return r.id; var m = new RegExp('^' + prefix + '(\\d+)$').exec(String(v)); return m ? Number(m[1]) : null; }
+    function idByUU(db, table, uuCol, idCol, v, prefix) { if (v == null || v === '') return null; var sq = 'SELECT ' + idCol + ' AS id FROM ' + table + ' WHERE ' + uuCol + ' = ?', r = (/^r_/.test(table) ? tr(sq, [String(v)]) : rows(db, sq, [String(v)]))[0]; if (r) return r.id; var m = new RegExp('^' + prefix + '(\\d+)$').exec(String(v)); return m ? Number(m[1]) : null; }
     // the R_Request TaskStatus list (the column's own reference): [{ value, pct }] ascending
     function taskStatusList(db) {
       var ref = rows(db, "SELECT c.ad_reference_value_id AS ref FROM ad_column c WHERE c.columnname = 'TaskStatus' AND c.ad_table_id = (SELECT ad_table_id FROM ad_table WHERE tablename = 'R_Request')")[0];
@@ -410,14 +414,15 @@
       var out = { task: rep && rep.task, outcome: rep && rep.outcome, dup: false, refused: null };
       function refuse(why) { out.refused = why; log('§REPORT_REFUSED task=' + (rep && rep.task) + ' why=' + why); return out; }
       if (!rep || typeof rep.task !== 'string' || (rep.outcome !== 'done' && rep.outcome !== 'cannot')) return refuse('not a task report');
-      var db = await kernelDb(), ST = await siteTask(db), RC = window.RequestChanged;
-      if (!RC) throw new Error('erp/request_changed.js is not loaded');
+      var db = await kernelDb(); await ledger();
+      var G = await _RL.guard(); if (!G.ok) return refuse(G.why);
+      var ST = await siteTask(db);
       if (!ST.reported) throw new Error('the Site Task category has no Reported status');
       var uu = rep.task.split('#')[0], many = rep.task.indexOf('#') > 0, guid = many ? rep.task.slice(rep.task.indexOf('#') + 1) : (rep.guid || null);
-      var q = rows(db, 'SELECT * FROM r_request WHERE r_request_uu = ?', [uu])[0];
+      var q = tr('SELECT * FROM r_request WHERE r_request_uu = ?', [uu])[0];
       if (!q) return refuse('no Request ' + uu);
       var upUU = await reportUU(o.kid || '', rep);
-      if (rows(db, 'SELECT 1 AS x FROM r_requestupdate WHERE r_requestupdate_uu = ?', [upUU]).length) {   // R1 marker: the de-duplication
+      if (tr('SELECT 1 AS x FROM r_requestupdate WHERE r_requestupdate_uu = ?', [upUU]).length) {   // R1 marker: the de-duplication
         log('§REPORT_DUP request=' + q.r_request_id + ' task=' + rep.task); out.dup = true; out.request = q.r_request_id; out.request_uu = uu; return out;
       }
       var cannot = rep.outcome === 'cannot', typed = rep.answers && rep.answers.result != null ? String(rep.answers.result).trim() : '', L = [];
@@ -428,6 +433,9 @@
       var photos = Array.isArray(o.photos) ? o.photos : (Array.isArray(rep.photos) ? rep.photos : []);
       if (photos.length) L.push('photos: ' + photos.join(', '));
       var fallback = !L.length; if (fallback) L.push('Done');
+      // WO-36 D: the site person has no ERP user; the Update names them in its Result, after the outcome / element lines (never as CreatedBy). The label is the one the Send-to-HQ reports carry.
+      var who = (rep.by != null && String(rep.by).trim() !== '') ? String(rep.by).trim() : (o.kid ? 'device ' + String(o.kid).slice(0, 4).toUpperCase() + '-' + String(o.kid).slice(4, 8).toUpperCase() : 'site');
+      L.splice((cannot ? 1 : 0) + (many && guid ? 1 : 0), 0, 'Reported by ' + who);
       var ch = { result: L.join('\n') };
       var resId = idByUU(db, 'r_resolution', 'r_resolution_uu', 'r_resolution_id', rep.resolution, 'R'); if (resId != null) ch.r_resolution_id = resId;
       if (rep.start && stamp(rep.start)) ch.starttime = stamp(rep.start);
@@ -436,12 +444,12 @@
         var pid = idByUU(db, 'm_product', 'm_product_uu', 'm_product_id', rep.spent.product, 'P');
         if (pid != null && isFinite(Number(rep.spent.qty))) { ch.m_productspent_id = pid; ch.qtyspent = Number(rep.spent.qty); }
       }
-      var d = null, n = null, tsv = null, open = (rows(db, 'SELECT isclosed FROM r_status WHERE r_status_id = ?', [q.r_status_id])[0] || {}).isclosed !== 'Y';
+      var d = null, n = null, tsv = null, open = (tr('SELECT isclosed FROM r_status WHERE r_status_id = ?', [q.r_status_id])[0] || {}).isclosed !== 'Y';
       if (!cannot) {
         var allDone = true;
         if (many) {   // a class Request: the elements already done = the distinct GUID first lines of its Update rows (not a CANNOT PROCEED one), plus this one
           var seen = {}; seen[guid] = 1;
-          rows(db, 'SELECT result FROM r_requestupdate WHERE r_request_id = ?', [q.r_request_id]).forEach(function (u) { var f = String(u.result == null ? '' : u.result).split('\n')[0].trim(); if (GUID_LINE.test(f)) seen[f] = 1; });
+          tr('SELECT result FROM r_requestupdate WHERE r_request_id = ?', [q.r_request_id]).forEach(function (u) { var f = String(u.result == null ? '' : u.result).split('\n')[0].trim(); if (GUID_LINE.test(f)) seen[f] = 1; });
           d = Object.keys(seen).length; n = Math.max(Number(rep.of) || 1, d);
           allDone = d >= n;   // R2 marker: the "all elements done" rule
           var lst = taskStatusList(db), real = 100 * d / n, pick = null;
@@ -450,11 +458,11 @@
         }
         if (allDone && open && Number(q.r_status_id) !== Number(ST.reported.r_status_id)) ch.r_status_id = ST.reported.r_status_id;
       }
-      var alloc = window.ProjFold && window.ProjFold._allocator ? window.ProjFold._allocator(db) : null;
-      var m = RC.requestChanged(db, q.r_request_id, ch, { alloc: alloc, update_uu: upUU });
-      if (!m.ok) throw new Error('request ' + q.r_request_id + ': ' + m.error);
-      try { await window.ProjOrderState.persistShared(db, 'mission_processor'); } catch (e3) { /* the next save writes it */ }
-      var now = rows(db, 'SELECT s.name AS sname, s.isclosed AS closed FROM r_request r JOIN r_status s ON s.r_status_id = r.r_status_id WHERE r.r_request_id = ?', [q.r_request_id])[0] || {};
+      var dd = opsFor(q.r_request_id, ch, { update_uu: upUU });
+      if (!dd.ok) throw new Error('request ' + q.r_request_id + ': ' + dd.error);
+      var cr = await _RL.commit(dd.ops); if (!cr || !cr.committed) throw new Error('the report was not committed: ' + ((cr && cr.reason) || '?'));
+      var m = { ok: true, update_id: dd.ops.some(function (o) { return o.table === 'r_requestupdate'; }) ? 1 : null, action_id: dd.ops.some(function (o) { return o.table === 'r_requestaction'; }) ? 1 : null };
+      var now = tr('SELECT s.name AS sname, s.isclosed AS closed FROM r_request r JOIN r_status s ON s.r_status_id = r.r_status_id WHERE r.r_request_id = ?', [q.r_request_id])[0] || {};
       out.request = q.r_request_id; out.request_uu = uu; out.documentno = q.documentno; out.summary = q.summary; out.guid = guid || rep.guid || null; out.status = now.sname; out.taskstatus = tsv; out.done = d; out.of = n; out.update_id = m.update_id; out.action_id = m.action_id;
       out.project = (rows(db, 'SELECT value FROM c_project WHERE c_project_id = ?', [q.c_project_id])[0] || {}).value || null;
       log('§REPORT_APPLY request=' + q.r_request_id + ' task=' + rep.task + ' outcome=' + rep.outcome + ' update_rows=' + (m.update_id != null ? 1 : 0) + ' status=' + now.sname + ' taskstatus=' + (tsv == null ? 'none' : tsv) + (d != null ? ' done=' + d + '/' + n : '') + (fallback ? ' result=fallback' : '') + ' photos=' + photos.length);
@@ -462,15 +470,18 @@
     };
     // "Verify": a Reported Request -> Verified (the closed, final status). requestChanged sets CloseDate for a closed status (MRequest.java beforeSave :767-769) and Processed for a final close (:770-771).
     A.verifyRequest = async function (uu) {
-      var db = await kernelDb(), ST = await siteTask(db), RC = window.RequestChanged, out = { ok: false };
+      var db = await kernelDb(); await ledger();
+      var out = { ok: false };
+      var G = await _RL.guard(); if (!G.ok) { out.why = 'refused'; out.refused = G.why; return out; }
+      var ST = await siteTask(db);
       if (!ST.reported || !ST.verified) throw new Error('the Site Task category has no Verified status');
-      var q = rows(db, 'SELECT * FROM r_request WHERE r_request_uu = ?', [uu])[0];
+      var q = tr('SELECT * FROM r_request WHERE r_request_uu = ?', [uu])[0];
       if (!q || Number(q.r_status_id) !== Number(ST.reported.r_status_id)) { log('§REQUEST_VERIFY request=' + (q ? q.r_request_id : 'none') + ' REFUSED not Reported'); out.why = q ? 'not-reported' : 'no-request'; return out; }
-      var m = RC.requestChanged(db, q.r_request_id, { r_status_id: ST.verified.r_status_id }, { alloc: window.ProjFold && window.ProjFold._allocator ? window.ProjFold._allocator(db) : null });
-      if (!m.ok) throw new Error('request ' + q.r_request_id + ': ' + m.error);
-      try { await window.ProjOrderState.persistShared(db, 'mission_processor'); } catch (e3) { /* the next save writes it */ }
-      var r = rows(db, 'SELECT closedate, processed FROM r_request WHERE r_request_id = ?', [q.r_request_id])[0] || {};
-      log('§REQUEST_VERIFY request=' + q.r_request_id + ' status=' + ST.verified.name + ' closedate=' + (r.closedate ? 'set' : 'none') + ' processed=' + r.processed + ' history_row=' + m.action_id);
+      var d = opsFor(q.r_request_id, { r_status_id: ST.verified.r_status_id });
+      if (!d.ok) throw new Error('request ' + q.r_request_id + ': ' + d.error);
+      var cr = await _RL.commit(d.ops); if (!cr || !cr.committed) throw new Error('the verification was not committed: ' + ((cr && cr.reason) || '?'));
+      var r = tr('SELECT closedate, processed FROM r_request WHERE r_request_id = ?', [q.r_request_id])[0] || {};
+      log('§REQUEST_VERIFY request=' + q.r_request_id + ' status=' + ST.verified.name + ' closedate=' + (r.closedate ? 'set' : 'none') + ' processed=' + r.processed + ' history_row=' + d.ops.filter(function (o) { return o.table === 'r_requestaction'; }).length);
       out.ok = true; out.status = ST.verified.name; out.request = q.r_request_id; out.closedate = r.closedate || null; return out;
     };
 

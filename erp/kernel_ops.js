@@ -3,7 +3,10 @@
 // kernel_ops.js — Implementing 2D_029 §2 — Witness: W-2D29
 // First transactional write path for the BIM Modeller kernel-op log.
 // See: docs/BIM_Modeller_OOTB.md §The Modelling Inversion
-(function () {
+// WO-36: the whole module is a FACTORY. `KernelOps` (the page's one instance, unchanged) is makeKernelOps(); KernelOps.create() makes ANOTHER instance with its own signer / stamper / emitter /
+// content-signing state (the module-global signer is what made installing the device signer on the viewer's building op-log break that log's verification). erp/ledger_core.js
+// is handed such an instance, so the signed Request ledger and the building op-log never share a signer.
+function makeKernelOps() {
   'use strict';
 
   var TABLE_SQL =
@@ -1002,7 +1005,7 @@
     return { accepted: toAccept.length, remaining: remaining, chain: chain };
   }
 
-  window.KernelOps = {
+  var api = {
     ensureTable:  ensureTable,
     commitOp:     commitOp,
     undoOp:       undoOp,
@@ -1037,5 +1040,9 @@
     readAllOpsRecords:  readAllOpsRecords // F2: cursor-scan a whole IDB store in key order
   };
 
-  console.log('§KERNEL_OPS_LOADED v13 (W-CHAIN/W-SIGN/G-IDENTITY/W-OPGROUP/W-RATE-INPUT/W-BLUE-FUTURE/W-EMIT/T6-persist-guard/T2-content-sign/T7-incremental/W-OPLOG-APPEND)');
+  return api;
+}
+(function () {
+  window.KernelOps = makeKernelOps(); window.KernelOps.create = makeKernelOps;   // WO-36: a second, independent instance for erp/ledger_core.js
+    console.log('§KERNEL_OPS_LOADED v13 (W-CHAIN/W-SIGN/G-IDENTITY/W-OPGROUP/W-RATE-INPUT/W-BLUE-FUTURE/W-EMIT/T6-persist-guard/T2-content-sign/T7-incremental/W-OPLOG-APPEND)');
 })();
