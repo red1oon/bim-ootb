@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ms_MY.xml"
   ],
-  "rows": 1117,
-  "translated": 1014,
+  "rows": 1134,
+  "translated": 1031,
   "untranslated": 103
  },
  "labels": {
@@ -1129,10 +1129,27 @@
   "ui_exp_frame_db": "bingkai pangkalan data",
   "ui_exp_frame_refused": "ditolak",
   "ui_send_hq": "Hantar ke HQ",
-  "ui_get_team": "Ambil daripada pasukan"
+  "ui_get_team": "Ambil daripada pasukan",
+  "ui_gothere": "Pergi ke sana",
+  "ui_gothere_door": "masuk melalui pintu {door}",
+  "ui_gothere_door_n": "masuk melalui pintu {n} daripada {total}",
+  "ui_gothere_nodoor": "tiada pintu diketahui untuk bilik ini",
+  "ui_gothere_ahead": "{m} m ke hadapan",
+  "ui_gothere_behind": "{m} m di belakang pintu",
+  "ui_gothere_left": "{m} m ke kiri",
+  "ui_gothere_right": "{m} m ke kanan",
+  "ui_gothere_atdoor": "tepat di pintu",
+  "ui_gothere_room": "bilik {name}",
+  "ui_gothere_room_none": "bilik tanpa nama",
+  "ui_gothere_near": "berhampiran {name}, {m} m",
+  "ui_gothere_at": "di {name}",
+  "ui_gothere_none": "tiada bilik atau unsur bernama berdekatan",
+  "ui_gothere_nostorey": "model ini tidak menamakan aras di sini",
+  "ui_gothere_route": "Tunjuk jalan",
+  "ui_gothere_wait": "Mencari tempat…"
  },
  "tables": {
-  "AD_Message": 964,
+  "AD_Message": 981,
   "BIM_Element": 153
  },
  "terms": [

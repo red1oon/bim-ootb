@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_af_ZA.xml"
   ],
-  "rows": 1117,
-  "translated": 1014,
+  "rows": 1134,
+  "translated": 1031,
   "untranslated": 103
  },
  "labels": {
@@ -1129,10 +1129,27 @@
   "ui_exp_frame_db": "DB-raam",
   "ui_exp_frame_refused": "geweier",
   "ui_send_hq": "Stuur na HK",
-  "ui_get_team": "Kry van span"
+  "ui_get_team": "Kry van span",
+  "ui_gothere": "Gaan soontoe",
+  "ui_gothere_door": "gaan in deur die deur {door}",
+  "ui_gothere_door_n": "gaan in deur deur {n} van {total}",
+  "ui_gothere_nodoor": "geen deur bekend vir hierdie vertrek nie",
+  "ui_gothere_ahead": "{m} m vorentoe",
+  "ui_gothere_behind": "{m} m agter die deur",
+  "ui_gothere_left": "{m} m links",
+  "ui_gothere_right": "{m} m regs",
+  "ui_gothere_atdoor": "reg by die deur",
+  "ui_gothere_room": "vertrek {name}",
+  "ui_gothere_room_none": "'n vertrek sonder naam",
+  "ui_gothere_near": "naby {name}, {m} m weg",
+  "ui_gothere_at": "by {name}",
+  "ui_gothere_none": "geen vertrek of benoemde element naby nie",
+  "ui_gothere_nostorey": "hierdie model noem hier geen vlak nie",
+  "ui_gothere_route": "Wys die pad",
+  "ui_gothere_wait": "Soek die plek…"
  },
  "tables": {
-  "AD_Message": 964,
+  "AD_Message": 981,
   "BIM_Element": 153
  },
  "terms": [

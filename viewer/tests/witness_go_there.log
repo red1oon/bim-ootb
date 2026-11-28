@@ -1,0 +1,51 @@
+── PART 1: the pure function in node ──
+§W-GO-THERE N1 mirrored doors: left from the west door, right from the east door PASS — west: Level 1 · Office 101 · enter by door W-door · 5 m ahead, 2 m to the left | east: Level 1 · Office 101 · enter by door E-door · 5 m ahead, 2 m to the right
+§W-GO-THERE N2 a point on the door axis: side null PASS — Level 1 · Office 101 · enter by door W-door · 4 m ahead
+§W-GO-THERE N3 rounding to 0.5 m and the behind-the-door line PASS — 5,5.5,null/0,left/0.5,2.5,3,-0.5 | Level 1 · Office 101 · enter by door W-door · 0.5 m behind the door
+§W-GO-THERE N4 two storeys: z picks the floor and that floor's room; below the lowest floor flagged; Unknown is no floor PASS — Level 1/R1 ; Level 2/R2 ; z2.5->Level 1 ; z-0.5->Level 1 below=true
+§W-GO-THERE N4b the floors rule names the wrong storey: the room's own storey wins, only inside the room's own height range PASS — floors-agree: Upper/RU ; floors-wrong: Upper from=room room=RU ; below range: storey/Lower
+§W-GO-THERE N5a unnamed door "door 2 of 3", unnamed room, named door never mixed in PASS — Level 1 · a room with no name · enter by door 2 of 3 · 1 m ahead | Level 1 · Office 101 · no door known for this room | tie->dA
+§W-GO-THERE N5b a room with no door says so PASS — Level 1 · a room with no name · enter by door 2 of 3 · 1 m ahead | Level 1 · Office 101 · no door known for this room | tie->dA
+§W-GO-THERE N5c two doors the same distance: the smaller guid PASS — Level 1 · a room with no name · enter by door 2 of 3 · 1 m ahead | Level 1 · Office 101 · no door known for this room | tie->dA
+§W-GO-THERE N6a no room: the nearest NAMED element within the storey height (blank names skipped) PASS — Level 1 · near Fire door, 1.5 m away | Level 1 · no room or named element nearby | this model names no level here | one-level radius=null | Level 1 · at Slab
+§W-GO-THERE N6b nothing within the storey height: level storey PASS — Level 1 · near Fire door, 1.5 m away | Level 1 · no room or named element nearby | this model names no level here | one-level radius=null | Level 1 · at Slab
+§W-GO-THERE N6c no level at all: level none PASS — Level 1 · near Fire door, 1.5 m away | Level 1 · no room or named element nearby | this model names no level here | one-level radius=null | Level 1 · at Slab
+§W-GO-THERE N6d one level only: no storey height, no near PASS — Level 1 · near Fire door, 1.5 m away | Level 1 · no room or named element nearby | this model names no level here | one-level radius=null | Level 1 · at Slab
+§W-GO-THERE N6e the point inside a named element: "at" PASS — Level 1 · near Fire door, 1.5 m away | Level 1 · no room or named element nearby | this model names no level here | one-level radius=null | Level 1 · at Slab
+§W-GO-THERE N6f two boxes hold the point: the nearer centre wins, not the smaller guid PASS — Level 1 · near Fire door, 1.5 m away | Level 1 · no room or named element nearby | this model names no level here | one-level radius=null | Level 1 · at Slab
+§W-GO-THERE N7 door at the room centre: no frame PASS — Level 1 · Office 101 · enter by door Mid
+§W-GO-THERE RED R1 frame flipped (left <-> right) -> N1 FAILS as required — west: Level 1 · Office 101 · enter by door W-door · 5 m ahead, 2 m to the right | east: Level 1 · Office 101 · enter by door E-door · 5 m ahead, 2 m to the left
+§W-GO-THERE RED R2 storey test removed -> N4 FAILS as required — Level 2/R2 ; Level 2/R2 ; z2.5->Level 2 ; z-0.5->Level 2 below=false
+
+── PART 2: Duplex on the phone profile ──
+§W-GO-THERE P2a boot requests no go_there.js (requests=180) PASS — go_there=0 navigate_stack=0
+§W-GO-THERE P2b go_there.js is a lazy module (not a boot tag, not phone:false), has one APP.lazy row PASS — {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/locale_loader.js","viewer/route_line.js"],"notDeps":[],"owner":"prompts/MOBILE_PERF.md"}
+§W-GO-THERE FIXTURE pairs=MEP|ARC,STR|ARC,STR|MEP clashes=249 (every row of every pair list of the open Duplex)
+§W-GO-THERE SAMPLE_LOGS §GO_THERE level=room storey=Level 2 room=Bedroom 1 A202 door=Single-Flush — 0864 x 2032mm ahead_m=1.5 side=right side_m=1.5 rooms=21 (ensureRooms=present) || §GO_THERE level=near storey=Level 1 room= door= ahead_m= side= side_m= near=W-Wide Flange — W410X60 near_m=0 rooms=21 (ensureRooms=present) || §GO_THERE level=near storey=Level 1 room= door= ahead_m= side= side_m= near=Basic Wall — Exterior - Brick on Block near_m=0 rooms=21 (ensureRooms=present)
+§W-GO-THERE P1 every clash: the page's description = the independent one (249/249) PASS — by level {"room":73,"near":176,"storey":0,"none":0} room clashes per storey {"Level 2":18,"Level 1":51,"Roof":4}
+§W-GO-THERE P1b the population is not vacuous (≥ 3 in rooms on ≥ 2 storeys, ≥ 1 level near) PASS — {"room":73,"near":176,"storey":0,"none":0} storeys=Level 2/Level 1/Roof
+§W-GO-THERE SENTENCE clash#0 (MEP|ARC Pipe Types:Mechanical Pipe:540200 x Floor:Residential - Wood Joist with Subflooring:144872) -> Level 2 · Bedroom 1 A202 · enter by door Single-Flush — 0864 x 2032mm · 1.5 m ahead, 1.5 m to the right   §GO_THERE level=room storey=Level 2 room=Bedroom 1 A202 door=Single-Flush — 0864 x 2032mm ahead_m=1.5 side=right side_m=1.5 rooms=21 (ensureRooms=present)
+§W-GO-THERE SENTENCE clash#1 (MEP|ARC Pipe Types:Mechanical Pipe:545888 x Basic Wall:Exterior - Brick on Block:138237) -> Level 1 · at W-Wide Flange — W410X60   §GO_THERE level=near storey=Level 1 room= door= ahead_m= side= side_m= near=W-Wide Flange — W410X60 near_m=0 rooms=21 (ensureRooms=present)
+§W-GO-THERE SENTENCE clash#6 (MEP|ARC Pipe Types:Mechanical Pipe:546819 x Basic Wall:Interior - Partition (92mm Stud):144586) -> Level 2 · at Elbow - Generic   §GO_THERE level=near storey=Level 2 room= door= ahead_m= side= side_m= near=Elbow - Generic near_m=0 rooms=21 (ensureRooms=present)
+§W-GO-THERE SENTENCE clash#18 (MEP|ARC Pipe Types:Mechanical Pipe:548047 x Basic Wall:Interior - Partition (92mm Stud):139682) -> Level 1 · Foyer A101 · enter by door Single-Flush — 0762 x 2032mm · 0.5 m behind the door   §GO_THERE level=room storey=Level 1 room=Foyer A101 door=Single-Flush — 0762 x 2032mm ahead_m=-0.5 side= side_m=0 rooms=21 (ensureRooms=present)
+§W-GO-THERE SENTENCE clash#24 (MEP|ARC Round Duct:Taps:557534 x Basic Roof:Live Roof over Wood Joist Flat Roof:184483) -> Roof · Roof R301 · no door known for this room   §GO_THERE level=room storey=Roof room=Roof R301 door= ahead_m= side= side_m= rooms=21 (ensureRooms=present)
+§W-GO-THERE SIDES in the room sweep {"right":12,"left":22,"null":39}
+
+── P3: the #clash= landing #clash=3N_mtG4Zf6BxUhd1a5x60b~1hOSvn6df7F8_7GcBWlRrM&st=Level%202&tol=25… ──
+§W-GO-THERE P3a landing shows the Go there button, inside the viewport, nothing on top of it PASS — {"shown":true,"l":8,"t":56,"w":122.234375,"h":44,"vw":412,"vh":823,"onTop":true,"topId":"clash-gothere-btn","text":"🧭 Go there"}
+§W-GO-THERE P2c still no go_there.js request after the landing (button shown, not pressed) PASS — requests=181
+§W-GO-THERE P3b pressing it opens the sheet: text = the independent text, font ≥ 20 px, a bottom sheet in the top layer PASS — {"shown":true,"text":"Level 2 · Bedroom 1 A202 · enter by door Single-Flush — 0864 x 2032mm · 1.5 m ahead, 1.5 m to the right","font":22,"pop":true,"bottom":823,"H":823,"route":true} expected="Level 2 · Bedroom 1 A202 · enter by door Single-Flush — 0864 x 2032mm · 1.5 m ahead, 1.5 m to the right" §LAZY name=gothere files=1 fetched=1 ms=8 ok=true | §SHEET_OPEN id=gothere-panel n=1 layer=top sheet=bottom
+§W-GO-THERE P3c §GO_THERE level=room logged with the numbers PASS — §GO_THERE level=room storey=Level 2 room=Bedroom 1 A202 door=Single-Flush — 0864 x 2032mm ahead_m=1.5 side=right side_m=1.5 rooms=21 (ensureRooms=present)
+§W-GO-THERE P2d exactly one go_there.js request, after the press PASS — http://127.0.0.1:38897/viewer/go_there.js?v=71b30fcf
+§W-GO-THERE P4a Show the way draws door -> point with the existing drawer (owner gothere) PASS — line door->point equal, marker meshes 4 (halo + marker at each end) meshes=5 §GO_THERE_ROUTE door=Single-Flush — 0864 x 2032mm meshes=5
+§W-GO-THERE P4b closing the sheet removes the route PASS — {"meshes":0,"panel":"none"}
+§W-GO-THERE P3d no page errors on the landing run PASS — []
+
+── P3e: a tapped list row on the phone (a clash outside every room: level near) ──
+§W-GO-THERE P3e the tapped list row shows the Go there button (the clash card path) PASS — {"rowPt":[51,455],"idxInList":1,"b2":{"idx":1}}
+§W-GO-THERE P3f the near level on a real clash: text = the independent text (nearest named element within the storey height) PASS — text="Level 1 · at W-Wide Flange — W410X60" expected="Level 1 · at W-Wide Flange — W410X60" §GO_THERE level=near storey=Level 1 room= door= ahead_m= side= side_m= near=W-Wide Flange — W410X60 near_m=0 rooms=21 (ensureRooms=present)
+
+── P5: desktop ──
+§W-GO-THERE P5 desktop: the button is there, the sheet is a plain panel, the text is the same PASS — {"db":{"shown":true,"popover":false},"dt":{"text":"Level 2 · Bedroom 1 A202 · enter by door Single-Flush — 0864 x 2032mm · 1.5 m ahead, 1.5 m to the right","shown":true,"popover":false}} expected="Level 2 · Bedroom 1 A202 · enter by door Single-Flush — 0864 x 2032mm · 1.5 m ahead, 1.5 m to the right"
+§W-GO-THERE RED R3 (browser) frame flipped in the served go_there.js -> the sweep P1 FAILS as required — sides differing from the independent one: 64 of 73 room clashes
+§W-GO-THERE checks=30 fail=0 reds=3/3 detected population=ok verdict=PASS

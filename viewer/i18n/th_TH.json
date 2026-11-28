@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_th_TH.xml"
   ],
-  "rows": 1117,
-  "translated": 1014,
+  "rows": 1134,
+  "translated": 1031,
   "untranslated": 103
  },
  "labels": {
@@ -1129,10 +1129,27 @@
   "ui_exp_frame_db": "กรอบพิกัดของฐานข้อมูล",
   "ui_exp_frame_refused": "ถูกปฏิเสธ",
   "ui_send_hq": "ส่งถึงสำนักงานใหญ่",
-  "ui_get_team": "รับจากทีม"
+  "ui_get_team": "รับจากทีม",
+  "ui_gothere": "ไปที่นั่น",
+  "ui_gothere_door": "เข้าทางประตู {door}",
+  "ui_gothere_door_n": "เข้าทางประตูที่ {n} จากทั้งหมด {total}",
+  "ui_gothere_nodoor": "ไม่ทราบประตูของห้องนี้",
+  "ui_gothere_ahead": "ข้างหน้า {m} ม.",
+  "ui_gothere_behind": "หลังประตู {m} ม.",
+  "ui_gothere_left": "ทางซ้าย {m} ม.",
+  "ui_gothere_right": "ทางขวา {m} ม.",
+  "ui_gothere_atdoor": "ตรงประตูพอดี",
+  "ui_gothere_room": "ห้อง {name}",
+  "ui_gothere_room_none": "ห้องที่ไม่มีชื่อ",
+  "ui_gothere_near": "ใกล้ {name} ห่าง {m} ม.",
+  "ui_gothere_at": "ที่ {name}",
+  "ui_gothere_none": "ไม่มีห้องหรือองค์ประกอบที่มีชื่อใกล้เคียง",
+  "ui_gothere_nostorey": "แบบจำลองนี้ไม่ระบุชั้นตรงนี้",
+  "ui_gothere_route": "แสดงเส้นทาง",
+  "ui_gothere_wait": "กำลังหาตำแหน่ง…"
  },
  "tables": {
-  "AD_Message": 964,
+  "AD_Message": 981,
   "BIM_Element": 153
  },
  "terms": [
