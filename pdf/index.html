@@ -20,6 +20,7 @@
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
   header b { font-size: 15px; margin-right: 6px; }
+  a.guide { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; color: #b7791f; border-radius: 6px; } a.guide:hover, a.guide:focus-visible { background: rgba(183,121,31,.14); }
   nav.apps { display: flex; gap: 6px; align-items: baseline; margin-right: 6px; white-space: nowrap; } nav.apps span { color: var(--mute); } nav.apps a, nav.apps b { display: inline-block; min-height: 24px; padding: 3px 2px; } nav.apps a { color: var(--accent); text-decoration: none; } nav.apps a:hover { text-decoration: underline; }
   button, input[type=search], input[type=password] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; min-height: 34px; }
   button { cursor: pointer; } button:disabled { opacity: .45; cursor: default; } button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -83,6 +84,8 @@
 <body>
 <header>
   <nav class="apps" aria-label="The three pages"><b aria-current="page">PDF</b><span>&middot;</span><a href="../erp/sheet_addin/history.html" title="Sheet history: open the .xlsx this page downloads and see every change">Sheet history</a><span>&middot;</span><a href="../erp/sheet_addin/file_it.html" title="File it: open an invoice workbook and file it into the books">File it</a></nav>
+  <!-- the guide, one press away: the lightbulb is the apps' own guide mark (erp/icons.js lightbulb, viewer guide link) -->
+  <a id="b-guide" class="guide" href="https://red1oon.github.io/BIMCompiler/PdfPageGuide/" target="_blank" rel="noopener" title="Guide: how to use this page (opens in a new tab)" aria-label="Guide: how to use this page (opens in a new tab)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></a>
   <button id="b-find" class="ph" title="Find text" aria-label="Find text" aria-expanded="false">&#128269;</button><span class="br ph"></span>
   <button id="b-open" class="primary" aria-label="Open a PDF">Open<span class="long"> a PDF</span></button>
   <button id="b-sample" title="Opens a small trial balance report that comes with this page" aria-label="Try a sample report"><span class="long">Try a sample report</span><span class="short">Sample</span></button>
