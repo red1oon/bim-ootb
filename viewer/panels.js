@@ -1577,7 +1577,7 @@ function setupPanels(A) {
       // §VIEWER_EXPORT_MENU (bim-ootb prompts/VIEWER_IFC_EXPORT_BY_DISCIPLINE.md §(a)): ONE Export pill — Building (.db) = the old Save Building (A.saveModelDb), IFC, BCF. id/#pill-save/Ctrl+S unchanged;
       // trlKey = the dictionary key stem ('pill_export', 'pillc_export_<n>') so the saved-order id stays 'save'.
       { id: 'save',       name: 'Export',  key: 'Ctrl+S', trlKey: 'export', icon: I.save.svg,
-        fn: function() { if (A.openExportMenu) A.openExportMenu(document.getElementById('pill-save')); },
+        fn: function() { if (A.openExportMenu) A.openExportMenu(document.getElementById('pill-save')); else if (A.saveModelDb) A.saveModelDb(); },   // MOBILE_PERF WO-9: export_menu.js is not loaded on a phone; its one phone row was Building (.db) = A.saveModelDb (export_menu.js run('db')), so the pill saves directly
         children: [ { name: 'Building (.db): same as Save Building, Ctrl+S' }, { name: 'IFC (whole building): an .ifc file for other BIM tools' }, { name: 'BCF (issues): saved issues as a .bcfzip, greyed until one exists' }, { name: 'Schedule (MSP / PMXML / XER): the work schedule for MS Project or Primavera P6, greyed until the Time Machine has made one' }, { name: '5D cost: a cost workbook (.xlsx) from the 4D/5D page' } ] },
       // §LOD400 (bim-compiler prompts/LOD400_UPGRADER.md §H): auto-upgrader pill — step 1 weld+smooth on the open building's geometry tables.
       { id: 'lod400',     name: 'LOD400 Upgrade', icon: I.box.svg,

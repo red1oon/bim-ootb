@@ -84,8 +84,16 @@
 <link rel="preload" as="script" href="rule_report.js?v=a49a2d0f" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="rule_checklist.js?v=570dfcd5" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="rule_findings_film.js?v=a25e61cc" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="excel.js?v=5262ce12" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="bcf_export.js?v=5dac665b" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="../modeller/lod/lod_reader.js?v=1deebe60" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="../modeller/lod/lod_ifc.js?v=fe98c608" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="ifc_export_shared.js?v=98bdbaa2" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="export_menu.js?v=7b0915df" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="whatif.js?v=cc6ce268" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="whatif_panel.js?v=5f20011f" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="import_db_builder.js?v=3ab79df6" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="import.js?v=053b311b" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_dims.js?v=1909aacc" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_config.js?v=0115fc75" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_views.js?v=b0183657" media="(min-device-width: 1024px)">
@@ -102,6 +110,10 @@
 <link rel="preload" as="script" href="grid_scissors.js?v=81cac306" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_overlay.js?v=7c1ef5b1" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_assembler.js?v=81ecd707" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="print_sheet.js?v=73bc4a51" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="wizard_orientation.js?v=ca2dfd97" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="wizard_storeys.js?v=ea98dc16" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="wizard_classify.js?v=3b643aa8" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="schedule_gate.js?v=6394adef" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpm_schedule.js?v=7340283f" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="shim_bonds.js?v=e86f0e8c" media="(min-device-width: 1024px)">
@@ -674,8 +686,8 @@ html.bim-embedded, html.bim-embedded body { background: #0b0b0b; }
   <div class="issues-toolbar">
     <button id="issues-send-hq" onclick="sendToHq();event.stopPropagation()">&#128228; <span data-trl="ui_send_hq">Send to HQ</span></button>
     <button id="issues-get-team" style="display:none">&#128229; <span data-trl="ui_get_team">Get from team</span></button>
-    <button onclick="exportIssuesExcel();event.stopPropagation()">&#128196; <span data-trl="ui_export_excel">Export Excel</span></button>
-    <button onclick="exportIssuesBcf();event.stopPropagation()">&#128230; <span data-trl="ui_export_bcf">Export BCF</span></button>
+    <button id="issues-export-excel" onclick="exportIssuesExcel();event.stopPropagation()">&#128196; <span data-trl="ui_export_excel">Export Excel</span></button>
+    <button id="issues-export-bcf" onclick="exportIssuesBcf();event.stopPropagation()">&#128230; <span data-trl="ui_export_bcf">Export BCF</span></button>
     <button onclick="clearAllIssues();event.stopPropagation()" style="background:#663333;border-color:#884444">&#128465; <span data-trl="ui_clear_all">Clear All</span></button>
   </div>
   <div id="issues-list"></div>
@@ -996,12 +1008,18 @@ var _DESK = [
   ['clash_film.js?v=c5523506'],
   ['structural_sanity.js?v=9079d6ba', 'egress_sanity.js?v=f54270bd'],
   ['rule_report.js?v=a49a2d0f', 'rule_checklist.js?v=570dfcd5', 'rule_findings_film.js?v=a25e61cc'],
+  ['excel.js?v=5262ce12', 'bcf_export.js?v=5dac665b'],
+  ['../modeller/lod/lod_reader.js?v=1deebe60', '../modeller/lod/lod_ifc.js?v=fe98c608', 'ifc_export_shared.js?v=98bdbaa2', 'export_menu.js?v=7b0915df'],
   ['whatif.js?v=cc6ce268', 'whatif_panel.js?v=5f20011f'],
+  ['import_db_builder.js?v=3ab79df6'],
+  ['import.js?v=053b311b'],
   ['grid_dims.js?v=1909aacc', 'grid_config.js?v=0115fc75', 'grid_views.js?v=b0183657', 'grid_door_arcs.js?v=9e1d6600', 'section_cut.js?v=0cc9e579', 'elevation.js?v=372e9d76', 'grid_contours.js?v=f9be77cd', 'grid_dim_chains.js?v=1b38a638'],
   ['grid_state.js?v=9ac5f011'],
   ['grid_kinematics.js?v=f6c0129b', 'grid_recompose.js?v=9f4518dd'],
   ['doc_canvas.js?v=37a393cc'],
   ['grid_drag.js?v=564dbddc', 'grid_scissors.js?v=81cac306', 'grid_overlay.js?v=7c1ef5b1', 'grid_assembler.js?v=81ecd707'],
+  ['print_sheet.js?v=73bc4a51'],
+  ['wizard_orientation.js?v=ca2dfd97', 'wizard_storeys.js?v=ea98dc16', 'wizard_classify.js?v=3b643aa8'],
   ['schedule_gate.js?v=6394adef'],
   ['cpm_schedule.js?v=7340283f', 'shim_bonds.js?v=e86f0e8c', 'gantt_model.js?v=504eb163', 'zone_index.js?v=83db7db4', 'support_sweep.js?v=630afe68', 'tm_core.js?v=88a832af', 'tm_render.js?v=9c2dc95f', 'tm_panel.js?v=5721defd', 'tm_sched_xray.js?v=b78cf9ad', 'tm_gantt_build.js?v=23c6193e', 'tm_gantt_edit.js?v=cad5ff12', 'tm_dash.js?v=76577267', 'tm_lifecycle_api.js?v=9e4db84b', 'time_machine.js?v=467e154e'],
   ['schedule_read_4d.js?v=f8359849'],
@@ -1053,7 +1071,7 @@ function _desk(i) {
 <script src="streaming.js?v=443c6f6b" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
 <script src="dlod.js?v=55a1c81e" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
 <script src="lod400_upgrade.js?v=6f9d8745" onerror="console.warn('§LOAD_FAIL lod400_upgrade.js')"></script>
-<script src="panels.js?v=71dc3d9c" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
+<script src="panels.js?v=7e8fceb1" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
 <script src="tools.js?v=4f449597" onerror="console.warn('§LOAD_FAIL tools.js')"></script>
 <script src="picking.js?v=5d4ad557" onerror="console.warn('§LOAD_FAIL picking.js')"></script>
 <script src="hover_name.js?v=9e09462a" onerror="console.warn('§LOAD_FAIL hover_name.js — hover-name disabled')"></script>
@@ -1094,15 +1112,11 @@ function _desk(i) {
 <script src="../common/drag.js?v=20a68351" onerror="console.warn('§LOAD_FAIL drag.js')"></script>
 <script src="measure.js?v=c80eeb6c" onerror="console.warn('§LOAD_FAIL measure.js')"></script>
 <script src="sitecam.js?v=4232bff9" onerror="console.warn('§LOAD_FAIL sitecam.js')"></script>
-<script src="share.js?v=aed74d95" onerror="console.warn('§LOAD_FAIL share.js')"></script>
-<script src="issues.js?v=ea6ff3bb" onerror="console.warn('§LOAD_FAIL issues.js')"></script>
-<script src="excel.js?v=5262ce12" onerror="console.warn('§LOAD_FAIL excel.js')"></script>
-<script src="bcf_export.js?v=5dac665b" onerror="console.warn('§LOAD_FAIL bcf_export.js')"></script>
+<script src="share.js?v=49f59838" onerror="console.warn('§LOAD_FAIL share.js')"></script>
+<script src="issues.js?v=166fc630" onerror="console.warn('§LOAD_FAIL issues.js')"></script>
+<script>_desk(14)</script>
 <!-- IFC export (prompts/VIEWER_IFC_EXPORT_BY_DISCIPLINE.md (b)): the Modeller's proven writer + reader (modeller/lod, UMD, no DOM) and the adapter that feeds them the open building -->
-<script src="../modeller/lod/lod_reader.js?v=1deebe60" onerror="console.warn('§LOAD_FAIL lod_reader.js - IFC export disabled')"></script>
-<script src="../modeller/lod/lod_ifc.js?v=fe98c608" onerror="console.warn('§LOAD_FAIL lod_ifc.js - IFC export disabled')"></script>
-<script src="ifc_export_shared.js?v=98bdbaa2" onerror="console.warn('§LOAD_FAIL ifc_export_shared.js')"></script>
-<script src="export_menu.js?v=7b0915df" onerror="console.warn('§LOAD_FAIL export_menu.js')"></script>
+<script>_desk(15)</script>
 <script src="walk.js?v=5cad8c0d" onerror="console.warn('§LOAD_FAIL walk.js')"></script>
 <!-- SPATIAL_PICKING_SPEC §S-2..§S-5 — the warehouse pick-walk addon: wh_route.js (UMD of bim-compiler
      build/erp/wh_route.js, the pure §S-2 route verb) + wh_walk.js (the data-gated lens; lazy-loads
@@ -1126,7 +1140,7 @@ function _desk(i) {
 <!-- §5.11: the ERP's boot overlays, so the viewer's Project-Order store holds the same data the ERP app does (erp/idempiere.html:505 order) -->
 <script src="../erp/ad_docvalue_wf.js?v=466ea9c2"></script><script src="../erp/ad_docvalue_overlay.js?v=bab49af2"></script><script src="../erp/ad_taxcat_overlay.js?v=30db8713"></script><script src="../erp/ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="../erp/ad_bim_link_overlay.js?v=7af8c0cb"></script>
 <script src="proj_order_state.js?v=6dd4e11f" onerror="console.warn('§LOAD_FAIL proj_order_state.js')"></script>
-<script>_desk(14)</script>
+<script>_desk(16)</script>
 <script src="vo_approve.js?v=bceb3b57"></script>
 <script src="proj_period.js?v=413e1634"></script>
 <script src="proj_claim.js?v=951e2cbb"></script>
@@ -1138,15 +1152,15 @@ function _desk(i) {
 <script src="semantic_enrichment.js?v=cb1def31"></script>
 <script src="scene_to_db.js?v=4740a7ce"></script>
 <script src="vertex_weld.js?v=148f8e32"></script>
-<script src="import_db_builder.js?v=3ab79df6"></script>
+<script>_desk(17)</script>
 <script src="diff.js?v=e263be14"></script>
 <script src="variation_order.js?v=709f6d3a"></script>
 <script src="../common/import_key.js?v=c8631cbb"></script>
-<script src="import.js?v=f0b08ff0"></script>
+<script>_desk(18)</script>
 <script src="mep_coordination.js?v=2a92dace" onerror="console.warn('§LOAD_FAIL mep_coordination.js — MEP coordination disabled')"></script>
 <script src="real_placement_resolver.js?v=7a0e03ad" onerror="console.warn('§RPR LOAD_FAIL real_placement_resolver.js')"></script>
 <script src="routewalker.js?v=df164421" onerror="console.warn('§LOAD_FAIL routewalker.js — MEP generation disabled')"></script>
-<script>_desk(15)</script>
+<script>_desk(19)</script>
 <!-- kernel_ops: loaded ONCE as ../erp/kernel_ops.js above (v13). The viewer-local copy (v8) used
      to be re-loaded here and CLOBBERED v13 — silently breaking blue_fold.js/whatif.js, which call
      v13-only discardBranch/acceptBranchUpTo. Do not re-add a second kernel_ops include.
@@ -1160,7 +1174,7 @@ function _desk(i) {
 <script src="bom_extract.js?v=db87433f" onerror="console.warn('[BOMExtract] bom_extract.js skipped')"></script>
 <script src="verb_expand.js?v=0533cf14" onerror="console.warn('[VerbExpand] verb_expand.js skipped')"></script>
 <script src="bom_walker.js?v=5237c605" onerror="console.warn('[BOMWalker] bom_walker.js skipped')"></script>
-<script>_desk(16)</script>
+<script>_desk(20)</script>
 <script src="bom_engine/bom_strategies.js?v=b50e5862" onerror="console.warn('[BomStrategies] bom_strategies.js skipped')"></script>
 <script src="bom_engine/bom_constraints.js?v=f5ac4ca7" onerror="console.warn('[BomConstraints] bom_constraints.js skipped')"></script>
 <script src="bom_engine/bom_diff.js?v=b55299bf" onerror="console.warn('[BomDiff] bom_diff.js skipped')"></script>
@@ -1168,16 +1182,14 @@ function _desk(i) {
 <script src="bom_engine/bom_tree.js?v=932654f1" onerror="console.warn('[BomTree] bom_tree.js skipped')"></script>
 <script src="bom_engine/bom_grid.js?v=d745b663" onerror="console.warn('[BomGrid] bom_grid.js skipped')"></script>
 <script src="bom_engine/bom_rules.js?v=f17ef80b" onerror="console.warn('[BomRules] bom_rules.js skipped')"></script>
-<script>_desk(17)</script>
+<script>_desk(21)</script>
 <script src="materialize.js?v=665fada9" onerror="console.warn('[Materialize] materialize.js skipped')"></script>
-<script>_desk(18)</script>
+<script>_desk(22)</script>
 <script src="cost_panel.js?v=f14af733" onerror="console.warn('[CostPanel] cost_panel.js skipped')"></script>
-<script>_desk(19)</script>
-<script src="print_sheet.js?v=73bc4a51" onerror="console.warn('[PrintSheet] print_sheet.js skipped')"></script>
+<script>_desk(23)</script>
+<script>_desk(24)</script>
 <script src="ghostglass.js?v=bd53c19b" onerror="console.warn('§LOAD_FAIL ghostglass.js')"></script>
-<script src="wizard_orientation.js?v=ca2dfd97" onerror="console.warn('§LOAD_FAIL wizard_orientation.js')"></script>
-<script src="wizard_storeys.js?v=ea98dc16" onerror="console.warn('§LOAD_FAIL wizard_storeys.js')"></script>
-<script src="wizard_classify.js?v=3b643aa8" onerror="console.warn('§LOAD_FAIL wizard_classify.js')"></script>
+<script>_desk(25)</script>
 <script src="precision_cam.js?v=343cbe25" onerror="console.warn('§LOAD_FAIL precision_cam.js')"></script>
 <script>/* A-6 (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part A, A2-TIMING-2): the viewer's EDGE installs the one clock + id + timer source ONCE as
    window.CoreEdge (the same holder erp/ad_callout.js Env.setEdge fills); core files (schedule_gate.js, cpm_schedule.js) read it and never call Date / performance
@@ -1191,7 +1203,7 @@ function _desk(i) {
   console.log('§CORE_EDGE set by=viewer.html nowMs=Y uuid=Y perfMs=Y');
 })();
 </script>
-<script>_desk(20)</script>
+<script>_desk(26)</script>
 <!-- §S50 cell-grain schedule (4D_GANTT_TM_REFACTOR.md §S50): location axis before the engine that
      gates on it. room_walker load here is idempotent with navigate_find's lazy loader (it checks
      window.RoomWalker first). If any of the three fail, cpm_schedule logs §CELL_GATE unavailable
@@ -1199,7 +1211,7 @@ function _desk(i) {
 <script src="lib/room_walker.js?v=ec1b5507" onerror="console.warn('§LOAD_FAIL lib/room_walker.js — compiled rooms unavailable, schedule falls back to graph engine')"></script>
 <script src="lib/level_deriver.js?v=6a7decce" onerror="console.warn('§LOAD_FAIL lib/level_deriver.js — level axis unavailable, schedule falls back to graph engine')"></script>
 <script src="location_axis.js?v=10de9201" onerror="console.warn('§LOAD_FAIL location_axis.js — cell gate unavailable, schedule falls back to graph engine')"></script>
-<script>_desk(21)</script>
+<script>_desk(27)</script>
 <!-- §CEILING_CLOSEUP (bim-compiler 4D_MODEL_INTEGRITY §Q.39): the shim-anchor bond table; ScheduleGate.applyGeometryReclass reads it (a ceiling is close-up work). -->
 <!-- §S53 (F3, 4D_GANTT_TM_REFACTOR.md): the Gantt bar MODEL, extracted out of time_machine.js.
      Must load BEFORE time_machine.js — its computeDays/buildGanttTasks wrappers call it. -->
@@ -1215,23 +1227,23 @@ function _desk(i) {
      lazy bundle) so a plain hover/pick can resolve it before Find has ever been opened. Order
      vs schedule_author.js does not matter — both are read via a lazy `global.X` lookup at CALL
      time, never at load time (see schedule_read_4d.js's own windowForGuid/readTasks). -->
-<script>_desk(22)</script>
+<script>_desk(28)</script>
 <!-- §S7-OPEN: the #info-4d RENDERER. Eager (not in APP.loadNavigate's lazy bundle) so a plain
      3D-canvas click via picking.js can render the construction window without the Find panel having
      been opened first. find_erp_push.js's _show4DWindow delegates to this same module — one renderer,
      two call sites, never a second copy. -->
 <script src="info_dxf2bim.js?v=df27caab" onerror="console.warn('§LOAD_FAIL info_dxf2bim.js')"></script>
 <script src="info_class_help.js?v=c1eb833f" onerror="console.warn('§LOAD_FAIL info_class_help.js')"></script>
-<script>_desk(23)</script>
+<script>_desk(29)</script>
 <script src="schedule_author.js?v=e99c5572" onerror="console.warn('§LOAD_FAIL schedule_author.js')"></script>
 <!-- §S7-INJECT (TM_4D5D_VARIANCE_LANE §S7-INJECT): "generate the programme once, on the fly" trigger
      + honest progress/persist reporting. Depends on ScheduleAuthor (loaded above) and, lazily at
      call time, window.tm4DTemplate (time_machine.js) / window._4dTemplate — never loads a second
      copy of the template (§S7-GRAIN/§S7-INJECT-WHERE). Order vs schedule_author_ui.js does not
      matter (lazy global lookups, never load-time). -->
-<script>_desk(24)</script>
+<script>_desk(30)</script>
 <script src="error_reporter.js?v=db166b3b" onerror="console.warn('§LOAD_FAIL error_reporter.js')"></script>
-<script>_desk(25)</script>
+<script>_desk(31)</script>
 <!-- HR_BIM_Asset spatial lenses (prompts/RESUME_HR_BIM_ASSET.md §RESUME NEXT#2). ADDITIVE peer module: the
      witnessed engine (hr_bim_asset/*) loads first → self.Hba* globals; hba_lens.js binds it to the scene via
      a MeshPort over A.guidMap and data-gates the two pill icons. Inert (skipped) if any file is absent. -->
@@ -1276,7 +1288,7 @@ function _desk(i) {
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): the viewer joins the shared cross-surface context
      as surface 'viewer' — selection/timeline/identity over the one signed op-log. Opt-in (toggle / ?connect=1). -->
 <script src="connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
-<script src="main.js?v=226e25d6"></script>
+<script src="main.js?v=0b935821"></script>
 <!-- §S8 EDIT→Δ (TM_4D5D_VARIANCE_LANE §S8): ONE pure Δ function + the Viewer's Connect 'identity' subscriber (P3). -->
 <script src="edit_delta.js?v=f11b4da1" onerror="console.warn('§LOAD_FAIL edit_delta.js')"></script>
 <script src="edit_delta_viewer.js?v=0fb6e19f" onerror="console.warn('§LOAD_FAIL edit_delta_viewer.js')"></script>
@@ -1395,6 +1407,6 @@ window.addEventListener('beforeinstallprompt', function(e) {
 </script>
 <!-- §GI_LIVE (2026-09-23): Alt+S bounce still — desktop + WebGPU + three r186 only; elsewhere it logs §GI_STILL_OFF and Alt+S is unchanged -->
 <!-- the last run of the phone gate (no tag of the generator is left in this place: gi_still.js is a desk site; _desk(i) calls are hand-kept) -->
-<script>_desk(26)</script>
+<script>_desk(32)</script>
 </body>
 </html>
