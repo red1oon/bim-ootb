@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ar_SA.xml"
   ],
-  "rows": 1117,
-  "translated": 1014,
+  "rows": 1134,
+  "translated": 1031,
   "untranslated": 103
  },
  "labels": {
@@ -1129,10 +1129,27 @@
   "ui_exp_frame_db": "إطار قاعدة البيانات",
   "ui_exp_frame_refused": "مرفوض",
   "ui_send_hq": "إرسال إلى المقر",
-  "ui_get_team": "جلب من الفريق"
+  "ui_get_team": "جلب من الفريق",
+  "ui_gothere": "اذهب إلى هناك",
+  "ui_gothere_door": "ادخل من الباب {door}",
+  "ui_gothere_door_n": "ادخل من الباب {n} من {total}",
+  "ui_gothere_nodoor": "لا يوجد باب معروف لهذه الغرفة",
+  "ui_gothere_ahead": "{m} م للأمام",
+  "ui_gothere_behind": "{m} م خلف الباب",
+  "ui_gothere_left": "{m} م إلى اليسار",
+  "ui_gothere_right": "{m} م إلى اليمين",
+  "ui_gothere_atdoor": "عند الباب مباشرة",
+  "ui_gothere_room": "الغرفة {name}",
+  "ui_gothere_room_none": "غرفة بلا اسم",
+  "ui_gothere_near": "بالقرب من {name}، على بُعد {m} م",
+  "ui_gothere_at": "عند {name}",
+  "ui_gothere_none": "لا توجد غرفة أو عنصر مسمى قريب",
+  "ui_gothere_nostorey": "هذا النموذج لا يسمي أي مستوى هنا",
+  "ui_gothere_route": "أظهر الطريق",
+  "ui_gothere_wait": "جارٍ البحث عن المكان…"
  },
  "tables": {
-  "AD_Message": 964,
+  "AD_Message": 981,
   "BIM_Element": 153
  },
  "terms": [

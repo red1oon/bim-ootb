@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_zh_CN.xml"
   ],
-  "rows": 1117,
-  "translated": 1014,
+  "rows": 1134,
+  "translated": 1031,
   "untranslated": 103
  },
  "labels": {
@@ -1129,10 +1129,27 @@
   "ui_exp_frame_db": "数据库坐标",
   "ui_exp_frame_refused": "已拒绝",
   "ui_send_hq": "发送到总部",
-  "ui_get_team": "从团队获取"
+  "ui_get_team": "从团队获取",
+  "ui_gothere": "去那里",
+  "ui_gothere_door": "从门 {door} 进入",
+  "ui_gothere_door_n": "从第 {n} 扇门（共 {total} 扇）进入",
+  "ui_gothere_nodoor": "该房间没有已知的门",
+  "ui_gothere_ahead": "向前 {m} 米",
+  "ui_gothere_behind": "门后 {m} 米",
+  "ui_gothere_left": "向左 {m} 米",
+  "ui_gothere_right": "向右 {m} 米",
+  "ui_gothere_atdoor": "就在门边",
+  "ui_gothere_room": "房间 {name}",
+  "ui_gothere_room_none": "一个没有名称的房间",
+  "ui_gothere_near": "在 {name} 附近，相距 {m} 米",
+  "ui_gothere_at": "在 {name}",
+  "ui_gothere_none": "附近没有房间或有名称的构件",
+  "ui_gothere_nostorey": "此模型在这里没有标明楼层",
+  "ui_gothere_route": "显示路线",
+  "ui_gothere_wait": "正在查找位置…"
  },
  "tables": {
-  "AD_Message": 964,
+  "AD_Message": 981,
   "BIM_Element": 153
  },
  "terms": [

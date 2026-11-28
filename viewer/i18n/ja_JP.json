@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ja_JP.xml"
   ],
-  "rows": 1117,
-  "translated": 1032,
+  "rows": 1134,
+  "translated": 1049,
   "untranslated": 85
  },
  "labels": {
@@ -1129,10 +1129,27 @@
   "ui_exp_frame_db": "DB の座標",
   "ui_exp_frame_refused": "拒否されました",
   "ui_send_hq": "本社へ送信",
-  "ui_get_team": "チームから取得"
+  "ui_get_team": "チームから取得",
+  "ui_gothere": "現場へ",
+  "ui_gothere_door": "{door} のドアから入る",
+  "ui_gothere_door_n": "{total} 枚中 {n} 番目のドアから入る",
+  "ui_gothere_nodoor": "この部屋のドアは不明",
+  "ui_gothere_ahead": "前方 {m} m",
+  "ui_gothere_behind": "ドアの後ろ {m} m",
+  "ui_gothere_left": "左へ {m} m",
+  "ui_gothere_right": "右へ {m} m",
+  "ui_gothere_atdoor": "ドアのすぐそば",
+  "ui_gothere_room": "部屋 {name}",
+  "ui_gothere_room_none": "名前のない部屋",
+  "ui_gothere_near": "{name} の近く、{m} m",
+  "ui_gothere_at": "{name} に",
+  "ui_gothere_none": "近くに部屋も名前のある部材もありません",
+  "ui_gothere_nostorey": "このモデルはここの階を命名していません",
+  "ui_gothere_route": "道順を表示",
+  "ui_gothere_wait": "場所を探しています…"
  },
  "tables": {
-  "AD_Message": 964,
+  "AD_Message": 981,
   "BIM_Element": 153
  },
  "terms": [
