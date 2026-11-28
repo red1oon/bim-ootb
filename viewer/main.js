@@ -1485,7 +1485,10 @@ async function initViewer() {
       init: function() { window.setupRequestLedger(APP); window.setupMissionProcessor(APP); window.setupSiteProgressView(APP); }, ready: function() { return !!(APP.prepareMission && APP.requestLedger && window.RequestChanged && window.AdSiteTaskOverlay && window.SiteProgress && APP.siteProgressToggle); } },
     // WO-26: the phone's "Missions" drawer row (viewer/panels.js) — the missions HQ sent, opened with the 'tasks' loader; never requested at boot
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],
-      init: function() { window.setupMissionInbox(APP); }, ready: function() { return !!APP.listMissions; } }
+      init: function() { window.setupMissionInbox(APP); }, ready: function() { return !!APP.listMissions; } },
+    // WO-41: "Go there" on the clash view (viewer/measure.js A._goThereButton) - the place of a clash in words; loaded when the button is pressed, never at boot
+    gothere: { src: ['go_there.js?v=71b30fcf'],
+      init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } }
   };
   var _lazyP = {};
   APP.lazy = function(name) {

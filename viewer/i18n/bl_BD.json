@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_bl_BD.xml"
   ],
-  "rows": 1117,
-  "translated": 1014,
+  "rows": 1134,
+  "translated": 1031,
   "untranslated": 103
  },
  "labels": {
@@ -1129,10 +1129,27 @@
   "ui_exp_frame_db": "DB frame",
   "ui_exp_frame_refused": "protyakhyato",
   "ui_send_hq": "HQ te pathan",
-  "ui_get_team": "Team theke anun"
+  "ui_get_team": "Team theke anun",
+  "ui_gothere": "Shekhane jan",
+  "ui_gothere_door": "{door} dorja diye dhukun",
+  "ui_gothere_door_n": "{total}-ti dorjar moddhe {n} nombor dorja diye dhukun",
+  "ui_gothere_nodoor": "ei gharer kono dorja jana nei",
+  "ui_gothere_ahead": "samne {m} m",
+  "ui_gothere_behind": "dorjar pichone {m} m",
+  "ui_gothere_left": "bame {m} m",
+  "ui_gothere_right": "dane {m} m",
+  "ui_gothere_atdoor": "dorjar thik samne",
+  "ui_gothere_room": "ghor {name}",
+  "ui_gothere_room_none": "namhin ekti ghor",
+  "ui_gothere_near": "{name}-er kachhe, {m} m",
+  "ui_gothere_at": "{name}-e",
+  "ui_gothere_none": "kachhe kono ghor ba namoala upadan nei",
+  "ui_gothere_nostorey": "ei model ekhankar kono talar nam dey ni",
+  "ui_gothere_route": "Poth dekhan",
+  "ui_gothere_wait": "Jayga khoja hochhe…"
  },
  "tables": {
-  "AD_Message": 964,
+  "AD_Message": 981,
   "BIM_Element": 153
  },
  "terms": [

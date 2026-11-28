@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_de_DE.xml"
   ],
-  "rows": 1117,
-  "translated": 1032,
+  "rows": 1134,
+  "translated": 1049,
   "untranslated": 85
  },
  "labels": {
@@ -1129,10 +1129,27 @@
   "ui_exp_frame_db": "DB-Rahmen",
   "ui_exp_frame_refused": "abgelehnt",
   "ui_send_hq": "An HQ senden",
-  "ui_get_team": "Vom Team abrufen"
+  "ui_get_team": "Vom Team abrufen",
+  "ui_gothere": "Dorthin",
+  "ui_gothere_door": "Eingang über Tür {door}",
+  "ui_gothere_door_n": "Eingang über Tür {n} von {total}",
+  "ui_gothere_nodoor": "keine Tür für diesen Raum bekannt",
+  "ui_gothere_ahead": "{m} m geradeaus",
+  "ui_gothere_behind": "{m} m hinter der Tür",
+  "ui_gothere_left": "{m} m nach links",
+  "ui_gothere_right": "{m} m nach rechts",
+  "ui_gothere_atdoor": "direkt an der Tür",
+  "ui_gothere_room": "Raum {name}",
+  "ui_gothere_room_none": "ein Raum ohne Namen",
+  "ui_gothere_near": "nahe {name}, {m} m entfernt",
+  "ui_gothere_at": "bei {name}",
+  "ui_gothere_none": "kein Raum oder benanntes Element in der Nähe",
+  "ui_gothere_nostorey": "dieses Modell benennt hier kein Geschoss",
+  "ui_gothere_route": "Weg zeigen",
+  "ui_gothere_wait": "Ort wird gesucht…"
  },
  "tables": {
-  "AD_Message": 964,
+  "AD_Message": 981,
   "BIM_Element": 153
  },
  "terms": [

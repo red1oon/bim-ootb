@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_bn_BD.xml"
   ],
-  "rows": 1117,
-  "translated": 1014,
+  "rows": 1134,
+  "translated": 1031,
   "untranslated": 103
  },
  "labels": {
@@ -1129,10 +1129,27 @@
   "ui_exp_frame_db": "ডেটাবেস ফ্রেম",
   "ui_exp_frame_refused": "প্রত্যাখ্যাত",
   "ui_send_hq": "সদর দপ্তরে পাঠান",
-  "ui_get_team": "দল থেকে আনুন"
+  "ui_get_team": "দল থেকে আনুন",
+  "ui_gothere": "সেখানে যান",
+  "ui_gothere_door": "{door} দরজা দিয়ে ঢুকুন",
+  "ui_gothere_door_n": "{total}টির মধ্যে {n} নম্বর দরজা দিয়ে ঢুকুন",
+  "ui_gothere_nodoor": "এই ঘরের কোনো দরজা জানা নেই",
+  "ui_gothere_ahead": "সামনে {m} মি",
+  "ui_gothere_behind": "দরজার পিছনে {m} মি",
+  "ui_gothere_left": "বামে {m} মি",
+  "ui_gothere_right": "ডানে {m} মি",
+  "ui_gothere_atdoor": "দরজার ঠিক সামনে",
+  "ui_gothere_room": "ঘর {name}",
+  "ui_gothere_room_none": "নামহীন একটি ঘর",
+  "ui_gothere_near": "{name}-এর কাছে, {m} মি",
+  "ui_gothere_at": "{name}-এ",
+  "ui_gothere_none": "কাছে কোনো ঘর বা নামওয়ালা উপাদান নেই",
+  "ui_gothere_nostorey": "এই মডেল এখানকার কোনো তলার নাম দেয় নি",
+  "ui_gothere_route": "পথ দেখান",
+  "ui_gothere_wait": "জায়গা খোঁজা হচ্ছে…"
  },
  "tables": {
-  "AD_Message": 964,
+  "AD_Message": 981,
   "BIM_Element": 153
  },
  "terms": [

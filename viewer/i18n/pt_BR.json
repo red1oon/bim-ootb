@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_pt_BR.xml"
   ],
-  "rows": 1117,
-  "translated": 1110,
+  "rows": 1134,
+  "translated": 1127,
   "untranslated": 7
  },
  "labels": {
@@ -1129,10 +1129,27 @@
   "ui_exp_frame_db": "referencial do banco",
   "ui_exp_frame_refused": "recusado",
   "ui_send_hq": "Enviar à sede",
-  "ui_get_team": "Receber da equipe"
+  "ui_get_team": "Receber da equipe",
+  "ui_gothere": "Ir até lá",
+  "ui_gothere_door": "entre pela porta {door}",
+  "ui_gothere_door_n": "entre pela porta {n} de {total}",
+  "ui_gothere_nodoor": "nenhuma porta conhecida para esta sala",
+  "ui_gothere_ahead": "{m} m à frente",
+  "ui_gothere_behind": "{m} m atrás da porta",
+  "ui_gothere_left": "{m} m à esquerda",
+  "ui_gothere_right": "{m} m à direita",
+  "ui_gothere_atdoor": "bem na porta",
+  "ui_gothere_room": "sala {name}",
+  "ui_gothere_room_none": "uma sala sem nome",
+  "ui_gothere_near": "perto de {name}, a {m} m",
+  "ui_gothere_at": "em {name}",
+  "ui_gothere_none": "nenhuma sala ou elemento com nome por perto",
+  "ui_gothere_nostorey": "este modelo não nomeia nenhum nível aqui",
+  "ui_gothere_route": "Mostrar o caminho",
+  "ui_gothere_wait": "Procurando o lugar…"
  },
  "tables": {
-  "AD_Message": 964,
+  "AD_Message": 981,
   "BIM_Element": 153
  },
  "terms": [

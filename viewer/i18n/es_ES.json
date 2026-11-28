@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_es_ES.xml"
   ],
-  "rows": 1117,
-  "translated": 1076,
+  "rows": 1134,
+  "translated": 1093,
   "untranslated": 41
  },
  "labels": {
@@ -1129,10 +1129,27 @@
   "ui_exp_frame_db": "marco de la base",
   "ui_exp_frame_refused": "rechazado",
   "ui_send_hq": "Enviar a la sede",
-  "ui_get_team": "Recibir del equipo"
+  "ui_get_team": "Recibir del equipo",
+  "ui_gothere": "Ir allí",
+  "ui_gothere_door": "entrar por la puerta {door}",
+  "ui_gothere_door_n": "entrar por la puerta {n} de {total}",
+  "ui_gothere_nodoor": "no se conoce ninguna puerta de esta sala",
+  "ui_gothere_ahead": "{m} m al frente",
+  "ui_gothere_behind": "{m} m detrás de la puerta",
+  "ui_gothere_left": "{m} m a la izquierda",
+  "ui_gothere_right": "{m} m a la derecha",
+  "ui_gothere_atdoor": "justo en la puerta",
+  "ui_gothere_room": "sala {name}",
+  "ui_gothere_room_none": "una sala sin nombre",
+  "ui_gothere_near": "cerca de {name}, a {m} m",
+  "ui_gothere_at": "en {name}",
+  "ui_gothere_none": "ninguna sala ni elemento con nombre cerca",
+  "ui_gothere_nostorey": "este modelo no nombra ningún nivel aquí",
+  "ui_gothere_route": "Mostrar el camino",
+  "ui_gothere_wait": "Buscando el lugar…"
  },
  "tables": {
-  "AD_Message": 964,
+  "AD_Message": 981,
   "BIM_Element": 153
  },
  "terms": [

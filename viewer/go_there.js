@@ -1,0 +1,316 @@
+// Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+// SPDX-License-Identifier: MIT
+//
+// # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/MOBILE_PERF.md WO-41 "Go there: the place of a clash in words". Witness: viewer/tests/witness_go_there.js (W-GO-THERE).
+// ISSUE: the worker's link lands on a clash (the camera flies to it) but nothing says WHERE that is in words a person can follow while walking.
+// READ THE LOG after every run: §GO_THERE level=<room|near|storey|none> storey= room= door= ahead_m= side= side_m=   (level = which fallback produced the text)
+//
+// ONE PURE FUNCTION  describePlace(point, model) -> { level, storey, room, door, ahead_m, side, side_m, text, ... }   (no DOM, no THREE, no database; node-testable)
+//   point = {x,y,z} IFC metres (the clash point: viewer/measure.js A._clashPoint = the centre of the overlap box, the point the camera flies to; one owner).
+//   model = { levels:[{storey,floorZ}]                        (A.walkStoreyLevels, viewer/walk.js cacheStoreyLevels)
+//             rooms:[{guid,storey,cx,cy,cz,z0?,z1?,rects:[{x0,x1,y0,y1}]}]   (the room graph's room nodes, A.getRoomGraph(); the rooms A.ensureRooms made available)
+//             doorsOf(roomGuid) -> [{guid,name|null,x,y}]       (the doors the graph joins to that room; name = what the model calls it, null = it names nothing)
+//             roomName(roomGuid) -> {number|null, kind|null}    (what the model names the room: IfcSpace Name / ObjectType; null/empty = unnamed)
+//             namedNear(point, radius) -> [{guid,name,box:{x0,x1,y0,y1,z0,z1}}]   (named elements near the point, the clash's own two excluded; used only when no room holds the point)
+//             msg(key) -> template string (the translatable message table; {m} {door} {n} {total} {name} placeholders) }
+//
+// THE FRAME (maths). "Standing in the doorway, facing INTO the room." Plan = IFC (x east, y north), up = +z (the model's up axis).
+//   origin D = the door's position; forward f = unit( room centre C - D ) in the horizontal plane.  up x f = (-fy, fx) is LEFT (right-hand rule: facing +x, left is +y).
+//   for the point P:   ahead = (P - D) . f        left = (P - D) . (-fy, fx)        (left > 0 -> the point is on the left, left < 0 -> on the right; ahead < 0 -> behind the door line)
+//   ahead_m = ahead rounded to 0.5 m (signed); side_m = |left| rounded to 0.5 m; side = 'left' | 'right', null when side_m < 0.5 (the text never says "0 m").
+//   The unrounded numbers come back too: ahead_raw, left_raw (left positive), dist_door_m. A door exactly at the room centre has no direction: no frame (door named, ahead/side null).
+//
+// STOREY. Candidates = levels whose name is a name: not empty, not "Unknown" (the extractor's own filler for an element in no IfcBuildingStorey; measured 976 of 1,119 Duplex
+//   elements carry it) and not "(no storey)" (room_graph.js's filler). storey = the candidate with the greatest floorZ <= point.z (the walk's floor definition: walk.js cacheStoreyLevels
+//   MIN(center_z)); below the lowest floor -> the lowest candidate (flag below_floor). No candidates -> storey null.
+// ROOM. (second pass, only when the first finds none: see 'the room's own storey' below.) The graph rooms of THAT storey (a room's storey name maps to a level by name, else the level whose floorZ is nearest the room's cz — as mission_processor.js levelName does)
+//   whose rectangles hold (P.x, P.y), inclusive; several -> the smallest area; a tie -> the smaller guid. Why the graph's rooms and not LocationAxis.derive: that pass compiles its OWN
+//   rooms in memory (names 'RM_…') and never sees the model's declared IfcSpace names; the route must run on the graph the Find panel uses.
+// DOOR. The door of that room nearest the point in plan; a tie -> the smaller guid.
+// NAMES — ONLY WHAT THE MODEL HOLDS. A door: the model's element_name (through A.friendlyName, the one humaniser: the Revit 'Family:Type:Id' name without its id; when two doors of one room come out
+//   with the same words, the model's raw element_name — which carries the id — is used for those). No shipped model has a mark / tag column (checked: elements_meta columns of 15 extracted
+//   DBs are guid, ifc_class, element_name, storey, discipline, material_name, material_rgba, building (+ id, element_type in four)), so the order is element_name, then element_type where
+//   the column exists, then nothing. A door the model names nothing is "door N of M" (N = rank by guid among the room's doors). A room: IfcSpace ObjectType + Name ("Living Room A102"),
+//   Name alone ("room A102"), ObjectType alone; a compiled room ('RM_' guid, ObjectType COMPILED: the compiler's own '≈ Level 1 R3' numbering) is NOT a model name -> "a room with no name".
+// FALLBACKS. No room holds the point (no rooms compiled, or the point is in a wall/void): level 'near' = storey + the nearest NAMED element (any class, the two clashing elements
+//   excluded) whose box is within RADIUS of the point (3-D distance to the box; ties -> the nearer box centre, then the smaller guid), RADIUS = the model's own storey height = the median gap between consecutive candidate floorZ (fewer than
+//   2 candidates -> no radius -> no 'near'); nothing within -> level 'storey'; no storey either -> level 'none'. Distances rounded to 0.5 m.
+// TEXT. Built from the message table (msg), parts joined with ' · ':  Level 2 · Living Room A102 · enter by door Single-Flush — 0762 x 2032mm · 5 m ahead, 3 m to the left
+// ENTRY IN THE VIEWER: the button on the clash view (viewer/measure.js A._goThereButton) -> APP.lazy('gothere') -> A.openGoThere(clash): a sheet with the sentence large + "Show the way"
+//   (A.drawRoutePoints, owner 'gothere', door -> point) when the level is 'room' and the room has a door. Loaded on demand; nothing at boot.
+(function (root) {
+  'use strict';
+
+  var DEFAULT_MSG = {
+    ui_gothere: 'Go there',
+    ui_gothere_door: 'enter by door {door}',
+    ui_gothere_door_n: 'enter by door {n} of {total}',
+    ui_gothere_nodoor: 'no door known for this room',
+    ui_gothere_ahead: '{m} m ahead',
+    ui_gothere_behind: '{m} m behind the door',
+    ui_gothere_left: '{m} m to the left',
+    ui_gothere_right: '{m} m to the right',
+    ui_gothere_atdoor: 'right at the door',
+    ui_gothere_room: 'room {name}',
+    ui_gothere_room_none: 'a room with no name',
+    ui_gothere_near: 'near {name}, {m} m away',
+    ui_gothere_at: 'at {name}',
+    ui_gothere_none: 'no room or named element nearby',
+    ui_gothere_nostorey: 'this model names no level here',
+    ui_gothere_route: 'Show the way',
+    ui_gothere_wait: 'Finding the place…'
+  };
+
+  function _num(v) { return typeof v === 'number' && isFinite(v); }
+  function _s(v) { return v == null ? '' : String(v).trim(); }
+  function round05(x) { var r = Math.round(Math.abs(x) * 2) / 2; return (x < 0 && r !== 0) ? -r : r; }   // signed, never -0
+  function fmt(m) { return (m % 1 === 0) ? String(m) : m.toFixed(1); }
+  function fill(t, kv) { return String(t).replace(/\{(\w+)\}/g, function (all, k) { return kv && kv[k] != null ? kv[k] : all; }); }
+  var UNNAMED_LEVEL = /^(|unknown|\(no storey\))$/i;
+
+  // the candidate levels: named ones, by floorZ ascending
+  function levelCandidates(levels) {
+    return (levels || []).filter(function (l) { return l && _num(l.floorZ) && !UNNAMED_LEVEL.test(_s(l.storey)); })
+      .slice().sort(function (a, b) { return a.floorZ - b.floorZ; });
+  }
+  function storeyAt(z, cands) {
+    if (!cands.length) return { storey: null, below_floor: false };
+    var pick = null; cands.forEach(function (l) { if (l.floorZ <= z) pick = l; });
+    return pick ? { storey: pick.storey, floorZ: pick.floorZ, below_floor: false } : { storey: cands[0].storey, floorZ: cands[0].floorZ, below_floor: true };
+  }
+  // the model's own scale for "nearby": the median gap between consecutive floors
+  function storeyHeight(cands) {
+    if (cands.length < 2) return null;
+    var g = []; for (var i = 1; i < cands.length; i++) g.push(cands[i].floorZ - cands[i - 1].floorZ);
+    g.sort(function (a, b) { return a - b; });
+    var h = g.length % 2 ? g[(g.length - 1) / 2] : (g[g.length / 2 - 1] + g[g.length / 2]) / 2;
+    return h > 0 ? h : null;
+  }
+  function levelOfRoom(room, cands) {
+    for (var i = 0; i < cands.length; i++) if (String(cands[i].storey) === String(room.storey)) return cands[i].storey;
+    var best = null, bd = Infinity;
+    cands.forEach(function (l) { var d = Math.abs(l.floorZ - (_num(room.cz) ? room.cz : 0)); if (d < bd) { bd = d; best = l.storey; } });
+    return best;
+  }
+  function holds(room, x, y) {
+    for (var i = 0; i < (room.rects || []).length; i++) { var r = room.rects[i]; if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true; }
+    return false;
+  }
+  function area(room) { return (room.rects || []).reduce(function (s, r) { return s + (r.x1 - r.x0) * (r.y1 - r.y0); }, 0); }
+  function distToBox(p, b) {
+    var dx = Math.max(b.x0 - p.x, 0, p.x - b.x1), dy = Math.max(b.y0 - p.y, 0, p.y - b.y1), dz = Math.max(b.z0 - p.z, 0, p.z - b.z1);
+    return Math.sqrt(dx * dx + dy * dy + dz * dz);
+  }
+  // the frame: standing at door D facing the room centre C. Returns null when D = C (no direction).
+  function frameOf(D, C, P) {
+    var fx = C.x - D.x, fy = C.y - D.y, n = Math.sqrt(fx * fx + fy * fy);
+    if (!(n > 1e-9)) return null;
+    fx /= n; fy /= n;
+    var dx = P.x - D.x, dy = P.y - D.y;
+    return { ahead: dx * fx + dy * fy, left: dx * (-fy) + dy * fx, f: [fx, fy] };
+  }
+  function roomText(nm, msg) {
+    var number = _s(nm && nm.number), kind = _s(nm && nm.kind);
+    if (kind && number) return kind + ' ' + number;
+    if (kind) return kind;
+    if (number) return fill(msg('ui_gothere_room'), { name: number });
+    return null;
+  }
+
+  function describePlace(point, model) {
+    model = model || {};
+    var msg = function (k) { var t = model.msg ? model.msg(k) : null; return t || DEFAULT_MSG[k] || k; };
+    var cands = levelCandidates(model.levels), st = storeyAt(point.z, cands);
+    var out = { level: 'none', storey: st.storey, below_floor: !!st.below_floor, room: null, room_guid: null, room_named: false, door: null, door_guid: null, door_named: false,
+      door_n: null, door_total: null, door_x: null, door_y: null, ahead_m: null, side: null, side_m: null, ahead_raw: null, left_raw: null, near: null, near_m: null,
+      rooms: (model.rooms || []).length, floorZ: st.storey == null ? null : st.floorZ, text: '' };
+    var parts = [];
+    if (st.storey != null) parts.push(st.storey);
+    else parts.push(msg('ui_gothere_nostorey'));
+
+    // ── room level ──
+    var held = [];
+    if (st.storey != null) (model.rooms || []).forEach(function (r) {
+      if (levelOfRoom(r, cands) === st.storey && holds(r, point.x, point.y)) held.push(r);
+    });
+    held.sort(function (a, b) { return (area(a) - area(b)) || (String(a.guid) < String(b.guid) ? -1 : 1); });
+    var room = held[0] || null;
+    // the room's own storey, when the floors rule found no room: rooms of ANY storey that hold (x,y) and whose own height range (z0..z1) holds z; the one whose centre is nearest z.
+    // Measured need (Clinic): MIN(center_z) per storey is no floor there (Level 1 -0.6, Level 2 -0.5, 'Second Floor' -0.7 while its rooms stand at 1.9 and 6.5), so the floors rule names
+    // the wrong storey and finds no room; the model's own room says which storey it is on. The storey reported is then the ROOM'S.
+    if (!room) {
+      var alt = (model.rooms || []).filter(function (r) { return _num(r.z0) && _num(r.z1) && point.z >= r.z0 && point.z <= r.z1 && holds(r, point.x, point.y); });
+      alt.sort(function (a, b) { return (Math.abs(a.cz - point.z) - Math.abs(b.cz - point.z)) || (String(a.guid) < String(b.guid) ? -1 : 1); });
+      if (alt.length) { room = alt[0]; out.storey_from = 'room'; out.storey = room.storey; out.floorZ = room.z0; parts[0] = room.storey; }
+    }
+    if (room) {
+      out.level = 'room'; out.room_guid = room.guid;
+      var rt = roomText(model.roomName ? model.roomName(room.guid) : null, msg);
+      out.room = rt; out.room_named = rt != null;
+      parts.push(rt != null ? rt : msg('ui_gothere_room_none'));
+      var doors = (model.doorsOf ? model.doorsOf(room.guid) : []) || [];
+      doors = doors.filter(function (d) { return d && _num(d.x) && _num(d.y); }).slice().sort(function (a, b) { return String(a.guid) < String(b.guid) ? -1 : 1; });
+      if (!doors.length) parts.push(msg('ui_gothere_nodoor'));
+      else {
+        var best = null, bd = Infinity, bi = -1;
+        doors.forEach(function (d, i) { var dd = Math.hypot(d.x - point.x, d.y - point.y); if (dd < bd) { bd = dd; best = d; bi = i; } });   // ascending guid order: a tie keeps the smaller guid
+        out.door_guid = best.guid; out.door_x = best.x; out.door_y = best.y; out.door_total = doors.length; out.door_n = bi + 1; out.dist_door_m = bd;
+        var dn = _s(best.name);
+        out.door_named = dn !== '';
+        out.door = dn !== '' ? dn : null;
+        parts.push(dn !== '' ? fill(msg('ui_gothere_door'), { door: dn }) : fill(msg('ui_gothere_door_n'), { n: bi + 1, total: doors.length }));
+        var fr = frameOf({ x: best.x, y: best.y }, { x: room.cx, y: room.cy }, point);
+        if (fr) {
+          out.ahead_raw = fr.ahead; out.left_raw = fr.left;
+          out.ahead_m = round05(fr.ahead);
+          var sm = round05(Math.abs(fr.left));
+          out.side_m = sm; out.side = sm >= 0.5 ? (fr.left > 0 ? 'left' : 'right') : null;
+          var bits = [];
+          if (out.ahead_m > 0) bits.push(fill(msg('ui_gothere_ahead'), { m: fmt(out.ahead_m) }));
+          else if (out.ahead_m < 0) bits.push(fill(msg('ui_gothere_behind'), { m: fmt(-out.ahead_m) }));
+          if (out.side) bits.push(fill(msg(out.side === 'left' ? 'ui_gothere_left' : 'ui_gothere_right'), { m: fmt(out.side_m) }));
+          parts.push(bits.length ? bits.join(', ') : msg('ui_gothere_atdoor'));
+        }
+      }
+    } else if (out.storey != null) {
+      // ── near level: the nearest NAMED element within the storey height ──
+      var radius = storeyHeight(cands), nearest = null, nd = Infinity, ndc = Infinity;
+      out.radius_m = radius;
+      if (radius != null && model.namedNear) {
+        (model.namedNear(point, radius) || []).forEach(function (e) {
+          if (!e || !_s(e.name) || !e.box) return;
+          var d = distToBox(point, e.box), dc = Math.hypot((e.box.x0 + e.box.x1) / 2 - point.x, (e.box.y0 + e.box.y1) / 2 - point.y, (e.box.z0 + e.box.z1) / 2 - point.z);
+          // the order: box distance, then the distance to the box's centre (of several boxes the point is inside, the one it is most "at"), then the smaller guid
+          if (d <= radius && (!nearest || d < nd || (d === nd && (dc < ndc || (dc === ndc && String(e.guid) < String(nearest.guid)))))) { nd = d; ndc = dc; nearest = e; }
+        });
+      }
+      if (nearest) {
+        out.level = 'near'; out.near = _s(nearest.name); out.near_m = round05(nd);
+        parts.push(out.near_m > 0 ? fill(msg('ui_gothere_near'), { name: out.near, m: fmt(out.near_m) }) : fill(msg('ui_gothere_at'), { name: out.near }));
+      } else { out.level = 'storey'; parts.push(msg('ui_gothere_none')); }
+    }
+    out.text = parts.join(' · ');
+    return out;
+  }
+
+  function logLine(r) {
+    return '§GO_THERE level=' + r.level + ' storey=' + (r.storey == null ? '' : r.storey) + ' room=' + (r.room == null ? (r.level === 'room' ? '(no name)' : '') : r.room) +
+      ' door=' + (r.door != null ? r.door : (r.door_guid ? 'door ' + r.door_n + ' of ' + r.door_total : '')) +
+      ' ahead_m=' + (r.ahead_m == null ? '' : r.ahead_m) + ' side=' + (r.side == null ? '' : r.side) + ' side_m=' + (r.side_m == null ? '' : r.side_m) +
+      (r.level === 'near' ? ' near=' + r.near + ' near_m=' + r.near_m : '') + ' rooms=' + r.rooms + (r.below_floor ? ' below_floor=1' : '') + (r.storey_from ? ' storey_from=' + r.storey_from : '');
+  }
+
+  var API = { describePlace: describePlace, frameOf: frameOf, storeyAt: storeyAt, storeyHeight: storeyHeight, levelCandidates: levelCandidates, round05: round05, distToBox: distToBox,
+    roomText: roomText, logLine: logLine, DEFAULT_MSG: DEFAULT_MSG };
+
+  // ───────────────────────────────── the viewer side (a browser only; the pure part above never reads the page) ─────────────────────────────────
+  function setupGoThere(A) {
+    if (A.openGoThere) return;
+    function _msg(k) { return (typeof _TRL !== 'undefined' && _TRL[k]) || DEFAULT_MSG[k] || k; }
+    function _q(sql, args) { try { return A.dbQuery(sql, args || []) || []; } catch (e) { return []; } }
+
+    // the model, from the open building. Everything the pure function asks for is read here, once per call.
+    async function _roomsReady() {
+      var note = '';
+      try {
+        await A.loadNavigate();
+        if (A.ensureRooms) { var er = await A.ensureRooms({}); note = 'ensureRooms=' + (er && er.status) + (er && er.rooms != null ? ' rooms=' + er.rooms : ''); }
+      } catch (e) { note = 'rooms unavailable: ' + (e && e.message); }
+      var g = null; try { g = A.getRoomGraph ? A.getRoomGraph() : null; } catch (e2) { g = null; }
+      return { graph: g, note: note };
+    }
+    function _buildModel(graph, exclude) {
+      if (!(A.walkStoreyLevels && A.walkStoreyLevels.length) && A.cacheStoreyLevels) A.cacheStoreyLevels();
+      var nodes = graph && graph.nodesByGuid ? graph.nodesByGuid : {};
+      var rooms = Object.keys(nodes).map(function (k) { return nodes[k]; }).filter(function (n) { return n.kind === 'room' && n.rects && n.rects.length; });
+      // each room's own height range, from the model's IfcSpace rows (centre_z -/+ size_z/2; a multi-rect room: the union)
+      var zr = {}, zrows = _q("SELECT COALESCE(room_guid, guid), center_z, size_z FROM spatial_structure WHERE type = 'IfcSpace' AND size_z IS NOT NULL AND center_z IS NOT NULL");
+      if (!zrows.length) zrows = _q("SELECT guid, center_z, size_z FROM spatial_structure WHERE type = 'IfcSpace' AND size_z IS NOT NULL AND center_z IS NOT NULL");
+      zrows.forEach(function (r) { var a = r[1] - r[2] / 2, b = r[1] + r[2] / 2, o = zr[r[0]]; zr[r[0]] = o ? [Math.min(o[0], a), Math.max(o[1], b)] : [a, b]; });
+      rooms = rooms.map(function (n) { var z = zr[n.guid]; return z ? Object.assign({}, n, { z0: z[0], z1: z[1] }) : n; });
+      var doorCache = {};
+      function doorsOf(rg) {
+        if (doorCache[rg]) return doorCache[rg];
+        var seen = {}, out = [];
+        (graph && graph.edges || []).forEach(function (e) {
+          if (!e.doorGuid || (e.a !== rg && e.b !== rg) || seen[e.doorGuid]) return;
+          var n = nodes[e.doorGuid];
+          if (!n) { var o = nodes[e.a === rg ? e.b : e.a]; if (o && o.kind === 'exit') n = o; }   // an exit door: its node is the exit point (room_graph E4)
+          if (!n || !_num(n.cx) || !_num(n.cy)) return;
+          seen[e.doorGuid] = 1;
+          out.push({ guid: e.doorGuid, raw: _s(e.doorName || n.name), x: n.cx, y: n.cy });
+        });
+        // the model's name for each door: element_name through the one humaniser; two doors of one room with the same words -> the raw element_name (it carries the id)
+        out.forEach(function (d) { d.name = d.raw ? ((typeof A.friendlyName === 'function') ? A.friendlyName(d.raw, 'IfcDoor') : d.raw) : null; });
+        var count = {}; out.forEach(function (d) { if (d.name) count[d.name] = (count[d.name] || 0) + 1; });
+        out.forEach(function (d) { if (d.name && count[d.name] > 1) d.name = d.raw; });
+        doorCache[rg] = out; return out;
+      }
+      function roomName(rg) {
+        if (/^RM_/.test(rg)) return null;   // a compiled room: the compiler's numbering, not a model name
+        var r = _q('SELECT name, object_type FROM spatial_structure WHERE guid = ?', [rg])[0];
+        if (!r) { var n = nodes[rg]; return n && n.name && n.name !== rg && !/^≈/.test(n.name) ? { number: n.name, kind: null } : null; }
+        var kind = _s(r[1]); if (/^COMPILED$/i.test(kind)) return null;
+        return { number: _s(r[0]) || null, kind: kind || null };
+      }
+      function namedNear(p, radius) {
+        var rows = _q('SELECT m.guid, m.element_name, m.ifc_class, t.center_x, t.center_y, t.center_z, t.bbox_x, t.bbox_y, t.bbox_z FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid ' +
+          "WHERE m.element_name IS NOT NULL AND m.element_name <> '' AND ABS(t.center_x - ?) <= ? + t.bbox_x / 2 AND ABS(t.center_y - ?) <= ? + t.bbox_y / 2 AND ABS(t.center_z - ?) <= ? + t.bbox_z / 2",
+          [p.x, radius, p.y, radius, p.z, radius]);
+        return rows.filter(function (r) { return exclude.indexOf(r[0]) < 0; }).map(function (r) {
+          return { guid: r[0], name: (typeof A.friendlyName === 'function') ? A.friendlyName(r[1], r[2]) : r[1],
+            box: { x0: r[3] - r[6] / 2, x1: r[3] + r[6] / 2, y0: r[4] - r[7] / 2, y1: r[4] + r[7] / 2, z0: r[5] - r[8] / 2, z1: r[5] + r[8] / 2 } };
+        });
+      }
+      return { levels: A.walkStoreyLevels, rooms: rooms, doorsOf: doorsOf, roomName: roomName, namedNear: namedNear, msg: _msg };
+    }
+
+    // the clash's place, in words. Returns the description (and logs the §GO_THERE line).
+    A.describeClashPlace = async function (c) {
+      var pt = A._clashPoint(c);
+      if (!pt) { console.log('§GO_THERE level=none storey= room= door= ahead_m= side= side_m= (the clash pair has no position)'); return null; }
+      var R = await _roomsReady();
+      var r = describePlace(pt, _buildModel(R.graph, [c[0], c[1]]));
+      r.point = pt; r.rooms_note = R.note;
+      console.log(logLine(r) + (R.note ? ' (' + R.note + ')' : ''));
+      A._goThere = r;
+      return r;
+    };
+
+    function _routeLine(r) {
+      if (!A.drawRoutePoints || r.floorZ == null) return 0;
+      A.clearRoutePoints && A.clearRoutePoints('gothere');
+      var a = { x: r.door_x, y: r.door_y, z: r.floorZ }, b = { x: r.point.x, y: r.point.y, z: r.floorZ };
+      var n = A.drawRoutePoints([a, b], [a, b], { owner: 'gothere' });
+      console.log('§GO_THERE_ROUTE door=' + (r.door || ('door ' + r.door_n + ' of ' + r.door_total)) + ' meshes=' + n);
+      if (A.markDirty) A.markDirty();
+      return n;
+    }
+
+    A.openGoThere = async function (c) {
+      var ID = 'gothere-panel', p = document.getElementById(ID);
+      if (!p) {
+        var body = document.createElement('div');
+        body.innerHTML = '<div id="gothere-text" style="font:600 22px/1.35 sans-serif;color:#fff;padding:6px 4px 10px;margin-right:34px"></div><div id="gothere-actions" style="display:flex;gap:8px;padding:0 4px 4px"></div>';
+        p = A.createPanel(ID, { closable: true, onClose: function () { A.clearRoutePoints && A.clearRoutePoints('gothere'); if (A.markDirty) A.markDirty(); },
+          style: { position: 'fixed', top: '120px', left: '8px', zIndex: '1101', width: '340px', padding: '14px 12px' }, content: body });
+      }
+      var tx = p.querySelector('#gothere-text'), ac = p.querySelector('#gothere-actions');
+      tx.textContent = _msg('ui_gothere_wait'); ac.innerHTML = ''; p.style.display = 'block';
+      var r = await A.describeClashPlace(c);
+      if (!r) { tx.textContent = _msg('ui_gothere_nostorey'); return null; }
+      tx.textContent = r.text;
+      if (r.level === 'room' && r.door_guid) {
+        var b = document.createElement('button'); b.type = 'button'; b.id = 'gothere-route'; b.textContent = _msg('ui_gothere_route');
+        b.style.cssText = 'flex:1;min-height:44px;border:0;border-radius:10px;background:#ff9100;color:#000;font:600 17px sans-serif';
+        b.addEventListener('click', function () { _routeLine(r); });
+        ac.appendChild(b);
+      }
+      return r;
+    };
+    console.log('§GO_THERE_READY');
+  }
+
+  root.GoThere = API; root.setupGoThere = setupGoThere;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
