@@ -39,6 +39,11 @@
 // WO-8 (civil: road standards / report, earthworks, chainage grid, speed zones, the civil section modes, the ALT+C road panels) changes to this witness:  no civil building is on the build machine, so the four civil-only rows (Road standards, Road report,
 //   Earthworks, Roadworks: panels.js civilOnly) are judged on the Duplex with the model predicate forced (`APP.isCivilModel = () => true` set right after the viewer is ready, on BOTH phones, in a page of their own: runCivilUi) — the baseline phone then lists the four
 //   drawer rows and Pill Icons toggles, the gated phone none; the Help list is read as for every group. The kept phone legs (P3) run on the Duplex and say nothing about a civil model's own behaviour. R2: a bare setup call (main.js) and the four rows' platform gate.
+// WO-9 (import + export: the IFC import wizard, IFC / BCF / Excel / print export, the Export menu) changes to this witness:  P4 gains (a) the ISSUE LOG probe (a fixture issue is put into the phone's issues store; the Issue Log is opened: the list row, the
+//   card, Send to HQ (no team paired: the same §HQ_SEND line and the same number of files downloaded), Get from team (hidden on both: no pairing); the toolbar's Export Excel / Export BCF buttons are shown by the baseline phone and hidden by the gated phone, every
+//   other button equal), (b) the SAVE PILL probe (the phone's Export pill: the baseline phone opens the menu and its Building (.db) row saves; the gated phone has no menu and the pill saves directly: the two saved files hold the same tables and rows),
+//   (c) the LINK probes (`?open=store:<hash>` answers at once on a gated phone instead of waiting for import.js; `?wizard=1&db=<url>` prints §WIZARD_SKIP and starts nothing; no page error either way). The SheetJS wait of the Issue Log step is skipped when excel.js
+//   is not loaded. R2: a bare setup call, the Issue Log button sync, the Export pill's direct save, the link fast-fail.
 // VERDICT: §W-PHONE-AXE group=<g> checks=<n> fail=<n> inconclusive=<n> verdict=PASS|FAIL|INCONCLUSIVE   (PASS allows ONLY the R3 "no deps edge in the group" inconclusive; any other inconclusive = INCONCLUSIVE)
 // Run:  node viewer/tests/witness_phone_axe.js --group rules   (env: GROUP=rules  BASE_REF=<default: the merge-base of HEAD and origin/main, i.e. origin/main once it is merged in>  PW=<playwright path>  PHONE_AXE_LOG=<file>  TIMING_RUNS=5)
 'use strict';
@@ -70,6 +75,7 @@ const GROUP_FILES = Object.entries(MAN.modules).filter(([, v]) => v.phone === fa
 const GROUP_ROWS = { rules: ['Sanity', 'Egress'], film: ['MaxQ Movie'], filmsound: ['Sound FX'], fourd: ['Time Machine', '4D Window'], still: ['Populate'], section: ['Section Cut'], civil: ['Road standards', 'Road report', 'Earthworks', 'Roadworks'] };
 // a group with no `setup*` function (fourd): D1 reads the globals KEPT code calls when they exist (the census's §PHONE_BARE names defined in the group's files) — all must be defined when initViewer starts on a desktop
 const GROUP_ENTRIES = { fourd: ['toggleTimeMachine', 'tmGetState', 'tmJumpToElement', 'tmJumpToPhase', 'tmGenerateTimeline', 'tmRefoldSchedule', 'tmResweep', 'ScheduleRead4D', 'ScheduleSync', 'Info4DPanel', 'ScheduleInject'], still: ['SkyOcc', 'SourcedLight', 'ShadowCascade', 'LightZones'],
+  import: ['buildImportDBs', 'WizardClassify', 'WizardStoreys', 'WizardOrientation'], export: ['PrintSheet', 'LodIfc', 'LodReader'],
   grid2d: ['GridViews', 'GridDims', 'DocCanvas', 'GridDrag', 'GridAssembler'], section: ['SectionCut', 'GridScissors'] };   // grid2d / section (WO-7): the globals kept code reads (census §PHONE_BARE: picking.js, measure.js, tools.js, universal_history.js, bom_extract.js, panels.js, main.js); setupGridOverlay / setupWing2D are found by the `setup*` scan   // still: the globals scene.js / main.js / tools.js / streaming.js read (census §PHONE_BARE); setupGIPoc is found by the `setup*` scan
 const ROWS = [].concat(...GROUPS.map(g => GROUP_ROWS[g] || []));
 // ONE mutation per group for the red control R2 (a guard of the group's own step removed): `must` = which phone check has to catch it
@@ -94,6 +100,11 @@ RED2.still = [{ file: 'viewer/scene.js', from: "else if (!_noStill) console.warn
 RED2.grid2d = [{ file: 'viewer/main.js', from: "if (typeof GridAssembler !== 'undefined') GridAssembler.init(APP);", to: 'if (true) GridAssembler.init(APP);', must: 'P2', re: /GridAssembler/ },
   { file: 'viewer/main.js', from: "if (window._isMobile) { APP.status.textContent = '2D views are desktop-only';", to: "if (false) { APP.status.textContent = '2D views are desktop-only';", must: 'P4twoD', re: /2D/ },
   { file: 'viewer/tools.js', from: 'mat.opacity = 0.3;\n          mat.side = THREE.DoubleSide;', to: 'mat.opacity = 0.3;\n          mat.side = THREE.FrontSide;', must: 'P3xray', re: /xray/ }];
+RED2.export = [{ file: 'viewer/main.js', from: 'window.setupBcfExport, window.setupIfcExportShared', to: 'setupBcfExport, window.setupIfcExportShared', must: 'P2', re: /setupBcfExport/ },
+  { file: 'viewer/issues.js', from: "if (b) b.style.display = typeof A[p[1]] === 'function' ? '' : 'none'; });", to: "if (b) b.style.display = ''; });", must: 'P4issue', re: /export/ },
+  { file: 'viewer/panels.js', from: " else if (A.saveModelDb) A.saveModelDb(); },   // MOBILE_PERF WO-9", to: " },   // MOBILE_PERF WO-9", must: 'P4pill', re: /save/ }];
+RED2.import = [{ file: 'viewer/main.js', from: "if (typeof setupImport === 'function') setupImport(APP);", to: 'setupImport(APP);', must: 'P2', re: /setupImport/ },
+  { file: 'viewer/main.js', from: "if (window._caps && window._caps.phone && typeof APP.importMultiIFC !== 'function') {", to: "if (false) {", must: 'P4link', re: /open/ }];
 RED2.civil = [{ file: 'viewer/main.js', from: "if (typeof window.setupRoadStandards === 'function') window.setupRoadStandards(APP);", to: 'window.setupRoadStandards(APP);', must: 'P2', re: /setupRoadStandards/ },
   { file: 'viewer/panels.js', edit: tx => { const n = (tx.match(/platform: 'desktop', civilOnly: true,/g) || []).length; if (n !== 4) throw new Error('R2: expected 4 civil rows with platform desktop, found ' + n); return tx.replace(/platform: 'desktop', civilOnly: true,/g, 'platform: null, civilOnly: true,'); }, must: 'P4civil', re: /road/i },
   { file: 'viewer/panels.js', edit: tx => tx.replace(/platform: 'desktop', civilOnly: true,/g, 'platform: null, civilOnly: true,'), must: 'P4', re: /Road/ }];
@@ -211,7 +222,7 @@ async function run(browser, port, opts) {
     const row = pill && await tapEl(page, '#drawer-row-issues'); await page.waitForTimeout(1200);
     r.steps.issues = await page.evaluate(() => { const p = document.getElementById('issues-panel'); return !!(p && p.classList.contains('active')); }); r.mark.issues = cons.length;
     r.steps.walkAfter = await page.evaluate(() => APP.walkModeActive === true);   // Walk is still on after the pick and the Issue Log (the Find panel below leaves Walk, nf_panel_search.js:62-71)
-    await page.waitForFunction(() => typeof XLSX !== 'undefined', null, { timeout: 20000 }).catch(() => {});   // the Issue Log loads SheetJS on demand (excel.js): wait for it in every run, so its § line is not a race
+    if (await page.evaluate(() => typeof window.APP.exportIssuesExcel === 'function')) await page.waitForFunction(() => typeof XLSX !== 'undefined', null, { timeout: 20000 }).catch(() => {});   // the Issue Log loads SheetJS on demand (excel.js): wait for it in every run that has excel.js, so its § line is not a race (a phone without excel.js never asks for it)
     await page.waitForTimeout(1000);
     // WO-4 step 5: the Find panel + one search (the Find lane is a KEPT phone feature), then the Ask answer "exit_path" (find_ask.js runExit -> A.escapeRouteBuild, a film-group file the rule-4 census line points at)
     r.mark.findStart = cons.length;
@@ -442,6 +453,83 @@ function fxState(b, a) {
   return { state: 'PASS', why: detail };
 }
 
+// ---- WO-9 legs ----
+/** The Issue Log on a phone, with one fixture issue in the phone's own issues store: the list row, the card, Send to HQ (no team paired: share / download route), Get from team, and which toolbar buttons are shown. */
+async function runIssueUi(browser, port) {
+  const ctx = await browser.newContext(Object.assign({}, PHONE, { acceptDownloads: true })), page = await ctx.newPage(), cons = [], errs = [], downloads = [];
+  page.on('console', m => cons.push(m.text())); page.on('pageerror', e => errs.push(String(e.message).slice(0, 240))); page.on('download', d => downloads.push(d.suggestedFilename()));
+  await page.goto('http://127.0.0.1:' + port + URL_PATH, { waitUntil: 'domcontentloaded' });
+  const ready = await waitReady(page); let o = null;
+  if (ready) o = await page.evaluate(async () => {
+    const A = window.APP, sleep = ms => new Promise(r => setTimeout(r, ms)), out = {};
+    const db = await A._openIssuesDB(), tx = db.transaction('issues', 'readwrite');
+    tx.objectStore('issues').add({ jpeg_blob: new Blob([new Uint8Array([255, 216, 255, 217])], { type: 'image/jpeg' }), gps_lat: null, gps_lng: null, gps_accuracy: null, compass_heading: null, timestamp: '2026-01-02T03:04:05.000Z', element_guid: 'WITNESS-GUID-0001', element_class: 'IfcDoor', element_name: 'Witness door', building: A.activeBuilding || '', storey: 'L1', discipline: 'ARC', notes: 'fixture' });
+    await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; }); db.close();
+    A.toggleIssues(); await sleep(1800);
+    const panel = document.getElementById('issues-panel'); out.open = !!(panel && panel.classList.contains('active'));
+    out.buttons = panel ? [...panel.querySelectorAll('.issues-toolbar button')].map(b => { const t = b.textContent.replace(/\s+/g, ' ').trim(); return [/Export Excel/.test(t) ? 'issues-export-excel' : /Export BCF/.test(t) ? 'issues-export-bcf' : (b.id || t.slice(0, 16)), !!b.offsetWidth]; }) : [];   // by label: the baseline page's two export buttons carry no id
+    const cards = panel ? panel.querySelectorAll('#issues-list .issue-card') : []; out.rows = cards.length; out.rowText = cards.length ? cards[0].innerText.replace(/\s+/g, ' ').slice(0, 160) : '';
+    if (cards.length) { cards[0].click(); await sleep(900); const dv = document.getElementById('issue-detail-view'); out.card = !!(dv && dv.classList.contains('active')); out.cardClass = (document.getElementById('issue-d-class') || {}).textContent || ''; A._issueBackToList(); await sleep(500); }
+    try { out.send = await Promise.race([A.sendToHq(), sleep(15000).then(() => 'timeout')]); } catch (e) { out.sendErr = String(e && e.message).slice(0, 80); }
+    await sleep(1200); out.status = (A.status && A.status.textContent) || '';
+    return out; }).catch(e => ({ err: String(e.message).slice(0, 160) }));
+  await ctx.close(); return { ready, errs, o, downloads, hq: cons.filter(t => /^§HQ_SEND/.test(t)).map(t => t.replace(/\d{10,}/g, 'N')) };
+}
+const EXPORT_BTN = ['issues-export-excel', 'issues-export-bcf'];
+function issueUiSame(b, a) {
+  if (!b || !a || !b.o || !a.o || b.o.err || a.o.err || !a.ready || !b.ready) return { state: 'INCONCLUSIVE', why: 'the Issue Log probe did not run in both phones: ' + JSON.stringify([b && b.o && b.o.err, a && a.o && a.o.err]) };
+  const shown = (x, id) => (x.o.buttons.find(t => t[0] === id) || [id, null])[1], other = x => JSON.stringify(x.o.buttons.filter(t => !EXPORT_BTN.includes(t[0])));
+  const nm = d => d.map(f => f.replace(/\d+/g, 'N')).sort().join(',');
+  const d = `Issue Log open ${b.o.open}/${a.o.open}; toolbar branch ${JSON.stringify(b.o.buttons)} baseline ${JSON.stringify(a.o.buttons)}; list rows ${b.o.rows}/${a.o.rows} (equal text ${b.o.rowText === a.o.rowText}); card ${b.o.card}/${a.o.card} class "${b.o.cardClass}"/"${a.o.cardClass}"; Send to HQ ${b.o.send}/${a.o.send}, §HQ_SEND ${JSON.stringify(b.hq)} vs ${JSON.stringify(a.hq)}, downloads ${nm(b.downloads)} vs ${nm(a.downloads)}; page errors ${b.errs.length}/${a.errs.length}`;
+  if (!a.o.open || a.o.rows < 1 || !a.o.card || !a.o.send || EXPORT_BTN.some(id => shown(a, id) !== true)) return { state: 'INCONCLUSIVE', why: 'the baseline phone does not show the list / card / Send to HQ / both export buttons: nothing is proven. ' + d };
+  if (!b.o.open || b.o.rows !== a.o.rows || b.o.rowText !== a.o.rowText || !b.o.card || b.o.cardClass !== a.o.cardClass || b.o.send !== a.o.send || JSON.stringify(b.hq) !== JSON.stringify(a.hq) || nm(b.downloads) !== nm(a.downloads) || b.errs.length || EXPORT_BTN.some(id => shown(b, id) !== false) || other(b) !== other(a)) return { state: 'FAIL', why: d };
+  return { state: 'PASS', why: 'the baseline phone shows Export Excel and Export BCF, the gated phone hides both; list, card, Send to HQ, Get from team and Clear All equal. ' + d };
+}
+/** The phone's Export pill: baseline = the menu, then its Building (.db) row; gated = no menu, the pill saves at once. showSaveFilePicker is replaced by a byte keeper; the saved file is opened again and its tables and rows read. */
+async function runPillSave(browser, port) {
+  const ctx = await browser.newContext(PHONE), page = await ctx.newPage(), cons = [], errs = [];
+  page.on('console', m => cons.push(m.text())); page.on('pageerror', e => errs.push(String(e.message).slice(0, 240)));
+  await page.addInitScript(() => { window.showSaveFilePicker = async () => ({ name: 'witness_save.db', createWritable: async () => ({ write: async b => { window.__saved = new Uint8Array(await b.arrayBuffer()); }, close: async () => {} }) }); });
+  await page.goto('http://127.0.0.1:' + port + URL_PATH, { waitUntil: 'domcontentloaded' });
+  const ready = await waitReady(page);
+  const o = ready ? await page.evaluate(async () => {
+    const A = window.APP, sleep = ms => new Promise(r => setTimeout(r, ms)), out = {};
+    const act = (window._mainPillActions || []).find(x => x.id === 'save'); out.pill = !!act; out.pillShownOnRail = !!document.getElementById('pill-save');
+    window.__saved = null; act.fn(); await sleep(1500);
+    const ep = document.getElementById('v-export-panel'); out.menu = !!(ep && ep.style.display === 'block'); out.menuRows = ep ? [...ep.querySelectorAll('.ve-row')].map(e => e.getAttribute('data-key')) : [];
+    out.path = window.__saved ? 'direct' : 'none';
+    if (!window.__saved && out.menu) { const r = ep.querySelector('.ve-row[data-key="db"]'); if (r) { r.click(); out.path = 'menu'; } }
+    for (let i = 0; i < 60 && !window.__saved; i++) await sleep(250);
+    if (!window.__saved) { out.err = 'nothing saved'; return out; }
+    const db2 = new A.db.constructor(window.__saved), tb = db2.exec("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"); out.tables = (tb[0] ? tb[0].values : []).map(v => { let n = -1; try { n = db2.exec('SELECT COUNT(*) FROM "' + v[0] + '"')[0].values[0][0]; } catch (e) { /* virtual */ } return [v[0], n]; }); db2.close(); out.bytes = window.__saved.length;
+    return out; }).catch(e => ({ err: String(e.message).slice(0, 160) })) : null;
+  await ctx.close(); return { ready, errs, o, menuLines: cons.filter(t => /^§VIEWER_EXPORT_MENU/.test(t)).length };
+}
+function pillSaveSame(b, a) {
+  if (b && b.o && b.o.err === 'nothing saved' && a && a.o && !a.o.err) return { state: 'FAIL', why: `the gated phone's Export pill saved nothing (path=${b.o.path}, menu shown=${b.o.menu}) while the baseline phone saved ${a.o.bytes} bytes through its menu` };
+  if (!b || !a || !b.o || !a.o || b.o.err || a.o.err) return { state: 'INCONCLUSIVE', why: 'the Export pill probe did not save in both phones: ' + JSON.stringify([b && b.o && b.o.err, a && a.o && a.o.err]) };
+  const d = `baseline path=${a.o.path} menu rows ${JSON.stringify(a.o.menuRows)} saved ${a.o.bytes} bytes / ${a.o.tables.length} tables | gated path=${b.o.path} menu shown=${b.o.menu} saved ${b.o.bytes} bytes / ${b.o.tables.length} tables | tables+rows equal ${JSON.stringify(a.o.tables) === JSON.stringify(b.o.tables)} | page errors ${b.errs.length}/${a.errs.length}`;
+  if (a.o.path !== 'menu' || !a.o.menuRows.includes('db') || !a.o.menuRows.includes('ifc') || !a.o.menuRows.includes('bcf')) return { state: 'INCONCLUSIVE', why: 'the baseline phone does not save through the Export menu (db / ifc / bcf rows): nothing is proven. ' + d };
+  if (b.o.path !== 'direct' || b.o.menu || JSON.stringify(a.o.tables) !== JSON.stringify(b.o.tables) || b.errs.length) return { state: 'FAIL', why: d };
+  return { state: 'PASS', why: d };
+}
+/** Two link probes on a phone page: `?open=store:<hash>` (BIM Document "Open in Viewer": an IFC route) and `?wizard=1&db=<url>`: what the page says and how fast, no page error. */
+async function runLinkProbe(browser, port, kind) {
+  const ctx = await browser.newContext(PHONE), page = await ctx.newPage(), cons = [], errs = [];
+  page.on('console', m => cons.push(m.text())); page.on('pageerror', e => errs.push(String(e.message).slice(0, 240)));
+  const q = kind === 'open' ? '&open=store:' + '0'.repeat(64) + '&name=witness.ifc' : '&wizard=1&db=buildings/Duplex_extracted.db';
+  await page.goto('http://127.0.0.1:' + port + URL_PATH + q, { waitUntil: 'domcontentloaded' });
+  const ready = await waitReady(page); const t0 = Date.now(); let st = '';
+  for (let i = 0; i < 20; i++) { st = await page.evaluate(() => (window.APP && APP.status && APP.status.textContent) || '').catch(() => ''); if (/Opening an IFC|Could not open|wizard/i.test(st)) break; await sleep(500); }
+  await sleep(1000); const lines = cons.filter(t => /§FILESTORE-OPEN|§WIZARD_SKIP|§WIZARD_START|§WIZARD_LAZY|§WIZARD_NO_DB|§WIZARD_VIEWER_START/.test(t)).map(t => t.slice(0, 110));
+  await ctx.close(); return { ready, errs, status: st, waitedMs: Date.now() - t0, lines };
+}
+function linkSame(kind, b, a) {
+  const d = `${kind}: gated status="${b.status}" lines=${JSON.stringify(b.lines)} page errors ${b.errs.length}, ready=${b.ready} | baseline status="${a.status}" lines=${JSON.stringify(a.lines)} page errors ${a.errs.length}, ready=${a.ready}`;
+  if (!b.ready || !a.ready) return { state: 'INCONCLUSIVE', why: 'a link page did not become ready: ' + d };
+  if (kind === 'open') return b.errs.length === 0 && b.lines.some(l => /§FILESTORE-OPEN REFUSED reason=phone-no-ifc-import/.test(l)) ? { state: 'PASS', why: d + ' (the status line is overwritten by the viewer\'s own load messages; the § line is the judge)' } : { state: 'FAIL', why: d };
+  return b.errs.length === 0 && b.lines.some(l => /§WIZARD_SKIP/.test(l)) && !b.lines.some(l => /§WIZARD_START_ERR/.test(l)) ? { state: 'PASS', why: d } : { state: 'FAIL', why: d };
+}
 // ---- WO-8 legs ----
 /** WO-8: the civil-only rows on a phone. No civil building is on this machine, so the model predicate is forced on BOTH phones (`APP.isCivilModel = () => true`, set once the viewer is ready, before the Inspect drawer is first built):
  *  the drawer's civilOnly gate (panels.js) then lets the rows through, and what is left to hide them is the platform gate. Reads the Inspect drawer's row ids and Settings > Pill Icons. */
@@ -578,11 +666,12 @@ function saveSame(b, a) {
   S(`§PHONE_AXE_GROUP group=${GROUP} files=${GROUP_FILES.length} ${GROUP_FILES.join(',')} base_ref=${BASE_REF} base=${git(['rev-parse', '--short', BASE_REF]).toString().trim()} changed_vs_base=${changed.length}`);
   if (!GROUP_FILES.length) { S(`§W-PHONE-AXE group=${GROUP} checks=0 fail=0 inconclusive=1 verdict=INCONCLUSIVE (no module flagged for this group)`); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(1); }
   const br = await serve(null), bs = await serve(overlayBase), bd = await serve(overlayBase, 15), bd3 = await serve(overlayBase, 3), bd40 = await serve(overlayBase, 40), bj2 = await serve(overlayBase, 2, true), bj6 = await serve(overlayBase, 6, true), browser = await chromium.launch(LAUNCH);
-  const FOURD = GROUPS.includes('fourd'), STILL = GROUPS.includes('still'), GRID2D = GROUPS.includes('grid2d'), SECTION = GROUPS.includes('section'), CIVIL = GROUPS.includes('civil'), RENDERLEG = STILL || GRID2D || SECTION || CIVIL, XRAY = GRID2D || SECTION || CIVIL, TWOD = GRID2D || SECTION;
+  const FOURD = GROUPS.includes('fourd'), STILL = GROUPS.includes('still'), GRID2D = GROUPS.includes('grid2d'), SECTION = GROUPS.includes('section'), CIVIL = GROUPS.includes('civil'), IMPORT = GROUPS.includes('import'), EXPORT = GROUPS.includes('export'), RENDERLEG = STILL || GRID2D || SECTION || CIVIL || IMPORT || EXPORT, XRAY = GRID2D || SECTION || CIVIL || IMPORT || EXPORT, TWOD = GRID2D || SECTION;
   const PUSH = GROUPS.some(g => !['rules', 'film', 'filmsound'].includes(g));   // the Find "› ERP" push (a kept phone feature) is judged for every group after WO-4
   if (FOURD) { UIGONE.rail.push('pill-sched4d'); UIGONE.drawer.push('drawer-row-tm'); UIGONE.exportRows.push('schedule'); UIGONE.ask0.push('schedule_4d'); UIGONE.askSched.push('schedule_4d'); UIGONE.settings.push('Time Machine', '4D Window'); }
   if (SECTION) { UIGONE.drawer.push('drawer-row-section'); UIGONE.settings.push('Section Cut'); }
   const UIPROBE = FOURD || SECTION; let saveA = null; const saveBase = async () => saveA || (saveA = await runSaveLeg(browser, bs.port, null)); let fourdA = null; const fourdBase = async () => fourdA || (fourdA = await runFourdUi(browser, bs.port));
+  let issueA = null, pillA = null, linkA = {}; const issueBase = async () => issueA || (issueA = await runIssueUi(browser, bs.port)), pillBase = async () => pillA || (pillA = await runPillSave(browser, bs.port)), linkBase = async k => linkA[k] || (linkA[k] = await runLinkProbe(browser, bs.port, k));
   let civilA = null; const civilBase = async () => civilA || (civilA = await runCivilUi(browser, bs.port)); let basePhone = null; const rowsBaseline = async () => basePhone || (basePhone = await run(browser, bs.port, { phone: true, palette: true, effects: true, render: RENDERLEG, xray: XRAY, civilCall: CIVIL }));
   const stamp = (id, r) => fs.writeFileSync(path.join(os.tmpdir(), `phone_axe_${id}.console.log`), r.cons.join('\n') + '\n');
   try {
@@ -610,8 +699,8 @@ function saveSame(b, a) {
       else if (pB.ready && !pB.errs.length && !bad.length && bt) note('P2', 'PASS', `ready, 0 page errors, 0 ReferenceError/§LOAD_FAIL/§INIT_VIEWER_TIMEOUT/§INIT_VIEWER_ERROR/§SPLIT_PART_MISSING over boot -> Walk -> pick -> Issue Log -> Find -> Ask -> Clash list, "${bt}"`);
       else note('P2', 'FAIL', `ready=${pB.ready} pageerrors=${JSON.stringify(pB.errs.slice(0, 3))} bad=${JSON.stringify(bad.slice(0, 3))} boot_t=${bt || 'MISSING'}`); }
     // ---- P4: the group's controls are hidden on the gated phone, the effects path is still the phone path, the keyboard path is dead
-    { const hid = rowsHidden(pB, pA), fx = fxState(pB, pA), ui = UIPROBE ? uiHidden(fu.fB, fu.fA) : null, jp = FOURD ? jumpHidden(fu.fB, fu.fA) : null, td = TWOD ? twoDState(pB, pA) : null, cu = CIVIL ? civilUiHidden(await runCivilUi(browser, br.port), await civilBase()) : null, all = [hid, fx].concat(ui ? [ui] : [], jp ? [jp] : [], td ? [td] : [], cu ? [cu] : []);
-      note('P4', all.some(x => x.state === 'FAIL') ? 'FAIL' : (all.some(x => x.state === 'INCONCLUSIVE') ? 'INCONCLUSIVE' : 'PASS'), `rows: ${hid.why} | effects+keys: ${fx.why}${ui ? ` | ui: ${ui.state} ${ui.why}` : ''}${jp ? ` | Find "View at this moment": ${jp.state} ${jp.why}` : ''}${td ? ` | 2D entry: ${td.state} ${td.why}` : ''}${cu ? ` | civil rows: ${cu.state} ${cu.why}` : ''}`); }
+    { const hid = rowsHidden(pB, pA), fx = fxState(pB, pA), ui = UIPROBE ? uiHidden(fu.fB, fu.fA) : null, jp = FOURD ? jumpHidden(fu.fB, fu.fA) : null, td = TWOD ? twoDState(pB, pA) : null, cu = CIVIL ? civilUiHidden(await runCivilUi(browser, br.port), await civilBase()) : null, ie = EXPORT ? [issueUiSame(await runIssueUi(browser, br.port), await issueBase()), pillSaveSame(await runPillSave(browser, br.port), await pillBase())] : [], lk = IMPORT ? [linkSame('open', await runLinkProbe(browser, br.port, 'open'), await linkBase('open')), linkSame('wizard', await runLinkProbe(browser, br.port, 'wizard'), await linkBase('wizard'))] : [], all = [hid, fx].concat(ui ? [ui] : [], jp ? [jp] : [], td ? [td] : [], cu ? [cu] : [], ie, lk);
+      note('P4', all.some(x => x.state === 'FAIL') ? 'FAIL' : (all.some(x => x.state === 'INCONCLUSIVE') ? 'INCONCLUSIVE' : 'PASS'), `rows: ${hid.why} | effects+keys: ${fx.why}${ui ? ` | ui: ${ui.state} ${ui.why}` : ''}${jp ? ` | Find "View at this moment": ${jp.state} ${jp.why}` : ''}${td ? ` | 2D entry: ${td.state} ${td.why}` : ''}${cu ? ` | civil rows: ${cu.state} ${cu.why}` : ''}${ie.length ? ` | Issue Log: ${ie[0].state} ${ie[0].why} | Export pill (Save): ${ie[1].state} ${ie[1].why}` : ''}${lk.length ? ` | links: open ${lk[0].state} ${lk[0].why} | wizard ${lk[1].state} ${lk[1].why}` : ''}`); }
     // ---- P3
     { const sA = signature(pA.cons), sA2 = signature(pA2.cons), sB = signature(pB.cons), noise = sigDiff(sA, sA2).concat(sigDiff(sA, signature(pAd.cons))), noisy = new Set(noise.map(x => x.tag + '|' + (x.key || ''))), noisyTag = new Set(noise.filter(x => !x.key).map(x => x.tag));
       const raw = sigDiff(sA, sB).filter(x => !['§DESK_GATE', '§BOOT_T'].includes(x.tag) && !(SAMPLER.has(x.tag) && x.what !== 'only in A' && x.what !== 'only in B'));
@@ -752,6 +841,10 @@ function saveSame(b, a) {
             else if (h.state === 'FAIL') note('R2', 'PASS', `${spec.file} (${what}): ${spec.must === 'P3push' ? 'P3' : 'P4'} would FAIL (control detected): ${h.why.slice(0, 260)}`);
             else note('R2', 'FAIL', `${spec.file} mutated and the ${spec.must} check still says ${h.state}: it cannot fail (${h.why.slice(0, 200)})`);
             continue; }
+          if (spec.must === 'P4issue' || spec.must === 'P4pill' || spec.must === 'P4link') {   // WO-9: the Issue Log / Export pill / link probes on the mutated server vs the baseline phone's
+            const r = spec.must === 'P4issue' ? await runIssueUi(browser, s.port) : spec.must === 'P4pill' ? await runPillSave(browser, s.port) : await runLinkProbe(browser, s.port, 'open');
+            const h = spec.must === 'P4issue' ? issueUiSame(r, await issueBase()) : spec.must === 'P4pill' ? pillSaveSame(r, await pillBase()) : linkSame('open', r, await linkBase('open'));
+            if (!r.ready) note('R2', 'INCONCLUSIVE', 'the red phone run did not become ready'); else if (h.state === 'FAIL') note('R2', 'PASS', `${spec.file} (${what}): ${spec.must} would FAIL (control detected): ${h.why.slice(0, 280)}`); else note('R2', 'FAIL', `${spec.file} mutated and the ${spec.must} probe still says ${h.state}: it cannot fail (${h.why.slice(0, 200)})`); continue; }
           if (spec.must === 'P4civil') {   // WO-8: the civil rows' platform gate removed -> the civil UI probe on the mutated server vs the baseline phone's
             const r = await runCivilUi(browser, s.port), base = await civilBase(), h = civilUiHidden(r, base);
             if (!r.ready) note('R2', 'INCONCLUSIVE', 'the red phone run did not become ready'); else if (h.state === 'FAIL') note('R2', 'PASS', `${spec.file} (the four civil rows' platform gate removed): P4's civil UI probe would FAIL (control detected): ${h.why.slice(0, 260)}`); else note('R2', 'FAIL', `civil rows' gate removed and the civil probe still says ${h.state}: it cannot fail (${h.why.slice(0, 200)})`); continue; }

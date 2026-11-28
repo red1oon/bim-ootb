@@ -15,7 +15,7 @@ async function initViewer() {
   if (typeof setupScene === 'function') await setupScene(APP);
   // MOBILE_PERF WO-4: the film / filmsound files are never requested on a phone (viewer.html _DESK), so their setup functions are read as window.<name> (a bare name of an absent file throws ReferenceError); the forEach below skips a non-function
   var _mods = [setupHelpers, setupStreaming, setupPanels, setupTools,
-    setupPicking, setupHoverName, window.setupCpeRoomTitle, window.setupCpeDayCounter, window.setupCpePathOverview, window.setupCpeResourcePanel, window.setupCpeStoreyReveal, window.setupCpeEscapeRoute, window.setupCpeLoadPath, window.setupCpeFreezePerf, window.setupCpeRoadPanels, window.setupCivilSections, window.setupWing2D, window.setupCpeLedgerTicker, window.setupCpeFlythruDims, window.setupCpeFlythruCues, window.setupCpeFlythruDatum, setupSunPath, window.setupCpeSunCompass, window.setupCpeSlabBeat, window.setupCpeLinearBeat, window.setupCpeIndoorBeats, window.setupCpeFlyoutBeats, window.setupCpeFilmBoxes, window.setupRuleFindingsFilm, setupTour, setupMeasure, setupSitecam, setupShare, setupIssues, setupBcfExport, window.setupIfcExportShared, window.setupExportMenu, setupExcel, setupWalk, setupCity];
+    setupPicking, setupHoverName, window.setupCpeRoomTitle, window.setupCpeDayCounter, window.setupCpePathOverview, window.setupCpeResourcePanel, window.setupCpeStoreyReveal, window.setupCpeEscapeRoute, window.setupCpeLoadPath, window.setupCpeFreezePerf, window.setupCpeRoadPanels, window.setupCivilSections, window.setupWing2D, window.setupCpeLedgerTicker, window.setupCpeFlythruDims, window.setupCpeFlythruCues, window.setupCpeFlythruDatum, setupSunPath, window.setupCpeSunCompass, window.setupCpeSlabBeat, window.setupCpeLinearBeat, window.setupCpeIndoorBeats, window.setupCpeFlyoutBeats, window.setupCpeFilmBoxes, window.setupRuleFindingsFilm, setupTour, setupMeasure, setupSitecam, setupShare, setupIssues, window.setupBcfExport, window.setupIfcExportShared, window.setupExportMenu, window.setupExcel, setupWalk, setupCity];
   _mods.forEach(function(fn) { if (typeof fn === 'function') fn(APP); });
   // BIM_EMBED_WINDOW_SESSION §B2 — chromeless when ?embedded=true (reuses A.EMBEDDED, config.js) +
   // announce readiness to the host (iDempiere) so the embed panel can §-log it (W-BIM-EMBED).
@@ -1093,6 +1093,7 @@ async function initViewer() {
   function _openFromStoreParam() {
     if (!/[?&]open=/.test(location.search)) return;
     var say = function (t) { if (APP.status) APP.status.textContent = t; };
+    if (window._caps && window._caps.phone && typeof APP.importMultiIFC !== 'function') { console.log('§FILESTORE-OPEN REFUSED reason=phone-no-ifc-import'); return say('Opening an IFC file is a desktop job'); }   // MOBILE_PERF WO-9: import.js is not requested on a phone — answer at once instead of waiting for it
     var go = function () {
       window.FileStore.openFromUrl({ ifc: function (f) { return APP._openIfcFiles([f]); }, _noRouteHint: { dxf: 'DXF opens in the Modeller' } }, say)
         .catch(function (e) { console.log('§FILESTORE-OPEN REFUSED reason=' + (e && e.message)); say('Could not open the attachment: ' + (e && e.message)); });
@@ -1153,7 +1154,9 @@ async function initViewer() {
     var wizardFlag = wizP.get('wizard');
     var wizardKey = wizP.get('wizardKey');
     var wizDbUrl = wizP.get('db');
-    if (wizardFlag === '1' && wizDbUrl) {
+    if (wizardFlag === '1' && wizDbUrl && typeof window.WizardClassify === 'undefined') {
+      console.log('§WIZARD_SKIP the wizard parts are not loaded on this device (IFC import is a desktop job)');   // MOBILE_PERF WO-9: wizard_classify.js / wizard_storeys.js / wizard_orientation.js are not requested on a phone
+    } else if (wizardFlag === '1' && wizDbUrl) {
       console.log('[S230] §WIZARD_VIEWER_START key=' + wizardKey + ' db=' + wizDbUrl);
       try {
         await APP.loadWizard();

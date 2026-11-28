@@ -727,6 +727,7 @@ function setupShare(A) {
   A.openShareSheet = async function(key) {
     injectStyle();
 
+    if (typeof A._getImport !== 'function') return;   // MOBILE_PERF WO-9: import.js (the only caller of this sheet) is not loaded on a phone
     var record = await A._getImport(key);
     if (!record) { alert('Building not found in storage'); return; }
 

@@ -256,6 +256,7 @@ function setupIssues(A) {
       panel.classList.remove('active');
       if (toolbar) toolbar.style.display = '';
     } else {
+      _syncIssueExportBtns();
       panel.classList.add('active');
       if (toolbar) toolbar.style.display = 'none';
       // S265 Phase 4: make issues panel draggable (once)
@@ -266,6 +267,11 @@ function setupIssues(A) {
   };
 
   // exportIssuesExcel moved to excel.js
+  // MOBILE_PERF WO-9: the Excel / BCF export buttons exist only where their code is loaded (excel.js / bcf_export.js are not requested on a phone); a desktop shows both as before.
+  // Called synchronously when the panel opens (before a first tap can land on a button that has no handler) and again on every list render.
+  function _syncIssueExportBtns() {
+    [['issues-export-excel', 'exportIssuesExcel'], ['issues-export-bcf', 'exportBcf']].forEach(function (p) { var b = document.getElementById(p[0]); if (b) b.style.display = typeof A[p[1]] === 'function' ? '' : 'none'; });
+  }
 
   A.clearAllIssues = async function() {
     if (!confirm('Delete all logged issues? This cannot be undone.')) return;
@@ -515,6 +521,7 @@ function setupIssues(A) {
   };
   // the team rows of the Issue Log: the Get button (paired browsers only) and one Replay row per device with a walk
   A._renderTeamRows = async function () {
+    _syncIssueExportBtns();
     var btn = document.getElementById('issues-get-team'), paired = !!(await _hqTeam());
     if (btn) { btn.style.display = paired ? '' : 'none'; btn.onclick = function (e) { e.stopPropagation(); A.getFromTeam(); }; }
     var list = document.getElementById('issues-list'); if (!list) return;
