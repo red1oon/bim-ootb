@@ -26,6 +26,8 @@ var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms);
   try {
     await pg.goto(base + '/pdf/index.html', { waitUntil: 'load' });
     var boot = await waitLog(/^§PDFED-BOOT/, 0, 10000);
+    var gd = await pg.evaluate(function () { var a = document.getElementById('b-guide'); if (!a) return null; var b = a.getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect(); return { href: a.href, target: a.target, rel: a.rel, label: a.getAttribute('aria-label'), svg: !!a.querySelector('svg path'), w: Math.round(b.width), h: Math.round(b.height), inHeader: b.top >= h.top - 1 && b.bottom <= h.bottom + 1 }; });
+    check('guide-bulb', 'the bar holds a lightbulb that opens the guide in a new tab: href = the PDF page guide, a drawn icon of at least 24 x 24 px inside the header, a spoken label', !!gd && gd.href === 'https://red1oon.github.io/BIMCompiler/PdfPageGuide/' && gd.target === '_blank' && /noopener/.test(gd.rel) && gd.svg && gd.w >= 24 && gd.h >= 24 && gd.inHeader && /Guide/.test(gd.label || ''), gd);
     check('boot', 'the page loads pdf.js, the reader and SheetJS (§PDFED-BOOT)', !!boot && /reader=function/.test(boot), boot);
 
     // the trial balance
