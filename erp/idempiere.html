@@ -1723,7 +1723,6 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   // ── Open a window (MDI tab + toolbar + AD tab-strip) ──
   // §ZOOM-ACROSS state — set by _zoomAcross() before opening the destination window; consumed by renderActiveTab
   //   to filter the header tab to the records that reference the origin record. Cleared on any non-zoom open.
-  var _zoomFilter = null;
   var _issueFilter = null;   // §19.21 S3 (Business Central 'Show Lines with Issues'): { windowId, table, col, vals } on a line tab, set by the help peek, cleared by Show all / another window
   // §PLUGIN-NEED seams (Host H2 grid triggers) - the OSGi lazy-activation demand point for windows/callouts and processes. `trigs` = [{window|table|process: x}]; any STARTING lazy bundle declaring one is activated
   //   (sequentially, async) BEFORE `run`. Nothing pending => run() synchronously, exactly as before (same contract as crud_overlay._needThen). An activation failure is logged and `run` proceeds without that bundle.
@@ -1744,21 +1743,30 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _processTriggers(processId) {
     try { var r = _sqlRows('SELECT classname FROM AD_Process WHERE AD_Process_ID=' + Number(processId))[0]; return r && r.classname ? [{ process: String(r.classname).toLowerCase() }] : []; } catch (e) { return []; }
   }
-  function openWindow(windowId, name, keepZoom) {
-    _needBundles(_windowTriggers(windowId), function () { _openWindowNow(windowId, name, keepZoom); });
+  // zoom = the MQuery of AEnv.zoom ({ table, col, val } | { table, where }); a window keeps it for its life (AEnv.java:537-550; ADWindow.java:146 passes it to initPanel once)
+  function openWindow(windowId, name, zoom) {
+    _needBundles(_windowTriggers(windowId), function () { _openWindowNow(windowId, name, zoom); });
   }
-  function _openWindowNow(windowId, name, keepZoom) {
-    if (!keepZoom) _zoomFilter = null;   // a plain menu/tab open is unfiltered; only a zoom-across keeps the filter
+  // the Find window is embedded under ITS window and dies with it (AbstractADWindowContent.java:947-955): shown with that window only, dropped when it closes
+  function _hostFind(windowId) {
+    Object.keys(_openWins).forEach(function (k) { var f = _openWins[k].find; if (!f) return;
+      [f.mask, f.ov].forEach(function (n) { if (!n) return; if (Number(k) === windowId) { if (!n.parentNode) $('idmp-main').appendChild(n); } else n.remove(); }); });
+  }
+  function _dropFind(o) { if (o && o.find) { [o.find.mask, o.find.ov].forEach(function (n) { if (n) n.remove(); }); o.find = null; } }
+  function _dropWindow(windowId) { _dropFind(_openWins[windowId]); delete _openWins[windowId]; }
+  function _openWindowNow(windowId, name, zoom) {
     _issueFilter = null;   // §19.21 S3: 'Show lines with issues' belongs to the document it was asked on
     if (!_openWins[windowId]) {
       var win = ADP.getWindow(db, windowId);
       if (!win) { status('Window ' + windowId + ' not found'); return; }
       if (window.ErpI18n) ErpI18n.applyWindow(win);   // AD_Window/AD_Tab/AD_Field _Trl (§L1); English kept on ._en
-      _openWins[windowId] = { win: win, name: name || win.name };
+      _openWins[windowId] = { win: win, name: name || win.name, zoom: null, find: null };
       Object.keys(_findByTab).forEach(function (k) { if (k.indexOf(windowId + ':') === 0) delete _findByTab[k]; });   // §UDP-3 a Find query lives on its tab while the window stays open (GridTab.setQuery)
       _openWins[windowId].initialQuery = true;   // §UDP-4 first open: AbstractADWindowContent.initTab(0) -> initialQuery
       console.log('§IDEMPIERE window=' + win.name + '(' + windowId + ') tabs=' + (win.tabs ? win.tabs.length : 0) + ' source=sqlite');
     }
+    if (zoom) { _dropFind(_openWins[windowId]); _openWins[windowId].zoom = zoom; _openWins[windowId].onlyCurrentRows = false; _openWins[windowId].autoNewCheck = false; }   // a (re-)zoom is a new ADWindow with that query (initTab :775-779: m_onlyCurrentRows = false)
+    _hostFind(windowId);
     _activeWin = windowId; _activeTabIdx = 0; _viewMode = _openModeFor(0); _selByLevel = {}; _recByLevel = {}; _curKeyByTab = {}; _curQ = null;
     renderWinTabs(); renderToolbar(); renderTabStrip(); renderActiveTab();
     _histPush('window');   // §B — window opened / window-tab switched (this is the single activation choke point)
@@ -1804,8 +1812,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     ov.appendChild(box); document.body.appendChild(ov); cancel.focus();
   }
   function closeWindow(windowId) {
-    if (_zoomFilter && _zoomFilter.windowId === windowId) _zoomFilter = null;   // drop a stale where-used filter
-    delete _openWins[windowId];
+    _dropWindow(windowId);
     var ids = Object.keys(_openWins);
     if (windowId === _activeWin) {
       if (ids.length) openWindow(Number(ids[ids.length - 1]));
@@ -1843,8 +1850,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (!zt || !zt.tableName || value == null || value === '') { openWindow(w); console.log('§ZOOM window=' + w + ' no query (header tab or value missing)'); return false; }
     var col = column || _keyCol(zt);
     _needBundles(_windowTriggers(w), function () {
-      _zoomFilter = { windowId: w, table: zt.tableName, col: col, val: value };
-      _openWindowNow(w, null, true);
+      _openWindowNow(w, null, { table: zt.tableName, col: col, val: value });
       var ok = _landOnRecord(value, col);
       console.log('§ZOOM window=' + w + ' ' + zt.tableName + '.' + col + '=' + value + ' rows=' + _records.length + ' landed=' + ok + (why ? ' from=' + why : ''));
       if (typeof then === 'function') then(ok);   // §52.1a resume walks on down its tab path
@@ -2198,9 +2204,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       },
       related: function () { return (tab && rec && !_newMode) ? _zoomDestinations(tab, rec) : []; },
       openRelated: function (d) {   // the exact Zoom Across click (_zoomAcross item handler)
-        _zoomFilter = { windowId: d.windowId, table: d.table, col: d.col, val: d.val };
         console.log('§ZOOM-ACROSS-OPEN window=' + d.name + '(' + d.windowId + ') filter=' + d.col + '=' + d.val + ' via=lens');
-        openWindow(d.windowId, d.name, true);
+        openWindow(d.windowId, d.name, { table: d.table, col: d.col, val: d.val });
       },
       openForm: function (formId, preset) { openAdForm(Number(formId), null, preset || null); },
       // §FO-A2 (ERP_FRIENDLY_OPS_LENS.md §35): a "next step" runs a dictionary process from the record - the SAME run path as the process form's Run (_runProcessGuarded),
@@ -2460,9 +2465,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       it.appendChild(nm); it.appendChild(ct);
       it.addEventListener('click', function () {
         ov.remove();
-        _zoomFilter = { windowId: d.windowId, table: d.table, col: d.col, val: d.val };
         console.log('§ZOOM-ACROSS-OPEN window=' + d.name + '(' + d.windowId + ') filter=' + d.col + '=' + d.val);
-        openWindow(d.windowId, d.name, true);   // keepZoom — renderActiveTab applies the where-used filter
+        openWindow(d.windowId, d.name, { table: d.table, col: d.col, val: d.val });   // renderActiveTab applies the where-used filter
       });
       box.appendChild(it);
     });
@@ -2508,8 +2512,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     console.log('§TOOLBAR_REQUESTS open entry=' + id + ' window=' + w + ' restriction=' + flt + (seed ? ' newValues=' + JSON.stringify(seed) : ''));
     _dirtyGuard(function () {
       _needBundles(_windowTriggers(w), function () {
-        _zoomFilter = { windowId: w, table: AR.TABLE, where: flt };
-        _openWindowNow(w, null, true);
+        _openWindowNow(w, null, { table: AR.TABLE, where: flt });
         if (seed) _openCreate(seed);
       });
     });
@@ -2959,11 +2962,12 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     }
     // ── Zoom Across filter: while a where-used drill is active on THIS window, the header tab shows only the
     //    records that reference the origin record (iDempiere opens the destination window filtered to the query).
-    if (_zoomFilter && _zoomFilter.windowId === _activeWin && (tab.tabLevel || 0) === 0 &&
-        _zoomFilter.table && String(_zoomFilter.table).toLowerCase() === String(tab.tableName).toLowerCase() &&
-        (_zoomFilter.where || _colExists(tab.tableName, _zoomFilter.col))) {
+    var _ow = _openWins[_activeWin], _w0 = _curWin(), _zf0 = _ow && _ow.zoom;
+    if (_zf0 && (tab.tabLevel || 0) === 0 &&
+        _zf0.table && String(_zf0.table).toLowerCase() === String(tab.tableName).toLowerCase() &&
+        (_zf0.where || _colExists(tab.tableName, _zf0.col))) {
       // an MQuery restriction: one column = value (Zoom Across), or a WHERE of its own (WRequest.onEvent :159-180 opens the Request window with `(where) AND Processed=?`, `where`, or `1=2`)
-      var _zf = _zoomFilter.where ? '(' + _zoomFilter.where + ')' : _zoomFilter.col + '=' + _lit(_zoomFilter.val);
+      var _zf = _zf0.where ? '(' + _zf0.where + ')' : _zf0.col + '=' + _lit(_zf0.val);
       clauses.push(_zf);
       mdNote = (mdNote ? mdNote + ' ' : '') + 'zoomAcross=' + _zf;
       console.log('§ZOOM-ACROSS-FILTER table=' + tab.tableName + ' ' + _zf);
@@ -2976,9 +2980,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // §UDP-4 — the initial query of a window (AbstractADWindowContent :416-422 + initialQuery :899-991; GridTable :437-446). Only on the
     //   first open of the window, header tab: Find FIRST when the tab is high volume or (not a transaction window) isQueryRequire(rows);
     //   a transaction window (WindowType T) shows only current rows until a Find result (or a zoom query) turns that off for the window.
-    var _ow = _openWins[_activeWin], _w0 = _curWin();
-    if (level === 0 && _ow && _ow.initialQuery && !(_zoomFilter && _zoomFilter.windowId === _activeWin) && window.AdGridTab && AdGridTab.initialDecision) {
-      _ow.initialQuery = false;
+    //   The decision is taken ONCE, when the window is built (initPanel :379 <- ADWindow.java:146); a zoom query returns at once (initialQuery :902-906) and turns onlyCurrentRows off (:775-779).
+    var _firstOpen = level === 0 && _ow && _ow.initialQuery && !_ow.zoom && window.AdGridTab && AdGridTab.initialDecision;
+    if (level === 0 && _ow) _ow.initialQuery = false;
+    if (_firstOpen) {
       var _hv = (_sqlRows("SELECT COALESCE(t.IsHighVolume, tb.IsHighVolume) AS h, t.MaxQueryRecords AS m FROM AD_Tab t JOIN AD_Table tb ON tb.AD_Table_ID=t.AD_Table_ID WHERE t.AD_Tab_ID=" + Number(tab.id))[0]) || {};
       var _rl = _session && _session.role ? (_sqlRows('SELECT MaxQueryRecords AS m, ConfirmQueryRecords AS c FROM AD_Role WHERE AD_Role_ID=' + Number(_session.role.id))[0] || {}) : {};
       var _gm = (_sysConfig('GLOBAL_MAX_QUERY_RECORDS', _session && _session.client ? _session.client.id : 0) || {}).v;
@@ -2992,7 +2997,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         return;
       }
     }
-    if (level === 0 && _ow && _ow.onlyCurrentRows && !(_zoomFilter && _zoomFilter.windowId === _activeWin) && !_findByTab[_findKey()]) {
+    if (level === 0 && _ow && _ow.onlyCurrentRows && !_findByTab[_findKey()]) {
       if (_colExists(tab.tableName, 'Processed') && _colExists(tab.tableName, 'Updated')) { clauses.push(AdGridTab.onlyCurrentClause('sqlite')); mdNote = (mdNote ? mdNote + ' ' : '') + 'onlyCurrentRows'; console.log('§UDP4-ONLY-CURRENT table=' + tab.tableName + ' clause=' + AdGridTab.onlyCurrentClause('sqlite')); }
       else console.log('§UDP4-ONLY-CURRENT table=' + tab.tableName + ' skipped (no Processed/Updated column - legacy appends it and its SQL fails)');
     }
@@ -3078,7 +3083,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     opts = opts || {};
     var tab = _curTab(); if (!tab || !window.AdFind) return;
     _findUdf();
-    var old = document.getElementById('idmp-find-ov'); if (old) old.remove();
+    var owner = _openWins[_activeWin]; _dropFind(owner);   // one Find window per window (tabFindWindowHashMap :949)
     var fields = _findFieldMeta(tab), ff = AdFind.findFields(fields, { isLookupOnlySelection: false }), all = ff.selection.concat(ff.more);
     var byCol = {}; fields.forEach(function (f) { byCol[f.columnName] = f; });
     var tabUU = (_sqlRows('SELECT AD_Tab_UU AS u FROM AD_Tab WHERE AD_Tab_ID=' + Number(tab.id))[0] || {}).u || '';
@@ -3095,7 +3100,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (!opts.initial && mainEl) { mask = el('div', 'idmp-fw-mask'); mask.id = 'idmp-find-mask'; mainEl.appendChild(mask); }   // showBusyMask (:3987)
     var ov = el('div', 'idmp-fw'); ov.id = 'idmp-find-ov'; ov.setAttribute('data-find-placement', opts.initial ? 'initial' : 'toolbar');
     ov.style.top = top0 + 'px'; ov.style.height = Math.round(shortScreen ? areaH : areaH * 0.6) + 'px';
-    function closeFind() { ov.remove(); if (mask) mask.remove(); }
+    function closeFind() { ov.remove(); if (mask) mask.remove(); if (owner && owner.find && owner.find.ov === ov) owner.find = null; }
     var box = el('div', 'fw-content'); ov.appendChild(box);
     function ibtn(img, tip, cls) { var b = el('button', 'fw-btn' + (cls ? ' ' + cls : '')); b.type = 'button'; b.title = tip; var im = el('img'); im.src = 'theme/default/images/' + img + '24.png'; im.alt = ''; im.draggable = false; b.appendChild(im); return b; }
     // top toolbar row (initPanel :775-828): label · combo · Save · ⋮ (Default / Share / Delete) · label · combo
@@ -3197,6 +3202,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       tSimple.classList.toggle('sel', m === 'simple'); tAdv.classList.toggle('sel', m === 'advanced'); }
     tSimple.addEventListener('click', function () { show('simple'); }); tAdv.addEventListener('click', function () { show('advanced'); });
     (mainEl || document.body).appendChild(ov);
+    if (owner) owner.find = { ov: ov, mask: mask };   // the panel belongs to this window: _hostFind / _dropWindow
     show('simple');
     var firstEd = pSimple.querySelector('[data-find-s]'); if (firstEd) try { firstEd.focus(); } catch (eF) {}   // onPostVisible :3881-3884: focus the first editor
     // queries
@@ -6153,7 +6159,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (!/^AD_/i.test(t)) return;                              // only DICTIONARY edits refold the model
     var wid = _activeWin;
     console.log('§AD-SELFEDIT-LIVE refold table=' + t + ' win=' + wid);
-    if (wid != null && _openWins[wid]) { delete _openWins[wid]; openWindow(Number(wid)); }
+    if (wid != null && _openWins[wid]) { _dropWindow(wid); openWindow(Number(wid)); }
     if (/^AD_(Window|Menu)$/i.test(t)) { try { buildMenu(); } catch (er) {} }   // name/menu edits relabel the tree
   });
 
@@ -6446,7 +6452,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   window.addEventListener('bluefuture:changed', function () {
     var wid = _activeWin;
     console.log('§BLUE-LIVE chrome-refold win=' + wid + ' blue=' + (window.BlueFuture && window.BlueFuture.isBlue()));
-    if (wid != null && _openWins[wid]) { delete _openWins[wid]; openWindow(Number(wid)); }
+    if (wid != null && _openWins[wid]) { _dropWindow(wid); openWindow(Number(wid)); }
     try { if (window.BlueFuture) window.BlueFuture.refresh(); } catch (er) {}
   });
   // leg 3 — Zoom: a tapped blue dot asks the chrome to open its speculative child (M_InOut/C_Invoice).
