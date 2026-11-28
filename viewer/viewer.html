@@ -50,6 +50,14 @@
 <link rel="preload" as="script" href="cpe_resource_panel.js?v=1dcf8a89" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_storey_reveal.js?v=bf540a26" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_freeze_perf.js?v=5ffc431e" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="road_standards.js?v=7b1fd10c" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="speed_zones.js?v=992dff1e" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="chainage_grid.js?v=518c6936" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="road_report.js?v=ab858e81" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="earthworks_overlay.js?v=03f17c9a" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="road_check.js?v=def15134" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="earthworks_volume.js?v=93cf6db6" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="cpe_road_panels.js?v=05775a57" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="lp_chain.js?v=4429368b" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="lp_geom_pick.js?v=baacaec7" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="lp_build.js?v=f86606af" media="(min-device-width: 1024px)">
@@ -57,6 +65,7 @@
 <link rel="preload" as="script" href="lp_apply_restore.js?v=65b1e513" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="lp_hud.js?v=f405b7bc" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_load_path.js?v=efdcee18" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="civil_sections.js?v=d80972a8" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="wing_2d.js?v=0035c93e" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_ledger_ticker.js?v=460ecc18" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_flythru_dims.js?v=44f0ff9d" media="(min-device-width: 1024px)">
@@ -979,8 +988,8 @@ var _DESK = [
   ['effects_gi_poc.js?v=29a31b60', 'lib/mp4_mux.js?v=99c4a47b', 'cpe_walk.js?v=e6cd8841', 'cpe_xr.js?v=62e16ae6', 'maxq_buildup_ghost.js?v=4e675b96', 'maxq_infra.js?v=33c617ce', 'maxq_hud_layers.js?v=8ad7b7bb', 'maxq_capture_stitch.js?v=e72b3032', 'build_fresh.js?v=3e61e0f8', 'maxq_start.js?v=dcc42a3a', 'cinema_maxq.js?v=fc2f4525'],
   ['glass_fresnel.js?v=a4effd9c', 'sky_portal.js?v=cd992ad4'],
   ['cpe_room_title.js?v=da778eec', 'cpe_day_counter.js?v=bd3831b4', 'cpe_path_overview.js?v=9543115e', 'cpe_resource_panel.js?v=1dcf8a89', 'cpe_storey_reveal.js?v=bf540a26', 'cpe_freeze_perf.js?v=5ffc431e'],
-  ['lp_chain.js?v=4429368b', 'lp_geom_pick.js?v=baacaec7', 'lp_build.js?v=f86606af', 'lp_backdrop_diag.js?v=9a3c45e4', 'lp_apply_restore.js?v=65b1e513', 'lp_hud.js?v=f405b7bc', 'cpe_load_path.js?v=efdcee18'],
-  ['wing_2d.js?v=0035c93e', 'cpe_ledger_ticker.js?v=460ecc18'],
+  ['road_standards.js?v=7b1fd10c', 'speed_zones.js?v=992dff1e', 'chainage_grid.js?v=518c6936', 'road_report.js?v=ab858e81', 'earthworks_overlay.js?v=03f17c9a', 'road_check.js?v=def15134', 'earthworks_volume.js?v=93cf6db6', 'cpe_road_panels.js?v=05775a57', 'lp_chain.js?v=4429368b', 'lp_geom_pick.js?v=baacaec7', 'lp_build.js?v=f86606af', 'lp_backdrop_diag.js?v=9a3c45e4', 'lp_apply_restore.js?v=65b1e513', 'lp_hud.js?v=f405b7bc', 'cpe_load_path.js?v=efdcee18'],
+  ['civil_sections.js?v=d80972a8', 'wing_2d.js?v=0035c93e', 'cpe_ledger_ticker.js?v=460ecc18'],
   ['cpe_flythru_dims.js?v=44f0ff9d'],
   ['../common/flythru_maths.js?v=c4ae8e9f', 'cpe_flythru_cues.js?v=1eaa4486', 'cpe_flythru_datum.js?v=977b6253'],
   ['cpe_sun_compass.js?v=0d973d21', 'cpe_slab_beat.js?v=af6e3766', 'cpe_linear_beat.js?v=129acd5e', 'cpe_indoor_beats.js?v=63fc0038', 'cpe_flyout_beats.js?v=396d4633', 'cpe_film_boxes.js?v=7d820c74'],
@@ -1034,7 +1043,7 @@ function _desk(i) {
 <script src="../common/help/help_grammar.js?v=1f6eeb69" onerror="console.warn('§LOAD_FAIL help_grammar.js')"></script>
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§LOAD_FAIL help_panel.js')"></script>
-<script src="scene.js?v=6e15037f" onerror="console.warn('§LOAD_FAIL scene.js')"></script>
+<script src="scene.js?v=119abe45" onerror="console.warn('§LOAD_FAIL scene.js')"></script>
 <script src="panel_nav.js?v=4d42aec1" onerror="console.warn('§LOAD_FAIL panel_nav.js')"></script>
 <script src="helpers.js?v=c7b8e932" onerror="console.warn('§LOAD_FAIL helpers.js')"></script>
 <script src="silhouette_refine.js?v=a2cf39cf" onerror="console.warn('§LOAD_FAIL silhouette_refine.js')"></script>
@@ -1044,21 +1053,12 @@ function _desk(i) {
 <script src="streaming.js?v=443c6f6b" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
 <script src="dlod.js?v=55a1c81e" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
 <script src="lod400_upgrade.js?v=6f9d8745" onerror="console.warn('§LOAD_FAIL lod400_upgrade.js')"></script>
-<script src="panels.js?v=18a997af" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
+<script src="panels.js?v=71dc3d9c" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
 <script src="tools.js?v=4f449597" onerror="console.warn('§LOAD_FAIL tools.js')"></script>
 <script src="picking.js?v=5d4ad557" onerror="console.warn('§LOAD_FAIL picking.js')"></script>
 <script src="hover_name.js?v=9e09462a" onerror="console.warn('§LOAD_FAIL hover_name.js — hover-name disabled')"></script>
 <script>_desk(5)</script>
-<script src="road_standards.js?v=7b1fd10c" onerror="console.warn('§LOAD_FAIL road_standards.js — §SIGN_CHECK disabled')"></script>
-<script src="speed_zones.js?v=992dff1e" onerror="console.warn('§LOAD_FAIL speed_zones.js — §SPEED_ZONES disabled')"></script>
-<script src="chainage_grid.js?v=518c6936" onerror="console.warn('§LOAD_FAIL chainage_grid.js — §CHAINAGE_GRID disabled')"></script>
-<script src="road_report.js?v=ab858e81" onerror="console.warn('§LOAD_FAIL road_report.js — §ROAD_REPORT disabled')"></script>
-<script src="earthworks_overlay.js?v=03f17c9a" onerror="console.warn('§LOAD_FAIL earthworks_overlay.js — EW/RW panels disabled')"></script>
-<script src="road_check.js?v=def15134" onerror="console.warn('§LOAD_FAIL road_check.js — §ALTC_CHECKS road check cards disabled')"></script>
-<script src="earthworks_volume.js?v=93cf6db6" onerror="console.warn('§LOAD_FAIL earthworks_volume.js — earthworks volume disabled')"></script>
-<script src="cpe_road_panels.js?v=05775a57" onerror="console.warn('§LOAD_FAIL cpe_road_panels.js — §ALTC_PANELS road cards disabled')"></script>
 <script>_desk(6)</script>
-<script src="civil_sections.js?v=d80972a8" onerror="console.warn('§LOAD_FAIL civil_sections.js — §LONG_SECTION/§CROSS_SECTION disabled')"></script>
 <script>_desk(7)</script>
 <script src="cpe_escape_route.js?v=13088569" onerror="console.warn('§LOAD_FAIL cpe_escape_route.js — escape route reveal disabled')"></script>
 <script>_desk(8)</script>
