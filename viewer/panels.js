@@ -1650,18 +1650,18 @@ function setupPanels(A) {
         isActive: function() { return !!A.measureActive; } },
       // §SIGN_CHECK (bim-compiler prompts/CIVIL_HIGHWAY_JELAPANG.md): civil-only. A.isCivilModel() gates the row (drawer
       // build, see _buildMasterDrawer) AND A.showRoadStandards itself, so a building never reaches it.
-      { id: 'roadstd',    name: 'Road standards',  key: 'j', pill: false, icon: I.signpost.svg, platform: null, civilOnly: true,
+      { id: 'roadstd',    name: 'Road standards',  key: 'j', pill: false, icon: I.signpost.svg, platform: 'desktop', civilOnly: true,   // MOBILE_PERF WO-8: the four civil rows (this + roadreport / ew / rw) are office tools (owner 2026-11-28) and their files are not loaded on a phone — the drawer / rail / Help list / Pill Icons skip a platform:'desktop' row, civilOnly or not
         fn: function() { if (A.toggleRoadStandards) A.toggleRoadStandards(); }, isActive: function() { return !!(A.roadStandardsOpen && A.roadStandardsOpen()); },
         children: [ { name: 'Sign codes vs ATJ 2A/85' }, { name: 'OK / UNKNOWN / MISSING tree' }, { name: 'Click a sign: zoom + standard' } ] },
       // §ROAD_REPORT: civil-only, R (a building's R stays Room Cycle — scene.js)
-      { id: 'roadreport', name: 'Road report',     key: 'r', pill: false, icon: I.clipboard.svg, platform: null, civilOnly: true,
+      { id: 'roadreport', name: 'Road report',     key: 'r', pill: false, icon: I.clipboard.svg, platform: 'desktop', civilOnly: true,
         fn: function() { if (A.toggleRoadReport) A.toggleRoadReport(); }, isActive: function() { return !!(A.roadReportOpen && A.roadReportOpen()); },
         children: [ { name: 'Alignment & Drift' }, { name: 'Earthworks' }, { name: 'Geometric Health' }, { name: 'Signs · Environment' }, { name: 'Copy / .txt / PDF' } ] },
       // §INSPECT_EARTH_ROAD (bim-compiler prompts/CIVIL_HIGHWAY_JELAPANG.md E6): civil-only EW / RW panels; Cut & Fill is the one live feature.
-      { id: 'ew',         name: 'Earthworks',      key: 'u', pill: false, icon: I.excavator.svg, platform: null, civilOnly: true,
+      { id: 'ew',         name: 'Earthworks',      key: 'u', pill: false, icon: I.excavator.svg, platform: 'desktop', civilOnly: true,
         fn: function() { if (A.toggleEarthworksPanel) A.toggleEarthworksPanel(); }, isActive: function() { return !!(A.earthworksPanelOpen && A.earthworksPanelOpen()); },
         children: [ { name: 'Cut & Fill overlay (inferred)' }, { name: 'Cost · duration · plant: pending' } ] },
-      { id: 'rw',         name: 'Roadworks',       key: 'k', pill: false, icon: I.shovelling.svg, platform: null, civilOnly: true,
+      { id: 'rw',         name: 'Roadworks',       key: 'k', pill: false, icon: I.shovelling.svg, platform: 'desktop', civilOnly: true,
         fn: function() { if (A.toggleRoadworksPanel) A.toggleRoadworksPanel(); }, isActive: function() { return !!(A.roadworksPanelOpen && A.roadworksPanelOpen()); },
         children: [ { name: 'Sight distance · radius · furniture: pending' } ] },
       { id: 'clash',      name: 'Clash Matrix',    key: 'c', pill: false, icon: I.triangle.svg,

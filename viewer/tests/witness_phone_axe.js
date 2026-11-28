@@ -36,6 +36,9 @@
 //   defined by a file of the group); P4 gains the 2D probe (window.open2DPlans on both phones: the same status text and §2D_GATE line, no 2D state; A.toggleGridOverlay is a function on the baseline phone only) and the section probe (the drawer
 //   row 'Section Cut' is tapped on a phone that has it: the baseline phone opens the slider panel, the gated phone has no such row; Settings > Pill Icons and the Help list do not list it); the Find "› ERP" push leg runs for every group from here on
 //   (a kept phone feature); D2 against the page before any gate (PRE_REF) runs for every group. R2 has one mutation per guard / hidden control.
+// WO-8 (civil: road standards / report, earthworks, chainage grid, speed zones, the civil section modes, the ALT+C road panels) changes to this witness:  no civil building is on the build machine, so the four civil-only rows (Road standards, Road report,
+//   Earthworks, Roadworks: panels.js civilOnly) are judged on the Duplex with the model predicate forced (`APP.isCivilModel = () => true` set right after the viewer is ready, on BOTH phones, in a page of their own: runCivilUi) — the baseline phone then lists the four
+//   drawer rows and Pill Icons toggles, the gated phone none; the Help list is read as for every group. The kept phone legs (P3) run on the Duplex and say nothing about a civil model's own behaviour. R2: a bare setup call (main.js) and the four rows' platform gate.
 // VERDICT: §W-PHONE-AXE group=<g> checks=<n> fail=<n> inconclusive=<n> verdict=PASS|FAIL|INCONCLUSIVE   (PASS allows ONLY the R3 "no deps edge in the group" inconclusive; any other inconclusive = INCONCLUSIVE)
 // Run:  node viewer/tests/witness_phone_axe.js --group rules   (env: GROUP=rules  BASE_REF=<default: the merge-base of HEAD and origin/main, i.e. origin/main once it is merged in>  PW=<playwright path>  PHONE_AXE_LOG=<file>  TIMING_RUNS=5)
 'use strict';
@@ -64,7 +67,7 @@ const median = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; r
 const MAN = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer', 'modules.json'), 'utf8'));
 const GROUP_FILES = Object.entries(MAN.modules).filter(([, v]) => v.phone === false && GROUPS.includes(v.phoneGroup)).map(([f]) => f).sort();
 // the Help-list rows (command palette) that belong to a group: listed by the baseline phone, NOT by the gated phone (a row whose code a phone does not load is not listed), still listed by a desktop
-const GROUP_ROWS = { rules: ['Sanity', 'Egress'], film: ['MaxQ Movie'], filmsound: ['Sound FX'], fourd: ['Time Machine', '4D Window'], still: ['Populate'], section: ['Section Cut'] };
+const GROUP_ROWS = { rules: ['Sanity', 'Egress'], film: ['MaxQ Movie'], filmsound: ['Sound FX'], fourd: ['Time Machine', '4D Window'], still: ['Populate'], section: ['Section Cut'], civil: ['Road standards', 'Road report', 'Earthworks', 'Roadworks'] };
 // a group with no `setup*` function (fourd): D1 reads the globals KEPT code calls when they exist (the census's §PHONE_BARE names defined in the group's files) — all must be defined when initViewer starts on a desktop
 const GROUP_ENTRIES = { fourd: ['toggleTimeMachine', 'tmGetState', 'tmJumpToElement', 'tmJumpToPhase', 'tmGenerateTimeline', 'tmRefoldSchedule', 'tmResweep', 'ScheduleRead4D', 'ScheduleSync', 'Info4DPanel', 'ScheduleInject'], still: ['SkyOcc', 'SourcedLight', 'ShadowCascade', 'LightZones'],
   grid2d: ['GridViews', 'GridDims', 'DocCanvas', 'GridDrag', 'GridAssembler'], section: ['SectionCut', 'GridScissors'] };   // grid2d / section (WO-7): the globals kept code reads (census §PHONE_BARE: picking.js, measure.js, tools.js, universal_history.js, bom_extract.js, panels.js, main.js); setupGridOverlay / setupWing2D are found by the `setup*` scan   // still: the globals scene.js / main.js / tools.js / streaming.js read (census §PHONE_BARE); setupGIPoc is found by the `setup*` scan
@@ -91,6 +94,10 @@ RED2.still = [{ file: 'viewer/scene.js', from: "else if (!_noStill) console.warn
 RED2.grid2d = [{ file: 'viewer/main.js', from: "if (typeof GridAssembler !== 'undefined') GridAssembler.init(APP);", to: 'if (true) GridAssembler.init(APP);', must: 'P2', re: /GridAssembler/ },
   { file: 'viewer/main.js', from: "if (window._isMobile) { APP.status.textContent = '2D views are desktop-only';", to: "if (false) { APP.status.textContent = '2D views are desktop-only';", must: 'P4twoD', re: /2D/ },
   { file: 'viewer/tools.js', from: 'mat.opacity = 0.3;\n          mat.side = THREE.DoubleSide;', to: 'mat.opacity = 0.3;\n          mat.side = THREE.FrontSide;', must: 'P3xray', re: /xray/ }];
+RED2.civil = [{ file: 'viewer/main.js', from: "if (typeof window.setupRoadStandards === 'function') window.setupRoadStandards(APP);", to: 'window.setupRoadStandards(APP);', must: 'P2', re: /setupRoadStandards/ },
+  { file: 'viewer/panels.js', edit: tx => { const n = (tx.match(/platform: 'desktop', civilOnly: true,/g) || []).length; if (n !== 4) throw new Error('R2: expected 4 civil rows with platform desktop, found ' + n); return tx.replace(/platform: 'desktop', civilOnly: true,/g, 'platform: null, civilOnly: true,'); }, must: 'P4civil', re: /road/i },
+  { file: 'viewer/panels.js', edit: tx => tx.replace(/platform: 'desktop', civilOnly: true,/g, 'platform: null, civilOnly: true,'), must: 'P4', re: /Road/ }];
+RED2.civil.push({ file: 'viewer/scene.js', from: "'j':  function() { A._pillRun('roadstd'); },", to: "'j':  function() { if (typeof A.toggleRoadStandards === 'function') A.toggleRoadStandards(); },", must: 'P3', re: /SHORTCUT/ });
 RED2.section = [{ file: 'viewer/panels.js', from: "key: 'x', pill: false, platform: 'desktop', icon: I.scissors.svg,", to: "key: 'x', pill: false, icon: I.scissors.svg,", must: 'P4', re: /Section Cut/ },
   { file: 'viewer/panels.js', from: "key: 'x', pill: false, platform: 'desktop', icon: I.scissors.svg,", to: "key: 'x', pill: false, icon: I.scissors.svg,", must: 'P4ui', re: /section/ }];
 const GROUP_BASE = GROUP_FILES.map(f => path.posix.basename(f));
@@ -172,7 +179,8 @@ async function run(browser, port, opts) {
       const pos = A.camera.position.toArray().map(v => +v.toFixed(3));
       return { materials: mats.size, meshes, drawn, programs, byName, info, grid, chunks, cam: pos, bufW: W, bufH: H, mem: { geometries: R.info.memory.geometries, textures: R.info.memory.textures },
         windowsSplit: (A._r10State && A._r10State.win) ? A._r10State.win.clean : null, surfaceRules: A._surfRules === true }; }).catch(e => ({ err: String(e && e.message).slice(0, 160) }));
-    r.keys = await page.evaluate(() => ({ win: Object.getOwnPropertyNames(window).filter(k => !/^(webkit|on)/.test(k)), app: Object.keys(window.APP) })).catch(() => null);   // read AFTER the render probe's 2.5 s settle: A._civilModel / A._civilModelDb are set by an asynchronous step (§CIVIL_MODEL) that had or had not finished a moment earlier
+    r.keys = await page.evaluate(() => ({ win: Object.getOwnPropertyNames(window).filter(k => !/^(webkit|on)/.test(k)), app: Object.keys(window.APP) })).catch(() => null);
+    if (opts.civilCall) r.civilCall = await page.evaluate(() => { const A = window.APP; try { const v = A.isCivilModel(); return { v, model: A._civilModel, dbSet: A._civilModelDb === A.db }; } catch (e) { return { err: String(e && e.message).slice(0, 80) }; } }).catch(() => null);   // WO-8: A.isCivilModel (streaming.js, kept) caches its answer in A._civilModel / A._civilModelDb on its FIRST call; at boot the callers were civil files, so a gated phone has not called it yet — call it now and read the answer   // read AFTER the render probe's 2.5 s settle: A._civilModel / A._civilModelDb are set by an asynchronous step (§CIVIL_MODEL) that had or had not finished a moment earlier
   }
   if (r.ready && opts.xray) {   // WO-7: X-Ray (a kept phone feature) on then off: what it does to the materials, as numbers. toggleXray flips A.xrayOn, so the probe puts it back where it found it.
     r.xray = await page.evaluate(async () => {
@@ -434,6 +442,37 @@ function fxState(b, a) {
   return { state: 'PASS', why: detail };
 }
 
+// ---- WO-8 legs ----
+/** WO-8: the civil-only rows on a phone. No civil building is on this machine, so the model predicate is forced on BOTH phones (`APP.isCivilModel = () => true`, set once the viewer is ready, before the Inspect drawer is first built):
+ *  the drawer's civilOnly gate (panels.js) then lets the rows through, and what is left to hide them is the platform gate. Reads the Inspect drawer's row ids and Settings > Pill Icons. */
+async function runCivilUi(browser, port) {
+  const ctx = await browser.newContext(PHONE), page = await ctx.newPage(), errs = [];
+  page.on('pageerror', e => errs.push(String(e.message).slice(0, 240)));
+  await page.goto('http://127.0.0.1:' + port + URL_PATH, { waitUntil: 'domcontentloaded' });
+  const ready = await waitReady(page); let o = null;
+  if (ready) {
+    await page.evaluate(() => { window.APP.isCivilModel = function () { return true; }; });
+    const railUp = await page.evaluate(() => { const p = document.getElementById('pill-inspect'); return !!(p && p.offsetWidth); });
+    if (!railUp) { await tapEl(page, '#mobile-trigger'); await page.waitForTimeout(500); }
+    await tapEl(page, '#pill-inspect'); await page.waitForTimeout(1200);
+    const drawer = await page.evaluate(() => { const dp = document.getElementById('inspect-drawer-panel'); return dp ? [...dp.querySelectorAll('[id^="drawer-row-"]')].map(e => e.id).sort() : null; });
+    await tapEl(page, '#pill-inspect'); await page.waitForTimeout(500);
+    await tapEl(page, '#pill-settings'); await page.waitForTimeout(1500);
+    const settings = await page.evaluate(() => { const p = document.getElementById('settings-panel'); if (!p) return null; const t = p.innerText; return ['Road standards', 'Road report', 'Earthworks', 'Roadworks', 'Bounding Boxes'].filter(n => t.indexOf(n) >= 0); });
+    o = { drawer, settings, civilForced: await page.evaluate(() => window.APP.isCivilModel() === true) };
+  }
+  await ctx.close(); return { ready, errs, o };
+}
+const CIVIL_IDS = ['drawer-row-roadstd', 'drawer-row-roadreport', 'drawer-row-ew', 'drawer-row-rw'], CIVIL_NAMES = ['Road standards', 'Road report', 'Earthworks', 'Roadworks'];
+function civilUiHidden(b, a) {
+  if (!b || !a || !b.o || !a.o || !b.o.drawer || !a.o.drawer) return { state: 'INCONCLUSIVE', why: 'the civil UI probe did not run in both runs: ' + JSON.stringify([b && b.ready, a && a.ready]) };
+  const dB = b.o.drawer, dA = a.o.drawer, sB = b.o.settings || [], sA = a.o.settings || [];
+  const d = `Inspect drawer (isCivilModel forced true on both): baseline ${JSON.stringify(dA)} gated ${JSON.stringify(dB)} | Pill Icons: baseline ${JSON.stringify(sA)} gated ${JSON.stringify(sB)} | page errors branch=${b.errs.length} baseline=${a.errs.length}`;
+  if (!CIVIL_IDS.every(i => dA.includes(i)) || !CIVIL_NAMES.every(n => sA.includes(n))) return { state: 'INCONCLUSIVE', why: 'the baseline phone does not list all four civil rows / toggles even with the model predicate forced: hiding them is not proven. ' + d };
+  const want = dA.filter(i => !CIVIL_IDS.includes(i)), wantS = sA.filter(n => !CIVIL_NAMES.includes(n));
+  if (CIVIL_IDS.some(i => dB.includes(i)) || CIVIL_NAMES.some(n => sB.includes(n)) || JSON.stringify(dB) !== JSON.stringify(want) || JSON.stringify(sB) !== JSON.stringify(wantS) || b.errs.length) return { state: 'FAIL', why: d };
+  return { state: 'PASS', why: `baseline phone lists the four civil drawer rows and Pill Icons toggles, the gated phone none, the other ${want.length} drawer rows and ${wantS.length} toggles equal; ` + d };
+}
 // ---- WO-7 legs ----
 /** P4 2D probe: window.open2DPlans on both phones. The 2D drawing grid has no control on a phone; its one entry answers with a status line and §2D_GATE; no 2D state exists on either phone, no section button / slider panel is shown. */
 function twoDState(b, a) {
@@ -488,8 +527,11 @@ function keysCheck(b, a, a2) {
   // a name that differs between two runs of the SAME baseline code (set by an asynchronous step that had or had not finished at the moment of the probe: A._civilModel) is the noise floor, not the gate
   const flip = a2 && a2.keys ? new Set([].concat(a.keys.win.filter(k => !a2.keys.win.includes(k)), a2.keys.win.filter(k => !a.keys.win.includes(k)), a.keys.app.filter(k => !a2.keys.app.includes(k)), a2.keys.app.filter(k => !a.keys.app.includes(k)))) : new Set();
   const miss = (x, y) => x.filter(k => !y.includes(k) && !flip.has(k)), wMiss = miss(a.keys.win, b.keys.win), aMiss = miss(a.keys.app, b.keys.app), wNew = miss(b.keys.win, a.keys.win), aNew = miss(b.keys.app, a.keys.app);
-  const unexplained = wMiss.concat(aMiss).filter(n => !has(n));
-  const why = `window names only on the baseline phone (${wMiss.length}): ${wMiss.join(',') || '-'} | APP members only on the baseline phone (${aMiss.length}): ${aMiss.join(',') || '-'} | new on the gated phone: window ${wNew.join(',') || '-'} APP ${aNew.join(',') || '-'} | not found in any file of the group: ${unexplained.join(',') || '-'} | differ between two baseline runs (noise, not judged): ${[...flip].join(',') || '-'}`;
+  // WO-8: the two cache names A.isCivilModel sets on its first call (kept streaming.js:323-330): absent on a gated phone until something calls it. Explained only when the call, made after the key lists were read, sets them and gives the baseline phone's answer.
+  const LAZYN = new Set(['_civilModel', '_civilModelDb']), cb = b.civilCall, ca = a.civilCall, lazyOk = !!(cb && ca && !cb.err && !ca.err && cb.v === ca.v && cb.dbSet && ca.dbSet);
+  const lazyNames = wMiss.concat(aMiss).filter(n => LAZYN.has(n) && !has(n) && lazyOk);
+  const unexplained = wMiss.concat(aMiss).filter(n => !has(n) && !lazyNames.includes(n));
+  const why = `window names only on the baseline phone (${wMiss.length}): ${wMiss.join(',') || '-'} | APP members only on the baseline phone (${aMiss.length}): ${aMiss.join(',') || '-'} | new on the gated phone: window ${wNew.join(',') || '-'} APP ${aNew.join(',') || '-'} | not found in any file of the group: ${unexplained.join(',') || '-'} | set lazily by the first A.isCivilModel() call (kept streaming.js), which the witness makes after the lists were read: ${lazyNames.join(',') || '-'}${lazyNames.length ? ' (answer branch=' + cb.v + ' baseline=' + ca.v + ')' : ''} | differ between two baseline runs (noise, not judged): ${[...flip].join(',') || '-'}`;
   if (!wMiss.length && !aMiss.length) return { state: 'INCONCLUSIVE', why: 'the baseline phone has no name the gated phone lacks: the group defines nothing at boot, or the lists are empty — ' + why };
   if (unexplained.length || wNew.length || aNew.length) return { state: 'FAIL', why };
   return { state: 'PASS', why };
@@ -536,19 +578,19 @@ function saveSame(b, a) {
   S(`§PHONE_AXE_GROUP group=${GROUP} files=${GROUP_FILES.length} ${GROUP_FILES.join(',')} base_ref=${BASE_REF} base=${git(['rev-parse', '--short', BASE_REF]).toString().trim()} changed_vs_base=${changed.length}`);
   if (!GROUP_FILES.length) { S(`§W-PHONE-AXE group=${GROUP} checks=0 fail=0 inconclusive=1 verdict=INCONCLUSIVE (no module flagged for this group)`); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(1); }
   const br = await serve(null), bs = await serve(overlayBase), bd = await serve(overlayBase, 15), bd3 = await serve(overlayBase, 3), bd40 = await serve(overlayBase, 40), bj2 = await serve(overlayBase, 2, true), bj6 = await serve(overlayBase, 6, true), browser = await chromium.launch(LAUNCH);
-  const FOURD = GROUPS.includes('fourd'), STILL = GROUPS.includes('still'), GRID2D = GROUPS.includes('grid2d'), SECTION = GROUPS.includes('section'), RENDERLEG = STILL || GRID2D || SECTION, XRAY = GRID2D || SECTION, TWOD = GRID2D || SECTION;
+  const FOURD = GROUPS.includes('fourd'), STILL = GROUPS.includes('still'), GRID2D = GROUPS.includes('grid2d'), SECTION = GROUPS.includes('section'), CIVIL = GROUPS.includes('civil'), RENDERLEG = STILL || GRID2D || SECTION || CIVIL, XRAY = GRID2D || SECTION || CIVIL, TWOD = GRID2D || SECTION;
   const PUSH = GROUPS.some(g => !['rules', 'film', 'filmsound'].includes(g));   // the Find "› ERP" push (a kept phone feature) is judged for every group after WO-4
   if (FOURD) { UIGONE.rail.push('pill-sched4d'); UIGONE.drawer.push('drawer-row-tm'); UIGONE.exportRows.push('schedule'); UIGONE.ask0.push('schedule_4d'); UIGONE.askSched.push('schedule_4d'); UIGONE.settings.push('Time Machine', '4D Window'); }
   if (SECTION) { UIGONE.drawer.push('drawer-row-section'); UIGONE.settings.push('Section Cut'); }
   const UIPROBE = FOURD || SECTION; let saveA = null; const saveBase = async () => saveA || (saveA = await runSaveLeg(browser, bs.port, null)); let fourdA = null; const fourdBase = async () => fourdA || (fourdA = await runFourdUi(browser, bs.port));
-  let basePhone = null; const rowsBaseline = async () => basePhone || (basePhone = await run(browser, bs.port, { phone: true, palette: true, effects: true, render: RENDERLEG, xray: XRAY }));
+  let civilA = null; const civilBase = async () => civilA || (civilA = await runCivilUi(browser, bs.port)); let basePhone = null; const rowsBaseline = async () => basePhone || (basePhone = await run(browser, bs.port, { phone: true, palette: true, effects: true, render: RENDERLEG, xray: XRAY, civilCall: CIVIL }));
   const stamp = (id, r) => fs.writeFileSync(path.join(os.tmpdir(), `phone_axe_${id}.console.log`), r.cons.join('\n') + '\n');
   try {
     // ======== PHONE: branch, baseline A, baseline A'
     if (!ONLY || ONLY.includes('P')) {
-    S('── PHONE 412x823 touch: branch ──'); const pB = await run(browser, br.port, { phone: true, steps: true, palette: true, effects: true, render: RENDERLEG, xray: XRAY }); stamp('phone_branch', pB);
-    S('── PHONE: baseline (origin/main + step 6) run A ──'); const pA = await run(browser, bs.port, { phone: true, steps: true, palette: true, effects: true, render: RENDERLEG, xray: XRAY }); basePhone = pA; stamp('phone_baseA', pA);
-    S('── PHONE: baseline run A\' (same code again: the noise floor) ──'); const pA2 = await run(browser, bs.port, { phone: true, steps: true, render: RENDERLEG, xray: XRAY }); stamp('phone_baseA2', pA2);
+    S('── PHONE 412x823 touch: branch ──'); const pB = await run(browser, br.port, { phone: true, steps: true, palette: true, effects: true, render: RENDERLEG, xray: XRAY, civilCall: CIVIL }); stamp('phone_branch', pB);
+    S('── PHONE: baseline (origin/main + step 6) run A ──'); const pA = await run(browser, bs.port, { phone: true, steps: true, palette: true, effects: true, render: RENDERLEG, xray: XRAY, civilCall: CIVIL }); basePhone = pA; stamp('phone_baseA', pA);
+    S('── PHONE: baseline run A\' (same code again: the noise floor) ──'); const pA2 = await run(browser, bs.port, { phone: true, steps: true, render: RENDERLEG, xray: XRAY, civilCall: CIVIL }); stamp('phone_baseA2', pA2);
     S('── PHONE: baseline run Ad (same code, every response 15 ms late: what moves with timing) ──'); const pAd = await run(browser, bd.port, { phone: true, steps: true }); stamp('phone_baseAd', pAd);
     S(`§PHONE_RUNS branch: ready=${pB.ready} cons=${pB.cons.length} reqs=${pB.reqs.length} steps=${JSON.stringify(pB.steps)} | baseline A: ready=${pA.ready} cons=${pA.cons.length} steps=${JSON.stringify(pA.steps)} | A': ready=${pA2.ready} cons=${pA2.cons.length} steps=${JSON.stringify(pA2.steps)} | Ad: ready=${pAd.ready} cons=${pAd.cons.length}`);
 
@@ -568,8 +610,8 @@ function saveSame(b, a) {
       else if (pB.ready && !pB.errs.length && !bad.length && bt) note('P2', 'PASS', `ready, 0 page errors, 0 ReferenceError/§LOAD_FAIL/§INIT_VIEWER_TIMEOUT/§INIT_VIEWER_ERROR/§SPLIT_PART_MISSING over boot -> Walk -> pick -> Issue Log -> Find -> Ask -> Clash list, "${bt}"`);
       else note('P2', 'FAIL', `ready=${pB.ready} pageerrors=${JSON.stringify(pB.errs.slice(0, 3))} bad=${JSON.stringify(bad.slice(0, 3))} boot_t=${bt || 'MISSING'}`); }
     // ---- P4: the group's controls are hidden on the gated phone, the effects path is still the phone path, the keyboard path is dead
-    { const hid = rowsHidden(pB, pA), fx = fxState(pB, pA), ui = UIPROBE ? uiHidden(fu.fB, fu.fA) : null, jp = FOURD ? jumpHidden(fu.fB, fu.fA) : null, td = TWOD ? twoDState(pB, pA) : null, all = [hid, fx].concat(ui ? [ui] : [], jp ? [jp] : [], td ? [td] : []);
-      note('P4', all.some(x => x.state === 'FAIL') ? 'FAIL' : (all.some(x => x.state === 'INCONCLUSIVE') ? 'INCONCLUSIVE' : 'PASS'), `rows: ${hid.why} | effects+keys: ${fx.why}${ui ? ` | ui: ${ui.state} ${ui.why}` : ''}${jp ? ` | Find "View at this moment": ${jp.state} ${jp.why}` : ''}${td ? ` | 2D entry: ${td.state} ${td.why}` : ''}`); }
+    { const hid = rowsHidden(pB, pA), fx = fxState(pB, pA), ui = UIPROBE ? uiHidden(fu.fB, fu.fA) : null, jp = FOURD ? jumpHidden(fu.fB, fu.fA) : null, td = TWOD ? twoDState(pB, pA) : null, cu = CIVIL ? civilUiHidden(await runCivilUi(browser, br.port), await civilBase()) : null, all = [hid, fx].concat(ui ? [ui] : [], jp ? [jp] : [], td ? [td] : [], cu ? [cu] : []);
+      note('P4', all.some(x => x.state === 'FAIL') ? 'FAIL' : (all.some(x => x.state === 'INCONCLUSIVE') ? 'INCONCLUSIVE' : 'PASS'), `rows: ${hid.why} | effects+keys: ${fx.why}${ui ? ` | ui: ${ui.state} ${ui.why}` : ''}${jp ? ` | Find "View at this moment": ${jp.state} ${jp.why}` : ''}${td ? ` | 2D entry: ${td.state} ${td.why}` : ''}${cu ? ` | civil rows: ${cu.state} ${cu.why}` : ''}`); }
     // ---- P3
     { const sA = signature(pA.cons), sA2 = signature(pA2.cons), sB = signature(pB.cons), noise = sigDiff(sA, sA2).concat(sigDiff(sA, signature(pAd.cons))), noisy = new Set(noise.map(x => x.tag + '|' + (x.key || ''))), noisyTag = new Set(noise.filter(x => !x.key).map(x => x.tag));
       const raw = sigDiff(sA, sB).filter(x => !['§DESK_GATE', '§BOOT_T'].includes(x.tag) && !(SAMPLER.has(x.tag) && x.what !== 'only in A' && x.what !== 'only in B'));
@@ -710,6 +752,9 @@ function saveSame(b, a) {
             else if (h.state === 'FAIL') note('R2', 'PASS', `${spec.file} (${what}): ${spec.must === 'P3push' ? 'P3' : 'P4'} would FAIL (control detected): ${h.why.slice(0, 260)}`);
             else note('R2', 'FAIL', `${spec.file} mutated and the ${spec.must} check still says ${h.state}: it cannot fail (${h.why.slice(0, 200)})`);
             continue; }
+          if (spec.must === 'P4civil') {   // WO-8: the civil rows' platform gate removed -> the civil UI probe on the mutated server vs the baseline phone's
+            const r = await runCivilUi(browser, s.port), base = await civilBase(), h = civilUiHidden(r, base);
+            if (!r.ready) note('R2', 'INCONCLUSIVE', 'the red phone run did not become ready'); else if (h.state === 'FAIL') note('R2', 'PASS', `${spec.file} (the four civil rows' platform gate removed): P4's civil UI probe would FAIL (control detected): ${h.why.slice(0, 260)}`); else note('R2', 'FAIL', `civil rows' gate removed and the civil probe still says ${h.state}: it cannot fail (${h.why.slice(0, 200)})`); continue; }
           if (spec.must === 'P3xray') {   // WO-7: the X-Ray leg on the mutated server vs the baseline phone
             const r = await run(browser, s.port, { phone: true, xray: true }), base = await rowsBaseline(), h = xraySame(r, base, null); stamp('phone_R2_xray', r);
             if (!r.ready) note('R2', 'INCONCLUSIVE', 'the red phone run did not become ready'); else if (h.state === 'FAIL') note('R2', 'PASS', `${spec.file} (${what}): P3's X-Ray leg would FAIL (control detected): ${h.why.slice(0, 300)}`); else note('R2', 'FAIL', `X-Ray changed in a kept file and the X-Ray leg still says ${h.state}: it cannot fail (${h.why.slice(0, 200)})`); continue; }

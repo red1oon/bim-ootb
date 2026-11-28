@@ -11,7 +11,7 @@ nothing. This index is the missing "go to definition".
 |---|---:|
 | files scanned | 3690 |
 | distinct fields | 1950 |
-| written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1658 |
+| written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1657 |
 | read but never written (phantom) | 186 |
 | — of those, read from production code | 121 |
 | — of those, with an untied write: NOT proven dead (R11) | 11 |
@@ -442,8 +442,8 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._civilLive` | `viewer/civil_sections.js:662` *(as `A.`)* | 1 | 13 |
 | `APP._civilLiveReopen` | `viewer/civil_sections.js:664` *(as `A.`)* | 1 | 3 |
 | `APP._civilLiveReset` | `viewer/civil_sections.js:663` *(as `A.`)* | 1 | 3 |
-| `APP._civilModel` | `viewer/streaming.js:328` *(as `A.`)* | 1 | 4 |
-| `APP._civilModelDb` | `viewer/streaming.js:328` *(as `A.`)* | 1 | 2 |
+| `APP._civilModel` | `viewer/streaming.js:328` *(as `A.`)* | 1 | 5 |
+| `APP._civilModelDb` | `viewer/streaming.js:328` *(as `A.`)* | 1 | 3 |
 | `APP._civilProfileProgress` | `viewer/civil_sections.js:413` *(as `A.`)* | 1 | 2 |
 | `APP._civilRayCount` | `viewer/civil_sections.js:114` *(as `A.`)* | 1 | 12 |
 | `APP._civilRefLookLogged` | `viewer/streaming.js:2279` *(as `A.`)* | 1 | 2 |
@@ -1025,7 +1025,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._photoStagingOn` | `viewer/fx_photo_staging.js:58` *(as `A.`)* | 3 | 12 |
 | `APP._pickIsolated` | `viewer/picking.js:20` *(as `A.`)* | 2 | 4 |
 | `APP._pieLedgerOn` | `viewer/maxq_start.js:982` *(as `A.`)* | 1 | 3 |
-| `APP._pillRun` | `viewer/scene.js:2641` *(as `A.`)* | 1 | 10 |
+| `APP._pillRun` | `viewer/scene.js:2641` *(as `A.`)* | 1 | 12 |
 | `APP._plTopoutWant` | `viewer/fx_sun_shadow.js:228` *(as `A.`)* | 1 | 7 |
 | `APP._placePanel` | `viewer/panels.js:277` *(as `A.`)* | 1 | 5 |
 | `APP._placeTable` | `viewer/cpe_sun_compass.js:598` *(as `A.`)* | 3 | 15 |
@@ -1559,7 +1559,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.dayCounterLiveStart` | `viewer/cpe_day_counter.js:147` *(as `A.`)* | 1 | 1 |
 | `APP.dayCounterLiveStop` | `viewer/cpe_day_counter.js:171` *(as `A.`)* | 1 | 1 |
 | `APP.dayCounterLiveTick` | `viewer/cpe_day_counter.js:156` *(as `A.`)* | 1 | 1 |
-| `APP.db` | `viewer/city.js:717` *(as `A.`)* | 14 | 898 |
+| `APP.db` | `viewer/city.js:717` *(as `A.`)* | 14 | 899 |
 | `APP.dbQuery` | `viewer/helpers.js:116` *(as `A.`)* | 2 | 726 |
 | `APP.dbQueryFirst` | `viewer/helpers.js:130` *(as `A.`)* | 1 | 11 |
 | `APP.deleteImported` | `viewer/import.js:599` *(as `A.`)* | 1 | 4 |
@@ -1776,7 +1776,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.inputWasVoice` | `viewer/nf_isolate_drill.js:399` *(as `A.`)* | 7 | 9 |
 | `APP.integrity` | — *phantom* | 0 | 2 |
 | `APP.interpolateWalkPath` | `viewer/tour.js:2391` *(as `A.`)* | 1 | 1 |
-| `APP.isCivilModel` | `viewer/streaming.js:323` *(as `A.`)* | 1 | 85 |
+| `APP.isCivilModel` | `viewer/streaming.js:323` *(as `A.`)* | 2 | 89 |
 | `APP.isIn2DView` | `viewer/grid_overlay.js:1731` *(as `A.`)* | 1 | 1 |
 | `APP.isolateRoom` | `viewer/panels.js:1149` *(as `A.`)* | 1 | 2 |
 | `APP.kernelOps` | — *phantom* | 0 | 4 |
