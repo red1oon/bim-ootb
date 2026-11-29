@@ -4,7 +4,7 @@
 //   H1 SEEN        the Request is created ON THE ERP PAGE the real way (More > Requests > New, after a real Find "> ERP" push); with the ERP page CLOSED, "Prepare site mission" in the viewer sees it: §MISSION_PREPARE requests=1 prepared=1
 //   H2 ERP-SEES    a freshly opened ERP page shows status Prepared and ONE History row holding New (the Request window's own tabs)
 //   H3 LOOP        a status edit made IN the ERP window (to On site) is seen by the viewer's next action (the pickup finds it already On site: moved=0 already=1) and has its own History row (H4); then the done report and Verify:
-//                  after each step a fresh ERP page shows the status, the Update row (text, ticks, the site person named), and the History trail New > Prepared > On site > Reported > Verified
+//                  after each step a fresh ERP page shows the status, the Update row (text, ticks), and the History trail New > Prepared > On site > Reported > Verified
 //   H5 NO-LOGIN    a browser with NO ERP login on record: Prepare is refused with the sign-in line, the ledger length is unchanged; a login whose role lacks the Request window: refused, ledger unchanged
 //   H6 LEDGER      the ledger verifies end to end and CreatedBy/UpdatedBy of the viewer's ops equal the signed-in ERP user
 //   H7 NO-STORE    nothing Request-related is written to the viewer's store: the row counts of r_request / r_requestaction / r_requestupdate in the viewer's Project-Order store are unchanged through the whole loop
@@ -121,7 +121,7 @@ function serve() { return new Promise(r => { const s = http.createServer(server.
   const ap = await V.page.evaluate(async ([rep]) => { const r = await APP.applyMissionReport(rep, { kid: 'abcd1234abcd1234' }); return { status: r.status, refused: r.refused, update_id: r.update_id }; }, [rep]);
   view = await erpView(ctx, A.base, RID);
   const u = view.upd[0] && String(view.upd[0].result);
-  check('H3-REPORT-SEEN-BY-ERP', ap.status === 'Reported' && view.r.status === 'Reported' && view.upd.length === 1 && /Door checked, latch ok/.test(u) && /\[x\] hinges tight/.test(u) && /\[ \] latch ok/.test(u) && /Reported by Site person A/.test(u) && view.hist.join('>') === 'New>Prepared>On site', 'status=' + view.r.status + ' updates=' + view.upd.length + ' trail=' + view.hist.join('>') + ' result=' + JSON.stringify(u));
+  check('H3-REPORT-SEEN-BY-ERP', ap.status === 'Reported' && view.r.status === 'Reported' && view.upd.length === 1 && /Door checked, latch ok/.test(u) && /\[x\] hinges tight/.test(u) && /\[ \] latch ok/.test(u) && view.hist.join('>') === 'New>Prepared>On site', 'status=' + view.r.status + ' updates=' + view.upd.length + ' trail=' + view.hist.join('>') + ' result=' + JSON.stringify(u));
   const vf = await V.page.evaluate(async uu => { const r = await APP.verifyRequest(uu); return r; }, UU);
   view = await erpView(ctx, A.base, RID);
   check('H3-VERIFY-SEEN-BY-ERP', vf.ok && view.r.status === 'Verified' && view.hist.join('>') === 'New>Prepared>On site>Reported', 'verify=' + JSON.stringify(vf) + ' status=' + view.r.status + ' trail=' + view.hist.join('>'));

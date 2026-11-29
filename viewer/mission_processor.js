@@ -433,9 +433,6 @@
       var photos = Array.isArray(o.photos) ? o.photos : (Array.isArray(rep.photos) ? rep.photos : []);
       if (photos.length) L.push('photos: ' + photos.join(', '));
       var fallback = !L.length; if (fallback) L.push('Done');
-      // WO-36 D: the site person has no ERP user; the Update names them in its Result, after the outcome / element lines (never as CreatedBy). The label is the one the Send-to-HQ reports carry.
-      var who = (rep.by != null && String(rep.by).trim() !== '') ? String(rep.by).trim() : (o.kid ? 'device ' + String(o.kid).slice(0, 4).toUpperCase() + '-' + String(o.kid).slice(4, 8).toUpperCase() : 'site');
-      L.splice((cannot ? 1 : 0) + (many && guid ? 1 : 0), 0, 'Reported by ' + who);
       var ch = { result: L.join('\n') };
       var resId = idByUU(db, 'r_resolution', 'r_resolution_uu', 'r_resolution_id', rep.resolution, 'R'); if (resId != null) ch.r_resolution_id = resId;
       if (rep.start && stamp(rep.start)) ch.starttime = stamp(rep.start);
