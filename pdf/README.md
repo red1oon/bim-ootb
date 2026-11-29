@@ -63,7 +63,7 @@ A PDF works the same way. On the PDF page press **Try a sample invoice**, press 
 
 ## What works with no internet
 
-Once the files are on your computer, the PDF page, Sheet history and the ERP all run with the network switched off. One panel on the ERP home screen ("Donate") tries to show a page from idempiere.org; with no internet it stays empty, and nothing else depends on it.
+Once the files are on your computer, the PDF page, Sheet history and the ERP all run with the network switched off.
 
 ## What does not work from a plain download
 
