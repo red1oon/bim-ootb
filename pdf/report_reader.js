@@ -5,6 +5,7 @@
 // Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §7 (slice S10) - Witness: W-SHEET-READER (pdf/tests/witness_sheet_reader.js).
 // Pure and host-neutral: read(pages) takes the text runs of each page in page points, y down ({ s, x0, x1, base, h, top, bot },
 //   as pdf_open.js hands them); it never touches pdf.js or a file format. Nothing is guessed: a rule that finds nothing says INCONCLUSIVE.
+// Figures (SHEET_FRONT_DOOR §36): a currency mark (R-A), ONE number style per document (R-A2), two figures that shared a cell are split back into their own (R-B i), a quantity's unit kept per cell (R-B ii).
 // read(pages) -> { ok, verdict:'ADDS_UP'|'DOES_NOT_ADD_UP'|'INCONCLUSIVE', reason, sheet:{A1:{v,t,text,f?}}, map:{A1:{page,box}}, checks, stats }
 // toWorkbook(XLSX, result) -> SheetJS workbook (sheet "Report" + hidden "_door_source" = the source map).   toSnapshot(result) -> S9 snapshot.
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.ReportReader = factory(); })(typeof self !== 'undefined' ? self : this, function () {
@@ -105,6 +106,22 @@
     if (WORDLIKE.test(r.cur) && !/\./.test(r.core)) return null;
     return r;
   }
+  // a QUANTITY WITH A UNIT (SHEET_FRONT_DOOR §36.3 R-B (ii)): "1.00 kg", "2 Stk", "10 m2", "1 h". The unit words are DATA, not a pattern that takes any letters: the usual PRINTED words of the common units of
+  //   UN/ECE Recommendation No. 20 (Units of Measure used in International Trade; code in the first column) and of the packaging forms of Rec. 21, as printed on invoices (English, German, Malay-trade). Matched exactly, case
+  //   as written ("12 PCS" is not in the table: a word is added when a real document prints it). A unit is never a figure's mark: a figure carries a currency mark XOR a unit.
+  var UNITS = [['C62/H87 piece', 'pcs pc pce Stk Stk. Stck Stück ea each unit units nos'], ['SET set', 'set sets Satz'], ['PR pair', 'pair pairs Paar'], ['KGM kilogram', 'kg'], ['GRM gram', 'g'], ['TNE tonne', 't'], ['LBR pound', 'lb lbs'],
+    ['LTR litre', 'l L ltr lt'], ['MLT millilitre', 'ml'], ['MTR metre', 'm'], ['CMT centimetre', 'cm'], ['MMT millimetre', 'mm'], ['KMT kilometre', 'km'], ['MTK square metre', 'm2 m²'], ['MTQ cubic metre', 'm3 m³'],
+    ['HUR hour', 'h hr hrs hour hours Std Std.'], ['MIN minute', 'min'], ['DAY day', 'd day days Tag Tage'], ['MON month', 'month months'], ['ANN year', 'yr yrs year years'], ['BX box', 'box boxes'], ['PK pack', 'pack packs'], ['RO roll', 'roll rolls'], ['CT carton', 'ctn carton cartons']];
+  var UNIT_WORDS = []; UNITS.forEach(function (u) { u[1].split(' ').forEach(function (w) { UNIT_WORDS.push(w); }); }); UNIT_WORDS.sort(function (a, b) { return b.length - a.length; });
+  var UNIT_AT = /^(.*\d\)?)(\s?)$/;
+  function stripUnit(t) {
+    /*MUT-ANYUNIT*/
+    for (var i = 0; i < UNIT_WORDS.length; i++) {
+      var w = UNIT_WORDS[i]; if (t.length <= w.length || t.slice(-w.length) !== w) continue;
+      var m = UNIT_AT.exec(t.slice(0, t.length - w.length)); if (m && /^[(-]{0,2}\d/.test(m[1])) return { core: m[1], unit: w, uk: { sep: m[2] } };
+    }
+    return null;
+  }
   // ONE number style per DOCUMENT (SHEET_FRONT_DOOR §36 R-A2): "dot" = 1,234.56 (today's reading, and the default), "comma" = 1.234,56 (and 9,99 EUR). parseNum takes the style the page was
   //   decided to print in; "any" is for a caller with no page (is this a figure at all?). The decision itself is styleOf(), made once per page read from the page's OWN figures.
   var FIG = { dot: /^(\()?(-)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?)(\))?$/, comma: /^(\()?(-)?((?:[1-9]\d{0,2}(?:\.\d{3})+|\d+)(?:,(\d+))?)(\))?$/ };
@@ -115,15 +132,16 @@
   }
   function parseNum(text, style) {
     var t = String(text).trim(); if (t === '-' || t === '–' || t === '—') return { v: 0, dp: 0, dash: true, d: '0' };
-    var mark = /*MUT-CURRENCY*/ stripMark(t), u = mark ? mark.core : t;
+    var mark = /*MUT-CURRENCY*/ stripMark(t), unit = mark ? null : /*MUT-UNIT*/ stripUnit(t), u = mark ? mark.core : unit ? unit.core : t;
     var n = style === 'comma' ? /*MUT-AMBIG*/ parseAs(u, 'comma') : style === 'any' ? (parseAs(u, 'dot') || parseAs(u, 'comma')) : parseAs(u, 'dot'); if (!n) return null;
     if (mark) { n.cur = mark.cur; n.mk = mark.mk; n.core = mark.core; }
+    if (unit) { n.unit = unit.unit; n.uk = unit.uk; n.core = unit.core; }   // the unit as printed, kept per cell like a currency mark (uk.sep = the space between the figure and it)
     return n;
   }
   // what ONE figure says about the style: 'dot' / 'comma' when only that style reads it, 'amb' when both read it with a separator (1,234  1.234: a thousands mark or a decimal one),
   //   null when it is not a figure or has no separator (12, -5: the same in both)
   function styleEvidence(text) {
-    var t = String(text).trim(), mark = stripMark(t), u = mark ? mark.core : t, a = parseAs(u, 'dot'), b = parseAs(u, 'comma');
+    var t = String(text).trim(), mark = stripMark(t) || stripUnit(t), u = mark ? mark.core : t, a = parseAs(u, 'dot'), b = parseAs(u, 'comma');
     if (!a && !b) return null; if (a && !b) return 'dot'; if (b && !a) return 'comma'; return /[.,]/.test(u) ? 'amb' : null;
   }
   // the page's style, from its own figures (the cells of a number column, and any cell printed with a currency mark): only dot-style figures -> dot, only comma-style -> comma,
@@ -134,8 +152,11 @@
   }
   function modeShare(vals) { var best = 0; vals.forEach(function (v) { var n = 0; vals.forEach(function (w) { if (Math.abs(w - v) <= EDGE_TOL) n++; }); if (n > best) best = n; }); return vals.length ? best / vals.length : 0; }
 
+  // number columns: the table cells share a right edge or a centre (and do not share a left edge more)
+  function numColsOf(bands, colCells) { return bands.map(function (b, ci) { var cs = colCells[ci]; if (cs.length < 2) return false; var r = modeShare(cs.map(function (c) { return c.x1; })), l = modeShare(cs.map(function (c) { return c.x0; })), m = modeShare(cs.map(function (c) { return (c.x0 + c.x1) / 2; })), a = Math.max(r, m); return a >= 0.6 && a > l; }); }
+  function styleFrom(grid, numCol) { return styleOf(Object.keys(grid).filter(function (a) { return numCol[grid[a].col] || stripMark(grid[a].text.trim()); }).map(function (a) { return grid[a].text; })); }
   function readPage(items, pageNo) {
-    var st = { items: items.length, lines: 0, tableLines: 0, cols: 0, cells: 0, collisions: 0, blankRows: 0, pitch: 0, edgeSplits: 0, bandsMerged: 0 };
+    var st = { units: 0, items: items.length, lines: 0, tableLines: 0, cols: 0, cells: 0, collisions: 0, blankRows: 0, pitch: 0, edgeSplits: 0, bandsMerged: 0 };
     if (!items.length) return { ok: false, verdict: 'INCONCLUSIVE', reason: 'no text on the page (a scan or an empty page)', sheet: {}, map: {}, checks: [], stats: st };
     var lines = toLines(items); lines.forEach(function (l) { l.cells = toCells(l); }); st.lines = lines.length; st.edgeSplits = splitAtEdges(lines);
     // boxes of neighbouring lines never overlap: where a tall font's box reaches into the next line, both stop at the middle of the overlap
@@ -159,26 +180,66 @@
     var pitch = (top.length >= 2 ? median(top) : median(gaps.filter(function (g) { return g <= gmin * 1.5; }))) || 1; st.pitch = Math.round(pitch * 100) / 100;
     var row = 0, prev = null;
     lines.forEach(function (l) { var step = prev == null ? 1 : Math.max(1, Math.round((l.base - prev) / pitch)); /*MUT-BLANK*/ st.blankRows += step - 1; row += step; l.row = row; prev = l.base; });
-    // place cells
-    var grid = {}, colCells = bands.map(function () { return []; });
-    lines.forEach(function (l) {
-      l.cells.forEach(function (c) {
-        var ci = bandOf(bands, c.x0), a = colName(ci) + l.row;
-        if (grid[a]) { st.collisions++; grid[a].text += ' ' + c.text; grid[a].x1 = Math.max(grid[a].x1, c.x1); grid[a].top = Math.min(grid[a].top, c.top); grid[a].bot = Math.max(grid[a].bot, c.bot); }
-        else { grid[a] = { text: c.text, x0: c.x0, x1: c.x1, top: c.top, bot: c.bot, row: l.row, col: ci }; colCells[ci].push(grid[a]); }
+    // place cells. MERGED FIGURES (SHEET_FRONT_DOOR §36.3 R-B (i)): a cell made ONLY of figures, one per run ("12.50 25.00"), is first taken apart into its figures (one piece per run); two figures that still land in ONE
+    //   band are two columns the band-making joined (a cell, or a weak-band join, bridged the gap between them). The band is then cut where ITS OWN figures say it is cut (the union of the figure pieces in it), but ONLY when
+    //   every such collision lands each figure in its OWN piece of the cut; otherwise the cells stay as they were (text) and mergedKept counts them. A figure printed in ONE run ("12.50 25.00" in a single string) cannot be
+    //   taken apart by the writer, so it is kept and counted too.
+    var pst = 'dot', isFig = function (t) { return !!parseNum(t, pst); };   // a figure IN THE PAGE'S STYLE (decided below from the first placement; '99,99' on a dot page is not one)
+    var pieceOf = function (c) {
+      if (c.runs.length < 2 || c.text.split(' ').length !== c.runs.length) return [c];
+      var rs = c.runs.map(function (r) { return r.s.trim(); }); if (!rs.every(function (t) { return t && !/\s/.test(t) && parseNum(t, 'any'); })) return [c];   // taking a cell apart changes nothing by itself: the pieces still land in the same band unless the cut below is made
+      return c.runs.map(function (r) { return cellOf([r]); });
+    };
+    var place = function (bs) {
+      var G = {}, CC = bs.map(function () { return []; }), col = 0;
+      lines.forEach(function (l) {
+        l.cells.forEach(function (c0) { pieceOf(c0).forEach(function (c) {
+          var ci = bandOf(bs, c.x0), a = colName(ci) + l.row;
+          if (G[a]) { col++; G[a].parts.push(c); G[a].text += ' ' + c.text; G[a].x1 = Math.max(G[a].x1, c.x1); G[a].top = Math.min(G[a].top, c.top); G[a].bot = Math.max(G[a].bot, c.bot); }
+          else { G[a] = { text: c.text, x0: c.x0, x1: c.x1, top: c.top, bot: c.bot, row: l.row, col: ci, parts: [c] }; CC[ci].push(G[a]); }
+        }); });
       });
-    });
+      return { grid: G, colCells: CC, collisions: col };
+    };
+    var figCollisions = function (P) { return Object.keys(P.grid).filter(function (a) { var g = P.grid[a]; return g.parts.length > 1 && g.parts.every(function (c) { return isFig(c.text); }); }); };
+    var P = place(bands); st.mergedSplit = 0; st.mergedKept = 0;
+    var s0 = styleFrom(P.grid, numColsOf(bands, P.colCells)).style; pst = s0 === 'comma' ? 'comma' : 'dot';
+    var firstFig = s0 === 'mixed-refused' ? [] : figCollisions(P);
+    if (firstFig.length && /*MUT-MERGED*/ true) {
+      // the figures of each band that holds such a collision, as one interval each where they overlap; a band whose figures make at least two intervals is cut there
+      var cuts = {}, ok = {};
+      firstFig.forEach(function (a) { cuts[P.grid[a].col] = 1; });
+      var cutBands = Object.keys(cuts).map(Number);
+      cutBands.forEach(function (ci) {
+        var iv = []; Object.keys(P.grid).forEach(function (a) { var g = P.grid[a]; if (g.col === ci) g.parts.forEach(function (c) { if (isFig(c.text)) iv.push([c.x0, c.x1]); }); });
+        iv.sort(function (x, y) { return x[0] - y[0]; }); var sub = []; iv.forEach(function (v) { var b = sub[sub.length - 1]; if (b && v[0] <= b[1]) b[1] = Math.max(b[1], v[1]); else sub.push([v[0], v[1]]); });
+        var own = function (c) { for (var i = 0; i < sub.length; i++) if (c.x0 >= sub[i][0] - EDGE_TOL && c.x0 <= sub[i][1]) return i; return -1; };
+        var each = firstFig.filter(function (a) { return P.grid[a].col === ci; }).every(function (a) { var seen = {}; return P.grid[a].parts.every(function (c) { var k = own(c); if (k < 0 || /*MUT-ONEBAND*/ seen[k]) return false; seen[k] = 1; return true; }); });
+        if (sub.length >= 2 && each) ok[ci] = sub;
+      });
+      var okCols = Object.keys(ok).map(Number).sort(function (x, y) { return y - x; });
+      if (okCols.length) {
+        var nb = bands.slice(); okCols.forEach(function (ci) { Array.prototype.splice.apply(nb, [ci, 1].concat(ok[ci])); });   // from the right, so the indexes still hold
+        var Q = place(nb), pieces = function (L, G) { return L.reduce(function (n, a) { return n + G[a].parts.length - 1; }, 0); };
+        st.mergedSplit = Math.max(0, pieces(firstFig, P.grid) - pieces(figCollisions(Q), Q.grid));   // the figures separated: figures that shared a cell and no longer do
+        bands = nb; P = Q; st.cols = bands.length;
+      }
+    }
+    var grid = P.grid, colCells = P.colCells; st.collisions = P.collisions;
+    st.mergedKept = figCollisions(P).length + lines.reduce(function (n, l) { return n + l.cells.filter(function (c) { return c.runs.length === 1 && c.text.split(' ').length >= 2 && c.text.split(' ').every(isFig); }).length; }, 0);
     // number columns: the table cells share a right edge or a centre (and do not share a left edge more)
-    var numCol = bands.map(function (b, ci) { var cs = colCells[ci]; if (cs.length < 2) return false; var r = modeShare(cs.map(function (c) { return c.x1; })), l = modeShare(cs.map(function (c) { return c.x0; })), m = modeShare(cs.map(function (c) { return (c.x0 + c.x1) / 2; })), a = Math.max(r, m); return a >= 0.6 && a > l; });
+    var numCol = numColsOf(bands, colCells);
     var sheet = {}, map = {}, dpMax = 0;
     // ONE style for the whole page, decided before any figure is read (SHEET_FRONT_DOOR §36 R-A2)
-    var SD = styleOf(Object.keys(grid).filter(function (a) { return numCol[grid[a].col] || stripMark(grid[a].text.trim()); }).map(function (a) { return grid[a].text; })), style = SD.style;
+    var SD = styleFrom(grid, numCol), style = SD.style;
     st.style = style; st.styleDot = SD.dot; st.styleComma = SD.comma;
     if (style === 'mixed-refused') return { ok: false, verdict: 'INCONCLUSIVE', reason: 'two number styles on one page (' + SD.dot + ' figures like 1,234.56 and ' + SD.comma + ' like 1.234,56): not read, nothing guessed', sheet: {}, map: {}, checks: [], stats: st, style: style };
     Object.keys(grid).forEach(function (a) {
       var g = grid[a], n = parseNum(g.text, style);
       if (n && !n.cur && !numCol[g.col] && (n.dash || !/[.,()]|^-/.test(g.text))) n = null;   // outside a number column only a figure printed AS a figure (decimals, separators, sign, brackets, a currency mark) is a number; bare digits are a code
+      if (n && n.unit && /*MUT-UNITCOL*/ !numCol[g.col]) n = null;   // a unit never makes a figure a number OUTSIDE a number column (a drawing's "1.00 kg" label stays text; SHEET_FRONT_DOOR §36.3)
       sheet[a] = n ? { v: n.v, t: 'n', text: g.text } : { v: g.text, t: 's', text: g.text };
+      if (n && n.unit) { /*MUT-UNITKEEP*/ sheet[a].unit = n.unit; st.units++; }   // the unit as printed, kept per cell (SHEET_FRONT_DOOR §36.3), exactly as the currency mark is
       /*MUT-CURKEEP*/ if (n && n.cur) sheet[a].cur = n.cur;   // the currency mark as printed (RM, USD, $ ...), kept per cell for the Currency role (SHEET_FRONT_DOOR §34 / §36 R-A)
       if (n && n.dp > dpMax) dpMax = n.dp;
       map[a] = { page: pageNo, box: [g.x0, g.top /*MUT-BOX*/, g.x1, g.bot].map(function (v) { return Math.round(v * 100) / 100; }) };
@@ -198,8 +259,10 @@
     var num = function (c, r) { var k = sheet[c + r]; return k && k.t === 'n' ? k.v : null; }, tol = CENT;
     var isNumRow = function (r) { return cols.some(function (c) { return num(c, r) != null; }); };
     var checks = [], r = 1;
+    // a quantity's unit must agree between its rows and its total (SHEET_FRONT_DOOR §36.3): "1 Stk" and a bare "1,00" under it are not a sum, only two figures that happen to be equal (a net total sat in a quantity column)
+    var uni = function (c, r) { var k = sheet[c + r]; return k && k.t === 'n' ? k.unit || '' : null; };
     function trySum(block, tr) {
-      var per = cols.map(function (c) { var p = num(c, tr); if (p == null) return null; var s = 0; block.forEach(function (b) { s += num(c, b) || 0; }); s = Math.round(s * Math.pow(10, dp + 2)) / Math.pow(10, dp + 2); return { kind: 'SUM', cell: c + tr, range: c + block[0] + ':' + c + block[block.length - 1], printed: p, computed: s, ok: /*MUT-SUM*/ Math.abs(p - s) < tol }; }).filter(Boolean);
+      var per = cols.map(function (c) { var p = num(c, tr); if (p == null) return null; var us = {}; block.concat([tr]).forEach(function (b) { var u = uni(c, b); if (u != null) us[u] = 1; }); if (/*MUT-UNITSUM*/ Object.keys(us).length > 1) return null; var s = 0; block.forEach(function (b) { s += num(c, b) || 0; }); s = Math.round(s * Math.pow(10, dp + 2)) / Math.pow(10, dp + 2); return { kind: 'SUM', cell: c + tr, range: c + block[0] + ':' + c + block[block.length - 1], printed: p, computed: s, ok: /*MUT-SUM*/ Math.abs(p - s) < tol }; }).filter(Boolean);
       var okN = per.filter(function (p) { return p.ok; }).length, real = per.some(function (p) { return p.ok && Math.abs(p.computed) >= tol; });
       return per.length && okN * 2 >= per.length && real ? per : null;
     }
@@ -245,17 +308,18 @@
     opts = opts || {}; var t0 = Date.now(), pn = opts.page || 1, items = (pages && pages[pn - 1]) || [];
     var R = readPage(items, pn); if (!R.style) R.style = 'undecided'; R.stats.ms = Date.now() - t0; R.stats.page = pn;
     log('§SHEET_READER verdict=' + R.verdict + ' ok=' + R.ok + ' page=' + pn + ' items=' + R.stats.items + ' lines=' + R.stats.lines + ' cols=' + R.stats.cols + ' cells=' + R.stats.cells +
-      ' blankRows=' + R.stats.blankRows + ' edgeSplits=' + (R.stats.edgeSplits || 0) + ' bandsMerged=' + (R.stats.bandsMerged || 0) + ' boxesTrimmed=' + (R.stats.boxesTrimmed || 0) + ' collisions=' + R.stats.collisions + ' style=' + R.style + ' checks=' + R.checks.length + ' ms=' + R.stats.ms + ' reason="' + R.reason + '"');
+      ' blankRows=' + R.stats.blankRows + ' edgeSplits=' + (R.stats.edgeSplits || 0) + ' bandsMerged=' + (R.stats.bandsMerged || 0) + ' boxesTrimmed=' + (R.stats.boxesTrimmed || 0) + ' collisions=' + R.stats.collisions + ' mergedSplit=' + (R.stats.mergedSplit || 0) + ' mergedKept=' + (R.stats.mergedKept || 0) + ' units=' + (R.stats.units || 0) + ' style=' + R.style + ' checks=' + R.checks.length + ' ms=' + R.stats.ms + ' reason="' + R.reason + '"');
     return R;
   }
   function split(a) { var m = /^([A-Z]+)(\d+)$/.exec(a), c = 0; for (var i = 0; i < m[1].length; i++) c = c * 26 + (m[1].charCodeAt(i) - 64); return [c - 1, Number(m[2]) - 1]; }
   // a figure that was printed with a currency mark keeps it in the workbook as its number format ("RM "#,##0.00): the cell is a NUMBER and still shows what the page printed
   function markFormat(c, style) { var n = parseNum(c.text, style), q = function (s) { return '"' + s.replace(/"/g, '""') + '"'; }; return n && n.mk ? (n.mk.at === 'pre' ? q(n.cur + n.mk.sep) + '#,##0.00' : '#,##0.00' + q(n.mk.sep + n.cur)) : '#,##0.00'; }
+  function unitFormat(c, style) { var n = parseNum(c.text, style); return n && n.unit ? '#,##0.00"' + (n.uk.sep + n.unit).replace(/"/g, '""') + '"' : '#,##0.00'; }
   function toWorkbook(XLSX, R) {
     var ws = {}, maxR = 0, maxC = 0, src = [['cell', 'page', 'x0', 'y0', 'x1', 'y1', 'printed']];
     Object.keys(R.sheet).forEach(function (a) {
       var c = R.sheet[a], rc = split(a); /*MUT-XLSX*/ maxC = Math.max(maxC, rc[0]); maxR = Math.max(maxR, rc[1]);
-      ws[a] = c.t === 'n' ? { t: 'n', v: c.v, z: c.cur ? markFormat(c, R.style) : '#,##0.00' } : { t: 's', v: c.v }; if (c.f) ws[a].f = c.f;
+      ws[a] = c.t === 'n' ? { t: 'n', v: c.v, z: c.cur ? markFormat(c, R.style) : c.unit ? unitFormat(c, R.style) : '#,##0.00' } : { t: 's', v: c.v }; if (c.f) ws[a].f = c.f;
       var m = R.map[a]; src.push([a, m.page, m.box[0], m.box[1], m.box[2], m.box[3], c.text]);
     });
     ws['!ref'] = 'A1:' + colName(maxC) + (maxR + 1);

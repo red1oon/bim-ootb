@@ -598,8 +598,10 @@
   }
   // a figure's currency mark (SHEET_FRONT_DOOR §36 R-A) goes back where the cell printed it: the mark follows the CELL, not the column (a total may print without one).
   //   mk = { at:'pre'|'post', sep, inside } from RR.parseNum(oldText); a new text keeps the same side, the same space, and a sign / bracket inside or outside the mark as the old text had it
+  //   A QUANTITY'S UNIT (SHEET_FRONT_DOOR §36.3 R-B (ii)) goes back the same way: "1.00 kg" typed 3 is written "3.00 kg" (the word as printed, the same space), after the figure and its bracket.
   function withMark(text, old) {
-    var n = RR.parseNum(old, 'any'); if (!n || !n.cur || !text || !/\d/.test(text)) return text;
+    var n = RR.parseNum(old, 'any'); if (!n || !(n.cur || n.unit) || !text || !/\d/.test(text)) return text;
+    if (n.unit) return /*MUT-KEEPUNIT*/ text + n.uk.sep + n.unit;
     var m = /^(\(|-)?(.*?)(\))?$/.exec(text), o = m[1] || '', body = m[2], c = m[3] || '', k = n.mk;
     return k.at === 'pre' ? (k.inside ? n.cur + k.sep + o + body + c : o + n.cur + k.sep + body + c) : (k.inside ? o + body + k.sep + n.cur + c : o + body + c + k.sep + n.cur);
   }
