@@ -8,6 +8,10 @@
 //   COLS   px = f(chars) is HOST-DEPENDENT in Spire (default-font metrics of the machine). Profiles: 'excel' (digit 7px, Excel's own rule) and
 //          'spire-local' (calibrated on the reference box: px ~= 7.4167*chars - 0.73, unset columns 67px). A reference PDF from the customer's server re-calibrates it.
 //   TEXT   left x = colLeft+2, right x = colRight-2, centre = box centre; wrap line pitch = font line height; clipped to the cell/merge box.
+//   OVERFLOW (SHEET_FRONT_DOOR §39, Excel's convention) a TEXT cell wider than its cell runs into the EMPTY cells beside it on its own row: left / general text to the right, right-aligned to the left,
+//          centred to both sides; it stops at the first cell that holds anything (an empty STRING, a merge, a hidden column's value all count) and is clipped there, and never passes the printed range.
+//          Numbers, wrap-text, merged, fill / justify / distributed / centerContinuous cells and booleans keep their own box. Reference: Microsoft Learn "Control settings in the Format Cells dialog box"
+//          (General = text left; Fill; Justify; Center Across Selection) and Microsoft Q&A answers on overflow (text flows right until a cell that is not empty; a space in the neighbour cuts it).
 //   NUMBERS a number that does not fit its cell prints as '#' fill (Excel's rule), never as clipped tail digits (§20.6 C1); numbers do not wrap.
 //   PAGES  a sheet taller than the PDF page limit (14,400 pt) is cut at ROW boundaries (a merge is not split when it can be avoided; no header repeat) (§20.6 C3).
 //   FONTS  each font is registered once per document and used by name (§20.6 C2); code points no loaded font holds are counted (missingGlyphs, §20.6 C4).
@@ -127,7 +131,7 @@
     function fontRef(src) { if (typeof src === 'string') return src; var n = fontReg.get(src); if (!n) { n = 'nf' + (++fontN); doc.registerFont(n, src); fontReg.set(src, n); } return n; }
     var fmtNum = opts.formatNumber || function (fmt, v) { return String(v); };
     var fonts = opts.fonts || { resolve: function () { return 'Helvetica'; } };
-    var stat = { cells: 0, lifted: 0, overflowNumbers: 0, missing: 0, missingCells: 0, missingCp: [] };   // §NINJA_PDF counters
+    var stat = { cells: 0, lifted: 0, overflowNumbers: 0, textOverflow: 0, missing: 0, missingCells: 0, missingCp: [] };   // §NINJA_PDF counters
     function noteMissing(fk, str, cellHit) {                    // code points the font used for this run does not hold (§20.6 C4); a standard (AFM) font cannot say, so it is not counted
       if (!fk || typeof fk.hasGlyphForCodePoint !== 'function') return cellHit;
       for (var i = 0; i < str.length; i++) {
@@ -194,7 +198,20 @@
       var boxH = lines.length * lh, top;
       if (v === 'top') top = b.y0; else if (v === 'center' || v === 'middle') top = b.y0 + ((b.y1 - b.y0) - boxH) / 2; else top = b.y1 - 1 - boxH;
       if (top < b.y0 && v !== 'top') top = b.y0;                                 // text taller than the row: top-aligned (measured)
-      doc.save().rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0).clip();
+      // TEXT OVERFLOW (§39): the clip is the cell's own box unless this text is wider than it and a neighbour on the row is EMPTY (no value at all)
+      var clipX0 = b.x0, clipX1 = b.x1;
+      if (c.t === 's' && !wrap && !mergeOf[k] && (h === 'left' || h === 'right' || h === 'center') && !/\n/.test(text)) {
+        var tw0 = measure(text) + (h === 'left' && al.indent ? al.indent * 9 * 0.75 : 0);
+        if (tw0 > w + 0.001) {
+          var emptyAt = function (cc) { var a = colName(cc) + (p.r + 1), q = ws[a]; return !slave[a] && !mergeOf[a] && (!q || q.t === 'z' || q.v == null); };
+          if (h !== 'right') { var cR = p.c + 1; while (cR <= maxC && emptyAt(cR)) cR++; clipX1 = colX[cR]; }
+          if (h !== 'left') { var cL = p.c - 1; while (cL >= 0 && emptyAt(cL)) cL--; clipX0 = colX[cL + 1]; }
+          var x0t = h === 'right' ? inner.x1 - tw0 : h === 'center' ? b.x0 + ((b.x1 - b.x0) - tw0) / 2 : inner.x0, x1t = x0t + tw0;
+          if ((clipX1 > b.x1 + 0.001 && x1t > b.x1 + 0.001) || (clipX0 < b.x0 - 0.001 && x0t < b.x0 - 0.001)) stat.textOverflow++;
+          else { clipX0 = b.x0; clipX1 = b.x1; }
+        }
+      }
+      doc.save().rect(clipX0, b.y0, clipX1 - clipX0, b.y1 - b.y0).clip();
       var hit = false;
       lines.forEach(function (ln, i) {
         var tw = measure(ln), x = h === 'right' ? inner.x1 - tw : (h === 'center' || h === 'centerContinuous') ? b.x0 + ((b.x1 - b.x0) - tw) / 2 : inner.x0 + (al.indent ? al.indent * 9 * 0.75 : 0);
@@ -215,10 +232,10 @@
     plan.forEach(function (pg, i) { if (i) doc.addPage({ size: [pageW, pageH(pg)], margin: 0 }); oy = rowY[pg[0]] - mg.t; drawPage(pg[0], pg[1]); });
     var maxH = Math.max.apply(null, plan.map(pageH)), mc = stat.missingCp.slice(0, 8).map(function (cp) { return 'U+' + ('0000' + cp.toString(16).toUpperCase()).slice(-4); }).join(',');
     var missingGlyphs = { count: stat.missing, distinct: stat.missingCp.length, cells: stat.missingCells, chars: stat.missingCp.slice(0, 12).map(function (cp) { return String.fromCodePoint(cp); }).join('') };
-    if (typeof console !== 'undefined') console.log('§NINJA_PDF cells=' + stat.cells + ' pages=' + plan.length + ' maxPageH=' + maxH.toFixed(2) + ' fontParses=' + doc._fontCount + ' runsOnLatinBaseline=' + stat.lifted + ' overflowNumbers=' + stat.overflowNumbers +
+    if (typeof console !== 'undefined') console.log('§NINJA_PDF cells=' + stat.cells + ' pages=' + plan.length + ' maxPageH=' + maxH.toFixed(2) + ' fontParses=' + doc._fontCount + ' runsOnLatinBaseline=' + stat.lifted + ' overflowNumbers=' + stat.overflowNumbers + ' textOverflow=' + stat.textOverflow +
       ' missingGlyphs=' + stat.missing + ' missingDistinct=' + stat.missingCp.length + ' missingCells=' + stat.missingCells + (mc ? ' missing=' + mc : ''));
     doc.end();
-    return done.then(function (buf) { return { pdf: buf, page: [pageW, pageH(plan[0])], pages: plan.length, maxPageH: maxH, range: { rows: maxR + 1, cols: maxC + 1 }, overflowNumbers: stat.overflowNumbers, missingGlyphs: missingGlyphs, fontParses: doc._fontCount }; });
+    return done.then(function (buf) { return { pdf: buf, page: [pageW, pageH(plan[0])], pages: plan.length, maxPageH: maxH, range: { rows: maxR + 1, cols: maxC + 1 }, overflowNumbers: stat.overflowNumbers, textOverflow: stat.textOverflow, missingGlyphs: missingGlyphs, fontParses: doc._fontCount }; });
   }
 
   var API = { renderSheet: renderSheet, PROFILES: PROFILES, runsOf: runsOf, cellText: cellText, PAGE_MAX: PAGE_MAX };
