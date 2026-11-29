@@ -45,6 +45,7 @@ const server = http.createServer((req, res) => {
 });
 const PHONE = { viewport: { width: 412, height: 823 }, deviceScaleFactor: 1.75, isMobile: true, hasTouch: true, acceptDownloads: true,
   userAgent: 'Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36' };
+const RQF = require('./lib_request_fixture.js');   // WO-36: Requests live in the ERP's signed ledger; the fixture writes them there (a real ERP page), the readers read them through the ledger
 const DESK = { viewport: { width: 1280, height: 800 }, acceptDownloads: true };
 const CAT_UU = 'bdf15a57-436f-44d1-89f6-3925563cf296', TYPE_UU = 'be7c0c0c-4b1e-4fbb-ac29-3ad08c1d13a9', CLS = 'IfcDoor';
 const ST = { NEW: 990001, PREPARED: 990002, ONSITE: 990003, REPORTED: 990004, VERIFIED: 990005 };
@@ -57,7 +58,8 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 async function waitLine(cons, re, ms, from) { for (let i = 0; i < (ms || 20000) / 200; i++) { const l = cons.slice(from || 0).find(t => re.test(t)); if (l) return l; await sleep(200); } return null; }
 
 async function openPage(browser, base, profile, withPipe) {
-  const ctx = await browser.newContext(profile), page = await ctx.newPage(), cons = [], reqs = [], errs = [];
+  const ctx = await browser.newContext(profile); await RQF.install(ctx);
+  const page = await ctx.newPage(), cons = [], reqs = [], errs = [];
   if (profile === PHONE) await ctx.addInitScript(() => {   // the harness stands in for the camera SENSOR only: a MediaStream of drawn frames; the Site Camera path after it is the real one
     navigator.mediaDevices.getUserMedia = async () => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d');
       let n = 0; const draw = () => { g.fillStyle = 'hsl(' + ((n++ * 20) % 360) + ',60%,45%)'; g.fillRect(0, 0, 320, 240); g.fillStyle = '#fff'; g.fillText('W-SITE-PROGRESS frame ' + n, 20, 120); }; draw(); setInterval(draw, 200);
@@ -94,7 +96,8 @@ async function pushDoors(P) {
   return waitLine(P.cons, /§PROJ_PUSH_PERSIST|§PROJ_PUSH_ERR|§PROJ_PUSH_DEFER/, 60000, n0);
 }
 // specs: [{ k, doc, date, value:'guid'|'class'|'x', sum, role }]; element guids come from the model (class `cls`, the k-th positioned row)
-const makeRequests = (P, specs) => P.page.evaluate(async (a) => {
+const makeRequests = async (P, specs) => { const fx = await makeRequests0(P, specs); if (!fx.error) await RQF.flush(P.page, P.ctx, new URL(P.page.url()).origin, fx); return fx; };
+const makeRequests0 = (P, specs) => P.page.evaluate(async (a) => {
   const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
   const q = (s, p) => { const r = db.exec(s, p || []); return r.length ? r[0].values : []; };
   if (!window.AdSiteTaskOverlay) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = '../erp/ad_site_task_overlay.js'; sc.onload = res; sc.onerror = () => rej(new Error('ad_site_task_overlay.js')); document.head.appendChild(sc); });
@@ -118,9 +121,9 @@ const makeRequests = (P, specs) => P.page.evaluate(async (a) => {
   const out = { project: proj[0], note_guids: proj[3] ? String(proj[3]).split(',').length : 0, new_status: nw[0], reqs: {} };
   for (const s of a.specs) {
     const value = s.value === 'class' ? a.CLS : s.value === 'none' ? 'WO26-NO-SUCH-ELEMENT' : model[s.nth][0];
-    const pid = product(value), id = alloc('r_request', 'r_request_id'), uu = crypto.randomUUID();
-    db.run("INSERT INTO r_request (r_request_id,ad_client_id,ad_org_id,isactive,created,createdby,updated,updatedby,documentno,r_requesttype_id,r_status_id,priority,priorityuser,duetype,summary,confidentialtype,confidentialtypeentry,isescalated,isselfservice,salesrep_id,ad_role_id,result,processed,isinvoiced,requestamt,m_product_id,c_project_id,datestartplan,startdate,r_request_uu) " +
-      "VALUES (?,?,?,'Y',?,100,?,100,?,?,?,'5','5','5',?,'C','C','N','N',100,?,?,'N','N',0,?,?,?,?,?)", [id, proj[1], proj[2], now, now, s.doc, typ[0], nw[0], s.sum, s.role, s.result || null, pid, proj[0], s.date, now, uu]);
+    const pid = product(value), uu = crypto.randomUUID();
+    const id = window.__rqIns("INSERT INTO r_request (ad_client_id,ad_org_id,isactive,created,createdby,updated,updatedby,documentno,r_requesttype_id,r_status_id,priority,priorityuser,duetype,summary,confidentialtype,confidentialtypeentry,isescalated,isselfservice,salesrep_id,ad_role_id,result,processed,isinvoiced,requestamt,m_product_id,c_project_id,datestartplan,startdate,r_request_uu) " +
+      "VALUES (?,?,'Y',?,100,?,100,?,?,?,'5','5','5',?,'C','C','N','N',100,?,?,'N','N',0,?,?,?,?,?)", [proj[1], proj[2], now, now, s.doc, typ[0], nw[0], s.sum, s.role, s.result || null, pid, proj[0], s.date, now, uu]);
     out.reqs[s.k] = { id, uu, doc: s.doc, value, role: s.role };
   }
   await window.ProjOrderState.persistShared(db, 'witness');
@@ -155,13 +158,12 @@ const pad = n => (n < 10 ? '0' : '') + n;
 const fmtTs = iso => { const d = new Date(iso); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + ('00' + d.getMilliseconds()).slice(-3); };
 const SOLVED = 'f0f97e10-54a7-4d37-9096-8e7ee42156a3';   // R_Resolution "Solved" (the seed's UU)
 const readFull = (P, reqs) => P.page.evaluate(async (ids) => {
-  const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
-  const q = (s, p) => { const r = db.exec(s, p || []); return r.length ? r[0].values : []; }, out = {};
+  const RL = await window.__rqLedger(); await RL.who(); const q = (s, p) => RL.rows(s, p || []).map(o => Object.keys(o).map(k => o[k])), out = {};   // WO-36: the ERP's view (base + signed tip)
   Object.keys(ids).forEach(k => { const id = ids[k];
     const r = q('SELECT r_status_id, r_resolution_id, taskstatus, closedate, result, lastresult, datelastaction, starttime, endtime, qtyspent, m_productspent_id, processed FROM r_request WHERE r_request_id = ?', [id])[0] || [];
     out[k] = { status: r[0], resolution: r[1], taskstatus: r[2], closedate: r[3], result: r[4], lastresult: r[5], datelastaction: r[6], starttime: r[7], endtime: r[8], qtyspent: r[9], prod: r[10], processed: r[11],
-      actions: q('SELECT r_requestaction_id, r_status_id FROM r_requestaction WHERE r_request_id = ? ORDER BY r_requestaction_id', [id]).map(v => ({ id: v[0], status: v[1] })),
-      updates: q('SELECT r_requestupdate_id, result, starttime, endtime, qtyspent, m_productspent_id, r_requestupdate_uu FROM r_requestupdate WHERE r_request_id = ? ORDER BY r_requestupdate_id', [id]).map(v => ({ id: v[0], result: v[1], starttime: v[2], endtime: v[3], qtyspent: v[4], prod: v[5], uu: v[6] })) }; });
+      actions: q('SELECT r_requestaction_id, r_status_id FROM r_requestaction WHERE r_request_id = ? ORDER BY ABS(r_requestaction_id)', [id]).map(v => ({ id: v[0], status: v[1] })),
+      updates: q('SELECT r_requestupdate_id, result, starttime, endtime, qtyspent, m_productspent_id, r_requestupdate_uu FROM r_requestupdate WHERE r_request_id = ? ORDER BY ABS(r_requestupdate_id)', [id]).map(v => ({ id: v[0], result: v[1], starttime: v[2], endtime: v[3], qtyspent: v[4], prod: v[5], uu: v[6] })) }; });
   return out; }, Object.fromEntries(Object.entries(reqs).map(([k, v]) => [k, v.id])));
 // the reference list, read by SQL by its NAME (not through the column the product code follows)
 const clearSeen = P => P.page.evaluate(() => new Promise((res, rej) => { const r = indexedDB.open('comm_phone', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv');
@@ -226,6 +228,19 @@ async function buildWorld() {
   require(path.join(ROOT, 'viewer', 'mission_processor.js'));
   const mq = (s, p) => { const r = mdb.exec(s, p || []); return r.length ? r[0].values : []; };
   const A = { db: true, _SQL: SQL, dbQuery: mq, cachedFetch: async () => null, walkStoreyLevels: [], activeBuilding: 'W28-NODE' };
+  // WO-36: the processor reads and writes Requests through A.requestLedger() (the ERP's signed ledger, a browser store). This node-only part judges the fold and the processor's own rules, so it gets a DOUBLE of the ledger
+  //   over kdb: reads = the store; ops = the REAL erp/request_changed.js requestOps over it; commit = the ops applied to the store (a created row gets a negative pk and a UU, as the ledger gives it). The ledger itself
+  //   (signing, chain, role gate, the shared home) is judged by erp/tests/witness_ledger_core.js and viewer/tests/witness_request_one_home.js, not here.
+  const objs = (sql, p) => { const r = kdb.exec(sql, p || []); if (!r.length) return []; return r[0].values.map(v => { const o = {}; r[0].columns.forEach((c, i) => { o[c.toLowerCase()] = v[i]; }); return o; }); };
+  let negId = 0;
+  A.requestLedger = async () => ({ NOLOGIN: 'none', who: async () => ({ actor: 100, clientId: 11, orgId: 0, roleId: 102, session: -1 }), guard: async () => ({ ok: true }), rows: objs,
+    ops: (id, changes, o) => window.RequestChanged.requestOps(objs, id, changes, Object.assign({ actor: 100, clientId: 11, orgId: 0 }, o || {})),
+    commit: async list => { list.forEach(op => {
+      if (op.op_type === 'CRUD_UPDATE') { const cols = Object.keys(op.changes); if (!cols.length) return; kdb.run('UPDATE ' + op.table + ' SET ' + cols.map(c => '"' + c + '" = ?').join(', ') + ' WHERE ' + op.table + '_id = ?', cols.map(c => op.changes[c].new).concat([op.id])); }
+      else { const f = Object.assign({}, op.fields); f[op.table + '_id'] = --negId; if (!f[op.table + '_uu']) f[op.table + '_uu'] = require('crypto').randomUUID(); const sd = op.stdDefaults || {}; const have = {}; objs('PRAGMA table_info("' + op.table + '")').forEach(c => { have[c.name.toLowerCase()] = 1; });
+        ['ad_client_id', 'ad_org_id'].forEach(c => { if (have[c] && f[c] == null) f[c] = c === 'ad_client_id' ? sd.clientId : sd.orgId; }); ['createdby', 'updatedby'].forEach(c => { if (have[c] && f[c] == null) f[c] = sd.actor; }); ['created', 'updated'].forEach(c => { if (have[c] && f[c] == null) f[c] = '2026-11-28 12:00:00'; }); if (have.isactive && f.isactive == null) f.isactive = 'Y';
+        const cols = Object.keys(f).filter(c => have[c]); kdb.run('INSERT INTO ' + op.table + ' (' + cols.join(',') + ') VALUES (' + cols.map(() => '?').join(',') + ')', cols.map(c => f[c])); } });
+      return { committed: true, verifyOk: true }; } });
   window.setupMissionProcessor(A);
   window.AdSiteTaskOverlay.ensure(kdb);
   const q = (s, p) => { const r = kdb.exec(s, p || []); return r.length ? r[0].values : []; };
@@ -367,7 +382,10 @@ const HEX = { verified: '4fc3f7', done: '44cc44', open: 'ffaa33', cannot: 'cc444
 // the Kernel row counts of every r_* and c_project* table, read in the page
 const pageCounts = P => P.page.evaluate(async () => { const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
   const t = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'r\\_%' ESCAPE '\\' OR name LIKE 'c\\_project%' ESCAPE '\\') ORDER BY name"); const names = t.length ? t[0].values.map(v => v[0]) : [], out = {};
-  names.forEach(n => { out[n] = db.exec('SELECT COUNT(*) FROM "' + n + '"')[0].values[0][0]; }); return out; });
+  names.forEach(n => { out[n] = db.exec('SELECT COUNT(*) FROM "' + n + '"')[0].values[0][0]; });
+  // WO-36: the Requests live in the ERP's signed ledger now, so "the view writes nothing" must count the ledger too (its ops store in IndexedDB)
+  out.__ledger_ops = await new Promise(r => { const q = indexedDB.open('glassbowl_kernel_ops', 2); q.onsuccess = () => { const idb = q.result; if (!idb.objectStoreNames.contains('ops')) { idb.close(); return r(-1); } const c = idb.transaction('ops', 'readonly').objectStore('ops').count(); c.onsuccess = () => { idb.close(); r(c.result); }; c.onerror = () => r(-1); }; q.onerror = () => r(-1); });
+  return out; });
 // the model's state the tint path can change: every mesh's visible flag, material colour, instanceColor sum, instance count (the witness's OWN traversal of the scene)
 const sceneSnap = P => P.page.evaluate(() => { const out = []; APP.scene.traverse(o => { if (o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isLineSegments) {
   const m = o.material, hex = m && m.color && m.color.getHexString ? m.color.getHexString() : (Array.isArray(m) ? 'multi' : 'none'); let ic = 0;
