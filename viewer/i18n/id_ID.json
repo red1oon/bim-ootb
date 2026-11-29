@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_id_ID.xml"
   ],
-  "rows": 1147,
-  "translated": 1044,
+  "rows": 1160,
+  "translated": 1057,
   "untranslated": 103
  },
  "labels": {
@@ -1159,10 +1159,23 @@
   "ui_reply_saved": "Disimpan pada Permintaan di perangkat ini.",
   "ui_reply_files_sent": "File foto dan suara telah dikirim ke tim.",
   "ui_reply_files_queued": "File foto dan suara akan dikirim ke tim saat ponsel ini dapat menjangkaunya.",
-  "ui_reply_err": "Tidak disimpan: {why}"
+  "ui_reply_err": "Tidak disimpan: {why}",
+  "ui_clashreq_btn": "Ke seseorang",
+  "ui_clashreq_title": "Bagikan bentrokan ini ke seseorang",
+  "ui_clashreq_prompt": "Email atau nomor WhatsApp mereka",
+  "ui_clashreq_go": "Bagikan dan buka utas",
+  "ui_clashreq_other": "Bagikan dengan cara lain",
+  "ui_clashreq_bad": "Ketik alamat email, atau nomor telepon dengan kode negara (+ lalu angkanya).",
+  "ui_clashreq_nologin": "Masuk ke ERP di perangkat ini untuk membuka utas Permintaan. Tautan dikirim tanpa utas.",
+  "ui_clashreq_new": "Utas Permintaan dibuka untuk {to}.",
+  "ui_clashreq_added": "Ditambahkan ke utas Permintaan {to}.",
+  "ui_clashreq_send_mail": "Kirim lewat email",
+  "ui_clashreq_send_wa": "Kirim lewat WhatsApp",
+  "ui_clashreq_wait": "Menulis Permintaan…",
+  "ui_clashreq_failed": "Permintaan tidak dapat ditulis: {why}. Tautan dikirim tanpa permintaan."
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [

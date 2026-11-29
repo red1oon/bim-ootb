@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_th_TH.xml"
   ],
-  "rows": 1147,
-  "translated": 1044,
+  "rows": 1160,
+  "translated": 1057,
   "untranslated": 103
  },
  "labels": {
@@ -1159,10 +1159,23 @@
   "ui_reply_saved": "บันทึกลงในคำขอบนอุปกรณ์เครื่องนี้แล้ว",
   "ui_reply_files_sent": "ส่งไฟล์รูปถ่ายและเสียงให้ทีมแล้ว",
   "ui_reply_files_queued": "ไฟล์รูปถ่ายและเสียงจะส่งให้ทีมเมื่อโทรศัพท์เครื่องนี้ติดต่อทีมได้",
-  "ui_reply_err": "ไม่ได้บันทึก: {why}"
+  "ui_reply_err": "ไม่ได้บันทึก: {why}",
+  "ui_clashreq_btn": "ถึงบุคคล",
+  "ui_clashreq_title": "แชร์การชนกันนี้ถึงบุคคล",
+  "ui_clashreq_prompt": "อีเมลหรือหมายเลข WhatsApp ของเขา",
+  "ui_clashreq_go": "แชร์และเปิดเธรด",
+  "ui_clashreq_other": "แชร์ด้วยวิธีอื่น",
+  "ui_clashreq_bad": "พิมพ์ที่อยู่อีเมล หรือหมายเลขโทรศัพท์พร้อมรหัสประเทศ (+ แล้วตามด้วยตัวเลข)",
+  "ui_clashreq_nologin": "ลงชื่อเข้าใช้ ERP บนอุปกรณ์นี้เพื่อเปิดเธรดคำขอ ลิงก์จะถูกส่งโดยไม่มีเธรด",
+  "ui_clashreq_new": "เปิดเธรดคำขอสำหรับ {to} แล้ว",
+  "ui_clashreq_added": "เพิ่มในเธรดคำขอของ {to} แล้ว",
+  "ui_clashreq_send_mail": "ส่งทางอีเมล",
+  "ui_clashreq_send_wa": "ส่งทาง WhatsApp",
+  "ui_clashreq_wait": "กำลังเขียนคำขอ…",
+  "ui_clashreq_failed": "เขียนคำขอไม่ได้: {why} ลิงก์จะถูกส่งโดยไม่มีคำขอ"
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [

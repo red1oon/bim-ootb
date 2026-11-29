@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_pt_BR.xml"
   ],
-  "rows": 1147,
-  "translated": 1140,
+  "rows": 1160,
+  "translated": 1153,
   "untranslated": 7
  },
  "labels": {
@@ -1159,10 +1159,23 @@
   "ui_reply_saved": "Salvo na solicitação neste dispositivo.",
   "ui_reply_files_sent": "Os arquivos de foto e voz foram enviados à equipe.",
   "ui_reply_files_queued": "Os arquivos de foto e voz vão para a equipe quando este telefone conseguir alcançá-la.",
-  "ui_reply_err": "Não salvo: {why}"
+  "ui_reply_err": "Não salvo: {why}",
+  "ui_clashreq_btn": "Para uma pessoa",
+  "ui_clashreq_title": "Compartilhar este conflito com uma pessoa",
+  "ui_clashreq_prompt": "E-mail ou número de WhatsApp da pessoa",
+  "ui_clashreq_go": "Compartilhar e abrir o tópico",
+  "ui_clashreq_other": "Compartilhar de outro jeito",
+  "ui_clashreq_bad": "Digite um e-mail, ou um telefone com o código do país (+ e depois os dígitos).",
+  "ui_clashreq_nologin": "Entre no ERP neste dispositivo para abrir o tópico de Solicitação. O link sai sem tópico.",
+  "ui_clashreq_new": "Tópico de Solicitação aberto para {to}.",
+  "ui_clashreq_added": "Adicionado ao tópico de Solicitação de {to}.",
+  "ui_clashreq_send_mail": "Enviar por e-mail",
+  "ui_clashreq_send_wa": "Enviar por WhatsApp",
+  "ui_clashreq_wait": "Gravando a Solicitação…",
+  "ui_clashreq_failed": "Não foi possível gravar a Solicitação: {why}. O link sai sem ela."
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [

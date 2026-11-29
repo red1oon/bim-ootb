@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_af_ZA.xml"
   ],
-  "rows": 1147,
-  "translated": 1044,
+  "rows": 1160,
+  "translated": 1057,
   "untranslated": 103
  },
  "labels": {
@@ -1159,10 +1159,23 @@
   "ui_reply_saved": "Gestoor in die versoek op hierdie toestel.",
   "ui_reply_files_sent": "Die foto- en stemlêers is na die span gestuur.",
   "ui_reply_files_queued": "Die foto- en stemlêers gaan na die span wanneer hierdie foon dit kan bereik.",
-  "ui_reply_err": "Nie gestoor nie: {why}"
+  "ui_reply_err": "Nie gestoor nie: {why}",
+  "ui_clashreq_btn": "Aan 'n persoon",
+  "ui_clashreq_title": "Deel hierdie botsing met 'n persoon",
+  "ui_clashreq_prompt": "Hul e-pos of WhatsApp-nommer",
+  "ui_clashreq_go": "Deel en maak die draad oop",
+  "ui_clashreq_other": "Deel op 'n ander manier",
+  "ui_clashreq_bad": "Tik 'n e-posadres, of 'n foonnommer met sy landkode (+ dan die syfers).",
+  "ui_clashreq_nologin": "Meld by die ERP op hierdie toestel aan om die Versoek-draad oop te maak. Die skakel gaan sonder een uit.",
+  "ui_clashreq_new": "Versoek-draad oopgemaak vir {to}.",
+  "ui_clashreq_added": "Bygevoeg tot die Versoek-draad van {to}.",
+  "ui_clashreq_send_mail": "Stuur per e-pos",
+  "ui_clashreq_send_wa": "Stuur per WhatsApp",
+  "ui_clashreq_wait": "Skryf die Versoek…",
+  "ui_clashreq_failed": "Die Versoek kon nie geskryf word nie: {why}. Die skakel gaan sonder dit uit."
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [
