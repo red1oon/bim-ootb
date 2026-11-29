@@ -708,7 +708,7 @@ function variant(bytes, change) {
       { name: 'M20-float-arithmetic', kills: 'W16', from: '/*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text, R.style).d), memo[a]))', to: 'String(RR.parseNum(R.sheet[a].text, R.style).v + Number(decStr(memo[a])))' },
       { name: 'M22-writer-prints-dot-style-in-a-comma-document', kills: 'W18', from: 'gs = /*MUT-STYLEOUT*/ C ? \'.\' : \',\', ds = C ? \',\' : \'.\'', to: 'gs = \',\', ds = \'.\'' },
       { name: 'M23-typed-comma-read-in-a-dot-document', kills: 'W18', from: 'dot: /*MUT-DOTTYPED*/ /^(\\()?([-+])?(\\d+|\\d{1,3}(?:,\\d{3})+)?(?:\\.(\\d*))?(\\))?$/,', to: 'dot: /^(\\()?([-+])?(\\d[\\d,]*)?(?:\\.(\\d*))?(\\))?$/,' },
-      { name: 'M24-band-evidence-off', kills: 'W19', from: '/*MUT-BANDOFF*/ if (all.length > bx.length', to: 'if (false && all.length > bx.length' },
+      { name: 'M29-band-evidence-off', kills: 'W19', from: '/*MUT-BANDOFF*/ if (all.length > bx.length', to: 'if (false && all.length > bx.length' },
       { name: 'M25-band-always-centre', kills: 'W19', from: 'b.c > b.r && b.c > b.l)', to: 'true)' },
       { name: 'M26-typed-decimals-refused-in-whole-column', kills: 'W20', from: 'dp !== 0 /*MUT-DECWHOLE*/', to: 'true' },
       { name: 'M27-followed-total-widened-not-refused', kills: 'W20', from: "if (kind === 'canon') return { ok: false, reason: 'needs-more-decimals'", to: "if (false) return { ok: false, reason: 'needs-more-decimals'" },
