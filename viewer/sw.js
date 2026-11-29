@@ -1136,6 +1136,7 @@ const PRECACHE_ASSETS = [
   '../erp/ad_site_task_overlay.js',
   '../erp/site_progress.js',
   'mission_processor.js',
+  'clash_request.js',
   'site_progress_view.js',
   'mission_inbox.js',
   'go_there.js',

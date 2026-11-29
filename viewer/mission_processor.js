@@ -90,6 +90,8 @@
       return { cat: cat.id, nw: nw, next: next, onsite: onsite, reported: reported, verified: verified, sts: sts };
     }
 
+    A._siteTaskRows = siteTask;   // WO-40: the clash share (viewer/clash_request.js) reads the Site Task rows through this ONE owner, never a second copy of the UUs
+
     // the open model's elements
     var ELSQL = 'SELECT m.guid, m.ifc_class, m.element_name, m.storey, t.center_x, t.center_y, t.center_z, t.bbox_x, t.bbox_y, t.bbox_z FROM elements_meta m LEFT JOIN element_transforms t ON t.guid = m.guid ';
     function elObj(r) { return { guid: r[0], cls: r[1], name: r[2], storey: r[3], x: r[4], y: r[5], z: r[6], bx: r[7], by: r[8], bz: r[9] }; }

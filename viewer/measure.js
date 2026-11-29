@@ -664,7 +664,8 @@ function setupMeasure(A) {
   };
 
   // S246: Build deep-link URL for a clash pair
-  A._buildClashDeepLink = function(c) {
+  // reqUU (WO-40, optional): the r_request_uu of the Request thread opened for this share; the link gains `&req=<uu>` only when one is given (viewer/clash_request.js)
+  A._buildClashDeepLink = function(c, reqUU) {
     if (!c) return '';
     var p = A.camera.position;
     var t = A.controls.target;
@@ -679,7 +680,7 @@ function setupMeasure(A) {
       '&st=' + encodeURIComponent(storey || '') +
       '&cam=' + p.x.toFixed(2) + ',' + p.y.toFixed(2) + ',' + p.z.toFixed(2) +
       '&tgt=' + t.x.toFixed(2) + ',' + t.y.toFixed(2) + ',' + t.z.toFixed(2) +
-      '&tol=' + tolMm;
+      '&tol=' + tolMm + (reqUU ? '&req=' + encodeURIComponent(reqUU) : '');
     return location.origin + location.pathname + (dbParam ? '?db=' + encodeURIComponent(dbParam) : '') + hash;
   };
 

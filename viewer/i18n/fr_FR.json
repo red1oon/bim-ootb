@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_fr_FR.xml"
   ],
-  "rows": 1147,
-  "translated": 1044,
+  "rows": 1160,
+  "translated": 1057,
   "untranslated": 103
  },
  "labels": {
@@ -1159,10 +1159,23 @@
   "ui_reply_saved": "Enregistré dans la demande sur cet appareil.",
   "ui_reply_files_sent": "Les fichiers photo et voix ont été envoyés à l'équipe.",
   "ui_reply_files_queued": "Les fichiers photo et voix partiront vers l'équipe dès que ce téléphone pourra la joindre.",
-  "ui_reply_err": "Non enregistré : {why}"
+  "ui_reply_err": "Non enregistré : {why}",
+  "ui_clashreq_btn": "À une personne",
+  "ui_clashreq_title": "Partager ce conflit avec une personne",
+  "ui_clashreq_prompt": "Son e-mail ou son numéro WhatsApp",
+  "ui_clashreq_go": "Partager et ouvrir le fil",
+  "ui_clashreq_other": "Partager autrement",
+  "ui_clashreq_bad": "Saisissez une adresse e-mail, ou un numéro de téléphone avec son indicatif de pays (+ puis les chiffres).",
+  "ui_clashreq_nologin": "Connectez-vous à l'ERP sur cet appareil pour ouvrir le fil de Demande. Le lien part sans fil.",
+  "ui_clashreq_new": "Fil de Demande ouvert pour {to}.",
+  "ui_clashreq_added": "Ajouté au fil de Demande de {to}.",
+  "ui_clashreq_send_mail": "Envoyer par e-mail",
+  "ui_clashreq_send_wa": "Envoyer par WhatsApp",
+  "ui_clashreq_wait": "Écriture de la Demande…",
+  "ui_clashreq_failed": "La Demande n'a pas pu être écrite : {why}. Le lien part sans elle."
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [

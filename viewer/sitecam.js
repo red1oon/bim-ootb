@@ -452,6 +452,7 @@ function setupSitecam(A) {
     A._camPhotoBlob = null;
     A._markupListenersSet = false;
     A._pendingClashSnag = null; // S246: Clear clash snag state on close
+    var tp = document.getElementById('clash-toperson-btn'); if (tp) tp.style.display = 'none';   // WO-40: the "To a person" button belongs to a clash snag preview only
   };
 
   // WO-44 (bim-compiler prompts/MOBILE_PERF.md WO-44): a caller that needs the photo itself (the clash Reply, viewer/clash_reply.js) asks THIS camera for it - one capture path, no second camera.
