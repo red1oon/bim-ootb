@@ -419,7 +419,7 @@
   }
   // after the bytes changed: re-read, one history entry (S9), the grid and the layer follow
   async function afterChange(p, cells, sheet, runText, actor, fs) {
-    var R2 = ReportReader.read(S.info.items, { page: p }), cs = cells.map(function (cell) { var k = R2.sheet[cell]; return { cell: cell, newText: sheet === '_door_text' ? runText : (k ? k.text : ''), f: (k && k.f) || (fs && fs[cell]) || null }; });   // a total that followed keeps its formula, so the history never calls it typed over (§30)
+    var R2 = ReportReader.read(S.info.items, { page: p }), cs = cells.map(function (cell) { var k = R2.sheet[cell]; return { cell: cell, style: R2.style, newText: sheet === '_door_text' ? runText : (k ? k.text : ''), f: (k && k.f) || (fs && fs[cell]) || null }; });   // a total that followed keeps its formula, so the history never calls it typed over (§30)
     await S.pend; var skipRec = false; /*MUT-NOUNDOREC*/
     var rec = skipRec ? {} : await PdfWrite.record(SheetHistory, S.history, S.snap, cs, actor, undefined, sheet);
     if (rec.entry) { S.history.push(rec.entry); S.lines.push(rec.line); S.snap = rec.snapshot; await showHistory(); var op = rec.entry.payload.ops[0]; console.log('§PDFWR-HISTORY entries=' + S.history.length + ' ops=' + rec.entry.ops + ' cell=' + op.cell + ' before=' + (op.before ? op.before.v : '') + ' after=' + (op.after ? op.after.v : '') + ' typedOverFormula=' + !!op.typedOverFormula + ' typedOver=' + rec.entry.payload.ops.filter(function (o) { return o.typedOverFormula; }).length + ' actor=' + actor + ' sheet=' + sheet); }

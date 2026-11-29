@@ -17,6 +17,7 @@
 //   W14 REVIEW        made here: hidden scan text locked; a glyph a one-byte subset lacks substituted, not written at width 0; a shared page offered == written; reopen reads 1 page == a fresh open -> the corpus's blind spots (SHEET_FRONT_DOOR §20)
 //   W13 CORPUS SWEEP   EVERY number cell of every corpus PDF, one edit each: round-trips in both readers or is refused by name  -> only the hand-picked cells work
 //   W16 TOTALS FOLLOW  a figure is changed and the totals that HELD follow in one write (D10 -> D28, F10, F28); a broken total is never repaired; a total that does not fit refuses the whole edit; cents are exact; a loop is refused (SHEET_FRONT_DOOR §30)
+//   W18 NUMBER STYLE  (SHEET_FRONT_DOOR §36 R-A2) a comma-style document (1.234,56) is typed over and its totals follow IN THAT STYLE (poppler reads the same); a figure typed in the other style is refused by name (0,20 in a dot document was written as 20) -> a comma document is unreadable / a silent wrong figure
 //   W15 XREF STREAMS  PDF 1.5+ files (xref stream, object streams, Predictor, hybrid, /Prev) made HERE by an own converter: read like the original, written with ONE xref stream, object streams byte-identical -> a writer for classic files only (SHEET_FRONT_DOOR §22)
 // Independent readers: poppler pdftotext / pdfinfo / pdftoppm, node zlib, and this file's own xref and stream reading (never the engine's).
 // Command: node pdf/tests/witness_pdf_write.js     (PDFWR_MUTANTS=1 adds the mutant sweep: each mutant must turn its named case FAIL; a crash is not a kill)
@@ -595,6 +596,33 @@ function variant(bytes, change) {
     check('W17', 'typed-with-mark-refused', 'a typed text that is not a plain figure ("RM 0.20", "0.20 MYR") is refused by name not-a-number, nothing handed out (the page types a figure; the cell keeps its own mark)', ['RM 0.20', '0.20 MYR'].every(function (t) { var e = PW.figureEdits(W0.R, 'B3', t); return e.ok === false && e.reason === 'not-a-number' && e.edits.length === 0; }), null);
   });
 
+  // W18 ONE NUMBER STYLE PER DOCUMENT (SHEET_FRONT_DOOR §36 R-A2): a document printed 1.234,56 is read as numbers, so its figures can be typed over and its totals follow. The write must print the
+  //   typed figure and every followed total back in THE DOCUMENT'S style (comma decimals, dot thousands, the mark where it sat); a figure typed in the OTHER style is refused by name (a typed 0,20 in a
+  //   dot document was read as 20 and written as 20 - a silent wrong figure).
+  await guard('W18', async function () {
+    var read = async function (b) { var d = await PO.open(pdfjs, b); return { d: d, R: RR.read(d.items, { page: 1 }) }; }, nz = function (l) { return l.replace(/\s+/g, ' ').trim(); }, fe = function (R, c, t) { try { return PW.figureEdits(R, c, t); } catch (e) { return { ok: false, reason: 'threw: ' + String(e && e.message).slice(0, 80), edits: [], followed: [] }; } }, tx = function (E, i) { return E && E.edits && E.edits[i] ? E.edits[i].newText : null; };   // a mutant that breaks an edit must make a check FAIL, not crash it
+    var fx = TF.ledger({ exact: true, rows: [['Rent', '1.000,10', '1,10'], ['Fees', '20,20', '22,20'], ['Tax', '300,30', '333,30']], totals: ['1.320,60', '356,60'] }), C0 = await read(fx);
+    check('W18', 'comma-page-is-numbers', 'the comma-style fixture is read as numbers (style=comma, B3 = 1000.10) and ADDS_UP: without the document style the writer has no figure to follow', C0.R.style === 'comma' && C0.R.sheet.B3 && C0.R.sheet.B3.t === 'n' && C0.R.sheet.B3.v === 1000.1 && C0.R.verdict === 'ADDS_UP', { style: C0.R.style, verdict: C0.R.verdict, b3: C0.R.sheet.B3 });
+    var E = fe(C0.R, 'B4', '25,20'), Wr = E.ok ? await PW.rewriteText(fx, E.edits, { substitute: true }) : { ok: false, refused: [E] }, Rr = Wr.ok ? (await read(Wr.bytes)).R : null, pt = Wr.ok ? ptext(Wr.bytes).text : '';
+    say('  §PDFWR-NOTE W18 comma fixture: ' + J((E.edits || []).map(function (e) { return e.cell + ' ' + e.oldText + ' -> ' + e.newText; })) + ' followed=' + J(E.followed) + ' reason=' + (E.reason || ''));
+    check('W18', 'total-follows-in-comma-style', 'B4 20,20 -> typed 25,20: the edit is "25,20" and the total B7 follows as "1.325,60" (dot thousands, comma decimals), ONE writer call; the re-read says ADDS_UP with the same style', E.ok && E.edits.length === 2 && tx(E, 0) === '25,20' && tx(E, 1) === '1.325,60' && J(E.followed) === '["B7"]' && Wr.ok && !!Rr && Rr.verdict === 'ADDS_UP' && Rr.style === 'comma' && Rr.sheet.B7.text === '1.325,60', { ok: E.ok, edits: (E.edits || []).map(function (e) { return e.newText; }), reason: E.reason, verdict: Rr && Rr.verdict });
+    var lines = pt.split('\n').map(nz);
+    check('W18', 'poppler-reads-comma-style', 'poppler (pdftotext -raw) on the written file reads "25,20" and "1.325,60", the old "20,20" / "1.320,60" are gone, and no dot-style figure ("1,325.60", "25.20") was written', HAVE_POPPLER ? /\b25,20\b/.test(pt) && /\b1\.325,60\b/.test(pt) && !/\b20,20\b/.test(pt) && !/1\.320,60/.test(pt) && !/1,325\.60|25\.20/.test(pt) && lines.filter(function (l) { return /^Fees/.test(l); }).length === 1 : null, { raw: lines.slice(0, 12) });
+    var Eg = fe(C0.R, 'B3', '2.000,10'), Ea = fe(C0.R, 'B3', '1.234'), Ec = fe(C0.R, 'C3', '1,20');
+    check('W18', 'grouping-and-ambiguous', 'a typed 2.000,10 keeps its dot thousands and the total follows to 2.320,60; a typed 1.234 (ambiguous) is 1234 in a comma document: written 1.234,00, the total 1.554,50 (not 1,234)', Eg.ok && tx(Eg, 0) === '2.000,10' && tx(Eg, 1) === '2.320,60' && Ea.ok && tx(Ea, 0) === '1.234,00' && tx(Ea, 1) === '1.554,50', { eg: Eg.edits && Eg.edits.map(function (e) { return e.newText; }), ea: Ea.edits && Ea.edits.map(function (e) { return e.newText; }), reason: Ea.reason });
+    check('W18', 'exact-cents', 'exact decimals in comma style: C3 1,10 -> 1,20 makes the total 356,70 (a float gives 356,70000000000005)', Ec.ok && tx(Ec, 1) === '356,70', Ec.edits && Ec.edits.map(function (e) { return e.newText; }));
+    var Ew = fe(C0.R, 'B4', '0.20'), Ew2 = fe(C0.R, 'B4', '.5');
+    check('W18', 'dot-typed-in-comma-refused', 'a figure typed in the other style (0.20, .5) in a comma document is refused by name wrong-style, nothing handed out, never read as 20 or 5', [Ew, Ew2].every(function (e) { return e.ok === false && e.reason === 'wrong-style' && e.edits.length === 0; }), [Ew.reason, Ew2.reason]);
+    var dx = TF.ledger({ exact: true, rows: [['Rent', '1,000.10', '1.10'], ['Fees', '20.20', '22.20'], ['Tax', '300.30', '333.30']], totals: ['1,320.60', '356.60'] }), D0 = await read(dx);
+    var Ed = fe(D0.R, 'B4', '0,20'), Ed2 = fe(D0.R, 'B4', '12,5'), Ek = fe(D0.R, 'B4', '0.20'), Ek2 = fe(D0.R, 'B4', '1,234');
+    check('W18', 'comma-typed-in-dot-refused', 'in a DOT document a typed 0,20 (and 12,5) is refused by name wrong-style - it was read as 20 and written as 20 - while 0.20 and 1,234 are still written (the refusal is not a refuse-everything)', D0.R.style === 'dot' && [Ed, Ed2].every(function (e) { return e.ok === false && e.reason === 'wrong-style' && e.edits.length === 0; }) && Ek.ok && tx(Ek, 0) === '0.20' && tx(Ek, 1) === '1,300.60' && Ek2.ok && tx(Ek2, 0) === '1,234.00', { style: D0.R.style, ed: Ed.reason, ed2: Ed2.reason, ek: Ek.edits && Ek.edits.map(function (e) { return e.newText; }), ek2: Ek2.edits && Ek2.edits.map(function (e) { return e.newText; }) });
+    var mx = TF.ledger({ exact: true, rows: [['Rent', '10,10 MYR', '1,10 MYR'], ['Fees', '20,20 MYR', '22,20 MYR'], ['Tax', '300,30 MYR', '333,30 MYR']], totals: ['330,60 MYR', '356,60 MYR'] }), M0 = await read(mx), Em = fe(M0.R, 'B3', '10,20');
+    var Wm = Em.ok ? await PW.rewriteText(mx, Em.edits, { substitute: true }) : { ok: false, refused: [Em] }, Rm = Wm.ok ? (await read(Wm.bytes)).R : null;
+    check('W18', 'mark-and-comma', 'a comma figure with a mark AFTER it (10,10 MYR): typed 10,20 is written "10,20 MYR", the followed total "330,70 MYR" keeps both its style and its mark; the re-read ADDS_UP', M0.R.style === 'comma' && M0.R.verdict === 'ADDS_UP' && Em.ok && tx(Em, 0) === '10,20 MYR' && tx(Em, 1) === '330,70 MYR' && !!Rm && Rm.verdict === 'ADDS_UP' && Rm.sheet.B7.cur === 'MYR', { style: M0.R.style, edits: Em.edits && Em.edits.map(function (e) { return e.newText; }), reason: Em.reason, verdict: Rm && Rm.verdict });
+    var fl = [PW.formatLike(['1.234,56', '10,50'], '0,20', 'comma'), PW.formatLike(['1.234,56', '10,50'], '1234,5', 'comma'), PW.formatLike(['1,234.56', '10.50'], '0.2'), PW.formatLike(['1,234.56', '10.50'], '1234.5', 'dot')].map(function (x) { return x.text || x.reason; });
+    check('W18', 'formatlike-unit', 'formatLike(column, typed, style): comma 0,20 -> "0,20"; comma 1234,5 -> "1.234,50"; (no style = dot, as before) 0.2 -> "0.20"; dot 1234.5 -> "1,234.50"', J(fl) === J(['0,20', '1.234,50', '0.20', '1,234.50']), fl);
+  });
+
   if (process.env.PDFWR_MUTANTS === '1' && !MUTANT) {
     var src = fs.readFileSync(ENGINE, 'utf8').replace('require(\'./report_reader.js\')', 'require(' + J(path.join(PDFD, 'report_reader.js')) + ')'), killed = 0;
     var MUT = [
@@ -611,7 +639,9 @@ function variant(bytes, change) {
       { name: 'M18-follow-off', kills: 'W16', from: '/*MUT-FOLLOW*/', to: 'edits = edits.slice(0, 1); followed = [];' },
       { name: 'M19-broken-total-repaired', kills: 'W16', from: 'if (!c.ok /*MUT-REPAIR*/) return;', to: 'if (false) return;' },
       { name: 'M21-mark-dropped-on-write', kills: 'W17', from: '/*MUT-KEEPMARK*/ withMark(text, R.sheet[a].text)', to: 'text' },
-      { name: 'M20-float-arithmetic', kills: 'W16', from: '/*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text).d), memo[a]))', to: 'String(RR.parseNum(R.sheet[a].text).v + Number(decStr(memo[a])))' },
+      { name: 'M20-float-arithmetic', kills: 'W16', from: '/*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text, R.style).d), memo[a]))', to: 'String(RR.parseNum(R.sheet[a].text, R.style).v + Number(decStr(memo[a])))' },
+      { name: 'M22-writer-prints-dot-style-in-a-comma-document', kills: 'W18', from: 'gs = /*MUT-STYLEOUT*/ C ? \'.\' : \',\', ds = C ? \',\' : \'.\'', to: 'gs = \',\', ds = \'.\'' },
+      { name: 'M23-typed-comma-read-in-a-dot-document', kills: 'W18', from: 'dot: /*MUT-DOTTYPED*/ /^(\\()?([-+])?(\\d+|\\d{1,3}(?:,\\d{3})+)?(?:\\.(\\d*))?(\\))?$/,', to: 'dot: /^(\\()?([-+])?(\\d[\\d,]*)?(?:\\.(\\d*))?(\\))?$/,' },
       { name: 'M11-predictor-not-undone', kills: 'W15', from: 'pr >= 10 && pr <= 15 /*MUT-PRED*/', to: 'pr >= 10 && pr <= 15 && false' },
       { name: 'M12-type2-read-as-type1', kills: 'W15', from: 'var tp = w[0] ? fld[0] : 1; /*MUT-TYPE2*/', to: 'var tp = 1;' },
       { name: 'M13-object-stream-rewritten', kills: 'W15', from: '/*MUT-OBJSTM*/', to: 'if (self.os[n]) piece = concat([piece, bytesOf(\'\\n\')]);' },
@@ -634,7 +664,7 @@ function variant(bytes, change) {
     });
     say('§PDFWR-MUTANTS killed=' + killed + '/' + MUT.length); ALL.judged++; if (killed !== MUT.length) ALL.failed++;
   }
-  var NAMES = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13', 'W14', 'W15', 'W16', 'W17'], none = NAMES.filter(function (c) { return !CASES[c] || !CASES[c].judged || CASES[c].inc; });
+  var NAMES = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13', 'W14', 'W15', 'W16', 'W17', 'W18'], none = NAMES.filter(function (c) { return !CASES[c] || !CASES[c].judged || CASES[c].inc; });
   fs.rmSync(TMP, { recursive: true, force: true });
   say('§PDFWR-VERDICT ' + (ALL.failed ? 'FAIL' : none.length ? 'INCONCLUSIVE' : 'PASS') + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (none.length ? ' notJudged=' + none.join(',') : '') + (MUTANT ? ' mutant=' + MUTANT : ''));
   process.exit(ALL.failed ? 1 : none.length ? 2 : 0);

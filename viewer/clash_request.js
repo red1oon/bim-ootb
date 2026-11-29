@@ -207,6 +207,7 @@
     // A.shareClashToPerson(c, recipient, o) -> { ok, via, url, link, title, text, plan, wrote:{user,request,update}, req:<uu|null>, refused, error }
     //   Writes the thread (when there is a login and the recipient is valid) and returns the addressed share; the caller opens `url` (a user gesture). Never throws for a refusal.
     A.shareClashToPerson = async function (c, recipient, o) {
+      if (!(A.clashRequestOn && A.clashRequestOn())) { console.log('§CLASH_REQUEST refused=off'); return { ok: false, refused: 'off' }; }   // WO-49: the switch (viewer/config.js) is off - nothing is read or written
       o = o || {};
       var RL = await RLp(), G = await RL.guard();
       var g = await gather(RL, G, c, recipient, o.image), plan = planShare(g.input);
@@ -250,6 +251,7 @@
 
     // the sheet: one field + the suggestions of the ERP's known users; the addressed send is a second tap (a mail/WhatsApp hand-over needs its own user gesture, which the ledger writes use up)
     A.openClashRecipient = async function (c) {
+      if (!(A.clashRequestOn && A.clashRequestOn())) { console.log('§CLASH_REQUEST refused=off'); return { ok: false, refused: 'off' }; }   // WO-49: the switch (viewer/config.js) is off - no sheet
       var ID = 'clashreq-panel', p = document.getElementById(ID);
       if (p && p.parentNode) p.parentNode.removeChild(p);
       var body = document.createElement('div');

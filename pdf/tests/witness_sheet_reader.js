@@ -13,7 +13,10 @@
 //   R9 LAYOUTS    the denominator beyond one file: a sales register (header set apart from its column, one-row total) and a cross-tab
 //                 are rebuilt; two LIMIT layouts (merged/centred/wrapped cells; columns that nearly touch) are MEASURED, with a floor -> one layout passes, the next silently breaks
 //   R10 CURRENCY MARK (SHEET_FRONT_DOOR §36 lever R-A): a figure printed with a currency mark (RM 1,234.56 / 1,234.56 MYR / $5 / (RM 5.00)) is a NUMBER, the mark is kept per cell,
-//                 its column's total ADDS_UP, the invoice pre-fill is proved through it; 1.234,56 is still refused by name; a wrong total still says so -> a real invoice's figures read as text, nothing judged
+//                 its column's total ADDS_UP, the invoice pre-fill is proved through it; a wrong total still says so -> a real invoice's figures read as text, nothing judged
+//   R11 NUMBER STYLE PER DOCUMENT (SHEET_FRONT_DOOR §36 lever R-A2): a page printed 1.234,56 / 9,99 EUR is read as numbers (style decided from the page's OWN figures, once per read, in the §SHEET_READER line),
+//                 its totals ADD_UP, exact decimal strings, the invoice pre-fill is proved through it; a page with BOTH styles is refused by name (style=mixed-refused, nothing read); an ambiguous figure
+//                 (1,234 / 1.234) follows the decided style; nothing decided = today's dot reading -> a European invoice's columns read as text, nothing judged; or a guess that is wrong on half of them
 // Oracle: pdf/corpus/trial_balance_th.cells.json = the sheet that printed the PDF (dumped from the engine that made it). Independent box reader: poppler.
 // Command: node pdf/tests/witness_sheet_reader.js     (SREAD_MUTANTS=1 adds the mutant sweep: each mutant must turn its named case FAIL; a crash is not a kill)
 'use strict';
@@ -197,8 +200,9 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
     check('R10', 'suffix-and-symbol', 'a mark AFTER the figure (1,234.56 MYR) and a symbol with no space ($1,000.25) read the same: ADDS_UP, marks kept', suf.verdict === 'ADDS_UP' && G(suf, 'D4').cur === 'MYR' && dol.verdict === 'ADDS_UP' && G(dol, 'D4').cur === '$', { suf: suf.verdict, dol: dol.verdict });
     var neg = await pr({ rows: [['Sale', 'RM 100.00', 'RM 100.00'], ['Refund', '(RM 25.00)', '(RM 25.00)'], ['Credit', '-RM 5.00', '-RM 5.00']], totals: ['', 'RM 70.00'], header: ['Price', 'Amount'] });
     check('R10', 'negative-marks-add', 'bracketed and minus-signed marked figures are negative and the column adds up (100.00 - 25.00 - 5.00 = 70.00)', neg.verdict === 'ADDS_UP' && near(G(neg, 'C4').v, -25) && near(G(neg, 'C5').v, -5), { verdict: neg.verdict, c4: G(neg, 'C4') });
-    var eu = await pr({ rows: [['Bolt', 'EUR 1.234,56', 'EUR 1.234,56'], ['Nut', 'EUR 2.000,00', 'EUR 2.000,00']], totals: ['', 'EUR 3.234,56'], header: ['Price', 'Amount'] });
-    check('R10', 'comma-style-refused', '1.234,56 printed with EUR stays TEXT and the page says it judged nothing: INCONCLUSIVE, never ADDS_UP', Object.keys(eu.sheet).every(function (a) { return eu.sheet[a].t === 's'; }) && eu.verdict === 'INCONCLUSIVE', { verdict: eu.verdict });
+    // 1.234,56 is not a figure of the DOT style: with no page style given parseNum still says so (the page-level reading of a comma-style document is R11, SHEET_FRONT_DOOR §36 R-A2)
+    var eu = ['1.234,56', 'EUR 1.234,56', '1.234,56 EUR'].filter(function (t) { return RR.parseNum(t) !== null; });
+    check('R10', 'comma-style-is-not-dot', 'parseNum with no document style reads the dot style only: 1.234,56 (with or without a mark) is still NOT a figure there (the comma style is decided per document, R11)', eu.length === 0, eu);
     // the pre-fill of the ERP drop (SHEET_FRONT_DOOR §34): the page's own arithmetic proves qty x price = amount and a subtotal through the marks
     var sg = DM.suggest(SDR, A), sgPlain = DM.suggest(SDR, plain);
     check('R10', 'prefill-proved', 'DoorMarks.suggest proves the line table through the marks (one subtotal, qty x price = amount) exactly as for the bare figures: amount D, subtotal D7', !!sg && !!sgPlain && sg.amount === 'D' && sg.subtotal === 'D7' && J(sg) === J(sgPlain), { sg: sg, plain: sgPlain });
@@ -207,6 +211,43 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
     // the workbook keeps what the page printed: a number cell whose FORMAT carries the mark
     var wb = RR.toWorkbook(XLSX, A), ws = wb.Sheets.Report;
     check('R10', 'workbook-number-with-mark', 'in the .xlsx the marked figure is a NUMBER cell (t=n, v=1000.25) with the mark in its number format ("RM "#,##0.00); an unmarked number cell keeps #,##0.00', W(ws, 'C4').t === 'n' && W(ws, 'C4').v === 1000.25 && /RM/.test(W(ws, 'C4').z) && /#,##0\.00/.test(W(ws, 'C4').z) && W(ws, 'B3').t === 'n' && W(ws, 'B3').z === '#,##0.00', [W(ws, 'C4'), W(ws, 'B3')]);
+  });
+
+  await guard('R11', async function () {
+    // R11 names the issue: a page printed 1.234,56 / 9,99 EUR had NO number column (every figure was text), so nothing could be judged. The style is the PAGE's, decided from its own figures.
+    var G = function (Rd, a) { return Rd.sheet[a] || {}; };
+    var logged = []; var l0 = console.log; console.log = function (x) { logged.push(String(x)); };
+    var pr = async function (o) { var d = await PO.open(pdfjs, TF.ledger(Object.assign({ exact: true }, o))); return RR.read(d.items); }, sumOf = function (Rd) { return Rd.checks.filter(function (c) { return c.kind === 'SUM' && c.ok; }); };
+    var HDR = ['Qty', 'Price', 'Amount'];
+    var CROWS = [['Bolt', '12', '2,50', '30,00'], ['Nut', '3', '1.000,25', '3.000,75'], ['Washer', '105', '0,10', '10,50']], DROWS = CROWS.map(function (r) { return r.map(function (t, i) { return i < 2 ? t : t.replace(/\./g, '#').replace(/,/g, '.').replace(/#/g, ','); }); });
+    var C = await pr({ rows: CROWS, totals: ['', '', '3.041,25'], header: HDR }), D = await pr({ rows: DROWS, totals: ['', '', '3,041.25'], header: HDR });
+    console.log = l0;
+    var line = logged.filter(function (x) { return x.indexOf('§SHEET_READER') === 0; });
+    check('R11', 'comma-page-columns-are-numbers', 'a comma-style page (2,50  1.000,25  3.000,75) has NUMBER cells with the exact values (C4 = 1000.25, D4 = 3000.75, C5 = 0.1) and style=comma', C.style === 'comma' && G(C, 'C4').t === 'n' && near(G(C, 'C4').v, 1000.25) && near(G(C, 'D4').v, 3000.75) && near(G(C, 'C5').v, 0.1) && C.stats.numCols >= 3, { style: C.style, c4: G(C, 'C4'), numCols: C.stats.numCols });
+    check('R11', 'comma-page-adds-up', 'its total adds up, found by the engine\'s own arithmetic: verdict ADDS_UP, SUM(D3:D5) = D7 = 3041.25', C.verdict === 'ADDS_UP' && sumOf(C).some(function (c) { return c.cell === 'D7' && c.range === 'D3:D5' && near(c.printed, 3041.25); }), { verdict: C.verdict, reason: C.reason });
+    check('R11', 'same-as-dot-page', 'the same figures printed in the DOT style give the same cells, values and checks (the style changes how a figure is spelled, nothing else): style=dot', D.style === 'dot' && D.verdict === 'ADDS_UP' && J(Object.keys(C.sheet).map(function (a) { return [a, C.sheet[a].t, C.sheet[a].v]; })) === J(Object.keys(D.sheet).map(function (a) { return [a, D.sheet[a].t, D.sheet[a].v]; })) && J(sumOf(C).map(function (c) { return [c.cell, c.range, c.printed, c.computed]; })) === J(sumOf(D).map(function (c) { return [c.cell, c.range, c.printed, c.computed]; })), { c: C.style, d: D.style });
+    check('R11', 'style-in-the-log', 'the shipped §SHEET_READER line says the decision: style=comma for the comma page, style=dot for the dot page (two reads, two lines)', line.length === 2 && / style=comma /.test(line[0]) && / style=dot /.test(line[1]), line);
+    var exact = RR.parseNum('1.000,25', 'comma'), neg = RR.parseNum('(1.234,50)', 'comma'), neg2 = RR.parseNum('-9,99 EUR', 'comma'), dflt = RR.parseNum('1.234,56'), any = RR.parseNum('1.234,56', 'any');
+    check('R11', 'exact-decimal-strings', 'parseNum(.., "comma") gives the exact decimal STRING d (1.000,25 -> "1000.25", (1.234,50) -> "-1234.50", -9,99 EUR -> "-9.99" with cur EUR); with no style 1.234,56 is still refused; "any" reads it only for a caller with no page', !!exact && exact.d === '1000.25' && !!neg && neg.d === '-1234.50' && !!neg2 && neg2.d === '-9.99' && neg2.cur === 'EUR' && dflt === null && !!any && any.d === '1234.56', { exact: exact, neg: neg, neg2: neg2, dflt: dflt });
+    // marks and a mixed-in plain column, as a real European invoice prints them
+    var EU = await pr({ rows: [['Bolt', '12', '2,50 EUR', '30,00 EUR'], ['Nut', '3', '1.000,25 EUR', '3.000,75 EUR'], ['Washer', '105', '0,10 EUR', '10,50 EUR']], totals: ['', '', '3.041,25 EUR'], header: HDR }), EUp = await pr({ rows: [['Bolt', '12', 'EUR 2,50', 'EUR 30,00'], ['Nut', '3', 'EUR 1.000,25', 'EUR 3.000,75'], ['Washer', '105', 'EUR 0,10', 'EUR 10,50']], totals: ['', '', 'EUR 3.041,25'], header: HDR });
+    check('R11', 'marked-comma-figures', 'a comma figure with a mark after (9,99 EUR) or before (EUR 9,99) is a number with the mark kept (cur=EUR): ADDS_UP on both pages', EU.verdict === 'ADDS_UP' && EUp.verdict === 'ADDS_UP' && EU.style === 'comma' && G(EU, 'D4').cur === 'EUR' && near(G(EU, 'D4').v, 3000.75) && G(EUp, 'D4').cur === 'EUR' && near(G(EUp, 'D4').v, 3000.75), { eu: EU.verdict, eup: EUp.verdict });
+    var bad = await pr({ rows: CROWS, totals: ['', '1.002,85', '3.041,26'], header: HDR });
+    check('R11', 'wrong-total-says-no', 'the witness can say NO: the comma page with one total off by one cent is DOES_NOT_ADD_UP and names D7 (a style does not make a total pass)', bad.verdict === 'DOES_NOT_ADD_UP' && /D7/.test(bad.reason), { verdict: bad.verdict, reason: bad.reason });
+    // BOTH styles on one page: refused by name, nothing read, nothing guessed
+    var MX = await pr({ rows: [['Bolt', '12', '2,50', '30,00'], ['Nut', '3', '1,000.25', '3,000.75'], ['Washer', '105', '0,10', '10,50']], totals: ['', '', '3.041,25'], header: HDR });
+    check('R11', 'mixed-refused-by-name', 'a page whose number columns hold figures of BOTH styles (2,50 and 1,000.25) is refused: style=mixed-refused, INCONCLUSIVE (never ADDS_UP), the reason names the two styles, no cell is read', MX.style === 'mixed-refused' && MX.verdict === 'INCONCLUSIVE' && MX.ok === false && /two number styles/.test(MX.reason) && Object.keys(MX.sheet).length === 0, { style: MX.style, verdict: MX.verdict, reason: MX.reason, cells: Object.keys(MX.sheet).length });
+    // an ambiguous figure (1,234 / 1.234) follows the style the unambiguous ones decide
+    var AC = await pr({ rows: [['Bolt', '1.000', '2,50', '2.500,00'], ['Nut', '3', '1,00', '3,00']], totals: ['', '', '2.503,00'], header: HDR }), AD = await pr({ rows: [['Bolt', '1,000', '2.50', '2,500.00'], ['Nut', '3', '1.00', '3.00']], totals: ['', '', '2,503.00'], header: HDR });
+    check('R11', 'ambiguous-follows-the-style', 'the SAME spelling reads differently by page: 1.000 is 1000 on a comma page (style=comma) and 1,000 is 1000 on a dot page (style=dot); both pages ADD_UP', AC.style === 'comma' && near(G(AC, 'B3').v, 1000) && AD.style === 'dot' && near(G(AD, 'B3').v, 1000) && AC.verdict === 'ADDS_UP' && AD.verdict === 'ADDS_UP', { ac: [AC.style, G(AC, 'B3').v, AC.verdict], ad: [AD.style, G(AD, 'B3').v, AD.verdict] });
+    var UN = await pr({ rows: [['Bolt', '1,234', '5.678'], ['Nut', '2,345', '6.789']], totals: ['', ''], header: ['Qty', 'Price'] });
+    check('R11', 'nothing-decides-keeps-today', 'a page whose only figures are ambiguous (1,234  5.678) decides NOTHING: style=undecided and it is read exactly as before (dot: 1,234 = 1234, 5.678 = 5.678) - never a guess that changes today\'s reading', UN.style === 'undecided' && near(G(UN, 'B3').v, 1234) && near(G(UN, 'C3').v, 5.678), { style: UN.style, b3: G(UN, 'B3'), c3: G(UN, 'C3') });
+    // the pre-fill of the ERP drop (§34) on a comma page: the same proof as the dot page, the engine gets exact decimal strings
+    var IC = await pr({ rows: [['Bolt', '12', '2,50', '30,00'], ['Nut', '3', '1.000,25', '3.000,75'], ['Washer', '105', '0,10', '10,50']], totals: ['', '', '3.041,25'], header: HDR }), sg = DM.suggest(SDR, IC), sgD = DM.suggest(SDR, D);
+    var vals = DM.cells({ kind: 'invoice', lines: { from: 3, to: 5, cols: { product: 'A', qty: 'B', price: 'C', amount: 'D' } } }, IC);
+    check('R11', 'prefill-proved-comma', 'DoorMarks.suggest proves qty x price = amount and the subtotal D7 through the comma style exactly as for the dot page, and the engine receives "1000.25" (not "1.000,25")', !!sg && !!sgD && J(sg) === J(sgD) && sg.amount === 'D' && sg.subtotal === 'D7' && !!vals && J(vals).indexOf('"1000.25"') >= 0 && J(vals).indexOf('1.000,25') < 0, { sg: sg, sgD: sgD, vals: vals && J(vals).slice(0, 200) });
+    var wb = RR.toWorkbook(XLSX, EU), ws = wb.Sheets.Report;
+    check('R11', 'workbook-number', 'in the .xlsx the comma figure is a NUMBER cell (t=n, v=1000.25) with the mark kept in its format; the cell is not the text "1.000,25 EUR"', ws.C4 && ws.C4.t === 'n' && ws.C4.v === 1000.25 && /EUR/.test(ws.C4.z), ws.C4);
   });
 
   if (process.env.SREAD_MUTANTS === '1' && !MUTANT) {
@@ -221,7 +262,10 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
       { name: 'M6-apart-header-not-joined', kills: 'R9', from: '/*MUT-WEAK*/ while (bands.length > maxCells)', to: 'while (false)' },
       { name: 'M7-touching-columns-not-split', kills: 'R9', from: '/*MUT-SPLIT*/ if (', to: 'if (false && ' },
       { name: 'M9-currency-rule-off', kills: 'R10', from: 'var mark = /*MUT-CURRENCY*/ stripMark(t)', to: 'var mark = null' },
-      { name: 'M10-mark-not-kept', kills: 'R10', from: '/*MUT-CURKEEP*/ if (n && n.cur)', to: 'if (false)' }
+      { name: 'M10-mark-not-kept', kills: 'R10', from: '/*MUT-CURKEEP*/ if (n && n.cur)', to: 'if (false)' },
+      { name: 'M11-style-decision-off-always-dot', kills: 'R11', from: 'var e = /*MUT-STYLE*/ styleEvidence(x);', to: 'var e = null;' },
+      { name: 'M12-mixed-not-refused', kills: 'R11', from: "dot && comma ? /*MUT-MIXED*/ 'mixed-refused' :", to: "dot && comma ? 'comma' :" },
+      { name: 'M13-ambiguous-read-as-dot-on-a-comma-page', kills: 'R11', from: "style === 'comma' ? /*MUT-AMBIG*/ parseAs(u, 'comma') :", to: "style === 'comma' ? (parseAs(u, 'dot') || parseAs(u, 'comma')) :" }
     ];
     MUT.forEach(function (m) {
       var n = src.split(m.from).length - 1;
@@ -234,7 +278,7 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
     });
     say('§SREAD-MUTANTS killed=' + killed + '/' + MUT.length); ALL.judged++; if (killed !== MUT.length) ALL.failed++;
   }
-  var inc = Object.keys(CASES).filter(function (c) { return !CASES[c].judged; }), none = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10'].filter(function (c) { return !CASES[c]; });
+  var inc = Object.keys(CASES).filter(function (c) { return !CASES[c].judged; }), none = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11'].filter(function (c) { return !CASES[c]; });
   say('§SREAD-VERDICT ' + (ALL.failed ? 'FAIL' : none.length || inc.length ? 'INCONCLUSIVE' : 'PASS') + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (none.length ? ' notJudged=' + none.join(',') : '') + (MUTANT ? ' mutant=' + MUTANT : ''));
   process.exit(ALL.failed ? 1 : none.length ? 2 : 0);
 })().catch(function (e) { console.log('§SREAD-VERDICT FAIL crash ' + (e && e.stack || e)); process.exit(3); });
