@@ -1496,7 +1496,7 @@ async function initViewer() {
     // WO-44: "Reply" on the clash view (viewer/measure.js A._replyButton) - a note / photo / voice written as an Update on the Request thread of the link, into this device's own ERP ledger
     // (A.requestLedger(), loaded by APP.lazy('missionproc') when a reply is SENT); the Request attachment module keeps the files; loaded when the button is pressed, never at boot
     // WO-50: the same row carries the open-trigger (viewer/clash_open_request.js, after clash_reply.js whose clashLine it uses): loaded by the landing of a clash link when the switch is on, never at boot
-    reply: { src: ['clash_reply.js?v=357eb06d', 'clash_open_request.js?v=81dbb645', '../erp/ad_attachment.js?v=cd62a79b'],
+    reply: { src: ['clash_reply.js?v=357eb06d', 'clash_open_request.js?v=3ceba238', '../erp/ad_attachment.js?v=cd62a79b'],
       init: function() { window.setupClashReply(APP); window.setupClashOpenRequest(APP); }, ready: function() { return !!APP.openClashReply && !!APP.clashOpenRequest && !!window.AdAttachment; } }
   };
   var _lazyP = {};

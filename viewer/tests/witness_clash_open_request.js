@@ -164,7 +164,8 @@ function nodeCases(CO) {
   const SQLJ = await initSqlJs(), ddb = new SQLJ.Database(fs.readFileSync(PAGEDB));
   S('§W-CLASH-OPEN-REQUEST MODEL ' + path.relative(ROOT, PAGEDB) + ' sha256=' + nodeCrypto.createHash('sha256').update(fs.readFileSync(PAGEDB)).digest('hex').slice(0, 16));
   const els = (cls) => ddb.exec("SELECT m.guid, m.storey, m.discipline FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.ifc_class = '" + cls + "' ORDER BY m.guid LIMIT 3")[0].values;
-  const doors = els('IfcDoor'), walls = els('IfcWall');
+  const doors = els('IfcFlowSegment'), walls = els('IfcWallStandardCase');   // a pipe/duct segment against a wall: three positioned pairs (Duplex has one IfcDoor/IfcWall each)
+  if (doors.length < 3 || walls.length < 3) throw new Error('the model has fewer than 3 positioned pairs: VACUOUS');
   const mk = (a, b) => { const st = a[1] || '', pair = a[0] + '~' + b[0], rest = 'st=' + encodeURIComponent(st) + '&tol=25';
     return { hash: '#clash=' + pair + '&' + rest, pair, line: 'clash: ' + (a[2] || '?') + ' vs ' + (b[2] || '?') + (st ? ' · ' + st : ''), summary: 'Clash: ' + (a[2] || '?') + ' vs ' + (b[2] || '?'),
       link: base + '/viewer/viewer.html?db=' + encodeURIComponent('buildings/Duplex_extracted.db') + '#clash=' + pair + '&' + rest }; };
