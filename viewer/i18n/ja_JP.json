@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ja_JP.xml"
   ],
-  "rows": 1160,
-  "translated": 1075,
+  "rows": 1146,
+  "translated": 1061,
   "untranslated": 85
  },
  "labels": {
@@ -1155,27 +1155,13 @@
   "ui_reply_stop": "停止",
   "ui_reply_send": "送信",
   "ui_reply_nothing": "先にメモを書くか、写真または音声メモを追加してください。",
-  "ui_reply_notfound": "このリクエストはまだこの端末に届いていません。ERP を開いて同期してから返信してください。",
   "ui_reply_saved": "この端末のリクエストに保存しました。",
   "ui_reply_files_sent": "写真と音声のファイルをチームに送信しました。",
   "ui_reply_files_queued": "写真と音声のファイルは、この端末がチームに接続できるときにチームへ送られます。",
-  "ui_reply_err": "保存されませんでした: {why}",
-  "ui_clashreq_btn": "個人へ",
-  "ui_clashreq_title": "この干渉を個人に共有",
-  "ui_clashreq_prompt": "相手のメールまたは WhatsApp 番号",
-  "ui_clashreq_go": "共有してスレッドを開く",
-  "ui_clashreq_other": "別の方法で共有",
-  "ui_clashreq_bad": "メールアドレス、または国番号付きの電話番号（+ に続けて数字）を入力してください。",
-  "ui_clashreq_nologin": "この端末で ERP にサインインすると、リクエストのスレッドを開けます。リンクはスレッドなしで送られます。",
-  "ui_clashreq_new": "{to} のリクエストスレッドを開きました。",
-  "ui_clashreq_added": "{to} のリクエストスレッドに追加しました。",
-  "ui_clashreq_send_mail": "メールで送る",
-  "ui_clashreq_send_wa": "WhatsApp で送る",
-  "ui_clashreq_wait": "リクエストを書き込み中…",
-  "ui_clashreq_failed": "リクエストを書き込めませんでした：{why}。リンクはリクエストなしで送られます。"
+  "ui_reply_err": "保存されませんでした: {why}"
  },
  "tables": {
-  "AD_Message": 1007,
+  "AD_Message": 993,
   "BIM_Element": 153
  },
  "terms": [

@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_bl_BD.xml"
   ],
-  "rows": 1160,
-  "translated": 1057,
+  "rows": 1146,
+  "translated": 1043,
   "untranslated": 103
  },
  "labels": {
@@ -1155,27 +1155,13 @@
   "ui_reply_stop": "Thamun",
   "ui_reply_send": "Pathan",
   "ui_reply_nothing": "Age ekta note likhun, othoba ekta chhobi ba voice note jog korun.",
-  "ui_reply_notfound": "Ei onurodhti ekhono ei device-e pouchhayni. ERP khule sync korun, tarpor uttor din.",
   "ui_reply_saved": "Ei device-e onurodhe save kora hoyeche.",
   "ui_reply_files_sent": "Chhobi o voice file doler kachhe pathano hoyeche.",
   "ui_reply_files_queued": "Ei phone doler shathe jogajog korte parle chhobi o voice file doler kachhe jabe.",
-  "ui_reply_err": "Save hoyni: {why}",
-  "ui_clashreq_btn": "Ekjonke",
-  "ui_clashreq_title": "Ei songgorsho ekjoner songe share korun",
-  "ui_clashreq_prompt": "Tar email ba WhatsApp nombor",
-  "ui_clashreq_go": "Share kore thread khulun",
-  "ui_clashreq_other": "Onnobhabe share korun",
-  "ui_clashreq_bad": "Ekti email thikana, othoba desher code shoho phone nombor likhun (+ tarpor ongko).",
-  "ui_clashreq_nologin": "Onurodher thread khulte ei device-e ERP-te sign in korun. Link thread chhara jabe.",
-  "ui_clashreq_new": "{to}-er jonno onurodher thread khola hoyeche.",
-  "ui_clashreq_added": "{to}-er onurodher thread-e jog kora hoyeche.",
-  "ui_clashreq_send_mail": "Email-e pathan",
-  "ui_clashreq_send_wa": "WhatsApp-e pathan",
-  "ui_clashreq_wait": "Onurodh lekha hochhe…",
-  "ui_clashreq_failed": "Onurodh lekha jayni: {why}. Link onurodh chhara jabe."
+  "ui_reply_err": "Save hoyni: {why}"
  },
  "tables": {
-  "AD_Message": 1007,
+  "AD_Message": 993,
   "BIM_Element": 153
  },
  "terms": [

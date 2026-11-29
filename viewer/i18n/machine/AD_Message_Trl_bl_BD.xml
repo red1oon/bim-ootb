@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!--BIM OOTB Viewer — AD_Message_Trl bl_BD — format: org.compiere.install.Translation export (iDempiere). Rows 1000000-1000308 source=viewer/locales/bl_BD.js @4cd440ae (S225/S226 sessions, machine translation, extracted 2026-10-03, not retranslated); rows 1000309-1000492 and every row listed in viewer/tools/trl_batch_2026-10-03*.js source=machine (Claude, Anthropic, 2026-10-03); rows 1000493-1000655 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_tm.js; rows 1000656-1000671 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_info.js; rows 1000672-1000752 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_help.js; rows 1000753-1000862 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_modeller.js; rows 1000867-1000962 source=buildingSMART bSDD IFC 4.3 (CC BY-ND 4.0), verbatim official text — viewer/tools/trl_batch_2026-11-17_ifcdef.js; rows 1000963-1001017 source=machine (Claude, Anthropic, 2026-11-17), English class sentences written for this app — viewer/tools/trl_batch_2026-11-17_ifccls.js; rows 1001018-1001024 source=buildingSMART bSDD IFC 4.3 (CC BY-ND 4.0) verbatim, type -> occurrence per its IFC page; ui_cls_ifcdef_of machine (Claude, 2026-11-17) — viewer/tools/trl_batch_2026-11-17_ifcdef_types.js; rows 1000963-1001013 (51 filled) source=machine (Claude, Anthropic, 2026-11-17), class sentences in 10 more locales — viewer/tools/trl_batch_2026-11-17_ifccls_fill.js; rows 1001025-1001027 source=machine (Claude, Anthropic, 2026-11-17), How To palette words — viewer/tools/trl_batch_2026-11-17_howto.js; rows 1001028-1001033 source=machine (Claude, Anthropic, 2026-11-17), Modeller guide section titles — viewer/tools/trl_batch_2026-11-17_modeller_guide_titles.js; rows 1001034-1001035 source=machine (Claude, Anthropic, 2026-11-17), Modeller guide section titles — viewer/tools/trl_batch_2026-11-17_modeller_guide_titles.js; rows 1001036-1001045 source=machine (Claude, Anthropic, 2026-11-17), ten older uncatalogued Modeller strings — viewer/tools/trl_batch_2026-11-17_modeller_uncat10.js; rows 1001046-1001065 source=machine (Claude, Anthropic, 2026-11-17), Viewer pills added after S226 + Export BCF + What-if stale note — viewer/tools/trl_batch_2026-11-17_viewer_uncat.js; rows 1000863-1000866 (4 filled) source=machine (Claude, Anthropic, 2026-11-17), Road standards rows filled — viewer/tools/trl_batch_2026-11-17_roadstd_fill.js; rows 1001066-1001085 source=machine (Claude, Anthropic, 2026-11-17), How To guide section headings (13 new, 7 reused from existing rows) — viewer/tools/trl_batch_2026-11-17_howto_headings.js; rows 1001086-1001086 source=machine (Claude, Anthropic, 2026-11-17), the help boxes' Did-you-mean label — viewer/tools/trl_batch_2026-11-17_dym.js; rows 1001087-1001090 source=machine (Claude, Anthropic, 2026-11-17), the help panels' #GlobalId / @ words — viewer/tools/trl_batch_2026-11-17_helpdoc.js; rows 1001091-1001099 source=machine (Claude, Anthropic, 2026-11-18), the Viewer Export pill + menu (Building .db / IFC / BCF) — viewer/tools/trl_batch_2026-11-18_export_menu.js; rows 1001100-1001106 source=machine (Claude, Anthropic, 2026-11-18), the Viewer Export menu Schedule + 5D cost rows — viewer/tools/trl_batch_2026-11-18_export_menu_b2.js; rows 1001107-1001110 source=machine (Claude, Anthropic, 2026-11-19), the Viewer Export menu IFC scope chips — viewer/tools/trl_batch_2026-11-19_export_menu_c.js; rows 1001111-1001114 source=machine (Claude, Anthropic, 2026-11-19), the Viewer Export menu IFC Frame control — viewer/tools/trl_batch_2026-11-19_export_menu_d.js; rows 1001115-1001115 source=machine (Claude, Anthropic, 2026-11-27), the Issue Log Send to HQ button — viewer/tools/trl_batch_2026-11-27_send_hq.js; rows 1001116-1001116 source=machine (Claude, Anthropic, 2026-11-27), the Issue Log Get from team button — viewer/tools/trl_batch_2026-11-27_get_team.js; rows 1001117-1001133 source=machine (Claude, Anthropic, 2026-11-29), the Go there button and its sentence — viewer/tools/trl_batch_2026-11-29_go_there.js; rows 1001134-1001146 source=machine (Claude, Anthropic, 2026-11-29), the Reply button and its sheet — viewer/tools/trl_batch_2026-11-29_clash_reply.js; rows 1001147-1001159 source=machine (Claude, Anthropic, 2026-11-29), share a clash to a person — viewer/tools/trl_batch_2026-11-29_clash_request.js — NOT from a published iDempiere language pack. trl="N" = not translated (English kept, counted apart). Base rows: viewer/i18n/ad_message_base.csv. Edit THIS file, then run: node viewer/tools/build_trl.js TERMS MOVED OUT: 153 rows (ids 1000867-1001023: ifccls_/ifcdef_ <IfcClass> keys) now live in BIM_Element_Trl_bl_BD.xml (viewer/tools/trl_move_terms_2026-11-18.js, TRL_TRILOGY_STANDARD.md S-2).-->
+<!--BIM OOTB Viewer — AD_Message_Trl bl_BD — format: org.compiere.install.Translation export (iDempiere). Rows 1000000-1000308 source=viewer/locales/bl_BD.js @4cd440ae (S225/S226 sessions, machine translation, extracted 2026-10-03, not retranslated); rows 1000309-1000492 and every row listed in viewer/tools/trl_batch_2026-10-03*.js source=machine (Claude, Anthropic, 2026-10-03); rows 1000493-1000655 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_tm.js; rows 1000656-1000671 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_info.js; rows 1000672-1000752 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_help.js; rows 1000753-1000862 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_modeller.js; rows 1000867-1000962 source=buildingSMART bSDD IFC 4.3 (CC BY-ND 4.0), verbatim official text — viewer/tools/trl_batch_2026-11-17_ifcdef.js; rows 1000963-1001017 source=machine (Claude, Anthropic, 2026-11-17), English class sentences written for this app — viewer/tools/trl_batch_2026-11-17_ifccls.js; rows 1001018-1001024 source=buildingSMART bSDD IFC 4.3 (CC BY-ND 4.0) verbatim, type -> occurrence per its IFC page; ui_cls_ifcdef_of machine (Claude, 2026-11-17) — viewer/tools/trl_batch_2026-11-17_ifcdef_types.js; rows 1000963-1001013 (51 filled) source=machine (Claude, Anthropic, 2026-11-17), class sentences in 10 more locales — viewer/tools/trl_batch_2026-11-17_ifccls_fill.js; rows 1001025-1001027 source=machine (Claude, Anthropic, 2026-11-17), How To palette words — viewer/tools/trl_batch_2026-11-17_howto.js; rows 1001028-1001033 source=machine (Claude, Anthropic, 2026-11-17), Modeller guide section titles — viewer/tools/trl_batch_2026-11-17_modeller_guide_titles.js; rows 1001034-1001035 source=machine (Claude, Anthropic, 2026-11-17), Modeller guide section titles — viewer/tools/trl_batch_2026-11-17_modeller_guide_titles.js; rows 1001036-1001045 source=machine (Claude, Anthropic, 2026-11-17), ten older uncatalogued Modeller strings — viewer/tools/trl_batch_2026-11-17_modeller_uncat10.js; rows 1001046-1001065 source=machine (Claude, Anthropic, 2026-11-17), Viewer pills added after S226 + Export BCF + What-if stale note — viewer/tools/trl_batch_2026-11-17_viewer_uncat.js; rows 1000863-1000866 (4 filled) source=machine (Claude, Anthropic, 2026-11-17), Road standards rows filled — viewer/tools/trl_batch_2026-11-17_roadstd_fill.js; rows 1001066-1001085 source=machine (Claude, Anthropic, 2026-11-17), How To guide section headings (13 new, 7 reused from existing rows) — viewer/tools/trl_batch_2026-11-17_howto_headings.js; rows 1001086-1001086 source=machine (Claude, Anthropic, 2026-11-17), the help boxes' Did-you-mean label — viewer/tools/trl_batch_2026-11-17_dym.js; rows 1001087-1001090 source=machine (Claude, Anthropic, 2026-11-17), the help panels' #GlobalId / @ words — viewer/tools/trl_batch_2026-11-17_helpdoc.js; rows 1001091-1001099 source=machine (Claude, Anthropic, 2026-11-18), the Viewer Export pill + menu (Building .db / IFC / BCF) — viewer/tools/trl_batch_2026-11-18_export_menu.js; rows 1001100-1001106 source=machine (Claude, Anthropic, 2026-11-18), the Viewer Export menu Schedule + 5D cost rows — viewer/tools/trl_batch_2026-11-18_export_menu_b2.js; rows 1001107-1001110 source=machine (Claude, Anthropic, 2026-11-19), the Viewer Export menu IFC scope chips — viewer/tools/trl_batch_2026-11-19_export_menu_c.js; rows 1001111-1001114 source=machine (Claude, Anthropic, 2026-11-19), the Viewer Export menu IFC Frame control — viewer/tools/trl_batch_2026-11-19_export_menu_d.js; rows 1001115-1001115 source=machine (Claude, Anthropic, 2026-11-27), the Issue Log Send to HQ button — viewer/tools/trl_batch_2026-11-27_send_hq.js; rows 1001116-1001116 source=machine (Claude, Anthropic, 2026-11-27), the Issue Log Get from team button — viewer/tools/trl_batch_2026-11-27_get_team.js; rows 1001117-1001133 source=machine (Claude, Anthropic, 2026-11-29), the Go there button and its sentence — viewer/tools/trl_batch_2026-11-29_go_there.js; rows 1001134-1001146 source=machine (Claude, Anthropic, 2026-11-29), the Reply button and its sheet — viewer/tools/trl_batch_2026-11-29_clash_reply.js; rows 1001147-1001159 source=machine (Claude, Anthropic, 2026-11-29), share a clash to a person — viewer/tools/trl_batch_2026-11-29_clash_request.js — NOT from a published iDempiere language pack. trl="N" = not translated (English kept, counted apart). Base rows: viewer/i18n/ad_message_base.csv. Edit THIS file, then run: node viewer/tools/build_trl.js TERMS MOVED OUT: 153 rows (ids 1000867-1001023: ifccls_/ifcdef_ <IfcClass> keys) now live in BIM_Element_Trl_bl_BD.xml (viewer/tools/trl_move_terms_2026-11-18.js, TRL_TRILOGY_STANDARD.md S-2). WO-50 (2026-11-29): rows of 14 keys removed (ui_clashreq_* and ui_reply_notfound: the "To a person" share was deleted) — viewer/tools/trl_remove_2026-11-29_clash_request.js.-->
 <!--<!DOCTYPE idempiereTrl PUBLIC "-//iDempiere//DTD iDempiere Translation 1.0//EN" "https://raw.githubusercontent.com/idempiere/idempiere/refs/heads/master/utils_dev/trl/idempiereTrl.dtd">-->
 <idempiereTrl language="bl_BD" table="AD_Message">
  <row id="1000000" trl="Y">
@@ -3967,10 +3967,6 @@ CPM tanar fole toiri tarikh-gulo pore — kokhono kono-ta bodlay na.</value>
   <value column="MsgText" original="Write a note, or add a photo or a voice note, first.">Age ekta note likhun, othoba ekta chhobi ba voice note jog korun.</value>
   <value column="MsgTip" original=""/>
  </row>
- <row id="1001142" trl="Y">
-  <value column="MsgText" original="This Request has not reached this device yet. Open the ERP and sync, then reply.">Ei onurodhti ekhono ei device-e pouchhayni. ERP khule sync korun, tarpor uttor din.</value>
-  <value column="MsgTip" original=""/>
- </row>
  <row id="1001143" trl="Y">
   <value column="MsgText" original="Saved to the Request on this device.">Ei device-e onurodhe save kora hoyeche.</value>
   <value column="MsgTip" original=""/>
@@ -3985,58 +3981,6 @@ CPM tanar fole toiri tarikh-gulo pore — kokhono kono-ta bodlay na.</value>
  </row>
  <row id="1001146" trl="Y">
   <value column="MsgText" original="Not saved: {why}">Save hoyni: {why}</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001147" trl="Y">
-  <value column="MsgText" original="To a person">Ekjonke</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001148" trl="Y">
-  <value column="MsgText" original="Share this clash to a person">Ei songgorsho ekjoner songe share korun</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001149" trl="Y">
-  <value column="MsgText" original="Their email or WhatsApp number">Tar email ba WhatsApp nombor</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001150" trl="Y">
-  <value column="MsgText" original="Share and open the thread">Share kore thread khulun</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001151" trl="Y">
-  <value column="MsgText" original="Share another way">Onnobhabe share korun</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001152" trl="Y">
-  <value column="MsgText" original="Type an email address, or a phone number with its country code (+ then the digits).">Ekti email thikana, othoba desher code shoho phone nombor likhun (+ tarpor ongko).</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001153" trl="Y">
-  <value column="MsgText" original="Sign in to the ERP on this device to open the Request thread. The link goes out without one.">Onurodher thread khulte ei device-e ERP-te sign in korun. Link thread chhara jabe.</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001154" trl="Y">
-  <value column="MsgText" original="Request thread opened for {to}.">{to}-er jonno onurodher thread khola hoyeche.</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001155" trl="Y">
-  <value column="MsgText" original="Added to the Request thread of {to}.">{to}-er onurodher thread-e jog kora hoyeche.</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001156" trl="Y">
-  <value column="MsgText" original="Send by email">Email-e pathan</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001157" trl="Y">
-  <value column="MsgText" original="Send by WhatsApp">WhatsApp-e pathan</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001158" trl="Y">
-  <value column="MsgText" original="Writing the Request…">Onurodh lekha hochhe…</value>
-  <value column="MsgTip" original=""/>
- </row>
- <row id="1001159" trl="Y">
-  <value column="MsgText" original="The Request could not be written: {why}. The link goes out without it.">Onurodh lekha jayni: {why}. Link onurodh chhara jabe.</value>
   <value column="MsgTip" original=""/>
  </row>
 </idempiereTrl>

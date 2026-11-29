@@ -499,11 +499,12 @@ function setupMeasure(A) {
     b.style.display = '';
   };
 
-  // WO-44 "Reply": beside Go there, shown only when the link that opened this view carried a Request (A._clashReq, read from `&req=` by viewer/main.js §HASH_PARSE). It only creates the button; the
+  // WO-44 "Reply": beside Go there, shown only when the switch is on (WO-49, viewer/config.js A.clashRequestOn) AND the landing of a clash link found or made the opener's Request thread on this device
+  // (WO-50, viewer/clash_open_request.js sets A._clashThread and calls this again). It only creates the button; the
   // sheet and everything behind it (viewer/clash_reply.js, the ledger) load with APP.lazy('reply') when it is pressed - nothing of it at boot.
   A._replyButton = function(show) {
     var b = document.getElementById('clash-reply-btn');
-    if (!show || !A._clashReq) { if (b) b.style.display = 'none'; return; }
+    if (!show || !A._clashThread || !(A.clashRequestOn && A.clashRequestOn())) { if (b) b.style.display = 'none'; return; }
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.id = 'clash-reply-btn';
       b.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:300;min-height:44px;padding:8px 16px;border:0;border-radius:22px;' +
@@ -664,8 +665,7 @@ function setupMeasure(A) {
   };
 
   // S246: Build deep-link URL for a clash pair
-  // reqUU (WO-40, optional): the r_request_uu of the Request thread opened for this share; the link gains `&req=<uu>` only when one is given (viewer/clash_request.js)
-  A._buildClashDeepLink = function(c, reqUU) {
+  A._buildClashDeepLink = function(c) {
     if (!c) return '';
     var p = A.camera.position;
     var t = A.controls.target;
@@ -680,7 +680,7 @@ function setupMeasure(A) {
       '&st=' + encodeURIComponent(storey || '') +
       '&cam=' + p.x.toFixed(2) + ',' + p.y.toFixed(2) + ',' + p.z.toFixed(2) +
       '&tgt=' + t.x.toFixed(2) + ',' + t.y.toFixed(2) + ',' + t.z.toFixed(2) +
-      '&tol=' + tolMm + (reqUU ? '&req=' + encodeURIComponent(reqUU) : '');
+      '&tol=' + tolMm;
     return location.origin + location.pathname + (dbParam ? '?db=' + encodeURIComponent(dbParam) : '') + hash;
   };
 

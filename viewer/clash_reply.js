@@ -1,28 +1,26 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
 //
-// # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/MOBILE_PERF.md WO-44 "Reply on the clash view". Witness: viewer/tests/witness_clash_reply.js (W-CLASH-REPLY).
+// # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/MOBILE_PERF.md WO-44 "Reply on the clash view", as changed by WO-50 (the thread is the OPENER's). Witness: viewer/tests/witness_clash_reply.js (W-CLASH-REPLY).
 // ISSUE: a worker who opened a shared clash link could look at the clash and be told where it is (Go there) but could answer only by starting a new snag share. Now the clash view has a Reply: a note, a
-//        photo or a voice note, written as an UPDATE on the Request thread the link names, INTO THE ERP LEDGER ON THIS DEVICE (A.requestLedger(), viewer/request_ledger.js).
+//        photo or a voice note, written as an UPDATE on the Request thread that the landing of the link found or made for the person signed in on this device (WO-50, viewer/clash_open_request.js
+//        A._clashThread), INTO THE ERP LEDGER ON THIS DEVICE (A.requestLedger(), viewer/request_ledger.js).
 // READ THE LOG after every run: §CLASH_REPLY request=<uu first 8> thread=<found> note_chars= photo=<bytes|none> voice=<bytes|none> update=1 team=<drop-sent|drop-failed:why|no-team|no-files>
 //        §CLASH_REPLY_REFUSED why=   §CLASH_REPLY_FILES store=<ok|refused:why> files=
 //
 // ONE PURE FUNCTION  buildReplyOps(ctx) -> { ok, why, msg?, thread, requestId, update_uu, text, lines, ops }   (no DOM, no ledger of its own; the ledger's op maker is handed in as ctx.makeOps)
-//   ctx = { reqUU, login, localRequest:{id}|null, note, files:[{name,type,bytes_len,sha256}], clash:{pair,storey}|null, updateUU, makeOps(requestId, changes, {update_uu}) -> {ok, ops} }
+//   ctx = { login, localRequest:{id, uu}|null, note, files:[{name,type,bytes_len,sha256}], clash:{pair,storey}|null, updateUU, makeOps(requestId, changes, {update_uu}) -> {ok, ops} }
 //   - no ERP login on this device            -> { ok:false, why:'no-login' }   nothing is built (the caller shows the ledger's own one-line message)
-//   - the Request is found here (r_request_uu = reqUU) -> ONE Update on it: the note is the Update's text (legacy R_Request.Result -> R_RequestUpdate, RequestEventHandler.java:186-192, written by the one
+//   - the thread (ctx.localRequest = A._clashThread) -> ONE Update on it: the note is the Update's text (legacy R_Request.Result -> R_RequestUpdate, RequestEventHandler.java:186-192, written by the one
 //     owner of Request history erp/request_changed.js through ctx.makeOps = RL.ops), STARTED by one line naming the clash `clash: <pair text> · <storey>` (WO-46: one thread serves several clashes; the pair text is
 //     the share text's `<discipline A> vs <discipline B>`, viewer/share.js quickShare; no clash in ctx -> no line), followed by one line per file: `photo: <name> (<bytes> B, sha256 <first 12>)` (voice: / file: by the file's type).
 //     File BYTES are never in an op (a photo in an op would sit on every paired device): they are kept on this device as the Request's attachment (erp/ad_attachment.js, the store the ERP window uses, title 'fs').
-//   - the Request is NOT found here          -> { ok:false, why:'thread-absent', msg: NOT_HERE }. NOT BUILT, on purpose (WO-44 stop condition 1): the order asked to create the Request here under the SAME
-//     UU so the office's row would merge with it, but nothing merges two creates of one Request: a CREATE's record identity is its op_uuid (common/comm/comm_envelope.js:118, team_sync.js:243 createRowOf),
-//     the comm layer keeps every placed CREATE (comm_store.js:173 createOf is a lookup, not a merge), and team_sync.js project() emits one kernel row per placed CREATE (:473, :490-492). Two devices
-//     creating "the same" Request would give TWO rows. So the reply waits until the office's row is on this device.
-//   - nothing to send (no note, no file) / no Request in the link -> { ok:false, why:'empty' | 'no-request' }
+//   - no thread on this device (the landing made none: switch off, no login)  -> { ok:false, why:'no-request' }   (WO-50: the link no longer names a Request; the thread is always THIS device's own)
+//   - nothing to send (no note, no file) -> { ok:false, why:'empty' }
 //
 // THE SHEET (browser only): A.openClashReply() — ONE panel of the sheet manager (A.createPanel; on a phone a bottom sheet): a note field, Photo (the Site Camera's own capture, A.takeSitePhoto in
 //   viewer/sitecam.js), Voice (MediaRecorder; hidden where the browser has none), Send. Loaded on demand (APP.lazy('reply')); nothing at boot.
-// THE SEND:  A.requestLedger().guard() first (no ERP login -> nothing written, the ledger's own line shown) -> find the thread by r_request_uu -> buildReplyOps -> RL.commit -> the files kept as the
+// THE SEND:  A.requestLedger().guard() first (no ERP login -> nothing written, the ledger's own line shown) -> the thread A._clashThread (re-read by its id) -> buildReplyOps -> RL.commit -> the files kept as the
 //   Request's attachment -> when the device is in a team, the files go out as ONE sealed team drop through the Send-to-HQ outbox (viewer/issues.js, label `request:<reqUU>`); not in a team -> not sent.
 // WHAT IT SAYS AFTER SEND: only what is true. The Update is in THIS device's ledger. Whether the office receives that ledger row is the ERP team sync's job and, today, a row committed from the viewer
 //   is never handed to it (erp/team_sync.js:354 onCommit is fed only by the ERP page's own commits; viewer/request_ledger.js:36 hooks:{}). So the sheet does NOT say "it reaches the office".
@@ -38,14 +36,11 @@
     ui_reply_stop: 'Stop',
     ui_reply_send: 'Send',
     ui_reply_nothing: 'Write a note, or add a photo or a voice note, first.',
-    ui_reply_notfound: 'This Request has not reached this device yet. Open the ERP and sync, then reply.',
     ui_reply_saved: 'Saved to the Request on this device.',
     ui_reply_files_sent: 'The photo and voice files were sent to the team.',
     ui_reply_files_queued: 'The photo and voice files go to the team when this phone can reach it.',
     ui_reply_err: 'Not saved: {why}'
   };
-  var NOT_HERE = DEFAULT_MSG.ui_reply_notfound;
-  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   function _s(v) { return v == null ? '' : String(v).trim(); }
   function _hex(buf) { var d = new Uint8Array(buf), s = ''; for (var i = 0; i < d.length; i++) s += (d[i] < 16 ? '0' : '') + d[i].toString(16); return s; }
@@ -67,18 +62,16 @@
   function buildReplyOps(ctx) {
     ctx = ctx || {};
     if (!ctx.login) return { ok: false, why: 'no-login', ops: [] };
-    var reqUU = _s(ctx.reqUU);
-    if (!UUID.test(reqUU)) return { ok: false, why: 'no-request', ops: [] };
+    if (!ctx.localRequest || ctx.localRequest.id == null) return { ok: false, why: 'no-request', ops: [] };
     var note = _s(ctx.note), files = Array.isArray(ctx.files) ? ctx.files : [], lines = files.map(fileLine);
     if (!note && !lines.length) return { ok: false, why: 'empty', ops: [] };
-    if (!ctx.localRequest || ctx.localRequest.id == null) return { ok: false, why: 'thread-absent', msg: NOT_HERE, ops: [] };
     var text = [clashLine(ctx.clash), note].concat(lines).filter(Boolean).join('\n');
     var mk = ctx.makeOps(ctx.localRequest.id, { result: text }, { update_uu: ctx.updateUU });
     if (!mk || !mk.ok) return { ok: false, why: 'ops: ' + ((mk && mk.error) || 'no result'), ops: [] };
     return { ok: true, thread: 'found', requestId: ctx.localRequest.id, update_uu: ctx.updateUU, text: text, lines: lines, ops: mk.ops };
   }
 
-  var API = { buildReplyOps: buildReplyOps, clashLine: clashLine, fileMeta: fileMeta, fileLine: fileLine, kindOf: kindOf, NOT_HERE: NOT_HERE, DEFAULT_MSG: DEFAULT_MSG };
+  var API = { buildReplyOps: buildReplyOps, clashLine: clashLine, fileMeta: fileMeta, fileLine: fileLine, kindOf: kindOf, DEFAULT_MSG: DEFAULT_MSG };
 
   // ───────────────────────────────── the viewer side (a browser only; the pure part above never reads the page) ───────────────────────
   function setupClashReply(A) {
@@ -159,16 +152,16 @@
       _sending = true;
       try {
         var note = (_el('clash-reply-note') || {}).value; if (note == null) note = S.note; S.note = note;
-        var reqUU = A._clashReq, files = S.files.slice();
+        var files = S.files.slice(), T = A._clashThread || null;
         await A.lazy('missionproc');   // the ledger chain (erp/ledger_core.js, request_changed.js, ...) and A.requestLedger
         var RL = await A.requestLedger(), g = await RL.guard();
         if (!g.ok) { console.log('§CLASH_REPLY_REFUSED why=' + g.why); _say(g.why); return { ok: false, why: 'guard', msg: g.why }; }
-        var th = reqUU ? (RL.rows('SELECT r_request_id AS id, r_request_uu AS uu, ad_client_id, ad_org_id FROM r_request WHERE r_request_uu = ?', [reqUU])[0] || null) : null;
+        var th = T ? (RL.rows('SELECT r_request_id AS id, r_request_uu AS uu, ad_client_id, ad_org_id FROM r_request WHERE r_request_id = ?', [T.id])[0] || null) : null, reqUU = th ? th.uu : null;
         if (th) { var g2 = await RL.guard({ ad_org_id: th.ad_org_id, ad_client_id: th.ad_client_id }); if (!g2.ok) { console.log('§CLASH_REPLY_REFUSED why=' + g2.why); _say(g2.why); return { ok: false, why: 'guard', msg: g2.why }; } }
         var cc = (A._currentClashes || [])[A._currentClashViewIdx || 0], cst = cc && A.db ? A.dbQuery('SELECT storey FROM elements_meta WHERE guid = ?', [cc[0]]) : [];   // the clash on view: its pair and storey, as the share text reads them (viewer/share.js quickShare)
-        var plan = buildReplyOps({ reqUU: reqUU, login: g.who, localRequest: th, note: note, clash: cc ? { pair: (cc[4] || '?') + ' vs ' + (cc[5] || '?'), storey: cst.length ? cst[0][0] : '' } : null, files: files.map(function (f) { return f.meta; }), updateUU: _uuid(), makeOps: RL.ops });
+        var plan = buildReplyOps({ login: g.who, localRequest: th, note: note, clash: cc ? { pair: (cc[4] || '?') + ' vs ' + (cc[5] || '?'), storey: cst.length ? cst[0][0] : '' } : null, files: files.map(function (f) { return f.meta; }), updateUU: _uuid(), makeOps: RL.ops });
         if (!plan.ok) {
-          var say = plan.why === 'empty' ? _msg('ui_reply_nothing') : plan.why === 'thread-absent' ? _msg('ui_reply_notfound') : fill(_msg('ui_reply_err'), { why: plan.why });
+          var say = plan.why === 'empty' ? _msg('ui_reply_nothing') : fill(_msg('ui_reply_err'), { why: plan.why });
           console.log('§CLASH_REPLY_REFUSED why=' + plan.why + ' request=' + (reqUU ? reqUU.slice(0, 8) : 'none')); _say(say); return { ok: false, why: plan.why, msg: say };
         }
         var cr = await RL.commit(plan.ops);
