@@ -3,6 +3,7 @@
 // report_reader.js - a PDF report becomes a CHECKED sheet: cells at the source's own addresses, numbers typed as printed,
 //   a "does it add up" verdict found by arithmetic, and for every cell the box on the page it came from.
 // Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §7 (slice S10) - Witness: W-SHEET-READER (pdf/tests/witness_sheet_reader.js).
+// §36.5 R-D: a PROD check ("D = B x C") is recorded where quantity x price was PROVED on a block whose total held (provedProducts below); the factor columns' codes become numbers there (witness R12).
 // Pure and host-neutral: read(pages) takes the text runs of each page in page points, y down ({ s, x0, x1, base, h, top, bot },
 //   as pdf_open.js hands them); it never touches pdf.js or a file format. Nothing is guessed: a rule that finds nothing says INCONCLUSIVE.
 // read(pages) -> { ok, verdict:'ADDS_UP'|'DOES_NOT_ADD_UP'|'INCONCLUSIVE', reason, sheet:{A1:{v,t,text,f?}}, map:{A1:{page,box}}, checks, stats }
@@ -185,6 +186,7 @@
     });
     st.cells = Object.keys(sheet).length; st.numCols = numCol.filter(Boolean).length;
     var checks = addsUp(sheet, numCol, row, dpMax);
+    var P = provedProducts(sheet, bands, checks, style); Array.prototype.push.apply(checks, P.checks); st.prodTables = P.tables; st.prodCells = P.promoted; st.prodAmbiguous = P.ambiguous; st.prodCols = P.cols.join('');   // SHEET_FRONT_DOOR §36.5 R-D: the product PROVES the quantity and price columns
     var sums = checks.filter(function (c) { return c.kind === 'SUM'; }), bad = checks.filter(function (c) { return !c.ok; });
     sums.forEach(function (c) { if (c.ok) sheet[c.cell].f = 'SUM(' + c.range + ')'; });
     var verdict = !sums.length ? 'INCONCLUSIVE' : bad.length ? 'DOES_NOT_ADD_UP' : 'ADDS_UP';
@@ -241,11 +243,60 @@
     return [{ kind: 'ROW', target: best.target, formula: best.formula, terms: best.terms, body: block.slice(), rows: best.holds, of: block.length, ok: true }].concat(best.bad.map(function (v) { return { kind: 'ROWCELL', cell: best.target + v.row, formula: best.formula, printed: v.printed, computed: v.computed, ok: false }; }));
   }
 
+  // 7. quantity x price PROVES the quantity and price columns (SHEET_FRONT_DOOR §36.5 R-D). Arithmetic, not alignment: in the rows of a block whose total HELD (a SUM that added up), two columns of
+  //    figures whose product is the summed column on EVERY row where all three are printed (to the amount's decimals, half up), on >= 2 rows with an amount, and neither factor 1 on every row, are
+  //    quantity and price - a column of bare digits the reader had typed as codes, or one the alignment test could not call a number column (a column of single digits has equal edges), becomes numbers.
+  //    A product that fails on one row proves nothing (no repair); two pairs that both hold prove nothing (nothing guessed); a block with no proved total is never looked at.
+  function decOf(s) { var m = /^(-)?(\d+)(?:\.(\d+))?$/.exec(s), f = m[3] || ''; return { n: BigInt(m[2] + f) * (m[1] ? BigInt(-1) : BigInt(1)), s: f.length }; }
+  function decRound(x, s) {   // x rounded to s decimals, half away from zero (the printed amount's rule), as a BigInt count of 10^-s
+    if (x.s <= s) return x.n * BigInt(10) ** BigInt(s - x.s);
+    var d = BigInt(10) ** BigInt(x.s - s), neg = x.n < BigInt(0), a = neg ? -x.n : x.n, q = a / d, r = a % d; /*MUT-HALFUP*/ if (r * BigInt(2) >= d) q += BigInt(1); return neg ? -q : q;
+  }
+  function decMulRound(a, b, s) { return decRound({ n: a.n * b.n, s: a.s + b.s }, s); }
+  function provedProducts(sheet, bands, checks, style) {
+    var MINROWS = /*MUT-MINROWS*/ 2, out = { checks: [], promoted: 0, cols: [], ambiguous: 0, tables: 0 }, seen = {}, isNum = function (a) { return sheet[a] && sheet[a].t === 'n'; };
+    var fig = function (a) { var k = sheet[a]; if (!k) return undefined; var n = parseNum(k.text, style); return n && !n.dash ? n : null; };   // undefined = nothing printed, null = printed text that is no figure
+    checks.forEach(function (c) {
+      if (c.kind !== 'SUM' || !c.ok /*MUT-PROVED*/ || !c.range || seen[c.range]) return; seen[c.range] = 1;
+      var m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(c.range); if (!m || m[1] !== m[3]) return;
+      var amt = m[1], from = Number(m[2]), to = Number(m[4]), rows = []; for (var r = from; r <= to; r++) if (isNum(amt + r) && fig(amt + r)) rows.push(r);   // a dash is a printed zero, not an amount to multiply to
+      if (rows.length < MINROWS) return;
+      var dp = 0; rows.forEach(function (r) { var n = fig(amt + r); if (n && n.dp > dp) dp = n.dp; });
+      var cand = [];   // the columns that print a figure on at least two rows and nothing else but blanks on the amount rows
+      bands.forEach(function (b, ci) {
+        var L = colName(ci), n = 0, bad = false; if (L === amt) return;
+        rows.forEach(function (r) { var f = fig(L + r); if (f === null) bad = true; else if (f) n++; });
+        if (!bad && n >= MINROWS) cand.push(L);
+      });
+      var holds = [];
+      for (var i = 0; i < cand.length; i++) for (var j = i + 1; j < cand.length; j++) {
+        var both = rows.filter(function (r) { return fig(cand[i] + r) && fig(cand[j] + r); }), ok = both.length >= MINROWS, nz = 0, oneX = true, oneY = true;
+        both.forEach(function (r) {
+          if (!ok) return; var a = dec0(fig(amt + r)), x = fig(cand[i] + r), y = fig(cand[j] + r);
+          if (/*MUT-PRODROW*/ decMulRound(dec0(x), dec0(y), dp) !== decRound(a, dp)) ok = false;
+          if (a.n !== BigInt(0)) nz++; if (!isOne(x)) oneX = false; if (!isOne(y)) oneY = false;
+        });
+        if (ok && nz >= MINROWS && !/*MUT-ONES*/ (oneX || oneY)) holds.push({ x: cand[i], y: cand[j], body: both });
+      }
+      if (/*MUT-PRODAMB*/ holds.length > 1) { out.ambiguous++; return; }
+      if (!holds.length) return;
+      var h = holds[0]; out.tables++;
+      [h.x, h.y].forEach(function (L) {
+        if (out.cols.indexOf(L) < 0) out.cols.push(L);
+        rows.forEach(function (r) { var a = L + r, n = fig(a); if (/*MUT-PROMOTE*/ n && !isNum(a)) { sheet[a] = { v: n.v, t: 'n', text: sheet[a].text }; out.promoted++; } });
+      });
+      out.checks.push({ kind: 'PROD', target: amt, factors: [h.x, h.y], formula: amt + ' = ' + h.x + ' x ' + h.y, dp: dp, body: h.body.slice(), rows: h.body.length, of: rows.length, ok: true });
+    });
+    return out;
+  }
+  function dec0(n) { return decOf(n.d); }
+  function isOne(n) { var x = dec0(n); return x.n === BigInt(10) ** BigInt(x.s); }
+
   function read(pages, opts) {
     opts = opts || {}; var t0 = Date.now(), pn = opts.page || 1, items = (pages && pages[pn - 1]) || [];
     var R = readPage(items, pn); if (!R.style) R.style = 'undecided'; R.stats.ms = Date.now() - t0; R.stats.page = pn;
     log('§SHEET_READER verdict=' + R.verdict + ' ok=' + R.ok + ' page=' + pn + ' items=' + R.stats.items + ' lines=' + R.stats.lines + ' cols=' + R.stats.cols + ' cells=' + R.stats.cells +
-      ' blankRows=' + R.stats.blankRows + ' edgeSplits=' + (R.stats.edgeSplits || 0) + ' bandsMerged=' + (R.stats.bandsMerged || 0) + ' boxesTrimmed=' + (R.stats.boxesTrimmed || 0) + ' collisions=' + R.stats.collisions + ' style=' + R.style + ' checks=' + R.checks.length + ' ms=' + R.stats.ms + ' reason="' + R.reason + '"');
+      ' blankRows=' + R.stats.blankRows + ' edgeSplits=' + (R.stats.edgeSplits || 0) + ' bandsMerged=' + (R.stats.bandsMerged || 0) + ' boxesTrimmed=' + (R.stats.boxesTrimmed || 0) + ' collisions=' + R.stats.collisions + ' prodTables=' + (R.stats.prodTables || 0) + ' prodCells=' + (R.stats.prodCells || 0) + ' prodAmbiguous=' + (R.stats.prodAmbiguous || 0) + ' style=' + R.style + ' checks=' + R.checks.length + ' ms=' + R.stats.ms + ' reason="' + R.reason + '"');
     return R;
   }
   function split(a) { var m = /^([A-Z]+)(\d+)$/.exec(a), c = 0; for (var i = 0; i < m[1].length; i++) c = c * 26 + (m[1].charCodeAt(i) - 64); return [c - 1, Number(m[2]) - 1]; }
@@ -264,5 +315,5 @@
     return wb;
   }
   function toSnapshot(R) { var s = {}; Object.keys(R.sheet).forEach(function (a) { s[a] = { v: R.sheet[a].v, f: R.sheet[a].f || null }; }); return { Report: s }; }
-  return { read: read, toWorkbook: toWorkbook, toSnapshot: toSnapshot, parseNum: parseNum, colName: colName };
+  return { read: read, toWorkbook: toWorkbook, toSnapshot: toSnapshot, parseNum: parseNum, colName: colName, decMulRound: decMulRound };   // decMulRound(a, b, s): {n:BigInt, s} x {n, s} rounded half away from zero to s decimals -> BigInt count of 10^-s (the ONE owner of the product's rounding: the reader proves with it, the writer follows with it)
 });
