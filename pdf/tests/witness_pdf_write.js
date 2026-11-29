@@ -18,6 +18,8 @@
 //   W13 CORPUS SWEEP   EVERY number cell of every corpus PDF, one edit each: round-trips in both readers or is refused by name  -> only the hand-picked cells work
 //   W16 TOTALS FOLLOW  a figure is changed and the totals that HELD follow in one write (D10 -> D28, F10, F28); a broken total is never repaired; a total that does not fit refuses the whole edit; cents are exact; a loop is refused (SHEET_FRONT_DOOR §30)
 //   W18 NUMBER STYLE  (SHEET_FRONT_DOOR §36 R-A2) a comma-style document (1.234,56) is typed over and its totals follow IN THAT STYLE (poppler reads the same); a figure typed in the other style is refused by name (0,20 in a dot document was written as 20) -> a comma document is unreadable / a silent wrong figure
+//   W19 CENTRED COLUMN (SHEET_FRONT_DOOR §38 A1) an edited cell of a CENTRED column is written on its old centre (poppler's own box) and the next read still finds the column numeric; a right-aligned column stays right-aligned -> a centred column rewritten right and no longer read as numbers
+//   W20 DECIMALS      (SHEET_FRONT_DOOR §38 A2) 2.5 typed in a whole-number column is written 2.5 (never 3); a followed total that needs more decimals than its column prints is refused needs-more-decimals, bytes unchanged; 1.234 over 2 decimals is still refused -> a figure rounded silently
 //   W15 XREF STREAMS  PDF 1.5+ files (xref stream, object streams, Predictor, hybrid, /Prev) made HERE by an own converter: read like the original, written with ONE xref stream, object streams byte-identical -> a writer for classic files only (SHEET_FRONT_DOOR §22)
 // Independent readers: poppler pdftotext / pdfinfo / pdftoppm, node zlib, and this file's own xref and stream reading (never the engine's).
 // Command: node pdf/tests/witness_pdf_write.js     (PDFWR_MUTANTS=1 adds the mutant sweep: each mutant must turn its named case FAIL; a crash is not a kill)
@@ -638,6 +640,55 @@ function variant(bytes, change) {
     check('W18', 'formatlike-unit', 'formatLike(column, typed, style): comma 0,20 -> "0,20"; comma 1234,5 -> "1.234,50"; (no style = dot, as before) 0.2 -> "0.20"; dot 1234.5 -> "1,234.50"', J(fl) === J(['0,20', '1.234,50', '0.20', '1,234.50']), fl);
   });
 
+
+  // W19 CENTRED COLUMN (SHEET_FRONT_DOOR §38 A1): `20 Stk` -> `3 Stk` in a centred column of equal-width cells was written on the old RIGHT edge (alignOf broke the tie right), ~2 pt off the centre, and the
+  //   column stopped reading as numbers. Fixtures made here (table_fixture.js `centre`), the position read by poppler's own boxes (pdftotext -bbox), never the engine's.
+  await guard('W19', async function () {
+    var read = async function (b) { var d = await PO.open(pdfjs, b); return { d: d, R: RR.read(d.items, { page: 1 }) }; }, hdr = ['PCS', 'Price'];
+    var word = function (bytes, t, near) { var ws = pwords(bytes, 1).filter(function (w) { return w.w === t && Math.abs((w.y0 + w.y1) / 2 - near) < 3; }); return ws[0] || null; };
+    var centreOf = function (w) { return (w.x0 + w.x1) / 2; };
+    var cases = [['one-row', [['Bolts', '20', '1.50']], [null, '1.50']], ['three-rows-of-one-width', [['Bolts', '20', '1.50'], ['Nuts', '10', '2.50'], ['Pins', '35', '1.00']], [null, '5.00']]];
+    for (var c of cases) {
+      var fx = TF.ledger({ exact: true, rows: c[1], totals: c[2], header: hdr, centre: [0] }), W0 = await read(fx), cb = W0.R.map.B3.box, old = HAVE_POPPLER ? word(fx, '20', (cb[1] + cb[3]) / 2) : null, al = PW.alignOf(W0.R, 'B3');
+      var E = PW.figureEdits(W0.R, 'B3', '3'), Wr = E.ok ? await PW.rewriteText(fx, E.edits, { substitute: true }) : { ok: false, refused: [E] }, Rr = Wr.ok ? (await read(Wr.bytes)).R : null, nw = Wr.ok && HAVE_POPPLER ? word(Wr.bytes, '3', (cb[1] + cb[3]) / 2) : null;
+      say('  §PDFWR-NOTE W19 ' + c[0] + ': alignOf=' + J(al) + ' edit=' + (E.ok ? E.edits[0].align : E.reason) + ' oldCentre=' + (old ? centreOf(old).toFixed(2) : '?') + ' newCentre=' + (nw ? centreOf(nw).toFixed(2) : '?') + ' reread=' + (Rr && Rr.sheet.B3 ? Rr.sheet.B3.t + ':' + Rr.sheet.B3.text : '?'));
+      check('W19', 'centred-' + c[0], 'a centred column (the header and the figures share a centre, ' + c[0] + '): alignOf says center, decided, from the band; B3 20 -> 3 is written centred, poppler\'s box of "3" has the centre of the old "20" (within 0.6 pt), and the next read still finds B3 a NUMBER (t=n, "3")',
+        al.align === 'center' && al.decided === true && al.basis === 'band' && E.ok && E.edits[0].align === 'center' && Wr.ok && !!Rr && Rr.sheet.B3 && Rr.sheet.B3.t === 'n' && Rr.sheet.B3.text === '3' && (!HAVE_POPPLER || (!!old && !!nw && near(centreOf(nw), centreOf(old), 0.6))), { al: al, edit: E.ok ? E.edits[0].align : E.reason, old: old, nw: nw, b3: Rr && Rr.sheet.B3 });
+    }
+    // a right-aligned column of equal-width cells (its header is wider and ends on the same edge): stays right-aligned, the right edge kept
+    var rf = TF.ledger({ exact: true, rows: [['Bolts', '20', '1.50'], ['Nuts', '10', '2.50'], ['Pins', '35', '1.00']], totals: [null, '5.00'], header: ['PCS', 'Price'] }), R0 = await read(rf), rb = R0.R.map.B3.box, rold = HAVE_POPPLER ? word(rf, '20', (rb[1] + rb[3]) / 2) : null, ra = PW.alignOf(R0.R, 'B3');
+    var Er = PW.figureEdits(R0.R, 'B3', '3'), Wr2 = Er.ok ? await PW.rewriteText(rf, Er.edits, { substitute: true }) : { ok: false, refused: [Er] }, Rr2 = Wr2.ok ? (await read(Wr2.bytes)).R : null, rnew = Wr2.ok && HAVE_POPPLER ? word(Wr2.bytes, '3', (rb[1] + rb[3]) / 2) : null;
+    check('W19', 'right-stays-right', 'a right-aligned column of equal-width figures under a wider header (PCS over two-digit figures): alignOf says right (nothing says centre), B3 20 -> 3 is written on the old right edge (poppler: xMax within 0.6 pt), the next read still finds B3 a number',
+      ra.align === 'right' && Er.ok && Er.edits[0].align === 'right' && Wr2.ok && !!Rr2 && Rr2.sheet.B3.t === 'n' && Rr2.sheet.B3.text === '3' && (!HAVE_POPPLER || (!!rold && !!rnew && near(rnew.x1, rold.x1, 0.6))), { ra: ra, rold: rold, rnew: rnew, b3: Rr2 && Rr2.sheet.B3 });
+    // the rule on boxes alone (no file): a band's cells settle a column whose number cells are one width; cells of different widths settle it themselves; nothing to go on = today's rule, said so
+    var fake = function (nums, others) { var r = { sheet: {}, map: {} }, n = 0, add = function (b, t) { var a = 'A' + (++n); r.sheet[a] = { t: t }; r.map[a] = { box: [b[0], 0, b[1], 10] }; }; nums.forEach(function (b) { add(b, 'n'); }); (others || []).forEach(function (b) { add(b, 's'); }); return r; };
+    var u1 = PW.alignOf(fake([[10, 30], [10, 30]], [[5, 35]]), 'A1'), u2 = PW.alignOf(fake([[10, 30], [10, 30]], [[0, 30]]), 'A1'), u3 = PW.alignOf(fake([[10, 30], [10, 30]], []), 'A1'), u4 = PW.alignOf(fake([[10, 30], [5, 35], [15, 25]], []), 'A1'), u5 = PW.alignOf(fake([[10, 30]], [[0, 30], [5, 30], [15, 30]]), 'A1');
+    check('W19', 'align-of-evidence', 'alignOf on boxes: equal-width figures + a header on their centre = center (band); the same + a header on their right edge = right, decided:false basis tie; no other cell = right, tie (today\'s rule); figures of different widths on a centre = center from the cells; one figure under three cells ending on its right edge = right, tie',
+      u1.align === 'center' && u1.decided && u1.basis === 'band' && u2.align === 'right' && !u2.decided && u2.basis === 'tie' && u3.align === 'right' && !u3.decided && u3.basis === 'tie' && u4.align === 'center' && u4.decided && u4.basis === 'cells' && u5.align === 'right' && !u5.decided, { u1: u1, u2: u2, u3: u3, u4: u4, u5: u5 });
+    check('W19', 'tie-said-in-the-log', 'a tie is stated, not silent: figureEdits logs §PDF_WRITE-ALIGN with basis=tie for the right-aligned equal-width column and basis=band for the centred one', CAP.some(function (l) { return /^§PDF_WRITE-ALIGN cell=B3 align=right decided=false basis=tie/.test(l); }) && CAP.some(function (l) { return /^§PDF_WRITE-ALIGN cell=B3 align=center decided=true basis=band/.test(l); }), CAP.filter(function (l) { return /PDF_WRITE-ALIGN/.test(l); }).slice(-4));
+  });
+
+  // W20 DECIMALS (SHEET_FRONT_DOOR §38 A2): a typed 2.5 in a column that prints whole numbers is written 2.5 (a spreadsheet shows what was typed); a total that FOLLOWS and would need more decimals than its column prints is
+  //   refused by name, never rounded; a column that prints decimals still refuses a figure with more (1.234 over 2).
+  await guard('W20', async function () {
+    var read = async function (b) { var d = await PO.open(pdfjs, b); return { d: d, R: RR.read(d.items, { page: 1 }) }; };
+    var fx = TF.ledger({ exact: true, rows: [['Bolts', '20', '1.50'], ['Nuts', '10', '2.50'], ['Pins', '35', '1.00']], totals: [null, '5.00'], header: ['PCS', 'Price'], centre: [0] }), W0 = await read(fx);
+    var E = PW.figureEdits(W0.R, 'B3', '2.5'), Wr = E.ok ? await PW.rewriteText(fx, E.edits, { substitute: true }) : { ok: false, refused: [E] }, Rr = Wr.ok ? (await read(Wr.bytes)).R : null, pt = Wr.ok ? ptext(Wr.bytes).text : '';
+    check('W20', 'typed-decimals-written', 'a whole-number quantity column (20, 10, 35): typed 2.5 over B3 is written "2.5" (not 3, not refused), nothing else follows; the next read gives B3 = 2.5 as a number; poppler reads "2.5" and no "20" on that line',
+      E.ok && E.edits.length === 1 && E.edits[0].newText === '2.5' && Wr.ok && !!Rr && Rr.sheet.B3.t === 'n' && Rr.sheet.B3.v === 2.5 && Rr.sheet.B3.text === '2.5' && (!HAVE_POPPLER || /\b2\.5\b/.test(pt) && !/\b20\b/.test(pt)), { ok: E.ok, edits: E.edits && E.edits.map(function (e) { return e.newText; }), reason: E.reason, b3: Rr && Rr.sheet.B3, pt: pt.slice(0, 160) });
+    var E2 = PW.figureEdits(W0.R, 'B3', '2.50'), E3 = PW.figureEdits(W0.R, 'B3', '2.0'), E4 = PW.figureEdits(W0.R, 'B3', '0.25');
+    check('W20', 'typed-as-typed', 'what is written is what was typed, trailing zeros dropped: 2.50 -> "2.5", 2.0 -> "2", 0.25 -> "0.25" (two decimals in a column that prints none)', E2.ok && E2.edits[0].newText === '2.5' && E3.ok && E3.edits[0].newText === '2' && E4.ok && E4.edits[0].newText === '0.25', [E2, E3, E4].map(function (e) { return e.ok ? e.edits[0].newText : e.reason; }));
+    var P = PW.figureEdits(W0.R, 'C3', '1.234'), P2 = PW.figureEdits(W0.R, 'C3', '1.2');
+    check('W20', 'decimals-column-still-refuses', 'a column that prints 2 decimals still refuses a figure with 3: C3 typed 1.234 is too-many-decimals, nothing handed out (never rounded); 1.2 is written "1.20"', P.ok === false && P.reason === 'too-many-decimals' && P.edits.length === 0 && P2.ok && P2.edits[0].newText === '1.20', { p: P.reason, p2: P2.ok && P2.edits[0].newText });
+    var tf = TF.ledger({ exact: true, rows: [['Bolts', '20', '1.50'], ['Nuts', '11', '2.50'], ['Pins', '37', '1.00']], totals: ['68', '5.00'], header: ['PCS', 'Price'] }), T0 = await read(tf);
+    var Ef = PW.figureEdits(T0.R, 'B3', '2.5'), Wf = await PW.rewriteText(tf, Ef.edits || [], { substitute: true }), Ek = PW.figureEdits(T0.R, 'B3', '3');
+    check('W20', 'followed-total-refused', 'the quantities add up to a printed total 68 (whole numbers): typed 2.5 over B3 would make B7 50.5, which its column cannot print - refused by name needs-more-decimals ("B7 would be 50.5; its column prints no decimals"), no edit handed out, the bytes unchanged; typed 3 (whole) still follows to 51',
+      T0.R.verdict === 'ADDS_UP' && Ef.ok === false && Ef.reason === 'needs-more-decimals' && /B7 would be 50\.5; its column prints no decimals/.test(Ef.message) && Ef.edits.length === 0 && !Wf.ok && same(Wf.bytes, tf) && Ek.ok && Ek.edits.length === 2 && Ek.edits[1].cell === 'B7' && Ek.edits[1].newText === '51', { ef: Ef.reason, msg: Ef.message, ek: Ek.ok && Ek.edits.map(function (e) { return e.cell + ' ' + e.newText; }) });
+    var fc = [PW.formatCanon(['1.00', '2.50'], '12.375', 'dot'), PW.formatCanon(['1,00', '2,50'], '12.375', 'comma'), PW.formatCanon(['1.0'], '1.25', 'dot'), PW.formatCanon(['1.00'], '12.50', 'dot')];
+    check('W20', 'canon-message', 'formatCanon refuses a computed figure the column cannot print, by name and in the column\'s words: 12.375 over 2 decimals "would be 12.375; its column prints 2 decimals" (comma document: 12,375), 1.25 over 1 decimal "1 decimal", and 12.50 over 2 decimals is fine (trailing zero)',
+      fc[0].reason === 'needs-more-decimals' && fc[0].message === 'would be 12.375; its column prints 2 decimals' && fc[1].reason === 'needs-more-decimals' && fc[1].message === 'would be 12,375; its column prints 2 decimals' && fc[2].message === 'would be 1.25; its column prints 1 decimal' && fc[3].ok && fc[3].text === '12.50', fc);
+  });
+
   if (process.env.PDFWR_MUTANTS === '1' && !MUTANT) {
     var src = fs.readFileSync(ENGINE, 'utf8').replace('require(\'./report_reader.js\')', 'require(' + J(path.join(PDFD, 'report_reader.js')) + ')'), killed = 0;
     var MUT = [
@@ -657,6 +708,11 @@ function variant(bytes, change) {
       { name: 'M20-float-arithmetic', kills: 'W16', from: '/*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text, R.style).d), memo[a]))', to: 'String(RR.parseNum(R.sheet[a].text, R.style).v + Number(decStr(memo[a])))' },
       { name: 'M22-writer-prints-dot-style-in-a-comma-document', kills: 'W18', from: 'gs = /*MUT-STYLEOUT*/ C ? \'.\' : \',\', ds = C ? \',\' : \'.\'', to: 'gs = \',\', ds = \'.\'' },
       { name: 'M23-typed-comma-read-in-a-dot-document', kills: 'W18', from: 'dot: /*MUT-DOTTYPED*/ /^(\\()?([-+])?(\\d+|\\d{1,3}(?:,\\d{3})+)?(?:\\.(\\d*))?(\\))?$/,', to: 'dot: /^(\\()?([-+])?(\\d[\\d,]*)?(?:\\.(\\d*))?(\\))?$/,' },
+      { name: 'M29-band-evidence-off', kills: 'W19', from: '/*MUT-BANDOFF*/ if (all.length > bx.length', to: 'if (false && all.length > bx.length' },
+      { name: 'M25-band-always-centre', kills: 'W19', from: 'b.c > b.r && b.c > b.l)', to: 'true)' },
+      { name: 'M26-typed-decimals-refused-in-whole-column', kills: 'W20', from: 'dp !== 0 /*MUT-DECWHOLE*/', to: 'true' },
+      { name: 'M27-followed-total-widened-not-refused', kills: 'W20', from: "if (kind === 'canon') return { ok: false, reason: 'needs-more-decimals'", to: "if (false) return { ok: false, reason: 'needs-more-decimals'" },
+      { name: 'M28-typed-decimals-rounded-silently', kills: 'W20', from: '      dp = sig;\n', to: '\n' },
       { name: 'M11-predictor-not-undone', kills: 'W15', from: 'pr >= 10 && pr <= 15 /*MUT-PRED*/', to: 'pr >= 10 && pr <= 15 && false' },
       { name: 'M12-type2-read-as-type1', kills: 'W15', from: 'var tp = w[0] ? fld[0] : 1; /*MUT-TYPE2*/', to: 'var tp = 1;' },
       { name: 'M13-object-stream-rewritten', kills: 'W15', from: '/*MUT-OBJSTM*/', to: 'if (self.os[n]) piece = concat([piece, bytesOf(\'\\n\')]);' },
@@ -680,7 +736,7 @@ function variant(bytes, change) {
     });
     say('§PDFWR-MUTANTS killed=' + killed + '/' + MUT.length); ALL.judged++; if (killed !== MUT.length) ALL.failed++;
   }
-  var NAMES = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13', 'W14', 'W15', 'W16', 'W17', 'W18'], none = NAMES.filter(function (c) { return !CASES[c] || !CASES[c].judged || CASES[c].inc; });
+  var NAMES = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13', 'W14', 'W15', 'W16', 'W17', 'W18', 'W19', 'W20'], none = NAMES.filter(function (c) { return !CASES[c] || !CASES[c].judged || CASES[c].inc; });
   fs.rmSync(TMP, { recursive: true, force: true });
   say('§PDFWR-VERDICT ' + (ALL.failed ? 'FAIL' : none.length ? 'INCONCLUSIVE' : 'PASS') + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (none.length ? ' notJudged=' + none.join(',') : '') + (MUTANT ? ' mutant=' + MUTANT : ''));
   process.exit(ALL.failed ? 1 : none.length ? 2 : 0);

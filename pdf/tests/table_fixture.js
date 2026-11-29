@@ -3,6 +3,7 @@
 // table_fixture.js - small PDF tables MADE BY THE WITNESSES (no binary in git): a title, header, rows of a label and right-aligned figures, a blank row, a total row.
 //   Used by witness_pdf_write.js (W16) and witness_edit_sheet.js (E3, SHEET_FRONT_DOOR §30). Written from ISO 32000-2 §7 and the Adobe Helvetica widths; never the engine.
 // ledger({ rows:[[label, fig, fig, ...]], totals:[t1, t2, ...], clip:[colIndex] }) -> Uint8Array
+//   centre: [colIndex] - the cells of these columns (header, rows, totals) are CENTRED on right(k) - 40 instead of ending on right(k) (SHEET_FRONT_DOOR §38 A1); a null header / total is not drawn
 //   figures are printed as given (strings), right edge of column k at 250 + 90*k pt; totals sit after one blank row; clip: the totals of these columns are drawn inside a
 //   clip rectangle exactly as wide as the printed total (so a wider total does not fit: the writer says does-not-fit)
 'use strict';
@@ -11,13 +12,14 @@ var WX = { ' ': 278, '$': 556, 'R': 722, 'M': 833, 'U': 722, 'S': 667, 'D': 722,
 function width(s, size, exact) { var w = 0; for (var i = 0; i < s.length; i++) w += (exact && WX[s[i]]) || W[s[i]] || 556; return w * size / 1000; }
 function esc(s) { return String(s).replace(/([()\\])/g, '\\$1'); }
 function ledger(o) {
-  var size = 10, pitch = 14, y0 = 760, rows = o.rows, ops = [], clip = o.clip || [], right = function (k) { return 250 + 90 * k; };
+  var size = 10, pitch = 14, y0 = 760, rows = o.rows, ops = [], clip = o.clip || [], right = function (k) { return 250 + 90 * k; }, ctr = o.centre || [];
+  var xOf = function (k, t) { return ctr.indexOf(k) >= 0 ? right(k) - 40 - width(t, size, o.exact) / 2 : right(k) - width(t, size, o.exact); };   // the left x of a figure of column k
   var put = function (text, x, y) { ops.push('BT /F1 ' + size + ' Tf 1 0 0 1 ' + x.toFixed(3) + ' ' + y + ' Tm (' + esc(text) + ') Tj ET'); };
-  put('Ledger', 60, y0); put('Item', 60, y0 - pitch); (o.header || rows[0].slice(1).map(function (_, k) { return 'Col' + (k + 1); })).forEach(function (h, k) { put(h, right(k) - width(h, size, o.exact), y0 - pitch); });
-  rows.forEach(function (r, i) { var y = y0 - pitch * (i + 2); put(r[0], 60, y); r.slice(1).forEach(function (t, k) { put(t, right(k) - width(t, size, o.exact), y); }); });
+  put('Ledger', 60, y0); put('Item', 60, y0 - pitch); (o.header || rows[0].slice(1).map(function (_, k) { return 'Col' + (k + 1); })).forEach(function (h, k) { if (h != null) put(h, xOf(k, h), y0 - pitch); });
+  rows.forEach(function (r, i) { var y = y0 - pitch * (i + 2); put(r[0], 60, y); r.slice(1).forEach(function (t, k) { put(t, xOf(k, t), y); }); });
   var yt = y0 - pitch * (rows.length + 2 + 1);
   put('Total', 60, yt); o.totals.forEach(function (t, k) {
-    var x = right(k) - width(t, size, o.exact);
+    if (t == null) return; var x = xOf(k, t);
     if (clip.indexOf(k) >= 0) ops.push('q ' + (x - 0.01).toFixed(3) + ' ' + (yt - 3) + ' ' + (width(t, size, o.exact) + 0.02).toFixed(3) + ' ' + (size + 4) + ' re W n'); put(t, x, yt); if (clip.indexOf(k) >= 0) ops.push('Q');
   });
   var content = ops.join('\n'), objs = { 1: '<< /Type /Catalog /Pages 2 0 R >>', 2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', 3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>', 4: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', 5: { stream: content } };

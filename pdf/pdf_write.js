@@ -614,21 +614,28 @@
   var TYPED = { dot: /*MUT-DOTTYPED*/ /^(\()?([-+])?(\d+|\d{1,3}(?:,\d{3})+)?(?:\.(\d*))?(\))?$/, comma: /^(\()?([-+])?(\d+|[1-9]\d{0,2}(?:\.\d{3})+)?(?:,(\d*))?(\))?$/ };
   function formatLike(texts, typed, style) {
     var st = style === 'comma' ? 'comma' : 'dot', t = String(typed == null ? '' : typed).trim(), m = TYPED[st].exec(t);
-    if (m && (m[3] || m[4]) && (!!m[1]) === (!!m[5])) return printLike(texts, st, !!m[1] || m[2] === '-', (m[3] || '0').replace(/[.,]/g, ''), m[4] || '', t);
+    if (m && (m[3] || m[4]) && (!!m[1]) === (!!m[5])) return printLike(texts, st, !!m[1] || m[2] === '-', (m[3] || '0').replace(/[.,]/g, ''), m[4] || '', t, 'typed');
     var other = TYPED[st === 'comma' ? 'dot' : 'comma'].exec(t);
     if (other && (other[3] || other[4]) && (!!other[1]) === (!!other[5]) && /[.,]/.test(t)) return { ok: false, reason: 'wrong-style', message: '"' + t + '" is written in the other number style: this document prints figures like ' + (st === 'comma' ? '1.234,56' : '1,234.56') };
     return { ok: false, reason: 'not-a-number', message: '"' + t + '" is not a number' };
   }
   // the same, from the exact decimal string the arithmetic made (-12.50): always dot-written, never the user's text
-  function formatCanon(texts, canon, style) { var m = /^(-)?(\d+)(?:\.(\d+))?$/.exec(canon); return printLike(texts, style === 'comma' ? 'comma' : 'dot', !!m[1], m[2], m[3] || '', canon); }
-  function printLike(texts, st, neg, ip, fp, t) {
+  function formatCanon(texts, canon, style) { var m = /^(-)?(\d+)(?:\.(\d+))?$/.exec(canon); return printLike(texts, style === 'comma' ? 'comma' : 'dot', !!m[1], m[2], m[3] || '', canon, 'canon'); }
+  function printLike(texts, st, neg, ip, fp, t, kind) {
     var nums = (texts || []).map(function (x) { var n = RR.parseNum(String(x).trim(), st); return n ? (n.core || String(x).trim()) : null; }).filter(function (x) { return x != null; });   // a figure printed with a currency mark gives the format of the figure (SHEET_FRONT_DOOR §36 R-A); the mark itself is put back by withMark
     if (!nums.length) return { ok: false, reason: 'no-format', message: 'the column prints no number to take the format from' };
     var C = st === 'comma', gs = /*MUT-STYLEOUT*/ C ? '.' : ',', ds = C ? ',' : '.', dash = nums.filter(function (x) { return !/\d/.test(x); })[0] || null, digits = nums.filter(function (x) { return /\d/.test(x); });
     var dp = 0; digits.forEach(function (x) { var k = (C ? /,(\d+)/ : /\.(\d+)/).exec(x); if (k && k[1].length > dp) dp = k[1].length; });
     var group = digits.some(function (x) { return C ? /\d\.\d{3}/.test(x) : /\d,\d{3}/.test(x); }), brackets = digits.some(function (x) { return x[0] === '('; });
     ip = ip.replace(/^0+(?=\d)/, '');
-    if (fp.replace(/0+$/, '').length > dp) return { ok: false, reason: 'too-many-decimals', message: '"' + t + '" has more decimals than the column prints (' + dp + ')' };
+    // more decimals than the column prints (SHEET_FRONT_DOOR §38 A2): a figure TYPED into a column that prints whole numbers (a quantity) is written as typed, as a spreadsheet shows what was typed (2.5, never 3);
+    //   in a column that prints decimals it is still refused (1.234 over 2 decimals: the third is a slip, never rounded). A figure the formulas COMPUTE for a total is never rounded: it is refused, needs-more-decimals.
+    var sig = fp.replace(/0+$/, '').length;
+    if (sig > dp) {
+      if (kind === 'canon') return { ok: false, reason: 'needs-more-decimals', message: 'would be ' + (C ? t.replace('.', ',') : t) + '; its column prints ' + (dp ? dp + (dp === 1 ? ' decimal' : ' decimals') : 'no decimals'), dp: dp, value: t };
+      if (dp !== 0 /*MUT-DECWHOLE*/) return { ok: false, reason: 'too-many-decimals', message: '"' + t + '" has more decimals than the column prints (' + dp + ')' };
+      dp = sig;
+    }
     fp = (fp + new Array(dp + 1).join('0')).slice(0, dp);
     if (!/[1-9]/.test(ip + fp)) { if (dash) return { ok: true, text: dash }; neg = false; }
     if (group) ip = ip.replace(/\B(?=(\d{3})+$)/g, gs);
@@ -636,13 +643,25 @@
     return { ok: true, text: neg ? (brackets ? '(' + body + ')' : '-' + body) : body };
   }
   // which edge does this cell's column keep? Read from the source map: the edge (within 1 pt) most number cells of the column share.
-  // A tie goes right, then centre, and is reported decided:false (cells of one width share all three: no evidence).
+  // Number cells of DIFFERENT widths settle it (they tell the edges apart). Cells of ONE width share all three edges - no evidence there (SHEET_FRONT_DOOR §38 A1: `20 Stk` -> `3 Stk` in a
+  //   centred column was written on the old RIGHT edge, ~2 pt off its centre). Then the column's other cells (its header, a narrower or wider text) decide, with the reader's own
+  //   evidence (its number-column test counts the edges and the centre of every cell of the band): the band is centred when more of its cells share a centre than share either edge. Otherwise today's rule, a tie goes right, decided:false
+  //   (basis: 'cells' = the number cells told, 'band' = the band's cells told, 'tie' = nothing told, written right as before).
   function alignOf(R, cell) {
-    var col = String(cell).replace(/\d+$/, ''), bx = Object.keys((R && R.sheet) || {}).filter(function (a) { return a.replace(/\d+$/, '') === col && R.sheet[a].t === 'n' && R.map[a]; }).map(function (a) { return R.map[a].box; });
-    var share = function (pick) { var v = bx.map(pick), best = 0; v.forEach(function (x) { var n = v.filter(function (y) { return Math.abs(y - x) <= 1; }).length; if (n > best) best = n; }); return best; };
-    var r = share(function (b) { return b[2]; }), l = share(function (b) { return b[0]; }), c = share(function (b) { return (b[0] + b[2]) / 2; });
-    var align = r >= l && r >= c ? 'right' : c >= l ? 'center' : 'left';
-    return { align: align, decided: align === 'right' ? r > l && r > c : align === 'center' ? c > l : true, cells: bx.length, right: r, centre: c, left: l };
+    var col = String(cell).replace(/\d+$/, ''), same = function (a) { return a.replace(/\d+$/, '') === col && R.map[a]; };
+    var bx = Object.keys((R && R.sheet) || {}).filter(function (a) { return same(a) && R.sheet[a].t === 'n'; }).map(function (a) { return R.map[a].box; });
+    var shares = function (boxes) {
+      var one = function (pick) { var v = boxes.map(pick), best = 0; v.forEach(function (x) { var n = v.filter(function (y) { return Math.abs(y - x) <= 1; }).length; if (n > best) best = n; }); return best; };
+      return { r: one(function (b) { return b[2]; }), l: one(function (b) { return b[0]; }), c: one(function (b) { return (b[0] + b[2]) / 2; }) };
+    };
+    var s = shares(bx), r = s.r, l = s.l, c = s.c;
+    var align = r >= l && r >= c ? 'right' : c >= l ? 'center' : 'left', decided = align === 'right' ? r > l && r > c : align === 'center' ? c > l : true, basis = 'cells';
+    if (!decided) {   // the number cells say nothing (one width): ask the whole band
+      var all = Object.keys((R && R.map) || {}).filter(same).map(function (a) { return R.map[a].box; }), b = shares(all);
+      /*MUT-BANDOFF*/ if (all.length > bx.length && b.c > b.r && b.c > b.l) { align = 'center'; decided = true; basis = 'band'; }
+      else basis = 'tie';
+    }
+    return { align: align, decided: decided, basis: basis, cells: bx.length, right: r, centre: c, left: l };
   }
   // ── totals that follow (SHEET_FRONT_DOOR §30): a check that HELD when the page was read is a formula, so the cells it feeds are rewritten in the same step ──
   // Decimals are {n: BigInt (all digits), s: number of decimals}: the printed text in, the printed text out, no float anywhere.
@@ -675,6 +694,7 @@
     if (!f.ok) return { ok: false, reason: f.reason, message: f.message, edits: [], followed: [] };
     var mk = function (a, text, formula) { return { cell: a, style: R.style, page: R.map[a].page, box: R.map[a].box, oldText: R.sheet[a].text, newText: /*MUT-KEEPMARK*/ withMark(text, R.sheet[a].text), align: alignOf(R, a).align, f: formula || null }; };
     if (withMark(f.text, k.text) === k.text) return { ok: true, same: true, edits: [], followed: [] };
+    var al = alignOf(R, cell); log('§PDF_WRITE-ALIGN cell=' + cell + ' align=' + al.align + ' decided=' + al.decided + ' basis=' + al.basis + ' numberCells=' + al.cells + ' right=' + al.right + ' centre=' + al.centre + ' left=' + al.left);
     var delta = decAdd(dec(RR.parseNum(f.text, R.style).d), decMul(dec(RR.parseNum(k.text, R.style).d), -1)), memo = {}, busy = {}, fail = null, by = {}, edits = [mk(cell, f.text)], followed = [];
     formulasOf(R).forEach(function (x) { (by[x.target] = by[x.target] || []).push(x); });
     memo[cell] = delta;   // the typed cell is the root: a formula that FEEDS it (typing over a total) is not run backwards into its rows
@@ -689,7 +709,7 @@
     if (fail) return { ok: false, reason: fail.reason, message: fail.message, edits: [], followed: [] };
     Object.keys(by).filter(function (a) { return a !== cell && memo[a].n !== BigInt(0); }).sort(cellOrder).forEach(function (a) {
       var typedNew = /*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text, R.style).d), memo[a])), ft = formatCanon(colTexts(R, a), typedNew, R.style);
-      if (!ft.ok) { fail = fail || { reason: ft.reason, message: a + ' (a total that follows ' + cell + ') cannot be written: ' + ft.message }; return; }
+      if (!ft.ok) { fail = fail || (ft.reason === 'needs-more-decimals' ? { reason: ft.reason, message: a + ' ' + ft.message + ' (it follows ' + cell + ')' } : { reason: ft.reason, message: a + ' (a total that follows ' + cell + ') cannot be written: ' + ft.message }); return; }
       edits.push(mk(a, ft.text, by[a][0].f)); followed.push(a);
     });
     if (fail) return { ok: false, reason: fail.reason, message: fail.message, edits: [], followed: [] };
