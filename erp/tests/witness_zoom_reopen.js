@@ -108,8 +108,12 @@ function state(page) {
   return page.evaluate(function () {
     var c = null; try { c = window.__crud && window.__crud.formCtx ? window.__crud.formCtx() : null; } catch (e) { c = null; }
     var f = document.querySelector('#idmp-inline-mount input[data-col]');
+    var formShown = !!(f && f.offsetParent !== null);
+    // the record id is read only from what is on screen NOW: the form's id when the inline form is shown (formCtx() is stale for a window with no form), else the selected grid row's data-ad-record
+    var sr = document.querySelector('.idmp-grid tbody tr.sel[data-ad-record]') || document.querySelector('.idmp-grid tbody tr[data-ad-record]');
+    var recId = formShown && c && c.id != null ? String(c.id) : (sr ? String(sr.getAttribute('data-ad-record')) : null);
     return { find: document.querySelectorAll('#idmp-find-ov').length, mask: document.querySelectorAll('#idmp-find-mask').length, placement: (document.getElementById('idmp-find-ov') || { getAttribute: function () { return null; } }).getAttribute('data-find-placement'),
-      status: (document.getElementById('idmp-status-main') || { textContent: '' }).textContent, rec: c && c.id != null ? String(c.id) : null, formShown: !!(f && f.offsetParent !== null),
+      status: (document.getElementById('idmp-status-main') || { textContent: '' }).textContent, rec: recId, formShown: formShown,
       wins: document.querySelectorAll('#idmp-wintabs .idmp-wintab').length };
   });
 }
