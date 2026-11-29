@@ -10,6 +10,7 @@
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.PdfOpen = factory(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var HISTORY = '_door_history.jsonl';   // the file's own history, kept inside it (PDF_EDITOR.md §4.5); pdf_history.js judges it
+  var MARKS = '_door_tags.json';   // the file's marks for the ERP (SHEET_FRONT_DOOR.md §34.1), kept inside it beside the history; pdf/door_marks.js owns them (its NAME is this)
   function mul(a, b) { return [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]]; }
   function refuse(named, message) { return { ok: false, named: named, message: String(message || named) }; }
   function head(bytes) { var s = '', n = Math.min(bytes.length, 1024); for (var i = 0; i < n; i++) s += String.fromCharCode(bytes[i]); return s; }
@@ -83,5 +84,5 @@
     if (!opts.keep) { var d = r.doc; delete r.doc; try { await d.destroy(); } catch (x2) { /* already gone */ } }
     return r;
   }
-  return { open: open, reopen: reopen, pageItems: pageItems, HISTORY: HISTORY };
+  return { open: open, reopen: reopen, pageItems: pageItems, HISTORY: HISTORY, MARKS: MARKS };
 });

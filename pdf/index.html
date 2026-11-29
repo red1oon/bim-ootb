@@ -7,6 +7,8 @@
      Edit as a sheet ON the original page (prompts/SHEET_FRONT_DOOR.md §18.5-18.6): pdf.js draws the page as it is; edit_layer.js sits on top where the writer can
      write back (any text run, table cells with live totals), everything else locked with the reason; closest font + red "font not same" box; undo / redo.
      Witness: pdf/tests/witness_edit_sheet.js (W-EDIT-SHEET).
+     Mark for the ERP (prompts/SHEET_FRONT_DOOR.md §34.2): which printed text is the partner, the date, the lines; the marks travel inside Download PDF (_door_tags.json) and Download .xlsx (hidden sheet _door_tags),
+     so the file dragged onto the ERP opens as its document. The panel (door_roles.js, door_marks.js, ../erp/sheet_door.js, door_marks_panel.js) is loaded on FIRST USE only. Witness: pdf/tests/witness_pdf_marks.js (W-PDF-MARKS).
      The file is read with the File API and never leaves the device. pdf.js (Apache-2.0) and SheetJS are loaded as separate, unmodified files. -->
 <html lang="en">
 <head>
@@ -51,7 +53,7 @@
   #hist-ask { display: flex; gap: 4px; padding: 4px; } #hist-ask input { flex: 1 1 0; min-width: 0; } #hist-story div { padding: 2px 4px; font-size: 12.5px; overflow-wrap: anywhere; }
   #drop { margin: 12vh auto; max-width: 460px; text-align: center; color: var(--mute); border: 2px dashed var(--line); border-radius: 10px; padding: 36px 20px; }
   #pw { display: none; gap: 6px; align-items: center; } #pw.on { display: flex; }
-  .ph, .short { display: none; } body.open #b-sample { display: none; } .ed { display: none; } body.open .ed { display: inline-block; }
+  .ph, .short { display: none; } body.open #b-sample, body.open #b-sample-inv { display: none; } .ed { display: none; } body.open .ed { display: inline-block; }
   /* the edit layer over the original page (SHEET_FRONT_DOOR §18.5): transparent where the page can be written back, locked elsewhere; marks for the totals */
   .el-layer { position: absolute; inset: 0; z-index: 2; -webkit-user-select: none; user-select: none; }   /* a drag on the page is the sum-box, never a text selection (a selection made the NEXT drag a native drag-and-drop: pointercancel, §20.2 R7) */
   .el-ed input { -webkit-user-select: text; user-select: text; }
@@ -72,7 +74,7 @@
     header { gap: 4px 6px; padding: 5px 10px; }
     header .ph { display: inline-flex; } header .br { display: block; flex-basis: 100%; height: 0; } .long { display: none; } .short { display: inline; }
     nav.apps { order: 0; flex: 1 1 auto; font-size: 13px; } #b-find { order: 1; min-height: 28px; min-width: 36px; padding: 2px 8px; justify-content: center; } header .br { order: 2; }
-    #b-open, #b-sample, #b-sheet, #b-xlsx, #b-pdf, #b-undo, #b-redo, #pw { order: 3; } #b-undo, #b-redo { padding: 4px 8px; } header button { min-height: 32px; padding: 4px 10px; }
+    #b-open, #b-sample, #b-sample-inv, #b-sheet, #b-mark, #b-xlsx, #b-pdf, #b-undo, #b-redo, #pw { order: 3; } #b-undo, #b-redo { padding: 4px 8px; } header button { min-height: 32px; padding: 4px 10px; }
     #q { order: 5; flex-basis: 100%; display: none; } header.find #q { display: block; }
     #stat { order: 6; flex-basis: 100%; font-size: 12px; line-height: 16px; }
     main, main.sheet { display: flex; flex-direction: column; height: auto; }
@@ -89,12 +91,14 @@
   <button id="b-find" class="ph" title="Find text" aria-label="Find text" aria-expanded="false">&#128269;</button><span class="br ph"></span>
   <button id="b-open" class="primary" aria-label="Open a PDF">Open<span class="long"> a PDF</span></button>
   <button id="b-sample" title="Opens a small trial balance report that comes with this page" aria-label="Try a sample report"><span class="long">Try a sample report</span><span class="short">Sample</span></button>
+  <button id="b-sample-inv" title="Opens a small invoice that comes with this page, to try Mark for the ERP" aria-label="Try a sample invoice"><span class="long">Try a sample invoice</span><span class="short">Invoice</span></button>
   <input id="file" type="file" accept="application/pdf,.pdf" hidden>
   <span id="pw"><input id="pw-in" type="password" placeholder="Password" autocomplete="off"><button id="pw-go">Unlock</button></span>
   <input id="q" type="search" placeholder="Find text" disabled>
   <button id="b-sheet" disabled aria-label="Show grid" title="The page itself is the sheet: edit on it. This shows the cells as a grid beside it"><span class="long">Show grid</span><span class="short">Grid</span></button>
   <button id="b-undo" class="ed" disabled aria-label="Undo" title="Undo the last change (Ctrl+Z)">&#8630;<span class="long"> Undo</span></button>
   <button id="b-redo" class="ed" disabled aria-label="Redo" title="Redo (Ctrl+Shift+Z)">&#8631;<span class="long"> Redo</span></button>
+  <button id="b-mark" disabled aria-label="Mark for the ERP" title="Say which text on the page is the partner, the date, the lines: the saved file then opens as its document when you drag it onto the ERP"><span class="long">Mark for the ERP</span><span class="short">Mark</span></button>
   <button id="b-xlsx" disabled aria-label="Download .xlsx"><span class="long">Download .xlsx</span><span class="short">&#11015; .xlsx</span></button>
   <button id="b-pdf" disabled aria-label="Download PDF"><span class="long">Download PDF</span><span class="short">&#11015; PDF</span></button>
   <span id="stat">Nothing is uploaded: the file stays on this device.</span>
@@ -119,7 +123,7 @@
 (function () {
   'use strict';
   pdfjsLib.GlobalWorkerOptions.workerSrc = '../modeller/lib/pdfjs/pdf.worker.min.js';
-  var $ = function (id) { return document.getElementById(id); }, S = { doc: null, info: null, bytes: null, name: '', current: 1, read: null, lastXlsx: null, renders: 0, releases: 0, history: [], lines: [], snap: null, edited: {}, edits: 0, lastPdf: null, busy: false, pend: Promise.resolve(), check: null, brk: null, restarted: null, opens: 0, layer: null, undo: [], redo: [], undoBudget: 128 * 1048576, asked: 0, layW: 0, layPhone: false };
+  var $ = function (id) { return document.getElementById(id); }, S = { doc: null, info: null, bytes: null, name: '', current: 1, read: null, lastXlsx: null, renders: 0, releases: 0, history: [], lines: [], snap: null, edited: {}, edits: 0, lastPdf: null, busy: false, pend: Promise.resolve(), check: null, brk: null, restarted: null, marks: null, opens: 0, layer: null, undo: [], redo: [], undoBudget: 128 * 1048576, asked: 0, layW: 0, layPhone: false };
   var obs = null, tasks = {};
   function phone() { return !!(window.matchMedia && window.matchMedia('(max-width: 760px)').matches); }
   function stat(t) { $('stat').textContent = t; }
@@ -134,11 +138,11 @@
     // two opens that overlap (a drop during a slow open, a double tap on the sample): the LAST one asked for wins, the other backs off at each step and
     //   its document is closed (§20.5 D1: before, one file's bytes sat with the other file's document)
     var mine = ++S.asked; await closeDoc(); if (mine !== S.asked) return { ok: false, named: 'superseded', message: 'another file was opened meanwhile' };
-    S.bytes = bytes; S.name = name; $('pw').classList.remove('on');
+    S.bytes = bytes; S.name = name; $('pw').classList.remove('on'); S.marks = null; $('b-mark').disabled = true; if (window.DoorMarksPanel) DoorMarksPanel.reset();   // a new file: its marks, not the last file's
     var t0 = performance.now(), r = await PdfOpen.open(pdfjsLib, bytes, { keep: true, password: password, textLater: true });   // sizes first, text after page 1 is on screen (§17.1 F2)
     var lost = mine !== S.asked; /*MUT-OPENRACE*/
     if (lost) { if (r.ok && r.doc) { try { await r.doc.destroy(); } catch (e) { /* gone */ } } console.log('§PDFED-OPEN superseded file="' + name + '"'); return { ok: false, named: 'superseded', message: 'another file was opened meanwhile' }; }
-    $('main').classList.remove('sheet'); $('b-sheet').disabled = $('b-xlsx').disabled = $('q').disabled = true; $('hits').innerHTML = '<div class="none">Type in Find text</div>';
+    $('main').classList.remove('sheet'); $('b-sheet').disabled = $('b-xlsx').disabled = $('b-mark').disabled = $('q').disabled = true; $('hits').innerHTML = '<div class="none">Type in Find text</div>';
     if (!r.ok) {
       showHistory(); console.log('§PDFED-OPEN ok=false named=' + r.named + ' file="' + name + '" message="' + r.message + '"');
       var words = { 'empty': 'This file is empty.', 'not-a-pdf': 'This file is not a PDF.', 'needs-password': 'This PDF is locked. Type its password.', 'wrong-password': 'That password is not correct. Try again.', 'damaged': 'This PDF is damaged and could not be opened (' + r.message + ').' };
@@ -153,13 +157,14 @@
     if (r.pages > 25) stat(name + ': ' + r.pages + ' pages. Reading the text...');
     var told = await r.readText(function (q, n) { if (o === S.opens && n > 25) stat(name + ': reading the text, page ' + q + ' of ' + n + '...'); });
     if (o !== S.opens || !told) return r;   // another file was opened meanwhile
-    $('b-sheet').disabled = $('b-xlsx').disabled = $('q').disabled = false;
+    $('b-sheet').disabled = $('b-xlsx').disabled = $('b-mark').disabled = $('q').disabled = false;
     // the history this file carries (PDF_EDITOR §4.5): verified, then bound to the numbers the page prints now; only an intact, matching one is continued
     var c = S.check = await PdfHistory.check(SheetHistory, ReportReader, r.history, r.items);
     var ad = PdfHistory.adopt(c, r.history || []); S.history = ad.history; S.lines = ad.lines; S.snap = ad.snap; S.brk = ad.brk;
     console.log('§PDFHIST-OPEN state=' + c.state + ' entries=' + c.entries + (c.state === 'broken' ? ' brokenAt=' + c.brokenAt + ' why="' + c.why + '"' : '') + (c.state === 'ok' || c.state === 'mismatch' ? ' cells=' + c.of + ' differ=' + c.differ + ' pages=' + c.pages.join(',') : '') + (c.first ? ' kind=' + c.kind + ' first=' + c.first.cell + ' printed=' + c.first.printed + ' history=' + c.first.history : '') + ' continued=' + (S.history.length > 0));
     await showHistory();
     await buildLayer(); if (o !== S.opens) return r;   // the edit layer over page 1 (SHEET_FRONT_DOOR §18.5)
+    await adoptMarks(r, o); if (o !== S.opens) return r;   // a file that carries marks shows them again (§34.2)
     var chars = r.text.reduce(function (s, t) { return s + t.replace(/\s+/g, '').length; }, 0);
     console.log('§PDFED-OPEN ok=true file="' + name + '" bytes=' + bytes.length + ' pages=' + r.pages + ' chars=' + chars + ' outline=' + r.outline.length + ' ms=' + Math.round(performance.now() - t0));
     stat(name + ': ' + r.pages + (r.pages === 1 ? ' page' : ' pages') + (chars ? '' : ', no text (a scan)'));
@@ -366,7 +371,7 @@
     if (o !== S.opens || bytes !== S.bytes) return;
     /*MUT-STALE*/
     var T = EditLayer.targets(runs, R, imgs, fileWhy, S.info.items[p - 1]);
-    S.layer = { page: p, R: R, targets: T, subs: subsNow() }; if (S.read && S.read.stats.page === p) S.read = R;   // the grid, when open on this page, follows
+    S.layer = { page: p, R: R, targets: T, subs: subsNow(), fileWhy: fileWhy }; if (S.read && S.read.stats.page === p) S.read = R;   // the grid, when open on this page, follows
     mountLayer();
     var st = T.stats;
     console.log('§EDSHEET-LAYER page=' + p + ' runs=' + st.runs + ' writableRuns=' + st.writableRuns + ' lockedRuns=' + st.lockedRuns + ' cells=' + st.cells + ' cellTargets=' + st.cellTargets + ' runTargets=' + st.runTargets + ' locked=' + st.locked + ' images=' + st.images + ' reasons=' + JSON.stringify(st.reasons) + ' file=' + (fileWhy ? fileWhy.reason : 'writable') + ' forms=' + (runs.forms || 0) + ' table=' + R.verdict + ' redBoxes=' + S.layer.subs.length + ' ms=' + Math.round(performance.now() - t0) + ' heapMB=' + heap());
@@ -383,6 +388,7 @@
       accept: accept,
       opened: function (t, dy) { console.log('§EDSHEET-EDITOR id=' + t.id + ' cell=' + (t.cell || '') + ' kind=' + t.kind + ' windowScrolled=' + dy); }
     });
+    if (window.DoorMarksPanel) DoorMarksPanel.refresh('page');   // the marks are judged again on the page as it is now
   }
   function accept(key) {
     var u = S.undo.filter(function (x) { return x.key === key; })[0]; if (!u) return; u.accepted = true; S.layer.subs = subsNow(); mountLayer();
@@ -439,6 +445,7 @@
     if (!S.lastPdf || S.busy) return;
     await S.pend; var out = S.bytes, sv = S.lines.length ? await PdfHistory.save(PdfWrite, S.bytes, S.lines) : null;   // the history goes INSIDE the file handed back (§4.5)
     if (sv && sv.ok) out = sv.bytes; else if (sv) stat('The history could not be put inside this PDF (' + sv.refused[0].message + '). The PDF is handed back without it.');
+    if (S.marks && S.marks.tpl) { var mk = await PdfWrite.embedFile(out, DoorMarks.NAME, new TextEncoder().encode(DoorMarks.text(S.marks.tpl))); var mv = DoorMarksPanel.verdict(); console.log('§PDFMARKS-DOWNLOAD ok=' + mk.ok + ' bytes=' + mk.bytes.length + ' marksBytes=' + DoorMarks.text(S.marks.tpl).length + ' replaced=' + mk.replaced + ' ready=' + (mv ? mv.ready : 'n/a')); if (mk.ok) { out = mk.bytes; stat('Saved with its marks. ' + (mv && mv.ready ? mv.words : 'NOT ready for the ERP yet: ' + (mv ? mv.words : 'the marks could not be judged') + ' It would be refused when dropped on the ERP.')); } else stat('The marks could not be put inside this PDF (' + mk.refused[0].message + '). The PDF is handed back without them.'); }   // the marks travel inside the file (§34.1)
     S.lastPdf = out;
     var name = S.name.replace(/\.pdf$/i, '').replace(/_edited$/, '') + '_edited.pdf', a = el('a'); a.href = URL.createObjectURL(new Blob([S.lastPdf], { type: 'application/pdf' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
     console.log('§PDFWR-DOWNLOAD file="' + name + '" bytes=' + S.lastPdf.length + ' edits=' + S.edits + ' historyEntries=' + S.history.length + ' verdict=' + (S.read ? S.read.verdict : '') + ' historyInFile=' + !!(sv && sv.ok));
@@ -471,7 +478,7 @@
     //   (2) every OTHER sheet the history holds (another page read as a sheet, the texts changed outside a table: _door_text) goes into the workbook as the history holds it
     var extra = []; /*MUT-ONESHEET*/
     Object.keys(S.snap || {}).forEach(function (s) {
-      if (!S.lines.length || s === sh || wb.SheetNames.indexOf(s) >= 0) return;
+      if (!S.lines.length || s === sh || s === '_door_tags' || wb.SheetNames.indexOf(s) >= 0) return;   // _door_tags: the marks, added below as the hidden sheet the ERP's readers know (§34.1)
       var cells = S.snap[s], rows = [], n = 0; Object.keys(cells).forEach(function (a) { var k = cells[a], m = /^([A-Z]+)(\d+)$/.exec(a); if (!m || !k || (k.v == null && !k.f)) return; var c = 0; for (var i = 0; i < m[1].length; i++) c = c * 26 + m[1].charCodeAt(i) - 64; var r = Number(m[2]) - 1; rows[r] = rows[r] || []; rows[r][c - 1] = k.f ? { t: typeof k.v === 'number' ? 'n' : 's', v: k.v == null ? '' : k.v, f: k.f } : k.v; n++; });
       for (var i = 0; i < rows.length; i++) rows[i] = rows[i] || [];
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), s); extra.push(s + ':' + n);
@@ -479,15 +486,62 @@
     console.log('§PDFXLSX-SHEETS page="' + sh + '" alsoFromHistory=' + JSON.stringify(extra) + ' historySheets=' + Object.keys(S.snap || {}).length);
     PdfHistory.toWorkbook(XLSX, wb, S.lines, SheetAddin.splitLine, SheetAddin.CELL_LIMIT);   // the same lines, in the Excel menu's hidden sheet
     console.log('§PDFHIST-XLSX entries=' + S.lines.length + ' sheet="' + PdfHistory.SHEET + '" rows=' + S.lines.length + ' longestLine=' + S.lines.reduce(function (m, l) { return Math.max(m, l.length); }, 0) + ' cellLimit=' + SheetAddin.CELL_LIMIT);
+    var xmarks = null;
+    if (S.marks && S.marks.tpl && S.marks.tpl.sheet === sh) { DoorMarks.toWorkbook(XLSX, wb, S.marks.tpl); console.log('§PDFMARKS-XLSX sheet=' + DoorMarks.SHEET + ' tagsSheet="' + sh + '" cells=' + Object.keys(S.marks.tpl.header).length + '+' + Object.keys(S.marks.tpl.lines.cols).length); var xv = window.DoorMarksPanel && DoorMarksPanel.verdict(); xmarks = xv ? 'Saved with its marks. ' + (xv.ready ? xv.words : 'NOT ready for the ERP yet: ' + xv.words + ' It would be refused when dropped on the ERP.') : null; }
     var out = S.lastXlsx = PdfHistory.xlsxBytes(XLSX, wb);
     var name = S.name.replace(/\.pdf$/i, '') + '_page' + RD.stats.page + '.xlsx', a = el('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    if (xmarks) stat(xmarks);
     console.log('§PDFED-XLSX file="' + name + '" bytes=' + S.lastXlsx.length + ' cells=' + Object.keys(RD.sheet).length + ' verdict=' + RD.verdict);
   }
+  // ── Mark for the ERP (SHEET_FRONT_DOOR §34.2): the panel is loaded on first use, or when a file is opened that carries marks; a page that never marks requests none of it ──
+  var MARKS_FILES = ['door_roles.js', 'door_marks.js', '../erp/sheet_door.js', 'door_marks_panel.js'], marksLoad = null;
+  var marksHost = {
+    layer: function () { return S.layer; }, sheetOf: PdfHistory.sheetOf, pageCount: function () { return S.info ? S.info.pages : 0; }, said: stat,
+    pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, size: function (p) { return S.info && S.info.sizes[p - 1]; },
+    marked: function (tpl) { S.marks = tpl ? { tpl: tpl } : null; if (tpl) { S.lastPdf = S.lastPdf || S.bytes; $('b-pdf').disabled = false; } },   // marking makes the file worth saving
+    record: recordMarks
+  };
+  function loadMarks() {
+    return marksLoad || (marksLoad = (async function () {
+      var t0 = performance.now(), bytes = 0;
+      for (var i = 0; i < MARKS_FILES.length; i++) { var res = await fetch(MARKS_FILES[i]); if (!res.ok) throw new Error(MARKS_FILES[i] + ' HTTP ' + res.status); var t = await res.text(); bytes += new TextEncoder().encode(t).length; var sc = document.createElement('script'); sc.textContent = t + '\n//# sourceURL=' + MARKS_FILES[i]; document.head.appendChild(sc); }
+      DoorMarksPanel.init(marksHost);
+      console.log('§PDFMARKS-LOAD files=' + MARKS_FILES.length + ' bytes=' + bytes + ' ms=' + Math.round(performance.now() - t0) + ' heapMB=' + heap());
+    })().catch(function (e) { marksLoad = null; throw e; }));
+  }
+  // marking is a recorded change (§34.2): the history's start first (the page as first read), then the marks as the text of cell A1 of the sheet _door_tags (the same sheet the .xlsx carries)
+  function recordMarks(text) {
+    var o = S.opens;
+    S.pend = S.pend.then(async function () {
+      if (o !== S.opens || !S.layer) return;
+      var p = S.layer.page, sh = PdfHistory.sheetOf(p); if (!(S.snap && S.snap[sh])) await startPage(p, S.layer.R);
+      var next = {}; Object.keys(S.snap || {}).forEach(function (k) { next[k] = S.snap[k]; }); next[DoorMarks.SHEET] = { A1: { v: text || '', f: null } };
+      var r = await SheetHistory.record(S.history, S.snap, next, 'you');
+      if (r.entry) { S.history.push(r.entry); S.lines.push(r.line); S.snap = next; await showHistory(); console.log('§PDFMARKS-HISTORY entries=' + S.history.length + ' ops=' + r.entry.ops + ' marks=' + (text ? 'set' : 'cleared')); }
+    }).catch(function (e) { console.log('§PDFHIST-ERROR ' + (e && e.message || e)); });
+    return S.pend;
+  }
+  async function adoptMarks(r, o) {
+    var raw = r.attachments && r.attachments[PdfOpen.MARKS]; if (!raw) return;
+    try { await loadMarks(); } catch (e) { stat('This file carries marks for the ERP, but the marking tools could not be loaded (' + (e && e.message || e) + ').'); return; }
+    if (o !== S.opens) return;
+    var tpl = DoorMarks.parse(raw); console.log('§PDFMARKS-OPEN found=true valid=' + !!tpl + ' bytes=' + raw.length);
+    if (!tpl) { stat('This file carries marks for the ERP that could not be read.'); return; }
+    S.marks = { tpl: tpl }; DoorMarksPanel.show({ marks: tpl, reset: true });
+  }
+  $('b-mark').addEventListener('click', async function () {
+    if (!S.info) return;
+    try { await loadMarks(); } catch (e) { stat('The marking tools could not be loaded (' + (e && e.message || e) + '). Check the connection and try again.'); return; }
+    DoorMarksPanel.show(S.marks ? { marks: S.marks.tpl } : {});
+  });
+
   async function take(file) { if (!file) return; stat('Reading ' + file.name + ' ...'); await openBytes(new Uint8Array(await file.arrayBuffer()), file.name); }
 
   $('b-open').addEventListener('click', function () { $('file').click(); });
   // a newcomer with no PDF of their own can still try the page (SHEET_FRONT_DOOR §16.1 F1): the page's own proof file, read like any other
   $('b-sample').addEventListener('click', async function () { stat('Reading the sample report ...'); try { var r = await fetch('corpus/trial_balance_th.pdf'); if (!r.ok) throw new Error('HTTP ' + r.status); await openBytes(new Uint8Array(await r.arrayBuffer()), 'sample_trial_balance.pdf'); console.log('§PDFED-SAMPLE ok=true'); } catch (e) { stat('The sample could not be loaded (' + (e && e.message || e) + '). Open a PDF of your own instead.'); console.log('§PDFED-SAMPLE ok=false why="' + (e && e.message || e) + '"'); } });
+  // the sample invoice: one page drawn by the repo's own PDF writer (pdf/corpus/make_sample_invoice.js), the GardenWorld demo customer; a place to try Mark for the ERP
+  $('b-sample-inv').addEventListener('click', async function () { stat('Reading the sample invoice ...'); try { var r = await fetch('corpus/sample_invoice.pdf'); if (!r.ok) throw new Error('HTTP ' + r.status); await openBytes(new Uint8Array(await r.arrayBuffer()), 'sample_invoice.pdf'); console.log('§PDFED-SAMPLE ok=true kind=invoice'); } catch (e) { stat('The sample invoice could not be loaded (' + (e && e.message || e) + '). Open a PDF instead.'); } });
   $('file').addEventListener('change', function (e) { take(e.target.files[0]); e.target.value = ''; });
   $('pw-go').addEventListener('click', function () { if (S.bytes) openBytes(S.bytes, S.name, $('pw-in').value); });
   $('pw-in').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('pw-go').click(); });
