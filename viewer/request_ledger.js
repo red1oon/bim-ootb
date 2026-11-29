@@ -10,7 +10,8 @@
 // WHO: every write is an HQ action pressed by a person at this device; it is recorded under the ERP user signed in on THIS device (the actor / client / org / role of the ERP login recorded in the ledger as the
 //        newest open ad_session row, LedgerCore deviceLogin - the row the ERP page writes at login, erp/idempiere.html _sessionOpen). No login on record -> REFUSED with one line, nothing written, no fallback user.
 //        The ERP's role gate applies (IdmpSession.accessibleWindows: the Request window; gateRecordFor: the record's org/client scope) with that login's role.
-// A.requestLedger() -> Promise<RL>   RL = { who(), guard(), rows(sql, params), ops(requestId, changes, o), commit(ops) }
+// A.requestLedger() -> Promise<RL>   RL = { who(), guard(), rows(sql, params), ops(requestId, changes, o), create(table, fields), commit(ops) }
+//   find a Request: RL.rows('SELECT ... FROM r_request WHERE r_request_uu = ? / salesrep_id = ?', [..])   change it / add an Update: RL.ops(id, { r_status_id: .., result: '..' }) -> {ok, ops}   create one: RL.create('r_request', {..})   write: RL.commit(ops)
 (function (root) {
   'use strict';
   var WIN_REQUEST = 232;   // AD_Window "Request"
@@ -27,6 +28,7 @@
       if (!K0 || !K0.create || !LCm || !ES || !CORE || !RC) throw new Error('the ledger modules (erp/kernel_ops.js, ledger_core.js, erp_signer.js, crud_core.js, request_changed.js) are not loaded');
       if (!A._siteStore) throw new Error('the ERP store is not available on this page');
       var db = await A._siteStore();
+      if (!root.__idmpDb) root.__idmpDb = db;                              // CrudCore reads a table's columns (CreatedBy / UpdatedBy / UU fill of a created row) from the page's main ERP db; here that is this store
       var K = K0.create();                                                // a SECOND kernel instance: the device signer goes on it, never on the building's op-log
       if (root.ERP && root.ERP.OpUpcaster) root.ERP.OpUpcaster.install(K);
       await ES.installSigner(K, { dbName: 'bim_erp_signer' });            // the ERP's own posture (erp/idempiere.html): device key, then content-addressed v2 signatures
@@ -66,12 +68,17 @@
         var l = LC.deviceLogin(); o = o || {};
         return LC.withTipQuery(function (q) { return RC.requestOps(q, requestId, changes, { now: o.now, update_uu: o.update_uu, actor: l && l.actor, clientId: l && l.clientId, orgId: l && l.orgId }); });
       }
+      // a NEW row (a Request, an Update, an Action) as ONE signed CRUD_CREATE op under the device login; the id is minted by the ledger (read it back by the row's UU); nothing is written here
+      function create(table, fields) {
+        var l = LC.deviceLogin(); if (!l) throw new Error(NOLOGIN);
+        return [{ op_type: 'CRUD_CREATE', table: table, id: null, fields: fields, cas: null, stdDefaults: { actor: l.actor, clientId: l.clientId, orgId: l.orgId } }];
+      }
       function commit(list) {
         return new Promise(function (res) {
           LC.applyOpGroup(list, function (r) { log('§REQLEDGER_COMMIT ops=' + list.length + ' committed=' + !!(r && r.committed) + ' verifyOk=' + !!(r && r.verifyOk) + (r && r.reason ? ' reason=' + r.reason : '') + ' gid=' + (r && r.gid)); res(r); });
         });
       }
-      return { LC: LC, K: K, who: who, guard: guard, rows: tipRows, ops: ops, commit: commit, NOLOGIN: NOLOGIN };
+      return { LC: LC, K: K, who: who, guard: guard, rows: tipRows, ops: ops, create: create, commit: commit, NOLOGIN: NOLOGIN };
     }
   }
   root.setupRequestLedger = setupRequestLedger;

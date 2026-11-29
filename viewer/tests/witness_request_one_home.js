@@ -113,7 +113,8 @@ function serve() { return new Promise(r => { const s = http.createServer(server.
     A.applyOp({ key: 'r_request', table: 'r_request', verb: 'update', op_type: 'CRUD_UPDATE', id: rid, changes: { r_status_id: { old: cur.s, new: to } }, actor: window.APP.actor, ownerGated: false }); return !!(await w); }, [Number(RID), onsite && onsite.id]);
   await E2.page.close();
   S('§RQH ERP edit to On site ok=' + ed);
-  const pk = await V.page.evaluate(async ([uu]) => { const r = await APP.applyMissionPickup({ mission: 'M-rqh', requests: [uu], by: 'Site person A' }); return { moved: r.moved, already: r.already }; }, [UU]);
+  const pk = await V.page.evaluate(async ([uu]) => { const r = await APP.applyMissionPickup({ mission: 'M-rqh', requests: [uu], by: 'Site person A' }); return { moved: r.moved, already: r.already, missing: r.missing, refused: r.refused }; }, [UU]);
+  S('§RQH pickup ' + JSON.stringify(pk) + ' viewer-lines: ' + V.cons.filter(t => /REQLEDGER|MISSION_ONSITE|PAGEERR/.test(t)).slice(-8).join(' | '));
   view = await erpView(ctx, A.base, RID);
   check('H4-ERP-EDIT-SEEN-AND-LOGGED', ed && pk.moved === 0 && pk.already === 1 && view.r.status === 'On site' && view.hist.join('>') === 'New>Prepared', 'pickup=' + JSON.stringify(pk) + ' trail=' + view.hist.join('>'));
   const rep = { kind: 'task-report', mission: 'M-rqh', task: UU, outcome: 'done', at: new Date().toISOString(), by: 'Site person A', answers: { result: 'Door checked, latch ok' }, checklist: [{ text: 'hinges tight', done: true }, { text: 'latch ok', done: false }] };
@@ -141,7 +142,8 @@ function serve() { return new Promise(r => { const s = http.createServer(server.
   await E3.page.evaluate(async role => { await new Promise(r => window.__crud.applyOpGroup([{ op_type: 'CRUD_CREATE', table: 'ad_session', id: null, fields: { websession: 'rqh-role-test', servername: 'localhost', ad_role_id: role, processed: 'N' }, cas: null, stdDefaults: { actor: window.APP.actor, clientId: window.APP.clientId, orgId: 0 } }], r)); }, roleNo[0] && roleNo[0].id);
   const len2 = (await ledgerRows(E3.page)).length; await E3.page.close();
   const r5a = await V.page.evaluate(async pid => { const r = await APP.prepareMission(pid, {}); return { error: r.error, prepared: r.prepared.length, refused_login: !!r.refused_login }; }, PID);
-  const len3 = await (async () => { const P = await erpPage(ctx, A.base, 232); const n = (await ledgerRows(P.page)).length; await P.page.close(); return n; })();
+  // count the ops store from a blank same-origin page: opening an ERP page would itself write a login (ad_session) row and spoil the count
+  const len3 = await (async () => { const P = await ctx.newPage(); await P.goto(A.base + '/erp/sw.js').catch(() => {}); const n = await P.evaluate(() => new Promise(r => { const q = indexedDB.open('glassbowl_kernel_ops', 2); q.onsuccess = () => { const idb = q.result, c = idb.transaction('ops', 'readonly').objectStore('ops').count(); c.onsuccess = () => { idb.close(); r(c.result); }; c.onerror = () => r(-1); }; q.onerror = () => r(-1); })); await P.close(); return n; })();
   check('H5-ROLE-WITHOUT-REQUEST-WINDOW-REFUSED', !!roleNo[0] && r5a.refused_login && /does not have the Request window/.test(r5a.error || '') && len3 === len2, 'role=' + (roleNo[0] && roleNo[0].id) + ' answer=' + JSON.stringify(r5a) + ' ledger ' + len2 + ' -> ' + len3);
   await g.browser.close(); A.s.close();
 
@@ -157,7 +159,7 @@ function serve() { return new Promise(r => { const s = http.createServer(server.
   const r1 = await runLoop('R1', { store: true }); MUT = null;
   if (!r1.dead) { const hit = /requests=1 prepared=1/.test(r1.prepLine); reds.push(['R1-viewer-reads-its-own-store-H1-FAILS', !hit]); S('§W-REQUEST-ONE-HOME-RED R1-viewer-reads-its-own-store-H1-FAILS ' + (!hit ? 'FIRED' : 'NOT-FIRED') + ' - ' + r1.prepLine.slice(0, 120)); await r1.browser.close(); r1.A.s.close(); }
   const fails = checks.filter(c => !c[1]).length, redOk = reds.filter(r => r[1]).length;
-  S('§W-REQUEST-ONE-HOME checks=' + checks.length + ' fail=' + fails + ' red=' + redOk + '/3' + ' verdict=' + (!checks.length ? 'INCONCLUSIVE' : fails ? 'FAIL' : (reds.length === 3 && redOk === 3 ? 'PASS' : 'FAIL(red controls ' + redOk + '/3 fired)')));
+  S('§W-REQUEST-ONE-HOME checks=' + checks.length + ' fail=' + fails + ' red=' + redOk + '/2 (R3, the lock removed, is erp/tests/witness_ledger_core.js L5)' + ' verdict=' + (!checks.length ? 'INCONCLUSIVE' : fails ? 'FAIL' : (reds.length === 2 && redOk === 2 ? 'PASS' : 'FAIL(red controls ' + redOk + '/2 fired)')));
   process.exit(fails ? 1 : 0);
 })().catch(e => { S('§W-REQUEST-ONE-HOME-CRASH ' + (e && e.stack || e)); process.exit(3); });
 
