@@ -107,29 +107,8 @@ function setupClashSnag(A) {
     history.pushState({ sitePreview: true }, '');
     A._initMarkupListeners(mc);
 
-    A._clashPersonButton(idx);
     var ms = (performance.now() - t0).toFixed(0);
     console.log('§CLASH_SNAG idx=' + idx + ' guidA=' + c[0] + ' guidB=' + c[1] + ' overlap=' + overlap.toFixed(3) + 'm snap=' + ms + 'ms');
-  };
-
-  // WO-40: "To a person" on the snag preview (the long-press path) - the clash LINK, no photo, to ONE named person (an email or a phone number), opening that person's Request thread in the ERP ledger
-  // on this device. An HQ action (it writes the ERP's signed ledger), so it is not offered on a phone. The code loads on demand with the `missionproc` row (viewer/clash_request.js); nothing at boot.
-  A._clashPersonButton = function(idx) {
-    var ctl = document.getElementById('site-cam-preview-controls'), b = document.getElementById('clash-toperson-btn');
-    if (!ctl || (window._caps && window._caps.phone) || !(A.clashRequestOn && A.clashRequestOn())) { if (b) b.style.display = 'none'; return; }   // WO-49: not offered unless the switch (viewer/config.js A.clashRequestOn) is on
-    if (!b) {
-      b = document.createElement('button'); b.type = 'button'; b.id = 'clash-toperson-btn'; b.style.cssText = 'background:#ff9100;color:#000';
-      b.addEventListener('click', function() {
-        var c = (A._currentClashes || [])[b._clashIdx];
-        if (!c) return;
-        A.closeSitePreview();   // the preview covers the page (z-index 2100); the recipient sheet opens on the clash view
-        A.lazy('missionproc').then(function() { return A.openClashRecipient && A.openClashRecipient(c); }).catch(function(err) { console.warn('§CLASH_REQUEST_ERR ' + (err && err.message)); });
-      });
-      ctl.appendChild(b);
-    }
-    b._clashIdx = idx;
-    b.textContent = (typeof _TRL !== 'undefined' && _TRL.ui_clashreq_btn) || 'To a person';
-    b.style.display = '';
   };
 
   // S246: Share clash snag — override for clash-specific text + deep-link
