@@ -1484,7 +1484,7 @@ async function initViewer() {
     // WO-25: the desktop processor (Find › ERP › "Prepare site mission"); desktop only (phoneGroup hq), never requested at boot
     // WO-28: the same row also carries the site-progress fold (erp/site_progress.js) and its view (the Find "Show site progress" toggle)
     // WO-40: ... and the clash share to a person (viewer/clash_request.js): opens the assignee's Request thread (the "To a person" button of a clash snag preview)
-    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=ee2d30be', '../erp/ledger_core.js?v=90bd8dc3', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=178c8e39', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=c5bb0cd6', 'clash_request.js?v=5596030d', 'site_progress_view.js?v=138aacdf'],
+    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=ee2d30be', '../erp/ledger_core.js?v=76dc9126', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=178c8e39', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=c5bb0cd6', 'clash_request.js?v=5596030d', 'site_progress_view.js?v=138aacdf'],
       init: function() { window.setupRequestLedger(APP); window.setupMissionProcessor(APP); window.setupClashRequest(APP); window.setupSiteProgressView(APP); }, ready: function() { return !!(APP.prepareMission && APP.requestLedger && window.RequestChanged && window.AdSiteTaskOverlay && window.SiteProgress && APP.siteProgressToggle && APP.openClashRecipient); } },
     // WO-26: the phone's "Missions" drawer row (viewer/panels.js) — the missions HQ sent, opened with the 'tasks' loader; never requested at boot
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],
@@ -1494,7 +1494,7 @@ async function initViewer() {
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
     // WO-44: "Reply" on the clash view (viewer/measure.js A._replyButton) - a note / photo / voice written as an Update on the Request thread of the link, into this device's own ERP ledger
     // (A.requestLedger(), loaded by APP.lazy('missionproc') when a reply is SENT); the Request attachment module keeps the files; loaded when the button is pressed, never at boot
-    reply: { src: ['clash_reply.js?v=6a2ce2e0', '../erp/ad_attachment.js?v=cd62a79b'],
+    reply: { src: ['clash_reply.js?v=5974ca6f', '../erp/ad_attachment.js?v=cd62a79b'],
       init: function() { window.setupClashReply(APP); }, ready: function() { return !!APP.openClashReply && !!window.AdAttachment; } }
   };
   var _lazyP = {};
