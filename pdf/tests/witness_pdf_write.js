@@ -572,6 +572,29 @@ function variant(bytes, change) {
     check('W16', 'loop-refused', 'two formulas that read each other (B1 = C1 + E1, C1 = B1) and a figure that feeds them: refused by name formulas-loop, no edit handed out', El.ok === false && El.reason === 'formulas-loop' && El.edits.length === 0, El);
   });
 
+
+  // W17 CURRENCY MARK KEPT ON WRITE (SHEET_FRONT_DOOR §36 R-A): a figure printed with a currency mark is now a number, so it can be typed over and a total can follow it. The write must put
+  //   the mark back (side, space, sign / bracket as the cell printed it) on the figure AND on every followed total; a write that drops it would silently change what the document says.
+  await guard('W17', async function () {
+    var F = function (b) { return PO.open(pdfjs, b); }, read = async function (b) { var d = await F(b); return { d: d, R: RR.read(d.items, { page: 1 }) }; }, T0 = ['0.10', '20.20', '300.30'];
+    var rowsM = [['Rent', 'RM 0.10', 'RM 1.10'], ['Fees', 'RM 20.20', 'RM 22.20'], ['Tax', 'RM 300.30', 'RM 333.30']], tot = ['RM 320.60', 'RM 356.60'], fx = TF.ledger({ exact: true, rows: rowsM, totals: tot }), W0 = await read(fx);
+    var E = PW.figureEdits(W0.R, 'B3', '0.20'), Wr = E.ok ? await PW.rewriteText(fx, E.edits, { substitute: true }) : { ok: false, refused: [E] }, Rr = Wr.ok ? (await read(Wr.bytes)).R : null, pt = Wr.ok ? ptext(Wr.bytes).text : '';
+    say('  §PDFWR-NOTE W17 marked fixture: ' + J(E.edits.map(function (e) { return e.cell + ' ' + e.oldText + ' -> ' + e.newText; })) + ' followed=' + J(E.followed));
+    check('W17', 'mark-kept-and-total-follows', 'RM 0.10 -> 0.20 typed over a marked figure: the edit is "RM 0.20", the marked total B7 follows as "RM 320.70" (the mark put back on the followed total too), one writer call; the re-read says ADDS_UP, both cells keep cur=RM',
+      W0.R.verdict === 'ADDS_UP' && E.ok && E.edits.length === 2 && E.edits[0].newText === 'RM 0.20' && E.edits[1].newText === 'RM 320.70' && J(E.followed) === '["B7"]' && Wr.ok && !!Rr && Rr.verdict === 'ADDS_UP' && Rr.sheet.B3.text === 'RM 0.20' && Rr.sheet.B7.text === 'RM 320.70' && Rr.sheet.B3.cur === 'RM' && Rr.sheet.B7.cur === 'RM', { ok: E.ok, edits: E.edits.map(function (e) { return e.newText; }), refused: Wr.refused, verdict: Rr && Rr.verdict });
+    var lines = pt.split('\n');
+    check('W17', 'poppler-reads-it', 'poppler (pdftotext -raw) on the written file reads "RM 0.20" and "RM 320.70" and no bare "0.20" / "320.70" without the mark, and the old figures are gone', HAVE_POPPLER ? /RM 0\.20/.test(pt) && /RM 320\.70/.test(pt) && !/RM 0\.10/.test(pt) && !/RM 320\.60/.test(pt) && lines.filter(function (l) { return /(^|[^M] )0\.20\b/.test(l) && !/RM 0\.20/.test(l); }).length === 0 : null, { raw: pt.split('\n').slice(0, 14) });
+    var Es = PW.figureEdits(W0.R, 'B3', '0.10');
+    check('W17', 'same-figure-is-same', 'typing the figure already there (0.10 over RM 0.10) is "unchanged", not an edit that drops the mark', Es.ok && Es.same === true && Es.edits.length === 0, Es);
+    var sfx = TF.ledger({ exact: true, rows: [['Rent', '0.10 MYR', '(1.10 MYR)'], ['Fees', '20.20 MYR', '22.20 MYR'], ['Tax', '300.30 MYR', '333.30 MYR']], totals: ['320.60 MYR', '354.40 MYR'] }), S0 = await read(sfx);
+    var Ex = PW.figureEdits(S0.R, 'C3', '(2.10)'), Wx = Ex.ok ? await PW.rewriteText(sfx, Ex.edits, { substitute: true }) : { ok: false, refused: [Ex] }, Rx = Wx.ok ? (await read(Wx.bytes)).R : null;
+    check('W17', 'suffix-and-bracket', 'a mark AFTER the figure and a bracket: (1.10 MYR) -> (2.10) is written "(2.10 MYR)" (mark inside the bracket as printed), the followed total "353.40 MYR" keeps its side; re-read ADDS_UP',
+      S0.R.verdict === 'ADDS_UP' && Ex.ok && Ex.edits[0].newText === '(2.10 MYR)' && Ex.edits[1] && Ex.edits[1].newText === '353.40 MYR' && !!Rx && Rx.verdict === 'ADDS_UP' && Rx.sheet.C3.cur === 'MYR' && Rx.sheet.C7.text === '353.40 MYR', { ok: Ex.ok, edits: Ex.edits && Ex.edits.map(function (e) { return e.newText; }), refused: Wx.refused, verdict: Rx && Rx.verdict });
+    var Eb = PW.figureEdits(W0.R, 'B4', '-5.00'), neg = Eb.ok ? Eb.edits[0].newText : null;
+    check('W17', 'sign-with-mark', 'a negative typed over a marked figure keeps the mark: RM 20.20 -> -5.00 is written "-RM 5.00" (the sign outside the mark, the default when the old text had no sign)', neg === '-RM 5.00', { neg: neg, reason: Eb.reason, message: Eb.message });
+    check('W17', 'typed-with-mark-refused', 'a typed text that is not a plain figure ("RM 0.20", "0.20 MYR") is refused by name not-a-number, nothing handed out (the page types a figure; the cell keeps its own mark)', ['RM 0.20', '0.20 MYR'].every(function (t) { var e = PW.figureEdits(W0.R, 'B3', t); return e.ok === false && e.reason === 'not-a-number' && e.edits.length === 0; }), null);
+  });
+
   if (process.env.PDFWR_MUTANTS === '1' && !MUTANT) {
     var src = fs.readFileSync(ENGINE, 'utf8').replace('require(\'./report_reader.js\')', 'require(' + J(path.join(PDFD, 'report_reader.js')) + ')'), killed = 0;
     var MUT = [
@@ -587,6 +610,7 @@ function variant(bytes, change) {
       { name: 'M10-edited-page-carried', kills: 'W14', open: true, from: '/*MUT-CARRY*/ await r.readPage(page);', to: 'r.text[page - 1] = prev.text[page - 1]; r.items[page - 1] = prev.items[page - 1];' },
       { name: 'M18-follow-off', kills: 'W16', from: '/*MUT-FOLLOW*/', to: 'edits = edits.slice(0, 1); followed = [];' },
       { name: 'M19-broken-total-repaired', kills: 'W16', from: 'if (!c.ok /*MUT-REPAIR*/) return;', to: 'if (false) return;' },
+      { name: 'M21-mark-dropped-on-write', kills: 'W17', from: '/*MUT-KEEPMARK*/ withMark(text, R.sheet[a].text)', to: 'text' },
       { name: 'M20-float-arithmetic', kills: 'W16', from: '/*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text).d), memo[a]))', to: 'String(RR.parseNum(R.sheet[a].text).v + Number(decStr(memo[a])))' },
       { name: 'M11-predictor-not-undone', kills: 'W15', from: 'pr >= 10 && pr <= 15 /*MUT-PRED*/', to: 'pr >= 10 && pr <= 15 && false' },
       { name: 'M12-type2-read-as-type1', kills: 'W15', from: 'var tp = w[0] ? fld[0] : 1; /*MUT-TYPE2*/', to: 'var tp = 1;' },
@@ -610,7 +634,7 @@ function variant(bytes, change) {
     });
     say('§PDFWR-MUTANTS killed=' + killed + '/' + MUT.length); ALL.judged++; if (killed !== MUT.length) ALL.failed++;
   }
-  var NAMES = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13', 'W14', 'W15', 'W16'], none = NAMES.filter(function (c) { return !CASES[c] || !CASES[c].judged || CASES[c].inc; });
+  var NAMES = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13', 'W14', 'W15', 'W16', 'W17'], none = NAMES.filter(function (c) { return !CASES[c] || !CASES[c].judged || CASES[c].inc; });
   fs.rmSync(TMP, { recursive: true, force: true });
   say('§PDFWR-VERDICT ' + (ALL.failed ? 'FAIL' : none.length ? 'INCONCLUSIVE' : 'PASS') + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (none.length ? ' notJudged=' + none.join(',') : '') + (MUTANT ? ' mutant=' + MUTANT : ''));
   process.exit(ALL.failed ? 1 : none.length ? 2 : 0);

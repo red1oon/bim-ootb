@@ -596,9 +596,16 @@
     });
     return { ok: !refused.length, pages: out, refused: refused };
   }
+  // a figure's currency mark (SHEET_FRONT_DOOR §36 R-A) goes back where the cell printed it: the mark follows the CELL, not the column (a total may print without one).
+  //   mk = { at:'pre'|'post', sep, inside } from RR.parseNum(oldText); a new text keeps the same side, the same space, and a sign / bracket inside or outside the mark as the old text had it
+  function withMark(text, old) {
+    var n = RR.parseNum(old); if (!n || !n.cur || !text || !/\d/.test(text)) return text;
+    var m = /^(\(|-)?(.*?)(\))?$/.exec(text), o = m[1] || '', body = m[2], c = m[3] || '', k = n.mk;
+    return k.at === 'pre' ? (k.inside ? n.cur + k.sep + o + body + c : o + n.cur + k.sep + body + c) : (k.inside ? o + body + k.sep + n.cur + c : o + body + c + k.sep + n.cur);
+  }
   // the typed number, printed the way its column is printed: decimals, grouping, brackets and the dash for zero are READ from the column
   function formatLike(texts, typed) {
-    var t = String(typed == null ? '' : typed).trim(), m = /^(\()?([-+])?(\d[\d,]*)?(?:\.(\d*))?(\))?$/.exec(t), nums = (texts || []).map(function (x) { return String(x).trim(); }).filter(function (x) { return RR.parseNum(x); });
+    var t = String(typed == null ? '' : typed).trim(), m = /^(\()?([-+])?(\d[\d,]*)?(?:\.(\d*))?(\))?$/.exec(t), nums = (texts || []).map(function (x) { var n = RR.parseNum(String(x).trim()); return n ? (n.core || String(x).trim()) : null; }).filter(function (x) { return x != null; });   // a figure printed with a currency mark gives the format of the figure (SHEET_FRONT_DOOR §36 R-A); the mark itself is put back by withMark
     if (!m || (!m[3] && !m[4]) || (!!m[1]) !== (!!m[5])) return { ok: false, reason: 'not-a-number', message: '"' + t + '" is not a number' };
     if (!nums.length) return { ok: false, reason: 'no-format', message: 'the column prints no number to take the format from' };
     var dash = nums.filter(function (x) { return !/\d/.test(x); })[0] || null, digits = nums.filter(function (x) { return /\d/.test(x); });
@@ -650,8 +657,8 @@
   function figureEdits(R, cell, typed) {
     var k = R.sheet[cell], f = formatLike(colTexts(R, cell), typed);
     if (!f.ok) return { ok: false, reason: f.reason, message: f.message, edits: [], followed: [] };
-    var mk = function (a, text, formula) { return { cell: a, page: R.map[a].page, box: R.map[a].box, oldText: R.sheet[a].text, newText: text, align: alignOf(R, a).align, f: formula || null }; };
-    if (f.text === k.text) return { ok: true, same: true, edits: [], followed: [] };
+    var mk = function (a, text, formula) { return { cell: a, page: R.map[a].page, box: R.map[a].box, oldText: R.sheet[a].text, newText: /*MUT-KEEPMARK*/ withMark(text, R.sheet[a].text), align: alignOf(R, a).align, f: formula || null }; };
+    if (withMark(f.text, k.text) === k.text) return { ok: true, same: true, edits: [], followed: [] };
     var delta = decAdd(dec(RR.parseNum(f.text).d), decMul(dec(RR.parseNum(k.text).d), -1)), memo = {}, busy = {}, fail = null, by = {}, edits = [mk(cell, f.text)], followed = [];
     formulasOf(R).forEach(function (x) { (by[x.target] = by[x.target] || []).push(x); });
     memo[cell] = delta;   // the typed cell is the root: a formula that FEEDS it (typing over a total) is not run backwards into its rows

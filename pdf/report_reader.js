@@ -90,12 +90,29 @@
     for (var i = 0; i < bands.length; i++) { if (x0 >= bands[i][0] - EDGE_TOL && x0 <= bands[i][1]) return i; var d = Math.min(Math.abs(x0 - bands[i][0]), Math.abs(x0 - bands[i][1])); if (d < bd) { bd = d; best = i; } }
     return best;
   }
-  // 5. types as printed: a number, a bracketed or signed negative, a lone dash (a dash and bare digits count only in a number column)
+  // 5. types as printed: a number, a bracketed or signed negative, a lone dash (a dash and bare digits count only in a number column),
+  //    a figure printed with a CURRENCY MARK before or after it (SHEET_FRONT_DOOR §36 R-A): "RM 1,234.56", "1,234.56 MYR", "-$5", "($5.00)", "RM -5.00", "(12.34 USD)".
+  //    The mark is kept (cur = as printed, mk = where it sat, for the writer); the figure is the same figure without it. One style per figure: "1.234,56" stays refused, with or without a mark.
+  var ISO = 'AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWG'.split(' ');
+  var WORDLIKE = /^(ALL|TOP|PEN|CUP|SOS|MAD|TRY)$/;   // ISO codes that are also English words: a mark only beside a figure that has a decimal point (ALL 12 is not money)
+  var MARK = '(?:US\\$|S\\$|RM|Rp|\\$|\u20ac|\u00a3|\u00a5|\u20b9|\u0e3f|' + ISO.join('|') + ')';
+  var MARK_PRE = new RegExp('^([(-]{0,2})(' + MARK + ')(\\s?)([(-]{0,2}\\d.*)$'), MARK_POST = new RegExp('^(.*\\d\\)?)(\\s?)(' + MARK + ')(\\)?)$');
+  function stripMark(t) {
+    var m = MARK_PRE.exec(t), r;
+    if (m) r = { core: m[1] + m[4], cur: m[2], mk: { at: 'pre', sep: m[3], inside: /^[(-]/.test(m[4]) } };
+    else if ((m = MARK_POST.exec(t))) r = { core: m[1] + m[4], cur: m[3], mk: { at: 'post', sep: m[2], inside: m[4] === ')' } };
+    else return null;
+    if (WORDLIKE.test(r.cur) && !/\./.test(r.core)) return null;
+    return r;
+  }
   function parseNum(text) {
-    var t = String(text).trim(); if (t === '-' || t === '–' || t === '—') return { v: 0, dp: 0, dash: true, d: '0' };
-    var m = /^(\()?(-)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?)(\))?$/.exec(t); if (!m || (!!m[1]) !== (!!m[5])) return null;
+    var t = String(text).trim(); if (t === '-' || t === '\u2013' || t === '\u2014') return { v: 0, dp: 0, dash: true, d: '0' };
+    var mark = /*MUT-CURRENCY*/ stripMark(t), u = mark ? mark.core : t;
+    var m = /^(\()?(-)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?)(\))?$/.exec(u); if (!m || (!!m[1]) !== (!!m[5])) return null;
     var v = Number(m[3].replace(/,/g, '')); if (m[1] /*MUT-BRACKET*/) v = -v; if (m[2]) v = -v;
-    return { v: v, dp: m[4] ? m[4].length : 0, dash: false, d: (!!m[1] !== !!m[2] ? '-' : '') + m[3].replace(/,/g, '') };   // d: the same number as a decimal STRING (sign, integer part, fraction), never a float (SHEET_FRONT_DOOR §30)
+    var n = { v: v, dp: m[4] ? m[4].length : 0, dash: false, d: (!!m[1] !== !!m[2] ? '-' : '') + m[3].replace(/,/g, '') };   // d: the same number as a decimal STRING (sign, integer part, fraction), never a float (SHEET_FRONT_DOOR §30)
+    if (mark) { n.cur = mark.cur; n.mk = mark.mk; n.core = mark.core; }
+    return n;
   }
   function modeShare(vals) { var best = 0; vals.forEach(function (v) { var n = 0; vals.forEach(function (w) { if (Math.abs(w - v) <= EDGE_TOL) n++; }); if (n > best) best = n; }); return vals.length ? best / vals.length : 0; }
 
@@ -138,8 +155,9 @@
     var sheet = {}, map = {}, dpMax = 0;
     Object.keys(grid).forEach(function (a) {
       var g = grid[a], n = parseNum(g.text);
-      if (n && !numCol[g.col] && (n.dash || !/[.,()]|^-/.test(g.text))) n = null;   // outside a number column only a figure printed AS a figure (decimals, separators, sign, brackets) is a number; bare digits are a code
+      if (n && !n.cur && !numCol[g.col] && (n.dash || !/[.,()]|^-/.test(g.text))) n = null;   // outside a number column only a figure printed AS a figure (decimals, separators, sign, brackets, a currency mark) is a number; bare digits are a code
       sheet[a] = n ? { v: n.v, t: 'n', text: g.text } : { v: g.text, t: 's', text: g.text };
+      /*MUT-CURKEEP*/ if (n && n.cur) sheet[a].cur = n.cur;   // the currency mark as printed (RM, USD, $ ...), kept per cell for the Currency role (SHEET_FRONT_DOOR §34 / §36 R-A)
       if (n && n.dp > dpMax) dpMax = n.dp;
       map[a] = { page: pageNo, box: [g.x0, g.top /*MUT-BOX*/, g.x1, g.bot].map(function (v) { return Math.round(v * 100) / 100; }) };
     });
@@ -209,11 +227,13 @@
     return R;
   }
   function split(a) { var m = /^([A-Z]+)(\d+)$/.exec(a), c = 0; for (var i = 0; i < m[1].length; i++) c = c * 26 + (m[1].charCodeAt(i) - 64); return [c - 1, Number(m[2]) - 1]; }
+  // a figure that was printed with a currency mark keeps it in the workbook as its number format ("RM "#,##0.00): the cell is a NUMBER and still shows what the page printed
+  function markFormat(c) { var n = parseNum(c.text), q = function (s) { return '"' + s.replace(/"/g, '""') + '"'; }; return n && n.mk ? (n.mk.at === 'pre' ? q(n.cur + n.mk.sep) + '#,##0.00' : '#,##0.00' + q(n.mk.sep + n.cur)) : '#,##0.00'; }
   function toWorkbook(XLSX, R) {
     var ws = {}, maxR = 0, maxC = 0, src = [['cell', 'page', 'x0', 'y0', 'x1', 'y1', 'printed']];
     Object.keys(R.sheet).forEach(function (a) {
       var c = R.sheet[a], rc = split(a); /*MUT-XLSX*/ maxC = Math.max(maxC, rc[0]); maxR = Math.max(maxR, rc[1]);
-      ws[a] = c.t === 'n' ? { t: 'n', v: c.v, z: '#,##0.00' } : { t: 's', v: c.v }; if (c.f) ws[a].f = c.f;
+      ws[a] = c.t === 'n' ? { t: 'n', v: c.v, z: c.cur ? markFormat(c) : '#,##0.00' } : { t: 's', v: c.v }; if (c.f) ws[a].f = c.f;
       var m = R.map[a]; src.push([a, m.page, m.box[0], m.box[1], m.box[2], m.box[3], c.text]);
     });
     ws['!ref'] = 'A1:' + colName(maxC) + (maxR + 1);

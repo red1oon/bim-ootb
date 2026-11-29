@@ -18,7 +18,7 @@
 //   MFL5 SEED ITEMS    GardenWorld's own KPI1, KPI2 and Calendar each appear on the role-102 Home as a named gadget, drawn as "Not ported yet (<kind>)" with a `§DASH-UNPORTED id=<id> name="<name>" kind=<kind>` line (statusline, statusline, calendar - AD_StatusLine and the ZK calendar are not in the twin);
 //                      "Donate" (the seed's own HTML gadget) is now DRAWN as HTML (it was one of the unported). None is dropped silently.
 //   MFL6 STOP          the System Administrator stops the bundle: registry not ACTIVE; 0 rows of it left in both tables; the role-102 Home no longer has the item and still has the 8 legacy gadgets; base hash = pin.
-//   MFL8 OFFLINE DONATE the seed's Donate gadget frames www.idempiere.org (legacy data, kept as legacy draws it); with that host unreachable the request is refused, there is no page error, the frame element is present and every other gadget is drawn.
+//   MFL8 (RE-STATED 2026-11-29, §32: the Donate gadget is off by data) NO DONATE REQUEST: 0 requests to www.idempiere.org and 0 frames on the Home. (Was: the seed's Donate gadget frames www.idempiere.org; with that host unreachable the request is refused, there is no page error, the frame element is present and every other gadget is drawn.
 //   MFL7 0 page errors on every page of the run.
 // MUTANTS (MFL_MUTANTS=1; each an in-memory copy of the real file, applied exactly once or the child aborts as a CRASH, which is NOT a kill): the access row is ignored (every role sees the item) -> MFL4 · the Line order is ignored -> MFL2 · a link to a target that is not in
 //   the dictionary is accepted -> MFL3 · Stop leaves the rows behind -> MFL6.
@@ -41,7 +41,7 @@ function baseOracle() {
   return sha256(Buffer.from(man, 'utf8'));
 }
 var ORA = JSON.parse(fs.readFileSync(process.env.DS_ORACLE || '/home/red1/bim-compiler/scripts/bridge/out/dashboard_select_legacy.json', 'utf8'));
-var LEGACY102 = (function () { var c = ORA.cases.filter(function (x) { return x.name.indexOf('GardenAdmin') === 0; })[0]; return c.main.map(function (id) { return c.detail.filter(function (d) { return d.id === id; })[0].name; }); })();
+var LEGACY102 = (function () { var c = ORA.cases.filter(function (x) { return x.name.indexOf('GardenAdmin') === 0; })[0]; return c.main.map(function (id) { return c.detail.filter(function (d) { return d.id === id; })[0].name; }); })().filter(function (n) { return n !== 'Donate'; });   // RE-STATED 2026-11-29 (SHEET_FRONT_DOOR §32; owner: "Remove donate page from our Kernel ERP"): the legacy oracle's Home MINUS the one gadget the owner had made inactive by data (erp/ad_dashboard_overlay.js); every other gadget and the order are still the oracle's
 
 (async function () {
   say('═══ W-MF-LENS — the Micro Finance lens as legacy\'s own home dashboard: HTML gadget, links resolved against the dictionary, access by role, seed items named (§42.5) ═══' + (MUT ? '  MUTANT=' + J(MUT.map(function (e) { return e.file.split('/').pop(); })) : '') + '\n');
@@ -124,12 +124,13 @@ var LEGACY102 = (function () { var c = ORA.cases.filter(function (x) { return x.
     var g = g102.filter(function (x) { return x.id === s[0]; })[0];
     return g && g.name === s[1] && g.kind === s[2] && /Not ported yet \(/.test(g.text) && logs.some(function (l) { return l.indexOf('§DASH-UNPORTED id=' + s[0] + ' name="' + s[1] + '" kind=' + s[2]) === 0; });
   });
-  var donate = g102.filter(function (x) { return x.id === 200005; })[0], donateHtml = await pg.evaluate(function () { var g = document.querySelector('#idmp-home .idmp-gadget[data-gadget-id="200005"] .idmp-pa .content'); return g ? g.innerHTML.length : 0; });
-  verdict('MFL5', seedOk && !!donate && donate.kind === 'html' && donateHtml > 10 && !/Not ported yet/.test(donate.text), 'KPI1 / KPI2 / Calendar each a named "Not ported yet" gadget with a §DASH-UNPORTED line (' + seedOk + '); Donate (seed HTML gadget) drawn as HTML (' + donateHtml + ' chars, kind ' + (donate && donate.kind) + ')', J({ seed: SEED.map(function (s) { return g102.filter(function (x) { return x.id === s[0]; })[0]; }) }));
+  // RE-STATED 2026-11-29 (SHEET_FRONT_DOOR §32, owner: "Remove donate page from our Kernel ERP"): the seed's HTML gadget "Donate" is no longer on the Home (IsActive N by data), so MFL5 now asserts it is ABSENT while KPI1 / KPI2 / Calendar stay; the HTML-gadget drawing path itself is still proven by the Micro Finance gadget (MFL1/MFL2: kind html, 6 anchors)
+  var donate = g102.filter(function (x) { return x.id === 200005 || x.name === 'Donate'; })[0], donateRow = await one('SELECT isactive AS a FROM pa_dashboardcontent WHERE pa_dashboardcontent_id=200005');
+  verdict('MFL5', seedOk && !donate && donateRow.a === 'N', 'KPI1 / KPI2 / Calendar each a named "Not ported yet" gadget with a §DASH-UNPORTED line (' + seedOk + '); Donate not on the Home (' + (donate ? 'PRESENT' : 'absent') + ') and its row still in the table with IsActive ' + donateRow.a, J({ seed: SEED.map(function (s) { return g102.filter(function (x) { return x.id === s[0]; })[0]; }) }));
 
-  // MFL8 OFFLINE DONATE: the Donate gadget's iframe to www.idempiere.org (legacy seed data, drawn as legacy draws it) fails QUIETLY when the host is unreachable: the request was made and refused, no page error, the frame element is there, and every other gadget of the Home is drawn
-  var frameEl = await pg.evaluate(function () { return document.querySelectorAll('#idmp-home .idmp-gadget[data-gadget-id="200005"] iframe').length; });
-  verdict('MFL8', frameHits.length >= 1 && frameEl === 1 && errors === 0 && J(names102) === J(want102), 'Donate frame host unreachable: ' + frameHits.length + ' request(s) refused, ' + frameEl + ' iframe in the gadget, ' + errors + ' page errors, all ' + names102.length + ' gadgets still drawn', J({ frameHits: frameHits.slice(0, 2) }));
+  // MFL8 (RE-STATED 2026-11-29, SHEET_FRONT_DOOR §32; was: the Donate frame's request refused quietly): the Home makes 0 requests to www.idempiere.org, draws 0 frames of it, has no page error, and every other gadget is drawn
+  var frameEl = await pg.evaluate(function () { return document.querySelectorAll('#idmp-home iframe').length; });
+  verdict('MFL8', frameHits.length === 0 && frameEl === 0 && errors === 0 && J(names102) === J(want102), 'Home: ' + frameHits.length + ' request(s) to www.idempiere.org, ' + frameEl + ' iframe on the Home, ' + errors + ' page errors, all ' + names102.length + ' gadgets still drawn', J({ frameHits: frameHits.slice(0, 2) }));
   // ───────────────── MFL3 links, X of N ─────────────────
   say('§S4 every link: dictionary target, resolver, a real click');
   var resolved = [], opened = 0, detail = [];
