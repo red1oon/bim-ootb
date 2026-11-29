@@ -25,17 +25,18 @@ var rec = {};
     if (r.doc) { try { await r.doc.destroy(); } catch (e) { /* gone */ } }
     o.opened = true; var items = r.items[0] || []; o.text = items.length > 0; if (!items.length) continue;
     var txt = items.map(function (it) { return it.s || ''; }).join(' '); o.doc = /\b(tax invoice|invoice|receipt|quotation|statement of account|purchase order|delivery order|credit note|debit note|bill to|amount due|grand total|sub ?total|rechnung)\b/i.test(txt);
-    var R = RR.read(r.items, { page: 1 }), cells = Object.keys(R.sheet); o.table = cells.length > 0; if (!o.table) continue;
+    var R = RR.read(r.items, { page: 1 }), cells = Object.keys(R.sheet); o.style = R.style || 'dot'; o.table = cells.length > 0; if (!o.table) continue;   // style: the reader's per-document number style (R-A2); the pinned baseline has none = dot
     o.sheetHash = crypto.createHash('sha1').update(JSON.stringify([R.sheet, R.map, R.verdict, R.reason, R.checks])).digest('hex');
-    o.cells = {}; cells.forEach(function (a) { var k = R.sheet[a]; o.cells[a] = [k.t, k.t === 'n' ? k.v : 0, k.cur ? 1 : 0].join('|'); });   // type, value (numbers only), has mark: no text
+    o.cells = {}; cells.forEach(function (a) { var k = R.sheet[a]; o.cells[a] = [k.t, k.t === 'n' ? k.v : 0, k.cur ? 1 : 0, R.style === 'comma' && RR.parseNum(k.text, 'comma') ? 1 : 0].join('|'); });   // type, value (numbers only), has mark: no text
     o.cur = cells.filter(function (a) { return R.sheet[a].cur; }).length; o.verdict = R.verdict;
     var byCol = {}; cells.forEach(function (a) { var m = /^([A-Z]+)(\d+)$/.exec(a); if (R.sheet[a].t === 'n') byCol[m[1]] = (byCol[m[1]] || 0) + 1; });
     o.numCols = Object.keys(byCol).filter(function (c) { return byCol[c] >= 2; }).length; o.numCells = cells.filter(function (a) { return R.sheet[a].t === 'n'; }).length;
     o.sumsOk = R.checks.filter(function (c) { return c.kind === 'SUM' && c.ok; }).length;
     var s = null; try { s = DM.suggest(SD, R); } catch (e) { s = null; } o.suggest = !!s;
   }
-  var hs = Object.keys(rec), T = { N: hs.length, notOpened: 0, noText: 0, table: 0, tableNumCol: 0, tableNoNumbers: 0, addsUp: 0, doesNot: 0, inconclusive: 0, suggest: 0, reached: 0, docs: 0, docTable: 0, docNumCol: 0, docAddsUp: 0, docInconclusive: 0, docSuggest: 0 };
-  hs.forEach(function (h) { var o = rec[h]; if (!o.opened) { T.notOpened++; return; } if (!o.text) { T.noText++; return; } if (o.doc) T.docs++; if (!o.table) return; T.table++; if (o.doc) T.docTable++; if (o.numCols >= 1) { T.tableNumCol++; if (o.doc) T.docNumCol++; } if (o.numCells === 0) T.tableNoNumbers++; if (o.verdict === 'ADDS_UP') { T.addsUp++; if (o.doc) T.docAddsUp++; } else if (o.verdict === 'DOES_NOT_ADD_UP') T.doesNot++; else { T.inconclusive++; if (o.doc) T.docInconclusive++; } if (o.suggest) { T.suggest++; if (o.doc) T.docSuggest++; } if (o.cur) T.reached++; });
+  var hs = Object.keys(rec), T = { mixedRefused: 0, comma: 0, dot: 0, undecided: 0, N: hs.length, notOpened: 0, noText: 0, table: 0, tableNumCol: 0, tableNoNumbers: 0, addsUp: 0, doesNot: 0, inconclusive: 0, suggest: 0, reached: 0, docs: 0, docTable: 0, docNumCol: 0, docAddsUp: 0, docInconclusive: 0, docSuggest: 0 };
+  hs.forEach(function (h) { var o = rec[h]; if (!o.opened) { T.notOpened++; return; } if (!o.text) { T.noText++; return; } if (o.doc) T.docs++; if (!o.table) return; T.table++; if (o.doc) T.docTable++; if (o.numCols >= 1) { T.tableNumCol++; if (o.doc) T.docNumCol++; } if (o.numCells === 0) T.tableNoNumbers++; if (o.verdict === 'ADDS_UP') { T.addsUp++; if (o.doc) T.docAddsUp++; } else if (o.verdict === 'DOES_NOT_ADD_UP') T.doesNot++; else { T.inconclusive++; if (o.doc) T.docInconclusive++; } if (o.suggest) { T.suggest++; if (o.doc) T.docSuggest++; } if (o.cur || o.style === 'comma') T.reached++; });
+  hs.forEach(function (h) { var o = rec[h]; if (o.style === 'mixed-refused') T.mixedRefused = (T.mixedRefused || 0) + 1; if (o.style === 'comma') T.comma = (T.comma || 0) + 1; if (o.style === 'dot') T.dot = (T.dot || 0) + 1; if (o.style === 'undecided') T.undecided = (T.undecided || 0) + 1; });
   fs.writeFileSync(OUT, JSON.stringify(rec));
   console.log = quiet; quiet('§RA set=' + SET + ' tree=' + path.basename(ROOT) + ' ' + Object.keys(T).map(function (k) { return k + '=' + T[k]; }).join(' '));
   process.exit(0);

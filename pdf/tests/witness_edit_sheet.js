@@ -48,7 +48,7 @@ var MUTANTS = {
   'no-resize': { kills: 'H9', file: 'pdf/index.html', from: 'var skip = false; /*MUT-NORESIZE*/', to: 'var skip = true;' },
   'follow-off': { kills: 'E3', file: 'pdf/pdf_write.js', from: '/*MUT-FOLLOW*/', to: 'edits = edits.slice(0, 1); followed = [];' },
   'broken-total-repaired': { kills: 'E3F', file: 'pdf/pdf_write.js', from: 'if (!c.ok /*MUT-REPAIR*/) return;', to: 'if (false) return;' },
-  'float-arithmetic': { kills: 'E3F', file: 'pdf/pdf_write.js', from: '/*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text).d), memo[a]))', to: 'String(RR.parseNum(R.sheet[a].text).v + Number(decStr(memo[a])))' },
+  'float-arithmetic': { kills: 'E3F', file: 'pdf/pdf_write.js', from: '/*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text, R.style).d), memo[a]))', to: 'String(RR.parseNum(R.sheet[a].text, R.style).v + Number(decStr(memo[a])))' },
   'followed-second-step': { kills: 'E3F', file: 'pdf/index.html', from: '/*MUT-TWOSTEP*/', to: 'if (!W.ok && edits.length > 1) { var w1 = await PdfWrite.rewriteText(S.bytes, edits.slice(0, 1), { substitute: true }); if (w1.ok) S.bytes = w1.bytes; }' },
   'one-sheet-only': { kills: 'H9', file: 'pdf/index.html', from: 'if (!S.lines.length || s === sh || wb.SheetNames.indexOf(s) >= 0) return;', to: 'return;' }
 };
