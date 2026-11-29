@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ar_SA.xml"
   ],
-  "rows": 1146,
-  "translated": 1043,
+  "rows": 1148,
+  "translated": 1045,
   "untranslated": 103
  },
  "labels": {
@@ -1158,10 +1158,12 @@
   "ui_reply_saved": "تم الحفظ في الطلب على هذا الجهاز.",
   "ui_reply_files_sent": "تم إرسال ملفات الصورة والصوت إلى الفريق.",
   "ui_reply_files_queued": "ستُرسل ملفات الصورة والصوت إلى الفريق عندما يتمكن هذا الهاتف من الوصول إليه.",
-  "ui_reply_err": "لم يتم الحفظ: {why}"
+  "ui_reply_err": "لم يتم الحفظ: {why}",
+  "ui_gothere_desc_close": "إخفاء الطريق",
+  "ui_reply_gps_wait": "جارٍ تحديد موقعك…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [

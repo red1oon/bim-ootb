@@ -481,7 +481,7 @@ function setupMeasure(A) {
   // button; the place-in-words code (viewer/go_there.js) is loaded by APP.lazy('gothere') when the button is pressed — nothing of it at boot.
   A._goThereButton = function(show) {
     var b = document.getElementById('clash-gothere-btn');
-    if (!show) { if (b) b.style.display = 'none'; return; }
+    if (!show) { if (b) b.style.display = 'none'; if (A.closeGoThereRoute) A.closeGoThereRoute('dismiss'); return; }   // WO-51: the clash view dismissed -> the route and its words go too
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.id = 'clash-gothere-btn';
       b.style.cssText = 'position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:300;min-height:44px;padding:8px 16px;border:0;border-radius:22px;' +

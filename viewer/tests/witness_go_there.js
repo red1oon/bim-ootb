@@ -15,9 +15,13 @@
 //   P2  boot: no go_there.js request before the button is pressed (and none of the navigate stack); exactly one after
 //   P3  the #clash= landing shows the button (phone: inside the viewport, nothing on top of it at its centre); pressing it opens the sheet with the text = the independent text, in a font ≥ 20 px,
 //       `§GO_THERE level=room …` logged; a tapped list row shows it too
-//   P4  "Show the way": the drawer's own meshes (owner 'gothere') = a line door -> point at the storey floor + a halo and a marker at each end (numbers); closing the sheet removes them
+//   P4  "Show the way" (WO-51): the drawer's own meshes (owner 'gothere') = ONE line FROM THE ENTRANCE (starts at the graph's exit node, ends room door -> point at the room's walking height; halo + marker at
+//       entrance, door, point) when the room graph reaches an exterior door, else today's door -> point at the storey floor (halo + marker at each end) with why= logged; P4c the sentence stays in
+//       #gothere-desc (same text, >= 16 px, inside the viewport), §GO_THERE_DESC shown=1; P4b the box's close removes the route and the box
+//   N8  (WO-51) the way in over the REAL room_graph.js on a tiny graph: starts at the exterior door with the shortest WALK (not the plan-nearest), crosses the stair, ends room door -> clash; no room / no exit named
 //   P5  desktop: the button is there and the text is the same
 // RED CONTROLS (each must be DETECTED, else the verdict is INCONCLUSIVE): R1 frame flipped -> N1 fails; R2 storey test removed -> N4 fails; R3 (browser) the frame flipped in the served file -> P1 fails
+//   R4 (WO-51) the reversal removed (the line runs room -> exit) -> N8 fails
 // Run: node viewer/tests/witness_go_there.js
 'use strict';
 const { chromium } = require(process.env.PW || (require('os').homedir() + '/bim-ootb/tests/node_modules/playwright'));
@@ -101,6 +105,33 @@ function nodeCases(GT, tag) {
   return out;
 }
 
+// N8 (WO-51): rooms R1 (the clash's, Level 2) -E1- R2 -E2- stair upper SU -E3- stair lower SL -E2- lobby R0 (Level 1) -E4- EXIT::dA 'Front door' (walk 5 m); R0 -E4- EXIT::dB 'Back door' walk 200 m, though
+//   dB stands 5 m from R1 in PLAN (a plan-nearest rule would pick it). Walk from R1: R1->R2 = |(5,3)-(15,3)| = 10 (E1 weighs centre to centre), +5 +6 +5 to R0, +5 to dA = 31  <  via dB 10+5+6+5+200 = 226.
+//   So: entrance = dA; the line = dA(30,3,0) R0(25,3,0) SL(20,3,0) SU(20,5,3) R2(15,3,3), the room's centre dropped, then the room door (10,3) and the clash (7,4), both at R1's walkZ 3; storeys Level 1 -> Level 2;
+//   rooms on the route R0 R2 R1 = 3; length = 5 + 5 + hypot(0,2,3) + hypot(5,2,0) + 5 + hypot(3,1) = 15 + 3.6056 + 5.3852 + 3.1623 = 27.153 m.
+function routeCase(GT) {
+  const RG = require(path.join(ROOT, 'common', 'room_graph.js'));
+  const _log = console.log; console.log = () => {};   // room_graph.js prints its own §PATH_LEGAL line; not this witness's
+  try {
+    const nd = (guid, kind, storey, cx, cy, z, name) => ({ guid, kind, name: name || guid, storey, cx, cy, cz: z, walkZ: z });
+    const nodes = { R1: nd('R1', 'room', 'Level 2', 5, 3, 3), R2: nd('R2', 'room', 'Level 2', 15, 3, 3), SU: nd('SU', 'stairwp', 'Level 2', 20, 5, 3), SL: nd('SL', 'stairwp', 'Level 1', 20, 3, 0),
+      R0: nd('R0', 'room', 'Level 1', 25, 3, 0), 'EXIT::dA': nd('EXIT::dA', 'exit', 'Level 1', 30, 3, 0, 'Front door'), 'EXIT::dB': nd('EXIT::dB', 'exit', 'Level 1', 0, 0, 0, 'Back door') };
+    const edges = [{ a: 'R1', b: 'R2', kind: 'E1', doorGuid: 'd12', doorName: 'Door 12' }, { a: 'R2', b: 'SU', kind: 'E2', w: 5 }, { a: 'SU', b: 'SL', kind: 'E3', w: 6 }, { a: 'SL', b: 'R0', kind: 'E2', w: 5 },
+      { a: 'R0', b: 'EXIT::dA', kind: 'E4', w: 5, doorGuid: 'dA' }, { a: 'R0', b: 'EXIT::dB', kind: 'E4', w: 200, doorGuid: 'dB' }];
+    const graph = { nodes: [nodes.R1, nodes.R2, nodes.R0], nodesByGuid: nodes, edges };
+    const r = { room_guid: 'R1', point: { x: 7, y: 4, z: 3.6 }, door_x: 10, door_y: 3, door_guid: 'd12', door: 'Door 12', floorZ: 3, storey: 'Level 2' };
+    const e = GT.entranceRoute(RG, graph, r);
+    const want = [[30, 3, 0], [25, 3, 0], [20, 3, 0], [20, 5, 3], [15, 3, 3], [10, 3, 3], [7, 4, 3]];
+    const ptsOk = !!e.ok && e.points.length === want.length && e.points.every((p, i) => Math.abs(p.x - want[i][0]) < 1e-9 && Math.abs(p.y - want[i][1]) < 1e-9 && Math.abs(p.z - want[i][2]) < 1e-9);
+    const line = GT.routeLogLine(e, 7, r), lenOk = !!e.ok && Math.abs(e.length_m - 27.153) < 0.001;
+    const noRoom = GT.entranceRoute(RG, graph, Object.assign({}, r, { room_guid: null })), noExit = GT.entranceRoute(RG, { nodes: graph.nodes, nodesByGuid: Object.fromEntries(Object.entries(nodes).filter(([k]) => !/^EXIT::/.test(k))), edges: edges.slice(0, 4) }, r);
+    const ok = ptsOk && lenOk && e.entrance_guid === 'EXIT::dA' && e.path[0] === 'EXIT::dA' && e.path[e.path.length - 1] === 'R1' && e.rooms_on_route === 3 && e.markers.length === 3 &&
+      line === '§GO_THERE_ROUTE from=entrance entrance_door=Front door rooms_on_route=3 storeys=Level 1\u2192Level 2 length_m=27.2 meshes=7' &&
+      !noRoom.ok && noRoom.why === 'no-room' && !noExit.ok && noExit.why === 'no-route' && GT.routeLogLine(noExit, 4, r) === '§GO_THERE_ROUTE from=room-door why=no-route door=Door 12 meshes=4';
+    return { ok, d: line + ' | points ' + JSON.stringify((e.points || []).map(p => [p.x, p.y, p.z])) + ' | path ' + JSON.stringify(e.path) + ' | length ' + (e.length_m && e.length_m.toFixed(3)) + ' | no room -> ' + noRoom.why + ' | no exit -> ' + noExit.why + ' ' + GT.routeLogLine(noExit, 4, r) };
+  } catch (err) { return { ok: false, d: 'threw: ' + err.message }; } finally { console.log = _log; }
+}
+
 (async () => {
   S('── PART 1: the pure function in node ──');
   const GT = load(SRC);
@@ -111,6 +142,9 @@ function nodeCases(GT, tag) {
     ['N6b', 'nothing within the storey height: level storey', 'N6d_'], ['N6c', 'no level at all: level none', 'N6d_'], ['N6d', 'one level only: no storey height, no near', 'N6d_'], ['N6e', 'the point inside a named element: "at"', 'N6d_'], ['N6f', 'two boxes hold the point: the nearer centre wins, not the smaller guid', 'N6d_'],
     ['N7', 'door at the room centre: no frame', 'N7d']].forEach(([k, what, dk]) => check(k + ' ' + what, N[k] === true, N[dk]));
 
+  // N8 (WO-51) the way in, over the REAL room_graph.js (escapeRoute + shortestPath) on a tiny graph whose numbers are set here
+  const N8 = routeCase(GT); check('N8 (WO-51) the way in: the route STARTS at the exterior door with the shortest WALK (not the nearest in plan), crosses the stair, ENDS room door -> clash; no room / no exit -> named', N8.ok, N8.d);
+
   // red controls (node)
   const redFrame = load(mutate(SRC, 'dx * (-fy) + dy * fx', 'dx * fy + dy * (-fx)'));
   const NR1 = nodeCases(redFrame); const r1 = NR1.N1 === false;
@@ -118,6 +152,8 @@ function nodeCases(GT, tag) {
   const redStorey = load(mutate(SRC, 'if (l.floorZ <= z) pick = l;', 'pick = l;'));
   const NR2 = nodeCases(redStorey); const r2 = NR2.N4 === false;
   S('§W-GO-THERE RED R2 storey test removed -> N4 ' + (r2 ? 'FAILS as required' : 'still passes (control not detected)') + ' — ' + NR2.N4d);
+  const NR4 = routeCase(load(mutate(SRC, 'var pts = poly.slice().reverse()', 'var pts = poly.slice()'))); const r4 = NR4.ok === false;
+  S('§W-GO-THERE RED R4 (WO-51) the reversal removed (the line runs room -> exit) -> N8 ' + (r4 ? 'FAILS as required' : 'still passes (control not detected)') + ' — ' + NR4.d);
 
   // ───────────────────────────────────────────────── PART 2: headless phone on Duplex ─────────────────────────────────────────────────
   const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.sql': 'text/plain', '.db': 'application/octet-stream', '.png': 'image/png', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.bin': 'application/octet-stream' };
@@ -292,25 +328,47 @@ function nodeCases(GT, tag) {
   check('P3b pressing it opens the sheet: text = the independent text, font ≥ 20 px, a bottom sheet in the top layer', !!sheet && sheet.shown && sheet.text === expectedL && sheet.font >= 20 && sheet.pop, JSON.stringify(sheet) + ' expected="' + expectedL + '" ' + sheetLines.join(' | '));
   check('P3c §GO_THERE level=room logged with the numbers', !!gl1 && /level=room /.test(gl1) && gl1.indexOf('ahead_m=' + ind[li].ahead_m) > 0 && gl1.indexOf('side_m=' + ind[li].side_m) > 0, gl1);
   check('P2d exactly one go_there.js request, after the press', P1.reqs.filter(u => /\/go_there\.js/.test(u)).length === 1, P1.reqs.filter(u => /\/go_there\.js/.test(u)).join(','));
-  // P4: Show the way
+  // P4: Show the way (WO-51: the route runs FROM THE ENTRANCE when the room graph reaches an exterior door; else today's door -> point line, the reason logged)
   const rs = await P1.page.evaluate(() => { const b = document.getElementById('gothere-route'); if (!b) return null; b.click();
     const out = []; APP.scene.traverse(o => { if (o.userData && o.userData._routeOwner === 'gothere') out.push(o); });
+    const er = APP._goThereRoute || null, g = APP.getRoomGraph ? APP.getRoomGraph() : null, ex = er && er.ok && g ? g.nodesByGuid[er.entrance_guid] : null, rm = g ? g.nodesByGuid[APP._goThere.room_guid] : null;
+    const d = document.getElementById('gothere-desc'), dr = d ? d.getBoundingClientRect() : null;
     return { n: out.length, lines: out.filter(o => o.type === 'Line').map(o => Array.from(o.geometry.attributes.position.array)), marks: out.filter(o => o.type !== 'Line').map(o => [o.position.x, o.position.y, o.position.z]),
-      door: APP._goThere.door_x != null ? [APP._goThere.door_x, APP._goThere.door_y] : null, P: APP._goThere.point, floorZ: APP._goThere.floorZ, off: [APP.modelOffset.x, APP.modelOffset.y, APP.modelOffset.z] }; });
+      door: APP._goThere.door_x != null ? [APP._goThere.door_x, APP._goThere.door_y] : null, P: APP._goThere.point, floorZ: APP._goThere.floorZ, off: [APP.modelOffset.x, APP.modelOffset.y, APP.modelOffset.z],
+      ok: !!(er && er.ok), exit: ex ? { kind: ex.kind, x: ex.cx, y: ex.cy, z: isFinite(ex.walkZ) ? ex.walkZ : ex.cz } : null, roomZ: rm && isFinite(rm.walkZ) ? rm.walkZ : null,
+      desc: d ? { shown: getComputedStyle(d).display !== 'none', text: (d.querySelector('#gothere-desc-text') || {}).textContent, font: parseFloat(getComputedStyle(d).fontSize), l: dr.left, t: dr.top, r: dr.right, b: dr.bottom, vw: innerWidth, vh: innerHeight } : null,
+      sheet: getComputedStyle(document.getElementById('gothere-panel')).display }; });
   let p4 = false, p4d = 'no route button';
+  for (let i = 0; i < 25 && !P1.cons.slice(c0).some(t => /^§GO_THERE_ROUTE /.test(t)); i++) await sleep(200);
+  const rl = P1.cons.slice(c0).find(t => /^§GO_THERE_ROUTE /.test(t)), dl = P1.cons.slice(c0).find(t => /^§GO_THERE_DESC shown=1 /.test(t));
   if (rs) {
     const T = (x, y, z) => [x - rs.off[0], z - rs.off[2] + 0.05, -(y - rs.off[1])];   // ifc -> three, + the drawer's 0.05 lift (computed here from the model offset)
-    const e0 = T(rs.door[0], rs.door[1], rs.floorZ), e1 = T(rs.P.x, rs.P.y, rs.floorZ), near = (a, b) => a.every((v, k) => Math.abs(v - b[k]) < 1e-4);
-    const ln = rs.lines[0] || [], lineOk = rs.lines.length === 1 && ln.length === 6 && near(ln.slice(0, 3), e0) && near(ln.slice(3), e1);
-    const mk = rs.marks.length === 4 && [e0, e1].every(e => rs.marks.filter(m => near(m, e)).length === 2);
-    p4 = lineOk && mk; p4d = 'line ' + (lineOk ? 'door->point equal' : 'DIFFERS ' + JSON.stringify(ln)) + ', marker meshes ' + rs.marks.length + (mk ? ' (halo + marker at each end)' : ' WRONG') + ' meshes=' + rs.n;
+    const near = (a, b) => a.every((v, k) => Math.abs(v - b[k]) < 1e-4), ln = rs.lines[0] || [];
+    if (rs.ok) {
+      // from the entrance: the line STARTS at the graph's exit node (kind 'exit') and ENDS door -> point at the room's walking height; markers: entrance, door, point (a halo + a marker each)
+      const z = rs.roomZ != null ? rs.roomZ : rs.floorZ, s0 = rs.exit ? T(rs.exit.x, rs.exit.y, rs.exit.z) : null, e0 = T(rs.door[0], rs.door[1], z), e1 = T(rs.P.x, rs.P.y, z), k = ln.length;
+      const lineOk = rs.lines.length === 1 && k >= 9 && !!s0 && rs.exit.kind === 'exit' && near(ln.slice(0, 3), s0) && near(ln.slice(k - 6, k - 3), e0) && near(ln.slice(k - 3), e1);
+      // §DOT_DROP (route_line.js) drops the FIRST marker when it is within 1 m of the next one (the entrance IS the room's door): then 4 marker meshes, else 6
+      const dropFirst = !!s0 && Math.hypot(s0[0] - e0[0], s0[1] - e0[1], s0[2] - e0[2]) < 1.0, want = dropFirst ? [e0, e1] : [s0, e0, e1];
+      const mk = rs.marks.length === want.length * 2 && want.every(e => e && rs.marks.filter(m => near(m, e)).length === 2);
+      p4 = lineOk && mk && new RegExp('^§GO_THERE_ROUTE from=entrance entrance_door=.+ rooms_on_route=\\d+ storeys=.+\u2192.+ length_m=[\\d.]+ meshes=' + (1 + want.length * 2) + '$').test(rl || '');
+      p4d = 'from=entrance: line ' + (lineOk ? 'exit -> ... -> door -> point (' + k / 3 + ' vertices)' : 'DIFFERS ' + JSON.stringify(ln).slice(0, 200)) + ', marker meshes ' + rs.marks.length + (mk ? ' (halo + marker at entrance, door, point)' : ' WRONG');
+    } else {
+      const e0 = T(rs.door[0], rs.door[1], rs.floorZ), e1 = T(rs.P.x, rs.P.y, rs.floorZ);
+      const lineOk = rs.lines.length === 1 && ln.length === 6 && near(ln.slice(0, 3), e0) && near(ln.slice(3), e1);
+      const mk = rs.marks.length === 4 && [e0, e1].every(e => rs.marks.filter(m => near(m, e)).length === 2);
+      p4 = lineOk && mk && /^§GO_THERE_ROUTE from=room-door why=(no-route|no-room) /.test(rl || '');
+      p4d = 'from=room-door: line ' + (lineOk ? 'door->point equal' : 'DIFFERS ' + JSON.stringify(ln)) + ', marker meshes ' + rs.marks.length + (mk ? ' (halo + marker at each end)' : ' WRONG') + ' meshes=' + rs.n;
+    }
   }
-  const rl = P1.cons.slice(c0).find(t => /^§GO_THERE_ROUTE /.test(t));
-  check('P4a Show the way draws door -> point with the existing drawer (owner gothere)', p4 && /§GO_THERE_ROUTE/.test(rl || ''), p4d + ' ' + (rl || ''));
-  await P1.page.evaluate(() => { const x = document.querySelector('#gothere-panel .bim-panel-close'); x.dispatchEvent(new PointerEvent('pointerup', { bubbles: false })); });
+  check('P4a Show the way draws ONE route with the existing drawer (owner gothere): from the entrance when the graph reaches an exterior door, else door -> point, the reason logged', p4, p4d + ' ' + (rl || ''));
+  const ds = rs && rs.desc;
+  check('P4c (WO-51) while the route is shown the sentence stays on screen in #gothere-desc (the same text, >= 16 px, inside the viewport; the sheet stepped aside), §GO_THERE_DESC shown=1 chars=<n>',
+    !!ds && ds.shown && ds.text === (sheet && sheet.text) && ds.font >= 16 && ds.l >= 0 && ds.t >= 0 && ds.r <= ds.vw && ds.b <= ds.vh && rs.sheet === 'none' && dl === '§GO_THERE_DESC shown=1 chars=' + ((sheet && sheet.text) || '').length, JSON.stringify(ds) + ' ' + (dl || 'no §GO_THERE_DESC'));
+  await P1.page.evaluate(() => { const x = document.getElementById('gothere-desc-close'); if (x) x.click(); });
   await sleep(500);
-  const left = await P1.page.evaluate(() => { let n = 0; APP.scene.traverse(o => { if (o.userData && o.userData._routeOwner === 'gothere') n++; }); return { meshes: n, panel: getComputedStyle(document.getElementById('gothere-panel')).display }; });
-  check('P4b closing the sheet removes the route', left.meshes === 0 && left.panel === 'none', JSON.stringify(left));
+  const left = await P1.page.evaluate(() => { let n = 0; APP.scene.traverse(o => { if (o.userData && o.userData._routeOwner === 'gothere') n++; }); const d = document.getElementById('gothere-desc'); return { meshes: n, desc: d ? getComputedStyle(d).display : 'absent' }; });
+  check('P4b closing the box removes the route and the box', left.meshes === 0 && left.desc === 'none', JSON.stringify(left) + ' ' + (P1.cons.slice(c0).find(t => /^§GO_THERE_DESC shown=0 /.test(t)) || ''));
   check('P3d no page errors on the landing run', P1.errs.length === 0, JSON.stringify(P1.errs));
   await P1.ctx.close();
 
@@ -364,9 +422,9 @@ function nodeCases(GT, tag) {
   MUT = null; await RR.ctx.close();
   await browser.close(); server.close();
 
-  const reds = r1 && r2 && r3;
+  const reds = r1 && r2 && r3 && r4;
   const verdict = fails ? 'FAIL' : (!reds || !popOk ? 'INCONCLUSIVE' : 'PASS');
-  S('§W-GO-THERE checks=' + checks + ' fail=' + fails + ' reds=' + (reds ? '3/3 detected' : 'NOT ALL DETECTED') + ' population=' + (popOk ? 'ok' : 'VACUOUS') + ' verdict=' + verdict);
+  S('§W-GO-THERE checks=' + checks + ' fail=' + fails + ' reds=' + (reds ? '4/4 detected' : 'NOT ALL DETECTED') + ' population=' + (popOk ? 'ok' : 'VACUOUS') + ' verdict=' + verdict);
   fs.writeFileSync(path.join(__dirname, 'witness_go_there.log'), log.join('\n') + '\n');
   process.exit(verdict === 'PASS' ? 0 : 1);
 })().catch(e => { S('§W-GO-THERE FATAL ' + (e && e.stack || e)); fs.writeFileSync(path.join(__dirname, 'witness_go_there.log'), log.join('\n') + '\n'); process.exit(1); });

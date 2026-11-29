@@ -38,6 +38,9 @@
 // TEXT. Built from the message table (msg), parts joined with ' · ':  Level 2 · Living Room A102 · enter by door Single-Flush — 0762 x 2032mm · 5 m ahead, 3 m to the left
 // ENTRY IN THE VIEWER: the button on the clash view (viewer/measure.js A._goThereButton) -> APP.lazy('gothere') -> A.openGoThere(clash): a sheet with the sentence large + "Show the way"
 //   (A.drawRoutePoints, owner 'gothere', door -> point) when the level is 'room' and the room has a door. Loaded on demand; nothing at boot.
+// WO-51 (bim-compiler prompts/MOBILE_PERF.md "the whole way in"): Show the way draws the walk FROM THE ENTRANCE (entranceRoute below: the exterior door with the shortest walk to the room) -> the room's
+//   door -> the clash, and keeps the sentence on screen in #gothere-desc while the route is shown. READ THE LOG: §GO_THERE_ROUTE from=entrance entrance_door= rooms_on_route= storeys=a→b length_m= meshes=
+//   (or from=room-door why=no-route|no-room door= meshes=)   §GO_THERE_DESC shown=1 chars=<n>  /  shown=0 why=<close|sheet|new|dismiss> meshes_cleared=<n>.
 (function (root) {
   'use strict';
 
@@ -58,7 +61,8 @@
     ui_gothere_none: 'no room or named element nearby',
     ui_gothere_nostorey: 'this model names no level here',
     ui_gothere_route: 'Show the way',
-    ui_gothere_wait: 'Finding the place…'
+    ui_gothere_wait: 'Finding the place…',
+    ui_gothere_desc_close: 'Hide the way'
   };
 
   function _num(v) { return typeof v === 'number' && isFinite(v); }
@@ -120,6 +124,9 @@
   function describePlace(point, model) {
     model = model || {};
     var msg = function (k) { var t = model.msg ? model.msg(k) : null; return t || DEFAULT_MSG[k] || k; };
+    // TODO(WO-51, storey owners): two owners can name a clash's storey differently. This one = the floor nearest BELOW the clash point (storeyAt); viewer/clash_reply.js clashLine = elements_meta.storey
+    //   of element A. Measured 2026-11-29 on Hospital, clash MEP|ELEC row 0: Level 3 here vs Level 4 there. Owner: "note internally in code TODO if such still occurs". Neither rule is changed; the Reply
+    //   send logs §STOREY_OWNER_MISMATCH when both are known and differ.
     var cands = levelCandidates(model.levels), st = storeyAt(point.z, cands);
     var out = { level: 'none', storey: st.storey, below_floor: !!st.below_floor, room: null, room_guid: null, room_named: false, door: null, door_guid: null, door_named: false,
       door_n: null, door_total: null, door_x: null, door_y: null, ahead_m: null, side: null, side_m: null, ahead_raw: null, left_raw: null, near: null, near_m: null,
@@ -200,8 +207,45 @@
       (r.level === 'near' ? ' near=' + r.near + ' near_m=' + r.near_m : '') + ' rooms=' + r.rooms + (r.below_floor ? ' below_floor=1' : '') + (r.storey_from ? ' storey_from=' + r.storey_from : '');
   }
 
+  // ── WO-51 THE WAY IN (pure: the room graph and its functions are handed in; node-testable) ──
+  // THE ENTRANCE RULE: the exterior door with the SHORTEST WALK to the clash's room. The model has no "main entrance" flag, so none is invented: RoomGraph.escapeRoute(room) (common/room_graph.js,
+  //   one Dijkstra over the room graph; exits = its 'exit' nodes, E4, a door measured to open to the outside) gives the nearest exterior door FROM the room, and every edge weighs the same both ways,
+  //   so that is the exterior door with the shortest walk TO the room.
+  // THE LINE: shortestPath(room, that door).polyline (the floor-hugging line the egress film draws, viewer/cpe_escape_route.js; cross-storey legs are the graph's own stair flights, E3), reversed so it
+  //   runs door -> ... -> the room; its last point (the room's centre) is replaced by the room's door describePlace chose, then the clash point, both at the room's walking height (walkZ, the one height
+  //   per storey the drawn line holds; describePlace's floorZ when the graph gives none). No polyline -> the path's own node positions. ONE route, drawn by viewer/route_line.js.
+  // Returns { ok:true, points, markers, entrance_guid, entrance_door, rooms_on_route, storey_from, storey_to, length_m, path }  or  { ok:false, why:'no-room'|'no-route' }.
+  function _nodePt(n) { return n && _num(n.cx) && _num(n.cy) ? { x: n.cx, y: n.cy, z: _num(n.walkZ) ? n.walkZ : (_num(n.cz) ? n.cz : 0) } : null; }
+  function entranceRoute(RG, graph, r) {
+    if (!r || !r.room_guid || !r.point) return { ok: false, why: 'no-room' };
+    var nodes = graph && graph.nodesByGuid, room = nodes ? nodes[r.room_guid] : null;
+    if (!RG || typeof RG.escapeRoute !== 'function' || !room) return { ok: false, why: 'no-route' };
+    var esc = null; try { esc = RG.escapeRoute(graph, r.room_guid, { log: function () {} }); } catch (e) { esc = null; }
+    if (!esc || !esc.exitGuid || !_num(esc.distance)) return { ok: false, why: 'no-route' };
+    var sp = null; try { sp = typeof RG.shortestPath === 'function' ? RG.shortestPath(graph, r.room_guid, esc.exitGuid) : null; } catch (e2) { sp = null; }
+    var fwd = (sp && sp.path && sp.path.length) ? sp.path : (esc.path || []);
+    var poly = (sp && sp.polyline && sp.polyline.length > 1) ? sp.polyline : fwd.map(function (g) { return _nodePt(nodes[g]); }).filter(Boolean);
+    if (poly.length < 2) return { ok: false, why: 'no-route' };
+    var pts = poly.slice().reverse().map(function (p) { return { x: p.x, y: p.y, z: _num(p.z) ? p.z : 0 }; });
+    var z = _num(room.walkZ) ? room.walkZ : (_num(r.floorZ) ? r.floorZ : pts[pts.length - 1].z);
+    pts.pop();   // the room's centre: the walk ends at the room's door, then the clash
+    var door = _num(r.door_x) && _num(r.door_y) ? { x: r.door_x, y: r.door_y, z: z } : null, clash = { x: r.point.x, y: r.point.y, z: z };
+    if (door) pts.push(door);
+    pts.push(clash);
+    var len = 0; for (var i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y, pts[i].z - pts[i - 1].z);
+    var ex = nodes[esc.exitGuid] || {}, path = fwd.slice().reverse();
+    return { ok: true, points: pts, markers: [pts[0]].concat(door ? [door] : []).concat([clash]), entrance_guid: esc.exitGuid,
+      entrance_door: _s(ex.name) || String(esc.exitGuid).replace(/^EXIT::/, ''), rooms_on_route: path.filter(function (g) { return nodes[g] && nodes[g].kind === 'room'; }).length,
+      storey_from: ex.storey == null ? null : ex.storey, storey_to: room.storey == null ? r.storey : room.storey, length_m: len, path: path };
+  }
+  function routeLogLine(er, meshes, r) {
+    if (er && er.ok) return '§GO_THERE_ROUTE from=entrance entrance_door=' + er.entrance_door + ' rooms_on_route=' + er.rooms_on_route + ' storeys=' + (er.storey_from == null ? '?' : er.storey_from) + '→' +
+      (er.storey_to == null ? '?' : er.storey_to) + ' length_m=' + er.length_m.toFixed(1) + ' meshes=' + meshes;
+    return '§GO_THERE_ROUTE from=room-door why=' + ((er && er.why) || 'no-route') + ' door=' + (r && r.door_guid ? (r.door || ('door ' + r.door_n + ' of ' + r.door_total)) : '') + ' meshes=' + meshes;
+  }
+
   var API = { describePlace: describePlace, frameOf: frameOf, storeyAt: storeyAt, storeyHeight: storeyHeight, levelCandidates: levelCandidates, round05: round05, distToBox: distToBox,
-    roomText: roomText, logLine: logLine, DEFAULT_MSG: DEFAULT_MSG };
+    roomText: roomText, logLine: logLine, entranceRoute: entranceRoute, routeLogLine: routeLogLine, DEFAULT_MSG: DEFAULT_MSG };
 
   // ───────────────────────────────── the viewer side (a browser only; the pure part above never reads the page) ─────────────────────────────────
   function setupGoThere(A) {
@@ -271,28 +315,67 @@
       if (!pt) { console.log('§GO_THERE level=none storey= room= door= ahead_m= side= side_m= (the clash pair has no position)'); return null; }
       var R = await _roomsReady();
       var r = describePlace(pt, _buildModel(R.graph, [c[0], c[1]]));
-      r.point = pt; r.rooms_note = R.note;
+      r.point = pt; r.rooms_note = R.note; r.clash = [c[0], c[1]];   // r.clash: which clash this place is (the Reply compares storeys only for the same pair)
       console.log(logLine(r) + (R.note ? ' (' + R.note + ')' : ''));
       A._goThere = r;
       return r;
     };
 
+    // WO-51: the route from the entrance (entranceRoute above); no room or no route -> today's line, the room's door -> the clash, with the reason logged
     function _routeLine(r) {
-      if (!A.drawRoutePoints || r.floorZ == null) return 0;
+      if (!A.drawRoutePoints) return 0;
       A.clearRoutePoints && A.clearRoutePoints('gothere');
-      var a = { x: r.door_x, y: r.door_y, z: r.floorZ }, b = { x: r.point.x, y: r.point.y, z: r.floorZ };
-      var n = A.drawRoutePoints([a, b], [a, b], { owner: 'gothere' });
-      console.log('§GO_THERE_ROUTE door=' + (r.door || ('door ' + r.door_n + ' of ' + r.door_total)) + ' meshes=' + n);
+      var g = null; try { g = A.getRoomGraph ? A.getRoomGraph() : null; } catch (e) { g = null; }
+      var er = entranceRoute(root.RoomGraph, g, r), n = 0;
+      if (er.ok) n = A.drawRoutePoints(er.points, er.markers, { owner: 'gothere' });
+      else if (r.floorZ != null && r.door_guid) {
+        var a = { x: r.door_x, y: r.door_y, z: r.floorZ }, b = { x: r.point.x, y: r.point.y, z: r.floorZ };
+        n = A.drawRoutePoints([a, b], [a, b], { owner: 'gothere' });
+      }
+      A._goThereRoute = er;
+      console.log(routeLogLine(er, n, r));
+      if (n > 0) _showDesc(r.text);
       if (A.markDirty) A.markDirty();
       return n;
     }
 
+    // WO-51: while the route is shown, the place in words stays on screen in a small box (#gothere-desc) under the clash buttons; the sheet steps aside so the route is seen. The box closes with the route
+    //   (its own close, the sheet's close, a new Go there) and when the clash view is dismissed (viewer/measure.js A._goThereButton(false) calls A.closeGoThereRoute).
+    function _showDesc(text) {
+      var d = document.getElementById('gothere-desc');
+      if (!d) {
+        d = document.createElement('div'); d.id = 'gothere-desc';
+        d.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 108px);z-index:299;max-width:520px;max-height:30vh;overflow:auto;box-sizing:border-box;' +
+          'padding:8px 40px 8px 12px;border-radius:10px;background:rgba(0,0,0,.72);color:#fff;font:600 16px/1.35 sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.45);pointer-events:auto';
+        d.innerHTML = '<span id="gothere-desc-text"></span>';
+        var x = document.createElement('button'); x.type = 'button'; x.id = 'gothere-desc-close'; x.textContent = '×'; x.title = _msg('ui_gothere_desc_close'); x.setAttribute('aria-label', _msg('ui_gothere_desc_close'));
+        x.style.cssText = 'position:absolute;top:2px;right:2px;width:36px;height:36px;border:0;background:transparent;color:#fff;font:600 22px sans-serif;cursor:pointer';
+        x.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        x.addEventListener('click', function (e) { e.stopPropagation(); A.closeGoThereRoute('close'); });
+        d.appendChild(x);
+        d.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        document.body.appendChild(d);
+      }
+      d.querySelector('#gothere-desc-text').textContent = text;
+      d.style.display = 'block';
+      var p = document.getElementById('gothere-panel'); if (p) p.style.display = 'none';   // the sheet steps aside (not closed: its close would clear the route)
+      console.log('§GO_THERE_DESC shown=1 chars=' + String(text).length);
+    }
+    // clear the route and the box; logs only when something was shown
+    A.closeGoThereRoute = function (why) {
+      var d = document.getElementById('gothere-desc'), had = !!(d && d.style.display !== 'none'), n = A.clearRoutePoints ? A.clearRoutePoints('gothere') : 0;
+      if (d) d.style.display = 'none';
+      if (had || n) console.log('§GO_THERE_DESC shown=0 why=' + (why || '') + ' meshes_cleared=' + n);
+      if (A.markDirty) A.markDirty();
+    };
+
     A.openGoThere = async function (c) {
       var ID = 'gothere-panel', p = document.getElementById(ID);
+      A.closeGoThereRoute('new');
       if (!p) {
         var body = document.createElement('div');
         body.innerHTML = '<div id="gothere-text" style="font:600 22px/1.35 sans-serif;color:#fff;padding:6px 4px 10px;margin-right:34px"></div><div id="gothere-actions" style="display:flex;gap:8px;padding:0 4px 4px"></div>';
-        p = A.createPanel(ID, { closable: true, onClose: function () { A.clearRoutePoints && A.clearRoutePoints('gothere'); if (A.markDirty) A.markDirty(); },
+        p = A.createPanel(ID, { closable: true, onClose: function () { A.closeGoThereRoute('sheet'); },
           style: { position: 'fixed', top: '120px', left: '8px', zIndex: '1101', width: '340px', padding: '14px 12px' }, content: body });
       }
       var tx = p.querySelector('#gothere-text'), ac = p.querySelector('#gothere-actions');

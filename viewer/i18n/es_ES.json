@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_es_ES.xml"
   ],
-  "rows": 1146,
-  "translated": 1105,
+  "rows": 1148,
+  "translated": 1107,
   "untranslated": 41
  },
  "labels": {
@@ -1158,10 +1158,12 @@
   "ui_reply_saved": "Guardado en la solicitud en este dispositivo.",
   "ui_reply_files_sent": "Los archivos de foto y voz se enviaron al equipo.",
   "ui_reply_files_queued": "Los archivos de foto y voz irán al equipo cuando este teléfono pueda alcanzarlo.",
-  "ui_reply_err": "No guardado: {why}"
+  "ui_reply_err": "No guardado: {why}",
+  "ui_gothere_desc_close": "Ocultar el camino",
+  "ui_reply_gps_wait": "Obteniendo tu ubicación…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [

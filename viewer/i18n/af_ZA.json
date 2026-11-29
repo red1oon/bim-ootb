@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_af_ZA.xml"
   ],
-  "rows": 1146,
-  "translated": 1043,
+  "rows": 1148,
+  "translated": 1045,
   "untranslated": 103
  },
  "labels": {
@@ -1158,10 +1158,12 @@
   "ui_reply_saved": "Gestoor in die versoek op hierdie toestel.",
   "ui_reply_files_sent": "Die foto- en stemlêers is na die span gestuur.",
   "ui_reply_files_queued": "Die foto- en stemlêers gaan na die span wanneer hierdie foon dit kan bereik.",
-  "ui_reply_err": "Nie gestoor nie: {why}"
+  "ui_reply_err": "Nie gestoor nie: {why}",
+  "ui_gothere_desc_close": "Versteek die pad",
+  "ui_reply_gps_wait": "Kry jou ligging…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [

@@ -15,6 +15,7 @@
 // PART 2 — HEADLESS PHONE, Duplex, one browser context (one origin = one IndexedDB, as a person's phone):
 //   B1 no ERP login, switch on: the landing logs why=no-login, writes nothing, no Reply      B2 login made through a REAL ERP page; switch OFF: flag=0, nothing of reply/ledger requested, no Reply, nothing written
 //   B3 switch on: request=new update=1; ONE Request (assignee = the login's user, Site Task type), ONE Update = the expected text; Reply shown          B4 Reply -> one more Update on THAT thread
+//      (WO-51: its last line is the GPS line; this context grants no geolocation, so `GPS: unavailable`, gps=unavailable acc_m=none)
 //   B5 the same clash again, from a link with an old &req=<uuid>: lands (§CLASH_DEEPLINK), update=0-dup, nothing written       B6 a second clash's link -> the SAME Request, one more Update
 //   B7 a clash tapped in one's own list (A._flyToClash on that page) -> no §CLASH_OPEN_REQUEST line, nothing written           B8 no page errors
 // RED CONTROLS (each must be DETECTED, else INCONCLUSIVE): R1 the duplicate check removed -> P3 fails (a second Update for the same clash);  R3 the thread lookup removed -> P3 fails (a second Request);
@@ -205,7 +206,7 @@ function nodeCases(CO) {
   await P3.page.evaluate((t) => { document.getElementById('clash-reply-note').value = t; document.getElementById('clash-reply-send').click(); }, NOTE);
   const l4 = await waitLine(P3.cons, /^§CLASH_REPLY(_REFUSED)? /, 60000, k4); await sleep(500);
   const th4 = T ? await thread(P3.page, T.uu) : null;
-  check('B4 Reply -> one more Update on THAT thread (text = the clash line + the note), still one Request', /^§CLASH_REPLY request=/.test(l4 || '') && T && (l4 || '').indexOf('request=' + T.uu.slice(0, 8)) > 0 && th4 && th4.ups.length === 2 && th4.ups[1] === K1.line + '\n' + NOTE && th4.siteTaskOfUser === 1,
+  check('B4 Reply -> one more Update on THAT thread (text = the clash line + the note + (WO-51) `GPS: unavailable`, this context grants no position), still one Request', /^§CLASH_REPLY request=/.test(l4 || '') && T && (l4 || '').indexOf('request=' + T.uu.slice(0, 8)) > 0 && th4 && th4.ups.length === 2 && th4.ups[1] === K1.line + '\n' + NOTE + '\nGPS: unavailable' && / gps=unavailable acc_m=none /.test(l4 || '') && th4.siteTaskOfUser === 1,
     (l4 || 'no line') + ' ' + JSON.stringify(th4 && th4.ups));
   const errs3 = P3.errs.slice(); await P3.page.close();
   // B5 the same clash again, the link carrying an old &req=
