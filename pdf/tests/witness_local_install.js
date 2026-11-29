@@ -7,7 +7,7 @@
 //   The tree is HEAD (commit the README before running), served by Python's http.server on 127.0.0.1, in headless Chromium with EVERY other host blocked.
 //   L1 RUNS      the PDF page opens the sample (§PDFED-OPEN ok=true, §EDSHEET-LAYER file=writable) and takes an edit (§EDSHEET-EDIT ok=true); Sheet history opens its
 //                sample (the steps and the grid appear); the ERP shows its login card, GardenWorld / GardenAdmin log in with no password, and a dropped sample
-//                workbook becomes a draft invoice; each with 0 requests to another host (the ERP's one Donate iframe on idempiere.org is the only named exception)
+//                workbook becomes a draft invoice; each with 0 requests to another host (no exception: the ERP's Donate gadget was made inactive by data, owner 2026-11-29 "Kernel ERP will not carry any request for donation advert", SHEET_FRONT_DOOR §32)
 //                and 0 failed requests (the browser's own /favicon.ico probe is not the page's)                              -> the README promises what a download cannot do
 //   L1m MINIMAL  the README's "Only the PDF page" list, copied alone into a new folder, runs the PDF page and Sheet history the same way (size measured)   -> a list that misses a file
 //   L2 PATHS     every path and URL the README names exists in the tree (code blocks, backtick paths, 127.0.0.1 links), each command is one the README's step names  -> a README that names a file that is not there
@@ -96,7 +96,7 @@ async function histRun(br, S, tag) {
 // L1 (c): the ERP, login, one drop
 async function erpRun(br, S, tree) {
   var XLSX = require(path.join(tree, 'erp/xlsx.mini.min.js')), SAMPLE = require(path.join(tree, 'erp/sheet_addin/sample_invoice.js'));
-  var DONATE = 'https://www.idempiere.org/short-donate/', P = await newPage(br, S.port, [DONATE]), r = { ok: false };
+  var P = await newPage(br, S.port, []), r = { ok: false };   // no allowed host: the Donate exception is gone (owner 2026-11-29, SHEET_FRONT_DOOR §32)
   try {
     var t0 = Date.now(); await P.pg.goto(S.base + 'erp/idempiere.html', { waitUntil: 'load', timeout: 120000 });
     r.boot = await P.wait(/^§IDEMPIERE boot db=/, 180000); r.overlay = await P.wait(/^§DOOR-DROP overlay ready/, 60000); r.ms = Date.now() - t0;
@@ -131,7 +131,7 @@ async function erpRun(br, S, tree) {
   say('§LOCAL-ERP ok=' + r.ok + ' bootMs=' + r.ms + ' tenants=' + J(r.tenants) + ' users=' + J(r.users) + ' orgs=' + J(r.orgs) + ' passwordField=' + r.passwordField + ' hq=' + r.hq);
   say('§LOCAL-ERP-DROP taken=' + J(r.taken) + ' line=' + (r.drop || '-').slice(0, 100) + ' invoices ' + r.n0 + '->' + r.n1 + ' row=' + J(r.row) + (r.threw ? ' threw=' + r.threw : ''));
   say('§LOCAL-ERP-DROP-PDF taken=' + J(r.takenPdf) + ' line=' + (r.dropPdf || '-').slice(0, 100) + ' invoices ' + r.n1 + '->' + r.n2 + ' row=' + J(r.rowPdf) + ' ok=' + r.okPdf);
-  say('§LOCAL-NET tag=erp requests=' + P.reqs + ' otherHosts=' + J(P.refused()) + ' allowedOther=' + J(P.other.filter(function (u) { return u.indexOf(DONATE) === 0; })) + ' failed=' + J(P.failed.filter(function (u) { return u.indexOf(DONATE) !== 0; })));
+  say('§LOCAL-NET tag=erp requests=' + P.reqs + ' otherHosts=' + J(P.refused()) + ' failed=' + J(P.failed));
   return r;
 }
 
@@ -159,7 +159,7 @@ async function main() {
     check('L1', 'history-net', 'Sheet history: 0 requests to another host, 0 failed requests', b.P.refused().length === 0 && b.P.failed.length === 0, { other: b.P.refused(), failed: b.P.failed });
     check('L1', 'erp', 'the ERP shows its login card with no password field, GardenWorld then GardenAdmin log in, a dropped sample workbook becomes ONE draft invoice (In Progress, not posted)', c.ok, { tenants: c.tenants, users: c.users, password: c.passwordField, drop: c.drop, row: c.row, n: [c.n0, c.n1], threw: c.threw });
     check('L1', 'erp-pdf', 'a marked PDF dragged on the same ERP (the PDF readers and pdf.js come from the download\'s own pdf/ and modeller/lib/pdfjs) becomes ONE more draft invoice (In Progress, not posted)', c.okPdf, { drop: c.dropPdf, row: c.rowPdf, n: [c.n1, c.n2], threw: c.threw });
-    check('L1', 'erp-net', 'the ERP: no request to another host except the Donate iframe on idempiere.org, 0 failed requests', c.P.refused().length === 0 && c.P.failed.filter(function (u) { return u.indexOf('idempiere.org') < 0; }).length === 0, { other: c.P.refused(), failed: c.P.failed });
+    check('L1', 'erp-net', 'the ERP: no request to another host (idempiere.org included: the Donate gadget is off by data), 0 failed requests', c.P.refused().length === 0 && c.P.failed.length === 0, { other: c.P.refused(), failed: c.P.failed });
     // ── L1m: the smaller download the README lists ──
     copyTree(full, mini, R.minimal); var miniBytes = dirBytes(mini), miniFiles = pointersIn(mini).scanned;
     say('§LOCAL-MINIMAL items=' + J(R.minimal) + ' files=' + miniFiles + ' bytes=' + miniBytes);
@@ -192,7 +192,7 @@ async function main() {
     check('L3', 'no-pointers', 'no file the three pages loaded (' + loaded.length + ' responses) is a Git LFS pointer, and the tree holds none (' + ptr.scanned + ' files scanned)', loaded.length > 20 && !pts.length && !ptr.pointers.length, { pts: pts, tree: ptr.pointers });
     check('L3', 'geo-kept-out', 'the README says the 3D viewer\'s large building files are kept out of the download: the tree holds no modeller/*_geo.db', geo.length === 0 && /kept out of the download/.test(R.text), { geo: geo });
     check('L3', 'erp-section', 'the README\'s ERP login words (GardenWorld, GardenAdmin, no password, the HQ organisation) match the run: those names were on the card, no password field, HQ listed', c.ok && /GardenWorld/.test(R.text) && /GardenAdmin/.test(R.text) && /No password is asked/.test(R.text) && !!c.hq && /\*\*HQ\*\*/.test(R.text) && (c.tenants || []).indexOf('GardenWorld') >= 0 && (c.users || []).indexOf('GardenAdmin') >= 0, { tenants: c.tenants, users: c.users, orgs: c.orgs });
-    check('L3', 'offline-claim', 'the README says the three pages run with the network off: the run refused every other host and only the Donate iframe was asked for', R.text.indexOf('run with the network switched off') >= 0 && a.P.refused().length + b.P.refused().length === 0 && c.P.refused().length === 0, { pdf: a.P.refused(), hist: b.P.refused(), erp: c.P.refused() });
+    check('L3', 'offline-claim', 'the README says the three pages run with the network off: the run refused every other host and none was asked for (the ERP too: 0 other hosts)', R.text.indexOf('run with the network switched off') >= 0 && a.P.refused().length + b.P.refused().length === 0 && c.P.refused().length === 0, { pdf: a.P.refused(), hist: b.P.refused(), erp: c.P.refused() });
   } catch (e) { check('RUN', 'threw', 'the witness ran to the end', false, e && (e.stack || e.message) || String(e)); }
   finally { if (br) await br.close().catch(function () {}); servers.forEach(function (s) { s.stop(); }); try { fs.rmSync(scratch, { recursive: true, force: true }); } catch (e) { /* temp */ } }
   var judged = 0, failed = 0; Object.keys(CASES).forEach(function (k) { var c = CASES[k]; judged += c.judged; failed += c.failed; say('§LOCAL-' + k + ' verdict=' + (!c.judged ? 'INCONCLUSIVE' : c.failed ? 'FAIL' : 'PASS') + ' judged=' + c.judged + ' failed=' + c.failed); });
