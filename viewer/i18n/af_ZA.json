@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_af_ZA.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "geen vertrek of benoemde element naby nie",
   "ui_gothere_nostorey": "hierdie model noem hier geen vlak nie",
   "ui_gothere_route": "Wys die pad",
-  "ui_gothere_wait": "Soek die plek…"
+  "ui_gothere_wait": "Soek die plek…",
+  "ui_reply": "Antwoord",
+  "ui_reply_note": "Jou antwoord…",
+  "ui_reply_photo": "Foto",
+  "ui_reply_usephoto": "Gebruik foto",
+  "ui_reply_voice": "Stem",
+  "ui_reply_stop": "Stop",
+  "ui_reply_send": "Stuur",
+  "ui_reply_nothing": "Skryf eers 'n nota, of voeg 'n foto of 'n stemnota by.",
+  "ui_reply_notfound": "Hierdie versoek het nog nie by hierdie toestel uitgekom nie. Maak die ERP oop en sinkroniseer, antwoord dan.",
+  "ui_reply_saved": "Gestoor in die versoek op hierdie toestel.",
+  "ui_reply_files_sent": "Die foto- en stemlêers is na die span gestuur.",
+  "ui_reply_files_queued": "Die foto- en stemlêers gaan na die span wanneer hierdie foon dit kan bereik.",
+  "ui_reply_err": "Nie gestoor nie: {why}"
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

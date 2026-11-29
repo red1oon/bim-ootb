@@ -989,3 +989,16 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001131,ui_gothere_nostorey,this model names no level here,I
 1001132,ui_gothere_route,Show the way,I
 1001133,ui_gothere_wait,Finding the place…,I
+1001134,ui_reply,Reply,I
+1001135,ui_reply_note,Your answer…,I
+1001136,ui_reply_photo,Photo,I
+1001137,ui_reply_usephoto,Use photo,I
+1001138,ui_reply_voice,Voice,I
+1001139,ui_reply_stop,Stop,I
+1001140,ui_reply_send,Send,I
+1001141,ui_reply_nothing,"Write a note, or add a photo or a voice note, first.",I
+1001142,ui_reply_notfound,"This Request has not reached this device yet. Open the ERP and sync, then reply.",I
+1001143,ui_reply_saved,Saved to the Request on this device.,I
+1001144,ui_reply_files_sent,The photo and voice files were sent to the team.,I
+1001145,ui_reply_files_queued,The photo and voice files go to the team when this phone can reach it.,I
+1001146,ui_reply_err,Not saved: {why},I

@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_fr_FR.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "aucune pièce ni élément nommé à proximité",
   "ui_gothere_nostorey": "ce modèle ne nomme aucun niveau ici",
   "ui_gothere_route": "Montrer le chemin",
-  "ui_gothere_wait": "Recherche de l'endroit…"
+  "ui_gothere_wait": "Recherche de l'endroit…",
+  "ui_reply": "Répondre",
+  "ui_reply_note": "Votre réponse…",
+  "ui_reply_photo": "Photo",
+  "ui_reply_usephoto": "Utiliser la photo",
+  "ui_reply_voice": "Voix",
+  "ui_reply_stop": "Arrêter",
+  "ui_reply_send": "Envoyer",
+  "ui_reply_nothing": "Écrivez d'abord une note, ou ajoutez une photo ou une note vocale.",
+  "ui_reply_notfound": "Cette demande n'est pas encore arrivée sur cet appareil. Ouvrez l'ERP et synchronisez, puis répondez.",
+  "ui_reply_saved": "Enregistré dans la demande sur cet appareil.",
+  "ui_reply_files_sent": "Les fichiers photo et voix ont été envoyés à l'équipe.",
+  "ui_reply_files_queued": "Les fichiers photo et voix partiront vers l'équipe dès que ce téléphone pourra la joindre.",
+  "ui_reply_err": "Non enregistré : {why}"
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

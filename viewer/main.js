@@ -1176,7 +1176,9 @@ async function initViewer() {
     const hashParams = {};
     location.hash.slice(1).split('&').forEach(function(p) { const kv = p.split('='); if (kv[0]) hashParams[kv[0]] = decodeURIComponent(kv[1] || ''); });
     if (hashParams.mission && APP.db) APP.lazy('tasks').then(function() { return APP.loadMissionFromUrl(hashParams.mission); }).catch(function(e) { console.warn('§MISSION_LOAD_ERR ' + e.message); });   // WO-24 #mission=
-    console.log('§HASH_PARSE keys=' + Object.keys(hashParams).join(',') + ' clash=' + (hashParams.clash || 'none') + ' db=' + !!APP.db);
+    // WO-44: a shared clash link names the Request thread it belongs to (`&req=<r_request_uu>`); the Reply button on the clash view (viewer/measure.js A._replyButton) appears only when it is here
+    APP._clashReq = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(hashParams.req || '') ? hashParams.req.toLowerCase() : null;
+    console.log('§HASH_PARSE keys=' + Object.keys(hashParams).join(',') + ' clash=' + (hashParams.clash || 'none') + ' req=' + (APP._clashReq ? APP._clashReq.slice(0, 8) : 'none') + ' db=' + !!APP.db);
     const clashParam = hashParams.clash;
     if (clashParam && APP.db) {
       const [guidA, guidB] = (APP._clashPair ? APP._clashPair.split(clashParam) : clashParam.split('~')) || [];   // §SEAM-W3 F14: one parser (accepts a~b and legacy a|b)
@@ -1488,7 +1490,11 @@ async function initViewer() {
       init: function() { window.setupMissionInbox(APP); }, ready: function() { return !!APP.listMissions; } },
     // WO-41: "Go there" on the clash view (viewer/measure.js A._goThereButton) - the place of a clash in words; loaded when the button is pressed, never at boot
     gothere: { src: ['go_there.js?v=71b30fcf'],
-      init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } }
+      init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
+    // WO-44: "Reply" on the clash view (viewer/measure.js A._replyButton) - a note / photo / voice written as an Update on the Request thread of the link, into this device's own ERP ledger
+    // (A.requestLedger(), loaded by APP.lazy('missionproc') when a reply is SENT); the Request attachment module keeps the files; loaded when the button is pressed, never at boot
+    reply: { src: ['clash_reply.js?v=6a2ce2e0', '../erp/ad_attachment.js?v=cd62a79b'],
+      init: function() { window.setupClashReply(APP); }, ready: function() { return !!APP.openClashReply && !!window.AdAttachment; } }
   };
   var _lazyP = {};
   APP.lazy = function(name) {

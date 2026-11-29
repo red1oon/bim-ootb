@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ja_JP.xml"
   ],
-  "rows": 1134,
-  "translated": 1049,
+  "rows": 1147,
+  "translated": 1062,
   "untranslated": 85
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "近くに部屋も名前のある部材もありません",
   "ui_gothere_nostorey": "このモデルはここの階を命名していません",
   "ui_gothere_route": "道順を表示",
-  "ui_gothere_wait": "場所を探しています…"
+  "ui_gothere_wait": "場所を探しています…",
+  "ui_reply": "返信",
+  "ui_reply_note": "あなたの回答…",
+  "ui_reply_photo": "写真",
+  "ui_reply_usephoto": "写真を使う",
+  "ui_reply_voice": "音声",
+  "ui_reply_stop": "停止",
+  "ui_reply_send": "送信",
+  "ui_reply_nothing": "先にメモを書くか、写真または音声メモを追加してください。",
+  "ui_reply_notfound": "このリクエストはまだこの端末に届いていません。ERP を開いて同期してから返信してください。",
+  "ui_reply_saved": "この端末のリクエストに保存しました。",
+  "ui_reply_files_sent": "写真と音声のファイルをチームに送信しました。",
+  "ui_reply_files_queued": "写真と音声のファイルは、この端末がチームに接続できるときにチームへ送られます。",
+  "ui_reply_err": "保存されませんでした: {why}"
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_bn_BD.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "কাছে কোনো ঘর বা নামওয়ালা উপাদান নেই",
   "ui_gothere_nostorey": "এই মডেল এখানকার কোনো তলার নাম দেয় নি",
   "ui_gothere_route": "পথ দেখান",
-  "ui_gothere_wait": "জায়গা খোঁজা হচ্ছে…"
+  "ui_gothere_wait": "জায়গা খোঁজা হচ্ছে…",
+  "ui_reply": "উত্তর দিন",
+  "ui_reply_note": "আপনার উত্তর…",
+  "ui_reply_photo": "ছবি",
+  "ui_reply_usephoto": "ছবি ব্যবহার করুন",
+  "ui_reply_voice": "ভয়েস",
+  "ui_reply_stop": "থামান",
+  "ui_reply_send": "পাঠান",
+  "ui_reply_nothing": "আগে একটি নোট লিখুন, অথবা একটি ছবি বা ভয়েস নোট যোগ করুন।",
+  "ui_reply_notfound": "এই অনুরোধটি এখনও এই ডিভাইসে পৌঁছায়নি। ERP খুলে সিঙ্ক করুন, তারপর উত্তর দিন।",
+  "ui_reply_saved": "এই ডিভাইসে অনুরোধে সংরক্ষণ করা হয়েছে।",
+  "ui_reply_files_sent": "ছবি ও ভয়েস ফাইল দলকে পাঠানো হয়েছে।",
+  "ui_reply_files_queued": "এই ফোন দলের সাথে যোগাযোগ করতে পারলে ছবি ও ভয়েস ফাইল দলের কাছে যাবে।",
+  "ui_reply_err": "সংরক্ষণ হয়নি: {why}"
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ms_MY.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "tiada bilik atau unsur bernama berdekatan",
   "ui_gothere_nostorey": "model ini tidak menamakan aras di sini",
   "ui_gothere_route": "Tunjuk jalan",
-  "ui_gothere_wait": "Mencari tempat…"
+  "ui_gothere_wait": "Mencari tempat…",
+  "ui_reply": "Balas",
+  "ui_reply_note": "Jawapan anda…",
+  "ui_reply_photo": "Foto",
+  "ui_reply_usephoto": "Guna foto",
+  "ui_reply_voice": "Suara",
+  "ui_reply_stop": "Henti",
+  "ui_reply_send": "Hantar",
+  "ui_reply_nothing": "Tulis nota, atau tambah foto atau nota suara, dahulu.",
+  "ui_reply_notfound": "Permintaan ini belum sampai ke peranti ini. Buka ERP dan segerakkan, kemudian balas.",
+  "ui_reply_saved": "Disimpan pada Permintaan di peranti ini.",
+  "ui_reply_files_sent": "Fail foto dan suara telah dihantar kepada pasukan.",
+  "ui_reply_files_queued": "Fail foto dan suara akan dihantar kepada pasukan apabila telefon ini dapat menghubunginya.",
+  "ui_reply_err": "Tidak disimpan: {why}"
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

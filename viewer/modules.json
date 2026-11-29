@@ -1,5 +1,5 @@
 {
- "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1853", "depsDeclared": true,
+ "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1855", "depsDeclared": true,
  "depsReview": {"by":"owner","on":"2026-11-20","tool":"47a05b0449f1a1c782eff24e90cd242040b8738360097b28fd4a01f128aff744"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -28,6 +28,7 @@
   "common/storey_raster.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/Modeller/DISC_Walker/PATH_LEGAL_SEGMENTS.md"},
   "common/whole_history.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/locale_loader.js","viewer/panels.js"],"notDeps":[],"owner":""},
   "erp/ad_access.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"","phone":false,"phoneGroup":"hq"},
+  "erp/ad_attachment.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["common/file_store.js"],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md"},
   "erp/ad_bim_link_overlay.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/ad_bim_link_rows.js"],"notDeps":[],"owner":"prompts/BIM_OOTB_LEGACY_IDEMPIERE_INTEGRATION.md"},
   "erp/ad_bim_link_rows.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/BIM_OOTB_LEGACY_IDEMPIERE_INTEGRATION.md"},
   "erp/ad_docfsm.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -100,6 +101,7 @@
   "viewer/clash_labels.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/loader.js","viewer/rates.js"],"notDeps":[],"owner":"prompts/MEP_CLASH_REVEAL_MOVIE.md"},
   "viewer/clash_matrix.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/config.js","viewer/locale_loader.js"],"notDeps":[],"owner":""},
   "viewer/clash_narrow.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/loader.js"],"notDeps":[],"owner":"prompts/CLASH_GATE_OBB_NARROWPHASE.md"},
+  "viewer/clash_reply.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["erp/ad_attachment.js","viewer/locale_loader.js"],"notDeps":[],"owner":"prompts/MOBILE_PERF.md"},
   "viewer/clash_report.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/locale_loader.js"],"notDeps":[],"owner":""},
   "viewer/clash_rules.json": {"load":"lazy","lazyGroup":"viewer/measure.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/clash_snag.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/locale_loader.js"],"notDeps":[],"owner":""},
@@ -227,7 +229,7 @@
   "viewer/lp_chain.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/loader.js","viewer/rates.js","viewer/schedule_author.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"film"},
   "viewer/lp_geom_pick.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/loader.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"film"},
   "viewer/lp_hud.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/loader.js","viewer/maxq_hud_layers.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"film"},
-  "viewer/main.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/file_store.js","erp/ad_site_task_overlay.js","erp/request_changed.js","erp/site_progress.js","viewer/bcf_export.js","viewer/chainage_grid.js","viewer/city.js","viewer/civil_sections.js","viewer/config.js","viewer/connect_scene.js","viewer/cpe_day_counter.js","viewer/cpe_escape_route.js","viewer/cpe_film_boxes.js","viewer/cpe_flyout_beats.js","viewer/cpe_flythru_cues.js","viewer/cpe_flythru_datum.js","viewer/cpe_flythru_dims.js","viewer/cpe_freeze_perf.js","viewer/cpe_indoor_beats.js","viewer/cpe_ledger_ticker.js","viewer/cpe_linear_beat.js","viewer/cpe_load_path.js","viewer/cpe_path_overview.js","viewer/cpe_resource_panel.js","viewer/cpe_road_panels.js","viewer/cpe_room_title.js","viewer/cpe_slab_beat.js","viewer/cpe_storey_reveal.js","viewer/cpe_sun_compass.js","viewer/diff.js","viewer/dlod.js","viewer/dlod_nav.js","viewer/earthworks_overlay.js","viewer/error_reporter.js","viewer/excel.js","viewer/export_menu.js","viewer/ghostglass.js","viewer/go_there.js","viewer/grid_assembler.js","viewer/grid_overlay.js","viewer/helpers.js","viewer/hover_name.js","viewer/ifc_export_shared.js","viewer/import.js","viewer/issues.js","viewer/light_zones.js","viewer/locale_loader.js","viewer/measure.js","viewer/mission_inbox.js","viewer/mission_processor.js","viewer/navigate.js","viewer/nf_highlight_cost.js","viewer/nlp.js","viewer/panels.js","viewer/parts_view.js","viewer/picking.js","viewer/provisional_totals.js","viewer/request_ledger.js","viewer/road_report.js","viewer/road_standards.js","viewer/route_line.js","viewer/rule_checklist.js","viewer/rule_findings_film.js","viewer/scene.js","viewer/schedule_sync.js","viewer/share.js","viewer/site_progress_view.js","viewer/sitecam.js","viewer/speed_zones.js","viewer/streaming.js","viewer/sun_path.js","viewer/task_arrival.js","viewer/task_form.js","viewer/task_mission.js","viewer/tm_lifecycle_api.js","viewer/tools.js","viewer/tour.js","viewer/walk.js","viewer/wing_2d.js","viewer/wizard.js","viewer/wizard_classify.js"],"notDeps":[],"owner":""},
+  "viewer/main.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/file_store.js","erp/ad_attachment.js","erp/ad_site_task_overlay.js","erp/request_changed.js","erp/site_progress.js","viewer/bcf_export.js","viewer/chainage_grid.js","viewer/city.js","viewer/civil_sections.js","viewer/clash_reply.js","viewer/config.js","viewer/connect_scene.js","viewer/cpe_day_counter.js","viewer/cpe_escape_route.js","viewer/cpe_film_boxes.js","viewer/cpe_flyout_beats.js","viewer/cpe_flythru_cues.js","viewer/cpe_flythru_datum.js","viewer/cpe_flythru_dims.js","viewer/cpe_freeze_perf.js","viewer/cpe_indoor_beats.js","viewer/cpe_ledger_ticker.js","viewer/cpe_linear_beat.js","viewer/cpe_load_path.js","viewer/cpe_path_overview.js","viewer/cpe_resource_panel.js","viewer/cpe_road_panels.js","viewer/cpe_room_title.js","viewer/cpe_slab_beat.js","viewer/cpe_storey_reveal.js","viewer/cpe_sun_compass.js","viewer/diff.js","viewer/dlod.js","viewer/dlod_nav.js","viewer/earthworks_overlay.js","viewer/error_reporter.js","viewer/excel.js","viewer/export_menu.js","viewer/ghostglass.js","viewer/go_there.js","viewer/grid_assembler.js","viewer/grid_overlay.js","viewer/helpers.js","viewer/hover_name.js","viewer/ifc_export_shared.js","viewer/import.js","viewer/issues.js","viewer/light_zones.js","viewer/locale_loader.js","viewer/measure.js","viewer/mission_inbox.js","viewer/mission_processor.js","viewer/navigate.js","viewer/nf_highlight_cost.js","viewer/nlp.js","viewer/panels.js","viewer/parts_view.js","viewer/picking.js","viewer/provisional_totals.js","viewer/request_ledger.js","viewer/road_report.js","viewer/road_standards.js","viewer/route_line.js","viewer/rule_checklist.js","viewer/rule_findings_film.js","viewer/scene.js","viewer/schedule_sync.js","viewer/share.js","viewer/site_progress_view.js","viewer/sitecam.js","viewer/speed_zones.js","viewer/streaming.js","viewer/sun_path.js","viewer/task_arrival.js","viewer/task_form.js","viewer/task_mission.js","viewer/tm_lifecycle_api.js","viewer/tools.js","viewer/tour.js","viewer/walk.js","viewer/wing_2d.js","viewer/wizard.js","viewer/wizard_classify.js"],"notDeps":[],"owner":""},
   "viewer/materialize.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["common/import_key.js"],"uses":[],"notDeps":[],"owner":""},
   "viewer/maxq_buildup_ghost.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/main.js","viewer/tm_lifecycle_api.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"film"},
   "viewer/maxq_capture_stitch.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/gi_still.js","viewer/light_zones.js","viewer/main.js","viewer/maxq_start.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"film"},
@@ -466,7 +468,9 @@
    {"kind":"lazy","as":"mission_processor.js"},
    {"kind":"lazy","as":"site_progress_view.js"},
    {"kind":"lazy","as":"mission_inbox.js"},
-   {"kind":"lazy","as":"go_there.js"}
+   {"kind":"lazy","as":"go_there.js"},
+   {"kind":"lazy","as":"clash_reply.js"},
+   {"kind":"lazy","as":"../erp/ad_attachment.js"}
   ],
   "viewer/maxq_start.js": [
    {"kind":"lazy","as":"cpe_drawn_services.js"}
@@ -968,6 +972,8 @@
   "site_progress_view.js",
   "mission_inbox.js",
   "go_there.js",
+  "clash_reply.js",
+  "../erp/ad_attachment.js",
   "cpe_walk.js",
   "cpe_xr.js",
   "lib/mp4_mux.js",

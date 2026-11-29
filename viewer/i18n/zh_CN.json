@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_zh_CN.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "附近没有房间或有名称的构件",
   "ui_gothere_nostorey": "此模型在这里没有标明楼层",
   "ui_gothere_route": "显示路线",
-  "ui_gothere_wait": "正在查找位置…"
+  "ui_gothere_wait": "正在查找位置…",
+  "ui_reply": "回复",
+  "ui_reply_note": "您的回答…",
+  "ui_reply_photo": "照片",
+  "ui_reply_usephoto": "使用照片",
+  "ui_reply_voice": "语音",
+  "ui_reply_stop": "停止",
+  "ui_reply_send": "发送",
+  "ui_reply_nothing": "请先写一条备注，或添加照片或语音。",
+  "ui_reply_notfound": "此请求尚未到达本设备。请打开 ERP 并同步，然后再回复。",
+  "ui_reply_saved": "已保存到本设备上的请求中。",
+  "ui_reply_files_sent": "照片和语音文件已发送给团队。",
+  "ui_reply_files_queued": "本手机可以连接团队时，照片和语音文件会发送给团队。",
+  "ui_reply_err": "未保存：{why}"
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [
