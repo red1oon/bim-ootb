@@ -12,7 +12,7 @@
 // PART 2 — HEADLESS PHONE, Duplex: land on #clash=A~B&req=<uu>
 //   H1 §HASH_PARSE keeps req; Reply shown beside Go there (inside the viewport, to its right, nothing on top, >= 44 px); no clash_reply.js / ledger request before it is pressed
 //   H2 no ERP login on this browser: Send -> refused with the ledger's own sign-in line, nothing written (update rows unchanged)
-//   H3 login + the Request made through a REAL ERP page (as lib_request_fixture does); Send a note -> ONE Update on that Request (text = the note), still ONE Request with that UU, request total unchanged, §CLASH_REPLY logged
+//   H3 login + the Request made through a REAL ERP page (as lib_request_fixture does); Send a note -> ONE Update on that Request (text = the clash line + the note), still ONE Request with that UU, request total unchanged, §CLASH_REPLY logged
 //   H4 a second Reply -> a second Update, the first untouched     H5 a photo-typed file of known bytes -> the Update text carries its line (length + hash computed HERE); the Request's attachment row is 'fs' with
 //      an index only (no bytes in the ledger row), the bytes read back from the file store hash the same; team=no-team
 //   H6 the Request is not on this device (the link's uu changed) -> refused with the plain line, nothing written       H7 no page errors
@@ -82,6 +82,12 @@ async function nodeCases(CR, tag) {
   const r7 = CR.buildReplyOps(base({ makeOps: () => ({ ok: false, error: 'no such request in base+tip' }) }));
   out.N7 = !r7.ok && /^ops: no such request/.test(r7.why) && r7.ops.length === 0;
   out.N7d = r7.why;
+  // N10 (WO-46) the clash line: the Update text STARTS with `clash: <pair text> · <storey>` when the Reply is made on a clash view; none when it is not; a clash alone is not something to send
+  const CL = { pair: 'Plumbing vs Structural', storey: 'Level 2' }, r10 = CR.buildReplyOps(base({ clash: CL })), r10b = CR.buildReplyOps(base({ clash: CL, note: '', files: metas.slice(0, 1) })), r10c = CR.buildReplyOps(base({ clash: CL, note: '', files: [] })), r10d = CR.buildReplyOps(base({ clash: { pair: 'Plumbing vs Structural', storey: '' } })), r10e = CR.buildReplyOps(base());
+  const t10 = upd(r10)[0] && upd(r10)[0].fields.result;
+  out.N10 = r10.ok && t10 === 'clash: Plumbing vs Structural \u00B7 Level 2\nPipe moved 2 m, ready to check' && r10b.ok && upd(r10b)[0].fields.result === 'clash: Plumbing vs Structural \u00B7 Level 2\n' + want[0] && !r10c.ok && r10c.why === 'empty' &&
+    r10d.ok && upd(r10d)[0].fields.result === 'clash: Plumbing vs Structural\nPipe moved 2 m, ready to check' && r10e.ok && upd(r10e)[0].fields.result === 'Pipe moved 2 m, ready to check';
+  out.N10d = 'with clash=' + JSON.stringify(t10) + ' | files-only=' + JSON.stringify(upd(r10b)[0] && upd(r10b)[0].fields.result) + ' | clash alone -> ' + r10c.why + ' | no storey=' + JSON.stringify(upd(r10d)[0] && upd(r10d)[0].fields.result) + ' | no clash=' + JSON.stringify(upd(r10e)[0] && upd(r10e)[0].fields.result);
   return out;
 }
 
@@ -90,7 +96,7 @@ async function nodeCases(CR, tag) {
   S('\n── PART 1: node ──');
   const CR = load(SRC), N = await nodeCases(CR, 'green');
   const NAMES = { N1: 'N1 a Request found here -> exactly ONE Update, no new Request, text = the note', N2: 'N2 a second Reply -> a second Update (2 over two replies, 0 Requests created)', N3: 'N3 no ERP login -> nothing built, the op maker never called',
-    N4: 'N4 files: length + SHA-256 are the bytes\' own, lines photo|voice|file, text = note + lines, files-only works', N5: 'N5 the Request is not here -> the plain line, nothing built', N6: 'N6 empty / no Request in the link -> refused, named', N7: 'N7 the op maker\'s refusal is carried' };
+    N4: 'N4 files: length + SHA-256 are the bytes\' own, lines photo|voice|file, text = note + lines, files-only works', N5: 'N5 the Request is not here -> the plain line, nothing built', N6: 'N6 empty / no Request in the link -> refused, named', N7: 'N7 the op maker\'s refusal is carried', N10: 'N10 (WO-46) the Update text starts with `clash: <pair> \u00B7 <storey>` on a clash view, none otherwise, a clash alone is still empty' };
   Object.keys(NAMES).forEach(k => check(NAMES[k], N[k], N[k + 'd']));
   // N8 the words
   const KEYS = ['ui_reply', 'ui_reply_note', 'ui_reply_photo', 'ui_reply_usephoto', 'ui_reply_voice', 'ui_reply_stop', 'ui_reply_send', 'ui_reply_nothing', 'ui_reply_notfound', 'ui_reply_saved', 'ui_reply_files_sent', 'ui_reply_files_queued', 'ui_reply_err'];
@@ -111,11 +117,13 @@ async function nodeCases(CR, tag) {
   S('§W-CLASH-REPLY RED R2 the thread-absent refusal removed -> N5 ' + (r2d ? 'FAILS as required' : 'still passes (control not detected)') + ' — ' + RN2.N5d);
   const RN3 = await nodeCases(load(mutate(SRC, "_s(f.sha256).slice(0, 12)", "_s(f.sha256).slice(0, 11)")), 'R3'), r3d = !RN3.N4;
   S('§W-CLASH-REPLY RED R3 the hash cut short -> N4 ' + (r3d ? 'FAILS as required' : 'still passes (control not detected)') + ' — ' + RN3.N4d.slice(0, 120));
-  let reds = [r1d, r2d, r3d], redsTotal = 4;
+  const RN5 = await nodeCases(load(mutate(SRC, "[clashLine(ctx.clash), note]", "[note]")), 'R5'), r5d = !RN5.N10;
+  S('§W-CLASH-REPLY RED R5 the clash line left out of the Update text -> N10 ' + (r5d ? 'FAILS as required' : 'still passes (control not detected)') + ' — ' + RN5.N10d.slice(0, 120));
+  let reds = [r1d, r2d, r3d, r5d], redsTotal = 5;
 
   if (process.env.WCR_NODE_ONLY) {
     const ok = fails === 0 && reds.every(Boolean);
-    S('§W-CLASH-REPLY checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/3 detected (browser red R4 not run) population=node verdict=' + (fails ? 'FAIL' : ok ? 'PASS(part=node)' : 'INCONCLUSIVE'));
+    S('§W-CLASH-REPLY checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/4 detected (browser red R4 not run) population=node verdict=' + (fails ? 'FAIL' : ok ? 'PASS(part=node)' : 'INCONCLUSIVE'));
     done(); process.exit(fails || !ok ? 1 : 0);
   }
 
@@ -154,6 +162,12 @@ async function nodeCases(CR, tag) {
   const SQLJ = await initSqlJs(), ddb = new SQLJ.Database(fs.readFileSync(path.join(ROOT, 'buildings', 'Duplex_extracted.db')));
   const g = (cls) => ddb.exec("SELECT m.guid, m.storey FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.ifc_class = '" + cls + "' ORDER BY m.guid LIMIT 1")[0].values[0];
   const gA = g('IfcDoor'), gB = g('IfcWall'), UU = uuid();
+  // the clash line the Update must start with, derived HERE from the model file (not from the viewer's code): `clash: <discipline A> vs <discipline B> · <storey of A>`
+  // read from the file THE PAGE loads (viewer/buildings/ is what `?db=buildings/...` resolves to on this server); two Duplex copies can differ on a machine
+  const PAGEDB = [path.join(ROOT, 'viewer', 'buildings', 'Duplex_extracted.db'), path.join(ROOT, 'buildings', 'Duplex_extracted.db')].filter(f => fs.existsSync(f))[0], pdb = new SQLJ.Database(fs.readFileSync(PAGEDB));
+  const disc = (guid) => pdb.exec("SELECT discipline FROM elements_meta WHERE guid = '" + guid + "'")[0].values[0][0], stor = (guid) => (pdb.exec("SELECT storey FROM elements_meta WHERE guid = '" + guid + "'")[0].values[0][0]) || '';
+  const CLASHLINE = 'clash: ' + disc(gA[0]) + ' vs ' + disc(gB[0]) + (stor(gA[0]) ? ' \u00B7 ' + stor(gA[0]) : '');
+  S('§W-CLASH-REPLY EXPECT the Update text starts with ' + JSON.stringify(CLASHLINE) + ' (read from ' + path.relative(ROOT, PAGEDB) + ')');
   const LINK = '#clash=' + gA[0] + '~' + gB[0] + '&st=' + encodeURIComponent(gA[1] || '') + '&tol=25&req=' + UU;
   S('\n── PART 2: the landing ' + LINK.slice(0, 40) + '…&req=' + UU.slice(0, 8) + ' ──');
   const ctx = await browser.newContext(PHONE);
@@ -203,13 +217,13 @@ async function nodeCases(CR, tag) {
   const t3a = await rd(UU), N3 = 'H3 note: Pipe moved 2 m, ready to check';
   const s3 = await send(N3);
   const t3 = await rd(UU);
-  check('H3 a note -> ONE Update on that Request (text = the note), still ONE Request with that UU, the request total unchanged, §CLASH_REPLY logged', t3a.requests === 1 && t3.requests === 1 && t3.updates.length === t3a.updates.length + 1 && t3.updates[t3.updates.length - 1].result === N3 &&
+  check('H3 a note -> ONE Update on that Request (text = the note), still ONE Request with that UU, the request total unchanged, §CLASH_REPLY logged', t3a.requests === 1 && t3.requests === 1 && t3.updates.length === t3a.updates.length + 1 && t3.updates[t3.updates.length - 1].result === CLASHLINE + '\n' + N3 &&
     t3.total_requests === t3a.total_requests && /^§CLASH_REPLY request=/.test(s3.line || '') && (s3.line || '').indexOf('§CLASH_REPLY request=' + UU.slice(0, 8) + ' thread=found note_chars=' + N3.length + ' photo=none voice=none update=1 team=no-files') === 0 && /^Saved to the Request on this device\.$/.test(s3.status || ''),
     (s3.line || 'no line') + ' | updates ' + t3a.updates.length + '->' + t3.updates.length + ' requests ' + t3a.total_requests + '->' + t3.total_requests + ' status="' + s3.status + '"');
   // H4 second
   const N4 = 'H4 second answer';
   const s4 = await send(N4), t4 = await rd(UU);
-  check('H4 a second Reply -> a second Update, the first untouched, still ONE Request', t4.requests === 1 && t4.updates.length === t3.updates.length + 1 && t4.updates[t4.updates.length - 1].result === N4 && t4.updates[t3.updates.length - 1].result === N3 && t4.updates[t3.updates.length - 1].uu === t3.updates[t3.updates.length - 1].uu &&
+  check('H4 a second Reply -> a second Update, the first untouched, still ONE Request', t4.requests === 1 && t4.updates.length === t3.updates.length + 1 && t4.updates[t4.updates.length - 1].result === CLASHLINE + '\n' + N4 && t4.updates[t3.updates.length - 1].result === CLASHLINE + '\n' + N3 && t4.updates[t3.updates.length - 1].uu === t3.updates[t3.updates.length - 1].uu &&
     t4.updates[t4.updates.length - 1].uu !== t3.updates[t3.updates.length - 1].uu && t4.total_requests === t3.total_requests, (s4.line || 'no line') + ' | updates ' + t3.updates.length + '->' + t4.updates.length);
   // H5 a photo-typed file of known bytes (a headless browser has no camera: the file enters through the same function Photo / Voice call after a capture)
   const bytes = nodeCrypto.randomBytes(1500), NAME = 'reply_photo_witness.jpg', B64 = bytes.toString('base64'), H64 = sha(bytes);
@@ -225,7 +239,7 @@ async function nodeCases(CR, tag) {
   const noBytes = att.row && att.bin.indexOf(B64.slice(0, 40)) < 0 && att.bin.length < 700;
   const idxEntry = att.idx && Array.isArray(att.idx.entries) ? att.idx.entries.filter(e => e.name === NAME)[0] : null;
   check('H5a a photo-typed file of known bytes: the Update text carries `' + lineWant + '` (length and hash computed here, from the bytes), one Update more, still ONE Request, §CLASH_REPLY photo=1500 team=no-team',
-    new RegExp('^H5 with a photo\\n' + lineWant.replace(/[()]/g, '\\$&')).test(lastU && lastU.result || '') && (listed || '').indexOf(lineWant) >= 0 && t5.requests === 1 && t5.updates.length === t4.updates.length + 1 && /photo=1500 voice=none update=1 team=no-team$/.test(s5.line || ''), (s5.line || 'no line') + ' text=' + JSON.stringify(lastU && lastU.result));
+    new RegExp('^' + CLASHLINE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\nH5 with a photo\\n' + lineWant.replace(/[()]/g, '\\$&')).test(lastU && lastU.result || '') && (listed || '').indexOf(lineWant) >= 0 && t5.requests === 1 && t5.updates.length === t4.updates.length + 1 && /photo=1500 voice=none update=1 team=no-team$/.test(s5.line || ''), (s5.line || 'no line') + ' text=' + JSON.stringify(lastU && lastU.result));
   check('H5b the bytes are NOT in the ledger: the Request\'s attachment row is title fs with an index only (' + (att.row ? att.row.binlen : '?') + ' chars; the file\'s base64 is absent), the index names the file with the right size and hash, and the bytes read back from the file store hash the same',
     !!att.row && att.row.title === 'fs' && !!noBytes && !!idxEntry && idxEntry.size === 1500 && idxEntry.sha256 === H64 && att.back && att.back.len === 1500 && att.back.sha === H64 && /store=ok files=1/.test(P.cons.find(t => /^§CLASH_REPLY_FILES /.test(t)) || ''), JSON.stringify({ row: att.row, idx: att.idx, back: att.back }).slice(0, 400));
   // H6 the Request is not on this device
@@ -233,6 +247,16 @@ async function nodeCases(CR, tag) {
   await P.page.evaluate((u) => { APP._clashReq = u; }, OTHER);
   const s6 = await send('H6 note for a Request that is not here'), t6 = await rd(UU), t6o = await rd(OTHER);
   check('H6 the Request is not on this device -> refused with the plain line, nothing written (no Request, no Update)', /^§CLASH_REPLY_REFUSED why=thread-absent request=/.test(s6.line || '') && s6.status === 'This Request has not reached this device yet. Open the ERP and sync, then reply.' && t6o.requests === 0 && t6.total_requests === t6a.total_requests && t6.total_updates === t6a.total_updates, (s6.line || 'no line') + ' | status="' + s6.status + '" total updates ' + t6a.total_updates + '->' + t6.total_updates);
+  // H8 (WO-46) which rows the viewer's own ledger stamped `undelivered`, read from the IndexedDB the two pages share: the rows the VIEWER committed (the Replies and the attachment index) are stamped; every row the ERP PAGE committed (its login row, the office's Request) is NOT
+  const st8 = await P.page.evaluate(async () => { const idb = await new Promise(r => { const q = indexedDB.open('glassbowl_kernel_ops'); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); if (!idb) return null;
+    const rows = await window.KernelOps.readAllOpsRecords(idb, 'ops'), stamp = await new Promise(r => { const q = idb.transaction('log', 'readonly').objectStore('log').get('undelivered'); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); idb.close();
+    return { rows: rows.map(r => { let p = {}; try { p = JSON.parse(r.parameters); } catch (e) {} return { uu: r.op_uuid, type: r.op_type, table: String(p.table || '').toLowerCase(), undone: r.undone, uuf: p.fields && p.fields.r_request_uu || null }; }), stamp: stamp }; });
+  const fixIdx = st8 ? st8.rows.findIndex(r => r.type === 'CRUD_CREATE' && r.table === 'r_request' && r.uuf === UU) : -1;
+  const erpRows = fixIdx >= 0 ? st8.rows.slice(0, fixIdx + 1).filter(r => !r.undone && r.uu) : [], viewerRows = fixIdx >= 0 ? st8.rows.slice(fixIdx + 1).filter(r => !r.undone && r.uu) : [], stamped = st8 && st8.stamp && st8.stamp.rows ? st8.stamp.rows : {};
+  const erpStamped = erpRows.filter(r => stamped[r.uu]), viewerUnstamped = viewerRows.filter(r => !stamped[r.uu]), extra = Object.keys(stamped).filter(u => !viewerRows.some(r => r.uu === u));
+  check('H8 (WO-46) the viewer\'s ledger stamps exactly the rows IT committed (' + viewerRows.length + ': the Replies, the attachment) as undelivered and NONE of the ' + erpRows.length + ' rows the ERP page committed (its login, the office\'s Request), and no stamp names a row that is not the viewer\'s',
+    fixIdx >= 0 && erpRows.length >= 1 && viewerRows.length >= 4 && erpStamped.length === 0 && viewerUnstamped.length === 0 && extra.length === 0 && viewerRows.some(r => r.table === 'r_requestupdate'),
+    JSON.stringify({ fixIdx, erpRows: erpRows.length, viewerRows: viewerRows.length, erpStamped: erpStamped.length, viewerUnstamped: viewerUnstamped.length, extraStamps: extra.length, tables: Array.from(new Set(viewerRows.map(r => r.table))) }));
   check('H7 no page errors on the whole run', P.errs.length === 0, JSON.stringify(P.errs));
   const logs = P.cons.filter(t => /^§CLASH_REPLY|^§REQLEDGER_(LOGIN|COMMIT)/.test(t));
   logs.forEach(l => S('§W-CLASH-REPLY LOG ' + l));
@@ -250,6 +274,6 @@ async function nodeCases(CR, tag) {
 
   const popOk = h1 && t3.updates.length >= 1;
   const verdict = fails ? 'FAIL' : (!reds.every(Boolean) || !popOk ? 'INCONCLUSIVE' : 'PASS');
-  S('§W-CLASH-REPLY checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/4 ' + (reds.every(Boolean) ? 'detected' : 'NOT ALL DETECTED') + ' population=' + (popOk ? 'ok' : 'VACUOUS') + ' verdict=' + verdict + '(part=all)');
+  S('§W-CLASH-REPLY checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/5 ' + (reds.every(Boolean) ? 'detected' : 'NOT ALL DETECTED') + ' population=' + (popOk ? 'ok' : 'VACUOUS') + ' verdict=' + verdict + '(part=all)');
   done(); process.exit(verdict === 'PASS' ? 0 : 1);
 })().catch(e => { S('§W-CLASH-REPLY FATAL ' + (e && e.stack || e)); done(); process.exit(1); });

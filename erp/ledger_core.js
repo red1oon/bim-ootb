@@ -152,6 +152,37 @@
         req.onerror = function () { cb(null); };
       } catch (e) { cb(null); }
     }
+    // UNDELIVERED STAMP — bim-compiler prompts/MOBILE_PERF.md WO-46. A ledger built with NO hooks.deliverCommitted (the viewer's, viewer/request_ledger.js) commits rows that nothing hands to the team sync, and
+    //   they look exactly like rows from before the device joined a team. The ledger records the fact itself: the op_uuid of every such row goes into ONE key of the sidecar database's own `log` store
+    //   (SIDE_UNDELIV_KEY: { v:1, rows:{ <op_uuid>: { at: <epoch ms of the commit> } } }). NEVER inside the row: the signed bytes (parameters, prev_hash, op_hash, sig) are untouched, so a stamped and an unstamped
+    //   ledger hold identical rows. A ledger WITH the hook (the ERP page) stamps nothing, so its rows behave exactly as before. Written AFTER the rows are appended: a crash between the two leaves a row
+    //   unstamped = private (the safe side). Read-modify-write inside ONE readwrite transaction (two tabs cannot lose each other's stamps). Never throws into the commit.
+    var SIDE_UNDELIV_KEY = 'undelivered';
+    function _stampUndelivered(rows) {
+      if (typeof hooks.deliverCommitted === 'function' || !_IDB || LEDGER) { if (typeof hooks.deliverCommitted !== 'function') console.log('§UNDELIVERED stamped=0 skipped=' + (LEDGER ? 'ledger-file-mode' : 'no-idb')); return Promise.resolve(); }
+      var uus = (rows || []).filter(function (r) { return r && r.op_uuid && !r.undone; }).map(function (r) { return String(r.op_uuid); });
+      if (!uus.length) return Promise.resolve();
+      return new Promise(function (resolve) {
+        try {
+          var tx = _IDB.transaction(SIDE_STORE, 'readwrite'), st = tx.objectStore(SIDE_STORE), at = Date.now();
+          st.get(SIDE_UNDELIV_KEY).onsuccess = function (e) {
+            var cur = e.target.result, m = cur && cur.rows ? cur.rows : {};
+            uus.forEach(function (u) { if (!m[u]) m[u] = { at: at }; });
+            st.put({ v: 1, rows: m }, SIDE_UNDELIV_KEY);
+          };
+          tx.oncomplete = function () { console.log('§UNDELIVERED stamped=' + uus.length + ' (no delivery hook on this ledger: held for the team sync, not sent)'); resolve(); };
+          tx.onerror = tx.onabort = function () { console.warn('§UNDELIVERED stamp failed ' + (tx.error && tx.error.message)); resolve(); };
+        } catch (e) { console.warn('§UNDELIVERED stamp failed ' + (e && e.message)); resolve(); }
+      });
+    }
+    // undeliveredStamps() -> Promise<{ <op_uuid>: { at } }> — the stamped rows not yet handed on ({} when none, or no IndexedDB). Read-only.
+    function undeliveredStamps() {
+      return new Promise(function (resolve) {
+        if (!_IDB) { resolve({}); return; }
+        try { var q = _IDB.transaction(SIDE_STORE, 'readonly').objectStore(SIDE_STORE).get(SIDE_UNDELIV_KEY); q.onsuccess = function () { resolve((q.result && q.result.rows) || {}); }; q.onerror = function () { resolve({}); }; }
+        catch (e) { resolve({}); }
+      });
+    }
     // _sidePersist — Implementing ERP_OPLOG_APPEND_ONLY_FIX.md F1 — Witness: W-OPLOG-APPEND.
     // Appends the given kernel_ops row ids from `db` as INDIVIDUAL new records in the `ops` IndexedDB store
     // (add(), never put()) — replaces the old whole-DB export()+put() single-blob overwrite entirely. Two
@@ -168,7 +199,7 @@
         return _app.then(function (keys) {
           rows.forEach(function (r, i) { console.log('§OPLOG-APPEND key=' + keys[i] + ' id=' + r.id + ' op_uuid=' + (r.op_uuid || 'null')); });
           _bimStoreSync(rows);
-          return _relayPush(rows).then(function () { return _deliverCommitted(rows, db); });
+          return _stampUndelivered(rows).then(function () { return _relayPush(rows); }).then(function () { return _deliverCommitted(rows, db); });
         }).catch(function (e) { console.warn('§OPLOG-APPEND error', e && e.message); });
       } catch (e) { console.warn('§OPLOG-APPEND error', e && e.message); return Promise.resolve(); }
     }
@@ -610,7 +641,7 @@
 
     var self = {
       OPS_STORE: OPS_STORE, create: null,
-      withSidecar: withSidecar, withFreshSide: _withFreshSide, sidePersist: _sidePersist, serializeCommit: _serializeCommit, resolveOpRefs: _resolveOpRefs,
+      withSidecar: withSidecar, withFreshSide: _withFreshSide, sidePersist: _sidePersist, undeliveredStamps: undeliveredStamps, serializeCommit: _serializeCommit, resolveOpRefs: _resolveOpRefs,
       sealAndPersist: sealAndPersist, applyOpGroup: applyOpGroup, readTable: readTable, rebuildSide: rebuildSide, ledgerMark: _ledgerMark, unsupported: _unsupported,
       sidecarTouches: _sidecarTouches, tipShadowOn: _tipShadowOn, tipShadowOff: _tipShadowOff, tipTablesFor: _tipTablesFor, sideTables: _sideTables, modelQuery: _modelQuery, withTipQuery: withTipQuery,
       attachLedger: attachLedger, detachLedger: detachLedger, ledgerInfo: ledgerInfo, ledgerSetRoster: ledgerSetRoster, ledgerPin: ledgerPin, ledgerUnpin: ledgerUnpin, ledgerRoster: ledgerRoster, ledgerFp: _fp,
