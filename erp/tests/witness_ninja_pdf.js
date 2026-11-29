@@ -21,6 +21,8 @@
 //   N2b SARA AM    (§20.6 C5, node) the Thai/Lao words of every shape (tone mark before AM, AM at a run start, Lao, repeated) through the renderer + poppler; the clusters themselves
 //   C1..C4         (§20.6, node, each FAILS on the engine of origin/main: run with NINJAPDF_ENGINE=<old ninja_pdf.js>) C1 a number too wide for its cell prints as '#' fill inside the cell and is
 //                  counted; C2 fonts parsed once per file, not per use; C3 no page above 14,400 pt, cut at row boundaries, a merge kept whole; C4 code points no font holds are counted
+//   C5 BASELINE    (SHEET_FRONT_DOOR §38 B3, node; FAILS on the engine of origin/main: NINJAPDF_ENGINE=<old ninja_pdf.js>) a Thai run sits on the SAME baseline as the Latin run of its row (ink bottoms of 'H' and 'ก' at 1200 dpi
+//                  agree within 0.1 pt, 10 pt and 14 pt bold), and the sample's title row (bold 14 pt, a 12.75 pt row) keeps >= 95% of its Thai ink inside its cell clip (before: 74%)  -> the foot of a Thai title is cut
 //   P3 ONE RULE    (§20.6 P-R3, node) the renderer prints what the exported cellText says; the number-format fallback rule is written once in the overlay
 //   N6 ONE ENGINE  erp/overlay/ninja/{ninja_calc,ninja_pdf,ninja_preflight,ninja_report,ninja_template,ninja_template_xlsx}.js are byte-identical to bim-compiler build/erp
 //                  (NINJAPDF_SOURCE_REF, default origin/master, read with git show from NINJAPDF_SOURCE_REPO or ~/bim-compiler); unreadable -> INCONCLUSIVE     -> two engines drift
@@ -37,12 +39,13 @@ var ERP = path.join(__dirname, '..'), ROOT = path.join(ERP, '..'), MUTANT = proc
 var FROM = '2003-01-01', TO = '2003-12-31', RFROM = '2002-01-01', RTO = '2026-12-31';
 var ENGINE = ['ninja_calc', 'ninja_pdf', 'ninja_preflight', 'ninja_report', 'ninja_template', 'ninja_template_xlsx'];
 var MUT = [
-  { name: 'M1-sara-am-fix-removed', kills: 'N2', file: 'erp/overlay/ninja/ninja_pdf.js', from: 'if (r.am) amDraw(doc, r.t, tx, ty); else doc.text(r.t, tx, ty, { lineBreak: false });', to: 'doc.text(r.t, tx, ty, { lineBreak: false });' },
+  { name: 'M1-sara-am-fix-removed', kills: 'N2', file: 'erp/overlay/ninja/ninja_pdf.js', from: 'if (r.am) amDraw(doc, r.t, tx, ty + dy); else doc.text(r.t, tx, ty + dy, { lineBreak: false });', to: 'doc.text(r.t, tx, ty + dy, { lineBreak: false });' },
   { name: 'M2-cell-dropped-from-pdf', kills: 'N1', file: 'erp/overlay/ninja/ninja_pdf.js', from: "if (c.t === 'z' || (c.t === 's' && c.v === '')) return;", to: "if (c.t === 'z' || (c.t === 's' && c.v === '') || k === 'D6') return;" },
   { name: 'M3-tone-mark-backtrack-deleted', kills: 'N2b', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: 'while (j > from && AM_MARK.test(t[j - 1])) j--; ', to: '' },
   { name: 'M4-hash-fill-off', kills: 'C1', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: 'if (measure(text) > w + 0.001) {', to: 'if (false) {' },
   { name: 'M5-no-page-cut', kills: 'C3', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: 'while (r1 < nRows && rowY[r1 + 1] - rowY[r0] <= cap) r1++;', to: 'r1 = nRows;' },
   { name: 'M6-glyphs-not-counted', kills: 'C4', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: '|| fk.hasGlyphForCodePoint(cp)) continue;', to: '|| true) continue;' },
+  { name: 'M8-thai-run-off-the-baseline', kills: 'C5', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: 'var dy = ascent - doc._font.ascender / 1000 * size;', to: 'var dy = 0;' },
   { name: 'M7-fonts-not-registered', kills: 'C2', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: "if (typeof src === 'string') return src; var n = fontReg.get(src);", to: 'return src; var n = fontReg.get(src);' }
 ];
 var ACTIVE = MUTANT ? MUT.filter(function (m) { return m.name === MUTANT; })[0] : null;
@@ -259,6 +262,33 @@ async function nodeClaims(TMP) {
   });
   verdict('C4');
 
+  // C5 (SHEET_FRONT_DOOR §38 B3): pdfkit puts a run's baseline at y + THAT font's ascender; the layout used the Latin font's. Thai (1061/1000 em) sat 2.2 pt (14 pt) lower than Latin (905) and a row with no slack cut its foot.
+  //   Measured from the rendered page (poppler, 1200 dpi), not from the engine's own numbers: the ink of 'H' (Latin) and of 'ก' (Thai) both sit ON the baseline, so their ink bottoms are the two baselines.
+  await guard('C5', 'baseline', async function () {
+    var HAVE = cp.spawnSync('pdftoppm', ['-v']).error == null; if (!HAVE) { INC.C5 = 'pdftoppm absent'; return; }
+    var pgm = function (f, dpi, extra) { var o = cp.spawnSync('pdftoppm', ['-r', String(dpi), '-f', '1', '-l', '1', '-gray'].concat(extra || [], [f, f + '.x']), { maxBuffer: 1 << 28 }); var d = fs.readFileSync(f + '.x-1.pgm'), p = d.indexOf(10, d.indexOf(10, 3) + 1) + 1, wh = d.slice(0, p).toString('latin1').split('\n')[1].split(' ').map(Number); return { W: wh[0], H: wh[1], px: d.slice(p), k: dpi / 72 }; };
+    var ink = function (g, xa, xb, ya, yb) { var top = 1e9, bot = -1, n = 0; for (var y = Math.floor(ya * g.k); y < Math.min(g.H, Math.ceil(yb * g.k)); y++) for (var x = Math.floor(xa * g.k); x < Math.min(g.W, Math.ceil(xb * g.k)); x++) if (g.px[y * g.W + x] < 128) { n++; if (y < top) top = y; if (y > bot) bot = y; } return { top: top / g.k, bottom: (bot + 1) / g.k, n: n }; };
+    var diffs = [];
+    for (var cfg of [{ size: 10, bold: false }, { size: 14, bold: true }]) {
+      var ws = { A1: { t: 's', v: 'HHHH', s: 0 }, B1: { t: 's', v: 'กกกก', s: 0 }, '!cols': [{ width: 12 }, { width: 12 }], '!rows': [{ h: 60 }] }, st = { 0: { font: { name: 'Arial', size: cfg.size, bold: cfg.bold }, alignment: { vertical: 'top' } } };
+      var cap = await capture(function () { return render(ws, st); }), f = nodePdf(TMP, cap.r.pdf), g = pgm(f, 1200), cw = Math.floor(NP.PROFILES.excel.colPx(12)) * 0.75;
+      var A = ink(g, 36, 36 + cw, 0, 200), B = ink(g, 36 + cw, 36 + 2 * cw, 0, 200); diffs.push({ size: cfg.size, bold: cfg.bold, latinBottom: +A.bottom.toFixed(2), thaiBottom: +B.bottom.toFixed(2), diff: +(B.bottom - A.bottom).toFixed(2), inkLatin: A.n, inkThai: B.n, line: (cap.lines.filter(function (l) { return /^§NINJA_PDF/.test(l); })[0] || '').replace(/^.*(runsOnLatinBaseline=\d+).*$/, '$1') });
+    }
+    diffs.forEach(function (d) { say('  §NINJAPDF-C5-FACT size=' + d.size + (d.bold ? ' bold' : '') + ' inkBottom latin=' + d.latinBottom + ' thai=' + d.thaiBottom + ' diff=' + d.diff + ' pt (inkPixels ' + d.inkLatin + '/' + d.inkThai + ') ' + d.line); });
+    check('C5', 'same-baseline', 'the ink bottoms of Latin H and Thai ก (both sit on the baseline) agree within 0.1 pt at 10 pt and at 14 pt bold; both were really drawn (>0 ink pixels)', diffs.length === 2 && diffs.every(function (d) { return Math.abs(d.diff) <= 0.1 && d.inkLatin > 0 && d.inkThai > 0; }), diffs);
+    // the sample's title row: Thai + Latin, bold 14 pt, a default 12.75 pt row, top-aligned by the Spire rule; what share of the Thai ink survives the cell's clip? reference = the same page with the clip widened (same bytes length)
+    var wt = { A1: { t: 's', v: 'งบทดลอง (Trial Balance)', s: 0 }, A2: { t: 's', v: 'บริษัท', s: 1 }, '!cols': [{ width: 11.7 }, { width: 30 }] }, stt = { 0: { font: { name: 'Arial', size: 14, bold: true } }, 1: { font: { name: 'Arial', size: 10 } } };
+    var capT = await capture(function () { return render(wt, stt); }), txt = Buffer.from(capT.r.pdf).toString('latin1'), mre = /([0-9.]+) ([0-9.]+) ([0-9.]+) ([0-9.]+) re\nW n/.exec(txt);
+    var clip = mre ? { x0: +mre[1], y0: +mre[2], w: +mre[3], h: +mre[4] } : null;
+    var fT = nodePdf(TMP, capT.r.pdf), wide = mre ? txt.replace(mre[0], (clip.x0 + ' ' + (clip.y0 - 20) + ' ' + clip.w + ' 60 re\nW n').padEnd(mre[0].length, ' ')) : null, fW = wide ? nodePdf(TMP, Buffer.from(wide, 'latin1')) : null;
+    var gT = pgm(fT, 600), gW = fW ? pgm(fW, 600) : null, thX0 = clip ? clip.x0 + 20 : 0, thX1 = clip ? clip.x0 + 60 : 0;   // the right part of the Thai word: nothing of the next row's text lies under it
+    var iT = clip ? ink(gT, thX0, thX1, clip.y0 - 10, clip.y0 + clip.h + 2) : null, iW = gW ? ink(gW, thX0, thX1, clip.y0 - 10, clip.y0 + clip.h + 2) : null, share = iT && iW && iW.n ? iT.n / iW.n : 0;
+    say('  §NINJAPDF-C5-FACT titleRow clip y=' + (clip && clip.y0) + '..' + (clip && (clip.y0 + clip.h)) + ' thaiInk top/bottom(clipped)=' + (iT && iT.top.toFixed(2)) + '/' + (iT && iT.bottom.toFixed(2)) + ' unclipped=' + (iW && iW.top.toFixed(2)) + '/' + (iW && iW.bottom.toFixed(2)) + ' inkPixelsKept=' + (iT && iT.n) + '/' + (iW && iW.n) + ' share=' + share.toFixed(3));
+    check('C5', 'title-not-cut', 'the Thai title of the sample (bold 14 pt in a 12.75 pt row) keeps >= 95% of its ink inside the cell clip (judged on ' + (iW ? iW.n : 0) + ' ink pixels of the unclipped page)', !!clip && !!iW && iW.n > 1000 && share >= 0.95, { clip: clip, share: share });
+    check('C5', 'logged', 'the §NINJA_PDF line says runsOnLatinBaseline=N with N > 0 for a sheet with Thai (a witness that cannot say it did nothing is not one)', capT.lines.some(function (l) { var m = /^§NINJA_PDF .*runsOnLatinBaseline=(\d+)/.exec(l); return m && Number(m[1]) > 0; }), capT.lines);
+  });
+  verdict('C5');
+
   // P3 (P-R3): ONE printed-text rule. The renderer prints what cellText says; no second copy of the rule in the overlay or in this witness
   await guard('P3', 'one-rule', async function () {
     check('P3', 'exported', 'cellText is exported by the engine (a function)', typeof NP.cellText === 'function', Object.keys(NP)); if (typeof NP.cellText !== 'function') return;
@@ -443,7 +473,7 @@ var PUP = null; try { PUP = require(process.env.NINJAPDF_PUPPETEER || path.join(
   });
   verdict('N7');
 
-  var CL = ['N1', 'N2', 'N2b', 'N3', 'N4', 'N5', 'N6', 'N7', 'C1', 'C2', 'C3', 'C4', 'P3'];
+  var CL = ['N1', 'N2', 'N2b', 'N3', 'N4', 'N5', 'N6', 'N7', 'C1', 'C2', 'C3', 'C4', 'C5', 'P3'];
   var vs = CL.map(function (c) { var x = CASES[c] || {}; return c + '=' + (INC[c] ? 'INCONCLUSIVE' : !x.judged ? 'INCONCLUSIVE' : x.failed ? 'FAIL' : 'PASS'); });
   var anyFail = vs.some(function (v) { return /FAIL/.test(v); }), anyPass = vs.some(function (v) { return /PASS/.test(v); }), notJudged = vs.filter(function (v) { return /INCONCLUSIVE/.test(v); }).map(function (v) { return v.split('=')[0]; });
 

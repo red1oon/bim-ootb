@@ -125,7 +125,7 @@
 
   // ── the file (ISO 32000-2 §7.5): cross-reference tables AND streams (§7.5.8, any mix, /Prev, hybrid /XRefStm), objects, object streams (§7.5.7), page tree ──
   //   xref[n] = { use, type: 1 (off, gen) | 2 (stm, idx: the object lives inside object stream `stm`) }; os[stm] = that object stream, decoded once at load
-  function PdfFile(b) { this.b = b; this.xref = {}; this.bounds = []; this.trailer = null; this.cache = {}; this.os = {}; this.xobjs = {}; this.info = { xref: 'table', objStreams: 0, decodedKB: 0 }; }
+  function PdfFile(b) { this.b = b; this.xref = {}; this.bounds = []; this.trailer = null; this.cache = {}; this.os = {}; this.xobjs = {}; this.info = { xref: 'table', objStreams: 0, decodedKB: 0, deadStms: 0, deadRows: 0 }; }
   // PNG predictors 10-15 (ISO 32000-2 §7.4.4.4): every row opens with its own filter byte (0 none, 1 sub, 2 up, 3 average, 4 Paeth)
   function unpng(u8, colors, bpc, cols) {
     var rl = Math.ceil(colors * bpc * cols / 8), bpp = Math.max(1, Math.ceil(colors * bpc / 8)), rows = Math.floor(u8.length / (rl + 1)), out = new Uint8Array(rows * rl);
@@ -172,6 +172,11 @@
     var uniq = {}; this.bounds.forEach(function (v) { if (v > 0) uniq[v] = 1; }); this.bounds = Object.keys(uniq).map(Number).sort(function (x, y) { return x - y; });   // never 0: the header is not an object (and no quadratic scan: 18,000 objects measured)
     var stms = {}; Object.keys(this.xref).forEach(function (n) { var x = self.xref[n]; if (x.use && x.type === 2) stms[x.stm] = 1; });
     for (var sn of Object.keys(stms)) {   // every object stream a live entry names, decoded once (§7.5.7: /N pairs "object-number offset" before /First)
+      // SHEET_FRONT_DOOR §38 B1: an object stream whose OWN cross-reference row is not a live ordinary object (free, or a type-1 row at offset 0) is not in the file: the
+      //   type-2 rows that name it are dead (a stale /XRefStm: a real file held 15,681 of them and no object stream at all). What they hold reads as null (§7.3.10, an unknown
+      //   reference); the write drops them. An object stream that IS live but cannot be read stays a named refusal below.
+      var sx0 = this.xref[sn]; /*MUT-DEADSTM*/
+      if (!sx0 || !sx0.use) { var nd = 0; Object.keys(this.xref).forEach(function (k) { var x = self.xref[k]; if (x.use && x.type === 2 && String(x.stm) === sn) { x.use = false; nd++; } }); this.info.deadStms = (this.info.deadStms || 0) + 1; this.info.deadRows = (this.info.deadRows || 0) + nd; continue; }
       var so = this.obj(Number(sn)), sd = so && so.stream ? so.val.dict : null; if (!sd) throw fail('damaged', 'object stream ' + sn + ' is missing');
       var bytes = (await this.decode(so, true)).bytes, N = this.res(sd.N), First = this.res(sd.First); if (typeof N !== 'number' || typeof First !== 'number') throw fail('damaged', 'object stream ' + sn + ' has no /N or /First');
       var hl = new Lex(bytes, 0, First), nums = [], offs = [];
@@ -577,7 +582,7 @@
     } catch (e) { all(e && e.named ? e.named : 'damaged', (e && e.message) || String(e)); }
     var ok = !refused.length && changes.length > 0; if (!ok) { out = bytes; changes = []; }
     refused.forEach(function (r) { log('§PDF_WRITE-REFUSED cell=' + (r.cell || '?') + ' page=' + r.page + ' reason=' + r.reason + ' message="' + r.message + '"'); });
-    log('§PDF_WRITE ok=' + ok + ' edits=' + (Array.isArray(edits) ? edits.length : 0) + ' applied=' + changes.length + ' refused=' + refused.length + ' bytesIn=' + (bytes ? bytes.length : 0) + ' bytesOut=' + out.length + ' ms=' + (Date.now() - t0) + (F && F.info ? ' xref=' + F.info.xref + ' objStreams=' + F.info.objStreams + ' decodedKB=' + F.info.decodedKB.toFixed(1) : '') +
+    log('§PDF_WRITE ok=' + ok + ' edits=' + (Array.isArray(edits) ? edits.length : 0) + ' applied=' + changes.length + ' refused=' + refused.length + ' bytesIn=' + (bytes ? bytes.length : 0) + ' bytesOut=' + out.length + ' ms=' + (Date.now() - t0) + (F && F.info ? ' xref=' + F.info.xref + ' objStreams=' + F.info.objStreams + ' decodedKB=' + F.info.decodedKB.toFixed(1) + (F.info.deadStms ? ' deadObjStreams=' + F.info.deadStms + ' deadRows=' + F.info.deadRows : '') : '') +
       (changes.length ? ' cells=' + changes.map(function (c) { return (c.cell || '?') + ':"' + c.oldText + '"->"' + c.newText + '"'; }).join(',') : ''));
     return { ok: ok, bytes: out, changes: changes, refused: refused };
   }
