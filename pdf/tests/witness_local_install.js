@@ -165,7 +165,7 @@ async function main() {
     say('§LOCAL-MINIMAL items=' + J(R.minimal) + ' files=' + miniFiles + ' bytes=' + miniBytes);
     var S2 = await startServer(mini, scratch); servers.push(S2);
     var a2 = await pdfRun(br, S2, 'minimal'), b2 = await histRun(br, S2, 'minimal'); anyP.push(a2.P, b2.P);
-    check('L1m', 'size', 'the README says the list is about 3 MB (measured ' + (miniBytes / 1048576).toFixed(1) + ' MB) and the list is non-empty', R.minimal.length >= 4 && miniBytes > 2 * 1048576 && miniBytes < 4 * 1048576, { bytes: miniBytes });
+    check('L1m', 'size', 'the README says the list is about 4 MB (measured ' + (miniBytes / 1048576).toFixed(1) + ' MB; it was about 3 MB before pdf-lib came in with Organise, SHEET_FRONT_DOOR 41) and the list is non-empty', R.minimal.length >= 4 && miniBytes > 3 * 1048576 && miniBytes < 5 * 1048576, { bytes: miniBytes });
     check('L1m', 'pdf', 'from the listed items alone the PDF page opens the sample and takes an edit, 0 other-host requests, 0 failed requests', a2.ok && a2.P.refused().length === 0 && a2.P.failed.length === 0, { ok: a2.ok, other: a2.P.refused(), failed: a2.P.failed, threw: a2.threw });
     check('L1m', 'history', 'from the listed items alone Sheet history opens its sample, 0 other-host requests, 0 failed requests', b2.ok && b2.P.refused().length === 0 && b2.P.failed.length === 0, { ok: b2.ok, other: b2.P.refused(), failed: b2.P.failed, threw: b2.threw });
     // ── MUTANT: the same list with pdf_write.js missing: the L1m PDF claim must fail ──
