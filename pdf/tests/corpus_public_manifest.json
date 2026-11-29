@@ -1,0 +1,481 @@
+{
+"note": "SHEET_FRONT_DOOR 36: a PUBLIC set of real invoices NOT made by us, used only as untrusted measurement input (never committed, never edited). Fetch each file from raw + url-encoded path of its source, check the sha256, put them in an empty folder outside any code dir, run: node pdf/tests/reach_probe.js <tree> b <out.json> <folder>. Licenses checked 2026-11-29 against the repos.",
+"sources": [
+{
+"repo": "invoice-x/invoice2data",
+"commit": "1b90f345c3ad06481f83103416113348ae081df6",
+"license": "MIT",
+"raw": "https://raw.githubusercontent.com/invoice-x/invoice2data/1b90f345c3ad06481f83103416113348ae081df6/"
+},
+{
+"repo": "akretion/factur-x",
+"commit": "d0c39409ec2d058ef461d1107791c5dce0f2e513",
+"license": "BSD 3-clause (the repo LICENSE.txt; GitHub API reports NOASSERTION)",
+"raw": "https://raw.githubusercontent.com/akretion/factur-x/d0c39409ec2d058ef461d1107791c5dce0f2e513/"
+},
+{
+"repo": "ZUGFeRD/mustangproject",
+"commit": "f9678ecef593a970b76cf0622b64825a45f17b8d",
+"license": "Apache-2.0",
+"raw": "https://raw.githubusercontent.com/ZUGFeRD/mustangproject/f9678ecef593a970b76cf0622b64825a45f17b8d/",
+"note": "Apache-2.0 (LICENSE + NOTICE of the repo). The ZF252_Beispiele sample invoices are the FeRD ZUGFeRD 2.x examples as redistributed by this repo."
+}
+],
+"files": [
+{
+"src": 0,
+"path": "tests/compare/AmazonWebServices.pdf",
+"sha256": "2e21d50f59a97b8c3778b238d14c9d7d15f74b8d021f819f1d2ede1f5412f81b"
+},
+{
+"src": 0,
+"path": "tests/compare/AzureInterior.pdf",
+"sha256": "0dc290329d39b3855d9893c1623074282d18aeb66fc30506f5f51c19cb2d7f2b"
+},
+{
+"src": 0,
+"path": "tests/compare/FlipkartInvoice.pdf",
+"sha256": "d57921532b83c0b622432324e98e8c8a566c44a6a3367b9f7862af10d7c97580"
+},
+{
+"src": 0,
+"path": "tests/compare/NetpresseInvoice.pdf",
+"sha256": "c7711ffe4f0c820d2bc3f1d15e0f5075b8cf3e9c831401beaa9cc36760ec11fc"
+},
+{
+"src": 0,
+"path": "tests/compare/QualityHosting.pdf",
+"sha256": "e33124038dfb87cc5a4d93320f8a482561a72a179413cae3c569c7513f0c3bed"
+},
+{
+"src": 0,
+"path": "tests/compare/SammyMaystoneLinesTest.pdf",
+"sha256": "f014ddfa83dd456ca89643fe8f3ca6579e32f68839970a408fd85fffe343afe8"
+},
+{
+"src": 0,
+"path": "tests/compare/coolblue1.pdf",
+"sha256": "3932539b71338f0c73d6ade499a2a00cd2f9056c60f5a87b1ef623af095e1607"
+},
+{
+"src": 0,
+"path": "tests/compare/coolblue2.pdf",
+"sha256": "ebf3e41e3bd322352099a81611a7d4d7a52fe9802b45eebe7df45674bbfb093c"
+},
+{
+"src": 0,
+"path": "tests/compare/free_fiber.pdf",
+"sha256": "a3701f395925c3797845d469365c2764a717453baee53c6df07a3cf20267bfa2"
+},
+{
+"src": 0,
+"path": "tests/compare/oyo.pdf",
+"sha256": "ca0ca71b47446882fecacabe4415d32e67849f9fd96f427d20252b99a388ae8a"
+},
+{
+"src": 0,
+"path": "tests/compare/saeco.pdf",
+"sha256": "67f89ff5db4bc45d35d7e747d864348cc702c3c3993359756df1bc78a939ca70"
+},
+{
+"src": 0,
+"path": "tests/files/camelot-bol100649863.pdf",
+"sha256": "904ea1787aa1375374d6d208592662edd686e49a5694daf70a8ca50e283ea838"
+},
+{
+"src": 0,
+"path": "tests/files/camelot-example.pdf",
+"sha256": "b42056ab480e15dd81db2ac50049b6912f562c9ed0069361fb14789215129cc1"
+},
+{
+"src": 1,
+"path": "tests/fixtures/pdf/invoice_EN16931.pdf",
+"sha256": "e340194b514ed7d01dfc7dca60ddc81bbee718756e29830dda227d65fe6de7f0"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/EN16931_1_Teilrechnung.pdf",
+"sha256": "95f99e97fcb67a628077f54b2a20c7dbfc738de337106b4262f6f46228a869d3"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/EN16931_Einfach.pdf",
+"sha256": "05b5a382db8fdc60d1e9ec31fef7fb09c91d68413b9187f7ca116aed116ed1d0"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/EXTENDED_Fremdwaehrung_wdis_fx-pdfa4.pdf",
+"sha256": "b6a000d5806b33290445c61d388217853436b8ed25fdc044e1ed59f42bd6ff68"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/MustangBeispiel20221026.pdf",
+"sha256": "98a694e3eaca6c7e37a85cba73a640977c121c01549e09182836b433d8d53a18"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/MustangGnuaccountingBeispielRE-20170509_505.pdf",
+"sha256": "f6bb9d49def4ab4453b43812007b412ea88ae0709fac6502efa29147afc24584"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/MustangGnuaccountingBeispielRE-20170509_505PDF14.pdf",
+"sha256": "8e1bd0841d1b0dea66a44e20fc1c35bd46bfb83acb62c2c1dcf9fe2b1c8f8cd2"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/MustangGnuaccountingBeispielRE-20170509_505PDFA3.pdf",
+"sha256": "5d63ce889d6eb43c3249b74fecb4ae67641a280adf7552fef427086f9add57a7"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/MustangGnuaccountingBeispielRE-20170509_505blanko.pdf",
+"sha256": "8ad51b7edb295c06efbdd2c98417d3dfc0fdf390861c30ed8bf4c4d8deae4cd2"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/MustangGnuaccountingBeispielRE-20171118_506blanko.pdf",
+"sha256": "0b1c4d2d429401d405fab78c133aa774beeaf9887a11788808a79851028c1826"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/MustangGnuaccountingBeispielRE-20190610_507blanko.pdf",
+"sha256": "0f04ece04d5bac5104d017e6d9fae0ccbab5ed0827671a39f6d32ed44dcc4328"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/MustangGnuaccountingBeispielRE-20201121_508blanko.pdf",
+"sha256": "6fd91b9e3b47193c4a7d6ea4bc30b80d1fd3f9e2cf74f3300f66f16303157dc1"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/MustangGnuaccountingBeispielRE-20201121_508blankoA3.pdf",
+"sha256": "bc3bf849dfc0ffd8a4790de58ce2965162841feba8e94fccd840860b80005fe7"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/0. MINIMUM/MINIMUM_Buchungshilfe/MINIMUM_Buchungshilfe_fx.pdf",
+"sha256": "56c24bb5fdee7b905649714d351c4a1ddb9ee3557fee654dd16973380f2a28e3"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/0. MINIMUM/MINIMUM_Rechnung/MINIMUM_Rechnung_fx.pdf",
+"sha256": "4d331416500719b338d8f969c8a414c396adce37e21273efdbf59c6a41920712"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/1. BASIC WL/BASIC-WL_Buchungshilfe/BASIC-WL_Buchungshilfe_fx.pdf",
+"sha256": "ac22c8e744625f13e883071ac4351f4c011e3292062b1f4daa73b94992f31fd0"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/1. BASIC WL/BASIC-WL_Einfach/BASIC-WL_Einfach_fx.pdf",
+"sha256": "cce9182d7b380508793f5d290ddaa2446c4b925741571feb616903be688a4940"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/2. BASIC/B01_Einfach/B01_01_Einfach_fx.pdf",
+"sha256": "3272dd58f4f55f8b5970fe6661c5afcc93398971ee3032559086aa91feb474e7"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/2. BASIC/B02_Rechnungskorrektur/B02_01_Rechnungskorrektur_fx.pdf",
+"sha256": "df1e0e1e822223f521a8e4ea4373f2b2ad561a25dbdcf3b0c6fc9c9c06858c23"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/2. BASIC/B03_Taxifahrt/B03_01_Taxifahrt_fx.pdf",
+"sha256": "9a219db793381ee3fe82b7ece0e5a7273d726b81cac282ac704830dbcc2ac525"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E01_1_Teilrechnung/E01_01_1_Teilrechnung_fx.pdf",
+"sha256": "289236c7c14d66c2c28922fed97336e663b2c453854a31d5f59b5e7f4028b4ea"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E02_2_Teilrechnung/E02_01_2_Teilrechnung_fx.pdf",
+"sha256": "f92ae4cbc71e9ecfd1a6b321fea922590557ca21fc88e9b38cce1aa7293c7574"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E03_AbweichenderZahlungsempf/E03_01_AbweichenderZahlungsempf_fx.pdf",
+"sha256": "924ed4a0618617a25504e3cc2b7ea4fd9b334727ee0f2c864c58e6fffd4604fa"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E04_Betriebskostenabrechnung_NEU/E04_01_Betriebskostenabrechnung_NEU_fx.pdf",
+"sha256": "585e7ff54dbd6215f9ffedc3eac8949c4c4dcff017bb8400944c8ea1624f35a1"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E05_Einfach/E05_01_Einfach_fx.pdf",
+"sha256": "a0978983423b7261cea82ed4bea1e7b3062c87521692be83ad52ed27caeb6612"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E06_Einfach_DueDate/E06_01_Einfach_DueDate_fx.pdf",
+"sha256": "754536f02ab8a2bf41a18a95d68f7d2f8b9c5635dc14f88e4ee04126d82ae0f8"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E07_Einfach_negativePaymentDue/E07_01_Einfach_negativePaymentDue_fx.pdf",
+"sha256": "8ceeb856e5b6871b66a75abd7a912c0166f0dfd2ea60f20a9a1b4384d9e68089"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E08_Elektron_Anlage_XML/E08_01_Elektron_Anlage_XML_fx.pdf",
+"sha256": "cf68418a7b5cc5cfa9ef6de3346b582c0d937aa51db61ab50edf74f1898e6545"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E09_ElektronischeAdresse/E09_01_ElektronischeAdresse_fx.pdf",
+"sha256": "aa2d9b6551c41be9d10347cda433bc6788d89a849f3716b2452cd41be06a8a92"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E10_Gutschrift/E10_01_Gutschrift_fx.pdf",
+"sha256": "e8d86c3070b4d0d855065f32d9c24829644b77efe0e03bdb9103b340a9a965e8"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E11_Haftpflichtversicherung_Versicherungssteuer/E11_01_Haftpflichtversicherung_Versicherungssteuer_fx.pdf",
+"sha256": "1cc8f281c4e188312e32192be284a407aa930bb22471da067a2c35d638f23c92"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E12_Innergemeinschaftliche_Lieferungen/E12_01_Innergemeinschaftliche_Lieferungen_fx.pdf",
+"sha256": "bc8b053e92c89c312be48d4c6f80bb39c74409f775266f80e5d3edb5654a84af"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E13_Kleinunternehmer_ohneUStId/E13_01_Kleinunternehmer_ohneUStId_fx.pdf",
+"sha256": "2dbb87e87a9bc469fac7664c2663e94dcb06badf347912beaf3ac5529358b569"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E14_Kraftfahrversicherung/E14_01_Kraftfahrversicherung_fx.pdf",
+"sha256": "a2233e5040bb5ab2f2d0227201f3d480dcb985280530d5162a390865c20982b2"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E15_Miete/E15_01_Miete_fx.pdf",
+"sha256": "adcf13f4157b7fdafe729794bdaffc770946dbd3e5f6cf922e50c67d7a14c0b2"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E16_OEPNV/E16_01_OEPNV_fx.pdf",
+"sha256": "76386c483c0c7d3c1eb4d4e720957fafd666baa36eefd443ff772b3888435848"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E17_Photovoltaik/E17_01_Photovoltaik_fx.pdf",
+"sha256": "e79de4044633c1b892c8c9efcb1be1d566dcb97cfaf1b549d816da8cb8260fbd"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E18_Physiotherapeut/E18_01_Physiotherapeut_fx.pdf",
+"sha256": "71cc47ddb91a48b83e184486db4d958159a403b7f768bb9cca90e406237528f6"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E19_Rabatte/E19_01_Rabatte_fx.pdf",
+"sha256": "c4173247b50a58f59f8ce55c1cc1274289d9ca1d8335d5b631cba035800c8ebf"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E20_Rechnungskorrektur/E20_01_Rechnungskorrektur_fx.pdf",
+"sha256": "0dae74652d97273de6d6b3644590f04fcbd440f2d2639f27a248f5bc37d16554"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E21_RechnungsUebertragung/E22_01_RechnungsUebertragung_fx.pdf",
+"sha256": "58b2763cc8b2e103d466fb5a8adc6b772637c5455e5257cda4585f335c4e5622"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E22_Reisekosten/E22_01_Reisekosten_fx.pdf",
+"sha256": "e18bb88d402bbc59afd7f51d52c8520f6d68297cbfb3c60b61d190444fde8118"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E23_Sachversicherung_berechneter_Steuersatz/E23_01_Sachversicherung_berechneter_Steuersatz_fx.pdf",
+"sha256": "66f7789852ad9a57b06af85ea8682d1ad4c802867ff3a474ca24fa79219a69e0"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E24_SEPA_Prenotification/E24_01_SEPA_Prenotification_fx.pdf",
+"sha256": "0ab0212e488f8b625e3d0f3f26f732d76327d9156d413460f318323be28c01aa"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/3. EN16931/E25_steuerbefreite_Auslandslieferung/E25_01_steuerbefreite_Auslandslieferung_fx.pdf",
+"sha256": "5678aff8490b00cb27e1d35769626abb0dc3bd01aa2e1acddf9298693bcd6138"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X01_Dauermietrechnung_u_Nebenkostenabrechnung/X01_01_600700800900_Dauermietrechnung_unbefristet__fx.pdf",
+"sha256": "68dc5f55f052f8df03051f407c4515b6ddd282d5d077c093ab4fbb454a26a12c"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X01_Dauermietrechnung_u_Nebenkostenabrechnung/X01_02_600700801000_NK_Abrechnung_zur_Dauermietrechnung_fx.pdf",
+"sha256": "3940a3b6c8c3b073466e77fad8449c815818810ac22d0119804c04a34d912a67"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X01_Dauermietrechnung_u_Nebenkostenabrechnung/X01_03_7600700800900_Dauermietrechnung_KorrekturRE__fx.pdf",
+"sha256": "5abd42ff7c11e9f9fe37047a2f2301441c1fa9ccf42e3afc0d0c3b3309333ac7"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X02_SubInvoiceLines_Buero_Material_Bsp3/X02_01_SubInvoiceLines_Buero_Material_Bsp3___fx.pdf",
+"sha256": "48a4c5eef2b91a90e06fa3bd54095c70c4ec517ba4beb7c636e109d88cf63629"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X03_Abschlagsrechnung_SubInvoiceLine_u_LV_Nr/X03_01_Abschlagsrechnung_SubInvoiceLine_u_LV_Nr_fx.pdf",
+"sha256": "483db3716aad8008b8bb8dc8a665f5c081aac5b0d1a51f2c453253818b68ac10"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X04_Sammelrechnung_3_Bestellungen/X04_01_Sammelrechnung_3_Bestellungen_fx.pdf",
+"sha256": "e7fbe773cfa5fe7f9c1ccef88445bd856af37642491800a8761a59903c6c6fd0"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X05_Bau_Rechnungen Abschlag_SchlussRechnung/X05_01_einfach_Bau__1_Abschlagsrechnung_fx.pdf",
+"sha256": "15ea5eb6d5877d4d088fe27955da485c446cc99b7c3d3de191a864e41d4e9942"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X05_Bau_Rechnungen Abschlag_SchlussRechnung/X05_02_einfach_Bau__2_Abschlagsrechnung_fx.pdf",
+"sha256": "b63be24ad72e1d2e0c09b6753a5c2ea2af73acc452b6218550f44ab400d709e4"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X05_Bau_Rechnungen Abschlag_SchlussRechnung/X05_03_einfach_Bau_Schlussrechnung_mit_Steuer_Zusammenstellung_fx.pdf",
+"sha256": "2019cce676d5e9df6c26c32c343a78f3a55d85b546d4165f5d40bf70f3408ece"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X06_Fallschutz-Set_SubInvoiceLine_Bsp5/X06_01_Fallschutz-Set_SubInvoiceLine_Bsp5_fx.pdf",
+"sha256": "f02aea4520a396a783d10c31b788373b528dcfb64f16240fb8a19bdc78c14b5c"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X07_Fremdwaehrung/X07_01_Fremdwaehrung_fx.pdf",
+"sha256": "17ce3202aed1105562e794167cc431200c55290e247ce3fef50615ee66e70a97"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X08_Herkunftsland_Zolltarif-Nummer__HS___UNSPSC__TST___eCl_ss__STQ/X08_01_Herkunftsland_Zolltarif-Nummer__HS___UNSPSC__TST___eCl_ss__STQ_fx.pdf",
+"sha256": "01c66d85edf3b801f37e01694e1a78256e2ce34b571f906edf67f703928e711a"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X09_InnergemeinschLieferungMehrereBestellungen/X09_01_InnergemeinschLieferungMehrereBestellungen_fx.pdf",
+"sha256": "0589ec624e6d4ad6f94e6d4862569928ffd7ccec391faa0bced29b7ae098e417"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X10_Kleinunternehmer_ohneUStId/X10_01_Kleinunternehmer_ohneUStId_fx.pdf",
+"sha256": "a81a65ca4f61128f374eb638b14d26d04229e3cff851b3e509cd949283ed5ff0"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X11_Kostenrechnung/X11_01_Kostenrechnung_fx.pdf",
+"sha256": "eaf50a83e270317276cd3b8c58631dc84e468b75b5c0c7eeb85e34b27f824ee1"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X12_Maschinen-Serial_NR__BT-X-307/X12_01_Maschinen-Serial_NR__BT-X-307_fx.pdf",
+"sha256": "50b44c5b4b2c8951a879d1ac52618c6ce946013f02c8b5d63147d6d1ab4eae16"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X13_Projektabschlussrechnung/X13_01_Projektabschlussrechnung_fx.pdf",
+"sha256": "ed991b6a0130503633adf1033a8915be5215ecf4bf805fd8d080414197adaff8"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X14_Rechnungskorrektur/X14_01_Rechnungskorrektur_fx.pdf",
+"sha256": "4781278a62cf1fd5e25f3f0d4d2f1933b5f7c50195cdbb2383ae5ff0f7c29196"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X15_steuerfreie_Innergemeinschaftliche_Lieferung/X15_01_steuerfreie_Innergemeinschaftliche_Lieferung_fx.pdf",
+"sha256": "001553f0e770e894274f6c0edbce11a64b19cdbfd4d22a58366d870265ff382f"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X16_Stornogutschrift_zur_Rechnung/X16_01_Stornogutschrift_zu_RE_fx.pdf",
+"sha256": "786c79ebd83458b9bc1eb413694efff24f758563a8633ae444a85d99ebb75619"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X16_Stornogutschrift_zur_Rechnung/X16_02_Rechnung_f\u00fcr_Storno_Gutschrift__fx.pdf",
+"sha256": "f36f791bb229295b8fffa441ad5678a61128c9ab1ed37b5d770c93b31142d802"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X17_SubInvoiceLines_Hardware_Bsp2/X17_01_SubInvoiceLines_Hardware_Bsp2_fx.pdf",
+"sha256": "befdaf1708d0b32e3d522f962831bfae01ef5cb468a8ff6740e2172069fcdb48"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X18_Subinvoiceline Kaffee Bundle Set Bsp 4/X18_01_SubInvoiceLines_Kaffee_Bundle_Set_Bsp4____fx.pdf",
+"sha256": "0f81d785853a6844ffd150ede5c13d083cdab513082212a2dd7b7fe551b0ebc9"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X19_Warenrechnung/X19_01_Warenrechnung_fx.pdf",
+"sha256": "7629bd356fe1a5c2d82ed08774300a2acf5bf50329dd8ec9f24b58f2528d830b"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/4. EXTENDED/X20_SubInvoiceLines_Buero_Material_Bsp3__/X20_01_SubInvoiceLines_Buero_Material_Bsp3___fx.pdf",
+"sha256": "df2d81649bd862ef057526322d5cf44e4b0d9b42ebc34e3b036717275940af30"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/5. XRECHNUNG/XRECHNUNG_Betriebskostenabrechnung/XRECHNUNG_Betriebskostenabrechnung_fx.pdf",
+"sha256": "caa55520b5302cc06b9767073dc62503442d4b0f487245c9ad61cc048453005a"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/5. XRECHNUNG/XRECHNUNG_Einfach/XRECHNUNG_Einfach_fx.pdf",
+"sha256": "daeb678623b9fd099e177f52a9231028780fb68f4469a8784f8f31f674bf079e"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/5. XRECHNUNG/XRECHNUNG_Elektron/XRECHNUNG_Elektron_fx.pdf",
+"sha256": "99d83afde136784f0b24480faec70be02d7acb348a648fea369b55789446083a"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZF252_Beispiele/5. XRECHNUNG/XRECHNUNG_Reisekostenabrechnung/XRECHNUNG_Reisekostenabrechnung_fx.pdf",
+"sha256": "3919b3d9d742eb529e24f1cf922595dd0cec3a37b49d9f1dd39c30e8e34566f0"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/ZTESTZUGFERD_1_INVDSS_012015738820PDF-1.pdf",
+"sha256": "8811a459e40e846a001031452b7f52e93540d6a4403b91d22b943b0aed74bc88"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/cii/X19_01_Warenrechnung_fx.pdf",
+"sha256": "7629bd356fe1a5c2d82ed08774300a2acf5bf50329dd8ec9f24b58f2528d830b"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/veraPDFtestsuite6-7-11-t01-fail-a.pdf",
+"sha256": "2bbe52d2f1729f394aca3581cde10505b8fc48058b162c122dab5b56311f9ef2"
+},
+{
+"src": 2,
+"path": "library/src/test/resources/zugferd_invoice.pdf",
+"sha256": "0c6955ba818f3603e554e00f792cd16c49b8181f15eb6f20a2351fbf4395aa6f"
+}
+]
+}
