@@ -92,7 +92,7 @@
   <button id="b-open" class="primary" aria-label="Open a PDF">Open<span class="long"> a PDF</span></button>
   <button id="b-sample" title="Opens a small trial balance report that comes with this page" aria-label="Try a sample report"><span class="long">Try a sample report</span><span class="short">Sample</span></button>
   <input id="file" type="file" accept="application/pdf,.pdf" hidden>
-  <span id="pw"><input id="pw-in" type="password" placeholder="Password" autocomplete="off"><button id="pw-go">Unlock</button></span>
+  <span id="pw"><input id="pw-in" type="password" placeholder="Password" autocomplete="off"><button id="pw-go">Unlock</button><button id="pw-no" type="button">Cancel</button></span>
   <input id="q" type="search" placeholder="Find text" disabled>
   <button id="b-sheet" disabled aria-label="Show grid" title="The page itself is the sheet: edit on it. This shows the cells as a grid beside it"><span class="long">Show grid</span><span class="short">Grid</span></button>
   <button id="b-undo" class="ed" disabled aria-label="Undo" title="Undo the last change (Ctrl+Z)">&#8630;<span class="long"> Undo</span></button>
@@ -123,6 +123,8 @@
   pdfjsLib.GlobalWorkerOptions.workerSrc = '../modeller/lib/pdfjs/pdf.worker.min.js';
   var $ = function (id) { return document.getElementById(id); }, S = { doc: null, info: null, bytes: null, name: '', current: 1, read: null, lastXlsx: null, renders: 0, releases: 0, history: [], lines: [], snap: null, edited: {}, edits: 0, lastPdf: null, busy: false, pend: Promise.resolve(), check: null, brk: null, restarted: null, marks: null, opens: 0, layer: null, undo: [], redo: [], undoBudget: 128 * 1048576, asked: 0, layW: 0, layPhone: false };
   var obs = null, tasks = {};
+  // §38 D1: our writer writes no encryption (PDF_EDITOR.md §3), so an edit of a password-protected file is refused in these words, and the file is handed back only as it came
+  var PROTECTED = 'this PDF is password-protected: saving an edit would remove its protection';
   function phone() { return !!(window.matchMedia && window.matchMedia('(max-width: 760px)').matches); }
   function stat(t) { $('stat').textContent = t; }
   function alive() { return document.querySelectorAll('.pg canvas').length; }
@@ -162,10 +164,13 @@
     console.log('§PDFHIST-OPEN state=' + c.state + ' entries=' + c.entries + (c.state === 'broken' ? ' brokenAt=' + c.brokenAt + ' why="' + c.why + '"' : '') + (c.state === 'ok' || c.state === 'mismatch' ? ' cells=' + c.of + ' differ=' + c.differ + ' pages=' + c.pages.join(',') : '') + (c.first ? ' kind=' + c.kind + ' first=' + c.first.cell + ' printed=' + c.first.printed + ' history=' + c.first.history : '') + ' continued=' + (S.history.length > 0));
     await showHistory();
     await buildLayer(); if (o !== S.opens) return r;   // the edit layer over page 1 (SHEET_FRONT_DOOR §18.5)
+    var prot = !!(S.layer && S.layer.fileWhy && S.layer.fileWhy.reason === 'encrypted');   // a password-protected file: read and shown, never edited; Download PDF hands back the file exactly as it came (§38 D1)
+    if (prot) { S.lastPdf = S.bytes; $('b-pdf').disabled = false; }
     await adoptMarks(r, o); if (o !== S.opens) return r;   // a file that carries marks shows them again (§34.2)
     var chars = r.text.reduce(function (s, t) { return s + t.replace(/\s+/g, '').length; }, 0);
     console.log('§PDFED-OPEN ok=true file="' + name + '" bytes=' + bytes.length + ' pages=' + r.pages + ' chars=' + chars + ' outline=' + r.outline.length + ' ms=' + Math.round(performance.now() - t0));
-    stat(name + ': ' + r.pages + (r.pages === 1 ? ' page' : ' pages') + (chars ? '' : ', no text (a scan)'));
+    stat(name + ': ' + r.pages + (r.pages === 1 ? ' page' : ' pages') + (chars ? '' : ', no text (a scan)') + (prot ? '. Password-protected: it can be read and saved as it is, not edited.' : ''));
+    console.log('§PDFPW-OPEN protected=' + prot + ' passwordGiven=' + (password != null && password !== '') + ' file="' + name + '"');
     return r;
   }
 
@@ -299,7 +304,7 @@
     inp.addEventListener('blur', function () { end(false); });
   }
   async function applyEdit(a, typed) {
-    var R = S.read, p = R.map[a].page, no = function (reason, text) { console.log('§PDFWR-EDIT cell=' + a + ' ok=false reason=' + reason + ' typed="' + typed + '" message="' + text + '"'); stat(a + ' was not changed: ' + text + '.'); };
+    var R = S.read, p = R.map[a].page, no = function (reason, text) { if (reason === 'encrypted') text = PROTECTED; console.log('§PDFWR-EDIT cell=' + a + ' ok=false reason=' + reason + ' typed="' + typed + '" message="' + text + '"'); stat(a + ' was not changed: ' + text + '.'); };
     var F = PdfWrite.figureEdits(R, a, typed);   // the typed figure printed like its column, and every total a held formula feeds (SHEET_FRONT_DOOR §30: one owner, the page uses the same call)
     if (!F.ok) return no(F.reason, F.message);
     if (F.same) { stat(a + ' is unchanged.'); return; }
@@ -365,6 +370,7 @@
     if (!S.info || !S.doc) return;
     var t0 = performance.now(), p = 1, o = S.opens, bytes = S.bytes, R = ReportReader.read(S.info.items, { page: p }), runs = [], fileWhy = null, imgs = [];
     try { runs = await PdfWrite.listRuns(bytes, p); if (runs.pageLock) { fileWhy = runs.pageLock; runs = []; } /* the writer's own page-level refusal (turned page, shared content) */ } catch (e) { fileWhy = { reason: (e && e.named) || 'damaged', message: 'this PDF cannot be written back in place: ' + ((e && e.message) || e) }; }
+    if (fileWhy && fileWhy.reason === 'encrypted') fileWhy = { reason: 'encrypted', message: PROTECTED };   // §38 D1: the writer writes no encryption, so an edit is refused in these words, whichever door the edit came through
     try { var pg = await S.doc.getPage(p), ops = await pg.getOperatorList(); imgs = Pdf2DxfReader.pagePaths(ops, pdfjsLib.OPS, pg.getViewport({ scale: 1 }).transform).imageBoxes; } catch (e) { /* no pictures read: none offered as locked */ }
     if (o !== S.opens || bytes !== S.bytes) return;
     /*MUT-STALE*/
@@ -395,7 +401,7 @@
   // an edit typed on the page: a cell (numbers printed like their column) or a run, written back by the ONE engine (PdfWrite.rewriteText)
   async function layerEdit(t, typed) {
     if (S.busy || !S.layer) return;
-    var L = S.layer, R = L.R, p = L.page, a = t.cell, newText = String(typed).trim(), align = 'left', edits = null, F = null, refuse = function (reason, msg) { console.log('§EDSHEET-EDIT id=' + t.id + ' cell=' + (a || '') + ' ok=false reason=' + reason + ' typed="' + typed + '" message="' + msg + '"'); stat((a || 'The text') + ' was not changed: ' + msg + '.'); };
+    var L = S.layer, R = L.R, p = L.page, a = t.cell, newText = String(typed).trim(), align = 'left', edits = null, F = null, refuse = function (reason, msg) { if (reason === 'encrypted') msg = PROTECTED; console.log('§EDSHEET-EDIT id=' + t.id + ' cell=' + (a || '') + ' ok=false reason=' + reason + ' typed="' + typed + '" message="' + msg + '"'); stat((a || 'The text') + ' was not changed: ' + msg + '.'); };
     if (t.kind === 'cell' && t.num) {
       F = PdfWrite.figureEdits(R, a, typed);   // the typed figure printed like its column, and every total a held formula feeds (SHEET_FRONT_DOOR §30: one owner, the grid uses the same call)
       var asText = false; /*MUT-TEXTNUM*/   // a number cell takes a number only, as the grid does (SHEET_FRONT_DOOR §21)
@@ -441,11 +447,13 @@
   }
   async function downloadPdf() {
     if (!S.lastPdf || S.busy) return;
-    await S.pend; var out = S.bytes, sv = S.lines.length ? await PdfHistory.save(PdfWrite, S.bytes, S.lines) : null;   // the history goes INSIDE the file handed back (§4.5)
+    var asCame = !!(S.layer && S.layer.fileWhy && S.layer.fileWhy.reason === 'encrypted' && !S.edits);   // a protected file is handed back exactly as it came, under its own name, nothing added to it (§38 D1)
+    await S.pend; var out = S.bytes, sv = S.lines.length && !asCame ? await PdfHistory.save(PdfWrite, S.bytes, S.lines) : null;   // the history goes INSIDE the file handed back (§4.5)
     if (sv && sv.ok) out = sv.bytes; else if (sv) stat('The history could not be put inside this PDF (' + sv.refused[0].message + '). The PDF is handed back without it.');
-    if (S.marks && S.marks.tpl) { var mk = await PdfWrite.embedFile(out, DoorMarks.NAME, new TextEncoder().encode(DoorMarks.text(S.marks.tpl))); var mv = DoorMarksPanel.verdict(); console.log('§PDFMARKS-DOWNLOAD ok=' + mk.ok + ' bytes=' + mk.bytes.length + ' marksBytes=' + DoorMarks.text(S.marks.tpl).length + ' replaced=' + mk.replaced + ' ready=' + (mv ? mv.ready : 'n/a')); if (mk.ok) { out = mk.bytes; stat('Saved with its marks. ' + (mv && mv.ready ? mv.words : 'NOT ready for the ERP yet: ' + (mv ? mv.words : 'the marks could not be judged') + ' It would be refused when dropped on the ERP.')); } else stat('The marks could not be put inside this PDF (' + mk.refused[0].message + '). The PDF is handed back without them.'); }   // the marks travel inside the file (§34.1)
+    if (S.marks && S.marks.tpl && !asCame) { var mk = await PdfWrite.embedFile(out, DoorMarks.NAME, new TextEncoder().encode(DoorMarks.text(S.marks.tpl))); var mv = DoorMarksPanel.verdict(); console.log('§PDFMARKS-DOWNLOAD ok=' + mk.ok + ' bytes=' + mk.bytes.length + ' marksBytes=' + DoorMarks.text(S.marks.tpl).length + ' replaced=' + mk.replaced + ' ready=' + (mv ? mv.ready : 'n/a')); if (mk.ok) { out = mk.bytes; stat('Saved with its marks. ' + (mv && mv.ready ? mv.words : 'NOT ready for the ERP yet: ' + (mv ? mv.words : 'the marks could not be judged') + ' It would be refused when dropped on the ERP.')); } else stat('The marks could not be put inside this PDF (' + mk.refused[0].message + '). The PDF is handed back without them.'); }   // the marks travel inside the file (§34.1)
     S.lastPdf = out;
-    var name = S.name.replace(/\.pdf$/i, '').replace(/_edited$/, '') + '_edited.pdf', a = el('a'); a.href = URL.createObjectURL(new Blob([S.lastPdf], { type: 'application/pdf' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    var name = asCame ? S.name : S.name.replace(/\.pdf$/i, '').replace(/_edited$/, '') + '_edited.pdf', a = el('a'); a.href = URL.createObjectURL(new Blob([S.lastPdf], { type: 'application/pdf' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    if (asCame) stat('Saved exactly as it came: this PDF is password-protected, so nothing was added to it.');
     console.log('§PDFWR-DOWNLOAD file="' + name + '" bytes=' + S.lastPdf.length + ' edits=' + S.edits + ' historyEntries=' + S.history.length + ' verdict=' + (S.read ? S.read.verdict : '') + ' historyInFile=' + !!(sv && sv.ok));
     // the export lists every substituted font still in the file (§18.6); the red boxes are the page's, never in the file
     var subs = []; S.undo.forEach(function (u) { changesOf(u).forEach(function (c) { if (c.fontSub) subs.push((c.cell || u.cell || '?') + ':' + c.fontSub.from + '>' + c.fontSub.to + (u.accepted ? '(accepted)' : '')); }); });
@@ -543,6 +551,11 @@
   $('file').addEventListener('change', function (e) { take(e.target.files[0]); e.target.value = ''; });
   $('pw-go').addEventListener('click', function () { if (S.bytes) openBytes(S.bytes, S.name, $('pw-in').value); });
   $('pw-in').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('pw-go').click(); });
+  // Cancel: the file is let go - no bytes kept, nothing open, the drop area as at the start (§38 D1)
+  $('pw-no').addEventListener('click', async function () {
+    S.asked++; await closeDoc(); S.bytes = null; S.name = ''; $('pw').classList.remove('on'); $('pw-in').value = ''; $('pages').innerHTML = ''; $('pages').appendChild(el('div', '', 'Open a PDF, or drop one here.')).id = 'drop'; $('outline').innerHTML = '<div class="none">No file open</div>';
+    $('b-sheet').disabled = $('b-xlsx').disabled = $('b-mark').disabled = $('q').disabled = true; stat('Cancelled. No file is open: the file stays on this device.'); showHistory(); console.log('§PDFPW-CANCEL open=' + (S.doc ? 'yes' : 'none') + ' bytesKept=' + (S.bytes ? 'yes' : 'no'));
+  });
   $('q').addEventListener('input', function (e) { find(e.target.value); });
   $('b-sheet').addEventListener('click', readSheet);
   // close = hide only: the sheet as read, its edits and its history stay; Read as sheet brings it back
