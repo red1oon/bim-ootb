@@ -73,13 +73,13 @@ function noTags(o) { var wb = SAMPLE.build(XLSX, o || {}); var i = wb.SheetNames
 var MUT = [
   { name: 'M1-drop-does-nothing', kills: 'D1', file: 'erp/overlay/door_drop.js', edits: [['    take(e.dataTransfer.files);', '    void e;']] },
   { name: 'M2-second-draft-per-drop', kills: 'D1', file: 'erp/overlay/door_drop.js',
-    edits: [["var res = await shim.fileIt(), r = out.r || res.result || {};", "var res = await shim.fileIt(); await (async function () { delete wb.Sheets.Invoice.F2; try { await window.SheetAddin.create(host, { SheetDoor: window.SheetDoor, runner: runner({}) }).fileIt(); } catch (e) { /* mutant */ } })(); var r = out.r || res.result || {};"]] },
+    edits: [["      res = await shim.fileIt();", "      res = await shim.fileIt(); await (async function () { delete wb.Sheets.Invoice.F2; try { await window.SheetAddin.create(host, { SheetDoor: window.SheetDoor, runner: runner({}) }).fileIt(); } catch (e) { /* mutant */ } })();"]] },
   { name: 'M3-draft-completed-by-the-drop', kills: 'D1', file: 'erp/sheet_door.js', edits: [["{ params: { AD_Client_ID: C, AD_Org_ID: O }, stopAt: stopAt }", "{ params: { AD_Client_ID: C, AD_Org_ID: O, DocAction: 'CO' }, stopAt: stopAt }"]] },
   { name: 'M4-attachment-skipped', kills: 'D3', file: 'erp/overlay/door_drop.js', edits: [["att = await attach(rec, at, file, bytes);", "att = { ok: true }; void attach;"]] },
   { name: 'M5-refusal-commits', kills: 'D4', file: 'erp/overlay/door_drop.js',
     edits: [["box = { r: r, ops: r.ok ? trx.groupOps() : [], log: trx.log };", "box = { r: r, ops: trx.groupOps(), log: trx.log };"], ["      if (r.ok) {\n        var cr = await commit(box.ops); out.cr = cr;", "      if (true) {\n        var cr = await commit(box.ops); out.cr = cr;"]] },
   { name: 'M6-dialog-skipped', kills: 'D10', file: 'erp/overlay/door_drop.js', edits: [["if (!(await ask(fileName, r.needs))) {", "if (false) {"]] },
-  { name: 'M7-cancel-still-writes', kills: 'D11', file: 'erp/overlay/door_drop.js', edits: [["out.cancelled = true; return fail({ writes: [], checks: [] }, 'cancelled'); }", "out.cancelled = true; }"]] },
+  { name: 'M7-cancel-still-writes', kills: 'D11', file: 'erp/overlay/door_drop.js', edits: [["if (!(await ask(fileName, r.needs))) { out.cancelled = true; return fail({ writes: [], checks: [] }, 'cancelled'); }", "if (!(await ask(fileName, r.needs))) { out.cancelled = true; }"]] },
   { name: 'M8-default-invented', kills: 'D12', file: 'erp/sheet_door.js', edits: [["i_isimported: 'N', value: u.value, name: u.name }", "i_isimported: 'N', value: u.value, name: u.name, producttype: 'S' }"]] },
   { name: 'M9-product-import-skipped', kills: 'D12', file: 'erp/overlay/door_drop.js', edits: [["var steps = [r.needs.products.length ? 'products' : null,", "var steps = [null,"]] },
   // slice B (§34.3): the four mutants of the PDF drop
