@@ -47,12 +47,13 @@ var MUTANTS = {
   'open-race': { kills: 'H9', file: 'pdf/index.html', from: 'var lost = mine !== S.asked; /*MUT-OPENRACE*/', to: 'var lost = false;' },
   'no-resize': { kills: 'H9', file: 'pdf/index.html', from: 'var skip = false; /*MUT-NORESIZE*/', to: 'var skip = true;' },
   'follow-off': { kills: 'E3', file: 'pdf/pdf_write.js', from: '/*MUT-FOLLOW*/', to: 'edits = edits.slice(0, 1); followed = [];' },
+  'centre-evidence-off': { kills: 'E3H', file: 'pdf/pdf_write.js', from: '/*MUT-BANDOFF*/ if (all.length > bx.length', to: 'if (false && all.length > bx.length' },
   'broken-total-repaired': { kills: 'E3F', file: 'pdf/pdf_write.js', from: 'if (!c.ok /*MUT-REPAIR*/) return;', to: 'if (false) return;' },
   'float-arithmetic': { kills: 'E3F', file: 'pdf/pdf_write.js', from: '/*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text, R.style).d), memo[a]))', to: 'String(RR.parseNum(R.sheet[a].text, R.style).v + Number(decStr(memo[a])))' },
   'followed-second-step': { kills: 'E3F', file: 'pdf/index.html', from: '/*MUT-TWOSTEP*/', to: 'if (!W.ok && edits.length > 1) { var w1 = await PdfWrite.rewriteText(S.bytes, edits.slice(0, 1), { substitute: true }); if (w1.ok) S.bytes = w1.bytes; }' },
   'one-sheet-only': { kills: 'H9', file: 'pdf/index.html', from: 'if (!S.lines.length || s === sh || wb.SheetNames.indexOf(s) >= 0) return;', to: 'return;' }
 };
-var CASES = {}, ORDER = ['H1', 'E3', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9', 'H11', 'E5', 'E7', 'H10', 'E3F', 'E3G'];
+var CASES = {}, ORDER = ['H1', 'E3', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9', 'H11', 'E5', 'E7', 'H10', 'E3F', 'E3G', 'E3H'];
 function check(cs, key, rule, ok, info) { var c = CASES[cs] = CASES[cs] || { judged: 0, failed: 0, notes: [] }; c.judged++; if (!ok) c.failed++; say('  §EDSHEET-CHECK case=' + cs + ' key=' + key + ' ' + (ok ? 'OK' : 'FAIL') + ' rule="' + rule + '"' + (ok ? '' : ' got=' + String(J(info)).slice(0, 600))); }
 function note(cs, s) { (CASES[cs] = CASES[cs] || { judged: 0, failed: 0, notes: [] }).notes.push(s); }
 
@@ -498,6 +499,25 @@ async function main() {
         !!ed && /ok=true old="498\.09" new="499\.09" sheetVerdict=ADDS_UP pdfVerdict=ADDS_UP agree=true/.test(ed) && !!fo && /cell=D10 followed=\[D28,F10,F28\] ops=4 ok=true/.test(fo) && u.D28 === '40,393.44' && u.F10 === '1,019.16' && u.F28 === '1.00' && u.cls === 'good' && /D28, F10 and F28 followed/.test(u.verdict) && /adds up/.test(u.verdict) && u.fl === 3 && u.edits === 1 && u.entries === 2 && last.ops.length === 4 && last.ops.filter(function (o) { return o.f; }).length === 3 && !last.ops.some(function (o) { return o.typed; }), { ed: ed, fo: fo, ui: u, ops: last });
       check('E3G', 'same-bytes-as-the-page', 'the grid and the page give the SAME file for the same figure (one owner of what follows): ' + (bG ? bG.length : 0) + ' bytes, byte-identical to the page edit of E3', !!FIRST && Buffer.compare(Buffer.from(bG), Buffer.from(FIRST)) === 0, { grid: bG && bG.length, page: FIRST && FIRST.length });
       RES.E3G = 'ops=' + last.ops.length + ' fl=' + u.fl + ' sameBytes=' + (!!FIRST && Buffer.compare(Buffer.from(bG), Buffer.from(FIRST)) === 0);
+    });
+
+    // ── E3H (SHEET_FRONT_DOOR §38 A1): a CENTRED quantity column through the real page: the edited cell is written on its old centre and the column still reads as numbers; a right-aligned one keeps its right edge ──
+    await guard('E3H', async function () {
+      var rowsQ = [['Bolts', '20', '1.50']], make = function (name, o) { var f = path.join(tmp, name + '.pdf'); fs.writeFileSync(f, TF.ledger(o)); return f; };
+      var openFx = async function (f) { var n = await pick(pg, f); await waitLog(/^§EDSHEET-LAYER/, n, 30000); await waitLog(/^§PDFED-OPEN ok=true/, n, 30000); return layer(); };
+      var judge = async function (name, o, edge) {
+        var f = make(name, o), L0 = await openFx(f), R0 = (await readBack(await bytesOf('bytes'))).R, b0 = R0.map.B3.box, w0 = bboxWords(f).filter(function (w) { return w.s === '20' && Math.abs((w.y0 + w.y1) / 2 - (b0[1] + b0[3]) / 2) < 3; })[0];
+        var n = await typeOn(cellSel('B3'), '3'), ed = since(/^§EDSHEET-EDIT /, n)[0], al = since(/^§PDF_WRITE-ALIGN /, n)[0], fe = path.join(tmp, name + '_after.pdf'), bytes = await bytesOf('bytes'); fs.writeFileSync(fe, bytes);
+        var R1 = (await readBack(bytes)).R, L1 = await layer(), w1 = bboxWords(fe).filter(function (w) { return w.s === '3' && Math.abs((w.y0 + w.y1) / 2 - (b0[1] + b0[3]) / 2) < 3; })[0], tgt = L1.targets.filter(function (t) { return t.cell === 'B3' && t.kind === 'cell'; })[0];
+        say('  ' + ed); say('  ' + (al || '(no §PDF_WRITE-ALIGN)'));
+        var pos = !!w0 && !!w1 && (edge === 'centre' ? Math.abs((w1.x0 + w1.x1) / 2 - (w0.x0 + w0.x1) / 2) <= 0.6 : Math.abs(w1.x1 - w0.x1) <= 0.6);
+        return { ok: !!ed && /ok=true/.test(ed) && R1.sheet.B3 && R1.sheet.B3.t === 'n' && R1.sheet.B3.text === '3' && pos && !!tgt && !tgt.lock, ed: ed, al: al, b3: R1.sheet.B3, w0: w0, w1: w1, tgt: !!tgt, pos: pos };
+      };
+      var c = await judge('centred_qty', { exact: true, rows: rowsQ, totals: [null, '1.50'], header: ['PCS', 'Price'], centre: [0] }, 'centre');
+      check('E3H', 'centred-edit-keeps-centre', 'a centred quantity column (header PCS, one figure 20) edited through the page, 20 -> 3: §PDF_WRITE-ALIGN says center from the band, the figure is written on its old centre (poppler\'s box of "3" within 0.6 pt of the old "20"), and the next read still finds B3 a number with a live edit target', c.ok && /align=center decided=true basis=band/.test(c.al || ''), c);
+      var r = await judge('right_qty', { exact: true, rows: [['Bolts', '20', '1.50'], ['Nuts', '10', '2.50'], ['Pins', '35', '1.00']], totals: [null, '5.00'], header: ['PCS', 'Price'] }, 'right');
+      check('E3H', 'right-edit-keeps-right-edge', 'a right-aligned column of equal-width figures under a wider header, 20 -> 3 through the page: written on its old RIGHT edge (poppler xMax within 0.6 pt), still read as numbers', r.ok && /align=right decided=false basis=tie/.test(r.al || ''), r);
+      RES.E3H = 'centre ' + (c.w0 && c.w1 ? ((c.w0.x0 + c.w0.x1) / 2).toFixed(2) + '->' + ((c.w1.x0 + c.w1.x1) / 2).toFixed(2) : '?') + ' · right ' + (r.w0 && r.w1 ? r.w0.x1.toFixed(2) + '->' + r.w1.x1.toFixed(2) : '?');
     });
     if (errs.length) { check('H1', 'no-page-errors', 'no page errors during the run', false, errs.slice(0, 3)); }
   } finally { await br.close(); if (srv) srv.close(); }
