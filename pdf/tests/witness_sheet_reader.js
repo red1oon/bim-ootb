@@ -17,6 +17,9 @@
 //   R11 NUMBER STYLE PER DOCUMENT (SHEET_FRONT_DOOR §36 lever R-A2): a page printed 1.234,56 / 9,99 EUR is read as numbers (style decided from the page's OWN figures, once per read, in the §SHEET_READER line),
 //                 its totals ADD_UP, exact decimal strings, the invoice pre-fill is proved through it; a page with BOTH styles is refused by name (style=mixed-refused, nothing read); an ambiguous figure
 //                 (1,234 / 1.234) follows the decided style; nothing decided = today's dot reading -> a European invoice's columns read as text, nothing judged; or a guess that is wrong on half of them
+//   R12 MERGED FIGURES + UNITS (SHEET_FRONT_DOOR §36.3 lever R-B): two figures that shared one cell (a header cell, or a weak-band join, bridged their columns; or one cell of two runs) are SPLIT back into their own cells when each lands in its own
+//                 piece of the band, and left as text, counted (mergedKept), when not; a quantity with a unit from a short table (1.00 kg, 2 Stk, 10 m2) is a number in a number column with the unit kept per cell, never outside one, never any letters
+//                 -> an invoice's price and amount read as ONE text cell ("2.50 30.00"), a quantity "12 kg" as text, so no column adds up and no pre-fill is proved
 // Oracle: pdf/corpus/trial_balance_th.cells.json = the sheet that printed the PDF (dumped from the engine that made it). Independent box reader: poppler.
 // Command: node pdf/tests/witness_sheet_reader.js     (SREAD_MUTANTS=1 adds the mutant sweep: each mutant must turn its named case FAIL; a crash is not a kill)
 'use strict';
@@ -170,7 +173,10 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
     say('§SREAD-LIMIT file=showcase (merged, centred, wrapped cells) cells=' + sc.n + ' sameOrder=' + sc.rankEq + ' sameAddress=' + sc.same + ' read=' + sc.read + ' collisions=' + S.R.stats.collisions + ' verdict=' + S.R.verdict);
     say('§SREAD-LIMIT file=geometry_fixture (columns that nearly touch, a merged cell, a wrapped cell) cells=' + ge.n + ' sameOrder=' + ge.rankEq + ' sameAddress=' + ge.same + ' read=' + ge.read + ' edgeSplits=' + Ge.R.stats.edgeSplits + ' verdict=' + Ge.R.verdict);
     check('R9', 'limit-floor', 'the two LIMIT layouts are not rebuilt (stated) and have not got worse: showcase same-order >= 7 of 41, geometry >= 14 of 18', sc.rankEq >= 7 && ge.rankEq >= 14, { showcase: sc.rankEq, geometry: ge.rankEq });
-    check('R9', 'limit-honest', 'a layout the reader cannot rebuild is not reported as ADDS_UP', S.R.verdict !== 'ADDS_UP' && Ge.R.verdict !== 'ADDS_UP', { showcase: S.R.verdict, geometry: Ge.R.verdict });
+    // RESTATED 2026-11-29 (SHEET_FRONT_DOOR §36.3 R-B): the showcase's two figures that shared a cell (966.41 333.00) are now two cells, and ONE column then adds up (37.75 + 333.00 - 615.88 = -245.13). The old claim ("never ADDS_UP") would now
+    //   call that true sum a lie. It says what it always meant: a layout that is not rebuilt (limit-floor above) may be called ADDS_UP only for a total that is true on the cells READ - recomputed here in whole cents, not by the engine - and for nothing else.
+    var cents = function (v) { return Math.round(v * 100); }, trueSums = function (Rd) { var sums = Rd.checks.filter(function (c) { return c.kind === 'SUM'; }); return sums.length > 0 && sums.every(function (c) { var m = /^([A-Z]+)(\d+):[A-Z]+(\d+)$/.exec(c.range || ''), t = 0; if (!m || !c.ok) return false; for (var r = Number(m[2]); r <= Number(m[3]); r++) if (Rd.sheet[m[1] + r] && Rd.sheet[m[1] + r].t === 'n') t += cents(Rd.sheet[m[1] + r].v); return Rd.sheet[c.cell] && t === cents(Rd.sheet[c.cell].v); }); };
+    check('R9', 'limit-honest', 'a layout the reader cannot rebuild is not reported as ADDS_UP, except for a total that is TRUE on the cells it read (recomputed here in whole cents): geometry stays INCONCLUSIVE; the showcase says ADDS_UP only through one true SUM (' + S.R.checks.filter(function (c) { return c.kind === 'SUM'; }).length + ' judged)', Ge.R.verdict !== 'ADDS_UP' && (S.R.verdict !== 'ADDS_UP' || (trueSums(S.R) && S.R.checks.filter(function (c) { return c.kind === 'SUM'; }).length === 1)), { showcase: S.R.verdict, geometry: Ge.R.verdict, sums: S.R.checks.length });
   });
 
 
@@ -250,6 +256,63 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
     check('R11', 'workbook-number', 'in the .xlsx the comma figure is a NUMBER cell (t=n, v=1000.25) with the mark kept in its format; the cell is not the text "1.000,25 EUR"', ws.C4 && ws.C4.t === 'n' && ws.C4.v === 1000.25 && /EUR/.test(ws.C4.z), ws.C4);
   });
 
+
+  await guard('R12', async function () {
+    // R12 names the issue: two figures that collided in one cell ("2.50 30.00") and a quantity printed with its unit ("12 kg") were TEXT, so the price / amount columns held no numbers and the table was never judged.
+    //   Items are made here in page points (the reader is pure: it takes the runs a PDF page gives); a right edge per figure, 5 pt a character, 10 pt type.
+    var it = function (t, x1, base, w) { return { s: t, x0: x1 - (w || t.length * 5), x1: x1, base: base, h: 10, top: base - 8, bot: base + 2 }; };
+    var page = function (rows) { var items = []; rows.forEach(function (r, i) { r.forEach(function (c) { items.push(it(c[0], c[1], 100 + 14 * i, c[2])); }); }); return [items]; };
+    var read = function (rows) { var logged = [], l0 = console.log; console.log = function (x) { logged.push(String(x)); }; var Rd = RR.read(page(rows)); console.log = l0; Rd.logLine = logged.filter(function (x) { return x.indexOf('§SHEET_READER') === 0; })[0] || ''; return Rd; };
+    var G = function (Rd, a) { return Rd.sheet[a] || {}; }, cellsOf = function (Rd) { return Object.keys(Rd.sheet).map(function (a) { return a + '=' + Rd.sheet[a].text; }).join('|'); };
+    var HB = [['Item', 70], ['Qty', 320], ['Unit price Amount', 470, 110]];   // one header cell stands over BOTH figure columns: the band-making joins them
+    var BODY = [[['Bolt', 70], ['12', 310], ['2.50', 400], ['30.00', 466]], [['Nut', 70], ['3', 310], ['1,000.25', 400], ['3,000.75', 466]], [['Washer', 70], ['105', 310], ['0.10', 400], ['10.50', 466]]], TOT = [['Total', 70], ['3,041.25', 466]];
+    var M = read([HB].concat(BODY, [TOT])), CLEAN = read([[['Item', 70], ['Qty', 320], ['Price', 400], ['Amount', 466]]].concat(BODY, [TOT]));
+    var sumD = M.checks.filter(function (c) { return c.kind === 'SUM' && c.ok && c.cell === 'D5' && c.range === 'D2:D4'; });
+    check('R12', 'merged-split', 'price and amount that shared one cell are read as TWO numbers each (C2 2.50, D2 30.00, C3 1000.25, D3 3000.75, C4 0.10, D4 10.50, exact), the total D5 = SUM(D2:D4) = 3,041.25 is found by the engine\'s own sum: ADDS_UP; the log says mergedSplit=3 mergedKept=0',
+      M.verdict === 'ADDS_UP' && sumD.length === 1 && near(G(M, 'C2').v, 2.5) && near(G(M, 'D2').v, 30) && near(G(M, 'C3').v, 1000.25) && near(G(M, 'D3').v, 3000.75) && near(G(M, 'C4').v, 0.1) && near(G(M, 'D4').v, 10.5) && G(M, 'D5').t === 'n' && / mergedSplit=3 mergedKept=0 /.test(M.logLine), { verdict: M.verdict, reason: M.reason, cells: cellsOf(M), log: M.logLine.slice(0, 200) });
+    check('R12', 'same-as-clean-layout', 'the cut reads what a layout that was never joined reads: the same cells, values and checks as the same figures under two header cells (Price, Amount) apart from the one header cell', CLEAN.verdict === 'ADDS_UP' && ['A2', 'B2', 'C2', 'D2', 'A3', 'C3', 'D3', 'A4', 'C4', 'D4', 'A5', 'D5'].every(function (a) { return G(CLEAN, a).text === G(M, a).text && G(CLEAN, a).t === G(M, a).t; }) && J(CLEAN.checks.map(function (c) { return [c.kind, c.cell, c.range, c.printed]; })) === J(M.checks.map(function (c) { return [c.kind, c.cell, c.range, c.printed]; })), { m: cellsOf(M), c: cellsOf(CLEAN) });
+    var bad = read([HB].concat(BODY, [[['Total', 70], ['1,002.85', 400], ['3,041.26', 466]]]));   // two totals, one off by a cent (a lone wrong total is not recognised as a total at all: the reader's existing rule)
+    check('R12', 'wrong-total-says-no', 'the witness can say NO: the same table with the total off by one cent is DOES_NOT_ADD_UP and names D5 (a split does not make a total pass)', bad.verdict === 'DOES_NOT_ADD_UP' && /D5/.test(bad.reason), { verdict: bad.verdict, reason: bad.reason });
+    var sg = DM.suggest(SDR, M);
+    check('R12', 'prefill-proved-through-the-split', 'DoorMarks.suggest proves the line table through the split: qty B x price C = amount D on every row and the subtotal D5 (it proved nothing while price and amount were one text cell)', !!sg && sg.amount === 'D' && sg.subtotal === 'D5' && J(sg.pair) === J(['B', 'C']), sg);
+    // one cell of TWO runs three points apart (a cell of one price and one amount); the other rows' figures are further apart
+    var P = function (p, a, n, q) { return [[n, 70], [q, 320], [p, 420], [a, 463]]; };
+    var C2 = read([[['Item', 70], ['Qty', 320], ['Price Amount', 463, 80]], P('12.50', '1,250.00', 'Bolt', '100'), P('25.00', '2,500.00', 'Nut', '20'), P('10.00', '100.00', 'Washer', '3'), [['Total', 70], ['3,850.00', 463]]]);
+    check('R12', 'two-runs-one-cell', 'a cell made of two figure runs (12.50 then 1,250.00, 3 pt apart) is taken apart: C2 12.50, D2 1250.00, C3 25.00, D3 2500.00 and the row whose figures were already apart (10.00, 100.00) reads the same, in the same columns; D5 = 3,850.00 adds up: ADDS_UP, mergedSplit=3 (the three rows shared one band)',
+      C2.verdict === 'ADDS_UP' && near(G(C2, 'C2').v, 12.5) && near(G(C2, 'D2').v, 1250) && near(G(C2, 'C3').v, 25) && near(G(C2, 'D3').v, 2500) && near(G(C2, 'C4').v, 10) && near(G(C2, 'D4').v, 100) && /mergedSplit=3 /.test(C2.logLine), { verdict: C2.verdict, cells: cellsOf(C2), log: C2.logLine.slice(0, 200) });
+    // REFUSED: a band whose figures do not fall one to a piece. Row 4 prints THREE figures where the others print two: two of them (5, 1.5) fall in one piece.
+    var B2 = read([HB, BODY[0], BODY[1], [['Gear', 70], ['7', 310], ['5', 384], ['1.5', 406], ['5.00', 466]], TOT]), B3 = read([HB, BODY[0], BODY[1], [['Gear', 70], ['7', 310], ['99,999.00', 440], ['5.00', 466]], TOT]);
+    check('R12', 'one-band-refused', 'two figures that would land in ONE band are not split: with a row of three figures (5, 1.5, 5.00 against columns of two) or a figure running into the next (99,999.00 then 5.00), NO cell of the table is cut: C2 stays the text "2.50 30.00", the stuck cells stay text, mergedSplit=0, mergedKept counts them (>= 1), nothing is ADDS_UP',
+      [B2, B3].every(function (Rd) { return G(Rd, 'C2').text === '2.50 30.00' && G(Rd, 'C2').t === 's' && / mergedSplit=0 /.test(Rd.logLine) && Number((/ mergedKept=(\d+) /.exec(Rd.logLine) || [0, 0])[1]) >= 1 && Rd.verdict !== 'ADDS_UP'; }) && G(B2, 'C4').text === '5 1.5 5.00', { b2: cellsOf(B2), b3: cellsOf(B3), l2: B2.logLine.slice(0, 220), l3: B3.logLine.slice(0, 220) });
+    var SR = read([HB, [['Bolt', 70], ['12', 310], ['2.50 30.00', 466, 52]], [['Nut', 70], ['3', 310], ['1,000.25 3,000.75', 466, 85]], [['Washer', 70], ['105', 310], ['0.10 10.50', 466, 50]], TOT]);
+    check('R12', 'one-run-kept-and-counted', 'two figures printed as ONE run ("2.50 30.00" in a single string) cannot be taken apart (the writer edits whole runs): the cell stays text and the log counts it: mergedKept=3, mergedSplit=0', G(SR, 'C2').text === '2.50 30.00' && G(SR, 'C2').t === 's' && / mergedSplit=0 mergedKept=3 /.test(SR.logLine), { cells: cellsOf(SR), log: SR.logLine.slice(0, 220) });
+    var plainLine = read([[['Item', 70], ['Qty', 320], ['Price', 400], ['Amount', 466]]].concat(BODY, [TOT])).logLine;
+    check('R12', 'nothing-to-split-nothing-changes', 'a table with no merged figure and no unit logs mergedSplit=0 mergedKept=0 units=0 and reads exactly as before (the 63 earlier claims stay green; this one says the counts are really printed)', / mergedSplit=0 mergedKept=0 units=0 /.test(plainLine), plainLine.slice(0, 220));
+    // ── a quantity with a unit
+    var UROWS = [[['Item', 70], ['Qty', 320], ['Amount', 466]], [['Bolt', 70], ['12 kg', 320], ['30.00', 466]], [['Nut', 70], ['3 kg', 320], ['9.00', 466]], [['Washer', 70], ['105 kg', 320], ['11.50', 466]], [['Total', 70], ['120 kg', 320], ['50.50', 466]]];
+    var U = read(UROWS);
+    check('R12', 'unit-is-a-number-and-kept', '"12 kg" / "3 kg" / "105 kg" in a number column are NUMBERS (12, 3, 105) with the unit kept per cell (unit = kg, the text as printed); their total "120 kg" adds up (SUM(B2:B4) = B5, the engine\'s own sum): ADDS_UP; the log says units=4',
+      U.verdict === 'ADDS_UP' && ['B2', 'B3', 'B4', 'B5'].every(function (a) { return G(U, a).t === 'n' && G(U, a).unit === 'kg'; }) && G(U, 'B2').v === 12 && G(U, 'B4').v === 105 && G(U, 'B2').text === '12 kg' && U.checks.some(function (c) { return c.kind === 'SUM' && c.ok && c.cell === 'B5' && c.range === 'B2:B4'; }) && G(U, 'C2').unit === undefined && / units=4 /.test(U.logLine), { verdict: U.verdict, cells: cellsOf(U) });
+    var forms = [['1.00 kg', '1.00', 'kg'], ['2 Stk', '2', 'Stk'], ['2 Stk.', '2', 'Stk.'], ['3 pcs', '3', 'pcs'], ['10 m2', '10', 'm2'], ['10 m²', '10', 'm²'], ['1 h', '1', 'h'], ['5kg', '5', 'kg'], ['1,234.50 l', '1234.50', 'l'], ['-2.5 m', '-2.5', 'm'], ['(5) kg', '-5', 'kg']];
+    var badUnit = forms.filter(function (f) { var n = RR.parseNum(f[0]); return !n || n.d !== f[1] || n.unit !== f[2] || typeof n.d !== 'string'; }).map(function (f) { return f[0] + ' -> ' + J(RR.parseNum(f[0])); });
+    check('R12', 'unit-forms', 'every form of the unit table is a number with its exact decimal STRING and its unit kept (' + (forms.length - badUnit.length) + ' of ' + forms.length + ': kg, Stk, Stk., pcs, m2, m², h, no space, grouped, signed, bracketed)', badUnit.length === 0, badUnit.slice(0, 4));
+    var notUnit = ['3 xyz', 'A-1.2b', '12 PCS', '2 widgets', '1.00 kgs', '12 Stkx', 'kg', '5 k g', '12 x'].filter(function (t) { return RR.parseNum(t) !== null; });
+    check('R12', 'not-any-letters', 'the unit is DATA, not any letters: "3 xyz", "A-1.2b", "12 PCS" (a word the table does not hold), "2 widgets", "1.00 kgs", a unit alone and a stray letter are NOT numbers (' + (9 - notUnit.length) + ' of 9 refused)', notUnit.length === 0, notUnit);
+    var LAB = read([[['Part', 90], ['Note', 230], ['Weight', 430]], [['A-1.2b', 90], ['2.00 kg', 235], ['x', 430]], [['Cover', 90], ['1 Stk', 225], ['y', 430]], [['B-7', 90], ['3 xyz', 225], ['z', 430]]]);
+    check('R12', 'unit-outside-number-column-stays-text', 'a drawing\'s labels in a TEXT column ("2.00 kg", "1 Stk": left-aligned, no number column) stay text, no unit is kept, units=0; "A-1.2b" and "3 xyz" stay text', ['B2', 'B3', 'B4'].every(function (a) { return G(LAB, a).t === 's' && G(LAB, a).unit === undefined; }) && G(LAB, 'A2').t === 's' && / units=0 /.test(LAB.logLine), { cells: cellsOf(LAB), log: LAB.logLine.slice(0, 200) });
+    var Uw = read(UROWS.slice(0, 4).concat([[['Total', 70], ['121 kg', 320], ['50.50', 466]]]));
+    check('R12', 'unit-wrong-total-says-no', 'the witness can say NO through a unit: the same table with the quantity total 121 kg (not 120) is DOES_NOT_ADD_UP and names B5', Uw.verdict === 'DOES_NOT_ADD_UP' && /B5/.test(Uw.reason), { verdict: Uw.verdict, reason: Uw.reason });
+    var UP = [[['Item', 70], ['Qty', 320], ['Price', 400], ['Amount', 466]], [['Bolt', 70], ['12 pcs', 320], ['2.50', 400], ['30.00', 466]], [['Nut', 70], ['3 pcs', 320], ['1,000.25', 400], ['3,000.75', 466]], [['Washer', 70], ['105 pcs', 320], ['0.10', 400], ['10.50', 466]], [['Total', 70], ['3,041.25', 466]]];
+    var UPR = read(UP), sgU = DM.suggest(SDR, UPR), vals = DM.cells ? DM.cells({ kind: 'invoice', lines: { from: 2, to: 4, cols: { product: 'A', qty: 'B', price: 'C', amount: 'D' } } }, UPR) : null;
+    check('R12', 'prefill-proved-through-the-unit', 'DoorMarks.suggest proves qty (12 pcs, 3 pcs, 105 pcs) x price = amount and the subtotal D5 through the unit, and the engine receives the quantity as the exact decimal string "12" (not "12 pcs")', !!sgU && sgU.amount === 'D' && sgU.subtotal === 'D5' && J(sgU.pair) === J(['B', 'C']) && !!vals && vals.B2 === '12' && vals.B3 === '3' && vals.B4 === '105', { sg: sgU, vals: vals });
+    // a unit must agree between a column's rows and the total under them: a net total sitting in a quantity column ("1 Stk" above a bare 1.00) is not the sum of the quantities, only an equal figure (seen on a real public invoice)
+    var HQ = [['Item', 70], ['Qty', 320], ['Amount', 466]], UC = read([HQ, [['Bolt', 70], ['1 Stk', 320], ['1.00', 466]], [], [['Total', 70], ['1.00', 320], ['0.00', 466]]]), UCok = read([HQ, [['Bolt', 70], ['1 Stk', 320], ['1.00', 466]], [], [['Total', 70], ['1 Stk', 320], ['1.00', 466]]]);
+    check('R12', 'unit-must-agree-with-its-total', 'a bare 1.00 under "1 Stk" is NOT a total of the quantities (the equal figure is a coincidence): no SUM on column B, so the table is INCONCLUSIVE - never a "your total is wrong" on the amount column beside it; the same table with the total printed "1 Stk" is ADDS_UP through B and C (the rule is not refuse-everything)',
+      UC.verdict === 'INCONCLUSIVE' && !UC.checks.some(function (c) { return c.cell === 'B4'; }) && UCok.verdict === 'ADDS_UP' && UCok.checks.some(function (c) { return c.kind === 'SUM' && c.cell === 'B4' && c.ok; }) && UCok.checks.some(function (c) { return c.kind === 'SUM' && c.cell === 'C4' && c.ok; }), { uc: UC.verdict, ucChecks: UC.checks.map(function (c) { return c.cell; }), ok: UCok.verdict, okChecks: UCok.checks.map(function (c) { return c.cell + c.ok; }) });
+    var wbU = RR.toWorkbook(XLSX, U).Sheets.Report;
+    check('R12', 'workbook-keeps-the-unit', 'in the .xlsx the quantity is a NUMBER cell (t=n, v=12) whose format carries the unit ("# ##0.00 kg" as printed: #,##0.00" kg"); a cell with no unit keeps #,##0.00', wbU.B2 && wbU.B2.t === 'n' && wbU.B2.v === 12 && /kg/.test(wbU.B2.z) && wbU.C2.z === '#,##0.00', [wbU.B2, wbU.C2]);
+  });
+
   if (process.env.SREAD_MUTANTS === '1' && !MUTANT) {
     var src = fs.readFileSync(ENGINE, 'utf8'), killed = 0;
     var MUT = [
@@ -265,6 +328,12 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
       { name: 'M10-mark-not-kept', kills: 'R10', from: '/*MUT-CURKEEP*/ if (n && n.cur)', to: 'if (false)' },
       { name: 'M11-style-decision-off-always-dot', kills: 'R11', from: 'var e = /*MUT-STYLE*/ styleEvidence(x);', to: 'var e = null;' },
       { name: 'M12-mixed-not-refused', kills: 'R11', from: "dot && comma ? /*MUT-MIXED*/ 'mixed-refused' :", to: "dot && comma ? 'comma' :" },
+      { name: 'M14-merged-split-off', kills: 'R12', from: 'if (firstFig.length && /*MUT-MERGED*/ true) {', to: 'if (false) {' },
+      { name: 'M15-split-made-even-when-two-figures-fall-in-one-band', kills: 'R12', from: 'if (k < 0 || /*MUT-ONEBAND*/ seen[k]) return false;', to: 'if (k < 0) return false;' },
+      { name: 'M16-unit-not-kept', kills: 'R12', from: '{ /*MUT-UNITKEEP*/ sheet[a].unit = n.unit;', to: '{ ' },
+      { name: 'M17-unit-accepted-outside-a-number-column', kills: 'R12', from: 'if (n && n.unit && /*MUT-UNITCOL*/ !numCol[g.col]) n = null;', to: '' },
+      { name: 'M18-unit-is-any-letters', kills: 'R12', from: '/*MUT-ANYUNIT*/', to: "var AM = /^(.*\\d\\)?)(\\s?)([A-Za-z][A-Za-z0-9.]*)$/.exec(t); if (AM && /^[(-]{0,2}\\d/.test(AM[1])) return { core: AM[1], unit: AM[3], uk: { sep: AM[2] } };" },
+      { name: 'M19-unit-disagreement-with-the-total-ignored', kills: 'R12', from: 'if (/*MUT-UNITSUM*/ Object.keys(us).length > 1) return null;', to: '' },
       { name: 'M13-ambiguous-read-as-dot-on-a-comma-page', kills: 'R11', from: "style === 'comma' ? /*MUT-AMBIG*/ parseAs(u, 'comma') :", to: "style === 'comma' ? (parseAs(u, 'dot') || parseAs(u, 'comma')) :" }
     ];
     MUT.forEach(function (m) {
@@ -278,7 +347,7 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
     });
     say('§SREAD-MUTANTS killed=' + killed + '/' + MUT.length); ALL.judged++; if (killed !== MUT.length) ALL.failed++;
   }
-  var inc = Object.keys(CASES).filter(function (c) { return !CASES[c].judged; }), none = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11'].filter(function (c) { return !CASES[c]; });
+  var inc = Object.keys(CASES).filter(function (c) { return !CASES[c].judged; }), none = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12'].filter(function (c) { return !CASES[c]; });
   say('§SREAD-VERDICT ' + (ALL.failed ? 'FAIL' : none.length || inc.length ? 'INCONCLUSIVE' : 'PASS') + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (none.length ? ' notJudged=' + none.join(',') : '') + (MUTANT ? ' mutant=' + MUTANT : ''));
   process.exit(ALL.failed ? 1 : none.length ? 2 : 0);
 })().catch(function (e) { console.log('§SREAD-VERDICT FAIL crash ' + (e && e.stack || e)); process.exit(3); });

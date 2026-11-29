@@ -3,15 +3,16 @@
 // table_fixture.js - small PDF tables MADE BY THE WITNESSES (no binary in git): a title, header, rows of a label and right-aligned figures, a blank row, a total row.
 //   Used by witness_pdf_write.js (W16) and witness_edit_sheet.js (E3, SHEET_FRONT_DOOR §30). Written from ISO 32000-2 §7 and the Adobe Helvetica widths; never the engine.
 // ledger({ rows:[[label, fig, fig, ...]], totals:[t1, t2, ...], clip:[colIndex] }) -> Uint8Array
-//   figures are printed as given (strings), right edge of column k at 250 + 90*k pt; totals sit after one blank row; clip: the totals of these columns are drawn inside a
+//   (o.units: true = the lowercase letters of a unit word keep their Helvetica widths, so a right edge stays right: '12 kg')   figures are printed as given (strings), right edge of column k at 250 + 90*k pt; totals sit after one blank row; clip: the totals of these columns are drawn inside a
 //   clip rectangle exactly as wide as the printed total (so a wider total does not fit: the writer says does-not-fit)
 'use strict';
 var W = { '0': 556, '1': 556, '2': 556, '3': 556, '4': 556, '5': 556, '6': 556, '7': 556, '8': 556, '9': 556, '.': 278, ',': 278, '(': 333, ')': 333, '-': 333 };
 var WX = { ' ': 278, '$': 556, 'R': 722, 'M': 833, 'U': 722, 'S': 667, 'D': 722, 'Y': 667, 'E': 667, 'A': 667, 'C': 722, 'N': 722, 'P': 667, 'L': 556, 'G': 778, 'B': 667, 'H': 722, 'K': 667, 'T': 611, 'p': 556, 'r': 333 };   // Adobe Helvetica widths of the letters a currency mark uses (only when width(s, size, true): a mark must not move the figure's right edge)
-function width(s, size, exact) { var w = 0; for (var i = 0; i < s.length; i++) w += (exact && WX[s[i]]) || W[s[i]] || 556; return w * size / 1000; }
+var WL = { a: 556, b: 556, c: 500, d: 556, e: 556, f: 278, g: 556, h: 556, i: 222, k: 500, l: 222, m: 833, n: 556, o: 556, s: 500, t: 278, u: 556, x: 500, y: 500, z: 500 };   // Adobe Helvetica lowercase, used only when a fixture asks (o.units): units and words after a figure (SHEET_FRONT_DOOR §36.3)
+function width(s, size, exact, extra) { var w = 0; for (var i = 0; i < s.length; i++) w += (extra && WL[s[i]]) || (exact && WX[s[i]]) || W[s[i]] || 556; return w * size / 1000; }
 function esc(s) { return String(s).replace(/([()\\])/g, '\\$1'); }
 function ledger(o) {
-  var size = 10, pitch = 14, y0 = 760, rows = o.rows, ops = [], clip = o.clip || [], right = function (k) { return 250 + 90 * k; };
+  var size = 10, pitch = 14, y0 = 760, rows = o.rows, ops = [], clip = o.clip || [], right = function (k) { return 250 + 90 * k; }, width = function (t, sz, ex) { return module.exports.width(t, sz, ex, o.units); };
   var put = function (text, x, y) { ops.push('BT /F1 ' + size + ' Tf 1 0 0 1 ' + x.toFixed(3) + ' ' + y + ' Tm (' + esc(text) + ') Tj ET'); };
   put('Ledger', 60, y0); put('Item', 60, y0 - pitch); (o.header || rows[0].slice(1).map(function (_, k) { return 'Col' + (k + 1); })).forEach(function (h, k) { put(h, right(k) - width(h, size, o.exact), y0 - pitch); });
   rows.forEach(function (r, i) { var y = y0 - pitch * (i + 2); put(r[0], 60, y); r.slice(1).forEach(function (t, k) { put(t, right(k) - width(t, size, o.exact), y); }); });

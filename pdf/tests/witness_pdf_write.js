@@ -18,6 +18,7 @@
 //   W13 CORPUS SWEEP   EVERY number cell of every corpus PDF, one edit each: round-trips in both readers or is refused by name  -> only the hand-picked cells work
 //   W16 TOTALS FOLLOW  a figure is changed and the totals that HELD follow in one write (D10 -> D28, F10, F28); a broken total is never repaired; a total that does not fit refuses the whole edit; cents are exact; a loop is refused (SHEET_FRONT_DOOR §30)
 //   W18 NUMBER STYLE  (SHEET_FRONT_DOOR §36 R-A2) a comma-style document (1.234,56) is typed over and its totals follow IN THAT STYLE (poppler reads the same); a figure typed in the other style is refused by name (0,20 in a dot document was written as 20) -> a comma document is unreadable / a silent wrong figure
+//   W19 UNIT KEPT     (SHEET_FRONT_DOOR §36.3 R-B) a quantity printed with its unit (12 kg) is typed over and its total follows, the unit put back on the figure and on every followed total (poppler reads the same) -> a quantity changed from 12 kg to a bare 15
 //   W15 XREF STREAMS  PDF 1.5+ files (xref stream, object streams, Predictor, hybrid, /Prev) made HERE by an own converter: read like the original, written with ONE xref stream, object streams byte-identical -> a writer for classic files only (SHEET_FRONT_DOOR §22)
 // Independent readers: poppler pdftotext / pdfinfo / pdftoppm, node zlib, and this file's own xref and stream reading (never the engine's).
 // Command: node pdf/tests/witness_pdf_write.js     (PDFWR_MUTANTS=1 adds the mutant sweep: each mutant must turn its named case FAIL; a crash is not a kill)
@@ -623,6 +624,27 @@ function variant(bytes, change) {
     check('W18', 'formatlike-unit', 'formatLike(column, typed, style): comma 0,20 -> "0,20"; comma 1234,5 -> "1.234,50"; (no style = dot, as before) 0.2 -> "0.20"; dot 1234.5 -> "1,234.50"', J(fl) === J(['0,20', '1.234,50', '0.20', '1,234.50']), fl);
   });
 
+
+  // W19 UNIT KEPT ON WRITE (SHEET_FRONT_DOOR §36.3 R-B): a quantity printed with its unit ("12 kg") is a number, so it can be typed over and its total can follow. The write must put the unit back (the word as printed, the
+  //   same space) on the figure AND on every followed total; a write that drops it silently changes what the document says (12 kg -> 15).
+  await guard('W19', async function () {
+    var read = async function (b) { var d = await PO.open(pdfjs, b); return { d: d, R: RR.read(d.items, { page: 1 }) }; }, nz = function (l) { return l.replace(/\s+/g, ' ').trim(); }, fe = function (R, c, t) { try { return PW.figureEdits(R, c, t); } catch (e) { return { ok: false, reason: 'threw: ' + String(e && e.message).slice(0, 80), edits: [], followed: [] }; } }, tx = function (E, i) { return E && E.edits && E.edits[i] ? E.edits[i].newText : null; };
+    var rowsU = [['Bolt', '12 kg', '30.00'], ['Nut', '3 kg', '9.00'], ['Washer', '105 kg', '11.50']], fx = TF.ledger({ exact: true, units: true, rows: rowsU, totals: ['120 kg', '50.50'], header: ['Qty', 'Amount'] }), U0 = await read(fx);
+    var E = fe(U0.R, 'B3', '15'), Wr = E.ok ? await PW.rewriteText(fx, E.edits, { substitute: true }) : { ok: false, refused: [E] }, Rr = Wr.ok ? (await read(Wr.bytes)).R : null, pt = Wr.ok ? ptext(Wr.bytes).text : '';
+    say('  §PDFWR-NOTE W19 unit fixture: ' + J((E.edits || []).map(function (e) { return e.cell + ' ' + e.oldText + ' -> ' + e.newText; })) + ' followed=' + J(E.followed) + ' reason=' + (E.reason || ''));
+    check('W19', 'unit-kept-and-total-follows', '12 kg typed 15: the edit is "15 kg" (the unit as printed, the same space) and the quantity total B7 follows as "123 kg" (the unit on the followed total too), ONE writer call; the re-read says ADDS_UP, both cells keep unit=kg, the other column is untouched',
+      U0.R.verdict === 'ADDS_UP' && E.ok && E.edits.length === 2 && tx(E, 0) === '15 kg' && tx(E, 1) === '123 kg' && J(E.followed) === '["B7"]' && Wr.ok && !!Rr && Rr.verdict === 'ADDS_UP' && Rr.sheet.B3.text === '15 kg' && Rr.sheet.B7.text === '123 kg' && Rr.sheet.B3.unit === 'kg' && Rr.sheet.B7.unit === 'kg' && Rr.sheet.C7.text === '50.50', { ok: E.ok, edits: (E.edits || []).map(function (e) { return e.newText; }), refused: Wr.refused, verdict: Rr && Rr.verdict, reason: Rr && Rr.reason });
+    var lines = pt.split('\n').map(nz);
+    check('W19', 'poppler-reads-it', 'poppler (pdftotext -raw) on the written file reads "15 kg" and "123 kg" and the other quantities unchanged (3 kg, 105 kg), the old "12 kg" / "120 kg" are gone, and no bare "15" / "123" without the unit; only the two lines differ from the source', HAVE_POPPLER ? /\b15 kg\b/.test(pt) && /\b123 kg\b/.test(pt) && /\b3 kg\b/.test(pt) && /\b105 kg\b/.test(pt) && !/\b12 kg\b/.test(pt) && !/\b120 kg\b/.test(pt) && lines.filter(function (l) { return /(^|\s)(15|123)(?! kg)(\s|$)/.test(l); }).length === 0 && (function () { var a = ptext(fx).text.split('\n').map(nz); return a.length === lines.length && a.filter(function (l, i) { return l !== lines[i]; }).length === 2; })() : null, { raw: lines.slice(0, 12) });
+    var Es = fe(U0.R, 'B3', '12');
+    check('W19', 'same-figure-is-same', 'typing the figure already there (12 over 12 kg) is "unchanged", not an edit that drops the unit', Es.ok && Es.same === true && Es.edits.length === 0, Es);
+    var dx = TF.ledger({ exact: true, units: true, rows: [['Bolt', '1.00 kg', '30.00'], ['Nut', '2.50 kg', '9.00'], ['Washer', '10.25 kg', '11.50']], totals: ['13.75 kg', '50.50'], header: ['Qty', 'Amount'] }), D0 = await read(dx), Ed = fe(D0.R, 'B3', '2'), Wd = Ed.ok ? await PW.rewriteText(dx, Ed.edits, { substitute: true }) : { ok: false, refused: [Ed] }, Rd = Wd.ok ? (await read(Wd.bytes)).R : null;
+    check('W19', 'column-decimals-and-exact', 'a quantity with decimals: 1.00 kg typed 2 is written "2.00 kg" (the column\'s two decimals, the unit), the total follows exactly as "14.75 kg"; the re-read ADDS_UP', D0.R.verdict === 'ADDS_UP' && Ed.ok && tx(Ed, 0) === '2.00 kg' && tx(Ed, 1) === '14.75 kg' && !!Rd && Rd.verdict === 'ADDS_UP' && Rd.sheet.B7.text === '14.75 kg', { verdict: D0.R.verdict, edits: Ed.edits && Ed.edits.map(function (e) { return e.newText; }), reason: Ed.reason, re: Rd && Rd.verdict });
+    var Eu = ['15 kg', '15 pcs', '15 kg kg'].map(function (t) { return fe(U0.R, 'B3', t); });
+    check('W19', 'typed-with-unit-refused', 'a typed text that is not a plain figure ("15 kg", "15 pcs") is refused by name not-a-number, nothing handed out (the page types a figure; the cell keeps its own unit)', Eu.every(function (e) { return e.ok === false && e.reason === 'not-a-number' && e.edits.length === 0; }), Eu.map(function (e) { return e.reason; }));
+    var Eb = fe(U0.R, 'B4', '-5');
+    check('W19', 'sign-with-unit', 'a negative typed over a quantity keeps the unit after it: 3 kg -> -5 is written "-5 kg"', tx(Eb, 0) === '-5 kg', { neg: tx(Eb, 0), reason: Eb.reason });
+  });
   if (process.env.PDFWR_MUTANTS === '1' && !MUTANT) {
     var src = fs.readFileSync(ENGINE, 'utf8').replace('require(\'./report_reader.js\')', 'require(' + J(path.join(PDFD, 'report_reader.js')) + ')'), killed = 0;
     var MUT = [
@@ -639,6 +661,7 @@ function variant(bytes, change) {
       { name: 'M18-follow-off', kills: 'W16', from: '/*MUT-FOLLOW*/', to: 'edits = edits.slice(0, 1); followed = [];' },
       { name: 'M19-broken-total-repaired', kills: 'W16', from: 'if (!c.ok /*MUT-REPAIR*/) return;', to: 'if (false) return;' },
       { name: 'M21-mark-dropped-on-write', kills: 'W17', from: '/*MUT-KEEPMARK*/ withMark(text, R.sheet[a].text)', to: 'text' },
+      { name: 'M24-unit-dropped-on-write', kills: 'W19', from: 'if (n.unit) return /*MUT-KEEPUNIT*/ text + n.uk.sep + n.unit;', to: 'if (n.unit) return text;' },
       { name: 'M20-float-arithmetic', kills: 'W16', from: '/*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text, R.style).d), memo[a]))', to: 'String(RR.parseNum(R.sheet[a].text, R.style).v + Number(decStr(memo[a])))' },
       { name: 'M22-writer-prints-dot-style-in-a-comma-document', kills: 'W18', from: 'gs = /*MUT-STYLEOUT*/ C ? \'.\' : \',\', ds = C ? \',\' : \'.\'', to: 'gs = \',\', ds = \'.\'' },
       { name: 'M23-typed-comma-read-in-a-dot-document', kills: 'W18', from: 'dot: /*MUT-DOTTYPED*/ /^(\\()?([-+])?(\\d+|\\d{1,3}(?:,\\d{3})+)?(?:\\.(\\d*))?(\\))?$/,', to: 'dot: /^(\\()?([-+])?(\\d[\\d,]*)?(?:\\.(\\d*))?(\\))?$/,' },
@@ -664,7 +687,7 @@ function variant(bytes, change) {
     });
     say('§PDFWR-MUTANTS killed=' + killed + '/' + MUT.length); ALL.judged++; if (killed !== MUT.length) ALL.failed++;
   }
-  var NAMES = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13', 'W14', 'W15', 'W16', 'W17', 'W18'], none = NAMES.filter(function (c) { return !CASES[c] || !CASES[c].judged || CASES[c].inc; });
+  var NAMES = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13', 'W14', 'W15', 'W16', 'W17', 'W18', 'W19'], none = NAMES.filter(function (c) { return !CASES[c] || !CASES[c].judged || CASES[c].inc; });
   fs.rmSync(TMP, { recursive: true, force: true });
   say('§PDFWR-VERDICT ' + (ALL.failed ? 'FAIL' : none.length ? 'INCONCLUSIVE' : 'PASS') + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (none.length ? ' notJudged=' + none.join(',') : '') + (MUTANT ? ' mutant=' + MUTANT : ''));
   process.exit(ALL.failed ? 1 : none.length ? 2 : 0);
