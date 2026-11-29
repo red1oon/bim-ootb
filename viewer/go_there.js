@@ -340,7 +340,7 @@
     }
 
     // WO-51: while the route is shown, the place in words stays on screen in a small box (#gothere-desc) under the clash buttons; the sheet steps aside so the route is seen. The box closes with the route
-    //   (its own close, the sheet's close, a new Go there) and when the clash view is dismissed (viewer/measure.js A._goThereButton(false) calls A.closeGoThereRoute).
+    //   (its own close, the sheet's close, a new Go there) and when the clash view is dismissed (viewer/measure.js A._dismissClashes calls A.closeGoThereRoute).
     function _showDesc(text) {
       var d = document.getElementById('gothere-desc');
       if (!d) {
