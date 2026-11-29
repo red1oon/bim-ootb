@@ -7,7 +7,7 @@
    "ad_message_base.csv",
    "bim_element_base.csv"
   ],
-  "rows": 1146,
+  "rows": 1148,
   "translated": 0,
   "untranslated": 0
  },
@@ -1157,10 +1157,12 @@
   "ui_reply_saved": "Saved to the Request on this device.",
   "ui_reply_files_sent": "The photo and voice files were sent to the team.",
   "ui_reply_files_queued": "The photo and voice files go to the team when this phone can reach it.",
-  "ui_reply_err": "Not saved: {why}"
+  "ui_reply_err": "Not saved: {why}",
+  "ui_gothere_desc_close": "Hide the way",
+  "ui_reply_gps_wait": "Getting your location…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [

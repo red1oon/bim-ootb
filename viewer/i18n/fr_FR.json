@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_fr_FR.xml"
   ],
-  "rows": 1146,
-  "translated": 1043,
+  "rows": 1148,
+  "translated": 1045,
   "untranslated": 103
  },
  "labels": {
@@ -1158,10 +1158,12 @@
   "ui_reply_saved": "Enregistré dans la demande sur cet appareil.",
   "ui_reply_files_sent": "Les fichiers photo et voix ont été envoyés à l'équipe.",
   "ui_reply_files_queued": "Les fichiers photo et voix partiront vers l'équipe dès que ce téléphone pourra la joindre.",
-  "ui_reply_err": "Non enregistré : {why}"
+  "ui_reply_err": "Non enregistré : {why}",
+  "ui_gothere_desc_close": "Masquer le chemin",
+  "ui_reply_gps_wait": "Recherche de votre position…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [

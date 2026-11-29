@@ -6,6 +6,8 @@
 //        photo or a voice note, written as an UPDATE on the Request thread that the landing of the link found or made for the person signed in on this device (WO-50, viewer/clash_open_request.js
 //        A._clashThread), INTO THE ERP LEDGER ON THIS DEVICE (A.requestLedger(), viewer/request_ledger.js).
 // READ THE LOG after every run: §CLASH_REPLY request=<uu first 8> thread=<found> note_chars= photo=<bytes|none> voice=<bytes|none> update=1 team=<drop-sent|drop-failed:why|no-team|no-files>
+//        gps=<fix|unavailable> acc_m=<n|none> gps_src=<kept|fix|timeout|error:<code>|no-geolocation>   (WO-51: the Update text's LAST line is the GPS line, gpsLineOf below)
+//        §STOREY_OWNER_MISMATCH clash_line=<a> go_there=<b>   (WO-51: once per send, only when Go there described this same clash and the two storey owners disagree; see the TODO at clashLine)
 //        §CLASH_REPLY_REFUSED why=   §CLASH_REPLY_FILES store=<ok|refused:why> files=
 //
 // ONE PURE FUNCTION  buildReplyOps(ctx) -> { ok, why, msg?, thread, requestId, update_uu, text, lines, ops }   (no DOM, no ledger of its own; the ledger's op maker is handed in as ctx.makeOps)
@@ -39,7 +41,8 @@
     ui_reply_saved: 'Saved to the Request on this device.',
     ui_reply_files_sent: 'The photo and voice files were sent to the team.',
     ui_reply_files_queued: 'The photo and voice files go to the team when this phone can reach it.',
-    ui_reply_err: 'Not saved: {why}'
+    ui_reply_err: 'Not saved: {why}',
+    ui_reply_gps_wait: 'Getting your location…'
   };
 
   function _s(v) { return v == null ? '' : String(v).trim(); }
@@ -57,21 +60,34 @@
   }
 
   // `clash: <pair text> · <storey>`; '' when the Reply was not made on a clash view (the line is never invented)
+  // TODO(WO-51, storey owners): the storey here is elements_meta.storey of element A; viewer/go_there.js describePlace names the floor nearest BELOW the clash point. They can disagree: measured
+  //   2026-11-29 on Hospital, clash MEP|ELEC row 0, Level 4 here vs Level 3 there. Owner: "note internally in code TODO if such still occurs". Neither rule is changed; the send logs §STOREY_OWNER_MISMATCH.
   function clashLine(c) { var pair = _s(c && c.pair); return pair ? 'clash: ' + pair + (_s(c.storey) ? ' \u00B7 ' + _s(c.storey) : '') : ''; }
+
+  // WO-51 the GPS line: the snag share's own words. formatGps = viewer/sitecam.js A._formatGps (the ONE owner of GPS text; null -> its own 'GPS: unavailable'), then the share's maps link.
+  //   GPS is INDICATIVE proof the sender was near the site (owner's ruling), so the line keeps the accuracy (±<n>m) the formatter writes. No user id, no time: the Update row records CreatedBy / Created.
+  function gpsLineOf(pos, formatGps) {
+    if (typeof formatGps !== 'function') return '';
+    if (!pos || !pos.coords) return _s(formatGps(null));
+    return 'GPS: ' + formatGps(pos) + ' https://maps.google.com/?q=' + pos.coords.latitude + ',' + pos.coords.longitude;
+  }
+  // a kept position is fresh for 2 minutes
+  var GPS_FRESH_MS = 120000;
+  function gpsFresh(pos, now) { return !!(pos && pos.coords && typeof pos.timestamp === 'number' && now - pos.timestamp >= 0 && now - pos.timestamp <= GPS_FRESH_MS); }
 
   function buildReplyOps(ctx) {
     ctx = ctx || {};
     if (!ctx.login) return { ok: false, why: 'no-login', ops: [] };
     if (!ctx.localRequest || ctx.localRequest.id == null) return { ok: false, why: 'no-request', ops: [] };
     var note = _s(ctx.note), files = Array.isArray(ctx.files) ? ctx.files : [], lines = files.map(fileLine);
-    if (!note && !lines.length) return { ok: false, why: 'empty', ops: [] };
-    var text = [clashLine(ctx.clash), note].concat(lines).filter(Boolean).join('\n');
+    if (!note && !lines.length) return { ok: false, why: 'empty', ops: [] };   // a GPS line alone is not an answer
+    var text = [clashLine(ctx.clash), note].concat(lines).concat([_s(ctx.gpsLine)]).filter(Boolean).join('\n');   // WO-51: the GPS line, when given, is LAST
     var mk = ctx.makeOps(ctx.localRequest.id, { result: text }, { update_uu: ctx.updateUU });
     if (!mk || !mk.ok) return { ok: false, why: 'ops: ' + ((mk && mk.error) || 'no result'), ops: [] };
     return { ok: true, thread: 'found', requestId: ctx.localRequest.id, update_uu: ctx.updateUU, text: text, lines: lines, ops: mk.ops };
   }
 
-  var API = { buildReplyOps: buildReplyOps, clashLine: clashLine, fileMeta: fileMeta, fileLine: fileLine, kindOf: kindOf, DEFAULT_MSG: DEFAULT_MSG };
+  var API = { buildReplyOps: buildReplyOps, clashLine: clashLine, fileMeta: fileMeta, fileLine: fileLine, kindOf: kindOf, gpsLineOf: gpsLineOf, gpsFresh: gpsFresh, GPS_FRESH_MS: GPS_FRESH_MS, DEFAULT_MSG: DEFAULT_MSG };
 
   // ───────────────────────────────── the viewer side (a browser only; the pure part above never reads the page) ───────────────────────
   function setupClashReply(A) {
@@ -146,6 +162,23 @@
       return fr && fr.sent && fr.sent.indexOf(qid) >= 0 ? 'drop-sent' : 'drop-failed:' + ((fr && fr.reason) || 'queued');
     }
 
+    // WO-51: the position for the GPS line. The Site Camera's kept fix (A._camGpsPos, viewer/sitecam.js) when it is at most 2 minutes old, else ONE getCurrentPosition with an 8 s timeout. Denied,
+    //   unavailable or timed out -> no position (the line then says 'GPS: unavailable'); never throws, never blocks the send. A._camGpsPos is NOT written: it belongs to the snag share.
+    var GPS_TIMEOUT_MS = 8000;
+    function _gpsPos() {
+      var kept = A._camGpsPos;
+      if (gpsFresh(kept, Date.now())) return Promise.resolve({ pos: kept, src: 'kept' });
+      if (!(root.navigator && navigator.geolocation && navigator.geolocation.getCurrentPosition)) return Promise.resolve({ pos: null, src: 'no-geolocation' });
+      return new Promise(function (res) {
+        var done = false, fin = function (v) { if (!done) { done = true; clearTimeout(t); res(v); } };
+        var t = setTimeout(function () { fin({ pos: null, src: 'timeout' }); }, GPS_TIMEOUT_MS + 500);   // a browser that never calls back
+        try {
+          navigator.geolocation.getCurrentPosition(function (p) { fin({ pos: p, src: 'fix' }); }, function (e) { fin({ pos: null, src: 'error:' + (e && e.code) }); },
+            { enableHighAccuracy: true, timeout: GPS_TIMEOUT_MS, maximumAge: GPS_FRESH_MS });
+        } catch (e) { fin({ pos: null, src: 'error:throw' }); }
+      });
+    }
+
     var _sending = false;
     A.sendClashReply = async function () {
       if (_sending) return { ok: false, why: 'busy' };
@@ -159,7 +192,14 @@
         var th = T ? (RL.rows('SELECT r_request_id AS id, r_request_uu AS uu, ad_client_id, ad_org_id FROM r_request WHERE r_request_id = ?', [T.id])[0] || null) : null, reqUU = th ? th.uu : null;
         if (th) { var g2 = await RL.guard({ ad_org_id: th.ad_org_id, ad_client_id: th.ad_client_id }); if (!g2.ok) { console.log('§CLASH_REPLY_REFUSED why=' + g2.why); _say(g2.why); return { ok: false, why: 'guard', msg: g2.why }; } }
         var cc = (A._currentClashes || [])[A._currentClashViewIdx || 0], cst = cc && A.db ? A.dbQuery('SELECT storey FROM elements_meta WHERE guid = ?', [cc[0]]) : [];   // the clash on view: its pair and storey, as the share text reads them (viewer/share.js quickShare)
-        var plan = buildReplyOps({ login: g.who, localRequest: th, note: note, clash: cc ? { pair: (cc[4] || '?') + ' vs ' + (cc[5] || '?'), storey: cst.length ? cst[0][0] : '' } : null, files: files.map(function (f) { return f.meta; }), updateUU: _uuid(), makeOps: RL.ops });
+        var clStorey = cst.length ? cst[0][0] : '', gt = A._goThere;
+        if (cc && gt && gt.clash && gt.clash[0] === cc[0] && gt.clash[1] === cc[1] && _s(clStorey) && _s(gt.storey) && _s(clStorey) !== _s(gt.storey))   // see the TODO at clashLine
+          console.log('§STOREY_OWNER_MISMATCH clash_line=' + _s(clStorey) + ' go_there=' + _s(gt.storey));
+        // WO-51: the GPS line (only when there is something to send: an empty reply is refused below without waiting for a position)
+        var gp = { pos: null, src: 'skipped' };
+        if (th && (_s(note) || files.length)) { _say(_msg('ui_reply_gps_wait')); gp = await _gpsPos(); }
+        var gpsLine = gp.src === 'skipped' ? '' : gpsLineOf(gp.pos, A._formatGps);
+        var plan = buildReplyOps({ login: g.who, localRequest: th, note: note, clash: cc ? { pair: (cc[4] || '?') + ' vs ' + (cc[5] || '?'), storey: clStorey } : null, files: files.map(function (f) { return f.meta; }), gpsLine: gpsLine, updateUU: _uuid(), makeOps: RL.ops });
         if (!plan.ok) {
           var say = plan.why === 'empty' ? _msg('ui_reply_nothing') : fill(_msg('ui_reply_err'), { why: plan.why });
           console.log('§CLASH_REPLY_REFUSED why=' + plan.why + ' request=' + (reqUU ? reqUU.slice(0, 8) : 'none')); _say(say); return { ok: false, why: plan.why, msg: say };
@@ -176,7 +216,8 @@
           if (team === 'drop-sent') lines.push(_msg('ui_reply_files_sent')); else if (/^drop-failed/.test(team)) lines.push(_msg('ui_reply_files_queued'));
         }
         var sum = function (k) { var n = 0; files.forEach(function (f) { if (kindOf(f.meta) === k) n += f.bytes.length; }); return n || 'none'; };
-        console.log('§CLASH_REPLY request=' + reqUU.slice(0, 8) + ' thread=' + plan.thread + ' note_chars=' + _s(note).length + ' photo=' + sum('photo') + ' voice=' + sum('voice') + ' update=1 team=' + team);
+        console.log('§CLASH_REPLY request=' + reqUU.slice(0, 8) + ' thread=' + plan.thread + ' note_chars=' + _s(note).length + ' photo=' + sum('photo') + ' voice=' + sum('voice') + ' update=1 team=' + team +
+          ' gps=' + (gp.pos ? 'fix' : 'unavailable') + ' acc_m=' + (gp.pos && typeof gp.pos.coords.accuracy === 'number' ? Math.round(gp.pos.coords.accuracy) : 'none') + ' gps_src=' + gp.src);
         S.note = ''; S.files = []; var ne = _el('clash-reply-note'); if (ne) ne.value = ''; _renderFiles(); _say(lines.join('\n'));
         return { ok: true, plan: plan, team: team, kept: kept };
       } catch (e) {

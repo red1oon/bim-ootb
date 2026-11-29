@@ -24,6 +24,12 @@
 //   O1  landing on #clash=A~B&req=<old uu> with an ERP login: §CLASH_REQUEST_FLAG on=0 source=default, §CLASH_OPEN_REQUEST flag=0, no thread, NO Reply button, the clash itself IS reached (Go there is there),
 //       A.openClashReply undefined, and none of clash_reply.js / ad_attachment.js / the ledger / the `reply` lazy row is requested
 //   RED R6 (browser) both switch checks removed (the landing's in main.js AND the button's in measure.js; served mutated) on an OFF page with a login -> the Reply button appears (detected)
+// WO-51 (the GPS line, indicative proof the sender was near the site):
+//   N11 node: ctx.gpsLine is the Update text's LAST line; a fix -> `GPS: <sitecam.js A._formatGps(pos)> https://maps.google.com/?q=<lat>,<lon>` (the REAL formatter, run here from viewer/sitecam.js) with the
+//       accuracy; no fix -> the formatter's own `GPS: unavailable`; a GPS line alone is still an empty reply; freshness = at most 2 minutes
+//   H3 the browser context has a geolocation (Playwright geolocation + permission): the Update's last line is the fix line computed HERE, §CLASH_REPLY ... gps=fix acc_m=25
+//   H4 the position denied (the page's getCurrentPosition answers PERMISSION_DENIED): the last line is `GPS: unavailable`, §CLASH_REPLY ... gps=unavailable acc_m=none, the send is not blocked
+//   RED R7 the GPS line left out of the Update text -> N11 fails
 // Run: node viewer/tests/witness_clash_reply.js            (WCR_NODE_ONLY=1 = part 1 only: verdict then says part=node)
 'use strict';
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm'), nodeCrypto = require('crypto');
@@ -94,7 +100,22 @@ async function nodeCases(CR, tag) {
   out.N10 = r10.ok && t10 === 'clash: Plumbing vs Structural \u00B7 Level 2\nPipe moved 2 m, ready to check' && r10b.ok && upd(r10b)[0].fields.result === 'clash: Plumbing vs Structural \u00B7 Level 2\n' + want[0] && !r10c.ok && r10c.why === 'empty' &&
     r10d.ok && upd(r10d)[0].fields.result === 'clash: Plumbing vs Structural\nPipe moved 2 m, ready to check' && r10e.ok && upd(r10e)[0].fields.result === 'Pipe moved 2 m, ready to check';
   out.N10d = 'with clash=' + JSON.stringify(t10) + ' | files-only=' + JSON.stringify(upd(r10b)[0] && upd(r10b)[0].fields.result) + ' | clash alone -> ' + r10c.why + ' | no storey=' + JSON.stringify(upd(r10d)[0] && upd(r10d)[0].fields.result) + ' | no clash=' + JSON.stringify(upd(r10e)[0] && upd(r10e)[0].fields.result);
+  // N11 (WO-51) the GPS line: last, the snag share's own words (the REAL viewer/sitecam.js A._formatGps), the accuracy kept; no fix -> `GPS: unavailable`; GPS alone is not an answer
+  const FG = sitecamFormatGps(), POS = { coords: { latitude: 3.139, longitude: 101.6869, accuracy: 25 }, timestamp: 1764400000000 };
+  const fixLine = CR.gpsLineOf(POS, FG), noLine = CR.gpsLineOf(null, FG);
+  const r11 = CR.buildReplyOps(base({ clash: CL, gpsLine: fixLine })), r11b = CR.buildReplyOps(base({ gpsLine: noLine, files: metas.slice(0, 1) })), r11c = CR.buildReplyOps(base({ note: '', files: [], gpsLine: fixLine }));
+  const t11 = upd(r11)[0] && upd(r11)[0].fields.result, t11b = upd(r11b)[0] && upd(r11b)[0].fields.result;
+  const fresh = CR.gpsFresh(POS, POS.timestamp + 120000) && !CR.gpsFresh(POS, POS.timestamp + 120001) && !CR.gpsFresh(null, 0) && !CR.gpsFresh({ coords: {} }, 0);
+  out.N11 = fixLine === 'GPS: 3.1390\u00B0N, 101.6869\u00B0E \u00B1' + '25m https://maps.google.com/?q=3.139,101.6869' && noLine === 'GPS: unavailable' &&
+    r11.ok && t11 === 'clash: Plumbing vs Structural \u00B7 Level 2\nPipe moved 2 m, ready to check\n' + fixLine && r11b.ok && t11b === 'Pipe moved 2 m, ready to check\n' + want[0] + '\nGPS: unavailable' && !r11c.ok && r11c.why === 'empty' && fresh;
+  out.N11d = 'fix line=' + JSON.stringify(fixLine) + ' | no fix=' + JSON.stringify(noLine) + ' | text=' + JSON.stringify(t11) + ' | files+no fix=' + JSON.stringify(t11b) + ' | gps alone -> ' + r11c.why + ' | fresh(2 min)=' + fresh;
   return out;
+}
+// the Site Camera's own GPS formatter (viewer/sitecam.js A._formatGps, the ONE owner of GPS text), run here with a page that has nothing on it
+function sitecamFormatGps() {
+  const A = {}, noop = () => {}, doc = { querySelector: () => null, getElementById: () => null, addEventListener: noop };
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'viewer', 'sitecam.js'), 'utf8') + '\nsetupSitecam(A);', { A, document: doc, console: { log() {} }, window: { addEventListener: noop }, navigator: {}, MutationObserver: function () {} });
+  return A._formatGps;
 }
 
 (async () => {
@@ -102,10 +123,11 @@ async function nodeCases(CR, tag) {
   S('\n── PART 1: node ──');
   const CR = load(SRC), N = await nodeCases(CR, 'green');
   const NAMES = { N1: 'N1 a Request found here -> exactly ONE Update, no new Request, text = the note', N2: 'N2 a second Reply -> a second Update (2 over two replies, 0 Requests created)', N3: 'N3 no ERP login -> nothing built, the op maker never called',
-    N4: 'N4 files: length + SHA-256 are the bytes\' own, lines photo|voice|file, text = note + lines, files-only works', N5: 'N5 no thread on this device -> refused (no-request), nothing built', N6: 'N6 an empty reply -> refused, named', N7: 'N7 the op maker\'s refusal is carried', N10: 'N10 (WO-46) the Update text starts with `clash: <pair> \u00B7 <storey>` on a clash view, none otherwise, a clash alone is still empty' };
+    N4: 'N4 files: length + SHA-256 are the bytes\' own, lines photo|voice|file, text = note + lines, files-only works', N5: 'N5 no thread on this device -> refused (no-request), nothing built', N6: 'N6 an empty reply -> refused, named', N7: 'N7 the op maker\'s refusal is carried', N10: 'N10 (WO-46) the Update text starts with `clash: <pair> \u00B7 <storey>` on a clash view, none otherwise, a clash alone is still empty',
+    N11: 'N11 (WO-51) the GPS line is LAST: a fix -> the snag share\'s words + accuracy + the maps link; no fix -> `GPS: unavailable`; GPS alone is still empty; fresh = 2 minutes' };
   Object.keys(NAMES).forEach(k => check(NAMES[k], N[k], N[k + 'd']));
   // N8 the words
-  const KEYS = ['ui_reply', 'ui_reply_note', 'ui_reply_photo', 'ui_reply_usephoto', 'ui_reply_voice', 'ui_reply_stop', 'ui_reply_send', 'ui_reply_nothing', 'ui_reply_saved', 'ui_reply_files_sent', 'ui_reply_files_queued', 'ui_reply_err'];
+  const KEYS = ['ui_reply', 'ui_reply_note', 'ui_reply_photo', 'ui_reply_usephoto', 'ui_reply_voice', 'ui_reply_stop', 'ui_reply_send', 'ui_reply_nothing', 'ui_reply_saved', 'ui_reply_files_sent', 'ui_reply_files_queued', 'ui_reply_err', 'ui_reply_gps_wait'];
   const LOC = fs.readdirSync(path.join(ROOT, 'viewer', 'i18n')).filter(f => /^[a-z]{2}_[A-Z]{2}\.json$/.test(f));
   const miss = []; LOC.forEach(f => { const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer', 'i18n', f), 'utf8')), d = j.messages || j.labels || j; KEYS.forEach(k => { if (!d[k] || typeof d[k] !== 'string') miss.push(f + ':' + k); }); });
   const enOk = KEYS.every(k => CR.DEFAULT_MSG[k]) && Object.keys(CR.DEFAULT_MSG).length === KEYS.length;
@@ -125,11 +147,13 @@ async function nodeCases(CR, tag) {
   S('§W-CLASH-REPLY RED R3 the hash cut short -> N4 ' + (r3d ? 'FAILS as required' : 'still passes (control not detected)') + ' — ' + RN3.N4d.slice(0, 120));
   const RN5 = await nodeCases(load(mutate(SRC, "[clashLine(ctx.clash), note]", "[note]")), 'R5'), r5d = !RN5.N10;
   S('§W-CLASH-REPLY RED R5 the clash line left out of the Update text -> N10 ' + (r5d ? 'FAILS as required' : 'still passes (control not detected)') + ' — ' + RN5.N10d.slice(0, 120));
-  let reds = [r1d, r2d, r3d, r5d], redsTotal = 5;
+  const RN7 = await nodeCases(load(mutate(SRC, ".concat([_s(ctx.gpsLine)])", "")), 'R7'), r7d = !RN7.N11;
+  S('§W-CLASH-REPLY RED R7 (WO-51) the GPS line left out of the Update text -> N11 ' + (r7d ? 'FAILS as required' : 'still passes (control not detected)') + ' — ' + RN7.N11d.slice(0, 160));
+  let reds = [r1d, r2d, r3d, r5d, r7d], redsTotal = 5;
 
   if (process.env.WCR_NODE_ONLY) {
     const ok = fails === 0 && reds.every(Boolean);
-    S('§W-CLASH-REPLY checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/4 detected (browser red R4 not run) population=node verdict=' + (fails ? 'FAIL' : ok ? 'PASS(part=node)' : 'INCONCLUSIVE'));
+    S('§W-CLASH-REPLY checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/5 detected (browser reds R4, R6 not run) population=node verdict=' + (fails ? 'FAIL' : ok ? 'PASS(part=node)' : 'INCONCLUSIVE'));
     done(); process.exit(fails || !ok ? 1 : 0);
   }
 
@@ -192,7 +216,8 @@ async function nodeCases(CR, tag) {
   await ctxN.close();
 
   // H1 login (a REAL ERP page), then the landing: the opener's thread
-  const ctx = await browser.newContext(PHONE);
+  const GEO = { latitude: 3.139, longitude: 101.6869, accuracy: 25 };   // WO-51: this phone has a position (H3); it is denied before H4
+  const ctx = await browser.newContext(Object.assign({}, PHONE, { geolocation: GEO, permissions: ['geolocation'] }));
   await lib.createViaErp(ctx, base, []);
   const P = await open(ctx, LINK);
   const ol = await landed(P);
@@ -217,16 +242,20 @@ async function nodeCases(CR, tag) {
     return { requests: rq.length, updates: up, total_requests: RL.rows('SELECT COUNT(*) AS n FROM r_request', [])[0].n, total_updates: RL.rows('SELECT COUNT(*) AS n FROM r_requestupdate', [])[0].n }; }, uu);
 
   // H3 a note
+  const GPSFIX = 'GPS: ' + Math.abs(GEO.latitude).toFixed(4) + '\u00B0N, ' + Math.abs(GEO.longitude).toFixed(4) + '\u00B0E \u00B1' + GEO.accuracy + 'm https://maps.google.com/?q=' + GEO.latitude + ',' + GEO.longitude, GPSNO = 'GPS: unavailable';
+  S('§W-CLASH-REPLY EXPECT the GPS line (computed here from the context\'s geolocation) ' + JSON.stringify(GPSFIX));
   const t3a = await rd(UU), N3 = 'H3 note: Pipe moved 2 m, ready to check';
   const s3 = await send(N3);
   const t3 = await rd(UU);
-  check('H3 a note -> ONE Update on that thread (text = the clash line + the note), still ONE Request with that UU, the request total unchanged, §CLASH_REPLY logged', t3a.requests === 1 && t3.requests === 1 && t3.updates.length === t3a.updates.length + 1 && t3.updates[t3.updates.length - 1].result === CLASHLINE + '\n' + N3 &&
-    t3.total_requests === t3a.total_requests && (s3.line || '').indexOf('§CLASH_REPLY request=' + UU.slice(0, 8) + ' thread=found note_chars=' + N3.length + ' photo=none voice=none update=1 team=no-files') === 0 && /^Saved to the Request on this device\.$/.test(s3.status || ''),
+  check('H3 a note -> ONE Update on that thread (text = the clash line + the note + (WO-51) the GPS fix line LAST), still ONE Request with that UU, the request total unchanged, §CLASH_REPLY logged', t3a.requests === 1 && t3.requests === 1 && t3.updates.length === t3a.updates.length + 1 && t3.updates[t3.updates.length - 1].result === CLASHLINE + '\n' + N3 + '\n' + GPSFIX &&
+    t3.total_requests === t3a.total_requests && (s3.line || '').indexOf('§CLASH_REPLY request=' + UU.slice(0, 8) + ' thread=found note_chars=' + N3.length + ' photo=none voice=none update=1 team=no-files gps=fix acc_m=25 ') === 0 && /^Saved to the Request on this device\.$/.test(s3.status || ''),
     (s3.line || 'no line') + ' | updates ' + t3a.updates.length + '->' + t3.updates.length + ' requests ' + t3a.total_requests + '->' + t3.total_requests + ' status="' + s3.status + '"');
   // H4 second
   const N4 = 'H4 second answer';
+  // WO-51: no position now -> the line says so, the send goes on. The browser's answer is made a DENIAL here (ctx.clearPermissions() does not reach an open page's emulated position: measured, H4 still got a fix)
+  await P.page.evaluate(() => { navigator.geolocation.getCurrentPosition = function (ok, err) { setTimeout(function () { err({ code: 1, message: 'denied (witness)' }); }, 10); }; });
   const s4 = await send(N4), t4 = await rd(UU);
-  check('H4 a second Reply -> a second Update, the first untouched, still ONE Request', t4.requests === 1 && t4.updates.length === t3.updates.length + 1 && t4.updates[t4.updates.length - 1].result === CLASHLINE + '\n' + N4 && t4.updates[t3.updates.length - 1].result === CLASHLINE + '\n' + N3 && t4.updates[t3.updates.length - 1].uu === t3.updates[t3.updates.length - 1].uu &&
+  check('H4 a second Reply -> a second Update, the first untouched, still ONE Request; (WO-51) the position denied -> its last line is `GPS: unavailable`, gps=unavailable acc_m=none', t4.requests === 1 && t4.updates.length === t3.updates.length + 1 && t4.updates[t4.updates.length - 1].result === CLASHLINE + '\n' + N4 + '\n' + GPSNO && t4.updates[t3.updates.length - 1].result === CLASHLINE + '\n' + N3 + '\n' + GPSFIX && / gps=unavailable acc_m=none /.test(s4.line || '') && t4.updates[t3.updates.length - 1].uu === t3.updates[t3.updates.length - 1].uu &&
     t4.updates[t4.updates.length - 1].uu !== t3.updates[t3.updates.length - 1].uu && t4.total_requests === t3.total_requests, (s4.line || 'no line') + ' | updates ' + t3.updates.length + '->' + t4.updates.length);
   // H5 a photo-typed file of known bytes (a headless browser has no camera: the file enters through the same function Photo / Voice call after a capture)
   const bytes = nodeCrypto.randomBytes(1500), NAME = 'reply_photo_witness.jpg', B64 = bytes.toString('base64'), H64 = sha(bytes);
@@ -242,7 +271,7 @@ async function nodeCases(CR, tag) {
   const noBytes = att.row && att.bin.indexOf(B64.slice(0, 40)) < 0 && att.bin.length < 700;
   const idxEntry = att.idx && Array.isArray(att.idx.entries) ? att.idx.entries.filter(e => e.name === NAME)[0] : null;
   check('H5a a photo-typed file of known bytes: the Update text carries `' + lineWant + '` (length and hash computed here, from the bytes), one Update more, still ONE Request, §CLASH_REPLY photo=1500 team=no-team',
-    new RegExp('^' + CLASHLINE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\nH5 with a photo\\n' + lineWant.replace(/[()]/g, '\\$&')).test(lastU && lastU.result || '') && (listed || '').indexOf(lineWant) >= 0 && t5.requests === 1 && t5.updates.length === t4.updates.length + 1 && /photo=1500 voice=none update=1 team=no-team$/.test(s5.line || ''), (s5.line || 'no line') + ' text=' + JSON.stringify(lastU && lastU.result));
+    (lastU && lastU.result) === CLASHLINE + '\nH5 with a photo\n' + lineWant + '\n' + GPSNO && (listed || '').indexOf(lineWant) >= 0 && t5.requests === 1 && t5.updates.length === t4.updates.length + 1 && /photo=1500 voice=none update=1 team=no-team gps=unavailable /.test(s5.line || ''), (s5.line || 'no line') + ' text=' + JSON.stringify(lastU && lastU.result));
   check('H5b the bytes are NOT in the ledger: the Request\'s attachment row is title fs with an index only (' + (att.row ? att.row.binlen : '?') + ' chars; the file\'s base64 is absent), the index names the file with the right size and hash, and the bytes read back from the file store hash the same',
     !!att.row && att.row.title === 'fs' && !!noBytes && !!idxEntry && idxEntry.size === 1500 && idxEntry.sha256 === H64 && att.back && att.back.len === 1500 && att.back.sha === H64 && /store=ok files=1/.test(P.cons.find(t => /^§CLASH_REPLY_FILES /.test(t)) || ''), JSON.stringify({ row: att.row, idx: att.idx, back: att.back }).slice(0, 400));
   // H6 no thread on this device
@@ -299,7 +328,7 @@ async function nodeCases(CR, tag) {
   await browser.close(); server.close();
 
   const popOk = h1 && t3.updates.length >= 1 && offPop;
-  const verdict = fails ? 'FAIL' : (!reds.every(Boolean) || reds.length !== 6 || !popOk ? 'INCONCLUSIVE' : 'PASS');
-  S('§W-CLASH-REPLY checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/6 ' + (reds.every(Boolean) ? 'detected' : 'NOT ALL DETECTED') + ' population=' + (popOk ? 'ok' : 'VACUOUS') + ' verdict=' + verdict + '(part=all)');
+  const verdict = fails ? 'FAIL' : (!reds.every(Boolean) || reds.length !== 7 || !popOk ? 'INCONCLUSIVE' : 'PASS');
+  S('§W-CLASH-REPLY checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/7 ' + (reds.every(Boolean) ? 'detected' : 'NOT ALL DETECTED') + ' population=' + (popOk ? 'ok' : 'VACUOUS') + ' verdict=' + verdict + '(part=all)');
   done(); process.exit(verdict === 'PASS' ? 0 : 1);
 })().catch(e => { S('§W-CLASH-REPLY FATAL ' + (e && e.stack || e)); done(); process.exit(1); });

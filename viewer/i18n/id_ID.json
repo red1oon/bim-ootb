@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_id_ID.xml"
   ],
-  "rows": 1146,
-  "translated": 1043,
+  "rows": 1148,
+  "translated": 1045,
   "untranslated": 103
  },
  "labels": {
@@ -1158,10 +1158,12 @@
   "ui_reply_saved": "Disimpan pada Permintaan di perangkat ini.",
   "ui_reply_files_sent": "File foto dan suara telah dikirim ke tim.",
   "ui_reply_files_queued": "File foto dan suara akan dikirim ke tim saat ponsel ini dapat menjangkaunya.",
-  "ui_reply_err": "Tidak disimpan: {why}"
+  "ui_reply_err": "Tidak disimpan: {why}",
+  "ui_gothere_desc_close": "Sembunyikan jalan",
+  "ui_reply_gps_wait": "Mendapatkan lokasi Anda…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [

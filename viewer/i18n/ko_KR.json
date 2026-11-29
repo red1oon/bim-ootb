@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ko_KR.xml"
   ],
-  "rows": 1146,
-  "translated": 1043,
+  "rows": 1148,
+  "translated": 1045,
   "untranslated": 103
  },
  "labels": {
@@ -1158,10 +1158,12 @@
   "ui_reply_saved": "이 기기의 요청에 저장했습니다.",
   "ui_reply_files_sent": "사진과 음성 파일을 팀에 보냈습니다.",
   "ui_reply_files_queued": "사진과 음성 파일은 이 휴대폰이 팀에 연결될 수 있을 때 팀으로 전송됩니다.",
-  "ui_reply_err": "저장되지 않음: {why}"
+  "ui_reply_err": "저장되지 않음: {why}",
+  "ui_gothere_desc_close": "길 숨기기",
+  "ui_reply_gps_wait": "위치를 가져오는 중…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [

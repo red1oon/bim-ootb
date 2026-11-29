@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_th_TH.xml"
   ],
-  "rows": 1146,
-  "translated": 1043,
+  "rows": 1148,
+  "translated": 1045,
   "untranslated": 103
  },
  "labels": {
@@ -1158,10 +1158,12 @@
   "ui_reply_saved": "บันทึกลงในคำขอบนอุปกรณ์เครื่องนี้แล้ว",
   "ui_reply_files_sent": "ส่งไฟล์รูปถ่ายและเสียงให้ทีมแล้ว",
   "ui_reply_files_queued": "ไฟล์รูปถ่ายและเสียงจะส่งให้ทีมเมื่อโทรศัพท์เครื่องนี้ติดต่อทีมได้",
-  "ui_reply_err": "ไม่ได้บันทึก: {why}"
+  "ui_reply_err": "ไม่ได้บันทึก: {why}",
+  "ui_gothere_desc_close": "ซ่อนเส้นทาง",
+  "ui_reply_gps_wait": "กำลังหาตำแหน่งของคุณ…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [
