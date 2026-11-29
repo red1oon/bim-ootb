@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_zh_CN.xml"
   ],
-  "rows": 1160,
-  "translated": 1057,
+  "rows": 1146,
+  "translated": 1043,
   "untranslated": 103
  },
  "labels": {
@@ -1155,27 +1155,13 @@
   "ui_reply_stop": "停止",
   "ui_reply_send": "发送",
   "ui_reply_nothing": "请先写一条备注，或添加照片或语音。",
-  "ui_reply_notfound": "此请求尚未到达本设备。请打开 ERP 并同步，然后再回复。",
   "ui_reply_saved": "已保存到本设备上的请求中。",
   "ui_reply_files_sent": "照片和语音文件已发送给团队。",
   "ui_reply_files_queued": "本手机可以连接团队时，照片和语音文件会发送给团队。",
-  "ui_reply_err": "未保存：{why}",
-  "ui_clashreq_btn": "发给某人",
-  "ui_clashreq_title": "把此冲突分享给某人",
-  "ui_clashreq_prompt": "对方的电子邮件或 WhatsApp 号码",
-  "ui_clashreq_go": "分享并打开对话串",
-  "ui_clashreq_other": "用其他方式分享",
-  "ui_clashreq_bad": "请输入电子邮件地址，或带国家区号的电话号码（+ 加数字）。",
-  "ui_clashreq_nologin": "请先在此设备上登录 ERP 以打开请求对话串。链接将不带对话串发出。",
-  "ui_clashreq_new": "已为 {to} 打开请求对话串。",
-  "ui_clashreq_added": "已添加到 {to} 的请求对话串。",
-  "ui_clashreq_send_mail": "通过电子邮件发送",
-  "ui_clashreq_send_wa": "通过 WhatsApp 发送",
-  "ui_clashreq_wait": "正在写入请求…",
-  "ui_clashreq_failed": "无法写入请求：{why}。链接将不带请求发出。"
+  "ui_reply_err": "未保存：{why}"
  },
  "tables": {
-  "AD_Message": 1007,
+  "AD_Message": 993,
   "BIM_Element": 153
  },
  "terms": [

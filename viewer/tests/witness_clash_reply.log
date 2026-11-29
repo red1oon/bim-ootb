@@ -4,63 +4,62 @@
 §W-CLASH-REPLY N1 a Request found here -> exactly ONE Update, no new Request, text = the note PASS — ops=CRUD_UPDATE:r_request,CRUD_CREATE:r_requestaction,CRUD_CREATE:r_requestupdate updates=1 requests_created=0
 §W-CLASH-REPLY N2 a second Reply -> a second Update (2 over two replies, 0 Requests created) PASS — updates over two replies=2 requests_created=0
 §W-CLASH-REPLY N3 no ERP login -> nothing built, the op maker never called PASS — ok=false why=no-login ops=0 op_maker_calls=0
-§W-CLASH-REPLY N4 files: length + SHA-256 are the bytes' own, lines photo|voice|file, text = note + lines, files-only works PASS — len+hash=true lines=["photo: a.jpg (1 B, sha256 684888c0ebb1)","photo: reply_photo_x.jpg (1500 B, sha256 1fcad1fb6a4d)","voice: reply_voice_y.webm (70000 B, sha256 f8d9ddaa6a71)","file: plan.pdf (33 B, sha256 b27eb663f5ae)"] files-only text="photo: a.jpg (1 B, sha256 684888c0ebb1)\nphoto: reply_photo_x.jpg (1500 B, sha256 1fcad1fb6a4d)"
-§W-CLASH-REPLY N5 the Request is not here -> the plain line, nothing built PASS — ok=false why=thread-absent msg="This Request has not reached this device yet. Open the ERP and sync, then reply." ops=0 op_maker_calls=0
-§W-CLASH-REPLY N6 empty / no Request in the link -> refused, named PASS — empty / no-request / no-request
+§W-CLASH-REPLY N4 files: length + SHA-256 are the bytes' own, lines photo|voice|file, text = note + lines, files-only works PASS — len+hash=true lines=["photo: a.jpg (1 B, sha256 1f18d650d205)","photo: reply_photo_x.jpg (1500 B, sha256 554fdd136252)","voice: reply_voice_y.webm (70000 B, sha256 0396fb74cd44)","file: plan.pdf (33 B, sha256 5a1f59883454)"] files-only text="photo: a.jpg (1 B, sha256 1f18d650d205)\nphoto: reply_photo_x.jpg (1500 B, sha256 554fdd136252)"
+§W-CLASH-REPLY N5 no thread on this device -> refused (no-request), nothing built PASS — ok=false why=no-request ops=0 op_maker_calls=0
+§W-CLASH-REPLY N6 an empty reply -> refused, named PASS — empty
 §W-CLASH-REPLY N7 the op maker's refusal is carried PASS — ops: no such request in base+tip
-§W-CLASH-REPLY N10 (WO-46) the Update text starts with `clash: <pair> · <storey>` on a clash view, none otherwise, a clash alone is still empty PASS — with clash="clash: Plumbing vs Structural · Level 2\nPipe moved 2 m, ready to check" | files-only="clash: Plumbing vs Structural · Level 2\nphoto: a.jpg (1 B, sha256 684888c0ebb1)" | clash alone -> empty | no storey="clash: Plumbing vs Structural\nPipe moved 2 m, ready to check" | no clash="Pipe moved 2 m, ready to check"
-§W-CLASH-REPLY N8 the words: 13 keys in the English table and in every locale pack (18 packs) PASS — missing=[]
+§W-CLASH-REPLY N10 (WO-46) the Update text starts with `clash: <pair> · <storey>` on a clash view, none otherwise, a clash alone is still empty PASS — with clash="clash: Plumbing vs Structural · Level 2\nPipe moved 2 m, ready to check" | files-only="clash: Plumbing vs Structural · Level 2\nphoto: a.jpg (1 B, sha256 1f18d650d205)" | clash alone -> empty | no storey="clash: Plumbing vs Structural\nPipe moved 2 m, ready to check" | no clash="Pipe moved 2 m, ready to check"
+§W-CLASH-REPLY N8 the words: 12 keys in the English table and in every locale pack (18 packs) PASS — missing=[]
 §W-CLASH-REPLY N9 wiring: clash_reply.js and ad_attachment.js are lazy (not a boot tag, not phone:false), one APP.lazy('reply') row, no tag in the page PASS — {"cr":"lazy","at":"lazy"}
 
 ── RED CONTROLS (node) ──
 §W-CLASH-REPLY RED R1 the login check removed -> N3 FAILS as required — ok=true why=undefined ops=3 op_maker_calls=1
-§W-CLASH-REPLY RED R2 the thread-absent refusal removed -> N5 FAILS as required — threw: Cannot read properties of null (reading 'id')
-§W-CLASH-REPLY RED R3 the hash cut short -> N4 FAILS as required — len+hash=true lines=["photo: a.jpg (1 B, sha256 f67ab10ad4e)","photo: reply_photo_x.jpg (1500 B, sha256 03055c20a8b)","v
-§W-CLASH-REPLY RED R5 the clash line left out of the Update text -> N10 FAILS as required — with clash="Pipe moved 2 m, ready to check" | files-only="photo: a.jpg (1 B, sha256 3cbdaf66b3dd)" | clash alone -> empt
+§W-CLASH-REPLY RED R2 the no-thread refusal removed -> N5 FAILS as required — threw: Cannot read properties of null (reading 'id')
+§W-CLASH-REPLY RED R3 the hash cut short -> N4 FAILS as required — len+hash=true lines=["photo: a.jpg (1 B, sha256 44bd7ae60f4)","photo: reply_photo_x.jpg (1500 B, sha256 f7028392c1a)","v
+§W-CLASH-REPLY RED R5 the clash line left out of the Update text -> N10 FAILS as required — with clash="Pipe moved 2 m, ready to check" | files-only="photo: a.jpg (1 B, sha256 4fb733bedb74)" | clash alone -> empt
 §W-CLASH-REPLY EXPECT the Update text starts with "clash: ARC vs ARC · Level 2" (read from viewer/buildings/Duplex_extracted.db)
 
-── PART 2: the landing #clash=1aj$VJZFn2TxepZUBcKp$i~2O2Fr$t4X7…&req=349f6361 ──
-§W-CLASH-REPLY H1a the link's req is kept (§HASH_PARSE req=349f6361) and Reply is shown beside Go there, inside the viewport, nothing on top, >= 44 px PASS — {"shown":true,"l":138,"t":56,"w":100.015625,"h":44,"vw":412,"vh":823,"onTop":true,"text":"💬 Reply","gl":8,"gr":130.234375,"gt":56,"req":"349f6361-2476-41a6-aa28-33bda391048a"} §HASH_PARSE keys=clash,st,tol,req clash=1aj$VJZFn2TxepZUBcKp$i~2O2Fr$t4X7Zf8NOew3FKau req=349f6361 db=true
-§W-CLASH-REPLY H1b before Reply is pressed none of clash_reply.js / ad_attachment.js / the ledger is requested (requests=181) PASS — []
-§W-CLASH-REPLY H1c pressing Reply opens ONE sheet (top layer on a phone) with note, Photo, Send, Voice; the reply row loads 2 files, the ledger is still not requested PASS — {"shown":true,"pop":true,"bottom":823,"H":823,"note":true,"photo":true,"send":true,"voice":true,"hasMR":true} §LAZY name=reply files=2 fetched=2 ms=9 ok=true
-§W-CLASH-REPLY H2 no ERP login on this browser: Send is refused with the ledger's own sign-in line, nothing written PASS — §CLASH_REPLY_REFUSED why=Sign in to the ERP on this device first: no ERP login is recorded here, so nothing was written. | updates 1->1 requests 1->1
-§W-CLASH-REPLY FIXTURE the office's Request made on a real ERP page: {"committed":true,"actor":101,"row":{"id":-2}}
-§W-CLASH-REPLY H3 a note -> ONE Update on that Request (text = the note), still ONE Request with that UU, the request total unchanged, §CLASH_REPLY logged PASS — §CLASH_REPLY request=349f6361 thread=found note_chars=39 photo=none voice=none update=1 team=no-files | updates 0->1 requests 2->2 status="Saved to the Request on this device."
-§W-CLASH-REPLY H4 a second Reply -> a second Update, the first untouched, still ONE Request PASS — §CLASH_REPLY request=349f6361 thread=found note_chars=16 photo=none voice=none update=1 team=no-files | updates 1->2
-§W-CLASH-REPLY H5a a photo-typed file of known bytes: the Update text carries `photo: reply_photo_witness.jpg (1500 B, sha256 ac099cb00de9)` (length and hash computed here, from the bytes), one Update more, still ONE Request, §CLASH_REPLY photo=1500 team=no-team PASS — §CLASH_REPLY request=349f6361 thread=found note_chars=15 photo=1500 voice=none update=1 team=no-team text="clash: ARC vs ARC · Level 2\nH5 with a photo\nphoto: reply_photo_witness.jpg (1500 B, sha256 ac099cb00de9)"
-§W-CLASH-REPLY H5b the bytes are NOT in the ledger: the Request's attachment row is title fs with an index only (224 chars; the file's base64 is absent), the index names the file with the right size and hash, and the bytes read back from the file store hash the same PASS — {"row":{"title":"fs","binlen":224},"idx":{"v":1,"store":"opfs:bim_files","entries":[{"name":"reply_photo_witness.jpg","size":1500,"sha256":"ac099cb00de965f8eb8240c7e7f7803f3000f11fd4e136046b1842276202c8ab"}]},"back":{"len":1500,"sha":"ac099cb00de965f8eb8240c7e7f7803f3000f11fd4e136046b1842276202c8ab"}}
-§W-CLASH-REPLY H6 the Request is not on this device -> refused with the plain line, nothing written (no Request, no Update) PASS — §CLASH_REPLY_REFUSED why=thread-absent request=db242597 | status="This Request has not reached this device yet. Open the ERP and sync, then reply." total updates 4->4
-§W-CLASH-REPLY H8 (WO-46) the viewer's ledger stamps exactly the rows IT committed (7: the Replies, the attachment) as undelivered and NONE of the 2 rows the ERP page committed (its login, the office's Request), and no stamp names a row that is not the viewer's PASS — {"fixIdx":1,"erpRows":2,"viewerRows":7,"erpStamped":0,"viewerUnstamped":0,"extraStamps":0,"tables":["r_request","r_requestupdate","ad_attachment"]}
+── PART 2: the landing #clash=1aj$VJZFn2TxepZUBcKp$i~2O2Fr$t4X7Zf8NOew3FK… ──
+§W-CLASH-REPLY H2 no ERP login on this browser: the landing makes no thread (why=no-login), no Reply shown; a direct Send is refused with the ledger's own sign-in line, nothing written PASS — {"oln":"§CLASH_OPEN_REQUEST flag=1 user=none request=none update=0 why=no-login","sN":{"r":{"ok":false,"why":"guard","msg":"Sign in to the ERP on this device first: no ERP login is recorded here, so nothing was written."},"status":null,"btn":false},"lineN":"§CLASH_REPLY_REFUSED why=Sign in to the ERP on this device first: no ERP login is recorded here, so nothing was written.","n0":1,"n1":1}
+§W-CLASH-REPLY H1a the landing made the opener's thread (§CLASH_OPEN_REQUEST request=new update=1, A._clashThread set) and Reply is shown beside Go there, inside the viewport, nothing on top, >= 44 px PASS — {"shown":true,"l":138,"t":56,"w":100.015625,"h":44,"vw":412,"vh":823,"onTop":true,"text":"💬 Reply","gl":8,"gr":130.234375,"gt":56} §CLASH_OPEN_REQUEST flag=1 user=101 request=new update=1 why=new
+§W-CLASH-REPLY H1b the landing loaded the `reply` row ONCE (clash_reply.js, clash_open_request.js, ad_attachment.js: 3 requests) PASS — ["§LAZY name=reply files=3 fetched=3 ms=236 ok=true"]
+§W-CLASH-REPLY H1c pressing Reply opens ONE sheet (top layer on a phone) with note, Photo, Send, Voice; nothing more is fetched PASS — {"shown":true,"pop":true,"bottom":823,"H":823,"note":true,"photo":true,"send":true,"voice":true,"hasMR":true} fetched 3->3
+§W-CLASH-REPLY H3 a note -> ONE Update on that thread (text = the clash line + the note), still ONE Request with that UU, the request total unchanged, §CLASH_REPLY logged PASS — §CLASH_REPLY request=35a54bf0 thread=found note_chars=39 photo=none voice=none update=1 team=no-files | updates 1->2 requests 2->2 status="Saved to the Request on this device."
+§W-CLASH-REPLY H4 a second Reply -> a second Update, the first untouched, still ONE Request PASS — §CLASH_REPLY request=35a54bf0 thread=found note_chars=16 photo=none voice=none update=1 team=no-files | updates 2->3
+§W-CLASH-REPLY H5a a photo-typed file of known bytes: the Update text carries `photo: reply_photo_witness.jpg (1500 B, sha256 129d6bdd9c49)` (length and hash computed here, from the bytes), one Update more, still ONE Request, §CLASH_REPLY photo=1500 team=no-team PASS — §CLASH_REPLY request=35a54bf0 thread=found note_chars=15 photo=1500 voice=none update=1 team=no-team text="clash: ARC vs ARC · Level 2\nH5 with a photo\nphoto: reply_photo_witness.jpg (1500 B, sha256 129d6bdd9c49)"
+§W-CLASH-REPLY H5b the bytes are NOT in the ledger: the Request's attachment row is title fs with an index only (224 chars; the file's base64 is absent), the index names the file with the right size and hash, and the bytes read back from the file store hash the same PASS — {"row":{"title":"fs","binlen":224},"idx":{"v":1,"store":"opfs:bim_files","entries":[{"name":"reply_photo_witness.jpg","size":1500,"sha256":"129d6bdd9c49f5d844418e11be39f5510bc83645e15bf1c75fead26d72b75fd5"}]},"back":{"len":1500,"sha":"129d6bdd9c49f5d844418e11be39f5510bc83645e15bf1c75fead26d72b75fd5"}}
+§W-CLASH-REPLY H6 no thread on this device (A._clashThread cleared) -> refused (why=no-request), nothing written PASS — §CLASH_REPLY_REFUSED why=no-request request=none | status="Not saved: no-request" total updates 5->5
+§W-CLASH-REPLY H8 (WO-46) the viewer's ledger stamps exactly the rows IT committed (10: the opener's Request, the Updates, the attachment) as undelivered and NONE of the 1 rows the ERP page committed (its login), and no stamp names a row that is not the viewer's PASS — {"fixIdx":1,"erpRows":1,"viewerRows":10,"erpStamped":0,"viewerUnstamped":0,"extraStamps":0,"tables":["r_request","r_requestupdate","ad_attachment"]}
 §W-CLASH-REPLY H7 no page errors on the whole run PASS — []
 §W-CLASH-REPLY LOG §CLASH_REPLY_READY voice=true
-§W-CLASH-REPLY LOG §REQLEDGER_LOGIN none
-§W-CLASH-REPLY LOG §REQLEDGER_LOGIN none
-§W-CLASH-REPLY LOG §CLASH_REPLY_REFUSED why=Sign in to the ERP on this device first: no ERP login is recorded here, so nothing was written.
-§W-CLASH-REPLY LOG §REQLEDGER_LOGIN none
+§W-CLASH-REPLY LOG §CLASH_OPEN_REQUEST_READY
+§W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
+§W-CLASH-REPLY LOG §REQLEDGER_COMMIT ops=1 committed=true verifyOk=true gid=da3c9861-2c3c-4648-a7c5-775f04a32398
+§W-CLASH-REPLY LOG §REQLEDGER_COMMIT ops=2 committed=true verifyOk=true gid=6dc62c42-3890-40f1-89ba-7648a503c13f
+§W-CLASH-REPLY LOG §CLASH_OPEN_REQUEST flag=1 user=101 request=new update=1 why=new
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
-§W-CLASH-REPLY LOG §REQLEDGER_COMMIT ops=2 committed=true verifyOk=true gid=2684519c-4a5f-4a7f-b675-0c3db6d7d1d4
-§W-CLASH-REPLY LOG §CLASH_REPLY request=349f6361 thread=found note_chars=39 photo=none voice=none update=1 team=no-files
+§W-CLASH-REPLY LOG §REQLEDGER_COMMIT ops=2 committed=true verifyOk=true gid=ef7f79cf-2457-48c0-8ed3-bd06fb002639
+§W-CLASH-REPLY LOG §CLASH_REPLY request=35a54bf0 thread=found note_chars=39 photo=none voice=none update=1 team=no-files
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
-§W-CLASH-REPLY LOG §REQLEDGER_COMMIT ops=2 committed=true verifyOk=true gid=f983a5b7-2abd-410b-a4a2-6671cba6cb60
-§W-CLASH-REPLY LOG §CLASH_REPLY request=349f6361 thread=found note_chars=16 photo=none voice=none update=1 team=no-files
+§W-CLASH-REPLY LOG §REQLEDGER_COMMIT ops=2 committed=true verifyOk=true gid=24a88216-3f5c-4b79-86b5-1e29cab1f31f
+§W-CLASH-REPLY LOG §CLASH_REPLY request=35a54bf0 thread=found note_chars=16 photo=none voice=none update=1 team=no-files
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
-§W-CLASH-REPLY LOG §REQLEDGER_COMMIT ops=2 committed=true verifyOk=true gid=323c51c3-d987-44da-b8f8-d581b7c9461f
-§W-CLASH-REPLY LOG §REQLEDGER_COMMIT ops=1 committed=true verifyOk=true gid=5dcfacc2-e671-4b4b-872d-c574ecd31b2f
+§W-CLASH-REPLY LOG §REQLEDGER_COMMIT ops=2 committed=true verifyOk=true gid=b7796350-23cf-4e27-a59c-484ead06d2be
+§W-CLASH-REPLY LOG §REQLEDGER_COMMIT ops=1 committed=true verifyOk=true gid=413d36ae-aa30-4134-b218-792001ff29d5
 §W-CLASH-REPLY LOG §CLASH_REPLY_FILES store=ok files=1 bytes=1500
-§W-CLASH-REPLY LOG §CLASH_REPLY request=349f6361 thread=found note_chars=15 photo=1500 voice=none update=1 team=no-team
+§W-CLASH-REPLY LOG §CLASH_REPLY request=35a54bf0 thread=found note_chars=15 photo=1500 voice=none update=1 team=no-team
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
-§W-CLASH-REPLY LOG §CLASH_REPLY_REFUSED why=thread-absent request=db242597
+§W-CLASH-REPLY LOG §CLASH_REPLY_REFUSED why=no-request request=none
 §W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
-§W-CLASH-REPLY LOG §REQLEDGER_LOGIN user=101 client=11 org=11 role=102 session=-1
-§W-CLASH-REPLY O1 switch OFF (default): the link WITH req lands on its clash (Go there shown) exactly as one without: §CLASH_REQUEST_FLAG on=0 source=default, §HASH_PARSE req=none, A._clashReq unset, no Reply button, A.openClashReply undefined, and none of clash_reply.js / ad_attachment.js / the ledger / the reply lazy row is requested PASS — {"fo":"§CLASH_REQUEST_FLAG on=0 source=default","hpo":"§HASH_PARSE keys=clash,st,tol,req clash=1aj$VJZFn2TxepZUBcKp$i~2O2Fr$t4X7Zf8NOew3FKau req=none db=true","st":{"replyExists":false,"replyShown":false,"req":null,"goShown":true,"openReply":"undefined","on":false},"touched":[],"lazyReply":0}
-§W-CLASH-REPLY RED R6 (browser) the gate removed from main.js (switch OFF) -> the Reply APPEARS (detected) {"exists":true,"shown":true,"req":"349f6361-2476-41a6-aa28-33bda391048a","on":false}
-§W-CLASH-REPLY RED R4 (browser) req not read from the link -> the landing has no Reply (H1 fails) — FAILS as required {"exists":false,"shown":false,"req":null}
+§W-CLASH-REPLY O1 switch OFF (default), login on: the link (with an old req) lands on its clash (Go there shown): §CLASH_REQUEST_FLAG on=0 source=default, §CLASH_OPEN_REQUEST flag=0, no thread, no Reply button, A.openClashReply undefined, and none of the reply row / ledger files requested PASS — {"fo":"§CLASH_REQUEST_FLAG on=0 source=default","olo":"§CLASH_OPEN_REQUEST flag=0 user=none request=none update=0 why=switch-off","st":{"replyExists":false,"replyShown":false,"thread":null,"goShown":true,"openReply":"undefined","on":false},"touched":[],"lazyReply":0}
+§W-CLASH-REPLY RED R6 (browser) both switch checks removed (switch OFF) -> the Reply APPEARS (detected) {"exists":true,"shown":true,"thread":true,"on":false}
+§W-CLASH-REPLY RED R4 (browser) the landing does not keep the thread -> the landing has no Reply (H1 fails) — FAILS as required {"exists":false,"shown":false,"thread":false}
 §W-CLASH-REPLY checks=22 fail=0 reds=6/6 detected population=ok verdict=PASS(part=all)

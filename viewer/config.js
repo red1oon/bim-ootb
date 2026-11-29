@@ -22,7 +22,7 @@ console.log('§CAPS phone=' + window._caps.phone + ' touch=' + window._caps.touc
 
 function setupConfig(A) {
   A.caps = window._caps;
-  // WO-49: the ONE switch of the clash -> Request showcase ("To a person" in viewer/clash_request.js, the Reply of viewer/clash_reply.js, `req` read by viewer/main.js). Default OFF; there is NO UI for it yet -
+  // WO-49: the ONE switch of the clash -> Request showcase (WO-50: the open-trigger of a clash link landing, viewer/main.js -> viewer/clash_open_request.js; the Reply of viewer/clash_reply.js). Default OFF; there is NO UI for it yet -
   // the owner will design the proper qualifying flag later. On only when this device's storage holds bim_clash_request=1, or the page's QUERY (not the hash: a shared link cannot switch it on) has clashrequest=1.
   function _clashRequestSource() {
     try { if (localStorage.getItem('bim_clash_request') === '1') return 'storage'; } catch(e) {}

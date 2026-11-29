@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ar_SA.xml"
   ],
-  "rows": 1160,
-  "translated": 1057,
+  "rows": 1146,
+  "translated": 1043,
   "untranslated": 103
  },
  "labels": {
@@ -1155,27 +1155,13 @@
   "ui_reply_stop": "إيقاف",
   "ui_reply_send": "إرسال",
   "ui_reply_nothing": "اكتب ملاحظة أولاً، أو أضف صورة أو ملاحظة صوتية.",
-  "ui_reply_notfound": "لم يصل هذا الطلب إلى هذا الجهاز بعد. افتح نظام ERP وزامِن، ثم رُدّ.",
   "ui_reply_saved": "تم الحفظ في الطلب على هذا الجهاز.",
   "ui_reply_files_sent": "تم إرسال ملفات الصورة والصوت إلى الفريق.",
   "ui_reply_files_queued": "ستُرسل ملفات الصورة والصوت إلى الفريق عندما يتمكن هذا الهاتف من الوصول إليه.",
-  "ui_reply_err": "لم يتم الحفظ: {why}",
-  "ui_clashreq_btn": "إلى شخص",
-  "ui_clashreq_title": "شارك هذا التعارض مع شخص",
-  "ui_clashreq_prompt": "بريده الإلكتروني أو رقم واتساب",
-  "ui_clashreq_go": "شارك وافتح السلسلة",
-  "ui_clashreq_other": "شارك بطريقة أخرى",
-  "ui_clashreq_bad": "اكتب عنوان بريد إلكتروني، أو رقم هاتف مع رمز الدولة (+ ثم الأرقام).",
-  "ui_clashreq_nologin": "سجّل الدخول إلى ERP على هذا الجهاز لفتح سلسلة الطلب. سيُرسل الرابط بدونها.",
-  "ui_clashreq_new": "فُتحت سلسلة طلب لـ {to}.",
-  "ui_clashreq_added": "أُضيف إلى سلسلة طلب {to}.",
-  "ui_clashreq_send_mail": "أرسل بالبريد الإلكتروني",
-  "ui_clashreq_send_wa": "أرسل عبر واتساب",
-  "ui_clashreq_wait": "جارٍ كتابة الطلب…",
-  "ui_clashreq_failed": "تعذّرت كتابة الطلب: {why}. سيُرسل الرابط بدونه."
+  "ui_reply_err": "لم يتم الحفظ: {why}"
  },
  "tables": {
-  "AD_Message": 1007,
+  "AD_Message": 993,
   "BIM_Element": 153
  },
  "terms": [
