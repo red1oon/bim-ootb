@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ja_JP.xml"
   ],
-  "rows": 1134,
-  "translated": 1049,
+  "rows": 1147,
+  "translated": 1062,
   "untranslated": 85
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "近くに部屋も名前のある部材もありません",
   "ui_gothere_nostorey": "このモデルはここの階を命名していません",
   "ui_gothere_route": "道順を表示",
-  "ui_gothere_wait": "場所を探しています…"
+  "ui_gothere_wait": "場所を探しています…",
+  "ui_clashreq_btn": "個人へ",
+  "ui_clashreq_title": "この干渉を個人に共有",
+  "ui_clashreq_prompt": "相手のメールまたは WhatsApp 番号",
+  "ui_clashreq_go": "共有してスレッドを開く",
+  "ui_clashreq_other": "別の方法で共有",
+  "ui_clashreq_bad": "メールアドレス、または国番号付きの電話番号（+ に続けて数字）を入力してください。",
+  "ui_clashreq_nologin": "この端末で ERP にサインインすると、リクエストのスレッドを開けます。リンクはスレッドなしで送られます。",
+  "ui_clashreq_new": "{to} のリクエストスレッドを開きました。",
+  "ui_clashreq_added": "{to} のリクエストスレッドに追加しました。",
+  "ui_clashreq_send_mail": "メールで送る",
+  "ui_clashreq_send_wa": "WhatsApp で送る",
+  "ui_clashreq_wait": "リクエストを書き込み中…",
+  "ui_clashreq_failed": "リクエストを書き込めませんでした：{why}。リンクはリクエストなしで送られます。"
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

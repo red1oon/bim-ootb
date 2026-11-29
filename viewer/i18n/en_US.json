@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_en_US.xml"
   ],
-  "rows": 1134,
+  "rows": 1147,
   "translated": 13,
-  "untranslated": 1121
+  "untranslated": 1134
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "no room or named element nearby",
   "ui_gothere_nostorey": "this model names no level here",
   "ui_gothere_route": "Show the way",
-  "ui_gothere_wait": "Finding the place…"
+  "ui_gothere_wait": "Finding the place…",
+  "ui_clashreq_btn": "To a person",
+  "ui_clashreq_title": "Share this clash to a person",
+  "ui_clashreq_prompt": "Their email or WhatsApp number",
+  "ui_clashreq_go": "Share and open the thread",
+  "ui_clashreq_other": "Share another way",
+  "ui_clashreq_bad": "Type an email address, or a phone number with its country code (+ then the digits).",
+  "ui_clashreq_nologin": "Sign in to the ERP on this device to open the Request thread. The link goes out without one.",
+  "ui_clashreq_new": "Request thread opened for {to}.",
+  "ui_clashreq_added": "Added to the Request thread of {to}.",
+  "ui_clashreq_send_mail": "Send by email",
+  "ui_clashreq_send_wa": "Send by WhatsApp",
+  "ui_clashreq_wait": "Writing the Request…",
+  "ui_clashreq_failed": "The Request could not be written: {why}. The link goes out without it."
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

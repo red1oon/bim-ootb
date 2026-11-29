@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_id_ID.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "tidak ada ruangan atau elemen bernama di dekatnya",
   "ui_gothere_nostorey": "model ini tidak menamai lantai di sini",
   "ui_gothere_route": "Tunjukkan jalan",
-  "ui_gothere_wait": "Mencari tempat…"
+  "ui_gothere_wait": "Mencari tempat…",
+  "ui_clashreq_btn": "Ke seseorang",
+  "ui_clashreq_title": "Bagikan bentrokan ini ke seseorang",
+  "ui_clashreq_prompt": "Email atau nomor WhatsApp mereka",
+  "ui_clashreq_go": "Bagikan dan buka utas",
+  "ui_clashreq_other": "Bagikan dengan cara lain",
+  "ui_clashreq_bad": "Ketik alamat email, atau nomor telepon dengan kode negara (+ lalu angkanya).",
+  "ui_clashreq_nologin": "Masuk ke ERP di perangkat ini untuk membuka utas Permintaan. Tautan dikirim tanpa utas.",
+  "ui_clashreq_new": "Utas Permintaan dibuka untuk {to}.",
+  "ui_clashreq_added": "Ditambahkan ke utas Permintaan {to}.",
+  "ui_clashreq_send_mail": "Kirim lewat email",
+  "ui_clashreq_send_wa": "Kirim lewat WhatsApp",
+  "ui_clashreq_wait": "Menulis Permintaan…",
+  "ui_clashreq_failed": "Permintaan tidak dapat ditulis: {why}. Tautan dikirim tanpa permintaan."
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

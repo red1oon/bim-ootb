@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_bl_BD.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "kachhe kono ghor ba namoala upadan nei",
   "ui_gothere_nostorey": "ei model ekhankar kono talar nam dey ni",
   "ui_gothere_route": "Poth dekhan",
-  "ui_gothere_wait": "Jayga khoja hochhe…"
+  "ui_gothere_wait": "Jayga khoja hochhe…",
+  "ui_clashreq_btn": "Ekjonke",
+  "ui_clashreq_title": "Ei songgorsho ekjoner songe share korun",
+  "ui_clashreq_prompt": "Tar email ba WhatsApp nombor",
+  "ui_clashreq_go": "Share kore thread khulun",
+  "ui_clashreq_other": "Onnobhabe share korun",
+  "ui_clashreq_bad": "Ekti email thikana, othoba desher code shoho phone nombor likhun (+ tarpor ongko).",
+  "ui_clashreq_nologin": "Onurodher thread khulte ei device-e ERP-te sign in korun. Link thread chhara jabe.",
+  "ui_clashreq_new": "{to}-er jonno onurodher thread khola hoyeche.",
+  "ui_clashreq_added": "{to}-er onurodher thread-e jog kora hoyeche.",
+  "ui_clashreq_send_mail": "Email-e pathan",
+  "ui_clashreq_send_wa": "WhatsApp-e pathan",
+  "ui_clashreq_wait": "Onurodh lekha hochhe…",
+  "ui_clashreq_failed": "Onurodh lekha jayni: {why}. Link onurodh chhara jabe."
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_fr_FR.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "aucune pièce ni élément nommé à proximité",
   "ui_gothere_nostorey": "ce modèle ne nomme aucun niveau ici",
   "ui_gothere_route": "Montrer le chemin",
-  "ui_gothere_wait": "Recherche de l'endroit…"
+  "ui_gothere_wait": "Recherche de l'endroit…",
+  "ui_clashreq_btn": "À une personne",
+  "ui_clashreq_title": "Partager ce conflit avec une personne",
+  "ui_clashreq_prompt": "Son e-mail ou son numéro WhatsApp",
+  "ui_clashreq_go": "Partager et ouvrir le fil",
+  "ui_clashreq_other": "Partager autrement",
+  "ui_clashreq_bad": "Saisissez une adresse e-mail, ou un numéro de téléphone avec son indicatif de pays (+ puis les chiffres).",
+  "ui_clashreq_nologin": "Connectez-vous à l'ERP sur cet appareil pour ouvrir le fil de Demande. Le lien part sans fil.",
+  "ui_clashreq_new": "Fil de Demande ouvert pour {to}.",
+  "ui_clashreq_added": "Ajouté au fil de Demande de {to}.",
+  "ui_clashreq_send_mail": "Envoyer par e-mail",
+  "ui_clashreq_send_wa": "Envoyer par WhatsApp",
+  "ui_clashreq_wait": "Écriture de la Demande…",
+  "ui_clashreq_failed": "La Demande n'a pas pu être écrite : {why}. Le lien part sans elle."
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

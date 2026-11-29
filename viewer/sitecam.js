@@ -451,6 +451,7 @@ function setupSitecam(A) {
     A._camPhotoBlob = null;
     A._markupListenersSet = false;
     A._pendingClashSnag = null; // S246: Clear clash snag state on close
+    var tp = document.getElementById('clash-toperson-btn'); if (tp) tp.style.display = 'none';   // WO-40: the "To a person" button belongs to a clash snag preview only
   };
 
   A.shareSitePhoto = async function() {

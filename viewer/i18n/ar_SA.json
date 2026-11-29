@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ar_SA.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "لا توجد غرفة أو عنصر مسمى قريب",
   "ui_gothere_nostorey": "هذا النموذج لا يسمي أي مستوى هنا",
   "ui_gothere_route": "أظهر الطريق",
-  "ui_gothere_wait": "جارٍ البحث عن المكان…"
+  "ui_gothere_wait": "جارٍ البحث عن المكان…",
+  "ui_clashreq_btn": "إلى شخص",
+  "ui_clashreq_title": "شارك هذا التعارض مع شخص",
+  "ui_clashreq_prompt": "بريده الإلكتروني أو رقم واتساب",
+  "ui_clashreq_go": "شارك وافتح السلسلة",
+  "ui_clashreq_other": "شارك بطريقة أخرى",
+  "ui_clashreq_bad": "اكتب عنوان بريد إلكتروني، أو رقم هاتف مع رمز الدولة (+ ثم الأرقام).",
+  "ui_clashreq_nologin": "سجّل الدخول إلى ERP على هذا الجهاز لفتح سلسلة الطلب. سيُرسل الرابط بدونها.",
+  "ui_clashreq_new": "فُتحت سلسلة طلب لـ {to}.",
+  "ui_clashreq_added": "أُضيف إلى سلسلة طلب {to}.",
+  "ui_clashreq_send_mail": "أرسل بالبريد الإلكتروني",
+  "ui_clashreq_send_wa": "أرسل عبر واتساب",
+  "ui_clashreq_wait": "جارٍ كتابة الطلب…",
+  "ui_clashreq_failed": "تعذّرت كتابة الطلب: {why}. سيُرسل الرابط بدونه."
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

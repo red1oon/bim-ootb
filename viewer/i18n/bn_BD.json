@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_bn_BD.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "কাছে কোনো ঘর বা নামওয়ালা উপাদান নেই",
   "ui_gothere_nostorey": "এই মডেল এখানকার কোনো তলার নাম দেয় নি",
   "ui_gothere_route": "পথ দেখান",
-  "ui_gothere_wait": "জায়গা খোঁজা হচ্ছে…"
+  "ui_gothere_wait": "জায়গা খোঁজা হচ্ছে…",
+  "ui_clashreq_btn": "একজনকে",
+  "ui_clashreq_title": "এই সংঘর্ষ একজনের সঙ্গে শেয়ার করুন",
+  "ui_clashreq_prompt": "তার ইমেইল বা হোয়াটসঅ্যাপ নম্বর",
+  "ui_clashreq_go": "শেয়ার করে থ্রেড খুলুন",
+  "ui_clashreq_other": "অন্যভাবে শেয়ার করুন",
+  "ui_clashreq_bad": "একটি ইমেইল ঠিকানা, অথবা দেশের কোডসহ ফোন নম্বর লিখুন (+ এবং তারপর অঙ্ক)।",
+  "ui_clashreq_nologin": "অনুরোধের থ্রেড খুলতে এই ডিভাইসে ERP-তে সাইন ইন করুন। লিংক থ্রেড ছাড়াই যাবে।",
+  "ui_clashreq_new": "{to}-এর জন্য অনুরোধের থ্রেড খোলা হয়েছে।",
+  "ui_clashreq_added": "{to}-এর অনুরোধের থ্রেডে যোগ করা হয়েছে।",
+  "ui_clashreq_send_mail": "ইমেইলে পাঠান",
+  "ui_clashreq_send_wa": "হোয়াটসঅ্যাপে পাঠান",
+  "ui_clashreq_wait": "অনুরোধ লেখা হচ্ছে…",
+  "ui_clashreq_failed": "অনুরোধ লেখা যায়নি: {why}। লিংক অনুরোধ ছাড়াই যাবে।"
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

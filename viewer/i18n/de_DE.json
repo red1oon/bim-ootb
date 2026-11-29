@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_de_DE.xml"
   ],
-  "rows": 1134,
-  "translated": 1049,
+  "rows": 1147,
+  "translated": 1062,
   "untranslated": 85
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "kein Raum oder benanntes Element in der Nähe",
   "ui_gothere_nostorey": "dieses Modell benennt hier kein Geschoss",
   "ui_gothere_route": "Weg zeigen",
-  "ui_gothere_wait": "Ort wird gesucht…"
+  "ui_gothere_wait": "Ort wird gesucht…",
+  "ui_clashreq_btn": "An eine Person",
+  "ui_clashreq_title": "Diese Kollision an eine Person senden",
+  "ui_clashreq_prompt": "E-Mail oder WhatsApp-Nummer der Person",
+  "ui_clashreq_go": "Senden und Vorgang öffnen",
+  "ui_clashreq_other": "Anders teilen",
+  "ui_clashreq_bad": "Geben Sie eine E-Mail-Adresse oder eine Telefonnummer mit Landesvorwahl ein (+ und dann die Ziffern).",
+  "ui_clashreq_nologin": "Melden Sie sich auf diesem Gerät im ERP an, um den Anfrage-Vorgang zu öffnen. Der Link geht ohne Vorgang hinaus.",
+  "ui_clashreq_new": "Anfrage-Vorgang für {to} geöffnet.",
+  "ui_clashreq_added": "Zum Anfrage-Vorgang von {to} hinzugefügt.",
+  "ui_clashreq_send_mail": "Per E-Mail senden",
+  "ui_clashreq_send_wa": "Per WhatsApp senden",
+  "ui_clashreq_wait": "Anfrage wird geschrieben…",
+  "ui_clashreq_failed": "Die Anfrage konnte nicht geschrieben werden: {why}. Der Link geht ohne sie hinaus."
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

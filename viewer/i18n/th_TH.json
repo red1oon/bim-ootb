@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_th_TH.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "ไม่มีห้องหรือองค์ประกอบที่มีชื่อใกล้เคียง",
   "ui_gothere_nostorey": "แบบจำลองนี้ไม่ระบุชั้นตรงนี้",
   "ui_gothere_route": "แสดงเส้นทาง",
-  "ui_gothere_wait": "กำลังหาตำแหน่ง…"
+  "ui_gothere_wait": "กำลังหาตำแหน่ง…",
+  "ui_clashreq_btn": "ถึงบุคคล",
+  "ui_clashreq_title": "แชร์การชนกันนี้ถึงบุคคล",
+  "ui_clashreq_prompt": "อีเมลหรือหมายเลข WhatsApp ของเขา",
+  "ui_clashreq_go": "แชร์และเปิดเธรด",
+  "ui_clashreq_other": "แชร์ด้วยวิธีอื่น",
+  "ui_clashreq_bad": "พิมพ์ที่อยู่อีเมล หรือหมายเลขโทรศัพท์พร้อมรหัสประเทศ (+ แล้วตามด้วยตัวเลข)",
+  "ui_clashreq_nologin": "ลงชื่อเข้าใช้ ERP บนอุปกรณ์นี้เพื่อเปิดเธรดคำขอ ลิงก์จะถูกส่งโดยไม่มีเธรด",
+  "ui_clashreq_new": "เปิดเธรดคำขอสำหรับ {to} แล้ว",
+  "ui_clashreq_added": "เพิ่มในเธรดคำขอของ {to} แล้ว",
+  "ui_clashreq_send_mail": "ส่งทางอีเมล",
+  "ui_clashreq_send_wa": "ส่งทาง WhatsApp",
+  "ui_clashreq_wait": "กำลังเขียนคำขอ…",
+  "ui_clashreq_failed": "เขียนคำขอไม่ได้: {why} ลิงก์จะถูกส่งโดยไม่มีคำขอ"
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [
