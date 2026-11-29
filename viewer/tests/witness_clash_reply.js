@@ -247,6 +247,16 @@ async function nodeCases(CR, tag) {
   await P.page.evaluate((u) => { APP._clashReq = u; }, OTHER);
   const s6 = await send('H6 note for a Request that is not here'), t6 = await rd(UU), t6o = await rd(OTHER);
   check('H6 the Request is not on this device -> refused with the plain line, nothing written (no Request, no Update)', /^§CLASH_REPLY_REFUSED why=thread-absent request=/.test(s6.line || '') && s6.status === 'This Request has not reached this device yet. Open the ERP and sync, then reply.' && t6o.requests === 0 && t6.total_requests === t6a.total_requests && t6.total_updates === t6a.total_updates, (s6.line || 'no line') + ' | status="' + s6.status + '" total updates ' + t6a.total_updates + '->' + t6.total_updates);
+  // H8 (WO-46) which rows the viewer's own ledger stamped `undelivered`, read from the IndexedDB the two pages share: the rows the VIEWER committed (the Replies and the attachment index) are stamped; every row the ERP PAGE committed (its login row, the office's Request) is NOT
+  const st8 = await P.page.evaluate(async () => { const idb = await new Promise(r => { const q = indexedDB.open('glassbowl_kernel_ops'); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); if (!idb) return null;
+    const rows = await window.KernelOps.readAllOpsRecords(idb, 'ops'), stamp = await new Promise(r => { const q = idb.transaction('log', 'readonly').objectStore('log').get('undelivered'); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); idb.close();
+    return { rows: rows.map(r => { let p = {}; try { p = JSON.parse(r.parameters); } catch (e) {} return { uu: r.op_uuid, type: r.op_type, table: String(p.table || '').toLowerCase(), undone: r.undone, uuf: p.fields && p.fields.r_request_uu || null }; }), stamp: stamp }; });
+  const fixIdx = st8 ? st8.rows.findIndex(r => r.type === 'CRUD_CREATE' && r.table === 'r_request' && r.uuf === UU) : -1;
+  const erpRows = fixIdx >= 0 ? st8.rows.slice(0, fixIdx + 1).filter(r => !r.undone && r.uu) : [], viewerRows = fixIdx >= 0 ? st8.rows.slice(fixIdx + 1).filter(r => !r.undone && r.uu) : [], stamped = st8 && st8.stamp && st8.stamp.rows ? st8.stamp.rows : {};
+  const erpStamped = erpRows.filter(r => stamped[r.uu]), viewerUnstamped = viewerRows.filter(r => !stamped[r.uu]), extra = Object.keys(stamped).filter(u => !viewerRows.some(r => r.uu === u));
+  check('H8 (WO-46) the viewer\'s ledger stamps exactly the rows IT committed (' + viewerRows.length + ': the Replies, the attachment) as undelivered and NONE of the ' + erpRows.length + ' rows the ERP page committed (its login, the office\'s Request), and no stamp names a row that is not the viewer\'s',
+    fixIdx >= 0 && erpRows.length >= 1 && viewerRows.length >= 4 && erpStamped.length === 0 && viewerUnstamped.length === 0 && extra.length === 0 && viewerRows.some(r => r.table === 'r_requestupdate'),
+    JSON.stringify({ fixIdx, erpRows: erpRows.length, viewerRows: viewerRows.length, erpStamped: erpStamped.length, viewerUnstamped: viewerUnstamped.length, extraStamps: extra.length, tables: Array.from(new Set(viewerRows.map(r => r.table))) }));
   check('H7 no page errors on the whole run', P.errs.length === 0, JSON.stringify(P.errs));
   const logs = P.cons.filter(t => /^§CLASH_REPLY|^§REQLEDGER_(LOGIN|COMMIT)/.test(t));
   logs.forEach(l => S('§W-CLASH-REPLY LOG ' + l));
