@@ -23,7 +23,8 @@
     {"role":"regionname","label":"Region","group":"newpartner","column":"RegionName","dict":"Region","length":60,"type":"text","hint":"only when the partner is new"},
     {"role":"contactname","label":"Contact","group":"newpartner","column":"ContactName","dict":"Contact Name","length":60,"type":"text","hint":"only when the partner is new"},
     {"role":"email","label":"Email","group":"newpartner","column":"EMail","dict":"EMail Address","length":60,"type":"text","hint":"only when the partner is new"},
-    {"role":"phone","label":"Phone","group":"newpartner","column":"Phone","dict":"Phone","length":40,"type":"text","hint":"only when the partner is new"}
+    {"role":"phone","label":"Phone","group":"newpartner","column":"Phone","dict":"Phone","length":40,"type":"text","hint":"only when the partner is new"},
+    {"role":"currency","label":"Currency","group":"more","column":"ISO_Code","dict":"ISO Currency Code","length":3,"type":"text","hint":"the three-letter currency code the invoice is in, for example MYR (leave it out and the ERP uses its price list's currency)"}
   ],
   lines: [
     {"role":"product","label":"Item","group":"main","column":"ProductValue","dict":"Product Key","length":40,"type":"text","hint":"the item code printed on each line"},

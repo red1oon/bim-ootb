@@ -23,7 +23,8 @@
   var REVIEW_ONLY = 'this page files a document for review; complete it in the ERP';
   // Optional header cells (SHEET_FRONT_DOOR.md 29.8): what legacy's Import Invoice reads to CREATE a business partner that does not exist yet (ImportInvoice.java:515-626): the partner's name, its address
   //   (country is mandatory for a new partner: "ERR=Invalid Country" otherwise, :366-380) and its contact. Each key is an I_Invoice column; a template that names none still files for known partners.
-  var HDR_OPT = { partnername: 'name', countrycode: 'countrycode', address1: 'address1', address2: 'address2', city: 'city', postal: 'postal', regionname: 'regionname', contactname: 'contactname', email: 'email', phone: 'phone' };
+  var HDR_OPT = { partnername: 'name', countrycode: 'countrycode', address1: 'address1', address2: 'address2', city: 'city', postal: 'postal', regionname: 'regionname', contactname: 'contactname', email: 'email', phone: 'phone',
+    currency: 'iso_code' };   // currency (SHEET_FRONT_DOOR.md §34.3): a printed ISO code; Import Invoice's own 'Set Currency' reads it (ImportInvoice.java:205-212, 'No Currency' :214-221); none marked = the price list's currency, as before
   var COLS = { product: 'productvalue', charge: 'chargename', description: 'description', qty: 'qtyordered', price: 'priceactual' };
   var HDR = { partner: 'bpartnervalue', date: 'dateinvoiced', docno: 'documentno' };   // the I_Invoice columns of the three always-read header cells (file() declares them; the date also fills dateacct)
 

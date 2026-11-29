@@ -59,6 +59,8 @@ The ERP is in the same download, so it runs from the same server. Its login card
 
 To try the drop, open <http://127.0.0.1:8000/erp/sheet_addin/file_it.html>, press **Get a sample invoice**, then drag the downloaded `.xlsx` onto the ERP screen. A draft invoice appears; nothing is completed or posted until you press Complete.
 
+A PDF works the same way. On the PDF page press **Try a sample invoice**, press **Mark for the ERP**, say which text is the partner, the date and the lines, press **Download PDF**, and drag the saved PDF onto the ERP screen. The ERP reads the page again, checks that the file was not changed behind the PDF page's back, and drafts the invoice with the PDF attached. To read a PDF the ERP uses the same files as the PDF page (the folders `pdf` and `modeller/lib/pdfjs`), so keep them beside `erp` in the folder you serve; they are in the full download. The short list above does not include the ERP.
+
 ## What works with no internet
 
 Once the files are on your computer, the PDF page, Sheet history and the ERP all run with the network switched off. One panel on the ERP home screen ("Donate") tries to show a page from idempiere.org; with no internet it stays empty, and nothing else depends on it.
