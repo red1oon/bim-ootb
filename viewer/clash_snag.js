@@ -116,7 +116,7 @@ function setupClashSnag(A) {
   // on this device. An HQ action (it writes the ERP's signed ledger), so it is not offered on a phone. The code loads on demand with the `missionproc` row (viewer/clash_request.js); nothing at boot.
   A._clashPersonButton = function(idx) {
     var ctl = document.getElementById('site-cam-preview-controls'), b = document.getElementById('clash-toperson-btn');
-    if (!ctl || (window._caps && window._caps.phone)) { if (b) b.style.display = 'none'; return; }
+    if (!ctl || (window._caps && window._caps.phone) || !(A.clashRequestOn && A.clashRequestOn())) { if (b) b.style.display = 'none'; return; }   // WO-49: not offered unless the switch (viewer/config.js A.clashRequestOn) is on
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.id = 'clash-toperson-btn'; b.style.cssText = 'background:#ff9100;color:#000';
       b.addEventListener('click', function() {

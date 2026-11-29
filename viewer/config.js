@@ -22,6 +22,15 @@ console.log('§CAPS phone=' + window._caps.phone + ' touch=' + window._caps.touc
 
 function setupConfig(A) {
   A.caps = window._caps;
+  // WO-49: the ONE switch of the clash -> Request showcase ("To a person" in viewer/clash_request.js, the Reply of viewer/clash_reply.js, `req` read by viewer/main.js). Default OFF; there is NO UI for it yet -
+  // the owner will design the proper qualifying flag later. On only when this device's storage holds bim_clash_request=1, or the page's QUERY (not the hash: a shared link cannot switch it on) has clashrequest=1.
+  function _clashRequestSource() {
+    try { if (localStorage.getItem('bim_clash_request') === '1') return 'storage'; } catch(e) {}
+    try { if (new URLSearchParams(location.search).get('clashrequest') === '1') return 'query'; } catch(e) {}
+    return 'default';
+  }
+  A.clashRequestOn = function() { return _clashRequestSource() !== 'default'; };
+  console.log('§CLASH_REQUEST_FLAG on=' + (A.clashRequestOn() ? 1 : 0) + ' source=' + _clashRequestSource());
   const _params = new URLSearchParams(location.search);
   // Auto-resolve: if hosted on OCI Object Storage, use same bucket base for DB URLs
   const _ociMatch = location.href.match(/(https:\/\/objectstorage\.[^/]+\/n\/[^/]+\/b\/[^/]+\/o\/)/);
