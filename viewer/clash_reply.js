@@ -8,10 +8,11 @@
 //        §CLASH_REPLY_REFUSED why=   §CLASH_REPLY_FILES store=<ok|refused:why> files=
 //
 // ONE PURE FUNCTION  buildReplyOps(ctx) -> { ok, why, msg?, thread, requestId, update_uu, text, lines, ops }   (no DOM, no ledger of its own; the ledger's op maker is handed in as ctx.makeOps)
-//   ctx = { reqUU, login, localRequest:{id}|null, note, files:[{name,type,bytes_len,sha256}], updateUU, makeOps(requestId, changes, {update_uu}) -> {ok, ops} }
+//   ctx = { reqUU, login, localRequest:{id}|null, note, files:[{name,type,bytes_len,sha256}], clash:{pair,storey}|null, updateUU, makeOps(requestId, changes, {update_uu}) -> {ok, ops} }
 //   - no ERP login on this device            -> { ok:false, why:'no-login' }   nothing is built (the caller shows the ledger's own one-line message)
 //   - the Request is found here (r_request_uu = reqUU) -> ONE Update on it: the note is the Update's text (legacy R_Request.Result -> R_RequestUpdate, RequestEventHandler.java:186-192, written by the one
-//     owner of Request history erp/request_changed.js through ctx.makeOps = RL.ops), followed by one line per file: `photo: <name> (<bytes> B, sha256 <first 12>)` (voice: / file: by the file's type).
+//     owner of Request history erp/request_changed.js through ctx.makeOps = RL.ops), STARTED by one line naming the clash `clash: <pair text> · <storey>` (WO-46: one thread serves several clashes; the pair text is
+//     the share text's `<discipline A> vs <discipline B>`, viewer/share.js quickShare; no clash in ctx -> no line), followed by one line per file: `photo: <name> (<bytes> B, sha256 <first 12>)` (voice: / file: by the file's type).
 //     File BYTES are never in an op (a photo in an op would sit on every paired device): they are kept on this device as the Request's attachment (erp/ad_attachment.js, the store the ERP window uses, title 'fs').
 //   - the Request is NOT found here          -> { ok:false, why:'thread-absent', msg: NOT_HERE }. NOT BUILT, on purpose (WO-44 stop condition 1): the order asked to create the Request here under the SAME
 //     UU so the office's row would merge with it, but nothing merges two creates of one Request: a CREATE's record identity is its op_uuid (common/comm/comm_envelope.js:118, team_sync.js:243 createRowOf),
@@ -60,6 +61,9 @@
     return { name: _s(name), type: _s(type), bytes_len: bytes.length, sha256: _hex(h) };
   }
 
+  // `clash: <pair text> · <storey>`; '' when the Reply was not made on a clash view (the line is never invented)
+  function clashLine(c) { var pair = _s(c && c.pair); return pair ? 'clash: ' + pair + (_s(c.storey) ? ' \u00B7 ' + _s(c.storey) : '') : ''; }
+
   function buildReplyOps(ctx) {
     ctx = ctx || {};
     if (!ctx.login) return { ok: false, why: 'no-login', ops: [] };
@@ -68,13 +72,13 @@
     var note = _s(ctx.note), files = Array.isArray(ctx.files) ? ctx.files : [], lines = files.map(fileLine);
     if (!note && !lines.length) return { ok: false, why: 'empty', ops: [] };
     if (!ctx.localRequest || ctx.localRequest.id == null) return { ok: false, why: 'thread-absent', msg: NOT_HERE, ops: [] };
-    var text = [note].concat(lines).filter(Boolean).join('\n');
+    var text = [clashLine(ctx.clash), note].concat(lines).filter(Boolean).join('\n');
     var mk = ctx.makeOps(ctx.localRequest.id, { result: text }, { update_uu: ctx.updateUU });
     if (!mk || !mk.ok) return { ok: false, why: 'ops: ' + ((mk && mk.error) || 'no result'), ops: [] };
     return { ok: true, thread: 'found', requestId: ctx.localRequest.id, update_uu: ctx.updateUU, text: text, lines: lines, ops: mk.ops };
   }
 
-  var API = { buildReplyOps: buildReplyOps, fileMeta: fileMeta, fileLine: fileLine, kindOf: kindOf, NOT_HERE: NOT_HERE, DEFAULT_MSG: DEFAULT_MSG };
+  var API = { buildReplyOps: buildReplyOps, clashLine: clashLine, fileMeta: fileMeta, fileLine: fileLine, kindOf: kindOf, NOT_HERE: NOT_HERE, DEFAULT_MSG: DEFAULT_MSG };
 
   // ───────────────────────────────── the viewer side (a browser only; the pure part above never reads the page) ───────────────────────
   function setupClashReply(A) {
@@ -161,7 +165,8 @@
         if (!g.ok) { console.log('§CLASH_REPLY_REFUSED why=' + g.why); _say(g.why); return { ok: false, why: 'guard', msg: g.why }; }
         var th = reqUU ? (RL.rows('SELECT r_request_id AS id, r_request_uu AS uu, ad_client_id, ad_org_id FROM r_request WHERE r_request_uu = ?', [reqUU])[0] || null) : null;
         if (th) { var g2 = await RL.guard({ ad_org_id: th.ad_org_id, ad_client_id: th.ad_client_id }); if (!g2.ok) { console.log('§CLASH_REPLY_REFUSED why=' + g2.why); _say(g2.why); return { ok: false, why: 'guard', msg: g2.why }; } }
-        var plan = buildReplyOps({ reqUU: reqUU, login: g.who, localRequest: th, note: note, files: files.map(function (f) { return f.meta; }), updateUU: _uuid(), makeOps: RL.ops });
+        var cc = (A._currentClashes || [])[A._currentClashViewIdx || 0], cst = cc && A.db ? A.dbQuery('SELECT storey FROM elements_meta WHERE guid = ?', [cc[0]]) : [];   // the clash on view: its pair and storey, as the share text reads them (viewer/share.js quickShare)
+        var plan = buildReplyOps({ reqUU: reqUU, login: g.who, localRequest: th, note: note, clash: cc ? { pair: (cc[4] || '?') + ' vs ' + (cc[5] || '?'), storey: cst.length ? cst[0][0] : '' } : null, files: files.map(function (f) { return f.meta; }), updateUU: _uuid(), makeOps: RL.ops });
         if (!plan.ok) {
           var say = plan.why === 'empty' ? _msg('ui_reply_nothing') : plan.why === 'thread-absent' ? _msg('ui_reply_notfound') : fill(_msg('ui_reply_err'), { why: plan.why });
           console.log('§CLASH_REPLY_REFUSED why=' + plan.why + ' request=' + (reqUU ? reqUU.slice(0, 8) : 'none')); _say(say); return { ok: false, why: plan.why, msg: say };
