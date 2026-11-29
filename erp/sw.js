@@ -90,7 +90,7 @@ const PRECACHE_ASSETS = [
   'ad_official_indexes.js',   // HS3: legacy's official dictionary indexes (generated list)
   'ad_ddl_notnull.js',   // CAPEX_DASHBOARD §5.73 G2: legacy's NOT NULL columns (generated list), read by model_layer.js notNullError
   'ad_index_overlay.js',
-  'ad_ctxhelp_rows.js', 'ctx_help.js', 'ad_ctxhelp_app_rows.js', 'ad_ctxhelp_overlay.js', 'ad_docvalue_wf.js', 'ad_docvalue_overlay.js', 'ad_taxcat_overlay.js', 'ad_site_task_overlay.js', 'ad_bim_link_rows.js', 'ad_bim_link_overlay.js', 'ad_hba_seed_overlay.js',   // W-DOCVALUE-WF: document-value workflow rows, boot overlay outside the team base hash   // HS3: ... created as a boot overlay (window.AdIndexOverlay), outside the team base hash
+  'ad_ctxhelp_rows.js', 'ctx_help.js', 'ad_ctxhelp_app_rows.js', 'ad_ctxhelp_overlay.js', 'ad_docvalue_wf.js', 'ad_docvalue_overlay.js', 'ad_taxcat_overlay.js', 'ad_site_task_overlay.js', 'ad_dashboard_overlay.js', 'ad_bim_link_rows.js', 'ad_bim_link_overlay.js', 'ad_hba_seed_overlay.js',   // W-DOCVALUE-WF: document-value workflow rows, boot overlay outside the team base hash   // HS3: ... created as a boot overlay (window.AdIndexOverlay), outside the team base hash
   'seed_patch.js',   // F1: the one applier of patches/ad_seed.db.sql, heals duplicate rows
   'door_handover.js', 'ws_kernel.js', 'ws_kernel_web.js',   // SHEET_FRONT_DOOR §10 (W-DOOR-ERP): the sheet door's hand-over + the journal verifier it loads; idempiere.html fetches them only when a hand-over is kept
   'ad_import_tables.js',   // TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER
