@@ -16,7 +16,7 @@ const BUDGET = 1000 * +opt('--budget-s', 600), TIMEOUT = 1000 * +opt('--timeout-
 /** One run of one listed witness, from the folder it ran from locally. `env` = the environment to run it in (the probe strips outside inputs). */
 function runOne(w, timeoutMs, env) { const s = Date.now(), r = cp.spawnSync(process.execPath, [path.join(ROOT, w.file)], { cwd: path.join(ROOT, w.cwd || ''), encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, env: env || process.env });
   const out = (r.stdout || '') + (r.stderr || ''), v = RES.verdictOf(out, r.status), timedOut = r.error && r.error.code === 'ETIMEDOUT';
-  return { ok: !timedOut && r.status === 0 && v.verdict === 'PASS', v: timedOut ? 'TIMEOUT' : v.verdict, exit: r.status, secs: (Date.now() - s) / 1000, tail: out.split('\n').filter(Boolean).slice(-3).join(' | ').slice(0, 300) }; }
+  return { ok: !timedOut && r.status === 0 && v.verdict === 'PASS', v: timedOut ? 'TIMEOUT' : v.verdict, exit: r.status, secs: (Date.now() - s) / 1000, tail: out.split('\n').filter(l => / FAIL /.test(l)).slice(0, 3).concat(out.split('\n').filter(Boolean).slice(-3)).join(' | ').slice(0, 1200) }   // the failed checks first, else a red shows only the verdict lines (SHEET_FRONT_DOOR 38 C2: two reds on the runner were unreadable); }
 module.exports = { runOne };
 if (require.main !== module) return;
 const list = JSON.parse(fs.readFileSync(LIST, 'utf8')).witnesses || [];
