@@ -29,6 +29,13 @@
 //   H8  a browser with NO ERP login: shareClashToPerson refuses to write (refused=no-login), returns an addressed URL whose link has no req, and the ledger's row counts are unchanged
 // RED CONTROLS (each must be DETECTED, else the verdict is INCONCLUSIVE): R1 thread lookup removed -> N3 fails (a second Request appears); R2 the recipient not stored -> N3 fails (no assignee found);
 //   R3 the link carries req although nothing was written -> N7 fails; R4 a number without country code accepted -> N1 fails
+// WO-49 (default OFF): the whole feature sits behind ONE switch, A.clashRequestOn() (viewer/config.js; localStorage bim_clash_request=1, or the page QUERY clashrequest=1; never the hash). Every case above runs with it ON
+//   (the viewer is opened with ?clashrequest=1). Added, with the switch OFF (a page opened with neither):
+//   O1  the boot line §CLASH_REQUEST_FLAG on=0 source=default; a clash snag preview opens (population) and has NO "To a person" control; the switch ON page logs on=1 source=query
+//   O2  a direct call to A.shareClashToPerson / A.openClashRecipient returns refused:'off', opens no sheet, writes no user / Request / Update (counts before = after), logs §CLASH_REQUEST refused=off and no §CLASH_SHARE;
+//       the link the clash view builds has no req
+//   O3  the switch is read live from storage (set -> on, removed -> off) and a hash clashrequest=1 does NOT switch it on (a shared link cannot)
+//   RED R5 the gate removed from clash_snag.js (served mutated) -> the control appears on an OFF page (detected);  R6 the gate removed from shareClashToPerson -> a Request is written on an OFF page (detected)
 // Run: node viewer/tests/witness_clash_request.js [--node-only]      (the headless part takes about 4 minutes)
 'use strict';
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
@@ -152,7 +159,7 @@ function nodeCases(CR) {
   red('R4', 'a number without a country code accepted', mutate(SRC, "if (!plus) return { ok: false, why: 'no-country-code' };", ''), 'N1');
 
   // ───────────────────────────────────────────────── PART 2: headless ─────────────────────────────────────────────────
-  let part = 'node', popOk = true;
+  let part = 'node', popOk = true, offPop = false;
   if (!NODE_ONLY) {
     part = 'all';
     const { chromium } = require(process.env.PW || (os.homedir() + '/bim-ootb/tests/node_modules/playwright'));
@@ -169,15 +176,17 @@ function nodeCases(CR) {
     const DESK = { viewport: { width: 1600, height: 900 } };
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const waitLine = async (cons, re, ms, from) => { for (let i = 0; i < (ms || 20000) / 200; i++) { const l = cons.slice(from || 0).find(t => re.test(t)); if (l) return l; await sleep(200); } return null; };
-    async function viewer(ctx) {
-      const page = await ctx.newPage(), cons = [], reqs = [], errs = [];
+    // flag === false opens the page with the WO-49 switch OFF (no query, nothing in storage); anything else opens it ON (?clashrequest=1). mut = [{file, from, to}]: those viewer files are served mutated (red controls); hits counts them.
+    async function viewer(ctx, flag, mut) {
+      const page = await ctx.newPage(), cons = [], reqs = [], errs = [], hits = {};
       page.on('console', m => cons.push(m.text())); page.on('request', r => reqs.push(r.url())); page.on('pageerror', e => errs.push(String(e.message).slice(0, 200))); page.on('dialog', d => d.dismiss().catch(() => {}));
-      await page.goto(base + '/viewer/viewer.html?db=buildings/Duplex_extracted.db', { waitUntil: 'domcontentloaded' });
+      for (const m of (mut || [])) await page.route(u => u.pathname === '/viewer/' + m.file, async rt => { hits[m.file] = (hits[m.file] || 0) + 1; await rt.fulfill({ status: 200, contentType: 'text/javascript', body: mutate(fs.readFileSync(path.join(ROOT, 'viewer', m.file), 'utf8'), m.from, m.to) }); });
+      await page.goto(base + '/viewer/viewer.html?db=buildings/Duplex_extracted.db' + (flag === false ? '' : '&clashrequest=1'), { waitUntil: 'domcontentloaded' });
       let ready = false;
       for (let i = 0; i < 240 && !ready; i++) { await page.waitForTimeout(1000);
         ready = await page.evaluate(() => !!(window.APP && APP.guidMap && Object.keys(APP.guidMap).length && APP.streaming === false && window._shortcuts && APP.lazy)).catch(() => false); }
       if (ready) await page.waitForTimeout(1500);
-      return { page, cons, reqs, errs, ready };
+      return { page, cons, reqs, errs, ready, hits };
     }
     // the clash list of the first pair that has rows (the same path the user takes); returns the clash tuples
     async function clashList(page) {
@@ -198,6 +207,15 @@ function nodeCases(CR) {
     const Q = (page, sql, p) => page.evaluate(async ([s, a]) => { const RL = await APP.requestLedger(); await RL.who(); return RL.rows(s, a || []); }, [sql, p || []]);
     const count = async (page, t) => (await Q(page, 'SELECT COUNT(*) AS n FROM ' + t))[0].n;
     const ownLines = (cons, from) => cons.slice(from).filter(t => /^§CLASH_(REQUEST|SHARE) /.test(t));
+    // long-press the first clash row -> the snag preview; reports whether the preview is up and whether the "To a person" control is on screen
+    async function longPressFirst(page) {
+      const pt = await page.evaluate(() => { const r = APP._clashListDiv.querySelector('[data-clash-idx]'); r.scrollIntoView({ block: 'center' }); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, Number(r.getAttribute('data-clash-idx'))]; });
+      await page.mouse.move(pt[0], pt[1]); await page.mouse.down();
+      for (let i = 0; i < 60 && !(await page.evaluate(() => document.getElementById('site-cam-preview').classList.contains('active'))); i++) await sleep(250);
+      await page.mouse.up(); await sleep(1000);
+      return page.evaluate(() => { const b = document.getElementById('clash-toperson-btn'), p = document.getElementById('site-cam-preview'); return { preview: !!(p && p.classList.contains('active')), btnExists: !!b, btnShown: !!(b && b.offsetWidth > 0) }; });
+    }
+    const counts3 = (page) => page.evaluate(async () => { await APP.lazy('missionproc'); const RL = await APP.requestLedger(); await RL.who(); const n = t => RL.rows('SELECT COUNT(*) AS n FROM ' + t, [])[0].n; return { users: n('ad_user'), reqs: n('r_request'), upd: n('r_requestupdate') }; });
 
     S('\n── PART 2 (headless, desktop): the real path on Duplex ──');
     const ctx = await browser.newContext(DESK);
@@ -210,6 +228,35 @@ function nodeCases(CR) {
     S('§W-CLASH-REQUEST FIXTURE user (phone only) id=' + fxId + ' made through the ERP page; the ERP login is recorded by the same page');
     const V = await viewer(ctx);
     S('§W-CLASH-REQUEST FIXTURE viewer ready=' + V.ready + ' errors=' + V.errs.length);
+    // ── WO-49 OFF cases: the switch is not set on this page (nothing in storage, no query) ──
+    {
+      const V0 = await viewer(ctx, false);
+      if (!V0.ready) check('O0 the OFF viewer page is ready', false, 'not ready');
+      else {
+        const flag0 = V0.cons.find(t => /^§CLASH_REQUEST_FLAG /.test(t)), flagOn = V.cons.find(t => /^§CLASH_REQUEST_FLAG /.test(t));
+        const CL0 = await clashList(V0.page);
+        offPop = CL0.clashes.length > 0;
+        if (!offPop) check('O1 a clash list with rows (OFF page)', false, 'VACUOUS: no clash in the model');
+        else {
+          const lp = await longPressFirst(V0.page);
+          const api = await V0.page.evaluate(() => ({ on: APP.clashRequestOn(), fn: typeof APP.clashRequestOn }));
+          check('O1 switch OFF (default): boot line on=0 source=default; the snag preview of a clash opens and has NO "To a person" control; the ON page logs on=1 source=query',
+            /^§CLASH_REQUEST_FLAG on=0 source=default$/.test(flag0 || '') && /^§CLASH_REQUEST_FLAG on=1 source=query$/.test(flagOn || '') && api.on === false && lp.preview && !lp.btnShown, JSON.stringify({ flag0, flagOn, api, lp }));
+          const c0 = (await V0.page.evaluate(() => APP._currentClashes.map(x => x.slice(0, 9))))[0];
+          const before = await counts3(V0.page), l0 = V0.cons.length;
+          const off = await V0.page.evaluate(async (c) => { const a = await APP.shareClashToPerson(c, 'off.case@example.com'), b = await APP.openClashRecipient(c);
+            return { share: a, open: b, sheet: !!document.getElementById('clashreq-to') || !!document.getElementById('clashreq-panel'), link: APP._buildClashDeepLink(c) }; }, c0);
+          const after = await counts3(V0.page), ou = await Q(V0.page, "SELECT COUNT(*) AS n FROM ad_user WHERE lower(email) = 'off.case@example.com'"), lines0 = ownLines(V0.cons, l0);
+          check('O2 switch OFF: shareClashToPerson and openClashRecipient return refused:off, no sheet opens, user/Request/Update counts unchanged (' + JSON.stringify(before) + '), no row for the address, §CLASH_REQUEST refused=off logged and no §CLASH_SHARE, the built link has no req',
+            off.share.ok === false && off.share.refused === 'off' && off.open.ok === false && off.open.refused === 'off' && !off.sheet && JSON.stringify(before) === JSON.stringify(after) && ou[0].n === 0 &&
+            lines0.length === 2 && lines0.every(t => t === '§CLASH_REQUEST refused=off') && off.link.indexOf('&req=') < 0 && /#clash=/.test(off.link), JSON.stringify({ off, before, after, lines0 }));
+          const sw = await V0.page.evaluate(() => { const r = {}; try { localStorage.setItem('bim_clash_request', '1'); r.storageOn = APP.clashRequestOn(); } finally { localStorage.removeItem('bim_clash_request'); }
+            r.afterRemove = APP.clashRequestOn(); history.replaceState(null, '', location.pathname + location.search + '#clashrequest=1'); r.hash = APP.clashRequestOn(); history.replaceState(null, '', location.pathname + location.search); return r; });
+          check('O3 the switch is read live from this device\'s storage (bim_clash_request=1 -> on, removed -> off) and a hash clashrequest=1 does NOT switch it on', sw.storageOn === true && sw.afterRemove === false && sw.hash === false, JSON.stringify(sw));
+        }
+      }
+      await V0.page.close();
+    }
     if (!V.ready) { check('H0 the viewer page is ready', false, 'not ready'); popOk = false; }
     else {
       const CL = await clashList(V.page);
@@ -321,7 +368,27 @@ function nodeCases(CR) {
         check('H7 a fresh ERP page shows the thread: the Request, its assignee, TWO Updates (the second after the first), History 0', !!ev.r && !!ev.u && ev.u.email === ADDR && ev.ups.length === 2 && ev.ups.every(t => t.split('\n').pop().slice(-('&req=' + uu1).length) === '&req=' + uu1) && ev.act === 0,
           JSON.stringify({ status: ev.r && ev.r.status, assignee: ev.u && ev.u.email, updates: ev.ups.length, history: ev.act }));
         S('§W-CLASH-REQUEST H3-H7 Request read back in the ERP page: uu=' + uu1 + ' status=' + (ev.r && ev.r.status) + ' updates=' + ev.ups.length + ' history_rows=' + ev.act + ' assignee=' + (ev.u && ev.u.name));
-        await ctx.close();
+        // RED R5 / R6 (browser): the gates removed, the switch OFF -> the control appears / a Request is written (each must be DETECTED)
+        const gateLine = SRC.split('\n').find(l => l.indexOf('refused: \'off\' }; }   // WO-49: the switch (viewer/config.js) is off - nothing is read or written') > 0);
+        const snagGate = " || !(A.clashRequestOn && A.clashRequestOn())";
+        // a context of its own (no service worker, so the mutated files are really served), with its own ERP login made through a real ERP page
+        const ctx3 = await browser.newContext(Object.assign({ serviceWorkers: 'block' }, DESK));
+        await lib.createViaErp(ctx3, base, [{ table: 'ad_user', fields: { name: 'Red Control Crew (W-CLASH-REQUEST)', phone: '+15550100300', isactive: 'Y', ad_user_uu: require('crypto').randomUUID(), notificationtype: 'X', islocked: 'N', isexpired: 'N', isinpayroll: 'N', isfullbpaccess: 'Y', issaleslead: 'N',
+          failedlogincount: 0, isaddmailtextautomatically: 'N', issupportuser: 'N', isshipto: 'N', isbillto: 'N', isnopasswordreset: 'N', isnoexpire: 'N', isvendorlead: 'N' } }]);
+        const Vr = await viewer(ctx3, false, [{ file: 'clash_snag.js', from: snagGate, to: '' }, { file: 'clash_request.js', from: gateLine.trim(), to: '' }]);
+        let r5 = false, r6 = false;
+        if (Vr.ready && Vr.hits['clash_snag.js'] && Vr.hits['clash_request.js'] !== 0) {
+          await clashList(Vr.page); const lpr = await longPressFirst(Vr.page);
+          r5 = lpr.preview && lpr.btnShown;
+          S('§W-CLASH-REQUEST RED R5 the gate removed from clash_snag.js (switch OFF) -> the control ' + (r5 ? 'APPEARS (detected)' : 'is still hidden (control not detected)') + ' ' + JSON.stringify({ lpr, hits: Vr.hits }));
+          const ccr = (await Vr.page.evaluate(() => APP._currentClashes.map(x => x.slice(0, 9))))[0];
+          await Vr.page.evaluate(() => APP.lazy('missionproc'));
+          const rr = await Vr.page.evaluate(async (c) => { const r = await APP.shareClashToPerson(c, 'red.control@example.com'); return { refused: r.refused || null, wrote: r.wrote || null }; }, ccr);
+          r6 = !!rr.wrote && rr.wrote.request === true && rr.wrote.update === true;
+          S('§W-CLASH-REQUEST RED R6 the gate removed from shareClashToPerson (switch OFF) -> ' + (r6 ? 'a Request is WRITTEN (detected)' : 'nothing written (control not detected)') + ' ' + JSON.stringify({ rr, hits: Vr.hits }));
+        } else S('§W-CLASH-REQUEST RED R5/R6 not run: page ready=' + Vr.ready + ' mutated files served=' + JSON.stringify(Vr.hits));
+        reds.push(r5, r6);
+        await ctx3.close(); await ctx.close();
 
         // H8: a browser with NO ERP login
         const ctx2 = await browser.newContext(DESK), V2 = await viewer(ctx2);
@@ -344,9 +411,10 @@ function nodeCases(CR) {
     await browser.close(); server.close();
   }
 
-  const allReds = reds.length === 4 && reds.every(Boolean);
+  const redsNeeded = NODE_ONLY ? 4 : 6, allReds = reds.length === redsNeeded && reds.every(Boolean);
+  if (!NODE_ONLY && !offPop) popOk = false;
   const verdict = fails ? 'FAIL' : (!allReds || !popOk ? 'INCONCLUSIVE' : 'PASS(part=' + part + ')');
-  S('§W-CLASH-REQUEST checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/4 detected population=' + (popOk ? 'ok' : 'VACUOUS') + ' verdict=' + verdict);
+  S('§W-CLASH-REQUEST checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/' + redsNeeded + ' detected population=' + (popOk ? 'ok' : 'VACUOUS') + ' verdict=' + verdict);
   if (!NODE_ONLY) fs.writeFileSync(path.join(__dirname, 'witness_clash_request.log'), log.join('\n') + '\n');
   process.exit(verdict.indexOf('PASS') === 0 ? 0 : 1);
 })().catch(e => { S('§W-CLASH-REQUEST FATAL ' + (e && e.stack || e)); if (!NODE_ONLY) fs.writeFileSync(path.join(__dirname, 'witness_clash_request.log'), log.join('\n') + '\n'); process.exit(1); });

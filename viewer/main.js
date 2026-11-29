@@ -1176,8 +1176,8 @@ async function initViewer() {
     const hashParams = {};
     location.hash.slice(1).split('&').forEach(function(p) { const kv = p.split('='); if (kv[0]) hashParams[kv[0]] = decodeURIComponent(kv[1] || ''); });
     if (hashParams.mission && APP.db) APP.lazy('tasks').then(function() { return APP.loadMissionFromUrl(hashParams.mission); }).catch(function(e) { console.warn('§MISSION_LOAD_ERR ' + e.message); });   // WO-24 #mission=
-    // WO-44: a shared clash link names the Request thread it belongs to (`&req=<r_request_uu>`); the Reply button on the clash view (viewer/measure.js A._replyButton) appears only when it is here
-    APP._clashReq = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(hashParams.req || '') ? hashParams.req.toLowerCase() : null;
+    // WO-44: a shared clash link names the Request thread it belongs to (`&req=<r_request_uu>`) - read only when WO-49's switch A.clashRequestOn() is on (default off: such a link lands like one without it); the Reply button on the clash view (viewer/measure.js A._replyButton) appears only when it is here
+    APP._clashReq = (APP.clashRequestOn && APP.clashRequestOn() && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(hashParams.req || '')) ? hashParams.req.toLowerCase() : null;
     console.log('§HASH_PARSE keys=' + Object.keys(hashParams).join(',') + ' clash=' + (hashParams.clash || 'none') + ' req=' + (APP._clashReq ? APP._clashReq.slice(0, 8) : 'none') + ' db=' + !!APP.db);
     const clashParam = hashParams.clash;
     if (clashParam && APP.db) {
@@ -1484,7 +1484,7 @@ async function initViewer() {
     // WO-25: the desktop processor (Find › ERP › "Prepare site mission"); desktop only (phoneGroup hq), never requested at boot
     // WO-28: the same row also carries the site-progress fold (erp/site_progress.js) and its view (the Find "Show site progress" toggle)
     // WO-40: ... and the clash share to a person (viewer/clash_request.js): opens the assignee's Request thread (the "To a person" button of a clash snag preview)
-    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=ee2d30be', '../erp/ledger_core.js?v=76dc9126', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=178c8e39', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=c5bb0cd6', 'clash_request.js?v=5596030d', 'site_progress_view.js?v=138aacdf'],
+    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=ee2d30be', '../erp/ledger_core.js?v=76dc9126', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=178c8e39', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=c5bb0cd6', 'clash_request.js?v=d744e2b5', 'site_progress_view.js?v=138aacdf'],
       init: function() { window.setupRequestLedger(APP); window.setupMissionProcessor(APP); window.setupClashRequest(APP); window.setupSiteProgressView(APP); }, ready: function() { return !!(APP.prepareMission && APP.requestLedger && window.RequestChanged && window.AdSiteTaskOverlay && window.SiteProgress && APP.siteProgressToggle && APP.openClashRecipient); } },
     // WO-26: the phone's "Missions" drawer row (viewer/panels.js) — the missions HQ sent, opened with the 'tasks' loader; never requested at boot
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],

@@ -18,6 +18,11 @@
 //   H6 the Request is not on this device (the link's uu changed) -> refused with the plain line, nothing written       H7 no page errors
 // RED CONTROLS (each must be DETECTED, else the verdict is INCONCLUSIVE): R1 the login check removed -> N3 fails   R2 the thread-absent refusal removed -> N5 fails   R3 the hash cut short -> N4 fails
 //   R4 (browser) `req` not read from the link (the served main.js mutated) -> no Reply on the landing: H1 fails
+// WO-49 (default OFF): the Reply is part of the clash -> Request showcase behind ONE switch, A.clashRequestOn() (viewer/config.js; localStorage bim_clash_request=1, or the page QUERY clashrequest=1; never the hash).
+//   Every case above opens the page with ?clashrequest=1 (switch ON). Added, with the switch OFF (neither set):
+//   O1  landing on #clash=A~B&req=<uu>: §CLASH_REQUEST_FLAG on=0 source=default, §HASH_PARSE req=none, A._clashReq unset, NO Reply button, the clash itself IS reached (Go there is there), A.openClashReply undefined,
+//       and none of clash_reply.js / ad_attachment.js / the ledger / the `reply` lazy row is requested
+//   RED R6 (browser) the gate removed from main.js (served mutated) on an OFF page -> the Reply button appears (detected)
 // Run: node viewer/tests/witness_clash_reply.js            (WCR_NODE_ONLY=1 = part 1 only: verdict then says part=node)
 'use strict';
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm'), nodeCrypto = require('crypto');
@@ -146,10 +151,10 @@ async function nodeCases(CR, tag) {
   const PHONE = { viewport: { width: 412, height: 823 }, deviceScaleFactor: 1.75, isMobile: true, hasTouch: true,
     userAgent: 'Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36' };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  async function open(ctx, hash) {
+  async function open(ctx, hash, flag) {   // flag === false: the WO-49 switch is OFF (no query); otherwise ON (?clashrequest=1)
     const page = await ctx.newPage(), cons = [], reqs = [], errs = [];
     page.on('console', m => cons.push(m.text())); page.on('request', r => reqs.push(r.url())); page.on('pageerror', e => errs.push(String(e.message).slice(0, 200))); page.on('dialog', d => d.dismiss().catch(() => {}));
-    await page.goto(base + '/viewer/viewer.html?db=buildings/Duplex_extracted.db' + (hash || ''), { waitUntil: 'domcontentloaded' });
+    await page.goto(base + '/viewer/viewer.html?db=buildings/Duplex_extracted.db' + (flag === false ? '' : '&clashrequest=1') + (hash || ''), { waitUntil: 'domcontentloaded' });
     let ready = false;
     for (let i = 0; i < 150 && !ready; i++) { await page.waitForTimeout(1000);
       ready = await page.evaluate(() => !!(window.APP && APP.guidMap && Object.keys(APP.guidMap).length && APP.streaming === false && window._mainPillActions && window._mainPillActions.length && APP.sheets && APP.lazy)).catch(() => false); }
@@ -262,8 +267,32 @@ async function nodeCases(CR, tag) {
   logs.forEach(l => S('§W-CLASH-REPLY LOG ' + l));
   await ctx.close();
 
+  // O1 (WO-49): the switch OFF - the same link lands as a link without req; no Reply, nothing of Requests loaded
+  const ctxO = await browser.newContext(PHONE), O = await open(ctxO, LINK, false);
+  let offPop = false;
+  if (!O.ready) check('O1 the OFF landing page is ready', false, 'not ready');
+  else {
+    await waitLine(O.cons, /^§CLASH_DEEPLINK /, 40000); await sleep(2500);
+    const hpo = O.cons.find(t => /^§HASH_PARSE /.test(t)), fo = O.cons.find(t => /^§CLASH_REQUEST_FLAG /.test(t));
+    const st = await O.page.evaluate(() => { const b = document.getElementById('clash-reply-btn'), g = document.getElementById('clash-gothere-btn'); return { replyExists: !!b, replyShown: !!b && b.offsetWidth > 0, req: APP._clashReq == null ? null : APP._clashReq, goShown: !!g && g.offsetWidth > 0, openReply: typeof APP.openClashReply, on: APP.clashRequestOn() }; });
+    const touched = O.reqs.filter(u => /\/(clash_reply|ad_attachment|request_ledger|ledger_core)\.js/.test(u)), lazyReply = O.cons.filter(t => /^§LAZY name=reply /.test(t));
+    offPop = !!O.cons.find(t => /^§CLASH_DEEPLINK /.test(t)) && st.goShown && /#clash=/.test(LINK) && /[&]req=/.test(LINK);
+    check('O1 switch OFF (default): the link WITH req lands on its clash (Go there shown) exactly as one without: §CLASH_REQUEST_FLAG on=0 source=default, §HASH_PARSE req=none, A._clashReq unset, no Reply button, A.openClashReply undefined, and none of clash_reply.js / ad_attachment.js / the ledger / the reply lazy row is requested',
+      /^§CLASH_REQUEST_FLAG on=0 source=default$/.test(fo || '') && /req=none/.test(hpo || '') && st.req === null && !st.replyShown && !st.replyExists && st.openReply === 'undefined' && st.on === false && touched.length === 0 && lazyReply.length === 0 && offPop,
+      JSON.stringify({ fo, hpo, st, touched, lazyReply: lazyReply.length }));
+  }
+  await ctxO.close();
+  // R6: the gate removed from main.js on an OFF page -> the Reply appears
+  MUT = { file: 'main.js', from: "APP._clashReq = (APP.clashRequestOn && APP.clashRequestOn() && /^[0-9a-f]{8}", to: "APP._clashReq = (/^[0-9a-f]{8}" };
+  const ctxR5 = await browser.newContext(PHONE), R5 = await open(ctxR5, LINK, false);
+  await waitLine(R5.cons, /^§CLASH_DEEPLINK /, 40000); await sleep(2500);
+  const r5btn = await R5.page.evaluate(() => { const b = document.getElementById('clash-reply-btn'); return { exists: !!b, shown: !!b && b.offsetWidth > 0, req: APP._clashReq, on: APP.clashRequestOn() }; });
+  const r6d = R5.ready && r5btn.on === false && r5btn.shown;
+  S('§W-CLASH-REPLY RED R6 (browser) the gate removed from main.js (switch OFF) -> the Reply ' + (r6d ? "APPEARS (detected)" : "is still absent (control not detected)") + ' ' + JSON.stringify(r5btn));
+  reds.push(r6d); MUT = null; await ctxR5.close();
+
   // R4: `req` not read from the link -> no Reply on the landing
-  MUT = { file: 'main.js', from: "APP._clashReq = /^[0-9a-f]{8}", to: "APP._clashReq = null && /^[0-9a-f]{8}" };
+  MUT = { file: 'main.js', from: "APP._clashReq = (APP.clashRequestOn", to: "APP._clashReq = null && (APP.clashRequestOn" };
   const ctx2 = await browser.newContext(PHONE), R = await open(ctx2, LINK);
   await waitLine(R.cons, /^§CLASH_DEEPLINK /, 40000); await sleep(2500);
   const rbtn = await R.page.evaluate(() => { const b = document.getElementById('clash-reply-btn'); return { exists: !!b, shown: !!b && b.offsetWidth > 0, req: APP._clashReq }; });
@@ -272,8 +301,8 @@ async function nodeCases(CR, tag) {
   reds.push(r4d); MUT = null; await ctx2.close();
   await browser.close(); server.close();
 
-  const popOk = h1 && t3.updates.length >= 1;
-  const verdict = fails ? 'FAIL' : (!reds.every(Boolean) || !popOk ? 'INCONCLUSIVE' : 'PASS');
-  S('§W-CLASH-REPLY checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/5 ' + (reds.every(Boolean) ? 'detected' : 'NOT ALL DETECTED') + ' population=' + (popOk ? 'ok' : 'VACUOUS') + ' verdict=' + verdict + '(part=all)');
+  const popOk = h1 && t3.updates.length >= 1 && offPop;
+  const verdict = fails ? 'FAIL' : (!reds.every(Boolean) || reds.length !== 6 || !popOk ? 'INCONCLUSIVE' : 'PASS');
+  S('§W-CLASH-REPLY checks=' + checks + ' fail=' + fails + ' reds=' + reds.filter(Boolean).length + '/6 ' + (reds.every(Boolean) ? 'detected' : 'NOT ALL DETECTED') + ' population=' + (popOk ? 'ok' : 'VACUOUS') + ' verdict=' + verdict + '(part=all)');
   done(); process.exit(verdict === 'PASS' ? 0 : 1);
 })().catch(e => { S('§W-CLASH-REPLY FATAL ' + (e && e.stack || e)); done(); process.exit(1); });
