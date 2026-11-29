@@ -359,11 +359,11 @@ async function oneFile(f, others, st) {
   var bytes = new Uint8Array(fs.readFileSync(f)), tmp = path.join(TMP, 'real'); fs.mkdirSync(tmp, { recursive: true });
   var n = npages(f); if (!(n >= 1)) { st.unreadable++; st.poppler0++; return; } st.files++; var files = [{ name: 'a.pdf', bytes: bytes }], res = { ok: true };
   var fileOf = function (nm) { return path.join(tmp, nm); }, wr = function (nm, b) { var p = fileOf(nm); fs.writeFileSync(p, b); return p; };
-  var srcGs = gsOk(f).ok, srcEdit = {}, srcEd = async function (pg) { if (srcEdit[pg] === undefined) srcEdit[pg] = await tryEdit(bytes, f, pg); return srcEdit[pg]; }; if (!srcGs) st.srcGsNoisy++;
+  var partnerGs = true, srcGs = gsOk(f).ok, srcEdit = {}, srcEd = async function (pg) { if (srcEdit[pg] === undefined) srcEdit[pg] = await tryEdit(bytes, f, pg); return srcEdit[pg]; }; if (!srcGs) st.srcGsNoisy++;
   var judge = async function (op, bytesOut, wantN, wantWords, edit, editPage) {
     var p = wr(op + '.pdf', bytesOut), got = npages(p), okN = got === wantN, okW = true;
     for (var k = 0; k < wantWords.length; k++) { var t = ptext(p, wantWords[k][0]), nm = wantWords[k][2] === 'chars' ? chars : words; if (nm(t) !== nm(wantWords[k][1])) okW = false; }
-    var g = gsOk(p).ok; st[op].files++; if (okN && okW) st[op].textOk++; if (g) st[op].gsOk++; else if (srcGs) st[op].gsRegress++;
+    var g = gsOk(p).ok; st[op].files++; if (okN && okW) st[op].textOk++; if (g) st[op].gsOk++; else if (srcGs && (op !== 'merge' || partnerGs)) st[op].gsRegress++;
     if (edit) { var e = await tryEdit(bytesOut, p, editPage), se = await srcEd(editPage || 1); st[op].canEdit++; if (e === 'edited') st[op].editOk++; else if (e === 'none') st[op].canEdit--; if (se === 'edited' && e !== 'edited') st[op].editRegress++; }
     return okN && okW;
   };
@@ -386,7 +386,7 @@ async function oneFile(f, others, st) {
     if (edS !== 'none') { st.split.canEdit++; if (edS === 'edited') st.split.editOk++; }
     st.split.files++; if (allOk) st.split.textOk++; if (gsAll) st.split.gsOk++; st.split.parts += idx.length;
     // merge with another file
-    if (others) { var ob = new Uint8Array(fs.readFileSync(others)), n2 = npages(others); if (n2 >= 1) { var fs2 = [{ name: 'a.pdf', bytes: bytes }, { name: 'b.pdf', bytes: ob }], ml = list0.concat(ORG.identity(n2, 1)), dM = await ORG.prepare(PL, fs2, ml), oM = await ORG.assemble(PL, dM, ml), wantW = [[1, ptext(f, 1)], [n + 1, ptext(others, 1)], [n + n2, ptext(others, n2)]]; await judge('merge', oM.bytes, n + n2, wantW, true); } }
+    if (others) { var ob = new Uint8Array(fs.readFileSync(others)), n2 = npages(others); partnerGs = gsOk(others).ok; if (n2 >= 1) { var fs2 = [{ name: 'a.pdf', bytes: bytes }, { name: 'b.pdf', bytes: ob }], ml = list0.concat(ORG.identity(n2, 1)), dM = await ORG.prepare(PL, fs2, ml), oM = await ORG.assemble(PL, dM, ml), wantW = [[1, ptext(f, 1)], [n + 1, ptext(others, 1)], [n + n2, ptext(others, n2)]]; await judge('merge', oM.bytes, n + n2, wantW, true); } }
   } catch (e) { if (e && e.named === 'encrypted') { st.refusedEncrypted++; return; } st.errors++; var cls = String(e && e.message || e).replace(/[\d]+/g, 'N').replace(/\s+/g, ' ').slice(0, 60); st.errClasses[cls] = (st.errClasses[cls] || 0) + 1; if (process.env.PDFORG_VERBOSE) say('  §PDFORG-REAL-ERR ' + String(e && e.message || e).slice(0, 100)); }
 }
 function O8losses(docs, list) { return ORG.lossesOf(docs, list); }
