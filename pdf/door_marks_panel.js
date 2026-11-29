@@ -72,9 +72,9 @@
     b.appendChild(el('h4', '', 'The lines (press any cell of the column)'));
     var u2 = el('ul'); inGroup(ROLES.lines.concat(ROLES.checks), 'lines', ['main']).forEach(function (d) { u2.appendChild(rowFor(d, 'lines', L)); }); b.appendChild(u2);
     var T = DM.template(P.picks, L.R).tpl; if (T.lines.from > 0) b.appendChild(el('p', '', 'Lines: rows ' + T.lines.from + ' to ' + T.lines.to + '.'));
-    var dt = el('details'), sm = el('summary', '', 'More: a new partner, a charge'), u3 = el('ul'); dt.appendChild(sm);
-    inGroup(ROLES.header, 'header', ['newpartner']).forEach(function (d) { u3.appendChild(rowFor(d, 'header', L)); }); inGroup(ROLES.lines, 'lines', ['more']).forEach(function (d) { u3.appendChild(rowFor(d, 'lines', L)); }); dt.appendChild(u3);
-    if (['countrycode', 'partnername', 'address1', 'address2', 'city', 'postal', 'regionname', 'contactname', 'email', 'phone'].some(function (r) { return P.picks.header[r]; }) || P.picks.cols.charge) dt.open = true; b.appendChild(dt);
+    var dt = el('details'), sm = el('summary', '', 'More: the currency, a new partner, a charge'), u3 = el('ul'); dt.appendChild(sm);
+    inGroup(ROLES.header, 'header', ['more', 'newpartner']).forEach(function (d) { u3.appendChild(rowFor(d, 'header', L)); }); inGroup(ROLES.lines, 'lines', ['more']).forEach(function (d) { u3.appendChild(rowFor(d, 'lines', L)); }); dt.appendChild(u3);
+    if (['currency', 'countrycode', 'partnername', 'address1', 'address2', 'city', 'postal', 'regionname', 'contactname', 'email', 'phone'].some(function (r) { return P.picks.header[r]; }) || P.picks.cols.charge) dt.open = true; b.appendChild(dt);
     var vd = el('div', '', ''); vd.id = 'mk-verdict'; b.appendChild(vd); verdictInto(vd);
   }
   function dateRead(span, fmt) {
