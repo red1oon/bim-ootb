@@ -120,9 +120,18 @@ jobs:
           echo "$v"
           if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then exit 1; fi
 
+      # SHEET_FRONT_DOOR 38 C2: the four node-only PDF witnesses (pdf/tests/witness_{sheet_reader,pdf_write,pdfed_p0,pdf_history}.js) read their
+      # results back with poppler (pdftotext / pdfinfo / pdfdetach / pdftoppm) and one makes a password-locked fixture with ghostscript. Without
+      # them a witness prints INCONCLUSIVE, which the tier counts as red - so the tools are installed here, only when the runner image lacks them.
+      - name: PDF read-back tools for the tier (poppler-utils, ghostscript)
+        run: |
+          if command -v pdftotext >/dev/null && command -v pdfdetach >/dev/null && command -v pdftoppm >/dev/null && command -v gs >/dev/null; then echo "§CI_PDF_TOOLS already on the runner"; else sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils ghostscript; fi
+          echo "§CI_PDF_TOOLS $(pdftotext -v 2>&1 | head -1) | $(gs --version)"
+
       # CI FAST TIER (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part E, CI-TIER; owner "Fast tier on every PR"): every headless witness that
       # passed locally in < 10 s with no outside input (tests/ci_fast_tier.json, written by scripts/gen_ci_tier.js from the last local runs; probed
       # without outside inputs). A red here = a witness that used to pass. Budget 10 min; a witness not reached is named. Plus W-CI-TIER itself.
+      # The four PDF witnesses (SHEET_FRONT_DOOR 38 C2) are listed by hand in the same file: pdf_write.js takes ~21 s, over the 10 s cutoff, and is kept on purpose.
       - name: Fast witness tier (CI-TIER)
         run: |
           set -u; mkdir -p logs; rc=0
@@ -130,6 +139,7 @@ jobs:
           tail -1 logs/ci_tier_w.log
           node scripts/run_ci_tier.js --budget-s 600 --timeout-s 60 < /dev/null > logs/ci_tier.log 2>&1 || rc=$?
           grep -E 'ok=N' logs/ci_tier.log || true
+          grep -E '^§CI_TIER_RUN w=pdf/' logs/ci_tier.log || true   # the four PDF witnesses (SHEET_FRONT_DOOR 38 C2): shown even when green, with their run time on the runner
           v=$(grep -E '^§CI_TIER_RESULT ' logs/ci_tier.log | tail -1 || true)
           echo "$v"
           if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then exit 1; fi
