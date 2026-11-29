@@ -40,6 +40,21 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       draftPut = CORE.draftPut, draftGet = CORE.draftGet, draftClear = CORE.draftClear,
       draftDrift = CORE.draftDrift;
 
+  // ── WO-36: the signed-ledger FUNNEL (sidecar hydrate, base+tip read, locked commit, verify, persist, ledger file) lives in ledger_core.js, DOM-free, ONE instance per page. This file
+  // keeps what touches the DOM (toast, dots, events, forms) and passes the page's inputs + the commit fan-out in as arguments (bim-compiler prompts/MOBILE_PERF.md §WO-36).
+  var LC = global.LedgerCore && global.LedgerCore.create({
+    global: global, core: CORE,
+    kernel: function () { return (typeof global.KernelOps !== 'undefined') ? global.KernelOps : null; },
+    withBundle: function (cb) { return withBundle(cb); },
+    hooks: { toast: function (m) { toast(m); }, bimStoreSync: function (rows) { _bimStoreSync(rows); }, relayPush: function (rows) { return _relayPush(rows); }, deliverCommitted: function (rows, db) { return _deliverCommitted(rows, db); } }
+  });
+  if (!LC) { console.error('§CRUD ledger_core.js not loaded before crud_overlay.js — overlay cannot mount'); return; }
+  var withSidecar = LC.withSidecar, _withFreshSide = LC.withFreshSide, _sidePersist = LC.sidePersist, _serializeCommit = LC.serializeCommit, _resolveOpRefs = LC.resolveOpRefs,
+      rebuildSide = LC.rebuildSide, _ledgerMark = LC.ledgerMark, _unsupported = LC.unsupported, OPS_STORE = LC.OPS_STORE,
+      _sidecarTouches = LC.sidecarTouches, _tipShadowOn = LC.tipShadowOn, _tipShadowOff = LC.tipShadowOff, _tipTablesFor = LC.tipTablesFor, _sideTables = LC.sideTables, _modelQuery = LC.modelQuery, withTipQuery = LC.withTipQuery,
+      attachLedger = LC.attachLedger, detachLedger = LC.detachLedger, ledgerInfo = LC.ledgerInfo, ledgerSetRoster = LC.ledgerSetRoster, ledgerPin = LC.ledgerPin, ledgerUnpin = LC.ledgerUnpin, ledgerRoster = LC.ledgerRoster, _fp = LC.ledgerFp;
+  function kernel() { return LC.kernel(); }
+
   // ════════════════════════════════════════════════════════════════════════
   // DOM OVERLAY — Edit-mode toggle + animated semicircle ring + form (browser).
   // ════════════════════════════════════════════════════════════════════════
@@ -437,7 +452,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     if (!A || !A.bind || typeof withBundle !== 'function') return;
     withBundle(function (db) {
       if (!db) return;
-      var sh = SIDE ? _tipShadowOn(db, _sideTables(SIDE)) : [];
+      var sh = LC.SIDE ? _tipShadowOn(db, _sideTables(LC.SIDE)) : [];
       try {
         _coBindUdf(db);
         fn(A);
@@ -1266,15 +1281,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // already folds them. No sidecar ops for the table ⇒ returns `t` unchanged and costs one indexed query,
   // so the overwhelmingly common case is byte-identical to before.
   var FKFOLD_TMP = '__fk_fold';
-  function _sidecarTouches(sdb, t) {
-    if (!sdb) return false;
-    try {
-      var r = sdb.exec("SELECT 1 FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0" +
-                       " AND lower(parameters) LIKE '%\"table\":\"" + String(t).toLowerCase() + "\"%' LIMIT 1");
-      return !!(r.length && r[0].values.length);
-    } catch (e) { return false; }
-  }
-  // §LOOKUP-IDLAW (MIGRATE_INSTALL_TENANT §LOOKUP-SPEC): an AD_Val_Rule / AD_Ref_Table.WhereClause is real SQL and routinely reads OTHER tables (rule 271: `... AND (SELECT COUNT(*) FROM
   //   M_PriceList_Version WHERE ...)>0`). Legacy runs it over the whole database; here only the picker's own table was folded (_fkFoldSource), so a sub-select could not see a row made
   //   through the op log (synthetic negative pk) and the rule admitted nothing: the Price List of a migrated tenant offered 0 rows. The tables the SQL names in FROM/JOIN are shadowed by
   //   their folded rows for the length of the lookup with the ONE existing tip-shadow (_tipShadowOn: temp tables + views, dropped by _tipShadowOff). No table list.
@@ -1287,7 +1293,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     return done;
   }
   function _fkFoldSource(db, t, pk) {
-    var sdb = SIDE;                                   // sync handle; null before hydration → degrade to raw
+    var sdb = LC.SIDE;                                   // sync handle; null before hydration → degrade to raw
     if (!sdb || !CORE || typeof CORE.listTip !== 'function') return t;
     if (!_sidecarTouches(sdb, t)) return t;           // nothing overlay-side for this table → nothing to fold
     try {
@@ -1506,7 +1512,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       }
       applyOp(op, e);
       closeForm({ saved: true });                  // Item 1: committed → draft cleared, no buffering
-    });
+    }, id);
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -1838,85 +1844,14 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     } catch (e) {}
     return ctx;
   }
-  // FS-13 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2k) — _tipShadowOn: for each table the session has written,
-  // a TEMP table of the SAME name holding CORE.listTip's folded rows; SQLite resolves an unqualified name to `temp`
-  // first, so every read in the synchronous hook call sees the tip. _tipShadowOff drops them (main tables untouched).
-  // Same materialisation rules as _fkFoldSource (declared column types kept, case-insensitive column bind).
-  function _tipShadowOn(db, tables) {
-    var sdb = SIDE, done = [];
-    if (!db || !sdb || !CORE || typeof CORE.listTip !== 'function') return done;
-    tables.forEach(function (t) {
-      if (!_sidecarTouches(sdb, t)) return;
-      try {
-        var baseRes = db.exec('SELECT * FROM main.' + t);
-        var ti = db.exec('PRAGMA main.table_info(' + t + ')');
-        if (!ti.length || !ti[0].values.length) return;
-        var cols = ti[0].values.map(function (r) { return r[1]; });
-        var base = baseRes.length ? baseRes[0].values.map(function (v) { var o = {}; baseRes[0].columns.forEach(function (c, i) { o[c] = v[i]; }); return o; }) : [];
-        var folded = CORE.listTip(sdb, t, t + '_id', base, null), rows = (folded && folded.rows) || base;
-        db.run('DROP TABLE IF EXISTS temp.' + t);
-        db.run('CREATE TEMP TABLE ' + t + ' (' + ti[0].values.map(function (r) { return '"' + r[1] + '" ' + (r[2] || ''); }).join(',') + ')');   // §TIPREAD: identifiers quoted - a column named like an SQL keyword (pp_order_node."limit") failed the whole shadow ('near "limit"') and the read fell back to the raw bundle
-        var st = db.prepare('INSERT INTO temp.' + t + ' (' + cols.map(function (c) { return '"' + c + '"'; }).join(',') + ') VALUES (' + cols.map(function () { return '?'; }).join(',') + ')');
-        rows.forEach(function (r) {
-          var lower = {}; for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) lower[String(k).toLowerCase()] = r[k];
-          try { st.run(cols.map(function (c) { var v = (r[c] !== undefined) ? r[c] : lower[String(c).toLowerCase()]; return v === undefined ? null : v; })); } catch (ei) {}
-        });
-        st.free(); done.push(t);
-        console.log('§MV-TIP-SHADOW table=' + t + ' base=' + base.length + ' tip=' + rows.length + ' created=' + ((folded && folded.created) || []).length);
-      } catch (e) { try { db.run('DROP TABLE IF EXISTS temp.' + t); } catch (e2) {} console.log('§MV-TIP-SHADOW table=' + t + ' FAILED ' + ((e && e.message) || e) + ' → raw bundle'); }
-    });
-    // §VIEW-SHADOW (ERP_FRIENDLY_OPS_LENS.md §44): a view in main resolves its tables in main, so it never sees the temp shadows above (M_InOut_CreateFrom_v listed no line of a PO made this session).
-    //   A TEMP copy of every main view that reads a shadowed table (directly or through another such view) resolves temp-first: the dictionary views see the tip like the tables do.
-    if (done.length) {
-      try {
-        var vs = db.exec("SELECT name, sql FROM main.sqlite_master WHERE type='view'"), list = vs.length ? vs[0].values : [], have = done.slice(), made = [], again = true;
-        while (again) {
-          again = false;
-          list.forEach(function (v) {
-            var vn = String(v[0]).toLowerCase(); if (have.indexOf(vn) >= 0) return;
-            var txt = String(v[1]).toLowerCase();
-            if (have.some(function (t) { return new RegExp('\\b' + t + '\\b').test(txt); })) {
-              try { db.run('DROP VIEW IF EXISTS temp.' + v[0]); db.run(String(v[1]).replace(/^\s*CREATE\s+VIEW/i, 'CREATE TEMP VIEW')); have.push(vn); made.push('view:' + v[0]); again = true; }
-              catch (ev) { console.log('§MV-TIP-SHADOW view=' + v[0] + ' FAILED ' + ((ev && ev.message) || ev)); }
-            }
-          });
-        }
-        if (made.length) { done = made.concat(done); console.log('§MV-TIP-SHADOW views=' + made.length + ' [' + made.map(function (m) { return m.slice(5); }).join(',') + ']'); }
-      } catch (e3) { console.log('§MV-TIP-SHADOW views FAILED ' + ((e3 && e3.message) || e3)); }
-    }
-    return done;
-  }
   // §TIPR (TEAMWORK_FRAMEWORK.md §41.2 L3; witness W-TIP-READERS TR3/TR4) - the host's ONE reader of "what this device holds" (idempiere.html _sqlRows) runs here for every data read, so it must be cheap and re-entrant.
   //   _tipTablesFor: the written tables a statement can see. No hint = all of them (a Trx runs arbitrary SQL). With the statement: only the written tables it names; a statement that names a VIEW gets all of them (a view reads tables
   //   this scan cannot see). Before this, every read re-materialised every written table (35 ms with 4 written; ad_session alone is written at login and cost 1.1 ms a call) and logged one §MV-TIP-SHADOW line each.
   //   _tipHeld: while a tip read is open, a nested one shadows only what the outer lacks and never drops the outer's temp tables (the inner Off used to).
   var _tipHeld = null;
-  function _tipTablesFor(db, sql) {
-    var all = _sideTables(SIDE);
-    if (!sql || !all.length) return all;
-    var words = {}; (String(sql).toLowerCase().match(/[a-z_][a-z0-9_]*/g) || []).forEach(function (w) { words[w] = 1; });
-    try { var vs = db.exec("SELECT name FROM main.sqlite_master WHERE type='view'"); if (vs.length && vs[0].values.some(function (v) { return words[String(v[0]).toLowerCase()]; })) return all; } catch (e) { return all; }
-    return all.filter(function (t) { return words[t]; });
-  }
-  function _tipShadowOff(db, done) { (done || []).forEach(function (t) { try { if (String(t).indexOf('view:') === 0) db.run('DROP VIEW IF EXISTS temp.' + t.slice(5)); else db.run('DROP TABLE IF EXISTS temp.' + t); } catch (e) {} }); }
   // ══ MODEL LAYER seam (bim-compiler prompts/ERP_MODEL_LAYER.md §Seams — Witness: W-MODEL-ORACLE, pilot replay) ══════
   // modelRun(spec, cb): ModelLayer.run over the bundle with EVERY session-written table tip-shadowed (so the model
   // reads what the user sees), env = the session's client/org/user + the recorded clock. cb(result|null).
-  function _sideTables(sdb) {
-    var out = {};
-    try { var r = sdb.exec("SELECT parameters FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0");
-      if (r.length) r[0].values.forEach(function (v) { try { var p = JSON.parse(v[0]); if (p && p.table) out[String(p.table).toLowerCase()] = 1; } catch (e) {} }); } catch (e) {}
-    return Object.keys(out);
-  }
-  function _modelQuery(db) {
-    return function (sql, params) {
-      var st = db.prepare(sql), out = [];
-      try { if (params && params.length) st.bind(params.map(function (v) { return v === undefined ? null : v; }));
-        while (st.step()) { var o = st.getAsObject(), r = {}; for (var k in o) r[String(k).toLowerCase()] = o[k]; out.push(r); } }
-      finally { st.free(); }
-      return out;
-    };
-  }
   // A-2/A-6 (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md A2-EDGE-2): the trx env is a VIEW of the one edge clock. The instant and the id come from the edge
   // the page installs (Env.edge(): erp/idempiere.html); the text from Env.stamp (the one local-stamp implementation). No edge = §ENV_NO_DATE + throw (A-3).
   function _modelEnv() {
@@ -1943,30 +1878,18 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var seen = {}, tabs = []; r.ops.forEach(function (o) { var t = o && (o.table || (o.params && o.params.table)); if (t && !seen[t]) { seen[t] = 1; tabs.push(t); } });
     if (tabs.length) PE.noteTouched(tabs);
   }
-  // withTipQuery(fn): fn(q) runs over the bundle with every session-written table tip-shadowed — the committed state the user sees (base + signed tip), exactly what the model layer reads
-  //   (modelRun below). Published for whole-SQL readers outside a save, e.g. the Home Performance gadget (bim-ootb prompts/CAPEX_DASHBOARD.md §5.24: it read the BASE, so a goal edited in its window
-  //   never reached the Home). Synchronous; returns fn's result; the shadows are dropped after fn, even if it throws.
-  function withTipQuery(fn) {
-    var out = null;
-    withBundle(function (db) {
-      if (!db) { out = fn(null); return; }
-      var sh = SIDE ? _tipShadowOn(db, _sideTables(SIDE)) : [];
-      try { out = fn(_modelQuery(db)); } finally { _tipShadowOff(db, sh); }
-    });
-    return out;
-  }
   function modelRun(spec, cb) {
     var ML = global.ModelLayer;
     if (!ML || typeof withBundle !== 'function') { cb(null); return; }
     _needThen(spec && spec.table, function () { _modelRunNow(spec, cb, ML); });
   }
   function _modelRunNow(spec, cb, ML) {
-    // §TIP_READ_HYDRATED: the tip shadow needs the sidecar; SIDE is hydrated lazily (withSidecar), so a read that
+    // §TIP_READ_HYDRATED: the tip shadow needs the sidecar; LC.SIDE is hydrated lazily (withSidecar), so a read that
     // lands before the first commit/hydration used to see the raw bundle (a saved tax edit read back as the seed 0%).
     // Wait for the sidecar (cb(null) if absent -> raw bundle, as before) so every model read folds the op log.
     withSidecar(function () { withBundle(function (db) {
       if (typeof _coBindUdf === "function") _coBindUdf(db);   // the stored-function UDFs (bomPriceStd, invoiceOpen ...) are on THIS db before any model transaction reads it (MProductPricing: 'no such function: bomPriceStd' rejected every line save as ProductNotOnPriceList)
-      var sh = SIDE ? _tipShadowOn(db, _sideTables(SIDE)) : [], r = null;
+      var sh = LC.SIDE ? _tipShadowOn(db, _sideTables(LC.SIDE)) : [], r = null;
       try { r = ML.run(_modelQuery(db), _modelEnv(), spec); }
       catch (e) { console.log('§MODEL-ERR ' + (e && e.message)); r = null; }
       finally { _tipShadowOff(db, sh); }
@@ -1982,19 +1905,19 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     withSidecar(function () { withBundle(function (db) {
       if (!db) { cb(null); return; }
       if (typeof _coBindUdf === "function") _coBindUdf(db);
-      var sh = SIDE ? _tipShadowOn(db, _sideTables(SIDE)) : [], r = null;
+      var sh = LC.SIDE ? _tipShadowOn(db, _sideTables(LC.SIDE)) : [], r = null;
       try { r = fn(db, _modelQuery(db), _modelEnv()); }
       catch (e) { console.log('§HELP_PEEK error ' + (e && e.message)); r = null; }
       finally { _tipShadowOff(db, sh); }
       cb(r);
     }); });
   }
-  function fireBeforeSaveHooks(e, vals, orig, cb) {
+  function fireBeforeSaveHooks(e, vals, orig, cb, id) {
     var MV = global.AdModelVal;
     if (!MV || typeof withBundle !== 'function') { cb(null); return; }
-    _needThen(e && e.key, function () { _fireBeforeSaveNow(e, vals, orig, cb, MV); });
+    _needThen(e && e.key, function () { _fireBeforeSaveNow(e, vals, orig, cb, MV, id); });
   }
-  function _fireBeforeSaveNow(e, vals, orig, cb, MV) {
+  function _fireBeforeSaveNow(e, vals, orig, cb, MV, id) {
     withBundle(function (db) {
       var out = null;
       if (typeof _coBindUdf === "function") _coBindUdf(db);   // same: the model beforeSave (MOrderLine pricing) calls the stored-function UDFs
@@ -2005,13 +1928,15 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
         var rec = {}, k;
         if (orig) for (k in orig) rec[k.toLowerCase()] = orig[k];
         for (k in vals) rec[k.toLowerCase()] = vals[k];
+        // WO-36: the record's key travels with the record (PO.get_ID() is known inside beforeSave): a changed row's hook that writes a CHILD (RequestEventHandler's History / Update row) needs its parent id
+        var pkc = String(e.key).toLowerCase() + '_id'; if (orig && id != null && rec[pkc] == null) { rec[pkc] = id; orig = Object.assign({}, orig); orig[pkc] = id; }
         var info = { table: e.key, record: rec, recordOld: orig || null };
         // ctx = the session document defaults the beforeSave hooks read (iDempiere's Env #context): chiefly the
         //   default Warehouse, which MOrder.warehouseMandatory fills from ctx when the order carries none. NON-INVENT:
         //   the warehouse is the session org's own active warehouse (else the client's first), read from m_warehouse.
         // FS-13 (§FS2k): the hooks read the TIP, not the raw bundle — MOrder.setBPartner (MOrder.java:752-774) must
         // see a location the user just created. Session-written tables are shadowed for this call only.
-        var shadowed = _tipShadowOn(db, SIDE ? _sideTables(SIDE) : ['c_bpartner_location', 'c_location', 'ad_user', 'c_bpartner']);
+        var shadowed = _tipShadowOn(db, LC.SIDE ? _sideTables(LC.SIDE) : ['c_bpartner_location', 'c_location', 'ad_user', 'c_bpartner']);
         var v;
         try {
           v = MV.fireHooks('BEFORE_SAVE', info, _docCtx(b));
@@ -2079,57 +2004,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // The signed kernel is the production W-CHAIN one (kernel_ops.js → window.KernelOps), loaded as a peer
   // <script>. If it (or sql.js) is absent we fall back to the E2 dry-run — never a silent failure.
   // ════════════════════════════════════════════════════════════════════════
-  var SIDE = null, SIDE_PENDING = false, SIDE_CBS = [], _SQL = null, _IDB = null, _warnedNoLock = false;
-  var _ROSTER = [], _UNPINNED = [], _EXCLUDED = { rows: 0, ids: [] }, _ADMIT = {};   // §59: rows whose signature no trusted key verifies; the memo is keyed op_hash+sig   // §58: SPKI hex of the keys the owner pinned (the door's); keys seen in the file and not pinned
-  var LEDGER = null;   // {dir, name} once a ledger folder is attached (bim-compiler prompts/CLI_ERP_IVR.md §55): the sidecar is then the shared JSONL file, not the IndexedDB `ops` store
-  function _LF() { return global.LedgerFile || null; }
-  function _ledgerBreak() { return global.__LEDGER_BREAK || ''; }   // witness falsifier seam (W-LEDGER-ATTACH): nolock | nojoin
-  function _unsupported(what) { console.log('§LEDGER unsupported in ledger-file mode: ' + what); return true; }
-  var SIDE_DBNAME = 'glassbowl_kernel_ops', SIDE_STORE = 'log', SIDE_KEY = 'kernel_ops.db';
-  // Implementing ERP_OPLOG_APPEND_ONLY_FIX.md F1/F3 — Witness: W-OPLOG-APPEND / W-COMMIT-LOCK.
-  // OPS_STORE — the NEW per-op append-only object store (F1), a sibling of the legacy `log` store in the
-  // SAME IndexedDB database (bumping SIDE_DBVERSION adds it without touching the legacy store/key — F10
-  // keeps the old blob untouched). SIDE_LOCK_NAME — the cross-tab commit mutex (F3).
-  var OPS_STORE = 'ops', SIDE_DBVERSION = 2, MIGRATE_MARKER_KEY = 'migrated-from-blob';
-  var SIDE_LOCK_NAME = 'erp-sidecar-commit';
-  function kernel() { return (typeof global.KernelOps !== 'undefined') ? global.KernelOps : null; }
-  function _flushSideCbs(arg) { var cbs = SIDE_CBS; SIDE_CBS = []; SIDE_PENDING = false; cbs.forEach(function (f) { try { f(arg); } catch (e) {} }); }
-
-  // _sideIdb — open the DEDICATED sidecar database (NEVER glassbowl_data.db's cache key). v1→v2 (F1):
-  // adds the new `ops` append-only store alongside the legacy `log` store — existing `log`/kernel_ops.db
-  // data is untouched by the upgrade (F10: the old blob is read by migration, never deleted here).
-  function _sideIdb(cb) {
-    try {
-      var req = global.indexedDB.open(SIDE_DBNAME, SIDE_DBVERSION);
-      req.onupgradeneeded = function () {
-        var db = req.result;
-        if (!db.objectStoreNames.contains(SIDE_STORE)) db.createObjectStore(SIDE_STORE);
-        if (!db.objectStoreNames.contains(OPS_STORE)) db.createObjectStore(OPS_STORE, { autoIncrement: true });
-      };
-      req.onsuccess = function () { cb(req.result); };
-      req.onerror = function () { cb(null); };
-    } catch (e) { cb(null); }
-  }
-  // _sidePersist — Implementing ERP_OPLOG_APPEND_ONLY_FIX.md F1 — Witness: W-OPLOG-APPEND.
-  // Appends the given kernel_ops row ids from `db` as INDIVIDUAL new records in the `ops` IndexedDB store
-  // (add(), never put()) — replaces the old whole-DB export()+put() single-blob overwrite entirely. Two
-  // tabs' concurrent commits now physically add() DIFFERENT, non-colliding records; neither can overwrite
-  // the other's bytes (this alone makes S3's disjoint-field total-op-loss structurally impossible).
-  // Returns a Promise so callers can await the append BEFORE releasing the cross-tab lock (F3) — a second
-  // tab's refresh must never observe "committed but not yet appended".
-  function _sidePersist(K, db, ids) {
-    if (!db || !_IDB || !K || !ids || !ids.length) return Promise.resolve();
-    try {
-      var rows = K.rowsByIds(db, ids);
-      var _app = LEDGER ? _LF().appendRows(LEDGER.dir, LEDGER.name, rows, { tip: rows[0].prev_hash, locked: true }).then(function (r) { if (!r.ok) throw new Error('ledger file append refused: ' + r.why); return rows.map(function (x) { return 'file:' + x.id; }); })
-                        : K.appendOpsRecords(_IDB, OPS_STORE, rows);
-      return _app.then(function (keys) {
-        rows.forEach(function (r, i) { console.log('§OPLOG-APPEND key=' + keys[i] + ' id=' + r.id + ' op_uuid=' + (r.op_uuid || 'null')); });
-        _bimStoreSync(rows);
-        return _relayPush(rows).then(function () { return _deliverCommitted(rows, db); });
-      }).catch(function (e) { console.warn('§OPLOG-APPEND error', e && e.message); });
-    } catch (e) { console.warn('§OPLOG-APPEND error', e && e.message); return Promise.resolve(); }
-  }
   // _bimStoreSync — every commit and every History reversal passes _sidePersist: a pushed Project Order row they touched is copied to the viewer's store (bim_orders_overlay.js syncRows). Never fails the commit. §DEL
   function _bimStoreSync(rows) {
     var B = global.BimOrdersOverlay, list = B && B.touched ? B.touched(rows) : [];
@@ -2154,38 +2028,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     if (!MV || typeof MV.deliverCommitted !== 'function') return Promise.resolve();
     return Promise.resolve(MV.deliverCommitted(rows, { db: db })).catch(function (e) { console.warn('§BUS_COMMITTED error', e && e.message); });
   }
-  // rebuildSide — Implementing prompts/TEAMWORK_FRAMEWORK.md §13.1 (W1) — Witness: W-TEAM-SO. GENERIC, table-agnostic: the sidecar as a PROJECTION of the comm log: build(oldRows, K) → the full
-  //   new row list; written through the SAME append-only `ops` store (new snapshots of every row, plus an `undone` tombstone for each id no longer present), under the SAME cross-tab lock.
-  function rebuildSide(build) {
-    var K = kernel();
-    if (LEDGER && _unsupported('rebuildSide (Team rebuild)')) return Promise.resolve({ ok: false, reason: 'ledger file mode' });
-    return new Promise(function (resolve) {
-      withSidecar(function (db0) {
-        if (!db0 || !K || !_IDB) { resolve({ ok: false, reason: 'sidecar/kernel/idb absent' }); return; }
-        _withFreshSide(K, function (db, done) {
-          var old = K.allRowsPlain(db);
-          Promise.resolve(build(old, K)).then(function (rows) {
-            // ids the projection no longer uses stay in the chain as undone rows (an undone row is still a chain member in readAll); persisting them AFTER the seal
-            // left the stored chain with members the sealed chain skipped → verifyChain=FAIL(prev_hash link / group torn) on the next hydrate (film footage 2026-10-24)
-            var have0 = {}; rows.forEach(function (r) { have0[r.id] = 1; });
-            rows = rows.concat(old.filter(function (r) { return !have0[r.id]; }).map(function (r) { var t = {}; for (var k in r) t[k] = r[k]; t.undone = 1; t.prev_hash = null; t.op_hash = null; t.sig = null; t.gid = null; return t; }))
-                       .sort(function (x, y) { return Number(x.id) - Number(y.id); });
-            db.run('DELETE FROM kernel_ops'); K.replayRowsInto(db, rows); db.__tipFoldCache = null;   // tip_fold memo is stamped (maxId,n,undoneN): never trust it across a rebuild
-            return Promise.resolve(K.sealChain(db)).then(function () {
-              var nu = K.allRowsPlain(db), have = {}; nu.forEach(function (r) { have[r.id] = 1; });
-              var tomb = old.filter(function (r) { return !have[r.id]; }).map(function (r) { var t = {}; for (var k in r) t[k] = r[k]; t.undone = 1; return t; });
-              return K.appendOpsRecords(_IDB, OPS_STORE, nu.concat(tomb)).then(function () {
-                return Promise.resolve(K.verifyChain(db)).then(function (v) {
-                  console.log('§TEAM-REBUILD rows=' + nu.length + ' was=' + old.length + ' tombstoned=' + tomb.length + ' verifyChain=' + (v && v.ok ? 'ok' : 'FAIL(' + (v && v.why) + ')'));
-                  done(); resolve({ ok: true, rows: nu.length, tombstoned: tomb.length, verify: v });
-                });
-              });
-            });
-          }).catch(function (e) { console.warn('§TEAM-REBUILD error', e && e.message); done(); resolve({ ok: false, reason: e && e.message }); });
-        });
-      });
-    });
-  }
   // syncNow — Implementing ERP_MULTIUSER_CONCURRENCY_POC.md §Relay Wiring item 2 — Witness: W-N-CONVERGE.
   // The manual Sync trigger's ACTUAL orchestration (crud_overlay.js is the caller, per the spec's
   // separation of concern — erp_sync_relay.js is transport-only). Reuses, verbatim, the SAME cross-tab
@@ -2193,7 +2035,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // with a same-tab-group commit mid-flight; and reuses, verbatim, window.ErpSyncFSM.rebase() — the
   // PROVEN rewind→apply-canonical→replay-pending→re-seal loop (scripts/test_kernel_relay.js W-RELAY,
   // scripts/test_kernel_rebase.js W-REBASE) — no new merge/seal logic is written here. After rebase
-  // rewrites+reseals the in-memory SIDE table, the merged canonical state is snapshotted
+  // rewrites+reseals the in-memory LC.SIDE table, the merged canonical state is snapshotted
   // (K.allRowsPlain, the SAME primitive F10's legacy-blob migration already uses) and appended as NEW
   // records into the append-only `ops` IDB store (K.appendOpsRecords, add()-only — never a put()/blob
   // overwrite) so a reload or a sibling tab's next hydrate replays to the SAME merged tip too.
@@ -2210,12 +2052,12 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     }
     withSidecar(function (db) {
       if (!db) { console.log('§SYNC_RELAY syncNow SKIP sidecar-absent'); if (cb) cb({ ok: false, reason: 'sidecar absent' }); return; }
-      if (LEDGER && _unsupported('syncNow (relay rebase)')) { if (cb) cb({ ok: false, reason: 'ledger file mode' }); return; }
+      if (LC.LEDGER && _unsupported('syncNow (relay rebase)')) { if (cb) cb({ ok: false, reason: 'ledger file mode' }); return; }
       _withFreshSide(K, function (freshDb, done) {
         var relayClient = RC.createRelayClient(relayUrl);
         Promise.resolve(FSM.rebase(freshDb, K, relayClient)).then(function (r) {
           var allRows = K.allRowsPlain(freshDb);
-          return K.appendOpsRecords(_IDB, OPS_STORE, allRows).then(function () {
+          return K.appendOpsRecords(LC.IDB, OPS_STORE, allRows).then(function () {
             return Promise.resolve(K.verifyChain(freshDb)).then(function (v) {
               console.log('§SYNC_RELAY syncNow applied=' + r.applied + ' tip=' + (v && v.tip) + ' len=' + (v && v.len) + ' verifyChain=' + (v && v.ok ? 'ok' : 'FAIL'));
               done();
@@ -2231,259 +2073,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     });
   }
   global.crudSyncNow = syncNow;   // witness/host seam — a real button click (or a host affordance) calls this
-  // _hydrateSide — Implementing ERP_OPLOG_APPEND_ONLY_FIX.md F2/F10 — Witness: W-OPLOG-APPEND / W-OPLOG-MIGRATE.
-  // Builds a FRESH sql.js Database from the append-only `ops` IndexedDB store: read every record in key
-  // order (cheap IDB cursor scan), replay each row back into a fresh kernel_ops table in that SAME order
-  // (F2 — the rows already carry their sealed prev_hash/op_hash/sig; replay restores them verbatim, it
-  // does not re-seal). On the FIRST hydrate of a pre-fix sidecar — no migration marker yet, AND the legacy
-  // whole-blob still holds data under the old `log`/kernel_ops.db key — the legacy blob's rows are
-  // exploded into individual `ops` records ONCE first (F10), so a pre-fix user's history carries forward
-  // rather than starting empty. The legacy blob key is NEVER put()/deleted by this — read-only, always
-  // (§Migration: "the old blob is never deleted by this migration"). Idempotent + best-effort: any
-  // failure along the migration path falls back straight to the (possibly-still-empty) read-all hydrate —
-  // it never blocks opening the sidecar.
-  function _hydrateSide(idbDb, SQL, K, cb) {
-    if (LEDGER) { _hydrateFromFile(SQL, K, cb); return; }
-    function readAllAndBuild() {
-      K.readAllOpsRecords(idbDb, OPS_STORE).then(function (rows) {
-        var db = new SQL.Database();
-        K.ensureTable(db);
-        K.replayRowsInto(db, rows);
-        Promise.resolve(K.verifyChain(db)).then(function (v) {
-          console.log('§OPLOG-HYDRATE ops=' + rows.length + ' tip=' + (v && v.tip ? v.tip : 'GENESIS') +
-                      ' source=readAll' + (v && v.ok === false ? ' verifyChain=FAIL(' + v.why + ')' : ''));
-          cb(db);
-        }).catch(function () { cb(db); });
-      }).catch(function (e) {
-        console.warn('§OPLOG-HYDRATE readAll error', e && e.message);
-        var db = new SQL.Database(); K.ensureTable(db); cb(db);
-      });
-    }
-    var mtx;
-    try { mtx = idbDb.transaction(SIDE_STORE, 'readonly'); } catch (e) { readAllAndBuild(); return; }
-    var mreq = mtx.objectStore(SIDE_STORE).get(MIGRATE_MARKER_KEY);
-    mreq.onsuccess = function () {
-      if (mreq.result) { readAllAndBuild(); return; }   // already migrated → straight to read-all (F2)
-      var greq;
-      try { greq = idbDb.transaction(SIDE_STORE, 'readonly').objectStore(SIDE_STORE).get(SIDE_KEY); }
-      catch (e) { readAllAndBuild(); return; }
-      greq.onsuccess = function () {
-        var legacyBuf = greq.result;
-        if (!legacyBuf) {   // brand-new user, no legacy blob at all — mark migrated (nothing to migrate)
-          try { idbDb.transaction(SIDE_STORE, 'readwrite').objectStore(SIDE_STORE).put(true, MIGRATE_MARKER_KEY); } catch (e) {}
-          readAllAndBuild(); return;
-        }
-        var legacyDb;
-        try { legacyDb = new SQL.Database(new Uint8Array(legacyBuf)); }
-        catch (e) { console.warn('§OPLOG-MIGRATE legacy blob unreadable, skipping (blob preserved, never deleted)', e && e.message); readAllAndBuild(); return; }
-        var legacyRows = K.allRowsPlain(legacyDb);
-        K.appendOpsRecords(idbDb, OPS_STORE, legacyRows).then(function (keys) {
-          try { idbDb.transaction(SIDE_STORE, 'readwrite').objectStore(SIDE_STORE).put(true, MIGRATE_MARKER_KEY); } catch (e) {}
-          var n = keys ? keys.length : 0;   // appendOpsRecords resolves with the assigned autoKeys array, not a count
-          Promise.resolve(K.verifyChain(legacyDb)).then(function (v) {
-            console.log('§OPLOG-MIGRATE legacyOps=' + legacyRows.length + ' migratedOps=' + n + ' chainValid=' + !!(v && v.ok));
-            console.log('§OPLOG-BLOB-PRESERVED unchanged=true');   // F10: old key was only READ, never put()/deleted
-            readAllAndBuild();
-          }).catch(function () {
-            console.log('§OPLOG-MIGRATE legacyOps=' + legacyRows.length + ' migratedOps=' + n + ' chainValid=false');
-            readAllAndBuild();
-          });
-        }).catch(function (e) {
-          console.warn('§OPLOG-MIGRATE append error', e && e.message, '(legacy blob preserved, will retry next open)');
-          readAllAndBuild();   // fail-open — never blocks opening
-        });
-      };
-      greq.onerror = function () { readAllAndBuild(); };
-    };
-    mreq.onerror = function () { readAllAndBuild(); };
-  }
-  // _hydrateFromFile — §55: the sidecar built from the shared ledger file (rows verbatim, as readAllAndBuild does from IndexedDB). Peers' keys (the door's) are added to the signer first, so the verify below can pass.
-  function _hydrateFromFile(SQL, K, cb) {
-    _LF().readRows(LEDGER.dir, LEDGER.name).then(function (rows) {
-      var db = new SQL.Database(); K.ensureTable(db); K.replayRowsInto(db, rows);
-      return _addPeers(rows).then(function () { return _admit(db, rows, K); }).then(function () { _applyMarkers(db, rows, K); return Promise.resolve(K.verifyChain(db)); }).then(function (v) {
-        console.log('§OPLOG-HYDRATE ops=' + rows.length + ' tip=' + (v && v.tip ? v.tip : 'GENESIS') + ' source=ledger-file' + (v && v.ok === false ? ' verifyChain=FAIL(' + v.why + ')' : '') + (_EXCLUDED.rows ? ' excluded=' + _EXCLUDED.rows : '')); cb(db);
-      });
-    }).catch(function (e) { console.warn('§OPLOG-HYDRATE ledger-file error', e && e.message); var db = new SQL.Database(); K.ensureTable(db); cb(db); });
-  }
-  // _applyMarkers — §61 (bim-compiler prompts/CLI_ERP_IVR.md, W-LEDGER-UNDO): the file's UNDO/REDO rows, read by the ONE rule (KernelOps.foldMarkers, the door's too). A marker the page did not
-  //   admit (§59) is not applied; its targets get undone=1 in THIS in-memory sidecar only. window.__LEDGER_BREAK='nomarker' skips it (witness falsifier).
-  function _applyMarkers(db, rows, K) {
-    if (!K.foldMarkers || _ledgerBreak() === 'nomarker') return;
-    var bad = (_EXCLUDED && _EXCLUDED.why) || {}, m = K.foldMarkers(rows, function (r) { return !!bad[r.id]; });
-    if (!m.markers) return;
-    if (m.undone.length) { db.run("UPDATE kernel_ops SET undone=1 WHERE undone=0 AND op_uuid IN (" + m.undone.map(function (u) { return "'" + String(u).replace(/'/g, "''") + "'"; }).join(',') + ")"); db.__tipFoldCache = null; }
-    console.log('§LEDGER markers=' + m.markers + ' undone=' + m.undone.length);
-  }
-  // _ledgerMark — §61 rule 1: in file mode an undo/redo is ONE new signed row (UNDO/REDO, targets = the op_uuids the gesture fold just picked), committed under the file lock like any commit.
-  function _ledgerMark(K, kind, pick, after) {
-    _withFreshSide(K, function (freshDb, done) {
-      var g = pick(freshDb), list = kind === 'UNDO' ? g.undone : g.redone, ids = list.map(function (u) { return u.id; });
-      if (!ids.length) { console.log('§LEDGER ' + kind + ' nothing to ' + kind.toLowerCase()); done(); after(g, null); return; }
-      var r = freshDb.exec('SELECT op_uuid FROM kernel_ops WHERE id IN (' + ids.join(',') + ') ORDER BY id'), uuids = r.length ? r[0].values.map(function (v) { return v[0]; }) : [];
-      _serializeCommit(function () {
-        return Promise.resolve(K.commitGroup(freshDb, [{ op_type: kind, params: { op_type: kind, targets: uuids } }], _commitMeta())).then(function (res) {
-          if (!res || res.committed !== true) { console.warn('§LEDGER ' + kind + ' not committed ' + (res && res.reason)); after(g, null); return; }
-          return _sidePersist(K, freshDb, res.ids).then(function () { console.log('§LEDGER ' + kind + ' row id=' + res.ids[0] + ' targets=' + uuids.length + ' gid=' + (g.gid || 'none')); after(g, res.ids[0]); });
-        });
-      }).catch(function (e) { console.warn('§LEDGER ' + kind + ' error', e && e.message); }).then(function () { done(); }, function () { done(); });
-    });
-  }
-  // _admit — §59 (bim-compiler prompts/CLI_ERP_IVR.md): per-row ADMISSION. A row counts only if its signature verifies under this device's key or a pinned peer (v2: content hash, v1: op_hash; no signature: no).
-  //   A group (gid) is admitted whole. Rows not admitted are marked undone=1 in THIS in-memory sidecar only (every fold reads undone=0), never in the file. Memoised by op_hash+sig. window.__LEDGER_BREAK='noenforce' skips it (witness falsifier).
-  function _admit(db, rows, K) {
-    _EXCLUDED = { rows: 0, ids: [] };
-    var S = global.ErpSigner; if (!S || !S.verify || _ledgerBreak() === 'noenforce') return Promise.resolve();
-    var bad = {}, byGid = {};
-    return rows.reduce(function (acc, r) {
-      return acc.then(function () {
-        if (r.undone) return;   // already out of the fold (a legacy undo): not ours to judge
-        var memo = r.op_hash + '|' + r.sig;
-        if (_ADMIT[memo] !== undefined) { if (!_ADMIT[memo]) bad[r.id] = _ADMIT[memo + 'why'] || 'untrusted'; return; }
-        var base = !r.sig ? null : (K._isV2(r.parameters) ? K._contentHash(r) : Promise.resolve(r.op_hash));
-        return Promise.resolve(base).then(function (h) { return h ? S.verify(h, r.sig) : false; }).then(function (ok) {
-          var why = !r.sig ? 'unsigned' : null; if (!ok && !why) { var k = null; try { k = JSON.parse(r.parameters).signed_by; } catch (e) {} why = (k && k !== S.pubKeyHex && _ROSTER.indexOf(k) < 0) ? 'unpinned' : 'forged'; }
-          _ADMIT[memo] = !!ok; if (!ok) { _ADMIT[memo + 'why'] = why; bad[r.id] = why; }
-        });
-      });
-    }, Promise.resolve()).then(function () {
-      rows.forEach(function (r) { if (r.gid != null && bad[r.id]) byGid[r.gid] = bad[r.id]; });
-      rows.forEach(function (r) { if (r.gid != null && byGid[r.gid] && !bad[r.id] && !r.undone) bad[r.id] = byGid[r.gid] + '-group'; });   // the torn-group rule
-      var ids = Object.keys(bad).map(Number).sort(function (a, b) { return a - b; });
-      if (ids.length) { db.run('UPDATE kernel_ops SET undone=2 WHERE id IN (' + ids.join(',') + ')'); db.__tipFoldCache = null;   // §61 rule 3: 2 = not trusted (out of every fold, which reads undone=0), never redone (redo reads undone=1)
-        var why = {}; ids.forEach(function (i) { var w = String(bad[i]).replace(/-group$/, ''); why[w] = (why[w] || 0) + 1; });
-        console.log('§LEDGER excluded rows=' + ids.length + ' ids=' + ids.slice(0, 20).join(',') + ' why=' + JSON.stringify(why)); }
-      _EXCLUDED = { rows: ids.length, ids: ids, why: bad };
-    });
-  }
-  // _addPeers — §58: ONLY pinned keys become peers. A key the file names (`signed_by`) that is neither this device's nor pinned is REPORTED (ledgerInfo().unpinned, §LEDGER unpinned) and its rows fail verifyChain.
-  //   LEDGER_PIN_BREAK 'tofu' (window.__LEDGER_BREAK = 'tofu') is the old add-everything rule, kept only as the witness falsifier.
-  function _fp(spkiHex) {
-    var b = new Uint8Array(spkiHex.length / 2); for (var i = 0; i < b.length; i++) b[i] = parseInt(spkiHex.substr(i * 2, 2), 16);
-    return global.crypto.subtle.digest('SHA-256', b).then(function (d) { var h = Array.prototype.map.call(new Uint8Array(d), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 16); return h.replace(/(.{4})(?=.)/g, '$1-'); });
-  }
-  function _addPeers(rows) {
-    var S = global.ErpSigner, seen = {}, n = {}, ps = [];
-    if (!S || !S.addPeer) return Promise.resolve();
-    rows.forEach(function (r) { var k; try { k = JSON.parse(r.parameters).signed_by; } catch (e) { k = null; } if (k && k !== S.pubKeyHex) { n[k] = (n[k] || 0) + 1; if (!seen[k]) { seen[k] = 1; if (_ROSTER.indexOf(k) >= 0 || _ledgerBreak() === 'tofu') ps.push(S.addPeer(k)); } } });
-    var unk = Object.keys(n).filter(function (k) { return _ROSTER.indexOf(k) < 0 && _ledgerBreak() !== 'tofu'; });
-    return Promise.all(ps).then(function () { return Promise.all(unk.map(function (k) { return _fp(k).then(function (fp) { console.log('§LEDGER unpinned key fp=' + fp + ' rows=' + n[k]); return { kid: k, fp: fp, rows: n[k] }; }); })); }).then(function (u) { _UNPINNED = u; });
-  }
-  function ledgerSetRoster(list) { _ROSTER = (list || []).slice(); _ADMIT = {}; return _ROSTER.length; }
-  // ledgerPin — trust one key the file named: it joins the roster, the sidecar is re-read from the file so verifyChain sees it. Resolves {ok, roster}; the caller (ledger_ui.js) saves the roster.
-  function ledgerPin(kid) {
-    var K = kernel();
-    return new Promise(function (resolve) {
-      if (!LEDGER || !K || !_SQL) { resolve({ ok: false, reason: 'not attached' }); return; }
-      if (_ROSTER.indexOf(kid) < 0) _ROSTER.push(kid);
-      _ADMIT = {};   // a pinned key re-admits the rows it signed: forget every cached refusal
-      console.log('§LEDGER pinned key ' + kid.slice(0, 16) + '...');
-      _hydrateSide(_IDB, _SQL, K, function (db) { SIDE = db; resolve({ ok: true, roster: _ROSTER.slice() }); });
-    });
-  }
-  // ledgerUnpin — §62 (bim-compiler prompts/CLI_ERP_IVR.md, W-LEDGER-ROSTER): take trust back. The key leaves the roster AND the signer's peers, the sidecar is re-read from the file, so its rows stop counting
-  //   (all of them, past ones too: the file has no trusted clock). Resolves {ok, roster}; the caller (ledger_ui.js) saves the roster.
-  function ledgerUnpin(kid) {
-    var K = kernel();
-    return new Promise(function (resolve) {
-      if (!LEDGER || !K || !_SQL) { resolve({ ok: false, reason: 'not attached' }); return; }
-      _ROSTER = _ROSTER.filter(function (k) { return k !== kid; }); _ADMIT = {};
-      if (global.ErpSigner && global.ErpSigner.removePeer) global.ErpSigner.removePeer(kid);
-      console.log('§LEDGER untrusted key ' + kid.slice(0, 16) + '...');
-      _hydrateSide(_IDB, _SQL, K, function (db) { SIDE = db; resolve({ ok: true, roster: _ROSTER.slice() }); });
-    });
-  }
-  function ledgerRoster() { return _ROSTER.slice(); }
-  // _withFreshSide — Implementing ERP_OPLOG_APPEND_ONLY_FIX.md F3/F4 — Witness: W-COMMIT-LOCK.
-  // Re-hydrates SIDE from the ops store's CURRENT contents (a full read-all + replay via _hydrateSide —
-  // correctness over micro-perf for this CORE pass; §Cross-tab coordination: "either is correct, the
-  // former is cheaper") and hands the FRESH db to `task`, while holding the navigator.locks cross-tab
-  // mutex — so a second tab's commit can only begin gating/sealing AFTER the first tab's just-appended
-  // rows are visible to it. This is what closes the S4 gap that per-op storage (F1) alone does not: two
-  // tabs can no longer both seal against the SAME stale tip. `task(freshDb, done)` MUST call done() when
-  // the whole critical section (gate→seal→append) has finished, so the lock isn't released early.
-  // No navigator.locks support (older browser) → falls back to running unlocked (best-effort, same
-  // residual cross-tab risk as pre-fix; logged ONCE so the degradation is visible, never silent).
-  function _withFreshSide(K, task) {
-    function run(done) {
-      if (!_IDB || !_SQL) { task(SIDE, done); return; }
-      if (LEDGER && _ledgerBreak() !== 'nolock') {   // §55 rule 2: the file lock spans hydrate -> seal -> append, so the door cannot land a line in between
-        _LF().lockAcquire(LEDGER.dir, LEDGER.name).then(function (lk) {
-          _hydrateSide(_IDB, _SQL, K, function (freshDb) { SIDE = freshDb; task(SIDE, function () { Promise.resolve(lk.release()).then(done, done); }); });
-        }, function (e) { console.warn('§LEDGER lock error', e && e.message); toast('The ledger file is busy - nothing was saved. Try again.'); done(); });
-        return;
-      }
-      _hydrateSide(_IDB, _SQL, K, function (freshDb) { SIDE = freshDb; task(SIDE, done); });
-    }
-    if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) {
-      return navigator.locks.request(SIDE_LOCK_NAME, function () {
-        return new Promise(function (resolve) { run(resolve); });
-      });
-    }
-    if (!_warnedNoLock) { _warnedNoLock = true; console.warn('§COMMIT-LOCK unavailable (no navigator.locks) — cross-tab serialization NOT active this session'); }
-    return new Promise(function (resolve) { run(resolve); });
-  }
-  // withSidecar — lazily build/hydrate the sidecar log DB (a separate sql.js Database), ensure the kernel
-  // table, then run cb(SIDE). cb(null) if sql.js/kernel unavailable (caller falls back to dry-run).
-  // Implementing ERP_OPLOG_APPEND_ONLY_FIX.md F2/F10 — Witness: W-OPLOG-APPEND / W-OPLOG-MIGRATE: hydration
-  // is now read-all-and-replay from the `ops` store (via _hydrateSide), not a single fixed blob key.
-  function withSidecar(cb) {
-    if (SIDE) { cb(SIDE); return; }
-    SIDE_CBS.push(cb);
-    if (SIDE_PENDING) return;
-    var K = kernel();
-    if (typeof global.initSqlJs !== 'function' || !K) { _flushSideCbs(null); return; }
-    SIDE_PENDING = true;
-    global.initSqlJs({ locateFile: function (f) { return 'sqljs/' + f; } }).then(function (SQL) {
-      _sideIdb(function (idbDb) {
-        if (!idbDb) {
-          try { SIDE = new SQL.Database(); K.ensureTable(SIDE); } catch (e) { SIDE = null; }
-          _flushSideCbs(SIDE); return;
-        }
-        _SQL = SQL; _IDB = idbDb;   // remembered for the cross-tab refresh (F3) and future persists
-        _hydrateSide(idbDb, SQL, K, function (db) { SIDE = db; _flushSideCbs(SIDE); });
-      });
-    }).catch(function () { _flushSideCbs(null); });
-  }
-
-  // attachLedger — §55 (bim-compiler prompts/CLI_ERP_IVR.md): make a folder's JSONL the sidecar. Under the file lock it JOINS the page's own IndexedDB history once (rows whose op_uuid the file already holds are
-  //   dropped; an empty file takes the rows verbatim; otherwise they are rebased onto the file's tip: ids shifted, chain re-sealed by KernelOps.sealFrom, a v2 sig kept, a v1 row signed again by this device),
-  //   then hydrates from the file. The IndexedDB rows stay where they are. dir = a FileSystemDirectoryHandle (or a same-shaped fake). Resolves {ok, joined, fileRows} | {ok:false, reason}.
-  function attachLedger(dir, name) {
-    name = name || 'ops.jsonl';
-    var K = kernel(), LF = _LF();
-    return new Promise(function (resolve) {
-      if (!K || !LF) { resolve({ ok: false, reason: 'kernel or ledger_file.js absent' }); return; }
-      if (LEDGER) { resolve({ ok: false, reason: 'already attached' }); return; }
-      withSidecar(function (db0) {
-        if (!db0 || !_IDB || !_SQL) { resolve({ ok: false, reason: 'sidecar/IndexedDB absent' }); return; }
-        LF.lockAcquire(dir, name).then(function (lk) {
-          function fin(r) { Promise.resolve(lk.release()).then(function () { resolve(r); }, function () { resolve(r); }); }
-          Promise.all([LF.readRows(dir, name), K.readAllOpsRecords(_IDB, OPS_STORE)]).then(function (res) {
-            var fileRows = res[0], tmp = new _SQL.Database(); K.ensureTable(tmp); K.replayRowsInto(tmp, res[1]);
-            var have = {}; fileRows.forEach(function (r) { have[r.op_uuid] = 1; });
-            var todo = _ledgerBreak() === 'nojoin' ? [] : K.allRowsPlain(tmp).filter(function (r) { return !have[r.op_uuid]; }).sort(function (a, b) { return Number(a.id) - Number(b.id); });
-            var tip = fileRows.length ? fileRows[fileRows.length - 1].op_hash : LF.GENESIS, rows = todo;
-            var made = Promise.resolve();
-            if (todo.length && fileRows.length) {   // rebase onto the file's tip
-              var base = Number(fileRows[fileRows.length - 1].id), jdb = new _SQL.Database(); K.ensureTable(jdb); K.replayRowsInto(jdb, fileRows);
-              var shifted = todo.map(function (r, i) { var t = {}; for (var k in r) t[k] = r[k]; t.id = base + i + 1; t.prev_hash = null; t.op_hash = null; if (!K._isV2(r.parameters)) t.sig = null; return t; });
-              K.replayRowsInto(jdb, shifted);
-              made = Promise.resolve(K.sealFrom(jdb)).then(function () { rows = K.rowsByIds(jdb, shifted.map(function (r) { return r.id; })); });
-            }
-            return made.then(function () { return rows.length ? LF.appendRows(dir, name, rows, { tip: tip, locked: true }) : { ok: true }; }).then(function (r) {
-              if (!r.ok) { console.warn('§LEDGER attach append refused: ' + r.why); fin({ ok: false, reason: 'append ' + r.why }); return; }
-              LEDGER = { dir: dir, name: name };
-              _hydrateSide(_IDB, _SQL, K, function (db) { SIDE = db; console.log('§LEDGER attached name=' + name + ' fileRows=' + fileRows.length + ' joined=' + rows.length + ' rebased=' + (todo.length && fileRows.length ? 'Y' : 'N')); fin({ ok: true, joined: rows.length, fileRows: fileRows.length }); });
-            });
-          }).catch(function (e) { console.warn('§LEDGER attach error', e && e.message); fin({ ok: false, reason: e && e.message }); });
-        }, function (e) { resolve({ ok: false, reason: 'lock: ' + (e && e.message) }); });
-      });
-    });
-  }
-  // detachLedger — back to the IndexedDB sidecar. Rows written to the file after the attach stay in the file (the page does not copy them back).
-  function detachLedger() { LEDGER = null; SIDE = null; SIDE_PENDING = false; _UNPINNED = []; _EXCLUDED = { rows: 0, ids: [] }; console.log('§LEDGER detached (rows made while attached stay in the file)'); return true; }
-  function ledgerInfo() { return { attached: !!LEDGER, name: LEDGER && LEDGER.name, unpinned: _UNPINNED.slice(), roster: _ROSTER.length, excluded: { rows: _EXCLUDED.rows, ids: _EXCLUDED.ids.slice() }, rows: SIDE ? (SIDE.exec('SELECT COUNT(*) FROM kernel_ops')[0] || { values: [[0]] }).values[0][0] : null }; }
 
   // dryProcess — the E2 fallback (kernel/sql.js absent): log the op, paint the bar, mark dry-run.
   function dryProcess(op) {
@@ -2692,17 +2281,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     });
   }
 
-  // _serializeCommit — run a signed commit EXCLUSIVELY. commitGroup is async (it awaits crypto.subtle.digest to
-  // seal the hash chain), so two commits launched on the same sidecar db interleave at the await points and TEAR
-  // the chain — the grid gear-batch fans N completes synchronously, the exact trigger (a later row's write was
-  // silently lost). Chain every signed commit through ONE queue: each reads a stable tip, seals + persists, then
-  // the next begins. task() must return a Promise; a rejected task must not wedge the queue. (S1/J5 hardening.)
-  var _commitChain = Promise.resolve();
-  function _serializeCommit(task) {
-    var run = _commitChain.then(task, task);
-    _commitChain = run.catch(function () {});
-    return run;
-  }
 
   // commitProcess — the REAL signed write loop (W-CHAIN), now via §I-K commitGroup (Phase 3, UI tier):
   // completeFanout → buildDocActionGroup → commitGroup(db, groupOps, {gid}) → verifyChain → persist
@@ -2783,7 +2361,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // glassbowl.html's foldDocOps → crudFoldBack(key,from,to) plumbing is REUSED UNCHANGED.
   function foldBackDocOp(key, fromStatus, toStatus) {
     var K = kernel();
-    if (LEDGER && K && K.foldMarkers) {   // §61: the undo is a new UNDO row in the shared file, never a re-appended id
+    if (LC.LEDGER && K && K.foldMarkers) {   // §61: the undo is a new UNDO row in the shared file, never a re-appended id
       _ledgerMark(K, 'UNDO', function (db) { return CORE.foldBackGroup(db, K); }, function (g) {
         console.log('§FOLD-BACK key=' + key + ' status=' + (toStatus || '?') + '→' + fromStatus + ' ops=' + g.undone.length + ' ledger=marker'); setDocStatus(key, fromStatus, 'completed', []); });
       return;
@@ -2811,7 +2389,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // the WHOLE gid in commit order when it is a group; the single op otherwise).
   function foldForwardDocOp(key, toStatus) {
     var K = kernel();
-    if (LEDGER && K && K.foldMarkers) {   // §61: a new REDO row; redo reads undone=1 only, so a row the page did not trust (undone=2) never comes back
+    if (LC.LEDGER && K && K.foldMarkers) {   // §61: a new REDO row; redo reads undone=1 only, so a row the page did not trust (undone=2) never comes back
       _ledgerMark(K, 'REDO', function (db) { return CORE.foldForwardGroup(db, K); }, function (g) {
         console.log('§FOLD-FORWARD key=' + key + ' status=→' + toStatus + ' ops=' + g.redone.length + ' ledger=marker'); setDocStatus(key, toStatus, 'completed', []); });
       return;
@@ -2879,7 +2457,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     //   sequences made or bumped by earlier saves of this session live only in the op log, so reading the bundle row showed 1000000 again for the 2nd..Nth document (W-DOCNO preview == saved)
     var ML0 = global.ModelLayer, MT0 = global.ModelTrade;
     if (ML0 && MT0 && MT0.getDocumentNoByDocType && !global.__docnoOldPreview) {   // __docnoOldPreview: witness mutant only (witness_docno_page DOCNO_PAGE_MUT=preview)
-      var sh0 = SIDE ? _tipShadowOn(mdb, ['ad_sequence', 'ad_sequence_no']) : [], pv = null;
+      var sh0 = LC.SIDE ? _tipShadowOn(mdb, ['ad_sequence', 'ad_sequence_no']) : [], pv = null;
       try {
         var trx0 = new ML0.Trx(_modelQuery(mdb), _modelEnv()), rec0 = {};
         Object.keys(fields || {}).forEach(function (k) { rec0[k.toLowerCase()] = fields[k]; });
@@ -2912,8 +2490,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     try {
       var mdb = globalThis.__idmpDb;
       if (seqId == null && seqName) { var r = mdb.exec("SELECT AD_Sequence_ID FROM AD_Sequence WHERE UPPER(Name)=UPPER('" + String(seqName).replace(/'/g, "''") + "') AND IsActive='Y' AND IsTableID='N'" + _seqClientTerm() + " LIMIT 1"); seqId = r.length ? r[0].values[0][0] : null; }
-      if (seqId == null || !SIDE) return base;
-      var tv = CORE.tipValues(SIDE, 'ad_sequence', seqId, _readBranch());
+      if (seqId == null || !LC.SIDE) return base;
+      var tv = CORE.tipValues(LC.SIDE, 'ad_sequence', seqId, _readBranch());
       return (tv && tv.currentnext != null) ? Number(tv.currentnext) : base;
     } catch (e) { return base; }
   }
@@ -2932,7 +2510,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       var given = fields ? (fields['DocumentNo'] != null ? fields['DocumentNo'] : fields['documentno']) : null;
       if (given != null && (/^<.*>$/.test(String(given)) || _previewIssued[String(given)])) given = null;   // PO.saveNew :3571-3572
       if (given != null && String(given) !== '') return null;                                 // a manually entered number is kept
-      var sh = SIDE ? _tipShadowOn(mdb, ['ad_sequence', 'ad_sequence_no']) : [], v = null, ops = [];
+      var sh = LC.SIDE ? _tipShadowOn(mdb, ['ad_sequence', 'ad_sequence_no']) : [], v = null, ops = [];
       try {
         var trx = new ML.Trx(_modelQuery(mdb), _modelEnv()), rec = {};
         Object.keys(fields || {}).forEach(function (k) { rec[k.toLowerCase()] = fields[k]; });
@@ -3046,7 +2624,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       }
       // Implementing ERP_OPLOG_APPEND_ONLY_FIX.md F3/F4 — Witness: W-COMMIT-LOCK. The whole
       // refresh-tip→gate→seal→append critical section now runs under the cross-tab commit lock, against
-      // a FRESHLY re-hydrated SIDE (never the possibly-stale in-memory carryover) — this is what makes
+      // a FRESHLY re-hydrated LC.SIDE (never the possibly-stale in-memory carryover) — this is what makes
       // the owner/CAS gate compare against the truly-current tip and stops two tabs sealing onto the
       // same stale prev_hash (the S3/S4 fork/loss shape _withFreshSide's header explains in full).
       _withFreshSide(K, function (freshDb, done) {
@@ -3075,7 +2653,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var ML = global.ModelLayer;
     if (!ML || typeof ML.notNullError !== 'function' || typeof withBundle !== 'function' || (op.op_type !== 'CRUD_CREATE' && op.op_type !== 'CRUD_UPDATE')) { cb(null); return; }
     withBundle(function (bdb) {
-      var err = null, sh = SIDE ? _tipShadowOn(bdb, _sideTables(SIDE)) : [];
+      var err = null, sh = LC.SIDE ? _tipShadowOn(bdb, _sideTables(LC.SIDE)) : [];
       try {
         var t = String(op.table).toLowerCase(), trx = new ML.Trx(_modelQuery(bdb), _modelEnv()), rec = {}, k;
         if (op.op_type === 'CRUD_CREATE') {
@@ -3108,7 +2686,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       var AR = global.AdRule;
       if (!ML || op.op_type === 'CRUD_DELETE' || !AR || typeof AR.hasRows !== 'function' || typeof withBundle !== 'function') { cb([]); return; }
       withBundle(function (bdb) {
-        var sh0 = SIDE ? _tipShadowOn(bdb, _sideTables(SIDE)) : [], any = false;
+        var sh0 = LC.SIDE ? _tipShadowOn(bdb, _sideTables(LC.SIDE)) : [], any = false;
         try { any = AR.hasRows(_modelQuery(bdb), op.table, op.op_type === 'CRUD_CREATE' ? ['TAN'] : ['TAC']); } catch (e) { any = false; } finally { _tipShadowOff(bdb, sh0); }
         if (any) _modelAfterSaveGo(op, db, cb); else cb([]);
       });
@@ -3135,7 +2713,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var nextId = 1; try { var r = db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); if (r.length) nextId = Number(r[0].values[0][0]) + 1; } catch (e) {}
     var pk = op.table + '_id', rec, old = null;
     withBundle(function (bdb) {
-      var sh = SIDE ? _tipShadowOn(bdb, _sideTables(SIDE)) : [];
+      var sh = LC.SIDE ? _tipShadowOn(bdb, _sideTables(LC.SIDE)) : [];
       try {
         if (op.op_type === 'CRUD_CREATE') { rec = Object.assign({}, op.fields); rec[pk] = -nextId; }
         else { old = _modelQuery(bdb)('SELECT * FROM ' + op.table + ' WHERE ' + pk + '=?', [op.id])[0] || null; rec = Object.assign({}, old || {});
@@ -3177,28 +2755,24 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
         var groupOps = [{ op_type: op.op_type, op_uuid: op.op_uuid || null, params: params }];
         if (modelOps.length) _resolveOpRefs(db, [params].concat(modelOps)).slice(1).forEach(function (mo) { groupOps.push({ op_type: mo.op_type, op_uuid: null, params: mo }); });
         if (op._seqOp) [].concat(op._seqOp).forEach(function (so) { groupOps.push({ op_type: so.op_type || 'CRUD_UPDATE', op_uuid: null, params: so }); });   // MSequence bump(s), same group (last: no op-index shift)
-        Promise.resolve(K.commitGroup(db, groupOps, _commitMeta())).then(function (res) {
+        LC.sealAndPersist(K, db, groupOps).then(function (r) {
+          var res = r.res, v = r.v;
           if (!res || res.committed !== true) { console.warn('§CRUD ' + op.op_type + ' commitGroup not-committed reason=' + (res && res.reason || '?')); dryCrud(op); done(); return; }
-          // T7 fix 2 (W-T7-INC): hot-path verify is tip-cached incremental (first call of a session is full).
-          return Promise.resolve((K.verifyChainIncremental || K.verifyChain)(db)).then(function (v) {
-            return _sidePersist(K, db, res.ids).then(function () {
-              var cols = op.changes ? Object.keys(op.changes).join(',') : (op.fields ? Object.keys(op.fields).join(',') : '-');
-              console.log('§CRUD-PERSIST key=' + op.key + ' id=' + (op.id == null ? 'null' : op.id) + ' op=' + op.op_type + ' cols=' + cols + ' source=sidecar gid=' + res.gid + ' ops=' + res.ids.length + ' sealed=' + res.sealed + ' verifyChain=' + (v && v.ok ? 'ok' : 'FAIL'));
-              _deliverObserved(op._observed, res, 1, groupOps); op._observed = null;
-              docDot(CORE.docLabel(op, fname(op.key)), op);
-              toast(op.verb.toUpperCase() + ' ' + fname(op.key) + ' — saved (signed)' + (v && v.ok ? '' : ' (verify FAIL!)'));
-              // W-AD-SELFEDIT-LIVE — announce the committed write so a host can refold on a dictionary edit
-              // (AD_Field/AD_Window/AD_Tab → form/menu rebuilds = re-read the dictionary, not recompile).
-              // §GT: a CREATE carries its exact synthetic pk (-opId, crud_core listTip) so the host makes THAT row current
-              //   (GridTable.dataSave keeps the saved record current, M/GridTable.java:1848-1854) — no guessing.
-              var createdId = op.op_type === 'CRUD_CREATE' ? -Number(res.ids[0]) : null;
-              try { global.dispatchEvent(new CustomEvent('overlay:committed',
-                { detail: { table: op.table, op_type: op.op_type, id: op.id == null ? null : op.id, createdId: createdId } })); } catch (ev) {}
-              _settleSave({ ok: true, op_type: op.op_type, createdId: createdId });
-              if (op._onDone) op._onDone({ ok: true });
-              done();
-            });
-          });
+          var cols = op.changes ? Object.keys(op.changes).join(',') : (op.fields ? Object.keys(op.fields).join(',') : '-');
+          console.log('§CRUD-PERSIST key=' + op.key + ' id=' + (op.id == null ? 'null' : op.id) + ' op=' + op.op_type + ' cols=' + cols + ' source=sidecar gid=' + res.gid + ' ops=' + res.ids.length + ' sealed=' + res.sealed + ' verifyChain=' + (v && v.ok ? 'ok' : 'FAIL'));
+          _deliverObserved(op._observed, res, 1, groupOps); op._observed = null;
+          docDot(CORE.docLabel(op, fname(op.key)), op);
+          toast(op.verb.toUpperCase() + ' ' + fname(op.key) + ' — saved (signed)' + (v && v.ok ? '' : ' (verify FAIL!)'));
+          // W-AD-SELFEDIT-LIVE — announce the committed write so a host can refold on a dictionary edit
+          // (AD_Field/AD_Window/AD_Tab → form/menu rebuilds = re-read the dictionary, not recompile).
+          // §GT: a CREATE carries its exact synthetic pk (-opId, crud_core listTip) so the host makes THAT row current
+          //   (GridTable.dataSave keeps the saved record current, M/GridTable.java:1848-1854) — no guessing.
+          var createdId = op.op_type === 'CRUD_CREATE' ? -Number(res.ids[0]) : null;
+          try { global.dispatchEvent(new CustomEvent('overlay:committed',
+            { detail: { table: op.table, op_type: op.op_type, id: op.id == null ? null : op.id, createdId: createdId } })); } catch (ev) {}
+          _settleSave({ ok: true, op_type: op.op_type, createdId: createdId });
+          if (op._onDone) op._onDone({ ok: true });
+          done();
         }).catch(function (er) { console.warn('§CRUD ' + op.op_type + ' commit error', er && er.message); dryCrud(op); done(); });
       } catch (er) { console.warn('§CRUD ' + op.op_type + ' commit error', er && er.message); dryCrud(op); done(); }
     });
@@ -3227,93 +2801,11 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // (none of these ops are owner-gated — every op is a fresh CREATE, matching commitCrud's own "CREATE has
   // no prior owner to gate" note). K.commitGroup's own atomicity guarantee means every op in the group
   // commits together or none do. cb(result) — result = {committed, gid?, ids?, sealed?, verifyOk?, reason?}.
-  // _resolveOpRefs — §KIND2-READBACK (prompts/AGENT_QUEUE.md §K2RB.4). A KIND-2 generator commits a NEW
-  // parent document and its lines in ONE group, so a line's parent FK cannot be written by the caller:
-  // a listTip-created row's pk is the SYNTHETIC negated kernel-op id, which does not exist until the
-  // group is staged. The placeholder {__opRef:i} means "the pk of the row op i creates" and is resolved
-  // HERE, inside the same _withFreshSide window commitGroup is about to stage against — so this is a
-  // READ of the id law the kernel already relies on itself, not a prediction across a gap:
-  //   kernel_ops.js:526-530 — "The staged ops will receive ids = max(id)+1..+N on insert … They are
-  //   contiguous because INTEGER PRIMARY KEY auto-increments monotonically and this group is a single
-  //   transaction."
-  // and crud_core.listTip:414 gives a CRUD_CREATE row the pk `-opId`. Hence op i ⇒ pk -(nextId+i).
-  // Returns a COPY (never mutates the caller's ops); an unresolvable ref is left as-is and logged, so a
-  // shape this does not understand fails loudly instead of committing a silent null FK.
-  function _resolveOpRefs(db, ops) {
-    var hasRef = ops.some(function (o) { return o && o.id && typeof o.id === 'object' && o.id.__opRef != null; }) || ops.some(function (o) {
-      var f = o && o.fields; if (!f) return false;
-      for (var k in f) if (f.hasOwnProperty(k) && ((f[k] && typeof f[k] === 'object' && f[k].__opRef != null) || (typeof f[k] === 'string' && f[k].indexOf('{{opref:') >= 0))) return true;
-      return false;
-    }) || ops.some(function (o) { var c = o && o.changes; if (!c) return false;      // FS-16: an UPDATE may point at a row this group creates
-      for (var k in c) if (c.hasOwnProperty(k) && c[k] && c[k].new && typeof c[k].new === 'object' && c[k].new.__opRef != null) return true; return false; });
-    if (!hasRef) return ops;
-    var nextId = null;
-    try { var r = db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); if (r.length) nextId = Number(r[0].values[0][0]) + 1; } catch (e) { nextId = null; }
-    if (nextId == null) { console.warn('§CRUD-GROUP-OPREF cannot read kernel_ops MAX(id) — leaving refs unresolved'); return ops; }
-    var resolved = 0, unresolved = 0;
-    var out = ops.map(function (o) {
-      if (o && o.id && typeof o.id === 'object' && o.id.__opRef != null) { var oi = Number(o.id.__opRef); var oc = {}; for (var op2 in o) if (o.hasOwnProperty(op2)) oc[op2] = o[op2]; oc.id = -(nextId + oi); o = oc; resolved++; }   // model_layer: UPDATE of a row this group creates
-      if (o && o.changes && !o.fields) {                                    // FS-16: CRUD_UPDATE changes[k].new = {__opRef}
-        var ch2 = {}, anyC = false;
-        for (var ck in o.changes) if (o.changes.hasOwnProperty(ck)) {
-          var cv = o.changes[ck];
-          if (cv && cv.new && typeof cv.new === 'object' && cv.new.__opRef != null) {
-            var ci = Number(cv.new.__opRef);
-            if (ci >= 0 && ci < ops.length) { ch2[ck] = { old: cv.old, new: -(nextId + ci) }; resolved++; anyC = true; continue; }
-            unresolved++;
-          }
-          ch2[ck] = cv;
-        }
-        if (!anyC) return o;
-        var cc = {}; for (var cp in o) if (o.hasOwnProperty(cp)) cc[cp] = o[cp]; cc.changes = ch2; return cc;
-      }
-      if (!o || !o.fields) return o;
-      var f2 = {}, any = false;
-      for (var k in o.fields) if (o.fields.hasOwnProperty(k)) {
-        var v = o.fields[k];
-        if (v && typeof v === 'object' && v.__opRef != null) {
-          var idx = Number(v.__opRef);
-          if (idx >= 0 && idx < ops.length) { f2[k] = -(nextId + idx); resolved++; any = true; continue; }
-          unresolved++;
-        }
-        if (typeof v === 'string' && v.indexOf('{{opref:') >= 0) {   // §UDP-7 an id inside a text (the AD_Note Reference): the same id law, as text
-          v = v.replace(/\{\{opref:(\d+)\}\}/g, function (m, d) { var ix = Number(d); if (ix >= 0 && ix < ops.length) { resolved++; return String(-(nextId + ix)); } unresolved++; return m; }); any = true;
-        }
-        f2[k] = v;
-      }
-      if (!any && !unresolved) return o;
-      var c = {}; for (var p in o) if (o.hasOwnProperty(p)) c[p] = o[p];
-      c.fields = f2; return c;
-    });
-    console.log('§CRUD-GROUP-OPREF nextId=' + nextId + ' resolved=' + resolved + ' unresolved=' + unresolved +
-                ' (a line\'s parent FK = the synthetic pk listTip will give its header op)');
-    return out;
-  }
 
   function applyOpGroup(ops, cb, observed) {   // observed (optional) = the post*/observe events of the model run that produced `ops` (ModelLayer.run().observed): delivered after this group commits
-    cb = cb || function () {};
-    if (!ops || !ops.length) { cb({ committed: false, reason: 'empty-group' }); return; }
-    var K = kernel();
-    withSidecar(function (db) {
-      if (!db || !K || typeof K.commitGroup !== 'function') { console.log('§CRUD-GROUP kernel/sql.js absent — cannot commit'); cb({ committed: false, reason: 'kernel/sql.js absent' }); return; }
-      _withFreshSide(K, function (freshDb, done) {
-        var groupOps = _resolveOpRefs(freshDb, ops).map(function (o) { return { op_type: o.op_type, params: o }; });
-        Promise.resolve(K.commitGroup(freshDb, groupOps, _commitMeta())).then(function (res) {
-          if (!res || res.committed !== true) {
-            console.warn('§CRUD-GROUP commitGroup not-committed reason=' + (res && res.reason || '?'));
-            cb({ committed: false, reason: (res && res.reason) || 'not-committed' }); done(); return;
-          }
-          return Promise.resolve((K.verifyChainIncremental || K.verifyChain)(freshDb)).then(function (v) {
-            return _sidePersist(K, freshDb, res.ids).then(function () {
-              console.log('§CRUD-GROUP-PERSIST ops=' + res.ids.length + ' source=sidecar gid=' + res.gid + ' sealed=' + res.sealed + ' verifyChain=' + (v && v.ok ? 'ok' : 'FAIL'));
-              _deliverObserved(observed, res, 0, groupOps);
-              try { global.dispatchEvent(new CustomEvent('overlay:committed', { detail: { table: null, op_type: 'CREATE_GROUP', id: null, gid: res.gid } })); } catch (ev) {}
-              cb({ committed: true, gid: res.gid, ids: res.ids, sealed: res.sealed, verifyOk: !!(v && v.ok) });
-              done();
-            });
-          });
-        }).catch(function (er) { console.warn('§CRUD-GROUP commit error', er && er.message); cb({ committed: false, reason: 'error: ' + (er && er.message) }); done(); });
-      });
+    LC.applyOpGroup(ops, cb, function (res, groupOps) {
+      _deliverObserved(observed, res, 0, groupOps);
+      try { global.dispatchEvent(new CustomEvent('overlay:committed', { detail: { table: null, op_type: 'CREATE_GROUP', id: null, gid: res.gid } })); } catch (ev) {}
     });
   }
 
@@ -3484,9 +2976,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // history — the signed op-log as the truth (GP3): every committed Process op, newest first. The op-log
   // is reversible (kernel undoOp); a full History view UI is the next increment. Returns [] until a write.
   function history() {
-    if (!SIDE) return [];
+    if (!LC.SIDE) return [];
     try {
-      var r = SIDE.exec("SELECT id,op_uuid,timestamp,op_type,parameters,undone FROM kernel_ops WHERE op_type='SET_STATUS' ORDER BY id DESC");
+      var r = LC.SIDE.exec("SELECT id,op_uuid,timestamp,op_type,parameters,undone FROM kernel_ops WHERE op_type='SET_STATUS' ORDER BY id DESC");
       if (!r.length) return [];
       return r[0].values.map(function (v) { return { id: v[0], op_uuid: v[1], ts: v[2], op_type: v[3], params: JSON.parse(v[4]), undone: !!v[5] }; });
     } catch (e) { return []; }
@@ -3528,8 +3020,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     }
     function fmtVal(v) { return v == null || v === '' ? '∅' : esc(String(v)); }
     function show(ctx, x, y) {
-      if (!SIDE) return;
-      var lin = CORE.fieldLineage(SIDE, ctx.table, ctx.id, ctx.column);
+      if (!LC.SIDE) return;
+      var lin = CORE.fieldLineage(LC.SIDE, ctx.table, ctx.id, ctx.column);
       if (!lin || !lin.length) return;                 // nothing logged → no popup (never noise)
       var t = ensureTip(), rows = lin.slice(0, MAX).map(function (e) {
         var val = e.action === 'CREATE' ? ('set ' + fmtVal(e.value)) : (fmtVal(e.prev) + ' → ' + fmtVal(e.value));
@@ -3582,7 +3074,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
                     // §CP (W-CP-PROC-LIVE): a SvrProcess port's transaction — the tip-shadowed query + the session env (ModelLayer.Trx inputs)
                     bindUdf: _coBindUdf,   // the stored-function UDFs + their data access (AdCallout.RUNTIME.DB) on a DB handle; idempiere.html calls it at load (ERP_FRIENDLY_OPS_LENS.md §24.1)
                     withModelTrx: function (fn, opts) { var r = null; if (typeof withBundle !== 'function') return null; withBundle(function (db) { if (!db) return;   // §TIPR (TEAMWORK_FRAMEWORK.md §41.2 L3): opts.sql = the statement fn will run -> shadow only the written tables it names; nested reads add only what the outer lacks
-                      var held = _tipHeld && _tipHeld.db === db ? _tipHeld : null, want = SIDE ? _tipTablesFor(db, opts && opts.sql) : [];
+                      var held = _tipHeld && _tipHeld.db === db ? _tipHeld : null, want = LC.SIDE ? _tipTablesFor(db, opts && opts.sql) : [];
                       if (held) want = want.filter(function (t) { return !held.have[t]; });
                       var sh = _tipShadowOn(db, want), prev = _tipHeld, have = {}; if (held) for (var h in held.have) have[h] = 1; want.forEach(function (t) { have[t] = 1; }); _tipHeld = { db: db, have: have };
                       try { _coBindUdf(db); var env = _modelEnv(); env.role = (global.APP && global.APP.roleId) || 0; r = fn(_modelQuery(db), env); } finally { _tipHeld = prev; _tipShadowOff(db, sh); } }); return r; },   // §CP (W-CP-CALLOUT-LIVE): read-only witness seam — the open form's GridTab
@@ -3600,7 +3092,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
                                  previewDocNo: _previewDocNo },
                     foldBack: foldBackDocOp, foldForward: foldForwardDocOp,  // §A-GRAIL: fold via scrub
                     setStatus: setDocStatus, statusBar: function () { return statusBar; }, pulseProc: pulseProc,
-                    kernelDb: function () { return SIDE; }, withSidecar: withSidecar,
+                    kernelDb: function () { return LC.SIDE; }, withSidecar: withSidecar, deviceLogin: function () { return LC.deviceLogin(); },   // WO-36 D: who is signed in on this device (the viewer's site-mission code reads the same row, LedgerCore deviceLogin)
                     attachLedger: attachLedger, detachLedger: detachLedger, ledgerInfo: ledgerInfo, ledgerSetRoster: ledgerSetRoster, ledgerPin: ledgerPin, ledgerUnpin: ledgerUnpin, ledgerRoster: ledgerRoster, ledgerFp: _fp,   // §55: the shared ledger file
                     // FS-17 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2o): erp_persist_ui.restore REPLACES the op-log
                     // (ErpReplicaClient.replayAndVerify DELETEs + re-seals) and then calls __crud.persist() — which did not
@@ -3608,25 +3100,25 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
                     // rewritten ONCE here, after a user-confirmed, signature-verified restore — the only non-append write.
                     persist: function () {
                       var K = kernel();
-                      if (LEDGER && _unsupported('persist (restore replaces the op-log)')) return Promise.resolve(false);
-                      if (!K || !_IDB || !SIDE || typeof K.allRowsPlain !== 'function') return Promise.resolve(false);
+                      if (LC.LEDGER && _unsupported('persist (restore replaces the op-log)')) return Promise.resolve(false);
+                      if (!K || !LC.IDB || !LC.SIDE || typeof K.allRowsPlain !== 'function') return Promise.resolve(false);
                       return new Promise(function (res) {
                         try {
-                          var tx = _IDB.transaction(OPS_STORE, 'readwrite'); tx.objectStore(OPS_STORE).clear();
+                          var tx = LC.IDB.transaction(OPS_STORE, 'readwrite'); tx.objectStore(OPS_STORE).clear();
                           tx.oncomplete = function () {
-                            var rows = K.allRowsPlain(SIDE);
-                            K.appendOpsRecords(_IDB, OPS_STORE, rows).then(function () { console.log('§OPLOG-REPLACE ops=' + rows.length + ' (restore adopted → ops store rewritten once)'); res(true); })
+                            var rows = K.allRowsPlain(LC.SIDE);
+                            K.appendOpsRecords(LC.IDB, OPS_STORE, rows).then(function () { console.log('§OPLOG-REPLACE ops=' + rows.length + ' (restore adopted → ops store rewritten once)'); res(true); })
                               .catch(function (e) { console.warn('§OPLOG-REPLACE error', e && e.message); res(false); });
                           };
                           tx.onerror = function () { console.warn('§OPLOG-REPLACE clear error'); res(false); };
                         } catch (e) { console.warn('§OPLOG-REPLACE error', e && e.message); res(false); }
                       });
                     },
-                    readTip: function (table, id) { return SIDE ? CORE.readTip(SIDE, table, id, _readBranch()) : null; }, history: history,
-                    changeLog: function (table, id, opts) { return SIDE ? CORE.changeLog(SIDE, table, id, opts) : null; },   // §ADMIN-2 opts {roleChangeLog, insertLog, baseRow}
-                    fieldLineage: function (table, id, col) { return SIDE ? CORE.fieldLineage(SIDE, table, id, col, _readBranch()) : []; },  // Item 3b (W-FIELD-LINEAGE) + BLUE FUTURE view
+                    readTip: function (table, id) { return LC.SIDE ? CORE.readTip(LC.SIDE, table, id, _readBranch()) : null; }, history: history,
+                    changeLog: function (table, id, opts) { return LC.SIDE ? CORE.changeLog(LC.SIDE, table, id, opts) : null; },   // §ADMIN-2 opts {roleChangeLog, insertLog, baseRow}
+                    fieldLineage: function (table, id, col) { return LC.SIDE ? CORE.fieldLineage(LC.SIDE, table, id, col, _readBranch()) : []; },  // Item 3b (W-FIELD-LINEAGE) + BLUE FUTURE view
                     restoreDraft: restoreDraft, bufferDraft: _bufferDraft,   // Item 1 (W-DRAFT-RESTORE-LIVE): opt-in restore + leave-buffer (host/witness seam)
-                    recordInfo: function (table, id) { return SIDE ? CORE.recordInfo(SIDE, table, id, _readBranch()) : null; },  // Item 3a (W-RECINFO): record-level who/when from the op-log
+                    recordInfo: function (table, id) { return LC.SIDE ? CORE.recordInfo(LC.SIDE, table, id, _readBranch()) : null; },  // Item 3a (W-RECINFO): record-level who/when from the op-log
                     fmtTs: CORE.fmtKernelTs,
                     editModeOn: function () { return on; },
                     toggleEditMode: function () { ck.checked = !ck.checked; ck.dispatchEvent(new Event('change')); },

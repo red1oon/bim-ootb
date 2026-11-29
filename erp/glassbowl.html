@@ -868,7 +868,7 @@ try{if(window.WholeHistory){WholeHistory.mount({page:"glassbowl",rootPrefix:"../
 <!-- BigDecimal — exact decimal arithmetic for ALL money/qty math (== java.math.BigDecimal, proven; feedback_numbers_via_bigdecimal). MUST load before any money-math consumer. -->
 <script src="bigdecimal.js?v=5a328efd"></script>
 <!-- production signed kernel (W-CHAIN/W-SIGN) — one source, copied from bim-ootb/viewer/kernel_ops.js. GP3: Process ▶ commits real signed SET_STATUS ops to a sidecar log. -->
-<script src="kernel_ops.js?v=17526c49"></script>
+<script src="kernel_ops.js?v=6a76a8eb"></script>
 <!-- edge signer (W-SIGN) — turns the signed checkpoint un-FORGEABLE; loadOrMint custody, reused by period-close. -->
 <script src="erp_signer.js?v=2e0ea5d3"></script>
 <!-- AD logic-expression evaluator (W-LOGIC-EVAL / W-AD-LOGIC-LIVE) — window.AdEvaluator; crud_overlay.applyAdLogic reads it so form fields show/hide/enable/require off the AD's Display/ReadOnly/Mandatory logic. MUST load before crud_overlay. -->
@@ -882,7 +882,8 @@ try{if(window.WholeHistory){WholeHistory.mount({page:"glassbowl",rootPrefix:"../
 <script src="tip_fold.js?v=f020abc1"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
 <script src="crud_core.js?v=ee2d30be"></script>
-<script src="crud_overlay.js?v=bf82036f"></script>
+<script src="ledger_core.js?v=90bd8dc3"></script>
+<script src="crud_overlay.js?v=e60d5e24"></script>
 <!-- Period-close in-app (§INTEG-WIRE) — fold the live sidecar op-log → ONE signed checkpoint = balance b/f; bootstrap from it on load. -->
 <script src="erp_period_close.js?v=2ede3898"></script>
 <script src="period_close_ui.js?v=feb9a49d"></script>

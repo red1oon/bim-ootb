@@ -43,6 +43,7 @@ const server = http.createServer((req, res) => {
 });
 const PHONE = { viewport: { width: 412, height: 823 }, deviceScaleFactor: 1.75, isMobile: true, hasTouch: true, acceptDownloads: true,
   userAgent: 'Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36' };
+const RQF = require('./lib_request_fixture.js');   // WO-36: Requests live in the ERP's signed ledger; the fixture writes them there (a real ERP page), the readers read them through the ledger
 const DESK = { viewport: { width: 1280, height: 800 }, acceptDownloads: true };
 const CAT_UU = 'bdf15a57-436f-44d1-89f6-3925563cf296', TYPE_UU = 'be7c0c0c-4b1e-4fbb-ac29-3ad08c1d13a9', CLS = 'IfcDoor';
 const ST = { NEW: 990001, PREPARED: 990002, ONSITE: 990003, REPORTED: 990004 };
@@ -55,7 +56,8 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 async function waitLine(cons, re, ms, from) { for (let i = 0; i < (ms || 20000) / 200; i++) { const l = cons.slice(from || 0).find(t => re.test(t)); if (l) return l; await sleep(200); } return null; }
 
 async function openPage(browser, base, profile, withPipe) {
-  const ctx = await browser.newContext(profile), page = await ctx.newPage(), cons = [], reqs = [], errs = [];
+  const ctx = await browser.newContext(profile); await RQF.install(ctx);
+  const page = await ctx.newPage(), cons = [], reqs = [], errs = [];
   page.on('console', m => { const t = m.text(); cons.push(t); if (/^§(MISSION|HQ_|REQ_CHANGED|LAZY|SITE_TASK|TASK_REPORT)/.test(t)) log.push('  [console ' + (profile === DESK ? 'HQ' : 'phone') + '] ' + t.slice(0, 260)); });
   page.on('request', r => reqs.push(r.url())); page.on('pageerror', e => { errs.push(String(e.message).slice(0, 200)); log.push('  [pageerror] ' + String(e.message).slice(0, 200)); });
   await page.goto(base + '/viewer/viewer.html?db=buildings/Duplex_extracted.db' + (withPipe ? '&pipe=' + encodeURIComponent(base + '/pipe') : ''), { waitUntil: 'domcontentloaded' });
@@ -87,7 +89,8 @@ async function pushDoors(P) {
   return waitLine(P.cons, /§PROJ_PUSH_PERSIST|§PROJ_PUSH_ERR|§PROJ_PUSH_DEFER/, 60000, n0);
 }
 // specs: [{ k, doc, date, value:'guid'|'class'|'x', sum, role }]; element guids come from the model (class `cls`, the k-th positioned row)
-const makeRequests = (P, specs) => P.page.evaluate(async (a) => {
+const makeRequests = async (P, specs) => { const fx = await makeRequests0(P, specs); if (!fx.error) await RQF.flush(P.page, P.ctx, new URL(P.page.url()).origin, fx); return fx; };
+const makeRequests0 = (P, specs) => P.page.evaluate(async (a) => {
   const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
   const q = (s, p) => { const r = db.exec(s, p || []); return r.length ? r[0].values : []; };
   if (!window.AdSiteTaskOverlay) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = '../erp/ad_site_task_overlay.js'; sc.onload = res; sc.onerror = () => rej(new Error('ad_site_task_overlay.js')); document.head.appendChild(sc); });
@@ -111,9 +114,9 @@ const makeRequests = (P, specs) => P.page.evaluate(async (a) => {
   const out = { project: proj[0], note_guids: proj[3] ? String(proj[3]).split(',').length : 0, new_status: nw[0], reqs: {} };
   for (const s of a.specs) {
     const value = s.value === 'class' ? a.CLS : s.value === 'none' ? 'WO26-NO-SUCH-ELEMENT' : model[s.nth][0];
-    const pid = product(value), id = alloc('r_request', 'r_request_id'), uu = crypto.randomUUID();
-    db.run("INSERT INTO r_request (r_request_id,ad_client_id,ad_org_id,isactive,created,createdby,updated,updatedby,documentno,r_requesttype_id,r_status_id,priority,priorityuser,duetype,summary,confidentialtype,confidentialtypeentry,isescalated,isselfservice,salesrep_id,ad_role_id,processed,isinvoiced,requestamt,m_product_id,c_project_id,datestartplan,startdate,r_request_uu) " +
-      "VALUES (?,?,?,'Y',?,100,?,100,?,?,?,'5','5','5',?,'C','C','N','N',100,?,'N','N',0,?,?,?,?,?)", [id, proj[1], proj[2], now, now, s.doc, typ[0], nw[0], s.sum, s.role, pid, proj[0], s.date, now, uu]);
+    const pid = product(value), uu = crypto.randomUUID();
+    const id = window.__rqIns("INSERT INTO r_request (ad_client_id,ad_org_id,isactive,created,createdby,updated,updatedby,documentno,r_requesttype_id,r_status_id,priority,priorityuser,duetype,summary,confidentialtype,confidentialtypeentry,isescalated,isselfservice,salesrep_id,ad_role_id,processed,isinvoiced,requestamt,m_product_id,c_project_id,datestartplan,startdate,r_request_uu) " +
+      "VALUES (?,?,'Y',?,100,?,100,?,?,?,'5','5','5',?,'C','C','N','N',100,?,'N','N',0,?,?,?,?,?)", [proj[1], proj[2], now, now, s.doc, typ[0], nw[0], s.sum, s.role, pid, proj[0], s.date, now, uu]);
     out.reqs[s.k] = { id, uu, doc: s.doc, value, role: s.role };
   }
   await window.ProjOrderState.persistShared(db, 'witness');
@@ -121,11 +124,10 @@ const makeRequests = (P, specs) => P.page.evaluate(async (a) => {
 }, { specs, TYPE_UU, CAT_UU, CLS, single: SINGLE });
 let SINGLE = 'IfcWindow';
 const readReqs = (P, reqs) => P.page.evaluate(async (ids) => {
-  const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
-  const q = (s, p) => { const r = db.exec(s, p || []); return r.length ? r[0].values : []; }, out = {};
+  const RL = await window.__rqLedger(); await RL.who(); const q = (s, p) => RL.rows(s, p || []).map(o => Object.keys(o).map(k => o[k])), out = {};   // WO-36: the ERP's view (base + signed tip)
   Object.keys(ids).forEach(k => { const id = ids[k];
     out[k] = { status: (q('SELECT r_status_id FROM r_request WHERE r_request_id = ?', [id])[0] || [null])[0],
-      actions: q('SELECT r_requestaction_id, r_status_id FROM r_requestaction WHERE r_request_id = ? ORDER BY r_requestaction_id', [id]).map(v => ({ id: v[0], status: v[1] })) }; });
+      actions: q('SELECT r_requestaction_id, r_status_id FROM r_requestaction WHERE r_request_id = ? ORDER BY ABS(r_requestaction_id)', [id]).map(v => ({ id: v[0], status: v[1] })) }; });
   return out; }, Object.fromEntries(Object.entries(reqs).map(([k, v]) => [k, v.id])));
 // the phone's real drawer: the pill, the Navigate drawer, a touch on the row
 const up = (page, sel) => page.evaluate(s => { const el = document.querySelector(s); if (!el) return false; el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); return true; }, sel);
@@ -228,8 +230,8 @@ async function scenario(browser, base, label, opts) {
   const g1n = HQ.cons.length; await HQ.page.evaluate(() => APP.getFromTeam()); R.get1 = HQ.cons.slice(g1n);
   R.state2 = await readReqs(HQ, R.fx.reqs);
   // R2 moves on (as WO-15 will do): Reported; then the phone opens the mission again -> pickup 2; HQ gets
-  await HQ.page.evaluate(async (id) => { const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
-    const m = window.RequestChanged.requestChanged(db, id, { r_status_id: 990004 }, { alloc: window.ProjFold._allocator(db) }); if (!m.ok) throw new Error(m.error); await window.ProjOrderState.persistShared(db, 'witness'); }, R.fx.reqs.R2.id);
+  await HQ.page.evaluate(async (id) => { const RL = await window.__rqLedger(), g = await RL.guard(); if (!g.ok) throw new Error(g.why);   // WO-36: the ERP-side edit, made through the ledger
+    const d = RL.ops(id, { r_status_id: 990004 }); if (!d.ok) throw new Error(d.error); const r = await RL.commit(d.ops); if (!r || !r.committed) throw new Error('not committed'); }, R.fx.reqs.R2.id);
   R.stateRep = await readReqs(HQ, R.fx.reqs);
   await openMissionsRow(PH.page, false); await missionsGet(PH);
   R.open2 = await clickRow(PH, 0); await sleep(1500);

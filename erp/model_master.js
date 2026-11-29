@@ -9,9 +9,9 @@
 //   Java root org.adempiere.base/src/org/compiere/model/.
 'use strict';
 (function (root, factory) {
-  if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./model_layer'));
-  else root.ModelMaster = factory(root.ModelLayer);
-})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function (ML) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./model_layer'), require('./request_changed'));
+  else root.ModelMaster = factory(root.ModelLayer, root.RequestChanged);
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function (ML, RC) {
 
   function nz(v) { return v != null && v !== '' && Number(v) !== 0; }
   function same(a, b) { return String(a == null ? '' : a) === String(b == null ? '' : b); }
@@ -267,13 +267,31 @@
     trx.say('§REQ-UPDATE ' + why + ' request=' + r.r_request_id + ' ok=' + res.ok + (res.ok ? '' : ' error=' + res.error));
     return res.ok ? null : res.error;
   }
-  // RequestEventHandler.beforeSaveRequest :193-210 — ONLY the "Current Info" block (the R_RequestAction change log + SalesRep transfer = R2, sendNotices = R5, named in the SPEC)
+  // RequestEventHandler.beforeSaveRequest :109-219 (WO-36 C): a CHANGED request gets its History row (R_RequestAction: the previous value of every tracked column that changed, NullColumns for the
+  //   ones that were empty :120-189), an R_RequestUpdate row when it carries a Result (:192-194) and the "Current Info" reset (:198-215). The rules are RequestChanged.plan (erp/request_changed.js),
+  //   the ONE owner the viewer's site-mission code uses too. The reset is a before-step (it rewrites the record, like legacy's beforeSave); the History row is an afterChange step (the Kernel's
+  //   BEFORE_SAVE timing returns derived values only, so a row saved there never reaches the signed group - the rows of an after step do). Before WO-36 the History row was not ported at all.
+  function requestPlan(trx, r, old) { return RC.plan(function (sql, p) { return trx.q(sql, p || []); }, old, r, { now: trx.env.now }); }
   function requestCurrentInfo(trx, r, old) {
-    if (r.result == null) return null;   // MRequestUpdate.isNewInfo :97-100
-    var e = saveRequestUpdate(trx, r, 'current-info (RequestEventHandler :193-196)'); if (e) return e;
-    r.datelastaction = old ? old.updated : null;   // r.getUpdated() before PO.saveUpdate stamps it (the event fires first)
-    r.lastresult = r.result; r.confidentialtypeentry = r.confidentialtype; r.endtime = null; r.r_standardresponse_id = null; r.r_mailtext_id = null; r.result = null;   // :202-209 (setR_*_ID(0) = NULL in the row)
+    if (!RC || !old) return null;
+    var pl = requestPlan(trx, r, old);
+    if (!pl.ok) return pl.error;
+    if (!pl.hasResult && !pl.notified) return null;
+    if (r.r_request_id == null) r.r_request_id = old.r_request_id;
+    if (pl.updRow) { var e = saveRequestUpdate(trx, r, 'current-info (RequestEventHandler :193-196)'); if (e) return e; }
+    ['datelastaction', 'lastresult', 'confidentialtypeentry', 'endtime', 'r_standardresponse_id', 'r_mailtext_id', 'result'].forEach(function (c) { if (c in pl.neu) r[c] = pl.neu[c]; });
     return null;
+  }
+  function requestHistory(trx, r, old) {
+    if (!RC || !old) return null;
+    var pl = requestPlan(trx, r, old);
+    if (!pl.ok) return pl.error;
+    if (!pl.changed.length) return null;
+    var f = { r_request_id: old.r_request_id, ad_client_id: old.ad_client_id, ad_org_id: old.ad_org_id }; if (pl.nulls.length) f.nullcolumns = pl.nulls.join(';');
+    Object.keys(pl.ra).forEach(function (c) { if (pl.ra[c] != null) f[c] = pl.ra[c]; });
+    var ha = ML.save(trx, 'r_requestaction', null, ML.newPO(trx, 'r_requestaction', f));
+    trx.say('§REQ-HISTORY request=' + old.r_request_id + ' changed=[' + pl.changed.join(',') + '] null_columns=' + pl.nulls.join(';') + ' ok=' + ha.ok + (ha.ok ? '' : ' error=' + ha.error));
+    return ha.ok ? null : ha.error;
   }
 
   // ── THE REGISTRY: one entry per model class, each hook citing its Java. Order inside afterNew = the order in the Java afterSave. ──────────
@@ -323,7 +341,7 @@
       afterNew: [function (trx, r) { insertAccounting(trx, 'c_project', r, 'c_project_acct', 'c_acctschema_default', null); },
                  function (trx, r) { insertTree(trx, 'c_project', r, 'PJ'); np1(trx, r, 'PJ'); }],
       afterChange: [function (trx, r, old) { if (changed(old, r, 'value')) np1(trx, r, 'PJ'); }] },
-    r_request: { before: requestBefore,                                                                                                       // MRequest.beforeSave :725-810 + RequestEventHandler :193-210 (subset, §EMAIL-REQ-R3)
+    r_request: { before: requestBefore, afterChange: [function (trx, r, old) { return requestHistory(trx, r, old); }],                                                                                                       // MRequest.beforeSave :725-810 + RequestEventHandler :193-210 (subset, §EMAIL-REQ-R3)
                  afterNew: [function (trx, r) { return r.result != null ? saveRequestUpdate(trx, r, 'new-with-result (MRequest.afterSave :826-832)') : null; }] },
     r_requestupdate: { before: function (trx, r) { if (r.confidentialtypeentry == null) r.confidentialtypeentry = 'A'; return null; } },        // MRequestUpdate.beforeSave :122-127
     m_product: {
