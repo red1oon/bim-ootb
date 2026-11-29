@@ -18,6 +18,9 @@
 // A DROPPED PDF (SHEET_FRONT_DOOR.md §34.3, slice B): a file that starts %PDF- is read by the SAME files the PDF page uses (pdf.js, pdf_open.js, report_reader.js, pdf_history.js, sheet_history.js, door_marks.js - loaded on the first PDF
 //   drop only, none of them before it, and a workbook drop loads none of them). Its marks are the embedded file _door_tags.json (none: "not marked for the ERP yet"); its carried history must verify AND match the printed page (else it was changed
 //   outside the PDF page: refused in words); then the ERP READS THE PRINTED PAGE AGAIN, takes the marked cells (never the file's say-so) and runs the SAME runner(...).file as a workbook: same checks, same dialog, same draft, the PDF attached.
+// A DROPPED PDF THAT CARRIES ITS OWN INVOICE (SHEET_FRONT_DOOR.md §40): a Factur-X / ZUGFeRD (CII) or UBL invoice embedded in the PDF is found by pdf/invoice_xml.js (the ONE reader, also W-HAND-MARKS's oracle) and the draft is made from THAT DATA, no marks needed: its own arithmetic is
+//   judged first (EN 16931 business rules, pdf/door_xml.js judge), the side is decided from the buyer / seller against our client / organisation (AD_Client.Name, AD_Org.Name, AD_OrgInfo.TaxID; neither -> refused), and the data becomes the same template + cells a marked page becomes, so the SAME runner,
+//   dialog, checks and draft follow. A file with marks AND data: the data wins, a disagreeing mark is refused by name. The books' own tax decides the total (legacy computes tax; the draft keeps it): a different total than the data's is said in words, never hidden.
 // "USE <NAME>" (§33 change 4): when the printed partner is not found by search key and its printed name equals (trimmed, case-insensitive) the Name of EXACTLY ONE active partner of the client, the dialog offers Use <Name> / Create new / Cancel.
 //   Use changes only the STAGED row's partner key (what a user does in legacy's Import Invoice window before pressing the process); no document or master row is touched, nothing is created.
 // NO per-window / per-table code: the table comes from the engine's answer (res.record.table), its window from ad_table.AD_Window_ID / PO_Window_ID, the key from the committed group.
@@ -32,7 +35,7 @@
     ['SheetAddinXlsx', '../sheet_addin/xlsx_host.js?v=1b26dcdd'], ['SheetAddin', '../sheet_addin/host_shim.js?v=ed437ff0']];
   // a PDF drop loads these instead of the workbook readers (the engine, SheetDoor = LOAD[1], is the one file both share: one literal, so the manifest lists it once): the PDF page's own files, never a second copy
   var PDF_LOAD = [['pdfjsLib', '../../modeller/lib/pdfjs/pdf.min.js'], ['SheetHistory', '../sheet_history.js'], LOAD[1], ['ReportReader', '../../pdf/report_reader.js'],
-    ['PdfOpen', '../../pdf/pdf_open.js'], ['PdfHistory', '../../pdf/pdf_history.js'], ['DoorRoles', '../../pdf/door_roles.js'], ['DoorMarks', '../../pdf/door_marks.js']], WORKER = '../../modeller/lib/pdfjs/pdf.worker.min.js';
+    ['PdfOpen', '../../pdf/pdf_open.js'], ['PdfHistory', '../../pdf/pdf_history.js'], ['DoorRoles', '../../pdf/door_roles.js'], ['DoorMarks', '../../pdf/door_marks.js'], ['InvoiceXml', '../../pdf/invoice_xml.js'], ['DoorXml', '../../pdf/door_xml.js']], WORKER = '../../modeller/lib/pdfjs/pdf.worker.min.js';
   var TAGS = '_door_tags', chain = Promise.resolve(), first = true, firstPdf = true, last = null;
 
   function log(s) { try { console.log(s); } catch (e) { /* no console */ } }
@@ -203,6 +206,9 @@
     try { await loadList(PDF_LOAD); window.pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(BASE + WORKER, location.href).href; } catch (e) { log('§DOOR-DROP-ERROR load ' + (e && e.message)); return { words: 'The ERP could not load what it needs to read this PDF (' + (e && e.message) + ').' }; }
     var r = await window.PdfOpen.open(window.pdfjsLib, bytes);
     if (!r.ok) return refuse(r.named === 'needs-password' || r.named === 'wrong-password' ? 'This PDF is locked with a password, so the ERP cannot read it.' : 'This PDF is damaged and could not be opened (' + r.message + ').', r.named);
+    var data = window.InvoiceXml.find(r.attachments || {});   // §40 rule (1): the invoice rides inside the PDF as data - then THE DATA is the invoice, not marks
+    (data.ignored || []).forEach(function (x) { log('§DOOR-DROP-XML file="' + name + '" ignored=' + x.name + ' why="' + x.why + '"'); });
+    if (data.found) return readData(name, r, data, A, refuse);
     var raw = r.attachments && r.attachments[window.PdfOpen.MARKS];
     if (!raw) return refuse('This file is not marked for the ERP yet.', 'no-marks');
     var tpl = window.DoorMarks.parse(raw);
@@ -220,6 +226,38 @@
     if (!J.ready) return refuse('Not filed: ' + J.words, 'not-ready');
     var tpl2 = Object.assign({}, tpl, { header: Object.assign({}, tpl.header, { status: STATUS }) });
     return { tpl: tpl2, cells: window.DoorMarks.cells(tpl, R) };
+  }
+
+  // our side of the books, as the side rule reads it (§40 rule 4): the client's name, the organisation's name and the organisation's tax id (legacy AD_OrgInfo.TaxID, X_AD_OrgInfo.COLUMNNAME_TaxID). The demo books' "?" is no tax id (door_xml.js normTax drops it).
+  function oursOf(A) {
+    var c = tip('SELECT name FROM ad_client WHERE ad_client_id=?', [A.clientId])[0] || {}, o = tip('SELECT o.name AS name, i.taxid AS taxid FROM ad_org o LEFT JOIN ad_orginfo i ON i.ad_org_id = o.ad_org_id WHERE o.ad_org_id=?', [A.orgId])[0] || {};
+    return { client: c.name || null, org: o.name || null, taxIds: o.taxid ? [o.taxid] : [] };
+  }
+  // §40: the embedded invoice data -> { words } (a refusal) | { tpl, cells, data } exactly like a marked page. The order is the spec's: lines present (2), the data's own arithmetic (3), the side (4), marks that disagree (6), then the data becomes the document (5).
+  async function readData(name, r, data, A, refuse) {
+    if (data.error) return refuse('The invoice data inside this PDF could not be read (' + data.error + ').', 'xml-unreadable');
+    var inv = data.inv, SD = window.SheetDoor, DX = window.DoorXml;
+    log('§DOOR-DROP-XML file="' + name + '" xml=' + data.name + ' syntax=' + inv.syntax + ' profile="' + inv.profile + '" type=' + inv.typeCode + ' number="' + inv.number + '" lines=' + (inv.lines || []).length + (inv.skippedLines ? ' skippedGroupLines=' + inv.skippedLines : ''));
+    if (!A.orgId) return refuse('Choose an organisation at login: a document cannot be filed under *.', 'org-star');   // legacy: Import Invoice refuses AD_Org_ID 0 (Invalid Org)
+    var v = DX.judge(SD, inv);
+    log('§DOOR-DROP-XML-ARITH file="' + name + '" ok=' + v.ok + (v.ok ? '' : ' rule=' + v.rule) + ' ran=' + JSON.stringify(v.ran));
+    if (!v.ok) return refuse(v.words, 'xml-' + v.rule);
+    var ours = oursOf(A), sd = DX.side(inv, ours);
+    log('§DOOR-DROP-XML-SIDE file="' + name + '" ok=' + sd.ok + ' side=' + sd.side + ' by="' + sd.by + '" seller="' + inv.seller.name + '" buyer="' + inv.buyer.name + '" client="' + ours.client + '" org="' + ours.org + '"');
+    if (!sd.ok) return refuse(sd.words, 'xml-side');
+    var raw = r.attachments && r.attachments[window.PdfOpen.MARKS], marks = 'none';
+    if (raw) {   // §40 rule 6: the data wins; a marked field that disagrees with it is refused by name (the printed page is read again for the marked cells only)
+      var tpl = window.DoorMarks.parse(raw), page = tpl && window.PdfHistory.pageOf(tpl.sheet);
+      if (!tpl || !page || page > r.pages) marks = 'unreadable-ignored';
+      else {
+        var ag = DX.marksAgree(SD, tpl, window.ReportReader.read(r.items, { page: page }), inv, sd.side); marks = ag.ok ? 'agree' : 'disagree:' + ag.role;
+        log('§DOOR-DROP-XML-MARKS file="' + name + '" marks=' + marks + (ag.ok ? '' : ' words="' + ag.words + '"'));
+        if (!ag.ok) return refuse(ag.words, 'xml-mark-' + ag.role);
+      }
+    }
+    var pl = DX.plan(SD, inv, sd.side);
+    log('§DOOR-DROP-XML-PLAN file="' + name + '" side=' + sd.side + ' partner="' + pl.partner.name + '" key="' + pl.partner.key + '" country=' + pl.partner.country + ' lines=' + inv.lines.length + ' marks=' + marks);
+    return { tpl: pl.tpl, cells: pl.cells, data: { inv: inv, side: sd.side } };
   }
 
   // one file, from bytes to words. Returns { name, state: 'drafted'|'refused', text, ... }
@@ -251,8 +289,14 @@
     if (at.id == null) log('§DOOR-DROP-ERROR the committed record could not be found again (' + rec.table + ' ' + rec.documentno + ')');
     try { if (at.id == null) throw new Error('the new record could not be found'); att = await attach(rec, at, file, bytes); if (!att.ok) attErr = 'not saved'; } catch (e) { attErr = e && e.message || String(e); }
     var shown = false; try { shown = !!(window.IdmpHost && at.windowId != null && at.id != null && window.IdmpHost.zoom(at.windowId, null, at.id)); } catch (e) { shown = false; }
-    var words = 'Drafted: ' + (rec.doctype || 'document') + ' ' + rec.documentno + ', ' + (r.invoice && r.invoice.docstatusname || 'In Progress') + '.' + (out.used ? ' Used the existing Business Partner ' + out.used.name + ' (key ' + out.used.value + ').' : '') + (madeWords() ? ' Created: ' + madeWords() + '.' : '') + ' Open it and press Complete.' + (attErr ? ' The file could not be attached (' + attErr + ').' : '');
-    log('§DOOR-DROP-DRAFT file="' + name + '" table=' + rec.table + ' record=' + at.id + ' documentno=' + rec.documentno + ' window=' + at.windowId + ' shown=' + shown + ' attached=' + (!attErr) + ' ops=' + out.ops.length + ' gid=' + (out.cr && out.cr.gid) + ' groups=' + (out.groups ? out.groups.length + 1 : 1) + ' created=' + (madeWords() || '-') + ' kind=' + (pdf ? 'pdf' : 'xlsx') + (out.used ? ' used=' + out.used.value : ''));
+    var taxNote = '';   // §40: the draft keeps the BOOKS' tax (legacy works tax out itself); when that makes another total than the data's, say so
+    if (pdf && pdf.data && r.invoice && pdf.data.inv.grand != null) {
+      var fg = window.SheetDoor.dec(r.invoice.grandtotal), dg = window.SheetDoor.dec(pdf.data.inv.grand), same = !!fg && !!dg && window.SheetDoor.decEq(fg, dg);
+      log('§DOOR-DROP-XML-TOTAL file="' + name + '" books=' + (fg && window.SheetDoor.decStr(fg)) + ' data=' + (dg && window.SheetDoor.decStr(dg)) + ' same=' + same);
+      if (!same) taxNote = ' The ERP\'s own tax makes the total ' + (fg && window.SheetDoor.decStr(fg)) + '; the invoice data says ' + window.SheetDoor.decStr(dg) + '.';
+    }
+    var words = 'Drafted: ' + (rec.doctype || 'document') + ' ' + rec.documentno + ', ' + (r.invoice && r.invoice.docstatusname || 'In Progress') + '.' + taxNote + (out.used ? ' Used the existing Business Partner ' + out.used.name + ' (key ' + out.used.value + ').' : '') + (madeWords() ? ' Created: ' + madeWords() + '.' : '') + ' Open it and press Complete.' + (attErr ? ' The file could not be attached (' + attErr + ').' : '');
+    log('§DOOR-DROP-DRAFT file="' + name + '" table=' + rec.table + ' record=' + at.id + ' documentno=' + rec.documentno + ' window=' + at.windowId + ' shown=' + shown + ' attached=' + (!attErr) + ' ops=' + out.ops.length + ' gid=' + (out.cr && out.cr.gid) + ' groups=' + (out.groups ? out.groups.length + 1 : 1) + ' created=' + (madeWords() || '-') + ' kind=' + (pdf ? (pdf.data ? 'pdf-data' : 'pdf') : 'xlsx') + (out.used ? ' used=' + out.used.value : ''));
     return done('drafted', words, { record: at.id, table: rec.table, documentno: rec.documentno, windowId: at.windowId, attached: !attErr, shown: shown });
   }
 

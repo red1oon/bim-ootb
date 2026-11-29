@@ -22,62 +22,15 @@ var CORPUS = process.env.HM_CORPUS || '/tmp/wt-reader-ra/corpus_public', KIND = 
 var say = function (s) { process.stdout.write(s + '\n'); }, sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); }, J = JSON.stringify;
 var pdfjs = require(path.join(ROOT, 'modeller/lib/pdfjs/pdf.min.js')); pdfjs.GlobalWorkerOptions.workerSrc = path.join(ROOT, 'modeller/lib/pdfjs/pdf.worker.min.js');
 var PO = require(path.join(PDFD, 'pdf_open.js')), RR = require(path.join(PDFD, 'report_reader.js')), PW = require(path.join(PDFD, 'pdf_write.js')), DM = require(path.join(PDFD, 'door_marks.js')), SD = require(path.join(ERP, 'sheet_door.js')),
-  MFX = require(path.join(PDFD, 'tests/marks_fixture.js')), MSI = require(path.join(PDFD, 'corpus/make_sample_invoice.js'));
+  MFX = require(path.join(PDFD, 'tests/marks_fixture.js')), IX = require(path.join(PDFD, 'invoice_xml.js')), CF = require(path.join(PDFD, 'tests/cii_fixture.js'));
 var puppeteer; try { puppeteer = require('puppeteer'); } catch (e) { try { puppeteer = require(path.join(os.homedir(), 'bim-compiler', 'node_modules', 'puppeteer')); } catch (e2) { puppeteer = null; } }
 var realLog = console.log, realWarn = console.warn; var quiet = function () { console.log = function () {}; console.warn = function () {}; }, loud = function () { console.log = realLog; console.warn = realWarn; };
 var CHECKS = { judged: 0, failed: 0 };
 function check(key, rule, ok, info) { CHECKS.judged++; if (!ok) CHECKS.failed++; say('  §HANDMARKS-CHECK key=' + key + ' ' + (ok ? 'OK' : 'FAIL') + ' rule="' + rule + '"' + (ok ? '' : ' got=' + J(info).slice(0, 500))); }
 
-// ═══ the oracle: the XML inside the file (CII = ZUGFeRD / Factur-X / XRechnung, UBL) ═══
-// a minimal tree reader: local names only, attributes, text; entities and CDATA. (No library: the page has none either, and the XML here is only READ.)
-function xmlTree(src) {
-  var root = { n: '#', a: {}, c: [], t: '' }, st = [root], i = 0, ent = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-  var un = function (s) { return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, function (m, e) { return e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : (ent[e] != null ? ent[e] : m); }); };
-  while (i < src.length) {
-    var lt = src.indexOf('<', i);
-    if (lt < 0) break;
-    if (lt > i) st[st.length - 1].t += un(src.slice(i, lt));
-    if (src.startsWith('<!--', lt)) { var e0 = src.indexOf('-->', lt); i = e0 < 0 ? src.length : e0 + 3; continue; }
-    if (src.startsWith('<![CDATA[', lt)) { var e1 = src.indexOf(']]>', lt); st[st.length - 1].t += src.slice(lt + 9, e1 < 0 ? src.length : e1); i = e1 < 0 ? src.length : e1 + 3; continue; }
-    if (src[lt + 1] === '?' || src[lt + 1] === '!') { var e2 = src.indexOf('>', lt); i = e2 < 0 ? src.length : e2 + 1; continue; }
-    var gt = lt + 1, q = null; while (gt < src.length && (q || src[gt] !== '>')) { var ch = src[gt]; if (q) { if (ch === q) q = null; } else if (ch === '"' || ch === "'") q = ch; gt++; }
-    var tag = src.slice(lt + 1, gt);
-    if (tag[0] === '/') { if (st.length > 1) st.pop(); i = gt + 1; continue; }
-    var self = tag[tag.length - 1] === '/', body = self ? tag.slice(0, -1) : tag, nm = /^[^\s/>]+/.exec(body)[0], a = {};
-    body.slice(nm.length).replace(/([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g, function (m, k, v, d, s) { a[k.replace(/^.*:/, '')] = un(d != null ? d : s); return ''; });
-    var node = { n: nm.replace(/^.*:/, ''), a: a, c: [], t: '' }; st[st.length - 1].c.push(node); if (!self) st.push(node); i = gt + 1;
-  }
-  return root.c[0] || null;
-}
-function descs(n, name, out) { out = out || []; (n.c || []).forEach(function (k) { if (k.n === name) out.push(k); descs(k, name, out); }); return out; }
-function kids(n, name) { return (n.c || []).filter(function (k) { return k.n === name; }); }
-function at(n, p) {   // 'A/B/C': A anywhere below n (first, depth first), then B, C as children
-  var s = p.split('/'), cur = n && descs(n, s[0])[0]; for (var i = 1; cur && i < s.length; i++) cur = kids(cur, s[i])[0]; return cur || null;
-}
-var tx = function (n) { return n ? n.t.replace(/\s+/g, ' ').trim() : null; };
-function xmlDate(s, fmt) { s = String(s || '').trim(); if (/^\d{8}$/.test(s) && (!fmt || fmt === '102')) return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6); if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10); return null; }
+// ═══ the oracle: the XML inside the file (CII = ZUGFeRD / Factur-X / XRechnung, UBL) - read by pdf/invoice_xml.js, the ONE reader the ERP drop (SHEET_FRONT_DOOR.md §40) also uses ═══
 // -> { syntax, number, date, currency, seller:{name,country}, buyer:{name,country}, lineTotal, taxBasis, grand, tax, lines:[{name, qty, price, amount, unit}] } | { error }
-function parseInvoice(xml) {
-  var root = xmlTree(xml); if (!root) return { error: 'not XML' };
-  if (/^(CrossIndustryInvoice|CrossIndustryDocument)$/.test(root.n)) {
-    var doc = at(root, 'ExchangedDocument') || at(root, 'HeaderExchangedDocument') || {}, dt = at(doc, 'IssueDateTime/DateTimeString'), party = function (nm) { var p = descs(root, nm)[0]; return p ? { name: tx(at(p, 'Name')) || tx(kids(p, 'Name')[0]), country: tx(at(p, 'PostalTradeAddress/CountryID')) } : { name: null, country: null }; };
-    var sum = descs(root, 'SpecifiedTradeSettlementHeaderMonetarySummation')[0] || descs(root, 'SpecifiedTradeSettlementMonetarySummation')[0], amt = function (nm) { return sum ? tx(kids(sum, nm)[0]) : null; };
-    var lines = descs(root, 'IncludedSupplyChainTradeLineItem').map(function (li) {
-      var q = at(li, 'BilledQuantity'), pr = at(li, 'NetPriceProductTradePrice/ChargeAmount') || at(li, 'GrossPriceProductTradePrice/ChargeAmount') || at(li, 'ChargeAmount');
-      return { name: tx(at(li, 'SpecifiedTradeProduct/Name')), qty: tx(q), unit: q && q.a.unitCode || null, price: tx(pr), amount: tx(at(li, 'SpecifiedTradeSettlementLineMonetarySummation/LineTotalAmount')) };
-    });
-    return { syntax: 'CII', number: tx(kids(doc, 'ID')[0]), date: xmlDate(tx(dt), dt && dt.a.format), currency: tx(at(root, 'InvoiceCurrencyCode')), seller: party('SellerTradeParty'), buyer: party('BuyerTradeParty'),
-      lineTotal: amt('LineTotalAmount'), taxBasis: amt('TaxBasisTotalAmount'), grand: amt('GrandTotalAmount'), tax: amt('TaxTotalAmount'), lines: lines };
-  }
-  if (root.n === 'Invoice') {   // UBL 2.x
-    var pty = function (side) { var p = at(root, side + '/Party'); return p ? { name: tx(at(p, 'PartyLegalEntity/RegistrationName')) || tx(at(p, 'PartyName/Name')), country: tx(at(p, 'PostalAddress/Country/IdentificationCode')) } : { name: null, country: null }; };
-    var mon = at(root, 'LegalMonetaryTotal'), ma = function (nm) { return mon ? tx(kids(mon, nm)[0]) : null; };
-    return { syntax: 'UBL', number: tx(kids(root, 'ID')[0]), date: xmlDate(tx(kids(root, 'IssueDate')[0])), currency: tx(kids(root, 'DocumentCurrencyCode')[0]), seller: pty('AccountingSupplierParty'), buyer: pty('AccountingCustomerParty'),
-      lineTotal: ma('LineExtensionAmount'), taxBasis: ma('TaxExclusiveAmount'), grand: ma('PayableAmount') || ma('TaxInclusiveAmount'), tax: tx(at(root, 'TaxTotal/TaxAmount')),
-      lines: kids(root, 'InvoiceLine').map(function (li) { var q = kids(li, 'InvoicedQuantity')[0]; return { name: tx(at(li, 'Item/Name')), qty: tx(q), unit: q && q.a.unitCode || null, price: tx(at(li, 'Price/PriceAmount')), amount: tx(kids(li, 'LineExtensionAmount')[0]) }; }) };
-  }
-  return { error: 'XML root <' + root.n + '> is neither CII nor UBL invoice' };
-}
+function parseInvoice(xml) { var inv = IX.parse(xml); return inv.error ? { error: inv.error } : inv; }
 // exact decimal strings, compared as numbers: '61.7500' == '61.75'
 function dn(s) { if (s == null) return null; var m = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(String(s).trim()); if (!m || (m[2] === '' && !m[3])) return null; var f = (m[3] || '').replace(/0+$/, ''), i = (m[2] || '0').replace(/^0+(?=\d)/, ''); var neg = m[1] === '-' && (i !== '0' || f !== ''); return (neg ? '-' : '') + i + (f ? '.' + f : ''); }
 var deq = function (a, b) { var x = dn(a), y = dn(b); return x != null && y != null && x === y; };
@@ -158,6 +111,13 @@ function itemCol(cells, rowsFound, O, not) {
 // ═══ one file: from bytes to its FIRST stop reason (and the marked file when Ready) ═══
 function wordsClass(w) { return String(w || '').replace(/"[^"]*"/g, '"…"').replace(/-?\d+([.,]\d+)*/g, 'N').replace(/\s+/g, ' ').trim(); }
 var QUIET = function (fn) { quiet(); return Promise.resolve().then(fn).then(function (v) { loud(); return v; }, function (e) { loud(); throw e; }); };
+// §40 (SHEET_FRONT_DOOR.md): a PDF that carries its invoice as DATA is now drafted from the data, marks or not. This witness judges the MARKS path, so the page it drops keeps its marks and has its data file replaced by an unrelated XML
+// (same name, nothing an invoice reader finds): the ERP then reads the marks as it always did. A file whose data cannot be neutralised stops with the reason (never dropped with its data, which would judge the other path).
+async function noData(pdf, name) {
+  var r = await PW.embedFile(pdf, name, new TextEncoder().encode('<neutralised/>')), d = await QUIET(function () { return PO.open(pdfjs, new Uint8Array(r.bytes), {}); });
+  if (!r.ok || !d.ok || IX.find(d.attachments).found) throw new Error('the data file ' + name + ' could not be neutralised');
+  return new Uint8Array(r.bytes);
+}
 async function analyse(bytes, kind, opts) {
   opts = opts || {}; var out = { stop: null, unprinted: {}, notes: [], picks: null, attempts: [] };
   var doc = await QUIET(function () { return PO.open(pdfjs, bytes, {}); });
@@ -342,6 +302,7 @@ async function endToEnd(browser, base, name, bytes, kind, aopts) {
   var a = await analyse(bytes, kind, aopts); a.name = name; if (!a.ready) return a;
   var F; try { F = await QUIET(function () { return MFX.make({ pdf: bytes, picks: a.ready.picks }); }); } catch (e) { a.stop = 'save-failed'; a.notes.push(String(e && e.message).slice(0, 160)); return a; }
   if (F.problems && F.problems.length) { a.stop = 'save-failed'; a.notes.push(F.problems.join(' ')); return a; }
+  try { F.pdf = await noData(F.pdf, a.xml.name); } catch (e) { a.stop = 'save-failed'; a.notes.push(String(e && e.message).slice(0, 160)); return a; }
   a.marked = F.pdf.length;
   if (!browser) { a.erp = null; return a; }
   a.erp = await dropOnErp(browser, base, 'marked.pdf', F.pdf);
@@ -351,22 +312,8 @@ async function endToEnd(browser, base, name, bytes, kind, aopts) {
 
 
 // ═══ the control and the mutants: a made ZUGFeRD-style file (the sample invoice + a CII XML that agrees with what it prints) ═══
-function ciiXml(v) {
-  var line = function (l, i) { return '<ram:IncludedSupplyChainTradeLineItem><ram:AssociatedDocumentLineDocument><ram:LineID>' + (i + 1) + '</ram:LineID></ram:AssociatedDocumentLineDocument><ram:SpecifiedTradeProduct><ram:Name>' + l.name + '</ram:Name></ram:SpecifiedTradeProduct>' +
-    '<ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>' + l.price + '</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement><ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="C62">' + l.qty + '</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>' +
-    '<ram:SpecifiedLineTradeSettlement><ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>' + l.amount + '</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation></ram:SpecifiedLineTradeSettlement></ram:IncludedSupplyChainTradeLineItem>'; };
-  return '<?xml version="1.0" encoding="UTF-8"?><rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">' +
-    '<rsm:ExchangedDocument><ram:ID>' + v.number + '</ram:ID><ram:TypeCode>380</ram:TypeCode><ram:IssueDateTime><udt:DateTimeString format="102">' + v.date.replace(/-/g, '') + '</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction>' + v.lines.map(line).join('') +
-    '<ram:ApplicableHeaderTradeAgreement><ram:SellerTradeParty><ram:Name>' + v.seller + '</ram:Name><ram:PostalTradeAddress><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress></ram:SellerTradeParty><ram:BuyerTradeParty><ram:Name>' + v.buyer + '</ram:Name>' + (v.buyerCountry ? '<ram:PostalTradeAddress><ram:CountryID>' + v.buyerCountry + '</ram:CountryID></ram:PostalTradeAddress>' : '') + '</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>' +
-    '<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>' + v.currency + '</ram:InvoiceCurrencyCode><ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>' + v.lineTotal + '</ram:LineTotalAmount><ram:TaxBasisTotalAmount>' + v.lineTotal + '</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="' + v.currency + '">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>' + v.grand + '</ram:GrandTotalAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>';
-}
-var CONTROL = { number: 'INV-2026-0042', date: '2026-11-20', seller: 'Control Seller GmbH', buyer: 'C&W Construction', currency: 'USD', lineTotal: '153.50', grand: '153.50', lines: [{ name: 'Oak', qty: '2', price: '61.75', amount: '123.50' }, { name: 'Elm', qty: '3', price: '10.00', amount: '30.00' }] };
-// the page prints what the XML says (the demo books know the customer C&W Construction by name; the demo products Oak / Elm are known too), unless a mutant changes only the XML
-function pageOf(v) { return { customer: v.buyer, number: v.number, date: v.date.slice(8) + '/' + v.date.slice(5, 7) + '/' + v.date.slice(0, 4), currency: v.currency, country: v.buyerCountry, subtotal: v.lineTotal, total: v.grand, lines: v.lines.map(function (l) { return [l.name, l.name + ' (printed)', l.qty, l.price, l.amount]; }) }; }
-async function controlFile(over, xmlOnly) {
-  var v = Object.assign({}, CONTROL, over || {}), pdf0 = await MSI.make(pageOf(xmlOnly ? CONTROL : v)), withXml = await PW.embedFile(pdf0, 'factur-x.xml', new TextEncoder().encode(ciiXml(v)));
-  return new Uint8Array(withXml.bytes);
-}
+var ciiXml = CF.ciiXml, CONTROL = CF.CONTROL, pageOf = CF.pageOf;
+async function controlFile(over, xmlOnly) { return CF.controlFile(over, xmlOnly); }
 var MUTANTS = [
   { id: 'M1-quantity-and-price-pressed-on-each-other\'s-column', expect: ['line.qty', 'line.price'], over: { lineTotal: '130.00', grand: '130.00', lines: [{ name: 'Oak', qty: '4', price: '25.00', amount: '100.00' }, { name: 'Elm', qty: '3', price: '10.00', amount: '30.00' }] }, mutate: function (p) { var q = p.cols.qty; p.cols.qty = p.cols.price; p.cols.price = q; } },
   { id: 'M2-number-pressed-on-the-date-cell', expect: ['number'], mutate: function (p) { p.header.docno = p.header.date; } },
@@ -399,12 +346,13 @@ async function phaseErp(browser, base, A, pass) {
   for (var i = 0; i < ready.length; i++) {
     var r = ready[i], F; try { F = await QUIET(function () { return MFX.make({ pdf: r.bytes, picks: r.ready.picks }); }); } catch (e) { say('§HANDMARKS-SAVE ' + r.name + ' FAILED ' + String(e && e.message).slice(0, 160)); r.stop = 'save-failed'; continue; }
     if (F.problems && F.problems.length) { say('§HANDMARKS-SAVE ' + r.name + ' FAILED ' + J(F.problems)); r.stop = 'save-failed'; continue; }
+    try { F.pdf = await noData(F.pdf, r.xml.name); } catch (e) { say('§HANDMARKS-SAVE ' + r.name + ' FAILED ' + String(e && e.message).slice(0, 160)); r.stop = 'save-failed'; continue; }
     out.saved++;
     var seeds = [];
     if (pass === 'known-partner') {
       var party = KIND === 'customer' ? r.O.buyer : r.O.seller, sf = await controlFile({ number: 'SEED-0001', buyer: party.name, buyerCountry: 'FR' }), sa = await analyse(sf, 'customer');
       if (!sa.ready) { say('§HANDMARKS-SEED ' + r.name + ' NOT-READY ' + sa.stop); continue; }
-      var SF = await QUIET(function () { return MFX.make({ pdf: sf, picks: sa.ready.picks }); }); seeds.push({ name: 'seed_partner.pdf', bytes: SF.pdf });
+      var SF = await QUIET(function () { return MFX.make({ pdf: sf, picks: sa.ready.picks }); }); SF.pdf = await noData(SF.pdf, sa.xml.name); seeds.push({ name: 'seed_partner.pdf', bytes: SF.pdf });
     }
     var e2 = await dropOnErp(browser, base, 'marked.pdf', F.pdf, seeds), cmp = e2.draft ? compare(r.O, KIND, e2.draft, r.ready.picks) : null; r['erp_' + pass] = e2; r['cmp_' + pass] = cmp;
     var shown = r.name.replace(/^library\/src\/test\/resources\//, '');

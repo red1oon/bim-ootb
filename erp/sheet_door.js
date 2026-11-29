@@ -346,6 +346,6 @@
 
   // STAGED: the I_Invoice columns this engine declares, by template role (header cells, line columns), the fixed fields it takes, and the cells it only CHECKS; the PDF page's role list (pdf/door_roles.js) is generated against it (W-PDF-MARKS M1)
   var STAGED = { header: Object.assign({}, HDR, HDR_OPT), lines: Object.assign({}, COLS), fixed: ['issotrx', 'doctypename'], checked: { header: ['subtotal', 'grandtotal'], lines: ['amount'] } };
-  var api = { file: file, check: check, readLines: readLines, tagCells: tagCells, dec: dec, decStr: decStr, isoDay: isoDay, STAGED: STAGED };
+  var api = { file: file, check: check, readLines: readLines, tagCells: tagCells, dec: dec, decStr: decStr, decAdd: decAdd, decMul: decMul, decRound2: decRound2, decEq: decEq, isoDay: isoDay, STAGED: STAGED };   // the exact-decimal helpers are exported for pdf/door_xml.js (§40: the data's own arithmetic is judged by the engine's own decimals)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else global.SheetDoor = api;
 })(typeof window !== 'undefined' ? window : this);
