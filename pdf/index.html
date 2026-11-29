@@ -33,7 +33,7 @@
   aside { border-right: 1px solid var(--line); background: var(--panel); padding: 8px; }
   aside h3 { margin: 10px 4px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); }
   aside a { display: block; padding: 3px 4px; color: var(--ink); text-decoration: none; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
-  aside a:hover { background: var(--hit); } aside .none { color: var(--mute); padding: 3px 4px; }
+  aside a:hover { background: var(--hit); } aside .none { color: var(--mute); padding: 3px 4px; } aside #b-mark { display: block; width: 100%; margin: 4px 0 2px; } #drop button { margin-top: 8px; }
   #pages { padding: 12px; }
   .pg { position: relative; margin: 0 auto 12px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
   .pg canvas { display: block; width: 100%; height: 100%; }
@@ -53,7 +53,7 @@
   #hist-ask { display: flex; gap: 4px; padding: 4px; } #hist-ask input { flex: 1 1 0; min-width: 0; } #hist-story div { padding: 2px 4px; font-size: 12.5px; overflow-wrap: anywhere; }
   #drop { margin: 12vh auto; max-width: 460px; text-align: center; color: var(--mute); border: 2px dashed var(--line); border-radius: 10px; padding: 36px 20px; }
   #pw { display: none; gap: 6px; align-items: center; } #pw.on { display: flex; }
-  .ph, .short { display: none; } body.open #b-sample, body.open #b-sample-inv { display: none; } .ed { display: none; } body.open .ed { display: inline-block; }
+  .ph, .short { display: none; } body.open #b-sample { display: none; } .ed { display: none; } body.open .ed { display: inline-block; }
   /* the edit layer over the original page (SHEET_FRONT_DOOR §18.5): transparent where the page can be written back, locked elsewhere; marks for the totals */
   .el-layer { position: absolute; inset: 0; z-index: 2; -webkit-user-select: none; user-select: none; }   /* a drag on the page is the sum-box, never a text selection (a selection made the NEXT drag a native drag-and-drop: pointercancel, §20.2 R7) */
   .el-ed input { -webkit-user-select: text; user-select: text; }
@@ -74,7 +74,7 @@
     header { gap: 4px 6px; padding: 5px 10px; }
     header .ph { display: inline-flex; } header .br { display: block; flex-basis: 100%; height: 0; } .long { display: none; } .short { display: inline; }
     nav.apps { order: 0; flex: 1 1 auto; font-size: 13px; } #b-find { order: 1; min-height: 28px; min-width: 36px; padding: 2px 8px; justify-content: center; } header .br { order: 2; }
-    #b-open, #b-sample, #b-sample-inv, #b-sheet, #b-mark, #b-xlsx, #b-pdf, #b-undo, #b-redo, #pw { order: 3; } #b-undo, #b-redo { padding: 4px 8px; } header button { min-height: 32px; padding: 4px 10px; }
+    #b-open, #b-sample, #b-sheet, #b-xlsx, #b-pdf, #b-undo, #b-redo, #pw { order: 3; } #b-undo, #b-redo { padding: 4px 8px; } header button { min-height: 32px; padding: 4px 10px; }
     #q { order: 5; flex-basis: 100%; display: none; } header.find #q { display: block; }
     #stat { order: 6; flex-basis: 100%; font-size: 12px; line-height: 16px; }
     main, main.sheet { display: flex; flex-direction: column; height: auto; }
@@ -91,22 +91,20 @@
   <button id="b-find" class="ph" title="Find text" aria-label="Find text" aria-expanded="false">&#128269;</button><span class="br ph"></span>
   <button id="b-open" class="primary" aria-label="Open a PDF">Open<span class="long"> a PDF</span></button>
   <button id="b-sample" title="Opens a small trial balance report that comes with this page" aria-label="Try a sample report"><span class="long">Try a sample report</span><span class="short">Sample</span></button>
-  <button id="b-sample-inv" title="Opens a small invoice that comes with this page, to try Mark for the ERP" aria-label="Try a sample invoice"><span class="long">Try a sample invoice</span><span class="short">Invoice</span></button>
   <input id="file" type="file" accept="application/pdf,.pdf" hidden>
   <span id="pw"><input id="pw-in" type="password" placeholder="Password" autocomplete="off"><button id="pw-go">Unlock</button></span>
   <input id="q" type="search" placeholder="Find text" disabled>
   <button id="b-sheet" disabled aria-label="Show grid" title="The page itself is the sheet: edit on it. This shows the cells as a grid beside it"><span class="long">Show grid</span><span class="short">Grid</span></button>
   <button id="b-undo" class="ed" disabled aria-label="Undo" title="Undo the last change (Ctrl+Z)">&#8630;<span class="long"> Undo</span></button>
   <button id="b-redo" class="ed" disabled aria-label="Redo" title="Redo (Ctrl+Shift+Z)">&#8631;<span class="long"> Redo</span></button>
-  <button id="b-mark" disabled aria-label="Mark for the ERP" title="Say which text on the page is the partner, the date, the lines: the saved file then opens as its document when you drag it onto the ERP"><span class="long">Mark for the ERP</span><span class="short">Mark</span></button>
   <button id="b-xlsx" disabled aria-label="Download .xlsx"><span class="long">Download .xlsx</span><span class="short">&#11015; .xlsx</span></button>
   <button id="b-pdf" disabled aria-label="Download PDF"><span class="long">Download PDF</span><span class="short">&#11015; PDF</span></button>
   <span id="stat">Nothing is uploaded: the file stays on this device.</span>
 </header>
 <main id="main">
-  <aside><h3>Outline</h3><div id="outline"><div class="none">No file open</div></div><h3>Found</h3><div id="hits"><div class="none">Type in Find text</div></div>
+  <aside><h3>ERP</h3><button id="b-mark" disabled aria-label="Mark for the ERP" title="Say which text on the page is the partner, the date, the lines: the saved file then opens as its document when you drag it onto the ERP">Mark for the ERP</button><h3>Outline</h3><div id="outline"><div class="none">No file open</div></div><h3>Found</h3><div id="hits"><div class="none">Type in Find text</div></div>
     <h3>History</h3><div id="hist-say" class="none">No file open</div><div id="hist-ask"><input id="hist-cell" type="search" placeholder="Cell, e.g. D10" aria-label="Cell whose history to show" disabled><button id="hist-go" disabled>Story</button></div><div id="hist-story"></div></aside>
-  <section id="pages"><div id="drop">Open a PDF, or drop one here.<br>Change its text right on the page: tables add up as you type.<br>Pictures and fonts that cannot be written stay exactly as they are.<br>No PDF to hand? Press <b>Try a sample report</b>.</div></section>
+  <section id="pages"><div id="drop">Open a PDF, or drop one here.<br>Change its text right on the page: tables add up as you type.<br>Pictures and fonts that cannot be written stay exactly as they are.<br>No PDF to hand? Press <b>Try a sample report</b>.<br>Or <button id="b-sample-inv" title="Opens a small invoice that comes with this page, to try Mark for the ERP" aria-label="Try a sample invoice">Try a sample invoice</button> and mark it for the ERP.</div></section>
   <section id="sheet"><button id="b-sheet-close" title="Close the sheet" aria-label="Close the sheet">&#10005; Close</button><div id="verdict"></div><table id="grid"></table></section>
 </main>
 <script src="../modeller/lib/pdfjs/pdf.min.js"></script>
