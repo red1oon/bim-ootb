@@ -274,7 +274,7 @@ var ours = function (party) { var vat = (party.taxIds || []).filter(function (t)
 
 // ═══ C: the made-file controls ═══
 async function control(browser, base) {
-  var inv0 = Object.assign({}, CF.CONTROL, { currency: 'GBP', sellerVat: 'DE111222333', buyerVat: 'DE444555666', buyerCountry: 'FR', sellerCountry: 'BE' });   // GBP: the demo books' default is USD for a sale and EUR for a purchase, so the currency is only equal when it is TAKEN from the data (MX7)
+  var inv0 = Object.assign({}, CF.CONTROL, { currency: 'USD', sellerVat: 'DE111222333', buyerVat: 'DE444555666', buyerCountry: 'FR', sellerCountry: 'BE' });   // USD: a purchase draft with no currency in its template takes the new partner's price list, EUR ("Import"), so a purchase draft is only in USD when the currency is TAKEN from the data (MX7); a price list must exist for the currency (legacy: "No PriceList")
   var want = process.env.XD_CASES ? process.env.XD_CASES.split(',') : null, w = function (k) { return !want || want.indexOf(k) >= 0; }, enc = function (v) { return IX.parse(CF.ciiXml(v)); };
   var f1 = await CF.controlFile(inv0), d1 = enc(inv0), c1 = null;
   if (w('C1')) {
@@ -299,7 +299,7 @@ async function control(browser, base) {
   }
   if (w('C4')) {
   // C4 / DM1: the data's grand total changed (the page unchanged): the arithmetic refuses and names BR-CO-15
-  var c4 = await dropOne(browser, base, 'dm1_total.pdf', await CF.controlFile({ currency: 'GBP', grand: '163.50' }, true), { ours: ['C&W Construction', null] });
+  var c4 = await dropOne(browser, base, 'dm1_total.pdf', await CF.controlFile({ currency: 'USD', grand: '163.50' }, true), { ours: ['C&W Construction', null] });
   say('§XMLDROP-CONTROL C4 state=' + c4.state + ' text="' + c4.text + '"');
   check('C4', 'DATA MUTANT DM1: the data\'s grand total changed (163.50 for 153.50) -> refused naming BR-CO-15, nothing written', c4.state === 'refused' && /BR-CO-15/.test(c4.text) && same(c4.countsBefore, c4.countsAfter), { state: c4.state, text: c4.text });
   }
@@ -315,7 +315,7 @@ async function control(browser, base) {
   var c6 = await dropOne(browser, base, 'dm3_line_dropped.pdf', await (async function () { var v = Object.assign({}, inv0, { lines: inv0.lines.slice(0, 1) }); return CF.controlFile(Object.assign({}, v, { lineTotal: '153.50', grand: '153.50' }), true); })(), { ours: ['C&W Construction', null] });
   say('§XMLDROP-CONTROL C6 state=' + c6.state + ' text="' + c6.text + '"');
   check('C6', 'DATA MUTANT DM3: a line dropped from the data (the totals still count two) -> refused naming BR-CO-10, nothing written', c6.state === 'refused' && /BR-CO-10/.test(c6.text) && same(c6.countsBefore, c6.countsAfter), { state: c6.state, text: c6.text });
-  var c6b = await dropOne(browser, base, 'dm4_price.pdf', await CF.controlFile({ currency: 'GBP', lines: [{ name: 'Oak', qty: '2', price: '62.75', amount: '123.50' }, inv0.lines[1]] }, true), { ours: ['C&W Construction', null] });
+  var c6b = await dropOne(browser, base, 'dm4_price.pdf', await CF.controlFile({ currency: 'USD', lines: [{ name: 'Oak', qty: '2', price: '62.75', amount: '123.50' }, inv0.lines[1]] }, true), { ours: ['C&W Construction', null] });
   check('C6b', 'DATA MUTANT DM4: a price changed in the data (2 x 62.75 is not 123.50) -> refused naming BT-131', c6b.state === 'refused' && /BT-131/.test(c6b.text), { state: c6b.state, text: c6b.text });
   }
   if (w('C7')) {
