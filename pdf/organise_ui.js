@@ -26,10 +26,10 @@
     'body.org #b-sheet, body.org #b-xlsx, body.org #b-pdf, body.org #b-undo, body.org #b-redo, body.org #b-org, body.org #b-mark { display:none !important; }' +
     '#org { display:none; flex-direction:column; height:calc(100vh - 52px); min-height:0; } @media (max-width:760px){ #org { height:auto; } #og-bar { top:var(--hdr,99px); } }' +
     '#og-bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:4; }' +
-    '#og-bar .sp { flex:1 1 auto; } #og-count { color:var(--mute); } #og-say { padding:4px 12px; color:var(--mute); min-height:24px; } #og-say.bad { color:var(--bad); }' +
+    '#og-bar .sp { flex:1 1 auto; } #og-zoom { display:inline-flex; align-items:center; gap:4px; } #og-zoom input[type=range] { width:96px; min-height:0; padding:0; } #og-zoom button { min-width:34px; } #og-count { color:var(--mute); } #og-say { padding:4px 12px; color:var(--mute); min-height:24px; } #og-say.bad { color:var(--bad); }' +
     '#og-split { display:none; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); } #og-split.on { display:flex; } #og-split input[type=text], #og-split input[type=number] { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 8px; min-height:34px; } #og-split label { display:inline-flex; gap:4px; align-items:center; }' +
     '#og-scroll { flex:1 1 auto; min-height:0; overflow:auto; padding:12px; position:relative; }' +
-    '#og-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:14px; position:relative; align-items:start; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }' +
+    '#og-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--thw, 130px) + 16px), 1fr)); gap:14px; position:relative; align-items:start; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }' +
     '.og { position:relative; padding:6px 6px 4px; border:2px solid transparent; border-top:4px solid var(--gc,transparent); border-radius:8px; background:var(--panel); cursor:grab; touch-action:pan-y; outline:none; }' +
     '.og:hover { background:var(--hit); } .og:focus-visible { box-shadow:0 0 0 2px var(--accent); } .og.sel { border-color:var(--accent); background:var(--hit); } .og.dragging { opacity:.35; }' +
     '.og .th { position:relative; margin:0 auto; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); display:flex; align-items:center; justify-content:center; overflow:hidden; } .og canvas { display:block; width:100%; height:100%; } .og .th.blank::after { content:"blank"; position:absolute; color:#aab; font-size:12px; }' +
@@ -47,7 +47,7 @@
       '<button id="og-extract" title="The selected pages become a new PDF" aria-label="Extract">Extract</button><button id="og-splitb" title="Split into several PDFs" aria-label="Split">Split...</button>' +
       '<button id="og-add" title="Add the pages of other PDFs" aria-label="Add PDF">Add PDF</button><input id="og-file" type="file" accept="application/pdf,.pdf" multiple hidden>' +
       '<button id="og-undo" title="Undo (Ctrl+Z)" aria-label="Undo">&#8630; Undo</button><button id="og-redo" title="Redo (Ctrl+Y)" aria-label="Redo">&#8631; Redo</button>' +
-      '<span class="sp"></span><span id="og-count" role="status"></span><button id="og-dl" class="primary" title="Download the organised PDF" aria-label="Download">Download</button><button id="og-done" title="Back to the page" aria-label="Done">Done</button></div>' +
+      '<span id="og-zoom" role="group" aria-label="Thumbnail size"><button id="og-zout" title="Smaller thumbnails (Ctrl+-)" aria-label="Smaller thumbnails">&#8722;</button><input id="og-size" type="range" min="80" max="420" step="10" aria-label="Thumbnail size"><button id="og-zin" title="Larger thumbnails (Ctrl+=)" aria-label="Larger thumbnails">+</button></span><span class="sp"></span><span id="og-count" role="status"></span><button id="og-dl" class="primary" title="Download the organised PDF" aria-label="Download">Download</button><button id="og-done" title="Back to the page" aria-label="Done">Done</button></div>' +
       '<div id="og-split" role="group" aria-label="Split"><label><input type="radio" name="ogs" value="ranges" checked> Ranges <input id="og-ranges" type="text" placeholder="1-3, 5, 8-" aria-label="Ranges" size="14"></label>' +
       '<label><input type="radio" name="ogs" value="every"> Every <input id="og-n" type="number" min="1" value="2" aria-label="Every N pages" style="width:5em"> pages</label><label><input type="radio" name="ogs" value="page"> Every page</label>' +
       '<button id="og-split-go" class="primary">Split</button><button id="og-split-no">Cancel</button></div>' +
@@ -56,6 +56,8 @@
     $('og-rl').onclick = function () { op('rotate', -90); }; $('og-rr').onclick = function () { op('rotate', 90); }; $('og-del').onclick = function () { op('delete'); }; $('og-blank').onclick = function () { op('blank'); };
     $('og-extract').onclick = extract; $('og-splitb').onclick = function () { $('og-split').classList.toggle('on'); $('og-ranges').focus(); }; $('og-split-no').onclick = function () { $('og-split').classList.remove('on'); }; $('og-split-go').onclick = split;
     $('og-add').onclick = function () { $('og-file').click(); }; $('og-file').onchange = function (e) { addFiles(Array.prototype.slice.call(e.target.files)); e.target.value = ''; };
+    $('og-zout').onclick = function () { zoom(-1); }; $('og-zin').onclick = function () { zoom(1); }; $('og-size').oninput = function (e) { setSize(Number(e.target.value)); };
+    $('og-scroll').addEventListener('wheel', function (e) { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
     $('og-undo').onclick = function () { step('undo'); }; $('og-redo').onclick = function () { step('redo'); }; $('og-dl').onclick = download; $('og-done').onclick = done;
     var g = $('og-grid'); g.addEventListener('pointerdown', down); g.addEventListener('click', click); g.addEventListener('keydown', key); g.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     g.addEventListener('touchmove', function (e) { if (st.drag && st.drag.live && e.cancelable) e.preventDefault(); }, { passive: false });
@@ -67,13 +69,14 @@
   function snapshot() { return { list: st.list, sel: st.sel.slice(), anchor: st.anchor, ops: st.ops.slice(), focus: st.focus }; }
   function commitState(next, opText, pre) {   // every change is one Undo step; the lists are never edited in place. pre = the selection before a drag took hold of its page: the Undo target
     var sn = snapshot(); if (pre) { sn.sel = pre.sel; sn.anchor = pre.anchor; sn.focus = pre.focus; } st.undo.push(sn); st.redo = []; st.list = next.list; st.sel = next.sel; st.anchor = next.anchor != null ? next.anchor : st.anchor; if (next.focus != null) st.focus = next.focus; if (opText) st.ops.push(opText); st.last = null;
+    if (opText) say(opText.charAt(0).toUpperCase() + opText.slice(1) + '. ' + st.list.length + (st.list.length === 1 ? ' page' : ' pages') + '.');
     render(); log('§PDFORG-OP op="' + opText + '" pages=' + st.list.length + ' sel=' + st.sel.map(function (i) { return i + 1; }).join(',') + ' undo=' + st.undo.length + ' order=' + order());
   }
   function order() { return st.list.map(function (it) { return (it.blank ? 'b' : '') + (it.f ? it.f + ':' : '') + it.p + (it.rot ? '@' + it.rot : ''); }).join(','); }
   function step(dir) {   // Ctrl+Z / Ctrl+Y here undo the ORGANISE steps (the page's own undo comes back with Done)
     var from = dir === 'undo' ? st.undo : st.redo, to = dir === 'undo' ? st.redo : st.undo; if (!from.length) return;
-    to.push(snapshot()); var s = from.pop(); st.list = s.list; st.sel = s.sel; st.anchor = s.anchor; st.ops = s.ops; st.focus = Math.min(s.focus || 0, s.list.length - 1); st.last = null; render();
-    log('§PDFORG-' + dir.toUpperCase() + ' pages=' + st.list.length + ' undo=' + st.undo.length + ' redo=' + st.redo.length + ' order=' + order()); say(dir === 'undo' ? 'Undone.' : 'Redone.');
+    var was = st.ops[st.ops.length - 1]; to.push(snapshot()); var s = from.pop(); st.list = s.list; st.sel = s.sel; st.anchor = s.anchor; st.ops = s.ops; st.focus = Math.min(s.focus || 0, s.list.length - 1); st.last = null; render();
+    log('§PDFORG-' + dir.toUpperCase() + ' pages=' + st.list.length + ' undo=' + st.undo.length + ' redo=' + st.redo.length + ' order=' + order()); say(dir === 'undo' ? 'Undone' + (was ? ': ' + was : '') + '. ' + st.list.length + ' pages.' : 'Redone' + (s.ops.length ? ': ' + s.ops[s.ops.length - 1] : '') + '. ' + st.list.length + ' pages.');
   }
   function targets() { return st.sel.length ? st.sel : (st.list.length ? [Math.min(st.focus, st.list.length - 1)] : []); }
   function num(idx) { return O.rangeLabel(idx.map(function (i) { return i + 1; })); }
@@ -91,13 +94,13 @@
   function srcDoc(f) { return f === 0 ? S.doc : st.files[f].doc; }
   function srcSize(it) { var f = st.files[it.f]; return f.sizes[it.p - 1]; }
   function dims(it) { var sz = srcSize(it), turned = (it.rot % 180) !== 0; return { w: turned ? sz[1] : sz[0], h: turned ? sz[0] : sz[1] }; }   // sizes are the page as the file shows it (its own /Rotate in); a user turn swaps them
-  function place(node, it) { var d = dims(it), w = node.thW, h = Math.round(w * d.h / d.w), th = node.querySelector('.th'); th.style.width = w + 'px'; th.style.height = Math.min(h, w * 3) + 'px'; }
+  function place(node, it) { var d = dims(it), w = st.thW, h = Math.round(w * d.h / d.w), th = node.querySelector('.th'); th.style.width = w + 'px'; th.style.height = Math.min(h, w * 3) + 'px'; }
   function draw(id) {
     var n = st.nodes[id]; if (!n || !n.isConnected) return; var it = n._it; if (it.blank || n._drawn === it.rot + ':' + (n.dataset.f)) return; var want = it.rot + ':' + n.dataset.f;
     st.chain = st.chain.then(async function () {
       if (!n.isConnected || n._it.rot + ':' + n.dataset.f !== want || !n._vis) return; var th = n.querySelector('.th'), doc = srcDoc(it.f);
-      var page = await doc.getPage(it.p), base = page.getViewport({ scale: 1 }), rot = O.mod360(base.rotation + it.rot), vp0 = page.getViewport({ scale: 1, rotation: rot }), box = th.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
-      var sc = Math.max(0.05, (box.width || n.thW) * dpr / vp0.width), vp = page.getViewport({ scale: sc, rotation: rot }), c = n.querySelector('canvas') || el('canvas');
+      var page = await doc.getPage(it.p), base = page.getViewport({ scale: 1 }), rot = O.mod360(base.rotation + it.rot), vp0 = page.getViewport({ scale: 1, rotation: rot }), box = th.getBoundingClientRect(), dpr = Math.max(1.5, Math.min(window.devicePixelRatio || 1, 2));   // the thumbnail is drawn at least 1.5x its CSS width: its text stays legible
+      var sc = Math.max(0.05, (box.width || st.thW) * dpr / vp0.width), vp = page.getViewport({ scale: sc, rotation: rot }), c = n.querySelector('canvas') || el('canvas');
       c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height)); if (!c.parentNode) th.appendChild(c);
       var task = page.render({ canvasContext: c.getContext('2d'), viewport: vp }); await task.promise; page.cleanup(); n._drawn = want; st.renders++;
     }).catch(function () { /* a cancelled or released draw */ });
@@ -111,11 +114,22 @@
   }
   function nodeFor(it) {
     var n = st.nodes[it.id]; if (n) { n._it = it; return n; }
-    n = el('div', 'og'); n.id = 'og-' + it.id; n.dataset.id = it.id; n.setAttribute('role', 'option'); n.tabIndex = -1; n._it = it; n.thW = 130;
+    n = el('div', 'og'); n.id = 'og-' + it.id; n.dataset.id = it.id; n.setAttribute('role', 'option'); n.tabIndex = -1; n._it = it;
     var th = el('div', 'th'); n.appendChild(th); n.appendChild(el('div', 'cap'));
     var tb = el('div', 'tb'); [['rl', '↺', 'Rotate left'], ['rr', '↻', 'Rotate right'], ['rm', '✕', 'Delete']].forEach(function (b) { var x = el('button', '', b[1]); x.dataset.act = b[0]; x.type = 'button'; x.tabIndex = -1; x.title = b[2]; tb.appendChild(x); }); n.appendChild(tb);
     st.nodes[it.id] = n; return n;
   }
+  // the thumbnail size (convention: the page organisers all offer one): a default that fits the window (3 to 5 per row, 2 on a phone), a slider, - / +, Ctrl+wheel, Ctrl+= / Ctrl+-; canvases are released and drawn again at the new width
+  var SZ_MIN = 80, SZ_MAX = 420;
+  function fitSize() {
+    var W = Math.max(240, $('og-scroll').clientWidth || window.innerWidth) - 24, phone = window.matchMedia && window.matchMedia('(max-width: 760px)').matches, cols = phone ? 2 : Math.max(3, Math.min(5, Math.round(W / 300)));
+    return Math.max(SZ_MIN, Math.min(SZ_MAX, Math.floor((Math.floor((W - 14 * (cols - 1)) / cols) - 16 - 4) / 10) * 10));
+  }
+  function setSize(w) {
+    w = Math.max(SZ_MIN, Math.min(SZ_MAX, Math.round(w))); if (w === st.thW) return; st.thW = w; $('og-grid').style.setProperty('--thw', w + 'px'); $('og-size').value = w;
+    Object.keys(st.nodes).forEach(function (id) { release(id); }); render(); say('Thumbnails ' + w + ' px wide.'); log('§PDFORG-ZOOM width=' + w + ' alive=' + alive()); cost('zoom');
+  }
+  function zoom(dir) { setSize(st.thW * (dir > 0 ? 1.25 : 0.8)); }
   function render() {
     var g = $('og-grid'), ins = $('og-ins'), used = {}, multi = st.files.filter(function (f, k) { return st.list.some(function (it) { return it.f === k; }); }).length > 1;
     st.list.forEach(function (it) { used[it.id] = 1; });
@@ -190,6 +204,7 @@
   function globalKey(e) {
     if (!st.on) return; var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); if (typing || !(e.ctrlKey || e.metaKey)) { if (e.key === 'Escape' && st.drag) cancel(); return; }
     var k = e.key.toLowerCase();
+    if (k === '=' || k === '+') { e.preventDefault(); zoom(1); return; } if (k === '-') { e.preventDefault(); zoom(-1); return; } if (k === '0') { e.preventDefault(); setSize(fitSize()); return; }
     if (k === 'a') { e.preventDefault(); e.stopImmediatePropagation(); st.sel = st.list.map(function (x, i) { return i; }); st.anchor = 0; render(); log('§PDFORG-SELECT sel=all count=' + st.sel.length); }
     else if (k === 'z') { e.preventDefault(); e.stopImmediatePropagation(); step(e.shiftKey ? 'redo' : 'undo'); } else if (k === 'y') { e.preventDefault(); e.stopImmediatePropagation(); step('redo'); }
   }
@@ -296,7 +311,7 @@
     build(); st.base = S.name; st.files = [{ name: S.name, bytes: S.bytes, doc: S.doc, sizes: S.info.sizes, hash: '', pages: S.info.pages, attach: 0, attachments: S.info.attachments || {} }]; st.list = O.identity(S.info.pages, 0); st.sel = []; st.anchor = null; st.focus = 0; st.ops = []; st.undo = []; st.redo = []; st.last = null; st.prep = null;
     Object.keys(st.nodes).forEach(function (k) { st.nodes[k].remove(); }); st.nodes = {}; $('og-split').classList.remove('on'); $('og-say').textContent = ''; $('og-say').classList.remove('bad'); st.on = true; document.body.classList.add('org'); $('main').classList.add('org'); $('org').style.display = 'flex';
     document.documentElement.style.setProperty('--hdr', Math.round(document.querySelector('header').getBoundingClientRect().height) + 'px');
-    st.thW = 130; newObs(); render(); window.scrollTo(0, 0); say(S.info.pages + (S.info.pages === 1 ? ' page' : ' pages') + '. Click to select, drag to move, Alt+Left / Alt+Right moves the focused page.'); cost('open');
+    st.thW = fitSize(); $('og-grid').style.setProperty('--thw', st.thW + 'px'); $('og-size').value = st.thW; newObs(); render(); window.scrollTo(0, 0); say(S.info.pages + (S.info.pages === 1 ? ' page' : ' pages') + '. Click to select, drag to move, Alt+Left / Alt+Right moves the focused page.'); cost('open');
     log('§PDFORG-OPEN pages=' + st.list.length + ' name="' + S.name + '" lib=pdf-lib-' + (PL.PDFDocument ? 'ok' : 'missing'));
     var f = $('og-grid').querySelector('.og'); if (f) f.tabIndex = 0;
   }

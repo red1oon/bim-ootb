@@ -25,7 +25,7 @@
 var fs = require('fs'), path = require('path'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 if (!global.window) global.window = {};
 if (!global.crypto || !global.crypto.subtle) global.crypto = crypto.webcrypto;
-var ROOT = path.join(__dirname, '..', '..'), PDFD = path.join(ROOT, 'pdf'), MUTANT = process.env.PDFORG_MUTANT || '', CASES = (process.env.PDFORG_CASES || 'O0,O1,O2,O3,O4,O5,O6,O7,O9,O8').split(',');
+var ROOT = path.join(__dirname, '..', '..'), PDFD = path.join(ROOT, 'pdf'), MUTANT = process.env.PDFORG_MUTANT || '', CASES = (process.env.PDFORG_CASES || 'O0,O1,O2,O3,O4,O5,O6,O7,O10,O9,O8').split(',');
 var LIVE = process.env.PDFORG_URL ? String(process.env.PDFORG_URL).replace(/#.*$/, '').replace(/\?.*$/, '').replace(/\/index\.html$/, '').replace(/\/+$/, '').replace(/\/pdf$/, '') : '';
 var puppeteer; try { puppeteer = require('puppeteer'); } catch (e) { try { puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer')); } catch (e2) { puppeteer = null; } }
 var say = function (s) { process.stdout.write(s + '\n'); }, sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); }, J = JSON.stringify; var realLog = console.log; console.log = function () {}; console.warn = function () {};
@@ -51,6 +51,8 @@ var MUT = {
   emptysheet: { rel: 'pdf/pdf_history.js', from: 'if (!Object.keys(snap[k]).length /*MUT-EMPTYSHEET*/) delete snap[k];', to: 'if (false /*MUT-EMPTYSHEET*/) delete snap[k];', cases: 'O5' },
   copies: { rel: 'pdf/organise_ui.js', from: "inPlace = kind === 'organise' && O.sameDocument(sub),", to: "inPlace = false,", cases: 'O9' },
   noinvsay: { rel: 'pdf/organise_ui.js', from: "words.push('The attached invoice data still lists every line.');", to: "words.push('');", cases: 'O9' },
+  nostatus: { rel: 'pdf/organise_ui.js', from: "if (opText) say(opText.charAt(0).toUpperCase() + opText.slice(1) + '. ' + st.list.length + (st.list.length === 1 ? ' page' : ' pages') + '.');", to: "", cases: 'O4' },
+  zoomdead: { rel: 'pdf/organise_ui.js', from: "function zoom(dir) { setSize(st.thW * (dir > 0 ? 1.25 : 0.8)); }", to: "function zoom(dir) { }", cases: 'O10' },
   eager: { rel: 'pdf/index.html', from: '<script src="pdf_open.js"></script>', to: '<script src="lib/pdf-lib/pdf-lib.min.js"></script><script src="pdf_open.js"></script>', cases: 'O0' }
 }, SERVED = {};
 if (MUTANT) SERVED[MUT[MUTANT].rel] = mutated(MUT[MUTANT].rel, MUT[MUTANT].from, MUT[MUTANT].to);
@@ -235,12 +237,15 @@ async function caseO3(br, base, F) {
 }
 async function caseO4(br, base, F) {
   var T = await openPage(br, base); await T.goto(); await T.pick(F.a); await T.org(); var steps = [], cur = async function () { var s = await T.st(); return JSON.stringify([s.list, s.sel]); };
-  var step = async function (nm, fn) { var before = await cur(); await fn(); steps.push({ nm: nm, before: before, after: await cur() }); };   // the selection a person makes is not a step: the state BEFORE the button is the Undo target
-  await T.click(1); await step('rotate', async function () { await T.pg.click('#og-rr'); }); await T.click(3, ['Control']); await step('delete', async function () { await T.pg.click('#og-del'); }); await T.click(0); await step('blank', async function () { await T.pg.click('#og-blank'); }); await step('move', async function () { await T.mouseMove(4, 0); });
-  var bad = [], i; for (i = steps.length - 1; i >= 0; i--) { if (i % 2) await T.key('KeyZ', ['Control']); else await T.pg.click('#og-undo'); await sleep(150); if ((await cur()) !== steps[i].before) bad.push('undo of ' + steps[i].nm); }
+  var opening = await T.stat(), said = [], step = async function (nm, fn, re) { var before = await cur(); await fn(); var sd = await T.stat(); said.push({ nm: nm, ok: re.test(sd) && sd !== opening, say: sd }); steps.push({ nm: nm, before: before, after: await cur() }); };   // the selection a person makes is not a step: the state BEFORE the button is the Undo target
+  await T.click(1); await step('rotate', async function () { await T.pg.click('#og-rr'); }, /^Rotated page 2 right\. 6 pages\./); await T.click(3, ['Control']); await step('delete', async function () { await T.pg.click('#og-del'); }, /^Removed pages 2,4\. 4 pages\./); await T.click(0); await step('blank', async function () { await T.pg.click('#og-blank'); }, /^Inserted a blank page after page 1\. 5 pages\./); await step('move', async function () { await T.mouseMove(4, 0); }, /^Moved page 5 to position 1\. 5 pages\./);
+  check('O4', 'step-says-what-it-did', 'every step says what it did in the page\'s words, and the opening sentence is gone: Rotated page 2 right | Removed pages 2,4 | Inserted a blank page after page 1 | Moved page 5 to position 1 (each with the page count)', said.every(function (x) { return x.ok; }) && said.length === 4, { said: said.filter(function (x) { return !x.ok; }) });
+  var bad = [], i, usay = []; for (i = steps.length - 1; i >= 0; i--) { if (i % 2) await T.key('KeyZ', ['Control']); else await T.pg.click('#og-undo'); await sleep(150); usay.push(await T.stat()); if ((await cur()) !== steps[i].before) bad.push('undo of ' + steps[i].nm); }
+  check('O4', 'undo-says-which', 'each Undo names the step it undid: "Undone: moved page 5 to position 1" ... "Undone: rotated page 2 right"', /^Undone: moved page 5/.test(usay[0]) && /^Undone: inserted a blank page/.test(usay[1]) && /^Undone: removed pages 2,4/.test(usay[2]) && /^Undone: rotated page 2 right/.test(usay[3]), { usay: usay });
   check('O4', 'undo-exact', 'rotate, delete, insert blank, move; then Undo four times (Ctrl+Z and the button, alternating): after EACH Undo the page list and selection are exactly the state before that step', bad.length === 0 && steps.length === 4, { bad: bad, steps: steps.length });
-  var bad2 = []; for (i = 0; i < steps.length; i++) { if (i % 2) await T.key('KeyY', ['Control']); else await T.pg.click('#og-redo'); await sleep(150); if (JSON.parse(await cur())[0] && JSON.stringify(JSON.parse(await cur())[0]) !== JSON.stringify(JSON.parse(steps[i].after)[0])) bad2.push('redo of ' + steps[i].nm); }
+  var bad2 = [], rsay = []; for (i = 0; i < steps.length; i++) { if (i % 2) await T.key('KeyY', ['Control']); else await T.pg.click('#og-redo'); await sleep(150); rsay.push(await T.stat()); if (JSON.parse(await cur())[0] && JSON.stringify(JSON.parse(await cur())[0]) !== JSON.stringify(JSON.parse(steps[i].after)[0])) bad2.push('redo of ' + steps[i].nm); }
   check('O4', 'redo-exact', 'Redo four times (Ctrl+Y and the button): after each, exactly the page list after that step (the selection a person made between steps is not a step)', bad2.length === 0, { bad: bad2 });
+  check('O4', 'redo-says-which', 'each Redo names the step it redid (Redone: rotated page 2 right ... Redone: moved page 5 to position 1)', /^Redone: rotated page 2 right/.test(rsay[0]) && /^Redone: removed pages 2,4/.test(rsay[1]) && /^Redone: inserted a blank page/.test(rsay[2]) && /^Redone: moved page 5/.test(rsay[3]), { rsay: rsay });
   var dis = await T.pg.evaluate(function () { return document.getElementById('og-redo').disabled; }); check('O4', 'redo-ends', 'at the end of the redo line the Redo button is disabled', dis === true, {});
   await T.key('KeyZ', ['Control']); await T.click(0); await T.pg.click('#og-rr'); var s3 = await T.st(); check('O4', 'new-step-clears-redo', 'a new step after an Undo clears Redo (redo count 0)', s3.redo === 0, { redo: s3.redo });
   await T.cleanup();
@@ -297,6 +302,20 @@ async function caseO6(br, base, F) {
   var fd = path.join(TMP, 'form'); fs.mkdirSync(fd, { recursive: true }); var ff = await formFixture(fd), Fm = await openPage(br, base); await Fm.goto(); await Fm.pick(ff); await Fm.org(); await Fm.click(0); var dF = await Fm.download('#og-extract'), say4 = await Fm.stat();
   check('O6', 'fields-said', 'an extract of a file with a form field: SAID "1 form field is not fillable any more (it shows as printed)." and the result has no /AcroForm', /1 form field is not fillable any more \(it shows as printed\)\./.test(say4) && !!dF.file && !/\/AcroForm/.test(raw(dF.file)), { said: say4 }); await Fm.cleanup();
   var Fk = await openPage(br, base); await Fk.goto(); await Fk.pick(ff); await Fk.org(); await Fk.click(0); await Fk.pg.click('#og-rr'); var dK = await Fk.download('#og-dl'); check('O6', 'same-document-keeps-the-form', 'a rotate of the form file (same document) keeps its form field: /AcroForm is still in the result and nothing is said', !!dK.file && /\/AcroForm/.test(raw(dK.file)) && !/not fillable/.test(await Fk.stat()), {}); await Fk.cleanup();
+}
+async function caseO10(br, base, F) {   // the thumbnail size (convention of the page organisers)
+  var T = await openPage(br, base); await T.goto(); await T.pick(F.a); await T.org(); await sleep(1200);
+  var meas = function () { return T.pg.evaluate(function () { var ns = Array.prototype.slice.call(document.querySelectorAll('.og')), top0 = ns[0].getBoundingClientRect().top, row = ns.filter(function (n) { return Math.abs(n.getBoundingClientRect().top - top0) < 4; }).length, th = ns[0].querySelector('.th').getBoundingClientRect(), c = ns[0].querySelector('canvas'); return { perRow: row, w: Math.round(th.width), canvasW: c ? c.width : 0, pageW: window.PdfPage.state.info.sizes[0][0], alive: document.querySelectorAll('#og-grid canvas').length, range: Number(document.getElementById('og-size').value), vw: window.innerWidth }; }); };
+  var m0 = await meas(); check('O10', 'default-fits', 'on a 1400-wide window the default shows 3 to 5 thumbnails per row (' + m0.perRow + ' at ' + m0.w + ' px) and the slider shows the same width', m0.perRow >= 3 && m0.perRow <= 5 && Math.abs(m0.range - m0.w) <= 2, m0);
+  check('O10', 'legible-default', 'the default thumbnail is rendered at a width >= the page\'s own width at 50% (canvas ' + m0.canvasW + ' px, page ' + Math.round(m0.pageW) + ' pt): its text is legible', m0.canvasW >= m0.pageW * 0.5, m0);
+  await T.pg.click('#og-zin'); await sleep(900); var m1 = await meas(); check('O10', 'plus', 'the + button makes the thumbnails wider (' + m0.w + ' -> ' + m1.w + ') and the canvas is drawn wider (' + m0.canvasW + ' -> ' + m1.canvasW + ')', m1.w > m0.w && m1.canvasW > m0.canvasW && m1.perRow <= m0.perRow, { m0: m0, m1: m1 });
+  await T.pg.click('#og-zout'); await T.pg.click('#og-zout'); await sleep(900); var m2 = await meas(); check('O10', 'minus', 'the - button (twice) makes them narrower than the default (' + m2.w + ' < ' + m0.w + ') and more fit on a row (' + m2.perRow + ' > ' + m0.perRow + ')', m2.w < m0.w && m2.perRow > m0.perRow, { m0: m0, m2: m2 });
+  var sz = await T.pg.evaluate(function () { var s = document.getElementById('og-size'); s.value = '300'; s.dispatchEvent(new Event('input', { bubbles: true })); return true; }); await sleep(900); var m3 = await meas(); check('O10', 'slider', 'the slider set to 300 px gives thumbnails 300 px wide', Math.abs(m3.w - 300) <= 2, m3);
+  var b = await T.box(0); await T.pg.mouse.move(b.x, b.y); await T.pg.keyboard.down('Control'); await T.pg.mouse.wheel({ deltaY: -120 }); await T.pg.keyboard.up('Control'); await sleep(900); var m4 = await meas(); check('O10', 'ctrl-wheel', 'Ctrl+wheel up makes them wider (' + m3.w + ' -> ' + m4.w + ')', m4.w > m3.w, { m3: m3, m4: m4 });
+  await T.key('Minus', ['Control']); await sleep(700); var m5 = await meas(); check('O10', 'ctrl-minus', 'Ctrl+- makes them narrower (' + m4.w + ' -> ' + m5.w + ')', m5.w < m4.w, { m4: m4, m5: m5 }); await T.key('Equal', ['Control']); await sleep(700); var m6 = await meas(); check('O10', 'ctrl-equals', 'Ctrl+= makes them wider again (' + m5.w + ' -> ' + m6.w + ')', m6.w > m5.w, { m5: m5, m6: m6 });
+  await T.pg.click('#og-size'); for (var q = 0; q < 40; q++) await T.pg.keyboard.press('ArrowRight'); await sleep(900); var m7 = await meas(); check('O10', 'bounded', 'the size stops at its largest (420 px) and the canvases alive stay fewer than the pages\' (perf budget: only what is on screen is drawn)', m7.w <= 420 && m7.alive <= 6, m7); await T.cleanup();
+  var P = await openPage(br, base, { phone: true }); await P.goto(); await P.pick(F.a); await P.org(); await sleep(1200); var pm = await P.pg.evaluate(function () { var ns = Array.prototype.slice.call(document.querySelectorAll('.og')), top0 = ns[0].getBoundingClientRect().top, c = ns[0].querySelector('canvas'); return { perRow: ns.filter(function (n) { return Math.abs(n.getBoundingClientRect().top - top0) < 4; }).length, w: Math.round(ns[0].querySelector('.th').getBoundingClientRect().width), canvasW: c ? c.width : 0, sx: document.documentElement.scrollWidth <= window.innerWidth + 1 }; });
+  check('O10', 'phone-two-per-row', 'on a 390 px phone the default is 2 thumbnails per row (' + pm.perRow + ' at ' + pm.w + ' px), rendered at >= half the page width (canvas ' + pm.canvasW + ' px), no sideways scroll', pm.perRow === 2 && pm.canvasW >= 297 && pm.sx, pm); await P.cleanup();
 }
 async function caseO7(br, base, F) {
   var T = await openPage(br, base); await T.goto(); await T.pick(F.p); await T.org(); await sleep(1500); var s0 = await T.st();
@@ -363,7 +382,7 @@ async function oneFile(f, others, st) {
   var judge = async function (op, bytesOut, wantN, wantWords, edit, editPage) {
     var p = wr(op + '.pdf', bytesOut), got = npages(p), okN = got === wantN, okW = true;
     for (var k = 0; k < wantWords.length; k++) { var t = ptext(p, wantWords[k][0]), nm = wantWords[k][2] === 'chars' ? chars : words; if (nm(t) !== nm(wantWords[k][1])) okW = false; }
-    var g = gsOk(p).ok; st[op].files++; if (okN && okW) st[op].textOk++; if (g) st[op].gsOk++; else if (srcGs && (op !== 'merge' || partnerGs)) st[op].gsRegress++;
+    var g = gsOk(p).ok; st[op].files++; if (okN && okW) st[op].textOk++; if (g) st[op].gsOk++; else if (srcGs && (op !== 'merge' || partnerGs)) { st[op].gsRegress++; if (process.env.PDFORG_DIAG) fs.appendFileSync(process.env.PDFORG_DIAG, J({ op: op, file: f, partner: op === 'merge' ? others : null, gs: gsOk(p).msg }) + '\n'); }
     if (edit) { var e = await tryEdit(bytesOut, p, editPage), se = await srcEd(editPage || 1); st[op].canEdit++; if (e === 'edited') st[op].editOk++; else if (e === 'none') st[op].canEdit--; if (se === 'edited' && e !== 'edited') st[op].editRegress++; }
     return okN && okW;
   };
@@ -406,7 +425,9 @@ async function caseO8(files, label) {
 function publicCorpus() { var base = process.env.PDFORG_CORPUS || '/tmp/wt-reader-ra/corpus_public'; if (!fs.existsSync(base)) return null; var r = run('find', [base, '-type', 'f', '-name', '*.pdf']); return r.stdout.split('\n').filter(Boolean).sort(); }
 function machineFiles() {
   var r = run('find', [os.homedir(), '-xdev', '-type', 'f', '-iname', '*.pdf', '-size', '+0', '-not', '-path', '*/node_modules/*', '-not', '-path', '*/.git/*', '-not', '-path', '*/.cache/*', '-not', '-path', '*/.npm/*', '-not', '-path', '*/.claude/*', '-not', '-path', '/tmp/*']), seen = {}, out = [];
-  r.stdout.split('\n').filter(Boolean).filter(function (f) { return !/\/(corpus|tests?|fixtures?)\//i.test(f); }).forEach(function (f) { try { var h = crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex'); if (!seen[h]) { seen[h] = 1; out.push(f); } } catch (e) { /* unreadable */ } }); return out;
+  r.stdout.split('\n').filter(Boolean).filter(function (f) { return !/\/(corpus|tests?|fixtures?)\//i.test(f); }).forEach(function (f) { try { var h = crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex'); if (!seen[h]) { seen[h] = 1; out.push([h, f]); } } catch (e) { /* unreadable */ } });
+  out.sort(function (x, y) { return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0; });   // the order of the files (so the pairs of a merge) is the order of their CONTENT hashes: the same on every run and every machine state, not the order `find` happens to return
+  return out.map(function (x) { return x[1]; });
 }
 
 (async function () {
@@ -415,7 +436,7 @@ function machineFiles() {
   var sv = await serve(), br = null, cases = MUTANT ? MUT[MUTANT].cases.split(',') : CASES;
   try {
     br = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-    var fns = { O0: caseO0, O1: caseO1, O2: caseO2, O3: caseO3, O4: caseO4, O5: caseO5, O6: caseO6, O7: caseO7, O9: caseO9 };
+    var fns = { O0: caseO0, O1: caseO1, O2: caseO2, O3: caseO3, O4: caseO4, O5: caseO5, O6: caseO6, O7: caseO7, O9: caseO9, O10: caseO10 };
     for (var i = 0; i < cases.length; i++) { var cs = cases[i]; if (cs === 'O8') continue; if (!fns[cs]) continue; try { await fns[cs](br, sv.base, F); } catch (e) { check(cs, 'crash', 'the case ran to its end', false, { err: String(e && e.stack || e).slice(0, 400) }); } }
     if (cases.indexOf('O8') >= 0 && !MUTANT) {
       var pub = publicCorpus(); if (pub && pub.length) await caseO8(pub, 'public'); else notJudged('O8', 'the public corpus is not on this machine (set PDFORG_CORPUS)');
