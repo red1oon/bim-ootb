@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_bl_BD.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "kachhe kono ghor ba namoala upadan nei",
   "ui_gothere_nostorey": "ei model ekhankar kono talar nam dey ni",
   "ui_gothere_route": "Poth dekhan",
-  "ui_gothere_wait": "Jayga khoja hochhe…"
+  "ui_gothere_wait": "Jayga khoja hochhe…",
+  "ui_reply": "Uttor din",
+  "ui_reply_note": "Apnar uttor…",
+  "ui_reply_photo": "Chhobi",
+  "ui_reply_usephoto": "Chhobi bebohar korun",
+  "ui_reply_voice": "Voice",
+  "ui_reply_stop": "Thamun",
+  "ui_reply_send": "Pathan",
+  "ui_reply_nothing": "Age ekta note likhun, othoba ekta chhobi ba voice note jog korun.",
+  "ui_reply_notfound": "Ei onurodhti ekhono ei device-e pouchhayni. ERP khule sync korun, tarpor uttor din.",
+  "ui_reply_saved": "Ei device-e onurodhe save kora hoyeche.",
+  "ui_reply_files_sent": "Chhobi o voice file doler kachhe pathano hoyeche.",
+  "ui_reply_files_queued": "Ei phone doler shathe jogajog korte parle chhobi o voice file doler kachhe jabe.",
+  "ui_reply_err": "Save hoyni: {why}"
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [

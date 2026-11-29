@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ar_SA.xml"
   ],
-  "rows": 1134,
-  "translated": 1031,
+  "rows": 1147,
+  "translated": 1044,
   "untranslated": 103
  },
  "labels": {
@@ -1146,10 +1146,23 @@
   "ui_gothere_none": "لا توجد غرفة أو عنصر مسمى قريب",
   "ui_gothere_nostorey": "هذا النموذج لا يسمي أي مستوى هنا",
   "ui_gothere_route": "أظهر الطريق",
-  "ui_gothere_wait": "جارٍ البحث عن المكان…"
+  "ui_gothere_wait": "جارٍ البحث عن المكان…",
+  "ui_reply": "رد",
+  "ui_reply_note": "إجابتك…",
+  "ui_reply_photo": "صورة",
+  "ui_reply_usephoto": "استخدم الصورة",
+  "ui_reply_voice": "صوت",
+  "ui_reply_stop": "إيقاف",
+  "ui_reply_send": "إرسال",
+  "ui_reply_nothing": "اكتب ملاحظة أولاً، أو أضف صورة أو ملاحظة صوتية.",
+  "ui_reply_notfound": "لم يصل هذا الطلب إلى هذا الجهاز بعد. افتح نظام ERP وزامِن، ثم رُدّ.",
+  "ui_reply_saved": "تم الحفظ في الطلب على هذا الجهاز.",
+  "ui_reply_files_sent": "تم إرسال ملفات الصورة والصوت إلى الفريق.",
+  "ui_reply_files_queued": "ستُرسل ملفات الصورة والصوت إلى الفريق عندما يتمكن هذا الهاتف من الوصول إليه.",
+  "ui_reply_err": "لم يتم الحفظ: {why}"
  },
  "tables": {
-  "AD_Message": 981,
+  "AD_Message": 994,
   "BIM_Element": 153
  },
  "terms": [
