@@ -11,7 +11,7 @@
 //   Home "Unprocessed Documents" = PA_DocumentStatus 200005 over RV_Unprocessed with CreatedBy=@#AD_User_ID@ (MDocumentStatus.java); a window's own Complete = the DocAction bar.
 // SPEC (claims, each names the issue it exposes and can fail):
 //   D1 DRAFT     one drop -> ONE new invoice In Progress, Posted N, Processed N, 0 Fact_Acct rows, lines + totals == the node oracle's fingerprint; the dragover and drop were taken (default cancelled)  -> nothing / two / a completed document
-//   D2 WINDOW    the standard Invoice window is in front on that record: tabs = the dictionary's, form = the draft, grid row id = the committed id, the line tab shows the 2 lines WITHOUT Save;
+//   D2 WINDOW    the standard Invoice window is in front on that record, with NO Find panel over the form (count of #idmp-find-ov / #idmp-find-mask = 0): tabs = the dictionary's, form = the draft, grid row id = the committed id, the line tab shows the 2 lines WITHOUT Save;
 //                (after a reload) the window's own Complete completes + posts the entries the §24 oracle makes                                         -> in the books but not in the window / a door-only button
 //   D3 ATTACHED  the Attachment dialog's own list names the dropped file, its size is shown, the bytes read back == the dropped bytes, the row is C_Invoice + this record, Title zip     -> the file is not kept with the record
 //   D4 REFUSALS  each of: not logged in, organisation *, no marks (workbook without _door_tags, a text file, a PDF), the engine's own refusals (subtotal off, unknown partner, a CO template), a duplicate DocumentNo
@@ -205,7 +205,7 @@ async function snap(page) {
     return { tabs: Array.prototype.map.call(document.querySelectorAll('#idmp-tabstrip .idmp-adtab'), function (e) { return e.textContent.trim(); }), wins: Array.prototype.map.call(document.querySelectorAll('#idmp-wintabs .idmp-wintab .lbl'), function (e) { return e.textContent.trim(); }),
       active: (document.querySelector('#idmp-tabstrip .idmp-adtab.active') || { textContent: '' }).textContent.trim(),
       rows: Array.prototype.map.call(document.querySelectorAll('tr[data-ad-record]'), function (tr) { return { table: tr.getAttribute('data-ad-table'), id: tr.getAttribute('data-ad-record'), cells: cellsOf(tr) }; }),
-      form: form, status: document.getElementById('idmp-status-main').textContent };
+      form: form, status: document.getElementById('idmp-status-main').textContent, finds: document.querySelectorAll('#idmp-find-ov').length + document.querySelectorAll('#idmp-find-mask').length };   // finds: a Find panel on screen (W-ZOOM-REOPEN: a form under a stale panel is not 'the form is shown')
   });
 }
 async function grid(page) { var s = await snap(page); if (!s.rows.length) { await page.click('#idmp-toolbar [data-tb="toggle"]'); await sleep(900); s = await snap(page); } return s; }
@@ -271,8 +271,8 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
       }
       if (on('D2')) await guard('D2', 'window', 'the window in front', async function () {
         var s0 = await snap(p1);
-        check('D2', 'landed', 'the standard window ' + WIN + ' is in front, its tabs are the dictionary\'s tabs in order (' + J(dictTabs) + '), its form shows the draft (DocumentNo, grand total 153.5, DocStatus IP), "Record 1 of 1"',
-          J(s0.tabs) === J(dictTabs) && dictTabs.length > 1 && s0.form.documentno === DOCNO && Number(s0.form.grandtotal) === 153.5 && s0.form.docstatus === 'IP' && /Record 1 of 1/.test(s0.status), { tabs: s0.tabs, wins: s0.wins, form: s0.form, status: s0.status });
+        check('D2', 'landed', 'the standard window ' + WIN + ' is in front, its tabs are the dictionary\'s tabs in order (' + J(dictTabs) + '), its form shows the draft (DocumentNo, grand total 153.5, DocStatus IP), "Record 1 of 1", and NO Find panel (#idmp-find-ov / #idmp-find-mask count 0) is over the form',
+          J(s0.tabs) === J(dictTabs) && dictTabs.length > 1 && s0.form.documentno === DOCNO && Number(s0.form.grandtotal) === 153.5 && s0.form.docstatus === 'IP' && /Record 1 of 1/.test(s0.status) && s0.finds === 0, { tabs: s0.tabs, wins: s0.wins, form: s0.form, status: s0.status, findPanels: s0.finds });
         var g = await grid(p1), r0 = g.rows[0] || { cells: {} }, dbRow = (await EQT('SELECT documentno FROM c_invoice WHERE c_invoice_id=?', [Number(r0.id) || -999999]))[0];
         check('D2', 'grid', 'the grid shows exactly 1 row, its record id == the committed C_Invoice_ID (' + ID + '), the books hold the row at the id the grid shows, and the DocumentNo cell is the books\'',
           g.rows.length === 1 && r0.table === 'C_Invoice' && Number(r0.id) === Number(ID) && !!dbRow && dbRow.documentno === r0.cells.DocumentNo && r0.cells.DocumentNo === DOCNO, { rows: g.rows.map(function (r) { return [r.table, r.id, r.cells.DocumentNo]; }), id: ID });
