@@ -35,7 +35,7 @@ The live copy is at <https://red1oon.github.io/bim-ootb/pdf/>. Use this page onl
    ```
 
 4. **Open the page in your browser.**
-   - PDF page: <http://127.0.0.1:8000/pdf/> (press **Try a sample report** to see it work)
+   - PDF page: <http://127.0.0.1:8000/pdf/> (press **Try a sample report** to see it work, or **Try a sample invoice** and then **Mark for the ERP** to say which text is the partner, the date and the lines)
    - Sheet history: <http://127.0.0.1:8000/erp/sheet_addin/history.html> (press **Try a sample workbook**)
    - ERP: <http://127.0.0.1:8000/erp/idempiere.html>
 
@@ -50,6 +50,7 @@ The PDF page and Sheet history need about 3 MB, not 580 MB. Copy these items out
 - `modeller/pdf2dxf`
 - `erp/xlsx.mini.min.js`
 - `erp/sheet_history.js`
+- `erp/sheet_door.js` (only for **Mark for the ERP**; the rest of the page works without it)
 - `erp/sheet_addin`
 
 ## The ERP and its demo login
@@ -57,6 +58,8 @@ The PDF page and Sheet history need about 3 MB, not 580 MB. Copy these items out
 The ERP is in the same download, so it runs from the same server. Its login card asks you to pick, not to type: choose the tenant **GardenWorld**, then the user **GardenAdmin**, then press **Log In**. No password is asked. If you want to drop a workbook on it, choose the organisation **HQ** on the second step first.
 
 To try the drop, open <http://127.0.0.1:8000/erp/sheet_addin/file_it.html>, press **Get a sample invoice**, then drag the downloaded `.xlsx` onto the ERP screen. A draft invoice appears; nothing is completed or posted until you press Complete.
+
+A PDF works the same way. On the PDF page press **Try a sample invoice**, press **Mark for the ERP**, say which text is the partner, the date and the lines, press **Download PDF**, and drag the saved PDF onto the ERP screen. The ERP reads the page again, checks that the file was not changed behind the PDF page's back, and drafts the invoice with the PDF attached. To read a PDF the ERP uses the same files as the PDF page (the folders `pdf` and `modeller/lib/pdfjs`), so keep them beside `erp` in the folder you serve; they are in the full download. The short list above does not include the ERP.
 
 ## What works with no internet
 

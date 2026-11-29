@@ -57,6 +57,7 @@ const server = http.createServer((req, res) => {
 });
 const PHONE = { viewport: { width: 412, height: 823 }, deviceScaleFactor: 1.75, isMobile: true, hasTouch: true,
   userAgent: 'Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36' };
+const RQF = require('./lib_request_fixture.js');   // WO-36: Requests live in the ERP's signed ledger; the fixture writes them there
 const DESK = { viewport: { width: 1280, height: 800 } };
 
 const log = []; let checks = 0, fails = 0, inconc = 0;
@@ -66,7 +67,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 async function openPage(browser, base, profile) {
-  const ctx = await browser.newContext(profile), page = await ctx.newPage(), cons = [], reqs = [], errs = [];
+  const ctx = await browser.newContext(profile); await RQF.install(ctx);
+  const page = await ctx.newPage(), cons = [], reqs = [], errs = [];
   page.on('console', m => cons.push(m.text())); page.on('request', r => reqs.push(r.url())); page.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
   await page.goto(base + '/viewer/viewer.html?db=buildings/' + BLD + '.db', { waitUntil: 'domcontentloaded' });
   let ready = false;
@@ -117,12 +119,12 @@ async function makeRequests(P, single) {
       { k: 'R1', doc: 'WO25-30', date: '2026-12-01 08:00:00', value: one[0], sum: 'Inspect this one element' },
       { k: 'R2', doc: 'WO25-20', date: '2026-12-02 08:00:00', value: a.CLS, sum: 'Check every ' + a.CLS }];
     const out = { project: proj[0], note_len: proj[3] ? String(proj[3]).length : 0, note_guids: proj[3] ? String(proj[3]).split(',').length : 0, note: proj[3] ? String(proj[3]).split(',') : [], new_status: nw[0], single: { guid: one[0], storey: one[1], x: one[2], y: one[3] }, reqs: {} };
-    specs.forEach(s => {
-      const pid = product(s.value), id = alloc('r_request', 'r_request_id'), uu = crypto.randomUUID();
-      db.run("INSERT INTO r_request (r_request_id,ad_client_id,ad_org_id,isactive,created,createdby,updated,updatedby,documentno,r_requesttype_id,r_status_id,priority,priorityuser,duetype,summary,confidentialtype,confidentialtypeentry,isescalated,isselfservice,salesrep_id,processed,isinvoiced,requestamt,m_product_id,c_project_id,datestartplan,startdate,r_request_uu) " +
-        "VALUES (?,?,?,'Y',?,100,?,100,?,?,?,'5','5','5',?,'C','C','N','N',100,'N','N',0,?,?,?,?,?)", [id, proj[1], proj[2], now, now, s.doc, typ[0], nw[0], s.sum, pid, proj[0], s.date, now, uu]);
+    for (const s of specs) {
+      const pid = product(s.value), uu = crypto.randomUUID();
+      const id = await window.__rqIns("INSERT INTO r_request (ad_client_id,ad_org_id,isactive,created,createdby,updated,updatedby,documentno,r_requesttype_id,r_status_id,priority,priorityuser,duetype,summary,confidentialtype,confidentialtypeentry,isescalated,isselfservice,salesrep_id,processed,isinvoiced,requestamt,m_product_id,c_project_id,datestartplan,startdate,r_request_uu) " +
+        "VALUES (?,?,'Y',?,100,?,100,?,?,?,'5','5','5',?,'C','C','N','N',100,'N','N',0,?,?,?,?,?)", [proj[1], proj[2], now, now, s.doc, typ[0], nw[0], s.sum, pid, proj[0], s.date, now, uu]);
       out.reqs[s.k] = { id, uu, doc: s.doc, date: s.date, product: s.value };
-    });
+    }
     await window.ProjOrderState.persistShared(db, 'witness');
     return out;
   }, { TYPE_UU, CAT_UU, cls: single, CLS });
@@ -130,11 +132,10 @@ async function makeRequests(P, single) {
 
 // what the Kernel store says about the three Requests (status, History rows)
 const readState = (P, reqs) => P.page.evaluate(async (ids) => {
-  const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
-  const q = (s, p) => { const r = db.exec(s, p || []); return r.length ? r[0].values : []; }, out = {};
+  const RL = await window.__rqLedger(); await RL.who(); const q = (s, p) => RL.rows(s, p || []).map(o => Object.keys(o).map(k => o[k])), out = {};   // WO-36: the ERP's view (base + signed tip), as the ERP's Request window reads it
   Object.keys(ids).forEach(k => { const id = ids[k];
     out[k] = { status: (q('SELECT r_status_id FROM r_request WHERE r_request_id = ?', [id])[0] || [null])[0],
-      actions: q('SELECT r_requestaction_id, r_status_id, nullcolumns FROM r_requestaction WHERE r_request_id = ? ORDER BY r_requestaction_id', [id]).map(v => ({ id: v[0], status: v[1], nullcolumns: v[2] })) }; });
+      actions: q('SELECT r_requestaction_id, r_status_id, nullcolumns FROM r_requestaction WHERE r_request_id = ? ORDER BY ABS(r_requestaction_id)', [id]).map(v => ({ id: v[0], status: v[1], nullcolumns: v[2] })) }; });
   out._allActions = q('SELECT COUNT(*) FROM r_requestaction')[0][0]; return out; }, Object.fromEntries(Object.entries(reqs).map(([k, v]) => [k, v.id])));
 
 // one full run on a fresh desktop page: push, fixture, the real control, everything measured. `muts` = a red control
@@ -157,6 +158,7 @@ async function scenario1(browser, base, label, single, opts) {
   R.bootReqs = P.reqs.filter(u => /\/(mission_processor|request_changed)\.js/.test(u)).length;
   R.push = await pushDoors(P);
   R.fx = await makeRequests(P, single);
+  if (!R.fx.error && !P.cons.some(t => /§PUSH_STORE_STALE writer=witness/.test(t))) await RQF.flush(P.page, P.ctx, base, R.fx);   // WO-36: the fixture's Requests are written by a real ERP page into the signed ledger
   if (P.cons.some(t => /§PUSH_STORE_STALE writer=witness/.test(t))) { await P.ctx.close(); return { storeStale: true }; }
   if (R.fx.error) { S('§W-MISSION-PREPARE ABORT ' + label + ' ' + R.fx.error + ' push=' + (R.push.line || 'none')); R.abort = true; return R; }
   { const st = P.cons.filter(t => /§PUSH_STORE_(STALE|RELOAD)|§S9-STORE persist FAILED/.test(t)); if (st.length) S('§W-MISSION-PREPARE STORE-NOTE ' + label + ': ' + st.slice(0, 6).join(' | ')); }   // the Kernel store's own reload/stale lines (proj_order_state.js): a fixture that was not persisted is read back as the seed
@@ -220,7 +222,7 @@ const parsePrep = l => { const m = /requests=(\d+) prepared=(\d+) skipped=(\d+) 
 
   // Q1
   const skipLine = A.logs.find(t => /^§MISSION_PREPARE_SKIP /.test(t)) || '';
-  const cQ1 = a => { const p = parsePrep(a.prepLine); return !!p && p.requests === 3 && p.prepared === 2 && p.skipped === 1 && /request=\d+ documentno=WO25-10 why=product "WO25-NO-SUCH-ELEMENT" is neither an element of this model nor a class in it/.test((a.logs.find(t => /^§MISSION_PREPARE_SKIP /.test(t)) || '')) && a.state.R3.status === a.fx.new_status && a.state.R3.actions.length === 0; };
+  const cQ1 = a => { const p = parsePrep(a.prepLine); return !!p && p.requests === 3 && p.prepared === 2 && p.skipped === 1 && /request=-?\d+ documentno=WO25-10 why=product "WO25-NO-SUCH-ELEMENT" is neither an element of this model nor a class in it/.test((a.logs.find(t => /^§MISSION_PREPARE_SKIP /.test(t)) || '')) && a.state.R3.status === a.fx.new_status && a.state.R3.actions.length === 0; };
   check('Q1', cQ1(A), A.prepLine + ' · ' + skipLine + ' · R3 status ' + A.state.R3.status + ' (New=' + NEW + ') History rows=' + A.state.R3.actions.length);
 
   // Q4 first (before the file is loaded as a mission): a REAL walk sample at task 1's x,y,storey, arrival radius 0.5
@@ -338,23 +340,23 @@ const parsePrep = l => { const m = /requests=(\d+) prepared=(\d+) skipped=(\d+) 
       { k: 'C2', doc: 'WO31-20', date: '2026-12-11 08:00:00', guid: els[2][0], sr: null, result: a.PASTED },
       { k: 'C3', doc: 'WO31-30', date: '2026-12-12 08:00:00', guid: els[3][0], sr: null, result: null }];
     const out = { project: proj[0], new_status: nw[0], sr: srId, reqs: {} };
-    specs.forEach(s => {
-      const pid = product(s.guid), id = alloc('r_request', 'r_request_id'), uu = crypto.randomUUID();
-      db.run("INSERT INTO r_request (r_request_id,ad_client_id,ad_org_id,isactive,created,createdby,updated,updatedby,documentno,r_requesttype_id,r_status_id,priority,priorityuser,duetype,summary,confidentialtype,confidentialtypeentry,isescalated,isselfservice,salesrep_id,processed,isinvoiced,requestamt,m_product_id,c_project_id,datestartplan,startdate,r_request_uu,r_standardresponse_id,result) " +
-        "VALUES (?,?,?,'Y',?,100,?,100,?,?,?,'5','5','5',?,'C','C','N','N',100,'N','N',0,?,?,?,?,?,?,?)", [id, proj[1], proj[2], now, now, s.doc, typ[0], nw[0], 'Check ' + s.k, pid, proj[0], s.date, now, uu, s.sr, s.result]);
+    for (const s of specs) {
+      const pid = product(s.guid), uu = crypto.randomUUID();
+      const id = await window.__rqIns("INSERT INTO r_request (ad_client_id,ad_org_id,isactive,created,createdby,updated,updatedby,documentno,r_requesttype_id,r_status_id,priority,priorityuser,duetype,summary,confidentialtype,confidentialtypeentry,isescalated,isselfservice,salesrep_id,processed,isinvoiced,requestamt,m_product_id,c_project_id,datestartplan,startdate,r_request_uu,r_standardresponse_id,result) " +
+        "VALUES (?,?,'Y',?,100,?,100,?,?,?,'5','5','5',?,'C','C','N','N',100,'N','N',0,?,?,?,?,?,?,?)", [proj[1], proj[2], now, now, s.doc, typ[0], nw[0], 'Check ' + s.k, pid, proj[0], s.date, now, uu, s.sr, s.result]);
       out.reqs[s.k] = { id, uu, doc: s.doc, guid: s.guid };
-    });
+    }
     await window.ProjOrderState.persistShared(db, 'witness');
     return out;
   }, { TYPE_UU, CAT_UU, single, RESPONSE: '  Isolate the circuit  \n\nCheck the cover\r\nTest the seal\n   \nRe-label the panel\n', PASTED: 'Pasted line A\n\nPasted line B' });
   if (fx9.error) { S('§W-MISSION-PREPARE ABORT Q9 fixture ' + fx9.error); flush(); process.exit(1); }
+  await RQF.flush(P.page, P.ctx, base, fx9);
   const n9 = P.cons.length;
   const run9 = await P.page.evaluate(async id => { const r = await APP.prepareMission(id, {}); const v = window.TaskMission.validate(r.mission, APP.walkStoreyLevels);
     return { prepared: r.prepared.length, skipped: r.skipped.length, error: r.error || null, mission: r.mission, refused: v.refused.length, vok: v.ok }; }, fx9.project);
   const prep9 = parsePrep((await waitLine(P.cons, /^§MISSION_PREPARE project=/, 60000, n9)) || ''), cl9 = P.cons.slice(n9).filter(t => /^§MISSION_CHECKLIST /.test(t)), lists9 = P.cons.slice(n9).find(t => /^§MISSION_PREPARE_LISTS /.test(t)) || '';
   const ind9 = await P.page.evaluate(async (a) => {
-    const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
-    const q = (s, p) => { const r = db.exec(s, p || []); return r.length ? r[0].values : []; };
+    const RL = await window.__rqLedger(); await RL.who(); const q = (s, p) => RL.rows(s, p || []).map(o => Object.keys(o).map(k => o[k]));   // WO-36: the ERP's view
     const out = { reqs: {} };
     Object.keys(a.ids).forEach(k => { const id = a.ids[k];
       out.reqs[k] = { status: q('SELECT r_status_id FROM r_request WHERE r_request_id = ?', [id])[0][0], result: q('SELECT result FROM r_request WHERE r_request_id = ?', [id])[0][0], lastresult: q('SELECT lastresult FROM r_request WHERE r_request_id = ?', [id])[0][0],

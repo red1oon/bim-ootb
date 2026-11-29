@@ -48,24 +48,24 @@
   function _log(s) { if (typeof console !== 'undefined') console.log(s); }
   function _refuse(id, why) { _log('§REQ_CHANGED_REFUSED request=' + id + ' why=' + why); return { ok: false, error: why }; }
 
-  function requestChanged(db, id, changes, o) {
-    o = o || {}; changes = changes || {};
-    var rows = _rows(db, 'SELECT * FROM r_request WHERE r_request_id=?', [id]);
-    if (!rows.length) return _refuse(id, 'no such request');
-    var old = rows[0], now = o.now || _now(), neu = {}, k;
-    Object.keys(old).forEach(function (c) { neu[c] = old[c]; });
-    for (k in changes) if (Object.prototype.hasOwnProperty.call(changes, k)) { if (!(k.toLowerCase() in old)) return _refuse(id, 'unknown column ' + k); neu[k.toLowerCase()] = changes[k]; }
+  // plan(q, old, neu0, o) — THE rules, on plain rows, writing nothing. q(sql, params) -> [row] (lower-case keys; a sql.js db, the model layer's trx.q, or the ledger's tip-shadowed query all fit).
+  //   old = the row as stored, neu0 = the row as the caller wants it saved (both lower-case keys). Returns { ok, error?, noop, neu (the row after the status rules + Current Info), changed, nulls, ra (the History
+  //   row's old-value columns), updRow (the Update row's columns, or null), notified, hasResult }. requestChanged (writes a sql.js db), requestOps (emits ledger ops) and the Kernel's R_Request save
+  //   (model_master.js requestBefore) are the three callers: ONE owner of the Request rules.
+  function plan(q, old, neu0, o) {
+    o = o || {}; var id = old.r_request_id, now = o.now || _now(), neu = {};
+    Object.keys(neu0).forEach(function (c) { neu[c] = neu0[c]; });
     if (!_same(neu.salesrep_id, old.salesrep_id)) return _refuse(id, 'SalesRep_ID transfer is not ported (RequestEventHandler.java :131-154)');
     var hasResult = !_empty(neu.result);   // MRequestUpdate.isNewInfo (getResult() != null)
     // MRequest.beforeSave :756-770 (the status rules; it runs before the change log, so what it sets is logged too)
-    var st = _empty(neu.r_status_id) ? null : _rows(db, 'SELECT * FROM r_status WHERE r_status_id=?', [neu.r_status_id])[0];
+    var st = _empty(neu.r_status_id) ? null : q('SELECT * FROM r_status WHERE r_status_id=?', [neu.r_status_id])[0];
     if (st) {
       if (st.isopen === 'Y') { if (_empty(neu.startdate)) neu.startdate = now; if (!_empty(neu.closedate)) neu.closedate = null; }
       if (st.isclosed === 'Y' && _empty(neu.closedate)) neu.closedate = now;
       if (st.isfinalclose === 'Y') neu.processed = 'Y';
     }
     // RequestEventHandler.beforeSaveRequest :120-186 -> checkChange :242-262
-    var haveCols = {}; _rows(db, 'PRAGMA table_info(r_requestaction)').forEach(function (c) { haveCols[String(c.name).toLowerCase()] = 1; });
+    var haveCols = {}; q('PRAGMA table_info(r_requestaction)').forEach(function (c) { haveCols[String(c.name).toLowerCase()] = 1; });
     var ra = {}, nulls = [], changed = [];
     TRACKED.forEach(function (name) {
       var c = name.toLowerCase();
@@ -74,18 +74,33 @@
       if (_empty(old[c])) nulls.push(name);                 // addNullColumn
       else if (haveCols[c]) ra[c] = old[c];                  // set_ValueNoCheck(column, old value)
     });
-    if (!changed.length && !hasResult) { _log('§REQ_CHANGED request=' + id + ' changed=[] null_columns= action=none (nothing tracked changed: no History row)'); return { ok: true, action_id: null, update_id: null, changed: [], null_columns: '' }; }
+    if (!changed.length && !hasResult) return { ok: true, noop: true, neu: neu, changed: [], nulls: [], ra: {}, updRow: null, notified: false, hasResult: false };
     // the "Current Info" block :198-215 (a notified column changed: here the Status)
     var notified = changed.indexOf('R_Status_ID') >= 0 || changed.indexOf('R_RequestType_ID') >= 0 || changed.indexOf('R_Group_ID') >= 0 || changed.indexOf('R_Category_ID') >= 0 || changed.indexOf('R_Resolution_ID') >= 0 ||
       changed.indexOf('PriorityUser') >= 0 || changed.indexOf('IsEscalated') >= 0;
     var updRow = null;   // :192-194 MRequestUpdate(r) — taken BEFORE the reset below, from the request as it is saved
     if (hasResult) {
-      var haveUpd = {}; _rows(db, 'PRAGMA table_info(r_requestupdate)').forEach(function (c) { haveUpd[String(c.name).toLowerCase()] = 1; });
+      var haveUpd = {}; q('PRAGMA table_info(r_requestupdate)').forEach(function (c) { haveUpd[String(c.name).toLowerCase()] = 1; });
       var STD = { r_requestupdate_id: 1, ad_client_id: 1, ad_org_id: 1, isactive: 1, created: 1, createdby: 1, updated: 1, updatedby: 1, r_request_id: 1, r_requestupdate_uu: 1 };
       updRow = {}; Object.keys(haveUpd).forEach(function (c) { if (!STD[c] && c in neu) updRow[c] = neu[c]; });
       if (_empty(updRow.confidentialtypeentry)) updRow.confidentialtypeentry = 'A';   // MRequestUpdate.beforeSave: PublicInformation
     }
     if (notified || hasResult) { neu.datelastaction = old.updated; neu.lastresult = neu.result; neu.confidentialtypeentry = neu.confidentialtype; neu.endtime = null; neu.r_standardresponse_id = null; neu.r_mailtext_id = null; neu.result = null; }
+    return { ok: true, noop: false, neu: neu, changed: changed, nulls: nulls, ra: ra, updRow: updRow, notified: notified, hasResult: hasResult };
+  }
+
+  function requestChanged(db, id, changes, o) {
+    o = o || {}; changes = changes || {};
+    var q = function (sql, p) { return _rows(db, sql, p); };
+    var rows = q('SELECT * FROM r_request WHERE r_request_id=?', [id]);
+    if (!rows.length) return _refuse(id, 'no such request');
+    var old = rows[0], now = o.now || _now(), neu0 = {}, k;
+    Object.keys(old).forEach(function (c) { neu0[c] = old[c]; });
+    for (k in changes) if (Object.prototype.hasOwnProperty.call(changes, k)) { if (!(k.toLowerCase() in old)) return _refuse(id, 'unknown column ' + k); neu0[k.toLowerCase()] = changes[k]; }
+    var pl = plan(q, old, neu0, { now: now });
+    if (!pl.ok) return pl;
+    if (pl.noop) { _log('§REQ_CHANGED request=' + id + ' changed=[] null_columns= action=none (nothing tracked changed: no History row)'); return { ok: true, action_id: null, update_id: null, changed: [], null_columns: '' }; }
+    var neu = pl.neu, changed = pl.changed, nulls = pl.nulls, ra = pl.ra, updRow = pl.updRow;
     neu.updated = now; if (o.user != null) neu.updatedby = o.user;
     var alloc = o.alloc || function (table, idCol) { var m = Number((db.exec('SELECT COALESCE(MAX("' + idCol + '"),0) FROM "' + table + '"')[0].values[0][0]) || 0); return Math.max(m, 989999) + 1; };
     var uu = o.uu || _uu;
@@ -103,7 +118,7 @@
       if (updRow) {
         uid = alloc('r_requestupdate', 'r_requestupdate_id');
         var ucols = ['r_requestupdate_id', 'ad_client_id', 'ad_org_id', 'isactive', 'created', 'createdby', 'updated', 'updatedby', 'r_request_id', 'r_requestupdate_uu'],
-          uvals = [uid, old.ad_client_id, old.ad_org_id, 'Y', now, o.user != null ? o.user : old.updatedby, now, o.user != null ? o.user : old.updatedby, id, o.update_uu || uu()];   // WO-15: o.update_uu = the UU the caller gives the Update row (a site report's own id: HQ de-duplicates on it)
+          uvals = [uid, old.ad_client_id, old.ad_org_id, 'Y', now, o.user != null ? o.user : old.updatedby, now, o.user != null ? o.user : old.updatedby, id, o.update_uu || uu()];   // WO-15: o.update_uu = the UU the caller gives the Update row (a site report's own id: a second Get from team cannot add a second Update row)
         Object.keys(updRow).forEach(function (c) { ucols.push(c); uvals.push(updRow[c]); });
         db.run('INSERT INTO r_requestupdate (' + ucols.join(',') + ') VALUES (' + ucols.map(function () { return '?'; }).join(',') + ')', uvals);
       }
@@ -120,5 +135,36 @@
     }
   }
 
-  return { requestChanged: requestChanged, TRACKED: TRACKED };
+  // requestOps(q, id, changes, o) — the same rules as the LEDGER'S OPS (the spike's form): q reads the request as a reader sees it (base + signed tip), nothing is written.
+  //   o = { now, update_uu, actor, clientId, orgId }. Returns { ok, ops:[CRUD_UPDATE r_request, CRUD_CREATE r_requestaction?, CRUD_CREATE r_requestupdate?], changed, null_columns } | { ok:false, error }.
+  //   A created row's pk is -opId and its UU the op's uuid (crud_core listTip), so the rows carry no key, no standard column and no UU (except the report's own update_uu: WO-15 de-dup).
+  var SKIP = { updated: 1, updatedby: 1 };
+  function requestOps(q, id, changes, o) {
+    o = o || {}; changes = changes || {};
+    var rows = q('SELECT * FROM r_request WHERE r_request_id=?', [id]);
+    if (!rows.length) return _refuse(id, 'no such request in base+tip');
+    var old = rows[0], neu0 = {}, k;
+    Object.keys(old).forEach(function (c) { neu0[c] = old[c]; });
+    for (k in changes) if (Object.prototype.hasOwnProperty.call(changes, k)) { if (!(k.toLowerCase() in old)) return _refuse(id, 'unknown column ' + k); neu0[k.toLowerCase()] = changes[k]; }
+    var pl = plan(q, old, neu0, { now: o.now });
+    if (!pl.ok) return pl;
+    if (pl.noop) return { ok: true, ops: [], changed: [], null_columns: '' };
+    var chg = {};
+    Object.keys(pl.neu).forEach(function (c) { if (SKIP[c]) return; if (String(pl.neu[c] == null ? '' : pl.neu[c]) !== String(old[c] == null ? '' : old[c])) chg[c] = { old: old[c] == null ? null : old[c], 'new': pl.neu[c] == null ? null : pl.neu[c] }; });
+    var std = { actor: o.actor, clientId: o.clientId != null ? o.clientId : old.ad_client_id, orgId: o.orgId != null ? o.orgId : old.ad_org_id };
+    var ops = [{ op_type: 'CRUD_UPDATE', table: 'r_request', id: id, changes: chg, actor: o.actor }];
+    if (pl.changed.length) {
+      var f = { r_request_id: id }; if (pl.nulls.length) f.nullcolumns = pl.nulls.join(';');
+      Object.keys(pl.ra).forEach(function (c) { if (pl.ra[c] != null) f[c] = pl.ra[c]; });
+      ops.push({ op_type: 'CRUD_CREATE', table: 'r_requestaction', id: null, fields: f, cas: null, stdDefaults: std });
+    }
+    if (pl.updRow) {
+      var u = { r_request_id: id }; Object.keys(pl.updRow).forEach(function (c) { if (pl.updRow[c] != null) u[c] = pl.updRow[c]; });
+      if (o.update_uu) u.r_requestupdate_uu = o.update_uu;
+      ops.push({ op_type: 'CRUD_CREATE', table: 'r_requestupdate', id: null, fields: u, cas: null, stdDefaults: std });
+    }
+    return { ok: true, ops: ops, changed: pl.changed, null_columns: pl.nulls.join(';') };
+  }
+
+  return { requestChanged: requestChanged, requestOps: requestOps, plan: plan, TRACKED: TRACKED };
 });

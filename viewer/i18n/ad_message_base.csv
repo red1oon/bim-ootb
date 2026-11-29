@@ -972,3 +972,46 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001114,ui_exp_frame_refused,refused,I
 1001115,ui_send_hq,Send to HQ,I
 1001116,ui_get_team,Get from team,I
+1001117,ui_gothere,Go there,I
+1001118,ui_gothere_door,enter by door {door},I
+1001119,ui_gothere_door_n,enter by door {n} of {total},I
+1001120,ui_gothere_nodoor,no door known for this room,I
+1001121,ui_gothere_ahead,{m} m ahead,I
+1001122,ui_gothere_behind,{m} m behind the door,I
+1001123,ui_gothere_left,{m} m to the left,I
+1001124,ui_gothere_right,{m} m to the right,I
+1001125,ui_gothere_atdoor,right at the door,I
+1001126,ui_gothere_room,room {name},I
+1001127,ui_gothere_room_none,a room with no name,I
+1001128,ui_gothere_near,"near {name}, {m} m away",I
+1001129,ui_gothere_at,at {name},I
+1001130,ui_gothere_none,no room or named element nearby,I
+1001131,ui_gothere_nostorey,this model names no level here,I
+1001132,ui_gothere_route,Show the way,I
+1001133,ui_gothere_wait,Finding the place…,I
+1001134,ui_reply,Reply,I
+1001135,ui_reply_note,Your answer…,I
+1001136,ui_reply_photo,Photo,I
+1001137,ui_reply_usephoto,Use photo,I
+1001138,ui_reply_voice,Voice,I
+1001139,ui_reply_stop,Stop,I
+1001140,ui_reply_send,Send,I
+1001141,ui_reply_nothing,"Write a note, or add a photo or a voice note, first.",I
+1001142,ui_reply_notfound,"This Request has not reached this device yet. Open the ERP and sync, then reply.",I
+1001143,ui_reply_saved,Saved to the Request on this device.,I
+1001144,ui_reply_files_sent,The photo and voice files were sent to the team.,I
+1001145,ui_reply_files_queued,The photo and voice files go to the team when this phone can reach it.,I
+1001146,ui_reply_err,Not saved: {why},I
+1001147,ui_clashreq_btn,To a person,I
+1001148,ui_clashreq_title,Share this clash to a person,I
+1001149,ui_clashreq_prompt,Their email or WhatsApp number,I
+1001150,ui_clashreq_go,Share and open the thread,I
+1001151,ui_clashreq_other,Share another way,I
+1001152,ui_clashreq_bad,"Type an email address, or a phone number with its country code (+ then the digits).",I
+1001153,ui_clashreq_nologin,Sign in to the ERP on this device to open the Request thread. The link goes out without one.,I
+1001154,ui_clashreq_new,Request thread opened for {to}.,I
+1001155,ui_clashreq_added,Added to the Request thread of {to}.,I
+1001156,ui_clashreq_send_mail,Send by email,I
+1001157,ui_clashreq_send_wa,Send by WhatsApp,I
+1001158,ui_clashreq_wait,Writing the Request…,I
+1001159,ui_clashreq_failed,The Request could not be written: {why}. The link goes out without it.,I

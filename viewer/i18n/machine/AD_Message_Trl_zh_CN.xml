@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!--BIM OOTB Viewer — AD_Message_Trl zh_CN — format: org.compiere.install.Translation export (iDempiere). Rows 1000000-1000308 source=viewer/locales/zh_CN.js @4cd440ae (S225/S226 sessions, machine translation, extracted 2026-10-03, not retranslated); rows 1000309-1000492 and every row listed in viewer/tools/trl_batch_2026-10-03*.js source=machine (Claude, Anthropic, 2026-10-03); rows 1000493-1000655 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_tm.js; rows 1000656-1000671 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_info.js; rows 1000672-1000752 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_help.js; rows 1000753-1000862 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_modeller.js; rows 1000867-1000962 source=buildingSMART bSDD IFC 4.3 (CC BY-ND 4.0), verbatim official text — viewer/tools/trl_batch_2026-11-17_ifcdef.js; rows 1000963-1001017 source=machine (Claude, Anthropic, 2026-11-17), English class sentences written for this app — viewer/tools/trl_batch_2026-11-17_ifccls.js; rows 1001018-1001024 source=buildingSMART bSDD IFC 4.3 (CC BY-ND 4.0) verbatim, type -> occurrence per its IFC page; ui_cls_ifcdef_of machine (Claude, 2026-11-17) — viewer/tools/trl_batch_2026-11-17_ifcdef_types.js; rows 1001025-1001027 source=machine (Claude, Anthropic, 2026-11-17), How To palette words — viewer/tools/trl_batch_2026-11-17_howto.js; rows 1001028-1001033 source=machine (Claude, Anthropic, 2026-11-17), Modeller guide section titles — viewer/tools/trl_batch_2026-11-17_modeller_guide_titles.js; rows 1001034-1001035 source=machine (Claude, Anthropic, 2026-11-17), Modeller guide section titles — viewer/tools/trl_batch_2026-11-17_modeller_guide_titles.js; rows 1001036-1001045 source=machine (Claude, Anthropic, 2026-11-17), ten older uncatalogued Modeller strings — viewer/tools/trl_batch_2026-11-17_modeller_uncat10.js; rows 1001046-1001065 source=machine (Claude, Anthropic, 2026-11-17), Viewer pills added after S226 + Export BCF + What-if stale note — viewer/tools/trl_batch_2026-11-17_viewer_uncat.js; rows 1000863-1000866 (4 filled) source=machine (Claude, Anthropic, 2026-11-17), Road standards rows filled — viewer/tools/trl_batch_2026-11-17_roadstd_fill.js; rows 1001066-1001085 source=machine (Claude, Anthropic, 2026-11-17), How To guide section headings (13 new, 7 reused from existing rows) — viewer/tools/trl_batch_2026-11-17_howto_headings.js; rows 1001086-1001086 source=machine (Claude, Anthropic, 2026-11-17), the help boxes' Did-you-mean label — viewer/tools/trl_batch_2026-11-17_dym.js; rows 1001087-1001090 source=machine (Claude, Anthropic, 2026-11-17), the help panels' #GlobalId / @ words — viewer/tools/trl_batch_2026-11-17_helpdoc.js; rows 1001091-1001099 source=machine (Claude, Anthropic, 2026-11-18), the Viewer Export pill + menu (Building .db / IFC / BCF) — viewer/tools/trl_batch_2026-11-18_export_menu.js; rows 1001100-1001106 source=machine (Claude, Anthropic, 2026-11-18), the Viewer Export menu Schedule + 5D cost rows — viewer/tools/trl_batch_2026-11-18_export_menu_b2.js; rows 1001107-1001110 source=machine (Claude, Anthropic, 2026-11-19), the Viewer Export menu IFC scope chips — viewer/tools/trl_batch_2026-11-19_export_menu_c.js; rows 1001111-1001114 source=machine (Claude, Anthropic, 2026-11-19), the Viewer Export menu IFC Frame control — viewer/tools/trl_batch_2026-11-19_export_menu_d.js; rows 1001115-1001115 source=machine (Claude, Anthropic, 2026-11-27), the Issue Log Send to HQ button — viewer/tools/trl_batch_2026-11-27_send_hq.js; rows 1001116-1001116 source=machine (Claude, Anthropic, 2026-11-27), the Issue Log Get from team button — viewer/tools/trl_batch_2026-11-27_get_team.js — NOT from a published iDempiere language pack. trl="N" = not translated (English kept, counted apart). Base rows: viewer/i18n/ad_message_base.csv. Edit THIS file, then run: node viewer/tools/build_trl.js TERMS MOVED OUT: 153 rows (ids 1000867-1001023: ifccls_/ifcdef_ <IfcClass> keys) now live in BIM_Element_Trl_zh_CN.xml (viewer/tools/trl_move_terms_2026-11-18.js, TRL_TRILOGY_STANDARD.md S-2).-->
+<!--BIM OOTB Viewer — AD_Message_Trl zh_CN — format: org.compiere.install.Translation export (iDempiere). Rows 1000000-1000308 source=viewer/locales/zh_CN.js @4cd440ae (S225/S226 sessions, machine translation, extracted 2026-10-03, not retranslated); rows 1000309-1000492 and every row listed in viewer/tools/trl_batch_2026-10-03*.js source=machine (Claude, Anthropic, 2026-10-03); rows 1000493-1000655 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_tm.js; rows 1000656-1000671 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_info.js; rows 1000672-1000752 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_help.js; rows 1000753-1000862 source=machine (Claude, Anthropic, 2026-10-04) — viewer/tools/trl_batch_2026-10-04_modeller.js; rows 1000867-1000962 source=buildingSMART bSDD IFC 4.3 (CC BY-ND 4.0), verbatim official text — viewer/tools/trl_batch_2026-11-17_ifcdef.js; rows 1000963-1001017 source=machine (Claude, Anthropic, 2026-11-17), English class sentences written for this app — viewer/tools/trl_batch_2026-11-17_ifccls.js; rows 1001018-1001024 source=buildingSMART bSDD IFC 4.3 (CC BY-ND 4.0) verbatim, type -> occurrence per its IFC page; ui_cls_ifcdef_of machine (Claude, 2026-11-17) — viewer/tools/trl_batch_2026-11-17_ifcdef_types.js; rows 1001025-1001027 source=machine (Claude, Anthropic, 2026-11-17), How To palette words — viewer/tools/trl_batch_2026-11-17_howto.js; rows 1001028-1001033 source=machine (Claude, Anthropic, 2026-11-17), Modeller guide section titles — viewer/tools/trl_batch_2026-11-17_modeller_guide_titles.js; rows 1001034-1001035 source=machine (Claude, Anthropic, 2026-11-17), Modeller guide section titles — viewer/tools/trl_batch_2026-11-17_modeller_guide_titles.js; rows 1001036-1001045 source=machine (Claude, Anthropic, 2026-11-17), ten older uncatalogued Modeller strings — viewer/tools/trl_batch_2026-11-17_modeller_uncat10.js; rows 1001046-1001065 source=machine (Claude, Anthropic, 2026-11-17), Viewer pills added after S226 + Export BCF + What-if stale note — viewer/tools/trl_batch_2026-11-17_viewer_uncat.js; rows 1000863-1000866 (4 filled) source=machine (Claude, Anthropic, 2026-11-17), Road standards rows filled — viewer/tools/trl_batch_2026-11-17_roadstd_fill.js; rows 1001066-1001085 source=machine (Claude, Anthropic, 2026-11-17), How To guide section headings (13 new, 7 reused from existing rows) — viewer/tools/trl_batch_2026-11-17_howto_headings.js; rows 1001086-1001086 source=machine (Claude, Anthropic, 2026-11-17), the help boxes' Did-you-mean label — viewer/tools/trl_batch_2026-11-17_dym.js; rows 1001087-1001090 source=machine (Claude, Anthropic, 2026-11-17), the help panels' #GlobalId / @ words — viewer/tools/trl_batch_2026-11-17_helpdoc.js; rows 1001091-1001099 source=machine (Claude, Anthropic, 2026-11-18), the Viewer Export pill + menu (Building .db / IFC / BCF) — viewer/tools/trl_batch_2026-11-18_export_menu.js; rows 1001100-1001106 source=machine (Claude, Anthropic, 2026-11-18), the Viewer Export menu Schedule + 5D cost rows — viewer/tools/trl_batch_2026-11-18_export_menu_b2.js; rows 1001107-1001110 source=machine (Claude, Anthropic, 2026-11-19), the Viewer Export menu IFC scope chips — viewer/tools/trl_batch_2026-11-19_export_menu_c.js; rows 1001111-1001114 source=machine (Claude, Anthropic, 2026-11-19), the Viewer Export menu IFC Frame control — viewer/tools/trl_batch_2026-11-19_export_menu_d.js; rows 1001115-1001115 source=machine (Claude, Anthropic, 2026-11-27), the Issue Log Send to HQ button — viewer/tools/trl_batch_2026-11-27_send_hq.js; rows 1001116-1001116 source=machine (Claude, Anthropic, 2026-11-27), the Issue Log Get from team button — viewer/tools/trl_batch_2026-11-27_get_team.js; rows 1001117-1001133 source=machine (Claude, Anthropic, 2026-11-29), the Go there button and its sentence — viewer/tools/trl_batch_2026-11-29_go_there.js; rows 1001134-1001146 source=machine (Claude, Anthropic, 2026-11-29), the Reply button and its sheet — viewer/tools/trl_batch_2026-11-29_clash_reply.js; rows 1001147-1001159 source=machine (Claude, Anthropic, 2026-11-29), share a clash to a person — viewer/tools/trl_batch_2026-11-29_clash_request.js — NOT from a published iDempiere language pack. trl="N" = not translated (English kept, counted apart). Base rows: viewer/i18n/ad_message_base.csv. Edit THIS file, then run: node viewer/tools/build_trl.js TERMS MOVED OUT: 153 rows (ids 1000867-1001023: ifccls_/ifcdef_ <IfcClass> keys) now live in BIM_Element_Trl_zh_CN.xml (viewer/tools/trl_move_terms_2026-11-18.js, TRL_TRILOGY_STANDARD.md S-2).-->
 <!--<!DOCTYPE idempiereTrl PUBLIC "-//iDempiere//DTD iDempiere Translation 1.0//EN" "https://raw.githubusercontent.com/idempiere/idempiere/refs/heads/master/utils_dev/trl/idempiereTrl.dtd">-->
 <idempiereTrl language="zh_CN" table="AD_Message">
  <row id="1000000" trl="Y">
@@ -3865,6 +3865,178 @@ CPM 只读取拖动产生的日期 — 从不更改日期。</value>
  </row>
  <row id="1001116" trl="Y">
   <value column="MsgText" original="Get from team">从团队获取</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001117" trl="Y">
+  <value column="MsgText" original="Go there">去那里</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001118" trl="Y">
+  <value column="MsgText" original="enter by door {door}">从门 {door} 进入</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001119" trl="Y">
+  <value column="MsgText" original="enter by door {n} of {total}">从第 {n} 扇门（共 {total} 扇）进入</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001120" trl="Y">
+  <value column="MsgText" original="no door known for this room">该房间没有已知的门</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001121" trl="Y">
+  <value column="MsgText" original="{m} m ahead">向前 {m} 米</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001122" trl="Y">
+  <value column="MsgText" original="{m} m behind the door">门后 {m} 米</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001123" trl="Y">
+  <value column="MsgText" original="{m} m to the left">向左 {m} 米</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001124" trl="Y">
+  <value column="MsgText" original="{m} m to the right">向右 {m} 米</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001125" trl="Y">
+  <value column="MsgText" original="right at the door">就在门边</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001126" trl="Y">
+  <value column="MsgText" original="room {name}">房间 {name}</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001127" trl="Y">
+  <value column="MsgText" original="a room with no name">一个没有名称的房间</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001128" trl="Y">
+  <value column="MsgText" original="near {name}, {m} m away">在 {name} 附近，相距 {m} 米</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001129" trl="Y">
+  <value column="MsgText" original="at {name}">在 {name}</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001130" trl="Y">
+  <value column="MsgText" original="no room or named element nearby">附近没有房间或有名称的构件</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001131" trl="Y">
+  <value column="MsgText" original="this model names no level here">此模型在这里没有标明楼层</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001132" trl="Y">
+  <value column="MsgText" original="Show the way">显示路线</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001133" trl="Y">
+  <value column="MsgText" original="Finding the place…">正在查找位置…</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001134" trl="Y">
+  <value column="MsgText" original="Reply">回复</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001135" trl="Y">
+  <value column="MsgText" original="Your answer…">您的回答…</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001136" trl="Y">
+  <value column="MsgText" original="Photo">照片</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001137" trl="Y">
+  <value column="MsgText" original="Use photo">使用照片</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001138" trl="Y">
+  <value column="MsgText" original="Voice">语音</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001139" trl="Y">
+  <value column="MsgText" original="Stop">停止</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001140" trl="Y">
+  <value column="MsgText" original="Send">发送</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001141" trl="Y">
+  <value column="MsgText" original="Write a note, or add a photo or a voice note, first.">请先写一条备注，或添加照片或语音。</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001142" trl="Y">
+  <value column="MsgText" original="This Request has not reached this device yet. Open the ERP and sync, then reply.">此请求尚未到达本设备。请打开 ERP 并同步，然后再回复。</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001143" trl="Y">
+  <value column="MsgText" original="Saved to the Request on this device.">已保存到本设备上的请求中。</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001144" trl="Y">
+  <value column="MsgText" original="The photo and voice files were sent to the team.">照片和语音文件已发送给团队。</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001145" trl="Y">
+  <value column="MsgText" original="The photo and voice files go to the team when this phone can reach it.">本手机可以连接团队时，照片和语音文件会发送给团队。</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001146" trl="Y">
+  <value column="MsgText" original="Not saved: {why}">未保存：{why}</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001147" trl="Y">
+  <value column="MsgText" original="To a person">发给某人</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001148" trl="Y">
+  <value column="MsgText" original="Share this clash to a person">把此冲突分享给某人</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001149" trl="Y">
+  <value column="MsgText" original="Their email or WhatsApp number">对方的电子邮件或 WhatsApp 号码</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001150" trl="Y">
+  <value column="MsgText" original="Share and open the thread">分享并打开对话串</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001151" trl="Y">
+  <value column="MsgText" original="Share another way">用其他方式分享</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001152" trl="Y">
+  <value column="MsgText" original="Type an email address, or a phone number with its country code (+ then the digits).">请输入电子邮件地址，或带国家区号的电话号码（+ 加数字）。</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001153" trl="Y">
+  <value column="MsgText" original="Sign in to the ERP on this device to open the Request thread. The link goes out without one.">请先在此设备上登录 ERP 以打开请求对话串。链接将不带对话串发出。</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001154" trl="Y">
+  <value column="MsgText" original="Request thread opened for {to}.">已为 {to} 打开请求对话串。</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001155" trl="Y">
+  <value column="MsgText" original="Added to the Request thread of {to}.">已添加到 {to} 的请求对话串。</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001156" trl="Y">
+  <value column="MsgText" original="Send by email">通过电子邮件发送</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001157" trl="Y">
+  <value column="MsgText" original="Send by WhatsApp">通过 WhatsApp 发送</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001158" trl="Y">
+  <value column="MsgText" original="Writing the Request…">正在写入请求…</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001159" trl="Y">
+  <value column="MsgText" original="The Request could not be written: {why}. The link goes out without it.">无法写入请求：{why}。链接将不带请求发出。</value>
   <value column="MsgTip" original=""/>
  </row>
 </idempiereTrl>

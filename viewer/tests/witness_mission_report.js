@@ -42,6 +42,7 @@ const server = http.createServer((req, res) => {
 });
 const PHONE = { viewport: { width: 412, height: 823 }, deviceScaleFactor: 1.75, isMobile: true, hasTouch: true, acceptDownloads: true,
   userAgent: 'Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36' };
+const RQF = require('./lib_request_fixture.js');   // WO-36: Requests live in the ERP's signed ledger; the fixture writes them there (a real ERP page), the readers read them through the ledger
 const DESK = { viewport: { width: 1280, height: 800 }, acceptDownloads: true };
 const CAT_UU = 'bdf15a57-436f-44d1-89f6-3925563cf296', TYPE_UU = 'be7c0c0c-4b1e-4fbb-ac29-3ad08c1d13a9', CLS = 'IfcDoor';
 const ST = { NEW: 990001, PREPARED: 990002, ONSITE: 990003, REPORTED: 990004, VERIFIED: 990005 };
@@ -54,7 +55,8 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 async function waitLine(cons, re, ms, from) { for (let i = 0; i < (ms || 20000) / 200; i++) { const l = cons.slice(from || 0).find(t => re.test(t)); if (l) return l; await sleep(200); } return null; }
 
 async function openPage(browser, base, profile, withPipe) {
-  const ctx = await browser.newContext(profile), page = await ctx.newPage(), cons = [], reqs = [], errs = [];
+  const ctx = await browser.newContext(profile); await RQF.install(ctx);
+  const page = await ctx.newPage(), cons = [], reqs = [], errs = [];
   if (profile === PHONE) await ctx.addInitScript(() => {   // the harness stands in for the camera SENSOR only: a MediaStream of drawn frames; the Site Camera path after it is the real one
     navigator.mediaDevices.getUserMedia = async () => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d');
       let n = 0; const draw = () => { g.fillStyle = 'hsl(' + ((n++ * 20) % 360) + ',60%,45%)'; g.fillRect(0, 0, 320, 240); g.fillStyle = '#fff'; g.fillText('W-MISSION-REPORT frame ' + n, 20, 120); }; draw(); setInterval(draw, 200);
@@ -91,7 +93,8 @@ async function pushDoors(P) {
   return waitLine(P.cons, /§PROJ_PUSH_PERSIST|§PROJ_PUSH_ERR|§PROJ_PUSH_DEFER/, 60000, n0);
 }
 // specs: [{ k, doc, date, value:'guid'|'class'|'x', sum, role }]; element guids come from the model (class `cls`, the k-th positioned row)
-const makeRequests = (P, specs) => P.page.evaluate(async (a) => {
+const makeRequests = async (P, specs) => { const fx = await makeRequests0(P, specs); if (!fx.error) await RQF.flush(P.page, P.ctx, new URL(P.page.url()).origin, fx); return fx; };
+const makeRequests0 = (P, specs) => P.page.evaluate(async (a) => {
   const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
   const q = (s, p) => { const r = db.exec(s, p || []); return r.length ? r[0].values : []; };
   if (!window.AdSiteTaskOverlay) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = '../erp/ad_site_task_overlay.js'; sc.onload = res; sc.onerror = () => rej(new Error('ad_site_task_overlay.js')); document.head.appendChild(sc); });
@@ -115,9 +118,9 @@ const makeRequests = (P, specs) => P.page.evaluate(async (a) => {
   const out = { project: proj[0], note_guids: proj[3] ? String(proj[3]).split(',').length : 0, new_status: nw[0], reqs: {} };
   for (const s of a.specs) {
     const value = s.value === 'class' ? a.CLS : s.value === 'none' ? 'WO26-NO-SUCH-ELEMENT' : model[s.nth][0];
-    const pid = product(value), id = alloc('r_request', 'r_request_id'), uu = crypto.randomUUID();
-    db.run("INSERT INTO r_request (r_request_id,ad_client_id,ad_org_id,isactive,created,createdby,updated,updatedby,documentno,r_requesttype_id,r_status_id,priority,priorityuser,duetype,summary,confidentialtype,confidentialtypeentry,isescalated,isselfservice,salesrep_id,ad_role_id,result,processed,isinvoiced,requestamt,m_product_id,c_project_id,datestartplan,startdate,r_request_uu) " +
-      "VALUES (?,?,?,'Y',?,100,?,100,?,?,?,'5','5','5',?,'C','C','N','N',100,?,?,'N','N',0,?,?,?,?,?)", [id, proj[1], proj[2], now, now, s.doc, typ[0], nw[0], s.sum, s.role, s.result || null, pid, proj[0], s.date, now, uu]);
+    const pid = product(value), uu = crypto.randomUUID();
+    const id = window.__rqIns("INSERT INTO r_request (ad_client_id,ad_org_id,isactive,created,createdby,updated,updatedby,documentno,r_requesttype_id,r_status_id,priority,priorityuser,duetype,summary,confidentialtype,confidentialtypeentry,isescalated,isselfservice,salesrep_id,ad_role_id,result,processed,isinvoiced,requestamt,m_product_id,c_project_id,datestartplan,startdate,r_request_uu) " +
+      "VALUES (?,?,'Y',?,100,?,100,?,?,?,'5','5','5',?,'C','C','N','N',100,?,?,'N','N',0,?,?,?,?,?)", [proj[1], proj[2], now, now, s.doc, typ[0], nw[0], s.sum, s.role, s.result || null, pid, proj[0], s.date, now, uu]);
     out.reqs[s.k] = { id, uu, doc: s.doc, value, role: s.role };
   }
   await window.ProjOrderState.persistShared(db, 'witness');
@@ -125,11 +128,10 @@ const makeRequests = (P, specs) => P.page.evaluate(async (a) => {
 }, { specs, TYPE_UU, CAT_UU, CLS, single: SINGLE });
 let SINGLE = 'IfcWindow';
 const readReqs = (P, reqs) => P.page.evaluate(async (ids) => {
-  const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
-  const q = (s, p) => { const r = db.exec(s, p || []); return r.length ? r[0].values : []; }, out = {};
+  const RL = await window.__rqLedger(); await RL.who(); const q = (s, p) => RL.rows(s, p || []).map(o => Object.keys(o).map(k => o[k])), out = {};   // WO-36: the ERP's view (base + signed tip)
   Object.keys(ids).forEach(k => { const id = ids[k];
     out[k] = { status: (q('SELECT r_status_id FROM r_request WHERE r_request_id = ?', [id])[0] || [null])[0],
-      actions: q('SELECT r_requestaction_id, r_status_id FROM r_requestaction WHERE r_request_id = ? ORDER BY r_requestaction_id', [id]).map(v => ({ id: v[0], status: v[1] })) }; });
+      actions: q('SELECT r_requestaction_id, r_status_id FROM r_requestaction WHERE r_request_id = ? ORDER BY ABS(r_requestaction_id)', [id]).map(v => ({ id: v[0], status: v[1] })) }; });
   return out; }, Object.fromEntries(Object.entries(reqs).map(([k, v]) => [k, v.id])));
 // the phone's real drawer: the pill, the Navigate drawer, a touch on the row
 const up = (page, sel) => page.evaluate(s => { const el = document.querySelector(s); if (!el) return false; el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); return true; }, sel);
@@ -173,19 +175,17 @@ async function photo(page, cons, takeId) {
 }
 // the Kernel's rows of each Request: the Request, its Updates and its History (read by SQL, not through the product code)
 const readFull = (P, reqs) => P.page.evaluate(async (ids) => {
-  const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
-  const q = (s, p) => { const r = db.exec(s, p || []); return r.length ? r[0].values : []; }, out = {};
+  const RL = await window.__rqLedger(); await RL.who(); const q = (s, p) => RL.rows(s, p || []).map(o => Object.keys(o).map(k => o[k])), out = {};   // WO-36: the ERP's view (base + signed tip)
   Object.keys(ids).forEach(k => { const id = ids[k];
     const r = q('SELECT r_status_id, r_resolution_id, taskstatus, closedate, result, lastresult, datelastaction, starttime, endtime, qtyspent, m_productspent_id, processed FROM r_request WHERE r_request_id = ?', [id])[0] || [];
     out[k] = { status: r[0], resolution: r[1], taskstatus: r[2], closedate: r[3], result: r[4], lastresult: r[5], datelastaction: r[6], starttime: r[7], endtime: r[8], qtyspent: r[9], prod: r[10], processed: r[11],
-      actions: q('SELECT r_requestaction_id, r_status_id FROM r_requestaction WHERE r_request_id = ? ORDER BY r_requestaction_id', [id]).map(v => ({ id: v[0], status: v[1] })),
-      updates: q('SELECT r_requestupdate_id, result, starttime, endtime, qtyspent, m_productspent_id, r_requestupdate_uu FROM r_requestupdate WHERE r_request_id = ? ORDER BY r_requestupdate_id', [id]).map(v => ({ id: v[0], result: v[1], starttime: v[2], endtime: v[3], qtyspent: v[4], prod: v[5], uu: v[6] })) }; });
+      actions: q('SELECT r_requestaction_id, r_status_id FROM r_requestaction WHERE r_request_id = ? ORDER BY ABS(r_requestaction_id)', [id]).map(v => ({ id: v[0], status: v[1] })),
+      updates: q('SELECT r_requestupdate_id, result, starttime, endtime, qtyspent, m_productspent_id, r_requestupdate_uu FROM r_requestupdate WHERE r_request_id = ? ORDER BY ABS(r_requestupdate_id)', [id]).map(v => ({ id: v[0], result: v[1], starttime: v[2], endtime: v[3], qtyspent: v[4], prod: v[5], uu: v[6] })) }; });
   return out; }, Object.fromEntries(Object.entries(reqs).map(([k, v]) => [k, v.id])));
 // the reference list, read by SQL by its NAME (not through the column the product code follows)
 const readList = P => P.page.evaluate(async () => { const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
   const r = db.exec("SELECT l.value, l.name FROM ad_ref_list l JOIN ad_reference r ON r.ad_reference_id = l.ad_reference_id WHERE r.name = 'R_Request TaskStatus' ORDER BY l.value"); return r.length ? r[0].values : []; });
-const idOfUU = (P, table, uuCol, idCol, uu) => P.page.evaluate(async (a) => { const st = await window.ProjOrderState.shared(APP._SQL, () => APP.cachedFetch('../erp/ad_seed.db'), 'witness'), db = st.db;
-  const r = db.exec('SELECT ' + a.idCol + ' FROM ' + a.table + ' WHERE ' + a.uuCol + ' = ?', [a.uu]); return r.length ? r[0].values[0][0] : null; }, { table, uuCol, idCol, uu });
+const idOfUU = (P, table, uuCol, idCol, uu) => P.page.evaluate(async (a) => { const r = await window.__rqRows('SELECT ' + a.idCol + ' FROM ' + a.table + ' WHERE ' + a.uuCol + ' = ?', [a.uu]); return r.length ? r[0][0] : null; }, { table, uuCol, idCol, uu });   // WO-36: the ERP's view
 // the witness's OWN rule for the class progress: the highest list step <= the real percentage; the 100% step only when all are done
 function stepOf(list, k, n) { const L = list.map(([v, name]) => ({ v, pct: Number(/(\d+)\s*%/.exec(name)[1]) })).sort((a, b) => a.pct - b.pct); let best = null; const real = 100 * k / n;
   L.forEach(l => { if (k >= n ? l.pct === 100 : (l.pct < 100 && l.pct <= real)) best = l; }); return best && best.v; }
@@ -314,7 +314,7 @@ function judgeT1(R) {
       ' (Reported=' + ST.REPORTED + ') · History previous statuses ' + JSON.stringify(lastStatuses(after)) + ' · Request.Result=' + JSON.stringify(after.result) + ' LastResult==Update.Result ' + (after.lastresult === wantResult) + ' DateLastAction=' + after.datelastaction };
 }
 function judgeT2(R) {
-  const a = R.s1.S, b = R.s2.S, dupLine = R.g2.find(t => /^§REPORT_DUP request=\d+ task=/.test(t)) || '', err = R.g2.find(t => /^§REPORT_APPLY_ERR/.test(t)) || '';
+  const a = R.s1.S, b = R.s2.S, dupLine = R.g2.find(t => /^§REPORT_DUP request=-?\d+ task=/.test(t)) || '', err = R.g2.find(t => /^§REPORT_APPLY_ERR/.test(t)) || '';
   return { ok: !!dupLine && !err && b.updates.length === a.updates.length && b.actions.length === a.actions.length && b.status === a.status,
     detail: (dupLine || 'no §REPORT_DUP') + (err ? ' · ' + err : '') + ' · Update rows ' + a.updates.length + '→' + b.updates.length + ' History rows ' + a.actions.length + '→' + b.actions.length };
 }
@@ -333,7 +333,7 @@ function judgeT4(R) {
 }
 function judgeT5(R) {
   const a = R.s4.S, b = R.s5.S, rowsBefore = R.cardsBefore.filter(c => c.request === R.fx.reqs.S.uu)[0], rowAfter = R.cards5.filter(c => c.request === R.fx.reqs.S.uu)[0];
-  return { ok: /^§REQUEST_VERIFY request=\d+ status=Verified closedate=set/.test(R.verifyLine || '') && b.status === ST.VERIFIED && b.closedate != null && b.actions.length === a.actions.length + 1 && b.actions[b.actions.length - 1].status === ST.REPORTED &&
+  return { ok: /^§REQUEST_VERIFY request=-?\d+ status=Verified closedate=set/.test(R.verifyLine || '') && b.status === ST.VERIFIED && b.closedate != null && b.actions.length === a.actions.length + 1 && b.actions[b.actions.length - 1].status === ST.REPORTED &&
       !!rowsBefore && rowsBefore.verify === true && !!rowAfter && rowAfter.issue === 'fixed' && rowAfter.verify === false && R.phoneCards.caps_phone === true && R.phoneCards.cards === 1 && R.phoneCards.verify === 0,
     detail: (R.verifyLine || 'no §REQUEST_VERIFY') + ' · status ' + b.status + ' (Verified=' + ST.VERIFIED + ') CloseDate=' + b.closedate + ' Processed=' + b.processed + ' · History rows ' + a.actions.length + '→' + b.actions.length + ' last previous status ' + (b.actions[b.actions.length - 1] || {}).status + ' (Reported=' + ST.REPORTED + ') · HQ card before ' + JSON.stringify(rowsBefore) + ' after ' + JSON.stringify(rowAfter) + ' · phone profile: ' + JSON.stringify(R.phoneCards) };
 }
@@ -376,7 +376,7 @@ function judgeT6(R) {
     const j = judge(R); const detected = !j.ok; S('§W-MISSION-REPORT RED ' + name + ' ' + (detected ? 'detected' : 'NOT DETECTED') + ' — ' + j.detail.slice(0, 500)); if (detected) red++;
     await R.HQ.ctx.close(); await R.PH.ctx.close(); flush();
   };
-  await redRun('R1 de-duplication removed (T2)', 'mission_processor.js', "if (rows(db, 'SELECT 1 AS x FROM r_requestupdate WHERE r_requestupdate_uu = ?', [upUU]).length) {", 'if (false) {', { classReq: false, upto: 'T2' }, judgeT2);
+  await redRun('R1 de-duplication removed (T2)', 'mission_processor.js', "if (tr('SELECT 1 AS x FROM r_requestupdate WHERE r_requestupdate_uu = ?', [upUU]).length) {", 'if (false) {', { classReq: false, upto: 'T2' }, judgeT2);
   await redRun('R2 "all elements done" rule removed (T3)', 'mission_processor.js', 'allDone = d >= n;', 'allDone = d >= 1;', { classReq: true, upto: 'T3first' }, R => { R.n = R.file.tasks.filter(t => String(t.id).indexOf('#') > 0).length; return judgeT3(R, [1]); });
   await redRun('R3 the cannot branch routed like done (T4)', 'mission_processor.js', "var cannot = rep.outcome === 'cannot'", 'var cannot = false', { classReq: false, upto: 'T4' }, judgeT4);
 

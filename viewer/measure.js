@@ -457,6 +457,70 @@ function setupMeasure(A) {
   };
   A._clashPairKey = function(guidA, guidB) { return CP.key(guidA, guidB); };   // §SEAM-W3 F14: sorted
 
+  // WO-41: the ONE owner of the clash pair's overlap box. rows = element_transforms [cx,cy,cz,bx,by,bz] (IFC) of the two elements.
+  // Returns the intersection of the two boxes {x0,x1,y0,y1,z0,z1}; ok = the box is not empty. The fly-to and A._clashPoint both read it.
+  A._clashOverlapBox = function(rA, rB) {
+    var b = {
+      x0: Math.max(rA[0] - rA[3]/2, rB[0] - rB[3]/2), x1: Math.min(rA[0] + rA[3]/2, rB[0] + rB[3]/2),
+      y0: Math.max(rA[1] - rA[4]/2, rB[1] - rB[4]/2), y1: Math.min(rA[1] + rA[4]/2, rB[1] + rB[4]/2),
+      z0: Math.max(rA[2] - rA[5]/2, rB[2] - rB[5]/2), z1: Math.min(rA[2] + rA[5]/2, rB[2] + rB[5]/2)
+    };
+    b.ok = b.x0 < b.x1 && b.y0 < b.y1 && b.z0 < b.z1;
+    return b;
+  };
+  // WO-41: the clash's place in IFC coordinates = the point the camera flies to: the centre of the overlap box, else (no overlap box)
+  // the midpoint of the two element centres. Returns {x,y,z,kind:'overlap'|'midpoint'} or null when either element has no position.
+  A._clashPoint = function(c) {
+    var rows = A.dbQuery("SELECT t.center_x, t.center_y, t.center_z, t.bbox_x, t.bbox_y, t.bbox_z FROM element_transforms t WHERE t.guid IN (?, ?)", [c[0], c[1]]);
+    if (rows.length < 2) return null;
+    var ob = A._clashOverlapBox(rows[0], rows[1]);
+    if (ob.ok) return { x: (ob.x0 + ob.x1) / 2, y: (ob.y0 + ob.y1) / 2, z: (ob.z0 + ob.z1) / 2, kind: 'overlap' };
+    return { x: (rows[0][0] + rows[1][0]) / 2, y: (rows[0][1] + rows[1][1]) / 2, z: (rows[0][2] + rows[1][2]) / 2, kind: 'midpoint' };
+  };
+  // WO-41 "Go there": the button on the clash view (the #clash= landing and a tapped list row both end in _flyToClash). It only creates the
+  // button; the place-in-words code (viewer/go_there.js) is loaded by APP.lazy('gothere') when the button is pressed — nothing of it at boot.
+  A._goThereButton = function(show) {
+    var b = document.getElementById('clash-gothere-btn');
+    if (!show) { if (b) b.style.display = 'none'; return; }
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.id = 'clash-gothere-btn';
+      b.style.cssText = 'position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:300;min-height:44px;padding:8px 16px;border:0;border-radius:22px;' +
+        'background:#ff9100;color:#000;font:600 16px sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.45);cursor:pointer;touch-action:manipulation';
+      b.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+      b.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var c = (A._currentClashes || [])[A._currentClashViewIdx];
+        if (!c) return;
+        A.lazy('gothere').then(function() { return A.openGoThere(c); }).catch(function(err) { console.warn('§GO_THERE_ERR ' + (err && err.message)); });
+      });
+      document.body.appendChild(b);
+    }
+    b.textContent = '\u{1F9ED} ' + (typeof _TRL !== 'undefined' && _TRL.ui_gothere || 'Go there');
+    b.style.display = '';
+  };
+
+  // WO-44 "Reply": beside Go there, shown only when the link that opened this view carried a Request (A._clashReq, read from `&req=` by viewer/main.js §HASH_PARSE). It only creates the button; the
+  // sheet and everything behind it (viewer/clash_reply.js, the ledger) load with APP.lazy('reply') when it is pressed - nothing of it at boot.
+  A._replyButton = function(show) {
+    var b = document.getElementById('clash-reply-btn');
+    if (!show || !A._clashReq) { if (b) b.style.display = 'none'; return; }
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.id = 'clash-reply-btn';
+      b.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:300;min-height:44px;padding:8px 16px;border:0;border-radius:22px;' +
+        'background:#4fc3f7;color:#000;font:600 16px sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.45);cursor:pointer;touch-action:manipulation';
+      b.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+      b.addEventListener('click', function(e) {
+        e.stopPropagation();
+        A.lazy('reply').then(function() { return A.openClashReply(); }).catch(function(err) { console.warn('§CLASH_REPLY_ERR ' + (err && err.message)); });
+      });
+      document.body.appendChild(b);
+    }
+    b.textContent = '\u{1F4AC} ' + (typeof _TRL !== 'undefined' && _TRL.ui_reply || 'Reply');
+    b.style.display = '';
+    var g = document.getElementById('clash-gothere-btn');   // beside it: to its right, on the same row
+    b.style.left = ((g && g.offsetWidth ? g.offsetLeft + g.offsetWidth : 150) + 8) + 'px';
+  };
+
   // Fly to a specific clash by index — extracted for pointerup (mobile) and click (desktop)
   A._flyToClash = function(idx) {
     var c = (A._currentClashes || [])[idx];
@@ -490,14 +554,10 @@ function setupMeasure(A) {
     }
     A._clashHighlights = [];
 
-    // Overlap zone
+    // Overlap zone (A._clashOverlapBox: the ONE owner, shared with A._clashPoint -> Go there)
     var rA = posRows[0], rB = posRows[1];
-    var oxMin = Math.max(rA[0] - rA[3]/2, rB[0] - rB[3]/2);
-    var oxMax = Math.min(rA[0] + rA[3]/2, rB[0] + rB[3]/2);
-    var oyMin = Math.max(rA[1] - rA[4]/2, rB[1] - rB[4]/2);
-    var oyMax = Math.min(rA[1] + rA[4]/2, rB[1] + rB[4]/2);
-    var ozMin = Math.max(rA[2] - rA[5]/2, rB[2] - rB[5]/2);
-    var ozMax = Math.min(rA[2] + rA[5]/2, rB[2] + rB[5]/2);
+    var ob = A._clashOverlapBox(rA, rB);
+    var oxMin = ob.x0, oxMax = ob.x1, oyMin = ob.y0, oyMax = ob.y1, ozMin = ob.z0, ozMax = ob.z1;
 
     if (oxMin < oxMax && oyMin < oyMax && ozMin < ozMax) {
       var oMinT = A.ifc2three(oxMin, oyMin, ozMin);
@@ -590,6 +650,8 @@ function setupMeasure(A) {
     if (A.setOutline && A._clashHighlights && A._clashHighlights.length) {
       A.setOutline(A._clashHighlights.filter(function(m) { return m.isMesh; }), 0xffffff);
     }
+    A._goThereButton(true);
+    A._replyButton(true);
     console.log('§CLASH_DETAIL guidA=' + c[0] + ' guidB=' + c[1] + ' overlap=' + ((typeof c[8] === 'number') ? c[8].toFixed(3) : '?') + 'm');
     // HISTORY_SESSION_EVENTS.md A1 — inspecting a clash is a real detail action → one read-only Z dot
     // (look-restore on scrub; never a kernel mutation). Stays page-local (Z), never crowds W.
@@ -602,7 +664,8 @@ function setupMeasure(A) {
   };
 
   // S246: Build deep-link URL for a clash pair
-  A._buildClashDeepLink = function(c) {
+  // reqUU (WO-40, optional): the r_request_uu of the Request thread opened for this share; the link gains `&req=<uu>` only when one is given (viewer/clash_request.js)
+  A._buildClashDeepLink = function(c, reqUU) {
     if (!c) return '';
     var p = A.camera.position;
     var t = A.controls.target;
@@ -617,7 +680,7 @@ function setupMeasure(A) {
       '&st=' + encodeURIComponent(storey || '') +
       '&cam=' + p.x.toFixed(2) + ',' + p.y.toFixed(2) + ',' + p.z.toFixed(2) +
       '&tgt=' + t.x.toFixed(2) + ',' + t.y.toFixed(2) + ',' + t.z.toFixed(2) +
-      '&tol=' + tolMm;
+      '&tol=' + tolMm + (reqUU ? '&req=' + encodeURIComponent(reqUU) : '');
     return location.origin + location.pathname + (dbParam ? '?db=' + encodeURIComponent(dbParam) : '') + hash;
   };
 
@@ -976,6 +1039,8 @@ function setupMeasure(A) {
 
   A._dismissClashes = function(keepMatrix) {
     if (!A._clashRevealActive) return;
+    A._goThereButton(false);
+    A._replyButton(false);
     // Restore materials
     A._clashBackups.forEach(function(b) { b.mesh.material = b.origMat; });
     A._clashBackups = [];
