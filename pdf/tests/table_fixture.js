@@ -7,17 +7,18 @@
 //   clip rectangle exactly as wide as the printed total (so a wider total does not fit: the writer says does-not-fit)
 'use strict';
 var W = { '0': 556, '1': 556, '2': 556, '3': 556, '4': 556, '5': 556, '6': 556, '7': 556, '8': 556, '9': 556, '.': 278, ',': 278, '(': 333, ')': 333, '-': 333 };
-function width(s, size) { var w = 0; for (var i = 0; i < s.length; i++) w += W[s[i]] || 556; return w * size / 1000; }
+var WX = { ' ': 278, '$': 556, 'R': 722, 'M': 833, 'U': 722, 'S': 667, 'D': 722, 'Y': 667, 'E': 667, 'A': 667, 'C': 722, 'N': 722, 'P': 667, 'L': 556, 'G': 778, 'B': 667, 'H': 722, 'K': 667, 'T': 611, 'p': 556, 'r': 333 };   // Adobe Helvetica widths of the letters a currency mark uses (only when width(s, size, true): a mark must not move the figure's right edge)
+function width(s, size, exact) { var w = 0; for (var i = 0; i < s.length; i++) w += (exact && WX[s[i]]) || W[s[i]] || 556; return w * size / 1000; }
 function esc(s) { return String(s).replace(/([()\\])/g, '\\$1'); }
 function ledger(o) {
   var size = 10, pitch = 14, y0 = 760, rows = o.rows, ops = [], clip = o.clip || [], right = function (k) { return 250 + 90 * k; };
   var put = function (text, x, y) { ops.push('BT /F1 ' + size + ' Tf 1 0 0 1 ' + x.toFixed(3) + ' ' + y + ' Tm (' + esc(text) + ') Tj ET'); };
-  put('Ledger', 60, y0); put('Item', 60, y0 - pitch); (o.header || rows[0].slice(1).map(function (_, k) { return 'Col' + (k + 1); })).forEach(function (h, k) { put(h, right(k) - width(h, size), y0 - pitch); });
-  rows.forEach(function (r, i) { var y = y0 - pitch * (i + 2); put(r[0], 60, y); r.slice(1).forEach(function (t, k) { put(t, right(k) - width(t, size), y); }); });
+  put('Ledger', 60, y0); put('Item', 60, y0 - pitch); (o.header || rows[0].slice(1).map(function (_, k) { return 'Col' + (k + 1); })).forEach(function (h, k) { put(h, right(k) - width(h, size, o.exact), y0 - pitch); });
+  rows.forEach(function (r, i) { var y = y0 - pitch * (i + 2); put(r[0], 60, y); r.slice(1).forEach(function (t, k) { put(t, right(k) - width(t, size, o.exact), y); }); });
   var yt = y0 - pitch * (rows.length + 2 + 1);
   put('Total', 60, yt); o.totals.forEach(function (t, k) {
-    var x = right(k) - width(t, size);
-    if (clip.indexOf(k) >= 0) ops.push('q ' + (x - 0.01).toFixed(3) + ' ' + (yt - 3) + ' ' + (width(t, size) + 0.02).toFixed(3) + ' ' + (size + 4) + ' re W n'); put(t, x, yt); if (clip.indexOf(k) >= 0) ops.push('Q');
+    var x = right(k) - width(t, size, o.exact);
+    if (clip.indexOf(k) >= 0) ops.push('q ' + (x - 0.01).toFixed(3) + ' ' + (yt - 3) + ' ' + (width(t, size, o.exact) + 0.02).toFixed(3) + ' ' + (size + 4) + ' re W n'); put(t, x, yt); if (clip.indexOf(k) >= 0) ops.push('Q');
   });
   var content = ops.join('\n'), objs = { 1: '<< /Type /Catalog /Pages 2 0 R >>', 2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', 3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>', 4: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', 5: { stream: content } };
   var out = '%PDF-1.4\n', off = {};

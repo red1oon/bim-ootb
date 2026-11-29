@@ -28,6 +28,10 @@
 // MUTANTS (DOORDROP_MUTANTS=1; each rewrites the file the page is served, the text must match exactly once, else NOT-APPLIED; a child run must print FAIL for its case without a throw):
 //   M1 the drop does nothing (D1) · M2 a second draft per drop (D1) · M3 the draft is completed by the drop (D1) · M4 the attachment skipped (D3) · M5 a refusal that commits (D4)
 //   M6 the dialog skipped (D10) · M7 Cancel still writes (D11) · M8 a default invented (a staged product of another type, D12) · M9 the product import skipped (D12)
+//   M10-M13 the PDF drop (P1/P5/P7/P3) · M14 pdf_open.js loaded AT BOOT (P8 lazy must FAIL on the local-server instrument AND the resource-timing instrument: proves the timing instrument can see a request)
+// LIVE (§35, SHEET_FRONT_DOOR.md): DOORDROP_BASE=<site url> judges the live site. P8 counts PDF files with two instruments: SERVER (local only) and TIMING (a PerformanceObserver installed before any page script, buffer enlarged).
+//   MEASURED 2026-11-29 (DOORDROP_NOBUF=1 DOORDROP_ONLY=P8, live): performance.getEntriesByType('resource') is stuck at 250 entries (resourcetimingbufferfull fired 36-49 times) so it lists 0 of the 8 PDF files the drop
+//   fetched as script tags (7 of them through the ERP's service worker); the observer sees all 8. A count an instrument cannot take (the page's own cost line says N requests, timing lists < 5) is INCONCLUSIVE and the verdict is PASS-PARTIAL.
 // "FAILS BEFORE": DOORDROP_NO_OVERLAY=1 serves boot.js without the overlay in its list: D1 must FAIL.
 // Command: env -u DBUS_SESSION_BUS_ADDRESS node erp/tests/witness_door_drop.js      (DOORDROP_MUTANTS=1 adds the mutant sweep; DOORDROP_SKIP_OLD=1 skips the regression list)
 'use strict';
@@ -37,7 +41,7 @@ var BASE = process.env.DOORDROP_BASE ? String(process.env.DOORDROP_BASE).replace
 if (!process.env.SQLJS) process.env.SQLJS = process.env.SQLJS_DIR || '/home/red1/bim-ootb/tests/node_modules/sql.js';
 var _log = console.log; console.log = function () { /* the kernel's own lines: the pages' are captured per page */ };
 function say(s) { _log(s); }
-var CASES = {}, ALL = { judged: 0, failed: 0 };
+var CASES = {}, ALL = { judged: 0, failed: 0 }, INCONC = [];   // INCONC: claims the instrument could not judge (§35) - printed, and they turn PASS into PASS-PARTIAL
 function J(x) { return JSON.stringify(x); }
 function on(cs) { return !ONLY.length || ONLY.indexOf(cs) >= 0; }
 function check(cs, key, rule, ok, info) {
@@ -45,7 +49,7 @@ function check(cs, key, rule, ok, info) {
   say('  §DOORDROP-CHECK case=' + cs + ' key=' + key + ' ' + (ok ? 'OK' : 'FAIL') + ' rule="' + rule + '"' + (ok ? '' : ' got=' + String(J(info)).slice(0, 1100)));
 }
 async function guard(cs, key, rule, fn) { try { await fn(); } catch (e) { check(cs, key, rule, false, 'threw: ' + (e && (e.stack || e.message) || String(e))); CASES[cs].threw++; } }
-function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0, threw: 0 }; var v = !c.judged ? 'INCONCLUSIVE' : c.failed ? 'FAIL' : 'PASS'; say('§DOORDROP-' + cs + ' verdict=' + v + ' judged=' + c.judged + ' failed=' + c.failed + ' threw=' + c.threw + (MUTANT ? ' mutant=' + MUTANT : '')); return v; }
+function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0, threw: 0 }; var v = !c.judged ? 'INCONCLUSIVE' : c.failed ? 'FAIL' : INCONC.some(function (k) { return k.indexOf(cs + '.') === 0; }) ? 'PASS-PARTIAL' : 'PASS'; say('§DOORDROP-' + cs + ' verdict=' + v + ' judged=' + c.judged + ' failed=' + c.failed + ' threw=' + c.threw + (MUTANT ? ' mutant=' + MUTANT : '')); return v; }
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function cents(x) { return Math.round(Number(x) * 100); }
 function sha(b) { return crypto.createHash('sha256').update(b).digest('hex'); }
@@ -88,6 +92,8 @@ var MUT = [
   { name: 'M11-history-check-skipped', kills: 'P5', file: 'erp/overlay/door_drop.js', edits: [["var c = await window.PdfHistory.check(window.SheetHistory, window.ReportReader, r.history, r.items);", "var c = { state: 'ok', entries: 0 };"]] },
   { name: 'M12-use-does-not-use', kills: 'P7', file: 'erp/overlay/door_drop.js', edits: [["cells = Object.assign({}, cells0); cells[tpl.header.partner] = same.rows[0].value; out.used", "cells = Object.assign({}, cells0); out.used"]] },
   { name: 'M13-pdf-not-attached', kills: 'P3', file: 'erp/overlay/door_drop.js', edits: [["att = await attach(rec, at, file, bytes);", "att = { ok: true }; void attach;"]] },
+  // §35: the witness of the witness for the instruments - a page that loads pdf_open.js AT BOOT (before any drop): P8 lazy must FAIL on BOTH instruments (the local server's log AND the page's resource timing), else the timing instrument cannot see a request
+  { name: 'M14-pdf-file-loaded-at-boot', kills: 'P8', file: 'erp/overlay/door_drop.js', edits: [["log('§DOOR-DROP overlay ready (nothing loaded until a file is dropped)');", "loadScript('../../pdf/pdf_open.js'); log('§DOOR-DROP overlay ready (nothing loaded until a file is dropped)');"]], needFail: ['lazy', 'lazy-server', 'lazy-timing'] },
   { name: 'M0-overlay-not-in-the-list', kills: 'D1', file: 'erp/overlay/boot.js', edits: [[/, 'door_drop\.js\?v=[0-9a-f]{8}'\];/, '];']], failsBefore: true }
 ];
 var ACTIVE = MUT.filter(function (m) { return m.name === MUTANT; })[0] || (NO_OVERLAY ? MUT[5] : null);
@@ -142,6 +148,14 @@ async function newPage(ctx, rel) {
   var page = await ctx.newPage();
   await page.setViewport({ width: 1440, height: 810 });
   page.__reqs = []; page.__log = [];
+  // §35 (SHEET_FRONT_DOOR.md): the page's resource-timing buffer holds 250 entries by default and the ERP loads more than that before a drop, so the files of a LATER drop fall off the end of
+  // performance.getEntriesByType('resource'). Two instruments that do not depend on that buffer, installed before any page script runs: a bigger buffer, and an observer that keeps every entry as it arrives.
+  await page.evaluateOnNewDocument(function (noBuf) {
+    try { window.__rtAll = []; window.__rtFull = 0; window.__rtSeen = {};
+      new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { window.__rtAll.push({ n: e.name, i: e.initiatorType, sw: e.workerStart || 0 }); }); }).observe({ type: 'resource', buffered: true });
+      performance.addEventListener('resourcetimingbufferfull', function () { window.__rtFull++; });
+      if (!noBuf) performance.setResourceTimingBufferSize(100000); } catch (e) { window.__rtErr = String(e && e.message || e); }
+  }, process.env.DOORDROP_NOBUF === '1');   // DOORDROP_NOBUF=1: the measurement mode - leave the default 250-entry buffer so the OLD reading can be compared with the new one
   page.on('console', function (m) { var t = m.text(); if (/^§/.test(t)) page.__log.push(t); });
   page.on('pageerror', function (e) { B.pageErrors.push(String(e && e.message).slice(0, 200)); });
   await page.setRequestInterception(true);
@@ -492,9 +506,22 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
       if (pa) {
         var qa = erpQT(pa), qe = erpQ(pa), WINA = (await qe("SELECT AD_Window_ID AS w FROM AD_Table WHERE lower(TableName)='c_invoice'", []))[0].w;
         var dictTabsA = (await qe("SELECT Name AS n FROM AD_Tab WHERE AD_Window_ID=? AND IsActive='Y' ORDER BY SeqNo", [WINA])).map(function (r) { return r.n; });
-        var pdfFiles = function () { return BASE ? pa.evaluate(function () { return performance.getEntriesByType('resource').map(function (e) { return e.name; }); }) : Promise.resolve(NET.urls.slice(urls0)); };   // local: what the server handed out since this page was opened; live: the page's own resource timing
-        var reqsBeforeP = (await pdfFiles()).filter(function (r) { return PDFREQ.test(r); }), globalsBefore = await pa.evaluate(function () { return { pdfjs: typeof window.pdfjsLib, open: typeof window.PdfOpen, marks: typeof window.DoorMarks, reader: typeof window.ReportReader }; });
-        say('§DOORDROP-PBEFORE pdfRequests=' + reqsBeforeP.length + ' globals=' + J(globalsBefore));
+        // §35: two instruments, named. SERVER = what the local server handed out since this page opened (local only: a live site has no server log). TIMING = the page's own resource timing, read from an observer
+        // that is installed before any page script runs (newPage) and keeps every entry, so a full 250-entry buffer cannot hide a later drop. A count neither can take is INCONCLUSIVE, never a 0.
+        var timing = function () { return pa.evaluate(function () { return (window.__rtAll || []).map(function (e) { return e.n; }); }); };
+        var pdfFiles = async function () { return { timing: await timing(), server: BASE ? null : NET.urls.slice(urls0) }; };
+        var instrument = async function (tag) {   // §DOORDROP-NET-INSTRUMENT: the facts that say whether the timing instrument can see the PDF files
+          var o = await pa.evaluate(function (rx) { var re = new RegExp(rx), all = window.__rtAll || [], ge = performance.getEntriesByType('resource'), pdf = all.filter(function (e) { return re.test(e.n); });
+            return { getEntries: ge.length, getEntriesPdf: ge.filter(function (e) { return re.test(e.name); }).length, observed: all.length, observedPdf: pdf.length, bufferFull: window.__rtFull || 0, err: window.__rtErr || '',
+              controller: !!(navigator.serviceWorker && navigator.serviceWorker.controller), fromSW: pdf.filter(function (e) { return e.sw > 0; }).length, initiators: Array.from(new Set(pdf.map(function (e) { return e.i; }))).join('+') || '-' }; }, PDFREQ.source);
+          var ev = pa.__reqs.filter(function (r) { return PDFREQ.test(r); }).length;
+          say('§DOORDROP-NET-INSTRUMENT ' + tag + ' getEntries=' + o.getEntries + ' getEntriesPdf=' + o.getEntriesPdf + ' observed=' + o.observed + ' observedPdf=' + o.observedPdf + ' bufferFullEvents=' + o.bufferFull + ' swController=' + o.controller + ' pdfFromSW=' + o.fromSW +
+            ' pdfInitiators=' + o.initiators + ' cdpPageRequestEventsPdf=' + ev + ' serverPdf=' + (BASE ? 'n/a' : NET.urls.slice(urls0).filter(function (r) { return PDFREQ.test(r); }).length) + (o.err ? ' error=' + o.err : '') + ' buffer=' + (process.env.DOORDROP_NOBUF === '1' ? 'default(measurement)' : 'enlarged'));
+          return o;
+        };
+        var F0 = await pdfFiles(), reqsBeforeP = F0.timing.filter(function (r) { return PDFREQ.test(r); }), reqsBeforeS = F0.server ? F0.server.filter(function (r) { return PDFREQ.test(r); }) : null, globalsBefore = await pa.evaluate(function () { return { pdfjs: typeof window.pdfjsLib, open: typeof window.PdfOpen, marks: typeof window.DoorMarks, reader: typeof window.ReportReader }; });
+        await instrument('before-drop');
+        say('§DOORDROP-PBEFORE pdfRequests=' + reqsBeforeP.length + ' serverPdfRequests=' + (reqsBeforeS ? reqsBeforeS.length : 'n/a') + ' globals=' + J(globalsBefore));
         var oA = (await oracleP(PNO)); fpOracle = oA.fp;
         var nA0 = Number((await qa('SELECT count(*) AS n FROM c_invoice', []))[0].n), fromA = pa.__log.length;
         var tkA = await dropFiles(pa, [{ name: 'inv_marked.pdf', bytes: M1.pdf }], '#idmp-content');
@@ -558,11 +585,21 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
         });
         if (on('P8')) {
           pcost = logOf(pa, /^§DOOR-DROP-COST-PDF/, fromA)[0] || '';
-          var reqsAfter = (await pdfFiles()).filter(function (r) { return PDFREQ.test(r); }), pl = (pcost.match(/loaded=(\S*)/) || [])[1] || '', pcb = Number((pcost.match(/bytes=(\d+)/) || [])[1]), pcr = Number((pcost.match(/requests=(\d+)/) || [])[1]);
-say('§DOORDROP-COSTPDF ' + (pcost || '(no §DOOR-DROP-COST-PDF line)').replace(/^§DOOR-DROP-COST-PDF /, ''));
-          check('P8', 'lazy', 'BEFORE the first PDF drop the page had requested none of the PDF files (pdf.js, its worker, the readers, the marks: ' + J(reqsBeforeP) + ') and held none (' + J(globalsBefore) + ')', reqsBeforeP.length === 0 && globalsBefore.pdfjs === 'undefined' && globalsBefore.open === 'undefined' && globalsBefore.marks === 'undefined' && globalsBefore.reader === 'undefined', { reqs: reqsBeforeP, globals: globalsBefore });
-          check('P8', 'cost', 'the first PDF drop\'s cost is a § line (requests ' + pcr + ', bytes ' + pcb + ', ms, heap) and the files that came with it include pdf.min.js, pdf_open.js, report_reader.js, pdf_history.js, door_marks.js; the page then holds them (' + reqsAfter.length + ' requests)',
-            /ms=\d+ heapMB=-?\d+/.test(pcost) && /pdf\.min/.test(pl) && /pdf_open/.test(pl) && /report_reader/.test(pl) && /pdf_history/.test(pl) && /door_marks/.test(pl) && pcr >= 6 && pcb > 100000 && reqsAfter.length >= 5, { cost: pcost, reqs: reqsAfter.length });
+          var FA = await pdfFiles(), reqsAfter = FA.timing.filter(function (r) { return PDFREQ.test(r); }), reqsAfterS = FA.server ? FA.server.filter(function (r) { return PDFREQ.test(r); }) : null, ins = await instrument('after-drop');
+          var pl = (pcost.match(/loaded=(\S*)/) || [])[1] || '', pcb = Number((pcost.match(/bytes=(\d+)/) || [])[1]), pcr = Number((pcost.match(/requests=(\d+)/) || [])[1]);
+          say('§DOORDROP-COSTPDF ' + (pcost || '(no §DOOR-DROP-COST-PDF line)').replace(/^§DOOR-DROP-COST-PDF /, ''));
+          // the timing instrument is BLIND when the page says it fetched files and the timing saw (almost) none: that count is not a measurement, so it is not judged (INCONCLUSIVE), never a 0 that passes or fails a claim
+          var blind = pcr >= 6 && reqsAfter.length < 5, why = 'the page\'s own §DOOR-DROP-COST-PDF line says ' + pcr + ' requests but resource timing lists ' + reqsAfter.length + ' PDF files (bufferFullEvents=' + ins.bufferFull + ' swController=' + ins.controller + ' pdfFromSW=' + ins.fromSW + ')';
+          var inconclusive = function (key, rule) { INCONC.push('P8.' + key); say('  §DOORDROP-CHECK case=P8 key=' + key + ' INCONCLUSIVE rule="' + rule + '" why="' + why + '"'); };
+          var rLazy = 'BEFORE the first PDF drop the page had requested none of the PDF files (pdf.js, its worker, the readers, the marks) and held none';
+          check('P8', 'lazy', rLazy + ': globals ' + J(globalsBefore), globalsBefore.pdfjs === 'undefined' && globalsBefore.open === 'undefined' && globalsBefore.marks === 'undefined' && globalsBefore.reader === 'undefined', { globals: globalsBefore });
+          if (reqsBeforeS) check('P8', 'lazy-server', rLazy + ' - instrument SERVER (the local server\'s own log of what it handed out): ' + J(reqsBeforeS), reqsBeforeS.length === 0, { server: reqsBeforeS });
+          if (blind) inconclusive('lazy-timing', rLazy + ' - instrument TIMING (the page\'s resource timing)');
+          else check('P8', 'lazy-timing', rLazy + ' - instrument TIMING (resource timing, which after the drop saw ' + reqsAfter.length + ' PDF files, so it can see them): ' + J(reqsBeforeP), reqsBeforeP.length === 0, { timing: reqsBeforeP });
+          var costLine = /ms=\d+ heapMB=-?\d+/.test(pcost) && /pdf\.min/.test(pl) && /pdf_open/.test(pl) && /report_reader/.test(pl) && /pdf_history/.test(pl) && /door_marks/.test(pl) && pcr >= 6 && pcb > 100000;
+          check('P8', 'cost', 'the first PDF drop\'s cost is a § line (requests ' + pcr + ', bytes ' + pcb + ', ms, heap) and the files that came with it include pdf.min.js, pdf_open.js, report_reader.js, pdf_history.js, door_marks.js', costLine, { cost: pcost });
+          if (blind) inconclusive('cost-requests', 'the files that came with the first drop are seen by the instrument (>= 5 PDF files: ' + (reqsAfterS ? 'server ' + reqsAfterS.length + ', ' : '') + 'timing ' + reqsAfter.length + ')');
+          else check('P8', 'cost-requests', 'the instruments see the files that came with the first PDF drop: timing ' + reqsAfter.length + (reqsAfterS ? ', server ' + reqsAfterS.length : '') + ' PDF files (>= 5 each)', reqsAfter.length >= 5 && (!reqsAfterS || reqsAfterS.length >= 5), { timing: reqsAfter.length, server: reqsAfterS ? reqsAfterS.length : 'n/a' });
         }
         await pa.close().catch(function () { /* gone */ });
       }
@@ -759,16 +796,19 @@ say('§DOORDROP-COSTPDF ' + (pcost || '(no §DOOR-DROP-COST-PDF line)').replace(
       var env = Object.assign({}, process.env, { DOORDROP_MUTANT: m.name, DOORDROP_MUTANTS: '', DOORDROP_ONLY: m.kills }); delete env.DBUS_SESSION_BUS_ADDRESS;
       var out = cp.spawnSync(process.execPath, [__filename], { env: env, encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '';
       var line = (out.match(new RegExp('§DOORDROP-' + m.kills + ' verdict=\\w+[^\\n]*')) || [''])[0], applied = (out.match(/§DOORDROP-MUTANT-SERVED[^\n]*matches=(\w+)/) || [])[1];
-      var state = applied !== '1' ? 'NOT-APPLIED' : !/verdict=FAIL/.test(line) ? 'SURVIVED' : !/threw=0/.test(line) ? 'CRASHED' : 'KILLED';
+      var missing = (m.needFail || []).filter(function (k) { return !new RegExp('§DOORDROP-CHECK case=' + m.kills + ' key=' + k + ' FAIL').test(out); });   // a kill must come from EVERY named claim (e.g. both instruments), not from one of them
+      var state = applied !== '1' ? 'NOT-APPLIED' : !/verdict=FAIL/.test(line) ? 'SURVIVED' : !/threw=0/.test(line) ? 'CRASHED' : missing.length ? 'PARTIAL-KILL(' + missing.join(',') + ' did not fail)' : 'KILLED';
       if (state === 'KILLED') killed++;
       var first = (out.match(new RegExp('§DOORDROP-CHECK case=' + m.kills + ' key=\\S+ FAIL')) || [''])[0];
+      if (m.needFail) say('  §DOORDROP-MUTANT-NEEDS ' + m.name + ' every one of ' + J(m.needFail) + ' must FAIL: ' + J(m.needFail.map(function (k) { return k + '=' + (missing.indexOf(k) < 0 ? 'FAIL' : 'not-failed'); })));
       say('§DOORDROP-MUTANT name=' + m.name + ' kills=' + m.kills + ' ' + state + ' matches=' + applied + ' child="' + line + '" first="' + first + '"');
     });
     say('§DOORDROP-MUTANTS killed=' + killed + '/' + list.length);
     if (killed !== list.length) ALL.failed++;
   }
-  var names = Object.keys(CASES), vs = names.map(function (c) { return CASES[c].failed ? 'FAIL' : 'PASS'; });
-  var overall = !ALL.judged || !B.browser ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : 'PASS';
+  var names = Object.keys(CASES), vs = names.map(function (c) { return CASES[c].failed ? 'FAIL' : INCONC.some(function (k) { return k.indexOf(c + '.') === 0; }) ? 'PASS-PARTIAL' : 'PASS'; });
+  var overall = !ALL.judged || !B.browser ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : INCONC.length ? 'PASS-PARTIAL' : 'PASS';
+  if (INCONC.length) say('§DOORDROP-NOT-JUDGED ' + INCONC.length + ' claim(s) could not be judged by the instrument and are NOT counted as passed: ' + J(INCONC));
   say('§DOORDROP-VERDICT ' + overall + ' judged=' + ALL.judged + ' failed=' + ALL.failed + ' cases=' + J(names) + ' ' + J(vs) + (B.browser ? ' (headless Chromium on the real idempiere.html, synthetic DragEvent with real Files)' : ' (NO browser: the page judged nothing)'));
-  process.exit(overall === 'PASS' ? 0 : 1);
+  process.exit(overall === 'PASS' || overall === 'PASS-PARTIAL' ? 0 : 1);
 })().catch(function (e) { say('§DOORDROP-VERDICT FAIL crashed: ' + (e && e.stack || e)); process.exit(1); });

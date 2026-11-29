@@ -12,6 +12,8 @@
 //   R8 COST       ms, cells, items, heap
 //   R9 LAYOUTS    the denominator beyond one file: a sales register (header set apart from its column, one-row total) and a cross-tab
 //                 are rebuilt; two LIMIT layouts (merged/centred/wrapped cells; columns that nearly touch) are MEASURED, with a floor -> one layout passes, the next silently breaks
+//   R10 CURRENCY MARK (SHEET_FRONT_DOOR §36 lever R-A): a figure printed with a currency mark (RM 1,234.56 / 1,234.56 MYR / $5 / (RM 5.00)) is a NUMBER, the mark is kept per cell,
+//                 its column's total ADDS_UP, the invoice pre-fill is proved through it; 1.234,56 is still refused by name; a wrong total still says so -> a real invoice's figures read as text, nothing judged
 // Oracle: pdf/corpus/trial_balance_th.cells.json = the sheet that printed the PDF (dumped from the engine that made it). Independent box reader: poppler.
 // Command: node pdf/tests/witness_sheet_reader.js     (SREAD_MUTANTS=1 adds the mutant sweep: each mutant must turn its named case FAIL; a crash is not a kill)
 'use strict';
@@ -22,6 +24,7 @@ var ENGINE = process.env.SREAD_ENGINE || path.join(PDFD, 'report_reader.js'), MU
 var log0 = console.log, warn0 = console.warn; console.log = function () {}; console.warn = function () {};
 var pdfjs = require(path.join(ROOT, 'modeller/lib/pdfjs/pdf.min.js')); pdfjs.GlobalWorkerOptions.workerSrc = path.join(ROOT, 'modeller/lib/pdfjs/pdf.worker.min.js');
 console.log = log0; console.warn = warn0;
+var TF = require(path.join(PDFD, 'tests/table_fixture.js')), DM = require(path.join(PDFD, 'door_marks.js')), SDR = require(path.join(ERP, 'sheet_door.js'));
 var PO = require(path.join(PDFD, 'pdf_open.js')), RR = require(ENGINE), XLSX = require(path.join(ERP, 'xlsx.mini.min.js')), H = require(path.join(ERP, 'sheet_history.js')), K = require(path.join(ERP, 'ws_kernel.js'));
 var CASES = {}, ALL = { judged: 0, failed: 0 };
 function J(x) { return JSON.stringify(x); }
@@ -167,6 +170,45 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
     check('R9', 'limit-honest', 'a layout the reader cannot rebuild is not reported as ADDS_UP', S.R.verdict !== 'ADDS_UP' && Ge.R.verdict !== 'ADDS_UP', { showcase: S.R.verdict, geometry: Ge.R.verdict });
   });
 
+
+  await guard('R10', async function () {
+    // R10 names the issue: a figure printed with a currency mark was TEXT, so a real invoice's column had no numbers, nothing was judged, and no total could add up.
+    var G = function (Rd, a) { return Rd.sheet[a] || {}; }, W = function (w, a) { return w[a] || {}; };   // a mutant that shifts the cells must make a check FAIL, not crash it
+    var forms = [['RM 1,234.56', '1234.56', 'RM'], ['RM1,234.56', '1234.56', 'RM'], ['1,234.56 MYR', '1234.56', 'MYR'], ['1,234.56MYR', '1234.56', 'MYR'], ['USD 99.00', '99.00', 'USD'], ['EUR 5.00', '5.00', 'EUR'], ['$5', '5', '$'], ['$ 5.50', '5.50', '$'],
+      ['€3.20', '3.20', '€'], ['£0.50', '0.50', '£'], ['¥1,000', '1000', '¥'], ['₹ 5.5', '5.5', '₹'], ['฿100.00', '100.00', '฿'], ['S$ 9.50', '9.50', 'S$'], ['US$9.50', '9.50', 'US$'],
+      ['-RM 12.34', '-12.34', 'RM'], ['RM -12.34', '-12.34', 'RM'], ['(RM 12.34)', '-12.34', 'RM'], ['RM (12.34)', '-12.34', 'RM'], ['(12.34) MYR', '-12.34', 'MYR'], ['(12.34 USD)', '-12.34', 'USD'], ['-$5', '-5', '$'], ['($5.00)', '-5.00', '$'], ['Rp 1,000.00', '1000.00', 'Rp'], ['ALL 12.00', '12.00', 'ALL']];
+    var badForm = forms.filter(function (f) { var n = RR.parseNum(f[0]); return !n || n.d !== f[1] || n.cur !== f[2] || typeof n.d !== 'string'; }).map(function (f) { return f[0] + ' -> ' + J(RR.parseNum(f[0])); });
+    check('R10', 'forms', 'every currency-marked form (' + forms.length + ': mark before / after, with / without a space, signed, bracketed, S$ US$ RM Rp ISO codes) is a number, its exact decimal STRING and its mark kept (' + (forms.length - badForm.length) + ' of ' + forms.length + ')', badForm.length === 0, badForm.slice(0, 4));
+    var refuse = ['1.234,56', 'EUR 1.234,56', '1.234,56 EUR', '€ 3,00', '1 234,56 EUR', 'RM RM 5', 'RM 5 MYR', 'ALL 12', '12 PCS', 'USDA 5', 'RM', '$', 'RM-', '5 RM 5'].filter(function (t) { return RR.parseNum(t) !== null; });
+    check('R10', 'refused-by-name', '1.234,56 (with or without a mark), two marks, a mark with no figure, a unit, and ALL 12 (an English word, no decimal) stay NOT numbers (' + (14 - refuse.length) + ' of 14 refused)', refuse.length === 0, refuse);
+    check('R10', 'no-mark-no-change', 'a plain figure is read as before: no mark, no cur: 1,234.56 / (5) / - / -3', ['1,234.56', '(5)', '-', '-3'].every(function (t) { var n = RR.parseNum(t); return n && n.cur === undefined && n.mk === undefined; }), null);
+    var pr = async function (o) { var d = await PO.open(pdfjs, TF.ledger(Object.assign({ exact: true }, o))); return RR.read(d.items); }, sumOf = function (Rd) { return Rd.checks.filter(function (c) { return c.kind === 'SUM' && c.ok; }); };
+    // a made invoice, in the three styles of a real one: qty bare, price and amount marked, subtotal marked
+    var ROWS = [['Bolt', '12', 'RM 2.50', 'RM 30.00'], ['Nut', '3', 'RM 1,000.25', 'RM 3,000.75'], ['Washer', '105', 'RM 0.10', 'RM 10.50']], TOT = ['', '', 'RM 3,041.25'], HDR = ['Qty', 'Price', 'Amount'];
+    var A = await pr({ rows: ROWS, totals: TOT, header: HDR }), plain = await pr({ rows: ROWS.map(function (r) { return r.map(function (t) { return t.replace(/^RM /, ''); }); }), totals: TOT.map(function (t) { return t.replace(/^RM /, ''); }), header: HDR });
+    var marked = Object.keys(A.sheet).filter(function (a) { return A.sheet[a].cur; });
+    check('R10', 'column-is-number', 'a column of RM-marked figures becomes a NUMBER column: all 7 marked cells are numbers (t=n) with the exact value, bare quantities are not touched', marked.length === 7 && marked.every(function (a) { return A.sheet[a].t === 'n'; }) && near(G(A, 'C4').v, 1000.25) && near(G(A, 'D4').v, 3000.75), { marked: marked });
+    check('R10', 'total-adds-up', 'the marked column\'s total adds up: verdict ADDS_UP, SUM(D3:D5) = D7 = 3,041.25 (the engine\'s own sum, not declared)', A.verdict === 'ADDS_UP' && sumOf(A).some(function (c) { return c.cell === 'D7' && c.range === 'D3:D5' && near(c.printed, 3041.25); }), { verdict: A.verdict, reason: A.reason });
+    check('R10', 'mark-kept', 'the mark is kept per cell (cur = RM) on every marked cell and on no other cell; the total, printed with its mark, carries it too', marked.every(function (a) { return A.sheet[a].cur === 'RM'; }) && Object.keys(A.sheet).every(function (a) { return A.sheet[a].cur === undefined || A.sheet[a].text.indexOf('RM') >= 0; }) && G(A, 'D7').cur === 'RM' && G(A, 'A3').cur === undefined, marked);
+    check('R10', 'same-as-unmarked', 'the mark changes nothing but the mark: the same figures printed bare give the same values and the same verdict and checks', plain.verdict === 'ADDS_UP' && J(sumOf(plain).map(function (c) { return [c.cell, c.range, c.printed, c.computed]; })) === J(sumOf(A).map(function (c) { return [c.cell, c.range, c.printed, c.computed]; })) && Object.keys(plain.sheet).every(function (a) { return A.sheet[a] && A.sheet[a].t === plain.sheet[a].t && A.sheet[a].v === plain.sheet[a].v; }), { plain: plain.verdict });
+    var bad = await pr({ rows: ROWS, totals: ['', 'RM 1,002.85', 'RM 3,041.26'], header: HDR });   // two totals, one off by a cent (a lone wrong total is not recognised as a total at all: INCONCLUSIVE, the reader's existing rule)
+    check('R10', 'wrong-total-says-no', 'the witness can say NO: the same invoice with one total off by one cent is DOES_NOT_ADD_UP and names D7 (a mark does not make a total pass)', bad.verdict === 'DOES_NOT_ADD_UP' && /D7/.test(bad.reason) && /3,041|3041/.test(bad.reason), { verdict: bad.verdict, reason: bad.reason });
+    var suf = await pr({ rows: [['Bolt', '12', '2.50 MYR', '30.00 MYR'], ['Nut', '3', '1,000.25 MYR', '3,000.75 MYR'], ['Washer', '105', '0.10 MYR', '10.50 MYR']], totals: ['', '', '3,041.25 MYR'], header: HDR }), dol = await pr({ rows: [['Bolt', '12', '$2.50', '$30.00'], ['Nut', '3', '$1,000.25', '$3,000.75'], ['Washer', '105', '$0.10', '$10.50']], totals: ['', '', '$3,041.25'], header: HDR });
+    check('R10', 'suffix-and-symbol', 'a mark AFTER the figure (1,234.56 MYR) and a symbol with no space ($1,000.25) read the same: ADDS_UP, marks kept', suf.verdict === 'ADDS_UP' && G(suf, 'D4').cur === 'MYR' && dol.verdict === 'ADDS_UP' && G(dol, 'D4').cur === '$', { suf: suf.verdict, dol: dol.verdict });
+    var neg = await pr({ rows: [['Sale', 'RM 100.00', 'RM 100.00'], ['Refund', '(RM 25.00)', '(RM 25.00)'], ['Credit', '-RM 5.00', '-RM 5.00']], totals: ['', 'RM 70.00'], header: ['Price', 'Amount'] });
+    check('R10', 'negative-marks-add', 'bracketed and minus-signed marked figures are negative and the column adds up (100.00 - 25.00 - 5.00 = 70.00)', neg.verdict === 'ADDS_UP' && near(G(neg, 'C4').v, -25) && near(G(neg, 'C5').v, -5), { verdict: neg.verdict, c4: G(neg, 'C4') });
+    var eu = await pr({ rows: [['Bolt', 'EUR 1.234,56', 'EUR 1.234,56'], ['Nut', 'EUR 2.000,00', 'EUR 2.000,00']], totals: ['', 'EUR 3.234,56'], header: ['Price', 'Amount'] });
+    check('R10', 'comma-style-refused', '1.234,56 printed with EUR stays TEXT and the page says it judged nothing: INCONCLUSIVE, never ADDS_UP', Object.keys(eu.sheet).every(function (a) { return eu.sheet[a].t === 's'; }) && eu.verdict === 'INCONCLUSIVE', { verdict: eu.verdict });
+    // the pre-fill of the ERP drop (SHEET_FRONT_DOOR §34): the page's own arithmetic proves qty x price = amount and a subtotal through the marks
+    var sg = DM.suggest(SDR, A), sgPlain = DM.suggest(SDR, plain);
+    check('R10', 'prefill-proved', 'DoorMarks.suggest proves the line table through the marks (one subtotal, qty x price = amount) exactly as for the bare figures: amount D, subtotal D7', !!sg && !!sgPlain && sg.amount === 'D' && sg.subtotal === 'D7' && J(sg) === J(sgPlain), { sg: sg, plain: sgPlain });
+    var vals = DM.cells ? DM.cells({ kind: 'invoice', lines: { from: 3, to: 5, cols: { product: 'A', qty: 'B', price: 'C', amount: 'D' } } }, A) : null;
+    check('R10', 'engine-gets-decimal-string', 'the engine receives the price as the exact decimal string 1000.25 (not the marked text, not a float)', !!vals && J(vals).indexOf('"1000.25"') >= 0 && J(vals).indexOf('RM') < 0 || (vals && J(vals).indexOf('1000.25') >= 0 && J(vals).indexOf('RM 1,000') < 0), vals && J(vals).slice(0, 300));
+    // the workbook keeps what the page printed: a number cell whose FORMAT carries the mark
+    var wb = RR.toWorkbook(XLSX, A), ws = wb.Sheets.Report;
+    check('R10', 'workbook-number-with-mark', 'in the .xlsx the marked figure is a NUMBER cell (t=n, v=1000.25) with the mark in its number format ("RM "#,##0.00); an unmarked number cell keeps #,##0.00', W(ws, 'C4').t === 'n' && W(ws, 'C4').v === 1000.25 && /RM/.test(W(ws, 'C4').z) && /#,##0\.00/.test(W(ws, 'C4').z) && W(ws, 'B3').t === 'n' && W(ws, 'B3').z === '#,##0.00', [W(ws, 'C4'), W(ws, 'B3')]);
+  });
+
   if (process.env.SREAD_MUTANTS === '1' && !MUTANT) {
     var src = fs.readFileSync(ENGINE, 'utf8'), killed = 0;
     var MUT = [
@@ -177,7 +219,9 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
       { name: 'M5-column-dropped-on-write', kills: 'R6', from: '/*MUT-XLSX*/', to: 'if (rc[0] === 4) return;' },
       { name: 'M8-stale-row-passed-over', kills: 'R3', from: '/*MUT-ROWBAD*/ block.length >= 5 ? Math.max(1, Math.floor(block.length * 0.05)) : 0', to: '0' },
       { name: 'M6-apart-header-not-joined', kills: 'R9', from: '/*MUT-WEAK*/ while (bands.length > maxCells)', to: 'while (false)' },
-      { name: 'M7-touching-columns-not-split', kills: 'R9', from: '/*MUT-SPLIT*/ if (', to: 'if (false && ' }
+      { name: 'M7-touching-columns-not-split', kills: 'R9', from: '/*MUT-SPLIT*/ if (', to: 'if (false && ' },
+      { name: 'M9-currency-rule-off', kills: 'R10', from: 'var mark = /*MUT-CURRENCY*/ stripMark(t)', to: 'var mark = null' },
+      { name: 'M10-mark-not-kept', kills: 'R10', from: '/*MUT-CURKEEP*/ if (n && n.cur)', to: 'if (false)' }
     ];
     MUT.forEach(function (m) {
       var n = src.split(m.from).length - 1;
@@ -190,7 +234,7 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
     });
     say('§SREAD-MUTANTS killed=' + killed + '/' + MUT.length); ALL.judged++; if (killed !== MUT.length) ALL.failed++;
   }
-  var inc = Object.keys(CASES).filter(function (c) { return !CASES[c].judged; }), none = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'].filter(function (c) { return !CASES[c]; });
+  var inc = Object.keys(CASES).filter(function (c) { return !CASES[c].judged; }), none = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10'].filter(function (c) { return !CASES[c]; });
   say('§SREAD-VERDICT ' + (ALL.failed ? 'FAIL' : none.length || inc.length ? 'INCONCLUSIVE' : 'PASS') + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (none.length ? ' notJudged=' + none.join(',') : '') + (MUTANT ? ' mutant=' + MUTANT : ''));
   process.exit(ALL.failed ? 1 : none.length ? 2 : 0);
 })().catch(function (e) { console.log('§SREAD-VERDICT FAIL crash ' + (e && e.stack || e)); process.exit(3); });
