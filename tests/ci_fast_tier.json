@@ -41,6 +41,7 @@
   {"file":"modeller/tests/witness_format.js","cwd":"","seconds":3.4},
   {"file":"modeller/tests/witness_standards_pack.js","cwd":"","seconds":0.5},
   {"file":"pdf/tests/witness_pdf_history.js","cwd":"pdf","seconds":3.2},
+  {"file":"pdf/tests/witness_pdf_organise_engine.js","cwd":"pdf","seconds":1.2},
   {"file":"pdf/tests/witness_pdf_write.js","cwd":"pdf","seconds":20.6},
   {"file":"pdf/tests/witness_pdfed_p0.js","cwd":"pdf","seconds":1.3},
   {"file":"pdf/tests/witness_sheet_reader.js","cwd":"pdf","seconds":0.95}
