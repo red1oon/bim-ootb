@@ -127,7 +127,7 @@
     function fontRef(src) { if (typeof src === 'string') return src; var n = fontReg.get(src); if (!n) { n = 'nf' + (++fontN); doc.registerFont(n, src); fontReg.set(src, n); } return n; }
     var fmtNum = opts.formatNumber || function (fmt, v) { return String(v); };
     var fonts = opts.fonts || { resolve: function () { return 'Helvetica'; } };
-    var stat = { cells: 0, overflowNumbers: 0, missing: 0, missingCells: 0, missingCp: [] };   // §NINJA_PDF counters
+    var stat = { cells: 0, lifted: 0, overflowNumbers: 0, missing: 0, missingCells: 0, missingCp: [] };   // §NINJA_PDF counters
     function noteMissing(fk, str, cellHit) {                    // code points the font used for this run does not hold (§20.6 C4); a standard (AFM) font cannot say, so it is not counted
       if (!fk || typeof fk.hasGlyphForCodePoint !== 'function') return cellHit;
       for (var i = 0; i < str.length; i++) {
@@ -200,7 +200,14 @@
         var tw = measure(ln), x = h === 'right' ? inner.x1 - tw : (h === 'center' || h === 'centerContinuous') ? b.x0 + ((b.x1 - b.x0) - tw) / 2 : inner.x0 + (al.indent ? al.indent * 9 * 0.75 : 0);
         var fc = fnt.color && argb(fnt.color); doc.fillColor(fc || '#000000');
         var ty = top + i * lh + (lh - (ascent + descent)) / 2, tx = x;
-        runsOf(ln).forEach(function (r) { useFont(r); hit = noteMissing(doc._font && doc._font.font, r.t, hit); if (r.am) amDraw(doc, r.t, tx, ty); else doc.text(r.t, tx, ty, { lineBreak: false }); tx += doc.widthOfString(r.t); });
+        runsOf(ln).forEach(function (r) {
+          useFont(r); hit = noteMissing(doc._font && doc._font.font, r.t, hit);
+          // ONE BASELINE per line (SHEET_FRONT_DOOR §38 B3): pdfkit puts a run's baseline at y + THAT font's ascender, and `ty` was worked out from the Latin font's. A Thai / Lao face has the taller
+          //   ascender (Noto Sans Thai 1061 vs Liberation Sans 905 per 1000 em), so its runs rode (1061-905)*size/1000 lower than the Latin baseline - 2.2 pt at 14 pt - and in a row with no slack the clip cut
+          //   the foot of the letters. Each run is lifted by the difference, so every run of the line sits on the Latin baseline the layout above assumed.
+          var dy = ascent - doc._font.ascender / 1000 * size; if (Math.abs(dy) > 0.001) stat.lifted++;
+          if (r.am) amDraw(doc, r.t, tx, ty + dy); else doc.text(r.t, tx, ty + dy, { lineBreak: false }); tx += doc.widthOfString(r.t);
+        });
       });
       doc.restore();
     });
@@ -208,7 +215,7 @@
     plan.forEach(function (pg, i) { if (i) doc.addPage({ size: [pageW, pageH(pg)], margin: 0 }); oy = rowY[pg[0]] - mg.t; drawPage(pg[0], pg[1]); });
     var maxH = Math.max.apply(null, plan.map(pageH)), mc = stat.missingCp.slice(0, 8).map(function (cp) { return 'U+' + ('0000' + cp.toString(16).toUpperCase()).slice(-4); }).join(',');
     var missingGlyphs = { count: stat.missing, distinct: stat.missingCp.length, cells: stat.missingCells, chars: stat.missingCp.slice(0, 12).map(function (cp) { return String.fromCodePoint(cp); }).join('') };
-    if (typeof console !== 'undefined') console.log('§NINJA_PDF cells=' + stat.cells + ' pages=' + plan.length + ' maxPageH=' + maxH.toFixed(2) + ' fontParses=' + doc._fontCount + ' overflowNumbers=' + stat.overflowNumbers +
+    if (typeof console !== 'undefined') console.log('§NINJA_PDF cells=' + stat.cells + ' pages=' + plan.length + ' maxPageH=' + maxH.toFixed(2) + ' fontParses=' + doc._fontCount + ' runsOnLatinBaseline=' + stat.lifted + ' overflowNumbers=' + stat.overflowNumbers +
       ' missingGlyphs=' + stat.missing + ' missingDistinct=' + stat.missingCp.length + ' missingCells=' + stat.missingCells + (mc ? ' missing=' + mc : ''));
     doc.end();
     return done.then(function (buf) { return { pdf: buf, page: [pageW, pageH(plan[0])], pages: plan.length, maxPageH: maxH, range: { rows: maxR + 1, cols: maxC + 1 }, overflowNumbers: stat.overflowNumbers, missingGlyphs: missingGlyphs, fontParses: doc._fontCount }; });

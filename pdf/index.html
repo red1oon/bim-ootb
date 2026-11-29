@@ -194,7 +194,10 @@
     host.querySelectorAll('.pg').forEach(function (d) { obs.observe(d); });
   }
   // the page in the middle of what is on SCREEN (§17.1 F1: the old sum of #pages.scrollTop read the middle of the DOCUMENT on a phone); binary search, log n reads
-  function track() { var L = S.pgs || [], hr = $('pages').getBoundingClientRect(), mid = (Math.max(hr.top, 0) + Math.min(hr.bottom, window.innerHeight)) / 2, lo = 0, hi = L.length - 1, best = 0;
+  //   SHEET_FRONT_DOOR §38 B2: "on screen" is the part of #pages that is SEEN: below the sticky toolbar (it covers the top 99 px of a phone) and above the end of the pages (the last pages of a short
+  //   file end above the foot of the screen: the middle of what is seen is not the middle of the screen). Measured on two real 3-page files: page 3 centred on the screen, #pages visible 0..571 of 844,
+  //   the old middle 285 fell in the gap above page 3 and page 2 was read; the seen part 99..571 has its middle at 335, inside page 3.
+  function track() { var L = S.pgs || [], hr = $('pages').getBoundingClientRect(), hd = document.querySelector('header'), hb = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0, mid = (Math.max(hr.top, hb /*MUT-TRACKHDR*/) + Math.min(hr.bottom, window.innerHeight)) / 2, lo = 0, hi = L.length - 1, best = 0;
     while (lo <= hi) { var m = (lo + hi) >> 1; if (L[m].getBoundingClientRect().top <= mid) { best = m; lo = m + 1; } else hi = m - 1; }
     if (L.length) S.current = best + 1; }
   var tq = 0; function trackSoon() { if (tq) return; tq = requestAnimationFrame(function () { tq = 0; track(); }); }
