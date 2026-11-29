@@ -448,6 +448,8 @@ async function sweep() {
   say('§XMLDROP-MUTANTS killed=' + killed + '/' + ran);
   return { killed: killed, ran: ran };
 }
+// run as a script: the whole witness; required (pdf/tests/witness_pdf_organise.js, SHEET_FRONT_DOOR 41.1): only the pieces that drop ONE file on a fresh ERP and compare the draft with the data
+if (require.main !== module) { module.exports = { serve: serve, dropOne: dropOne, compare: compare, ours: ours, corpus: corpus, dataOf: dataOf, readDraft: readDraft, NET: NET }; } else
 main().then(async function (v) {
   var sw = null;
   if (process.env.XD_MUTANTS === '1' && !MUTANT && !BASE && puppeteer) sw = await sweep();

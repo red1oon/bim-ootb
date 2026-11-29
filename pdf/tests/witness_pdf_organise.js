@@ -25,7 +25,7 @@
 var fs = require('fs'), path = require('path'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 if (!global.window) global.window = {};
 if (!global.crypto || !global.crypto.subtle) global.crypto = crypto.webcrypto;
-var ROOT = path.join(__dirname, '..', '..'), PDFD = path.join(ROOT, 'pdf'), MUTANT = process.env.PDFORG_MUTANT || '', CASES = (process.env.PDFORG_CASES || 'O0,O1,O2,O3,O4,O5,O6,O7,O8').split(',');
+var ROOT = path.join(__dirname, '..', '..'), PDFD = path.join(ROOT, 'pdf'), MUTANT = process.env.PDFORG_MUTANT || '', CASES = (process.env.PDFORG_CASES || 'O0,O1,O2,O3,O4,O5,O6,O7,O9,O8').split(',');
 var LIVE = process.env.PDFORG_URL ? String(process.env.PDFORG_URL).replace(/#.*$/, '').replace(/\?.*$/, '').replace(/\/index\.html$/, '').replace(/\/+$/, '').replace(/\/pdf$/, '') : '';
 var puppeteer; try { puppeteer = require('puppeteer'); } catch (e) { try { puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer')); } catch (e2) { puppeteer = null; } }
 var say = function (s) { process.stdout.write(s + '\n'); }, sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); }, J = JSON.stringify; var realLog = console.log; console.log = function () {}; console.warn = function () {};
@@ -49,6 +49,8 @@ var MUT = {
   touchdead: { rel: 'pdf/organise_ui.js', from: "if (e.pointerType === 'touch') d.timer = setTimeout(", to: "if (e.pointerType === 'touch' && false) d.timer = setTimeout(", cases: 'O2' },
   zipcrc: { rel: 'pdf/organise.js', from: 'return (c2 ^ 0xFFFFFFFF) >>> 0;', to: 'return ((c2 ^ 0xFFFFFFFF) >>> 0) ^ 1;', cases: 'O3' },
   emptysheet: { rel: 'pdf/pdf_history.js', from: 'if (!Object.keys(snap[k]).length /*MUT-EMPTYSHEET*/) delete snap[k];', to: 'if (false /*MUT-EMPTYSHEET*/) delete snap[k];', cases: 'O5' },
+  copies: { rel: 'pdf/organise_ui.js', from: "inPlace = kind === 'organise' && O.sameDocument(sub),", to: "inPlace = false,", cases: 'O9' },
+  noinvsay: { rel: 'pdf/organise_ui.js', from: "words.push('The attached invoice data still lists every line.');", to: "words.push('');", cases: 'O9' },
   eager: { rel: 'pdf/index.html', from: '<script src="pdf_open.js"></script>', to: '<script src="lib/pdf-lib/pdf-lib.min.js"></script><script src="pdf_open.js"></script>', cases: 'O0' }
 }, SERVED = {};
 if (MUTANT) SERVED[MUT[MUTANT].rel] = mutated(MUT[MUTANT].rel, MUT[MUTANT].from, MUT[MUTANT].to);
@@ -299,6 +301,52 @@ async function caseO7(br, base, F) {
   var last = await T.pg.evaluate(function () { var n = document.querySelector('.og[data-i="59"] canvas'); return !!n && n.width > 0; }); check('O7', 'last-drawn', 'the last page\'s thumbnail is drawn after scrolling to it', last, {}); await T.cleanup();
 }
 
+var delta = function (o) { var d = {}; Object.keys(o.countsAfter || {}).forEach(function (k) { d[k] = o.countsAfter[k] - (o.countsBefore || {})[k]; }); return d; };
+async function caseO9(br, base, F) {   // SHEET_FRONT_DOOR 41.1: what Organise does with an e-invoice's attached data
+  var IX = require(path.join(PDFD, 'invoice_xml.js')), files = publicCorpus(); if (!files || !files.length) { notJudged('O9', 'the public corpus is not on this machine'); return; }
+  var cands = []; for (var i = 0; i < files.length && cands.length < 40; i++) { var by = new Uint8Array(fs.readFileSync(files[i])), d = await PO.open(pdfjs, by, { textLater: true }); if (!d.ok) continue; var fd = IX.find(d.attachments); if (fd.found && !fd.error) cands.push({ file: files[i], bytes: by, d: d, fd: fd, n: d.pages }); }
+  if (!cands.length) { notJudged('O9', 'no public file with invoice data'); return; }
+  var firsts = cands.slice(0, 3), multi = cands.filter(function (c) { return c.n >= 2; })[0], rawHas = function (f, re) { return re.test(fs.readFileSync(f).toString('latin1')); };
+  var userAtt = function (r) { return Object.keys(r.attachments || {}).filter(function (k) { return !/^_door_/.test(k); }); }, same = function (a, b) { var ks = userAtt(a); return ks.length > 0 && ks.every(function (k) { return b.attachments[k] && sha(b.attachments[k]) === sha(a.attachments[k]); }); };
+  var made = [];
+  for (var c of firsts) {
+    var T = await openPage(br, base); await T.goto(); await T.pick(c.file); await T.org(); await T.click(0); await T.pg.click('#og-rr'); var dl = await T.download('#og-dl'), say1 = await T.stat();
+    var res = dl.file ? await PO.open(pdfjs, new Uint8Array(fs.readFileSync(dl.file)), { textLater: true }) : { ok: false };
+    check('O9', 'rotate-keeps-attachment', 'a public e-invoice rotated (same document): every attached file is in the result BYTE FOR BYTE (sha256)', res.ok && same(c.d, res), { atts: userAtt(c.d).length });
+    check('O9', 'rotate-same-invoice', 'invoice_xml.js reads the SAME invoice (every field) from the organised file as from the original', res.ok && J(IX.find(res.attachments)) === J(c.fd), {});
+    check('O9', 'rotate-structure', 'the catalog stays: /AF and the XMP /Metadata are in the result when the source had them; nothing is said as lost (no "not kept")', dl.file && (!rawHas(c.file, /\/AF\b/) || rawHas(dl.file, /\/AF\b/)) && (!rawHas(c.file, /\/Metadata/) || rawHas(dl.file, /\/Metadata/)) && !/not kept/.test(say1), { say: say1 });
+    check('O9', 'rotate-gs-poppler', 'poppler reads the page count and ghostscript is silent on the organised e-invoice', !!dl.file && npages(dl.file) === c.n && gsOk(dl.file).ok, {});
+    await T.cleanup();
+  }
+  if (multi) {
+    var D = await openPage(br, base); await D.goto(); await D.pick(multi.file); await D.org(); await D.click(multi.n - 1); await D.pg.click('#og-del'); var dd = await D.download('#og-dl'), sayD = await D.stat(), rd = dd.file ? await PO.open(pdfjs, new Uint8Array(fs.readFileSync(dd.file)), { textLater: true }) : { ok: false };
+    check('O9', 'delete-keeps-data-and-says', 'deleting the last page of an e-invoice keeps its data (byte for byte, same invoice) and SAYS "The attached invoice data still lists every line."', rd.ok && same(multi.d, rd) && J(IX.find(rd.attachments)) === J(multi.fd) && /The attached invoice data still lists every line\./.test(sayD) && rd.pages === multi.n - 1, { say: sayD }); await D.cleanup();
+    var X = await openPage(br, base); await X.goto(); await X.pick(multi.file); await X.org(); await X.click(0); var dx = await X.download('#og-extract'), sayX = await X.stat(), rx = dx.file ? await PO.open(pdfjs, new Uint8Array(fs.readFileSync(dx.file)), { textLater: true }) : { ok: false };
+    check('O9', 'extract-says-loss', 'extract makes a NEW document: the invoice data is not carried (no e-invoice attachment in the result) and the status SAYS "The invoice data attached to this file was not kept: it describes the whole document."', rx.ok && !IX.find(rx.attachments).found && /The invoice data attached to this file was not kept: it describes the whole document\./.test(sayX), { say: sayX }); await X.cleanup();
+    var Sx = await openPage(br, base); await Sx.goto(); await Sx.pick(multi.file); await Sx.org(); await Sx.pg.click('#og-splitb'); await Sx.pg.evaluate(function () { document.querySelector('input[name="ogs"][value="page"]').click(); }); var ds = await Sx.download('#og-split-go'), sayS = await Sx.stat();
+    check('O9', 'split-says-loss', 'split makes NEW documents: the loss is said in the same words', !!ds.file && /The invoice data attached to this file was not kept: it describes the whole document\./.test(sayS), { say: sayS }); await Sx.cleanup();
+    var Mg = await openPage(br, base); await Mg.goto(); await Mg.pick(multi.file); await Mg.org(); await (await Mg.pg.$('#og-file')).uploadFile(F.a); await sleep(1500); var dm = await Mg.download('#og-dl'), sayM = await Mg.stat(), rm = dm.file ? await PO.open(pdfjs, new Uint8Array(fs.readFileSync(dm.file)), { textLater: true }) : { ok: false };
+    check('O9', 'merge-says-loss', 'merge makes a NEW document: the invoice data is not carried and the loss is said in the same words', rm.ok && !IX.find(rm.attachments).found && /The invoice data attached to this file was not kept: it describes the whole document\./.test(sayM), { say: sayM }); await Mg.cleanup();
+  } else notJudged('O9', 'no multi-page public e-invoice');
+  // the organised file dropped on the LOCAL ERP drafts the SAME as the original (W-XML-DROP's own comparison)
+  if (LIVE) { notJudged('O9', 'the ERP drop half runs on this machine\'s server only'); return; }
+  var XD; try { XD = require(path.join(ROOT, 'erp/tests/witness_xml_drop.js')); } catch (e) { notJudged('O9', 'witness_xml_drop.js could not be required: ' + e.message); return; }
+  var xs = await XD.serve(), pairs = 0, refs = 0, xbr = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-gpu'] }), tried = 0;
+  try {
+    for (var cd of cands) {
+      if ((pairs >= 2 && refs >= 2) || tried >= 30) break; tried++; var inv = cd.fd.inv, party = inv.buyer, o1 = await XD.dropOne(xbr, xs.base, 'f.pdf', cd.bytes, { ours: XD.ours(party) }), drafted = o1.state === 'drafted' && o1.draft && o1.draft.count === 1;
+      if ((drafted && pairs >= 2) || (!drafted && refs >= 2)) continue;   // two of each kind: the draft AND the refusal in the spec's words must both be the original's
+      var T2 = await openPage(br, base); await T2.goto(); await T2.pick(cd.file); await T2.org(); await T2.click(0); await T2.pg.click('#og-rr'); var d2 = await T2.download('#og-dl'); await T2.cleanup(); if (!d2.file) continue; var ob = new Uint8Array(fs.readFileSync(d2.file));
+      var o2 = await XD.dropOne(xbr, xs.base, 'f.pdf', ob, { ours: XD.ours(party) });
+      if (drafted) {
+        var c1 = XD.compare(inv, 'supplier', o1.draft, o1.newPartner, o1.newProducts), c2 = o2.draft && o2.draft.count === 1 ? XD.compare(inv, 'supplier', o2.draft, o2.newPartner, o2.newProducts) : null, pick = function (d) { return J([d.partner, d.number, d.date, d.currency, d.totallines, d.grandtotal, d.docstatus, d.lines]); };
+        pairs++; check('O9', 'erp-drop-same-draft-' + pairs, 'the organised (rotated) e-invoice dropped on the LOCAL ERP is DRAFTED and the draft equals the original\'s draft (partner, number, date, currency, totals, every line) and agrees with the data on the same fields as the original', o2.state === 'drafted' && !!c2 && pick(o1.draft) === pick(o2.draft) && J(c1.diffs) === J(c2.diffs), { s1: o1.state, s2: o2.state, d1: c1.diffs, d2: c2 && c2.diffs });
+      } else { refs++; check('O9', 'erp-drop-same-refusal-' + refs, 'an e-invoice the ERP refuses as it is, organised (rotated), is refused the SAME way: same state, the same words, the same writes (row counts of the books before and after)', o2.state === o1.state && o2.text === o1.text && J(delta(o2)) === J(delta(o1)), { s1: o1.state, s2: o2.state, t1: String(o1.text).slice(0, 100), t2: String(o2.text).slice(0, 100) }); }
+    }
+    if (!pairs) notJudged('O9', 'no public e-invoice drafted on the demo books as dropped (draft equality not judged; tried ' + tried + ')');
+  } finally { await xbr.close(); xs.srv.close(); }
+}
+
 // ═══ O8: real files ═══
 function words(t) { return String(t || '').split(/\s+/).filter(Boolean).sort().join(' '); }
 function chars(t) { return String(t || '').replace(/\s+/g, '').split('').sort().join(''); }   // poppler breaks words on a turned page a little differently (measured: 2 of 91 public files, +1 and +4 words): the same CHARACTERS is the claim there
@@ -320,8 +368,10 @@ async function oneFile(f, others, st) {
   try {
     var list0 = ORG.identity(n), docs = await ORG.prepare(PL, files, list0.slice(0, Math.min(n, 1))); void docs;
     // rotate one page (page 1)
-    var rl = ORG.rotate(list0, [0], 90), dR = await ORG.prepare(PL, files, rl), oR = await ORG.assemble(PL, dR, rl), src1 = pinfo(f, 1), rot1 = pinfo(wr('rot.pdf', oR.bytes), 1), wantRot = ((src1.rot || 0) + 90) % 360, w2 = [[1, ptext(f, 1), 'chars']].concat(n >= 2 ? [[2, ptext(f, 2)]] : []);
+    var rl = ORG.rotate(list0, [0], 90), dR = await ORG.prepare(PL, files, rl), oR = await ORG.assembleInPlace(PL, files, rl, {}), src1 = pinfo(f, 1), rot1 = pinfo(wr('rot.pdf', oR.bytes), 1), wantRot = ((src1.rot || 0) + 90) % 360, w2 = [[1, ptext(f, 1), 'chars']].concat(n >= 2 ? [[2, ptext(f, 2)]] : []);
     /* the turned page 1 is refused by the writer (a turned page is not edited, pdf_write.js pageLock): the edit is tried on page 2 */ var okR = await judge('rotate', oR.bytes, n, w2, n >= 2, 2); if (rot1.rot !== wantRot) { st.rotate.rotWrong++; } else st.rotate.rotOk++; void okR;
+    var sa = await PO.open(pdfjs, bytes, { textLater: true }), ra = await PO.open(pdfjs, oR.bytes, { textLater: true }), an = Object.keys(sa.attachments || {}).filter(function (k) { return !/^_door_/.test(k); });
+    if (an.length) { st.att.files++; if (an.every(function (k) { return ra.attachments[k] && sha(ra.attachments[k]) === sha(sa.attachments[k]); })) st.att.sameDocKept++; if (an.some(function (k) { return ORG.isEInvoice(k, sa.attachments[k]); })) st.att.einvoice++; }
     var L = O8losses(dR, rl); st.loss.outline += L.outline; st.loss.links += L.links ? 1 : 0; st.loss.linksN += L.links; st.loss.fields += L.fields ? 1 : 0; st.loss.attach += L.attachments ? 1 : 0; if (L.outline || L.links || L.fields || L.attachments) st.loss.any++;
     // extract page 1
     var el = [list0[0]], dE = await ORG.prepare(PL, files, el), oE = await ORG.assemble(PL, dE, el); await judge('extract', oE.bytes, 1, [[1, ptext(f, 1)]], true);
@@ -332,18 +382,19 @@ async function oneFile(f, others, st) {
     st.split.files++; if (allOk) st.split.textOk++; if (gsAll) st.split.gsOk++; st.split.parts += idx.length;
     // merge with another file
     if (others) { var ob = new Uint8Array(fs.readFileSync(others)), n2 = npages(others); if (n2 >= 1) { var fs2 = [{ name: 'a.pdf', bytes: bytes }, { name: 'b.pdf', bytes: ob }], ml = list0.concat(ORG.identity(n2, 1)), dM = await ORG.prepare(PL, fs2, ml), oM = await ORG.assemble(PL, dM, ml), wantW = [[1, ptext(f, 1)], [n + 1, ptext(others, 1)], [n + n2, ptext(others, n2)]]; await judge('merge', oM.bytes, n + n2, wantW, true); } }
-  } catch (e) { st.errors++; var cls = String(e && e.message || e).replace(/[\d]+/g, 'N').replace(/\s+/g, ' ').slice(0, 60); st.errClasses[cls] = (st.errClasses[cls] || 0) + 1; if (process.env.PDFORG_VERBOSE) say('  §PDFORG-REAL-ERR ' + String(e && e.message || e).slice(0, 100)); }
+  } catch (e) { if (e && e.named === 'encrypted') { st.refusedEncrypted++; return; } st.errors++; var cls = String(e && e.message || e).replace(/[\d]+/g, 'N').replace(/\s+/g, ' ').slice(0, 60); st.errClasses[cls] = (st.errClasses[cls] || 0) + 1; if (process.env.PDFORG_VERBOSE) say('  §PDFORG-REAL-ERR ' + String(e && e.message || e).slice(0, 100)); }
 }
 function O8losses(docs, list) { return ORG.lossesOf(docs, list); }
 async function caseO8(files, label) {
-  var mk = function () { return { files: 0, textOk: 0, gsOk: 0, gsRegress: 0, canEdit: 0, editOk: 0, editRegress: 0 }; }, st = { files: 0, unreadable: 0, poppler0: 0, srcGsNoisy: 0, errClasses: {}, errors: 0, rotate: Object.assign(mk(), { rotOk: 0, rotWrong: 0 }), extract: mk(), split: Object.assign(mk(), { parts: 0 }), merge: mk(), loss: { outline: 0, links: 0, linksN: 0, fields: 0, attach: 0, any: 0 } };
+  var mk = function () { return { files: 0, textOk: 0, gsOk: 0, gsRegress: 0, canEdit: 0, editOk: 0, editRegress: 0 }; }, st = { files: 0, unreadable: 0, poppler0: 0, srcGsNoisy: 0, refusedEncrypted: 0, errClasses: {}, errors: 0, rotate: Object.assign(mk(), { rotOk: 0, rotWrong: 0 }), extract: mk(), split: Object.assign(mk(), { parts: 0 }), merge: mk(), att: { files: 0, sameDocKept: 0, einvoice: 0, copiesKept: 0 }, loss: { outline: 0, links: 0, linksN: 0, fields: 0, attach: 0, any: 0 } };
   for (var i = 0; i < files.length; i++) { if (fs.statSync(files[i]).size > 60 * 1048576) { st.unreadable++; continue; } await oneFile(files[i], files[(i + 1) % files.length], st); }
   var f = function (k) { var o = st[k]; return k + ' result-files=' + o.files + ' pagecount+words-ok=' + o.textOk + ' gs-silent=' + o.gsOk + ' gs-noisy-though-source-silent=' + o.gsRegress + ' take-an-edit=' + o.editOk + '/' + o.canEdit + ' edit-lost-though-source-took-it=' + o.editRegress; };
-  say('  §PDFORG-REAL set=' + label + ' sources=' + files.length + ' read=' + st.files + ' unreadable-or-too-big=' + st.unreadable + ' (poppler-reads-0-pages=' + st.poppler0 + ') source-already-noisy-in-gs=' + st.srcGsNoisy + ' errors=' + st.errors + (st.errors ? ' ' + J(st.errClasses) : ''));
+  say('  §PDFORG-REAL set=' + label + ' sources=' + files.length + ' read=' + st.files + ' unreadable-or-too-big=' + st.unreadable + ' (poppler-reads-0-pages=' + st.poppler0 + ') source-already-noisy-in-gs=' + st.srcGsNoisy + ' refused-in-words-as-password-protected=' + st.refusedEncrypted + ' errors=' + st.errors + (st.errors ? ' ' + J(st.errClasses) : ''));
   say('  §PDFORG-REAL set=' + label + ' ' + f('rotate') + ' rot-attr-right=' + st.rotate.rotOk + ' rot-attr-wrong=' + st.rotate.rotWrong);
   say('  §PDFORG-REAL set=' + label + ' ' + f('extract')); say('  §PDFORG-REAL set=' + label + ' ' + f('split') + ' parts-judged=' + st.split.parts); say('  §PDFORG-REAL set=' + label + ' ' + f('merge'));
-  say('  §PDFORG-REAL set=' + label + ' LOST files-with-bookmarks=' + st.loss.outline + ' files-with-links-to-pages=' + st.loss.links + ' (links=' + st.loss.linksN + ') files-with-form-fields=' + st.loss.fields + ' files-with-attached-files=' + st.loss.attach + ' files-losing-something=' + st.loss.any + ' of ' + st.files);
-  var bad = st.rotate.rotWrong + st.errors + (st.rotate.files - st.rotate.textOk) + (st.extract.files - st.extract.textOk) + (st.split.files - st.split.textOk) + (st.merge.files - st.merge.textOk) + st.rotate.gsRegress + st.extract.gsRegress + st.split.gsRegress + st.merge.gsRegress + st.rotate.editRegress + st.extract.editRegress + st.merge.editRegress;
+  say('  §PDFORG-REAL set=' + label + ' ATTACHMENTS files-with-attached-files=' + st.att.files + ' (e-invoice data: ' + st.att.einvoice + ') kept-byte-for-byte-by-the-same-document-path(rotate)=' + st.att.sameDocKept + ' lost-by-extract/split/merge(new documents, said)=' + st.att.files + ' (attached files NOT carried by the page-copy path: ' + (st.att.files - st.att.copiesKept) + ')');
+  say('  §PDFORG-REAL set=' + label + ' LOST(page-copy path: extract/split/merge) files-with-bookmarks=' + st.loss.outline + ' files-with-links-to-pages=' + st.loss.links + ' (links=' + st.loss.linksN + ') files-with-form-fields=' + st.loss.fields + ' files-with-attached-files=' + st.loss.attach + ' files-losing-something=' + st.loss.any + ' of ' + st.files);
+  var bad = st.rotate.rotWrong + st.errors + (st.att.files - st.att.sameDocKept) + (st.rotate.files - st.rotate.textOk) + (st.extract.files - st.extract.textOk) + (st.split.files - st.split.textOk) + (st.merge.files - st.merge.textOk) + st.rotate.gsRegress + st.extract.gsRegress + st.split.gsRegress + st.merge.gsRegress + st.rotate.editRegress + st.extract.editRegress + st.merge.editRegress;
   check('O8', label + '-pages-text-gs', 'over ' + st.files + ' real files (' + label + '): every rotate / extract / split-every-page / merge result is read by poppler with the right page count and the same words as the source pages, rotation is the page\'s /Rotate + 90, ghostscript is silent on every result whose SOURCE it is silent on, a result takes the edit its source took, and no file makes the engine throw (0 regressions)', st.files > 0 && bad === 0, { failures: bad, files: st.files });
   return st;
 }
@@ -359,7 +410,7 @@ function machineFiles() {
   var sv = await serve(), br = null, cases = MUTANT ? MUT[MUTANT].cases.split(',') : CASES;
   try {
     br = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-    var fns = { O0: caseO0, O1: caseO1, O2: caseO2, O3: caseO3, O4: caseO4, O5: caseO5, O6: caseO6, O7: caseO7 };
+    var fns = { O0: caseO0, O1: caseO1, O2: caseO2, O3: caseO3, O4: caseO4, O5: caseO5, O6: caseO6, O7: caseO7, O9: caseO9 };
     for (var i = 0; i < cases.length; i++) { var cs = cases[i]; if (cs === 'O8') continue; if (!fns[cs]) continue; try { await fns[cs](br, sv.base, F); } catch (e) { check(cs, 'crash', 'the case ran to its end', false, { err: String(e && e.stack || e).slice(0, 400) }); } }
     if (cases.indexOf('O8') >= 0 && !MUTANT) {
       var pub = publicCorpus(); if (pub && pub.length) await caseO8(pub, 'public'); else notJudged('O8', 'the public corpus is not on this machine (set PDFORG_CORPUS)');

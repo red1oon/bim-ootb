@@ -79,6 +79,7 @@
     if (L.outline) w.push(L.outline > 1 ? 'The bookmarks of ' + L.outline + ' files were not kept.' : 'The bookmarks of this file were not kept.');
     if (L.links) w.push(L.links + (L.links === 1 ? ' link' : ' links') + ' to other pages ' + (L.links === 1 ? 'was' : 'were') + ' not kept.');
     if (L.fields) w.push(L.fields + (L.fields === 1 ? ' form field' : ' form fields') + ' ' + (L.fields === 1 ? 'is' : 'are') + ' not fillable any more (' + (L.fields === 1 ? 'it shows' : 'they show') + ' as printed).');
+    if (L.einvoice) w.push(L.einvoice > 1 ? 'The invoice data attached to ' + L.einvoice + ' files was not kept: it describes the whole document.' : 'The invoice data attached to this file was not kept: it describes the whole document.');
     if (L.attachments) w.push(L.attachments + (L.attachments === 1 ? ' attached file was' : ' attached files were') + ' not kept.');
     if (L.histories) w.push((L.histories === 1 ? 'The history of the added file' : 'The histories of ' + L.histories + ' added files') + ' ' + (L.histories === 1 ? 'was' : 'were') + ' not carried (its fingerprint is in the entry).');
     return w.join(' ');
@@ -104,6 +105,60 @@
     var a = annot.lookup(PName(PL, 'A')); if (a && a.lookup) { var s = a.lookup(PName(PL, 'S')); if (s && String(s) === '/GoTo') return true; }
     return false;
   }
+  // an e-invoice's data file (Factur-X / ZUGFeRD / XRechnung CII, or UBL): an attached .xml whose root says so; by name only when the bytes are not at hand. SHEET_FRONT_DOOR 41.1
+  function isEInvoice(name, bytes) {
+    if (!/\.xml$/i.test(String(name))) return false;
+    if (!bytes) return /factur|zugferd|xrechnung|invoice/i.test(name);
+    var t = ''; try { t = new TextDecoder('utf-8').decode(bytes.subarray ? bytes.subarray(0, 1048576) : bytes); } catch (e) { return false; }
+    return /CrossIndustryInvoice|CrossIndustryDocument|<(\w+:)?(Invoice|CreditNote)[\s>]/.test(t);
+  }
+  // 41.1 (1): an Organise that keeps the SAME document - one source file, each of its pages at most once, any mix of turn / reorder / delete / blank - is written by changing the loaded SOURCE in place
+  function sameDocument(list) { var seen = {}; return list.every(function (it) { if (it.f !== 0) return false; if (it.blank) return true; if (seen[it.p]) return false; seen[it.p] = 1; return true; }); }
+  function dropEmbedded(PL, doc, name) {   // take one embedded file out of the catalog's /Names /EmbeddedFiles tree (the old marks of a file whose page 1 changed)
+    var n = 0;
+    try {
+      var names = doc.catalog.lookup(PName(PL, 'Names')); if (!(names && names.lookup)) return 0;
+      var walk = function (node, depth) {
+        if (!node || !node.lookup || depth > 6) return; var arr = node.lookup(PName(PL, 'Names'));
+        if (arr && arr.size) for (var i = 0; i + 1 < arr.size();) { if (nameText(PL, arr.lookup(i)) === name) { arr.remove(i); arr.remove(i); n++; } else i += 2; }
+        var kids = node.lookup(PName(PL, 'Kids')); if (kids && kids.size) for (var k = 0; k < kids.size(); k++) walk(kids.lookup(k), depth + 1);
+      };
+      walk(names.lookup(PName(PL, 'EmbeddedFiles')), 0);
+    } catch (e) { /* a damaged tree: nothing taken out */ }
+    return n;
+  }
+  // pdf-lib 1.17.1 reads a stream whose /Length is an INDIRECT number by looking for 'endstream' and cutting the end-of-line before it - and cuts one byte too many when the stream's last data byte is 0x0D
+  //   and the end-of-line is a lone 0x0A (measured: ghostscript then says "ignoring zlib error: incorrect data check" on the result, silent on the source). We put the byte back: the declared length says by how many
+  //   bytes the stream is short, the missing byte is read from the SOURCE bytes just after the stream's own last 16 bytes. Returns how many streams were repaired.
+  function repairStreams(PL, doc, src) {
+    var fixed = 0;
+    doc.context.enumerateIndirectObjects().forEach(function (pair) {
+      var o = pair[1]; if (!(o && o.contents && o.dict)) return; var L = o.dict.get(PName(PL, 'Length')); if (!(L && L.objectNumber != null)) return;   // only a length that is a reference
+      var want = doc.context.lookup(L); want = want && want.asNumber ? want.asNumber() : null; if (want == null || want !== o.contents.length + 1 || o.contents.length < 16) return;
+      var tail = o.contents.subarray(o.contents.length - 16), at = -1;
+      for (var i = 0; i + 17 <= src.length && at < 0; i++) { if (src[i] !== tail[0]) continue; var k = 1; while (k < 16 && src[i + k] === tail[k]) k++; if (k === 16) { var nx = String.fromCharCode.apply(null, src.subarray(i + 17, i + 17 + 12)); if (/^\r?\n?endstream/.test(nx)) at = i + 16; } }
+      if (at < 0) return; var b = new Uint8Array(o.contents.length + 1); b.set(o.contents); b[o.contents.length] = src[at]; o.contents = b; fixed++;
+    });
+    return fixed;
+  }
+  async function assembleInPlace(PL, files, list, opts) {
+    opts = opts || {}; var doc;
+    try { doc = await PL.PDFDocument.load(files[0].bytes, { updateMetadata: false, throwOnInvalidObject: false }); }
+    catch (e) { var enc = e && (e.name === 'EncryptedPDFError' || /encrypt/i.test(e.message || '')); var err = new Error(enc ? files[0].name + ' ' + PW_WORDS : files[0].name + ' could not be read for organising (' + ((e && e.message) || e) + ')'); err.named = enc ? 'encrypted' : 'damaged'; throw err; }
+    var rs = repairStreams(PL, doc, files[0].bytes); if (rs) log('§PDFORG-REPAIR streams=' + rs);
+    var src = doc.getPages().slice(), byP = {}; src.forEach(function (p, i) { byP[i + 1] = p; });
+    for (var i = src.length - 1; i >= 0; i--) doc.removePage(i);   // every page out, then back in the arranged order: the document (catalog, attachments, XMP) is the same object
+    for (var k = 0; k < list.length; k++) {
+      var it = list[k], sp = byP[it.p], base = mod360(sp.getRotation().angle), pg;
+      if (it.blank) { var mb = sp.getMediaBox(); pg = doc.insertPage(k, [mb.width, mb.height]); pg.setRotation(PL.degrees(mod360(base + it.rot))); }
+      else { doc.insertPage(k, sp); sp.setRotation(PL.degrees(mod360(base + it.rot))); }
+    }
+    (opts.dropEmbedded || []).forEach(function (nm) { dropEmbedded(PL, doc, nm); });
+    var bytes = await doc.save({ useObjectStreams: false });
+    log('§PDFORG-BUILD inplace=true pages=' + list.length + ' bytes=' + bytes.length + ' blanks=' + list.filter(function (x) { return x.blank; }).length + ' rotated=' + list.filter(function (x) { return x.rot; }).length);
+    return { bytes: bytes };
+  }
+
   // load every file the list uses, say what cannot be carried, and cut what would drag the rest of the file in (page back-references): done ONCE per file on the loaded
   //   copy in memory; the user's bytes are never touched.  -> docs[f] = { doc, losses:{ outline, links, fields, attachments }, size }
   async function prepare(PL, files, list) {
@@ -113,8 +168,9 @@
       if (!used[fi]) continue; var doc;
       try { doc = await PL.PDFDocument.load(files[fi].bytes, { updateMetadata: false, throwOnInvalidObject: false }); }
       catch (e) { var enc = e && (e.name === 'EncryptedPDFError' || /encrypt/i.test(e.message || '')); var err = new Error(enc ? files[fi].name + ' ' + PW_WORDS : files[fi].name + ' could not be read for organising (' + ((e && e.message) || e) + ')'); err.named = enc ? 'encrypted' : 'damaged'; throw err; }
+      var rs = repairStreams(PL, doc, files[fi].bytes); if (rs) log('§PDFORG-REPAIR streams=' + rs);
       var L = { outline: !!doc.catalog.lookup(PName(PL, 'Outlines')), attachments: 0 }, pages = doc.getPages();
-      embeddedNames(PL, doc).forEach(function (n) { if (n !== '_door_history.jsonl' && n !== '_door_tags.json') L.attachments++; });
+      L.einvoice = false; embeddedNames(PL, doc).forEach(function (n) { if (n === '_door_history.jsonl' || n === '_door_tags.json') return; if (isEInvoice(n, files[fi].attachments && files[fi].attachments[n])) L.einvoice = true; else L.attachments++; });
       var per = {};
       Object.keys(used[fi]).forEach(function (pk) {
         var page = pages[Number(pk) - 1]; if (!page) return; var node = page.node, pl = per[pk] = { links: 0, fields: 0 };
@@ -135,10 +191,10 @@
     return docs;
   }
   function lossesOf(docs, list) {   // the total, counted over the pages the list takes (a page left out loses nothing); the outline and the attachments are the file's, counted once per file used
-    var t = { outline: 0, links: 0, fields: 0, attachments: 0, histories: 0 }, seen = {};
+    var t = { outline: 0, links: 0, fields: 0, attachments: 0, histories: 0, einvoice: 0 }, seen = {};
     list.forEach(function (it) {
       if (it.blank) return; var d = docs[it.f]; if (!d) return; var pl = d.per[it.p]; if (pl) { t.links += pl.links; t.fields += pl.fields; }
-      if (!seen[it.f]) { seen[it.f] = 1; if (d.losses.outline) t.outline++; t.attachments += d.losses.attachments; }
+      if (!seen[it.f]) { seen[it.f] = 1; if (d.losses.outline) t.outline++; t.attachments += d.losses.attachments; if (d.losses.einvoice) t.einvoice++; }
     });
     return t;
   }
@@ -183,5 +239,5 @@
     var cdSize = cen.reduce(function (s, x) { return s + x.length; }, 0), end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cdSize, true); end.setUint32(16, off, true);
     var parts = loc.concat(cen, [new Uint8Array(end.buffer)]); parts.forEach(function (p) { total += p.length; }); var out = new Uint8Array(total), o = 0; parts.forEach(function (p) { out.set(p, o); o += p.length; }); return out;
   }
-  return { PW_WORDS: PW_WORDS, identity: identity, rotate: rotate, remove: remove, insertBlank: insertBlank, moveStep: moveStep, moveTo: moveTo, pick: pick, rangeLabel: rangeLabel, baseName: baseName, parseRanges: parseRanges, splitParts: splitParts, lossWords: lossWords, prepare: prepare, lossesOf: lossesOf, assemble: assemble, zip: zip, crc32: crc32, mod360: mod360 };
+  return { PW_WORDS: PW_WORDS, identity: identity, rotate: rotate, remove: remove, insertBlank: insertBlank, moveStep: moveStep, moveTo: moveTo, pick: pick, rangeLabel: rangeLabel, baseName: baseName, parseRanges: parseRanges, splitParts: splitParts, lossWords: lossWords, prepare: prepare, repairStreams: repairStreams, lossesOf: lossesOf, sameDocument: sameDocument, assembleInPlace: assembleInPlace, isEInvoice: isEInvoice, dropEmbedded: dropEmbedded, assemble: assemble, zip: zip, crc32: crc32, mod360: mod360 };
 });

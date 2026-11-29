@@ -201,7 +201,7 @@
       for (var q = 0; q < files.length; q++) {
         var bytes = new Uint8Array(await files[q].arrayBuffer()), r = await PdfOpen.open(window.pdfjsLib, bytes, { keep: true, textLater: true });
         if (!r.ok) { bad.push(r.named === 'needs-password' || r.named === 'wrong-password' ? files[q].name + ' ' + O.PW_WORDS.replace('organising it', 'adding its pages') : files[q].name + ': ' + (r.named === 'not-a-pdf' ? 'this file is not a PDF.' : r.message)); continue; }
-        var h = await sha(bytes), f = { name: files[q].name, bytes: bytes, doc: r.doc, sizes: r.sizes, hash: h, pages: r.pages, attach: r.history ? r.history.length : 0 }; st.files.push(f); added.push(f);
+        var h = await sha(bytes), f = { name: files[q].name, bytes: bytes, doc: r.doc, sizes: r.sizes, hash: h, pages: r.pages, attachments: r.attachments || {}, attach: r.history ? r.history.length : 0 }; st.files.push(f); added.push(f);
         log('§PDFORG-ADD file=' + st.files.length + ' pages=' + f.pages + ' sha=' + h.slice(0, 12) + ' ms=' + Math.round(performance.now() - t0));
       }
       if (added.length) {
@@ -223,14 +223,20 @@
     var out = Object.keys(by).map(function (f) { return (Number(f) === 0 ? 'pages ' : 'pages of ' + st.files[f].name + ' ') + O.rangeLabel(by[f]); }); if (blanks) out.push(blanks + ' blank'); return out.join(', ');
   }
   async function make(sub, kind, ops) {   // -> { bytes, words, seq, losses }  (bytes with the history inside)
-    var docs = await prepared(st.list), res = await O.assemble(PL, docs, sub, {}), bytes = res.bytes, losses = O.lossesOf(docs, sub), words = [];
+    var keepMarks0 = !!(S.marks && S.marks.tpl && window.DoorMarks && sub[0] && sub[0].f === 0 && sub[0].p === 1 && !sub[0].blank && sub[0].rot === 0), inPlace = kind === 'organise' && O.sameDocument(sub), words = [], docs, bytes, losses;
+    if (inPlace) {   // SHEET_FRONT_DOOR 41.1 (1): the same document, changed in place: its attachments, /AF and XMP stay; the old marks go when page 1 is no longer the same first page
+      var rr = await O.assembleInPlace(PL, st.files, sub, { dropEmbedded: S.marks && !keepMarks0 && window.DoorMarks ? [DoorMarks.NAME] : [] }); bytes = rr.bytes; losses = { outline: 0, links: 0, fields: 0, attachments: 0, einvoice: 0, histories: 0 };
+      var inv0 = Object.keys(st.files[0].attachments || {}).some(function (n) { return O.isEInvoice(n, st.files[0].attachments[n]); });
+      if (inv0 && sub.filter(function (x) { return !x.blank; }).length < st.files[0].pages) words.push('The attached invoice data still lists every line.');
+      log('§PDFORG-INPLACE kept=attachments,AF,XMP einvoice=' + inv0 + ' pages=' + sub.length);
+    } else { docs = await prepared(st.list); bytes = (await O.assemble(PL, docs, sub, {})).bytes; losses = O.lossesOf(docs, sub); }
     losses.histories = 0; var multi = {}; sub.forEach(function (it) { multi[it.f] = 1; }); Object.keys(multi).forEach(function (f) { if (Number(f) > 0 && st.files[f].attach) losses.histories++; });
     var lw = O.lossWords(losses); if (lw) words.push(lw);
     var needSheets = S.snap && Object.keys(S.snap).some(function (k) { return k.indexOf('_door_') !== 0; }), items = null;
     if (needSheets) { var r = await PdfOpen.open(window.pdfjsLib, bytes, {}); items = r.ok ? r.items : null; }
     var next = {}; Object.keys(S.snap || {}).forEach(function (k) { if (k.indexOf('_door_') === 0) next[k] = S.snap[k]; });
     if (items) sub.forEach(function (it, pos) { if (it.f !== 0 || it.blank) return; var old = PdfHistory.sheetOf(it.p); if (!(S.snap && S.snap[old])) return; var cells = ReportReader.toSnapshot(ReportReader.read(items, { page: pos + 1 })).Report; if (cells && Object.keys(cells).length) next[PdfHistory.sheetOf(pos + 1)] = cells; });
-    var keepMarks = !!(S.marks && S.marks.tpl && window.DoorMarks && sub[0] && sub[0].f === 0 && sub[0].p === 1 && !sub[0].blank && sub[0].rot === 0);
+    var keepMarks = keepMarks0;
     if (S.marks && S.marks.tpl && !keepMarks) { words.push('The marks for the ERP were not kept (page 1 of the file is no longer its first page).'); if (window.DoorMarks) delete next[DoorMarks.SHEET]; }
     var seq = S.history.length + 1; next['_door_organise'] = { A1: { v: '#' + seq + ' ' + kind + ': ' + (ops.length ? ops.join('; ') : kind === 'organise' ? 'saved with no page change' : '') + (kind !== 'organise' ? 'source ' + srcWords(sub) : '') + ' -> ' + sub.length + (sub.length === 1 ? ' page' : ' pages'), f: null } };
     if (!S.history.length && S.brk) next[PdfHistory.BREAK] = { A1: { v: S.brk, f: null } };
@@ -287,7 +293,7 @@
 
   // ── open / leave ──
   function open() {
-    build(); st.base = S.name; st.files = [{ name: S.name, bytes: S.bytes, doc: S.doc, sizes: S.info.sizes, hash: '', pages: S.info.pages, attach: 0 }]; st.list = O.identity(S.info.pages, 0); st.sel = []; st.anchor = null; st.focus = 0; st.ops = []; st.undo = []; st.redo = []; st.last = null; st.prep = null;
+    build(); st.base = S.name; st.files = [{ name: S.name, bytes: S.bytes, doc: S.doc, sizes: S.info.sizes, hash: '', pages: S.info.pages, attach: 0, attachments: S.info.attachments || {} }]; st.list = O.identity(S.info.pages, 0); st.sel = []; st.anchor = null; st.focus = 0; st.ops = []; st.undo = []; st.redo = []; st.last = null; st.prep = null;
     Object.keys(st.nodes).forEach(function (k) { st.nodes[k].remove(); }); st.nodes = {}; $('og-split').classList.remove('on'); $('og-say').textContent = ''; $('og-say').classList.remove('bad'); st.on = true; document.body.classList.add('org'); $('main').classList.add('org'); $('org').style.display = 'flex';
     document.documentElement.style.setProperty('--hdr', Math.round(document.querySelector('header').getBoundingClientRect().height) + 'px');
     st.thW = 130; newObs(); render(); window.scrollTo(0, 0); say(S.info.pages + (S.info.pages === 1 ? ' page' : ' pages') + '. Click to select, drag to move, Alt+Left / Alt+Right moves the focused page.'); cost('open');

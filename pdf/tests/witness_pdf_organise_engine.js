@@ -11,12 +11,13 @@
 // INCONCLUSIVE (never PASS) when poppler is missing: E4/E5 then judge nothing. Command: node pdf/tests/witness_pdf_organise_engine.js
 'use strict';
 var fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
-var PDFD = path.join(__dirname, '..'), PL = require(path.join(PDFD, 'lib/pdf-lib/pdf-lib.min.js')), O = require(path.join(PDFD, 'organise.js'));
+var PDFD = path.join(__dirname, '..'), PL = require(path.join(PDFD, 'lib/pdf-lib/pdf-lib.min.js')), O = require(process.env.PDFORGE_ORG || path.join(PDFD, 'organise.js'));
 var say = function (s) { process.stdout.write(s + '\n'); }, TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pdforge_')), RES = {}, ALL = { judged: 0, failed: 0 }, J = JSON.stringify, NOTE = [];
 var log = console.log; console.log = function () {};
 function check(cs, key, rule, ok, info) { var c = RES[cs] = RES[cs] || { judged: 0, failed: 0 }; c.judged++; ALL.judged++; if (!ok) { c.failed++; ALL.failed++; } say('  §PDFORGE-CHECK case=' + cs + ' key=' + key + ' ' + (ok ? 'OK' : 'FAIL') + ' rule="' + rule + '"' + (ok ? '' : ' info=' + J(info).slice(0, 500))); }
 var run = function (c, a) { return cp.spawnSync(c, a, { encoding: 'utf8', maxBuffer: 64 * 1048576 }); }, have = function (c, a) { return !run(c, a || ['-v']).error; }, POP = have('pdftotext') && have('pdfinfo'), GS = have('gs', ['--version']), UNZIP = have('unzip', ['-v']);
 var ord = function (l) { return l.map(function (x) { return (x.blank ? 'b' : '') + x.p + (x.rot ? '@' + x.rot : ''); }).join(','); };
+function toks2(f) { var n = Number((/Pages:\s+(\d+)/.exec(run('pdfinfo', [f]).stdout) || [])[1]), o = []; for (var i = 1; i <= n; i++) o.push(tok(f, i)); return o.join(','); }
 function tok(f, n) { var r = run('pdftotext', ['-f', String(n), '-l', String(n), '-raw', f, '-']); return (r.stdout.match(/TOK\d\d/g) || []).join(''); }
 async function makeSrc(file, n, o) {   // pages with one token each (TOK01..); o.outline / o.link = what pdf-lib cannot carry
   o = o || {}; var d = await PL.PDFDocument.create(), font = await d.embedFont(PL.StandardFonts.Helvetica), pages = [];
@@ -69,6 +70,48 @@ async function makeSrc(file, n, o) {   // pages with one token each (TOK01..); o
     check('E5', 'words', 'the words: "The bookmarks of this file were not kept. 1 link to other pages was not kept."', O.lossWords(L) === 'The bookmarks of this file were not kept. 1 link to other pages was not kept.', { w: O.lossWords(L) });
     check('E5', 'really-gone', 'what is said is what happened: no /Outlines and no /Link annotation in the result, 4 pages, not larger than the source (the link did not drag the file in), poppler + ghostscript clean', !/\/Outlines/.test(rawx) && !/\/Subtype\s*\/Link/.test(rawx) && toks(full.f) === 'TOK01,TOK02,TOK03,TOK04' && full.bytes.length <= bl2.length * 1.25, { out: full.bytes.length, src: bl2.length });
   }
+  // E6: pdf-lib cuts one data byte too many from a stream whose /Length is an INDIRECT number when the data ends in 0x0D and the end-of-line is a lone LF (ghostscript then says "ignoring zlib error: incorrect data check")
+  var zlib = require('zlib'), body = null, comp = null;
+  for (var pad = 0; pad < 4000 && !comp; pad++) { var txt = 'BT /F1 24 Tf 50 700 Td (TOK01) Tj ET' + ' '.repeat(pad % 40) + '\n'.repeat(Math.floor(pad / 40) % 100) + 'a'.repeat(pad % 2), z = zlib.deflateSync(Buffer.from(txt)); if (z[z.length - 1] === 0x0D) { comp = z; body = txt; } }
+  if (comp) {
+    var parts = [], off = [], add = function (s) { parts.push(Buffer.isBuffer(s) ? s : Buffer.from(s, 'latin1')); }, pos = function () { return parts.reduce(function (n, p) { return n + p.length; }, 0); };
+    add('%PDF-1.4\n'); var obj = function (n, s) { off[n] = pos(); add(n + ' 0 obj\n' + s + '\nendobj\n'); };
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>'); obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>'); obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 6 0 R >> >> >>');
+    off[4] = pos(); add('4 0 obj\n<< /Length 5 0 R /Filter /FlateDecode >>\nstream\n'); add(comp); add('\nendstream\nendobj\n'); obj(5, String(comp.length)); obj(6, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+    var xr = pos(); add('xref\n0 7\n0000000000 65535 f \n'); for (var q = 1; q <= 6; q++) add(('0000000000' + off[q]).slice(-10) + ' 00000 n \n'); add('trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n' + xr + '\n%%EOF\n');
+    var crb = new Uint8Array(Buffer.concat(parts)), crf = path.join(TMP, 'cr.pdf'); fs.writeFileSync(crf, crb);
+    var flateBad = function (bytes) { return PL.PDFDocument.load(bytes, { updateMetadata: false }).then(function (d) { var bad = 0, tot = 0; d.context.enumerateIndirectObjects().forEach(function (p) { var o = p[1]; if (o.contents && o.dict && /FlateDecode/.test(String(o.dict.get(PL.PDFName.of('Filter'))))) { tot++; try { zlib.inflateSync(Buffer.from(o.contents)); } catch (e) { bad++; } } }); return { tot: tot, bad: bad }; }); };
+    var red = await flateBad(crb); check('E6', 'red-control', 'the fixture really triggers pdf-lib\'s defect: loaded by pdf-lib 1.17.1 itself, its content stream no longer inflates (data ends 0x0D, /Length indirect, LF end-of-line)', red.tot === 1 && red.bad === 1, red);
+    var oneC = [{ name: 'cr.pdf', bytes: crb }], lc = [O.identity(1)[0]], dc = await O.prepare(PL, oneC, lc), rc = await O.assemble(PL, dc, lc), ip = await O.assembleInPlace(PL, oneC, O.rotate(lc, [0], 90), {}), fc = await flateBad(rc.bytes), fi = await flateBad(ip.bytes);
+    check('E6', 'copy-path-repaired', 'our page-copy path puts the byte back: every flate stream of the result inflates', fc.tot === 1 && fc.bad === 0, fc); check('E6', 'in-place-repaired', 'and so does the same-document path', fi.tot === 1 && fi.bad === 0, fi);
+    if (POP) { var rcf = path.join(TMP, 'cr_out.pdf'); fs.writeFileSync(rcf, rc.bytes); check('E6', 'poppler-gs', 'poppler reads TOK01 from the result and ghostscript is silent', tok(rcf, 1) === 'TOK01' && (!GS || (function () { var g = run('gs', ['-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=nullpage', rcf]); return (g.stdout + g.stderr).trim() === ''; })()), { tok: tok(rcf, 1) }); }
+  } else NOTE.push('E6 no fixture');
+  // E7: the same document, in place: pages reordered / turned / deleted / blank, the catalog (an embedded file, the XMP) stays, the old page objects do not come back
+  var f5b = path.join(TMP, 's5b.pdf'), b5b = await makeSrc(f5b, 5), d0 = await PL.PDFDocument.load(b5b), pay = new TextEncoder().encode('<?xml version="1.0"?><x>invoice data</x>'); await d0.attach(pay, 'factur-x.xml', { mimeType: 'text/xml' }); var withAtt = new Uint8Array(await d0.save({ useObjectStreams: false }));
+  var lst = O.insertBlank(O.moveTo(O.rotate(O.remove(O.identity(5), [3]), [0], 90), [3], 0).list, 0), ipr = await O.assembleInPlace(PL, [{ name: 'a.pdf', bytes: withAtt }], lst, {}), ipf = path.join(TMP, 'ip.pdf'); fs.writeFileSync(ipf, ipr.bytes);
+  var back = await PL.PDFDocument.load(ipr.bytes), hasAtt = false; if (POP && have('pdfdetach')) { var od = path.join(TMP, 'att.xml'); run('pdfdetach', ['-save', '1', '-o', od, ipf]); hasAtt = fs.existsSync(od) && Buffer.compare(fs.readFileSync(od), Buffer.from(pay)) === 0; } else NOTE.push('E7 pdfdetach missing');
+  check('E7', 'same-document', 'removePage / insertPage / setRotation on the loaded source: the order (page 5 first after a blank, page 1 turned, page 4 gone) reads as the list ' + ord(lst), O.sameDocument(lst) && back.getPageCount() === lst.length, { n: back.getPageCount() });
+  if (POP) check('E7', 'poppler-order', 'poppler reads the in-place result in the arranged order: TOK05,(blank),TOK01 turned 90,TOK02,TOK03', toks2(ipf) === 'TOK05,,TOK01,TOK02,TOK03' && /Page\s+3 rot:\s+90/.test(run('pdfinfo', ['-f', '3', '-l', '3', ipf]).stdout), { got: toks2(ipf) });
+  check('E7', 'attachment-stays', 'the attached file is still in the result, byte for byte (the catalog is the source\'s)', hasAtt, {});
+  check('E7', 'not-same-document', 'a page used twice, or a second file, is NOT the same document (sameDocument false: those take the page-copy path)', !O.sameDocument(O.identity(2, 1)) && !O.sameDocument(O.identity(2).concat([O.identity(2)[0]])), {});
+  // MUTANTS (PDFORGE_MUTANTS=0 skips): a COPY of organise.js with one line changed; a child run must FAIL the named case
+  if (!process.env.PDFORGE_ORG && process.env.PDFORGE_MUTANTS !== '0' && !process.env.CI) {   // on CI (the fast tier, 10 s budget) the mutants are skipped and said: run it locally
+    var src = fs.readFileSync(path.join(PDFD, 'organise.js'), 'utf8'), MUTS = [
+      ['norepair', 'E6', "if (want == null || want !== o.contents.length + 1 || o.contents.length < 16) return;", "return;"],
+      ['moveoff', 'E1', 'var pos = at - before, out =', 'var pos = at - before + 1, out ='],
+      ['zipcrc', 'E3', 'return (c2 ^ 0xFFFFFFFF) >>> 0;', 'return ((c2 ^ 0xFFFFFFFF) >>> 0) ^ 1;'],
+      ['copypath', 'E7', "function sameDocument(list) { var seen = {};", "function sameDocument(list) { return false; var seen = {};"],
+      ['nolosswords', 'E5', "return w.join(' ');\n  }", "return '';\n  }"]
+    ], killed = 0;
+    MUTS.forEach(function (m) {
+      if (src.split(m[2]).length !== 2) { say('  §PDFORGE-MUTANT ' + m[0] + ' NOT-APPLIED'); return; }
+      var f = path.join(TMP, 'mut_' + m[0] + '.js'); fs.writeFileSync(f, src.replace(m[2], function () { return m[3]; }).replace("require('./", "require('./"));
+      var r = cp.spawnSync(process.execPath, [__filename], { encoding: 'utf8', env: Object.assign({}, process.env, { PDFORGE_ORG: f }), timeout: 120000 }), hit = new RegExp('§PDFORGE-CHECK case=' + m[1] + ' .* FAIL').test(r.stdout || ''), crash = /crash/.test(r.stdout || '');
+      if (hit && !crash) killed++; say('  §PDFORGE-MUTANT ' + m[0] + ' -> ' + (hit && !crash ? 'KILLED' : 'SURVIVED') + ' by case ' + m[1]);
+    });
+    say('§PDFORGE-MUTANTS killed=' + killed + '/' + MUTS.length); if (killed !== MUTS.length) ALL.failed++;
+  }
+  if (process.env.CI) say('§PDFORGE-MUTANTS not run on CI (the fast tier budget): run node pdf/tests/witness_pdf_organise_engine.js locally');
   var v = !ALL.judged ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : NOTE.length ? 'PASS-PARTIAL' : 'PASS'; Object.keys(RES).forEach(function (c) { say('§PDFORGE-' + c + ' judged=' + RES[c].judged + ' failed=' + RES[c].failed); });
   say('§PDFORGE-VERDICT ' + v + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (NOTE.length ? ' notJudged=' + NOTE.join(',') : '')); process.exit(v === 'FAIL' || v === 'INCONCLUSIVE' ? 1 : 0);
 })().catch(function (e) { say('§PDFORGE-VERDICT FAIL crash ' + (e && e.stack || e)); process.exit(1); });
