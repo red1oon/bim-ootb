@@ -50,7 +50,7 @@ var MUTANTS = {
   'broken-total-repaired': { kills: 'E3F', file: 'pdf/pdf_write.js', from: 'if (!c.ok /*MUT-REPAIR*/) return;', to: 'if (false) return;' },
   'float-arithmetic': { kills: 'E3F', file: 'pdf/pdf_write.js', from: '/*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text, R.style).d), memo[a]))', to: 'String(RR.parseNum(R.sheet[a].text, R.style).v + Number(decStr(memo[a])))' },
   'followed-second-step': { kills: 'E3F', file: 'pdf/index.html', from: '/*MUT-TWOSTEP*/', to: 'if (!W.ok && edits.length > 1) { var w1 = await PdfWrite.rewriteText(S.bytes, edits.slice(0, 1), { substitute: true }); if (w1.ok) S.bytes = w1.bytes; }' },
-  'one-sheet-only': { kills: 'H9', file: 'pdf/index.html', from: 'if (!S.lines.length || s === sh || wb.SheetNames.indexOf(s) >= 0) return;', to: 'return;' }
+  'one-sheet-only': { kills: 'H9', file: 'pdf/index.html', from: 'if (!S.lines.length || s === sh || s === \'_door_tags\' || wb.SheetNames.indexOf(s) >= 0) return;', to: 'return;' }
 };
 var CASES = {}, ORDER = ['H1', 'E3', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9', 'H11', 'E5', 'E7', 'H10', 'E3F', 'E3G'];
 function check(cs, key, rule, ok, info) { var c = CASES[cs] = CASES[cs] || { judged: 0, failed: 0, notes: [] }; c.judged++; if (!ok) c.failed++; say('  §EDSHEET-CHECK case=' + cs + ' key=' + key + ' ' + (ok ? 'OK' : 'FAIL') + ' rule="' + rule + '"' + (ok ? '' : ' got=' + String(J(info)).slice(0, 600))); }
@@ -338,10 +338,20 @@ async function main() {
       var n = logs.length, two = await pg.evaluate(async function (a, b) {
         var f = async function (u) { return new Uint8Array(await (await fetch(u)).arrayBuffer()); }, big = await f(a), small = await f(b);
         var p1 = window.PdfPage.openBytes(big, 'big12.pdf'), p2 = window.PdfPage.openBytes(small, 'small1.pdf'); await Promise.all([p1, p2]);   // the second asked before the first closed the old file
-        var p3 = window.PdfPage.openBytes(big, 'big12.pdf'); await new Promise(function (r) { setTimeout(r, 4); }); var p4 = window.PdfPage.openBytes(small, 'small1.pdf'); await Promise.all([p3, p4]); var S = window.PdfPage.state;   // and again, the second asked while the first is being READ
-        return { name: S.name, bytesAreSmall: S.bytes.length === small.length, pages: S.info && S.info.pages, divs: document.querySelectorAll('.pg').length, docPages: S.doc && S.doc.numPages };
+        var S = window.PdfPage.state, first = { name: S.name, bytesAreSmall: S.bytes.length === small.length, pages: S.info && S.info.pages, divs: document.querySelectorAll('.pg').length, docPages: S.doc && S.doc.numPages };
+        // and again, the second asked while the first is being READ. Not a sleep (the old 4 ms one made the kill depend on timing, SHEET_FRONT_DOOR 38 C1): the
+        //   witness HOLDS the first file's read (PdfOpen.open's promise) until the second open has been asked AND has finished, then lets the first one land late.
+        var orig = window.PdfOpen.open, reads = [], enterFirst, release, held = new Promise(function (r) { release = r; }), firstIn = new Promise(function (r) { enterFirst = r; });
+        window.PdfOpen.open = function () { var a = arguments, n = reads.push(a[1].length); if (n === 1) { enterFirst(); return held.then(function () { return orig.apply(window.PdfOpen, a); }); } return orig.apply(window.PdfOpen, a); };
+        try {
+          var p3 = window.PdfPage.openBytes(big, 'big12.pdf'); await firstIn;                 // the big file's read is now in flight (held)
+          var p4 = await window.PdfPage.openBytes(small, 'small1.pdf');                       // the small file asked meanwhile, and is on the page
+          release(); var late = await p3;                                                      // only now the big file's read ends: it must back off
+          return { name: S.name, bytesAreSmall: S.bytes.length === small.length, pages: S.info && S.info.pages, divs: document.querySelectorAll('.pg').length, docPages: S.doc && S.doc.numPages, reads: reads, lateNamed: late && late.named, smallOk: !!(p4 && p4.ok), first: first };
+        } finally { window.PdfOpen.open = orig; }
       }, MRu, TBu);
-      check('H9', 'overlapping-opens', 'a 12-page file and a 1-page file opened without waiting: name, bytes, document and page count are all the LAST file\'s (1 page)', two.name === 'small1.pdf' && two.bytesAreSmall && two.pages === 1 && two.divs === 1 && two.docPages === 1, two);
+      check('H9', 'overlapping-opens', 'a 12-page file and a 1-page file opened without waiting: name, bytes, document and page count are all the LAST file\'s (1 page)', two.first.name === 'small1.pdf' && two.first.bytesAreSmall && two.first.pages === 1 && two.first.divs === 1 && two.first.docPages === 1, two.first);
+      check('H9', 'late-read-superseded', 'the big file\'s read held until the small file was open, then released: it ends "superseded" and the page still holds the small file (name, bytes, 1 page, 1 document page) - the reads were held by the witness, not timed', two.reads.length === 2 && two.lateNamed === 'superseded' && two.smallOk && two.name === 'small1.pdf' && two.bytesAreSmall && two.pages === 1 && two.divs === 1 && two.docPages === 1, two);
       await waitLog(/^§PDFED-OPEN ok=true/, n, 30000);
       var bad = await pg.evaluate(async function () { await window.PdfPage.openBytes(new Uint8Array([104, 101, 108, 108, 111]), 'notes.txt'); var s = document.getElementById('b-sample'); return { open: document.body.classList.contains('open'), sampleShown: !!(s && s.offsetParent !== null), stat: document.getElementById('stat').textContent }; });
       check('H9', 'failed-open-dress', 'after a good file, a file that is not a PDF: the page is no longer in its "open" dress and the sample button is back', bad.open === false && bad.sampleShown === true && /not a PDF/.test(bad.stat), bad);
