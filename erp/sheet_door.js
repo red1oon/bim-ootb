@@ -25,6 +25,44 @@
   //   (country is mandatory for a new partner: "ERR=Invalid Country" otherwise, :366-380) and its contact. Each key is an I_Invoice column; a template that names none still files for known partners.
   var HDR_OPT = { partnername: 'name', countrycode: 'countrycode', address1: 'address1', address2: 'address2', city: 'city', postal: 'postal', regionname: 'regionname', contactname: 'contactname', email: 'email', phone: 'phone' };
   var COLS = { product: 'productvalue', charge: 'chargename', description: 'description', qty: 'qtyordered', price: 'priceactual' };
+  var HDR = { partner: 'bpartnervalue', date: 'dateinvoiced', docno: 'documentno' };   // the I_Invoice columns of the three always-read header cells (file() declares them; the date also fills dateacct)
+
+  // ── a printed date -> the ISO day the engine takes (SHEET_FRONT_DOOR.md §34.1): ONE normaliser, driven by tpl.formats.date, a legacy AD_ImpFormat_Row.DataFormat pattern (a java.text.SimpleDateFormat pattern).
+  //   Ported from legacy's ImpFormatRow.parseDate (org.adempiere.base/src/org/compiere/impexp/ImpFormatRow.java:436-465, `new SimpleDateFormat(m_dataFormat)` ... `.parse(info)`, :443/:456), for the pattern letters
+  //   a printed invoice date uses: yyyy, MM, M, dd, d, MMM, MMMM (English names) and literal separators / 'quoted' text. Two places where this is stricter than legacy, both because a date is never guessed:
+  //   legacy parses LENIENT (setLenient(true), :450: month 13 rolls into next year, 31/02 into March) and ignores text after the date; here a printed text that is not exactly the pattern, or a day that does not exist, is a
+  //   refusal in words. Letters the port does not read (yy: legacy's two-digit-year window depends on today's date; HH, EEE, a ...) are refused as an unsupported pattern, never read some other way. ──
+  var MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  function dateTokens(pat) {
+    var t = [], i = 0, s = String(pat);
+    while (i < s.length) {
+      var c = s.charAt(i);
+      if (c === "'") { var j = s.indexOf("'", i + 1); if (j < 0) return null; t.push({ lit: j === i + 1 ? "'" : s.slice(i + 1, j) }); i = j + 1; continue; }
+      if (/[A-Za-z]/.test(c)) { var k = i; while (k < s.length && s.charAt(k) === c) k++; var run = s.slice(i, k); if (!/^(y{4}|M{1,4}|d{1,2})$/.test(run) || run === 'MMMMM') return null; t.push({ f: run }); i = k; continue; }
+      t.push({ lit: c }); i++;
+    }
+    return t;
+  }
+  function isoDay(text, pattern) {
+    var toks = dateTokens(pattern), say = function (w) { return { ok: false, why: w }; }, has = function (f) { return toks.some(function (x) { return x.f === f; }); };
+    if (!toks) return say('the date format "' + pattern + '" is not one this page reads (it reads yyyy, MM, M, dd, d, MMM and MMMM with separators between them)');
+    if (!has('yyyy') || !(has('d') || has('dd')) || !(has('M') || has('MM') || has('MMM') || has('MMMM'))) return say('the date format "' + pattern + '" must name a year (yyyy), a month and a day');
+    var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&'); };
+    var re = '^' + toks.map(function (x) { return x.lit != null ? esc(x.lit) : x.f === 'yyyy' ? '(\\d{4})' : x.f === 'MM' || x.f === 'dd' ? '(\\d{2})' : x.f === 'M' || x.f === 'd' ? '(\\d{1,2})' : '([A-Za-z]+)'; }).join('') + '$';
+    var m = new RegExp(re).exec(String(text).trim());
+    if (!m) return say('the date "' + String(text).trim() + '" does not fit the date format ' + pattern);
+    var g = 0, y = 0, mo = 0, d = 0, named = false;
+    toks.forEach(function (x) {
+      if (!x.f) return; var v = m[++g];
+      if (x.f === 'yyyy') y = Number(v); else if (x.f === 'dd' || x.f === 'd') d = Number(v);
+      else if (x.f === 'MM' || x.f === 'M') mo = Number(v);
+      else { var at = MONTHS.map(function (nm) { return x.f === 'MMM' ? nm.slice(0, 3) : nm; }).indexOf(v.toLowerCase()); if (at < 0) named = v; else mo = at + 1; }
+    });
+    if (named) return say('"' + named + '" is not a month name this page reads (English month names, ' + (has('MMM') ? 'three letters' : 'in full') + ')');
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    if (!(mo >= 1 && mo <= 12 && d >= 1) || dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return say('the date "' + String(text).trim() + '" is not a day that exists (' + pattern + ')');
+    return { ok: true, iso: dt.toISOString().slice(0, 10) };
+  }
 
   // ── exact decimals: a printed number as { n: BigInt, s: scale } (money via exact arithmetic, never IEEE floats) ──
   function dec(v) {
@@ -123,6 +161,14 @@
       return stop(refuse(res, 'REFUSED', REVIEW_ONLY + ' (the template asks for document action ' + asked + ')'));
     }
 
+    // ── §34.1: a template that names a date format (formats.date) reads the printed date by it; no format = the cell is taken as it always was (the first ten characters) ──
+    var isoDate = null, dfmt = tpl.formats && tpl.formats.date;
+    if (dfmt != null && H.date && !blank(cells[H.date])) {
+      var dr = isoDay(cells[H.date], dfmt);
+      if (!dr.ok) { statusWrite(tpl, res, 'Not filed: ' + dr.why); return stop(refuse(res, 'REFUSED', dr.why)); }
+      isoDate = dr.iso;
+    }
+
     var lines = readLines(tpl, cells);
 
     // ── D10 (§12 Rule 1): a formula with no saved result is not a blank: refuse, name the cells, say why ──
@@ -167,7 +213,7 @@
       }
     }
 
-    return { stop: false, res: res, lines: lines, silent: silent };
+    return { stop: false, res: res, lines: lines, silent: silent, isoDate: isoDate };
   }
   function check(tpl, cells, opts) {
     var P = pre(tpl, cells, opts), r = finish(P.res);
@@ -184,7 +230,7 @@
     var done = function (r) { finish(r); say('§SHEET_DOOR verdict=' + r.verdict + ' ok=' + r.ok + (r.reason ? ' reason="' + r.reason + '"' : '') + ' ' + r.checksLine + ' writes=' + JSON.stringify(r.writes.map(function (w) { return w.cell; }))); return r; };
     var P = pre(tpl, cells, opts), res = P.res;
     if (P.stop) return done(res);
-    var lines = P.lines, silent = P.silent;
+    var lines = P.lines, silent = P.silent, isoDate = P.isoDate;
 
     // ── D8: legacy Import Invoice sweeps EVERY pending row of the client; the door files only its own ──
     var C = opts.AD_Client_ID != null ? opts.AD_Client_ID : trx.env.client, O = opts.AD_Org_ID != null ? opts.AD_Org_ID : trx.env.org;
@@ -198,9 +244,9 @@
     var spPre = trx.setSavepoint();                                                       // before any row is declared: the master-data stages below hand the host their own rows only
     var back = function () { var c; try { c = structuredClone(spPre); } catch (e) { c = JSON.parse(JSON.stringify(spPre)); } trx.rollbackTo(c); };   // Trx.rollbackTo adopts the snapshot it is given: a snapshot can be used ONCE, so each return to the start is a fresh copy
     var hdr = Object.assign({}, tpl.fixed || {});
-    if (!blank(cells[H.partner])) hdr.bpartnervalue = String(cells[H.partner]).trim();
-    if (!blank(cells[H.date])) { var dt = String(cells[H.date]).trim().slice(0, 10) + ' 00:00:00'; hdr.dateinvoiced = dt; hdr.dateacct = dt; }
-    if (H.docno && !blank(cells[H.docno])) hdr.documentno = String(cells[H.docno]).trim();
+    if (!blank(cells[H.partner])) hdr[HDR.partner] = String(cells[H.partner]).trim();
+    if (!blank(cells[H.date])) { var dt = (isoDate || String(cells[H.date]).trim().slice(0, 10)) + ' 00:00:00'; hdr[HDR.date] = dt; hdr.dateacct = dt; }   // isoDate: the printed date read by formats.date (§34.1); none = the cell's first ten characters, as before
+    if (H.docno && !blank(cells[H.docno])) hdr[HDR.docno] = String(cells[H.docno]).trim();
     Object.keys(HDR_OPT).forEach(function (k) { if (H[k] && !blank(cells[H[k]])) hdr[HDR_OPT[k]] = String(cells[H[k]]).trim(); });   // optional header cells -> their I_Invoice columns
     var ids = [];
     var declareRows = function () {
@@ -297,6 +343,8 @@
     return done(res);
   }
 
-  var api = { file: file, check: check, readLines: readLines, tagCells: tagCells, dec: dec, decStr: decStr };
+  // STAGED: the I_Invoice columns this engine declares, by template role (header cells, line columns), the fixed fields it takes, and the cells it only CHECKS; the PDF page's role list (pdf/door_roles.js) is generated against it (W-PDF-MARKS M1)
+  var STAGED = { header: Object.assign({}, HDR, HDR_OPT), lines: Object.assign({}, COLS), fixed: ['issotrx', 'doctypename'], checked: { header: ['subtotal', 'grandtotal'], lines: ['amount'] } };
+  var api = { file: file, check: check, readLines: readLines, tagCells: tagCells, dec: dec, decStr: decStr, isoDay: isoDay, STAGED: STAGED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else global.SheetDoor = api;
 })(typeof window !== 'undefined' ? window : this);

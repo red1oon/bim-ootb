@@ -23,7 +23,7 @@
   if (window.DoorDrop) return;
   // lazy loads: '<path>?v=CODE' literals are kept current by scripts/bump.js (erp/modules.json list of this file)
   var me = document.currentScript && document.currentScript.src, BASE = me ? me.replace(/[^\/]*(\?.*)?$/, '') : '';   // erp/overlay/
-  var LOAD = [['XLSX', '../xlsx.mini.min.js?v=3120abba'], ['SheetDoor', '../sheet_door.js?v=2c153c07'], ['SheetAddinExcel', '../sheet_addin/excel_host.js?v=75fb24e0'],
+  var LOAD = [['XLSX', '../xlsx.mini.min.js?v=3120abba'], ['SheetDoor', '../sheet_door.js?v=a1843eb0'], ['SheetAddinExcel', '../sheet_addin/excel_host.js?v=75fb24e0'],
     ['SheetAddinXlsx', '../sheet_addin/xlsx_host.js?v=1b26dcdd'], ['SheetAddin', '../sheet_addin/host_shim.js?v=ed437ff0']];
   var TAGS = '_door_tags', chain = Promise.resolve(), first = true, last = null;
 

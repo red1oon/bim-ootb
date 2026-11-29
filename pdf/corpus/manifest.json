@@ -35,6 +35,12 @@
    "licence": "ours",
    "source": "same engine on parity_geom.xlsx: columns that nearly touch, a merged cell, a wrapped cell",
    "oracle": "geometry_fixture.cells.json (18 cells). A LIMIT case: measured, not passed"
+  },
+  {
+   "file": "sample_invoice.pdf",
+   "licence": "ours (MIT repo); Liberation Sans subset (OFL); GardenWorld demo customer C&W, no real person or company",
+   "source": "common/pdfwriter (PDFKit) by pdf/corpus/make_sample_invoice.js, the S1 invoice of erp/sheet_addin/sample_invoice.js (Oak 2 x 61.75, Elm 3 x 10.00); the same bytes on every run, made 2026-11-29",
+   "oracle": "pdf/tests/witness_pdf_marks.js makes it again and compares byte for byte; the 'Try a sample invoice' button of pdf/index.html opens it"
   }
  ]
 }

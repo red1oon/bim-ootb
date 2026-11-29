@@ -35,7 +35,7 @@ The live copy is at <https://red1oon.github.io/bim-ootb/pdf/>. Use this page onl
    ```
 
 4. **Open the page in your browser.**
-   - PDF page: <http://127.0.0.1:8000/pdf/> (press **Try a sample report** to see it work)
+   - PDF page: <http://127.0.0.1:8000/pdf/> (press **Try a sample report** to see it work, or **Try a sample invoice** and then **Mark for the ERP** to say which text is the partner, the date and the lines)
    - Sheet history: <http://127.0.0.1:8000/erp/sheet_addin/history.html> (press **Try a sample workbook**)
    - ERP: <http://127.0.0.1:8000/erp/idempiere.html>
 
@@ -50,6 +50,7 @@ The PDF page and Sheet history need about 3 MB, not 580 MB. Copy these items out
 - `modeller/pdf2dxf`
 - `erp/xlsx.mini.min.js`
 - `erp/sheet_history.js`
+- `erp/sheet_door.js` (only for **Mark for the ERP**; the rest of the page works without it)
 - `erp/sheet_addin`
 
 ## The ERP and its demo login
