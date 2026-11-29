@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 3713 |
+| files scanned | 3715 |
 | distinct fields | 1972 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1677 |
 | read but never written (phantom) | 187 |
@@ -166,10 +166,10 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.openTab` | `erp/crud_overlay.js:507` | **yes** |
 | `APP.order` | `erp/tests/gen_idempiere_identity.js:58` | no |
 | `APP.pageErrors` | `viewer/tests/witness_colour_truth_gpu.js:151` | no |
-| `APP.paramsToParas` | `erp/idempiere.html:5196` | **yes** |
-| `APP.parasToParams` | `erp/idempiere.html:5215` | **yes** |
+| `APP.paramsToParas` | `erp/idempiere.html:5202` | **yes** |
+| `APP.parasToParams` | `erp/idempiere.html:5221` | **yes** |
 | `APP.pg` | `pdf/pdf_write.js:562` | **yes** |
-| `APP.pinstanceList` | `erp/idempiere.html:5180` | **yes** |
+| `APP.pinstanceList` | `erp/idempiere.html:5186` | **yes** |
 | `APP.poses` | `viewer/tests/witness_colour_truth_gpu.js:141` | no |
 | `APP.probeGradeHdr` | `scripts/probe_grade_hdr.js:20` | no |
 | `APP.probes` | `capex/tests/witness_td_pack_dash.js:142` | no |
@@ -539,8 +539,8 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._cpeRevealSavedHidden` | `viewer/fx_cpe_reveal_bands.js:482` *(as `A.`)* | 3 | 6 |
 | `APP._cpeRevealVisualKey` | `viewer/fx_cpe_reveal_bands.js:483` *(as `A.`)* | 2 | 7 |
 | `APP._cpeViewfinderRender` | — *phantom* | 0 | 6 |
-| `APP._createIsSOTrx` | `erp/idempiere.html:5723` | 1 | 1 |
-| `APP._createMovementType` | `erp/idempiere.html:5731` | 1 | 1 |
+| `APP._createIsSOTrx` | `erp/idempiere.html:5729` | 2 | 2 |
+| `APP._createMovementType` | `erp/idempiere.html:5737` | 2 | 2 |
 | `APP._csmLastFit` | `viewer/fx_sun_shadow.js:1044` *(as `A.`)* | 1 | 1 |
 | `APP._csmNearFix` | — *phantom* | 0 | 1 |
 | `APP._csmUncovered` | `viewer/fx_sun_shadow.js:974` *(as `A.`)* | 2 | 4 |
@@ -1388,7 +1388,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._webglContextLost` | `viewer/scene.js:499` *(as `A.`)* | 2 | 3 |
 | `APP._whenClashIndexReady` | `viewer/measure.js:71` *(as `A.`)* | 1 | 9 |
 | `APP._whiteBg` | `viewer/tools.js:1195` *(as `A.`)* | 2 | 11 |
-| `APP._winCtx` | `erp/idempiere.html:6022` | 1 | 1 |
+| `APP._winCtx` | `erp/idempiere.html:6028` | 2 | 2 |
 | `APP._windBuckets` | `viewer/streaming.js:1501` *(as `A.`)* | 1 | 4 |
 | `APP._windFlip` | `viewer/still_fault.js:186` | 1 | 2 |
 | `APP._windFlipAny` | `viewer/streaming.js:1501` *(as `A.`)* | 1 | 4 |
@@ -1407,7 +1407,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.activeBuildingTotal` | `viewer/city.js:794` *(as `A.`)* | 9 | 20 |
 | `APP.activeGuidFilter` | `viewer/panels.js:1109` *(as `A.`)* | 1 | 25 |
 | `APP.activeStoreyFilter` | `viewer/main.js:1260` | 4 | 30 |
-| `APP.actor` | `erp/idempiere.html:1571` | 3 | 67 |
+| `APP.actor` | `erp/idempiere.html:1571` | 4 | 78 |
 | `APP.addClashReplyFile` | `viewer/clash_reply.js:101` *(as `A.`)* | 1 | 2 |
 | `APP.addQRBorder` | `viewer/helpers.js:412` *(as `A.`)* | 1 | 2 |
 | `APP.added` | — *phantom* | 0 | 4 |
@@ -1530,7 +1530,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.clearRouteCache` | `viewer/navigate_grid.js:252` *(as `A.`)* | 1 | 3 |
 | `APP.clearRoutePoints` | `viewer/route_line.js:22` *(as `A.`)* | 1 | 9 |
 | `APP.clearStreamed` | `viewer/streaming.js:4318` *(as `A.`)* | 1 | 3 |
-| `APP.clientId` | `erp/idempiere.html:1572` | 1 | 62 |
+| `APP.clientId` | `erp/idempiere.html:1572` | 2 | 74 |
 | `APP.clientName` | — *phantom* | 0 | 2 |
 | `APP.closeFindPanel` | `viewer/nf_panel_search.js:163` *(as `A.`)* | 1 | 7 |
 | `APP.closeSiteCamera` | `viewer/sitecam.js:179` *(as `A.`)* | 1 | 13 |
@@ -1734,7 +1734,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.freezePerfCompositeOntoCanvas` | — *phantom* | 0 | 2 |
 | `APP.friendlyName` | `viewer/nf_panel_search.js:873` *(as `A.`)* | 1 | 21 |
 | `APP.fromCell` | `viewer/navigate_grid.js:531` *(as `A.`)* | 1 | 2 |
-| `APP.gateRecordFor` | `erp/idempiere.html:1582` | 1 | 1 |
+| `APP.gateRecordFor` | `erp/idempiere.html:1582` | 2 | 2 |
 | `APP.gazeAcquireCap` | `viewer/fx_cpe_reveal_bands.js:1122` *(as `A.`)* | 1 | 6 |
 | `APP.gazeAcquireStep` | `viewer/fx_cpe_reveal_bands.js:1123` *(as `A.`)* | 1 | 3 |
 | `APP.generateQR` | `viewer/helpers.js:391` *(as `A.`)* | 1 | 4 |
@@ -1875,10 +1875,10 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.openSiteCamera` | `viewer/sitecam.js:73` *(as `A.`)* | 1 | 10 |
 | `APP.openTab` | — *phantom* | 0 | 2 |
 | `APP.order` | — *phantom* | 0 | 2 |
-| `APP.orgId` | `erp/idempiere.html:1573` | 1 | 29 |
+| `APP.orgId` | `erp/idempiere.html:1573` | 2 | 38 |
 | `APP.pageErrors` | — *phantom* | 0 | 1 |
-| `APP.paramsToParas` | — *phantom* | 0 | 1 |
-| `APP.parasToParams` | — *phantom* | 0 | 1 |
+| `APP.paramsToParas` | — *phantom* | 0 | 2 |
+| `APP.parasToParams` | — *phantom* | 0 | 2 |
 | `APP.partsView` | `viewer/parts_view.js:55` *(as `A.`)* | 1 | 3 |
 | `APP.partsViewRows` | `viewer/parts_view.js:69` *(as `A.`)* | 1 | 1 |
 | `APP.pathOverviewCompositeOntoCanvas` | `viewer/cpe_path_overview.js:170` *(as `A.`)* | 1 | 8 |
@@ -1887,7 +1887,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.pathOverviewToBox` | `viewer/cpe_path_overview.js:148` *(as `A.`)* | 1 | 9 |
 | `APP.pauseStillRefineForGI` | `viewer/fx_still_refine.js:1244` *(as `A.`)* | 1 | 5 |
 | `APP.pg` | — *phantom* | 0 | 5 |
-| `APP.pinstanceList` | — *phantom* | 0 | 1 |
+| `APP.pinstanceList` | — *phantom* | 0 | 2 |
 | `APP.placeLabelFor` | `viewer/cpe_sun_compass.js:622` *(as `A.`)* | 1 | 3 |
 | `APP.placeTableLoad` | `viewer/cpe_sun_compass.js:599` *(as `A.`)* | 1 | 3 |
 | `APP.pointerDownPos` | `viewer/scene.js:488` *(as `A.`)* | 1 | 7 |
@@ -1935,8 +1935,8 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.roadReportOpen` | `viewer/road_report.js:151` *(as `A.`)* | 1 | 4 |
 | `APP.roadStandardsOpen` | `viewer/road_standards.js:125` *(as `A.`)* | 1 | 4 |
 | `APP.roadworksPanelOpen` | `viewer/earthworks_overlay.js:191` *(as `A.`)* | 1 | 4 |
-| `APP.roleId` | `erp/idempiere.html:1574` | 5 | 41 |
-| `APP.roleOrgWhere` | `erp/idempiere.html:2841` | 1 | 2 |
+| `APP.roleId` | `erp/idempiere.html:1574` | 6 | 49 |
+| `APP.roleOrgWhere` | `erp/idempiere.html:2844` | 2 | 4 |
 | `APP.roomTitleApplyHold` | `viewer/cpe_room_title.js:799` *(as `A.`)* | 1 | 10 |
 | `APP.roomTitleApplyLead` | `viewer/cpe_room_title.js:747` *(as `A.`)* | 1 | 12 |
 | `APP.roomTitleBandSize` | `viewer/cpe_room_title.js:859` *(as `A.`)* | 1 | 1 |
@@ -2002,7 +2002,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.shareUrl` | `viewer/share.js:294` *(as `A.`)* | 1 | 5 |
 | `APP.sheets` | `viewer/panels.js:328` *(as `A.`)* | 1 | 39 |
 | `APP.shellPassMs` | — *phantom* | 0 | 1 |
-| `APP.showAdvanced` | `erp/idempiere.html:1575` | 2 | 4 |
+| `APP.showAdvanced` | `erp/idempiere.html:1575` | 4 | 8 |
 | `APP.showCommandPalette` | `viewer/scene.js:3031` *(as `A.`)* | 1 | 1 |
 | `APP.showDiffSummary` | `viewer/diff.js:293` *(as `A.`)* | 1 | 2 |
 | `APP.showEarthworksPanel` | `viewer/earthworks_overlay.js:170` *(as `A.`)* | 1 | 3 |
