@@ -120,10 +120,17 @@ async function erpRun(br, S, tree) {
     r.taken = await P.pg.evaluate(function (f) { var u = Uint8Array.from(atob(f.b64), function (c) { return c.charCodeAt(0); }), dt = new DataTransfer(); dt.items.add(new File([u], f.name, { type: '' })); var el = document.querySelector('#idmp-content') || document.body, o = {}; ['dragenter', 'dragover', 'drop'].forEach(function (n) { o[n] = !el.dispatchEvent(new DragEvent(n, { bubbles: true, cancelable: true, dataTransfer: dt })); }); return o; }, { name: 'sample_invoice.xlsx', b64: bytes.toString('base64') });
     r.drop = await P.wait(/^§DOOR-DROP file="sample_invoice\.xlsx" bytes=\d+ state=/, 90000, from); await sleep(2500);
     r.row = (await q("SELECT documentno, docstatus, posted FROM c_invoice WHERE documentno='LOCAL-0001'"))[0]; r.n1 = Number((await q('SELECT count(*) AS n FROM c_invoice'))[0].n);
+    // a MARKED PDF (what the PDF page's "Mark for the ERP" saves; made here by the download's own fixture) dragged on the same ERP: the PDF readers come from the download's pdf/ and modeller/lib/pdfjs, nothing from another host
+    var F = await require(path.join(tree, 'pdf/tests/marks_fixture.js')).make({ pdf: await require(path.join(tree, 'pdf/corpus/make_sample_invoice.js')).make({ number: 'LOCAL-0002' }) }), fromP = P.logs.length;
+    r.takenPdf = await P.pg.evaluate(function (f) { var u = Uint8Array.from(atob(f.b64), function (c) { return c.charCodeAt(0); }), dt = new DataTransfer(); dt.items.add(new File([u], f.name, { type: '' })); var el = document.querySelector('#idmp-content') || document.body, o = {}; ['dragenter', 'dragover', 'drop'].forEach(function (n) { o[n] = !el.dispatchEvent(new DragEvent(n, { bubbles: true, cancelable: true, dataTransfer: dt })); }); return o; }, { name: 'local_marked.pdf', b64: Buffer.from(F.pdf).toString('base64') });
+    r.dropPdf = await P.wait(/^§DOOR-DROP file="local_marked\.pdf" bytes=\d+ state=/, 90000, fromP); await sleep(2500);
+    r.rowPdf = (await q("SELECT documentno, docstatus, posted FROM c_invoice WHERE documentno='LOCAL-0002'"))[0]; r.n2 = Number((await q('SELECT count(*) AS n FROM c_invoice'))[0].n);
   } catch (e) { r.threw = String(e && e.message || e).slice(0, 300); }
   r.P = P; r.ok = !!(r.card && r.pickedTenant && r.pickedUser && !r.passwordField && r.drop && /state=drafted/.test(r.drop) && r.row && r.row.docstatus === 'IP' && r.row.posted === 'N' && r.n1 === r.n0 + 1);
+  r.okPdf = !!(r.dropPdf && /state=drafted/.test(r.dropPdf) && r.rowPdf && r.rowPdf.docstatus === 'IP' && r.rowPdf.posted === 'N' && r.n2 === r.n1 + 1);
   say('§LOCAL-ERP ok=' + r.ok + ' bootMs=' + r.ms + ' tenants=' + J(r.tenants) + ' users=' + J(r.users) + ' orgs=' + J(r.orgs) + ' passwordField=' + r.passwordField + ' hq=' + r.hq);
   say('§LOCAL-ERP-DROP taken=' + J(r.taken) + ' line=' + (r.drop || '-').slice(0, 100) + ' invoices ' + r.n0 + '->' + r.n1 + ' row=' + J(r.row) + (r.threw ? ' threw=' + r.threw : ''));
+  say('§LOCAL-ERP-DROP-PDF taken=' + J(r.takenPdf) + ' line=' + (r.dropPdf || '-').slice(0, 100) + ' invoices ' + r.n1 + '->' + r.n2 + ' row=' + J(r.rowPdf) + ' ok=' + r.okPdf);
   say('§LOCAL-NET tag=erp requests=' + P.reqs + ' otherHosts=' + J(P.refused()) + ' allowedOther=' + J(P.other.filter(function (u) { return u.indexOf(DONATE) === 0; })) + ' failed=' + J(P.failed.filter(function (u) { return u.indexOf(DONATE) !== 0; })));
   return r;
 }
@@ -151,6 +158,7 @@ async function main() {
     check('L1', 'history', 'Sheet history opens its sample workbook: steps and grid on screen', b.ok, { opened: b.opened, steps: b.steps, cells: b.cells, threw: b.threw });
     check('L1', 'history-net', 'Sheet history: 0 requests to another host, 0 failed requests', b.P.refused().length === 0 && b.P.failed.length === 0, { other: b.P.refused(), failed: b.P.failed });
     check('L1', 'erp', 'the ERP shows its login card with no password field, GardenWorld then GardenAdmin log in, a dropped sample workbook becomes ONE draft invoice (In Progress, not posted)', c.ok, { tenants: c.tenants, users: c.users, password: c.passwordField, drop: c.drop, row: c.row, n: [c.n0, c.n1], threw: c.threw });
+    check('L1', 'erp-pdf', 'a marked PDF dragged on the same ERP (the PDF readers and pdf.js come from the download\'s own pdf/ and modeller/lib/pdfjs) becomes ONE more draft invoice (In Progress, not posted)', c.okPdf, { drop: c.dropPdf, row: c.rowPdf, n: [c.n1, c.n2], threw: c.threw });
     check('L1', 'erp-net', 'the ERP: no request to another host except the Donate iframe on idempiere.org, 0 failed requests', c.P.refused().length === 0 && c.P.failed.filter(function (u) { return u.indexOf('idempiere.org') < 0; }).length === 0, { other: c.P.refused(), failed: c.P.failed });
     // ── L1m: the smaller download the README lists ──
     copyTree(full, mini, R.minimal); var miniBytes = dirBytes(mini), miniFiles = pointersIn(mini).scanned;

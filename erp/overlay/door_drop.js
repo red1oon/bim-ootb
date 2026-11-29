@@ -15,6 +15,11 @@
 //   defaulted here: every created row is what the two legacy processes and the model classes give (erp/processes/ImportInvoice.js, ImportProduct.js, model_master.js).
 // TWIN RULES kept, only said in words (nothing softened): organisation * -> legacy's own "Invalid Org" from Import Invoice (ImportInvoice.java: AD_Org_ID must be > 0 for a document); a second invoice of
 //   the same number / partner / type -> legacy's unique index c_invoice_documentno_target; the process's own error text for an unknown partner / product ("No BPartner" ...).
+// A DROPPED PDF (SHEET_FRONT_DOOR.md §34.3, slice B): a file that starts %PDF- is read by the SAME files the PDF page uses (pdf.js, pdf_open.js, report_reader.js, pdf_history.js, sheet_history.js, door_marks.js - loaded on the first PDF
+//   drop only, none of them before it, and a workbook drop loads none of them). Its marks are the embedded file _door_tags.json (none: "not marked for the ERP yet"); its carried history must verify AND match the printed page (else it was changed
+//   outside the PDF page: refused in words); then the ERP READS THE PRINTED PAGE AGAIN, takes the marked cells (never the file's say-so) and runs the SAME runner(...).file as a workbook: same checks, same dialog, same draft, the PDF attached.
+// "USE <NAME>" (§33 change 4): when the printed partner is not found by search key and its printed name equals (trimmed, case-insensitive) the Name of EXACTLY ONE active partner of the client, the dialog offers Use <Name> / Create new / Cancel.
+//   Use changes only the STAGED row's partner key (what a user does in legacy's Import Invoice window before pressing the process); no document or master row is touched, nothing is created.
 // NO per-window / per-table code: the table comes from the engine's answer (res.record.table), its window from ad_table.AD_Window_ID / PO_Window_ID, the key from the committed group.
 // NOTHING is loaded before a drop: SheetJS, the engine, the readers and the attachment module come on the first drop (a page with no drop requests none of them).
 // Reads the core only through published seams: window.APP, window.__crud (withModelTrx, applyOpGroup, withTipQuery, withSidecar), window.ModelLayer, window.AdProcess, window.__idmpAttach, window.IdmpHost.zoom.
@@ -23,9 +28,12 @@
   if (window.DoorDrop) return;
   // lazy loads: '<path>?v=CODE' literals are kept current by scripts/bump.js (erp/modules.json list of this file)
   var me = document.currentScript && document.currentScript.src, BASE = me ? me.replace(/[^\/]*(\?.*)?$/, '') : '';   // erp/overlay/
-  var LOAD = [['XLSX', '../xlsx.mini.min.js?v=3120abba'], ['SheetDoor', '../sheet_door.js?v=a1843eb0'], ['SheetAddinExcel', '../sheet_addin/excel_host.js?v=75fb24e0'],
+  var LOAD = [['XLSX', '../xlsx.mini.min.js?v=3120abba'], ['SheetDoor', '../sheet_door.js?v=67dda8d6'], ['SheetAddinExcel', '../sheet_addin/excel_host.js?v=75fb24e0'],
     ['SheetAddinXlsx', '../sheet_addin/xlsx_host.js?v=1b26dcdd'], ['SheetAddin', '../sheet_addin/host_shim.js?v=ed437ff0']];
-  var TAGS = '_door_tags', chain = Promise.resolve(), first = true, last = null;
+  // a PDF drop loads these instead of the workbook readers (the engine, SheetDoor = LOAD[1], is the one file both share: one literal, so the manifest lists it once): the PDF page's own files, never a second copy
+  var PDF_LOAD = [['pdfjsLib', '../../modeller/lib/pdfjs/pdf.min.js'], ['SheetHistory', '../sheet_history.js'], LOAD[1], ['ReportReader', '../../pdf/report_reader.js'],
+    ['PdfOpen', '../../pdf/pdf_open.js'], ['PdfHistory', '../../pdf/pdf_history.js'], ['DoorRoles', '../../pdf/door_roles.js'], ['DoorMarks', '../../pdf/door_marks.js']], WORKER = '../../modeller/lib/pdfjs/pdf.worker.min.js';
+  var TAGS = '_door_tags', chain = Promise.resolve(), first = true, firstPdf = true, last = null;
 
   function log(s) { try { console.log(s); } catch (e) { /* no console */ } }
   function el(tag, attrs, text) { var e = document.createElement(tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; return e; }
@@ -33,7 +41,8 @@
   function onFileInput(e) { var t = e.target; return !!(t && t.closest && t.closest('input[type=file]')); }
   function dialogOpen() { return !!document.getElementById('att-ov'); }   // the Attachment dialog (ad_attachment.js): legacy's own drop area, not ours
   function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = BASE + src; s.onload = res; s.onerror = function () { rej(new Error(src.replace(/\?.*/, '') + ' could not be loaded')); }; document.head.appendChild(s); }); }
-  function loadAll() { return LOAD.reduce(function (p, x) { return p.then(function () { return window[x[0]] ? null : loadScript(x[1]); }); }, Promise.resolve()); }
+  function loadList(list) { return list.reduce(function (p, x) { return p.then(function () { return window[x[0]] ? null : loadScript(x[1]); }); }, Promise.resolve()); }
+  function loadAll() { return loadList(LOAD); }
 
   // ── what the user is told: one line per file, plain words ──
   function noteBox() {
@@ -64,33 +73,54 @@
     var parts = [];
     if (needs.partners.length) parts.push(plural(needs.partners.length, 'new Business Partner', 'new Business Partners') + ' (' + needs.partners.map(function (p) { return p.name || p.value; }).join(', ') + ')');
     if (needs.products.length) parts.push(plural(needs.products.length, 'new Product', 'new Products') + ' (' + needs.products.map(function (p) { return p.value; }).join(', ') + ')');
-    return 'This document needs ' + parts.join(' and ') + '. Create ' + (needs.partners.length + needs.products.length === 1 ? 'it' : 'them') + ' and draft the invoice?';
+    return 'This document needs ' + parts.join(' and ') + '. Create ' + (needs.partners.length + needs.products.length === 1 ? 'it' : 'them') + ' and draft the invoice?' +
+      (needs.sameName ? ' ' + needs.sameName.count + ' Business Partners are already named "' + needs.sameName.name + '", so none can be picked for you.' : '');   // two or more equal names: no "Use" offered, said in words (§34.3)
   }
-  function ask(name, needs) {
+  // ONE dialog builder for both questions: plain words, shown BEFORE anything is written. Cancel is always the Escape answer; Tab / Shift+Tab stay inside the dialog; Enter acts only on the button that has focus. No browser alert / confirm / prompt
+  //   (they block automation and cannot be styled). buttons = [{ key, label, value }] in the order they are laid out; focus = the key that starts with focus.
+  function choose(name, text, buttons, focus, shown, answered) {
     return new Promise(function (resolve) {
-      var back = document.activeElement, ov = el('div', { id: 'door-drop-ask', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'door-drop-ask-t' }), box = el('div', {}), t = el('div', { id: 'door-drop-ask-t', 'data-ask': 'text' }, name + ': ' + askWords(needs));
+      var back = document.activeElement, ov = el('div', { id: 'door-drop-ask', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'door-drop-ask-t' }), box = el('div', {}), t = el('div', { id: 'door-drop-ask-t', 'data-ask': 'text' }, name + ': ' + text);
       ov.style.cssText = 'position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45)';
       box.style.cssText = 'max-width:min(520px,92vw);padding:18px 20px;border-radius:8px;background:#1d2733;color:#fff;font:14px/1.5 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.45)';
-      var row = el('div', {}), ok = el('button', { type: 'button', 'data-ask': 'ok' }, 'OK'), no = el('button', { type: 'button', 'data-ask': 'cancel' }, 'Cancel');
-      row.style.cssText = 'margin-top:14px;display:flex;gap:10px;justify-content:flex-end';
-      [ok, no].forEach(function (b) { b.style.cssText = 'padding:6px 16px;border-radius:6px;border:1px solid #6fb0ee;background:' + (b === ok ? '#2a5f99' : 'transparent') + ';color:#fff;font:inherit;cursor:pointer'; });
-      var done = function (v) { document.removeEventListener('keydown', key, true); ov.remove(); try { if (back && back.focus) back.focus(); } catch (e) { /* gone */ } log('§DOOR-DROP-ASK file="' + name + '" answer=' + (v ? 'OK' : 'Cancel')); resolve(v); };
+      var row = el('div', {}), els = buttons.map(function (b) { var e = el('button', { type: 'button', 'data-ask': b.key }, b.label); e.style.cssText = 'padding:6px 16px;border-radius:6px;border:1px solid #6fb0ee;background:' + (b.primary ? '#2a5f99' : 'transparent') + ';color:#fff;font:inherit;cursor:pointer'; return e; });
+      row.style.cssText = 'margin-top:14px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap';
+      var done = function (v) { document.removeEventListener('keydown', key, true); ov.remove(); try { if (back && back.focus) back.focus(); } catch (e) { /* gone */ } log(answered(v)); resolve(v); };
       var key = function (e) {
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
-        else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === ok ? no : ok).focus(); }                  // focus stays inside the dialog
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(buttons.filter(function (b) { return b.key === 'cancel'; })[0].value); }
+        else if (e.key === 'Tab') { e.preventDefault(); var at = els.indexOf(document.activeElement); els[(at + (e.shiftKey ? els.length - 1 : 1) + (at < 0 ? 1 : 0)) % els.length].focus(); }   // focus stays inside the dialog
       };
-      ok.addEventListener('click', function () { done(true); }); no.addEventListener('click', function () { done(false); });
-      row.appendChild(no); row.appendChild(ok); box.appendChild(t); box.appendChild(row); ov.appendChild(box); document.body.appendChild(ov);
-      document.addEventListener('keydown', key, true); no.focus();
-      log('§DOOR-DROP-ASK-SHOWN file="' + name + '" partners=' + needs.partners.length + ' products=' + needs.products.length + ' text="' + t.textContent + '"');
+      els.forEach(function (e, i) { e.addEventListener('click', function () { done(buttons[i].value); }); row.appendChild(e); });
+      box.appendChild(t); box.appendChild(row); ov.appendChild(box); document.body.appendChild(ov);
+      document.addEventListener('keydown', key, true); els[buttons.map(function (b) { return b.key; }).indexOf(focus)].focus();
+      log(shown(t.textContent));
     });
+  }
+  function ask(name, needs) {
+    return choose(name, askWords(needs), [{ key: 'cancel', label: 'Cancel', value: false }, { key: 'ok', label: 'OK', value: true, primary: true }], 'cancel',
+      function (text) { return '§DOOR-DROP-ASK-SHOWN file="' + name + '" partners=' + needs.partners.length + ' products=' + needs.products.length + ' text="' + text + '"'; },
+      function (v) { return '§DOOR-DROP-ASK file="' + name + '" answer=' + (v ? 'OK' : 'Cancel'); });
+  }
+  // the partner the books already hold under this printed NAME (§34.3): exact name, trimmed, case-insensitive, active, this client. Returns { printed, rows } - the dialog offers Use only for exactly one.
+  function sameName(printed) {
+    var C = window.APP && window.APP.clientId, p = String(printed == null ? '' : printed).trim();
+    if (!p) return { printed: p, rows: [] };
+    return { printed: p, rows: tip("SELECT c_bpartner_id AS id, value, name FROM c_bpartner WHERE ad_client_id=? AND isactive='Y' AND lower(trim(name))=lower(?) ORDER BY c_bpartner_id", [C, p.toLowerCase()]) };
+  }
+  function askUse(name, printed, hit, needs) {
+    var more = needs.products.length ? ' (The ' + plural(needs.products.length, 'new Product', 'new Products') + ' it also needs will be asked about next.)' : '';
+    return choose(name, 'The partner "' + printed + '" is not in the books under that key, but a Business Partner named "' + hit.name + '" is (key ' + hit.value + '). Use ' + hit.name + ', or create a new partner?' + more,
+      [{ key: 'cancel', label: 'Cancel', value: 'cancel' }, { key: 'create', label: 'Create new', value: 'create' }, { key: 'use', label: 'Use ' + hit.name, value: 'use', primary: true }], 'use',
+      function (text) { return '§DOOR-DROP-USE-SHOWN file="' + name + '" printed="' + printed + '" name="' + hit.name + '" key=' + hit.value + ' text="' + text + '"'; },
+      function (v) { return '§DOOR-DROP-USE file="' + name + '" answer=' + v; });
   }
 
   // the runner host_shim.fileIt calls: ONE Trx over the page's tip-shadowed books per step; on ok its op group is committed (a refusal commits nothing). A document that needs master data is first only PLANNED
   //   (nothing is committed): the dialog asks; on OK legacy's own order follows - the products (Import Product commits, ImportProduct.java:435/:652), the partner with its location and contact (Import Invoice commits
   //   at :649), then the document - each its own signed group; on Cancel nothing was written.
   function runner(out, fileName) {
-    return { file: async function (tpl, cells, ledgerLines, noSavedResult) {
+    return { file: async function (tpl, cells0, ledgerLines, noSavedResult) {
+      var cells = cells0;   // the staged row's values; "Use <Name>" replaces ONE of them (the partner key) in a copy, never the file's
       await sidecarReady();
       var ML = window.ModelLayer, AP = window.AdProcess;
       var run = function (stage) {
@@ -106,6 +136,22 @@
       var box = run(undefined);
       if (!box) return fail({ writes: [], checks: [] }, 'the books are not ready');
       var r = box.r; out.r = r; out.groups = []; out.made = { partners: [], products: [] };
+      // §34.3 "Use <Name>": the partner is not found by search key - legacy's Import Invoice either would make it (NEEDS-MASTER) or cannot ("No BPartner", e.g. no country printed) - and the printed name is the Name of EXACTLY ONE active
+      //   partner: the user may use that one. Only the STAGED row's partner key changes (the engine is run again on it); nothing is created. Two or more equal names: no offer, said in words (the dialog below, or the refusal).
+      var unresolved = (r.verdict === 'NEEDS-MASTER' && r.needs && r.needs.partners.length === 1) || (!r.ok && !out.cancelled && /No BPartner/.test(String(r.reason || '')));
+      if (unresolved && tpl.header && tpl.header.partner) {
+        var printed = String((tpl.header.partnername && cells[tpl.header.partnername]) || cells[tpl.header.partner] || '').trim(), same = sameName(printed);
+        log('§DOOR-DROP-SAMENAME file="' + fileName + '" printed="' + printed + '" matches=' + same.rows.length);
+        if (same.rows.length === 1) {
+          var pick = await askUse(fileName, printed, same.rows[0], r.needs || { partners: [], products: [] });
+          if (pick === 'cancel') { out.cancelled = true; return fail({ writes: [], checks: [] }, 'cancelled'); }
+          if (pick === 'use') {
+            cells = Object.assign({}, cells0); cells[tpl.header.partner] = same.rows[0].value; out.used = { name: same.rows[0].name, value: same.rows[0].value };
+            box = run(undefined); if (!box) return fail({ writes: [], checks: [] }, 'the books are not ready'); r = box.r; out.r = r;
+            log('§DOOR-DROP-USED file="' + fileName + '" key=' + out.used.value + ' verdict=' + r.verdict);
+          }
+        } else if (same.rows.length > 1) { out.sameName = { name: printed, count: same.rows.length }; if (r.needs) r.needs.sameName = out.sameName; }
+      }
       if (r.verdict === 'NEEDS-MASTER') {
         out.needs = r.needs;
         if (!(await ask(fileName, r.needs))) { out.cancelled = true; return fail({ writes: [], checks: [] }, 'cancelled'); }       // Cancel: nothing at all was written
@@ -148,46 +194,84 @@
     return r;
   }
 
+  // ── a dropped PDF (§34.3): the marks it carries, the printed page read AGAIN, the history judged by the PDF page's own checker ──
+  function isPdf(b) { return b.length > 4 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d; }   // "%PDF-" at byte 0
+  var STATUS = 'Z0';   // the engine writes its plain words of a refusal to the template's status cell; a PDF has no cell to hold it, so the overlay names one it never reads back
+  // -> { words } (a refusal, in plain words) | { tpl, cells } (what runner.file takes: exactly what a workbook drop hands it)
+  async function readPdf(name, bytes, A) {
+    var refuse = function (words, why) { log('§DOOR-DROP-PDF file="' + name + '" refused=' + why); return { words: words }; };
+    try { await loadList(PDF_LOAD); window.pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(BASE + WORKER, location.href).href; } catch (e) { log('§DOOR-DROP-ERROR load ' + (e && e.message)); return { words: 'The ERP could not load what it needs to read this PDF (' + (e && e.message) + ').' }; }
+    var r = await window.PdfOpen.open(window.pdfjsLib, bytes);
+    if (!r.ok) return refuse(r.named === 'needs-password' || r.named === 'wrong-password' ? 'This PDF is locked with a password, so the ERP cannot read it.' : 'This PDF is damaged and could not be opened (' + r.message + ').', r.named);
+    var raw = r.attachments && r.attachments[window.PdfOpen.MARKS];
+    if (!raw) return refuse('This file is not marked for the ERP yet.', 'no-marks');
+    var tpl = window.DoorMarks.parse(raw);
+    if (!tpl) return refuse('This PDF carries marks for the ERP that could not be read. Open it on the PDF page and mark it again.', 'marks-unreadable');
+    if (!A.orgId) return refuse('Choose an organisation at login: a document cannot be filed under *.', 'org-star');   // legacy: Import Invoice refuses AD_Org_ID 0 (Invalid Org)
+    // the carried history must verify AND be bound to the numbers the page prints now (pdf_history.js check, the PDF page's own judge); none carried is judged by the checks below alone
+    var c = await window.PdfHistory.check(window.SheetHistory, window.ReportReader, r.history, r.items);
+    log('§DOOR-DROP-PDF file="' + name + '" pages=' + r.pages + ' history=' + c.state + ' entries=' + c.entries + (c.of != null ? ' cells=' + c.of + ' differ=' + c.differ : '') + ' sheet=' + tpl.sheet);
+    if (c.state === 'broken') return refuse('This PDF was changed outside the PDF page: the history kept inside it does not hold together (entry ' + c.brokenAt + ' of ' + c.entries + '). Open it on the PDF page and save it again.', 'history-broken');
+    if (c.state === 'mismatch') return refuse('This PDF was changed outside the PDF page: ' + c.first.cell + (c.first.page > 1 ? ' on page ' + c.first.page : '') + ' prints ' + (c.first.printed === undefined ? '(nothing)' : c.first.printed) + ', but the history kept inside it says ' + (c.first.history === undefined ? '(nothing)' : c.first.history) + '. Open it on the PDF page and save it again.', 'history-mismatch');
+    var page = window.PdfHistory.pageOf(tpl.sheet);
+    if (!page || page > r.pages) return refuse('The marks name a page this PDF does not have (' + tpl.sheet + '). Open it on the PDF page and mark it again.', 'no-such-page');
+    var R = window.ReportReader.read(r.items, { page: page }), J = window.DoorMarks.judge(window.SheetDoor, tpl, R);   // the printed page read AGAIN: the values come from the page, never from the file's say-so
+    log('§DOOR-DROP-PDF file="' + name + '" page=' + page + ' ready=' + J.ready + ' verdict=' + J.verdict);
+    if (!J.ready) return refuse('Not filed: ' + J.words, 'not-ready');
+    var tpl2 = Object.assign({}, tpl, { header: Object.assign({}, tpl.header, { status: STATUS }) });
+    return { tpl: tpl2, cells: window.DoorMarks.cells(tpl, R) };
+  }
+
   // one file, from bytes to words. Returns { name, state: 'drafted'|'refused', text, ... }
   async function one(file) {
     var name = file.name, bytes = new Uint8Array(await file.arrayBuffer()), A = window.APP || {};
     var done = function (state, text, more) { say(name, state, text); var o = Object.assign({ name: name, state: state, text: text }, more || {}); log('§DOOR-DROP file="' + name + '" bytes=' + bytes.length + ' state=' + state); return o; };
     if (A.actor == null || A.clientId == null || !window.__idmpDb || !window.__crud) return done('refused', 'Log in first, then drop the file.');
-    var zip = bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b, wb = null;
-    if (zip) {
+    var zip = bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b, wb = null, pdf = null;
+    if (isPdf(bytes)) { pdf = await readPdf(name, bytes, A); if (pdf.words) return done('refused', pdf.words); }
+    else if (zip) {
       try { await loadAll(); } catch (e) { log('§DOOR-DROP-ERROR load ' + (e && e.message)); return done('refused', 'The ERP could not load what it needs to read this file (' + (e && e.message) + ').'); }
       try { wb = window.XLSX.read(bytes, Object.assign({ type: 'array' }, window.SheetAddinXlsx.READ)); } catch (e) { wb = null; }   // a zip that is no workbook is a file with no marks
     }
-    if (!wb || wb.SheetNames.indexOf(TAGS) < 0) return done('refused', 'This file is not marked for the ERP yet.');
-    if (!A.orgId) return done('refused', 'Choose an organisation at login: a document cannot be filed under *.');   // legacy: Import Invoice refuses AD_Org_ID 0 (Invalid Org)
-    var out = {}, host = window.SheetAddinXlsx.create(window.XLSX, wb, { engineValue: window.SheetAddinExcel.engineValue }), shim = window.SheetAddin.create(host, { SheetDoor: window.SheetDoor, runner: runner(out, name) });
-    var res = await shim.fileIt(), r = out.r || res.result || {};
+    if (!pdf && (!wb || wb.SheetNames.indexOf(TAGS) < 0)) return done('refused', 'This file is not marked for the ERP yet.');
+    if (!pdf && !A.orgId) return done('refused', 'Choose an organisation at login: a document cannot be filed under *.');   // legacy: Import Invoice refuses AD_Org_ID 0 (Invalid Org)
+    var out = {}, res;
+    if (pdf) {   // the SAME runner.file a workbook reaches through the shim: same checks, same dialog, same draft
+      var fo = await runner(out, name).file(pdf.tpl, pdf.cells, [], []), r0 = fo.result || {}, st = (r0.writes || []).filter(function (w) { return w.cell === STATUS; })[0];
+      res = { verdict: r0.verdict, ok: !!r0.ok, text: st ? String(st.value) : (r0.reason || r0.verdict), result: r0 };
+    } else {
+      var host = window.SheetAddinXlsx.create(window.XLSX, wb, { engineValue: window.SheetAddinExcel.engineValue }), shim = window.SheetAddin.create(host, { SheetDoor: window.SheetDoor, runner: runner(out, name) });
+      res = await shim.fileIt();
+    }
+    var r = out.r || res.result || {};
     var madeWords = function () { var m = out.made || { partners: [], products: [] }, p = []; if (m.partners.length) p.push(plural(m.partners.length, 'Business Partner', 'Business Partners') + ' (' + m.partners.map(function (x) { return x.name || x.value; }).join(', ') + ')'); if (m.products.length) p.push(plural(m.products.length, 'Product', 'Products') + ' (' + m.products.map(function (x) { return x.value; }).join(', ') + ')'); return p.join(' and '); };
     if (out.cancelled) return done('cancelled', 'Cancelled: nothing was created.', { committed: false });
-    if (!r.ok) { var why = plain(res.text || r.reason || res.verdict); return done('refused', (/^Not filed/i.test(why) ? why : 'Not filed: ' + why) + (/[.!]$/.test(why) ? '' : '.') + (madeWords() ? ' Created before this stopped: ' + madeWords() + '.' : ''), { verdict: r.verdict, committed: !!(out.groups && out.groups.length) }); }
+    if (!r.ok) { var why = plain(res.text || r.reason || res.verdict); return done('refused', (/^Not filed/i.test(why) ? why : 'Not filed: ' + why) + (/[.!]$/.test(why) ? '' : '.') + (out.sameName ? ' ' + out.sameName.count + ' Business Partners are already named "' + out.sameName.name + '", so none can be picked for you.' : '') + (madeWords() ? ' Created before this stopped: ' + madeWords() + '.' : ''), { verdict: r.verdict, committed: !!(out.groups && out.groups.length) }); }
     var rec = r.record, at = whereIs(rec, out.ops, out.cr), att = null, attErr = null;
     if (at.id == null) log('§DOOR-DROP-ERROR the committed record could not be found again (' + rec.table + ' ' + rec.documentno + ')');
     try { if (at.id == null) throw new Error('the new record could not be found'); att = await attach(rec, at, file, bytes); if (!att.ok) attErr = 'not saved'; } catch (e) { attErr = e && e.message || String(e); }
     var shown = false; try { shown = !!(window.IdmpHost && at.windowId != null && at.id != null && window.IdmpHost.zoom(at.windowId, null, at.id)); } catch (e) { shown = false; }
-    var words = 'Drafted: ' + (rec.doctype || 'document') + ' ' + rec.documentno + ', ' + (r.invoice && r.invoice.docstatusname || 'In Progress') + '.' + (madeWords() ? ' Created: ' + madeWords() + '.' : '') + ' Open it and press Complete.' + (attErr ? ' The file could not be attached (' + attErr + ').' : '');
-    log('§DOOR-DROP-DRAFT file="' + name + '" table=' + rec.table + ' record=' + at.id + ' documentno=' + rec.documentno + ' window=' + at.windowId + ' shown=' + shown + ' attached=' + (!attErr) + ' ops=' + out.ops.length + ' gid=' + (out.cr && out.cr.gid) + ' groups=' + (out.groups ? out.groups.length + 1 : 1) + ' created=' + (madeWords() || '-'));
+    var words = 'Drafted: ' + (rec.doctype || 'document') + ' ' + rec.documentno + ', ' + (r.invoice && r.invoice.docstatusname || 'In Progress') + '.' + (out.used ? ' Used the existing Business Partner ' + out.used.name + ' (key ' + out.used.value + ').' : '') + (madeWords() ? ' Created: ' + madeWords() + '.' : '') + ' Open it and press Complete.' + (attErr ? ' The file could not be attached (' + attErr + ').' : '');
+    log('§DOOR-DROP-DRAFT file="' + name + '" table=' + rec.table + ' record=' + at.id + ' documentno=' + rec.documentno + ' window=' + at.windowId + ' shown=' + shown + ' attached=' + (!attErr) + ' ops=' + out.ops.length + ' gid=' + (out.cr && out.cr.gid) + ' groups=' + (out.groups ? out.groups.length + 1 : 1) + ' created=' + (madeWords() || '-') + ' kind=' + (pdf ? 'pdf' : 'xlsx') + (out.used ? ' used=' + out.used.value : ''));
     return done('drafted', words, { record: at.id, table: rec.table, documentno: rec.documentno, windowId: at.windowId, attached: !attErr, shown: shown });
   }
 
   function take(files) {
     var list = [].slice.call(files || []);
     var job = chain.then(async function () {
-      var t0 = performance.now(), out = [], seen = [], obs = null;   // the resource timing buffer of a page this busy is full (250): what this drop brings is watched from here
-      if (first && window.PerformanceObserver) { try { obs = new PerformanceObserver(function (l) { seen = seen.concat(l.getEntries()); }); obs.observe({ type: 'resource' }); } catch (e) { obs = null; } }
+      var t0 = performance.now(), out = [], seen = [], obs = null, pdfIn = false;   // the resource timing buffer of a page this busy is full (250): what this drop brings is watched from here
+      if (firstPdf) for (var k = 0; k < list.length; k++) { try { pdfIn = pdfIn || isPdf(new Uint8Array(await list[k].slice(0, 5).arrayBuffer())); } catch (e) { /* judged when it is read */ } }
+      if ((first || (firstPdf && pdfIn)) && window.PerformanceObserver) { try { obs = new PerformanceObserver(function (l) { seen = seen.concat(l.getEntries()); }); obs.observe({ type: 'resource' }); } catch (e) { obs = null; } }
       resetNote();
       for (var i = 0; i < list.length; i++) {
         try { out.push(await one(list[i])); } catch (e) { say(list[i].name, 'refused', 'Could not read this file: ' + (e && e.message || e)); out.push({ name: list[i].name, state: 'refused', text: 'Could not read this file' }); log('§DOOR-DROP-ERROR file="' + list[i].name + '" ' + (e && e.stack || e)); }
       }
-      if (first) {   // what the first drop cost: the files that came with it, their bytes, the time and the heap
-        first = false;
+      if (first || (firstPdf && pdfIn)) {   // what the first drop cost: the files that came with it, their bytes, the time and the heap (and, apart, what the first PDF drop cost: the PDF readers come with it)
+        var kind = first ? 'first=Y' : '', wasPdf = firstPdf && pdfIn; first = false; if (wasPdf) firstPdf = false;
         var rs = seen.concat(obs ? obs.takeRecords() : []); if (obs) obs.disconnect();
         var bytes = rs.reduce(function (s, x) { return s + (x.encodedBodySize || x.transferSize || 0); }, 0);
-        log('§DOOR-DROP-COST first=Y files=' + list.length + ' requests=' + rs.length + ' bytes=' + bytes + ' ms=' + Math.round(performance.now() - t0) + ' heapMB=' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : -1) + ' loaded=' + rs.map(function (x) { return x.name.replace(/^.*\//, '').replace(/\?.*/, ''); }).join(','));
+        if (wasPdf) log('§DOOR-DROP-COST-PDF firstPdf=Y files=' + list.length + ' requests=' + rs.length + ' bytes=' + bytes + ' ms=' + Math.round(performance.now() - t0) + ' heapMB=' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : -1) + ' loaded=' + rs.map(function (x) { return x.name.replace(/^.*\//, '').replace(/\?.*/, ''); }).join(','));
+        if (kind) log('§DOOR-DROP-COST first=Y files=' + list.length + ' requests=' + rs.length + ' bytes=' + bytes + ' ms=' + Math.round(performance.now() - t0) + ' heapMB=' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : -1) + ' loaded=' + rs.map(function (x) { return x.name.replace(/^.*\//, '').replace(/\?.*/, ''); }).join(','));
       }
       last = out; return out;
     });

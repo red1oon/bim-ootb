@@ -73,20 +73,26 @@ function noTags(o) { var wb = SAMPLE.build(XLSX, o || {}); var i = wb.SheetNames
 var MUT = [
   { name: 'M1-drop-does-nothing', kills: 'D1', file: 'erp/overlay/door_drop.js', edits: [['    take(e.dataTransfer.files);', '    void e;']] },
   { name: 'M2-second-draft-per-drop', kills: 'D1', file: 'erp/overlay/door_drop.js',
-    edits: [["var res = await shim.fileIt(), r = out.r || res.result || {};", "var res = await shim.fileIt(); await (async function () { delete wb.Sheets.Invoice.F2; try { await window.SheetAddin.create(host, { SheetDoor: window.SheetDoor, runner: runner({}) }).fileIt(); } catch (e) { /* mutant */ } })(); var r = out.r || res.result || {};"]] },
+    edits: [["      res = await shim.fileIt();", "      res = await shim.fileIt(); await (async function () { delete wb.Sheets.Invoice.F2; try { await window.SheetAddin.create(host, { SheetDoor: window.SheetDoor, runner: runner({}) }).fileIt(); } catch (e) { /* mutant */ } })();"]] },
   { name: 'M3-draft-completed-by-the-drop', kills: 'D1', file: 'erp/sheet_door.js', edits: [["{ params: { AD_Client_ID: C, AD_Org_ID: O }, stopAt: stopAt }", "{ params: { AD_Client_ID: C, AD_Org_ID: O, DocAction: 'CO' }, stopAt: stopAt }"]] },
   { name: 'M4-attachment-skipped', kills: 'D3', file: 'erp/overlay/door_drop.js', edits: [["att = await attach(rec, at, file, bytes);", "att = { ok: true }; void attach;"]] },
   { name: 'M5-refusal-commits', kills: 'D4', file: 'erp/overlay/door_drop.js',
     edits: [["box = { r: r, ops: r.ok ? trx.groupOps() : [], log: trx.log };", "box = { r: r, ops: trx.groupOps(), log: trx.log };"], ["      if (r.ok) {\n        var cr = await commit(box.ops); out.cr = cr;", "      if (true) {\n        var cr = await commit(box.ops); out.cr = cr;"]] },
   { name: 'M6-dialog-skipped', kills: 'D10', file: 'erp/overlay/door_drop.js', edits: [["if (!(await ask(fileName, r.needs))) {", "if (false) {"]] },
-  { name: 'M7-cancel-still-writes', kills: 'D11', file: 'erp/overlay/door_drop.js', edits: [["out.cancelled = true; return fail({ writes: [], checks: [] }, 'cancelled'); }", "out.cancelled = true; }"]] },
+  { name: 'M7-cancel-still-writes', kills: 'D11', file: 'erp/overlay/door_drop.js', edits: [["if (!(await ask(fileName, r.needs))) { out.cancelled = true; return fail({ writes: [], checks: [] }, 'cancelled'); }", "if (!(await ask(fileName, r.needs))) { out.cancelled = true; }"]] },
   { name: 'M8-default-invented', kills: 'D12', file: 'erp/sheet_door.js', edits: [["i_isimported: 'N', value: u.value, name: u.name }", "i_isimported: 'N', value: u.value, name: u.name, producttype: 'S' }"]] },
   { name: 'M9-product-import-skipped', kills: 'D12', file: 'erp/overlay/door_drop.js', edits: [["var steps = [r.needs.products.length ? 'products' : null,", "var steps = [null,"]] },
+  // slice B (§34.3): the four mutants of the PDF drop
+  { name: 'M10-printed-page-not-read-again', kills: 'P1', file: 'erp/overlay/door_drop.js',
+    edits: [["return { tpl: tpl2, cells: window.DoorMarks.cells(tpl, R) };", "return { tpl: tpl2, cells: window.DoorMarks.cells(tpl, { sheet: c.snap && c.snap.Report ? Object.keys(c.snap.Report).reduce(function (o, a) { o[a] = { text: String(c.snap.Report[a].v) }; return o; }, {}) : {} }) };"]] },
+  { name: 'M11-history-check-skipped', kills: 'P5', file: 'erp/overlay/door_drop.js', edits: [["var c = await window.PdfHistory.check(window.SheetHistory, window.ReportReader, r.history, r.items);", "var c = { state: 'ok', entries: 0 };"]] },
+  { name: 'M12-use-does-not-use', kills: 'P7', file: 'erp/overlay/door_drop.js', edits: [["cells = Object.assign({}, cells0); cells[tpl.header.partner] = same.rows[0].value; out.used", "cells = Object.assign({}, cells0); out.used"]] },
+  { name: 'M13-pdf-not-attached', kills: 'P3', file: 'erp/overlay/door_drop.js', edits: [["att = await attach(rec, at, file, bytes);", "att = { ok: true }; void attach;"]] },
   { name: 'M0-overlay-not-in-the-list', kills: 'D1', file: 'erp/overlay/boot.js', edits: [[/, 'door_drop\.js\?v=[0-9a-f]{8}'\];/, '];']], failsBefore: true }
 ];
 var ACTIVE = MUT.filter(function (m) { return m.name === MUTANT; })[0] || (NO_OVERLAY ? MUT[5] : null);
 var TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm', '.db': 'application/octet-stream', '.sql': 'text/plain; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.xlsx': 'application/octet-stream' };
-var NET = { requests: 0, notGet: [], mutantApplied: null };
+var NET = { requests: 0, notGet: [], mutantApplied: null, urls: [] };   // urls: every file the local server handed out, in order (the ERP's service worker fetches for the page, so the page's own request events do not see them all)
 function serve() {
   if (BASE) return Promise.resolve({ srv: { close: function () { /* a live site: nothing to stop */ } }, base: BASE });   // DOORDROP_BASE=<site url>: the same claims against the live site (no mutants, no local-only claims)
   return new Promise(function (res) {
@@ -102,7 +108,7 @@ function serve() {
         NET.mutantApplied = ok ? 1 : 0;
         if (ok) { ACTIVE.edits.forEach(function (e) { txt = txt.replace(e[0], function () { return e[1]; }); }); body = Buffer.from(txt); }
       }
-      NET.requests++;
+      NET.requests++; NET.urls.push(rel);
       rsp.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Content-Length': body.length, 'Cache-Control': 'no-cache' }); rsp.end(body);
     });
     srv.listen(0, '127.0.0.1', function () { res({ srv: srv, base: 'http://127.0.0.1:' + srv.address().port + '/' }); });
@@ -356,7 +362,7 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
       });
       await guard('D4', 'hq', 'logged in at HQ', async function () {
         var p = await erpOpen(c2, 'erp/idempiere.html'); await erpLogin(p, 11);
-        await refuse(p, 'no-marks', 'a workbook without _door_tags, a text file and a PDF are each refused: "This file is not marked for the ERP yet."', [{ name: 'plain.xlsx', bytes: noTags({ docno: 'DROP-0021' }) }, { name: 'notes.txt', bytes: Buffer.from('hello') }, { name: 'bill.pdf', bytes: Buffer.from('%PDF-1.4\n%x\n') }],
+        await refuse(p, 'no-marks', 'a workbook without _door_tags, a text file and a PDF are each refused: "This file is not marked for the ERP yet."', [{ name: 'plain.xlsx', bytes: noTags({ docno: 'DROP-0021' }) }, { name: 'notes.txt', bytes: Buffer.from('hello') }, { name: 'bill.pdf', bytes: Buffer.from(await require(path.join(ROOT, 'pdf/corpus/make_sample_invoice.js')).make()) }],
           [/not marked for the ERP yet/, /not marked for the ERP yet/, /not marked for the ERP yet/], ['refused', 'refused', 'refused']);
         await refuse(p, 'subtotal', 'a marked workbook whose subtotal prints 153.51 (the lines add up to 153.5) is refused with the engine\'s own words', [{ name: 'bad_subtotal.xlsx', bytes: wbBytes({ docno: 'DROP-0022', subtotal: 153.51 }) }], [/add up to 153\.5 but the subtotal prints 153\.51/], ['refused']);
         var r = await refuse(p, 'partner', 'an unknown business partner is refused with Import Invoice\'s own error, said without its markup', [{ name: 'nobody.xlsx', bytes: wbBytes({ docno: 'DROP-0023', partner: 'NoSuchPartnerXYZ' }) }], [/Not filed: .*BPartner/i], ['refused']);
@@ -456,6 +462,240 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
       ['D10', 'D11', 'D12', 'D13'].forEach(function (c) { if (on(c)) verdict(c); });
     }
 
+    // ═════════ S4 (P1-P9): a MARKED PDF dropped on the ERP (SHEET_FRONT_DOOR §34.3, slice B) ═════════
+    // P1 DRAFT      slice A's saved PDF dropped -> ONE draft, In Progress, not posted, 0 Fact_Acct, ids stripped == the node oracle's fingerprint (the same invoice declared straight into I_Invoice); a marked PDF with NO history is read from its printed page and drafts the same way
+    // P2 WINDOW     the standard window on it, its lines WITHOUT Save, the window's own Complete posts the §24 oracle's entries
+    // P3 ATTACHED   the PDF is attached (the Attachment dialog's own list; bytes read back equal the dropped bytes)
+    // P4 WORKBOOK   slice A's saved .xlsx dropped -> the same draft fingerprint, on the EXISTING workbook path (no PDF file requested)
+    // P5 REFUSALS   unmarked PDF; marked PDF whose figures were changed (consistently) by another tool; a damaged PDF; organisation *: words on screen, 0 ops, 0 attachment, books unchanged
+    // P6 SUPPLIER   a supplier invoice opens in the PURCHASE window (the dictionary's PO window of C_Invoice), a customer invoice in the sales window
+    // P7 USE        "Use <Name>": offered for exactly ONE equal name (Use / Create new / Cancel, focus on Use); Use drafts on THAT partner and creates nothing; Cancel writes nothing; two equal names -> no offer, said in words
+    // P8 LAZY       0 PDF requests (pdf.js, readers, marks, worker) before the first PDF drop; the first PDF drop's cost is a § line (requests, bytes, ms, heap)
+    // P9 CURRENCY   a printed ISO code marked as Currency -> the draft is in that currency; unmarked -> the price list's currency as before
+    var anyP = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9'].some(on);
+    if (anyP) {
+      var PW = require(path.join(ROOT, 'pdf/pdf_write.js')), MFX = require(path.join(ROOT, 'pdf/tests/marks_fixture.js')), MSI = require(path.join(ROOT, 'pdf/corpus/make_sample_invoice.js'));
+      var PDFREQ = /pdf\.min\.js|pdf\.worker|pdf_open\.js|report_reader\.js|pdf_history\.js|door_marks\.js|door_roles\.js|sheet_history\.js/;
+      var picksWith = function (o) { var p = JSON.parse(JSON.stringify(MFX.SAMPLE_PICKS)); Object.keys(o || {}).forEach(function (k) { if (k === 'header') Object.assign(p.header, o.header); else p[k] = o[k]; }); return p; };
+      // a marked invoice as the PDF page's Mark panel hands it back (the same fixture W-PDF-MARKS proves equals what the real page downloads)
+      var mk = async function (over, picks) { var pdf = await MSI.make(over), F = await MFX.make({ pdf: pdf, picks: picksWith(picks) }); return { pdf: Buffer.from(F.pdf), xlsx: Buffer.from(F.xlsx), tpl: F.tpl, text: F.text, R: F.R, plain: Buffer.from(pdf), problems: F.problems }; };
+      var withoutHistory = async function (M) { return Buffer.from((await PW.embedFile(M.plain, '_door_tags.json', new TextEncoder().encode(M.text))).bytes); };   // the marks alone: no history inside
+      var settle = async function (page, name, from) {   // wait for the file's line; if the answer never comes (a mutant), close the dialog that is still open, so the claim FAILS instead of the case hanging
+        await waitDone(page, [name], from).catch(async function () { await page.keyboard.press('Escape'); await sleep(500); await waitDone(page, [name], from).catch(function () { /* the claim below says what it saw */ }); });
+      };
+      var PNO = 'INV-2026-0042', M1 = await mk();
+      var oracleP = async function (docno) { var Ko = await K.load(); oracleRun(Ko, docno); return { fp: await fingerprint(Ko.q, docno), K: Ko }; };
+      var fpP1 = null, fpOracle = null, pcost = null;
+      // ── A: the first PDF drop on a fresh page (HQ) ──
+      var cP = await B.browser.createBrowserContext(), pa = null, idA = null, urls0 = NET.urls.length;
+      await guard('P1', 'boot', 'the ERP boots and logs in at HQ', async function () { pa = await erpOpen(cP, 'erp/idempiere.html'); await erpLogin(pa, 11); });
+      if (pa) {
+        var qa = erpQT(pa), qe = erpQ(pa), WINA = (await qe("SELECT AD_Window_ID AS w FROM AD_Table WHERE lower(TableName)='c_invoice'", []))[0].w;
+        var dictTabsA = (await qe("SELECT Name AS n FROM AD_Tab WHERE AD_Window_ID=? AND IsActive='Y' ORDER BY SeqNo", [WINA])).map(function (r) { return r.n; });
+        var pdfFiles = function () { return BASE ? pa.evaluate(function () { return performance.getEntriesByType('resource').map(function (e) { return e.name; }); }) : Promise.resolve(NET.urls.slice(urls0)); };   // local: what the server handed out since this page was opened; live: the page's own resource timing
+        var reqsBeforeP = (await pdfFiles()).filter(function (r) { return PDFREQ.test(r); }), globalsBefore = await pa.evaluate(function () { return { pdfjs: typeof window.pdfjsLib, open: typeof window.PdfOpen, marks: typeof window.DoorMarks, reader: typeof window.ReportReader }; });
+        say('§DOORDROP-PBEFORE pdfRequests=' + reqsBeforeP.length + ' globals=' + J(globalsBefore));
+        var oA = (await oracleP(PNO)); fpOracle = oA.fp;
+        var nA0 = Number((await qa('SELECT count(*) AS n FROM c_invoice', []))[0].n), fromA = pa.__log.length;
+        var tkA = await dropFiles(pa, [{ name: 'inv_marked.pdf', bytes: M1.pdf }], '#idmp-content');
+        await waitDone(pa, ['inv_marked.pdf'], fromA).catch(function (e) { say('§DOORDROP-NOTE ' + String(e.message).slice(0, 300)); }); await sleep(2500);
+        var invA = await qa('SELECT * FROM c_invoice WHERE documentno=?', [PNO]), IA = invA[0] || {}; idA = IA.c_invoice_id;
+        var nA1 = Number((await qa('SELECT count(*) AS n FROM c_invoice', []))[0].n), faA = Number((await qa('SELECT count(*) AS n FROM fact_acct WHERE ad_table_id=318 AND record_id=?', [idA == null ? -999999 : idA]))[0].n);
+        var groupsA = logOf(pa, /^§CRUD-GROUP-PERSIST ops=\d+/, fromA).map(function (l) { return Number((l.match(/ops=(\d+)/) || [])[1]); }), bigA = groupsA.filter(function (n) { return n > 1; });
+        fpP1 = idA != null ? await fingerprint(qa, PNO) : '[]';
+        say('  page: ' + (logOf(pa, /^§DOOR-DROP-PDF /, fromA).join(' | ') || '(no §DOOR-DROP-PDF line)')); say('  page: ' + (logOf(pa, /^§DOOR-DROP-DRAFT/, fromA)[0] || '(no §DOOR-DROP-DRAFT line)')); say('  page: ' + (logOf(pa, /^§DOOR-DROP-SAY/, fromA)[0] || '(no §DOOR-DROP-SAY line)'));
+        if (on('P1')) {
+          check('P1', 'one', 'after ONE drop of slice A\'s saved PDF the books (base + signed tip) hold exactly ONE new invoice ' + PNO + ' (count ' + nA0 + ' -> ' + (nA0 + 1) + '), ONE signed group of record changes for the draft, and the page took dragover and drop (default cancelled)',
+            invA.length === 1 && nA1 === nA0 + 1 && bigA.length === 1 && tkA.dragover === true && tkA.drop === true, { n: invA.length, before: nA0, after: nA1, groups: groupsA, taken: tkA });
+          check('P1', 'status', 'the draft is In Progress (IP, DocAction CO), Posted N, Processed N, with 0 Fact_Acct rows: the unposted state of legacy\'s Import Invoice default PR (MInvoice.java:1811-1814); the drop completed nothing',
+            IA.docstatus === 'IP' && IA.docaction === 'CO' && IA.posted === 'N' && IA.processed === 'N' && faA === 0, { docstatus: IA.docstatus, docaction: IA.docaction, posted: IA.posted, processed: IA.processed, facts: faA });
+          check('P1', 'oracle', 'ids stripped, the draft\'s header, its 2 lines and totals are the node oracle\'s fingerprint (the same rows declared straight into I_Invoice and imported by AD_Process 207): ' + fpOracle.length + ' bytes - the values the ERP took are the PRINTED page\'s',
+            fpOracle !== '[]' && fpP1 === fpOracle, { same: fpP1 === fpOracle, page: fpP1.slice(0, 260), oracle: fpOracle.slice(0, 260) });
+          check('P1', 'createdby', 'the draft belongs to the logged-in user and the session\'s organisation HQ (not a door identity)', Number(IA.createdby) === Number(await pa.evaluate(function () { return window.APP.actor; })) && Number(IA.ad_org_id) === 11, { createdby: IA.createdby, org: IA.ad_org_id });
+        }
+        if (on('P3')) await guard('P3', 'dialog', 'the Attachment dialog', async function () {
+          var btn = await pa.evaluate(function () { var b = document.querySelector('#idmp-toolbar [data-tb="attachment"]'); return b ? { disabled: !!b.disabled } : null; });
+          if (btn && !btn.disabled) await pa.click('#idmp-toolbar [data-tb="attachment"]');
+          await pa.waitForSelector('#att-ov', { timeout: 20000 }).catch(function () { /* judged below */ }); await sleep(600);
+          var dlg = await pa.evaluate(function () { var s = document.querySelector('#att-ov select[data-att="entries"]'); return s ? { opts: Array.prototype.map.call(s.options, function (o) { return o.textContent; }), size: (document.querySelector('#att-ov [data-att="size"]') || {}).textContent } : null; });
+          var back = await pa.evaluate(async function (id) {
+            var A = window.__idmpAttach, AT = await A.load(), host = A.host(), tid = window.__crud.withTipQuery(function (q) { return q("SELECT ad_table_id FROM ad_table WHERE lower(tablename)='c_invoice'", []); })[0].ad_table_id;
+            var uu = window.__crud.withTipQuery(function (q) { return q('SELECT c_invoice_uu AS u FROM c_invoice WHERE c_invoice_id=?', [id]); })[0].u, row = AT.lookup(host, { tableId: tid, recordId: id, recordUU: uu }); if (!row) return null; var ld = await AT.load(row), e = ld.entries[0]; if (!e) return { entries: 0 };
+            var full = window.__crud.withTipQuery(function (q) { return q('SELECT ad_table_id, record_id FROM ad_attachment WHERE ad_attachment_id=?', [row.ad_attachment_id]); })[0] || {}; return { title: row.title, table: full.ad_table_id, record: full.record_id, entries: ld.entries.length, name: e.name, hash: await AT.sha256(e.data), size: e.data.length };
+          }, idA);
+          await pa.evaluate(function () { var c = document.querySelector('#att-ov [data-att="cancel"]'); if (c) c.click(); });
+          check('P3', 'list', 'the toolbar\'s Attachment button is enabled on the draft and the dialog\'s own list names exactly "inv_marked.pdf", its size shown', !!btn && !btn.disabled && !!dlg && J(dlg.opts) === J(['inv_marked.pdf']) && /KB|MB/.test(String(dlg.size)), { btn: btn, dlg: dlg });
+          check('P3', 'bytes', 'the bytes read back from the attachment == the dropped PDF (sha256 ' + sha(M1.pdf).slice(0, 12) + '..., ' + M1.pdf.length + ' bytes); the row is C_Invoice (318) + Record_ID ' + idA + ', one entry',
+            !!back && back.entries === 1 && back.hash === sha(M1.pdf) && back.size === M1.pdf.length && Number(back.table) === 318 && Number(back.record) === Number(idA) && back.name === 'inv_marked.pdf', { back: back });
+        });
+        if (on('P2')) await guard('P2', 'window', 'the window in front', async function () {
+          var s0 = await snap(pa);
+          check('P2', 'landed', 'the standard window ' + WINA + ' is in front, its tabs are the dictionary\'s in order (' + J(dictTabsA) + '), its form shows the draft (DocumentNo ' + PNO + ', grand total 153.5, DocStatus IP), "Record 1 of 1"',
+            J(s0.tabs) === J(dictTabsA) && dictTabsA.length > 1 && s0.form.documentno === PNO && Number(s0.form.grandtotal) === 153.5 && s0.form.docstatus === 'IP' && /Record 1 of 1/.test(s0.status), { tabs: s0.tabs, form: s0.form, status: s0.status });
+          var g = await grid(pa), r0 = g.rows[0] || { cells: {} };
+          check('P2', 'grid', 'the grid shows exactly 1 row whose record id == the committed C_Invoice_ID (' + idA + ') and whose DocumentNo is ' + PNO, g.rows.length === 1 && r0.table === 'C_Invoice' && Number(r0.id) === Number(idA) && r0.cells.DocumentNo === PNO, { rows: g.rows.map(function (r) { return [r.table, r.id, r.cells.DocumentNo]; }), id: idA });
+          var saves0 = logOf(pa, /^§CRUD-(PERSIST|GROUP-PERSIST)/).length;
+          await tab(pa, dictTabsA[1]); var gl = await grid(pa), lDb = await qa('SELECT c_invoiceline_id FROM c_invoiceline WHERE c_invoice_id=? ORDER BY line', [idA]);
+          check('P2', 'lines', 'tab "' + dictTabsA[1] + '" shows the 2 lines WITHOUT any Save: 2 grid rows whose ids are the books\' C_InvoiceLine ids of the draft; no save happened in the page', gl.rows.length === 2 && lDb.length === 2 && J(gl.rows.map(function (r) { return Number(r.id); }).sort()) === J(lDb.map(function (r) { return Number(r.c_invoiceline_id); }).sort()) && logOf(pa, /^§CRUD-(PERSIST|GROUP-PERSIST)/).length === saves0, { rows: gl.rows.map(function (r) { return [r.table, r.id]; }), db: lDb });
+          await tab(pa, dictTabsA[0]);
+          var n0z = pa.__log.length; await pa.evaluate(function (w, id) { return window.IdmpHost.zoom(w, null, id); }, WINA, idA); await waitLog(pa, /^§ZOOM window=/, n0z, 60000); await sleep(1500);   // back to the form of the draft (the grid view has no document action bar)
+          var legal = await pa.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('[data-doc-action]'), function (b) { return b.getAttribute('data-doc-action'); }); }), nC = pa.__log.length;
+          await pa.evaluate(function () { var b = document.querySelector('[data-doc-action="CO"]'); if (b) b.click(); });
+          var committed = await waitLog(pa, /^§CRUD process committed key=c_invoice/, nC, 60000).catch(function () { return '(no signed commit line within 60 s)'; }); await sleep(1500);
+          var tipInv = (await qa('SELECT docstatus, posted, processed FROM c_invoice WHERE c_invoice_id=?', [idA]))[0] || {};
+          var facts = (await qa('SELECT account_id AS a, amtacctdr AS d, amtacctcr AS c FROM fact_acct WHERE ad_table_id=318 AND record_id=? ORDER BY account_id, amtacctdr, amtacctcr', [idA])).map(function (r) { return [Number(r.a), cents(r.d), cents(r.c)]; });
+          var oc = await K.load(), cRun = oracleRun(oc, 'PCO-1', 'CO'), FACTS = oc.q('SELECT account_id AS a, amtacctdr AS d, amtacctcr AS c FROM fact_acct WHERE ad_table_id=318 AND record_id=(SELECT c_invoice_id FROM c_invoice WHERE documentno=?) ORDER BY account_id, amtacctdr, amtacctcr', ['PCO-1']).map(function (r) { return [Number(r.a), cents(r.d), cents(r.c)]; });
+          check('P2', 'complete', 'the window\'s OWN Complete (data-doc-action CO among ' + J(legal) + ') completes it: DocStatus CO, Posted Y, and the Fact_Acct rows (account, debit, credit) are EXACTLY the ' + FACTS.length + ' the §24 oracle makes (Import Invoice with DocAction CO)',
+            legal.indexOf('CO') >= 0 && cRun.ok && /verifyChain=ok/.test(committed) && tipInv.docstatus === 'CO' && tipInv.posted === 'Y' && tipInv.processed === 'Y' && FACTS.length === 6 && J(facts) === J(FACTS), { legal: legal, committed: String(committed).slice(0, 120), tip: tipInv, facts: facts, oracle: FACTS });
+        });
+        // P1b: the marks alone (no history inside): the ERP reads the PRINTED page - it has nothing else to read from
+        if (on('P1')) await guard('P1', 'no-history', 'marks, no history', async function () {
+          var nh = await withoutHistory(await mk({ number: 'INV-2026-0043' })), n0 = pa.__log.length, o2 = await oracleP('INV-2026-0043');
+          await dropFiles(pa, [{ name: 'inv_marks_only.pdf', bytes: nh }], '#idmp-content'); await waitDone(pa, ['inv_marks_only.pdf'], n0).catch(function () { /* judged */ }); await sleep(2500);
+          var rows = await noteRows(pa), fp = await fingerprint(qa, 'INV-2026-0043'), st = logOf(pa, /^§DOOR-DROP-PDF .* history=/, n0)[0] || '';
+          say('  page: ' + st);
+          check('P1', 'no-history', 'a PDF that carries the marks but NO history is read from its printed page: its draft INV-2026-0043 is the node oracle\'s fingerprint (' + o2.fp.length + ' bytes), the page says history=none', rows.length === 1 && rows[0].state === 'drafted' && o2.fp !== '[]' && fp === o2.fp && /history=none/.test(st), { rows: rows, same: fp === o2.fp, st: st });
+        });
+        if (on('P8')) {
+          pcost = logOf(pa, /^§DOOR-DROP-COST-PDF/, fromA)[0] || '';
+          var reqsAfter = (await pdfFiles()).filter(function (r) { return PDFREQ.test(r); }), pl = (pcost.match(/loaded=(\S*)/) || [])[1] || '', pcb = Number((pcost.match(/bytes=(\d+)/) || [])[1]), pcr = Number((pcost.match(/requests=(\d+)/) || [])[1]);
+say('§DOORDROP-COSTPDF ' + (pcost || '(no §DOOR-DROP-COST-PDF line)').replace(/^§DOOR-DROP-COST-PDF /, ''));
+          check('P8', 'lazy', 'BEFORE the first PDF drop the page had requested none of the PDF files (pdf.js, its worker, the readers, the marks: ' + J(reqsBeforeP) + ') and held none (' + J(globalsBefore) + ')', reqsBeforeP.length === 0 && globalsBefore.pdfjs === 'undefined' && globalsBefore.open === 'undefined' && globalsBefore.marks === 'undefined' && globalsBefore.reader === 'undefined', { reqs: reqsBeforeP, globals: globalsBefore });
+          check('P8', 'cost', 'the first PDF drop\'s cost is a § line (requests ' + pcr + ', bytes ' + pcb + ', ms, heap) and the files that came with it include pdf.min.js, pdf_open.js, report_reader.js, pdf_history.js, door_marks.js; the page then holds them (' + reqsAfter.length + ' requests)',
+            /ms=\d+ heapMB=-?\d+/.test(pcost) && /pdf\.min/.test(pl) && /pdf_open/.test(pl) && /report_reader/.test(pl) && /pdf_history/.test(pl) && /door_marks/.test(pl) && pcr >= 6 && pcb > 100000 && reqsAfter.length >= 5, { cost: pcost, reqs: reqsAfter.length });
+        }
+        await pa.close().catch(function () { /* gone */ });
+      }
+      await cP.close();
+
+      // ── B: refusals (P5), each judged on the books before and after ──
+      if (on('P5')) {
+        var cB = await B.browser.createBrowserContext(), UNM = await mk({ number: 'INV-2026-0050' });
+        var refuseP = async function (page, key, rule, files, rx) {
+          var s0 = await sig(page).catch(function () { return '(no books yet)'; }), n0 = page.__log.length;
+          await dropFiles(page, files); await waitDone(page, files.map(function (f) { return f.name; }), n0); var rows = await noteRows(page), s1 = await sig(page).catch(function () { return '(no books yet)'; }), persisted = logOf(page, /^§CRUD-GROUP-PERSIST/, n0).length;
+          say('  page: ' + J(rows)); check('P5', key, rule + '; 0 groups committed, no attachment, the books unchanged (' + s0 + ')', rows.length === files.length && rows.every(function (r, i) { return r.state === 'refused' && rx[i].test(r.text); }) && persisted === 0 && s0 === s1, { rows: rows, persisted: persisted, before: s0, after: s1 });
+        };
+        await guard('P5', 'hq', 'logged in at HQ', async function () {
+          var p = await erpOpen(cB, 'erp/idempiere.html'); await erpLogin(p, 11);
+          await refuseP(p, 'unmarked', 'a PDF with no marks (the plain page) is refused: "This file is not marked for the ERP yet."', [{ name: 'plain.pdf', bytes: UNM.plain }], [/^plain\.pdf: This file is not marked for the ERP yet\.$/]);
+          // a figure changed by ANOTHER tool, consistently (price, line amount, subtotal and total all move together): every arithmetic check would pass; only the history carried inside the file notices
+          var R = M1.R, edits = [['D8', '62.75'], ['E8', '125.50'], ['E11', '155.50'], ['E12', '155.50']].map(function (e) { return { cell: e[0], page: 1, box: R.map[e[0]].box, oldText: R.sheet[e[0]].text, newText: e[1] }; });
+          var W = await PW.rewriteNumbers(M1.pdf, edits, { substitute: true }); if (!W.ok) throw new Error('the test file could not be made: ' + J(W.refused));
+          await refuseP(p, 'changed-outside', 'a marked PDF whose price, line amount, subtotal and total were changed together by another tool (it still adds up) is refused: its history does not match the printed page - "changed outside the PDF page ... Open it on the PDF page and save it again"', [{ name: 'changed.pdf', bytes: Buffer.from(W.bytes) }], [/^changed\.pdf: This PDF was changed outside the PDF page: D8 prints 62\.75, but the history kept inside it says 61\.75\. Open it on the PDF page and save it again\.$/]);
+          await refuseP(p, 'damaged', 'a damaged PDF (the first 600 bytes of a marked one) and a bare header are each refused in words: "This PDF is damaged and could not be opened"', [{ name: 'cut.pdf', bytes: M1.pdf.subarray(0, 600) }, { name: 'bare.pdf', bytes: Buffer.from('%PDF-1.4\n%x\n') }], [/^cut\.pdf: This PDF is damaged and could not be opened/, /^bare\.pdf: This PDF is damaged and could not be opened/]);
+          await refuseP(p, 'not-ready', 'marks that no longer fit the page (the lines add up to 153.5 but the subtotal prints 99.00: an unmarked-history PDF made by another tool) are refused in the page\'s plain words, not the engine\'s',
+            [{ name: 'bad_sub.pdf', bytes: await withoutHistory(await mk({ number: 'INV-2026-0051', subtotal: '99.00' })) }], [/^bad_sub\.pdf: Not filed: The lines add up to 153\.50, but the subtotal prints 99\.00\.$/]);
+          await p.close();
+        });
+        await guard('P5', 'org-star', 'organisation *', async function () {
+          var p = await erpOpen(cB, 'erp/idempiere.html'); await erpLogin(p, null);
+          await refuseP(p, 'org-star', 'logged in with organisation * a marked PDF is refused in words ("Choose an organisation at login: a document cannot be filed under *.")', [{ name: 'inv_marked.pdf', bytes: M1.pdf }], [/^inv_marked\.pdf: Choose an organisation at login: a document cannot be filed under \*\.$/]);
+          await p.close();
+        });
+        await cB.close();
+      }
+
+      // ── C: slice A's .xlsx on the EXISTING workbook path (P4) ──
+      if (on('P4')) {
+        var cC = await B.browser.createBrowserContext();
+        await guard('P4', 'xlsx', 'the marked workbook', async function () {
+          var p = await erpOpen(cC, 'erp/idempiere.html'); await erpLogin(p, 11); var q = erpQT(p), n0 = p.__log.length;
+          await dropFiles(p, [{ name: 'inv_marked.xlsx', bytes: M1.xlsx }], '#idmp-content'); await waitDone(p, ['inv_marked.xlsx'], n0).catch(function () { /* judged */ }); await sleep(2500);
+          var inv = await q('SELECT docstatus, posted FROM c_invoice WHERE documentno=?', [PNO]), fp = inv.length ? await fingerprint(q, PNO) : '[]', rows = await noteRows(p), cost = logOf(p, /^§DOOR-DROP-COST /, n0)[0] || '', ld = (cost.match(/loaded=(\S*)/) || [])[1] || '';
+          say('  page: ' + J(rows));
+          if (!fpOracle) fpOracle = (await oracleP(PNO)).fp;
+          check('P4', 'same', 'slice A\'s saved .xlsx, dropped, drafts ONE invoice ' + PNO + ' In Progress (not posted) whose fingerprint is the node oracle\'s' + (fpP1 ? ' AND the PDF drop\'s (P1)' : '') + ', through the EXISTING workbook readers (no PDF file requested: ' + ld + ')',
+            inv.length === 1 && inv[0].docstatus === 'IP' && inv[0].posted === 'N' && fp === fpOracle && (!fpP1 || fp === fpP1) && rows.length === 1 && rows[0].state === 'drafted' && !PDFREQ.test(ld.replace(/sheet_history\.js/, '')) && /xlsx\.mini/.test(ld), { inv: inv, same: fp === fpOracle, samePdf: fpP1 ? fp === fpP1 : 'n/a', rows: rows, loaded: ld });
+          await p.close();
+        });
+        await cC.close();
+      }
+
+      // ── D: a supplier invoice -> the purchase window (P6); a printed currency -> the draft's currency (P9) ──
+      if (on('P6') || on('P9')) {
+        var cD = await B.browser.createBrowserContext();
+        await guard('P6', 'supplier', 'the supplier invoice', async function () {
+          var p = await erpOpen(cD, 'erp/idempiere.html'); await erpLogin(p, 11); var q = erpQT(p), qd = erpQ(p);
+          if (on('P6')) {
+            var SUP = await mk({ number: 'SUP-2026-0001', customer: 'C&W' }, { kind: 'supplier', header: { grandtotal: null } }), dt = (await qd("SELECT ad_window_id AS so, po_window_id AS po FROM ad_table WHERE lower(tablename)='c_invoice'", []))[0];
+            var wn = async function (id) { return (await qd('SELECT name FROM ad_window WHERE ad_window_id=?', [id]))[0].name; }, soName = await wn(dt.so), poName = await wn(dt.po), n0 = p.__log.length;
+            await dropFiles(p, [{ name: 'supplier.pdf', bytes: SUP.pdf }], '#idmp-content'); await waitDone(p, ['supplier.pdf'], n0).catch(function () { /* judged */ }); await sleep(2500);
+            var inv = (await q('SELECT * FROM c_invoice WHERE documentno=?', ['SUP-2026-0001']))[0] || {}, s = await snap(p), dr = logOf(p, /^§DOOR-DROP-DRAFT/, n0)[0] || '', rows = await noteRows(p);
+            var poTabs = (await qd("SELECT Name AS n FROM AD_Tab WHERE AD_Window_ID=? AND IsActive='Y' ORDER BY SeqNo", [dt.po])).map(function (r) { return r.n; });
+            say('  page: ' + dr); say('  page: ' + J(rows));
+            check('P6', 'purchase-window', 'a SUPPLIER invoice (AP Invoice, IsSOTrx N) is drafted In Progress and opens in the PURCHASE window of the dictionary (AD_Table.PO_Window_ID ' + dt.po + ' "' + poName + '", not the sales window ' + dt.so + ' "' + soName + '"): the open window\'s tab is "' + poName + '", its tabs are that window\'s, its form shows the draft',
+              inv.issotrx === 'N' && inv.docstatus === 'IP' && inv.posted === 'N' && dt.po !== dt.so && s.wins.indexOf(poName) >= 0 && s.wins.indexOf(soName) < 0 && J(s.tabs) === J(poTabs) && s.form.documentno === 'SUP-2026-0001' && new RegExp('window=' + dt.po + ' ').test(dr), { issotrx: inv.issotrx, status: inv.docstatus, wins: s.wins, tabs: s.tabs, po: poTabs, form: s.form, line: dr });
+          }
+          if (on('P9')) {
+            var n1 = p.__log.length, pk = { header: { currency: 'D5' } }, EUR = await mk({ number: 'CUR-2026-0001', currency: 'EUR' }, pk), USD0 = await mk({ number: 'CUR-2026-0002', currency: 'EUR' });
+            var eur = (await qd("SELECT c_currency_id AS id FROM c_currency WHERE iso_code='EUR'", []))[0].id, usd = (await qd("SELECT c_currency_id AS id FROM c_currency WHERE iso_code='USD'", []))[0].id;
+            await dropFiles(p, [{ name: 'cur_eur.pdf', bytes: EUR.pdf }], '#idmp-content'); await waitDone(p, ['cur_eur.pdf'], n1).catch(function () { /* judged */ }); await sleep(2000);
+            var n2 = p.__log.length; await dropFiles(p, [{ name: 'cur_unmarked.pdf', bytes: USD0.pdf }], '#idmp-content'); await waitDone(p, ['cur_unmarked.pdf'], n2).catch(function () { /* judged */ }); await sleep(2000);
+            var ie = (await q('SELECT c_currency_id, docstatus FROM c_invoice WHERE documentno=?', ['CUR-2026-0001']))[0] || {}, iu = (await q('SELECT c_currency_id, docstatus FROM c_invoice WHERE documentno=?', ['CUR-2026-0002']))[0] || {};
+            say('  page: ' + J(await noteRows(p)));
+            check('P9', 'currency', 'the printed code EUR marked as Currency drafts the invoice in EUR (C_Currency_ID ' + eur + ') through Import Invoice\'s own "Set Currency" (ImportInvoice.java:205-212); the same page with the code NOT marked drafts in the price list\'s currency USD (' + usd + ') as before',
+              Number(ie.c_currency_id) === Number(eur) && ie.docstatus === 'IP' && Number(iu.c_currency_id) === Number(usd) && iu.docstatus === 'IP' && eur !== usd, { marked: ie, unmarked: iu, eur: eur, usd: usd });
+          }
+          await p.close();
+        });
+        await cD.close();
+      }
+
+      // ── E: "Use <Name>" (P7) ──
+      if (on('P7')) {
+        var cE = await B.browser.createBrowserContext();
+        await guard('P7', 'use', 'Use <Name>', async function () {
+          var p = await erpOpen(cE, 'erp/idempiere.html'); await erpLogin(p, 11); var q = erpQT(p), cnt = async function (sql, a) { return Number((await q(sql, a || []))[0].n); };
+          var askU = function () { return p.evaluate(function () { var d = document.getElementById('door-drop-ask'); return d ? { text: (d.querySelector('[data-ask="text"]') || {}).textContent, focus: (document.activeElement && document.activeElement.getAttribute('data-ask')) || null, buttons: Array.prototype.map.call(d.querySelectorAll('button'), function (b) { return b.getAttribute('data-ask') + ':' + b.textContent; }) } : null; }); };
+          var waitU = async function (from, re) { await waitLog(p, re || /^§DOOR-DROP-USE-SHOWN/, from, 60000).catch(function () { /* judged */ }); await sleep(300); return askU(); };
+          var gSince = function (from) { return logOf(p, /^§CRUD-GROUP-PERSIST ops=\d+/, from).length; };
+          var bpAll = function () { return cnt('SELECT count(*) AS n FROM c_bpartner'); }, cw = (await q("SELECT c_bpartner_id AS id, value, name FROM c_bpartner WHERE value='C&W'", []))[0];
+          var CW = await mk({ number: 'USE-0001', customer: 'C&W Construction' });
+          // 1. the offer: exactly one active partner is named "C&W Construction" (key C&W); Escape = Cancel writes nothing
+          var s0 = await sig(p), bp0 = await bpAll(), n0 = p.__log.length;
+          await dropFiles(p, [{ name: 'use1.pdf', bytes: CW.pdf }], '#idmp-content'); var a1 = await waitU(n0), open1 = gSince(n0), sOpen = await sig(p);
+          check('P7', 'offer', 'a PDF printing the partner as "C&W Construction" (not a search key; the one active partner of that Name has the key C&W) shows ONE dialog BEFORE any op naming both, with Cancel / Create new / Use C&W Construction, focus on Use; while it is open 0 groups, books unchanged',
+            !!a1 && a1.text === 'use1.pdf: The partner "C&W Construction" is not in the books under that key, but a Business Partner named "C&W Construction" is (key C&W). Use C&W Construction, or create a new partner?' && J(a1.buttons) === J(['cancel:Cancel', 'create:Create new', 'use:Use C&W Construction']) && a1.focus === 'use' && open1 === 0 && sOpen === s0, { ask: a1, groups: open1, same: sOpen === s0 });
+          await p.keyboard.press('Escape'); await waitDone(p, ['use1.pdf'], n0); var r1 = await noteRows(p), s1 = await sig(p);
+          check('P7', 'cancel', 'Escape = Cancel: the dialog is gone, 0 groups, no partner, no draft, no attachment, the books equal to before, and the line says nothing was created', (await askU()) === null && gSince(n0) === 0 && s1 === s0 && (await bpAll()) === bp0 && r1.length === 1 && r1[0].state === 'cancelled' && /Cancelled: nothing was created\./.test(r1[0].text), { rows: r1, same: s1 === s0 });
+          // 2. Create new: the engine's ordinary answer (no country is printed, so legacy cannot make the partner), nothing created
+          var n2 = p.__log.length; await dropFiles(p, [{ name: 'use1.pdf', bytes: CW.pdf }], '#idmp-content'); await waitU(n2); await p.click('#door-drop-ask [data-ask="create"]'); await settle(p, 'use1.pdf', n2); var r2 = await noteRows(p);
+          check('P7', 'create-new', 'Create new takes the printed text as the key as before: legacy\'s Import Invoice cannot make a partner without a country and says so in words; 0 groups, 0 partners created', r2.length === 1 && r2[0].state === 'refused' && /Invalid Country, No BPartner/.test(r2[0].text) && gSince(n2) === 0 && (await bpAll()) === bp0, { rows: r2 });
+          // 3. Use (Enter on the focused button): the draft is on THAT partner; the staged row's key is the only thing changed; nothing created
+          var n3 = p.__log.length; await dropFiles(p, [{ name: 'use1.pdf', bytes: CW.pdf }], '#idmp-content'); await waitU(n3); await p.keyboard.press('Enter'); await settle(p, 'use1.pdf', n3); await sleep(2000);
+          var r3 = await noteRows(p), inv = (await q('SELECT c_invoice_id, c_bpartner_id, docstatus, posted FROM c_invoice WHERE documentno=?', ['USE-0001']))[0] || {}, newLogs = logOf(p, /^§IMPORT_INVOICE_NEW-BP/, n3).length, g3 = logOf(p, /^§CRUD-GROUP-PERSIST ops=\d+/, n3).map(function (l) { return Number((l.match(/ops=(\d+)/) || [])[1]); });
+          check('P7', 'use', 'Use (Enter on the focused button): ONE draft USE-0001 In Progress on the existing partner C&W (C_BPartner_ID ' + (cw && cw.id) + '), 0 partners created (the partner count stays ' + bp0 + ', no new-partner step ran), 2 groups (the draft, the attachment), the words say which partner was used',
+            !!cw && Number(inv.c_bpartner_id) === Number(cw.id) && inv.docstatus === 'IP' && inv.posted === 'N' && (await bpAll()) === bp0 && newLogs === 0 && g3.length === 2 && r3.length === 1 && r3[0].state === 'drafted' && /Used the existing Business Partner C&W Construction \(key C&W\)\./.test(r3[0].text) && !/Created:/.test(r3[0].text), { inv: inv, cw: cw, bp: [bp0, await bpAll()], newLogs: newLogs, groups: g3, rows: r3 });
+          // 4. the same offer when legacy COULD make the partner (a country is printed): Use still creates nothing
+          var CW2 = await mk({ number: 'USE-0002', customer: 'C&W Construction', country: 'FR' }, { header: { countrycode: 'D4' } }), n4 = p.__log.length;
+          await dropFiles(p, [{ name: 'use2.pdf', bytes: CW2.pdf }], '#idmp-content'); var a4 = await waitU(n4); await p.click('#door-drop-ask [data-ask="use"]'); await settle(p, 'use2.pdf', n4); await sleep(2000);
+          var inv4 = (await q('SELECT c_bpartner_id, docstatus FROM c_invoice WHERE documentno=?', ['USE-0002']))[0] || {}, r4 = await noteRows(p);
+          check('P7', 'use-needs-master', 'with a country printed (legacy would create the partner) the same offer appears and Use drafts USE-0002 on C&W with 0 partners created, no "Create them" dialog', !!a4 && /Use C&W Construction/.test(a4.text) && Number(inv4.c_bpartner_id) === Number(cw.id) && inv4.docstatus === 'IP' && (await bpAll()) === bp0 && r4[0].state === 'drafted' && !(await askU()), { ask: a4 && a4.text, inv: inv4, rows: r4 });
+          // 5. two equal names: no offer. Two partners named "Twin Partner Ltd" are made the way a user makes them (a workbook drop, then OK); a PDF printing that name is then NOT offered "Use"
+          var lines = SAMPLE.LINES.map(function (l) { return { product: l.product, description: l.description, qty: l.qty, price: l.price }; });
+          var mkTwin = async function (key, docno, contact, email) {
+            var nn = p.__log.length; await dropFiles(p, [{ name: docno + '.xlsx', bytes: mdBytes({ partner: key, name: 'Twin Partner Ltd', docno: docno, lines: lines, contact: contact, email: email }) }], '#idmp-content');
+            var a = await waitLog(p, /^§DOOR-DROP-(ASK|USE)-SHOWN/, nn, 60000).catch(function () { return ''; }); await sleep(300);
+            if (/USE-SHOWN/.test(a)) { await p.click('#door-drop-ask [data-ask="create"]'); await waitLog(p, /^§DOOR-DROP-ASK-SHOWN/, nn, 60000); await sleep(300); }
+            await p.click('#door-drop-ask [data-ask="ok"]'); await waitDone(p, [docno + '.xlsx'], nn); await sleep(1500); return /USE-SHOWN/.test(a);
+          };
+          var offeredA = await mkTwin('TW-A', 'TW-0001', 'Tina Twin', 'tina@twin.example.test'), offeredB = await mkTwin('TW-B', 'TW-0002', 'Tom Twin', 'tom@twin.example.test');
+          var twins = await cnt("SELECT count(*) AS n FROM c_bpartner WHERE name='Twin Partner Ltd'");
+          check('P7', 'twin-setup', 'the second partner of the same Name is made through the dialogs: the first drop (no partner of that name) is NOT offered Use, the second IS (one equal name) and Create new makes it: two partners named "Twin Partner Ltd"', offeredA === false && offeredB === true && twins === 2, { offeredA: offeredA, offeredB: offeredB, twins: twins });
+          var TW = await mk({ number: 'TW-0003', customer: 'Twin Partner Ltd' }), s5 = await sig(p), n5 = p.__log.length;
+          await dropFiles(p, [{ name: 'twin.pdf', bytes: TW.pdf }], '#idmp-content'); await waitDone(p, ['twin.pdf'], n5); var r5 = await noteRows(p), s6 = await sig(p);
+          check('P7', 'two-equal', 'a PDF printing "Twin Partner Ltd" (TWO active partners have that Name) is NOT offered Use (0 Use dialogs), is refused in words that say why ("2 Business Partners are already named ... so none can be picked for you"); nothing written', logOf(p, /^§DOOR-DROP-USE-SHOWN/, n5).length === 0 && r5.length === 1 && r5[0].state === 'refused' && /2 Business Partners are already named "Twin Partner Ltd", so none can be picked for you\./.test(r5[0].text) && s5 === s6, { rows: r5, same: s5 === s6 });
+          var TW2 = await mk({ number: 'TW-0004', customer: 'Twin Partner Ltd', country: 'FR' }, { header: { countrycode: 'D4' } }), n6 = p.__log.length;
+          await dropFiles(p, [{ name: 'twin2.pdf', bytes: TW2.pdf }], '#idmp-content'); var a6 = await waitLog(p, /^§DOOR-DROP-ASK-SHOWN/, n6, 60000).catch(function () { return ''; }); await sleep(300); var d6 = await askU(); await p.keyboard.press('Escape'); await waitDone(p, ['twin2.pdf'], n6);
+          check('P7', 'two-equal-ask', 'with a country printed the dialog is the ordinary "Create them" one (OK / Cancel only, no Use) and it says that 2 Business Partners are already named "Twin Partner Ltd"', !!d6 && /^twin2\.pdf: This document needs 1 new Business Partner \(Twin Partner Ltd\)\. Create it and draft the invoice\? 2 Business Partners are already named "Twin Partner Ltd", so none can be picked for you\.$/.test(d6.text) && J(d6.buttons) === J(['cancel:Cancel', 'ok:OK']) && logOf(p, /^§DOOR-DROP-USE-SHOWN/, n6).length === 0, { ask: d6 });
+          await p.close();
+        });
+        await cE.close();
+      }
+      ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9'].forEach(function (c) { if (on(c)) verdict(c); });
+    }
+
     // ═════════ D6: the existing drop zones still take their own drops with the overlay listening ═════════
     if (on('D6')) {
       var c3 = await B.browser.createBrowserContext();
@@ -496,7 +736,7 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
     if (B.pageErrors.length) say('§DOORDROP-PAGEERRORS n=' + B.pageErrors.length + ' ' + J(B.pageErrors.filter(function (e, i, a) { return a.indexOf(e) === i; }).slice(0, 5)));
     say('§DOORDROP-NET serverRequests=' + NET.requests + ' notGET=' + NET.notGet.length + ' pageRequestsToOtherHosts=' + B.external.length);
     await B.browser.close();
-  } else ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8'].forEach(function (c) { if (on(c)) verdict(c); });
+  } else ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9'].forEach(function (c) { if (on(c)) verdict(c); });
   srv.srv.close();
   if (ACTIVE) say('§DOORDROP-MUTANT-SERVED name=' + ACTIVE.name + ' file=' + ACTIVE.file + ' matches=' + NET.mutantApplied);
 
