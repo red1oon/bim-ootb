@@ -43,7 +43,7 @@ Do not open the `.html` files by double-clicking them. A browser blocks a page o
 
 ## Only the PDF page, a smaller download
 
-The PDF page and Sheet history need about 3 MB, not 580 MB. Copy these items out of the download, keeping the same folder names, into one new folder, and start the server in that folder:
+The PDF page and Sheet history need about 4 MB, not 580 MB. Copy these items out of the download, keeping the same folder names, into one new folder, and start the server in that folder:
 
 - `pdf`
 - `modeller/lib/pdfjs`
