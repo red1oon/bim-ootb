@@ -1038,6 +1038,8 @@ function setupMeasure(A) {
   };
 
   A._dismissClashes = function(keepMatrix) {
+    // WO-51: the clash view dismissed -> Go there's route and its words go too. BEFORE the guard: a #clash= landing flies to its clash without _revealClashes, so _clashRevealActive is false there
+    if (A.closeGoThereRoute) A.closeGoThereRoute('dismiss');
     if (!A._clashRevealActive) return;
     A._goThereButton(false);
     A._replyButton(false);

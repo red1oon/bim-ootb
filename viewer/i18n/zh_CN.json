@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_zh_CN.xml"
   ],
-  "rows": 1146,
-  "translated": 1043,
+  "rows": 1148,
+  "translated": 1045,
   "untranslated": 103
  },
  "labels": {
@@ -1158,10 +1158,12 @@
   "ui_reply_saved": "已保存到本设备上的请求中。",
   "ui_reply_files_sent": "照片和语音文件已发送给团队。",
   "ui_reply_files_queued": "本手机可以连接团队时，照片和语音文件会发送给团队。",
-  "ui_reply_err": "未保存：{why}"
+  "ui_reply_err": "未保存：{why}",
+  "ui_gothere_desc_close": "隐藏路线",
+  "ui_reply_gps_wait": "正在获取您的位置…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [

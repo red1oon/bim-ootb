@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_bl_BD.xml"
   ],
-  "rows": 1146,
-  "translated": 1043,
+  "rows": 1148,
+  "translated": 1045,
   "untranslated": 103
  },
  "labels": {
@@ -1158,10 +1158,12 @@
   "ui_reply_saved": "Ei device-e onurodhe save kora hoyeche.",
   "ui_reply_files_sent": "Chhobi o voice file doler kachhe pathano hoyeche.",
   "ui_reply_files_queued": "Ei phone doler shathe jogajog korte parle chhobi o voice file doler kachhe jabe.",
-  "ui_reply_err": "Save hoyni: {why}"
+  "ui_reply_err": "Save hoyni: {why}",
+  "ui_gothere_desc_close": "Poth lukan",
+  "ui_reply_gps_wait": "Apnar obosthan neoa hochhe…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [

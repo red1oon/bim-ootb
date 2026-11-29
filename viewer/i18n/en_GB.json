@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_en_GB.xml"
   ],
-  "rows": 1146,
+  "rows": 1148,
   "translated": 10,
-  "untranslated": 1136
+  "untranslated": 1138
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1158,10 +1158,12 @@
   "ui_reply_saved": "Saved to the Request on this device.",
   "ui_reply_files_sent": "The photo and voice files were sent to the team.",
   "ui_reply_files_queued": "The photo and voice files go to the team when this phone can reach it.",
-  "ui_reply_err": "Not saved: {why}"
+  "ui_reply_err": "Not saved: {why}",
+  "ui_gothere_desc_close": "Hide the way",
+  "ui_reply_gps_wait": "Getting your location…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [

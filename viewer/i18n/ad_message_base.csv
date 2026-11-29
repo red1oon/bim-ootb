@@ -1001,3 +1001,5 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001144,ui_reply_files_sent,The photo and voice files were sent to the team.,I
 1001145,ui_reply_files_queued,The photo and voice files go to the team when this phone can reach it.,I
 1001146,ui_reply_err,Not saved: {why},I
+1001147,ui_gothere_desc_close,Hide the way,I
+1001148,ui_reply_gps_wait,Getting your location…,I

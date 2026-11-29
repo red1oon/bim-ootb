@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_bn_BD.xml"
   ],
-  "rows": 1146,
-  "translated": 1043,
+  "rows": 1148,
+  "translated": 1045,
   "untranslated": 103
  },
  "labels": {
@@ -1158,10 +1158,12 @@
   "ui_reply_saved": "এই ডিভাইসে অনুরোধে সংরক্ষণ করা হয়েছে।",
   "ui_reply_files_sent": "ছবি ও ভয়েস ফাইল দলকে পাঠানো হয়েছে।",
   "ui_reply_files_queued": "এই ফোন দলের সাথে যোগাযোগ করতে পারলে ছবি ও ভয়েস ফাইল দলের কাছে যাবে।",
-  "ui_reply_err": "সংরক্ষণ হয়নি: {why}"
+  "ui_reply_err": "সংরক্ষণ হয়নি: {why}",
+  "ui_gothere_desc_close": "পথ লুকান",
+  "ui_reply_gps_wait": "আপনার অবস্থান নেওয়া হচ্ছে…"
  },
  "tables": {
-  "AD_Message": 993,
+  "AD_Message": 995,
   "BIM_Element": 153
  },
  "terms": [
