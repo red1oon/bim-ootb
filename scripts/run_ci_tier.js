@@ -13,10 +13,10 @@ const RES = require('../witness_kit/results.js');
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const ROOT = path.join(__dirname, '..'), LIST = path.resolve(ROOT, opt('--list', 'tests/ci_fast_tier.json'));
 const BUDGET = 1000 * +opt('--budget-s', 600), TIMEOUT = 1000 * +opt('--timeout-s', 60);
-/** One run of one listed witness, from the folder it ran from locally. `env` = the environment to run it in (the probe strips outside inputs). */
+/** One run of one listed witness (a red's `tail` = its failed checks first, then the last 3 lines: SHEET_FRONT_DOOR 38 C2, two runner reds were unreadable), from the folder it ran from locally. `env` = the environment to run it in (the probe strips outside inputs). */
 function runOne(w, timeoutMs, env) { const s = Date.now(), r = cp.spawnSync(process.execPath, [path.join(ROOT, w.file)], { cwd: path.join(ROOT, w.cwd || ''), encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, env: env || process.env });
   const out = (r.stdout || '') + (r.stderr || ''), v = RES.verdictOf(out, r.status), timedOut = r.error && r.error.code === 'ETIMEDOUT';
-  return { ok: !timedOut && r.status === 0 && v.verdict === 'PASS', v: timedOut ? 'TIMEOUT' : v.verdict, exit: r.status, secs: (Date.now() - s) / 1000, tail: out.split('\n').filter(Boolean).slice(-3).join(' | ').slice(0, 300) }; }
+  return { ok: !timedOut && r.status === 0 && v.verdict === 'PASS', v: timedOut ? 'TIMEOUT' : v.verdict, exit: r.status, secs: (Date.now() - s) / 1000, tail: out.split('\n').filter(l => / FAIL /.test(l)).slice(0, 3).concat(out.split('\n').filter(Boolean).slice(-3)).join(' | ').slice(0, 1200) }; }
 module.exports = { runOne };
 if (require.main !== module) return;
 const list = JSON.parse(fs.readFileSync(LIST, 'utf8')).witnesses || [];

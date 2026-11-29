@@ -235,7 +235,7 @@ function xlsxHost(wb) { return { getHidden: async function (name) { var ws = wb.
 
   await guard('H11', async function () {
     if (!HAVE_GS) { say('  §PDFHIST-NOTE H11 ghostscript is not installed: nothing judged'); return; }
-    var src = tmpFile(TB), out = path.join(TMP, 'two.pdf'), o = cp.spawnSync('gs', ['-q', '-dNOPAUSE', '-dBATCH', '-sDEVICE=pdfwrite', '-o', out, src, src], { encoding: 'utf8' });
+    var src = tmpFile(TB), out = path.join(TMP, 'two.pdf'), o = cp.spawnSync('gs', ['-q', '-dNOPAUSE', '-dBATCH', '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.4', '-o', out, src, src], { encoding: 'utf8' });
     if (o.status !== 0 || !fs.existsSync(out)) { say('  §PDFHIST-NOTE H11 ghostscript did not make the two-page copy: nothing judged'); return; }
     var two = new Uint8Array(fs.readFileSync(out)), S = await session(two), st = struct(two), cat = st.objs.filter(function (x) { return /\/Type\s*\/Catalog/.test(x.text); })[0];
     say('  §PDFHIST-NOTE H11 ghostscript copy: bytes=' + two.length + ' objects=' + st.objs.length + ' pages=' + S.doc.pages + ' catalogHasNames=' + /\/Names/.test(cat ? cat.text : ''));
