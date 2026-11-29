@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_pt_BR.xml"
   ],
-  "rows": 1147,
-  "translated": 1140,
+  "rows": 1160,
+  "translated": 1153,
   "untranslated": 7
  },
  "labels": {
@@ -1147,6 +1147,19 @@
   "ui_gothere_nostorey": "este modelo não nomeia nenhum nível aqui",
   "ui_gothere_route": "Mostrar o caminho",
   "ui_gothere_wait": "Procurando o lugar…",
+  "ui_reply": "Responder",
+  "ui_reply_note": "Sua resposta…",
+  "ui_reply_photo": "Foto",
+  "ui_reply_usephoto": "Usar foto",
+  "ui_reply_voice": "Voz",
+  "ui_reply_stop": "Parar",
+  "ui_reply_send": "Enviar",
+  "ui_reply_nothing": "Escreva uma nota, ou adicione uma foto ou uma nota de voz, primeiro.",
+  "ui_reply_notfound": "Esta solicitação ainda não chegou a este dispositivo. Abra o ERP e sincronize, depois responda.",
+  "ui_reply_saved": "Salvo na solicitação neste dispositivo.",
+  "ui_reply_files_sent": "Os arquivos de foto e voz foram enviados à equipe.",
+  "ui_reply_files_queued": "Os arquivos de foto e voz vão para a equipe quando este telefone conseguir alcançá-la.",
+  "ui_reply_err": "Não salvo: {why}",
   "ui_clashreq_btn": "Para uma pessoa",
   "ui_clashreq_title": "Compartilhar este conflito com uma pessoa",
   "ui_clashreq_prompt": "E-mail ou número de WhatsApp da pessoa",
@@ -1162,7 +1175,7 @@
   "ui_clashreq_failed": "Não foi possível gravar a Solicitação: {why}. O link sai sem ela."
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [

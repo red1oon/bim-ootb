@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_de_DE.xml"
   ],
-  "rows": 1147,
-  "translated": 1062,
+  "rows": 1160,
+  "translated": 1075,
   "untranslated": 85
  },
  "labels": {
@@ -1147,6 +1147,19 @@
   "ui_gothere_nostorey": "dieses Modell benennt hier kein Geschoss",
   "ui_gothere_route": "Weg zeigen",
   "ui_gothere_wait": "Ort wird gesucht…",
+  "ui_reply": "Antworten",
+  "ui_reply_note": "Ihre Antwort…",
+  "ui_reply_photo": "Foto",
+  "ui_reply_usephoto": "Foto verwenden",
+  "ui_reply_voice": "Sprache",
+  "ui_reply_stop": "Stopp",
+  "ui_reply_send": "Senden",
+  "ui_reply_nothing": "Schreiben Sie zuerst eine Notiz oder fügen Sie ein Foto oder eine Sprachnotiz hinzu.",
+  "ui_reply_notfound": "Diese Anfrage ist noch nicht auf diesem Gerät angekommen. Öffnen Sie das ERP, synchronisieren Sie und antworten Sie dann.",
+  "ui_reply_saved": "Auf diesem Gerät in der Anfrage gespeichert.",
+  "ui_reply_files_sent": "Die Foto- und Sprachdateien wurden an das Team gesendet.",
+  "ui_reply_files_queued": "Die Foto- und Sprachdateien gehen an das Team, sobald dieses Telefon es erreichen kann.",
+  "ui_reply_err": "Nicht gespeichert: {why}",
   "ui_clashreq_btn": "An eine Person",
   "ui_clashreq_title": "Diese Kollision an eine Person senden",
   "ui_clashreq_prompt": "E-Mail oder WhatsApp-Nummer der Person",
@@ -1162,7 +1175,7 @@
   "ui_clashreq_failed": "Die Anfrage konnte nicht geschrieben werden: {why}. Der Link geht ohne sie hinaus."
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [

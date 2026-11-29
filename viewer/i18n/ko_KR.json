@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ko_KR.xml"
   ],
-  "rows": 1147,
-  "translated": 1044,
+  "rows": 1160,
+  "translated": 1057,
   "untranslated": 103
  },
  "labels": {
@@ -1147,6 +1147,19 @@
   "ui_gothere_nostorey": "이 모델은 여기의 층 이름을 정하지 않음",
   "ui_gothere_route": "길 보기",
   "ui_gothere_wait": "위치를 찾는 중…",
+  "ui_reply": "답장",
+  "ui_reply_note": "답변을 입력하세요…",
+  "ui_reply_photo": "사진",
+  "ui_reply_usephoto": "사진 사용",
+  "ui_reply_voice": "음성",
+  "ui_reply_stop": "중지",
+  "ui_reply_send": "보내기",
+  "ui_reply_nothing": "먼저 메모를 쓰거나 사진 또는 음성 메모를 추가하세요.",
+  "ui_reply_notfound": "이 요청이 아직 이 기기에 도착하지 않았습니다. ERP를 열어 동기화한 다음 답장하세요.",
+  "ui_reply_saved": "이 기기의 요청에 저장했습니다.",
+  "ui_reply_files_sent": "사진과 음성 파일을 팀에 보냈습니다.",
+  "ui_reply_files_queued": "사진과 음성 파일은 이 휴대폰이 팀에 연결될 수 있을 때 팀으로 전송됩니다.",
+  "ui_reply_err": "저장되지 않음: {why}",
   "ui_clashreq_btn": "특정인에게",
   "ui_clashreq_title": "이 간섭을 특정인에게 공유",
   "ui_clashreq_prompt": "상대의 이메일 또는 WhatsApp 번호",
@@ -1162,7 +1175,7 @@
   "ui_clashreq_failed": "요청을 쓸 수 없습니다: {why}. 링크는 요청 없이 전송됩니다."
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [

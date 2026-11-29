@@ -499,6 +499,28 @@ function setupMeasure(A) {
     b.style.display = '';
   };
 
+  // WO-44 "Reply": beside Go there, shown only when the link that opened this view carried a Request (A._clashReq, read from `&req=` by viewer/main.js §HASH_PARSE). It only creates the button; the
+  // sheet and everything behind it (viewer/clash_reply.js, the ledger) load with APP.lazy('reply') when it is pressed - nothing of it at boot.
+  A._replyButton = function(show) {
+    var b = document.getElementById('clash-reply-btn');
+    if (!show || !A._clashReq) { if (b) b.style.display = 'none'; return; }
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.id = 'clash-reply-btn';
+      b.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:300;min-height:44px;padding:8px 16px;border:0;border-radius:22px;' +
+        'background:#4fc3f7;color:#000;font:600 16px sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.45);cursor:pointer;touch-action:manipulation';
+      b.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+      b.addEventListener('click', function(e) {
+        e.stopPropagation();
+        A.lazy('reply').then(function() { return A.openClashReply(); }).catch(function(err) { console.warn('§CLASH_REPLY_ERR ' + (err && err.message)); });
+      });
+      document.body.appendChild(b);
+    }
+    b.textContent = '\u{1F4AC} ' + (typeof _TRL !== 'undefined' && _TRL.ui_reply || 'Reply');
+    b.style.display = '';
+    var g = document.getElementById('clash-gothere-btn');   // beside it: to its right, on the same row
+    b.style.left = ((g && g.offsetWidth ? g.offsetLeft + g.offsetWidth : 150) + 8) + 'px';
+  };
+
   // Fly to a specific clash by index — extracted for pointerup (mobile) and click (desktop)
   A._flyToClash = function(idx) {
     var c = (A._currentClashes || [])[idx];
@@ -629,6 +651,7 @@ function setupMeasure(A) {
       A.setOutline(A._clashHighlights.filter(function(m) { return m.isMesh; }), 0xffffff);
     }
     A._goThereButton(true);
+    A._replyButton(true);
     console.log('§CLASH_DETAIL guidA=' + c[0] + ' guidB=' + c[1] + ' overlap=' + ((typeof c[8] === 'number') ? c[8].toFixed(3) : '?') + 'm');
     // HISTORY_SESSION_EVENTS.md A1 — inspecting a clash is a real detail action → one read-only Z dot
     // (look-restore on scrub; never a kernel mutation). Stays page-local (Z), never crowds W.
@@ -1017,6 +1040,7 @@ function setupMeasure(A) {
   A._dismissClashes = function(keepMatrix) {
     if (!A._clashRevealActive) return;
     A._goThereButton(false);
+    A._replyButton(false);
     // Restore materials
     A._clashBackups.forEach(function(b) { b.mesh.material = b.origMat; });
     A._clashBackups = [];

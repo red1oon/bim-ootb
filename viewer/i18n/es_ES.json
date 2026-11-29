@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_es_ES.xml"
   ],
-  "rows": 1147,
-  "translated": 1106,
+  "rows": 1160,
+  "translated": 1119,
   "untranslated": 41
  },
  "labels": {
@@ -1147,6 +1147,19 @@
   "ui_gothere_nostorey": "este modelo no nombra ningún nivel aquí",
   "ui_gothere_route": "Mostrar el camino",
   "ui_gothere_wait": "Buscando el lugar…",
+  "ui_reply": "Responder",
+  "ui_reply_note": "Su respuesta…",
+  "ui_reply_photo": "Foto",
+  "ui_reply_usephoto": "Usar foto",
+  "ui_reply_voice": "Voz",
+  "ui_reply_stop": "Detener",
+  "ui_reply_send": "Enviar",
+  "ui_reply_nothing": "Escriba primero una nota, o añada una foto o una nota de voz.",
+  "ui_reply_notfound": "Esta solicitud aún no ha llegado a este dispositivo. Abra el ERP, sincronice y luego responda.",
+  "ui_reply_saved": "Guardado en la solicitud en este dispositivo.",
+  "ui_reply_files_sent": "Los archivos de foto y voz se enviaron al equipo.",
+  "ui_reply_files_queued": "Los archivos de foto y voz irán al equipo cuando este teléfono pueda alcanzarlo.",
+  "ui_reply_err": "No guardado: {why}",
   "ui_clashreq_btn": "A una persona",
   "ui_clashreq_title": "Compartir este conflicto con una persona",
   "ui_clashreq_prompt": "Su correo o número de WhatsApp",
@@ -1162,7 +1175,7 @@
   "ui_clashreq_failed": "No se pudo escribir la Solicitud: {why}. El enlace sale sin ella."
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [

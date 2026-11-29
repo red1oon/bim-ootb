@@ -177,6 +177,7 @@ function setupSitecam(A) {
   });
 
   A.closeSiteCamera = function() {
+    if (A._camTake) { const t = A._camTake; A._camTake = null; A._camTakeUi(false); try { if (t.cancel) t.cancel(); } catch (e) { console.warn('§CAM_TAKE cancel handler: ' + e.message); } console.log('§CAM_TAKE cancelled'); }   // WO-44: the camera closed without a photo being taken
     if (A._camStream) {
       A._camStream.getTracks().forEach(t => t.stop());
       A._camStream = null;
@@ -454,7 +455,33 @@ function setupSitecam(A) {
     var tp = document.getElementById('clash-toperson-btn'); if (tp) tp.style.display = 'none';   // WO-40: the "To a person" button belongs to a clash snag preview only
   };
 
+  // WO-44 (bim-compiler prompts/MOBILE_PERF.md WO-44): a caller that needs the photo itself (the clash Reply, viewer/clash_reply.js) asks THIS camera for it - one capture path, no second camera.
+  // A.takeSitePhoto(onPhoto(blob), onCancel, label) opens the Site Camera; the preview's first button (label) hands the marked-up JPEG to onPhoto instead of sharing; Save is hidden; nothing is
+  // written to the Issue Log. Closing the camera without taking calls onCancel. Every other use of the camera is unchanged.
+  A._camTake = null;
+  A._camTakeUi = function(on, label) {
+    const sb = document.querySelector('#site-cam-preview-controls button[onclick="shareSitePhoto()"]'), db = document.querySelector('#site-cam-preview-controls button[onclick="downloadSitePhoto()"]');
+    if (sb) { if (on) { if (sb.dataset.takeOrig === undefined) sb.dataset.takeOrig = sb.textContent; sb.textContent = label || sb.textContent; } else if (sb.dataset.takeOrig !== undefined) { sb.textContent = sb.dataset.takeOrig; delete sb.dataset.takeOrig; } }
+    if (db) db.style.display = on ? 'none' : '';
+  };
+  A.takeSitePhoto = function(onPhoto, onCancel, label) {
+    A._pendingClashSnag = null;
+    A._camTake = { cb: onPhoto, cancel: onCancel };
+    A._camTakeUi(true, label);
+    console.log('§CAM_TAKE open');
+    return A.openSiteCamera();
+  };
+  A._camTakeDone = async function() {
+    const t = A._camTake; if (!t) return;
+    const blob = await A._getMarkupBlob(); if (!blob) return;
+    A._camTake = null; A._camTakeUi(false); A._pendingSnagInfo = null;
+    A.closeSitePreview(); A.closeSiteCamera();
+    console.log('§CAM_TAKE done bytes=' + blob.size);
+    t.cb(blob);
+  };
+
   A.shareSitePhoto = async function() {
+    if (A._camTake) { return A._camTakeDone(); }
     // Route clash snags to clash-specific share (has both GUIDs, overlap, deep-link)
     if (A._pendingClashSnag && A._shareClashSnag) { A._shareClashSnag(); return; }
     const blob = await A._getMarkupBlob();

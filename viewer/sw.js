@@ -1140,6 +1140,8 @@ const PRECACHE_ASSETS = [
   'site_progress_view.js',
   'mission_inbox.js',
   'go_there.js',
+  'clash_reply.js',
+  '../erp/ad_attachment.js',
   'cpe_walk.js',
   'cpe_xr.js',
   'lib/mp4_mux.js',   // §MAXQ_MP4 — hand-rolled mp4 muxer; missing => MaxQ silently falls back to webm

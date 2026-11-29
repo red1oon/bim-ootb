@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_en_AU.xml"
   ],
-  "rows": 1147,
+  "rows": 1160,
   "translated": 10,
-  "untranslated": 1137
+  "untranslated": 1150
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1147,6 +1147,19 @@
   "ui_gothere_nostorey": "this model names no level here",
   "ui_gothere_route": "Show the way",
   "ui_gothere_wait": "Finding the place…",
+  "ui_reply": "Reply",
+  "ui_reply_note": "Your answer…",
+  "ui_reply_photo": "Photo",
+  "ui_reply_usephoto": "Use photo",
+  "ui_reply_voice": "Voice",
+  "ui_reply_stop": "Stop",
+  "ui_reply_send": "Send",
+  "ui_reply_nothing": "Write a note, or add a photo or a voice note, first.",
+  "ui_reply_notfound": "This Request has not reached this device yet. Open the ERP and sync, then reply.",
+  "ui_reply_saved": "Saved to the Request on this device.",
+  "ui_reply_files_sent": "The photo and voice files were sent to the team.",
+  "ui_reply_files_queued": "The photo and voice files go to the team when this phone can reach it.",
+  "ui_reply_err": "Not saved: {why}",
   "ui_clashreq_btn": "To a person",
   "ui_clashreq_title": "Share this clash to a person",
   "ui_clashreq_prompt": "Their email or WhatsApp number",
@@ -1162,7 +1175,7 @@
   "ui_clashreq_failed": "The Request could not be written: {why}. The link goes out without it."
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [

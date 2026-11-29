@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_id_ID.xml"
   ],
-  "rows": 1147,
-  "translated": 1044,
+  "rows": 1160,
+  "translated": 1057,
   "untranslated": 103
  },
  "labels": {
@@ -1147,6 +1147,19 @@
   "ui_gothere_nostorey": "model ini tidak menamai lantai di sini",
   "ui_gothere_route": "Tunjukkan jalan",
   "ui_gothere_wait": "Mencari tempat…",
+  "ui_reply": "Balas",
+  "ui_reply_note": "Jawaban Anda…",
+  "ui_reply_photo": "Foto",
+  "ui_reply_usephoto": "Pakai foto",
+  "ui_reply_voice": "Suara",
+  "ui_reply_stop": "Berhenti",
+  "ui_reply_send": "Kirim",
+  "ui_reply_nothing": "Tulis catatan, atau tambahkan foto atau catatan suara, terlebih dahulu.",
+  "ui_reply_notfound": "Permintaan ini belum sampai ke perangkat ini. Buka ERP dan sinkronkan, lalu balas.",
+  "ui_reply_saved": "Disimpan pada Permintaan di perangkat ini.",
+  "ui_reply_files_sent": "File foto dan suara telah dikirim ke tim.",
+  "ui_reply_files_queued": "File foto dan suara akan dikirim ke tim saat ponsel ini dapat menjangkaunya.",
+  "ui_reply_err": "Tidak disimpan: {why}",
   "ui_clashreq_btn": "Ke seseorang",
   "ui_clashreq_title": "Bagikan bentrokan ini ke seseorang",
   "ui_clashreq_prompt": "Email atau nomor WhatsApp mereka",
@@ -1162,7 +1175,7 @@
   "ui_clashreq_failed": "Permintaan tidak dapat ditulis: {why}. Tautan dikirim tanpa permintaan."
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [

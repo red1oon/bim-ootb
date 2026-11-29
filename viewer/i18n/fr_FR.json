@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_fr_FR.xml"
   ],
-  "rows": 1147,
-  "translated": 1044,
+  "rows": 1160,
+  "translated": 1057,
   "untranslated": 103
  },
  "labels": {
@@ -1147,6 +1147,19 @@
   "ui_gothere_nostorey": "ce modèle ne nomme aucun niveau ici",
   "ui_gothere_route": "Montrer le chemin",
   "ui_gothere_wait": "Recherche de l'endroit…",
+  "ui_reply": "Répondre",
+  "ui_reply_note": "Votre réponse…",
+  "ui_reply_photo": "Photo",
+  "ui_reply_usephoto": "Utiliser la photo",
+  "ui_reply_voice": "Voix",
+  "ui_reply_stop": "Arrêter",
+  "ui_reply_send": "Envoyer",
+  "ui_reply_nothing": "Écrivez d'abord une note, ou ajoutez une photo ou une note vocale.",
+  "ui_reply_notfound": "Cette demande n'est pas encore arrivée sur cet appareil. Ouvrez l'ERP et synchronisez, puis répondez.",
+  "ui_reply_saved": "Enregistré dans la demande sur cet appareil.",
+  "ui_reply_files_sent": "Les fichiers photo et voix ont été envoyés à l'équipe.",
+  "ui_reply_files_queued": "Les fichiers photo et voix partiront vers l'équipe dès que ce téléphone pourra la joindre.",
+  "ui_reply_err": "Non enregistré : {why}",
   "ui_clashreq_btn": "À une personne",
   "ui_clashreq_title": "Partager ce conflit avec une personne",
   "ui_clashreq_prompt": "Son e-mail ou son numéro WhatsApp",
@@ -1162,7 +1175,7 @@
   "ui_clashreq_failed": "La Demande n'a pas pu être écrite : {why}. Le lien part sans elle."
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [

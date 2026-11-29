@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_th_TH.xml"
   ],
-  "rows": 1147,
-  "translated": 1044,
+  "rows": 1160,
+  "translated": 1057,
   "untranslated": 103
  },
  "labels": {
@@ -1147,6 +1147,19 @@
   "ui_gothere_nostorey": "แบบจำลองนี้ไม่ระบุชั้นตรงนี้",
   "ui_gothere_route": "แสดงเส้นทาง",
   "ui_gothere_wait": "กำลังหาตำแหน่ง…",
+  "ui_reply": "ตอบกลับ",
+  "ui_reply_note": "คำตอบของคุณ…",
+  "ui_reply_photo": "รูปถ่าย",
+  "ui_reply_usephoto": "ใช้รูปนี้",
+  "ui_reply_voice": "เสียง",
+  "ui_reply_stop": "หยุด",
+  "ui_reply_send": "ส่ง",
+  "ui_reply_nothing": "โปรดเขียนบันทึก หรือเพิ่มรูปถ่ายหรือเสียงก่อน",
+  "ui_reply_notfound": "คำขอนี้ยังมาไม่ถึงอุปกรณ์เครื่องนี้ เปิด ERP แล้วซิงก์ จากนั้นจึงตอบกลับ",
+  "ui_reply_saved": "บันทึกลงในคำขอบนอุปกรณ์เครื่องนี้แล้ว",
+  "ui_reply_files_sent": "ส่งไฟล์รูปถ่ายและเสียงให้ทีมแล้ว",
+  "ui_reply_files_queued": "ไฟล์รูปถ่ายและเสียงจะส่งให้ทีมเมื่อโทรศัพท์เครื่องนี้ติดต่อทีมได้",
+  "ui_reply_err": "ไม่ได้บันทึก: {why}",
   "ui_clashreq_btn": "ถึงบุคคล",
   "ui_clashreq_title": "แชร์การชนกันนี้ถึงบุคคล",
   "ui_clashreq_prompt": "อีเมลหรือหมายเลข WhatsApp ของเขา",
@@ -1162,7 +1175,7 @@
   "ui_clashreq_failed": "เขียนคำขอไม่ได้: {why} ลิงก์จะถูกส่งโดยไม่มีคำขอ"
  },
  "tables": {
-  "AD_Message": 994,
+  "AD_Message": 1007,
   "BIM_Element": 153
  },
  "terms": [
