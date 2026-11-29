@@ -92,7 +92,7 @@
   }
   // 5. types as printed: a number, a bracketed or signed negative, a lone dash (a dash and bare digits count only in a number column),
   //    a figure printed with a CURRENCY MARK before or after it (SHEET_FRONT_DOOR §36 R-A): "RM 1,234.56", "1,234.56 MYR", "-$5", "($5.00)", "RM -5.00", "(12.34 USD)".
-  //    The mark is kept (cur = as printed, mk = where it sat, for the writer); the figure is the same figure without it. One style per figure: "1.234,56" stays refused, with or without a mark.
+  //    The mark is kept (cur = as printed, mk = where it sat, for the writer); the figure is the same figure without it. One style per DOCUMENT (§36 R-A2, below): 1.234,56 is read when the page prints in that style, with or without a mark.
   var ISO = 'AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWG'.split(' ');
   var WORDLIKE = /^(ALL|TOP|PEN|CUP|SOS|MAD|TRY)$/;   // ISO codes that are also English words: a mark only beside a figure that has a decimal point (ALL 12 is not money)
   var MARK = '(?:US\\$|S\\$|RM|Rp|\\$|\u20ac|\u00a3|\u00a5|\u20b9|\u0e3f|' + ISO.join('|') + ')';
@@ -105,14 +105,32 @@
     if (WORDLIKE.test(r.cur) && !/\./.test(r.core)) return null;
     return r;
   }
-  function parseNum(text) {
-    var t = String(text).trim(); if (t === '-' || t === '\u2013' || t === '\u2014') return { v: 0, dp: 0, dash: true, d: '0' };
+  // ONE number style per DOCUMENT (SHEET_FRONT_DOOR §36 R-A2): "dot" = 1,234.56 (today's reading, and the default), "comma" = 1.234,56 (and 9,99 EUR). parseNum takes the style the page was
+  //   decided to print in; "any" is for a caller with no page (is this a figure at all?). The decision itself is styleOf(), made once per page read from the page's OWN figures.
+  var FIG = { dot: /^(\()?(-)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?)(\))?$/, comma: /^(\()?(-)?((?:[1-9]\d{0,2}(?:\.\d{3})+|\d+)(?:,(\d+))?)(\))?$/ };
+  function parseAs(u, style) {
+    var m = FIG[style].exec(u); if (!m || (!!m[1]) !== (!!m[5])) return null;
+    var body = style === 'comma' ? m[3].replace(/\./g, '').replace(',', '.') : m[3].replace(/,/g, ''), v = Number(body); if (m[1] /*MUT-BRACKET*/) v = -v; if (m[2]) v = -v;
+    return { v: v, dp: m[4] ? m[4].length : 0, dash: false, d: (!!m[1] !== !!m[2] ? '-' : '') + body, st: style };   // d: the same number as a decimal STRING (sign, integer part, fraction), never a float (SHEET_FRONT_DOOR §30)
+  }
+  function parseNum(text, style) {
+    var t = String(text).trim(); if (t === '-' || t === '–' || t === '—') return { v: 0, dp: 0, dash: true, d: '0' };
     var mark = /*MUT-CURRENCY*/ stripMark(t), u = mark ? mark.core : t;
-    var m = /^(\()?(-)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?)(\))?$/.exec(u); if (!m || (!!m[1]) !== (!!m[5])) return null;
-    var v = Number(m[3].replace(/,/g, '')); if (m[1] /*MUT-BRACKET*/) v = -v; if (m[2]) v = -v;
-    var n = { v: v, dp: m[4] ? m[4].length : 0, dash: false, d: (!!m[1] !== !!m[2] ? '-' : '') + m[3].replace(/,/g, '') };   // d: the same number as a decimal STRING (sign, integer part, fraction), never a float (SHEET_FRONT_DOOR §30)
+    var n = style === 'comma' ? /*MUT-AMBIG*/ parseAs(u, 'comma') : style === 'any' ? (parseAs(u, 'dot') || parseAs(u, 'comma')) : parseAs(u, 'dot'); if (!n) return null;
     if (mark) { n.cur = mark.cur; n.mk = mark.mk; n.core = mark.core; }
     return n;
+  }
+  // what ONE figure says about the style: 'dot' / 'comma' when only that style reads it, 'amb' when both read it with a separator (1,234  1.234: a thousands mark or a decimal one),
+  //   null when it is not a figure or has no separator (12, -5: the same in both)
+  function styleEvidence(text) {
+    var t = String(text).trim(), mark = stripMark(t), u = mark ? mark.core : t, a = parseAs(u, 'dot'), b = parseAs(u, 'comma');
+    if (!a && !b) return null; if (a && !b) return 'dot'; if (b && !a) return 'comma'; return /[.,]/.test(u) ? 'amb' : null;
+  }
+  // the page's style, from its own figures (the cells of a number column, and any cell printed with a currency mark): only dot-style figures -> dot, only comma-style -> comma,
+  //   both kinds -> 'mixed-refused' (named, never guessed), none that tell -> 'undecided' (read as dot, as before). Ambiguous figures never vote: they follow the style the others decide.
+  function styleOf(texts) {
+    var dot = 0, comma = 0; texts.forEach(function (x) { var e = /*MUT-STYLE*/ styleEvidence(x); if (e === 'dot') dot++; else if (e === 'comma') comma++; });
+    return { style: dot && comma ? /*MUT-MIXED*/ 'mixed-refused' : comma ? 'comma' : dot ? 'dot' : 'undecided', dot: dot, comma: comma };
   }
   function modeShare(vals) { var best = 0; vals.forEach(function (v) { var n = 0; vals.forEach(function (w) { if (Math.abs(w - v) <= EDGE_TOL) n++; }); if (n > best) best = n; }); return vals.length ? best / vals.length : 0; }
 
@@ -153,8 +171,12 @@
     // number columns: the table cells share a right edge or a centre (and do not share a left edge more)
     var numCol = bands.map(function (b, ci) { var cs = colCells[ci]; if (cs.length < 2) return false; var r = modeShare(cs.map(function (c) { return c.x1; })), l = modeShare(cs.map(function (c) { return c.x0; })), m = modeShare(cs.map(function (c) { return (c.x0 + c.x1) / 2; })), a = Math.max(r, m); return a >= 0.6 && a > l; });
     var sheet = {}, map = {}, dpMax = 0;
+    // ONE style for the whole page, decided before any figure is read (SHEET_FRONT_DOOR §36 R-A2)
+    var SD = styleOf(Object.keys(grid).filter(function (a) { return numCol[grid[a].col] || stripMark(grid[a].text.trim()); }).map(function (a) { return grid[a].text; })), style = SD.style;
+    st.style = style; st.styleDot = SD.dot; st.styleComma = SD.comma;
+    if (style === 'mixed-refused') return { ok: false, verdict: 'INCONCLUSIVE', reason: 'two number styles on one page (' + SD.dot + ' figures like 1,234.56 and ' + SD.comma + ' like 1.234,56): not read, nothing guessed', sheet: {}, map: {}, checks: [], stats: st, style: style };
     Object.keys(grid).forEach(function (a) {
-      var g = grid[a], n = parseNum(g.text);
+      var g = grid[a], n = parseNum(g.text, style);
       if (n && !n.cur && !numCol[g.col] && (n.dash || !/[.,()]|^-/.test(g.text))) n = null;   // outside a number column only a figure printed AS a figure (decimals, separators, sign, brackets, a currency mark) is a number; bare digits are a code
       sheet[a] = n ? { v: n.v, t: 'n', text: g.text } : { v: g.text, t: 's', text: g.text };
       /*MUT-CURKEEP*/ if (n && n.cur) sheet[a].cur = n.cur;   // the currency mark as printed (RM, USD, $ ...), kept per cell for the Currency role (SHEET_FRONT_DOOR §34 / §36 R-A)
@@ -167,7 +189,7 @@
     sums.forEach(function (c) { if (c.ok) sheet[c.cell].f = 'SUM(' + c.range + ')'; });
     var verdict = !sums.length ? 'INCONCLUSIVE' : bad.length ? 'DOES_NOT_ADD_UP' : 'ADDS_UP';
     var reason = !sums.length ? 'no total row found: nothing was judged' : bad.length ? bad.map(function (c) { return c.cell + ': printed ' + c.printed.toFixed(dpMax) + (c.kind === 'ROWCELL' ? ' != ' + c.formula + ' gives ' : ' != rows sum ') + c.computed.toFixed(dpMax); }).join('; ') : sums.length + ' totals agree with their rows';
-    return { ok: verdict === 'ADDS_UP', verdict: verdict, reason: reason, sheet: sheet, map: map, checks: checks, stats: st };
+    return { ok: verdict === 'ADDS_UP', verdict: verdict, reason: reason, sheet: sheet, map: map, checks: checks, stats: st, style: style };
   }
 
   // 6. does it add up: found by arithmetic, never declared
@@ -221,19 +243,19 @@
 
   function read(pages, opts) {
     opts = opts || {}; var t0 = Date.now(), pn = opts.page || 1, items = (pages && pages[pn - 1]) || [];
-    var R = readPage(items, pn); R.stats.ms = Date.now() - t0; R.stats.page = pn;
+    var R = readPage(items, pn); if (!R.style) R.style = 'undecided'; R.stats.ms = Date.now() - t0; R.stats.page = pn;
     log('§SHEET_READER verdict=' + R.verdict + ' ok=' + R.ok + ' page=' + pn + ' items=' + R.stats.items + ' lines=' + R.stats.lines + ' cols=' + R.stats.cols + ' cells=' + R.stats.cells +
-      ' blankRows=' + R.stats.blankRows + ' edgeSplits=' + (R.stats.edgeSplits || 0) + ' bandsMerged=' + (R.stats.bandsMerged || 0) + ' boxesTrimmed=' + (R.stats.boxesTrimmed || 0) + ' collisions=' + R.stats.collisions + ' checks=' + R.checks.length + ' ms=' + R.stats.ms + ' reason="' + R.reason + '"');
+      ' blankRows=' + R.stats.blankRows + ' edgeSplits=' + (R.stats.edgeSplits || 0) + ' bandsMerged=' + (R.stats.bandsMerged || 0) + ' boxesTrimmed=' + (R.stats.boxesTrimmed || 0) + ' collisions=' + R.stats.collisions + ' style=' + R.style + ' checks=' + R.checks.length + ' ms=' + R.stats.ms + ' reason="' + R.reason + '"');
     return R;
   }
   function split(a) { var m = /^([A-Z]+)(\d+)$/.exec(a), c = 0; for (var i = 0; i < m[1].length; i++) c = c * 26 + (m[1].charCodeAt(i) - 64); return [c - 1, Number(m[2]) - 1]; }
   // a figure that was printed with a currency mark keeps it in the workbook as its number format ("RM "#,##0.00): the cell is a NUMBER and still shows what the page printed
-  function markFormat(c) { var n = parseNum(c.text), q = function (s) { return '"' + s.replace(/"/g, '""') + '"'; }; return n && n.mk ? (n.mk.at === 'pre' ? q(n.cur + n.mk.sep) + '#,##0.00' : '#,##0.00' + q(n.mk.sep + n.cur)) : '#,##0.00'; }
+  function markFormat(c, style) { var n = parseNum(c.text, style), q = function (s) { return '"' + s.replace(/"/g, '""') + '"'; }; return n && n.mk ? (n.mk.at === 'pre' ? q(n.cur + n.mk.sep) + '#,##0.00' : '#,##0.00' + q(n.mk.sep + n.cur)) : '#,##0.00'; }
   function toWorkbook(XLSX, R) {
     var ws = {}, maxR = 0, maxC = 0, src = [['cell', 'page', 'x0', 'y0', 'x1', 'y1', 'printed']];
     Object.keys(R.sheet).forEach(function (a) {
       var c = R.sheet[a], rc = split(a); /*MUT-XLSX*/ maxC = Math.max(maxC, rc[0]); maxR = Math.max(maxR, rc[1]);
-      ws[a] = c.t === 'n' ? { t: 'n', v: c.v, z: c.cur ? markFormat(c) : '#,##0.00' } : { t: 's', v: c.v }; if (c.f) ws[a].f = c.f;
+      ws[a] = c.t === 'n' ? { t: 'n', v: c.v, z: c.cur ? markFormat(c, R.style) : '#,##0.00' } : { t: 's', v: c.v }; if (c.f) ws[a].f = c.f;
       var m = R.map[a]; src.push([a, m.page, m.box[0], m.box[1], m.box[2], m.box[3], c.text]);
     });
     ws['!ref'] = 'A1:' + colName(maxC) + (maxR + 1);

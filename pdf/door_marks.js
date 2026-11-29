@@ -6,7 +6,7 @@
 //   In a PDF it is the embedded file `_door_tags.json`; in an .xlsx the hidden sheet `_door_tags` (the existing workbook readers read it as they always did). A template is DATA: nothing here names a cell.
 //   The role list comes from door_roles.js, GENERATED from the dictionary (scripts/gen_door_roles.js); the judging is the engine's own (SheetDoor.check, handed in), never a second copy of its arithmetic.
 // EXTRACT ONLY: nothing is defaulted. The only pre-fill is what arithmetic on the page PROVED (suggest): one total that adds its rows up AND two columns that multiply to the column it totals. Numbers are the reader's own
-//   exact decimal string (parseNum().d), in the one style the reader reads (1,234.56); another style is "not a number" in words, never guessed. Plain words in every message: no "template", "tag", "schema".
+//   exact decimal string (parseNum().d), in the style the reader decided for the page (1,234.56 or 1.234,56, one per page); a figure of the other style is "not a number" in words, never guessed. Plain words in every message: no "template", "tag", "schema".
 // API: ROLES, NAME, SHEET, kindOf(key) role(name) bodyRows(R, cols) suggest(SD, R) template(picks, R) picksOf(tpl) cells(tpl, R) judge(SD, tpl, R) parse(text) text(tpl) toWorkbook(XLSX, wb, tpl) value(tpl, R, where, role)
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./door_roles.js'), require('./report_reader.js')); else root.DoorMarks = factory(root.DoorRoles, root.ReportReader); })(typeof self !== 'undefined' ? self : this, function (ROLES, RR) {
   'use strict';
@@ -67,7 +67,7 @@
   function typeOf(tpl, where, role) { var d = def(where, role); return d ? d.type : 'text'; }
   function cells(tpl, R) {
     var out = {}, H = tpl.header || {}, L = tpl.lines || { cols: {} }, sheet = R.sheet || {};
-    var take = function (a, type) { var k = sheet[a]; if (!k) { out[a] = null; return; } if (type === 'number') { var n = RR.parseNum(k.text); out[a] = n ? n.d : k.text; } else out[a] = k.text; };
+    var take = function (a, type) { var k = sheet[a]; if (!k) { out[a] = null; return; } if (type === 'number') { var n = RR.parseNum(k.text, R.style); out[a] = n ? n.d : k.text; } else out[a] = k.text; };
     Object.keys(H).forEach(function (r) { take(H[r], typeOf(tpl, 'header', r)); });
     Object.keys(L.cols || {}).forEach(function (r) { for (var row = L.from; row <= L.to; row++) take(L.cols[r] + row, typeOf(tpl, 'lines', r)); });
     return out;
@@ -84,10 +84,10 @@
     if (!C.qty) missing.push('Press the Quantity column.');
     if (!(L.from > 0 && L.to >= L.from)) missing.push(C.qty || C.price || C.amount ? 'No line rows were found under the column you pressed.' : 'Press the Quantity, Price or Amount column so the page can find the lines.');
     Object.keys(H).forEach(function (r) { var a = H[r]; if (!sheet[a]) problems.push(label('header', r) + ' was marked at ' + a + ', and the page has no text there now.'); });
-    // a figure the page cannot read as a figure is said, not guessed (1,234.56 is the one style it reads)
+    // a figure the page cannot read as a figure is said, not guessed (the page reads one style: 1,234.56 or 1.234,56)
     var figs = []; ['subtotal', 'grandtotal'].forEach(function (r) { if (H[r] && sheet[H[r]]) figs.push([label('header', r), H[r]]); });
     ['qty', 'price', 'amount'].forEach(function (r) { if (C[r] && L.from > 0) for (var row = L.from; row <= L.to; row++) if (sheet[C[r] + row]) figs.push([label('lines', r) + ' on row ' + row, C[r] + row]); });
-    figs.forEach(function (f) { var k = sheet[f[1]]; if (!RR.parseNum(k.text)) problems.push(f[0] + ' prints "' + k.text + '", which is not a number this page reads (it reads figures like 1,234.56).'); });
+    figs.forEach(function (f) { var k = sheet[f[1]]; if (!RR.parseNum(k.text, R.style)) problems.push(f[0] + ' prints "' + k.text + '", which is not a number this page reads (it reads figures like ' + (R.style === 'comma' ? '1.234,56' : '1,234.56') + ').'); });
     var chk = null;
     if (!problems.length && tpl.fixed && H.partner && H.date && (C.product || C.charge) && L.from > 0 && L.to >= L.from) {
       chk = SD.check(tpl, cells(tpl, R));

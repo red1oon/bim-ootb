@@ -451,8 +451,8 @@
   function plan(edit, runs, fonts, opts, taken, ctx) {
     var no = function (reason, message, more) { return { refuse: Object.assign({ cell: edit.cell || null, page: edit.page, reason: reason, message: message }, more || {}) }; };
     var oldText = String(edit.oldText == null ? '' : edit.oldText).trim(), newText = String(edit.newText == null ? '' : edit.newText).trim(), box = edit.box, text = !!opts.text;
-    if (!text && !RR.parseNum(newText)) return no('not-a-number', 'the new text "' + newText + '" is not a number (only a number can go here)');
-    if (!text && !RR.parseNum(oldText)) return no('not-a-number', 'the cell holds "' + oldText + '", which is not a number (only a number can go here)');
+    if (!text && !RR.parseNum(newText, edit.style)) return no('not-a-number', 'the new text "' + newText + '" is not a number (only a number can go here)');
+    if (!text && !RR.parseNum(oldText, edit.style)) return no('not-a-number', 'the cell holds "' + oldText + '", which is not a number (only a number can go here)');
     if (text && !newText) return no('empty-text', 'an empty text would remove the cell (deleting text is not possible here yet): type the new text');
     /*MUT-DROPTHAI*/
     if (text && SHAPED.test(newText)) return no('script-not-supported', 'no font here can show the ' + scriptOf(newText) + ' text "' + newText + '": its letters are shaped by the font and no standard PDF font has them');
@@ -508,7 +508,7 @@
       log('§EDSHEET-FONT cell=' + (edit.cell || '?') + ' page=' + edit.page + ' from=' + sub.from + ' to=' + sub.to + ' standard=' + sub.std + ' why="' + sub.why + '"');
     }
     var r2 = function (v) { return Math.round(v * 1000) / 1000; };
-    return { splices: sp, change: { cell: edit.cell || null, page: edit.page, box: box.slice(), oldText: oldText, newText: newText, font: f.name, size: tr.size, align: align, runs: hits.length, x0Before: r2(X0), x1Before: r2(X1), x0After: r2(nx0), x1After: r2(nx1), fontSub: sub ? { from: sub.from, to: sub.to, missing: sub.missing, standard: sub.std, why: sub.why } : null, clip: !tr.clip ? 'none' : tr.clip.complex ? 'unjudged' : 'rect' } };
+    return { splices: sp, change: { cell: edit.cell || null, style: edit.style, page: edit.page, box: box.slice(), oldText: oldText, newText: newText, font: f.name, size: tr.size, align: align, runs: hits.length, x0Before: r2(X0), x1Before: r2(X1), x0After: r2(nx0), x1After: r2(nx1), fontSub: sub ? { from: sub.from, to: sub.to, missing: sub.missing, standard: sub.std, why: sub.why } : null, clip: !tr.clip ? 'none' : tr.clip.complex ? 'unjudged' : 'rect' } };
   }
 
   // ── one page as the writer sees it, ONE owner (SHEET_FRONT_DOOR §20.2 R3): its runs, fonts and streams, or the reason the whole page is locked.
@@ -599,24 +599,35 @@
   // a figure's currency mark (SHEET_FRONT_DOOR §36 R-A) goes back where the cell printed it: the mark follows the CELL, not the column (a total may print without one).
   //   mk = { at:'pre'|'post', sep, inside } from RR.parseNum(oldText); a new text keeps the same side, the same space, and a sign / bracket inside or outside the mark as the old text had it
   function withMark(text, old) {
-    var n = RR.parseNum(old); if (!n || !n.cur || !text || !/\d/.test(text)) return text;
+    var n = RR.parseNum(old, 'any'); if (!n || !n.cur || !text || !/\d/.test(text)) return text;
     var m = /^(\(|-)?(.*?)(\))?$/.exec(text), o = m[1] || '', body = m[2], c = m[3] || '', k = n.mk;
     return k.at === 'pre' ? (k.inside ? n.cur + k.sep + o + body + c : o + n.cur + k.sep + body + c) : (k.inside ? o + body + k.sep + n.cur + c : o + body + c + k.sep + n.cur);
   }
-  // the typed number, printed the way its column is printed: decimals, grouping, brackets and the dash for zero are READ from the column
-  function formatLike(texts, typed) {
-    var t = String(typed == null ? '' : typed).trim(), m = /^(\()?([-+])?(\d[\d,]*)?(?:\.(\d*))?(\))?$/.exec(t), nums = (texts || []).map(function (x) { var n = RR.parseNum(String(x).trim()); return n ? (n.core || String(x).trim()) : null; }).filter(function (x) { return x != null; });   // a figure printed with a currency mark gives the format of the figure (SHEET_FRONT_DOOR §36 R-A); the mark itself is put back by withMark
-    if (!m || (!m[3] && !m[4]) || (!!m[1]) !== (!!m[5])) return { ok: false, reason: 'not-a-number', message: '"' + t + '" is not a number' };
+  // the typed number, printed the way its column is printed: decimals, grouping, brackets and the dash for zero are READ from the column; the DOCUMENT's style (SHEET_FRONT_DOOR §36 R-A2:
+  //   "dot" 1,234.56 or "comma" 1.234,56) says how the typed figure is written and how the result is printed. A figure typed in the OTHER style is refused by name, never read as something else
+  //   (a typed 0,20 in a dot document was read as 20).
+  var TYPED = { dot: /*MUT-DOTTYPED*/ /^(\()?([-+])?(\d+|\d{1,3}(?:,\d{3})+)?(?:\.(\d*))?(\))?$/, comma: /^(\()?([-+])?(\d+|[1-9]\d{0,2}(?:\.\d{3})+)?(?:,(\d*))?(\))?$/ };
+  function formatLike(texts, typed, style) {
+    var st = style === 'comma' ? 'comma' : 'dot', t = String(typed == null ? '' : typed).trim(), m = TYPED[st].exec(t);
+    if (m && (m[3] || m[4]) && (!!m[1]) === (!!m[5])) return printLike(texts, st, !!m[1] || m[2] === '-', (m[3] || '0').replace(/[.,]/g, ''), m[4] || '', t);
+    var other = TYPED[st === 'comma' ? 'dot' : 'comma'].exec(t);
+    if (other && (other[3] || other[4]) && (!!other[1]) === (!!other[5]) && /[.,]/.test(t)) return { ok: false, reason: 'wrong-style', message: '"' + t + '" is written in the other number style: this document prints figures like ' + (st === 'comma' ? '1.234,56' : '1,234.56') };
+    return { ok: false, reason: 'not-a-number', message: '"' + t + '" is not a number' };
+  }
+  // the same, from the exact decimal string the arithmetic made (-12.50): always dot-written, never the user's text
+  function formatCanon(texts, canon, style) { var m = /^(-)?(\d+)(?:\.(\d+))?$/.exec(canon); return printLike(texts, style === 'comma' ? 'comma' : 'dot', !!m[1], m[2], m[3] || '', canon); }
+  function printLike(texts, st, neg, ip, fp, t) {
+    var nums = (texts || []).map(function (x) { var n = RR.parseNum(String(x).trim(), st); return n ? (n.core || String(x).trim()) : null; }).filter(function (x) { return x != null; });   // a figure printed with a currency mark gives the format of the figure (SHEET_FRONT_DOOR §36 R-A); the mark itself is put back by withMark
     if (!nums.length) return { ok: false, reason: 'no-format', message: 'the column prints no number to take the format from' };
-    var dash = nums.filter(function (x) { return !/\d/.test(x); })[0] || null, digits = nums.filter(function (x) { return /\d/.test(x); });
-    var dp = 0; digits.forEach(function (x) { var k = /\.(\d+)/.exec(x); if (k && k[1].length > dp) dp = k[1].length; });
-    var group = digits.some(function (x) { return /\d,\d{3}/.test(x); }), brackets = digits.some(function (x) { return x[0] === '('; });
-    var neg = !!m[1] || m[2] === '-', ip = (m[3] || '0').replace(/,/g, '').replace(/^0+(?=\d)/, ''), fp = m[4] || '';
+    var C = st === 'comma', gs = /*MUT-STYLEOUT*/ C ? '.' : ',', ds = C ? ',' : '.', dash = nums.filter(function (x) { return !/\d/.test(x); })[0] || null, digits = nums.filter(function (x) { return /\d/.test(x); });
+    var dp = 0; digits.forEach(function (x) { var k = (C ? /,(\d+)/ : /\.(\d+)/).exec(x); if (k && k[1].length > dp) dp = k[1].length; });
+    var group = digits.some(function (x) { return C ? /\d\.\d{3}/.test(x) : /\d,\d{3}/.test(x); }), brackets = digits.some(function (x) { return x[0] === '('; });
+    ip = ip.replace(/^0+(?=\d)/, '');
     if (fp.replace(/0+$/, '').length > dp) return { ok: false, reason: 'too-many-decimals', message: '"' + t + '" has more decimals than the column prints (' + dp + ')' };
     fp = (fp + new Array(dp + 1).join('0')).slice(0, dp);
     if (!/[1-9]/.test(ip + fp)) { if (dash) return { ok: true, text: dash }; neg = false; }
-    if (group) ip = ip.replace(/\B(?=(\d{3})+$)/g, ',');
-    var body = ip + (dp ? '.' + fp : '');
+    if (group) ip = ip.replace(/\B(?=(\d{3})+$)/g, gs);
+    var body = ip + (dp ? ds + fp : '');
     return { ok: true, text: neg ? (brackets ? '(' + body + ')' : '-' + body) : body };
   }
   // which edge does this cell's column keep? Read from the source map: the edge (within 1 pt) most number cells of the column share.
@@ -655,11 +666,11 @@
   // figureEdits(R, cell, typed) -> { ok, same, edits:[{cell,page,box,oldText,newText,align,f}], followed:[cells], reason, message }
   //   the ONE owner of "which cells follow this edit, and to what": the typed figure printed like its column, then every cell a held formula feeds, transitively, each = its printed value + the change
   function figureEdits(R, cell, typed) {
-    var k = R.sheet[cell], f = formatLike(colTexts(R, cell), typed);
+    var k = R.sheet[cell], f = formatLike(colTexts(R, cell), typed, R.style);
     if (!f.ok) return { ok: false, reason: f.reason, message: f.message, edits: [], followed: [] };
-    var mk = function (a, text, formula) { return { cell: a, page: R.map[a].page, box: R.map[a].box, oldText: R.sheet[a].text, newText: /*MUT-KEEPMARK*/ withMark(text, R.sheet[a].text), align: alignOf(R, a).align, f: formula || null }; };
+    var mk = function (a, text, formula) { return { cell: a, style: R.style, page: R.map[a].page, box: R.map[a].box, oldText: R.sheet[a].text, newText: /*MUT-KEEPMARK*/ withMark(text, R.sheet[a].text), align: alignOf(R, a).align, f: formula || null }; };
     if (withMark(f.text, k.text) === k.text) return { ok: true, same: true, edits: [], followed: [] };
-    var delta = decAdd(dec(RR.parseNum(f.text).d), decMul(dec(RR.parseNum(k.text).d), -1)), memo = {}, busy = {}, fail = null, by = {}, edits = [mk(cell, f.text)], followed = [];
+    var delta = decAdd(dec(RR.parseNum(f.text, R.style).d), decMul(dec(RR.parseNum(k.text, R.style).d), -1)), memo = {}, busy = {}, fail = null, by = {}, edits = [mk(cell, f.text)], followed = [];
     formulasOf(R).forEach(function (x) { (by[x.target] = by[x.target] || []).push(x); });
     memo[cell] = delta;   // the typed cell is the root: a formula that FEEDS it (typing over a total) is not run backwards into its rows
     var change = function (a) {
@@ -672,7 +683,7 @@
     Object.keys(by).forEach(change);
     if (fail) return { ok: false, reason: fail.reason, message: fail.message, edits: [], followed: [] };
     Object.keys(by).filter(function (a) { return a !== cell && memo[a].n !== BigInt(0); }).sort(cellOrder).forEach(function (a) {
-      var typedNew = /*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text).d), memo[a])), ft = formatLike(colTexts(R, a), typedNew);
+      var typedNew = /*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text, R.style).d), memo[a])), ft = formatCanon(colTexts(R, a), typedNew, R.style);
       if (!ft.ok) { fail = fail || { reason: ft.reason, message: a + ' (a total that follows ' + cell + ') cannot be written: ' + ft.message }; return; }
       edits.push(mk(a, ft.text, by[a][0].f)); followed.push(a);
     });
@@ -684,7 +695,7 @@
   async function record(H, history, snap, changes, actor, at, name) {
     var next = {}; Object.keys(snap || {}).forEach(function (s) { next[s] = Object.assign({}, snap[s]); });
     var sheet = next[name || 'Report'] = next[name || 'Report'] || {};
-    (changes || []).forEach(function (c) { if (!c.cell) return; var n = RR.parseNum(c.newText); sheet[c.cell] = { v: n ? n.v : c.newText, f: c.f || null }; });   // a typed number; c.f = the formula the re-read still finds there (a total that still adds up stays a SUM, SHEET_FRONT_DOOR §16.2); without one, over a found SUM S9 flags it typedOverFormula
+    (changes || []).forEach(function (c) { if (!c.cell) return; var n = RR.parseNum(c.newText, c.style); sheet[c.cell] = { v: n ? n.v : c.newText, f: c.f || null }; });   // a typed number; c.f = the formula the re-read still finds there (a total that still adds up stays a SUM, SHEET_FRONT_DOOR §16.2); without one, over a found SUM S9 flags it typedOverFormula
     var r = await H.record(history, snap, next, actor, at);
     return { verdict: r.verdict, entry: r.entry, line: r.line, snapshot: next };
   }
@@ -735,5 +746,5 @@
   }
   // any text run, not only numbers (SHEET_FRONT_DOOR §18.5): the same engine, the same all-or-nothing, the same named refusals
   function rewriteText(bytes, edits, opts) { return rewriteNumbers(bytes, edits, Object.assign({}, opts || {}, { text: true })); }
-  return { rewriteNumbers: rewriteNumbers, rewriteText: rewriteText, lockOf: lockOf, inBox: inBox, WIN: WIN, applyToItems: applyToItems, formatLike: formatLike, alignOf: alignOf, record: record, figureEdits: figureEdits, embedFile: embedFile, listRuns: listRuns };
+  return { rewriteNumbers: rewriteNumbers, rewriteText: rewriteText, lockOf: lockOf, inBox: inBox, WIN: WIN, applyToItems: applyToItems, formatLike: formatLike, formatCanon: formatCanon, alignOf: alignOf, record: record, figureEdits: figureEdits, embedFile: embedFile, listRuns: listRuns };
 });
