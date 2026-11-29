@@ -15,12 +15,17 @@
 //   M6 UNMARKED   an unmarked Download PDF / .xlsx are byte-identical to the page BEFORE this change (git commit BASE), clock frozen, instrument proven repeatable first; opening the panel and pressing nothing changes nothing
 //   MUTANTS       (PDFMARKS_MUTANTS=0 skips) a COPY is served / required with one line changed; a CHILD run must print FAIL for the named case; a crash is not a kill: marks not embedded -> M2; the verdict says ready on a wrong
 //                 total -> M4; the date format ignored -> M3 + M4; the role list drifted -> M1
-// INCONCLUSIVE (never PASS) when nothing was judged. Command: env -u DBUS_SESSION_BUS_ADDRESS node pdf/tests/witness_pdf_marks.js
+//   LIVE (§35, SHEET_FRONT_DOOR.md): PDFMARKS_URL=<site url, e.g. https://red1oon.github.io/bim-ootb/pdf/> judges THAT page (a real browser on the site, the same presses and downloads) with the same M1-M5 claims. What needs this
+//                 machine's server or git cannot be judged on a site and is printed "not judged live": M6 (byte-identity to the commit BASE) and the mutants; the verdict is then PASS-PARTIAL, never PASS. The page's own
+//                 request events cannot see what its service worker fetches, so live the request claims read the page's RESOURCE TIMING through an observer installed before any page script runs (a count it cannot take is
+//                 INCONCLUSIVE). A URL that does not open the PDF page: "could not open the page", exit 2, no PASS. The node-side readers (M3's ERP engine) are this tree's, applied to the file the LIVE page handed back.
+// INCONCLUSIVE (never PASS) when nothing was judged. Command: env -u DBUS_SESSION_BUS_ADDRESS node pdf/tests/witness_pdf_marks.js      (live: PDFMARKS_URL=<site url> node ...)
 'use strict';
 var fs = require('fs'), path = require('path'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 if (!global.window) global.window = {};
 if (!global.crypto || !global.crypto.subtle) global.crypto = crypto.webcrypto;
 var ROOT = path.join(__dirname, '..', '..'), PDFD = path.join(ROOT, 'pdf'), ERP = path.join(ROOT, 'erp'), MUTANT = process.env.PDFMARKS_MUTANT || '', CASES = (process.env.PDFMARKS_CASES || 'M1,M2,M3,M4,M5,M6').split(',');
+var LIVE = process.env.PDFMARKS_URL ? String(process.env.PDFMARKS_URL).replace(/#.*$/, '').replace(/\?.*$/, '').replace(/\/index\.html$/, '').replace(/\/+$/, '').replace(/\/pdf$/, '') : '', INCONC = [];   // LIVE: the site root the pdf/ page lives under; INCONC: claims no instrument could judge (they turn PASS into PASS-PARTIAL)
 var BASE = process.env.PDFMARKS_BASE || '17933c2e437c';   // the commit this change started from: M6 serves the page as it was there
 if (!process.env.SQLJS) process.env.SQLJS = path.join(ROOT, 'tests/node_modules/sql.js');
 var puppeteer; try { puppeteer = require('puppeteer'); } catch (e) { try { puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer')); } catch (e2) { puppeteer = null; } }
@@ -28,7 +33,7 @@ var say = function (s) { process.stdout.write(s + '\n'); }, sleep = function (ms
 var TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pdfmarks_')), RES = {}, ALL = { judged: 0, failed: 0 };
 function check(cs, key, rule, ok, info) { var c = RES[cs] = RES[cs] || { judged: 0, failed: 0 }; c.judged++; ALL.judged++; if (!ok) { c.failed++; ALL.failed++; } say('  §PDFMARKS-CHECK case=' + cs + ' key=' + key + ' ' + (ok ? 'OK' : 'FAIL') + ' rule="' + rule + '"' + (ok ? '' : ' got=' + J(info).slice(0, 600))); }
 function note(s) { say('  §PDFMARKS-NOTE ' + s); }
-function verdict(cs) { var c = RES[cs] || { judged: 0, failed: 0 }; var v = !c.judged ? 'INCONCLUSIVE' : c.failed ? 'FAIL' : 'PASS'; say('§PDFMARKS-' + cs + ' verdict=' + v + ' judged=' + c.judged + ' failed=' + c.failed + (MUTANT ? ' mutant=' + MUTANT : '')); return v; }
+function verdict(cs) { var c = RES[cs] || { judged: 0, failed: 0 }; var v = !c.judged ? 'INCONCLUSIVE' : c.failed ? 'FAIL' : INCONC.some(function (k) { return k.indexOf(cs + '.') === 0; }) ? 'PASS-PARTIAL' : 'PASS'; say('§PDFMARKS-' + cs + ' verdict=' + v + ' judged=' + c.judged + ' failed=' + c.failed + (MUTANT ? ' mutant=' + MUTANT : '')); return v; }
 function canon(x) { return J(x, function (k, v) { return v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce(function (o, k2) { o[k2] = v[k2]; return o; }, {}) : v; }); }
 function sha(b) { return crypto.createHash('sha256').update(b).digest('hex'); }
 var have = function (c, a) { return !cp.spawnSync(c, a || ['-v'], { encoding: 'utf8' }).error; }, HAVE = { text: have('pdftotext'), detach: have('pdfdetach'), gs: have('gs', ['--version']), git: have('git', ['--version']) };
@@ -54,6 +59,7 @@ var AT = { sample: path.join(PDFD, 'corpus/sample_invoice.pdf'), tb: path.join(P
 // ── a server for the tree (a mutant's one changed file is served from its copy) ──
 var MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.pdf': 'application/pdf', '.wasm': 'application/wasm', '.png': 'image/png' };
 function serve(root, hits) {
+  if (LIVE && root === ROOT) return Promise.resolve({ srv: { close: function () { /* a live site: nothing to stop */ } }, base: LIVE });   // §35: the page is the site's; there is no server log (hits stays empty - the timing instrument stands in)
   return new Promise(function (res) {
     var srv = http.createServer(function (q, s) {
       var rel = decodeURIComponent(q.url.split('?')[0]).replace(/^\//, ''), p = path.join(root, rel); if (root === ROOT && SERVED[rel]) p = SERVED[rel]; if (p.indexOf(root) !== 0 && p.indexOf(TMP) !== 0) { s.writeHead(403); return s.end(); }
@@ -66,13 +72,16 @@ function serve(root, hits) {
 async function openPage(br, base, o) {
   o = o || {}; var pg = await br.newPage(), T = { pg: pg, logs: [], errs: [], reqs: [] }; await pg.setViewport({ width: 1500, height: 950 });
   if (o.freeze) await pg.evaluateOnNewDocument(function () { var D = Date, fixed = 1764374400000; function F() { var a = arguments; if (!(this instanceof F)) return new D(fixed).toString(); return a.length ? new (Function.prototype.bind.apply(D, [null].concat([].slice.call(a))))() : new D(fixed); } F.prototype = D.prototype; F.now = function () { return fixed; }; F.parse = D.parse; F.UTC = D.UTC; window.Date = F; });
+  // §35: the page's request events do not list what its service worker fetches, and its resource-timing buffer (250 entries) can fill: an observer installed before any page script runs keeps every entry
+  await pg.evaluateOnNewDocument(function () { try { window.__rtAll = []; new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { window.__rtAll.push(e.name); }); }).observe({ type: 'resource', buffered: true }); performance.setResourceTimingBufferSize(100000); } catch (e) { window.__rtErr = String(e); } });
+  T.timing = function () { return pg.evaluate(function () { return (window.__rtAll || []).slice(); }); };
   pg.on('console', function (m) { T.logs.push(m.text()); }); pg.on('pageerror', function (e) { T.errs.push(String(e).slice(0, 240)); }); pg.on('request', function (r) { T.reqs.push(r.url().replace(base + '/', '')); });
   T.cdp = await pg.target().createCDPSession();
   T.dl = async function (name) { var d = path.join(TMP, name); fs.mkdirSync(d, { recursive: true }); await T.cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: d }).catch(function () {}); return d; };
   T.wait = async function (re, from, ms) { for (var t = 0; t < (ms || 20000); t += 100) { var l = T.logs.slice(from).filter(function (x) { return re.test(x); })[0]; if (l) return l; await sleep(100); } return null; };
   T.since = function (re, from) { return T.logs.slice(from).filter(function (x) { return re.test(x); }); };
   T.saved = async function (dir, name) { var f = path.join(dir, name); for (var w = 0; w < 100 && !fs.existsSync(f); w++) await sleep(100); await sleep(200); return fs.existsSync(f) ? f : null; };
-  T.goto = async function () { await pg.goto(base + '/pdf/index.html', { waitUntil: 'load' }); return T.wait(/^§PDFED-BOOT/, 0, 10000); };
+  T.goto = async function () { var rs = await pg.goto(base + '/pdf/index.html', { waitUntil: 'load' }); T.status = rs && rs.status(); return T.wait(/^§PDFED-BOOT/, 0, LIVE ? 20000 : 10000); };
   T.pick = async function (file) { var n = T.logs.length, r = await Promise.all([pg.waitForFileChooser(), pg.click('#b-open')]); await r[0].accept([file]); await T.wait(/^§PDFED-OPEN ok=true/, n, 20000); await T.wait(/^§PDFHIST-STATE/, n, 8000); await sleep(300); return n; };
   T.ui = function () {
     return pg.evaluate(function () {
@@ -111,6 +120,10 @@ async function phaseM1() {
   // red control: a role list with one engine column missing must FAIL the same comparison (the witness can say NO)
   var doctored = { header: R.header, lines: R.lines.filter(function (r) { return r.role !== 'qty'; }) };
   check('M1', 'red-control', 'a doctored role list (Quantity removed) FAILS the line-columns comparison: the witness can say no', J(cols(doctored.lines)) !== J(want(eng.lines)), {});
+  if (LIVE) {   // the role list this check judged is THIS TREE's; the site must serve the same bytes, else the claims above say nothing about the live page
+    var liveRoles = await fetch(LIVE + '/pdf/door_roles.js').then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; });
+    check('M1', 'live-copy-equals-tree', 'the site\'s own ' + LIVE + '/pdf/door_roles.js is byte-for-byte this tree\'s (' + shipped.length + ' bytes), so the role claims above hold for the live page', liveRoles === shipped, { live: liveRoles == null ? 'not fetched' : liveRoles.length, tree: shipped.length });
+  }
   check('M1', 'fresh-check-script', 'node scripts/gen_door_roles.js --check agrees (the staleness test a maintainer runs)', MUTANT === 'rolesdrift' || cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts/gen_door_roles.js'), '--check'], { encoding: 'utf8' }).status === 0, {});
 }
 
@@ -120,17 +133,23 @@ async function phasePage(br) {
   var hits = [], S = await serve(ROOT, hits), T = await openPage(br, S.base), B = S.base;
   try {
     var boot = await T.goto(); check('M5', 'boot', 'the page boots (§PDFED-BOOT)', !!boot, boot);
-    var pre = T.reqs.slice(), markRe = /(^|\/)(door_roles|door_marks|door_marks_panel|sheet_door)\.js$/;
+    var pre = T.reqs.slice(), preT = (await T.timing()).length, markRe = /(^|\/)(door_roles|door_marks|door_marks_panel|sheet_door)\.js$/, markT = function (l) { return l.map(function (u) { return u.replace(/[?#].*$/, ''); }).filter(function (u) { return markRe.test(u); }); };
     // the sample invoice: the page's button, the committed file, the file the repo's own writer makes again
     var n0 = T.logs.length; await T.pg.click('#b-sample-inv'); await T.wait(/^§PDFED-OPEN ok=true/, n0, 20000); await T.wait(/^§PDFHIST-STATE/, n0, 8000); await sleep(300);
     var made = await MK.make(), shipped = new Uint8Array(fs.readFileSync(AT.sample)), pageBytes = Buffer.from(await T.b64('bytes') || '', 'base64'), made2 = await MK.make();
     var u0 = await T.ui();
     check('M2', 'sample-invoice', 'Try a sample invoice opens pdf/corpus/sample_invoice.pdf; that file is byte-for-byte what pdf/corpus/make_sample_invoice.js (the repo\'s own writer) makes, twice (' + shipped.length + ' bytes)', Buffer.compare(pageBytes, Buffer.from(shipped)) === 0 && Buffer.compare(Buffer.from(made), Buffer.from(shipped)) === 0 && Buffer.compare(Buffer.from(made2), Buffer.from(made)) === 0 && u0.markBtn, { page: pageBytes.length, shipped: shipped.length, made: made.length, markBtn: u0.markBtn });
-    check('M5', 'nothing-before-use', 'before the first use the page has requested none of door_roles.js, door_marks.js, ../erp/sheet_door.js, door_marks_panel.js (page requests so far: ' + T.reqs.length + ', server hits: ' + hits.length + ')', !T.reqs.some(function (u) { return markRe.test(u); }) && !hits.some(function (u) { return markRe.test(u); }) && !T.logs.some(function (l) { return /^§PDFMARKS-LOAD/.test(l); }) && !u0.panel, { reqs: T.reqs.filter(function (u) { return markRe.test(u); }) });
+    var tBefore = markT(await T.timing());
+    check('M5', 'nothing-before-use', 'before the first use the page has requested none of door_roles.js, door_marks.js, ../erp/sheet_door.js, door_marks_panel.js (page requests so far: ' + T.reqs.length + ', ' + (LIVE ? 'resource timing' : 'server hits') + ': ' + (LIVE ? tBefore.length + ' of them these files' : hits.length) + ')', !T.reqs.some(function (u) { return markRe.test(u); }) && !hits.some(function (u) { return markRe.test(u); }) && !tBefore.length && !T.logs.some(function (l) { return /^§PDFMARKS-LOAD/.test(l); }) && !u0.panel, { reqs: T.reqs.filter(function (u) { return markRe.test(u); }) });
     var n1 = T.logs.length; await T.pg.click('#b-mark'); var ld = await T.wait(/^§PDFMARKS-LOAD/, n1, 15000), sh = await T.wait(/^§PDFMARKS-SHOW/, n1, 8000), sg = T.since(/^§PDFMARKS-SUGGEST/, n1)[0]; await sleep(300);
-    var files = ['pdf/door_roles.js', 'pdf/door_marks.js', 'erp/sheet_door.js', 'pdf/door_marks_panel.js'], disk = files.reduce(function (s, f) { return s + Buffer.byteLength(fs.readFileSync(P(f), 'utf8')); }, 0), after = T.reqs.slice(pre.length).filter(function (u) { return markRe.test(u); }).map(function (u) { return u.replace(/.*\//, ''); }).sort();
+    var files = ['pdf/door_roles.js', 'pdf/door_marks.js', 'erp/sheet_door.js', 'pdf/door_marks_panel.js'], base4 = function (u) { return u.replace(/.*\//, ''); };
+    // disk: the four files' bytes - this tree's, or (live) the very files the site serves
+    var disk = 0; for (var fi = 0; fi < files.length; fi++) disk += LIVE ? Buffer.byteLength(await (await fetch(LIVE + '/' + files[fi])).text()) : Buffer.byteLength(fs.readFileSync(P(files[fi]), 'utf8'));
+    var tAfter = markT((await T.timing()).slice(preT)).map(base4).sort(), after = LIVE ? tAfter : T.reqs.slice(pre.length).filter(function (u) { return markRe.test(u); }).map(base4).sort();
     say('  ' + ld); say('  ' + sg);
-    check('M5', 'loaded-on-first-use', 'the first press of Mark for the ERP requests exactly those four files, once, and says the bytes: §PDFMARKS-LOAD files=4 bytes=' + disk + ' (the four files on disk)', !!ld && new RegExp('files=4 bytes=' + disk + ' ').test(ld) && J(after) === J(['door_marks.js', 'door_marks_panel.js', 'door_roles.js', 'sheet_door.js']), { ld: ld, after: after, disk: disk });
+    var blindT = LIVE && !tAfter.length && !!ld && /files=4/.test(ld);   // the page says it loaded four files and resource timing lists none: the count is not a measurement
+    if (blindT) { INCONC.push('M5.nothing-before-use'); INCONC.push('M5.loaded-on-first-use'); say('  §PDFMARKS-CHECK case=M5 key=loaded-on-first-use INCONCLUSIVE why="the page says ' + ld.slice(0, 80) + ' but resource timing lists none of the four files, so the request count cannot be taken"'); }
+    else check('M5', 'loaded-on-first-use', 'the first press of Mark for the ERP requests exactly those four files, once, and says the bytes: §PDFMARKS-LOAD files=4 bytes=' + disk + ' (the four files on disk)', !!ld && new RegExp('files=4 bytes=' + disk + ' ').test(ld) && J(after) === J(['door_marks.js', 'door_marks_panel.js', 'door_roles.js', 'sheet_door.js']), { ld: ld, after: after, disk: disk });
     var u1 = await T.ui();
     check('M2', 'prefill-proved-only', 'the panel opens with ONLY what the page\'s arithmetic proved: columns C and D multiply to E on rows 8 to 9 and E11 adds them (§PDFMARKS-SUGGEST proved=true subtotal=E11 amount=E pair=C+D rows=8-9); Subtotal E11 and Amount (column E) are filled and said so; Partner, Date, Number, Item, Quantity, Price are NOT', !!sg && /proved=true subtotal=E11 amount=E pair=C\+D rows=8-9/.test(sg) && /^E11: 153\.50$/.test(u1.vals.subtotal) && /^column E: 123\.50, 30\.00$/.test(u1.vals.amount) && ['partner', 'date', 'docno', 'grandtotal', 'product', 'description', 'qty', 'price'].every(function (r) { return u1.vals[r] === '' || u1.vals[r] === undefined; }) && /multiply to column E/.test(u1.note || ''), { vals: u1.vals, note: u1.note });
     check('M2', 'prefill-not-recorded', 'the pre-fill is not a change: no history entry yet, nothing marked in the file (S.marks is null) and Download PDF is still off', u1.entries === 0 && u1.marks === null && !u1.pdfBtn, { entries: u1.entries, marks: u1.marks, pdf: u1.pdfBtn });
@@ -291,20 +310,32 @@ function mutants() {
 (async function () {
   var br = null;
   try {
+    if (LIVE) CASES = CASES.filter(function (c) { return c !== 'M6'; });   // M6 needs git and a local server: printed "not judged live" below
     var needBrowser = CASES.some(function (c) { return /M[2456]/.test(c); });
     if (needBrowser && !puppeteer) { say('§PDFMARKS-VERDICT INCONCLUSIVE puppeteer is not installed: the page cases were not judged'); process.exit(2); }
+    if (needBrowser) br = await puppeteer.launch({ headless: 'new', userDataDir: path.join(TMP, 'profile'), args: ['--no-sandbox', '--disable-gpu'], env: (function () { var e = Object.assign({}, process.env); delete e.DBUS_SESSION_BUS_ADDRESS; return e; })() });
+    if (LIVE) {   // the first claim of a live run: the URL opens the PDF page. A wrong URL says so and judges nothing - there is no PASS to give.
+      var pg0 = await br.newPage(), logs0 = [], st0 = null, err0 = '';
+      pg0.on('console', function (m) { logs0.push(m.text()); });
+      try { var r0 = await pg0.goto(LIVE + '/pdf/index.html', { waitUntil: 'load', timeout: 60000 }); st0 = r0 && r0.status(); } catch (e) { err0 = String(e && e.message || e).slice(0, 160); }
+      for (var w0 = 0; w0 < 200 && !logs0.some(function (l) { return /^§PDFED-BOOT/.test(l); }); w0++) await sleep(100);
+      var boot0 = logs0.some(function (l) { return /^§PDFED-BOOT/.test(l); }); await pg0.close();
+      say('§PDFMARKS-LIVE url=' + LIVE + '/pdf/index.html status=' + st0 + ' boot=' + boot0 + (err0 ? ' error="' + err0 + '"' : ''));
+      if (!boot0) { say('§PDFMARKS-VERDICT INCONCLUSIVE could not open the page ' + LIVE + '/pdf/index.html (status ' + st0 + (err0 ? ', ' + err0 : '') + '): nothing was judged'); await br.close().catch(function () {}); try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* kept */ } process.exit(2); }
+    }
     if (CASES.indexOf('M1') >= 0) await phaseM1();
-    if (needBrowser) br = await puppeteer.launch({ headless: 'new', userDataDir: path.join(TMP, 'profile'), args: ['--no-sandbox', '--disable-gpu'] });
     if (CASES.some(function (c) { return /M[2345]/.test(c); })) await phasePage(br);
     if (CASES.indexOf('M3') >= 0) await phaseM3();
     if (CASES.indexOf('M6') >= 0 && !MUTANT) await phaseM6(br);
-    if (!MUTANT && process.env.PDFMARKS_MUTANTS !== '0') mutants();
+    if (LIVE) { say('§PDFMARKS-NOT-JUDGED-LIVE M6 (an unmarked download byte-identical to the page at commit ' + BASE + ': needs git and a local server of both trees) - not judged live'); say('§PDFMARKS-NOT-JUDGED-LIVE MUT (the four mutants rewrite a served copy of the page: a live site cannot be rewritten) - not judged live'); }
+    else if (!MUTANT && process.env.PDFMARKS_MUTANTS !== '0') mutants();
   } catch (e) { check('CRASH', 'run-completes', 'the witness runs to its end', false, String(e && e.stack || e).slice(0, 500)); }
   if (br) await br.close().catch(function () {});
   ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'MUT'].forEach(function (c) { if (RES[c] || (CASES.indexOf(c) >= 0 && !MUTANT)) verdict(c); });
   var crashed = !!RES.CRASH, bad = Object.keys(RES).filter(function (c) { return RES[c].failed; });
   say('§PDFMARKS-FAILED cases=' + bad.join(','));
-  say('§PDFMARKS-VERDICT ' + (crashed ? 'FAIL' : !ALL.judged ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : 'PASS') + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (MUTANT ? ' mutant=' + MUTANT : ''));
+  if (LIVE || INCONC.length) say('§PDFMARKS-NOT-JUDGED ' + (LIVE ? 'M6, MUT (local-only claims); ' : '') + INCONC.length + ' claim(s) the instrument could not judge ' + J(INCONC) + ': none of them is counted as passed');
+  say('§PDFMARKS-VERDICT ' + (crashed ? 'FAIL' : !ALL.judged ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : LIVE || INCONC.length ? 'PASS-PARTIAL' : 'PASS') + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (MUTANT ? ' mutant=' + MUTANT : ''));
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* kept */ }
   process.exit(ALL.failed ? 1 : ALL.judged ? 0 : 2);
 })().catch(function (e) { say('§PDFMARKS-VERDICT CRASH ' + (e && e.stack || e)); process.exit(3); });
