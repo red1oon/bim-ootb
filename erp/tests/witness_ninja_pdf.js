@@ -23,12 +23,17 @@
 //                  counted; C2 fonts parsed once per file, not per use; C3 no page above 14,400 pt, cut at row boundaries, a merge kept whole; C4 code points no font holds are counted
 //   C5 BASELINE    (SHEET_FRONT_DOOR §38 B3, node; FAILS on the engine of origin/main: NINJAPDF_ENGINE=<old ninja_pdf.js>) a Thai run sits on the SAME baseline as the Latin run of its row (ink bottoms of 'H' and 'ก' at 1200 dpi
 //                  agree within 0.1 pt, 10 pt and 14 pt bold), and the sample's title row (bold 14 pt, a 12.75 pt row) keeps >= 95% of its Thai ink inside its cell clip (before: 74%)  -> the foot of a Thai title is cut
+//   O1..O9 TEXT OVERFLOW (SHEET_FRONT_DOOR §39, node; Excel's convention: a TEXT cell wider than its cell runs into EMPTY neighbours on its row, measured as INK from the rendered page with poppler pdftoppm):
+//                  O1 left/general text runs right; O2 a non-empty neighbour stops it (clipped at its own cell, the ink beyond equals the page without the long text); O2b an empty STRING / a space is not empty;
+//                  O3 right-aligned runs left (never right); O4 centred runs both ways, each side stopping at its own first non-empty cell; O5 a number never runs over ('#' fill stays in its box);
+//                  O6 wrap-text, merged, fill and justify cells keep their box; O7 the sample's title "งบทดลอง (Trial Balance)" prints whole: its Latin half keeps >= 95% of its ink and lies inside the row;
+//                  O8 §NINJA_PDF says textOverflow=N (1 for a run-over cell, 0 when nothing ran over); O9 nothing runs past the printed range (the right margin stays white)  -> a long text is cut by its column
 //   P3 ONE RULE    (§20.6 P-R3, node) the renderer prints what the exported cellText says; the number-format fallback rule is written once in the overlay
 //   N6 ONE ENGINE  erp/overlay/ninja/{ninja_calc,ninja_pdf,ninja_preflight,ninja_report,ninja_template,ninja_template_xlsx}.js are byte-identical to bim-compiler build/erp
 //                  (NINJAPDF_SOURCE_REF, default origin/master, read with git show from NINJAPDF_SOURCE_REPO or ~/bim-compiler); unreadable -> INCONCLUSIVE     -> two engines drift
 // MUTANTS (NINJAPDF_MUTANTS=1; the server hands the browser a rewritten ninja_pdf.js, the text must match exactly once): M1 SARA AM fix removed -> N2 FAIL;
 //   M2 a cell dropped from the PDF -> N1 FAIL; node-only (no browser run): M3 the tone-mark backtrack loop of SARA AM deleted -> N2b; M4 the '#' fill off -> C1; M5 no page cut -> C3;
-//   M6 missing glyphs not counted -> C4; M7 fonts not registered by name -> C2.
+//   M6 missing glyphs not counted -> C4; M7 fonts not registered by name -> C2; M9..M18 one per §39 rule -> O1 O2 O2b O3 O4 O5 O6 O7 O8 O9.
 // VERDICT WORD (§20.6 P-R4): PASS only when every claim above was judged and held; PASS-PARTIAL notJudged=<claims> when none failed but some claim judged nothing (INCONCLUSIVE); FAIL; INCONCLUSIVE when nothing was judged.
 // NODE ONLY: NINJAPDF_NODE_ONLY=1 skips the browser claims (N1 N2 N3 N5 N7).
 // Browser: headless Chromium (puppeteer: NINJAPDF_PUPPETEER or ~/bim-compiler/node_modules/puppeteer), --no-sandbox --disable-gpu, DBUS unset, service worker bypassed (every request seen),
@@ -46,6 +51,18 @@ var MUT = [
   { name: 'M5-no-page-cut', kills: 'C3', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: 'while (r1 < nRows && rowY[r1 + 1] - rowY[r0] <= cap) r1++;', to: 'r1 = nRows;' },
   { name: 'M6-glyphs-not-counted', kills: 'C4', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: '|| fk.hasGlyphForCodePoint(cp)) continue;', to: '|| true) continue;' },
   { name: 'M8-thai-run-off-the-baseline', kills: 'C5', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: 'var dy = ascent - doc._font.ascender / 1000 * size;', to: 'var dy = 0;' },
+  // §39 text overflow: one mutant per rule (node-only)
+  { name: 'M9-overflow-off', kills: 'O1', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: 'if (tw0 > w + 0.001) {', to: 'if (false) {' },
+  { name: 'M19-overflow-off-in-the-pill', kills: 'N1', file: 'erp/overlay/ninja/ninja_pdf.js', from: 'if (tw0 > w + 0.001) {', to: 'if (false) {' },
+  { name: 'M10-overflow-ignores-neighbour', kills: 'O2', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: '&& (!q || q.t === \'z\' || q.v == null); };', to: '; };' },
+  { name: 'M11-empty-string-counts-as-empty', kills: 'O2b', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: 'q.t === \'z\' || q.v == null);', to: 'q.t === \'z\' || q.v == null || q.v === \'\');' },
+  { name: 'M12-right-aligned-does-not-run-left', kills: 'O3', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: "if (h !== 'left') { var cL", to: "if (h === 'center') { var cL" },
+  { name: 'M13-centred-runs-one-way', kills: 'O4', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: "if (h !== 'right') { var cR", to: "if (h === 'left') { var cR" },
+  { name: 'M14-numbers-overflow', kills: 'O5', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: "if (c.t === 's' && !wrap &&", to: "if (c.t !== 'z' && !wrap &&", also: { from: 'if (measure(text) > w + 0.001) {', to: 'if (false) {' } },
+  { name: 'M15-wrap-merge-fill-overflow', kills: 'O6', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: "!wrap && !mergeOf[k] && (h === 'left' || h === 'right' || h === 'center') &&", to: '' },
+  { name: 'M16-overflow-off-title', kills: 'O7', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: 'if (tw0 > w + 0.001) {', to: 'if (false) {' },
+  { name: 'M17-overflow-not-counted', kills: 'O8', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: 'stat.textOverflow++;', to: '0;' },
+  { name: 'M18-overflow-past-printed-range', kills: 'O9', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: 'clipX1 = colX[cR]; }', to: 'clipX1 = colX[cR] + (cR > maxC ? 36 : 0); }' },
   { name: 'M7-fonts-not-registered', kills: 'C2', nodeOnly: true, file: 'erp/overlay/ninja/ninja_pdf.js', from: "if (typeof src === 'string') return src; var n = fontReg.get(src);", to: 'return src; var n = fontReg.get(src);' }
 ];
 var ACTIVE = MUTANT ? MUT.filter(function (m) { return m.name === MUTANT; })[0] : null;
@@ -142,6 +159,16 @@ async function probePill(page, dl) {
   });
 }
 
+// the page's own "Read as sheet" on the downloaded report (§39: an overflowed title must not make a phantom cell): its §SHEET_READER line says how many cells it read
+async function readOnPage(B, base, pdf) {
+  var p = await B.newPage(), logs = []; p.on('console', function (m) { logs.push(m.text()); }); await p.setViewport({ width: 1500, height: 950 });
+  var waitLog = async function (re, ms) { for (var t = 0; t < ms; t += 50) { var l = logs.filter(function (x) { return re.test(x); })[0]; if (l) return l; await sleep(50); } return null; };
+  await p.goto(base + 'pdf/index.html', { waitUntil: 'load' });
+  var r = await Promise.all([p.waitForFileChooser(), p.click('#b-open')]); await r[0].accept([pdf]);
+  var open = await waitLog(/^§PDFED-OPEN ok=true/, 30000); await p.click('#b-sheet'); var line = await waitLog(/^§SHEET_READER /, 15000), shown = await p.evaluate(function () { return document.querySelectorAll('#sheet td, #sheet .cell, #sheet [data-cell]').length; });
+  await p.close(); return { open: open, line: line, shown: shown };
+}
+
 // N3 driver: the §18 page as the user meets it (its own Open button, a real double-click, typing, Enter); the first number cell of the report, +1.00
 async function oneOnPage(B, base, tb) {
   var c = tb.cells.filter(function (x) { return x.t === 'n' && /^\d{1,3}(,\d{3})*\.\d\d$/.test(x.text) && /^[C-F]\d+$/.test(x.cell) && Number(x.cell.slice(1)) >= 6; })[0]; if (!c) return null;
@@ -165,7 +192,7 @@ async function oneOnPage(B, base, tb) {
 var ENGINE_FILE = process.env.NINJAPDF_ENGINE || path.join(ERP, 'overlay/ninja/ninja_pdf.js'), ENGINE_REL = 'erp/overlay/ninja/ninja_pdf.js';
 function loadEngine() {
   var txt = fs.readFileSync(ENGINE_FILE, 'utf8');
-  if (ACTIVE && ACTIVE.file === ENGINE_REL && !process.env.NINJAPDF_ENGINE) { var n = txt.split(ACTIVE.from).length - 1; NET.mutantApplied = n; if (n === 1) txt = txt.replace(ACTIVE.from, function () { return ACTIVE.to; }); }
+  if (ACTIVE && ACTIVE.file === ENGINE_REL && !process.env.NINJAPDF_ENGINE) { var n = txt.split(ACTIVE.from).length - 1, n2 = ACTIVE.also ? txt.split(ACTIVE.also.from).length - 1 : 1; NET.mutantApplied = n === 1 && n2 === 1 ? 1 : n + '/' + n2; if (n === 1 && n2 === 1) { txt = txt.replace(ACTIVE.from, function () { return ACTIVE.to; }); if (ACTIVE.also) txt = txt.replace(ACTIVE.also.from, function () { return ACTIVE.also.to; }); } }
   var m = { exports: {} }; new Function('module', 'exports', 'require', txt)(m, m.exports, require); return m.exports;
 }
 function nodeKit() {
@@ -183,6 +210,10 @@ function pinfo(f) { var o = cp.spawnSync('pdfinfo', ['-f', '1', '-l', '99', f], 
 function pwords(f) { var o = cp.spawnSync('pdftotext', ['-bbox', f, '-'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '', words = [], page = 0; o.split('\n').forEach(function (l) { if (/^\s*<page /.test(l)) page++; var m = /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*)<\/word>/.exec(l); if (m) words.push({ page: page, x0: +m[1], y0: +m[2], x1: +m[3], y1: +m[4], t: m[5] }); }); return words; }
 async function capture(fn) { var lines = [], l0 = console.log; console.log = function (s) { lines.push(String(s)); }; try { var r = await fn(); return { r: r, lines: lines }; } finally { console.log = l0; } }
 function shown(lines, re) { lines.filter(function (l) { return re.test(l); }).forEach(function (l) { say('  ' + l); }); }
+
+var DPI = 150, HAVE_PPM = cp.spawnSync('pdftoppm', ['-v']).error == null;   // ink = pixels of the rendered page (poppler pdftoppm), the only way to see a clip: pdftotext reads clipped text as printed
+function pgmOf(f) { cp.spawnSync('pdftoppm', ['-r', String(DPI), '-f', '1', '-l', '1', '-gray', f, f + '.o'], { maxBuffer: 1 << 28 }); var d = fs.readFileSync(f + '.o-1.pgm'), p = d.indexOf(10, d.indexOf(10, 3) + 1) + 1, wh = d.slice(0, p).toString('latin1').split('\n')[1].split(' ').map(Number); return { W: wh[0], H: wh[1], px: d.slice(p), k: DPI / 72 }; }
+function inkIn(g, xa, xb, ya, yb) { var n = 0; for (var y = Math.floor((ya || 0) * g.k); y < Math.min(g.H, Math.ceil((yb == null ? 1e6 : yb) * g.k)); y++) for (var x = Math.floor(xa * g.k); x < Math.min(g.W, Math.ceil(xb * g.k)); x++) if (g.px[y * g.W + x] < 128) n++; return n; }
 
 async function nodeClaims(TMP) {
   var K = nodeKit(), NP = K.NP;
@@ -289,6 +320,107 @@ async function nodeClaims(TMP) {
   });
   verdict('C5');
 
+  // O1..O9 (SHEET_FRONT_DOOR §39): Excel's text-overflow convention. Judged as INK of the rendered page (poppler pdftoppm 150 dpi), because pdftotext reads clipped text as if it were printed.
+  //   Reference: Microsoft Learn "Control settings in the Format Cells dialog box" (General alignment: text left, numbers right; Fill; Justify; Center Across Selection) and Microsoft Q&A answers on overflow
+  //   (Wrap Text off: the text flows into successive adjacent cells until it reaches a cell that is not empty; a space in the neighbour cuts it; numbers never spill). Both-side spill of centred text: owner spec §39.
+  var LONG = 'WWWWWWWWWWWWWWWWWWWWWWWWWWWW';
+  var COLW = Math.floor(NP.PROFILES.excel.colPx(8)) * 0.75, X = function (c) { return 36 + COLW * c; };   // six columns of 8 chars: A..F; F1 holds a sentinel so the range is wide and the run stops there
+  var oSheet = function (cells, styles, nCols) { var ws = { '!cols': [], '!rows': [{ h: 20 }] }; for (var i = 0; i < (nCols || 6); i++) ws['!cols'].push({ width: 8 }); Object.keys(cells).forEach(function (k) { ws[k] = cells[k]; }); return { ws: ws, st: styles || {} }; };
+  var oRun = async function (o) { var cap = await capture(function () { return render(o.ws, o.st); }), f = nodePdf(TMP, cap.r.pdf), tl = (cap.lines.filter(function (l) { return /^§NINJA_PDF/.test(l); })[0] || ''); return { g: pgmOf(f), f: f, line: tl, n: Number((/textOverflow=(\d+)/.exec(tl) || [])[1]), nn: Number((/overflowNumbers=(\d+)/.exec(tl) || [])[1]), res: cap.r }; };
+  var S = function (v, s) { return { t: 's', v: v, s: s }; }, SENT = { F1: S('E') };
+  var ST = function (h, extra) { var a = { horizontal: h }; Object.keys(extra || {}).forEach(function (k) { a[k] = extra[k]; }); return { 0: { font: { name: 'Arial', size: 10 }, alignment: a } }; };
+  if (!HAVE_PPM) { ['O1', 'O2', 'O2b', 'O3', 'O4', 'O5', 'O6', 'O7', 'O8', 'O9'].forEach(function (c) { INC[c] = 'pdftoppm absent'; }); }
+  else {
+  var base = await oRun(oSheet(SENT)), sentInk = inkIn(base.g, X(5), 1e5);
+  await guard('O1', 'left-runs-right', async function () {
+    var r = await oRun(oSheet(Object.assign({ A1: S(LONG, 0) }, SENT), ST('left'))), gen = await oRun(oSheet(Object.assign({ A1: S(LONG, 0) }, SENT), ST('general'))), mid = inkIn(r.g, X(1) + 0.5, X(5) - 0.5), midG = inkIn(gen.g, X(1) + 0.5, X(5) - 0.5);
+    say('  §NINJAPDF-O1-FACT inkBeyondOwnCell left=' + mid + ' general=' + midG + ' textOverflow=' + r.n + '/' + gen.n + ' inkFromF+1pt=' + inkIn(r.g, X(5) + 1, 1e5) + ' (sentinel alone ' + inkIn(base.g, X(5) + 1, 1e5) + ')');
+    check('O1', 'left', 'left-aligned long text in A1 (B1..E1 empty) leaves ink in B..E (' + mid + ' px)', mid > 200, mid);
+    check('O1', 'general', 'general-aligned text behaves as left (' + midG + ' px in B..E)', midG > 200, midG);
+    check('O1', 'stops-at-sentinel', 'it stops at F1, the first non-empty cell: ink from F+1pt on equals the page with F1 alone', inkIn(r.g, X(5) + 1, 1e5) === inkIn(base.g, X(5) + 1, 1e5), [inkIn(r.g, X(5) + 1, 1e5), inkIn(base.g, X(5) + 1, 1e5)]);
+  });
+  verdict('O1');
+  await guard('O2', 'stop-at-non-empty', async function () {
+    var withQ = await oRun(oSheet(Object.assign({ A1: S(LONG, 0), C1: S('Q', 0) }, SENT), ST('left'))), onlyQ = await oRun(oSheet(Object.assign({ C1: S('Q', 0) }, SENT), ST('left')));
+    var b = inkIn(withQ.g, X(1) + 0.5, X(2) - 0.5), fromC = inkIn(withQ.g, X(2) + 1, 1e5), fromCQ = inkIn(onlyQ.g, X(2) + 1, 1e5);
+    say('  §NINJAPDF-O2-FACT inkInB=' + b + ' inkFromC(with long A1)=' + fromC + ' inkFromC(Q alone)=' + fromCQ + ' textOverflow=' + withQ.n);
+    check('O2', 'runs-into-empty-B', 'the text still runs into the EMPTY B1 (' + b + ' px) ...', b > 100, b);
+    check('O2', 'stops-at-C', '... and stops at C1, which holds a value: ink from C+1pt on equals the page with Q alone (' + fromC + ' = ' + fromCQ + ')', fromC === fromCQ && fromCQ > 0, [fromC, fromCQ]);
+    var beside = await oRun(oSheet(Object.assign({ A1: S(LONG, 0), B1: S('Q', 0) }, SENT), ST('left'))), bQ = await oRun(oSheet(Object.assign({ B1: S('Q', 0) }, SENT), ST('left')));
+    check('O2', 'clipped-at-own-cell', 'a text beside a non-empty cell (B1 = Q) is clipped at its own cell: ink from B+1pt on equals the page with Q alone, textOverflow=0', inkIn(beside.g, X(1) + 1, 1e5) === inkIn(bQ.g, X(1) + 1, 1e5) && beside.n === 0, [inkIn(beside.g, X(1) + 1, 1e5), inkIn(bQ.g, X(1) + 1, 1e5), beside.n]);
+  });
+  verdict('O2');
+  await guard('O2b', 'empty-string-stops', async function () {
+    var e = await oRun(oSheet(Object.assign({ A1: S(LONG, 0), B1: S('', 0) }, SENT), ST('left'))), sp = await oRun(oSheet(Object.assign({ A1: S(LONG, 0), B1: S(' ', 0) }, SENT), ST('left')));
+    var ie = inkIn(e.g, X(1) + 0.5, X(5) - 0.5), is = inkIn(sp.g, X(1) + 0.5, X(5) - 0.5);
+    say('  §NINJAPDF-O2b-FACT inkBeyondA with B1="" ' + ie + ' with B1=" " ' + is + ' textOverflow=' + e.n + '/' + sp.n);
+    check('O2b', 'empty-string', 'a neighbour holding an empty string is not empty: nothing runs over (' + ie + ' px, textOverflow=' + e.n + ')', ie === 0 && e.n === 0, [ie, e.n]);
+    check('O2b', 'space', 'a neighbour holding a space is not empty either (' + is + ' px, textOverflow=' + sp.n + ')', is === 0 && sp.n === 0, [is, sp.n]);
+  });
+  verdict('O2b');
+  await guard('O3', 'right-runs-left', async function () {
+    var r = await oRun(oSheet(Object.assign({ C1: S(LONG, 0) }, SENT), ST('right'))), blk = await oRun(oSheet(Object.assign({ B1: S(' ', 0), C1: S(LONG, 0) }, SENT), ST('right')));
+    var left = inkIn(r.g, 0, X(2) - 0.5), right = inkIn(r.g, X(3) + 0.5, X(5) - 0.5), leftB = inkIn(blk.g, 0, X(2) - 0.5);
+    say('  §NINJAPDF-O3-FACT inkLeftOfC=' + left + ' inkRightOfC(before sentinel)=' + right + ' withB1=space: inkLeftOfC=' + leftB + ' textOverflow=' + r.n + '/' + blk.n);
+    check('O3', 'runs-left', 'right-aligned long text in C1 (A1, B1 empty) leaves ink to the LEFT of C (' + left + ' px)', left > 200, left);
+    check('O3', 'not-right', 'and none to the right of C (' + right + ' px in D..E)', right === 0, right);
+    check('O3', 'stops-at-B', 'a value in B1 stops it: no ink left of C (' + leftB + ' px), textOverflow=0', leftB === 0 && blk.n === 0, [leftB, blk.n]);
+  });
+  verdict('O3');
+  await guard('O4', 'centred-both-ways', async function () {
+    var r = await oRun(oSheet(Object.assign({ C1: S(LONG, 0) }, SENT), ST('center'))), bl = await oRun(oSheet(Object.assign({ B1: S(' ', 0), C1: S(LONG, 0) }, SENT), ST('center'))), br = await oRun(oSheet(Object.assign({ D1: S(' ', 0), C1: S(LONG, 0) }, SENT), ST('center')));
+    var L = function (x) { return inkIn(x.g, 0, X(2) - 0.5); }, R = function (x) { return inkIn(x.g, X(3) + 0.5, X(5) - 0.5); };
+    say('  §NINJAPDF-O4-FACT free: left=' + L(r) + ' right=' + R(r) + '; B1 blocked: left=' + L(bl) + ' right=' + R(bl) + '; D1 blocked: left=' + L(br) + ' right=' + R(br) + ' textOverflow=' + r.n + '/' + bl.n + '/' + br.n);
+    check('O4', 'both-ways', 'centred long text in C1 runs to BOTH sides (left ' + L(r) + ' px, right ' + R(r) + ' px)', L(r) > 200 && R(r) > 200, [L(r), R(r)]);
+    check('O4', 'left-stops', 'a value in B1 stops the left side only (left ' + L(bl) + ', right ' + R(bl) + ')', L(bl) === 0 && R(bl) > 200, [L(bl), R(bl)]);
+    check('O4', 'right-stops', 'a value in D1 stops the right side only (left ' + L(br) + ', right ' + R(br) + ')', R(br) === 0 && L(br) > 200, [L(br), R(br)]);
+  });
+  verdict('O4');
+  await guard('O5', 'numbers-stay', async function () {
+    var r = await oRun(oSheet(Object.assign({ C1: { t: 'n', v: 1234567890123456 } }, SENT), ST('general'))), out = inkIn(r.g, 0, X(2) - 0.5) + inkIn(r.g, X(3) + 0.5, X(5) - 0.5), inside = inkIn(r.g, X(2), X(3));
+    say('  §NINJAPDF-O5-FACT inkOutsideC=' + out + ' inkInC=' + inside + ' overflowNumbers=' + r.nn + ' textOverflow=' + r.n);
+    check('O5', 'number-never-runs', 'a number too wide for C1 prints as # fill inside C1 (' + inside + ' px) and nothing outside it (' + out + ' px); overflowNumbers=1 textOverflow=0', out === 0 && inside > 0 && r.nn === 1 && r.n === 0, [out, inside, r.nn, r.n]);
+  });
+  verdict('O5');
+  await guard('O6', 'other-kinds-keep-box', async function () {
+    var kinds = [['wrap', { A1: S(LONG, 0) }, ST('left', { wrapText: true }), X(1)], ['fill', { A1: S(LONG, 0) }, ST('fill'), X(1)], ['justify', { A1: S(LONG, 0) }, ST('justify'), X(1)]], bad = [];
+    for (var k of kinds) { var r = await oRun(oSheet(Object.assign({}, k[1], SENT), k[2])), ink = inkIn(r.g, k[3] + 0.5, X(5) - 0.5); say('  §NINJAPDF-O6-FACT ' + k[0] + ' inkBeyondA=' + ink + ' textOverflow=' + r.n); if (ink !== 0 || r.n !== 0) bad.push([k[0], ink, r.n]); }
+    var mg = oSheet(Object.assign({ A1: S(LONG, 0) }, SENT), ST('left')); mg.ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
+    var rm = await oRun(mg), inkM = inkIn(rm.g, X(2) + 0.5, X(5) - 0.5); say('  §NINJAPDF-O6-FACT merged(A1:B1) inkBeyondB=' + inkM + ' textOverflow=' + rm.n); if (inkM !== 0 || rm.n !== 0) bad.push(['merged', inkM, rm.n]);
+    check('O6', 'keep-their-box', 'wrap-text, fill, justify and a merged A1:B1 keep their own box: no ink beyond it, textOverflow=0 (4 kinds)', bad.length === 0, bad);
+  });
+  verdict('O6');
+  await guard('O7', 'sample-title', async function () {
+    // the sample title (bold 14 pt, 12.75 pt row, column A 11.7 chars wide, B1.. empty) - the clip was the column: "(Trial Balance)" lost its ink. Reference page = the same bytes with the clip widened (as C5).
+    var wt = { A1: S('งบทดลอง (Trial Balance)', 0), A2: S('บริษัท', 1), F2: S('x', 1), '!cols': [{ width: 11.7 }, { width: 30 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 }] }, stt = { 0: { font: { name: 'Arial', size: 14, bold: true } }, 1: { font: { name: 'Arial', size: 10 } } };
+    var cap = await capture(function () { return render(wt, stt); }), txt = Buffer.from(cap.r.pdf).toString('latin1'), mre = /([0-9.]+) ([0-9.]+) ([0-9.]+) ([0-9.]+) re\nW n/.exec(txt), clip = mre ? { x0: +mre[1], y0: +mre[2], w: +mre[3], h: +mre[4] } : null;
+    var f = nodePdf(TMP, cap.r.pdf), wide = mre ? txt.replace(mre[0], ((clip.x0 - 5) + ' ' + (clip.y0 - 20) + ' 600 60 re\nW n').padEnd(mre[0].length, ' ')) : null, fw = wide ? nodePdf(TMP, Buffer.from(wide, 'latin1')) : null;
+    var words = pwords(f), tail = words.filter(function (w) { return w.t === 'Balance)'; })[0], rd = ptext(f);
+    say('  §NINJAPDF-O7-FACT poppler=' + J(rd.split('\n')[0]) + ' clip y=' + (clip && clip.y0) + '..' + (clip && (clip.y0 + clip.h)) + ' columnAx1=' + (36 + Math.floor(NP.PROFILES.excel.colPx(11.7)) * 0.75) + ' BalanceWordBox=' + J(tail) + ' titleTextOverflow=' + cap.lines.filter(function (l) { return /^§NINJA_PDF/.test(l); }).join('').replace(/^.*textOverflow=(\d+).*$/, '$1'));
+    check('O7', 'poppler-reads-it', 'poppler pdftotext -raw reads the title as "งบทดลอง (Trial Balance)"', /^งบทดลอง \(Trial Balance\)$/m.test(rd), rd.split('\n')[0]);
+    if (!clip || !fw || !tail) { check('O7', 'ink', 'the title row is found to measure its ink', false, { clip: clip, tail: tail }); return; }
+    var g = pgmOf(f), gw = pgmOf(fw), colAx1 = 36 + Math.floor(NP.PROFILES.excel.colPx(11.7)) * 0.75, xa = colAx1 + 1, inkK = inkIn(g, xa, 400, clip.y0 - 10, clip.y0 + clip.h + 2), inkW = inkIn(gw, xa, 400, clip.y0 - 10, clip.y0 + clip.h + 2), share = inkW ? inkK / inkW : 0;
+    say('  §NINJAPDF-O7-FACT latinHalf (right of column A) inkPixelsKept=' + inkK + '/' + inkW + ' share=' + share.toFixed(3) + ' tailWordX1=' + tail.x1 + ' columnAx1=' + colAx1);
+    check('O7', 'title-whole', 'the title\'s Latin half (right of column A) keeps >= 95% of its ink inside the row (judged on ' + inkW + ' ink pixels of the unclipped page): "(Trial Balance)" prints whole', inkW > 300 && share >= 0.95 && tail.x1 > colAx1, { inkK: inkK, inkW: inkW, share: share });
+    var oy = inkIn(g, xa, 400, 0, clip.y0 - 0.3) + inkIn(g, xa, 400, clip.y0 + clip.h + 0.3, 1e5);
+    check('O7', 'inside-the-row', 'no ink of the overflowed title lies above or below its row (' + oy + ' px outside y ' + clip.y0.toFixed(1) + '..' + (clip.y0 + clip.h).toFixed(1) + ')', oy === 0, oy);
+  });
+  verdict('O7');
+  await guard('O8', 'logged', async function () {
+    var a = await oRun(oSheet(Object.assign({ A1: S(LONG, 0), C1: S('Q', 0) }, SENT), ST('left'))), b = await oRun(oSheet(Object.assign({ A1: S('ab', 0) }, SENT), ST('left'))), c = await oRun(oSheet(Object.assign({ A1: S(LONG, 0), B1: S(' ', 0) }, SENT), ST('left')));
+    var d = await oRun(oSheet(Object.assign({ A1: S(LONG, 0), D1: S(LONG, 0), C1: S('x', 0) }, SENT), ST('left')));
+    say('  §NINJAPDF-O8-FACT lines: ranOver=' + a.line.replace(/^.*(textOverflow=\d+).*$/, '$1') + ' short=' + b.line.replace(/^.*(textOverflow=\d+).*$/, '$1') + ' blocked=' + c.line.replace(/^.*(textOverflow=\d+).*$/, '$1') + ' twoLongOneBlocked=' + d.line.replace(/^.*(textOverflow=\d+).*$/, '$1') + ' result.textOverflow=' + a.res.textOverflow);
+    check('O8', 'counted', '§NINJA_PDF carries textOverflow=N: 1 for a cell that ran over (B1 empty, C1 not), 0 for a short text, 0 for a blocked one, 2 for two cells that each ran over (got ' + [a.n, b.n, c.n, d.n].join('/') + '), and the result object says 1 (got ' + a.res.textOverflow + ')', a.n === 1 && b.n === 0 && c.n === 0 && d.n === 2 && a.res.textOverflow === 1, [a.n, b.n, c.n, d.n]);
+  });
+  verdict('O8');
+  await guard('O9', 'printed-range', async function () {
+    var ws = oSheet({ E1: S(LONG, 0) }, ST('left'), 5), r = await oRun(ws), W = r.res.page[0], margin = inkIn(r.g, W - 36 + 0.5, W + 100), inside = inkIn(r.g, X(4), W - 36);
+    say('  §NINJAPDF-O9-FACT pageW=' + W + ' inkInRightMargin=' + margin + ' inkInE=' + inside + ' textOverflow=' + r.n);
+    check('O9', 'right-margin-white', 'a long text in the last column of the range (nothing to its right) does not run into the page margin (' + margin + ' px) and is still drawn in its cell (' + inside + ' px), textOverflow=0', margin === 0 && inside > 0 && r.n === 0, [margin, inside, r.n]);
+  });
+  verdict('O9');
+  }
+
   // P3 (P-R3): ONE printed-text rule. The renderer prints what cellText says; no second copy of the rule in the overlay or in this witness
   await guard('P3', 'one-rule', async function () {
     check('P3', 'exported', 'cellText is exported by the engine (a function)', typeof NP.cellText === 'function', Object.keys(NP)); if (typeof NP.cellText !== 'function') return;
@@ -325,7 +457,7 @@ var PUP = null; try { PUP = require(process.env.NINJAPDF_PUPPETEER || path.join(
   try { await nodeClaims(TMP); } catch (e) { say('  §NINJAPDF-NODE-ERROR ' + String(e && (e.stack || e.message)).slice(0, 600)); }
 
   var LIVE = process.env.NINJAPDF_LIVE || '';   // e.g. https://red1oon.github.io/bim-ootb/ : the deployed site instead of this tree (requests recorded from the page; no mutant)
-  var N3 = null, probe = null;
+  var N3 = null, probe = null, PAGEREAD = null;
   var S = LIVE ? { base: LIVE.replace(/\/?$/, '/'), srv: { close: function () {} } } : await serve(), B = null, page = null, first = null, tb = null, reg = null;
   if (LIVE) say('§NINJAPDF-LIVE base=' + S.base);
   try {
@@ -343,6 +475,7 @@ var PUP = null; try { PUP = require(process.env.NINJAPDF_PUPPETEER || path.join(
       await guard('N1', 'tb-run', async function () { tb = await runSample(page, 'tb', FROM, TO, dl); });
       await guard('N2', 'reg-run', async function () { reg = await runSample(page, 'reg', RFROM, RTO, dl); });
       await guard('N7', 'pill-run', async function () { probe = await probePill(page, dl); });
+      if (tb && tb.pdf) { try { PAGEREAD = await readOnPage(B, S.base, tb.pdf); } catch (e) { say('  §NINJAPDF-PAGEREAD-ERROR ' + String(e && (e.stack || e.message)).slice(0, 300)); } }
       if (tb && tb.pdf && fs.existsSync(path.join(ROOT, 'pdf/edit_layer.js'))) { try { N3 = await oneOnPage(B, S.base, tb); } catch (e) { say('  §NINJAPDF-N3-ERROR ' + String(e && (e.stack || e.message)).slice(0, 400)); } }
       logs.filter(function (l) { return /§NINJA_REPORT_(LOAD|RUN|DONE|PDF)|§NINJA-REPORT-PILL|§PREFLIGHT_SUMMARY|§SQL_SUMMARY|§PAGEERROR/.test(l); }).forEach(function (l) { say('  ' + l); });
     }
@@ -369,6 +502,12 @@ var PUP = null; try { PUP = require(process.env.NINJAPDF_PUPPETEER || path.join(
     check('N1', 'adds-up', 'the reader finds the totals by arithmetic: verdict ADDS_UP', R && R.verdict === 'ADDS_UP', R && { verdict: R.verdict, reason: R.reason });
     // the printed text equals cellText only while nothing was printed as '#' fill or left blank for want of a font: the engine's own counts say so (§20.6 C1 C4), and the cost fields (renderMs, heapMB) are logged
     var pl = logs.filter(function (l) { return /^§NINJA_REPORT_PDF/.test(l); })[0] || '';
+    var tw = pwords(tb.pdf).filter(function (w) { return w.t === 'Balance)' && w.y0 < 100; })[0], tin = tw && HAVE_PPM ? inkIn(pgmOf(tb.pdf), tw.x0, tw.x1, tw.y0, tw.y1) : -1;
+    say('  §NINJAPDF-N1-FACT title poppler=' + J(ptext(tb.pdf).split('\n')[0]) + ' wordBalance=' + J(tw) + ' inkInWord=' + tin);
+    check('N1', 'title-whole', 'the downloaded sample prints its title whole (§39): poppler reads "(Trial Balance)" and the ink of "Balance)", which lies beyond column A, is there (' + tin + ' px)', /\(Trial Balance\)/.test(ptext(tb.pdf).split('\n')[0]) && tin > 100, { word: tw, ink: tin });
+    var pr = PAGEREAD && PAGEREAD.line || '', prc = Number((/ cells=(\d+)/.exec(pr) || [])[1] || 0), prv = (/verdict=(\S+)/.exec(pr) || [])[1];
+    say('  §NINJAPDF-N1-FACT page "Read as sheet" on the downloaded report: ' + (pr || J(PAGEREAD)).slice(0, 200));
+    check('N1', 'page-reads-it', 'the page\'s own "Read as sheet" (pdf/index.html #b-sheet) reads the downloaded report as ' + tb.cells.length + ' cells, verdict ADDS_UP: an overflowed title makes no phantom cell (read ' + prc + ', ' + prv + ')', prc === tb.cells.length && prv === 'ADDS_UP', PAGEREAD);
     check('N1', 'engine-counts', 'the trial balance printed with overflowNumbers=0 missingGlyphs=0 pages=1 and renderMs= heapMB= in its §NINJA_REPORT_PDF line', /pages=1 /.test(pl) && /overflowNumbers=0 /.test(pl) && /missingGlyphs=0 /.test(pl) && /renderMs=\d+ heapMB=[\d.]+/.test(pl), pl);
   });
   verdict('N1');
@@ -473,7 +612,7 @@ var PUP = null; try { PUP = require(process.env.NINJAPDF_PUPPETEER || path.join(
   });
   verdict('N7');
 
-  var CL = ['N1', 'N2', 'N2b', 'N3', 'N4', 'N5', 'N6', 'N7', 'C1', 'C2', 'C3', 'C4', 'C5', 'P3'];
+  var CL = ['N1', 'N2', 'N2b', 'N3', 'N4', 'N5', 'N6', 'N7', 'C1', 'C2', 'C3', 'C4', 'C5', 'O1', 'O2', 'O2b', 'O3', 'O4', 'O5', 'O6', 'O7', 'O8', 'O9', 'P3'];
   var vs = CL.map(function (c) { var x = CASES[c] || {}; return c + '=' + (INC[c] ? 'INCONCLUSIVE' : !x.judged ? 'INCONCLUSIVE' : x.failed ? 'FAIL' : 'PASS'); });
   var anyFail = vs.some(function (v) { return /FAIL/.test(v); }), anyPass = vs.some(function (v) { return /PASS/.test(v); }), notJudged = vs.filter(function (v) { return /INCONCLUSIVE/.test(v); }).map(function (v) { return v.split('=')[0]; });
 
