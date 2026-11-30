@@ -9,12 +9,14 @@
 // THE DATA STAYS on Stop and on Remove (E1 SPEC): the dictionary goes, the record of what was filed with LHDN does not.
 // E2 (EINVOICE_MY §9, Witness W-EINV-MONTH): the after-Complete event handler (legacy DOC_AFTER_COMPLETE) files each completed sales invoice of an org in Malaysia, and the process "Prepare e-Invoices"
 //   files a period's completed sales; both call erp/einvoice/my/lhdn_file.mjs (lazy-loaded at activation with the rules file). NOT HERE yet: the writers (E3a/E3b), the return (E4), the QR (E5).
+// E2b (EINVOICE_MY §10, Witnesses W-EINV-MONTH M11 + W-EINV-SHELL-LIVE L5): the tab e-Invoice on the window Invoice (Customer), dictionary rows only.
 // Id band 9547001-9547999 (no seed row, no other bundle).
 const NOW = '2026-11-30 00:00:00';
 const STD = { ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100, entitytype: 'U' };
 const T_EINV = 9547001, T_SRC = 9547002, W_ID = 9547001, TAB_EINV = 9547001, TAB_SRC = 9547002, MENU_ID = 9547001, TREE = 10, MENU_PARENT = 166;   // 166 = Quote-to-Invoice (Sales)
 const R_KIND = 9547001, R_STATUS = 9547002, LIST0 = 9547011, COL0 = 9547101, FLD0 = 9547301;
 const P_ID = 9547501, PARA0 = 9547511, MENU_P = 9547002;
+const INV_WIN = 167, TAB_INV = 9547003, FLD_INV0 = 9547401, T_C_INVOICE = 318;   // E2b (EINVOICE_MY §10): the e-Invoice tab on Invoice (Customer); 318 = C_Invoice's AD_Table_ID
 export const PROCESS_CLASS = 'org.kernel.einvoice.my.PrepareEInvoices', TOPIC = 'adempiere/doc/afterComplete';
 export const TABLES = ['LHDN_EInvoice', 'LHDN_EInvoiceSource'];
 
@@ -82,6 +84,13 @@ const tabs = [tabRow(TAB_EINV, 'LHDN_EInvoice', 'e-Invoice', 10, 0, 'DocumentNo'
 const fields = COLS.map((c, i) => ({ c, i })).map(({ c, i }) => Object.assign({ ad_field_id: FLD0 + i, ad_tab_id: tab(c[0]), ad_column_id: COL0 + i, name: c[2], description: c[2], iscentrallymaintained: 'Y',
   isdisplayed: c[6].includes('K') || c[1].endsWith('_UU') || HIDDEN[c[1]] ? 'N' : 'Y', isreadonly: 'Y', seqno: (i + 1) * 10, issameline: 'N', isheading: 'N', isfieldonly: 'N', isencrypted: 'N',
   isdisplayedgrid: c[6].includes('G') || c[6].includes('I') ? 'Y' : 'N', seqnogrid: c[6].includes('G') || c[6].includes('I') ? (i + 1) * 10 : 0, displaylength: Math.min(c[5], 60), ad_field_uu: 'einv-my-fld-' + (FLD0 + i) }, STD));
+// E2b (EINVOICE_MY §10.1 part 1): the e-Invoice tab on the window Invoice (Customer). LHDN_EInvoice has no column pointing at C_Invoice (the link is LHDN_EInvoiceSource AD_Table_ID + Record_ID), so the
+//   tab links by a WhereClause on the parent row's context - the mechanism legacy itself ships for such a tab (Business Partner window, "Partner Invoices" AD_Tab 553: TabLevel 1, no AD_Column_ID,
+//   C_Invoice.C_BPartner_ID=@C_BPartner_ID@; GridTab.query :671-734 + GridTable :415-440, our erp/ad_gridtab.js). Its fields = the register tab's LHDN_EInvoice fields, same flags.
+export const INV_TAB_WHERE = 'LHDN_EInvoice.LHDN_EInvoice_ID IN (SELECT s.LHDN_EInvoice_ID FROM LHDN_EInvoiceSource s WHERE s.AD_Table_ID=' + T_C_INVOICE + ' AND s.Record_ID=@C_Invoice_ID@)';
+const tabInv = Object.assign(tabRow(TAB_INV, 'LHDN_EInvoice', 'e-Invoice', 55, 1, 'DocumentNo'), { ad_window_id: INV_WIN, whereclause: INV_TAB_WHERE,
+  description: 'The LHDN e-invoice this invoice is filed in: its own, or the month\'s consolidated one', ad_tab_uu: 'einv-my-tab-' + TAB_INV });
+const fieldsInv = fields.filter((f) => f.ad_tab_id === TAB_EINV).map((f) => Object.assign({}, f, { ad_field_id: FLD_INV0 + (f.ad_field_id - FLD0), ad_tab_id: TAB_INV, ad_field_uu: 'einv-my-fld-' + (FLD_INV0 + (f.ad_field_id - FLD0)) }));
 const menu = Object.assign({ ad_menu_id: MENU_ID, name: 'e-Invoice (Malaysia)', description: 'The e-invoices prepared for LHDN MyInvois', issummary: 'N', issotrx: 'Y', isreadonly: 'N', action: 'W',
   ad_window_id: W_ID, iscentrallymaintained: 'Y', ad_menu_uu: 'einv-my-menu-' + MENU_ID }, STD);
 const node = { ad_tree_id: TREE, node_id: MENU_ID, parent_id: MENU_PARENT, seqno: 90, ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100 };
@@ -109,8 +118,8 @@ export const manifest = {
     { table: 'ad_table', idCol: 'ad_table_id', rows: tables },
     { table: 'ad_column', idCol: 'ad_column_id', rows: columns },
     { table: 'ad_window', idCol: 'ad_window_id', rows: [window_] },
-    { table: 'ad_tab', idCol: 'ad_tab_id', rows: tabs },
-    { table: 'ad_field', idCol: 'ad_field_id', rows: fields },
+    { table: 'ad_tab', idCol: 'ad_tab_id', rows: tabs.concat([tabInv]) },
+    { table: 'ad_field', idCol: 'ad_field_id', rows: fields.concat(fieldsInv) },
     { table: 'ad_process', idCol: 'ad_process_id', rows: [proc] },
     { table: 'ad_process_para', idCol: 'ad_process_para_id', rows: PARA },
     { table: 'ad_menu', idCol: 'ad_menu_id', rows: [menu, menuP] },

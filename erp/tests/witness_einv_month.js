@@ -6,6 +6,7 @@
 // THE ISSUE it proves or disproves: completing a sales invoice of an org in Malaysia files it for LHDN in the SAME save - its own e-invoice (a buyer with a tax number, or a sale over the RM limit
 //   without the relaxation) or the month's consolidated e-invoice - through the plugin's after-Complete event handler (legacy DOC_AFTER_COMPLETE), never blocking the Complete; a period process
 //   files what the handler did not see; nothing is filed twice; nothing is filed for an org outside Malaysia or while the plugin is stopped. M1..M10 = the spec's claims, in its words.
+//   M11 (§10 E2b): the e-Invoice tab on the Invoice window shows exactly the e-invoice the invoice is in (the real ad_parser + ad_gridtab over the staged dictionary).
 // Real engines: ws_kernel (the model layer, processIt), ad_modelval (the event bus), ad_process, plugin_registry; the bundle is installed and woken exactly as the page does (need({table:'c_invoice'})).
 // The demo books are prepared through their OWN save paths: a MYR sales price list, HQ's location in Malaysia (C_Location.C_Country_ID 238), one partner's TaxID; invoices are made from demo
 //   invoice 109's header and line (MYR, the 0 % 'Standard' tax so the RM 10,000.00 / 10,000.01 boundary is exact) and completed by ML.processIt (posting off: no MYR rate in the demo books).
@@ -68,7 +69,8 @@ async function guard(cs, rule, fn) { try { await fn(); } catch (e) { check(cs, '
     want.forEach(([k, re, f]) => { const m = re.exec(lane), lhdn = m ? f(m) : undefined; check('M1', k, 'lhdn_rules.json ' + k + ' = §0 (' + J(lhdn) + ') and has a source', m && RU[k] && J(RU[k].value) === J(lhdn) && !!RU[k].src, { file: RU[k], lane: lhdn }); });
   });
   // M2 GATE: an org outside Malaysia
-  await guard('M2', 'not MY -> nothing filed', async () => { const n0 = nRows(), s = sale({ org: 12, bp: 117, date: '2026-11-03', amount: 50 }); const n1 = nRows();
+  let m2 = null, m4 = null;
+  await guard('M2', 'not MY -> nothing filed', async () => { const n0 = nRows(), s = m2 = sale({ org: 12, bp: 117, date: '2026-11-03', amount: 50 }); const n1 = nRows();
     check('M2', 'complete', 'Store Central (US): the Complete succeeds', s.ok && s.row.docstatus === 'CO', { ok: s.ok, err: s.error, st: s.row.docstatus });
     check('M2', 'none', 'no e-invoice row and no source row for it', J(n0) === J(n1) && !srcOf(s.row.c_invoice_id), { n0, n1 }); });
   // M3 INDIVIDUAL
@@ -80,12 +82,26 @@ async function guard(cs, rule, fn) { try { await fn(); } catch (e) { check(cs, '
   // M4 CONSOLIDATED by month
   await guard('M4', 'no TaxID -> the month\'s consolidated e-invoice', async () => {
     const a = [sale({ bp: 117, date: '2026-11-06', amount: 100 }), sale({ bp: 121, date: '2026-11-07', amount: 200.5 }), sale({ bp: 120, date: '2026-11-20', amount: 30.25 })], dec = sale({ bp: 117, date: '2026-12-02', amount: 40 });
-    const ids = a.map((x) => (srcOf(x.row.c_invoice_id) || {}).lhdn_einvoice_id), e = einv(ids[0]), oracle = one('SELECT SUM(grandtotal) AS g FROM c_invoice WHERE c_invoice_id IN (' + a.map((x) => x.row.c_invoice_id).join(',') + ')').g;
+    m4 = a; const ids = a.map((x) => (srcOf(x.row.c_invoice_id) || {}).lhdn_einvoice_id), e = einv(ids[0]), oracle = one('SELECT SUM(grandtotal) AS g FROM c_invoice WHERE c_invoice_id IN (' + a.map((x) => x.row.c_invoice_id).join(',') + ')').g;
     check('M4', 'one', 'three November sales without TaxID -> ONE e-invoice', ids[0] != null && ids.every((x) => x === ids[0]), ids);
     check('M4', 'header', 'it is consolidated, BuyerTIN EI00000000010, DateFrom 2026-11-01, DateTo 2026-11-30', !!e && e.isconsolidated === 'Y' && e.buyertin === 'EI00000000010' && String(e.datefrom).slice(0, 10) === '2026-11-01' && String(e.dateto).slice(0, 10) === '2026-11-30', e);
     check('M4', 'sum', 'its GrandTotal = the three invoices\' sum (independent SQL) and it has 3 source rows', !!e && Math.round(Number(e.grandtotal) * 100) === Math.round(Number(oracle) * 100) && one('SELECT count(*) AS n FROM lhdn_einvoicesource WHERE lhdn_einvoice_id=?', [ids[0]]).n === 3, { e: e && e.grandtotal, oracle });
     const de = einv((srcOf(dec.row.c_invoice_id) || {}).lhdn_einvoice_id);
     check('M4', 'next-month', 'a December sale -> a SECOND consolidated e-invoice (DateFrom 2026-12-01)', !!de && de.lhdn_einvoice_id !== ids[0] && String(de.datefrom).slice(0, 10) === '2026-12-01', de); });
+  // M11 TAB (EINVOICE_MY §10.1 part 1): the e-Invoice tab on Invoice (Customer), read through the REAL parser (ad_parser getTabs) and GridTab port (ad_gridtab open + query) over the staged dictionary
+  await guard('M11', 'the e-Invoice tab on the Invoice window', async () => {
+    global.window = global.window || {}; const AP2 = require(path.join(ERP0, 'ad_parser.js')), GT = require(path.join(ERP0, 'ad_gridtab.js'));
+    const tabs = AP2.getTabs(db, 167), ix = tabs.findIndex((t) => Number(t.id) === 9547003), tab = tabs[ix], raw = one('SELECT * FROM ad_tab WHERE ad_tab_id=9547003');
+    check('M11', 'row', 'tab 9547003 is on window 167 (Invoice (Customer)), level 1, read-only, no insert, after Allocation', !!tab && !!raw && Number(raw.ad_window_id) === 167 && Number(raw.tablevel) === 1 && raw.isreadonly === 'Y' && raw.isinsertrecord === 'N' && ix === tabs.length - 1 && /^lhdn_einvoice$/i.test(tab.tableName), { raw, names: tabs.map((t) => t.name) });
+    if (!tab) return;
+    const tm = GT.open(db, tabs, ix), rowsFor = (inv) => { const g = GT.query(tm, (n) => (/^c_invoice_id$/i.test(n) ? inv : null), []); return { where: g.where, ids: g.where ? q('SELECT lhdn_einvoice_id AS id FROM lhdn_einvoice WHERE ' + g.where).map((r) => r.id) : [] }; };
+    const want = (inv) => { const s1 = srcOf(inv); return s1 ? [s1.lhdn_einvoice_id] : []; };
+    const r3 = rowsFor(m3.row.c_invoice_id), r4 = rowsFor(m4[1].row.c_invoice_id), r2 = rowsFor(m2.row.c_invoice_id), r0 = rowsFor(null);
+    say('§EINV-MONTH-M11 link=' + tm.linkSource + ' detail=' + tm.isDetail + ' where="' + r3.where + '" individual=' + J(r3.ids) + ' consolidated=' + J(r4.ids) + ' unfiled=' + J(r2.ids) + ' noParent=' + J(r0.ids));
+    check('M11', 'individual', 'M3\'s invoice -> exactly its individual e-invoice', J(r3.ids) === J(want(m3.row.c_invoice_id)) && r3.ids.length === 1 && einv(r3.ids[0]).isconsolidated === 'N', r3);
+    check('M11', 'consolidated', 'an M4 invoice -> exactly the month\'s consolidated e-invoice it is in', J(r4.ids) === J(want(m4[1].row.c_invoice_id)) && r4.ids.length === 1 && einv(r4.ids[0]).isconsolidated === 'Y', r4);
+    check('M11', 'unfiled', 'M2\'s invoice (not filed: org outside MY) -> 0 rows', r2.ids.length === 0 && q('SELECT count(*) AS n FROM lhdn_einvoice')[0].n > 0, r2);
+    check('M11', 'no-parent', 'no parent value -> 1 = 2, 0 rows (GridTable :415-440)', r0.ids.length === 0 && /1 = 2/.test(String(r0.where)), r0); });
   // M5 the RM 10,000 limit, with and without the relaxation
   await guard('M5', 'the per-transaction limit', async () => {
     const over = sale({ bp: 117, date: '2026-11-08', amount: 10000.01 }), at = sale({ bp: 121, date: '2026-11-09', amount: 10000.00 }), eo = einv((srcOf(over.row.c_invoice_id) || {}).lhdn_einvoice_id), ea = einv((srcOf(at.row.c_invoice_id) || {}).lhdn_einvoice_id);
@@ -119,14 +135,15 @@ async function guard(cs, rule, fn) { try { await fn(); } catch (e) { check(cs, '
   await guard('M9', 'receipt chains', async () => { const Mm = await import(url.pathToFileURL(path.join(MIRROR || ERP0, 'einvoice/einv_month.mjs')).href), c = Mm.chains(['101', '102', '103', '105', '106', 'A7', 'A8', 'B9']);
     check('M9', 'chains', '101,102,103,105,106,A7,A8,B9 -> [101-103] [105-106] [A7-A8] [B9]', J(c.map((x) => x.from + '-' + x.to)) === J(['A7-A8', 'B9-B9', '101-103', '105-106']) || J(c.map((x) => x.from + '-' + x.to).sort()) === J(['101-103', '105-106', 'A7-A8', 'B9-B9']), c); });
 
-  const cs = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10'].map(verdict), v = !ALL.judged ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : 'PASS';
+  const cs = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11'].map(verdict), v = !ALL.judged ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : 'PASS';
   say('§EINV-MONTH verdict=' + v + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (MUTANT ? ' mutant=' + MUTANT : ''));
   if (process.env.EINV_MUTANTS === '1' && !MUTANT) {
     const MUT = [['MM1-my-gate-off', 'M2', 'einvoice/my/lhdn_file.mjs', "if (cc !== 'MY') return", "if (false) return"],
       ['MM2-taxid-ignored', 'M3', 'einvoice/einv_month.mjs', "if (sale.buyerTaxId != null && String(sale.buyerTaxId).trim() !== '')", "if (false)"],
       ['MM3-limit-ignored', 'M5', 'einvoice/einv_month.mjs', "over = d >= lim.from && cents(sale.grandTotal) > cents(lim.value);", "over = false;"],
       ['MM4-handler-blocks', 'M6', 'plugins/einvoice_my.mjs', "    return null;\n  });", "    return 'planted veto';\n  });"],
-      ['MM5-filed-twice', 'M7', 'einvoice/my/lhdn_file.mjs', "if (have) return { filed: false, skip: 'already filed', einv: have.lhdn_einvoice_id };", ""]];
+      ['MM5-filed-twice', 'M7', 'einvoice/my/lhdn_file.mjs', "if (have) return { filed: false, skip: 'already filed', einv: have.lhdn_einvoice_id };", ""],
+      ['MM6-tab-where-dropped', 'M11', 'plugins/einvoice_my.mjs', "whereclause: INV_TAB_WHERE,", "whereclause: null,"]];
     let killed = 0;
     for (const [m, cs1, file, from, to] of MUT) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'einvm-')); ['plugins/einvoice_my.mjs', 'einvoice/einv_month.mjs', 'einvoice/my/lhdn_file.mjs', 'einvoice/my/lhdn_rules.json'].forEach((f) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(ERP0, f), path.join(dir, f)); });
