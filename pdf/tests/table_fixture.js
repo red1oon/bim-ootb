@@ -4,6 +4,7 @@
 //   Used by witness_pdf_write.js (W16) and witness_edit_sheet.js (E3, SHEET_FRONT_DOOR §30). Written from ISO 32000-2 §7 and the Adobe Helvetica widths; never the engine.
 // ledger({ rows:[[label, fig, fig, ...]], totals:[t1, t2, ...], clip:[colIndex] }) -> Uint8Array
 //   centre: [colIndex] - the cells of these columns (header, rows, totals) are CENTRED on right(k) - 40 instead of ending on right(k) (SHEET_FRONT_DOOR §38 A1); a null header / total is not drawn
+//   totalLabel: the label of the total row (default 'Total'); tail: [[label, fig, fig...], ...] more rows printed straight UNDER the total row (a tax line, a grand total: SHEET_FRONT_DOOR §45)
 //   figures are printed as given (strings), right edge of column k at 250 + 90*k pt; totals sit after one blank row; clip: the totals of these columns are drawn inside a
 //   clip rectangle exactly as wide as the printed total (so a wider total does not fit: the writer says does-not-fit)
 'use strict';
@@ -18,10 +19,11 @@ function ledger(o) {
   put('Ledger', 60, y0); put('Item', 60, y0 - pitch); (o.header || rows[0].slice(1).map(function (_, k) { return 'Col' + (k + 1); })).forEach(function (h, k) { if (h != null) put(h, xOf(k, h), y0 - pitch); });
   rows.forEach(function (r, i) { var y = y0 - pitch * (i + 2); put(r[0], 60, y); r.slice(1).forEach(function (t, k) { put(t, xOf(k, t), y); }); });
   var yt = y0 - pitch * (rows.length + 2 + 1);
-  put('Total', 60, yt); o.totals.forEach(function (t, k) {
+  put(o.totalLabel || 'Total', 60, yt); o.totals.forEach(function (t, k) {
     if (t == null) return; var x = xOf(k, t);
     if (clip.indexOf(k) >= 0) ops.push('q ' + (x - 0.01).toFixed(3) + ' ' + (yt - 3) + ' ' + (width(t, size, o.exact) + 0.02).toFixed(3) + ' ' + (size + 4) + ' re W n'); put(t, x, yt); if (clip.indexOf(k) >= 0) ops.push('Q');
   });
+  (o.tail || []).forEach(function (r, i) { var y = yt - pitch * (i + 1); put(r[0], 60, y); r.slice(1).forEach(function (t, k) { if (t != null) put(t, xOf(k, t), y); }); });
   var content = ops.join('\n'), objs = { 1: '<< /Type /Catalog /Pages 2 0 R >>', 2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', 3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>', 4: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', 5: { stream: content } };
   var out = '%PDF-1.4\n', off = {};
   [1, 2, 3, 4, 5].forEach(function (n) { off[n] = out.length; var b = objs[n]; out += n + ' 0 obj\n' + (typeof b === 'string' ? b : '<< /Length ' + b.stream.length + ' >>\nstream\n' + b.stream + '\nendstream') + '\nendobj\n'; });

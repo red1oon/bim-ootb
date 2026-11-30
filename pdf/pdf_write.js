@@ -680,6 +680,14 @@
     (R.checks || []).forEach(function (c) {
       if (!c.ok /*MUT-REPAIR*/) return;
       if (c.kind === 'SUM') { var m = /^([A-Z]+)(\d+):[A-Z]+(\d+)$/.exec(c.range || ''), terms = []; if (!m || !isN(c.cell)) return; for (var r = Number(m[2]); r <= Number(m[3]); r++) if (isN(m[1] + r)) terms.push({ cell: m[1] + r, k: 1 }); out.push({ target: c.cell, terms: terms, f: 'SUM(' + c.range + ')' }); }
+      else if (/*MUT-PRODFOLLOW*/ c.kind === 'PROD' && c.factors && c.body) c.body.forEach(function (r) {   // SHEET_FRONT_DOOR §36.5 R-D: a line amount = quantity x price, proved on this page (the product is not linear: it is re-run on the new factors, never added to)
+        var tg = c.target + r, fx = c.factors[0] + r, fy = c.factors[1] + r; if (!isN(tg) || !isN(fx) || !isN(fy)) return;
+        out.push({ target: tg, terms: [{ cell: fx, k: 1 }, { cell: fy, k: 1 }], prod: { x: fx, y: fy, dp: c.dp }, f: fx + '*' + fy });
+      });
+      else if (/*MUT-TOTALFOLLOW*/ c.kind === 'TOTAL' && c.terms) {   // SHEET_FRONT_DOOR §45 R-C: a total below a proved subtotal = it (+ / - the figures printed between), proved on this page as printed
+        if (!isN(c.cell) || c.terms.some(function (t) { return !isN(t.cell); })) return;
+        out.push({ target: c.cell, terms: /*MUT-TAXIGNORED*/ c.terms.map(function (t) { return { cell: t.cell, k: t.k }; }), f: c.f });
+      }
       else if (c.kind === 'ROW' && c.terms && c.body) c.body.forEach(function (r) {
         var tg = c.target + r; if (bad[tg] || !isN(tg)) return;
         out.push({ target: tg, terms: c.terms.map(function (t) { return { cell: t.col + r, k: t.k }; }), f: c.terms.map(function (t) { return (t.k > 0 ? '+' : '-') + t.col + r; }).join('').replace(/^\+/, '') });
@@ -702,7 +710,10 @@
       if (a in memo) return memo[a]; var fs = by[a]; if (!fs) return (memo[a] = ZERO);
       if (busy[a]) { fail = fail || { reason: 'formulas-loop', message: 'the formulas of this page read each other in a loop at ' + a }; return ZERO; }
       busy[a] = 1; var res = null;
-      fs.forEach(function (x) { var d = ZERO; x.terms.forEach(function (t) { d = decAdd(d, decMul(change(t.cell), t.k)); }); if (res && decStr(res) !== decStr(d)) fail = fail || { reason: 'formulas-disagree', message: 'two formulas of this page give ' + a + ' different changes' }; res = res || d; });
+      fs.forEach(function (x) {
+        var d = ZERO; x.terms.forEach(function (t) { d = decAdd(d, decMul(change(t.cell), t.k)); });
+        if (/*MUT-PRODLIN*/ x.prod) { var nv = function (c) { return decAdd(dec(RR.parseNum(R.sheet[c].text, R.style).d), change(c)); }, np = nv(x.prod.x), nq = nv(x.prod.y); d = decAdd({ n: RR.decMulRound(np, nq, x.prod.dp), s: x.prod.dp }, decMul(dec(RR.parseNum(R.sheet[a].text, R.style).d), -1)); }
+        if (res && decStr(res) !== decStr(d)) fail = fail || { reason: 'formulas-disagree', message: 'two formulas of this page give ' + a + ' different changes' }; res = res || d; });
       busy[a] = 0; return (memo[a] = res);
     };
     Object.keys(by).forEach(change);
