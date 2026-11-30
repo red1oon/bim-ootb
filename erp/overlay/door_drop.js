@@ -31,7 +31,7 @@
   if (window.DoorDrop) return;
   // lazy loads: '<path>?v=CODE' literals are kept current by scripts/bump.js (erp/modules.json list of this file)
   var me = document.currentScript && document.currentScript.src, BASE = me ? me.replace(/[^\/]*(\?.*)?$/, '') : '';   // erp/overlay/
-  var LOAD = [['XLSX', '../xlsx.mini.min.js?v=3120abba'], ['SheetDoor', '../sheet_door.js?v=42945ddc'], ['SheetAddinExcel', '../sheet_addin/excel_host.js?v=75fb24e0'],
+  var LOAD = [['XLSX', '../xlsx.mini.min.js?v=3120abba'], ['SheetDoor', '../sheet_door.js?v=e82eb518'], ['SheetAddinExcel', '../sheet_addin/excel_host.js?v=75fb24e0'],
     ['SheetAddinXlsx', '../sheet_addin/xlsx_host.js?v=1b26dcdd'], ['SheetAddin', '../sheet_addin/host_shim.js?v=ed437ff0']];
   // a PDF drop loads these instead of the workbook readers (the engine, SheetDoor = LOAD[1], is the one file both share: one literal, so the manifest lists it once): the PDF page's own files, never a second copy
   var PDF_LOAD = [['pdfjsLib', '../../modeller/lib/pdfjs/pdf.min.js'], ['SheetHistory', '../sheet_history.js'], LOAD[1], ['ReportReader', '../../pdf/report_reader.js'],
@@ -255,7 +255,14 @@
         if (!ag.ok) return refuse(ag.words, 'xml-mark-' + ag.role);
       }
     }
-    var pl = DX.plan(SD, inv, sd.side);
+    var tax = null;   // §42: a SUPPLIER invoice keeps the tax printed on it, through legacy's own import columns C_Tax_ID / TaxAmt; a customer invoice is made by our own tax rules and is not changed
+    if (sd.side === 'supplier') {
+      var books = { taxes: tip('SELECT c_tax_id AS id, name, rate, istaxexempt AS exempt, issummary AS summary, isactive AS active FROM c_tax WHERE ad_client_id=?', [A.clientId]), precision: (tip('SELECT stdprecision AS p FROM c_currency WHERE iso_code=?', [inv.currency])[0] || {}).p };
+      tax = DX.taxFor(SD, inv, books);
+      log('§DOOR-DROP-XML-TAX file="' + name + '" ok=' + tax.ok + (tax.ok ? ' lines=' + tax.lines.length + ' cents=' + JSON.stringify(tax.lines.map(function (x) { return x.cents; }).filter(function (c) { return c !== '0'; })) + ' precision=' + books.precision : ' rule=' + tax.rule + ' words="' + tax.words + '"'));
+      if (!tax.ok) return refuse(tax.words, 'xml-' + tax.rule);
+    }
+    var pl = DX.plan(SD, inv, sd.side, tax);
     log('§DOOR-DROP-XML-PLAN file="' + name + '" side=' + sd.side + ' partner="' + pl.partner.name + '" key="' + pl.partner.key + '" country=' + pl.partner.country + ' lines=' + inv.lines.length + ' marks=' + marks);
     return { tpl: pl.tpl, cells: pl.cells, data: { inv: inv, side: sd.side } };
   }
@@ -289,7 +296,7 @@
     if (at.id == null) log('§DOOR-DROP-ERROR the committed record could not be found again (' + rec.table + ' ' + rec.documentno + ')');
     try { if (at.id == null) throw new Error('the new record could not be found'); att = await attach(rec, at, file, bytes); if (!att.ok) attErr = 'not saved'; } catch (e) { attErr = e && e.message || String(e); }
     var shown = false; try { shown = !!(window.IdmpHost && at.windowId != null && at.id != null && window.IdmpHost.zoom(at.windowId, null, at.id)); } catch (e) { shown = false; }
-    var taxNote = '';   // §40: the draft keeps the BOOKS' tax (legacy works tax out itself); when that makes another total than the data's, say so
+    var taxNote = '';   // a CUSTOMER invoice keeps the BOOKS' tax (our own tax rules made it; §40, §42 rule 3); when that makes another total than the data's, say so. A supplier invoice keeps the data's tax (§42): the engine refuses a draft whose total is not BT-112
     if (pdf && pdf.data && r.invoice && pdf.data.inv.grand != null) {
       var fg = window.SheetDoor.dec(r.invoice.grandtotal), dg = window.SheetDoor.dec(pdf.data.inv.grand), same = !!fg && !!dg && window.SheetDoor.decEq(fg, dg);
       log('§DOOR-DROP-XML-TOTAL file="' + name + '" books=' + (fg && window.SheetDoor.decStr(fg)) + ' data=' + (dg && window.SheetDoor.decStr(dg)) + ' same=' + same);
