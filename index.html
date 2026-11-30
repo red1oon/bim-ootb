@@ -339,7 +339,7 @@ function _ic(k){ return (window.ICONS && window.ICONS[k]) ? window.ICONS[k].svg 
 var LAUNCHERS=[
   { id:'gps',   key:'grid',       name:'Buildings / IFC', trl:'landing_launcher_gps', center:true, fn:function(){ openHub(); } },
   { id:'bonsai',key:'bonsaiTree', name:'BIM Modeller',    trl:'landing_launcher_bonsai', fn:function(){ launchModeller(); } },
-  { id:'erp',   key:'barChart',   name:'ERP',             trl:'landing_launcher_erp', fn:function(){ go('erp/erp.html'); } },
+  { id:'erp',   key:'barChart',   name:'ERP',             trl:'landing_launcher_erp', fn:function(){ go('erp/idempiere.html'); } },   // straight to the ERP (owner 2026-12-01): erp.html + Glassbowl/Gravity are early prototypes, archived in the repo, no longer linked
   { id:'doc',   key:'lightbulb',  name:'User Guide',      trl:'landing_launcher_doc', fn:function(){ openTab('https://red1oon.github.io/BIMCompiler/USER_GUIDE/'); } },
   { id:'help',  key:'circleHelp', name:'About',           trl:'landing_about', fn:function(){ openAbout(); } },
   { id:'flag',  key:'flag',       name:'Language',        trl:'ui_language', fn:function(){ openFlags(); } },
