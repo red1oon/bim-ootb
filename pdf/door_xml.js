@@ -1,11 +1,11 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
 // door_xml.js - a PDF that carries its own invoice data (Factur-X / ZUGFeRD / UBL, pdf/invoice_xml.js) is drafted from THAT data: judge it, decide which side we are, build what the ERP's sheet door takes. PURE (node + browser, UMD).
-// Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §40 rules (2)-(6) - Witness: W-XML-DROP (erp/tests/witness_xml_drop.js).
-// The engine is NOT touched: the data becomes exactly what a marked page becomes (an erp/sheet_door.js template + its cells), so the draft goes through the same Import Invoice, the same dialog, the same checks (SHEET_FRONT_DOOR.md §29, §34.3).
+// Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §40 rules (2)-(6) and §42 (a supplier invoice keeps the tax printed on it: taxFor) - Witness: W-XML-DROP (erp/tests/witness_xml_drop.js).
+// The engine's logic is NOT touched (§42 only lets its template name two more of legacy's own I_Invoice columns, C_Tax_ID and TaxAmt): the data becomes exactly what a marked page becomes (an erp/sheet_door.js template + its cells), so the draft goes through the same Import Invoice, the same dialog, the same checks (SHEET_FRONT_DOOR.md §29, §34.3).
 // EXTRACT ONLY: every value is the data's own; nothing is defaulted. What the ERP cannot hold is REFUSED in words, never approximated (a line allowance, a document allowance, a price base quantity that is no exact unit price).
 // THE DATA'S OWN ARITHMETIC (rule 3) is EN 16931-1 (CEN, 2017), the business rules BR-CO-* and the semantic definition of BT-131 - cited at each check below. Exact decimals (erp/sheet_door.js dec*), never floats.
-// API: judge(SD, inv) -> { ok, words, rule, ran } ; side(inv, ours) -> { ok, side, words } ; plan(SD, inv, sideKey) -> { tpl, cells, partner } ; marksAgree(SD, tpl, R, inv, sideKey) -> { ok, words, role }
+// API: judge(SD, inv) -> { ok, words, rule, ran } ; side(inv, ours) -> { ok, side, words } ; taxFor(SD, inv, books) -> { ok, words, rule, lines:[{ taxId, taxAmt, cents }] } (SHEET_FRONT_DOOR.md §42, a supplier invoice only) ; plan(SD, inv, sideKey, tax?) -> { tpl, cells, partner } ; marksAgree(SD, tpl, R, inv, sideKey) -> { ok, words, role }
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./door_roles.js'), require('./door_marks.js'), require('./invoice_xml.js')); else root.DoorXml = factory(root.DoorRoles, root.DoorMarks, root.InvoiceXml); })(typeof self !== 'undefined' ? self : this, function (ROLES, DM, IX) {
   'use strict';
   var STATUS = 'Z0';
@@ -106,6 +106,56 @@
     return { ok: true, rule: null, words: null, ran: ran, unit: p, sum: sum };
   }
 
+
+  // ── §42: a SUPPLIER invoice keeps the tax printed on it. Each line names its VAT category and rate (EN 16931 BT-151 / BT-152); the books' own C_Tax with that rate is chosen; each line's TaxAmt = net x rate rounded to the currency; the cents that the data's per-rate VAT total
+  //   (BG-23: BT-116 basis, BT-117 amount) differs from the sum of its lines go on that rate's LAST line, so the draft's tax per rate equals BT-117 and its grand total equals BT-112. The staged columns are legacy's own: C_Tax_ID (ImportInvoice.java:763-764) and TaxAmt, which overrides the
+  //   computed line tax (:771-772; a purchase line's non-zero TaxAmt is kept by MInvoiceLine.beforeSave :943-946 and summed by MInvoiceTax.calculateTaxFromLines :298-361). books = { taxes:[{ id, name, rate, exempt:'Y'|'N', summary:'Y'|'N', active:'Y'|'N' }] (the client's C_Tax rows), precision (the currency's StdPrecision) }. ──
+  function roundP(d, p) {   // HALF_UP to p places on { n, s } (java.math.RoundingMode.HALF_UP, as MTax.calculateTax rounds the line tax)
+    if (d.s <= p) return { n: d.n * ten(p - d.s), s: p };
+    var f = ten(d.s - p), q = d.n / f, r = d.n % f; if (r < 0) r = -r;
+    if (r * BigInt(2) >= f) q += d.n < 0 ? BigInt(-1) : BigInt(1);
+    return { n: q, s: p };
+  }
+  function pct(SD, rate) { var t = SD.decStr(SD.dec(rate)); return t.indexOf('.') < 0 ? t : t.replace(/0+$/, '').replace(/\.$/, ''); }   // 19.00 -> "19", 7.5 -> "7.5"
+  var EXEMPT = ['E', 'G', 'K', 'O'];   // UNTDID 5305 categories that are exempt / not charged / outside scope: where the books mark a tax IsTaxExempt, such a category prefers it; S, Z, AE, L, M prefer the taxes that are not
+  function taxFor(SD, inv, books) {
+    var L = inv.lines || [], bd = inv.taxes || [], no = function (rule, words) { return { ok: false, rule: rule, words: words }; }, zero = { n: BigInt(0), s: 0 }, i, groups = [], by = {};
+    var prec = books && books.precision != null ? Number(books.precision) : 2;
+    for (i = 0; i < L.length; i++) {
+      var l = L[i];
+      if (!l.vatCat || !strict(l.vatRate)) return no('BT-152', 'The invoice data gives no VAT category and rate for ' + itemOf(l, i) + ' (BT-151 / BT-152), so its tax cannot be kept; mark it on the PDF page.');
+      var key = String(l.vatCat).toUpperCase() + '|' + SD.decStr(SD.dec(l.vatRate)), g = by[key];
+      if (!g) { g = by[key] = { cat: String(l.vatCat).toUpperCase(), rate: SD.dec(l.vatRate), idx: [], net: zero }; groups.push(g); }
+      g.idx.push(i); g.net = SD.decAdd(g.net, SD.dec(l.amount));
+    }
+    var used = {};
+    for (var gi = 0; gi < groups.length; gi++) {   // the data's own breakdown line for this category and rate (BG-23)
+      var G = groups[gi], hits = bd.filter(function (t) { return String(t.category || '').toUpperCase() === G.cat && strict(t.rate) && SD.decEq(SD.dec(t.rate), G.rate); });
+      if (hits.length !== 1) return no('BG-23', 'The invoice data has ' + (hits.length ? 'more than one' : 'no') + ' VAT breakdown for category ' + G.cat + ' at ' + pct(SD, SD.decStr(G.rate)) + ' % (BG-23), so its tax cannot be kept; mark it on the PDF page.');
+      var h = hits[0]; used[bd.indexOf(h)] = 1; G.bd = h;
+      if (!strict(h.basis) || !strict(h.amount)) return no('BT-117', 'The invoice data\'s VAT breakdown at ' + pct(SD, SD.decStr(G.rate)) + ' % holds no readable taxable amount or tax amount (BT-116 / BT-117); mark it on the PDF page.');
+      if (!SD.decEq(SD.dec(h.basis), G.net)) return no('BT-116', 'The invoice data does not add up: its lines at ' + pct(SD, SD.decStr(G.rate)) + ' % add up to ' + SD.decStr(G.net) + ', but its VAT breakdown says the taxable amount is ' + SD.decStr(SD.dec(h.basis)) + ' (BT-116).');
+    }
+    for (i = 0; i < bd.length; i++) if (!used[i] && ((strict(bd[i].basis) && SD.dec(bd[i].basis).n !== BigInt(0)) || (strict(bd[i].amount) && SD.dec(bd[i].amount).n !== BigInt(0)))) return no('BG-23', 'The invoice data\'s VAT breakdown names category ' + bd[i].category + ' at ' + pct(SD, bd[i].rate) + ' %, which no line carries (BG-23); mark it on the PDF page.');
+    // the books' tax for each rate: exactly one
+    var taxes = (books && books.taxes || []).filter(function (t) { return String(t.active == null ? 'Y' : t.active) !== 'N' && String(t.summary || 'N') !== 'Y' && strict(t.rate); }), out = L.map(function () { return null; });
+    for (gi = 0; gi < groups.length; gi++) {
+      var Gx = groups[gi], at = taxes.filter(function (t) { return SD.decEq(SD.dec(t.rate), Gx.rate); }), want = EXEMPT.indexOf(Gx.cat) >= 0 ? 'Y' : 'N', pick = at.filter(function (t) { return String(t.exempt || 'N') === want; });
+      if (at.length > 1 && pick.length >= 1) at = pick;   // narrowed by the category only where the books mark it
+      var rt = pct(SD, SD.decStr(Gx.rate));
+      if (!at.length) return no('tax-none', 'Your books have no tax at ' + rt + ' %: add it in the Tax window, then drop the file again.');
+      if (at.length > 1) return no('tax-many', 'Your books have more than one tax at ' + rt + ' % (' + at.map(function (t) { return t.name; }).join(', ') + '): the ERP cannot tell which one this invoice means. Keep one of them active in the Tax window, then drop the file again.');
+      var sum = zero, last = Gx.idx[Gx.idx.length - 1];
+      Gx.idx.forEach(function (ix) {
+        var m = SD.decMul(SD.dec(L[ix].amount), Gx.rate), ta = roundP({ n: m.n, s: m.s + 2 }, prec);   // net x rate / 100, rounded once to the currency's precision
+        out[ix] = { taxId: at[0].id, taxAmt: ta }; sum = SD.decAdd(sum, ta);
+      });
+      var diff = SD.decAdd(SD.dec(Gx.bd.amount), neg(sum));   // the cents the breakdown differs from the sum of its lines: on this rate's LAST line
+      out[last].taxAmt = SD.decAdd(out[last].taxAmt, diff); out[last].cents = diff;
+    }
+    return { ok: true, lines: out.map(function (x) { return { taxId: x.taxId, taxAmt: SD.decStr(x.taxAmt), cents: x.cents && x.cents.n !== BigInt(0) ? SD.decStr(x.cents) : '0' }; }) };
+  }
+
   // ── rule (4): which side are we? ours = { client, org, taxIds:[...] } from the books (AD_Client.Name, AD_Org.Name, AD_OrgInfo.TaxID). The BUYER is ours -> a supplier (purchase) invoice; the SELLER is ours -> a customer (sales) invoice. ──
   function isOurs(party, ours) {
     var names = [ours.client, ours.org].map(norm).filter(Boolean), mine = (ours.taxIds || []).map(normTax).filter(Boolean);
@@ -126,17 +176,19 @@
   function partnerOf(inv, sideKey) { return sideKey === 'supplier' ? inv.seller : inv.buyer; }   // the counterparty: a supplier invoice is from the seller, a customer invoice to the buyer
   function partnerKey(p) { var vat = (p.taxIds || []).filter(function (t) { return /^VA$/i.test(String(t.scheme || '')) || /vat/i.test(String(t.scheme || '')); })[0] || (p.taxIds || [])[0]; return vat ? vat.id : p.name; }
   function itemKey(l, sideKey) { var c = sideKey === 'supplier' ? [l.buyerCode, l.sellerCode, l.standardCode, l.name] : [l.sellerCode, l.buyerCode, l.standardCode, l.name]; return c.filter(function (x) { return x && String(x).trim(); })[0]; }
-  function plan(SD, inv, sideKey) {
+  function plan(SD, inv, sideKey, tax) {
     var K = ROLES.kinds.filter(function (k) { return k.key === sideKey; })[0], P = partnerOf(inv, sideKey), v = judge(SD, inv), L = inv.lines, cells = {}, header = {}, put = function (role, addr, val) { if (val != null && String(val).trim() !== '') { header[role] = addr; cells[addr] = String(val).trim(); } };
     put('partner', 'H1', partnerKey(P)); put('partnername', 'H2', P.name); put('date', 'H3', inv.date); put('docno', 'H4', inv.number); put('currency', 'H5', inv.currency); put('countrycode', 'H6', P.country);
     put('address1', 'H7', P.address1); put('address2', 'H8', P.address2); put('city', 'H9', P.city); put('postal', 'H10', P.postal); put('regionname', 'H12', P.region);   // legacy refuses a NEW partner in a country that has regions (HasRegion = Y: DE, AT, ES, US ...) without one (ImportInvoice.java:394-403); the data's own BT-39 / BT-54 is the only region this can name
     put('subtotal', 'H11', SD.decStr(SD.dec(inv.lineTotal)));   // BT-106; the lines were proved to add up to it (BR-CO-10), the engine checks it once more
+    if (tax) put('grandtotal', 'H13', SD.decStr(SD.dec(inv.grand)));   // §42: a supplier invoice keeps the data's tax, so the books' grand total must BE BT-112 - the engine's own check (D4) refuses a draft that is not
     header.status = STATUS;
     L.forEach(function (l, i) {
       var r = i + 1, key = itemKey(l, sideKey);
+      if (tax) { cells['F' + r] = String(tax.lines[i].taxId); cells['G' + r] = tax.lines[i].taxAmt; }   // C_Tax_ID and TaxAmt: legacy's own import columns
       cells['A' + r] = String(key).trim(); cells['B' + r] = String(l.name || key).trim(); cells['C' + r] = SD.decStr(SD.dec(l.qty)); cells['D' + r] = SD.decStr(v.unit[i]); cells['E' + r] = SD.decStr(SD.dec(l.amount));
     });
-    var tpl = { kind: 'invoice', sheet: 'Invoice data', fixed: { issotrx: K.fixed.issotrx, doctypename: K.fixed.doctypename }, header: header, lines: { from: 1, to: L.length, cols: { product: 'A', description: 'B', qty: 'C', price: 'D', amount: 'E' } }, formats: { date: 'yyyy-MM-dd' } };
+    var tpl = { kind: 'invoice', sheet: 'Invoice data', fixed: { issotrx: K.fixed.issotrx, doctypename: K.fixed.doctypename }, header: header, lines: { from: 1, to: L.length, cols: Object.assign({ product: 'A', description: 'B', qty: 'C', price: 'D', amount: 'E' }, tax ? { taxid: 'F', taxamt: 'G' } : {}) }, formats: { date: 'yyyy-MM-dd' } };
     return { tpl: tpl, cells: cells, partner: { key: partnerKey(P), name: P.name, country: P.country } };
   }
 
@@ -167,5 +219,5 @@
     return { ok: true, role: null, words: null };
   }
 
-  return { judge: judge, side: side, plan: plan, marksAgree: marksAgree, STATUS: STATUS, normTax: normTax, norm: norm, partnerKey: partnerKey, itemKey: itemKey, strict: strict };
+  return { judge: judge, side: side, taxFor: taxFor, plan: plan, marksAgree: marksAgree, STATUS: STATUS, normTax: normTax, norm: norm, partnerKey: partnerKey, itemKey: itemKey, strict: strict };
 });

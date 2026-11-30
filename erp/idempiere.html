@@ -697,7 +697,7 @@
 <script src="model_cost.js?v=de6f988e"></script>
 <script src="model_match.js?v=3c75280a"></script>
 <script src="model_order.js?v=a840a494"></script>
-<script src="model_invoice.js?v=7bca140e"></script>
+<script src="model_invoice.js?v=88f970ba"></script>
 <script src="request_changed.js?v=4bd94938"></script>
 <script src="model_master.js?v=846f7c89"></script>
 <script src="model_rma.js?v=d8e96d21"></script>
@@ -1282,7 +1282,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       } catch (e) { console.warn('§GENESIS-RESIDENT-LIVE handoff failed ' + e.message); } }
     // SHEET DOOR HAND-OVER (bim-compiler prompts/SHEET_FRONT_DOOR.md §10, W-DOOR-ERP): a ledger a sheet filed on this device (file_it.html keeps it in this origin's storage) is verified and
     //   applied ONCE, by entry hash, through the kernel's one replay, then persisted by the same seam installShard uses. No hand-over kept = nothing is loaded and nothing runs.
-    try { if (localStorage.getItem('door_handover_v1')) { await loadScript('door_handover.js?v=ba7750fb'); if (window.DoorHandover) await window.DoorHandover.boot(db, { load: loadScript, persist: seedParam ? null : _persistBundle }); } }
+    try { if (localStorage.getItem('door_handover_v1')) { await loadScript('door_handover.js?v=34f83a8c'); if (window.DoorHandover) await window.DoorHandover.boot(db, { load: loadScript, persist: seedParam ? null : _persistBundle }); } }
     catch (eDoor) { console.log('§DOOR-HANDOVER error ' + (eDoor && eDoor.message)); }
     if (ADP && ADP.init) ADP.init(db);
     // UI locale (ERP_UI_LOCALES.md §L4): bind the dictionary, load the chrome catalogue, wire both pickers, and come
@@ -8422,7 +8422,7 @@ if ('serviceWorker' in navigator) {
     .catch(function (e) { console.warn('§SW_REG_FAIL', e); });
 }
 </script>
-<script src="overlay/boot.js?v=54f1efbf"></script><!-- OVERLAY seam (ERP_DEPTH_FILM.md §EXTENSION-LAYER LAW): the only reference to erp/overlay/ ; ?overlay=0 = pure core -->
+<script src="overlay/boot.js?v=e1e157b5"></script><!-- OVERLAY seam (ERP_DEPTH_FILM.md §EXTENSION-LAYER LAW): the only reference to erp/overlay/ ; ?overlay=0 = pure core -->
 <!-- §MANIFEST:END erp tags -->
 </body>
 </html>

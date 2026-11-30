@@ -6,7 +6,10 @@
 // THE ISSUES THIS PROVES OR DISPROVES (each claim names its own):
 //   (a) a real invoice PDF that carries its data reaches a DRAFT with no marking at all (W-HAND-MARKS measured 2 of 70 reaching "Ready" by hand); and the draft IS the data: header and every line compared field by field, differing fields NAMED
 //   (b) what the data cannot support is REFUSED in words, never drafted: no lines, arithmetic that fails an EN 16931 business rule (the FIRST failing rule named), neither party ours, a mark that disagrees with the data, a credit note
-//   (c) the books' own tax is the ERP's (legacy works tax out itself): when it gives another total than the data's the draft says so in words; the field "grandtotal" is counted apart from the rest
+//   (c) a SALES invoice keeps the books' own tax (our own tax rules made it, SHEET_FRONT_DOOR.md §42 rule 3): when it gives another total than the data's the draft says so in words; the field "grandtotal" is counted apart from the rest
+//   (d) §42: a SUPPLIER invoice keeps the TAX printed on it, through legacy's own import columns C_Tax_ID / TaxAmt (ImportInvoice.java:763-772): the books' C_Tax chosen by the line's rate (none / two: refused in words), each line's TaxAmt = net x rate rounded to the currency, the rounding cent on that rate's last line,
+//       so the draft's tax per rate equals BT-117, its tax total BT-110 and its grand total BT-112 - the comparison below judges them ("draft equals data on EVERY field"); two books are judged: the demo books as they are (no 19 % tax: refused in the rule's words, counted) and the same books
+//       with a 19 % tax made through the Tax window's own save path ('purchase+19')
 // THE CORPUS: the public files with data (SHEET_FRONT_DOOR.md §37.1; /tmp/wt-reader-ra/corpus_public/ or XD_CORPUS=<folder>; pdf/tests/corpus_public_manifest.json re-downloads it) = UNTRUSTED data, read only, never executed. Our org is set the way W-HAND-MARKS set up its books:
 //   through the ERP's own save path (window.ModelLayer + __crud.applyOpGroup, the path the Organisation window's Save takes), per file, the org's Name (+ AD_OrgInfo.TaxID when the data carries a VAT id) made the buyer's (a purchase invoice) or the seller's (a sales invoice) - never an edit of the books.
 // LEGACY / STANDARD FACTS the claims lean on (cited): Import Invoice leaves a draft In Progress, nothing posted (ImportInvoice.java:53, MInvoice.java:1811-1814); it matches a partner by Value, creates a missing one with its location (ImportInvoice.java:515-626; country
@@ -14,9 +17,12 @@
 // CLAIMS:  N1 corpus (the files are the manifest's, by sha256) · N2 partition (every file with data has exactly ONE outcome) · N3 one reader (no second XML reader in pdf/ erp/) · N4 the side rule (table) · N5 the arithmetic (one mutated rule each names itself, the clean data passes)
 //   C1 control purchase: drafted, In Progress, nothing posted, attached, a new partner with its country, equal to the data on every field · C2 control sales decided by VAT id alone · C3 neither party ours: refused, books unchanged · C4 the data's grand total changed: refused naming BR-CO-15
 //   C5 seller and buyer swapped: the OTHER side · C6 a line dropped from the data: refused naming BR-CO-10 · C7 marks AND data agree: drafted equal · C8 a mark disagrees: refused by name, books unchanged · C9 no lines: refused in the spec's words · C10 a credit note · C11 organisation * · C12 a NEW partner in a country with regions: legacy's "Invalid Region" without the data's region, drafted with it
+//   N7 the tax of a supplier invoice, pure (which C_Tax, TaxAmt per line, the cent, every refusal in words, the marks path unchanged) · T1 a made invoice with two rates and a cent of rounding: drafted, equal on EVERY field · T1b the same with a document-level 19 % tax · T2 the same data as a SALES invoice: unchanged (books' tax)
+//   T3 no tax at 19 %: refused in the spec's words · T4 two taxes at 7 %: refused naming both · T5 no VAT on the lines: refused
 //   E corpus: each file dropped on a fresh ERP: drafted / refused by reason, "draft equals data", differing fields named, node judgement == the page's.
 // MUTANTS (XD_MUTANTS=1; each rewrites the file the page is served, the text must match exactly once, else NOT-APPLIED; a child run must print FAIL for the claim it names, without a throw):
 //   MX1 the data not used · MX2 the arithmetic off (BR-CO-15) · MX3 the side rule off · MX4 a line dropped from the draft · MX5 marks not compared with the data · MX6 the number not taken from the data · MX7 the currency not taken · MX8 the country not taken
+//   §42: MX9 TaxAmt not staged · MX10 the rounding cent dropped · MX11 a missing rate taken as another tax · MX12 a sales invoice changed (the tax staged for it too) · MX13 the books do not keep a purchase line's manual TaxAmt (erp/model_invoice.js)
 //   and the made-data mutants inside the run: DM1 grand total changed (C4) · DM2 seller/buyer swapped (C5) · DM3 a line dropped from the data (C6) · DM4 a price changed in the data (BT-131).
 // LIVE: XD_BASE=<site url> judges the live site (no mutants, no local-only claims).
 // Command: env -u DBUS_SESSION_BUS_ADDRESS node erp/tests/witness_xml_drop.js | tee logs/xml_drop_$(date +%s).log      (XD_SIDES=purchase|sales|both  XD_PAR=3  XD_MUTANTS=1  XD_ONLY=node,control,corpus  XD_LIMIT=<n files>  XD_NAME=<substring>)
@@ -26,7 +32,8 @@ var ERP = path.join(__dirname, '..'), ROOT = path.join(ERP, '..'), PDFD = path.j
 if (!global.crypto || !global.crypto.subtle) global.crypto = crypto.webcrypto;
 if (!process.env.SQLJS) process.env.SQLJS = process.env.SQLJS_DIR || path.join(ROOT, 'tests/node_modules/sql.js');
 var BASE = process.env.XD_BASE ? String(process.env.XD_BASE).replace(/\/*$/, '/') : '', MUTANT = process.env.XD_MUTANT || '', CORPUS = process.env.XD_CORPUS || '/tmp/wt-reader-ra/corpus_public';
-var SIDES = (process.env.XD_SIDES || 'both') === 'both' ? ['purchase', 'sales'] : [process.env.XD_SIDES], PAR = Number(process.env.XD_PAR || 3), LIMIT = Number(process.env.XD_LIMIT || 0), NAME = process.env.XD_NAME || '';
+var SIDES = (process.env.XD_SIDES || 'both') === 'both' ? ['purchase', 'purchase+19', 'sales'] : process.env.XD_SIDES.split(','),   // 'purchase' = the demo books as they are; 'purchase+19' = the same with a 19 % tax made through the Tax window's own save path (§42); 'sales'
+   PAR = Number(process.env.XD_PAR || 3), LIMIT = Number(process.env.XD_LIMIT || 0), NAME = process.env.XD_NAME || '';
 var ONLY = (process.env.XD_ONLY || '').split(',').filter(Boolean), on = function (p) { return !ONLY.length || ONLY.indexOf(p) >= 0; };
 var _log = console.log; console.log = function () { /* the libraries' own lines: the pages' are captured per page */ }; console.warn = function () {};
 function say(s) { _log(s); }
@@ -71,6 +78,15 @@ function baseData() {   // clean EN 16931 data with VAT: 2 lines, 19 % on 153.50
   inv.taxBasis = '153.50'; inv.tax = '29.17'; inv.grand = '182.67'; inv.due = '182.67'; inv.taxes = [{ category: 'S', rate: '19.00', basis: '153.50', amount: '29.17' }]; return inv;
 }
 function clone(x) { return JSON.parse(JSON.stringify(x)); }
+// §42: a made invoice with TWO rates and a cent of breakdown rounding: three lines of 0.50 at 19 % (0.095 each, HALF_UP 0.10, sum 0.30; the breakdown says 1.50 x 19 % = 0.285 -> 0.29: one cent less, which goes on the LAST 19 % line) and two lines at 7 % (10.00 + 5.00 = 15.00, 1.05)
+var VAT = function (cat, rate) { return { cat: cat, rate: rate }; };
+function twoRates(over) {
+  return Object.assign({}, CF.CONTROL, { currency: 'USD', sellerVat: 'DE111222333', buyerVat: 'DE444555666', buyerCountry: 'FR', sellerCountry: 'BE', number: 'INV-2026-0099', lineTotal: '16.50', taxBasis: '16.50', tax: '1.34', grand: '17.84',
+    lines: [{ name: 'Oak', qty: '1', price: '0.50', amount: '0.50', vat: VAT('S', '19.00') }, { name: 'Elm', qty: '1', price: '0.50', amount: '0.50', vat: VAT('S', '19.00') }, { name: 'Oak', qty: '1', price: '0.50', amount: '0.50', vat: VAT('S', '19.00') }, { name: 'Elm', qty: '1', price: '10.00', amount: '10.00', vat: VAT('S', '7.00') }, { name: 'Oak', qty: '1', price: '5.00', amount: '5.00', vat: VAT('S', '7.00') }],
+    taxes: [{ cat: 'S', rate: '19.00', basis: '1.50', amount: '0.29' }, { cat: 'S', rate: '7.00', basis: '15.00', amount: '1.05' }] }, over || {});
+}
+var BOOKS = [{ id: 106, name: 'GST', rate: 7, exempt: 'N', summary: 'N', active: 'Y' }, { id: 107, name: 'PST', rate: 7.5, exempt: 'N', summary: 'N', active: 'Y' }, { id: 108, name: 'GST/PST', rate: 14.5, exempt: 'N', summary: 'Y', active: 'Y' }, { id: 104, name: 'Standard', rate: 0, exempt: 'N', summary: 'N', active: 'Y' }, { id: 109, name: 'Exempt', rate: 0, exempt: 'Y', summary: 'N', active: 'Y' }, { id: 990000, name: 'SST', rate: 6, exempt: 'N', summary: 'N', active: 'Y' }];   // the demo books' own C_Tax rows (erp/ad_seed.db)
+var V19 = { id: 9001, name: 'VAT 19 %', rate: 19, exempt: 'N', summary: 'N', active: 'Y' };
 function N4() {   // the side rule, one row per case
   var inv = baseData(), cases = [
     ['buyer = our org by name', { client: 'GardenWorld', org: 'C&W Construction', taxIds: [] }, 'supplier', 'name'],
@@ -123,6 +139,36 @@ function N5() {   // the data's own arithmetic: the clean data passes; ONE chang
     return f1.found && f1.name === 'factur-x.xml' && !f2.found && f2.ignored.length === 1 && f3.found && !!f3.error && !f4.found && credit.typeCode === '381';
   })(), {});
 }
+function N7() {   // §42: the tax of a supplier invoice, pure: which C_Tax, each line's TaxAmt, the cent, and every refusal in the spec's words
+  var inv = IX.parse(CF.ciiXml(twoRates())), tx = DX.taxFor(SD, inv, { taxes: BOOKS.concat([V19]), precision: 2 });
+  check('N7:reader', 'the ONE reader gives each line its VAT category and rate (BT-151 / BT-152) and the breakdown its basis and amount (BT-116 / BT-117)', inv.lines.length === 5 && inv.lines.every(function (l) { return l.vatCat === 'S' && /^(19|7)\.00$/.test(l.vatRate); }) && inv.taxes.length === 2, { lines: inv.lines.map(function (l) { return l.vatCat + l.vatRate; }), taxes: inv.taxes });
+  check('N7:cent', 'rule (2): line TaxAmt = net x rate rounded to the currency (0.095 -> 0.10 each), and the cent the breakdown differs by (0.29 against 0.30) goes on the LAST line of that rate: 0.10, 0.10, 0.09 | 0.70, 0.35', tx.ok && tx.lines.map(function (l) { return l.taxAmt; }).join(',') === '0.10,0.10,0.09,0.70,0.35' && tx.lines[2].cents === '-0.01' && tx.lines.filter(function (l) { return l.cents !== '0'; }).length === 1, tx);
+  check('N7:tax-ids', 'rule (1): the 19 % lines take the books\' 19 % tax, the 7 % lines the books\' 7 % tax (GST) - by rate, never by position', tx.ok && tx.lines.slice(0, 3).every(function (l) { return l.taxId === 9001; }) && tx.lines.slice(3).every(function (l) { return l.taxId === 106; }), tx);
+  var sum = function (g) { return tx.lines.filter(function (l, i) { return inv.lines[i].vatRate === g; }).reduce(function (a, l) { return SD.decAdd(a, SD.dec(l.taxAmt)); }, { n: BigInt(0), s: 0 }); };
+  check('N7:per-rate', 'the tax per rate equals the data\'s BT-117 (0.29 and 1.05) and the tax total BT-110 (1.34)', tx.ok && eq(SD.decStr(sum('19.00')), '0.29') && eq(SD.decStr(sum('7.00')), '1.05'), tx);
+  var none = DX.taxFor(SD, inv, { taxes: BOOKS, precision: 2 });
+  check('N7:none-words', 'a rate the books lack: refused in the spec\'s words, "Your books have no tax at 19 %: add it in the Tax window, then drop the file again."', !none.ok && none.rule === 'tax-none' && none.words === 'Your books have no tax at 19 %: add it in the Tax window, then drop the file again.', none);
+  var many = DX.taxFor(SD, inv, { taxes: BOOKS.concat([V19, { id: 9002, name: 'VAT 7 %', rate: 7, exempt: 'N', summary: 'N', active: 'Y' }]), precision: 2 });
+  check('N7:many-words', 'two taxes at one rate (GST 7 and VAT 7 %): refused NAMING them', !many.ok && many.rule === 'tax-many' && /GST, VAT 7 %/.test(many.words) && /more than one tax at 7 %/.test(many.words), many);
+  var inactive = DX.taxFor(SD, inv, { taxes: BOOKS.concat([V19, { id: 9002, name: 'VAT 7 %', rate: 7, exempt: 'N', summary: 'N', active: 'N' }]), precision: 2 }), summ = DX.taxFor(SD, inv, { taxes: BOOKS.concat([{ id: 9003, name: 'Sum 19', rate: 19, exempt: 'N', summary: 'Y', active: 'Y' }]), precision: 2 });
+  check('N7:candidates', 'an inactive tax is no candidate (7 % still resolves to GST) and a SUMMARY tax is none (a summary at 19 % leaves the books with no 19 %)', inactive.ok && inactive.lines[3].taxId === 106 && !summ.ok && summ.rule === 'tax-none', { inactive: inactive, summ: summ });
+  var ex = clone(inv); ex.lines = [{ id: '1', name: 'Exempt thing', qty: '1', unit: 'C62', price: '5.00', baseQty: null, amount: '5.00', allowanceCharges: [], vatCat: 'E', vatRate: '0.00' }, { id: '2', name: 'Zero thing', qty: '1', unit: 'C62', price: '5.00', baseQty: null, amount: '5.00', allowanceCharges: [], vatCat: 'Z', vatRate: '0.00' }]; ex.taxes = [{ category: 'E', rate: '0.00', basis: '5.00', amount: '0.00' }, { category: 'Z', rate: '0.00', basis: '5.00', amount: '0.00' }];
+  var xr = DX.taxFor(SD, ex, { taxes: BOOKS, precision: 2 });
+  check('N7:category', 'where the books mark it: two 0 % taxes (Standard, Exempt) - category E takes the one marked exempt, Z the one that is not', xr.ok && xr.lines[0].taxId === 109 && xr.lines[1].taxId === 104, xr);
+  var T = [
+    ['BT-152', function (d) { d.lines[1].vatRate = null; }], ['BT-152', function (d) { d.lines[0].vatCat = null; }],
+    ['BG-23', function (d) { d.taxes = d.taxes.slice(1); }], ['BG-23', function (d) { d.taxes.push({ category: 'S', rate: '6.00', basis: '4.00', amount: '0.24' }); }],
+    ['BT-116', function (d) { d.taxes[0].basis = '1.60'; }], ['BT-117', function (d) { d.taxes[0].amount = null; }]
+  ];
+  T.forEach(function (t, k) { var d = clone(inv); t[1](d); var r = DX.taxFor(SD, d, { taxes: BOOKS.concat([V19]), precision: 2 }); check('N7:refuse-' + k + '-' + t[0], 'the data that does not carry its tax is refused naming ' + t[0] + ', never guessed (' + k + ')', !r.ok && r.rule === t[0], r); });
+  var jp = clone(inv); jp.currency = 'JPY'; jp.lines = [{ id: '1', name: 'Yen thing', qty: '3', unit: 'C62', price: '150', baseQty: null, amount: '450', allowanceCharges: [], vatCat: 'S', vatRate: '10.00' }]; jp.taxes = [{ category: 'S', rate: '10.00', basis: '450', amount: '45' }];
+  var jr = DX.taxFor(SD, jp, { taxes: [{ id: 5, name: 'JP 10', rate: 10, exempt: 'N', summary: 'N', active: 'Y' }], precision: 0 });
+  check('N7:precision', 'the currency\'s precision rounds the line tax (JPY has none: 450 x 10 % = 45, no decimals)', jr.ok && jr.lines[0].taxAmt === '45', jr);
+  var pl = DX.plan(SD, inv, 'supplier', tx), plc = DX.plan(SD, inv, 'customer');
+  check('N7:plan', 'the plan stages C_Tax_ID and TaxAmt per line (columns F, G) and the data\'s grand total as the engine\'s own check (H13) for a SUPPLIER invoice; a CUSTOMER invoice\'s plan has none of them (§42 rule 3)',
+    pl.tpl.lines.cols.taxid === 'F' && pl.tpl.lines.cols.taxamt === 'G' && pl.cells.F1 === '9001' && pl.cells.G3 === '0.09' && pl.cells.F4 === '106' && pl.tpl.header.grandtotal === 'H13' && pl.cells.H13 === '17.84' && !plc.tpl.lines.cols.taxid && !plc.tpl.lines.cols.taxamt && !plc.tpl.header.grandtotal && plc.cells.F1 === undefined && plc.cells.G1 === undefined, { cols: pl.tpl.lines.cols, f1: pl.cells.F1, g3: pl.cells.G3, h13: pl.cells.H13, customer: plc.tpl.lines.cols });
+  var st = SD.STAGED; check('N7:marks-unchanged', '§42 rule (4): the marks path is unchanged - the PDF page\'s roles are generated from STAGED.lines / header, which gained nothing (the tax columns are data-only: STAGED.dataOnly)', Object.keys(st.lines).sort().join(',') === 'charge,description,price,product,qty' && !st.header.taxid && !!st.dataOnly && Object.keys(st.dataOnly.lines).sort().join(',') === 'taxamt,taxid', st);
+}
 async function N12(C) {   // the corpus claims + the partition
   check('N1', 'every PDF in the folder is a file of the manifest by its sha256 (none unknown: nothing untracked is judged) and the set is not empty', C.unknown === 0 && C.files.length > 0, { unknown: C.unknown, files: C.files.length, err: C.err });
   var res = [];
@@ -151,7 +197,13 @@ var MUT = [
   { name: 'MX5-marks-not-compared', kills: 'C8', file: 'pdf/door_xml.js', edits: [['  function marksAgree(SD, tpl, R, inv, sideKey) {', '  function marksAgree(SD, tpl, R, inv, sideKey) {\n    return { ok: true, role: null, words: null };']] },
   { name: 'MX6-number-not-taken-from-the-data', kills: 'C1', file: 'pdf/door_xml.js', edits: [["put('docno', 'H4', inv.number);", "put('docno', 'H4', null);"]] },
   { name: 'MX7-currency-not-taken', kills: 'C1', file: 'pdf/door_xml.js', edits: [["put('currency', 'H5', inv.currency);", "put('currency', 'H5', null);"]] },
-  { name: 'MX8-country-not-taken', kills: 'C1', file: 'pdf/door_xml.js', edits: [["put('countrycode', 'H6', P.country);", "put('countrycode', 'H6', null);"]] }
+  { name: 'MX8-country-not-taken', kills: 'C1', file: 'pdf/door_xml.js', edits: [["put('countrycode', 'H6', P.country);", "put('countrycode', 'H6', null);"]] },
+  // §42
+  { name: 'MX9-taxamt-not-staged', kills: 'T1', file: 'pdf/door_xml.js', edits: [["cells['F' + r] = String(tax.lines[i].taxId); cells['G' + r] = tax.lines[i].taxAmt; }", "cells['F' + r] = String(tax.lines[i].taxId); }"], ["taxid: 'F', taxamt: 'G'", "taxid: 'F'"]] },
+  { name: 'MX10-rounding-cent-dropped', kills: 'T1', file: 'pdf/door_xml.js', edits: [['out[last].taxAmt = SD.decAdd(out[last].taxAmt, diff); out[last].cents = diff;', 'out[last].cents = diff;']] },
+  { name: 'MX11-missing-rate-taken-as-another-tax', kills: 'T3', file: 'pdf/door_xml.js', edits: [["      var rt = pct(SD, SD.decStr(Gx.rate));\n", "      var rt = pct(SD, SD.decStr(Gx.rate)); if (!at.length && taxes.length) at = [taxes[0]];\n"]] },
+  { name: 'MX13-manual-line-tax-not-kept-by-the-books', kills: 'T1', file: 'erp/model_invoice.js', edits: [["if (!doc && a1.signum() !== 0 && !isSO) amt = amt.add(a1);", "if (false) amt = amt.add(a1);"]] },   // the port's MInvoiceTax.calculateTaxFromLines :338-339 (a purchase line's non-zero TaxAmt is kept)
+  { name: 'MX12-a-sales-invoice-changed', kills: 'T2', file: 'erp/overlay/door_drop.js', edits: [["    if (sd.side === 'supplier') {\n      var books", "    if (true) {\n      var books"]] }
 ];
 var ACTIVE = MUT.filter(function (m) { return m.name === MUTANT; })[0] || null, NET = { external: [], requests: 0, mutantApplied: null };
 function serve() {
@@ -204,6 +256,19 @@ async function setOurs(E, name, taxid) {
   var back = (await E.q('SELECT o.name AS name, i.taxid AS taxid FROM ad_org o LEFT JOIN ad_orginfo i ON i.ad_org_id = o.ad_org_id WHERE o.ad_org_id = 11', []))[0] || {};
   return { ok: r.ok && back.name === name && (taxid == null || back.taxid === taxid), r: r, back: back };
 }
+// §42: a test org that needs a tax the demo books do not hold (19 %): made through the ERP's own save path (the model layer's PO.saveEx + one signed op group, as the Tax window's Save does), never by editing the books. taxes = [{ name, rate, doc? }]; doc 'Y' makes it document-level (tax worked out on the whole base, line TaxAmt ignored), default 'N' = per line (a purchase line's non-zero TaxAmt is kept: MInvoiceTax.java:338-339)
+async function setTaxes(E, taxes) {
+  var r = await E.page.evaluate(function (list) {
+    return new Promise(function (res) {
+      var C = window.__crud, ML = window.ModelLayer, box = { ops: null, err: null };
+      try { C.withModelTrx(function (query, env) { var trx = new ML.Trx(query, env); list.forEach(function (t) { ML.newRecord(trx, 'c_tax', { ad_org_id: 0, name: t.name, rate: t.rate, isdocumentlevel: t.doc || 'N', c_taxcategory_id: 107, validfrom: '1990-01-01 00:00:00', sopotype: 'B', c_country_id: 100, to_country_id: 100 }).saveEx(); }); box.ops = trx.groupOps(); }); } catch (e) { box.err = String(e && e.message || e); }
+      if (!box.ops) { res({ ok: false, err: box.err }); return; }
+      C.applyOpGroup(box.ops, function (cr) { res({ ok: !!(cr && cr.committed), ops: box.ops.length, err: box.err }); });
+    });
+  }, taxes);
+  var back = await E.q('SELECT name, rate FROM c_tax WHERE ad_client_id = 11 AND name IN (' + taxes.map(function () { return '?'; }).join(',') + ')', taxes.map(function (t) { return t.name; }));
+  return { ok: r.ok && back.length === taxes.length, r: r, back: back };
+}
 function dropFile(page, name, bytes) {
   return page.evaluate(function (nm, b64) { var u = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); }), dt = new DataTransfer(); dt.items.add(new File([u], nm, { type: 'application/pdf' })); var el = document.querySelector('#idmp-content') || document.body, r = {};
     ['dragenter', 'dragover', 'drop'].forEach(function (n) { r[n] = !el.dispatchEvent(new DragEvent(n, { bubbles: true, cancelable: true, dataTransfer: dt })); }); return r; }, name, Buffer.from(bytes).toString('base64'));
@@ -229,11 +294,12 @@ async function counts(E) { var o = {}; for (var i = 0; i < TABLES.length; i++) o
 async function readDraft(E, before) {
   var inv = (await E.q('SELECT i.*, bp.name AS bpname, bp.value AS bpvalue, cu.iso_code AS iso, dt.name AS dtname FROM c_invoice i LEFT JOIN c_bpartner bp ON bp.c_bpartner_id = i.c_bpartner_id LEFT JOIN c_currency cu ON cu.c_currency_id = i.c_currency_id LEFT JOIN c_doctype dt ON dt.c_doctype_id = COALESCE(i.c_doctype_id, i.c_doctypetarget_id)', [])).filter(function (r) { return before.indexOf(String(r.c_invoice_id)) < 0; });
   if (!inv.length) return { count: 0 };
-  var i0 = inv[0], ls = await E.q('SELECT il.line, il.qtyinvoiced, il.priceactual, il.linenetamt, il.description, p.value AS pvalue, p.name AS pname FROM c_invoiceline il LEFT JOIN m_product p ON p.m_product_id = il.m_product_id WHERE il.c_invoice_id = ? ORDER BY il.line', [i0.c_invoice_id]);
+  var i0 = inv[0], ls = await E.q('SELECT il.line, il.qtyinvoiced, il.priceactual, il.linenetamt, il.taxamt, il.c_tax_id, il.description, p.value AS pvalue, p.name AS pname FROM c_invoiceline il LEFT JOIN m_product p ON p.m_product_id = il.m_product_id WHERE il.c_invoice_id = ? ORDER BY il.line', [i0.c_invoice_id]);
   var fa = await E.q('SELECT count(*) AS n FROM fact_acct WHERE ad_table_id = 318 AND record_id = ?', [i0.c_invoice_id]);
+  var tr = await E.q('SELECT t.rate AS rate, t.name AS name, it.taxbaseamt AS base, it.taxamt AS amount FROM c_invoicetax it JOIN c_tax t ON t.c_tax_id = it.c_tax_id WHERE it.c_invoice_id = ? ORDER BY t.rate', [i0.c_invoice_id]);   // §42: the draft's tax per rate (MInvoiceTax), judged against the data's VAT breakdown (BG-23)
   var country = null; try { country = ((await E.q('SELECT cc.countrycode AS c FROM c_bpartner_location bl JOIN c_location l ON l.c_location_id = bl.c_location_id JOIN c_country cc ON cc.c_country_id = l.c_country_id WHERE bl.c_bpartner_id = ?', [i0.c_bpartner_id]))[0] || {}).c || null; } catch (e) { country = 'unreadable'; }
   return { count: inv.length, partner: i0.bpname, partnerValue: i0.bpvalue, country: country, number: i0.documentno, date: String(i0.dateinvoiced).slice(0, 10), currency: i0.iso, issotrx: i0.issotrx, doctype: i0.dtname, docstatus: i0.docstatus, posted: i0.posted, processed: i0.processed,
-    totallines: i0.totallines, grandtotal: i0.grandtotal, fact: Number(fa[0].n), lines: ls.map(function (l) { return { product: l.pvalue, name: l.pname, desc: l.description, qty: l.qtyinvoiced, price: l.priceactual, amount: l.linenetamt }; }) };
+    totallines: i0.totallines, grandtotal: i0.grandtotal, fact: Number(fa[0].n), taxes: tr.map(function (t) { return { rate: t.rate, name: t.name, base: t.base, amount: t.amount }; }), lines: ls.map(function (l) { return { product: l.pvalue, name: l.pname, desc: l.description, qty: l.qtyinvoiced, price: l.priceactual, amount: l.linenetamt, taxamt: l.taxamt, taxid: l.c_tax_id }; }) };
 }
 // the draft against the data, field by field. Returns { judged, diffs:[{field, n?}] }; `grandtotal` is the BOOKS' tax and is counted apart (differs when the books' tax is not the data's)
 function compare(inv, sideKey, d, newPartner, newProducts) {
@@ -247,15 +313,24 @@ function compare(inv, sideKey, d, newPartner, newProducts) {
     if (dl.product !== String(key).trim()) bad.product++; if ((newProducts || []).indexOf(dl.product) >= 0 && norm(dl.name) !== norm(l.name || key)) bad.pname++;   // a product the drop MADE is named by the data; an existing one keeps the books' own name if (!eq(dl.qty, l.qty)) bad.qty++; if (!eq(dl.price, v.unit[i] ? SD.decStr(v.unit[i]) : l.price)) bad.price++; if (!eq(dl.amount, l.amount)) bad.amount++;
   }
   Object.keys(bad).forEach(function (k) { f('line.' + k, !bad[k], bad[k]); });   // (the line's own text: Import Invoice puts I_Invoice.Description on the HEADER, ImportInvoice.java:710; the line shows its product)
-  var tax = eq(d.grandtotal, inv.grand);
-  return { judged: judged + 1, diffs: diffs, equalData: diffs.length === 0, taxSame: tax, equalAll: diffs.length === 0 && tax };
+  var tax = eq(d.grandtotal, inv.grand), td = [];
+  if (sideKey === 'supplier') {   // §42: a supplier invoice keeps the tax printed on it: per rate (BG-23: BT-116 basis, BT-117 amount), the tax total (BT-110) and the grand total (BT-112), exact
+    var key = function (r) { var t = SD.decStr(SD.dec(String(r))); return t.indexOf('.') < 0 ? t : t.replace(/0+$/, '').replace(/\.$/, ''); }, want = {}, got = {}, add = function (o, r, b, a) { var k = key(r); o[k] = o[k] || { base: { n: BigInt(0), s: 0 }, amount: { n: BigInt(0), s: 0 } }; o[k].base = SD.decAdd(o[k].base, SD.dec(String(b))); o[k].amount = SD.decAdd(o[k].amount, SD.dec(String(a))); };
+    (inv.taxes || []).forEach(function (t) { add(want, t.rate, t.basis, t.amount); }); (d.taxes || []).forEach(function (t) { add(got, t.rate, t.base, t.amount); });
+    Object.keys(want).forEach(function (k) { judged++; if (!got[k] || !SD.decEq(got[k].base, want[k].base) || !SD.decEq(got[k].amount, want[k].amount)) td.push('tax@' + k + ' %'); });
+    Object.keys(got).forEach(function (k) { if (!want[k] && (got[k].base.n !== BigInt(0) || got[k].amount.n !== BigInt(0))) { judged++; td.push('tax@' + k + ' % (not in the data)'); } });
+    judged++; if (!eq(SD.decStr(SD.decAdd(SD.dec(String(d.grandtotal)), { n: -SD.dec(String(d.totallines)).n, s: SD.dec(String(d.totallines)).s })), inv.tax)) td.push('taxtotal');
+    judged++; if (!tax) td.push('grandtotal');
+  }
+  return { judged: judged + 1, diffs: diffs, equalData: diffs.length === 0, taxSame: tax, taxDiffs: td, equalAll: diffs.length === 0 && tax && !td.length };
 }
-var dnames = function (c) { return c.diffs.map(function (d) { return d.field + (d.n ? 'x' + d.n : ''); }); };
+var dnames = function (c) { return c.diffs.map(function (d) { return d.field + (d.n ? 'x' + d.n : ''); }).concat(c.taxDiffs || []); };
 // ONE drop end to end on a fresh ERP: our org set, optional seed, the file dropped, the draft read. o = { ours: [name, taxid]|null, org, side }
 async function dropOne(browser, base, name, bytes, o) {
   o = o || {}; var E = await openErp(browser, base, o.org), out = { name: name, asked: [], state: null };
   try {
     if (o.ours) { out.setup = await setOurs(E, o.ours[0], o.ours[1]); if (!out.setup.ok) { out.state = 'setup-failed'; return out; } }
+    if (o.taxes) { out.taxSetup = await setTaxes(E, o.taxes); if (!out.taxSetup.ok) { out.state = 'tax-setup-failed'; return out; } }
     if (o.seed) {   // the books already hold the partner: made through the ERP's own door first, by a made file that names it (a country without regions), as W-HAND-MARKS did
       var sd = await dropAndAnswer(E.page, 'seed.pdf', o.seed); out.seed = { state: sd.state, text: sd.text };
       await E.page.evaluate(function () { var n = document.getElementById('door-drop-note'); if (n) n.innerHTML = ''; });
@@ -274,7 +349,7 @@ var ours = function (party) { var vat = (party.taxIds || []).filter(function (t)
 
 // ═══ C: the made-file controls ═══
 async function control(browser, base) {
-  var inv0 = Object.assign({}, CF.CONTROL, { currency: 'USD', sellerVat: 'DE111222333', buyerVat: 'DE444555666', buyerCountry: 'FR', sellerCountry: 'BE' });   // USD: a purchase draft with no currency in its template takes the new partner's price list, EUR ("Import"), so a purchase draft is only in USD when the currency is TAKEN from the data (MX7); a price list must exist for the currency (legacy: "No PriceList")
+  var inv0 = Object.assign({}, CF.CONTROL, { currency: 'USD', sellerVat: 'DE111222333', buyerVat: 'DE444555666', buyerCountry: 'FR', sellerCountry: 'BE', lines: CF.CONTROL.lines.map(function (l) { return Object.assign({}, l, { vat: VAT('Z', '0.00') }); }), taxes: [{ cat: 'Z', rate: '0.00', basis: '153.50', amount: '0.00' }] });   // §42: a supplier invoice needs the tax printed on it: this control is zero-rated (category Z, 0 %), which the demo books' own 0 % tax (Standard) carries   // USD: a purchase draft with no currency in its template takes the new partner's price list, EUR ("Import"), so a purchase draft is only in USD when the currency is TAKEN from the data (MX7); a price list must exist for the currency (legacy: "No PriceList")
   var want = process.env.XD_CASES ? process.env.XD_CASES.split(',') : null, w = function (k) { return !want || want.indexOf(k) >= 0; }, enc = function (v) { return IX.parse(CF.ciiXml(v)); };
   var f1 = await CF.controlFile(inv0), d1 = enc(inv0), c1 = null;
   if (w('C1')) {
@@ -330,6 +405,44 @@ async function control(browser, base) {
   say('§XMLDROP-CONTROL C8 state=' + c8.state + ' text="' + c8.text + '"');
   check('C8', 'marks AND data, DISAGREEING (the marked Number cell prints INV-9999, the data says INV-2026-0042): refused naming the mark ("The mark on Number reads ..."), nothing written - the data wins, the mark is not silently dropped', c8.state === 'refused' && /The mark on Number reads "INV-9999", but the invoice data says INV-2026-0042/.test(c8.text) && same(c8.countsBefore, c8.countsAfter), { state: c8.state, text: c8.text });
   }
+  if (w('T1')) {
+  // T1 (§42): the made invoice with TWO rates and a cent of breakdown rounding, purchase side, the books holding a 19 % tax made through the Tax window's own save path (the demo books hold GST 7 %, not 19 %): the draft keeps the tax printed on it
+  var v1 = twoRates(), d1t = enc(v1), t1 = await dropOne(browser, base, 'tax_two_rates.pdf', await CF.controlFile(v1), { ours: ['C&W Construction', null], taxes: [{ name: 'VAT 19 %', rate: 19 }] }), q1t = t1.draft && t1.draft.count === 1 ? compare(d1t, 'supplier', t1.draft, t1.newPartner, t1.newProducts) : null;
+  say('§XMLDROP-CONTROL T1 state=' + t1.state + ' text="' + t1.text + '" draft=' + J(t1.draft) + (q1t ? ' judged=' + q1t.judged + ' differ=' + J(dnames(q1t)) : '') + ' tax=' + J((t1.opsLines || []).filter(function (l) { return /^§DOOR-DROP-XML-TAX/.test(l); })));
+  var ln = t1.draft && t1.draft.lines || [];
+  check('T1', 'CONTROL tax (made invoice, 19 % x3 lines + 7 % x2, one cent of rounding): drafted In Progress, the lines carry the books\' 19 % and 7 % taxes, TaxAmt 0.10 / 0.10 / 0.09 (the cent on the last 19 % line) and 0.70 / 0.35, the tax per rate is 0.29 and 1.05 (BT-117), the grand total is 17.84 (BT-112) - the draft equals the data on EVERY field (' + (q1t ? q1t.judged : 0) + ' judged)',
+    t1.state === 'drafted' && !!q1t && q1t.equalAll && t1.draft.docstatus === 'IP' && t1.draft.posted === 'N' && ln.length === 5 && ['0.10', '0.10', '0.09', '0.70', '0.35'].every(function (w, i) { return eq(ln[i].taxamt, w); }) && eq(t1.draft.grandtotal, '17.84'), { state: t1.state, text: t1.text, q: q1t, taxamts: ln.map(function (l) { return l.taxamt; }), grand: t1.draft && t1.draft.grandtotal, taxes: t1.draft && t1.draft.taxes });
+  }
+  if (w('T1b')) {
+  // T1b: the same data when the books' 19 % tax is DOCUMENT-LEVEL (what the Tax window's own save makes when IsDocumentLevel is ticked): the books work out the 19 % on the whole base (1.50 x 19 % = 0.285 -> 0.29, exactly BT-117 by BR-CO-17); the draft equals the data on every field too
+  var t1b = await dropOne(browser, base, 'tax_two_rates_doclevel.pdf', await CF.controlFile(twoRates()), { ours: ['C&W Construction', null], taxes: [{ name: 'VAT 19 %', rate: 19, doc: 'Y' }] }), q1b = t1b.draft && t1b.draft.count === 1 ? compare(enc(twoRates()), 'supplier', t1b.draft, t1b.newPartner, t1b.newProducts) : null;
+  say('§XMLDROP-CONTROL T1b state=' + t1b.state + ' text="' + t1b.text + '"' + (q1b ? ' judged=' + q1b.judged + ' differ=' + J(dnames(q1b)) : ''));
+  check('T1b', 'the books\' 19 % tax made DOCUMENT-LEVEL: drafted, the draft equals the data on EVERY field (tax per rate 0.29 / 1.05, grand total 17.84)', t1b.state === 'drafted' && !!q1b && q1b.equalAll && eq(t1b.draft.grandtotal, '17.84'), { state: t1b.state, text: t1b.text, q: q1b, taxes: t1b.draft && t1b.draft.taxes });
+  }
+  if (w('T2')) {
+  // T2 (§42 rule 3): the SAME data as a SALES invoice (our org = the seller) is NOT changed: the books' own tax makes it (the demo's default 0 % Standard), so its total is the lines' and the page says the data's total differs, as before §42
+  var t2 = await dropOne(browser, base, 'tax_sales_unchanged.pdf', await CF.controlFile(twoRates()), { ours: ['Control Seller GmbH', null], taxes: [{ name: 'VAT 19 %', rate: 19 }] }), q2t = t2.draft && t2.draft.count === 1 ? compare(enc(twoRates()), 'customer', t2.draft, t2.newPartner, t2.newProducts) : null;
+  say('§XMLDROP-CONTROL T2 state=' + t2.state + ' text="' + t2.text + '" draft=' + J(t2.draft) + (q2t ? ' differ=' + J(dnames(q2t)) : ''));
+  check('T2', 'a SALES invoice from the same data keeps the BOOKS\' tax (§42 rule 3): drafted, equal to the data on every field but the tax, the grand total is the books\' (16.50 = the lines, no data tax), the draft says the data\'s total differs, no tax column staged', t2.state === 'drafted' && !!q2t && q2t.equalData && !q2t.taxSame && eq(t2.draft.grandtotal, t2.draft.totallines) && /makes the total 16\.5(0)?; the invoice data says 17\.84/.test(t2.text) && !(t2.opsLines || []).some(function (l) { return /^§DOOR-DROP-XML-TAX/.test(l); }), { state: t2.state, text: t2.text, q: q2t, draft: t2.draft });
+  }
+  if (w('T3')) {
+  // T3 (§42 rule 1): the books as they are hold no 19 % tax: refused in the spec's words, nothing written
+  var t3 = await dropOne(browser, base, 'tax_no_19.pdf', await CF.controlFile(twoRates()), { ours: ['C&W Construction', null] });
+  say('§XMLDROP-CONTROL T3 state=' + t3.state + ' text="' + t3.text + '"');
+  check('T3', 'the books hold no tax at 19 %: refused with "Your books have no tax at 19 %: add it in the Tax window, then drop the file again.", nothing written (counts equal before and after)', t3.state === 'refused' && t3.text.indexOf('Your books have no tax at 19 %: add it in the Tax window, then drop the file again.') >= 0 && same(t3.countsBefore, t3.countsAfter), { state: t3.state, text: t3.text });
+  }
+  if (w('T4')) {
+  // T4 (§42 rule 1): two taxes at one rate (the demo's GST 7 % and a "VAT 7 %" made now): refused naming both, nothing written
+  var t4 = await dropOne(browser, base, 'tax_two_at_7.pdf', await CF.controlFile(twoRates()), { ours: ['C&W Construction', null], taxes: [{ name: 'VAT 19 %', rate: 19 }, { name: 'VAT 7 %', rate: 7 }] });
+  say('§XMLDROP-CONTROL T4 state=' + t4.state + ' text="' + t4.text + '"');
+  check('T4', 'two taxes at 7 % (GST and VAT 7 %): refused naming them ("more than one tax at 7 % (GST, VAT 7 %)"), nothing written', t4.state === 'refused' && /more than one tax at 7 % \((GST, VAT 7 %|VAT 7 %, GST)\)/.test(t4.text) && same(t4.countsBefore, t4.countsAfter), { state: t4.state, text: t4.text });
+  }
+  if (w('T5')) {
+  // T5 (§42): data that names no VAT per line (BT-151 / BT-152 absent) cannot keep its tax: refused in words, never guessed
+  var t5 = await dropOne(browser, base, 'tax_no_line_vat.pdf', await CF.controlFile({ lines: CF.CONTROL.lines }), { ours: ['C&W Construction', null] });
+  say('§XMLDROP-CONTROL T5 state=' + t5.state + ' text="' + t5.text + '"');
+  check('T5', 'a supplier invoice whose lines name no VAT category and rate: refused naming BT-152, nothing written', t5.state === 'refused' && /BT-151 \/ BT-152/.test(t5.text) && same(t5.countsBefore, t5.countsAfter), { state: t5.state, text: t5.text });
+  }
   if (w('C9')) {
   // C9: a profile with no lines (MINIMUM / BASIC WL) -> the spec's words; C10 a credit note
   var c9 = await dropOne(browser, base, 'control_no_lines.pdf', await CF.controlFile({ noLines: true }), { ours: ['C&W Construction', null] });
@@ -384,21 +497,21 @@ async function corpusErp(browser, base, N) {
   say('§XMLDROP-PHASE drafts sides=' + SIDES.join(',') + ' jobs=' + jobs.length + ' parallel=' + PAR);
   var inv = [], redo = [];
   var one = async function (j) {
-    var sideKey = j.side === 'purchase' ? 'supplier' : 'customer', party = j.side === 'purchase' ? j.r.inv.buyer : j.r.inv.seller, other = j.side === 'purchase' ? j.r.inv.seller : j.r.inv.buyer, o, seed = null;
+    var buying = j.side !== 'sales', sideKey = buying ? 'supplier' : 'customer', party = buying ? j.r.inv.buyer : j.r.inv.seller, other = buying ? j.r.inv.seller : j.r.inv.buyer, o, seed = null;
     if (j.pass === 'known-partner') {
-      var key = DX.partnerKey(other), vat = key !== other.name ? key : null, sb = { number: 'SEED-0001', currency: 'USD' };
-      seed = await CF.controlFile(j.side === 'purchase' ? Object.assign(sb, { buyer: party.name, seller: other.name, sellerVat: vat, sellerCountry: 'FR' }) : Object.assign(sb, { seller: party.name, buyer: other.name, buyerVat: vat, buyerCountry: 'FR' }));
+      var key = DX.partnerKey(other), vat = key !== other.name ? key : null, sb = { number: 'SEED-0001', currency: 'USD', lines: CF.CONTROL.lines.map(function (l) { return Object.assign({}, l, { vat: VAT('Z', '0.00') }); }), taxes: [{ cat: 'Z', rate: '0.00', basis: '153.50', amount: '0.00' }] };   // zero-rated (the demo books' own 0 % tax): a supplier seed must name its VAT too (§42)
+      seed = await CF.controlFile(buying ? Object.assign(sb, { buyer: party.name, seller: other.name, sellerVat: vat, sellerCountry: 'FR' }) : Object.assign(sb, { seller: party.name, buyer: other.name, buyerVat: vat, buyerCountry: 'FR' }));
     }
-    try { o = await dropOne(browser, base, 'f.pdf', j.r.bytes, { ours: ours(party), seed: seed }); } catch (e) { o = { state: 'crashed', text: String(e && e.message).slice(0, 160), asked: [] }; }
+    try { o = await dropOne(browser, base, 'f.pdf', j.r.bytes, { ours: ours(party), seed: seed, taxes: j.side === 'purchase+19' ? [{ name: 'VAT 19 %', rate: 19 }] : null }); } catch (e) { o = { state: 'crashed', text: String(e && e.message).slice(0, 160), asked: [] }; }
     var line = '§XMLDROP-FILE ' + short(j.r.name) + ' side=' + j.side + ' pass=' + j.pass + ' state=' + o.state;
     if (o.state === 'drafted' && o.draft && o.draft.count === 1) {
       R.drafted[j.side]++; if (j.pass !== 'as-is') R.seeded[j.side]++; var c = compare(j.r.inv, sideKey, o.draft, o.newPartner, o.newProducts); if (c.equalData) R.equalData[j.side]++; if (c.equalAll) R.equalAll[j.side]++; if (!c.taxSame) R.taxDiffers[j.side]++;
-      c.diffs.forEach(function (d) { R.diffs[d.field] = (R.diffs[d.field] || 0) + 1; });
+      c.diffs.forEach(function (d) { R.diffs[d.field] = (R.diffs[d.field] || 0) + 1; }); (c.taxDiffs || []).forEach(function (d) { R.diffs[j.side + ' ' + d] = (R.diffs[j.side + ' ' + d] || 0) + 1; });
       var okInv = o.draft.docstatus === 'IP' && o.draft.posted === 'N' && o.draft.processed !== 'Y' && o.draft.fact === 0 && / attached=true /.test(o.draftLine || '') && / kind=pdf-data/.test(o.draftLine || ''); inv.push({ file: short(j.r.name), side: j.side, ok: okInv, draft: okInv ? null : o.draft, line: okInv ? null : o.draftLine });
       line += ' equalData=' + c.equalData + ' taxSame=' + c.taxSame + ' judged=' + c.judged + ' differ=' + J(dnames(c)) + ' newPartner=' + o.newPartner + ' newProducts=' + (o.newProducts || []).length + ' asked=' + o.asked.length + (c.taxSame ? '' : ' books=' + o.draft.grandtotal + ' data=' + j.r.inv.grand);
     } else if (j.pass === 'as-is' && /Invalid Region/.test(o.text || '')) { redo.push(j); line += ' text=' + J(o.text) + ' (retried below with the partner already in the books)'; R.reasons[j.side + ': ' + wordsClass(o.text).replace(/^Not filed: /, '')] = (R.reasons[j.side + ': ' + wordsClass(o.text).replace(/^Not filed: /, '')] || 0) + 1; }
     else {
-      R.refused[j.side]++; var k = o.state === 'drafted' ? 'DRAFTED-BUT-NO-ONE-DRAFT' : wordsClass(o.text).replace(/^Not filed: /, '').replace(/^[^:]*: /, '').slice(0, 100); R.reasons[j.side + (j.pass === 'as-is' ? '' : '/known-partner') + ': ' + k] = (R.reasons[j.side + (j.pass === 'as-is' ? '' : '/known-partner') + ': ' + k] || 0) + 1; line += ' text=' + J((o.text || '').slice(0, 260)) + ' asked=' + J((o.asked || []).map(function (a) { return a.text.slice(0, 120); }));
+      R.refused[j.side]++; var k = o.state === 'drafted' ? 'DRAFTED-BUT-NO-ONE-DRAFT' : (/Your books have no tax at ([\d.]+) %/.exec(o.text || '') ? 'no tax at ' + /Your books have no tax at ([\d.]+) %/.exec(o.text)[1] + ' %' : wordsClass(o.text).replace(/^Not filed: /, '').replace(/^[^:]*: /, '').slice(0, 100)); R.reasons[j.side + (j.pass === 'as-is' ? '' : '/known-partner') + ': ' + k] = (R.reasons[j.side + (j.pass === 'as-is' ? '' : '/known-partner') + ': ' + k] || 0) + 1; line += ' text=' + J((o.text || '').slice(0, 260)) + ' asked=' + J((o.asked || []).map(function (a) { return a.text.slice(0, 120); }));
     }
     say(line);
   };
@@ -410,18 +523,24 @@ async function corpusErp(browser, base, N) {
   if (!inv.length) inconclusive('E:draft-invariants', 'no draft was made');
   SIDES.forEach(function (s) {
     var dr = R.drafted[s];
-    say('§XMLDROP-ERP side=' + s + ' withSoundData=' + okFiles.length + ' drafted=' + dr + ' (of which with the partner made first: ' + R.seeded[s] + ') refusedByBooks=' + R.refused[s] + ' draftEqualsData=' + R.equalData[s] + '/' + dr + ' (every field but the books\' tax total) draftEqualsDataAndTotal=' + R.equalAll[s] + '/' + dr + ' totalDiffersByBooksTax=' + R.taxDiffers[s]);
+    say('§XMLDROP-ERP side=' + s + ' withSoundData=' + okFiles.length + ' drafted=' + dr + ' (of which with the partner made first: ' + R.seeded[s] + ') refusedByBooks=' + R.refused[s] + ' draftEqualsData=' + R.equalData[s] + '/' + dr + ' (every field but the tax) draftEqualsDataOnEVERYfield=' + R.equalAll[s] + '/' + dr + ' (tax per rate + tax total + grand total too; a sales draft keeps the books\' tax, so it is not expected) totalDiffersFromData=' + R.taxDiffers[s]);
   });
   say('§XMLDROP-DIFFERING (fields in which a draft differs from its data, counted over all drafts) ' + J(R.diffs));
   say('§XMLDROP-REFUSAL-REASONS ' + J(R.reasons));
-  check('E:equals-data', 'every draft equals its data on every field judged except the books\' own tax total (differing fields named above: ' + J(R.diffs) + ')', Object.keys(R.diffs).length === 0 && SIDES.every(function (s) { return R.drafted[s] > 0; }), R.diffs);
+  check('E:equals-data', 'every draft equals its data on every field judged (a supplier draft on the tax per rate, the tax total and the grand total too, §42; a sales draft keeps the books\' tax - differing fields named above: ' + J(R.diffs) + ')', Object.keys(R.diffs).length === 0 && SIDES.every(function (s) { return R.drafted[s] > 0; }), R.diffs);
+  SIDES.filter(function (s) { return s !== 'sales'; }).forEach(function (s) {
+    var tn = Object.keys(R.reasons).filter(function (k) { return k.indexOf(s + ': no tax at') === 0 || k.indexOf(s + '/known-partner: no tax at') === 0; }).reduce(function (n, k) { return n + R.reasons[k]; }, 0);
+    say('§XMLDROP-TAX side=' + s + ' drafted=' + R.drafted[s] + ' equalOnEveryField=' + R.equalAll[s] + ' refusedNoTax=' + tn + ' refusedOther=' + (R.refused[s] - tn));
+    if (s === 'purchase+19') check('E:tax-held', 'with the books holding 19 % (and the demo\'s 7 % and 0 %), no sound purchase file is refused for a tax the books lack (' + tn + ' refused "no tax at ...")', tn === 0 && R.drafted[s] > 0, { refusedNoTax: tn });
+    else if (R.refused[s] === 0 && R.drafted[s] === 0) inconclusive('E:tax-' + s, 'nothing was judged');
+  });
   return R;
 }
 
 async function main() {
   say('§XMLDROP-LOAD tree=' + ROOT + (BASE ? ' LIVE=' + BASE : ' local') + ' mutant=' + (MUTANT || '-') + ' corpus=' + CORPUS + ' sides=' + SIDES.join(',') + ' puppeteer=' + (puppeteer ? 'yes' : 'NO'));
   var C = null, N = null;
-  if (on('node')) { N3(); N4(); N5(); }
+  if (on('node')) { N3(); N4(); N5(); N7(); }
   if (on('corpus') || on('node')) { C = corpus(); say('§XMLDROP-CORPUS folder=' + CORPUS + ' onDisk=' + C.onDisk + ' unique=' + C.files.length + ' duplicates=' + C.dup + ' notInManifest=' + C.unknown + ' manifest=' + C.manifest + (C.err ? ' error=' + C.err : '')); N = await N12(C); }
   var browser = null, srv = null, ctl = null, E = null;
   if (puppeteer && (on('control') || on('corpus'))) {

@@ -22,9 +22,17 @@
       total = total.add(D(l.linenetamt));
       var tid = String(l.c_tax_id); if (!nz(l.c_tax_id) || seen[tid]) return; seen[tid] = 1;
       var t = T.tax(trx, l.c_tax_id); if (!t || nz(t.c_taxprovider_id)) return;
-      var base = Z, amt = Z, doc = Y(t.isdocumentlevel);
-      ls.forEach(function (x) { if (String(x.c_tax_id) === tid) { base = base.add(D(x.linenetamt)); if (!doc) amt = amt.add(T.calcTax(trx, t, x.linenetamt, incl, prec)); } });
-      if (doc) amt = T.calcTax(trx, t, base, incl, prec);
+      // MInvoiceTax.calculateTaxFromLines :298-369: the lines of this tax (or of its parent, :307-312); per line a MANUALLY ENTERED purchase TaxAmt is kept (:338-339, "phib [ 1702807 ]: manual tax should never be amended on line level taxes" - non-document-level,
+      // non-zero, not a sales invoice), else a document-level tax or a line of nothing counts 0 (:340-341), else the line's tax is calculated; a total of 0 (or a document-level tax) is calculated once on the base (:358-360)
+      var base = Z, amt = Z, doc = Y(t.isdocumentlevel), parent = nz(t.parent_tax_id) ? String(t.parent_tax_id) : null, isSO = Y(inv.issotrx);
+      ls.forEach(function (x) {
+        if (String(x.c_tax_id) !== tid && !(parent && String(x.c_tax_id) === parent)) return;
+        var b = D(x.linenetamt), a1 = x.taxamt == null ? Z : D(x.taxamt);
+        base = base.add(b);
+        if (!doc && a1.signum() !== 0 && !isSO) amt = amt.add(a1);
+        else if (!doc && b.signum() !== 0) amt = amt.add(T.calcTax(trx, t, b, incl, prec));   // (a document-level tax or a line of nothing adds 0 here)
+      });
+      if (doc || amt.signum() === 0) amt = T.calcTax(trx, t, base, incl, prec);
       var vals = { taxamt: N(amt), taxbaseamt: N(incl ? base.subtract(amt) : base), istaxincluded: incl ? 'Y' : 'N' };
       var it = T.one(trx, 'c_invoicetax', { c_invoice_id: inv.c_invoice_id, c_tax_id: l.c_tax_id });
       if (it) trx.update('c_invoicetax', it, vals);

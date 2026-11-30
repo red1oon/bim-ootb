@@ -26,6 +26,9 @@
   var HDR_OPT = { partnername: 'name', countrycode: 'countrycode', address1: 'address1', address2: 'address2', city: 'city', postal: 'postal', regionname: 'regionname', contactname: 'contactname', email: 'email', phone: 'phone',
     currency: 'iso_code' };   // currency (SHEET_FRONT_DOOR.md §34.3): a printed ISO code; Import Invoice's own 'Set Currency' reads it (ImportInvoice.java:205-212, 'No Currency' :214-221); none marked = the price list's currency, as before
   var COLS = { product: 'productvalue', charge: 'chargename', description: 'description', qty: 'qtyordered', price: 'priceactual' };
+  // DATA-ONLY line columns (SHEET_FRONT_DOOR.md §42): legacy's own Import Invoice reads a row's C_Tax_ID (a tax named outright, ImportInvoice.java:763-764; TaxIndicator names one by code, :479-488) and its TaxAmt, which OVERRIDES the computed line tax
+  //   (:771-772 line.setTaxAmt(imp.getTaxAmt()), MInvoiceLine.beforeSave keeps a non-zero purchase TaxAmt, :943-946). Only a template that names these columns stages them - the PDF page's marks never do (they are not in STAGED.lines, so not a role there): an invoice's own tax data (pdf/door_xml.js) is the one caller.
+  var DATA_COLS = { taxid: 'c_tax_id', taxamt: 'taxamt' };
   var HDR = { partner: 'bpartnervalue', date: 'dateinvoiced', docno: 'documentno' };   // the I_Invoice columns of the three always-read header cells (file() declares them; the date also fills dateacct)
 
   // ── a printed date -> the ISO day the engine takes (SHEET_FRONT_DOOR.md §34.1): ONE normaliser, driven by tpl.formats.date, a legacy AD_ImpFormat_Row.DataFormat pattern (a java.text.SimpleDateFormat pattern).
@@ -104,6 +107,7 @@
       if (blank(v('product')) && blank(v('charge'))) continue;               // §2: a row with no product and no charge is empty
       var f = {};
       Object.keys(COLS).forEach(function (c) { var x = v(c); if (!blank(x)) f[COLS[c]] = c === 'qty' || c === 'price' ? decStr(dec(x)) : String(x).trim(); });
+      Object.keys(DATA_COLS).forEach(function (c) { var x = v(c); if (!blank(x)) f[DATA_COLS[c]] = c === 'taxamt' && dec(x) ? decStr(dec(x)) : String(x).trim(); });   // §42: C_Tax_ID / TaxAmt, only where the template names the column
       out.push({ row: r, f: f, qty: dec(v('qty')), price: dec(v('price')), amount: dec(v('amount')), raw: { qty: v('qty'), price: v('price'), amount: v('amount') } });
     }
     return out;
@@ -114,7 +118,7 @@
   function tagCells(tpl) {
     var out = [], seen = {}, add = function (a) { if (a && !seen[a]) { seen[a] = 1; out.push(a); } };
     ['partner', 'date', 'docno', 'subtotal', 'grandtotal'].concat(Object.keys(HDR_OPT)).forEach(function (k) { add(tpl.header && tpl.header[k]); });
-    for (var row = tpl.lines.from; row <= tpl.lines.to; row++) ['product', 'charge', 'description', 'qty', 'price', 'amount'].forEach(function (c) { add(cellOf(tpl, c, row)); });
+    for (var row = tpl.lines.from; row <= tpl.lines.to; row++) ['product', 'charge', 'description', 'qty', 'price', 'amount'].concat(Object.keys(DATA_COLS)).forEach(function (c) { add(cellOf(tpl, c, row)); });
     return out;
   }
 
@@ -129,7 +133,7 @@
       var pa = cellOf(tpl, 'product', rw), ca = cellOf(tpl, 'charge', rw);
       var filled = !blank(pa && cells[pa]) || !blank(ca && cells[ca]) || !!(pa && bad[pa]) || !!(ca && bad[ca]);
       if (!filled) continue;
-      ['product', 'charge', 'description', 'qty', 'price', 'amount'].forEach(function (c) { hit(cellOf(tpl, c, rw)); });
+      ['product', 'charge', 'description', 'qty', 'price', 'amount'].concat(Object.keys(DATA_COLS)).forEach(function (c) { hit(cellOf(tpl, c, rw)); });
     }
     return out;
   }
@@ -345,7 +349,7 @@
   }
 
   // STAGED: the I_Invoice columns this engine declares, by template role (header cells, line columns), the fixed fields it takes, and the cells it only CHECKS; the PDF page's role list (pdf/door_roles.js) is generated against it (W-PDF-MARKS M1)
-  var STAGED = { header: Object.assign({}, HDR, HDR_OPT), lines: Object.assign({}, COLS), fixed: ['issotrx', 'doctypename'], checked: { header: ['subtotal', 'grandtotal'], lines: ['amount'] } };
+  var STAGED = { header: Object.assign({}, HDR, HDR_OPT), lines: Object.assign({}, COLS), fixed: ['issotrx', 'doctypename'], dataOnly: { lines: Object.assign({}, DATA_COLS) }, checked: { header: ['subtotal', 'grandtotal'], lines: ['amount'] } };
   var api = { file: file, check: check, readLines: readLines, tagCells: tagCells, dec: dec, decStr: decStr, decAdd: decAdd, decMul: decMul, decRound2: decRound2, decEq: decEq, isoDay: isoDay, STAGED: STAGED };   // the exact-decimal helpers are exported for pdf/door_xml.js (§40: the data's own arithmetic is judged by the engine's own decimals)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else global.SheetDoor = api;
 })(typeof window !== 'undefined' ? window : this);
