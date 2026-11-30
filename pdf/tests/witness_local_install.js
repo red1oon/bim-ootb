@@ -9,7 +9,7 @@
 //                sample (the steps and the grid appear); the ERP shows its login card, GardenWorld / GardenAdmin log in with no password, and a dropped sample
 //                workbook becomes a draft invoice; each with 0 requests to another host (no exception: the ERP's Donate gadget was made inactive by data, owner 2026-11-29 "Kernel ERP will not carry any request for donation advert", SHEET_FRONT_DOOR §32)
 //                and 0 failed requests (the browser's own /favicon.ico probe is not the page's)                              -> the README promises what a download cannot do
-//   L1m MINIMAL  the README's "Only the PDF page" list, copied alone into a new folder, runs the PDF page and Sheet history the same way (size measured)   -> a list that misses a file
+//   L1m MINIMAL  the README's "Just the PDF page" list, copied alone into a new folder, runs the PDF page and Sheet history the same way (size measured)   -> a list that misses a file
 //   L2 PATHS     every path and URL the README names exists in the tree (code blocks, backtick paths, 127.0.0.1 links), each command is one the README's step names  -> a README that names a file that is not there
 //   L3 LIMITS    no file the pages loaded is a Git LFS pointer; the tree holds no modeller/*_geo.db (what the README says is kept out); the README's ERP section
 //                matches what the run found (login card words only if the ERP ran)                                              -> a "what does not work" list that is not what was found
@@ -35,7 +35,7 @@ function readme() {
   while ((m = re.exec(t))) blocks.push(m[1]);
   var inline = [], r2 = /`([^`\n]+)`/g; while ((m = r2.exec(t.replace(/```[\s\S]*?```/g, '')))) inline.push(m[1]);
   var urls = (t.match(/http:\/\/127\.0\.0\.1:8000\/[^\s)>]*/g) || []).map(function (u) { return u.replace(/^http:\/\/127\.0\.0\.1:8000/, ''); });
-  var sec = /## Only the PDF page[^\n]*\n([\s\S]*?)\n## /.exec(t), minimal = sec ? (sec[1].match(/^- `([^`]+)`/gm) || []).map(function (l) { return l.replace(/^- `|`$/g, ''); }) : [];
+  var sec = /## Just the PDF page[^\n]*\n([\s\S]*?)\n## /.exec(t), minimal = sec ? (sec[1].match(/^- `([^`]+)`/gm) || []).map(function (l) { return l.replace(/^- `|`$/g, ''); }) : [];
   return { text: t, blocks: blocks, inline: inline, urls: urls, minimal: minimal };
 }
 function copyTree(src, dst, rels) { rels.forEach(function (r) { var to = path.join(dst, r); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.cpSync(path.join(src, r), to, { recursive: true }); }); }

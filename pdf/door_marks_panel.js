@@ -55,7 +55,7 @@
   }
   function render() {
     var L = current(), b = ensureBox(); b.innerHTML = ''; setOpen(true);
-    var h = el('h3', '', 'Mark for the ERP'), cl = el('button', '', 'Close'); cl.type = 'button'; cl.id = 'mk-close'; h.appendChild(cl); b.appendChild(h);
+    var h = el('h3', '', 'Mark for the ERP'), cl = el('button', '', '\u2715 Close'); cl.type = 'button'; cl.id = 'mk-close'; cl.title = 'Close (Esc)'; cl.setAttribute('aria-label', 'Close'); h.appendChild(cl); b.appendChild(h);
     if (!L) { b.appendChild(el('p', '', 'Open a PDF first.')); return; }
     if (L.fileWhy) { b.appendChild(el('p', '', 'This page cannot carry marks: ' + L.fileWhy.message + '.')); return; }
     if (!Object.keys(L.R.sheet).length) { b.appendChild(el('p', '', 'The page found no table of figures to mark.')); return; }
@@ -133,7 +133,7 @@
     box.addEventListener('input', function (e) { if (e.target.id === 'mk-datefmt') dateRead(document.getElementById('mk-dateread'), e.target.value.trim()); });
   }
   function wireDoc() {   // once per page
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && P && P.active) { P.active = null; render(); mountOver(); } });
+    document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (P && P.active) { P.active = null; render(); mountOver(); return; } var t = e.target; if (box && !box.hidden && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) { e.preventDefault(); close(); } });   // SHEET_FRONT_DOOR 46: Escape closes the panel (a pressed role is cancelled first)
     // the grid: a press on a cell while a role is chosen marks it (capture phase: the grid's own click/edit never sees it)
     document.addEventListener('click', function (e) { var td = e.target && e.target.closest ? e.target.closest('#grid td[data-a]') : null; if (td && P && P.active) { e.stopPropagation(); e.preventDefault(); press(td.dataset.a); } }, true);
     document.addEventListener('click', function (e) { var c = e.target && e.target.closest ? e.target.closest('.mk-c') : null; if (c && P && P.active) { e.stopPropagation(); press(c.dataset.a); } });
@@ -149,7 +149,7 @@
     log('§PDFMARKS-SHOW from=' + (o.marks ? 'file' : 'button') + ' ready=' + (j ? j.J.ready : 'n/a') + ' verdict=' + (j ? j.J.verdict : 'n/a') + (j ? ' words="' + (j.J.ready ? j.J.words : j.J.problems.concat(j.J.missing).join(' ')) + '"' : ''));
   }
   function setOpen(on) { var m = document.getElementById('main'), was = m.classList.contains('marking'); if (box) box.hidden = !on; m.classList.toggle('marking', on); if (was !== on) window.dispatchEvent(new Event('resize')); }   // the pages are laid out again for the width that is left
-  function close() { if (box) setOpen(false); if (over) { over.remove(); over = null; } if (P) P.active = null; log('§PDFMARKS-CLOSE'); }
+  function close() { var was = box && !box.hidden; if (box) setOpen(false); if (was) { var mb = document.getElementById('b-mark'); if (mb) mb.focus(); } if (over) { over.remove(); over = null; } if (P) P.active = null; log('§PDFMARKS-CLOSE'); }
   function reset() { P = null; lastText = null; lastVerdict = null; if (box) { setOpen(false); box.remove(); box = null; } if (over) { over.remove(); over = null; } }
   // the page changed under the marks (an edit, undo, redo, a new layout): the same marks are judged again on the new page and the change is said
   function refresh(why) {

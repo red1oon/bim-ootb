@@ -25,6 +25,9 @@
   .status { font-size:16px; font-weight:600; margin:0 0 8px; white-space:pre-wrap; overflow-wrap:anywhere; }
   .status[data-state=intact], .status[data-verdict=RECORDED] { color:var(--ok); } .status[data-state=broken], .status[data-verdict=REFUSED] { color:var(--bad); } .status[data-state=pending], .status[data-verdict=NO-OP], .status[data-verdict=CONFLICTS] { color:var(--wait); }
   ul.plain { list-style:none; margin:0 0 10px; padding:0; } ul.plain li { padding:3px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+  h1 { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
+  #help { display:inline-flex; align-items:center; gap:6px; margin-left:auto; }   /* the guide and the README at the right end of the title bar (owner 2026-11-30: "It should be at the right side at the end to get noticed") */
+  #b-readme { font-size:14px; font-weight:400; padding:3px 10px; margin:0; }
   .scroll { overflow:auto; max-height:70vh; border:1px solid var(--line); border-radius:6px; }
   table.grid { border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:13px; }
   table.grid th, table.grid td { border:1px solid var(--line); padding:3px 8px; white-space:nowrap; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
@@ -41,7 +44,7 @@
 <body>
 <main>
 <nav class="apps" aria-label="The three pages"><a href="../../pdf/" title="PDF: open a report and read it as a sheet">PDF</a><span>&middot;</span><b aria-current="page">Sheet history</b><span>&middot;</span><a href="file_it.html" title="File it: open an invoice workbook and file it into the books">File it</a></nav>
-<h1>Sheet history <a id="b-guide" class="guide" style="display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;vertical-align:middle;color:#b7791f" href="https://red1oon.github.io/BIMCompiler/PdfPageGuide/#6-sheet-history-any-spreadsheet-gets-a-memory" target="_blank" rel="noopener" title="Guide: how to use this page (opens in a new tab)" aria-label="Guide: how to use this page (opens in a new tab)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></a></h1>
+<h1><span>Sheet history</span> <span id="help"><a id="b-guide" class="guide" style="display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;gap:4px;padding:0 6px;font-size:14px;font-weight:400;text-decoration:none;color:#b7791f" href="https://red1oon.github.io/BIMCompiler/PdfPageGuide/#6-sheet-history-any-spreadsheet-gets-a-memory" target="_blank" rel="noopener" title="Guide: how to use this page (opens in a new tab)" aria-label="Guide: how to use this page (opens in a new tab)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>Guide</a> <button id="b-readme" type="button" aria-haspopup="dialog" aria-expanded="false" title="README: run it with no internet, the links, the credits" aria-label="README">README</button></span></h1>
 <p>Give any spreadsheet file a memory. Open your own workbook: each Stamp records what changed, who changed it and when, inside the file itself. Go back to any step, see the story of one cell, and merge two copies without losing either person's edits.</p>
 <p class="muted">Everything runs in this browser tab. Your workbook is not uploaded anywhere. No add-in and no spreadsheet program is needed.</p>
 
@@ -103,6 +106,7 @@
 <script src="host_shim.js?v=ed437ff0"></script>
 <script src="xlsx_host.js?v=1b26dcdd"></script>
 <script src="history.js?v=5b3c8b0e"></script>
+<script src="../../pdf/readme_panel.js?v=273fa1d6"></script>
 <!-- §MANIFEST:END erp tags -->
 </body>
 </html>
