@@ -1,0 +1,9 @@
+jsQR 1.4.0 (Apache-2.0), vendored UNMODIFIED: dist/jsQR.js from the npm tarball
+  https://registry.npmjs.org/jsqr/-/jsqr-1.4.0.tgz   (source: https://github.com/cozmo/jsQR)
+tarball integrity (registry dist.integrity, verified 2026-11-30 against the downloaded tarball; dist.shasum 8efb8d0a7cc6863cb6d95116b9069123ce9eb2d1 also equal):
+  sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==
+tarball sha1 (npm shasum):  8efb8d0a7cc6863cb6d95116b9069123ce9eb2d1
+tarball sha256:        b5299b37917a1fe7a8cab9dd5cc6b8accf82663add80abe5bf7761a921cc6602
+jsQR.js sha256:        bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859
+LICENSE sha256:        c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08
+Loaded by pdf/code_scan.js ONLY when a page might carry a QR code and the browser has no BarcodeDetector for QR (or it found nothing) - SHEET_FRONT_DOOR.md section 43. W-INVOICE-CODES checks these hashes.
