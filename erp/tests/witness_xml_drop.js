@@ -269,6 +269,19 @@ async function setTaxes(E, taxes) {
   var back = await E.q('SELECT name, rate FROM c_tax WHERE ad_client_id = 11 AND name IN (' + taxes.map(function () { return '?'; }).join(',') + ')', taxes.map(function (t) { return t.name; }));
   return { ok: r.ok && back.length === taxes.length, r: r, back: back };
 }
+// §48.3 (W-MYINVOIS): a price list in a currency the demo books lack (MYR), made through the ERP's own save path (the Price List window's Save), never by editing the books - legacy's Import Invoice refuses "No PriceList" without one (ImportInvoice.java:224-256). lists = [{ name, currency (C_Currency_ID), so: 'Y'|'N' }]
+async function setPriceLists(E, lists) {
+  var r = await E.page.evaluate(function (list) {
+    return new Promise(function (res) {
+      var C = window.__crud, ML = window.ModelLayer, box = { ops: null, err: null };
+      try { C.withModelTrx(function (query, env) { var trx = new ML.Trx(query, env); list.forEach(function (t) { ML.newRecord(trx, 'm_pricelist', { ad_org_id: 0, name: t.name, c_currency_id: t.currency, issopricelist: t.so, isdefault: 'N', priceprecision: 2, istaxincluded: 'N', enforcepricelimit: 'N' }).saveEx(); }); box.ops = trx.groupOps(); }); } catch (e) { box.err = String(e && e.message || e); }
+      if (!box.ops) { res({ ok: false, err: box.err }); return; }
+      C.applyOpGroup(box.ops, function (cr) { res({ ok: !!(cr && cr.committed), ops: box.ops.length, err: box.err }); });
+    });
+  }, lists);
+  var back = await E.q('SELECT name FROM m_pricelist WHERE ad_client_id = 11 AND name IN (' + lists.map(function () { return '?'; }).join(',') + ')', lists.map(function (t) { return t.name; }));
+  return { ok: r.ok && back.length === lists.length, r: r, back: back };
+}
 function dropFile(page, name, bytes) {
   return page.evaluate(function (nm, b64) { var u = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); }), dt = new DataTransfer(); dt.items.add(new File([u], nm, { type: 'application/pdf' })); var el = document.querySelector('#idmp-content') || document.body, r = {};
     ['dragenter', 'dragover', 'drop'].forEach(function (n) { r[n] = !el.dispatchEvent(new DragEvent(n, { bubbles: true, cancelable: true, dataTransfer: dt })); }); return r; }, name, Buffer.from(bytes).toString('base64'));
@@ -316,7 +329,8 @@ function compare(inv, sideKey, d, newPartner, newProducts) {
   var tax = eq(d.grandtotal, inv.grand), td = [];
   if (sideKey === 'supplier') {   // §42: a supplier invoice keeps the tax printed on it: per rate (BG-23: BT-116 basis, BT-117 amount), the tax total (BT-110) and the grand total (BT-112), exact
     var key = function (r) { var t = SD.decStr(SD.dec(String(r))); return t.indexOf('.') < 0 ? t : t.replace(/0+$/, '').replace(/\.$/, ''); }, want = {}, got = {}, add = function (o, r, b, a) { var k = key(r); o[k] = o[k] || { base: { n: BigInt(0), s: 0 }, amount: { n: BigInt(0), s: 0 } }; o[k].base = SD.decAdd(o[k].base, SD.dec(String(b))); o[k].amount = SD.decAdd(o[k].amount, SD.dec(String(a))); };
-    (inv.taxes || []).forEach(function (t) { add(want, t.rate, t.basis, t.amount); }); (d.taxes || []).forEach(function (t) { add(got, t.rate, t.base, t.amount); });
+    var rateOf = function (t) { if (t.rate != null && String(t.rate).trim() !== '') return t.rate; var rs = (inv.lines || []).filter(function (l) { return String(l.vatCat || '').toUpperCase() === String(t.category || '').toUpperCase() && l.vatRate != null; }).map(function (l) { return key(l.vatRate); }).filter(function (r, i, a) { return a.indexOf(r) === i; }); return rs.length === 1 ? rs[0] : t.rate; };   // SHEET_FRONT_DOOR 48.3 rule 6b: LHDN's breakdown row has no rate - the one rate its category's lines carry
+    (inv.taxes || []).forEach(function (t) { add(want, rateOf(t), t.basis, t.amount); }); (d.taxes || []).forEach(function (t) { add(got, t.rate, t.base, t.amount); });
     Object.keys(want).forEach(function (k) { judged++; if (!got[k] || !SD.decEq(got[k].base, want[k].base) || !SD.decEq(got[k].amount, want[k].amount)) td.push('tax@' + k + ' %'); });
     Object.keys(got).forEach(function (k) { if (!want[k] && (got[k].base.n !== BigInt(0) || got[k].amount.n !== BigInt(0))) { judged++; td.push('tax@' + k + ' % (not in the data)'); } });
     judged++; if (!eq(SD.decStr(SD.decAdd(SD.dec(String(d.grandtotal)), { n: -SD.dec(String(d.totallines)).n, s: SD.dec(String(d.totallines)).s })), inv.tax)) td.push('taxtotal');
@@ -331,6 +345,7 @@ async function dropOne(browser, base, name, bytes, o) {
   try {
     if (o.ours) { out.setup = await setOurs(E, o.ours[0], o.ours[1]); if (!out.setup.ok) { out.state = 'setup-failed'; return out; } }
     if (o.taxes) { out.taxSetup = await setTaxes(E, o.taxes); if (!out.taxSetup.ok) { out.state = 'tax-setup-failed'; return out; } }
+    if (o.priceLists) { out.plSetup = await setPriceLists(E, o.priceLists); if (!out.plSetup.ok) { out.state = 'pricelist-setup-failed'; return out; } }
     if (o.seed) {   // the books already hold the partner: made through the ERP's own door first, by a made file that names it (a country without regions), as W-HAND-MARKS did
       var sd = await dropAndAnswer(E.page, 'seed.pdf', o.seed); out.seed = { state: sd.state, text: sd.text };
       await E.page.evaluate(function () { var n = document.getElementById('door-drop-note'); if (n) n.innerHTML = ''; });
@@ -338,7 +353,7 @@ async function dropOne(browser, base, name, bytes, o) {
     }
     var before = (await E.q('SELECT c_invoice_id AS id FROM c_invoice', [])).map(function (r) { return String(r.id); }), pBefore = (await E.q('SELECT value FROM m_product', [])).map(function (r) { return r.value; }); out.countsBefore = await counts(E);
     var d = await dropAndAnswer(E.page, name, bytes); out.asked = d.asked; out.state = d.state; out.text = d.text; out.lines = d.lines; out.note = d.note;
-    out.countsAfter = await counts(E); out.draft = await readDraft(E, before); out.newProducts = (out.draft.lines || []).map(function (l) { return l.product; }).filter(function (v) { return pBefore.indexOf(v) < 0; }); out.newPartner = d.asked.some(function (a) { return /new Business Partner/.test(a.text); });
+    out.countsAfter = await counts(E); out.draft = await readDraft(E, before); if (o.after) out.after = await o.after(E); out.newProducts = (out.draft.lines || []).map(function (l) { return l.product; }).filter(function (v) { return pBefore.indexOf(v) < 0; }); out.newPartner = d.asked.some(function (a) { return /new Business Partner/.test(a.text); });
     out.draftLine = (d.lines.filter(function (l) { return /^§DOOR-DROP-DRAFT /.test(l); })[0]) || null;
     out.opsLines = d.lines.filter(function (l) { return /^§DOOR-DROP-XML/.test(l); });
   } finally { await E.close(); }
@@ -568,7 +583,8 @@ async function sweep() {
   return { killed: killed, ran: ran };
 }
 // run as a script: the whole witness; required (pdf/tests/witness_pdf_organise.js, SHEET_FRONT_DOOR 41.1): only the pieces that drop ONE file on a fresh ERP and compare the draft with the data
-if (require.main !== module) { module.exports = { serve: serve, dropOne: dropOne, compare: compare, ours: ours, corpus: corpus, dataOf: dataOf, readDraft: readDraft, NET: NET }; } else
+//   (erp/tests/witness_myinvois.js, SHEET_FRONT_DOOR 48.3, also: setMutant - its own mutants served by the same server; o.priceLists / o.after in dropOne)
+if (require.main !== module) { module.exports = { serve: serve, dropOne: dropOne, compare: compare, ours: ours, corpus: corpus, dataOf: dataOf, readDraft: readDraft, NET: NET, setMutant: function (m) { ACTIVE = m; } }; } else
 main().then(async function (v) {
   var sw = null;
   if (process.env.XD_MUTANTS === '1' && !MUTANT && !BASE && puppeteer) sw = await sweep();
