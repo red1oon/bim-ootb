@@ -7,12 +7,15 @@
 //   the window "e-Invoice (Malaysia)" (tab e-Invoice, tab Sources). Everything is DICTIONARY DATA (manifest.dictionary, staged by the host at Start, refcounted, removed on
 //   Stop) - AD-LAYER LAW, no host code names these tables. LAZY (§2.1 L1): Start stages the dictionary only; the tables are made on the first open of the window (need).
 // THE DATA STAYS on Stop and on Remove (E1 SPEC): the dictionary goes, the record of what was filed with LHDN does not.
-// NOT HERE (later slices, each lazy-loaded by this bundle when built): the month (E2), the writers (E3a/E3b), the return (E4), the QR (E5). No country decision in E1.
+// E2 (EINVOICE_MY §9, Witness W-EINV-MONTH): the after-Complete event handler (legacy DOC_AFTER_COMPLETE) files each completed sales invoice of an org in Malaysia, and the process "Prepare e-Invoices"
+//   files a period's completed sales; both call erp/einvoice/my/lhdn_file.mjs (lazy-loaded at activation with the rules file). NOT HERE yet: the writers (E3a/E3b), the return (E4), the QR (E5).
 // Id band 9547001-9547999 (no seed row, no other bundle).
 const NOW = '2026-11-30 00:00:00';
 const STD = { ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100, entitytype: 'U' };
 const T_EINV = 9547001, T_SRC = 9547002, W_ID = 9547001, TAB_EINV = 9547001, TAB_SRC = 9547002, MENU_ID = 9547001, TREE = 10, MENU_PARENT = 166;   // 166 = Quote-to-Invoice (Sales)
 const R_KIND = 9547001, R_STATUS = 9547002, LIST0 = 9547011, COL0 = 9547101, FLD0 = 9547301;
+const P_ID = 9547501, PARA0 = 9547511, MENU_P = 9547002;
+export const PROCESS_CLASS = 'org.kernel.einvoice.my.PrepareEInvoices', TOPIC = 'adempiere/doc/afterComplete';
 export const TABLES = ['LHDN_EInvoice', 'LHDN_EInvoiceSource'];
 
 // the SDK's e-invoice types (sdk.myinvois.hasil.gov.my codes/e-invoice-types) and §3's states
@@ -83,6 +86,15 @@ const menu = Object.assign({ ad_menu_id: MENU_ID, name: 'e-Invoice (Malaysia)', 
   ad_window_id: W_ID, iscentrallymaintained: 'Y', ad_menu_uu: 'einv-my-menu-' + MENU_ID }, STD);
 const node = { ad_tree_id: TREE, node_id: MENU_ID, parent_id: MENU_PARENT, seqno: 90, ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100 };
 
+// E2: the process "Prepare e-Invoices" (params: the org, the period) and its menu leaf beside the window
+const proc = Object.assign({ ad_process_id: P_ID, value: 'LHDN_PrepareEInvoices', name: 'Prepare e-Invoices', description: 'File a period\'s completed sales invoices for LHDN: each its own e-invoice, or the month\'s consolidated one',
+  help: 'For an organization in Malaysia: every completed sales invoice of the period that is in no e-invoice yet is filed the same way Complete files it. A buyer with a tax number, or a sale above the per-transaction limit, gets its own e-invoice; the rest go into the consolidated e-invoice of their month. Running it again adds nothing.',
+  accesslevel: '3', isreport: 'N', isdirectprint: 'N', classname: PROCESS_CLASS, statistic_count: 0, statistic_seconds: 0, isbetafunctionality: 'N', isserverprocess: 'N', showhelp: 'Y', allowmultipleexecution: 'N', ad_process_uu: 'einv-my-process-' + P_ID }, STD);
+const PARA = [[PARA0, 'Organization', 'AD_Org_ID', 10, 19, 130, 'Y', 22], [PARA0 + 1, 'Date From', 'DateFrom', 20, 15, null, 'Y', 7], [PARA0 + 2, 'Date To', 'DateTo', 30, 15, null, 'Y', 7]]
+  .map((r) => Object.assign({ ad_process_para_id: r[0], ad_process_id: P_ID, name: r[1], columnname: r[2], seqno: r[3], ad_reference_id: r[4], ad_val_rule_id: r[5], ismandatory: r[6], fieldlength: r[7], iscentrallymaintained: 'Y', isrange: 'N', ad_process_para_uu: 'einv-my-para-' + r[0] }, STD));
+const menuP = Object.assign({ ad_menu_id: MENU_P, name: 'Prepare e-Invoices', description: 'File a period\'s completed sales invoices for LHDN', issummary: 'N', issotrx: 'Y', isreadonly: 'N', action: 'P', ad_process_id: P_ID, iscentrallymaintained: 'Y', ad_menu_uu: 'einv-my-menu-' + MENU_P }, STD);
+const nodeP = { ad_tree_id: TREE, node_id: MENU_P, parent_id: MENU_PARENT, seqno: 91, ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100 };
+
 export const manifest = {
   id: 'org.kernel.einvoice-my',
   name: 'e-Invoice Malaysia',
@@ -90,7 +102,7 @@ export const manifest = {
   engineVersion: '>=0.9.0',
   requires: {},
   activation: 'lazy',
-  triggers: { windows: [W_ID], tables: TABLES },
+  triggers: { windows: [W_ID], tables: TABLES.concat(['C_Invoice']), processes: [PROCESS_CLASS] },   // C_Invoice: the first invoice activity wakes the bundle BEFORE the save runs (crud_overlay _needThen), so its Complete is filed
   dictionary: [
     { table: 'ad_reference', idCol: 'ad_reference_id', rows: refRows },
     { table: 'ad_ref_list', idCol: 'ad_ref_list_id', rows: lists },
@@ -99,8 +111,10 @@ export const manifest = {
     { table: 'ad_window', idCol: 'ad_window_id', rows: [window_] },
     { table: 'ad_tab', idCol: 'ad_tab_id', rows: tabs },
     { table: 'ad_field', idCol: 'ad_field_id', rows: fields },
-    { table: 'ad_menu', idCol: 'ad_menu_id', rows: [menu] },
-    { table: 'ad_treenodemm', idCol: 'node_id', rows: [node] }
+    { table: 'ad_process', idCol: 'ad_process_id', rows: [proc] },
+    { table: 'ad_process_para', idCol: 'ad_process_para_id', rows: PARA },
+    { table: 'ad_menu', idCol: 'ad_menu_id', rows: [menu, menuP] },
+    { table: 'ad_treenodemm', idCol: 'node_id', rows: [node, nodeP] }
   ]
 };
 
@@ -117,6 +131,41 @@ export async function activate(ctx) {
   TABLES.forEach((t) => { if (has(t)) kept++; else { db.run(ddl(t)); created++; } });
   db.run(UNIQUE_SQL);
   console.log('§EINV-SHELL activate tables=' + TABLES.length + ' created=' + created + ' kept=' + kept + ' unique=(ad_table_id,record_id)');
+  // ---- E2: the rules (data) and the filing step (L3), loaded now - this bundle is lazy, so this runs on the first invoice activity or the first open of the window ----
+  const base = import.meta.url, rulesUrl = new URL('../einvoice/my/lhdn_rules.json', base);
+  const RULES = rulesUrl.protocol === 'file:' ? JSON.parse((await import('fs')).readFileSync(new URL(rulesUrl), 'utf8')) : await (await fetch(rulesUrl)).json();
+  const F = await import(new URL('../einvoice/my/lhdn_file.mjs', base).href), M = await import(new URL('../einvoice/einv_month.mjs', base).href), ML = ctx.docAction;
+  // the event handler: legacy's DOC_AFTER_COMPLETE (an AbstractEventHandler on C_Invoice), a GATE topic so it writes in the Complete's own op group. It NEVER returns an error: an error from a
+  //   handler would block the Complete (ModelValidationEngine.fireDocValidate :581-671) - every fault is caught, logged, and the Complete goes on.
+  if (!ctx.events || !ctx.process || !ML) { console.log('§EINV-E2 NOT-WIRED events=' + !!ctx.events + ' process=' + !!ctx.process + ' modelLayer=' + !!ML + ' (this host has no event bus / process engine / model layer: a Complete is NOT filed here)'); return; }
+  ctx.events.subscribe(TOPIC, 'c_invoice', 'EInvoiceMY.fileOnComplete', function (hctx, info) {
+    const trx = hctx && hctx.trx, say = (l) => { if (trx && typeof trx.say === 'function') trx.say(l); else console.log(l); };   // the host prints the save's §-lines (trx.log)
+    const sp = trx && typeof trx.setSavepoint === 'function' ? trx.setSavepoint() : null;   // a fault half-way undoes THIS handler's rows only (Trx.rollbackTo), never the Complete's own writes
+    try { if (trx) { const r = F.fileSale(trx, ML, info.record, RULES, say); if (!r.filed) say('§EINV-FILE invoice=' + (info.record && info.record.documentno) + ' skipped: ' + r.skip); } }
+    catch (e) { if (sp) trx.rollbackTo(sp); say('§EINV-FILE-ERR invoice=' + (info.record && info.record.documentno) + ' ' + (e && e.message) + ' (the Complete goes on; run Prepare e-Invoices for the period after the cause is fixed)'); }
+    return null;
+  });
+  // the period process: the same fileSale over every completed sales invoice of the org and period that is in no e-invoice yet
+  ctx.process.defineProcess(PROCESS_CLASS, function (SvrProcess, X) {
+    function PrepareEInvoices() { SvrProcess.call(this); this.p_org = null; this.p_from = null; this.p_to = null; }
+    PrepareEInvoices.prototype = Object.create(SvrProcess.prototype);
+    PrepareEInvoices.prototype.prepare = function () { const pa = this.getParameter();
+      for (let i = 0; i < pa.length; i++) { const n = pa[i].getParameterName(), v = pa[i].getParameter(); if (n === 'AD_Org_ID') this.p_org = v == null ? null : pa[i].getParameterAsInt(); else if (n === 'DateFrom') this.p_from = v; else if (n === 'DateTo') this.p_to = v; } };
+    PrepareEInvoices.prototype.doIt = function () {
+      const trx = this.get_TrxName(), C = this.getAD_Client_ID(), say = (l) => trx.say(l), d10 = (v) => String(v).slice(0, 10);
+      if (this.p_org == null || !this.p_from || !this.p_to) throw new Error('@FillMandatory@ @AD_Org_ID@, @DateFrom@, @DateTo@');
+      const cc = F.orgCountry(trx, this.p_org); if (cc !== 'MY') { say('§EINV-PREPARE org=' + this.p_org + ' country=' + cc + ' filed=0'); return 'This organization is not in Malaysia (' + (cc || 'no country') + '): nothing to file.'; }
+      const rows = trx.q("SELECT * FROM c_invoice WHERE ad_client_id=? AND ad_org_id=? AND issotrx='Y' AND docstatus IN ('CO','CL') AND substr(dateinvoiced,1,10) BETWEEN ? AND ? ORDER BY dateinvoiced, documentno", [C, this.p_org, d10(this.p_from), d10(this.p_to)]);
+      let ind = 0, con = 0, already = 0, other = 0; const months = {}, flagged = [];
+      rows.forEach((inv) => { const r = F.fileSale(trx, ML, inv, RULES, say);
+        if (r.filed) { if (r.kind === 'individual') ind++; else { con++; months[r.einv] = 1; } if (r.flags.length) flagged.push(inv.documentno + ' ' + r.flags.join(';')); }
+        else if (r.skip === 'already filed') already++; else other++; });
+      let nChains = 0; Object.keys(months).forEach((e) => { nChains += M.chains(trx.find('lhdn_einvoicesource', { lhdn_einvoice_id: isNaN(Number(e)) ? e : Number(e) }).map((s) => s.receiptno)).length; });
+      const msg = 'filed=' + (ind + con) + ' individual=' + ind + ' consolidated=' + con + ' into ' + Object.keys(months).length + ' monthly e-invoice(s) · chains=' + nChains + ' · flagged: ' + (flagged.join(', ') || 'none') + ' · already filed: ' + already + (other ? ' · not filed (other document types): ' + other : '') + ' · not judged: Table 3.6 activities';
+      say('§EINV-PREPARE org=' + this.p_org + ' from=' + d10(this.p_from) + ' to=' + d10(this.p_to) + ' sales=' + rows.length + ' ' + msg); return msg; };
+    return PrepareEInvoices;
+  });
+  console.log('§EINV-E2 ready rules=' + Object.keys(RULES).length + ' handler=' + TOPIC + ' process=' + PROCESS_CLASS);
 }
 export async function deactivate() {
   console.log('§EINV-SHELL stop dictionary removed by the host; tables ' + TABLES.join(',') + ' and their rows kept');

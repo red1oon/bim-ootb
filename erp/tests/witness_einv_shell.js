@@ -152,12 +152,14 @@ const SNAP_TABLES = DICT.map((d) => d[0]).concat(['ad_window_access', 'ad_proces
     check('S7', 'lists', 'builtins.json installOnly lists it (not builtin) and sw.js precaches it', bi.installOnly.indexOf('plugins/einvoice_my.mjs') >= 0 && bi.builtin.indexOf('plugins/einvoice_my.mjs') < 0 && /'plugins\/einvoice_my\.mjs'/.test(sw), { installOnly: bi.installOnly });
   });
 
-  // ═══ S8 COST ═══
-  await guard('S8', 'cost', 'bytes per layer', async () => {
-    const L1 = fs.statSync(path.join(PLUG, FILE)).size, L2 = fs.existsSync(path.join(ERP, 'einvoice')) ? fs.readdirSync(path.join(ERP, 'einvoice')).length : 0;
+  // ═══ S8 COST + RULES AS DATA (E2 changed the claim: the bundle now carries the handler/process glue; what must hold is §2.3 "LHDN's rules are DATA, not code") ═══
+  await guard('S8', 'cost', 'bytes per layer; no LHDN number in code', async () => {
+    const L1 = fs.statSync(path.join(PLUG, FILE)).size, EI = path.join(ERP, 'einvoice'), files = fs.existsSync(EI) ? [].concat(fs.readdirSync(EI).filter((f) => /\.mjs$/.test(f)).map((f) => 'einvoice/' + f), fs.existsSync(path.join(EI, 'my')) ? fs.readdirSync(path.join(EI, 'my')).map((f) => 'einvoice/my/' + f) : []) : [];
     say('§EINV-COST layer=L1 files=1 bytes=' + L1);
-    say('§EINV-COST layer=L2..L5 files=' + L2 + (L2 ? '' : ' ABSENT (not built yet; nothing to judge)'));
-    check('S8', 'L1', 'L1 is one file, under 16 KB (a shell, not the product)', L1 > 0 && L1 < 16384, L1);
+    files.forEach((f) => say('§EINV-COST layer=' + (/\/my\//.test(f) ? 'L3' : 'L2') + ' file=' + f + ' bytes=' + fs.statSync(path.join(ERP, f)).size));
+    const code = [path.join(PLUG, FILE)].concat(files.filter((f) => /\.mjs$/.test(f)).map((f) => path.join(ERP, f))), LIT = /EI00000000010|\b10000\b|\b3000000\b|\b5000000\b|2027-12-31/;
+    const hits = code.filter((f) => LIT.test(fs.readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, ''))).map((f) => path.basename(f));
+    check('S8', 'rules-data', 'no LHDN number (General Public TIN, RM limits, the relaxation date) in the code of ' + code.length + ' files: they live in einvoice/my/lhdn_rules.json', code.length >= 1 && !hits.length, hits);
   });
 
   ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9'].forEach(verdict);

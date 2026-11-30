@@ -89,6 +89,45 @@ const BUNDLE = 'org.kernel.einvoice-my', LEAF = 9547001, TAB = 9547001;
   verdict('L2', !!grid && disp.length > 5 && covered.length === disp.length, 'the generic grid shows the window: headers cover ' + covered.length + ' of ' + disp.length + ' grid AD_Field names (IsDisplayedGrid Y)', J({ missing: disp.filter((n) => covered.indexOf(n) < 0), head: grid && grid.head }));
   verdict('L2', !!grid && grid.tabs.length === 2 && /e-Invoice/.test(grid.tabs[0]) && /Sources/.test(grid.tabs[1]), 'the tab strip offers ' + J(grid && grid.tabs) + ' (the window\'s 2 tabs, in order)', J(grid));
 
+  // L4 (E2, EINVOICE_MY §9): a FRESH page of the same profile restores the bundle asleep (STARTING); ONE sales invoice completed through the page's own save path (__crud.modelRun, table c_invoice) must
+  //   wake the bundle BEFORE the save runs (crud_overlay _needThen), file the sale in that same save, and the e-Invoice window must then show the row. HQ is put in Malaysia first (the books' own saves).
+  const pg2 = await ctx.newPage(), logs2 = [], errs2 = []; pg2.on('console', (m) => logs2.push(m.text())); pg2.on('pageerror', (e) => errs2.push(e.message));
+  await pg2.goto(base + '/erp/idempiere.html?lang=en_US', { waitUntil: 'load' });
+  await pg2.waitForFunction(() => !!window.__idmpDb && document.querySelector('#idmp-login-clients') && document.querySelector('#idmp-login-clients').children.length > 0, null, { timeout: 120000 }); await sleep(2500);
+  const st2 = () => pg2.evaluate((id) => { const r = window.PluginEngine && window.PluginEngine._reg(); const b = r && r.list().filter((x) => x.id === id)[0]; return b ? b.state : null; }, BUNDLE);
+  const s4a = await st2();
+  await pg2.click("#idmp-login-clients .idmp-login-user:has(.nm:text-is('GardenWorld'))"); await pg2.waitForSelector('#idmp-login-users .idmp-login-user', { timeout: 15000 });
+  await pg2.click("#idmp-login-users .idmp-login-user:has(.nm:text-is('GardenAdmin'))"); await pg2.waitForSelector('#idmp-login-step2:visible'); await pg2.selectOption('#idmp-login-role', '102');
+  await pg2.evaluate(() => { const o = document.getElementById('idmp-login-org'); if (o) { o.value = '11'; o.dispatchEvent(new Event('change')); } }); await pg2.click('#idmp-login-ok');
+  await pg2.waitForFunction(() => document.querySelector('#idmp-tree') && document.querySelector('#idmp-tree').children.length > 0, null, { timeout: 60000 }); await sleep(1500);
+  // writes through the page's own save path (withModelTrx + applyOpGroup = what a window's Save commits; witness_xml_drop.js setOurs), the Complete through the window's own doc-action entry (__crud.process)
+  const save = (body) => pg2.evaluate((b) => new Promise((res) => { const C = window.__crud, ML = window.ModelLayer, box = { ops: null, err: null, out: null }; const fn = new Function('trx', 'ML', b);
+    try { C.withModelTrx((query, env) => { const trx = new ML.Trx(query, env); box.out = fn(trx, ML); box.ops = trx.groupOps(); }); } catch (x) { box.err = String(x && x.message || x); }
+    if (!box.ops) { res({ ok: false, err: box.err }); return; } C.applyOpGroup(box.ops, (cr) => res({ ok: !!(cr && cr.committed), err: box.err, out: box.out })); }), body);
+  const tipQ = (sql) => pg2.evaluate((s) => window.__crud.withTipQuery((qq) => qq(s, [])), sql);
+  const setupR = await save("ML.po(trx, 'c_location', 114).set('c_country_id', 238).saveEx(); ML.newRecord(trx, 'm_pricelist', { ad_org_id: 0, name: 'Sales MYR', c_currency_id: 301, issopricelist: 'Y', isdefault: 'N', priceprecision: 2, istaxincluded: 'N', enforcepricelimit: 'N' }).saveEx(); return 1;");
+  const s4b = await st2();
+  const draftR = await save(`const H = trx.q('SELECT * FROM c_invoice WHERE c_invoice_id=109')[0], L = trx.q('SELECT * FROM c_invoiceline WHERE c_invoice_id=109')[0], PL = trx.q("SELECT m_pricelist_id FROM m_pricelist WHERE name='Sales MYR'")[0];
+    const f = {}; Object.keys(H).forEach((c) => { if (!/^(c_invoice_id|c_invoice_uu|documentno|docstatus|docaction|processed|posted|processing|ispaid|totallines|grandtotal|created|updated|c_order_id|ref_invoice_id|reversal_id|isapproved)$/.test(c) && H[c] != null) f[c] = H[c]; });
+    Object.assign(f, { ad_org_id: 11, c_bpartner_id: 117, c_bpartner_location_id: trx.q('SELECT c_bpartner_location_id AS l FROM c_bpartner_location WHERE c_bpartner_id=117 ORDER BY 1')[0].l, m_pricelist_id: PL.m_pricelist_id, c_currency_id: 301, dateinvoiced: '2026-11-05 00:00:00', dateacct: '2026-11-05 00:00:00', docstatus: 'DR', docaction: 'CO', description: 'W-EINV-SHELL-LIVE L4' });
+    const inv = ML.newRecord(trx, 'c_invoice', f).saveEx(), lf = {}; Object.keys(L).forEach((c) => { if (!/^(c_invoiceline_id|c_invoiceline_uu|c_invoice_id|linenetamt|linetotalamt|taxamt|created|updated|c_orderline_id|m_inoutline_id|processed)$/.test(c) && L[c] != null) lf[c] = L[c]; });
+    Object.assign(lf, { ad_org_id: 11, c_invoice_id: inv.id(), qtyentered: 1, qtyinvoiced: 1, priceentered: 42, priceactual: 42, pricelist: 42, c_tax_id: 104 }); ML.newRecord(trx, 'c_invoiceline', lf).saveEx(); return 1;`);
+  await sleep(1500); const dr = (await tipQ("SELECT c_invoice_id AS id, documentno AS no, docstatus AS st FROM c_invoice WHERE description='W-EINV-SHELL-LIVE L4'"))[0] || {}, n4 = logs2.length;
+  await pg2.evaluate((id) => window.__crud.process('c_invoice', id, 'CO', { from: 'DR', to: 'CO', outcome: 'success' }), dr.id);
+  for (let t = 0; t < 60 && !logs2.slice(n4).some((l) => /§EINV-FILE|§MODEL-DOCACTION table=c_invoice/.test(l)); t++) await sleep(500);
+  const done = (await tipQ("SELECT docstatus AS st FROM c_invoice WHERE description='W-EINV-SHELL-LIVE L4'"))[0] || {}, saleR = { ok: done.st === 'CO', draft: draftR.ok, id: dr.id, no: dr.no, st: done.st };
+  await sleep(2500); const s4c = await st2(), L4 = logs2.slice(n4), iReady = L4.findIndex((l) => /^§EINV-E2 ready/.test(l)), iFile = L4.findIndex((l) => /^§EINV-FILE invoice=\S+ kind=consolidated/.test(l));
+  console.log('§EINVL-L4 states=' + J([s4a, s4b, s4c]) + ' setup=' + J(setupR) + ' sale=' + J(saleR) + ' ready@' + iReady + ' file@' + iFile + ' ' + J(L4.filter((l) => /§EINV/.test(l)).slice(0, 4)));
+  verdict('L4', s4a === 'STARTING' && s4b === 'STARTING' && setupR.ok, 'a fresh page restores the plugin asleep (STARTING), still asleep after a save that touches no invoice', J({ s4a, s4b, setupR }));
+  verdict('L4', saleR.ok && s4c === 'ACTIVE' && iReady >= 0 && iFile > iReady, 'the window\'s own Complete (__crud.process) completed the sale; the plugin, asleep after the setup save, was woken by the invoice activity and READY before it filed (§EINV-E2 ready before §EINV-FILE, consolidated: no buyer tax number)', J({ saleR, s4c, iReady, iFile }));
+  await pg2.evaluate((a) => { const lf = document.querySelector('#idmp-tree .idmp-row.leaf[data-menu-id="' + a + '"]'); let n = lf && lf.parentElement; while (n && n.id !== 'idmp-tree') { if (n.classList && n.classList.contains('idmp-node')) n.classList.add('open'); n = n.parentElement; } if (lf) lf.click(); }, LEAF);
+  await pg2.waitForSelector('#idmp-toolbar [data-tb="new"]', { timeout: 30000 }).catch(() => {}); await sleep(2500);
+  const rows4 = await pg2.evaluate(() => { const t = Array.prototype.filter.call(document.querySelectorAll('#idmp-content table'), (x) => /e-Invoice No/.test(x.innerText))[0]; if (!t) return null; let tr = Array.prototype.map.call(t.querySelectorAll('tbody tr'), (r) => r.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean); return tr; });
+  if (rows4 && !rows4.some((r) => /CONS-/.test(r))) { await pg2.click('#idmp-toolbar [data-tb="toggle"]').catch(() => {}); await sleep(1200); }
+  const rows4b = await pg2.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#idmp-content tr, #idmp-inline-mount input[data-col]'), (r) => (r.innerText || r.value || '').replace(/\s+/g, ' ').trim()).filter((x) => /CONS-2026-11-11/.test(x)));
+  console.log('§EINVL-L4-WINDOW grid=' + J(rows4) + ' found=' + J(rows4b.slice(0, 2)));
+  verdict('L4', rows4b.length > 0, 'the e-Invoice (Malaysia) window shows the month\'s consolidated e-invoice CONS-2026-11-11', J({ rows4, rows4b }));
+  verdict('L4', errs2.length === 0, '0 page errors on the fresh page', J(errs2.slice(0, 5)));
   // L3
   verdict('L3', errs.length === 0, '0 page errors', J(errs.slice(0, 5)));
 

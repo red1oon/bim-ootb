@@ -343,6 +343,9 @@ const PRECACHE_ASSETS = [
   'plugins/ninja_migrate_process.mjs', // its hot chunk: org.idempiere.ninja.process.MigrateExcelData
   'plugins/bim_document.mjs',        // the BIM Document core plugin (ERP_IDEMPIERE_UX_PARITY §BIMDOC, W-BIMDOC)
   'plugins/einvoice_my.mjs',
+  'einvoice/einv_month.mjs',
+  'einvoice/my/lhdn_file.mjs',
+  'einvoice/my/lhdn_rules.json',
   'plugins/odoo_migrate.mjs',       // "Migrate from Odoo" form bundle (bim-compiler MIGRATE_INSTALL_TENANT.md §B4-IMPL-SPEC, W-ODOO-FORM)
   'plugins/odoo_migrate_form.mjs',  // its hot chunk: the form descriptor on the generic form engine
   'plugins/bc_migrate.mjs',         // "Migrate from Business Central (alpha)" bundle (bim-compiler MIGRATE_INSTALL_TENANT.md §BC-SPEC, W-BC-MIGRATE)
