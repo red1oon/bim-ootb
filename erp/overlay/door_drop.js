@@ -21,6 +21,9 @@
 // A DROPPED PDF THAT CARRIES ITS OWN INVOICE (SHEET_FRONT_DOOR.md §40): a Factur-X / ZUGFeRD (CII) or UBL invoice embedded in the PDF is found by pdf/invoice_xml.js (the ONE reader, also W-HAND-MARKS's oracle) and the draft is made from THAT DATA, no marks needed: its own arithmetic is
 //   judged first (EN 16931 business rules, pdf/door_xml.js judge), the side is decided from the buyer / seller against our client / organisation (AD_Client.Name, AD_Org.Name, AD_OrgInfo.TaxID; neither -> refused), and the data becomes the same template + cells a marked page becomes, so the SAME runner,
 //   dialog, checks and draft follow. A file with marks AND data: the data wins, a disagreeing mark is refused by name. The books' own tax decides the total (legacy computes tax; the draft keeps it): a different total than the data's is said in words, never hidden.
+// A CODE ON THE PAGE IS DATA (SHEET_FRONT_DOOR.md §43): the QR codes of a dropped PDF are read on this device (pdf/code_scan.js; the browser's reader or the vendored jsQR, lazily) and decoded by the ONE table of formats (pdf/code_formats.js).
+//   Their facts CHECK the draft before anything is written: the total (and currency, seller tax number) against the invoice data, or against the marked total - a contradiction is refused in words; a seller tax number the books hold on exactly one
+//   partner picks that partner (supplier invoices); a MyInvois UUID and its verify link go into the drop's own words and the attachment's text note (AD_Attachment.TextMsg) - NO new column. A QR has no line items: it never drafts by itself.
 // "USE <NAME>" (§33 change 4): when the printed partner is not found by search key and its printed name equals (trimmed, case-insensitive) the Name of EXACTLY ONE active partner of the client, the dialog offers Use <Name> / Create new / Cancel.
 //   Use changes only the STAGED row's partner key (what a user does in legacy's Import Invoice window before pressing the process); no document or master row is touched, nothing is created.
 // NO per-window / per-table code: the table comes from the engine's answer (res.record.table), its window from ad_table.AD_Window_ID / PO_Window_ID, the key from the committed group.
@@ -35,8 +38,9 @@
     ['SheetAddinXlsx', '../sheet_addin/xlsx_host.js?v=1b26dcdd'], ['SheetAddin', '../sheet_addin/host_shim.js?v=ed437ff0']];
   // a PDF drop loads these instead of the workbook readers (the engine, SheetDoor = LOAD[1], is the one file both share: one literal, so the manifest lists it once): the PDF page's own files, never a second copy
   var PDF_LOAD = [['pdfjsLib', '../../modeller/lib/pdfjs/pdf.min.js'], ['SheetHistory', '../sheet_history.js'], LOAD[1], ['ReportReader', '../../pdf/report_reader.js'],
-    ['PdfOpen', '../../pdf/pdf_open.js'], ['PdfHistory', '../../pdf/pdf_history.js'], ['DoorRoles', '../../pdf/door_roles.js'], ['DoorMarks', '../../pdf/door_marks.js'], ['InvoiceXml', '../../pdf/invoice_xml.js'], ['DoorXml', '../../pdf/door_xml.js']], WORKER = '../../modeller/lib/pdfjs/pdf.worker.min.js';
-  var TAGS = '_door_tags', chain = Promise.resolve(), first = true, firstPdf = true, last = null;
+    ['PdfOpen', '../../pdf/pdf_open.js'], ['PdfHistory', '../../pdf/pdf_history.js'], ['DoorRoles', '../../pdf/door_roles.js'], ['DoorMarks', '../../pdf/door_marks.js'], ['InvoiceXml', '../../pdf/invoice_xml.js'], ['DoorXml', '../../pdf/door_xml.js'],
+    ['CodeFormats', '../../pdf/code_formats.js'], ['PdfCodes', '../../pdf/code_scan.js']], WORKER = '../../modeller/lib/pdfjs/pdf.worker.min.js';
+  var TAGS = '_door_tags', chain = Promise.resolve(), first = true, firstPdf = true, last = null, CUR = { codes: [] };   // CUR: the QR codes of the PDF being read now (§43; drops are taken one at a time, `chain`)
 
   function log(s) { try { console.log(s); } catch (e) { /* no console */ } }
   function el(tag, attrs, text) { var e = document.createElement(tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; return e; }
@@ -110,6 +114,11 @@
     if (!p) return { printed: p, rows: [] };
     return { printed: p, rows: tip("SELECT c_bpartner_id AS id, value, name FROM c_bpartner WHERE ad_client_id=? AND isactive='Y' AND lower(trim(name))=lower(?) ORDER BY c_bpartner_id", [C, p.toLowerCase()]) };
   }
+  // §43: the active partners of this client that hold this tax number (C_BPartner.TaxID), compared as letters and digits only, case ignored
+  function byTaxId(taxId) {
+    var C = window.APP && window.APP.clientId, n = window.CodeFormats.norm(taxId); if (!n) return [];
+    return tip("SELECT c_bpartner_id AS id, value, name, taxid FROM c_bpartner WHERE ad_client_id=? AND isactive='Y' AND taxid IS NOT NULL AND trim(taxid) <> '' ORDER BY c_bpartner_id", [C]).filter(function (x) { return window.CodeFormats.norm(x.taxid) === n; });
+  }
   function askUse(name, printed, hit, needs) {
     var more = needs.products.length ? ' (The ' + plural(needs.products.length, 'new Product', 'new Products') + ' it also needs will be asked about next.)' : '';
     return choose(name, 'The partner "' + printed + '" is not in the books under that key, but a Business Partner named "' + hit.name + '" is (key ' + hit.value + '). Use ' + hit.name + ', or create a new partner?' + more,
@@ -142,6 +151,16 @@
       // §34.3 "Use <Name>": the partner is not found by search key - legacy's Import Invoice either would make it (NEEDS-MASTER) or cannot ("No BPartner", e.g. no country printed) - and the printed name is the Name of EXACTLY ONE active
       //   partner: the user may use that one. Only the STAGED row's partner key changes (the engine is run again on it); nothing is created. Two or more equal names: no offer, said in words (the dialog below, or the refusal).
       var unresolved = (r.verdict === 'NEEDS-MASTER' && r.needs && r.needs.partners.length === 1) || (!r.ok && !out.cancelled && /No BPartner/.test(String(r.reason || '')));
+      var hint = codeHint(CUR.codes);   // §43
+      if (unresolved && hint && hint.taxId && tpl.header && tpl.header.partner && tpl.fixed && tpl.fixed.issotrx === 'N') {   // §43: the supplier by the TAX NUMBER its code gives: exactly one active partner of the client holds it
+        var tx = byTaxId(hint.taxId);
+        log('§DOOR-DROP-TAXMATCH file="' + fileName + '" taxId=' + hint.taxId + ' matches=' + tx.length);
+        if (tx.length === 1) {
+          cells = Object.assign({}, cells0); cells[tpl.header.partner] = tx[0].value; out.used = { name: tx[0].name, value: tx[0].value, byTaxId: hint.taxId };
+          box = run(undefined); if (!box) return fail({ writes: [], checks: [] }, 'the books are not ready'); r = box.r; out.r = r; unresolved = false;
+          log('§DOOR-DROP-USED file="' + fileName + '" key=' + out.used.value + ' by=taxid verdict=' + r.verdict);
+        }
+      }
       if (unresolved && tpl.header && tpl.header.partner) {
         var printed = String((tpl.header.partnername && cells[tpl.header.partnername]) || cells[tpl.header.partner] || '').trim(), same = sameName(printed);
         log('§DOOR-DROP-SAMENAME file="' + fileName + '" printed="' + printed + '" matches=' + same.rows.length);
@@ -192,7 +211,7 @@
   async function attach(rec, at, file, bytes) {
     var A = window.__idmpAttach; if (!A) throw new Error('the attachment module is not available');
     var AT = await A.load(); if (!AT) throw new Error('the attachment module did not load');
-    var r = await AT.save(A.host(), { tableId: at.tableId, tableName: rec.table, recordId: at.id, recordUU: at.uu }, null, AT.addEntry([], file.name, bytes), '');
+    var r = await AT.save(A.host(), { tableId: at.tableId, tableName: rec.table, recordId: at.id, recordUU: at.uu }, null, AT.addEntry([], file.name, bytes), at.note || '');   // at.note: the codes' words (§43), the attachment's text note
     log('§DOOR-DROP-ATTACH file="' + file.name + '" record=' + at.id + ' ok=' + r.ok + ' op=' + r.op + ' bytes=' + r.bytes + ' store=' + (r.store ? 1 : 0));
     return r;
   }
@@ -202,14 +221,17 @@
   var STATUS = 'Z0';   // the engine writes its plain words of a refusal to the template's status cell; a PDF has no cell to hold it, so the overlay names one it never reads back
   // -> { words } (a refusal, in plain words) | { tpl, cells } (what runner.file takes: exactly what a workbook drop hands it)
   async function readPdf(name, bytes, A) {
+    CUR.codes = [];
     var refuse = function (words, why) { log('§DOOR-DROP-PDF file="' + name + '" refused=' + why); return { words: words }; };
     try { await loadList(PDF_LOAD); window.pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(BASE + WORKER, location.href).href; } catch (e) { log('§DOOR-DROP-ERROR load ' + (e && e.message)); return { words: 'The ERP could not load what it needs to read this PDF (' + (e && e.message) + ').' }; }
     var r = await window.PdfOpen.open(window.pdfjsLib, bytes);
     if (!r.ok) return refuse(r.named === 'needs-password' || r.named === 'wrong-password' ? 'This PDF is locked with a password, so the ERP cannot read it.' : 'This PDF is damaged and could not be opened (' + r.message + ').', r.named);
+    CUR.codes = await codesOf(name, bytes);   // §43: what the QR codes on the pages say (none: [])
     var data = window.InvoiceXml.find(r.attachments || {});   // §40 rule (1): the invoice rides inside the PDF as data - then THE DATA is the invoice, not marks
     (data.ignored || []).forEach(function (x) { log('§DOOR-DROP-XML file="' + name + '" ignored=' + x.name + ' why="' + x.why + '"'); });
     if (data.found) return readData(name, r, data, A, refuse);
     var raw = r.attachments && r.attachments[window.PdfOpen.MARKS];
+    if (!raw && CUR.codes.length) return refuse('This file is not marked for the ERP yet, and it carries no invoice data. ' + codeSays(CUR.codes) + ' A QR code has no line items, so it cannot make a draft by itself: mark the file on the PDF page, or use a file that carries its invoice data.', 'no-codes-only');
     if (!raw) return refuse('This file is not marked for the ERP yet.', 'no-marks');
     var tpl = window.DoorMarks.parse(raw);
     if (!tpl) return refuse('This PDF carries marks for the ERP that could not be read. Open it on the PDF page and mark it again.', 'marks-unreadable');
@@ -225,8 +247,53 @@
     log('§DOOR-DROP-PDF file="' + name + '" page=' + page + ' ready=' + J.ready + ' verdict=' + J.verdict);
     if (!J.ready) return refuse('Not filed: ' + J.words, 'not-ready');
     var tpl2 = Object.assign({}, tpl, { header: Object.assign({}, tpl.header, { status: STATUS }) });
+    var cm = codeCheckMarks(name, CUR.codes, tpl, window.DoorMarks.cells(tpl, R)); if (cm.words) return refuse(cm.words, 'code-' + cm.fact);   // §43: a code's total against the marked total
     return { tpl: tpl2, cells: window.DoorMarks.cells(tpl, R) };
   }
+
+  // ── §43 a code on the page is data ──
+  // the QR codes of the dropped PDF, read on this device and decoded by the table -> [{ page, via, dec }]. Never throws: a file whose pages cannot be searched is dropped as it was before (the reason is logged).
+  async function codesOf(name, bytes) {
+    try {
+      var doc = await window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false, useSystemFonts: false, verbosity: 0 }).promise, res;
+      try { res = await window.PdfCodes.scan(window.pdfjsLib, doc, {}); } finally { try { await doc.destroy(); } catch (e) { /* gone */ } }
+      var list = res.codes.map(function (c) { return { page: c.page, via: c.via, dec: window.CodeFormats.decode(c.bytes) }; });
+      log('§DOOR-DROP-CODES file="' + name + '" pages=' + res.pages + ' mightCarry=' + res.might + ' found=' + list.length + ' decoder=' + res.decoder + (list.length ? ' formats=' + list.map(function (c) { return 'p' + c.page + ':' + c.dec.id + (c.dec.ok ? '' : '(unreadable)'); }).join(',') : ''));
+      return list;
+    } catch (e) { log('§DOOR-DROP-CODES file="' + name + '" error="' + (e && e.message || e) + '"'); return []; }
+  }
+  function codeSays(codes) { return codes.map(function (c) { return 'The QR code on page ' + c.page + ' is ' + c.dec.words + '.'; }).join(' '); }   // what the codes say, no check made
+  // a code's facts against the invoice DATA (CodeFormats.erpCheck): -> { words, fact } for the first contradiction, else {}
+  function codeCheckData(name, codes, inv) {
+    for (var i = 0; i < codes.length; i++) {
+      var c = codes[i]; if (!c.dec.ok) continue; var e = window.CodeFormats.erpCheck(c.dec, inv);
+      log('§DOOR-DROP-CODE file="' + name + '" page=' + c.page + ' format=' + c.dec.id + ' checked=' + e.checked.join(',') + ' contradicts=' + e.contradicts.length + (e.notes.length ? ' notes="' + e.notes.join(' ') + '"' : ''));
+      c.checked = e.checked; if (e.contradicts.length) return { words: 'Not filed: ' + e.contradicts[0].words + ' (the QR code on page ' + c.page + ' is ' + c.dec.name + ').', fact: e.contradicts[0].fact };
+    }
+    return {};
+  }
+  // a code's total against the figure marked as the page's Total (the marks path): none marked = nothing to compare it with, said in the log
+  function codeCheckMarks(name, codes, tpl, cells) {
+    var addr = tpl.header && tpl.header.grandtotal, printed = addr ? window.CodeFormats.figure(cells[addr]) : null;
+    for (var i = 0; i < codes.length; i++) {
+      var c = codes[i]; if (!c.dec.ok || c.dec.facts.total == null) continue;
+      var same = printed != null && window.CodeFormats.decEq(printed, c.dec.facts.total);
+      log('§DOOR-DROP-CODE file="' + name + '" page=' + c.page + ' format=' + c.dec.id + ' marksTotal=' + (printed == null ? 'none' : printed) + ' codeTotal=' + c.dec.facts.total + ' same=' + (printed == null ? 'n/a' : same));
+      if (printed != null && !same) return { words: 'Not filed: The QR code says the total is ' + c.dec.facts.total + '; the total marked on the page prints ' + printed + ' (the QR code on page ' + c.page + ' is ' + c.dec.name + ').', fact: 'total' };
+      c.checked = printed != null ? ['total'] : [];
+    }
+    return {};
+  }
+  function codeHint(codes) { var h = (codes || []).filter(function (c) { return c.dec.ok && c.dec.facts.sellerTaxId; })[0]; return h ? { taxId: h.dec.facts.sellerTaxId } : null; }
+  // what the draft says about the codes (the drop's own words) and what the attachment keeps (its text note): the MyInvois UUID and verify link; what was checked; what a code cannot say
+  function codeSaid(codes) {
+    return codes.map(function (c) {
+      var d = c.dec, link = d.links[0];
+      if (!d.ok) return 'The QR code on page ' + c.page + ': ' + d.words;
+      return 'The QR code on page ' + c.page + ' is ' + d.words.replace(/ \u00b7 Verify on the MyInvois portal$/, '') + (link ? '; verify it on the portal: ' + link.href : '') + '. ' + (c.checked && c.checked.length ? 'It agrees with the invoice on: ' + c.checked.join(', ') + '. ' : 'It was read; nothing in it could be checked against this invoice. ') + d.limits;
+    }).join(' ');
+  }
+  function codeNote(codes) { return codes.length ? 'QR codes read on this device when this file was dropped (SHEET_FRONT_DOOR 43): ' + codeSaid(codes) : ''; }
 
   // our side of the books, as the side rule reads it (§40 rule 4): the client's name, the organisation's name and the organisation's tax id (legacy AD_OrgInfo.TaxID, X_AD_OrgInfo.COLUMNNAME_TaxID). The demo books' "?" is no tax id (door_xml.js normTax drops it).
   function oursOf(A) {
@@ -255,6 +322,7 @@
         if (!ag.ok) return refuse(ag.words, 'xml-mark-' + ag.role);
       }
     }
+    var cd = codeCheckData(name, CUR.codes, inv); if (cd.words) return refuse(cd.words, 'code-' + cd.fact);   // §43: a code that contradicts the data is refused, in words, before anything is made
     var tax = null;   // §42: a SUPPLIER invoice keeps the tax printed on it, through legacy's own import columns C_Tax_ID / TaxAmt; a customer invoice is made by our own tax rules and is not changed
     if (sd.side === 'supplier') {
       var books = { taxes: tip('SELECT c_tax_id AS id, name, rate, istaxexempt AS exempt, issummary AS summary, isactive AS active FROM c_tax WHERE ad_client_id=?', [A.clientId]), precision: (tip('SELECT stdprecision AS p FROM c_currency WHERE iso_code=?', [inv.currency])[0] || {}).p };
@@ -294,6 +362,7 @@
     if (!r.ok) { var why = plain(res.text || r.reason || res.verdict); return done('refused', (/^Not filed/i.test(why) ? why : 'Not filed: ' + why) + (/[.!]$/.test(why) ? '' : '.') + (out.sameName ? ' ' + out.sameName.count + ' Business Partners are already named "' + out.sameName.name + '", so none can be picked for you.' : '') + (madeWords() ? ' Created before this stopped: ' + madeWords() + '.' : ''), { verdict: r.verdict, committed: !!(out.groups && out.groups.length) }); }
     var rec = r.record, at = whereIs(rec, out.ops, out.cr), att = null, attErr = null;
     if (at.id == null) log('§DOOR-DROP-ERROR the committed record could not be found again (' + rec.table + ' ' + rec.documentno + ')');
+    if (pdf && CUR.codes.length) at.note = codeNote(CUR.codes);   // §43: what the QR codes said goes in the attachment's text note
     try { if (at.id == null) throw new Error('the new record could not be found'); att = await attach(rec, at, file, bytes); if (!att.ok) attErr = 'not saved'; } catch (e) { attErr = e && e.message || String(e); }
     var shown = false; try { shown = !!(window.IdmpHost && at.windowId != null && at.id != null && window.IdmpHost.zoom(at.windowId, null, at.id)); } catch (e) { shown = false; }
     var taxNote = '';   // a CUSTOMER invoice keeps the BOOKS' tax (our own tax rules made it; §40, §42 rule 3); when that makes another total than the data's, say so. A supplier invoice keeps the data's tax (§42): the engine refuses a draft whose total is not BT-112
@@ -302,6 +371,7 @@
       log('§DOOR-DROP-XML-TOTAL file="' + name + '" books=' + (fg && window.SheetDoor.decStr(fg)) + ' data=' + (dg && window.SheetDoor.decStr(dg)) + ' same=' + same);
       if (!same) taxNote = ' The ERP\'s own tax makes the total ' + (fg && window.SheetDoor.decStr(fg)) + '; the invoice data says ' + window.SheetDoor.decStr(dg) + '.';
     }
+    if (pdf && CUR.codes.length) taxNote += ' ' + codeSaid(CUR.codes) + (out.used && out.used.byTaxId ? ' The partner was found by the tax number ' + out.used.byTaxId + ' that code gives.' : '');   // §43: the codes, in the drop's own words
     var words = 'Drafted: ' + (rec.doctype || 'document') + ' ' + rec.documentno + ', ' + (r.invoice && r.invoice.docstatusname || 'In Progress') + '.' + taxNote + (out.used ? ' Used the existing Business Partner ' + out.used.name + ' (key ' + out.used.value + ').' : '') + (madeWords() ? ' Created: ' + madeWords() + '.' : '') + ' Open it and press Complete.' + (attErr ? ' The file could not be attached (' + attErr + ').' : '');
     log('§DOOR-DROP-DRAFT file="' + name + '" table=' + rec.table + ' record=' + at.id + ' documentno=' + rec.documentno + ' window=' + at.windowId + ' shown=' + shown + ' attached=' + (!attErr) + ' ops=' + out.ops.length + ' gid=' + (out.cr && out.cr.gid) + ' groups=' + (out.groups ? out.groups.length + 1 : 1) + ' created=' + (madeWords() || '-') + ' kind=' + (pdf ? (pdf.data ? 'pdf-data' : 'pdf') : 'xlsx') + (out.used ? ' used=' + out.used.value : ''));
     return done('drafted', words, { record: at.id, table: rec.table, documentno: rec.documentno, windowId: at.windowId, attached: !attErr, shown: shown });
