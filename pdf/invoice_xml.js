@@ -10,7 +10,7 @@
 //       contact, phone, email (BT-41..43 / BT-56..58) },
 //     lineTotal (BT-106), allowanceTotal (BT-107), chargeTotal (BT-108), taxBasis (BT-109), tax (BT-110), grand (BT-112), prepaid (BT-113), rounding (BT-114), due (BT-115),
 //     skippedLines (CII EXTENDED GROUP / INFORMATION lines, not counted), docAllowanceCharges:[{ charge:bool, amount }] (BG-20 / BG-21), taxes:[{ category (BT-118), rate (BT-119), basis (BT-116), amount (BT-117) }] (BG-23),
-//     lines:[{ id (BT-126), name (BT-153), sellerCode (BT-155), buyerCode (BT-156), standardCode (BT-157), qty (BT-129), unit (BT-130), price (BT-146, NET), baseQty (BT-149), amount (BT-131), allowanceCharges:[{ charge, amount }] (BG-27 / BG-28) }] }
+//     lines:[{ id (BT-126), name (BT-153), sellerCode (BT-155), buyerCode (BT-156), standardCode (BT-157), qty (BT-129), unit (BT-130), price (BT-146, NET), baseQty (BT-149), amount (BT-131), allowanceCharges:[{ charge, amount }] (BG-27 / BG-28), vatCat (BT-151), vatRate (BT-152) }] }
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.InvoiceXml = factory(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
@@ -75,8 +75,10 @@
       var pr = net ? kids(net, 'ChargeAmount')[0] : (gross && !descs(gross, 'AppliedTradeAllowanceCharge').length ? kids(gross, 'ChargeAmount')[0] : null), bq = net ? kids(net, 'BasisQuantity')[0] : null;   // BT-146 is the NET price; a gross price that carries a price allowance is not it
       var st = kids(li, 'SpecifiedLineTradeSettlement')[0] || kids(li, 'SpecifiedSupplyChainTradeSettlement')[0] || null;
       var ld = kids(li, 'AssociatedDocumentLineDocument')[0];
+      var lt = kids(st, 'ApplicableTradeTax')[0] || null;   // BG-30 LINE VAT INFORMATION: BT-151 category, BT-152 rate (ZUGFeRD 1.0 calls the rate ApplicablePercent)
       return { id: tx(at(li, 'AssociatedDocumentLineDocument/LineID')), status: tx(kid(ld, 'LineStatusReasonCode')) || tx(kid(ld, 'LineStatusCode')), name: tx(kids(prod, 'Name')[0]), sellerCode: tx(kids(prod, 'SellerAssignedID')[0]), buyerCode: tx(kids(prod, 'BuyerAssignedID')[0]), standardCode: tx(kids(prod, 'GlobalID')[0]),
-        qty: tx(q), unit: q && q.a.unitCode || null, price: tx(pr), baseQty: tx(bq), amount: tx(descs(li, 'LineTotalAmount')[0]), allowanceCharges: ciiAC(kids(st, 'SpecifiedTradeAllowanceCharge')) };
+        qty: tx(q), unit: q && q.a.unitCode || null, price: tx(pr), baseQty: tx(bq), amount: tx(descs(li, 'LineTotalAmount')[0]), allowanceCharges: ciiAC(kids(st, 'SpecifiedTradeAllowanceCharge')),
+        vatCat: tx(kid(lt, 'CategoryCode')), vatRate: tx(kid(lt, 'RateApplicablePercent')) || tx(kid(lt, 'ApplicablePercent')) };
     });
     var counted = lines.filter(function (l) { return !/^(GROUP|INFORMATION)$/i.test(String(l.status || '')); });   // EXTENDED profile: a GROUP line is the sum of its DETAIL lines and an INFORMATION line is a note - neither is counted in BT-106 (measured: with them the lines add up to twice the data's own sum)
     return { syntax: 'CII', skippedLines: lines.length - counted.length, profile: tx(at(root, 'GuidelineSpecifiedDocumentContextParameter/ID')), typeCode: tx(kids(doc, 'TypeCode')[0]), number: tx(kids(doc, 'ID')[0]), date: xmlDate(tx(dt), dt && dt.a.format), currency: cur,
@@ -102,7 +104,8 @@
     var lines = kids(root, 'InvoiceLine').map(function (li) {
       var q = kids(li, 'InvoicedQuantity')[0], it = kids(li, 'Item')[0], pr = kids(li, 'Price')[0];
       return { id: tx(kids(li, 'ID')[0]), name: tx(kid(it, 'Name')), sellerCode: tx(kid(it, 'SellersItemIdentification/ID')), buyerCode: tx(kid(it, 'BuyersItemIdentification/ID')), standardCode: tx(kid(it, 'StandardItemIdentification/ID')),
-        qty: tx(q), unit: q && q.a.unitCode || null, price: tx(kid(pr, 'PriceAmount')), baseQty: tx(kid(pr, 'BaseQuantity')), amount: tx(kids(li, 'LineExtensionAmount')[0]), allowanceCharges: ublAC(kids(li, 'AllowanceCharge')) };
+        qty: tx(q), unit: q && q.a.unitCode || null, price: tx(kid(pr, 'PriceAmount')), baseQty: tx(kid(pr, 'BaseQuantity')), amount: tx(kids(li, 'LineExtensionAmount')[0]), allowanceCharges: ublAC(kids(li, 'AllowanceCharge')),
+        vatCat: tx(kid(it, 'ClassifiedTaxCategory/ID')), vatRate: tx(kid(it, 'ClassifiedTaxCategory/Percent')) };
     });
     return { syntax: 'UBL', profile: tx(kids(root, 'CustomizationID')[0]), typeCode: tx(kids(root, 'InvoiceTypeCode')[0]), number: tx(kids(root, 'ID')[0]), date: xmlDate(tx(kids(root, 'IssueDate')[0])), currency: cur,
       seller: ublParty('AccountingSupplierParty', root), buyer: ublParty('AccountingCustomerParty', root),
