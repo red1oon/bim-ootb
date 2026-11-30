@@ -1,0 +1,16 @@
+{
+  "_about": "LHDN's rules as DATA for the e-Invoice Malaysia plugin (bim-compiler prompts/EINVOICE_MY.md §2.3, §9.1). Every value is read from LHDN's own documents (§0 of that file); a new LHDN version = a new file + the witness re-run (W-EINV-MONTH M1), no code change.",
+  "sources": { "G": "IRBM e-Invoice Guideline Version 4.8 (30 August 2026)", "S": "IRBM e-Invoice Specific Guideline Version 4.7 (20 April 2026)", "SDK": "sdk.myinvois.hasil.gov.my", "FAQ": "MyInvois Portal FAQ (9 March 2026)" },
+  "exemptBelow": { "value": 3000000, "currency": "MYR", "src": "G §1.6.1(e), §1.6.10" },
+  "relaxationUpTo": { "value": 5000000, "currency": "MYR", "src": "S §16, Table 16.1" },
+  "relaxationUntil": { "value": "2027-12-31", "src": "S §16, Table 16.1, §16.2-16.3" },
+  "perTransactionLimit": { "value": 10000, "currency": "MYR", "from": "2026-01-01", "src": "S §3.7, Table 3.6" },
+  "consolidationDays": { "value": 7, "src": "S §3.6.1-3.6.2" },
+  "generalPublicTin": { "value": "EI00000000010", "src": "S Appendix 1" },
+  "consolidatedClassification": { "value": "004", "src": "SDK codes/classification-codes" },
+  "docKinds": { "value": { "01": "Invoice", "02": "Credit Note", "03": "Debit Note", "04": "Refund Note", "11": "Self-billed Invoice", "12": "Self-billed Credit Note", "13": "Self-billed Debit Note", "14": "Self-billed Refund Note" }, "src": "SDK codes/e-invoice-types" },
+  "maxDocsPerSubmission": { "value": 100, "src": "S §3.6.4" },
+  "maxSubmissionMB": { "value": 5, "src": "S §3.6.4" },
+  "maxEinvoiceKB": { "value": 300, "src": "S §3.6.4" },
+  "cancelHours": { "value": 72, "src": "G §2.3.6" }
+}
