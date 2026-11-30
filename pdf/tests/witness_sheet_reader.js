@@ -17,6 +17,10 @@
 //   R11 NUMBER STYLE PER DOCUMENT (SHEET_FRONT_DOOR §36 lever R-A2): a page printed 1.234,56 / 9,99 EUR is read as numbers (style decided from the page's OWN figures, once per read, in the §SHEET_READER line),
 //                 its totals ADD_UP, exact decimal strings, the invoice pre-fill is proved through it; a page with BOTH styles is refused by name (style=mixed-refused, nothing read); an ambiguous figure
 //                 (1,234 / 1.234) follows the decided style; nothing decided = today's dot reading -> a European invoice's columns read as text, nothing judged; or a guess that is wrong on half of them
+//   R12 QUANTITY x PRICE (SHEET_FRONT_DOOR §36.5 lever R-D): in the rows of a block whose total HELD, two columns whose product is the summed column on EVERY row where all three print (to the amount's decimals, half up),
+//   R13 TOTAL BELOW A SUBTOTAL (SHEET_FRONT_DOOR §45 R-C): below a proved SUM, a figure of the same column equal to it, or to it plus / minus the figures printed between (a tax line, two rates, a discount), is a formula of them, only as printed in exact decimals; zero figures add as +; two sign choices that both hold = nothing claimed; a relation that does not hold is no check at all -> the sample invoice's grand total never followed an edit
+//                 on >= 2 rows with an amount, neither factor 1 on every row, are quantity and price: a column of single digits (equal edges: never a number column) becomes numbers, the invoice pre-fill is proved through it;
+//                 one failing row, a column of 1s, one line, two pairs that both hold, or an unproved total prove NOTHING -> a quantity read as a code, so no real invoice's pre-fill could ever be proved
 // Oracle: pdf/corpus/trial_balance_th.cells.json = the sheet that printed the PDF (dumped from the engine that made it). Independent box reader: poppler.
 // Command: node pdf/tests/witness_sheet_reader.js     (SREAD_MUTANTS=1 adds the mutant sweep: each mutant must turn its named case FAIL; a crash is not a kill)
 'use strict';
@@ -250,6 +254,74 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
     check('R11', 'workbook-number', 'in the .xlsx the comma figure is a NUMBER cell (t=n, v=1000.25) with the mark kept in its format; the cell is not the text "1.000,25 EUR"', ws.C4 && ws.C4.t === 'n' && ws.C4.v === 1000.25 && /EUR/.test(ws.C4.z), ws.C4);
   });
 
+  await guard('R12', async function () {
+    // R12 names the issue: a column of single-digit quantities is read as CODES (equal left and right edges), so no quantity x price was ever proved on a real invoice. The proof is arithmetic, not alignment.
+    var G = function (Rd, a) { return Rd.sheet[a] || {}; };
+    var logged = []; var l0 = console.log; console.log = function (x) { logged.push(String(x)); };
+    var pr = async function (o) { var d = await PO.open(pdfjs, TF.ledger(Object.assign({ exact: true }, o))); return RR.read(d.items); }, prods = function (Rd) { return Rd.checks.filter(function (c) { return c.kind === 'PROD'; }); };
+    var HDR = ['Qty', 'Price', 'Amount'];
+    var M = await pr({ rows: [['Bolt', '2', '12.50', '25.00'], ['Nut', '3', '1.25', '3.75'], ['Washer', '5', '0.10', '0.50']], totals: ['', '', '29.25'], header: HDR });
+    console.log = l0;
+    var line = logged.filter(function (x) { return x.indexOf('§SHEET_READER') === 0; });
+    check('R12', 'single-digit-quantity-proved', 'a column of single digits (2 3 5: equal edges, never a number column) next to prices and amounts is proved by the product: B3:B5 are NUMBER cells (2, 3, 5), one PROD check "D = B x C" over rows 3,4,5; the total still ADDS_UP (SUM D3:D5 = D7 = 29.25)', M.verdict === 'ADDS_UP' && ['B3', 'B4', 'B5'].every(function (a, i) { return G(M, a).t === 'n' && G(M, a).v === [2, 3, 5][i]; }) && prods(M).length === 1 && prods(M)[0].formula === 'D = B x C' && J(prods(M)[0].body) === '[3,4,5]' && M.checks.some(function (c) { return c.kind === 'SUM' && c.ok && c.cell === 'D7' && c.range === 'D3:D5'; }), { verdict: M.verdict, b: [G(M, 'B3'), G(M, 'B4')], prods: prods(M) });
+    check('R12', 'nothing-else-changes', 'only the proved column\'s codes became numbers: the labels stay text, the header "Qty" stays text, price and amount cells are the numbers they were (3 retyped cells, nothing else)', ['A1', 'A2', 'B2', 'C2', 'D2', 'A3', 'A4', 'A5', 'A7'].every(function (a) { return G(M, a).t === 's'; }) && ['C3', 'C4', 'C5', 'D3', 'D4', 'D5', 'D7'].every(function (a) { return G(M, a).t === 'n'; }) && M.stats.prodCells === 3 && M.stats.prodTables === 1, { stats: M.stats });
+    check('R12', 'prefill-proved', 'DoorMarks.suggest proves the line table through it (the HEADLINE of R-D): amount D, pair [B, C], subtotal D7, rows 3-5 - a quantity read as a code could never be proved', (function () { var sg = DM.suggest(SDR, M); return !!sg && sg.amount === 'D' && J(sg.pair) === '["B","C"]' && sg.subtotal === 'D7' && sg.from === 3 && sg.to === 5; })(), DM.suggest(SDR, M));
+    check('R12', 'engine-gets-decimal-strings', 'the engine receives the proved quantities as exact decimal strings ("2","3","5") next to the prices "12.50" - not codes with a different type', (function () { var v = DM.cells({ kind: 'invoice', lines: { from: 3, to: 5, cols: { product: 'A', qty: 'B', price: 'C', amount: 'D' } } }, M); return J(v).indexOf('"B3":"2"') >= 0 && J(v).indexOf('"C3":"12.50"') >= 0 && J(v).indexOf('"B5":"5"') >= 0; })(), DM.cells({ kind: 'invoice', lines: { from: 3, to: 5, cols: { product: 'A', qty: 'B', price: 'C', amount: 'D' } } }, M));
+    check('R12', 'proof-in-the-log', 'the shipped §SHEET_READER line says it: prodTables=1 prodCells=3 prodAmbiguous=0 (the evidence a later session reads instead of re-measuring)', line.length === 1 && / prodTables=1 prodCells=3 prodAmbiguous=0 /.test(line[0]), line);
+    var F = await pr({ rows: [['Bolt', '2', '12.50', '25.00'], ['Nut', '3', '1.25', '3.80'], ['Washer', '5', '0.10', '0.50']], totals: ['', '', '29.30'], header: HDR });
+    check('R12', 'one-failing-row-proves-nothing', 'one row off (Nut 3 x 1.25 prints 3.80, the total follows the print: 29.30 ADDS_UP): NO product is proved, B3:B5 stay codes, no PROD check - a relation that fails on a row is not repaired and not half-believed', F.verdict === 'ADDS_UP' && prods(F).length === 0 && ['B3', 'B4', 'B5'].every(function (a) { return G(F, a).t === 's'; }) && !DM.suggest(SDR, F), { verdict: F.verdict, prods: prods(F).length, b3: G(F, 'B3') });
+    var O = await pr({ rows: [['Bolt', '1', '12.50', '12.50'], ['Nut', '1', '1.25', '1.25'], ['Washer', '1', '0.10', '0.10']], totals: ['', '', '13.85'], header: HDR });
+    check('R12', 'a-column-of-ones-proves-nothing', 'a column of 1s (1 x price = amount on every row holds for ANY price) proves nothing: no PROD, the 1s stay codes', O.verdict === 'ADDS_UP' && prods(O).length === 0 && ['B3', 'B4', 'B5'].every(function (a) { return G(O, a).t === 's'; }), { prods: prods(O).length, b3: G(O, 'B3') });
+    var L = await pr({ rows: [['Bolt', '2', '12.50', '25.00']], totals: ['', '', '25.00'], header: HDR });
+    check('R12', 'one-line-proves-nothing', 'one line (2 x 12.50 = 25.00, total 25.00) is one row of evidence, not two: no PROD, the 2 stays a code', L.verdict === 'ADDS_UP' && prods(L).length === 0 && G(L, 'B3').t === 's', { verdict: L.verdict, prods: prods(L).length, b3: G(L, 'B3') });
+    var H = await pr({ rows: [['Gasket', '3', '0.125', '0.38'], ['Pin', '2', '0.333', '0.67']], totals: ['', '', '1.05'], header: HDR });
+    check('R12', 'half-up-to-the-amount-decimals', 'the product is compared to the amount\'s decimals, half up: 3 x 0.125 = 0.375 prints 0.38 and 2 x 0.333 = 0.666 prints 0.67 (a truncating rule says 0.37 / 0.66): proved, B3, B4 numbers', H.verdict === 'ADDS_UP' && prods(H).length === 1 && G(H, 'B3').t === 'n' && G(H, 'B4').t === 'n', { verdict: H.verdict, prods: prods(H).length, b3: G(H, 'B3') });
+    var A = await pr({ rows: [['Bolt', '2', '12.50', '12.50', '25.00'], ['Nut', '3', '1.25', '1.25', '3.75'], ['Washer', '5', '0.10', '0.10', '0.50']], totals: ['', '', '', '29.25'], header: ['Qty', 'Price', 'Net', 'Amount'] });
+    check('R12', 'two-pairs-hold-proves-nothing', 'price and net price are the same column of figures, so Qty x Price and Qty x Net BOTH give the amount: which one is the price is not on the page - nothing is guessed: no PROD, the quantities stay codes, the stat says prodAmbiguous=1', A.verdict === 'ADDS_UP' && prods(A).length === 0 && A.stats.prodAmbiguous === 1 && G(A, 'B3').t === 's', { verdict: A.verdict, prods: prods(A).length, amb: A.stats.prodAmbiguous });
+    var U = await pr({ rows: [['Bolt', '2', '12.50', '25.00', '25.00'], ['Nut', '3', '1.25', '3.75', '3.75'], ['Washer', '5', '0.10', '0.50', '0.50']], totals: ['', '', '29.25', '30.25'], header: ['Qty', 'Price', 'Amount', 'Again'] });
+    check('R12', 'only-a-proved-total', 'a block whose total did NOT hold is never looked at: column E (a copy of the amount whose printed total is 30.25 for rows summing 29.25) gets no PROD; column D, whose total held, gets exactly one', U.checks.some(function (c) { return c.kind === 'SUM' && c.cell === 'E7' && !c.ok; }) && prods(U).length === 1 && prods(U)[0].target === 'D', { checks: U.checks.map(function (c) { return c.kind + ':' + (c.cell || c.target) + ':' + c.ok; }) });
+    var W = await pr({ rows: [['Bolt', '2', '12.50', '25.00'], ['Nut', '3', '1.25', '3.75'], ['Washer', '5', '0.10', '0.50']], totals: ['', '', '29.35'], header: HDR });
+    check('R12', 'no-proved-total-nothing-changes', 'a table whose total is wrong (29.35 for 29.25) has NO proved block: the quantities stay codes, no PROD (the reader does not say which of the figures is right)', W.verdict !== 'ADDS_UP' && prods(W).length === 0 && G(W, 'B3').t === 's', { verdict: W.verdict, prods: prods(W).length });
+    var DS = await pr({ rows: [['Bolt', '2', '12.50', '25.00'], ['Nut', '3', '1.25', '3.75'], ['Free', '4', '0.00', '-']], totals: ['', '', '28.75'], header: HDR });
+    check('R12', 'a-dash-amount-is-not-an-amount', 'a printed dash (a zero shown as "-") is not an amount to multiply to: the read does not crash (a corpus sweep found it did), the other two rows still prove the product, the dash row\'s quantity stays a code', DS.verdict === 'ADDS_UP' && prods(DS).length === 1 && G(DS, 'B5').t === 's' && G(DS, 'B3').t === 'n', { verdict: DS.verdict, prods: prods(DS).length, b5: G(DS, 'B5') });
+    var N = await pr({ rows: [['Bolt', '12', '2.50', '30.00'], ['Nut', '3', '1.00', '3.00'], ['Washer', '105', '0.10', '10.50']], totals: ['', '', '43.50'], header: HDR });
+    check('R12', 'already-numbers-keep-the-relation', 'a quantity column that was ALREADY a number column (12 3 105: different widths) keeps its cells and still gets the relation (so an edit can follow): PROD "D = B x C", prodCells=0, the pre-fill is proved as before', N.verdict === 'ADDS_UP' && prods(N).length === 1 && N.stats.prodCells === 0 && !!DM.suggest(SDR, N), { verdict: N.verdict, prods: prods(N).length, cells: N.stats.prodCells });
+  });
+
+  // R13 (SHEET_FRONT_DOOR §45 R-C): a total below a proved subtotal is a FORMULA of it (+ / - the figures printed between), only as printed, in exact decimals. Names the issue: on the sample invoice the page edited a line and the
+  //   subtotal followed but the grand total did not (E12 stayed), because the reader proved ONE formula, SUM:E11.
+  await guard('R13', async function () {
+    var logged = [], l0 = console.log; console.log = function (x) { logged.push(String(x)); };
+    var HDR = ['Qty', 'Price', 'Amount'], ROWS = [['Bolt', '2', '12.50', '25.00'], ['Nut', '3', '1.25', '3.75'], ['Washer', '5', '0.10', '0.50']];
+    var mk = async function (tail, o) { var d = await PO.open(pdfjs, TF.ledger(Object.assign({ exact: true, rows: ROWS, totals: ['', '', '29.25'], totalLabel: 'Subtotal', header: HDR, tail: tail }, o || {}))); return RR.read(d.items); };
+    var tot = function (Rd) { return Rd.checks.filter(function (c) { return c.kind === 'TOTAL'; }); }, G = function (Rd, a) { return Rd.sheet[a] || {}; }, fm = function (Rd) { return tot(Rd).map(function (c) { return c.cell + '=' + c.f; }).join(' '); };
+    var E = await mk([['Total', null, null, '29.25']]), line = logged.filter(function (x) { return x.indexOf('§SHEET_READER') === 0; });
+    console.log = l0;
+    check('R13', 'total-equals-subtotal', 'a total printed under the proved subtotal D7 (29.25) and equal to it is a formula of it: one TOTAL check "D8 = D7", the cell carries the formula D7, the verdict stays ADDS_UP', E.verdict === 'ADDS_UP' && fm(E) === 'D8=D7' && G(E, 'D8').f === 'D7' && tot(E)[0].ok === true, { verdict: E.verdict, f: fm(E), d8: G(E, 'D8') });
+    check('R13', 'proof-in-the-log', 'the shipped §SHEET_READER line says it: stackTotals=1 stackAmbiguous=0 (the evidence a later session reads instead of re-measuring)', line.length === 1 && / stackTotals=1 stackAmbiguous=0 /.test(line[0]), line);
+    var T1 = await mk([['Tax 6%', null, null, '1.76'], ['Total', null, null, '31.01']]);
+    check('R13', 'tax-line', 'a tax line between: Total D9 31.01 = subtotal D7 29.25 + tax D8 1.76 -> TOTAL "D9 = D7+D8" (the tax cell itself is no total: nothing equals the subtotal there)', T1.verdict === 'ADDS_UP' && fm(T1) === 'D9=D7+D8' && !G(T1, 'D8').f && tot(T1)[0].terms.length === 2, { f: fm(T1), d8: G(T1, 'D8') });
+    var T2 = await mk([['Tax A', null, null, '1.00'], ['Tax B', null, null, '0.50'], ['Total', null, null, '30.75']]);
+    check('R13', 'two-rates', 'two tax lines (two rates): Total D10 30.75 = D7 + D8 + D9 (z = x + y + w)', T2.verdict === 'ADDS_UP' && fm(T2) === 'D10=D7+D8+D9', { f: fm(T2) });
+    var T3 = await mk([['Discount', null, null, '2.25'], ['Total', null, null, '27.00']]), T4 = await mk([['Discount', null, null, '-2.25'], ['Total', null, null, '27.00']]);
+    check('R13', 'discount-sign', 'a discount printed 2.25 and a total 27.00: D9 = D7-D8 (z = x - y); the same discount printed -2.25: D9 = D7+D8 (a printed minus is added as printed)', fm(T3) === 'D9=D7-D8' && fm(T4) === 'D9=D7+D8' && T3.verdict === 'ADDS_UP' && T4.verdict === 'ADDS_UP', { t3: fm(T3), t4: fm(T4) });
+    var T5 = await mk([['Tax', null, null, '2.50'], ['Discount', null, null, '1.25'], ['Total', null, null, '30.50']]);
+    check('R13', 'tax-and-discount', 'tax and a discount together: Total 30.50 = 29.25 + 2.50 - 1.25 -> "D10 = D7+D8-D9"', fm(T5) === 'D10=D7+D8-D9', { f: fm(T5) });
+    var T6 = await mk([['Tax', null, null, '0.00'], ['Total', null, null, '29.25']]);
+    check('R13', 'zero-tax-adds-as-plus', 'a tax of 0.00 between: Total 29.25 = D7 + D8 (a zero figure adds as +, so editing the tax later follows)', fm(T6) === 'D9=D7+D8', { f: fm(T6) });
+    // the witness can say NO: a total that does not hold is not a formula, and is not a failed check either
+    var N1 = await mk([['Total', null, null, '30.00']]), N2 = await mk([['Tax 6%', null, null, '1.76'], ['Total', null, null, '31.00']]);
+    check('R13', 'not-as-printed-not-claimed', 'a total that is NOT the subtotal (30.00 under 29.25) and a total that is not subtotal + tax (31.00 for 31.01) are no formula: no TOTAL check, no formula on the cell, the verdict is still ADDS_UP (a relation that does not hold is never a failed check)', tot(N1).length === 0 && tot(N2).length === 0 && !G(N1, 'D8').f && !G(N2, 'D9').f && N1.verdict === 'ADDS_UP' && N2.verdict === 'ADDS_UP', { n1: fm(N1), n2: fm(N2), v: [N1.verdict, N2.verdict] });
+    var A1 = await mk([['Fee A', null, null, '5.00'], ['Fee B', null, null, '5.00'], ['Total', null, null, '29.25']]);
+    check('R13', 'ambiguous-signs-not-guessed', 'two equal fees (5.00, 5.00) and a total equal to the subtotal: +A-B and -A+B both give it - the page does not say which, so NOTHING is claimed (stackAmbiguous=1, no TOTAL)', tot(A1).length === 0 && A1.stats.stackAmbiguous === 1, { f: fm(A1), amb: A1.stats.stackAmbiguous });
+    var W1 = await mk([['Total', null, null, '29.25']], { totals: ['', '', '29.35'] });
+    check('R13', 'no-proved-subtotal-nothing', 'a subtotal that did NOT hold (29.35 for rows summing 29.25) proves nothing under it: DOES_NOT_ADD_UP, no TOTAL check (the reader does not say which figure is right)', W1.verdict !== 'ADDS_UP' && tot(W1).length === 0, { v: W1.verdict, f: fm(W1) });
+    var X = await PO.open(pdfjs, TF.ledger({ exact: true, rows: [['Rent', '0.10', '1.10'], ['Fees', '20.20', '22.20'], ['Tax', '300.30', '333.30']], totals: ['320.60', '356.60'], totalLabel: 'Subtotal', tail: [['Levy', '0.10', '0.20'], ['Total', '320.70', '356.80']] })), XR = RR.read(X.items);
+    check('R13', 'exact-decimals-two-columns', 'exact decimals, two columns (320.60 + 0.10 = 320.70, 356.60 + 0.20 = 356.80): each column gets its own TOTAL (B9 = B7+B8, C9 = C7+C8), no float', XR.verdict === 'ADDS_UP' && fm(XR) === 'B9=B7+B8 C9=C7+C8', { f: fm(XR), v: XR.verdict });
+    var M = await mk([['Total', null, null, '29.25']]), P = M.checks.filter(function (c) { return c.kind === 'PROD'; }).length;
+    check('R13', 'beside-the-product', 'the stack sits beside R-D: the same read proves the product (one PROD) and the total (one TOTAL), and the sums are unchanged (SUM D7 ok)', P === 1 && tot(M).length === 1 && M.checks.some(function (c) { return c.kind === 'SUM' && c.cell === 'D7' && c.ok; }), { prod: P, tot: tot(M).length });
+  });
+
   if (process.env.SREAD_MUTANTS === '1' && !MUTANT) {
     var src = fs.readFileSync(ENGINE, 'utf8'), killed = 0;
     var MUT = [
@@ -265,7 +337,18 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
       { name: 'M10-mark-not-kept', kills: 'R10', from: '/*MUT-CURKEEP*/ if (n && n.cur)', to: 'if (false)' },
       { name: 'M11-style-decision-off-always-dot', kills: 'R11', from: 'var e = /*MUT-STYLE*/ styleEvidence(x);', to: 'var e = null;' },
       { name: 'M12-mixed-not-refused', kills: 'R11', from: "dot && comma ? /*MUT-MIXED*/ 'mixed-refused' :", to: "dot && comma ? 'comma' :" },
-      { name: 'M13-ambiguous-read-as-dot-on-a-comma-page', kills: 'R11', from: "style === 'comma' ? /*MUT-AMBIG*/ parseAs(u, 'comma') :", to: "style === 'comma' ? (parseAs(u, 'dot') || parseAs(u, 'comma')) :" }
+      { name: 'M13-ambiguous-read-as-dot-on-a-comma-page', kills: 'R11', from: "style === 'comma' ? /*MUT-AMBIG*/ parseAs(u, 'comma') :", to: "style === 'comma' ? (parseAs(u, 'dot') || parseAs(u, 'comma')) :" },
+      { name: 'M14-product-does-not-retype-the-codes', kills: 'R12', from: '/*MUT-PROMOTE*/ n && !isNum(a)', to: 'false' },
+      { name: 'M15-a-failing-row-is-passed-over', kills: 'R12', from: '/*MUT-PRODROW*/ decMulRound(dec0(x), dec0(y), dp) !== decRound(a, dp)', to: 'false' },
+      { name: 'M16-a-column-of-ones-proves', kills: 'R12', from: '!/*MUT-ONES*/ (oneX || oneY)', to: 'true' },
+      { name: 'M17-one-row-proves', kills: 'R12', from: '/*MUT-MINROWS*/ 2', to: '1' },
+      { name: 'M18-product-truncated-not-half-up', kills: 'R12', from: '/*MUT-HALFUP*/ if (r * BigInt(2) >= d) q += BigInt(1);', to: '' },
+      { name: 'M19-ambiguous-pair-guessed', kills: 'R12', from: '/*MUT-PRODAMB*/ holds.length > 1', to: 'false' },
+      { name: 'M20-unproved-total-looked-at', kills: 'R12', from: ' || !c.ok /*MUT-PROVED*/', to: '' },
+      { name: 'M21-total-equals-subtotal-off', kills: 'R13', from: '/*MUT-STACKOFF*/ false', to: 'true' },
+      { name: 'M22-tax-line-ignored', kills: 'R13', from: '/*MUT-TAXIGN*/ below.slice(0, i)', to: '[].slice(0, i)' },
+      { name: 'M23-a-non-holding-total-claimed', kills: 'R13', from: '/*MUT-STACKHOLD*/ eq(acc, Z)', to: 'true' },
+      { name: 'M24-ambiguous-signs-guessed', kills: 'R13', from: '/*MUT-STACKAMB*/ holds.length > 1', to: 'false' }
     ];
     MUT.forEach(function (m) {
       var n = src.split(m.from).length - 1;
@@ -278,7 +361,7 @@ var near = function (a, b) { return Math.abs(a - b) < 0.005; }, squash = functio
     });
     say('§SREAD-MUTANTS killed=' + killed + '/' + MUT.length); ALL.judged++; if (killed !== MUT.length) ALL.failed++;
   }
-  var inc = Object.keys(CASES).filter(function (c) { return !CASES[c].judged; }), none = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11'].filter(function (c) { return !CASES[c]; });
+  var inc = Object.keys(CASES).filter(function (c) { return !CASES[c].judged; }), none = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13'].filter(function (c) { return !CASES[c]; });
   say('§SREAD-VERDICT ' + (ALL.failed ? 'FAIL' : none.length || inc.length ? 'INCONCLUSIVE' : 'PASS') + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (none.length ? ' notJudged=' + none.join(',') : '') + (MUTANT ? ' mutant=' + MUTANT : ''));
   process.exit(ALL.failed ? 1 : none.length ? 2 : 0);
 })().catch(function (e) { console.log('§SREAD-VERDICT FAIL crash ' + (e && e.stack || e)); process.exit(3); });

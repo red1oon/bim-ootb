@@ -5,6 +5,7 @@
 //   the edited text changed - without a picture, a font or any other object of the file being touched, and without a substituted font slipping in unsaid?
 //   Real page, real double-click / tap / key presses, real downloads, headless Chromium (CPU only). Every claim is a number or a log line, never a picture.
 //   H1 COVER     the edit layer covers every writable run of page 1 and no locked one; each locked run (Thai, a picture) names why     -> dropped / wrongly offered runs
+//   E3I SAMPLE INVOICE (SHEET_FRONT_DOOR §45) the page's own "Try a sample invoice": C8, D8 or E8 edited -> the line, the subtotal E11 and the total E12 follow in ONE step, poppler reads them, ONE Undo = the original bytes; typing over E12 is flagged typed over a formula; a two-rate invoice's tax edit moves the total; a total that was not its subtotal is left alone
 //   E3 TOTALS    D10 +1 -> D28 marked "does not add up", gap 1.00; the consistent four -> every mark adds up; a total lights its rows; a drag sums; 1 entry per edit
 //   H2 ROUND TRIP a text and a number edit: our reader and poppler read the new text at the same boxes, the old text gone              -> looks right, reads back wrong
 //   H3 INTEGRITY every object not holding an edited run byte-identical; every image stream identical; poppler raster: 0 pixels changed outside the edited boxes
@@ -51,9 +52,14 @@ var MUTANTS = {
   'broken-total-repaired': { kills: 'E3F', file: 'pdf/pdf_write.js', from: 'if (!c.ok /*MUT-REPAIR*/) return;', to: 'if (false) return;' },
   'float-arithmetic': { kills: 'E3F', file: 'pdf/pdf_write.js', from: '/*MUT-FLOAT*/ decStr(decAdd(dec(RR.parseNum(R.sheet[a].text, R.style).d), memo[a]))', to: 'String(RR.parseNum(R.sheet[a].text, R.style).v + Number(decStr(memo[a])))' },
   'followed-second-step': { kills: 'E3F', file: 'pdf/index.html', from: '/*MUT-TWOSTEP*/', to: 'if (!W.ok && edits.length > 1) { var w1 = await PdfWrite.rewriteText(S.bytes, edits.slice(0, 1), { substitute: true }); if (w1.ok) S.bytes = w1.bytes; }' },
+  'total-follow-off': { kills: 'E3I', file: 'pdf/pdf_write.js', from: "/*MUT-TOTALFOLLOW*/ c.kind === 'TOTAL'", to: "false && c.kind === 'TOTAL'" },
+  'product-follow-off': { kills: 'E3I', file: 'pdf/pdf_write.js', from: "/*MUT-PRODFOLLOW*/ c.kind === 'PROD'", to: "false && c.kind === 'PROD'" },
+  'tax-line-ignored': { kills: 'E3I', file: 'pdf/pdf_write.js', from: '/*MUT-TAXIGNORED*/ c.terms.map(', to: 'c.terms.slice(0, 1).map(' },
+  'stack-not-read': { kills: 'E3I', file: 'pdf/report_reader.js', from: '/*MUT-STACKOFF*/ false', to: 'true' },
+  'non-holding-total-claimed': { kills: 'E3I', file: 'pdf/report_reader.js', from: '/*MUT-STACKHOLD*/ eq(acc, Z)', to: 'true' },
   'one-sheet-only': { kills: 'H9', file: 'pdf/index.html', from: 'if (!S.lines.length || s === sh || s === \'_door_tags\' || wb.SheetNames.indexOf(s) >= 0) return;', to: 'return;' }
 };
-var CASES = {}, ORDER = ['H1', 'E3', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9', 'H11', 'E5', 'E7', 'H10', 'E3F', 'E3G', 'E3H'];
+var CASES = {}, ORDER = ['H1', 'E3', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9', 'H11', 'E5', 'E7', 'H10', 'E3F', 'E3G', 'E3H', 'E3I'];
 function check(cs, key, rule, ok, info) { var c = CASES[cs] = CASES[cs] || { judged: 0, failed: 0, notes: [] }; c.judged++; if (!ok) c.failed++; say('  §EDSHEET-CHECK case=' + cs + ' key=' + key + ' ' + (ok ? 'OK' : 'FAIL') + ' rule="' + rule + '"' + (ok ? '' : ' got=' + String(J(info)).slice(0, 600))); }
 function note(cs, s) { (CASES[cs] = CASES[cs] || { judged: 0, failed: 0, notes: [] }).notes.push(s); }
 
@@ -528,6 +534,47 @@ async function main() {
       var r = await judge('right_qty', { exact: true, rows: [['Bolts', '20', '1.50'], ['Nuts', '10', '2.50'], ['Pins', '35', '1.00']], totals: [null, '5.00'], header: ['PCS', 'Price'] }, 'right');
       check('E3H', 'right-edit-keeps-right-edge', 'a right-aligned column of equal-width figures under a wider header, 20 -> 3 through the page: written on its old RIGHT edge (poppler xMax within 0.6 pt), still read as numbers', r.ok && /align=right decided=false basis=tie/.test(r.al || ''), r);
       RES.E3H = 'centre ' + (c.w0 && c.w1 ? ((c.w0.x0 + c.w0.x1) / 2).toFixed(2) + '->' + ((c.w1.x0 + c.w1.x1) / 2).toFixed(2) : '?') + ' · right ' + (r.w0 && r.w1 ? r.w0.x1.toFixed(2) + '->' + r.w1.x1.toFixed(2) : '?');
+    });
+    // ── E3I (SHEET_FRONT_DOOR §45): the page's own sample invoice recomputes like Excel. Found live by the owner: "can edit but it does not compute again" (C8 / D8 changed their own cell only; E8 moved E11 but never E12) ──
+    await guard('E3I', async function () {
+      await pg.goto(base + 'index.html', { waitUntil: 'load' });
+      var n = logs.length; await pg.click('#b-sample-inv'); await waitLog(/^§EDSHEET-LAYER/, n, 30000); await waitLog(/^§PDFED-OPEN ok=true/, n, 30000);
+      var orig = await bytesOf('bytes'), committed = new Uint8Array(fs.readFileSync(path.join(PDFD, 'corpus/sample_invoice.pdf'))), nzl = function (l) { return l.replace(/\s+/g, ' ').trim(); };
+      var linesOf = function (bytes, name) { var f = path.join(tmp, name + '.pdf'); fs.writeFileSync(f, bytes); return pdftext(f).split('\n').map(nzl); };
+      var L0i = await layer(), same = function (a, b) { return !!a && !!b && Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0; };
+      check('E3I', 'sample-opened-by-the-button', 'the "Try a sample invoice" button opens the committed sample (' + committed.length + ' bytes, byte-identical) and the page marks its subtotal E11 green', same(orig, committed) && L0i.marks.some(function (m) { return m.cell === 'E11' && m.ok; }), { orig: orig && orig.length, marks: L0i.marks });
+      var before = HAVE_POPPLER ? linesOf(orig, 'inv_orig') : [], undoSame = async function () { var nu = logs.length; await pg.click('#b-undo'); await waitLog(/^§EDSHEET-UNDO/, nu, 15000); await waitLog(/^§EDSHEET-LAYER/, nu, 15000); return same(await bytesOf('bytes'), orig); };
+      var cases = [['C8', '3', ['C8', 'E8', 'E11', 'E12'], ['Oak Oak tree, 2m 3 61.75 185.25', 'Subtotal 215.25', 'Total 215.25']], ['D8', '62.75', ['D8', 'E8', 'E11', 'E12'], ['Oak Oak tree, 2m 2 62.75 125.50', 'Subtotal 155.50', 'Total 155.50']], ['E8', '124.5', ['E8', 'E11', 'E12'], ['Oak Oak tree, 2m 2 61.75 124.50', 'Subtotal 154.50', 'Total 154.50']]], summary = [];
+      for (var c of cases) {
+        var y0 = (await histOps()).filter(function (e) { return e.actor === 'you'; }).length, nE = await typeOn(cellSel(c[0]), c[1]), ed = since(/^§EDSHEET-EDIT /, nE)[0], fo = since(/^§EDSHEET-FOLLOW /, nE)[0], Li = await layer(), Hi = await histOps(), bE = await bytesOf('bytes'), Ri = (await readBack(bE)).R, last = Hi[Hi.length - 1], pl = HAVE_POPPLER ? linesOf(bE, 'inv_' + c[0]) : [];
+        say('  ' + fo);
+        var diff = pl.filter(function (l) { return before.indexOf(l) < 0; });
+        var want = 'cell=' + c[0] + ' followed=[' + c[2].slice(1).join(',') + '] ops=' + c[2].length + ' ok=true';
+        check('E3I', 'edit-' + c[0], 'the sample invoice, ' + c[0] + ' typed ' + c[1] + ' on the page: §EDSHEET-FOLLOW "' + want + '" - the line, the subtotal and the total in ONE step; ONE history entry with ' + c[2].length + ' ops (' + c[2].join(', ') + '), the followed ones carrying their formula, none of them typed over (the edited cell itself is, when it was a formula); every mark green; the re-read adds up; poppler reads ' + c[3].join(' | ') + ' and exactly those 3 lines differ',
+          !!ed && /ok=true/.test(ed) && !!fo && fo.indexOf(want) >= 0 && Hi.filter(function (e) { return e.actor === 'you'; }).length === y0 + 1 && !!last && last.ops.length === c[2].length && last.ops.map(function (o) { return o.cell; }).sort().join() === c[2].slice().sort().join() && last.ops.filter(function (o) { return o.f; }).length === c[2].length - 1 && !last.ops.some(function (o) { return o.typed && o.cell !== c[0]; }) && Li.marks.length >= 1 && Li.marks.every(function (m) { return m.ok; }) && Ri.verdict === 'ADDS_UP' && (!HAVE_POPPLER || (c[3].every(function (l) { return pl.indexOf(l) >= 0; }) && diff.length === 3)), { ed: ed, fo: fo, ops: last, marks: Li.marks.filter(function (m) { return !m.ok; }), verdict: Ri.verdict, diff: diff });
+        var us = await undoSame(), Lu = await layer();
+        check('E3I', 'undo-' + c[0], 'ONE Undo after the ' + c[0] + ' edit gives back the ORIGINAL bytes of the sample (' + orig.length + ' bytes, all ' + c[2].length + ' cells at once)', us && Lu.marks.every(function (m) { return m.ok; }), { same: us });
+        summary.push(c[0] + '->' + c[2].slice(1).join('+') + ' undoSame=' + us);
+      }
+      // typing OVER the total: that cell only, flagged typed over a formula, nothing pushed back into the rows
+      var nT = await typeOn(cellSel('E12'), '200'), edT = since(/^§EDSHEET-EDIT /, nT)[0], foT = since(/^§EDSHEET-FOLLOW /, nT)[0], HT = await histOps(), hT = HT[HT.length - 1], RT = (await readBack(await bytesOf('bytes'))).R;
+      check('E3I', 'typed-over-total', 'typing 200 over the grand total E12: ONE op (§EDSHEET-FOLLOW followed=[] ops=1), flagged typed over a formula, E11 and the rows unchanged (E11 153.50, E8 123.50)', !!edT && /ok=true old="153\.50" new="200\.00"/.test(edT) && !!foT && /followed=\[\] ops=1 ok=true/.test(foT) && hT.ops.length === 1 && hT.ops[0].cell === 'E12' && hT.ops[0].typed === true && RT.sheet.E11.text === '153.50' && RT.sheet.E8.text === '123.50' && RT.sheet.E12.text === '200.00', { ed: edT, fo: foT, ops: hT.ops, e11: RT.sheet.E11 && RT.sheet.E11.text });
+      var usT = await undoSame();
+      check('E3I', 'undo-typed-over', 'ONE Undo of the typed-over total gives back the original bytes', usT, { same: usT });
+      // a made invoice with two tax lines: a quantity edit moves line, subtotal AND total; a tax edit moves the total only; and a total that was NOT its subtotal is left alone
+      var make = function (name, o) { var f = path.join(tmp, name + '.pdf'); fs.writeFileSync(f, TF.ledger(o)); return f; }, openFx = async function (f) { var nn = await pick(pg, f); await waitLog(/^§EDSHEET-LAYER/, nn, 30000); await waitLog(/^§PDFED-OPEN ok=true/, nn, 30000); return layer(); };
+      var ROWS = [['Bolt', '2', '12.50', '25.00'], ['Nut', '3', '1.25', '3.75'], ['Washer', '5', '0.10', '0.50']], HDR = ['Qty', 'Price', 'Amount'], base2 = { exact: true, rows: ROWS, totals: ['', '', '29.25'], totalLabel: 'Subtotal', header: HDR };
+      await openFx(make('two_rates', Object.assign({ tail: [['Tax A', null, null, '1.00'], ['Tax B', null, null, '0.50'], ['Total', null, null, '30.75']] }, base2)));
+      var o2 = await bytesOf('bytes'), nq = await typeOn(cellSel('B3'), '4'), foq = since(/^§EDSHEET-FOLLOW /, nq)[0], Lq = await layer(), Rq = (await readBack(await bytesOf('bytes'))).R, plq = HAVE_POPPLER ? linesOf(await bytesOf('bytes'), 'two_q') : [];
+      var nu2 = logs.length; await pg.click('#b-undo'); await waitLog(/^§EDSHEET-UNDO/, nu2, 15000); await waitLog(/^§EDSHEET-LAYER/, nu2, 15000); var us2 = same(await bytesOf('bytes'), o2);
+      var nx = await typeOn(cellSel('D8'), '2.00'), fox = since(/^§EDSHEET-FOLLOW /, nx)[0], Rx = (await readBack(await bytesOf('bytes'))).R, plx = HAVE_POPPLER ? linesOf(await bytesOf('bytes'), 'two_t') : [];
+      var nu3 = logs.length; await pg.click('#b-undo'); await waitLog(/^§EDSHEET-UNDO/, nu3, 15000); await waitLog(/^§EDSHEET-LAYER/, nu3, 15000); var us3 = same(await bytesOf('bytes'), o2);
+      check('E3I', 'two-rates', 'a two-rate invoice (subtotal 29.25 + tax A 1.00 + tax B 0.50 = 30.75): quantity B3 2 -> 4 follows to D3 50.00, D7 54.25 and the total D10 55.75 in one step (§EDSHEET-FOLLOW followed=[D3,D7,D10] ops=4), marks green, poppler reads "Total 55.75"; tax A D8 -> 2.00 moves the total only (followed=[D10]) to 31.75, poppler "Total 31.75"; each Undo = the original bytes',
+        !!foq && /cell=B3 followed=\[D3,D7,D10\] ops=4 ok=true/.test(foq) && Rq.verdict === 'ADDS_UP' && Lq.marks.every(function (m) { return m.ok; }) && (!HAVE_POPPLER || plq.indexOf('Total 55.75') >= 0) && us2 && !!fox && /cell=D8 followed=\[D10\] ops=2 ok=true/.test(fox) && Rx.sheet.D10.text === '31.75' && Rx.sheet.D7.text === '29.25' && (!HAVE_POPPLER || plx.indexOf('Total 31.75') >= 0) && us3, { foq: foq, fox: fox, verdict: Rq.verdict, d10: Rx.sheet.D10 && Rx.sheet.D10.text, undo: [us2, us3] });
+      await openFx(make('total_not_subtotal', Object.assign({ tail: [['Total', null, null, '30.00']] }, base2)));
+      var nn2 = await typeOn(cellSel('B3'), '4'), fon = since(/^§EDSHEET-FOLLOW /, nn2)[0], Rn = (await readBack(await bytesOf('bytes'))).R;
+      check('E3I', 'not-as-printed-left-alone', 'a total that was NOT its subtotal as printed (30.00 under 29.25): a quantity edit moves the line and the subtotal (followed=[D3,D7]) and the printed total D8 stays 30.00 - never followed, never repaired', !!fon && /cell=B3 followed=\[D3,D7\] ops=3 ok=true/.test(fon) && Rn.sheet.D8.text === '30.00' && Rn.sheet.D7.text === '54.25', { fon: fon, d8: Rn.sheet.D8 && Rn.sheet.D8.text });
+      RES.E3I = summary.join(' · ') + ' · typedOver flagged=' + (hT.ops[0].typed === true) + ' · two-rate B3 -> ' + (foq || '').replace(/^.*followed=/, 'followed=');
     });
     if (errs.length) { check('H1', 'no-page-errors', 'no page errors during the run', false, errs.slice(0, 3)); }
   } finally { await br.close(); if (srv) srv.close(); }
