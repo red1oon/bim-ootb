@@ -59,6 +59,7 @@
   #grid td.f { font-weight: 600; } #grid td:hover { background: var(--hit); }
   #grid td.e { cursor: cell; } #grid td.ed { background: var(--hit); outline: 1px solid var(--accent); outline-offset: -1px; } #grid td.fl { background: rgba(31,111,235,.18); }
   #grid td input { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--accent); border-radius: 3px; padding: 0 3px; width: 11ch; text-align: right; }
+  #codes-say { padding: 3px 4px; } .code { margin: 4px 0 8px; padding: 4px; border: 1px solid var(--line); border-radius: 4px; overflow-wrap: anywhere; font-size: 12.5px; } .code .w { font-weight: 600; } .code .bad { color: var(--bad); } .code .good { color: var(--good); } .code .lim { color: var(--mute); font-size: 12px; } aside .code a { display: inline; padding: 0; text-decoration: underline; }
   #hist-say { padding: 3px 4px; overflow-wrap: anywhere; } #hist-say.bad { color: var(--bad); } #hist-say.good { color: var(--good); }
   #hist-ask { display: flex; gap: 4px; padding: 4px; } #hist-ask input { flex: 1 1 0; min-width: 0; } #hist-story div { padding: 2px 4px; font-size: 12.5px; overflow-wrap: anywhere; }
   #drop { margin: 12vh auto; max-width: 460px; text-align: center; color: var(--mute); border: 2px dashed var(--line); border-radius: 10px; padding: 36px 20px; }
@@ -125,6 +126,7 @@
 </header>
 <main id="main">
   <aside><h3>ERP</h3><button id="b-mark" disabled aria-label="Mark for the ERP" title="Say which text on the page is the partner, the date, the lines: the saved file then opens as its document when you drag it onto the ERP">Mark for the ERP</button><h3>Outline</h3><div id="outline"><div class="none">No file open</div></div><h3>Found</h3><div id="hits"><div class="none">Type in Find text</div></div>
+    <h3>Codes</h3><div id="codes-say" class="none">No file open</div><div id="codes"></div>
     <h3>History</h3><div id="hist-say" class="none">No file open</div><div id="hist-ask"><input id="hist-cell" type="search" placeholder="Cell, e.g. D10" aria-label="Cell whose history to show" disabled><button id="hist-go" disabled>Story</button></div><div id="hist-story"></div></aside>
   <section id="pages"><div id="drop"><div class="dz-1">Open a PDF, or drop one here.</div><div class="dz-2">Change its text right on the page: tables add up as you type.<br>Pictures and fonts that cannot be written stay exactly as they are.</div><div class="dz-3">No PDF to hand? Try one of these (the invoice is also a place to try Mark for the ERP):</div><div class="samples"><button id="b-sample" class="sample" title="Opens a small trial balance report that comes with this page" aria-label="Try a sample report">Try a sample report</button><button id="b-sample-inv" class="sample" title="Opens a small invoice that comes with this page, to try Mark for the ERP" aria-label="Try a sample invoice">Try a sample invoice</button></div></div></section>
   <section id="sheet"><button id="b-sheet-close" title="Close the sheet" aria-label="Close the sheet">&#10005; Close</button><div id="verdict"></div><table id="grid"></table></section>
@@ -132,6 +134,8 @@
 <script src="../modeller/lib/pdfjs/pdf.min.js"></script>
 <script src="../erp/xlsx.mini.min.js"></script>
 <script src="pdf_open.js"></script>
+<script src="code_formats.js"></script>
+<script src="code_scan.js"></script>
 <script src="report_reader.js"></script>
 <script src="../erp/sheet_history.js"></script>
 <script src="../erp/sheet_addin/host_shim.js"></script>
@@ -155,7 +159,7 @@
   function cost(why) { console.log('§PDFED-COST why=' + why + ' pages=' + (S.info ? S.info.pages : 0) + ' canvasesAlive=' + alive() + ' renders=' + S.renders + ' releases=' + S.releases + ' heapMB=' + heap()); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-  async function closeDoc() { if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.opens++; $('b-pdf').disabled = true; undoButtons(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
+  async function closeDoc() { if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
 
   async function openBytes(bytes, name, password) {
     // two opens that overlap (a drop during a slow open, a double tap on the sample): the LAST one asked for wins, the other backs off at each step and
@@ -190,11 +194,42 @@
     var prot = !!(S.layer && S.layer.fileWhy && S.layer.fileWhy.reason === 'encrypted');   // a password-protected file: read and shown, never edited; Download PDF hands back the file exactly as it came (§38 D1)
     if (prot) { S.lastPdf = S.bytes; $('b-pdf').disabled = false; }
     await adoptMarks(r, o); if (o !== S.opens) return r;   // a file that carries marks shows them again (§34.2)
+    scanCodes(r, o);   // §43: the codes on the pages, read on this device; not waited for (the page is already usable)
     var chars = r.text.reduce(function (s, t) { return s + t.replace(/\s+/g, '').length; }, 0);
     console.log('§PDFED-OPEN ok=true file="' + name + '" bytes=' + bytes.length + ' pages=' + r.pages + ' chars=' + chars + ' outline=' + r.outline.length + ' ms=' + Math.round(performance.now() - t0));
     stat(name + ': ' + r.pages + (r.pages === 1 ? ' page' : ' pages') + (chars ? '' : ', no text (a scan)') + (prot ? '. Password-protected: it can be read and saved as it is, not edited.' : ''));
     console.log('§PDFPW-OPEN protected=' + prot + ' passwordGiven=' + (password != null && password !== '') + ' file="' + name + '"');
     return r;
+  }
+
+  // ── §43 a code on the page is data (SHEET_FRONT_DOOR.md §43; pdf/code_formats.js is the table, pdf/code_scan.js finds and reads the codes on this device) ──
+  async function scanCodes(r, o) {
+    var say = $('codes-say'); S.codes = []; $('codes').innerHTML = ''; say.className = ''; say.textContent = 'Looking for codes on the pages that could hold one...';
+    try {
+      var res = await PdfCodes.scan(pdfjsLib, S.doc, { noDetector: window.__noDetector === true });
+      if (o !== S.opens) return;
+      S.codes = res.codes.map(function (c) { return { page: c.page, via: c.via, dec: CodeFormats.decode(c.bytes) }; }); S.codesRes = res;
+      console.log('§PDFCODES-READ file="' + S.name + '" codes=' + S.codes.length + ' ' + S.codes.map(function (c) { return 'p' + c.page + ':' + c.dec.id + (c.dec.ok ? '' : ':unreadable'); }).join(','));
+      showCodes();
+    } catch (e) { if (o !== S.opens) return; S.codes = []; say.className = 'bad'; say.textContent = 'The pages could not be searched for codes (' + (e && e.message || e) + ').'; console.log('§PDFCODES-ERROR ' + (e && e.message || e)); }
+  }
+  function showCodes() {
+    var host = $('codes'), say = $('codes-say'); if (!host) return; host.innerHTML = '';
+    if (!S.info) { say.className = 'none'; say.textContent = 'No file open'; return; }
+    if (!S.codesRes) return;
+    var res = S.codesRes, n = (S.codes || []).length;
+    say.className = n ? '' : 'none';
+    say.textContent = n ? n + (n === 1 ? ' code' : ' codes') + ' read on this device.' : res.might ? 'No QR code found on the ' + res.might + (res.might === 1 ? ' page' : ' pages') + ' that could hold one.' : 'No page here could hold a QR code, so none was looked for.';
+    (S.codes || []).forEach(function (c) {
+      var d = c.dec, items = S.info.items[c.page - 1] || [], hasText = items.length > 0, pr = CodeFormats.printedOf(items, S.info.text[c.page - 1]), cmp = CodeFormats.against(d, pr, hasText), div = el('div', 'code');
+      div.dataset.page = c.page; div.dataset.format = d.id; div.dataset.disagree = String(cmp.disagree.length);
+      div.appendChild(el('div', 'w', 'Page ' + c.page + ' \u00b7 ' + d.words));
+      d.links.forEach(function (l) { var a = el('a', '', l.label); a.href = l.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; div.appendChild(a); div.appendChild(document.createTextNode(' ')); });
+      cmp.disagree.forEach(function (t) { div.appendChild(el('div', 'bad', t)); }); cmp.agree.forEach(function (t) { div.appendChild(el('div', 'good', t)); }); cmp.notes.forEach(function (t) { div.appendChild(el('div', '', t)); });
+      if (d.limits) div.appendChild(el('div', 'lim', d.limits));
+      host.appendChild(div);
+      console.log('§PDFCODES-SHOW page=' + c.page + ' format=' + d.id + ' ok=' + d.ok + ' via=' + c.via + ' printedTotal=' + pr.total + ' agree=' + cmp.agree.length + ' disagree=' + cmp.disagree.length + ' notes=' + cmp.notes.length + (cmp.disagree.length ? ' says="' + cmp.disagree.join(' | ') + '"' : '') + ' facts=' + JSON.stringify(d.facts) + ' words="' + d.words + '"');
+    });
   }
 
   function firstDrawn(ms) { return new Promise(function (res) { var t = performance.now(); (function k() { var d = document.querySelector('.pg[data-p="1"][data-drawn="1"]'); if (d || performance.now() - t > ms) return res(!!d); setTimeout(k, 30); })(); }); }
@@ -375,6 +410,7 @@
     console.log('§PDFED-REOPEN page=' + page + ' pagesRead=' + r.pagesRead + ' of=' + r.pages + ' ms=' + Math.round(performance.now() - t0));
     var old = S.doc; Object.keys(tasks).forEach(function (t) { try { tasks[t].cancel(); } catch (e) { /* done */ } }); tasks = {};
     S.doc = r.doc; S.info = r; S.bytes = bytes; S.lastPdf = bytes; S.lastXlsx = null; if (old) { try { await old.destroy(); } catch (e) { /* gone */ } }
+    showCodes();   // the print changed under a code that stays: what it says is checked against the NEW print (§43 (2))
     var keep = true; /*MUT-FLASH*/
     document.querySelectorAll('.pg').forEach(function (d) { var c = d.querySelector('canvas'); if (!c) return; if (keep) c.dataset.stale = '1'; else { c.width = 0; c.height = 0; c.remove(); S.releases++; } delete d.dataset.drawn; draw(d, Number(d.dataset.p)); });   // same place, same size; the old picture stays until the new one is complete
     return r;

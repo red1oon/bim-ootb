@@ -3,6 +3,8 @@
 // report_reader.js - a PDF report becomes a CHECKED sheet: cells at the source's own addresses, numbers typed as printed,
 //   a "does it add up" verdict found by arithmetic, and for every cell the box on the page it came from.
 // Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §7 (slice S10) - Witness: W-SHEET-READER (pdf/tests/witness_sheet_reader.js).
+// §45 R-C: a TOTAL check ("E12 = E11 +/- the figures printed between") is recorded where a total below a proved SUM equals it as printed (provedStacks below; witness R13).
+// §36.5 R-D: a PROD check ("D = B x C") is recorded where quantity x price was PROVED on a block whose total held (provedProducts below); the factor columns' codes become numbers there (witness R12).
 // Pure and host-neutral: read(pages) takes the text runs of each page in page points, y down ({ s, x0, x1, base, h, top, bot },
 //   as pdf_open.js hands them); it never touches pdf.js or a file format. Nothing is guessed: a rule that finds nothing says INCONCLUSIVE.
 // read(pages) -> { ok, verdict:'ADDS_UP'|'DOES_NOT_ADD_UP'|'INCONCLUSIVE', reason, sheet:{A1:{v,t,text,f?}}, map:{A1:{page,box}}, checks, stats }
@@ -185,6 +187,8 @@
     });
     st.cells = Object.keys(sheet).length; st.numCols = numCol.filter(Boolean).length;
     var checks = addsUp(sheet, numCol, row, dpMax);
+    var P = provedProducts(sheet, bands, checks, style); Array.prototype.push.apply(checks, P.checks); st.prodTables = P.tables; st.prodCells = P.promoted; st.prodAmbiguous = P.ambiguous; st.prodCols = P.cols.join('');   // SHEET_FRONT_DOOR §36.5 R-D: the product PROVES the quantity and price columns
+    var T = provedStacks(sheet, checks, style); Array.prototype.push.apply(checks, T.checks); st.stackTotals = T.checks.length; st.stackAmbiguous = T.ambiguous;   // SHEET_FRONT_DOOR §45 R-C: a total below a proved SUM = that SUM (+ / - the figures printed between), as printed
     var sums = checks.filter(function (c) { return c.kind === 'SUM'; }), bad = checks.filter(function (c) { return !c.ok; });
     sums.forEach(function (c) { if (c.ok) sheet[c.cell].f = 'SUM(' + c.range + ')'; });
     var verdict = !sums.length ? 'INCONCLUSIVE' : bad.length ? 'DOES_NOT_ADD_UP' : 'ADDS_UP';
@@ -241,11 +245,97 @@
     return [{ kind: 'ROW', target: best.target, formula: best.formula, terms: best.terms, body: block.slice(), rows: best.holds, of: block.length, ok: true }].concat(best.bad.map(function (v) { return { kind: 'ROWCELL', cell: best.target + v.row, formula: best.formula, printed: v.printed, computed: v.computed, ok: false }; }));
   }
 
+  // 7. quantity x price PROVES the quantity and price columns (SHEET_FRONT_DOOR §36.5 R-D). Arithmetic, not alignment: in the rows of a block whose total HELD (a SUM that added up), two columns of
+  //    figures whose product is the summed column on EVERY row where all three are printed (to the amount's decimals, half up), on >= 2 rows with an amount, and neither factor 1 on every row, are
+  //    quantity and price - a column of bare digits the reader had typed as codes, or one the alignment test could not call a number column (a column of single digits has equal edges), becomes numbers.
+  //    A product that fails on one row proves nothing (no repair); two pairs that both hold prove nothing (nothing guessed); a block with no proved total is never looked at.
+  function decOf(s) { var m = /^(-)?(\d+)(?:\.(\d+))?$/.exec(s), f = m[3] || ''; return { n: BigInt(m[2] + f) * (m[1] ? BigInt(-1) : BigInt(1)), s: f.length }; }
+  function decRound(x, s) {   // x rounded to s decimals, half away from zero (the printed amount's rule), as a BigInt count of 10^-s
+    if (x.s <= s) return x.n * BigInt(10) ** BigInt(s - x.s);
+    var d = BigInt(10) ** BigInt(x.s - s), neg = x.n < BigInt(0), a = neg ? -x.n : x.n, q = a / d, r = a % d; /*MUT-HALFUP*/ if (r * BigInt(2) >= d) q += BigInt(1); return neg ? -q : q;
+  }
+  function decMulRound(a, b, s) { return decRound({ n: a.n * b.n, s: a.s + b.s }, s); }
+  function provedProducts(sheet, bands, checks, style) {
+    var MINROWS = /*MUT-MINROWS*/ 2, out = { checks: [], promoted: 0, cols: [], ambiguous: 0, tables: 0 }, seen = {}, isNum = function (a) { return sheet[a] && sheet[a].t === 'n'; };
+    var fig = function (a) { var k = sheet[a]; if (!k) return undefined; var n = parseNum(k.text, style); return n && !n.dash ? n : null; };   // undefined = nothing printed, null = printed text that is no figure
+    checks.forEach(function (c) {
+      if (c.kind !== 'SUM' || !c.ok /*MUT-PROVED*/ || !c.range || seen[c.range]) return; seen[c.range] = 1;
+      var m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(c.range); if (!m || m[1] !== m[3]) return;
+      var amt = m[1], from = Number(m[2]), to = Number(m[4]), rows = []; for (var r = from; r <= to; r++) if (isNum(amt + r) && fig(amt + r)) rows.push(r);   // a dash is a printed zero, not an amount to multiply to
+      if (rows.length < MINROWS) return;
+      var dp = 0; rows.forEach(function (r) { var n = fig(amt + r); if (n && n.dp > dp) dp = n.dp; });
+      var cand = [];   // the columns that print a figure on at least two rows and nothing else but blanks on the amount rows
+      bands.forEach(function (b, ci) {
+        var L = colName(ci), n = 0, bad = false; if (L === amt) return;
+        rows.forEach(function (r) { var f = fig(L + r); if (f === null) bad = true; else if (f) n++; });
+        if (!bad && n >= MINROWS) cand.push(L);
+      });
+      var holds = [];
+      for (var i = 0; i < cand.length; i++) for (var j = i + 1; j < cand.length; j++) {
+        var both = rows.filter(function (r) { return fig(cand[i] + r) && fig(cand[j] + r); }), ok = both.length >= MINROWS, nz = 0, oneX = true, oneY = true;
+        both.forEach(function (r) {
+          if (!ok) return; var a = dec0(fig(amt + r)), x = fig(cand[i] + r), y = fig(cand[j] + r);
+          if (/*MUT-PRODROW*/ decMulRound(dec0(x), dec0(y), dp) !== decRound(a, dp)) ok = false;
+          if (a.n !== BigInt(0)) nz++; if (!isOne(x)) oneX = false; if (!isOne(y)) oneY = false;
+        });
+        if (ok && nz >= MINROWS && !/*MUT-ONES*/ (oneX || oneY)) holds.push({ x: cand[i], y: cand[j], body: both });
+      }
+      if (/*MUT-PRODAMB*/ holds.length > 1) { out.ambiguous++; return; }
+      if (!holds.length) return;
+      var h = holds[0]; out.tables++;
+      [h.x, h.y].forEach(function (L) {
+        if (out.cols.indexOf(L) < 0) out.cols.push(L);
+        rows.forEach(function (r) { var a = L + r, n = fig(a); if (/*MUT-PROMOTE*/ n && !isNum(a)) { sheet[a] = { v: n.v, t: 'n', text: sheet[a].text }; out.promoted++; } });
+      });
+      out.checks.push({ kind: 'PROD', target: amt, factors: [h.x, h.y], formula: amt + ' = ' + h.x + ' x ' + h.y, dp: dp, body: h.body.slice(), rows: h.body.length, of: rows.length, ok: true });
+    });
+    return out;
+  }
+  function dec0(n) { return decOf(n.d); }
+  function isOne(n) { var x = dec0(n); return x.n === BigInt(10) ** BigInt(x.s); }
+
+  // 8. a TOTAL below a proved subtotal (SHEET_FRONT_DOOR §45 R-C, the smallest correct form). Below a SUM that HELD, the first figure of the SAME column that equals that SUM (total = subtotal), or the SUM plus / minus the figures printed
+  //    between them in that column (tax, discount: z = x + y, z = x - y), is a formula of them - ONLY when it holds as printed, in exact decimals. The signs are read from the page's own figures: a figure printed negative is added as printed;
+  //    a figure that is zero adds as +; when two sign choices both give the printed total the page does not say which, so NOTHING is claimed (counted). The first holding figure ends the stack; a cell that already carries a check ends it too.
+  //    Only held relations are ever recorded: a total that does not equal what is above it is not a failed check (it may be a "paid", a count, a balance), so this rule can never turn an ADDS_UP verdict into DOES_NOT_ADD_UP.
+  function provedStacks(sheet, checks, style) {
+    var out = { checks: [], ambiguous: 0 }, used = {}, MAXFIG = 5, MAXBETWEEN = 4;
+    if (/*MUT-STACKOFF*/ false) return out;
+    checks.forEach(function (c) { if (c.cell) used[c.cell] = 1; });
+    var fig = function (a) { var k = sheet[a]; if (!k || k.t !== 'n') return null; var n = parseNum(k.text, style); return n && !n.dash ? dec0(n) : null; };
+    var add = function (a, b) { var sc = Math.max(a.s, b.s), at = function (x) { return x.n * BigInt(10) ** BigInt(sc - x.s); }; return { n: at(a) + at(b), s: sc }; };
+    var neg = function (x) { return { n: -x.n, s: x.s }; }, eq = function (a, b) { var sc = Math.max(a.s, b.s); return a.n * BigInt(10) ** BigInt(sc - a.s) === b.n * BigInt(10) ** BigInt(sc - b.s); }, isZero = function (x) { return x.n === BigInt(0); };
+    checks.filter(function (c) { return c.kind === 'SUM' && c.ok && c.cell; }).forEach(function (sum) {
+      var m = /^([A-Z]+)(\d+)$/.exec(sum.cell); if (!m) return; var col = m[1], row = Number(m[2]), S = fig(sum.cell); if (!S || isZero(S)) return;
+      var below = []; Object.keys(sheet).forEach(function (a) { var x = /^([A-Z]+)(\d+)$/.exec(a); if (x && x[1] === col && Number(x[2]) > row && fig(a)) below.push(Number(x[2])); }); below.sort(function (p, q) { return p - q; });
+      for (var i = 0; i < below.length && i < MAXFIG; i++) {
+        var z = col + below[i]; if (used[z]) return;   // another formula owns it: the stack stops here
+        var btw = /*MUT-TAXIGN*/ below.slice(0, i).map(function (r) { return col + r; }); if (btw.length > MAXBETWEEN) return;
+        if (btw.some(function (a) { return used[a]; })) return;
+        var Z = fig(z), nzIdx = []; btw.forEach(function (a, j) { if (!isZero(fig(a))) nzIdx.push(j); });
+        var holds = [], combos = Math.pow(2, nzIdx.length);
+        for (var k = 0; k < combos; k++) {
+          var ks = btw.map(function () { return 1; }), acc = S;
+          nzIdx.forEach(function (j, b) { if ((k >> b) & 1) ks[j] = -1; });
+          btw.forEach(function (a, j) { acc = add(acc, ks[j] < 0 ? neg(fig(a)) : fig(a)); });
+          if (/*MUT-STACKHOLD*/ eq(acc, Z)) holds.push(ks);
+        }
+        if (!holds.length) continue;
+        if (/*MUT-STACKAMB*/ holds.length > 1) { out.ambiguous++; return; }
+        var ks1 = holds[0], terms = [{ cell: sum.cell, k: 1 }].concat(btw.map(function (a, j) { return { cell: a, k: ks1[j] }; })), formula = terms.map(function (t, j) { return (t.k > 0 ? (j ? '+' : '') : '-') + t.cell; }).join('');
+        sheet[z].f = sheet[z].f || formula;
+        out.checks.push({ kind: 'TOTAL', cell: z, formula: z + ' = ' + formula, f: formula, terms: terms, printed: sheet[z].v, computed: sheet[z].v, rows: btw.length + 1, of: btw.length + 1, ok: true });
+        used[z] = 1; return;
+      }
+    });
+    return out;
+  }
+
   function read(pages, opts) {
     opts = opts || {}; var t0 = Date.now(), pn = opts.page || 1, items = (pages && pages[pn - 1]) || [];
     var R = readPage(items, pn); if (!R.style) R.style = 'undecided'; R.stats.ms = Date.now() - t0; R.stats.page = pn;
     log('§SHEET_READER verdict=' + R.verdict + ' ok=' + R.ok + ' page=' + pn + ' items=' + R.stats.items + ' lines=' + R.stats.lines + ' cols=' + R.stats.cols + ' cells=' + R.stats.cells +
-      ' blankRows=' + R.stats.blankRows + ' edgeSplits=' + (R.stats.edgeSplits || 0) + ' bandsMerged=' + (R.stats.bandsMerged || 0) + ' boxesTrimmed=' + (R.stats.boxesTrimmed || 0) + ' collisions=' + R.stats.collisions + ' style=' + R.style + ' checks=' + R.checks.length + ' ms=' + R.stats.ms + ' reason="' + R.reason + '"');
+      ' blankRows=' + R.stats.blankRows + ' edgeSplits=' + (R.stats.edgeSplits || 0) + ' bandsMerged=' + (R.stats.bandsMerged || 0) + ' boxesTrimmed=' + (R.stats.boxesTrimmed || 0) + ' collisions=' + R.stats.collisions + ' prodTables=' + (R.stats.prodTables || 0) + ' prodCells=' + (R.stats.prodCells || 0) + ' prodAmbiguous=' + (R.stats.prodAmbiguous || 0) + ' stackTotals=' + (R.stats.stackTotals || 0) + ' stackAmbiguous=' + (R.stats.stackAmbiguous || 0) + ' style=' + R.style + ' checks=' + R.checks.length + ' ms=' + R.stats.ms + ' reason="' + R.reason + '"');
     return R;
   }
   function split(a) { var m = /^([A-Z]+)(\d+)$/.exec(a), c = 0; for (var i = 0; i < m[1].length; i++) c = c * 26 + (m[1].charCodeAt(i) - 64); return [c - 1, Number(m[2]) - 1]; }
@@ -264,5 +354,5 @@
     return wb;
   }
   function toSnapshot(R) { var s = {}; Object.keys(R.sheet).forEach(function (a) { s[a] = { v: R.sheet[a].v, f: R.sheet[a].f || null }; }); return { Report: s }; }
-  return { read: read, toWorkbook: toWorkbook, toSnapshot: toSnapshot, parseNum: parseNum, colName: colName };
+  return { read: read, toWorkbook: toWorkbook, toSnapshot: toSnapshot, parseNum: parseNum, colName: colName, decMulRound: decMulRound };   // decMulRound(a, b, s): {n:BigInt, s} x {n, s} rounded half away from zero to s decimals -> BigInt count of 10^-s (the ONE owner of the product's rounding: the reader proves with it, the writer follows with it)
 });

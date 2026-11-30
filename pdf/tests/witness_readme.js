@@ -55,6 +55,7 @@ function licOf(txt) { var s = []; if (/Apache License\s+Version 2\.0/i.test(txt)
 var LIB_VERSION = {   // where each library's version is stated in the tree (the bullet's version must be this one)
   'pdf.js': function () { var m = /const version="([\d.]+)"/.exec(readTree('modeller/lib/pdfjs/pdf.min.js')); return m && m[1]; },
   'pdf-lib': function () { var m = /pdf-lib ([\d.]+) \(MIT\)/.exec(readTree('pdf/lib/pdf-lib/SOURCE.txt')); return m && m[1]; },
+  'jsQR': function () { var m = /^jsQR ([\d.]+) \(Apache-2\.0\)/m.exec(readTree('pdf/lib/jsqr/SOURCE.txt')); return m && m[1]; },
   'PDFKit': function () { var m = /pdfkit\.standalone\.js` ([\d.]+) \(MIT/.exec(readTree('common/pdfwriter/README.md')); return m && m[1]; },
   'SheetJS': function () { var m = /e\.version="([\d.]+)"/.exec(readTree('erp/xlsx.mini.min.js')); return m && m[1]; }
 };
@@ -253,7 +254,7 @@ async function judgeConcept(md, tag) {
   var miss = need.filter(function (n) { return !sec || !n[1].test(sec); }).map(function (n) { return n[0]; });
   var ok = check('R8', (tag || '') + 'concept', 'the "still concept" section is present with: QR codes, marks beyond page 1, a real drag, Excel / WPS', !miss.length, miss);
   if (tag) return ok;
-  check('R8', 'qr-not-built', 'the README says QR codes are a concept, not in this page: the QR reader (pdf/code_formats.js) is not in the tree; if it lands this line is stale and must change', !exists('pdf/code_formats.js') && !exists('pdf/qr_decode.js'), null);
+  check('R8', 'qr-concept-said', 'the QR reader is in the tree (pdf/code_formats.js) and the README says, in its concept list, that QR codes are read but never tried on a real MyInvois or ZATCA invoice and that validity is not checked (owner 2026-11-30: say what is still concept)', exists('pdf/code_formats.js') && /QR codes on an invoice page\.\*\*[^\n]*never tried on a real MyInvois or ZATCA invoice[^\n]*does not check whether a MyInvois invoice is still valid/.test(sec || ''), null);
   var sfd = bimc('prompts/SHEET_FRONT_DOOR.md');
   if (!sfd) { notJudged('R8', 'limits-block', 'no bim-compiler checkout at ' + BIMC); return; }
   var nt = /\*\*Not tested:\*\* ([\s\S]*?)(?:\n- \*\*|\n###)/.exec(sfd) || /- \*\*Not tested:\*\*([^\n]*(?:\n  [^\n]*)*)/.exec(sfd) || /Not tested:([\s\S]*?)\n\n/.exec(sfd);

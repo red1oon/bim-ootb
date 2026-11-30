@@ -114,6 +114,7 @@ Each line below comes from a file in this download or from a page that answers. 
 - **pdf-lib** 1.17.1: MIT, per its licence file `pdf/lib/pdf-lib/LICENSE.md`. Reorders, rotates and merges pages in Organise. [Project page](https://pdf-lib.js.org/).
 - **PDFKit** 0.15.2: MIT, per its licence file `common/pdfwriter/pdfkit.LICENSE`. Draws the ERP's report pages. [Project page](https://pdfkit.org/).
 - **Liberation Sans, Noto Sans Thai and Noto Sans Lao** fonts: SIL OFL 1.1, per the note `common/pdfwriter/README.md`.
+- **jsQR** 1.4.0: Apache-2.0, per its licence file `pdf/lib/jsqr/LICENSE`. Reads a QR code printed on a page, on your device, when a page may hold one; where the browser has a code reader of its own, that one is used. [Project page](https://github.com/cozmo/jsQR).
 - **SheetJS** 0.18.5, the file `erp/xlsx.mini.min.js`: no licence file ships with it in this download, so no licence is stated here. [Project page](https://sheetjs.com/).
 
 ### The yardstick
@@ -124,6 +125,8 @@ The public tool list of iLovePDF is the list we measure the PDF page against: <h
 
 - **ISO 32000-2** (PDF 2.0), the PDF standard, from the PDF Association's free edition.
 - **EN 16931, Factur-X and ZUGFeRD**, the e-invoice standards for a PDF that carries its own invoice data: [EN 16931 on the European Commission's site](https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/467108974/Registry+of+supporting+artefacts+to+implement+EN16931), [Factur-X](https://fnfe-mpe.org/factur-x/), [ZUGFeRD (FeRD)](https://www.ferd-net.de/). The reader for that data is `pdf/invoice_xml.js`.
+
+- **The QR codes printed on invoices**, each read as its publisher describes it: the MyInvois validation link (Malaysia, LHDN's MyInvois SDK), the ZATCA e-invoice code (Saudi Arabia, [ZATCA's Electronic Invoice Security Features Implementation Standards](https://zatca.gov.sa/ar/E-Invoicing/SystemsDevelopers/Documents/20230519_ZATCA_Electronic_Invoice_Security_Features_Implementation_Standards_vF.pdf)), the Swiss QR-bill ([SIX Implementation Guidelines v2.4](https://www.six-group.com/dam/download/banking-services/standardization/qr-bill/ig-qr-bill-v2.4-en.pdf)) and the EPC payment code (the European Payments Council's guideline EPC069-12). The list of formats is `pdf/code_formats.js`.
 
 ### Public test invoices
 
@@ -143,7 +146,7 @@ The user guide says: "There is no AI and no LLM in this app." <https://red1oon.g
 
 ## What is still concept, not tested in real use
 
-- **QR codes on an invoice page** (reading a MyInvois, ZATCA, Swiss QR-bill or EPC code on the device and checking it against the printed page): a concept, not in this page.
+- **QR codes on an invoice page.** The page reads a MyInvois, ZATCA, Swiss QR-bill or EPC code on your device, checks it against the printed page, and the ERP checks it against the draft. It is a concept: it was never tried on a real MyInvois or ZATCA invoice, it does not check whether a MyInvois invoice is still valid or was cancelled (it gives you the portal's link for that), and India's GST code is not read.
 - **Marks on page 2 and later.** Invoices are marked on page 1, and their lines must be on one page.
 - **Pre-filling the marks on real invoices.** It is proved on the sample invoice this page makes, not on real ones.
 - **A real drag of a file from your file manager** onto the ERP.
