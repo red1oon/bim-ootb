@@ -27,6 +27,7 @@
     var v = { ok: true }; /*MUT-ACCEPT*/ v = await SH.verify(lines);
     if (!v.ok) return { state: 'broken', entries: lines.length, brokenAt: v.brokenAt, why: v.why };
     var history = lines.map(function (l) { return JSON.parse(l); }), snap = SH.asOf(history, history.length), last = history[history.length - 1];
+    Object.keys(snap).forEach(function (k) { if (!Object.keys(snap[k]).length /*MUT-EMPTYSHEET*/) delete snap[k]; });   // a sheet whose every cell was cleared is a page that LEFT the file (Organise, SHEET_FRONT_DOOR §41): not a recorded sheet, and not owed a match against whatever page now has its number
     var out = { state: 'ok', entries: history.length, history: history, snap: snap, head: last.hash, pages: [], of: 0, differ: 0, first: null, kind: null };
     var skip = false; /*MUT-NOBIND*/
     Object.keys(snap).filter(function (s) { return s.indexOf('_door_') !== 0; }).sort(function (a, b) { return (pageOf(a) || 0) - (pageOf(b) || 0); }).forEach(function (s) {

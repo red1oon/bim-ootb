@@ -1,0 +1,7 @@
+pdf-lib 1.17.1 (MIT), vendored UNMODIFIED: dist/pdf-lib.min.js from the npm tarball
+  https://registry.npmjs.org/pdf-lib/-/pdf-lib-1.17.1.tgz
+tarball integrity (registry dist.integrity, verified 2026-11-30):
+  sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw==
+pdf-lib.min.js sha256: 0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f
+LICENSE.md sha256:     f2c9fc00fdb66eb99ac156ba52d734af66d8d309f65753ae809ad34ee2883bcb
+Loaded by pdf/index.html ONLY when Organise is first pressed (SHEET_FRONT_DOOR.md section 41).

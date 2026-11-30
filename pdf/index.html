@@ -9,6 +9,8 @@
      Witness: pdf/tests/witness_edit_sheet.js (W-EDIT-SHEET).
      Mark for the ERP (prompts/SHEET_FRONT_DOOR.md §34.2): which printed text is the partner, the date, the lines; the marks travel inside Download PDF (_door_tags.json) and Download .xlsx (hidden sheet _door_tags),
      so the file dragged onto the ERP opens as its document. The panel (door_roles.js, door_marks.js, ../erp/sheet_door.js, door_marks_panel.js) is loaded on FIRST USE only. Witness: pdf/tests/witness_pdf_marks.js (W-PDF-MARKS).
+     Organise (prompts/SHEET_FRONT_DOOR.md §41): a grid of page thumbnails - select, drag or Alt+Arrow to reorder, rotate, delete, insert blank, extract, split to .zip, add PDF (merge), undo, download. organise.js (the page list and the bytes),
+     organise_ui.js (the screen) and lib/pdf-lib/pdf-lib.min.js (pdf-lib, MIT, unmodified) are loaded on FIRST PRESS only. Witness: pdf/tests/witness_pdf_organise.js (W-PDF-ORGANISE).
      The file is read with the File API and never leaves the device. pdf.js (Apache-2.0) and SheetJS are loaded as separate, unmodified files. -->
 <html lang="en">
 <head>
@@ -26,7 +28,7 @@
   nav.apps { display: flex; gap: 6px; align-items: baseline; margin-right: 6px; white-space: nowrap; } nav.apps span { color: var(--mute); } nav.apps a, nav.apps b { display: inline-block; min-height: 24px; padding: 3px 2px; } nav.apps a { color: var(--accent); text-decoration: none; } nav.apps a:hover { text-decoration: underline; }
   button, input[type=search], input[type=password] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; min-height: 34px; }
   button { cursor: pointer; } button:disabled { opacity: .45; cursor: default; } button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  #stat { color: var(--mute); flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #stat { color: var(--mute); flex: 1 1 100px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   main { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); height: calc(100% - 52px); }
   main.sheet { grid-template-columns: minmax(0, 240px) minmax(0, 1fr) minmax(0, 1fr); }
   aside, #pages, #sheet { overflow: auto; min-height: 0; }
@@ -74,7 +76,7 @@
     header { gap: 4px 6px; padding: 5px 10px; }
     header .ph { display: inline-flex; } header .br { display: block; flex-basis: 100%; height: 0; } .long { display: none; } .short { display: inline; }
     nav.apps { order: 0; flex: 1 1 auto; font-size: 13px; } #b-find { order: 1; min-height: 28px; min-width: 36px; padding: 2px 8px; justify-content: center; } header .br { order: 2; }
-    #b-open, #b-sample, #b-sheet, #b-xlsx, #b-pdf, #b-undo, #b-redo, #pw { order: 3; } #b-undo, #b-redo { padding: 4px 8px; } header button { min-height: 32px; padding: 4px 10px; }
+    #b-open, #b-sample, #b-org, #b-sheet, #b-xlsx, #b-pdf, #b-undo, #b-redo, #pw { order: 3; } #b-undo, #b-redo, #b-org { padding: 4px 8px; } header button { min-height: 32px; padding: 4px 10px; }
     #q { order: 5; flex-basis: 100%; display: none; } header.find #q { display: block; }
     #stat { order: 6; flex-basis: 100%; font-size: 12px; line-height: 16px; }
     main, main.sheet { display: flex; flex-direction: column; height: auto; }
@@ -94,6 +96,7 @@
   <input id="file" type="file" accept="application/pdf,.pdf" hidden>
   <span id="pw"><input id="pw-in" type="password" placeholder="Password" autocomplete="off"><button id="pw-go">Unlock</button><button id="pw-no" type="button">Cancel</button></span>
   <input id="q" type="search" placeholder="Find text" disabled>
+  <button id="b-org" class="ed" aria-label="Organise pages" title="Reorder, rotate, delete, extract, split and merge the pages of this PDF"><span class="long">Organise</span><span class="short">&#9638;</span></button>
   <button id="b-sheet" disabled aria-label="Show grid" title="The page itself is the sheet: edit on it. This shows the cells as a grid beside it"><span class="long">Show grid</span><span class="short">Grid</span></button>
   <button id="b-undo" class="ed" disabled aria-label="Undo" title="Undo the last change (Ctrl+Z)">&#8630;<span class="long"> Undo</span></button>
   <button id="b-redo" class="ed" disabled aria-label="Redo" title="Redo (Ctrl+Shift+Z)">&#8631;<span class="long"> Redo</span></button>
@@ -132,7 +135,7 @@
   function cost(why) { console.log('§PDFED-COST why=' + why + ' pages=' + (S.info ? S.info.pages : 0) + ' canvasesAlive=' + alive() + ' renders=' + S.renders + ' releases=' + S.releases + ' heapMB=' + heap()); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-  async function closeDoc() { if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.undo = []; S.redo = []; S.opens++; $('b-pdf').disabled = true; undoButtons(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
+  async function closeDoc() { if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.undo = []; S.redo = []; S.opens++; $('b-pdf').disabled = true; undoButtons(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
 
   async function openBytes(bytes, name, password) {
     // two opens that overlap (a drop during a slow open, a double tap on the sample): the LAST one asked for wins, the other backs off at each step and
@@ -455,7 +458,7 @@
     if (sv && sv.ok) out = sv.bytes; else if (sv) stat('The history could not be put inside this PDF (' + sv.refused[0].message + '). The PDF is handed back without it.');
     if (S.marks && S.marks.tpl && !asCame) { var mk = await PdfWrite.embedFile(out, DoorMarks.NAME, new TextEncoder().encode(DoorMarks.text(S.marks.tpl))); var mv = DoorMarksPanel.verdict(); console.log('§PDFMARKS-DOWNLOAD ok=' + mk.ok + ' bytes=' + mk.bytes.length + ' marksBytes=' + DoorMarks.text(S.marks.tpl).length + ' replaced=' + mk.replaced + ' ready=' + (mv ? mv.ready : 'n/a')); if (mk.ok) { out = mk.bytes; stat('Saved with its marks. ' + (mv && mv.ready ? mv.words : 'NOT ready for the ERP yet: ' + (mv ? mv.words : 'the marks could not be judged') + ' It would be refused when dropped on the ERP.')); } else stat('The marks could not be put inside this PDF (' + mk.refused[0].message + '). The PDF is handed back without them.'); }   // the marks travel inside the file (§34.1)
     S.lastPdf = out;
-    var name = asCame ? S.name : S.name.replace(/\.pdf$/i, '').replace(/_edited$/, '') + '_edited.pdf', a = el('a'); a.href = URL.createObjectURL(new Blob([S.lastPdf], { type: 'application/pdf' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    var name = asCame || (S.organised && !S.edits) ? S.name : S.name.replace(/\.pdf$/i, '').replace(/_edited$/, '') + '_edited.pdf', a = el('a'); /* an organised file with no edit since keeps its organised name (§41) */ a.href = URL.createObjectURL(new Blob([S.lastPdf], { type: 'application/pdf' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
     if (asCame) stat('Saved exactly as it came: this PDF is password-protected, so nothing was added to it.');
     console.log('§PDFWR-DOWNLOAD file="' + name + '" bytes=' + S.lastPdf.length + ' edits=' + S.edits + ' historyEntries=' + S.history.length + ' verdict=' + (S.read ? S.read.verdict : '') + ' historyInFile=' + !!(sv && sv.ok));
     // the export lists every substituted font still in the file (§18.6); the red boxes are the page's, never in the file
@@ -502,6 +505,21 @@
     if (xmarks) stat(xmarks);
     console.log('§PDFED-XLSX file="' + name + '" bytes=' + S.lastXlsx.length + ' cells=' + Object.keys(RD.sheet).length + ' verdict=' + RD.verdict);
   }
+  // ── Organise (SHEET_FRONT_DOOR §41): pdf-lib, the page list and the screen are loaded on FIRST PRESS (and cached for offline by sw.js); a page that never organises requests none of it ──
+  var ORG_FILES = ['lib/pdf-lib/pdf-lib.min.js', 'organise.js', 'organise_ui.js'], orgLoad = null;
+  function loadOrganise() {
+    return orgLoad || (orgLoad = (async function () {
+      var t0 = performance.now(), bytes = 0;
+      for (var i = 0; i < ORG_FILES.length; i++) { var res = await fetch(ORG_FILES[i]); if (!res.ok) throw new Error(ORG_FILES[i] + ' HTTP ' + res.status); var t = await res.text(); bytes += new TextEncoder().encode(t).length; var sc = document.createElement('script'); sc.textContent = t + '\n//# sourceURL=' + ORG_FILES[i]; document.head.appendChild(sc); }
+      console.log('§PDFORG-LOAD files=' + ORG_FILES.length + ' bytes=' + bytes + ' ms=' + Math.round(performance.now() - t0) + ' heapMB=' + heap());
+    })().catch(function (e) { orgLoad = null; throw e; }));
+  }
+  $('b-org').addEventListener('click', async function () {
+    if (!S.info || S.busy) return;
+    if (S.layer && S.layer.fileWhy && S.layer.fileWhy.reason === 'encrypted') { stat('This PDF is password-protected: organising it would remove its protection.'); console.log('§PDFORG-REFUSED named=encrypted'); return; }   // as §38 D1: our writer writes no encryption
+    await S.pend; try { await loadOrganise(); } catch (e) { stat('The page tools could not be loaded (' + (e && e.message || e) + '). Check the connection and try again.'); return; }
+    PdfOrganiseUI.open();
+  });
   // ── Mark for the ERP (SHEET_FRONT_DOOR §34.2): the panel is loaded on first use, or when a file is opened that carries marks; a page that never marks requests none of it ──
   var MARKS_FILES = ['door_roles.js', 'door_marks.js', '../erp/sheet_door.js', 'door_marks_panel.js'], marksLoad = null;
   var marksHost = {

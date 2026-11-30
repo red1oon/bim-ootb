@@ -43,7 +43,7 @@ Do not open the `.html` files by double-clicking them. A browser blocks a page o
 
 ## Only the PDF page, a smaller download
 
-The PDF page and Sheet history need about 3 MB, not 580 MB. Copy these items out of the download, keeping the same folder names, into one new folder, and start the server in that folder:
+The PDF page and Sheet history need about 4 MB, not 580 MB. Copy these items out of the download, keeping the same folder names, into one new folder, and start the server in that folder:
 
 - `pdf`
 - `modeller/lib/pdfjs`
@@ -52,6 +52,8 @@ The PDF page and Sheet history need about 3 MB, not 580 MB. Copy these items out
 - `erp/sheet_history.js`
 - `erp/sheet_door.js` (only for **Mark for the ERP**; the rest of the page works without it)
 - `erp/sheet_addin`
+
+**Organise** (reorder, rotate, delete, insert blank, extract, split to a .zip, add PDF to merge) loads `pdf/lib/pdf-lib/pdf-lib.min.js`, `pdf/organise.js` and `pdf/organise_ui.js` the first time you press it. They are inside the `pdf` folder, so nothing more is copied. Press Organise once while you are online and it then works with the network off.
 
 ## The ERP and its demo login
 
