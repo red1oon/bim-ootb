@@ -25,10 +25,18 @@
   header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
   header b { font-size: 15px; margin-right: 6px; }
   a.guide { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; color: #b7791f; border-radius: 6px; } a.guide:hover, a.guide:focus-visible { background: rgba(183,121,31,.14); }
+  /* the guide and the README: icons on a phone and a narrow window, icon + WORD from 1260 px (1270 px with a file open) (the owner did not find a bare lightbulb); at the right end of the bar (owner 2026-11-30) */
+  .wd { display: none; }
+  #help { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }   /* the guide and the README move as ONE unit: always the right end of the bar, wrapped or not */
+  a.guide, #b-readme { gap: 4px; }
+  @media (min-width: 761px) { #help a.guide, #help #b-readme { height: 20px; min-height: 20px; } }   /* when the bar wraps, the help sits in the status row, which is 20 px high: no taller than before */
+  #b-readme { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; min-height: 28px; min-width: 28px; padding: 0; line-height: 1; border-color: transparent; background: transparent; color: var(--mute); } #b-readme:hover, #b-readme:focus-visible { background: var(--hit); color: var(--ink); }
+  @media (min-width: 1260px) { body:not(.open) #help a.guide, body:not(.open) #help #b-readme { height: 28px; min-height: 28px; } body:not(.open) .wd { display: inline; } body:not(.open) a.guide { padding: 0 6px; } body:not(.open) #b-readme { width: auto; padding: 0 6px; } body:not(.open) header { gap: 8px 4px; } body:not(.open) header button { padding-left: 6px; padding-right: 6px; } body:not(.open) #stat { flex-basis: 0; } }
+  @media (min-width: 1270px) { body.open #help a.guide, body.open #help #b-readme { height: 28px; min-height: 28px; } body.open .wd { display: inline; } body.open a.guide { padding: 0 6px; } body.open #b-readme { width: auto; padding: 0 6px; } body.open header { gap: 8px 4px; } body.open header button { padding-left: 6px; padding-right: 6px; } body.open #stat { flex-basis: 0; } }   /* the words beside the Guide and README: from 1260 px with no file, from 1270 px with a file open (its bar is fuller): measured so that no width wraps worse than before */
   nav.apps { display: flex; gap: 6px; align-items: baseline; margin-right: 6px; white-space: nowrap; } nav.apps span { color: var(--mute); } nav.apps a, nav.apps b { display: inline-block; min-height: 24px; padding: 3px 2px; } nav.apps a { color: var(--accent); text-decoration: none; } nav.apps a:hover { text-decoration: underline; }
   button, input[type=search], input[type=password] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; min-height: 34px; }
   button { cursor: pointer; } button:disabled { opacity: .45; cursor: default; } button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  #stat { color: var(--mute); flex: 1 1 100px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #stat { color: var(--mute); flex: 1 1 66px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   main { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); height: calc(100% - 52px); }
   main.sheet { grid-template-columns: minmax(0, 240px) minmax(0, 1fr) minmax(0, 1fr); }
   aside, #pages, #sheet { overflow: auto; min-height: 0; }
@@ -56,7 +64,11 @@
   #hist-ask { display: flex; gap: 4px; padding: 4px; } #hist-ask input { flex: 1 1 0; min-width: 0; } #hist-story div { padding: 2px 4px; font-size: 12.5px; overflow-wrap: anywhere; }
   #drop { margin: 12vh auto; max-width: 460px; text-align: center; color: var(--mute); border: 2px dashed var(--line); border-radius: 10px; padding: 36px 20px; }
   #pw { display: none; gap: 6px; align-items: center; } #pw.on { display: flex; }
-  .ph, .short { display: none; } body.open #b-sample { display: none; } .ed { display: none; } body.open .ed { display: inline-block; }
+  .ph, .short { display: none; } .ed { display: none; } body.open .ed { display: inline-block; }
+  /* SHEET_FRONT_DOOR 46 (owner 2026-11-30: "Keep the menu bar clean"): a control that does nothing without a file is hidden until a file is open; the two samples are in the big panel */
+  .needs { display: none; } body.open .needs { display: inline-block; } body:not(.open) #b-find { display: none !important; }
+  #b-closefile { min-height: 28px; padding: 3px 10px; }
+  #drop .dz-msg { color: var(--bad); margin-bottom: 10px; } #drop .dz-1 { color: var(--ink); font-size: 16px; margin-bottom: 6px; } #drop .dz-3 { margin: 14px 0 8px; } .samples { display: flex; gap: 10px; } .samples .sample { flex: 1 1 0; min-width: 0; min-height: 46px; font-size: 15px; padding: 8px 10px; }
   /* the edit layer over the original page (SHEET_FRONT_DOOR §18.5): transparent where the page can be written back, locked elsewhere; marks for the totals */
   .el-layer { position: absolute; inset: 0; z-index: 2; -webkit-user-select: none; user-select: none; }   /* a drag on the page is the sum-box, never a text selection (a selection made the NEXT drag a native drag-and-drop: pointercancel, §20.2 R7) */
   .el-ed input { -webkit-user-select: text; user-select: text; }
@@ -78,38 +90,45 @@
     header .ph { display: inline-flex; } header .br { display: block; flex-basis: 100%; height: 0; } .long { display: none; } .short { display: inline; }
     nav.apps { order: 0; flex: 1 1 auto; font-size: 13px; } #b-find { order: 1; min-height: 28px; min-width: 36px; padding: 2px 8px; justify-content: center; } header .br { order: 2; }
     #b-open, #b-sample, #b-org, #b-sheet, #b-xlsx, #b-pdf, #b-undo, #b-redo, #pw { order: 3; } #b-undo, #b-redo, #b-org { padding: 4px 8px; } header button { min-height: 32px; padding: 4px 10px; }
+    #help { order: 1; }   /* the right end of the first row, after the find button */
     #q { order: 5; flex-basis: 100%; display: none; } header.find #q { display: block; }
     #stat { order: 6; flex-basis: 100%; font-size: 12px; line-height: 16px; }
     main, main.sheet { display: flex; flex-direction: column; height: auto; }
     #sheet { order: 0; border-left: 0; border-bottom: 1px solid var(--line); } main.sheet #pages { display: none; }
     #pages { order: 1; padding: 8px; } aside { order: 2; border-right: 0; border-top: 1px solid var(--line); }
   }
+  @media (min-width: 761px) and (max-width: 1499px) { #b-xlsx .long, #b-pdf .long, #b-closefile .long { display: none; } #b-xlsx .short, #b-pdf .short { display: inline; } }   /* an open file on a mid-width window: the downloads keep their short labels so the Guide and README can carry their words without a second row */
+  @media (max-width: 400px) { header button:not(#b-readme) { padding-left: 6px; padding-right: 6px; } #b-undo, #b-redo, #b-org { padding-left: 5px; padding-right: 5px; } }   /* the x that closes the file needs room in the actions row of a narrow phone */
+  @media (max-width: 340px) { #b-closefile { order: 3; } header { padding-left: 6px; padding-right: 6px; } nav.apps { font-size: 12px; gap: 3px; } }   /* a 320 px phone: the README icon fits in the first row, as it did before the icon came */
 </style>
 </head>
 <body>
 <header>
   <nav class="apps" aria-label="The three pages"><b aria-current="page">PDF</b><span>&middot;</span><a href="../erp/sheet_addin/history.html" title="Sheet history: open the .xlsx this page downloads and see every change">Sheet history</a><span>&middot;</span><a href="../erp/sheet_addin/file_it.html" title="File it: open an invoice workbook and file it into the books">File it</a></nav>
-  <!-- the guide, one press away: the lightbulb is the apps' own guide mark (erp/icons.js lightbulb, viewer guide link) -->
-  <a id="b-guide" class="guide" href="https://red1oon.github.io/BIMCompiler/PdfPageGuide/" target="_blank" rel="noopener" title="Guide: how to use this page (opens in a new tab)" aria-label="Guide: how to use this page (opens in a new tab)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></a>
   <button id="b-find" class="ph" title="Find text" aria-label="Find text" aria-expanded="false">&#128269;</button><span class="br ph"></span>
   <button id="b-open" class="primary" aria-label="Open a PDF">Open<span class="long"> a PDF</span></button>
-  <button id="b-sample" title="Opens a small trial balance report that comes with this page" aria-label="Try a sample report"><span class="long">Try a sample report</span><span class="short">Sample</span></button>
   <input id="file" type="file" accept="application/pdf,.pdf" hidden>
-  <span id="pw"><input id="pw-in" type="password" placeholder="Password" autocomplete="off"><button id="pw-go">Unlock</button><button id="pw-no" type="button">Cancel</button></span>
-  <input id="q" type="search" placeholder="Find text" disabled>
+  <span id="pw"><input id="pw-in" type="password" placeholder="Password" autocomplete="off"><button id="pw-go">Unlock</button><button id="pw-no" type="button">Cancel</button><button id="pw-x" type="button" aria-label="Cancel" title="Cancel (Esc)">&#10005;</button></span>
+  <input id="q" class="needs" type="search" placeholder="Find text" disabled>
   <button id="b-org" class="ed" aria-label="Organise pages" title="Reorder, rotate, delete, extract, split and merge the pages of this PDF"><span class="long">Organise</span><span class="short">&#9638;</span></button>
-  <button id="b-sheet" disabled aria-label="Show grid" title="The page itself is the sheet: edit on it. This shows the cells as a grid beside it"><span class="long">Show grid</span><span class="short">Grid</span></button>
+  <button id="b-sheet" class="needs" disabled aria-label="Show grid" title="The page itself is the sheet: edit on it. This shows the cells as a grid beside it"><span class="long">Show grid</span><span class="short">Grid</span></button>
   <button id="b-undo" class="ed" disabled aria-label="Undo" title="Undo the last change (Ctrl+Z)">&#8630;<span class="long"> Undo</span></button>
   <button id="b-redo" class="ed" disabled aria-label="Redo" title="Redo (Ctrl+Shift+Z)">&#8631;<span class="long"> Redo</span></button>
-  <button id="b-xlsx" disabled aria-label="Download .xlsx"><span class="long">Download .xlsx</span><span class="short">&#11015; .xlsx</span></button>
-  <button id="b-pdf" disabled aria-label="Download PDF"><span class="long">Download PDF</span><span class="short">&#11015; PDF</span></button>
+  <button id="b-xlsx" class="needs" disabled aria-label="Download .xlsx"><span class="long">Download .xlsx</span><span class="short">&#11015; .xlsx</span></button>
+  <button id="b-pdf" class="needs" disabled aria-label="Download PDF"><span class="long">Download PDF</span><span class="short">&#11015; PDF</span></button>
   <span id="stat">Nothing is uploaded: the file stays on this device.</span>
+  <button id="b-closefile" class="needs" type="button" aria-label="Close this file" title="Close this file and go back to the start (Esc closes a panel, not the file)">&#10005;<span class="long"> Close file</span></button>
+  <!-- the guide and the README sit at the RIGHT END of the bar (owner 2026-11-30: "It should be at the right side at the end to get noticed"), each with its word on a wide window; the guide is the apps' own guide mark (erp/icons.js lightbulb); the README is an offline panel of pdf/README.md (SHEET_FRONT_DOOR 44, readme_panel.js: Escape closes it and the focus returns here) -->
+  <span id="help">
+    <a id="b-guide" class="guide" href="https://red1oon.github.io/BIMCompiler/PdfPageGuide/" target="_blank" rel="noopener" title="Guide: how to use this page (opens in a new tab)" aria-label="Guide: how to use this page (opens in a new tab)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><span class="wd">Guide</span></a>
+    <button id="b-readme" type="button" aria-haspopup="dialog" aria-expanded="false" title="README: run it with no internet, the links, the credits" aria-label="README"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8"/><path d="M8 13h6"/></svg><span class="wd">README</span></button>
+  </span>
 </header>
 <main id="main">
   <aside><h3>ERP</h3><button id="b-mark" disabled aria-label="Mark for the ERP" title="Say which text on the page is the partner, the date, the lines: the saved file then opens as its document when you drag it onto the ERP">Mark for the ERP</button><h3>Outline</h3><div id="outline"><div class="none">No file open</div></div><h3>Found</h3><div id="hits"><div class="none">Type in Find text</div></div>
     <h3>Codes</h3><div id="codes-say" class="none">No file open</div><div id="codes"></div>
     <h3>History</h3><div id="hist-say" class="none">No file open</div><div id="hist-ask"><input id="hist-cell" type="search" placeholder="Cell, e.g. D10" aria-label="Cell whose history to show" disabled><button id="hist-go" disabled>Story</button></div><div id="hist-story"></div></aside>
-  <section id="pages"><div id="drop">Open a PDF, or drop one here.<br>Change its text right on the page: tables add up as you type.<br>Pictures and fonts that cannot be written stay exactly as they are.<br>No PDF to hand? Press <b>Try a sample report</b>.<br>Or <button id="b-sample-inv" title="Opens a small invoice that comes with this page, to try Mark for the ERP" aria-label="Try a sample invoice">Try a sample invoice</button> and mark it for the ERP.</div></section>
+  <section id="pages"><div id="drop"><div class="dz-1">Open a PDF, or drop one here.</div><div class="dz-2">Change its text right on the page: tables add up as you type.<br>Pictures and fonts that cannot be written stay exactly as they are.</div><div class="dz-3">No PDF to hand? Try one of these (the invoice is also a place to try Mark for the ERP):</div><div class="samples"><button id="b-sample" class="sample" title="Opens a small trial balance report that comes with this page" aria-label="Try a sample report">Try a sample report</button><button id="b-sample-inv" class="sample" title="Opens a small invoice that comes with this page, to try Mark for the ERP" aria-label="Try a sample invoice">Try a sample invoice</button></div></div></section>
   <section id="sheet"><button id="b-sheet-close" title="Close the sheet" aria-label="Close the sheet">&#10005; Close</button><div id="verdict"></div><table id="grid"></table></section>
 </main>
 <script src="../modeller/lib/pdfjs/pdf.min.js"></script>
@@ -124,6 +143,7 @@
 <script src="pdf_history.js"></script>
 <script src="../modeller/pdf2dxf/pdf_reader.js"></script>
 <script src="edit_layer.js"></script>
+<script src="readme_panel.js"></script>
 <script>
 (function () {
   'use strict';
@@ -139,7 +159,7 @@
   function cost(why) { console.log('§PDFED-COST why=' + why + ' pages=' + (S.info ? S.info.pages : 0) + ' canvasesAlive=' + alive() + ' renders=' + S.renders + ' releases=' + S.releases + ' heapMB=' + heap()); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-  async function closeDoc() { if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.undo = []; S.redo = []; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
+  async function closeDoc() { if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
 
   async function openBytes(bytes, name, password) {
     // two opens that overlap (a drop during a slow open, a double tap on the sample): the LAST one asked for wins, the other backs off at each step and
@@ -153,7 +173,7 @@
     if (!r.ok) {
       showHistory(); console.log('§PDFED-OPEN ok=false named=' + r.named + ' file="' + name + '" message="' + r.message + '"');
       var words = { 'empty': 'This file is empty.', 'not-a-pdf': 'This file is not a PDF.', 'needs-password': 'This PDF is locked. Type its password.', 'wrong-password': 'That password is not correct. Try again.', 'damaged': 'This PDF is damaged and could not be opened (' + r.message + ').' };
-      stat(words[r.named] || r.message); $('pages').innerHTML = ''; $('pages').appendChild(el('div', '', words[r.named] || r.message)).id = 'drop'; $('outline').innerHTML = '<div class="none">No file open</div>';
+      stat(words[r.named] || r.message); showStart(); var said = el('div', 'dz-msg', words[r.named] || r.message); $('drop').insertBefore(said, $('drop').firstChild); $('outline').innerHTML = '<div class="none">No file open</div>';   // the start page again (both samples in it), with what went wrong on top
       if (r.named === 'needs-password' || r.named === 'wrong-password') { $('pw').classList.add('on'); $('pw-in').value = ''; $('pw-in').focus(); }
       return r;
     }
@@ -222,7 +242,8 @@
     if (skip || !S.info || !S.doc || (pageWidth() === S.layW && phone() === S.layPhone)) return;
     var p = S.current, was = S.layW; if (obs) obs.disconnect(); Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {};
     document.querySelectorAll('.pg canvas').forEach(function (c) { c.width = 0; c.height = 0; S.releases++; });
-    layout(); if (p > 1) go(p); mountLayer();
+    var hostEl = $('pages'), frac = hostEl.scrollHeight > 0 ? hostEl.scrollTop / hostEl.scrollHeight : 0;   // SHEET_FRONT_DOOR 46: a panel that narrows the pages and a x that gives the width back keep the reader where they were (the same share of the document, not the top of the page)
+    layout(); if (hostEl.scrollHeight > hostEl.clientHeight + 1 && frac > 0) hostEl.scrollTop = Math.round(frac * hostEl.scrollHeight); else if (p > 1) go(p); mountLayer();
     console.log('§PDFED-RELAYOUT width=' + was + '->' + S.layW + ' phone=' + S.layPhone + ' page=' + p + ' pages=' + S.pgs.length);
   }
   function layout() {
@@ -489,6 +510,7 @@
   }
   async function downloadPdf() {
     if (!S.lastPdf || S.busy) return;
+    S.savedUndo = S.undo.length; S.savedOrg = true; S.markDirty = false;   // what the file holds now is in a download (SHEET_FRONT_DOOR 46: Close asks only about what is not)
     var asCame = !!(S.layer && S.layer.fileWhy && S.layer.fileWhy.reason === 'encrypted' && !S.edits);   // a protected file is handed back exactly as it came, under its own name, nothing added to it (§38 D1)
     await S.pend; var out = S.bytes, sv = S.lines.length && !asCame ? await PdfHistory.save(PdfWrite, S.bytes, S.lines) : null;   // the history goes INSIDE the file handed back (§4.5)
     if (sv && sv.ok) out = sv.bytes; else if (sv) stat('The history could not be put inside this PDF (' + sv.refused[0].message + '). The PDF is handed back without it.');
@@ -510,6 +532,7 @@
     b.style.left = (m.box[0] * k - 2) + 'px'; b.style.top = (m.box[1] * k - 1) + 'px'; b.style.width = ((m.box[2] - m.box[0]) * k + 4) + 'px'; b.style.height = ((m.box[3] - m.box[1]) * k + 2) + 'px'; div.appendChild(b);
   }
   async function download() {
+    S.savedUndo = S.undo.length; S.savedOrg = true; S.markDirty = false;
     var RD = S.read || (S.layer && S.layer.R);   // the grid's sheet, else the page's own (SHEET_FRONT_DOOR §18.5: the page is the sheet)
     if (!RD || !Object.keys(RD.sheet).length) return;
     var pn = RD.stats.page, sh = PdfHistory.sheetOf(pn); await S.pend;
@@ -553,6 +576,7 @@
   $('b-org').addEventListener('click', async function () {
     if (!S.info || S.busy) return;
     if (S.layer && S.layer.fileWhy && S.layer.fileWhy.reason === 'encrypted') { stat('This PDF is password-protected: organising it would remove its protection.'); console.log('§PDFORG-REFUSED named=encrypted'); return; }   // as §38 D1: our writer writes no encryption
+    S.preOrg = { top: $('pages').scrollTop, win: window.scrollY, cur: S.current };   // Done (or its x, or Escape) puts the page back exactly here (SHEET_FRONT_DOOR §46)
     await S.pend; try { await loadOrganise(); } catch (e) { stat('The page tools could not be loaded (' + (e && e.message || e) + '). Check the connection and try again.'); return; }
     PdfOrganiseUI.open();
   });
@@ -561,7 +585,7 @@
   var marksHost = {
     layer: function () { return S.layer; }, sheetOf: PdfHistory.sheetOf, pageCount: function () { return S.info ? S.info.pages : 0; }, said: stat,
     pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, size: function (p) { return S.info && S.info.sizes[p - 1]; },
-    marked: function (tpl) { S.marks = tpl ? { tpl: tpl } : null; if (tpl) { S.lastPdf = S.lastPdf || S.bytes; $('b-pdf').disabled = false; } },   // marking makes the file worth saving
+    marked: function (tpl) { S.marks = tpl ? { tpl: tpl } : null; if (tpl) { S.markDirty = true; S.lastPdf = S.lastPdf || S.bytes; $('b-pdf').disabled = false; } },   // marking makes the file worth saving
     record: recordMarks
   };
   function loadMarks() {
@@ -598,26 +622,54 @@
     DoorMarksPanel.show(S.marks ? { marks: S.marks.tpl } : {});
   });
 
+  new MutationObserver(function () { if (!document.body.classList.contains('org') && S.preOrg) { var p = S.preOrg; S.preOrg = null; requestAnimationFrame(function () { requestAnimationFrame(function () { $('pages').scrollTop = p.top; window.scrollTo(0, p.win); console.log('§PDFORG-RESTORE top=' + Math.round($('pages').scrollTop) + ' win=' + Math.round(window.scrollY)); }); }); } }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   async function take(file) { if (!file) return; stat('Reading ' + file.name + ' ...'); await openBytes(new Uint8Array(await file.arrayBuffer()), file.name); }
 
   $('b-open').addEventListener('click', function () { $('file').click(); });
   // a newcomer with no PDF of their own can still try the page (SHEET_FRONT_DOOR §16.1 F1): the page's own proof file, read like any other
-  $('b-sample').addEventListener('click', async function () { stat('Reading the sample report ...'); try { var r = await fetch('corpus/trial_balance_th.pdf'); if (!r.ok) throw new Error('HTTP ' + r.status); await openBytes(new Uint8Array(await r.arrayBuffer()), 'sample_trial_balance.pdf'); console.log('§PDFED-SAMPLE ok=true'); } catch (e) { stat('The sample could not be loaded (' + (e && e.message || e) + '). Open a PDF of your own instead.'); console.log('§PDFED-SAMPLE ok=false why="' + (e && e.message || e) + '"'); } });
-  // the sample invoice: one page drawn by the repo's own PDF writer (pdf/corpus/make_sample_invoice.js), the GardenWorld demo customer; a place to try Mark for the ERP
-  $('b-sample-inv').addEventListener('click', async function () { stat('Reading the sample invoice ...'); try { var r = await fetch('corpus/sample_invoice.pdf'); if (!r.ok) throw new Error('HTTP ' + r.status); await openBytes(new Uint8Array(await r.arrayBuffer()), 'sample_invoice.pdf'); console.log('§PDFED-SAMPLE ok=true kind=invoice'); } catch (e) { stat('The sample invoice could not be loaded (' + (e && e.message || e) + '). Open a PDF instead.'); } });
+  async function trySample(kind) {
+    var inv = kind === 'invoice', what = inv ? 'invoice' : 'report', file = inv ? 'corpus/sample_invoice.pdf' : 'corpus/trial_balance_th.pdf', name = inv ? 'sample_invoice.pdf' : 'sample_trial_balance.pdf';
+    stat('Reading the sample ' + what + ' ...');
+    try { var r = await fetch(file); if (!r.ok) throw new Error('HTTP ' + r.status); await openBytes(new Uint8Array(await r.arrayBuffer()), name); console.log('§PDFED-SAMPLE ok=true' + (inv ? ' kind=invoice' : '')); }
+    catch (e) { stat('The sample ' + what + ' could not be loaded (' + (e && e.message || e) + '). Open a PDF of your own instead.'); if (!inv) console.log('§PDFED-SAMPLE ok=false why="' + (e && e.message || e) + '"'); }
+  }
+  // a newcomer with no PDF of their own can still try the page (SHEET_FRONT_DOOR §16.1 F1, §46: BOTH samples are in the big panel, side by side, the same size): the page's own proof files, read like any other.
+  //   One listener on the panel's holder, so the start page can be rebuilt (a closed file, a cancelled password) and its buttons still work.
+  $('pages').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('#b-sample, #b-sample-inv'); if (b) trySample(b.id === 'b-sample-inv' ? 'invoice' : 'report'); });
+  // the start page, as it was at load (SHEET_FRONT_DOOR §46): what every ✕ that closes a file returns to
+  var START = $('drop').innerHTML;
+  function showStart() { $('pages').innerHTML = ''; var d = el('div'); d.id = 'drop'; d.innerHTML = START; $('pages').appendChild(d); $('pages').scrollTop = 0; }
   $('file').addEventListener('change', function (e) { take(e.target.files[0]); e.target.value = ''; });
   $('pw-go').addEventListener('click', function () { if (S.bytes) openBytes(S.bytes, S.name, $('pw-in').value); });
   $('pw-in').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('pw-go').click(); });
   // Cancel: the file is let go - no bytes kept, nothing open, the drop area as at the start (§38 D1)
-  $('pw-no').addEventListener('click', async function () {
-    S.asked++; await closeDoc(); S.bytes = null; S.name = ''; $('pw').classList.remove('on'); $('pw-in').value = ''; $('pages').innerHTML = ''; $('pages').appendChild(el('div', '', 'Open a PDF, or drop one here.')).id = 'drop'; $('outline').innerHTML = '<div class="none">No file open</div>';
-    $('b-sheet').disabled = $('b-xlsx').disabled = $('b-mark').disabled = $('q').disabled = true; stat('Cancelled. No file is open: the file stays on this device.'); showHistory(); console.log('§PDFPW-CANCEL open=' + (S.doc ? 'yes' : 'none') + ' bytesKept=' + (S.bytes ? 'yes' : 'no'));
+  async function toStart(message, tag) {
+    S.asked++; await closeDoc(); S.bytes = null; S.name = ''; $('pw').classList.remove('on'); $('pw-in').value = ''; showStart(); $('outline').innerHTML = '<div class="none">No file open</div>';
+    $('b-sheet').disabled = $('b-xlsx').disabled = $('b-mark').disabled = $('q').disabled = true; $('main').classList.remove('sheet'); if (window.DoorMarksPanel) DoorMarksPanel.close(); stat(message); showHistory(); console.log('§PDFPW-CANCEL open=' + (S.doc ? 'yes' : 'none') + ' bytesKept=' + (S.bytes ? 'yes' : 'no') + (tag ? ' via=' + tag : ''));
+  }
+  $('pw-no').addEventListener('click', function () { return toStart('Cancelled. No file is open: the file stays on this device.'); });
+  $('pw-x').addEventListener('click', function () { return toStart('Cancelled. No file is open: the file stays on this device.', 'x'); });
+  // the open FILE has an x: back to the empty start page; it asks first ONLY when something is not in a download (SHEET_FRONT_DOOR §46)
+  function unsaved() { return !!S.info && (S.undo.length !== S.savedUndo || (S.organised && !S.savedOrg) || S.markDirty); }
+  $('b-closefile').addEventListener('click', async function () {
+    if (!S.info && !S.bytes) return;
+    var ask = unsaved(); console.log('§PDFCLOSE file="' + S.name + '" unsaved=' + ask);
+    if (ask && !window.confirm('Close without saving? Your edits are kept only in a download.')) { console.log('§PDFCLOSE kept=true'); return; }
+    await toStart('Closed ' + S.name + '. No file is open: the file stays on this device.', 'file');
+  });
+  // Escape closes the panel or mode that is open (the README, Organise and the marks panel handle their own): the password prompt, then the grid. It never closes the FILE.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    var t = e.target, typing = t && t !== $('pw-in') && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    if (typing || document.body.classList.contains('org') || $('main').classList.contains('marking')) return;
+    if ($('pw').classList.contains('on')) { e.preventDefault(); $('pw-no').click(); return; }
+    if ($('main').classList.contains('sheet')) { e.preventDefault(); $('b-sheet-close').click(); }
   });
   $('q').addEventListener('input', function (e) { find(e.target.value); });
   $('b-sheet').addEventListener('click', readSheet);
   // close = hide only: the sheet as read, its edits and its history stay; Read as sheet brings it back
   $('b-find').addEventListener('click', function () { var h = document.querySelector('header'), on = h.classList.toggle('find'); this.setAttribute('aria-expanded', String(on)); if (on) $('q').focus(); });
-  $('b-sheet-close').addEventListener('click', function () { $('main').classList.remove('sheet'); if (phone()) go(S.current); document.querySelectorAll('.pg .box').forEach(function (b) { b.remove(); }); console.log('§PDFED-SHEET closed=true kept=' + (S.read ? Object.keys(S.read.sheet).length : 0)); });
+  $('b-sheet-close').addEventListener('click', function () { $('main').classList.remove('sheet'); $('b-sheet').focus(); if (phone()) go(S.current); document.querySelectorAll('.pg .box').forEach(function (b) { b.remove(); }); console.log('§PDFED-SHEET closed=true kept=' + (S.read ? Object.keys(S.read.sheet).length : 0)); });
   $('b-xlsx').addEventListener('click', download);
   $('b-pdf').addEventListener('click', downloadPdf);
   $('hist-go').addEventListener('click', function () { storyOf($('hist-cell').value); });

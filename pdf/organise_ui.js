@@ -27,7 +27,7 @@
     '#org { display:none; flex-direction:column; height:calc(100vh - 52px); min-height:0; } @media (max-width:760px){ #org { height:auto; } #og-bar { top:var(--hdr,99px); } }' +
     '#og-bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:4; }' +
     '#og-bar .sp { flex:1 1 auto; } #og-zoom { display:inline-flex; align-items:center; gap:4px; } #og-zoom input[type=range] { width:96px; min-height:0; padding:0; } #og-zoom button { min-width:34px; } #og-count { color:var(--mute); } #og-say { padding:4px 12px; color:var(--mute); min-height:24px; } #og-say.bad { color:var(--bad); }' +
-    '#og-split { display:none; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); } #og-split.on { display:flex; } #og-split input[type=text], #og-split input[type=number] { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 8px; min-height:34px; } #og-split label { display:inline-flex; gap:4px; align-items:center; }' +
+    '#og-split { display:none; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); } #og-split.on { display:flex; } #og-split-x { margin-left:auto; } #og-split input[type=text], #og-split input[type=number] { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 8px; min-height:34px; } #og-split label { display:inline-flex; gap:4px; align-items:center; }' +
     '#og-scroll { flex:1 1 auto; min-height:0; overflow:auto; padding:12px; position:relative; }' +
     '#og-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--thw, 130px) + 16px), 1fr)); gap:14px; position:relative; align-items:start; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }' +
     '.og { position:relative; padding:6px 6px 4px; border:2px solid transparent; border-top:4px solid var(--gc,transparent); border-radius:8px; background:var(--panel); cursor:grab; touch-action:pan-y; outline:none; }' +
@@ -47,18 +47,18 @@
       '<button id="og-extract" title="The selected pages become a new PDF" aria-label="Extract">Extract</button><button id="og-splitb" title="Split into several PDFs" aria-label="Split">Split...</button>' +
       '<button id="og-add" title="Add the pages of other PDFs" aria-label="Add PDF">Add PDF</button><input id="og-file" type="file" accept="application/pdf,.pdf" multiple hidden>' +
       '<button id="og-undo" title="Undo (Ctrl+Z)" aria-label="Undo">&#8630; Undo</button><button id="og-redo" title="Redo (Ctrl+Y)" aria-label="Redo">&#8631; Redo</button>' +
-      '<span id="og-zoom" role="group" aria-label="Thumbnail size"><button id="og-zout" title="Smaller thumbnails (Ctrl+-)" aria-label="Smaller thumbnails">&#8722;</button><input id="og-size" type="range" min="80" max="420" step="10" aria-label="Thumbnail size"><button id="og-zin" title="Larger thumbnails (Ctrl+=)" aria-label="Larger thumbnails">+</button></span><span class="sp"></span><span id="og-count" role="status"></span><button id="og-dl" class="primary" title="Download the organised PDF" aria-label="Download">Download</button><button id="og-done" title="Back to the page" aria-label="Done">Done</button></div>' +
+      '<span id="og-zoom" role="group" aria-label="Thumbnail size"><button id="og-zout" title="Smaller thumbnails (Ctrl+-)" aria-label="Smaller thumbnails">&#8722;</button><input id="og-size" type="range" min="80" max="420" step="10" aria-label="Thumbnail size"><button id="og-zin" title="Larger thumbnails (Ctrl+=)" aria-label="Larger thumbnails">+</button></span><span class="sp"></span><span id="og-count" role="status"></span><button id="og-dl" class="primary" title="Download the organised PDF" aria-label="Download">Download</button><button id="og-done" title="Back to the page" aria-label="Done">Done</button><button id="og-x" title="Done: back to the page (Esc)" aria-label="Done">&#10005;</button></div>' +
       '<div id="og-split" role="group" aria-label="Split"><label><input type="radio" name="ogs" value="ranges" checked> Ranges <input id="og-ranges" type="text" placeholder="1-3, 5, 8-" aria-label="Ranges" size="14"></label>' +
       '<label><input type="radio" name="ogs" value="every"> Every <input id="og-n" type="number" min="1" value="2" aria-label="Every N pages" style="width:5em"> pages</label><label><input type="radio" name="ogs" value="page"> Every page</label>' +
-      '<button id="og-split-go" class="primary">Split</button><button id="og-split-no">Cancel</button></div>' +
+      '<button id="og-split-go" class="primary">Split</button><button id="og-split-no">Cancel</button><button id="og-split-x" title="Cancel (Esc)" aria-label="Cancel">&#10005;</button></div>' +
       '<div id="og-say" role="status" aria-live="polite"></div><div id="og-scroll"><div id="og-grid" role="listbox" aria-multiselectable="true" aria-label="Pages"><div id="og-ins"></div></div></div><div id="og-ghost"></div>';
     $('main').appendChild(sec);
     $('og-rl').onclick = function () { op('rotate', -90); }; $('og-rr').onclick = function () { op('rotate', 90); }; $('og-del').onclick = function () { op('delete'); }; $('og-blank').onclick = function () { op('blank'); };
-    $('og-extract').onclick = extract; $('og-splitb').onclick = function () { $('og-split').classList.toggle('on'); $('og-ranges').focus(); }; $('og-split-no').onclick = function () { $('og-split').classList.remove('on'); }; $('og-split-go').onclick = split;
+    $('og-extract').onclick = extract; $('og-splitb').onclick = function () { $('og-split').classList.toggle('on'); $('og-ranges').focus(); }; $('og-split-no').onclick = $('og-split-x').onclick = function () { $('og-split').classList.remove('on'); }; $('og-split-go').onclick = split;
     $('og-add').onclick = function () { $('og-file').click(); }; $('og-file').onchange = function (e) { addFiles(Array.prototype.slice.call(e.target.files)); e.target.value = ''; };
     $('og-zout').onclick = function () { zoom(-1); }; $('og-zin').onclick = function () { zoom(1); }; $('og-size').oninput = function (e) { setSize(Number(e.target.value)); };
     $('og-scroll').addEventListener('wheel', function (e) { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
-    $('og-undo').onclick = function () { step('undo'); }; $('og-redo').onclick = function () { step('redo'); }; $('og-dl').onclick = download; $('og-done').onclick = done;
+    $('og-undo').onclick = function () { step('undo'); }; $('og-redo').onclick = function () { step('redo'); }; $('og-dl').onclick = download; $('og-done').onclick = $('og-x').onclick = done;
     var g = $('og-grid'); g.addEventListener('pointerdown', down); g.addEventListener('click', click); g.addEventListener('keydown', key); g.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     g.addEventListener('touchmove', function (e) { if (st.drag && st.drag.live && e.cancelable) e.preventDefault(); }, { passive: false });
     window.addEventListener('keydown', globalKey, true);
@@ -202,7 +202,9 @@
     if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); if (!st.sel.length) { st.sel = [i]; } op('delete'); st.refocus = true; render(); }
   }
   function globalKey(e) {
-    if (!st.on) return; var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); if (typing || !(e.ctrlKey || e.metaKey)) { if (e.key === 'Escape' && st.drag) cancel(); return; }
+    if (!st.on) return;
+    if (e.key === 'Escape' && !st.drag) { e.preventDefault(); if ($('og-split').classList.contains('on')) $('og-split').classList.remove('on'); else if (!st.busy) done(); return; }   // SHEET_FRONT_DOOR 46: Escape closes the Split dialog first, then Organise (= Done)
+    var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); if (typing || !(e.ctrlKey || e.metaKey)) { if (e.key === 'Escape' && st.drag) cancel(); return; }
     var k = e.key.toLowerCase();
     if (k === '=' || k === '+') { e.preventDefault(); zoom(1); return; } if (k === '-') { e.preventDefault(); zoom(-1); return; } if (k === '0') { e.preventDefault(); setSize(fitSize()); return; }
     if (k === 'a') { e.preventDefault(); e.stopImmediatePropagation(); st.sel = st.list.map(function (x, i) { return i; }); st.anchor = 0; render(); log('§PDFORG-SELECT sel=all count=' + st.sel.length); }
@@ -318,7 +320,7 @@
   function leave(quiet) {
     if (!st.on) return; st.on = false; clean(); document.body.classList.remove('org'); $('main').classList.remove('org'); $('org').style.display = 'none'; if (obs) obs.disconnect(); obs = null;
     for (var i = 1; i < st.files.length; i++) { try { st.files[i].doc.destroy(); } catch (e) { /* gone */ } }
-    Object.keys(st.nodes).forEach(function (k) { var c = st.nodes[k].querySelector('canvas'); if (c) { c.width = 0; c.height = 0; } st.nodes[k].remove(); }); st.nodes = {}; st.files = []; st.list = []; st.prep = null; if (!quiet) log('§PDFORG-LEAVE');
+    Object.keys(st.nodes).forEach(function (k) { var c = st.nodes[k].querySelector('canvas'); if (c) { c.width = 0; c.height = 0; } st.nodes[k].remove(); }); st.nodes = {}; st.files = []; st.list = []; st.prep = null; if (!quiet) { var ob = document.getElementById('b-org'); if (ob) ob.focus(); log('§PDFORG-LEAVE'); }   // the focus goes back to the button that opened Organise (SHEET_FRONT_DOOR 46)
   }
   window.PdfOrganiseUI = { open: open, leave: leave, active: function () { return st.on; }, state: function () { return { list: st.list.map(function (it) { return { f: it.f, p: it.p, rot: it.rot, blank: !!it.blank }; }), sel: st.sel.slice(), ops: st.ops.slice(), files: st.files.map(function (f) { return f.name; }), undo: st.undo.length, redo: st.redo.length, alive: alive(), renders: st.renders, releases: st.releases }; } };
 })();

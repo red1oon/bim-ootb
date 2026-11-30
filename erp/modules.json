@@ -330,6 +330,7 @@
   "erp/ws_kernel_web.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/genesis.js","erp/overlay/boot.js","erp/ws_kernel.js"],"notDeps":[],"owner":"prompts/SHEET_FRONT_DOOR.md"},
   "erp/xlsx.mini.min.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "erp/zoom_across.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
+  "pdf/readme_panel.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SHEET_FRONT_DOOR.md"},
   "viewer/connect_scene.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/CONNECT_SCENE_SPEC.md"}
  },
  "inline": {
@@ -784,7 +785,8 @@
    {"kind":"tag","as":"../sheet_history.js"},
    {"kind":"tag","as":"host_shim.js"},
    {"kind":"tag","as":"xlsx_host.js"},
-   {"kind":"tag","as":"history.js"}
+   {"kind":"tag","as":"history.js"},
+   {"kind":"tag","as":"../../pdf/readme_panel.js"}
   ],
   "erp/sheet_addin/taskpane.html": [
    {"kind":"tag","as":"../sheet_door.js"},
