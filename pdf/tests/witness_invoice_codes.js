@@ -329,7 +329,9 @@ async function dropOne(browser, base, name, bytes, o) {
 var same = function (a, b) { return J(a) === J(b); };
 async function erpClaims(browser, base, files) {
   var E = enc(); if (!E) { ['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7'].forEach(function (k) { if (want(k)) inconclusive(k, 'the QR encoder (a test dependency) was not fetched'); }); return; }
-  var inv0 = Object.assign({}, CF.CONTROL, { currency: 'USD', sellerVat: 'DE111222333', buyerVat: 'DE444555666', buyerCountry: 'FR', sellerCountry: 'BE' });   // as W-XML-DROP's control: our org = the buyer by name -> a purchase draft, the seller (new, BE) made after the dialog
+  var inv0 = Object.assign({}, CF.CONTROL, { currency: 'USD', sellerVat: 'DE111222333', buyerVat: 'DE444555666', buyerCountry: 'FR', sellerCountry: 'BE',
+    // §42 (merged before this): a supplier invoice keeps its printed tax, so the control's lines carry their VAT category and rate (BT-151 / BT-152) and the breakdown (BG-23) - at 0 %, the demo books' own default tax, so the control drafts as before
+    lines: CF.CONTROL.lines.map(function (l) { return Object.assign({}, l, { vat: { cat: 'Z', rate: '0.00' } }); }), taxes: [{ cat: 'Z', rate: '0.00', basis: CF.CONTROL.lineTotal, amount: '0.00' }] });   // as W-XML-DROP's control: our org = the buyer by name -> a purchase draft, the seller (new, BE) made after the dialog
   var base0 = await CF.controlFile(inv0);
   var qr = function (bytes, payload, x) { return FX.addQr(bytes, payload, { enc: E, as: 'vector', x: x == null ? 440 : x, y: 40, size: 110 }); };
   var zOK = tlvB64(['Control Seller GmbH', 'DE111222333', '2026-11-20T00:00:00Z', '153.50', '0.00']), zBadTotal = tlvB64(['Control Seller GmbH', 'DE111222333', '2026-11-20T00:00:00Z', '189.50', '0.00']), zBadTax = tlvB64(['Control Seller GmbH', 'DE999888777', '2026-11-20T00:00:00Z', '153.50', '0.00']);
