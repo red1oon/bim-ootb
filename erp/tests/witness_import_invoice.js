@@ -246,6 +246,17 @@ function num(x) { return x == null ? null : Number(x); }
     check('P3', 'rows', 'all 5 I_Invoice rows: I_IsImported=Y, each with its OWN invoice line id (distinct), C_Invoice_ID = its invoice', rs.length === 5 && rs.every(function (r) { return r.i_isimported === 'Y' && lid[r.c_invoiceline_id] && r.c_invoice_id != null; }) && Object.keys(lid).length === 5, rs.map(function (r) { return [r.i_isimported, r.c_invoice_id, r.c_invoiceline_id]; }));
   });
 
+  // ═══ P3T TaxAmt on a row (SHEET_FRONT_DOOR.md §42): ImportInvoice.java:770-772 line.setTaxAmt(imp.getTaxAmt()) - a PURCHASE line keeps it (MInvoiceLine.beforeSave :945 recalculates only a sales line or a zero TaxAmt) and the invoice's tax is the SUM of the lines' (MInvoiceTax.calculateTaxFromLines :338-339 "manually entered") ═══
+  var KT1 = 'IINV-TAX-AP', KT2 = 'IINV-TAX-AR', GST = one('SELECT c_tax_id AS t, rate, isdocumentlevel AS d FROM c_tax WHERE c_tax_id=106');
+  guard('P3T', 'taxamt', 'two charge lines of 10.00 on the per-line 7 % tax (' + J(GST) + ') with TaxAmt 0.75 and 0.64 (the books would compute 0.70 each): the PURCHASE invoice keeps 0.75 and 0.64 on its lines and a tax of 1.39 (grand total 21.39); the SALES invoice of the same rows ignores them (0.70 + 0.70 = 1.40, grand total 21.40)', function () {
+    var apx = function (extra) { return apRow(KT1, Object.assign({ c_tax_id: 106 }, extra)); }, arx = function (extra) { return arRow(KT2, Object.assign({ c_tax_id: 106 }, extra)); };
+    var d = declare([apx({ taxamt: 0.75 }), apx({ taxamt: 0.64 }), arx({ taxamt: 0.75 }), arx({ taxamt: 0.64 })]), rT = runInv(P({}), 'P3T');
+    var ap = k.q('SELECT * FROM c_invoice WHERE documentno=? AND c_bpartner_id=?', [KT1, BP.AP.id])[0], ar = k.q('SELECT * FROM c_invoice WHERE documentno=? AND c_bpartner_id=?', [KT2, BP.AR.id])[0];
+    var lap = ap ? ilines(ap.c_invoice_id) : [], lar = ar ? ilines(ar.c_invoice_id) : [], tap = ap ? k.q('SELECT * FROM c_invoicetax WHERE c_invoice_id=?', [ap.c_invoice_id]) : [], tar = ar ? k.q('SELECT * FROM c_invoicetax WHERE c_invoice_id=?', [ar.c_invoice_id]) : [];
+    check('P3T', 'taxamt', 'purchase: line TaxAmt 0.75 / 0.64 kept, invoice tax 1.39, grand total 21.39; sales: TaxAmt ignored, 0.70 / 0.70, tax 1.40, grand total 21.40', d.ok && rT.res.ok && !!ap && !!ar && !!GST && Number(GST.rate) === 7 && GST.d !== 'Y' && lap.map(function (l) { return r2(l.taxamt); }).join() === '0.75,0.64' && sum(tap, 'taxamt') === 1.39 && r2(ap.grandtotal) === 21.39 && lar.map(function (l) { return r2(l.taxamt); }).join() === '0.7,0.7' && sum(tar, 'taxamt') === 1.4 && r2(ar.grandtotal) === 21.4,
+      { d: d.error, ok: rT.res.ok, ap: ap && [ap.totallines, ap.grandtotal], ar: ar && [ar.totallines, ar.grandtotal], lap: lap.map(function (l) { return l.taxamt; }), lar: lar.map(function (l) { return l.taxamt; }), tap: tap.map(function (t) { return t.taxamt; }), tar: tar.map(function (t) { return t.taxamt; }), gst: GST });
+  });
+
   // ═══ P4 ERR: legacy's exact I_ErrorMsg texts (ImportInvoice.java) ═══════════════════════════════════════
   var javaSrc = ''; try { javaSrc = fs.readFileSync((process.env.IINV_JAVA || '/home/red1/idempiere-dev-setup/idempiere/org.adempiere.base.process/src/org/compiere/process/ImportInvoice.java'), 'utf8'); } catch (e) { javaSrc = ''; }
   var NEWBP = 'NEW-IINV-BP', CTRY = one("SELECT countrycode AS c FROM c_country WHERE hasregion='N' AND ad_client_id IN (0,11) ORDER BY c_country_id").c;
