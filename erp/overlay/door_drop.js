@@ -24,6 +24,9 @@
 // A CODE ON THE PAGE IS DATA (SHEET_FRONT_DOOR.md §43): the QR codes of a dropped PDF are read on this device (pdf/code_scan.js; the browser's reader or the vendored jsQR, lazily) and decoded by the ONE table of formats (pdf/code_formats.js).
 //   Their facts CHECK the draft before anything is written: the total (and currency, seller tax number) against the invoice data, or against the marked total - a contradiction is refused in words; a seller tax number the books hold on exactly one
 //   partner picks that partner (supplier invoices); a MyInvois UUID and its verify link go into the drop's own words and the attachment's text note (AD_Attachment.TextMsg) - NO new column. A QR has no line items: it never drafts by itself.
+// A DROPPED MYINVOIS FILE (SHEET_FRONT_DOOR.md §48.3): a file that is neither PDF nor zip and whose text starts '<' or '{' is read by the SAME reader (pdf/invoice_xml.js: UBL 2.1 XML, LHDN's JSON form, the SDK's Get Document answer) and goes through the SAME readData
+//   as a PDF's embedded data. Only the engine and the data readers are loaded (XML_LOAD, picked from PDF_LOAD: no second literal). A 3-letter country (MyInvois writes MYS) becomes the books' own 2-letter code by C_Country.ISOCountryCodeAlpha3 before staging (legacy matches
+//   I_Invoice.CountryCode on C_Country.CountryCode). The MyInvois UUID, status and validation link of a Get Document answer go into the drop's words and the attachment's text note (§43's channel, no new column); a bare UBL file is said to carry no UUID.
 // "USE <NAME>" (§33 change 4): when the printed partner is not found by search key and its printed name equals (trimmed, case-insensitive) the Name of EXACTLY ONE active partner of the client, the dialog offers Use <Name> / Create new / Cancel.
 //   Use changes only the STAGED row's partner key (what a user does in legacy's Import Invoice window before pressing the process); no document or master row is touched, nothing is created.
 // NO per-window / per-table code: the table comes from the engine's answer (res.record.table), its window from ad_table.AD_Window_ID / PO_Window_ID, the key from the committed group.
@@ -40,6 +43,7 @@
   var PDF_LOAD = [['pdfjsLib', '../../modeller/lib/pdfjs/pdf.min.js'], ['SheetHistory', '../sheet_history.js'], LOAD[1], ['ReportReader', '../../pdf/report_reader.js'],
     ['PdfOpen', '../../pdf/pdf_open.js'], ['PdfHistory', '../../pdf/pdf_history.js'], ['DoorRoles', '../../pdf/door_roles.js'], ['DoorMarks', '../../pdf/door_marks.js'], ['InvoiceXml', '../../pdf/invoice_xml.js'], ['DoorXml', '../../pdf/door_xml.js'],
     ['CodeFormats', '../../pdf/code_formats.js'], ['PdfCodes', '../../pdf/code_scan.js']], WORKER = '../../modeller/lib/pdfjs/pdf.worker.min.js';
+  var XML_LOAD = PDF_LOAD.filter(function (x) { return ['SheetDoor', 'DoorRoles', 'DoorMarks', 'InvoiceXml', 'DoorXml'].indexOf(x[0]) >= 0; });   // §48.3 rule 7: a bare e-invoice file needs only the engine and the data readers
   var TAGS = '_door_tags', chain = Promise.resolve(), first = true, firstPdf = true, last = null, CUR = { codes: [] };   // CUR: the QR codes of the PDF being read now (§43; drops are taken one at a time, `chain`)
 
   function log(s) { try { console.log(s); } catch (e) { /* no console */ } }
@@ -312,7 +316,7 @@
     var ours = oursOf(A), sd = DX.side(inv, ours);
     log('§DOOR-DROP-XML-SIDE file="' + name + '" ok=' + sd.ok + ' side=' + sd.side + ' by="' + sd.by + '" seller="' + inv.seller.name + '" buyer="' + inv.buyer.name + '" client="' + ours.client + '" org="' + ours.org + '"');
     if (!sd.ok) return refuse(sd.words, 'xml-side');
-    var raw = r.attachments && r.attachments[window.PdfOpen.MARKS], marks = 'none';
+    var raw = r.attachments && window.PdfOpen && r.attachments[window.PdfOpen.MARKS], marks = 'none';   // a bare e-invoice file (§48.3) carries no marks and loads no PdfOpen
     if (raw) {   // §40 rule 6: the data wins; a marked field that disagrees with it is refused by name (the printed page is read again for the marked cells only)
       var tpl = window.DoorMarks.parse(raw), page = tpl && window.PdfHistory.pageOf(tpl.sheet);
       if (!tpl || !page || page > r.pages) marks = 'unreadable-ignored';
@@ -330,9 +334,38 @@
       log('§DOOR-DROP-XML-TAX file="' + name + '" ok=' + tax.ok + (tax.ok ? ' lines=' + tax.lines.length + ' cents=' + JSON.stringify(tax.lines.map(function (x) { return x.cents; }).filter(function (c) { return c !== '0'; })) + ' precision=' + books.precision : ' rule=' + tax.rule + ' words="' + tax.words + '"'));
       if (!tax.ok) return refuse(tax.words, 'xml-' + tax.rule);
     }
-    var pl = DX.plan(SD, inv, sd.side, tax);
+    var P0 = sd.side === 'supplier' ? inv.seller : inv.buyer, invP = inv;   // §48.3 rule 5: a 3-letter country (ISO 3166 alpha-3, MyInvois's MYS) -> the books' own 2-letter code (C_Country.ISOCountryCodeAlpha3 -> CountryCode), the code legacy's import matches
+    if (P0 && /^[A-Za-z]{3}$/.test(String(P0.country || '').trim())) {
+      var a3 = String(P0.country).trim().toUpperCase(), cc = tip("SELECT countrycode AS c FROM c_country WHERE UPPER(isocountrycodealpha3)=? AND isactive='Y'", [a3]);
+      log('§DOOR-DROP-XML-COUNTRY file="' + name + '" alpha3=' + a3 + ' books=' + cc.map(function (x) { return x.c; }).join(','));
+      if (cc.length !== 1) return refuse('The invoice data gives the country of ' + P0.name + ' as ' + a3 + ', which ' + (cc.length ? 'more than one country' : 'no country') + ' in your books has as its 3-letter code (the Country window).', 'xml-country');
+      var P1 = Object.assign({}, P0, { country: cc[0].c }); invP = Object.assign({}, inv, sd.side === 'supplier' ? { seller: P1 } : { buyer: P1 });
+    }
+    var pl = DX.plan(SD, invP, sd.side, tax);
     log('§DOOR-DROP-XML-PLAN file="' + name + '" side=' + sd.side + ' partner="' + pl.partner.name + '" key="' + pl.partner.key + '" country=' + pl.partner.country + ' lines=' + inv.lines.length + ' marks=' + marks);
     return { tpl: pl.tpl, cells: pl.cells, data: { inv: inv, side: sd.side } };
+  }
+
+  // ── §48.3: a dropped e-invoice FILE (MyInvois UBL XML, its JSON form, or the SDK's Get Document answer; any UBL / CII invoice file) -> readData, as a PDF's embedded data ──
+  function isText(b) { var i = b.length > 2 && b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF ? 3 : 0; while (i < b.length && i < 4096 && (b[i] === 0x20 || b[i] === 0x09 || b[i] === 0x0A || b[i] === 0x0D)) i++; return i < b.length && (b[i] === 0x3C || b[i] === 0x7B); }   // '<' or '{' after a BOM / blanks
+  async function readBare(name, bytes, A) {
+    CUR.codes = [];
+    var refuse = function (words, why) { log('§DOOR-DROP-XML file="' + name + '" refused=' + why); return { words: words }; };
+    try { await loadList(XML_LOAD); } catch (e) { log('§DOOR-DROP-ERROR load ' + (e && e.message)); return { words: 'The ERP could not load what it needs to read this file (' + (e && e.message) + ').' }; }
+    var inv = window.InvoiceXml.parse(window.InvoiceXml.decode(bytes));
+    log('§DOOR-DROP-BARE file="' + name + '" read=' + (inv.error ? 'error' : inv.syntax) + (inv.error ? ' why="' + inv.error + '"' : ' scheme=' + (inv.scheme || '-') + ' type=' + inv.typeCode + ' uuid=' + (inv.myinvois && inv.myinvois.uuid || '-') + ' status=' + (inv.myinvois && inv.myinvois.status || '-')));
+    if (inv.error) return refuse('This file is not marked for the ERP yet, and it is not an invoice the ERP can read as data (' + inv.error + ').', 'bare-unreadable');
+    var r = await readData(name, { attachments: {} }, { found: true, name: name, inv: inv }, A, refuse);
+    if (r.data) r.data.kind = /^\s*\{/.test(window.InvoiceXml.decode(bytes.slice(0, 64)).replace(/^\uFEFF/, '')) ? 'json-data' : 'xml-data';
+    return r;
+  }
+  // what a MyInvois document's drop says (the drop's words and the attachment's text note): its UUID, its status when downloaded and the validation link the SDK describes ({envbaseurl}/{uuid}/share/{longId}, Get Document) - or that the file carries none
+  function myinvoisSaid(inv) {
+    if (!inv || inv.scheme !== 'MyInvois') return '';
+    var m = inv.myinvois;
+    if (!m || !m.uuid) return 'This file is a MyInvois ' + window.InvoiceXml.MYINVOIS_TYPES[inv.typeCode] + '; it does not carry its MyInvois UUID (the QR code on its PDF does).';
+    var link = m.longId && /^[A-Za-z0-9]+$/.test(m.uuid) && /^[A-Za-z0-9]+$/.test(m.longId) ? 'https://myinvois.hasil.gov.my/' + m.uuid + '/share/' + m.longId : null;
+    return 'MyInvois e-invoice UUID ' + m.uuid + (m.status ? ', status ' + m.status + ' when this file was downloaded' : '') + (m.validated ? ', validated ' + m.validated : '') + '.' + (link ? ' Its validation link on the production portal: ' + link + ' (an e-invoice issued in LHDN\'s sandbox has the same path on preprod.myinvois.hasil.gov.my).' : ' The file gives no long id, so no validation link can be made.') + ' Whether it is still valid can be told only by the portal.';
   }
 
   // one file, from bytes to words. Returns { name, state: 'drafted'|'refused', text, ... }
@@ -342,6 +375,7 @@
     if (A.actor == null || A.clientId == null || !window.__idmpDb || !window.__crud) return done('refused', 'Log in first, then drop the file.');
     var zip = bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b, wb = null, pdf = null;
     if (isPdf(bytes)) { pdf = await readPdf(name, bytes, A); if (pdf.words) return done('refused', pdf.words); }
+    else if (!zip && isText(bytes)) { pdf = await readBare(name, bytes, A); if (pdf.words) return done('refused', pdf.words); }   // §48.3: an e-invoice file (the variable keeps its name: what follows is the PDF data path, unchanged)
     else if (zip) {
       try { await loadAll(); } catch (e) { log('§DOOR-DROP-ERROR load ' + (e && e.message)); return done('refused', 'The ERP could not load what it needs to read this file (' + (e && e.message) + ').'); }
       try { wb = window.XLSX.read(bytes, Object.assign({ type: 'array' }, window.SheetAddinXlsx.READ)); } catch (e) { wb = null; }   // a zip that is no workbook is a file with no marks
@@ -363,6 +397,8 @@
     var rec = r.record, at = whereIs(rec, out.ops, out.cr), att = null, attErr = null;
     if (at.id == null) log('§DOOR-DROP-ERROR the committed record could not be found again (' + rec.table + ' ' + rec.documentno + ')');
     if (pdf && CUR.codes.length) at.note = codeNote(CUR.codes);   // §43: what the QR codes said goes in the attachment's text note
+    var mySaid = pdf && pdf.data ? myinvoisSaid(pdf.data.inv) : '';   // §48.3 rule 4
+    if (mySaid) at.note = (at.note ? at.note + ' ' : '') + mySaid;
     try { if (at.id == null) throw new Error('the new record could not be found'); att = await attach(rec, at, file, bytes); if (!att.ok) attErr = 'not saved'; } catch (e) { attErr = e && e.message || String(e); }
     var shown = false; try { shown = !!(window.IdmpHost && at.windowId != null && at.id != null && window.IdmpHost.zoom(at.windowId, null, at.id)); } catch (e) { shown = false; }
     var taxNote = '';   // a CUSTOMER invoice keeps the BOOKS' tax (our own tax rules made it; §40, §42 rule 3); when that makes another total than the data's, say so. A supplier invoice keeps the data's tax (§42): the engine refuses a draft whose total is not BT-112
@@ -372,8 +408,9 @@
       if (!same) taxNote = ' The ERP\'s own tax makes the total ' + (fg && window.SheetDoor.decStr(fg)) + '; the invoice data says ' + window.SheetDoor.decStr(dg) + '.';
     }
     if (pdf && CUR.codes.length) taxNote += ' ' + codeSaid(CUR.codes) + (out.used && out.used.byTaxId ? ' The partner was found by the tax number ' + out.used.byTaxId + ' that code gives.' : '');   // §43: the codes, in the drop's own words
+    if (mySaid) taxNote += ' ' + mySaid;
     var words = 'Drafted: ' + (rec.doctype || 'document') + ' ' + rec.documentno + ', ' + (r.invoice && r.invoice.docstatusname || 'In Progress') + '.' + taxNote + (out.used ? ' Used the existing Business Partner ' + out.used.name + ' (key ' + out.used.value + ').' : '') + (madeWords() ? ' Created: ' + madeWords() + '.' : '') + ' Open it and press Complete.' + (attErr ? ' The file could not be attached (' + attErr + ').' : '');
-    log('§DOOR-DROP-DRAFT file="' + name + '" table=' + rec.table + ' record=' + at.id + ' documentno=' + rec.documentno + ' window=' + at.windowId + ' shown=' + shown + ' attached=' + (!attErr) + ' ops=' + out.ops.length + ' gid=' + (out.cr && out.cr.gid) + ' groups=' + (out.groups ? out.groups.length + 1 : 1) + ' created=' + (madeWords() || '-') + ' kind=' + (pdf ? (pdf.data ? 'pdf-data' : 'pdf') : 'xlsx') + (out.used ? ' used=' + out.used.value : ''));
+    log('§DOOR-DROP-DRAFT file="' + name + '" table=' + rec.table + ' record=' + at.id + ' documentno=' + rec.documentno + ' window=' + at.windowId + ' shown=' + shown + ' attached=' + (!attErr) + ' ops=' + out.ops.length + ' gid=' + (out.cr && out.cr.gid) + ' groups=' + (out.groups ? out.groups.length + 1 : 1) + ' created=' + (madeWords() || '-') + ' kind=' + (pdf ? (pdf.data ? (pdf.data.kind || 'pdf-data') : 'pdf') : 'xlsx') + (mySaid ? ' myinvois=' + (pdf.data.inv.myinvois && pdf.data.inv.myinvois.uuid || 'no-uuid') : '') + (out.used ? ' used=' + out.used.value : ''));
     return done('drafted', words, { record: at.id, table: rec.table, documentno: rec.documentno, windowId: at.windowId, attached: !attErr, shown: shown });
   }
 

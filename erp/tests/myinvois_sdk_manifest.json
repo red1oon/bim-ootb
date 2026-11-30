@@ -1,0 +1,228 @@
+{
+ "source": "LHDN MyInvois SDK samples, https://sdk.myinvois.hasil.gov.my/sample/ (downloaded 2026-11-30)",
+ "licence": "The SDK pages say only 'Copyright 2024 - Lembaga Hasil Dalam Negeri Malaysia'; no licence to redistribute was found, so the files are NOT committed. Download them yourself (one command below) into MI_SDK (default /tmp/myinvois_sdk).",
+ "download": "mkdir -p /tmp/myinvois_sdk && cd /tmp/myinvois_sdk && node -e \"require('/path/to/erp/tests/myinvois_sdk_manifest.json').files.forEach(f=>console.log(f.url))\" | xargs -n1 curl -sO",
+ "used_by": "erp/tests/witness_myinvois.js (W-MYINVOIS, bim-compiler prompts/SHEET_FRONT_DOOR.md 48.3)",
+ "files": [
+  {
+   "name": "1.0-Credit-Note-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Credit-Note-Sample.json",
+   "sha256": "41b5ea66a3e0671c80d73e8a67bebed3a0a9e0c3f3eb9dded7f027ea82bef710"
+  },
+  {
+   "name": "1.0-Credit-Note-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Credit-Note-Sample.xml",
+   "sha256": "1c856944a50a2ae41975bb22b744e5164359c63724d92435e44a08c514312a01"
+  },
+  {
+   "name": "1.0-Debit-Note-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Debit-Note-Sample.json",
+   "sha256": "3a833f9a5ff60b09a0b4a5aeb837b87ec4ed7a7e94d83ade23c3b8391f668986"
+  },
+  {
+   "name": "1.0-Debit-Note-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Debit-Note-Sample.xml",
+   "sha256": "268c9e262269d73e9f21ba65aac2d978502c601532196ee24e0bab39c7487845"
+  },
+  {
+   "name": "1.0-Invoice-Consolidated-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Invoice-Consolidated-Sample.json",
+   "sha256": "811536b5139dca608794d1c5e9a1696d24734c2316851a857cba4aeebad5fffc"
+  },
+  {
+   "name": "1.0-Invoice-Consolidated-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Invoice-Consolidated-Sample.xml",
+   "sha256": "3a012f5139b3110b8a0ad61da6e5a31c01641c227bc2569f4261584b329151c3"
+  },
+  {
+   "name": "1.0-Invoice-ForeignCurrency-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Invoice-ForeignCurrency-Sample.json",
+   "sha256": "f80237e39ea96e79eaeb3508476b30c0d32697cddfe0d342dd046de357d69204"
+  },
+  {
+   "name": "1.0-Invoice-ForeignCurrency-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Invoice-ForeignCurrency-Sample.xml",
+   "sha256": "1e2a7801123d2735a7d55d801f3e9d991552c60150d5b6a6dbbd282197088311"
+  },
+  {
+   "name": "1.0-Invoice-MultiLineItem-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Invoice-MultiLineItem-Sample.json",
+   "sha256": "8ad588691fd072095d62cdc6eb0ef82dc44f7bdaa06aacb41bc72003f6ca50ef"
+  },
+  {
+   "name": "1.0-Invoice-MultiLineItem-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Invoice-MultiLineItem-Sample.xml",
+   "sha256": "80e2b461eb67757c2b8a0b92581f3662e137730981e507985e8c64ec69201d43"
+  },
+  {
+   "name": "1.0-Invoice-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Invoice-Sample.json",
+   "sha256": "b2188342d5e955598b9b602566488512eaf67ce60e73f51eaf35949712cdc5f9"
+  },
+  {
+   "name": "1.0-Invoice-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Invoice-Sample.xml",
+   "sha256": "2ef20ebfe8a20f8d987d218a12dc98daa31372daa2448ab077b6d11d17a548fe"
+  },
+  {
+   "name": "1.0-Refund-Note-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Refund-Note-Sample.json",
+   "sha256": "bbfc29cb8b46a7b71076485f7ff1d93a8c40a131f38645aa2586408466cce356"
+  },
+  {
+   "name": "1.0-Refund-Note-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Refund-Note-Sample.xml",
+   "sha256": "27a5fd482904c18ee2d580a5e3b7aa0703c0c694c9d9f3155e9674883d14e034"
+  },
+  {
+   "name": "1.0-Self-Billed-Credit-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Self-Billed-Credit-Sample.json",
+   "sha256": "67f812cf728c1487a950aa0b771dbe6300d864c49d013c2433cd5448bcbfec1c"
+  },
+  {
+   "name": "1.0-Self-Billed-Credit-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Self-Billed-Credit-Sample.xml",
+   "sha256": "0075a64b3988bc770b515af7f03699d844480f9cafaf37d8e0cb89a10560e989"
+  },
+  {
+   "name": "1.0-Self-Billed-Debit-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Self-Billed-Debit-Sample.json",
+   "sha256": "ea892894400061cd627d78261e6be1846e5bd0347534054924fb1d5390b076f6"
+  },
+  {
+   "name": "1.0-Self-Billed-Debit-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Self-Billed-Debit-Sample.xml",
+   "sha256": "b4504812bb7156613f5562ff19474a5261093fa3ef26eb3bf781295e0f2929c0"
+  },
+  {
+   "name": "1.0-Self-Billed-Invoice-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Self-Billed-Invoice-Sample.json",
+   "sha256": "c82ded42ec98ea26eb5eb8733ac98b07d8af2d1360457b880caeab227f681dc7"
+  },
+  {
+   "name": "1.0-Self-Billed-Invoice-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Self-Billed-Invoice-Sample.xml",
+   "sha256": "9e12156798fe406fe02e3d3153916fc217ac96b4b5a7175617ce5dc86227058d"
+  },
+  {
+   "name": "1.0-Self-Billed-Refund-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Self-Billed-Refund-Sample.json",
+   "sha256": "8c4fca02fbd6c5ec9c4cbd7c8cd386ecf74fd646775f04fe06f32298a7d4a8c0"
+  },
+  {
+   "name": "1.0-Self-Billed-Refund-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.0-Self-Billed-Refund-Sample.xml",
+   "sha256": "0a7d8120861a839044eeba64b9e3e2204b102b53911cba76a5b602a980a49773"
+  },
+  {
+   "name": "1.1-Credit-Note-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Credit-Note-Sample.json",
+   "sha256": "df47e44dc8a60e3e85c738da98c7c16a26f3b2226dc4a6e31b123f11e02de0f8"
+  },
+  {
+   "name": "1.1-Credit-Note-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Credit-Note-Sample.xml",
+   "sha256": "3e8b4e18156035fa37af54139a81973967abd0ac61a0bebb462e91e2cf986bea"
+  },
+  {
+   "name": "1.1-Debit-Note-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Debit-Note-Sample.json",
+   "sha256": "356f863681f00a235d835c4a02521f7836bc55a377db1ccf62445182a39157e1"
+  },
+  {
+   "name": "1.1-Debit-Note-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Debit-Note-Sample.xml",
+   "sha256": "a1f3669f6c18e3992ff1c9d49ee07828410a14502cd253a983c3b2d8cfeaa716"
+  },
+  {
+   "name": "1.1-Invoice-Consolidated-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Invoice-Consolidated-Sample.json",
+   "sha256": "23bb6304ad92657535cf8ebc4e7a7580199905eacd5c99fb841e1b332f5caf13"
+  },
+  {
+   "name": "1.1-Invoice-Consolidated-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Invoice-Consolidated-Sample.xml",
+   "sha256": "1804cd2695e8d1efd80254aa1abb854ba0c13d656f295d3a20472718ef9a223a"
+  },
+  {
+   "name": "1.1-Invoice-ForeignCurrency-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Invoice-ForeignCurrency-Sample.json",
+   "sha256": "8159ce7732aa919c34bc7dcd8011f0d75c74c9dbb60093b212adcb7e2f5d096a"
+  },
+  {
+   "name": "1.1-Invoice-ForeignCurrency-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Invoice-ForeignCurrency-Sample.xml",
+   "sha256": "4089cfffdde41c430eb253a95630aaaeb1c1bea04ce004d4185d5aeaf876e270"
+  },
+  {
+   "name": "1.1-Invoice-MultiLineItem-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Invoice-MultiLineItem-Sample.json",
+   "sha256": "cc2a3f8dc74146d6b72a4ed22eb4c60717116e22739848e545d9587c67bf1c58"
+  },
+  {
+   "name": "1.1-Invoice-MultiLineItem-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Invoice-MultiLineItem-Sample.xml",
+   "sha256": "dee204d33b2f71bbc2c9a7b36e9340de573d40d23f8ff333e111632644b85512"
+  },
+  {
+   "name": "1.1-Invoice-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Invoice-Sample.json",
+   "sha256": "60cc77c5a4efcd482ffae09c8c447c7195b52380076dcce4fc2c77fb90b31395"
+  },
+  {
+   "name": "1.1-Invoice-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Invoice-Sample.xml",
+   "sha256": "ca703b482e5daf8012000c1354773dcf6cadd75b4a3b0db3f6ebcee35c1bd44c"
+  },
+  {
+   "name": "1.1-Refund-Note-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Refund-Note-Sample.json",
+   "sha256": "da6c268504d0ee23a4cce54fadbd82f573de4bb24b2f81ae0dac708f703c383d"
+  },
+  {
+   "name": "1.1-Refund-Note-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Refund-Note-Sample.xml",
+   "sha256": "f4c9ca5da5c784aa539c91f5815d8b21f7f69ce461d6fa37c38572186e128089"
+  },
+  {
+   "name": "1.1-Self-Billed-Credit-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Self-Billed-Credit-Sample.json",
+   "sha256": "8d1c7d5a32cfac6fbbf8cf3f9abc502c0d46e842f2a955180ec8cd6395712dee"
+  },
+  {
+   "name": "1.1-Self-Billed-Credit-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Self-Billed-Credit-Sample.xml",
+   "sha256": "3a9b53849aa40ae93cf89d32df98306ce9e36178687d813384fd0afb6f0e317c"
+  },
+  {
+   "name": "1.1-Self-Billed-Debit-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Self-Billed-Debit-Sample.json",
+   "sha256": "1569898927821a624d211189df574b16456bf85620659d64818662475ddad30f"
+  },
+  {
+   "name": "1.1-Self-Billed-Debit-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Self-Billed-Debit-Sample.xml",
+   "sha256": "4936b23173b28a7e7f0b65992f1af19d627de5697ff0e4c4074e7cbee578ecb0"
+  },
+  {
+   "name": "1.1-Self-Billed-Invoice-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Self-Billed-Invoice-Sample.json",
+   "sha256": "d54fd101dbd2d52c5facc75fbef92413690b0ddf569fe78198a414986dee1add"
+  },
+  {
+   "name": "1.1-Self-Billed-Invoice-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Self-Billed-Invoice-Sample.xml",
+   "sha256": "97758351ac3cae7cef2d8ef655a0d84c875deb2025ab5f6d384bac4e37e60105"
+  },
+  {
+   "name": "1.1-Self-Billed-Refund-Sample.json",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Self-Billed-Refund-Sample.json",
+   "sha256": "356f01998c5ee3434fbc96de7bbec32e67ec50ae3c4c10a5f5bb44ce608e04ba"
+  },
+  {
+   "name": "1.1-Self-Billed-Refund-Sample.xml",
+   "url": "https://sdk.myinvois.hasil.gov.my/files/sdksamples/1.1-Self-Billed-Refund-Sample.xml",
+   "sha256": "90c32e6910b3dbc23c23fe763e3c9cdbfbf517887de46dfe7aea583ce298cbed"
+  }
+ ]
+}

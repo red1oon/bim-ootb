@@ -1,11 +1,11 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
 // invoice_xml.js - the ONE reader of an invoice that rides inside a PDF as an embedded XML file: Factur-X / ZUGFeRD (UN/CEFACT CII, ZUGFeRD 1.0 and 2.x, XRechnung-CII) and UBL 2.x. PURE (node + browser, UMD): bytes / text in, a described invoice out.
-// Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §40 rule (1) - Witnesses: W-XML-DROP (erp/tests/witness_xml_drop.js) and W-HAND-MARKS (pdf/tests/witness_hand_marks_oracle.js, which reads the SAME file as its oracle: one reader, no second copy).
+// Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §40 rule (1) and §48.3 rules (1)-(4) (a MyInvois file: UBL 2.1 XML, LHDN's JSON form of it, the SDK's Get Document answer; W-MYINVOIS erp/tests/witness_myinvois.js) - Witnesses: W-XML-DROP (erp/tests/witness_xml_drop.js) and W-HAND-MARKS (pdf/tests/witness_hand_marks_oracle.js, which reads the SAME file as its oracle: one reader, no second copy).
 // Reads only. Nothing is judged here (the arithmetic and the side are pdf/door_xml.js) and nothing is defaulted: a value the data does not carry is null, never a guess. Amounts stay the data's own decimal STRINGS (no floats).
 // The names of the business terms (BT-n) and of the business groups are those of EN 16931-1 (CEN, 2017), the semantic model both syntaxes carry; each field below says which term it is.
 // API: parse(text) -> invoice | { error } ; find(attachments) -> { found:false, ignored:[{name, why}] } | { found:true, name, inv } | { found:true, name, error } ; decode(bytes) -> text ; CREDIT (the credit-note type codes)
-//   invoice = { syntax:'CII'|'UBL', profile (guideline id, BT-24), typeCode (BT-3), number (BT-1), date (BT-2, ISO), currency (BT-5),
+//   invoice = { syntax:'CII'|'UBL', scheme:'MyInvois' (a UBL invoice typed by LHDN's own list, MYINVOIS_TYPES) | undefined, myinvois:{ uuid, longId, status, validated, typeName } (only from a Get Document answer), profile (guideline id, BT-24), typeCode (BT-3), number (BT-1), date (BT-2, ISO), currency (BT-5),
 //     seller / buyer = { name (BT-27 / BT-44), country (BT-40 / BT-55), taxIds:[{scheme,id}] (BT-31 / BT-48 VAT id and the other tax registrations), legalId, address1 (BT-35 / BT-50), address2 (BT-36 / BT-51), city (BT-37 / BT-52), postal (BT-38 / BT-53), region (BT-39 / BT-54),
 //       contact, phone, email (BT-41..43 / BT-56..58) },
 //     lineTotal (BT-106), allowanceTotal (BT-107), chargeTotal (BT-108), taxBasis (BT-109), tax (BT-110), grand (BT-112), prepaid (BT-113), rounding (BT-114), due (BT-115),
@@ -18,6 +18,8 @@
   // 262 consolidated credit note - goods and services, 296 credit note for price variation, 308 delcredere credit note, 381 credit note, 396 factored credit note, 420 optical character reading (OCR) payment credit note,
   // 458 reversal of debit, 532 forwarder's credit note. Anything else in that list is an invoice-like document (380 commercial invoice, 384 corrected, 389 self-billed, 875 partial construction, 751 invoice information ...).
   var CREDIT = ['81', '83', '261', '262', '296', '308', '381', '396', '420', '458', '532'];
+  // LHDN MyInvois e-invoice types (sdk.myinvois.hasil.gov.my/codes/e-invoice-types/). Only an invoice (01) and a self-billed invoice (11) are invoices; UNTDID 1001's codes are 3 digits except 81 / 83, none of them here (§48.3 rule 3)
+  var MYINVOIS_TYPES = { '01': 'Invoice', '02': 'Credit Note', '03': 'Debit Note', '04': 'Refund Note', '11': 'Self-billed Invoice', '12': 'Self-billed Credit Note', '13': 'Self-billed Debit Note', '14': 'Self-billed Refund Note' };
 
   // ── a minimal tree reader: local names only, attributes, text; entities and CDATA. (No library: the page has none either, and the XML here is only READ.) ──
   function xmlTree(src) {
@@ -93,9 +95,11 @@
   function ublParty(side, root) {
     var p = at(root, side + '/Party'); if (!p) return { name: null, country: null, taxIds: [], legalId: null, address1: null, address2: null, city: null, postal: null, region: null, contact: null, phone: null, email: null };
     var ad = kids(p, 'PostalAddress')[0], ct = kids(p, 'Contact')[0], le = kids(p, 'PartyLegalEntity')[0];
-    return { name: tx(kid(le, 'RegistrationName')) || tx(at(p, 'PartyName/Name')), country: tx(kid(ad, 'Country/IdentificationCode')), address1: tx(kid(ad, 'StreetName')), address2: tx(kid(ad, 'AdditionalStreetName')), city: tx(kid(ad, 'CityName')), postal: tx(kid(ad, 'PostalZone')), region: tx(kid(ad, 'CountrySubentity')),
-      taxIds: kids(p, 'PartyTaxScheme').map(function (r) { var id = kids(r, 'CompanyID')[0]; return id && tx(id) ? { scheme: tx(kid(r, 'TaxScheme/ID')), id: tx(id) } : null; }).filter(Boolean),
-      legalId: tx(kid(le, 'CompanyID')), contact: tx(kid(ct, 'Name')), phone: tx(kid(ct, 'Telephone')), email: tx(kid(ct, 'ElectronicMail')) };
+    var pid = function (scheme) { return kids(p, 'PartyIdentification').map(function (r) { return kids(r, 'ID')[0]; }).filter(function (id) { return id && id.a.schemeID === scheme && tx(id); }).map(tx); };   // MyInvois: the TIN and the BRN are PartyIdentification ids by schemeID (§48.3 rule 2)
+    var adl = kids(ad, 'AddressLine').map(function (x) { return tx(kid(x, 'Line')); }).filter(Boolean), street = tx(kid(ad, 'StreetName'));   // MyInvois writes AddressLine/Line, no StreetName
+    return { name: tx(kid(le, 'RegistrationName')) || tx(at(p, 'PartyName/Name')), country: tx(kid(ad, 'Country/IdentificationCode')), address1: street || adl[0] || null, address2: street ? tx(kid(ad, 'AdditionalStreetName')) : (adl.slice(1).join(', ') || null), city: tx(kid(ad, 'CityName')), postal: tx(kid(ad, 'PostalZone')), region: tx(kid(ad, 'CountrySubentity')),
+      taxIds: kids(p, 'PartyTaxScheme').map(function (r) { var id = kids(r, 'CompanyID')[0]; return id && tx(id) ? { scheme: tx(kid(r, 'TaxScheme/ID')), id: tx(id) } : null; }).filter(Boolean).concat(pid('TIN').map(function (id) { return { scheme: 'TIN', id: id }; })),
+      legalId: tx(kid(le, 'CompanyID')) || pid('BRN')[0] || null, contact: tx(kid(ct, 'Name')), phone: tx(kid(ct, 'Telephone')), email: tx(kid(ct, 'ElectronicMail')) };
   }
   function ublAC(list) { return list.map(function (a) { return { charge: flag(kids(a, 'ChargeIndicator')[0]), amount: tx(kids(a, 'Amount')[0]) }; }); }
   function parseUBL(root) {
@@ -103,25 +107,52 @@
     var tts = kids(root, 'TaxTotal'), tt = tts.filter(function (t) { var a = kids(t, 'TaxAmount')[0]; return a && (!a.a.currencyID || a.a.currencyID === cur); })[0] || tts[0] || null;
     var lines = kids(root, 'InvoiceLine').map(function (li) {
       var q = kids(li, 'InvoicedQuantity')[0], it = kids(li, 'Item')[0], pr = kids(li, 'Price')[0];
-      return { id: tx(kids(li, 'ID')[0]), name: tx(kid(it, 'Name')), sellerCode: tx(kid(it, 'SellersItemIdentification/ID')), buyerCode: tx(kid(it, 'BuyersItemIdentification/ID')), standardCode: tx(kid(it, 'StandardItemIdentification/ID')),
+      var ctc = kid(it, 'ClassifiedTaxCategory'), lts = ctc ? null : kid(li, 'TaxTotal/TaxSubtotal');   // MyInvois: the line's tax is its own TaxTotal/TaxSubtotal (rate in TaxSubtotal/Percent), not Item/ClassifiedTaxCategory
+      return { id: tx(kids(li, 'ID')[0]), name: tx(kid(it, 'Name')) || tx(kid(it, 'Description')), sellerCode: tx(kid(it, 'SellersItemIdentification/ID')), buyerCode: tx(kid(it, 'BuyersItemIdentification/ID')), standardCode: tx(kid(it, 'StandardItemIdentification/ID')),
         qty: tx(q), unit: q && q.a.unitCode || null, price: tx(kid(pr, 'PriceAmount')), baseQty: tx(kid(pr, 'BaseQuantity')), amount: tx(kids(li, 'LineExtensionAmount')[0]), allowanceCharges: ublAC(kids(li, 'AllowanceCharge')),
-        vatCat: tx(kid(it, 'ClassifiedTaxCategory/ID')), vatRate: tx(kid(it, 'ClassifiedTaxCategory/Percent')) };
+        vatCat: ctc ? tx(kid(ctc, 'ID')) : tx(kid(lts, 'TaxCategory/ID')), vatRate: ctc ? tx(kid(ctc, 'Percent')) : (tx(kid(lts, 'TaxCategory/Percent')) || tx(kid(lts, 'Percent'))) };
     });
-    return { syntax: 'UBL', profile: tx(kids(root, 'CustomizationID')[0]), typeCode: tx(kids(root, 'InvoiceTypeCode')[0]), number: tx(kids(root, 'ID')[0]), date: xmlDate(tx(kids(root, 'IssueDate')[0])), currency: cur,
+    var type = tx(kids(root, 'InvoiceTypeCode')[0]);
+    return { syntax: 'UBL', scheme: MYINVOIS_TYPES[type] ? 'MyInvois' : undefined, profile: tx(kids(root, 'CustomizationID')[0]), typeCode: type, number: tx(kids(root, 'ID')[0]), date: xmlDate(tx(kids(root, 'IssueDate')[0])), currency: cur,
       seller: ublParty('AccountingSupplierParty', root), buyer: ublParty('AccountingCustomerParty', root),
       lineTotal: ma('LineExtensionAmount'), allowanceTotal: ma('AllowanceTotalAmount'), chargeTotal: ma('ChargeTotalAmount'), taxBasis: ma('TaxExclusiveAmount'), tax: tt ? tx(kids(tt, 'TaxAmount')[0]) : null, grand: ma('TaxInclusiveAmount') || ma('PayableAmount'), prepaid: ma('PrepaidAmount'), rounding: ma('PayableRoundingAmount'), due: ma('PayableAmount'),
       docAllowanceCharges: ublAC(kids(root, 'AllowanceCharge')),
-      taxes: tt ? kids(tt, 'TaxSubtotal').map(function (t) { return { category: tx(kid(t, 'TaxCategory/ID')), rate: tx(kid(t, 'TaxCategory/Percent')), basis: tx(kids(t, 'TaxableAmount')[0]), amount: tx(kids(t, 'TaxAmount')[0]) }; }) : [],
+      taxes: tt ? kids(tt, 'TaxSubtotal').map(function (t) { return { category: tx(kid(t, 'TaxCategory/ID')), rate: tx(kid(t, 'TaxCategory/Percent')) || tx(kids(t, 'Percent')[0]), basis: tx(kids(t, 'TaxableAmount')[0]), amount: tx(kids(t, 'TaxAmount')[0]) }; }) : [],
       lines: lines };
   }
 
   // text -> the invoice, or { error } (not XML, or XML that is neither a CII nor a UBL invoice: then `root` names the element so a caller can say what it is)
-  function parse(text) {
-    var root = xmlTree(String(text || '')); if (!root) return { error: 'not XML' };
+  // LHDN's JSON form of a UBL document (the SDK's JSON samples): { "_D": <namespace>, "_A", "_B", "Invoice": [ { "ID": [ { "_": "INV1", "schemeID": ... } ], ... } ] } -> the SAME tree xmlTree makes (§48.3 rule 1: one reader)
+  function jsonTree(name, o) {
+    var node = { n: name, a: {}, c: [], t: '' };
+    Object.keys(o || {}).forEach(function (k) {
+      var v = o[k];
+      if (k === '_') node.t = v == null ? '' : String(v);
+      else if (Array.isArray(v)) v.forEach(function (x) { if (x && typeof x === 'object') node.c.push(jsonTree(k, x)); });
+      else if (v != null && typeof v !== 'object') node.a[k] = String(v);
+    });
+    return node;
+  }
+  function parseJson(text) {
+    var o; try { o = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { return { error: 'not JSON (' + e.message + ')' }; }
+    if (o && typeof o === 'object' && typeof o.document === 'string' && (o.uuid || o.longId)) {   // the SDK's Get Document answer: the original document as a string + LHDN's metadata (§48.3 rule 4)
+      var inner = parse(o.document); if (inner.error) return { error: 'the e-invoice inside this MyInvois answer could not be read (' + inner.error + ')' };
+      inner.myinvois = { uuid: o.uuid || null, longId: o.longId || null, status: o.status || null, validated: o.dateTimeValidated || null, typeName: o.typeName || null }; return inner;
+    }
+    var keys = o && typeof o === 'object' ? Object.keys(o).filter(function (k) { return Array.isArray(o[k]) && k[0] !== '_'; }) : [];
+    if (keys.length !== 1 || !o[keys[0]][0] || typeof o[keys[0]][0] !== 'object') return { error: 'JSON that is neither a MyInvois document nor a MyInvois Get Document answer' };
+    return fromRoot(jsonTree(keys[0], o[keys[0]][0]));
+  }
+  function fromRoot(root) {
     if (/^(CrossIndustryInvoice|CrossIndustryDocument)$/.test(root.n)) return parseCII(root);
     if (root.n === 'Invoice') return parseUBL(root);
     if (root.n === 'CreditNote') { var cn = parseUBL(root); cn.typeCode = tx(kids(root, 'CreditNoteTypeCode')[0]) || '381'; cn.lines = []; return cn; }   // a UBL credit note: described only far enough to refuse it by name
     return { error: 'XML root <' + root.n + '> is neither a CII nor a UBL invoice', root: root.n };
+  }
+  function parse(text) {
+    var s = String(text || ''); if (/^\uFEFF?\s*[{]/.test(s)) return parseJson(s);
+    var root = xmlTree(s); if (!root) return { error: 'not XML' };
+    return fromRoot(root);
   }
   // bytes -> text, honouring the encoding the XML declares (UTF-8 when it declares none; a BOM is dropped)
   function decode(bytes) {
@@ -140,5 +171,5 @@
     }
     return { found: false, ignored: ignored };
   }
-  return { parse: parse, find: find, decode: decode, xmlTree: xmlTree, CREDIT: CREDIT };
+  return { parse: parse, find: find, decode: decode, xmlTree: xmlTree, CREDIT: CREDIT, MYINVOIS_TYPES: MYINVOIS_TYPES };
 });

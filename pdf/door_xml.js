@@ -1,7 +1,7 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
 // door_xml.js - a PDF that carries its own invoice data (Factur-X / ZUGFeRD / UBL, pdf/invoice_xml.js) is drafted from THAT data: judge it, decide which side we are, build what the ERP's sheet door takes. PURE (node + browser, UMD).
-// Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §40 rules (2)-(6) and §42 (a supplier invoice keeps the tax printed on it: taxFor) - Witness: W-XML-DROP (erp/tests/witness_xml_drop.js).
+// Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §40 rules (2)-(6), §48.3 rules (3) + (6) (MyInvois types and tax types) and §42 (a supplier invoice keeps the tax printed on it: taxFor) - Witness: W-XML-DROP (erp/tests/witness_xml_drop.js).
 // The engine's logic is NOT touched (§42 only lets its template name two more of legacy's own I_Invoice columns, C_Tax_ID and TaxAmt): the data becomes exactly what a marked page becomes (an erp/sheet_door.js template + its cells), so the draft goes through the same Import Invoice, the same dialog, the same checks (SHEET_FRONT_DOOR.md §29, §34.3).
 // EXTRACT ONLY: every value is the data's own; nothing is defaulted. What the ERP cannot hold is REFUSED in words, never approximated (a line allowance, a document allowance, a price base quantity that is no exact unit price).
 // THE DATA'S OWN ARITHMETIC (rule 3) is EN 16931-1 (CEN, 2017), the business rules BR-CO-* and the semantic definition of BT-131 - cited at each check below. Exact decimals (erp/sheet_door.js dec*), never floats.
@@ -27,6 +27,8 @@
   // ── rule (2) + (3): refuse the data that has no lines, then the data that does not add up by its own arithmetic. The FIRST failing rule is named. ──
   function judge(SD, inv) {
     var ran = {}, out = function (rule, words) { return { ok: false, rule: rule, words: words, ran: ran }; }, L = inv.lines || [], i, l;
+    if (inv.scheme === 'MyInvois' && ['01', '11'].indexOf(String(inv.typeCode)) < 0) return out('myinvois-type', 'This is a MyInvois ' + IX.MYINVOIS_TYPES[inv.typeCode] + ' (type ' + inv.typeCode + '); the ERP drafts invoices from data, not credit notes, debit notes or refund notes.');   // §48.3 rule 3: LHDN's own list
+    if (inv.myinvois && inv.myinvois.status && String(inv.myinvois.status).toLowerCase() !== 'valid') return out('myinvois-status', 'LHDN\'s status of this e-invoice is ' + inv.myinvois.status + '; only a Valid e-invoice is drafted.');   // §48.3 rule 4
     if (IX.CREDIT.indexOf(String(inv.typeCode)) >= 0) return out('type', 'This invoice\'s data is a credit note (document type ' + inv.typeCode + '); the ERP drafts invoices from data, not credit notes. Mark it on the PDF page.');
     if (!L.length) return out('no-lines', 'This invoice\'s data has no lines; mark it on the PDF page.');   // rule (2), in the spec's own words (MINIMUM / BASIC WL carry no line items)
     // what EN 16931 makes mandatory and the draft needs: BR-02 number, BR-03 date, BR-05 currency, BR-06 seller name, BR-07 buyer name; per line BR-22 quantity, BR-24 net amount, BR-25 item name, BR-26 net price
@@ -117,7 +119,7 @@
     return { n: q, s: p };
   }
   function pct(SD, rate) { var t = SD.decStr(SD.dec(rate)); return t.indexOf('.') < 0 ? t : t.replace(/0+$/, '').replace(/\.$/, ''); }   // 19.00 -> "19", 7.5 -> "7.5"
-  var EXEMPT = ['E', 'G', 'K', 'O'];   // UNTDID 5305 categories that are exempt / not charged / outside scope: where the books mark a tax IsTaxExempt, such a category prefers it; S, Z, AE, L, M prefer the taxes that are not
+  var EXEMPT = ['E', 'G', 'K', 'O', '06'];   // + LHDN MyInvois tax type 06 "Not Applicable" (sdk.myinvois.hasil.gov.my/codes/tax-types/; its E is the same letter as UNTDID's; no MyInvois code collides with UNTDID 5305) - §48.3 rule 6   // UNTDID 5305 categories that are exempt / not charged / outside scope: where the books mark a tax IsTaxExempt, such a category prefers it; S, Z, AE, L, M prefer the taxes that are not
   function taxFor(SD, inv, books) {
     var L = inv.lines || [], bd = inv.taxes || [], no = function (rule, words) { return { ok: false, rule: rule, words: words }; }, zero = { n: BigInt(0), s: 0 }, i, groups = [], by = {};
     var prec = books && books.precision != null ? Number(books.precision) : 2;
@@ -128,15 +130,21 @@
       if (!g) { g = by[key] = { cat: String(l.vatCat).toUpperCase(), rate: SD.dec(l.vatRate), idx: [], net: zero }; groups.push(g); }
       g.idx.push(i); g.net = SD.decAdd(g.net, SD.dec(l.amount));
     }
-    var used = {};
-    for (var gi = 0; gi < groups.length; gi++) {   // the data's own breakdown line for this category and rate (BG-23)
+    var used = {}, rows = [];   // rows: the breakdown rows in use, each with the groups it covers
+    for (var gi = 0; gi < groups.length; gi++) {   // the data's own breakdown line for this category and rate (BG-23); MyInvois groups its breakdown by tax TYPE only, no rate (§48.3 rule 6b): then the ONE row of that category with no rate covers every line of it
       var G = groups[gi], hits = bd.filter(function (t) { return String(t.category || '').toUpperCase() === G.cat && strict(t.rate) && SD.decEq(SD.dec(t.rate), G.rate); });
+      if (!hits.length) { var byCat = bd.filter(function (t) { return String(t.category || '').toUpperCase() === G.cat && (t.rate == null || String(t.rate).trim() === ''); }); if (byCat.length === 1) hits = byCat; }
       if (hits.length !== 1) return no('BG-23', 'The invoice data has ' + (hits.length ? 'more than one' : 'no') + ' VAT breakdown for category ' + G.cat + ' at ' + pct(SD, SD.decStr(G.rate)) + ' % (BG-23), so its tax cannot be kept; mark it on the PDF page.');
-      var h = hits[0]; used[bd.indexOf(h)] = 1; G.bd = h;
-      if (!strict(h.basis) || !strict(h.amount)) return no('BT-117', 'The invoice data\'s VAT breakdown at ' + pct(SD, SD.decStr(G.rate)) + ' % holds no readable taxable amount or tax amount (BT-116 / BT-117); mark it on the PDF page.');
-      if (!SD.decEq(SD.dec(h.basis), G.net)) return no('BT-116', 'The invoice data does not add up: its lines at ' + pct(SD, SD.decStr(G.rate)) + ' % add up to ' + SD.decStr(G.net) + ', but its VAT breakdown says the taxable amount is ' + SD.decStr(SD.dec(h.basis)) + ' (BT-116).');
+      var h = hits[0], hi = bd.indexOf(h); G.bd = h;
+      if (!used[hi]) { used[hi] = { bd: h, groups: [], net: zero, rated: strict(h.rate) }; rows.push(used[hi]); }
+      used[hi].groups.push(G); used[hi].net = SD.decAdd(used[hi].net, G.net);
     }
-    for (i = 0; i < bd.length; i++) if (!used[i] && ((strict(bd[i].basis) && SD.dec(bd[i].basis).n !== BigInt(0)) || (strict(bd[i].amount) && SD.dec(bd[i].amount).n !== BigInt(0)))) return no('BG-23', 'The invoice data\'s VAT breakdown names category ' + bd[i].category + ' at ' + pct(SD, bd[i].rate) + ' %, which no line carries (BG-23); mark it on the PDF page.');
+    for (var ri = 0; ri < rows.length; ri++) {
+      var RW = rows[ri], h0 = RW.bd, what = RW.rated ? 'at ' + pct(SD, SD.decStr(SD.dec(h0.rate))) + ' %' : 'for category ' + h0.category;
+      if (!strict(h0.basis) || !strict(h0.amount)) return no('BT-117', 'The invoice data\'s VAT breakdown ' + what + ' holds no readable taxable amount or tax amount (BT-116 / BT-117); mark it on the PDF page.');
+      if (!SD.decEq(SD.dec(h0.basis), RW.net)) return no('BT-116', 'The invoice data does not add up: its lines ' + what + ' add up to ' + SD.decStr(RW.net) + ', but its VAT breakdown says the taxable amount is ' + SD.decStr(SD.dec(h0.basis)) + ' (BT-116).');
+    }
+    for (i = 0; i < bd.length; i++) if (!used[i] && ((strict(bd[i].basis) && SD.dec(bd[i].basis).n !== BigInt(0)) || (strict(bd[i].amount) && SD.dec(bd[i].amount).n !== BigInt(0)))) return no('BG-23', 'The invoice data\'s VAT breakdown names category ' + bd[i].category + (strict(bd[i].rate) ? ' at ' + pct(SD, bd[i].rate) + ' %' : '') + ', which no line carries (BG-23); mark it on the PDF page.');
     // the books' tax for each rate: exactly one
     var taxes = (books && books.taxes || []).filter(function (t) { return String(t.active == null ? 'Y' : t.active) !== 'N' && String(t.summary || 'N') !== 'Y' && strict(t.rate); }), out = L.map(function () { return null; });
     for (gi = 0; gi < groups.length; gi++) {
@@ -145,14 +153,15 @@
       var rt = pct(SD, SD.decStr(Gx.rate));
       if (!at.length) return no('tax-none', 'Your books have no tax at ' + rt + ' %: add it in the Tax window, then drop the file again.');
       if (at.length > 1) return no('tax-many', 'Your books have more than one tax at ' + rt + ' % (' + at.map(function (t) { return t.name; }).join(', ') + '): the ERP cannot tell which one this invoice means. Keep one of them active in the Tax window, then drop the file again.');
-      var sum = zero, last = Gx.idx[Gx.idx.length - 1];
       Gx.idx.forEach(function (ix) {
         var m = SD.decMul(SD.dec(L[ix].amount), Gx.rate), ta = roundP({ n: m.n, s: m.s + 2 }, prec);   // net x rate / 100, rounded once to the currency's precision
-        out[ix] = { taxId: at[0].id, taxAmt: ta }; sum = SD.decAdd(sum, ta);
+        out[ix] = { taxId: at[0].id, taxAmt: ta };
       });
-      var diff = SD.decAdd(SD.dec(Gx.bd.amount), neg(sum));   // the cents the breakdown differs from the sum of its lines: on this rate's LAST line
-      out[last].taxAmt = SD.decAdd(out[last].taxAmt, diff); out[last].cents = diff;
     }
+    rows.forEach(function (RW) {   // the cents the breakdown row differs from the sum of the lines it covers: on the LAST of those lines
+      var ix = [].concat.apply([], RW.groups.map(function (g) { return g.idx; })), last = Math.max.apply(null, ix), sum = ix.reduce(function (s, k) { return SD.decAdd(s, out[k].taxAmt); }, zero);
+      var diff = SD.decAdd(SD.dec(RW.bd.amount), neg(sum)); out[last].taxAmt = SD.decAdd(out[last].taxAmt, diff); out[last].cents = diff;
+    });
     return { ok: true, lines: out.map(function (x) { return { taxId: x.taxId, taxAmt: SD.decStr(x.taxAmt), cents: x.cents && x.cents.n !== BigInt(0) ? SD.decStr(x.cents) : '0' }; }) };
   }
 
