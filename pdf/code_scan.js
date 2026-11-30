@@ -1,0 +1,66 @@
+// Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+// SPDX-License-Identifier: MIT
+// code_scan.js - find the QR codes on a PDF's pages, ON THE DEVICE (bim-compiler prompts/SHEET_FRONT_DOOR.md §43 (2)). The page is drawn by pdf.js on a canvas and read by
+//   (1) the browser's own BarcodeDetector where it exists, else (2) jsQR 1.4.0 (Apache-2.0, lib/jsqr/, vendored UNMODIFIED, sha256 beside it), loaded LAZILY: only when a page might carry a code
+//   (it holds a picture, or hundreds of drawn rectangles - a code drawn as vectors). A page that cannot carry one is never drawn for this and no decoder is fetched. No network beyond the page's own files.
+// API: scan(pdfjsLib, doc, { onCode, noDetector }) -> { codes:[{ page, bytes, via }], pages, might, drawn, decoder:'none'|'BarcodeDetector'|'jsQR', loaded, ms }
+//      mightCarry(pdfjsLib, page) -> { might, images, paths }      the cheap test (the page's operator list; nothing drawn)
+//      DECODER: { loads } how many times the fallback decoder was fetched this session (the lazy witness reads it)
+// Limits: a code smaller than about 20 pixels a module at 1800 px across is not found; BarcodeDetector hands back TEXT (a payload in a non-UTF-8 character set may differ from jsQR's bytes).
+(function (root, factory) { root.PdfCodes = factory(typeof document !== 'undefined' && document.currentScript && document.currentScript.src ? document.currentScript.src : ''); })(typeof self !== 'undefined' ? self : this, function (me) {
+  'use strict';
+  var BASE = me ? me.replace(/[^\/]*(\?.*)?$/, '') : '', JSQR = 'lib/jsqr/jsQR.js', DECODER = { loads: 0, state: 'none' }, WIDTH = 1800, MAXSCALE = 4, PATHS = 150, MULTI = 8;
+  function log(s) { try { console.log(s); } catch (e) { /* no console */ } }
+  function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('could not load ' + src)); }; document.head.appendChild(s); }); }
+  function fallback() {   // jsQR, fetched once, only when asked for
+    if (typeof window !== 'undefined' && typeof window.jsQR === 'function') return Promise.resolve(window.jsQR);
+    if (DECODER.promise) return DECODER.promise;
+    DECODER.loads++; DECODER.state = 'loading';
+    DECODER.promise = loadScript(BASE + JSQR).then(function () { DECODER.state = 'ready'; return window.jsQR; }).catch(function (e) { DECODER.state = 'failed'; DECODER.promise = null; throw e; });
+    return DECODER.promise;
+  }
+  async function mightCarry(pdfjsLib, page) {
+    var OPS = pdfjsLib.OPS, ol = await page.getOperatorList(), images = 0, paths = 0, i;
+    var img = [OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintJpegXObject].filter(function (x) { return x != null; });
+    for (i = 0; i < ol.fnArray.length; i++) { var f = ol.fnArray[i]; if (img.indexOf(f) >= 0) images++; else if (f === OPS.constructPath) paths += (ol.argsArray[i][0] || []).length; }
+    return { might: images > 0 || paths >= PATHS, images: images, paths: paths };
+  }
+  function canvasOf(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  async function detectorOf() {   // the browser's own reader, if there is one that reads QR
+    try { if (typeof BarcodeDetector === 'undefined') return null; if (BarcodeDetector.getSupportedFormats) { var f = await BarcodeDetector.getSupportedFormats(); if (f.indexOf('qr_code') < 0) return null; } return new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { return null; }
+  }
+  function blank(d, w, h, loc) {   // white out a found code (its box) so the next one can be found
+    var c = [loc.topLeftCorner, loc.topRightCorner, loc.bottomRightCorner, loc.bottomLeftCorner], xs = c.map(function (a) { return a.x; }), ys = c.map(function (a) { return a.y; });
+    var x0 = Math.max(0, Math.floor(Math.min.apply(null, xs)) - 6), x1 = Math.min(w, Math.ceil(Math.max.apply(null, xs)) + 6), y0 = Math.max(0, Math.floor(Math.min.apply(null, ys)) - 6), y1 = Math.min(h, Math.ceil(Math.max.apply(null, ys)) + 6);
+    for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) { var i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = 255; }
+  }
+  async function scan(pdfjsLib, doc, opts) {
+    opts = opts || {}; var t0 = Date.now(), out = { codes: [], pages: doc.numPages, might: 0, drawn: 0, decoder: 'none', loaded: false, ms: 0 }, det = null, detTried = false;
+    for (var p = 1; p <= doc.numPages; p++) {
+      var page = await doc.getPage(p), m = await mightCarry(pdfjsLib, page);
+      if (!m.might) { page.cleanup(); continue; }
+      out.might++;
+      if (!detTried && !opts.noDetector) { det = await detectorOf(); detTried = true; }
+      var base = page.getViewport({ scale: 1 }), scale = Math.min(MAXSCALE, Math.max(1, WIDTH / base.width)), vp = page.getViewport({ scale: scale }), w = Math.round(vp.width), h = Math.round(vp.height), cv = canvasOf(w, h), ctx = cv.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise; out.drawn++;
+      var found = 0, enc = new TextEncoder();
+      if (det) { try { var rs = await det.detect(cv); rs.forEach(function (r) { found++; out.codes.push({ page: p, bytes: enc.encode(r.rawValue), via: 'BarcodeDetector' }); if (opts.onCode) opts.onCode(out.codes[out.codes.length - 1]); }); if (found) out.decoder = 'BarcodeDetector'; } catch (e) { found = 0; } }
+      if (!found) {   // no browser reader, or it saw nothing: the vendored one (fetched now, once)
+        var jq = await fallback(), id = ctx.getImageData(0, 0, w, h), d = id.data; out.loaded = true;
+        for (var k = 0; k < MULTI; k++) {
+          var r2 = jq(d, w, h, { inversionAttempts: 'attemptBoth' }); if (!r2) break;
+          found++; out.codes.push({ page: p, bytes: new Uint8Array(r2.binaryData), via: 'jsQR' }); if (opts.onCode) opts.onCode(out.codes[out.codes.length - 1]);
+          blank(d, w, h, r2.location);
+        }
+        if (found) out.decoder = 'jsQR'; else if (out.decoder === 'none') out.decoder = 'jsQR';
+      }
+      cv.width = 0; cv.height = 0; page.cleanup();
+      log('§PDFCODES-PAGE page=' + p + ' images=' + m.images + ' paths=' + m.paths + ' size=' + w + 'x' + h + ' found=' + found + ' via=' + (found ? out.codes[out.codes.length - 1].via : (det ? 'BarcodeDetector+jsQR' : 'jsQR')));
+    }
+    out.ms = Date.now() - t0;
+    log('§PDFCODES pages=' + out.pages + ' mightCarry=' + out.might + ' drawn=' + out.drawn + ' found=' + out.codes.length + ' decoder=' + out.decoder + ' fallbackLoads=' + DECODER.loads + ' ms=' + out.ms + ' heapMB=' + (typeof performance !== 'undefined' && performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : -1));
+    return out;
+  }
+  return { scan: scan, mightCarry: mightCarry, DECODER: DECODER };
+});
