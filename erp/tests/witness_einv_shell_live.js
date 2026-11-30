@@ -11,6 +11,8 @@
 //   L2 GardenWorld Admin (role 102): the leaf 9547001 is in the menu under Quote-to-Invoice (Sales); clicking it opens the window: §EINV-SHELL activate created=2 logged,
 //      both lhdn_ tables now in sqlite_master, state ACTIVE, the grid headers cover every IsDisplayedGrid AD_Field of tab 9547001 (X of N), the tab strip = [e-Invoice, Sources].
 //   L3 0 page errors.
+//   L4 (E2, §9): a fresh page's Complete files the sale; the register shows it.  L5 (E2b, §10): the register shows Status "Prepared" (not PR); the Invoice (Customer) window opened on the sale
+//      offers the e-Invoice tab and, switched to without Save, shows the one consolidated e-invoice the sale is in.
 // Run: node erp/tests/witness_einv_shell_live.js 2>&1 | tee <scratch>/einv_shell_live.log
 'use strict';
 const path = require('path'), http = require('http'), fs = require('fs'), url = require('url');
@@ -128,6 +130,39 @@ const BUNDLE = 'org.kernel.einvoice-my', LEAF = 9547001, TAB = 9547001;
   console.log('§EINVL-L4-WINDOW grid=' + J(rows4) + ' found=' + J(rows4b.slice(0, 2)));
   verdict('L4', rows4b.length > 0, 'the e-Invoice (Malaysia) window shows the month\'s consolidated e-invoice CONS-2026-11-11', J({ rows4, rows4b }));
   verdict('L4', errs2.length === 0, '0 page errors on the fresh page', J(errs2.slice(0, 5)));
+  // L5 (E2b, EINVOICE_MY §10): the register's Status cell shows the list NAME ("Prepared"), not the code PR (the field's own reference, W-REFRESOLVE-OWN); then a page opened on L4's sale in the window
+  //   Invoice (Customer) (the page's own ?window=&record= deep link = AEnv.zoom) offers the e-Invoice tab; switching to it (no Save) shows ONE row: the month's consolidated e-invoice, Status "Prepared".
+  const consRow = (rows4 || []).concat(rows4b).filter((r) => /CONS-2026-11-11/.test(r))[0] || '';
+  verdict('L5', /Prepared/.test(consRow) && !/(^|\s)PR(\s|$)/.test(consRow), 'the register grid shows Status "Prepared", not the code PR: "' + consRow + '"', J({ consRow }));
+  const pg3 = await ctx.newPage(), logs3 = [], errs3 = []; pg3.on('console', (m) => logs3.push(m.text())); pg3.on('pageerror', (e) => errs3.push(e.message));
+  await pg3.goto(base + '/erp/idempiere.html?lang=en_US&window=167&record=' + dr.id, { waitUntil: 'load' });
+  await pg3.waitForFunction(() => !!window.__idmpDb && document.querySelector('#idmp-login-clients') && document.querySelector('#idmp-login-clients').children.length > 0, null, { timeout: 120000 }); await sleep(2500);
+  await pg3.click("#idmp-login-clients .idmp-login-user:has(.nm:text-is('GardenWorld'))"); await pg3.waitForSelector('#idmp-login-users .idmp-login-user', { timeout: 15000 });
+  await pg3.click("#idmp-login-users .idmp-login-user:has(.nm:text-is('GardenAdmin'))"); await pg3.waitForSelector('#idmp-login-step2:visible'); await pg3.selectOption('#idmp-login-role', '102');
+  await pg3.evaluate(() => { const o = document.getElementById('idmp-login-org'); if (o) { o.value = '11'; o.dispatchEvent(new Event('change')); } }); await pg3.click('#idmp-login-ok');
+  await pg3.waitForSelector('#idmp-toolbar [data-tb="new"]', { timeout: 60000 }).catch(() => {}); await sleep(3000);
+  const strip = () => pg3.evaluate(() => Array.prototype.map.call((document.querySelector('#idmp-tabstrip') || { children: [] }).children, (c) => c.innerText.trim()));
+  const tabs5 = await strip();
+  const snapH = await pg3.evaluate(() => window.IdmpGridTab.snapshot());
+  await pg3.evaluate(() => { const t = Array.prototype.filter.call(document.querySelector('#idmp-tabstrip').children, (c) => c.innerText.trim() === 'Invoice Line')[0]; if (t) t.click(); }); await sleep(2000);
+  const snapL = await pg3.evaluate(() => window.IdmpGridTab.snapshot());
+  console.log('§EINVL-L5-DIAG zoom=' + J(logs3.filter((l) => /§ZOOM|§UDP-4/.test(l)).slice(-4)));
+  console.log('§EINVL-L5-DIAG header=' + J(snapH).slice(0, 500) + ' line=' + J(snapL).slice(0, 500));
+  const clicked = await pg3.evaluate(() => { const t = Array.prototype.filter.call((document.querySelector('#idmp-tabstrip') || { children: [] }).children, (c) => c.innerText.trim() === 'e-Invoice')[0]; if (!t) return false; t.click(); return true; });
+  await sleep(2500);
+  const onTab = await pg3.evaluate(() => { const t = Array.prototype.filter.call(document.querySelectorAll('#idmp-content table'), (x) => /e-Invoice No/.test(x.innerText))[0];
+    const rows = t ? Array.prototype.map.call(t.querySelectorAll('tbody tr'), (r) => r.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean) : null;
+    const form = Array.prototype.map.call(document.querySelectorAll('#idmp-content input, #idmp-content select'), (i) => (i.value || '') + '|' + ((i.selectedOptions && i.selectedOptions[0]) ? i.selectedOptions[0].text : '')).join(' ');
+    return { rows, form, text: (document.querySelector('#idmp-content') || { innerText: '' }).innerText.replace(/\s+/g, ' ').slice(0, 600) }; });
+  const src5 = await pg3.evaluate(() => window.__crud.withTipQuery((qq) => qq('SELECT s.record_id AS rid, s.lhdn_einvoice_id AS eid, typeof(s.record_id) AS t FROM lhdn_einvoicesource s', [])));
+  console.log('§EINVL-L5-DIAG sale=' + dr.id + ' sources=' + J(src5) + ' log=' + J(logs3.filter((l) => /§IDEMPIERE-MD tab=e-Invoice|§GT-|lhdn_einvoice|§UDP-4|§IDEMPIERE-QUERY/i.test(l)).slice(-8)).slice(0, 2500));
+  const saves5 = logs3.filter((l) => /§CRUD (save|validate)|§MODEL-SAVE/.test(l)).length;
+  console.log('§EINVL-L5 tabs=' + J(tabs5) + ' clicked=' + clicked + ' onTab=' + J(onTab).slice(0, 700) + ' saves=' + saves5);
+  verdict('L5', tabs5.indexOf('e-Invoice') >= 0 && clicked, 'the window Invoice (Customer) opened on the sale offers the e-Invoice tab: ' + J(tabs5), J({ tabs5 }));
+  const shown = onTab.rows && onTab.rows.length ? onTab.rows : [onTab.text];
+  verdict('L5', shown.length === 1 && /CONS-2026-11-11/.test(shown[0]) && /Prepared/.test(shown[0] + ' ' + onTab.form), 'switching to it (no Save) shows ONE e-invoice: the month\'s consolidated CONS-2026-11-11, Status "Prepared"', J(onTab));
+  verdict('L5', logs3.some((l) => /^§GT-TIPREAD tab=e-Invoice table=LHDN_EInvoice reason=subquery/.test(l)), 'the tab was read over the tip (its WhereClause subquery sees the unsynced source row): §GT-TIPREAD logged', J(logs3.filter((l) => /§GT-/.test(l)).slice(-4)));
+  verdict('L5', errs3.length === 0, '0 page errors on the Invoice window page', J(errs3.slice(0, 5)));
   // L3
   verdict('L3', errs.length === 0, '0 page errors', J(errs.slice(0, 5)));
 

@@ -584,7 +584,7 @@
 <script src="ad_find.js?v=3926552f"></script>
 <script src="ad_recent.js?v=3e00ab6f"></script>
 <script src="ad_toolbar.js?v=d05a638a"></script>
-<script src="ad_data.js?v=65b97a1a"></script>
+<script src="ad_data.js?v=28fedf91"></script>
 <!-- W-ACCESS-HARDEN (ERP_PROJECT_REVIEW.md §2.1): the MRole-faithful gate engine, twin of
      build/erp/ad_access.js. Loaded BEFORE idmp_session.js, which now delegates its access
      decisions to window.AdAccess instead of computing them independently. -->
@@ -2787,7 +2787,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     } catch (e) { return false; }
   }
   // SQL literal for a parent key value (numeric pk unquoted, else quoted+escaped).
-  function _lit(v) { return (typeof v === 'number' || /^[0-9]+$/.test(String(v))) ? String(v) : "'" + String(v).replace(/'/g, "''") + "'"; }
+  function _lit(v) { return (typeof v === 'number' || /^-?[0-9]+$/.test(String(v))) ? String(v) : "'" + String(v).replace(/'/g, "''") + "'"; }   // -n = a local, not-yet-synced record's id: a number, never the text '-n' (a zoom to it found nothing)
   // Record the currently-selected record's key at this tab's level; clear stale deeper selections.
   function _setSel(tab) {
     var lvl = tab.tabLevel || 0;
@@ -3018,7 +3018,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       orderBy = (/^Created( DESC)?$/.test(_ob) && !_colExists(tab.tableName, 'Created')) ? orderBy : _ob;
     }
     _curQ = { tm: tm, q: gq, where: where, tabIdx: _activeTabIdx, win: _activeWin };
-    _records = ADD.readRecords(_tableIsView(tab.tableName) ? _tipDb() : db, tab.tableName, where, orderBy) || [];   // §VIEW-TIP: a VIEW tab is read over the tip (W-POS-SALES-LIVE POSL3)
+    // §GT-TIPREAD: a tab whose WHERE reads ANOTHER table (a subquery in its WhereClause) is read over the tip as a VIEW tab is (§VIEW-TIP): its subquery must see the rows this session wrote and has
+    //   not synced, as legacy's one database does (GridTable.createSelectSql). A WHERE with no subquery reads exactly as before.
+    var _tipRead = _tableIsView(tab.tableName) || _whereReadsTables(where);
+    if (_tipRead && !_tableIsView(tab.tableName)) console.log('§GT-TIPREAD tab=' + tab.name + ' table=' + tab.tableName + ' reason=subquery');
+    _records = ADD.readRecords(_tipRead ? _tipDb() : db, tab.tableName, where, orderBy) || [];   // §VIEW-TIP: a VIEW tab is read over the tip (W-POS-SALES-LIVE POSL3)
     // §UDP-ORDER — PostgreSQL's ORDER BY over the rows SQLite read: text under the legacy DB collation (AdFind.collate), NULLs last on ASC
     if (orderBy && window.AdGridTab && AdGridTab.sortRows) {
       var _so = AdGridTab.sortRows(_records, orderBy, window.AdFind ? AdFind.collate : null);
@@ -3536,7 +3540,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // metadata itself (List / Table / Search / TableDir) and returns null when nothing resolves — so this is
     // robust to fields whose referenceType is mislabeled (e.g. SalesRep_ID arrives as 'string') and to List
     // refs (PaymentRule/DeliveryViaRule) the old tableDirect-only gate skipped entirely.
-    try { var n = ADD.resolveFK(db, f.columnName, raw); if (n) return n; } catch (e) {}
+    try { var n = ADD.resolveFK(db, f.columnName, raw, { refId: f.referenceId, valId: f.referenceValueId }); if (n) return n; } catch (e) {}   // the field's OWN reference (GridFieldVO), not the first column of that name (W-REFRESOLVE-OWN)
     return String(raw);
   }
   function renderBody() {
@@ -3828,7 +3832,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       if (created.length && _curQ && _curQ.where && window.AdGridTab && recs === _records) {
         var createdSet = {}; created.forEach(function (p) { createdSet[String(p)] = 1; });
         var cand = rows.filter(function (r) { return createdSet[String(recVal(r, pkCol))]; });
-        var adm = AdGridTab.admit(db, tab.tableName, cand, _curQ.where), okSet = {}, curK = _curKeyByTab[_activeTabIdx];
+        var adm = null, okSet = {}, curK = _curKeyByTab[_activeTabIdx];
+        if (_whereReadsTables(_curQ.where) && typeof c.withTipQuery === 'function') c.withTipQuery(function () { adm = AdGridTab.admit(db, tab.tableName, cand, _curQ.where); });   // §GT-TIPREAD: the subquery sees the session's rows
+        if (!adm) adm = AdGridTab.admit(db, tab.tableName, cand, _curQ.where);
         adm.rows.forEach(function (r) { okSet[String(recVal(r, pkCol))] = 1; });
         var ret = curK != null ? adm.rejected.filter(function (r) { return String(recVal(r, pkCol)) === String(curK); }) : [];   // retained current row
         if (ret.length && AdGridTab.admit(db, tab.tableName, ret, _curQ.q.whereRetain || '1=1').rows.length) { okSet[String(curK)] = 1; console.log('§GT-RETAIN table=' + tn + ' id=' + curK + ' (current record kept outside the tab WhereClause)'); }
@@ -5955,6 +5961,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // §VIEW-TIP (bim-compiler prompts/TEAMWORK_FRAMEWORK.md §42 film evidence; Witness: W-POS-SALES-LIVE POSL3). A VIEW tab (AD_Table.IsView='Y') has no op-log rows of its own for _overlayListTip to fold, but its rows derive from tables this session WROTE (tickets that
   //   arrived by Visit, rows the user created): the grid read the view in the bare bundle and showed "No records". _tipDb() is the db-shaped handle ADData.readRecords needs, whose exec() is the ONE tip reader (_sqlRows, W-TIP-READERS), which also shadows every view over a written table (§VIEW-SHADOW). No table is named.
+  // _whereReadsTables — a WHERE that reads another table (a subquery: '(SELECT ...)' / EXISTS): it must be evaluated over the tip (§GT-TIPREAD).
+  function _whereReadsTables(where) { return !!where && /\bselect\b/i.test(String(where)); }
   function _tipDb() {
     return { exec: function (sql) {
       var rows = _sqlRows(sql); if (!rows.length) return [];

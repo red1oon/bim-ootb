@@ -404,15 +404,22 @@
    * @param {Object} db
    * @param {string} columnName  e.g. 'Bill_BPartner_ID', 'PaymentRule'
    * @param {*}      value       the FK integer or List code
+   * @param {Object} [own]       the FIELD's own reference { refId, valId } (ad_parser getFields referenceId / referenceValueId, the AD_Field
+   *                             override applied). Legacy resolves a cell through ITS OWN GridField's lookup (GridFieldVO, MLookupFactory),
+   *                             never another table's column of the same name: when `own` names a List / Table / Search with a value, or a
+   *                             TableDir, ONLY it resolves (a value not in it -> null -> the raw value, as legacy). Absent -> the by-name
+   *                             lookup below, unchanged. Witness: W-REFRESOLVE-OWN (erp/tests/witness_refresolve_own.js, its header cites the spec).
    * @returns {string|null}
    */
-  function resolveFK(db, columnName, value) {
+  function resolveFK(db, columnName, value, own) {
     if (value === null || value === undefined || value === '') return null;
+    var ownRef = own ? Number(own.refId) : NaN, ownVal = own && own.valId != null && own.valId !== '' ? Number(own.valId) : null;
+    var useOwn = (ownRef === 17 || ownRef === 18 || ownRef === 30) ? ownVal != null : ownRef === 19;
     var I18 = (typeof window !== 'undefined') ? window.ErpI18n : null;
-    var cacheKey = ((I18 && I18.pack) ? I18.lang + ':' : '') + columnName + ':' + value;   // list labels differ per UI locale
+    var cacheKey = ((I18 && I18.pack) ? I18.lang + ':' : '') + (useOwn ? '#' + ownRef + '/' + ownVal + ':' : '') + columnName + ':' + value;   // list labels differ per UI locale; an own reference is its own key
     if (_fkCache[cacheKey] !== undefined) return _fkCache[cacheKey];
 
-    var meta = _colRefMeta(db, columnName);
+    var meta = useOwn ? { refId: ownRef, valId: ownVal } : _colRefMeta(db, columnName);
     var label = null;
 
     // (1) LIST — value is a code (string), resolve via ad_ref_list.
@@ -429,7 +436,7 @@
     }
 
     // (3) TABLEDIR / fallback — table = columnName − '_ID', identifier candidates.
-    if (!label && isInt && /_ID$/i.test(columnName)) {
+    if (!label && isInt && /_ID$/i.test(columnName) && (!useOwn || ownRef === 19)) {   // an own List/Table/Search that did not resolve stays unresolved (legacy shows the raw value)
       label = _lookupFromTable(db, columnName.replace(/_ID$/i, ''), columnName, null, intVal);
     }
 
