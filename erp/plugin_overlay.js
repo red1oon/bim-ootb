@@ -656,10 +656,12 @@
   var _claims = {};   // id -> { kinds: {}, claim, owner }
   global.PluginDoor = {
     register: function (id, desc, owner) { if (!desc || typeof desc.claim !== 'function') throw new Error('door claim ' + id + ': no claim function');
-      var k = {}; (desc.kinds || []).forEach(function (x) { k[String(x).toLowerCase()] = 1; }); _claims[id] = { kinds: k, claim: desc.claim, owner: owner };
+      var k = {}; (desc.kinds || []).forEach(function (x) { k[String(x).toLowerCase()] = 1; }); _claims[id] = { kinds: k, claim: desc.claim, filed: typeof desc.filed === 'function' ? desc.filed : null, owner: owner };
       console.log('§DOOR-CLAIM-REG id=' + id + ' kinds=' + Object.keys(k).join(',') + ' owner=' + owner); return Object.keys(_claims).length; },
     removeOwner: function (owner) { var n = 0; Object.keys(_claims).forEach(function (id) { if (_claims[id].owner === owner) { delete _claims[id]; n++; } }); return n; },
     claimers: function (kind) { kind = String(kind || '').toLowerCase(); return Object.keys(_claims).filter(function (id) { return _claims[id].kinds[kind]; }).map(function (id) { return { id: id, claim: _claims[id].claim }; }); },
+    // filers(kind): the claimers that also want to be told what the door DRAFTED from a file of that kind (desc.filed, §15.1 part 1 of the e-invoice lane file)
+    filers: function (kind) { kind = String(kind || '').toLowerCase(); return Object.keys(_claims).filter(function (id) { return _claims[id].kinds[kind] && _claims[id].filed; }).map(function (id) { return { id: id, filed: _claims[id].filed }; }); },
     // any(kind): is there anyone to ask (registered, or a STARTING bundle that declares the kind)? sync, so a drop nobody claims loads nothing more
     any: function (kind) { return this.claimers(kind).length > 0 || hasPending({ door: kind }); },
     wake: function (kind) { return need({ door: kind }); }

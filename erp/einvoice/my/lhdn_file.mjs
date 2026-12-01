@@ -40,7 +40,7 @@ export function fileSale(trx, ML, inv, rules, say) {
   const tl = Number(inv.totallines || 0), gt = Number(inv.grandtotal || 0), tax = Math.round((gt - tl) * 100) / 100, env = { ad_client_id: inv.ad_client_id, ad_org_id: inv.ad_org_id };
   let einvId;
   if (c.kind === 'individual') {
-    const e = ML.newRecord(trx, 'lhdn_einvoice', Object.assign({ documentno: inv.documentno, dockind: '01', isconsolidated: 'N', datefrom: inv.dateinvoiced, dateto: inv.dateinvoiced,
+    const e = ML.newRecord(trx, 'lhdn_einvoice', Object.assign({ documentno: inv.documentno, dockind: '01', issotrx: 'Y', isconsolidated: 'N', datefrom: inv.dateinvoiced, dateto: inv.dateinvoiced,
       buyertin: c.why === 'buyer-tax-id' ? String(bp.taxid).trim() : null, c_currency_id: inv.c_currency_id, totallines: tl, taxtotal: tax, grandtotal: gt, status: 'PR' }, env)).saveEx();
     einvId = e.id();
   } else {
@@ -48,7 +48,7 @@ export function fileSale(trx, ML, inv, rules, say) {
     // E3b (EINVOICE_MY §13.1 part 5): a month whose consolidated e-invoice was already filed gets a SECOND one for a late sale - numbered -2, -3 ... (eInvoiceNumber must be unique in a batch file)
     const before = open ? 0 : trx.find('lhdn_einvoice', { ad_client_id: inv.ad_client_id, ad_org_id: inv.ad_org_id, isconsolidated: 'Y', datefrom: m.from, c_currency_id: inv.c_currency_id }).length;
     if (open) einvId = open.lhdn_einvoice_id;
-    else einvId = ML.newRecord(trx, 'lhdn_einvoice', Object.assign({ documentno: 'CONS-' + m.key + '-' + inv.ad_org_id + (before ? '-' + (before + 1) : ''), dockind: '01', isconsolidated: 'Y', datefrom: m.from, dateto: m.to,   // the supplier's own number for the month's consolidated e-invoice (§9.1: its form is ours, LHDN only asks it to be unique)
+    else einvId = ML.newRecord(trx, 'lhdn_einvoice', Object.assign({ documentno: 'CONS-' + m.key + '-' + inv.ad_org_id + (before ? '-' + (before + 1) : ''), dockind: '01', issotrx: 'Y', isconsolidated: 'Y', datefrom: m.from, dateto: m.to,   // the supplier's own number for the month's consolidated e-invoice (§9.1: its form is ours, LHDN only asks it to be unique)
       buyertin: rules.generalPublicTin.value, c_currency_id: inv.c_currency_id, totallines: 0, taxtotal: 0, grandtotal: 0, status: 'PR' }, env)).saveEx().id();
   }
   ML.newRecord(trx, 'lhdn_einvoicesource', Object.assign({ lhdn_einvoice_id: einvId, ad_table_id: T_INVOICE, record_id: inv.c_invoice_id, receiptno: inv.documentno, totallines: tl, taxamt: tax, grandtotal: gt }, env)).saveEx();

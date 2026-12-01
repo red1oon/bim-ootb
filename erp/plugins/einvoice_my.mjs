@@ -18,6 +18,9 @@
 // E4 (EINVOICE_MY §14, Witness W-EINV-RETURN): LHDN's ANSWER BACK - a DOOR CLAIM (ctx.door, the generic extension point §14.1 part 1): the portal's Documents export or Upload Result (.xlsx), or a
 //   Get Document answer of OUR OWN e-invoice (.json), dropped on the ERP, updates the matching e-invoices (Status, UUID, LongId, link; the 72 h window from a Get Document answer; upload errors)
 //   through the door's own write path. A file that is no LHDN answer, or a supplier's e-invoice, is NOT claimed (the door goes on: §48.3 drafts it). Reader + matcher: einvoice/my/lhdn_return.mjs (pure).
+// E4b (EINVOICE_MY §15, Witness W-EINV-RECEIVE): RECEIVED e-invoices in the register - the door's `filed` notice: when it drafts a PURCHASE invoice from a MyInvois file (Get Document, or a PDF with a
+//   MyInvois QR), the plugin records it (IsSOTrx N, SellerTIN, UUID, link, LHDN's status when the file says it) and E4's answers follow it by UUID (a supplier's cancellation reaches the books). The
+//   register gains IsSOTrx + SellerTIN (appended: existing dictionary ids unchanged; physical columns added when absent); an e-Invoice tab on the purchase invoice window (183).
 // Id band 9547001-9547999 (no seed row, no other bundle).
 const NOW = '2026-11-30 00:00:00';
 const STD = { ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100, entitytype: 'U' };
@@ -26,7 +29,8 @@ const R_KIND = 9547001, R_STATUS = 9547002, LIST0 = 9547011, COL0 = 9547101, FLD
 const R_TAXTYPE = 9547003, R_STATE = 9547004, R_IDTYPE = 9547005, R_CLASS = 9547006, XCOL0 = 9547151, XFLD0 = 9547451;   // E3a
 const P_ID = 9547501, PARA0 = 9547511, MENU_P = 9547002;
 const P_BATCH = 9547502, PARA_B0 = 9547521, MENU_B = 9547003;   // E3b
-const INV_WIN = 167, TAB_INV = 9547003, FLD_INV0 = 9547401, T_C_INVOICE = 318;   // E2b (EINVOICE_MY §10): the e-Invoice tab on Invoice (Customer); 318 = C_Invoice's AD_Table_ID
+const INV_WIN = 167, TAB_INV = 9547003, FLD_INV0 = 9547401, T_C_INVOICE = 318;
+const VEN_WIN = 183, TAB_VEN = 9547004, FLD_VEN0 = 9547601;   // E4b: the e-Invoice tab on the purchase invoice window   // E2b (EINVOICE_MY §10): the e-Invoice tab on Invoice (Customer); 318 = C_Invoice's AD_Table_ID
 export const BATCH_CLASS = 'org.kernel.einvoice.my.MakeBatchFile';   // E3b
 export const PROCESS_CLASS = 'org.kernel.einvoice.my.PrepareEInvoices', TOPIC = 'adempiere/doc/afterComplete';
 export const TABLES = ['LHDN_EInvoice', 'LHDN_EInvoiceSource'];
@@ -69,7 +73,10 @@ export const COLS = STDCOLS('LHDN_EInvoice').concat([
   ['LHDN_EInvoiceSource', 'ReceiptNo', 'Receipt No', 10, null, 30, 'IG'],
   ['LHDN_EInvoiceSource', 'TotalLines', 'Total Lines', 12, null, 22, 'G'],
   ['LHDN_EInvoiceSource', 'TaxAmt', 'Tax Amount', 12, null, 22, 'G'],
-  ['LHDN_EInvoiceSource', 'GrandTotal', 'Grand Total', 12, null, 22, 'G']
+  ['LHDN_EInvoiceSource', 'GrandTotal', 'Grand Total', 12, null, 22, 'G'],
+  // E4b (§15.1 part 2): APPENDED, so every earlier column / field id stays what it was
+  ['LHDN_EInvoice', 'IsSOTrx', 'Sales Transaction', 20, null, 1, 'G'],     // Y issued by us, N received (legacy's own column name for the sales side); none = Y (rows filed before E4b)
+  ['LHDN_EInvoice', 'SellerTIN', 'Seller TIN', 10, null, 20, 'G']
 ]);
 const NUMERIC_REFS = { 11: 1, 12: 1, 13: 1, 18: 1, 19: 1, 22: 1, 29: 1, 30: 1 };
 const lc = (s) => s.toLowerCase();
@@ -107,6 +114,10 @@ export const INV_TAB_WHERE = 'LHDN_EInvoice.LHDN_EInvoice_ID IN (SELECT s.LHDN_E
 const tabInv = Object.assign(tabRow(TAB_INV, 'LHDN_EInvoice', 'e-Invoice', 55, 1, 'DocumentNo'), { ad_window_id: INV_WIN, whereclause: INV_TAB_WHERE,
   description: 'The LHDN e-invoice this invoice is filed in: its own, or the month\'s consolidated one', ad_tab_uu: 'einv-my-tab-' + TAB_INV });
 const fieldsInv = fields.filter((f) => f.ad_tab_id === TAB_EINV).map((f) => Object.assign({}, f, { ad_field_id: FLD_INV0 + (f.ad_field_id - FLD0), ad_tab_id: TAB_INV, ad_field_uu: 'einv-my-fld-' + (FLD_INV0 + (f.ad_field_id - FLD0)) }));
+// E4b (§15.1 part 5): the same tab on the purchase invoice window - a received e-invoice is linked to the drafted purchase invoice by the same source row
+const tabVen = Object.assign(tabRow(TAB_VEN, 'LHDN_EInvoice', 'e-Invoice', 95, 1, 'DocumentNo'), { ad_window_id: VEN_WIN, whereclause: INV_TAB_WHERE,
+  description: 'The supplier\'s LHDN e-invoice this purchase invoice was drafted from, and LHDN\'s answer to it', ad_tab_uu: 'einv-my-tab-' + TAB_VEN });
+const fieldsVen = fields.filter((f) => f.ad_tab_id === TAB_EINV).map((f) => Object.assign({}, f, { ad_field_id: FLD_VEN0 + (f.ad_field_id - FLD0), ad_tab_id: TAB_VEN, ad_field_uu: 'einv-my-fld-' + (FLD_VEN0 + (f.ad_field_id - FLD0)) }));
 // E3a (§11.2 part 1): the plugin's fields on legacy tabs. [table, AD_Table_ID, AD_Tab_ID, column, label, reference, list, length, help]
 export const XCOLS = [
   ['AD_OrgInfo', 228, 170, 'LHDN_IDType', 'LHDN ID Type', 17, R_IDTYPE, 8, 'The registration the e-invoice names beside the TIN (BRN for a company)'],
@@ -169,15 +180,15 @@ export const manifest = {
   engineVersion: '>=0.9.0',
   requires: {},
   activation: 'lazy',
-  triggers: { windows: [W_ID], tables: TABLES.concat(['C_Invoice'], XTABLES), processes: [PROCESS_CLASS, BATCH_CLASS], door: ['xlsx', 'json'] },   // door (E4): a dropped workbook / JSON wakes it to be asked whether it is LHDN's answer   // XTABLES (E3a): the windows that carry the plugin's fields wake it first, so the columns exist before they read   // C_Invoice: the first invoice activity wakes the bundle BEFORE the save runs (crud_overlay _needThen), so its Complete is filed
+  triggers: { windows: [W_ID], tables: TABLES.concat(['C_Invoice'], XTABLES), processes: [PROCESS_CLASS, BATCH_CLASS], door: ['xlsx', 'json', 'xml', 'pdf'] },   // door (E4): a dropped workbook / JSON wakes it to be asked whether it is LHDN's answer   // XTABLES (E3a): the windows that carry the plugin's fields wake it first, so the columns exist before they read   // C_Invoice: the first invoice activity wakes the bundle BEFORE the save runs (crud_overlay _needThen), so its Complete is filed
   dictionary: [
     { table: 'ad_reference', idCol: 'ad_reference_id', rows: refRows },
     { table: 'ad_ref_list', idCol: 'ad_ref_list_id', rows: lists },
     { table: 'ad_table', idCol: 'ad_table_id', rows: tables },
     { table: 'ad_column', idCol: 'ad_column_id', rows: columns.concat(xcolumns) },
     { table: 'ad_window', idCol: 'ad_window_id', rows: [window_] },
-    { table: 'ad_tab', idCol: 'ad_tab_id', rows: tabs.concat([tabInv]) },
-    { table: 'ad_field', idCol: 'ad_field_id', rows: fields.concat(fieldsInv, xfields) },
+    { table: 'ad_tab', idCol: 'ad_tab_id', rows: tabs.concat([tabInv, tabVen]) },
+    { table: 'ad_field', idCol: 'ad_field_id', rows: fields.concat(fieldsInv, fieldsVen, xfields) },
     { table: 'ad_process', idCol: 'ad_process_id', rows: [proc, procB] },
     { table: 'ad_process_para', idCol: 'ad_process_para_id', rows: PARA.concat(PARA_B) },
     { table: 'ad_menu', idCol: 'ad_menu_id', rows: [menu, menuP, menuB] },
@@ -197,6 +208,10 @@ export async function activate(ctx) {
   let created = 0, kept = 0;
   TABLES.forEach((t) => { if (has(t)) kept++; else { db.run(ddl(t)); created++; } });
   db.run(UNIQUE_SQL);
+  // E4b (§15.1 part 2): an earlier install's tables gain the columns added since (ALTER TABLE ADD COLUMN when absent; the rows keep their values)
+  const upg = []; TABLES.forEach((t) => { const have = new Set((db.query('PRAGMA table_info("' + lc(t) + '")') || []).map((r) => String(r.name).toLowerCase()));
+    COLS.filter((c) => c[0] === t && !have.has(lc(c[1]))).forEach((c) => { db.run('ALTER TABLE ' + lc(t) + ' ADD COLUMN ' + lc(c[1]) + ' ' + (NUMERIC_REFS[c[3]] ? 'NUMERIC' : 'TEXT')); upg.push(t + '.' + c[1]); }); });
+  if (upg.length) console.log('§EINV-SHELL upgrade added=' + upg.join(','));
   console.log('§EINV-SHELL activate tables=' + TABLES.length + ' created=' + created + ' kept=' + kept + ' unique=(ad_table_id,record_id)');
   const xa = ensureFields(db); console.log('§EINV-FIELDS columns=' + XCOLS.length + ' added=' + xa.length + (xa.length ? ' [' + xa.join(',') + ']' : '') + ' (E3a: the plugin\'s fields on ' + XTABLES.join(', ') + ')');
   // ---- E2: the rules (data) and the filing step (L3), loaded now - this bundle is lazy, so this runs on the first invoice activity or the first open of the window ----
@@ -211,7 +226,8 @@ export async function activate(ctx) {
   const labelsUrl = new URL('../einvoice/my/lhdn_portal_labels.json', base);
   const LABELS = labelsUrl.protocol === 'file:' ? JSON.parse((await import('fs')).readFileSync(labelsUrl, 'utf8')) : await (await fetch(labelsUrl)).json();
   const RET = await import(new URL('../einvoice/my/lhdn_return.mjs', base).href);
-  if (ctx.door) ctx.door.register('lhdn-answer', { kinds: ['xlsx', 'json'], claim: (file, api) => claimAnswer(file, api, { RET, LABELS, RULES }) });
+  if (ctx.door) ctx.door.register('lhdn-answer', { kinds: ['xlsx', 'json', 'xml', 'pdf'], claim: (file, api) => claimAnswer(file, api, { RET, LABELS, RULES }),
+    filed: (file, record, api) => recordReceived(file, record, api, { RET, RULES }) });   // E4b: told what the door drafted, it records a RECEIVED e-invoice
   else console.log('§EINV-RETURN NOT-WIRED this host has no door (a dropped LHDN answer is not read here)');
   // the event handler: legacy's DOC_AFTER_COMPLETE (an AbstractEventHandler on C_Invoice), a GATE topic so it writes in the Complete's own op group. It NEVER returns an error: an error from a
   //   handler would block the Complete (ModelValidationEngine.fireDocValidate :581-671) - every fault is caught, logged, and the Complete goes on.
@@ -293,8 +309,9 @@ export async function claimAnswer(file, api, deps) {
   const sv = await api.save((trx, ML) => {
     const client = trx.env && trx.env.client;
     const tins = trx.q("SELECT i.taxid AS t FROM ad_orginfo i JOIN ad_org o ON o.ad_org_id=i.ad_org_id WHERE o.ad_client_id=? AND i.taxid IS NOT NULL AND trim(i.taxid) <> ''", [client]).map((r) => String(r.t).trim());
-    const einv = (n) => trx.q('SELECT * FROM lhdn_einvoice WHERE ad_client_id=? AND documentno=?', [client, n])[0] || null;
-    const m = RET.match(ans, { orgTins: tins, einv }, RULES), ours = m.results.filter((x) => x.einvId != null);
+    const einv = (n) => trx.q("SELECT * FROM lhdn_einvoice WHERE ad_client_id=? AND documentno=? AND COALESCE(issotrx,'Y')='Y'", [client, n])[0] || null;
+    const received = (u) => trx.q("SELECT * FROM lhdn_einvoice WHERE ad_client_id=? AND uuid=? AND issotrx='N'", [client, u])[0] || null;   // E4b: a received one is followed by its UUID
+    const m = RET.match(ans, { orgTins: tins, einv, received }, RULES), ours = m.results.filter((x) => x.einvId != null);
     if (ans.kind === 'document' && !ours.length) return { m, claimed: false };
     m.results.filter((x) => x.kind === 'change').forEach((x) => { const po = ML.po(trx, 'lhdn_einvoice', x.einvId); Object.keys(x.changes).forEach((k) => po.set(k, x.changes[k])); po.saveEx(); });
     return { m, claimed: true };
@@ -305,6 +322,28 @@ export async function claimAnswer(file, api, deps) {
   console.log('§EINV-RETURN kind=' + ans.kind + ' lang=' + (ans.lang || '-') + ' rows=' + ans.rows.length + ' changed=' + cnt('change') + ' same=' + cnt('same') + ' unknown=' + cnt('unknown') + ' received=' + cnt('received') + ' backward=' + cnt('backward') + ' skipped=' + cnt('skipped') + ' claimed=' + out.claimed + ' committed=' + !!sv.committed);
   if (!out.claimed) return null;
   return { state: 'recorded', text: RET.words(ans, out.m) };
+}
+// E4b (§15.1 part 3): the door drafted a record from a file - when it is a PURCHASE invoice drafted from a MyInvois e-invoice with a known UUID, record it in the register (one transaction).
+export async function recordReceived(file, record, api, deps) {
+  const { RET, RULES } = deps;
+  if (!record || String(record.table).toLowerCase() !== 'c_invoice' || record.id == null) return null;
+  const sv = await api.save((trx, ML) => {
+    const inv0 = trx.q('SELECT * FROM c_invoice WHERE c_invoice_id=?', [record.id])[0] || null, r = RET.receivedRow(file, inv0, { rules: RULES });
+    if (!r.row) return { why: r.why, mine: !!(file && file.inv && file.inv.scheme === 'MyInvois') && inv0 && String(inv0.issotrx) === 'N' };
+    const have = trx.q("SELECT lhdn_einvoice_id AS id, documentno FROM lhdn_einvoice WHERE ad_client_id=? AND uuid=?", [inv0.ad_client_id, r.row.uuid])[0];
+    if (have) return { twice: have.documentno };
+    const tl = Number(inv0.totallines || 0), gt = Number(inv0.grandtotal || 0), env = { ad_client_id: inv0.ad_client_id, ad_org_id: inv0.ad_org_id };   // the tax total as E2 files it (lhdn_file.mjs)
+    const e = ML.newRecord(trx, 'lhdn_einvoice', Object.assign({}, r.row, { taxtotal: Math.round((gt - tl) * 100) / 100 }, env)).saveEx();
+    ML.newRecord(trx, 'lhdn_einvoicesource', Object.assign({ lhdn_einvoice_id: e.id(), ad_table_id: T_C_INVOICE, record_id: inv0.c_invoice_id, receiptno: r.row.documentno, totallines: tl, taxamt: Math.round((gt - tl) * 100) / 100, grandtotal: gt }, env)).saveEx();
+    return { recorded: r.row.documentno, status: r.row.status, uuid: r.row.uuid };
+  });
+  const o = sv && sv.out;
+  console.log('§EINV-RECEIVE record=' + record.id + ' ' + (o && o.recorded ? 'recorded=' + o.recorded + ' uuid=' + o.uuid + ' status=' + (o.status || '-') : o && o.twice ? 'twice=' + o.twice : 'not-recorded why="' + (o && o.why || (sv && sv.err) || '?') + '"') + ' committed=' + !!(sv && sv.committed));
+  if (!sv || !sv.ok) return { text: 'Not recorded in the e-Invoice register (' + ((sv && sv.err) || 'no transaction') + ').' };
+  if (o.recorded) return { text: 'Recorded in the e-Invoice register as a received e-invoice' + (o.status ? ' (LHDN status ' + RET.STATUS_WORDS[o.status] + ')' : ' (no LHDN status in this file: use the validation link)') + '.' };
+  if (o.twice) return { text: 'Its MyInvois UUID is already in the e-Invoice register (' + o.twice + ').' };
+  if (o.mine) return { text: 'Not recorded in the e-Invoice register: ' + o.why + '.' };   // a MyInvois purchase invoice we could not record: said; anything else stays silent
+  return null;
 }
 export async function deactivate() {
   console.log('§EINV-SHELL stop dictionary removed by the host; tables ' + TABLES.join(',') + ' and their rows kept');

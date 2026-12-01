@@ -53,11 +53,11 @@ A0.Env.setEdge({ nowMs: () => CLOCK, uuid: () => crypto.randomUUID(), perfMs: ()
   await guard('R8', 'the generic door', async () => {
     const db8 = seedDb(), k8 = K.build(db8), reg8 = PR.create(hostOf({ db: db8, k: k8 }));
     await reg8.installBundle('einvoice_my.mjs'); await reg8.startBundle(ID);
-    const st0 = reg8.list().filter((b) => b.id === ID)[0].state, pend = reg8.hasPending({ door: 'xlsx' }), pendPdf = reg8.hasPending({ door: 'pdf' }), c0 = PD.claimers('xlsx').length, any0 = PD.claimers('xlsx').length > 0 || pend;
+    const st0 = reg8.list().filter((b) => b.id === ID)[0].state, pend = reg8.hasPending({ door: 'xlsx' }), pendPdf = reg8.hasPending({ door: 'csv' }), c0 = PD.claimers('xlsx').length, any0 = PD.claimers('xlsx').length > 0 || pend;
     const woke = await reg8.need({ door: 'xlsx' }), st1 = reg8.list().filter((b) => b.id === ID)[0].state, c1 = PD.claimers('xlsx').map((x) => x.id), cj = PD.claimers('json').map((x) => x.id);
     await reg8.stopBundle(ID); const c2 = PD.claimers('xlsx').length;
-    say('§EINV-RETURN-R8 states=' + J([st0, st1]) + ' pendingXlsx=' + pend + ' pendingPdf=' + pendPdf + ' claimers=' + J([c0, c1, c2]) + ' woke=' + J(woke));
-    check('R8', 'wake', 'a STARTING bundle declaring triggers.door [xlsx, json] is pending for a dropped xlsx (not for a pdf), has no claim before; need({ door: "xlsx" }) activates it and its claim "lhdn-answer" answers xlsx and json', st0 === 'STARTING' && pend && !pendPdf && c0 === 0 && any0 && st1 === 'ACTIVE' && J(c1) === J(['lhdn-answer']) && J(cj) === J(['lhdn-answer']), { st0, st1, pend, pendPdf, c0, c1, cj });
+    say('§EINV-RETURN-R8 states=' + J([st0, st1]) + ' pendingXlsx=' + pend + ' pendingUndeclared=' + pendPdf + ' claimers=' + J([c0, c1, c2]) + ' woke=' + J(woke));
+    check('R8', 'wake', 'a STARTING bundle declaring triggers.door [xlsx, json, xml, pdf] is pending for a dropped xlsx (not for an undeclared kind, csv), has no claim before; need({ door: "xlsx" }) activates it and its claim "lhdn-answer" answers xlsx and json', st0 === 'STARTING' && pend && !pendPdf && c0 === 0 && any0 && st1 === 'ACTIVE' && J(c1) === J(['lhdn-answer']) && J(cj) === J(['lhdn-answer']), { st0, st1, pend, pendPdf, c0, c1, cj });
     check('R8', 'stop', 'Stop removes the claim (0 claimers left)', c2 === 0, { c2 });
     const dd = fs.readFileSync(path.join(ERP0, 'overlay/door_drop.js'), 'utf8'), a = dd.indexOf('// ── THE DOOR CLAIMS'), b = dd.indexOf('// one file, from bytes to words'), block = a >= 0 && b > a ? dd.slice(a, b) : '';
     const named = (block.replace(/bim-compiler prompts\/EINVOICE_MY\.md/g, '').match(/lhdn|myinvois|einvoice|c_invoice|ad_org|LHDN_/gi) || []);
@@ -201,7 +201,7 @@ A0.Env.setEdge({ nowMs: () => CLOCK, uuid: () => crypto.randomUUID(), perfMs: ()
     const MUT = [['MR1-rejection-ignored', 'R2', 'einvoice/my/lhdn_return.mjs', "if (rejected && status !== 'CA') status = 'RJ';", "if (false) status = 'RJ';"],
       ['MR2-malay-not-read', 'R3', 'einvoice/my/lhdn_return.mjs', 'const lang = Object.keys(labels.langs).find(', "const lang = ['en'].find("],
       ['MR3-upload-errors-dropped', 'R4', 'einvoice/my/lhdn_return.mjs', 'if (e) by[number].errors.push(e);', ''],
-      ['MR4-cancel-not-72h', 'R5', 'einvoice/my/lhdn_return.mjs', 'rules.localUtcOffsetHours.value, rules.cancelHours.value)', 'rules.localUtcOffsetHours.value, 0)'],
+      ['MR4-cancel-not-72h', 'R5', 'einvoice/my/lhdn_return.mjs', 'cu = toLocal(r.validated, rules.localUtcOffsetHours.value, rules.cancelHours.value);', 'cu = toLocal(r.validated, rules.localUtcOffsetHours.value, 0);'],   // anchored on match() (E4b's receivedRow computes the same)
       ['MR5-supplier-claimed', 'R6', 'plugins/einvoice_my.mjs', "if (ans.kind === 'document' && !ours.length) return { m, claimed: false };", ''],
       ['MR6-status-backward', 'R7', 'einvoice/my/lhdn_return.mjs', 'if ((RANK[st] || 0) < (RANK[e.status] || 0) && RANK[e.status] >= 2)', 'if (false)'],
       ['MR7-door-not-matched', 'R8', 'plugin_registry.js', ' || (trig.door && p.door && p.door[String(trig.door).toLowerCase()])', '']];

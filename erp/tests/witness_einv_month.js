@@ -143,7 +143,7 @@ async function guard(cs, rule, fn) { try { await fn(); } catch (e) { check(cs, '
       ['MM3-limit-ignored', 'M5', 'einvoice/einv_month.mjs', "over = d >= lim.from && cents(sale.grandTotal) > cents(lim.value);", "over = false;"],
       ['MM4-handler-blocks', 'M6', 'plugins/einvoice_my.mjs', "    return null;\n  });", "    return 'planted veto';\n  });"],
       ['MM5-filed-twice', 'M7', 'einvoice/my/lhdn_file.mjs', "if (have) return { filed: false, skip: 'already filed', einv: have.lhdn_einvoice_id };", ""],
-      ['MM6-tab-where-dropped', 'M11', 'plugins/einvoice_my.mjs', "whereclause: INV_TAB_WHERE,", "whereclause: null,"]];
+      ['MM6-tab-where-dropped', 'M11', 'plugins/einvoice_my.mjs', "ad_window_id: INV_WIN, whereclause: INV_TAB_WHERE,", "ad_window_id: INV_WIN, whereclause: null,"]];   // anchored on the SALES window's tab (E4b added the same WhereClause on the purchase window's)
     let killed = 0;
     for (const [m, cs1, file, from, to] of MUT) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'einvm-')); fs.mkdirSync(path.join(dir, 'plugins'), { recursive: true }); fs.copyFileSync(path.join(ERP0, 'plugins/einvoice_my.mjs'), path.join(dir, 'plugins/einvoice_my.mjs')); fs.copyFileSync(path.join(ERP0, 'bigdecimal.js'), path.join(dir, 'bigdecimal.js'));
