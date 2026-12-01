@@ -581,7 +581,20 @@
     });
     return { rows: out, dropped: dropped, unkeyed: unkeyed, scoped: true };
   }
-  var CORE = { REPORT_MAP: REPORT_MAP, scopeClient: scopeClient, foldReceipt: foldReceipt, foldVoucher: foldVoucher, foldTrialBalance: foldTrialBalance, foldPnL: foldPnL,
+  // contribHtml(blocks, qrImg) — PRINT CONTRIBUTIONS (the e-invoice lane file §17.1 part 1, bim-compiler prompts): the blocks plugins add to a printed document, as HTML after the totals. A block =
+  //   { by, title, lines: [string], qr: string|null, caption }; a qr is drawn by the HOST (qrImg(text) -> a data: URL, qrcode.min.js level M) with data-qr = the text, so any plugin's QR is the same
+  //   drawing. No block -> '' (the receipt is exactly what it was). Pure: no DOM, no db.
+  function contribHtml(blocks, qrImg) {
+    var e = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    return (blocks || []).map(function (b) {
+      var img = b.qr && qrImg ? qrImg(b.qr) : null;
+      return '<div class=rpcontrib data-contrib="' + e(b.by) + '" style="display:flex;gap:12px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px dashed currentColor">' +
+        (img ? '<img alt="QR" data-qr="' + e(b.qr) + '" src="' + e(img) + '" style="width:112px;height:112px;image-rendering:pixelated">' : '') +
+        '<div><div style="font-weight:600">' + e(b.title) + '</div>' + (b.lines || []).map(function (l) { return '<div>' + e(l) + '</div>'; }).join('') +
+        (b.caption ? '<div style="opacity:.75;font-size:12px">' + e(b.caption) + '</div>' : '') + '</div></div>';
+    }).join('');
+  }
+  var CORE = { REPORT_MAP: REPORT_MAP, contribHtml: contribHtml, scopeClient: scopeClient, foldReceipt: foldReceipt, foldVoucher: foldVoucher, foldTrialBalance: foldTrialBalance, foldPnL: foldPnL,
                foldStatement: foldStatement, foldPrint: foldPrint, resolveScope: resolveScope,
                amtExpr: amtExpr, signedBalance: signedBalance, round2: round2 };
   if (typeof module !== 'undefined' && module.exports) { module.exports = CORE; return; }
@@ -668,11 +681,18 @@
   // selected record), NOT the lit demo doc show() defaults to. Same PURE foldReceipt verb, just the real id.
   // Returns true when the document kind is printable (a header/line map exists) so the caller can grey the
   // toolbar Print otherwise (iDempiere enablePrint parity). NO new fold code.
+  // tipDb(db) — the record the user prints may not be synced yet (a LOCAL id, e.g. -94): read it through the ONE tip reader (__crud.withTipQuery: base + this session's signed writes, §5.24), as
+  //   a tab whose WhereClause reads another table does (E2b, the e-invoice lane file §10.1 part 3). Same exec() shape the fold already reads; no tip reader on the page -> the base, as before.
+  function tipDb(db) {
+    var C = global.__crud; if (!db || !C || typeof C.withTipQuery !== 'function') return db;
+    return { exec: function (sql) { var rows = null; try { rows = C.withTipQuery(function (qq) { return qq(sql, []); }); } catch (e) { rows = null; }
+      if (rows == null) return db.exec(sql); if (!rows.length) return []; var cols = Object.keys(rows[0]); return [{ columns: cols, values: rows.map(function (r) { return cols.map(function (c) { return r[c]; }); }) }]; } };
+  }
   function printRecord(key, recordId) {
     var map = CORE.REPORT_MAP[key];
     if (!map) { console.log('§REPORT-PRINT key=' + key + ' supported=N (no header/line map)'); return false; }
     if (typeof withBundle !== 'function') { console.warn('§REPORT no bundle'); return false; }
-    withBundle(function (db) { try { _renderReceipt(db, key, map, recordId != null ? recordId : litId(db, map)); } catch (er) { console.warn('§REPORT fold error', er && er.message); } });
+    withBundle(function (db) { try { var tdb = tipDb(db); _renderReceipt(tdb, key, map, recordId != null ? recordId : litId(tdb, map)); console.log('§REPORT-PRINT-READ key=' + key + ' rec=' + recordId + ' via=' + (tdb === db ? 'base' : 'tip')); } catch (er) { console.warn('§REPORT fold error', er && er.message); } });
     console.log('§REPORT-PRINT key=' + key + ' rec=' + recordId + ' supported=Y');
     return true;
   }
@@ -790,12 +810,24 @@
     } else {
       h += '<div class=rptot rpnafin><div class=rpna>non-financial document — qty only, no money columns carried</div></div>';
     }
+    h += contribHtml(contribBlocks(rec), qrImg);   // §17.1 part 1: blocks the started plugins add (none -> '')
     h += '<div class=rpfoot>folded from the bundle — every amount is a re-sum of the rows, no value is hand-authored</div>';
     panel.innerHTML = h; panel.className = 'open'; wirePicker();
     // ⎙ the iDempiere-format print (foldPrint over ad_printformat) — offered only when the bundle carries the
     // format AND the document's materialized print view (data-gated, never a dead button).
     try { wirePrintButton(rec); } catch (e) {}
   }
+  // the contributors of this table (PluginPrint, the bundles' host), each given the record and the TIP reader (a row not yet synced is seen); a throw is logged and skipped
+  function contribBlocks(rec) {
+    var PP = global.PluginPrint, who = PP && PP.contributors ? PP.contributors(rec.key) : [], out = [];
+    if (!who.length) return out;
+    var C = global.__crud, q = function (sql, p) { return C && C.withTipQuery ? (C.withTipQuery(function (qq) { return qq(sql, p || []); }) || []) : []; };
+    who.forEach(function (w) { var b = null; try { b = w.block({ table: rec.key, id: rec.id }, q); } catch (e) { console.log('§PRINT-CONTRIB-ERR table=' + rec.key + ' by=' + w.id + ' ' + (e && e.message)); b = null; }
+      console.log('§PRINT-CONTRIB table=' + rec.key + ' id=' + rec.id + ' by=' + w.id + ' block=' + (b ? 'Y' : 'N') + ' qr=' + (b && b.qr ? 'Y' : 'N'));
+      if (b) out.push(Object.assign({ by: w.id }, b)); });
+    return out;
+  }
+  function qrImg(text) { var Q = global.qrcode; if (typeof Q !== 'function') return null; var c = Q(0, 'M'); c.addData(String(text)); c.make(); return c.createDataURL(4, 8); }   // qrcode.min.js (vendored), level M
   function wirePrintButton(rec) {
     if (typeof withBundle !== 'function') return;
     withBundle(function (db) {
