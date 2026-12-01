@@ -88,7 +88,8 @@ var MUT = [
   { name: 'M9-product-import-skipped', kills: 'D12', file: 'erp/overlay/door_drop.js', edits: [["var steps = [r.needs.products.length ? 'products' : null,", "var steps = [null,"]] },
   // slice B (§34.3): the four mutants of the PDF drop
   { name: 'M10-printed-page-not-read-again', kills: 'P1', file: 'erp/overlay/door_drop.js',
-    edits: [["return { tpl: tpl2, cells: window.DoorMarks.cells(tpl, R) };", "return { tpl: tpl2, cells: window.DoorMarks.cells(tpl, { sheet: c.snap && c.snap.Report ? Object.keys(c.snap.Report).reduce(function (o, a) { o[a] = { text: String(c.snap.Report[a].v) }; return o; }, {}) : {} }) };"]] },
+    edits: [["return { tpl: tpl2, cells: E.cells };", "return { tpl: tpl2, cells: window.DoorMarks.cells(tpl, { sheet: c.snap && c.snap.Report ? Object.keys(c.snap.Report).reduce(function (o, a) { o[a] = { text: String(c.snap.Report[a].v) }; return o; }, {}) : {} }) };"]] },
+  { name: 'M15-only-the-first-page-read', kills: 'P10', file: 'erp/overlay/door_drop.js', edits: [["(memo[q] = window.ReportReader.read(r.items, { page: q, textCells: true }))", "(memo[q] = window.ReportReader.read(r.items, { page: page, textCells: true }))"]] },
   { name: 'M11-history-check-skipped', kills: 'P5', file: 'erp/overlay/door_drop.js', edits: [["var c = await window.PdfHistory.check(window.SheetHistory, window.ReportReader, r.history, r.items);", "var c = { state: 'ok', entries: 0 };"]] },
   { name: 'M12-use-does-not-use', kills: 'P7', file: 'erp/overlay/door_drop.js', edits: [["cells = Object.assign({}, cells0); cells[tpl.header.partner] = same.rows[0].value; out.used", "cells = Object.assign({}, cells0); out.used"]] },
   { name: 'M13-pdf-not-attached', kills: 'P3', file: 'erp/overlay/door_drop.js', edits: [["att = await attach(rec, at, file, bytes);", "att = { ok: true }; void attach;"]] },
@@ -132,8 +133,8 @@ async function fingerprint(q, docno) {   // C_Invoice + lines + Fact_Acct, ids s
   }
   return J(out);
 }
-function oracleRun(k, docno, docAction) {
-  var rows = SAMPLE.LINES.map(function (l) { return { i_isimported: 'N', qtyordered: String(l.qty), issotrx: 'Y', doctypename: 'AR Invoice', iso_code: 'USD', bpartnervalue: 'C&W', dateinvoiced: DATE + ' 00:00:00', dateacct: DATE + ' 00:00:00', documentno: docno, productvalue: l.product, description: l.description, priceactual: String(l.price) }; });
+function oracleRun(k, docno, docAction, lines) {   // lines: another invoice's lines (default the sample's two)
+  var rows = (lines || SAMPLE.LINES).map(function (l) { return { i_isimported: 'N', qtyordered: String(l.qty), issotrx: 'Y', doctypename: 'AR Invoice', iso_code: 'USD', bpartnervalue: 'C&W', dateinvoiced: DATE + ' 00:00:00', dateacct: DATE + ' 00:00:00', documentno: docno, productvalue: l.product, description: l.description, priceactual: String(l.price) }; });
   return k.inTrx(S, { ws: 'oracle' }, function (trx, ML) {
     for (var i = 0; i < rows.length; i++) { var sv = ML.save(trx, 'i_invoice', null, ML.newPO(trx, 'i_invoice', rows[i])); if (!sv.ok) return { ok: false, error: sv.error }; }
     var prm = { AD_Client_ID: 11, AD_Org_ID: 11 }; if (docAction) prm.DocAction = docAction;
@@ -485,10 +486,11 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
     // P6 SUPPLIER   a supplier invoice opens in the PURCHASE window (the dictionary's PO window of C_Invoice), a customer invoice in the sales window
     // P7 USE        "Use <Name>": offered for exactly ONE equal name (Use / Create new / Cancel, focus on Use); Use drafts on THAT partner and creates nothing; Cancel writes nothing; two equal names -> no offer, said in words
     // P8 LAZY       0 PDF requests (pdf.js, readers, marks, worker) before the first PDF drop; the first PDF drop's cost is a § line (requests, bytes, ms, heap)
+    // P10 PAGES    (§50) a MADE 3-page invoice (header and 2 lines on page 1, 2 lines on each of pages 2-3, the totals on page 3; marks over all three pages) -> ONE draft with all 6 lines equal to the oracle's; a figure changed on page 3 by another tool -> refused naming the page; a mark naming a page the file lacks -> refused, 0 groups
     // P9 CURRENCY   a printed ISO code marked as Currency -> the draft is in that currency; unmarked -> the price list's currency as before
-    var anyP = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9'].some(on);
+    var anyP = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10'].some(on);
     if (anyP) {
-      var PW = require(path.join(ROOT, 'pdf/pdf_write.js')), MFX = require(path.join(ROOT, 'pdf/tests/marks_fixture.js')), MSI = require(path.join(ROOT, 'pdf/corpus/make_sample_invoice.js'));
+      var PW = require(path.join(ROOT, 'pdf/pdf_write.js')), DMn = require(path.join(ROOT, 'pdf/door_marks.js')), MFX = require(path.join(ROOT, 'pdf/tests/marks_fixture.js')), MSI = require(path.join(ROOT, 'pdf/corpus/make_sample_invoice.js'));
       var PDFREQ = /pdf\.min\.js|pdf\.worker|pdf_open\.js|report_reader\.js|pdf_history\.js|door_marks\.js|door_roles\.js|sheet_history\.js/;
       var picksWith = function (o) { var p = JSON.parse(JSON.stringify(MFX.SAMPLE_PICKS)); Object.keys(o || {}).forEach(function (k) { if (k === 'header') Object.assign(p.header, o.header); else p[k] = o[k]; }); return p; };
       // a marked invoice as the PDF page's Mark panel hands it back (the same fixture W-PDF-MARKS proves equals what the real page downloads)
@@ -582,6 +584,30 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
           var rows = await noteRows(pa), fp = await fingerprint(qa, 'INV-2026-0043'), st = logOf(pa, /^§DOOR-DROP-PDF .* history=/, n0)[0] || '';
           say('  page: ' + st);
           check('P1', 'no-history', 'a PDF that carries the marks but NO history is read from its printed page: its draft INV-2026-0043 is the node oracle\'s fingerprint (' + o2.fp.length + ' bytes), the page says history=none', rows.length === 1 && rows[0].state === 'drafted' && o2.fp !== '[]' && fp === o2.fp && /history=none/.test(st), { rows: rows, same: fp === o2.fp, st: st });
+        });
+        // P10 (§50): a MADE 3-page invoice marked over all its pages: header + 2 lines on page 1, 2 lines on each of pages 2 and 3, the totals on page 3
+        if (on('P10')) await guard('P10', 'pages', 'a marked 3-page invoice', async function () {
+          var LN6 = [['Oak', 'Oak tree, 2m', '2', '61.75', '123.50'], ['Elm', 'Elm tree', '3', '10.00', '30.00'], ['Oak', 'Oak tree, 2m', '1', '61.75', '61.75'], ['Elm', 'Elm tree', '4', '10.00', '40.00'], ['Oak', 'Oak tree, 2m', '3', '61.75', '185.25'], ['Elm', 'Elm tree', '5', '10.00', '50.00']];
+          var NO = 'INV-2026-0060', MM = await MFX.makeMulti({ over: { number: NO, lines: LN6, split: [2, 2, 2] }, sum: '490.50' }), embed = async function (plainBytes, text) { return Buffer.from((await PW.embedFile(plainBytes, '_door_tags.json', new TextEncoder().encode(text))).bytes); };
+          var Ko = await K.load(); oracleRun(Ko, NO, undefined, LN6.map(function (l) { return { product: l[0], description: l[1], qty: Number(l[2]), price: Number(l[3]) }; })); var ofp = await fingerprint(Ko.q, NO);
+          say('§DOORDROP-P10-MADE pages=' + MM.pages + ' marksProblems=' + J(MM.problems) + ' pagesNamed=' + J(DMn.pagesOf(MM.tpl)) + ' blocks=' + (1 + (MM.tpl.lines.more || []).length) + ' header=' + J(MM.tpl.header));
+          var n0 = pa.__log.length; await dropFiles(pa, [{ name: 'inv_three_pages.pdf', bytes: Buffer.from(MM.pdf) }], '#idmp-content'); await waitDone(pa, ['inv_three_pages.pdf'], n0).catch(function () { /* judged */ }); await sleep(2500);
+          var rows = await noteRows(pa), fp = await fingerprint(qa, NO), st = logOf(pa, /^§DOOR-DROP-PDF .* ready=/, n0)[0] || '', lines6 = (JSON.parse(fp)[0] || { l: [] }).l.length;
+          say('  page: ' + st + ' | rows=' + J(rows) + ' | lines in the draft=' + lines6);
+          check('P10', 'one', 'a 3-page invoice whose marks name pages 1, 2 and 3 is dropped ONCE: ONE draft ' + NO + ' with all 6 lines, and its header, lines and totals equal the oracle\'s (the same 6 rows declared straight into I_Invoice and imported by AD_Process 207; ' + ofp.length + ' bytes)', MM.problems.length === 0 && MM.pages === 3 && rows.length === 1 && rows[0].state === 'drafted' && lines6 === 6 && ofp !== '[]' && fp === ofp && /pages=1,2,3/.test(st), { rows: rows, same: fp === ofp, lines: lines6, st: st, problems: MM.problems });
+          // a figure of line 6 (page 3) and the totals changed together by another tool: the pages are read AGAIN, the arithmetic on page 3 no longer holds
+          var R3 = MM.rd(3), E3 = [['E3', '55.00'], ['E5', '495.50'], ['E6', '495.50']].map(function (e) { return { cell: e[0], page: 3, box: R3.map[e[0]].box, oldText: R3.sheet[e[0]].text, newText: e[1] }; }), W3 = await PW.rewriteNumbers(MM.plain, E3, { substitute: true });
+          if (!W3.ok) throw new Error('the test file could not be made: ' + J(W3.refused));
+          var altered = await embed(W3.bytes, MM.text), n1 = pa.__log.length, s0 = await sig(pa).catch(function () { return '(no books yet)'; });
+          await dropFiles(pa, [{ name: 'inv_p3_changed.pdf', bytes: altered }], '#idmp-content'); await waitDone(pa, ['inv_p3_changed.pdf'], n1).catch(function () { /* judged */ }); await sleep(1500);
+          var r3 = await noteRows(pa), s1 = await sig(pa).catch(function () { return '(no books yet)'; }), per = logOf(pa, /^§CRUD-GROUP-PERSIST/, n1).length;
+          say('  page: ' + J(r3));
+          check('P10', 'page3-changed', 'a figure on page 3 (line 6\'s amount and the totals, moved together) changed by another tool is refused in words that name the page - "Page 3, row 3: quantity x price is 50.00, but the page prints 55.00" - 0 groups committed, the books unchanged', r3.length === 1 && r3[0].state === 'refused' && /Page 3, row 3: quantity x price is 50\.00, but the page prints 55\.00/.test(r3[0].text) && per === 0 && s0 === s1, { rows: r3, persisted: per, before: s0, after: s1 });
+          // marks that name a page the file does not have
+          var T5 = JSON.parse(MM.text); T5.header.subtotal = 'p5!E5'; var missing = await embed(MM.plain, J(T5)), n2 = pa.__log.length;
+          await dropFiles(pa, [{ name: 'inv_page5.pdf', bytes: missing }], '#idmp-content'); await waitDone(pa, ['inv_page5.pdf'], n2).catch(function () { /* judged */ }); await sleep(1500);
+          var r5 = await noteRows(pa), per5 = logOf(pa, /^§CRUD-GROUP-PERSIST/, n2).length;
+          check('P10', 'no-such-page', 'marks that name page 5 of a 3-page PDF are refused in words ("The marks name a page this PDF does not have (page 5)"), 0 groups committed', r5.length === 1 && r5[0].state === 'refused' && /The marks name a page this PDF does not have \(page 5\)/.test(r5[0].text) && per5 === 0, { rows: r5, persisted: per5 });
         });
         if (on('P8')) {
           pcost = logOf(pa, /^§DOOR-DROP-COST-PDF/, fromA)[0] || '';

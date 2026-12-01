@@ -32,7 +32,27 @@ async function make(o) {
     return { pdf: pdf, xlsx: L.PH.xlsxBytes(L.XLSX, wb), tpl: T.tpl, text: text, history: lines, R: R, problems: T.problems };
   } finally { console.log = quiet; }
 }
-module.exports = { make: make, SAMPLE_PICKS: SAMPLE_PICKS, AT_FIRST: AT_FIRST, AT_MARKS: AT_MARKS };
+// §50: the MARKED multi-page invoice, made the way a person marks it on the PDF page: partner / number / date on page 1, the lines' columns pressed on page 1, the table continuing on each later page (columns found BY POSITION, DoorMarks.continueBlock),
+//   the totals pressed on the last page. o.over = the made invoice (pdf/corpus/make_multipage_invoice.js options), o.sum = the printed total, o.cols = page 1's line columns. Returns what make() returns, plus .picks and .rd (page -> the reader's result, text cells on).
+async function makeMulti(o) {
+  o = o || {}; var L = libs(), quiet = console.log; console.log = function () {};
+  try {
+    var MP = require(path.join(PDFD, 'corpus/make_multipage_invoice.js')), over = Object.assign({ customer: 'C&W', number: 'INV-2026-0099', date: '20/11/2026' }, o.over || {}), pdf0 = await MP.make(over), doc = await L.PO.open(L.pdfjs, pdf0), memo = {};
+    var rd = function (p) { return memo[p] || (memo[p] = L.RR.read(doc.items, { page: p, textCells: true })); };
+    var at = function (R, text) { return Object.keys(R.sheet).filter(function (a) { return R.sheet[a].text === text; }).sort(function (x, y) { return L.DM.split(x).row - L.DM.split(y).row; }); };
+    var n = doc.pages, R1 = rd(1), sums = at(rd(n), o.sum || over.total || over.subtotal || ''), q = function (p, a) { return p === 1 ? a : 'p' + p + '!' + a; };
+    var hdr = { partner: at(R1, over.customer)[0], docno: at(R1, over.number)[0], date: at(R1, over.date)[0] }; if (sums[0]) hdr.subtotal = q(n, sums[0]); if (sums[1]) hdr.grandtotal = q(n, sums[1]);
+    var base = { kind: o.kind || 'customer', sheet: 'Report', header: hdr, cols: o.cols || { product: 'A', description: 'B', qty: 'C', price: 'D', amount: 'E' }, dateFormat: 'dd/MM/yyyy' }, t0 = L.DM.template(base, rd), more = [], problems = t0.problems.slice();
+    for (var p = 2; p <= n; p++) { var cb = L.DM.continueBlock(t0.tpl, rd(1), p, rd(p)); problems = problems.concat(cb.problems); more.push(cb.block); }
+    var picks = Object.assign({}, base, { more: more }), T = L.DM.template(picks, rd), text = L.DM.text(T.tpl), R = L.RR.read(doc.items, { page: 1 });
+    var g = await L.PH.start(L.SH, L.RR, [], null, R, 1, null, 'report-reader', AT_FIRST), history = [g.entry], lines = [g.line], snap = g.snapshot;
+    var next = {}; Object.keys(snap).forEach(function (k) { next[k] = snap[k]; }); next[L.DM.SHEET] = { A1: { v: text, f: null } };
+    var r = await L.SH.record(history, snap, next, 'you', AT_MARKS); history.push(r.entry); lines.push(r.line);
+    var pdf = (await L.PH.save(L.PW, pdf0, lines)).bytes; pdf = (await L.PW.embedFile(pdf, L.DM.NAME, new TextEncoder().encode(text))).bytes;
+    return { pdf: pdf, plain: pdf0, tpl: T.tpl, text: text, history: lines, picks: picks, rd: rd, doc: doc, problems: problems.concat(T.problems), pages: n };
+  } finally { console.log = quiet; }
+}
+module.exports = { make: make, makeMulti: makeMulti, SAMPLE_PICKS: SAMPLE_PICKS, AT_FIRST: AT_FIRST, AT_MARKS: AT_MARKS };
 if (require.main === module) make().then(function (F) {
   var out = process.argv[2] || '.'; fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'sample_invoice_marked.pdf'), F.pdf); fs.writeFileSync(path.join(out, 'sample_invoice_marked.xlsx'), F.xlsx);
   console.log('§PDFMARKS-FIXTURE pdf=' + F.pdf.length + ' xlsx=' + F.xlsx.length + ' history=' + F.history.length + ' marks=' + F.text.length + ' out=' + out);

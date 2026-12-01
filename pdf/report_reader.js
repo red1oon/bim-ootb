@@ -7,7 +7,7 @@
 // §36.5 R-D: a PROD check ("D = B x C") is recorded where quantity x price was PROVED on a block whose total held (provedProducts below); the factor columns' codes become numbers there (witness R12).
 // Pure and host-neutral: read(pages) takes the text runs of each page in page points, y down ({ s, x0, x1, base, h, top, bot },
 //   as pdf_open.js hands them); it never touches pdf.js or a file format. Nothing is guessed: a rule that finds nothing says INCONCLUSIVE.
-// read(pages) -> { ok, verdict:'ADDS_UP'|'DOES_NOT_ADD_UP'|'INCONCLUSIVE', reason, sheet:{A1:{v,t,text,f?}}, map:{A1:{page,box}}, checks, stats }
+// read(pages, { page, textCells }) -> { ok, verdict:'ADDS_UP'|'DOES_NOT_ADD_UP'|'INCONCLUSIVE', reason, sheet:{A1:{v,t,text,f?}}, map:{A1:{page,box}}, checks, stats }
 // toWorkbook(XLSX, result) -> SheetJS workbook (sheet "Report" + hidden "_door_source" = the source map).   toSnapshot(result) -> S9 snapshot.
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.ReportReader = factory(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -136,7 +136,7 @@
   }
   function modeShare(vals) { var best = 0; vals.forEach(function (v) { var n = 0; vals.forEach(function (w) { if (Math.abs(w - v) <= EDGE_TOL) n++; }); if (n > best) best = n; }); return vals.length ? best / vals.length : 0; }
 
-  function readPage(items, pageNo) {
+  function readPage(items, pageNo, textCells) {
     var st = { items: items.length, lines: 0, tableLines: 0, cols: 0, cells: 0, collisions: 0, blankRows: 0, pitch: 0, edgeSplits: 0, bandsMerged: 0 };
     if (!items.length) return { ok: false, verdict: 'INCONCLUSIVE', reason: 'no text on the page (a scan or an empty page)', sheet: {}, map: {}, checks: [], stats: st };
     var lines = toLines(items); lines.forEach(function (l) { l.cells = toCells(l); }); st.lines = lines.length; st.edgeSplits = splitAtEdges(lines);
@@ -147,7 +147,20 @@
       if (ub > dt) { var mid = (ub + dt) / 2; up.cells.forEach(function (c) { if (c.bot > mid) { c.bot = mid; st.boxesTrimmed++; } }); dn.cells.forEach(function (c) { if (c.top < mid) { c.top = mid; st.boxesTrimmed++; } }); }
     }
     var table = lines.filter(function (l) { return l.cells.length >= 3; }); st.tableLines = table.length;
-    if (table.length < 2) return { ok: false, verdict: 'INCONCLUSIVE', reason: 'no table found (fewer than 2 lines with 3 or more cells)', sheet: {}, map: {}, checks: [], stats: st };
+    if (table.length < 2) {
+      var none = { ok: false, verdict: 'INCONCLUSIVE', reason: 'no table found (fewer than 2 lines with 3 or more cells)', sheet: {}, map: {}, checks: [], stats: st };
+      if (!textCells) return none;
+      // SHEET_FRONT_DOOR §50.2b (opt-in, the marks only): a page with no table still gives its TEXT as cells - one row per printed line in reading order, the cells of a line lettered left to right (A, B, ...).
+      //   Numbers are typed by the same rule as outside a number column (only a figure printed AS a figure); nothing is added, no total is looked for. The verdict stays INCONCLUSIVE.
+      var tg = {}, tkeys = [];
+      lines.forEach(function (l, i) { l.cells.forEach(function (c, ci) { var a = colName(ci) + (i + 1); tg[a] = c; tkeys.push(a); }); });
+      var tSD = styleOf(tkeys.filter(function (a) { return stripMark(tg[a].text.trim()); }).map(function (a) { return tg[a].text; })), tStyle = tSD.style;
+      if (tStyle === 'mixed-refused') return none;
+      var tSheet = {}, tMap = {};
+      tkeys.forEach(function (a) { var g = tg[a], n = parseNum(g.text, tStyle); if (n && !n.cur && (n.dash || !/[.,()]|^-/.test(g.text))) n = null; tSheet[a] = n ? { v: n.v, t: 'n', text: g.text } : { v: g.text, t: 's', text: g.text }; if (n && n.cur) tSheet[a].cur = n.cur; tMap[a] = { page: pageNo, box: [g.x0, g.top, g.x1, g.bot].map(function (v) { return Math.round(v * 100) / 100; }) }; });
+      st.cells = tkeys.length; st.textPage = true; st.style = tStyle;
+      return { ok: false, verdict: 'INCONCLUSIVE', reason: 'no table found; the page text is given as cells, one row per printed line (opt-in)', sheet: tSheet, map: tMap, checks: [], stats: st, style: tStyle };
+    }
     var bands = toBands(table); st.bandsMerged = mergeWeakBands(bands, table); st.cols = bands.length;
     // 4. rows: a gap of about two pitches is one blank row
     // the pitch of ONE row, from gaps between neighbouring table lines (g1) and between a table line and a same-size neighbour (g2)
@@ -333,7 +346,7 @@
 
   function read(pages, opts) {
     opts = opts || {}; var t0 = Date.now(), pn = opts.page || 1, items = (pages && pages[pn - 1]) || [];
-    var R = readPage(items, pn); if (!R.style) R.style = 'undecided'; R.stats.ms = Date.now() - t0; R.stats.page = pn;
+    var R = readPage(items, pn, !!opts.textCells); if (!R.style) R.style = 'undecided'; R.stats.ms = Date.now() - t0; R.stats.page = pn;
     log('§SHEET_READER verdict=' + R.verdict + ' ok=' + R.ok + ' page=' + pn + ' items=' + R.stats.items + ' lines=' + R.stats.lines + ' cols=' + R.stats.cols + ' cells=' + R.stats.cells +
       ' blankRows=' + R.stats.blankRows + ' edgeSplits=' + (R.stats.edgeSplits || 0) + ' bandsMerged=' + (R.stats.bandsMerged || 0) + ' boxesTrimmed=' + (R.stats.boxesTrimmed || 0) + ' collisions=' + R.stats.collisions + ' prodTables=' + (R.stats.prodTables || 0) + ' prodCells=' + (R.stats.prodCells || 0) + ' prodAmbiguous=' + (R.stats.prodAmbiguous || 0) + ' stackTotals=' + (R.stats.stackTotals || 0) + ' stackAmbiguous=' + (R.stats.stackAmbiguous || 0) + ' style=' + R.style + ' checks=' + R.checks.length + ' ms=' + R.stats.ms + ' reason="' + R.reason + '"');
     return R;
