@@ -18,7 +18,7 @@ var fs = require('fs'), path = require('path'), os = require('os'), http = requi
 var ROOT = path.join(__dirname, '..', '..'), PDFD = path.join(ROOT, 'pdf'), ERP = path.join(ROOT, 'erp');
 if (!global.crypto || !global.crypto.subtle) global.crypto = crypto.webcrypto;
 if (!process.env.SQLJS) process.env.SQLJS = path.join(ROOT, 'tests/node_modules/sql.js');
-var CORPUS = process.env.HM_CORPUS || '/tmp/wt-reader-ra/corpus_public', KIND = process.env.HM_KIND || 'supplier', NO_ERP = process.env.HM_NO_ERP === '1', ONLY = process.env.HM_ONLY ? Number(process.env.HM_ONLY) : 0;
+var MULTI = process.env.HM_PAGES !== '0', CORPUS = process.env.HM_CORPUS || '/tmp/wt-reader-ra/corpus_public', KIND = process.env.HM_KIND || 'supplier', NO_ERP = process.env.HM_NO_ERP === '1', ONLY = process.env.HM_ONLY ? Number(process.env.HM_ONLY) : 0;
 var say = function (s) { process.stdout.write(s + '\n'); }, sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); }, J = JSON.stringify;
 var pdfjs = require(path.join(ROOT, 'modeller/lib/pdfjs/pdf.min.js')); pdfjs.GlobalWorkerOptions.workerSrc = path.join(ROOT, 'modeller/lib/pdfjs/pdf.worker.min.js');
 var PO = require(path.join(PDFD, 'pdf_open.js')), RR = require(path.join(PDFD, 'report_reader.js')), PW = require(path.join(PDFD, 'pdf_write.js')), DM = require(path.join(PDFD, 'door_marks.js')), SD = require(path.join(ERP, 'sheet_door.js')),
@@ -108,6 +108,53 @@ function itemCol(cells, rowsFound, O, not) {
   return cs[0] ? { col: cs[0], n: byCol[cs[0]].n, rel: byCol[cs[0]].rel } : null;
 }
 
+
+// ═══ SHEET_FRONT_DOOR §50.6 (slice C): the IDEAL marker over SEVERAL pages. It finds where the XML's values are printed on ANY page (text cells on), presses the way a person does on the panel: the header on the page that prints it, the lines'
+//   columns on the first page that prints lines, then "this page continues the table" (the product's own DoorMarks.continueBlock - the oracle does NOT pick the continuation columns), the totals after the last line. HM_PAGES=0 turns it off (the §37.1 baseline).
+async function analyseMulti(doc, O, kind, out) {
+  var rdT = {}, rd = function (p) { return rdT[p] || (rdT[p] = RR.read(doc.items, { page: p, textCells: true })); }, rdQ = async function (p) { return rdT[p] || (rdT[p] = await QUIET(function () { return RR.read(doc.items, { page: p, textCells: true }); })); };
+  var cellsOf = {}; for (var p = 1; p <= doc.pages; p++) { var Rp = await rdQ(p); cellsOf[p] = sheetCells(Rp); }
+  var party = kind === 'customer' ? O.buyer : O.seller, picks = { kind: kind, sheet: 'Report', header: {}, cols: {} }, miss = function (role, f) { out.unprinted[role] = typeof f === 'string' ? f : f.inside ? 'inside' : f.split ? 'split-over-cells' : f.yy ? 'two-digit-year' : 'absent'; };
+  var Q = function (pg, a) { return DM.qualify(pg, a, 1); };
+  var onAny = function (find, role, set) { var last = null; for (var pg = 1; pg <= doc.pages; pg++) { var f = find(cellsOf[pg]); if (f.hit) { set(pg, f); return true; } last = last || f; } miss(role, last || { hit: null }); return false; };
+  onAny(function (c) { return findText(c, party.name); }, 'partner', function (pg, f) { picks.header.partner = Q(pg, f.hit.a); picks.header.partnername = Q(pg, f.hit.a); });
+  if (party.country) onAny(function (c) { return findText(c, party.country); }, 'countrycode', function (pg, f) { picks.header.countrycode = Q(pg, f.hit.a); });
+  if (O.date) onAny(function (c) { return findDate(c, O.date); }, 'date', function (pg, f) { picks.header.date = Q(pg, f.hit.a); picks.dateFormat = f.pattern; }); else miss('date', 'xml-date-unread');
+  if (O.number) onAny(function (c) { return findText(c, O.number); }, 'docno', function (pg, f) { picks.header.docno = Q(pg, f.hit.a); }); else miss('docno', 'xml-number-unread');
+  if (O.currency) onAny(function (c) { return findText(c, O.currency); }, 'currency', function (pg, f) { picks.header.currency = Q(pg, f.hit.a); });
+  // the lines: in page order, each page takes the first of the lines still unplaced that it prints
+  var rem = O.lines.slice(), blocks = [];
+  for (var pg = 1; pg <= doc.pages && rem.length; pg++) { if (!cellsOf[pg].length) continue; var ln = findLines(cellsOf[pg], { lines: rem }); if (ln.matched > 0 && ln.qc) { blocks.push({ page: pg, ln: ln, taken: rem.slice(0, ln.matched) }); rem = rem.slice(ln.matched); } }
+  out.multi = { blocks: blocks.map(function (b) { return { page: b.page, matched: b.ln.matched }; }), unplaced: rem.length };
+  if (rem.length || !blocks.length) { out.picks = picks; out.stop = blocks.length ? 'multi:lines-not-all-printed' : 'multi:no-line-table'; return out; }
+  var b1 = blocks[0], c1 = cellsOf[b1.page], ic = itemCol(c1, b1.ln.rows, { lines: b1.taken }, [b1.ln.qc, b1.ln.pc, b1.ln.ac]);
+  picks.cols.qty = b1.ln.qc; if (b1.ln.pc) picks.cols.price = b1.ln.pc; else miss('price', 'absent'); if (b1.ln.ac) picks.cols.amount = b1.ln.ac; else miss('amount', 'absent'); if (ic) picks.cols.product = ic.col; else miss('item', 'absent');
+  if (b1.page !== 1) picks.linesPage = b1.page;
+  var T0 = DM.template(picks, rd), more = [], contProblems = [];
+  for (var i = 1; i < blocks.length; i++) { var cb = DM.continueBlock(T0.tpl, rd(b1.page), blocks[i].page, rd(blocks[i].page)); if (!cb.ok) contProblems = contProblems.concat(cb.problems); more.push(cb.block); }
+  out.multi.contProblems = contProblems;
+  if (contProblems.length) { out.picks = picks; out.stop = 'multi:continuation:' + wordsClass(contProblems[0]); return out; }
+  picks.more = more;
+  var lastB = blocks[blocks.length - 1], lastRow = lastB.ln.rows[lastB.ln.rows.length - 1] || 0;
+  var tot = function (value, role) { for (var pg2 = lastB.page; pg2 <= doc.pages; pg2++) { var h = findNum(cellsOf[pg2], value, pg2 === lastB.page ? lastRow : 0).hits; if (h.length) return { pg: pg2, hits: h }; } return null; };
+  if (O.lineTotal) { var sf = tot(O.lineTotal); if (sf) picks.header.subtotal = Q(sf.pg, sf.hits[0].a); else miss('subtotal', 'absent'); }
+  if (O.grand) { var gf = tot(O.grand); if (gf) picks.header.grandtotal = Q(gf.pg, gf.hits[gf.hits.length - 1].a); else miss('grandtotal', 'absent'); }
+  if (picks.header.subtotal && picks.header.subtotal === picks.header.grandtotal) delete picks.header.subtotal;
+  out.picks = picks;
+  if (!picks.header.partner) { out.stop = 'not-printed:partner'; return out; }
+  if (!picks.header.date) { out.stop = 'not-printed:date'; return out; }
+  if (!picks.cols.product) { out.stop = 'not-printed:item'; return out; }
+  var ladder = [['all printed roles', picks], ['without subtotal and total', without(picks, ['subtotal', 'grandtotal'], [])], ['also without price and amount', without(picks, ['subtotal', 'grandtotal'], ['price', 'amount'])]], seen = {};
+  for (var li = 0; li < ladder.length; li++) {
+    var key = J(ladder[li][1]); if (seen[key]) continue; seen[key] = 1;
+    var T = DM.template(ladder[li][1], rd), jd = DM.judge(SD, T.tpl, rd);
+    out.attempts.push({ name: ladder[li][0], ready: jd.ready, verdict: jd.verdict, words: jd.words, problems: T.problems });
+    if (jd.ready) { out.ready = { attempt: ladder[li][0], picks: ladder[li][1], tpl: T.tpl, judge: jd }; break; }
+  }
+  var first = out.attempts[0]; out.firstWords = first.words; out.stop = first.ready ? 'ready' : 'verdict:' + wordsClass(first.words); out.readyLater = !first.ready && !!out.ready;
+  return out;
+}
+
 // ═══ one file: from bytes to its FIRST stop reason (and the marked file when Ready) ═══
 function wordsClass(w) { return String(w || '').replace(/"[^"]*"/g, '"…"').replace(/-?\d+([.,]\d+)*/g, 'N').replace(/\s+/g, ' ').trim(); }
 var QUIET = function (fn) { quiet(); return Promise.resolve().then(fn).then(function (v) { loud(); return v; }, function (e) { loud(); throw e; }); };
@@ -136,7 +183,7 @@ async function analyse(bytes, kind, opts) {
       if (!best || l.matched > best.matched || (l.matched === best.matched && located > best.located)) best = { page: pg, matched: l.matched, located: located, unit: w.unit, merged: w.merged }; }
     return best;
   };
-  if (!cells.length) { out.stop = 'page1-no-table'; out.notes.push(R.reason); if (doc.pages > 1) out.laterLines = await later(); return out; }
+  if (!cells.length) { out.stop = 'page1-no-table'; out.notes.push(R.reason); if (doc.pages > 1) out.laterLines = await later(); if (MULTI && doc.pages > 1) return analyseMulti(doc, O, kind, out); return out; }
   var party = kind === 'customer' ? O.buyer : O.seller, miss = function (role, f) { out.unprinted[role] = typeof f === 'string' ? f : f.inside ? 'inside' : f.split ? 'split-over-cells' : f.yy ? 'two-digit-year' : 'absent'; };
   var picks = { kind: kind, sheet: 'Report', header: {}, cols: {} };
   // the partner (and, for a partner new to the books, its name and country)
@@ -169,6 +216,7 @@ async function analyse(bytes, kind, opts) {
   // the stop list, first wins: partner, date, lines (one page / which role), then the page's own words
   if (!picks.header.partner) { out.stop = 'not-printed:partner'; return out; }
   if (!picks.header.date) { out.stop = 'not-printed:date'; return out; }
+  if (!linesOk && MULTI && qtyWhy === 'more-than-one-page' && doc.pages > 1) { var o2 = Object.assign({}, out, { unprinted: {}, attempts: [] }); return analyseMulti(doc, O, kind, o2); }
   if (!linesOk) { out.stop = qtyWhy === 'more-than-one-page' ? 'lines-more-than-one-page' : 'not-printed:qty-' + qtyWhy; return out; }
   if (!picks.cols.product) { out.stop = 'not-printed:item'; return out; }
   // the marks, lightest last: A every role printed; B without subtotal and total; C also without price and amount. The first stop is the page's own words for A; Ready is the first attempt that reads ready.
@@ -214,7 +262,9 @@ function tally(res) {
     Object.keys(r.unprinted).forEach(function (role) { var u = unp[role] = unp[role] || {}; u[r.unprinted[role]] = (u[r.unprinted[role]] || 0) + 1; });
     if ((r.stop === 'lines-more-than-one-page' || r.stop === 'page1-no-table') && r.O) { later.of++; var n = r.O.lines.length, L = r.laterLines, k = !L ? 'noLaterPageTable' : L.matched >= n ? 'allLinesReadOnALaterPage' : L.matched > 0 ? 'someLinesReadOnALaterPage' : L.located >= n ? 'locatedButQtyNotReadable(unit/merged)' : L.located > 0 ? 'someLocated' : 'notLocatedOnAnyPage'; later[k] = (later[k] || 0) + 1; }
   });
-  return { all: res.length, withXml: withXml.length, noXml: res.length - withXml.length, stops: stops, unp: unp, later: later };
+  // §50.6: the stops of the multi-page marker, by what is still in the way (LOCATED = the line's amount or price is printed on a row somewhere, so the page count is not what stops it)
+  var mw = { of: 0 }; withXml.forEach(function (r) { if (String(r.stop).indexOf('multi:') !== 0 || !r.O) return; mw.of++; var n = r.O.lines.length, L = r.laterLines, k = !L ? 'noLaterPage' : L.located >= n ? 'allLinesLocated-quantity-not-a-plain-cell' + (L.unit > 0 && L.unit >= L.merged ? ':with-a-unit' : L.merged > 0 ? ':merged-with-other-figures' : ':other(a quantity cell that differs from the XML, or none on the row)') : L.located > 0 ? 'someLinesLocated' : 'notLocated'; mw[k] = (mw[k] || 0) + 1; });
+  return { all: res.length, withXml: withXml.length, noXml: res.length - withXml.length, stops: stops, unp: unp, later: later, multiWhy: mw };
 }
 
 // ═══ the ERP side: the marked PDF dropped on the LOCAL ERP, the draft read from the books ═══
@@ -367,6 +417,7 @@ async function phaseErp(browser, base, A, pass) {
   say('§HANDMARKS-LOAD tree=' + ROOT + ' kind=' + KIND + ' corpus=' + CORPUS + ' puppeteer=' + (puppeteer && !NO_ERP ? 'yes' : (NO_ERP ? 'off (HM_NO_ERP)' : 'NO')));
   var A = await phaseA(), T = tally(A.res);
   say('§HANDMARKS-STOPS files=' + T.all + ' withOracle=' + T.withXml + ' noOracle=' + T.noXml + ' ' + J(T.stops));
+  say('§HANDMARKS-MULTIWHY ' + J(T.multiWhy));
   say('§HANDMARKS-UNPRINTED (role -> why not printed as a cell of page 1, among files with an oracle) ' + J(T.unp));
   say('§HANDMARKS-LATER-PAGES (of the files that stop at page1-no-table or lines-more-than-one-page) ' + J(T.later));
   var verdictWords = {}; A.res.filter(function (r) { return r.stop.indexOf('verdict:') === 0; }).forEach(function (r) { var k = r.stop.slice(8); verdictWords[k] = (verdictWords[k] || 0) + 1; }); say('§HANDMARKS-VERDICT-WORDS ' + J(verdictWords));
