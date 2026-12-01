@@ -15,5 +15,8 @@
   "cancelHours": { "value": 72, "src": "G §2.3.6" },
   "consolidatedBuyer": { "value": { "name": "General Public", "idType": "BRN", "idNo": "NA", "sst": "NA", "ttx": "NA", "addressLine": "NA", "phone": "NA", "email": "NA" }, "src": "MyInvois Portal FAQ Q32 (buyer General Public / NA, TIN EI00000000010); SDK 1.0-Invoice-Consolidated-Sample (BRN, SST, TTX, address line, telephone, mail = NA)" },
   "documentVersion": { "value": "1.0", "src": "EINVOICE_MY §11.2 part 4: 1.0 carries no signature; 1.1+ carries the taxpayer's own certificate (SDK 1.1 samples: UBLExtensions + Signature) = the API transport (E7). Template DocumentTypeVersion lists 1.0-1.3" },
-  "stateNotApplicable": { "value": "17", "src": "template StateCodes: 17 Not Applicable (an address outside Malaysia)" }
+  "stateNotApplicable": { "value": "17", "src": "template StateCodes: 17 Not Applicable (an address outside Malaysia)" },
+  "portalDocumentVersion": { "value": "1.1", "src": "EINVOICE_MY §13.1 part 3: the batch template's own sample (Documents, eInvoiceVersion 1.1) + MyInvois Portal FAQ Q15 (the portal signs; the taxpayer needs no certificate). The UBL writer keeps documentVersion 1.0 (unsigned) for the API route (E7)" },
+  "batchMaxDocs": { "value": 100, "src": "MyInvois Portal FAQ Q25 (9 March 2026): at most 100 documents per batch file" },
+  "batchMaxMB": { "value": 25, "src": "MyInvois Portal FAQ Q25 (9 March 2026): total size at most 25 MB per batch file" }
 }

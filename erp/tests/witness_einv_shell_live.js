@@ -14,6 +14,9 @@
 //   L4 (E2, §9): a fresh page's Complete files the sale; the register shows it.  L5 (E2b, §10): the register shows Status "Prepared" (not PR); the Invoice (Customer) window opened on the sale
 //      offers the e-Invoice tab and, switched to without Save, shows the one consolidated e-invoice the sale is in.
 //   L6 (E3a, §11.3): Organization > Organization Info and Tax Rate show the plugin's LHDN fields by name.
+//   L7 (E3b, §13.2 B8 on the real page): with the seller's LHDN facts typed (the page's own save path), the menu leaf "Make e-Invoice batch file" opens the GENERIC parameter form; Run for HQ /
+//      November hands the user a real browser DOWNLOAD (Playwright's download event) whose Documents sheet, read back by SheetJS, holds CONS-2026-11-11 with the typed MSIC; the e-invoice is now
+//      Filed with BatchFile = the downloaded file's name; the page says what it filed; 0 page errors.
 // Run: node erp/tests/witness_einv_shell_live.js 2>&1 | tee <scratch>/einv_shell_live.log
 'use strict';
 const path = require('path'), http = require('http'), fs = require('fs'), url = require('url');
@@ -184,6 +187,30 @@ const BUNDLE = 'org.kernel.einvoice-my', LEAF = 9547001, TAB = 9547001;
   verdict('L6', onInfo && want6.every((n) => orgText.indexOf(n) >= 0), 'Organization > Organization Info shows the ' + want6.length + ' LHDN fields by name', J({ onInfo, missing: want6.filter((n) => orgText.indexOf(n) < 0), text: orgText.slice(0, 300) }));
   verdict('L6', taxText.indexOf('LHDN Tax Type') >= 0 && taxText.indexOf('LHDN Tax Exemption Details') >= 0, 'Tax Rate shows "LHDN Tax Type" and "LHDN Tax Exemption Details"', J({ text: taxText.slice(0, 300) }));
   verdict('L6', o6.er.length === 0 && t6.er.length === 0, '0 page errors on the two window pages', J(o6.er.concat(t6.er).slice(0, 5)));
+  // L7 (E3b, EINVOICE_MY §13): the batch file, made from the menu on the real page and handed over as a real download
+  const o7 = await openAt('window=110&record=11'); await tabTo(o7.p, 'Organization Info'); await sleep(2500);   // opening Organization Info wakes the plugin (its fields' table), so the columns exist
+  const save7 = (b) => o7.p.evaluate((bb) => new Promise((res) => { const C = window.__crud, ML = window.ModelLayer, box = { ops: null, err: null }; const fn = new Function('trx', 'ML', bb);
+    try { C.withModelTrx((query, env) => { const trx = new ML.Trx(query, env); fn(trx, ML); box.ops = trx.groupOps(); }); } catch (x) { box.err = String(x && x.message || x); }
+    if (!box.ops) { res({ ok: false, err: box.err }); return; } C.applyOpGroup(box.ops, (cr) => res({ ok: !!(cr && cr.committed), err: box.err })); }), b);
+  const facts7 = await save7("ML.po(trx, 'ad_orginfo', trx.q('SELECT * FROM ad_orginfo WHERE ad_org_id=11')[0]).set('taxid', 'C99000000001').set('phone', '+60312345678').set('lhdn_idtype', 'BRN').set('lhdn_idno', '202601000001')" +
+    ".set('lhdn_msic', '46510').set('lhdn_businessactivity', 'Wholesale of garden supplies').set('lhdn_statecode', '14').saveEx(); ML.po(trx, 'c_tax', 104).set('lhdn_taxtype', '02').saveEx();");
+  const LEAF7 = 9547003;
+  await o7.p.evaluate((a) => { const lf = document.querySelector('#idmp-tree .idmp-row.leaf[data-menu-id="' + a + '"]'); let n = lf && lf.parentElement; while (n && n.id !== 'idmp-tree') { if (n.classList && n.classList.contains('idmp-node')) n.classList.add('open'); n = n.parentElement; } if (lf) lf.click(); }, LEAF7);
+  const form7 = await o7.p.waitForSelector('[data-proc-param="DateFrom"]', { timeout: 20000 }).then(() => true).catch(() => false);
+  if (form7) { await o7.p.selectOption('[data-proc-param="AD_Org_ID"]', '11').catch(() => {}); await o7.p.fill('[data-proc-param="DateFrom"]', '2026-11-01'); await o7.p.fill('[data-proc-param="DateTo"]', '2026-11-30'); }
+  const dlP = o7.p.waitForEvent('download', { timeout: 60000 }).catch(() => null);
+  if (form7) await o7.p.click('[data-proc-run]');
+  const dl = await dlP; let book7 = null, name7 = null;
+  if (dl) { name7 = dl.suggestedFilename(); const X7 = require(path.join(ROOT, 'erp', 'xlsx.mini.min.js')), fp = await dl.path(); const wb7 = X7.read(fs.readFileSync(fp)); const a = X7.utils.sheet_to_json(wb7.Sheets.Documents, { header: 1, defval: null });
+    const head = a[3] || [], row = a[5] || []; book7 = { sheets: wb7.SheetNames.length, number: row[head.indexOf('eInvoiceNumber')], msic: row[head.indexOf('Supplier.MSIC.Code')], buyer: row[head.indexOf('Buyer.TIN')], bytes: fs.statSync(fp).size }; }
+  await sleep(2000);
+  const st7 = (await o7.p.evaluate(() => window.__crud.withTipQuery((qq) => qq("SELECT documentno, status, batchfile FROM lhdn_einvoice WHERE documentno='CONS-2026-11-11'", []))))[0] || {};
+  const said7 = await o7.p.evaluate(() => (document.querySelector('#idmp-content') || { innerText: '' }).innerText.replace(/\s+/g, ' ').slice(0, 600));
+  console.log('§EINVL-L7 facts=' + J(facts7) + ' form=' + form7 + ' download=' + J(name7) + ' book=' + J(book7) + ' row=' + J(st7) + ' said=' + J(said7.slice(0, 300)) + ' lines=' + J(o7.lg.filter((l) => /§EINV-BATCH|§PROC-DOWNLOAD/.test(l)).slice(0, 4)));
+  verdict('L7', facts7.ok && form7, 'the seller\'s LHDN facts saved through the page\'s own save path; the menu leaf opened the generic parameter form (Organization, Date From, Date To)', J({ facts7, form7 }));
+  verdict('L7', !!dl && /\.xlsx$/.test(name7 || '') && book7 && book7.sheets === 11 && book7.number === 'CONS-2026-11-11' && String(book7.msic) === '46510' && book7.buyer === 'EI00000000010', 'Run handed the user a real download ' + name7 + ': 11 sheets, Documents row 6 = CONS-2026-11-11, MSIC 46510, buyer EI00000000010 (SheetJS read-back)', J({ name7, book7 }));
+  verdict('L7', st7.status === 'FI' && st7.batchfile === name7 && /Filed 1 e-invoice/.test(said7), 'the e-invoice is now Filed with BatchFile = the downloaded file, and the page says what it filed', J({ st7, said7: said7.slice(0, 300) }));
+  verdict('L7', o7.er.length === 0, '0 page errors on the process page', J(o7.er.slice(0, 5)));
   // L3
   verdict('L3', errs.length === 0, '0 page errors', J(errs.slice(0, 5)));
 

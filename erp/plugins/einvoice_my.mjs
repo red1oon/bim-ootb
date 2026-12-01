@@ -13,6 +13,8 @@
 // E3a (EINVOICE_MY §11, Witness W-EINV-WRITE; OWNER DECISION 2026-12-01 §11.1 "new plugin fields"): the facts LHDN needs and the books do not hold are the plugin's OWN fields on five legacy tabs
 //   (Organization Info, Business Partner, its Location, Tax Rate, Product), the BIM Document pattern (bim_document.mjs ensureTaskDateColumns): dictionary rows staged at Start, the physical columns
 //   made at activation (ALTER TABLE ADD COLUMN when absent); their four lists are LHDN's code tables, read from einvoice/my/lhdn_codes.json (data, generated from LHDN's template - never typed here).
+// E3b (EINVOICE_MY §13, Witness W-EINV-BATCH): the process "Make e-Invoice batch file" - a period's Prepared e-invoices -> prepare() each (a missing fact refuses it by name) -> LHDN's batch Excel
+//   (einvoice/my/lhdn_batch.mjs, pure) handed over by processUI.download -> each filed e-invoice Status Filed + BatchFile. Dictionary rows only; the writer loads at activation with the filing step.
 // Id band 9547001-9547999 (no seed row, no other bundle).
 const NOW = '2026-11-30 00:00:00';
 const STD = { ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100, entitytype: 'U' };
@@ -20,7 +22,9 @@ const T_EINV = 9547001, T_SRC = 9547002, W_ID = 9547001, TAB_EINV = 9547001, TAB
 const R_KIND = 9547001, R_STATUS = 9547002, LIST0 = 9547011, COL0 = 9547101, FLD0 = 9547301;
 const R_TAXTYPE = 9547003, R_STATE = 9547004, R_IDTYPE = 9547005, R_CLASS = 9547006, XCOL0 = 9547151, XFLD0 = 9547451;   // E3a
 const P_ID = 9547501, PARA0 = 9547511, MENU_P = 9547002;
+const P_BATCH = 9547502, PARA_B0 = 9547521, MENU_B = 9547003;   // E3b
 const INV_WIN = 167, TAB_INV = 9547003, FLD_INV0 = 9547401, T_C_INVOICE = 318;   // E2b (EINVOICE_MY §10): the e-Invoice tab on Invoice (Customer); 318 = C_Invoice's AD_Table_ID
+export const BATCH_CLASS = 'org.kernel.einvoice.my.MakeBatchFile';   // E3b
 export const PROCESS_CLASS = 'org.kernel.einvoice.my.PrepareEInvoices', TOPIC = 'adempiere/doc/afterComplete';
 export const TABLES = ['LHDN_EInvoice', 'LHDN_EInvoiceSource'];
 // LHDN's code tables (data). Read when the bundle is loaded: the dictionary's four lists below are made from them.
@@ -146,6 +150,14 @@ const PARA = [[PARA0, 'Organization', 'AD_Org_ID', 10, 19, 130, 'Y', 22], [PARA0
   .map((r) => Object.assign({ ad_process_para_id: r[0], ad_process_id: P_ID, name: r[1], columnname: r[2], seqno: r[3], ad_reference_id: r[4], ad_val_rule_id: r[5], ismandatory: r[6], fieldlength: r[7], iscentrallymaintained: 'Y', isrange: 'N', ad_process_para_uu: 'einv-my-para-' + r[0] }, STD));
 const menuP = Object.assign({ ad_menu_id: MENU_P, name: 'Prepare e-Invoices', description: 'File a period\'s completed sales invoices for LHDN', issummary: 'N', issotrx: 'Y', isreadonly: 'N', action: 'P', ad_process_id: P_ID, iscentrallymaintained: 'Y', ad_menu_uu: 'einv-my-menu-' + MENU_P }, STD);
 const nodeP = { ad_tree_id: TREE, node_id: MENU_P, parent_id: MENU_PARENT, seqno: 91, ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100 };
+// E3b (§13.1 part 4): the process "Make e-Invoice batch file" (params: the org, the period) and its menu leaf
+const procB = Object.assign({ ad_process_id: P_BATCH, value: 'LHDN_MakeBatchFile', name: 'Make e-Invoice batch file', description: 'Write a period\'s prepared e-invoices as the MyInvois Portal\'s batch upload Excel file',
+  help: 'For an organization in Malaysia: every Prepared e-invoice of the period is checked (a missing fact is named, with where to type it, and that e-invoice is left out) and written into LHDN\'s batch upload Excel (at most 100 per file). Upload the file on the MyInvois Portal with your own login (Drafts > Batch Upload); LHDN validates it, not this file. A consolidated e-invoice of a month that is not over yet is held back. The e-invoices written become Filed; running it again finds nothing new.',
+  accesslevel: '3', isreport: 'N', isdirectprint: 'N', classname: BATCH_CLASS, statistic_count: 0, statistic_seconds: 0, isbetafunctionality: 'N', isserverprocess: 'N', showhelp: 'Y', allowmultipleexecution: 'N', ad_process_uu: 'einv-my-process-' + P_BATCH }, STD);
+const PARA_B = [[PARA_B0, 'Organization', 'AD_Org_ID', 10, 19, 130, 'Y', 22], [PARA_B0 + 1, 'Date From', 'DateFrom', 20, 15, null, 'Y', 7], [PARA_B0 + 2, 'Date To', 'DateTo', 30, 15, null, 'Y', 7]]
+  .map((r) => Object.assign({ ad_process_para_id: r[0], ad_process_id: P_BATCH, name: r[1], columnname: r[2], seqno: r[3], ad_reference_id: r[4], ad_val_rule_id: r[5], ismandatory: r[6], fieldlength: r[7], iscentrallymaintained: 'Y', isrange: 'N', ad_process_para_uu: 'einv-my-para-' + r[0] }, STD));
+const menuB = Object.assign({ ad_menu_id: MENU_B, name: 'Make e-Invoice batch file', description: 'The MyInvois Portal\'s batch upload Excel of a period\'s prepared e-invoices', issummary: 'N', issotrx: 'Y', isreadonly: 'N', action: 'P', ad_process_id: P_BATCH, iscentrallymaintained: 'Y', ad_menu_uu: 'einv-my-menu-' + MENU_B }, STD);
+const nodeB = { ad_tree_id: TREE, node_id: MENU_B, parent_id: MENU_PARENT, seqno: 92, ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100 };
 
 export const manifest = {
   id: 'org.kernel.einvoice-my',
@@ -154,7 +166,7 @@ export const manifest = {
   engineVersion: '>=0.9.0',
   requires: {},
   activation: 'lazy',
-  triggers: { windows: [W_ID], tables: TABLES.concat(['C_Invoice'], XTABLES), processes: [PROCESS_CLASS] },   // XTABLES (E3a): the windows that carry the plugin's fields wake it first, so the columns exist before they read   // C_Invoice: the first invoice activity wakes the bundle BEFORE the save runs (crud_overlay _needThen), so its Complete is filed
+  triggers: { windows: [W_ID], tables: TABLES.concat(['C_Invoice'], XTABLES), processes: [PROCESS_CLASS, BATCH_CLASS] },   // XTABLES (E3a): the windows that carry the plugin's fields wake it first, so the columns exist before they read   // C_Invoice: the first invoice activity wakes the bundle BEFORE the save runs (crud_overlay _needThen), so its Complete is filed
   dictionary: [
     { table: 'ad_reference', idCol: 'ad_reference_id', rows: refRows },
     { table: 'ad_ref_list', idCol: 'ad_ref_list_id', rows: lists },
@@ -163,10 +175,10 @@ export const manifest = {
     { table: 'ad_window', idCol: 'ad_window_id', rows: [window_] },
     { table: 'ad_tab', idCol: 'ad_tab_id', rows: tabs.concat([tabInv]) },
     { table: 'ad_field', idCol: 'ad_field_id', rows: fields.concat(fieldsInv, xfields) },
-    { table: 'ad_process', idCol: 'ad_process_id', rows: [proc] },
-    { table: 'ad_process_para', idCol: 'ad_process_para_id', rows: PARA },
-    { table: 'ad_menu', idCol: 'ad_menu_id', rows: [menu, menuP] },
-    { table: 'ad_treenodemm', idCol: 'node_id', rows: [node, nodeP] }
+    { table: 'ad_process', idCol: 'ad_process_id', rows: [proc, procB] },
+    { table: 'ad_process_para', idCol: 'ad_process_para_id', rows: PARA.concat(PARA_B) },
+    { table: 'ad_menu', idCol: 'ad_menu_id', rows: [menu, menuP, menuB] },
+    { table: 'ad_treenodemm', idCol: 'node_id', rows: [node, nodeP, nodeB] }
   ]
 };
 
@@ -188,6 +200,10 @@ export async function activate(ctx) {
   const base = import.meta.url, rulesUrl = new URL('../einvoice/my/lhdn_rules.json', base);
   const RULES = rulesUrl.protocol === 'file:' ? JSON.parse((await import('fs')).readFileSync(new URL(rulesUrl), 'utf8')) : await (await fetch(rulesUrl)).json();
   const F = await import(new URL('../einvoice/my/lhdn_file.mjs', base).href), M = await import(new URL('../einvoice/einv_month.mjs', base).href), ML = ctx.docAction;
+  // E3b: the books adapter, the batch writer and its column facts (data) - pure modules, loaded with the filing step (this bundle is lazy)
+  const colsUrl = new URL('../einvoice/my/lhdn_batch_columns.json', base);
+  const BCOLS = colsUrl.protocol === 'file:' ? JSON.parse((await import('fs')).readFileSync(colsUrl, 'utf8')) : await (await fetch(colsUrl)).json();
+  const FB = await import(new URL('../einvoice/my/lhdn_facts_books.mjs', base).href), BATCH = await import(new URL('../einvoice/my/lhdn_batch.mjs', base).href);
   // the event handler: legacy's DOC_AFTER_COMPLETE (an AbstractEventHandler on C_Invoice), a GATE topic so it writes in the Complete's own op group. It NEVER returns an error: an error from a
   //   handler would block the Complete (ModelValidationEngine.fireDocValidate :581-671) - every fault is caught, logged, and the Complete goes on.
   if (!ctx.events || !ctx.process || !ML) { console.log('§EINV-E2 NOT-WIRED events=' + !!ctx.events + ' process=' + !!ctx.process + ' modelLayer=' + !!ML + ' (this host has no event bus / process engine / model layer: a Complete is NOT filed here)'); return; }
@@ -198,12 +214,14 @@ export async function activate(ctx) {
     catch (e) { if (sp) trx.rollbackTo(sp); say('§EINV-FILE-ERR invoice=' + (info.record && info.record.documentno) + ' ' + (e && e.message) + ' (the Complete goes on; run Prepare e-Invoices for the period after the cause is fixed)'); }
     return null;
   });
+  // the two processes' parameters (the org, the period) - one reader
+  function PrepareEInvoicesPrepare() { const pa = this.getParameter();
+    for (let i = 0; i < pa.length; i++) { const n = pa[i].getParameterName(), v = pa[i].getParameter(); if (n === 'AD_Org_ID') this.p_org = v == null ? null : pa[i].getParameterAsInt(); else if (n === 'DateFrom') this.p_from = v; else if (n === 'DateTo') this.p_to = v; } }
   // the period process: the same fileSale over every completed sales invoice of the org and period that is in no e-invoice yet
   ctx.process.defineProcess(PROCESS_CLASS, function (SvrProcess, X) {
     function PrepareEInvoices() { SvrProcess.call(this); this.p_org = null; this.p_from = null; this.p_to = null; }
     PrepareEInvoices.prototype = Object.create(SvrProcess.prototype);
-    PrepareEInvoices.prototype.prepare = function () { const pa = this.getParameter();
-      for (let i = 0; i < pa.length; i++) { const n = pa[i].getParameterName(), v = pa[i].getParameter(); if (n === 'AD_Org_ID') this.p_org = v == null ? null : pa[i].getParameterAsInt(); else if (n === 'DateFrom') this.p_from = v; else if (n === 'DateTo') this.p_to = v; } };
+    PrepareEInvoices.prototype.prepare = PrepareEInvoicesPrepare;
     PrepareEInvoices.prototype.doIt = function () {
       const trx = this.get_TrxName(), C = this.getAD_Client_ID(), say = (l) => trx.say(l), d10 = (v) => String(v).slice(0, 10);
       if (this.p_org == null || !this.p_from || !this.p_to) throw new Error('@FillMandatory@ @AD_Org_ID@, @DateFrom@, @DateTo@');
@@ -217,6 +235,44 @@ export async function activate(ctx) {
       const msg = 'filed=' + (ind + con) + ' individual=' + ind + ' consolidated=' + con + ' into ' + Object.keys(months).length + ' monthly e-invoice(s) · chains=' + nChains + ' · flagged: ' + (flagged.join(', ') || 'none') + ' · already filed: ' + already + (other ? ' · not filed (other document types): ' + other : '') + ' · not judged: Table 3.6 activities';
       say('§EINV-PREPARE org=' + this.p_org + ' from=' + d10(this.p_from) + ' to=' + d10(this.p_to) + ' sales=' + rows.length + ' ' + msg); return msg; };
     return PrepareEInvoices;
+  });
+  // E3b: "Make e-Invoice batch file" (§13.1 part 4)
+  ctx.process.defineProcess(BATCH_CLASS, function (SvrProcess, X) {
+    function MakeBatchFile() { SvrProcess.call(this); this.p_org = null; this.p_from = null; this.p_to = null; }
+    MakeBatchFile.prototype = Object.create(SvrProcess.prototype);
+    MakeBatchFile.prototype.prepare = PrepareEInvoicesPrepare;
+    MakeBatchFile.prototype.doIt = function () {
+      const trx = this.get_TrxName(), C = this.getAD_Client_ID(), say = (l) => trx.say(l), d10 = (v) => String(v).slice(0, 10), t0 = X.A.Env.perfMs();   // A-4: the one timing seam
+      if (this.p_org == null || !this.p_from || !this.p_to) throw new Error('@FillMandatory@ @AD_Org_ID@, @DateFrom@, @DateTo@');
+      const cc = F.orgCountry(trx, this.p_org); if (cc !== 'MY') { say('§EINV-BATCH org=' + this.p_org + ' country=' + cc + ' files=0'); return 'This organization is not in Malaysia (' + (cc || 'no country') + '): nothing to file.'; }
+      // the clock: the ONE edge the page installs (A-5; core never reads a wall clock) - today for "is the month over", the moment of making for IssuanceDateTime (UTC, FAQ Q29)
+      const ms = X.A.Env.edge().nowMs(), nowUtc = new Date(ms).toISOString().slice(0, 19) + 'Z', today = (X.A.Env.stamp ? String(X.A.Env.stamp(ms).now) : nowUtc).slice(0, 10);
+      const rows = trx.q("SELECT * FROM lhdn_einvoice WHERE ad_client_id=? AND ad_org_id=? AND status='PR' AND substr(datefrom,1,10) BETWEEN ? AND ? ORDER BY datefrom, documentno", [C, this.p_org, d10(this.p_from), d10(this.p_to)]);
+      const q = (sql, p) => trx.q(sql, p || []), ctxD = { rules: RULES, codes: CODES, now: nowUtc }, docs = [], refused = [], held = [];
+      rows.forEach((e) => {
+        if (e.isconsolidated === 'Y' && d10(e.dateto) >= today) { held.push(e.documentno + ' (its month ends ' + d10(e.dateto) + ')'); return; }   // S §3.6.2: the month is submitted after it ends
+        const p = FB.prepareFromBooks(q, e.lhdn_einvoice_id, ctxD);
+        if (!p.ok) { refused.push(e.documentno + ': ' + p.missing.map((m) => m.label + (m.erp ? ' (' + [m.erp.window, m.erp.tab, m.erp.field].filter(Boolean).join(' > ') + ')' : '')).join('; ')); return; }
+        docs.push({ doc: p.doc, id: e.lhdn_einvoice_id });
+      });
+      const org = (trx.q('SELECT value FROM ad_org WHERE ad_org_id=?', [this.p_org])[0] || {}).value || String(this.p_org), stem = 'LHDN-eInvoice-' + String(org).replace(/[^A-Za-z0-9_-]+/g, '_') + '-' + d10(this.p_from) + '-' + d10(this.p_to);
+      const out = BATCH.files(docs.map((x) => x.doc), { rules: RULES, cols: BCOLS, name: (k, n) => stem + '-' + k + 'of' + n + '.xlsx' }), idOf = {};
+      docs.forEach((x) => { idOf[x.doc.number] = x.id; });
+      out.refused.forEach((r) => refused.push(r.number + ': ' + r.why));
+      let bytes = 0;
+      out.files.forEach((f) => {
+        f.numbers.forEach((n) => ML.po(trx, 'lhdn_einvoice', idOf[n]).set('status', 'FI').set('batchfile', f.name).saveEx());
+        this.processUI.download(f.name, f.bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        bytes += f.bytes.length; say('§EINV-BATCH-FILE name=' + f.name + ' docs=' + f.numbers.length + ' bytes=' + f.bytes.length + ' sheets=' + BCOLS.sheets.length);
+      });
+      const nDocs = out.files.reduce((a, f) => a + f.numbers.length, 0);
+      say('§EINV-BATCH org=' + this.p_org + ' from=' + d10(this.p_from) + ' to=' + d10(this.p_to) + ' prepared=' + rows.length + ' refused=' + refused.length + ' heldBack=' + held.length + ' files=' + out.files.length + ' docs=' + nDocs + ' bytes=' + bytes);
+      say('§EINV-COST docs=' + nDocs + ' files=' + out.files.length + ' bytes=' + bytes + ' ms=' + X.A.Env.msText(t0));
+      if (!rows.length) return 'Nothing to file: no Prepared e-invoice in this period.';
+      return (out.files.length ? 'Filed ' + nDocs + ' e-invoice(s) in ' + out.files.map((f) => f.name).join(', ') + '. Upload on the MyInvois Portal (Drafts > Batch Upload) with your own login.' : 'No file made.') +
+        (refused.length ? ' · Left out (fill and run again): ' + refused.join(' | ') : '') + (held.length ? ' · Held back, month not over: ' + held.join(', ') : '');
+    };
+    return MakeBatchFile;
   });
   console.log('§EINV-E2 ready rules=' + Object.keys(RULES).length + ' handler=' + TOPIC + ' process=' + PROCESS_CLASS);
 }
