@@ -59,6 +59,16 @@
   #grid td.f { font-weight: 600; } #grid td:hover { background: var(--hit); }
   #grid td.e { cursor: cell; } #grid td.ed { background: var(--hit); outline: 1px solid var(--accent); outline-offset: -1px; } #grid td.fl { background: rgba(31,111,235,.18); }
   #grid td input { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--accent); border-radius: 3px; padding: 0 3px; width: 11ch; text-align: right; }
+  /* §49 a code's target on the page and its bubble (SHEET_FRONT_DOOR.md §49.1) */
+  .codehit { position: absolute; z-index: 3; padding: 0; margin: 0; min-height: 0; min-width: 0; border: 2px solid transparent; border-radius: 3px; background: transparent; cursor: help; }
+  .codehit:hover, .codehit:focus-visible, .codehit.sel { border-color: var(--accent); background: rgba(31,111,235,.10); outline: none; }
+  .code.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  #code-bubble { position: fixed; z-index: 30; max-width: min(420px, 92vw); max-height: 70vh; overflow: auto; padding: 8px 10px 9px; background: var(--panel); color: var(--ink); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.28); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+  #code-bubble[hidden] { display: none; } #code-bubble .t { font-weight: 700; margin-right: 22px; } #code-bubble .x { position: absolute; top: 4px; right: 6px; border: 0; background: transparent; color: var(--mute); font-size: 16px; line-height: 1; padding: 2px 4px; min-height: 0; }
+  #code-bubble table { border-collapse: collapse; margin: 4px 0; } #code-bubble td { padding: 1px 8px 1px 0; vertical-align: top; } #code-bubble td.k { color: var(--mute); white-space: nowrap; }
+  #code-bubble .n { color: var(--warn); margin: 3px 0; } #code-bubble .bad { color: var(--bad); } #code-bubble .good { color: var(--good); } #code-bubble .lim { color: var(--mute); font-size: 12px; margin-top: 4px; }
+  #code-bubble .raw { font: 12px/1.35 ui-monospace, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; margin: 4px 0; white-space: pre-wrap; max-height: 9em; overflow: auto; }
+  #code-bubble a { color: var(--accent); } #code-bubble button.s { font-size: 12px; padding: 0 6px; min-height: 0; margin-left: 4px; }
   #codes-say { padding: 3px 4px; } .code { margin: 4px 0 8px; padding: 4px; border: 1px solid var(--line); border-radius: 4px; overflow-wrap: anywhere; font-size: 12.5px; } .code .w { font-weight: 600; } .code .bad { color: var(--bad); } .code .good { color: var(--good); } .code .lim { color: var(--mute); font-size: 12px; } aside .code a { display: inline; padding: 0; text-decoration: underline; }
   #hist-say { padding: 3px 4px; overflow-wrap: anywhere; } #hist-say.bad { color: var(--bad); } #hist-say.good { color: var(--good); }
   #hist-ask { display: flex; gap: 4px; padding: 4px; } #hist-ask input { flex: 1 1 0; min-width: 0; } #hist-story div { padding: 2px 4px; font-size: 12.5px; overflow-wrap: anywhere; }
@@ -208,13 +218,13 @@
     try {
       var res = await PdfCodes.scan(pdfjsLib, S.doc, { noDetector: window.__noDetector === true });
       if (o !== S.opens) return;
-      S.codes = res.codes.map(function (c) { return { page: c.page, via: c.via, dec: CodeFormats.decode(c.bytes) }; }); S.codesRes = res;
+      S.codes = res.codes.map(function (c) { return { page: c.page, via: c.via, box: c.box || null, dec: CodeFormats.decode(c.bytes) }; }); S.codesRes = res;
       console.log('§PDFCODES-READ file="' + S.name + '" codes=' + S.codes.length + ' ' + S.codes.map(function (c) { return 'p' + c.page + ':' + c.dec.id + (c.dec.ok ? '' : ':unreadable'); }).join(','));
       showCodes();
     } catch (e) { if (o !== S.opens) return; S.codes = []; say.className = 'bad'; say.textContent = 'The pages could not be searched for codes (' + (e && e.message || e) + ').'; console.log('§PDFCODES-ERROR ' + (e && e.message || e)); }
   }
   function showCodes() {
-    var host = $('codes'), say = $('codes-say'); if (!host) return; host.innerHTML = '';
+    var host = $('codes'), say = $('codes-say'); if (!host) return; host.innerHTML = ''; if (BUB && BUB.el) bubbleClose('list redrawn');
     if (!S.info) { say.className = 'none'; say.textContent = 'No file open'; return; }
     if (!S.codesRes) return;
     var res = S.codesRes, n = (S.codes || []).length;
@@ -224,12 +234,91 @@
       var d = c.dec, items = S.info.items[c.page - 1] || [], hasText = items.length > 0, pr = CodeFormats.printedOf(items, S.info.text[c.page - 1]), cmp = CodeFormats.against(d, pr, hasText), div = el('div', 'code');
       div.dataset.page = c.page; div.dataset.format = d.id; div.dataset.disagree = String(cmp.disagree.length);
       div.appendChild(el('div', 'w', 'Page ' + c.page + ' \u00b7 ' + d.words));
-      d.links.forEach(function (l) { var a = el('a', '', l.label); a.href = l.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; div.appendChild(a); div.appendChild(document.createTextNode(' ')); });
+      d.links.concat(d.opens || []).forEach(function (l) { var a = el('a', '', l.label); a.href = l.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; div.appendChild(a); div.appendChild(document.createTextNode(' ')); });
+      (d.notes || []).forEach(function (t) { div.appendChild(el('div', 'bad', t)); });
+      div.dataset.i = String(S.codes.indexOf(c)); div.tabIndex = 0; div.title = 'Show this code on its page';
+      div.addEventListener('click', function (ev) { if (ev.target.tagName === 'A') return; var k = Number(div.dataset.i); go(c.page); setTimeout(function () { var t = document.querySelector('.codehit[data-i="' + k + '"]'); if (t) bubbleOpen(k, t, true); }, 60); });
       cmp.disagree.forEach(function (t) { div.appendChild(el('div', 'bad', t)); }); cmp.agree.forEach(function (t) { div.appendChild(el('div', 'good', t)); }); cmp.notes.forEach(function (t) { div.appendChild(el('div', '', t)); });
       if (d.limits) div.appendChild(el('div', 'lim', d.limits));
       host.appendChild(div);
-      console.log('§PDFCODES-SHOW page=' + c.page + ' format=' + d.id + ' ok=' + d.ok + ' via=' + c.via + ' printedTotal=' + pr.total + ' agree=' + cmp.agree.length + ' disagree=' + cmp.disagree.length + ' notes=' + cmp.notes.length + (cmp.disagree.length ? ' says="' + cmp.disagree.join(' | ') + '"' : '') + ' facts=' + JSON.stringify(d.facts) + ' words="' + d.words + '"');
+      console.log('§PDFCODES-SHOW page=' + c.page + ' box=' + JSON.stringify(c.box || null) + ' format=' + d.id + ' ok=' + d.ok + ' via=' + c.via + ' printedTotal=' + pr.total + ' agree=' + cmp.agree.length + ' disagree=' + cmp.disagree.length + ' notes=' + cmp.notes.length + (cmp.disagree.length ? ' says="' + cmp.disagree.join(' | ') + '"' : '') + ' facts=' + JSON.stringify(d.facts) + ' words="' + d.words + '"');
     });
+    placeCodeTargets();
+  }
+  // ── §49 the code's target on its page and ONE bubble that says what the code holds (SHEET_FRONT_DOOR.md §49.1). Nothing is fetched, nothing is opened by pointing:
+  //    a link in the bubble opens only on a CLICK (rel=noopener noreferrer); a Wi-Fi password stays masked until "Show" is pressed. The scan's own decode is shown (nothing is decoded twice).
+  function placeCodeTargets() {
+    document.querySelectorAll('.codehit').forEach(function (t) { t.remove(); });
+    var n = 0;
+    (S.codes || []).forEach(function (c, i) {
+      var pg = document.querySelector('.pg[data-p="' + c.page + '"]'), b = c.box; if (!pg || !b) return;
+      var t = el('button', 'codehit'); t.type = 'button'; t.dataset.i = String(i); t.dataset.format = c.dec.id; t.setAttribute('aria-label', 'Code on page ' + c.page + ': ' + c.dec.name + ' - show what it holds');
+      t.style.left = (b.x * 100) + '%'; t.style.top = (b.y * 100) + '%'; t.style.width = (b.w * 100) + '%'; t.style.height = (b.h * 100) + '%';
+      t.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'mouse') bubbleOpen(i, t, false); });
+      t.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') bubbleLater(); });
+      t.addEventListener('focus', function () { bubbleOpen(i, t, false); });
+      t.addEventListener('click', function (ev) { ev.stopPropagation(); bubbleOpen(i, t, true); });   // a tap on a phone, or a click: the bubble stays until closed
+      pg.appendChild(t); n++;
+    });
+    console.log('§CODE-TARGETS placed=' + n + ' codes=' + (S.codes || []).length + ' noBox=' + (S.codes || []).filter(function (c) { return !c.box; }).length);
+  }
+  var BUB = { el: null, i: -1, pinned: false, timer: 0 };
+  function bubbleEl() {
+    if (BUB.el) return BUB.el;
+    var b = el('div'); b.id = 'code-bubble'; b.hidden = true; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'What this code holds');
+    b.addEventListener('pointerenter', function () { clearTimeout(BUB.timer); });
+    b.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') bubbleLater(); });
+    b.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    document.addEventListener('click', function () { if (!b.hidden) bubbleClose('outside'); });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !b.hidden) bubbleClose('esc'); });
+    document.body.appendChild(b); BUB.el = b; return b;
+  }
+  function bubbleLater() { clearTimeout(BUB.timer); if (!BUB.pinned) BUB.timer = setTimeout(function () { bubbleClose('left'); }, 350); }
+  function bubbleClose(why) {
+    clearTimeout(BUB.timer); var b = BUB.el; if (!b || b.hidden) return; b.hidden = true; b.innerHTML = ''; BUB.pinned = false;
+    document.querySelectorAll('.codehit.sel, #codes .code.sel').forEach(function (x) { x.classList.remove('sel'); });
+    console.log('§CODE-BUBBLE-CLOSE i=' + BUB.i + ' why=' + why); BUB.i = -1;
+  }
+  function bubbleOpen(i, target, pin) {
+    clearTimeout(BUB.timer); var c = S.codes && S.codes[i]; if (!c) return;
+    var b = bubbleEl(), d = c.dec;
+    if (BUB.i === i && !b.hidden) { BUB.pinned = BUB.pinned || pin; return; }
+    BUB.i = i; BUB.pinned = !!pin; b.innerHTML = '';
+    document.querySelectorAll('.codehit.sel, #codes .code.sel').forEach(function (x) { x.classList.remove('sel'); });
+    target.classList.add('sel'); var card = document.querySelector('#codes .code[data-i="' + i + '"]'); if (card) card.classList.add('sel');
+    var x = el('button', 'x', '✕'); x.type = 'button'; x.title = 'Close'; x.addEventListener('click', function () { bubbleClose('x'); }); b.appendChild(x);
+    b.appendChild(el('div', 't', d.name + ' · page ' + c.page));
+    (d.notes || []).forEach(function (t) { b.appendChild(el('div', 'n', t)); });
+    if (d.id !== 'unknown' && !d.ok) b.appendChild(el('div', 'bad', 'This code could not be read: ' + d.why + '.'));
+    if ((d.rows || []).length) {
+      var tb = el('table');
+      d.rows.forEach(function (r) {
+        var tr = el('tr'), v = el('td', 'v'); tr.appendChild(el('td', 'k', r[0])); tr.appendChild(v);
+        if (r[2]) {   // a secret (the Wi-Fi password): masked until asked
+          var m = el('span', 'mask', '••••••'), sb = el('button', 's', 'Show'); sb.type = 'button';
+          sb.addEventListener('click', function () { m.textContent = r[1]; sb.remove(); console.log('§CODE-BUBBLE-SECRET shown=true i=' + i); });
+          v.appendChild(m); v.appendChild(sb);
+        } else v.textContent = r[1];
+        tb.appendChild(tr);
+      });
+      b.appendChild(tb);
+    }
+    if (d.check && S.info) {   // an invoice row: the same check against the print as the side list (§43)
+      var items = S.info.items[c.page - 1] || [], cmp = CodeFormats.against(d, CodeFormats.printedOf(items, S.info.text[c.page - 1]), items.length > 0);
+      cmp.disagree.forEach(function (t) { b.appendChild(el('div', 'bad', t)); }); cmp.agree.forEach(function (t) { b.appendChild(el('div', 'good', t)); });
+    }
+    var ls = d.links.concat(d.opens || []);
+    if (ls.length) { var lw = el('div'); ls.forEach(function (l) { var a = el('a', '', l.label + ' ↗'); a.href = l.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = l.href; lw.appendChild(a); lw.appendChild(document.createTextNode('  ')); }); lw.appendChild(el('span', 'lim', ' opens only when clicked')); b.appendChild(lw); }
+    var rw = el('div'); rw.appendChild(el('span', 'lim', d.id === 'unknown' ? 'A code this page does not know. What it holds, as written:' : 'What the code holds, as written:'));
+    var cp = el('button', 's', 'Copy'); cp.type = 'button'; cp.addEventListener('click', function () { try { navigator.clipboard.writeText(d.raw || ''); cp.textContent = 'Copied'; } catch (e) { cp.textContent = 'Copy failed'; } }); rw.appendChild(cp); b.appendChild(rw);
+    var raw = el('div', 'raw', d.raw == null ? '' : d.raw); if (d.rows && d.rows.some(function (r) { return r[2]; })) raw.textContent = '(hidden: it holds the password - press Show above)';
+    b.appendChild(raw);
+    if (d.limits) b.appendChild(el('div', 'lim', d.limits));
+    b.hidden = false;
+    var r = target.getBoundingClientRect(), bw = b.offsetWidth, bh = b.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(6, r.right + 8), vw - bw - 6); if (r.right + 8 + bw > vw) left = Math.max(6, r.left - bw - 8);
+    var top = Math.min(Math.max(6, r.top), vh - bh - 6); b.style.left = Math.round(left) + 'px'; b.style.top = Math.round(top) + 'px';
+    console.log('§CODE-BUBBLE i=' + i + ' page=' + c.page + ' format=' + d.id + ' pinned=' + BUB.pinned + ' rows=' + (d.rows || []).length + ' notes=' + (d.notes || []).length + ' links=' + ls.length + ' words="' + d.words + '"');
   }
 
   function firstDrawn(ms) { return new Promise(function (res) { var t = performance.now(); (function k() { var d = document.querySelector('.pg[data-p="1"][data-drawn="1"]'); if (d || performance.now() - t > ms) return res(!!d); setTimeout(k, 30); })(); }); }
@@ -256,6 +345,7 @@
     obs = new IntersectionObserver(function (es) { es.forEach(function (e) { var p = Number(e.target.dataset.p); if (e.isIntersecting) draw(e.target, p); else release(e.target, p); }); track(); }, { root: scrolls ? host : null, rootMargin: '60% 0px' });
     console.log('§PDFED-LAYOUT pages=' + S.pgs.length + ' observedAgainst=' + (scrolls ? 'pages-panel' : 'window'));
     host.querySelectorAll('.pg').forEach(function (d) { obs.observe(d); });
+    if (S.codes && S.codes.length) placeCodeTargets();   // §49: the pages were rebuilt, the codes' targets go back on them
   }
   // the page in the middle of what is on SCREEN (§17.1 F1: the old sum of #pages.scrollTop read the middle of the DOCUMENT on a phone); binary search, log n reads
   //   SHEET_FRONT_DOOR §38 B2: "on screen" is the part of #pages that is SEEN: below the sticky toolbar (it covers the top 99 px of a phone) and above the end of the pages (the last pages of a short
