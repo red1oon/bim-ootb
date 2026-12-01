@@ -22,10 +22,10 @@ async function make(o) {
   o = o || {}; var L = libs(), picks = o.picks || SAMPLE_PICKS, quiet = console.log; console.log = function () {};   // the reader's own § line is not this file's
   try {
     var pdf0 = o.pdf || await require(path.join(PDFD, 'corpus/make_sample_invoice.js')).make();
-    var doc = await L.PO.open(L.pdfjs, pdf0), R = L.RR.read(doc.items, { page: 1 }), T = L.DM.template(picks, R), text = L.DM.text(T.tpl);
+    var doc = await L.PO.open(L.pdfjs, pdf0), R = L.RR.read(doc.items, { page: 1 }), rdn = function (p) { return L.RR.read(doc.items, { page: p, textCells: true }); }, T = L.DM.template(picks, (picks.more && picks.more.length) || picks.linesPage != null || Object.keys(picks.header || {}).some(function (r) { return /^p[1-9]\d*!/.test(picks.header[r]); }) ? rdn : R), text = L.DM.text(T.tpl);   // §50: marks over several pages are read through a page -> reader function
     // the history exactly as the page records it: the page as first read, then the marks as the text of A1 of the sheet _door_tags
-    var g = await L.PH.start(L.SH, L.RR, [], null, R, 1, null, 'report-reader', AT_FIRST), history = [g.entry], lines = [g.line], snap = g.snapshot;
-    var next = {}; Object.keys(snap).forEach(function (k) { next[k] = snap[k]; }); next[L.DM.SHEET] = { A1: { v: text, f: null } };
+    var g = await L.PH.start(L.SH, L.RR, [], null, R, 1, null, 'report-reader', AT_FIRST), history = g.entry ? [g.entry] : [], lines = g.entry ? [g.line] : [], snap = g.snapshot || null;   // a page 1 with no table has nothing to snapshot: the history then starts with the marks
+    var next = {}; Object.keys(snap || {}).forEach(function (k) { next[k] = snap[k]; }); next[L.DM.SHEET] = { A1: { v: text, f: null } };
     var r = await L.SH.record(history, snap, next, 'you', AT_MARKS); history.push(r.entry); lines.push(r.line);
     var pdf = (await L.PH.save(L.PW, pdf0, lines)).bytes; pdf = (await L.PW.embedFile(pdf, L.DM.NAME, new TextEncoder().encode(text))).bytes;
     var wb = L.RR.toWorkbook(L.XLSX, R); L.PH.toWorkbook(L.XLSX, wb, lines, L.SA.splitLine, L.SA.CELL_LIMIT); L.DM.toWorkbook(L.XLSX, wb, T.tpl);
