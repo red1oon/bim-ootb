@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- Copyright (c) 2025-2026 Redhuan D. Oon. SPDX-License-Identifier: MIT
+     e-Invois Mudah, slice D0: "Perlu ke saya?" (do I have to issue e-invoices?) - bim-compiler prompts/EINVOICE_MY.md §12.9 SPEC + §16 BUILD NOTES. Witness: einvois/tests/witness_einv_perlu.js (W-EINV-PERLU).
+     Bahasa Malaysia first (?lang=ms or a browser language starting "ms"), English by the switch. The answer is perlu.mjs (pure) over LHDN's rules as DATA (../erp/einvoice/my/lhdn_rules.json, the ONE
+     rules file the ERP plugin also reads) and the texts help_ms.json / help_en.json, each citing its LHDN section. Nothing of the ERP engine or the PDF editor is loaded; the answers never leave the
+     device (stored only when "Ingat jawapan saya" is ticked). READ THE LOG: §EINVOIS-LOAD, §EINVOIS-PERLU lines. -->
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perlu ke saya? · e-Invois Mudah</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --ink:#1c2430; --mute:#5c6776; --line:#d5dae1; --accent:#1f6feb; --good:#1a7f37; --bad:#b42318; --warn:#9a6700; --soft:#eef4ff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171c; --panel:#1d2128; --ink:#e6e9ee; --mute:#9aa4b2; --line:#333a45; --accent:#6ea8ff; --good:#4ac26b; --bad:#ff7b72; --warn:#d4a72c; --soft:#1b2433; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+  header .brand { font-weight: 600; } header .sub { color: var(--mute); font-size: 13px; }
+  .langs { margin-left: auto; display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .langs button { font: inherit; border: 0; background: transparent; color: var(--ink); padding: 6px 12px; min-height: 36px; cursor: pointer; }
+  .langs button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; margin: 8px 0 4px; } .intro { color: var(--mute); margin: 0 0 16px; }
+  fieldset { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 14px 16px; margin: 0 0 12px; }
+  legend { font-weight: 600; padding: 0 6px; } .help { color: var(--mute); font-size: 13px; margin: 2px 0 10px; }
+  .src { color: var(--mute); font-size: 12px; white-space: nowrap; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+  .choices label { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer; background: var(--panel); }
+  .choices input { accent-color: var(--accent); margin: 0; }
+  .choices label:has(input:checked) { border-color: var(--accent); background: var(--soft); }
+  fieldset[hidden] { display: none; }
+  #result { border-radius: 12px; padding: 16px; margin: 16px 0; border: 1px solid var(--line); background: var(--panel); }
+  #result.ok { border-left: 6px solid var(--good); } #result.must { border-left: 6px solid var(--warn); } #result.wait { color: var(--mute); }
+  #result .head { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+  #result ul { margin: 8px 0 0; padding-left: 20px; } #result li { margin: 4px 0; }
+  .gaps { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 12%, transparent); }
+  .gaps b { display: block; margin-bottom: 4px; }
+  .foot { color: var(--mute); font-size: 13px; margin: 8px 0 24px; } .foot label { display: inline-flex; gap: 8px; align-items: center; }
+</style>
+</head>
+<body>
+<header><span class="brand">e-Invois Mudah</span><span class="sub" id="t-subtitle"></span>
+  <span class="langs" role="group" aria-label="Bahasa / Language"><button type="button" data-lang="ms">BM</button><button type="button" data-lang="en">EN</button></span></header>
+<main>
+  <h1 id="t-title"></h1>
+  <p class="intro" id="t-intro"></p>
+  <form id="qs" autocomplete="off"></form>
+  <section id="result" class="wait" aria-live="polite"></section>
+  <p class="foot"><label><input type="checkbox" id="remember"> <span id="t-remember"></span></label></p>
+  <p class="foot" id="t-sources"></p>
+</main>
+<script type="module">
+import { perlu } from './perlu.mjs';
+const KEY = 'einvois.perlu.answers', log = (s) => { try { console.log(s); } catch (e) { /* none */ } };
+const qsLang = new URLSearchParams(location.search).get('lang');
+let lang = qsLang === 'en' || qsLang === 'ms' ? qsLang : (/^ms/i.test(navigator.language || '') ? 'ms' : (/^en/i.test(navigator.language || '') ? 'en' : 'ms'));   // BM first (§12.1 (6))
+const [rules, help] = await Promise.all([fetch('../erp/einvoice/my/lhdn_rules.json').then((r) => r.json()), Promise.all(['ms', 'en'].map((l) => fetch('./help_' + l + '.json').then((r) => r.json())))]);
+const H = { ms: help[0].entries, en: help[1].entries }, T = (id) => (H[lang][id] || {}).text || id, SRC = (id) => (H[lang][id] || {}).src;
+const QUESTIONS = [['business', 'q1', [['Y', 'yes'], ['N', 'no']]], ['started', 'q2', [['pre2023', 'pre2023'], ['y2023to2025', 'y2023to2025'], ['y2026on', 'y2026on']]],
+  ['band', 'q3', rules.bands.value.map((b) => [b.id, b.id])], ['related', 'q4', [['Y', 'yes'], ['N', 'no']]]];
+let answers = {}; try { const s = localStorage.getItem(KEY); if (s) { answers = JSON.parse(s) || {}; document.getElementById('remember').checked = true; } } catch (e) { answers = {}; }
+const today = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+const dateWords = (iso) => { const [y, m, d] = iso.split('-').map(Number), M = T('months').split(','); return d + ' ' + M[m - 1] + ' ' + y; };
+const cite = (s) => (s ? ' (' + s.replace(/^G /, 'G ').replace(/^S /, 'S ') + ')' : '');
+const el = (tag, attrs, text) => { const e = document.createElement(tag); Object.keys(attrs || {}).forEach((k) => e.setAttribute(k, attrs[k])); if (text != null) e.textContent = text; return e; };
+
+function drawQuestions() {
+  const f = document.getElementById('qs'); f.innerHTML = '';
+  QUESTIONS.forEach(([key, qid, opts]) => {
+    const fs = el('fieldset', { 'data-q': key }), lg = el('legend', {}, T(qid)); fs.appendChild(lg);
+    const hid = key === 'band' ? (answers.started === 'pre2023' ? 'q3.help.pre2023' : 'q3.help.new') : qid + '.help';
+    if (H[lang][hid]) { const p = el('p', { class: 'help' }, T(hid) + ' '); p.appendChild(el('span', { class: 'src' }, SRC(hid) || '')); fs.appendChild(p); }
+    const box = el('div', { class: 'choices' });
+    opts.forEach(([v, lid]) => { const lb = el('label'), i = el('input', { type: 'radio', name: key, value: v }); if (answers[key] === v) i.checked = true; lb.appendChild(i); lb.appendChild(document.createTextNode(T(lid))); box.appendChild(lb); });
+    fs.appendChild(box); if (key !== 'business' && answers.business !== 'Y') fs.hidden = true; f.appendChild(fs);
+  });
+}
+function drawResult() {
+  const box = document.getElementById('result'), r = perlu(answers, rules, today); box.innerHTML = '';
+  if (!r.outcome) { box.className = 'wait'; box.textContent = T('answerFirst'); return; }
+  box.className = r.outcome === 'TIDAK_WAJIB' ? 'ok' : 'must';
+  const when = r.past ? T('when.past') : T('when.future'), fill = (s) => s.replace('{when}', when).replace('{date}', r.date ? dateWords(r.date) : '').replace('{until}', r.relaxedUntil ? dateWords(r.relaxedUntil) : '').replace('{ended}', r.relaxEnded ? dateWords(r.relaxEnded) : '');
+  let headId = 'out.' + r.outcome;
+  if (r.outcome === 'TIDAK_WAJIB') headId += answers.business === 'N' ? '.b' : '.e';
+  if (r.outcome === 'BARU') headId += r.dateRule === 'orCommencement' ? '.orCommencement' : r.date ? '' : '.nodate';
+  const head = el('p', { class: 'head', 'data-outcome': r.outcome }, fill(T(headId))); box.appendChild(head);
+  const lines = [];
+  if (r.dateRule === 'belowFirstYear') lines.push('rule.belowFirstYear');
+  if (r.relaxedUntil) lines.push(r.relaxationOver ? 'relax.over' : 'relax', 'relax.prosecution');
+  if (r.relaxEnded) lines.push('relax.ended');
+  r.notes.forEach((n) => lines.push('note.' + n));
+  const ul = el('ul'); lines.forEach((id) => { const li = el('li', { 'data-id': id }, fill(T(id))); if (SRC(id)) li.appendChild(el('span', { class: 'src' }, cite(SRC(id)))); ul.appendChild(li); }); box.appendChild(ul);
+  if (r.gaps.length) { const g = el('div', { class: 'gaps' }); g.appendChild(el('b', {}, T('gapTitle'))); r.gaps.forEach((x) => { const p = el('p', { 'data-gap': x, style: 'margin:4px 0' }, T('gap.' + x)); p.appendChild(el('span', { class: 'src' }, cite(SRC('gap.' + x)))); g.appendChild(p); }); box.appendChild(g); }
+  log('§EINVOIS-PERLU lang=' + lang + ' answers=' + JSON.stringify(answers) + ' outcome=' + r.outcome + ' date=' + (r.date || '-') + ' rule=' + (r.dateRule || '-') + ' relaxedUntil=' + (r.relaxedUntil || '-') + ' gaps=' + r.gaps.join(',') + ' cites=' + r.cites.join('|'));
+}
+function drawTexts() {
+  document.documentElement.lang = lang; document.title = T('title') + ' · e-Invois Mudah';
+  ['title', 'subtitle', 'intro', 'remember'].forEach((id) => { document.getElementById('t-' + id).textContent = T(id); });
+  document.getElementById('t-sources').textContent = T('sources') + ': G = ' + T('G') + '; S = ' + T('S') + '.';
+  document.querySelectorAll('.langs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  drawQuestions(); drawResult();
+}
+document.getElementById('qs').addEventListener('change', (e) => {
+  const t = e.target; if (!t.name) return; answers[t.name] = t.value;
+  if (t.name === 'business' && t.value === 'N') { answers = { business: 'N' }; }
+  save(); drawQuestions(); drawResult();
+});
+function save() { try { if (document.getElementById('remember').checked) localStorage.setItem(KEY, JSON.stringify(answers)); else localStorage.removeItem(KEY); } catch (e) { /* storage off: nothing kept */ } }
+document.getElementById('remember').addEventListener('change', save);
+document.querySelectorAll('.langs button').forEach((b) => b.addEventListener('click', () => { lang = b.dataset.lang; drawTexts(); }));
+drawTexts();
+const res = performance.getEntriesByType('resource').map((x) => ({ n: new URL(x.name).pathname, b: x.transferSize || x.encodedBodySize || 0 }));
+log('§EINVOIS-LOAD lang=' + lang + ' files=' + JSON.stringify(res.map((x) => x.n)) + ' bytes=' + res.reduce((a, x) => a + x.b, 0));
+window.EinvoisPerlu = { answers: () => Object.assign({}, answers), lang: () => lang };
+</script>
+</body>
+</html>

@@ -20,5 +20,15 @@
   "batchMaxDocs": { "value": 100, "src": "MyInvois Portal FAQ Q25 (9 March 2026): at most 100 documents per batch file" },
   "batchMaxMB": { "value": 25, "src": "MyInvois Portal FAQ Q25 (9 March 2026): total size at most 25 MB per batch file" },
   "portalBaseUrl": { "value": "https://myinvois.hasil.gov.my/", "src": "SDK FAQ 'What are the environment URLs?' (production portal); the validation link {envbaseurl}/{uuid}/share/{longId} (SDK Get Document; SHEET_FRONT_DOOR §48.3 rule 4)" },
-  "localUtcOffsetHours": { "value": 8, "src": "MyInvois Portal FAQ Q29 (9 March 2026): the portal operates on Malaysia Standard Time (UTC+8); LHDN's API times are UTC" }
+  "localUtcOffsetHours": { "value": 8, "src": "MyInvois Portal FAQ Q29 (9 March 2026): the portal operates on Malaysia Standard Time (UTC+8); LHDN's API times are UTC" },
+  "bands": { "value": [
+    { "id": "lt3m", "to": "3000000", "toInclusive": false },
+    { "id": "3to5m", "from": "3000000", "fromInclusive": true, "to": "5000000", "toInclusive": true },
+    { "id": "5to25m", "from": "5000000", "fromInclusive": false, "to": "25000000", "toInclusive": true },
+    { "id": "25to100m", "from": "25000000", "fromInclusive": false, "to": "100000000", "toInclusive": true },
+    { "id": "gt100m", "from": "100000000", "fromInclusive": false } ], "src": "G v4.8 §1.6.1(e) 'less than RM3,000,000'; §1.5 Table 1.1 'more than RM100 million', 'more than RM25 million and up to RM100 million', 'more than RM5 million and up to RM25 million', 'up to RM5 million'" },
+  "phases": { "value": { "gt100m": "2024-08-01", "25to100m": "2025-01-01", "5to25m": "2025-07-01", "3to5m": "2026-01-01", "lt3m": "2026-01-01" }, "src": "G v4.8 §1.5 Table 1.1 (turnover of FY2022: audited statement, else the YA2022 tax return)" },
+  "relaxation": { "value": { "bands": ["lt3m", "3to5m"], "dates": ["2026-01-01", "2026-07-01"], "until": "2027-12-31", "ended": { "gt100m": "2025-01-31", "25to100m": "2025-06-30", "5to25m": "2025-12-31" } }, "src": "S v4.7 §16 Table 16.1 (row 4: up to RM5 million, the 1 January 2026 and the 1 July 2026 implementation dates, until 31 December 2027), §16.2, §16.3" },
+  "newBusiness": { "value": { "y2023to2025": { "date": "2026-07-01", "atLeast": "3000000" }, "y2026on": { "date": "2026-07-01", "orCommencement": true, "belowFirstYear": "3000000", "belowRule": "1 January of the second year following the year in which the total annual turnover or revenue reached RM3,000,000" } }, "src": "G v4.8 §1.5 (new businesses or operations)" },
+  "exemptionsReviewed": { "value": true, "src": "G v4.8 §1.6.8: the exemptions will be reviewed and updated from time to time" }
 }
