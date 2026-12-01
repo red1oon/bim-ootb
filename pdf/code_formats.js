@@ -94,7 +94,7 @@
   }
   function vcardLines(t) { return t.replace(/\r\n[ \t]|\n[ \t]/g, '').split(/\r\n|\n|\r/); }   // RFC 6350 §3.2: a line break followed by a space or tab is a fold
   function vunesc(v) { return v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1'); }
-  var GEN_LIMITS = 'This bubble shows what the code CONTAINS. It does not say whether it is genuine or safe; nothing is opened, joined, called or paid by pointing at it.';
+  var GEN_LIMITS = 'This bubble shows what the code CONTAINS - facts, not a verdict on who made it; nothing is opened, joined, called or paid by pointing at it.';   // §49.4 (5): no 'safe' - the bubble states facts, not a verdict
 
   var FORMATS = [
     {
@@ -225,7 +225,7 @@
       notes: function (f) { return f.notes; },
       opens: function (f) { return [{ label: 'Open ' + f.host, href: f.address }]; },
       parts: [], links: function () { return []; },
-      limits: 'This shows where the code points BEFORE anything opens. It does not say the site is safe or genuine; it opens only if you click the link.'
+      limits: 'This shows where the code points BEFORE anything opens. It states facts about the address, not a verdict on the site; it opens only if you click the link.'
     },
     {
       id: 'mailto', name: 'E-mail', publisher: 'RFC 6068 "The mailto URI Scheme"', source: 'https://www.rfc-editor.org/rfc/rfc6068',
