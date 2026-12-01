@@ -247,12 +247,15 @@
     if (c.state === 'mismatch') return refuse('This PDF was changed outside the PDF page: ' + c.first.cell + (c.first.page > 1 ? ' on page ' + c.first.page : '') + ' prints ' + (c.first.printed === undefined ? '(nothing)' : c.first.printed) + ', but the history kept inside it says ' + (c.first.history === undefined ? '(nothing)' : c.first.history) + '. Open it on the PDF page and save it again.', 'history-mismatch');
     var page = window.PdfHistory.pageOf(tpl.sheet);
     if (!page || page > r.pages) return refuse('The marks name a page this PDF does not have (' + tpl.sheet + '). Open it on the PDF page and mark it again.', 'no-such-page');
-    var R = window.ReportReader.read(r.items, { page: page }), J = window.DoorMarks.judge(window.SheetDoor, tpl, R);   // the printed page read AGAIN: the values come from the page, never from the file's say-so
-    log('§DOOR-DROP-PDF file="' + name + '" page=' + page + ' ready=' + J.ready + ' verdict=' + J.verdict);
+    var extraPage = window.DoorMarks.pagesOf(tpl).filter(function (q) { return q > r.pages; })[0];   // §50: the marks may name more than one page; every one must be there
+    if (extraPage) return refuse('The marks name a page this PDF does not have (page ' + extraPage + '). Open it on the PDF page and mark it again.', 'no-such-page');
+    var memo = {}, rd = function (q) { return memo[q] || (memo[q] = window.ReportReader.read(r.items, { page: q, textCells: true })); };   // the printed pages read AGAIN (a page with no table gives its text as cells, §50.2b): the values come from the pages, never from the file's say-so
+    var E = window.DoorMarks.engine(tpl, rd), J = window.DoorMarks.judge(window.SheetDoor, tpl, rd);
+    log('§DOOR-DROP-PDF file="' + name + '" page=' + page + ' ready=' + J.ready + ' verdict=' + J.verdict + ' pages=' + window.DoorMarks.pagesOf(tpl).join(','));
     if (!J.ready) return refuse('Not filed: ' + J.words, 'not-ready');
-    var tpl2 = Object.assign({}, tpl, { header: Object.assign({}, tpl.header, { status: STATUS }) });
-    var cm = codeCheckMarks(name, CUR.codes, tpl, window.DoorMarks.cells(tpl, R)); if (cm.words) return refuse(cm.words, 'code-' + cm.fact);   // §43: a code's total against the marked total
-    return { tpl: tpl2, cells: window.DoorMarks.cells(tpl, R) };
+    var tpl2 = Object.assign({}, E.tpl, { header: Object.assign({}, E.tpl.header, { status: STATUS }) });
+    var cm = codeCheckMarks(name, CUR.codes, E.tpl, E.cells); if (cm.words) return refuse(cm.words, 'code-' + cm.fact);   // §43: a code's total against the marked total
+    return { tpl: tpl2, cells: E.cells };
   }
 
   // ── §43 a code on the page is data ──
@@ -319,9 +322,9 @@
     var raw = r.attachments && window.PdfOpen && r.attachments[window.PdfOpen.MARKS], marks = 'none';   // a bare e-invoice file (§48.3) carries no marks and loads no PdfOpen
     if (raw) {   // §40 rule 6: the data wins; a marked field that disagrees with it is refused by name (the printed page is read again for the marked cells only)
       var tpl = window.DoorMarks.parse(raw), page = tpl && window.PdfHistory.pageOf(tpl.sheet);
-      if (!tpl || !page || page > r.pages) marks = 'unreadable-ignored';
+      if (!tpl || !page || page > r.pages || window.DoorMarks.pagesOf(tpl).some(function (q) { return q > r.pages; })) marks = 'unreadable-ignored';
       else {
-        var ag = DX.marksAgree(SD, tpl, window.ReportReader.read(r.items, { page: page }), inv, sd.side); marks = ag.ok ? 'agree' : 'disagree:' + ag.role;
+        var xm = {}, xrd = function (q) { return xm[q] || (xm[q] = window.ReportReader.read(r.items, { page: q, textCells: true })); }, xe = window.DoorMarks.engine(tpl, xrd), ag = xe.ok ? DX.marksAgree(SD, xe.tpl, xe.assembled.R, inv, sd.side) : { ok: false, role: 'pages', words: xe.problems.join(' ') }; marks = ag.ok ? 'agree' : 'disagree:' + ag.role;
         log('§DOOR-DROP-XML-MARKS file="' + name + '" marks=' + marks + (ag.ok ? '' : ' words="' + ag.words + '"'));
         if (!ag.ok) return refuse(ag.words, 'xml-mark-' + ag.role);
       }
