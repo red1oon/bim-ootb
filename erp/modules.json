@@ -1200,6 +1200,8 @@
   "einvoice/my/lhdn_doc.mjs",
   "einvoice/my/lhdn_facts_books.mjs",
   "einvoice/my/lhdn_ubl.mjs",
+  "einvoice/my/lhdn_batch.mjs",
+  "einvoice/my/lhdn_batch_columns.json",
   "plugins/odoo_migrate.mjs",
   "plugins/odoo_migrate_form.mjs",
   "plugins/bc_migrate.mjs",

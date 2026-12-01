@@ -146,7 +146,8 @@ async function guard(cs, rule, fn) { try { await fn(); } catch (e) { check(cs, '
       ['MM6-tab-where-dropped', 'M11', 'plugins/einvoice_my.mjs', "whereclause: INV_TAB_WHERE,", "whereclause: null,"]];
     let killed = 0;
     for (const [m, cs1, file, from, to] of MUT) {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'einvm-')); ['plugins/einvoice_my.mjs', 'einvoice/einv_month.mjs', 'einvoice/my/lhdn_file.mjs', 'einvoice/my/lhdn_rules.json', 'einvoice/my/lhdn_codes.json'].forEach((f) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(ERP0, f), path.join(dir, f)); });
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'einvm-')); fs.mkdirSync(path.join(dir, 'plugins'), { recursive: true }); fs.copyFileSync(path.join(ERP0, 'plugins/einvoice_my.mjs'), path.join(dir, 'plugins/einvoice_my.mjs')); fs.copyFileSync(path.join(ERP0, 'bigdecimal.js'), path.join(dir, 'bigdecimal.js'));
+        fs.cpSync(path.join(ERP0, 'einvoice'), path.join(dir, 'einvoice'), { recursive: true });   // EVERYTHING the bundle loads at activation (E3b added the books adapter, the batch writer and its column facts - a fixed list went stale twice, §11.4 (e))
       const src = fs.readFileSync(path.join(dir, file), 'utf8'), n = src.split(from).length - 1;
       if (n !== 1) { say('§EINV-MONTH-MUTANT ' + m + ' NOT-APPLIED occurrences=' + n); fs.rmSync(dir, { recursive: true, force: true }); continue; }
       fs.writeFileSync(path.join(dir, file), src.replace(from, to));
