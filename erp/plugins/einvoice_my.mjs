@@ -10,15 +10,22 @@
 // E2 (EINVOICE_MY §9, Witness W-EINV-MONTH): the after-Complete event handler (legacy DOC_AFTER_COMPLETE) files each completed sales invoice of an org in Malaysia, and the process "Prepare e-Invoices"
 //   files a period's completed sales; both call erp/einvoice/my/lhdn_file.mjs (lazy-loaded at activation with the rules file). NOT HERE yet: the writers (E3a/E3b), the return (E4), the QR (E5).
 // E2b (EINVOICE_MY §10, Witnesses W-EINV-MONTH M11 + W-EINV-SHELL-LIVE L5): the tab e-Invoice on the window Invoice (Customer), dictionary rows only.
+// E3a (EINVOICE_MY §11, Witness W-EINV-WRITE; OWNER DECISION 2026-12-01 §11.1 "new plugin fields"): the facts LHDN needs and the books do not hold are the plugin's OWN fields on five legacy tabs
+//   (Organization Info, Business Partner, its Location, Tax Rate, Product), the BIM Document pattern (bim_document.mjs ensureTaskDateColumns): dictionary rows staged at Start, the physical columns
+//   made at activation (ALTER TABLE ADD COLUMN when absent); their four lists are LHDN's code tables, read from einvoice/my/lhdn_codes.json (data, generated from LHDN's template - never typed here).
 // Id band 9547001-9547999 (no seed row, no other bundle).
 const NOW = '2026-11-30 00:00:00';
 const STD = { ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100, entitytype: 'U' };
 const T_EINV = 9547001, T_SRC = 9547002, W_ID = 9547001, TAB_EINV = 9547001, TAB_SRC = 9547002, MENU_ID = 9547001, TREE = 10, MENU_PARENT = 166;   // 166 = Quote-to-Invoice (Sales)
 const R_KIND = 9547001, R_STATUS = 9547002, LIST0 = 9547011, COL0 = 9547101, FLD0 = 9547301;
+const R_TAXTYPE = 9547003, R_STATE = 9547004, R_IDTYPE = 9547005, R_CLASS = 9547006, XCOL0 = 9547151, XFLD0 = 9547451;   // E3a
 const P_ID = 9547501, PARA0 = 9547511, MENU_P = 9547002;
 const INV_WIN = 167, TAB_INV = 9547003, FLD_INV0 = 9547401, T_C_INVOICE = 318;   // E2b (EINVOICE_MY §10): the e-Invoice tab on Invoice (Customer); 318 = C_Invoice's AD_Table_ID
 export const PROCESS_CLASS = 'org.kernel.einvoice.my.PrepareEInvoices', TOPIC = 'adempiere/doc/afterComplete';
 export const TABLES = ['LHDN_EInvoice', 'LHDN_EInvoiceSource'];
+// LHDN's code tables (data). Read when the bundle is loaded: the dictionary's four lists below are made from them.
+const codesUrl = new URL('../einvoice/my/lhdn_codes.json', import.meta.url);
+export const CODES = codesUrl.protocol === 'file:' ? JSON.parse((await import('fs')).readFileSync(codesUrl, 'utf8')) : await (await fetch(codesUrl)).json();
 
 // the SDK's e-invoice types (sdk.myinvois.hasil.gov.my codes/e-invoice-types) and §3's states
 export const DOC_KINDS = [['01', 'Invoice'], ['02', 'Credit Note'], ['03', 'Debit Note'], ['04', 'Refund Note'],
@@ -62,10 +69,12 @@ const lc = (s) => s.toLowerCase();
 const tid = (t) => (t === 'LHDN_EInvoice' ? T_EINV : T_SRC), tab = (t) => (t === 'LHDN_EInvoice' ? TAB_EINV : TAB_SRC);
 export const UNIQUE_SQL = 'CREATE UNIQUE INDEX IF NOT EXISTS lhdn_einvoicesource_record ON lhdn_einvoicesource (ad_table_id, record_id)';
 
-const refRows = [[R_KIND, 'LHDN e-Invoice Type', 'The e-invoice types of the MyInvois SDK'], [R_STATUS, 'LHDN e-Invoice Status', 'Prepared, Filed (in a batch file), then LHDN\'s answer']]
+const refRows = [[R_KIND, 'LHDN e-Invoice Type', 'The e-invoice types of the MyInvois SDK'], [R_STATUS, 'LHDN e-Invoice Status', 'Prepared, Filed (in a batch file), then LHDN\'s answer'],
+  [R_TAXTYPE, 'LHDN Tax Type', 'LHDN\'s tax types (' + CODES.taxTypes.src + ')'], [R_STATE, 'LHDN State', 'LHDN\'s state codes (' + CODES.states.src + ')'],
+  [R_IDTYPE, 'LHDN ID Type', 'LHDN\'s registration / identification types (' + CODES.idTypes.src.slice(0, 60) + ')'], [R_CLASS, 'LHDN Classification', 'LHDN\'s classification codes (' + CODES.classifications.src + ')']]
   .map((r) => Object.assign({ ad_reference_id: r[0], name: r[1], description: r[2], validationtype: 'L', isorderbyvalue: 'Y' }, STD));
 const lists = []; let li = LIST0;
-[[R_KIND, DOC_KINDS], [R_STATUS, STATUSES]].forEach(([rid, vs]) => vs.forEach(([v, n]) => lists.push(Object.assign({ ad_ref_list_id: li++, ad_reference_id: rid, value: v, name: n, description: null }, STD))));
+[[R_KIND, DOC_KINDS], [R_STATUS, STATUSES], [R_TAXTYPE, CODES.taxTypes.value], [R_STATE, CODES.states.value], [R_IDTYPE, CODES.idTypes.value.map((v) => [v, v])], [R_CLASS, CODES.classifications.value]].forEach(([rid, vs]) => vs.forEach(([v, n]) => lists.push(Object.assign({ ad_ref_list_id: li++, ad_reference_id: rid, value: v, name: n, description: null }, STD))));
 
 const tables = [[T_EINV, 'LHDN_EInvoice', 'LHDN e-Invoice', 'One e-invoice prepared for LHDN: a consolidated month or one buyer\'s invoice, and LHDN\'s answer'],
   [T_SRC, 'LHDN_EInvoiceSource', 'LHDN e-Invoice Source', 'One source document (a sale) inside an e-invoice; a sale is in at most one']]
@@ -91,6 +100,40 @@ export const INV_TAB_WHERE = 'LHDN_EInvoice.LHDN_EInvoice_ID IN (SELECT s.LHDN_E
 const tabInv = Object.assign(tabRow(TAB_INV, 'LHDN_EInvoice', 'e-Invoice', 55, 1, 'DocumentNo'), { ad_window_id: INV_WIN, whereclause: INV_TAB_WHERE,
   description: 'The LHDN e-invoice this invoice is filed in: its own, or the month\'s consolidated one', ad_tab_uu: 'einv-my-tab-' + TAB_INV });
 const fieldsInv = fields.filter((f) => f.ad_tab_id === TAB_EINV).map((f) => Object.assign({}, f, { ad_field_id: FLD_INV0 + (f.ad_field_id - FLD0), ad_tab_id: TAB_INV, ad_field_uu: 'einv-my-fld-' + (FLD_INV0 + (f.ad_field_id - FLD0)) }));
+// E3a (§11.2 part 1): the plugin's fields on legacy tabs. [table, AD_Table_ID, AD_Tab_ID, column, label, reference, list, length, help]
+export const XCOLS = [
+  ['AD_OrgInfo', 228, 170, 'LHDN_IDType', 'LHDN ID Type', 17, R_IDTYPE, 8, 'The registration the e-invoice names beside the TIN (BRN for a company)'],
+  ['AD_OrgInfo', 228, 170, 'LHDN_IDNo', 'LHDN ID No.', 10, null, 20, 'The number of that registration'],
+  ['AD_OrgInfo', 228, 170, 'LHDN_MSIC', 'LHDN MSIC Code', 10, null, 5, 'The 5-digit MSIC code of the business activity'],
+  ['AD_OrgInfo', 228, 170, 'LHDN_BusinessActivity', 'LHDN Business Activity', 10, null, 300, 'The business activity, in words'],
+  ['AD_OrgInfo', 228, 170, 'LHDN_SSTNo', 'SST Registration No.', 10, null, 35, 'Empty when not SST-registered (the e-invoice then says NA)'],
+  ['AD_OrgInfo', 228, 170, 'LHDN_TTXNo', 'Tourism Tax Registration No.', 10, null, 17, 'Empty when not TTX-registered (the e-invoice then says NA)'],
+  ['AD_OrgInfo', 228, 170, 'LHDN_StateCode', 'LHDN State', 17, R_STATE, 2, 'The state of the organization\'s address, in LHDN\'s codes'],
+  ['AD_OrgInfo', 228, 170, 'LHDN_Classification', 'LHDN Default Classification', 17, R_CLASS, 3, 'For a line whose product has no LHDN classification, or a charge'],
+  ['C_BPartner', 291, 220, 'LHDN_IDType', 'LHDN ID Type', 17, R_IDTYPE, 8, 'The buyer\'s registration beside the TIN (BRN, NRIC, PASSPORT, ARMY)'],
+  ['C_BPartner', 291, 220, 'LHDN_IDNo', 'LHDN ID No.', 10, null, 20, 'The number of that registration'],
+  ['C_BPartner', 291, 220, 'LHDN_SSTNo', 'SST Registration No.', 10, null, 35, 'Empty when not SST-registered (the e-invoice then says NA)'],
+  ['C_BPartner_Location', 293, 222, 'LHDN_StateCode', 'LHDN State', 17, R_STATE, 2, 'The state of this address, in LHDN\'s codes (outside Malaysia: Not Applicable)'],
+  ['C_Tax', 261, 174, 'LHDN_TaxType', 'LHDN Tax Type', 17, R_TAXTYPE, 2, 'What LHDN calls this tax'],
+  ['C_Tax', 261, 174, 'LHDN_TaxExemption', 'LHDN Tax Exemption Details', 10, null, 300, 'Required by LHDN when the type is Exemption'],
+  ['M_Product', 208, 180, 'LHDN_Classification', 'LHDN Classification', 17, R_CLASS, 3, 'The LHDN classification of this product']
+];
+export const XTABLES = XCOLS.map((c) => c[0]).filter((t, i, a) => a.indexOf(t) === i);
+const xcolumns = XCOLS.map((c, i) => Object.assign({ ad_column_id: XCOL0 + i, ad_table_id: c[1], columnname: c[3], name: c[4], description: c[8], help: c[8], ad_reference_id: c[5], ad_reference_value_id: c[6],
+  fieldlength: c[7], defaultvalue: null, iskey: 'N', isparent: 'N', ismandatory: 'N', isupdateable: 'Y', isidentifier: 'N', seqno: 0, istranslated: 'N', isencrypted: 'N', isselectioncolumn: 'N',
+  issyncdatabase: 'Y', isalwaysupdateable: 'N', isallowlogging: 'Y', isallowcopy: 'Y', columnsql: null, ad_column_uu: 'einv-my-xcol-' + (XCOL0 + i), version: 0 }, STD));
+const xfields = XCOLS.map((c, i) => Object.assign({ ad_field_id: XFLD0 + i, ad_tab_id: c[2], ad_column_id: XCOL0 + i, name: c[4], description: c[8], iscentrallymaintained: 'Y', isdisplayed: 'Y',
+  isreadonly: 'N', seqno: 5000 + i * 10, issameline: 'N', isheading: 'N', isfieldonly: 'N', isencrypted: 'N', isdisplayedgrid: 'N', seqnogrid: 0, displaylength: Math.min(c[7], 60),
+  ad_field_uu: 'einv-my-xfld-' + (XFLD0 + i) }, STD));
+// the physical columns: ALTER TABLE ADD COLUMN when absent (legacy's column sync for IsSyncDatabase=Y); returns what was added
+export function ensureFields(db) {
+  const added = [];
+  XTABLES.forEach((t) => {
+    const have = new Set((db.query('PRAGMA table_info("' + lc(t) + '")') || []).map((r) => String(r.name).toLowerCase())); if (!have.size) return;
+    XCOLS.filter((c) => c[0] === t && !have.has(lc(c[3]))).forEach((c) => { db.run('ALTER TABLE "' + lc(t) + '" ADD COLUMN "' + lc(c[3]) + '" TEXT'); added.push(t + '.' + c[3]); });
+  });
+  return added;
+}
 const menu = Object.assign({ ad_menu_id: MENU_ID, name: 'e-Invoice (Malaysia)', description: 'The e-invoices prepared for LHDN MyInvois', issummary: 'N', issotrx: 'Y', isreadonly: 'N', action: 'W',
   ad_window_id: W_ID, iscentrallymaintained: 'Y', ad_menu_uu: 'einv-my-menu-' + MENU_ID }, STD);
 const node = { ad_tree_id: TREE, node_id: MENU_ID, parent_id: MENU_PARENT, seqno: 90, ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100 };
@@ -111,15 +154,15 @@ export const manifest = {
   engineVersion: '>=0.9.0',
   requires: {},
   activation: 'lazy',
-  triggers: { windows: [W_ID], tables: TABLES.concat(['C_Invoice']), processes: [PROCESS_CLASS] },   // C_Invoice: the first invoice activity wakes the bundle BEFORE the save runs (crud_overlay _needThen), so its Complete is filed
+  triggers: { windows: [W_ID], tables: TABLES.concat(['C_Invoice'], XTABLES), processes: [PROCESS_CLASS] },   // XTABLES (E3a): the windows that carry the plugin's fields wake it first, so the columns exist before they read   // C_Invoice: the first invoice activity wakes the bundle BEFORE the save runs (crud_overlay _needThen), so its Complete is filed
   dictionary: [
     { table: 'ad_reference', idCol: 'ad_reference_id', rows: refRows },
     { table: 'ad_ref_list', idCol: 'ad_ref_list_id', rows: lists },
     { table: 'ad_table', idCol: 'ad_table_id', rows: tables },
-    { table: 'ad_column', idCol: 'ad_column_id', rows: columns },
+    { table: 'ad_column', idCol: 'ad_column_id', rows: columns.concat(xcolumns) },
     { table: 'ad_window', idCol: 'ad_window_id', rows: [window_] },
     { table: 'ad_tab', idCol: 'ad_tab_id', rows: tabs.concat([tabInv]) },
-    { table: 'ad_field', idCol: 'ad_field_id', rows: fields.concat(fieldsInv) },
+    { table: 'ad_field', idCol: 'ad_field_id', rows: fields.concat(fieldsInv, xfields) },
     { table: 'ad_process', idCol: 'ad_process_id', rows: [proc] },
     { table: 'ad_process_para', idCol: 'ad_process_para_id', rows: PARA },
     { table: 'ad_menu', idCol: 'ad_menu_id', rows: [menu, menuP] },
@@ -140,6 +183,7 @@ export async function activate(ctx) {
   TABLES.forEach((t) => { if (has(t)) kept++; else { db.run(ddl(t)); created++; } });
   db.run(UNIQUE_SQL);
   console.log('§EINV-SHELL activate tables=' + TABLES.length + ' created=' + created + ' kept=' + kept + ' unique=(ad_table_id,record_id)');
+  const xa = ensureFields(db); console.log('§EINV-FIELDS columns=' + XCOLS.length + ' added=' + xa.length + (xa.length ? ' [' + xa.join(',') + ']' : '') + ' (E3a: the plugin\'s fields on ' + XTABLES.join(', ') + ')');
   // ---- E2: the rules (data) and the filing step (L3), loaded now - this bundle is lazy, so this runs on the first invoice activity or the first open of the window ----
   const base = import.meta.url, rulesUrl = new URL('../einvoice/my/lhdn_rules.json', base);
   const RULES = rulesUrl.protocol === 'file:' ? JSON.parse((await import('fs')).readFileSync(new URL(rulesUrl), 'utf8')) : await (await fetch(rulesUrl)).json();

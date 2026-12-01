@@ -99,8 +99,13 @@
     var adl = kids(ad, 'AddressLine').map(function (x) { return tx(kid(x, 'Line')); }).filter(Boolean), street = tx(kid(ad, 'StreetName'));   // MyInvois writes AddressLine/Line, no StreetName
     return { name: tx(kid(le, 'RegistrationName')) || tx(at(p, 'PartyName/Name')), country: tx(kid(ad, 'Country/IdentificationCode')), address1: street || adl[0] || null, address2: street ? tx(kid(ad, 'AdditionalStreetName')) : (adl.slice(1).join(', ') || null), city: tx(kid(ad, 'CityName')), postal: tx(kid(ad, 'PostalZone')), region: tx(kid(ad, 'CountrySubentity')),
       taxIds: kids(p, 'PartyTaxScheme').map(function (r) { var id = kids(r, 'CompanyID')[0]; return id && tx(id) ? { scheme: tx(kid(r, 'TaxScheme/ID')), id: tx(id) } : null; }).filter(Boolean).concat(pid('TIN').map(function (id) { return { scheme: 'TIN', id: id }; })),
-      legalId: tx(kid(le, 'CompanyID')) || pid('BRN')[0] || null, contact: tx(kid(ct, 'Name')), phone: tx(kid(ct, 'Telephone')), email: tx(kid(ct, 'ElectronicMail')) };
+      legalId: tx(kid(le, 'CompanyID')) || pid('BRN')[0] || null, contact: tx(kid(ct, 'Name')), phone: tx(kid(ct, 'Telephone')), email: tx(kid(ct, 'ElectronicMail')),
+      // MyInvois, additive (Witness W-EINV-WRITE, erp/tests/witness_einv_write.js): the state CODE, EVERY party identification by scheme (TIN, BRN, NRIC, SST, TTX ...), the MSIC code + activity
+      regionCode: tx(kid(ad, 'CountrySubentityCode')), ids: kids(p, 'PartyIdentification').map(function (r) { var id = kids(r, 'ID')[0]; return id ? { scheme: id.a.schemeID || null, id: tx(id) } : null; }).filter(Boolean),
+      industry: kids(p, 'IndustryClassificationCode')[0] ? { code: tx(kids(p, 'IndustryClassificationCode')[0]), name: kids(p, 'IndustryClassificationCode')[0].a.name || null } : null,
+      addressLines: kids(ad, 'AddressLine').map(function (x) { return tx(kid(x, 'Line')); }) };
   }
+  function ublTax(t) { return { category: tx(kid(t, 'TaxCategory/ID')), rate: tx(kid(t, 'TaxCategory/Percent')) || tx(kids(t, 'Percent')[0]), basis: tx(kids(t, 'TaxableAmount')[0]), amount: tx(kids(t, 'TaxAmount')[0]), exemption: tx(kid(t, 'TaxCategory/TaxExemptionReason')) }; }
   function ublAC(list) { return list.map(function (a) { return { charge: flag(kids(a, 'ChargeIndicator')[0]), amount: tx(kids(a, 'Amount')[0]) }; }); }
   function parseUBL(root) {
     var cur = tx(kids(root, 'DocumentCurrencyCode')[0]), mon = kids(root, 'LegalMonetaryTotal')[0] || null, ma = function (nm) { return mon ? amountOf(kids(mon, nm), cur) : null; };
@@ -110,14 +115,19 @@
       var ctc = kid(it, 'ClassifiedTaxCategory'), lts = ctc ? null : kid(li, 'TaxTotal/TaxSubtotal');   // MyInvois: the line's tax is its own TaxTotal/TaxSubtotal (rate in TaxSubtotal/Percent), not Item/ClassifiedTaxCategory
       return { id: tx(kids(li, 'ID')[0]), name: tx(kid(it, 'Name')) || tx(kid(it, 'Description')), sellerCode: tx(kid(it, 'SellersItemIdentification/ID')), buyerCode: tx(kid(it, 'BuyersItemIdentification/ID')), standardCode: tx(kid(it, 'StandardItemIdentification/ID')),
         qty: tx(q), unit: q && q.a.unitCode || null, price: tx(kid(pr, 'PriceAmount')), baseQty: tx(kid(pr, 'BaseQuantity')), amount: tx(kids(li, 'LineExtensionAmount')[0]), allowanceCharges: ublAC(kids(li, 'AllowanceCharge')),
-        vatCat: ctc ? tx(kid(ctc, 'ID')) : tx(kid(lts, 'TaxCategory/ID')), vatRate: ctc ? tx(kid(ctc, 'Percent')) : (tx(kid(lts, 'TaxCategory/Percent')) || tx(kid(lts, 'Percent'))) };
+        vatCat: ctc ? tx(kid(ctc, 'ID')) : tx(kid(lts, 'TaxCategory/ID')), vatRate: ctc ? tx(kid(ctc, 'Percent')) : (tx(kid(lts, 'TaxCategory/Percent')) || tx(kid(lts, 'Percent'))),
+        // MyInvois, additive (W-EINV-WRITE): the classification codes by list, the line's own tax total and EVERY tax subtotal of the line, the country of origin, the price extension
+        classifications: kids(it, 'CommodityClassification').map(function (cc) { var k = kids(cc, 'ItemClassificationCode')[0]; return k ? { list: k.a.listID || null, code: tx(k) } : null; }).filter(Boolean),
+        taxAmount: tx(kid(li, 'TaxTotal/TaxAmount')), taxes: kids(kid(li, 'TaxTotal'), 'TaxSubtotal').map(ublTax), origin: tx(kid(it, 'OriginCountry/IdentificationCode')), priceExtension: tx(kid(li, 'ItemPriceExtension/Amount')) };
     });
     var type = tx(kids(root, 'InvoiceTypeCode')[0]);
     return { syntax: 'UBL', scheme: MYINVOIS_TYPES[type] ? 'MyInvois' : undefined, profile: tx(kids(root, 'CustomizationID')[0]), typeCode: type, number: tx(kids(root, 'ID')[0]), date: xmlDate(tx(kids(root, 'IssueDate')[0])), currency: cur,
       seller: ublParty('AccountingSupplierParty', root), buyer: ublParty('AccountingCustomerParty', root),
       lineTotal: ma('LineExtensionAmount'), allowanceTotal: ma('AllowanceTotalAmount'), chargeTotal: ma('ChargeTotalAmount'), taxBasis: ma('TaxExclusiveAmount'), tax: tt ? tx(kids(tt, 'TaxAmount')[0]) : null, grand: ma('TaxInclusiveAmount') || ma('PayableAmount'), prepaid: ma('PrepaidAmount'), rounding: ma('PayableRoundingAmount'), due: ma('PayableAmount'),
       docAllowanceCharges: ublAC(kids(root, 'AllowanceCharge')),
-      taxes: tt ? kids(tt, 'TaxSubtotal').map(function (t) { return { category: tx(kid(t, 'TaxCategory/ID')), rate: tx(kid(t, 'TaxCategory/Percent')) || tx(kids(t, 'Percent')[0]), basis: tx(kids(t, 'TaxableAmount')[0]), amount: tx(kids(t, 'TaxAmount')[0]) }; }) : [],
+      taxes: tt ? kids(tt, 'TaxSubtotal').map(function (t) { return { category: tx(kid(t, 'TaxCategory/ID')), rate: tx(kid(t, 'TaxCategory/Percent')) || tx(kids(t, 'Percent')[0]), basis: tx(kids(t, 'TaxableAmount')[0]), amount: tx(kids(t, 'TaxAmount')[0]), exemption: tx(kid(t, 'TaxCategory/TaxExemptionReason')) }; }) : [],
+      issueTime: tx(kids(root, 'IssueTime')[0]), versionId: (kids(root, 'InvoiceTypeCode')[0] || { a: {} }).a.listVersionID || null,   // MyInvois, additive (W-EINV-WRITE)
+      period: kids(root, 'InvoicePeriod')[0] ? { from: tx(kid(kids(root, 'InvoicePeriod')[0], 'StartDate')), to: tx(kid(kids(root, 'InvoicePeriod')[0], 'EndDate')), description: tx(kid(kids(root, 'InvoicePeriod')[0], 'Description')) } : null,
       lines: lines };
   }
 
