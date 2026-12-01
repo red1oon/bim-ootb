@@ -201,6 +201,7 @@
       docFsm:     global.AdDocFsm || null,     // the document-action FSM family table (plugin documents get the DocAction bar): registerFamily / removeFamilyOwner
       form:       global.AdFormGeneric || null, // the generic AD_Form engine (ad_form_generic.js): a bundle registers a form descriptor, the host draws it
       lens:       global.AdLens || null,       // the opt-in operations lens (ad_lens.js, bim-compiler prompts/ERP_FRIENDLY_OPS_LENS.md §15): a bundle registers record actions, the host draws ONE lens bar
+      print:      global.PluginPrint,          // a block on a printed document (the e-invoice lane file §17.1 part 1): the receipt asks PluginPrint after its totals
       door:       global.PluginDoor,           // a dropped-file claim (the e-invoice lane file §14.1 part 1, bim-compiler prompts): the door asks PluginDoor before its own readers
       pill:       { register: function (id, desc, owner) { if (!global.IdmpPills || !global.IdmpPills.register) throw new Error('no pill rail on this page'); return global.IdmpPills.register(id, desc, owner); },
                     removeOwner: function (owner) { if (global.IdmpPills && global.IdmpPills.removeOwner) global.IdmpPills.removeOwner(owner); } },   // a bundle's pill on the rail (idmp_pills.js §PILL-CONTRIB, §27)
@@ -665,6 +666,16 @@
     // any(kind): is there anyone to ask (registered, or a STARTING bundle that declares the kind)? sync, so a drop nobody claims loads nothing more
     any: function (kind) { return this.claimers(kind).length > 0 || hasPending({ door: kind }); },
     wake: function (kind) { return need({ door: kind }); }
+  };
+  // the PRINT CONTRIBUTIONS (the e-invoice lane file §17.1 part 1, bim-compiler prompts): a bundle may add a block to a printed document (the receipt of the window's Print, report_overlay.js render),
+  //   e.g. a QR for a tax authority. The registry lives here with the bundles' host, as PluginDoor; the receipt asks it. Owner-removed on Stop (plugin_registry ctx.print).
+  var _prints = {};   // id -> { tables: {}, block, owner }
+  global.PluginPrint = {
+    register: function (id, desc, owner) { if (!desc || typeof desc.block !== 'function') throw new Error('print contribution ' + id + ': no block function');
+      var t = {}; (desc.tables || []).forEach(function (x) { t[String(x).toLowerCase()] = 1; }); _prints[id] = { tables: t, block: desc.block, owner: owner };
+      console.log('§PRINT-CONTRIB-REG id=' + id + ' tables=' + Object.keys(t).join(',') + ' owner=' + owner); return Object.keys(_prints).length; },
+    removeOwner: function (owner) { var n = 0; Object.keys(_prints).forEach(function (id) { if (_prints[id].owner === owner) { delete _prints[id]; n++; } }); return n; },
+    contributors: function (table) { table = String(table || '').toLowerCase(); return Object.keys(_prints).filter(function (id) { return _prints[id].tables[table]; }).map(function (id) { return { id: id, block: _prints[id].block }; }); }
   };
   global.PluginEngine = { packInClient: packInClient, open: open, ensure: ensure, boot: boot, need: need, hasPending: hasPending, noteTouched: noteTouched, persist: function () { return _persist(); }, _bindFunctions: _bindFunctions, _reg: function () { return _reg; } };
 })(typeof window !== 'undefined' ? window : this);

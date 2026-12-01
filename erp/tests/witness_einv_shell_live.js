@@ -23,6 +23,9 @@
 //   L9 (E4b, §15.2 Live): the books given W-MYINVOIS's purchase price list + 8 % tax (their own saves); a supplier's MyInvois Get Document dropped DRAFTS the purchase invoice (the dialog answered
 //      OK as a user would) and the door's `filed` notice records it (§DOOR-FILED by=lhdn-answer, §EINV-RECEIVE recorded=, words "Recorded in the e-Invoice register"); the purchase invoice
 //      window opened on it offers the e-Invoice tab and shows it; an export saying Cancelled for its UUID, dropped -> the row CA ("Cancelled by the supplier"); 0 page errors.
+//   L10 (E5, §17.2 Live): an INDIVIDUAL sale (a TaxID buyer with its LHDN facts, typed through the page's own saves) completed in the window -> its own e-invoice; filed by "Make e-Invoice
+//      batch file" (the menu, a real download); answered Valid by a dropped export (E4) -> the Invoice (Customer) window's Print shows the "LHDN e-Invoice" block, whose QR image - drawn to a canvas
+//      IN THE PAGE and decoded by the vendored jsQR - equals the validation link; 0 page errors.
 // Run: node erp/tests/witness_einv_shell_live.js 2>&1 | tee <scratch>/einv_shell_live.log
 'use strict';
 const path = require('path'), http = require('http'), fs = require('fs'), url = require('url');
@@ -274,6 +277,53 @@ const BUNDLE = 'org.kernel.einvoice-my', LEAF = 9547001, TAB = 9547001;
   console.log('§EINVL-L9-CANCEL said=' + J(said9b) + ' status=' + st9);
   verdict('L9', st9 === 'CA' && /Cancelled by the supplier: SUP-L9/.test(said9b), 'an export saying Cancelled for that UUID, dropped -> the received row CA, words "Cancelled by the supplier: SUP-L9"', J({ st9, said9b }));
   verdict('L9', o7.er.length === 0 && (!o9 || o9.er.length === 0), '0 page errors on the drop page and the purchase window page', J(o7.er.concat(o9 ? o9.er : []).slice(0, 5)));
+  // L10 (E5, EINVOICE_MY §17): the firm's own printed invoice carries LHDN's QR
+  const facts10 = await save7("ML.po(trx, 'ad_orginfo', trx.q('SELECT * FROM ad_orginfo WHERE ad_org_id=11')[0]).set('lhdn_classification', '022').saveEx();" +
+    " ML.po(trx, 'c_bpartner', 118).set('taxid', 'C99000000003').set('lhdn_idtype', 'BRN').set('lhdn_idno', '202601000002').saveEx();" +
+    " ML.po(trx, 'c_bpartner_location', trx.q('SELECT * FROM c_bpartner_location WHERE c_bpartner_id=118 ORDER BY 1')[0]).set('phone', '+60387654321').saveEx();");
+  const draft10 = await save7(`const H = trx.q('SELECT * FROM c_invoice WHERE c_invoice_id=109')[0], L = trx.q('SELECT * FROM c_invoiceline WHERE c_invoice_id=109')[0], PL = trx.q("SELECT m_pricelist_id FROM m_pricelist WHERE name='Sales MYR'")[0];
+    const f = {}; Object.keys(H).forEach((c) => { if (!/^(c_invoice_id|c_invoice_uu|documentno|docstatus|docaction|processed|posted|processing|ispaid|totallines|grandtotal|created|updated|c_order_id|ref_invoice_id|reversal_id|isapproved)$/.test(c) && H[c] != null) f[c] = H[c]; });
+    Object.assign(f, { ad_org_id: 11, c_bpartner_id: 118, c_bpartner_location_id: trx.q('SELECT c_bpartner_location_id AS l FROM c_bpartner_location WHERE c_bpartner_id=118 ORDER BY 1')[0].l, m_pricelist_id: PL.m_pricelist_id, c_currency_id: 301, dateinvoiced: '2026-11-12 00:00:00', dateacct: '2026-11-12 00:00:00', docstatus: 'DR', docaction: 'CO', description: 'W-EINV-SHELL-LIVE L10' });
+    const inv = ML.newRecord(trx, 'c_invoice', f).saveEx(), lf = {}; Object.keys(L).forEach((c) => { if (!/^(c_invoiceline_id|c_invoiceline_uu|c_invoice_id|linenetamt|linetotalamt|taxamt|created|updated|c_orderline_id|m_inoutline_id|processed)$/.test(c) && L[c] != null) lf[c] = L[c]; });
+    Object.assign(lf, { ad_org_id: 11, c_invoice_id: inv.id(), qtyentered: 2, qtyinvoiced: 2, priceentered: 50, priceactual: 50, pricelist: 50, c_tax_id: 104 }); ML.newRecord(trx, 'c_invoiceline', lf).saveEx();`);
+  const tip10 = (sql, p) => o7.p.evaluate((a) => window.__crud.withTipQuery((qq) => qq(a.s, a.p || [])), { s: sql, p });
+  await sleep(1200); const d10 = (await tip10("SELECT c_invoice_id AS id, documentno AS no FROM c_invoice WHERE description='W-EINV-SHELL-LIVE L10'"))[0] || {};
+  await o7.p.evaluate((id) => window.__crud.process('c_invoice', id, 'CO', { from: 'DR', to: 'CO', outcome: 'success' }), d10.id); await sleep(2500);
+  const e10 = () => tip10("SELECT e.documentno, e.status, e.isconsolidated, e.uuid FROM lhdn_einvoice e JOIN lhdn_einvoicesource s ON s.lhdn_einvoice_id=e.lhdn_einvoice_id WHERE s.ad_table_id=318 AND s.record_id=?", [d10.id]).then((r) => r[0] || {});
+  const filed10a = await e10();
+  // filed by the menu's process, a real download (as L7)
+  await o7.p.evaluate((a) => { const lf = document.querySelector('#idmp-tree .idmp-row.leaf[data-menu-id="' + a + '"]'); let n = lf && lf.parentElement; while (n && n.id !== 'idmp-tree') { if (n.classList && n.classList.contains('idmp-node')) n.classList.add('open'); n = n.parentElement; } if (lf) lf.click(); }, LEAF7);
+  const form10 = await o7.p.waitForSelector('[data-proc-param="DateFrom"]', { timeout: 20000 }).then(() => true).catch(() => false);
+  if (form10) { await o7.p.selectOption('[data-proc-param="AD_Org_ID"]', '11').catch(() => {}); await o7.p.fill('[data-proc-param="DateFrom"]', '2026-11-01'); await o7.p.fill('[data-proc-param="DateTo"]', '2026-11-30'); }
+  const dl10P = o7.p.waitForEvent('download', { timeout: 60000 }).catch(() => null); if (form10) await o7.p.click('[data-proc-run]'); const dl10 = await dl10P; await sleep(1500);
+  const filed10b = await e10();
+  // answered Valid by LHDN's export, dropped (E4)
+  const U10 = 'L10OWNUUID00000000000001', LG10 = 'L10OWNLONGID000000000000000000001', LINK10 = 'https://myinvois.hasil.gov.my/' + U10 + '/share/' + LG10;
+  const ws10 = X8.utils.json_to_sheet([{ documentUUId: U10, internalId: filed10b.documentno, status: Object.keys(L8L.status).filter((w) => L8L.status[w] === 'Valid')[0], a: '', b: '', c: ' \n ', d: 'Invoice', e: '1.1', f: 'RM', g: '108.00',
+    supplierName: 'HQ', supplierTIN: 'C99000000001', buyerName: 'Joe Block', buyerTIN: 'C99000000003', h: 'S', i: 'Portal', j: null, k: null, publicLink: { v: L8L.view, l: { Target: LINK10 + '?lang=en' } } }]);
+  L8L.headers.forEach((h, c) => { ws10[X8.utils.encode_cell({ c, r: 0 })] = { v: h }; }); const wb10 = X8.utils.book_new(); X8.utils.book_append_sheet(wb10, ws10, 'Documents');
+  await drop8('Documents_valid_L10.xlsx', Buffer.from(X8.write(wb10, { bookType: 'xlsx', type: 'array' })), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  await o7.p.waitForFunction(() => /Documents_valid_L10\.xlsx/.test((document.getElementById('door-drop-note') || { innerText: '' }).innerText), null, { timeout: 60000 }).catch(() => {}); await sleep(1500);
+  const filed10c = await e10();
+  console.log('§EINVL-L10 facts=' + J(facts10) + ' draft=' + J(draft10) + ' sale=' + J(d10) + ' einv=' + J([filed10a, filed10b, filed10c]) + ' download=' + J(dl10 && dl10.suggestedFilename()));
+  verdict('L10', facts10.ok && draft10.ok && filed10a.status === 'PR' && filed10a.isconsolidated === 'N' && filed10b.status === 'FI' && !!dl10 && filed10c.status === 'VA' && filed10c.uuid === U10,
+    'the TaxID buyer\'s sale got its OWN e-invoice at Complete, the menu\'s process filed it (a real download), LHDN\'s export dropped made it Valid with its UUID', J({ filed10a, filed10b, filed10c, dl: !!dl10 }));
+  // Print on the Invoice (Customer) window: the block, and its QR decoded IN THE PAGE
+  const o10 = await openAt('window=167&record=' + d10.id); const lg10 = o10.lg.length;
+  await o10.p.click('#idmp-toolbar [data-tb="print"]').catch(() => {});
+  await o10.p.waitForSelector('#reportPanel img[data-qr]', { timeout: 30000 }).catch(() => {}); await sleep(800);
+  const qr10 = await o10.p.evaluate(async () => {
+    const img = document.querySelector('#reportPanel img[data-qr]'), blk = document.querySelector('#reportPanel .rpcontrib'); if (!img) return { img: false, text: blk ? blk.innerText : null };
+    if (!window.jsQR) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = '/pdf/lib/jsqr/jsQR.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    if (!img.complete) await new Promise((r) => { img.onload = r; });
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height), got = window.jsQR(d.data, c.width, c.height);
+    return { img: true, w: c.width, h: c.height, dataQr: img.getAttribute('data-qr'), decoded: got ? got.data : null, text: blk ? blk.innerText.replace(/\s+/g, ' ') : null };
+  });
+  console.log('§EINVL-L10-PRINT ' + J(qr10) + ' lines=' + J(o10.lg.slice(lg10).filter((l) => /§PRINT-CONTRIB|§REPORT-PRINT/.test(l)).slice(0, 4)));
+  verdict('L10', qr10.img && qr10.decoded === LINK10 && qr10.dataQr === LINK10 && /LHDN e-Invoice/.test(qr10.text || '') && /UUID L10OWNUUID00000000000001/.test(qr10.text || '') && /Status Valid/.test(qr10.text || ''),
+    'Print on the Invoice (Customer) window shows the "LHDN e-Invoice" block (UUID, Status Valid) whose QR, drawn to a canvas in the page and decoded by jsQR, equals the validation link', J(qr10));
+  verdict('L10', o10.er.length === 0 && o7.er.length === 0, '0 page errors on the sale / print pages', J(o10.er.concat(o7.er).slice(0, 5)));
   // L3
   verdict('L3', errs.length === 0, '0 page errors', J(errs.slice(0, 5)));
 

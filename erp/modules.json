@@ -1,5 +1,5 @@
 {
- "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1173", "depsDeclared": true,
+ "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1175", "depsDeclared": true,
  "depsReview": {"by":"owner","on":"2026-11-29","tool":"2d3ebb60d5d1c9f66fd6f71c9941d576f09dc269b1c62a6ac50905c3f98b7334"},
  "modules": {
   "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
@@ -282,7 +282,7 @@
   "erp/processes/support_pay.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/model_ctor.js","erp/model_invoice.js","erp/model_layer.js","erp/model_trade.js"],"notDeps":[],"owner":""},
   "erp/processes/support_stock_proc.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/model_trade.js"],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md"},
   "erp/qrcode.min.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
-  "erp/report_overlay.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":["erp/bigdecimal.js"],"uses":["erp/crud_overlay.js"],"notDeps":[],"owner":"prompts/CRUD_P_R_REPORT.md"},
+  "erp/report_overlay.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":["erp/bigdecimal.js"],"uses":["erp/crud_overlay.js","erp/plugin_overlay.js"],"notDeps":[],"owner":"prompts/CRUD_P_R_REPORT.md"},
   "erp/request_changed.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/genesis.js"],"notDeps":[],"owner":"prompts/MOBILE_PERF.md"},
   "erp/rest_core.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/genesis.js"],"notDeps":[],"owner":"prompts/POS_PLUGIN_LOCAL_FIRST.md"},
   "erp/rule_fold.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/ad_callout.js","erp/bigdecimal.js","erp/erp_signer.js","erp/kernel_ops.js"],"notDeps":[],"owner":"prompts/RULE_EDIT_ONE_GESTURE.md"},
@@ -1204,6 +1204,7 @@
   "einvoice/my/lhdn_batch_columns.json",
   "einvoice/my/lhdn_return.mjs",
   "einvoice/my/lhdn_portal_labels.json",
+  "einvoice/my/lhdn_print.mjs",
   "plugins/odoo_migrate.mjs",
   "plugins/odoo_migrate_form.mjs",
   "plugins/bc_migrate.mjs",

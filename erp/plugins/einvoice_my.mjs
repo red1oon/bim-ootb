@@ -21,6 +21,8 @@
 // E4b (EINVOICE_MY §15, Witness W-EINV-RECEIVE): RECEIVED e-invoices in the register - the door's `filed` notice: when it drafts a PURCHASE invoice from a MyInvois file (Get Document, or a PDF with a
 //   MyInvois QR), the plugin records it (IsSOTrx N, SellerTIN, UUID, link, LHDN's status when the file says it) and E4's answers follow it by UUID (a supplier's cancellation reaches the books). The
 //   register gains IsSOTrx + SellerTIN (appended: existing dictionary ids unchanged; physical columns added when absent); an e-Invoice tab on the purchase invoice window (183).
+// E5 (EINVOICE_MY §17, Witness W-EINV-QR): the firm's OWN printed invoice carries LHDN's QR - a PRINT CONTRIBUTION (ctx.print, generic): the window's Print of a sales invoice whose own individual
+//   e-invoice is Valid shows the UUID, the validation time and the QR of the validation link (drawn by the host); a cancelled one says so with no QR. The block: einvoice/my/lhdn_print.mjs (pure).
 // Id band 9547001-9547999 (no seed row, no other bundle).
 const NOW = '2026-11-30 00:00:00';
 const STD = { ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100, entitytype: 'U' };
@@ -225,7 +227,10 @@ export async function activate(ctx) {
   // E4: LHDN's answer back - the reader / matcher (pure) and the portal's words (data, from LHDN's own locale files)
   const labelsUrl = new URL('../einvoice/my/lhdn_portal_labels.json', base);
   const LABELS = labelsUrl.protocol === 'file:' ? JSON.parse((await import('fs')).readFileSync(labelsUrl, 'utf8')) : await (await fetch(labelsUrl)).json();
-  const RET = await import(new URL('../einvoice/my/lhdn_return.mjs', base).href);
+  const RET = await import(new URL('../einvoice/my/lhdn_return.mjs', base).href), PRT = await import(new URL('../einvoice/my/lhdn_print.mjs', base).href);
+  // E5: the printed sales invoice's LHDN block - the register row linked to the invoice by its source row, read through the host's tip reader
+  if (ctx.print) ctx.print.register('lhdn-qr', { tables: ['c_invoice'], block: (record, q) => PRT.block(q("SELECT e.* FROM lhdn_einvoice e JOIN lhdn_einvoicesource s ON s.lhdn_einvoice_id=e.lhdn_einvoice_id WHERE s.ad_table_id=" + T_C_INVOICE + " AND s.record_id=?", [record.id])[0] || null, RULES) });
+  else console.log('§EINV-QR NOT-WIRED this host prints no plugin blocks');
   if (ctx.door) ctx.door.register('lhdn-answer', { kinds: ['xlsx', 'json', 'xml', 'pdf'], claim: (file, api) => claimAnswer(file, api, { RET, LABELS, RULES }),
     filed: (file, record, api) => recordReceived(file, record, api, { RET, RULES }) });   // E4b: told what the door drafted, it records a RECEIVED e-invoice
   else console.log('§EINV-RETURN NOT-WIRED this host has no door (a dropped LHDN answer is not read here)');
