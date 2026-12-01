@@ -8,7 +8,7 @@
 //   carries the marks with their pages and judges READY by an independent node read; opened again the marks and the verdict are back; (D) a workbook cannot hold several pages: Download .xlsx says so and carries no marks.
 // The expected marks are the NODE fixture's own (pdf/tests/marks_fixture.js makeMulti): what a person presses on the page must equal what the fixture computes from the same invoice.
 // MUTANTS (MARKPAGESP_MUTANTS=1; a served copy with ONE line changed, a CHILD run must print FAIL for the named claim): M1 "this page continues the table" adds nothing (A) · M2 a press forgets its page (A) · M3 the reader's text cells off (B)
-// Command: env -u DBUS_SESSION_BUS_ADDRESS node pdf/tests/witness_marks_pages_page.js | tee logs/marks_pages_page_$(date +%s).log
+// Command: env -u DBUS_SESSION_BUS_ADDRESS node pdf/tests/witness_marks_pages_page.js | tee logs/marks_pages_page_$(date +%s).log        (MARKPAGESP_URL=<site root, e.g. https://red1oon.github.io/bim-ootb/> judges the live page)
 'use strict';
 var fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), http = require('http');
 if (!global.crypto || !global.crypto.subtle) global.crypto = require('crypto').webcrypto;
@@ -27,7 +27,9 @@ var MUT = [
 ];
 var ACTIVE = MUT.filter(function (m) { return m.name === MUTANT; })[0] || null, NET = { applied: null };
 var MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.bcmap': 'application/octet-stream', '.md': 'text/markdown' };
+var LIVEURL = process.env.MARKPAGESP_URL ? String(process.env.MARKPAGESP_URL).replace(/\/*$/, '/') : '';   // the same claims against the live site (no mutants there)
 function serve() {
+  if (LIVEURL) return Promise.resolve({ srv: { close: function () {} }, base: LIVEURL });
   return new Promise(function (res) {
     var srv = http.createServer(function (req, rsp) {
       var rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, ''), f = path.join(ROOT, rel);
@@ -62,7 +64,7 @@ function detachTags(file) { var d = fs.mkdtempSync(path.join(os.tmpdir(), 'mppd-
 async function judgeNode(bytes) { var q = console.log; console.log = function () {}; try { var d = await PO.open(pdfjs, bytes), raw = d.attachments[PO.MARKS], tpl = raw ? DM.parse(raw) : null, memo = {}, rd = function (p) { return memo[p] || (memo[p] = RR.read(d.items, { page: p, textCells: true })); }; return { tpl: tpl, J: tpl ? DM.judge(SD, tpl, rd) : null, pages: tpl ? DM.pagesOf(tpl) : [] }; } finally { console.log = q; } }
 
 async function main() {
-  say('§MARKPAGESP-LOAD tree=' + ROOT + ' mutant=' + (MUTANT || '-') + ' puppeteer=' + (puppeteer ? 'yes' : 'NO'));
+  say('§MARKPAGESP-LOAD tree=' + ROOT + (LIVEURL ? ' LIVE=' + LIVEURL : ' local') + ' mutant=' + (MUTANT || '-') + ' puppeteer=' + (puppeteer ? 'yes' : 'NO'));
   if (!puppeteer) { say('§MARKPAGESP-VERDICT INCONCLUSIVE no puppeteer'); return 'INCONCLUSIVE'; }
   var MM = await FX.makeMulti({ over: { number: 'INV-2026-0060', lines: LN6, split: [2, 2, 2] }, sum: '490.50' }), MH = await FX.makeMulti({ over: { number: 'INV-2026-0061', lines: LN6, split: [0, 3, 3] }, sum: '490.50', linesPage: 2 }).catch(function (e) { return { err: String(e && e.message || e) }; });
   var cell = function (a) { return DM.qual(a).cell; }, S = await serve(), env = Object.assign({}, process.env); delete env.DBUS_SESSION_BUS_ADDRESS;
