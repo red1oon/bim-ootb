@@ -689,7 +689,8 @@
     PdfHistory.toWorkbook(XLSX, wb, S.lines, SheetAddin.splitLine, SheetAddin.CELL_LIMIT);   // the same lines, in the Excel menu's hidden sheet
     console.log('§PDFHIST-XLSX entries=' + S.lines.length + ' sheet="' + PdfHistory.SHEET + '" rows=' + S.lines.length + ' longestLine=' + S.lines.reduce(function (m, l) { return Math.max(m, l.length); }, 0) + ' cellLimit=' + SheetAddin.CELL_LIMIT);
     var xmarks = null;
-    if (S.marks && S.marks.tpl && S.marks.tpl.sheet === sh) { DoorMarks.toWorkbook(XLSX, wb, S.marks.tpl); console.log('§PDFMARKS-XLSX sheet=' + DoorMarks.SHEET + ' tagsSheet="' + sh + '" cells=' + Object.keys(S.marks.tpl.header).length + '+' + Object.keys(S.marks.tpl.lines.cols).length); var xv = window.DoorMarksPanel && DoorMarksPanel.verdict(); xmarks = xv ? 'Saved with its marks. ' + (xv.ready ? xv.words : 'NOT ready for the ERP yet: ' + xv.words + ' It would be refused when dropped on the ERP.') : null; }
+    if (S.marks && S.marks.tpl && DoorMarks.pagesOf(S.marks.tpl).length > 1) { xmarks = 'The marks span several pages, so they travel in the PDF only: this .xlsx carries none.'; console.log('§PDFMARKS-XLSX multipage=true pages=' + DoorMarks.pagesOf(S.marks.tpl).join(',') + ' embedded=false'); }   // SHEET_FRONT_DOOR §50: a workbook holds one page's sheet
+    else if (S.marks && S.marks.tpl && S.marks.tpl.sheet === sh) { DoorMarks.toWorkbook(XLSX, wb, S.marks.tpl); console.log('§PDFMARKS-XLSX sheet=' + DoorMarks.SHEET + ' tagsSheet="' + sh + '" cells=' + Object.keys(S.marks.tpl.header).length + '+' + Object.keys(S.marks.tpl.lines.cols).length); var xv = window.DoorMarksPanel && DoorMarksPanel.verdict(); xmarks = xv ? 'Saved with its marks. ' + (xv.ready ? xv.words : 'NOT ready for the ERP yet: ' + xv.words + ' It would be refused when dropped on the ERP.') : null; }
     var out = S.lastXlsx = PdfHistory.xlsxBytes(XLSX, wb);
     var name = S.name.replace(/\.pdf$/i, '') + '_page' + RD.stats.page + '.xlsx', a = el('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
     if (xmarks) stat(xmarks);
@@ -715,6 +716,8 @@
   var MARKS_FILES = ['door_roles.js', 'door_marks.js', '../erp/sheet_door.js', 'door_marks_panel.js'], marksLoad = null;
   var marksHost = {
     layer: function () { return S.layer; }, sheetOf: PdfHistory.sheetOf, pageCount: function () { return S.info ? S.info.pages : 0; }, said: stat,
+    reader: function (p) { if (!S.info || p < 1 || p > S.info.pages) return null; var m = S.mkMemo && S.mkMemo.k === S.info ? S.mkMemo : (S.mkMemo = { k: S.info, r: {} }); return m.r[p] || (m.r[p] = ReportReader.read(S.info.items, { page: p, textCells: true })); },   // §50: any page, its text as cells when it has no table (the memo ends with the open file's items: an edit swaps S.info)
+    go: function (p) { go(p); }, gridPage: function () { return S.read && S.read.stats ? S.read.stats.page : null; },
     pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, size: function (p) { return S.info && S.info.sizes[p - 1]; },
     marked: function (tpl) { S.marks = tpl ? { tpl: tpl } : null; if (tpl) { S.markDirty = true; S.lastPdf = S.lastPdf || S.bytes; $('b-pdf').disabled = false; } },   // marking makes the file worth saving
     record: recordMarks

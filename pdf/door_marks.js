@@ -186,5 +186,5 @@
     wb.Workbook.Sheets[wb.SheetNames.indexOf(SHEET)] = { Hidden: 2 };
     return wb;
   }
-  return { ROLES: ROLES, NAME: NAME, SHEET: SHEET, kindOf: kindOf, role: def, bodyRows: bodyRows, numericCols: numericCols, suggest: suggest, template: template, picksOf: picksOf, cells: cells, engine: engine, assemble: assemble, pagesOf: pagesOf, continueBlock: continueBlock, value: value, judge: judge, text: text, parse: parse, toWorkbook: toWorkbook, label: label, split: split };
+  return { ROLES: ROLES, NAME: NAME, SHEET: SHEET, kindOf: kindOf, role: def, bodyRows: bodyRows, numericCols: numericCols, suggest: suggest, template: template, picksOf: picksOf, cells: cells, engine: engine, assemble: assemble, pagesOf: pagesOf, qual: qual, baseOf: baseOf, qualify: function (page, cell, base) { return page === base ? cell : 'p' + page + '!' + cell; }, continueBlock: continueBlock, value: value, judge: judge, text: text, parse: parse, toWorkbook: toWorkbook, label: label, split: split };
 });
