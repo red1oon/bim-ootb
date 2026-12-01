@@ -9,7 +9,7 @@
 // Limits: a code smaller than about 20 pixels a module at 1800 px across is not found; BarcodeDetector hands back TEXT (a payload in a non-UTF-8 character set may differ from jsQR's bytes).
 (function (root, factory) { root.PdfCodes = factory(typeof document !== 'undefined' && document.currentScript && document.currentScript.src ? document.currentScript.src : ''); })(typeof self !== 'undefined' ? self : this, function (me) {
   'use strict';
-  var BASE = me ? me.replace(/[^\/]*(\?.*)?$/, '') : '', JSQR = 'lib/jsqr/jsQR.js', DECODER = { loads: 0, state: 'none' }, WIDTH = 1800, MAXSCALE = 4, PATHS = 150, MULTI = 8;
+  var BASE = me ? me.replace(/[^\/]*(\?.*)?$/, '') : '', JSQR = 'lib/jsqr/jsQR.js', DECODER = { loads: 0, state: 'none' }, WIDTH = 1800, RETRY = 1200, MAXSCALE = 4, PATHS = 150, MULTI = 8;
   function log(s) { try { console.log(s); } catch (e) { /* no console */ } }
   function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('could not load ' + src)); }; document.head.appendChild(s); }); }
   function fallback() {   // jsQR, fetched once, only when asked for
@@ -83,6 +83,22 @@
           if (x0 + tw >= w) break;
         }
         log('§PDFCODES-TILES page=' + p + ' tile=' + T + 'px tiles=' + tiles + ' foundInTiles=' + tf + ' rejected=' + rej + ' rejectedWholePage=' + rej0 + (tiles ? '' : ' (skipped: the whole page held no code)'));
+        // A page that could hold a code but gave none is drawn ONCE more, smaller, and read again: jsQR misses some codes at one size only (measured 2026-12-01: a vector-drawn code
+        //   on a letter was missed at 1800 px across and read at 1500, 1200, 900 and 600 px - 2 of 5 made placements; found by the FILM 7 build). Pages that held a code are not drawn again.
+        var retried = false;
+        if (!found && RETRY < w) {
+          retried = true; var vp2 = page.getViewport({ scale: scale * RETRY / w }), w2 = Math.round(vp2.width), h2 = Math.round(vp2.height), cv2 = canvasOf(w2, h2), ctx2 = cv2.getContext('2d', { willReadFrequently: true });
+          ctx2.fillStyle = '#fff'; ctx2.fillRect(0, 0, w2, h2); await page.render({ canvasContext: ctx2, viewport: vp2 }).promise;
+          var d2 = ctx2.getImageData(0, 0, w2, h2).data;
+          for (var k3 = 0; k3 < MULTI; k3++) {
+            var r4 = jq(d2, w2, h2, { inversionAttempts: 'attemptBoth' }); if (!r4) break;
+            var L4 = r4.location, b4 = boxOf([L4.topLeftCorner, L4.topRightCorner, L4.bottomRightCorner, L4.bottomLeftCorner], w2, h2);
+            blank(d2, w2, h2, r4.location); if (!square(r4, b4, w2, h2)) { rej0++; continue; }
+            found++; out.codes.push({ page: p, bytes: new Uint8Array(r4.binaryData), via: 'jsQR', box: b4 }); if (opts.onCode) opts.onCode(out.codes[out.codes.length - 1]);
+          }
+          cv2.width = 0; cv2.height = 0;
+        }
+        if (retried) log('§PDFCODES-RETRY page=' + p + ' width=' + RETRY + ' found=' + found);
         if (found) out.decoder = 'jsQR'; else if (out.decoder === 'none') out.decoder = 'jsQR';
       }
       out.codes.forEach(function (c) { if (c.page === p) log('§PDFCODES-BOX page=' + p + ' via=' + c.via + ' box=' + JSON.stringify(c.box)); });
