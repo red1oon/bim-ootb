@@ -15,6 +15,9 @@
 //   made at activation (ALTER TABLE ADD COLUMN when absent); their four lists are LHDN's code tables, read from einvoice/my/lhdn_codes.json (data, generated from LHDN's template - never typed here).
 // E3b (EINVOICE_MY §13, Witness W-EINV-BATCH): the process "Make e-Invoice batch file" - a period's Prepared e-invoices -> prepare() each (a missing fact refuses it by name) -> LHDN's batch Excel
 //   (einvoice/my/lhdn_batch.mjs, pure) handed over by processUI.download -> each filed e-invoice Status Filed + BatchFile. Dictionary rows only; the writer loads at activation with the filing step.
+// E4 (EINVOICE_MY §14, Witness W-EINV-RETURN): LHDN's ANSWER BACK - a DOOR CLAIM (ctx.door, the generic extension point §14.1 part 1): the portal's Documents export or Upload Result (.xlsx), or a
+//   Get Document answer of OUR OWN e-invoice (.json), dropped on the ERP, updates the matching e-invoices (Status, UUID, LongId, link; the 72 h window from a Get Document answer; upload errors)
+//   through the door's own write path. A file that is no LHDN answer, or a supplier's e-invoice, is NOT claimed (the door goes on: §48.3 drafts it). Reader + matcher: einvoice/my/lhdn_return.mjs (pure).
 // Id band 9547001-9547999 (no seed row, no other bundle).
 const NOW = '2026-11-30 00:00:00';
 const STD = { ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100, entitytype: 'U' };
@@ -166,7 +169,7 @@ export const manifest = {
   engineVersion: '>=0.9.0',
   requires: {},
   activation: 'lazy',
-  triggers: { windows: [W_ID], tables: TABLES.concat(['C_Invoice'], XTABLES), processes: [PROCESS_CLASS, BATCH_CLASS] },   // XTABLES (E3a): the windows that carry the plugin's fields wake it first, so the columns exist before they read   // C_Invoice: the first invoice activity wakes the bundle BEFORE the save runs (crud_overlay _needThen), so its Complete is filed
+  triggers: { windows: [W_ID], tables: TABLES.concat(['C_Invoice'], XTABLES), processes: [PROCESS_CLASS, BATCH_CLASS], door: ['xlsx', 'json'] },   // door (E4): a dropped workbook / JSON wakes it to be asked whether it is LHDN's answer   // XTABLES (E3a): the windows that carry the plugin's fields wake it first, so the columns exist before they read   // C_Invoice: the first invoice activity wakes the bundle BEFORE the save runs (crud_overlay _needThen), so its Complete is filed
   dictionary: [
     { table: 'ad_reference', idCol: 'ad_reference_id', rows: refRows },
     { table: 'ad_ref_list', idCol: 'ad_ref_list_id', rows: lists },
@@ -204,6 +207,12 @@ export async function activate(ctx) {
   const colsUrl = new URL('../einvoice/my/lhdn_batch_columns.json', base);
   const BCOLS = colsUrl.protocol === 'file:' ? JSON.parse((await import('fs')).readFileSync(colsUrl, 'utf8')) : await (await fetch(colsUrl)).json();
   const FB = await import(new URL('../einvoice/my/lhdn_facts_books.mjs', base).href), BATCH = await import(new URL('../einvoice/my/lhdn_batch.mjs', base).href);
+  // E4: LHDN's answer back - the reader / matcher (pure) and the portal's words (data, from LHDN's own locale files)
+  const labelsUrl = new URL('../einvoice/my/lhdn_portal_labels.json', base);
+  const LABELS = labelsUrl.protocol === 'file:' ? JSON.parse((await import('fs')).readFileSync(labelsUrl, 'utf8')) : await (await fetch(labelsUrl)).json();
+  const RET = await import(new URL('../einvoice/my/lhdn_return.mjs', base).href);
+  if (ctx.door) ctx.door.register('lhdn-answer', { kinds: ['xlsx', 'json'], claim: (file, api) => claimAnswer(file, api, { RET, LABELS, RULES }) });
+  else console.log('§EINV-RETURN NOT-WIRED this host has no door (a dropped LHDN answer is not read here)');
   // the event handler: legacy's DOC_AFTER_COMPLETE (an AbstractEventHandler on C_Invoice), a GATE topic so it writes in the Complete's own op group. It NEVER returns an error: an error from a
   //   handler would block the Complete (ModelValidationEngine.fireDocValidate :581-671) - every fault is caught, logged, and the Complete goes on.
   if (!ctx.events || !ctx.process || !ML) { console.log('§EINV-E2 NOT-WIRED events=' + !!ctx.events + ' process=' + !!ctx.process + ' modelLayer=' + !!ML + ' (this host has no event bus / process engine / model layer: a Complete is NOT filed here)'); return; }
@@ -247,7 +256,7 @@ export async function activate(ctx) {
       const cc = F.orgCountry(trx, this.p_org); if (cc !== 'MY') { say('§EINV-BATCH org=' + this.p_org + ' country=' + cc + ' files=0'); return 'This organization is not in Malaysia (' + (cc || 'no country') + '): nothing to file.'; }
       // the clock: the ONE edge the page installs (A-5; core never reads a wall clock) - today for "is the month over", the moment of making for IssuanceDateTime (UTC, FAQ Q29)
       const ms = X.A.Env.edge().nowMs(), nowUtc = new Date(ms).toISOString().slice(0, 19) + 'Z', today = (X.A.Env.stamp ? String(X.A.Env.stamp(ms).now) : nowUtc).slice(0, 10);
-      const rows = trx.q("SELECT * FROM lhdn_einvoice WHERE ad_client_id=? AND ad_org_id=? AND status='PR' AND substr(datefrom,1,10) BETWEEN ? AND ? ORDER BY datefrom, documentno", [C, this.p_org, d10(this.p_from), d10(this.p_to)]);
+      const rows = trx.q("SELECT * FROM lhdn_einvoice WHERE ad_client_id=? AND ad_org_id=? AND status IN ('PR','IV') AND substr(datefrom,1,10) BETWEEN ? AND ? ORDER BY datefrom, documentno", [C, this.p_org, d10(this.p_from), d10(this.p_to)]);
       const q = (sql, p) => trx.q(sql, p || []), ctxD = { rules: RULES, codes: CODES, now: nowUtc }, docs = [], refused = [], held = [];
       rows.forEach((e) => {
         if (e.isconsolidated === 'Y' && d10(e.dateto) >= today) { held.push(e.documentno + ' (its month ends ' + d10(e.dateto) + ')'); return; }   // S §3.6.2: the month is submitted after it ends
@@ -261,7 +270,7 @@ export async function activate(ctx) {
       out.refused.forEach((r) => refused.push(r.number + ': ' + r.why));
       let bytes = 0;
       out.files.forEach((f) => {
-        f.numbers.forEach((n) => ML.po(trx, 'lhdn_einvoice', idOf[n]).set('status', 'FI').set('batchfile', f.name).saveEx());
+        f.numbers.forEach((n) => ML.po(trx, 'lhdn_einvoice', idOf[n]).set('status', 'FI').set('batchfile', f.name).set('errormsg', null).saveEx());   // E4: an Invalid one filed again loses its old error
         this.processUI.download(f.name, f.bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         bytes += f.bytes.length; say('§EINV-BATCH-FILE name=' + f.name + ' docs=' + f.numbers.length + ' bytes=' + f.bytes.length + ' sheets=' + BCOLS.sheets.length);
       });
@@ -275,6 +284,27 @@ export async function activate(ctx) {
     return MakeBatchFile;
   });
   console.log('§EINV-E2 ready rules=' + Object.keys(RULES).length + ' handler=' + TOPIC + ' process=' + PROCESS_CLASS);
+}
+// E4 (§14.1 part 4): the door claim. readAnswer -> null = not LHDN's answer (null: the door goes on). The matching and the writes run in ONE transaction of the door's write path (api.save): the books
+//   are read where the writes go. A Get Document answer is claimed only when it IS one of ours (else the door drafts it, §48.3); an LHDN workbook is always claimed (the door has nothing else for it).
+export async function claimAnswer(file, api, deps) {
+  const { RET, LABELS, RULES } = deps, ans = RET.readAnswer(file, LABELS);
+  if (!ans) return null;
+  const sv = await api.save((trx, ML) => {
+    const client = trx.env && trx.env.client;
+    const tins = trx.q("SELECT i.taxid AS t FROM ad_orginfo i JOIN ad_org o ON o.ad_org_id=i.ad_org_id WHERE o.ad_client_id=? AND i.taxid IS NOT NULL AND trim(i.taxid) <> ''", [client]).map((r) => String(r.t).trim());
+    const einv = (n) => trx.q('SELECT * FROM lhdn_einvoice WHERE ad_client_id=? AND documentno=?', [client, n])[0] || null;
+    const m = RET.match(ans, { orgTins: tins, einv }, RULES), ours = m.results.filter((x) => x.einvId != null);
+    if (ans.kind === 'document' && !ours.length) return { m, claimed: false };
+    m.results.filter((x) => x.kind === 'change').forEach((x) => { const po = ML.po(trx, 'lhdn_einvoice', x.einvId); Object.keys(x.changes).forEach((k) => po.set(k, x.changes[k])); po.saveEx(); });
+    return { m, claimed: true };
+  });
+  const out = sv && sv.out;
+  if (!sv || !sv.ok || !out) { console.log('§EINV-RETURN kind=' + ans.kind + ' error=' + (sv && sv.err)); return { state: 'refused', text: 'LHDN\'s answer was read but could not be recorded (' + ((sv && sv.err) || 'no transaction') + ').' }; }
+  const cnt = (k) => out.m.results.filter((x) => x.kind === k).length;
+  console.log('§EINV-RETURN kind=' + ans.kind + ' lang=' + (ans.lang || '-') + ' rows=' + ans.rows.length + ' changed=' + cnt('change') + ' same=' + cnt('same') + ' unknown=' + cnt('unknown') + ' received=' + cnt('received') + ' backward=' + cnt('backward') + ' skipped=' + cnt('skipped') + ' claimed=' + out.claimed + ' committed=' + !!sv.committed);
+  if (!out.claimed) return null;
+  return { state: 'recorded', text: RET.words(ans, out.m) };
 }
 export async function deactivate() {
   console.log('§EINV-SHELL stop dictionary removed by the host; tables ' + TABLES.join(',') + ' and their rows kept');

@@ -368,12 +368,40 @@
     return 'MyInvois e-invoice UUID ' + m.uuid + (m.status ? ', status ' + m.status + ' when this file was downloaded' : '') + (m.validated ? ', validated ' + m.validated : '') + '.' + (link ? ' Its validation link on the production portal: ' + link + ' (an e-invoice issued in LHDN\'s sandbox has the same path on preprod.myinvois.hasil.gov.my).' : ' The file gives no long id, so no validation link can be made.') + ' Whether it is still valid can be told only by the portal.';
   }
 
+  // ── THE DOOR CLAIMS (bim-compiler prompts, the e-invoice lane file, §14.1 part 1: the DOOR CLAIMS): a started plugin may claim a dropped file BEFORE the door's own readers (window.PluginDoor, the bundles' host owns the registry).
+  //   Nobody to ask for this kind -> nothing loaded, the door goes on as before. Each claimer gets { name, bytes, kind, workbook (xlsx, the door's SheetJS) | inv (json / xml, the ONE reader) } and the door's
+  //   own write path (api.save: __crud.withModelTrx + one applyOpGroup). The first non-null answer is the drop's result; null from all = the door goes on; a claimer that throws is logged and skipped.
+  function claimApi() {
+    return { save: function (fn) { return new Promise(function (res) { var C = window.__crud, ML = window.ModelLayer, box = { ops: null, err: null, out: null };
+      try { C.withModelTrx(function (query, env) { var trx = new ML.Trx(query, env); box.out = fn(trx, ML); box.ops = trx.groupOps(); (trx.log || []).forEach(function (l) { log(l); }); }); } catch (e) { box.err = String(e && e.message || e); }
+      if (!box.ops) { res({ ok: false, err: box.err }); return; } if (!box.ops.length) { res({ ok: true, committed: false, out: box.out }); return; }
+      C.applyOpGroup(box.ops, function (cr) { res({ ok: !!(cr && cr.committed), committed: !!(cr && cr.committed), out: box.out, err: cr && !cr.committed ? (cr.error || 'not committed') : null }); }); }); } };
+  }
+  async function askClaims(name, bytes, zip) {
+    var PD = window.PluginDoor, kind = isPdf(bytes) ? 'pdf' : zip ? 'xlsx' : isText(bytes) ? (/^\s*\{/.test(new TextDecoder().decode(bytes.slice(0, 64)).replace(/^\uFEFF/, '')) ? 'json' : 'xml') : null;
+    if (!PD || !kind || !PD.any(kind)) return null;
+    try { await PD.wake(kind); } catch (e) { log('§DOOR-CLAIM-ERR wake kind=' + kind + ' ' + (e && e.message)); }
+    var who = PD.claimers(kind); if (!who.length) return null;
+    var file = { name: name, bytes: bytes, kind: kind };
+    try {
+      if (kind === 'xlsx') { await loadAll(); file.workbook = window.XLSX.read(bytes, { type: 'array' }); }
+      if (kind === 'json' || kind === 'xml') { await loadList(XML_LOAD); file.inv = window.InvoiceXml.parse(window.InvoiceXml.decode(bytes)); }
+    } catch (e) { log('§DOOR-CLAIM-ERR read file="' + name + '" kind=' + kind + ' ' + (e && e.message)); return null; }
+    for (var i = 0; i < who.length; i++) {
+      var r = null; try { r = await who[i].claim(file, claimApi()); } catch (e) { log('§DOOR-CLAIM-ERR file="' + name + '" by=' + who[i].id + ' ' + (e && e.message)); r = null; }
+      log('§DOOR-CLAIM file="' + name + '" kind=' + kind + ' by=' + who[i].id + ' state=' + (r ? r.state : 'passed'));
+      if (r) return { state: r.state || 'recorded', text: r.text || '', by: who[i].id };
+    }
+    return null;
+  }
+
   // one file, from bytes to words. Returns { name, state: 'drafted'|'refused', text, ... }
   async function one(file) {
     var name = file.name, bytes = new Uint8Array(await file.arrayBuffer()), A = window.APP || {};
     var done = function (state, text, more) { say(name, state, text); var o = Object.assign({ name: name, state: state, text: text }, more || {}); log('§DOOR-DROP file="' + name + '" bytes=' + bytes.length + ' state=' + state); return o; };
     if (A.actor == null || A.clientId == null || !window.__idmpDb || !window.__crud) return done('refused', 'Log in first, then drop the file.');
     var zip = bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b, wb = null, pdf = null;
+    var cl = await askClaims(name, bytes, zip); if (cl) return done(cl.state, cl.text, { claimedBy: cl.by });   // §14.1 part 1: a started plugin may claim the file first
     if (isPdf(bytes)) { pdf = await readPdf(name, bytes, A); if (pdf.words) return done('refused', pdf.words); }
     else if (!zip && isText(bytes)) { pdf = await readBare(name, bytes, A); if (pdf.words) return done('refused', pdf.words); }   // §48.3: an e-invoice file (the variable keeps its name: what follows is the PDF data path, unchanged)
     else if (zip) {

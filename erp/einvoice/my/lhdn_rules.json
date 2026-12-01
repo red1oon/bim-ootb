@@ -18,5 +18,7 @@
   "stateNotApplicable": { "value": "17", "src": "template StateCodes: 17 Not Applicable (an address outside Malaysia)" },
   "portalDocumentVersion": { "value": "1.1", "src": "EINVOICE_MY §13.1 part 3: the batch template's own sample (Documents, eInvoiceVersion 1.1) + MyInvois Portal FAQ Q15 (the portal signs; the taxpayer needs no certificate). The UBL writer keeps documentVersion 1.0 (unsigned) for the API route (E7)" },
   "batchMaxDocs": { "value": 100, "src": "MyInvois Portal FAQ Q25 (9 March 2026): at most 100 documents per batch file" },
-  "batchMaxMB": { "value": 25, "src": "MyInvois Portal FAQ Q25 (9 March 2026): total size at most 25 MB per batch file" }
+  "batchMaxMB": { "value": 25, "src": "MyInvois Portal FAQ Q25 (9 March 2026): total size at most 25 MB per batch file" },
+  "portalBaseUrl": { "value": "https://myinvois.hasil.gov.my/", "src": "SDK FAQ 'What are the environment URLs?' (production portal); the validation link {envbaseurl}/{uuid}/share/{longId} (SDK Get Document; SHEET_FRONT_DOOR §48.3 rule 4)" },
+  "localUtcOffsetHours": { "value": 8, "src": "MyInvois Portal FAQ Q29 (9 March 2026): the portal operates on Malaysia Standard Time (UTC+8); LHDN's API times are UTC" }
 }

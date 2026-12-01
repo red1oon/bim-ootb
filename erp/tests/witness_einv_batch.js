@@ -263,8 +263,8 @@ const utcOf = (ms) => new Date(ms).toISOString().slice(0, 19) + 'Z';
     let killed = 0;
     for (const [m, cs1, file, from, to] of MUT) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'einvb-'));
-      ['einvoice/einv_month.mjs', 'einvoice/my/lhdn_doc.mjs', 'einvoice/my/lhdn_facts_books.mjs', 'einvoice/my/lhdn_ubl.mjs', 'einvoice/my/lhdn_file.mjs', 'einvoice/my/lhdn_batch.mjs', 'einvoice/my/lhdn_rules.json', 'einvoice/my/lhdn_codes.json',
-        'einvoice/my/lhdn_batch_columns.json', 'plugins/einvoice_my.mjs', 'bigdecimal.js'].forEach((f) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(ERP0, f), path.join(dir, f)); });
+      fs.mkdirSync(path.join(dir, 'plugins'), { recursive: true }); fs.copyFileSync(path.join(ERP0, 'plugins/einvoice_my.mjs'), path.join(dir, 'plugins/einvoice_my.mjs')); fs.copyFileSync(path.join(ERP0, 'bigdecimal.js'), path.join(dir, 'bigdecimal.js'));
+      fs.cpSync(path.join(ERP0, 'einvoice'), path.join(dir, 'einvoice'), { recursive: true });   // EVERYTHING the bundle loads (a fixed list went stale again at E4: lhdn_return.mjs + lhdn_portal_labels.json)
       const src = fs.readFileSync(path.join(dir, file), 'utf8'), n = src.split(from).length - 1;
       if (n !== 1) { say('§EINV-BATCH-MUTANT ' + m + ' NOT-APPLIED occurrences=' + n); fs.rmSync(dir, { recursive: true, force: true }); continue; }
       fs.writeFileSync(path.join(dir, file), src.replace(from, to));
