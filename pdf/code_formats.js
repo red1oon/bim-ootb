@@ -9,7 +9,12 @@
 //      against(code, printed, pageText) -> { agree:[words], disagree:[words], notes:[words] }     the code's facts against the printed page, in words
 //      erpCheck(code, inv) -> { checked:[names], contradicts:[{ fact, words }], notes:[words] }   the code's facts against an invoice's own data (pdf/invoice_xml.js)
 //      FORMATS (the table), figure(text) -> canonical decimal string | null, decEq(a, b)
-// Formats NOT in the table (said, not hidden): India's GST e-invoice signed QR - its field names are published only on the NIC sandbox (einv-apisandbox.nic.in), which could not be read from here
+// §49 (SHEET_FRONT_DOOR.md §49.1): the SAME table also holds GENERAL rows - a payment code (EMVCo merchant QR, read from PayNet's DuitNow V1.5), a web address, mail / phone / SMS / map point, a Wi-Fi join code, a
+//   contact card, plain text - so a bubble on the page can say what ANY code holds (the safety case: see where a link goes before anything opens). Their facts NEVER use the invoice words (total, currency,
+//   sellerTaxId): the ERP drop's checks read those, and a general code must not change what the ERP does. Their address is in `opens`, not `links` (the drop reads links[0] as a portal link).
+//   decode() also returns raw (the full text) and rows ([label, value, secret?] for the bubble).
+// Formats NOT in the table (said, not hidden): MECARD / MATMSG (NTT DoCoMo's page is gone, 404, and its archive could not be read 2026-12-01), SMSTO (ZXing: no specification found) - such a code is
+//   "a code this page does not know" + its raw text. India's GST e-invoice signed QR - its field names are published only on the NIC sandbox (einv-apisandbox.nic.in), which could not be read from here
 //   (connection refused 2026-11-30), so no row is written for it. The GSTN FAQ lists WHAT it holds (supplier / recipient GSTIN, document number, type, date, total, line count, main HSN, IRN, IRN date), not the field names.
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.CodeFormats = factory(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -52,6 +57,44 @@
     while (i < b.length) { if (i + 2 > b.length) return null; var t = b[i], l = b[i + 1]; if (i + 2 + l > b.length || t < 1 || t > 9 || tags[t]) return null; tags[t] = b.subarray(i + 2, i + 2 + l); i += 2 + l; }
     return { tags: tags };
   }
+
+
+  // ── §49.1 the general rows' helpers ──
+  function punyLabel(l) {   // RFC 3492 decode of one "xn--" label -> Unicode, or null
+    var b = 36, tmin = 1, tmax = 26, skew = 38, damp = 700, n = 128, bias = 72, i = 0, out = [], s = l.slice(4), d = s.lastIndexOf('-'), k, j;
+    if (d > 0) for (j = 0; j < d; j++) { if (s.charCodeAt(j) >= 128) return null; out.push(s.charCodeAt(j)); }
+    function digit(c) { return c - 48 < 10 ? c - 22 : c - 65 < 26 ? c - 65 : c - 97 < 26 ? c - 97 : b; }
+    function adapt(delta, num, first) { delta = first ? Math.floor(delta / damp) : delta >> 1; delta += Math.floor(delta / num); for (k = 0; delta > ((b - tmin) * tmax) >> 1; k += b) delta = Math.floor(delta / (b - tmin)); return Math.floor(k + (b - tmin + 1) * delta / (delta + skew)); }
+    for (j = d > 0 ? d + 1 : 0; j < s.length;) {
+      var oldi = i, w = 1;
+      for (k = b; ; k += b) { if (j >= s.length) return null; var dg = digit(s.charCodeAt(j++)); if (dg >= b) return null; i += dg * w; var t = k <= bias ? tmin : k >= bias + tmax ? tmax : k - bias; if (dg < t) break; w *= b - t; }
+      bias = adapt(i - oldi, out.length + 1, oldi === 0); n += Math.floor(i / (out.length + 1)); i %= out.length + 1; out.splice(i++, 0, n);
+    }
+    try { return String.fromCodePoint.apply(null, out); } catch (e) { return null; }
+  }
+  function query(q) { var o = {}; String(q || '').replace(/^\?/, '').split('&').forEach(function (kv) { if (!kv) return; var i = kv.indexOf('='), k = i < 0 ? kv : kv.slice(0, i), v = i < 0 ? '' : kv.slice(i + 1); try { k = decodeURIComponent(k.replace(/\+/g, ' ')); v = decodeURIComponent(v); } catch (e) { /* kept as written */ } o[k.toLowerCase()] = v; }); return o; }
+  function pct(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+  function short(s, n) { s = String(s); return s.length > n ? s.slice(0, n) + '...' : s; }
+  function tlv2(t) {   // EMVCo / PayNet: ID 2 characters, length 2 digits, value -> [[id, value]] | null
+    var out = [], i = 0;
+    while (i < t.length) { if (i + 4 > t.length) return null; var id = t.substr(i, 2), ln = t.substr(i + 2, 2); if (!/^\d\d$/.test(id) || !/^\d\d$/.test(ln)) return null; var n = Number(ln); if (i + 4 + n > t.length) return null; out.push([id, t.substr(i + 4, n)]); i += 4 + n; }
+    return out;
+  }
+  function crc16(t) { var c = 0xFFFF, i, k; for (i = 0; i < t.length; i++) { c ^= (t.charCodeAt(i) & 255) << 8; for (k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return ('000' + c.toString(16).toUpperCase()).slice(-4); }   // ISO/IEC 13239, poly 1021, init FFFF (PayNet: over everything up to and incl. "6304")
+  var EMV_SCHEMES = { 'A0000006150001': { name: 'DuitNow (PayNet, Malaysia)', sub: { '01': 'acquirer', '02': 'QR id', '03': 'merchant descriptor', '04': 'mobile number' } } };   // PayNet V1.5 ID 26: "Malaysia AID: A0000006150001"
+  var EMV_ADD = { '01': 'bill number', '02': 'mobile number', '03': 'store', '04': 'loyalty number', '05': 'reference', '06': 'customer', '07': 'terminal', '08': 'purpose', '10': 'merchant tax id' };   // PayNet V1.5 ID 62
+  var ISO4217 = { '458': 'MYR' };   // only the code PayNet's page names ("Use 458 for Malaysian Ringgit"); any other is shown as its number
+  var SCHEME_RX = /^[A-Za-z][A-Za-z0-9+.\-]*:\S/;   // "scheme:..." - a code that names a kind of address this table has no row for is UNKNOWN, never plain text
+  function wifiFields(t) {   // ZXing "Barcode Contents": KEY:value;... with \ escaping \ ; , " : - order free, ";;" ends it
+    var f = {}, cur = '', parts = [], i;
+    for (i = 0; i < t.length; i++) { var c = t.charAt(i); if (c === '\\' && i + 1 < t.length) { cur += '\u0000' + t.charAt(++i); continue; } if (c === ';') { parts.push(cur); cur = ''; continue; } cur += c; }
+    if (cur) parts.push(cur);
+    parts.forEach(function (p) { var j = p.indexOf(':'); if (j <= 0) return; var v = p.slice(j + 1).replace(/\u0000(.)/g, '$1'); if (/^".*"$/.test(p.slice(j + 1))) v = v.slice(1, -1); f[p.slice(0, j).toUpperCase()] = v; });
+    return f;
+  }
+  function vcardLines(t) { return t.replace(/\r\n[ \t]|\n[ \t]/g, '').split(/\r\n|\n|\r/); }   // RFC 6350 §3.2: a line break followed by a space or tab is a fold
+  function vunesc(v) { return v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1'); }
+  var GEN_LIMITS = 'This bubble shows what the code CONTAINS. It does not say whether it is genuine or safe; nothing is opened, joined, called or paid by pointing at it.';
 
   var FORMATS = [
     {
@@ -123,6 +166,131 @@
       links: function () { return []; },
       limits: 'An EPC code is a payment request: it has no invoice number, date or line items. This page reads it; it does not pay it.',
       check: [['total', 'figure'], ['iban', 'id']]
+    },
+    // ── §49.1 GENERAL rows (after the invoice rows: an invoice row still wins). Facts never use the invoice words; addresses are in `opens` ──
+    {
+      id: 'emvco', name: 'Payment code (EMVCo merchant QR, e.g. DuitNow)',
+      publisher: 'PayNet, DuitNow QR "Merchant-Presented Mode" V1.5 (QR data object, overview, example): the EMVCo merchant-presented layout - ID 2 characters, length 2 digits; 00 first, 63 CRC last (ISO/IEC 13239, polynomial 1021, initial FFFF, over everything up to and incl. "6304")',
+      source: 'https://docs.developer.paynet.my/docs/duitNow-QR/integration/QR-generation-specification/merchant-presented-mode/qr-data-object',
+      recognise: function (b) { var t = utf8(b); if (t === null) return false; t = t.trim(); if (!/^0002\d\d/.test(t) || !/6304[0-9A-Fa-f]{4}$/.test(t)) return false; var x = tlv2(t); return !!x && x[x.length - 1][0] === '63'; },
+      parse: function (b) {
+        var t = utf8(b).trim(), x = tlv2(t), f = { accounts: [] }, add = {};
+        x.forEach(function (kv) {
+          var id = kv[0], v = kv[1], n = Number(id);
+          if (id === '01') f.initiation = v === '11' ? 'static (the payer types the amount, or it is printed)' : v === '12' ? 'dynamic (made for one payment)' : v;
+          else if (n >= 26 && n <= 51) { var sub = tlv2(v), a = { template: id, fields: [] }; (sub || []).forEach(function (s2) { if (s2[0] === '00') a.scheme = s2[1]; else a.fields.push(s2); }); var sc = EMV_SCHEMES[a.scheme]; a.name = sc ? sc.name : 'scheme ' + (a.scheme || '(not given)'); a.fields = a.fields.map(function (s2) { return [sc && sc.sub[s2[0]] ? sc.sub[s2[0]] : 'field ' + s2[0], s2[1]]; }); f.accounts.push(a); }
+          else if (id === '52') f.mcc = v;
+          else if (id === '53') f.ccy = ISO4217[v] || 'ISO 4217 code ' + v;
+          else if (id === '54') f.amount = v;
+          else if (id === '58') f.country = v;
+          else if (id === '59') f.merchantName = v;
+          else if (id === '60') f.city = v;
+          else if (id === '61') f.postal = v;
+          else if (id === '62') (tlv2(v) || []).forEach(function (s2) { add[s2[0]] = s2[1]; });
+          else if (id === '63') f.crc = v.toUpperCase();
+        });
+        if (!f.merchantName) return { ok: false, why: 'it names no merchant (ID 59)' };
+        if (f.amount != null && !/^\d+(\.\d*)?$/.test(f.amount)) return { ok: false, why: 'its amount (ID 54) is "' + f.amount + '", not digits and a point' };
+        f.crcOk = crc16(t.slice(0, -4)) === f.crc;
+        Object.keys(add).forEach(function (k) { if (k === '10') f.merchantTaxId = add[k]; else f['add' + k] = add[k]; });
+        return { ok: true, facts: f };
+      },
+      show: function (f) {
+        var r = [['pay to', f.merchantName], ['city', f.city], ['country', f.country], ['amount', f.amount != null ? (f.ccy ? f.ccy + ' ' : '') + f.amount : 'none (the payer types it)']];
+        f.accounts.forEach(function (a) { r.push(['account', a.name + (a.fields.length ? ': ' + a.fields.map(function (x) { return x[0] + ' ' + x[1]; }).join(', ') : '')]); });
+        Object.keys(EMV_ADD).forEach(function (k) { var v = k === '10' ? f.merchantTaxId : f['add' + k]; if (v != null) r.push([EMV_ADD[k], v]); });
+        r.push(['kind', f.initiation]); r.push(['check digits', f.crcOk ? 'match its content' : 'DO NOT match its content: the code was damaged or altered']);
+        return r;
+      },
+      notes: function (f) { return f.crcOk ? [] : ['Its check digits (CRC ' + f.crc + ') do not match its content: the code was damaged or altered after it was made.']; },
+      parts: [], links: function () { return []; },
+      limits: 'A payment code names WHO gets the money. Only your bank app can show the real account holder before you pay; check that name against the page. This page pays nothing.'
+    },
+    {
+      id: 'url', name: 'Web address',
+      publisher: 'WHATWG URL Standard (the browser\'s own URL parser); http and https only - any other scheme is a code this page does not know',
+      source: 'https://url.spec.whatwg.org/',
+      recognise: function (b) { var t = utf8(b); if (t === null) return false; t = t.trim(); if (!/^https?:\/\/\S+$/i.test(t)) return false; try { new URL(t); return true; } catch (e) { return false; } },
+      parse: function (b) {
+        var t = utf8(b).trim(), u = new URL(t), host = u.hostname, f = { address: u.href, host: host, scheme: u.protocol.replace(':', '') }, n = [];
+        if (u.protocol === 'http:') n.push('It is http, not https: what you send to it travels unencrypted.');
+        if (/^\d+(\.\d+){3}$/.test(host) || /^\[/.test(host)) n.push('Its host is a bare IP number (' + host + '), not a name.');
+        if (/(^|\.)xn--/i.test(host)) { var uni = host.split('.').map(function (l) { return /^xn--/i.test(l) ? (punyLabel(l.toLowerCase()) || l) : l; }).join('.'); f.hostReads = uni; n.push('Its host is written in punycode (' + host + '); on screen it reads "' + uni + '" - letters from another alphabet can look like familiar ones.'); }
+        if (u.username || u.password) n.push('It carries a user name before "@" ("' + pct(u.username) + '"); the site it really goes to is ' + host + '.');
+        if (t.length > 200) n.push('It is ' + t.length + ' characters long.');
+        f.notes = n;
+        return { ok: true, facts: f };
+      },
+      show: function (f) { return [['address', f.address], ['goes to', f.host + (f.hostReads ? ' (reads "' + f.hostReads + '")' : '')]]; },
+      notes: function (f) { return f.notes; },
+      opens: function (f) { return [{ label: 'Open ' + f.host, href: f.address }]; },
+      parts: [], links: function () { return []; },
+      limits: 'This shows where the code points BEFORE anything opens. It does not say the site is safe or genuine; it opens only if you click the link.'
+    },
+    {
+      id: 'mailto', name: 'E-mail', publisher: 'RFC 6068 "The mailto URI Scheme"', source: 'https://www.rfc-editor.org/rfc/rfc6068',
+      recognise: function (b) { var t = utf8(b); return t !== null && /^mailto:/i.test(t.trim()); },
+      parse: function (b) { var t = utf8(b).trim(), q = t.indexOf('?'), to = pct(t.slice(7, q < 0 ? undefined : q)), o = q < 0 ? {} : query(t.slice(q)); return { ok: true, facts: { to: to, subject: o.subject, body: o.body, cc: o.cc, href: t } }; },
+      show: function (f) { return [['to', f.to], ['cc', f.cc], ['subject', f.subject], ['text', f.body == null ? null : short(f.body, 300)]]; },
+      opens: function (f) { return [{ label: 'Write this e-mail', href: f.href }]; },
+      parts: [], links: function () { return []; }, limits: GEN_LIMITS
+    },
+    {
+      id: 'tel', name: 'Phone number', publisher: 'RFC 3966 "The tel URI for Telephone Numbers"', source: 'https://www.rfc-editor.org/rfc/rfc3966',
+      recognise: function (b) { var t = utf8(b); return t !== null && /^tel:[+0-9()*#.\- ]+(;.*)?$/i.test(t.trim()); },
+      parse: function (b) { var t = utf8(b).trim(); return { ok: true, facts: { number: t.slice(4).split(';')[0], href: t } }; },
+      show: function (f) { return [['number', f.number]]; },
+      opens: function (f) { return [{ label: 'Call ' + f.number, href: f.href }]; },
+      parts: [], links: function () { return []; }, limits: GEN_LIMITS
+    },
+    {
+      id: 'sms', name: 'Text message', publisher: 'RFC 5724 "URI Scheme for GSM Short Message Service"', source: 'https://www.rfc-editor.org/rfc/rfc5724',
+      recognise: function (b) { var t = utf8(b); return t !== null && /^sms:/i.test(t.trim()); },
+      parse: function (b) { var t = utf8(b).trim(), q = t.indexOf('?'), o = q < 0 ? {} : query(t.slice(q)); return { ok: true, facts: { to: pct(t.slice(4, q < 0 ? undefined : q)), body: o.body, href: t } }; },
+      show: function (f) { return [['to', f.to], ['text', f.body == null ? null : short(f.body, 300)]]; },
+      opens: function (f) { return [{ label: 'Write this message', href: f.href }]; },
+      parts: [], links: function () { return []; }, limits: GEN_LIMITS
+    },
+    {
+      id: 'geo', name: 'Map point', publisher: 'RFC 5870 "A Uniform Resource Identifier for Geographic Locations"', source: 'https://www.rfc-editor.org/rfc/rfc5870',
+      recognise: function (b) { var t = utf8(b); return t !== null && /^geo:-?\d+(\.\d+)?,-?\d+(\.\d+)?(,-?\d+(\.\d+)?)?(;.*)?$/i.test(t.trim()); },
+      parse: function (b) { var c = utf8(b).trim().slice(4).split(';')[0].split(','), la = Number(c[0]), lo = Number(c[1]); if (Math.abs(la) > 90 || Math.abs(lo) > 180) return { ok: false, why: 'its latitude / longitude (' + c[0] + ', ' + c[1] + ') is off the earth' }; return { ok: true, facts: { lat: c[0], lon: c[1], alt: c[2] } }; },
+      show: function (f) { return [['latitude', f.lat], ['longitude', f.lon], ['altitude (m)', f.alt]]; },
+      parts: [], links: function () { return []; }, limits: GEN_LIMITS
+    },
+    {
+      id: 'wifi', name: 'Wi-Fi join code',
+      publisher: 'ZXing "Barcode Contents", Wi-Fi Network config: WIFI: T (WEP / WPA / WPA2-EAP / nopass) S (name) P (password) H (hidden), E / A / I / PH2 for EAP; \\ escapes \\ ; , " : - IANA\'s "wifi" registration points to the Wi-Fi Alliance WPA3 specification section 7, a login-walled download NOT read here',
+      source: 'https://github.com/zxing/zxing/wiki/Barcode-Contents',
+      recognise: function (b) { var t = utf8(b); return t !== null && /^WIFI:/i.test(t.trim()); },
+      parse: function (b) { var f = wifiFields(utf8(b).trim().slice(5)); if (!f.S) return { ok: false, why: 'it gives no network name (S)' }; return { ok: true, facts: { ssid: f.S, auth: f.T || 'none', password: f.P, hidden: f.H, eap: f.E, identity: f.I, anonymous: f.A, phase2: f.PH2 } }; },
+      show: function (f) { return [['network', f.ssid], ['security', f.auth === 'nopass' ? 'none (open network)' : f.auth], ['password', f.password, true], ['hidden network', f.hidden], ['EAP method', f.eap], ['identity', f.identity], ['anonymous identity', f.anonymous], ['phase 2', f.phase2]]; },
+      notes: function (f) { return /^(nopass|none)$/i.test(f.auth) ? ['It joins an OPEN network: anyone nearby can read what is sent over it.'] : []; },
+      parts: [], links: function () { return []; },
+      limits: 'This code joins a Wi-Fi network; this page does not join it. A network\'s NAME says nothing about who runs it.'
+    },
+    {
+      id: 'vcard', name: 'Contact card', publisher: 'RFC 6350 "vCard Format Specification"', source: 'https://www.rfc-editor.org/rfc/rfc6350',
+      recognise: function (b) { var t = utf8(b); return t !== null && /^BEGIN:VCARD/i.test(t.trim()) && /END:VCARD\s*$/i.test(t); },
+      parse: function (b) {
+        var f = { tel: [], email: [], url: [], adr: [] };
+        vcardLines(utf8(b).trim()).forEach(function (l) {
+          var i = l.indexOf(':'); if (i < 0) return; var k = l.slice(0, i).split(';')[0].replace(/^item\d+\./i, '').toUpperCase(), v = l.slice(i + 1);
+          if (k === 'FN') f.name = vunesc(v); else if (k === 'N' && !f.name) f.name = v.split(';').slice(0, 2).reverse().filter(Boolean).map(vunesc).join(' '); else if (k === 'ORG') f.org = vunesc(v.replace(/;/g, ', ')); else if (k === 'TITLE') f.title = vunesc(v);
+          else if (k === 'TEL') f.tel.push(v.replace(/^tel:/i, '')); else if (k === 'EMAIL') f.email.push(v); else if (k === 'URL') f.url.push(v); else if (k === 'ADR') f.adr.push(v.split(';').filter(Boolean).map(vunesc).join(', ')); else if (k === 'NOTE') f.note = vunesc(v);
+        });
+        return { ok: true, facts: f };
+      },
+      show: function (f) { var r = [['name', f.name], ['organisation', f.org], ['title', f.title]]; f.tel.forEach(function (x) { r.push(['phone', x]); }); f.email.forEach(function (x) { r.push(['e-mail', x]); }); f.adr.forEach(function (x) { r.push(['address', x]); }); f.url.forEach(function (x) { r.push(['web', x]); }); if (f.note) r.push(['note', short(f.note, 300)]); return r; },
+      parts: [], links: function () { return []; },
+      limits: 'A contact card is what its maker typed: it does not prove who the person is. Its web addresses are shown as text, not links.'
+    },
+    {
+      id: 'text', name: 'Plain text', publisher: 'UTF-8 text that names no kind of address (no "scheme:" at its start)', source: 'https://www.rfc-editor.org/rfc/rfc3629',
+      recognise: function (b) { var t = utf8(b); return t !== null && t.trim() !== '' && !SCHEME_RX.test(t.trim()) && !/[\u0000-\u0008\u000E-\u001F]/.test(t); },
+      parse: function (b) { return { ok: true, facts: { text: utf8(b).trim() } }; },
+      show: function (f) { return [['text', short(f.text, 500)]]; },
+      parts: [], links: function () { return []; }, limits: 'Plain text: there is nothing in it to open.'
     }
   ];
 
@@ -134,14 +302,16 @@
     for (i = 0; i < FORMATS.length; i++) { var hit = false; try { hit = FORMATS[i].recognise(b); } catch (e) { hit = false; } if (hit) { row = FORMATS[i]; break; } }
     if (!row) {
       var t = utf8(b), shown = t === null ? '(binary, ' + b.length + ' bytes)' : t.replace(/\s+/g, ' ').trim().slice(0, 60) + (t.length > 60 ? '...' : '');
-      return { id: 'unknown', name: 'Unknown code', ok: false, facts: {}, links: [], limits: '', why: 'not one of the formats this page knows (' + FORMATS.map(function (r) { return r.name; }).join('; ') + ')', words: 'A code this page does not know: ' + shown + '. It is shown as text only; nothing is opened from it.' };
+      return { id: 'unknown', name: 'Unknown code', ok: false, facts: {}, links: [], opens: [], rows: [], notes: [], raw: t === null ? shown : t.slice(0, 2000), limits: 'A code this page does not know is shown as text only; nothing is opened from it.', why: 'not one of the formats this page knows (' + FORMATS.map(function (r) { return r.name; }).join('; ') + ')', words: 'A code this page does not know: ' + shown + '. It is shown as text only; nothing is opened from it.' };
     }
     var p = row.parse(b);
-    if (!p.ok) return { id: row.id, name: row.name, ok: false, facts: {}, links: [], limits: row.limits, publisher: row.publisher, why: p.why, words: row.name + ' - this code could not be read: ' + p.why + '.' };
+    var raw = utf8(b); raw = raw === null ? '(binary, ' + b.length + ' bytes)' : raw.slice(0, 2000);
+    if (!p.ok) return { id: row.id, name: row.name, ok: false, facts: {}, links: [], opens: [], rows: [], notes: [], raw: raw, limits: row.limits, publisher: row.publisher, why: p.why, words: row.name + ' - this code could not be read: ' + p.why + '.' };
     var f = p.facts, shown2 = row.parts.filter(function (x) { return f[x[1]] != null && f[x[1]] !== ''; }).map(function (x) { return x[0] + ' ' + valueWords(f, x[1]); });
     if (f.open) shown2.push('no amount (the payer fills it in)');
-    var links = row.links(f);
-    return { id: row.id, name: row.name, ok: true, facts: f, links: links, limits: row.limits, publisher: row.publisher, check: row.check, words: [row.name].concat(shown2).concat(links.map(function (l) { return l.label; })).join(' · ') };
+    var links = row.links(f), rows = row.show ? row.show(f).filter(function (r) { return r[1] != null && r[1] !== ''; }) : row.parts.filter(function (x) { return f[x[1]] != null && f[x[1]] !== ''; }).map(function (x) { return [x[0], String(valueWords(f, x[1]))]; });
+    if (row.show) shown2 = rows.map(function (r) { return r[0] + ' ' + (r[2] ? '(hidden)' : r[1]); });
+    return { id: row.id, name: row.name, ok: true, facts: f, links: links, opens: row.opens ? row.opens(f) : [], rows: rows, notes: row.notes ? row.notes(f) : [], raw: raw, limits: row.limits, publisher: row.publisher, check: row.check, words: [row.name].concat(shown2).concat(links.map(function (l) { return l.label; })).join(' · ') };
   }
 
   // ── what the page prints ──
@@ -165,7 +335,7 @@
   var LABEL = { total: 'total', sellerTaxId: 'VAT number', iban: 'IBAN', uuid: 'MyInvois UUID' };
   function against(code, printed, hasText) {
     var out = { agree: [], disagree: [], notes: [] };
-    if (!code || !code.ok) return out;
+    if (!code || !code.ok || !code.check) return out;   // a general row (§49.1) has nothing to compare with an invoice's print
     if (!hasText) { out.notes.push('This page has no text to compare the code with (a scan).'); return out; }
     (code.check || []).forEach(function (c) {
       var k = c[0], kind = c[1], v = code.facts[k]; if (v == null || v === '') return;
@@ -201,5 +371,5 @@
     return out;
   }
 
-  return { FORMATS: FORMATS, decode: decode, printedOf: printedOf, rowsOf: rowsOf, against: against, erpCheck: erpCheck, figure: figure, decEq: decEq, norm: norm, MY_HOSTS: MY_HOSTS };
+  return { FORMATS: FORMATS, decode: decode, crc16: crc16, punyLabel: punyLabel, printedOf: printedOf, rowsOf: rowsOf, against: against, erpCheck: erpCheck, figure: figure, decEq: decEq, norm: norm, MY_HOSTS: MY_HOSTS };
 });
