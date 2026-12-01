@@ -35,6 +35,9 @@
     var r = function (v) { return Math.round(v * 1e5) / 1e5; };
     return { x: r(x0 / w), y: r(y0 / h), w: r((x1 - x0) / w), h: r((y1 - y0) / h) };
   }
+  function square(r, bx, w, h) {   // a QR code holds something and is square: an empty or stretched read is a drawing misread (§49.1)
+    var asp = bx ? (bx.w * w) / Math.max(1e-6, bx.h * h) : 0; return r.binaryData.length > 0 && asp >= 0.8 && asp <= 1.25;
+  }
   function blank(d, w, h, loc) {   // white out a found code (its box) so the next one can be found
     var c = [loc.topLeftCorner, loc.topRightCorner, loc.bottomRightCorner, loc.bottomLeftCorner], xs = c.map(function (a) { return a.x; }), ys = c.map(function (a) { return a.y; });
     var x0 = Math.max(0, Math.floor(Math.min.apply(null, xs)) - 6), x1 = Math.min(w, Math.ceil(Math.max.apply(null, xs)) + 6), y0 = Math.max(0, Math.floor(Math.min.apply(null, ys)) - 6), y1 = Math.min(h, Math.ceil(Math.max.apply(null, ys)) + 6);
@@ -51,12 +54,14 @@
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
       await page.render({ canvasContext: ctx, viewport: vp }).promise; out.drawn++;
       var found = 0, enc = new TextEncoder();
-      if (det) { try { var rs = await det.detect(cv); rs.forEach(function (r) { found++; out.codes.push({ page: p, bytes: enc.encode(r.rawValue), via: 'BarcodeDetector', box: boxOf(r.cornerPoints || (r.boundingBox ? [{ x: r.boundingBox.x, y: r.boundingBox.y }, { x: r.boundingBox.x + r.boundingBox.width, y: r.boundingBox.y }, { x: r.boundingBox.x + r.boundingBox.width, y: r.boundingBox.y + r.boundingBox.height }, { x: r.boundingBox.x, y: r.boundingBox.y + r.boundingBox.height }] : null), w, h) }); if (opts.onCode) opts.onCode(out.codes[out.codes.length - 1]); }); if (found) out.decoder = 'BarcodeDetector'; } catch (e) { found = 0; } }
+      if (det) { try { var rs = (await det.detect(cv)).filter(function (r) { return r.rawValue; }); rs.forEach(function (r) { found++; out.codes.push({ page: p, bytes: enc.encode(r.rawValue), via: 'BarcodeDetector', box: boxOf(r.cornerPoints || (r.boundingBox ? [{ x: r.boundingBox.x, y: r.boundingBox.y }, { x: r.boundingBox.x + r.boundingBox.width, y: r.boundingBox.y }, { x: r.boundingBox.x + r.boundingBox.width, y: r.boundingBox.y + r.boundingBox.height }, { x: r.boundingBox.x, y: r.boundingBox.y + r.boundingBox.height }] : null), w, h) }); if (opts.onCode) opts.onCode(out.codes[out.codes.length - 1]); }); if (found) out.decoder = 'BarcodeDetector'; } catch (e) { found = 0; } }
       if (!found) {   // no browser reader, or it saw nothing: the vendored one (fetched now, once)
-        var jq = await fallback(), id = ctx.getImageData(0, 0, w, h), d = id.data; out.loaded = true;
+        var jq = await fallback(), id = ctx.getImageData(0, 0, w, h), d = id.data, rej0 = 0; out.loaded = true;
         for (var k = 0; k < MULTI; k++) {
           var r2 = jq(d, w, h, { inversionAttempts: 'attemptBoth' }); if (!r2) break;
-          found++; var L = r2.location; out.codes.push({ page: p, bytes: new Uint8Array(r2.binaryData), via: 'jsQR', box: boxOf([L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner], w, h) }); if (opts.onCode) opts.onCode(out.codes[out.codes.length - 1]);
+          var L = r2.location, b2 = boxOf([L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner], w, h);
+          if (!square(r2, b2, w, h)) { rej0++; blank(d, w, h, r2.location); continue; }   // measured 2026-12-01: 7 of 91 public invoices gave an EMPTY read here (a drawing misread), each shown as a code
+          found++; out.codes.push({ page: p, bytes: new Uint8Array(r2.binaryData), via: 'jsQR', box: b2 }); if (opts.onCode) opts.onCode(out.codes[out.codes.length - 1]);
           blank(d, w, h, r2.location);
         }
         // §49.1: jsQR reads ONE code a call and, with several codes on a page, can pair finder patterns of DIFFERENT codes and read none (measured: 2 of 6 codes on a made page). The rest of the page
@@ -70,14 +75,14 @@
           for (var k2 = 0; k2 < 2 && found < MULTI; k2++) {
             var sub = new Uint8ClampedArray(tw * th * 4); for (var yy = 0; yy < th; yy++) sub.set(d.subarray(((y0 + yy) * w + x0) * 4, ((y0 + yy) * w + x0 + tw) * 4), yy * tw * 4);
             var r3 = jq(sub, tw, th, { inversionAttempts: 'attemptBoth' }); if (!r3) break;
-            var L3 = r3.location, pts = [L3.topLeftCorner, L3.topRightCorner, L3.bottomRightCorner, L3.bottomLeftCorner].map(function (a) { return { x: a.x + x0, y: a.y + y0 }; }), bx = boxOf(pts, w, h), asp = bx ? (bx.w * w) / Math.max(1e-6, bx.h * h) : 0;
-            if (!r3.binaryData.length || asp < 0.8 || asp > 1.25) { rej++; blank(d, w, h, { topLeftCorner: pts[0], topRightCorner: pts[1], bottomRightCorner: pts[2], bottomLeftCorner: pts[3] }); continue; }   // a QR code is square and holds something: an empty or stretched read is a drawing misread
+            var L3 = r3.location, pts = [L3.topLeftCorner, L3.topRightCorner, L3.bottomRightCorner, L3.bottomLeftCorner].map(function (a) { return { x: a.x + x0, y: a.y + y0 }; }), bx = boxOf(pts, w, h);
+            if (!square(r3, bx, w, h)) { rej++; blank(d, w, h, { topLeftCorner: pts[0], topRightCorner: pts[1], bottomRightCorner: pts[2], bottomLeftCorner: pts[3] }); continue; }   // a QR code is square and holds something: an empty or stretched read is a drawing misread
             found++; tf++; out.codes.push({ page: p, bytes: new Uint8Array(r3.binaryData), via: 'jsQR', box: boxOf(pts, w, h) }); if (opts.onCode) opts.onCode(out.codes[out.codes.length - 1]);
             blank(d, w, h, { topLeftCorner: pts[0], topRightCorner: pts[1], bottomRightCorner: pts[2], bottomLeftCorner: pts[3] });
           }
           if (x0 + tw >= w) break;
         }
-        log('§PDFCODES-TILES page=' + p + ' tile=' + T + 'px tiles=' + tiles + ' foundInTiles=' + tf + ' rejected=' + rej + (tiles ? '' : ' (skipped: the whole page held no code)'));
+        log('§PDFCODES-TILES page=' + p + ' tile=' + T + 'px tiles=' + tiles + ' foundInTiles=' + tf + ' rejected=' + rej + ' rejectedWholePage=' + rej0 + (tiles ? '' : ' (skipped: the whole page held no code)'));
         if (found) out.decoder = 'jsQR'; else if (out.decoder === 'none') out.decoder = 'jsQR';
       }
       out.codes.forEach(function (c) { if (c.page === p) log('§PDFCODES-BOX page=' + p + ' via=' + c.via + ' box=' + JSON.stringify(c.box)); });

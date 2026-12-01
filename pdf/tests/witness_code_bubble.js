@@ -14,9 +14,10 @@
 //   N3 web-address facts (http, IP, user@, punycode read by node's own url.domainToUnicode) · N4 Wi-Fi: ZXing's escaping example, the password flagged secret · N5 general rows carry no invoice fact; erpCheck judges nothing ·
 //   B1 each target within TOL px of the drawn code's box, on its page (and again after the window is narrowed) · B2 each bubble's format = the code's kind and its words = decode() of the same bytes ·
 //   B3 the unknown code's raw text in the bubble · B4 0 requests while pointing at every target · B5 no tab / navigation by pointing; the link is an <a> with the address, target _blank, noopener noreferrer ·
-//   B6 the Wi-Fi password not in the bubble until Show, then shown
+//   B6 the Wi-Fi password not in the bubble until Show, then shown · B7 a PUBLIC invoice (mustangproject, Apache-2.0) on which jsQR reads an EMPTY "code" out of a drawing: 0 codes said, no target, and the
+//   log shows the read was made and REJECTED (not vacuous) - measured 2026-12-01: 7 of 91 public invoices showed such a phantom code before §49.1
 // MUTANTS (CODEBUB_MUTANTS=1; the served file is rewritten, the text must match exactly once, else NOT-APPLIED; the claim named must print FAIL in a child run):
-//   M1 the url row removed (B2) · M2 the box not returned (B1) · M3 a link opened on hover (B5) · M4 the password not masked (B6)
+//   M1 the url row removed (B2) · M2 the box not returned (B1) · M3 a link opened on hover (B5) · M4 the password not masked (B6) · M5 the empty / non-square read accepted (B7)
 // Command: env -u DBUS_SESSION_BUS_ADDRESS node pdf/tests/witness_code_bubble.js | tee logs/code_bubble_$(date +%s).log   (CODEBUB_ONLY=node,page  CODEBUB_MUTANTS=1  CODEBUB_URL=<live site>  CODEBUB_TOL=<px, default 2>)
 'use strict';
 var fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), http = require('http'), https = require('https'), crypto = require('crypto'), nodeUrl = require('url');
@@ -99,6 +100,7 @@ var MUT = [
   { name: 'M1-url-row-removed', kills: 'B2', file: 'pdf/code_formats.js', edits: [['  // ── decode: the row that recognises it', '  FORMATS = FORMATS.filter(function (r) { return r.id !== \'url\'; });\n  // ── decode: the row that recognises it']] },
   { name: 'M2-box-not-returned', kills: 'B1', file: 'pdf/code_scan.js', edits: [['  function boxOf(pts, w, h) {', '  function boxOf(pts, w, h) { return null;']] },
   { name: 'M3-link-opened-on-hover', kills: 'B5', file: 'pdf/index.html', edits: [["t.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'mouse') bubbleOpen(i, t, false); });", "t.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'mouse') { bubbleOpen(i, t, false); var o = (c.dec.opens || [])[0]; if (o) window.open(o.href, '_blank'); } });"]] },
+  { name: 'M5-empty-read-accepted', kills: 'B7', file: 'pdf/code_scan.js', edits: [['  function square(r, bx, w, h) {', '  function square(r, bx, w, h) { return true;']] },
   { name: 'M4-password-not-masked', kills: 'B6', file: 'pdf/index.html', edits: [['        if (r[2]) {   // a secret (the Wi-Fi password): masked until asked', '        if (false) {   // a secret (the Wi-Fi password): masked until asked']] }
 ];
 var ACTIVE = MUT.filter(function (m) { return m.name === MUTANT; })[0] || null, NET = { mutantApplied: null };
@@ -189,17 +191,40 @@ async function pageClaims(browser, base, bytes) {
   await ctx.close();
 }
 
+// B7: a public invoice whose drawing jsQR misreads as an empty code (pdf/tests/corpus_public_manifest.json, sha-checked; untrusted input, read only)
+var PHANTOM = { sha256: 'b6a000d5806b33290445c61d388217853436b8ed25fdc044e1ed59f42bd6ff68', name: 'EXTENDED_Fremdwaehrung_wdis_fx-pdfa4.pdf' };
+async function phantomFile() {
+  var man = JSON.parse(fs.readFileSync(path.join(PDFD, 'tests/corpus_public_manifest.json'), 'utf8')), f = man.files.filter(function (x) { return x.sha256 === PHANTOM.sha256; })[0];
+  if (!f) return { ok: false, why: 'not in the manifest' };
+  var src = man.sources[f.src], p = path.join(CORPUS, 'public_' + PHANTOM.name);
+  try { if (!fs.existsSync(p)) { fs.mkdirSync(CORPUS, { recursive: true }); fs.writeFileSync(p, await get(src.raw + f.path.split('/').map(encodeURIComponent).join('/'))); } } catch (e) { return { ok: false, why: String(e.message || e) }; }
+  var b = fs.readFileSync(p); return FX.sha(b) === PHANTOM.sha256 ? { ok: true, bytes: b, repo: src.repo, licence: src.license } : { ok: false, why: 'sha256 differs' };
+}
+async function phantomClaim(browser, base) {
+  var F = await phantomFile(); if (!F.ok) return inconclusive('B7', 'the public file could not be had: ' + F.why);
+  say('§CODEBUB-FILE name=' + PHANTOM.name + ' source=PUBLIC repo=' + F.repo + ' licence="' + F.licence + '" sha256=' + PHANTOM.sha256.slice(0, 16));
+  var ctx = await browser.createBrowserContext(), pg = await ctx.newPage(), log = []; pg.on('console', function (m) { var t = m.text(); if (/^§/.test(t)) log.push(t); });
+  await pg.evaluateOnNewDocument(function () { window.__noDetector = true; }); await pg.goto(base + 'pdf/index.html', { waitUntil: 'load', timeout: 120000 }); await sleep(300);
+  fs.mkdirSync(TMP, { recursive: true }); var file = path.join(TMP, PHANTOM.name); fs.writeFileSync(file, F.bytes); await (await pg.$('#file')).uploadFile(file);
+  pg.__log = log; await waitLog(pg, /^§PDFCODES-(READ|ERROR) /, 0); await sleep(400);
+  var read = log.filter(function (l) { return /^§PDFCODES-READ/.test(l); })[0] || '', rej = log.filter(function (l) { return /^§PDFCODES-TILES/.test(l); }).reduce(function (a, l) { return a + Number((/rejectedWholePage=(\d+)/.exec(l) || [])[1] || 0) + Number((/ rejected=(\d+)/.exec(l) || [])[1] || 0); }, 0);
+  var dom = await pg.evaluate(function () { return { targets: document.querySelectorAll('.codehit').length, cards: document.querySelectorAll('#codes .code').length, say: document.getElementById('codes-say').textContent }; });
+  say('§CODEBUB-PHANTOM ' + read + ' rejected=' + rej + ' dom=' + J(dom));
+  check('B7', 'a public invoice whose drawing jsQR misreads as an EMPTY code: the read is made and REJECTED (rejected >= 1 in the log, so this is not vacuous), 0 codes said, no target, no card', /codes=0\b/.test(read) && rej >= 1 && dom.targets === 0 && dom.cards === 0, { read: read, rejected: rej, dom: dom });
+  await ctx.close();
+}
+
 async function main() {
   say('§CODEBUB-LOAD tree=' + ROOT + (BASE ? ' LIVE=' + BASE : ' local') + ' mutant=' + (MUTANT || '-') + ' tol=' + TOL + 'px puppeteer=' + (puppeteer ? 'yes' : 'NO') + ' only=' + (ONLY.join(',') || 'all'));
   if (on('node') && !MUTANT) nodeClaims();
   var ran = false;
   if (on('page')) {
     var E = await encoder();
-    if (!E.ok || !puppeteer) { ['B1', 'B2', 'B3', 'B4', 'B5', 'B6'].forEach(function (k) { inconclusive(k, !puppeteer ? 'no puppeteer' : 'the test-only QR encoder could not be had: ' + E.why); }); }
+    if (!E.ok || !puppeteer) { ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'].forEach(function (k) { inconclusive(k, !puppeteer ? 'no puppeteer' : 'the test-only QR encoder could not be had: ' + E.why); }); }
     else {
       var bytes = await madePdf(E.path); say('§CODEBUB-MADE file=code_bubble_made.pdf source=MADE pages=2 codes=' + CODES.length + ' kinds=' + CODES.map(function (c) { return c.kind + '@p' + c.page + ':' + c.as; }).join(',') + ' sha256=' + FX.sha(Buffer.from(bytes)).slice(0, 16));
       var srv = await serve(), browser = await launch(); ran = true;
-      try { await pageClaims(browser, srv.base, bytes); } finally { await browser.close(); srv.srv.close(); }
+      try { if (want('B1') || want('B2') || want('B3') || want('B4') || want('B5') || want('B6')) await pageClaims(browser, srv.base, bytes); if (want('B7')) await phantomClaim(browser, srv.base); } finally { await browser.close(); srv.srv.close(); }
     }
   }
   if (ACTIVE && NET.mutantApplied !== 1) say('§CODEBUB-MUTANT-NOT-APPLIED ' + ACTIVE.name);
