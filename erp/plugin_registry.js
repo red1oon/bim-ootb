@@ -197,6 +197,7 @@
       var docFsm = host.docFsm ? { register: function (tableId, fam) { host.docFsm.registerFamily(tableId, fam, id); scope.label('DocAction FSM  AD_Table ' + tableId + '  (' + (fam && fam.name) + ')'); scope.once('docfsm', function () { host.docFsm.removeFamilyOwner(id); }); } } : null;
       var form = host.form ? { register: function (classname, desc) { formCheck(manifest, classname); host.form.register(classname, desc, own); scope.label('IFormFactory  ' + classname); scope.once('form', function () { host.form.removeOwner(id); }); } } : null;   // the generic AD_Form engine (ad_form_generic.js): a form is a descriptor, never host code
       var lens = host.lens ? { register: function (lid, desc) { host.lens.register(lid, desc, own); scope.label('Ops lens  ' + lid); scope.once('lens', function () { host.lens.removeOwner(id); }); } } : null;   // the opt-in operations lens (ad_lens.js): record actions over the host's own seams, never a write of its own
+      var door = host.door ? { register: function (did, desc) { host.door.register(did, desc, id); scope.label('Door claim  ' + did + '  (' + ((desc && desc.kinds) || []).join(',') + ')'); scope.once('door', function () { host.door.removeOwner(id); }); } } : null;   // a dropped file a bundle claims before the door drafts or refuses it (bim-compiler prompts, the e-invoice lane file, §14.1 part 1: the DOOR CLAIMS; door_drop.js asks PluginDoor)
       var pill = host.pill ? { register: function (pid, desc) { host.pill.register(pid, desc, id); scope.label('Pill  ' + pid + '  ' + ((desc && desc.name) || '')); scope.once('pill', function () { host.pill.removeOwner(id); }); } } : null;   // a pill on the rail (idmp_pills.js §PILL-CONTRIB, ERP_FRIENDLY_OPS_LENS.md §27): icon + label + action, gone on Stop
       var docClass = host.docClass ? { register: function (table, impl) { host.docClass.registerDocClass(table, impl, own); scope.label('IDocFactory  ' + table); scope.once('docclass', function () { host.docClass.removeDocClassOwner(id); }); } } : null;
       // postTokens: a plain object the bundle assigns into; a Proxy turns every assignment into a LAYER owned by this bundle (rank 1), so stopping in ANY order restores the right value.
@@ -266,6 +267,7 @@
         docAction:  docAction,
         docFsm:     docFsm,                    // the document-action state machine entry of a plugin's own document table (ad_docfsm.js DOC_FAMILY, layered, owner-removed)
         form:       form,                      // generic AD_Form descriptor: register(classname, { params, columns, rows, run })
+        door:       door,                      // a dropped-file claim: register(id, { kinds: ['xlsx'|'json'|'xml'|'pdf'], claim(file, api) -> Promise<null | { state, text }> }) (the e-invoice lane file §14.1 part 1, bim-compiler prompts)
         pill:       pill,                      // a pill on the rail: register(id, { name, icon | img, order, action }) (ERP_FRIENDLY_OPS_LENS.md §27)
         lens:       lens,                      // opt-in operations lens: register(id, { actions(api), run(actionId, api) }) (ERP_FRIENDLY_OPS_LENS.md §15)
         docClass:   docClass,                  // doc_poster posting class (legacy IDocFactory): register(table, { derive })
@@ -400,7 +402,7 @@
       await packIn(rec);   // §22 B2: the bundle's 2Packs go in BEFORE its dictionary staging and before any code (Incremental2PackActivator.start); a failed pack refuses the Start
       if (policyOf(rec) === 'lazy') {
         var sc0 = makeScope(id); try { stageDictionary(rec, sc0); } catch (e0) { sc0.undoAll(); throw e0; } (loaded[id] || (loaded[id] = {})).startScope = sc0;
-        var t = rec.manifest.triggers; pending[id] = { tables: norm(t.tables), processes: norm(t.processes), windows: norm(t.windows) };
+        var t = rec.manifest.triggers; pending[id] = { tables: norm(t.tables), processes: norm(t.processes), windows: norm(t.windows), door: norm(t.door) };
         rec.state = STATES.STARTING; store.put(rec);
         var lop = appendOp('PLUGIN_START', { id: id, version: rec.version, lazy: true });
         console.log('§PLUGIN-START   id=' + id + ' state=' + rec.state + ' (lazy: activates on first demand)');
@@ -457,13 +459,13 @@
       return { id: id, state: rec.state, opId: opId };
     }
 
-    // need(trigger): trigger = { table } | { process } | { window } | { activateId } - activates the matching STARTING bundles (one activation per bundle even under concurrent demand). Resolves to the activated ids.
+    // need(trigger): trigger = { table } | { process } | { window } | { door: kind } (a dropped file of that kind, the e-invoice lane file §14.1 part 1) | { activateId } - activates the matching STARTING bundles (one activation per bundle even under concurrent demand). Resolves to the activated ids.
     function matching(trig) {
       trig = trig || {};
       return Object.keys(pending).filter(function (id) {
         var p = pending[id];
         if (trig.activateId) return id === trig.activateId;
-        return (trig.table && p.tables[String(trig.table).toLowerCase()]) || (trig.process && p.processes[String(trig.process).toLowerCase()]) || (trig.window != null && p.windows[String(trig.window).toLowerCase()]);
+        return (trig.table && p.tables[String(trig.table).toLowerCase()]) || (trig.process && p.processes[String(trig.process).toLowerCase()]) || (trig.window != null && p.windows[String(trig.window).toLowerCase()]) || (trig.door && p.door && p.door[String(trig.door).toLowerCase()]);
       });
     }
     function hasPending(trig) { return matching(trig).length > 0; }   // SYNC: lets a seam skip the async hop when nothing needs activating

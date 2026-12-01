@@ -201,6 +201,7 @@
       docFsm:     global.AdDocFsm || null,     // the document-action FSM family table (plugin documents get the DocAction bar): registerFamily / removeFamilyOwner
       form:       global.AdFormGeneric || null, // the generic AD_Form engine (ad_form_generic.js): a bundle registers a form descriptor, the host draws it
       lens:       global.AdLens || null,       // the opt-in operations lens (ad_lens.js, bim-compiler prompts/ERP_FRIENDLY_OPS_LENS.md §15): a bundle registers record actions, the host draws ONE lens bar
+      door:       global.PluginDoor,           // a dropped-file claim (the e-invoice lane file §14.1 part 1, bim-compiler prompts): the door asks PluginDoor before its own readers
       pill:       { register: function (id, desc, owner) { if (!global.IdmpPills || !global.IdmpPills.register) throw new Error('no pill rail on this page'); return global.IdmpPills.register(id, desc, owner); },
                     removeOwner: function (owner) { if (global.IdmpPills && global.IdmpPills.removeOwner) global.IdmpPills.removeOwner(owner); } },   // a bundle's pill on the rail (idmp_pills.js §PILL-CONTRIB, §27)
       packs:      { apply: _packApply },          // a bundle's 2Packs (manifest.packs): Pack In at Start, kept + replayed at load (§22)
@@ -650,5 +651,18 @@
   function hasPending(trig) { return !!(_reg && _reg.hasPending && _reg.hasPending(trig)); }
   function noteTouched(tables) { return _reg && _reg.noteTouched ? _reg.noteTouched(tables) : []; }
 
+  // the DOOR CLAIMS (bim-compiler prompts, the e-invoice lane file, §14.1 part 1: the DOOR CLAIMS): a bundle may claim a file dropped on the ERP before the door (overlay/door_drop.js) drafts or refuses it. The registry lives HERE,
+  //   with the bundles' host (loaded before any bundle activates), so no claim is lost to load order; the door asks it. Owner-removed on Stop (plugin_registry ctx.door). Kinds: xlsx, json, xml, pdf.
+  var _claims = {};   // id -> { kinds: {}, claim, owner }
+  global.PluginDoor = {
+    register: function (id, desc, owner) { if (!desc || typeof desc.claim !== 'function') throw new Error('door claim ' + id + ': no claim function');
+      var k = {}; (desc.kinds || []).forEach(function (x) { k[String(x).toLowerCase()] = 1; }); _claims[id] = { kinds: k, claim: desc.claim, owner: owner };
+      console.log('§DOOR-CLAIM-REG id=' + id + ' kinds=' + Object.keys(k).join(',') + ' owner=' + owner); return Object.keys(_claims).length; },
+    removeOwner: function (owner) { var n = 0; Object.keys(_claims).forEach(function (id) { if (_claims[id].owner === owner) { delete _claims[id]; n++; } }); return n; },
+    claimers: function (kind) { kind = String(kind || '').toLowerCase(); return Object.keys(_claims).filter(function (id) { return _claims[id].kinds[kind]; }).map(function (id) { return { id: id, claim: _claims[id].claim }; }); },
+    // any(kind): is there anyone to ask (registered, or a STARTING bundle that declares the kind)? sync, so a drop nobody claims loads nothing more
+    any: function (kind) { return this.claimers(kind).length > 0 || hasPending({ door: kind }); },
+    wake: function (kind) { return need({ door: kind }); }
+  };
   global.PluginEngine = { packInClient: packInClient, open: open, ensure: ensure, boot: boot, need: need, hasPending: hasPending, noteTouched: noteTouched, persist: function () { return _persist(); }, _bindFunctions: _bindFunctions, _reg: function () { return _reg; } };
 })(typeof window !== 'undefined' ? window : this);

@@ -17,6 +17,9 @@
 //   L7 (E3b, §13.2 B8 on the real page): with the seller's LHDN facts typed (the page's own save path), the menu leaf "Make e-Invoice batch file" opens the GENERIC parameter form; Run for HQ /
 //      November hands the user a real browser DOWNLOAD (Playwright's download event) whose Documents sheet, read back by SheetJS, holds CONS-2026-11-11 with the typed MSIC; the e-invoice is now
 //      Filed with BatchFile = the downloaded file's name; the page says what it filed; 0 page errors.
+//   L8 (E4, §14.2 Live): LHDN's Documents export (built as the portal's code builds it) answering CONS-2026-11-11 Valid, DROPPED on the ERP, is claimed by the plugin through the door's generic claim
+//      (§DOOR-CLAIM by=lhdn-answer state=recorded), the drop's words say it was recorded, the register row is Valid with its UUID and link; a supplier's MyInvois Get Document dropped after it is
+//      NOT claimed (§DOOR-CLAIM state=passed) and the door reads it as before (§DOOR-DROP-BARE); 0 page errors.
 // Run: node erp/tests/witness_einv_shell_live.js 2>&1 | tee <scratch>/einv_shell_live.log
 'use strict';
 const path = require('path'), http = require('http'), fs = require('fs'), url = require('url');
@@ -211,6 +214,30 @@ const BUNDLE = 'org.kernel.einvoice-my', LEAF = 9547001, TAB = 9547001;
   verdict('L7', !!dl && /\.xlsx$/.test(name7 || '') && book7 && book7.sheets === 11 && book7.number === 'CONS-2026-11-11' && String(book7.msic) === '46510' && book7.buyer === 'EI00000000010', 'Run handed the user a real download ' + name7 + ': 11 sheets, Documents row 6 = CONS-2026-11-11, MSIC 46510, buyer EI00000000010 (SheetJS read-back)', J({ name7, book7 }));
   verdict('L7', st7.status === 'FI' && st7.batchfile === name7 && /Filed 1 e-invoice/.test(said7), 'the e-invoice is now Filed with BatchFile = the downloaded file, and the page says what it filed', J({ st7, said7: said7.slice(0, 300) }));
   verdict('L7', o7.er.length === 0, '0 page errors on the process page', J(o7.er.slice(0, 5)));
+  // L8 (E4, EINVOICE_MY §14): LHDN's answer back, dropped on the real page
+  const X8 = require(path.join(ROOT, 'erp', 'xlsx.mini.min.js')), LAB8 = JSON.parse(fs.readFileSync(path.join(ROOT, 'erp/einvoice/my/lhdn_portal_labels.json'), 'utf8')), L8L = LAB8.langs.en;
+  const U8 = 'L8EINVOICEUUID0000000001', LG8 = 'L8LONGID00000000000000000000001', LINK8 = 'https://myinvois.hasil.gov.my/' + U8 + '/share/' + LG8 + '?lang=en';
+  const wb8 = X8.utils.book_new(), ws8 = X8.utils.json_to_sheet([{ documentUUId: U8, internalId: 'CONS-2026-11-11', status: Object.keys(L8L.status).filter((w) => L8L.status[w] === 'Valid')[0], submittedDateTime: '1/12/2026 \n 11:04 AM',
+    issuedDateTime: '1/12/2026 \n 11:04 AM', rejectedDateTime: ' \n ', typeName: 'Invoice', typeVersionName: '1.1', currency: 'RM', totalSales: '42.00', supplierName: 'HQ', supplierTIN: 'C99000000001', buyerName: 'General Public',
+    buyerTIN: 'EI00000000010', submissionUID: 'SUB-L8', submissionChannelInfo: 'Portal', intermediaryName: null, intermediaryTIN: null, publicLink: { v: L8L.view, l: { Target: LINK8, Tooltip: LINK8 } } }], { cellStyles: true, cellDates: true });
+  L8L.headers.forEach((h, c) => { ws8[X8.utils.encode_cell({ c, r: 0 })] = { v: h }; }); X8.utils.book_append_sheet(wb8, ws8, 'Documents');
+  const exp8 = Buffer.from(X8.write(wb8, { bookType: 'xlsx', type: 'array' }));
+  const drop8 = (name, bytes, type) => o7.p.evaluate((f) => { const u = Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0)), dt = new DataTransfer(); dt.items.add(new File([u], f.name, { type: f.type }));
+    ['dragenter', 'dragover', 'drop'].forEach((n) => document.body.dispatchEvent(new DragEvent(n, { bubbles: true, cancelable: true, dataTransfer: dt }))); return true; }, { name, type, b64: bytes.toString('base64') });
+  const n8 = o7.lg.length; await drop8('Documents_export.xlsx', exp8, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  await o7.p.waitForFunction(() => /Documents_export\.xlsx/.test((document.getElementById('door-drop-note') || { innerText: '' }).innerText), null, { timeout: 60000 }).catch(() => {}); await sleep(1500);
+  const said8 = await o7.p.evaluate(() => (document.getElementById('door-drop-note') || { innerText: '' }).innerText.replace(/\s+/g, ' '));
+  const row8 = (await o7.p.evaluate(() => window.__crud.withTipQuery((qq) => qq("SELECT status, uuid, longid, validationurl FROM lhdn_einvoice WHERE documentno='CONS-2026-11-11'", []))))[0] || {};
+  const lines8 = o7.lg.slice(n8).filter((l) => /§DOOR-CLAIM|§EINV-RETURN/.test(l));
+  const MIF = require(path.join(ROOT, 'erp/tests/myinvois_fixture.js')), sup8 = Object.assign({}, MIF.CONTROL, { number: 'SUP-L8', seller: Object.assign({}, MIF.CONTROL.seller, { tin: 'C99000000777', name: 'Pembekal Contoh Sdn. Bhd.' }), buyer: Object.assign({}, MIF.CONTROL.buyer, { tin: 'C99000000001' }) });
+  const n8b = o7.lg.length; await drop8('supplier_getdoc.json', Buffer.from(MIF.getDocument(sup8, null, 'json')), 'application/json');
+  await o7.p.waitForFunction(() => /supplier_getdoc\.json/.test((document.getElementById('door-drop-note') || { innerText: '' }).innerText), null, { timeout: 60000 }).catch(() => {}); await sleep(1500);
+  const lines8b = o7.lg.slice(n8b).filter((l) => /§DOOR-CLAIM|§DOOR-DROP-BARE|§DOOR-DROP file/.test(l));
+  console.log('§EINVL-L8 said=' + J(said8.slice(0, 400)) + ' row=' + J(row8) + ' lines=' + J(lines8.slice(0, 4)) + ' supplier=' + J(lines8b.slice(0, 4)));
+  verdict('L8', lines8.some((l) => /^§DOOR-CLAIM file="Documents_export\.xlsx" kind=xlsx by=lhdn-answer state=recorded/.test(l)) && /LHDN's answer from the portal's Documents export \(en\): 1 e-invoice\(s\) updated \(1 Valid\)/.test(said8), 'the dropped export was CLAIMED by the plugin through the door\'s generic claim, and the drop\'s words say "1 e-invoice(s) updated (1 Valid)"', J({ lines8, said8: said8.slice(0, 300) }));
+  verdict('L8', row8.status === 'VA' && row8.uuid === U8 && row8.longid === LG8 && row8.validationurl === 'https://myinvois.hasil.gov.my/' + U8 + '/share/' + LG8, 'the register row CONS-2026-11-11 is now Valid with its UUID, long id and validation link', J(row8));
+  verdict('L8', lines8b.some((l) => /^§DOOR-CLAIM file="supplier_getdoc\.json" kind=json by=lhdn-answer state=passed/.test(l)) && lines8b.some((l) => /^§DOOR-DROP-BARE file="supplier_getdoc\.json"/.test(l)), 'a supplier\'s MyInvois Get Document dropped after it is NOT claimed (state=passed) and the door reads it as before (§DOOR-DROP-BARE)', J(lines8b));
+  verdict('L8', o7.er.length === 0, '0 page errors after the two drops', J(o7.er.slice(0, 5)));
   // L3
   verdict('L3', errs.length === 0, '0 page errors', J(errs.slice(0, 5)));
 
