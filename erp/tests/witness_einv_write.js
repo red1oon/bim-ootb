@@ -2,6 +2,7 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
 // ⚠ DO NOT REMOVE — W-EINV-WRITE (bim-compiler prompts/EINVOICE_MY.md §11 E3a SPEC). READ THE LOG: every verdict is a §EINV-WRITE line; the exit code is not the evidence. INCONCLUSIVE when nothing judged.
+// §11.5 (E3a-2): prepare() is PURE over a facts object; the books are one adapter (lhdn_facts_books.mjs); W10 proves the PDF page can make the same bytes with no ERP module loaded.
 // THE ISSUE it proves or disproves: a prepared e-invoice (an individual one, and a consolidated month) is written as LHDN's UBL 2.1 XML and LHDN's JSON form, and the ONE reader (pdf/invoice_xml.js)
 //   reads back EVERY field equal to what was prepared from the books; a fact LHDN needs that the books do not hold is never guessed (the document is refused, each missing fact named with where to type
 //   it); the shape stays inside LHDN's own 1.0 samples; many documents split by LHDN's limits. W1..W9 = the spec's claims, in its words.
@@ -50,8 +51,8 @@ function diff(want, got) { const a = flat(want), b = flat(got), out = []; Object
   const p1 = physical();
   say('§EINV-WRITE-LOAD mutant=' + (MUTANT || 'none') + ' fields=' + f0.length + ' physicalBefore=' + p0 + ' physicalAfter=' + p1 + ' of ' + plug.XCOLS.length);
   const RULES = JSON.parse(fs.readFileSync(path.join(W, 'einvoice/my/lhdn_rules.json'), 'utf8')), CODES = JSON.parse(fs.readFileSync(path.join(W, 'einvoice/my/lhdn_codes.json'), 'utf8'));
-  const DOC = await import(url.pathToFileURL(path.join(W, 'einvoice/my/lhdn_doc.mjs')).href), UBL = await import(url.pathToFileURL(path.join(W, 'einvoice/my/lhdn_ubl.mjs')).href);
-  const NOW = '2026-12-01T03:04:05Z', prep = (id) => DOC.prepare(q, id, { rules: RULES, codes: CODES, now: NOW });
+  const FB = await import(url.pathToFileURL(path.join(W, 'einvoice/my/lhdn_facts_books.mjs')).href), UBL = await import(url.pathToFileURL(path.join(W, 'einvoice/my/lhdn_ubl.mjs')).href);
+  const NOW = '2026-12-01T03:04:05Z', CTX = { rules: RULES, codes: CODES, now: NOW }, prep = (id) => FB.prepareFromBooks(q, id, CTX);   // the ERP path: books -> facts -> prepare (§11.5)
 
   // ---- the books, through their own save paths: a MYR price list, HQ in Malaysia, two taxes, two products ----
   const setup = commit((trx) => {
@@ -95,14 +96,14 @@ function diff(want, got) { const a = flat(want), b = flat(got), out = []; Object
     check('W2', 'physical', 'the physical columns: ' + p0 + ' before the first activity, ' + p1 + ' of ' + plug.XCOLS.length + ' after it (ALTER TABLE ADD COLUMN at activation)', p0 === 0 && p1 === plug.XCOLS.length, { p0, p1 });
   });
   // W3 MISSING: nothing typed yet
-  const EXPECT_CONS = ['Supplier ID type (BRN ...)', 'Supplier ID number (BRN ...)', 'Supplier MSIC code', 'Supplier business activity', 'Supplier contact number', 'Supplier state (LHDN code)', 'LHDN tax type of tax "W-EINV Service Tax 8%"'];
-  const EXPECT_IND = EXPECT_CONS.filter((f) => !/^LHDN tax type/.test(f)).concat(['Buyer ID type (BRN, NRIC ...)', 'Buyer ID number', 'Buyer contact number', 'LHDN classification of "Fertilizer #50"', 'LHDN tax type of tax "W-EINV Service Tax 8%"', 'LHDN classification of "Patio Table"', 'LHDN tax type of tax "W-EINV Exempt"']);
+  const EXPECT_CONS = ['seller.idType', 'seller.idNo', 'seller.msic', 'seller.activity', 'seller.phone', 'seller.address.state', 'tax:W-EINV Service Tax 8%.type'];   // fact KEYS (§11.5 part 2)
+  const EXPECT_IND = EXPECT_CONS.filter((f) => !/^tax:/.test(f)).concat(['buyer.idType', 'buyer.idNo', 'buyer.phone', 'line:Fertilizer #50.classification', 'tax:W-EINV Service Tax 8%.type', 'line:Patio Table.classification', 'tax:W-EINV Exempt.type']);
   await guard('W3', 'missing facts named', async () => {
     const n0 = q('SELECT count(*) AS n FROM lhdn_einvoice')[0].n, pc = prep(conE), pi = prep(indE), n1 = q('SELECT count(*) AS n FROM lhdn_einvoice')[0].n;
     say('§EINV-WRITE-MISSING consolidated=' + J((pc.missing || []).map((m) => m.fact)) + ' individual=' + J((pi.missing || []).map((m) => m.fact)));
     check('W3', 'consolidated', 'the month, nothing typed: refused, missing = exactly ' + EXPECT_CONS.length + ' facts the books do not hold', !pc.ok && J((pc.missing || []).map((m) => m.fact).sort()) === J(EXPECT_CONS.slice().sort()), pc.missing);
     check('W3', 'individual', 'the TaxID buyer\'s invoice, nothing typed: refused, missing = exactly ' + EXPECT_IND.length + ' facts (supplier, buyer, each product\'s class, each tax\'s type)', !pi.ok && J((pi.missing || []).map((m) => m.fact).sort()) === J(EXPECT_IND.slice().sort()), pi.missing);
-    check('W3', 'where', 'every missing fact names the window and field to type it, and nothing was written', (pc.missing || []).concat(pi.missing || []).every((m) => /\S/.test(m.where || '')) && n0 === n1, { n0, n1 });
+    check('W3', 'where', 'every missing fact is { fact, label } in plain words, the books adapter adds its ERP window / tab / field, and nothing was written', (pc.missing || []).concat(pi.missing || []).every((m) => /\S/.test(m.label || '') && m.erp && /\S/.test(m.erp.window) && /\S/.test(m.erp.field)) && n0 === n1, { n0, n1, sample: (pi.missing || []).slice(0, 3) });
   });
   // ---- the facts, typed through the books' own saves (the user's step in the five windows) ----
   const typed = commit((trx) => {
@@ -193,23 +194,68 @@ function diff(want, got) { const a = flat(want), b = flat(got), out = []; Object
     const odd = vals.filter((v2) => !/=-?\d+\.\d{2}$/.test(v2));
     check('W9', 'no-float', 'every one of ' + vals.length + ' money values written has exactly 2 decimals (none like 0.30000000000000004)', vals.length > 0 && !odd.length, odd);
   });
+  // W10 PURE (§11.5 part 5): prepare() + the writers need NO ERP - a hand-built facts object (what a PDF page would make) writes the SAME bytes as the books path
+  await guard('W10', 'pure', async () => {
+    const HAND = { number: ind.row.documentno, kind: '01', consolidated: false, period: { from: '2026-11-04 00:00:00', to: '2026-11-04 00:00:00' }, currency: 'MYR', sales: 1, books: { excl: '337.50', incl: '361.50' },
+      seller: { name: 'HQ', tin: 'C99000000001', idType: 'BRN', idNo: '202601000001', sst: null, ttx: null, msic: '46510', activity: 'Wholesale of garden supplies', phone: '+60312345678', email: 'hq@example.test',
+        address: { lines: ['2828 SW Corbett Ave', 'Suite 130'], city: 'Portland', postal: '97201', countryIso2: 'MY', country: 'MYS', state: '14' } },
+      buyer: { name: 'Joe Block', tin: 'C99000000003', idType: 'BRN', idNo: '202601000002', sst: null, ttx: null, phone: '+60387654321', email: null,
+        address: { lines: ['123 Oak St'], city: 'Hartford', postal: '04460', countryIso2: 'US', country: 'USA', state: null } },
+      lines: [{ id: '10', description: 'Fertilizer #50', qty: '2', price: '150', subtotal: '300', unit: 'EA', classification: '022', tax: { name: 'W-EINV Service Tax 8%', type: '02', rate: '8', exemption: null, amount: '24' } },
+        { id: '20', description: 'Patio Table', qty: '3', price: '12.5', subtotal: '37.5', unit: 'EA', classification: '022', tax: { name: 'W-EINV Exempt', type: 'E', rate: '0', exemption: 'Exempted under the Service Tax (Persons Exempted) Order', amount: '0' } }] };
+    const books = FB.factsFromBooks(q, indE), dd = diff(HAND, books);
+    check('W10', 'facts', 'the books adapter\'s facts for Joe Block\'s invoice = the hand-built facts literal, field for field (' + Object.keys(flat(HAND)).length + ' fields)', !dd.length, dd.slice(0, 8));
+    const erp = written.individual; if (!erp) { check('W10', 'erp-path', 'the ERP path wrote the individual document (W4)', false, null); return; }
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'einv-pure-')), inF = path.join(tmp, 'in.json');
+    fs.writeFileSync(inF, JSON.stringify({ facts: HAND, ctx: CTX }));
+    const child = "const fs=require('fs'),url=require('url'),path=require('path');(async()=>{const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),W=process.argv[2];" +
+      "const D=await import(url.pathToFileURL(path.join(W,'einvoice/my/lhdn_doc.mjs')).href),U=await import(url.pathToFileURL(path.join(W,'einvoice/my/lhdn_ubl.mjs')).href);" +
+      "const r=D.prepare(a.facts,a.ctx);const mods=Object.keys(require.cache).map((m)=>path.basename(m));" +
+      "process.stdout.write(JSON.stringify({ok:r.ok,missing:r.missing,xml:r.ok?U.xml(r.doc):null,json:r.ok?U.json(r.doc):null,mods}));})().catch((e)=>process.stdout.write(JSON.stringify({crash:String(e&&e.message)})));";
+    let out = {}; try { out = JSON.parse(cp.execFileSync(process.execPath, ['-e', child, inF, W], { cwd: tmp, encoding: 'utf8', maxBuffer: 1 << 26 })); } catch (e) { out = { crash: String(e.stdout || e.message).slice(0, 300) }; }
+    fs.rmSync(tmp, { recursive: true, force: true });
+    const ENG = /^(model_layer|ws_kernel|crud_.*|plugin_registry|ad_.*|ledger_core|idmp_.*)\.js$/, eng = (out.mods || []).filter((m) => ENG.test(m));
+    say('§EINV-WRITE-PURE child ok=' + out.ok + ' modules=' + J(out.mods) + ' xmlSame=' + (out.xml === erp.x) + ' jsonSame=' + (out.json === erp.js) + (out.crash ? ' crash=' + out.crash : ''));
+    check('W10', 'bytes', 'a bare Node child importing ONLY lhdn_doc + lhdn_ubl prepares the hand-built facts and writes XML (' + UBL.utf8Bytes(erp.x) + ' B) and JSON (' + UBL.utf8Bytes(erp.js) + ' B) byte-identical to the ERP path', out.ok === true && out.xml === erp.x && out.json === erp.js, { ok: out.ok, crash: out.crash, missing: out.missing });
+    check('W10', 'no-erp', 'the child loaded no ERP engine (model_layer, ws_kernel, crud_*, plugin_registry, ad_*): ' + J(out.mods), Array.isArray(out.mods) && !eng.length, eng);
+    const ALLOW = ['../einv_month.mjs', '../../bigdecimal.js', 'module'], spec = (f) => { const t = fs.readFileSync(path.join(W, f), 'utf8'), out2 = []; let m; const re = /(?:^|\n)\s*import\s[^'"]*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g; while ((m = re.exec(t))) out2.push(m[1] || m[2]); return out2; };
+    const specs = ['einvoice/my/lhdn_doc.mjs', 'einvoice/my/lhdn_ubl.mjs', 'einvoice/einv_month.mjs'].map((f) => [f, spec(f)]), bad = specs.filter(([, xs]) => xs.some((x) => ALLOW.indexOf(x) < 0));
+    // (e) a BROWSER page that loads nothing of the ERP (a blank page of this tree) imports the two modules and writes the same XML (the PDF page's case; spec part 4)
+    let pw = null; try { pw = require('playwright'); } catch (e) { try { pw = require(path.join(os.homedir(), 'bim-ootb/tests/node_modules/playwright')); } catch (e2) { pw = null; } }
+    if (!pw || MUTANT) { if (!MUTANT) inconclusive('W10', 'no playwright here: the browser arm was not run'); }
+    else {
+      const http = require('http'), srv = http.createServer((req, res) => { const pth = decodeURIComponent(new URL(req.url, 'http://x').pathname), f = path.join(ROOT, pth);
+        if (pth === '/blank.html') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<!doctype html><title>blank</title>'); return; }
+        if (f.indexOf(ROOT) !== 0 || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { 'Content-Type': /\.m?js$/.test(f) ? 'text/javascript' : /\.json$/.test(f) ? 'application/json' : 'application/octet-stream' }); fs.createReadStream(f).pipe(res); });
+      await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const br = await pw.chromium.launch({ args: ['--disable-gpu'] });
+      try { const pg = await br.newPage(), perr = []; pg.on('pageerror', (e) => perr.push(e.message)); await pg.goto('http://127.0.0.1:' + srv.address().port + '/blank.html');
+        const res = await pg.evaluate(async (a) => { const D = await import('/erp/einvoice/my/lhdn_doc.mjs'), U = await import('/erp/einvoice/my/lhdn_ubl.mjs'), r = D.prepare(a.facts, a.ctx);
+          return { ok: r.ok, xml: r.ok ? U.xml(r.doc) : null, json: r.ok ? U.json(r.doc) : null, erpGlobals: ['ModelLayer', '__crud', 'ADData', 'PluginEngine'].filter((g) => !!window[g]) }; }, { facts: HAND, ctx: CTX });
+        say('§EINV-WRITE-PURE browser ok=' + res.ok + ' xmlSame=' + (res.xml === erp.x) + ' jsonSame=' + (res.json === erp.js) + ' erpGlobals=' + J(res.erpGlobals) + ' pageErrors=' + perr.length);
+        check('W10', 'browser', 'a blank browser page (no ERP loaded: ' + J(res.erpGlobals) + ') imports lhdn_doc + lhdn_ubl and writes XML and JSON byte-identical to the ERP path, 0 page errors', res.ok && res.xml === erp.x && res.json === erp.js && !res.erpGlobals.length && !perr.length, { ok: res.ok, perr }); }
+      finally { await br.close(); srv.close(); }
+    }
+    check('W10', 'imports', 'the import specifiers of lhdn_doc / lhdn_ubl / einv_month stay inside ' + J(ALLOW) + ': ' + J(specs), !bad.length, bad);
+  });
   // W2 (part 3): Stop removes the fields, the typed values stay
   await guard('W2', 'stop', async () => { await reg.stopBundle(ID); const f2 = fieldRows(), kept = one('SELECT lhdn_msic AS m FROM ad_orginfo WHERE ad_org_id=11');
     check('W2', 'stop', 'after Stop the ' + f0.length + ' field rows are gone (' + f2.length + ' left) and the typed values stay (MSIC ' + (kept && kept.m) + ')', f2.length === 0 && kept && kept.m === '46510', { f2: f2.length, kept }); });
 
-  const cs = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9'].map(verdict), red = cs.some((v) => v === 'FAIL'), v = !ALL.judged ? 'INCONCLUSIVE' : red ? 'FAIL' : cs.some((v2) => v2 === 'INCONCLUSIVE') ? 'INCONCLUSIVE' : 'PASS';
+  const cs = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10'].map(verdict), red = cs.some((v) => v === 'FAIL'), v = !ALL.judged ? 'INCONCLUSIVE' : red ? 'FAIL' : cs.some((v2) => v2 === 'INCONCLUSIVE') ? 'INCONCLUSIVE' : 'PASS';
   say('§EINV-WRITE verdict=' + v + ' judged=' + ALL.judged + ' failed=' + ALL.failed + (MUTANT ? ' mutant=' + MUTANT : ''));
   if (process.env.EINV_MUTANTS === '1' && !MUTANT) {
     const MUT = [['MW1-line-dropped', 'W4', 'einvoice/my/lhdn_ubl.mjs', 'doc.lines.map((l) => E(\'InvoiceLine\'', 'doc.lines.slice(1).map((l) => E(\'InvoiceLine\''],
       ['MW2-tax-type-not-written', 'W4', 'einvoice/my/lhdn_ubl.mjs', "E('TaxCategory', [E('ID', t.type)]", "E('TaxCategory', [E('ID', '')]"],
       ['MW3-tin-not-written', 'W4', 'einvoice/my/lhdn_ubl.mjs', "E('ID', p.tin, { schemeID: 'TIN' })", "E('ID', '', { schemeID: 'TIN' })"],
-      ['MW4-chain-break-ignored', 'W5', 'einvoice/my/lhdn_doc.mjs', 'chains(src.map((s) => String(s.receiptno)))', '[{ from: String(src[0].receiptno), to: String(src[src.length - 1].receiptno), n: src.length, nos: src.map((s) => String(s.receiptno)) }]'],
+      ['MW4-chain-break-ignored', 'W5', 'einvoice/my/lhdn_doc.mjs', 'chains(rs.map((r) => String(r.no)))', '[{ from: String(rs[0].no), to: String(rs[rs.length - 1].no), n: rs.length, nos: rs.map((r) => String(r.no)) }]'],
       ['MW5-missing-bypassed', 'W3', 'einvoice/my/lhdn_doc.mjs', '  if (missing.length) {', '  if (false) {'],
+      ['MW7-erp-import-planted', 'W10', 'einvoice/my/lhdn_doc.mjs', "import { chains } from '../einv_month.mjs';", "import { chains } from '../einv_month.mjs';\nimport '../../ws_kernel.js';"],
       ['MW6-signature-emitted', 'W7', 'einvoice/my/lhdn_ubl.mjs', "[E('ID', doc.number), E('IssueDate'", "[E('Signature', [E('ID', 'urn:oasis:names:specification:ubl:signature:Invoice')]), E('ID', doc.number), E('IssueDate'"]];
     let killed = 0;
     for (const [m, cs1, file, from, to] of MUT) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'einvw-'));
-      ['einvoice/einv_month.mjs', 'einvoice/my/lhdn_doc.mjs', 'einvoice/my/lhdn_ubl.mjs', 'einvoice/my/lhdn_rules.json', 'einvoice/my/lhdn_codes.json', 'bigdecimal.js'].forEach((f) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(ERP0, f), path.join(dir, f)); });
+      ['einvoice/einv_month.mjs', 'einvoice/my/lhdn_doc.mjs', 'einvoice/my/lhdn_facts_books.mjs', 'einvoice/my/lhdn_ubl.mjs', 'einvoice/my/lhdn_rules.json', 'einvoice/my/lhdn_codes.json', 'bigdecimal.js', 'ws_kernel.js'].forEach((f) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(ERP0, f), path.join(dir, f)); });
       const src = fs.readFileSync(path.join(dir, file), 'utf8'), n = src.split(from).length - 1;
       if (n !== 1) { say('§EINV-WRITE-MUTANT ' + m + ' NOT-APPLIED occurrences=' + n); fs.rmSync(dir, { recursive: true, force: true }); continue; }
       fs.writeFileSync(path.join(dir, file), src.replace(from, to));
