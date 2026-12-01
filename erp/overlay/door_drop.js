@@ -395,6 +395,18 @@
     return null;
   }
 
+  // the door's second notice (the e-invoice lane file §15.1 part 1, bim-compiler prompts): after the door has DRAFTED a record from a file, each claimer of that kind with a `filed` is told what was made, with the data
+  //   the draft came from and the PDF's decoded codes, and gets the same write path. Its text is added to the drop's words; a throw is logged and never undoes the draft.
+  async function tellFiled(name, kind, inv, codes, record) {
+    var PD = window.PluginDoor, who = PD && kind && PD.filers ? PD.filers(kind) : []; if (!who.length) return '';
+    var file = { name: name, kind: kind, inv: inv || null, codes: (codes || []).map(function (c) { return { id: c.dec && c.dec.id, ok: !!(c.dec && c.dec.ok), facts: (c.dec && c.dec.facts) || null }; }) }, said = [];
+    for (var i = 0; i < who.length; i++) {
+      var r = null; try { r = await who[i].filed(file, record, claimApi()); } catch (e) { log('§DOOR-FILED-ERR file="' + name + '" by=' + who[i].id + ' ' + (e && e.message)); r = null; }
+      log('§DOOR-FILED file="' + name + '" kind=' + kind + ' by=' + who[i].id + ' said=' + (r && r.text ? 'Y' : 'N')); if (r && r.text) said.push(r.text);
+    }
+    return said.join(' ');
+  }
+
   // one file, from bytes to words. Returns { name, state: 'drafted'|'refused', text, ... }
   async function one(file) {
     var name = file.name, bytes = new Uint8Array(await file.arrayBuffer()), A = window.APP || {};
@@ -439,6 +451,8 @@
     if (mySaid) taxNote += ' ' + mySaid;
     var words = 'Drafted: ' + (rec.doctype || 'document') + ' ' + rec.documentno + ', ' + (r.invoice && r.invoice.docstatusname || 'In Progress') + '.' + taxNote + (out.used ? ' Used the existing Business Partner ' + out.used.name + ' (key ' + out.used.value + ').' : '') + (madeWords() ? ' Created: ' + madeWords() + '.' : '') + ' Open it and press Complete.' + (attErr ? ' The file could not be attached (' + attErr + ').' : '');
     log('§DOOR-DROP-DRAFT file="' + name + '" table=' + rec.table + ' record=' + at.id + ' documentno=' + rec.documentno + ' window=' + at.windowId + ' shown=' + shown + ' attached=' + (!attErr) + ' ops=' + out.ops.length + ' gid=' + (out.cr && out.cr.gid) + ' groups=' + (out.groups ? out.groups.length + 1 : 1) + ' created=' + (madeWords() || '-') + ' kind=' + (pdf ? (pdf.data ? (pdf.data.kind || 'pdf-data') : 'pdf') : 'xlsx') + (mySaid ? ' myinvois=' + (pdf.data.inv.myinvois && pdf.data.inv.myinvois.uuid || 'no-uuid') : '') + (out.used ? ' used=' + out.used.value : ''));
+    if (at.id != null) { var fkind = isPdf(bytes) ? 'pdf' : zip ? 'xlsx' : isText(bytes) ? (/^\s*\{/.test(new TextDecoder().decode(bytes.slice(0, 64)).replace(/^\uFEFF/, '')) ? 'json' : 'xml') : null;
+      var fsaid = await tellFiled(name, fkind, pdf && pdf.data ? pdf.data.inv : null, pdf ? CUR.codes : [], { table: rec.table, id: at.id, documentno: rec.documentno }); if (fsaid) words += ' ' + fsaid; }
     return done('drafted', words, { record: at.id, table: rec.table, documentno: rec.documentno, windowId: at.windowId, attached: !attErr, shown: shown });
   }
 

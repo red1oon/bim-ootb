@@ -77,8 +77,11 @@ export function match(answer, books, rules) {
   const tins = (books.orgTins || []).filter((t) => !blank(t)).map((t) => String(t).trim()), out = [];
   (answer.skipped || []).forEach((s) => out.push({ number: null, kind: 'skipped', words: 'row ' + s.row + ': ' + s.why }));
   answer.rows.forEach((r) => {
-    if (answer.kind !== 'upload' && r.supplierTin && tins.indexOf(r.supplierTin) < 0) { out.push({ number: r.number, kind: 'received', words: r.number + ' (supplier TIN ' + r.supplierTin + ' is not yours: a received e-invoice)' }); return; }
-    const e = r.number ? books.einv(r.number) : null;
+    let e = null, received = false;
+    if (answer.kind !== 'upload' && r.supplierTin && tins.indexOf(r.supplierTin) < 0) {   // a RECEIVED e-invoice: followed only when the register holds it (E4b, §15.1 part 4), found by its UUID
+      e = r.uuid && books.received ? books.received(r.uuid) : null; received = true;
+      if (!e) { out.push({ number: r.number, kind: 'received', words: r.number + ' (supplier TIN ' + r.supplierTin + ' is not yours: a received e-invoice not in your register)' }); return; }
+    } else e = r.number ? books.einv(r.number) : null;
     if (!e) { out.push({ number: r.number, kind: 'unknown', words: (r.number || '(no number)') + ' is not in your e-invoices' }); return; }
     const want = {};
     let st = r.status === 'SU' ? 'FI' : r.status;
@@ -94,7 +97,7 @@ export function match(answer, books, rules) {
       if (v && v !== String(e.datevalidated || '').slice(0, 19)) want.datevalidated = v; if (cu && cu !== String(e.canceluntil || '').slice(0, 19)) want.canceluntil = cu; }
     if (r.errors.length) { const m = r.errors.join('; ').slice(0, 2000); if (m !== e.errormsg) want.errormsg = m; }
     const keys = Object.keys(want);
-    out.push({ number: r.number, einvId: e.lhdn_einvoice_id, kind: keys.length ? 'change' : 'same', changes: want, words: r.number + (keys.length ? ': ' + keys.map((k) => k + '=' + want[k]).join(', ') : ': already recorded') });
+    out.push({ number: r.number, einvId: e.lhdn_einvoice_id, received, kind: keys.length ? 'change' : 'same', changes: want, words: r.number + (keys.length ? ': ' + keys.map((k) => k + '=' + want[k]).join(', ') : ': already recorded') });
   });
   return { results: out };
 }
@@ -104,8 +107,30 @@ export function words(answer, m) {
   const ch = m.results.filter((x) => x.kind === 'change'), by = {};
   ch.forEach((x) => { const s = x.changes.status || 'other'; by[s] = (by[s] || 0) + 1; });
   const parts = [], name = { export: 'the portal\'s Documents export', upload: 'the portal\'s Upload Result', document: 'LHDN\'s Get Document answer' }[answer.kind];
+  const cancelled = ch.filter((x) => x.received && x.changes.status === 'CA').map((x) => x.number);
   parts.push('LHDN\'s answer from ' + name + (answer.lang ? ' (' + answer.lang + ')' : '') + ': ' + (ch.length ? ch.length + ' e-invoice(s) updated (' + Object.keys(by).map((s) => by[s] + ' ' + (STATUS_WORDS[s] || 'details')).join(', ') + ')' : 'nothing new'));
+  if (cancelled.length) parts.push('Cancelled by the supplier: ' + cancelled.join(', '));
   [['same', 'already recorded'], ['unknown', 'not in your e-invoices'], ['received', 'received (not yours, not recorded here)'], ['backward', 'not changed, LHDN answered later'], ['skipped', 'rows not read']].forEach(([k, label]) => {
     const xs = m.results.filter((x) => x.kind === k); if (xs.length) parts.push(label + ': ' + xs.map((x) => (k === 'same' || k === 'unknown' ? (x.number || '(no number)') : x.words)).join('; ')); });
   return parts.join(' · ');
+}
+
+// receivedRow(file, inv0, ctx) -> null (not recorded: { why }) | { row, source } - E4b (§15.1 part 3). file = the door's `filed` file ({ kind, inv, codes }), inv0 = the DRAFTED C_Invoice row
+//   (issotrx, documentno, dateinvoiced, c_currency_id, totallines, grandtotal), ctx = { rules }. Pure: the plugin writes what this returns.
+export function receivedRow(file, inv0, ctx) {
+  const rules = ctx.rules, inv = file && file.inv, m = inv && inv.myinvois, qr = ((file && file.codes) || []).filter((c) => c.id === 'myinvois' && c.ok && c.facts && c.facts.uuid)[0];
+  if (!inv0 || String(inv0.issotrx) !== 'N') return { why: 'not a purchase invoice' };
+  const isMy = (inv && inv.scheme === 'MyInvois') || !!qr;
+  if (!isMy) return { why: 'not a MyInvois e-invoice' };
+  const uuid = (m && m.uuid) || (qr && qr.facts.uuid), longId = (m && m.longId) || (qr && qr.facts.longId);
+  if (!uuid) return { why: 'the file carries no MyInvois UUID' };
+  const tin = (p) => ((p && p.ids) || []).filter((x) => x.scheme === 'TIN').map((x) => x.id)[0] || (p && p.taxId) || null;
+  const base = qr && (!m || !m.uuid) ? 'https://' + qr.facts.host + '/' : rules.portalBaseUrl.value;   // a QR's own host: a sandbox e-invoice keeps its sandbox link
+  const st = m && m.status ? ({ Valid: 'VA', Invalid: 'IV', Cancelled: 'CA', Submitted: 'FI' })[m.status] || null : null;   // a QR says nothing about validity (code_formats.js limits): no status
+  const day = (inv && inv.date) || String(inv0.dateinvoiced || '').slice(0, 10), d = day ? day.slice(0, 10) + ' 00:00:00' : null;
+  const row = { documentno: (inv && inv.number) || inv0.documentno, dockind: (inv && inv.typeCode) || '01', issotrx: 'N', isconsolidated: 'N', datefrom: d, dateto: d,
+    buyertin: inv ? tin(inv.buyer) : null, sellertin: inv ? tin(inv.seller) : null, c_currency_id: inv0.c_currency_id, totallines: inv0.totallines, taxtotal: null, grandtotal: inv0.grandtotal,
+    status: st, uuid, longid: longId || null, validationurl: longId ? base + uuid + '/share/' + longId : null,
+    datevalidated: m && m.validated ? toLocal(m.validated, rules.localUtcOffsetHours.value) : null, canceluntil: m && m.validated ? toLocal(m.validated, rules.localUtcOffsetHours.value, rules.cancelHours.value) : null };
+  return { row };
 }

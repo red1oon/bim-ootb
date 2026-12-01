@@ -20,6 +20,9 @@
 //   L8 (E4, §14.2 Live): LHDN's Documents export (built as the portal's code builds it) answering CONS-2026-11-11 Valid, DROPPED on the ERP, is claimed by the plugin through the door's generic claim
 //      (§DOOR-CLAIM by=lhdn-answer state=recorded), the drop's words say it was recorded, the register row is Valid with its UUID and link; a supplier's MyInvois Get Document dropped after it is
 //      NOT claimed (§DOOR-CLAIM state=passed) and the door reads it as before (§DOOR-DROP-BARE); 0 page errors.
+//   L9 (E4b, §15.2 Live): the books given W-MYINVOIS's purchase price list + 8 % tax (their own saves); a supplier's MyInvois Get Document dropped DRAFTS the purchase invoice (the dialog answered
+//      OK as a user would) and the door's `filed` notice records it (§DOOR-FILED by=lhdn-answer, §EINV-RECEIVE recorded=, words "Recorded in the e-Invoice register"); the purchase invoice
+//      window opened on it offers the e-Invoice tab and shows it; an export saying Cancelled for its UUID, dropped -> the row CA ("Cancelled by the supplier"); 0 page errors.
 // Run: node erp/tests/witness_einv_shell_live.js 2>&1 | tee <scratch>/einv_shell_live.log
 'use strict';
 const path = require('path'), http = require('http'), fs = require('fs'), url = require('url');
@@ -238,6 +241,39 @@ const BUNDLE = 'org.kernel.einvoice-my', LEAF = 9547001, TAB = 9547001;
   verdict('L8', row8.status === 'VA' && row8.uuid === U8 && row8.longid === LG8 && row8.validationurl === 'https://myinvois.hasil.gov.my/' + U8 + '/share/' + LG8, 'the register row CONS-2026-11-11 is now Valid with its UUID, long id and validation link', J(row8));
   verdict('L8', lines8b.some((l) => /^§DOOR-CLAIM file="supplier_getdoc\.json" kind=json by=lhdn-answer state=passed/.test(l)) && lines8b.some((l) => /^§DOOR-DROP-BARE file="supplier_getdoc\.json"/.test(l)), 'a supplier\'s MyInvois Get Document dropped after it is NOT claimed (state=passed) and the door reads it as before (§DOOR-DROP-BARE)', J(lines8b));
   verdict('L8', o7.er.length === 0, '0 page errors after the two drops', J(o7.er.slice(0, 5)));
+  // L9 (E4b, EINVOICE_MY §15): a supplier's e-invoice dropped -> drafted AND recorded in the register; LHDN's cancellation of it follows
+  const books9 = await save7("ML.newRecord(trx, 'm_pricelist', { ad_org_id: 0, name: 'Purchase MYR', c_currency_id: 301, issopricelist: 'N', isdefault: 'N', priceprecision: 2, istaxincluded: 'N', enforcepricelimit: 'N' }).saveEx();" +
+    " ML.newRecord(trx, 'c_tax', { ad_org_id: 0, name: 'Service Tax 8 %', rate: 8, isdocumentlevel: 'N', c_taxcategory_id: 107, validfrom: '1990-01-01 00:00:00', sopotype: 'B', c_country_id: 100, to_country_id: 100 }).saveEx();");
+  const U9 = 'L9RECEIVEDUUID000000001', LG9 = 'L9RECEIVEDLONGID0000000000000001';
+  const sup9 = Object.assign({}, MIF.CONTROL, { number: 'SUP-L9', seller: Object.assign({}, MIF.CONTROL.seller, { tin: 'C99000000888', name: 'Test Supplier Nine' }), buyer: Object.assign({}, MIF.CONTROL.buyer, { tin: 'C99000000001' }) });
+  const n9 = o7.lg.length; await drop8('supplier9_getdoc.json', Buffer.from(MIF.getDocument(sup9, { uuid: U9, longId: LG9, status: 'Valid' }, 'json')), 'application/json');
+  for (let t = 0; t < 600; t++) {   // answer the door's dialog OK, as a user would; stop at the door's own line for the file
+    if (o7.lg.slice(n9).some((l) => /^§DOOR-DROP file="supplier9_getdoc\.json" bytes=\d+ state=/.test(l))) break;
+    await o7.p.evaluate(() => { const b = document.querySelector('#door-drop-ask [data-ask="use"]') || document.querySelector('#door-drop-ask [data-ask="ok"]'); if (b) b.click(); }); await sleep(200); }
+  await sleep(1500);
+  const lines9 = o7.lg.slice(n9).filter((l) => /§DOOR-FILED|§EINV-RECEIVE|§DOOR-DROP file=|§DOOR-DROP-DRAFT/.test(l));
+  const said9 = await o7.p.evaluate(() => { const r = document.querySelector('#door-drop-note [data-door-drop-file="supplier9_getdoc.json"]'); return r ? r.textContent : ''; });
+  const row9 = (await o7.p.evaluate((u) => window.__crud.withTipQuery((qq) => qq("SELECT e.lhdn_einvoice_id AS id, e.documentno, e.issotrx, e.sellertin, e.status, s.record_id FROM lhdn_einvoice e LEFT JOIN lhdn_einvoicesource s ON s.lhdn_einvoice_id=e.lhdn_einvoice_id WHERE e.uuid=?", [u])), U9))[0] || {};
+  console.log('§EINVL-L9 books=' + J(books9) + ' said=' + J(said9.slice(0, 400)) + ' row=' + J(row9) + ' lines=' + J(lines9.slice(0, 6)));
+  verdict('L9', books9.ok && lines9.some((l) => /^§DOOR-DROP-DRAFT file="supplier9_getdoc\.json" table=c_invoice/.test(l)) && lines9.some((l) => /^§DOOR-FILED file="supplier9_getdoc\.json" kind=json by=lhdn-answer said=Y/.test(l)) && /Recorded in the e-Invoice register as a received e-invoice \(LHDN status Valid\)/.test(said9),
+    'a supplier\'s Get Document dropped on the real page DRAFTS the purchase invoice and the door\'s `filed` notice records it: the words say "Recorded in the e-Invoice register ... (LHDN status Valid)"', J({ books9, lines9, said9: said9.slice(0, 300) }));
+  verdict('L9', row9.issotrx === 'N' && row9.sellertin === 'C99000000888' && row9.status === 'VA' && row9.documentno === 'SUP-L9' && row9.record_id != null, 'the register row: SUP-L9, received (N), seller TIN C99000000888, Valid, linked to the drafted purchase invoice ' + row9.record_id, J(row9));
+  // the purchase invoice window opened on the draft offers the e-Invoice tab and shows it (switched to without Save)
+  const o9 = row9.record_id != null ? await openAt('window=183&record=' + row9.record_id) : null; let tab9 = null;
+  if (o9) { const tabsNow = await o9.p.evaluate(() => Array.prototype.map.call((document.querySelector('#idmp-tabstrip') || { children: [] }).children, (c) => c.innerText.trim())); const hit = await tabTo(o9.p, 'e-Invoice'); await sleep(2500);
+    tab9 = { tabs: tabsNow, hit, text: (await o9.p.evaluate(() => (document.querySelector('#idmp-content') || { innerText: '' }).innerText.replace(/\s+/g, ' '))).slice(0, 500) }; }
+  console.log('§EINVL-L9-TAB ' + J(tab9));
+  verdict('L9', !!tab9 && tab9.hit && /SUP-L9/.test(tab9.text), 'the purchase invoice window opened on the draft offers the e-Invoice tab, which shows SUP-L9', J(tab9));
+  const L9L = LAB8.langs.en, ws9 = X8.utils.json_to_sheet([{ documentUUId: U9, internalId: 'SUP-L9', status: Object.keys(L9L.status).filter((w) => L9L.status[w] === 'Cancelled')[0], a: '', b: '', c: ' \n ', d: 'Invoice', e: '1.0', f: 'RM', g: '1.00',
+    supplierName: 'Test Supplier Nine', supplierTIN: 'C99000000888', buyerName: 'HQ', buyerTIN: 'C99000000001', h: 'S', i: 'Portal', j: null, k: null, publicLink: { v: L9L.view, l: { Target: 'https://myinvois.hasil.gov.my/' + U9 + '/share/' + LG9 + '?lang=en' } } }]);
+  L9L.headers.forEach((h, c) => { ws9[X8.utils.encode_cell({ c, r: 0 })] = { v: h }; }); const wb9 = X8.utils.book_new(); X8.utils.book_append_sheet(wb9, ws9, 'Documents');
+  await drop8('Documents_cancelled.xlsx', Buffer.from(X8.write(wb9, { bookType: 'xlsx', type: 'array' })), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  await o7.p.waitForFunction(() => /Documents_cancelled\.xlsx/.test((document.getElementById('door-drop-note') || { innerText: '' }).innerText), null, { timeout: 60000 }).catch(() => {}); await sleep(1500);
+  const said9b = await o7.p.evaluate(() => { const r = document.querySelector('#door-drop-note [data-door-drop-file="Documents_cancelled.xlsx"]'); return r ? r.textContent : ''; });
+  const st9 = ((await o7.p.evaluate((u) => window.__crud.withTipQuery((qq) => qq('SELECT status FROM lhdn_einvoice WHERE uuid=?', [u])), U9))[0] || {}).status;
+  console.log('§EINVL-L9-CANCEL said=' + J(said9b) + ' status=' + st9);
+  verdict('L9', st9 === 'CA' && /Cancelled by the supplier: SUP-L9/.test(said9b), 'an export saying Cancelled for that UUID, dropped -> the received row CA, words "Cancelled by the supplier: SUP-L9"', J({ st9, said9b }));
+  verdict('L9', o7.er.length === 0 && (!o9 || o9.er.length === 0), '0 page errors on the drop page and the purchase window page', J(o7.er.concat(o9 ? o9.er : []).slice(0, 5)));
   // L3
   verdict('L3', errs.length === 0, '0 page errors', J(errs.slice(0, 5)));
 
