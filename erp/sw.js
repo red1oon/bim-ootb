@@ -346,6 +346,9 @@ const PRECACHE_ASSETS = [
   'einvoice/einv_month.mjs',
   'einvoice/my/lhdn_file.mjs',
   'einvoice/my/lhdn_rules.json',
+  'einvoice/my/lhdn_codes.json',
+  'einvoice/my/lhdn_doc.mjs',
+  'einvoice/my/lhdn_ubl.mjs',
   'plugins/odoo_migrate.mjs',       // "Migrate from Odoo" form bundle (bim-compiler MIGRATE_INSTALL_TENANT.md §B4-IMPL-SPEC, W-ODOO-FORM)
   'plugins/odoo_migrate_form.mjs',  // its hot chunk: the form descriptor on the generic form engine
   'plugins/bc_migrate.mjs',         // "Migrate from Business Central (alpha)" bundle (bim-compiler MIGRATE_INSTALL_TENANT.md §BC-SPEC, W-BC-MIGRATE)

@@ -13,6 +13,7 @@
 //   L3 0 page errors.
 //   L4 (E2, §9): a fresh page's Complete files the sale; the register shows it.  L5 (E2b, §10): the register shows Status "Prepared" (not PR); the Invoice (Customer) window opened on the sale
 //      offers the e-Invoice tab and, switched to without Save, shows the one consolidated e-invoice the sale is in.
+//   L6 (E3a, §11.3): Organization > Organization Info and Tax Rate show the plugin's LHDN fields by name.
 // Run: node erp/tests/witness_einv_shell_live.js 2>&1 | tee <scratch>/einv_shell_live.log
 'use strict';
 const path = require('path'), http = require('http'), fs = require('fs'), url = require('url');
@@ -163,6 +164,26 @@ const BUNDLE = 'org.kernel.einvoice-my', LEAF = 9547001, TAB = 9547001;
   verdict('L5', shown.length === 1 && /CONS-2026-11-11/.test(shown[0]) && /Prepared/.test(shown[0] + ' ' + onTab.form), 'switching to it (no Save) shows ONE e-invoice: the month\'s consolidated CONS-2026-11-11, Status "Prepared"', J(onTab));
   verdict('L5', logs3.some((l) => /^§GT-TIPREAD tab=e-Invoice table=LHDN_EInvoice reason=subquery/.test(l)), 'the tab was read over the tip (its WhereClause subquery sees the unsynced source row): §GT-TIPREAD logged', J(logs3.filter((l) => /§GT-/.test(l)).slice(-4)));
   verdict('L5', errs3.length === 0, '0 page errors on the Invoice window page', J(errs3.slice(0, 5)));
+  // L6 (E3a, EINVOICE_MY §11.3, OWNER DECISION §11.1 "new plugin fields"): the fields a user types LHDN's facts into are SEEN on the real windows - Organization > Organization Info, and Tax Rate
+  async function openAt(q) {   // a fresh page of the same profile, logged in as GardenWorld Admin at HQ, landing on ?window=&record= (the page's own deep link = AEnv.zoom)
+    const p = await ctx.newPage(), lg = [], er = []; p.on('console', (m) => lg.push(m.text())); p.on('pageerror', (e) => er.push(e.message));
+    await p.goto(base + '/erp/idempiere.html?lang=en_US&' + q, { waitUntil: 'load' });
+    await p.waitForFunction(() => !!window.__idmpDb && document.querySelector('#idmp-login-clients') && document.querySelector('#idmp-login-clients').children.length > 0, null, { timeout: 120000 }); await sleep(2500);
+    await p.click("#idmp-login-clients .idmp-login-user:has(.nm:text-is('GardenWorld'))"); await p.waitForSelector('#idmp-login-users .idmp-login-user', { timeout: 15000 });
+    await p.click("#idmp-login-users .idmp-login-user:has(.nm:text-is('GardenAdmin'))"); await p.waitForSelector('#idmp-login-step2:visible'); await p.selectOption('#idmp-login-role', '102');
+    await p.evaluate(() => { const o = document.getElementById('idmp-login-org'); if (o) { o.value = '11'; o.dispatchEvent(new Event('change')); } }); await p.click('#idmp-login-ok');
+    await p.waitForSelector('#idmp-toolbar [data-tb="new"]', { timeout: 60000 }).catch(() => {}); await sleep(3000); return { p, lg, er };
+  }
+  const tabTo = (p, name) => p.evaluate((n) => { const t = Array.prototype.filter.call((document.querySelector('#idmp-tabstrip') || { children: [] }).children, (c) => c.innerText.trim() === n)[0]; if (t) t.click(); return !!t; }, name);
+  const formText = async (p) => { let t = await p.evaluate(() => (document.querySelector('#idmp-content') || { innerText: '' }).innerText);
+    if (!/LHDN/.test(t)) { await p.click('#idmp-toolbar [data-tb="toggle"]').catch(() => {}); await sleep(1500); t = await p.evaluate(() => (document.querySelector('#idmp-content') || { innerText: '' }).innerText); } return t; };
+  const o6 = await openAt('window=110&record=11'); const onInfo = await tabTo(o6.p, 'Organization Info'); await sleep(2500); const orgText = await formText(o6.p);
+  const want6 = ['LHDN ID Type', 'LHDN ID No.', 'LHDN MSIC Code', 'LHDN Business Activity', 'SST Registration No.', 'Tourism Tax Registration No.', 'LHDN State', 'LHDN Default Classification'];
+  const t6 = await openAt('window=137&record=104'); const taxText = await formText(t6.p);
+  console.log('§EINVL-L6 orgInfoTab=' + onInfo + ' orgFields=' + J(want6.filter((n) => orgText.indexOf(n) >= 0)) + ' taxFields=' + J(['LHDN Tax Type', 'LHDN Tax Exemption Details'].filter((n) => taxText.indexOf(n) >= 0)) + ' fieldsLine=' + J(o6.lg.filter((l) => /§EINV-FIELDS/.test(l))));
+  verdict('L6', onInfo && want6.every((n) => orgText.indexOf(n) >= 0), 'Organization > Organization Info shows the ' + want6.length + ' LHDN fields by name', J({ onInfo, missing: want6.filter((n) => orgText.indexOf(n) < 0), text: orgText.slice(0, 300) }));
+  verdict('L6', taxText.indexOf('LHDN Tax Type') >= 0 && taxText.indexOf('LHDN Tax Exemption Details') >= 0, 'Tax Rate shows "LHDN Tax Type" and "LHDN Tax Exemption Details"', J({ text: taxText.slice(0, 300) }));
+  verdict('L6', o6.er.length === 0 && t6.er.length === 0, '0 page errors on the two window pages', J(o6.er.concat(t6.er).slice(0, 5)));
   // L3
   verdict('L3', errs.length === 0, '0 page errors', J(errs.slice(0, 5)));
 
