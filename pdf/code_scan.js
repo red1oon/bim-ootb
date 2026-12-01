@@ -3,7 +3,7 @@
 // code_scan.js - find the QR codes on a PDF's pages, ON THE DEVICE (bim-compiler prompts/SHEET_FRONT_DOOR.md §43 (2)). The page is drawn by pdf.js on a canvas and read by
 //   (1) the browser's own BarcodeDetector where it exists, else (2) jsQR 1.4.0 (Apache-2.0, lib/jsqr/, vendored UNMODIFIED, sha256 beside it), loaded LAZILY: only when a page might carry a code
 //   (it holds a picture, or hundreds of drawn rectangles - a code drawn as vectors). A page that cannot carry one is never drawn for this and no decoder is fetched. No network beyond the page's own files.
-// API: scan(pdfjsLib, doc, { onCode, noDetector }) -> { codes:[{ page, bytes, via, box }],   box = { x, y, w, h } FRACTIONS of the page, top-left origin (§49.1 (1): the bubble's target sits on it) pages, might, drawn, decoder:'none'|'BarcodeDetector'|'jsQR', loaded, ms }
+// API: scan(pdfjsLib, doc, { onCode, onPage(p, n, foundSoFar), noDetector }) -> { codes:[{ page, bytes, via, box }],   box = { x, y, w, h } FRACTIONS of the page, top-left origin (§49.1 (1): the bubble's target sits on it) pages, might, drawn, decoder:'none'|'BarcodeDetector'|'jsQR', loaded, ms }
 //      mightCarry(pdfjsLib, page) -> { might, images, paths }      the cheap test (the page's operator list; nothing drawn)
 //      DECODER: { loads } how many times the fallback decoder was fetched this session (the lazy witness reads it)
 // Limits: a code smaller than about 20 pixels a module at 1800 px across is not found; BarcodeDetector hands back TEXT (a payload in a non-UTF-8 character set may differ from jsQR's bytes).
@@ -46,6 +46,7 @@
   async function scan(pdfjsLib, doc, opts) {
     opts = opts || {}; var t0 = Date.now(), out = { codes: [], pages: doc.numPages, might: 0, drawn: 0, decoder: 'none', loaded: false, ms: 0 }, det = null, detTried = false;
     for (var p = 1; p <= doc.numPages; p++) {
+      if (opts.onPage) { try { opts.onPage(p, doc.numPages, out.codes.length); } catch (e) { /* the page's own business */ } }   // §49.4 (1): the page says how far the search is
       var page = await doc.getPage(p), m = await mightCarry(pdfjsLib, page);
       if (!m.might) { page.cleanup(); continue; }
       out.might++;
