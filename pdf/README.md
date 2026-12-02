@@ -76,7 +76,7 @@ The PDF page and Sheet history need about 4 MB, not 580 MB. Copy these items out
 
 The ERP is in the same download, so it runs from the same server. Its login card asks you to pick, not to type: choose the tenant **GardenWorld**, then the user **GardenAdmin**, then press **Log In**. No password is asked. If you want to drop a workbook on it, choose the organisation **HQ** on the second step of the login.
 
-To try the drop, open <http://127.0.0.1:8000/erp/sheet_addin/file_it.html>, press **Get a sample invoice**, then drag the downloaded `.xlsx` onto the ERP screen. A draft invoice appears; nothing is completed or posted until you press Complete.
+To try the drop, open <http://127.0.0.1:8000/pdf/>, press **Try a sample invoice**, press **Mark for the ERP** and mark the invoice, press **Download PDF**, then drag the downloaded file onto the ERP screen. A draft invoice appears; nothing is completed or posted until you press Complete.
 
 A PDF works the same way. On the PDF page press **Try a sample invoice**, press **Mark for the ERP**, say which text is the partner, the date and the lines, press **Download PDF**, and drag the saved PDF onto the ERP screen. The ERP reads the page again, checks that the file was not changed behind the PDF page's back, and drafts the invoice with the PDF attached. To read a PDF the ERP uses the same files as the PDF page (the folders `pdf` and `modeller/lib/pdfjs`), so keep them beside `erp` in the folder you serve; they are in the full download. The short list above does not include the ERP.
 
@@ -99,7 +99,7 @@ Download the ZIP again, or in the folder you cloned run `git pull`. The PDF page
 
 ## Important links
 
-- **Guides:** [how to use the PDF page, Sheet history and File it](https://red1oon.github.io/BIMCompiler/PdfPageGuide/) · [the ERP user guide](https://red1oon.github.io/BIMCompiler/ERPUserGuide/) · [fully offline and air-gapped install of the whole app](https://red1oon.github.io/BIMCompiler/OFFLINE_INSTALL_GUIDE/)
+- **Guides:** [how to use the PDF page and Sheet history](https://red1oon.github.io/BIMCompiler/PdfPageGuide/) · [the ERP user guide](https://red1oon.github.io/BIMCompiler/ERPUserGuide/) · [fully offline and air-gapped install of the whole app](https://red1oon.github.io/BIMCompiler/OFFLINE_INSTALL_GUIDE/)
 - **The live pages:** [PDF page](https://red1oon.github.io/bim-ootb/pdf/) · [Sheet history](https://red1oon.github.io/bim-ootb/history/) · [the ERP](https://red1oon.github.io/bim-ootb/erp/idempiere.html)
 - **The source code of these pages:** <https://github.com/red1oon/bim-ootb>
 - **iDempiere itself.** The ERP here follows iDempiere's windows and rules in a browser tab; it is not the iDempiere server. To run the real server: the official site <https://www.idempiere.org/>, its installation documentation <https://docs.idempiere.org/docs/basic-installation>, its source code <https://github.com/idempiere/idempiere>, and its live test sites, which need no install: <https://www.idempiere.org/test-sites/>.

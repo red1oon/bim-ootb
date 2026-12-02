@@ -12,12 +12,10 @@ const ROOT = path.resolve(__dirname, '..', '..');
 // The denominator: the row names these pages in this order; the doors are the short addresses that are not the page itself.
 const PAGES = [
   { name: 'PDF', file: 'pdf/index.html' },
-  { name: 'Sheet history', file: 'erp/sheet_addin/history.html' },
-  { name: 'File it', file: 'erp/sheet_addin/file_it.html' }
+  { name: 'Sheet history', file: 'erp/sheet_addin/history.html' }
 ];
 const DOORS = [
-  { file: 'history/index.html', target: 'erp/sheet_addin/history.html' },
-  { file: 'file-it/index.html', target: 'erp/sheet_addin/file_it.html' }
+  { file: 'history/index.html', target: 'erp/sheet_addin/history.html' }
 ];
 
 function rel(fromFile, href) {                 // href as the browser resolves it from that file; a folder href means its index.html
@@ -97,7 +95,7 @@ if (process.env.DOORURL_MUTANTS === '1') {
   const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const M = [
     ['door drops the hash', 'U1', { 'history/index.html': rd('history/index.html').replace(" + location.hash", '') }],
-    ['door to a missing page', 'U1', { 'erp/sheet_addin/file_it.html': null }],
+    ['door to a missing page', 'U1', { 'erp/sheet_addin/history.html': null }],
     ['row link to a missing file', 'U2', { 'pdf/index.html': rd('pdf/index.html').replace('../erp/sheet_addin/history.html"', '../erp/sheet_addin/histroy.html"') }],
     ['current page linked', 'U2', { 'erp/sheet_addin/history.html': rd('erp/sheet_addin/history.html').replace('<b aria-current="page">Sheet history</b>', '<a href="history.html">Sheet history</a>') }]
   ];

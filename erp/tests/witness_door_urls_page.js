@@ -29,7 +29,7 @@ srv.listen(0, async () => {
   const p = await br.newPage();
   const bp = await br.newPage(); await bp.goto(B + 'erp/sheet_addin/history.html', { waitUntil: 'domcontentloaded' }); const BASE = await bp.evaluate(() => history.length); await bp.close();
   console.log('§DOORURL-BROWSER-BASE historyLength of a direct visit=' + BASE + ' (a door that adds no Back entry reads the same)');
-  for (const [short, want, cur] of [['history/?a=1#b', 'erp/sheet_addin/history.html?a=1#b', 'Sheet history'], ['file-it', 'erp/sheet_addin/file_it.html', 'File it'], ['pdf/', 'pdf/', 'PDF']]) {
+  for (const [short, want, cur] of [['history/?a=1#b', 'erp/sheet_addin/history.html?a=1#b', 'Sheet history'], ['pdf/', 'pdf/', 'PDF']]) {
     const fresh = await br.newPage();
     await fresh.goto(B + short, { waitUntil: 'domcontentloaded' });
     await fresh.waitForFunction((w) => location.href.endsWith(w), { timeout: 8000 }, want).catch(() => {});
@@ -41,7 +41,7 @@ srv.listen(0, async () => {
     await fresh.close();
   }
   await p.goto(B + 'pdf/', { waitUntil: 'domcontentloaded' });
-  for (const [click, want] of [['Sheet history', 'erp/sheet_addin/history.html'], ['File it', 'erp/sheet_addin/file_it.html'], ['PDF', 'pdf/']]) {
+  for (const [click, want] of [['Sheet history', 'erp/sheet_addin/history.html'], ['PDF', 'pdf/']]) {
     const [a] = await p.$$('xpath/.//nav[@class="apps"]//a[text()="' + click + '"]');
     if (!a) { judged++; fail++; console.log('§DOORURL-BROWSER-ROW clicked="' + click + '" NO LINK FAIL'); continue; }
     await Promise.all([p.waitForNavigation({ waitUntil: 'domcontentloaded' }), a.click()]);

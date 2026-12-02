@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Copyright (c) 2025-2026 Redhuan D. Oon  SPDX-License-Identifier: MIT
-// W-KILLER-USE - the three front-door pages (PDF, Sheet history, File it) judged as a NEWCOMER would meet them: from the short address, with no file of
+// W-KILLER-USE - the front-door pages (PDF, Sheet history; File it retired, §54 D1) judged as a NEWCOMER would meet them: from the short address, with no file of
 // their own, at phone and desktop width, and walking ACROSS the pages with what each one handed them. Implementing bim-compiler
 // prompts/SHEET_FRONT_DOOR.md §16 - Witness: W-KILLER-USE. Each claim names the usability issue it exposes (see the spec). A FAIL is a finding.
 // Run: env -u DBUS_SESSION_BUS_ADDRESS node erp/tests/witness_killer_usability.js                      (this tree, served under /bim-ootb/)
@@ -14,8 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.db': 'application/octet-stream', '.gz': 'application/gzip' };
 const PAGES = [
   { name: 'PDF', short: 'pdf/', main: '#b-open' },
-  { name: 'Sheet history', short: 'history/', main: 'label[for=file]' },
-  { name: 'File it', short: 'file-it/', main: 'label[for=file]' }
+  { name: 'Sheet history', short: 'history/', main: 'label[for=file]' }
 ];
 const VIEWS = [{ id: 'desktop', vp: { width: 1280, height: 800 } }, { id: 'phone', vp: { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } }];
 
@@ -61,7 +60,6 @@ async function arrived(dir, re, ms) { for (let t = 0; t < (ms || 15000); t += 20
       for (const pg of PAGES) {
         const t = await newPage(br, view); const t0 = Date.now();
         await t.p.goto(B + pg.short, { waitUntil: 'networkidle2', timeout: 60000 });
-        if (pg.name === 'File it') await waitFor(t.p, () => !/Loading/.test((document.getElementById('engine') || {}).textContent || ''), null, 60000);
         const ms = Date.now() - t0;
         const m = await t.p.evaluate((sel) => {
           const vis = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
@@ -159,24 +157,7 @@ async function arrived(dir, re, ms) { for (let t = 0; t < (ms || 15000); t += 20
         const pend = await p.$$eval('#pending li', (l) => l.map((x) => x.textContent.slice(0, 80)));
         claim('J2-no-phantom ' + tag, pend.length === 0, 'opened straight from the PDF page, the page lists ' + pend.length + ' changes nobody made: ' + JSON.stringify(pend) + ' stampDisabled=' + sb);
       }
-      // J3 on to File it by the row, with the same file
-      const [fl] = await p.$$('xpath/.//nav[@class="apps"]//a[text()="File it"]');
-      if (fl) await Promise.all([p.waitForNavigation({ waitUntil: 'networkidle2', timeout: 60000 }), fl.click()]);
-      await waitFor(p, () => !/Loading/.test(document.getElementById('engine').textContent), null, 60000);
-      if (fX) {
-        await upload(p, 'label[for=file]', fX); await sleep(1200);
-        const op = await p.$eval('#opened', (e) => e.textContent), can = await p.$eval('#b-file', (b) => !b.disabled);
-        let vv = '';
-        if (can) { await p.click('#b-file'); await waitFor(p, () => !/Working/.test(document.getElementById('verdict').textContent), null, 30000); vv = await p.$eval('#verdict', (e) => e.textContent); }
-        const said = op + ' | ' + vv;
-        claim('J3-refused-in-words ' + tag, /sample|mark|_door_tags|invoice cells/i.test(said) && t.errs.length === 0, 'fileItEnabled=' + can + ' said="' + said.slice(0, 220) + '"');
-      }
-      await p.click('#b-sample'); await sleep(1500);
-      await waitFor(p, () => !document.getElementById('b-file').disabled, null, 15000);
-      await p.click('#b-file');
-      await waitFor(p, () => !/Working/.test(document.getElementById('verdict').textContent) && document.getElementById('verdict').dataset.verdict, null, 60000);
-      const fv = await p.$eval('#verdict', (e) => e.dataset.verdict + ': ' + e.textContent), erp = await p.$eval('#b-erp', (a) => !a.hidden);
-      claim('J3-sample-files ' + tag, /^FILED/.test(fv) && erp, 'verdict="' + fv.slice(0, 120) + '" openInErp=' + erp);
+      // J3 (on to File it) retired with the File it page (SHEET_FRONT_DOOR §54 D1): the way into the ERP is a file dragged onto it, judged by W-DOOR-DROP
       console.log('§USE-ERRORS ' + tag + ' pageErrors=' + t.errs.length + (t.errs.length ? ' ' + JSON.stringify(t.errs.slice(0, 3)) : ''));
       await p.close();
     }
