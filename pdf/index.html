@@ -169,6 +169,10 @@
 <script src="add_text_ui.js"></script>
 <script src="forms.js"></script>
 <script src="forms_ui.js"></script>
+<script src="explain.js"></script>
+<script src="explain_ui.js"></script>
+<script src="verify.js"></script>
+<script src="verify_ui.js"></script>
 <script src="readme_panel.js"></script>
 <script>
 (function () {
@@ -185,7 +189,7 @@
   function cost(why) { console.log('§PDFED-COST why=' + why + ' pages=' + (S.info ? S.info.pages : 0) + ' canvasesAlive=' + alive() + ' renders=' + S.renders + ' releases=' + S.releases + ' heapMB=' + heap()); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-  async function closeDoc() { if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.base = null; S.editPage = 1; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); syncPageSel(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
+  async function closeDoc() { if (window.VerifyUI) VerifyUI.reset(); if (window.ExplainUI) ExplainUI.reset(); if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.base = null; S.editPage = 1; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); syncPageSel(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
 
   async function openBytes(bytes, name, password) {
     // two opens that overlap (a drop during a slow open, a double tap on the sample): the LAST one asked for wins, the other backs off at each step and
@@ -215,6 +219,7 @@
     var c = S.check = await PdfHistory.check(SheetHistory, ReportReader, r.history, r.items);
     var ad = PdfHistory.adopt(c, r.history || []); S.history = ad.history; S.lines = ad.lines; S.snap = ad.snap; S.brk = ad.brk;
     console.log('§PDFHIST-OPEN state=' + c.state + ' entries=' + c.entries + (c.state === 'broken' ? ' brokenAt=' + c.brokenAt + ' why="' + c.why + '"' : '') + (c.state === 'ok' || c.state === 'mismatch' ? ' cells=' + c.of + ' differ=' + c.differ + ' pages=' + c.pages.join(',') : '') + (c.first ? ' kind=' + c.kind + ' first=' + c.first.cell + ' printed=' + c.first.printed + ' history=' + c.first.history : '') + ' continued=' + (S.history.length > 0));
+    if (window.VerifyUI) VerifyUI.opened(bytes, name, c);   // F2a: the file AS OPENED and what its history check said; the panel reads both
     await showHistory();
     await buildLayer(); if (o !== S.opens) return r;   // the edit layer over page 1 (SHEET_FRONT_DOOR §18.5)
     var prot = !!(S.layer && S.layer.fileWhy && S.layer.fileWhy.reason === 'encrypted');   // a password-protected file: read and shown, never edited; Download PDF hands back the file exactly as it came (§38 D1)
@@ -660,12 +665,12 @@
     document.querySelectorAll('.el-layer').forEach(function (x) { if (x.parentNode !== div) x.remove(); });   // one layer at a time: the page that was edited before has none now
     L.ui = EditLayer.mount(div, S.info.sizes[L.page - 1], L, {
       edit: layerEdit, busy: function () { return S.busy; },
-      locked: function (t) { stat('Locked: ' + t.why + '.'); console.log('§EDSHEET-LOCKED id=' + t.id + ' kind=' + t.kind + ' lock=' + t.lock + ' why="' + t.why + '"'); },
-      total: function (t, m) { stat(m.cell + ' = ' + m.formula + ' = ' + m.sumText + (m.ok ? ', as printed.' : '; the page prints ' + m.printed + ': a gap of ' + m.gapText + '.')); console.log('§EDSHEET-TOTAL cell=' + m.cell + ' formula=' + m.formula + ' computed=' + m.computed + ' printed=' + m.printed + ' ok=' + m.ok + ' lit=' + EditLayer.cellsOf(m.range).length); },
+      locked: function (t) { stat('Locked: ' + t.why + '.'); console.log('§EDSHEET-LOCKED id=' + t.id + ' kind=' + t.kind + ' lock=' + t.lock + ' why="' + t.why + '"'); if (window.ExplainUI) ExplainUI.click(t); },
+      total: function (t, m) { if (window.ExplainUI) ExplainUI.click(t); stat(m.cell + ' = ' + m.formula + ' = ' + m.sumText + (m.ok ? ', as printed.' : '; the page prints ' + m.printed + ': a gap of ' + m.gapText + '.')); console.log('§EDSHEET-TOTAL cell=' + m.cell + ' formula=' + m.formula + ' computed=' + m.computed + ' printed=' + m.printed + ' ok=' + m.ok + ' lit=' + EditLayer.cellsOf(m.range).length); },
       select: function (cells, sum, n) { stat(n ? 'Sum ' + sum + ' \u00b7 count ' + n + ' (' + cells[0] + (n > 1 ? ' .. ' + cells[n - 1] : '') + ')' : 'No number in the box you drew.'); console.log('§EDSHEET-SELECT count=' + n + ' sum=' + sum + ' cells=' + cells.join(',')); },
       picture: function (t) { PicturesUI.select(t); },
       empty: function () { if (window.PicturesUI) PicturesUI.clear(); stat('Nothing to edit here: drawings and pictures that cannot be adjusted stay exactly as they are.'); console.log('§EDSHEET-EMPTY'); },
-      pick: function (t) { if (t.cell && S.lines.length) { $('hist-cell').value = t.cell; storyOf(t.cell); } },
+      pick: function (t) { if (window.ExplainUI) ExplainUI.click(t); if (t.cell && S.lines.length) { $('hist-cell').value = t.cell; storyOf(t.cell); } },
       accept: accept,
       opened: function (t, dy) { console.log('§EDSHEET-EDITOR id=' + t.id + ' cell=' + (t.cell || '') + ' kind=' + t.kind + ' windowScrolled=' + dy); }
     });
@@ -924,6 +929,12 @@
   document.addEventListener('drop', function (e) { e.preventDefault(); take(e.dataTransfer.files[0]); });
   if (window.PicturesUI) PicturesUI.attach({ S: S, swapTo: swapTo, pushUndo: pushUndo, afterChange: afterChange, stat: stat });   // E3a: adjust an existing picture (pictures_ui.js)
   if (window.PicturesAdd) PicturesAdd.attach({ S: S, stat: stat });   // E3b: add a picture, a signature or stamp (pictures_add.js)
+  // F2a / F2b (bim-compiler prompts/PDF_EDITING_BASICS.md F2): Verify this file (verify_ui.js) and Explain this figure (explain_ui.js); both read what the page already holds
+  var exMemo = null;
+  function exRead(p) { if (!S.info || p < 1 || p > S.info.pages) return null; if (S.layer && S.layer.page === p) return S.layer.R; var m = exMemo && exMemo.k === S.info ? exMemo : (exMemo = { k: S.info, r: {} }); return m.r[p] || (m.r[p] = window.DoorMarks && S.marks ? marksHost.reader(p) : ReportReader.read(S.info.items, { page: p })); }
+  if (window.VerifyUI) VerifyUI.attach({ stat: stat });
+  if (window.ExplainUI) ExplainUI.attach({ read: exRead, size: function (p) { return S.info && S.info.sizes[p - 1]; }, pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, layerPage: function () { return S.layer ? S.layer.page : S.editPage; },
+    D: function () { return { RR: ReportReader, cellsOf: EditLayer.cellsOf, DM: window.DoorMarks, SD: window.SheetDoor }; }, marks: function () { return S.marks && window.DoorMarks && window.SheetDoor ? { tpl: S.marks.tpl, rd: marksHost.reader } : null; } });
   window.PdfPage = { state: S, alive: alive, go: go, openBytes: openBytes, step: step };
   if (window.PdfAddTextUI) PdfAddTextUI.init({ hasFile: function () { return !!S.info && !!S.doc; }, pages: function () { return S.info ? S.info.pages : 0; }, pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, size: function (p) { return S.info.sizes[p - 1]; }, add: layerAdd, say: stat });   // E2
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () { console.log('§PDFED-OFFLINE ready=true'); }).catch(function (e) { console.log('§PDFED-OFFLINE ready=false ' + e); });
