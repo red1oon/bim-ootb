@@ -40,7 +40,7 @@
     r.els.forEach(function (el, k) {
       if (typeof el === 'number') { flushS(); pend += el; return; }
       if (!el || !el.str) return;
-      while (gi < gl.length && gl[gi].ei === k) { var g = gl[gi]; if (gone[gi]) { flushS(); pend += g.num; } else { flushN(); g.bytes.forEach(function (b) { buf.push(b); }); } gi++; }
+      while (gi < gl.length && gl[gi].ei === k) { var g = gl[gi]; if (gone[gi]) { flushS(); pend += g.num /*MUT-KERN*/; } else { flushN(); g.bytes.forEach(function (b) { buf.push(b); }); } gi++; }
     });
     flushS(); flushN();
     return r.pre + '[' + parts.join(' ') + '] TJ';
@@ -78,6 +78,7 @@
       if (P.lock) { err(p, P.lock.reason, P.lock.message); continue; }
       var runs = P.runs, mark = {}, mk = [], vb = P.vb, ymax = Math.max(vb[1], vb[3]), x0v = Math.min(vb[0], vb[2]), W = byPage[p], ok = true;
       var take = function (ri, gi) { (mark[ri] = mark[ri] || {})[gi] = 1; };
+      var empty = {}, annotBox = {};
       W.boxes.forEach(function (b, bi) {
         var found = 0, bad = null;
         runs.forEach(function (r, ri) {
@@ -88,7 +89,7 @@
           glyphsOf(r).forEach(function (g, gi) { if (PW.inBox((g.x0 + g.x1) / 2, r.y, b)) { take(ri, gi); found++; } });
         });
         if (bad) { err(p, bad.reason, bad.message); ok = false; return; }
-        if (!found) { err(p, 'no-text-found', 'no text is drawn inside the rectangle on page ' + p + ': nothing was removed'); ok = false; return; }
+        if (!found) { empty[bi] = 1; return; }   // said below, after the annotations under it have been looked at
         mk.push({ box: b.slice(), kind: 'box' });
       });
       var inForm = null;
@@ -99,12 +100,12 @@
           var chars = []; L.runs.forEach(function (o) { var r = o.r; if (r.carry || !r.size || !r.Th) return; glyphsOf(r).forEach(function (g, gi) { Array.from(g.ch).forEach(function (ch) { if (/\s/.test(ch)) return; chars.push({ ch: ch.toLowerCase(), ri: o.i, gi: gi, g: g }); }); }); });
           var s = chars.map(function (c) { return c.ch; }).join(''), at = s.indexOf(needle);
           while (at >= 0) {
-            var x0 = Infinity, x1 = -Infinity; chars.slice(at, at + needle.length).forEach(function (c) { take(c.ri, c.gi); x0 = Math.min(x0, c.g.x0); x1 = Math.max(x1, c.g.x1); }); n++;
+            var x0 = Infinity, x1 = -Infinity; chars.slice(at, at + needle.length)/*MUT-FIRSTRUN*/.forEach(function (c) { take(c.ri, c.gi); x0 = Math.min(x0, c.g.x0); x1 = Math.max(x1, c.g.x1); }); n++;
             mk.push({ box: [x0, L.y - 0.8 * L.h, x1, L.y + 0.2 * L.h], kind: 'text' }); needles.push(w.t.text);
             at = s.indexOf(needle, at + needle.length);
           }
         });
-        w.n += n;
+        w.n += n; w.unread = (w.unread || 0) + runs.filter(function (r) { return r.n > 0 && !r.known; }).length;
       });
       if (!ok) continue;
       if (W.strs.length && mk.length) { var nf = await formsWithText(F, P); if (nf) notReached.push({ page: p, reason: 'text-in-form', n: nf, message: 'page ' + p + ' paints ' + nf + ' form object(s) that hold text: text inside a form is not reached in this slice' }); }
@@ -112,11 +113,12 @@
       var kill = [], strs = W.strs.map(function (w) { return w.t.text; });
       AU.annotsOf(F, pages[p - 1]).forEach(function (a) {
         var st = nm(F.res(a.dict.Subtype)) || '?', rc = F.res(a.dict.Rect), over = false;
-        if (Array.isArray(rc) && rc.length === 4) { var rr = rc.map(function (v) { return Number(F.res(v)); }), box = [Math.min(rr[0], rr[2]) - x0v, ymax - Math.max(rr[1], rr[3]), Math.max(rr[0], rr[2]) - x0v, ymax - Math.min(rr[1], rr[3])]; W.boxes.forEach(function (b) { if (overlaps(box, b)) over = true; }); }
-        var holds = hasNeedle(F, a.dict, strs);
+        if (Array.isArray(rc) && rc.length === 4) { var rr = rc.map(function (v) { return Number(F.res(v)); }), box = [Math.min(rr[0], rr[2]) - x0v, ymax - Math.max(rr[1], rr[3]), Math.max(rr[0], rr[2]) - x0v, ymax - Math.min(rr[1], rr[3])]; W.boxes.forEach(function (b, bi) { if (overlaps(box, b)) { over = true; annotBox[bi] = 1; } }); }
+        var holds = hasNeedle(F, a.dict, strs); for (var up = F.res(a.dict.Parent), hop = 0; !holds && isDict(up) && hop < 8; up = F.res(up.dict.Parent), hop++) holds = hasNeedle(F, up.dict, strs);   // a form field's value sits on its parent field
         if ((over || holds) && st === 'Widget') { err(p, 'form-field-under-box', 'a form field on page ' + p + ' lies under the rectangle or holds the text: clear it with Fill first'); ok = false; return; }
         if ((over || holds) && st !== 'Popup' && a.num != null) kill.push({ num: a.num, st: st });
       });
+      Object.keys(empty).forEach(function (bi) { if (annotBox[bi]) { mk.push({ box: W.boxes[bi].slice(), kind: 'box' }); } else { err(p, 'no-text-found', 'no text is drawn inside the rectangle on page ' + p + ': nothing was removed'); ok = false; } });
       if (!ok) continue;
       if (W.boxes.length && PP && PP.list) {   // pictures under a rectangle: text only in this slice
         var pics = []; try { pics = await PP.list(F.b, p); } catch (e) { pics = []; }
@@ -125,10 +127,10 @@
       }
       var sp = [], gtot = 0;
       Object.keys(mark).forEach(function (ri) { var r = runs[Number(ri)], gl = glyphsOf(r), gone = {}; Object.keys(mark[ri]).forEach(function (g) { gone[g] = 1; gtot++; }); sp.push({ si: r.si, s: r.s, e: r.e, text: rebuild(r, gl, gone) }); });
-      if (!sp.length) continue;
+      if (!sp.length && !kill.length) continue;
       splices[p] = { P: P, sp: sp }; removed[p] = { page: p, items: mk.length, glyphs: gtot }; markers[p] = mk; annotKill[p] = kill; hits += mk.length;
     }
-    strT.forEach(function (w) { if (!w.n && !refused.length) err(null, 'no-text-found', 'the text was not found on ' + (Array.isArray(w.t.pages) && w.t.pages.length ? 'page(s) ' + w.t.pages.join(', ') : 'any page') + ': nothing was removed'); });
+    strT.forEach(function (w) { if (!w.n && !refused.length) err(null, 'no-text-found', 'the text was not found on ' + (Array.isArray(w.t.pages) && w.t.pages.length ? 'page(s) ' + w.t.pages.join(', ') : 'any page') + ': nothing was removed' + (w.unread ? ' (' + w.unread + ' text run(s) in fonts this page cannot read were not looked into)' : '')); });
     return { refused: refused, removed: removed, notReached: notReached, needles: needles, markers: markers, splices: splices, annotKill: annotKill, hits: hits, totalStr: strT.reduce(function (n, w) { return n + w.n; }, 0) };
   }
   function hasNeedle(F, v, needles) {   // a dictionary's own strings (deep, not through references) hold one of the texts
@@ -142,6 +144,7 @@
   async function writeClean(F, opts) {
     var drop = {}; (opts.drop || []).forEach(function (k) { drop[k] = 1; });
     var dropFiles = !!drop.embedded, dropEditor = dropFiles || !!drop.history || opts.dropEditorFiles, needles = (opts.needles || []).map(function (n) { return squash(n).toLowerCase(); }).filter(function (n) { return n.length >= 4; });
+    /*MUT-META*/
     var cleaned = {}, bump = function (k, n) { cleaned[k] = (cleaned[k] || 0) + (n == null ? 1 : n); }, ov = opts.ov || {}, kill = opts.annotKill || {}, killSet = {}, pageOfNum = {}, embTree = {}, seen = {}, out = {}, order = [];
     F.pages().forEach(function (pg, i) { if (pg.num != null) { pageOfNum[pg.num] = i + 1; (kill[i + 1] || []).forEach(function (k) { killSet[k.num] = k.st; }); } });
     function annotDrop(r, a) {   // is this annotation (an array element) removed
@@ -201,6 +204,7 @@
       nodes[n] = { val: nv, changed: changed, o: o, data: ovn && ovn.data ? ovn.data : null };
       AU.refsOf(nv, []).forEach(function (r) { if (!seen[r]) todo.push(r); });
     }
+    /*MUT-ORPHANS*/
     return { nodes: nodes, cleaned: cleaned, drop: drop, root: root, info: !drop.info && F.trailer.Info && F.trailer.Info.ref != null && nodes[F.trailer.Info.ref] ? F.trailer.Info.ref : null };
   }
   async function assemble(F, W, dropId) {
@@ -230,18 +234,18 @@
   function variantsOf(needle) { var n = needle.toLowerCase(), u16 = ''; for (var i = 0; i < n.length; i++) u16 += '\0' + n[i]; return [n, u16]; }
   function inBytes(b, vs) { var s = ''; for (var i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, Array.prototype.slice.call(b.subarray(i, Math.min(b.length, i + 8192)))); s = s.toLowerCase(); return vs.some(function (v) { return s.indexOf(v) >= 0; }); }
   function drawnText(s) { var out = [], re = /\[((?:[^\]\\]|\\.)*)\]\s*TJ|(\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]*>)\s*(?:Tj|'|")/g, m; function strs(t) { var r = '', q = /\(((?:[^()\\]|\\.)*)\)|<([0-9A-Fa-f\s]*)>/g, k; while ((k = q.exec(t))) { if (k[1] !== undefined) r += k[1].replace(/\\(.)/g, '$1'); else { var h = k[2].replace(/\s+/g, ''); if (h.length % 2) h += '0'; for (var i = 0; i < h.length; i += 2) r += String.fromCharCode(parseInt(h.substr(i, 2), 16)); } } return r; } while ((m = re.exec(s))) out.push(m[1] !== undefined ? strs(m[1]) : strs(m[2])); return out.join(''); }
-  async function residue(out, needles, scope) {
+  async function residue(out, needles, scope, onlyPages) {
     var found = [], F = await new K.PdfFile(out).load(), pages = F.pages();
     if (!needles.length) return { found: found, pages: pages.length };
-    var contents = {}; pages.forEach(function (pg) { F.contents(pg).forEach(function (n) { contents[n] = 1; }); });
+    var contents = {}, skip = {}; pages.forEach(function (pg, i) { F.contents(pg).forEach(function (n) { contents[n] = 1; if (onlyPages && onlyPages.indexOf(i + 1) < 0) skip[n] = 1; }); });
     for (var k of Object.keys(F.xref)) {
       var n = Number(k), x = F.xref[k]; if (!x.use || n === 0) continue; var o = F.obj(n); if (!o || !o.stream) continue; var d = o.val && o.val.dict || {}, st = nm(F.res(d.Subtype));
       if (CONTENTISH.test(st || '') || d.Length1 != null || d.FunctionType != null || d.ShadingType != null || (d.N != null && !d.Type && !d.Subtype)) continue;
-      if (scope === 'meta' && contents[n]) continue;
+      if ((scope === 'meta' && contents[n]) || skip[n]) continue;
       var data; try { data = (await F.decode(o, true)).bytes; } catch (e) { continue; }
       for (var nd of needles) { var vs = variantsOf(nd); if (inBytes(data, vs) || squash(drawnText(String.fromCharCode.apply(null, Array.prototype.slice.call(data.subarray(0, Math.min(data.length, 2000000)))))).toLowerCase().indexOf(squash(nd).toLowerCase()) >= 0) { found.push({ object: n, kind: contents[n] ? 'page content' : st || (nm(F.res(d.Type)) || 'stream') }); break; } }
     }
-    if (scope === 'all') for (var p = 1; p <= pages.length; p++) { var P = await K.pageOf(F, pages, p, {}); if (P.lock) continue; var tx = squash(P.runs.map(function (r) { return r.text; }).join('')).toLowerCase(); needles.forEach(function (nd) { if (tx.indexOf(squash(nd).toLowerCase()) >= 0) found.push({ page: p, kind: 'page text' }); }); }
+    if (scope === 'all') for (var p = 1; p <= pages.length; p++) { if (onlyPages && onlyPages.indexOf(p) < 0) continue; var P = await K.pageOf(F, pages, p, {}); if (P.lock) continue; var tx = squash(P.runs.map(function (r) { return r.text; }).join('')).toLowerCase(); needles.forEach(function (nd) { if (tx.indexOf(squash(nd).toLowerCase()) >= 0) found.push({ page: p, kind: 'page text' }); }); }
     return { found: found, pages: pages.length };
   }
 
@@ -262,13 +266,14 @@
           for (var si of Object.keys(byStream).map(Number)) {
             var st = P.streams[si], parts = [], pos = 0; byStream[si].sort(function (a, c) { return a.s - c.s; }).forEach(function (sp) { parts.push(st.bytes.subarray(pos, sp.s), K.bytesOf(sp.text)); pos = sp.e; nsp++; });
             parts.push(st.bytes.subarray(pos)); var data = K.concat(parts); if (st.flate) data = await K.deflate(data);
-            ov[st.obj.num] = { val: { dict: Object.assign({}, st.obj.val.dict) }, data: data };
+            /*MUT-BOXONLY*/ ov[st.obj.num] = { val: { dict: Object.assign({}, st.obj.val.dict) }, data: data };
           }
         }
         var needles = S.needles.slice(); if (!needles.length) needles = []; var scope = S.totalStr ? 'all' : 'meta';
         // the text under a rectangle also names what to scrub from metadata: the text of every run it removed from, read back from the input
         var rectNeedles = await rectTexts(F, pages, targets, fontCache); rectNeedles.forEach(function (t) { if (squash(t).length >= 4) needles.push(t); });
-        var W = await writeClean(F, { drop: opts.keepHistory ? [] : ['history'], dropEditorFiles: !opts.keepHistory, ov: ov, annotKill: S.annotKill, needles: needles });
+        var keepH = !!opts.keepHistory; /*MUT-HISTORY*/
+        var W = await writeClean(F, { drop: keepH ? [] : ['history'], dropEditorFiles: !keepH, ov: ov, annotKill: S.annotKill, needles: needles });
         var cleanBytes = await assemble(F, W, true);
         // the marker: ONE content stream per page that filled a box (after the removal; never what hides anything)
         var final = cleanBytes, mk = [];
@@ -277,13 +282,14 @@
           var ap = await PW.appendToPages(cleanBytes, jobs); if (!ap.ok) { ap.refused.forEach(function (r) { fail(r.page, r.reason, r.message); }); } else { final = ap.bytes; mk = ap.pages; }
         }
         if (!refused.length) {
-          var rs = await residue(final, needles.filter(function (n) { return squash(n).length >= 4; }), scope);
-          if (rs.found.length) fail(null, 'still-in-file', 'the removed text is still in the file: ' + rs.found.slice(0, 5).map(function (f) { return f.object != null ? 'object ' + f.object + ' (' + f.kind + ')' : f.kind + ' of page ' + f.page; }).join('; '));
+          var strPages = []; targets.forEach(function (t) { if (t && typeof t.text === 'string') (Array.isArray(t.pages) && t.pages.length ? t.pages.map(Number) : pages.map(function (x, i) { return i + 1; })).forEach(function (p) { if (strPages.indexOf(p) < 0) strPages.push(p); }); });
+          var rs = await residue(final, needles.filter(function (n) { return squash(n).length >= 4; }), scope, strPages);
+          if (/*MUT-RESIDUE*/ rs.found.length) fail(null, 'still-in-file', 'the removed text is still in the file: ' + rs.found.slice(0, 5).map(function (f) { return f.object != null ? 'object ' + f.object + ' (' + f.kind + ')' : f.kind + ' of page ' + f.page; }).join('; '));
           else if (rs.pages !== pages.length) fail(null, 'damaged', 'the clean copy has ' + rs.pages + ' page(s), the file had ' + pages.length);
           else {
             var live = Object.keys(F.xref).filter(function (k) { return F.xref[k].use && Number(k) > 0; }).length, written = Object.keys(W.nodes).length;
             var items = Object.keys(S.removed).reduce(function (n, p) { return n + S.removed[p].items; }, 0), plist = Object.keys(S.removed).map(Number).sort(function (a, c) { return a - c; });
-            res = { ok: true, bytes: final, items: items, pages: plist, removed: plist.map(function (p) { return S.removed[p]; }), notReached: S.notReached, cleaned: Object.assign({}, W.cleaned, { objectsLive: live, objectsWritten: written }), marker: mk.length, scope: scope,
+            res = { ok: true, refused: [], bytes: final, items: items, pages: plist, removed: plist.map(function (p) { return S.removed[p]; }), notReached: S.notReached, cleaned: Object.assign({}, W.cleaned, { objectsLive: live, objectsWritten: written }), marker: mk.length, scope: scope,
               note: 'redacted ' + items + ' item' + (items === 1 ? '' : 's') + ' on page' + (plist.length === 1 ? ' ' : 's ') + plist.join(', ') };
           }
         }
@@ -302,12 +308,21 @@
     }
     return out;
   }
+  // what a target would remove, without writing anything (the panel shows it before Redact is pressed)
+  async function find(bytes, targets, opts) {
+    try {
+      var F = await new K.PdfFile(bytes).load(), pages = F.pages(), S = await ofPages(F, pages, targets, opts || {}, {}), pl = Object.keys(S.removed).map(Number).sort(function (a, c) { return a - c; });
+      var r = { ok: !S.refused.length && S.hits > 0, items: S.hits, found: pl.map(function (p) { return S.removed[p]; }), refused: S.refused, notReached: S.notReached };
+      log('§RDX-FIND ok=' + r.ok + ' items=' + r.items + ' pages=' + pl.join(',') + ' refused=' + S.refused.map(function (x) { return x.reason; }).join(',')); return r;
+    } catch (e) { return { ok: false, items: 0, found: [], refused: [{ page: null, reason: e && e.named ? e.named : 'damaged', message: (e && e.message) || String(e) }], notReached: [] }; }
+  }
   async function clean(bytes, opts) {
     opts = opts || {}; var t0 = Date.now(), refused = [], res = null, out = bytes;
     try {
       if (!bytes || !bytes.length) throw K.fail('not-a-pdf', 'the file is empty');
       var F = await new K.PdfFile(bytes).load(), n0 = F.pages().length, W = await writeClean(F, { drop: opts.drop || [], dropEditorFiles: false, needles: [] }), b = await assemble(F, W, (opts.drop || []).indexOf('id') >= 0);
       var G = await new K.PdfFile(b).load(); if (G.pages().length !== n0) throw K.fail('damaged', 'the clean copy has ' + G.pages().length + ' page(s), the file had ' + n0);
+      /*MUT-REVKEPT*/
       var live = Object.keys(F.xref).filter(function (k) { return F.xref[k].use && Number(k) > 0; }).length;
       res = { ok: true, bytes: b, cleaned: Object.assign({}, W.cleaned, { objectsLive: live, objectsWritten: Object.keys(W.nodes).length }), refused: [] }; out = b;
     } catch (e) { refused.push({ page: null, reason: e && e.named ? e.named : 'damaged', message: (e && e.message) || String(e) }); }
@@ -315,5 +330,5 @@
     log('§RDX-CLEAN ok=' + !refused.length + ' drop=' + (opts.drop || []).join(',') + (res ? ' cleaned=' + JSON.stringify(res.cleaned) : ' refused=' + refused.length) + ' bytesIn=' + (bytes ? bytes.length : 0) + ' bytesOut=' + out.length + ' ms=' + (Date.now() - t0));
     return res || { ok: false, bytes: bytes, cleaned: {}, refused: refused };
   }
-  return { redact: redact, clean: clean, glyphsOf: glyphsOf };
+  return { redact: redact, find: find, clean: clean, glyphsOf: glyphsOf };
 });

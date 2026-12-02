@@ -63,4 +63,56 @@ function multiset(a) { var m = {}; a.forEach(function (t) { m[t] = (m[t] || 0) +
 function diffToks(before, after) { var b = multiset(before), a = multiset(after), removed = [], added = []; Object.keys(b).forEach(function (k) { for (var i = 0; i < b[k] - (a[k] || 0); i++) removed.push(k); }); Object.keys(a).forEach(function (k) { for (var i = 0; i < a[k] - (b[k] || 0); i++) added.push(k); }); return { removed: removed.sort(), added: added.sort() }; }
 function objScan(bytes) { var s = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('latin1'), re = /(?:^|[\r\n])(\d+) (\d+) obj\b([\s\S]*?)\bendobj/g, m, out = {}; while ((m = re.exec(s))) out[m[1]] = m[3]; return out; }
 function raster(f, p, r) { var base = path.join(TMP, 'r' + (++seq)); cp.spawnSync('pdftoppm', ['-gray', '-r', String(r || 60), '-f', String(p), '-l', String(p), f, base]); var fn = fs.readdirSync(TMP).filter(function (x) { return x.indexOf(path.basename(base)) === 0; })[0]; return fn ? fs.readFileSync(path.join(TMP, fn)) : null; }
-module.exports = { rawFinds: rawFinds, everywhere: everywhere, readersFind: readersFind, popplerText: popplerText, gsText: gsText, minerText: minerText, pdfinfo: pdfinfo, pdfdetachList: pdfdetachList, pdfdetachAll: pdfdetachAll, tmpFile: tmpFile, sha: sha, same: same, toks: toks, diffToks: diffToks, objScan: objScan, raster: raster, streams: streams, inflated: inflated, squash: squash, TMP: TMP, EMPTY: EMPTY };
+// ── the witness harness: verdict lines, mutants by text replacement, a local server and a real headless Chromium on pdf/index.html ──
+var http = require('http');
+var ROOT = path.join(__dirname, '..', '..'), PDFD = path.join(ROOT, 'pdf');
+function harness(prefix, order, mutants) {
+  var H = { CASES: {}, MUTANT: process.env[prefix + '_MUTANT'] || '', say: function (s) { process.stdout.write(s + '\n'); }, J: JSON.stringify };
+  var MUT = H.MUTANT ? mutants[H.MUTANT] : null; H.mut = MUT;
+  H.check = function (cs, key, rule, ok, info) { var c = H.CASES[cs] = H.CASES[cs] || { judged: 0, failed: 0, inc: null }; c.judged++; if (!ok) c.failed++; H.say('  §' + prefix + '-CHECK case=' + cs + ' key=' + key + ' ' + (ok ? 'OK' : 'FAIL') + ' rule="' + rule + '"' + (ok ? '' : ' got=' + H.J(info).slice(0, 600))); };
+  H.inconclusive = function (cs, why) { var c = H.CASES[cs] = H.CASES[cs] || { judged: 0, failed: 0, inc: null }; c.inc = why; H.say('  §' + prefix + '-INCONCLUSIVE case=' + cs + ' why="' + why + '"'); };
+  H.verdict = function (cs) { var c = H.CASES[cs] || { judged: 0, failed: 0, inc: null }, v = c.failed ? 'FAIL' : !c.judged || c.inc ? 'INCONCLUSIVE' : 'PASS'; H.say('§' + prefix + '-' + cs + ' verdict=' + v + (c.inc ? ' why="' + c.inc + '"' : '') + ' judged=' + c.judged + ' failed=' + c.failed + (H.MUTANT ? ' mutant=' + H.MUTANT : '')); return v; };
+  H.guard = async function (cs, fn) { try { await fn(); } catch (e) { H.check(cs, 'crash', 'the case runs', false, String(e && e.stack || e).slice(0, 500)); } };
+  H.finish = function () { var vs = order.map(H.verdict), failed = vs.filter(function (v) { return v === 'FAIL'; }).length, inc = vs.filter(function (v) { return v === 'INCONCLUSIVE'; }).length, judged = order.reduce(function (n, c) { return n + (H.CASES[c] ? H.CASES[c].judged : 0); }, 0), fl = order.reduce(function (n, c) { return n + (H.CASES[c] ? H.CASES[c].failed : 0); }, 0);
+    H.say('§' + prefix + '-VERDICT ' + (failed ? 'FAIL' : inc ? 'INCONCLUSIVE' : 'PASS') + ' judged=' + judged + ' failed=' + fl + ' cases=' + order.length + ' inconclusive=' + inc + (H.MUTANT ? ' mutant=' + H.MUTANT : '')); return failed ? 1 : 0; };
+  // a copy of the pdf/ files with the mutant's text replacement applied (the tree is never touched); returns the folder
+  H.mutantDir = function () {
+    if (!MUT) return PDFD; var d = fs.mkdtempSync(path.join(os.tmpdir(), prefix.toLowerCase() + '_mut_'));
+    fs.readdirSync(PDFD).filter(function (f) { return /\.(js|html)$/.test(f); }).forEach(function (f) { fs.copyFileSync(path.join(PDFD, f), path.join(d, f)); });
+    (MUT.edits || [MUT]).forEach(function (e) { var f = path.join(d, e.file), t = fs.readFileSync(f, 'utf8'); if (t.indexOf(e.from) < 0) H.say('§' + prefix + '-MUTANT-BROKEN marker not found: ' + e.from); fs.writeFileSync(f, t.replace(e.from, e.to)); });
+    return d;
+  };
+  return H;
+}
+function serve(rootDir) {   // pdf/ may be a mutated copy: /pdf/* is served from rootDir, everything else from the repo
+  var MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.pdf': 'application/pdf', '.css': 'text/css', '.md': 'text/plain' };
+  var srv = http.createServer(function (q, s) {
+    var u = decodeURIComponent(q.url.split('?')[0]), p = u.indexOf('/pdf/') === 0 && rootDir !== PDFD ? path.join(rootDir, u.slice(5)) : path.join(ROOT, u); if (/\/$/.test(p)) p += 'index.html';
+    fs.readFile(p, function (e, b) { if (e && rootDir !== PDFD && u.indexOf('/pdf/') === 0) return fs.readFile(path.join(ROOT, u), function (e2, b2) { if (e2) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': MIME[path.extname(u)] || 'application/octet-stream' }); s.end(b2); }); if (e) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream', 'cache-control': 'no-store' }); s.end(b); });
+  });
+  return new Promise(function (r) { srv.listen(0, '127.0.0.1', function () { r(srv); }); });
+}
+var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+async function launch(rootDir) {
+  var puppeteer = null; try { puppeteer = require('puppeteer'); } catch (e) { try { puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer')); } catch (e2) { return null; } }
+  var srv = await serve(rootDir), base = 'http://127.0.0.1:' + srv.address().port + '/pdf/index.html';
+  var br = await puppeteer.launch({ headless: 'new', userDataDir: path.join(TMP, 'profile' + (++seq)), args: ['--no-sandbox', '--disable-gpu'] }), pg = await br.newPage(), logs = [], errs = []; await pg.setViewport({ width: 1500, height: 950 });
+  pg.on('console', function (m) { logs.push(m.text()); }); pg.on('pageerror', function (e) { errs.push(String(e).slice(0, 200)); });
+  var cdp = await pg.target().createCDPSession(); await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: path.join(TMP, 'dl') }).catch(function () {});
+  await pg.goto(base);
+  var P = { pg: pg, logs: logs, errs: errs, br: br, srv: srv, sleep: sleep };
+  P.waitLog = async function (re, from, ms) { for (var t = 0; t < (ms || 20000); t += 50) { var l = logs.slice(from).filter(function (x) { return re.test(x); })[0]; if (l) return l; await sleep(50); } return null; };
+  P.waitFor = async function (fn, ms, arg) { for (var t = 0; t < (ms || 8000); t += 50) { var v = await pg.evaluate(fn, arg).catch(function () { return null; }); if (v) return v; await sleep(50); } return null; };
+  P.open = async function (bytes) { var f = tmpFile(bytes), n = logs.length, r = await Promise.all([pg.waitForFileChooser(), pg.click('#b-open')]); await r[0].accept([f]); var l = await P.waitLog(/^§PDFED-OPEN ok=true/, n, 30000); await P.waitLog(/^§EDSHEET-LAYER page=1/, n, 30000); await sleep(400); return l; };
+  P.bytesOf = async function (prop) { var s = await pg.evaluate(function (pp) { var u = window.PdfPage.state[pp]; if (!u) return null; var s = ''; for (var i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }, prop); return s ? new Uint8Array(Buffer.from(s, 'base64')) : null; };
+  P.targetSel = function (p, text) { return pg.evaluate(function (n, t) { var S = window.PdfPage.state; if (!S.layer || S.layer.page !== n) return null; var x = S.layer.targets.list.filter(function (q) { return q.text === t && !q.lock; })[0]; return x ? '.el-layer[data-page="' + n + '"] .el-t[data-id="' + x.id + '"]' : null; }, p, text); };
+  P.typeOn = async function (sel, text) {
+    var n = logs.length; await pg.$eval(sel, function (e) { e.scrollIntoView({ block: 'center' }); }); await sleep(150); var c = await pg.$eval(sel, function (e) { var b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    await pg.mouse.click(c.x, c.y, { clickCount: 2 }); await pg.waitForSelector('.el-ed input', { timeout: 5000 }); await pg.$eval('.el-ed input', function (i) { i.select(); }); if (text) await pg.keyboard.type(text); else await pg.keyboard.press('Delete'); await pg.keyboard.press('Enter');
+    var l = await P.waitLog(/^§EDSHEET-EDIT /, n, 15000); await P.waitLog(/^§EDSHEET-LAYER/, n, 8000); await sleep(250); return l;
+  };
+  P.download = async function () { var n = logs.length; await pg.click('#b-pdf'); var l = await P.waitLog(/^§PDFWR-DOWNLOAD/, n, 20000); return { line: l, bytes: await P.bytesOf('lastPdf') }; };
+  P.close = async function () { try { await br.close(); } catch (e) { /* gone */ } srv.close(); };
+  return P;
+}
+module.exports = { harness: harness, launch: launch, sleep: sleep, ROOT: ROOT, PDFD: PDFD, rawFinds: rawFinds, everywhere: everywhere, readersFind: readersFind, popplerText: popplerText, gsText: gsText, minerText: minerText, pdfinfo: pdfinfo, pdfdetachList: pdfdetachList, pdfdetachAll: pdfdetachAll, tmpFile: tmpFile, sha: sha, same: same, toks: toks, diffToks: diffToks, objScan: objScan, raster: raster, streams: streams, inflated: inflated, squash: squash, TMP: TMP, EMPTY: EMPTY };

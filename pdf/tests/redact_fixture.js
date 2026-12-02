@@ -38,6 +38,7 @@ async function kitchen(o) {
   if (o.labels) d.catalog.set(N('PageLabels'), ctx.obj({ Nums: [0, { S: N('D'), P: S('Zorblat-') }] }));
   if (o.thumb) p1.node.set(N('Thumb'), ctx.register(ctx.stream(new Uint8Array(12), { Width: 2, Height: 2, ColorSpace: N('DeviceRGB'), BitsPerComponent: 8 })));
   if (!o.noAttach) await d.attach(new TextEncoder().encode('Zorblat internal notes\n'), 'zorblat_notes.txt', { mimeType: 'text/plain', description: 'notes about Zorblat', creationDate: new Date(Date.UTC(2020, 0, 2)), modificationDate: new Date(Date.UTC(2020, 0, 2)) });
+  if (o.id) d.context.trailerInfo.ID = ctx.obj([L.PDFHexString.of('0123456789abcdef0123456789abcdef'), L.PDFHexString.of('fedcba9876543210fedcba9876543210')]);
   meta.infoNum = d.context.trailerInfo.Info ? d.context.trailerInfo.Info.objectNumber : null;
   var bytes = new Uint8Array(await d.save({ useObjectStreams: !!o.objstm, addDefaultPage: false }));
   meta.counts = { info: 7, xmp: 1, embedded: o.noAttach ? 0 : 1, javascript: o.js ? 1 : 0, links: 1, uris: 1, annots: 1, forms: 0, layers: o.ocg ? 1 : 0, hiddenLayers: o.ocg ? 1 : 0, bookmarks: 2, pagelabels: o.labels ? 1 : 0, thumbs: o.thumb ? 1 : 0, alt: 0, appdata: 0, unreferenced: 1 };
@@ -63,4 +64,22 @@ async function history(bytes, text) {
   var r = await SH.record([], null, { '_door_text': { A1: { v: text || ('Letter about the ' + SECRET + ' Industries contract'), f: null } } }, 'you', '2026-12-02T09:00:00.000Z');
   var e = await PW.embedFile(bytes, '_door_history.jsonl', new TextEncoder().encode(r.line + '\n')); return e.bytes;
 }
-module.exports = { kitchen: kitchen, incremental: incremental, history: history, numbers: numbers, SECRET: SECRET };
+// a hand-written one-page file: objs = { num: body string | Buffer }, objects 1 = Catalog, 2 = Pages; the cross-reference is computed (the refusal cases: a font with no widths, text inside a Form XObject)
+function rawPdf(objs) {
+  var parts = [Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', 'latin1')], pos = parts[0].length, off = {}, max = 0;
+  Object.keys(objs).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) { var b = Buffer.isBuffer(objs[n]) ? objs[n] : Buffer.from(objs[n], 'latin1'), h = Buffer.from(n + ' 0 obj\n', 'latin1'), t = Buffer.from('\nendobj\n', 'latin1'); off[n] = pos; parts.push(h, b, t); pos += h.length + b.length + t.length; if (n > max) max = n; });
+  var x = 'xref\n0 ' + (max + 1) + '\n0000000000 65535 f \n'; for (var i = 1; i <= max; i++) x += off[i] != null ? ('0000000000' + off[i]).slice(-10) + ' 00000 n \n' : '0000000000 65535 f \n';
+  parts.push(Buffer.from(x + 'trailer\n<< /Size ' + (max + 1) + ' /Root 1 0 R >>\nstartxref\n' + pos + '\n%%EOF\n', 'latin1')); return new Uint8Array(Buffer.concat(parts));
+}
+function stm(dict, data) { var b = Buffer.isBuffer(data) ? data : Buffer.from(data, 'latin1'); return Buffer.concat([Buffer.from('<< ' + dict + ' /Length ' + b.length + ' >>\nstream\n', 'latin1'), b, Buffer.from('\nendstream', 'latin1')]); }
+// text in a font this page cannot read (no widths, not a standard font): the run is found by position only, so a rectangle over it is refused
+function unreadable() { return rawPdf({ 1: '<< /Type /Catalog /Pages 2 0 R >>', 2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', 3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', 4: stm('', 'BT /F1 12 Tf 60 700 Td (Zorblat in a strange font) Tj ET'), 5: '<< /Type /Font /Subtype /Type1 /BaseFont /StrangeFace >>' }); }
+// the page paints a Form XObject that holds the word, and draws the word itself too
+function formText() { return rawPdf({ 1: '<< /Type /Catalog /Pages 2 0 R >>', 2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', 3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> /XObject << /Fm1 6 0 R >> >> >>', 4: stm('', 'BT /F1 12 Tf 60 700 Td (Zorblat on the page) Tj ET /Fm1 Do'), 5: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', 6: stm('/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >>', 'BT /F1 12 Tf 60 650 Td (Zorblat in a form) Tj ET') }); }
+async function simple(draw, o) {   // one page, Helvetica; draw(page, font, L, doc) adds what the case needs
+  var d = await L.PDFDocument.create(), f = await d.embedFont(L.StandardFonts.Helvetica), p = d.addPage([595, 842]); await draw(p, f, L, d); return new Uint8Array(await d.save({ useObjectStreams: false }));
+}
+var rotatedText = function () { return simple(function (p, f, L) { p.drawText('Zorblat sideways', { x: 300, y: 400, size: 14, font: f, rotate: L.degrees(90) }); p.drawText('Plain line with nothing rotated', { x: 60, y: 700, size: 12, font: f }); }); };
+var widgetFile = function () { return simple(function (p, f, L, d) { p.drawText('Name of the client:', { x: 60, y: 700, size: 12, font: f }); var t = d.getForm().createTextField('client'); t.setText('Zorblat'); t.addToPage(p, { x: 200, y: 690, width: 150, height: 20 }); }); };
+var pictured = function () { var PF = require('./pictures_fixture.js'); return simple(async function (p, f, L, d) { var im = await d.embedPng(PF.quadPng(64, 48)); p.drawImage(im, { x: 60, y: 600, width: 128, height: 96 }); p.drawText('Zorblat over a picture', { x: 70, y: 640, size: 12, font: f }); p.drawText('Zorblat beside it', { x: 300, y: 640, size: 12, font: f }); }); };
+module.exports = { rawPdf: rawPdf, unreadable: unreadable, formText: formText, rotatedText: rotatedText, widgetFile: widgetFile, pictured: pictured, simple: simple, kitchen: kitchen, incremental: incremental, history: history, numbers: numbers, SECRET: SECRET };
