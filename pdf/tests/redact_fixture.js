@@ -38,10 +38,13 @@ async function kitchen(o) {
   if (o.labels) d.catalog.set(N('PageLabels'), ctx.obj({ Nums: [0, { S: N('D'), P: S('Zorblat-') }] }));
   if (o.thumb) p1.node.set(N('Thumb'), ctx.register(ctx.stream(new Uint8Array(12), { Width: 2, Height: 2, ColorSpace: N('DeviceRGB'), BitsPerComponent: 8 })));
   if (!o.noAttach) await d.attach(new TextEncoder().encode('Zorblat internal notes\n'), 'zorblat_notes.txt', { mimeType: 'text/plain', description: 'notes about Zorblat', creationDate: new Date(Date.UTC(2020, 0, 2)), modificationDate: new Date(Date.UTC(2020, 0, 2)) });
+  if (o.form) { var tf = d.getForm().createTextField('client'); tf.setText('Dana Filled'); tf.addToPage(p2, { x: 60, y: 700, width: 150, height: 20 }); }
+  if (o.alt) { var root = ctx.nextRef(), el = ctx.register(ctx.obj({ Type: N('StructElem'), S: N('Figure'), Alt: S('A photo of Dana'), P: root, Pg: p1.ref })); ctx.assign(root, ctx.obj({ Type: N('StructTreeRoot'), K: [el] })); d.catalog.set(N('StructTreeRoot'), root); }
+  if (o.piece) d.catalog.set(N('PieceInfo'), ctx.obj({ MyApp: { LastModified: S('D:20200102000000Z'), Private: S('Private Application Data') } }));
   if (o.id) d.context.trailerInfo.ID = ctx.obj([L.PDFHexString.of('0123456789abcdef0123456789abcdef'), L.PDFHexString.of('fedcba9876543210fedcba9876543210')]);
   meta.infoNum = d.context.trailerInfo.Info ? d.context.trailerInfo.Info.objectNumber : null;
   var bytes = new Uint8Array(await d.save({ useObjectStreams: !!o.objstm, addDefaultPage: false }));
-  meta.counts = { info: 7, xmp: 1, embedded: o.noAttach ? 0 : 1, javascript: o.js ? 1 : 0, links: 1, uris: 1, annots: 1, forms: 0, layers: o.ocg ? 1 : 0, hiddenLayers: o.ocg ? 1 : 0, bookmarks: 2, pagelabels: o.labels ? 1 : 0, thumbs: o.thumb ? 1 : 0, alt: 0, appdata: 0, unreferenced: 1 };
+  meta.counts = { info: 7, xmp: 1, embedded: o.noAttach ? 0 : 1, javascript: o.js ? 1 : 0, links: 1, uris: 1, annots: 1, forms: o.form ? 1 : 0, layers: o.ocg ? 1 : 0, hiddenLayers: o.ocg ? 1 : 0, bookmarks: 2, pagelabels: o.labels ? 1 : 0, thumbs: o.thumb ? 1 : 0, alt: o.alt ? 1 : 0, appdata: o.piece ? 1 : 0, unreferenced: 1 };
   return { bytes: bytes, meta: meta };
 }
 function latin(b) { return Buffer.from(b.buffer, b.byteOffset, b.length).toString('latin1'); }
@@ -51,7 +54,7 @@ function numbers(bytes) {
   return { info: Number(info), root: Number(root), size: size, contents: contents };
 }
 function incremental(bytes, objs) {
-  var s = latin(bytes), px = s.lastIndexOf('startxref'), prev = Number(/startxref\s+(\d+)/.exec(s.slice(px))[1]), tr = /trailer\s*<<([\s\S]*?)>>\s*startxref/.exec(s.slice(s.lastIndexOf('trailer'))), parts = [Buffer.from(bytes)], pos = bytes.length, rows = [];
+  var s = latin(bytes), px = s.lastIndexOf('startxref'), prev = Number(/startxref\s+(\d+)/.exec(s.slice(px))[1]), tr = /trailer\s*<<([\s\S]*?)>>\s*startxref/.exec(s.slice(s.lastIndexOf('trailer'))), parts = [Buffer.from(bytes)], pos = bytes.length, rows = []; if (bytes[bytes.length - 1] !== 10 && bytes[bytes.length - 1] !== 13) { parts.push(Buffer.from('\n')); pos++; }
   var t = tr ? tr[1] : '', root = /\/Root (\d+ 0 R)/.exec(t)[1], info = (/\/Info (\d+ 0 R)/.exec(t) || [])[1], size = Number(/\/Size (\d+)/.exec(t)[1]), id = (/\/ID\s*(\[[^\]]*\])/.exec(t) || [])[1];
   objs.forEach(function (o) { var body = Buffer.isBuffer(o.body) ? o.body : Buffer.from(o.body, 'latin1'), head = Buffer.from(o.num + ' 0 obj\n', 'latin1'), tail = Buffer.from('\nendobj\n', 'latin1'); rows.push([o.num, pos]); parts.push(head, body, tail); pos += head.length + body.length + tail.length; if (o.num >= size) size = o.num + 1; });
   rows.sort(function (a, b) { return a[0] - b[0]; });

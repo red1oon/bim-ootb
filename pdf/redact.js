@@ -243,7 +243,8 @@
       if (CONTENTISH.test(st || '') || d.Length1 != null || d.FunctionType != null || d.ShadingType != null || (d.N != null && !d.Type && !d.Subtype)) continue;
       if ((scope === 'meta' && contents[n]) || skip[n]) continue;
       var data; try { data = (await F.decode(o, true)).bytes; } catch (e) { continue; }
-      for (var nd of needles) { var vs = variantsOf(nd); if (inBytes(data, vs) || squash(drawnText(String.fromCharCode.apply(null, Array.prototype.slice.call(data.subarray(0, Math.min(data.length, 2000000)))))).toLowerCase().indexOf(squash(nd).toLowerCase()) >= 0) { found.push({ object: n, kind: contents[n] ? 'page content' : st || (nm(F.res(d.Type)) || 'stream') }); break; } }
+      if (/begincmap|\/CIDInit/.test(AU.latin(data.subarray(0, Math.min(data.length, 300))))) continue;   // a character map (ToUnicode) lists code numbers and structure words, it is not a copy of the page's text
+      for (var nd of needles) { var vs = variantsOf(nd); if (inBytes(data, vs) || squash(drawnText(AU.latin(data.subarray(0, Math.min(data.length, 2000000))))).toLowerCase().indexOf(squash(nd).toLowerCase()) >= 0) { found.push({ object: n, kind: contents[n] ? 'page content' : nm(F.res(d.Type)) || st || 'stream' }); break; } }
     }
     if (scope === 'all') for (var p = 1; p <= pages.length; p++) { if (onlyPages && onlyPages.indexOf(p) < 0) continue; var P = await K.pageOf(F, pages, p, {}); if (P.lock) continue; var tx = squash(P.runs.map(function (r) { return r.text; }).join('')).toLowerCase(); needles.forEach(function (nd) { if (tx.indexOf(squash(nd).toLowerCase()) >= 0) found.push({ page: p, kind: 'page text' }); }); }
     return { found: found, pages: pages.length };
@@ -266,7 +267,7 @@
           for (var si of Object.keys(byStream).map(Number)) {
             var st = P.streams[si], parts = [], pos = 0; byStream[si].sort(function (a, c) { return a.s - c.s; }).forEach(function (sp) { parts.push(st.bytes.subarray(pos, sp.s), K.bytesOf(sp.text)); pos = sp.e; nsp++; });
             parts.push(st.bytes.subarray(pos)); var data = K.concat(parts); if (st.flate) data = await K.deflate(data);
-            /*MUT-BOXONLY*/ ov[st.obj.num] = { val: { dict: Object.assign({}, st.obj.val.dict) }, data: data };
+            /*MUT-BOXONLY*/ ov[st.obj.num] = { val: { dict: Object.assign({}, st.obj.val.dict, { Length: data.length }) }, data: data };   // a direct /Length: an indirect one would stay reachable as an object of its own
           }
         }
         var needles = S.needles.slice(); if (!needles.length) needles = []; var scope = S.totalStr ? 'all' : 'meta';
@@ -284,7 +285,7 @@
         if (!refused.length) {
           var strPages = []; targets.forEach(function (t) { if (t && typeof t.text === 'string') (Array.isArray(t.pages) && t.pages.length ? t.pages.map(Number) : pages.map(function (x, i) { return i + 1; })).forEach(function (p) { if (strPages.indexOf(p) < 0) strPages.push(p); }); });
           var rs = await residue(final, needles.filter(function (n) { return squash(n).length >= 4; }), scope, strPages);
-          if (/*MUT-RESIDUE*/ rs.found.length) fail(null, 'still-in-file', 'the removed text is still in the file: ' + rs.found.slice(0, 5).map(function (f) { return f.object != null ? 'object ' + f.object + ' (' + f.kind + ')' : f.kind + ' of page ' + f.page; }).join('; '));
+          if (/*MUT-RESIDUE*/ rs.found.length) { fail(null, 'still-in-file', 'the removed text is still in the file: ' + rs.found.slice(0, 5).map(function (f) { return f.object != null ? 'object ' + f.object + ' (' + f.kind + ')' : f.kind + ' of page ' + f.page; }).join('; ') + (rs.found.some(function (f) { return f.kind === 'EmbeddedFile'; }) ? '. An attached file holds it: remove the attached files first (What is inside this file), then redact again' : rs.found.some(function (f) { return f.kind === 'XObject'; }) ? '. A form object that the page paints holds it as text: text inside forms is not reached in this slice' : '')); refused[refused.length - 1].where = rs.found.slice(0, 20); }
           else if (rs.pages !== pages.length) fail(null, 'damaged', 'the clean copy has ' + rs.pages + ' page(s), the file had ' + pages.length);
           else {
             var live = Object.keys(F.xref).filter(function (k) { return F.xref[k].use && Number(k) > 0; }).length, written = Object.keys(W.nodes).length;
