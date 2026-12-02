@@ -49,7 +49,7 @@
       open: function () { var t = now(); return Object.keys(book).filter(function (k) { return book[k].until > t; }).map(function (k) { return book[k].J; }); },
       consume: function (J) { delete book[b64u(J)]; }, size: function () { return Object.keys(book).length; } };
   }
-  var API = { newJ: newJ, makeInvite: makeInvite, parseInvite: parseInvite, joinLaneKey: joinLaneKey, laneKeyFromEpoch: laneKeyFromEpoch, laneKeysFromEpochRaw: laneKeysFromEpochRaw, sas: sas, wrapEpochKeys: wrapEpochKeys, unwrapEpochKeys: unwrapEpochKeys, Invites: Invites, b64u: b64u };
+  var API = { newJ: newJ, makeInvite: makeInvite, parseInvite: parseInvite, joinLaneKey: joinLaneKey, laneKeyFromEpoch: laneKeyFromEpoch, laneKeysFromEpochRaw: laneKeysFromEpochRaw, sas: sas, wrapEpochKeys: wrapEpochKeys, unwrapEpochKeys: unwrapEpochKeys, Invites: Invites, b64u: b64u, unb64u: unb64u };
   global.CommJoin = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
