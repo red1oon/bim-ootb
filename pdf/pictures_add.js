@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: MIT
 // pictures_add.js - the page's "Add a picture" section (bim-compiler prompts/PDF_EDITING_BASICS.md E3b): choose a PNG or JPEG and add it to the page being edited; the SIGNATURE / STAMP use makes the white background see-through by a
 //   stated, deterministic rule (PdfPictures.seeThrough: brightness Y = (299 R + 587 G + 114 B + 500) div 1000, cut-off T, alpha = round(255 x clamp((T - Y) / 32, 0, 1))) and can be kept on THIS device for the next document
-//   (local storage, one key; nothing is uploaded). A picture of a signature is NOT a legal digital signature, and any change breaks a real one: both are said in the section, always.
+//   (local storage, one key; nothing is uploaded). (Owner 2026-12-02: a picture is plainly just a picture - the page no longer says it is not a legal digital signature.)
 //   No PDF code here: the new picture is ONE PdfPictures.rewrite call (op 'insert') through PicturesUI.commit (the same write / undo / history path as every picture edit), then it is selected (drag, resize, nudge = E3a).
 // attach(host) with host = { S, stat }   refresh()   (called when a layer is built: the buttons follow the open file and the stored signature)
 (function (root, factory) { root.PicturesAdd = factory(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var KEY = 'pdfpage.signature.v1', MAX_KEEP = 1.5 * 1048576, MAX_SIDE = 1600, H = null, last = null, ui = {};
   var RULE = 'See-through rule for a signature or stamp: a pixel at least as bright as the cut-off becomes see-through, one at least 32 darker stays solid, between the two it fades; the colours are never changed.';
-  var LEGAL = 'A picture of a signature is not a legal digital signature: it cannot be verified (a real one needs a certificate). Any change made here breaks a real digital signature the document already carries.';
   var LOCAL = 'Nothing is uploaded: a picture is read on this device. A kept signature stays in this browser on this device only.';
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function log(s) { console.log(s); }
@@ -28,8 +27,8 @@
     ui.use = btn('pa-use', 'Use my saved signature', 'Add the signature kept on this device', useSaved);
     ui.forget = btn('pa-forget', 'Forget my saved signature', 'Remove the signature kept on this device', forget);
     ui.say = el('div', 'pic-g'); ui.say.id = 'pa-say';
-    var rule = el('div', 'pic-n', RULE), legal = el('div', 'pic-n', LEGAL), local = el('div', 'pic-n', LOCAL); rule.id = 'pa-rule'; legal.id = 'pa-legal'; local.id = 'pa-local';
-    [ui.add, ui.sig, el('br'), lab, ui.th, el('br'), ui.keep, ui.use, ui.forget, ui.say, rule, legal, local].forEach(function (x) { box.appendChild(x); });
+    var rule = el('div', 'pic-n', RULE), local = el('div', 'pic-n', LOCAL); rule.id = 'pa-rule'; local.id = 'pa-local';
+    [ui.add, ui.sig, el('br'), lab, ui.th, el('br'), ui.keep, ui.use, ui.forget, ui.say, rule, local].forEach(function (x) { box.appendChild(x); });
     var anchor = document.getElementById('pic-panel'), after = anchor ? anchor.nextSibling : aside.firstChild; aside.insertBefore(h, after); aside.insertBefore(box, h.nextSibling); refresh();
   }
   function refresh() {
