@@ -7,6 +7,7 @@
 //   ONE owner of "which pictures can be adjusted" (R2) and the reason for every one that cannot: the page's layer offers exactly the ones this does not lock, rewrite() refuses the same.
 // rewrite(bytes, edits) -> Promise<{ ok, bytes, changes, refused }>   ALL OR NOTHING; edit = { page, pic: <image object number>, op: 'move'|'resize'|'rotate'|'flip'|'crop'|'uncrop'|'delete'|'replace', ... }
 //   page points, y DOWN (as every run box of E1). move {dx,dy} · resize {sx,sy?,anchor:'tl'|'tr'|'bl'|'br'|'center'} (sy absent = proportions kept) · rotate {deg} · flip {axis:'h'|'v'} · crop {rect} · uncrop · delete · replace {image: PNG/JPEG bytes}
+// rewrite also does `insert` (E3b): { page, op:'insert', image, rect:[x0,y0,x1,y1], seeThrough?: T }  seeThrough(rgb, n, T, existingAlpha) = the E3b R3 rule
 // decodeImage(bytes) -> { ok, kind, width, height, ... } | { ok:false, reason, message }   the PNG / JPEG a user picks, as a PDF image object (replace here; insert is E3b)
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./pdf_write.js')); else root.PdfPictures = factory(root.PdfWrite); })(typeof self !== 'undefined' ? self : this, function (PW) {
   'use strict';
@@ -69,6 +70,7 @@
         st = []; ends = []; s0 = -1;
       }
     });
+    out.end = { ctm: g.ctm, depth: stack.length - 1, foreign: g.foreign };   // what the page's content leaves in force at its end (E3b: an inserted picture is appended there)
     while (stack.length > 1) done(stack.pop());
     done(root);
     return out;
@@ -84,7 +86,7 @@
       var v = xd && xd.dict ? xd.dict[nm] : null; if (!v || v.ref == null) return null; var o = F.obj(v.ref); if (!o || !o.stream || !o.val || !o.val.dict) return null;
       var sub = name(F.res(o.val.dict.Subtype)); return { ref: v.ref, sub: sub, dict: o.val.dict };
     };
-    return { P: P, lock: null, vb: vb, Pm: [1, 0, 0, -1, -minX, maxY], Pinv: [1, 0, 0, -1, minX, maxY], pageUp: [minX, minY, maxX, maxY], W: maxX - minX, H: maxY - minY, xo: xo };
+    return { P: P, lock: null, vb: vb, Pm: [1, 0, 0, -1, -minX, maxY], Pinv: [1, 0, 0, -1, minX, maxY], pageUp: [minX, minY, maxX, maxY], W: maxX - minX, H: maxY - minY, xo: xo, xnames: xd && xd.dict ? Object.keys(xd.dict) : [] };
   }
   // does another page also draw this image object? (the XObject dictionaries are compared first; only a page that lists the same object has its content read)
   async function otherPagesDraw(F, pages, p, ref) {
@@ -110,7 +112,7 @@
     for (var c of S.cands) {
       var d = c.dict, M = mul(c.ctm, f.Pm), box = bbox(M), why = null, lock = null, lk = function (r, m) { if (!lock) { lock = r; why = m; } };
       var w = F.res(d.Width), h = F.res(d.Height);
-      if (d.SMask != null || d.Mask != null || F.res(d.ImageMask) === true) lk('masked-image', 'the picture has a mask or a soft mask (transparency): masks stay locked in this slice');
+      if ((d.SMask != null || d.Mask != null || F.res(d.ImageMask) === true) && !/^DoorImg\d+$/.test(c.name) /*MUT-DOORIMG*/) lk('masked-image', 'the picture has a mask or a soft mask (transparency): masks stay locked in this slice');   // E3b R6: a picture this editor wrote (DoorImg<n>) carries the mask this editor made
       if (byRef[c.ref] > 1) lk('used-twice', 'the same picture is drawn twice on this page: it stays locked in this slice');
       else if (!lock && await otherPagesDraw(F, pages, p, c.ref)) lk('shared-across-pages', 'the same picture is also drawn on another page: it stays locked in this slice');
       var area = Math.abs(M[0] * M[3] - M[1] * M[2]);
@@ -149,9 +151,34 @@
       if (!Array.isArray(edits) || !edits.length) throw K.fail('no-edits', 'no edit was given');
       F = await new K.PdfFile(bytes).load(); var pages = F.pages(), cache = {}, touched = {}, added = [], taken = {}, size = Number(F.trailer.Size) || 0, replaced = {};
       Object.keys(F.xref).forEach(function (n) { if (Number(n) >= size) size = Number(n) + 1; });
+      var pagePatch = {}, blank = {};
+      var mkImage = async function (dec) {   // one new image object (+ its soft mask object): the number of the image
+        var objN = size++, dict = { Type: { name: 'XObject' }, Subtype: { name: 'Image' }, Width: dec.width, Height: dec.height, ColorSpace: dec.colorSpace, BitsPerComponent: dec.bpc };
+        if (dec.smask) { var sm = size++; replaced[sm] = await imageObject(sm, { Type: { name: 'XObject' }, Subtype: { name: 'Image' }, Width: dec.width, Height: dec.height, ColorSpace: { name: 'DeviceGray' }, BitsPerComponent: 8 }, dec.smask, true); dict.SMask = { ref: sm, gen: 0 }; }
+        if (dec.filter) dict.Filter = { name: dec.filter };
+        replaced[objN] = await imageObject(objN, dict, dec.data, !dec.filter); return objN;
+      };
       for (var e of edits) {
         var p = Number(e && e.page); if (!(p >= 1 && p <= pages.length)) { no(e, 'no-such-page', 'the file has ' + pages.length + ' page(s)'); continue; }
         var L = cache[p] || (cache[p] = await listPage(F, pages, p)); if (L.pageLock) { no(e, L.pageLock.reason, L.pageLock.message); continue; }
+        if (e.op === 'insert') {   // E3b: a NEW picture, appended at the end of the page's content (drawn on top)
+          var fp = L.facts, endS = L.scan.end, rc = e.rect;
+          if (!Array.isArray(rc) || rc.length !== 4 || !rc.every(isnum)) { no(e, 'bad-edit', 'insert needs a rectangle [x0,y0,x1,y1]'); continue; }
+          var rx0 = Math.min(rc[0], rc[2]), rx1 = Math.max(rc[0], rc[2]), ry0 = Math.min(rc[1], rc[3]), ry1 = Math.max(rc[1], rc[3]);
+          if (rx1 - rx0 < 1 || ry1 - ry0 < 1) { no(e, 'bad-edit', 'the new picture would be narrower or lower than 1 pt'); continue; }
+          if (rx1 <= 0 || ry1 <= 0 || rx0 >= fp.W || ry0 >= fp.H) { no(e, 'bad-edit', 'the rectangle is not on the page'); continue; }
+          if ((endS.depth !== 0 || endS.foreign) /*MUT-BALANCED*/) { no(e, 'content-not-balanced', 'the page\'s content ends inside an unclosed block or a clip: a picture added at its end would land under it'); continue; }
+          var decI = e.image && e.image.pixels ? e.image : { ok: false, reason: 'image-not-supported', message: 'no picture was given' }; if (!decI.ok) { no(e, decI.reason, decI.message); continue; }
+          if (e.seeThrough != null) { decI = applySeeThrough(decI, e.seeThrough); if (!decI.ok) { no(e, decI.reason, decI.message); continue; } }
+          var Cend = inv(endS.ctm); if (!Cend) { no(e, 'degenerate', 'the matrix left in force at the end of the page cannot be inverted'); continue; }
+          var Mi = [rx1 - rx0, 0, 0, -(ry1 - ry0), rx0, ry1], locI = mul(mul(Mi, fp.Pinv), Cend); /*MUT-ENDMATRIX*/
+          var keyI = freeName(fp, added, p), objI = await mkImage(decI), txt = '\nq ' + locI.map(fmt).join(' ') + ' cm /' + keyI + ' Do Q\n', Ss = fp.P.streams;
+          if (Ss.length) { var SL = Ss[Ss.length - 1]; SL.splices.push({ s: SL.bytes.length, e: SL.bytes.length, text: txt }); touched[SL.obj.num] = SL; }
+          else (blank[p] = blank[p] || { pg: fp.P.pg, text: '' }).text += txt;   // a page with no content at all gets a content stream of its own
+          added.push({ pg: fp.P.pg, key: keyI, obj: objI, page: p });
+          var boxI = [rx0, ry0, rx1, ry1].map(r2); changes.push({ page: p, pic: objI, op: 'insert', cell: 'A' + objI, id: objI, before: { box: null, crop: null }, after: { box: boxI, crop: null, image: objI }, oldText: 'absent', newText: stateOf(boxI, null, objI), kept: null });
+          continue;
+        }
         var pic = L.filter(function (x) { return x.id === e.pic; })[0]; if (!pic) { no(e, 'no-such-picture', 'page ' + p + ' draws no picture with the image object ' + e.pic); continue; }
         if (pic.lock) { no(e, pic.lock, pic.why); continue; }
         if (taken[p + ':' + pic.id]) { no(e, 'duplicate-edit', 'two edits name the same picture'); continue; }
@@ -209,11 +236,7 @@
         else {
           if (cropText != null) { if (c.crop) sp.push({ s: c.crop.s, e: c.crop.e, text: cropText }); else sp.push({ s: cm.s, e: cm.s, text: cropText }); }   // an earlier crop is replaced (or removed), a first one goes just before the cm
           if (op === 'replace') {
-            var key = 'DoorImg' + (added.length + 1), objN = size++, sm = null;
-            var dict = { Type: { name: 'XObject' }, Subtype: { name: 'Image' }, Width: imgNew.width, Height: imgNew.height, ColorSpace: imgNew.colorSpace, BitsPerComponent: imgNew.bpc };
-            if (imgNew.smask) { sm = size++; replaced[sm] = await imageObject(sm, { Type: { name: 'XObject' }, Subtype: { name: 'Image' }, Width: imgNew.width, Height: imgNew.height, ColorSpace: { name: 'DeviceGray' }, BitsPerComponent: 8 }, imgNew.smask, true); dict.SMask = { ref: sm, gen: 0 }; }
-            if (imgNew.filter) dict.Filter = { name: imgNew.filter };
-            replaced[objN] = await imageObject(objN, dict, imgNew.data, !imgNew.filter);
+            var key = freeName(f, added, p), objN = await mkImage(imgNew);
             added.push({ pg: f.P.pg, key: key, obj: objN, page: p }); sp.push({ s: c.nameS, e: c.nameE, text: '/' + key }); c.newImage = objN;
           }
           if (cmText) c.cms.forEach(function (m, k) { sp.push({ s: m.s, e: m.e, text: k ? '1 0 0 1 0 0 cm' : cmText }); });   // several matrices in the block: the first becomes the whole placement, the others the identity (the tokens between them stay)
@@ -223,6 +246,7 @@
         changes.push({ page: p, pic: pic.id, op: op, cell: 'A' + pic.id, id: pic.id, before: { box: pic.box, crop: pic.crop }, after: { box: afterBox, crop: newCrop ? newCrop.map(r2) : null, image: op === 'delete' ? 'removed' : (c.newImage || pic.id) }, oldText: stateOf(pic.box, pic.crop, pic.id), newText: op === 'delete' ? stateOf(pic.box, pic.crop, 'removed') : stateOf(afterBox || pic.box, newCrop, c.newImage || pic.id), kept: op === 'delete' || op === 'replace' ? 'the old picture may stay unused inside the file' : op === 'crop' ? 'the cropped-out pixels are still inside the file' : null });
       }
       if (!refused.length) {
+        Object.keys(blank).forEach(function (q) { var cn = size++, tb = bytesOf(blank[q].text); replaced[cn] = concat([bytesOf(cn + ' 0 obj\n' + ser({ dict: { Length: tb.length } }) + '\nstream\n'), tb, bytesOf('\nendstream\nendobj\n')]); pagePatch[blank[q].pg.num] = { Contents: { ref: cn, gen: 0 } }; });
         for (var num of Object.keys(touched)) {
           var St = touched[num], parts = [], pos = 0;
           St.splices.sort(function (x, y) { return x.s - y.s; }).forEach(function (s2) { parts.push(St.bytes.subarray(pos, s2.s), bytesOf(s2.text)); pos = s2.e; });
@@ -237,12 +261,13 @@
           if (replaced[hn]) throw K.fail('shared-content', 'two edited pages share one resource dictionary: they cannot be changed in one go yet');
           var val = { dict: Object.assign({}, hold.val.dict) }, rv = val.dict.Resources, rd, xd, xdObj = null;
           if (rv && rv.ref != null) { var ro = F.obj(rv.ref); hold = ro; hn = ro.num; val = { dict: Object.assign({}, ro.val.dict) }; rd = val; }
-          else { rd = { dict: Object.assign({}, (rv && rv.dict) || {}) }; val.dict.Resources = rd; }
+          else { rd = { dict: Object.assign({}, (rv && rv.dict) || {}) }; val.dict.Resources = rd; if (pagePatch[hn]) { Object.assign(val.dict, pagePatch[hn]); delete pagePatch[hn]; } }
           var xv = rd.dict.XObject; if (xv && xv.ref != null) { xdObj = F.obj(xv.ref); xd = { dict: Object.assign({}, xdObj.val.dict) }; } else { xd = { dict: Object.assign({}, (xv && xv.dict) || {}) }; rd.dict.XObject = xd; }
           G.add.forEach(function (A) { xd.dict[A.key] = { ref: A.obj, gen: 0 }; });
           if (replaced[xdObj ? xdObj.num : hn]) throw K.fail('shared-content', 'two edited pages share one XObject dictionary: they cannot be changed in one go yet');
           if (xdObj) replaced[xdObj.num] = bytesOf(xdObj.num + ' ' + xdObj.gen + ' obj\n' + ser(xd) + '\nendobj\n'); else replaced[hn] = bytesOf(hn + ' ' + hold.gen + ' obj\n' + ser(val) + '\nendobj\n');
         });
+        Object.keys(pagePatch).forEach(function (pn) { var po = F.obj(Number(pn)); if (!po || !po.val || !po.val.dict) throw K.fail('damaged', 'the page object cannot be read'); if (replaced[pn]) throw K.fail('shared-content', 'a page object would be written twice'); replaced[pn] = bytesOf(pn + ' ' + po.gen + ' obj\n' + ser({ dict: Object.assign({}, po.val.dict, pagePatch[pn]) }) + '\nendobj\n'); });   // a page that had no /Contents (the Resources are in another object)
         out = await F.build(replaced);
         // the last word: the rewritten file is read again and every edited picture must stand where the edit asked (offered == written)
         var chk = true; /*MUT-NOVERIFY*/
@@ -262,6 +287,29 @@
   }
   function sameRect(a, b) { if (!a && !b) return true; if (!a || !b) return false; return a.every(function (v, i) { return Math.abs(v - b[i]) < 1e-6; }); }
 
+  // a resource name nobody on the page uses yet (a second replace or insert on the same page must not take over the first one's name)
+  function freeName(f, added, p) { var used = {}; (f.xnames || []).forEach(function (k) { used[k] = 1; }); added.forEach(function (a) { if (a.page === p) used[a.key] = 1; }); var k = 1; while (used['DoorImg' + k]) k++; return 'DoorImg' + k; }
+  // ── the see-through rule (E3b R3): brightness Y = (299 R + 587 G + 114 B + 500) div 1000 (integers), cut-off T, alpha = round(255 x clamp((T - Y) / 32, 0, 1)) ──
+  function luma(r, g, b) { return Math.floor((299 * r + 587 * g + 114 * b + 500) / 1000); }
+  function alphaOf(Y, T) { var v = (T - Y) / 32; v = v < 0 ? 0 : v > 1 ? 1 : v; return Math.round(255 * v); }
+  function seeThrough(rgb, n, T, existing) { var a = new Uint8Array(n); for (var i = 0; i < n; i++) { var v = alphaOf(luma(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]), T) /*MUT-RULE*/; a[i] = existing && existing[i] < v ? existing[i] : v; } return a; }
+  function samp(u, rl, ch, bd, x, y, k) { if (bd === 8) return u[y * rl + x * ch + k]; if (bd === 16) return u[y * rl + (x * ch + k) * 2]; var per = 8 / bd, byte = u[y * rl + Math.floor((x * ch + k) / per)]; return (byte >> (8 - bd * (((x * ch + k) % per) + 1))) & ((1 << bd) - 1); }
+  function toRGB8(d) {   // a decoded picture's pixels as 8-bit RGB (gray, RGB, indexed; 1..16 bits)
+    var w = d.width, h = d.height, cs = d.colorSpace, idx = Array.isArray(cs), kind = idx ? 'idx' : cs && cs.name === 'DeviceGray' ? 'gray' : cs && cs.name === 'DeviceRGB' ? 'rgb' : null; if (!kind || !d.data) return null;
+    var ch = kind === 'rgb' ? 3 : 1, bd = d.bpc, rl = Math.ceil(ch * bd * w / 8), out = new Uint8Array(w * h * 3), mx = (1 << Math.min(bd, 8)) - 1, pal = idx ? cs[3].str : null; if (d.data.length < rl * h) return null;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { var o = (y * w + x) * 3;
+      if (kind === 'rgb') { out[o] = samp(d.data, rl, 3, bd, x, y, 0); out[o + 1] = samp(d.data, rl, 3, bd, x, y, 1); out[o + 2] = samp(d.data, rl, 3, bd, x, y, 2); }
+      else if (kind === 'gray') { var gv = Math.round(samp(d.data, rl, 1, bd, x, y, 0) * 255 / mx); out[o] = out[o + 1] = out[o + 2] = gv; }
+      else { var ix = samp(d.data, rl, 1, bd, x, y, 0); out[o] = pal[ix * 3] || 0; out[o + 1] = pal[ix * 3 + 1] || 0; out[o + 2] = pal[ix * 3 + 2] || 0; } }
+    return out;
+  }
+  // a decoded picture with the rule applied: RGB 8-bit colours exactly as they are, the alpha made by the rule (the smaller of it and the picture's own alpha)
+  function applySeeThrough(d, T) {
+    if (!(Number.isInteger(T) && T >= 50 && T <= 255)) return { ok: false, reason: 'bad-edit', message: 'the see-through cut-off must be a whole number from 50 to 255' };
+    if (d.filter) return { ok: false, reason: 'image-not-supported', message: 'this picture is a JPEG file: its pixels must be read by the browser before the see-through rule can be applied' };
+    var rgb = toRGB8(d); if (!rgb) return { ok: false, reason: 'image-not-supported', message: 'the picture\'s pixels cannot be read for the see-through rule' };
+    return Object.assign({}, d, { colorSpace: { name: 'DeviceRGB' }, bpc: 8, data: rgb, smask: seeThrough(rgb, d.width * d.height, T, d.smask || null), filter: null });
+  }
   // ── a PNG / JPEG a user picks, as a PDF image object ──
   async function imageObject(num, dict, data, deflateIt) {
     var body = deflateIt ? await K.deflate(data) : data, d = Object.assign({}, dict); if (deflateIt) d.Filter = { name: 'FlateDecode' }; d.Length = body.length;
@@ -333,9 +381,9 @@
   // rewrite() takes a decoded image (the page decodes with decodeImageAsync); a raw file is decoded here when it is a JPEG (no Flate needed) - a PNG must come decoded
   var rewriteRaw = rewrite;
   async function rewriteWithImages(bytes, edits, opts) {
-    var es = []; for (var e of (edits || [])) { if (e && e.op === 'replace' && e.image && !e.image.pixels) { var d = await decodeImageAsync(e.image); es.push(Object.assign({}, e, { image: d.ok ? Object.assign({ pixels: true }, d) : { pixels: true, ok: false, reason: d.reason, message: d.message } })); } else es.push(e); }
+    var es = []; for (var e of (edits || [])) { if (e && (e.op === 'replace' || e.op === 'insert') && e.image && !e.image.pixels) { var d = await decodeImageAsync(e.image); es.push(Object.assign({}, e, { image: d.ok ? Object.assign({ pixels: true }, d) : { pixels: true, ok: false, reason: d.reason, message: d.message } })); } else es.push(e); }
     return rewriteRaw(bytes, es, opts);
   }
   function decodeImageSync(u) { return decodeImage(u); }
-  return { list: list, rewrite: rewriteWithImages, decodeImage: decodeImageAsync, decodeHeader: decodeImageSync, stateOf: stateOf };
+  return { list: list, rewrite: rewriteWithImages, decodeImage: decodeImageAsync, decodeHeader: decodeImageSync, stateOf: stateOf, seeThrough: seeThrough, luma: luma, alphaOf: alphaOf, toRGB8: toRGB8, applySeeThrough: applySeeThrough };
 });

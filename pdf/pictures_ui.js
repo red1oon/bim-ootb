@@ -107,22 +107,25 @@
   function nudge(dx, dy) { act({ op: 'move', dx: dx, dy: dy }); }
   function applyCrop() { var r = cropMode.rect; cropMode = null; act({ op: 'crop', rect: r.map(r2c) }); }
   // ── one commit: one write, one undo step, one history entry (as layerEdit in index.html) ──
-  async function act(edit) {
-    var S = H.S; if (!cur || S.busy || !S.layer) return; var t = cur.t, p = S.layer.page, pic = cur.pic, said = '';
+  function act(edit) { if (!cur) return Promise.resolve(); return runEdit(edit, cur.pic, cur.t); }
+  // E3b: an edit that is not on the selected picture (an insert) goes through the same write / undo / history path
+  function commit(edit) { return runEdit(edit, null, null); }
+  async function runEdit(edit, pic, t) {
+    var S = H.S; if (S.busy || !S.layer) return; var p = S.layer.page, said = '', pid = pic ? pic.id : '-';
     S.busy = true;
     try {
-      var W = await PdfPictures.rewrite(S.bytes, [Object.assign({ page: p, pic: pic.id }, edit)]);
-      if (!W.ok) { var rf = W.refused[0]; log('§PIC-EDIT page=' + p + ' pic=' + pic.id + ' op=' + edit.op + ' ok=false reason=' + rf.reason + ' message="' + rf.message + '"'); H.stat('The picture was not changed: ' + rf.message + '.'); notes = ''; show(t); return; }
-      var ch = W.changes[0], before = S.bytes, r = await H.swapTo(W.bytes, p); if (!r.ok) { log('§PIC-EDIT page=' + p + ' pic=' + pic.id + ' op=' + edit.op + ' ok=false reason=reopen-' + r.named); H.stat('The rewritten PDF did not open again (' + r.message + ').'); return; }
+      var W = await PdfPictures.rewrite(S.bytes, [Object.assign({ page: p }, pic ? { pic: pic.id } : {}, edit)]);
+      if (!W.ok) { var rf = W.refused[0]; log('§PIC-EDIT page=' + p + ' pic=' + pid + ' op=' + edit.op + ' ok=false reason=' + rf.reason + ' message="' + rf.message + '"'); H.stat('The picture was not changed: ' + rf.message + '.'); notes = ''; if (t) show(t); return; }
+      var ch = W.changes[0], before = S.bytes, r = await H.swapTo(W.bytes, p); if (!r.ok) { log('§PIC-EDIT page=' + p + ' pic=' + pid + ' op=' + edit.op + ' ok=false reason=reopen-' + r.named); H.stat('The rewritten PDF did not open again (' + r.message + ').'); return; }
       S.edits++; var sheet = PdfHistory.pictureSheetOf(p);
       H.pushUndo({ before: before, after: W.bytes, edit: edit, change: ch, changes: W.changes, cell: ch.cell, cells: [ch.cell], fs: null, sheet: sheet, page: p, pic: true });
       said = words(edit, ch); notes = kept(ch);
       var R2 = await H.afterChange(p, [ch.cell], sheet, ch.newText, 'you', null);
       var nt = S.layer && S.layer.page === p ? S.layer.targets.list.filter(function (x) { return x.kind === 'image' && !x.lock && x.pic && x.pic.id === ch.after.image; })[0] : null;
       H.stat(said + ' ' + (ch.kept ? kept(ch) + ' ' : '') + 'Ctrl+Z undoes it.'); document.getElementById('b-pdf').disabled = false;
-      log('§PIC-EDIT page=' + p + ' pic=' + pic.id + ' op=' + edit.op + ' ok=true before=' + ch.before.box.join(',') + ' after=' + (ch.after.box ? ch.after.box.join(',') : 'none') + ' crop=' + (ch.after.crop ? ch.after.crop.join(',') : 'none') + ' image=' + ch.after.image + ' cell=' + ch.cell + ' entries=' + S.history.length + ' bytes=' + W.bytes.length + ' edits=' + S.edits);
-      if (nt && edit.op !== 'delete') { cur = null; select(nt, true); } else clear();
-    } catch (e) { log('§PIC-EDIT page=' + p + ' pic=' + pic.id + ' op=' + edit.op + ' ok=false reason=error message="' + String((e && e.message) || e).replace(/"/g, "'") + '"'); H.stat('The picture was not changed: ' + ((e && e.message) || e) + '.'); } finally { S.busy = false; }
+      log('§PIC-EDIT page=' + p + ' pic=' + pid + ' op=' + edit.op + ' ok=true before=' + (ch.before.box ? ch.before.box.join(',') : 'none') + ' after=' + (ch.after.box ? ch.after.box.join(',') : 'none') + ' crop=' + (ch.after.crop ? ch.after.crop.join(',') : 'none') + ' image=' + ch.after.image + ' cell=' + ch.cell + ' entries=' + S.history.length + ' bytes=' + W.bytes.length + ' edits=' + S.edits);
+      if (nt && edit.op !== 'delete') { cur = null; select(nt, true); } else clear();   /* the new picture of an insert is selected too: drag to place, corner to resize, arrows to nudge */
+    } catch (e) { log('§PIC-EDIT page=' + p + ' pic=' + pid + ' op=' + edit.op + ' ok=false reason=error message="' + String((e && e.message) || e).replace(/"/g, "'") + '"'); H.stat('The picture was not changed: ' + ((e && e.message) || e) + '.'); } finally { S.busy = false; }
   }
   function words(edit, ch) {
     var b0 = ch.before.box, b1 = ch.after.box;
@@ -130,6 +133,7 @@
     if (edit.op === 'resize') return 'The picture is now ' + r2(b1[2] - b1[0]) + ' x ' + r2(b1[3] - b1[1]) + ' pt' + (edit.sy == null || Math.abs(edit.sx - edit.sy) < 1e-9 ? ' (proportions kept).' : ' (proportions changed, as you asked).');
     if (edit.op === 'rotate') return 'The picture was turned ' + (edit.deg > 0 ? 'right' : 'left') + ' ' + Math.abs(edit.deg) + ' degrees.';
     if (edit.op === 'flip') return 'The picture was flipped ' + (edit.axis === 'h' ? 'across' : 'up-down') + '.';
+    if (edit.op === 'insert') return 'The picture was added' + (edit.imageName ? ' (' + edit.imageName + ')' : '') + (edit.seeThrough != null ? ', white made see-through at cut-off ' + edit.seeThrough : '') + '. Drag it to place it, drag a corner to resize it, or use the arrow keys.';
     if (edit.op === 'crop') return 'Cropped.'; if (edit.op === 'uncrop') return 'The crop was removed.';
     if (edit.op === 'delete') return 'The picture was deleted.'; if (edit.op === 'replace') return 'The picture was replaced' + (edit.imageName ? ' by ' + edit.imageName : '') + ', fitted in the old place with its own proportions.';
     return 'Done.';
@@ -139,5 +143,5 @@
     if (ch.op === 'delete' || ch.op === 'replace') return 'The old picture is no longer drawn; it may stay unused inside the file.';
     return '';
   }
-  return { attach: attach, select: select, clear: clear, sync: sync, state: function () { return { cur: cur && { page: cur.page, pic: cur.pic.id, box: cur.box }, cropMode: !!cropMode }; } };
+  return { attach: attach, select: select, clear: clear, sync: sync, commit: commit, state: function () { return { cur: cur && { page: cur.page, pic: cur.pic.id, box: cur.box }, cropMode: !!cropMode }; } };
 });
