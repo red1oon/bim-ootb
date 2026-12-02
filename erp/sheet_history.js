@@ -67,8 +67,11 @@
   }
   // seal(history, ops, actor, at, meta) -> the next entry of the chain: the ONE place an entry is built and hashed
   async function seal(history, ops, actor, at, meta) {
-    var last = history.length ? history[history.length - 1] : null, prev = last ? last.hash : ZERO;
-    var e = { seq: (last ? last.seq : 0) + 1, actor: String(actor || 'unknown'), at: at || new Date().toISOString(), meta: Object.assign({}, META, meta),
+    var last = history.length ? history[history.length - 1] : null;
+    return sealAt((last ? last.seq : 0) + 1, last ? last.hash : ZERO, ops, actor, at, meta);
+  }
+  async function sealAt(seq, prev, ops, actor, at, meta) {
+    var e = { seq: seq, actor: String(actor || 'unknown'), at: at || new Date().toISOString(), meta: Object.assign({}, META, meta),
       ops: ops.length, opsDigest: await sha256(JSON.stringify(ops)), prev: prev };
     e.hash = await sha256(prev + JSON.stringify([e.seq, e.actor, e.meta, e.opsDigest]));
     e.payload = { ops: ops };                                                     // as in the ERP journal: not in the chain, its digest is
@@ -81,6 +84,7 @@
     var prev = ZERO, seen = [];
     for (var i = 0; i < lines.length; i++) {
       var e; try { e = typeof lines[i] === 'string' ? JSON.parse(lines[i]) : lines[i]; } catch (x) { return { ok: false, entries: i, brokenAt: i + 1, why: 'unparseable' }; }
+      if (e.meta && e.meta.checkpoint && i > 0) return { ok: false, entries: i, brokenAt: i + 1, why: 'checkpoint (only the first line of a history may be one)' };
       if (e.prev !== prev) return { ok: false, entries: i, brokenAt: i + 1, why: 'prev-hash (an entry was removed, reordered or inserted)' };
       if (e.hash !== await sha256(prev + JSON.stringify([e.seq, e.actor, e.meta, e.opsDigest]))) return { ok: false, entries: i, brokenAt: i + 1, why: 'content (seq/actor/meta/digest edited)' };
       if (!e.payload || await sha256(JSON.stringify(e.payload.ops)) !== e.opsDigest) return { ok: false, entries: i, brokenAt: i + 1, why: 'payload (a recorded cell value was edited)' };
@@ -162,6 +166,30 @@
     return { verdict: 'RECORDED', entry: e, line: JSON.stringify(e), snapshot: final, merge: m };
   }
 
-  var api = { record: record, verify: verify, diff: diff, asOf: asOf, cellStory: cellStory, merge: merge, mergeEntry: mergeEntry, sha256: sha256 };
+  // checkpoint(history, k, actor, at) - HOUSEKEEPING (bim-compiler prompts/XLS_LOCAL_EDITOR.md §X5.4(b), §X6.2 R11): squash the first k entries into ONE checkpoint entry and keep the rest.
+  //   The checkpoint (first line, seq = the seq of entry k, prev = ZERO, sealed like any entry) carries the NET change of every cell entries 1..k touched (value before entry 1 -> value after entry k) and
+  //   meta.checkpoint = { upTo, headHash (entry k's hash BEFORE the squash: the only trace of the squashed chain), entries, first, last, actors }. Entries k+1.. keep their content (seq, actor, at, meta, ops) and are
+  //   RE-CHAINED on the checkpoint's hash. LOST (by design, said on the page): rewind to a point inside 1..k, and each squashed entry's own actor/time/story. REFUSED, nothing made: k out of range; a history holding a
+  //   merge entry (its carried entries name the old chain); k = 0.  -> { verdict: 'RECORDED'|'REFUSED', why, history (the new lines' entries), lines, squashed: k, before, after (entry counts) }
+  async function checkpoint(history, k, actor, at) {
+    if (!(k >= 1 && k <= history.length)) return { verdict: 'REFUSED', why: 'there is no entry ' + k + ' to checkpoint to' };
+    if (history.some(function (e) { return e.meta && e.meta.merge; })) return { verdict: 'REFUSED', why: 'a merge entry is present; its carried entries name the old chain' };
+    var net = {}, actors = [], count = 0, first = history[0].at, last = history[k - 1].at;
+    history.slice(0, k).forEach(function (e) {
+      count += e.meta && e.meta.checkpoint ? e.meta.checkpoint.entries : 1; if (actors.indexOf(e.actor) < 0) actors.push(e.actor);
+      e.payload.ops.forEach(function (o) { var key = o.sheet + '!' + o.cell; if (!net[key]) net[key] = { sheet: o.sheet, cell: o.cell, before: o.before, after: o.after }; else net[key].after = o.after; });
+    });
+    var ops = Object.keys(net).map(function (x) { var n = net[x], op = { op_type: 'CELL_SET', sheet: n.sheet, cell: n.cell, before: n.before, after: n.after }; if (n.before && n.before.f != null && n.after && n.after.f == null && n.after.v != null) op.typedOverFormula = true; return op; })
+      .filter(function (o) { return !same(o.before, o.after); }).sort(order);
+    var head = history[k - 1], cp = await sealAt(head.seq, ZERO, ops, actor, at, { checkpoint: { upTo: head.seq, headHash: head.hash, entries: count, first: first, last: last, actors: actors } });
+    var out = [cp], prev = cp.hash;
+    for (var i = k; i < history.length; i++) {
+      var e = history[i], n2 = { seq: e.seq, actor: e.actor, at: e.at, meta: e.meta, ops: e.ops, opsDigest: e.opsDigest, prev: prev };
+      n2.hash = await sha256(prev + JSON.stringify([n2.seq, n2.actor, n2.meta, n2.opsDigest])); n2.payload = e.payload; out.push(n2); prev = n2.hash;
+    }
+    return { verdict: 'RECORDED', history: out, lines: out.map(function (x) { return JSON.stringify(x); }), squashed: k, before: history.length, after: out.length };
+  }
+
+  var api = { checkpoint: checkpoint, record: record, verify: verify, diff: diff, asOf: asOf, cellStory: cellStory, merge: merge, mergeEntry: mergeEntry, sha256: sha256 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else global.SheetHistory = api;
 })(typeof window !== 'undefined' ? window : this);

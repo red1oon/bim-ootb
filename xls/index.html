@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spreadsheet, light - edit an .xlsx where it stands</title>
+<link rel="icon" href="data:,">
+<!-- Copyright (c) 2025-2026 Redhuan D. Oon. SPDX-License-Identifier: MIT
+     ⚠ DO NOT REMOVE - /xls: a LIGHT editor for the few things most workbooks need (bim-compiler prompts/XLS_LOCAL_EDITOR.md §X6). Everything runs in this page; nothing is uploaded. READ the console: the §XLS-* lines are the evidence. -->
+<style>
+  :root { --ink:#1d2433; --mut:#5b6577; --line:#d6dbe5; --bg:#f6f7fa; --acc:#1f5fbf; --warn:#a15c00; --bad:#a3262a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  button { font: inherit; padding: 5px 11px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; color: var(--ink); }
+  button:hover:not(:disabled) { border-color: var(--acc); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--acc); color: #fff; border-color: var(--acc); }
+  input[type=text] { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; width: 150px; }
+  #drop { margin: 14px; padding: 22px; border: 2px dashed var(--line); border-radius: 10px; text-align: center; background: #fff; color: var(--mut); }
+  #drop.over { border-color: var(--acc); color: var(--acc); }
+  #app.open #drop { display: none; }
+  #workarea { display: none; flex: 1; min-height: 0; }
+  #app.open #workarea { display: flex; }
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #fxbar { display: flex; gap: 14px; align-items: baseline; padding: 6px 12px; background: #fff; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+  #addr { font-weight: 600; min-width: 48px; }
+  #fx-formula { font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--acc); }
+  #fx-stale { color: var(--warn); }
+  #grid { position: relative; flex: 1; min-height: 200px; background: #fff; }
+  .g-corner { position: absolute; left: 0; top: 0; width: 52px; height: 24px; background: #eef0f5; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); z-index: 3; }
+  .g-colh { position: absolute; left: 52px; right: 0; top: 0; height: 24px; overflow: hidden; background: #eef0f5; border-bottom: 1px solid var(--line); z-index: 2; }
+  .g-rowh { position: absolute; left: 0; top: 24px; bottom: 0; width: 52px; overflow: hidden; background: #eef0f5; border-right: 1px solid var(--line); z-index: 2; }
+  .g-colh-in, .g-rowh-in { position: relative; }
+  .g-h { position: absolute; color: var(--mut); font-size: 12px; text-align: center; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .g-colh .g-h { width: 96px; height: 24px; line-height: 24px; top: 0; }
+  .g-rowh .g-h { width: 52px; height: 22px; line-height: 22px; left: 0; }
+  .g-scroll { position: absolute; left: 52px; top: 24px; right: 0; bottom: 0; overflow: auto; outline: none; }
+  .g-size { position: relative; }
+  .g-layer { position: absolute; left: 0; top: 0; }
+  .g-c { position: absolute; width: 96px; height: 22px; line-height: 21px; padding: 0 6px; border-right: 1px solid #eceff4; border-bottom: 1px solid #eceff4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .g-c.num { text-align: right; }
+  .g-c.fml { color: #14407f; }
+  .g-c.stale { background: #fff3da; box-shadow: inset 0 0 0 1px #e0b050; }
+  .g-sel { position: absolute; pointer-events: none; border: 2px solid var(--acc); z-index: 1; }
+  .g-edit { position: absolute; z-index: 4; width: 220px; font: inherit; padding: 0 5px; border: 2px solid var(--acc); outline: none; background: #fff; }
+  #tabs { display: flex; gap: 4px; padding: 6px 12px; background: #fff; border-top: 1px solid var(--line); overflow-x: auto; }
+  .tab.on { border-color: var(--acc); color: var(--acc); font-weight: 600; }
+  #msgs { padding: 6px 12px 8px; background: #fff; border-top: 1px solid var(--line); font-size: 13px; }
+  #msgs div { margin: 2px 0; }
+  #status.warn { color: var(--warn); } #status.bad { color: var(--bad); }
+  #changed { color: var(--ink); } #kept { color: var(--mut); }
+  #refusal { margin: 12px; padding: 10px 14px; background: #fff5f5; border: 1px solid #e3b4b6; border-radius: 8px; color: var(--bad); }
+  #refusal .handoff { color: var(--ink); }
+  #side { width: 360px; max-width: 45vw; border-left: 1px solid var(--line); background: #fff; overflow: auto; padding: 10px 12px; font-size: 13px; }
+  #side ul { list-style: none; margin: 8px 0; padding: 0; max-height: 34vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+  #side li { padding: 5px 8px; border-bottom: 1px solid #eef0f5; cursor: pointer; }
+  #side li.on { background: #e9f1ff; }
+  #side .t { color: var(--mut); } #side .n { display: block; color: var(--mut); }
+  #hist-detail, #hist-story { margin: 8px 0; } #hist-size.warn { color: var(--warn); }
+  details { margin: 8px 0; color: var(--mut); } summary { cursor: pointer; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Spreadsheet, light</h1>
+    <button id="open" class="primary">Open .xlsx</button>
+    <input id="pick" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="dl" title="Download the workbook with your changes (and its history inside)">Download .xlsx</button>
+    <button id="clean" title="Download a copy without the history sheet and without leftover old text">Save a clean copy</button>
+    <button id="hist-open" title="Who changed what, and when">History</button>
+    <label>Your name <input id="who" type="text" placeholder="goes in the history" autocomplete="off"></label>
+  </header>
+  <div id="refusal" hidden></div>
+  <div id="drop"><b>Drop an .xlsx here</b>, or press Open. It stays on this device: nothing is uploaded, and it works with no network.<br>
+    Type a number, text, true/false or a formula (=SUM(A1:A3)); the cells it feeds are refreshed when they use simple arithmetic and SUM, AVERAGE, MIN, MAX, COUNT, IF, ROUND, ABS.</div>
+  <div id="workarea">
+    <div id="main">
+      <div id="fxbar"><span id="addr">A1</span><span>formula <span id="fx-formula"></span></span><span>value <b id="fx-value"></b></span><span id="fx-stale" hidden></span></div>
+      <div id="grid"></div>
+      <div id="tabs"></div>
+    </div>
+    <aside id="side" hidden>
+      <h2 style="font-size:14px;margin:0 0 6px">History</h2>
+      <div id="hist-head"></div><div id="hist-size"></div>
+      <ul id="hist-list"></ul>
+      <div id="hist-detail"></div>
+      <button id="hist-rewind" disabled>Rewind to after this entry</button> <button id="hist-cp" disabled>Checkpoint up to this entry</button>
+      <div id="hist-story"></div>
+      <details><summary>What this page does not do</summary>
+        <p>It changes cell contents only. Formatting, inserting or deleting rows and columns (that moves references), charts, pivot tables, validation, conditional formats, merged cells and macros are not here: open the file in a full spreadsheet app. Anything the file already has of those is kept exactly as it is.</p>
+        <p>Formulas outside simple arithmetic and the functions listed on the front page keep the value the file stored and are marked stale; a full app recalculates them. The workbook is set to recalculate when it is opened.</p>
+        <p>The history is a list of what changed, kept inside the file. Times are what this device's clock said. Whoever can edit the file can edit its history too; it is a convenience, not proof.</p>
+      </details>
+    </aside>
+  </div>
+  <div id="msgs"><div id="status">Open a workbook to begin.</div><div id="changed"></div><div id="kept"></div></div>
+</div>
+<script src="xhost.js"></script>
+<script src="xlsx_patch.js"></script>
+<script src="xlsx_features.js"></script>
+<script src="sheetread.js"></script>
+<script src="calc.js"></script>
+<script src="recalc.js"></script>
+<script src="../erp/sheet_history.js"></script>
+<script src="../erp/sheet_addin/host_shim.js"></script>
+<script src="history.js"></script>
+<script src="grid.js"></script>
+<script src="app.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function (e) { console.log('§XLS-SW not registered: ' + e.message); });</script>
+</body>
+</html>

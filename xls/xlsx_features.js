@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // ⚠ DO NOT REMOVE - xlsx_features.js: which features an .xlsx carries, by OCCURRENCE (bim-compiler prompts/XLS_LOCAL_EDITOR.md §X1: the light-tier scope is cut from these counts, not from taste). READ the counts.
 // Reads names and a few markers only; never edits. Names every feature once per file (presence, not how many) plus the writer application. Uses xlsx_patch.js's zip reader.
+(function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./xlsx_patch.js')); else root.XlsxFeatures = factory(root.XlsxPatch); })(typeof self !== 'undefined' ? self : this, function (XP) {
 'use strict';
-var XP = require('./xlsx_patch.js');
 var FEATURES = ['charts', 'chartsheets', 'pivotTables', 'tables', 'slicers', 'conditionalFormats', 'dataValidations', 'sharedFormulas', 'arrayFormulas', 'dataTableFormulas', 'mergedCells', 'definedNames',
   'macros', 'images', 'drawings', 'comments', 'x14Extensions', 'externalLinks', 'sheetProtection', 'workbookProtection', 'hyperlinks', 'calcChain', 'richTextStrings', 'formulas', 'date1904', 'autoFilter',
   'sparklines', 'dataConnections', 'embeddedObjects', 'cellMetadata', 'hiddenSheets', 'multipleSheets', 'inlineStrings', 'customXml', 'printerSettings'];
@@ -40,4 +40,16 @@ function featuresOf(bytes) {
   });
   return { ok: true, writer: writer, features: F, sheets: sheetN, sheetBytes: sheetBytes, maxSheetBytes: maxSheet, zipBytes: z.buf.length };
 }
-module.exports = { featuresOf: featuresOf, FEATURES: FEATURES, writerOf: writerOf };
+// counts of what an in-place edit keeps untouched, for the page's "kept as is" line (parts by name; in-sheet elements by pattern; read only)
+var KEEP = [['charts', /^xl\/charts\/chart\d+\.xml$/, 'chart'], ['pivotTables', /^xl\/pivotTables\/pivotTable\d+\.xml$/, 'pivot table'], ['tables', /^xl\/tables\/table\d+\.xml$/, 'table'], ['images', /^xl\/media\//, 'image'], ['drawings', /^xl\/drawings\/drawing\d+\.xml$/, 'drawing'], ['comments', /^xl\/comments\d*\.xml$/, 'comments part'], ['externalLinks', /^xl\/externalLinks\/externalLink\d+\.xml$/, 'external link'], ['slicers', /^xl\/slicers\//, 'slicer']];
+var KEEP_IN = [['conditionalFormats', /<(?:\w+:)?conditionalFormatting\b/g, 'conditional format'], ['dataValidations', /<(?:\w+:)?dataValidation\b/g, 'validation'], ['mergedCells', /<(?:\w+:)?mergeCell\b/g, 'merged range']];
+function keptAsIs(bytes) {
+  var z; try { z = XP._readZip(bytes); } catch (e) { return []; } var out = [];
+  KEEP.forEach(function (k) { var n = z.ents.filter(function (e) { return k[1].test(e.name); }).length; if (n) out.push({ key: k[0], n: n, label: k[2] }); });
+  var cnt = {}; z.ents.forEach(function (e) { if (!/^xl\/worksheets\/sheet[^/]*\.xml$/.test(e.name) || e.usize > 40 * 1048576) return; var s = XP._partBytes(z, e.name).toString('latin1'); KEEP_IN.forEach(function (k) { var m = s.match(k[1]); if (m) cnt[k[0]] = (cnt[k[0]] || 0) + m.length; }); });
+  KEEP_IN.forEach(function (k) { if (cnt[k[0]]) out.push({ key: k[0], n: cnt[k[0]], label: k[2] }); });
+  return out;
+}
+function keptWords(list) { return list.map(function (x) { return x.n + ' ' + x.label + (x.n === 1 ? '' : 's'); }).join(', '); }
+return { featuresOf: featuresOf, FEATURES: FEATURES, writerOf: writerOf, keptAsIs: keptAsIs, keptWords: keptWords };
+});
