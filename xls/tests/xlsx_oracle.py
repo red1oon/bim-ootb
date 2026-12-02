@@ -89,6 +89,55 @@ def get(path, sheet, addrs):
         for c in row:
             if getattr(c, 'coordinate', None) in want: out[c.coordinate] = c.value
     return out
+def strip_cache(src, dst):
+    # a copy of the workbook whose formula cells have NO cached value, so a recalculating reader (LibreOffice) must compute every one
+    import re
+    zi = zipfile.ZipFile(src); zo = zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED); n = 0
+    for e in zi.infolist():
+        d = zi.read(e.filename)
+        if re.match(r'xl/worksheets/sheet[^/]*\.xml$', e.filename):
+            t = d.decode('utf8')
+            def fix(m):
+                nonlocal n
+                c = m.group(0)
+                if '<f' not in c: return c
+                n += 1
+                c = re.sub(r'<v>[^<]*</v>', '', c); c = re.sub(r'(<c\b[^>]*?)\s+t="(?:str|b|e|n)"', r'\1', c, count=1); return c
+            t = re.sub(r'<c\b[^>]*?(?:/>|>.*?</c>)', fix, t, flags=re.S); d = t.encode('utf8')
+        zo.writestr(e.filename, d)
+    zo.close(); return n
+def hist_zip(path):
+    import xml.etree.ElementTree as ET
+    z = zipfile.ZipFile(path); wb = ET.fromstring(z.read('xl/workbook.xml')); M = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'; R = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
+    rid = state = None
+    for sh in wb.iter(M + 'sheet'):
+        if sh.get('name') == '_door_history': rid = sh.get(R + 'id'); state = sh.get('state') or 'visible'
+    if rid is None: return {'present': False, 'lines': []}
+    rels = ET.fromstring(z.read('xl/_rels/workbook.xml.rels')); tgt = None
+    for r in rels:
+        if r.get('Id') == rid: tgt = r.get('Target')
+    part = tgt.lstrip('/') if tgt.startswith('/') else 'xl/' + tgt
+    root = ET.fromstring(z.read(part)); lines = []
+    for row in root.iter(M + 'row'):
+        s = ''.join(''.join(t.text or '' for t in c.iter(M + 't')) for c in row.findall(M + 'c'))
+        if s: lines.append(s)
+    return {'present': True, 'state': state, 'lines': lines}
+def histlines(path):
+    # the hidden history sheet as an independent reader sees it: one entry per row, chunks joined. openpyxl first; when openpyxl cannot read the workbook at all, python zipfile + ElementTree follow workbook.xml and its rels
+    import openpyxl
+    try:
+        wb = openpyxl.load_workbook(path, data_only=True)
+    except Exception:
+        return hist_zip(path)
+    if '_door_history' not in wb.sheetnames: return {'present': False, 'lines': []}
+    ws = wb['_door_history']; out = []
+    for row in ws.iter_rows(values_only=True):
+        s = ''.join(str(v) for v in row if v is not None)
+        if s: out.append(s)
+    return {'present': True, 'state': ws.sheet_state, 'lines': out}
+def grep(path, needle):
+    # which zip entries (inflated) contain the text
+    z = zipfile.ZipFile(path); nb = needle.encode('utf8'); return [i.filename for i in z.infolist() if nb in z.read(i.filename)]
 if __name__ == '__main__':
     cmd = sys.argv[1]
     if cmd == 'cells': print(json.dumps(cells(sys.argv[2])))
@@ -96,4 +145,7 @@ if __name__ == '__main__':
     elif cmd == 'cdiff': print(json.dumps(cdiff(sys.argv[2], sys.argv[3], sys.argv[4])))
     elif cmd == 'part': sys.stdout.write(part(sys.argv[2], sys.argv[3]))
     elif cmd == 'get': print(json.dumps(get(sys.argv[2], sys.argv[3], sys.argv[4:])))
+    elif cmd == 'strip': print(json.dumps({'stripped': strip_cache(sys.argv[2], sys.argv[3])}))
+    elif cmd == 'histlines': print(json.dumps(histlines(sys.argv[2])))
+    elif cmd == 'grep': print(json.dumps(grep(sys.argv[2], sys.argv[3])))
     elif cmd == 'version': import openpyxl; print(openpyxl.__version__)

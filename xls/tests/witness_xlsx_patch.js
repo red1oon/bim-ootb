@@ -47,7 +47,7 @@ var HAVE = { openpyxl: false, lo: false, unzip: cp.spawnSync('unzip', ['-v']).st
 try { HAVE.openpyxl = /^\d/.test(py(['version'], true)); } catch (e) { /* said below */ }
 function lo(files) {   // csv text of each file's first sheet (one soffice run for the batch); null when LibreOffice Calc cannot load it
   var outd = fs.mkdtempSync(path.join(TMP, 'lo_')), home = fs.mkdtempSync(path.join(TMP, 'home_'));
-  var run = process.env.XLP_LO_RUN, env = Object.assign({}, process.env, { HOME: home });
+  var run = process.env.XLP_LO_RUN || require('./lo_oracle.js').runner(), env = Object.assign({}, process.env, { HOME: home });
   var o = run ? cp.spawnSync(run, [outd].concat(files), { encoding: 'utf8', timeout: 280000, env: env }) : cp.spawnSync('soffice', ['-env:UserInstallation=file://' + home + '/prof', '--headless', '--convert-to', 'csv', '--outdir', outd].concat(files), { encoding: 'utf8', timeout: 280000, env: env });
   return files.map(function (f) { var c = path.join(outd, path.basename(f).replace(/\.[^.]+$/, '') + '.csv'); return fs.existsSync(c) ? fs.readFileSync(c, 'utf8') : null; });
 }
