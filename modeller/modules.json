@@ -1,5 +1,5 @@
 {
- "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v334", "depsDeclared": true,
+ "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v336", "depsDeclared": true,
  "depsReview": {"by":"owner (B1-Q3, confirmed in one message)","on":"2026-11-18","tool":"5be36e5764e21887f547786edfcd6adb918d1b06f9e10c0a96924911c074ef2c"},
  "modules": {
   "common/comm/op_versions.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
@@ -96,6 +96,7 @@
   "modeller/teams_embed.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/viewer_db_export.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/arc_editable.js","modeller/bonsai_ifc.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/dxf2bim/ifc_extract_core.js","modeller/dxf_import_ui.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/DXF2BIM_FOUNDATION_LANE.md"},
   "modeller/walker_confidence.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/WALKER_GUARDS_ROSETTASTONE_SPEC.md"},
+  "viewer/change_ledger.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":[],"uses":["viewer/edit_delta.js","viewer/proj_order_state.js"],"notDeps":[],"owner":"prompts/TM_4D5D_VARIANCE_LANE.md"},
   "viewer/clash_narrow.js": {"load":"lazy","lazyGroup":"modeller/edit_shapes.js","precache":false,"deps":[],"uses":["modeller/edit_shapes.js"],"notDeps":[],"owner":"prompts/CLASH_GATE_OBB_NARROWPHASE.md"},
   "viewer/connect_scene.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/CONNECT_SCENE_SPEC.md"},
   "viewer/dagevu_catalog.json": {"load":"lazy","lazyGroup":"modeller/bonsai_library.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -244,7 +245,8 @@
    {"kind":"lazy","as":"../viewer/proj_fold.js"},
    {"kind":"lazy","as":"../viewer/vo_fold.js"},
    {"kind":"lazy","as":"../viewer/proj_control.js"},
-   {"kind":"lazy","as":"../viewer/proj_order_state.js"}
+   {"kind":"lazy","as":"../viewer/proj_order_state.js"},
+   {"kind":"lazy","as":"../viewer/change_ledger.js"}
   ],
   "modeller/reg_report_ui.js": [
    {"kind":"lazy","as":"../viewer/rates.js"}
