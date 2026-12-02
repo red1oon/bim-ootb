@@ -137,6 +137,7 @@
 </header>
 <main id="main">
   <aside><h3 id="ep-h" hidden>Edit page</h3><div id="ep-row" hidden><label for="ep">Page being edited</label> <input id="ep" type="number" min="1" step="1" aria-label="The page being edited: type a number and press Enter"> <span id="ep-of" class="none"></span></div><h3>ERP</h3><button id="b-mark" disabled aria-label="Mark for the ERP" title="Say which text on the page is the partner, the date, the lines: the saved file then opens as its document when you drag it onto the ERP">Mark for the ERP</button><h3>Outline</h3><div id="outline"><div class="none">No file open</div></div><h3>Found</h3><div id="hits"><div class="none">Type in Find text</div></div>
+    <h3 id="at-h">Add text</h3><div id="at-row"><button id="at-btn" type="button" disabled aria-pressed="false" title="Click a spot on any page and type: the text becomes real PDF text (selectable, searchable). Enter adds it, Shift+Enter starts a new line, Esc stops">Add text</button> <select id="at-font" aria-label="Font"><option value="Helvetica">Helvetica</option><option value="Times">Times</option><option value="Courier">Courier</option></select> <label><input id="at-b" type="checkbox"> Bold</label> <label><input id="at-i" type="checkbox"> Italic</label> <label>Size <input id="at-size" type="number" min="4" max="144" step="1" value="12"></label> <input id="at-col" type="color" value="#000000" aria-label="Colour"><div id="at-say" class="none">Real PDF text in a standard font (Western European letters). Any change breaks a digital signature.</div></div>
     <h3>Codes</h3><div id="codes-say" class="none">No file open</div><div id="codes"></div>
     <h3>History</h3><div id="hist-say" class="none">No file open</div><div id="hist-ask"><input id="hist-cell" type="search" placeholder="Cell, e.g. D10" aria-label="Cell whose history to show" disabled><button id="hist-go" disabled>Story</button></div><div id="hist-story"></div></aside>
   <section id="pages"><div id="drop"><div class="dz-1">Open a PDF, or drop one here.</div><div class="dz-2">Change its text right on the page: tables add up as you type.<br>Pictures and fonts that cannot be written stay exactly as they are.</div><div class="dz-3">No PDF to hand? Try one of these (the invoice is also a place to try Mark for the ERP):</div><div class="samples"><button id="b-sample" class="sample" title="Opens a small trial balance report that comes with this page" aria-label="Try a sample report">Try a sample report</button><button id="b-sample-inv" class="sample" title="Opens a small invoice that comes with this page, to try Mark for the ERP" aria-label="Try a sample invoice">Try a sample invoice</button></div></div></section>
@@ -156,6 +157,8 @@
 <script src="../modeller/pdf2dxf/pdf_reader.js"></script>
 <script src="edit_layer.js"></script>
 <script src="pictures_ui.js"></script>
+<script src="add_text.js"></script>
+<script src="add_text_ui.js"></script>
 <script src="readme_panel.js"></script>
 <script>
 (function () {
@@ -576,6 +579,7 @@
     }, 250);
   }
   function syncPageSel() {   // the selector shows the page being edited; it exists for a file of 2+ pages
+    if (window.PdfAddTextUI) PdfAddTextUI.sync();   // E2: the Add text panel follows the open file
     var many = !!S.info && S.info.pages > 1; $('ep-h').hidden = $('ep-row').hidden = !many; if (!many) return;
     $('ep').max = String(S.info.pages); $('ep-of').textContent = 'of ' + S.info.pages; if (document.activeElement !== $('ep')) $('ep').value = String(S.layer ? S.layer.page : S.editPage);
   }
@@ -644,9 +648,28 @@
       console.log('§EDSHEET-EDIT id=' + t.id + ' cell=' + cell + ' kind=' + t.kind + ' ok=true old="' + ch.oldText + '" new="' + ch.newText + '" font=' + ch.font + ' sub=' + (sub ? sub.from + '>' + sub.to + (sub.standard ? '(standard)' : '') : 'none') + ' verdict=' + R2.verdict + ' entries=' + S.history.length + ' bytes=' + W.bytes.length + ' edits=' + S.edits);
     } catch (e) { refuse('error', String((e && e.message) || e)); } finally { S.busy = false; }
   }
+  // E2 (prompts/PDF_EDITING_BASICS.md E2.2): a NEW text, written by PdfAddText (one content stream appended to the page); undo holds the whole file before/after, the history gets a row on the page's own _door_add sheet
+  async function layerAdd(item) {
+    if (S.busy || !S.info) return { ok: false, message: 'Wait for the last change to finish.' };
+    var p = item.page, sheet = PdfHistory.addSheetOf(p), held = (S.snap && S.snap[sheet]) || {}, row = 1; Object.keys(held).forEach(function (a) { var m = /^A(\d+)$/.exec(a); if (m && Number(m[1]) >= row) row = Number(m[1]) + 1; });
+    var cA = 'A' + row, cB = 'B' + row, refuse = function (reason, msg) { if (reason === 'encrypted') msg = PROTECTED; console.log('§ADDTEXT-PAGE ok=false page=' + p + ' reason=' + reason + ' message="' + msg + '"'); var t = 'Nothing was added: ' + msg + '.'; stat(t); return { ok: false, reason: reason, message: t }; };
+    S.busy = true;
+    try {
+      var W = await PdfAddText.addText(S.bytes, [item]); if (!W.ok) return refuse(W.refused[0].reason, W.refused[0].message);
+      var before = S.bytes, r = await swapTo(W.bytes, p); if (!r.ok) return refuse('reopen-' + r.named, 'the rewritten PDF did not open again (' + r.message + ')');
+      var a = W.added[0], where = [Math.round(a.x * 100) / 100, Math.round(a.y * 100) / 100, a.font, a.size, a.color].join(' '), text = a.lines.join('\n'), ch = { cell: cA, oldText: '', newText: text, added: true };
+      S.edits++; S.editPage = p;
+      pushUndo({ before: before, after: W.bytes, kind: 'add', change: ch, changes: [ch], cell: cA, cells: [cA, cB], sheet: sheet, page: p, vals: { before: {}, after: {} } });
+      var u = S.undo[S.undo.length - 1]; u.vals.before[cA] = ''; u.vals.before[cB] = ''; u.vals.after[cA] = text; u.vals.after[cB] = where;
+      go(p); var R2 = await afterChange(p, [cA, cB], sheet, u.vals.after, 'you', null);
+      $('b-pdf').disabled = false; var msg = 'Added "' + text.split('\n')[0] + (a.lines.length > 1 ? ' ...' : '') + '" on page ' + p + ' in ' + a.font + ' ' + a.size + ' pt. ' + words(R2, p) + ' Ctrl+Z undoes it.'; stat(msg);
+      console.log('§ADDTEXT-PAGE ok=true page=' + p + ' cell=' + sheet + '!' + cA + ' text="' + text.replace(/\n/g, '|') + '" at=' + where + ' bytes=' + W.bytes.length + ' verdict=' + R2.verdict + ' entries=' + S.history.length + ' undo=' + S.undo.length);
+      return { ok: true, message: msg };
+    } catch (e) { return refuse('error', String((e && e.message) || e)); } finally { S.busy = false; undoButtons(); }
+  }
   // after the bytes changed: re-read, one history entry (S9), the grid and the layer follow
   async function afterChange(p, cells, sheet, runText, actor, fs) {
-    var R2 = ReportReader.read(S.info.items, { page: p }), cs = cells.map(function (cell) { var k = R2.sheet[cell]; return { cell: cell, style: R2.style, newText: sheet.indexOf('_door_') === 0 ? runText : (k ? k.text : ''), f: (k && k.f) || (fs && fs[cell]) || null }; });   // a total that followed keeps its formula, so the history never calls it typed over (§30)
+    var R2 = ReportReader.read(S.info.items, { page: p }), cs = cells.map(function (cell) { var k = R2.sheet[cell]; return { cell: cell, style: R2.style, newText: sheet.indexOf('_door_') === 0 ? (runText && typeof runText === 'object' ? runText[cell] : runText) : (k ? k.text : ''), f: (k && k.f) || (fs && fs[cell]) || null }; });   // a total that followed keeps its formula, so the history never calls it typed over (§30)
     await S.pend; var skipRec = false; /*MUT-NOUNDOREC*/
     var rec = skipRec ? {} : await PdfWrite.record(SheetHistory, S.history, S.snap, cs, actor, undefined, sheet);
     if (rec.entry) { S.history.push(rec.entry); S.lines.push(rec.line); S.snap = rec.snapshot; await showHistory(); var op = rec.entry.payload.ops[0]; console.log('§PDFWR-HISTORY entries=' + S.history.length + ' ops=' + rec.entry.ops + ' cell=' + op.cell + ' before=' + (op.before ? op.before.v : '') + ' after=' + (op.after ? op.after.v : '') + ' typedOverFormula=' + !!op.typedOverFormula + ' typedOver=' + rec.entry.payload.ops.filter(function (o) { return o.typedOverFormula; }).length + ' actor=' + actor + ' sheet=' + sheet); }
@@ -661,9 +684,9 @@
     S.busy = true;
     try {
       var u = from.pop(), r = await swapTo(dir === 'undo' ? u.before : u.after, u.page); if (!r.ok) { from.push(u); stat('The ' + dir + ' did not open (' + r.message + ').'); return; }
-      to.push(u); S.editPage = u.page; /*MUT-UNDOPAGE*/ go(u.page); /* the step's own page comes into view (E1.2 R4), its layer is built by afterChange */ var text = dir === 'undo' ? u.change.oldText : u.change.newText, R2 = await afterChange(u.page, u.cells || [u.cell], u.sheet, text, 'you (' + dir + ')', u.fs);
-      if (u.pic) stat('The picture change was ' + (dir === 'undo' ? 'undone' : 'done again') + ' (' + text + ').'); else stat((u.cell || 'The text') + ' is "' + text + '" again (' + dir + ')' + (u.cells && u.cells.length > 1 ? '; ' + nameList(u.cells.slice(1)) + ' went with it' : '') + '. ' + words(R2, u.page));
-      console.log('§EDSHEET-' + dir.toUpperCase() + ' cell=' + u.cell + ' text="' + text + '" bytes=' + S.bytes.length + ' undo=' + S.undo.length + ' redo=' + S.redo.length + ' entries=' + S.history.length + ' verdict=' + R2.verdict);
+      to.push(u); S.editPage = u.page; /*MUT-UNDOPAGE*/ go(u.page); /* the step's own page comes into view (E1.2 R4), its layer is built by afterChange */ var text = u.kind === 'add' ? (dir === 'undo' ? u.vals.before : u.vals.after) : dir === 'undo' ? u.change.oldText : u.change.newText, R2 = await afterChange(u.page, u.cells || [u.cell], u.sheet, text, 'you (' + dir + ')', u.fs);
+      if (u.pic) stat('The picture change was ' + (dir === 'undo' ? 'undone' : 'done again') + ' (' + text + ').'); else if (u.kind === 'add') stat('The text added on page ' + u.page + (dir === 'undo' ? ' is taken back' : ' is back') + ' (' + dir + '). ' + words(R2, u.page)); else stat((u.cell || 'The text') + ' is "' + text + '" again (' + dir + ')' + (u.cells && u.cells.length > 1 ? '; ' + nameList(u.cells.slice(1)) + ' went with it' : '') + '. ' + words(R2, u.page));
+      console.log('§EDSHEET-' + dir.toUpperCase() + ' cell=' + u.cell + ' text="' + (typeof text === 'object' ? JSON.stringify(text) : text) + '" bytes=' + S.bytes.length + ' undo=' + S.undo.length + ' redo=' + S.redo.length + ' entries=' + S.history.length + ' verdict=' + R2.verdict);
     } finally { S.busy = false; undoButtons(); }
   }
   async function downloadPdf() {
@@ -845,6 +868,7 @@
   document.addEventListener('drop', function (e) { e.preventDefault(); take(e.dataTransfer.files[0]); });
   if (window.PicturesUI) PicturesUI.attach({ S: S, swapTo: swapTo, pushUndo: pushUndo, afterChange: afterChange, stat: stat });   // E3a: adjust an existing picture (pictures_ui.js)
   window.PdfPage = { state: S, alive: alive, go: go, openBytes: openBytes, step: step };
+  if (window.PdfAddTextUI) PdfAddTextUI.init({ hasFile: function () { return !!S.info && !!S.doc; }, pages: function () { return S.info ? S.info.pages : 0; }, pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, size: function (p) { return S.info.sizes[p - 1]; }, add: layerAdd, say: stat });   // E2
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () { console.log('§PDFED-OFFLINE ready=true'); }).catch(function (e) { console.log('§PDFED-OFFLINE ready=false ' + e); });
   console.log('§PDFED-BOOT pdfjs=' + pdfjsLib.version + ' reader=' + (typeof ReportReader.read) + ' sheetjs=' + XLSX.version + ' writer=' + (typeof PdfWrite.rewriteNumbers) + ' history=' + (typeof SheetHistory.record) + ' inFile=' + (typeof PdfHistory.check) + ' chunks=' + (typeof SheetAddin.splitLine));
 })();
