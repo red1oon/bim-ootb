@@ -1,0 +1,3403 @@
+{
+ "note": "XLS_LOCAL_EDITOR §X4: a PUBLIC .xlsx corpus NOT made by us, used only as untrusted measurement input (never committed, never edited in place on disk). Fetch with node xls/tests/corpus_xlsx_fetch.js <empty folder outside any code dir>. Licences are the repos' own, checked 2026-12-02; no file was audited individually.",
+ "built": "2026-12-02",
+ "sources": [
+  {
+   "repo": "apache/poi",
+   "commit": "581ef079709644be1419f05a08cb71b06b0dcc32",
+   "license": "Apache-2.0 (repo LICENSE; the POI test-data ships with the Apache release)",
+   "raw": "https://raw.githubusercontent.com/apache/poi/581ef079709644be1419f05a08cb71b06b0dcc32/",
+   "truncatedTree": false
+  },
+  {
+   "repo": "jmcnamara/XlsxWriter",
+   "commit": "e31ec56d1532fe7c0fb476dd39f369041ca8efeb",
+   "license": "BSD-2-Clause (repo LICENSE.txt). These are the reference files XlsxWriter compares against, made by Excel itself.",
+   "raw": "https://raw.githubusercontent.com/jmcnamara/XlsxWriter/e31ec56d1532fe7c0fb476dd39f369041ca8efeb/",
+   "truncatedTree": false
+  },
+  {
+   "repo": "ClosedXML/ClosedXML",
+   "commit": "057f5976c788d97e8eac86d1a528bd5411d9386e",
+   "license": "MIT (repo LICENSE)",
+   "raw": "https://raw.githubusercontent.com/ClosedXML/ClosedXML/057f5976c788d97e8eac86d1a528bd5411d9386e/",
+   "truncatedTree": false
+  },
+  {
+   "repo": "tafia/calamine",
+   "commit": "b256767cf7528313f386b1f468fdc9090941529f",
+   "license": "MIT (repo LICENSE-MIT)",
+   "raw": "https://raw.githubusercontent.com/tafia/calamine/b256767cf7528313f386b1f468fdc9090941529f/",
+   "truncatedTree": false
+  },
+  {
+   "repo": "pandas-dev/pandas",
+   "commit": "28e12c15e627de9d920fc80103dbed9721b26df2",
+   "license": "BSD-3-Clause (repo LICENSE)",
+   "raw": "https://raw.githubusercontent.com/pandas-dev/pandas/28e12c15e627de9d920fc80103dbed9721b26df2/",
+   "truncatedTree": false
+  },
+  {
+   "repo": "LibreOffice/core",
+   "commit": "9f6227238c7aa9d76789f0bfedb4fdf60ad4b45a",
+   "license": "MPL-2.0 (repo COPYING.MPL; sc/qa test documents, written by LibreOffice itself or by Excel)",
+   "raw": "https://raw.githubusercontent.com/LibreOffice/core/9f6227238c7aa9d76789f0bfedb4fdf60ad4b45a/",
+   "truncatedTree": false
+  }
+ ],
+ "files": [
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/123233_charts.xlsx",
+   "ext": "xlsx",
+   "bytes": 12957,
+   "sha256": "47e9e8dea87494d17dbacce9aa3a9ec31cb2b26b288de05ca95c0a4622ca7f80"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/45430.xlsx",
+   "ext": "xlsx",
+   "bytes": 7929,
+   "sha256": "6c55370b676db1fa4c92e3215726f7f83f1d28807d95f7b44b5532186645aaae"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/45540_form_Footer.xlsx",
+   "ext": "xlsx",
+   "bytes": 57465,
+   "sha256": "6b462fff66e6228e590cec586077886b5aa81e6908612dfab79218d027ab7989"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/45544.xlsx",
+   "ext": "xlsx",
+   "bytes": 43042,
+   "sha256": "a6ed1a727f7b741128565512d4b55d9cb74b52efec391109d783ece5dcbe81d8"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/47090.xlsx",
+   "ext": "xlsx",
+   "bytes": 7596,
+   "sha256": "80122a145bc4104c4d5f8e263b0ea91892564ee8cc30042c4a24eda81b5e44bb"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/47668.xlsx",
+   "ext": "xlsx",
+   "bytes": 118687,
+   "sha256": "41c504cc8fe4eebab5cbd9dfd4521661d043a5ebdfe212ded3134fbef808e3c4"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/47813.xlsx",
+   "ext": "xlsx",
+   "bytes": 54880,
+   "sha256": "24ee6b9018780f1159126e1c7ed7e987fbe719b91c0da9a7a23286aea1d391cd"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/47889.xlsx",
+   "ext": "xlsx",
+   "bytes": 3555,
+   "sha256": "a6d7f8a056622201862c354bd508820f7e57a84c5e2531e4e4da20180615f312"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/48703.xlsx",
+   "ext": "xlsx",
+   "bytes": 9349,
+   "sha256": "10af0c1b25c30c09112f61f9e52980c8946f5379d85e7e3bf9daa5b02712c999"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/48923.xlsx",
+   "ext": "xlsx",
+   "bytes": 10126,
+   "sha256": "2da36b428bff2b23b47358a5782dd7ced36fab7bf209f699ec636c753b461d80"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/49273.xlsx",
+   "ext": "xlsx",
+   "bytes": 11057,
+   "sha256": "f99d52971bc5bed1b18fb23743c330611a5d011504d7f0991a4f2b9426ab8041"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/49609.xlsx",
+   "ext": "xlsx",
+   "bytes": 105424,
+   "sha256": "4237e7a06cfba518904fac9d2085bc38c4912290c9c698acd38234b86691c546"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/49928.xlsx",
+   "ext": "xlsx",
+   "bytes": 7984,
+   "sha256": "3daabfb45eedcd7ea6c0658663ccc08f5705243d14cf6de6d4418175d6ee6e41"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/50096.xlsx",
+   "ext": "xlsx",
+   "bytes": 12391,
+   "sha256": "af2f2b9465f6556621ef4c116edc972430e72463c196f856c899009ae448ec87"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/50784-font_theme_colours.xlsx",
+   "ext": "xlsx",
+   "bytes": 12342,
+   "sha256": "5e5042f855d93ef36fa96db64f1a21f800f9ce4a662514fd0c0fa202e06d9545"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/50795.xlsx",
+   "ext": "xlsx",
+   "bytes": 11594,
+   "sha256": "3c997b1d8529219326dd8191512751de7b50fd4b1215b59f659fe2fd933764de"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/51222.xlsx",
+   "ext": "xlsx",
+   "bytes": 8543,
+   "sha256": "46d53bfaed203e900bfcc734b3988c6136549e629a0ddcce9940d249877577e7"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/51519.xlsx",
+   "ext": "xlsx",
+   "bytes": 10210,
+   "sha256": "3a68ed7bcd764b4f38ab6a66d5385a644b84de8572b00aefb4316b43a274882b"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/51626_contact.xlsx",
+   "ext": "xlsx",
+   "bytes": 10546,
+   "sha256": "b550106fcaa97457c90b5c2ef756993a1d9d54a61a4813abab09ede879ea55f8"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/51850.xlsx",
+   "ext": "xlsx",
+   "bytes": 11776,
+   "sha256": "ca96ff28d84fcc90e674107f080b6c1f68bcbe42b3a8bf25034ef38dc29bc10b"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/52348.xlsx",
+   "ext": "xlsx",
+   "bytes": 5292,
+   "sha256": "0021fa21968bb6083b7f58506269cac214faecaf81d79c3091f36d0fca9cae76"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/52575_main.xlsx",
+   "ext": "xlsx",
+   "bytes": 5377,
+   "sha256": "34dabf3b7cb6ab84d5429196259a3b95de77ae3ee46241f074126a8df65c7e4b"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/53105.xlsx",
+   "ext": "xlsx",
+   "bytes": 50118,
+   "sha256": "7086065eb87271333338a4ba5c6ae0cc24d1ffc605204dcc23a4b58dc800070f"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/53282b.xlsx",
+   "ext": "xlsx",
+   "bytes": 9319,
+   "sha256": "7dc1e944e014f2bdeee7220cd7509d308104dbd7fc2ea4fdf59200b5aa62c552"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/53798.xlsx",
+   "ext": "xlsx",
+   "bytes": 9383,
+   "sha256": "cf466036304f95dae2c3cdabf8b9ed69856c835f5987dcf6b71117d3d11ffcad"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/54034.xlsx",
+   "ext": "xlsx",
+   "bytes": 8840,
+   "sha256": "6e6bd9c1376b2361320aec8b7be63b2a8083eb63bbc29edce15d8766fb2b72f6"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/54206.xlsx",
+   "ext": "xlsx",
+   "bytes": 16423,
+   "sha256": "1d62b1109bef4a4ef1f74ef43739bf67feff709b5a68f17e8b5c68bf79e66f1e"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/54288.xlsx",
+   "ext": "xlsx",
+   "bytes": 28988,
+   "sha256": "31eb4f7ca7b345d44265bb07212207dce09a53060f93ad03e51ed2d7e0e6e292"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/54524.xlsx",
+   "ext": "xlsx",
+   "bytes": 13777,
+   "sha256": "a8199a507f91e521baac4a3e5c8b44881ef6a3cc83227fbaf79235cee53382f3"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/54764-2.xlsx",
+   "ext": "xlsx",
+   "bytes": 8115,
+   "sha256": "f5086915bf75301648346126b02c89ca18084d8b8ec8becbb47fcb276c806566"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/55640.xlsx",
+   "ext": "xlsx",
+   "bytes": 6184,
+   "sha256": "d062756457e79efed42655700f454e6e7ad69a9499e011570aa99216adbbbd09"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/55814.xlsx",
+   "ext": "xlsx",
+   "bytes": 9286,
+   "sha256": "95ecf8b64c84e749f29689e8bb72a2c8faf192932cd8e7bed294e2242d5fd217"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/55906-MultiSheetRefs.xlsx",
+   "ext": "xlsx",
+   "bytes": 9507,
+   "sha256": "7a5cb4687ad8835a83fee98bf451b400b8ec7c2ae7fa88793930cab648c6e362"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/55924.xlsx",
+   "ext": "xlsx",
+   "bytes": 9741,
+   "sha256": "25189a83c958e37c236cf4324705f2de965f3bded911794834027c2f9e1b3daa"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/56011.xlsx",
+   "ext": "xlsx",
+   "bytes": 26911,
+   "sha256": "4ebeb7ad840439033ed573a74295ca700036d35a9be9fe6a04d7d9613dad8cbe"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/56169.xlsx",
+   "ext": "xlsx",
+   "bytes": 10345,
+   "sha256": "58321b693403c75286a8898b0427dd2b672f9a4cc29bb5972fae3a926e104278"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/56278.xlsx",
+   "ext": "xlsx",
+   "bytes": 7774,
+   "sha256": "b82c3e993e54c89323afe50a44c8259de22bad42e1d705a64bb3f02a9ae37833"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/56315.xlsx",
+   "ext": "xlsx",
+   "bytes": 7815,
+   "sha256": "697d648d16ff68992300bdc24ea0937505e822d6dce1735e402552a07339d53b"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/56511.xlsx",
+   "ext": "xlsx",
+   "bytes": 9688,
+   "sha256": "6f7cf0eb6fbe79763b5c9a11b539cfbcabe5e1ba37e30025a415a11579352c85"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/56557.xlsx",
+   "ext": "xlsx",
+   "bytes": 10483,
+   "sha256": "1660ad90dfb9e81d4b3fb6bf35d8a24d9515fdbe7abcfebaa909da08f1c01f2d"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/56688_1.xlsx",
+   "ext": "xlsx",
+   "bytes": 8846,
+   "sha256": "865eb0645b095f56e1057ecc25673b91604040f3e4ef362d56504ba8ffc02639"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/56688_3.xlsx",
+   "ext": "xlsx",
+   "bytes": 9188,
+   "sha256": "d257f64763257f03a89e19d8968d9dd967339118d2d93cb1e69439250d10609d"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/56730.xlsx",
+   "ext": "xlsx",
+   "bytes": 9808,
+   "sha256": "18fafdf037da3cc9651bfbcbdf22d75d14e17db6abd0171630e9c72f6de79b45"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/56822-Countifs.xlsx",
+   "ext": "xlsx",
+   "bytes": 6686,
+   "sha256": "dfa6d0e1b6a9983f34344bacdde63a0ba93a5c794b1e454efe181f6b04074711"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/57176.xlsx",
+   "ext": "xlsx",
+   "bytes": 8157,
+   "sha256": "868c2f942c3bfea112363df9409092075d2377b09da16d925c86761cdf662078"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/57236.xlsx",
+   "ext": "xlsx",
+   "bytes": 8870,
+   "sha256": "326ed022df7d55ba01f8571830254b1d2aeaa3e4ba939be53e324d267554009a"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/57482-OnlyNumeric.xlsx",
+   "ext": "xlsx",
+   "bytes": 10474,
+   "sha256": "c2e538a986540f9ebb3056284a04cd9e58403a1141be2d3ab195db50166fdec7"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/57535.xlsx",
+   "ext": "xlsx",
+   "bytes": 10175,
+   "sha256": "106508ec8816a61ce51b1103c750823d965fb5d9eedfd5f8f063a4f846fe787f"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/57828.xlsx",
+   "ext": "xlsx",
+   "bytes": 9708,
+   "sha256": "8733106f00ea87341dd1140035d3c541c623ffe93f3d5103a7a0fd77b2d85ddb"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/57890.xlsx",
+   "ext": "xlsx",
+   "bytes": 10641,
+   "sha256": "2ac3a7a7d165b6fb7e63a93e0de6f26582e4e18554f61daafa969f4aa25fd225"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/58106.xlsx",
+   "ext": "xlsx",
+   "bytes": 9111,
+   "sha256": "88c0e478f174b166190abfd0cf416a033d03252049a998441b98f9841613761f"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/58325_lt.xlsx",
+   "ext": "xlsx",
+   "bytes": 934572,
+   "sha256": "0f8733f7948f5d343e958d1f5b698506825ba531879fe64a4a9a37497bc82fa7"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/58731.xlsx",
+   "ext": "xlsx",
+   "bytes": 9023,
+   "sha256": "7c9ea2dc47e651b5b95071719cc3f57e5a97e2e5493b7d81e9ed1acd3deab21c"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/58760.xlsx",
+   "ext": "xlsx",
+   "bytes": 7408,
+   "sha256": "5badd810c8c99f42eab4c783da65b02f2e9ca7eae6fe11c0e92192ab3b2cac0d"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/59026.xlsx",
+   "ext": "xlsx",
+   "bytes": 10400,
+   "sha256": "738ce0f68555e3cc0f3c63bf06639212ef512754ed60b5eba77f39b58b73dfa1"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/59132.xlsx",
+   "ext": "xlsx",
+   "bytes": 9064,
+   "sha256": "cfbda71a1935e6fab94f348409f5168ba4a1dc3b3d03edf88773e262ac0d99f8"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/59687.xlsx",
+   "ext": "xlsx",
+   "bytes": 9580,
+   "sha256": "ee23ffdda17ae423203a82e6096bdb2d3e596f6a7deb9558826d8f7a178e1496"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/59746_NoRowNums.xlsx",
+   "ext": "xlsx",
+   "bytes": 5927,
+   "sha256": "ebb5f8647fa9495bc49f08c7b42916bbef68527301d72053273376fb73fa62ff"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/60289.xlsx",
+   "ext": "xlsx",
+   "bytes": 8570,
+   "sha256": "1b9826bf19b72647a212be454a8ad9808c71df82b026d1cdc9247544386a7ece"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/60509.xlsx",
+   "ext": "xlsx",
+   "bytes": 12057,
+   "sha256": "9890bc6a8630a0c2e371ae643b2743395adf3fc7c49e289799c853919105d99d"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/61034.xlsx",
+   "ext": "xlsx",
+   "bytes": 32774,
+   "sha256": "9b62e496695791931a51e0541e4fec1138e0b372a406ae7f87bb03bb5af5b2ce"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/61063.xlsx",
+   "ext": "xlsx",
+   "bytes": 9151,
+   "sha256": "c3e08940b17d4f0e1d2d278e26a4c59c4f4d66370ce6306aa930f31006473982"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/61652.xlsx",
+   "ext": "xlsx",
+   "bytes": 17614,
+   "sha256": "187d6ca93dd8c063f7a15c5b4f62e368254a727b731faa9a844941dfa87d1dab"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/62272.xlsx",
+   "ext": "xlsx",
+   "bytes": 4966,
+   "sha256": "44dd0f2c41b74267aa315883b133874ba3cf672003ad997b04d93865e587296c"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/63934.xlsx",
+   "ext": "xlsx",
+   "bytes": 13740,
+   "sha256": "8c9b96204e289ce6dffbf60d3a348c8045bdec10645a92ac0b7ff97ec0d78230"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/64508.xlsx",
+   "ext": "xlsx",
+   "bytes": 4304,
+   "sha256": "c5eaddea897df3eed95140c70000d7c5c75371e6d9aca2c5aee075bc7e6f953d"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/64759.xlsx",
+   "ext": "xlsx",
+   "bytes": 11679,
+   "sha256": "43f3c765678160e26fab0e3963782a941fb3d41a6a4a9904a48656aa284d68e8"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/66365.xlsx",
+   "ext": "xlsx",
+   "bytes": 4753,
+   "sha256": "244452f8198102b2191646cca864afdf243620c95988869f31c82ac2fc8be6b8"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/AverageTaxRates.xlsx",
+   "ext": "xlsx",
+   "bytes": 23107,
+   "sha256": "094b2facaf85870a3230a3b097b82b4bedd7659583e34977d196d04be3211367"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/BrNotClosed.xlsx",
+   "ext": "xlsx",
+   "bytes": 9625,
+   "sha256": "94fbe64babf5be655fb8bf1d0866f7ac66f1ff50e1039b1ac8cf84289600521e"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/CustomXMLMapping-singleattributenamespace.xlsx",
+   "ext": "xlsx",
+   "bytes": 43087,
+   "sha256": "9db4c7e7f9828d4029963eff7b726cabb7c032c9e6a7b3628a2f3d827d1f8f80"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/CustomXMLMappings.xlsx",
+   "ext": "xlsx",
+   "bytes": 9906,
+   "sha256": "6a5fbb160c7c9c2add5125ac07ceaf3f841d40e03d5c75025ab71946d49af289"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/DataValidationEvaluations.xlsx",
+   "ext": "xlsx",
+   "bytes": 13679,
+   "sha256": "ea5706d9afc031a8c2afef880559483bad30ab2c18e2857aca5f3cfaa74decf4"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/DataValidations-49244.xlsx",
+   "ext": "xlsx",
+   "bytes": 10705,
+   "sha256": "8066b12c878d74aa35b55b22dc9daba9a56e91332a35cf96c4fc0f6af6bd3bd1"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/ElapsedFormatTests.xlsx",
+   "ext": "xlsx",
+   "bytes": 36062,
+   "sha256": "c3e574f098855b4d28e618353337c10941fc01d8e6c320c46a79731d5425c7ca"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/ExcelTables.xlsx",
+   "ext": "xlsx",
+   "bytes": 9457,
+   "sha256": "1e43011440eb39000d1751abaf9ded42d37b26f91b4f586a94bf91ce8ecbe9e5"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/ForShifting.xlsx",
+   "ext": "xlsx",
+   "bytes": 9642,
+   "sha256": "acdee44e5923153f3d2edb1130d9a37bd9ff0674a61115924782c9a0fde2e1e5"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/FormatConditionTests.xlsx",
+   "ext": "xlsx",
+   "bytes": 14577,
+   "sha256": "96afa10c8f1f633fc2eaebf21a0883c96a8be2cc5f38fc8c2e826b5d9c140d4f"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/FormulaEvalTestData_Copy.xlsx",
+   "ext": "xlsx",
+   "bytes": 65011,
+   "sha256": "01b21647d53501e8ec10f4eb522945d41ea3c8d1fdd57f8b0142ec34884c33eb"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/GeneralFormatTests.xlsx",
+   "ext": "xlsx",
+   "bytes": 36134,
+   "sha256": "607ff06ff0295d0920d81b27e09b91e86301b9f3862d1d22b093f8f8c5a4de28"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/HsGetVal.xlsx",
+   "ext": "xlsx",
+   "bytes": 16441,
+   "sha256": "d4f4ee2a7f1a539f887f044bad19d33fb6476c60bf68640b5a64aa80a49cd65d"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/InlineStrings.xlsx",
+   "ext": "xlsx",
+   "bytes": 7843,
+   "sha256": "bdfd54e82e7eec3a16bc12708dd2fbb8ebee12921215f6ed78fd32a84bfbfd74"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/MatrixFormulaEvalTestData.xlsx",
+   "ext": "xlsx",
+   "bytes": 14875,
+   "sha256": "12f1dcef889c20fe54a09857790ba9803a7b061cc9fc5b85d0038cd6c86faa79"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/NewlineInFormulas.xlsx",
+   "ext": "xlsx",
+   "bytes": 8935,
+   "sha256": "3ec9c0c59a6e3f1ec66ca023c4a4ba0235c8047a41bf859fd223f352146637de"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/RepeatingRowsCols.xlsx",
+   "ext": "xlsx",
+   "bytes": 20758,
+   "sha256": "ff67241b278977c97f8f540fe935e087763db0c0e404bd71777f913a3d698c0b"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/SampleSS.xlsx",
+   "ext": "xlsx",
+   "bytes": 9112,
+   "sha256": "44f1b6ef310c370d4902ee3452e6174da25a67bdb09f47850d51b3287cb3db71"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/SimpleMultiCell.xlsx",
+   "ext": "xlsx",
+   "bytes": 8123,
+   "sha256": "119b6e70c5bbca6ca3e46f981e0719c154d87203adb4b5b61210d726deab9f7a"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/SimpleScatterChart.xlsx",
+   "ext": "xlsx",
+   "bytes": 18278,
+   "sha256": "c3024ac94d6d42cbe48d20a798eda98b06d8dba6e2ed2b1fcda10659883c7be4"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/SingleCellTable.xlsx",
+   "ext": "xlsx",
+   "bytes": 9486,
+   "sha256": "81703720d256b69aebfeefac6134e81fd1b014104408db752f0ff24d46e4ba61"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/StructuredRefs-lots-with-lookups.xlsx",
+   "ext": "xlsx",
+   "bytes": 325446,
+   "sha256": "09af82b9abae2ffcff04777b69cbb23dfd15df788426153bcfa1e9359c3552be"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/TestShiftRowSharedFormula.xlsx",
+   "ext": "xlsx",
+   "bytes": 8527,
+   "sha256": "21f222c39b70fee2aad244b70a06123aa3bbd2e99ba29cfbc2ed157bcae095cd"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/Themes.xlsx",
+   "ext": "xlsx",
+   "bytes": 9506,
+   "sha256": "675234ce15443e36e8bb41869cfc700143b1ac7152ebb7531fc49a92789b3be4"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/TwoSheetsOneHidden.xlsx",
+   "ext": "xlsx",
+   "bytes": 7962,
+   "sha256": "3e9749837cac5a19a7628d7e60c1a1c6d0ff7657f27fa7904b217b96e0dc534f"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/ValueFunctionOfBlank.xlsx",
+   "ext": "xlsx",
+   "bytes": 8980,
+   "sha256": "202d993c1bdcde6f30619044a711f79f535bd0c8459f5e6ed30994962fdb09dd"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/WithChartSheet.xlsx",
+   "ext": "xlsx",
+   "bytes": 30333,
+   "sha256": "792b9f21afdb6b8b1f82345864ee15d55c17a1b54d71c250e82c87304385d362"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/WithDrawing.xlsx",
+   "ext": "xlsx",
+   "bytes": 101696,
+   "sha256": "97b1ab359d6aecbe37864f30c85106e386f0a19bea8f290103927362a2701066"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/WithTable.xlsx",
+   "ext": "xlsx",
+   "bytes": 9400,
+   "sha256": "624b33056b0d2686f4264eb21281fc0245167490463d2fdeb556984c239f7fa8"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/WithTextBox2.xlsx",
+   "ext": "xlsx",
+   "bytes": 10129,
+   "sha256": "b06a125aeb8d032a196d2cc8cb221197e6bc53d2be8ad08d29f404108857eb6c"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/WithVariousData.xlsx",
+   "ext": "xlsx",
+   "bytes": 10603,
+   "sha256": "1440a832bb810c09687d3498b841782964b0b697e9242428fed1072ab22d078a"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/absolute-anchor-over-empty-sheet.xlsx",
+   "ext": "xlsx",
+   "bytes": 21153,
+   "sha256": "af3a4e266888c804c974d2de0fd1da1e9fd467c8071456b10380040c4755d28b"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/bug60848_sumproduct_unary_minus.xlsx",
+   "ext": "xlsx",
+   "bytes": 30267,
+   "sha256": "11ff0732cda143fd2d6db6d2a8d330c3bd68cf9e3fd41e086fde38943afe224e"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/bug62181.xlsx",
+   "ext": "xlsx",
+   "bytes": 874738,
+   "sha256": "f818f27a244f8527a055a56f7a8f838f517615aa6abca16f586d89bf70183a3a"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/bug65306.xlsx",
+   "ext": "xlsx",
+   "bytes": 9515,
+   "sha256": "1dd83824fa99da09d0501b2e588575c4cede000c44542ac7fb9bbe06631de245"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/bug66215.xlsx",
+   "ext": "xlsx",
+   "bytes": 10935,
+   "sha256": "6574c2ee6665fa4d3bdad2cc6775658e0d5d24cc2c31eaaf2fa50b54851c34ba"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/bug67784.xlsx",
+   "ext": "xlsx",
+   "bytes": 6211,
+   "sha256": "cc5996a1f9f4a0357553d4e32197d40379a9dcf9656121d4b10f4bb709ace76b"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/bug69812.xlsx",
+   "ext": "xlsx",
+   "bytes": 8625,
+   "sha256": "762af996469e67c16165e3106b95af5aed6794ed0d9996d67f3eeb2e2def239f"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/chartTitle_withTitle.xlsx",
+   "ext": "xlsx",
+   "bytes": 12743,
+   "sha256": "586c174285621c081020da523c4a814a9ad62b75d86f49276faa1b6036919395"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/chart_sheet.xlsx",
+   "ext": "xlsx",
+   "bytes": 10795,
+   "sha256": "93e2d8663bc1a6b7d961f2a74440953ecdaadb1a3f171960129b730f7c935d3e"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-4828727001088000.xlsx",
+   "ext": "xlsx",
+   "bytes": 10226,
+   "sha256": "95d38f6b6ba90f977a30428ae11ea673a1519984165827f7818a8a310964d34d"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5185049589579776.xlsx",
+   "ext": "xlsx",
+   "bytes": 9053,
+   "sha256": "fe393e289221e5d0fc1611ec9a416a826bfa8cf4d4d3cc061a45b93ef447e378"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6123461607817216.xlsx",
+   "ext": "xlsx",
+   "bytes": 5327,
+   "sha256": "759df2993da5c960644be3f51e01073502a8a80b2d63c52253f4ec853bf32f5d"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6448258963341312.xlsx",
+   "ext": "xlsx",
+   "bytes": 6874,
+   "sha256": "002b86de5d3bc0764bbba7f52ca7416c7d813640a205a23b55529dd50669c3d9"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5636439151607808.xlsx",
+   "ext": "xlsx",
+   "bytes": 372,
+   "sha256": "57c472b9fbb1a5ca1337189465c010cfab59516d532e446b172f2a4d5f88e23f"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6594557414080512.xlsx",
+   "ext": "xlsx",
+   "bytes": 1523,
+   "sha256": "9313f4e25f326db2bc1ef5d4087db9e94267184df76b1bd4b6aff1e4d7171f7b"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/conditional_formatting_cell_is.xlsx",
+   "ext": "xlsx",
+   "bytes": 68571,
+   "sha256": "7deed8f22cb3cf45733a94b975950b49f6ab89e37e891e62f0be8a0b07d9bc26"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/conditional_formatting_with_formula_on_second_sheet.xlsx",
+   "ext": "xlsx",
+   "bytes": 69367,
+   "sha256": "c69d5988b66917d9e51dfdea04a75358b77061feebd2d7fc625c6ffdda85d816"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/crash-9bf3cd4bd6f50a8a9339d363c2c7af14b536865c.xlsx",
+   "ext": "xlsx",
+   "bytes": 8548,
+   "sha256": "3c7cc047fae52016c6b89f5461411feb371cb71614bcd6422d92bf74b8141ccd"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/dataValidationTableRange.xlsx",
+   "ext": "xlsx",
+   "bytes": 116554,
+   "sha256": "2a41971477de7c0af993a6a8bc3082145230ef04d087170797d167e563da84da"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/duplicate-filename-case-insensitive.xlsx",
+   "ext": "xlsx",
+   "bytes": 10721,
+   "sha256": "a89d81163b3ce26b5c6f809d6848559458a5988f4303c00337b63c16279b5422"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/evaluate_formula_with_structured_table_references.xlsx",
+   "ext": "xlsx",
+   "bytes": 9198,
+   "sha256": "f460fced2f6bac1f5b4b7d400fd7f2e3ff379af478c01d26388744cefd37a93a"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/headerFooterTest.xlsx",
+   "ext": "xlsx",
+   "bytes": 27484,
+   "sha256": "db7483ac7bc96d071db57ec6239d2c1b8593a5ef3c7f5b7418df0309753c1fe2"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/link-external-workbook-a.xlsx",
+   "ext": "xlsx",
+   "bytes": 3274,
+   "sha256": "930049ddea88c58fbef66620fcba333790aed8da9a003ab209da6955fee1f5c2"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/no_drawing_patriarch.xlsx",
+   "ext": "xlsx",
+   "bytes": 672414,
+   "sha256": "53403358038a3c62ae2d1c4994a03a7c236015a1fcaad67e222588d6f43dec14"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/picture-and-shape-same-size.xlsx",
+   "ext": "xlsx",
+   "bytes": 13204,
+   "sha256": "0a5262599a8f5ba12db065ce89bfa3fe16b19ae1a97ece449021c188eda00437"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/poc-xmlbomb-empty.xlsx",
+   "ext": "xlsx",
+   "bytes": 5193,
+   "sha256": "4ba7b6c26d74df6da8b46fab945b09f96180a75aad88914cea7b98e787a5cb11"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/protected_passtika.xlsx",
+   "ext": "xlsx",
+   "bytes": 12800,
+   "sha256": "e58713895915de62efead6d99018245cc5490cddd2493c84508b4a67fb001581"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/reordered_sheets.xlsx",
+   "ext": "xlsx",
+   "bytes": 8731,
+   "sha256": "b63047a3727a53a75a8cef399e7ec44caeb8e52b0f95eab6e960343e600d9213"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/right-to-left.xlsx",
+   "ext": "xlsx",
+   "bytes": 14478,
+   "sha256": "419ef388b20501009a8c546f20ca0371abac168389b556ba47c52f48f0e7f3b0"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/sample.xlsx",
+   "ext": "xlsx",
+   "bytes": 12348,
+   "sha256": "7c88883ea9ff72d8f90239cb1a5f5d9744014b611d9b1588a090ba7629a381de"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/sharedhyperlink.xlsx",
+   "ext": "xlsx",
+   "bytes": 9080,
+   "sha256": "91329edc5d293926c0294b6443449d90b3ac9d53a174c2f5c4d9e59ecea8fc73"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/simple-monthly-budget.xlsx",
+   "ext": "xlsx",
+   "bytes": 18700,
+   "sha256": "cae00c6894b95743017aeded4186f15a12c2d8382d71760029df490d58197db6"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/style-alternate-content.xlsx",
+   "ext": "xlsx",
+   "bytes": 10103,
+   "sha256": "43dd13d6bd6c4683aeea8f5baee8d0abb75e788986819a3debf3690e9d1b26ad"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/tableStyle.xlsx",
+   "ext": "xlsx",
+   "bytes": 10899,
+   "sha256": "494f76f9c9fa63f1980b7a250bbfcf6f8df7fb0b1cd5528307deef1b0b5b6cb8"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/testSharedFormulasRangeSetBlankBug.xlsx",
+   "ext": "xlsx",
+   "bytes": 12428,
+   "sha256": "95c54e12bc9a7a80191fe1c9e2df866f029913d4b0cf8136fc0f5a65a63758c6"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/tile-range-test.xlsx",
+   "ext": "xlsx",
+   "bytes": 6524,
+   "sha256": "67047a246face4c6f4ae29c02882ccfc8d03657dfd9ebe3f7bc8d6406bf42ef9"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/workbookProtection-sheet_password-2013.xlsx",
+   "ext": "xlsx",
+   "bytes": 9196,
+   "sha256": "829b200dfdb5047764edd88201e565036ddeb45b70f0796e4b45dad5ada2666f"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/workbookProtection_not_protected.xlsx",
+   "ext": "xlsx",
+   "bytes": 28728,
+   "sha256": "36d855f2915a60424c9d38dc8f53ab7021664f10672c66c79777d4b7ee78484a"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/workbookProtection_workbook_structure_protected.xlsx",
+   "ext": "xlsx",
+   "bytes": 28727,
+   "sha256": "fabdf603bc807c22ad2778d60f48b70864079554f1ed467cbb1acbe673ecb979"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/xlookup.xlsx",
+   "ext": "xlsx",
+   "bytes": 12031,
+   "sha256": "4d8fd3db6469df14f280964b3a447e0be027eda0e2195ca62693e92d8d353910"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/xlsx-jdbc.xlsx",
+   "ext": "xlsx",
+   "bytes": 3072,
+   "sha256": "dc5ab675789c7a8e4381f6f805879c9d56f4ec184ca38dd5fbd4b1125e388ebb"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/0-www-crossref-org.lib.rivier.edu_education-files_suffix-generator.xlsm",
+   "ext": "xlsm",
+   "bytes": 28479,
+   "sha256": "8108853394e1ab8964f13d0ee81c122ebabd0c5587a9dfeb934340e7a8d333f1"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/45431.xlsm",
+   "ext": "xlsm",
+   "bytes": 13817,
+   "sha256": "b3518c4e22f19e14781999fa74f9c849c8548d757a3c5c3d7c6b995371dbc94c"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/47026.xlsm",
+   "ext": "xlsm",
+   "bytes": 8203,
+   "sha256": "d685d5f88a356f2c2c4847efa22d9ad727d3c1338edcf2152fbc454d7bb5bc0d"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/47089.xlsm",
+   "ext": "xlsm",
+   "bytes": 17007,
+   "sha256": "f944e4f0eeeb68bd88dc544c014a9453260c4c2175b102030bb9a494665f9406"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/57181.xlsm",
+   "ext": "xlsm",
+   "bytes": 334727,
+   "sha256": "2cf7459faa9d15c1deef4c410fc05142c4f57ebee622668e2526d7b3e34e08fa"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/60512.xlsm",
+   "ext": "xlsm",
+   "bytes": 66151,
+   "sha256": "bc94f5699255e8c093908e56f909827861b5baeed0b9c13bfc792530e2065268"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/61495-test.xlsm",
+   "ext": "xlsm",
+   "bytes": 20344,
+   "sha256": "08635e6c25de224844bbcc0167015a48f461e5f2ab76e6ff50e0e10843f487b7"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/62629_target.xlsm",
+   "ext": "xlsm",
+   "bytes": 33015,
+   "sha256": "45734b66da5ae8c5268129b4ec7272d1850ac649afe1330fcb15b1962877e56c"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/64420.xlsm",
+   "ext": "xlsm",
+   "bytes": 10062,
+   "sha256": "a60d8b0163e1d2f0699ab55c588e674dd28a1d31dd666e88af7a62b251c5112b"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/ExcelWithAttachments.xlsm",
+   "ext": "xlsm",
+   "bytes": 62646,
+   "sha256": "34779a3208c1625d22058ae1f9dbe5afbde9c815785b77b1d883b4ef03ff42ee"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/SimpleMacro.xlsm",
+   "ext": "xlsm",
+   "bytes": 13796,
+   "sha256": "f76c986f4ebc25c2cc57c088b2511a1269f4bd61d6223a2ab58db351da348ba6"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/mv-calculator-final-2-20-2013.xlsm",
+   "ext": "xlsm",
+   "bytes": 603138,
+   "sha256": "7e7121abc05437469fac86612ee8f3e3118a0ecd5f93f95fe984f4a68d01d73d"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/testNames.xlsm",
+   "ext": "xlsm",
+   "bytes": 13290,
+   "sha256": "2283c7bbffb916e9764b3dd0338a48f2a8b1685e6acc0e93482c3433578fd85f"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/xlmmacro.xlsm",
+   "ext": "xlsm",
+   "bytes": 8768,
+   "sha256": "e9ac8d566a43e3c3b6949e7de538705211b22af3fa1d147762d6ff1383df8092"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/51519.xlsb",
+   "ext": "xlsb",
+   "bytes": 10897,
+   "sha256": "53ebff181db309ae9b602780591836515678db7590aeb59942f9c3348fe61192"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/62815.xlsb",
+   "ext": "xlsb",
+   "bytes": 10665,
+   "sha256": "2c1da74896f383b8cb33cb128bfeef20783572b81ca48410229bb098ac5c3565"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/Simple.xlsb",
+   "ext": "xlsb",
+   "bytes": 9161,
+   "sha256": "41b0c82bfa682f968d69e05e23137232d6c89ea4f24439786f0b779be319929b"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/bug66682.xlsb",
+   "ext": "xlsb",
+   "bytes": 9580,
+   "sha256": "490f0430a6bd44bdf697c7a41a898bce632ce2b775797c3b8c1517764c0900b3"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/comments.xlsb",
+   "ext": "xlsb",
+   "bytes": 10796,
+   "sha256": "d22daaebbc2a18d29cc3d6f1bb257cad1d880a32311a7def0b288f795b6340d6"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/date.xlsb",
+   "ext": "xlsb",
+   "bytes": 7566,
+   "sha256": "fbb969989aabed2e057b2ddfc4cfd10ef1f6ebe9b7697c3755283515158d5b09"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/protected_passtika.xlsb",
+   "ext": "xlsb",
+   "bytes": 14336,
+   "sha256": "316aafa78433238ea38ecd39be718f3b64a81f54f95fa942a1038104ead99c5e"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/sample.xlsb",
+   "ext": "xlsb",
+   "bytes": 10843,
+   "sha256": "8cf995ace93f9d0e3bf34b6bdb1355ff46db2d418f6f3fb7943fdc4ca1db4d1b"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/12561-1.xls",
+   "ext": "xls",
+   "bytes": 32768,
+   "sha256": "17db7f43fc978d4038a6cb1255d57fddcbb802e2c874199ba84cdf669ee35018"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/30070.xls",
+   "ext": "xls",
+   "bytes": 27648,
+   "sha256": "c780f9aa5a2348f2d6959f5439b3ab1424c09d1bd41c64e13121505eada2cfcd"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/43623.xls",
+   "ext": "xls",
+   "bytes": 13824,
+   "sha256": "9c8d335077c4a6dc195193ac0f94ce0eb849d93fef3414f55693b57fb0adf9a0"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/46136-WithWarnings.xls",
+   "ext": "xls",
+   "bytes": 13824,
+   "sha256": "fddbeff3ae55b76a672a96f4593da17cfbc60c1d3211f38a6f5fdb333915963f"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/49896.xls",
+   "ext": "xls",
+   "bytes": 16896,
+   "sha256": "672a8494fd2308e960c4a1a953e1b1b3c66e03f6b16c16ad898f1cdf9ef8df6f"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/54686_fraction_formats.xls",
+   "ext": "xls",
+   "bytes": 180224,
+   "sha256": "88b3089f0fa5bf62d61fb8ead866f4b55b2f073bf23dcf1ca8772c619c326551"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/BOOK_in_capitals.xls",
+   "ext": "xls",
+   "bytes": 5632,
+   "sha256": "26f541119e88b4f97433b5c1581ba67ccd7d55f3ece1361c8ec14b8a62b6ea17"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/IndexFunctionTestCaseData.xls",
+   "ext": "xls",
+   "bytes": 45568,
+   "sha256": "69417abbe4a48207ba408d6cd4e803afbef7bf765813462760ee3bfc7a3b04c7"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/SimpleScatterChart.xls",
+   "ext": "xls",
+   "bytes": 43008,
+   "sha256": "514e82ceda320555fd8ecf7b72de55e4aeb3641f778c6447fb5073b50a691444"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/WithEmbeddedObjects.xls",
+   "ext": "xls",
+   "bytes": 179712,
+   "sha256": "da5ba0f448eaca147b23dd18f4020398555242b348b7ae0d917ed53240877aa7"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6537773940867072.xls",
+   "ext": "xls",
+   "bytes": 1782,
+   "sha256": "ea2967f29b4dee0fc1b95668d2a0419067e2ac0dd2a062c1e547ae5ea3db8e66"
+  },
+  {
+   "src": 0,
+   "path": "test-data/spreadsheet/mirrTest.xls",
+   "ext": "xls",
+   "bytes": 29184,
+   "sha256": "4c3cc855f9e333fed19afd77adb9c9d4e014ec9df5d980548de1c50c10bc38fd"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/array_formula01.xlsx",
+   "ext": "xlsx",
+   "bytes": 7382,
+   "sha256": "86e378e08a38771235ffb54fdc4a919d1870f904e1502f340f462d75bf39b01c"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/autofilter08.xlsx",
+   "ext": "xlsx",
+   "bytes": 8855,
+   "sha256": "e19cdac14050a0962419d258fc04809cdcc31fbe3090460e32619f3d4291a0a7"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/autofit10.xlsx",
+   "ext": "xlsx",
+   "bytes": 7520,
+   "sha256": "df56ea9c97460cbf8c338e5b837f7869ee8a92997ce1947f5fdccd16bb800d32"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/bootstrap62.xlsx",
+   "ext": "xlsx",
+   "bytes": 9344,
+   "sha256": "a86011ee45882b0f1fb7a2068c2d205be821fac21a489c834f9375809a312eaf"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/button12.xlsx",
+   "ext": "xlsx",
+   "bytes": 11163,
+   "sha256": "21911528e520cce8f7d74ba53b95e3d52ec65e97478d0c00daca6ff6ed316d26"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_axis06.xlsx",
+   "ext": "xlsx",
+   "bytes": 9054,
+   "sha256": "8fb847c1eccb598a6783ce552e1870bd713f7015ed1c08e5073bf3c40951a8fe"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_axis19.xlsx",
+   "ext": "xlsx",
+   "bytes": 9289,
+   "sha256": "638df5428813d36efc4d5bc7ecdc2cc4b218c205ff7a5c01c22667b04895562c"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_axis32.xlsx",
+   "ext": "xlsx",
+   "bytes": 9251,
+   "sha256": "8a1a9cdb6e6bd130aefada5705ce3d69965f819b9992567cf02d351ffe4b6c55"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_axis45.xlsx",
+   "ext": "xlsx",
+   "bytes": 9425,
+   "sha256": "551b2983aaee5f8ef49af150491e6f11d012a42eca7622d45b27e40c9274010b"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_bar04.xlsx",
+   "ext": "xlsx",
+   "bytes": 12037,
+   "sha256": "2000d0c68e7102fd02da8d7efde7a96e6fb0a59766d93a71ff7a15bd1fe9eec7"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_bar17.xlsx",
+   "ext": "xlsx",
+   "bytes": 9605,
+   "sha256": "8aa7264410791986b8f13f8419a33232c9d658f816b8b41d48601c54b4eec972"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_blank06.xlsx",
+   "ext": "xlsx",
+   "bytes": 9273,
+   "sha256": "f43d222726b0a29f27122a380f1825ff2ce0fcee2ef3f41d77d717652a69da20"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_column06.xlsx",
+   "ext": "xlsx",
+   "bytes": 9723,
+   "sha256": "5702380a2c133ca1bd6b646e1e6b63dfe5ba9e0b184d787e793e8ee59878887b"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_combined06.xlsx",
+   "ext": "xlsx",
+   "bytes": 9212,
+   "sha256": "b24cc1f8a9f816a54d256da7bc2ba45a79a2602079966dd82823694470e92efa"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_data_labels01.xlsx",
+   "ext": "xlsx",
+   "bytes": 9312,
+   "sha256": "1511c73d931d7bdeb9d4b8cc30311b988dc80f9fa90c06b96a2ab74769eda83d"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_data_labels14.xlsx",
+   "ext": "xlsx",
+   "bytes": 9061,
+   "sha256": "59712008bcdb0f2d895a50dac91d818ac0d52f32456c2a78a3b52da06761b3a7"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_data_labels27.xlsx",
+   "ext": "xlsx",
+   "bytes": 9372,
+   "sha256": "8df4ea8e0fe1e7174303db5f55cef488cf40df7d8398961d4a127e11e4d895f0"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_data_labels40.xlsx",
+   "ext": "xlsx",
+   "bytes": 9423,
+   "sha256": "d0224d187bd45e561f9777e1616d270c7cf9414912d4e3772b9896a997e8f495"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_data_labels53.xlsx",
+   "ext": "xlsx",
+   "bytes": 9409,
+   "sha256": "3945224881ab4e997930bd0dfb54a78a6c1852c62cd8e1cc1577be0ed1cf07ce"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_display_units07.xlsx",
+   "ext": "xlsx",
+   "bytes": 9156,
+   "sha256": "19f9db99b8e52cd20849639d02d33764da0ebebb652cfac17f6d66a098f05ac3"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_drop_lines01.xlsx",
+   "ext": "xlsx",
+   "bytes": 9324,
+   "sha256": "322ee620dc251a965e96f63d71f51745a7f86062b72a7a647ce5d44e22bbac20"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_errorbars10.xlsx",
+   "ext": "xlsx",
+   "bytes": 9410,
+   "sha256": "9d0345c94103af31aa47ca102147341a84a6ba3b3d850dbba0058bd740a71c7a"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_format02.xlsx",
+   "ext": "xlsx",
+   "bytes": 9337,
+   "sha256": "811cd8bbd8c7e1f91a675d3dc6aeab9750b64d58023298da161fc203754e817c"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_format15.xlsx",
+   "ext": "xlsx",
+   "bytes": 9370,
+   "sha256": "c4927ec1c3a06954e12cd716cc83f854fb5277dc0bcd39530f804a071e569999"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_format28.xlsx",
+   "ext": "xlsx",
+   "bytes": 9397,
+   "sha256": "a108a2eb7dcac28f0e292cd35195212a368d2f57f59bdda91ff40a4ba64ffd60"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_gradient01.xlsx",
+   "ext": "xlsx",
+   "bytes": 9365,
+   "sha256": "fc2c4364fcfab86e1d6010e50bc142d102af460a1fd0fa414fb15f930e760ed6"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_gridlines01.xlsx",
+   "ext": "xlsx",
+   "bytes": 9272,
+   "sha256": "cec311659a5324c6a17f0fc71a0dca5fdf2d3a86b9be4b18689e980ad5ddd135"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_layout03.xlsx",
+   "ext": "xlsx",
+   "bytes": 9390,
+   "sha256": "5e65adf13c9e6ef1cc9ce941541ae6c562a41e7d86228df1c9505adbccbf6f48"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_line02.xlsx",
+   "ext": "xlsx",
+   "bytes": 9295,
+   "sha256": "dc16bb371ef42f9d998bf384daebcd91dc3d03193ed6ed4968caf4173c520fa0"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_pattern03.xlsx",
+   "ext": "xlsx",
+   "bytes": 9423,
+   "sha256": "d6cdb7691f1ace6a7673215cad9573694a83da47fda967fa5ecd3ea9079a62a6"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_points01.xlsx",
+   "ext": "xlsx",
+   "bytes": 8998,
+   "sha256": "21f1a31bd801bd6b1dd757a67f8d5325f6d4eb5365a6b5e57ac1d03160e9ff71"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_scatter05.xlsx",
+   "ext": "xlsx",
+   "bytes": 9278,
+   "sha256": "66c8526eb2e7cd4bca41c98538bef33816988a9b0377252b69e68cf34ce43fee"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_stock02.xlsx",
+   "ext": "xlsx",
+   "bytes": 9723,
+   "sha256": "a7118183d7d6e854eb0a89db5b4523b548c9e995e734b00624408e549837e083"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chart_theme08.xlsx",
+   "ext": "xlsx",
+   "bytes": 9478,
+   "sha256": "f3a05c92b9888c4868b1220548c389d3ec73e87f0b6c550058a21def3cd04e6b"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/chartsheet02.xlsx",
+   "ext": "xlsx",
+   "bytes": 10067,
+   "sha256": "ae692863e7417480094a81d1fbba4a29a5d682e0d7f8bf8856a598123e2d247b"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/checkbox04.xlsx",
+   "ext": "xlsx",
+   "bytes": 6148,
+   "sha256": "45f4a3a32a1a1052440219ac2edac8be0602e11c3c080bba53840e6ff7875293"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/comment10.xlsx",
+   "ext": "xlsx",
+   "bytes": 7379,
+   "sha256": "78086ad53bbd451e154433f648a8aabe07bd97a4acdd77ba3d82569cd261639b"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/cond_format08.xlsx",
+   "ext": "xlsx",
+   "bytes": 7189,
+   "sha256": "c93a76d00d358fe4c40e6fb5a11dea5ee7ac36c4e770f47cf8db8c54e3816e21"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/cond_format22.xlsx",
+   "ext": "xlsx",
+   "bytes": 7139,
+   "sha256": "8c14d33ba8e2545de18490d7c975cd2c727679986d1889fcd8c2356f87e91b88"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/data_validation03.xlsx",
+   "ext": "xlsx",
+   "bytes": 7216,
+   "sha256": "363d04f5bb9f8feb38a1ed631337add19780ecfa72a5e6db4a6ffe59e8d39e58"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/default_format06.xlsx",
+   "ext": "xlsx",
+   "bytes": 7234,
+   "sha256": "5a1122d4a737f01449a1509dfd796b93e96f887f2b1c93913abe973e743efa91"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/default_row02.xlsx",
+   "ext": "xlsx",
+   "bytes": 7379,
+   "sha256": "ce54e53ea3dbb8c3776db87c82f0cf6ea0bbcb401107234c7ba538edbad9b132"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/embed_image02.xlsx",
+   "ext": "xlsx",
+   "bytes": 8579,
+   "sha256": "1c35f5ac7f78841689957f3131bd506cfd0c879931d18584e6a4e7d293412c13"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/escapes01.xlsx",
+   "ext": "xlsx",
+   "bytes": 7772,
+   "sha256": "27d4006ff328210a7fc06841e427fd6ab40eee63e935311f1f0b08a534cc2fd7"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/excel2003_style04.xlsx",
+   "ext": "xlsx",
+   "bytes": 7333,
+   "sha256": "9157621068985ef06f93df2dfe1d821c03d6d1400986ce9f40ac051a17a782ac"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/format11.xlsx",
+   "ext": "xlsx",
+   "bytes": 7361,
+   "sha256": "a615e7aaf506930d4882586273a97a3b31ce4eb56bc3079c793de6f8ff31a4e1"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/format24.xlsx",
+   "ext": "xlsx",
+   "bytes": 7391,
+   "sha256": "faf04e3514717b67848a6e9b980c286a21a1e2bbe35a0ff3a96ca14f6bdee6a6"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/header_image06.xlsx",
+   "ext": "xlsx",
+   "bytes": 12071,
+   "sha256": "9a667bcf3c02a275c44ae4311c31ea6002c21c2f428e45944928a467ca402368"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/header_image19.xlsx",
+   "ext": "xlsx",
+   "bytes": 11119,
+   "sha256": "9b0405674192ab4bcb3ed40453d0facbd510f2c422f1a10f6ad9d0cf2df98f74"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/hyperlink09.xlsx",
+   "ext": "xlsx",
+   "bytes": 7819,
+   "sha256": "95e6c5461c0a966983c801579b54c5bcec9e007565230cebf227a069b2a1938a"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/hyperlink22.xlsx",
+   "ext": "xlsx",
+   "bytes": 7732,
+   "sha256": "d8cc4b3db956739ee010a9d48ea17bc833318a404db58ae453e31a3342e0791c"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/hyperlink35.xlsx",
+   "ext": "xlsx",
+   "bytes": 11197,
+   "sha256": "77f907b4475cf35bb79d89d82b957327620473b1e2fa88a2b953d1d15c53a138"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/hyperlink48.xlsx",
+   "ext": "xlsx",
+   "bytes": 8735,
+   "sha256": "328e6e18e31895f43797aa3ac7aaba9c803fdc84193bbf625db73381be2abe38"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/image03.xlsx",
+   "ext": "xlsx",
+   "bytes": 9117,
+   "sha256": "3921275bdf840196835083fd1037056836020c8b773f2cf2df3fd5092aa4d3ba"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/image16.xlsx",
+   "ext": "xlsx",
+   "bytes": 33191,
+   "sha256": "c13192abd15e612974c3e5dcd49afc42b208f42be2c632b6ea9caaba92284249"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/image30.xlsx",
+   "ext": "xlsx",
+   "bytes": 8634,
+   "sha256": "8e31f8fc0a8e40b5d7415eedd9a6141e485fb476e3c825a45be789820e60b16e"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/image43.xlsx",
+   "ext": "xlsx",
+   "bytes": 8796,
+   "sha256": "cc0eabcc6fbfd874506f25801f9b3abf7c00e16f52d27e6b4278ffaafe7b65d4"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/image56.xlsx",
+   "ext": "xlsx",
+   "bytes": 9269,
+   "sha256": "98dfe018d6fa37edcb70321f493d151cb3fc0ba25b504b4a90183c9c01d0afb6"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/merge_range01.xlsx",
+   "ext": "xlsx",
+   "bytes": 7394,
+   "sha256": "6b52019ce3bc3f9803104b58c621684110d895549047c66132743ec45425bdc0"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/object_position09.xlsx",
+   "ext": "xlsx",
+   "bytes": 9751,
+   "sha256": "7fb77a5779aa9ae0252085d5ce5804a54fb50a67934b4a652dccbe0c144a230e"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/optimize02.xlsx",
+   "ext": "xlsx",
+   "bytes": 4962,
+   "sha256": "9d7f4a200062b0d29cab03496b834a8c7a078f73df58f835004d2c1771342b19"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/outline02.xlsx",
+   "ext": "xlsx",
+   "bytes": 8061,
+   "sha256": "7b32a0a789dbb4a5c33ed6df1193de594e571935c55d97cd62ea27a25ef78d5e"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/page_view03.xlsx",
+   "ext": "xlsx",
+   "bytes": 7413,
+   "sha256": "b0f9e29f81b852c2ec3e1bb74ff4298251c3b2c7c284172adf6c001805df6aff"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/pivot_table12.xlsx",
+   "ext": "xlsx",
+   "bytes": 10213,
+   "sha256": "ee11aca877410db5ab80e275014fad1012eb49380097af2dba06cab6b6a23e25"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/print_area01.xlsx",
+   "ext": "xlsx",
+   "bytes": 8121,
+   "sha256": "6326062a5a9ab61c42942cc1a20c9fd7a2281b5909271f103d976a52d44e128a"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/print_options07.xlsx",
+   "ext": "xlsx",
+   "bytes": 7415,
+   "sha256": "0bf66c0936cf4f845b61ac38c3a37a44d9b7968a6e955d70ec5e7ab34a2dbce4"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/protect07.xlsx",
+   "ext": "xlsx",
+   "bytes": 6993,
+   "sha256": "d972388d1fdb7ca0b4190bbbba67b207abc70822124237be441d782b436b18ce"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/remove_timezone01.xlsx",
+   "ext": "xlsx",
+   "bytes": 7127,
+   "sha256": "a6f5238f5e1a4cf677eba1de99b5d61b9bf4411976294511c93b650a67f73b06"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/rich_string08.xlsx",
+   "ext": "xlsx",
+   "bytes": 7527,
+   "sha256": "6ec3bc824b3c1f92773ded9aebcdefe9e6dbf4dfb719d944ee16b5189d2c7571"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/set_column08.xlsx",
+   "ext": "xlsx",
+   "bytes": 17555,
+   "sha256": "f53c2e87a9c04bec70dc92e73ed8467c5c7b2c58c8139bda21f6df8f9fbc7015"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/simple02.xlsx",
+   "ext": "xlsx",
+   "bytes": 8313,
+   "sha256": "9aaa70fcaf7e07eb78b1636860b9c8387b844304619052824ca395a92c28f363"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/tab_ratio04.xlsx",
+   "ext": "xlsx",
+   "bytes": 6975,
+   "sha256": "8af2116882870a27324a0229cfb2a2f1192ba6b8d63053da7b87b132ec8520f4"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/table13.xlsx",
+   "ext": "xlsx",
+   "bytes": 8401,
+   "sha256": "ec31960d55114f28200af2a7e05e73ac62c4b01c2ef4f73abee768d741791949"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/table28.xlsx",
+   "ext": "xlsx",
+   "bytes": 8189,
+   "sha256": "8be0c9893a8802039d86ec4119bf41017d3a897d45563e8b81cc382a39e30c73"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/textbox02.xlsx",
+   "ext": "xlsx",
+   "bytes": 8169,
+   "sha256": "93039aa4a6a8f2ae285994f3318acec290a2493b24cf8e93dd1362cc60343034"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/textbox15.xlsx",
+   "ext": "xlsx",
+   "bytes": 8098,
+   "sha256": "5f77498de1f7dfbcb94a84cd9e9c7e7bb4fed407c179f439290e1dc36174e499"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/textbox28.xlsx",
+   "ext": "xlsx",
+   "bytes": 10272,
+   "sha256": "7fa4a30a8f921fcd6d47adfcf4fe2fd41c0586058e715e5a2fc8450d4eeeea73"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/textbox41.xlsx",
+   "ext": "xlsx",
+   "bytes": 8244,
+   "sha256": "3d0572d6790ff3ce5229cae9d030a3e4601e0e7021259a6a2f5ba416beb738a4"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/top_left_cell02.xlsx",
+   "ext": "xlsx",
+   "bytes": 6984,
+   "sha256": "4a5001c9706feccdec6dbe66f17d46cc28208818cebb74c35878f49ce3e3fbbe"
+  },
+  {
+   "src": 1,
+   "path": "xlsxwriter/test/comparison/xlsx_files/types10.xlsx",
+   "ext": "xlsx",
+   "bytes": 7343,
+   "sha256": "471eaa2bf182c152ffd9924699bcbf1b26c7416197b1a6136aec92680e2bbe64"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Sandbox/test.xlsx",
+   "ext": "xlsx",
+   "bytes": 8725,
+   "sha256": "700476b55d09ef378d55395969d0c1abadbf2742c50ce41dd5998077a84e18cb"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/Columns/ColumnCollection.xlsx",
+   "ext": "xlsx",
+   "bytes": 7402,
+   "sha256": "e8ee03fc53f832f30907c0466a0197709a6d75b03308103c87070daea8bf1379"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/ConditionalFormatting/CFColorScaleMinimumMaximum.xlsx",
+   "ext": "xlsx",
+   "bytes": 6346,
+   "sha256": "ea4b7bc45dd4863a7fa10ed11fe27282e50bb73a1553b32686b896a41f02f630"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/ConditionalFormatting/CFEqualsNumber.xlsx",
+   "ext": "xlsx",
+   "bytes": 6352,
+   "sha256": "23a4a94dedd9a45e54629c4bb85e1a37d0db4304b6e43e0f38d10a2d13bba50e"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/ConditionalFormatting/CFNotEqualsNumber.xlsx",
+   "ext": "xlsx",
+   "bytes": 6355,
+   "sha256": "4438e172a549b1ae5afcf4a3f43827e994312ad6d02a6ba066414db7119fa147"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/ImageHandling/ImageAnchors.xlsx",
+   "ext": "xlsx",
+   "bytes": 156814,
+   "sha256": "5f90459946f71bde7f9a2290efa8fddbcc3171460a8dfa1ab2c206a6bb7b8fff"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/Misc/AutoFilter.xlsx",
+   "ext": "xlsx",
+   "bytes": 6379,
+   "sha256": "8ae42d53307d8aba0d280bbdc8f079290bbae70b9dfadc886e61cc00eb4ef5d8"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/Misc/DataValidation.xlsx",
+   "ext": "xlsx",
+   "bytes": 13299,
+   "sha256": "368d01e4dae6772388d035e80dc612b6d32e3c3ddb9e9b54a98f8633958a6101"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/Misc/FormulasWithEvaluation.xlsx",
+   "ext": "xlsx",
+   "bytes": 7318,
+   "sha256": "31fb8a5f509298604fe3549b98e1ed6d75a57d5e867b752e3e61ff57a7baef88"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/Misc/MergeMoves.xlsx",
+   "ext": "xlsx",
+   "bytes": 6498,
+   "sha256": "d2672282e10a95c6958210c627fb4e8a8668d3e6b8603e12f1716d044af535a0"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/Misc/WorkbookProperties.xlsx",
+   "ext": "xlsx",
+   "bytes": 7090,
+   "sha256": "f3d8615ae384ff9cdf81fcb29bfa386eab473a20a5e1bea90b7cab294a107da9"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/PageSetup/TwoPages.xlsx",
+   "ext": "xlsx",
+   "bytes": 11650,
+   "sha256": "492adf96f4b940c2b34c6cdd1ea4045649ba7871732b923d0f49ecc1cca236ec"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/Ranges/DeletingRanges.xlsx",
+   "ext": "xlsx",
+   "bytes": 6357,
+   "sha256": "8664720a541a63f93c78e35d45a9f9c70c6031d9ca95858307c0a7c73a821a0e"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/Ranges/TransposeRanges.xlsx",
+   "ext": "xlsx",
+   "bytes": 6942,
+   "sha256": "156673dbd136469a2f868dfd7a476b18c4e6c9cef0957f79bfc3b64743058e8b"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/Sparklines/SampleSparklines.xlsx",
+   "ext": "xlsx",
+   "bytes": 15277,
+   "sha256": "75730a6a4f1fb88531e70cdabac0484b136c46b9987e94e075c847b5098e2532"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/Styles/StyleNumberFormat.xlsx",
+   "ext": "xlsx",
+   "bytes": 6419,
+   "sha256": "d356eba5ec9892a9397f80bcd623c56f21a43904309d7bc19a79df330a981de5"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Examples/Tables/ResizingTables.xlsx",
+   "ext": "xlsx",
+   "bytes": 13820,
+   "sha256": "0ba4f1cc386f6e9417af3cfba38fd86d9e7a820e4ad77b6b1d481fd5df4d0f39"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/ConditionalFormats/Extra_formulas_CellIs_type.xlsx",
+   "ext": "xlsx",
+   "bytes": 9194,
+   "sha256": "24ac16ba3212cb3b9df947956a439b0252d7bfcfd36781a66a5211d67516bf16"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/Formulas/ArrayFormula.xlsx",
+   "ext": "xlsx",
+   "bytes": 6529,
+   "sha256": "08ecd359938fe0439c775049324999d0556e5448994f083183932f776cbd3f53"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/InlineStrings/inputfile.xlsx",
+   "ext": "xlsx",
+   "bytes": 8671,
+   "sha256": "da2a4383a96df4e5340c1acaa14754213fe50f53089fa39745a65f2b2602147a"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/NumberFormats/NonSequentialNumberFormatsIds-Output.xlsx",
+   "ext": "xlsx",
+   "bytes": 9150,
+   "sha256": "fdd157a5ca4c4f7fbc3f608873ac5306e6b2b612468d0e09d4ca029ba7a28922"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/Pictures/ImageShapeZOrder-Output.xlsx",
+   "ext": "xlsx",
+   "bytes": 11301,
+   "sha256": "2edc49d44b609d47e21a51276b6e7f8ca03a85e8a2a9dad0abb7275060034ba4"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/PivotTable/Sources/PivotTable-AllSources-external-data.xlsx",
+   "ext": "xlsx",
+   "bytes": 8812,
+   "sha256": "0b345b0a088521541f2979929f5513d5df49fceb194ac989827b8392562e634e"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/PivotTable/Style/Set_pivot_field_header_style-tabular.xlsx",
+   "ext": "xlsx",
+   "bytes": 9960,
+   "sha256": "952904fa395e02e26d84de582ffa684fa18a56fc370ba9ae63fa253bf2c7cbc3"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/PivotTable/TableProps/Property_layout_sets_layout_of_pivot_table_and_all_fields-tabular.xlsx",
+   "ext": "xlsx",
+   "bytes": 10037,
+   "sha256": "d93246a799d54759801c9c41639d59b3809c37c5860e41f62a999b440269e7c8"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/PivotTableReferenceFiles/PivotSubtotalsSource/input.xlsx",
+   "ext": "xlsx",
+   "bytes": 17378,
+   "sha256": "c937d6734512874f467fcd25253775f70aed32a2b3b45447a45e4c0984a2b07e"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/PivotTableReferenceFiles/TwoPivotTablesWithSingleSource/input.xlsx",
+   "ext": "xlsx",
+   "bytes": 25295,
+   "sha256": "ee3d9cb1374c9888788c8871fe877d4d37aab1005b6aa48468569a7a6dccd152"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/Protection/protectstructurewithpassword.xlsx",
+   "ext": "xlsx",
+   "bytes": 9603,
+   "sha256": "854be63e0b41522eb0550d46579323379222d2bd01e3c017a4655b680be34062"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/Sparklines/SparklineThemes/inputfile.xlsx",
+   "ext": "xlsx",
+   "bytes": 15597,
+   "sha256": "fff38b187a03af5055208af6453b1cbc07e63b488226cabcbd337da04d8eadd2"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/StyleReferenceFiles/FillAtReservedPosition-SavePredefinedValues-Input.xlsx",
+   "ext": "xlsx",
+   "bytes": 8693,
+   "sha256": "7eec9cdddcccbac7f192c9a98608f78cd6c7a565c548c1050975a4dd638eb615"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/Other/Tables/TableColumnStyles-output.xlsx",
+   "ext": "xlsx",
+   "bytes": 9763,
+   "sha256": "a9d38ddc1a1bdf2fa24b79f5ba9d8bbd4e8bf1738b3224a3ee2d7af8bfa685c0"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/CellsWithDateTimeDataTypeOrFormatting.xlsx",
+   "ext": "xlsx",
+   "bytes": 10167,
+   "sha256": "6f92536258f6349e03b846b79d95aed1a0681d30803a702e35a4cb6afbe944b1"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/DefaultColumnWidth.xlsx",
+   "ext": "xlsx",
+   "bytes": 8366,
+   "sha256": "969c77e5675fd8b6aec330fedf9368ffc6c91951edd809968fb0ab9417135331"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/EmptyTable.xlsx",
+   "ext": "xlsx",
+   "bytes": 12774,
+   "sha256": "4721de87ce9b6f2f34ff219dc5bb88b37d45b25ee4f8ffe167cb7446e59b7be6"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/InvalidFirstPageNumber.xlsx",
+   "ext": "xlsx",
+   "bytes": 8916,
+   "sha256": "f44d226046deee0c5750027c8f971942fa53f972ce25df309c94edaf7740aa30"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/autofilter.xlsx",
+   "ext": "xlsx",
+   "bytes": 6299,
+   "sha256": "fcd5b6599e2c25cbe5aa7f89f44ffeaaf72e6240b51be0d4bd4c22ae0bcde7f4"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/check-boolean.xlsx",
+   "ext": "xlsx",
+   "bytes": 4659,
+   "sha256": "8ca44e24d7b4b8d7d5127c7d5e408eae3e95887aebb1d2fc621c12a49e0f0bbe"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/cond_format_formula_listener.xlsx",
+   "ext": "xlsx",
+   "bytes": 8545,
+   "sha256": "035de984d14366f0d4e7cc37cbec589f3e2843b5180581714cf163492d388c18"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/databar.xlsx",
+   "ext": "xlsx",
+   "bytes": 5075,
+   "sha256": "59a5eb0735e1a234eeb3bb0d9c9a0b6955ec8db9648bfb47bd0e8a83cedce6f6"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/formats.xlsx",
+   "ext": "xlsx",
+   "bytes": 9295,
+   "sha256": "7bc3a117aa8f74fa1093376581fec69a0128415f60474455ae27c5ad2440f3f3"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/miscrowheights.xlsx",
+   "ext": "xlsx",
+   "bytes": 8522,
+   "sha256": "d9dbd18f3d0b39ec48e538c94b74fddb4dcd98b72747f64586d41a7cf8c390e3"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/pivot-table/shared-nested-dategroup.xlsx",
+   "ext": "xlsx",
+   "bytes": 19160,
+   "sha256": "373453cd74304c81ea14b447974ae1ccc414b5d2aea60b9fbfaedc0201a8e712"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/pivottable_duplicated_member_filter.xlsx",
+   "ext": "xlsx",
+   "bytes": 16912,
+   "sha256": "8523e57f2650f74f033dc665449f4b4539c0ced6ff1b46147920b37475db27a6"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/preserve_space.xlsx",
+   "ext": "xlsx",
+   "bytes": 7175,
+   "sha256": "dca72194dda7f51e051c1fd709ff330e172ff141845236694c25c476c23fea6b"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/singlecontrol.xlsx",
+   "ext": "xlsx",
+   "bytes": 17915,
+   "sha256": "a13fd1a411a499f4b474bbe553c7950959ab8895131c40687522d14379885cde"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/tdf111876.xlsx",
+   "ext": "xlsx",
+   "bytes": 9019,
+   "sha256": "daa2d1593b2b4f3d6ee307d26ff77851cc764ce85b33683021cc6b78532b09db"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsx/textbox-hyperlink.xlsx",
+   "ext": "xlsx",
+   "bytes": 9943,
+   "sha256": "0be29cc3f536fa8adb494a7e55b835a143be78ea07f41c7f947347526881bf7a"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LoadFileWithCustomSheetViews.xlsx",
+   "ext": "xlsx",
+   "bytes": 83878,
+   "sha256": "899b80714a28e48e60e27aba888eaaf16f1547b0be4ee877034aae7af17c0b8f"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/NoStylesPart.xlsx",
+   "ext": "xlsx",
+   "bytes": 5232,
+   "sha256": "dd25d1ddc8e78a13dee497039c5f7779e05b57168bc2b746db39af8cc4ea3acd"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/SingleRowAutoFilter.xlsx",
+   "ext": "xlsx",
+   "bytes": 8693,
+   "sha256": "c9e02afecdeaf9246fbc0c5642b4e3f1c7e14acb8e90bc84b679a5ffd7ba5261"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/FileWithButton.xlsm",
+   "ext": "xlsm",
+   "bytes": 11795,
+   "sha256": "9ebbdd73078e8b1e6d5bbd82d3261a4b28c086ba2bacc0662d0a054f13986ef4"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsm/tdf111974.xlsm",
+   "ext": "xlsm",
+   "bytes": 338812,
+   "sha256": "ca3fb186081eb2ac8768e17971e1e44b1a7c5b87fbde86077258aca6f9dd794a"
+  },
+  {
+   "src": 2,
+   "path": "ClosedXML.Tests/Resource/TryToLoad/LO/xlsm/vba-user-function.xlsm",
+   "ext": "xlsm",
+   "bytes": 13111,
+   "sha256": "20ae63044d0f5edbbdd522cc710a4ef0333e9391cc33aafed875287b91452d4c"
+  },
+  {
+   "src": 3,
+   "path": "tests/EMSI_JobChange_UK.xlsx",
+   "ext": "xlsx",
+   "bytes": 121833,
+   "sha256": "157c9bec706078abcf6ea5f6556511e8d8388bcd5761f8d70725eeede9da3207"
+  },
+  {
+   "src": 3,
+   "path": "tests/any_sheets.xlsx",
+   "ext": "xlsx",
+   "bytes": 14804,
+   "sha256": "fba48e0141f847d80738a4417f0a336cba92e4ac692d8dd7516eac41e32c9e4f"
+  },
+  {
+   "src": 3,
+   "path": "tests/bool_cell_values.xlsx",
+   "ext": "xlsx",
+   "bytes": 2213,
+   "sha256": "54072fcab7c85ebf4411c616585a6c3d66768c3f8fde6c5c0311e28cca9f38ce"
+  },
+  {
+   "src": 3,
+   "path": "tests/case_insensitive_part_name.xlsx",
+   "ext": "xlsx",
+   "bytes": 5787,
+   "sha256": "ce349c383557cf93b9a22c44f8aa27eee4442af522f10554cb65b2bd87a49e89"
+  },
+  {
+   "src": 3,
+   "path": "tests/date.xlsx",
+   "ext": "xlsx",
+   "bytes": 4659,
+   "sha256": "0440916ec1b76ee4dd54955d59c2f42b266e9f5e4fccafb8cc1ed875908b26d2"
+  },
+  {
+   "src": 3,
+   "path": "tests/date_1904_extlst.xlsx",
+   "ext": "xlsx",
+   "bytes": 5322,
+   "sha256": "efbd7606c12c99d08c88d7d4d7f71470cbf299a89141287954a3d51de15810f7"
+  },
+  {
+   "src": 3,
+   "path": "tests/date_east_asian_explicit.xlsx",
+   "ext": "xlsx",
+   "bytes": 3251,
+   "sha256": "e940c11df9b0bd5add07a83de75ca6b010c8bfdfbbafaa095d0024cff3bc973f"
+  },
+  {
+   "src": 3,
+   "path": "tests/date_quoted_escape_chars.xlsx",
+   "ext": "xlsx",
+   "bytes": 6434,
+   "sha256": "4dd99c7b0bfb958ee64814e53119d69f521b14aace96b488f92729130f0d3c5f"
+  },
+  {
+   "src": 3,
+   "path": "tests/empty_shared_string.xlsx",
+   "ext": "xlsx",
+   "bytes": 5811,
+   "sha256": "88bcdff00d736ca11e578e7dc5d5072b29af99d8a2f6594fe479eb5c66c57c9f"
+  },
+  {
+   "src": 3,
+   "path": "tests/empty_sheet.xlsx",
+   "ext": "xlsx",
+   "bytes": 3551,
+   "sha256": "a388c9659cab5586ad0f4947945cce45d6c95d1bb872662e43c9562db4234d98"
+  },
+  {
+   "src": 3,
+   "path": "tests/errors.xlsx",
+   "ext": "xlsx",
+   "bytes": 9540,
+   "sha256": "8d2b17a3170a47647f18798dc3dbe7504aaeb256f9b73485c69d103b0e0021f8"
+  },
+  {
+   "src": 3,
+   "path": "tests/has_x000D_.xlsx",
+   "ext": "xlsx",
+   "bytes": 8248,
+   "sha256": "c69c913718bfdeea38ac4f4347334967c9beae9e8a3ba260cdc8ddf568392bb1"
+  },
+  {
+   "src": 3,
+   "path": "tests/has_x000D_str.xlsx",
+   "ext": "xlsx",
+   "bytes": 4993,
+   "sha256": "74348b441cbaea8e0440b06452923434fb316fb9ad9696ce2f7927a95a3f240e"
+  },
+  {
+   "src": 3,
+   "path": "tests/hyperlinks.xlsx",
+   "ext": "xlsx",
+   "bytes": 6079,
+   "sha256": "ab148c6f8889d1a27d8a2dcc87156513a9ae54df9f2213a70e56c7710a108b2d"
+  },
+  {
+   "src": 3,
+   "path": "tests/inlineStr_cdata.xlsx",
+   "ext": "xlsx",
+   "bytes": 1938,
+   "sha256": "e83c8f57b354e05c65d2cb0518716a2b1be3733826e5088b6c952e818cecc67b"
+  },
+  {
+   "src": 3,
+   "path": "tests/inventory-table.xlsx",
+   "ext": "xlsx",
+   "bytes": 8347,
+   "sha256": "d63fa89e938aad9635cd556f683b901cc1c118bf11b494b1156c4711e5329631"
+  },
+  {
+   "src": 3,
+   "path": "tests/merge_cells.xlsx",
+   "ext": "xlsx",
+   "bytes": 8948,
+   "sha256": "34f6b2779f49991859045791d8be0c5027e09b395f067c4363e38813d1e6431c"
+  },
+  {
+   "src": 3,
+   "path": "tests/minimal_package.xlsx",
+   "ext": "xlsx",
+   "bytes": 26928,
+   "sha256": "655b1003ead7a4ec711733ef0f1139ef72c5b5465a8df30514206d1ee959ff72"
+  },
+  {
+   "src": 3,
+   "path": "tests/missing_r_attributes_fixed_by_excel.xlsx",
+   "ext": "xlsx",
+   "bytes": 21302,
+   "sha256": "fc722fe62860af54cca1b625268b8bf5b8e1e8819627ef322fcc292f484b5770"
+  },
+  {
+   "src": 3,
+   "path": "tests/no-header.xlsx",
+   "ext": "xlsx",
+   "bytes": 4716,
+   "sha256": "54cd49194bde6c04ae89b1ff5e9b129e1447393e49256f41cfa8ce0351594bff"
+  },
+  {
+   "src": 3,
+   "path": "tests/non_monotonic_si.xlsx",
+   "ext": "xlsx",
+   "bytes": 9103,
+   "sha256": "af3e7621784d15e8caea0c16ae79dba48d4bd4a0ba44bf73f73279419c17711c"
+  },
+  {
+   "src": 3,
+   "path": "tests/nonstandard-xml-ns-prefix.xlsx",
+   "ext": "xlsx",
+   "bytes": 3081,
+   "sha256": "bb4c4bd4b90a742abf32dc57bec07c261e7671516a81339adf712fd32f0ba3c7"
+  },
+  {
+   "src": 3,
+   "path": "tests/picture.xlsx",
+   "ext": "xlsx",
+   "bytes": 56544,
+   "sha256": "e9a3243170755319fc54bf14991bb623636866cb37ba1676784b39bea631496c"
+  },
+  {
+   "src": 3,
+   "path": "tests/pictures_in_cell_and_over_cell.xlsx",
+   "ext": "xlsx",
+   "bytes": 12878,
+   "sha256": "3460ee84d72a1b5d43bc0ef6676b5712868e1292060dbfd67a646ea477703c4a"
+  },
+  {
+   "src": 3,
+   "path": "tests/pivots.xlsx",
+   "ext": "xlsx",
+   "bytes": 34944,
+   "sha256": "632407ef8f5a5b45d93781b78b303c662aeea83c11d43e04ce5b07da96595235"
+  },
+  {
+   "src": 3,
+   "path": "tests/readings.xlsx",
+   "ext": "xlsx",
+   "bytes": 8976,
+   "sha256": "561beb646c7cc30e65109f17779dd23a99231a6e8f53dfb5945a1173c58134b3"
+  },
+  {
+   "src": 3,
+   "path": "tests/rich_text_shared_strings.xlsx",
+   "ext": "xlsx",
+   "bytes": 8498,
+   "sha256": "b8f7362e3c347442b2ed453eed3bad99b6cae19fbf819a06502aa0934a71a6d5"
+  },
+  {
+   "src": 3,
+   "path": "tests/richtext-namespaced.xlsx",
+   "ext": "xlsx",
+   "bytes": 10070,
+   "sha256": "b495b2bf4d4d2edc66daaca107981a66c5ec608cc46476251498ce0af8507a88"
+  },
+  {
+   "src": 3,
+   "path": "tests/shared_formula_bench.xlsx",
+   "ext": "xlsx",
+   "bytes": 11785,
+   "sha256": "fe5953d4508fdf3d8c2e8697aa073f1d5d931d11c6706cd22bd04b316e7d2a99"
+  },
+  {
+   "src": 3,
+   "path": "tests/shared_formula_function_names.xlsx",
+   "ext": "xlsx",
+   "bytes": 6501,
+   "sha256": "28024006f012cf72c7ef24e90dac30900aac0dbc5200361be24dc13f5564e36e"
+  },
+  {
+   "src": 3,
+   "path": "tests/shared_formula_simple.xlsx",
+   "ext": "xlsx",
+   "bytes": 10178,
+   "sha256": "aa951fd8c55f7a9104515736e497e2dd393daec1077cf9401162070555ee6fe4"
+  },
+  {
+   "src": 3,
+   "path": "tests/sheet_names_order.xlsx",
+   "ext": "xlsx",
+   "bytes": 10660,
+   "sha256": "7aa77af474c6badf74dc4bd7e3d4a165fca5756898807cb4b4a1ba50cfc55e78"
+  },
+  {
+   "src": 3,
+   "path": "tests/string-ref.xlsx",
+   "ext": "xlsx",
+   "bytes": 10031,
+   "sha256": "e48cc42f0290f3284bb50015ea791833da1b91273ede58e591d241c4f0ec170c"
+  },
+  {
+   "src": 3,
+   "path": "tests/table_cell_limit.xlsx",
+   "ext": "xlsx",
+   "bytes": 2658,
+   "sha256": "df054f2dca632b31830cb3f55dfedea629da83f6e800880f63b83db425d748e0"
+  },
+  {
+   "src": 3,
+   "path": "tests/table_part_paths.xlsx",
+   "ext": "xlsx",
+   "bytes": 2658,
+   "sha256": "2c3e5a1419e6f9433c64a2262538206a21d62495959c956f6ca28f95bc996abf"
+  },
+  {
+   "src": 3,
+   "path": "tests/table_with_insertrow_attribute.xlsx",
+   "ext": "xlsx",
+   "bytes": 14337,
+   "sha256": "46c11dd034dae5a520cec869a256efba2dc6399d25936fc92ce908fbd752591a"
+  },
+  {
+   "src": 3,
+   "path": "tests/temperature-in-middle.xlsx",
+   "ext": "xlsx",
+   "bytes": 5837,
+   "sha256": "23da8d6463707d1286cb1ad64491ce98ccd0e2f4c30a0ab45e6282d6f036f872"
+  },
+  {
+   "src": 3,
+   "path": "tests/unrecognized_error_value.xlsx",
+   "ext": "xlsx",
+   "bytes": 1622,
+   "sha256": "9dba2f8216dcf05b8b11a319a908639b08c98bf8c6049bae1700c1bbb1f2b7aa"
+  },
+  {
+   "src": 3,
+   "path": "tests/workbook_custom_properties.xlsx",
+   "ext": "xlsx",
+   "bytes": 2658,
+   "sha256": "b1e6f90c3289afb0f7b1545c584167385d841c7f894f435ed28c8567a035928f"
+  },
+  {
+   "src": 3,
+   "path": "tests/workbook_properties_missing.xlsx",
+   "ext": "xlsx",
+   "bytes": 1570,
+   "sha256": "134fe3515fffa1cfd85927b45dcff7dd23d40c6e0376a6a416b2a3a461cb0d6d"
+  },
+  {
+   "src": 3,
+   "path": "tests/any_sheets.xlsb",
+   "ext": "xlsb",
+   "bytes": 14837,
+   "sha256": "ad645571475f1e30875610fc51ad7726d8b7af296850135bc593e15ead0e28c6"
+  },
+  {
+   "src": 3,
+   "path": "tests/float_values.xlsb",
+   "ext": "xlsb",
+   "bytes": 8465,
+   "sha256": "c0b99eb23c7031a6af7d295c64f291fa807551c59adb433a54562cc95a3d443d"
+  },
+  {
+   "src": 3,
+   "path": "tests/formula_values.xlsb",
+   "ext": "xlsb",
+   "bytes": 12657,
+   "sha256": "c34351496e7e2874504e272a696f3919da54c33939e78cafc877f1976a25a562"
+  },
+  {
+   "src": 3,
+   "path": "tests/shared_string_index_out_of_range.xlsb",
+   "ext": "xlsb",
+   "bytes": 1264,
+   "sha256": "09561faa07b29df5d75702b3e5bc6b862fe9313db86f0e025ab4ffaf5110044f"
+  },
+  {
+   "src": 3,
+   "path": "tests/short_ws_dim_record.xlsb",
+   "ext": "xlsb",
+   "bytes": 1254,
+   "sha256": "8462085920eb1acc128bfdf808d245a07ce9af8d55566096d47158041a94d325"
+  },
+  {
+   "src": 3,
+   "path": "tests/OOM_alloc.xls",
+   "ext": "xls",
+   "bytes": 333312,
+   "sha256": "7f09c2a732fd54b68a8554a3926d47911303a478f3593f8def57333b7db3748e"
+  },
+  {
+   "src": 3,
+   "path": "tests/continued_extended_string.xls",
+   "ext": "xls",
+   "bytes": 25088,
+   "sha256": "cc0dfefca6e5dec02d4964dc2d89b7673f13ff28923840889634fed09ab37125"
+  },
+  {
+   "src": 3,
+   "path": "tests/macro_sheets.xls",
+   "ext": "xls",
+   "bytes": 27136,
+   "sha256": "35d65be940721ebd60cb556ae387c0bc3850d52fc19c1002bab7f3dc438dd19c"
+  },
+  {
+   "src": 3,
+   "path": "tests/sheet_name_parsing.xls",
+   "ext": "xls",
+   "bytes": 5632,
+   "sha256": "d9d18be74bfe03706943c97d0ee1d4b74299ecb0fb79c7b31c7b7e993c69d09f"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/blank.xlsx",
+   "ext": "xlsx",
+   "bytes": 8379,
+   "sha256": "3dd2fc7ea197c65ba45033ea03c9941c7310b85b176822305ec9819a41c28881"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/blank_with_header.xlsx",
+   "ext": "xlsx",
+   "bytes": 8773,
+   "sha256": "575acff510b440c78db28eac720f1a8237fdeda91facf4f3368f15789b57004c"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/df_empty.xlsx",
+   "ext": "xlsx",
+   "bytes": 5595,
+   "sha256": "d5f8de5368d3e4106a75801006bcbecb0a63e5f21029f1016b5ed88f561068b0"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/df_header_oob.xlsx",
+   "ext": "xlsx",
+   "bytes": 5605,
+   "sha256": "8dbbc4777a8889d633d7d9feeefaf3ea34c777cf328d7807aab1ddc25d2871a3"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/dimension_large.xlsx",
+   "ext": "xlsx",
+   "bytes": 4895,
+   "sha256": "e3b14a3ba1518d24f59fa6ae57dc04982444f0eb8f81e3cdb841117393476461"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/dimension_small.xlsx",
+   "ext": "xlsx",
+   "bytes": 4894,
+   "sha256": "9610edd91e4da1d191d3b88bd8e6e71ec8f4600685e3911c52f24e4c6b786264"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/empty_trailing_rows.xlsx",
+   "ext": "xlsx",
+   "bytes": 4900,
+   "sha256": "4c1a7d4382e8b96815d6295a6f65023b708dff844dc16ac7f0bf4c56288d8405"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/ints_spelled_with_decimals.xlsx",
+   "ext": "xlsx",
+   "bytes": 4734,
+   "sha256": "e3fadda697abe9a85d874d1f31562ef673d30482fdf51da5fe12d14916392076"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/one_col_blank_line.xlsx",
+   "ext": "xlsx",
+   "bytes": 8637,
+   "sha256": "afb4dd77eb0b0f7aa889efa48183575eddbfc0fa22f28b73b36610751bb1a296"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test2.xlsx",
+   "ext": "xlsx",
+   "bytes": 8067,
+   "sha256": "1910a60747bd1a52bfd046973ff5df2a83bcbf57199920f29aac0606e9f21cef"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test4.xlsx",
+   "ext": "xlsx",
+   "bytes": 8344,
+   "sha256": "f6b631c1097ce10e64635e0f2d0a4f769b9ae505bc9dbd6598cb1776b8df8542"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test5.xlsx",
+   "ext": "xlsx",
+   "bytes": 8626,
+   "sha256": "e36fbd1bd76d49254fc4626421b24efec49df1efccb322d18c08b95669c73251"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test_datetime_mi.xlsx",
+   "ext": "xlsx",
+   "bytes": 8687,
+   "sha256": "9b489bc2cd883902ba88a7002f9df4a9a4d7f007bb1511221d24b68ac68e3383"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test_index_name_pre17.xlsx",
+   "ext": "xlsx",
+   "bytes": 10879,
+   "sha256": "bd4672cd2c21621f1816478ef2cabf8c151a24c33ab0aa17458f06320bf154a1"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test_none_type.xlsx",
+   "ext": "xlsx",
+   "bytes": 5302,
+   "sha256": "d18a20797225672065a7c34da99a9cfe44e89e2b4e25426fa830f394332ba118"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test_squeeze.xlsx",
+   "ext": "xlsx",
+   "bytes": 9106,
+   "sha256": "505d0a89fa63cb491f29e003433531eb4d3f7b8070a964922d5ecd8a2d3c6c45"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test_types.xlsx",
+   "ext": "xlsx",
+   "bytes": 9010,
+   "sha256": "b064e5a2ebe306b4fbcf5aeeb229e2b841dd7a585b19c1dedbb949481807dcaf"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/testdtype.xlsx",
+   "ext": "xlsx",
+   "bytes": 8501,
+   "sha256": "496980f349cd225963f5758061458762fc985a65e64650fb5d5d64a4a2e6eedd"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/testskiprows.xlsx",
+   "ext": "xlsx",
+   "bytes": 8258,
+   "sha256": "e87eef0095f18b1df0bf356f7532d8cd5d8d22b7a59fca8cdd86b55a7dc52a96"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/times_1904.xlsx",
+   "ext": "xlsx",
+   "bytes": 8244,
+   "sha256": "921a5916c42e9383e6abc87e8f9f984051e40688d86d19e32001954ac75899e5"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/blank.xlsm",
+   "ext": "xlsm",
+   "bytes": 8418,
+   "sha256": "4aea4bc113e74177f5f16f76ba1de43e237f9a79dd6fc77c5b309d05951a13a1"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test4.xlsm",
+   "ext": "xlsm",
+   "bytes": 8360,
+   "sha256": "c42ceb177717e8c67b115a80f3ffe485349e6c50b685a22d22366c29db4731e3"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test_squeeze.xlsm",
+   "ext": "xlsm",
+   "bytes": 9122,
+   "sha256": "bceffa24e1afeeb58a87be00efc4057d60f2485d70c4fe0f9bde0fd73f304956"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/blank.xlsb",
+   "ext": "xlsb",
+   "bytes": 8908,
+   "sha256": "7dce8ec9ed9f3dac3d6f80d89f8233033048135d71869d3cafb41e3bc15889be"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test4.xlsb",
+   "ext": "xlsb",
+   "bytes": 7646,
+   "sha256": "11a83af4eb83cf2f9b46af87df41c2370a930e6ccb0c49067791889694101761"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test_squeeze.xlsb",
+   "ext": "xlsb",
+   "bytes": 8567,
+   "sha256": "c2bb0d65267fc7401006a7ecf104bc150d46cb532ac615cf5e0ef32acbd9a035"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/blank.xls",
+   "ext": "xls",
+   "bytes": 23040,
+   "sha256": "c2e59dba3372fcd31ece894346993f5dae8b232c81dd104aade5219608d67530"
+  },
+  {
+   "src": 4,
+   "path": "pandas/tests/io/data/excel/test_decimal.xls",
+   "ext": "xls",
+   "bytes": 34304,
+   "sha256": "d7c9ea2400547f8a7f9000058f2198fb4e0be53a490737ca66b97c49258c72d8"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/extras/testdocuments/forcepoint97.xlsx",
+   "ext": "xlsx",
+   "bytes": 21127,
+   "sha256": "16a2f714110e538e505d566ff4fdf8267c49ac80b11f87b2b671bac894537b25"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/uitest/data/autofilter/tdf140968.xlsx",
+   "ext": "xlsx",
+   "bytes": 6979,
+   "sha256": "2f9e9fc49e0569ad87b36316cb8c1b1d5c7f08b877752670130daa3340febbf7"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/uitest/data/hashIncompatible.xlsx",
+   "ext": "xlsx",
+   "bytes": 9651,
+   "sha256": "08328856567bb2a653931a9ff6db80767545b647aa7e69807be4caeb4fccef22"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/uitest/data/tdf138089.xlsx",
+   "ext": "xlsx",
+   "bytes": 19768,
+   "sha256": "deab1ebd3e448d85c72dbf9309d58649c345c725397ebc3a3cc8331d179afcad"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/uitest/data/tdf153622.xlsx",
+   "ext": "xlsx",
+   "bytes": 6927,
+   "sha256": "4025da732386004258be3e617ac3e03c82a3f2a6c33c9d1d0f7c540b0a18559e"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/Book1_custom.xlsx",
+   "ext": "xlsx",
+   "bytes": 9885,
+   "sha256": "04fab5c43604fc59a084c240960bc16b35b23357ced56047944559ab44273747"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/MissingPathExternal.xlsx",
+   "ext": "xlsx",
+   "bytes": 99592,
+   "sha256": "6bbc39e3bfd409645795fa0c994d5c7e7b2dd02c42af6568bac33f08944410f5"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/PivotTable_CachedDefinitionAndDataNotInSync_SheetColumnsRemoved_WithoutCacheData.xlsx",
+   "ext": "xlsx",
+   "bytes": 12274,
+   "sha256": "7891a46795881d73701c982426bd152f24d9f70f6ccfc6f69c21924e9e9687c5"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/Spill.xlsx",
+   "ext": "xlsx",
+   "bytes": 9964,
+   "sha256": "c1e17e7d0d8b8f1cae95461eb9145e025a9a151efc52718f72596283b5da20b0"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/TextColor.xlsx",
+   "ext": "xlsx",
+   "bytes": 9531,
+   "sha256": "6be1ba592a6492f48b01f4aca3cb1ed66b24d6875da7dee5e25fe3eaf4826bdf"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/autofilter-colors.xlsx",
+   "ext": "xlsx",
+   "bytes": 10708,
+   "sha256": "cf1d66e64140eae397debf0c0adc78a4a27dea23c83df8e5cf71bdc6461fd6dd"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/bug-fixes.xlsx",
+   "ext": "xlsx",
+   "bytes": 5795,
+   "sha256": "b6f47da53efa98e56fcb2ca76a2c246cff2dcbafe245672ffa7cbab95a169068"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/cell-anchored-hidden-shapes.xlsx",
+   "ext": "xlsx",
+   "bytes": 121247,
+   "sha256": "5e0ac4b29f37cfeb9c8709e23ae0bc9389c964cdcdff35c2f1d918062f5c4606"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/change-tracking.xlsx",
+   "ext": "xlsx",
+   "bytes": 7159,
+   "sha256": "0741653efe2baee21df4e19204172243fbc9f9960a9da21b202ce6f6106e8bf3"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/checkbox-form-control-font.xlsx",
+   "ext": "xlsx",
+   "bytes": 11974,
+   "sha256": "c937cc0554afc819a4094ffb236a6ddb3dbb48201d5855af445ea49652e236f7"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/column-style-autofilter.xlsx",
+   "ext": "xlsx",
+   "bytes": 396312,
+   "sha256": "0c5c8dd675e69465e590b343089481030288fb1965d79cae19ce57a2ea238956"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/cond_format_formula_listener.xlsx",
+   "ext": "xlsx",
+   "bytes": 8545,
+   "sha256": "035de984d14366f0d4e7cc37cbec589f3e2843b5180581714cf163492d388c18"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/condformat_databar.xlsx",
+   "ext": "xlsx",
+   "bytes": 8052,
+   "sha256": "1fc73ba3547ddfde691bf7008c23d5c205107b0a44e173ce2e56f2c345ae87ec"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/customxml.xlsx",
+   "ext": "xlsx",
+   "bytes": 13282,
+   "sha256": "2ebad8b30f7c50d60cb511aa652faf968b90588ad52f0ef76d8135cc432f5168"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/data_validation_test.xlsx",
+   "ext": "xlsx",
+   "bytes": 10165,
+   "sha256": "a9537c68719201cc64b35a6185bb5cbb602ce9d9e8d9d38a629846a67ac42488"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/embedded-text-in-decimal.xlsx",
+   "ext": "xlsx",
+   "bytes": 8565,
+   "sha256": "936ccc7c26db5a206dfb8fbedde1827f85cc27f72c9f2d6e17a7244fdc0f56d4"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/enhanced-protection.xlsx",
+   "ext": "xlsx",
+   "bytes": 8483,
+   "sha256": "2a8151eb9653172e350c214c755f820b6d9670b155f9593d41c1b258655bcd44"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/external-refs.xlsx",
+   "ext": "xlsx",
+   "bytes": 9172,
+   "sha256": "80cd967dad7b889a5b6d0f07ed38961a19aafe8f6c4442fae3277cae264c6c26"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/forum-mso-en4-134670.xlsx",
+   "ext": "xlsx",
+   "bytes": 108049,
+   "sha256": "e54cd64b614c9b4edddf09eaaadebb02b85c323afaad02097ef98ee64d841b2e"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/groupShape.xlsx",
+   "ext": "xlsx",
+   "bytes": 9499,
+   "sha256": "fa959117fde55e8f4d4d482e9b342cd0dc14599e762e553fac10b0eb8133f2a2"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/hyperlink_export.xlsx",
+   "ext": "xlsx",
+   "bytes": 9100,
+   "sha256": "86709af721efb7b0d8293359032435dcb48b4a330d2d17b60f1bf079853b0c80"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/invalid_ext_data_validation.xlsx",
+   "ext": "xlsx",
+   "bytes": 16883,
+   "sha256": "a7d58ac6d867f570c63cb104cdca1c601bdb40f87250232552ad78946adfe765"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/named-ranges-hidden.xlsx",
+   "ext": "xlsx",
+   "bytes": 8959,
+   "sha256": "b75f70ff0effa118fa3d4648369fb7167b20db35e5599fd52bddb238fefe5190"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/page_scale.xlsx",
+   "ext": "xlsx",
+   "bytes": 4243,
+   "sha256": "d56bb58e86002d3498ecb845231c8306b5f282998d6b559d231805f7aadcb770"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivot-table/PivotTableCellFormatsTest_11_WholeDataColumnSelected.xlsx",
+   "ext": "xlsx",
+   "bytes": 12048,
+   "sha256": "c766d6857061d23ce2c40114bcae5aaf3e2bc0d59195f0771ce55c3b28d8ee17"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivot-table/PivotTableCellFormatsTest_1_DataFieldInRow_RowLabelColor.xlsx",
+   "ext": "xlsx",
+   "bytes": 12192,
+   "sha256": "529714902e90b785bb4110d9f6c10dcb2b640261cd7cf7454ff5942cad643cc3"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivot-table/PivotTableCellFormatsTest_5_DataFieldInColumnAndTwoRowFields_DataColor.xlsx",
+   "ext": "xlsx",
+   "bytes": 12514,
+   "sha256": "578cdb3f864f72a5a5444db0c4ce5bbf7a533a9c3071004b1fb253f27e6d2ac7"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivot-table/PivotTableCellFormatsTest_9_MultipleSelections.xlsx",
+   "ext": "xlsx",
+   "bytes": 12115,
+   "sha256": "4537c5eb2dd0b830892c91d7ed0dc70d31fd36b98f79d6d0a393f23bca700fef"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivot-table/calcfields.xlsx",
+   "ext": "xlsx",
+   "bytes": 11499,
+   "sha256": "b4a6a898afffb697b51971fba15b86ffbd70d63d2b23869294f67133ad2ecb25"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivot-table/onlycalcfields.xlsx",
+   "ext": "xlsx",
+   "bytes": 11205,
+   "sha256": "6ee3762fab4768c0af346f3ca3073f3142c57aa3bcdc147abe1d2910ac9f6b7a"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivot-table/shared-nested-dategroup.xlsx",
+   "ext": "xlsx",
+   "bytes": 19160,
+   "sha256": "373453cd74304c81ea14b447974ae1ccc414b5d2aea60b9fbfaedc0201a8e712"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivot-table/test_diff_aggregation.xlsx",
+   "ext": "xlsx",
+   "bytes": 15173,
+   "sha256": "050e8410f482a24023b5fd4736a282323070554853797e0d03269ecd078b3c26"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivot/Pivot1_Row_Grand.xlsx",
+   "ext": "xlsx",
+   "bytes": 12709,
+   "sha256": "f164de0ab220dd90f93881b34f544280de31d0d5210957f682fdfd72853edf18"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivot/Pivot2_Row_Grand_Subtotals.xlsx",
+   "ext": "xlsx",
+   "bytes": 12670,
+   "sha256": "25e8f5ab83fe4b0b01a783421232647c1f2f9aaba09cc627ab0ac9748fa13c8a"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivot/Pivot4_Column_Grand_Subtotals_SortDescending.xlsx",
+   "ext": "xlsx",
+   "bytes": 12734,
+   "sha256": "70bc07b95094138b97ff41b6e39ba2b349d9473a2d4c8a4c9f70c7f5a30b0eab"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivottable_date_field_filter.xlsx",
+   "ext": "xlsx",
+   "bytes": 16402,
+   "sha256": "da01cf11e3fbd532c9d71a686ced3d8634eff582649aea6b06f079cfcd321996"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivottable_invalid_formats.xlsx",
+   "ext": "xlsx",
+   "bytes": 54532,
+   "sha256": "bf1b527fd8766ea8d6b40156e74c2d1139d52b6388289ef24bacf28d19d45c5e"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/pivottable_string_field_filter.xlsx",
+   "ext": "xlsx",
+   "bytes": 15330,
+   "sha256": "45463ecd0c558bd049eafe1c92ba6b629a54dd5a611a8cd17a6f9d61308121f7"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/ref_string.xlsx",
+   "ext": "xlsx",
+   "bytes": 8026,
+   "sha256": "a96399b95bfc3c10ddd0907bbdd633c90ff4e70424f8af1ec1af72270cc35665"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/shared-formula/3d-reference.xlsx",
+   "ext": "xlsx",
+   "bytes": 9455,
+   "sha256": "5da77691d9c554727e0cc0e47397822ae892d65a85b012c47375860ab5a551f6"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/sheet-tab-color.xlsx",
+   "ext": "xlsx",
+   "bytes": 8408,
+   "sha256": "5501d6ae93866d0425aadbab74443bee6146533182b7ceb90c620ab6de55d39f"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/strike-through.xlsx",
+   "ext": "xlsx",
+   "bytes": 8914,
+   "sha256": "0b9af56c9650ca2d4dbbf639f6c3e46ce46c4ebdd082c942f47e43f543922063"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tablerefsnamed.xlsx",
+   "ext": "xlsx",
+   "bytes": 10387,
+   "sha256": "1a61f21a603403444587f695434cdd52c4777a0b71c827ea5a8db67afe1a3860"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf104310.xlsx",
+   "ext": "xlsx",
+   "bytes": 4668,
+   "sha256": "7de82e63fcca72b43e976b58fb92281d35808875a3d94c1e3a43260f4cf1aba1"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf107586.xlsx",
+   "ext": "xlsx",
+   "bytes": 9735,
+   "sha256": "2da35a67161d9d6c4137222f26c79953f02438b599864ecacaa2e486f7e2821b"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf112106.xlsx",
+   "ext": "xlsx",
+   "bytes": 13492,
+   "sha256": "d07b8fd2d192ebfe3a5d91423039fe67cd1bd9af2cfa8ec884a607a0d3445fe7"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf113271.xlsx",
+   "ext": "xlsx",
+   "bytes": 22831,
+   "sha256": "564970c4b747f3cc90da5601237623827e9133ca6e21c0bc939b33f4d3afabe8"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf117287_comment.xlsx",
+   "ext": "xlsx",
+   "bytes": 10251,
+   "sha256": "b9ffcdd831fbc01baba6b910497796a4c1d24dc2416bac31a97a8b64b1513f8d"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf119565.xlsx",
+   "ext": "xlsx",
+   "bytes": 9611,
+   "sha256": "fd1e03c75c6f91c62f9350b2f5d37838f64a36f7272725db0c80ac52764495b8"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf121715.xlsx",
+   "ext": "xlsx",
+   "bytes": 9872,
+   "sha256": "62f330a65c8ce7b9e29d10fc19a2e671cfbd4a1bc626e21c81a27eb33e83ddc6"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf122471.xlsx",
+   "ext": "xlsx",
+   "bytes": 152591,
+   "sha256": "4cbc85ab1658d52b7503102b8a1ed177487533439edcbfabec87cfd71f845382"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf123139_applyAlignment.xlsx",
+   "ext": "xlsx",
+   "bytes": 9230,
+   "sha256": "f5d4282bece8a5427edf976866fc93eb65f16120540abf21635102d2bb2d099c"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf130104_indent.xlsx",
+   "ext": "xlsx",
+   "bytes": 9798,
+   "sha256": "8097b9960fc8bd964a8c0b2ac44347d2d47b4785049278d69cee4e708c991297"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf131575.xlsx",
+   "ext": "xlsx",
+   "bytes": 66643,
+   "sha256": "734da58777193e9e4239dbb331c500b2efdfa561e0e05f10fc376910da5b3383"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf134459_HeaderFooterColor.xlsx",
+   "ext": "xlsx",
+   "bytes": 9421,
+   "sha256": "a54981b736aa27d4783a7d4ba33a124bbc23d7a9d0ce355fa3492b1e39b998c2"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf135828_Shape_Rect.xlsx",
+   "ext": "xlsx",
+   "bytes": 9534,
+   "sha256": "248b67b0dcfa0613fd94447e4b6671f33c7b481bd2d155348f360a1c7df0d63a"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf137091.xlsx",
+   "ext": "xlsx",
+   "bytes": 6361,
+   "sha256": "b21d7656fd79a2f129d496495743b5aa2a21641deb9fa86379b3d6316b39f97d"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf139021.xlsx",
+   "ext": "xlsx",
+   "bytes": 10900,
+   "sha256": "4541c2b40d8d177cad6a096f379267b1c9aae4d2c08f8655de7d08fbd4c94a31"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf139934.xlsx",
+   "ext": "xlsx",
+   "bytes": 5985,
+   "sha256": "4d74906712d385a1e9ba94a5b11a4099541c9204914b977ab87f69a72aec786d"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf142905.xlsx",
+   "ext": "xlsx",
+   "bytes": 5891,
+   "sha256": "11eb3a31a01128e1783eb0de493f0e777d39aa1f1de558b294726076ffaa9ae5"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf144642_RowHeight_28.35pt_SavedByExcel.xlsx",
+   "ext": "xlsx",
+   "bytes": 10083,
+   "sha256": "d7e705d8d0968514461afd1050c739f91db38b3c8968ac0a938d593980dffee7"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf147014.xlsx",
+   "ext": "xlsx",
+   "bytes": 14930,
+   "sha256": "0103d4c41b1679052c9434d199f0bfd04a519009b82d336e6408ab4474f7817d"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf151818_SmartartThemeFontColor.xlsx",
+   "ext": "xlsx",
+   "bytes": 22678,
+   "sha256": "379aece9fa1610bed5c9a84af406b5c3808249a9139addc3d0b36e5608c2ff77"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf155402.xlsx",
+   "ext": "xlsx",
+   "bytes": 5320,
+   "sha256": "492a477368e23dc2e98e599f2fe7e1573ae246dda29ed0195f7946b3d33a6d7a"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf159581_optimalRowHeight.xlsx",
+   "ext": "xlsx",
+   "bytes": 7074,
+   "sha256": "e8c0360b15d2477322f2b28ccec1976525a211e132d44f09a856cfae1e7dbe81"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf162093.xlsx",
+   "ext": "xlsx",
+   "bytes": 12354,
+   "sha256": "8a51c51ff709c6e729cbfefe061e9c2b67fb9d7388322217dc0bbbdd3bb7a6ff"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf164895.xlsx",
+   "ext": "xlsx",
+   "bytes": 5808,
+   "sha256": "e68b1d2d6bd05a5c7652e1d2987b2227de5a243a3b45e3c5f49cc95d6a17feca"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf165886.xlsx",
+   "ext": "xlsx",
+   "bytes": 8859,
+   "sha256": "e2d6000953a3626fd420c339c321721cc0504f2104a296651df50797f2fd4a2c"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf167689_tableType.xlsx",
+   "ext": "xlsx",
+   "bytes": 9539,
+   "sha256": "a3eb71132b5a34436d84c1d876ca90f2399ef2939d642a4765b039403c2b1d8d"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf169326_ignore_line_breaks_in_referenced_cells.xlsx",
+   "ext": "xlsx",
+   "bytes": 9475,
+   "sha256": "ae80392532c2e2f1c690edd6cb5edc85cafda5d001c928794c547307451049d8"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf170298.xlsx",
+   "ext": "xlsx",
+   "bytes": 11946,
+   "sha256": "4aef7b992d52e391148ac7bb8df9ae49ebcdb33eb7bbf6c7dfff97e523e533d2"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf58243.xlsx",
+   "ext": "xlsx",
+   "bytes": 17952,
+   "sha256": "442be369ae4f768d9fe50f02c1a4cd7ed51583f6b4fcc8aac7108e44e6859437"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf70455.xlsx",
+   "ext": "xlsx",
+   "bytes": 8001,
+   "sha256": "9995989ed73695c7b65c97e91bad3c673bc668c1f5a80b694f74a624fc50d746"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf81939.xlsx",
+   "ext": "xlsx",
+   "bytes": 9120,
+   "sha256": "a1b9a4d60403c5574298fdcb26199b267472f4002c542ded7592857d0e8ace9e"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf83779.xlsx",
+   "ext": "xlsx",
+   "bytes": 8620,
+   "sha256": "18fd8c72ff855decaa6d8101cc3cbd765e63a4ece1b1dc1443b664027eadbaa2"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdf91251_missingOverflowRoundtrip.xlsx",
+   "ext": "xlsx",
+   "bytes": 9605,
+   "sha256": "e8dc14774b199bdbb5a9b0822bff22efa2531dde45b6d42102500b2d3051271d"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/tdfSheetProts.xlsx",
+   "ext": "xlsx",
+   "bytes": 17935,
+   "sha256": "52eaf93f3785cc02a54b6cb65af6d18cd403ac63ac6ee02794f023530962c341"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/testShapeDisplacementOnRotationImport.xlsx",
+   "ext": "xlsx",
+   "bytes": 8067,
+   "sha256": "9b24285bb05e6ea349ec3056eaecc6d2c71ffeb1b7360b3dcf45db9e971c0f0a"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/textbox-CondensedCharacterSpace.xlsx",
+   "ext": "xlsx",
+   "bytes": 9577,
+   "sha256": "2780dbdc3fd89d4b872639dcca15877193f3d01c17708633ecdf1d40386d50f8"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/totalsRowFunction.xlsx",
+   "ext": "xlsx",
+   "bytes": 18719,
+   "sha256": "174fb09653d8fb6cabae2df96f611f20ff8f5547d83f4a3c50474173733cd63e"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/underlineColor.xlsx",
+   "ext": "xlsx",
+   "bytes": 9915,
+   "sha256": "167b369a3378dc3e7ab7a04149bcc182483afe9798ba2fa2edbef95017c3b147"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsx/writingMode.xlsx",
+   "ext": "xlsx",
+   "bytes": 9485,
+   "sha256": "477410c7cc8c922ea03924179cb456489ae96f8e67215b9e0bf7650aadfa41fc"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/tiledrendering/data/split-panes.xlsx",
+   "ext": "xlsx",
+   "bytes": 8224,
+   "sha256": "80a9918a7e336def996780abc7d1864beb9f0dd1485a779785f5026753fc551b"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/uicalc/data/tdf119155.xlsx",
+   "ext": "xlsx",
+   "bytes": 5944,
+   "sha256": "58c569e04b367cb0554bee8a7549e50d8d35d381fe32efdc7b3fb028f33ab629"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/uicalc/data/tdf136113.xlsx",
+   "ext": "xlsx",
+   "bytes": 5741,
+   "sha256": "adf6a842c91230efcee7e33fff1019404d6ca5113ebd6750b0b10d09e74ae3d7"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/extras/testdocuments/KeyShortcut.xlsm",
+   "ext": "xlsm",
+   "bytes": 12947,
+   "sha256": "b66ef1aea070fb7d6eb8dedac6e4974841aa95ebf9b153c7166e7997b96fc478"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/extras/testdocuments/SheetAndColumnSelectAndHide.xlsm",
+   "ext": "xlsm",
+   "bytes": 17286,
+   "sha256": "37c248497338f9748c2977c5f7a907149661d19eb5e9ce00a1c6f0681d81ae83"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/extras/testdocuments/macro-button-form-control.xlsm",
+   "ext": "xlsm",
+   "bytes": 15969,
+   "sha256": "182f079e0a2a49954374333ff93ca0d0f2fc068f65e3fc3a67d52ce7604e3042"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/extras/testdocuments/tdf107902.xlsm",
+   "ext": "xlsm",
+   "bytes": 13948,
+   "sha256": "eb8df83e9370dbc5baf3016e5dae77a1e227f87c0505d8866fe31a2865aa1350"
+  },
+  {
+   "src": 5,
+   "path": "sc/qa/unit/data/xlsm/tdf111974.xlsm",
+   "ext": "xlsm",
+   "bytes": 338812,
+   "sha256": "ca3fb186081eb2ac8768e17971e1e44b1a7c5b87fbde86077258aca6f9dd794a"
+  }
+ ]
+}
