@@ -309,12 +309,13 @@
     }
     return out;
   }
-  // what a target would remove, without writing anything (the panel shows it before Redact is pressed)
+  // what a target would remove, nothing kept: the SAME pipeline as redact() (so every refusal, the still-in-file check included, is known before the button is pressed)
   async function find(bytes, targets, opts) {
     try {
-      var F = await new K.PdfFile(bytes).load(), pages = F.pages(), S = await ofPages(F, pages, targets, opts || {}, {}), pl = Object.keys(S.removed).map(Number).sort(function (a, c) { return a - c; });
-      var r = { ok: !S.refused.length && S.hits > 0, items: S.hits, found: pl.map(function (p) { return S.removed[p]; }), refused: S.refused, notReached: S.notReached };
-      log('§RDX-FIND ok=' + r.ok + ' items=' + r.items + ' pages=' + pl.join(',') + ' refused=' + S.refused.map(function (x) { return x.reason; }).join(',')); return r;
+      var r = await redact(bytes, targets, { marker: false, allowPictures: false }), only = !r.ok && r.refused.length > 0 && r.refused.every(function (x) { return x.reason === 'picture-under-box'; }), refused = r.refused, rr = r;
+      if (only) { rr = await redact(bytes, targets, { marker: false, allowPictures: true }); }   // a picture under a box is a choice (text only), the rest of the pipeline is judged as if it were made
+      var out = rr.ok ? { ok: !only, items: rr.items, found: rr.removed, refused: only ? refused : [], notReached: rr.notReached } : { ok: false, items: 0, found: [], refused: rr.refused, notReached: [] };
+      log('§RDX-FIND ok=' + out.ok + ' items=' + out.items + ' pages=' + out.found.map(function (f) { return f.page; }).join(',') + ' refused=' + out.refused.map(function (x) { return x.reason; }).join(',')); return out;
     } catch (e) { return { ok: false, items: 0, found: [], refused: [{ page: null, reason: e && e.named ? e.named : 'damaged', message: (e && e.message) || String(e) }], notReached: [] }; }
   }
   async function clean(bytes, opts) {
