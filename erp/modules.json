@@ -110,7 +110,7 @@
   "erp/doc_cycle_validator.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "erp/doc_peek.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/model_layer.js"],"notDeps":[],"owner":"prompts/VOCAB_MESSAGE_CATALOG.md"},
   "erp/doc_poster.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/layered_registry.js"],"uses":["erp/bigdecimal.js"],"notDeps":[],"owner":""},
-  "erp/door_handover.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/ad_modelval.js","erp/ws_kernel.js","erp/ws_kernel_web.js"],"notDeps":[],"owner":"prompts/SHEET_FRONT_DOOR.md"},
+  "erp/door_handover.js": {"load":"lazy","lazyGroup":"erp/idempiere.html","precache":true,"deps":[],"uses":["erp/ad_modelval.js","erp/ws_kernel.js","erp/ws_kernel_web.js"],"notDeps":[],"owner":"prompts/SHEET_FRONT_DOOR.md"},
   "erp/eoda_core.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/POS_PLUGIN_LOCAL_FIRST.md"},
   "erp/erp_attrib.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":["erp/genesis.js"],"owner":["prompts/FABLE5_WRAPUP_2026-07-03.md","prompts/KERNEL_TIMEBOMB_AUDIT_2026-07-03.md"]},
   "erp/erp_descriptor.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_data.js","erp/ad_parser.js","erp/idmp_session.js"],"uses":[],"notDeps":[],"owner":""},
