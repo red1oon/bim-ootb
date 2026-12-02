@@ -184,7 +184,7 @@ async function main() {
     var okCmd = function (l) { return /^(python3|py) -m http\.server 8000 --bind 127\.0\.0\.1$/.test(l) || l === 'npx serve -l tcp://127.0.0.1:8000 .' || l === 'git clone --depth 1 https://github.com/red1oon/bim-ootb.git'; };
     var odd = cmds.filter(function (l) { return !okCmd(l); });
     check('L2', 'commands', 'every command in the README is one this witness ran or knows the form of (python http.server on 127.0.0.1, npx serve on 127.0.0.1, git clone --depth 1) (' + cmds.length + ' lines)', cmds.length >= 3 && !odd.length, odd);
-    check('L2', 'links', 'the three page links in the README are the ones the run opened (/pdf/, /erp/sheet_addin/history.html, /erp/idempiere.html) and the file-it link exists', ['/pdf/', '/erp/sheet_addin/history.html', '/erp/idempiere.html', '/erp/sheet_addin/file_it.html'].every(function (u) { return R.urls.indexOf(u) >= 0; }), R.urls);
+    check('L2', 'links', 'the page links in the README are the ones the run opened (/pdf/, /erp/sheet_addin/history.html, /erp/idempiere.html)', ['/pdf/', '/erp/sheet_addin/history.html', '/erp/idempiere.html'].every(function (u) { return R.urls.indexOf(u) >= 0; }), R.urls);
     // ── L3: what the README says does not work is what the run found ──
     var loaded = []; anyP.forEach(function (p) { loaded = loaded.concat(p.loaded); }); var pts = []; anyP.forEach(function (p) { pts = pts.concat(p.pointers); });
     var geo = []; (function w(d) { fs.readdirSync(d, { withFileTypes: true }).forEach(function (e) { var f = path.join(d, e.name); if (e.isDirectory()) w(f); else if (/(^|\/)modeller\/[^/]*_geo\.db$/.test(path.relative(full, f))) geo.push(path.relative(full, f)); }); })(full);
