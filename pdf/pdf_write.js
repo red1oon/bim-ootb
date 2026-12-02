@@ -740,11 +740,11 @@
     return { ok: true, same: false, edits: edits, followed: followed };
   }
   // S9 history: one journal entry per rewrite, one CELL_SET per applied change (erp/sheet_history.js; no second log format)
-  async function record(H, history, snap, changes, actor, at, name) {
+  async function record(H, history, snap, changes, actor, at, name, meta) {   // meta (optional) = more facts for the entry's own meta (F4: what the changed number cells printed BEFORE, { was: { sheet: { cell: text } } })
     var next = {}; Object.keys(snap || {}).forEach(function (s) { next[s] = Object.assign({}, snap[s]); });
     var sheet = next[name || 'Report'] = next[name || 'Report'] || {};
-    (changes || []).forEach(function (c) { if (!c.cell) return; var n = RR.parseNum(c.newText, c.style); sheet[c.cell] = { v: n ? n.v : c.newText, f: c.f || null }; });   // a typed number; c.f = the formula the re-read still finds there (a total that still adds up stays a SUM, SHEET_FRONT_DOOR §16.2); without one, over a found SUM S9 flags it typedOverFormula
-    var r = await H.record(history, snap, next, actor, at);
+    (changes || []).forEach(function (c) { if (!c.cell) return; var n = c.raw ? null : RR.parseNum(c.newText, c.style); sheet[c.cell] = { v: n ? n.v : c.newText, f: c.f || null }; });   // a typed number; c.f = the formula the re-read still finds there (a total that still adds up stays a SUM, SHEET_FRONT_DOOR §16.2); without one, over a found SUM S9 flags it typedOverFormula
+    var r = await H.record(history, snap, next, actor, at, meta);
     return { verdict: r.verdict, entry: r.entry, line: r.line, snapshot: next };
   }
   // ── an embedded file (ISO 32000-2 §7.11.3-7.11.4, name tree §7.9.6): the history travels inside the PDF (PDF_EDITOR.md §4.5) ──

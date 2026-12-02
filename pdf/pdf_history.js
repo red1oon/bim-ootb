@@ -22,14 +22,46 @@
   // E2 (prompts/PDF_EDITING_BASICS.md R8): the sheet that holds the texts ADDED to one page (one row per addition: A = the text, B = where and how); page 1 '_door_add', then '_door_add p<N>'
   function addSheetOf(page) { return Number(page) > 1 ? '_door_add p' + Number(page) : '_door_add'; /*MUT-ADDSHEET*/ }
   // E4 (bim-compiler prompts/PDF_EDITING_BASICS.md E4.2 R9): the sheet that records the form fields filled in this file: cell A<n> = the field's full name, B<n> = its value as a STRING (never parsed: 007 stays 007)
+  // F4 (bim-compiler prompts/PDF_EDITING_BASICS.md F4.1 item 2): the value 90.52 does not say the cell printed "90,52", not "90,5200". An entry that changes number cells therefore carries, in its own meta (inside its hash),
+  //   what each of them printed BEFORE: meta.was = { "<sheet>": { "<cell>": "<printed text>" } }. wasMeta(sheet, { cell: text }) -> the meta to hand to the recorder, or {} when there is none.
+  function wasMeta(sheet, texts) { var o = {}; Object.keys(texts || {}).forEach(function (c) { if (texts[c] != null) o[c] = String(texts[c]); }); if (!Object.keys(o).length) return {}; var w = {}; w[sheet] = o; return { was: w }; }
   function formSheet() { return '_door_form'; }
   function formText(v) { return Array.isArray(v) ? v.join('; ') : typeof v === 'string' ? v : String(v); }
   async function formEntry(SH, history, snap, changes, actor, at) {
     var next = {}; Object.keys(snap || {}).forEach(function (s) { next[s] = Object.assign({}, snap[s]); });
     var sh = next[formSheet()] = next[formSheet()] || {}; /*MUT-NOFORMREC*/
-    (changes || []).forEach(function (c) { sh['A' + c.n] = { v: String(c.name), f: null }; sh['B' + c.n] = { v: formText(c.value), f: null }; });
+    (changes || []).forEach(function (c) {
+      if (c.was !== undefined && !sh['A' + c.n] && keepOrigin(formSheet(), formText(c.was), c.kind)) sh['C' + c.n] = { v: originValue(formText(c.was)), f: null };   // F4.2 R1/1: what the field held BEFORE its first record, kept in the same entry (the scrubber's inverse writes it back)
+      sh['A' + c.n] = { v: String(c.name), f: null }; sh['B' + c.n] = { v: formText(c.value), f: null };
+    });
     var r = await SH.record(history, snap, next, actor, at);
     return { verdict: r.verdict, entry: r.entry, line: r.line, snapshot: next };
+  }
+  // F4 (bim-compiler prompts/PDF_EDITING_BASICS.md F4.2 R6): what a sheet of the history IS, from its name - the inverse of sheetOf / textSheetOf / addSheetOf / pictureSheetOf / formSheet, so no second place knows the names
+  //   -> { kind: 'cell'|'text'|'add'|'pic'|'form'|'marks'|'break'|'organise'|'other', page }
+  function kindOfSheet(name) {
+    var n = String(name), m;
+    if ((m = /^Report(?: p([1-9]\d*))?$/.exec(n))) return { kind: 'cell', page: Number(m[1] || 1) };
+    if ((m = /^_door_text(?: p([1-9]\d*))?$/.exec(n))) return { kind: 'text', page: Number(m[1] || 1) };
+    if ((m = /^_door_add(?: p([1-9]\d*))?$/.exec(n))) return { kind: 'add', page: Number(m[1] || 1) };
+    if ((m = /^_door_pic(?: p([1-9]\d*))?$/.exec(n))) return { kind: 'pic', page: Number(m[1] || 1) };
+    if (n === formSheet()) return { kind: 'form', page: 0 };
+    if (n === '_door_tags') return { kind: 'marks', page: 0 };
+    if (n === BREAK) return { kind: 'break', page: 0 };
+    if (n === '_door_organise') return { kind: 'organise', page: 0 };
+    return { kind: 'other', page: 0 };
+  }
+  // the cell that keeps the value a cell had BEFORE its first record, on the same sheet: text runs and pictures A<n> -> B<n>, a form field's A<n> -> C<n> (B<n> is its value); null for a kind that needs none
+  // an origin is kept as a JSON string, so an EMPTY earlier value ("") is still a recorded value (an empty cell would read as "not recorded") and a text that looks like a number stays exactly as it was
+  function originValue(text) { return JSON.stringify(String(text == null ? '' : text)); }
+  function originRead(v) { try { var x = JSON.parse(String(v)); return typeof x === 'string' ? x : null; } catch (e) { return null; } }
+  // WHAT an origin may keep (privacy first: the history travels inside the file, bim-compiler prompts/PDF_EDITING_BASICS.md F1.1 found that a text run edited once leaves its original sentence OUT of the history, and W-REDACT RD1 asserts it):
+  //   a picture's earlier place (geometry, no content): kept; a form field's earlier value: kept for a field of fixed choices (check box, radio, list) and for a text field only when it is EMPTY (nothing to leak); a text run's earlier sentence: NOT kept (KEEP_TEXT_ORIGIN = false). A first edit of such a run is a wall for the scrubber, said on the tick.
+  var KEEP_TEXT_ORIGIN = false;
+  function keepOrigin(sheet, text, fieldKind) { var k = kindOfSheet(sheet).kind; return k === 'pic' ? true : k === 'form' ? (fieldKind && fieldKind !== 'text' ? true : String(text) === '') : k === 'text' ? KEEP_TEXT_ORIGIN : false; }   // a form field of fixed choices (check box, radio, list) holds no free text: kept; a text field: only when empty
+  function originCell(sheet, cell) {
+    var k = kindOfSheet(sheet).kind, m = /^A(\d+)$/.exec(String(cell)); if (!m) return null;
+    return k === 'text' || k === 'pic' ? 'B' + m[1] : k === 'form' ? 'C' + m[1] : null;
   }
   function pageOf(sheet) { var m = /^Report(?: p([1-9]\d*))?$/.exec(String(sheet)); return m ? Number(m[1] || 1) : null; }
   function toBytes(lines) { return new TextEncoder().encode((lines || []).map(function (l) { return l + '\n'; }).join('')); }
@@ -122,5 +154,5 @@
     var one = function (c) { return c == null ? '(empty)' : String(c.v); };
     return SH.cellStory(history || [], sheet, cell).map(function (s) { return '#' + s.seq + ' ' + String(s.at).slice(0, 16).replace('T', ' ') + ' ' + s.actor + ': ' + one(s.before) + ' -> ' + one(s.after) + (s.typedOverFormula ? ' (typed over a total)' : ''); });
   }
-  return { NAME: NAME, SHEET: SHEET, BREAK: BREAK, sheetOf: sheetOf, textSheetOf: textSheetOf, formSheet: formSheet, formEntry: formEntry, formText: formText, pictureSheetOf: pictureSheetOf, addSheetOf: addSheetOf, pageOf: pageOf, toBytes: toBytes, check: check, facts: facts, adopt: adopt, breakNote: breakNote, words: words, start: start, save: save, toRows: toRows, toWorkbook: toWorkbook, xlsxBytes: xlsxBytes, story: story };
+  return { NAME: NAME, SHEET: SHEET, BREAK: BREAK, sheetOf: sheetOf, textSheetOf: textSheetOf, formSheet: formSheet, wasMeta: wasMeta, formEntry: formEntry, formText: formText, pictureSheetOf: pictureSheetOf, addSheetOf: addSheetOf, kindOfSheet: kindOfSheet, originCell: originCell, keepOrigin: keepOrigin, originValue: originValue, originRead: originRead, pageOf: pageOf, toBytes: toBytes, check: check, facts: facts, adopt: adopt, breakNote: breakNote, words: words, start: start, save: save, toRows: toRows, toWorkbook: toWorkbook, xlsxBytes: xlsxBytes, story: story };
 });

@@ -182,6 +182,8 @@
 <script src="redact.js"></script>
 <script src="redact_ui.js"></script>
 <script src="audit_ui.js"></script>
+<script src="timeline.js"></script>
+<script src="timeline_ui.js"></script>
 <script src="readme_panel.js"></script>
 <script>
 (function () {
@@ -198,7 +200,7 @@
   function cost(why) { console.log('§PDFED-COST why=' + why + ' pages=' + (S.info ? S.info.pages : 0) + ' canvasesAlive=' + alive() + ' renders=' + S.renders + ' releases=' + S.releases + ' heapMB=' + heap()); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-  async function closeDoc() { if (window.VerifyUI) VerifyUI.reset(); if (window.ExplainUI) ExplainUI.reset(); if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.base = null; S.editPage = 1; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.redacted = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); syncPageSel(); if (window.MergeCopiesUI) MergeCopiesUI.reset(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
+  async function closeDoc() { if (window.TimelineUI) TimelineUI.reset(); if (window.VerifyUI) VerifyUI.reset(); if (window.ExplainUI) ExplainUI.reset(); if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.base = null; S.editPage = 1; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.redacted = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); syncPageSel(); if (window.MergeCopiesUI) MergeCopiesUI.reset(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
 
   async function openBytes(bytes, name, password) {
     // two opens that overlap (a drop during a slow open, a double tap on the sample): the LAST one asked for wins, the other backs off at each step and
@@ -498,6 +500,7 @@
     var say = $('hist-say'), n = S.lines.length, v = n ? await SheetHistory.verify(S.lines) : { ok: true }, bad = !v.ok || (!n && !!S.brk);
     var text = !S.info ? 'No file open' : !v.ok ? 'History: ' + n + ' entries, NOT verified: entry ' + v.brokenAt + ' (' + v.why + ').' : PdfHistory.words(S.check, n, v.ok) + (S.restarted ? ' Before it: ' + S.restarted : '');
     say.textContent = text; say.className = !S.info ? 'none' : bad ? 'bad' : n ? 'good' : 'none'; $('hist-cell').disabled = $('hist-go').disabled = !n; if (!n) $('hist-story').innerHTML = '';
+    if (window.TimelineUI) TimelineUI.refresh();   // F4: the timeline on the border of the side panel follows the history
     if (S.info) console.log('§PDFHIST-STATE entries=' + n + ' verified=' + (n ? v.ok : 'nothing-to-verify') + ' carried=' + (S.check ? S.check.state : 'none') + ' restarted=' + !!S.restarted + ' text="' + text + '"');
   }
   function storyOf(a) {
@@ -543,7 +546,7 @@
       var R2 = S.read = ReportReader.read(S.info.items, { page: p }), ch = W.changes[0], sub = ch.fontSub, fs = fsOf(edits);   // the rewritten PDF, re-read
       console.log('§PDFWR-REREAD cell=' + a + ' verdict=' + R2.verdict + ' reason="' + R2.reason + '" text="' + (R2.sheet[a] ? R2.sheet[a].text : '') + '"');
       W.changes.forEach(function (c) { var x = R2.sheet[c.cell]; c.f = (x && x.f) || fs[c.cell] || null; });   // the history holds what the re-read sees: a typed total that still adds up stays a SUM (§16.2); a total that followed keeps its formula (§30)
-      await S.pend; var rec = await PdfWrite.record(SheetHistory, S.history, S.snap, W.changes, 'you', undefined, PdfHistory.sheetOf(p));
+      await S.pend; var rec = await PdfWrite.record(SheetHistory, S.history, S.snap, W.changes, 'you', undefined, PdfHistory.sheetOf(p), PdfHistory.wasMeta(PdfHistory.sheetOf(p), wasOf(W.changes, 'oldText')));
       if (rec.entry) { S.history.push(rec.entry); S.lines.push(rec.line); S.snap = rec.snapshot; await showHistory(); var op = rec.entry.payload.ops[0]; console.log('§PDFWR-HISTORY entries=' + S.history.length + ' ops=' + rec.entry.ops + ' cell=' + op.cell + ' before=' + op.before.v + ' after=' + op.after.v + ' typedOverFormula=' + !!op.typedOverFormula); }
       pushUndo({ before: before, after: W.bytes, edit: edit, change: ch, changes: W.changes, cell: a, cells: edits.map(function (e) { return e.cell; }), fs: fs, sheet: PdfHistory.sheetOf(p), page: p });   // the grid's edits are undone like the page's (§18.6)
       await buildLayer(); followLog(a, F);
@@ -553,6 +556,7 @@
     } catch (e) { no('error', String(e && e.message || e)); } finally { S.busy = false; }
   }
   // the cells that followed a figure (SHEET_FRONT_DOOR §30): said in words, logged, lit for a moment (the page's layer and the grid)
+  function wasOf(changes, key) { var o = {}; (changes || []).forEach(function (c) { if (c && c.cell && c[key] != null && /^[A-Z]+\d+$/.test(c.cell)) o[c.cell] = c[key]; }); return o; }   // F4: cell -> the text it printed before the entry (oldText for a change, newText for the undo of one)
   function fsOf(edits) { var o = {}; edits.forEach(function (e) { if (e.f) o[e.cell] = e.f; }); return o; }
   function nameList(cells) { return cells.length < 2 ? cells.join('') : cells.slice(0, -1).join(', ') + ' and ' + cells[cells.length - 1]; }
   function followNote(F) { return F.followed.length ? '; ' + nameList(F.followed) + ' followed' : ''; }
@@ -667,7 +671,7 @@
   }
   // after the bytes changed (a fill, an undo, a redo): one S9 entry on the form sheet, then the layers follow
   async function afterForm(u, actor, value) {
-    await S.pend; var rec = await PdfHistory.formEntry(SheetHistory, S.history, S.snap, [{ n: u.n, name: u.name, value: value }], actor);
+    await S.pend; var rec = await PdfHistory.formEntry(SheetHistory, S.history, S.snap, [{ n: u.n, name: u.name, value: value, was: actor === 'you' ? u.ch.before : undefined, kind: u.ch.kind }], actor);
     if (rec.entry) { S.history.push(rec.entry); S.lines.push(rec.line); S.snap = rec.snapshot; await showHistory(); console.log('§PDFWR-HISTORY entries=' + S.history.length + ' ops=' + rec.entry.ops + ' sheet=' + u.sheet + ' field="' + u.name + '" actor="' + actor + '" verdict=' + rec.verdict); }
     S.form = null; await buildLayer(); undoButtons();
   }
@@ -712,7 +716,7 @@
       var before = S.bytes, r = await swapTo(W.bytes, p); if (!r.ok) return refuse('reopen-' + r.named, 'the rewritten PDF did not open again (' + r.message + ')');
       S.edits++; edits.forEach(function (e) { S.edited[p + ':' + e.cell] = true; }); var ch = W.changes[0], fs = fsOf(edits);
       pushUndo({ before: before, after: W.bytes, edit: edits[0], change: ch, changes: W.changes, cell: cell, cells: edits.map(function (e) { return e.cell; }), fs: fs, sheet: sheet, page: p });
-      var R2 = await afterChange(p, edits.map(function (e) { return e.cell; }), sheet, ch.newText, 'you', fs); if (F) followLog(a, F);
+      var R2 = await afterChange(p, edits.map(function (e) { return e.cell; }), sheet, ch.newText, 'you', fs, a ? null : (function (o) { o[cell] = ch.oldText; return o; })({}), wasOf(W.changes, 'oldText')); if (F) followLog(a, F);
       var sub = ch.fontSub, note = (a || 'The text') + ' is now ' + (t.num ? ch.newText : '"' + ch.newText + '"') + (sub ? ', in ' + sub.to + ' (font not same: ' + sub.from + ' has no ' + sub.missing.split('').map(function (c) { return '"' + c + '"'; }).join(' ') + ')' : '') + (F ? followNote(F) : '') + '. ';
       $('b-pdf').disabled = false; stat(note + words(R2, p) + ' Ctrl+Z undoes it.');
       console.log('§EDSHEET-EDIT id=' + t.id + ' cell=' + cell + ' kind=' + t.kind + ' ok=true old="' + ch.oldText + '" new="' + ch.newText + '" font=' + ch.font + ' sub=' + (sub ? sub.from + '>' + sub.to + (sub.standard ? '(standard)' : '') : 'none') + ' verdict=' + R2.verdict + ' entries=' + S.history.length + ' bytes=' + W.bytes.length + ' edits=' + S.edits);
@@ -738,10 +742,11 @@
     } catch (e) { return refuse('error', String((e && e.message) || e)); } finally { S.busy = false; undoButtons(); }
   }
   // after the bytes changed: re-read, one history entry (S9), the grid and the layer follow
-  async function afterChange(p, cells, sheet, runText, actor, fs) {
+  async function afterChange(p, cells, sheet, runText, actor, fs, origins, was) {
     var R2 = ReportReader.read(S.info.items, { page: p }), cs = cells.map(function (cell) { var k = R2.sheet[cell]; return { cell: cell, style: R2.style, newText: sheet.indexOf('_door_') === 0 ? (runText && typeof runText === 'object' ? runText[cell] : runText) : (k ? k.text : ''), f: (k && k.f) || (fs && fs[cell]) || null }; });   // a total that followed keeps its formula, so the history never calls it typed over (§30)
+    if (origins && window.PdfHistory) { var held = (S.snap && S.snap[sheet]) || {}; Object.keys(origins).forEach(function (c) { var oc = PdfHistory.originCell(sheet, c); if (oc && held[c] == null && origins[c] != null && PdfHistory.keepOrigin(sheet, origins[c])) cs.push({ cell: oc, style: R2.style, newText: PdfHistory.originValue(origins[c]), f: null, raw: true }); }); }   // F4.2 R1/1: the value a text run or a picture had BEFORE its first record is kept in the same entry (the scrubber's inverse writes it back)
     await S.pend; var skipRec = false; /*MUT-NOUNDOREC*/
-    var rec = skipRec ? {} : await PdfWrite.record(SheetHistory, S.history, S.snap, cs, actor, undefined, sheet);
+    var rec = skipRec ? {} : await PdfWrite.record(SheetHistory, S.history, S.snap, cs, actor, undefined, sheet, was && sheet.indexOf('_door_') !== 0 ? PdfHistory.wasMeta(sheet, was) : null);   // F4: what the changed number cells printed BEFORE goes in the entry's own meta
     if (rec.entry) { S.history.push(rec.entry); S.lines.push(rec.line); S.snap = rec.snapshot; await showHistory(); var op = rec.entry.payload.ops[0]; console.log('§PDFWR-HISTORY entries=' + S.history.length + ' ops=' + rec.entry.ops + ' cell=' + op.cell + ' before=' + (op.before ? op.before.v : '') + ' after=' + (op.after ? op.after.v : '') + ' typedOverFormula=' + !!op.typedOverFormula + ' typedOver=' + rec.entry.payload.ops.filter(function (o) { return o.typedOverFormula; }).length + ' actor=' + actor + ' sheet=' + sheet); }
     if (S.read && S.read.stats.page === p) { S.read = R2; if ($('main').classList.contains('sheet')) renderSheet(R2, words(R2, p)); }
     await buildLayer(); undoButtons();
@@ -754,10 +759,11 @@
     S.busy = true;
     try {
       if (from[from.length - 1].merge && window.MergeCopiesUI) { var mu = from.pop(); await MergeCopiesUI.step(mu, dir); to.push(mu); return; }   // F3: a merge is undone / redone as ONE step (merge_copies_ui.js)
-      var u = from.pop(), r = await swapTo(dir === 'undo' ? u.before : u.after, u.page); if (!r.ok) { from.push(u); stat('The ' + dir + ' did not open (' + r.message + ').'); return; }
-      to.push(u); S.editPage = u.page; /*MUT-UNDOPAGE*/ go(u.page); /* the step's own page comes into view (E1.2 R4), its layer is built by afterChange */
+      var u = from.pop(), r = await swapTo(dir === 'undo' ? u.before : u.after, u.restore ? 0 : u.page); if (!r.ok) { from.push(u); stat('The ' + dir + ' did not open (' + r.message + ').'); return; }
+      to.push(u); if (u.restore) { await TimelineUI.undoRedo(dir, u); return; }   // F4: the undo of a Restore to a step
+      S.editPage = u.page; /*MUT-UNDOPAGE*/ go(u.page); /* the step's own page comes into view (E1.2 R4), its layer is built by afterChange */
       if (u.form) { var fv = dir === 'undo' ? u.ch.before : u.ch.after; await afterForm(u, 'you (' + dir + ')', fv); stat('"' + u.name + '" is ' + (u.ch.kind === 'checkbox' ? (fv ? 'checked' : 'unchecked') : '"' + PdfHistory.formText(fv) + '"') + ' again (' + dir + ').'); console.log('§FORM-' + dir.toUpperCase() + ' field="' + u.name + '" page=' + u.page + ' bytes=' + S.bytes.length + ' undo=' + S.undo.length + ' redo=' + S.redo.length + ' entries=' + S.history.length); return; }
-      var text = u.kind === 'add' ? (dir === 'undo' ? u.vals.before : u.vals.after) : dir === 'undo' ? u.change.oldText : u.change.newText, R2 = await afterChange(u.page, u.cells || [u.cell], u.sheet, text, 'you (' + dir + ')', u.fs);
+      var text = u.kind === 'add' ? (dir === 'undo' ? u.vals.before : u.vals.after) : dir === 'undo' ? u.change.oldText : u.change.newText, R2 = await afterChange(u.page, u.cells || [u.cell], u.sheet, text, 'you (' + dir + ')', u.fs, undefined, wasOf(changesOf(u), dir === 'undo' ? 'newText' : 'oldText'));
       if (u.pic) stat('The picture change was ' + (dir === 'undo' ? 'undone' : 'done again') + ' (' + text + ').'); else if (u.kind === 'add') stat('The text added on page ' + u.page + (dir === 'undo' ? ' is taken back' : ' is back') + ' (' + dir + '). ' + words(R2, u.page)); else stat((u.cell || 'The text') + ' is "' + text + '" again (' + dir + ')' + (u.cells && u.cells.length > 1 ? '; ' + nameList(u.cells.slice(1)) + ' went with it' : '') + '. ' + words(R2, u.page));
       console.log('§EDSHEET-' + dir.toUpperCase() + ' cell=' + u.cell + ' text="' + (typeof text === 'object' ? JSON.stringify(text) : text) + '" bytes=' + S.bytes.length + ' undo=' + S.undo.length + ' redo=' + S.redo.length + ' entries=' + S.history.length + ' verdict=' + R2.verdict);
     } finally { S.busy = false; undoButtons(); }
@@ -940,6 +946,7 @@
   document.addEventListener('dragover', function (e) { e.preventDefault(); });
   document.addEventListener('drop', function (e) { e.preventDefault(); take(e.dataTransfer.files[0]); });
   if (window.PicturesUI) PicturesUI.attach({ S: S, swapTo: swapTo, pushUndo: pushUndo, afterChange: afterChange, stat: stat });   // E3a: adjust an existing picture (pictures_ui.js)
+  if (window.TimelineUI) TimelineUI.attach({ S: S, swapTo: swapTo, pushUndo: pushUndo, stat: stat, showHistory: showHistory, buildLayer: buildLayer, undoButtons: undoButtons });   // F4: the history scrubber (timeline.js engine, timeline_ui.js screen)
   if (window.PicturesAdd) PicturesAdd.attach({ S: S, stat: stat });   // E3b: add a picture, a signature or stamp (pictures_add.js)
   // F2a / F2b (bim-compiler prompts/PDF_EDITING_BASICS.md F2): Verify this file (verify_ui.js) and Explain this figure (explain_ui.js); both read what the page already holds
   var exMemo = null;
