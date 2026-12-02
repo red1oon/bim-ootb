@@ -347,8 +347,9 @@
 
   // ── the content stream (ISO 32000-2 §8.4, §9.3-9.4): every text run with its font, glyphs, text and extent in page points ──
   function mul(a, b) { return [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]]; }
+  function inv(m) { var d = m[0] * m[3] - m[1] * m[2]; if (!d) return I; return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d]; }
   function interpret(streams, fonts, P) {
-    var runs = [], g = { ctm: P, clip: null, font: null, fname: null, size: 0, Tc: 0, Tw: 0, Th: 1, TL: 0, Ts: 0, Tr: 0 }, stack = [], Tm = I, Tlm = I, st = [], path = { rects: [], other: false, clip: false }, forms = 0;
+    var runs = [], g = { ctm: P, clip: null, font: null, fname: null, size: 0, Tc: 0, Tw: 0, Th: 1, TL: 0, Ts: 0, Tr: 0 }, stack = [], Tm = I, Tlm = I, st = [], path = { rects: [], other: false, clip: false }, forms = 0, inText = false;
     function line() { Tlm = mul([1, 0, 0, 1, 0, -g.TL], Tlm); Tm = Tlm; }
     function show(els, si, s, e, pre, carry) {
       var f = g.font, known = !!(f && f.ok), bpc = f ? f.bpc : 1, M = mul(Tm, g.ctm), pen = 0, a0 = null, a1 = 0, text = '', n = 0;
@@ -389,7 +390,8 @@
           case 'q': stack.push(Object.assign({}, g)); break;
           case 'Q': if (stack.length) g = stack.pop(); break;
           case 'cm': if (n >= 6) g.ctm = mul(a.slice(-6), g.ctm); break;
-          case 'BT': Tm = Tlm = I; break;
+          case 'BT': Tm = Tlm = I; inText = true; break;
+          case 'ET': inText = false; break;   // (E2: whether a text object is still open at the end of the page's content)
           case 'Tf': if (n >= 2) { g.fname = a[n - 2] && a[n - 2].name; g.font = fonts[g.fname] || null; g.size = a[n - 1]; } break;
           case 'Tc': g.Tc = a[n - 1]; break;
           case 'Tw': g.Tw = a[n - 1]; break;
@@ -417,6 +419,8 @@
       }
     });
     runs.forms = forms;
+    // E2 (PdfAddText, R4): the page's graphics state at the end of its content, so appended content can close it: the q depth, the user-space CTM at depth 0 (g.ctm = user x P), an open BT, the clip at depth 0
+    var b0 = stack.length ? stack[0] : g; runs.depth = stack.length; runs.inText = inText; runs.endCtm = mul(b0.ctm, inv(P)); runs.endClip = b0.clip;
     return runs;
   }
 
@@ -521,7 +525,7 @@
   async function pageOf(F, pages, p, fontCache, light) {
     var pg = pages[p - 1], rot = ((Number(F.res(pg.inh.Rotate)) || 0) % 360 + 360) % 360, out = { pg: pg, rotate: rot, lock: null, streams: [], fonts: {}, runs: [] };
     if (rot) { out.lock = { reason: 'rotated-page', message: 'page ' + p + ' is turned (/Rotate ' + rot + '): this page cannot write back on a turned page yet' }; return out; }
-    var vb = (F.res(pg.inh.CropBox) || F.res(pg.inh.MediaBox) || []).map(function (v) { return F.res(v); }); if (vb.length !== 4) throw fail('damaged', 'page ' + p + ' has no MediaBox');
+    var vb = (F.res(pg.inh.CropBox) || F.res(pg.inh.MediaBox) || []).map(function (v) { return F.res(v); }); if (vb.length !== 4) throw fail('damaged', 'page ' + p + ' has no MediaBox'); out.vb = vb;
     if (!F.use) { F.use = {}; pages.forEach(function (q) { F.contents(q).forEach(function (n) { F.use[n] = (F.use[n] || 0) + 1; }); }); }
     var refs = F.contents(pg); if (refs.some(function (n) { return F.use[n] > 1; })) { out.lock = { reason: 'shared-content', message: 'page ' + p + ' shares its content stream with another page' }; return out; }
     for (var n of refs) { var o = F.obj(n), d = await F.data(o); out.streams.push({ obj: o, bytes: d.bytes, flate: d.flate, splices: [] }); }
@@ -530,6 +534,24 @@
     for (var name of Object.keys((fd && fd.dict) || {})) { var v = fd.dict[name], key = v && v.ref != null ? v.ref : null; out.fonts[name] = key != null && fontCache[key] ? fontCache[key] : await loadFont(F, v); if (key != null) fontCache[key] = out.fonts[name]; }
     out.runs = interpret(out.streams.map(function (s) { return s.bytes; }), out.fonts, [1, 0, 0, -1, -Math.min(vb[0], vb[2]), Math.max(vb[1], vb[3])]);
     return out;
+  }
+
+  // the standard fonts a substitution or an addition needs (§18.5-18.6, E2): ONE new font object each; the ONE object that holds the page's /Font dictionary gets the new names. `alloc()` hands out new object numbers;
+  //   `ov` = dictionaries already changed for this write (num -> { dict }, E2: a page object whose /Contents was appended to), so the holder is changed ONCE, not twice.
+  function addFontObjects(F, pages, addFonts, replaced, alloc, ov) {
+    addFonts.forEach(function (A) {
+      var pd = A.pg.dict, hn = A.pg.inh.ResFrom != null ? A.pg.inh.ResFrom : A.pg.num, hold = F.obj(hn), hv = ov && ov[hn]; if (!hold || !hold.val || !hold.val.dict) throw fail('damaged', 'the page\'s resources are not in a dictionary');
+      if (replaced[hn]) throw fail('shared-content', 'two edited pages share one resource dictionary: they cannot be changed in one go yet');
+      var val = { dict: Object.assign({}, (hv || hold.val).dict) }, rv = val.dict.Resources, rd, fd, fdObj = null;
+      if (rv && rv.ref != null) { var ro = F.obj(rv.ref); hold = ro; hn = ro.num; val = { dict: Object.assign({}, ro.val.dict) }; rd = val; }
+      else { rd = { dict: Object.assign({}, (rv && rv.dict) || {}) }; val.dict.Resources = rd; }
+      var fv = rd.dict.Font; if (fv && fv.ref != null) { fdObj = F.obj(fv.ref); fd = { dict: Object.assign({}, fdObj.val.dict) }; } else { fd = { dict: Object.assign({}, (fv && fv.dict) || {}) }; rd.dict.Font = fd; }
+      Object.keys(A.added).forEach(function (k) { var n = alloc(); replaced[n] = bytesOf(n + ' 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /' + escName(A.added[k]) + ' /Encoding /WinAnsiEncoding >>\nendobj\n'); fd.dict[k] = { ref: n, gen: 0 }; });
+      if (replaced[fdObj ? fdObj.num : hn]) throw fail('shared-content', 'two edited pages share one font dictionary: they cannot be changed in one go yet');
+      if (fdObj) replaced[fdObj.num] = bytesOf(fdObj.num + ' ' + fdObj.gen + ' obj\n' + ser(fd) + '\nendobj\n');
+      else replaced[hn] = bytesOf(hn + ' ' + hold.gen + ' obj\n' + ser(val) + '\nendobj\n');
+      log('§PDF_WRITE-FONT-ADDED page=' + (pages.indexOf(A.pg) + 1) + ' fonts=' + Object.keys(A.added).map(function (k) { return k + ':' + A.added[k]; }).join(',') + ' holder=' + (fdObj ? fdObj.num : hn));
+    });
   }
 
   async function rewriteNumbers(bytes, edits, opts) {
@@ -564,19 +586,7 @@
         // the standard fonts a substitution needs (§18.5-18.6): ONE new font object each, and the ONE object that holds the page's /Font dictionary gets the new names.
         //   Nothing else changes; a font already added by an earlier edit is reused, never added twice.
         var size = Number(F.trailer.Size) || 0; Object.keys(F.xref).forEach(function (n) { if (Number(n) >= size) size = Number(n) + 1; });
-        addFonts.forEach(function (A) {
-          var pd = A.pg.dict, hn = A.pg.inh.ResFrom != null ? A.pg.inh.ResFrom : A.pg.num, hold = F.obj(hn); if (!hold || !hold.val || !hold.val.dict) throw fail('damaged', 'the page\'s resources are not in a dictionary');
-          if (replaced[hn]) throw fail('shared-content', 'two edited pages share one resource dictionary: they cannot be changed in one go yet');
-          var val = { dict: Object.assign({}, hold.val.dict) }, rv = val.dict.Resources, rd, fd, fdObj = null;
-          if (rv && rv.ref != null) { var ro = F.obj(rv.ref); hold = ro; hn = ro.num; val = { dict: Object.assign({}, ro.val.dict) }; rd = val; }
-          else { rd = { dict: Object.assign({}, (rv && rv.dict) || {}) }; val.dict.Resources = rd; }
-          var fv = rd.dict.Font; if (fv && fv.ref != null) { fdObj = F.obj(fv.ref); fd = { dict: Object.assign({}, fdObj.val.dict) }; } else { fd = { dict: Object.assign({}, (fv && fv.dict) || {}) }; rd.dict.Font = fd; }
-          Object.keys(A.added).forEach(function (k) { var n = size++; replaced[n] = bytesOf(n + ' 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /' + escName(A.added[k]) + ' /Encoding /WinAnsiEncoding >>\nendobj\n'); fd.dict[k] = { ref: n, gen: 0 }; });
-          if (replaced[fdObj ? fdObj.num : hn]) throw fail('shared-content', 'two edited pages share one font dictionary: they cannot be changed in one go yet');
-          if (fdObj) replaced[fdObj.num] = bytesOf(fdObj.num + ' ' + fdObj.gen + ' obj\n' + ser(fd) + '\nendobj\n');
-          else replaced[hn] = bytesOf(hn + ' ' + hold.gen + ' obj\n' + ser(val) + '\nendobj\n');
-          log('§PDF_WRITE-FONT-ADDED page=' + (pages.indexOf(A.pg) + 1) + ' fonts=' + Object.keys(A.added).map(function (k) { return k + ':' + A.added[k]; }).join(',') + ' holder=' + (fdObj ? fdObj.num : hn));
-        });
+        addFontObjects(F, pages, addFonts, replaced, function () { return size++; }, null);
         /*MUT-REWRITE*/
         out = await F.build(replaced);
       }
@@ -773,6 +783,67 @@
     log('§PDF_EMBED ok=' + !refused.length + ' name=' + name + ' bytesIn=' + (bytes ? bytes.length : 0) + ' bytesOut=' + out.length + ' data=' + (data ? data.length : 0) + ' stored=' + stored + ' replaced=' + replaced + (refused.length ? ' reason=' + refused[0].reason + ' message="' + refused[0].message + '"' : ''));
     return { ok: !refused.length, bytes: out, replaced: replaced, refused: refused };
   }
+  // ── E2 (bim-compiler prompts/PDF_EDITING_BASICS.md E2.2 R3-R4, witness W-ADD-TEXT): APPEND content to pages - the ONE owner of "add a content stream to a page" (E3 pictures reuse it) ──
+  //   jobs: [{ page, build(ctx) -> { content: string (PDF operators in USER space, y up), boxes: [[x0,y0,x1,y1] page points, y down] } }]; several jobs on one page share ONE new stream.
+  //   ctx = { page, vb, x0, ymax, W, H, font(base) -> resource name (a DoorStd font already in the page's resources is reused, else one is added), refuse(reason, message) throws a named refusal }.
+  //   The page's graphics state is CLOSED before the new content (ET if a text object is open, Q x the q depth, the inverse of the depth-0 CTM, the text state reset): see interpret().
+  //   Only these objects can differ from the input: the page object (/Contents), the object holding the page's /Font or /Resources (a font added), the cross-reference and trailer; new: the stream, a font.
+  //   ALL OR NOTHING: one refusal -> ok:false and `bytes` is the input.
+  async function appendToPages(bytes, jobs, opts) {
+    opts = opts || {}; var t0 = Date.now(), refused = [], out = bytes, info = [], F = null;
+    var refuse = function (page, named, message) { refused.push({ page: page, reason: named, message: message }); };
+    try {
+      if (!bytes || !bytes.length) throw fail('not-a-pdf', 'the file is empty');
+      if (!Array.isArray(jobs) || !jobs.length) throw fail('no-edits', 'nothing was given to add');
+      F = await new PdfFile(bytes).load(); var pages = F.pages(), byPage = {}, fontCache = {}, replaced = {}, ov = {}, addFonts = [];
+      jobs.forEach(function (j) { var p = Number(j && j.page); if (!(p >= 1 && p <= pages.length)) refuse(j && j.page, 'no-such-page', 'the file has ' + pages.length + ' page(s)'); else (byPage[p] = byPage[p] || []).push(j); });
+      var size = Number(F.trailer.Size) || 0; Object.keys(F.xref).forEach(function (n) { if (Number(n) >= size) size = Number(n) + 1; });
+      var alloc = function () { return size++; }, dirty = {};
+      for (var p of Object.keys(byPage).map(Number).sort(function (a, b) { return a - b; })) {
+        var P = await pageOf(F, pages, p, fontCache);
+        if (P.lock) { refuse(p, P.lock.reason, P.lock.message); continue; }
+        var pg = P.pg, runs = P.runs, vb = P.vb, x0 = Math.min(vb[0], vb[2]), ymax = Math.max(vb[1], vb[3]), added = {}, ctx = { page: p, vb: vb, x0: x0, ymax: ymax, W: Math.abs(vb[2] - vb[0]), H: Math.abs(vb[3] - vb[1]) };
+        ctx.font = function (base) {
+          var have = Object.keys(P.fonts).sort().filter(function (k) { return /^DoorStd\d+$/.test(k) && P.fonts[k].std && P.fonts[k].name === base; })[0]; if (have) return have;
+          var k = 'DoorStd1'; for (var i = 2; P.fonts[k]; i++) k = 'DoorStd' + i; P.fonts[k] = stdFont(base); added[k] = base; return k;
+        };
+        ctx.refuse = function (reason, message) { throw fail(reason, message); };
+        var body = '', boxes = [], bad = false;
+        for (var j of byPage[p]) { try { var r = j.build(ctx); body += r.content; (r.boxes || []).forEach(function (b) { boxes.push(b); }); } catch (e) { if (!e || !e.named) throw e; refuse(p, e.named, e.message); bad = true; } }
+        if (bad) continue;
+        var clip = runs.endClip;   // a clip still active at depth 0 cannot be undone by an appended stream: the new content must lie inside it
+        if (clip && boxes.some(function (b) { var r = clip.rect; return clip.complex || !r || b[0] < r[0] - 0.01 || b[1] < r[1] - 0.01 || b[2] > r[2] + 0.01 || b[3] > r[3] + 0.01; })) { refuse(p, 'page-clip', 'page ' + p + ' ends with a clipping region that would hide the new text here (a clip cannot be lifted from outside the page\'s own content)'); continue; }
+        var c = runs.endCtm || I, ident = [1, 0, 0, 1, 0, 0].every(function (v, i) { return Math.abs(c[i] - v) < 1e-9; });
+        var pre = (runs.inText ? 'ET\n' : '') + /*MUT-QDEPTH*/ new Array((runs.depth || 0) + 1).join('Q\n') + 'q\n' + (ident /*MUT-INVCTM*/ ? '' : inv(c).map(fmt).join(' ') + ' cm\n') + '0 Tr 0 Tc 0 Tw 100 Tz 0 Ts\n';
+        var data = bytesOf(pre + body + 'Q\n'), sn = alloc();
+        replaced[sn] = concat([bytesOf(sn + ' 0 obj\n<< /Length ' + data.length + ' >>\nstream\n'), data, bytesOf('\nendstream\nendobj\n')]);
+        if (pg.num == null) throw fail('damaged', 'page ' + p + ' is not an object of its own');
+        var d2 = Object.assign({}, pg.dict), cv = pg.dict.Contents, nref = { ref: sn, gen: 0 }, inArrayObj = false;
+        if (cv == null) d2.Contents = nref;
+        else if (cv.ref != null) {
+          var co = F.obj(cv.ref);
+          if (co && co.stream) d2.Contents = [cv, nref];
+          else if (co && Array.isArray(co.val)) { inArrayObj = true; replaced[co.num] = bytesOf(co.num + ' ' + co.gen + ' obj\n' + ser(co.val.concat([nref])) + '\nendobj\n'); }
+          else throw fail('damaged', 'page ' + p + ' has a /Contents that is neither a stream nor an array');
+        } else if (Array.isArray(cv)) d2.Contents = cv.concat([nref]);
+        else throw fail('damaged', 'page ' + p + ' has a /Contents that is neither a stream nor an array');
+        /*MUT-APPEND*/
+        if (!inArrayObj) { ov[pg.num] = { dict: d2 }; dirty[pg.num] = F.obj(pg.num); }
+        if (Object.keys(added).length) addFonts.push({ pg: pg, added: added });
+        info.push({ page: p, stream: sn, depth: runs.depth || 0, inText: !!runs.inText, ctmIdentity: ident, fonts: Object.keys(added).map(function (k) { return k + ':' + added[k]; }), boxes: boxes });
+      }
+      if (!refused.length) {
+        addFontObjects(F, pages, addFonts, replaced, alloc, ov);
+        Object.keys(ov).forEach(function (n) { if (!replaced[n]) replaced[n] = bytesOf(n + ' ' + dirty[n].gen + ' obj\n' + ser(ov[n]) + '\nendobj\n'); });
+        out = await F.build(replaced);
+      }
+    } catch (e) { refuse(null, e && e.named ? e.named : 'damaged', (e && e.message) || String(e)); }
+    var ok = !refused.length && info.length > 0; if (!ok) { out = bytes; info = []; }
+    refused.forEach(function (r) { log('§PDF_APPEND-REFUSED page=' + r.page + ' reason=' + r.reason + ' message="' + r.message + '"'); });
+    log('§PDF_APPEND ok=' + ok + ' jobs=' + (Array.isArray(jobs) ? jobs.length : 0) + ' pages=' + info.map(function (i) { return i.page; }).join(',') + ' bytesIn=' + (bytes ? bytes.length : 0) + ' bytesOut=' + out.length + ' ms=' + (Date.now() - t0) + (info.length ? ' ' + info.map(function (i) { return 'p' + i.page + ':stream=' + i.stream + ',depth=' + i.depth + ',inText=' + i.inText + ',ctmId=' + i.ctmIdentity + (i.fonts.length ? ',fonts=' + i.fonts.join('+') : ',fontReused'); }).join(' ') : ''));
+    return { ok: ok, bytes: out, refused: refused, pages: info };
+  }
+
   // the text runs of one page, as the writer sees them (for a witness or a host that wants to show what is editable)
   async function listRuns(bytes, page) {
     var F = await new PdfFile(bytes).load(), pages = F.pages(); if (!pages[(page || 1) - 1]) throw fail('no-such-page', 'no page ' + page);
@@ -783,7 +854,7 @@
   }
   // any text run, not only numbers (SHEET_FRONT_DOOR §18.5): the same engine, the same all-or-nothing, the same named refusals
   function rewriteText(bytes, edits, opts) { return rewriteNumbers(bytes, edits, Object.assign({}, opts || {}, { text: true })); }
-  return { rewriteNumbers: rewriteNumbers, rewriteText: rewriteText, lockOf: lockOf, inBox: inBox, WIN: WIN, applyToItems: applyToItems, formatLike: formatLike, formatCanon: formatCanon, alignOf: alignOf, record: record, figureEdits: figureEdits, embedFile: embedFile, listRuns: listRuns,
+  return { rewriteNumbers: rewriteNumbers, rewriteText: rewriteText, lockOf: lockOf, inBox: inBox, WIN: WIN, applyToItems: applyToItems, formatLike: formatLike, formatCanon: formatCanon, alignOf: alignOf, record: record, figureEdits: figureEdits, embedFile: embedFile, listRuns: listRuns, appendToPages: appendToPages,
     // the engine's own pieces, handed to sibling modules that rewrite OTHER things in the same way (pdf/pictures.js, E3a): one tokenizer, one file reader, one writer, no copy
-    kit: { PdfFile: PdfFile, Lex: Lex, readVal: readVal, ser: ser, mul: mul, fmt: fmt, concat: concat, bytesOf: bytesOf, escName: escName, deflate: deflate, inflate: inflate, unpng: unpng, pageOf: pageOf, indexOf: indexOf, fail: fail, log: log, WS: WS } };
+    kit: { stdFont: stdFont, STDW: STDW, STD_FACES: STD_FACES, winCode: winCode, scriptOf: scriptOf, SHAPED: SHAPED, PdfFile: PdfFile, Lex: Lex, readVal: readVal, ser: ser, mul: mul, fmt: fmt, concat: concat, bytesOf: bytesOf, escName: escName, deflate: deflate, inflate: inflate, unpng: unpng, pageOf: pageOf, indexOf: indexOf, fail: fail, log: log, WS: WS } };
 });
