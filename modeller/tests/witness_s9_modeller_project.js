@@ -74,11 +74,12 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   const dimsOf = (g) => bdb.exec("SELECT m.ifc_class, t.bbox_x, t.bbox_y, t.bbox_z FROM elements_meta m JOIN element_transforms t ON m.guid=t.guid WHERE m.guid='" + g.replace(/'/g, "''") + "'")[0].values[0];
   const area = (d) => { const s = d.slice().sort((a, b) => b - a); return s[0] * s[1]; };
   let RATES = null;
-  const expectPlanned = (factors, subset) => {   // per class: round(rate x SUM qty) exactly like the fold (setScale 0 HALF_UP), summed
+  const expectPlanned = (factors, subset) => {   // per class: rate x round3(SUM qty), exact (the order-line basis, proj_order_state.rowsAmount), summed
     const byCls = {}; (subset || guids).forEach(g => { const r = dimsOf(g), f = factors[g] || [1, 1, 1]; const d = [r[1] * f[0], r[2] * f[1], r[3] * f[2]]; (byCls[r[0]] = byCls[r[0]] || []).push(d); });
     let tot = BigDecimal.ZERO; Object.keys(byCls).forEach(c => { const rt = RATES[c] || { rate: 0, unit: 'EA' }; const qty = byCls[c].reduce((s, d) => s + (rt.unit === 'M2' ? area(d) : rt.unit === 'M' ? Math.max(...d) : rt.unit === 'M3' ? d[0] * d[1] * d[2] : 1), 0);
-      tot = tot.add(BigDecimal.of(String(rt.rate)).multiply(BigDecimal.of(String(qty))).setScale(0, HALF_UP)); }); return tot.toString(); };
+      tot = tot.add(BigDecimal.of(String(rt.rate)).multiply(BigDecimal.of(String(Math.round(qty * 1000) / 1000)))); }); return tot.toString(); };   // 2026-12-02: legacy's plan-line rule (MProjectLine.beforeSave) = PlannedPrice x PlannedQty(round3 of the class's summed qty), EXACT - restated 2026-11-02 (CAPEX_DASHBOARD §12.4); the old setScale(0) oracle went stale
   const partsCostOf = (l) => kv(l, 'partsCost');
+  const eqBD = (x, y) => x != null && y != null && BigDecimal.of(String(x)).compareTo(BigDecimal.of(String(y))) === 0;   // amounts are exact decimals: compare as numbers, not strings
 
   // P2 — click the button: read (lazy-loads the owners; fetches the seed once)
   const n0 = slog().length;
@@ -100,7 +101,7 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   const exp0 = expectPlanned({}); const projId = kv(gen, 'project');
   const nProj = await pg.evaluate(async () => { const s = await window.ProjOrderUI.store(); return window.ProjOrderState.countProjects(s.db, window.ProjOrderState.projectKey(window.__dwName)); });
   await shot('s9-2-generated', [await rectOf('#s9-panel')], 12);
-  V('P3 GENERATE', gen && nProj === 1 && kv(gen, 'plannedAmt') === exp0 && kv(st1, 'generated') === 'true' && kv(st1, 'plannedAmt') === exp0 ? 'PASS' : (gen ? 'FAIL' : 'INCONCLUSIVE'),
+  V('P3 GENERATE', gen && nProj === 1 && eqBD(kv(gen, 'plannedAmt'), exp0) && kv(st1, 'generated') === 'true' && eqBD(kv(st1, 'plannedAmt'), exp0) ? 'PASS' : (gen ? 'FAIL' : 'INCONCLUSIVE'),
     gen.slice(0, 160) + ' independentPlanned=' + exp0 + ' projectRows=' + nProj + ' stateAfter=' + (st1.match(/generated=true.*?kind=/) || [''])[0]);
   const planned0 = kv(gen, 'plannedAmt');
 
@@ -178,7 +179,7 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   const fac = {}; fac[guidA] = f1; const exp1 = expectPlanned(fac, [guidA]);   // A re-issues from the SELECTION (wall A, edited)
   const nProj2 = await pg.evaluate(async () => { const s = await window.ProjOrderUI.store(); return window.ProjOrderState.countProjects(s.db, window.ProjOrderState.projectKey(window.__dwName)); });
   await shot('s9-4-option-a', [await rectOf('#s9-panel')], 12);
-  V('P7 OPTION-A', dr && nProj2 === 1 && kv(st3, 'plannedAmt') === exp1 && /scopeNote=more/.test(st2) ? 'PASS' : (dr ? 'FAIL' : 'INCONCLUSIVE'),
+  V('P7 OPTION-A', dr && nProj2 === 1 && eqBD(kv(st3, 'plannedAmt'), exp1) && /scopeNote=more/.test(st2) ? 'PASS' : (dr ? 'FAIL' : 'INCONCLUSIVE'),
     dr.slice(0, 200) + ' | scopeNote(before A)=' + kv(st2, 'scopeNote') + ' projectRows=' + nProj2 + ' plannedAmt ' + planned0 + '->' + kv(st3, 'plannedAmt') + ' independent(post-edit)=' + exp1);
 
   // P8 — undo the edit
@@ -211,8 +212,10 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   const facs2 = {}; facs2[guidA] = f2;
   const freshEdited = expectPlanned(facs2, [guidA]);                 // fresh fold of the edited part (selection = A)
   const poNow = kv(st3, 'plannedAmt');                                  // the order line as it stands after A
-  const expVO = BigDecimal.of(freshEdited).subtract(BigDecimal.of(poNow)).toString();
-  const inv = BigDecimal.of(poNow).add(BigDecimal.of(kv(vo, 'grandTotal') || '0')).compareTo(BigDecimal.of(freshEdited)) === 0;
+  const expVOexact = BigDecimal.of(freshEdited).subtract(BigDecimal.of(poNow));
+  const expVO = expVOexact.setScale(2, HALF_UP).toString();            // the order stores GrandTotal in cents (127.008 -> 127.01): 'to the cent' = rounded to the currency's cent
+  const invGap = BigDecimal.of(poNow).add(BigDecimal.of(kv(vo, 'grandTotal') || '0')).subtract(BigDecimal.of(freshEdited)).abs();
+  const inv = invGap.compareTo(BigDecimal.of('0.005')) <= 0;           // PO + VO == a fresh fold of the edited part, to the cent: the VO is rounded to a cent, so the gap is at most half a cent
   await shot('s9-6-option-b', [await rectOf('#s9-panel')], 12);
   const voLine = await pg.evaluate(() => (document.getElementById('s9-vos') || {}).textContent || null);
   const vstate2 = await vp.evaluate(async (b) => { const st = await window.ProjOrderState.openStore(window.APP._SQL, () => { throw new Error('no store'); }); const s = window.ProjOrderState.readState(st.db, b, [], { ProjControl: window.ProjControl }); return { src: st.src, vos: s.vos.length, committed: s.committed.is, vo0: s.vos[0] && s.vos[0].total, st0: s.vos[0] && window.ProjOrderState.voStatusLabel(s.vos[0].status), rows: window.ProjOrderState.countProjects(st.db, b) }; }, await pg.evaluate(() => window.ProjOrderState.projectKey(window.__dwName))).catch(e => ({ err: String(e).slice(0, 80) }));
