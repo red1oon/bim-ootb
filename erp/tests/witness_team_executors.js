@@ -126,7 +126,11 @@ var ADAPTER = fs.readFileSync(path.join(ROOT, 'erp', 'team_sync.js'), 'utf8');
   verdict('X5', dtId > 0 && rB.N > 0 && rB.Y === 0 && rA.Y > 0 && rA.N === 0, "the map is DATA: on B every AD_Document_Action_Access row of role 103 on the order's doctype is IsActive='N'; the executor's (102) rows are untouched", 'doctype=' + dtId + ' B role103 ' + JSON.stringify(rB) + ' | B-side role102 ' + JSON.stringify(await rows(B, 102, dtId)) + ' | A role102 ' + JSON.stringify(rA) + ' A role103 ' + JSON.stringify(rA3));
   var apiB = await B.pg.evaluate(function () { return typeof window.TeamSync.notExecutor; });
   var hostSrc = await B.pg.evaluate(async function () { return await (await fetch('idempiere.html', { cache: 'no-cache' })).text(); });
-  var blk = hostSrc.slice(hostSrc.indexOf('function _docActionAccess('), hostSrc.indexOf('function _fsmCtx('));
+  // the access step moved: `function _docActionAccess(` was refactored into `_roleCtxFor` (idempiere.html, from `var _daRc`) + `DocActions.legal` -> `rc.checkActionAccess` (doc_actions.js). The check is the same: BOTH name no team.
+  //   The needle is non-vacuous: each region must be found (index >= 0) and longer than 200 bytes, or X5 FAILS (a missing region never passes by being empty).
+  var daSrc = await B.pg.evaluate(async function () { return await (await fetch('doc_actions.js', { cache: 'no-cache' })).text(); });
+  var i0 = hostSrc.indexOf('var _daRc'), i1 = hostSrc.indexOf('function _fsmCtx('), blkHost = i0 >= 0 && i1 > i0 ? hostSrc.slice(i0, i1) : '';
+  var blk = blkHost + (daSrc.indexOf('checkActionAccess') >= 0 ? daSrc : '');
   verdict('X5', apiB === 'undefined' && blk.length > 200 && !/TeamSync|notExecutor|team/i.test(blk.replace(/§DOCACTION_ACCESS[^\n]*/g, '')), "the host's _docActionAccess names no team and TeamSync has no notExecutor: the DocAction list is legacy's check over the login role, nothing else", 'TeamSync.notExecutor=' + apiB + ' block=' + blk.length + ' bytes' + (/TeamSync|notExecutor|team/i.test(blk) ? ' TEAM TEXT: ' + (blk.match(/.{30}(TeamSync|notExecutor|team).{30}/i) || [''])[0] : ''));
   verdict('X4', errors === 0, '0 page errors on both devices', 'errors=' + errors + (errors ? ' ' + A.errs.concat(B.errs).slice(0, 2).join(' | ') : ''));
 
