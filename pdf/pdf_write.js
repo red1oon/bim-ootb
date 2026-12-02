@@ -518,13 +518,14 @@
 
   // ── one page as the writer sees it, ONE owner (SHEET_FRONT_DOOR §20.2 R3): its runs, fonts and streams, or the reason the whole page is locked.
   //   listRuns (what the edit layer offers) and rewriteNumbers (what is written) both come through here, so offered == writable.
-  async function pageOf(F, pages, p, fontCache) {
+  async function pageOf(F, pages, p, fontCache, light) {
     var pg = pages[p - 1], rot = ((Number(F.res(pg.inh.Rotate)) || 0) % 360 + 360) % 360, out = { pg: pg, rotate: rot, lock: null, streams: [], fonts: {}, runs: [] };
     if (rot) { out.lock = { reason: 'rotated-page', message: 'page ' + p + ' is turned (/Rotate ' + rot + '): this page cannot write back on a turned page yet' }; return out; }
     var vb = (F.res(pg.inh.CropBox) || F.res(pg.inh.MediaBox) || []).map(function (v) { return F.res(v); }); if (vb.length !== 4) throw fail('damaged', 'page ' + p + ' has no MediaBox');
     if (!F.use) { F.use = {}; pages.forEach(function (q) { F.contents(q).forEach(function (n) { F.use[n] = (F.use[n] || 0) + 1; }); }); }
     var refs = F.contents(pg); if (refs.some(function (n) { return F.use[n] > 1; })) { out.lock = { reason: 'shared-content', message: 'page ' + p + ' shares its content stream with another page' }; return out; }
     for (var n of refs) { var o = F.obj(n), d = await F.data(o); out.streams.push({ obj: o, bytes: d.bytes, flate: d.flate, splices: [] }); }
+    if (light) return out;   // E3a (pictures.js): the streams and the page-level refusals only, no fonts and no text
     var rs = F.res(pg.inh.Resources), fd = rs && rs.dict ? F.res(rs.dict.Font) : null;
     for (var name of Object.keys((fd && fd.dict) || {})) { var v = fd.dict[name], key = v && v.ref != null ? v.ref : null; out.fonts[name] = key != null && fontCache[key] ? fontCache[key] : await loadFont(F, v); if (key != null) fontCache[key] = out.fonts[name]; }
     out.runs = interpret(out.streams.map(function (s) { return s.bytes; }), out.fonts, [1, 0, 0, -1, -Math.min(vb[0], vb[2]), Math.max(vb[1], vb[3])]);
@@ -782,5 +783,7 @@
   }
   // any text run, not only numbers (SHEET_FRONT_DOOR §18.5): the same engine, the same all-or-nothing, the same named refusals
   function rewriteText(bytes, edits, opts) { return rewriteNumbers(bytes, edits, Object.assign({}, opts || {}, { text: true })); }
-  return { rewriteNumbers: rewriteNumbers, rewriteText: rewriteText, lockOf: lockOf, inBox: inBox, WIN: WIN, applyToItems: applyToItems, formatLike: formatLike, formatCanon: formatCanon, alignOf: alignOf, record: record, figureEdits: figureEdits, embedFile: embedFile, listRuns: listRuns };
+  return { rewriteNumbers: rewriteNumbers, rewriteText: rewriteText, lockOf: lockOf, inBox: inBox, WIN: WIN, applyToItems: applyToItems, formatLike: formatLike, formatCanon: formatCanon, alignOf: alignOf, record: record, figureEdits: figureEdits, embedFile: embedFile, listRuns: listRuns,
+    // the engine's own pieces, handed to sibling modules that rewrite OTHER things in the same way (pdf/pictures.js, E3a): one tokenizer, one file reader, one writer, no copy
+    kit: { PdfFile: PdfFile, Lex: Lex, readVal: readVal, ser: ser, mul: mul, fmt: fmt, concat: concat, bytesOf: bytesOf, escName: escName, deflate: deflate, inflate: inflate, unpng: unpng, pageOf: pageOf, indexOf: indexOf, fail: fail, log: log, WS: WS } };
 });
