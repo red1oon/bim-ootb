@@ -94,7 +94,23 @@
     if (typeof base.putMany === 'function') api.putMany = putMany;
     return api;
   }
-  var API = { opaquePipe: opaquePipe };
+  // multiOpaquePipe: the key RING version (rotation). laneKeys = [Uint8Array, ...] NEWEST FIRST, or a function returning that (sync or async; called on every operation, so a ring that grows is picked up).
+  // Writes use the newest key; get / list try every key, newest first. A device that holds no key yet reads nothing (get null, list empty) and cannot write (throws).
+  // putIfAbsent also checks the older keys first, so first-writer-wins holds across a rotation boundary.
+  function multiOpaquePipe(base, opts) {
+    opts = opts || {}; var provider = opts.laneKeys, insts = Object.create(null), S = opts.chunk || 16384;
+    async function keys() { var ks = typeof provider === 'function' ? await provider() : provider; return Array.isArray(ks) ? ks : []; }
+    function inst(k) { var id = _hex(k); return insts[id] || (insts[id] = opaquePipe(base, { laneKey: k, chunk: S })); }
+    async function newest() { var ks = await keys(); if (!ks.length) throw new Error('multiOpaquePipe: no lane key yet (not admitted)'); return { head: inst(ks[0]), rest: ks.slice(1).map(inst) }; }
+    var api = { id: (base.id || 'pipe') + '+opaque-ring', stats: base.stats, ifAbsent: base.ifAbsent, base: base, chunk: S,
+      put: async function (n, b) { return (await newest()).head.put(n, b); },
+      putIfAbsent: async function (n, b) { var x = await newest(); for (var o of x.rest) if ((await o.get(n)) !== null) return false; return x.head.putIfAbsent(n, b); },
+      get: async function (n) { for (var k of await keys()) { var v = await inst(k).get(n); if (v !== null) return v; } return null; },
+      list: async function (prefix) { var all = []; for (var k of await keys()) all = all.concat(await inst(k).list(prefix)); return Array.from(new Set(all)).sort(); } };
+    if (typeof base.putMany === 'function') api.putMany = async function (e) { return (await newest()).head.putMany(e); };
+    return api;
+  }
+  var API = { opaquePipe: opaquePipe, multiOpaquePipe: multiOpaquePipe };
   global.CommOpaquePipe = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
