@@ -42,6 +42,35 @@
   }
   // an epoch ring from raw keys -> lane keys NEWEST FIRST (what multiOpaquePipe wants)
   async function laneKeysFromEpochRaw(epochRaw) { var eps = Object.keys(epochRaw).map(Number).sort(function (a, b) { return b - a; }), out = []; for (var e of eps) out.push(await laneKeyFromEpoch(epochRaw[e])); return out; }
+  // ── ROLLOVER (ERPSecurity §29): after an epoch rotation the admin writes a SIGNED note per remaining member UNDER THE OLD LANE, so a member that only holds the old lane can learn the new epoch key and derive the new lane.
+  // (Found by the rotation drill: without it the REKEY/grant bundle is written under the NEW lane and the remaining members cannot read the bundle that carries their own new key.)
+  // Name: s/<space>/rk/<epoch>/<to>/<from> (the author is in the name, so a forged note can sit beside the real one and never replace it). Signed by the author's device key; the reader accepts only a note whose author is a
+  // NON-REVOKED device of the roster, and wraps/unwraps with that device's roster dh key (never a key named inside the note).
+  function _canon(n) { return JSON.stringify([n.space, n.epoch, n.to, n.from, n.wrapped]); }
+  function rkName(space, epoch, to, from) { return 's/' + space + '/rk/' + epoch + '/' + to + (from ? '/' + from : ''); }
+  async function _signNote(dev, n) { return b64(new Uint8Array(await _c().subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, dev.privateKey, TE.encode(_canon(n))))); }
+  async function _verifyNote(jwk, n) { try { var k = await _c().subtle.importKey('jwk', { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); return await _c().subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, unb64(n.sig), TE.encode(_canon(n))); } catch (e) { return false; } }
+  // oldLanePipe = an opaque pipe over the lane of epoch-1; members = [{ kid, dh }] (non-revoked devices that must follow); rawNewEpochKey = the new epoch's raw key
+  async function publishRollover(adminDev, oldLanePipe, space, epoch, rawNewEpochKey, members) {
+    var n = 0; for (var m of members) { var w = (await wrapEpochKeys(adminDev, m.dh, space, m.kid, (function (o) { o[epoch] = rawNewEpochKey; return o; })({})))[0], note = { space: space, epoch: epoch, to: m.kid, from: adminDev.kid, wrapped: w.wrapped };
+      note.sig = await _signNote(adminDev, note); await oldLanePipe.put(rkName(space, epoch, m.kid, adminDev.kid), TE.encode(JSON.stringify(note))); n++; } return n;
+  }
+  // have = { <epoch>: raw } (mutated: learned epochs are added); lanePipeFor(raw) -> async pipe over that epoch's lane; memberOf(kid) -> { jwk, dh } of a NON-REVOKED roster device, else null.
+  // Returns [{ epoch, from } | { epoch, refused }]. verify:false is the witness's mutant (accept any note).
+  async function pollRollover(dev, space, have, lanePipeFor, memberOf, o) {
+    o = o || {}; var out = [];
+    for (;;) {
+      var eps = Object.keys(have).map(Number); if (!eps.length) break; var top = Math.max.apply(null, eps), pipe = await lanePipeFor(have[top]), names = await pipe.list(rkName(space, top + 1, dev.kid) + '/'), took = false;
+      for (var nm of names) { var b = await pipe.get(nm); if (!b) continue; var note; try { note = JSON.parse(TD.decode(b)); } catch (e) { continue; }
+        if (note.space !== space || note.epoch !== top + 1 || note.to !== dev.kid) continue;
+        var who = memberOf(note.from); if (o.verify !== false && (!who || !(await _verifyNote(who.jwk, note)))) { out.push({ epoch: top + 1, refused: note.from.slice(0, 8) }); continue; }
+        var dhOf = who ? who.dh : null; if (!dhOf) continue;
+        try { var raw = await unwrapEpochKeys(dev, dhOf, space, dev.kid, [{ epoch: top + 1, wrapped: note.wrapped }]); have[top + 1] = raw[top + 1]; out.push({ epoch: top + 1, from: note.from.slice(0, 8) }); took = true; break; } catch (e) { out.push({ epoch: top + 1, refused: 'unwrap-failed ' + note.from.slice(0, 8) }); }
+      }
+      if (!took) break;
+    }
+    return out;
+  }
   // the admin's invite book: J is single-use and expires; pending() lists only requests under an invite that is still open
   function Invites(clock) {
     var book = Object.create(null), now = clock || function () { return Date.now(); };
@@ -49,7 +78,7 @@
       open: function () { var t = now(); return Object.keys(book).filter(function (k) { return book[k].until > t; }).map(function (k) { return book[k].J; }); },
       consume: function (J) { delete book[b64u(J)]; }, size: function () { return Object.keys(book).length; } };
   }
-  var API = { newJ: newJ, makeInvite: makeInvite, parseInvite: parseInvite, joinLaneKey: joinLaneKey, laneKeyFromEpoch: laneKeyFromEpoch, laneKeysFromEpochRaw: laneKeysFromEpochRaw, sas: sas, wrapEpochKeys: wrapEpochKeys, unwrapEpochKeys: unwrapEpochKeys, Invites: Invites, b64u: b64u, unb64u: unb64u };
+  var API = { newJ: newJ, makeInvite: makeInvite, parseInvite: parseInvite, joinLaneKey: joinLaneKey, laneKeyFromEpoch: laneKeyFromEpoch, laneKeysFromEpochRaw: laneKeysFromEpochRaw, sas: sas, wrapEpochKeys: wrapEpochKeys, unwrapEpochKeys: unwrapEpochKeys, Invites: Invites, b64u: b64u, unb64u: unb64u, publishRollover: publishRollover, pollRollover: pollRollover, rkName: rkName };
   global.CommJoin = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
