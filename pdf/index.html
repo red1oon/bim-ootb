@@ -100,6 +100,8 @@
   .el-sub .lbl button { font-size: 11px; min-height: 24px; padding: 0 6px; margin-left: 4px; border-radius: 3px; border: 0; color: #c00; background: #fff; }
   .el-ed { position: absolute; z-index: 4; margin-top: 2px; } .el-ed input { font: 13px/1.3 system-ui, sans-serif; color: #111; background: #fff; border: 2px solid var(--accent); border-radius: 4px; padding: 3px 6px; width: 16em; max-width: 80vw; }
   @media (pointer: coarse) { .el-ed input { font-size: 16px; } }
+  #mc-row { display: flex; flex-direction: column; gap: 4px; } #mc-say { font-size: 12px; line-height: 16px; } #mc-say.good { color: var(--good, #1a7f37); } #mc-say.bad { color: var(--bad, #b00020); }
+  #mc-list .mc-h { font-size: 12px; font-weight: 600; margin-top: 6px; } #mc-list .mc-r { font-size: 12px; line-height: 16px; padding: 2px 0; } #mc-list .mc-x { color: var(--bad, #b00020); } .mc-pick { font-size: 12px; min-height: 26px; margin: 2px 4px 2px 0; } .mc-pick[aria-pressed="true"] { outline: 2px solid var(--accent); font-weight: 600; }
   /* a phone (SHEET_FRONT_DOOR §17.1 F3): toolbar in 3 short rows (the row of pages + find / the actions / the status), the document first, the sheet IN PLACE of
      the pages with its verdict on top, outline + found + history after the document. Measured before: toolbar 205 px, page 1 18-44% of the screen, verdict off screen. */
   @media (max-width: 760px) {
@@ -146,6 +148,7 @@
   <aside><h3 id="ff-h" hidden>Form</h3><div id="ff-say" class="none" hidden></div><h3 id="ep-h" hidden>Edit page</h3><div id="ep-row" hidden><label for="ep">Page being edited</label> <input id="ep" type="number" min="1" step="1" aria-label="The page being edited: type a number and press Enter"> <span id="ep-of" class="none"></span></div><h3>ERP</h3><button id="b-mark" disabled aria-label="Mark for the ERP" title="Say which text on the page is the partner, the date, the lines: the saved file then opens as its document when you drag it onto the ERP">Mark for the ERP</button><h3>Outline</h3><div id="outline"><div class="none">No file open</div></div><h3>Found</h3><div id="hits"><div class="none">Type in Find text</div></div>
     <h3 id="at-h">Add text</h3><div id="at-row"><button id="at-btn" type="button" disabled aria-pressed="false" title="Click a spot on any page and type: the text becomes real PDF text (selectable, searchable). Enter adds it, Shift+Enter starts a new line, Esc stops">Add text</button> <select id="at-font" aria-label="Font"><option value="Helvetica">Helvetica</option><option value="Times">Times</option><option value="Courier">Courier</option></select> <label><input id="at-b" type="checkbox"> Bold</label> <label><input id="at-i" type="checkbox"> Italic</label> <label>Size <input id="at-size" type="number" min="4" max="144" step="1" value="12"></label> <input id="at-col" type="color" value="#000000" aria-label="Colour"><div id="at-say" class="none">Real PDF text in a standard font (Western European letters).</div></div>
     <h3>Codes</h3><div id="codes-say" class="none">No file open</div><div id="codes"></div>
+    <h3 id="mc-h">Merge another copy</h3><div id="mc-row"><button id="mc-btn" type="button" disabled title="Two people took a copy of this PDF and changed different figures: load the other copy and bring its changes in (text and numbers; conflicts you pick)">Merge another copy...</button><input id="mc-file" type="file" accept="application/pdf,.pdf" hidden><div id="mc-say" class="none">No file open</div><div id="mc-list"></div><button id="mc-go" type="button" hidden disabled>Merge</button></div>
     <h3>History</h3><div id="hist-say" class="none">No file open</div><div id="hist-ask"><input id="hist-cell" type="search" placeholder="Cell, e.g. D10" aria-label="Cell whose history to show" disabled><button id="hist-go" disabled>Story</button></div><div id="hist-story"></div></aside>
   <section id="pages"><div id="drop"><div class="dz-1">Open a PDF, or drop one here.</div><div class="dz-2">Change its text right on the page: tables add up as you type.<br>Pictures and fonts that cannot be written stay exactly as they are.</div><div class="dz-3">No PDF to hand? Try one of these (the invoice is also a place to try Mark for the ERP):</div><div class="samples"><button id="b-sample" class="sample" title="Opens a small trial balance report that comes with this page" aria-label="Try a sample report">Try a sample report</button><button id="b-sample-inv" class="sample" title="Opens a small invoice that comes with this page, to try Mark for the ERP" aria-label="Try a sample invoice">Try a sample invoice</button></div></div></section>
   <section id="sheet"><button id="b-sheet-close" title="Close the sheet" aria-label="Close the sheet">&#10005; Close</button><div id="verdict"></div><table id="grid"></table></section>
@@ -173,6 +176,8 @@
 <script src="explain_ui.js"></script>
 <script src="verify.js"></script>
 <script src="verify_ui.js"></script>
+<script src="merge_copies.js"></script>
+<script src="merge_copies_ui.js"></script>
 <script src="readme_panel.js"></script>
 <script>
 (function () {
@@ -189,7 +194,7 @@
   function cost(why) { console.log('§PDFED-COST why=' + why + ' pages=' + (S.info ? S.info.pages : 0) + ' canvasesAlive=' + alive() + ' renders=' + S.renders + ' releases=' + S.releases + ' heapMB=' + heap()); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-  async function closeDoc() { if (window.VerifyUI) VerifyUI.reset(); if (window.ExplainUI) ExplainUI.reset(); if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.base = null; S.editPage = 1; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); syncPageSel(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
+  async function closeDoc() { if (window.VerifyUI) VerifyUI.reset(); if (window.ExplainUI) ExplainUI.reset(); if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.base = null; S.editPage = 1; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); syncPageSel(); if (window.MergeCopiesUI) MergeCopiesUI.reset(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
 
   async function openBytes(bytes, name, password) {
     // two opens that overlap (a drop during a slow open, a double tap on the sample): the LAST one asked for wins, the other backs off at each step and
@@ -594,6 +599,7 @@
     }, 250);
   }
   function syncPageSel() {   // the selector shows the page being edited; it exists for a file of 2+ pages
+    if (window.MergeCopiesUI) MergeCopiesUI.sync();
     if (window.PdfAddTextUI) PdfAddTextUI.sync();   // E2: the Add text panel follows the open file
     var many = !!S.info && S.info.pages > 1; $('ep-h').hidden = $('ep-row').hidden = !many; if (!many) return;
     $('ep').max = String(S.info.pages); $('ep-of').textContent = 'of ' + S.info.pages; if (document.activeElement !== $('ep')) $('ep').value = String(S.layer ? S.layer.page : S.editPage);
@@ -742,6 +748,7 @@
     if (dir === 'undo' && !canUndo()) { stat('Undo stops here: the earlier copies of this file were let go to save memory. The History still lists every change.'); console.log('§EDSHEET-UNDO ok=false reason=memory undo=' + S.undo.length); return; }
     S.busy = true;
     try {
+      if (from[from.length - 1].merge && window.MergeCopiesUI) { var mu = from.pop(); await MergeCopiesUI.step(mu, dir); to.push(mu); return; }   // F3: a merge is undone / redone as ONE step (merge_copies_ui.js)
       var u = from.pop(), r = await swapTo(dir === 'undo' ? u.before : u.after, u.page); if (!r.ok) { from.push(u); stat('The ' + dir + ' did not open (' + r.message + ').'); return; }
       to.push(u); S.editPage = u.page; /*MUT-UNDOPAGE*/ go(u.page); /* the step's own page comes into view (E1.2 R4), its layer is built by afterChange */
       if (u.form) { var fv = dir === 'undo' ? u.ch.before : u.ch.after; await afterForm(u, 'you (' + dir + ')', fv); stat('"' + u.name + '" is ' + (u.ch.kind === 'checkbox' ? (fv ? 'checked' : 'unchecked') : '"' + PdfHistory.formText(fv) + '"') + ' again (' + dir + ').'); console.log('§FORM-' + dir.toUpperCase() + ' field="' + u.name + '" page=' + u.page + ' bytes=' + S.bytes.length + ' undo=' + S.undo.length + ' redo=' + S.redo.length + ' entries=' + S.history.length); return; }
@@ -936,6 +943,7 @@
   if (window.ExplainUI) ExplainUI.attach({ read: exRead, size: function (p) { return S.info && S.info.sizes[p - 1]; }, pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, layerPage: function () { return S.layer ? S.layer.page : S.editPage; },
     D: function () { return { RR: ReportReader, cellsOf: EditLayer.cellsOf, DM: window.DoorMarks, SD: window.SheetDoor }; }, marks: function () { return S.marks && window.DoorMarks && window.SheetDoor ? { tpl: S.marks.tpl, rd: marksHost.reader } : null; } });
   window.PdfPage = { state: S, alive: alive, go: go, openBytes: openBytes, step: step };
+  if (window.MergeCopiesUI) MergeCopiesUI.attach({ S: S, stat: stat, swapTo: swapTo, pushUndo: pushUndo, buildLayer: buildLayer, showHistory: showHistory, undoButtons: undoButtons, go: go, openOther: function (bytes) { return PdfOpen.open(pdfjsLib, bytes, {}); }, env: { SH: SheetHistory, RR: ReportReader, PH: PdfHistory, PW: PdfWrite, EL: EditLayer } });   // F3: merge another copy (merge_copies_ui.js)
   if (window.PdfAddTextUI) PdfAddTextUI.init({ hasFile: function () { return !!S.info && !!S.doc; }, pages: function () { return S.info ? S.info.pages : 0; }, pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, size: function (p) { return S.info.sizes[p - 1]; }, add: layerAdd, say: stat });   // E2
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () { console.log('§PDFED-OFFLINE ready=true'); }).catch(function (e) { console.log('§PDFED-OFFLINE ready=false ' + e); });
   console.log('§PDFED-BOOT pdfjs=' + pdfjsLib.version + ' reader=' + (typeof ReportReader.read) + ' sheetjs=' + XLSX.version + ' writer=' + (typeof PdfWrite.rewriteNumbers) + ' history=' + (typeof SheetHistory.record) + ' inFile=' + (typeof PdfHistory.check) + ' chunks=' + (typeof SheetAddin.splitLine));
