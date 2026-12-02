@@ -72,7 +72,9 @@ runE2E('W-S10-LEDGER', async (t) => {
   const after = await t.oplog(), last = await t.lastOp();
   const landed = last && last.op_type === 'GEOM_SCALE' && after.len === before.len + 1;
   if (!landed) { V('K1 SCALE', 'INCONCLUSIVE', 'scale did not land oplog ' + before.len + '->' + after.len); return; }
-  await pg.evaluate(() => window.Bonsai.selectMany([])); await t.sleep(1500);
+  await pg.evaluate(() => window.Bonsai.selectMany([]));
+  // the FIRST edit lazy-loads the ERP owners (6 scripts incl. vo_seal.js); on the deployed page that is network time, not a fixed 1.5 s (K1 read null on live, 2026-12-02)
+  await until(() => { const e = document.getElementById('s10-ledger'); return e && e.style.display !== 'none' && /^Δ 1 edit /.test(e.textContent); }, 30000); await t.sleep(300);
   const txt1 = await ledText(), L1 = ledLogs().slice(-1)[0], s8 = t.slog.filter(l => /^§S8-DELTA /.test(l)).slice(-1)[0];
   const cost1 = parseFloat(kv(L1, 'costDelta')), days1 = kv(L1, 'labourDays');
   // S8's hover figure for the same part, when the user hovered it; else judge only the shape
@@ -97,7 +99,7 @@ runE2E('W-S10-LEDGER', async (t) => {
     return out.slice(0, 1); }, fid);
   if (!pair.length) { V('K3 GATE', 'INCONCLUSIVE', 'no wall pair to collide'); }
   else {
-    await pg.evaluate(async (p) => { window.Bonsai.selectMany([p.a]); await window.__commitMove(p.d[0], p.d[1], p.d[2]); window.Bonsai.selectMany([]); }, pair[0]); await t.sleep(2500);
+    await pg.evaluate(async (p) => { window.Bonsai.selectMany([p.a]); await window.__commitMove(p.d[0], p.d[1], p.d[2]); window.Bonsai.selectMany([]); }, pair[0]); await until(() => { const e = document.getElementById('s10-ledger'); return e && e.style.display !== 'none' && /^Δ 2 edits /.test(e.textContent); }, 30000); await t.sleep(300);
     const L3 = ledLogs().slice(-1)[0], txt3 = await ledText();
     const indep = await pg.evaluate((base) => { const O = window.Bonsai.oplog, ED = window.EditDelta, net = ED.netEdits(O._geomOps().slice(0, O.cursor)), fids = []; net.forEach((n, f) => { if (n.ops) fids.push(f); });
       const r = window.SdgGate.evaluate(base, window.__gateBoxes(), fids, window.__gateRel(), {}); return { red: r.red.length, orange: r.orange.length, n: fids.length }; }, baseline);
