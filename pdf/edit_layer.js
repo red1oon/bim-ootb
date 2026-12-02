@@ -7,7 +7,7 @@
 //   A substituted font gets a red "font not same" box, on screen only (never written into the PDF).
 // Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §18.5 (one page, the original kept) + §18.6 (closest font, red box, undo) - Witness: W-EDIT-SHEET
 //   (pdf/tests/witness_edit_sheet.js). No PDF code here: the runs come from PdfWrite.listRuns, the cells from ReportReader.read, the edits go back to the page.
-// targets(runs, R, imageBoxes, fileWhy, items) -> { list:[{ id, kind:'cell'|'run'|'image', cell, run, box, text, num, lock, why }], stats }
+// targets(runs, R, imageBoxes, fileWhy, items, pictures) -> { list:[{ id, kind:'cell'|'run'|'image', cell, run, box, text, num, lock, why }], stats }
 // mount(div, size, layer, hooks) -> draws the layer into the page's div (positions in % of the page, so it follows any width)
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./pdf_write.js')); else root.EditLayer = factory(root.PdfWrite); })(typeof self !== 'undefined' ? self : this, function (PW) {
   'use strict';
@@ -20,7 +20,8 @@
   function inBox(r, b) { return PW.inBox((r.x0 + r.x1) / 2, r.y, b); }   // the writer's own rule, called, not copied (PdfWrite.inBox)
   function itemBox(it) { return [it.x0, it.top, it.x1, it.bot]; }
 
-  function targets(runs, R, imageBoxes, fileWhy, items) {
+  function iou(a, b) { var w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); if (w <= 0 || h <= 0) return 0; var i = w * h; return i / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i); }
+  function targets(runs, R, imageBoxes, fileWhy, items, pictures) {
     var list = [], used = {}, st = { runs: 0, writableRuns: 0, lockedRuns: 0, cells: 0, cellTargets: 0, runTargets: 0, locked: 0, images: (imageBoxes || []).length, reasons: {} };
     var lock = function (t, reason, why) { t.lock = reason; t.why = why; st.reasons[reason] = (st.reasons[reason] || 0) + 1; return t; };
     if (fileWhy) {   // the writer cannot open this file at all (e.g. a cross-reference stream): every text the reader sees is locked, with the file's reason
@@ -41,7 +42,20 @@
       // a run whose box also holds a locked run (a Thai mark of zero width beside it) is not offered: the engine would refuse that box
       list.forEach(function (t) { if (t.lock || t.kind !== 'run') return; var o = live.filter(function (r) { return r.lock && r.i !== t.run && inBox(r, t.edit); })[0]; if (o) { st.runTargets--; lock(t, 'shares-box', 'its place on the page also holds locked text (' + o.why + ')'); } });
     }
-    (imageBoxes || []).forEach(function (b, i) { list.push(lock({ id: 'm' + i, kind: 'image', cell: null, run: null, box: b, text: '', num: false }, 'image', 'a picture: its pixels are kept exactly as they are (text inside a picture is pixels, not editable)')); });
+    if (pictures) {   // E3a (pdf/pictures.js, the one owner): each picture the engine places is ADJUSTABLE or locked with its named reason; a box pdf.js sees that the page's content does not place directly is locked too
+      pictures.forEach(function (p, i) {
+        var t = { id: 'm' + i, kind: 'image', cell: null, run: null, box: p.visible, text: '', num: false, pic: p };
+        /*MUT-PICLOCK*/
+        if (p.lock) lock(t, p.lock, p.why); else { t.lock = null; t.why = null; }
+        list.push(t);
+      });
+      var n0 = pictures.length;
+      (imageBoxes || []).forEach(function (b, i) {
+        if (pictures.some(function (p) { return iou(p.box, b) > 0.5; })) return;
+        var inl = (pictures.inlineBoxes || []).some(function (q) { return iou(q, b) > 0.5; }), why = fileWhy ? fileWhy.message : inl ? 'an inline picture (its bytes are part of the page\'s drawing instructions)' : 'a picture the page\'s content does not place directly (it is drawn from a reusable block): it stays as it is';
+        list.push(lock({ id: 'm' + (n0 + i), kind: 'image', cell: null, run: null, box: b, text: '', num: false }, fileWhy ? fileWhy.reason : inl ? 'inline-image' : 'form-xobject', why));
+      });
+    } else (imageBoxes || []).forEach(function (b, i) { list.push(lock({ id: 'm' + i, kind: 'image', cell: null, run: null, box: b, text: '', num: false }, 'image', 'a picture: its pixels are kept exactly as they are (text inside a picture is pixels, not editable)')); });
     list.forEach(function (t) { if (t.lock) st.locked++; });
     return { list: list, stats: st };
   }
@@ -72,8 +86,8 @@
     lay.dataset.page = L.page;
     L.targets.list.forEach(function (t) {
       /*MUT-DROPTARGET*/
-      var e = el('div', 'el-t' + (t.lock ? ' lk' : '') + (t.kind === 'image' ? ' img' : '')); e.dataset.id = t.id; e.dataset.kind = t.kind; if (t.cell) e.dataset.cell = t.cell; if (t.run != null) e.dataset.run = t.run; if (t.lock) e.dataset.lock = t.lock;
-      e.title = t.lock ? 'Locked: ' + t.why : (t.num ? 'Double-click (or tap) to change this number' : 'Double-click (or tap) to change this text'); place(e, t.box, W, H); lay.appendChild(e); byId[t.id] = t;
+      var e = el('div', 'el-t' + (t.lock ? ' lk' : '') + (t.kind === 'image' ? ' img' + (t.lock ? '' : ' adj') : '')); e.dataset.id = t.id; e.dataset.kind = t.kind; if (t.cell) e.dataset.cell = t.cell; if (t.run != null) e.dataset.run = t.run; if (t.lock) e.dataset.lock = t.lock;
+      e.title = t.lock ? 'Locked: ' + t.why : t.kind === 'image' ? 'Click to select this picture: move, resize, turn, crop, replace or delete it' : (t.num ? 'Double-click (or tap) to change this number' : 'Double-click (or tap) to change this text'); place(e, t.box, W, H); lay.appendChild(e); byId[t.id] = t;
     });
     mk.forEach(function (m) {
       var b = R.map[m.cell] && R.map[m.cell].box; if (!b) return;
@@ -109,12 +123,13 @@
       if (d.moved || (touch && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 8)) return;   // a finger that scrolled is not a tap
       var t = d.t; if (!t) { hooks.empty(); return; }
       if (t.lock) { hooks.locked(t); return; }
+      if (t.kind === 'image' && hooks.picture) { hooks.picture(t); return; }   // an adjustable picture (E3a): selected, its own box and buttons (pictures_ui.js)
       var m = markOf(t); if (m) lit(m);
       if (touch) { if (m) hooks.total(t, m); pending = t; setTimeout(function () { if (pending === t) { pending = null; open(t); } }, 350); } else if (m) hooks.total(t, m); else hooks.pick(t);
     });
     // a finger's tap: the browser would move the focus after it (the editor would close at once); the touchend is taken and the editor opened then
     lay.addEventListener('touchend', function (ev) { if (!pending) return; var t = pending; pending = null; if (ev.cancelable) ev.preventDefault(); open(t); }, { passive: false });
-    lay.addEventListener('dblclick', function (ev) { var t = targetOf(ev); if (t && !t.lock) open(t); });
+    lay.addEventListener('dblclick', function (ev) { var t = targetOf(ev); if (t && !t.lock && t.kind !== 'image') open(t); });
     lay.addEventListener('click', function (ev) { var k = ev.target && ev.target.dataset && ev.target.dataset.accept; if (k) { ev.stopPropagation(); hooks.accept(k); } });
     function litCells(cells, followed) {   // a total's rows, or (followed) the cells that just followed a figure (§30)
       lay.querySelectorAll('.el-lit').forEach(function (x) { x.remove(); });

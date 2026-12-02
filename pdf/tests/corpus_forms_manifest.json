@@ -1,0 +1,291 @@
+{
+ "note": "SHEET_FRONT_DOOR 52 / PDF_EDITING_BASICS E4.4a: a PUBLIC set of PDFs that carry an AcroForm (or an XFA / signed form, so the refusals are measured on real files), NOT made by us, used only as untrusted measurement input (never committed as files, never edited). Chosen by running PdfForms.list over every PDF under 1.5 MB of the repos named (pdf.js: name filter) and keeping those whose form is not \"no-form\". Fetch each file from raw + url-encoded path, check the sha256, put them in an empty folder outside any code dir, run: node pdf/tests/corpus_forms.js <folder> [more folders] <out.json>. Fetch helper: node pdf/tests/corpus_forms_fetch.js <manifest> <empty folder>.",
+ "sources": [
+  {
+   "repo": "mozilla/pdf.js",
+   "commit": "b46b47f39f9dcad22ee54a3b03413525fc1f7e8a",
+   "license": "Apache-2.0 (the repo LICENSE; the test files carry the provenance the repo gives them)",
+   "raw": "https://raw.githubusercontent.com/mozilla/pdf.js/b46b47f39f9dcad22ee54a3b03413525fc1f7e8a/"
+  },
+  {
+   "repo": "Hopding/pdf-lib",
+   "commit": "93dd36e85aa659a3bca09867d2d8fac172501fbe",
+   "license": "MIT",
+   "raw": "https://raw.githubusercontent.com/Hopding/pdf-lib/93dd36e85aa659a3bca09867d2d8fac172501fbe/"
+  },
+  {
+   "repo": "pdfminer/pdfminer.six",
+   "commit": "0bd92531dde2a51931503ddfacf26d8c529c0b63",
+   "license": "MIT",
+   "raw": "https://raw.githubusercontent.com/pdfminer/pdfminer.six/0bd92531dde2a51931503ddfacf26d8c529c0b63/"
+  },
+  {
+   "repo": "irs.gov",
+   "commit": null,
+   "license": "US federal government work, public domain (17 U.S.C. 105). NOT pinned: the sha256 below is what was served on 2026-12-02; a later revision mismatches and is counted as changedAtSource, never edited",
+   "raw": "https://www.irs.gov/pub/irs-pdf/"
+  }
+ ],
+ "files": [
+  {
+   "src": 0,
+   "path": "test/pdfs/acroform_calculation_order.pdf",
+   "sha256": "9081aad78cb6bb1871eb5c51addbe75ce73e4617a3e1fa15aa3da21232b6b755"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/annotation-button-widget.pdf",
+   "sha256": "f7b1c9c7b2ecb909f6b168cc1b137230076533f977a205472b212b7f0d3a78d7"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/annotation-choice-widget.pdf",
+   "sha256": "2fcab2aed82afe9775359c1d166fb7aae77e99d25fe03be177e233d02d572538"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/annotation-text-widget.pdf",
+   "sha256": "9f091ceb368ad0406094efaa6c50d5033735ee52f383e0973dc53a7467089d7c"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/annotation-tx.pdf",
+   "sha256": "c7be52654eaede8a9f33757168957f938f56e73fcd4c53539db5672dee426208"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/annotation-tx2.pdf",
+   "sha256": "9612df43f8c48b574ddc7a81c0781b864235f7ff328dc9b9e646b924a8706650"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/annotation-tx3.pdf",
+   "sha256": "15e3ac008cc848e593474aa312a9ef1fbecad1f69b4580361ffd2d334575bb91"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/annotation_hidden_noview.pdf",
+   "sha256": "97fd9418a5e24d326e66734462de0db215d40a6dd0e0734e12924fa364e5b390"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/bug1947248_forms.pdf",
+   "sha256": "3b7ac84716ce403f1502c7c4c7878e61e36970dff3cb3ffa4fb78e2eefeb75c1"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/checkbox-bad-appearance.pdf",
+   "sha256": "0cd13bf7375a2b6b9b01bb694aefcfe9dac225105cb9ad7e03798783b3318ad9"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/checkbox_no_appearance.pdf",
+   "sha256": "31e82e933f4d4664c6ae1c4418cc44efce0c614c10c85c34b515b38e04e08bcd"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/fields_order.pdf",
+   "sha256": "21194a83042bd17908980d7dae75cad6e21030f74be1821168d05e42d09475b4"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/file_pdfjs_form.pdf",
+   "sha256": "808af1e794952475e8af824ad1ee6ac41d6646de122e5ac91975e75b0951c80b"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/form_two_pages.pdf",
+   "sha256": "6d7c608d0102fa1e1b3cbc2c3b0a989783e90f84ff1a7fe7cbdb6dc2a1b60fbd"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/js-buttons.pdf",
+   "sha256": "4679ee03ee84b48d8b67ba39975e946de49216ba744a729fa30ef8f32c3ea9ba"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/listbox_actions.pdf",
+   "sha256": "f5a4e190006001978980a0f6ddf723fbc620bc7dc199e697419a5cfc31f7eb58"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/prefilled_f1040.pdf",
+   "sha256": "899edb271684d2451337e225268003324a583a7d3429e23efd69f1654adf9bf9"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/resetform.pdf",
+   "sha256": "bb8443ede056964948657153c44ce5e82a9fe231ad3aa2abf6849c956e82da27"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/resetform_parent.pdf",
+   "sha256": "3cd0b10d8f6846f99b66d5a356ba3e20d0ad2bd80dc745947d7558a82c77a871"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/signed_verified.pdf",
+   "sha256": "1fe9051d9ac1f39828988040db471916251dc2953c1a32efd6596e4975da848c"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/text_field_own_canvas_calc.pdf",
+   "sha256": "b307ec462e469e7fdc7acc2630641f41ef9da4dadf8dd5c736720c60ee19248c"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/textfields.pdf",
+   "sha256": "f05e613732fbd3013578322e84a83925e98ffe522d2868a1f41485deb5855788"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/widget_hidden_print.pdf",
+   "sha256": "025fddaaed7deb42b10dd7b09923d20b07f77c448eabfb8c7dbe7b28197b8ecf"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/xfa_issue14315.pdf",
+   "sha256": "d039a40ea28384bae8d1a24929a4288aae1aeb433c441fd39c04fad618fa6f19"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/xfa_issue22023.pdf",
+   "sha256": "d05c01e28f093cf0c1aa9bde79474709ae9339ff4b8c7760ec5fc19ce52bf3ba"
+  },
+  {
+   "src": 0,
+   "path": "test/pdfs/xfa_without_dr_fonts.pdf",
+   "sha256": "bf4675f9b579e5b4b1c70d56c3083c2b467e01a947d7a872d3eb4ee3624160ca"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/dod_character.pdf",
+   "sha256": "892846bbc1c0ce7dfa5a950c959e6f46fe1c8c3424c213989fff3ff41831828a"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/examples/create_form.pdf",
+   "sha256": "a5e1af9813e57b7b6564c92e9a36af519599caffc79538d17cb36c1b8fd491c0"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/examples/fill_form.pdf",
+   "sha256": "68ff2ed086cab4c2f803a41984170a5dfd59b450107500584a0d2030debe83ff"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/examples/modify_document.pdf",
+   "sha256": "39ff53a35401cb170d8a48b65485590a264d77d97be6a7a512ca5e2f7e30f51e"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/fancy_fields.pdf",
+   "sha256": "442669e40c4e2949e2f070c9714674988d01d8be070bd2d1d4c7e5bca16d9cfd"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/form_to_flatten.pdf",
+   "sha256": "fa71bff33bd6963e0e11b5fd37cf48b108a82c85cb2362ced60ea3548e8f0a40"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/normal.pdf",
+   "sha256": "a255252ff46a1ae879a08767096f3e784f0e90737771207096d3454035be598d"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/sample_form.pdf",
+   "sha256": "98a889d7640f8dbbd6b4a849436f1c64e80d5a8ef0a47d1388c2782f93d84a8a"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/with_annots.pdf",
+   "sha256": "f15e5ad475643fd930aa203742d263bd17d038d36873602a321d761dec66f23d"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/with_combed_fields.pdf",
+   "sha256": "7850848531306d2897940a5a345973b6b3eac6fd52457c37187a9be0994d0824"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/with_comments.pdf",
+   "sha256": "7db5ccd431271a1613f4c7c437c8c672ca7b66708945b2794128c2a54a6e2041"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/with_rotated_image_button.pdf",
+   "sha256": "e83933df18b4b423b9db35b30ca2e125973e30e18a87ad8a1e9c5f8b5a0a7466"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/with_signature.pdf",
+   "sha256": "e64c3c6f559143381665460d2178473323df1bbd31d0cdf56a47f1481a6e42a3"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/with_update_sections.pdf",
+   "sha256": "b0de16ff27cf3a95e7eb3ba261b0f5d257070ab00f374fdfdaeb1e0b6a85d2ea"
+  },
+  {
+   "src": 1,
+   "path": "assets/pdfs/with_xfa_fields.pdf",
+   "sha256": "c0ce611fedd25b47b78ef8bc10a4f91c4382030f32f420e7f819f778bfb57ec1"
+  },
+  {
+   "src": 2,
+   "path": "samples/acroform/AcroForm_TEST.pdf",
+   "sha256": "58046eecc5be9eb10c74c840b2e380ba987e173d96962654d89108325c7943e6"
+  },
+  {
+   "src": 2,
+   "path": "samples/acroform/AcroForm_TEST_compiled.pdf",
+   "sha256": "b240bcd6f66a540c29e8ab89c64b014ef3bc73102356c9f921a49727dac0f002"
+  },
+  {
+   "src": 2,
+   "path": "samples/contrib/pr-00530-ml-lines.pdf",
+   "sha256": "7a6be5022b4c96eb2ee98ec1b694a541cd3f1e08a044b6e641a653abf6dbc5cb"
+  },
+  {
+   "src": 2,
+   "path": "samples/nonfree/f1040nr.pdf",
+   "sha256": "050f06eeea8accf41ecfba6fef8dc1cc6761113c3525093be056df95ef1df339"
+  },
+  {
+   "src": 2,
+   "path": "samples/nonfree/i1040nr.pdf",
+   "sha256": "70779fca174e962447c80419434f3eecbd55f95d2dd5979aa3f0c9ffb811f391"
+  },
+  {
+   "src": 3,
+   "path": "fw9.pdf",
+   "sha256": "2d420cbb4123dcf1fb82595b2359cfbb5d81f00b9df9d359fcc7af361d093f53"
+  },
+  {
+   "src": 3,
+   "path": "fw4.pdf",
+   "sha256": "92444d8856ce55d9e25dca8b6d1420634fc68b11e1ab1f760916ea29ddd312b2"
+  },
+  {
+   "src": 3,
+   "path": "f1040.pdf",
+   "sha256": "b9c7d6f6027374fdd5dc4688bd9c8b1098084fabe719910aa2607c8e897ee2ef"
+  },
+  {
+   "src": 3,
+   "path": "f941.pdf",
+   "sha256": "38a3d8cf7a455101d52543c8c48e66202bc25c189ead878627e35c797c88e2ad"
+  },
+  {
+   "src": 3,
+   "path": "f8822.pdf",
+   "sha256": "200ec0db82a1f8ea0c37f5ffdad562926dfe26c1d537ff701755989ce4197be6"
+  },
+  {
+   "src": 3,
+   "path": "f1040es.pdf",
+   "sha256": "396ffad25baa737b33a67d27624f7444be3ac4e7245d287aebe5f89864f90b54"
+  }
+ ]
+}
