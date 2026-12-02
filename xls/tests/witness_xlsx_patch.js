@@ -156,6 +156,8 @@ async function XL5() {
   check('XL5', 'index', 'P30 points at index 10 (the first appended string)', !!idx && idx[1] === '10', idx);
   check('XL5', 'rich-intact', 'the untouched rich-text cell N1 still reads "Rich text" (both runs)', C.N1.v === 'Rich text', C.N1);
   if (HAVE.lo) { var g = csvGrid(lo([f])[0] || ''); check('XL5', 'lo', 'LibreOffice reads P30, Q30, A2', csvAt(g, 'P30') === 'brand new' && csvAt(g, 'Q30') === 'brand new' && csvAt(g, 'A2') === 'Hexagon', [csvAt(g, 'P30'), csvAt(g, 'Q30'), csvAt(g, 'A2')]); }
+  var es = XP.patch(FX.prefixed({ emptySst: 1 }), [{ cell: 'C1', set: 'first shared' }], { as: 'shared' }), esf = es.ok ? tmpFile(es.bytes) : null, esC = esf ? py(['cells', esf]).S : {};
+  check('XL5', 'empty-sst', 'a self-closing empty <sst/> (22 of 396 corpus files) is opened and the first string lands at index 0, read by openpyxl', es.ok && esC.C1 && esC.C1.v === 'first shared' && /<c [^>]*r="C1"[^>]*t="s"[^>]*><v>0<\/v>/.test(py(['part', esf, 'xl/worksheets/sheet1.xml'], true).replace(/x:/g, '')) && /uniqueCount="1"/.test(py(['part', esf, 'xl/sharedStrings.xml'], true)), es.ok ? esC : es.reason);
   var rr = XP.patch(FX.prefixed(), [{ cell: 'C1', set: 'x' }], { as: 'shared' }); check('XL5', 'no-sst', 'a workbook with no sharedStrings part falls back to inline and says so', rr.ok && rr.notes.some(function (n) { return /no-sharedStrings-part/.test(n); }), rr.notes);
 }
 // XL6 REFUSALS: each names its reason, says one plain sentence + hand-off, and returns the file UNCHANGED (same bytes)

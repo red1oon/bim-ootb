@@ -308,7 +308,8 @@
     var rel = P.rels.filter(function (r) { return /\/sharedStrings$/.test(r.type); })[0], name = rel ? resolve('xl/workbook.xml', rel.target) : null;
     if (!name || !P.z.by[name]) return null;
     var cur = changes[name] !== undefined ? bin(changes[name]) : bin(partBytes(P.z, name));
-    var rootM = /<(\w+:)?sst\b[^>]*>/.exec(cur); if (!rootM || /\/>$/.test(rootM[0])) { /* empty sst written as <sst .../> */ if (!rootM) throw new Refusal('sst-odd'); }
+    var rootM = /<(\w+:)?sst\b[^>]*>/.exec(cur); if (!rootM) throw new Refusal('sst-odd');
+    if (/\/>$/.test(rootM[0])) cur = cur.slice(0, rootM.index) + rootM[0].replace(/\s*\/>$/, '>') + '</' + (rootM[1] || '') + 'sst>' + cur.slice(rootM.index + rootM[0].length);   // an empty table written as <sst .../>: opened so the new <si> has a parent
     var pfx = rootM[1] || '', closeIdx = cur.lastIndexOf('</' + pfx + 'sst>');
     var si = (cur.match(new RegExp('<' + pfx + 'si[\\s>/]', 'g')) || []).length, st = { name: name, text: cur, pfx: pfx, count: si, added: 0, refDelta: 0, idxOf: Object.create(null), closeIdx: closeIdx };
     if (closeIdx < 0) throw new Refusal('sst-odd');

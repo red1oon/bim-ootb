@@ -42,7 +42,7 @@ function sheetjsCommon(bytes, n) {
   files.forEach(function (fn) {
     var f = path.join(DIR, fn), bytes = fs.readFileSync(f), h = sha1(bytes), ext = fn.split('.').pop().toLowerCase(), o = rec[h] = { ext: ext, bytes: bytes.length, edits: {}, file: f };
     var fe = FE.featuresOf(bytes); o.feat = fe;
-    var insp = XP.inspect(bytes, 1); o.insp = insp.ok ? { lastRow: insp.lastRow, rows: insp.rows, cells: insp.cells, partBytes: insp.partBytes, hasFirstNum: !!insp.firstNumericCell, lastRowCells: insp.lastRowCells.length } : { refused: insp.reason };
+    var insp = XP.inspect(bytes, 1); o.part = insp.ok ? insp.part : null; o.insp = insp.ok ? { lastRow: insp.lastRow, rows: insp.rows, cells: insp.cells, partBytes: insp.partBytes, hasFirstNum: !!insp.firstNumericCell, lastRowCells: insp.lastRowCells.length } : { refused: insp.reason };
     if (!insp.ok) { o.edits.all = 'refused:' + insp.reason; return; }
     var n = insp.lastRow + 1, A = 'A' + n, Bc = 'B' + n, C = 'C' + n; o.row = n;
     if (n > 1048000) { o.edits.all = 'refused:sheet-full'; return; }
@@ -58,7 +58,7 @@ function sheetjsCommon(bytes, n) {
       var sheetPart = insp.part; changed.concat(gone).forEach(function (nm) { if (nm !== sheetPart && ALLOWED.indexOf(nm) < 0) viol.push(nm); });
       o.integrity = { changed: changed.length, gone: gone.length, total: z0.ents.length, violations: viol.length, ownReaderIdentical: viol.length === 0 && z1.ents.length === z0.ents.length - gone.length, undoOk: sha256(XP.unpatch(r.bytes, r.undo)) === sha256(bytes) };
       var ef = path.join(TMP, h + '.edited.xlsx'); fs.writeFileSync(ef, r.bytes); o._ef = ef; o.ops = r.ops;
-      jobs.push({ id: h, orig: f, edited: ef, newcells: [A, Bc, C], row: n, ext: ext, skip_openpyxl: insp.partBytes > 12 * 1048576, cw_out: NOCW ? null : path.join(TMP, h + '.cw.xlsx'), cw_edits: (function () { var e = {}; e[A] = 123.456; e[Bc] = 'xls phase0'; e[C] = '=' + A + '*2'; return e; })() });
+      jobs.push({ id: h, orig: f, edited: ef, part: insp.part, newcells: [A, Bc, C], row: n, ext: ext, skip_openpyxl: insp.partBytes > 12 * 1048576, cw_out: NOCW ? null : path.join(TMP, h + '.cw.xlsx'), cw_edits: (function () { var e = {}; e[A] = 123.456; e[Bc] = 'xls phase0'; e[C] = '=' + A + '*2'; return e; })() });
     } else if ((fe.ok) && !NOCW && ext !== 'xls' && ext !== 'xlsb') {
       // the engine refused: the common way is still measured on the same file (what would the user have lost by going to a library?)
       jobs.push({ id: h, orig: f, edited: null, newcells: [A, Bc, C], row: n, ext: ext, skip_openpyxl: insp.partBytes > 12 * 1048576, cw_out: path.join(TMP, h + '.cw.xlsx'), cw_edits: (function () { var e = {}; e[A] = 123.456; e[Bc] = 'xls phase0'; e[C] = '=' + A + '*2'; return e; })() });
@@ -75,13 +75,17 @@ function sheetjsCommon(bytes, n) {
   var lo = {}; var have = Object.keys(rec).filter(function (h) { return rec[h]._ef && fs.statSync(rec[h]._ef).size < 8 * 1048576; });
   if (!NOLO && have.length) {
     var soffice = process.env.XLPC_SOFFICE || 'soffice', env = Object.assign({}, process.env, process.env.XLPC_LD ? { LD_LIBRARY_PATH: process.env.XLPC_LD } : {}), loOut = path.join(TMP, 'lo'); fs.mkdirSync(loOut);
-    for (var i = 0; i < have.length; i += 25) {
-      var chunk = have.slice(i, i + 25), home = fs.mkdtempSync(path.join(TMP, 'home_')); env.HOME = home;
-      cp.spawnSync(soffice, ['-env:UserInstallation=file://' + home + '/prof', '--headless', '--convert-to', 'csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,false,false,false,1', '--outdir', loOut].concat(chunk.map(function (h) { return rec[h]._ef; })), { encoding: 'utf8', timeout: 400000, env: env });
+    var FILTER = 'csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,false,false,false,1';
+    function runLo(files, ms) { var home = fs.mkdtempSync(path.join(TMP, 'home_')); env.HOME = home; return cp.spawnSync(soffice, ['-env:UserInstallation=file://' + home + '/prof', '--headless', '--convert-to', FILTER, '--outdir', loOut].concat(files), { encoding: 'utf8', timeout: ms, env: env }); }
+    for (var i = 0; i < have.length; i += 8) {
+      var chunk = have.slice(i, i + 8); runLo(chunk.map(function (h) { return rec[h]._ef; }), 150000);
+      chunk.forEach(function (h) { if (!fs.existsSync(path.join(loOut, h + '.edited.csv'))) runLo([rec[h]._ef], 60000); });   // a stuck file costs one file, not its chunk
     }
     have.forEach(function (h) { var c = path.join(loOut, h + '.edited.csv'); lo[h] = fs.existsSync(c) ? fs.readFileSync(c, 'utf8') : null; });
   }
-  console.log('§XLPC-LO-DONE ms=' + (Date.now() - t0));
+  var loOrig = { noLoadEdited: 0, originalLoadsToo: 0, originalAlsoFails: 0 };
+  if (!NOLO) Object.keys(lo).forEach(function (h) { if (lo[h] !== null) return; loOrig.noLoadEdited++; var od = path.join(TMP, 'lo_orig_' + h); fs.mkdirSync(od); var cpf = path.join(od, h + '.' + rec[h].ext); fs.copyFileSync(rec[h].file, cpf); var hm = fs.mkdtempSync(path.join(TMP, 'home_')); var e2 = Object.assign({}, process.env, process.env.XLPC_LD ? { LD_LIBRARY_PATH: process.env.XLPC_LD } : {}, { HOME: hm }); cp.spawnSync(process.env.XLPC_SOFFICE || 'soffice', ['-env:UserInstallation=file://' + hm + '/prof', '--headless', '--convert-to', 'csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,false,false,false,1', '--outdir', od, cpf], { encoding: 'utf8', timeout: 60000, env: e2 }); if (fs.existsSync(path.join(od, h + '.csv'))) loOrig.originalLoadsToo++; else loOrig.originalAlsoFails++; });
+  console.log('§XLPC-LO-DONE ms=' + (Date.now() - t0) + ' ' + J(loOrig));
   function csvCell(t, r, c) { var rows = [], row = [], cur = '', q = false; for (var i = 0; i < t.length; i++) { var ch = t[i]; if (q) { if (ch === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { row.push(cur); cur = ''; } else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; if (rows.length >= r) break; } else cur += ch; } if (rows.length < r) { row.push(cur); rows.push(row); } return rows[r - 1] ? rows[r - 1][c - 1] : undefined; }
   // LibreOffice prints a number as typed, or - when the new cell inherited a date format from its column - as MM/DD/YYYY[ HH:MM:SS]: both are read back to the serial
   function loNum(t, want) { if (t === String(want)) return true; var m = /^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}):(\d{2}):(\d{2}))?$/.exec(t || ''); if (!m) return false; var days = (Date.UTC(+m[3], +m[1] - 1, +m[2]) - Date.UTC(1899, 11, 30)) / 86400000, fr = m[4] ? (+m[4] * 3600 + +m[5] * 60 + +m[6]) / 86400 : 0; return Math.abs(days + fr - want) < 1.2 / 86400; }
@@ -98,10 +102,11 @@ function sheetjsCommon(bytes, n) {
     if (o.integrity) { integ.combinedOk++; if (o.integrity.ownReaderIdentical) integ.byteIdenticalOwn++; integ.violations += o.integrity.violations; if (o.integrity.undoOk) integ.undoOk++; }
     var p = PRES[h];
     if (p && o._ef) {
-      if (p.raw_same) { integ.pythonCompared++; var allowed = ALLOWED.concat([o.insp && rec[h] && null]); var okPy = p.raw_changed.concat(p.raw_gone).every(function (nm) { return nm === 'xl/worksheets/sheet1.xml' || /^xl\/worksheets\/[^/]+\.xml$/.test(nm) || ALLOWED.indexOf(nm) >= 0; }) && p.raw_added.length === 0; if (okPy) integ.byteIdenticalPython++; if (p.testzip) integ.testzipBad++; void allowed; }
+      if (p.raw_same) { integ.pythonCompared++; var allowed = ALLOWED.concat([o.insp && rec[h] && null]); var okPy = p.raw_changed.concat(p.raw_gone).every(function (nm) { return nm === o.part || ALLOWED.indexOf(nm) >= 0; }) && p.raw_added.length === 0; if (okPy) integ.byteIdenticalPython++; else o.pyWhy = { changed: p.raw_changed.slice(0, 6), gone: p.raw_gone.slice(0, 6), added: p.raw_added.slice(0, 6) }; if (p.testzip) integ.testzipBad++; void allowed; }
+      if (p.cdiff) { orc.cdiffCompared = (orc.cdiffCompared || 0) + 1; var want = ['A' + o.row, 'B' + o.row, 'C' + o.row].sort(); if (J(p.cdiff.differ) === J(want) && !p.cdiff.outside) orc.cdiffOnlyEditedCells = (orc.cdiffOnlyEditedCells || 0) + 1; else { orc.cdiffOther = (orc.cdiffOther || 0) + 1; o.cdiffWhy = p.cdiff; } } else if (p.cdiff_err) orc.cdiffUnparsed = (orc.cdiffUnparsed || 0) + 1;
       if (p.new) { orc.opCompared++; var n = o.row, N = p.new, aOk = N['A' + n] && Math.abs(Number(N['A' + n].v) - 123.456) < 1e-9, bOk = N['B' + n] && N['B' + n].v === 'xls phase0', cOk = N['C' + n] && N['C' + n].f === '=A' + n + '*2' && Math.abs(Number(N['C' + n].v) - 246.912) < 1e-9; if (aOk && bOk && cOk) orc.opAgree++; else { orc.opDisagree++; disagree.push(h); o.opWhy = N; } }
-      else if (o.insp.partBytes > 12 * 1048576) orc.opSkipLarge++; else orc.opUnreadable++;
-      if (!NOLO) { var csv = lo[h]; if (csv === undefined) { /* not run */ } else if (csv === null) orc.loNoLoad++; else { orc.loLoaded++; orc.loCompared++; var a1 = csvCell(csv, o.row, 1), b1 = csvCell(csv, o.row, 2), c1 = csvCell(csv, o.row, 3); if (loNum(a1, 123.456) && b1 === 'xls phase0' && loNum(c1, 246.912)) orc.loAgree++; else { orc.loDisagree++; (o.loWhy = [a1, b1, c1]); } } }
+      else if (o.insp.partBytes > 12 * 1048576) orc.opSkipLarge++; else { orc.opUnreadable++; if (p.orig_readable === false) orc.opUnreadableOrigToo = (orc.opUnreadableOrigToo || 0) + 1; }
+      if (!NOLO) { var csv = lo[h]; if (csv === undefined) { /* not run */ } else if (csv === null) orc.loNoLoad++; else { orc.loLoaded++; orc.loCompared++; var a1 = csvCell(csv, o.row, 1), b1 = csvCell(csv, o.row, 2), c1 = csvCell(csv, o.row, 3); if (loNum(a1, 123.456) && b1 === 'xls phase0' && loNum(c1, 246.912)) orc.loAgree++; else { var Nn = p.new || {}, inh = Nn['A' + o.row] && Nn['A' + o.row].nf && Nn['A' + o.row].nf !== 'General'; o.loWhy = [a1, b1, c1, Nn['A' + o.row] && Nn['A' + o.row].nf]; if (inh && b1 === 'xls phase0') orc.loInheritedFormat = (orc.loInheritedFormat || 0) + 1; else orc.loDisagree++; } } }
     }
     if (p && p.cw && o.feat.ok) { var C = com.openpyxl; C.tried++; if (p.cw.ok) { C.ok++; var cwf = path.join(TMP, h + '.cw.xlsx'); if (fs.existsSync(cwf)) { var L = loss(fs.readFileSync(o.file), fs.readFileSync(cwf)); o.openpyxl = { loss: L }; if (L.lost && L.lost.length) C.anyLoss++; (L.lost || []).forEach(function (x) { C.lost[x] = (C.lost[x] || 0) + 1; }); if (L.totalParts) { C.identSum += L.identicalParts / L.totalParts; C.identN++; } } } else { var k = (p.cw.err || '?').split(':')[0]; C.fail[k] = (C.fail[k] || 0) + 1; } }
     if (o.sheetjs) { var S = com.sheetjs; S.tried++; if (o.sheetjs.ok) { S.ok++; var L2 = o.sheetjs.loss; if (L2.lost && L2.lost.length) S.anyLoss++; (L2.lost || []).forEach(function (x) { S.lost[x] = (S.lost[x] || 0) + 1; }); if (L2.totalParts) { S.identSum += L2.identicalParts / L2.totalParts; S.identN++; } } else { S.fail[o.sheetjs.err || '?'] = (S.fail[o.sheetjs.err || '?'] || 0) + 1; } }
