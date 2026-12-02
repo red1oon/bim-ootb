@@ -1,0 +1,2156 @@
+{
+ "note": "SQL_LOCAL_EDITOR §S4: a PUBLIC SQLite corpus NOT made by us, used only as untrusted measurement input (never committed, never edited in place on disk). Fetch with node sql/tests/corpus_sqlite_fetch.js <empty folder outside any code dir>. Licences are the repos' own, checked 2026-12-02; no file was audited individually; no file of the owner and no browser/app profile database is in it.",
+ "built": "2026-12-02",
+ "sources": [
+  {
+   "repo": "0Baris/scraper-data-pipeline",
+   "commit": "0689e4f75fb000c4956b3bcb0fd1e2033b7eab69",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/0Baris/scraper-data-pipeline/0689e4f75fb000c4956b3bcb0fd1e2033b7eab69/"
+  },
+  {
+   "repo": "2shady4u/godot-sqlite",
+   "commit": "1e432b3b03eac186351a8f482226654e1ccd0ce3",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/2shady4u/godot-sqlite/1e432b3b03eac186351a8f482226654e1ccd0ce3/"
+  },
+  {
+   "repo": "Antek-N/Maze-game",
+   "commit": "c35184fa9f16307f39d14ac328c168ac8f04f464",
+   "license": "CC0-1.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/Antek-N/Maze-game/c35184fa9f16307f39d14ac328c168ac8f04f464/"
+  },
+  {
+   "repo": "BiAtoms/SQLite.viewer",
+   "commit": "26325a9f1f6a52b026b850e75a9fb9fabe9e2e75",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/BiAtoms/SQLite.viewer/26325a9f1f6a52b026b850e75a9fb9fabe9e2e75/"
+  },
+  {
+   "repo": "ByteJoseph/Molescroll",
+   "commit": "8a91db561f7c024b36e5789fcefea52be2e6935e",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/ByteJoseph/Molescroll/8a91db561f7c024b36e5789fcefea52be2e6935e/"
+  },
+  {
+   "repo": "Clizo1209/QLite",
+   "commit": "50460592355a5c74d971b4f270ed0efc74c7393c",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/Clizo1209/QLite/50460592355a5c74d971b4f270ed0efc74c7393c/"
+  },
+  {
+   "repo": "Dataojitori/nocturne_memory",
+   "commit": "f55f10d5710023316deabb5e5cad843d0e69f346",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/Dataojitori/nocturne_memory/f55f10d5710023316deabb5e5cad843d0e69f346/"
+  },
+  {
+   "repo": "Fab2bprog/CRUD-Sqlite-Xojo-Example",
+   "commit": "960c40e58cbe31dfea4224174c717843ca0956c6",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/Fab2bprog/CRUD-Sqlite-Xojo-Example/960c40e58cbe31dfea4224174c717843ca0956c6/"
+  },
+  {
+   "repo": "FulgentMcGuffin/cqfi",
+   "commit": "35f192ba0ca9183de22fb8633a460e1ef115bd83",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/FulgentMcGuffin/cqfi/35f192ba0ca9183de22fb8633a460e1ef115bd83/"
+  },
+  {
+   "repo": "Gurubalan-GIT/Bank-Account-Simulation",
+   "commit": "c12012f3a8d694df0a9f5dd4d8f9c3f957ed0be3",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/Gurubalan-GIT/Bank-Account-Simulation/c12012f3a8d694df0a9f5dd4d8f9c3f957ed0be3/"
+  },
+  {
+   "repo": "HEBK/recipemanager",
+   "commit": "9a6e2e039325589dd212f0a8b5e48f46633d6464",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/HEBK/recipemanager/9a6e2e039325589dd212f0a8b5e48f46633d6464/"
+  },
+  {
+   "repo": "HorvathTeddy/flask-api-db",
+   "commit": "9556a17802d7521a6b088c9fa9ed81affb0c5cf9",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/HorvathTeddy/flask-api-db/9556a17802d7521a6b088c9fa9ed81affb0c5cf9/"
+  },
+  {
+   "repo": "JasonDedgj/EasiStock-Coursework",
+   "commit": "ab5da132bb2668a3900260e6b5aae816e4cdb7a1",
+   "license": "CC0-1.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/JasonDedgj/EasiStock-Coursework/ab5da132bb2668a3900260e6b5aae816e4cdb7a1/"
+  },
+  {
+   "repo": "JorgeAmVF/android-prepopulated-sqlite-database",
+   "commit": "ea83e0bd79b0298bc2f39cd9e0beb83e11f8d0ea",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/JorgeAmVF/android-prepopulated-sqlite-database/ea83e0bd79b0298bc2f39cd9e0beb83e11f8d0ea/"
+  },
+  {
+   "repo": "KaustubhPatange/XClipper",
+   "commit": "61d20867344f5bb2d3353ecd6a89e4e76021349b",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/KaustubhPatange/XClipper/61d20867344f5bb2d3353ecd6a89e4e76021349b/"
+  },
+  {
+   "repo": "Lestat70/SQLite_datasets",
+   "commit": "2704b8db57b06abf202748ca04502705961ebd70",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/Lestat70/SQLite_datasets/2704b8db57b06abf202748ca04502705961ebd70/"
+  },
+  {
+   "repo": "M97Chahboun/quran-database-verifier",
+   "commit": "039e0840e0423702bfc160ea5545b8aa96a1a1c8",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/M97Chahboun/quran-database-verifier/039e0840e0423702bfc160ea5545b8aa96a1a1c8/"
+  },
+  {
+   "repo": "Maxteabag/sqlit",
+   "commit": "e1d3a3f6623cb4f174eb2dd0feca69b4a8452e8f",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/Maxteabag/sqlit/e1d3a3f6623cb4f174eb2dd0feca69b4a8452e8f/"
+  },
+  {
+   "repo": "Prakash4844/Dressingnity-Ecommerce-Website",
+   "commit": "837ddf38527a9308553b41ccaaab3efe23c8296a",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/Prakash4844/Dressingnity-Ecommerce-Website/837ddf38527a9308553b41ccaaab3efe23c8296a/"
+  },
+  {
+   "repo": "SeaQL/sea-orm",
+   "commit": "bc259b890c251a9222d99885399a81a912fb847d",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/SeaQL/sea-orm/bc259b890c251a9222d99885399a81a912fb847d/"
+  },
+  {
+   "repo": "SeaQL/seaography",
+   "commit": "2f9c93172a6ff6454c4fbbd5d457995cee7c151b",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/SeaQL/seaography/2f9c93172a6ff6454c4fbbd5d457995cee7c151b/"
+  },
+  {
+   "repo": "SevdanurGENC/PyQt5-SQLite-CRUD-Project",
+   "commit": "3a2416d18ecb3b56c6d70ed8e0e66ac5ceace896",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/SevdanurGENC/PyQt5-SQLite-CRUD-Project/3a2416d18ecb3b56c6d70ed8e0e66ac5ceace896/"
+  },
+  {
+   "repo": "Sovvkvk/OracleDraft",
+   "commit": "ddc2cd5ec94ca3ec82ac7e5ae7f073cb86f90723",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/Sovvkvk/OracleDraft/ddc2cd5ec94ca3ec82ac7e5ae7f073cb86f90723/"
+  },
+  {
+   "repo": "T8RIN/FridgeXLight",
+   "commit": "dd77e17dc0737e1f0a1a2668a9381838ba627fdf",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/T8RIN/FridgeXLight/dd77e17dc0737e1f0a1a2668a9381838ba627fdf/"
+  },
+  {
+   "repo": "TSG405/CPS-2021",
+   "commit": "963eda7ba46485bee1b8fcb2dbfbb161f7aaf401",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/TSG405/CPS-2021/963eda7ba46485bee1b8fcb2dbfbb161f7aaf401/"
+  },
+  {
+   "repo": "TangChr/php-dynamic-sqlite",
+   "commit": "23a3ee3c77d19a11183f702c9c3e4d997132cc0d",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/TangChr/php-dynamic-sqlite/23a3ee3c77d19a11183f702c9c3e4d997132cc0d/"
+  },
+  {
+   "repo": "TomasHubelbauer/sqlite-javascript",
+   "commit": "a0ecccad65cc4e3e1d948f0e999582bf2e23b25c",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/TomasHubelbauer/sqlite-javascript/a0ecccad65cc4e3e1d948f0e999582bf2e23b25c/"
+  },
+  {
+   "repo": "Type-32/tauri-sqlite-orm",
+   "commit": "0e548407a7a3c96a94307705ea17565a872ff6d7",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/Type-32/tauri-sqlite-orm/0e548407a7a3c96a94307705ea17565a872ff6d7/"
+  },
+  {
+   "repo": "Vaish2404/northwind-sql-analysis",
+   "commit": "4a40200471c46620c482d2eaae935da4878c6439",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/Vaish2404/northwind-sql-analysis/4a40200471c46620c482d2eaae935da4878c6439/"
+  },
+  {
+   "repo": "adrmrv/media-store-erp-express-js",
+   "commit": "9a33d5347732879808f0c2cefb5001b3764165a9",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/adrmrv/media-store-erp-express-js/9a33d5347732879808f0c2cefb5001b3764165a9/"
+  },
+  {
+   "repo": "akhil-dara/sqlite-gui-analyzer",
+   "commit": "df3c8bd2bb2be99974eec076546ec8f92923eb5d",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/akhil-dara/sqlite-gui-analyzer/df3c8bd2bb2be99974eec076546ec8f92923eb5d/"
+  },
+  {
+   "repo": "alankrantas/svelteapp-typescript-go",
+   "commit": "ea1410bb15d5871d2e9d32ff908e9451425c2a18",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/alankrantas/svelteapp-typescript-go/ea1410bb15d5871d2e9d32ff908e9451425c2a18/"
+  },
+  {
+   "repo": "alouiadel/olap-cubes-nosql",
+   "commit": "a8ed32afbf56feac878c22ba33e46335a666d2fa",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/alouiadel/olap-cubes-nosql/a8ed32afbf56feac878c22ba33e46335a666d2fa/"
+  },
+  {
+   "repo": "amirshnll/Persian-Swear-Words",
+   "commit": "0af4b1aa48ce08b5efafd138fc4557232d6a721d",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/amirshnll/Persian-Swear-Words/0af4b1aa48ce08b5efafd138fc4557232d6a721d/"
+  },
+  {
+   "repo": "aufarakha/Flask-Cloud-Bank",
+   "commit": "e2ad9bc2fcda7c13da3814fd51e33ca02cd885f9",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/aufarakha/Flask-Cloud-Bank/e2ad9bc2fcda7c13da3814fd51e33ca02cd885f9/"
+  },
+  {
+   "repo": "birg81/teachingCodeRepo",
+   "commit": "cc7a1a5f8d59886479ec289db0301580839c99d8",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/birg81/teachingCodeRepo/cc7a1a5f8d59886479ec289db0301580839c99d8/"
+  },
+  {
+   "repo": "bolt/bolt",
+   "commit": "391eecbe988e0cd5c25a7180ab65c82002fe18f3",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/bolt/bolt/391eecbe988e0cd5c25a7180ab65c82002fe18f3/"
+  },
+  {
+   "repo": "bradleygrant/sakila-sqlite3",
+   "commit": "9394b42d13888c3d3d3d56cd7e9c84fadafb71c7",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/bradleygrant/sakila-sqlite3/9394b42d13888c3d3d3d56cd7e9c84fadafb71c7/"
+  },
+  {
+   "repo": "brettkromkamp/contextualise",
+   "commit": "79128cc0a9e58739f3985747fb812c5cf918f682",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/brettkromkamp/contextualise/79128cc0a9e58739f3985747fb812c5cf918f682/"
+  },
+  {
+   "repo": "bytebase/employee-sample-database",
+   "commit": "d684589018654a5cfe7bc0d41e746d54cdd5ebb4",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/bytebase/employee-sample-database/d684589018654a5cfe7bc0d41e746d54cdd5ebb4/"
+  },
+  {
+   "repo": "cmail-mta/cmail",
+   "commit": "220d7111ee250a39e5c6a8fa5348e9363ed5d55e",
+   "license": "BSD-2-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/cmail-mta/cmail/220d7111ee250a39e5c6a8fa5348e9363ed5d55e/"
+  },
+  {
+   "repo": "colliery-io/graphqlite",
+   "commit": "22a375b30da846a1d48a14690c088c885eb7f0cf",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/colliery-io/graphqlite/22a375b30da846a1d48a14690c088c885eb7f0cf/"
+  },
+  {
+   "repo": "danxexe/tauri-sqlite-archive",
+   "commit": "65119acea831794db9a01fa570dbccc4b31194eb",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/danxexe/tauri-sqlite-archive/65119acea831794db9a01fa570dbccc4b31194eb/"
+  },
+  {
+   "repo": "dataserver/calendar_wallpaper",
+   "commit": "146616725d53311115fe683323e10957637f033c",
+   "license": "CC0-1.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/dataserver/calendar_wallpaper/146616725d53311115fe683323e10957637f033c/"
+  },
+  {
+   "repo": "deliciousNesquik/dynamic-data-hub",
+   "commit": "ce43fb3909db46c2937415ac0c88117e36e964e5",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/deliciousNesquik/dynamic-data-hub/ce43fb3909db46c2937415ac0c88117e36e964e5/"
+  },
+  {
+   "repo": "dotnetcore/FreeSql",
+   "commit": "d8308c7c055ae34a9f1cd1d2adedab0a1df89d98",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/dotnetcore/FreeSql/d8308c7c055ae34a9f1cd1d2adedab0a1df89d98/"
+  },
+  {
+   "repo": "evoluhq/evolu",
+   "commit": "4eedb2272841bdeb2d7c3387784ba157d2f33f1c",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/evoluhq/evolu/4eedb2272841bdeb2d7c3387784ba157d2f33f1c/"
+  },
+  {
+   "repo": "expandmade-tb/Northwind",
+   "commit": "430cd291f260da94db0e47647c5b39e7d0910cdc",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/expandmade-tb/Northwind/430cd291f260da94db0e47647c5b39e7d0910cdc/"
+  },
+  {
+   "repo": "fordes123/subtitles-view",
+   "commit": "f7a97b834a66ac5c5eb2d58219662dc6c3b55c93",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/fordes123/subtitles-view/f7a97b834a66ac5c5eb2d58219662dc6c3b55c93/"
+  },
+  {
+   "repo": "fr-ser/grafana-sqlite-datasource",
+   "commit": "82597c8aa74a4c878f5db0ea89fb6787f5a94fee",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/fr-ser/grafana-sqlite-datasource/82597c8aa74a4c878f5db0ea89fb6787f5a94fee/"
+  },
+  {
+   "repo": "g30613740/sql_data_pipeline",
+   "commit": "a6fb90747ae4c1c504096118b1c470718104edab",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/g30613740/sql_data_pipeline/a6fb90747ae4c1c504096118b1c470718104edab/"
+  },
+  {
+   "repo": "garrylachman/ElectroCRUD",
+   "commit": "9aa82f333790b395a7aae9a11a72da9e9b00e575",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/garrylachman/ElectroCRUD/9aa82f333790b395a7aae9a11a72da9e9b00e575/"
+  },
+  {
+   "repo": "gazeaugabriel-oss/SQLite-Practice",
+   "commit": "268f4971541bc4645d0ae34f760a920a8e41ac57",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/gazeaugabriel-oss/SQLite-Practice/268f4971541bc4645d0ae34f760a920a8e41ac57/"
+  },
+  {
+   "repo": "gil9red/SimplePyScripts",
+   "commit": "7e6688c22cd196a48229f9433b9a6245a3c70e94",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/gil9red/SimplePyScripts/7e6688c22cd196a48229f9433b9a6245a3c70e94/"
+  },
+  {
+   "repo": "glebarez/go-sqlite",
+   "commit": "1825f180df15d7092ef064e874193bc20cac664b",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/glebarez/go-sqlite/1825f180df15d7092ef064e874193bc20cac664b/"
+  },
+  {
+   "repo": "gocarlos/tools_scripts_dotfiles_examples",
+   "commit": "f2d285d9d6216f75fd0e7717fbae6afabe755fbb",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/gocarlos/tools_scripts_dotfiles_examples/f2d285d9d6216f75fd0e7717fbae6afabe755fbb/"
+  },
+  {
+   "repo": "greg-kennedy/TinyBlog",
+   "commit": "f161d906710dc2005f338b32adb9d141ad1e30b5",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/greg-kennedy/TinyBlog/f161d906710dc2005f338b32adb9d141ad1e30b5/"
+  },
+  {
+   "repo": "harismuneer/Clinic-Management-System-ASP.NET",
+   "commit": "aaeee7b4a6be2c0b05bf81af751c8473500d6891",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/harismuneer/Clinic-Management-System-ASP.NET/aaeee7b4a6be2c0b05bf81af751c8473500d6891/"
+  },
+  {
+   "repo": "imShakil/python-sqlite-practice",
+   "commit": "b77d5f4439b017658c7adbbc7bf164a5375e802b",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/imShakil/python-sqlite-practice/b77d5f4439b017658c7adbbc7bf164a5375e802b/"
+  },
+  {
+   "repo": "include-us/Face-Mask-Detection-Attendance-System",
+   "commit": "f00bae95030f836842986aeb47a2221bfcb04fa4",
+   "license": "Unlicense (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/include-us/Face-Mask-Detection-Attendance-System/f00bae95030f836842986aeb47a2221bfcb04fa4/"
+  },
+  {
+   "repo": "infinum/android_dbinspector",
+   "commit": "ba9eb570f11d7c1118e0f48806201c88b41b660f",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/infinum/android_dbinspector/ba9eb570f11d7c1118e0f48806201c88b41b660f/"
+  },
+  {
+   "repo": "isfegu/nextjs-sqlite",
+   "commit": "fe65b98ca16bc896de72132be350fe05e5bf8173",
+   "license": "Unlicense (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/isfegu/nextjs-sqlite/fe65b98ca16bc896de72132be350fe05e5bf8173/"
+  },
+  {
+   "repo": "jeffknupp/sandman2",
+   "commit": "715500f0d6806ad055766ecba0bd0e022f13a6f7",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/jeffknupp/sandman2/715500f0d6806ad055766ecba0bd0e022f13a6f7/"
+  },
+  {
+   "repo": "journeyapps/node-sqlcipher",
+   "commit": "5240d730c9c91a9f8d9f324ea4d547c4eedab17c",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/journeyapps/node-sqlcipher/5240d730c9c91a9f8d9f324ea4d547c4eedab17c/"
+  },
+  {
+   "repo": "julcnx/monthly-precipitation-grid",
+   "commit": "543a9f9663d0a2695fc62831cf56f4081cd8b665",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/julcnx/monthly-precipitation-grid/543a9f9663d0a2695fc62831cf56f4081cd8b665/"
+  },
+  {
+   "repo": "kafra237/brvm-market",
+   "commit": "e2f2f1a1551877ceac2b5a26b1839121212d9402",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/kafra237/brvm-market/e2f2f1a1551877ceac2b5a26b1839121212d9402/"
+  },
+  {
+   "repo": "kathyhernndez/hospital_falcon",
+   "commit": "765bd90cd0b763f66917da7a5c2ef0ad1170513e",
+   "license": "CC0-1.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/kathyhernndez/hospital_falcon/765bd90cd0b763f66917da7a5c2ef0ad1170513e/"
+  },
+  {
+   "repo": "kmranrg/BankWithUs_FullStack",
+   "commit": "b5c103609ded1a5c3be9c0775b8234a3b9072d3b",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/kmranrg/BankWithUs_FullStack/b5c103609ded1a5c3be9c0775b8234a3b9072d3b/"
+  },
+  {
+   "repo": "launchbadge/sqlx",
+   "commit": "af2b683a30e0612656f3ccbf04aa05851586202d",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/launchbadge/sqlx/af2b683a30e0612656f3ccbf04aa05851586202d/"
+  },
+  {
+   "repo": "lerocha/chinook-database",
+   "commit": "7f67772503d71ba90f19283c38e93923addb43fa",
+   "license": "MIT (its LICENSE.md text; GitHub reports NOASSERTION)",
+   "raw": "https://raw.githubusercontent.com/lerocha/chinook-database/7f67772503d71ba90f19283c38e93923addb43fa/"
+  },
+  {
+   "repo": "linq2db/linq2db",
+   "commit": "bdd37b3b59c28241940f30e593e0b19bd9ca3551",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/linq2db/linq2db/bdd37b3b59c28241940f30e593e0b19bd9ca3551/"
+  },
+  {
+   "repo": "little-brother/sqlite-example-databases",
+   "commit": "b9d6974c39e1fd58273080baebc33e53542056dc",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/little-brother/sqlite-example-databases/b9d6974c39e1fd58273080baebc33e53542056dc/"
+  },
+  {
+   "repo": "lkeey/Wave",
+   "commit": "dd2a60cda96e6558eba66e61f58c96271cc089d1",
+   "license": "CC0-1.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/lkeey/Wave/dd2a60cda96e6558eba66e61f58c96271cc089d1/"
+  },
+  {
+   "repo": "mizanur-rahman/sqlite-datasets",
+   "commit": "f2619ff1474c6d28f54c4cdb5169a0f144f13db8",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/mizanur-rahman/sqlite-datasets/f2619ff1474c6d28f54c4cdb5169a0f144f13db8/"
+  },
+  {
+   "repo": "mohammadjadallah/sqlite-viewer",
+   "commit": "e13a4edd2b3fbca1f658b7e832c9debdbecaf132",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/mohammadjadallah/sqlite-viewer/e13a4edd2b3fbca1f658b7e832c9debdbecaf132/"
+  },
+  {
+   "repo": "ncruces/go-sqlite3",
+   "commit": "bcc92cb738b95a539eb16eae0bc20edae43f7274",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/ncruces/go-sqlite3/bcc92cb738b95a539eb16eae0bc20edae43f7274/"
+  },
+  {
+   "repo": "nikita9604/Blogging-Website-using-Flask",
+   "commit": "8ab3ddd3e064923602d1bfe81730617cf8802223",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/nikita9604/Blogging-Website-using-Flask/8ab3ddd3e064923602d1bfe81730617cf8802223/"
+  },
+  {
+   "repo": "nikunjsingh93/react-glass-keep",
+   "commit": "10c7becfe1f640645c315eabb3b35c1fbffc3923",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/nikunjsingh93/react-glass-keep/10c7becfe1f640645c315eabb3b35c1fbffc3923/"
+  },
+  {
+   "repo": "njord-rs/njord",
+   "commit": "76a6f3a603162d7a788fc844dee0fbfb21349356",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/njord-rs/njord/76a6f3a603162d7a788fc844dee0fbfb21349356/"
+  },
+  {
+   "repo": "nnnSMM/Launcherg-Mod",
+   "commit": "5a14413b1219ebfae30cc0c9431f1e852962a350",
+   "license": "Unlicense (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/nnnSMM/Launcherg-Mod/5a14413b1219ebfae30cc0c9431f1e852962a350/"
+  },
+  {
+   "repo": "nopnop2002/esp32-idf-sqlite3",
+   "commit": "52a0d62cae413ca99efb07f3cc4aaa21d1c14f74",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/nopnop2002/esp32-idf-sqlite3/52a0d62cae413ca99efb07f3cc4aaa21d1c14f74/"
+  },
+  {
+   "repo": "okfde/django-datashow",
+   "commit": "b736d09821da9271abd705d0e6b656ccc696ac68",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/okfde/django-datashow/b736d09821da9271abd705d0e6b656ccc696ac68/"
+  },
+  {
+   "repo": "paulfitz/daff",
+   "commit": "ad5a02efd58ea7a2a70bb888f65ab610d136db28",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/paulfitz/daff/ad5a02efd58ea7a2a70bb888f65ab610d136db28/"
+  },
+  {
+   "repo": "phiresky/sql.js-httpvfs",
+   "commit": "c64536d2acc78feeac17c34bfa1895df01050129",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/phiresky/sql.js-httpvfs/c64536d2acc78feeac17c34bfa1895df01050129/"
+  },
+  {
+   "repo": "platipusica/jampy-posfixaliases",
+   "commit": "eab49dccd767ba10b681f96fd6d2bb298a6f425a",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/platipusica/jampy-posfixaliases/eab49dccd767ba10b681f96fd6d2bb298a6f425a/"
+  },
+  {
+   "repo": "pranaymethuku/bookstore-database",
+   "commit": "4d9b165e43d4fe05876be35c78a07d0e1658ccdd",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/pranaymethuku/bookstore-database/4d9b165e43d4fe05876be35c78a07d0e1658ccdd/"
+  },
+  {
+   "repo": "prowk/MoonSQLiteFile",
+   "commit": "9174322564af7cf7ac6a929023eb1d11297ff04f",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/prowk/MoonSQLiteFile/9174322564af7cf7ac6a929023eb1d11297ff04f/"
+  },
+  {
+   "repo": "rakibhossain72/IPGeoTracker",
+   "commit": "040557efa0be3d0d318d786bde0e30842733602a",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/rakibhossain72/IPGeoTracker/040557efa0be3d0d318d786bde0e30842733602a/"
+  },
+  {
+   "repo": "rqlite/rqlite",
+   "commit": "48d70ff96b2df0fe2fa1975f33d463f43ba27878",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/rqlite/rqlite/48d70ff96b2df0fe2fa1975f33d463f43ba27878/"
+  },
+  {
+   "repo": "samuel-jinadu/chinook-de-pipeline",
+   "commit": "80554bd7bfa34b78e3d72fc4951784fd0ee5ebf6",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/samuel-jinadu/chinook-de-pipeline/80554bd7bfa34b78e3d72fc4951784fd0ee5ebf6/"
+  },
+  {
+   "repo": "samuel-oldra/Blog",
+   "commit": "54b0300ba8a1305ebc4b55d2b2a267d313f0cc24",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/samuel-oldra/Blog/54b0300ba8a1305ebc4b55d2b2a267d313f0cc24/"
+  },
+  {
+   "repo": "samyfodil/musql",
+   "commit": "6691b77ad0d5f744920cccba5cb1e54f9d2688d8",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/samyfodil/musql/6691b77ad0d5f744920cccba5cb1e54f9d2688d8/"
+  },
+  {
+   "repo": "sergeyklay/cpp-project-template",
+   "commit": "3cc2bda2e02e43e1224e22387a98f24cbd0d79fe",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/sergeyklay/cpp-project-template/3cc2bda2e02e43e1224e22387a98f24cbd0d79fe/"
+  },
+  {
+   "repo": "shanmugharajk/react-point-of-sale",
+   "commit": "01e14682f2d567ccc7b53d603e8aeb161ee31feb",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/shanmugharajk/react-point-of-sale/01e14682f2d567ccc7b53d603e8aeb161ee31feb/"
+  },
+  {
+   "repo": "shizhigu/sqlite-viewer",
+   "commit": "52cda10ff123243488c2db2e8cde121c88e88118",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/shizhigu/sqlite-viewer/52cda10ff123243488c2db2e8cde121c88e88118/"
+  },
+  {
+   "repo": "siara-cc/esp32_arduino_sqlite3_lib",
+   "commit": "10fb9cfb254cf0261fdb298ee2d7ebc37973f907",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/siara-cc/esp32_arduino_sqlite3_lib/10fb9cfb254cf0261fdb298ee2d7ebc37973f907/"
+  },
+  {
+   "repo": "siara-cc/sakila_sqlite3",
+   "commit": "e1fe049ed8fc6c2d5f5d1c39ebe2fdc0a0b49578",
+   "license": "BSD-2-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/siara-cc/sakila_sqlite3/e1fe049ed8fc6c2d5f5d1c39ebe2fdc0a0b49578/"
+  },
+  {
+   "repo": "simonw/datasette",
+   "commit": "082df42e04e7ca8cb1270461ea5c04330a46152b",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/simonw/datasette/082df42e04e7ca8cb1270461ea5c04330a46152b/"
+  },
+  {
+   "repo": "smart-developer1791/preact-wasm-sqlite-forensics",
+   "commit": "15dcb54024687b4ca6866afb4fe7893d248f4263",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/smart-developer1791/preact-wasm-sqlite-forensics/15dcb54024687b4ca6866afb4fe7893d248f4263/"
+  },
+  {
+   "repo": "spandey1296/Todo-app",
+   "commit": "ab210d260c9b959d65da3e9be682f00962a8397f",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/spandey1296/Todo-app/ab210d260c9b959d65da3e9be682f00962a8397f/"
+  },
+  {
+   "repo": "spiderxp3/Blood-donation-system-backend",
+   "commit": "c0c43774a22f1d6c340baaa7a9078432cadf3947",
+   "license": "Unlicense (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/spiderxp3/Blood-donation-system-backend/c0c43774a22f1d6c340baaa7a9078432cadf3947/"
+  },
+  {
+   "repo": "sqldelight/sqldelight",
+   "commit": "74b446bc5bd960f238f681372aba0960714f810b",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/sqldelight/sqldelight/74b446bc5bd960f238f681372aba0960714f810b/"
+  },
+  {
+   "repo": "sqlite/sqlite",
+   "commit": "821bed3602c1a96ee8b09c78d6d794825856692c",
+   "license": "Public domain (https://sqlite.org/copyright.html)",
+   "raw": "https://raw.githubusercontent.com/sqlite/sqlite/821bed3602c1a96ee8b09c78d6d794825856692c/"
+  },
+  {
+   "repo": "steebchen/prisma-client-go",
+   "commit": "cde7c21a18eb0840403ea193fc721c8d9f848ab3",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/steebchen/prisma-client-go/cde7c21a18eb0840403ea193fc721c8d9f848ab3/"
+  },
+  {
+   "repo": "sunnyxtian/music-tour",
+   "commit": "6e58855f1726a2ddbc693e885cdf194baf1bb8a8",
+   "license": "CC0-1.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/sunnyxtian/music-tour/6e58855f1726a2ddbc693e885cdf194baf1bb8a8/"
+  },
+  {
+   "repo": "swapnilsparsh/Rescue",
+   "commit": "2ac91254c5bf85b18be23ce44bbb4f4b1949de39",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/swapnilsparsh/Rescue/2ac91254c5bf85b18be23ce44bbb4f4b1949de39/"
+  },
+  {
+   "repo": "sysid/bkmr",
+   "commit": "6cd0957e73fedca5885bd95ac8c305446c8f06b3",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/sysid/bkmr/6cd0957e73fedca5885bd95ac8c305446c8f06b3/"
+  },
+  {
+   "repo": "thedotmack/claude-mem",
+   "commit": "cbe257694dbd8a7f1981b9e3d1b3a06001daf0e7",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/thedotmack/claude-mem/cbe257694dbd8a7f1981b9e3d1b3a06001daf0e7/"
+  },
+  {
+   "repo": "theseus-rs/rsql",
+   "commit": "66685c7f82519fa6fec4543a468ed5d0fc6cc2c6",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/theseus-rs/rsql/66685c7f82519fa6fec4543a468ed5d0fc6cc2c6/"
+  },
+  {
+   "repo": "tobozo/ESP32-BLECollector",
+   "commit": "18929248287322d62b738d3ff0837313b71fd400",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/tobozo/ESP32-BLECollector/18929248287322d62b738d3ff0837313b71fd400/"
+  },
+  {
+   "repo": "tomasen/wordnet-sqlite",
+   "commit": "a3ad36f8c79177c601c9b9c80c98ce9a09089d96",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/tomasen/wordnet-sqlite/a3ad36f8c79177c601c9b9c80c98ce9a09089d96/"
+  },
+  {
+   "repo": "toxic-repos/toxic-repos",
+   "commit": "85621bdf82336c5e6f2a1b10f1efca1a37ffc4cb",
+   "license": "CC0-1.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/toxic-repos/toxic-repos/85621bdf82336c5e6f2a1b10f1efca1a37ffc4cb/"
+  },
+  {
+   "repo": "tursodatabase/libsql",
+   "commit": "a1d031cb602fedefbcf55c568e98e998a2274400",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/tursodatabase/libsql/a1d031cb602fedefbcf55c568e98e998a2274400/"
+  },
+  {
+   "repo": "udit-rawat/E2E-Sentiment",
+   "commit": "ebe4ec46174dfb8d828d229f61e1bf35ef24245b",
+   "license": "Unlicense (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/udit-rawat/E2E-Sentiment/ebe4ec46174dfb8d828d229f61e1bf35ef24245b/"
+  },
+  {
+   "repo": "utelle/SQLite3MultipleCiphers",
+   "commit": "37add0b6f85d5cf15cc7dcda76af015c333967c6",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/utelle/SQLite3MultipleCiphers/37add0b6f85d5cf15cc7dcda76af015c333967c6/"
+  },
+  {
+   "repo": "vulet/queryChain",
+   "commit": "2bd3675faed79528d5aeb7421ee6f34a1d0e43c1",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/vulet/queryChain/2bd3675faed79528d5aeb7421ee6f34a1d0e43c1/"
+  },
+  {
+   "repo": "whosonfirst/go-whosonfirst-spatial-sqlite",
+   "commit": "60edf92a42b0da9b80d650df3a18663a353c39de",
+   "license": "BSD-3-Clause (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/whosonfirst/go-whosonfirst-spatial-sqlite/60edf92a42b0da9b80d650df3a18663a353c39de/"
+  },
+  {
+   "repo": "xerial/sqlite-jdbc",
+   "commit": "6c0d4a2aef273257d3d15d4ab06a36393702f64b",
+   "license": "Apache-2.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/xerial/sqlite-jdbc/6c0d4a2aef273257d3d15d4ab06a36393702f64b/"
+  },
+  {
+   "repo": "xero/hypermedia-blog",
+   "commit": "437f2dd873631a64791d7f5225461a862db23f83",
+   "license": "CC0-1.0 (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/xero/hypermedia-blog/437f2dd873631a64791d7f5225461a862db23f83/"
+  },
+  {
+   "repo": "xo/usql",
+   "commit": "a21d3d6479baa252c9125c901ab680f54e64e8a8",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/xo/usql/a21d3d6479baa252c9125c901ab680f54e64e8a8/"
+  },
+  {
+   "repo": "zmrbak/SQLiteReverse",
+   "commit": "6eb5f820fa76610e66185fec04d95c6a990a00d8",
+   "license": "MIT (the repo's licence as GitHub reports it)",
+   "raw": "https://raw.githubusercontent.com/zmrbak/SQLiteReverse/6eb5f820fa76610e66185fec04d95c6a990a00d8/"
+  }
+ ],
+ "files": [
+  {
+   "src": 0,
+   "path": "output/aldi_products.db",
+   "bytes": 253952,
+   "sha256": "a03f39738bb8f848f9dd0307b96995ab66d47efea19fd855ad8c76491a337af1"
+  },
+  {
+   "src": 0,
+   "path": "output/autoscout24_vehicles.db",
+   "bytes": 90112,
+   "sha256": "058eb85ee8577b22898f34a549d4b9234328c60072510f2e9217214236fdd936"
+  },
+  {
+   "src": 1,
+   "path": "demo/data_to_be_packaged.db",
+   "bytes": 12288,
+   "sha256": "affd1f5a07287270c942ce9820facd7da0563c937246442ee358a233a32870ad"
+  },
+  {
+   "src": 2,
+   "path": "src/mazegame/assets/databases/accounts.db",
+   "bytes": 8192,
+   "sha256": "ab35ef10a244014a8261e7ee55c70a887c36ff1b49f712b6cb6b8e8b7dcc97ec"
+  },
+  {
+   "src": 2,
+   "path": "src/mazegame/assets/databases/records.db",
+   "bytes": 12288,
+   "sha256": "39e95f9bfdfd9d53311c436bfb97a297fffc8d9375224bdd74685f3096490c22"
+  },
+  {
+   "src": 3,
+   "path": "SQLite.viewer-Example/SQLite.viewer-Example/Sample DBs/chinook.sqlite",
+   "bytes": 884736,
+   "sha256": "d6c11e2ccda2a36883af57f031f76fbd55e247f3be1710c4c8aaa72ec06a18cb"
+  },
+  {
+   "src": 4,
+   "path": "db.sqlite3",
+   "bytes": 139264,
+   "sha256": "2318b7ccd45f5599376c40b37b3aca5d1bb960cbae422811a9bb6ed618049785"
+  },
+  {
+   "src": 5,
+   "path": "Examples/sample.sqlite",
+   "bytes": 20480,
+   "sha256": "cc83a77532ee8c4454e11ff179f6ff93d9c6e5cfecf278cad05d44cc67acee4d"
+  },
+  {
+   "src": 6,
+   "path": "demo.db",
+   "bytes": 1359872,
+   "sha256": "4f2221e69c0a0d0979ea9640bcac91860997e7080a39e3d2f4f0db79d0d3ab01"
+  },
+  {
+   "src": 7,
+   "path": "database_example.sqlite",
+   "bytes": 24576,
+   "sha256": "edc043a5a739c338f7f07803f15d1ecc1787dc182e0ad495567f6e31873c1d05"
+  },
+  {
+   "src": 8,
+   "path": "data/cache/active_cache.sqlite",
+   "bytes": 49152,
+   "sha256": "b462cd60732984cdf9b489acb4e75df5088ec75e5f6dbb297946395ab182155c"
+  },
+  {
+   "src": 9,
+   "path": "atmmanagementsys.sqlite",
+   "bytes": 11304960,
+   "sha256": "d0cae356a4710516bf5929b81fdbb1dd79731c102e372cd86df4bf91cc489bed"
+  },
+  {
+   "src": 9,
+   "path": "src/main/resources/AtmManagementSys.sqlite",
+   "bytes": 11304960,
+   "sha256": "8fa7e4c1af976d00efb789f4313280a5b32995b3ee59112411ef71143f1bac72"
+  },
+  {
+   "src": 10,
+   "path": "resources/images/icons/floppy-disk/Thumbs.db",
+   "bytes": 7168,
+   "sha256": "f3d13075bbf673cd85b5b905cf093ed7c5f1b6acc23945365a336cc493b40e4e"
+  },
+  {
+   "src": 11,
+   "path": "flask-api-chinook-db/chinook.db",
+   "bytes": 884736,
+   "sha256": "a6f8d1432b920624b7ee94eb677844911e461070e71842bad55702764bb0676b"
+  },
+  {
+   "src": 12,
+   "path": "EasiStock_Database.db",
+   "bytes": 16384,
+   "sha256": "f45279b2b518af3981797f8cbfae0fb8458d666e2c076a9382377dee45450427"
+  },
+  {
+   "src": 13,
+   "path": "app/src/main/assets/databases/SQLite.db",
+   "bytes": 12288,
+   "sha256": "ddd170d726467d5730c648486fa8e0e24496f3d1b70ea5c9889558e8f0a28c3a"
+  },
+  {
+   "src": 14,
+   "path": "XClipper.Tests/databases/20 approx (encrypted)/data.db",
+   "bytes": 98304,
+   "sha256": "1c666dfc978db24fd42a7a973659b7be553c32bbecf9a0da1274e7f65871686c"
+  },
+  {
+   "src": 14,
+   "path": "XClipper.Tests/databases/50 approx (unencrypted)/data.db",
+   "bytes": 81920,
+   "sha256": "9d341a66612b02334a23f7c293278c23e5bb467f0cd01fb108f44a701981abd4"
+  },
+  {
+   "src": 15,
+   "path": "dallas-ois.sqlite",
+   "bytes": 368640,
+   "sha256": "0d99c45e6231c13d6ee4c77640b97f5826d24bd206105e98ab644007d98a95e2"
+  },
+  {
+   "src": 16,
+   "path": "databases/bazzi.sqlite",
+   "bytes": 7016448,
+   "sha256": "9dbead4e9358cdc090d8c3db95c7856c962d3924d3b8dd5c590efe6529dab378"
+  },
+  {
+   "src": 16,
+   "path": "databases/duri.sqlite",
+   "bytes": 7118848,
+   "sha256": "ae49dae860351445cd3e93a9e4657de969bf0396daaa2259d0609a3216df1ca7"
+  },
+  {
+   "src": 16,
+   "path": "databases/hafs.sqlite",
+   "bytes": 7000064,
+   "sha256": "94783c83a593272e8a20cb1f03221fe8c7348f095c4ff1891b116bbe711dc410"
+  },
+  {
+   "src": 16,
+   "path": "databases/qaloon.sqlite",
+   "bytes": 7110656,
+   "sha256": "10bb41790e8516b9640f46c4564f8a6e7476dc60315e8d44403ccce618bc3f22"
+  },
+  {
+   "src": 16,
+   "path": "databases/qunbul.sqlite",
+   "bytes": 7016448,
+   "sha256": "78586acde3a6a95f97a060e46589018f64261946d0b5109f7b5bc45e7c759d8a"
+  },
+  {
+   "src": 16,
+   "path": "databases/quran_shubah.sqlite",
+   "bytes": 7000064,
+   "sha256": "d8a8c3253448b56bb33219e40e4ae816d3ef542ed76f0be4de21189048390b73"
+  },
+  {
+   "src": 16,
+   "path": "databases/quran_susi.sqlite",
+   "bytes": 7102464,
+   "sha256": "fc5e150de238db46277f87d02dfd16e269dad97e2d949daa35c221ced0894970"
+  },
+  {
+   "src": 16,
+   "path": "databases/quran_warsh.sqlite",
+   "bytes": 7122944,
+   "sha256": "e19414578056492153e2aab27609177ee0812e7a85182263f6fec5cfe3ab5b79"
+  },
+  {
+   "src": 17,
+   "path": "docs/demos/demo.db",
+   "bytes": 20480,
+   "sha256": "f91e160cd556fce67a48a6b3d497cf26d7dd74ce03a25b010ac8bd68c162e3ad"
+  },
+  {
+   "src": 18,
+   "path": "Databases/Backup/Logins.sqlite3",
+   "bytes": 16384,
+   "sha256": "d9444743c1425705ef3aff203fe86eb46f6a8928b6efc9aa92e8d04ad14813bb"
+  },
+  {
+   "src": 18,
+   "path": "Databases/Logins.sqlite3",
+   "bytes": 12288,
+   "sha256": "c61a24055ccdf302e48adc98bc50ddb10b001d860dd16600acede3fd23005277"
+  },
+  {
+   "src": 19,
+   "path": "examples/poem_example/posts.db",
+   "bytes": 20480,
+   "sha256": "6132e70f00efc2b25db9342ed462f65c563b1c01df75131cc55c23b70aab217a"
+  },
+  {
+   "src": 19,
+   "path": "examples/seaography_example/bakery.db",
+   "bytes": 36864,
+   "sha256": "e4a1d57c1c21b750cce28db0562ee70db054c26a24631b7bb968dcd6b02bf0f1"
+  },
+  {
+   "src": 20,
+   "path": "examples/sqlite/sakila.db",
+   "bytes": 5824512,
+   "sha256": "82ed3b1c641f3b1840ad39099c3a514a42ce5964c23a78043a0db13d870c5973"
+  },
+  {
+   "src": 21,
+   "path": "TelefonDefteri.db",
+   "bytes": 8192,
+   "sha256": "5e76e974a5b422767f8d07da8f595abcce7302273c9c97a529deb3aa422098f2"
+  },
+  {
+   "src": 22,
+   "path": "sql/database.db",
+   "bytes": 3174400,
+   "sha256": "680f59a4f5d55d8462451f282fd2bf3a201bd61a57a601403c0bc2a65da4e122"
+  },
+  {
+   "src": 23,
+   "path": "app/src/main/assets/FridgeXX.db",
+   "bytes": 950272,
+   "sha256": "97f22298d1d019a7a46ce083122b72b44667dacd558b947b7a385fb8d6920653"
+  },
+  {
+   "src": 23,
+   "path": "app/src/main/assets/FridgeXX_en.db",
+   "bytes": 950272,
+   "sha256": "eb4af75f482141478a9a64acb1172e6a00da7d22d26ec6fe251f42e6f3457ce3"
+  },
+  {
+   "src": 24,
+   "path": "Documents/CPS.sqlite",
+   "bytes": 16384,
+   "sha256": "c924323d6058f8520e8ecf8600bbc3480cafa802ea31e1be75fe22504763e14f"
+  },
+  {
+   "src": 25,
+   "path": "messages.db",
+   "bytes": 2048,
+   "sha256": "2af8aa91d0f2b05ea1a662bd2e97eca049028d0b24130dd676ea3b461a0c1099"
+  },
+  {
+   "src": 26,
+   "path": "Chinook_Sqlite.sqlite",
+   "bytes": 1067008,
+   "sha256": "f82efedb6c5c40734609e168bc5be5616a2eca6b90ed0048451a8674625e03a3"
+  },
+  {
+   "src": 27,
+   "path": "debug.db",
+   "bytes": 4096,
+   "sha256": "a209ba85773882b79b8147779c406fbb67a12dcb723ba7c4ea7ca3168e651cc8"
+  },
+  {
+   "src": 28,
+   "path": "Northwind_small.sqlite",
+   "bytes": 290816,
+   "sha256": "4a13fa29a14dc296e6306f490d6b75f898efaa727038a48d5ae3419f1ac3acfd"
+  },
+  {
+   "src": 29,
+   "path": "Chinook.db",
+   "bytes": 1128448,
+   "sha256": "9a6e48bf4ddc5d14297682c4eacd05b0124d95a7c3e5c61ed7b57de55a8610e7"
+  },
+  {
+   "src": 30,
+   "path": "test_data/wal_demo.db",
+   "bytes": 18403328,
+   "sha256": "db165022d6506e750250f4bfb10a82f2362aa7cc01a4e3275b6cbc7d7b60a0b4"
+  },
+  {
+   "src": 31,
+   "path": "db/data.sqlite3",
+   "bytes": 28672,
+   "sha256": "44895d49f2f74e7fe23f75ba849b4073277462b408ffe6a72327673584bdca0e"
+  },
+  {
+   "src": 32,
+   "path": "northwind_data/northwind.sqlite",
+   "bytes": 24702976,
+   "sha256": "2f4f5c68dfcd33ba27373eae48c7a4869800c68095ee0f9f0da494f83382a877"
+  },
+  {
+   "src": 33,
+   "path": ".vs/slnx.sqlite",
+   "bytes": 237568,
+   "sha256": "1c4b7b4bdc810a6fede9d08cb9678a16e10eeef4c1c9b7112bcdca12886d92d6"
+  },
+  {
+   "src": 34,
+   "path": "instance/bank.db",
+   "bytes": 28672,
+   "sha256": "98ee73b2c33c5e8c5475489e243fda82b576c3f0b643e94df0a07dffb648ab7a"
+  },
+  {
+   "src": 35,
+   "path": "AS-2023-2024/5X-TPSIT/es-09_2024-01-15_PeopleCRUD/v2.0-orm/PeopleDB.db",
+   "bytes": 8192,
+   "sha256": "68cccd2eb23072a6ba3f7c2f22f261f0ab9c2bab85eb5f4cf89089e084a26c4a"
+  },
+  {
+   "src": 35,
+   "path": "AS-2023-2024/5X-TPSIT/temporany/orm test/ormPythonDB.db",
+   "bytes": 8192,
+   "sha256": "1864d064b860b742b6ec88a789712281dbfb39492767ce73bc0d9fd0b2b3c984"
+  },
+  {
+   "src": 36,
+   "path": "tests/phpunit/unit/resources/db/bolt.db",
+   "bytes": 86016,
+   "sha256": "99a484c18cf0950bd90db0e082382440fe633afa2f1f7e6b6879ae747c88035c"
+  },
+  {
+   "src": 37,
+   "path": "sakila_master.db",
+   "bytes": 5791744,
+   "sha256": "88c91a4a1a6b61f9d3f35904c0a173c887b25e73f20c3c2fdb073818c06f4268"
+  },
+  {
+   "src": 38,
+   "path": "data/contextualise.sqlite3",
+   "bytes": 212992,
+   "sha256": "44b6907536153149c4ee17f0eff820f4b908bf209a7f4945f5746f6b3e4dbb59"
+  },
+  {
+   "src": 39,
+   "path": "sqlite/dataset_small/employee.db",
+   "bytes": 868352,
+   "sha256": "eb3b8d727ac7e37d7563277d556320bd3304dd132a3cb20d03e0fae53e43c3a2"
+  },
+  {
+   "src": 40,
+   "path": "master.db3",
+   "bytes": 147456,
+   "sha256": "cc2a2621a853d75f0b8ce80de146fed13ec9c27fdcd2ca5754793ebd2b6234d5"
+  },
+  {
+   "src": 40,
+   "path": "userdb.db3",
+   "bytes": 9216,
+   "sha256": "4be254769fa11b68d152676468c40ef5e89e846c5f578b9e36e453c2c7f96d0f"
+  },
+  {
+   "src": 41,
+   "path": "metis.db",
+   "bytes": 143360,
+   "sha256": "c57004d32b81c1bd673933ccfa3d2ce24e2ae19e81b882fee299e5a45b29b288"
+  },
+  {
+   "src": 42,
+   "path": "src-tauri/database.db3",
+   "bytes": 16384,
+   "sha256": "677986d915d035d81510f03df1f979edf896db170b8bab276af596555ea4f81c"
+  },
+  {
+   "src": 43,
+   "path": "db/events.sqlite3",
+   "bytes": 16384,
+   "sha256": "9281db965e412387c1e11890e5b4ef6e62e42c6b9c59576e83942dec6c083578"
+  },
+  {
+   "src": 44,
+   "path": ".vs/slnx.sqlite",
+   "bytes": 458752,
+   "sha256": "eee4f5aac2129981ba10979eb64db50c20cd3446f10eaa45d51edf03114c8679"
+  },
+  {
+   "src": 45,
+   "path": "Examples/aspnetcore_transaction/123.db",
+   "bytes": 16384,
+   "sha256": "229104c80c89de46f1820af8a1bac942e457054e49e78b8c59b2979a27081f97"
+  },
+  {
+   "src": 45,
+   "path": "Examples/base_entity/AspNetRoleClaims/ids_api.db",
+   "bytes": 311296,
+   "sha256": "e7a885302d92e4872a0d1930e525e62b98b3f876992ee989effd2f6b2c28280c"
+  },
+  {
+   "src": 46,
+   "path": "packages/nodejs/scripts/known-answer.db",
+   "bytes": 8192,
+   "sha256": "ebcfc0fb56c8c4387d72d7da50ddfc76eef53febb270d48d9ffdba90d3802a3b"
+  },
+  {
+   "src": 47,
+   "path": "storage/northwind.db",
+   "bytes": 16683008,
+   "sha256": "c0efee0101e656a60d655f42acdbfdcb9eefca96954240b1bf633e7630cb8ce3"
+  },
+  {
+   "src": 48,
+   "path": "src/main/resources/db/subtitles-view.sqlite",
+   "bytes": 53248,
+   "sha256": "a5ebee3d7c47f270ca5c00a28136ba65a2137e1da577c11467b431829b3fa7a8"
+  },
+  {
+   "src": 49,
+   "path": "grafana_config/data.db",
+   "bytes": 73728,
+   "sha256": "d09e25f21ec203ad1dd16570687289ac5b9a81bf84c3da9865432774afc04aba"
+  },
+  {
+   "src": 49,
+   "path": "grafana_config/other.db",
+   "bytes": 8192,
+   "sha256": "bde0b4744feff02d84e2dc879e37af0d1349414c233ec89a914e6b34c8e4bfe5"
+  },
+  {
+   "src": 50,
+   "path": "data/chinook.db",
+   "bytes": 1067008,
+   "sha256": "bdf635be69850bd3be09c9a2dbeef7ddfb80036bd3ef3381383cd03b61e4a61a"
+  },
+  {
+   "src": 51,
+   "path": "src/__tests__/data/chinook.db",
+   "bytes": 884580,
+   "sha256": "925250f5e3d915d4bfa483d4b3a78497b861a357fbe7625566efa3360e8aaab6"
+  },
+  {
+   "src": 52,
+   "path": "Chinook_Sqlite.sqlite",
+   "bytes": 1007616,
+   "sha256": "7651ba378ac2fcd0dfc3c66fb101f7a7eed3ba39a612ec642b96e20702061f15"
+  },
+  {
+   "src": 53,
+   "path": "analysis_append_game_date__sqlite_db__from__gist_commits/gist_commits.sqlite",
+   "bytes": 385024,
+   "sha256": "5950934aeb36fb6d820a584fa938da5a401c33dd9b399c039e705fc8c22c6e45"
+  },
+  {
+   "src": 53,
+   "path": "flask-paginate__example/test.db",
+   "bytes": 8192,
+   "sha256": "ae19728817683f9a05317b9f0506542c050844c8bc36d1344297e8bbb2e51d14"
+  },
+  {
+   "src": 53,
+   "path": "flask__jquery_easyui__examples/datagrid__games/games.sqlite",
+   "bytes": 60416,
+   "sha256": "6a5cf5c23fcb235d5fc679cc909d9e34bb2daa409fcbb76d38711c82adb218e2"
+  },
+  {
+   "src": 53,
+   "path": "flask__jquery_easyui__examples/static/js/jquery-easyui-1.6.3/themes/material-teal/images/Thumbs.db",
+   "bytes": 35328,
+   "sha256": "55a65a0b6ba99dedee285eb8459e0bc77b95dbc04d14cf7f43960146bcc4c650"
+  },
+  {
+   "src": 53,
+   "path": "for_games/Dark Souls/ru_darksouls_wikia_com__fandom__bosses/dumps/bosses_ds123.sqlite",
+   "bytes": 32768,
+   "sha256": "4f2038dfe1e7c1d648a87eb0e8bae5f04c7afba2e34f296b248728f9876359c7"
+  },
+  {
+   "src": 53,
+   "path": "peewee__examples/games_and_genres/games.sqlite",
+   "bytes": 36864,
+   "sha256": "a39bcccb6e6f7a342abd82b330da2548ddbf2c48b927e91e7d919d6d235934cd"
+  },
+  {
+   "src": 53,
+   "path": "peewee__examples/hello_world/my_database.sqlite",
+   "bytes": 8192,
+   "sha256": "e0e0560e0a61e74e85709eb7bf08ce2fdd69f4e59d7858d6e0734c8a29b130e5"
+  },
+  {
+   "src": 53,
+   "path": "peewee__examples/hello_world__diary/my_database.sqlite",
+   "bytes": 8192,
+   "sha256": "f50a82399a96914bcaa975019e2596089a5db9a3d5829d234e85ad10b5acba2d"
+  },
+  {
+   "src": 53,
+   "path": "peewee__examples/hello_world__diary__encryption_AES_key_for_evere_diary__with_master_key/my_database.sqlite",
+   "bytes": 8192,
+   "sha256": "d1a298d3a2d8fd730211f5a64fcc26c96cd76fe73f565094d7a37044a12bf71a"
+  },
+  {
+   "src": 53,
+   "path": "peewee__examples/hello_world__diary__encryption_all_in_one_AES/my_database.sqlite",
+   "bytes": 8192,
+   "sha256": "2f0d695794bb36653a07dc18afe0c513dd6879be3adfbbfeb7eb41355e0b765c"
+  },
+  {
+   "src": 53,
+   "path": "peewee__examples/persons/persons.sqlite",
+   "bytes": 16384,
+   "sha256": "c0e3237b6bbf8da0e7a9b7760b39f52c33b9cd7bc777f71c6a23a2288f009a93"
+  },
+  {
+   "src": 53,
+   "path": "qt__pyqt__pyside__pyqode/qt_fill_QTableWidget_from_SQL/games.sqlite",
+   "bytes": 77824,
+   "sha256": "e0b6524013cc5b280cc769c5bdb7bb740e3523efb57c42ab88ff2737e30246c1"
+  },
+  {
+   "src": 53,
+   "path": "qt__pyqt__pyside__pyqode/test_sql_fetchMore__QSqlTableModel_QSqlQueryModel/database.sqlite",
+   "bytes": 278528,
+   "sha256": "cbc5256be25f9011299a26870545a65636e42bd8a676afff1c362cdd55ac64cd"
+  },
+  {
+   "src": 53,
+   "path": "word_to_emoji/database/database.sqlite",
+   "bytes": 299008,
+   "sha256": "36a12c753c07be0cd8c3ad78f377425fcf37f07f92f12e50df163415b9c161ae"
+  },
+  {
+   "src": 54,
+   "path": "embed.db",
+   "bytes": 8192,
+   "sha256": "74be192f1e1efe9962b29e50a0325413a93b218ba21706d1b846b1fd4bd28948"
+  },
+  {
+   "src": 54,
+   "path": "embed2.db",
+   "bytes": 8192,
+   "sha256": "f6c2c396abd1881d035bd709f16e0804809a3d08c0d35b9c1f2e4220e7593402"
+  },
+  {
+   "src": 55,
+   "path": "example_packages/db_manager/data/data_base.db",
+   "bytes": 192512,
+   "sha256": "a7b940f45f9f4679a98639a9ea4535ac341173120deb581d38854a81c6d5f80b"
+  },
+  {
+   "src": 56,
+   "path": "admin/tinyblog.db",
+   "bytes": 12288,
+   "sha256": "f83d6dbf61f538bc6e71880ece315cb2855a5dde9da9884808ffdf64e57544f7"
+  },
+  {
+   "src": 57,
+   "path": "Code/.vs/DBProject.sqlite",
+   "bytes": 487424,
+   "sha256": "1bdc144a867770766f49996386d33b4a9a0b1cf5ba257490c0c8447ab293c50d"
+  },
+  {
+   "src": 57,
+   "path": "Code/.vs/slnx.sqlite",
+   "bytes": 802816,
+   "sha256": "52b4e3dc8180c92d6e6c76b46f582b648cef89151eca3159e1996da38fd8ae09"
+  },
+  {
+   "src": 58,
+   "path": "src/main/data/test.db",
+   "bytes": 12288,
+   "sha256": "377d1da9fdcad6b58326726df351a5cff21ba57798795f1f1530772acecd3608"
+  },
+  {
+   "src": 59,
+   "path": "databases/users_info.db",
+   "bytes": 16384,
+   "sha256": "446615a8e7da670103b92252964a9b549cf3506fb671a32c9c41026c7c8c50b9"
+  },
+  {
+   "src": 60,
+   "path": "sample/src/main/assets/databases/blog.db",
+   "bytes": 135168,
+   "sha256": "93019ffabb1491382e118a8b5c04499e0f152fed2e15bc94857beea442b76e38"
+  },
+  {
+   "src": 60,
+   "path": "sample/src/main/assets/databases/northwind.sqlite",
+   "bytes": 32235520,
+   "sha256": "8302f9e2163907c5140cbb7f4a5cd112406584f5ee4cedcc856a895a1d153752"
+  },
+  {
+   "src": 61,
+   "path": "database/db.sqlite",
+   "bytes": 16384,
+   "sha256": "15b6820328603558fbfb459b4240cb6948eb010bed5216783797edcdaff76ccb"
+  },
+  {
+   "src": 62,
+   "path": "db.sqlite3",
+   "bytes": 864256,
+   "sha256": "e0fb0c73ba475f279f1b7888cfa9c175d620c36f12b1191aaf19d6feb7bea9ac"
+  },
+  {
+   "src": 62,
+   "path": "examples/blog.sqlite3",
+   "bytes": 24576,
+   "sha256": "ea46c2b87db16cb99a3872d9154184c657b6492cefb1f9f6574d2aac3d3d0a38"
+  },
+  {
+   "src": 62,
+   "path": "examples/db.sqlite3",
+   "bytes": 1067008,
+   "sha256": "44efa1cc83590159a82596f17b2bee5419db271429383560793dab7c699c4969"
+  },
+  {
+   "src": 63,
+   "path": "test/support/prepare.db",
+   "bytes": 161792,
+   "sha256": "a3497ebf5708c355e041a97d88bec3d70b455338c8681dee58fa6b4064d38e79"
+  },
+  {
+   "src": 64,
+   "path": "data/precip_grid.sqlite",
+   "bytes": 6344704,
+   "sha256": "ce17bd4c71f00fb356bf7ceb85ee8587b648ce92d0f434d386ed61910782b1ba"
+  },
+  {
+   "src": 65,
+   "path": "data/brvm_history.sqlite",
+   "bytes": 15585280,
+   "sha256": "691939d8a5b25c1a19ba4083fc71af73278016e11af8cf01f55d485b1f07e3d4"
+  },
+  {
+   "src": 66,
+   "path": "hospitales.db",
+   "bytes": 20480,
+   "sha256": "111ec481ebc8b67115f70317469ffc0330772389301534e55b0c4d3a515dae36"
+  },
+  {
+   "src": 67,
+   "path": "Bank_DB.sqlite",
+   "bytes": 8192,
+   "sha256": "bb41ee2ff19f4bcf1a42bdbc37179064dc38042e09bf2f9172cc996fe32a9cce"
+  },
+  {
+   "src": 68,
+   "path": "tests/sqlite/sqlite.db",
+   "bytes": 36864,
+   "sha256": "b2d21ebdabfef366991a5e7756c33424ec44154af04402fa42af9e62ad83545a"
+  },
+  {
+   "src": 69,
+   "path": "ChinookDatabase/DataSources/Chinook_Sqlite_AutoIncrementPKs.sqlite",
+   "bytes": 1011712,
+   "sha256": "bd161873d262799877a813d24f269a9e5c5fab07e1bb131620871570455fc678"
+  },
+  {
+   "src": 70,
+   "path": "Data/Northwind.MS.sqlite",
+   "bytes": 616448,
+   "sha256": "55bd22438572710ce5f1557be08e011af34132cbe2d1323af0feedd4277a2fa6"
+  },
+  {
+   "src": 70,
+   "path": "Data/TestData.MS.sqlite",
+   "bytes": 44032,
+   "sha256": "01269b8cd0c1c4b860e43ab118f7a14227dbdb47f8d9bd5dbdfe16f97b9dedb7"
+  },
+  {
+   "src": 70,
+   "path": "Data/TestData.MiniProfiler.Mapped.sqlite",
+   "bytes": 34816,
+   "sha256": "795d3969f454591c80cdc246522ae7b361156527f4ef3a9b0a0352e46e1aaf17"
+  },
+  {
+   "src": 71,
+   "path": "bookstore/bookstore.sqlite",
+   "bytes": 45056,
+   "sha256": "0098dca1f8e325308f5fe5a6d125ae87fdfbb1f5c8dbc36315435b84a7149968"
+  },
+  {
+   "src": 71,
+   "path": "chinook/chinook.sqlite",
+   "bytes": 765952,
+   "sha256": "80febb46571210a1597ba8a966e3ed65bee9ef819cd5a3ba0a07ff554d34809e"
+  },
+  {
+   "src": 71,
+   "path": "northwind/northwind.sqlite",
+   "bytes": 31596544,
+   "sha256": "8fed67bf08549f2b3a07f4c65f2c41dfc0f12e5b007f0cf25526534d8a69f01d"
+  },
+  {
+   "src": 71,
+   "path": "world/world.sqlite",
+   "bytes": 249856,
+   "sha256": "89a0071a841c24c502391fd325b244f1ce9bcbf855b8ebfef31cfdd0ff870c2b"
+  },
+  {
+   "src": 72,
+   "path": "db.sqlite3",
+   "bytes": 462848,
+   "sha256": "2c482a82e548fb00dc2ecc0d00d6a13154523b4f510ae14ed30835b32c9d8d98"
+  },
+  {
+   "src": 73,
+   "path": "data/meal.db",
+   "bytes": 10649600,
+   "sha256": "4f2c9dacc00c11906645e0b743419f5ab55753b98154153a8a4109c6fb34866f"
+  },
+  {
+   "src": 73,
+   "path": "data/retail_data.db",
+   "bytes": 22208512,
+   "sha256": "f17fe1f626bb2dcacffee817dd3a17de7c1dcf6209f121e2ae5f7b6db87d690f"
+  },
+  {
+   "src": 74,
+   "path": "database.sqlite",
+   "bytes": 1069056,
+   "sha256": "1273ef3cd703b73ea7899a0e6e08e951465a056f644df6cf3b8db0948c9c4665"
+  },
+  {
+   "src": 75,
+   "path": "ext/bloom/testdata/bloom.db",
+   "bytes": 1024,
+   "sha256": "a487431e4ad74e63692f8a1548ce4928c5e4c99c3bb5cf64668397d1570b60c5"
+  },
+  {
+   "src": 75,
+   "path": "ext/serdes/testdata/wal.db",
+   "bytes": 512,
+   "sha256": "15f5e8de26e2aa5cd19b22f5ca2d27d78a60fa2252f79152b04a64fc3bbe671a"
+  },
+  {
+   "src": 75,
+   "path": "tests/testdata/cksm.db",
+   "bytes": 1024,
+   "sha256": "312551255e9b46a99812b211b2fddd75ac492f1ce85d8f70696e91db47eb3fa9"
+  },
+  {
+   "src": 75,
+   "path": "tests/testdata/utf16be.db",
+   "bytes": 512,
+   "sha256": "0245db02d466da6b9e2c25500e8919631c6bbe4d3deb5ec2ec014056953e8642"
+  },
+  {
+   "src": 75,
+   "path": "tests/testdata/wal.db",
+   "bytes": 512,
+   "sha256": "e00fb72fd9f75d30a0accb27eb02c516141beb8ebd62dbb9e96eb340b9eef0c9"
+  },
+  {
+   "src": 75,
+   "path": "vfs/adiantum/testdata/test.db",
+   "bytes": 8192,
+   "sha256": "9ec9e0bfc360a5c46845c9694b289dee6d66cd3597e0fdc750e3f28435cf6a77"
+  },
+  {
+   "src": 75,
+   "path": "vfs/memdb/testdata/test.db",
+   "bytes": 1024,
+   "sha256": "9d1fa0108a4f206fe98382c95adcb895012cfef5b5e7ab2f7102e0ee3ecb88d7"
+  },
+  {
+   "src": 75,
+   "path": "vfs/xts/testdata/test.db",
+   "bytes": 8192,
+   "sha256": "1b8fe9621e94595e33fb1475f608a1668c2c0161b86df986572c81399d8430c5"
+  },
+  {
+   "src": 76,
+   "path": "blog.db",
+   "bytes": 4096,
+   "sha256": "93f74102001d0f055305b89e03443f9f62a76b82dc2e71bf41c95778c017a4cb"
+  },
+  {
+   "src": 77,
+   "path": "data/notes.db",
+   "bytes": 4096,
+   "sha256": "d405fbc2df562fce249630e4ce77beebfb8bfd930b23db6660d919028115b515"
+  },
+  {
+   "src": 78,
+   "path": "njord/db/insert.db",
+   "bytes": 10317824,
+   "sha256": "87b525f515af450bce5268bc8c8806768e152f0f2c8ea3af198ddcf0804957a4"
+  },
+  {
+   "src": 78,
+   "path": "njord/db/open.db",
+   "bytes": 8192,
+   "sha256": "2bc3ac98550e6b2e3110c3d452492ba062cc722dea418b93acf1314054303b7d"
+  },
+  {
+   "src": 78,
+   "path": "njord/db/select.db",
+   "bytes": 12288,
+   "sha256": "4fb233ea0e95e40c72e330955a225287a481be564d45b6a08e3512d40bf30c30"
+  },
+  {
+   "src": 78,
+   "path": "njord/db/select_join.db",
+   "bytes": 12288,
+   "sha256": "afd624e3938166140fcd54db088d0f9174e236db45743e3cd0c21b486d3be013"
+  },
+  {
+   "src": 78,
+   "path": "njord_examples/sqlite/neo.db",
+   "bytes": 20480,
+   "sha256": "2123b0dec0775f1531c4efe836ce0e54a7a389e82af112294b0d593b881031cc"
+  },
+  {
+   "src": 79,
+   "path": "src-tauri/launcherg_sqlite.db3",
+   "bytes": 57344,
+   "sha256": "65d0df28362609137d5943f18d3960937012fb9cd030c87a069f04d758c19a2b"
+  },
+  {
+   "src": 80,
+   "path": "sd_mmc/data/census2000names.db",
+   "bytes": 22136832,
+   "sha256": "3d3ca4a6c24ba7248d1c981de392dd972403dfcf28b159f190ecf886abc8bf0d"
+  },
+  {
+   "src": 80,
+   "path": "sd_mmc/data/mdr512.db",
+   "bytes": 22777344,
+   "sha256": "8a1dec28b78e2a053ca84f86f4adb54a33aadfdc4b1cf1727856d1a54091c948"
+  },
+  {
+   "src": 81,
+   "path": "tests/data/sample.db",
+   "bytes": 69632,
+   "sha256": "25da1e6548994739fa1892f6c8a57de4da9405b5bcebf25634ae32291eb1d463"
+  },
+  {
+   "src": 82,
+   "path": "test/sqlite/awkward.sqlite",
+   "bytes": 3072,
+   "sha256": "49a19051362787e6cb3771c22f1108457d8ee5e5d96ae92493f747fdba254a8b"
+  },
+  {
+   "src": 82,
+   "path": "test/sqlite/blobby1.sqlite",
+   "bytes": 12288,
+   "sha256": "16a56d65cfdf2e68eaa68bc46fb6c6e50db8f81cab52aa4478bf8624dffdff6a"
+  },
+  {
+   "src": 82,
+   "path": "test/sqlite/blobby2.sqlite",
+   "bytes": 12288,
+   "sha256": "b32d8de9d62ce3ffeed7cb66fff06d543bcf28f1faa52409e43b7c1c58f31df3"
+  },
+  {
+   "src": 83,
+   "path": "example/example.sqlite3",
+   "bytes": 8192,
+   "sha256": "7b35b27f4e252e0c2227fec79421eb234c992d18bcf2cff04523d394e97b44c1"
+  },
+  {
+   "src": 83,
+   "path": "sql.js/test/issue55.db",
+   "bytes": 152576,
+   "sha256": "85afb9965dbb374c25e8719662c9415e28807f35557ebf21905fcf6ed0bfc453"
+  },
+  {
+   "src": 83,
+   "path": "sql.js/test/test.sqlite",
+   "bytes": 3072,
+   "sha256": "6501122d267e7284cf7a102b7ad3edc9b67b828144c2d15d08e7ce81fcac7250"
+  },
+  {
+   "src": 84,
+   "path": "admin.sqlite",
+   "bytes": 82944,
+   "sha256": "c9474d232fc722e1523ae2c681e02155de17e80fb38c28cabecf12e11d161f72"
+  },
+  {
+   "src": 84,
+   "path": "aliases.sqlite",
+   "bytes": 12288,
+   "sha256": "6ef12f0dbe491e699164b8a44eea3d7c46bb30ebb95c7b424dcc648591b0689c"
+  },
+  {
+   "src": 84,
+   "path": "als.sqlite",
+   "bytes": 13312,
+   "sha256": "2887bdcee950d19f298f48a82294e778448c2a11083452f32c5b726c712e7efe"
+  },
+  {
+   "src": 84,
+   "path": "jam/langs.sqlite",
+   "bytes": 75776,
+   "sha256": "9b593bf6d8e6ed635ac9276fa70db2532403a7604d38931527089a9d7c8ea146"
+  },
+  {
+   "src": 84,
+   "path": "jam/project/admin.sqlite",
+   "bytes": 80896,
+   "sha256": "867abd12936dc81ea0f3669b59c8ac9c2b255cebcd748017b3abf52850e63324"
+  },
+  {
+   "src": 85,
+   "path": "database/bookstore.db",
+   "bytes": 172032,
+   "sha256": "7e20080810460a1f54d60ce584d6a7dc7bce48fa50c9ee7f7c89b307aa6e0ad8"
+  },
+  {
+   "src": 86,
+   "path": "fixtures/btree.sqlite",
+   "bytes": 101376,
+   "sha256": "2bddbf03fe8981b081a383e4d28a71fc52d0164177f3d0dd5cfbb23effc69923"
+  },
+  {
+   "src": 86,
+   "path": "fixtures/cli-contract/bad-magic.db",
+   "bytes": 512,
+   "sha256": "f2e2424ab5ef71ad5d05eea3adac8cc67a764170f439383682d6c2ce9344b2fe"
+  },
+  {
+   "src": 86,
+   "path": "fixtures/cli-contract/empty.db",
+   "bytes": 512,
+   "sha256": "911a9c8b4d0ad7405a92ad9edcbef6bccadde04181233e05f915fbca03fce36b"
+  },
+  {
+   "src": 86,
+   "path": "fixtures/core.sqlite",
+   "bytes": 49152,
+   "sha256": "1506a0b894a178eb4314f14e647aab7da3d4df0d2291733a75c87c079ff01859"
+  },
+  {
+   "src": 86,
+   "path": "fixtures/page65536.sqlite",
+   "bytes": 131072,
+   "sha256": "67536a0fb3c5b18a10e1086abe48a8533a6393ded25399d97b151083a5f490bd"
+  },
+  {
+   "src": 86,
+   "path": "fixtures/regressions/range-fault-two-pages.sqlite",
+   "bytes": 1024,
+   "sha256": "5827093f9ee5c4debbc06343fac0bf6fff289ca7e4d95f171ed0eb4fbae447d0"
+  },
+  {
+   "src": 86,
+   "path": "fixtures/regressions/wal-large-commit.base.sqlite",
+   "bytes": 1024,
+   "sha256": "5115f7193f5f0f66d3248d1b4e01b570c430d7b66084643143fa51a93453a62d"
+  },
+  {
+   "src": 86,
+   "path": "fixtures/regressions/wal-large-commit.sqlite",
+   "bytes": 1104,
+   "sha256": "12c789b5daca4388c1149493000b0618dbacf6fa5bf36663c478ebf00c57f0f1"
+  },
+  {
+   "src": 86,
+   "path": "fixtures/utf16be.sqlite",
+   "bytes": 1024,
+   "sha256": "67d37de69e88d65ea51878d15eb6295928e2733658b7b46a11fbe437bb57856a"
+  },
+  {
+   "src": 87,
+   "path": "utils/dataset.db",
+   "bytes": 11735040,
+   "sha256": "3dfccd28b0555b66ec54399ab3b61442e61c0cddcf690f6d05e18430f81f60bc"
+  },
+  {
+   "src": 88,
+   "path": "db/wal/testdata/compacting-scanner/full-cycle/fc.db",
+   "bytes": 4096,
+   "sha256": "f55d6e00e9663e42b99cd12895745c40aa8735ddf51375b1dd3d4bd232c8b5ff"
+  },
+  {
+   "src": 88,
+   "path": "snapshot/plan/testdata/main.db",
+   "bytes": 8192,
+   "sha256": "6b5fd781a27f9f3990bc9d5dcd50a988c5f14ca78e9769a3390284ba4a8c7753"
+  },
+  {
+   "src": 88,
+   "path": "snapshot/testdata/db-and-wals/full2.db",
+   "bytes": 12288,
+   "sha256": "d5896cec069680da76dd43e0eeb77699b8ab94d2ffc2abb8e924050d70032e5e"
+  },
+  {
+   "src": 88,
+   "path": "store/testdata/load.sqlite",
+   "bytes": 8192,
+   "sha256": "796a5a7629d805ac59e843f75f9721ad1a87dc1cb0c875ac9fc84ca61c9b34bd"
+  },
+  {
+   "src": 88,
+   "path": "system_test/e2e/testdata/1000-numbers.db",
+   "bytes": 24576,
+   "sha256": "c3f5853e0909686c992f9442ef46f500123bb326e1085a29c6a8e87addbbf511"
+  },
+  {
+   "src": 88,
+   "path": "system_test/e2e/testdata/v7/data.1/raft.db",
+   "bytes": 65536,
+   "sha256": "048510d8185174b2471d675bd868fb5c8434c4020a8136ec7f94f188321fd741"
+  },
+  {
+   "src": 88,
+   "path": "system_test/e2e/testdata/v7/data.3/raft.db",
+   "bytes": 65536,
+   "sha256": "e817da5f36a2809ac60db15eeb34548406b90f025df7a41afba84a0d57179547"
+  },
+  {
+   "src": 88,
+   "path": "system_test/e2e/testdata/v8/chunked/raft.db",
+   "bytes": 65536,
+   "sha256": "1639edf3a54e00d9a7a2e1d5eedf438d00d852b0902dbcfc0c3b48c89c21ecd2"
+  },
+  {
+   "src": 88,
+   "path": "system_test/e2e/testdata/v9/data.1/raft.db",
+   "bytes": 65536,
+   "sha256": "fae6cfe423b31d96955355f2a111633b1d9790e09fd4a5b9f44cabe8822de197"
+  },
+  {
+   "src": 88,
+   "path": "system_test/e2e/testdata/v9/data.2/db.sqlite",
+   "bytes": 4096,
+   "sha256": "2fb9e76bc8b8bb820a77e21342abe7b079f687749503315e13c0cf95106675e0"
+  },
+  {
+   "src": 88,
+   "path": "system_test/testdata/v7.0.0-data/raft.db",
+   "bytes": 65536,
+   "sha256": "45841d5d97a138c8ed52aaa0b8135ac05b2439ee87131c86c30655081f88ae07"
+  },
+  {
+   "src": 88,
+   "path": "system_test/testdata/v7.9.2-data/raft.db",
+   "bytes": 65536,
+   "sha256": "6534b197aeb7d9f8102edc93dc07c06d4e88032aefa788d9386c3cd97d5a1796"
+  },
+  {
+   "src": 88,
+   "path": "system_test/testdata/v9.4.1-data-with-snapshots/raft.db",
+   "bytes": 65536,
+   "sha256": "f7cc32273ceec2f68ce5d43f2dd768f7c67c8b857441ef39b1a668111cee05f5"
+  },
+  {
+   "src": 89,
+   "path": "data/Chinook_Sqlite.sqlite",
+   "bytes": 1040384,
+   "sha256": "22b79a881755a4c5fdef5aabe7ae596502677442d816afa14b260e103cbf1146"
+  },
+  {
+   "src": 90,
+   "path": "db.sqlite3",
+   "bytes": 147456,
+   "sha256": "43898d2aecd509c2139721a2fc50a2e8849ae9b1fd2a4d3cc5c759ca8f9e4707"
+  },
+  {
+   "src": 91,
+   "path": "compat-harness/testdata/turso-sqltests/database/testing_legacy_unquoted_view_columns.db",
+   "bytes": 8192,
+   "sha256": "bb8871507c3e5dd88d3e077f2dfe839a320c5b317d7d47ca6f011374fca22079"
+  },
+  {
+   "src": 91,
+   "path": "compat-harness/testdata/turso-sqltests/database/testing_small.db",
+   "bytes": 8192,
+   "sha256": "2c1ba81e7d290142ebca9429203436f27d29eef4c329c78edbf932ac4ebc352a"
+  },
+  {
+   "src": 91,
+   "path": "compat-harness/testdata/turso-sqltests/database/testing_user_version_10.db",
+   "bytes": 4096,
+   "sha256": "b554297a8ebe6ca0151abfb0be05725cf15bc7f71dda328af28374a4ea082612"
+  },
+  {
+   "src": 92,
+   "path": "data/stars.sqlite",
+   "bytes": 602,
+   "sha256": "6e63230012e94e2cbc642e962e6de7b9d414e8a2b0bf937969a8c916e4f55120"
+  },
+  {
+   "src": 93,
+   "path": "api/database.sqlite",
+   "bytes": 143360,
+   "sha256": "4361008cf75d4363900e9b451699212906ed60d74b92257ce05a299b788bb463"
+  },
+  {
+   "src": 94,
+   "path": "samples/ecommerce.sqlite",
+   "bytes": 3538944,
+   "sha256": "9a1b31277667234cb0312cf9a08a743ef97650118567a4af2ae41d310e163378"
+  },
+  {
+   "src": 95,
+   "path": "examples/sqlite3_sdmmc/data/babynames-gendered-2015.db",
+   "bytes": 8088064,
+   "sha256": "af639d7bd4cc2dcb64a8b7a6465c70585b8f8ea74a2cf736d4ebe9330328dc05"
+  },
+  {
+   "src": 95,
+   "path": "examples/sqlite3_webquery/data/babyname.db",
+   "bytes": 1598976,
+   "sha256": "ffd499bc1193f9a465562b70517f2695de864c519e24b443f13cb753933a60c3"
+  },
+  {
+   "src": 96,
+   "path": "sakila.db",
+   "bytes": 3235840,
+   "sha256": "9bea67640a7b2a3bf889bc7058f87187a52cd2dc0bfe94d102e35f439504125c"
+  },
+  {
+   "src": 97,
+   "path": "tests/spatialite.db",
+   "bytes": 221184,
+   "sha256": "c10c0ee9050e48bab6b4ad31d76d13f23c2aeff768a61a9ae0141b5fa72daecd"
+  },
+  {
+   "src": 98,
+   "path": "public/sample-forensics-after.sqlite",
+   "bytes": 57344,
+   "sha256": "acf4a35ac8ea555ece1a31244c33e61ee81bb6e1ab0393c37f2eb5367a7e6ddc"
+  },
+  {
+   "src": 98,
+   "path": "public/sample-forensics.sqlite",
+   "bytes": 53248,
+   "sha256": "9810a0945ee226a9d4197def85a9adc5c6cf4b2f07df5e4b02d20636c72c0550"
+  },
+  {
+   "src": 99,
+   "path": "todoapp/db.sqlite3",
+   "bytes": 135168,
+   "sha256": "70213dc4234e98f75165533d08a34d746b41db0a44ee7ac889813e257f96c5bf"
+  },
+  {
+   "src": 100,
+   "path": "db.sqlite3",
+   "bytes": 167936,
+   "sha256": "fd52d5540f7093adfe2d43e70439af90c9a0d017aca136c37c6154b59521dfc7"
+  },
+  {
+   "src": 101,
+   "path": "sqldelight-gradle-plugin/src/test/integration-multiplatform-async/src/commonMain/sqldelight/1.db",
+   "bytes": 28672,
+   "sha256": "4d3d210a5307ebe10783037d8ae44fb788fc7d11638ef63ab207b9431322b6c0"
+  },
+  {
+   "src": 101,
+   "path": "sqldelight-gradle-plugin/src/test/migration-definition-failure/src/main/sqldelight/migrations/1.db",
+   "bytes": 8192,
+   "sha256": "1eaa1ddfa8a3b8dbbc64281b4b40a0b5c230c642d742a0a3665aafa0a4cf81d0"
+  },
+  {
+   "src": 101,
+   "path": "sqldelight-gradle-plugin/src/test/migration-foreign-key-stress-test/src/main/sqldelight/migrations/1.db",
+   "bytes": 53248,
+   "sha256": "c117dcd7d95d4cf659515845a19caaaa955fb1eb14dd730523c16f997143cae8"
+  },
+  {
+   "src": 101,
+   "path": "sqldelight-gradle-plugin/src/test/migration-success-db-directory-name/src/main/sqldelight/migrations/1.db",
+   "bytes": 12288,
+   "sha256": "127b58863bac22ed61a49cc1969a4d132a939077a628e80954dd0ca172eb2a68"
+  },
+  {
+   "src": 101,
+   "path": "sqldelight-gradle-plugin/src/test/migration-success-initial-version-not-one/src/main/sqldelight/databases/150.db",
+   "bytes": 8192,
+   "sha256": "9d2331377c8f4a7ba759957bc3dd6e9ea942b3d09c5357eb823515a2d23861b0"
+  },
+  {
+   "src": 102,
+   "path": "test/dbfuzz2-seed1.db",
+   "bytes": 3584,
+   "sha256": "f35f0d90318a38c851430859f492c007101a2a26dc8e20ac33851c5e0bce4431"
+  },
+  {
+   "src": 102,
+   "path": "test/fuzzdata1.db",
+   "bytes": 4421632,
+   "sha256": "34d4b9d3224c1cbeb2bb97391695d15a9ccbd1780e9a4def693a26b2b5701fb9"
+  },
+  {
+   "src": 102,
+   "path": "test/fuzzdata2.db",
+   "bytes": 17021952,
+   "sha256": "572ff9b357eb0a7f6cd117a5661ddbca9995c6982fc2d40aae4cbbe7d3c593ec"
+  },
+  {
+   "src": 102,
+   "path": "test/fuzzdata3.db",
+   "bytes": 11848704,
+   "sha256": "90db568422dabee25ddee7c27f7bf91d73c8abbb3e40548cf304561be89c0e39"
+  },
+  {
+   "src": 102,
+   "path": "test/fuzzdata4.db",
+   "bytes": 2021376,
+   "sha256": "588b89db58ed4b53d1e1530419de7e70d46f176efa5a6df8e7e78fb7f0e51e28"
+  },
+  {
+   "src": 102,
+   "path": "test/fuzzdata5.db",
+   "bytes": 7197696,
+   "sha256": "ca4f78c0881b2d729d07dd908e4b2dc1c6bb4e6d96cd45902de8c1600342e3df"
+  },
+  {
+   "src": 102,
+   "path": "test/fuzzdata6.db",
+   "bytes": 1785856,
+   "sha256": "08725e1d4bc4d466bc990a3c4e870df69e6f302e3b80d2673f2e50fc073d68e5"
+  },
+  {
+   "src": 102,
+   "path": "test/fuzzdata7.db",
+   "bytes": 16819200,
+   "sha256": "2ce3f8a5ae0ff79b4609361c789945373a574fd585bc56e29345c717db84c2ca"
+  },
+  {
+   "src": 102,
+   "path": "test/fuzzdata8.db",
+   "bytes": 4249600,
+   "sha256": "47c78d3c9fd424b7be8c3d36fc2ebad788dc12b272c15a8d9de8b7fb6015a1db"
+  },
+  {
+   "src": 102,
+   "path": "test/sessionfuzz-data1.db",
+   "bytes": 258048,
+   "sha256": "21e7fdf80f68522f22732e40143ea3b65115058341b53cb4fbea656d357ad115"
+  },
+  {
+   "src": 103,
+   "path": "test/misc/config/manual-override.sqlite",
+   "bytes": 12288,
+   "sha256": "f86a4b867d1a461ba935361f9e2f5b16e2c29c30541f1182813fecf49b54b4ba"
+  },
+  {
+   "src": 104,
+   "path": "lastfm.db",
+   "bytes": 6369280,
+   "sha256": "89faaa58211a1675dfaa925b920eb12756d9bda0ec626b5d35be7568fdcb6bdb"
+  },
+  {
+   "src": 105,
+   "path": "db.sqlite3",
+   "bytes": 237568,
+   "sha256": "600c188899ef44839209e91aaed7fad4b5563f742f70c1e38a9adc20761b758d"
+  },
+  {
+   "src": 106,
+   "path": "bkmr/tests/resources/schema_v1_migration_test.db",
+   "bytes": 53248,
+   "sha256": "43c0b7fe820df053c5374898f870a3308bb0716d0567498232a2d621ad808259"
+  },
+  {
+   "src": 106,
+   "path": "bkmr/tests/resources/schema_v2_no_embeddings.db",
+   "bytes": 126976,
+   "sha256": "4b8c42c8d7a1dfe82de394701fb430428f34d1215ddbe8510c0bf91385493db4"
+  },
+  {
+   "src": 106,
+   "path": "bkmr/tests/resources/schema_v2_with_embeddings.db",
+   "bytes": 126976,
+   "sha256": "19294318eecef347667d813874b14bc814da712cbc551992bfe3133074b1fd9d"
+  },
+  {
+   "src": 107,
+   "path": "tests/fixtures/prompt-import/home/.local/share/opencode/opencode.db",
+   "bytes": 28672,
+   "sha256": "349fbefeb774867fc7022e48c4f4b6875d3d0ee71845f3607c51ca7a8fc76853"
+  },
+  {
+   "src": 108,
+   "path": "datasets/users.sqlite3",
+   "bytes": 12288,
+   "sha256": "e1ac7cef9efb547b4b51a7c3c4511ff6c18d528208c0ba1cac7d1a19d7cc7156"
+  },
+  {
+   "src": 109,
+   "path": "SD/ble-oui.db",
+   "bytes": 73728,
+   "sha256": "dce8e91c801783bf4fa8c9cce482c0945653b0d55b035a9d205dda983d89018a"
+  },
+  {
+   "src": 109,
+   "path": "SD/mac-oui-light.db",
+   "bytes": 933888,
+   "sha256": "905e86d8f90c69e05a9d96d118605534546fff1a1d607c2022e9cd6258568b61"
+  },
+  {
+   "src": 109,
+   "path": "SD/mac-oui.db",
+   "bytes": 2269184,
+   "sha256": "19f3f134eac58a5870142dc15aaefe3e66e8f584afd1a63bec4b1894f3002a58"
+  },
+  {
+   "src": 110,
+   "path": "misc/wn-struct.sqlite",
+   "bytes": 94208,
+   "sha256": "ca841b835d3673aafa9fd5ea3fc1ee82a44b86c863504bb010496bef4768e3b3"
+  },
+  {
+   "src": 111,
+   "path": "data/sqlite/toxic-repos.sqlite3",
+   "bytes": 258048,
+   "sha256": "a3a4df608f9e2551284e3b3b03f9e8ab39959df31d54b7d5b55aa35c5add4cd4"
+  },
+  {
+   "src": 112,
+   "path": "libsql-ffi/bundled/SQLite3MultipleCiphers/test/sqlcipher-1.1.8-testkey.db",
+   "bytes": 1013760,
+   "sha256": "0a95a945da6d10e2606e399267d6173c6b821e2d6980897b68d1c601ce9044c0"
+  },
+  {
+   "src": 112,
+   "path": "libsql-ffi/bundled/SQLite3MultipleCiphers/test/sqlcipher-2.0-be-testkey.db",
+   "bytes": 1024000,
+   "sha256": "ead357ecee35aca31d67cf2dc8172f11c3e30c13826d4b5763c8b17080a446f8"
+  },
+  {
+   "src": 112,
+   "path": "libsql-ffi/bundled/SQLite3MultipleCiphers/test/sqlcipher-2.0-beta-testkey.db",
+   "bytes": 1035264,
+   "sha256": "c041afaab06cadd1c389070d754c948245f3fcdd19ff7c2331b44894ba9ce038"
+  },
+  {
+   "src": 112,
+   "path": "libsql-ffi/bundled/SQLite3MultipleCiphers/test/sqlcipher-2.0-le-testkey.db",
+   "bytes": 1024000,
+   "sha256": "e6bc9c66c27c384fa525839793a2360b5afaa4ff3addfddfc5962b4cf966230b"
+  },
+  {
+   "src": 112,
+   "path": "libsql-ffi/bundled/SQLite3MultipleCiphers/test/sqlcipher-3.0-testkey.db",
+   "bytes": 1024000,
+   "sha256": "7868ac45a01a766650348d83d80d1060ce23315f09f70add803e324db76679b1"
+  },
+  {
+   "src": 112,
+   "path": "libsql-ffi/bundled/SQLite3MultipleCiphers/test/sqlcipher-4.0-testkey.db",
+   "bytes": 978944,
+   "sha256": "ff3a28e3bf644cc7b543260d8b698ba72b71a59f2883bd2a8b979a3655d92128"
+  },
+  {
+   "src": 112,
+   "path": "libsql-sqlite3/test/fuzzdata8.db",
+   "bytes": 4239360,
+   "sha256": "cdaec01f378e44302ea30afac369239194b4537e8244c5ef0bbd58318b0b9214"
+  },
+  {
+   "src": 112,
+   "path": "libsql-sqlite3/testdir/libsql_vector_index_v2.db",
+   "bytes": 24576,
+   "sha256": "422f87bde92224abc25476e9da8532883688ec92b766256ec178a5399a57be8e"
+  },
+  {
+   "src": 112,
+   "path": "libsql/tests/template.db",
+   "bytes": 8192,
+   "sha256": "00d4b935fa63507872b5f7973e423ca830effe2bddcd350555b53937135920b8"
+  },
+  {
+   "src": 112,
+   "path": "libsql/tests/test.db",
+   "bytes": 12288,
+   "sha256": "286f27ba3ba35005c54d44747cb79f9cb9d19956d51479a01641190e5619b6e8"
+  },
+  {
+   "src": 113,
+   "path": "research/imdb_reviews.db",
+   "bytes": 41279488,
+   "sha256": "b0b74224f7ff7feecdc2fa6add7bee6dfca8fba39a6d095f959f0561f84edc64"
+  },
+  {
+   "src": 114,
+   "path": "test/persons-aegis-testkey.db3",
+   "bytes": 32768,
+   "sha256": "e2c96ed337d16fc37094f47a4543b47732652f6b64e3f9a2f13df1463f1e3056"
+  },
+  {
+   "src": 114,
+   "path": "test/persons-ascon128-testkey.db3",
+   "bytes": 32768,
+   "sha256": "868260547c97ad63650e16415ffcaa1c8e65b5e71b93243155a10c4b62263ff0"
+  },
+  {
+   "src": 114,
+   "path": "test/sqlcipher-5.0-testkey.db",
+   "bytes": 974848,
+   "sha256": "0603192ad402b28a3b32a496b5be4099361a99203885300c5e87dc3c6569fe76"
+  },
+  {
+   "src": 115,
+   "path": "app/src/main/assets/databases/certASQLite.db",
+   "bytes": 696320,
+   "sha256": "629174d2a5e8bf4936bedb7eb106f3edd60b97869a5c1e7de8b2764f0a93d102"
+  },
+  {
+   "src": 116,
+   "path": "fixtures/sfomuseum-architecture.db",
+   "bytes": 30662656,
+   "sha256": "af352d3832e89cd8d8879ec6daf1b6bf1cde8701c8b4edf04c39cb6accf99171"
+  },
+  {
+   "src": 117,
+   "path": "src/test/resources/org/sqlite/attach_test.db",
+   "bytes": 10240,
+   "sha256": "3692b4fe1fa2720b4c378be5614164a24a4383ad2021ac8b2b7b1d122023e441"
+  },
+  {
+   "src": 118,
+   "path": "src/db.sqlite",
+   "bytes": 1327104,
+   "sha256": "7d471e2463f8a85afc50a8f80f2a4105cb561602ac0696f1f7e4effd4e7aebf3"
+  },
+  {
+   "src": 119,
+   "path": "testdata/duckdb.db",
+   "bytes": 12288,
+   "sha256": "7a580e8c5c50d0f15c17d1b8258b5cf41c8f7a8e399592a2e792afdb8b62b415"
+  },
+  {
+   "src": 120,
+   "path": "配套代码/SQLite_L31/SQLite_L29/haha.db",
+   "bytes": 1196032,
+   "sha256": "d1ec599d0679aa1c4d3a155e7a1e51433047f654042b4fa21c1ab7d7016f9099"
+  },
+  {
+   "src": 120,
+   "path": "配套代码/SQLite_L31/SQLite_L29/test.db",
+   "bytes": 1196032,
+   "sha256": "a2b677f15188f82a35fe4872f4fd5bf4608f16a55411cf3af54e3f72fba77c7c"
+  },
+  {
+   "src": 120,
+   "path": "配套代码/SQLite_L32/SQLite_L29/haha.db",
+   "bytes": 1196032,
+   "sha256": "da754014922545a572b8275ec9644448267edc908d4ff87abf8ed4fd5fbc0e16"
+  }
+ ]
+}
