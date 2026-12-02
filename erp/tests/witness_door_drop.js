@@ -121,7 +121,7 @@ function serve() {
         NET.mutantApplied = ok ? 1 : 0;
         if (ok) { ACTIVE.edits.forEach(function (e) { txt = txt.replace(e[0], function () { return e[1]; }); }); body = Buffer.from(txt); }
       }
-      NET.requests++; NET.urls.push(rel);
+      NET.requests++; if (req.headers['sec-fetch-dest'] !== 'empty') NET.urls.push(rel);   // Sec-Fetch-Dest 'empty' = a fetch() with no destination: the service worker's install precache (SHEET_FRONT_DOOR §53.3), not the page asking for a script/worker
       rsp.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Content-Length': body.length, 'Cache-Control': 'no-cache' }); rsp.end(body);
     });
     srv.listen(0, '127.0.0.1', function () { res({ srv: srv, base: 'http://127.0.0.1:' + srv.address().port + '/' }); });
@@ -154,6 +154,7 @@ var B = { browser: null, base: null, external: [], pageErrors: [] };
 async function newPage(ctx, rel) {
   var page = await ctx.newPage();
   await page.setViewport({ width: 1440, height: 810 });
+  if (!BASE) await page.setBypassServiceWorker(true);   // SHEET_FRONT_DOOR §53.3: the worker now precaches the door's files, so it would answer a page's script request from its cache and the local server could not see it (P8's server instrument); offline is W-DOOR-OFFLINE's claim, not this one
   page.__reqs = []; page.__log = [];
   // §35 (SHEET_FRONT_DOOR.md): the page's resource-timing buffer holds 250 entries by default and the ERP loads more than that before a drop, so the files of a LATER drop fall off the end of
   // performance.getEntriesByType('resource'). Two instruments that do not depend on that buffer, installed before any page script runs: a bigger buffer, and an observer that keeps every entry as it arrives.
@@ -317,11 +318,14 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
       // ═════════ the duplicate, in the same page: the same file again ═════════
       if (on('D4')) await guard('D4', 'duplicate', 'the same DocumentNo again', async function () {
         var s0 = await sig(p1), n0 = p1.__log.length;
-        await dropFiles(p1, [{ name: 'door_invoice_again.xlsx', bytes: W1 }]); await waitDone(p1, ['door_invoice_again.xlsx'], n0); var rows = await noteRows(p1), s1 = await sig(p1);
+        await dropFiles(p1, [{ name: 'door_invoice_again.xlsx', bytes: wbBytes({ docno: DOCNO, date: '2026-11-21' }) }]); await waitDone(p1, ['door_invoice_again.xlsx'], n0); var rows = await noteRows(p1), s1 = await sig(p1);
         var persisted = logOf(p1, /^§CRUD-GROUP-PERSIST/, n0).length;
         say('  page: ' + J(rows));
-        check('D4', 'duplicate', 'a second drop of a file with the same DocumentNo, partner and type is refused with legacy\'s unique index said in words ("document number ' + DOCNO + ' already exists for this business partner and document type"); 0 groups committed, no attachment, the books unchanged (' + s0 + ')',
+        check('D4', 'duplicate', 'a second drop of ANOTHER file (its date differs, so its bytes do) with the same DocumentNo, partner and type is refused with legacy\'s unique index said in words ("document number ' + DOCNO + ' already exists for this business partner and document type"); 0 groups committed, no attachment, the books unchanged (' + s0 + ')',
           rows.length === 1 && rows[0].state === 'refused' && /document number DROP-0001 already exists for this business partner and document type/.test(rows[0].text) && persisted === 0 && s0 === s1, { rows: rows, persisted: persisted, before: s0, after: s1 });
+        { var t0 = await sig(p1), m0 = p1.__log.length;
+          await dropFiles(p1, [{ name: 'door_invoice_same_bytes.xlsx', bytes: W1 }]); await waitDone(p1, ['door_invoice_same_bytes.xlsx'], m0); var r2 = await noteRows(p1), t1 = await sig(p1);
+          check('D4', 'same-file', 'the IDENTICAL file dropped again is answered by the file\'s identity (SHEET_FRONT_DOOR §53) - "Already drafted as ... ' + DOCNO + ' (In Progress). Nothing new was made." - 0 groups committed, the books unchanged', r2.length === 1 && r2[0].state === 'refused' && /Already drafted as .*DROP-0001 \(In Progress\)\. Nothing new was made\./.test(r2[0].text) && logOf(p1, /^§CRUD-GROUP-PERSIST/, m0).length === 0 && t0 === t1, { rows: r2, same: t0 === t1 }); }
       });
       // ═════════ D8 fall/rise, D7 reload ═════════
       var u1 = null;
