@@ -13,7 +13,7 @@
 // v1100 (2026-11-17) §19.5 (bim-compiler VOCAB_MESSAGE_CATALOG.md): the How To box's "Did you mean" line — help_search.js?v=4, common/help/help_dym.js?v=1, common/door/assist_core.js?v=1, chrome.json help.dym
 // v1101 (2026-11-17) §19.6 (bim-compiler VOCAB_MESSAGE_CATALOG.md): the How To box's `#<number>` and New — common/help/help_grammar.js?v=1, help_actions.js?v=1, chrome.json help.doc.*/help.reserved
 // v1129 (2026-11-22) B4-HASH (bim-compiler CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC"; bim-ootb #3397): every ?v= is now the first 8 hex of the file's SHA-256, written by scripts/bump.js; the numbers are gone, so every tagged file is fetched once.
-const CACHE_VERSION = 'v1176';   // bump on each deploy; detail goes in the commit message. History to v1063: SW_VERSION_HISTORY.md
+const CACHE_VERSION = 'v1177';   // bump on each deploy; detail goes in the commit message. History to v1063: SW_VERSION_HISTORY.md
 // v810 (2026-10-03) UI locales: a machine-catalogue entry gets the same fmt as a pack hit (de/ms login title lost its
 //   'Kernel-ERP — ' prefix — found by fetching the live page, ERP_UI_LOCALES.md §L7).
 // v809 (2026-10-03) UI locales (bim-compiler prompts/ERP_UI_LOCALES.md, W-ERP-I18N): erp_i18n.js + i18n/chrome.json +
@@ -68,6 +68,12 @@ const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const LOCAL_LIBS = [
   'lib/sql-wasm-fts5.js',
   'lib/sql-wasm-fts5.wasm',
+  // SHEET_FRONT_DOOR.md §53.3 — the files a FIRST file drop loads (overlay/door_drop.js LOAD + PDF_LOAD + WORKER). They are lazy (nothing is requested before a drop, W-DOOR-DROP D5/P8), but the
+  //   service worker fetches them at install so a drop works with the network OFF even the first time (measured 2026-12-02: with the server gone, 16 of them answered 503). They carry no ?v= code
+  //   (no manifest site), so a change to one of them needs CACHE_VERSION raised by hand. ~1.8 MB, 1.5 MB of it pdf.js.
+  'sheet_door.js', 'sheet_history.js', 'sheet_addin/excel_host.js', 'sheet_addin/xlsx_host.js', 'sheet_addin/host_shim.js',
+  '../modeller/lib/pdfjs/pdf.min.js', '../modeller/lib/pdfjs/pdf.worker.min.js',
+  '../pdf/report_reader.js', '../pdf/pdf_open.js', '../pdf/pdf_history.js', '../pdf/door_roles.js', '../pdf/door_marks.js', '../pdf/invoice_xml.js', '../pdf/door_xml.js', '../pdf/code_formats.js', '../pdf/code_scan.js',
 ];
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/sql.js-fts5@1.4.0/dist/sql-wasm.js',

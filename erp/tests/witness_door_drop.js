@@ -95,6 +95,12 @@ var MUT = [
   { name: 'M13-pdf-not-attached', kills: 'P3', file: 'erp/overlay/door_drop.js', edits: [["att = await attach(rec, at, file, bytes);", "att = { ok: true }; void attach;"]] },
   // §35: the witness of the witness for the instruments - a page that loads pdf_open.js AT BOOT (before any drop): P8 lazy must FAIL on BOTH instruments (the local server's log AND the page's resource timing), else the timing instrument cannot see a request
   { name: 'M14-pdf-file-loaded-at-boot', kills: 'P8', file: 'erp/overlay/door_drop.js', edits: [["log('§DOOR-DROP overlay ready (nothing loaded until a file is dropped)');", "loadScript('../../pdf/pdf_open.js'); log('§DOOR-DROP overlay ready (nothing loaded until a file is dropped)');"]], needFail: ['lazy', 'lazy-server', 'lazy-timing'] },
+  // §53 (P11): the file's identity
+  { name: 'M16-identity-not-kept', kills: 'P11', file: 'erp/overlay/door_drop.js', edits: [["    at.note = identityNote(sha, root);", "    at.note = '';"]] },
+  { name: 'M17-identity-lookup-skipped', kills: 'P11', file: 'erp/overlay/door_drop.js', edits: [["prior = priorFile(sha, root);", "prior = null;"]] },
+  { name: 'M18-status-ignored', kills: 'P11', file: 'erp/overlay/door_drop.js', edits: [["if (r.status === 'VO' || r.status === 'RE') continue;", "void 0;"]] },
+  { name: 'M19-history-root-ignored', kills: 'P11', file: 'erp/overlay/door_drop.js', edits: [["if (!hits.length && root) {", "if (false) {"]] },
+  { name: 'M20-completed-treated-as-draft', kills: 'P11', file: 'erp/overlay/door_drop.js', edits: [["if (ST_DONE[r.status]) return", "if (false) return"]] },
   { name: 'M0-overlay-not-in-the-list', kills: 'D1', file: 'erp/overlay/boot.js', edits: [[/, 'door_drop\.js\?v=[0-9a-f]{8}'\];/, '];']], failsBefore: true }
 ];
 var ACTIVE = MUT.filter(function (m) { return m.name === MUTANT; })[0] || (NO_OVERLAY ? MUT[5] : null);
@@ -115,7 +121,7 @@ function serve() {
         NET.mutantApplied = ok ? 1 : 0;
         if (ok) { ACTIVE.edits.forEach(function (e) { txt = txt.replace(e[0], function () { return e[1]; }); }); body = Buffer.from(txt); }
       }
-      NET.requests++; NET.urls.push(rel);
+      NET.requests++; if (req.headers['sec-fetch-dest'] !== 'empty') NET.urls.push(rel);   // Sec-Fetch-Dest 'empty' = a fetch() with no destination: the service worker's install precache (SHEET_FRONT_DOOR §53.3), not the page asking for a script/worker
       rsp.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Content-Length': body.length, 'Cache-Control': 'no-cache' }); rsp.end(body);
     });
     srv.listen(0, '127.0.0.1', function () { res({ srv: srv, base: 'http://127.0.0.1:' + srv.address().port + '/' }); });
@@ -148,6 +154,7 @@ var B = { browser: null, base: null, external: [], pageErrors: [] };
 async function newPage(ctx, rel) {
   var page = await ctx.newPage();
   await page.setViewport({ width: 1440, height: 810 });
+  if (!BASE) await page.setBypassServiceWorker(true);   // SHEET_FRONT_DOOR §53.3: the worker now precaches the door's files, so it would answer a page's script request from its cache and the local server could not see it (P8's server instrument); offline is W-DOOR-OFFLINE's claim, not this one
   page.__reqs = []; page.__log = [];
   // §35 (SHEET_FRONT_DOOR.md): the page's resource-timing buffer holds 250 entries by default and the ERP loads more than that before a drop, so the files of a LATER drop fall off the end of
   // performance.getEntriesByType('resource'). Two instruments that do not depend on that buffer, installed before any page script runs: a bigger buffer, and an observer that keeps every entry as it arrives.
@@ -311,11 +318,14 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
       // ═════════ the duplicate, in the same page: the same file again ═════════
       if (on('D4')) await guard('D4', 'duplicate', 'the same DocumentNo again', async function () {
         var s0 = await sig(p1), n0 = p1.__log.length;
-        await dropFiles(p1, [{ name: 'door_invoice_again.xlsx', bytes: W1 }]); await waitDone(p1, ['door_invoice_again.xlsx'], n0); var rows = await noteRows(p1), s1 = await sig(p1);
+        await dropFiles(p1, [{ name: 'door_invoice_again.xlsx', bytes: wbBytes({ docno: DOCNO, date: '2026-11-21' }) }]); await waitDone(p1, ['door_invoice_again.xlsx'], n0); var rows = await noteRows(p1), s1 = await sig(p1);
         var persisted = logOf(p1, /^§CRUD-GROUP-PERSIST/, n0).length;
         say('  page: ' + J(rows));
-        check('D4', 'duplicate', 'a second drop of a file with the same DocumentNo, partner and type is refused with legacy\'s unique index said in words ("document number ' + DOCNO + ' already exists for this business partner and document type"); 0 groups committed, no attachment, the books unchanged (' + s0 + ')',
+        check('D4', 'duplicate', 'a second drop of ANOTHER file (its date differs, so its bytes do) with the same DocumentNo, partner and type is refused with legacy\'s unique index said in words ("document number ' + DOCNO + ' already exists for this business partner and document type"); 0 groups committed, no attachment, the books unchanged (' + s0 + ')',
           rows.length === 1 && rows[0].state === 'refused' && /document number DROP-0001 already exists for this business partner and document type/.test(rows[0].text) && persisted === 0 && s0 === s1, { rows: rows, persisted: persisted, before: s0, after: s1 });
+        { var t0 = await sig(p1), m0 = p1.__log.length;
+          await dropFiles(p1, [{ name: 'door_invoice_same_bytes.xlsx', bytes: W1 }]); await waitDone(p1, ['door_invoice_same_bytes.xlsx'], m0); var r2 = await noteRows(p1), t1 = await sig(p1);
+          check('D4', 'same-file', 'the IDENTICAL file dropped again is answered by the file\'s identity (SHEET_FRONT_DOOR §53) - "Already drafted as ... ' + DOCNO + ' (In Progress). Nothing new was made." - 0 groups committed, the books unchanged', r2.length === 1 && r2[0].state === 'refused' && /Already drafted as .*DROP-0001 \(In Progress\)\. Nothing new was made\./.test(r2[0].text) && logOf(p1, /^§CRUD-GROUP-PERSIST/, m0).length === 0 && t0 === t1, { rows: r2, same: t0 === t1 }); }
       });
       // ═════════ D8 fall/rise, D7 reload ═════════
       var u1 = null;
@@ -488,7 +498,7 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
     // P8 LAZY       0 PDF requests (pdf.js, readers, marks, worker) before the first PDF drop; the first PDF drop's cost is a § line (requests, bytes, ms, heap)
     // P10 PAGES    (§50) a MADE 3-page invoice (header and 2 lines on page 1, 2 lines on each of pages 2-3, the totals on page 3; marks over all three pages) -> ONE draft with all 6 lines equal to the oracle's; a figure changed on page 3 by another tool -> refused naming the page; a mark naming a page the file lacks -> refused, 0 groups
     // P9 CURRENCY   a printed ISO code marked as Currency -> the draft is in that currency; unmarked -> the price list's currency as before
-    var anyP = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10'].some(on);
+    var anyP = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11'].some(on);
     if (anyP) {
       var PW = require(path.join(ROOT, 'pdf/pdf_write.js')), DMn = require(path.join(ROOT, 'pdf/door_marks.js')), MFX = require(path.join(ROOT, 'pdf/tests/marks_fixture.js')), MSI = require(path.join(ROOT, 'pdf/corpus/make_sample_invoice.js'));
       var PDFREQ = /pdf\.min\.js|pdf\.worker|pdf_open\.js|report_reader\.js|pdf_history\.js|door_marks\.js|door_roles\.js|sheet_history\.js/;
@@ -608,6 +618,31 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
           await dropFiles(pa, [{ name: 'inv_page5.pdf', bytes: missing }], '#idmp-content'); await waitDone(pa, ['inv_page5.pdf'], n2).catch(function () { /* judged */ }); await sleep(1500);
           var r5 = await noteRows(pa), per5 = logOf(pa, /^§CRUD-GROUP-PERSIST/, n2).length;
           check('P10', 'no-such-page', 'marks that name page 5 of a 3-page PDF are refused in words ("The marks name a page this PDF does not have (page 5)"), 0 groups committed', r5.length === 1 && r5[0].state === 'refused' && /The marks name a page this PDF does not have \(page 5\)/.test(r5[0].text) && per5 === 0, { rows: r5, persisted: per5 });
+        });
+        // P11 (§53): the file's identity - the same file again, a completed / voided draft, an edited copy, a different file
+        if (on('P11')) await guard('P11', 'identity', 'the file identity', async function () {
+          var NO11 = 'INV-2026-0070', M11 = await mk({ number: NO11 }), F11 = await withoutHistory(M11), q11 = erpQT(pa);
+          var drop1 = async function (nm, bytes) { var n = pa.__log.length; await dropFiles(pa, [{ name: nm, bytes: bytes }], '#idmp-content'); await waitDone(pa, [nm], n).catch(function () { /* judged */ }); await sleep(1500); return { rows: await noteRows(pa), n: n }; };
+          var cntInv = async function () { return Number((await q11('SELECT count(*) AS n FROM c_invoice WHERE documentno=?', [NO11]))[0].n); };
+          var note = async function () { return (await q11("SELECT ad_attachment_id AS a, record_id AS r, textmsg FROM ad_attachment WHERE textmsg LIKE '%File identity%' ORDER BY ad_attachment_id", [])).map(function (r) { return r.textmsg; }); };
+          var A1 = await drop1('inv_identity.pdf', F11), c1 = await cntInv(), notes = await note(), shaHex = sha(F11);
+          check('P11', 'note', 'the first drop drafts ONE invoice and the attachment\'s text note holds "File identity: sha256 <the dropped bytes\' own sha256>" (issue: nothing to look up)', A1.rows.length === 1 && A1.rows[0].state === 'drafted' && c1 === 1 && notes.some(function (t) { return t.indexOf('File identity: sha256 ' + shaHex) === 0; }), { rows: A1.rows, count: c1, notes: notes, sha: shaHex });
+          var s0 = await sig(pa), A2 = await drop1('inv_identity_again.pdf', F11), s1 = await sig(pa), c2 = await cntInv();
+          check('P11', 'twice', 'the SAME file dropped again says "Already drafted as ' + NO11 + ' (In Progress). Nothing new was made.", still ONE invoice, the op log and attachments unchanged (issue: two drafts from one file)', A2.rows.length === 1 && A2.rows[0].state === 'refused' && /Already drafted as .*INV-2026-0070 \(In Progress\)\. Nothing new was made\./.test(A2.rows[0].text) && c2 === 1 && s0 === s1, { rows: A2.rows, count: c2, same: s0 === s1 });
+          var other = await mk({ number: 'INV-2026-0071' }), A3 = await drop1('inv_other.pdf', await withoutHistory(other));
+          check('P11', 'different', 'a DIFFERENT file still drafts (issue: the check refuses everything)', A3.rows.length === 1 && A3.rows[0].state === 'drafted', { rows: A3.rows });
+          // an edited copy: the same history root, other bytes (an unrelated embedded file added; the printed page is unchanged)
+          var M12 = await mk({ number: 'INV-2026-0072' }), Hroot = Buffer.from((await PW.embedFile(M12.pdf, 'note.txt', new TextEncoder().encode('an edited copy'))).bytes), AH = await drop1('inv_hist.pdf', M12.pdf), s2 = await sig(pa), AE = await drop1('inv_hist_edited.pdf', Hroot), s3 = await sig(pa), hnotes = (await note()).filter(function (t) { return t.indexOf('File identity: sha256 ' + sha(M12.pdf) + '; history root ') === 0; });
+          say('  page: first-with-history=' + J(AH.rows) + ' edited=' + J(AE.rows) + ' notes=' + J(await note()));
+          say('  §DOORDROP-P11-IDENTITY ' + J(logOf(pa, /^§DOOR-DROP-IDENTITY/, 0)));
+          check('P11', 'edited-copy', 'a file with the same history root as one already drafted but other bytes is refused with "An earlier copy of this file became ... Updating a draft from an edited copy is not built yet", 0 ops (issue: a silent duplicate); the first file\'s note carries "history root"', AH.rows.length === 1 && AH.rows[0].state === 'drafted' && hnotes.length === 1 && AE.rows.length === 1 && AE.rows[0].state === 'refused' && /An earlier copy of this file became/.test(AE.rows[0].text) && /not built yet/.test(AE.rows[0].text) && s2 === s3, { first: AH.rows, edited: AE.rows, same: s2 === s3, roots: hnotes.length });
+          // the status decides: Completed -> refused in words; Voided -> free again
+          var setStatus = async function (st) { await pa.evaluate(function (docno, st) { return new Promise(function (res) { var d = window.__crud.withTipQuery(function (q) { return q('SELECT c_invoice_id, docstatus FROM c_invoice WHERE documentno=?', [docno]); })[0]; window.__crud.applyOpGroup([{ key: 'c_invoice', table: 'c_invoice', verb: 'update', op_type: 'CRUD_UPDATE', id: d.c_invoice_id, changes: { docstatus: { old: d.docstatus, new: st } } }], function (cr) { res(cr); }); }); }, NO11, st); await sleep(600); };
+          await setStatus('CO'); var s4 = await sig(pa), AC = await drop1('inv_identity_completed.pdf', F11), s5 = await sig(pa);
+          check('P11', 'completed', 'after the draft is Completed the same file says "Already filed as ... Completed: a completed document is not changed by a file.", 0 ops (issue: re-filing a posted document)', AC.rows.length === 1 && AC.rows[0].state === 'refused' && /Already filed as .*INV-2026-0070 and it is Completed/.test(AC.rows[0].text) && s4 === s5, { rows: AC.rows, same: s4 === s5 });
+          await setStatus('VO'); var AV = await drop1('inv_identity_voided.pdf', F11), cv = await cntInv();
+          say('  §DOORDROP-P11-VOIDED ' + J(AV.rows) + ' count=' + cv);
+          check('P11', 'voided', 'after the draft is Voided the same file is filed again (a second record of that DocumentNo exists only when the unique index allows it - the claim is that the identity check does NOT refuse it) (issue: a file locked for ever)', AV.rows.length === 1 && !/Already (drafted|filed)/.test(AV.rows[0].text), { rows: AV.rows, count: cv });
         });
         if (on('P8')) {
           pcost = logOf(pa, /^§DOOR-DROP-COST-PDF/, fromA)[0] || '';
@@ -756,7 +791,7 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
         });
         await cE.close();
       }
-      ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9'].forEach(function (c) { if (on(c)) verdict(c); });
+      ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11'].forEach(function (c) { if (on(c)) verdict(c); });
     }
 
     // ═════════ D6: the existing drop zones still take their own drops with the overlay listening ═════════

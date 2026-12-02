@@ -44,7 +44,7 @@
     ['PdfOpen', '../../pdf/pdf_open.js'], ['PdfHistory', '../../pdf/pdf_history.js'], ['DoorRoles', '../../pdf/door_roles.js'], ['DoorMarks', '../../pdf/door_marks.js'], ['InvoiceXml', '../../pdf/invoice_xml.js'], ['DoorXml', '../../pdf/door_xml.js'],
     ['CodeFormats', '../../pdf/code_formats.js'], ['PdfCodes', '../../pdf/code_scan.js']], WORKER = '../../modeller/lib/pdfjs/pdf.worker.min.js';
   var XML_LOAD = PDF_LOAD.filter(function (x) { return ['SheetDoor', 'DoorRoles', 'DoorMarks', 'InvoiceXml', 'DoorXml'].indexOf(x[0]) >= 0; });   // §48.3 rule 7: a bare e-invoice file needs only the engine and the data readers
-  var TAGS = '_door_tags', chain = Promise.resolve(), first = true, firstPdf = true, last = null, CUR = { codes: [] };   // CUR: the QR codes of the PDF being read now (§43; drops are taken one at a time, `chain`)
+  var TAGS = '_door_tags', chain = Promise.resolve(), first = true, firstPdf = true, last = null, CUR = { codes: [], root: null };   // CUR: the QR codes of the PDF being read now (§43; drops are taken one at a time, `chain`)
 
   function log(s) { try { console.log(s); } catch (e) { /* no console */ } }
   function el(tag, attrs, text) { var e = document.createElement(tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; return e; }
@@ -225,7 +225,7 @@
   var STATUS = 'Z0';   // the engine writes its plain words of a refusal to the template's status cell; a PDF has no cell to hold it, so the overlay names one it never reads back
   // -> { words } (a refusal, in plain words) | { tpl, cells } (what runner.file takes: exactly what a workbook drop hands it)
   async function readPdf(name, bytes, A) {
-    CUR.codes = [];
+    CUR.codes = []; CUR.root = null;
     var refuse = function (words, why) { log('§DOOR-DROP-PDF file="' + name + '" refused=' + why); return { words: words }; };
     try { await loadList(PDF_LOAD); window.pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(BASE + WORKER, location.href).href; } catch (e) { log('§DOOR-DROP-ERROR load ' + (e && e.message)); return { words: 'The ERP could not load what it needs to read this PDF (' + (e && e.message) + ').' }; }
     var r = await window.PdfOpen.open(window.pdfjsLib, bytes);
@@ -243,6 +243,7 @@
     // the carried history must verify AND be bound to the numbers the page prints now (pdf_history.js check, the PDF page's own judge); none carried is judged by the checks below alone
     var c = await window.PdfHistory.check(window.SheetHistory, window.ReportReader, r.history, r.items);
     log('§DOOR-DROP-PDF file="' + name + '" pages=' + r.pages + ' history=' + c.state + ' entries=' + c.entries + (c.of != null ? ' cells=' + c.of + ' differ=' + c.differ : '') + ' sheet=' + tpl.sheet);
+    if (c.state === 'ok' && c.history && c.history[0] && c.history[0].hash) CUR.root = String(c.history[0].hash);   // §53: the first entry's hash outlives every edit; the head does not
     if (c.state === 'broken') return refuse('This PDF was changed outside the PDF page: the history kept inside it does not hold together (entry ' + c.brokenAt + ' of ' + c.entries + '). Open it on the PDF page and save it again.', 'history-broken');
     if (c.state === 'mismatch') return refuse('This PDF was changed outside the PDF page: ' + c.first.cell + (c.first.page > 1 ? ' on page ' + c.first.page : '') + ' prints ' + (c.first.printed === undefined ? '(nothing)' : c.first.printed) + ', but the history kept inside it says ' + (c.first.history === undefined ? '(nothing)' : c.first.history) + '. Open it on the PDF page and save it again.', 'history-mismatch');
     var page = window.PdfHistory.pageOf(tpl.sheet);
@@ -410,6 +411,34 @@
     return said.join(' ');
   }
 
+  // ── §53 the file's identity: what the ERP computes from the dropped file alone, kept on the attachment's text note, looked up BEFORE the engine runs ──
+  var ST_OPEN = { DR: 'In Progress', IP: 'In Progress', IN: 'Invalid', NA: 'Not Approved', AP: 'Approved', WC: 'Waiting Confirmation', WP: 'Waiting Payment', '??': 'not completed' }, ST_DONE = { CO: 'Completed', CL: 'Closed' };   // VO / RE (voided, reversed) = free again (§25: unlock goes through the ERP's void)
+  async function sha256Hex(bytes) { var h = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), o = ''; for (var i = 0; i < h.length; i++) o += ('0' + h[i].toString(16)).slice(-2); return o; }
+  function identityNote(sha, root) { return 'File identity: sha256 ' + sha + (root ? '; history root ' + root : '') + '.'; }
+  // the record an attachment row points at, read through the dictionary (ad_table -> its key column): { table, documentno, doctype, status } | null when the record is gone
+  function recordOf(a) {
+    var t = tip('SELECT tablename FROM ad_table WHERE ad_table_id=?', [a.ad_table_id])[0]; if (!t) return null;
+    var tn = String(t.tablename).toLowerCase(), kc = (tip("SELECT columnname FROM ad_column WHERE ad_table_id=? AND iskey='Y'", [a.ad_table_id])[0] || {}).columnname; if (!kc) return null;
+    var row = tip('SELECT * FROM ' + tn + ' WHERE ' + kc + '=?', [a.record_id])[0]; if (!row) return null;
+    var dt = row.c_doctypetarget_id != null ? tip('SELECT name FROM c_doctype WHERE c_doctype_id=?', [row.c_doctypetarget_id])[0] : null;
+    return { table: tn, documentno: row.documentno, doctype: dt && dt.name || 'document', status: String(row.docstatus || '??') };
+  }
+  // -> null (new file) | { words, why }: a refusal in plain words. sha = same bytes; root = an edited copy of a file the ERP already has
+  function priorFile(sha, root) {
+    var look = function (needle) { return tip("SELECT ad_attachment_id, ad_table_id, record_id FROM ad_attachment WHERE isactive='Y' AND textmsg LIKE ? ORDER BY ad_attachment_id", ['%' + needle + '%']); };
+    var hits = look('File identity: sha256 ' + sha), edited = false;
+    if (!hits.length && root) { hits = look('history root ' + root); edited = true; }
+    for (var i = 0; i < hits.length; i++) {
+      var r = recordOf(hits[i]); if (!r) continue;   // the record is gone: the file is free again
+      if (r.status === 'VO' || r.status === 'RE') continue;
+      var what = r.doctype + ' ' + r.documentno;
+      if (ST_DONE[r.status]) return { why: 'filed-' + r.status, words: (edited ? 'An earlier copy of this file became ' : 'Already filed as ') + what + ' and it is ' + ST_DONE[r.status] + ': a completed document is not changed by a file.' };
+      if (edited) return { why: 'edited-copy', words: 'An earlier copy of this file became ' + what + ' (' + (ST_OPEN[r.status] || ST_OPEN['??']) + '). Updating a draft from an edited copy is not built yet: void or delete that draft, then drop this file again.' };
+      return { why: 'already-drafted', words: 'Already drafted as ' + what + ' (' + (ST_OPEN[r.status] || ST_OPEN['??']) + '). Nothing new was made.' };
+    }
+    return null;
+  }
+
   // one file, from bytes to words. Returns { name, state: 'drafted'|'refused', text, ... }
   async function one(file) {
     var name = file.name, bytes = new Uint8Array(await file.arrayBuffer()), A = window.APP || {};
@@ -425,6 +454,9 @@
     }
     if (!pdf && (!wb || wb.SheetNames.indexOf(TAGS) < 0)) return done('refused', 'This file is not marked for the ERP yet.');
     if (!pdf && !A.orgId) return done('refused', 'Choose an organisation at login: a document cannot be filed under *.');   // legacy: Import Invoice refuses AD_Org_ID 0 (Invalid Org)
+    var sha = await sha256Hex(bytes), root = pdf ? CUR.root : null, prior = priorFile(sha, root);   // §53: the same file again, or an edited copy of one the ERP already filed - said BEFORE the engine or any dialog
+    log('§DOOR-DROP-IDENTITY file="' + name + '" sha256=' + sha.slice(0, 12) + ' root=' + (root ? String(root).slice(0, 12) : '-') + ' prior=' + (prior ? prior.why : 'none'));
+    if (prior) return done('refused', prior.words, { duplicate: prior.why });
     var out = {}, res;
     if (pdf) {   // the SAME runner.file a workbook reaches through the shim: same checks, same dialog, same draft
       var fo = await runner(out, name).file(pdf.tpl, pdf.cells, [], []), r0 = fo.result || {}, st = (r0.writes || []).filter(function (w) { return w.cell === STATUS; })[0];
@@ -439,7 +471,8 @@
     if (!r.ok) { var why = plain(res.text || r.reason || res.verdict); return done('refused', (/^Not filed/i.test(why) ? why : 'Not filed: ' + why) + (/[.!]$/.test(why) ? '' : '.') + (out.sameName ? ' ' + out.sameName.count + ' Business Partners are already named "' + out.sameName.name + '", so none can be picked for you.' : '') + (madeWords() ? ' Created before this stopped: ' + madeWords() + '.' : ''), { verdict: r.verdict, committed: !!(out.groups && out.groups.length) }); }
     var rec = r.record, at = whereIs(rec, out.ops, out.cr), att = null, attErr = null;
     if (at.id == null) log('§DOOR-DROP-ERROR the committed record could not be found again (' + rec.table + ' ' + rec.documentno + ')');
-    if (pdf && CUR.codes.length) at.note = codeNote(CUR.codes);   // §43: what the QR codes said goes in the attachment's text note
+    at.note = identityNote(sha, root);   // §53: the file's identity leads the attachment's text note
+    if (pdf && CUR.codes.length) at.note += ' ' + codeNote(CUR.codes);   // §43: what the QR codes said goes in the attachment's text note
     var mySaid = pdf && pdf.data ? myinvoisSaid(pdf.data.inv) : '';   // §48.3 rule 4
     if (mySaid) at.note = (at.note ? at.note + ' ' : '') + mySaid;
     try { if (at.id == null) throw new Error('the new record could not be found'); att = await attach(rec, at, file, bytes); if (!att.ok) attErr = 'not saved'; } catch (e) { attErr = e && e.message || String(e); }
