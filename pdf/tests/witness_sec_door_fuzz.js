@@ -25,6 +25,7 @@ var CASES = {
   // JSON escaping doubles every backslash per level, so a nested answer grows 2^depth: depth 10 and 18 are the largest a dropped file can carry (~1 MB at 18); deeper is a size attack, covered by siblings-5mb
   'getdoc-in-getdoc-10': function () { return gd(clean(), 10); },
   'getdoc-in-getdoc-18': function () { return gd(clean(), 18); },
+  'getdoc-wrap-6': function () { return gd(clean(), 6); },   // wrapped deeper than the reader's cap (4): must be REFUSED in words, not read
   'siblings-5mb': function () { return '<Invoice>' + '<a/>'.repeat(1.3e6) + '</Invoice>'; },
   'unclosed-quote-many': function () { return '<Invoice>' + '<a b="'.repeat(2e5); },
   'unclosed-comment': function () { return '<Invoice><!-- ' + 'x'.repeat(1e6); },
@@ -49,7 +50,7 @@ var DECODE_CASES = {
 
 // ── child mode: run ONE case, print one JSON line ──
 if (process.argv[2] === '--one') {
-  var id = process.argv[3], reader = process.argv[4] === 'mutant' ? mutantReader() : require(path.join(ROOT, 'pdf/invoice_xml.js'));
+  var id = process.argv[3], reader = process.argv[4] === 'mutant' ? mutantReader() : process.argv[4] === 'prefix' ? prefixReader() : require(path.join(ROOT, 'pdf/invoice_xml.js'));
   var before = Object.keys(globalThis).concat(Object.getOwnPropertyNames(Object.prototype)), out = { id: id };
   var input = DECODE_CASES[id] ? new Uint8Array(DECODE_CASES[id]()) : CASES[id]();   // outside the try: if the CORPUS cannot be built the child dies (CRASH), it is never blamed on the reader
   try {
@@ -66,6 +67,14 @@ if (process.argv[2] === '--one') {
   process.stdout.write(JSON.stringify(out) + '\n'); process.exit(0);
 }
 // the falsifier: a reader that writes outside itself BEFORE it validates (the planted flaw the witness must catch)
+// the reader as it was BEFORE the fixes, rebuilt at run time by reverting each fix in the live source (no second copy of the reader in the repo: witness_myinvois N6 'ONE reader'). A revert that finds nothing to revert = INCONCLUSIVE, never a silent pass.
+function prefixReader() {
+  var src = fs.readFileSync(path.join(ROOT, 'pdf/invoice_xml.js'), 'utf8');
+  [["? cpChar(", "? String.fromCodePoint("], ["if (st.length > MAX_DEPTH) return { n: '#toodeep', a: {}, c: [], t: '' };", ""], ["depth = depth || 0; if (depth > MAX_DEPTH) throw new Error('TOODEEP');", ""]].forEach(function (r) {
+    if (src.indexOf(r[0]) < 0) { console.log('§SEC7-MUTANT-BROKEN revert target missing: ' + r[0].slice(0, 50)); process.exit(4); } src = src.replace(r[0], r[1]);
+  });
+  var f = path.join(require('os').tmpdir(), 'invoice_xml_prefix_' + process.pid + '.js'); fs.writeFileSync(f, src); return require(f);
+}
 function mutantReader() { var real = require(path.join(ROOT, 'pdf/invoice_xml.js')); return Object.assign({}, real, { parse: function (t) { globalThis.__lastDropped = String(t).slice(0, 50); return real.parse(t); } }); }
 
 function runOne(id, which) {
@@ -113,10 +122,13 @@ function main() {
   // falsifier: the planted writer must be caught (judge must flag it), else this witness cannot fail on what it claims to
   var mu = runOne('control-clean-cii', 'mutant'), muw = judge(mu), killed = muw.some(function (x) { return /WROTE globals/.test(x); });
   console.log('§SEC7-MUTANT writes-before-validate caught=' + killed + ' (' + muw.join('; ') + ')');
+  // falsifier 2: the reader as it was BEFORE the fixes (committed copy) must fail the four known cases, else the fixes are not what this witness proves
+  var KNOWN = ['entity-cp-0x110000', 'entity-cp-99999999', 'xml-nest-1e5', 'json-nest-1e5'], pre = KNOWN.map(function (id) { return runOne(id, 'prefix'); }), preKilled = pre.filter(function (o) { return judge(o).length > 0; }).length;
+  console.log('§SEC7-MUTANT pre-fix reader fails ' + preKilled + ' of ' + KNOWN.length + ' known defects (must be ' + KNOWN.length + ')');
   var all = sinkFiles(), unc = all.filter(function (f) { return COVERED.indexOf(f) < 0; });
   console.log('§SEC7-COVERAGE sinks=' + all.length + ' exercised=' + (all.length - unc.length) + ' uncovered=' + unc.length + ' of ' + all.length + ': ' + unc.join(' '));
-  var verdict = !judged || !controlOk || !killed ? 'INCONCLUSIVE' : failed ? 'FAIL' : 'PASS';
-  console.log('§SEC7-VERDICT ' + verdict + ' judged=' + judged + ' failed=' + failed + ' uncovered=' + unc.length + ' of ' + all.length + (verdict === 'INCONCLUSIVE' ? ' (control parsed=' + controlOk + ' mutant caught=' + killed + ')' : ''));
+  var verdict = !judged || !controlOk || !killed || preKilled !== KNOWN.length ? 'INCONCLUSIVE' : failed ? 'FAIL' : 'PASS';
+  console.log('§SEC7-VERDICT ' + verdict + ' judged=' + judged + ' failed=' + failed + ' uncovered=' + unc.length + ' of ' + all.length + (verdict === 'INCONCLUSIVE' ? ' (control parsed=' + controlOk + ' mutant caught=' + killed + ' prefix killed=' + preKilled + '/' + KNOWN.length + ')' : ''));
   process.exit(verdict === 'PASS' ? 0 : 3);
 }
 main();

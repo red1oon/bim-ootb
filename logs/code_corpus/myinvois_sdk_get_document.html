@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="UTF-8">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta name="viewport" content="width=device-width, minimum-scale=1.0">
+<title>Get Document</title>
+
+<meta name="description" content="This API allows taxpayers to retrieve document source in XML or JSON format along with the additional tax authority metadata.">
+
+
+<link rel="icon" href="/favicon.ico" type="image/x-icon">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Montserrat:400,400i,500,500i,700,700i|Noto+Sans:400,400i,700,700i|Source+Code+Pro&amp;subset=latin-ext">
+<link rel="stylesheet" href="/doks-theme/assets/css/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500&display=swap" rel="stylesheet">
+<link type="application/atom+xml" rel="alternate" href="/feed.xml" />
+<!-- Begin Jekyll SEO tag v2.8.0 -->
+<title>Get Document</title>
+<meta name="generator" content="Jekyll v4.0.0" />
+<meta property="og:title" content="Get Document" />
+<meta property="og:locale" content="en_US" />
+<meta name="description" content="This API allows taxpayers to retrieve document source in XML or JSON format along with the additional tax authority metadata." />
+<meta property="og:description" content="This API allows taxpayers to retrieve document source in XML or JSON format along with the additional tax authority metadata." />
+<meta property="og:type" content="article" />
+<meta property="article:published_time" content="2026-11-23T01:53:46-06:00" />
+<meta name="twitter:card" content="summary" />
+<meta property="twitter:title" content="Get Document" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","dateModified":"2026-11-23T01:53:46-06:00","datePublished":"2026-11-23T01:53:46-06:00","description":"This API allows taxpayers to retrieve document source in XML or JSON format along with the additional tax authority metadata.","headline":"Get Document","mainEntityOfPage":{"@type":"WebPage","@id":"/einvoicingapi/07-get-document/"},"url":"/einvoicingapi/07-get-document/"}</script>
+<!-- End Jekyll SEO tag -->
+
+
+	</head>
+	<body class="blue" data-spy="scroll" data-target=".js-scrollspy">
+		
+	<div class="offcanvas visible-xs">
+		<ul class="offcanvas__nav">
+			
+				<li><a href="/release-notes/">Release Notes</a></li>
+			
+				<li><a href="/api/">API</a></li>
+			
+				<li><a href="/types/">Types</a></li>
+			
+				<li><a href="/codes/">Codes</a></li>
+			
+				<li><a href="/document-validation-rules/">Validations</a></li>
+			
+				<li><a href="/faq/">FAQ</a></li>
+			
+				<li><a href="/contacts/">Contacts</a></li>
+			
+		</ul><!-- /.offcanvas__nav -->
+	</div><!-- /.offcanvas -->
+
+
+
+	<header class="site-header">
+		<div class="container">
+			<div class="row">
+				<div class="col-xs-12">
+					
+						<a href="/" class="site-header__logo">
+							<img src="/doks-theme/assets/images/layout/logo.png">
+						</a><!-- /.site-header__logo -->
+					
+					
+						<ul class="site-header__nav hidden-xs">
+							
+							<li>
+								<a href="/release-notes/">Release Notes</a>
+								
+							</li>
+							
+							<li>
+								<a href="/api/">API</a>
+								
+								<ul>
+									
+									<li>
+										<a href="/api/">PLATFORM</a>
+									</li>
+									
+									<li>
+										<a href="/einvoicingapi/">E-INVOICE</a>
+									</li>
+									
+								</ul>
+								
+							</li>
+							
+							<li>
+								<a href="/types/">Types</a>
+								
+							</li>
+							
+							<li>
+								<a href="/codes/">Codes</a>
+								
+							</li>
+							
+							<li>
+								<a href="/document-validation-rules/">Validations</a>
+								
+							</li>
+							
+							<li>
+								<a href="/faq/">FAQ</a>
+								
+								<ul>
+									
+									<li>
+										<a href="/faq/">General</a>
+									</li>
+									
+									<li>
+										<a href="/signature/">Signature</a>
+									</li>
+									
+									<li>
+										<a href="/postman/">Postman</a>
+									</li>
+									
+									<li>
+										<a href="/integration-practices/">Integration Practices</a>
+									</li>
+									
+								</ul>
+								
+							</li>
+							
+							<li>
+								<a href="/contacts/">Contacts</a>
+								
+							</li>
+							
+						</ul><!-- /.site-header__nav -->
+						<button class="offcanvas-toggle visible-xs">
+							<span></span>
+							<span></span>
+							<span></span>
+						</button><!-- /.offcanvas-toggle -->
+					
+				</div><!-- /.col -->
+			</div><!-- /.row -->
+		</div><!-- /.container -->
+	</header><!-- /.site-header -->
+
+
+		<div class="hero-subheader">
+			<div class="container">
+				<div class="row">
+					<div class="col-md-7">
+						<div class="align-container" data-mh>
+							<div class="align-inner">
+								
+									<h1 class="hero-subheader__title">Get Document</h1>
+								
+								
+									<p class="hero-subheader__desc">This API allows taxpayers to retrieve document source in XML or JSON format along with the additional tax authority metadata.</p>
+								
+								
+									
+										<a href="/einvoicingapi/06-get-submission/" class="btn btn--dark btn--rounded btn--w-icon btn--w-icon-left">
+											<i class="icon icon--arrow-left"></i>
+											Get Submission
+										</a>
+									
+									
+										<a href="/einvoicingapi/08-get-document-details/" class="btn btn--dark btn--rounded btn--w-icon">
+											<i class="icon icon--arrow-right"></i>
+											Get Document Details
+										</a>
+									
+								
+							</div><!-- /.align-inner -->
+						</div><!-- /.align-container -->
+					</div><!-- /.col -->
+					
+				</div><!-- /.row -->
+			</div><!-- /.container -->
+		</div><!-- /.hero-subheader -->
+		<div class="section">
+			<div class="container">
+				<div class="row">
+					<div class="col-md-7">
+						<div class="content">
+							<h2 id="overview">Overview</h2>
+
+<p>This API allows caller to get full details of the document when requested by unique ID assigned to document by MyInvois System.</p>
+
+<p>Details include original XML or JSON submission and additional tax authority metadata i.e., additional ID, and current status. As the document is submitted in XML or JSON, this API returns document information also in either XML or JSON.</p>
+
+<p>Document with invalid status will not be returned. Details of the invalid document can be fetched by <a href="/einvoicingapi/08-get-document-details/">Get Document Details</a> API.</p>
+
+<h2 id="signature">Signature</h2>
+
+<p>This is REST based API that takes unique ID of the document as URL parameter and returns document details that were received from the issuer and additional details added after submission and validation of the document by the tax authority.</p>
+
+<p>Signature:
+<code class="highlighter-rouge">GET /api/v1.0/documents/{uuid}/raw</code></p>
+
+<h2 id="rate-limit">Rate Limit</h2>
+<p>To optimize the use of our APIs, a rate limit of 60 Requests Per Minute (RPM)/ Client ID is  recommended.</p>
+
+<h2 id="inputs">Inputs</h2>
+
+<p>This API accepts <a href="/standard-header-parameters/">standard e-Invoice API header parameters</a> for authenticated call, but the content type parameter can define the expected output format - JSON or XML.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>URL parameter</th>
+      <th>Type</th>
+      <th>Description</th>
+      <th>Value example</th>
+      <th>Requirement</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>uuid</td>
+      <td>String</td>
+      <td>Unique ID of the document to retrieve.</td>
+      <td>F9D425P6DS7D8IU</td>
+      <td>Mandatory</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="outputs">Outputs</h2>
+
+<h3 id="successful-response">Successful Response</h3>
+
+<p>This API returns HTTP status code <code class="highlighter-rouge">200</code>.</p>
+
+<p>The resulting structure is a single object of type <code class="highlighter-rouge">DocumentExtended</code>.</p>
+
+<p>Document Extended contains:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Output parameter</th>
+      <th>Type</th>
+      <th>Description</th>
+      <th>Value example</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>uuid</td>
+      <td>String</td>
+      <td>Unique document ID in e-Invoice</td>
+      <td>F9D425P6DS7D8IU</td>
+    </tr>
+    <tr>
+      <td>submissionUid</td>
+      <td>String</td>
+      <td>Unique ID of the submission the document was part of</td>
+      <td>HJSD135P2S7D8IU</td>
+    </tr>
+    <tr>
+      <td>longId</td>
+      <td>String</td>
+      <td>Unique long temporary Id that can be used to query document data anonymously. The long id will be returned only for valid documents</td>
+      <td>LIJAF97HJJKH 8298KHADH0990 8570FDKK9S2LSIU HB377373</td>
+    </tr>
+    <tr>
+      <td>internalId</td>
+      <td>String</td>
+      <td>Internal ID used in submission for the document</td>
+      <td>PZ-234-A</td>
+    </tr>
+    <tr>
+      <td>typeName</td>
+      <td>String</td>
+      <td>Unique name of the document type that can be used in submission of the documents.</td>
+      <td>invoice</td>
+    </tr>
+    <tr>
+      <td>typeVersionName</td>
+      <td>String</td>
+      <td>Version name of the document type associated with the document</td>
+      <td>Version 1</td>
+    </tr>
+    <tr>
+      <td>typeVersionNumber</td>
+      <td>String</td>
+      <td>Version number of the document type associated with the document</td>
+      <td>1.0</td>
+    </tr>
+    <tr>
+      <td>issuerTin</td>
+      <td>String</td>
+      <td>TIN of issuer</td>
+      <td>C2584563200</td>
+    </tr>
+    <tr>
+      <td>issuerName</td>
+      <td>String</td>
+      <td>Issuer company name</td>
+      <td>AMS Setia Jaya Sdn. Bhd.</td>
+    </tr>
+    <tr>
+      <td>receiverId</td>
+      <td>String</td>
+      <td>Optional: receiver registration number (can be national ID or foreigner ID).</td>
+      <td>201901234567</td>
+    </tr>
+    <tr>
+      <td>receiverName</td>
+      <td>String</td>
+      <td>Optional: receiver name (can be company name or person’s name)</td>
+      <td>AMS Setia Jaya Sdn. Bhd.</td>
+    </tr>
+    <tr>
+      <td>dateTimeIssued</td>
+      <td>DateTime</td>
+      <td>The date and time when the document was issued in the UTC timeformat.</td>
+      <td>2015-02-13T13:15:10Z</td>
+    </tr>
+    <tr>
+      <td>dateTimeReceived</td>
+      <td>DateTime</td>
+      <td>The date and time when the document was submitted in the UTC timeformat.</td>
+      <td>2015-02-13T13:15:10Z</td>
+    </tr>
+    <tr>
+      <td>dateTimeValidated</td>
+      <td>DateTime</td>
+      <td>The date and time when the document passed all validations and moved to the valid state.</td>
+      <td>2015-02-13T13:15:10Z</td>
+    </tr>
+    <tr>
+      <td>totalExcludingTax</td>
+      <td>Decimal</td>
+      <td>Total excluding tax amount of the document.</td>
+      <td>10.10</td>
+    </tr>
+    <tr>
+      <td>totalDiscount</td>
+      <td>Decimal</td>
+      <td>Total discount amount of the document.</td>
+      <td>50.00</td>
+    </tr>
+    <tr>
+      <td>totalNetAmount</td>
+      <td>Decimal</td>
+      <td>Total net amount of the document.</td>
+      <td>100.70</td>
+    </tr>
+    <tr>
+      <td>totalPayableAmount</td>
+      <td>Decimal</td>
+      <td>Total payable amount of the document.</td>
+      <td>124.09</td>
+    </tr>
+    <tr>
+      <td>status</td>
+      <td>String</td>
+      <td>Status of the document - <code class="highlighter-rouge">Submitted</code>, <code class="highlighter-rouge">Valid</code>, <code class="highlighter-rouge">Cancelled</code></td>
+      <td>Valid</td>
+    </tr>
+    <tr>
+      <td>cancelDateTime</td>
+      <td>Date</td>
+      <td>Refer to the document cancellation that has been initiated by the taxpayer ‘issuer’ of the document on the system, will be in UTC format</td>
+      <td>2021-02-25T01:59:10Z</td>
+    </tr>
+    <tr>
+      <td>rejectRequestDateTime</td>
+      <td>Date</td>
+      <td>Refer to the document rejection request that has been initiated by the taxpayer ‘receiver’ of the document on the system, will be in UTC format</td>
+      <td>2021-02-25T01:59:10Z</td>
+    </tr>
+    <tr>
+      <td>documentStatusReason</td>
+      <td>String</td>
+      <td>Mandatory: Reason of the cancellation or rejection of the document.</td>
+      <td>Examples of reasons: Wrong buyer details or Wrong invoice details or any other reasons as appropriate</td>
+    </tr>
+    <tr>
+      <td>createdByUserId</td>
+      <td>String</td>
+      <td>User created the document. Can be ERP ID or User Email</td>
+      <td>1XXXXXXXX00:9e21b10c-41c4-9323-c590-95abcb6e4e4d<br /><br />general.ams@supplier.com</td>
+    </tr>
+    <tr>
+      <td>document</td>
+      <td><a href="/types/">Document</a></td>
+      <td>Document string containing the original submitted raw document. Document with ‘invalid’ status will not be returned. Details of the invalid document can be fetched by <a href="/einvoicingapi/08-get-document-details/">Get Document Details</a> API.</td>
+      <td> </td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="error-response">Error Response</h3>
+
+<p>Error situations are reported back by this API through the <a href="/standard-error-response/">standard error response</a>.</p>
+
+<h2 id="additional-considerations">Additional considerations</h2>
+
+<p>To get the unique ID that will be used to call this API, taxpayer system can first call API returning list of <a href="/einvoicingapi/05-get-recent-documents/">recent documents</a>.</p>
+
+<p>Receiver of the documents can retrieve documents that are in “Valid” or “Cancelled” status. If document exists, and is issued to given receiver, but status is “submitted” or “invalid”, not found code will be returned.</p>
+
+<p>Issuer of the documents can retrieve documents in any status. The document validation or public URL can be created using below -</p>
+
+<div class="highlighter-rouge"><div class="highlight"><pre class="highlight"><code>{envbaseurl}/uuid-of-document/share/longid
+</code></pre></div></div>
+
+<p>where {envbaseurl} need to be replaced with MyInvois portal Base URL</p>
+
+<h2 id="notes">Notes</h2>
+
+<div class="callout--danger">
+<p><strong>Important !</strong></p>
+
+<p>•	 Repeated invocation of this API to retrieve document details can lead to unnecessary system load and inefficiency.  Instead, maintain a local copy of the documents. This ensures documents can be accessed when needed without frequent API calls, thereby improving system performance and reducing overhead.</p>
+
+<p>•	 Always review the integration recommended practices at <a href="https://sdk.myinvois.hasil.gov.my/integration-practices">sdk.myinvois.hasil.gov.my/integration-practices</a> to ensure your ERP integration is in accordance with  these guidelines and follows healthy integration patterns.</p>
+</div>
+
+						</div><!-- /.content -->
+					</div><!-- /.col -->
+					<div class="col-md-4 col-md-offset-1">
+						<div class="sections-list-wrapper">
+							<div class="sections-list js-sections js-affix js-scrollspy hidden-xs hidden-sm"></div><!-- /.sections-list -->
+						</div>
+					</div><!-- /.col -->
+				</div><!-- /.row -->
+			</div><!-- /.container -->
+		</div><!-- /.section -->
+		
+		<div class="js-footer-area">
+			
+				<nav class="page-nav">
+					<div class="container">
+						<div class="row">
+							<div class="col-xs-12">
+								
+									<a href="/einvoicingapi/06-get-submission/" class="page-nav__item page-nav__item--prev">
+										<i class="icon icon--arrow-left"></i>
+										Get Submission
+									</a><!-- /.page-nav__item -->
+								
+								
+									<a href="/einvoicingapi/08-get-document-details/" class="page-nav__item page-nav__item--next">
+										Get Document Details
+										<i class="icon icon--arrow-right"></i>
+									</a><!-- /.page-nav__item -->
+								
+							</div><!-- /.col -->
+						</div><!-- /.row -->
+					</div><!-- /.container -->
+				</nav><!-- /.page-nav -->
+			
+			
+				<div class="micro-nav">
+	<div class="container">
+		<div class="row">
+			<div class="col-xs-12">
+				<a href="/" class="micro-nav__back">
+					<i class="icon icon--arrow-left"></i>
+					Back to homepage
+				</a><!-- /.micro-nav__back -->
+			</div><!-- /.col -->
+		</div><!-- /.row -->
+	</div><!-- /.container -->
+</div><!-- /.micro-nav -->
+
+			
+			
+	<footer class="site-footer">
+		<div class="container">
+			<div class="row">
+				<div class="col-sm-6">
+					
+						<a href="/" class="site-footer__logo">MyInvois</a>
+					
+					
+						<hr>
+						<p class="site-footer__copyright">Copyright &copy; 2024 - <a href="/contacts/">Lembaga Hasil Dalam Negeri Malaysia</a></p>
+					
+				</div><!-- /.col -->
+				
+			</div><!-- /.row -->
+		</div><!-- /.container -->
+	</footer><!-- /.site-footer -->
+
+
+<script src="/doks-theme/assets/js/vendor/jquery.min.js"></script>
+<script type="text/javascript" src="/doks-theme/assets/js/vendor/bootstrap/affix.min.js"></script>
+<script type="text/javascript" src="/doks-theme/assets/js/vendor/bootstrap/scrollspy.min.js"></script>
+<script type="text/javascript" src="/doks-theme/assets/js/vendor/matchHeight.min.js"></script>
+<script type="text/javascript" src="/doks-theme/assets/js/scripts.min.js"></script>
+
+		</div><!-- /.js-footer-area -->
+	</body>
+</html>
