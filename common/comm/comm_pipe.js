@@ -83,7 +83,7 @@
   function ghPipe(opts) {
     var f = opts.fetch || fetch, base = (opts.api || 'https://api.github.com') + '/repos/' + opts.owner + '/' + opts.repo;
     var s = _stats(); s.reqs = 0; s.writes = 0; s.notModified = 0; s.commits = 0; s.rateRemaining = null;
-    var etags = {}, cacheBody = {}, trees = {}, blobs = {}, where = {}, lastPut = 0, branchOf = function (kid) { return 'dev/' + kid; };
+    var etags = {}, cacheBody = {}, trees = {}, blobs = {}, where = {}, lastPut = 0, branchOf = function (kid) { return 'dev/' + (opts.opaque && opts.branch ? opts.branch : kid); };   // D-1 (ERPSecurity §21): opts.opaque + opts.branch = an opaque lane name (e.g. 64 random hex) instead of dev/<kid>; default unchanged
     async function api(method, path, body) {
       var h = { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + opts.token, 'X-GitHub-Api-Version': '2022-11-28' };
       if (method === 'GET' && etags[path]) h['If-None-Match'] = etags[path];
@@ -130,7 +130,7 @@
       s.bytesGet += blobs[w.sha].length; return new Uint8Array(blobs[w.sha]);
     }
     async function putMany(entries) {
-      entries.forEach(function (e) { if (_kidOfName(e.name) !== opts.self) throw new Error('ghPipe: ' + e.name + ' is not under my prefix (' + opts.self + ')'); });
+      if (!opts.opaque) entries.forEach(function (e) { if (_kidOfName(e.name) !== opts.self) throw new Error('ghPipe: ' + e.name + ' is not under my prefix (' + opts.self + ')'); });   // opts.opaque: names are keyed hashes (comm_opaque_pipe.js), the one-writer rule is the signature check at fold
       var wait = (opts.minGapMs || 0) - (Date.now() - lastPut); if (wait > 0) await new Promise(function (r) { setTimeout(r, wait); });
       for (var attempt = 0; attempt < 2; attempt++) {
         var ref = await api('GET', '/git/ref/heads/' + branchOf(opts.self)), parent = ref.status === 200 || ref.status === 304 ? ref.json.object.sha : null, baseTree = null;
