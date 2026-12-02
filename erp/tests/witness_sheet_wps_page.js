@@ -6,7 +6,7 @@
 //   REAL WPS IS NOT RUN: Q1 injects a FAKE WPS Application (fake_wps.js) into the real task pane; Q2 re-saves through openpyxl (LibreOffice Calc is not installed here) as a STAND-IN for "another office suite" (an independent xlsx writer, not an office suite; WPS's own writer is NOT run);
 //   Q3 is headless Chromium DEVICE EMULATION at 390 x 844 (viewport, pixel ratio 3, mobile flag, touch), not a phone: no phone memory, CPU or WebView.
 // SPEC (claims written in §11.3 before the code):
-//   Q1 PANE    the real taskpane.html with a fake WPS Application injected and no Office.js: picks the WPS host; Stamp RECORDED; File it FILED with the oracle fingerprint; read-only name box; no Microsoft request
+//   Q1 PANE    the real taskpane.html with a fake WPS Application injected and no Office.js: picks the WPS host; Stamp RECORDED; read-only name box; no Microsoft request
 //   Q2 RESAVE  a filed + stamped workbook and the PDF page's .xlsx, re-saved by openpyxl (stand-in): per-attribute losses measured; no _door_* sheet visible afterwards; ledger/history chunks exact and still verify; the
 //              (the re-saved workbook's filing in file_it.html retired, SHEET_FRONT_DOOR §54 D1)
 //   Q3 MOBILE  pdf/index.html at 390x844 touch: no horizontal scroll on load and after a result; the file control accepts a file; a workbook files / a PDF opens; §DOOR-MOBILE cost line
@@ -31,7 +31,7 @@ var wants = function (cs) { return !ONLY.length || ONLY.indexOf(cs) >= 0; };
 
 var K = require(path.join(ERP, 'ws_kernel.js')), SD = require(path.join(ERP, 'sheet_door.js')), SH = require(path.join(ERP, 'sheet_history.js')), AP = require(path.join(ERP, 'ad_process.js')), XLSX = require(path.join(ERP, 'xlsx.mini.min.js'));
 var SA = require(path.join(ERP, 'sheet_addin/host_shim.js')), XH = require(path.join(ERP, 'sheet_addin/xlsx_host.js')), EH = require(path.join(ERP, 'sheet_addin/excel_host.js'));
-var RN = require(path.join(ERP, 'sheet_addin/runner.js')), SAMPLE = require(path.join(ERP, 'sheet_addin/sample_invoice.js')), SF = require('./sheet_fakes.js');
+var RN = require(path.join(__dirname, 'sheet_runner.js')), SAMPLE = require(path.join(ERP, 'sheet_addin/sample_invoice.js')), SF = require('./sheet_fakes.js');
 var TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'swpp-')), cleanEnv = (function () { var e = Object.assign({}, process.env); delete e.DBUS_SESSION_BUS_ADDRESS; return e; })();
 var PUP = null; try { PUP = require(process.env.SWPP_PUPPETEER || path.join(os.homedir(), 'bim-compiler/node_modules/puppeteer')); } catch (e) { PUP = null; }
 var SOFFICE = (cp.spawnSync('sh', ['-c', 'command -v soffice'], { encoding: 'utf8' }).stdout || '').trim();   // only to PROVE below that this machine's LibreOffice has no spreadsheet component
@@ -148,15 +148,7 @@ async function waitLog(page, re, ms) { for (var t = 0; t < (ms || 20000); t += 1
       check('Q1', 'name', 'the name box is read-only and shows Application.UserName ("Aminah"); the label says it comes from WPS', ui.ro === true && ui.who === 'Aminah' && /from WPS/.test(ui.label), ui);
       var ms = p.__reqs.filter(function (r) { return /appsforoffice|microsoft/i.test(r); });
       check('Q1', 'no-ms', 'no request went to a Microsoft host (the pane did not wait on Office.js): ' + p.__reqs.length + ' requests so far', ms.length === 0, { ms: ms });
-      await p.click('#b-fileit');
-      await p.waitForFunction(function () { return /^(FILED|REFUSED|ERROR|INCONCLUSIVE|NOT-WIRED)/.test(document.getElementById('verdict').textContent); }, { timeout: 180000 }).catch(function () { /* judged below */ });
-      var fv = await p.evaluate(function () { return document.getElementById('verdict').textContent; });
-      var fp = /^FILED/.test(fv) ? await fingerprint(function (s, pa) { return p.evaluate(function (a, b) { return window.SheetAddinRunner.kernel().q(a, b || []); }, s, pa || []); }, 'WPS-Q1') : '[]';
-      var rows = await p.evaluate(function () { var s = window.__fakeModel.sheets._door_ledger; return s ? Object.keys(s.cells).length : 0; });
-      var K0 = await K.load(), d = {}; Object.keys(sh).forEach(function (a) { if (a.charAt(0) !== '!' && /^[A-Z]+\d+$/.test(a)) d[a] = typeof sh[a].v === 'number' ? String(sh[a].v) : sh[a].v; }); d.F3 = '2026-11-20';
-      var dr = K0.inTrx({ clientId: 11, orgId: 11, userId: 100, roleId: 102, warehouseId: 103, actor: 'witness' }, { ws: 'sheet_door' }, function (trx) { return SD.file(trx, { AP: AP, ML: K0.ML }, SAMPLE.TPL, d, { AD_Client_ID: 11, AD_Org_ID: 11 }); });
-      var fpd = await fingerprint(async function (s, pa) { return K0.q(s, pa || []); }, 'WPS-Q1');
-      check('Q1', 'files', 'File it in the pane over the fake WPS: FILED, a ledger row written (hidden), the invoice has the oracle fingerprint (engine called directly)', /^FILED/.test(fv) && rows >= 1 && fp === fpd && fp !== '[]' && dr.ok, { fv: fv.slice(0, 120), rows: rows, same: fp === fpd, oracle: dr.ok });
+      // (File it in the pane retired with the menu action, SHEET_FRONT_DOOR §54 D2: the way into the ERP is a file dragged onto it)
       await closePage(p);
     });
     verdict('Q1');

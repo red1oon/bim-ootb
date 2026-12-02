@@ -59,7 +59,7 @@ var MUT = [
   { name: 'M8-unstamped-copy-merged-anyway', kills: 'P5', file: 'erp/sheet_addin/history.js', from: 'var unstamped = b.pending; /*MUT-UNSTAMPED*/', to: 'var unstamped = [];' },
   { name: 'M9-finish-allowed-before-a-pick', kills: 'P5', file: 'erp/sheet_addin/history.js', from: 'b.disabled = st.busy || o.m.conflicts.some(function (c) { return !o.picks[key(c)]; });', to: 'b.disabled = st.busy;' },
   { name: 'M10-tampered-entry-accepted', kills: 'P6', file: 'erp/sheet_history.js', from: 'if (!e.payload || await sha256(JSON.stringify(e.payload.ops)) !== e.opsDigest)', to: 'if (!e.payload)' },
-  { name: 'M11-kernel-loaded', kills: 'P7', file: 'erp/sheet_addin/history.html', from: '<script src="history.js', to: '<script src="../ws_kernel_web.js"></script>\n<script src="history.js' },
+  { name: 'M11-kernel-loaded', kills: 'P7', file: 'erp/sheet_addin/history.html', from: '<script src="history.js', to: '<script src="../ws_kernel.js"></script>\n<script src="history.js' },
   { name: 'M12-page-forced-wide', kills: 'P8', file: 'erp/sheet_addin/history.html', from: '</head>', to: '<style>main { min-width: 1200px; }</style></head>' }
 ];
 var NMUT = [

@@ -15,7 +15,7 @@
   'use strict';
   var TAGS = '_door_tags', LEDGER = '_door_ledger', HISTORY = '_door_history';
   var CELL_LIMIT = 32767;                                   // an Excel cell holds at most 32,767 characters (§6.4)
-  var ACTIONS = ['fileit', 'stamp', 'cellhistory', 'checkhistory'];
+  var ACTIONS = ['stamp', 'cellhistory', 'checkhistory'];   // File it left the menu (SHEET_FRONT_DOOR §54 D2); fileIt() below stays: the ERP drop reads a workbook through it
 
   // splitLine(line, limit) -> chunks of at most `limit` UTF-16 units, never between the two halves of a surrogate pair
   function splitLine(line, limit) {
@@ -107,7 +107,7 @@
     var history = { lines: function () { return lines(HISTORY); }, append: function (line) { return appendRow(HISTORY, line); },
       set: function (ls) { return writeLines(HISTORY, ls); } };
 
-    var run = { fileit: fileIt, stamp: stamp, cellhistory: cellHistory, checkhistory: checkHistory };
+    var run = { stamp: stamp, cellhistory: cellHistory, checkhistory: checkHistory };
     return { history: history, fileIt: fileIt, stamp: stamp, cellHistory: cellHistory, checkHistory: checkHistory, run: function (id) { return run[id](); }, has: function (id) { return typeof run[id] === 'function'; }, actions: ACTIONS.slice() };
   }
 

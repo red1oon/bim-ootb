@@ -44,7 +44,7 @@ if (!PUP && (wants('W1') || wants('W2'))) inconclusive('no puppeteer (the PDF pa
 
 var K = require(path.join(ERP, 'ws_kernel.js')), SD = require(path.join(ERP, 'sheet_door.js')), SH = require(path.join(ERP, 'sheet_history.js')), AP = require(path.join(ERP, 'ad_process.js')), XLSX = require(path.join(ERP, 'xlsx.mini.min.js'));
 var SA = require(path.join(ERP, 'sheet_addin/host_shim.js')), XH = require(path.join(ERP, 'sheet_addin/xlsx_host.js')), EH = require(path.join(ERP, 'sheet_addin/excel_host.js'));
-var RN = require(path.join(ERP, 'sheet_addin/runner.js')), SAMPLE = require(path.join(ERP, 'sheet_addin/sample_invoice.js'));
+var RN = require(path.join(__dirname, 'sheet_runner.js')), SAMPLE = require(path.join(ERP, 'sheet_addin/sample_invoice.js'));
 // the snap sandbox cannot read /tmp: the run directory is a NON-HIDDEN directory under $HOME (made and removed here)
 var RUN = path.join(os.homedir(), 'wps-real-run-' + process.pid); fs.mkdirSync(RUN, { recursive: true });
 var STARTED = WD.STARTED;                       // ONLY the processes this run started
