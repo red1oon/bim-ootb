@@ -59,10 +59,10 @@
 
   // record(history, prevSnap, nextSnap, actor, at) -> { verdict: 'RECORDED'|'NO-OP', entry, line }
   //   history = the parsed entries so far (the new one chains on the last); prevSnap = null for the genesis entry.
-  async function record(history, prevSnap, nextSnap, actor, at) {
+  async function record(history, prevSnap, nextSnap, actor, at, meta) {   // meta (optional): more facts for the entry's own meta, inside its hash (F4: what the changed cells printed before)
     var ops = diff(prevSnap, nextSnap);
     if (!ops.length) return { verdict: 'NO-OP', entry: null, line: null };
-    var e = await seal(history, ops, actor, at, prevSnap ? {} : { genesis: true });
+    var e = await seal(history, ops, actor, at, Object.assign(prevSnap ? {} : { genesis: true }, meta || {}));
     return { verdict: 'RECORDED', entry: e, line: JSON.stringify(e) };
   }
   // seal(history, ops, actor, at, meta) -> the next entry of the chain: the ONE place an entry is built and hashed

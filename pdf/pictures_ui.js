@@ -120,7 +120,7 @@
       S.edits++; var sheet = PdfHistory.pictureSheetOf(p);
       H.pushUndo({ before: before, after: W.bytes, edit: edit, change: ch, changes: W.changes, cell: ch.cell, cells: [ch.cell], fs: null, sheet: sheet, page: p, pic: true });
       said = words(edit, ch); notes = kept(ch);
-      var R2 = await H.afterChange(p, [ch.cell], sheet, ch.newText, 'you', null);
+      var R2 = await H.afterChange(p, [ch.cell], sheet, ch.newText, 'you', null, (function (o) { o[ch.cell] = ch.oldText; return o; })({}));
       var nt = S.layer && S.layer.page === p ? S.layer.targets.list.filter(function (x) { return x.kind === 'image' && !x.lock && x.pic && x.pic.id === ch.after.image; })[0] : null;
       H.stat(said + ' ' + (ch.kept ? kept(ch) + ' ' : '') + 'Ctrl+Z undoes it.'); document.getElementById('b-pdf').disabled = false;
       log('§PIC-EDIT page=' + p + ' pic=' + pid + ' op=' + edit.op + ' ok=true before=' + (ch.before.box ? ch.before.box.join(',') : 'none') + ' after=' + (ch.after.box ? ch.after.box.join(',') : 'none') + ' crop=' + (ch.after.crop ? ch.after.crop.join(',') : 'none') + ' image=' + ch.after.image + ' cell=' + ch.cell + ' entries=' + S.history.length + ' bytes=' + W.bytes.length + ' edits=' + S.edits);
