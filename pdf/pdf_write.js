@@ -125,7 +125,7 @@
 
   // ── the file (ISO 32000-2 §7.5): cross-reference tables AND streams (§7.5.8, any mix, /Prev, hybrid /XRefStm), objects, object streams (§7.5.7), page tree ──
   //   xref[n] = { use, type: 1 (off, gen) | 2 (stm, idx: the object lives inside object stream `stm`) }; os[stm] = that object stream, decoded once at load
-  function PdfFile(b) { this.b = b; this.xref = {}; this.bounds = []; this.trailer = null; this.cache = {}; this.os = {}; this.xobjs = {}; this.info = { xref: 'table', objStreams: 0, decodedKB: 0, deadStms: 0, deadRows: 0 }; }
+  function PdfFile(b) { this.b = b; this.xref = {}; this.sections = []; this.bounds = []; this.trailer = null; this.cache = {}; this.os = {}; this.xobjs = {}; this.info = { xref: 'table', objStreams: 0, decodedKB: 0, deadStms: 0, deadRows: 0 }; }
   // PNG predictors 10-15 (ISO 32000-2 §7.4.4.4): every row opens with its own filter byte (0 none, 1 sub, 2 up, 3 average, 4 Paeth)
   function unpng(u8, colors, bpc, cols) {
     var rl = Math.ceil(colors * bpc * cols / 8), bpp = Math.max(1, Math.ceil(colors * bpc / 8)), rows = Math.floor(u8.length / (rl + 1)), out = new Uint8Array(rows * rl);
@@ -164,6 +164,7 @@
         }
       } else if (t && t.t === 'num') { var xs = await this.xrefStream(off); dict = xs.dict; ents = xs.ents; isStm = true; }
       else throw fail('damaged', 'no cross-reference table at startxref');
+      this.sections.push({ off: off, stm: isStm, ents: ents });   // F1 (PdfAudit): every cross-reference section, newest first, so the older versions of objects that an incremental update left in the file can be counted
       ents.forEach(function (e) { if (!(e[0] in self.xref)) self.xref[e[0]] = e[1]; });
       if (firstSection) { firstSection = false; this.trailer = dict; this.info.xref = isStm ? 'stream' : 'table'; }
       off = typeof dict.Prev === 'number' ? dict.Prev : null;
@@ -369,7 +370,7 @@
       });
       if (a0 === null) a0 = 0;
       var flat = M[0] > 0 && Math.abs(M[1]) < 1e-6 * M[0] && Math.abs(M[2]) < 1e-6 * Math.abs(M[3] || 1);
-      runs.push({ si: si, s: s, e: e, pre: pre, carry: carry, fname: g.fname, font: f, known: known, why: f ? f.why : 'the font ' + g.fname + ' is not in the page resources', size: g.size, Tc: g.Tc, Tw: g.Tw, Th: g.Th, mode: g.Tr,
+      runs.push({ si: si, s: s, e: e, els: els, pre: pre, carry: carry, fname: g.fname, font: f, known: known, why: f ? f.why : 'the font ' + g.fname + ' is not in the page resources', size: g.size, Tc: g.Tc, Tw: g.Tw, Th: g.Th, mode: g.Tr,
         k: M[0], h: g.size * Math.abs(M[3]), pen0: M[4], x0: M[4] + a0 * M[0], x1: M[4] + (n ? a1 - g.Tc * g.Th : 0) * M[0], y: M[5] + g.Ts * M[3], a0: a0, a1: a1, adv: pen, text: text, n: n, gaps: gaps, clip: g.clip, flat: flat });
       Tm = mul([1, 0, 0, 1, pen, 0], Tm);
     }
