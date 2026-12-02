@@ -289,14 +289,14 @@ function buildDataWB() {
       check('A9', 'parses', 'python3 xml.etree (an independent parser) reads manifest.xml', py.status === 0, py.stderr && py.stderr.slice(0, 300)); if (py.status !== 0) return;
       man = JSON.parse(py.stdout);
       var BASE = 'https://red1oon.github.io/bim-ootb/erp/sheet_addin/', acts = man.buttons.map(function (b) { var u = man.res[b.resid] || '', m = /\?action=([a-z]+)$/.exec(u); return m ? m[1] : null; }).sort();
-      check('A9', 'buttons', '4 ribbon buttons, every one a ShowTaskpane', man.buttons.length === 4 && man.buttons.every(function (b) { return b.action === 'ShowTaskpane'; }), man.buttons);
+      check('A9', 'buttons', '3 ribbon buttons (File it left the menu, SHEET_FRONT_DOOR §54 D2), every one a ShowTaskpane', man.buttons.length === 3 && man.buttons.every(function (b) { return b.action === 'ShowTaskpane'; }), man.buttons);
       check('A9', 'ribbon-code', 'the ribbon\'s action ids == the code\'s SheetAddin.ACTIONS, both ways', J(acts) === J(SA.ACTIONS.slice().sort()), { ribbon: acts, code: SA.ACTIONS });
       var shim = SA.create({}, {}), html = fs.readFileSync(path.join(ADDIN, 'taskpane.html'), 'utf8');
-      check('A9', 'code-reach', 'every action is a function in the shim, listed by shim.actions, and has its button in taskpane.html', SA.ACTIONS.every(function (a) { return shim.has(a) && shim.actions.indexOf(a) >= 0 && html.indexOf('id="b-' + a + '"') >= 0; }) && shim.actions.length === 4, shim.actions);
+      check('A9', 'code-reach', 'every action is a function in the shim, listed by shim.actions, and has its button in taskpane.html', SA.ACTIONS.every(function (a) { return shim.has(a) && shim.actions.indexOf(a) >= 0 && html.indexOf('id="b-' + a + '"') >= 0; }) && shim.actions.length === 3, shim.actions);
       check('A9', 'resid', 'every resid resolves to a resource', man.resids.every(function (r) { return r in man.res; }), man.resids.filter(function (r) { return !(r in man.res); }));
       check('A9', 'unique', 'every id is unique', man.ids.length === setOf(man.ids, function (x) { return x; }).length, man.ids);
       var urls = Object.keys(man.res).map(function (k) { return man.res[k]; }).filter(function (v) { return /^https?:/.test(v); }).concat(man.direct.filter(function (v) { return /sheet_addin|bim-ootb\//.test(v); }));
-      check('A9', 'https', 'every page/icon URL is https under ' + BASE + ' (the support link under the site root)', urls.length >= 8 && urls.every(function (u) { return u.indexOf('https://red1oon.github.io/bim-ootb/') === 0; }) && man.res['Pane.fileit'].indexOf(BASE) === 0, urls);
+      check('A9', 'https', 'every page/icon URL is https under ' + BASE + ' (the support link under the site root)', urls.length >= 8 && urls.every(function (u) { return u.indexOf('https://red1oon.github.io/bim-ootb/') === 0; }) && man.res['Pane.stamp'].indexOf(BASE) === 0, urls);
     });
   }
 

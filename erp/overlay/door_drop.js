@@ -38,7 +38,7 @@
   // lazy loads: '<path>?v=CODE' literals are kept current by scripts/bump.js (erp/modules.json list of this file)
   var me = document.currentScript && document.currentScript.src, BASE = me ? me.replace(/[^\/]*(\?.*)?$/, '') : '';   // erp/overlay/
   var LOAD = [['XLSX', '../xlsx.mini.min.js?v=3120abba'], ['SheetDoor', '../sheet_door.js?v=e82eb518'], ['SheetAddinExcel', '../sheet_addin/excel_host.js?v=75fb24e0'],
-    ['SheetAddinXlsx', '../sheet_addin/xlsx_host.js?v=1b26dcdd'], ['SheetAddin', '../sheet_addin/host_shim.js?v=ed437ff0']];
+    ['SheetAddinXlsx', '../sheet_addin/xlsx_host.js?v=1b26dcdd'], ['SheetAddin', '../sheet_addin/host_shim.js?v=9352d557']];
   // a PDF drop loads these instead of the workbook readers (the engine, SheetDoor = LOAD[1], is the one file both share: one literal, so the manifest lists it once): the PDF page's own files, never a second copy
   var PDF_LOAD = [['pdfjsLib', '../../modeller/lib/pdfjs/pdf.min.js'], ['SheetHistory', '../sheet_history.js'], LOAD[1], ['ReportReader', '../../pdf/report_reader.js'],
     ['PdfOpen', '../../pdf/pdf_open.js'], ['PdfHistory', '../../pdf/pdf_history.js'], ['DoorRoles', '../../pdf/door_roles.js'], ['DoorMarks', '../../pdf/door_marks.js'], ['InvoiceXml', '../../pdf/invoice_xml.js'], ['DoorXml', '../../pdf/door_xml.js'],

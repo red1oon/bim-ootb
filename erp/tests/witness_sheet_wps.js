@@ -239,14 +239,14 @@ function citedNames() { var o = {}; Object.keys(FW.CITED).forEach(function (c) {
       check('P7', 'parses', 'python3 xml.etree (an independent parser) reads ribbon.xml', py.status === 0, py.stderr && py.stderr.slice(0, 300)); if (py.status !== 0) return;
       var man = JSON.parse(py.stdout);
       check('P7', 'customui', 'the root is <customUI> in the Office customUI namespace with an onLoad handler; one tab', man.root === 'customUI' && man.ns === 'http://schemas.microsoft.com/office/2006/01/customui' && !!man.onLoad && man.tabs === 1, { root: man.root, ns: man.ns });
-      check('P7', 'only-button', 'every control is a plain button (no toggleButton: its onAction argument order differs in WPS, §11.1 [S-C]); 4 of them', man.controls.length === 4 && man.controls.every(function (c) { return c.tag === 'button'; }), man.controls);
+      check('P7', 'only-button', 'every control is a plain button (no toggleButton: its onAction argument order differs in WPS, §11.1 [S-C]); 3 of them (File it left the menu, SHEET_FRONT_DOOR §54 D2)', man.controls.length === 3 && man.controls.every(function (c) { return c.tag === 'button'; }), man.controls);
       var src = fs.readFileSync(RIBBON_JS, 'utf8'), sb = { window: { Application: null }, document: { location: { href: BASE + 'wps/index.html' } }, URL: URL, Number: Number }, app = FW.app(new Workbook(), { user: 'u' });
       var mm = new Workbook(); mm.addSheet('Sheet1'); app = FW.app(mm, { user: 'u' }); sb.window.Application = app; vm.createContext(sb); vm.runInContext(src + '\n;this.__ACTION_OF = ACTION_OF; this.__fn = { OnAddinLoad: typeof OnAddinLoad, OnAction: typeof OnAction, GetImage: typeof GetImage };', sb);
       var table = sb.__ACTION_OF || {}, ids = man.controls.map(function (c) { return c.id; }).sort();
       check('P7', 'ids', 'the ribbon\'s button ids == the OnAction table\'s ids, both ways', J(ids) === J(Object.keys(table).sort()), { ribbon: ids, code: Object.keys(table).sort() });
       check('P7', 'actions', 'the table\'s actions == SheetAddin.ACTIONS, both ways', J(Object.keys(table).map(function (k) { return table[k]; }).sort()) === J(SA.ACTIONS.slice().sort()), { table: table, code: SA.ACTIONS });
       check('P7', 'callbacks', 'every callback ribbon.xml names (onLoad, onAction, getImage) is a global function in ribbon.js', ['onLoad', 'onAction', 'getImage'].every(function (cb) { var names = cb === 'onLoad' ? [man.onLoad] : man.controls.map(function (c) { return c[cb]; }); return names.every(function (nm) { return !!nm && sb.__fn[nm] === 'function'; }); }), sb.__fn);
-      var imgs = setOf(man.controls, function (c) { return c.getImage; }); sb.__ctl = { Id: 'btnFileIt' };
+      var imgs = setOf(man.controls, function (c) { return c.getImage; }); sb.__ctl = { Id: 'btnStamp' };
       var img = vm.runInContext('GetImage(__ctl)', sb); check('P7', 'image', 'GetImage returns a file that exists next to ribbon.xml', fs.existsSync(path.join(WPSD, img)) && imgs.length === 1, img);
       vm.runInContext('OnAddinLoad({})', sb);
       var urls = []; for (var id of Object.keys(table)) { sb.__ctl = { Id: id }; vm.runInContext('OnAction(__ctl)', sb); var p = FW.panesOf(app)[0]; urls.push(p && p.url); }

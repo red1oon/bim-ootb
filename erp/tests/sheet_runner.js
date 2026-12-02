@@ -1,7 +1,7 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
-// runner.js - the BOOKS RUNNER of the sheet door: runner.file(tpl, cells, ledgerLines, noSavedResult?) -> { result, ledgerLine, facts }  (noSavedResult = the tagged cells that hold a formula with no saved result, §12).
-// Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §9 (slice S3b) - Witness: W-FILE-IT (erp/tests/witness_file_it.js).
+// sheet_runner.js (test support since SHEET_FRONT_DOOR §54 D2; was erp/sheet_addin/runner.js, no longer shipped) - the BOOKS RUNNER of the sheet door: runner.file(tpl, cells, ledgerLines, noSavedResult?) -> { result, ledgerLine, facts }  (noSavedResult = the tagged cells that hold a formula with no saved result, §12).
+// Implementing bim-compiler prompts/SHEET_FRONT_DOOR.md §9 (slice S3b) - builds the filed-and-ledgered workbook fixture of W-SHEET-WPS-PAGE / W-SHEET-WPS-REAL (the W-FILE-IT page that used it was deleted in §54 D1).
 // It is what host_shim.js calls for File it (§8.1): ONE transaction through the kernel (ws_kernel inTrx) over SheetDoor.file, the commit, and the kernel's signed
 // journal entry handed back as the workbook's ledger line. UMD: the same file runs over the node kernel and over the browser kernel (ws_kernel_web.js boot()).
 // The workbook is the book: when the workbook's ledger is not the journal of the kernel in memory, a kernel is made fresh and the ledger replayed first.
