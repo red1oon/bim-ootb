@@ -174,6 +174,10 @@
 <script src="forms_ui.js"></script>
 <script src="merge_copies.js"></script>
 <script src="merge_copies_ui.js"></script>
+<script src="audit.js"></script>
+<script src="redact.js"></script>
+<script src="redact_ui.js"></script>
+<script src="audit_ui.js"></script>
 <script src="readme_panel.js"></script>
 <script>
 (function () {
@@ -190,7 +194,7 @@
   function cost(why) { console.log('§PDFED-COST why=' + why + ' pages=' + (S.info ? S.info.pages : 0) + ' canvasesAlive=' + alive() + ' renders=' + S.renders + ' releases=' + S.releases + ' heapMB=' + heap()); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-  async function closeDoc() { if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.base = null; S.editPage = 1; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); syncPageSel(); if (window.MergeCopiesUI) MergeCopiesUI.reset(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
+  async function closeDoc() { if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.base = null; S.editPage = 1; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.redacted = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); syncPageSel(); if (window.MergeCopiesUI) MergeCopiesUI.reset(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
 
   async function openBytes(bytes, name, password) {
     // two opens that overlap (a drop during a slow open, a double tap on the sample): the LAST one asked for wins, the other backs off at each step and
@@ -596,6 +600,7 @@
   function syncPageSel() {   // the selector shows the page being edited; it exists for a file of 2+ pages
     if (window.MergeCopiesUI) MergeCopiesUI.sync();
     if (window.PdfAddTextUI) PdfAddTextUI.sync();   // E2: the Add text panel follows the open file
+    if (window.PdfRedactUI) PdfRedactUI.sync(); if (window.PdfAuditUI) PdfAuditUI.sync();   // F1: the Redact and What-is-inside panels follow the open file
     var many = !!S.info && S.info.pages > 1; $('ep-h').hidden = $('ep-row').hidden = !many; if (!many) return;
     $('ep').max = String(S.info.pages); $('ep-of').textContent = 'of ' + S.info.pages; if (document.activeElement !== $('ep')) $('ep').value = String(S.layer ? S.layer.page : S.editPage);
   }
@@ -760,7 +765,7 @@
     if (sv && sv.ok) out = sv.bytes; else if (sv) stat('The history could not be put inside this PDF (' + sv.refused[0].message + '). The PDF is handed back without it.');
     if (S.marks && S.marks.tpl && !asCame) { var mk = await PdfWrite.embedFile(out, DoorMarks.NAME, new TextEncoder().encode(DoorMarks.text(S.marks.tpl))); var mv = DoorMarksPanel.verdict(); console.log('§PDFMARKS-DOWNLOAD ok=' + mk.ok + ' bytes=' + mk.bytes.length + ' marksBytes=' + DoorMarks.text(S.marks.tpl).length + ' replaced=' + mk.replaced + ' ready=' + (mv ? mv.ready : 'n/a')); if (mk.ok) { out = mk.bytes; stat('Saved with its marks. ' + (mv && mv.ready ? mv.words : 'NOT ready for the ERP yet: ' + (mv ? mv.words : 'the marks could not be judged') + ' It would be refused when dropped on the ERP.')); } else stat('The marks could not be put inside this PDF (' + mk.refused[0].message + '). The PDF is handed back without them.'); }   // the marks travel inside the file (§34.1)
     S.lastPdf = out;
-    var name = asCame || (S.organised && !S.edits) ? S.name : S.name.replace(/\.pdf$/i, '').replace(/_edited$/, '') + '_edited.pdf', a = el('a'); /* an organised file with no edit since keeps its organised name (§41) */ a.href = URL.createObjectURL(new Blob([S.lastPdf], { type: 'application/pdf' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    var name = asCame || (S.organised && !S.edits) ? S.name : S.name.replace(/\.pdf$/i, '').replace(/_(edited|redacted)$/, '') + (S.redacted ? '_redacted.pdf' : '_edited.pdf'), a = el('a'); /* an organised file with no edit since keeps its organised name (§41) */ a.href = URL.createObjectURL(new Blob([S.lastPdf], { type: 'application/pdf' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
     if (asCame) stat('Saved exactly as it came: this PDF is password-protected, so nothing was added to it.');
     console.log('§PDFWR-DOWNLOAD file="' + name + '" bytes=' + S.lastPdf.length + ' edits=' + S.edits + ' historyEntries=' + S.history.length + ' verdict=' + (S.read ? S.read.verdict : '') + ' historyInFile=' + !!(sv && sv.ok));
     // the export lists every substituted font still in the file (§18.6); the red boxes are the page's, never in the file
@@ -931,6 +936,26 @@
   document.addEventListener('drop', function (e) { e.preventDefault(); take(e.dataTransfer.files[0]); });
   if (window.PicturesUI) PicturesUI.attach({ S: S, swapTo: swapTo, pushUndo: pushUndo, afterChange: afterChange, stat: stat });   // E3a: adjust an existing picture (pictures_ui.js)
   if (window.PicturesAdd) PicturesAdd.attach({ S: S, stat: stat });   // E3b: add a picture, a signature or stamp (pictures_add.js)
+  // F1 (bim-compiler prompts/PDF_EDITING_BASICS.md F1.2 R4, F1.3 A3): a clean copy REPLACES the file. It is reopened; the undo steps go (they hold the text that was removed); the history inside the file is whatever the copy carries -
+  //   after a redaction or a history removal, a NEW chain whose cells say only what was done and when (never the text, never a hash of it).
+  async function cleanApply(bytes, note) {
+    var held = (S.snap && S.snap['_door_redact']) || {}, name = S.name, r = await openBytes(bytes, name); if (!r.ok) { stat('The copy did not open (' + r.message + ').'); return r; }
+    if (note) {
+      var cells = {}; Object.keys(held).forEach(function (a) { cells[a] = held[a]; }); var k = 1; while (cells['A' + k]) k++; cells['A' + k] = { v: note, f: null };
+      var g = await SheetHistory.record([], null, { '_door_redact': cells }, 'you'); S.history = [g.entry]; S.lines = [g.line]; S.snap = { '_door_redact': cells }; S.brk = null; await showHistory();
+    }
+    S.lastPdf = bytes; $('b-pdf').disabled = false; S.markDirty = true; S.redacted = true; /*MUT-UNDO*/
+    console.log('§RDX-PAGE reopened=true bytes=' + bytes.length + ' undo=' + S.undo.length + ' redo=' + S.redo.length + ' entries=' + S.history.length + ' note="' + (note || '') + '"');
+    return r;
+  }
+  async function wouldSave() {   // the file as Download PDF would give it now (history and marks inside), without downloading
+    await S.pend; var out = S.bytes, sv = S.lines.length ? await PdfHistory.save(PdfWrite, S.bytes, S.lines) : null; if (sv && sv.ok) out = sv.bytes;
+    if (S.marks && S.marks.tpl) { var mk = await PdfWrite.embedFile(out, DoorMarks.NAME, new TextEncoder().encode(DoorMarks.text(S.marks.tpl))); if (mk.ok) out = mk.bytes; }
+    return out;
+  }
+  if (window.PdfRedactUI) PdfRedactUI.init({ hasFile: function () { return !!S.info && !!S.doc; }, pages: function () { return S.info ? S.info.pages : 0; }, pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, size: function (p) { return S.info && S.info.sizes[p - 1]; }, bytes: function () { return S.bytes; },
+    apply: function (r) { return cleanApply(r.bytes, r.note + ' at ' + new Date().toISOString().replace(/\.\d+Z$/, 'Z')); }, say: stat });   // F1a: real redaction (redact_ui.js)
+  if (window.PdfAuditUI) PdfAuditUI.init({ hasFile: function () { return !!S.info && !!S.doc; }, bytes: wouldSave, apply: cleanApply, say: stat });   // F1b: what the file holds, and Remove (audit_ui.js)
   window.PdfPage = { state: S, alive: alive, go: go, openBytes: openBytes, step: step };
   if (window.MergeCopiesUI) MergeCopiesUI.attach({ S: S, stat: stat, swapTo: swapTo, pushUndo: pushUndo, buildLayer: buildLayer, showHistory: showHistory, undoButtons: undoButtons, go: go, openOther: function (bytes) { return PdfOpen.open(pdfjsLib, bytes, {}); }, env: { SH: SheetHistory, RR: ReportReader, PH: PdfHistory, PW: PdfWrite, EL: EditLayer } });   // F3: merge another copy (merge_copies_ui.js)
   if (window.PdfAddTextUI) PdfAddTextUI.init({ hasFile: function () { return !!S.info && !!S.doc; }, pages: function () { return S.info ? S.info.pages : 0; }, pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, size: function (p) { return S.info.sizes[p - 1]; }, add: layerAdd, say: stat });   // E2
