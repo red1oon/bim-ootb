@@ -22,6 +22,18 @@ function quadPng(w, h, o) { w = w || 64; h = h || 48; return png(w, h, function 
 // a wide picture of another shape (90x30): left third MAGENTA, the rest CYAN  (a replacement that must be fitted, not squashed)
 function widePng() { return png(90, 30, function (x) { return x < 30 ? [255, 0, 255] : [0, 255, 255]; }); }
 function alphaPng() { return png(32, 32, function (x, y) { return [10, 20, 200, (x + y) % 2 ? 255 : 0]; }, { alpha: true }); }
+// a SIGNATURE on paper (E3b): 120 x 48, near-white "paper" (236..255, a fixed pattern) and a dark blue stroke (20,30,110) with a mid-tone edge; sigPx(x, y) is the truth the witness reads back
+function sigPx(x, y) { var d = Math.abs(y - (8 + x * 0.3)); if (d < 2) return [20, 30, 110]; if (d < 3) return [150, 160, 200]; var v = 236 + ((x * 7 + y * 13) % 20); return [v, v, v]; }
+function sigPng(alpha) { return png(120, 48, function (x, y) { var c = sigPx(x, y); return alpha ? [c[0], c[1], c[2], 255] : c; }, { alpha: !!alpha }); }
+// a JPEG signature (PIL): white paper, a thick dark stroke; null when PIL is missing
+function sigJpeg() {
+  var d = fs.mkdtempSync(path.join(os.tmpdir(), 'picj_')), f = path.join(d, 's.jpg'), code = 'from PIL import Image, ImageDraw\nim=Image.new("RGB",(100,40),(250,250,250))\nImageDraw.Draw(im).line((5,30,95,8),fill=(10,20,90),width=4)\nim.save(__import__("sys").argv[1],"JPEG",quality=92)\n';
+  var r = cp.spawnSync('python3', ['-I', '-c', code, f], { cwd: d }); if (r.status !== 0 || !fs.existsSync(f)) return null; return new Uint8Array(fs.readFileSync(f));
+}
+function cmykJpeg() {
+  var d = fs.mkdtempSync(path.join(os.tmpdir(), 'picj_')), f = path.join(d, 'c.jpg'), code = 'from PIL import Image\nim=Image.new("CMYK",(16,16),(0,0,0,0))\nim.save(__import__("sys").argv[1],"JPEG")\n';
+  var r = cp.spawnSync('python3', ['-I', '-c', code, f], { cwd: d }); if (r.status !== 0 || !fs.existsSync(f)) return null; return new Uint8Array(fs.readFileSync(f));
+}
 // the JPEG of the quadrants made by PIL (python3 -I, an empty folder); null when PIL is missing (the case then judges INCONCLUSIVE)
 function quadJpeg() {
   var d = fs.mkdtempSync(path.join(os.tmpdir(), 'picj_')), f = path.join(d, 'q.jpg'), code = 'from PIL import Image\nim=Image.new("RGB",(80,60))\nfor y in range(60):\n for x in range(80):\n  im.putpixel((x,y),((255,0,0) if x<40 else (0,200,0)) if y<30 else ((0,0,255) if x<40 else (255,255,0)))\nim.save(__import__("sys").argv[1],"JPEG",quality=95,subsampling=0)\n';
@@ -40,6 +52,8 @@ async function base(o) {
   });
   return new Uint8Array(await d.save({ useObjectStreams: !!o.objStreams }));
 }
+// one blank page, NO content stream at all (what Organise's "insert blank" makes)
+async function blank() { var L = lib(), d = await L.PDFDocument.create({ updateMetadata: false }); d.setCreationDate(new Date(0)); d.setModificationDate(new Date(0)); d.setProducer('pictures_fixture'); d.setCreator('pictures_fixture'); d.addPage([595, 842]); return new Uint8Array(await d.save({ useObjectStreams: false })); }
 // where the pictures of base() stand, in page points, y DOWN (what the engine and a reader must find): [x0, y0, x1, y1]
 var BASE_BOX = [[100, 842 - 600 - 96, 228, 842 - 600], [300, 842 - 200 - 120, 460, 842 - 200]];
 
@@ -68,6 +82,9 @@ var KINDS = {
   sharedcontent: { pages: [{ content: TEXT + 'q 128 0 0 96 100 600 cm /Im1 Do Q\n' }, { sharedWith: 0 }] },
   two: { pages: [{ content: TEXT + 'q 128 0 0 96 100 600 cm /Im1 Do Q\nq 64 0 0 48 300 300 cm /Im3 Do Q\n', im3: true }] },
   mixed: { pages: [{ content: TEXT + 'q 128 0 0 96 100 600 cm /Im1 Do Q\nq 64 0 0 48 300 300 cm /Im2 Do Q\n', im2: true }], smask2: true },
+  twostreams: { pages: [{ content: TEXT + 'q 128 0 0 96 100 600 cm /Im1 Do Q\n', split: true }] },
+  unbalanced: { pages: [{ content: TEXT + 'q 1 0 0 1 0 0 cm\n0.5 g 10 10 20 20 re f\n' }] },
+  endclip: { pages: [{ content: TEXT + '0 0 100 100 re W n\n' }] },
   rotatedpic: { pages: [{ content: TEXT + 'q 0 96 -128 0 228 600 cm /Im1 Do Q\n' }] }   // the picture itself is turned 90 degrees counter-clockwise
 };
 function raw(kind) {
@@ -78,8 +95,8 @@ function raw(kind) {
   if (K.pages.some(function (p) { return p.form; })) { objs[102] = stm('/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << /XObject << /Im1 100 0 R >> >>', 'q 128 0 0 96 100 600 cm /Im1 Do Q'); }
   K.pages.forEach(function (p, i) {
     var pn = 10 + i, cn = 20 + i; pageNums.push(pn);
-    if (p.sharedWith != null) cn = 20 + p.sharedWith; else objs[cn] = stm('', Buffer.from(p.content, 'latin1'));
-    objs[pn] = Buffer.from('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ' + cn + ' 0 R /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 100 0 R' + (p.im2 ? ' /Im2 103 0 R' : '') + (p.im3 ? ' /Im3 104 0 R' : '') + (p.form ? ' /Fm1 102 0 R' : '') + ' >> /ExtGState << /GS0 << /CA 1 >> >> >>' + (p.rotate ? ' /Rotate ' + p.rotate : '') + ' >>');
+    var cref = cn + ' 0 R'; if (p.sharedWith != null) cn = 20 + p.sharedWith; else if (p.split) { var cut = p.content.indexOf('q 128'); objs[cn] = stm('', Buffer.from(p.content.slice(0, cut), 'latin1')); objs[cn + 40] = stm('', Buffer.from(p.content.slice(cut), 'latin1')); cref = '[' + cn + ' 0 R ' + (cn + 40) + ' 0 R]'; } else objs[cn] = stm('', Buffer.from(p.content, 'latin1'));
+    objs[pn] = Buffer.from('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ' + (p.split ? cref : cn + ' 0 R') + ' /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 100 0 R' + (p.im2 ? ' /Im2 103 0 R' : '') + (p.im3 ? ' /Im3 104 0 R' : '') + (p.form ? ' /Fm1 102 0 R' : '') + ' >> /ExtGState << /GS0 << /CA 1 >> >> >>' + (p.rotate ? ' /Rotate ' + p.rotate : '') + ' >>');
   });
   objs[2] = Buffer.from('<< /Type /Pages /Kids [' + pageNums.map(function (x) { return x + ' 0 R'; }).join(' ') + '] /Count ' + pageNums.length + ' >>');
   return writeRaw(objs);
@@ -91,5 +108,5 @@ function writeRaw(objs) {
   parts.push(Buffer.from(x + 'trailer\n<< /Size ' + (max + 1) + ' /Root 1 0 R >>\nstartxref\n' + pos + '\n%%EOF\n'));
   return new Uint8Array(Buffer.concat(parts));
 }
-module.exports = { base: base, raw: raw, KINDS: KINDS, quadPng: quadPng, widePng: widePng, alphaPng: alphaPng, quadJpeg: quadJpeg, png: png, BASE_BOX: BASE_BOX, RED: RED, GREEN: GREEN, BLUE: BLUE, YELLOW: YELLOW };
+module.exports = { blank: blank, sigPx: sigPx, sigPng: sigPng, sigJpeg: sigJpeg, cmykJpeg: cmykJpeg, base: base, raw: raw, KINDS: KINDS, quadPng: quadPng, widePng: widePng, alphaPng: alphaPng, quadJpeg: quadJpeg, png: png, BASE_BOX: BASE_BOX, RED: RED, GREEN: GREEN, BLUE: BLUE, YELLOW: YELLOW };
 if (require.main === module) { base().then(function (b) { var out = process.argv[2] || 'pictures_base.pdf'; fs.writeFileSync(out, b); console.log('§PICTURES_FIXTURE wrote=' + out + ' bytes=' + b.length); }); }

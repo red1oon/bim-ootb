@@ -157,6 +157,7 @@
 <script src="../modeller/pdf2dxf/pdf_reader.js"></script>
 <script src="edit_layer.js"></script>
 <script src="pictures_ui.js"></script>
+<script src="pictures_add.js"></script>
 <script src="add_text.js"></script>
 <script src="add_text_ui.js"></script>
 <script src="readme_panel.js"></script>
@@ -617,7 +618,8 @@
       opened: function (t, dy) { console.log('§EDSHEET-EDITOR id=' + t.id + ' cell=' + (t.cell || '') + ' kind=' + t.kind + ' windowScrolled=' + dy); }
     });
     if (window.DoorMarksPanel) DoorMarksPanel.refresh('page');   // the marks are judged again on the page as it is now
-    if (window.PicturesUI) PicturesUI.sync();   // the selected picture's box follows the rebuilt layer, or goes with its page
+    if (window.PicturesUI) PicturesUI.sync();
+    if (window.PicturesAdd) PicturesAdd.refresh();   // the selected picture's box follows the rebuilt layer, or goes with its page
   }
   function accept(key) {
     var u = S.undo.filter(function (x) { return x.key === key; })[0]; if (!u) return; u.accepted = true; S.layer.subs = subsNow(); mountLayer();
@@ -867,6 +869,7 @@
   document.addEventListener('dragover', function (e) { e.preventDefault(); });
   document.addEventListener('drop', function (e) { e.preventDefault(); take(e.dataTransfer.files[0]); });
   if (window.PicturesUI) PicturesUI.attach({ S: S, swapTo: swapTo, pushUndo: pushUndo, afterChange: afterChange, stat: stat });   // E3a: adjust an existing picture (pictures_ui.js)
+  if (window.PicturesAdd) PicturesAdd.attach({ S: S, stat: stat });   // E3b: add a picture, a signature or stamp (pictures_add.js)
   window.PdfPage = { state: S, alive: alive, go: go, openBytes: openBytes, step: step };
   if (window.PdfAddTextUI) PdfAddTextUI.init({ hasFile: function () { return !!S.info && !!S.doc; }, pages: function () { return S.info ? S.info.pages : 0; }, pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, size: function (p) { return S.info.sizes[p - 1]; }, add: layerAdd, say: stat });   // E2
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () { console.log('§PDFED-OFFLINE ready=true'); }).catch(function (e) { console.log('§PDFED-OFFLINE ready=false ' + e); });
