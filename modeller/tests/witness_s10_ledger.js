@@ -48,9 +48,11 @@ runE2E('W-S10-LEDGER', async (t) => {
 
   // pre-edit: Generate the Project Order of the UNEDITED wall (so a Variation Order has a line to amend)
   await pg.evaluate(f => window.Bonsai.selectMany([f]), fid); await t.sleep(600);
-  await pg.click('#s9-erp-btn'); await t.sleep(2500);
+  // wait for CONDITIONS, not seconds: the live site fetches the 27 MB ERP seed on this first click (a fixed 2.5 s left K4 INCONCLUSIVE on the deployed page, 2026-12-02)
+  const until = (fn, ms) => pg.waitForFunction(fn, { timeout: ms || 60000, polling: 250 }).then(() => true, () => false);
+  await pg.click('#s9-erp-btn'); await until(() => document.getElementById('s9-generate') || /Project Order <b>|Project Order #/.test((document.getElementById('s9-state') || {}).textContent || '') || (document.getElementById('s9-state') && /Project Order/.test(document.getElementById('s9-state').textContent)));
   const hasGen = await pg.evaluate(() => !!document.getElementById('s9-generate'));
-  if (hasGen) { await pg.click('#s9-generate'); await t.sleep(3000); }
+  if (hasGen) { await pg.click('#s9-generate'); await until(() => /planned/.test((document.getElementById('s9-state') || {}).textContent || '')); }
   await pg.evaluate(() => window.Bonsai.selectMany([])); await t.sleep(300);
 
   // K1 — real scale-cube drag
@@ -111,9 +113,10 @@ runE2E('W-S10-LEDGER', async (t) => {
   const sel = await pg.evaluate(() => Array.from(window.Bonsai._selSet || []));
   const panel = await pg.evaluate(() => { const e = document.getElementById('s9-panel'); return e && e.style.display !== 'none' ? e.textContent : null; });
   const sameSel = edFids && sel.length === edFids.length && edFids.every(f => sel.includes(f));
+  await until(() => document.getElementById('s9-b'), 30000);
   const hasB = await pg.evaluate(() => !!document.getElementById('s9-b'));
   let vo = null;
-  if (hasB) { await pg.click('#s9-b'); await t.sleep(3500); const msg = await pg.evaluate(() => { const e = document.getElementById('s9-msg'); return e ? e.textContent : null; }); const m = msg && msg.match(/sent · ([0-9.,\-]+)/); vo = m ? num(m[1]) : null; }
+  if (hasB) { await pg.click('#s9-b'); await until(() => document.getElementById('s9-msg'), 30000); await t.sleep(500); const msg = await pg.evaluate(() => { const e = document.getElementById('s9-msg'); return e ? e.textContent : null; }); const m = msg && msg.match(/sent · ([0-9.,\-]+)/); vo = m ? num(m[1]) : null; }
   V('K4 OPEN', !panel || !sameSel ? 'FAIL' : (vo == null ? 'INCONCLUSIVE' : (Math.abs(vo - ledgerCost) <= 0.01 ? 'PASS' : 'FAIL')), 'selection=' + JSON.stringify(sel) + ' edited=' + JSON.stringify(edFids) + ' ledgerCost=' + ledgerCost + ' voAmount=' + vo + ' panelOpen=' + !!panel + ' (B button ' + hasB + ')');
 
   // K5 — layout
