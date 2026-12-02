@@ -70,6 +70,7 @@
   #code-bubble .raw { font: 12px/1.35 ui-monospace, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; margin: 4px 0; white-space: pre-wrap; max-height: 9em; overflow: auto; }
   #code-bubble a { color: var(--accent); } #code-bubble button.s { font-size: 12px; padding: 0 6px; min-height: 0; margin-left: 4px; }
   #codes-say { padding: 3px 4px; } .code { margin: 4px 0 8px; padding: 4px; border: 1px solid var(--line); border-radius: 4px; overflow-wrap: anywhere; font-size: 12.5px; } .code .w { font-weight: 600; } .code .bad { color: var(--bad); } .code .good { color: var(--good); } .code .lim { color: var(--mute); font-size: 12px; } aside .code a { display: inline; padding: 0; text-decoration: underline; }
+  #ep-row { padding: 3px 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; } #ep-row[hidden], #ep-h[hidden] { display: none; } #ep { width: 5.5em; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; min-height: 30px; }
   #hist-say { padding: 3px 4px; overflow-wrap: anywhere; } #hist-say.bad { color: var(--bad); } #hist-say.good { color: var(--good); }
   #hist-ask { display: flex; gap: 4px; padding: 4px; } #hist-ask input { flex: 1 1 0; min-width: 0; } #hist-story div { padding: 2px 4px; font-size: 12.5px; overflow-wrap: anywhere; }
   #drop { margin: 12vh auto; max-width: 460px; text-align: center; color: var(--mute); border: 2px dashed var(--line); border-radius: 10px; padding: 36px 20px; }
@@ -135,7 +136,7 @@
   </span>
 </header>
 <main id="main">
-  <aside><h3>ERP</h3><button id="b-mark" disabled aria-label="Mark for the ERP" title="Say which text on the page is the partner, the date, the lines: the saved file then opens as its document when you drag it onto the ERP">Mark for the ERP</button><h3>Outline</h3><div id="outline"><div class="none">No file open</div></div><h3>Found</h3><div id="hits"><div class="none">Type in Find text</div></div>
+  <aside><h3 id="ep-h" hidden>Edit page</h3><div id="ep-row" hidden><label for="ep">Page being edited</label> <input id="ep" type="number" min="1" step="1" aria-label="The page being edited: type a number and press Enter"> <span id="ep-of" class="none"></span></div><h3>ERP</h3><button id="b-mark" disabled aria-label="Mark for the ERP" title="Say which text on the page is the partner, the date, the lines: the saved file then opens as its document when you drag it onto the ERP">Mark for the ERP</button><h3>Outline</h3><div id="outline"><div class="none">No file open</div></div><h3>Found</h3><div id="hits"><div class="none">Type in Find text</div></div>
     <h3>Codes</h3><div id="codes-say" class="none">No file open</div><div id="codes"></div>
     <h3>History</h3><div id="hist-say" class="none">No file open</div><div id="hist-ask"><input id="hist-cell" type="search" placeholder="Cell, e.g. D10" aria-label="Cell whose history to show" disabled><button id="hist-go" disabled>Story</button></div><div id="hist-story"></div></aside>
   <section id="pages"><div id="drop"><div class="dz-1">Open a PDF, or drop one here.</div><div class="dz-2">Change its text right on the page: tables add up as you type.<br>Pictures and fonts that cannot be written stay exactly as they are.</div><div class="dz-3">No PDF to hand? Try one of these (the invoice is also a place to try Mark for the ERP):</div><div class="samples"><button id="b-sample" class="sample" title="Opens a small trial balance report that comes with this page" aria-label="Try a sample report">Try a sample report</button><button id="b-sample-inv" class="sample" title="Opens a small invoice that comes with this page, to try Mark for the ERP" aria-label="Try a sample invoice">Try a sample invoice</button></div></div></section>
@@ -158,7 +159,7 @@
 (function () {
   'use strict';
   pdfjsLib.GlobalWorkerOptions.workerSrc = '../modeller/lib/pdfjs/pdf.worker.min.js';
-  var $ = function (id) { return document.getElementById(id); }, S = { doc: null, info: null, bytes: null, name: '', current: 1, read: null, lastXlsx: null, renders: 0, releases: 0, history: [], lines: [], snap: null, edited: {}, edits: 0, lastPdf: null, busy: false, pend: Promise.resolve(), check: null, brk: null, restarted: null, marks: null, opens: 0, layer: null, undo: [], redo: [], undoBudget: 128 * 1048576, asked: 0, layW: 0, layPhone: false };
+  var $ = function (id) { return document.getElementById(id); }, S = { doc: null, info: null, bytes: null, name: '', current: 1, read: null, lastXlsx: null, renders: 0, releases: 0, history: [], lines: [], snap: null, edited: {}, edits: 0, lastPdf: null, busy: false, pend: Promise.resolve(), check: null, brk: null, restarted: null, marks: null, opens: 0, layer: null, base: null, editPage: 1, layerSeq: 0, undo: [], redo: [], undoBudget: 128 * 1048576, asked: 0, layW: 0, layPhone: false };
   var obs = null, tasks = {};
   // §38 D1: our writer writes no encryption (PDF_EDITOR.md §3), so an edit of a password-protected file is refused in these words, and the file is handed back only as it came
   var PROTECTED = 'this PDF is password-protected: saving an edit would remove its protection';
@@ -169,7 +170,7 @@
   function cost(why) { console.log('§PDFED-COST why=' + why + ' pages=' + (S.info ? S.info.pages : 0) + ' canvasesAlive=' + alive() + ' renders=' + S.renders + ' releases=' + S.releases + ' heapMB=' + heap()); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-  async function closeDoc() { if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
+  async function closeDoc() { if (window.PdfOrganiseUI) PdfOrganiseUI.leave(true); S.organised = false; if (obs) obs.disconnect(); obs = null; Object.keys(tasks).forEach(function (k) { try { tasks[k].cancel(); } catch (e) { /* done */ } }); tasks = {}; if (S.doc) { try { await S.doc.destroy(); } catch (e) { /* gone */ } } S.doc = null; S.info = null; S.read = null; S.lastXlsx = null; S.history = []; S.lines = []; S.snap = null; S.edited = {}; S.edits = 0; S.lastPdf = null; S.check = null; S.brk = null; S.restarted = null; S.layer = null; S.base = null; S.editPage = 1; S.undo = []; S.redo = []; S.savedUndo = 0; S.savedOrg = false; S.markDirty = false; S.opens++; S.codes = []; S.codesRes = null; showCodes(); $('b-pdf').disabled = true; undoButtons(); syncPageSel(); document.body.classList.remove('open'); }   // no file open: the page is not in its 'open' dress (§20.5 D4)
 
   async function openBytes(bytes, name, password) {
     // two opens that overlap (a drop during a slow open, a double tap on the sample): the LAST one asked for wins, the other backs off at each step and
@@ -394,7 +395,7 @@
   //   the old middle 285 fell in the gap above page 3 and page 2 was read; the seen part 99..571 has its middle at 335, inside page 3.
   function track() { var L = S.pgs || [], hr = $('pages').getBoundingClientRect(), hd = document.querySelector('header'), hb = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0, mid = (Math.max(hr.top, hb /*MUT-TRACKHDR*/) + Math.min(hr.bottom, window.innerHeight)) / 2, lo = 0, hi = L.length - 1, best = 0;
     while (lo <= hi) { var m = (lo + hi) >> 1; if (L[m].getBoundingClientRect().top <= mid) { best = m; lo = m + 1; } else hi = m - 1; }
-    if (L.length) S.current = best + 1; }
+    if (L.length) S.current = best + 1; if (S.layer && S.layer.page !== S.current) follow(); }
   var tq = 0; function trackSoon() { if (tq) return; tq = requestAnimationFrame(function () { tq = 0; track(); }); }
   $('pages').addEventListener('scroll', trackSoon, { passive: true }); window.addEventListener('scroll', trackSoon, { passive: true });
   // ONE page drawn at a time, in the order they come on screen (§17.1 F2): concurrent renders made page 1 wait for its neighbours (image-heavy PDF: 8.3 s);
@@ -427,7 +428,7 @@
     if (tasks[p]) { try { tasks[p].cancel(); } catch (e) { /* done */ } }
     c.width = 0; c.height = 0; c.remove(); delete div.dataset.drawn; S.releases++; cost('release-p' + p);
   }
-  function go(p) { var d = document.querySelector('.pg[data-p="' + p + '"]'); if (d) { d.scrollIntoView({ block: 'start' }); S.current = p; } }   // whichever scrolls (§17.1 F1)
+  function go(p) { var d = document.querySelector('.pg[data-p="' + p + '"]'); if (d) { d.scrollIntoView({ block: 'start' }); S.current = p; follow(); } }   // whichever scrolls (§17.1 F1)
 
   function outline() {
     var host = $('outline'); host.innerHTML = '';
@@ -560,22 +561,43 @@
   }
   function canUndo() { return S.undo.length > 0 && !!S.undo[S.undo.length - 1].before; }
   function undoButtons() { $('b-undo').disabled = !canUndo(); $('b-redo').disabled = !S.redo.length; }
-  async function buildLayer() {
+  // the layer follows the page in view once the scroll has settled; not while an edit is written or the editor is open (it catches up afterwards)
+  var fT = 0;
+  function follow() {
+    clearTimeout(fT); fT = setTimeout(async function () {
+      fT = 0; if (!S.info || !S.doc || !S.info.textDone || !S.layer) return;
+      var p = S.current; if (S.layer.page === p) return;
+      if (S.busy || document.querySelector('.el-ed')) { follow(); return; }
+      var t0 = performance.now(); await buildLayer(p); console.log('§EDSHEET-FOLLOW-PAGE page=' + p + ' layerPage=' + (S.layer ? S.layer.page : 0) + ' ms=' + Math.round(performance.now() - t0));
+      if (S.layer && S.layer.fileWhy && S.layer.fileWhy.reason !== 'encrypted' && S.layer.page === p) stat('Page ' + p + ' cannot be edited here: ' + S.layer.fileWhy.message + '.');   // said in words, as a locked run is (the log line says it too)
+      if (S.layer && S.layer.page !== S.current) follow();
+    }, 250);
+  }
+  function syncPageSel() {   // the selector shows the page being edited; it exists for a file of 2+ pages
+    var many = !!S.info && S.info.pages > 1; $('ep-h').hidden = $('ep-row').hidden = !many; if (!many) return;
+    $('ep').max = String(S.info.pages); $('ep-of').textContent = 'of ' + S.info.pages; if (document.activeElement !== $('ep')) $('ep').value = String(S.layer ? S.layer.page : S.editPage);
+  }
+  // E1 (bim-compiler prompts/PDF_EDITING_BASICS.md): the layer is built for the page being edited, S.editPage (the page in view once the scroll settles, the selector, an undo's page); one page at a time.
+  //   The page-1 layer is kept beside it as S.base: the marks panel reads page 1 (E1.2 R5), whichever page is being edited.
+  async function buildLayer(page) {
     if (!S.info || !S.doc) return;
-    var t0 = performance.now(), p = 1, o = S.opens, bytes = S.bytes, R = ReportReader.read(S.info.items, { page: p }), runs = [], fileWhy = null, imgs = [];
+    var t0 = performance.now(), p = page || S.editPage || 1, seq = ++S.layerSeq; if (!(p >= 1 && p <= S.info.pages)) p = 1; /*MUT-PAGE1*/
+    S.editPage = p;
+    var o = S.opens, bytes = S.bytes, R = ReportReader.read(S.info.items, { page: p }), runs = [], fileWhy = null, imgs = [];
     try { runs = await PdfWrite.listRuns(bytes, p); if (runs.pageLock) { fileWhy = runs.pageLock; runs = []; } /* the writer's own page-level refusal (turned page, shared content) */ } catch (e) { fileWhy = { reason: (e && e.named) || 'damaged', message: 'this PDF cannot be written back in place: ' + ((e && e.message) || e) }; }
     if (fileWhy && fileWhy.reason === 'encrypted') fileWhy = { reason: 'encrypted', message: PROTECTED };   // §38 D1: the writer writes no encryption, so an edit is refused in these words, whichever door the edit came through
     try { var pg = await S.doc.getPage(p), ops = await pg.getOperatorList(); imgs = Pdf2DxfReader.pagePaths(ops, pdfjsLib.OPS, pg.getViewport({ scale: 1 }).transform).imageBoxes; } catch (e) { /* no pictures read: none offered as locked */ }
-    if (o !== S.opens || bytes !== S.bytes) return;
+    if (o !== S.opens || bytes !== S.bytes || seq !== S.layerSeq) return;   // another file, another version of this one, or a later layer was asked for meanwhile
     /*MUT-STALE*/
     var T = EditLayer.targets(runs, R, imgs, fileWhy, S.info.items[p - 1]);
-    S.layer = { page: p, R: R, targets: T, subs: subsNow(), fileWhy: fileWhy }; if (S.read && S.read.stats.page === p) S.read = R;   // the grid, when open on this page, follows
-    mountLayer();
+    S.layer = { page: p, R: R, targets: T, subs: subsNow(), fileWhy: fileWhy }; if (p === 1) S.base = S.layer; if (S.read && S.read.stats.page === p) S.read = R;   // the grid, when open on this page, follows
+    mountLayer(); syncPageSel();
     var st = T.stats;
-    console.log('§EDSHEET-LAYER page=' + p + ' runs=' + st.runs + ' writableRuns=' + st.writableRuns + ' lockedRuns=' + st.lockedRuns + ' cells=' + st.cells + ' cellTargets=' + st.cellTargets + ' runTargets=' + st.runTargets + ' locked=' + st.locked + ' images=' + st.images + ' reasons=' + JSON.stringify(st.reasons) + ' file=' + (fileWhy ? fileWhy.reason : 'writable') + ' forms=' + (runs.forms || 0) + ' table=' + R.verdict + ' redBoxes=' + S.layer.subs.length + ' ms=' + Math.round(performance.now() - t0) + ' heapMB=' + heap());
+    console.log('§EDSHEET-LAYER page=' + p + ' runs=' + st.runs + ' writableRuns=' + st.writableRuns + ' lockedRuns=' + st.lockedRuns + ' cells=' + st.cells + ' cellTargets=' + st.cellTargets + ' runTargets=' + st.runTargets + ' locked=' + st.locked + ' images=' + st.images + ' reasons=' + JSON.stringify(st.reasons) + ' file=' + (fileWhy ? fileWhy.reason : 'writable') + (fileWhy ? ' why="' + fileWhy.message + '"' : '') + ' forms=' + (runs.forms || 0) + ' table=' + R.verdict + ' redBoxes=' + S.layer.subs.length + ' ms=' + Math.round(performance.now() - t0) + ' heapMB=' + heap());
   }
   function mountLayer() {
     var L = S.layer, div = L && document.querySelector('.pg[data-p="' + L.page + '"]'); if (!div) return;
+    document.querySelectorAll('.el-layer').forEach(function (x) { if (x.parentNode !== div) x.remove(); });   // one layer at a time: the page that was edited before has none now
     L.ui = EditLayer.mount(div, S.info.sizes[L.page - 1], L, {
       edit: layerEdit, busy: function () { return S.busy; },
       locked: function (t) { stat('Locked: ' + t.why + '.'); console.log('§EDSHEET-LOCKED id=' + t.id + ' kind=' + t.kind + ' lock=' + t.lock + ' why="' + t.why + '"'); },
@@ -602,7 +624,7 @@
       if (F.ok) { edits = F.edits; newText = F.same ? t.text : edits[0].newText; align = F.same ? align : edits[0].align; } else if (!(asText && F.reason === 'not-a-number')) { console.log('§EDSHEET-FOLLOW cell=' + a + ' followed=[] ops=0 ok=false reason=' + F.reason); return refuse(F.reason, F.message); }
     }
     if (newText === t.text) { stat((a || 'The text') + ' is unchanged.'); return; }
-    var sheet = a ? PdfHistory.sheetOf(p) : '_door_text', cell = a || ('A' + (t.run + 1)); edits = edits || [{ cell: cell, page: p, box: t.edit || t.box, oldText: t.text, newText: newText, align: align }];
+    var sheet = a ? PdfHistory.sheetOf(p) : PdfHistory.textSheetOf(p), cell = a || ('A' + (t.run + 1)); edits = edits || [{ cell: cell, page: p, box: t.edit || t.box, oldText: t.text, newText: newText, align: align }];
     S.busy = true;
     try {
       if (a && Object.keys(R.sheet).length) { var o = S.opens; S.pend = S.pend.then(function () { return o === S.opens ? startPage(p, R) : null; }); await S.pend; }   // the sheet as first read is the history's start (once)
@@ -619,7 +641,7 @@
   }
   // after the bytes changed: re-read, one history entry (S9), the grid and the layer follow
   async function afterChange(p, cells, sheet, runText, actor, fs) {
-    var R2 = ReportReader.read(S.info.items, { page: p }), cs = cells.map(function (cell) { var k = R2.sheet[cell]; return { cell: cell, style: R2.style, newText: sheet === '_door_text' ? runText : (k ? k.text : ''), f: (k && k.f) || (fs && fs[cell]) || null }; });   // a total that followed keeps its formula, so the history never calls it typed over (§30)
+    var R2 = ReportReader.read(S.info.items, { page: p }), cs = cells.map(function (cell) { var k = R2.sheet[cell]; return { cell: cell, style: R2.style, newText: sheet.indexOf('_door_text') === 0 ? runText : (k ? k.text : ''), f: (k && k.f) || (fs && fs[cell]) || null }; });   // a total that followed keeps its formula, so the history never calls it typed over (§30)
     await S.pend; var skipRec = false; /*MUT-NOUNDOREC*/
     var rec = skipRec ? {} : await PdfWrite.record(SheetHistory, S.history, S.snap, cs, actor, undefined, sheet);
     if (rec.entry) { S.history.push(rec.entry); S.lines.push(rec.line); S.snap = rec.snapshot; await showHistory(); var op = rec.entry.payload.ops[0]; console.log('§PDFWR-HISTORY entries=' + S.history.length + ' ops=' + rec.entry.ops + ' cell=' + op.cell + ' before=' + (op.before ? op.before.v : '') + ' after=' + (op.after ? op.after.v : '') + ' typedOverFormula=' + !!op.typedOverFormula + ' typedOver=' + rec.entry.payload.ops.filter(function (o) { return o.typedOverFormula; }).length + ' actor=' + actor + ' sheet=' + sheet); }
@@ -634,7 +656,7 @@
     S.busy = true;
     try {
       var u = from.pop(), r = await swapTo(dir === 'undo' ? u.before : u.after, u.page); if (!r.ok) { from.push(u); stat('The ' + dir + ' did not open (' + r.message + ').'); return; }
-      to.push(u); var text = dir === 'undo' ? u.change.oldText : u.change.newText, R2 = await afterChange(u.page, u.cells || [u.cell], u.sheet, text, 'you (' + dir + ')', u.fs);
+      to.push(u); S.editPage = u.page; /*MUT-UNDOPAGE*/ go(u.page); /* the step's own page comes into view (E1.2 R4), its layer is built by afterChange */ var text = dir === 'undo' ? u.change.oldText : u.change.newText, R2 = await afterChange(u.page, u.cells || [u.cell], u.sheet, text, 'you (' + dir + ')', u.fs);
       stat((u.cell || 'The text') + ' is "' + text + '" again (' + dir + ')' + (u.cells && u.cells.length > 1 ? '; ' + nameList(u.cells.slice(1)) + ' went with it' : '') + '. ' + words(R2, u.page));
       console.log('§EDSHEET-' + dir.toUpperCase() + ' cell=' + u.cell + ' text="' + text + '" bytes=' + S.bytes.length + ' undo=' + S.undo.length + ' redo=' + S.redo.length + ' entries=' + S.history.length + ' verdict=' + R2.verdict);
     } finally { S.busy = false; undoButtons(); }
@@ -715,7 +737,7 @@
   // ── Mark for the ERP (SHEET_FRONT_DOOR §34.2): the panel is loaded on first use, or when a file is opened that carries marks; a page that never marks requests none of it ──
   var MARKS_FILES = ['door_roles.js', 'door_marks.js', '../erp/sheet_door.js', 'door_marks_panel.js'], marksLoad = null;
   var marksHost = {
-    layer: function () { return S.layer; }, sheetOf: PdfHistory.sheetOf, pageCount: function () { return S.info ? S.info.pages : 0; }, said: stat,
+    layer: function () { return S.base || S.layer; }, sheetOf: PdfHistory.sheetOf, pageCount: function () { return S.info ? S.info.pages : 0; }, said: stat,
     reader: function (p) { if (!S.info || p < 1 || p > S.info.pages) return null; var m = S.mkMemo && S.mkMemo.k === S.info ? S.mkMemo : (S.mkMemo = { k: S.info, r: {} }); return m.r[p] || (m.r[p] = ReportReader.read(S.info.items, { page: p, textCells: true })); },   // §50: any page, its text as cells when it has no table (the memo ends with the open file's items: an edit swaps S.info)
     go: function (p) { go(p); }, gridPage: function () { return S.read && S.read.stats ? S.read.stats.page : null; },
     pageDiv: function (p) { return document.querySelector('.pg[data-p="' + p + '"]'); }, size: function (p) { return S.info && S.info.sizes[p - 1]; },
@@ -734,8 +756,8 @@
   function recordMarks(text) {
     var o = S.opens;
     S.pend = S.pend.then(async function () {
-      if (o !== S.opens || !S.layer) return;
-      var p = S.layer.page, sh = PdfHistory.sheetOf(p); if (!(S.snap && S.snap[sh])) await startPage(p, S.layer.R);
+      var B = S.base || S.layer; if (o !== S.opens || !B) return;   // marking reads page 1 (E1.2 R5)
+      var p = B.page, sh = PdfHistory.sheetOf(p); if (!(S.snap && S.snap[sh])) await startPage(p, B.R);
       var next = {}; Object.keys(S.snap || {}).forEach(function (k) { next[k] = S.snap[k]; }); next[DoorMarks.SHEET] = { A1: { v: text || '', f: null } };
       var r = await SheetHistory.record(S.history, S.snap, next, 'you');
       if (r.entry) { S.history.push(r.entry); S.lines.push(r.line); S.snap = next; await showHistory(); console.log('§PDFMARKS-HISTORY entries=' + S.history.length + ' ops=' + r.entry.ops + ' marks=' + (text ? 'set' : 'cleared')); }
@@ -812,6 +834,7 @@
     var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); if (typing || !(e.ctrlKey || e.metaKey) || !S.info) return;
     var k = e.key.toLowerCase(); if (k === 'z') { e.preventDefault(); step(e.shiftKey ? 'redo' : 'undo'); } else if (k === 'y') { e.preventDefault(); step('redo'); }
   });
+  $('ep').addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; e.preventDefault(); var n = Math.round(Number(e.target.value)); if (!S.info || !(n >= 1 && n <= S.info.pages)) { stat('This file has pages 1 to ' + (S.info ? S.info.pages : 0) + '.'); $('ep').value = String(S.layer ? S.layer.page : S.editPage); return; } console.log('§EDSHEET-PAGE-SELECT page=' + n); go(n); });
   $('hist-cell').addEventListener('keydown', function (e) { if (e.key === 'Enter') storyOf(e.target.value); });
   document.addEventListener('dragover', function (e) { e.preventDefault(); });
   document.addEventListener('drop', function (e) { e.preventDefault(); take(e.dataTransfer.files[0]); });
