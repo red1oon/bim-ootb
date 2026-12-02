@@ -618,8 +618,8 @@
       opened: function (t, dy) { console.log('§EDSHEET-EDITOR id=' + t.id + ' cell=' + (t.cell || '') + ' kind=' + t.kind + ' windowScrolled=' + dy); }
     });
     if (window.DoorMarksPanel) DoorMarksPanel.refresh('page');   // the marks are judged again on the page as it is now
-    if (window.PicturesUI) PicturesUI.sync();
-    if (window.PicturesAdd) PicturesAdd.refresh();   // the selected picture's box follows the rebuilt layer, or goes with its page
+    if (window.PicturesUI) PicturesUI.sync();   // the selected picture's box follows the rebuilt layer, or goes with its page
+    if (window.PicturesAdd) PicturesAdd.refresh();   // E3b: the Add picture buttons follow the open file and the kept signature
   }
   function accept(key) {
     var u = S.undo.filter(function (x) { return x.key === key; })[0]; if (!u) return; u.accepted = true; S.layer.subs = subsNow(); mountLayer();
