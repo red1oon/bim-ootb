@@ -7,7 +7,8 @@
  *   - NAMES are s/<space>/x/<hex HMAC-SHA256(nameKey, ...)>: no device key id, no author, no seq, no path of the logical name. (The 64-hex space id stays, it is the hash the carrier already routes by.)
  *   - CONTENT is sealed AES-GCM-256 with a key derived from laneKey, AAD = the object's own name. The logical name lives INSIDE the sealed header of chunk 0: so the plaintext identity ops (person names),
  *     timestamps, author / seq / frontier and audience lanes the relay used to show are all inside the seal.
- * list(prefix) cannot be computed from hashed names: it lists the carrier's opaque objects and OPENS the ones it has not seen (mapping physical -> logical is immutable, cached per pipe). Cost: one get per unseen object.
+ * list(prefix) cannot be computed from hashed names: it lists the carrier's opaque objects and OPENS the ones it has not seen (mapping physical -> logical is immutable). Cost: one get per unseen object.
+ * opts.known (an object { <physical name>: <logical name | null> }) is that mapping: pass the SAME object back after a page reload (the host persists it) and only NEW objects are opened; the pipe fills it in place. It holds names (kids included) and lives only on the device that holds the key.
  * laneKey is a space-wide secret every device must hold BEFORE it can discover anything: it has to travel with the invite (not designed here). Whoever holds it sees names + timestamps (never content: that is the epoch key's job).
  * KNOWN RESIDUALS (stated, witnessed by W-SEC-9c/9d): a re-written logical name (a head) re-uses its chunk-0 name, so the carrier can see WHICH opaque object is re-written and how often; a tail of a re-put value is orphaned (not deleted);
  * the number of objects and the request timing still leak volume; a revoked member keeps laneKey until it is rotated (no rotation here).
@@ -24,7 +25,7 @@
     var S = opts.chunk || 16384, lane = opts.laneKey;
     if (!(lane instanceof Uint8Array) || lane.length < 32) throw new Error('opaquePipe: opts.laneKey (Uint8Array, >= 32 bytes) is required');
     if (S < 1024) throw new Error('opaquePipe: chunk must be >= 1024');
-    var C = _sub(), SUB = C.subtle, PLAIN = S - GCM_OVERHEAD, keys = null, known = Object.create(null), stat = { chunksPut: 0, chunksGot: 0, opened: 0, badChunks: 0 };
+    var C = _sub(), SUB = C.subtle, PLAIN = S - GCM_OVERHEAD, keys = null, known = opts.known || Object.create(null), stat = { chunksPut: 0, chunksGot: 0, opened: 0, badChunks: 0 };
     async function K() {
       if (keys) return keys;
       var hk = await SUB.importKey('raw', lane, 'HKDF', false, ['deriveKey']);
@@ -98,15 +99,16 @@
   // Writes use the newest key; get / list try every key, newest first. A device that holds no key yet reads nothing (get null, list empty) and cannot write (throws).
   // putIfAbsent also checks the older keys first, so first-writer-wins holds across a rotation boundary.
   function multiOpaquePipe(base, opts) {
-    opts = opts || {}; var provider = opts.laneKeys, insts = Object.create(null), S = opts.chunk || 16384;
+    opts = opts || {}; var provider = opts.laneKeys, insts = Object.create(null), S = opts.chunk || 16384, knownBy = opts.knownBy || {};   // knownBy: { <lane key id>: known-map }, persisted by the host
     async function keys() { var ks = typeof provider === 'function' ? await provider() : provider; return Array.isArray(ks) ? ks : []; }
-    function inst(k) { var id = _hex(k); return insts[id] || (insts[id] = opaquePipe(base, { laneKey: k, chunk: S })); }
+    function inst(k) { var id = _hex(k); return insts[id] || (insts[id] = opaquePipe(base, { laneKey: k, chunk: S, known: knownBy[id] || (knownBy[id] = {}) })); }
     async function newest() { var ks = await keys(); if (!ks.length) throw new Error('multiOpaquePipe: no lane key yet (not admitted)'); return { head: inst(ks[0]), rest: ks.slice(1).map(inst) }; }
     var api = { id: (base.id || 'pipe') + '+opaque-ring', stats: base.stats, ifAbsent: base.ifAbsent, base: base, chunk: S,
       put: async function (n, b) { return (await newest()).head.put(n, b); },
       putIfAbsent: async function (n, b) { var x = await newest(); for (var o of x.rest) if ((await o.get(n)) !== null) return false; return x.head.putIfAbsent(n, b); },
       get: async function (n) { for (var k of await keys()) { var v = await inst(k).get(n); if (v !== null) return v; } return null; },
-      list: async function (prefix) { var all = []; for (var k of await keys()) all = all.concat(await inst(k).list(prefix)); return Array.from(new Set(all)).sort(); } };
+      list: async function (prefix) { var all = []; for (var k of await keys()) all = all.concat(await inst(k).list(prefix)); return Array.from(new Set(all)).sort(); },
+      opened: function () { return Object.keys(insts).reduce(function (a, id) { return a + insts[id].opaque.opened; }, 0); } };   // objects this pipe had to OPEN (get + decrypt) since it was made
     if (typeof base.putMany === 'function') api.putMany = async function (e) { return (await newest()).head.putMany(e); };
     return api;
   }

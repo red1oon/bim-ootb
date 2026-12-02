@@ -56,7 +56,7 @@
 (function () {
   'use strict';
   var OWNER = 'red1oon', REPO = 'bim-teams-pipe', $ = function (id) { return document.getElementById(id); };
-  var SQL, adDb, dev, cfg = {}, S = null, pipe = null, basePipe = null, roles = {}, TD = new TextDecoder();
+  var SQL, adDb, dev, cfg = {}, S = null, pipe = null, basePipe = null, roles = {}, TD = new TextDecoder(), NAMES = {};   // NAMES: the opaque relay's physical->logical name map, kept on this device so a reload opens only NEW objects (ERPSecurity §30)
   function log(m) { console.log(m); $('log').textContent = (m + '\n' + $('log').textContent).slice(0, 6000); }
   function show(id, on) { $(id).classList.toggle('hide', !on); }
 
@@ -64,7 +64,7 @@
   function idb() { return new Promise(function (res, rej) { var r = indexedDB.open('comm_phone', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
   async function kvGet(k) { var d = await idb(); return new Promise(function (res) { var q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { res(q.result); }; q.onerror = function () { res(undefined); }; }); }
   async function kvPut(k, v) { var d = await idb(); return new Promise(function (res, rej) { var t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = function () { rej(t.error); }; }); }
-  async function persist() { if (S) await kvPut('db', S.db.export()); await kvPut('cfg', cfg); }
+  async function persist() { if (S) await kvPut('db', S.db.export()); await kvPut('cfg', cfg); if (cfg.opaque && cfg.space) await kvPut('names:' + cfg.space, NAMES); }
 
   // ── the AD layer's canUpdate over this browser's ad_seed.db (same adapter as comm_poc.html) ──
   function shim(sdb) { return { prepare: function (sql) { return {
@@ -87,7 +87,8 @@
     var o = { owner: cfg.owner || OWNER, repo: cfg.repo || REPO, token: cfg.token, self: dev.kid, minGapMs: Number(new URLSearchParams(location.search).get('gap') || 10000) };
     if (cfg.opaque) { o.opaque = true; o.branch = cfg.lane; }                       // D-1: an opaque lane name instead of dev/<kid>
     basePipe = CommPipe.ghPipe(o);
-    pipe = cfg.opaque ? CommOpaquePipe.multiOpaquePipe(basePipe, { chunk: 16384, laneKeys: laneKeys }) : basePipe;
+    if (cfg.opaque) NAMES = (await kvGet('names:' + cfg.space)) || {};
+    pipe = cfg.opaque ? CommOpaquePipe.multiOpaquePipe(basePipe, { chunk: 16384, laneKeys: laneKeys, knownBy: NAMES }) : basePipe;
   }
   // ── the opaque relay (bim-compiler prompts/ERPSecurity.md §21-§25): off unless the space was started with the switch or joined by an invite that carries J ──
   function randHex(n) { var a = crypto.getRandomValues(new Uint8Array(n)); return Array.from(a, function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
@@ -99,7 +100,7 @@
     if (cfg.joinResp) { try { var w = await CommJoin.unwrapEpochKeys(dev, cfg.joinResp.admin_dh, cfg.space, dev.kid, cfg.joinResp.epochs); Object.keys(w).forEach(function (ep) { if (!raw[ep]) raw[ep] = w[ep]; }); } catch (e) { log('§PHONE_JOIN unwrap failed ' + e.message); } }
     return CommJoin.laneKeysFromEpochRaw(raw);
   }
-  function joinPipeOf(J) { return CommOpaquePipe.multiOpaquePipe(basePipe, { chunk: 16384, laneKeys: async function () { return [await CommJoin.joinLaneKey(J)]; } }); }
+  function joinPipeOf(J) { return CommOpaquePipe.multiOpaquePipe(basePipe, { chunk: 16384, laneKeys: async function () { return [await CommJoin.joinLaneKey(J)]; }, knownBy: NAMES }); }
   async function inviteLink() {        // the founder's link: classic = the space id; opaque = <space>.<J>, one open single-use invite at a time (a new one appears after each approval)
     var base = location.origin + location.pathname + '#join=';
     if (!(cfg.opaque && cfg.founder)) return base + cfg.space;
@@ -175,6 +176,7 @@
     if (cfg.opaque && !cfg.founder && cfg.joinJ && !cfg.joinResp) {         // not admitted yet: only the join lane can be read; nothing to sync
       await pollJoin(); if (!cfg.joinResp) { cfg.lastVisit = Date.now(); log('§PHONE_JOIN waiting for the founder to approve'); return {}; } }
     var rep = await S.sync(pipe); cfg.lastVisit = Date.now();
+    if (cfg.opaque) log('§PHONE_OPQ opened=' + pipe.opened() + ' known=' + Object.keys(NAMES).reduce(function (a, k) { return a + Object.keys(NAMES[k]).length; }, 0));   // objects this page had to open so far (0 new after a reload when the name map was kept)
     if (cfg.joinJ && (await S.order()).roster.devices[dev.kid]) { delete cfg.joinJ; log('§PHONE_JOIN admitted: join lane no longer needed'); }
     if (cfg.pbUrl && cfg.pbSecret) { var n = await CommVisitLog.noteVisit(S, rep, { url: cfg.pbUrl, secret: cfg.pbSecret, owner: cfg.owner || OWNER, repo: cfg.repo || REPO });
       cfg.lastNote = n.ok ? n.subject : null; log('§PHONE_NOTE ' + (n.ok ? 'ok ' + n.subject + (n.confirmedBy ? ' (confirmed by ' + n.confirmedBy + ')' : '') : 'failed ' + n.error)); }
@@ -231,6 +233,7 @@
   $('b-reset').onclick = function () {
     if (Date.now() - resetArmed > 5000) { resetArmed = Date.now(); $('b-reset').textContent = 'Tap again to start over'; return; }
     act(async function () { resetArmed = 0; $('b-reset').textContent = 'Start over';
+      if (cfg.space) await kvPut('names:' + cfg.space, null); NAMES = {};
       ['space', 'founder', 'lastVisit', 'lastNote', 'opaque', 'lane', 'invites', 'joinJ', 'joinResp', 'mycode'].forEach(function (k) { delete cfg[k]; }); S = null; pipe = null; await kvPut('db', null);
       log('§PHONE started over — same device ' + codeOf(dev.kid) + ', no space'); }); };
   $('b-visit').onclick = function () { act(async function () { await visit(); }); };

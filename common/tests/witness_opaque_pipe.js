@@ -58,6 +58,14 @@ function eq(a, b) { return !!a && !!b && a.length === b.length && Buffer.compare
   // O8
   var wb = PIPE.memPipe('w'), wo = OPQ.opaquePipe(wb, { laneKey: lane, chunk: S }); await wo.put(L('wh'), big); var tails = wb._names(); var any = tails[0]; wb._withhold(any);
   var gw = await wo.get(L('wh')); wb._restore(any); ok('O8', 'a withheld chunk reads as absent (never partial)', gw === null && eq(await wo.get(L('wh')), big));
+  // O9 the name map survives a reload (ERPSecurity §30 F1): only NEW objects are opened, and the map is plain JSON
+  var cbase = PIPE.memPipe('cache'), cw = OPQ.multiOpaquePipe(cbase, { laneKeys: [lane], chunk: S }), kb = {};
+  for (var ci = 0; ci < 12; ci++) await cw.put(L('c' + ci), new Uint8Array(nodeCrypto.randomBytes(40 + ci)));
+  var r1 = OPQ.multiOpaquePipe(cbase, { laneKeys: [lane], chunk: S, knownBy: kb }), l1 = await r1.list('s/' + SP + '/o/' + KID + '/c'), op1 = r1.opened();
+  var kb2 = JSON.parse(JSON.stringify(kb)), r2 = OPQ.multiOpaquePipe(cbase, { laneKeys: [lane], chunk: S, knownBy: kb2 }), l2 = await r2.list('s/' + SP + '/o/' + KID + '/c'), op2 = r2.opened();
+  await cw.put(L('c-new'), new Uint8Array([1, 2, 3])); var l3 = await r2.list('s/' + SP + '/o/' + KID + '/c'), op3 = r2.opened();
+  var r4 = OPQ.multiOpaquePipe(cbase, { laneKeys: [lane], chunk: S }), l4 = await r4.list('s/' + SP + '/o/' + KID + '/c'), op4 = r4.opened();      // control: NO saved map -> everything opened again
+  ok('O9', 'after a reload with the saved name map only NEW objects are opened (' + op1 + ' opened cold; 0 after reload; 1 for one new object; a pipe without the map opens all ' + op4 + ' again)', l1.length === 12 && JSON.stringify(l1) === JSON.stringify(l2) && op1 === 12 && op2 === 0 && l3.length === 13 && op3 === 1 && op4 === 13, 'cold ' + op1 + ', reload ' + op2 + ', +1 new ' + op3 + ', no-map control ' + op4 + ', map entries ' + Object.keys(kb2).reduce(function (a, k) { return a + Object.keys(kb2[k]).length; }, 0));
   // ── G: over the GitHub carrier (the real ghPipe against the in-process stand-in): two devices, opaque lanes ──
   var STAND = require('./gh_standin.js'), gh = await STAND.start(), api = 'http://127.0.0.1:' + gh.port, SPG = nodeCrypto.randomBytes(32).toString('hex');
   var kidA = nodeCrypto.randomBytes(8).toString('hex'), kidB = nodeCrypto.randomBytes(8).toString('hex'), laneG = new Uint8Array(nodeCrypto.randomBytes(32)), brA = nodeCrypto.randomBytes(32).toString('hex'), brB = nodeCrypto.randomBytes(32).toString('hex');
