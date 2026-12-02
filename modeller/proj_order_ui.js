@@ -7,7 +7,7 @@
 // committed) or B) Variation Order (required once committed). "Committed" is read from records (ProjOrderState.readState).
 (function () {
   'use strict';
-  var SRC = ['../viewer/proj_fold.js?v=ca098456', '../viewer/vo_fold.js?v=d0553074', '../viewer/proj_control.js?v=a548cdb2', '../viewer/proj_order_state.js?v=6dd4e11f'];
+  var SRC = ['../viewer/proj_fold.js?v=ca098456', '../viewer/vo_fold.js?v=d0553074', '../viewer/proj_control.js?v=a548cdb2', '../viewer/proj_order_state.js?v=6dd4e11f', '../viewer/change_ledger.js?v=cd71e732'];
   var _loaded = null, _store = null, _busy = false, _sel = [];
 
   function _load(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('load ' + src)); }; document.body.appendChild(s); }); }
@@ -129,7 +129,45 @@
     b.style.display = has ? 'block' : 'none';
     var p = document.getElementById('s9-panel'); if (p && !has) p.style.display = 'none';
   }
+
+  // ═══ §S10 CHANGE LEDGER (bim-compiler prompts/TM_4D5D_VARIANCE_LANE.md §S10) ═══════════════════════════════════════════════════════════════════
+  // One line above the history bar while the session holds a net edit: parts changed · material Δ (S9 order-line basis, summed over ALL edited parts) · labour-days (S8; finish
+  // date not re-solved) · gate RED/ORANGE = SdgGate.evaluate(baseline AABBs, now, every edited part) — computed from the CURRENT state, so undo / revertRed / acceptOrange lower it.
+  // ChangeLedger (viewer/change_ledger.js) is the pure composer; this block only reads the op-log + live boxes and shows its line. Click -> the S9 panel on ALL edited parts.
+  var EDIT_T = { GEOM_MOVE: 1, GEOM_SCALE: 1, GEOM_ROTATE: 1, GEOM_GRID_MOVE: 1 }, _base = null, _lseq = 0, _lastLedger = null;
+  var LEDGER_CSS = 'position:fixed;z-index:9997;left:252px;bottom:92px;display:none;max-width:min(720px,calc(100vw - 270px));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:rgba(10,10,30,0.9);color:#ffd166;font:11px/1.35 system-ui,sans-serif;padding:4px 9px;border-radius:5px;border:1px solid rgba(255,209,102,0.4)';
+  function _activeEdits() { var O = window.Bonsai && window.Bonsai.oplog; if (!O || !O.db) return []; return O._geomOps().slice(0, O.cursor).filter(function (o) { return EDIT_T[o.op_type]; }); }
+  function _snapBase() {   // the "as opened" boxes: refreshed whenever the session holds NO net edit, so a Walk that added parts before the first edit is part of the baseline
+    if (typeof window.__gateBoxes !== 'function' || !window.__arcGuidByFid) return false;
+    var b = window.__gateBoxes(); if (!b || !Object.keys(b).length) return false; _base = b; return true;
+  }
+  async function refreshLedger() {
+    var seq = ++_lseq, box = _el('s10-ledger', 'div', LEDGER_CSS);
+    if (!_activeEdits().length) { box.style.display = 'none'; _lastLedger = null; _snapBase(); return null; }   // rule 1: nothing shown at zero edits
+    var t0 = performance.now();
+    try {
+      if (!(await _ensure())) { box.textContent = 'Δ session — owners could not be loaded (—)'; box.style.display = 'block'; return null; }
+      var bdb = await _bdb(); if (seq !== _lseq) return null;
+      var O = window.Bonsai.oplog, ED = window.EditDelta, net = ED.netEdits(O._geomOps().slice(0, O.cursor)), g = window.__arcGuidByFid || {}, edits = {}, fids = [];
+      net.forEach(function (n, fid) { if (!n.ops) return; fids.push(fid); if (g[fid]) edits[g[fid]] = n; });
+      var gate = null;
+      if (_base && window.SdgGate && typeof window.__gateBoxes === 'function') { var r = window.SdgGate.evaluate(_base, window.__gateBoxes(), fids, window.__gateRel(), {}); gate = { red: r.red, orange: r.orange }; }
+      if (!bdb) { box.textContent = 'Δ ' + fids.length + ' edit' + (fids.length === 1 ? '' : 's') + ' · cost — (no opened building database to price from) · ' + (gate ? 'gate RED ' + gate.red.length + ' · ORANGE ' + gate.orange.length : 'gate —'); box.style.display = 'block'; return null; }
+      var L = window.ChangeLedger.compose(bdb, edits, _env(), { fallback: await _fb(), gate: gate });
+      if (seq !== _lseq) return null;                                          // a newer edit/undo superseded this refresh
+      if (!L) { box.style.display = 'none'; _lastLedger = null; return null; }
+      L.fids = fids; _lastLedger = L;
+      box.textContent = window.ChangeLedger.line(L); box.title = 'Open the ERP Project Order panel on all ' + fids.length + ' edited part(s)'; box.style.display = 'block';
+      window.ChangeLedger.logLine(L, Math.round(performance.now() - t0));
+      return L;
+    } catch (e) { console.warn('§S10-LEDGER ERROR ' + (e && e.stack || e)); box.textContent = 'Δ session — could not be computed (—)'; box.style.display = 'block'; return null; }
+  }
+  function openLedger() { var L = _lastLedger; if (!L || !window.Bonsai.selectMany) return; window.Bonsai.selectMany(L.fids); refreshButton(); render(); }
+  (function () { var b = _el('s10-ledger', 'div', LEDGER_CSS); b.onclick = openLedger; })();
+  window.addEventListener('bonsai:oplog', function () { setTimeout(refreshLedger, 80); });   // after the fold settles, like the S8 pin
+  (function poll(n) { if (_snapBase() || n > 40) return; setTimeout(function () { poll(n + 1); }, 500); })(0);   // first baseline once the resident's parts exist
+
   window.addEventListener('dagevu:select', refreshButton);
   window.addEventListener('bonsai:oplog', function () { var p = document.getElementById('s9-panel'); if (p && p.style.display === 'block') setTimeout(function () { render(); }, 120); });
-  window.ProjOrderUI = { render: render, act: act, selection: _selection, store: function () { return _db(); } };
+  window.ProjOrderUI = { render: render, act: act, selection: _selection, store: function () { return _db(); }, ledger: refreshLedger, ledgerState: function () { return _lastLedger; }, ensure: _ensure };
 })();
