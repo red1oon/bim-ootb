@@ -29,7 +29,7 @@ var MUTANTS = {
   'delete-keeps-do': { kills: 'PA6', file: 'pdf/pictures.js', from: "if (op === 'delete') sp.push({ s: cm.s, e: c.doE, text: '' });", to: "if (op === 'delete') sp.push({ s: cm.s, e: cm.e, text: '' });", also: [['var chk = true; /*MUT-NOVERIFY*/', 'var chk = false;']] },
   'replace-squashes': { kills: 'PA7', file: 'pdf/pictures.js', from: 'if (rn > ro) { sh = ro / rn; oy = (1 - sh) / 2; } else { sw = rn / ro; ox = (1 - sw) / 2; }', to: ';' },
   'used-twice-missed': { kills: 'PA9', file: 'pdf/pictures.js', from: 'if (byRef[c.ref] > 1) lk(', to: 'if (false) lk(' },
-  'mask-missed': { kills: 'PA9', file: 'pdf/pictures.js', from: 'if (d.SMask != null || d.Mask != null || F.res(d.ImageMask) === true) lk(', to: 'if (false) lk(' },
+  'mask-missed': { kills: 'PA9', file: 'pdf/pictures.js', from: 'if ((d.SMask != null || d.Mask != null || F.res(d.ImageMask) === true) && !/^DoorImg', to: 'if (false && !/^DoorImg' },
   'clip-missed': { kills: 'PA9', file: 'pdf/pictures.js', from: 'if (!lock && c.foreign) lk(', to: 'if (false) lk(' },
   'shared-block-missed': { kills: 'PA9', file: 'pdf/pictures.js', from: 'if (!lock && c.paints !== 1) lk(', to: 'if (false) lk(' },
   'incoming-matrix-ignored': { kills: 'PA9', file: 'pdf/pictures.js', from: 'loc = mul(up2, Cin);', to: 'loc = up2;', also: [['var chk = true; /*MUT-NOVERIFY*/', 'var chk = false;']] },

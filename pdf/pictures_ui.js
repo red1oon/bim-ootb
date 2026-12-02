@@ -8,7 +8,7 @@
 (function (root, factory) { root.PicturesUI = factory(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var H = null, cur = null, cropMode = null, panel = null, panelH = null, drag = null, notes = '';
-  var SAY_FILE = 'Nothing is uploaded: a picture you choose is read on this device. Any change to the file breaks a real digital signature it carries (a picture of a signature is not one).';
+  var SAY_FILE = 'Nothing is uploaded: a picture you choose is read on this device. ';
   var CSS = '.pic-sel{position:absolute;border:2px solid #1769e0;box-sizing:border-box;z-index:6;touch-action:none;cursor:move;background:rgba(23,105,224,.06)}' +
     '.pic-h{position:absolute;width:14px;height:14px;background:#fff;border:2px solid #1769e0;box-sizing:border-box;touch-action:none;z-index:7}' +
     '.pic-h[data-h=tl]{left:-8px;top:-8px;cursor:nwse-resize}.pic-h[data-h=tr]{right:-8px;top:-8px;cursor:nesw-resize}.pic-h[data-h=bl]{left:-8px;bottom:-8px;cursor:nesw-resize}.pic-h[data-h=br]{right:-8px;bottom:-8px;cursor:nwse-resize}' +

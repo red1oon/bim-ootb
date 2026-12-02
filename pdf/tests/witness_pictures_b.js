@@ -2,7 +2,7 @@
 // ⚠ DO NOT REMOVE - W-PICTURES-B (bim-compiler prompts/PDF_EDITING_BASICS.md E3b: INSERT a new picture; the signature / stamp use). READ THE LOG after every run; the exit code is not evidence.
 // THE ISSUE THIS PROVES OR DISPROVES: after E3a an existing picture can be adjusted, but nothing can ADD one (SHEET_FRONT_DOOR §52: a signature or company stamp on an invoice, quotation or delivery order), and the two things users find hard in other
 //   tools are the white box round a photographed signature and redoing the signature for every document. Is a new picture written where the edit asked, with a STATED deterministic see-through rule that an independent reader can check at every pixel,
-//   adjustable afterwards, undone byte for byte, kept on the device and never uploaded - through the REAL page - and is it honest in the page that this is NOT a legal digital signature?
+//   adjustable afterwards, undone byte for byte, kept on the device and never uploaded - through the REAL page - (the page no longer carries a digital-signature sentence: owner 2026-12-02)?
 // Cases (verdict `§PICB-<case> verdict=PASS|FAIL|INCONCLUSIVE judged=N failed=M`, then `§PICB-VERDICT`):
 //   PB1 INSERT  PB2 SEE-THROUGH (rule table, the file's own soft mask at every pixel, bar shows through)  PB3 STAYS ADJUSTABLE  PB4 NOTHING ELSE MOVED  PB5 REFUSALS   (engine, node)
 //   PB6 PAGE (real chooser, drag, corner, keys, canvas JPEG)  PB7 UNDO / HISTORY  PB8 KEEP ON DEVICE (localStorage, nothing uploaded)   (the real page)   PB9 PUBLIC CORPUS (corpus_pictures_b.js)  PB10 E3a / PAGE 1 UNCHANGED (existing witnesses)
@@ -225,8 +225,8 @@ async function pageHalf(base) {
     await pg.goto(url, { waitUntil: 'load' }); await waitLog(/^§PDFED-BOOT/, 0, 10000);
     await guard('PB6', async function () {
       var o = await open(base); check('PB6', 'open', 'the 2-page picture file opens in the real page', !!o && /pages=2 /.test(o), o);
-      var say = { legal: await textOf('#pa-legal'), local: await textOf('#pa-local'), rule: await textOf('#pa-rule') };
-      check('PB6', 'says-it', 'the Add section SAYS, in the page: a picture of a signature is not a legal digital signature, any change breaks a real digital signature, nothing is uploaded, and the see-through rule', /not a legal digital signature/.test(say.legal) && /breaks a real digital signature/.test(say.legal) && /Nothing is uploaded/.test(say.local) && /see-through/.test(say.rule) && /32 darker/.test(say.rule), say);
+      var say = { local: await textOf('#pa-local'), rule: await textOf('#pa-rule') };
+      check('PB6', 'says-it', 'the Add section SAYS, in the page: nothing is uploaded, and the see-through rule (the owner asked 2026-12-02 for NO digital-signature sentence: a picture is just a picture)', /Nothing is uploaded/.test(say.local) && /see-through/.test(say.rule) && /32 darker/.test(say.rule) && !/digital signature/i.test(JSON.stringify(say)), say);
       await toLayer(2); var th = await pg.$eval('#pa-th', function (e) { return e.value; }); check('PB6', 'default-cutoff', 'the cut-off control shows the default 200', th === '200', th);
       var n = logs.length, fc = await Promise.all([pg.waitForFileChooser(), pg.click('#pa-sig')]); await fc[0].accept([sigf]); var il = await editLog(n, 'insert'); await afterEdit(n); var al = logs.slice(n).filter(function (x) { return /^§PIC-ADD /.test(x); })[0];
       var b1 = await bytesNow('bytes'); shas.push(sha(b1));
