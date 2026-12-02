@@ -89,6 +89,13 @@
   .el-lit { position: absolute; pointer-events: none; background: rgba(31,111,235,.18); }
   .el-sel { position: absolute; pointer-events: none; border: 1px dashed var(--accent); background: rgba(31,111,235,.08); }
   .el-sub { position: absolute; pointer-events: none; outline: 2px solid #d00; outline-offset: 1px; }
+  /* E4 (bim-compiler prompts/PDF_EDITING_BASICS.md): the form fields of the page in view, as controls over their rectangles */
+  .ff-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  .ff-c { position: absolute; box-sizing: border-box; margin: 0; padding: 0 2px; pointer-events: auto; background: rgba(214,228,255,.92); border: 1px solid #5b8def; border-radius: 2px; font-family: Helvetica, Arial, sans-serif; color: #111; -webkit-user-select: text; user-select: text; }
+  .ff-c:focus { outline: 2px solid var(--accent); background: #fff; }
+  .ff-c.ff-checkbox, .ff-c.ff-radio { padding: 0; accent-color: #1f6feb; }
+  .ff-c.ff-textarea, textarea.ff-c { resize: none; padding: 2px; }
+  .ff-lk { background: rgba(154,103,0,.10); border: 1px dashed #9a6700; cursor: not-allowed; }
   .el-sub .lbl { position: absolute; left: 0; top: 100%; margin-top: 2px; pointer-events: auto; font-size: 11px; line-height: 14px; white-space: nowrap; color: #fff; background: #c00; padding: 2px 4px; border-radius: 3px; z-index: 3; }
   .el-sub .lbl button { font-size: 11px; min-height: 24px; padding: 0 6px; margin-left: 4px; border-radius: 3px; border: 0; color: #c00; background: #fff; }
   .el-ed { position: absolute; z-index: 4; margin-top: 2px; } .el-ed input { font: 13px/1.3 system-ui, sans-serif; color: #111; background: #fff; border: 2px solid var(--accent); border-radius: 4px; padding: 3px 6px; width: 16em; max-width: 80vw; }
@@ -136,7 +143,7 @@
   </span>
 </header>
 <main id="main">
-  <aside><h3 id="ep-h" hidden>Edit page</h3><div id="ep-row" hidden><label for="ep">Page being edited</label> <input id="ep" type="number" min="1" step="1" aria-label="The page being edited: type a number and press Enter"> <span id="ep-of" class="none"></span></div><h3>ERP</h3><button id="b-mark" disabled aria-label="Mark for the ERP" title="Say which text on the page is the partner, the date, the lines: the saved file then opens as its document when you drag it onto the ERP">Mark for the ERP</button><h3>Outline</h3><div id="outline"><div class="none">No file open</div></div><h3>Found</h3><div id="hits"><div class="none">Type in Find text</div></div>
+  <aside><h3 id="ff-h" hidden>Form</h3><div id="ff-say" class="none" hidden></div><h3 id="ep-h" hidden>Edit page</h3><div id="ep-row" hidden><label for="ep">Page being edited</label> <input id="ep" type="number" min="1" step="1" aria-label="The page being edited: type a number and press Enter"> <span id="ep-of" class="none"></span></div><h3>ERP</h3><button id="b-mark" disabled aria-label="Mark for the ERP" title="Say which text on the page is the partner, the date, the lines: the saved file then opens as its document when you drag it onto the ERP">Mark for the ERP</button><h3>Outline</h3><div id="outline"><div class="none">No file open</div></div><h3>Found</h3><div id="hits"><div class="none">Type in Find text</div></div>
     <h3 id="at-h">Add text</h3><div id="at-row"><button id="at-btn" type="button" disabled aria-pressed="false" title="Click a spot on any page and type: the text becomes real PDF text (selectable, searchable). Enter adds it, Shift+Enter starts a new line, Esc stops">Add text</button> <select id="at-font" aria-label="Font"><option value="Helvetica">Helvetica</option><option value="Times">Times</option><option value="Courier">Courier</option></select> <label><input id="at-b" type="checkbox"> Bold</label> <label><input id="at-i" type="checkbox"> Italic</label> <label>Size <input id="at-size" type="number" min="4" max="144" step="1" value="12"></label> <input id="at-col" type="color" value="#000000" aria-label="Colour"><div id="at-say" class="none">Real PDF text in a standard font (Western European letters). Any change breaks a digital signature.</div></div>
     <h3>Codes</h3><div id="codes-say" class="none">No file open</div><div id="codes"></div>
     <h3>History</h3><div id="hist-say" class="none">No file open</div><div id="hist-ask"><input id="hist-cell" type="search" placeholder="Cell, e.g. D10" aria-label="Cell whose history to show" disabled><button id="hist-go" disabled>Story</button></div><div id="hist-story"></div></aside>
@@ -159,6 +166,8 @@
 <script src="pictures_ui.js"></script>
 <script src="add_text.js"></script>
 <script src="add_text_ui.js"></script>
+<script src="forms.js"></script>
+<script src="forms_ui.js"></script>
 <script src="readme_panel.js"></script>
 <script>
 (function () {
@@ -598,9 +607,52 @@
     /*MUT-STALE*/
     var T = EditLayer.targets(runs, R, imgs, fileWhy, S.info.items[p - 1], pics);
     S.layer = { page: p, R: R, targets: T, subs: subsNow(), fileWhy: fileWhy }; if (p === 1) S.base = S.layer; if (S.read && S.read.stats.page === p) S.read = R;   // the grid, when open on this page, follows
-    mountLayer(); syncPageSel();
+    mountLayer(); syncPageSel(); await mountForms(p, seq);   // E4: the page's form fields
     var st = T.stats; if (pics) console.log('§PIC-LAYER page=' + p + ' pictures=' + pics.length + ' adjustable=' + pics.filter(function (x) { return !x.lock; }).length + ' locked=' + JSON.stringify(pics.reduce(function (a, x) { if (x.lock) a[x.lock] = (a[x.lock] || 0) + 1; return a; }, {})) + ' inline=' + pics.inline + ' forms=' + pics.forms + ' pdfjsBoxes=' + imgs.length + (pics.pageLock ? ' pageLock=' + pics.pageLock.reason : ''));
     console.log('§EDSHEET-LAYER page=' + p + ' runs=' + st.runs + ' writableRuns=' + st.writableRuns + ' lockedRuns=' + st.lockedRuns + ' cells=' + st.cells + ' cellTargets=' + st.cellTargets + ' runTargets=' + st.runTargets + ' locked=' + st.locked + ' images=' + st.images + ' reasons=' + JSON.stringify(st.reasons) + ' file=' + (fileWhy ? fileWhy.reason : 'writable') + (fileWhy ? ' why="' + fileWhy.message + '"' : '') + ' forms=' + (runs.forms || 0) + ' table=' + R.verdict + ' redBoxes=' + S.layer.subs.length + ' ms=' + Math.round(performance.now() - t0) + ' heapMB=' + heap());
+  }
+  // E4 (bim-compiler prompts/PDF_EDITING_BASICS.md E4.2 R10): the form fields of the page whose layer is mounted. PdfForms (forms.js) is the one owner: the list is read once per version of the bytes.
+  async function mountForms(p, seq) {
+    if (!window.PdfForms || !window.FormsUI) return;
+    var bytes = S.bytes, f = S.form && S.form.bytes === bytes ? S.form : null;
+    if (!f) { var t0 = performance.now(); var L = await PdfForms.list(bytes); if (bytes !== S.bytes) return; f = S.form = { bytes: bytes, list: L, ms: Math.round(performance.now() - t0) }; formSay(L); }
+    if (seq !== S.layerSeq || !S.layer || S.layer.page !== p) return;
+    document.querySelectorAll('.ff-layer').forEach(function (x) { x.remove(); });
+    var div = document.querySelector('.pg[data-p="' + p + '"]'); if (!div || !f.list.ok) { console.log('§FORM-LAYER page=' + p + ' controls=0 file=' + (f.list.file ? f.list.file.reason : 'none')); return; }
+    var m = FormsUI.mount(div, S.info.sizes[p - 1], p, f.list.fields, { commit: formCommit, busy: function () { return S.busy; }, locked: function (fd) { stat('Locked: ' + fd.why + '.'); console.log('§FORM-LOCKED field="' + fd.name + '" lock=' + fd.lock + ' why="' + fd.why + '"'); } });
+    console.log('§FORM-LAYER page=' + p + ' controls=' + m.count + ' locked=' + m.locked + ' skipped=' + m.skipped + ' fields=' + f.list.fields.length + ' file=ok ms=' + f.ms);
+  }
+  function formSay(L) {
+    var h = $('ff-h'), say = $('ff-say'); if (!h || !say) return;
+    if (L.ok) {
+      var k = {}, lk = {}; L.fields.forEach(function (x) { k[x.kind] = (k[x.kind] || 0) + 1; if (x.lock) lk[x.lock] = (lk[x.lock] || 0) + 1; });
+      var kinds = Object.keys(k).map(function (x) { return k[x] + ' ' + x; }).join(', '), locked = Object.keys(lk).reduce(function (s, x) { return s + lk[x]; }, 0);
+      h.hidden = say.hidden = false; say.className = 'good'; say.textContent = L.fields.length + (L.fields.length === 1 ? ' form field' : ' form fields') + ' (' + kinds + ')' + (locked ? ', ' + locked + ' locked: ' + Object.keys(lk).join(', ') : '') + '. Type in a field on the page and press Enter; Ctrl+Z undoes it.';
+    } else if (L.file && L.file.reason !== 'no-form') { h.hidden = say.hidden = false; say.className = 'bad'; say.textContent = (L.file.reason === 'encrypted' ? PROTECTED : L.file.message) + '. The fields are not offered for filling.'; }
+    else { h.hidden = say.hidden = true; say.textContent = ''; }
+    console.log('§FORM-SAY hidden=' + say.hidden + ' text="' + say.textContent + '"');
+  }
+  // a value typed into a field: written by PdfForms.fill (all or nothing), reopened, ONE undo step, one history entry
+  async function formCommit(fd, value) {
+    if (S.busy || !S.layer) return;
+    var p = S.layer.page, refuse = function (reason, msg) { console.log('§FORM-FILL-PAGE field="' + fd.name + '" ok=false reason=' + reason + ' message="' + msg + '"'); stat('"' + fd.name + '" was not changed: ' + msg + '.'); S.form = null; return buildLayer(p); };
+    S.busy = true;
+    try {
+      var W = await PdfForms.fill(S.bytes, [{ name: fd.name, value: value }]); /*MUT-NOFILL*/
+      if (!W.ok) return await refuse(W.refused[0].reason, W.refused[0].message);
+      if (W.same) { stat('"' + fd.name + '" is unchanged.'); return; }
+      var before = S.bytes, r = await swapTo(W.bytes, p); if (!r.ok) return await refuse('reopen-' + r.named, 'the rewritten PDF did not open again (' + r.message + ')');
+      S.edits++; var ch = W.changes[0], u = { form: true, before: before, after: W.bytes, change: { oldText: PdfHistory.formText(ch.before), newText: PdfHistory.formText(ch.after), cell: 'A' + ch.n }, ch: ch, name: ch.name, n: ch.n, cell: 'A' + ch.n, cells: ['A' + ch.n], sheet: PdfHistory.formSheet(), page: p };
+      pushUndo(u); await afterForm(u, 'you', ch.after); $('b-pdf').disabled = false;
+      stat('"' + ch.name + '" is now ' + (ch.kind === 'checkbox' ? (ch.after ? 'checked' : 'unchecked') : '"' + PdfHistory.formText(ch.after) + '"') + '. Ctrl+Z undoes it.');
+      console.log('§FORM-FILL-PAGE field="' + ch.name + '" kind=' + ch.kind + ' ok=true page=' + p + ' before="' + PdfHistory.formText(ch.before) + '" after="' + PdfHistory.formText(ch.after) + '" entries=' + S.history.length + ' bytes=' + W.bytes.length + ' edits=' + S.edits);
+    } catch (e) { return await refuse('error', String((e && e.message) || e)); } finally { S.busy = false; }
+  }
+  // after the bytes changed (a fill, an undo, a redo): one S9 entry on the form sheet, then the layers follow
+  async function afterForm(u, actor, value) {
+    await S.pend; var rec = await PdfHistory.formEntry(SheetHistory, S.history, S.snap, [{ n: u.n, name: u.name, value: value }], actor);
+    if (rec.entry) { S.history.push(rec.entry); S.lines.push(rec.line); S.snap = rec.snapshot; await showHistory(); console.log('§PDFWR-HISTORY entries=' + S.history.length + ' ops=' + rec.entry.ops + ' sheet=' + u.sheet + ' field="' + u.name + '" actor="' + actor + '" verdict=' + rec.verdict); }
+    S.form = null; await buildLayer(); undoButtons();
   }
   function mountLayer() {
     var L = S.layer, div = L && document.querySelector('.pg[data-p="' + L.page + '"]'); if (!div) return;
@@ -684,7 +736,9 @@
     S.busy = true;
     try {
       var u = from.pop(), r = await swapTo(dir === 'undo' ? u.before : u.after, u.page); if (!r.ok) { from.push(u); stat('The ' + dir + ' did not open (' + r.message + ').'); return; }
-      to.push(u); S.editPage = u.page; /*MUT-UNDOPAGE*/ go(u.page); /* the step's own page comes into view (E1.2 R4), its layer is built by afterChange */ var text = u.kind === 'add' ? (dir === 'undo' ? u.vals.before : u.vals.after) : dir === 'undo' ? u.change.oldText : u.change.newText, R2 = await afterChange(u.page, u.cells || [u.cell], u.sheet, text, 'you (' + dir + ')', u.fs);
+      to.push(u); S.editPage = u.page; /*MUT-UNDOPAGE*/ go(u.page); /* the step's own page comes into view (E1.2 R4), its layer is built by afterChange */
+      if (u.form) { var fv = dir === 'undo' ? u.ch.before : u.ch.after; await afterForm(u, 'you (' + dir + ')', fv); stat('"' + u.name + '" is ' + (u.ch.kind === 'checkbox' ? (fv ? 'checked' : 'unchecked') : '"' + PdfHistory.formText(fv) + '"') + ' again (' + dir + ').'); console.log('§FORM-' + dir.toUpperCase() + ' field="' + u.name + '" page=' + u.page + ' bytes=' + S.bytes.length + ' undo=' + S.undo.length + ' redo=' + S.redo.length + ' entries=' + S.history.length); return; }
+      var text = u.kind === 'add' ? (dir === 'undo' ? u.vals.before : u.vals.after) : dir === 'undo' ? u.change.oldText : u.change.newText, R2 = await afterChange(u.page, u.cells || [u.cell], u.sheet, text, 'you (' + dir + ')', u.fs);
       if (u.pic) stat('The picture change was ' + (dir === 'undo' ? 'undone' : 'done again') + ' (' + text + ').'); else if (u.kind === 'add') stat('The text added on page ' + u.page + (dir === 'undo' ? ' is taken back' : ' is back') + ' (' + dir + '). ' + words(R2, u.page)); else stat((u.cell || 'The text') + ' is "' + text + '" again (' + dir + ')' + (u.cells && u.cells.length > 1 ? '; ' + nameList(u.cells.slice(1)) + ' went with it' : '') + '. ' + words(R2, u.page));
       console.log('§EDSHEET-' + dir.toUpperCase() + ' cell=' + u.cell + ' text="' + (typeof text === 'object' ? JSON.stringify(text) : text) + '" bytes=' + S.bytes.length + ' undo=' + S.undo.length + ' redo=' + S.redo.length + ' entries=' + S.history.length + ' verdict=' + R2.verdict);
     } finally { S.busy = false; undoButtons(); }
