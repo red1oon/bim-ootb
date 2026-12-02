@@ -48,5 +48,25 @@
       (ms != null ? ' ms=' + ms : ''));
   }
 
-  return { compose: compose, line: line, logLine: logLine };
+  // ── §S12 PRODUCTIVITY (bim-compiler prompts/TM_4D5D_VARIANCE_LANE.md §S12): what a Walk generated, what it flagged, what the person edited. Counts only — no ratio (no hand-modelling baseline).
+  // rows = [{id, op_type, undone, dw}] (dw = the op's parameters._dw, or null): EVERY op-log row, undone ones included. walks = {disc: [placement{clash}]} or null.
+  // editedFids = the ids of the net-edited parts (the ledger's `fids`). flagged is null when the session holds no walk data (a reloaded page): shown "—", never 0.
+  function productivity(rows, walks, editedFids) {
+    var gen = (rows || []).filter(function (r) { return r.dw && !r.undone; }), genIds = {}, fixtures = 0, runs = 0;
+    gen.forEach(function (r) { genIds[r.id] = 1; if (r.op_type === 'GEOM_SWEEP' || r.dw.fit) runs++; else fixtures++; });
+    var flagged = null, discs = walks ? Object.keys(walks) : [];
+    if (discs.length) { flagged = 0; discs.forEach(function (d) { (walks[d] || []).forEach(function (p) { if (p && p.clash) flagged++; }); }); }
+    var onGen = (editedFids || []).filter(function (f) { return genIds[f]; }).length;
+    return { generated: gen.length, fixtures: fixtures, runs: runs, flagged: flagged, onGenerated: onGen };
+  }
+  function productivityLine(p, edits) {
+    if (!p || (!p.generated && !edits)) return '';
+    var gen = p.generated ? 'Walk generated ' + p.generated + ' (' + p.fixtures + ' fixtures · ' + p.runs + ' runs and fittings) · flagged ' + (p.flagged == null ? '—' : p.flagged) + ' for review · ' : '';
+    return gen + 'you edited ' + edits + (p.generated && edits ? ' (' + p.onGenerated + ' of the generated)' : '');
+  }
+  function logProductivity(p, edits) {
+    console.log('§S12-PRODUCTIVITY generated=' + p.generated + ' fixtures=' + p.fixtures + ' runs=' + p.runs + ' flagged=' + (p.flagged == null ? '-' : p.flagged) + ' edited=' + edits + ' onGenerated=' + p.onGenerated);
+  }
+
+  return { compose: compose, line: line, logLine: logLine, productivity: productivity, productivityLine: productivityLine, logProductivity: logProductivity };
 });

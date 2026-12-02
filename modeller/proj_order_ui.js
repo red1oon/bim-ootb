@@ -7,7 +7,7 @@
 // committed) or B) Variation Order (required once committed). "Committed" is read from records (ProjOrderState.readState).
 (function () {
   'use strict';
-  var SRC = ['../viewer/proj_fold.js?v=ca098456', '../viewer/vo_fold.js?v=d0553074', '../viewer/proj_control.js?v=a548cdb2', '../viewer/proj_order_state.js?v=06c19556', '../viewer/vo_seal.js?v=d99a5d40', '../viewer/change_ledger.js?v=cd71e732'];
+  var SRC = ['../viewer/proj_fold.js?v=ca098456', '../viewer/vo_fold.js?v=d0553074', '../viewer/proj_control.js?v=a548cdb2', '../viewer/proj_order_state.js?v=06c19556', '../viewer/vo_seal.js?v=d99a5d40', '../viewer/change_ledger.js?v=84c11a77'];
   var _loaded = null, _store = null, _busy = false, _sel = [];
 
   function _load(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('load ' + src)); }; document.body.appendChild(s); }); }
@@ -167,34 +167,57 @@
   var EDIT_T = { GEOM_MOVE: 1, GEOM_SCALE: 1, GEOM_ROTATE: 1, GEOM_GRID_MOVE: 1 }, _base = null, _lseq = 0, _lastLedger = null;
   var LEDGER_CSS = 'position:fixed;z-index:9997;left:252px;bottom:92px;display:none;max-width:min(720px,calc(100vw - 270px));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:rgba(10,10,30,0.9);color:#ffd166;font:11px/1.35 system-ui,sans-serif;padding:4px 9px;border-radius:5px;border:1px solid rgba(255,209,102,0.4)';
   function _activeEdits() { var O = window.Bonsai && window.Bonsai.oplog; if (!O || !O.db) return []; return O._geomOps().slice(0, O.cursor).filter(function (o) { return EDIT_T[o.op_type]; }); }
+  function _dwRows() {   // §S12: every op-log row a Walk generated (parameters._dw), undone ones included; the LIKE filter runs inside SQLite so a 35k-part resident is not JSON-parsed row by row
+    var O = window.Bonsai && window.Bonsai.oplog; if (!O || !O.db) return [];
+    var r = O.db.exec("SELECT id, op_type, undone, parameters FROM kernel_ops WHERE op_type IN ('GEOM_INSERT','GEOM_SWEEP') AND parameters LIKE '%\"_dw\"%' ORDER BY id");
+    if (!r.length) return [];
+    return r[0].values.map(function (v) { var P; try { P = JSON.parse(v[3]); } catch (e) { P = null; } return { id: v[0], op_type: v[1], undone: !!v[2], dw: P && P._dw ? P._dw : null }; });
+  }
   function _snapBase() {   // the "as opened" boxes: refreshed whenever the session holds NO net edit, so a Walk that added parts before the first edit is part of the baseline
     if (typeof window.__gateBoxes !== 'function' || !window.__arcGuidByFid) return false;
     var b = window.__gateBoxes(); if (!b || !Object.keys(b).length) return false; _base = b; return true;
   }
   async function refreshLedger() {
     var seq = ++_lseq, box = _el('s10-ledger', 'div', LEDGER_CSS);
-    if (!_activeEdits().length) { box.style.display = 'none'; _lastLedger = null; _snapBase(); return null; }   // rule 1: nothing shown at zero edits
-    var t0 = performance.now();
+    var nEdits = _activeEdits().length, dwRows = _dwRows(), nGen = dwRows.filter(function (r) { return r.dw && !r.undone; }).length;
+    if (!nEdits) _snapBase();                                                  // the baseline follows every clean state (a Walk before the first edit is part of it)
+    if (!nEdits && !nGen) { box.style.display = 'none'; _lastLedger = null; return null; }   // §S10 rule 1 + §S12 rule 5: nothing edited and nothing generated -> nothing shown
+    var t0 = performance.now(), L = null;
     try {
       if (!(await _ensure())) { box.textContent = 'Δ session — owners could not be loaded (—)'; box.style.display = 'block'; return null; }
       var bdb = await _bdb(); if (seq !== _lseq) return null;
+      var O0 = window.Bonsai.oplog, net0 = nEdits ? window.EditDelta.netEdits(O0._geomOps().slice(0, O0.cursor)) : new Map(), fids0 = [];
+      net0.forEach(function (n, fid) { if (n.ops) fids0.push(fid); });
+      var P = window.ChangeLedger.productivity(dwRows, window.__dwWalks, fids0);
+      if (!nEdits) {                                                            // generated, nothing edited: the best case still shows
+        L = null; _lastLedger = null; box.textContent = window.ChangeLedger.productivityLine(P, 0); box.title = 'What the Walk generated; nothing edited yet'; box.style.display = 'block';
+        window.ChangeLedger.logProductivity(P, 0); return null;
+      }
       var O = window.Bonsai.oplog, ED = window.EditDelta, net = ED.netEdits(O._geomOps().slice(0, O.cursor)), g = window.__arcGuidByFid || {}, edits = {}, fids = [];
       net.forEach(function (n, fid) { if (!n.ops) return; fids.push(fid); if (g[fid]) edits[g[fid]] = n; });
       var gate = null;
       if (_base && window.SdgGate && typeof window.__gateBoxes === 'function') { var r = window.SdgGate.evaluate(_base, window.__gateBoxes(), fids, window.__gateRel(), {}); gate = { red: r.red, orange: r.orange }; }
       if (!bdb) { box.textContent = 'Δ ' + fids.length + ' edit' + (fids.length === 1 ? '' : 's') + ' · cost — (no opened building database to price from) · ' + (gate ? 'gate RED ' + gate.red.length + ' · ORANGE ' + gate.orange.length : 'gate —'); box.style.display = 'block'; return null; }
-      var L = window.ChangeLedger.compose(bdb, edits, _env(), { fallback: await _fb(), gate: gate });
+      L = window.ChangeLedger.compose(bdb, edits, _env(), { fallback: await _fb(), gate: gate });
       if (seq !== _lseq) return null;                                          // a newer edit/undo superseded this refresh
-      if (!L) { box.style.display = 'none'; _lastLedger = null; return null; }
+      var nAll = fids.length, gtxt = gate ? 'gate RED ' + gate.red.length + ' · ORANGE ' + gate.orange.length : 'gate —';
+      if (!L) {                                                                // §S12 rule 8: edited parts WITHOUT a building record (a Walk's fixtures, a library insert) are counted and said to be unpriced, never hidden
+        _lastLedger = null; var un = 'Δ ' + nAll + ' edit' + (nAll === 1 ? '' : 's') + ' · cost — (no building record to price these parts) · ' + gtxt;
+        box.textContent = P.generated ? window.ChangeLedger.productivityLine(P, nAll) + ' · ' + un.replace(/^Δ \d+ edits? · /, '') : un;
+        box.title = 'Edited parts without a building record are counted, not priced'; box.style.display = 'block'; if (P.generated) window.ChangeLedger.logProductivity(P, nAll); return null;
+      }
       L.fids = fids; _lastLedger = L;
-      box.textContent = window.ChangeLedger.line(L); box.title = 'Open the ERP Project Order panel on all ' + fids.length + ' edited part(s)'; box.style.display = 'block';
+      var ltxt = window.ChangeLedger.line(L); if (nAll !== L.edits) ltxt = ltxt.replace(/^Δ \d+ edits? · /, 'Δ ' + nAll + ' edits · ').replace('(projected, order-line basis)', '(projected, order-line basis; ' + L.edits + ' of ' + nAll + ' parts priced)');   // a mixed edit set: say which part of it the cost covers
+      box.textContent = P.generated ? window.ChangeLedger.productivityLine(P, nAll) + ' · ' + ltxt.replace(/^Δ \d+ edits? · /, '') : ltxt;   // §S12 rule 4: the prefix only when a Walk generated something; else the §S10 text byte-for-byte
+      if (P.generated) window.ChangeLedger.logProductivity(P, fids.length); box.title = 'Open the ERP Project Order panel on all ' + fids.length + ' edited part(s)'; box.style.display = 'block';
       window.ChangeLedger.logLine(L, Math.round(performance.now() - t0));
       return L;
     } catch (e) { console.warn('§S10-LEDGER ERROR ' + (e && e.stack || e)); box.textContent = 'Δ session — could not be computed (—)'; box.style.display = 'block'; return null; }
   }
   function openLedger() { var L = _lastLedger; if (!L || !window.Bonsai.selectMany) return; window.Bonsai.selectMany(L.fids); refreshButton(); render(); }
   (function () { var b = _el('s10-ledger', 'div', LEDGER_CSS); b.onclick = openLedger; })();
-  window.addEventListener('bonsai:oplog', function () { setTimeout(refreshLedger, 80); });   // after the fold settles, like the S8 pin
+  var _lt = null;
+  window.addEventListener('bonsai:oplog', function () { clearTimeout(_lt); _lt = setTimeout(refreshLedger, 150); });   // after the fold settles, like the S8 pin; one refresh per burst (a Walk fires one event per commit)
   (function poll(n) { if (_snapBase() || n > 40) return; setTimeout(function () { poll(n + 1); }, 500); })(0);   // first baseline once the resident's parts exist
 
   window.addEventListener('dagevu:select', refreshButton);
