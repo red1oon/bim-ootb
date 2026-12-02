@@ -8,8 +8,8 @@
 // SPEC (claims written in §11.3 before the code):
 //   Q1 PANE    the real taskpane.html with a fake WPS Application injected and no Office.js: picks the WPS host; Stamp RECORDED; File it FILED with the oracle fingerprint; read-only name box; no Microsoft request
 //   Q2 RESAVE  a filed + stamped workbook and the PDF page's .xlsx, re-saved by openpyxl (stand-in): per-attribute losses measured; no _door_* sheet visible afterwards; ledger/history chunks exact and still verify; the
-//              re-saved workbook opens in the real file_it.html, files, chains (2 rows) and gives the fingerprint the original gives
-//   Q3 MOBILE  file_it.html and pdf/index.html at 390x844 touch: no horizontal scroll on load and after a result; the file control accepts a file; a workbook files / a PDF opens; §DOOR-MOBILE cost line
+//              (the re-saved workbook's filing in file_it.html retired, SHEET_FRONT_DOOR §54 D1)
+//   Q3 MOBILE  pdf/index.html at 390x844 touch: no horizontal scroll on load and after a result; the file control accepts a file; a workbook files / a PDF opens; §DOOR-MOBILE cost line
 // Mutants (SWPP_MUTANTS=1): the server hands the browser a rewritten copy (text must match exactly once, else NOT-APPLIED), or the re-save step is damaged; a child run must print FAIL for the named case.
 // Command: env -u DBUS_SESSION_BUS_ADDRESS node erp/tests/witness_sheet_wps_page.js     (SWPP_MUTANTS=1 adds the sweep; SWPP_ONLY=Q1,Q2 limits the cases)
 'use strict';
@@ -39,7 +39,6 @@ var SOFFICE = (cp.spawnSync('sh', ['-c', 'command -v soffice'], { encoding: 'utf
 // ── mutants: a rewritten copy of ONE served file reaches the browser; M4 damages the re-save step itself ──
 var MUT = [
   { name: 'M12-pane-always-picks-the-excel-host', kills: 'Q1', file: 'erp/sheet_addin/taskpane.js', from: 'function inWps() { return !!(window.Application && window.Application.PluginStorage && window.SheetAddinWps); }', to: 'function inWps() { return false; }' },
-  { name: 'M13-page-forced-wide', kills: 'Q3', file: 'erp/sheet_addin/file_it.html', from: '</head>', to: '<style>main { min-width: 1200px; }</style></head>' },
   { name: 'M4-resave-makes-the-hidden-sheets-visible', kills: 'Q2', resave: 'show' }
 ];
 var ACTIVE = MUTANT ? MUT.filter(function (m) { return m.name === MUTANT; })[0] : null;
@@ -103,20 +102,9 @@ async function newPage(rel, opts) {
   page.__n0 = n0; page.__load = { ms: Date.now() - t0, requests: NET.requests - n0.r, bytes: NET.bytes - n0.b }; return page;
 }
 async function closePage(p) { await p.close(); if (p.__ctx) await p.__ctx.close(); }
-async function fileReady(page) { await page.waitForFunction(function () { return window.FileItPage && window.FileItPage.runner.ready(); }, { timeout: 180000 }); }
 async function chooseFile(page, labelSel, file, tap) {
   var got = await Promise.all([page.waitForFileChooser({ timeout: 30000 }), tap ? page.tap(labelSel) : page.click(labelSel)]); await got[0].accept([file]);
 }
-async function openIn(page, file, tap) {
-  await chooseFile(page, 'label[for=file]', file, tap);
-  await page.waitForFunction(function (n) { return window.FileItPage.state.name === n && !!window.FileItPage.state.wb && window.FileItPage.state.verdict === null; }, { timeout: 30000 }, path.basename(file));
-}
-async function fileItOn(page, tap) {
-  if (tap) await page.tap('#b-file'); else await page.click('#b-file');
-  await page.waitForFunction(function () { var s = window.FileItPage.state; return !s.busy && s.verdict !== null; }, { timeout: 180000 });
-  return page.evaluate(function () { var s = window.FileItPage.state; return { verdict: s.verdict, text: document.getElementById('verdict').textContent, ledgerLine: s.last ? s.last.ledgerLine : null, journal: window.FileItPage.runner.kernel() ? window.FileItPage.journal() : null }; });
-}
-function qPage(page) { return function (sql, params) { return page.evaluate(function (s, p) { return window.FileItPage.runner.kernel().q(s, p || []); }, sql, params || []); }; }
 function widths(page) { return page.evaluate(function () { return { scrollW: document.documentElement.scrollWidth, bodyW: document.body.scrollWidth, innerW: window.innerWidth, dpr: window.devicePixelRatio, touch: 'ontouchstart' in window }; }); }
 function heapMB(page) { return page.evaluate(function () { var m = performance.memory; return m ? Math.round(m.usedJSHeapSize / 1048576) : null; }); }
 async function waitLog(page, re, ms) { for (var t = 0; t < (ms || 20000); t += 100) { var l = page.__logs.filter(function (x) { return re.test(x); })[0]; if (l) return l; await new Promise(function (r) { setTimeout(r, 100); }); } return null; }
@@ -214,15 +202,7 @@ async function waitLog(page, re, ms) { for (var t = 0; t < (ms || 20000); t += 1
       var aOrig = readWb(AF).Sheets.S1.A1.v, aBack = readWb(AR.file).Sheets.S1.A1.v, aPy = ap.status === 0 ? JSON.parse(ap.stdout).map(function (n) { return n.toString(16); }).join(' ') : null;
       say('§SWPP-LIMIT astral-character original=[' + cps(aOrig) + '] after-resave-read-by-SheetJS=[' + cps(aBack) + '] after-resave-read-by-openpyxl=[' + aPy + '] (a character beyond U+FFFF stored as an inline string by another writer is read wrongly by erp/xlsx.mini.min.js; Excel and LibreOffice write shared strings, WPS UNKNOWN)');
       check('Q2', 'astral-attribution', 'the astral loss is in OUR READER, not the re-save: openpyxl reads its own saved file back as U+1F600 while SheetJS reads U+F600 (and the same SheetJS reads its own file right)', aPy === cps(aOrig) && cps(aBack) !== cps(aOrig) && cps(aOrig).indexOf('1f600') >= 0, { orig: cps(aOrig), back: cps(aBack), py: aPy });
-      // open the re-saved file in the real file_it.html. §12 (D10): the re-saved file holds G8 / G9 / G20 as formulas with NO saved result, so File it REFUSES it, names the cells and files nothing (before §12 it was FILED with the adds-up check silently off).
-      var p0 = await newPage('erp/sheet_addin/file_it.html'); await fileReady(p0); await openIn(p0, LO.file); var r0 = await fileItOn(p0), j0 = r0.journal || [];
-      check('Q2', 'page-refuses', 'the re-saved workbook opened in file_it.html is REFUSED: the verdict text names G20, G8 and G9 and says "formulas with no saved result" and the checks that did not run; the kernel journal holds only the 1 entry replayed from the workbook (nothing new filed), no download offered for a new entry', r0.verdict === 'REFUSED' && /cells G20, G8 and G9 hold formulas with no saved result/.test(r0.text) && /subtotal=no-saved-result/.test(r0.text) && j0.length === 1, { v: r0.verdict, text: r0.text.slice(0, 260), n: j0.length });
-      await closePage(p0);
-      // the remedy the message offers (the figures typed in): the SAME file, ledger and hidden sheets as the re-saver wrote them, is FILED, the ledger replays and chains, same books as the original file gives
-      var fixed = readWb(LO.file), fsh = fixed.Sheets.Invoice; fsh.G8 = { t: 'n', v: 123.5 }; fsh.G9 = { t: 'n', v: 30 }; fsh.G20 = { t: 'n', v: 153.5 }; var FIXF = path.join(TMP, 'resaved_typed.xlsx'); fs.writeFileSync(FIXF, XLSX.write(fixed, { type: 'buffer', bookType: 'xlsx' }));
-      var p = await newPage('erp/sheet_addin/file_it.html'); await fileReady(p); await openIn(p, FIXF); var r = await fileItOn(p), fp = r.verdict === 'FILED' ? await fingerprint(qPage(p), DOCNO_B) : '[]', j = r.journal || [];
-      check('Q2', 'page-files', 'with the figures typed in, the re-saved workbook opened in file_it.html is FILED (its _door_tags read, its ledger replayed), the chain has 2 entries (seq 1, 2; the 2nd links to the 1st) and the new invoice has the fingerprint the ORIGINAL file gives in node', r.verdict === 'FILED' && j.length === 2 && JSON.parse(j[0]).seq === 1 && JSON.parse(j[1]).seq === 2 && JSON.parse(j[1]).prev === JSON.parse(j[0]).hash && fp === FP2 && fp !== '[]', { v: r.verdict, text: r.text.slice(0, 160), n: j.length, same: fp === FP2 });
-      await closePage(p);
+      // (the re-saved workbook's opening in file_it.html - refused with the figures missing, filed once typed in - retired with the File it page, SHEET_FRONT_DOOR §54 D1: the way in is a file dragged onto the ERP, W-DOOR-DROP P4)
       // the PDF page's .xlsx through the same re-save
       var q = await newPage('pdf/index.html'), TB = path.join(ROOT, 'pdf/corpus/trial_balance_th.pdf');
       await chooseFile(q, '#b-open', TB); await waitLog(q, /^§PDFED-OPEN ok=true/, 20000); await q.click('#b-sheet'); await waitLog(q, /^§PDFWR-HISTORY entries=1/, 20000); await q.click('#b-xlsx');
@@ -243,17 +223,6 @@ async function waitLog(page, re, ms) { for (var t = 0; t < (ms || 20000); t += 1
   if (wants('Q3')) {
     if (!B.browser) CASES.Q3 = CASES.Q3 || { judged: 0, failed: 0 };
     else {
-      await guard('Q3', 'file-it', 'file_it.html at 390x844 touch', async function () {
-        var p = await newPage('erp/sheet_addin/file_it.html', { mobile: true, fresh: true }); await fileReady(p); var rb = NET.bytes - p.__n0.b, rr = NET.requests - p.__n0.r, w0 = await widths(p), heap0 = await heapMB(p), cost = await p.evaluate(function () { return window.WsKernelWeb.cost.last; });
-        check('Q3', 'emulation', 'the emulation is on (innerWidth 390, pixel ratio 3, touch events): emulation, not a phone', w0.innerW === 390 && w0.dpr === 3 && w0.touch === true, w0);
-        check('Q3', 'no-hscroll-load', 'file_it.html: document scrollWidth <= innerWidth on load (no horizontal scroll)', w0.scrollW <= w0.innerW && w0.bodyW <= w0.innerW, w0);
-        await openIn(p, WBO, true); var w1 = await widths(p), t1 = Date.now(), r = await fileItOn(p, true), fileMs = Date.now() - t1, w2 = await widths(p), heap1 = await heapMB(p);
-        check('Q3', 'file-control', 'the file control accepts a file by touch (tap on the label, real chooser): the page opened wps_filed_stamped.xlsx and still fits', w1.scrollW <= w1.innerW, w1);
-        check('Q3', 'files', 'File it by touch gives FILED on the phone-size page', r.verdict === 'FILED', { v: r.verdict, text: r.text.slice(0, 120) });
-        check('Q3', 'no-hscroll-result', 'file_it.html with the document and its books on screen: still no horizontal scroll', w2.scrollW <= w2.innerW && w2.bodyW <= w2.innerW, w2);
-        say('§DOOR-MOBILE page=file_it.html viewport=390x844 dpr=3 touch=true emulated=true requests=' + rr + ' firstLoadBytes=' + rb + ' (to the engine ready; the page alone was ' + p.__load.bytes + ') bootMs=' + (cost && cost.totalMs) + ' fileMs=' + fileMs + ' jsHeapMBAfterBoot=' + heap0 + ' jsHeapMBAfterFiling=' + heap1 + ' scrollW=' + w2.scrollW + ' innerW=' + w2.innerW + ' (device emulation, not a phone)');
-        await closePage(p);
-      });
       await guard('Q3', 'pdf', 'pdf/index.html at 390x844 touch', async function () {
         var p = await newPage('pdf/index.html', { mobile: true, fresh: true }), w0 = await widths(p), heap0 = await heapMB(p), TB = path.join(ROOT, 'pdf/corpus/trial_balance_th.pdf');
         check('Q3', 'pdf-no-hscroll-load', 'pdf/index.html: no horizontal scroll on load', w0.scrollW <= w0.innerW && w0.bodyW <= w0.innerW, w0);

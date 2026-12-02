@@ -8,7 +8,7 @@
 // SPEC (claims written in §13.2 before the code):
 //   W1 WROTE  WPS saved the filed+stamped invoice workbook and the PDF page .xlsx: bytes changed + WPS signature; red controls C1 (save skipped -> NOT-WRITTEN) and C2 (original has no signature)
 //   W2 KEEP   per attribute, WPS-saved vs given: hidden state, chunks byte for byte + verify, formulas and cached values, date, plain cells, emoji, text cells; PDF page too
-//   W3 FILE   the WPS-saved invoice workbook in the real file_it.html: FILED, chain of 2, same C_Invoice + lines + Fact_Acct fingerprint as the original file in node
+//   W3 (retired with the File it page, SHEET_FRONT_DOOR §54 D1: the WPS-saved workbook filed in file_it.html; the way in is a file dragged onto the ERP, W-DOOR-DROP P4)
 //   W4 MENU   static evidence (+ opt-in WPSR_MENU_PROBE=1 registration probe) about the WPSJS add-in runtime of this build
 // Command: env -u DBUS_SESSION_BUS_ADDRESS node erp/tests/witness_sheet_wps_real.js      (WPSR_ONLY=W1,W2 limits cases; WPSR_MENU_PROBE=1 adds the W4 probe; WPSR_KEEP=1 keeps the run directory)
 'use strict';
@@ -40,7 +40,7 @@ var SUFFIX = '(real WPS ' + (WPS_VER || '?') + ' writer under Xvfb; the WPS menu
 function inconclusive(why) { say('§WPSR-VERDICT INCONCLUSIVE judged=0 reason="' + why + '" ' + SUFFIX); process.exit(2); }
 say('§WPSR-LOAD tree=' + ROOT + ' wps=' + (WPS_VER || 'NO') + ' xvfb=' + TOOLS.Xvfb + ' xdotool=' + TOOLS.xdotool + ' xprop=' + TOOLS.xprop + ' puppeteer=' + (PUP ? 'yes' : 'NO') + ' only=' + (ONLY.join(',') || 'all'));
 if (!TOOLS.wps || !TOOLS.Xvfb || !TOOLS.xdotool || !TOOLS.xprop || !TOOLS.python3) inconclusive('missing tool: ' + Object.keys(TOOLS).filter(function (k) { return !TOOLS[k]; }).join(','));
-if (!PUP && (wants('W3') || wants('W1') || wants('W2'))) inconclusive('no puppeteer (the PDF page workbook and the file_it page need a browser)');
+if (!PUP && (wants('W1') || wants('W2'))) inconclusive('no puppeteer (the PDF page workbook needs a browser)');
 
 var K = require(path.join(ERP, 'ws_kernel.js')), SD = require(path.join(ERP, 'sheet_door.js')), SH = require(path.join(ERP, 'sheet_history.js')), AP = require(path.join(ERP, 'ad_process.js')), XLSX = require(path.join(ERP, 'xlsx.mini.min.js'));
 var SA = require(path.join(ERP, 'sheet_addin/host_shim.js')), XH = require(path.join(ERP, 'sheet_addin/xlsx_host.js')), EH = require(path.join(ERP, 'sheet_addin/excel_host.js'));
@@ -106,14 +106,6 @@ async function newPage(rel) {
 }
 async function chooseFile(page, labelSel, file) { var got = await Promise.all([page.waitForFileChooser({ timeout: 30000 }), page.click(labelSel)]); await got[0].accept([file]); }
 async function waitLog(page, re, ms) { for (var t = 0; t < (ms || 20000); t += 100) { var l = page.__logs.filter(function (x) { return re.test(x); })[0]; if (l) return l; await sleep(100); } return null; }
-async function fileOnPage(file, docno) {
-  var p = await newPage('erp/sheet_addin/file_it.html'); await p.waitForFunction(function () { return window.FileItPage && window.FileItPage.runner.ready(); }, { timeout: 180000 });
-  await chooseFile(p, 'label[for=file]', file); await p.waitForFunction(function (n) { return window.FileItPage.state.name === n && !!window.FileItPage.state.wb && window.FileItPage.state.verdict === null; }, { timeout: 30000 }, path.basename(file));
-  await p.click('#b-file'); await p.waitForFunction(function () { var s = window.FileItPage.state; return !s.busy && s.verdict !== null; }, { timeout: 180000 });
-  var r = await p.evaluate(function () { var s = window.FileItPage.state; return { verdict: s.verdict, text: document.getElementById('verdict').textContent, journal: window.FileItPage.runner.kernel() ? window.FileItPage.journal() : null }; });
-  r.fp = r.verdict === 'FILED' ? await fingerprint(function (sql, pa) { return p.evaluate(function (a, b) { return window.FileItPage.runner.kernel().q(a, b || []); }, sql, pa || []); }, docno) : '[]';
-  await p.close(); return r;
-}
 
 (async function main() {
   var srv = await serve(); B.base = srv.base;
@@ -139,7 +131,7 @@ async function fileOnPage(file, docno) {
 
   // ═══ W1 WROTE (+ the red controls) ═══
   var G = {};                                                   // given / got copies per file
-  if (wants('W1') || wants('W2') || wants('W3')) {
+  if (wants('W1') || wants('W2')) {
     await guard('W1', 'run', 'WPS Spreadsheets opens each workbook and saves it as .xlsx with its own writer', async function () {
       var jobs = [{ tag: 'invoice', src: WBO }].concat(PX ? [{ tag: 'pdfpage', src: PX }] : []);
       for (var j = 0; j < jobs.length; j++) {
@@ -213,19 +205,7 @@ async function fileOnPage(file, docno) {
     verdict('W2');
   }
 
-  // ═══ W3 FILE: the WPS-saved workbook in the real file_it.html ═══
-  if (wants('W3')) {
-    if (!wrote) CASES.W3 = CASES.W3 || { judged: 0, findings: 0, failed: 0 };
-    else await guard('W3', 'page-files', 'the WPS-saved invoice workbook opened in file_it.html', async function () {
-      var r = await fileOnPage(G.invoice.got, DOCNO_B), j = r.journal || [];
-      var chain = j.length === 2 && JSON.parse(j[0]).seq === 1 && JSON.parse(j[1]).seq === 2 && JSON.parse(j[1]).prev === JSON.parse(j[0]).hash;
-      say('§WPSR-FILE verdict=' + r.verdict + ' text="' + String(r.text).slice(0, 200) + '" chain=' + j.length + ' chainLinked=' + chain + ' fingerprintBytes=' + r.fp.length + ' sameAsOriginal=' + (r.fp === FP2 && r.fp !== '[]'));
-      check('W3', 'filed', 'file_it.html FILES the WPS-saved workbook (its _door_tags read, its ledger replayed)', r.verdict === 'FILED', { v: r.verdict, text: String(r.text).slice(0, 200) }, true);
-      check('W3', 'chain', 'the chain has 2 entries (seq 1, 2) and the second links to the first', chain, { n: j.length }, true);
-      check('W3', 'fingerprint', 'the new invoice has the C_Invoice + lines + Fact_Acct fingerprint the ORIGINAL file gives in node', r.fp === FP2 && r.fp !== '[]', { same: r.fp === FP2, bytes: r.fp.length }, true);
-    });
-    verdict('W3');
-  }
+  // W3 (the WPS-saved workbook filed in file_it.html) retired with the File it page, SHEET_FRONT_DOOR §54 D1: the way in is a file dragged onto the ERP (W-DOOR-DROP P4)
 
   // ═══ W4 MENU: evidence only ═══
   if (wants('W4')) {
@@ -253,7 +233,7 @@ async function fileOnPage(file, docno) {
   if (process.env.WPSR_KEEP !== '1') fs.rmSync(RUN, { recursive: true, force: true }); else say('§WPSR-KEEP run directory kept: ' + RUN);
   var left = sh('sh', ['-c', 'ps -o pid=,args= -p ' + STARTED.xvfb.concat(STARTED.wps).join(',') + ' 2>/dev/null']).stdout.trim();
   say('§WPSR-CLEANUP started xvfb=' + J(STARTED.xvfb) + ' wps=' + J(STARTED.wps) + ' stillRunning=' + (left ? J(left.split('\n').map(function (l) { return l.trim().slice(0, 60); })) : 'none'));
-  var vs = ['W1', 'W2', 'W3', 'W4'].filter(wants).map(caseVerdict);
+  var vs = ['W1', 'W2', 'W4'].filter(wants).map(caseVerdict);
   var overall = !ALL.judged ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : vs.indexOf('INCONCLUSIVE') >= 0 && !(ONLY.length) ? 'INCONCLUSIVE' : ALL.findings ? 'FINDINGS' : 'PASS';
   say('§WPSR-VERDICT ' + overall + ' judged=' + ALL.judged + ' findings=' + ALL.findings + ' failed=' + ALL.failed + ' cases=' + J(vs) + ' ' + SUFFIX);
   process.exit(overall === 'PASS' || overall === 'FINDINGS' ? 0 : overall === 'INCONCLUSIVE' ? 2 : 1);
