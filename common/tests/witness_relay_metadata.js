@@ -16,6 +16,7 @@ var POS = ARGS.filter(function (a, i) { return !/^--/.test(a) && !/^--/.test(ARG
 var TREE = path.resolve(POS[0] || path.join(__dirname, '..', '..')), K = arg('k', 4), ROUNDS = arg('rounds', 3);
 var SQLJS = process.env.SQLJS_DIR || (fs.existsSync(path.join(TREE, 'tests/node_modules/sql.js')) ? path.join(TREE, 'tests/node_modules/sql.js') : 'sql.js');
 var initSqlJs; try { initSqlJs = require(SQLJS); } catch (e) { console.log('§RD_VERDICT INCONCLUSIVE sql.js is not installed: run `cd ' + TREE + '/tests && npm install`'); process.exit(2); }
+var OPAQUE = ARGS.indexOf('--opaque') >= 0, CARRIER = null, LANE = new Uint8Array(require('crypto').randomBytes(32)), CHUNK = arg('chunk', 16384);
 var SQL, fails = 0, judged = 0, inc = 0;
 function ok(a, c, label, d) { judged++; if (!c) fails++; console.log('   ' + (c ? 'PASS' : 'FAIL') + ' §RD-' + a + ' ' + label + (d ? ' - ' + d : '')); return c; }
 function vac(a, label) { inc++; console.log('   INCONCLUSIVE §RD-' + a + ' ' + label + ' (nothing was judged)'); }
@@ -36,7 +37,7 @@ async function world(E) {
   var devs = []; for (var i = 0; i < K + 2; i++) { var d = await E.STORE.newDevice(); d.person_uu = nodeCrypto.randomUUID(); devs.push(d); }
   devs[K + 1].person_uu = devs[0].person_uu;      // the DEPUTY: a second hub device of H's person (reads every audience, authors nothing)
   var sp = await E.STORE.newSpace('umw', devs[0], devs[0].person_uu, 'HQ', 102, { plan: 'pos' });
-  var w = { E: E, devs: devs, sp: sp, addr: {}, relay: E.PIPE.memPipe('um'), ts: 1700000100000, n: 0 };
+  var w = { E: E, devs: devs, sp: sp, addr: {}, relay: (function () { CARRIER = E.PIPE.memPipe('um'); return OPAQUE ? require(path.join(dir, 'comm_opaque_pipe.js')).opaquePipe(CARRIER, { laneKey: LANE, chunk: CHUNK }) : CARRIER; })(), ts: 1700000100000, n: 0 };
   w.open = function (i, db) { var S = E.STORE.open(db || new SQL.Database(), { SQL: SQL, space: sp.space, self: devs[i], access: function () { return { allowed: true }; }, log: function () {} });
     if (typeof S.setMailbox === 'function') S.setMailbox(hostCfg(w)); return S; };
   w.S = devs.map(function (d, i) { return w.open(i); });
@@ -57,6 +58,13 @@ async function round(w) {
   w.n++;
 }
 
+// ── W-SEC-9d helpers: copied byte for byte from witness_restore_drill.js (fold / rebuild / same); copyOf copies the CARRIER's objects ──
+async function copyOf(src) { var dst = E.PIPE.memPipe('copy'); for (var n of src._names()) await dst.put(n, await src.get(n)); return dst; }
+function wrapIf(p) { return OPAQUE ? require(path.join(dir, 'comm_opaque_pipe.js')).opaquePipe(p, { laneKey: LANE, chunk: CHUNK }) : p; }
+async function fold(S) { var L = await S.order(), v = {}; L.order.forEach(function (h) { v[h] = (L.verdict[h] || {}).verdict || 'MERGED'; }); return { order: L.order.slice(), verdict: v, parked: Object.keys(L.parked || {}).length }; }
+async function rebuild(w, i, pipe, self) { var S = E.STORE.open(new SQL.Database(), { SQL: SQL, space: w.sp.space, self: self || w.devs[i], access: function () { return { allowed: true }; }, log: function () {} });
+  if (typeof S.setMailbox === 'function') S.setMailbox(hostCfg(w)); await S.sync(pipe); await S.sync(pipe); return S; }
+function same(a, b) { return JSON.stringify(a.order) === JSON.stringify(b.order) && JSON.stringify(a.verdict) === JSON.stringify(b.verdict); }
 // ── the carrier's view ──
 function b64(s) { return Buffer.from(s, 'utf8').toString('base64'); }
 // a needle is "seen" if it is in the bytes as text, as hex, or inside any base64 / base64url run (decoded at all 4 character alignments: base64 of a string differs with its offset)
@@ -68,13 +76,13 @@ function seen(bytes, needle) {
   return false;
 }
 function say(l) { console.log(l); }
-function claim(id, text, holds, detail, expectedFail) { judged++; if (!holds) fails++; say('   ' + (holds ? 'PASS' : 'FAIL') + ' §RELMETA-' + id + ' ' + text + ' - ' + detail + (!holds && expectedFail ? '  [expected on the current relay]' : '')); }
+function claim(id, text, holds, detail, expectedFail) { judged++; if (!holds) fails++; say('   ' + (holds ? 'PASS' : 'FAIL') + ' §RELMETA-' + id + ' ' + text + ' - ' + detail + (!holds && expectedFail ? (OPAQUE ? '' : '  [expected on the current relay]') : '')); }
 (async function () {
   SQL = await initSqlJs();
   var w = await world(E); for (var r = 0; r < ROUNDS; r++) await round(w);
-  var names = w.relay._names(), objs = [];
-  for (var n of names) objs.push({ n: n, b: await w.relay.get(n) });
-  say('§RELMETA-WORLD devices=' + w.devs.length + ' rounds=' + ROUNDS + ' objects=' + objs.length + ' bytes=' + objs.reduce(function (a, o) { return a + o.b.length; }, 0));
+  var names = CARRIER._names(), objs = [];     // the CARRIER's own store: what a relay operator sees, whatever the devices' pipe wraps
+  for (var n of names) objs.push({ n: n, b: await CARRIER.get(n) });
+  say('§RELMETA-WORLD mode=' + (OPAQUE ? 'OPAQUE(D-1) chunk=' + CHUNK : 'CURRENT') + ' devices=' + w.devs.length + ' rounds=' + ROUNDS + ' objects=' + objs.length + ' bytes=' + objs.reduce(function (a, o) { return a + o.b.length; }, 0));
   if (!objs.length) { say('§RELMETA-VERDICT INCONCLUSIVE no object reached the relay: nothing was judged'); process.exit(2); }
   say('§RELMETA-SAMPLE ' + names.slice(0, 4).map(function (x) { return x.length > 90 ? x.slice(0, 90) + '...' : x; }).join(' | '));
   // control: the scanner must see a planted plaintext object and a planted kid-bearing name
@@ -98,10 +106,16 @@ function claim(id, text, holds, detail, expectedFail) { judged++; if (!holds) fa
   // C4 person name canary
   var per = objs.filter(function (o) { return seen(o.b, CANARY_PERSON); });
   claim('C4', 'a planted PERSON NAME is in no stored byte', per.length === 0, per.length + ' of ' + objs.length + ' objects contain it (' + per.slice(0, 2).map(function (o) { return o.n.slice(0, 50); }).join(', ') + ')', true);
+  // D (W-SEC-9d) restore through the layout: every device rebuilt from its OWN KEYS + a copy of the carrier's store folds to what it folded to before (order and verdicts equal)
+  var Dv = w.devs.length - 1, REF = { H: await fold(w.S[0]), X: await fold(w.S[1]), D: await fold(w.S[Dv]) };
+  var cp1 = wrapIf(await copyOf(CARRIER)), dH = await fold(await rebuild(w, 0, cp1)), dX = await fold(await rebuild(w, 1, wrapIf(await copyOf(CARRIER)))), dD = await fold(await rebuild(w, Dv, wrapIf(await copyOf(CARRIER))));
+  claim('D1', 'the hub rebuilt from its keys + a copy of the carrier == its own fold before (the layout loses no history)', REF.H.order.length > 0 && same(dH, REF.H), 'ops ' + dH.order.length + '/' + REF.H.order.length, false);
+  claim('D2', 'station 1 rebuilt from its keys + the carrier copy == its fold before', REF.X.order.length > 0 && same(dX, REF.X), 'ops ' + dX.order.length + '/' + REF.X.order.length, false);
+  claim('D3', 'the deputy hub device rebuilt from its keys + the carrier copy == its fold before', REF.D.order.length > 0 && same(dD, REF.D), 'ops ' + dD.order.length + '/' + REF.D.order.length, false);
   // info: plaintext structure the carrier sees
   var keys = {}; objs.forEach(function (o) { try { var j = JSON.parse(Buffer.from(o.b).toString('utf8')); (function walk(x, d) { if (d > 3 || !x || typeof x !== 'object') return; Object.keys(x).forEach(function (k) { if (!Array.isArray(x)) keys[k] = (keys[k] || 0) + 1; walk(x[k], d + 1); }); })(j, 0); } catch (e) { keys['(not JSON)'] = (keys['(not JSON)'] || 0) + 1; } });
   say('§RELMETA-INFO plaintext keys the carrier can read (count of objects/levels): ' + Object.keys(keys).sort(function (a, b) { return keys[b] - keys[a]; }).slice(0, 16).map(function (k) { return k + '=' + keys[k]; }).join(' '));
   var v = fails ? 'FAIL' : 'PASS';
-  say('§RELMETA-VERDICT ' + v + ' judged=' + judged + ' failed=' + fails + ' (C3 must pass; C1, C2, C4 are expected FAIL on the current relay and are what D-1 must fix)');
+  say('§RELMETA-VERDICT ' + v + ' judged=' + judged + ' failed=' + fails + ' ' + (OPAQUE ? '(D-1: all four must PASS)' : '(CURRENT relay: C3 must pass; C1, C2, C4 are expected FAIL and are what D-1 must fix)') + '');
   process.exit(v === 'PASS' ? 0 : 3);
 })().catch(function (e) { console.log('§RELMETA-VERDICT INCONCLUSIVE threw ' + e.stack); process.exit(2); });
