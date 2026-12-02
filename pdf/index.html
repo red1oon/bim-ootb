@@ -607,7 +607,7 @@
     /*MUT-STALE*/
     var T = EditLayer.targets(runs, R, imgs, fileWhy, S.info.items[p - 1], pics);
     S.layer = { page: p, R: R, targets: T, subs: subsNow(), fileWhy: fileWhy }; if (p === 1) S.base = S.layer; if (S.read && S.read.stats.page === p) S.read = R;   // the grid, when open on this page, follows
-    mountLayer(); syncPageSel(); await mountForms(p, seq);   // E4: the page's form fields
+    mountLayer(); syncPageSel(); mountForms(p, seq).catch(function (e) { console.log('§FORM-ERROR ' + ((e && e.message) || e)); });   // E4: the page's form fields; NOT awaited: reading the form must never delay the edit layer or its §EDSHEET-LAYER line (E1/E2/E3 timing unchanged)
     var st = T.stats; if (pics) console.log('§PIC-LAYER page=' + p + ' pictures=' + pics.length + ' adjustable=' + pics.filter(function (x) { return !x.lock; }).length + ' locked=' + JSON.stringify(pics.reduce(function (a, x) { if (x.lock) a[x.lock] = (a[x.lock] || 0) + 1; return a; }, {})) + ' inline=' + pics.inline + ' forms=' + pics.forms + ' pdfjsBoxes=' + imgs.length + (pics.pageLock ? ' pageLock=' + pics.pageLock.reason : ''));
     console.log('§EDSHEET-LAYER page=' + p + ' runs=' + st.runs + ' writableRuns=' + st.writableRuns + ' lockedRuns=' + st.lockedRuns + ' cells=' + st.cells + ' cellTargets=' + st.cellTargets + ' runTargets=' + st.runTargets + ' locked=' + st.locked + ' images=' + st.images + ' reasons=' + JSON.stringify(st.reasons) + ' file=' + (fileWhy ? fileWhy.reason : 'writable') + (fileWhy ? ' why="' + fileWhy.message + '"' : '') + ' forms=' + (runs.forms || 0) + ' table=' + R.verdict + ' redBoxes=' + S.layer.subs.length + ' ms=' + Math.round(performance.now() - t0) + ' heapMB=' + heap());
   }
