@@ -47,7 +47,8 @@ async function gh(method, p) { var r = await fetch('https://api.github.com/repos
     async function ready(p) { await p.waitForSelector('body[data-ready="1"]', { timeout: 90000 }); }
     async function press(p, sel) { await p.click(sel); await ready(p); }
     async function token(p) { await ready(p); await p.fill('#token', TOKEN); if (PB) { await p.fill('#pb-url', PB.url); await p.fill('#pb-secret', PB.secret); } await press(p, '#b-token'); }
-    var notes = []; [lap, ph].forEach(function (p) { p.on('console', function (m) { var t = m.text(); if (/§PHONE_NOTE/.test(t)) notes.push(t); }); });
+    var notes = [], phOpq = []; [lap, ph].forEach(function (p) { p.on('console', function (m) { var t = m.text(); if (/§PHONE_NOTE/.test(t)) notes.push(t); }); });
+    ph.on('console', function (m) { var t = m.text(), q = /§PHONE_OPQ opened=(\d+)/.exec(t); if (q) phOpq.push(Number(q[1])); });
 
     async function laneOf(p) { return p.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('comm_phone', 1);
       r.onsuccess = function () { var q = r.result.transaction('kv').objectStore('kv').get('cfg'); q.onsuccess = function () { res(q.result && q.result.lane); }; }; }); }); }
@@ -124,6 +125,13 @@ async function gh(method, p) { var r = await fetch('https://api.github.com/repos
     var codeBefore = code; await ph.reload(); await ready(ph);
     var codeAfter = (await ph.textContent('#mycode')).trim(), ordersAfter = await ph.$$eval('#orders .row', function (e) { return e.length; });
     verdict(codeAfter === codeBefore && ordersAfter === 1 && await ph.isVisible('#s-work'), 'after a reload the phone keeps its code, team and order', codeAfter + ' orders=' + ordersAfter);
+    if (OPAQUE) {            // F1 (ERPSecurity §30): the reload above must open only NEW objects; a reload that has lost the name map is the control
+      var openedBefore = phOpq[phOpq.length - 1] || 0; await press(ph, '#b-visit'); var openedKept = phOpq[phOpq.length - 1];
+      await ph.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('comm_phone', 1); r.onsuccess = function () { var tx = r.result.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), q = st.openKeyCursor(); q.onsuccess = function () { var c = q.result; if (c) { if (String(c.key).indexOf('names:') === 0) st.delete(c.key); c.continue(); } }; tx.oncomplete = function () { res(); }; }; }); });
+      await ph.reload(); await ready(ph); await press(ph, '#b-visit'); var openedLost = phOpq[phOpq.length - 1];
+      console.log('   §PHONE name map: objects opened before the reload ' + openedBefore + ', after a reload that kept the map ' + openedKept + ', after a reload that lost it ' + openedLost);
+      verdict(openedBefore >= 4 && openedKept <= 3 && openedLost >= Math.round(openedBefore * 0.8), 'a reload that keeps the saved name map opens only new objects (' + openedKept + ' against ' + openedBefore + '); the same reload with the map cleared opens them all again (' + openedLost + ')', 'before ' + openedBefore + ', kept ' + openedKept + ', lost ' + openedLost);
+    }
     var dl = (await lap.textContent('#delivery')).trim(); console.log('   §PHONE laptop delivery: ' + dl);
     console.log('\n§PHONE-VISITLOG');
     if (!PB) console.log('   ⚪ INCONCLUSIVE — no ~/.config/bim-teams/postbox.json, visit log not judged');
