@@ -6,6 +6,7 @@
 // No second log format: every entry is made and verified by erp/sheet_history.js (handed in as SH); the reader (RR) and the writer (PW)
 //   are handed in too, so this file holds no PDF and no hashing code of its own.
 // check(SH, RR, lines, items) -> { state:'none'|'ok'|'broken'|'mismatch', ... }   the carried history, verified AND bound to the numbers on the page
+// facts(checkResult) -> the same, as plain facts for the Verify panel (F2a): entries, first/last actor+time, genesis/head fingerprints, first differing cell
 // adopt(checkResult, lines) -> { history, lines, snap, brk } - continue the chain, or start over with the break to record
 // start(SH, RR, history, snap, R, page, brk, actor, at) -> the page's sheet as first read: the genesis entry, or an entry that adds this page
 // save(PW, bytes, lines) -> the PDF with the lines inside        toWorkbook(XLSX, wb, lines, split, limit) -> the .xlsx with the hidden sheet
@@ -61,6 +62,17 @@
     if (out.differ) { out.state = 'mismatch'; out.kind = out.kind || 'changed-outside'; }
     return out;
   }
+  // F2a (bim-compiler prompts/PDF_EDITING_BASICS.md F2.2 R1): what a check result says about the carried history, as FACTS for the Verify panel (pdf/verify.js): the entry count, who and when of the first and last entries
+  //   as recorded, the 12-hex fingerprints of the genesis and head hashes, the first differing cell. Nothing is judged here: the verdict stays check()'s. A broken chain has no entries to quote, only where it breaks.
+  function facts(c) {
+    if (!c || c.state === 'none') return { state: 'none', entries: 0 };
+    var o = { state: c.state, entries: c.entries };
+    if (c.state === 'broken') { o.brokenAt = c.brokenAt; o.why = c.why; return o; }
+    var h = c.history || [], f = h[0], l = h[h.length - 1], one = function (e) { return { seq: e.seq, actor: e.actor, at: e.at }; };
+    o.first = one(f); o.last = one(l); o.genesis = short(f.hash); o.head = short(l /*MUT-FPRINT*/.hash); o.cells = c.of; o.differ = c.differ; o.pages = c.pages.slice();
+    if (c.first) { o.firstDiff = { page: c.first.page, cell: c.first.cell, printed: c.first.printed === undefined ? null : c.first.printed, recorded: c.first.history === undefined ? null : c.first.history }; o.kind = c.kind; }
+    return o;
+  }
   // continue, or not: ONLY an intact history that matches the page is taken up; anything else leaves an empty history and the break to record
   function adopt(c, lines) {
     var go = !!c && c.state === 'ok'; /*MUT-RESTART*/
@@ -110,5 +122,5 @@
     var one = function (c) { return c == null ? '(empty)' : String(c.v); };
     return SH.cellStory(history || [], sheet, cell).map(function (s) { return '#' + s.seq + ' ' + String(s.at).slice(0, 16).replace('T', ' ') + ' ' + s.actor + ': ' + one(s.before) + ' -> ' + one(s.after) + (s.typedOverFormula ? ' (typed over a total)' : ''); });
   }
-  return { NAME: NAME, SHEET: SHEET, BREAK: BREAK, sheetOf: sheetOf, textSheetOf: textSheetOf, formSheet: formSheet, formEntry: formEntry, formText: formText, pictureSheetOf: pictureSheetOf, addSheetOf: addSheetOf, pageOf: pageOf, toBytes: toBytes, check: check, adopt: adopt, breakNote: breakNote, words: words, start: start, save: save, toRows: toRows, toWorkbook: toWorkbook, xlsxBytes: xlsxBytes, story: story };
+  return { NAME: NAME, SHEET: SHEET, BREAK: BREAK, sheetOf: sheetOf, textSheetOf: textSheetOf, formSheet: formSheet, formEntry: formEntry, formText: formText, pictureSheetOf: pictureSheetOf, addSheetOf: addSheetOf, pageOf: pageOf, toBytes: toBytes, check: check, facts: facts, adopt: adopt, breakNote: breakNote, words: words, start: start, save: save, toRows: toRows, toWorkbook: toWorkbook, xlsxBytes: xlsxBytes, story: story };
 });
