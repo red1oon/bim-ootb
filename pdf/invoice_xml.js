@@ -21,10 +21,13 @@
   // LHDN MyInvois e-invoice types (sdk.myinvois.hasil.gov.my/codes/e-invoice-types/). Only an invoice (01) and a self-billed invoice (11) are invoices; UNTDID 1001's codes are 3 digits except 81 / 83, none of them here (§48.3 rule 3)
   var MYINVOIS_TYPES = { '01': 'Invoice', '02': 'Credit Note', '03': 'Debit Note', '04': 'Refund Note', '11': 'Self-billed Invoice', '12': 'Self-billed Credit Note', '13': 'Self-billed Debit Note', '14': 'Self-billed Refund Note' };
 
+  // W-SEC-7 (ERPSecurity §15): a dropped file is untrusted. A numeric entity outside Unicode (> U+10FFFF) used to THROW out of String.fromCodePoint; it now reads as U+FFFD. Nesting is capped: a real e-invoice is ~15 deep, and the recursive walkers below overflowed the stack on 1e5.
+  var MAX_DEPTH = 256, MAX_WRAP = 4;
+  function cpChar(n) { return n >= 0 && n <= 0x10FFFF ? String.fromCodePoint(n) : '\uFFFD'; }
   // ── a minimal tree reader: local names only, attributes, text; entities and CDATA. (No library: the page has none either, and the XML here is only READ.) ──
   function xmlTree(src) {
     var root = { n: '#', a: {}, c: [], t: '' }, st = [root], i = 0, ent = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-    var un = function (s) { return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, function (m, e) { return e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : (ent[e] != null ? ent[e] : m); }); };
+    var un = function (s) { return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, function (m, e) { return e[0] === '#' ? cpChar(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : (ent[e] != null ? ent[e] : m); }); };
     while (i < src.length) {
       var lt = src.indexOf('<', i);
       if (lt < 0) break;
@@ -39,7 +42,7 @@
       if (!nmm) { i = gt + 1; continue; }
       var nm = nmm[0], a = {};
       body.slice(nm.length).replace(/([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g, function (m, k, v, d, s) { a[k.replace(/^.*:/, '')] = un(d != null ? d : s); return ''; });
-      var node = { n: nm.replace(/^.*:/, ''), a: a, c: [], t: '' }; st[st.length - 1].c.push(node); if (!self) st.push(node); i = gt + 1;
+      var node = { n: nm.replace(/^.*:/, ''), a: a, c: [], t: '' }; st[st.length - 1].c.push(node); if (!self) st.push(node); if (st.length > MAX_DEPTH) return { n: '#toodeep', a: {}, c: [], t: '' }; i = gt + 1;
     }
     return root.c[0] || null;
   }
@@ -133,25 +136,26 @@
 
   // text -> the invoice, or { error } (not XML, or XML that is neither a CII nor a UBL invoice: then `root` names the element so a caller can say what it is)
   // LHDN's JSON form of a UBL document (the SDK's JSON samples): { "_D": <namespace>, "_A", "_B", "Invoice": [ { "ID": [ { "_": "INV1", "schemeID": ... } ], ... } ] } -> the SAME tree xmlTree makes (§48.3 rule 1: one reader)
-  function jsonTree(name, o) {
+  function jsonTree(name, o, depth) {
+    depth = depth || 0; if (depth > MAX_DEPTH) throw new Error('TOODEEP');
     var node = { n: name, a: {}, c: [], t: '' };
     Object.keys(o || {}).forEach(function (k) {
       var v = o[k];
       if (k === '_') node.t = v == null ? '' : String(v);
-      else if (Array.isArray(v)) v.forEach(function (x) { if (x && typeof x === 'object') node.c.push(jsonTree(k, x)); });
+      else if (Array.isArray(v)) v.forEach(function (x) { if (x && typeof x === 'object') node.c.push(jsonTree(k, x, depth + 1)); });
       else if (v != null && typeof v !== 'object') node.a[k] = String(v);
     });
     return node;
   }
-  function parseJson(text) {
+  function parseJson(text, wrap) {
     var o; try { o = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { return { error: 'not JSON (' + e.message + ')' }; }
     if (o && typeof o === 'object' && typeof o.document === 'string' && (o.uuid || o.longId)) {   // the SDK's Get Document answer: the original document as a string + LHDN's metadata (§48.3 rule 4)
-      var inner = parse(o.document); if (inner.error) return { error: 'the e-invoice inside this MyInvois answer could not be read (' + inner.error + ')' };
+      if ((wrap || 0) >= MAX_WRAP) return { error: 'a MyInvois answer wrapped inside more than ' + MAX_WRAP + ' other answers: refused' }; var inner = parse(o.document, (wrap || 0) + 1); if (inner.error) return { error: 'the e-invoice inside this MyInvois answer could not be read (' + inner.error + ')' };
       inner.myinvois = { uuid: o.uuid || null, longId: o.longId || null, status: o.status || null, validated: o.dateTimeValidated || null, typeName: o.typeName || null }; return inner;
     }
     var keys = o && typeof o === 'object' ? Object.keys(o).filter(function (k) { return Array.isArray(o[k]) && k[0] !== '_'; }) : [];
     if (keys.length !== 1 || !o[keys[0]][0] || typeof o[keys[0]][0] !== 'object') return { error: 'JSON that is neither a MyInvois document nor a MyInvois Get Document answer' };
-    return fromRoot(jsonTree(keys[0], o[keys[0]][0]));
+    try { return fromRoot(jsonTree(keys[0], o[keys[0]][0])); } catch (e) { if (e && e.message === 'TOODEEP') return { error: 'nested deeper than ' + MAX_DEPTH + ' levels: not an e-invoice' }; throw e; }
   }
   function fromRoot(root) {
     if (/^(CrossIndustryInvoice|CrossIndustryDocument)$/.test(root.n)) return parseCII(root);
@@ -159,9 +163,10 @@
     if (root.n === 'CreditNote') { var cn = parseUBL(root); cn.typeCode = tx(kids(root, 'CreditNoteTypeCode')[0]) || '381'; cn.lines = []; return cn; }   // a UBL credit note: described only far enough to refuse it by name
     return { error: 'XML root <' + root.n + '> is neither a CII nor a UBL invoice', root: root.n };
   }
-  function parse(text) {
-    var s = String(text || ''); if (/^\uFEFF?\s*[{]/.test(s)) return parseJson(s);
+  function parse(text, wrap) {
+    var s = String(text || ''); if (/^\uFEFF?\s*[{]/.test(s)) return parseJson(s, wrap);
     var root = xmlTree(s); if (!root) return { error: 'not XML' };
+    if (root.n === '#toodeep') return { error: 'nested deeper than ' + MAX_DEPTH + ' levels: not an e-invoice' };
     return fromRoot(root);
   }
   // bytes -> text, honouring the encoding the XML declares (UTF-8 when it declares none; a BOM is dropped)
