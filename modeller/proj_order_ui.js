@@ -7,7 +7,7 @@
 // committed) or B) Variation Order (required once committed). "Committed" is read from records (ProjOrderState.readState).
 (function () {
   'use strict';
-  var SRC = ['../viewer/proj_fold.js?v=ca098456', '../viewer/vo_fold.js?v=d0553074', '../viewer/proj_control.js?v=a548cdb2', '../viewer/proj_order_state.js?v=6dd4e11f', '../viewer/change_ledger.js?v=cd71e732'];
+  var SRC = ['../viewer/proj_fold.js?v=ca098456', '../viewer/vo_fold.js?v=d0553074', '../viewer/proj_control.js?v=a548cdb2', '../viewer/proj_order_state.js?v=06c19556', '../viewer/vo_seal.js?v=d99a5d40', '../viewer/change_ledger.js?v=cd71e732'];
   var _loaded = null, _store = null, _busy = false, _sel = [];
 
   function _load(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('load ' + src)); }; document.body.appendChild(s); }); }
@@ -59,6 +59,35 @@
   }
   function _money(s) { var n = Number(s); return isNaN(n) ? String(s) : n.toLocaleString(undefined, { maximumFractionDigits: 2 }); }
 
+  // ═══ §S11 SEALED VARIATION ORDER (bim-compiler prompts/TM_4D5D_VARIANCE_LANE.md §S11) ═════════════════════════════════════════════════════════
+  // A VO sent from here gets a short SEAL suffix on its Description (VoSeal.compose over the active edit ops' op_hash + amount + pack); every render re-checks it (VoSeal.verify).
+  // Tamper-EVIDENT only: the op-log's edge signer is the demo key. The word is "sealed", never "certified" (certify = the ERP DocAction, S9 Q2).
+  var EDIT_OPS = "('GEOM_MOVE','GEOM_SCALE','GEOM_ROTATE','GEOM_GRID_MOVE')";
+  async function _sha(s) { var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return Array.from(new Uint8Array(b)).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function _editOpRows() {   // EVERY edit op row, id order, undone ones included (they stay in kernel_ops)
+    var O = window.Bonsai && window.Bonsai.oplog; if (!O || !O.db) return [];
+    var r = O.db.exec("SELECT id, op_hash, undone FROM kernel_ops WHERE op_type IN " + EDIT_OPS + " ORDER BY id");
+    return r.length ? r[0].values.map(function (v) { return { id: v[0], hash: v[1], undone: !!v[2] }; }) : [];
+  }
+  function _pack() { return window.RATE_TEMPLATE_NAME || ''; }
+  async function _sealVO(db, orderId, docNo, building) {
+    var row = db.exec('SELECT GrandTotal, Description FROM C_Order WHERE C_Order_ID=?', [orderId]); if (!row.length) return null;
+    if (window.VoSeal.parse(row[0].values[0][1])) return null;                  // an idempotent re-send of the same delta keeps its first seal
+    var C = await window.VoSeal.compose(_sha, { building: building, pack: _pack(), grandTotal: row[0].values[0][0], ops: _editOpRows() });
+    if (!C) return null;
+    db.run('UPDATE C_Order SET Description = Description || ? WHERE C_Order_ID = ?', [C.suffix, orderId]);
+    console.log('§S11-SEAL issued doc=' + docNo + ' seal=' + C.seal.slice(0, 16) + ' tip=' + C.tip.slice(0, 8) + ' n=' + C.n);
+    return C;
+  }
+  async function _verifyAll(vos, building) {
+    var ops = _editOpRows(), out = {};
+    for (var i = 0; i < vos.length; i++) {
+      var v = vos[i], r = await window.VoSeal.verify(_sha, v.desc, { building: building, pack: _pack(), grandTotal: v.total, ops: ops });
+      out[v.docNo] = r; console.log('§S11-VERIFY doc=' + v.docNo + ' outcome=' + r.outcome);
+    }
+    return out;
+  }
+
   async function render(msg) {
     var panel = _el('s9-panel', 'div', PANEL_CSS), sel = _selection();
     if (!sel.guids.length) { panel.style.display = 'none'; return; }
@@ -84,7 +113,8 @@
         (state.committed.is ? 'committed to a vendor (' + state.committed.why.join('; ') + ')' : 'not committed') + (state.vos.length ? ' · ' + state.vos.length + ' Variation Order(s)' : '') + '</div>';
       if (state.contract) html += '<div style="opacity:.75">Contract: original ' + _money(state.contract.original) + ' + approved VOs ' + _money(state.contract.approvedVOs) + ' = revised ' + _money(state.contract.revised) + '</div>';
       if (scopeNote) html += '<div id="s9-scope" style="color:#ffcf8b">Note: the Project Order holds ' + scopeNote + ' for these classes (' + _money(poForClasses) + ') than the selected parts price at (' + _money(baseCost) + ') - A re-issues from the selected parts only.</div>';
-      if (state.vos.length) html += '<div id="s9-vos" style="opacity:.85">Variation Orders (status read from the ERP record): ' + state.vos.map(function (v) { return v.docNo + ' · ' + PS.voStatusLabel(v.status) + ' · ' + _money(v.total); }).join(' | ') + '</div>';
+      var seals = state.vos.length ? await _verifyAll(state.vos, building) : {};
+      if (state.vos.length) html += '<div id="s9-vos" style="opacity:.85">Variation Orders (status read from the ERP record): ' + state.vos.map(function (v) { return v.docNo + ' · ' + PS.voStatusLabel(v.status) + ' · ' + _money(v.total) + ' · <span class="s11-seal" data-outcome="' + seals[v.docNo].outcome + '">' + seals[v.docNo].text + '</span>'; }).join(' | ') + '</div>';
       if (dec.kind === 'variant') html += '<div style="color:#ffd166" id="s9-variant">These parts are edited: a variant item of this Project Order. Choose A or B.</div>';
     }
     if (msg) html += '<div id="s9-msg" style="color:#8be28b">' + msg + '</div>';
@@ -113,7 +143,7 @@
         var ex = {}; state.lines.forEach(function (l) { ex[l.cls] = l.amt; });
         var vr = PS.voRowsFromEdit(bdb, sel.guids, env, sel.edits, fb, ex);
         if (!vr.length) msg = 'Nothing to send: the order line already holds these quantities.';
-        else { var v = PS.issueVO(db, building, vr, env, _now(), _cur()); msg = 'Variation Order ' + (v.docNo || '') + ' sent · ' + _money(v.grandTotal) + ' · status ' + PS.voStatusLabel('DR') + ' (approval is done on the ERP side).'; }
+        else { var v = PS.issueVO(db, building, vr, env, _now(), _cur()); await _sealVO(db, v.orderId, v.docNo, building); msg = 'Variation Order ' + (v.docNo || '') + ' sent · ' + _money(v.grandTotal) + ' · status ' + PS.voStatusLabel('DR') + ' (approval is done on the ERP side).'; }
       }
       var ok = await PS.persist(db);
       console.log('§S9-ACT kind=' + kind + ' persisted=' + ok);

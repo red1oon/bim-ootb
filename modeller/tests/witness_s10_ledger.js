@@ -10,6 +10,7 @@
  *   K3 GATE           a move that pushes a wall into a neighbour: the ledger's RED/ORANGE equal an INDEPENDENT SdgGate.evaluate(baseline taken here before any edit, boxes now, every edited fid);
  *                     Ctrl+Z -> the gate tally returns to its K1 value. INCONCLUSIVE if the move raised no RED/ORANGE.
  *   K4 OPEN           click the line -> the S9 panel opens on EXACTLY the edited parts; Issue Variation Order -> the VO amount equals the ledger cost (one number everywhere).
+ *   K6 SEAL           (§S11) the VO just sent reads 'sealed — matches'; Ctrl+Z -> 'edits changed'; Ctrl+Shift+Z -> 'matches' again; a §S11-SEAL line was logged.
  *   K5 LAYOUT         the line's rectangle overlaps none of #s8-delta-pin, #s9-erp-btn, #s9-panel, #hist, #b-move, nor any visible child of #hist-dots (the strip itself is a full-width, pointer-events:none box).
  */
 'use strict';
@@ -118,6 +119,18 @@ runE2E('W-S10-LEDGER', async (t) => {
   let vo = null;
   if (hasB) { await pg.click('#s9-b'); await until(() => document.getElementById('s9-msg'), 30000); await t.sleep(500); const msg = await pg.evaluate(() => { const e = document.getElementById('s9-msg'); return e ? e.textContent : null; }); const m = msg && msg.match(/sent · ([0-9.,\-]+)/); vo = m ? num(m[1]) : null; }
   V('K4 OPEN', !panel || !sameSel ? 'FAIL' : (vo == null ? 'INCONCLUSIVE' : (Math.abs(vo - ledgerCost) <= 0.01 ? 'PASS' : 'FAIL')), 'selection=' + JSON.stringify(sel) + ' edited=' + JSON.stringify(edFids) + ' ledgerCost=' + ledgerCost + ' voAmount=' + vo + ' panelOpen=' + !!panel + ' (B button ' + hasB + ')');
+
+  // K6 — §S11 SEAL: the VO just sent is sealed; an undo says the edits changed; a redo matches again (W-S11-LIVE; the fresh-session "cannot check" case is W-S11-PURE 5 only)
+  const sealOf = () => pg.evaluate(() => { const e = document.querySelector('#s9-vos .s11-seal'); return e ? { outcome: e.getAttribute('data-outcome'), text: e.textContent } : null; });
+  if (vo == null) { V('K6 SEAL', 'INCONCLUSIVE', 'no VO was sent (K4)'); }
+  else {
+    await pg.click('#s9-erp-btn'); await until(() => document.querySelector('#s9-vos .s11-seal'), 20000);
+    const s0 = await sealOf();
+    const sealLog = t.slog.filter(l => /^§S11-SEAL issued/.test(l)).slice(-1)[0] || null;
+    await undo(); await until(() => { const e = document.querySelector('#s9-vos .s11-seal'); return e && e.getAttribute('data-outcome') !== 'match'; }, 8000); const s1 = await sealOf();
+    await redo(); await until(() => { const e = document.querySelector('#s9-vos .s11-seal'); return e && e.getAttribute('data-outcome') === 'match'; }, 8000); const s2 = await sealOf();
+    V('K6 SEAL', s0 && s0.outcome === 'match' && s1 && s1.outcome === 'edits-changed' && s2 && s2.outcome === 'match' && sealLog ? 'PASS' : 'FAIL', 'afterSend=' + JSON.stringify(s0) + ' afterUndo=' + JSON.stringify(s1 && s1.outcome) + ' afterRedo=' + JSON.stringify(s2 && s2.outcome) + ' log=' + JSON.stringify(sealLog));
+  }
 
   // K5 — layout
   const rects = await pg.evaluate(() => { const get = s => { const e = document.querySelector(s); if (!e || getComputedStyle(e).display === 'none') return null; const r = e.getBoundingClientRect(); return r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; };

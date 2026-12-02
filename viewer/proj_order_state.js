@@ -185,8 +185,8 @@
     st.inPO = (classes || []).filter(function (c) { return st.lines.some(function (l) { return l.cls === c; }); });
     var po = _one(db, "SELECT C_Order_ID, DocStatus, GrandTotal FROM C_Order WHERE Description=?", ['BIM PO: ' + building]);
     st.po = po ? { orderId: po[0], status: po[1], total: String(po[2]) } : null;
-    st.vos = _all(db, "SELECT C_Order_ID, DocumentNo, DocStatus, GrandTotal FROM C_Order WHERE C_Project_ID=? AND Description LIKE 'BIM VO:%' ORDER BY C_Order_ID", [pid])
-      .map(function (r) { return { orderId: r[0], docNo: r[1], status: r[2], total: String(r[3]) }; });
+    st.vos = _all(db, "SELECT C_Order_ID, DocumentNo, DocStatus, GrandTotal, Description FROM C_Order WHERE C_Project_ID=? AND Description LIKE 'BIM VO:%' ORDER BY C_Order_ID", [pid])
+      .map(function (r) { return { orderId: r[0], docNo: r[1], status: r[2], total: String(r[3]), desc: r[4] }; });   // §S11: desc carries the SEAL suffix (viewer/vo_seal.js)
     // committed, from records
     var subPO = _one(db, "SELECT C_Order_ID, DocStatus FROM C_Order WHERE IsSOTrx='N' AND DocStatus IN ('CO','CL') AND (C_Project_ID=? OR Description=?) AND Description NOT LIKE 'BIM VO:%' ORDER BY C_Order_ID LIMIT 1", [pid, 'BIM PO: ' + building]);
     var why = [];

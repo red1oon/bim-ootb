@@ -1,5 +1,5 @@
 {
- "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v336", "depsDeclared": true,
+ "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v337", "depsDeclared": true,
  "depsReview": {"by":"owner (B1-Q3, confirmed in one message)","on":"2026-11-18","tool":"5be36e5764e21887f547786edfcd6adb918d1b06f9e10c0a96924911c074ef2c"},
  "modules": {
   "common/comm/op_versions.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
@@ -109,7 +109,8 @@
   "viewer/proj_order_state.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":[],"uses":["viewer/edit_delta.js"],"notDeps":[],"owner":"prompts/TM_4D5D_VARIANCE_LANE.md"},
   "viewer/rates.js": {"load":"lazy","lazyGroup":"modeller/edit_delta_ui.js","precache":false,"deps":[],"uses":["viewer/locale_loader.js","viewer/schedule_author.js"],"notDeps":[],"owner":""},
   "viewer/schedule_author.js": {"load":"lazy","lazyGroup":"modeller/edit_delta_ui.js","precache":false,"deps":[],"uses":["viewer/rates.js"],"notDeps":[],"owner":""},
-  "viewer/vo_fold.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""}
+  "viewer/vo_fold.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
+  "viewer/vo_seal.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TM_4D5D_VARIANCE_LANE.md"}
  },
  "inline": {
   "modeller/load_summary.html#inline0": {"deps":[],"uses":["modeller/load_summary.js"],"notDeps":[]},
@@ -246,6 +247,7 @@
    {"kind":"lazy","as":"../viewer/vo_fold.js"},
    {"kind":"lazy","as":"../viewer/proj_control.js"},
    {"kind":"lazy","as":"../viewer/proj_order_state.js"},
+   {"kind":"lazy","as":"../viewer/vo_seal.js"},
    {"kind":"lazy","as":"../viewer/change_ledger.js"}
   ],
   "modeller/reg_report_ui.js": [
