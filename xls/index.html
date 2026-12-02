@@ -19,6 +19,7 @@
   button:disabled { opacity: .45; cursor: default; }
   button.primary { background: var(--acc); color: #fff; border-color: var(--acc); }
   input[type=text] { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; width: 150px; }
+  a.guide { margin-left: auto; padding: 5px 11px; color: var(--acc); text-decoration: none; border: 1px solid var(--line); border-radius: 6px; background: #fff; } a.guide:hover, a.guide:focus-visible { border-color: var(--acc); }
   #drop { margin: 14px; padding: 22px; border: 2px dashed var(--line); border-radius: 10px; text-align: center; background: #fff; color: var(--mut); }
   #drop.over { border-color: var(--acc); color: var(--acc); }
   #app.open #drop { display: none; }
@@ -75,6 +76,8 @@
     <button id="clean" title="Download a copy without the history sheet and without leftover old text">Save a clean copy</button>
     <button id="hist-open" title="Who changed what, and when">History</button>
     <label>Your name <input id="who" type="text" placeholder="goes in the history" autocomplete="off"></label>
+    <!-- the guide sits at the RIGHT END of the bar, as on /pdf; a plain link to the docs page (opens in a new tab), no request is made by the page -->
+    <a id="b-guide" class="guide" href="https://red1oon.github.io/BIMCompiler/XlsPageGuide/" target="_blank" rel="noopener" title="Guide: how to use this page (opens in a new tab)" aria-label="Guide: how to use this page (opens in a new tab)">Guide</a>
   </header>
   <div id="refusal" hidden></div>
   <div id="drop"><b>Drop an .xlsx here</b>, or press Open. It stays on this device: nothing is uploaded, and it works with no network.<br>
