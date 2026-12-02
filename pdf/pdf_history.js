@@ -14,6 +14,8 @@
   var NAME = '_door_history.jsonl', SHEET = '_door_history', BREAK = '_door_break';
   function log(s) { if (typeof console !== 'undefined') console.log(s); }
   function sheetOf(page) { return Number(page) > 1 ? 'Report p' + Number(page) : 'Report'; }
+  // the sheet that holds the texts changed OUTSIDE a table on one page (a run's index restarts on every page, so each page has its own sheet; page 1 keeps '_door_text' exactly as before)
+  function textSheetOf(page) { return Number(page) > 1 ? '_door_text p' + Number(page) : '_door_text'; /*MUT-TEXTSHEET*/ }
   function pageOf(sheet) { var m = /^Report(?: p([1-9]\d*))?$/.exec(String(sheet)); return m ? Number(m[1] || 1) : null; }
   function toBytes(lines) { return new TextEncoder().encode((lines || []).map(function (l) { return l + '\n'; }).join('')); }
   function addr(cell) { var m = /^([A-Z]+)(\d+)$/.exec(cell) || ['', 'A', '0'], c = 0; for (var i = 0; i < m[1].length; i++) c = c * 26 + (m[1].charCodeAt(i) - 64); return [Number(m[2]), c]; }
@@ -94,5 +96,5 @@
     var one = function (c) { return c == null ? '(empty)' : String(c.v); };
     return SH.cellStory(history || [], sheet, cell).map(function (s) { return '#' + s.seq + ' ' + String(s.at).slice(0, 16).replace('T', ' ') + ' ' + s.actor + ': ' + one(s.before) + ' -> ' + one(s.after) + (s.typedOverFormula ? ' (typed over a total)' : ''); });
   }
-  return { NAME: NAME, SHEET: SHEET, BREAK: BREAK, sheetOf: sheetOf, pageOf: pageOf, toBytes: toBytes, check: check, adopt: adopt, breakNote: breakNote, words: words, start: start, save: save, toRows: toRows, toWorkbook: toWorkbook, xlsxBytes: xlsxBytes, story: story };
+  return { NAME: NAME, SHEET: SHEET, BREAK: BREAK, sheetOf: sheetOf, textSheetOf: textSheetOf, pageOf: pageOf, toBytes: toBytes, check: check, adopt: adopt, breakNote: breakNote, words: words, start: start, save: save, toRows: toRows, toWorkbook: toWorkbook, xlsxBytes: xlsxBytes, story: story };
 });
