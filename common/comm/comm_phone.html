@@ -30,8 +30,9 @@
   <button id="b-token">Save</button></section>
 
 <section id="s-space" class="hide"><h2>2 · Team space</h2>
+  <label class="mut" style="display:block"><input type="checkbox" id="opaque" style="width:auto"> Private relay: hide who writes, when and how much (every device must open this page)</label>
   <button id="b-found">Start a new space</button>
-  <div style="margin-top:8px"><input id="invite" placeholder="invite (64 characters) — or open the invite link"><button class="sec" id="b-join">Join</button></div></section>
+  <div style="margin-top:8px"><input id="invite" placeholder="invite — or open the invite link"><button class="sec" id="b-join">Join</button></div></section>
 
 <section id="s-pair" class="hide"><h2>3 · Pairing</h2>
   <div id="pair-joiner" class="hide">Your device code — read it to the space founder:<div class="code" id="mycode"></div><div class="mut" id="pair-state"></div></div>
@@ -50,12 +51,12 @@
 <script src="../../erp/crud_core.js"></script>
 <script src="../../erp/ad_access.js"></script>
 <script src="team_defaults.js"></script><script src="comm_envelope.js"></script><script src="comm_order.js"></script><script src="team_keys.js"></script><script src="comm_roster.js"></script>
-<script src="comm_admit.js"></script><script src="comm_pipe.js"></script><script src="comm_store.js"></script><script src="comm_visitlog.js"></script>
+<script src="comm_admit.js"></script><script src="comm_pipe.js"></script><script src="comm_opaque_pipe.js"></script><script src="comm_join.js"></script><script src="comm_store.js"></script><script src="comm_visitlog.js"></script>
 <script>
 (function () {
   'use strict';
   var OWNER = 'red1oon', REPO = 'bim-teams-pipe', $ = function (id) { return document.getElementById(id); };
-  var SQL, adDb, dev, cfg = {}, S = null, pipe = null, roles = {};
+  var SQL, adDb, dev, cfg = {}, S = null, pipe = null, basePipe = null, roles = {}, TD = new TextDecoder();
   function log(m) { console.log(m); $('log').textContent = (m + '\n' + $('log').textContent).slice(0, 6000); }
   function show(id, on) { $(id).classList.toggle('hide', !on); }
 
@@ -83,7 +84,32 @@
 
   async function openStore(bytes) {
     S = CommStore.open(bytes ? new SQL.Database(bytes) : new SQL.Database(), { SQL: SQL, space: cfg.space, self: dev, access: access, tableId: tableId, log: log });
-    pipe = CommPipe.ghPipe({ owner: cfg.owner || OWNER, repo: cfg.repo || REPO, token: cfg.token, self: dev.kid, minGapMs: Number(new URLSearchParams(location.search).get('gap') || 10000) });
+    var o = { owner: cfg.owner || OWNER, repo: cfg.repo || REPO, token: cfg.token, self: dev.kid, minGapMs: Number(new URLSearchParams(location.search).get('gap') || 10000) };
+    if (cfg.opaque) { o.opaque = true; o.branch = cfg.lane; }                       // D-1: an opaque lane name instead of dev/<kid>
+    basePipe = CommPipe.ghPipe(o);
+    pipe = cfg.opaque ? CommOpaquePipe.multiOpaquePipe(basePipe, { chunk: 16384, laneKeys: laneKeys }) : basePipe;
+  }
+  // ── the opaque relay (bim-compiler prompts/ERPSecurity.md §21-§25): off unless the space was started with the switch or joined by an invite that carries J ──
+  function randHex(n) { var a = crypto.getRandomValues(new Uint8Array(n)); return Array.from(a, function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
+  function sasText(s) { return s.slice(0, 3) + '-' + s.slice(3); }
+  // the lane keys, newest epoch first: from the store's own key ring (grants in the log), plus what the join response still holds (unwrapped at use with this device's DH key: no raw key is ever stored)
+  async function laneKeys() {
+    var raw = {};
+    if (S) { try { var ring = await S.keyring(); for (var ep of Object.keys(ring)) raw[ep] = new Uint8Array(await crypto.subtle.exportKey('raw', ring[ep][0])); } catch (e) { /* no ring yet */ } }
+    if (cfg.joinResp) { try { var w = await CommJoin.unwrapEpochKeys(dev, cfg.joinResp.admin_dh, cfg.space, dev.kid, cfg.joinResp.epochs); Object.keys(w).forEach(function (ep) { if (!raw[ep]) raw[ep] = w[ep]; }); } catch (e) { log('§PHONE_JOIN unwrap failed ' + e.message); } }
+    return CommJoin.laneKeysFromEpochRaw(raw);
+  }
+  function joinPipeOf(J) { return CommOpaquePipe.multiOpaquePipe(basePipe, { chunk: 16384, laneKeys: async function () { return [await CommJoin.joinLaneKey(J)]; } }); }
+  async function inviteLink() {        // the founder's link: classic = the space id; opaque = <space>.<J>, one open single-use invite at a time (a new one appears after each approval)
+    var base = location.origin + location.pathname + '#join=';
+    if (!(cfg.opaque && cfg.founder)) return base + cfg.space;
+    var now = Date.now(); cfg.invites = (cfg.invites || []).filter(function (i) { return i.until > now; });
+    if (!cfg.invites.length) { cfg.invites.push({ j: CommJoin.b64u(CommJoin.newJ()), until: now + 86400000 }); await persist(); log('§PHONE_JOIN new single-use invite (24 h)'); }
+    return base + cfg.space + '.' + cfg.invites[0].j;
+  }
+  async function pollJoin() {          // the joiner: has the founder answered on the join lane?
+    var jp = joinPipeOf(CommJoin.unb64u(cfg.joinJ)), b = await jp.get('s/' + cfg.space + '/j/res/' + dev.kid);
+    if (b) { cfg.joinResp = JSON.parse(TD.decode(b)); log('§PHONE_JOIN response received, epochs ' + cfg.joinResp.epochs.length); }
   }
 
   // ── fold the placed ops through the REAL kernel + crud_core.listTip (conflicted writes held back) ──
@@ -102,9 +128,9 @@
       document.body.setAttribute('data-ready', '1'); return; }
     var L = await S.order(), me = L.roster.devices[dev.kid], founder = cfg.founder;
     show('s-pair', true); show('pair-founder', !!founder); show('pair-joiner', !founder);
-    $('mycode').textContent = codeOf(dev.kid);
+    $('mycode').textContent = cfg.mycode || codeOf(dev.kid);   // opaque: the 6-digit code bound to the invite, kept as shown so it never changes under the person (classic: the device code)
     $('pair-state').innerHTML = me ? '<span class="ok">✓ enrolled — you are in the team</span>' : 'waiting for the founder to approve… then press Visit';
-    $('invite-link').value = location.origin + location.pathname + '#join=' + cfg.space;
+    if (founder) $('invite-link').value = await inviteLink(); else $('invite-link').value = location.origin + location.pathname + '#join=' + cfg.space;
     show('s-work', !!me); show('s-log', true);
     var rows = me ? await orders() : [], cf = me ? await S.conflicts() : [];
     $('orders').innerHTML = rows.map(function (r) {
@@ -146,32 +172,56 @@
     log('§PHONE token saved (' + cfg.token.length + ' chars)' + (cfg.pbUrl ? ' + visit log' : '')); }); };
   // every visit: the pipe delivers; then (if configured) a note in the Gmail visit log, confirmed by id — never blocks
   async function visit() {
+    if (cfg.opaque && !cfg.founder && cfg.joinJ && !cfg.joinResp) {         // not admitted yet: only the join lane can be read; nothing to sync
+      await pollJoin(); if (!cfg.joinResp) { cfg.lastVisit = Date.now(); log('§PHONE_JOIN waiting for the founder to approve'); return {}; } }
     var rep = await S.sync(pipe); cfg.lastVisit = Date.now();
+    if (cfg.joinJ && (await S.order()).roster.devices[dev.kid]) { delete cfg.joinJ; log('§PHONE_JOIN admitted: join lane no longer needed'); }
     if (cfg.pbUrl && cfg.pbSecret) { var n = await CommVisitLog.noteVisit(S, rep, { url: cfg.pbUrl, secret: cfg.pbSecret, owner: cfg.owner || OWNER, repo: cfg.repo || REPO });
       cfg.lastNote = n.ok ? n.subject : null; log('§PHONE_NOTE ' + (n.ok ? 'ok ' + n.subject + (n.confirmedBy ? ' (confirmed by ' + n.confirmedBy + ')' : '') : 'failed ' + n.error)); }
     return rep;
   }
   $('b-found').onclick = function () { act(async function () {
     var sp = await CommStore.newSpace('team-poc', dev, dev.person_uu, 'founder', 102);
-    cfg.space = sp.space; cfg.founder = true; await openStore(); await S.genesis(sp.params);
+    cfg.space = sp.space; cfg.founder = true; cfg.opaque = !!$('opaque').checked; cfg.lane = cfg.opaque ? randHex(32) : undefined; await openStore(); await S.genesis(sp.params);
     await visit(); log('§PHONE founded space ' + sp.space.slice(0, 12)); }); };
   $('b-join').onclick = function () { act(async function () {
-    var inv = ($('invite').value || '').trim().toLowerCase(); if (!/^[0-9a-f]{64}$/.test(inv)) throw new Error('an invite is 64 characters 0-9 a-f');
-    cfg.space = inv; cfg.founder = false; await openStore();
-    await pipe.putMany([{ name: 's/' + cfg.space + '/r/' + dev.kid, bytes: new TextEncoder().encode(JSON.stringify({ space: cfg.space, kid: dev.kid, jwk: dev.pubJwk, dh_jwk: dev.dhPubJwk, person_uu: dev.person_uu, name: 'device ' + codeOf(dev.kid) })) }]);
-    log('§PHONE join request posted, code ' + codeOf(dev.kid)); }); };
+    var pi = CommJoin.parseInvite($('invite').value); if (!pi) throw new Error('that is not an invite: 64 characters 0-9 a-f, or the longer one with a dot');
+    cfg.space = pi.space; cfg.founder = false;
+    if (pi.J) { cfg.opaque = true; cfg.lane = randHex(32); cfg.joinJ = CommJoin.b64u(pi.J); cfg.mycode = sasText(await CommJoin.sas(pi.J, dev.kid)); }
+    await openStore();
+    var rqBytes = new TextEncoder().encode(JSON.stringify({ space: cfg.space, kid: dev.kid, jwk: dev.pubJwk, dh_jwk: dev.dhPubJwk, person_uu: dev.person_uu, name: 'device ' + codeOf(dev.kid) }));
+    if (pi.J) await joinPipeOf(pi.J).putMany([{ name: 's/' + cfg.space + '/j/req/' + dev.kid, bytes: rqBytes }]);          // sealed, fixed size, hash-named: the carrier learns nothing about who asks
+    else await pipe.putMany([{ name: 's/' + cfg.space + '/r/' + dev.kid, bytes: rqBytes }]);
+    log('§PHONE join request posted, code ' + (pi.J ? sasText(await CommJoin.sas(pi.J, dev.kid)) : codeOf(dev.kid))); }); };
   $('b-requests').onclick = function () { act(async function () {
-    var L = await S.order(), names = await pipe.list('s/' + cfg.space + '/r/'), html = '';
-    for (var n of names) { var b = await pipe.get(n); if (!b) continue; var rq = JSON.parse(new TextDecoder().decode(b));
-      if (rq.space !== cfg.space || L.roster.devices[rq.kid] || rq.kid !== await CommStore.kidOf(rq.jwk)) continue;   // only requests for THIS space
-      html += '<div class="row request" data-req=\'' + JSON.stringify(rq).replace(/'/g, '&#39;') + '\'><span class="code">' + codeOf(rq.kid) + '</span><span>as</span><select class="req-role">' + roleOptions() + '</select><button class="b-approve">Approve</button></div>'; }
+    var L = await S.order(), html = '', items = [], nameCount = 0;
+    if (cfg.opaque) {          // requests wait on the join lane of each open invite; the code is bound to the invite (same on both screens)
+      for (var inv of (cfg.invites || []).filter(function (i) { return i.until > Date.now(); })) { var J = CommJoin.unb64u(inv.j), jp = joinPipeOf(J), jn = await jp.list('s/' + cfg.space + '/j/req/'); nameCount += jn.length;
+        for (var n2 of jn) { var b2 = await jp.get(n2); if (!b2) continue; var rq2; try { rq2 = JSON.parse(TD.decode(b2)); } catch (e) { continue; }
+          if (rq2.space !== cfg.space || L.roster.devices[rq2.kid] || rq2.kid !== await CommStore.kidOf(rq2.jwk)) continue;
+          items.push({ rq: rq2, j: inv.j, code: sasText(await CommJoin.sas(J, rq2.kid)) }); } }
+    } else {
+      var names = await pipe.list('s/' + cfg.space + '/r/'); nameCount = names.length;
+      for (var n of names) { var b = await pipe.get(n); if (!b) continue; var rq = JSON.parse(new TextDecoder().decode(b));
+        if (rq.space !== cfg.space || L.roster.devices[rq.kid] || rq.kid !== await CommStore.kidOf(rq.jwk)) continue;   // only requests for THIS space
+        items.push({ rq: rq, j: '', code: codeOf(rq.kid) }); }
+    }
+    items.forEach(function (it) { html += '<div class="row request" data-req=\'' + JSON.stringify(it.rq).replace(/'/g, '&#39;') + '\' data-j="' + it.j + '"><span class="code">' + it.code + '</span><span>as</span><select class="req-role">' + roleOptions() + '</select><button class="b-approve">Approve</button></div>'; });
     $('requests').innerHTML = html || '<div class="mut">no pending requests</div>';
     document.querySelectorAll('.b-approve').forEach(function (b) { b.onclick = function () { act(async function () {
       var rq = JSON.parse(b.closest('.row').getAttribute('data-req')), role = Number(b.closest('.row').querySelector('.req-role').value);
       // the role picked on Approve (an AD_Role id; canUpdate judges every later write by it)
       await S.addPerson({ person_uu: rq.person_uu, name: rq.name, ad_role_id: role, comm_admin: false }); await S.enroll(rq.kid, rq.jwk, rq.person_uu, rq.dh_jwk);   // CL8: the dh_jwk makes the enroller grant the space key in this same visit
-      await visit(); log('§PHONE approved ' + codeOf(rq.kid) + ' as role ' + role); }); }; });
-    log('§PHONE requests listed: ' + names.length); }); };
+      await visit();
+      var jx = b.closest('.row').getAttribute('data-j');
+      if (jx) {                // opaque: the answer on the join lane = the epoch keys wrapped to the new device, then the invite is spent
+        var ring = await S.keyring(), raw = {}; for (var ep of Object.keys(ring)) raw[ep] = new Uint8Array(await crypto.subtle.exportKey('raw', ring[ep][0]));
+        var wr = await CommJoin.wrapEpochKeys(dev, rq.dh_jwk, cfg.space, rq.kid, raw);
+        await joinPipeOf(CommJoin.unb64u(jx)).putMany([{ name: 's/' + cfg.space + '/j/res/' + rq.kid, bytes: new TextEncoder().encode(JSON.stringify({ admin_dh: dev.dhPubJwk, epochs: wr })) }]);
+        cfg.invites = (cfg.invites || []).filter(function (i) { return i.j !== jx; }); log('§PHONE_JOIN response written, invite spent');
+      }
+      log('§PHONE approved ' + b.closest('.row').querySelector('.code').textContent + ' as role ' + role); }); }; });
+    log('§PHONE requests listed: ' + nameCount); }); };
   $('b-new').onclick = function () { act(async function () {
     var uu = crypto.randomUUID(), n = 'O-' + codeOf(dev.kid).slice(0, 4) + '-' + (S.query("SELECT COUNT(*) AS n FROM cl_op WHERE op_type='CRUD_CREATE' AND author_kid=?", [dev.kid])[0].n + 1);
     await S.author({ target: { table: 'c_order', uu: uu }, intent: 'K2', body: { op_type: 'CRUD_CREATE', params: { fields: { documentno: n, grandtotal: 100, ad_client_id: 11, ad_org_id: Number($('new-org').value) } } } });
@@ -181,7 +231,7 @@
   $('b-reset').onclick = function () {
     if (Date.now() - resetArmed > 5000) { resetArmed = Date.now(); $('b-reset').textContent = 'Tap again to start over'; return; }
     act(async function () { resetArmed = 0; $('b-reset').textContent = 'Start over';
-      ['space', 'founder', 'lastVisit', 'lastNote'].forEach(function (k) { delete cfg[k]; }); S = null; pipe = null; await kvPut('db', null);
+      ['space', 'founder', 'lastVisit', 'lastNote', 'opaque', 'lane', 'invites', 'joinJ', 'joinResp', 'mycode'].forEach(function (k) { delete cfg[k]; }); S = null; pipe = null; await kvPut('db', null);
       log('§PHONE started over — same device ' + codeOf(dev.kid) + ', no space'); }); };
   $('b-visit').onclick = function () { act(async function () { await visit(); }); };
 
@@ -197,7 +247,7 @@
     cfg = (await kvGet('cfg')) || {};
     if (!cfg.token && window.TeamDefaults && TeamDefaults.token) { cfg.owner = TeamDefaults.owner; cfg.repo = TeamDefaults.repo; cfg.token = TeamDefaults.token; cfg.trial = true; await kvPut('cfg', cfg);   // §13.8: the system default setup
       log('§PHONE system-default setup applied repo=' + cfg.owner + '/' + cfg.repo + ' trial=true'); }
-    var m = /#join=([0-9a-f]{64})/.exec(location.hash); if (m) $('invite').value = m[1];
+    var m = /#join=([0-9a-fA-F]{64}(?:\.[A-Za-z0-9_-]{22})?)/.exec(location.hash); if (m) $('invite').value = m[1];
     if (cfg.space) await openStore(await kvGet('db'));
     if (cfg.token) $('token').value = cfg.token; if (cfg.pbUrl) $('pb-url').value = cfg.pbUrl; if (cfg.pbSecret) $('pb-secret').value = cfg.pbSecret;
     log('§PHONE_BOOT device=' + dev.kid + ' space=' + (cfg.space || 'none').slice(0, 12) + ' resumed=' + !!cfg.space);

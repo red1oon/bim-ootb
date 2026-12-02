@@ -16,6 +16,8 @@
  *                     both devices with canUpdate's reason, the author sees why, and the order is not on the laptop.
  *   §PHONE-STARTOVER— Start over (tapped twice) leaves the space and keeps the device code, for a clean film take.
  *   §PHONE-NOERR    — zero page errors.
+ *   --opaque       — §PHONE-OPAQUE: the whole scenario above with the Private relay switch ticked on the laptop; the phone joins by the longer invite (space.J) and is shown the 6-digit code; then the REAL repo is inspected:
+ *                     no branch or tree path carries a device kid, every blob is 16,384 bytes, no blob holds a kid, 'device ' or 'dh_jwk' in the clear.
  * Cleans up its GitHub branches. Run: node common/tests/witness_comm_phone_page.js 2>&1 | tee /tmp/witness_comm_phone_page.log
  */
 'use strict';
@@ -24,7 +26,7 @@ var ROOT = path.join(__dirname, '..', '..'), MIME = { '.html': 'text/html', '.js
 function reqPw() { try { return require('playwright'); } catch (e) { return require('/home/red1/bim-ootb/tests/node_modules/playwright'); } }
 var TOKEN = cp.execSync('gh auth token', { encoding: 'utf8' }).trim();
 var PB = null; try { PB = JSON.parse(fs.readFileSync(require('os').homedir() + '/.config/bim-teams/postbox.json', 'utf8')); } catch (e) {}   // optional: the Gmail visit log
-var fails = 0, judged = 0, errors = 0;
+var fails = 0, judged = 0, errors = 0, OPAQUE = process.argv.indexOf('--opaque') >= 0, lanes = [];   // --opaque: the same real-click scenario with the Private relay switch on (ERPSecurity §25); lanes = the opaque branch names to clean up
 function verdict(ok, label, detail) { judged++; if (!ok) fails++; console.log('   ' + (ok ? '🟢' : '🔴') + ' ' + label + (detail ? ' — ' + detail : '')); }
 async function gh(method, p) { var r = await fetch('https://api.github.com/repos/red1oon/bim-teams-pipe' + p, { method: method, headers: { 'Authorization': 'Bearer ' + TOKEN, 'Accept': 'application/vnd.github+json' } }); return r.status; }
 
@@ -47,6 +49,8 @@ async function gh(method, p) { var r = await fetch('https://api.github.com/repos
     async function token(p) { await ready(p); await p.fill('#token', TOKEN); if (PB) { await p.fill('#pb-url', PB.url); await p.fill('#pb-secret', PB.secret); } await press(p, '#b-token'); }
     var notes = []; [lap, ph].forEach(function (p) { p.on('console', function (m) { var t = m.text(); if (/§PHONE_NOTE/.test(t)) notes.push(t); }); });
 
+    async function laneOf(p) { return p.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('comm_phone', 1);
+      r.onsuccess = function () { var q = r.result.transaction('kv').objectStore('kv').get('cfg'); q.onsuccess = function () { res(q.result && q.result.lane); }; }; }); }); }
     async function kidOf(p) { return p.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('comm_phone', 1);
       r.onsuccess = function () { var q = r.result.transaction('kv').objectStore('kv').get('device'); q.onsuccess = function () { res(q.result && q.result.kid); }; }; }); }); }
     console.log('\n§PHONE-EARLY');
@@ -63,13 +67,13 @@ async function gh(method, p) { var r = await fetch('https://api.github.com/repos
       'disabled=' + dis + ' progress=' + prog + ' enabled-after=' + en + ' progress-gone=' + progGone + ' saved=' + saved);
     await early.context().close();
 
-    await lap.goto(url); await token(lap); kids.push(await kidOf(lap)); await press(lap, '#b-found');
+    await lap.goto(url); await token(lap); kids.push(await kidOf(lap)); if (OPAQUE) await lap.check('#opaque'); await press(lap, '#b-found'); if (OPAQUE) lanes.push(await laneOf(lap));
     var invite = await lap.inputValue('#invite-link'), kidL = await lap.evaluate(function () { return document.getElementById('status').textContent; });
     console.log('   §PHONE laptop founded; invite link = …' + invite.slice(-20));
     await ph.goto(invite.replace(/^https?:\/\/[^/]+/, 'http://127.0.0.1:' + server.address().port).replace('#', '?gap=5000#')); await token(ph); kids.push(await kidOf(ph));
-    var preset = await ph.inputValue('#invite'); await press(ph, '#b-join');
+    var preset = await ph.inputValue('#invite'); await press(ph, '#b-join'); if (OPAQUE) lanes.push(await laneOf(ph));
     var code = (await ph.textContent('#mycode')).trim();
-    console.log('   §PHONE phone joined (invite prefilled from link: ' + (preset.length === 64) + '), code ' + code);
+    console.log('   §PHONE phone joined (invite prefilled from link: ' + (preset.length === (OPAQUE ? 87 : 64)) + ', ' + preset.length + ' characters), code ' + code);
 
     console.log('\n§PHONE-PAIR');
     await press(lap, '#b-requests');
@@ -136,6 +140,23 @@ async function gh(method, p) { var r = await fetch('https://api.github.com/repos
     console.log('   §PHONE seed requests: ad_seed.db=' + seedReqs.big + ' access_seed.sql=' + seedReqs.slim);
     verdict(seedReqs.big === 0 && seedReqs.slim >= 2, 'no device downloaded the 27 MB seed; both loaded the slim one', JSON.stringify(seedReqs));
 
+    if (OPAQUE) {
+      console.log('\n§PHONE-OPAQUE');
+      var spaceId = /#join=([0-9a-f]{64})/.exec(invite)[1], Jtxt = invite.split('.').pop(), br = [], paths = [], sizes = new Set(), clear = 0, blobs = 0;
+      for (var ln of lanes) { var rf = await (await fetch('https://api.github.com/repos/red1oon/bim-teams-pipe/git/ref/heads/dev/' + ln, { headers: { 'Authorization': 'Bearer ' + TOKEN, 'Accept': 'application/vnd.github+json' } })).json();
+        if (!rf.object) { continue; } br.push('dev/' + ln);
+        var cm = await (await fetch('https://api.github.com/repos/red1oon/bim-teams-pipe/git/commits/' + rf.object.sha, { headers: { 'Authorization': 'Bearer ' + TOKEN } })).json();
+        var tr = await (await fetch('https://api.github.com/repos/red1oon/bim-teams-pipe/git/trees/' + cm.tree.sha + '?recursive=1', { headers: { 'Authorization': 'Bearer ' + TOKEN } })).json();
+        for (var en of (tr.tree || []).filter(function (x) { return x.type === 'blob' && x.path.indexOf('s/' + spaceId + '/') === 0; })) { paths.push(en.path); sizes.add(en.size); blobs++;
+          var bl = await (await fetch('https://api.github.com/repos/red1oon/bim-teams-pipe/git/blobs/' + en.sha, { headers: { 'Authorization': 'Bearer ' + TOKEN } })).json(), raw = Buffer.from(bl.content, 'base64').toString('latin1');
+          if (kids.some(function (k) { return raw.indexOf(k) >= 0; }) || raw.indexOf('device ') >= 0 || raw.indexOf('dh_jwk') >= 0 || raw.indexOf(Jtxt) >= 0) clear++; } }
+      var pathLeak = paths.filter(function (x) { return !new RegExp('^s/' + spaceId + '/x/[0-9a-f]{64}$').test(x) || kids.some(function (k) { return x.indexOf(k) >= 0; }) || x.indexOf(Jtxt) >= 0; }).length, brLeak = br.filter(function (x) { return kids.some(function (k) { return x.indexOf(k) >= 0; }); }).length;
+      console.log('   §PHONE opaque carrier: lane branches found=' + br.length + ' blobs=' + blobs + ' distinct sizes=' + Array.from(sizes).join(',') + ' path leaks=' + pathLeak + ' branch leaks=' + brLeak + ' blobs with plaintext=' + clear);
+      verdict(br.length === 2 && blobs >= 4, 'the real repo holds both devices\' opaque lanes with objects in them (not an empty check)', 'lanes ' + br.length + ', blobs ' + blobs);
+      verdict(pathLeak === 0 && brLeak === 0, 'no tree path and no branch name carries a device kid, the invite secret, or anything but s/<space>/x/<64 hex>', 'path leaks ' + pathLeak + ', branch leaks ' + brLeak);
+      verdict(sizes.size === 1 && sizes.has(16384), 'every object on the carrier is exactly 16,384 bytes', Array.from(sizes).join(','));
+      verdict(clear === 0, 'no object holds a device kid, the words "device " or "dh_jwk", or the invite secret in the clear (the join request is sealed)', 'blobs with plaintext ' + clear);
+    }
     console.log('\n§PHONE-STARTOVER');
     var codeL = (await lap.textContent('#status')).match(/device (\S+)/)[1];
     await lap.click('#b-reset'); var armedTxt = await lap.textContent('#b-reset'); await press(lap, '#b-reset');
@@ -145,7 +166,7 @@ async function gh(method, p) { var r = await fetch('https://api.github.com/repos
     console.log('\n§PHONE-NOERR'); verdict(errors === 0, 'zero page errors on both devices', 'errors=' + errors);
   } finally {
     await browser.close(); server.close();
-    for (var k of kids) console.log('   §PHONE cleanup dev/' + k + ' → ' + await gh('DELETE', '/git/refs/heads/dev/' + k));
+    for (var k of (OPAQUE ? lanes.filter(Boolean) : kids)) console.log('   §PHONE cleanup dev/' + k + ' → ' + await gh('DELETE', '/git/refs/heads/dev/' + k));
   }
   console.log('\n──────────────────────────────────────────────');
   console.log('§W-PHONE-PAGE ' + (fails || !judged ? (judged ? 'FAIL' : 'INCONCLUSIVE') : 'PASS') + ' judged=' + judged + ' fails=' + fails);
