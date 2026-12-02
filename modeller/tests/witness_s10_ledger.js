@@ -10,6 +10,7 @@
  *   K3 GATE           a move that pushes a wall into a neighbour: the ledger's RED/ORANGE equal an INDEPENDENT SdgGate.evaluate(baseline taken here before any edit, boxes now, every edited fid);
  *                     Ctrl+Z -> the gate tally returns to its K1 value. INCONCLUSIVE if the move raised no RED/ORANGE.
  *   K4 OPEN           click the line -> the S9 panel opens on EXACTLY the edited parts; Issue Variation Order -> the VO amount equals the ledger cost (one number everywhere).
+ *   K6 SEAL           (§S11) the VO just sent reads 'sealed — matches'; Ctrl+Z -> 'edits changed'; Ctrl+Shift+Z -> 'matches' again; a §S11-SEAL line was logged.
  *   K5 LAYOUT         the line's rectangle overlaps none of #s8-delta-pin, #s9-erp-btn, #s9-panel, #hist, #b-move, nor any visible child of #hist-dots (the strip itself is a full-width, pointer-events:none box).
  */
 'use strict';
@@ -71,7 +72,9 @@ runE2E('W-S10-LEDGER', async (t) => {
   const after = await t.oplog(), last = await t.lastOp();
   const landed = last && last.op_type === 'GEOM_SCALE' && after.len === before.len + 1;
   if (!landed) { V('K1 SCALE', 'INCONCLUSIVE', 'scale did not land oplog ' + before.len + '->' + after.len); return; }
-  await pg.evaluate(() => window.Bonsai.selectMany([])); await t.sleep(1500);
+  await pg.evaluate(() => window.Bonsai.selectMany([]));
+  // the FIRST edit lazy-loads the ERP owners (6 scripts incl. vo_seal.js); on the deployed page that is network time, not a fixed 1.5 s (K1 read null on live, 2026-12-02)
+  await until(() => { const e = document.getElementById('s10-ledger'); return e && e.style.display !== 'none' && /^Δ 1 edit /.test(e.textContent); }, 30000); await t.sleep(300);
   const txt1 = await ledText(), L1 = ledLogs().slice(-1)[0], s8 = t.slog.filter(l => /^§S8-DELTA /.test(l)).slice(-1)[0];
   const cost1 = parseFloat(kv(L1, 'costDelta')), days1 = kv(L1, 'labourDays');
   // S8's hover figure for the same part, when the user hovered it; else judge only the shape
@@ -96,7 +99,7 @@ runE2E('W-S10-LEDGER', async (t) => {
     return out.slice(0, 1); }, fid);
   if (!pair.length) { V('K3 GATE', 'INCONCLUSIVE', 'no wall pair to collide'); }
   else {
-    await pg.evaluate(async (p) => { window.Bonsai.selectMany([p.a]); await window.__commitMove(p.d[0], p.d[1], p.d[2]); window.Bonsai.selectMany([]); }, pair[0]); await t.sleep(2500);
+    await pg.evaluate(async (p) => { window.Bonsai.selectMany([p.a]); await window.__commitMove(p.d[0], p.d[1], p.d[2]); window.Bonsai.selectMany([]); }, pair[0]); await until(() => { const e = document.getElementById('s10-ledger'); return e && e.style.display !== 'none' && /^Δ 2 edits /.test(e.textContent); }, 30000); await t.sleep(300);
     const L3 = ledLogs().slice(-1)[0], txt3 = await ledText();
     const indep = await pg.evaluate((base) => { const O = window.Bonsai.oplog, ED = window.EditDelta, net = ED.netEdits(O._geomOps().slice(0, O.cursor)), fids = []; net.forEach((n, f) => { if (n.ops) fids.push(f); });
       const r = window.SdgGate.evaluate(base, window.__gateBoxes(), fids, window.__gateRel(), {}); return { red: r.red.length, orange: r.orange.length, n: fids.length }; }, baseline);
@@ -118,6 +121,18 @@ runE2E('W-S10-LEDGER', async (t) => {
   let vo = null;
   if (hasB) { await pg.click('#s9-b'); await until(() => document.getElementById('s9-msg'), 30000); await t.sleep(500); const msg = await pg.evaluate(() => { const e = document.getElementById('s9-msg'); return e ? e.textContent : null; }); const m = msg && msg.match(/sent · ([0-9.,\-]+)/); vo = m ? num(m[1]) : null; }
   V('K4 OPEN', !panel || !sameSel ? 'FAIL' : (vo == null ? 'INCONCLUSIVE' : (Math.abs(vo - ledgerCost) <= 0.01 ? 'PASS' : 'FAIL')), 'selection=' + JSON.stringify(sel) + ' edited=' + JSON.stringify(edFids) + ' ledgerCost=' + ledgerCost + ' voAmount=' + vo + ' panelOpen=' + !!panel + ' (B button ' + hasB + ')');
+
+  // K6 — §S11 SEAL: the VO just sent is sealed; an undo says the edits changed; a redo matches again (W-S11-LIVE; the fresh-session "cannot check" case is W-S11-PURE 5 only)
+  const sealOf = () => pg.evaluate(() => { const e = document.querySelector('#s9-vos .s11-seal'); return e ? { outcome: e.getAttribute('data-outcome'), text: e.textContent } : null; });
+  if (vo == null) { V('K6 SEAL', 'INCONCLUSIVE', 'no VO was sent (K4)'); }
+  else {
+    await pg.click('#s9-erp-btn'); await until(() => document.querySelector('#s9-vos .s11-seal'), 20000);
+    const s0 = await sealOf();
+    const sealLog = t.slog.filter(l => /^§S11-SEAL issued/.test(l)).slice(-1)[0] || null;
+    await undo(); await until(() => { const e = document.querySelector('#s9-vos .s11-seal'); return e && e.getAttribute('data-outcome') !== 'match'; }, 8000); const s1 = await sealOf();
+    await redo(); await until(() => { const e = document.querySelector('#s9-vos .s11-seal'); return e && e.getAttribute('data-outcome') === 'match'; }, 8000); const s2 = await sealOf();
+    V('K6 SEAL', s0 && s0.outcome === 'match' && s1 && s1.outcome === 'edits-changed' && s2 && s2.outcome === 'match' && sealLog ? 'PASS' : 'FAIL', 'afterSend=' + JSON.stringify(s0) + ' afterUndo=' + JSON.stringify(s1 && s1.outcome) + ' afterRedo=' + JSON.stringify(s2 && s2.outcome) + ' log=' + JSON.stringify(sealLog));
+  }
 
   // K5 — layout
   const rects = await pg.evaluate(() => { const get = s => { const e = document.querySelector(s); if (!e || getComputedStyle(e).display === 'none') return null; const r = e.getBoundingClientRect(); return r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; };
