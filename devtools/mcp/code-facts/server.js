@@ -28,6 +28,7 @@ const ship = require(path.join(LIB, 'ship'));
 const fileContext = require(path.join(LIB, 'file_context'));
 const appRefs = require(path.join(LIB, 'app_refs'));
 const doctorRun = require(path.join(LIB, 'doctor_run'));
+const doctorStory = require(path.join(LIB, 'doctor_story'));
 
 const argv = process.argv.slice(2);
 const arg = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
@@ -137,6 +138,10 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { db: { type: 'string', description: 'Path of the SQLite file (e.g. erp/ad_seed.db or a saved tenant)' }, check: { type: 'string', description: 'Check ids, comma separated (default: all)' },
       as_of: { type: 'string', description: 'YYYY-MM-DD for DOC-STUCK' }, stuck_days: { type: 'number', description: 'default 30' }, legacy_root: { type: 'string', description: 'iDempiere source tree for the line numbers (default ~/idempiere-dev-setup/idempiere)' }, limit: { type: 'number', description: 'findings printed per check (default 20)' } }, required: ['db'] },
     async run(a) { return (await doctorRun.run(ROOT, a)).text; } },
+  { name: 'doctor_story',
+    description: 'A record\'s story from a kernel journal file (JSONL, the entries erp/ws_kernel.js journalOf keeps): every transaction that touched <table:key> with who, when (as recorded by that clock), and per column before -> after with its source (recorded / lineage / none), plus whether the hash chain verifies. With no record it lists the most-touched records. Needs the journal only, no database. A record nothing touched says so. Writes nothing, opens no network connection.',
+    inputSchema: { type: 'object', properties: { journal: { type: 'string', description: 'Path of the journal JSONL file' }, record: { type: 'string', description: '<table:key>, e.g. c_invoice:100001 (omit to list the most-touched records)' }, limit: { type: 'number', description: 'records listed when no record is given (default 10)' } }, required: ['journal'] },
+    async run(a) { return doctorStory.run(ROOT, a).text; } },
   { name: 'ship_check',
     description: 'Runs the repo\'s pre-ship checks on the working tree and stops at the first failure: node --check on the JS files that differ from the base ref, the service-worker precache audit, and the bump rule (a precached file changed while that app\'s CACHE_VERSION did not). Read-only. Returns the ' + SEC + 'SHIP_* lines.',
     inputSchema: { type: 'object', properties: { base: { type: 'string', description: 'git ref to compare against (default origin/main)' } } },
