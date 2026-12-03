@@ -64,7 +64,7 @@ def({ id: 'DOC-TOTALS', severity: 'error', statement: "A document's TotalLines e
 
 // ── 2 DOC-GRAND: GrandTotal = TotalLines + sum of its tax rows (not tax-included) ──
 def({ id: 'DOC-GRAND', severity: 'error', statement: "A document's GrandTotal equals TotalLines plus its tax rows (documents with IsTaxIncluded=Y are not judged).", fix: 'Re-save a line to recompute the header tax rows; for a Completed document Void and re-enter.',
-  legacy: 'org.adempiere.base/src/org/compiere/model/MInvoice.java:1053 updateHeaderTax -> calculator.updateHeaderTax',
+  legacy: 'org.adempiere.base/src/org/compiere/model/MInvoiceLine.java:1053 updateHeaderTax -> calculator.updateHeaderTax',
   run: function (src) {
     var D = dict(src), judged = 0, fs = [];
     D.docTables().forEach(function (h) {
@@ -157,7 +157,7 @@ def({ id: 'DOC-STUCK', severity: 'warning', statement: 'No document stays In Pro
 
 // ── 8 SEQ-DOCNO: the document-number sequence is ahead of the highest number used ──
 def({ id: 'SEQ-DOCNO', severity: 'error', statement: "A document type's number sequence is ahead of the highest DocumentNo already used with its prefix/suffix.", fix: 'Sequence Check (AD_Process 258) for ID sequences; for document numbers set the sequence Next Number in the Document Sequence window (a recorded update op).',
-  legacy: 'org.compiere.model.MSequence.java:1049-1077 (checkTableID: CurrentNext vs MAX(<table>_ID)); the DocumentNo twin of that rule; unique index c_invoice_documentno_target in psql',
+  legacy: 'org.compiere.model.MSequence.java validateTableIDValue (CurrentNext vs MAX(<table>_ID); the SELECT MAX is at 1049 and 1066); the DocumentNo twin of that rule; unique index c_invoice_documentno_target in psql',
   run: function (src) {
     var D = dict(src), judged = 0, fs = [];
     if (!D.phys('ad_sequence')) return { unavailable: 'no ad_sequence table' };
@@ -198,7 +198,7 @@ def({ id: 'DUP-DOCNO', severity: 'error', statement: 'No two documents of the sa
 
 // ── 10 PERIOD-CLOSED-UNPOSTED: finished, not posted, in a period closed for its document base type ──
 def({ id: 'PERIOD-CLOSED-UNPOSTED', severity: 'error', statement: 'No completed document sits unposted in an accounting period that is closed for its document base type.', fix: 'Open the period (Open/Close Period, AD_Process 167) only if the owner decides, post the document, close again; or Reset Accounting and re-post. Never an update to the period or the flag.',
-  legacy: 'org.compiere.model.MPeriod.java:704-760 isOpen (C_PeriodControl status per DocBaseType); iDempiere wiki NF11 "Disallow when unposted docs exist"; Openbravo issue 28952',
+  legacy: 'org.compiere.model.MPeriod.java:704-760 isOpen (C_PeriodControl status per DocBaseType); iDempiere wiki NF11 "Disallow when unposted docs exist"; Openbravo issues 11460 / 5979',
   run: function (src) {
     var D = dict(src), judged = 0, fs = []; if (!D.phys('c_period') || !D.phys('c_periodcontrol') || !D.phys('c_doctype')) return { unavailable: 'no period tables' };
     D.docTables().forEach(function (h) {
