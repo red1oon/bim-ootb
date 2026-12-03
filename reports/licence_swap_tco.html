@@ -19,20 +19,20 @@
 
   /* dashboard highlight panel */
   .hl { display: grid; grid-template-columns: 1.25fr 3fr; gap: 3mm; }
-  .big { background: #eaf2fc; border-radius: 10px; padding: 8px 14px 9px; }
+  .big { background: #eaf2fc; border-radius: 10px; padding: 5px 12px 6px; }
   .big .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); font-weight: 600; }
-  .big .v { font-size: 50px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.02; color: var(--ootb); }
-  .big .n { font-size: 11px; color: var(--ink2); line-height: 1.3; margin-top: 2px; }
-  .split { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .big .v { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.02; color: var(--ootb); }
+  .big .n { font-size: 10px; color: var(--ink2); line-height: 1.25; }
+  .split { display: flex; height: 7px; border-radius: 4px; overflow: hidden; margin-top: 4px; }
   .split i { display: block; } .split .hard { background: var(--ootb); width: 87.4%; }
   .split .soft { background: repeating-linear-gradient(45deg, #8db8ea, #8db8ea 3px, #cfe1f6 3px, #cfe1f6 6px); width: 12.6%; }
   .split-l { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink2); margin-top: 2px; }
   .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; }
-  .tile { background: var(--band); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; }
+  .tile { background: var(--band); border-radius: 10px; padding: 5px 10px; display: flex; flex-direction: column; }
   .tile .k { font-size: 10.5px; color: var(--ink2); }
-  .tile .v { font-size: 27px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; margin-top: 2px; }
+  .tile .v { font-size: 23px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; margin-top: 2px; }
   .tile .v small { font-size: 12px; font-weight: 600; }
-  .tile .n { font-size: 10.5px; color: var(--ink2); margin-top: auto; line-height: 1.25; padding-top: 3px; }
+  .tile .n { font-size: 10px; color: var(--ink2); margin-top: auto; line-height: 1.25; padding-top: 3px; }
   .tile[data-go], tr[data-go] { cursor: pointer; }
   .tile[data-go]:hover { outline: 2px solid #b9d3f2; }
   .tile[data-go] .k::after { content: " \25BE"; color: #9aa7b6; }
@@ -51,21 +51,27 @@
   .side { display: flex; flex-direction: column; gap: 3mm; min-height: 0; }
   table { width: 100%; border-collapse: collapse; font-size: 11px; }
   th { text-align: left; font-weight: 600; color: var(--ink2); font-size: 10px; padding: 2px 4px; border-bottom: 1px solid #cfcfcf; }
-  td { padding: 3px 4px; border-bottom: 1px solid var(--grid); }
+  td { padding: 2.2px 4px; border-bottom: 1px solid var(--grid); }
   td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
   .stop { color: var(--ootb); font-weight: 600; } .keep { color: var(--ink2); font-weight: 600; }
   tr.site td { background: #eaf2fc; font-weight: 600; }
   tr.tot td { font-weight: 700; border-top: 1px solid #999; border-bottom: none; }
   .steps { display: grid; gap: 4px; }
-  .step { background: var(--band); border-radius: 8px; padding: 5px 9px; font-size: 11px; line-height: 1.3; }
-  .step b { font-size: 12px; }
+  .step { background: var(--band); border-radius: 8px; padding: 3px 8px; font-size: 10px; line-height: 1.25; }
+  .step b { font-size: 10.5px; }
   .step.later { background: #fff; border: 1px dashed #aab4c0; }
 
   .band { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 3mm; align-items: stretch; }
   .band .t { font-size: 11.5px; font-weight: 700; align-self: center; padding-right: 2mm; max-width: 34mm; line-height: 1.2; }
-  .band .c { background: var(--band); border-radius: 8px; padding: 4px 9px; font-size: 10.5px; line-height: 1.3; cursor: pointer; }
+  .band .c { background: var(--band); border-radius: 8px; padding: 3px 9px; font-size: 10px; line-height: 1.25; cursor: pointer; }
   .band .c:hover { outline: 2px solid #b9d3f2; }
-  .band .c b { display: block; font-size: 13px; } .band .c b::after { content: " \25BE"; color: #9aa7b6; font-weight: 400; }
+  .band .c b { display: block; font-size: 12px; } .band .c b::after { content: " \25BE"; color: #9aa7b6; font-weight: 400; }
+  .bottom { display: grid; grid-template-columns: 1.15fr 1fr; gap: 3mm; }
+  .bl { border-radius: 8px; padding: 4px 9px; font-size: 10px; line-height: 1.25; }
+  .bl b { display: block; font-size: 11px; margin-bottom: 1px; }
+  .bl.ootb { background: #eaf2fc; border-left: 4px solid var(--ootb); }
+  .bl.comm { background: #fdf0e8; border-left: 4px solid var(--commercial); }
+  .bltag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); align-self: center; }
   footer { font-size: 8.8px; color: var(--ink2); line-height: 1.3; border-top: 1px solid var(--grid); padding-top: 3px; }
   footer ol { padding-left: 13px; } footer .tag { margin-top: 2px; }
 
@@ -120,7 +126,7 @@
     <div class="legend">
       <span><i style="background:var(--commercial)"></i>Commercial licences, no change</span>
       <span><i style="background:var(--ootb)"></i>BIM-OOTB route (fee + support + seats kept)</span>
-      <span><i class="dot"></i>Later modules (towards the ERP dashboard) are priced separately and not in this line</span>
+      <span><i class="dot"></i>Later modules priced separately, not shown</span>
     </div>
   </div>
 
@@ -149,9 +155,14 @@
 
 <div class="band">
   <div class="t">If our estimates are wrong</div>
-  <div class="c" data-go="d-sens"><b>Half the seats: month 62</b>licences alone break even at year 5 (−RM6k); time saved still counts</div>
+  <div class="c" data-go="d-sens"><b>Half the seats: month 62</b>licences alone ≈ break-even at year 5; time saved extra</div>
   <div class="c" data-go="d-sens"><b>Twice the seats: month 13</b>+RM1.72m at year 5</div>
   <div class="c" data-go="d-sens"><b>Cheaper site tool: month 26–30</b>Fieldwire instead of Build: +RM319k to +RM447k</div>
+</div>
+
+<div class="bottom" aria-label="Bottom line">
+  <div class="bl ootb"><b>Bottom line: a known cost, no lock-in, know-how that stays with you</b>MIT-licensed, open: runs on your own servers and phones; your data stays yours; your power users learn to run it. Cost stated up front: RM247k once, then 30% a year. Stop support and the software is still yours.</div>
+  <div class="bl comm"><b>Commercial route: renewals and extras you do not control</b>Per-seat subscriptions renew yearly at the vendor's price. Tax, implementation, integration and training are extra, not in the RM369k. Tools and data sit in the vendor's cloud. <a href="#n5">[notes]</a></div>
 </div>
 
 <footer>
@@ -318,7 +329,15 @@
         <li>The wage is a published average of base pay, without on-costs, so the RM value is conservative. 48 working weeks and an 8-hour man-day are conventions, stated so they can be changed.</li>
         <li>The 10% recovered is a deliberately small what-if. The pilot replaces it with a measurement.</li>
       </ul>
-      <p><b>Sources:</b> supplied licence price list (Autodesk BIM Collaborate Pro, Build, AEC Collection; Bentley SYNCHRO 4D) · <a href="https://help.fieldwire.com/hc/en-us/articles/202634054" target="_blank" rel="noopener">Fieldwire pricing</a> · <a href="https://geospatial.trimble.com/en/products/software/trimble-connect/subscription-plans" target="_blank" rel="noopener">Trimble Connect plans</a> · <a href="https://www.planradar.com/pricing/" target="_blank" rel="noopener">PlanRadar pricing</a> · <a href="https://www.capterra.com/p/154695/Dalux-Field/pricing/" target="_blank" rel="noopener">Dalux Field (third-party listing)</a> · <a href="https://pg.plangrid.com/rs/572-JSV-775/images/Construction_Disconnected.pdf" target="_blank" rel="noopener">FMI/PlanGrid, Construction Disconnected (2018)</a> · <a href="https://www.payscale.com/research/MY/Job=Construction_Engineer/Salary" target="_blank" rel="noopener">PayScale, construction engineer, Malaysia</a>.</p>
+      <h3 id="n5">Note 5: no lock-in, and the extras a commercial price leaves out</h3>
+      <ul>
+        <li><b>Licence:</b> MIT, in the project's <a href="https://github.com/red1oon/bim-ootb/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a> file. The code can be used, copied and changed by anyone, including the customer's own team.</li>
+        <li><b>Where it runs:</b> in the browser and on the customer's own devices and servers; a saved building opens with no network. Data sits in files and local databases the customer holds.</li>
+        <li><b>Know-how:</b> the customer's power users are taught to run and extend it, so the capability stays in-house when the support ends. What the phase 1 and support fees include for training is stated in the agreement.</li>
+        <li><b>What the commercial price leaves out</b> (the supplied price list excludes tax, implementation, integration, extra training and negotiated discounts), with typical figures from published listings, not quotes: Revit courses in Malaysia about RM2,000–4,580 per person (third-party listings); SYNCHRO 4D Professional USD1,400 per person (reseller listing, excluding tax); Autodesk Build and Procore implementation are sold as quoted packages (for example up to 24 hours for one Autodesk Build module; Procore set-up fees plus a yearly support fee). None of this is in the RM369k, so the commercial column is understated.</li>
+        <li><b>Cost certainty:</b> our cost is two stated numbers (a one-off fee and a 30% yearly support fee); a commercial bill is seats × a price the vendor can change at each renewal, plus the extras above.</li>
+      </ul>
+      <p><b>Sources:</b> supplied licence price list (Autodesk BIM Collaborate Pro, Build, AEC Collection; Bentley SYNCHRO 4D) · <a href="https://help.fieldwire.com/hc/en-us/articles/202634054" target="_blank" rel="noopener">Fieldwire pricing</a> · <a href="https://geospatial.trimble.com/en/products/software/trimble-connect/subscription-plans" target="_blank" rel="noopener">Trimble Connect plans</a> · <a href="https://www.planradar.com/pricing/" target="_blank" rel="noopener">PlanRadar pricing</a> · <a href="https://www.capterra.com/p/154695/Dalux-Field/pricing/" target="_blank" rel="noopener">Dalux Field (third-party listing)</a> · <a href="https://coursetakers.com/malaysia/bim/revit" target="_blank" rel="noopener">Revit courses, Malaysia (listings)</a> · <a href="https://www.koenig-solutions.com/synchro-4d-training" target="_blank" rel="noopener">SYNCHRO 4D training (reseller)</a> · <a href="https://dlt.com/sites/default/files/documents/2022-09/Autodesk-Build-Onboarding.pdf" target="_blank" rel="noopener">Autodesk Build onboarding</a> · <a href="https://support.procore.com/customer-success/professional-services-and-support-offerings" target="_blank" rel="noopener">Procore services</a> · <a href="https://pg.plangrid.com/rs/572-JSV-775/images/Construction_Disconnected.pdf" target="_blank" rel="noopener">FMI/PlanGrid, Construction Disconnected (2018)</a> · <a href="https://www.payscale.com/research/MY/Job=Construction_Engineer/Salary" target="_blank" rel="noopener">PayScale, construction engineer, Malaysia</a>.</p>
     </div>
   </details>
 </div>
@@ -366,9 +385,9 @@
   s += '<text class="lbl" x="' + (cx + 12) + '" y="' + (cy + 34) + '">Payback: month ' + cross + '</text>';
   s += '<text class="lbl" x="' + (x(N) + 6) + '" y="' + (y(com[N]) + 4) + '" style="fill:#c4541a">RM1,846k</text>';
   s += '<text class="lbl" x="' + (x(N) + 6) + '" y="' + (y(oot[N]) + 4) + '" style="fill:#1b5fb0">RM1,277k</text>';
-  s += '<text class="lbl" x="' + x(51) + '" y="' + (y(1330000)) + '" text-anchor="middle" style="fill:#1b5fb0">RM569k</text><text class="small" x="' + x(51) + '" y="' + (y(1330000) + 12) + '" text-anchor="middle" style="fill:#1b5fb0">kept by year 5</text>';
+  s += '<text class="lbl" x="' + x(52) + '" y="' + (y(780000)) + '" text-anchor="middle" style="fill:#1b5fb0">RM569k</text><text class="small" x="' + x(52) + '" y="' + (y(780000) + 12) + '" text-anchor="middle" style="fill:#1b5fb0">ahead by year 5</text>';
   s += '<text class="lbl" text-anchor="end" x="' + (x(30) - 6) + '" y="' + (y(com[30]) - 14) + '" style="fill:#c4541a">Commercial: RM30.8k every month</text>';
-  s += '<text class="small" x="' + (x(6) + 6) + '" y="' + (y(800000)) + '">Months 1–6: old licences</text><text class="small" x="' + (x(6) + 6) + '" y="' + (y(800000) + 12) + '">still renew, plus the fee</text>';
+  s += '<text class="small" x="' + (X + '">Months 1–6: old licences</text><text class="small" x="' + (x(7)) + '" y="' + (y(170000) + 12) + '">still renew, plus the fee</text>';
   s += '<line id="xh" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="#191919" opacity="0"/>';
   s += '</svg>';
   host.insertAdjacentHTML('afterbegin', s);
