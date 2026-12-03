@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Software cost of ownership: a discussion paper for finance</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  @page { size: A4 portrait; margin: 14mm 15mm; }
+  :root { --ink: #191919; --ink2: #5f5f5f; --grid: #e4e4e4; --commercial: #f47230; --ootb: #257de0; --band: #f4f6f9; }
+  * { box-sizing: border-box; }
+  html { background: #e9ecef; }
+  body { margin: 0; color: var(--ink); font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; font-size: 15px; line-height: 1.55; }
+  .sheet { max-width: 860px; margin: 18px auto; background: #fff; padding: 44px 56px 52px; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  h1, h2, h3, table, .meta, .callout, .figcap, .toc, nav, .btn { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  h1 { font-size: 28px; line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 6px; }
+  .meta { font-size: 12.5px; color: var(--ink2); margin-bottom: 18px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; padding-top: 10px; border-top: 1px solid var(--grid); }
+  h3 { font-size: 14px; margin: 18px 0 4px; }
+  p { margin: 8px 0; } ul, ol { margin: 6px 0 8px; padding-left: 22px; } li { margin: 3px 0; }
+  a { color: #1b5fb0; }
+  .callout { background: #eaf2fc; border-left: 4px solid var(--ootb); border-radius: 6px; padding: 12px 16px; margin: 14px 0; font-size: 15px; }
+  .callout b.big { display: block; font-size: 17px; margin-bottom: 3px; }
+  .callout.warn { background: #fdf0e8; border-left-color: var(--commercial); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; font-family: system-ui, sans-serif; }
+  .kpi { background: var(--band); border-radius: 8px; padding: 10px 12px; }
+  .kpi .k { font-size: 11.5px; color: var(--ink2); } .kpi .v { font-size: 24px; font-weight: 700; line-height: 1.15; } .kpi .n { font-size: 11.5px; color: var(--ink2); margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 8px 0 4px; }
+  th { text-align: left; font-weight: 600; color: var(--ink2); font-size: 11.5px; padding: 4px 6px; border-bottom: 1px solid #bbb; vertical-align: bottom; }
+  td { padding: 4px 6px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.tot td { font-weight: 700; border-top: 1px solid #888; }
+  tr.hl td { background: #eaf2fc; }
+  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+  .fig { margin: 12px 0; } .figcap { font-size: 12px; color: var(--ink2); margin-top: 4px; }
+  .tor { font-family: system-ui, sans-serif; font-size: 12.5px; }
+  .tor .row { display: grid; grid-template-columns: 190px 1fr; gap: 10px; align-items: center; margin: 5px 0; }
+  .tor .track { position: relative; height: 22px; background: var(--band); border-radius: 4px; }
+  .tor .range { position: absolute; top: 3px; height: 16px; background: #9cc3f0; border-radius: 3px; }
+  .tor .mark { position: absolute; top: 0; height: 22px; width: 2px; background: #191919; }
+  .tor .lab { position: absolute; top: 3px; font-size: 11px; line-height: 16px; white-space: nowrap; }
+  .tag { font-family: system-ui, sans-serif; font-size: 10.5px; font-weight: 700; border-radius: 3px; padding: 1px 5px; background: #ececec; color: #444; }
+  .tag.known { background: #dcefdc; } .tag.pub { background: #dfe9f7; } .tag.est { background: #fde7c8; }
+  nav { font-size: 12.5px; margin: 0 0 16px; } nav a { margin-right: 14px; }
+  .btn { display: inline-block; background: #fff; border: 1px solid #bbb; border-radius: 6px; padding: 4px 10px; font-size: 12.5px; text-decoration: none; color: #1b5fb0; }
+  .foot { font-family: system-ui, sans-serif; font-size: 11.5px; color: var(--ink2); margin-top: 26px; border-top: 1px solid var(--grid); padding-top: 8px; }
+  svg text { font-family: system-ui, sans-serif; font-size: 11px; fill: #5f5f5f; } svg .lbl { fill: #191919; font-weight: 600; font-size: 12px; }
+  @media print { html { background: #fff; } .sheet { margin: 0; box-shadow: none; padding: 0; max-width: none; } nav, .btn { display: none; } h2 { break-after: avoid; } table, .callout, .fig, .tor { break-inside: avoid; } }
+  @media (max-width: 700px) { .sheet { padding: 22px 18px; } .kpis { grid-template-columns: 1fr 1fr; } .tor .row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<nav><a class="btn" href="licence_swap_tco.html">Open the interactive dashboard (editable assumptions) →</a></nav>
+
+<h1>Software cost of ownership: the commercial route against BIM-OOTB</h1>
+<div class="meta">Discussion paper for finance and executive review · a mid-size design-and-build contractor · December 2026 · Illustrative, not a quote. Figures in RM unless stated; USD1 = RM4.12.</div>
+
+<h2 id="decision" style="border-top:none;margin-top:6px">1. The decision requested</h2>
+<div class="callout"><b class="big">Approve a six-month first phase on one live job, with a go / no-go gate at month 6.</b>
+Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). Nothing beyond phase 1 is committed by this decision. At the gate the company either continues on a stated support fee or stops, keeping the software.</div>
+
+<h2 id="summary">2. Summary</h2>
+<div class="kpis" id="kpis"></div>
+<ul>
+  <li><b>All-in, the commercial route costs <span data-b="totC"></span> over five years</b> (<span data-b="totCy"></span> a year, amortised) for design, coordination, site capture and planning software. Seat licences are <span data-b="licShare"></span> of that. The rest recurs every year: integration, hosting, support plans, training, administration and the vendor's yearly price rises.</li>
+  <li><b>The BIM-OOTB route costs <span data-b="totO"></span> over the same five years</b> (<span data-b="totOy"></span> a year). That includes the phase 1 fee, a flat support fee of 30% of phase 1 a year (<span data-b="support"></span>), the seats that stay, and its own hosting.</li>
+  <li><b>The difference is <span data-b="save5"></span> in cash</b>, ahead from <b data-b="pay"></b>. A further <span data-b="timeVal"></span> is possible if 10% of the time spent searching for project information is recovered; that is a what-if, to be measured in the pilot.</li>
+  <li><b>The cash profile is front-loaded:</b> the extra outlay against doing nothing peaks at <span data-b="peak"></span> at month 6; year 1 costs <span data-b="y1gap"></span> more than doing nothing; every year from year 2 costs about <span data-b="y2gap"></span> less.</li>
+  <li><b>The downside is bounded.</b> A stop at the gate costs phase 1 and nothing more, and the software stays with the company under the MIT licence.</li>
+  <li><b>Two inputs are estimates and carry much of the result:</b> the seat counts and the overhead rates. Section 5 shows how the answer moves if they are wrong; section 8 says how to replace them with the company's own invoices.</li>
+</ul>
+
+<h2 id="counted">3. What is counted, item by item</h2>
+<p>Seat licences are one item among eight. The commercial price on a renewal invoice shows only the first; the others are real cost lines that sit in other budgets (IT, projects, HR). "Free as in freedom" is not "a free lunch": the BIM-OOTB route is open and carries no lock-in, and it still has a stated cost, shown on the last line.</p>
+<div id="itemsTbl"></div>
+<div class="fig"><div id="stacks"></div><div class="figcap">Where the five years go. Bars are drawn to the same scale.</div></div>
+<p><b>Amortisation.</b> Per year, the five-year totals are spread evenly, so the phase 1 fee is carried across all five years rather than shown as a single outlay. This is the like-for-like way to compare a one-off development cost with a stream of recurring charges.</p>
+
+<h2 id="cash">4. Cash profile</h2>
+<div class="fig"><div id="chart"></div><div class="figcap">Cumulative all-in cash, both routes. The BIM-OOTB line starts higher (the phase 1 fee, paid over months 1–6, while the old tools still renew), then rises more slowly.</div></div>
+<div id="yearTbl"></div>
+<p>The saving per month after the build is the recurring cost that stops, less the flat support fee. It is not a one-off: it grows each year, because the vendor's yearly price rises apply to a larger base on the commercial route than on the BIM-OOTB route.</p>
+
+<h2 id="firm">5. How firm are the numbers</h2>
+<h3>What is known, published or assumed</h3>
+<table>
+  <tr><th>Input</th><th>Value</th><th>Standing</th></tr>
+  <tr><td>Phase 1 fee, support fee</td><td>USD10k × 6 months; 30% of phase 1 a year</td><td><span class="tag known">STATED TERMS</span></td></tr>
+  <tr><td>Per-seat prices of the current tools</td><td>From a supplied price list, 100-user column ÷ 100; excludes tax, implementation, integration, extra training, discounts</td><td><span class="tag pub">PRICE LIST</span></td></tr>
+  <tr><td>Commercial site-tool alternatives</td><td>Published list prices (Fieldwire, Trimble Connect, PlanRadar)</td><td><span class="tag pub">PUBLISHED</span></td></tr>
+  <tr><td>Seat counts (61 seats; 23 on site; 11 drawing seats kept)</td><td>Inferred from the size and type of work; no source says what is installed</td><td><span class="tag est">ESTIMATE</span></td></tr>
+  <tr><td>Overhead rates, yearly price rise, retraining, administration, own hosting</td><td>General industry experience; listed in Appendix A</td><td><span class="tag est">ESTIMATE</span></td></tr>
+  <tr><td>Time recovered</td><td>5.5 h a week search time (US study, 2018) × 10% recovered × base pay</td><td><span class="tag est">WHAT-IF</span></td></tr>
+</table>
+<h3>How far the five-year cash saving moves</h3>
+<div class="tor" id="tornado"></div>
+<p>Reading it: the five-year saving <span data-b="negNote"></span>. It is most exposed to the seat count, which one renewal invoice settles. The overhead rates matter less than they look: even with none at all the route is ahead, from <span data-b="payNone"></span>.</p>
+
+<h2 id="risk">6. Risks and how they are handled</h2>
+<table>
+  <tr><th style="width:28%">Risk</th><th>Why it matters</th><th style="width:36%">Handling</th></tr>
+  <tr><td>Seat counts are estimates</td><td>The saving scales with seats that are actually paid for.</td><td>One renewal invoice per tool replaces every estimate before the gate.</td></tr>
+  <tr><td>Overhead rates are estimates</td><td>They add to the commercial total and to the saving.</td><td>Replace with the company's own integration, hosting, support and training invoices; the dashboard recalculates.</td></tr>
+  <tr><td>Site-to-office loop not delivered in phase 1</td><td>The remote-site mobile saving depends on it. If the site-tool line stayed, the route would still pay back, from <span data-b="payBuild"></span> with a five-year saving of <span data-b="saveBuild"></span>.</td><td>It is a phase 1 deliverable and a gate criterion.</td></tr>
+  <tr><td>Dependence on one supplier</td><td>Support continuity.</td><td>Open source under the MIT licence, run on the company's own servers and devices, power users trained to run and extend it; support is optional after phase 1.</td></tr>
+  <tr><td>Jobs where the main contractor sets the tools</td><td>Subcontract work may not be free to switch.</td><td>Pilot on a job where the company chooses its own tools.</td></tr>
+  <tr><td>Adoption</td><td>A tool unused saves nothing.</td><td>Five pilot measures, reported as numbers (section 8).</td></tr>
+  <tr><td>Scope growth</td><td>Each added module adds cost.</td><td>Further modules, for example toward the ERP dashboard, are priced and approved on their own.</td></tr>
+</table>
+
+<h2 id="out">7. What is not in these numbers</h2>
+<ul>
+  <li><b>Further modules</b> beyond the delivered scope, toward an ERP dashboard. They will add cost as they add capability, and they replace more of what is bought today. Each is its own decision.</li>
+  <li>Tax, ERP software already owned, Primavera P6 planning, and rework avoided (industry range 0.4–2.4% of contract value, not this company's figure).</li>
+  <li>Training on the BIM-OOTB tools, assumed to sit inside phase 1 and the support fee. This must be confirmed in the agreement.</li>
+</ul>
+
+<h2 id="next">8. Proposed next steps</h2>
+<ol>
+  <li><b>Provide the most recent renewal invoice for each tool,</b> and the training and partner invoices of the last two years. These replace the estimates.</li>
+  <li><b>Choose the pilot job</b> and agree five measures: issues raised per week; hours from raise to first answer; hours to close; trips from the office avoided; rework items traced to a late issue.</li>
+  <li><b>Agree the month-6 gate criteria:</b> the measures reported, the site-to-office loop live, and the company's power users able to run the system without the supplier.</li>
+  <li><b>Agree what the support fee includes,</b> in particular training and the upgrade path.</li>
+  <li><b>Treat further modules as a separate conversation</b> after the gate.</li>
+</ol>
+
+<h2 id="appx">Appendix A: assumptions behind every figure</h2>
+<div id="assumeTbl"></div>
+<p>All of these can be changed in the <a href="licence_swap_tco.html#d-assume">interactive dashboard</a>, which recalculates the chart and every table.</p>
+
+<h2 id="src">Appendix B: sources</h2>
+<p style="font-size:13px">Supplied licence price list (Autodesk BIM Collaborate Pro, Build, AEC Collection; Bentley SYNCHRO 4D) · <a href="https://help.fieldwire.com/hc/en-us/articles/202634054">Fieldwire pricing</a> · <a href="https://geospatial.trimble.com/en/products/software/trimble-connect/subscription-plans">Trimble Connect plans</a> · <a href="https://www.planradar.com/pricing/">PlanRadar pricing</a> · <a href="https://coursetakers.com/malaysia/bim/revit">Revit courses, Malaysia (listings)</a> · <a href="https://www.koenig-solutions.com/synchro-4d-training">SYNCHRO 4D training (reseller)</a> · <a href="https://www.autodesk.com/campaigns/premium-plan">Autodesk Business Success Plan</a> · <a href="https://pg.plangrid.com/rs/572-JSV-775/images/Construction_Disconnected.pdf">FMI/PlanGrid, Construction Disconnected (2018)</a> · <a href="https://www.payscale.com/research/MY/Job=Construction_Engineer/Salary">PayScale, construction engineer, Malaysia</a> · MIT licence: <a href="https://github.com/red1oon/bim-ootb/blob/main/LICENSE">LICENSE</a>.</p>
+
+<div class="foot">Illustrative, not a quote. Seat counts, overhead rates and time recovered are estimates and are labelled as such wherever they appear. Prepared as a discussion paper; no figure is a commitment until replaced by the company's own invoices and agreed in writing.</div>
+</div>
+
+<script>
+// Pure TCO model: no DOM. Used by the page and by the node test.
+(function (root) {
+  var DEF = {
+    prices: { aec: 10335, collab: 3000, build: 4350, sync: 20518 },   // RM / seat / yr (IMAGE)
+    seats:  { aec: 14, collab: 21, build: 23, sync: 3 },              // ESTIMATE
+    keptAec: 11, scale: 1, siteToolPrice: null, buildRetained: false,
+    fee: 247200, buildMonths: 6, supportPct: 0.30,                    // PACKAGE
+    esc: 0.05, ovInt: 0.10, ovHost: 0.05, ovSup: 0.05,                // ESTIMATE
+    trainCourse: 3000, trainTurn: 0.15, adminFte: 0.5, wage: 57000, ownHost: 10000,
+    recover: 0.10, siteUsers: 23, searchH: 5.5, weeks: 48, rate: 30
+  };
+  var CATS = ['lic', 'int', 'host', 'sup', 'esc', 'train', 'admin', 'ours'];
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function model(p) {
+    var H = 120, s = p.scale, bm = p.buildMonths;
+    var bp = (p.siteToolPrice != null) ? p.siteToolPrice : p.prices.build;
+    var Lc = p.seats.aec * s * p.prices.aec + p.seats.collab * s * p.prices.collab + p.seats.build * s * bp + p.seats.sync * s * p.prices.sync;
+    var seatsAll = (p.seats.aec + p.seats.collab + p.seats.build + p.seats.sync) * s;
+    var keptSeats = p.keptAec * s + (p.buildRetained ? p.seats.build * s : 0);
+    var Lk = p.keptAec * s * p.prices.aec + (p.buildRetained ? p.seats.build * s * bp : 0);
+    var cumC = [0], cumO = [0], mC = [null], mO = [null], tvCum = [0], hrCum = [0];
+    for (var m = 1; m <= H; m++) {
+      var f = Math.pow(1 + p.esc, Math.floor((m - 1) / 12));
+      var ov = p.ovInt + p.ovHost + p.ovSup;
+      var c = { lic: Lc / 12, int: Lc * p.ovInt / 12, host: Lc * p.ovHost / 12, sup: Lc * p.ovSup / 12, esc: (f - 1) * Lc * (1 + ov) / 12,
+                train: seatsAll * p.trainTurn * p.trainCourse / 12, admin: p.adminFte * p.wage / 12, ours: 0 };
+      var o;
+      if (m <= bm) { o = clone(c); o.ours = p.fee / bm; }
+      else {
+        o = { lic: Lk / 12, int: Lk * p.ovInt / 12, host: Lk * p.ovHost / 12 + p.ownHost / 12, sup: Lk * p.ovSup / 12, esc: (f - 1) * Lk * (1 + ov) / 12,
+              train: keptSeats * p.trainTurn * p.trainCourse / 12, admin: p.adminFte * p.wage / 12, ours: p.supportPct * p.fee / 12 };
+      }
+      mC.push(c); mO.push(o);
+      var sc = 0, so = 0; CATS.forEach(function (k) { sc += c[k]; so += o[k]; });
+      cumC.push(cumC[m - 1] + sc); cumO.push(cumO[m - 1] + so);
+      var hrs = (m > bm) ? p.siteUsers * s * p.searchH * p.weeks / 12 * p.recover : 0;
+      hrCum.push(hrCum[m - 1] + hrs); tvCum.push(tvCum[m - 1] + hrs * p.rate);
+    }
+    var pay = null, xf = null;
+    for (m = 1; m <= H; m++) { if (cumO[m] <= cumC[m]) { pay = m; var d0 = cumO[m - 1] - cumC[m - 1], d1 = cumO[m] - cumC[m]; xf = (m - 1) + d0 / (d0 - d1); break; } }
+    function totals(arr, from, to) { var t = {}; CATS.forEach(function (k) { t[k] = 0; }); for (var i = from; i <= to; i++) CATS.forEach(function (k) { t[k] += arr[i][k]; }); return t; }
+    function sum(t) { var x = 0; CATS.forEach(function (k) { x += t[k]; }); return x; }
+    var years = [];
+    for (var y = 0; y < 5; y++) { years.push({ com: totals(mC, y * 12 + 1, y * 12 + 12), oot: totals(mO, y * 12 + 1, y * 12 + 12) }); }
+    var tc = totals(mC, 1, 60), to_ = totals(mO, 1, 60);
+    return { p: p, cumC: cumC, cumO: cumO, pay: pay, xf: xf, years: years, tc: tc, to: to_, totC: sum(tc), totO: sum(to_),
+             save5: cumC[60] - cumO[60], timeVal: tvCum[60], timeHrs: hrCum[60], timeDays: hrCum[60] / 8, Lc: Lc, Lk: Lk, sum: sum };
+  }
+  function run(over) { var p = clone(DEF); Object.keys(over || {}).forEach(function (k) { p[k] = over[k]; }); return model(p); }
+  var LICENCE_ONLY = { esc: 0, ovInt: 0, ovHost: 0, ovSup: 0, trainTurn: 0, adminFte: 0, ownHost: 0 };
+  root.TCO = { DEF: DEF, CATS: CATS, model: model, run: run, clone: clone, LICENCE_ONLY: LICENCE_ONLY };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+  var T = window.TCO, P = T.clone(T.DEF), R = T.model(P);
+  var COL = { lic: '#6b7280', int: '#00b894', host: '#f2a600', sup: '#ee7fac', esc: '#92400e', train: '#6a4ce2', admin: '#008a17', ours: '#257de0' };
+  var NAME = { lic: 'Seat licences', int: 'Integration & upkeep', host: 'Hosting & storage', sup: 'Vendor support plans', esc: 'Yearly price rises', train: 'Training refreshers', admin: 'Administration', ours: 'BIM-OOTB fee + support' };
+  function n0(v) { return Math.round(v).toLocaleString('en-US'); }
+  function sgn(v) { return (v < 0 ? '−' : '+') + n0(Math.abs(v)); }
+  function M(v) { var a = Math.abs(v), s = v < 0 ? '−' : ''; return a >= 1e6 ? s + 'RM' + (a / 1e6).toFixed(2) + 'm' : s + 'RM' + Math.round(a / 1000).toLocaleString('en-US') + 'k'; }
+  function mk(over) { var p = T.clone(P); Object.keys(over).forEach(function (k) { p[k] = over[k]; }); return T.model(p); }
+  function set(id, html) { var e = document.querySelectorAll('[data-b="' + id + '"]'); for (var i = 0; i < e.length; i++) e[i].innerHTML = html; }
+  function payTxt(r) { return r.pay ? 'month ' + r.pay : 'beyond ten years'; }
+
+  var gaps = R.years.map(function (y) { return R.sum(y.oot) - R.sum(y.com); });
+  var peak = 0; for (var m = 1; m <= 60; m++) peak = Math.max(peak, R.cumO[m] - R.cumC[m]);
+  var none = mk(T.LICENCE_ONLY), bld = mk({ buildRetained: true });
+  set('fee', 'RM' + n0(P.fee)); set('support', M(P.fee * P.supportPct));
+  set('totC', M(R.totC)); set('totCy', M(R.totC / 5)); set('totO', M(R.totO)); set('totOy', M(R.totO / 5));
+  set('licShare', Math.round(R.tc.lic / R.totC * 100) + '%');
+  set('save5', M(R.save5)); set('pay', payTxt(R)); set('timeVal', M(R.timeVal));
+  set('peak', M(peak)); set('y1gap', M(gaps[0])); set('y2gap', M(-gaps[1]));
+  set('payNone', payTxt(none)); set('payBuild', payTxt(bld)); set('saveBuild', M(bld.save5));
+
+  document.getElementById('kpis').innerHTML =
+    '<div class="kpi"><div class="k">Commercial, 5-year all-in</div><div class="v">' + M(R.totC) + '</div><div class="n">' + M(R.totC / 5) + ' a year</div></div>' +
+    '<div class="kpi"><div class="k">BIM-OOTB, 5-year all-in</div><div class="v">' + M(R.totO) + '</div><div class="n">' + M(R.totO / 5) + ' a year</div></div>' +
+    '<div class="kpi"><div class="k">Cash saving, 5 years</div><div class="v">' + M(R.save5) + '</div><div class="n">+' + M(R.timeVal) + ' time (what-if)</div></div>' +
+    '<div class="kpi"><div class="k">Payback</div><div class="v">' + (R.pay ? 'Month ' + R.pay : '—') + '</div><div class="n">peak extra outlay ' + M(peak) + '</div></div>';
+
+  var maxv = 0; T.CATS.forEach(function (k) { maxv = Math.max(maxv, R.tc[k], R.to[k]); });
+  var rows = '';
+  T.CATS.forEach(function (k) {
+    rows += '<tr><td><i class="sw" style="background:' + COL[k] + '"></i>' + NAME[k] + '</td><td class="r">' + n0(R.tc[k]) + '</td><td class="r">' + n0(R.to[k]) + '</td><td class="r">' + sgn(R.tc[k] - R.to[k]) + '</td><td class="r">' + n0(R.tc[k] / 5) + '</td><td class="r">' + n0(R.to[k] / 5) + '</td></tr>';
+  });
+  rows += '<tr class="tot"><td>All-in cost</td><td class="r">' + n0(R.totC) + '</td><td class="r">' + n0(R.totO) + '</td><td class="r">' + sgn(R.totC - R.totO) + '</td><td class="r">' + n0(R.totC / 5) + '</td><td class="r">' + n0(R.totO / 5) + '</td></tr>' +
+    '<tr class="hl"><td>Time recovered (what-if)</td><td></td><td></td><td class="r">' + sgn(R.timeVal) + '</td><td></td><td class="r">' + n0(R.timeVal / 5) + '</td></tr>' +
+    '<tr class="tot"><td>Net benefit including time</td><td></td><td></td><td class="r">' + sgn(R.save5 + R.timeVal) + '</td><td></td><td></td></tr>';
+  document.getElementById('itemsTbl').innerHTML = '<table><tr><th>Item</th><th class="r">Commercial, 5 yrs</th><th class="r">BIM-OOTB, 5 yrs</th><th class="r">Saved, 5 yrs</th><th class="r">Commercial per year</th><th class="r">BIM-OOTB per year</th></tr>' + rows + '</table>';
+
+  /* stacks */
+  function bar(t, tot, max, label) {
+    var h = '<div style="display:flex;justify-content:space-between;font:12.5px system-ui;margin:8px 0 2px"><span>' + label + '</span><b>' + M(tot) + '</b></div><div style="display:flex;gap:1px;height:24px;width:100%">';
+    T.CATS.forEach(function (k) { var w = t[k] / max * 100; if (w > 0.05) h += '<span title="' + NAME[k] + ': ' + M(t[k]) + '" style="display:block;width:' + w + '%;background:' + COL[k] + ';color:#fff;font:10.5px/24px system-ui;text-align:center;overflow:hidden;white-space:nowrap">' + (w > 9 ? Math.round(t[k] / 1000) + 'k' : '') + '</span>'; });
+    return h + '</div>';
+  }
+  var key = '<div style="display:flex;flex-wrap:wrap;gap:3px 14px;font:11.5px system-ui;color:#5f5f5f;margin-top:8px">'; T.CATS.forEach(function (k) { key += '<span><i class="sw" style="background:' + COL[k] + '"></i>' + NAME[k] + '</span>'; }); key += '</div>';
+  document.getElementById('stacks').innerHTML = bar(R.tc, R.totC, R.totC, 'Commercial route') + bar(R.to, R.totO, R.totC, 'BIM-OOTB route') + key;
+
+  /* year table */
+  var yr = '<table><tr><th></th>'; for (var i = 1; i <= 5; i++) yr += '<th class="r">Year ' + i + '</th>'; yr += '<th class="r">5 years</th></tr>';
+  var rc = '<tr><td>Commercial</td>', ro = '<tr><td>BIM-OOTB</td>', rd = '<tr class="tot"><td>Difference (positive: BIM-OOTB cheaper)</td>', rr = '<tr><td>Running position</td>', run = 0;
+  R.years.forEach(function (y, i) { var c = R.sum(y.com), o = R.sum(y.oot); run += c - o; rc += '<td class="r">' + n0(c) + '</td>'; ro += '<td class="r">' + n0(o) + '</td>'; rd += '<td class="r">' + sgn(c - o) + '</td>'; rr += '<td class="r">' + sgn(run) + '</td>'; });
+  document.getElementById('yearTbl').innerHTML = yr + rc + '<td class="r">' + n0(R.totC) + '</td></tr>' + ro + '<td class="r">' + n0(R.totO) + '</td></tr>' + rd + '<td class="r">' + sgn(R.save5) + '</td></tr>' + rr + '<td></td></tr></table>';
+
+  /* chart */
+  (function () {
+    var W = 740, H = 300, L = 52, Rr = 70, Tt = 14, B = 34, N = 60;
+    var YMAX = Math.ceil(R.cumC[N] / 1e6 * 2) / 2 * 1e6; if (YMAX < R.cumC[N] * 1.02) YMAX += 5e5;
+    var x = function (v) { return L + (W - L - Rr) * v / N; }, y = function (v) { return Tt + (H - Tt - B) * (1 - v / YMAX); };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Cumulative all-in cash, both routes">';
+    for (var g = 0; g <= YMAX; g += 5e5) { s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="#e4e4e4"/><text x="' + (L - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + (g === 0 ? '0' : (g >= 1e6 ? (g / 1e6) + 'm' : (g / 1e3) + 'k')) + '</text>'; }
+    [0, 6, 12, 24, 36, 48, 60].forEach(function (t) { s += '<text x="' + x(t) + '" y="' + (H - 16) + '" text-anchor="middle">' + t + '</text>'; });
+    s += '<text x="' + (L + (W - L - Rr) / 2) + '" y="' + (H - 2) + '" text-anchor="middle">months from start</text>';
+    var cross = R.pay && R.pay <= N ? R.pay : 0;
+    if (cross) { var a = '', i; for (i = cross; i <= N; i++) a += (i === cross ? 'M' : 'L') + x(i) + ',' + y(R.cumC[i]); for (i = N; i >= cross; i--) a += 'L' + x(i) + ',' + y(R.cumO[i]); s += '<path d="' + a + 'Z" fill="#257de0" opacity=".10"/>'; }
+    s += '<line x1="' + x(6) + '" x2="' + x(6) + '" y1="' + Tt + '" y2="' + (H - B) + '" stroke="#999" stroke-dasharray="3 3"/><text x="' + (x(6) + 5) + '" y="' + (Tt + 11) + '">Gate, month 6</text>';
+    var pc = '', po = ''; for (var k = 0; k <= N; k++) { pc += (k ? 'L' : 'M') + x(k) + ',' + y(R.cumC[k]); po += (k ? 'L' : 'M') + x(k) + ',' + y(R.cumO[k]); }
+    s += '<path d="' + pc + '" fill="none" stroke="#f47230" stroke-width="2.5"/><path d="' + po + '" fill="none" stroke="#257de0" stroke-width="2.5"/>';
+    if (cross && R.xf) { var xf = R.xf, f0 = Math.floor(xf), yv = R.cumC[f0] + (R.cumC[f0 + 1] - R.cumC[f0]) * (xf - f0); s += '<circle cx="' + x(xf) + '" cy="' + y(yv) + '" r="5" fill="#fff" stroke="#191919" stroke-width="2"/><text class="lbl" x="' + (x(xf) + 10) + '" y="' + (y(yv) + 28) + '">Payback: month ' + cross + '</text>'; }
+    s += '<text class="lbl" x="' + (x(N) + 6) + '" y="' + (y(R.cumC[N]) + 4) + '" style="fill:#c4541a">' + M(R.cumC[N]) + '</text><text class="lbl" x="' + (x(N) + 6) + '" y="' + (y(R.cumO[N]) + 4) + '" style="fill:#1b5fb0">' + M(R.cumO[N]) + '</text>';
+    s += '<text class="lbl" x="' + x(30) + '" y="' + (y(R.cumC[30]) - 12) + '" text-anchor="end" style="fill:#c4541a">Commercial</text><text class="lbl" x="' + x(40) + '" y="' + (y(R.cumO[40]) + 24) + '" style="fill:#1b5fb0">BIM-OOTB</text></svg>';
+    document.getElementById('chart').innerHTML = s;
+  })();
+
+  /* tornado */
+  function scaleOv(f) { return { esc: P.esc * f, ovInt: P.ovInt * f, ovHost: P.ovHost * f, ovSup: P.ovSup * f, trainTurn: P.trainTurn * f, adminFte: P.adminFte * f, ownHost: P.ownHost * f }; }
+  var cases = [
+    ['Seat counts (½× to 2×)', mk({ scale: 0.5 }), mk({ scale: 2 }), '½×', '2×'],
+    ['Overhead rates (none to 1.5×)', mk(T.LICENCE_ONLY), mk(scaleOv(1.5)), 'none', '1.5×'],
+    ['Yearly price rise (0% to 10%)', mk({ esc: 0 }), mk({ esc: 0.10 }), '0%', '10%'],
+    ['Commercial site tool (Fieldwire Pro to Build)', mk({ siteToolPrice: 1928.16 }), R, 'Pro', 'Build'],
+    ['Support fee (40% to 20%)', mk({ supportPct: 0.40 }), mk({ supportPct: 0.20 }), '40%', '20%'],
+    ['Site-to-office loop (not delivered to delivered)', bld, R, 'not delivered', 'delivered']
+  ];
+  var lo = Infinity, hi = -Infinity; cases.forEach(function (c) { lo = Math.min(lo, c[1].save5, c[2].save5, R.save5); hi = Math.max(hi, c[1].save5, c[2].save5, R.save5); });
+  lo = Math.min(lo, 0); var span = hi - lo, pos = function (v) { return (v - lo) / span * 100; };
+  var th = '', negs = [];
+  cases.forEach(function (c) {
+    var a = Math.min(c[1].save5, c[2].save5), b = Math.max(c[1].save5, c[2].save5);
+    if (a < 0) negs.push(c[0].replace(/ \(.*$/, '').toLowerCase());
+    var pa = pos(a), pb = pos(b), lowIn = pa < 15, highIn = pb > 85;
+    th += '<div class="row"><div>' + c[0] + '</div><div class="track">' +
+      (lo < 0 ? '<div style="position:absolute;top:0;height:22px;left:' + pos(0) + '%;border-left:1px dashed #c0392b"></div>' : '') +
+      '<div class="range" style="left:' + pa + '%;width:' + Math.max(pb - pa, 0.5) + '%"></div><div class="mark" style="left:' + pos(R.save5) + '%" title="as modelled"></div>' +
+      '<span class="lab" style="' + (lowIn ? 'left:' + (pa + 0.8) + '%' : 'right:' + (100 - pa + 0.8) + '%') + '">' + M(a) + '</span>' +
+      '<span class="lab" style="' + (highIn ? 'right:' + (100 - pb + 0.8) + '%' : 'left:' + (pb + 0.8) + '%') + '">' + M(b) + '</span></div></div>';
+  });
+  th += '<div style="font-size:11.5px;color:#5f5f5f;margin-top:4px">Bars: five-year cash saving across the range tested. Black line: as modelled (' + M(R.save5) + ').' + (lo < 0 ? ' Dashed red line: zero.' : '') + '</div>';
+  set('negNote', negs.length ? 'turns negative only in: ' + negs.join(', ') : 'stays positive in every case tested');
+  document.getElementById('tornado').innerHTML = th;
+
+  /* assumptions */
+  var A = [
+    ['Seats: AEC / Collaborate / Build / SYNCHRO', '14 / 21 / 23 / 3 (11 AEC kept)', 'ESTIMATE'],
+    ['Per-seat price per year (RM)', 'AEC 10,335 · Collaborate 3,000 · Build 4,350 · SYNCHRO 20,518', 'PRICE LIST'],
+    ['Phase 1 fee', 'USD10k × 6 months = RM247,200', 'STATED'],
+    ['Support fee from month 7', '30% of phase 1 a year = RM74,160', 'STATED'],
+    ['Integration & upkeep', Math.round(P.ovInt * 100) + '% of seat cost a year', 'ESTIMATE'],
+    ['Hosting & storage', Math.round(P.ovHost * 100) + '% of seat cost a year; BIM-OOTB own hosting RM' + n0(P.ownHost) + ' a year', 'ESTIMATE'],
+    ['Vendor support plans', Math.round(P.ovSup * 100) + '% of seat cost a year', 'ESTIMATE'],
+    ['Yearly price rise on renewal', Math.round(P.esc * 100) + '% a year', 'ESTIMATE'],
+    ['Training refreshers', 'RM' + n0(P.trainCourse) + ' per person × ' + Math.round(P.trainTurn * 100) + '% of seats retrained a year (Malaysian course listings RM2,000–4,580)', 'ESTIMATE'],
+    ['Administration', P.adminFte + ' person at RM' + n0(P.wage) + ' a year, on both routes', 'ESTIMATE'],
+    ['Time recovered', P.siteUsers + ' site users × ' + P.searchH + ' h a week × ' + P.weeks + ' weeks × ' + Math.round(P.recover * 100) + '% × RM' + P.rate + ' an hour, from month 7', 'WHAT-IF']
+  ];
+  var at = '<table><tr><th>Assumption</th><th>Value</th><th>Standing</th></tr>'; A.forEach(function (a) { at += '<tr><td>' + a[0] + '</td><td>' + a[1] + '</td><td>' + a[2] + '</td></tr>'; });
+  document.getElementById('assumeTbl').innerHTML = at + '</table>';
+})();
+</script>
+</body>
+</html>
