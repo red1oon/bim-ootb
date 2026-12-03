@@ -17,6 +17,8 @@ const PGROWS = (sql) => { const r = PGRAW(`select coalesce(jsonb_agg(to_jsonb(zz
   const patch = fs.readFileSync(path.join(ERP, 'patches/ad_seed.db.sql'), 'utf8'), a = patch.indexOf('-- >>> VIEWS'), b = patch.indexOf('-- <<< VIEWS');
   if (a < 0 || b < 0) { log('§VIEWS verdict=INCONCLUSIVE reason="no VIEWS section in patches/ad_seed.db.sql"'); process.exit(3); }
   const stmts = patch.slice(a, b).split(/;\s*\n/).map(s => s.replace(/^\s*--[^\n]*\n?/gm, '').trim()).filter(Boolean), views = stmts.filter(s => /^CREATE VIEW/i.test(s)).map(s => /^CREATE VIEW (\w+)/i.exec(s)[1]);
+  // the GENERATED boot overlay's views (erp/ad_views_overlay.js, build_views_overlay.py; UX_PARITY §NOTABLE-VIEWS VW1) are judged by the SAME oracle: their statements join the patch's
+  try { const OV = require(path.join(ERP, 'ad_views_overlay.js')).STATEMENTS; Object.keys(OV).sort().forEach((n) => { stmts.push(OV[n]); views.push(n); }); } catch (e) { log('§VIEWS overlay-not-readable ' + e.message); }
   try { PGROWS('select 1 as x'); } catch (e) { log('§VIEWS verdict=INCONCLUSIVE reason="legacy oracle unreachable: docker start postgres"'); process.exit(3); }
   // base tables = dependency closure of the views, minus the views themselves
   const deps = PGROWS(`with recursive d(rel, kind) as (select c.oid, c.relkind from pg_class c where c.relnamespace='adempiere'::regnamespace and c.relname in (${views.map(v => `'${v}'`).join(',')}) union select c2.oid, c2.relkind from d join pg_rewrite r on r.ev_class=d.rel and d.kind='v' join pg_depend dep on dep.objid=r.oid join pg_class c2 on c2.oid=dep.refobjid and c2.oid<>d.rel and c2.relkind in ('r','v')) select distinct c.relname as n, c.relkind as k from d join pg_class c on c.oid=d.rel`);

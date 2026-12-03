@@ -26,6 +26,9 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.goto('http://localhost:' + srv.address().port + '/idempiere.html?seed=ad_seed.db&login=GardenAdmin', { waitUntil: 'networkidle', timeout: 60000 });
     const ready = () => page.waitForFunction(() => window.__idmpFieldHelp && window.__idmpFieldHelp.menu().windows.length > 0 && document.getElementById('idmp-tree') && document.querySelector('#idmp-tree .idmp-row'), null, { timeout: 30000 });
     await ready().catch(async () => { const u = await page.$('#idmp-login-users .idmp-login-user:not(.disabled)'); if (u) { await u.click(); const o = await page.$('#idmp-login-ok'); if (o) await o.click(); } await ready(); });
+    // VW6 (UX_PARITY §NOTABLE-VIEWS): since the generated overlays every menu window has its table or view, so no window is in the 'not in this seed' state by itself. The condition is CREATED here: the page's
+    //   own RV_UnPosted is dropped (a view in the page database, nothing on disk), which is exactly the state UnPosted Documents was in before the views overlay.
+    const dropped = await page.evaluate(() => { try { window.__idmpDb.run('DROP VIEW IF EXISTS rv_unposted'); return true; } catch (e) { return String(e.message); } }); k.L('VW6 condition created by dropping the page\'s rv_unposted: ' + dropped);
     const pop = await page.evaluate(() => { const H = window.__idmpFieldHelp, db = window.__idmpDb, out = [];
       const q = (s) => { const r = db.exec(s); return r.length ? r[0].values : []; };
       H.menu().windows.forEach((wid) => { let w; try { w = H.windowModel(wid); } catch (e) { return; } const t = w && w.tabs && w.tabs[0]; if (!t || !t.tableName) return;
