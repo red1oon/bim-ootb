@@ -1,0 +1,47 @@
+// Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+// SPDX-License-Identifier: MIT
+// ⚠ DO NOT REMOVE — sql_doctor.mjs: the SQL Doctor System Admin process (bim-compiler prompts/SQL_DOCTOR.md §D9.1 + §D10.4 S2). READ THE LOG: §DOCTOR lines; the exit code is not the evidence.
+// WHAT IT STAGES (DICTIONARY DATA + one process class; the host has no code for it - AD-LAYER LAW §6): AD_Process 9550001 "SQL Doctor" (class org.kernel.doctor.SQLDoctor, hot chunk
+//   sql_doctor_process.mjs) that runs the doctor's invariant checks (sql/doctor/checks.js, the ONE implementation, also run by node witnesses) over the books the user sees and answers as a
+//   process log: one line per finding "[CHECK-ID] detail" whose AD_Table_ID + Record_ID is the zoom link (legacy AD_PInstance_Log), plus the legacy source and the ERP process a repair goes
+//   through. THE PROCESS NEVER WRITES: no op is committed (W-SQL-DOCTOR-PLUGIN asserts ops=0). Three AD_Process_Para: Check (ids, empty = all), As-Of date (the doctor never reads the
+//   clock; DOC-STUCK is skipped, and said, without it), Stuck days. A menu leaf next to Sequence Check (General Rules); access for role 0 (System Administrator) only, like Sequence Check
+//   in legacy (psql: one AD_Process_Access row). Installed STOPPED (builtins.json installOnly): an admin starts it. Stop removes every row and the class.
+// Id band 9550001-9550999 (no seed row, no other bundle).
+const NOW = '2026-12-03 00:00:00';
+const STD = { ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100, entitytype: 'U' };
+const P_ID = 9550001, M_PROC = 9550001, TREE = 10, PARENT = 155, ROLES = [[0, 0]];   // [role, client of the access row]; every tenant's roles get theirs from the host (§PLUGIN-ROLE-ACCESS)
+
+const proc = Object.assign({ ad_process_id: P_ID, value: 'SQL_Doctor', name: 'SQL Doctor',
+  description: 'Read-only check of the books against the rules the ERP itself keeps (totals, ledger balance, posted flags, sequences, duplicates, stuck documents, import errors). Never writes.',
+  help: 'Runs the doctor\'s invariant checks over the books you see now. Each finding is a line of the process log: [CHECK-ID] what is wrong, with the record to open, then where the rule comes from in the legacy source and which ERP process repairs it. A check that had nothing to look at says so (inconclusive), it is never counted clean. DOC-STUCK needs the As-Of date: the doctor never reads the clock. Nothing is changed.',
+  accesslevel: '4', isreport: 'N', isdirectprint: 'N', classname: 'org.kernel.doctor.SQLDoctor', statistic_count: 0, statistic_seconds: 0, isbetafunctionality: 'N',
+  isserverprocess: 'N', showhelp: 'Y', allowmultipleexecution: 'N' }, STD);
+// [id, name, columnname, seq, ref, mandatory, length, default]
+const PARA = [[9550011, 'Checks (ids, blank = all)', 'Check', 10, 10, 'N', 500, null], [9550012, 'As-Of date (for stuck documents)', 'AsOfDate', 20, 15, 'N', 10, null],
+  [9550013, 'Stuck after (days)', 'StuckDays', 30, 11, 'N', 10, '30']]
+  .map((r) => Object.assign({ ad_process_para_id: r[0], ad_process_id: P_ID, name: r[1], columnname: r[2], seqno: r[3], ad_reference_id: r[4], ad_val_rule_id: null, ismandatory: r[5], fieldlength: r[6],
+    iscentrallymaintained: 'N', isrange: 'N', defaultvalue: r[7] }, STD));
+const access = (id, role, client) => { const r = Object.assign({ ad_role_id: role, isreadwrite: 'Y', ad_process_id: id, ad_process_access_uu: 'sql-doctor-process-' + role }, STD); r.ad_client_id = client; delete r.entitytype; return r; };
+const menu = Object.assign({ ad_menu_id: M_PROC, name: 'SQL Doctor', description: 'Read-only check of the books against the rules the ERP keeps', issummary: 'N', issotrx: 'Y', isreadonly: 'N',
+  action: 'P', ad_process_id: P_ID, iscentrallymaintained: 'Y' }, STD);
+const node = { ad_tree_id: TREE, node_id: M_PROC, parent_id: PARENT, seqno: 31, ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100 };
+
+export const manifest = {
+  id: 'org.kernel.doctor',
+  name: 'SQL Doctor (read-only System Admin process)',
+  version: '1.0.0',
+  engineVersion: '>=0.9.0',
+  requires: {},
+  chunks: { hot: ['./sql_doctor_process.mjs'] },
+  dictionary: [
+    { table: 'ad_process', idCol: 'ad_process_id', rows: [proc] },
+    { table: 'ad_process_para', idCol: 'ad_process_para_id', rows: PARA },
+    { table: 'ad_menu', idCol: 'ad_menu_id', rows: [menu] },
+    { table: 'ad_treenodemm', idCol: 'node_id', rows: [node] },
+    { table: 'ad_process_access', idCol: 'ad_process_access_uu', rows: ROLES.map((r) => access(P_ID, r[0], r[1])) }
+  ]
+};
+
+export async function activate() { console.log('§DOCTOR-PLUGIN start process=' + P_ID + ' class=' + proc.classname + ' roles=' + ROLES.map((r) => r[0]).join('/') + ' (dictionary staged by the host, refcounted)'); }
+export async function deactivate() { console.log('§DOCTOR-PLUGIN stop process=' + P_ID); }

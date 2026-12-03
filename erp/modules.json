@@ -1116,6 +1116,8 @@
   "plugins/pos_import_sales.mjs",
   "plugins/ninja_migrate.mjs",
   "plugins/ninja_migrate_process.mjs",
+  "plugins/sql_doctor.mjs",
+  "plugins/sql_doctor_process.mjs",
   "plugins/bim_document.mjs",
   "plugins/einvoice_my.mjs",
   "einvoice/einv_month.mjs",
