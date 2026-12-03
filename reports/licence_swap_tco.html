@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>All-in cost: commercial route vs BIM-OOTB</title>
+<title>TCO: commercial route vs BIM-OOTB</title>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -12,6 +12,7 @@
   html, body { background: #fff; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
   .page { width: 297mm; height: 210mm; padding: 9mm 13mm 6mm; display: flex; flex-direction: column; gap: 3mm; overflow: hidden; margin: 0 auto; }
   header h1 { font-size: 20px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
+  header h1 a.fn { color: #1b5fb0; text-decoration: none; border-bottom: none; font-weight: 800; padding: 0 2px; }
   header h1 b.o { color: var(--commercial); } header h1 b.b { color: var(--ootb); }
   .nav { font-size: 11.5px; margin-top: 3px; color: var(--ink2); }
   .nav a, footer a, .body a { color: #1b5fb0; text-decoration: none; border-bottom: 1px dotted #1b5fb0; cursor: pointer; }
@@ -102,7 +103,7 @@
 <div class="page">
 
 <header>
-  <h1>All-in, a mid-size builder's software costs <b class="o" data-b="h-com"></b> over 5 years (<span data-b="h-comy"></span> a year). The BIM-OOTB route: <b class="b" data-b="h-oot"></b> (<span data-b="h-ooty"></span> a year). Ahead from <b class="b" data-b="h-pay"></b>.</h1>
+  <h1>A mid-size builder's TCO<a class="fn" href="#d-tco" title="Total cost of ownership: see the breakdown">*</a> is <b class="o" data-b="h-com"></b> over 5 years (<span data-b="h-comy"></span> a year). The BIM-OOTB route: <b class="b" data-b="h-oot"></b> (<span data-b="h-ooty"></span> a year). Ahead from <b class="b" data-b="h-pay"></b>.</h1>
   <div class="nav">Drill in: <a href="#d-tco">What is in the cost</a><a href="#d-schedule">Year by year</a><a href="#d-time">Time saved</a><a href="#d-site">Site-mobile alternatives</a><a href="#d-sens">If we are wrong</a><a href="#d-assume">Assumptions</a><a href="#d-notes">Notes</a><a href="software_tco_cfo_paper.html" target="_blank" rel="noopener"><b>Discussion paper for finance →</b></a></div>
 </header>
 
@@ -165,7 +166,7 @@
 
 <footer>
   <ol>
-    <li><b>All-in counts every recurring item, with seat licences just one of them:</b> integration, hosting, support plans, training, administration and yearly price rises. <a href="#n6">[notes]</a> The rates are ESTIMATES from general industry experience, not their invoices; edit them in <a href="#d-assume">Assumptions</a>.</li>
+    <li><b>* TCO = total cost of ownership:</b> every recurring item over five years, with seat licences just one of them (integration, hosting, support plans, training, administration, yearly price rises). <a href="#d-tco"><b>See the breakdown</b></a> · <a href="#n6">[notes]</a> The rates are ESTIMATES from general industry experience, not their invoices; edit them in <a href="#d-assume">Assumptions</a>.</li>
     <li><b>Remote-site mobile is a phase 1 deliverable</b> <a href="#n1">[notes]</a>; the Build saving assumes it. Support covers delivered modules only; later modules toward the ERP dashboard are priced separately <a href="#n2">[notes]</a>.</li>
     <li><b>Time saved is a what-if</b> <a href="#n4">[notes]</a> (industry study, 10% recovered, base pay); the pilot measures it. <b>Seat counts are estimates</b> <a href="#n3">[notes]</a>: one renewal invoice replaces them.</li>
   </ol>
