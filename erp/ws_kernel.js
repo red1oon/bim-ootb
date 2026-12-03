@@ -38,6 +38,7 @@ function load(extraSql) {
     require('./ad_docvalue_overlay.js').ensure(db);
     require('./ad_site_task_overlay.js').ensure(db);   // W-SITE-TASK-ENSURE: Request Type "Site Task" + its Status Category (boot overlay, not in the hashed patches)
     require('./ad_taxcat_overlay.js').ensure(db);   // W-TAXCAT-OVERLAY: products without the legacy-mandatory tax category (boot overlay, not in the hashed patches)   // W-DOCVALUE-WF: document-value workflow rows (boot overlay, not in the hashed patches)   // HS3: legacy's official dictionary indexes on the physical tables (boot overlay, not in the hashed patches)
+    require('./ad_tables_overlay.js').ensure(db);   // W-AD-TABLES (UX_PARITY §NOTABLE-DDL): the dictionary's tables with no physical table, created EMPTY (boot overlay, after the hand-DDL overlays)
     return build(db);
   }); });
 }
