@@ -11,7 +11,7 @@
 'use strict';
 const path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2);
-const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit']);
+const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record']);
 const pos = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
 const S = require(path.join(__dirname, '..', 'mcp', 'code-facts', 'server.js'));   // reads --root / --compiler-root from the same argv
 const tool = n => S.TOOLS.find(t => t.name === n);
@@ -26,6 +26,7 @@ const VERBS = [
   ['last', 'last_logged_value', 'file', 'the last logged § values of a file', 'code-facts last viewer/scene.js'],
   ['context', 'context_for_file', 'file', 'everything the indexes say about one file', 'code-facts context viewer/cost_panel.js'],
   ['check', 'ship_check', 'base', 'the pre-ship checks, stop at the first failure', 'code-facts check'],
+  ['story', 'doctor_story', 'journal', 'a record\'s transactions from a kernel journal file: who, when, before -> after (read-only, no database)', 'code-facts story journal.jsonl --record c_invoice:100001'],
   ['doctor', 'doctor_findings', 'db', 'the SQL Doctor on a SQLite file: findings, the legacy line each rule comes from, the repair (read-only)', 'code-facts doctor erp/ad_seed.db --as-of 2026-12-03'],
 ];
 const EXTRA = [

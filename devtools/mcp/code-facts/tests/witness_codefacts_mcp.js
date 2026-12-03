@@ -60,7 +60,7 @@ const call = async (name, args) => { const r = await rpc('tools/call', { name, a
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
   const list = await rpc('tools/list', {});
   const tools = (list.result && list.result.tools) || [];
-  const WANT = ['where_is_field_set', 'where_is_field_used', 'what_is_tag', 'how_is_file_loaded', 'cost_if_deployed', 'last_logged_value', 'context_for_file', 'ship_check', 'doctor_findings'];
+  const WANT = ['where_is_field_set', 'where_is_field_used', 'what_is_tag', 'how_is_file_loaded', 'cost_if_deployed', 'last_logged_value', 'context_for_file', 'ship_check', 'doctor_findings', 'doctor_story'];
   const toolsOk = check('tools/list → ' + tools.length + ' tools, each with a description and an input schema', WANT.every(n => tools.some(t => t.name === n && t.description.length > 40 && t.inputSchema && t.inputSchema.type === 'object')) && tools.length === WANT.length);
 
   // fields: compare with the lib's own answer on the committed index (a field the lib resolves there, and whose line matches)

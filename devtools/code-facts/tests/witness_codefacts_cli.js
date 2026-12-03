@@ -31,6 +31,8 @@ function server(calls) {
 const cf = args => cp.spawnSync(process.execPath, [CF_FILE, ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
 
 (async () => {
+  // the story verb needs a journal file: made here through the kernel (sql/doctor/books.js), the same way the story witness makes it
+  { const Bk = require(path.join(ROOT, 'sql', 'doctor', 'books.js')), B = await Bk.open(); Bk.standardBooks(B); const jf = path.join(require('os').tmpdir(), 'cf-cli-journal-' + process.pid + '.jsonl'); fs.writeFileSync(jf, B.k.journal.map(e => JSON.stringify(e)).join('\n')); SAMPLE.journal = jf; process.on('exit', () => { try { fs.unlinkSync(jf); } catch (e) { /* gone */ } }); }
   const calls = VERBS.map(v => ({ verb: v[0], tool: v[1], args: { [v[2]]: SAMPLE[v[2]] }, argv: [v[0], SAMPLE[v[2]]] }));
   const got = await server(calls), list = got.get(1) && got.get(1).result && got.get(1).result.tools;
   const inconclusive = [];
