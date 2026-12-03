@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Licence cost: commercial route vs BIM-OOTB</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  :root {
+    --surface: #ffffff; --ink: #191919; --ink2: #666666; --grid: #e6e6e6;
+    --commercial: #f47230; --ootb: #257de0; --band: #f4f6f9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #fff; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .page { width: 297mm; height: 210mm; padding: 11mm 13mm 8mm; display: flex; flex-direction: column; gap: 4.5mm; overflow: hidden; margin: 0 auto; }
+  header h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
+  header h1 b.o { color: var(--commercial); } header h1 b.b { color: var(--ootb); }
+  header p { font-size: 12.5px; color: var(--ink2); margin-top: 3px; }
+  .main { display: grid; grid-template-columns: 1.55fr 1fr; gap: 7mm; flex: 1; min-height: 0; }
+  .chartbox { display: flex; flex-direction: column; min-height: 0; }
+  .chartbox h2, .side h2 { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); margin-bottom: 3px; }
+  #chart { width: 100%; flex: 1; min-height: 0; position: relative; }
+  svg text { font-family: inherit; fill: var(--ink2); font-size: 10.5px; }
+  svg .lbl { fill: var(--ink); font-weight: 600; font-size: 11.5px; }
+  svg .small { font-size: 10px; }
+  .legend { display: flex; gap: 16px; font-size: 11.5px; margin-top: 2px; }
+  .legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  #tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid #cfcfcf; border-radius: 6px; padding: 5px 8px; font-size: 11px; box-shadow: 0 1px 4px rgba(0,0,0,.12); display: none; white-space: nowrap; }
+  .side { display: flex; flex-direction: column; gap: 3.2mm; min-height: 0; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 2.6mm; }
+  .tile { background: var(--band); border-radius: 8px; padding: 7px 10px 8px; }
+  .tile .k { font-size: 10.5px; color: var(--ink2); }
+  .tile .v { font-size: 25px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; margin-top: 1px; }
+  .tile .n { font-size: 10.5px; color: var(--ink2); margin-top: 1px; line-height: 1.25; }
+  .tile.hero { background: #eaf2fc; } .tile.hero .v { color: var(--ootb); }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { text-align: left; font-weight: 600; color: var(--ink2); font-size: 10px; padding: 2px 4px; border-bottom: 1px solid #cfcfcf; }
+  td { padding: 3.2px 4px; border-bottom: 1px solid var(--grid); }
+  td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+  .stop { color: var(--ootb); font-weight: 600; } .keep { color: var(--ink2); font-weight: 600; }
+  tr.site td { background: #eaf2fc; font-weight: 600; }
+  tr.tot td { font-weight: 700; border-top: 1px solid #999; border-bottom: none; }
+  .band { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 3mm; align-items: stretch; }
+  .band .t { font-size: 11.5px; font-weight: 700; align-self: center; padding-right: 2mm; max-width: 34mm; line-height: 1.2; }
+  .band .c { background: var(--band); border-radius: 8px; padding: 5px 9px; font-size: 11px; line-height: 1.3; }
+  .band .c b { display: block; font-size: 13.5px; }
+  footer { font-size: 9.2px; color: var(--ink2); line-height: 1.35; border-top: 1px solid var(--grid); padding-top: 3px; }
+  footer ol { padding-left: 13px; } footer .tag { margin-top: 2px; }
+  .tile[data-go], .band .c[data-go], tr[data-go] { cursor: pointer; }
+  .tile[data-go]:hover, .band .c[data-go]:hover { outline: 2px solid #b9d3f2; }
+  .tile[data-go] .k::after, .band .c[data-go] b::after { content: " \25BE"; color: #9aa7b6; font-weight: 400; }
+  tr[data-go]:hover td { background: #dcebfb; }
+  .nav { font-size: 11.5px; margin-top: 4px; color: var(--ink2); }
+  .nav a, footer a { color: #1b5fb0; text-decoration: none; border-bottom: 1px dotted #1b5fb0; cursor: pointer; }
+  .nav a { margin-right: 10px; }
+  .drill { width: 297mm; margin: 0 auto 28px; background: #fff; padding: 6mm 13mm 10mm; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  .drill .bar { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .drill .bar h2 { font-size: 15px; } .drill .bar button { font: inherit; font-size: 12px; border: 1px solid #cfcfcf; background: #fff; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  details { border: 1px solid #dcdcdc; border-radius: 8px; margin-bottom: 8px; }
+  details[open] { border-color: #b9d3f2; }
+  summary { cursor: pointer; padding: 9px 12px; font-size: 13px; font-weight: 600; list-style: none; display: flex; gap: 8px; align-items: baseline; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "\25B8"; color: var(--ootb); display: inline-block; width: 12px; }
+  details[open] > summary::before { content: "\25BE"; }
+  summary span { font-weight: 400; color: var(--ink2); }
+  .body { padding: 2px 14px 12px; font-size: 12px; line-height: 1.45; }
+  .body table { font-size: 11.5px; margin: 4px 0 8px; }
+  .body h3 { font-size: 12px; margin: 8px 0 2px; }
+  .body ul { padding-left: 17px; } .body p { margin: 3px 0; }
+  .body td.sub { color: var(--ink2); }
+  .body tr.hl td { background: #eaf2fc; font-weight: 600; }
+  .warn { background: #fff4e5; border-left: 3px solid var(--commercial); padding: 5px 9px; margin: 6px 0; }
+  :target { scroll-margin-top: 10px; }
+  @media screen { body { background: #e9ecef; } .page { background: #fff; margin: 12px auto; box-shadow: 0 2px 10px rgba(0,0,0,.15); } }
+  @media print { .page { margin: 0; box-shadow: none; } .drill, .nav { display: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>A mid-size builder pays about <b class="o">RM369k a year</b> in licences. After the swap, <b class="b">RM114k</b>. Ahead from <b class="b">month 18</b>.</h1>
+  <p>Commercial route (incl. Build for remote-site mobile) versus BIM-OOTB route (incl. our first-phase fee). Cumulative spend, RM.</p>
+  <div class="nav">Drill in: <a href="#d-schedule">Year-by-year schedule</a><a href="#d-site">Remote-site mobile alternatives</a><a href="#d-sens">If estimates are wrong</a><a href="#d-notes">Notes &amp; sources</a></div>
+</header>
+
+<div class="main">
+  <div class="chartbox">
+    <h2>Cumulative spend over 5 years</h2>
+    <div id="chart"><div id="tip"></div></div>
+    <div class="legend">
+      <span><i style="background:var(--commercial)"></i>Commercial licences, no change</span>
+      <span><i style="background:var(--ootb)"></i>BIM-OOTB route (fee + seats kept)</span>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="tiles">
+      <div class="tile" data-go="d-schedule"><div class="k">Licence bill today</div><div class="v">RM369k<span style="font-size:12px;font-weight:600">/yr</span></div><div class="n">4 lines, 61 seats <u>ESTIMATE</u></div></div>
+      <div class="tile" data-go="d-schedule"><div class="k">After the swap</div><div class="v">RM114k<span style="font-size:12px;font-weight:600">/yr</span></div><div class="n">11 drawing seats kept; RM256k (69%) stops</div></div>
+      <div class="tile" data-go="d-schedule"><div class="k">Our first phase <u>PACKAGE</u></div><div class="v">RM247k</div><div class="n">USD10k × 6 months = USD60k; about 8 months of today's bill</div></div>
+      <div class="tile hero" data-go="d-schedule"><div class="k">Payback</div><div class="v">Month 18</div><div class="n">+RM903k after 5 years</div></div>
+    </div>
+
+    <div>
+      <h2>What stops, what stays (RM / yr)</h2>
+      <table>
+        <tr><th>Licence line</th><th class="r">Today</th><th class="r">After</th></tr>
+        <tr><td>Autodesk AEC: drawing / authoring</td><td class="r">144,690</td><td class="r keep">113,685 kept</td></tr>
+        <tr><td>BIM Collaborate Pro: coordination</td><td class="r">63,000</td><td class="r stop">0</td></tr>
+        <tr class="site" data-go="d-site"><td>Build: remote-site mobile</td><td class="r">100,050</td><td class="r stop">0</td></tr>
+        <tr><td>SYNCHRO 4D: planning</td><td class="r">61,554</td><td class="r stop">0</td></tr>
+        <tr class="tot"><td>Total</td><td class="r">369,294</td><td class="r">113,685</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="band">
+  <div class="t">If our estimates are wrong</div>
+  <div class="c" data-go="d-sens"><b>Half the seats: month 30</b>still +RM328k at year 5</div>
+  <div class="c" data-go="d-sens"><b>Twice the seats: month 12</b>+RM2.05m at year 5</div>
+  <div class="c" data-go="d-sens"><b>Cheaper site tool: month 19–21</b>Fieldwire instead of Build: +RM652k to +RM780k</div>
+</div>
+
+<footer>
+  <ol>
+    <li><b>Site mobile must close the loop in phase 1</b> <a href="#n1">[notes]</a>. Today the site issue log stays on the phone; the office cannot see or close it. The Build saving applies once the loop is delivered in phase 1. If it is not, Build stays: payback month 26, +RM453k at year 5.</li>
+    <li><b>Not costed</b> <a href="#n2">[notes]</a>: support after month 6 is assumed RM0; ERP, Primavera P6 and in-house IT are excluded.</li>
+    <li><b>Seat counts are estimates</b> <a href="#n3">[notes]</a> (no source says what is installed). One renewal invoice replaces every estimate.</li>
+  </ol>
+  <div class="tag">Illustrative, not a quote. <u>IMAGE</u> prices per seat from a supplied licence price list (excludes tax, integration, discounts); <u>PACKAGE</u> our first-phase fee; <u>FACT</u> Fieldwire list prices; <u>ESTIMATE</u> seats. USD1 = RM4.12. Old licences keep renewing during the 6-month build; the swap is live from month 7.</div>
+</footer>
+
+</div>
+
+
+<div class="drill" id="drill">
+  <div class="bar"><h2>Drill in</h2><button id="toggleAll" type="button">Expand all</button></div>
+
+
+  <details id="d-schedule">
+    <summary>Year-by-year schedule <span>commercial vs BIM-OOTB, line by line, RM</span></summary>
+    <div class="body">
+      <h3>Commercial route: what they pay</h3>
+      <table>
+        <tr><th>Line</th><th class="r">Seats</th><th class="r">Each year (Y1–Y5)</th><th class="r">5 years</th></tr>
+        <tr><td>Autodesk AEC (drawing / authoring)</td><td class="r">14</td><td class="r">144,690</td><td class="r">723,450</td></tr>
+        <tr><td>BIM Collaborate Pro (coordination)</td><td class="r">21</td><td class="r">63,000</td><td class="r">315,000</td></tr>
+        <tr class="hl"><td>Build (remote-site mobile)</td><td class="r">23</td><td class="r">100,050</td><td class="r">500,250</td></tr>
+        <tr><td>SYNCHRO 4D (planning)</td><td class="r">3</td><td class="r">61,554</td><td class="r">307,770</td></tr>
+        <tr class="tot"><td>Total</td><td class="r">61</td><td class="r">369,294</td><td class="r">1,846,470</td></tr>
+      </table>
+      <h3>BIM-OOTB route: what they pay (old licences renew through month 6; swap live from month 7)</h3>
+      <table>
+        <tr><th>Line</th><th class="r">Y1</th><th class="r">Y2</th><th class="r">Y3</th><th class="r">Y4</th><th class="r">Y5</th><th class="r">5 years</th></tr>
+        <tr><td>Autodesk AEC (11 drawing seats kept)</td><td class="r">129,188</td><td class="r">113,685</td><td class="r">113,685</td><td class="r">113,685</td><td class="r">113,685</td><td class="r">583,928</td></tr>
+        <tr><td>Collaborate Pro (our viewer + clash checks)</td><td class="r">31,500</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">31,500</td></tr>
+        <tr class="hl"><td>Build (our remote-site mobile)</td><td class="r">50,025</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">50,025</td></tr>
+        <tr><td>SYNCHRO 4D (our 4D / 5D)</td><td class="r">30,777</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">30,777</td></tr>
+        <tr><td>Our fee (USD10k × 6 = USD60k <u>PACKAGE</u>)</td><td class="r">247,200</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">247,200</td></tr>
+        <tr class="tot"><td>Total</td><td class="r">488,690</td><td class="r">113,685</td><td class="r">113,685</td><td class="r">113,685</td><td class="r">113,685</td><td class="r">943,430</td></tr>
+      </table>
+      <h3>Head to head</h3>
+      <table>
+        <tr><th></th><th class="r">Y1</th><th class="r">Y2</th><th class="r">Y3</th><th class="r">Y4</th><th class="r">Y5</th><th class="r">5 years</th></tr>
+        <tr><td>Commercial</td><td class="r">369,294</td><td class="r">369,294</td><td class="r">369,294</td><td class="r">369,294</td><td class="r">369,294</td><td class="r">1,846,470</td></tr>
+        <tr><td>BIM-OOTB</td><td class="r">488,690</td><td class="r">113,685</td><td class="r">113,685</td><td class="r">113,685</td><td class="r">113,685</td><td class="r">943,430</td></tr>
+        <tr class="tot"><td>Net for them</td><td class="r">−119,396</td><td class="r">+255,609</td><td class="r">+255,609</td><td class="r">+255,609</td><td class="r">+255,609</td><td class="r">+903,040</td></tr>
+        <tr><td>Running position</td><td class="r">−119k</td><td class="r">+136k</td><td class="r">+392k</td><td class="r">+647k</td><td class="r">+903k</td><td class="r"></td></tr>
+      </table>
+      <ul>
+        <li>Months 1–6 are RM41,200 a month worse than doing nothing (the fee); from month 7 they are RM21,301 a month better. Running net turns positive in <b>month 18</b>.</li>
+        <li>The fee, RM247,200, is about 8 months of today's RM30,775 monthly bill.</li>
+        <li>The BIM-OOTB route costs 51% of the commercial route over five years.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details id="d-site">
+    <summary>Remote-site mobile: what a commercial tool would cost <span>RM44k–100k a year for 23 site seats, per seat, growing with every site</span></summary>
+    <div class="body">
+      <table>
+        <tr><th>Commercial site tool</th><th class="r">Price per seat / yr</th><th class="r">23 site seats / yr</th><th class="r">5 years</th></tr>
+        <tr class="hl"><td>Autodesk Build (<u>IMAGE</u>)</td><td class="r">4,350</td><td class="r">100,050</td><td class="r">500,250</td></tr>
+        <tr><td>Fieldwire Business (<u>FACT</u>)</td><td class="r">3,164</td><td class="r">72,776</td><td class="r">363,878</td></tr>
+        <tr><td>Fieldwire Pro (<u>FACT</u>)</td><td class="r">1,928</td><td class="r">44,348</td><td class="r">221,738</td></tr>
+        <tr class="tot"><td>BIM-OOTB remote-site mobile</td><td class="r">no per-seat fee</td><td class="r">0</td><td class="r">0</td></tr>
+      </table>
+      <p>Build price is <u>IMAGE</u>; Fieldwire is USD39 / USD64 per user per month on annual billing (<u>FACT</u>, list price), × 12 × 4.12. Fieldwire Business Plus would be RM101k a year. Procore has no published price (volume-based, needs a quote), so it is left out. The rivals do more (RFIs, drawings, cost): this is not like-for-like.</p>
+      <ul>
+        <li>Our feature carries no per-seat fee: 30 site users instead of 23 costs us nothing extra, and a seat-priced tool grows by 30%.</li>
+        <li>The RM247k first-phase fee equals about 2.5 years of Build, or about 5.5 years of Fieldwire Pro, for this one feature.</li>
+        <li><b>Conditional:</b> this saving counts only once the site-to-office loop closes (<a href="#n1">note 1</a>).</li>
+      </ul>
+    </div>
+  </details>
+
+  <details id="d-sens">
+    <summary>If our estimates are wrong <span>seat mix and cheaper site tool, payback and 5-year net</span></summary>
+    <div class="body">
+      <h3>Seat mix (fee unchanged)</h3>
+      <table>
+        <tr><th>Seat mix</th><th class="r">Today / yr</th><th class="r">After / yr</th><th class="r">Stops / yr</th><th class="r">Payback</th><th class="r">5-yr net</th></tr>
+        <tr><td>Half the seats</td><td class="r">184,647</td><td class="r">56,842</td><td class="r">127,804</td><td class="r">month 30</td><td class="r">+327,920</td></tr>
+        <tr class="hl"><td>Estimate (this page)</td><td class="r">369,294</td><td class="r">113,685</td><td class="r">255,609</td><td class="r">month 18</td><td class="r">+903,040</td></tr>
+        <tr><td>Twice the seats</td><td class="r">738,588</td><td class="r">227,370</td><td class="r">511,218</td><td class="r">month 12</td><td class="r">+2,053,281</td></tr>
+      </table>
+      <h3>Which commercial site tool they would otherwise run (same swap, same fee)</h3>
+      <table>
+        <tr><th>Commercial site tool</th><th class="r">Commercial bill / yr</th><th class="r">Stops / yr</th><th class="r">Payback</th><th class="r">5-yr net</th></tr>
+        <tr class="hl"><td>Autodesk Build (this page)</td><td class="r">369,294</td><td class="r">255,609</td><td class="r">month 18</td><td class="r">+903,040</td></tr>
+        <tr><td>Fieldwire Business</td><td class="r">342,020</td><td class="r">228,335</td><td class="r">month 19</td><td class="r">+780,308</td></tr>
+        <tr><td>Fieldwire Pro</td><td class="r">313,592</td><td class="r">199,907</td><td class="r">month 21</td><td class="r">+652,382</td></tr>
+      </table>
+      <h3>If the site-mobile loop is not built in phase 1</h3>
+      <table>
+        <tr><th></th><th class="r">Stops / yr</th><th class="r">Payback</th><th class="r">5-yr net</th></tr>
+        <tr><td>Build stays (all other lines swap)</td><td class="r">155,559</td><td class="r">month 26</td><td class="r">+452,816</td></tr>
+      </table>
+      <p>It pays for itself inside three years even at half the estimated seats, and becomes decisive if the real seat count is higher.</p>
+    </div>
+  </details>
+
+  <details id="d-notes">
+    <summary>Notes &amp; sources <span>what is true today, what is not built, what is not costed</span></summary>
+    <div class="body">
+      <h3 id="n1">Note 1: remote-site mobile has to close the loop in phase 1</h3>
+      <table>
+        <tr><th>True today (demonstrated in testing)</th><th>Not built yet</th></tr>
+        <tr><td>The Viewer opens a saved building with no network.</td><td><b>The site issue log never leaves the phone:</b> the office cannot see, assign, answer or close it.</td></tr>
+        <tr><td>Site Camera stamps each photo with element, GPS, compass and time; the phone keeps an Open / Fixed log; Excel and BCF export.</td><td>The Viewer has <b>no team mode</b> yet.</td></tr>
+        <tr><td>Team changes are written locally first and pushed when the relay is reachable; WhatsApp / email hold messages until signal returns.</td><td>A site issue becoming a tracked request with its photo attachment is unbuilt.</td></tr>
+        <tr><td>Email-to-request intake has been demonstrated in testing.</td><td>Photo size on the relay is unmeasured; the relay on their own servers is unmeasured under load.</td></tr>
+      </table>
+      <p>Until the site-to-office loop exists the claim is "capture works offline, stamped with element, place and time, shared by WhatsApp"; it is not "replaces Build". If the loop is not built, Build stays: payback month 26, +RM453k at year 5 (<a href="#d-sens">table</a>).</p>
+
+      <h3 id="n2">Note 2: not costed</h3>
+      <ul>
+        <li>Support after month 6 is assumed RM0 (none stated).</li>
+        <li>ERP (earlier assumption: a mid-market ERP at USD80–250 per user per month for ~50 users), Primavera P6 planning and in-house IT are excluded.</li>
+        <li>Value that is not licence cost is not counted: site and project staff lose about 5.5 hours a week looking for information (FMI/PlanGrid 2018, US, <u>IND-STUDY</u>); rework runs about 0.4–2.4% of contract value, about half blamed on poor information (<u>IND-STUDY</u>, mostly US, older, self-reported). These are not this builder's measurements; the pilot measures them: issues raised per week, hours raise→answer, hours to close, trips from the office avoided, rework traced to a late issue.</li>
+      </ul>
+
+      <h3 id="n3">Note 3: seat counts are estimates</h3>
+      <ul>
+        <li>No source says which software this builder runs. The four lines are those on the supplied price list and the likely fit for a BIM-mandated design-and-build contractor. <b>One renewal invoice replaces every estimate.</b></li>
+        <li>Prices: supplied price list, 100-paid-user column ÷ 100, USD1 = RM4.12 (confirm on the day). Excludes tax, implementation, integration, extra training and negotiated discounts.</li>
+        <li>Swap: cloud coordination → model viewing and clash checks; Build → site photos, issues, checklists (remote, offline, phone); SYNCHRO → schedule and cost in 3D; view-only AEC seats → 2D-sheets-to-3D viewing. Kept: the 11 drafting seats that author drawings.</li>
+        <li>Licences renew evenly through the year; the fee is paid evenly over months 1–6; the swap is live from month 7.</li>
+      </ul>
+      <p><b>Sources:</b> supplied licence price list (Autodesk BIM Collaborate Pro, Build, AEC Collection; Bentley SYNCHRO 4D) · Fieldwire help centre pricing (list, annual billing) · FMI/PlanGrid <i>Construction Disconnected</i> (2018).</p>
+    </div>
+  </details>
+</div>
+
+<script>
+(function () {
+  // Inputs (RM): TCOAnalysis.md section 1 and 4.
+  var BILL_YR = 369294, KEPT_YR = 113685, FEE = 247200, BUILD_MONTHS = 6, N = 60;
+  var com = [0], oot = [0];
+  for (var m = 1; m <= N; m++) {
+    com.push(BILL_YR / 12 * m);
+    var inc = (m <= BUILD_MONTHS ? BILL_YR / 12 + FEE / BUILD_MONTHS : KEPT_YR / 12);
+    oot.push(oot[m - 1] + inc);
+  }
+  var cross = 0; for (var i = 1; i <= N; i++) { if (oot[i] <= com[i]) { cross = i; break; } }
+  window.__tco = { com60: Math.round(com[N]), oot60: Math.round(oot[N]), cross: cross };
+
+  var host = document.getElementById('chart'), tip = document.getElementById('tip');
+  var W = host.clientWidth || 640, H = host.clientHeight || 320;
+  var L = 46, R = 78, T = 12, B = 28, YMAX = 2000;
+  var x = function (mm) { return L + (W - L - R) * mm / N; };
+  var y = function (v) { return T + (H - T - B) * (1 - v / 1000 / YMAX); };
+  var s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Cumulative spend, commercial versus BIM-OOTB, crossing at month ' + cross + '">';
+  [0, 500, 1000, 1500, 2000].forEach(function (g) {
+    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g * 1000) + '" y2="' + y(g * 1000) + '" stroke="#e6e6e6"/>';
+    s += '<text x="' + (L - 6) + '" y="' + (y(g * 1000) + 3.5) + '" text-anchor="end">' + (g === 0 ? '0' : (g >= 1000 ? (g / 1000) + 'm' : g + 'k')) + '</text>';
+  });
+  [0, 6, 12, 18, 24, 36, 48, 60].forEach(function (t) {
+    s += '<text x="' + x(t) + '" y="' + (H - 12) + '" text-anchor="middle">' + t + '</text>';
+  });
+  s += '<text class="small" x="' + (L + (W - L - R) / 2) + '" y="' + (H - 1) + '" text-anchor="middle">months from start</text>';
+  // gap area after crossing
+  var a = '', b = '';
+  for (i = cross; i <= N; i++) { a += (i === cross ? 'M' : 'L') + x(i) + ',' + y(com[i]); }
+  for (i = N; i >= cross; i--) { a += 'L' + x(i) + ',' + y(oot[i]); }
+  s += '<path d="' + a + 'Z" fill="#257de0" opacity=".10"/>';
+  // gate line at month 6
+  s += '<line x1="' + x(6) + '" x2="' + x(6) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#999" stroke-dasharray="3 3"/>';
+  s += '<text class="small" x="' + (x(6) + 4) + '" y="' + (T + 10) + '">Month-6 gate: stop here and you are out RM247k</text>';
+  var pc = '', po = '';
+  for (i = 0; i <= N; i++) { pc += (i ? 'L' : 'M') + x(i) + ',' + y(com[i]); po += (i ? 'L' : 'M') + x(i) + ',' + y(oot[i]); }
+  s += '<path d="' + pc + '" fill="none" stroke="#f47230" stroke-width="2.5" stroke-linecap="round"/>';
+  s += '<path d="' + po + '" fill="none" stroke="#257de0" stroke-width="2.5" stroke-linecap="round"/>';
+  // crossing marker
+  var cx = x(cross - 0.4), cy = y(com[cross]);
+  s += '<circle cx="' + cx + '" cy="' + y(com[Math.round(cross - 0.4)] || com[cross]) + '" r="5" fill="#fff" stroke="#191919" stroke-width="2"/>';
+  s += '<text class="lbl" x="' + (cx + 12) + '" y="' + (cy + 34) + '">Payback: month ' + cross + '</text>';
+  // end labels
+  s += '<text class="lbl" x="' + (x(N) + 6) + '" y="' + (y(com[N]) + 4) + '" style="fill:#c4541a">RM1,846k</text>';
+  s += '<text class="lbl" x="' + (x(N) + 6) + '" y="' + (y(oot[N]) + 4) + '" style="fill:#1b5fb0">RM943k</text>';
+  s += '<text class="lbl" x="' + x(51) + '" y="' + (y(1130000)) + '" text-anchor="middle" style="fill:#1b5fb0">RM903k</text><text class="small" x="' + x(51) + '" y="' + (y(1130000) + 12) + '" text-anchor="middle" style="fill:#1b5fb0">kept by year 5</text>';
+  // direct names
+  s += '<text class="lbl" text-anchor="end" x="' + (x(30) - 6) + '" y="' + (y(com[30]) - 14) + '" style="fill:#c4541a">Commercial: RM30.8k every month</text>';
+  s += '<text class="small" x="' + (x(6) + 6) + '" y="' + (y(800000)) + '">Months 1–6: old licences</text><text class="small" x="' + (x(6) + 6) + '" y="' + (y(800000) + 12) + '">still renew, plus the fee</text>';
+  s += '<line id="xh" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="#191919" opacity="0"/>';
+  s += '</svg>';
+  host.insertAdjacentHTML('afterbegin', s);
+
+  var svg = host.querySelector('svg'), xh = svg.querySelector('#xh');
+  function fmt(v) { return 'RM' + Math.round(v / 1000).toLocaleString('en-US') + 'k'; }
+  svg.addEventListener('mousemove', function (e) {
+    var r = svg.getBoundingClientRect(), px = e.clientX - r.left;
+    var mm = Math.max(0, Math.min(N, Math.round((px - L) / (W - L - R) * N)));
+    xh.setAttribute('x1', x(mm)); xh.setAttribute('x2', x(mm)); xh.setAttribute('opacity', '.35');
+    tip.style.display = 'block'; tip.style.left = Math.min(W - 190, x(mm) + 10) + 'px'; tip.style.top = '30px';
+    tip.innerHTML = '<b>Month ' + mm + '</b><br>Commercial ' + fmt(com[mm]) + '<br>BIM-OOTB ' + fmt(oot[mm]) + '<br>' + (oot[mm] <= com[mm] ? 'Ahead by ' + fmt(com[mm] - oot[mm]) : 'Behind by ' + fmt(oot[mm] - com[mm]));
+  });
+  svg.addEventListener('mouseleave', function () { tip.style.display = 'none'; xh.setAttribute('opacity', '0'); });
+})();
+
+(function () {
+  var all = function () { return Array.prototype.slice.call(document.querySelectorAll('details')); };
+  function go(id) {
+    var el = document.getElementById(id); if (!el) return;
+    var d = el.tagName === 'DETAILS' ? el : el.closest('details');
+    if (d) d.open = true;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (history.replaceState) history.replaceState(null, '', '#' + id);
+  }
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-go]'); if (g) { go(g.getAttribute('data-go')); return; }
+    var a = e.target.closest('a[href^="#"]'); if (a) { e.preventDefault(); go(a.getAttribute('href').slice(1)); }
+  });
+  var btn = document.getElementById('toggleAll');
+  btn.addEventListener('click', function () {
+    var open = btn.textContent === 'Expand all';
+    all().forEach(function (d) { d.open = open; });
+    btn.textContent = open ? 'Collapse all' : 'Expand all';
+  });
+  if (/[?&]all\b/.test(location.search)) { all().forEach(function (d) { d.open = true; }); btn.textContent = 'Collapse all'; }
+  if (location.hash.length > 1) go(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>
