@@ -20,12 +20,8 @@
   .heropanel { display: grid; grid-template-columns: 1.25fr 3fr; gap: 3mm; }
   .big { background: #eaf2fc; border-radius: 10px; padding: 5px 12px 6px; cursor: pointer; }
   .big .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); font-weight: 600; }
-  .big .v { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.02; color: var(--ootb); }
-  .big .n { font-size: 10px; color: var(--ink2); line-height: 1.25; }
-  .split { display: flex; height: 7px; border-radius: 4px; overflow: hidden; margin-top: 4px; }
-  .split i { display: block; } .split .hard { background: var(--ootb); }
-  .split .soft { background: repeating-linear-gradient(45deg, #8db8ea, #8db8ea 3px, #cfe1f6 3px, #cfe1f6 6px); }
-  .split-l { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink2); margin-top: 2px; }
+  .big .v { font-size: 44px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.02; color: var(--ootb); }
+  .big .n { font-size: 10.5px; color: var(--ink2); line-height: 1.3; }
   .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; }
   .tile { background: var(--band); border-radius: 10px; padding: 5px 10px; display: flex; flex-direction: column; }
   .tile .k { font-size: 10.5px; color: var(--ink2); }
@@ -106,21 +102,20 @@
 <div class="page">
 
 <header>
-  <h1>All-in, a mid-size builder's software costs <b class="o" data-b="h-com"></b> over 5 years. The BIM-OOTB route: <b class="b" data-b="h-oot"></b>. Ahead from <b class="b" data-b="h-pay"></b>.</h1>
+  <h1>All-in, a mid-size builder's software costs <b class="o" data-b="h-com"></b> over 5 years (<span data-b="h-comy"></span> a year). The BIM-OOTB route: <b class="b" data-b="h-oot"></b> (<span data-b="h-ooty"></span> a year). Ahead from <b class="b" data-b="h-pay"></b>.</h1>
   <div class="nav">Drill in: <a href="#d-tco">What is in the cost</a><a href="#d-schedule">Year by year</a><a href="#d-time">Time saved</a><a href="#d-site">Site-mobile alternatives</a><a href="#d-sens">If we are wrong</a><a href="#d-assume">Assumptions (editable)</a><a href="#d-notes">Notes &amp; sources</a></div>
 </header>
 
 <section class="heropanel" aria-label="Highlights">
   <div class="big" data-go="d-tco">
-    <div class="k">5-year saving</div>
+    <div class="k">5-year all-in cost, amortised</div>
     <div class="v" data-b="big"></div>
-    <div class="n">all-in, after our fee and support, plus time recovered (conservative)</div>
-    <div class="split"><i class="hard" data-b="splitHard"></i><i class="soft" data-b="splitSoft"></i></div>
-    <div class="split-l"><span data-b="lblHard"></span><span data-b="lblSoft"></span></div>
+    <div class="n" data-b="bign"></div>
+    <div class="n" data-b="bign2"></div>
   </div>
   <div class="kpis">
+    <div class="tile" data-go="d-tco"><div class="k">5-year saving</div><div class="v" data-b="k-save"></div><div class="n" data-b="k-saven"></div></div>
     <div class="tile" data-go="d-schedule"><div class="k">Payback</div><div class="v" data-b="k-pay"></div><div class="n">all-in cash, after our fee and support</div></div>
-    <div class="tile" data-go="d-tco"><div class="k">All-in cost</div><div class="v" data-b="k-pct"></div><div class="n" data-b="k-pctn"></div></div>
     <div class="tile" data-go="d-time"><div class="k">Time recovered</div><div class="v"><span data-b="k-days"></span> <small>man-days</small></div><div class="n" data-b="k-timen"></div></div>
     <div class="tile" data-go="d-assume"><div class="k">Our cost <u>PACKAGE</u></div><div class="v">RM247k</div><div class="n" data-b="k-ours"></div></div>
   </div>
@@ -148,7 +143,7 @@
     <div>
       <h2 class="s">How our cost runs</h2>
       <div class="steps">
-        <div class="step"><b>Phase 1 (months 1–6): USD10k a month.</b> Build and deploy; old licences and overheads keep running meanwhile.</div>
+        <div class="step"><b>Phase 1 (months 1–6): USD10k a month.</b> Build and deploy; the old tools and their overheads keep running meanwhile.</div>
         <div class="step"><b>Continuity: 30% of phase 1 a year</b> (USD18k). Sustenance and support for the modules delivered.</div>
         <div class="step later"><b>More modules, e.g. ERP dashboard:</b> added step by step, each priced on its own. Cost grows as capability grows; not in these lines.</div>
       </div>
@@ -164,13 +159,13 @@
 </div>
 
 <div class="bottom" aria-label="Bottom line">
-  <div class="bl ootb"><b>Bottom line: a known cost, no lock-in, know-how that stays with you</b>MIT-licensed, open: runs on your own servers and phones; your data stays yours; your power users learn to run it. Cost stated up front: RM247k once, then 30% a year. Stop support and the software is still yours.</div>
-  <div class="bl comm"><b>Commercial route: renewals and extras you do not control</b>Seats renew yearly at the vendor's price, and integration, hosting, support plans, training and admin recur on top. Tools and data sit in the vendor's cloud. <a href="#n5">[notes]</a></div>
+  <div class="bl ootb"><b>Bottom line: free as in freedom, not a free lunch</b>Open and MIT-licensed: no lock-in, runs on your own servers and phones, your data stays yours, your power users learn to run it. The cost is stated up front: RM247k once, then 30% a year. Stop support and the software is still yours.</div>
+  <div class="bl comm"><b>Commercial route: recurring costs you do not control</b>Seats, integration, hosting, support plans, training and admin recur every year, and the vendor sets the renewal price. Tools and data sit in the vendor's cloud. <a href="#n5">[notes]</a></div>
 </div>
 
 <footer>
   <ol>
-    <li><b>All-in = licences + integration, hosting, support plans, training, administration and yearly price rises.</b> <a href="#n6">[notes]</a> The overhead rates are ESTIMATES from general industry experience, not their invoices; they are editable in <a href="#d-assume">Assumptions</a>. Licences alone are shown in <a href="#d-sens">If we are wrong</a>.</li>
+    <li><b>All-in counts every recurring item, with seat licences just one of them:</b> integration, hosting, support plans, training, administration and yearly price rises. <a href="#n6">[notes]</a> The rates are ESTIMATES from general industry experience, not their invoices; edit them in <a href="#d-assume">Assumptions</a>.</li>
     <li><b>Remote-site mobile is a phase 1 deliverable</b> <a href="#n1">[notes]</a>; the Build saving assumes it. Support covers delivered modules only; later modules toward the ERP dashboard are priced separately <a href="#n2">[notes]</a>.</li>
     <li><b>Time saved is a what-if</b> <a href="#n4">[notes]</a> (industry study, 10% recovered, base pay); the pilot measures it. <b>Seat counts are estimates</b> <a href="#n3">[notes]</a>: one renewal invoice replaces them.</li>
   </ol>
@@ -182,7 +177,7 @@
   <div class="dbar"><h2>Drill in</h2><button id="toggleAll" type="button">Expand all</button></div>
 
   <details id="d-tco">
-    <summary>What is in the cost <span>licences plus integration, hosting, support plans, training, administration and our fee, 5-year totals</span></summary>
+    <summary>What is in the cost <span>every cost and saving item side by side, 5-year totals and per year</span></summary>
     <div class="body" id="tcoBody"></div>
   </details>
 
@@ -197,7 +192,7 @@
   </details>
 
   <details id="d-site">
-    <summary>Remote-site mobile: what a commercial tool would cost <span>licence only, 23 site seats, per seat, growing with every site</span></summary>
+    <summary>Remote-site mobile: what a commercial tool would cost <span>seat price only, 23 site seats, growing with every site</span></summary>
     <div class="body">
       <table>
         <tr><th>Commercial site tool</th><th class="r">Price per seat / yr</th><th class="r">23 site seats / yr</th><th class="r">5 years (flat prices)</th></tr>
@@ -273,8 +268,8 @@
 
       <h3 id="n6">Note 6: how the all-in cost is built</h3>
       <ul>
-        <li><b>Counted, both routes:</b> licences; integration and upkeep (connectors, templates, scripts, BIM standards); hosting and storage; vendor support and success plans; training refreshers (course price × the share of staff retrained each year); administration (a share of one person's time); yearly price rises on renewal.</li>
-        <li><b>The overhead rates are ESTIMATES</b> from general industry experience, with no measurement behind them: the same ones are applied to the licences of each route, so they scale with what is kept. Replace them with their own invoices; the page recalculates. Licences alone is one row of <a href="#d-sens">If we are wrong</a>.</li>
+        <li><b>Counted, both routes:</b> seat licences; integration and upkeep (connectors, templates, scripts, BIM standards); hosting and storage; vendor support and success plans; training refreshers (course price × the share of staff retrained each year); administration (a share of one person's time); yearly price rises on renewal.</li>
+        <li><b>The overhead rates are ESTIMATES</b> from general industry experience, with no measurement behind them: the same ones are applied to the licences of each route, so they scale with what is kept. Replace them with their own invoices; the page recalculates. The first row of <a href="#d-sens">If we are wrong</a> removes them all.</li>
         <li><b>The BIM-OOTB route</b> keeps the overheads on the licences it keeps, adds its own hosting (their servers), the same administration time, our fee and our flat support fee. Training on our tools is assumed to be inside phase 1 and the support fee (to be confirmed in the agreement).</li>
         <li><b>Not counted:</b> tax, ERP, Primavera P6, productivity friction in cash (see Time saved), and rework avoided.</li>
       </ul>
@@ -296,7 +291,7 @@
     trainCourse: 3000, trainTurn: 0.15, adminFte: 0.5, wage: 57000, ownHost: 10000,
     recover: 0.10, siteUsers: 23, searchH: 5.5, weeks: 48, rate: 30
   };
-  var CATS = ['lic', 'int', 'host', 'sup', 'train', 'admin', 'ours'];
+  var CATS = ['lic', 'int', 'host', 'sup', 'esc', 'train', 'admin', 'ours'];
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function model(p) {
     var H = 120, s = p.scale, bm = p.buildMonths;
@@ -308,12 +303,13 @@
     var cumC = [0], cumO = [0], mC = [null], mO = [null], tvCum = [0], hrCum = [0];
     for (var m = 1; m <= H; m++) {
       var f = Math.pow(1 + p.esc, Math.floor((m - 1) / 12));
-      var c = { lic: Lc * f / 12, int: Lc * f * p.ovInt / 12, host: Lc * f * p.ovHost / 12, sup: Lc * f * p.ovSup / 12,
+      var ov = p.ovInt + p.ovHost + p.ovSup;
+      var c = { lic: Lc / 12, int: Lc * p.ovInt / 12, host: Lc * p.ovHost / 12, sup: Lc * p.ovSup / 12, esc: (f - 1) * Lc * (1 + ov) / 12,
                 train: seatsAll * p.trainTurn * p.trainCourse / 12, admin: p.adminFte * p.wage / 12, ours: 0 };
       var o;
       if (m <= bm) { o = clone(c); o.ours = p.fee / bm; }
       else {
-        o = { lic: Lk * f / 12, int: Lk * f * p.ovInt / 12, host: Lk * f * p.ovHost / 12 + p.ownHost / 12, sup: Lk * f * p.ovSup / 12,
+        o = { lic: Lk / 12, int: Lk * p.ovInt / 12, host: Lk * p.ovHost / 12 + p.ownHost / 12, sup: Lk * p.ovSup / 12, esc: (f - 1) * Lk * (1 + ov) / 12,
               train: keptSeats * p.trainTurn * p.trainCourse / 12, admin: p.adminFte * p.wage / 12, ours: p.supportPct * p.fee / 12 };
       }
       mC.push(c); mO.push(o);
@@ -342,8 +338,8 @@
 (function () {
   var T = window.TCO;
   var P = T.clone(T.DEF);
-  var COL = { lic: '#6b7280', int: '#00b894', host: '#f2a600', sup: '#ee7fac', train: '#6a4ce2', admin: '#008a17', ours: '#257de0' };
-  var NAME = { lic: 'Licences', int: 'Integration & upkeep', host: 'Hosting & storage', sup: 'Vendor support plans', train: 'Training refreshers', admin: 'Administration', ours: 'BIM-OOTB fee + support' };
+  var COL = { lic: '#6b7280', int: '#00b894', host: '#f2a600', sup: '#ee7fac', esc: '#92400e', train: '#6a4ce2', admin: '#008a17', ours: '#257de0' };
+  var NAME = { lic: 'Licences (seats)', int: 'Integration & upkeep', host: 'Hosting & storage', sup: 'Vendor support plans', esc: 'Yearly price rises', train: 'Training refreshers', admin: 'Administration', ours: 'BIM-OOTB fee + support' };
   var N = 60;
   var R = null;
 
@@ -424,14 +420,16 @@
     T.CATS.forEach(function (k) {
       var c = R.tc[k], o = R.to[k];
       rows += '<tr><td><i class="sw" style="background:' + COL[k] + '"></i>' + NAME[k] + '</td>' +
-        '<td class="r">' + n0(c) + '</td><td><span class="hb" style="width:' + (c / maxv * 120) + 'px;background:#f47230"></span></td>' +
-        '<td class="r">' + n0(o) + '</td><td><span class="hb" style="width:' + (o / maxv * 120) + 'px;background:#257de0"></span></td>' +
-        '<td class="r">' + sgn(c - o) + '</td></tr>';
+        '<td class="r">' + n0(c) + '</td><td><span class="hb" style="width:' + (c / maxv * 110) + 'px;background:#f47230"></span></td>' +
+        '<td class="r">' + n0(o) + '</td><td><span class="hb" style="width:' + (o / maxv * 110) + 'px;background:#257de0"></span></td>' +
+        '<td class="r">' + sgn(c - o) + '</td><td class="r">' + n0(c / 5) + '</td><td class="r">' + n0(o / 5) + '</td></tr>';
     });
-    rows += '<tr class="tot"><td>All-in total, 5 years</td><td class="r">' + n0(R.totC) + '</td><td></td><td class="r">' + n0(R.totO) + '</td><td></td><td class="r">' + sgn(R.totC - R.totO) + '</td></tr>';
+    rows += '<tr class="tot"><td>All-in cost</td><td class="r">' + n0(R.totC) + '</td><td></td><td class="r">' + n0(R.totO) + '</td><td></td><td class="r">' + sgn(R.totC - R.totO) + '</td><td class="r">' + n0(R.totC / 5) + '</td><td class="r">' + n0(R.totO / 5) + '</td></tr>' +
+      '<tr class="hl"><td>Saving: time recovered (what-if, <a href="#d-time">Time saved</a>)</td><td></td><td></td><td></td><td></td><td class="r">' + sgn(R.timeVal) + '</td><td></td><td class="r">' + n0(R.timeVal / 5) + '</td></tr>' +
+      '<tr class="tot"><td>Net benefit incl. time</td><td></td><td></td><td></td><td></td><td class="r">' + sgn(R.save5 + R.timeVal) + '</td><td></td><td></td></tr>';
     var pa = P.siteUsers; // unused
-    var h = '<table><tr><th>Cost line</th><th class="r">Commercial</th><th></th><th class="r">BIM-OOTB</th><th></th><th class="r">Saved</th></tr>' + rows + '</table>' +
-      '<p>Saved = commercial minus BIM-OOTB (positive: BIM-OOTB is cheaper). Every line below Licences is a cost a licence-only comparison never shows. Averaged over the five years, with phase 1 spread across them: <b>' + M(R.totC / 5) + ' a year</b> commercial against <b>' + M(R.totO / 5) + ' a year</b> BIM-OOTB.</p>' +
+    var h = '<table><tr><th>Item</th><th class="r">Commercial, 5 yrs</th><th></th><th class="r">BIM-OOTB, 5 yrs</th><th></th><th class="r">Saved, 5 yrs</th><th class="r">Per year, commercial</th><th class="r">Per year, BIM-OOTB</th></tr>' + rows + '</table>' +
+      '<p>Saved = commercial minus BIM-OOTB (positive: BIM-OOTB is cheaper). Per year = the 5-year total spread evenly (amortised), so phase 1 is carried across all five years. Seat licences are one item among eight; the rest are costs a seat price never shows. Averaged over the five years: <b>' + M(R.totC / 5) + ' a year</b> commercial against <b>' + M(R.totO / 5) + ' a year</b> BIM-OOTB.</p>' +
       '<h3>Licence lines, today and after the swap (RM / yr at today\'s prices)</h3>' +
       '<table><tr><th>Licence line</th><th class="r">Seats</th><th class="r">Today</th><th class="r">After</th></tr>' +
       '<tr><td>Autodesk AEC: drawing / authoring</td><td class="r">14</td><td class="r">144,690</td><td class="r keep">113,685 kept (11 seats)</td></tr>' +
@@ -503,9 +501,9 @@
     var S = SENS;
     function row(lab, r, hl) { return '<tr' + (hl ? ' class="hl"' : '') + '><td>' + lab + '</td><td class="r">' + n0(r.totC) + '</td><td class="r">' + n0(r.totO) + '</td><td class="r">' + (r.pay ? 'month ' + r.pay : 'beyond 10 yrs') + '</td><td class="r">' + sgn(r.save5) + '</td></tr>'; }
     var hd = '<tr><th></th><th class="r">Commercial, 5 yrs</th><th class="r">BIM-OOTB, 5 yrs</th><th class="r">Payback</th><th class="r">5-yr saving</th></tr>';
-    var h = '<h3>How much of the overhead is real</h3><table>' + hd +
-      row('Licences only (no overheads, no price rises: the old view)', S.licOnly) + row('Overheads at half', S.halfOv) + row('Assumptions as set (front page)', R, true) + row('Overheads at 1.5×', S.oneHalfOv) + '</table>' +
-      '<p>The overhead rates are estimates; this block shows what the answer is if they are wrong in either direction, down to none at all.</p>' +
+    var h = '<h3>How much of the overhead and price rise is real</h3><table>' + hd +
+      row('Seat prices only (no overheads, no price rises)', S.licOnly) + row('Overheads at half', S.halfOv) + row('Assumptions as set (front page)', R, true) + row('Overheads at 1.5×', S.oneHalfOv) + '</table>' +
+      '<p>The overhead rates are estimates; this block shows what the answer is if they are wrong in either direction, down to none at all (first row).</p>' +
       '<h3>Seat mix (fee and support unchanged)</h3><table>' + hd + row('Half the seats', S.halfSeats) + row('Estimate (front page)', R, true) + row('Twice the seats', S.dblSeats) + '</table>' +
       '<p>The support fee is fixed, so it weighs more on a smaller seat mix. Time saved is not in these tables; it scales with users and would add to every row.</p>' +
       '<h3>Which commercial site tool they would otherwise run (same swap, same fee and support)</h3><table>' + hd + row('Autodesk Build (front page)', R, true) + row('Fieldwire Business', S.fwBus) + row('Fieldwire Pro', S.fwPro) + '</table>' +
@@ -553,14 +551,12 @@
     R = T.model(P); SENS = sensRows();
     var timeTotal = R.timeVal, saveAll = R.save5 + timeTotal;
     set('h-com', M(R.totC)); set('h-oot', M(R.totO)); set('h-pay', R.pay ? 'month ' + R.pay : 'beyond 10 years');
-    set('big', M(saveAll));
-    var hardPct = R.save5 / saveAll * 100;
-    var sh = document.querySelector('[data-b="splitHard"]'), ss = document.querySelector('[data-b="splitSoft"]');
-    sh.style.width = hardPct + '%'; ss.style.width = (100 - hardPct) + '%';
-    set('lblHard', M(R.save5) + ' cash'); set('lblSoft', M(timeTotal) + ' time');
+    set('h-comy', M(R.totC / 5)); set('h-ooty', M(R.totO / 5));
+    set('big', M(R.totC));
+    set('bign', 'commercial route, 5 years: ' + M(R.totC / 5) + ' a year, every year.');
+    set('bign2', 'BIM-OOTB route: ' + M(R.totO) + ' = ' + M(R.totO / 5) + ' a year, with phase 1 spread across the five years.');
+    set('k-save', M(saveAll)); set('k-saven', M(R.save5) + ' cash + ' + M(timeTotal) + ' time recovered');
     set('k-pay', R.pay ? 'Month ' + R.pay : '&gt;10 yrs');
-    set('k-pct', '−' + Math.round((1 - R.totO / R.totC) * 100) + '%');
-    set('k-pctn', M(R.totC) + ' → ' + M(R.totO) + ' over 5 years (' + M(R.totC / 5) + ' → ' + M(R.totO / 5) + ' a year)');
     set('k-days', n0(R.timeDays)); set('k-timen', n0(R.timeHrs) + ' hours over 4.5 years <u>ESTIMATE</u>, worth ' + M(R.timeVal));
     set('k-ours', 'once (USD60k), then ' + M(P.fee * P.supportPct) + ' a year (' + Math.round(P.supportPct * 100) + '%) support');
     set('s-com', M(R.totC)); set('s-oot', M(R.totO));
@@ -568,9 +564,10 @@
     var key = ''; T.CATS.forEach(function (k) { key += '<span><i style="background:' + COL[k] + '"></i>' + NAME[k] + '</span>'; });
     document.getElementById('key').innerHTML = key;
     var S = SENS;
-    set('b1h', 'Licences only: ' + payTxt(S.licOnly)); set('b1t', 'no overheads, no price rises: ' + sgn(S.licOnly.save5 / 1000).replace(/^([+−])(.*)$/, '$1RM$2k') + ' at year 5');
-    set('b2h', 'Overheads at half: ' + payTxt(S.halfOv)); set('b2t', sgn(S.halfOv.save5 / 1000).replace(/^([+−])(.*)$/, '$1RM$2k') + ' at year 5');
-    set('b3h', 'Half the seats: ' + payTxt(S.halfSeats)); set('b3t', sgn(S.halfSeats.save5 / 1000).replace(/^([+−])(.*)$/, '$1RM$2k') + ' at year 5; time saved extra');
+    function sv(r) { return sgn(r.save5 / 1000).replace(/^([+−])(.*)$/, '$1RM$2k'); }
+    set('b1h', 'Overheads at half: ' + payTxt(S.halfOv)); set('b1t', sv(S.halfOv) + ' at year 5');
+    set('b2h', 'Half the seats: ' + payTxt(S.halfSeats)); set('b2t', sv(S.halfSeats) + ' at year 5; time saved extra');
+    set('b3h', 'Cheaper site tool: ' + payTxt(S.fwPro)); set('b3t', 'Fieldwire Pro instead of Build: ' + sv(S.fwPro) + ' at year 5');
     drawChart(); tcoBody(); schedBody(); timeBody(); sensBody();
     if (!keepInputs) assumeBody();
   }
