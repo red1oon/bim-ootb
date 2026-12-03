@@ -12,6 +12,7 @@ const ROOT = path.join(__dirname, '..', '..', '..'), CF = path.join(ROOT, 'devto
 const LIBF = path.join(ROOT, 'devtools', 'vscode', 'code-facts', 'lib', 'doctor_run.js'), SEED = path.join(ROOT, 'erp', 'ad_seed.db');
 const LEGACY = process.env.LEGACY_ROOT || path.join(os.homedir(), 'idempiere-dev-setup', 'idempiere'), HAVE_LEGACY = fs.existsSync(path.join(LEGACY, 'org.adempiere.base'));
 const say = s => process.stdout.write(s + '\n');
+function IXF0() { return path.join(ROOT, 'devtools', 'hover', 'erp_index.json'); }
 let judged = 0, failed = 0, incon = 0;
 const ok = (key, rule, cond, info) => { judged++; if (!cond) failed++; say('  §DOCV-CHECK key=' + key + ' ' + (cond ? 'OK' : 'FAIL') + ' rule="' + rule + '"' + (cond ? '' : ' got=' + JSON.stringify(info).slice(0, 400))); };
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
@@ -44,6 +45,30 @@ function mapOf(lines) { const m = {}; lines.forEach(l => { const x = /^\[([A-Z-]
     rules.forEach(m => { const f = m[5].replace(/:\d+$/, ''), n = Number(m[6]), ls = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n') : []; const hit = ls.length >= n && ls[n - 1].indexOf(m[3]) >= 0 && Number(m[2]) === n; if (hit) good++; else bad.push(m[1] + ':' + m[2]); });
     ok('V1b-link-lands-on-symbol', 'every vscode:// link names an existing file and a line whose text holds the cited symbol (' + good + ' of ' + rules.length + ')', rules.length > 0 && good === rules.length, bad);
   }
+  // ── V2: J2, a finding names the ERP code that owns its table (the hover lane's relation is the oracle) ──
+  const gx = cp.spawnSync(process.execPath, [path.join(ROOT, 'devtools', 'hover', 'gen_erp_index.js'), '--root', ROOT], { encoding: 'utf8' });
+  const IXF = path.join(ROOT, 'devtools', 'hover', 'erp_index.json');
+  if (gx.status !== 0 || !fs.existsSync(IXF)) { incon++; say('§DOCV-V2 INCONCLUSIVE why=erp_index.json could not be produced: ' + (gx.stderr || gx.stdout).slice(0, 120)); }
+  else {
+    const IX = JSON.parse(fs.readFileSync(IXF, 'utf8')), HOV = require(path.join(ROOT, 'devtools', 'hover', 'erp_hover.js')), KINDS = ['model', 'docaction', 'validator'];
+    const oracle = (t) => KINDS.reduce((a, k) => a.concat(HOV.sitesOf(IX, k, (e) => e.key === String(t).toLowerCase())), []);   // sitesOf returns 'file:line' strings
+    const vr = cf(['doctor', SEED, '--as-of', '2026-12-03', '--legacy-root', LEGACY, '--limit', '3']).stdout.split('\n');   // run again AFTER the index exists
+    const byCheck = {}; let cur = null;
+    vr.forEach((l) => { const m = /^\[([A-Z-]+)\] (FOUND|CLEAN|INCONCLUSIVE|CRASHED)/.exec(l); if (m) { cur = m[1]; byCheck[cur] = {}; return; }
+      const c = /^  code: (\S+?): (.*)$/.exec(l); if (c && cur) { const t = c[1]; (byCheck[cur][t] = byCheck[cur][t] || { sites: [], more: 0, none: false, summary: null });
+        const x = /^(model|docaction|validator|column-callout) .* (\S+:\d+)  vscode:\/\/file(\/\S+):(\d+)$/.exec(c[2]);
+        if (x) byCheck[cur][t].sites.push({ at: x[2], url: x[3] + ':' + x[4] }); else if (/none registered in the ERP index/.test(c[2])) byCheck[cur][t].none = true; else { const mm = /^\((\d+) registrations, the first 6 shown; (\d+) more\)/.exec(c[2]); if (mm) byCheck[cur][t].summary = { total: Number(mm[1]), more: Number(mm[2]) }; } } });
+    let tabsN = 0, tabsOk = 0, urlOk = 0, urlN = 0; const badT = [], badU = []; let noneN = 0, noneOk = 0;
+    Object.keys(byCheck).forEach((id) => Object.keys(byCheck[id]).forEach((t) => { const v = byCheck[id][t], want = oracle(t); tabsN++;
+      const shown = v.sites.map((x) => x.at), total = v.summary ? v.summary.total : shown.length;
+      const ok = v.none ? want.length === 0 : (shown.every((a) => want.indexOf(a) >= 0) && total === want.length && shown.length === Math.min(6, want.length)); if (v.none) noneN++; if (v.none && want.length === 0) noneOk++;
+      if (ok) tabsOk++; else if (badT.length < 3) badT.push(id + ':' + t + ' shown=' + shown.length + ' want=' + want.length);
+      v.sites.forEach((x) => { urlN++; const f = x.url.replace(/:\d+$/, ''), n = Number(x.url.split(':').pop()); if (fs.existsSync(f) && fs.readFileSync(f, 'utf8').split('\n').length >= n && n > 0) urlOk++; else if (badU.length < 3) badU.push(x.url); }); }));
+    say('§DOCV-V2 checks_with_code_lines=' + Object.keys(byCheck).filter((id) => Object.keys(byCheck[id]).length).length + ' (check,table) pairs=' + tabsN + ' none_registered=' + noneN);
+    ok('V2a-code-lines-equal-the-hover-relation', 'for every (check, table) pair the verb names (X of N = ' + tabsOk + ' of ' + tabsN + '), the registrations shown are in, and counted against, the hover lane\'s own sitesOf for that table (capped at 6, the rest counted)', tabsN > 0 && tabsOk === tabsN, badT);
+    ok('V2b-links-land', 'every vscode:// code link names an existing file with that line (' + urlOk + ' of ' + urlN + ')', urlN > 0 && urlOk === urlN, badU);
+    ok('V2c-none-and-missing-index-said', 'a table with no registration prints `none registered` (' + noneOk + ' of ' + noneN + ' agree with the oracle, and at least one occurs); with no index the verb prints its own line and no file', noneN > 0 && noneOk === noneN && await (async () => { const t = fs.mkdtempSync(path.join(os.tmpdir(), 'docv-noix-')); fs.mkdirSync(path.join(t, 'erp')); fs.symlinkSync(path.join(ROOT, 'sql'), path.join(t, 'sql')); fs.symlinkSync(path.join(ROOT, 'erp', 'sqljs'), path.join(t, 'erp', 'sqljs')); const R = await require(LIBF).run(t, { db: SEED, as_of: '2026-12-03', check: 'DOC-STATUS-PROCESSED', legacy_root: LEGACY, limit: 1 }); fs.rmSync(t, { recursive: true, force: true }); return /code: erp index not found/.test(R.text) && !/code: c_invoice: (model|validator)/.test(R.text); })(), {});
+  }
   // ── V6: refusals say INCONCLUSIVE / ERROR with the reason and list no finding ──
   const nodb = path.join(tmp, 'missing.db'), txt = path.join(tmp, 'plain.db'), bare = path.join(tmp, 'bare.db');
   fs.writeFileSync(txt, 'this is not a database\n'); const b = new SQL.Database(); b.run('CREATE TABLE t(x)'); fs.writeFileSync(bare, Buffer.from(b.export()));
@@ -66,6 +91,17 @@ function mapOf(lines) { const m = {}; lines.forEach(l => { const x = /^\[([A-Z-]
     { id: 'M3-writes-the-file', from: 'const bytes = fs.readFileSync(dbFile);', to: 'const bytes = fs.readFileSync(dbFile); fs.writeFileSync(dbFile, bytes);', judge: 'V5' },
     { id: 'M4-dictionary-check-removed', from: 'try { q("SELECT 1 FROM ad_table LIMIT 1"); q("SELECT 1 FROM ad_column LIMIT 1"); }', to: 'try { }', judge: 'V6' },
   ];
+  // V2d: a mutant of check_links.js (ownerSites matching a key PREFIX): the same V2a judge must see it; an unmutated copy must NOT be seen
+  if (fs.existsSync(IXF0())) {
+    const mk = (mut) => { const t = fs.mkdtempSync(path.join(os.tmpdir(), 'docv-j2-')); fs.cpSync(path.join(ROOT, 'sql'), path.join(t, 'sql'), { recursive: true }); fs.mkdirSync(path.join(t, 'erp')); fs.symlinkSync(path.join(ROOT, 'erp', 'sqljs'), path.join(t, 'erp', 'sqljs')); fs.mkdirSync(path.join(t, 'devtools', 'hover'), { recursive: true }); fs.copyFileSync(IXF0(), path.join(t, 'devtools', 'hover', 'erp_index.json'));
+      const f = path.join(t, 'sql', 'doctor', 'check_links.js'), src = fs.readFileSync(f, 'utf8'); if (mut) { if (src.split("&& e.key === t) out.push").length !== 2) return null; fs.writeFileSync(f, src.replace("&& e.key === t) out.push", "&& e.key.indexOf(t) === 0) out.push")); } return t; };
+    const j2 = async (t) => { const R = await require(LIBF).run(t, { db: SEED, as_of: '2026-12-03', check: 'DOC-STATUS-PROCESSED,POSTED-VS-FACT', legacy_root: LEGACY, limit: 1 }); const IX = JSON.parse(fs.readFileSync(IXF0(), 'utf8')), HOV = require(path.join(ROOT, 'devtools', 'hover', 'erp_hover.js'));
+      const want = {}; let cc = null; R.text.split('\n').forEach((l) => { const h = /^\[([A-Z-]+)\] (FOUND|CLEAN|INCONCLUSIVE)/.exec(l); if (h) cc = h[1]; const c = /^  code: (\S+?): (model|docaction|validator) /.exec(l); if (c) { const k = cc + '|' + c[1]; want[k] = (want[k] || 0) + 1; } });
+      return Object.keys(want).some((k) => want[k] !== Math.min(6, ['model', 'docaction', 'validator'].reduce((a, kd) => a + HOV.sitesOf(IX, kd, (e) => e.key === k.split('|')[1]).length, 0))); };
+    const tc = mk(false), tm = mk(true); const ctl = await j2(tc), mut = tm ? await j2(tm) : null; [tc, tm].forEach((t) => t && fs.rmSync(t, { recursive: true, force: true }));
+    ok('V7-M5-j2-control', 'the unmutated copy is not caught by V2a (so a catch means something)', ctl === false, { ctl });
+    ok('V7-M5-j2-prefix-key', 'ownerSites matching a table-name PREFIX (c_invoice also takes c_invoiceline ...) is killed by V2a', mut === true, { mut });
+  }
   let killed = 0, crashed = 0;
   // evalMut(m, control): runs the mirror (rewritten, or identical for the CONTROL) and returns { thrown, caught, out }; the same judge decides both
   function evalMut(m, control) {
