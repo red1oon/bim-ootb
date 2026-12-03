@@ -27,6 +27,7 @@ const lens = require(path.join(LIB, 'lens_index'));
 const ship = require(path.join(LIB, 'ship'));
 const fileContext = require(path.join(LIB, 'file_context'));
 const appRefs = require(path.join(LIB, 'app_refs'));
+const doctorRun = require(path.join(LIB, 'doctor_run'));
 
 const argv = process.argv.slice(2);
 const arg = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
@@ -131,6 +132,11 @@ const TOOLS = [
     description: 'Everything the repo\'s own indexes say about ONE file, in one answer: its header comment, how it reaches a user (start-up / offline cache / not loaded at start, and the cache-bump command if it needs one), the shared-object fields whose write site is in it, and each ' + SEC + 'TAG it prints with its spec place and last provable logged value (or the named reason none is shown). Call this before reading or editing a file you do not know.',
     inputSchema: { type: 'object', properties: { file: { type: 'string', description: 'Path relative to the repo root, e.g. viewer/cost_panel.js' } }, required: ['file'] },
     async run(a) { return fileContext.build(ROOT, relOf(a.file), { fields: await fields(), tagIndex: tagIndex(), extraLogDirs: EXTRA_LOGS }).text; } },
+  { name: 'doctor_findings',
+    description: 'The SQL Doctor on a SQLite file (read-only): runs its invariant checks over the books (document totals, ledger balance, posted flags, sequences, duplicates, stuck documents, import errors) and lists each finding with the legacy source line the rule comes from (a vscode:// link) and the ERP process that repairs it. A check that had nothing to look at says INCONCLUSIVE, never clean. Needs the file to carry the AD dictionary. DOC-STUCK needs as_of (the tool never reads the clock). Writes nothing, opens no network connection.',
+    inputSchema: { type: 'object', properties: { db: { type: 'string', description: 'Path of the SQLite file (e.g. erp/ad_seed.db or a saved tenant)' }, check: { type: 'string', description: 'Check ids, comma separated (default: all)' },
+      as_of: { type: 'string', description: 'YYYY-MM-DD for DOC-STUCK' }, stuck_days: { type: 'number', description: 'default 30' }, legacy_root: { type: 'string', description: 'iDempiere source tree for the line numbers (default ~/idempiere-dev-setup/idempiere)' }, limit: { type: 'number', description: 'findings printed per check (default 20)' } }, required: ['db'] },
+    async run(a) { return (await doctorRun.run(ROOT, a)).text; } },
   { name: 'ship_check',
     description: 'Runs the repo\'s pre-ship checks on the working tree and stops at the first failure: node --check on the JS files that differ from the base ref, the service-worker precache audit, and the bump rule (a precached file changed while that app\'s CACHE_VERSION did not). Read-only. Returns the ' + SEC + 'SHIP_* lines.',
     inputSchema: { type: 'object', properties: { base: { type: 'string', description: 'git ref to compare against (default origin/main)' } } },
