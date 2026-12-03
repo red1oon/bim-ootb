@@ -7,7 +7,7 @@
 //            (Env.IsShowTechnicalInfOnHelp, P|IsShowTechnicalInfOnHelp); with no field focused, the message PlaceCursorIntoField.
 //   Text is written as legacy writes it (raw, not escaped: the dictionary's own text, the same trust as legacy's Html component).
 //   The developer's view (ColumnName · referenceType) goes to the §FIELD_HELP log line only, never to a person's tooltip.
-// Falsifiers (W-FIELD-HELP): FH_BREAK=devtitle restores the old developer tooltip (F1+F2 FAIL) · nohelp leaves the panel empty (F3 FAIL).
+// Falsifiers (W-FIELD-HELP): FH_BREAK=devtitle restores the old developer tooltip (F1+F2 FAIL) · nohelp leaves the panel empty (F3 FAIL) · nohover installs no hover listener (H1a-c FAIL, §7.2).
 (function (root) {
   'use strict';
   var BREAK = (typeof process !== 'undefined' && process.env && process.env.FH_BREAK) || (root && root.__FH_BREAK) || '';
@@ -75,14 +75,49 @@
     var i = info(_shown);
     console.log('§FIELD_HELP focus=' + (i ? i.columnName + ' · ' + i.referenceType + ' header=' + JSON.stringify(i.header) + ' desc=' + i.description.length + ' help=' + i.help.length : 'none'));
   }
-  // bindPanel(panelEl, scopeEl, opts): the panel follows focus inside scopeEl; opts {tech, place}
+  // bindPanel(panelEl, scopeEl, opts): the panel follows focus inside scopeEl, and (§7.2, owner 2026-12-03) the pointer; opts {tech, place, ignore, hoverFor}
+  //   hover = what the pointer is over, in this order: a registered field (the focus rendering), opts.hoverFor(el) -> {kind, f} (the page's own: a menu entry), any element with a title / aria-label
+  //   (its words, escaped). opts.ignore = the panel's own box: moving over it changes nothing, so it can be read. One delegated listener pair, no per-element wiring; nothing runs while the panel is not visible.
+  var _focus = null, _hoverT = null, _leaveT = null, _hovered = false;
+  function esc(v) { return str(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function titled(el, scope) {
+    for (var e = el; e && e.nodeType === 1; e = e.parentNode) {
+      var t = str(e.getAttribute('title') || e.getAttribute('aria-label')).trim();
+      if (t) { var vis = str(e.textContent).trim().replace(/\s+/g, ' ').slice(0, 60); var word = /[A-Za-z0-9]/.test(vis); return { name: esc(word && vis !== t ? vis : t), description: word && vis !== t ? esc(t) : '' }; }   // an icon-only button (a glyph, no letters): its title is the header
+      if (e === scope) break;
+    }
+    return null;
+  }
+  function hoverOf(el, scope) {
+    var f = fieldOf(el); if (f) return { kind: 'field', f: f };
+    if (_opts.hoverFor) { var h = _opts.hoverFor(el); if (h && h.f) return { kind: h.kind || 'custom', f: h.f }; }
+    var t = titled(el, scope); return t ? { kind: 'title', f: t } : null;
+  }
+  function showHover(h) {
+    if (!_panel || _panel.offsetParent === null) return;   // a timer set while the panel was visible: the panel may have been hidden since (found by W-HELP-HOVER H1e)
+    _hovered = true; _panel.innerHTML = panelHtml(h.f, _opts); var i = info(h.f);
+    console.log('§FIELD_HELP hover=' + h.kind + ' ' + JSON.stringify(i.header.slice(0, 40)));
+  }
+  function bindHover(scopeEl) {
+    if (BREAK === 'nohover' || scopeEl.__fhHover) return; scopeEl.__fhHover = true;
+    scopeEl.addEventListener('mouseover', function (ev) {
+      if (!_panel || _panel.offsetParent === null) return;            // the panel is hidden or its Tool Tip section closed: no work
+      if (_opts.ignore && _opts.ignore.contains(ev.target)) return;   // reading the panel is not hovering the page
+      var h = hoverOf(ev.target, scopeEl);
+      clearTimeout(_hoverT); clearTimeout(_leaveT);
+      if (h) { _hoverT = setTimeout(function () { showHover(h); }, 150); }
+      else if (_hovered) _leaveT = setTimeout(function () { _hovered = false; show(_focus); }, 400);
+    });
+    scopeEl.addEventListener('mouseleave', function () { clearTimeout(_hoverT); if (_hovered) { clearTimeout(_leaveT); _leaveT = setTimeout(function () { _hovered = false; show(_focus); }, 400); } });
+  }
   function bindPanel(panelEl, scopeEl, opts) {
     _panel = panelEl; _opts = opts || {};
-    show(null);
+    show(_focus);
     if (scopeEl && !scopeEl.__fhBound) {
       scopeEl.__fhBound = true;
-      scopeEl.addEventListener('focusin', function (ev) { var f = fieldOf(ev.target); if (f) show(f); });
+      scopeEl.addEventListener('focusin', function (ev) { var f = fieldOf(ev.target); if (f) { _focus = f; _hovered = false; show(f); } });
     }
+    if (scopeEl) bindHover(scopeEl);
   }
   var api = { info: info, tooltip: tooltip, setTip: setTip, panelHtml: panelHtml, attach: attach, attachIn: attachIn, bindPanel: bindPanel, show: show,
     fieldOf: fieldOf, shown: function () { return _shown; } };

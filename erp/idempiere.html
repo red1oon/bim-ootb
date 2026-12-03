@@ -113,6 +113,14 @@
   #idmp-howto .hs-sub, #idmp-howto .hs-lang { color:#888; } #idmp-howto code { font-size:11px; }
   [dir=rtl] #idmp-help { border-left:none; border-right:1px solid var(--idmp-border); }
   @media (max-width:900px){ #idmp-help { display:none; } }
+  /* §7.2 (VOCAB_MESSAGE_CATALOG.md, owner 2026-12-03): a small edge tab on each side panel: one click scrolls the panel off / on. The tabs live in #idmp-main so they stay put when a panel is gone. */
+  .idmp-drawer-tab { position:absolute; top:50%; transform:translateY(-50%); z-index:30; width:14px; height:48px; padding:0; display:flex; align-items:center; justify-content:center;
+    font-size:9px; line-height:1; color:var(--idmp-muted, #667); background:var(--idmp-panel); border:1px solid var(--idmp-border); cursor:pointer; opacity:.55; transition:opacity .15s; }
+  .idmp-drawer-tab:hover, .idmp-drawer-tab:focus-visible { opacity:1; }
+  #idmp-tab-left { left:0; border-left:none; border-radius:0 6px 6px 0; }
+  #idmp-tab-right { right:0; border-right:none; border-radius:6px 0 0 6px; }
+  @media (max-width:900px){ #idmp-tab-right { display:none; } }
+  @media (max-width:760px){ #idmp-tab-left { display:none; } }
   /* ── Left menu panel ── */
   #idmp-menu {
     flex:0 0 262px; background:var(--idmp-panel); border-right:1px solid var(--idmp-border);
@@ -548,6 +556,7 @@
   </aside>
   <div id="idmp-menu-backdrop"></div>
   <main id="idmp-main">
+    <button id="idmp-tab-left" class="idmp-drawer-tab" type="button" title="Hide menu" aria-label="Hide menu">&#9664;</button><button id="idmp-tab-right" class="idmp-drawer-tab" type="button" title="Hide help" aria-label="Hide help">&#9654;</button>
     <div id="idmp-wintabs"></div>
     <div id="idmp-toolbar" style="display:none"></div>
     <div id="idmp-tabstrip" style="display:none"></div>
@@ -3304,6 +3313,28 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (g) console.log('§GRID-COLS tab=' + tab.name + ' cols=' + g.length + ' mobile=' + mobile + (cu ? ' custom=' + cu.custom : '') + ' [' + g.map(function (f) { return f.columnName; }).join(',') + ']');
     return g || _displayFields(tab);
   }
+  // §7.2 hover help for a menu entry (folder or leaf): the entry's Name as shown, Description from AD_Menu (else its window's / process's), Help from the window / process. Dictionary text only.
+  function _hoverMenu(el) {
+    var row = el && el.closest ? el.closest('#idmp-tree .idmp-row') : null; if (!row) return null;
+    var id = Number(row.dataset.menuId); if (!id) return null;
+    var r = _sqlRows('SELECT m.description AS d, w.description AS wd, w.help AS wh, p.description AS pd, p.help AS ph FROM ad_menu m LEFT JOIN ad_window w ON w.ad_window_id=m.ad_window_id LEFT JOIN ad_process p ON p.ad_process_id=m.ad_process_id WHERE m.ad_menu_id=' + id)[0] || {};
+    var nm = row.querySelector('.nm');
+    return { kind: 'menu', f: { name: escH(nm ? nm.textContent : ''), description: escH(r.d || r.wd || r.pd || ''), help: escH(r.wh || r.ph || '') } };
+  }
+  // §7.2 D1: the edge tabs. Left = the burger's own click (one implementation), glyph kept in step by the body class; right = show / hide #idmp-help for this session (no preference written).
+  function _drawerTabs() {
+    var L = $('idmp-tab-left'), R = $('idmp-tab-right'), aside = $('idmp-help'), main = $('idmp-main'); if (!L || !R || !aside || L.__dt) return; L.__dt = true;
+    var w = function () { return Math.round(main.getBoundingClientRect().width); };
+    var sync = function () {
+      var lo = !document.body.classList.contains('idmp-menu-collapsed'), ro = aside.style.display !== 'none';
+      L.innerHTML = lo ? '&#9664;' : '&#9654;'; L.title = L.ariaLabel = lo ? 'Hide menu' : 'Show menu';
+      R.innerHTML = ro ? '&#9654;' : '&#9664;'; R.title = R.ariaLabel = ro ? 'Hide help' : 'Show help';
+    };
+    L.addEventListener('click', function () { $('idmp-burger').click(); setTimeout(function () { sync(); console.log('§IDMP-DRAWER side=left open=' + !document.body.classList.contains('idmp-menu-collapsed') + ' mainW=' + w()); }, 230); });
+    R.addEventListener('click', function () { aside.style.display = aside.style.display === 'none' ? '' : 'none'; sync(); console.log('§IDMP-DRAWER side=right open=' + (aside.style.display !== 'none') + ' mainW=' + w()); });
+    new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); new MutationObserver(sync).observe(aside, { attributes: true, attributeFilter: ['style'] });
+    sync();
+  }
   // _helpPanelBind — the legacy East panel's Tool Tip widget. Shown unless the user's HelpCollapsed preference is Y
   //   (UserPreference.P_HELP_COLLAPSED, DEFAULT 'N'; DefaultDesktop.java e.setVisible(!helpCollapsed)); title = AD_Message ToolTip;
   //   with no field focused = PlaceCursorIntoField; entity type only with P|IsShowTechnicalInfOnHelp (Env.java:887-898).
@@ -3313,12 +3344,13 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var collapsed = pref('HelpCollapsed') === 'Y', tech = pref('IsShowTechnicalInfOnHelp') === 'Y';
     aside.style.display = collapsed ? 'none' : '';
     // §12: the panel's own words are AD_Message rows, in the screen language when its pack has them (legacy Msg.getMsg(ctx, …) reads AD_Message_Trl); English otherwise, as legacy
-    var helpWords = function () { $('idmp-help-title').textContent = _msgL('ToolTip', 'Tool Tip'); FieldHelp.bindPanel($('idmp-help-tooltip'), document.body, { tech: tech, place: _msgL('PlaceCursorIntoField', 'Place your cursor into a field on the screen') }); };
+    var helpWords = function () { $('idmp-help-title').textContent = _msgL('ToolTip', 'Tool Tip'); FieldHelp.bindPanel($('idmp-help-tooltip'), document.body, { tech: tech, ignore: aside, hoverFor: _hoverMenu, place: _msgL('PlaceCursorIntoField', 'Place your cursor into a field on the screen') }); };
     helpWords();
     if (!aside.__fhLang && window.ErpI18n) { aside.__fhLang = true; ErpI18n.onChange(function () { helpWords(); console.log('§FIELD_HELP panel words lang=' + ErpI18n.lang + ' place=' + JSON.stringify(_msgL('PlaceCursorIntoField', 'Place your cursor into a field on the screen'))); }); }
     if (!aside.__fhTitle) { aside.__fhTitle = true; $('idmp-help-title').addEventListener('click', function () { aside.classList.toggle('closed'); }); }   // Panel.setCollapsible(true)
     console.log('§FIELD_HELP panel bound collapsed=' + collapsed + ' tech=' + tech);
     _howtoBind();
+    _drawerTabs();
   }
   // §10 H2/H4 (VOCAB_MESSAGE_CATALOG.md): the How To widget — legacy's Context Help (HelpController.renderCtxHelp, ctxtype W) for the window in
   //   view, from the help pack's AD_CtxHelp-shaped rows, and a question box over the dictionary (HelpSearch). Links open windows on the role's menu.
