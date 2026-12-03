@@ -5,12 +5,14 @@
 //   sql_doctor_process.mjs) that runs the doctor's invariant checks (sql/doctor/checks.js, the ONE implementation, also run by node witnesses) over the books the user sees and answers as a
 //   process log: one line per finding "[CHECK-ID] detail" whose AD_Table_ID + Record_ID is the zoom link (legacy AD_PInstance_Log), plus the legacy source and the ERP process a repair goes
 //   through. THE PROCESS NEVER WRITES: no op is committed (W-SQL-DOCTOR-PLUGIN asserts ops=0). Three AD_Process_Para: Check (ids, empty = all), As-Of date (the doctor never reads the
-//   clock; DOC-STUCK is skipped, and said, without it), Stuck days. A menu leaf next to Sequence Check (General Rules); access for role 0 (System Administrator) only, like Sequence Check
-//   in legacy (psql: one AD_Process_Access row). Installed STOPPED (builtins.json installOnly): an admin starts it. Stop removes every row and the class.
+//   clock; DOC-STUCK is skipped, and said, without it), Stuck days. A menu leaf next to Sequence Check (General Rules); access for the System users and the GardenWorld Admin ONLY (owner 2026-12-03, §D10.17: parity debugging, never new clients).
+//   Installed STOPPED (builtins.json installOnly): the System Administrator starts it. Stop removes every row and the class.
 // Id band 9550001-9550999 (no seed row, no other bundle).
 const NOW = '2026-12-03 00:00:00';
 const STD = { ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100, entitytype: 'U' };
-const P_ID = 9550001, M_PROC = 9550001, TREE = 10, PARENT = 155, ROLES = [[0, 0]];   // [role, client of the access row]; every tenant's roles get theirs from the host (§PLUGIN-ROLE-ACCESS)
+// ACCESS (owner 2026-12-03, bim-compiler prompts/SQL_DOCTOR.md §D10.17): the doctor is a code-and-data-relationship tool, so ONLY the System users (SuperUser, System: roles 0 and 1000000, both 'System Administrator') and the GardenWorld
+//   reference client's admin (role 102, client 11) for parity debugging; NEVER a client born later. EXPLICIT rows: an explicit row beyond role 0 makes the host's role-access pass (plugin_registry.js §PLUGIN-ROLE-ACCESS) add nothing.
+const P_ID = 9550001, M_PROC = 9550001, TREE = 10, PARENT = 155, ROLES = [[0, 0], [1000000, 0], [102, 11]];   // [role, client of the access row]
 
 const proc = Object.assign({ ad_process_id: P_ID, value: 'SQL_Doctor', name: 'SQL Doctor',
   description: 'Read-only check of the books against the rules the ERP itself keeps (totals, ledger balance, posted flags, sequences, duplicates, stuck documents, import errors). Never writes.',
