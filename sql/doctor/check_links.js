@@ -35,4 +35,15 @@ function resolve(link, root) {
 }
 // attach(CHECKS[, links]): each check gains .links (the same object, not a copy); returns the ids that have none (a gap is said, never filled).
 function attach(CHECKS, links) { links = links || LINKS; var miss = []; CHECKS.forEach(function (c) { if (links[c.id]) c.links = links[c.id]; else miss.push(c.id); }); return miss; }
-module.exports = { LINKS: LINKS, resolve: resolve, attach: attach };
+// ownerSites(index, table, col) -> [{ kind, name, at }]: the ERP code that owns a TABLE (J2, SQL_DOCTOR.md §D10.13). THE hover lane's relation (devtools/hover/erp_hover.js sitesOf): a table's model / docaction /
+//   validator registrations are the index entries of that kind whose key is the lower-case table name; a column's callouts are column-callout entries keyed '<table>|<column>'. Pure; reads only the index
+//   (erp_index.json, written by node scripts/dev.js). [] means none registered (said by the caller, never guessed).
+function ownerSites(index, table, col) {
+  var t = String(table).toLowerCase(), c = col ? t + '|' + String(col).toLowerCase() : null, out = [];
+  ((index && index.entries) || []).forEach(function (e) {
+    if ((e.kind === 'model' || e.kind === 'docaction' || e.kind === 'validator') && e.key === t) out.push({ kind: e.kind, name: e.name, at: e.file + ':' + e.line });
+    else if (c && e.kind === 'column-callout' && e.key === c) out.push({ kind: e.kind, name: e.name, at: e.file + ':' + e.line });
+  });
+  return out;
+}
+module.exports = { LINKS: LINKS, resolve: resolve, attach: attach, ownerSites: ownerSites };
