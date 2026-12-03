@@ -294,6 +294,12 @@
   .idmp-procform .actions button.run { background:#2563eb; border-color:#2563eb; color:#fff; }
   .idmp-procform .err { margin-top:10px; color:#c0392b; font-size:12px; white-space:pre-wrap; }
   .idmp-procresult .msg { margin:8px 0; }
+  /* §D10.16 (bim-compiler prompts/SQL_DOCTOR.md): the process-log lines of a run (legacy ProcessInfoLog / AD_PInstance_Log), one row each; a row with a record is a zoom link */
+  .idmp-proclogs { margin:8px 0; max-height:48vh; overflow:auto; border:1px solid var(--idmp-border); border-radius:6px; font-size:12px; }
+  .idmp-proclogs .pl-row { padding:3px 8px; border-bottom:1px solid var(--idmp-border); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .idmp-proclogs .pl-row:last-child { border-bottom:none; }
+  .idmp-proclogs a.pl-link { color:var(--idmp-accent, #1a73e8); text-decoration:underline; cursor:pointer; }
+  .idmp-proclogs .pl-more { padding:4px 8px; color:#777; }
   .idmp-procresult.absent { border-left:4px solid #c0392b; }
   .idmp-procresult.absent .msg { color:#8a4040; }
   .idmp-procresult .ok-chip { display:inline-block; font-size:11px; font-weight:600; padding:2px 9px;
@@ -5487,6 +5493,34 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       return op;
     });
   }
+  // _zoomWindowFor(tableId, recordId) -> AD_Window_ID or 0: Env.getZoomWindowIDOrUU (org.compiere.util.Env.java:2461+): the table's AD_Window_ID; when the table has a PO window and the record is NOT a
+  //   sales transaction (DB.isSOTrx on the record), the PO window. (MZoomCondition and getWindowIDFromMenu are not in the twin: no window -> 0 -> plain text, never a dead link.) Role gate stays in _zoom.
+  function _zoomWindowFor(tableId, recId) {
+    var r; try { r = _sqlRows('SELECT tablename AS t, ad_window_id AS w, po_window_id AS pw FROM ad_table WHERE ad_table_id=' + Number(tableId))[0]; } catch (e) { return 0; }
+    if (!r || !r.w) return 0;
+    var w = Number(r.w);
+    if (r.pw && Number(r.pw) > 0 && recId > 0 && /^[a-z_][a-z0-9_]*$/i.test(r.t)) {
+      try { var so = _sqlRows('SELECT issotrx AS s FROM ' + r.t + ' WHERE ' + r.t + '_id=' + Number(recId))[0]; if (so && so.s === 'N') w = Number(r.pw); } catch (e) { /* no IsSOTrx column: a sales transaction, as DB.isSOTrx defaults */ }
+    }
+    return w;
+  }
+  // _procLogs(logs, proc): the lines a SvrProcess wrote with addLog, in order; a line with a table AND a record whose table has a zoom window is a link that opens that window on that record (AEnv.zoom). Text only (never HTML).
+  var PROC_LOG_CAP = 500;
+  function _procLogs(logs, proc) {
+    var box = el('div', 'idmp-proclogs'); box.setAttribute('data-proc-logs', String(logs.length));
+    var linked = 0, shown = 0;
+    logs.slice(0, PROC_LOG_CAP).forEach(function (l) {
+      var row = el('div', 'pl-row'), txt = l.msg == null ? '' : String(l.msg), tid = Number(l.tableId) || 0, rid = Number(l.recordId) || 0, wid = (tid > 0 && rid > 0) ? _zoomWindowFor(tid, rid) : 0;
+      if (wid) { var a = el('a', 'pl-link', txt); a.href = '#'; a.setAttribute('data-zoom-window', String(wid)); a.setAttribute('data-zoom-record', String(rid)); a.setAttribute('data-zoom-table-id', String(tid));
+        a.addEventListener('click', function (ev) { ev.preventDefault(); _zoom(wid, null, rid, 'proc-log'); }); row.appendChild(a); linked++; }
+      else row.appendChild(document.createTextNode(txt));
+      box.appendChild(row); shown++;
+    });
+    if (logs.length > PROC_LOG_CAP) box.appendChild(el('div', 'pl-more', '(+' + (logs.length - PROC_LOG_CAP) + ' more, the count is exact)'));
+    console.log('§PROC_LOGS process=' + ((proc && proc.id) || (proc && proc.name) || '?') + ' lines=' + logs.length + ' linked=' + linked + ' shown=' + shown);
+    return box;
+  }
+  window.__idmpProcLogs = { render: _procLogs, zoomWindowFor: _zoomWindowFor, renderResult: renderProcResult };   // witness hook (like __idmpFieldHelp): W-PROC-LOGS judges the render and the table -> window rule directly
   function renderProcResult(proc, res) {
     var absent = !res.dispatched;
     var pane = el('div', 'idmp-procpane idmp-procresult' + (absent ? ' absent' : ''));
@@ -5497,6 +5531,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // the spine's OWN message — the absent-handler text is ProcessUtil's, the honest card never reworded to "success".
     pane.appendChild(el('div', 'msg', res.message || ''));
     var r = res.result;
+    if (!absent && r && r.logs && r.logs.length) pane.appendChild(_procLogs(r.logs, proc));   // §D10.16: the run's process-log lines, ONE generic render (no per-process branch)
     if (!absent && r && r.lines) {
       var tbl = document.createElement('table'), tr;
       var isTB = r.totalDr !== undefined;
