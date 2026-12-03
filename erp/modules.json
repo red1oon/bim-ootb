@@ -1118,6 +1118,8 @@
   "plugins/ninja_migrate_process.mjs",
   "plugins/sql_doctor.mjs",
   "plugins/sql_doctor_process.mjs",
+  "plugins/dev_tools.mjs",
+  "plugins/dev_tools_process.mjs",
   "plugins/bim_document.mjs",
   "plugins/einvoice_my.mjs",
   "einvoice/einv_month.mjs",
