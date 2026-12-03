@@ -16,7 +16,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..', '..', '..'), CF_FILE = path.join(__dirname, '..', 'code-facts.js'), SERVER = path.join(ROOT, 'devtools', 'mcp', 'code-facts', 'server.js');
 const say = s => process.stdout.write(s + '\n');
 const { VERBS, EXTRA } = require(CF_FILE);
-const SAMPLE = { field: 'camera', tag: '§BUMP', file: 'viewer/scene.js', base: 'origin/main' };
+const SAMPLE = { field: 'camera', tag: '§BUMP', file: 'viewer/scene.js', base: 'origin/main', db: 'erp/ad_seed.db' };
 
 function server(calls) {
   return new Promise(resolve => {

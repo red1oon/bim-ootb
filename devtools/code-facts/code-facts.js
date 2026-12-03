@@ -11,7 +11,7 @@
 'use strict';
 const path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2);
-const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript']);
+const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit']);
 const pos = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
 const S = require(path.join(__dirname, '..', 'mcp', 'code-facts', 'server.js'));   // reads --root / --compiler-root from the same argv
 const tool = n => S.TOOLS.find(t => t.name === n);
@@ -26,6 +26,7 @@ const VERBS = [
   ['last', 'last_logged_value', 'file', 'the last logged § values of a file', 'code-facts last viewer/scene.js'],
   ['context', 'context_for_file', 'file', 'everything the indexes say about one file', 'code-facts context viewer/cost_panel.js'],
   ['check', 'ship_check', 'base', 'the pre-ship checks, stop at the first failure', 'code-facts check'],
+  ['doctor', 'doctor_findings', 'db', 'the SQL Doctor on a SQLite file: findings, the legacy line each rule comes from, the repair (read-only)', 'code-facts doctor erp/ad_seed.db --as-of 2026-12-03'],
 ];
 const EXTRA = [
   ['pure', 'the core-purity scan (W-CORE-PURE), its verdict line', 'code-facts pure'],
@@ -66,6 +67,8 @@ if (require.main === module) (async () => {
   const v = VERBS.find(x => x[0] === verb);
   if (!v) { process.stderr.write('code-facts: unknown verb "' + verb + '"\n' + help()); process.exit(1); }
   const a = {}; if (rest[0] != null) a[v[2]] = rest[0];
+  // a verb whose tool takes more than its one positional argument: its schema's other properties are read as --kebab-case flags (e.g. as_of -> --as-of)
+  Object.keys(tool(v[1]).inputSchema.properties || {}).forEach(p => { if (p === v[2]) return; const i = argv.indexOf('--' + p.replace(/_/g, '-')); if (i >= 0 && argv[i + 1] != null) a[p] = argv[i + 1]; });
   if (!rest.length && (tool(v[1]).inputSchema.required || []).includes(v[2])) { process.stderr.write('code-facts ' + v[0] + ' needs <' + v[2] + '>\n' + help(v[0])); process.exit(1); }
   process.stdout.write(String(await tool(v[1]).run(a)) + '\n');
 })().catch(e => { process.stderr.write('code-facts: ' + (e && e.message) + '\n'); process.exit(1); });
