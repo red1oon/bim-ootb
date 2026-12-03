@@ -1,5 +1,5 @@
 {
- "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1184", "depsDeclared": true,
+ "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1185", "depsDeclared": true,
  "depsReview": {"by":"owner","on":"2026-11-29","tool":"2d3ebb60d5d1c9f66fd6f71c9941d576f09dc269b1c62a6ac50905c3f98b7334"},
  "modules": {
   "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
@@ -67,6 +67,7 @@
   "erp/ad_toolbar.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/ERP_DEPTH_FILM.md"},
   "erp/ad_ui.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/ad_data.js","erp/ad_graph.js","erp/ad_parser.js"],"notDeps":[],"owner":""},
   "erp/ad_valrule.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
+  "erp/ad_views_overlay.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md"},
   "erp/ad_workflow.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "erp/bigdecimal.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "erp/bim_orders_overlay.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -482,6 +483,7 @@
    {"kind":"tag","as":"ad_docvalue_overlay.js"},
    {"kind":"tag","as":"ad_taxcat_overlay.js"},
    {"kind":"tag","as":"ad_tables_overlay.js"},
+   {"kind":"tag","as":"ad_views_overlay.js"},
    {"kind":"tag","as":"ad_site_task_overlay.js"},
    {"kind":"tag","as":"ad_dashboard_overlay.js"},
    {"kind":"tag","as":"ad_bim_link_rows.js"},
@@ -829,6 +831,7 @@
   "ad_docvalue_overlay.js",
   "ad_taxcat_overlay.js",
   "ad_tables_overlay.js",
+  "ad_views_overlay.js",
   "ad_site_task_overlay.js",
   "ad_dashboard_overlay.js",
   "ad_bim_link_rows.js",
