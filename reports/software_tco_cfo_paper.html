@@ -67,7 +67,7 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). N
   <li><b>The commercial route's TCO<a href="#counted" title="see the breakdown">*</a> is <span data-b="totC"></span> over five years</b> (<span data-b="totCy"></span> a year, amortised) for design, coordination, site capture and planning tools. Seat licences are <span data-b="licShare"></span> of that. The rest recurs every year: integration, hosting, support plans, training, administration and the vendor's yearly price rises.</li>
   <li><b>The BIM-OOTB route's TCO is <span data-b="totO"></span> over the same five years</b> (<span data-b="totOy"></span> a year). That includes the phase 1 fee, a flat support fee of 30% of phase 1 a year (<span data-b="support"></span>), the seats that stay, and its own hosting.</li>
   <li><b>The difference is <span data-b="save5"></span> in cash</b>, ahead from <b data-b="pay"></b>. A further <span data-b="timeVal"></span> is possible if 10% of the time spent searching for project information is recovered; that is a what-if, to be measured in the pilot.</li>
-  <li><b>The cash profile is front-loaded:</b> the extra outlay against doing nothing peaks at <span data-b="peak"></span> at month 6; year 1 costs <span data-b="y1gap"></span> more than doing nothing; every year from year 2 costs about <span data-b="y2gap"></span> less.</li>
+  <li><b>The cash profile is front-loaded:</b> the extra outlay against doing nothing peaks at <span data-b="peak"></span> at month 6; year 1 costs <span data-b="y1gap"></span> more than doing nothing; years 2 to 5 cost <span data-b="y2gap"></span> to <span data-b="y5gap"></span> less each year.</li>
   <li><b>The downside is bounded.</b> A stop at the gate costs phase 1 and nothing more, and the software stays with the company under the MIT licence.</li>
   <li><i>* TCO = total cost of ownership: every recurring item over five years, of which seat licences are one. The <a href="#counted">breakdown</a> lists all eight.</i></li>
   <li><b>Two inputs are estimates and carry much of the result:</b> the seat counts and the overhead rates. Section 5 shows how the answer moves if they are wrong; section 8 says how to replace them with the company's own invoices.</li>
@@ -147,7 +147,7 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). N
     fee: 247200, buildMonths: 6, supportPct: 0.30,                    // PACKAGE
     esc: 0.05, ovInt: 0.10, ovHost: 0.05, ovSup: 0.05,                // ESTIMATE
     trainCourse: 3000, trainTurn: 0.15, adminFte: 0.5, wage: 57000, ownHost: 10000,
-    recover: 0.10, siteUsers: 23, searchH: 5.5, weeks: 48, rate: 30
+    trainOotbAll: false, recover: 0.10, siteUsers: 23, searchH: 5.5, weeks: 48, rate: 30
   };
   var CATS = ['lic', 'int', 'host', 'sup', 'esc', 'train', 'admin', 'ours'];
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -168,7 +168,7 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). N
       if (m <= bm) { o = clone(c); o.ours = p.fee / bm; }
       else {
         o = { lic: Lk / 12, int: Lk * p.ovInt / 12, host: Lk * p.ovHost / 12 + p.ownHost / 12, sup: Lk * p.ovSup / 12, esc: (f - 1) * Lk * (1 + ov) / 12,
-              train: keptSeats * p.trainTurn * p.trainCourse / 12, admin: p.adminFte * p.wage / 12, ours: p.supportPct * p.fee / 12 };
+              train: (p.trainOotbAll ? seatsAll : keptSeats) * p.trainTurn * p.trainCourse / 12, admin: p.adminFte * p.wage / 12, ours: p.supportPct * p.fee / 12 };
       }
       mC.push(c); mO.push(o);
       var sc = 0, so = 0; CATS.forEach(function (k) { sc += c[k]; so += o[k]; });
@@ -211,7 +211,7 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). N
   set('totC', M(R.totC)); set('totCy', M(R.totC / 5)); set('totO', M(R.totO)); set('totOy', M(R.totO / 5));
   set('licShare', Math.round(R.tc.lic / R.totC * 100) + '%');
   set('save5', M(R.save5)); set('pay', payTxt(R)); set('timeVal', M(R.timeVal));
-  set('peak', M(peak)); set('y1gap', M(gaps[0])); set('y2gap', M(-gaps[1]));
+  set('peak', M(peak)); set('y1gap', M(gaps[0])); set('y2gap', M(-gaps[1])); set('y5gap', M(-gaps[4]));
   set('payNone', payTxt(none)); set('payBuild', payTxt(bld)); set('saveBuild', M(bld.save5));
 
   document.getElementById('kpis').innerHTML =
@@ -273,6 +273,7 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). N
     ['Yearly price rise (0% to 10%)', mk({ esc: 0 }), mk({ esc: 0.10 }), '0%', '10%'],
     ['Commercial site tool (Fieldwire Pro to Build)', mk({ siteToolPrice: 1928.16 }), R, 'Pro', 'Build'],
     ['Support fee (40% to 20%)', mk({ supportPct: 0.40 }), mk({ supportPct: 0.20 }), '40%', '20%'],
+    ['Training on our tools (retrained like theirs to free)', mk({ trainOotbAll: true }), R, 'retrained', 'free'],
     ['Site-to-office loop (not delivered to delivered)', bld, R, 'not delivered', 'delivered']
   ];
   var lo = Infinity, hi = -Infinity; cases.forEach(function (c) { lo = Math.min(lo, c[1].save5, c[2].save5, R.save5); hi = Math.max(hi, c[1].save5, c[2].save5, R.save5); });

@@ -290,7 +290,7 @@
     fee: 247200, buildMonths: 6, supportPct: 0.30,                    // PACKAGE
     esc: 0.05, ovInt: 0.10, ovHost: 0.05, ovSup: 0.05,                // ESTIMATE
     trainCourse: 3000, trainTurn: 0.15, adminFte: 0.5, wage: 57000, ownHost: 10000,
-    recover: 0.10, siteUsers: 23, searchH: 5.5, weeks: 48, rate: 30
+    trainOotbAll: false, recover: 0.10, siteUsers: 23, searchH: 5.5, weeks: 48, rate: 30
   };
   var CATS = ['lic', 'int', 'host', 'sup', 'esc', 'train', 'admin', 'ours'];
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -311,7 +311,7 @@
       if (m <= bm) { o = clone(c); o.ours = p.fee / bm; }
       else {
         o = { lic: Lk / 12, int: Lk * p.ovInt / 12, host: Lk * p.ovHost / 12 + p.ownHost / 12, sup: Lk * p.ovSup / 12, esc: (f - 1) * Lk * (1 + ov) / 12,
-              train: keptSeats * p.trainTurn * p.trainCourse / 12, admin: p.adminFte * p.wage / 12, ours: p.supportPct * p.fee / 12 };
+              train: (p.trainOotbAll ? seatsAll : keptSeats) * p.trainTurn * p.trainCourse / 12, admin: p.adminFte * p.wage / 12, ours: p.supportPct * p.fee / 12 };
       }
       mC.push(c); mO.push(o);
       var sc = 0, so = 0; CATS.forEach(function (k) { sc += c[k]; so += o[k]; });
@@ -476,7 +476,7 @@
       var hy = base * f;
       return '<tr' + (hl ? ' class="hl"' : '') + '><td>' + lab + '</td><td class="r">' + n0(hy) + '</td><td class="r">' + n0(hy / 8) + '</td><td class="r">' + n0(hy * P.rate) + '</td><td class="r">' + n0(hy * 4.5) + '</td><td class="r">' + n0(hy * 4.5 / 8) + '</td><td class="r">' + n0(hy * 4.5 * P.rate) + '</td></tr>';
     }
-    var h = '<p><b>Basis.</b> ' + P.siteUsers + ' site and project users (the site-mobile seats, <u>ESTIMATE</u>) × ' + P.searchH + ' hours a week spent looking for project information (<u>IND-STUDY</u>, FMI/PlanGrid 2018, US) × ' + P.weeks + ' working weeks = <b>' + n0(base) + ' hours a year</b> (' + n0(base / 8) + ' man-days) of searching. A man-day is 8 hours. Value at <b>RM' + P.rate + ' an hour</b>: base pay of a construction engineer, RM57,000 a year ÷ 1,920 hours (<u>ESTIMATE</u>, PayScale Malaysia, base pay only, no on-costs).</p>' +
+    var h = '<p><b>Basis.</b> ' + P.siteUsers + ' site and project users (the site-mobile seats, <u>ESTIMATE</u>) × ' + P.searchH + ' hours a week spent looking for project information (<u>IND-STUDY</u>, FMI/PlanGrid 2018, US) × ' + P.weeks + ' working weeks = <b>' + n0(base) + ' hours a year</b> (' + n0(base / 8) + ' man-days) of searching. A man-day is 8 hours. Value at <b>RM' + P.rate + ' an hour</b>: base pay of a construction engineer, RM57,000 a year ÷ 1,920 hours = RM29.69, rounded up to RM30 (<u>ESTIMATE</u>, PayScale Malaysia, base pay only, no on-costs).</p>' +
       '<table><tr><th>Share of search time recovered</th><th class="r">Hours / yr</th><th class="r">Man-days / yr</th><th class="r">RM / yr</th><th class="r">Months 7–60: hours</th><th class="r">man-days</th><th class="r">RM</th></tr>' +
       rowf(0.1, '10% (front page)', Math.abs(P.recover - 0.1) < 1e-9) + rowf(0.2, '20%', Math.abs(P.recover - 0.2) < 1e-9) + rowf(0.3, '30%', Math.abs(P.recover - 0.3) < 1e-9) + '</table>' +
       '<ul><li>The time starts counting in month 7, when the swapped tools are live.</li>' +
@@ -494,7 +494,7 @@
       licOnly: mk(lo), halfOv: mk(scaleOv(0.5)), oneHalfOv: mk(scaleOv(1.5)),
       halfSeats: mk({ scale: 0.5 }), dblSeats: mk({ scale: 2 }),
       fwBus: mk({ siteToolPrice: 3164.16 }), fwPro: mk({ siteToolPrice: 1928.16 }), buildRet: mk({ buildRetained: true }),
-      s20: mk({ supportPct: 0.20 }), s30: mk({ supportPct: 0.30 }), s40: mk({ supportPct: 0.40 }), s0: mk({ supportPct: 0 })
+      trainAll: mk({ trainOotbAll: true }), s20: mk({ supportPct: 0.20 }), s30: mk({ supportPct: 0.30 }), s40: mk({ supportPct: 0.40 }), s0: mk({ supportPct: 0 })
     };
   }
   var SENS = null;
@@ -508,6 +508,7 @@
       '<h3>Seat mix (fee and support unchanged)</h3><table>' + hd + row('Half the seats', S.halfSeats) + row('Estimate (front page)', R, true) + row('Twice the seats', S.dblSeats) + '</table>' +
       '<p>The support fee is fixed, so it weighs more on a smaller seat mix. Time saved is not in these tables; it scales with users and would add to every row.</p>' +
       '<h3>Which commercial site tool they would otherwise run (same swap, same fee and support)</h3><table>' + hd + row('Autodesk Build (front page)', R, true) + row('Fieldwire Business', S.fwBus) + row('Fieldwire Pro', S.fwPro) + '</table>' +
+      '<h3>If our tools need retraining like theirs (training assumed free inside phase 1 and the support fee)</h3><table>' + hd + row('Training on our tools at the same rate as the vendors\' tools', S.trainAll) + '</table>' +
       '<h3>If the Build line is retained</h3><table>' + hd + row('Build retained (all other lines swap)', S.buildRet) + '</table>' +
       '<h3>Support fee level (annual, from month 7)</h3><table>' + hd + row('0% (support not charged)', S.s0) + row('20% of phase 1', S.s20) + row('30% of phase 1 (front page)', S.s30, true) + row('40% of phase 1', S.s40) + '</table>';
     document.getElementById('sensBody').innerHTML = h;
