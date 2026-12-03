@@ -115,5 +115,5 @@
       state.index = ix; console.log('§ERP_HOVER installed index_entries=' + (ix && ix.entries ? ix.entries.length : 0) + (ix ? '' : ' (no erp_index.json: run node devtools/hover/gen_erp_index.js)')); return ix; });
     win.__ERP_HOVER = api; return api;
   }
-  return { stackFor: stackFor, install: install, link: link, STEPS: STEPS };
+  return { stackFor: stackFor, install: install, link: link, STEPS: STEPS, sitesOf: sitesOf };   // sitesOf: also the ORACLE of the doctor's J2 (bim-compiler prompts/SQL_DOCTOR.md §D10.13, W-DOCTOR-VERB V2a)
 });

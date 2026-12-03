@@ -37,6 +37,7 @@ async function run(root, a) {
   const legacyRoot = path.resolve(a.legacy_root || process.env.LEGACY_ROOT || path.join(os.homedir(), 'idempiere-dev-setup', 'idempiere'));
   const haveLegacy = fs.existsSync(path.join(legacyRoot, 'org.adempiere.base'));
   const limit = a.limit != null ? Math.max(0, Number(a.limit)) : 20;
+  let erpIndex = null; try { erpIndex = JSON.parse(fs.readFileSync(path.join(root, 'devtools', 'hover', 'erp_index.json'), 'utf8')); } catch (e) { erpIndex = null; }
   const R = C.run({ query: q, __dict: null }, { only, asOf: a.as_of || null, stuckDays: a.stuck_days != null ? Number(a.stuck_days) : 30 });
   const results = []; let total = 0, inconc = 0;
   say('§DOCTOR_VERB db=' + dbFile + ' bytes=' + bytes.length + ' checks=' + (only ? only.join(',') : 'all') + ' asOf=' + (a.as_of || 'none') + ' legacyTree=' + (haveLegacy ? legacyRoot : 'NOT FOUND'));
@@ -53,6 +54,14 @@ async function run(root, a) {
         if (!x.ok) { say('  rule: ' + l.file + ' ' + l.symbol + '  (' + x.why + ' in this legacy tree)'); links.push({ file: l.file, symbol: l.symbol, line: null, url: null, why: x.why }); return; }
         const abs = path.join(legacyRoot, l.file), url = 'vscode://file' + (abs.charAt(0) === '/' ? '' : '/') + abs + ':' + x.line;
         say('  rule: ' + l.file.split('/').pop() + ':' + x.line + ' ' + l.symbol + '  ' + url); links.push({ file: l.file, symbol: l.symbol, line: x.line, url });
+      });
+      // J2: the ERP code that owns each table the findings are on (the hover lane's relation, via ownerSites; never guessed)
+      const tabs = []; r.findings.forEach(f => { if (tabs.indexOf(f.target.table) < 0) tabs.push(f.target.table); });
+      tabs.slice(0, 3).forEach(t => {
+        if (!erpIndex) { say('  code: erp index not found (node scripts/dev.js writes it)'); return; }
+        const sites = L.ownerSites(erpIndex, t); if (!sites.length) { say('  code: ' + t + ': none registered in the ERP index'); return; }
+        if (sites.length > 6) say('  code: ' + t + ': (' + sites.length + ' registrations, the first 6 shown; ' + (sites.length - 6) + ' more)');
+        sites.slice(0, 6).forEach(x => { const url = 'vscode://file' + (String(erpIndex.root).charAt(0) === '/' ? '' : '/') + erpIndex.root + '/' + x.at; say('  code: ' + t + ': ' + x.kind + ' ' + x.name + ' ' + x.at + '  ' + url); links.push({ file: x.at.replace(/:\d+$/, ''), symbol: x.name, line: Number(x.at.split(':').pop()), url, kind: 'erp' }); });
       });
       k.notes.forEach(n => say('  note: ' + n));
       say('  repair through: ' + (k.fix.process ? k.fix.process + ' (AD_Process ' + k.fix.id + ')' : k.fix.how) + ' (the doctor changes nothing)');
