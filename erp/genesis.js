@@ -638,8 +638,8 @@
   //   and grant them (IsActive='Y'), exactly the setup default; INSERT OR IGNORE on the composite PK = idempotent.
   function grantFullAccess(db, roleId, clientId, orgId) {
     var n = 0;
-    function grant(srcTbl, accTbl, idCol, extra) {
-      var src; try { src = db.prepare('SELECT ' + idCol + ' AS id FROM ' + srcTbl + " WHERE IsActive='Y'").all(); } catch (e) { src = []; }
+    function grant(srcTbl, accTbl, idCol, extra, andWhere) {
+      var src; try { src = db.prepare('SELECT ' + idCol + ' AS id FROM ' + srcTbl + " WHERE IsActive='Y'" + (andWhere ? ' AND ' + andWhere : '')).all(); } catch (e) { src = []; }
       src.forEach(function (r) {
         if (r.id == null) return;
         var cols = ['AD_Client_ID', 'AD_Org_ID', 'AD_Role_ID', idCol, 'IsActive'].concat(Object.keys(extra || {}));
@@ -649,7 +649,11 @@
       });
     }
     grant('AD_Window', 'AD_Window_Access', 'AD_Window_ID', { IsReadWrite: 'Y' });
-    grant('AD_Process', 'AD_Process_Access', 'AD_Process_ID', {});
+    // a process is granted only when its AccessLevel is one the role's UserLevel allows: MRole.updateAccessRecords, ported in model_master.js:518-525 (' CO' -> 7,6,3,2,1; 'S  ' -> 4,7,6; ' C ' -> 7,6,3,2). Before this every active process went to the born role, System-level ones (4) included (bim-compiler prompts/SQL_DOCTOR.md §D10.17).
+    var _rl; try { _rl = db.prepare('SELECT UserLevel AS u FROM AD_Role WHERE AD_Role_ID = ' + Number(roleId)).all()[0]; } catch (e) { _rl = null; }
+    var _lv = _rl && _rl.u, _al = _lv === 'S  ' ? ['4', '7', '6'] : _lv === ' C ' ? ['7', '6', '3', '2'] : _lv === ' CO' ? ['7', '6', '3', '2', '1'] : null;
+    if (_al) grant('AD_Process', 'AD_Process_Access', 'AD_Process_ID', {}, "AccessLevel IN ('" + _al.join("','") + "')");
+    else grant('AD_Process', 'AD_Process_Access', 'AD_Process_ID', {});   // a role with no known UserLevel keeps the old behaviour (named gap: the born role's level was not readable)
     grant('AD_Form', 'AD_Form_Access', 'AD_Form_ID', {});
     try { db.prepare("INSERT OR IGNORE INTO AD_Role_OrgAccess (AD_Client_ID,AD_Org_ID,AD_Role_ID,IsActive) VALUES (@c,@o,@r,'Y')")
       .run({ c: clientId, o: orgId || 0, r: roleId }); } catch (e) {}

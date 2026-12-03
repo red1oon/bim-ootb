@@ -47,16 +47,37 @@ function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0 }, v = !c.jud
   var acc = q('SELECT ad_role_id AS r FROM ad_process_access WHERE ad_process_id=9550001').map(function (r) { return r.r; });
   var mn = one('SELECT m.name AS n, t.parent_id AS p FROM ad_menu m JOIN ad_treenodemm t ON t.node_id=m.ad_menu_id AND t.ad_tree_id=10 WHERE m.ad_menu_id=9550001');
   var seqChk = one("SELECT t.parent_id AS p FROM ad_menu m JOIN ad_treenodemm t ON t.node_id=m.ad_menu_id AND t.ad_tree_id=10 WHERE m.name='Sequence Check'");
-  var lv = q('SELECT ad_role_id AS r, userlevel AS u FROM ad_role WHERE ad_role_id IN (' + (acc.join(',') || '-1') + ')'), nonSys = lv.filter(function (x) { return String(x.u).charAt(0) !== 'S'; });
-  var seqLevel = one('SELECT accesslevel AS a FROM ad_process WHERE ad_process_id=258').a, docLevel = one('SELECT accesslevel AS a FROM ad_process WHERE ad_process_id=9550001').a;
-  say('§DOCP-ACCESS roles=' + J(lv) + ' doctorLevel=' + docLevel + ' sequenceCheckLevel=' + seqLevel);
-  check('PLUG', 'menu', 'one menu leaf in the same folder as Sequence Check', !!mn && !!seqChk && mn.p === seqChk.p, { mn: mn, seqChk: seqChk });
-  check('PLUG', 'access', 'System-only like Sequence Check: same AccessLevel (' + seqLevel + '), role 0 has access, and no role without the System user level was given it (the host applies MRole.updateAccessRecords)', docLevel === seqLevel && acc.indexOf(0) >= 0 && nonSys.length === 0, { acc: acc, nonSys: nonSys });
+  // A1 (bim-compiler prompts/SQL_DOCTOR.md §D10.17, owner 2026-12-03): ONLY SuperUser/System (roles 0 and 1000000) and the GardenWorld Admin (102): parity debugging, never a client born later
+  var allRoles = q("SELECT ad_role_id AS r FROM ad_role WHERE isactive='Y'").map(function (r) { return r.r; }), others = acc.filter(function (r) { return [0, 1000000, 102].indexOf(r) < 0; });
+  say('§DOCP-ACCESS roles_with_access=' + J(acc.slice().sort(function (a, b) { return a - b; })) + ' of ' + allRoles.length + ' active roles');
+  var mn = one('SELECT t.parent_id AS p FROM ad_menu m JOIN ad_treenodemm t ON t.node_id=m.ad_menu_id AND t.ad_tree_id=10 WHERE m.ad_menu_id=9550001'), sc = one("SELECT t.parent_id AS p FROM ad_menu m JOIN ad_treenodemm t ON t.node_id=m.ad_menu_id AND t.ad_tree_id=10 WHERE m.name='Sequence Check'");
+  check('PLUG', 'menu', 'one menu leaf in the same folder as Sequence Check', !!mn && !!sc && mn.p === sc.p, { mn: mn, sc: sc });
+  check('PLUG', 'access', 'A1: the doctor has access rows for exactly the roles 0, 1000000 and 102 (' + acc.length + ' of ' + allRoles.length + ' active roles) and for no other role', J(acc.slice().sort(function (a, b) { return a - b; })) === '[0,102,1000000]' && others.length === 0, { acc: acc, others: others });
   var rd = function (f) { try { return fs.readFileSync(path.join(ERP, f), 'utf8'); } catch (e) { return ''; } };
   check('PLUG', 'wiring', 'installed STOPPED (builtins.json installOnly) and both files in the precache list (sw.js) - file names only',
     (JSON.parse(rd('plugins/builtins.json') || '{}').installOnly || []).indexOf('plugins/sql_doctor.mjs') >= 0 && /'plugins\/sql_doctor\.mjs'/.test(rd('sw.js')) && /'plugins\/sql_doctor_process\.mjs'/.test(rd('sw.js')), {});
   check('PLUG', 'lib', 'the library (checks.js + check_links.js) loaded in activate: 15 checks, 15 links', /checks=15 links=15/.test(libLine.join(' ')), libLine);
   verdict('PLUG');
+
+  // ═══ ACCESS (A2 + A3): a client born AFTER the plugin started must not get the doctor, nor any System-level process ═══
+  var G = require(path.join(ERP, 'genesis.js'));
+  var shim = { prepare: function (sql) { return { all: function () { return q(sql); }, run: function (row) { var b = {}; Object.keys(row || {}).forEach(function (x) { b['@' + x] = row[x] == null ? null : row[x]; }); var st = db.prepare(sql); try { st.bind(b); st.step(); } finally { st.free(); } } }; } };
+  var born = G.birthTenant({ clientName: 'Access Probe', currencyId: 100, currencyIso: 'USD', currencyPrecision: 2, adminUser: 'accAdmin', dateAcct: '2026-12-03', countryId: 100 });
+  var rb = G.rebandGenesis({ groups: born.groups, refs: born.refs, input: born.input, tip: born.tip }, { clientId: G.nextClientId(shim) });
+  G.mergeGenesisInto(rb.groups, shim); var R = rb.refs; G.grantFullAccess(shim, R.roleAdminId, R.clientId, R.orgId);
+  var role = R.roleAdminId, lvl = one('SELECT userlevel AS u FROM ad_role WHERE ad_role_id=?', [role]), AL = lvl && lvl.u === 'S  ' ? ['4', '7', '6'] : lvl && lvl.u === ' C ' ? ['7', '6', '3', '2'] : [ '7', '6', '3', '2', '1'];
+  var grantedDoc = one('SELECT 1 AS x FROM ad_process_access WHERE ad_role_id=? AND ad_process_id=9550001', [role]), grantedSeq = one('SELECT 1 AS x FROM ad_process_access WHERE ad_role_id=? AND ad_process_id=258', [role]);
+  var judgeA2 = function (r) { return !one('SELECT 1 AS x FROM ad_process_access WHERE ad_role_id=? AND ad_process_id=9550001', [r]); };
+  check('ACCESS', 'A2-new-client-no-doctor', 'the admin role of a client born after the plugin started (role ' + role + ', UserLevel ' + J(lvl && lvl.u) + ') has NO access row for the doctor', !grantedDoc && judgeA2(role), { role: role, grantedDoc: !!grantedDoc });
+  var want = q("SELECT ad_process_id AS id FROM ad_process WHERE isactive='Y' AND accesslevel IN ('" + AL.join("','") + "')").map(function (r) { return r.id; }), have = q('SELECT ad_process_id AS id FROM ad_process_access WHERE ad_role_id=?', [role]).map(function (r) { return r.id; });
+  var lacking = want.filter(function (id) { return have.indexOf(id) < 0; }), extra = have.filter(function (id) { return want.indexOf(id) < 0; });
+  say('§DOCP-ACCESS born_role=' + role + ' level=' + J(lvl && lvl.u) + ' processes_allowed_by_level=' + want.length + ' granted=' + have.length + ' lacking=' + lacking.length + ' extra=' + extra.length);
+  check('ACCESS', 'A3-level-rule-both-ways', 'the born role gets exactly the processes its UserLevel allows (' + (want.length - lacking.length) + ' of ' + want.length + ' granted, none of AccessLevel 4: Sequence Check granted=' + !!grantedSeq + ', ' + extra.length + ' extra)', want.length > 0 && lacking.length === 0 && extra.length === 0 && !grantedSeq, { lacking: lacking.slice(0, 5), extra: extra.slice(0, 5) });
+  // RED CONTROL: the OLD rule (every active process, no level) gives the born role the doctor; the same judge A2 must flag it
+  var ctl = 9999991; db.run("INSERT INTO ad_process_access (ad_client_id, ad_org_id, ad_role_id, ad_process_id, isactive, isreadwrite) SELECT 11, 0, " + ctl + ", ad_process_id, 'Y', 'Y' FROM ad_process WHERE isactive='Y'");
+  check('ACCESS', 'A2-red-control', 'with the OLD rule (every active process granted) the same judge sees the doctor reachable, so A2 can fail', judgeA2(ctl) === false, {});
+  db.run('DELETE FROM ad_process_access WHERE ad_role_id=' + ctl);
+  verdict('ACCESS');
 
   // ═══ the run helper: ONE Trx like the host, read the process log and the ops it would commit ═══
   var S = { clientId: 11, orgId: 11, userId: 100, roleId: 102, actor: 'witness:sql-doctor' };
