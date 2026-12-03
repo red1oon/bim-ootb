@@ -287,17 +287,19 @@ def({ id: 'DOC-NO-LINES', severity: 'warning', statement: 'A completed document 
     return { judged: judged, findings: fs };
   } });
 
+// the clock is used ONLY to time a run (ms in the answer); node has process.hrtime, the page has performance.now (measured 2026-12-03: the only node-only call in this file, §D10.4 S2)
+var NOW = (typeof performance !== 'undefined' && performance.now) ? function () { return performance.now(); } : function () { return Number(process.hrtime.bigint()) / 1e6; };
 // the runner: { id, verdict, judged, found (exact count), findings (capped) } per check; `unavailable` checks are listed as skipped with the reason
 function run(src, opts) {
-  opts = opts || {}; var out = { ran: [], skipped: [], ms: 0 }, t0 = process.hrtime.bigint(); src.__dict = null;
+  opts = opts || {}; var out = { ran: [], skipped: [], ms: 0 }, t0 = NOW(); src.__dict = null;
   CHECKS.forEach(function (c) {
     if (opts.only && opts.only.indexOf(c.id) < 0) return;
     if (opts.skip && opts.skip.indexOf(c.id) >= 0) { out.skipped.push({ id: c.id, why: 'skipped by the caller' }); return; }
-    var t1 = process.hrtime.bigint(), r; try { r = c.run(src, opts); } catch (e) { r = { crashed: e.message, judged: 0, findings: [] }; }
+    var t1 = NOW(), r; try { r = c.run(src, opts); } catch (e) { r = { crashed: e.message, judged: 0, findings: [] }; }
     if (r.unavailable) { out.skipped.push({ id: c.id, why: r.unavailable }); return; }
     var found = r.findings.n || r.findings.length;
-    out.ran.push({ id: c.id, statement: c.statement, severity: c.severity, fix: c.fix, legacy: c.legacy, verdict: r.crashed ? 'CRASHED' : !r.judged ? 'INCONCLUSIVE' : found ? 'FOUND' : 'CLEAN', judged: r.judged, found: found, findings: r.findings, crashed: r.crashed || null, ms: Number(process.hrtime.bigint() - t1) / 1e6 });
+    out.ran.push({ id: c.id, statement: c.statement, severity: c.severity, fix: c.fix, legacy: c.legacy, verdict: r.crashed ? 'CRASHED' : !r.judged ? 'INCONCLUSIVE' : found ? 'FOUND' : 'CLEAN', judged: r.judged, found: found, findings: r.findings, crashed: r.crashed || null, ms: (NOW() - t1) });
   });
-  out.ms = Number(process.hrtime.bigint() - t0) / 1e6; return out;
+  out.ms = (NOW() - t0); return out;
 }
 module.exports = { run: run, CHECKS: CHECKS, Dict: Dict };

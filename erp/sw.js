@@ -347,6 +347,8 @@ const PRECACHE_ASSETS = [
   'plugins/pos_import_sales.mjs',   // its hot chunk: the per-ticket import process class
   'plugins/ninja_migrate.mjs',      // Ninja data migration bundle (bim-compiler MIGRATE_INSTALL_TENANT.md §NINJA-LOADER-SPEC, W-NINJA-MIGRATE)
   'plugins/ninja_migrate_process.mjs', // its hot chunk: org.idempiere.ninja.process.MigrateExcelData
+  'plugins/sql_doctor.mjs',
+  'plugins/sql_doctor_process.mjs',
   'plugins/bim_document.mjs',        // the BIM Document core plugin (ERP_IDEMPIERE_UX_PARITY §BIMDOC, W-BIMDOC)
   'plugins/einvoice_my.mjs',
   'einvoice/einv_month.mjs',

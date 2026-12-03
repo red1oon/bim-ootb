@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+// Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+// SPDX-License-Identifier: MIT
+// ⚠ DO NOT REMOVE — W-SQL-DOCTOR-PLUGIN (bim-compiler prompts/SQL_DOCTOR.md §D10.4 S2 + §D10.5). READ THE LOG after every run: every verdict is a §DOCP line, the exit code is not the evidence.
+//   INCONCLUSIVE when nothing was judged.
+// THE ISSUE it proves/disproves: the doctor must reach the System Administrator as an ordinary AD process (plugin, zero host code) that (a) reads and never writes, (b) gives the SAME answer as the
+//   node library the other witnesses judge (one implementation, two front ends), (c) turns a planted fault into a log line whose AD_Table_ID + Record_ID opens the record, (d) says what it did not
+//   judge (INCONCLUSIVE / SKIPPED) instead of calling it clean, (e) is installed stopped and visible to role 0 only.
+// Cases: PLUG (bundle starts, class registered, 3 of 3 parameters read, menu + role-0 access, wiring) · CLEAN (same counts as the library; ops=0; no row changed) · PLANT (a planted wrong header total is one more
+//   DOC-TOTALS finding, its zoom pair equals an independent SELECT) · SKIP (DOC-STUCK skipped without an As-Of date, runs with one) · REFUSE (an unknown check id is refused, nothing written).
+// Command: node erp/tests/witness_sql_doctor_plugin.js 2>&1 | tee /tmp/doctor_logs/plugin.log
+'use strict';
+var fs = require('fs'), path = require('path'), url = require('url'), crypto = require('crypto');
+if (!global.window) global.window = {};
+if (!global.crypto || !global.crypto.subtle) global.crypto = require('crypto').webcrypto;
+var ERP = path.join(__dirname, '..'), _log = console.log, SEEN = [];
+console.log = function () { SEEN.push(Array.prototype.join.call(arguments, ' ')); };
+function say(s) { _log(s); }
+var CASES = {}, ALL = { judged: 0, failed: 0 };
+function J(x) { return JSON.stringify(x); }
+function check(cs, key, rule, ok, info) {
+  var c = CASES[cs] = CASES[cs] || { judged: 0, failed: 0 }; c.judged++; ALL.judged++; if (!ok) { c.failed++; ALL.failed++; }
+  say('  §DOCP-CHECK case=' + cs + ' key=' + key + ' ' + (ok ? 'OK' : 'FAIL') + ' rule="' + rule + '"' + (ok ? '' : ' got=' + J(info)));
+}
+function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0 }, v = !c.judged ? 'INCONCLUSIVE' : c.failed ? 'FAIL' : 'PASS'; say('§DOCP-' + cs + ' verdict=' + v + ' judged=' + c.judged + ' failed=' + c.failed); return v; }
+
+(async function main() {
+  var K = require(path.join(ERP, 'ws_kernel.js')), k = await K.load(), db = k.db, ML = k.ML, AP = require(path.join(ERP, 'ad_process.js')), PR = require(path.join(ERP, 'plugin_registry.js'));
+  function q(sql, p) { return k.q(sql, p || []); }
+  function one(sql, p) { return q(sql, p)[0] || null; }
+  var hostDb = { query: function (sql, p) { return q(sql, p); }, run: function (sql, p) { db.run(sql, p || []); } };
+  var host = { engineVersion: '1.0.0', db: hostDb, ops: { append: function () { return 1; } }, process: AP, docAction: ML,
+    import: function (u) { return import(url.pathToFileURL(path.resolve(path.join(ERP, 'plugins'), u)).href); } };
+  var reg = PR.create(host), mod, started = null, err = null;
+  try { mod = await import(url.pathToFileURL(path.join(ERP, 'plugins', 'sql_doctor.mjs')).href); await reg.installBundle(mod); started = await reg.startBundle('org.kernel.doctor'); } catch (e) { err = e && (e.stack || e.message); }
+  var libLine = SEEN.filter(function (l) { return l.indexOf('§DOCTOR-LIB') === 0; });
+  say('§DOCP-LIB ' + J(libLine));
+
+  // ═══ PLUG ═══
+  check('PLUG', 'starts', 'the bundle loads and starts ACTIVE through the generic extension points', !!started && started.state === 'ACTIVE', { started: started, err: err });
+  var P = one('SELECT classname AS c, name AS n FROM ad_process WHERE ad_process_id=9550001');
+  check('PLUG', 'class', 'AD_Process 9550001 names org.kernel.doctor.SQLDoctor and that class is registered', !!P && P.c === 'org.kernel.doctor.SQLDoctor' && !!AP.JAVA[P.c], { P: P });
+  var paras = q("SELECT columnname AS c FROM ad_process_para WHERE ad_process_id=9550001 AND isactive='Y' ORDER BY seqno").map(function (r) { return r.c; });
+  var src = fs.readFileSync(path.join(ERP, 'plugins', 'sql_doctor_process.mjs'), 'utf8'), used = (src.match(/name === '([A-Za-z_]+)'/g) || []).map(function (s) { return /'([^']+)'/.exec(s)[1]; });
+  var X = paras.filter(function (n) { return used.indexOf(n) >= 0; }).length;
+  check('PLUG', 'paras', 'the AD_Process_Para are exactly what prepare() reads (X of N = ' + X + ' of ' + paras.length + ')', paras.length === 3 && X === 3 && used.length === 3, { paras: paras, used: used });
+  var acc = q('SELECT ad_role_id AS r FROM ad_process_access WHERE ad_process_id=9550001').map(function (r) { return r.r; });
+  var mn = one('SELECT m.name AS n, t.parent_id AS p FROM ad_menu m JOIN ad_treenodemm t ON t.node_id=m.ad_menu_id AND t.ad_tree_id=10 WHERE m.ad_menu_id=9550001');
+  var seqChk = one("SELECT t.parent_id AS p FROM ad_menu m JOIN ad_treenodemm t ON t.node_id=m.ad_menu_id AND t.ad_tree_id=10 WHERE m.name='Sequence Check'");
+  var lv = q('SELECT ad_role_id AS r, userlevel AS u FROM ad_role WHERE ad_role_id IN (' + (acc.join(',') || '-1') + ')'), nonSys = lv.filter(function (x) { return String(x.u).charAt(0) !== 'S'; });
+  var seqLevel = one('SELECT accesslevel AS a FROM ad_process WHERE ad_process_id=258').a, docLevel = one('SELECT accesslevel AS a FROM ad_process WHERE ad_process_id=9550001').a;
+  say('§DOCP-ACCESS roles=' + J(lv) + ' doctorLevel=' + docLevel + ' sequenceCheckLevel=' + seqLevel);
+  check('PLUG', 'menu', 'one menu leaf in the same folder as Sequence Check', !!mn && !!seqChk && mn.p === seqChk.p, { mn: mn, seqChk: seqChk });
+  check('PLUG', 'access', 'System-only like Sequence Check: same AccessLevel (' + seqLevel + '), role 0 has access, and no role without the System user level was given it (the host applies MRole.updateAccessRecords)', docLevel === seqLevel && acc.indexOf(0) >= 0 && nonSys.length === 0, { acc: acc, nonSys: nonSys });
+  var rd = function (f) { try { return fs.readFileSync(path.join(ERP, f), 'utf8'); } catch (e) { return ''; } };
+  check('PLUG', 'wiring', 'installed STOPPED (builtins.json installOnly) and both files in the precache list (sw.js) - file names only',
+    (JSON.parse(rd('plugins/builtins.json') || '{}').installOnly || []).indexOf('plugins/sql_doctor.mjs') >= 0 && /'plugins\/sql_doctor\.mjs'/.test(rd('sw.js')) && /'plugins\/sql_doctor_process\.mjs'/.test(rd('sw.js')), {});
+  check('PLUG', 'lib', 'the library (checks.js + check_links.js) loaded in activate: 15 checks, 15 links', /checks=15 links=15/.test(libLine.join(' ')), libLine);
+  verdict('PLUG');
+
+  // ═══ the run helper: ONE Trx like the host, read the process log and the ops it would commit ═══
+  var S = { clientId: 11, orgId: 11, userId: 100, roleId: 102, actor: 'witness:sql-doctor' };
+  function run(params) {
+    SEEN.length = 0;
+    var trx = new ML.Trx(k.q, k.env(S)), r = AP.runInTrx(trx, 9550001, { params: params || {} });
+    return { ok: !!r.ok, summary: r.summary, logs: r.logs || [], ops: r.ok ? trx.groupOps().length : -1, say: SEEN.slice() };
+  }
+  function digest() { var h = crypto.createHash('sha256'); ['c_invoice', 'c_order', 'fact_acct', 'c_invoiceline', 'c_orderline'].forEach(function (t) { h.update(J(q('SELECT * FROM ' + t + ' ORDER BY 1')) ); }); return h.digest('hex'); }
+  function parse(logs) { var o = {}; logs.forEach(function (l) { var m = /^\[([A-Z-]+)\] (CLEAN|FOUND|INCONCLUSIVE|CRASHED) judged=(\d+) found=(\d+)/.exec(l.msg || ''); if (m) o[m[1]] = { v: m[2], judged: +m[3], found: +m[4] }; }); return o; }
+
+  // ═══ CLEAN: the same answer as the library, and no write ═══
+  var C = require(path.join(ERP, '..', 'sql', 'doctor', 'checks.js')), d0 = digest();
+  var lib = C.run({ query: function (s, p) { return q(s, p); }, __dict: null }, { asOf: '2026-12-03', stuckDays: 30 }), libMap = {};
+  lib.ran.forEach(function (r) { libMap[r.id] = { v: r.verdict, judged: r.judged, found: r.found }; });
+  var r1 = run({ AsOfDate: '2026-12-03' }), got = parse(r1.logs);
+  say('§DOCP-RUN ok=' + r1.ok + ' ops=' + r1.ops + ' lines=' + r1.logs.length + ' summary=' + r1.summary);
+  check('CLEAN', 'ok', 'the process answers ok with a summary that says nothing was changed', r1.ok && /Nothing was changed/.test(String(r1.summary)), { ok: r1.ok, summary: r1.summary });
+  check('CLEAN', 'same-as-library', 'per check, verdict + judged + found equal the node library on the same books (X of N checks = ' + Object.keys(libMap).length + ')', J(got) === J(libMap) && Object.keys(libMap).length > 0, { got: got, lib: libMap });
+  check('CLEAN', 'no-write', 'no op committed and the touched tables hash the same after the run (the doctor never writes)', r1.ops === 0 && digest() === d0, { ops: r1.ops });
+  check('CLEAN', 'inconclusive-said', 'a check whose population is empty is reported INCONCLUSIVE in the log, not clean', Object.keys(got).every(function (id) { return got[id].judged > 0 || got[id].v === 'INCONCLUSIVE'; }), got);
+  verdict('CLEAN');
+
+  // ═══ PLANT: one wrong header total = one more DOC-TOTALS finding, with a working zoom pair ═══
+  var inv = one('SELECT h.c_invoice_id AS id FROM c_invoice h WHERE EXISTS (SELECT 1 FROM c_invoiceline l WHERE l.c_invoice_id=h.c_invoice_id) AND ABS(COALESCE(h.totallines,0) - COALESCE((SELECT SUM(linenetamt) FROM c_invoiceline l WHERE l.c_invoice_id=h.c_invoice_id),0)) < 0.005 ORDER BY 1 LIMIT 1');
+  check('PLANT', 'target', 'a consistent invoice with lines exists to plant on (population not empty)', !!inv, {});
+  if (inv) {
+    db.run('UPDATE c_invoice SET totallines = COALESCE(totallines,0) + 7 WHERE c_invoice_id=?', [inv.id]);
+    var r2 = run({ Check: 'DOC-TOTALS' }), g2 = parse(r2.logs), tid = one("SELECT ad_table_id AS i FROM ad_table WHERE lower(tablename)='c_invoice' ORDER BY isview, 1 LIMIT 1").i;
+    var line = r2.logs.filter(function (l) { return /^\[DOC-TOTALS\] TotalLines/.test(l.msg || '') && l.recordId === inv.id; })[0];
+    say('§DOCP-PLANT invoice=' + inv.id + ' before=' + J(libMap['DOC-TOTALS']) + ' after=' + J(g2['DOC-TOTALS']) + ' zoom=' + J(line && { tableId: line.tableId, recordId: line.recordId }));
+    check('PLANT', 'one-more', 'DOC-TOTALS found rose by exactly 1 (' + libMap['DOC-TOTALS'].found + ' -> ' + (g2['DOC-TOTALS'] && g2['DOC-TOTALS'].found) + ') and no other check was run', !!g2['DOC-TOTALS'] && g2['DOC-TOTALS'].found === libMap['DOC-TOTALS'].found + 1 && Object.keys(g2).length === 1, { g2: g2 });
+    check('PLANT', 'zoom', 'the finding line carries AD_Table_ID (c_invoice) + Record_ID = the planted invoice (an independent SELECT names it)', !!line && line.tableId === tid && line.recordId === inv.id, { line: line, tid: tid });
+    check('PLANT', 'links', 'the log says where the rule comes from (legacy file + symbol) and which process repairs it, and that the doctor changes nothing',
+      r2.logs.some(function (l) { return /^\[DOC-TOTALS\] rule from: .*MInvoiceLine\.java public boolean updateHeaderTax/.test(l.msg || ''); }) && r2.logs.some(function (l) { return /^\[DOC-TOTALS\] repair through: .*changes nothing/.test(l.msg || ''); }), r2.logs.map(function (l) { return l.msg; }).slice(-4));
+    db.run('UPDATE c_invoice SET totallines = totallines - 7 WHERE c_invoice_id=?', [inv.id]);   // put the witness's own plant back
+    var r2b = run({ Check: 'DOC-TOTALS' }), g2b = parse(r2b.logs);
+    check('PLANT', 'undone', 'with the plant removed the count returns to ' + libMap['DOC-TOTALS'].found + ' (the finding was the plant, not noise)', g2b['DOC-TOTALS'] && g2b['DOC-TOTALS'].found === libMap['DOC-TOTALS'].found, g2b);
+  }
+  verdict('PLANT');
+
+  // ═══ SKIP: the doctor never reads the clock ═══
+  var r3 = run({ Check: 'DOC-STUCK' }), skipped = r3.logs.some(function (l) { return /^\[DOC-STUCK\] SKIPPED: no as-of date/.test(l.msg || ''); });
+  var r4 = run({ Check: 'DOC-STUCK', AsOfDate: '2026-12-03' }), g4 = parse(r4.logs);
+  check('SKIP', 'no-date', 'without an As-Of date DOC-STUCK is SKIPPED with its reason and judges nothing', skipped && !parse(r3.logs)['DOC-STUCK'], r3.logs.map(function (l) { return l.msg; }));
+  check('SKIP', 'with-date', 'with an As-Of date it runs (verdict printed, judged > 0 or INCONCLUSIVE)', !!g4['DOC-STUCK'], g4);
+  verdict('SKIP');
+
+  // ═══ REFUSE ═══
+  var d1 = digest(), r5 = run({ Check: 'NOT-A-CHECK' });
+  check('REFUSE', 'unknown-id', 'an unknown check id fails the process naming it, nothing written', !r5.ok && /unknown check id: NOT-A-CHECK/.test(String(r5.summary)) && digest() === d1, { ok: r5.ok, summary: r5.summary });
+  verdict('REFUSE');
+
+  say('§DOCP-ALL judged=' + ALL.judged + ' failed=' + ALL.failed + ' verdict=' + (!ALL.judged ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : 'PASS'));
+  process.exit(ALL.failed || !ALL.judged ? 1 : 0);
+})().catch(function (e) { _log('§DOCP-CRASH ' + (e && (e.stack || e.message))); process.exit(1); });
