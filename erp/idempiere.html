@@ -247,8 +247,8 @@
   .idmp-adtab.active { background:#fff; color:var(--idmp-blue); font-weight:600; border-bottom:1px solid #fff; }
   /* body */
   #idmp-content { flex:1; overflow:auto; padding:14px; min-height:0; }
-  #idmp-placeholder { color:var(--idmp-muted); text-align:center; margin-top:14vh; font-size:14px; }
-  #idmp-placeholder .big { font-size:34px; margin-bottom:10px; opacity:.5; }
+  #idmp-placeholder, #idmp-notable { color:var(--idmp-muted); text-align:center; margin-top:14vh; font-size:14px; }
+  #idmp-placeholder .big, #idmp-notable .big { font-size:34px; margin-bottom:10px; opacity:.5; }
   /* form */
   .idmp-form { display:grid; grid-template-columns:repeat(2, minmax(280px, 1fr)); gap:8px 28px; max-width:980px; }
   /* P2 in-place edit: the editable form is a single-column block (the inline editor owns its row grid), not the 2-col read grid. */
@@ -2935,16 +2935,19 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _drillSaved = null; _drillActive = false;   // a real reload supersedes any dashboard drill-narrowing
     _ctxProc = null; _howtoCtx();   // §19.17 F4: every tab change passes here; legacy updateHelpContext(T, selected tab) (AbstractADWindowContent.java:1564)
     var tab = _curTab(); if (!tab) return;
-    if (!tab.tableName) { _records = []; _recIdx = 0; $('idmp-content').innerHTML = '<div id="idmp-placeholder">Tab has no table.</div>'; return; }
+    if (!tab.tableName) { _records = []; _recIdx = 0; $('idmp-content').innerHTML = '<div id="idmp-notable">Tab has no table.</div>'; return; }
     // Honest: ad_seed.db carries AD metadata for ALL windows but DATA for a curated subset only.
     if (!_tableExists(tab.tableName)) {
       _records = []; _recIdx = 0;
       $('idmp-toolbar').style.display = 'flex'; renderToolbar();
-      $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#9707;</div>' +
+      // id idmp-notable, NOT idmp-placeholder: overlay/home.js draws the Home dashboard whenever #idmp-content holds the empty-content placeholder, which hid this message and showed the Home
+      //   under the window's own tab (owner 2026-12-03 screenshot: Cost Center / Department "showing the dashboard instead of their models")
+      $('idmp-content').innerHTML = '<div id="idmp-notable"><div class="big">&#9707;</div>' +
         '<b>' + tab.name + '</b> renders ' + (tab.fields ? tab.fields.length : 0) + ' fields from AD metadata,<br>' +
         'but its table <code>' + tab.tableName + '</code> is not in this seed.<br>' +
         '<span style="font-size:12px">ad_seed.db carries the Application Dictionary for all ' +
         '370 windows + data for a GardenWorld subset — not invented.</span></div>';
+      console.log('§IDEMPIERE_NOTABLE window=' + _curWin().name + ' tab=' + tab.name + ' table=' + tab.tableName + ' message=shown home=not-drawn');
       console.log('§IDEMPIERE tab=' + tab.name + ' table=' + tab.tableName + ' rows=n/a(table-not-in-seed) fields=' + (tab.fields ? tab.fields.length : 0));
       status(_curWin().name + ' › ' + tab.name + '  ·  table ' + tab.tableName + ' not in curated seed');
       return;
