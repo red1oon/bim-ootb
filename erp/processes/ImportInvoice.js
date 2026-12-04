@@ -25,7 +25,9 @@
 (function (global) {
   'use strict';
   var P = (typeof module !== 'undefined' && module.exports) ? require('../ad_process.js') : global.AdProcess;
+  var CL = (typeof module !== 'undefined' && module.exports) ? require('../clog.js') : global.CLog;             // the twin logger (clog.js, SQL_DOCTOR.md §D12.1): legacy's log.warning reaches the user's log
   P.defineProcess('org.compiere.process.ImportInvoice', function (SvrProcess, X) {
+    var log = CL.CLogger.getCLogger('org.compiere.process.ImportInvoice');                                          // SvrProcess: protected CLogger log = CLogger.getCLogger (getClass())
     function G() { return P.PSUP.docgen; }
     function ML() { return X.ML; }
     function nz(v) { return v == null || v === '' ? 0 : ML().isNewId(v) ? idNum(v) : Number(v); }   // a row saved earlier in this Trx has a '#new:n' key until the group commits: it is an id (non-zero, distinct), not NaN
@@ -88,7 +90,7 @@
       }
       function err(label, text, where, extra) {                                                               // the "Invalid X" statements: I_IsImported='E', I_ErrorMsg=I_ErrorMsg||'ERR=...'
         var no = step(label, function (r) { return where(r) && (extra ? extra(r) : true) && notY(r) && cc(r); }, function (r) { return { i_isimported: 'E', i_errormsg: cat(r.i_errormsg, text) }; });
-        if (no !== 0) trx.say('§IMPORT_INVOICE_WARN ' + label + '=' + no + ' (log.warning)');
+        if (no !== 0) { trx.say('§IMPORT_INVOICE_WARN ' + label + '=' + no + ' (log.warning)'); log.logp(CL.Level.WARNING, null, 'doIt', label + '=' + no); }
         return no;
       }
       // SELECT MAX(M_Product_ID) FROM M_Product WHERE <col>=? AND AD_Client_ID=? (:440-459) - over the Trx's own pending rows too: legacy runs this in the SAME transaction as an Import Product that ran a moment before (SHEET_FRONT_DOOR 29.8),
@@ -133,7 +135,7 @@
         return { c_currency_id: scalar('SELECT c_currency_id FROM c_currency c WHERE ?=c.iso_code AND c.ad_client_id IN (0,?)', [r.iso_code, r.ad_client_id]) }; });
       no = step('No Currency', function (r) { return r.c_currency_id == null && r.iso_code != null && ne(r.i_isimported, 'E') && notY(r) && cc(r); }, function (r) {                                                                // :214-221 (the text has NO trailing blank and the extra I_IsImported<>'E' term: kept)
         return { i_isimported: 'E', i_errormsg: cat(r.i_errormsg, 'ERR=No Currency,') }; });
-      if (no !== 0) trx.say('§IMPORT_INVOICE_WARN No Currency=' + no + ' (log.warning)');
+      if (no !== 0) { trx.say('§IMPORT_INVOICE_WARN No Currency=' + no + ' (log.warning)'); log.logp(CL.Level.WARNING, null, 'doIt', 'No Currency=' + no); }
 
       //	Price List
       step('Set Default Currency PriceList', function (r) { return r.m_pricelist_id == null && notY(r) && cc(r); }, function (r) {                                                                                                     // :224-229

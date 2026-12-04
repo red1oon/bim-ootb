@@ -13,6 +13,8 @@
  *   PQ5 a hybrid grant with its kem_ct swapped for another VALID ciphertext to the same device does not open (CONTROL: the original opens); the roster refuses a malformed kem_ct
  *   PQ6 join lane + rollover: hybrid entries for a KEM invitee open for it and not for the ECDH-only attacker; a hybrid rollover note verifies + opens; its kem_ct is signed
  *       (swapped -> refused); an old CLASSIC note still verifies + opens (back-compat)
+ *   PQ7 (§35) mixed levels: new devices hold ML-KEM-1024 keys, a device made before holds 768; both open their hybrid grants, the harvest attacker opens neither
+ *   PQ8 (§35) a grant whose ciphertext size does not match its recipient's key is refused by the roster, and the recipient's unwrap refuses it too
  * Mutants (a mutated COPY of common/comm, never the product): M1 the KEK drops the ML-KEM secret -> PQ2 must FAIL; M2 the sender ignores the recipient's KEM key -> PQ1 must FAIL.
  * Cost: §PQ_COST bytes per KEYGRANT op classic vs hybrid, encapsulate / decapsulate ms, join-response bytes.
  * Verdict §PQ-VERDICT PASS | FAIL | INCONCLUSIVE.   Run: SQLJS_DIR=<sql.js dir> node common/tests/witness_pq_keygrant.js [bim-ootb dir] | tee <log> */
@@ -24,10 +26,11 @@ var SQLJS = process.env.SQLJS_DIR || (fs.existsSync(path.join(TREE, 'tests/node_
 try { initSqlJs = require(SQLJS); } catch (e) { console.log('§PQ-VERDICT INCONCLUSIVE sql.js is not installed (set SQLJS_DIR or run `cd ' + TREE + '/tests && npm install`)'); process.exit(2); }
 var COMM = path.join(TREE, 'common', 'comm'), LIB = path.join(TREE, 'common', 'lib', 'noble-ml-kem.js');
 if (!fs.existsSync(LIB)) { console.log('§PQ-VERDICT INCONCLUSIVE ' + LIB + ' missing: nothing to judge'); process.exit(2); }
-var KEM = require(LIB).ml_kem768, PIPE = require(path.join(COMM, 'comm_pipe.js')), SQL, judged = 0, fails = 0;
+var KEMM = require(LIB), KEM = KEMM.ml_kem768, PIPE = require(path.join(COMM, 'comm_pipe.js')), SQL, judged = 0, fails = 0;
 var TE = new TextEncoder(), sub = globalThis.crypto.subtle;
 function ok(id, text, c, d) { judged++; if (!c) fails++; console.log('   ' + (c ? 'PASS' : 'FAIL') + ' §PQ-' + id + ' ' + text + (d ? ' - ' + d : '')); return c; }
 function b64(u8) { return Buffer.from(u8).toString('base64'); } function unb64(t) { return new Uint8Array(Buffer.from(String(t), 'base64')); }
+function kemFor(pk) { return String(pk).length === 2092 ? KEMM.ml_kem1024 : KEMM.ml_kem768; }
 function hex(u8) { return Buffer.from(u8).toString('hex'); }
 async function shaHex(t) { return hex(new Uint8Array(await sub.digest('SHA-256', TE.encode(String(t))))); }
 
@@ -51,7 +54,8 @@ async function attackerOpens(dhPriv, granterDh, space, g) {
   var bits = new Uint8Array(await sub.deriveBits({ name: 'ECDH', public: pub }, dhPriv, 256)), info = space + '|' + g.epoch + '|' + g.from_kid + '|' + g.kid + (g.aud ? '|' + g.aud : '');
   var tries = [{ how: 'classic formula', ikm: bits, salt: 'bim-comm-keygrant', info: info }];
   if (g.kem_ct) { var ih = info + '|' + await shaHex(g.kem_ct), z = new Uint8Array(64); z.set(bits, 0);
-    tries.push({ how: 'hybrid formula, ECDH bits only', ikm: bits, salt: 'bim-comm-keygrant-pq1', info: ih }, { how: 'hybrid formula, zero KEM secret', ikm: z, salt: 'bim-comm-keygrant-pq1', info: ih }); }
+    tries.push({ how: 'hybrid formula, ECDH bits only', ikm: bits, salt: 'bim-comm-keygrant-pq1', info: ih }, { how: 'hybrid formula, zero KEM secret', ikm: z, salt: 'bim-comm-keygrant-pq1', info: ih },
+      { how: 'hybrid-1024 formula, ECDH bits only', ikm: bits, salt: 'bim-comm-keygrant-pq2', info: ih }, { how: 'hybrid-1024 formula, zero KEM secret', ikm: z, salt: 'bim-comm-keygrant-pq2', info: ih }); }
   for (var t of tries) {
     var hk = await sub.importKey('raw', t.ikm, 'HKDF', false, ['deriveKey']), kek = await sub.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: TE.encode(t.salt), info: TE.encode(t.info) }, hk, { name: 'AES-KW', length: 256 }, false, ['unwrapKey']);
     try { var k = await sub.unwrapKey('raw', unb64(g.wrapped), kek, 'AES-KW', { name: 'AES-GCM', length: 256 }, true, ['encrypt']); return { opened: true, how: t.how, raw: new Uint8Array(await sub.exportKey('raw', k)) }; } catch (e) { /* AES-KW integrity check refused this KEK */ }
@@ -65,20 +69,22 @@ async function fold(S) { var L = await S.order(), v = {}; L.order.forEach(functi
 async function world(E) {
   var logs = [], devs = [];
   for (var i = 0; i < 3; i++) { var d = await E.STORE.newDevice(); d.person_uu = nodeCrypto.randomUUID(); devs.push(d); }
-  var H = devs[0], B = devs[1], C = devs[2]; delete C.kemSeed; delete C.kemPub;
+  var H = devs[0], B = devs[1], C = devs[2]; delete C.kemSeed; delete C.kemPub; delete C.kemAlg;
+  var D = await E.STORE.newDevice(); D.person_uu = nodeCrypto.randomUUID(); var dSeed = new Uint8Array(nodeCrypto.randomBytes(64)); D.kemSeed = dSeed; delete D.kemAlg; D.kemPub = Buffer.from(KEMM.ml_kem768.keygen(dSeed).publicKey).toString('base64');   // a device made before §35: a 768 key
   function open(dev, lg) { return E.STORE.open(new SQL.Database(), { SQL: SQL, space: sp.space, self: dev, access: function () { return { allowed: true }; }, log: lg || function () {} }); }
   var sp = await E.STORE.newSpace('pq', H, H.person_uu, 'HQ', 102, { plan: 'pos' }), relay = PIPE.memPipe('pq');
   var SH = open(H, function (l) { logs.push(String(l)); }); await SH.genesis(sp.params); await SH.setPolicy({ epoch: 1, visit_ms: 600000 });
   await SH.addPerson({ person_uu: B.person_uu, name: 'B', ad_role_id: 200, comm_admin: false }); await SH.enroll(B.kid, B.pubJwk, B.person_uu, B.dhPubJwk, B.kemPub);
   await SH.addPerson({ person_uu: C.person_uu, name: 'C', ad_role_id: 200, comm_admin: false }); await SH.enroll(C.kid, C.pubJwk, C.person_uu, C.dhPubJwk, C.kemPub);
+  await SH.addPerson({ person_uu: D.person_uu, name: 'D', ad_role_id: 200, comm_admin: false }); await SH.enroll(D.kid, D.pubJwk, D.person_uu, D.dhPubJwk, D.kemPub);
   for (var k = 0; k < 3; k++) await SH.author({ target: { table: 'c_order', uu: nodeCrypto.randomUUID() }, intent: 'K2', body: { op_type: 'CRUD_CREATE', params: { fields: { documentno: 'PQ-' + k, grandtotal: 100 + k, ad_client_id: 11, ad_org_id: 0 } } } });
-  await SH.sync(relay); var SB = open(B), SC = open(C); await SB.sync(relay); await SC.sync(relay); await SH.sync(relay); await SB.sync(relay); await SC.sync(relay);
-  return { E: E, sp: sp, relay: relay, H: H, B: B, C: C, SH: SH, SB: SB, SC: SC, logs: logs, grants: grantsIn(SB) };      // the grants AS RECEIVED by B over the carrier
+  await SH.sync(relay); var SB = open(B), SC = open(C), SD = open(D); await SB.sync(relay); await SC.sync(relay); await SD.sync(relay); await SH.sync(relay); await SB.sync(relay); await SC.sync(relay); await SD.sync(relay);
+  return { E: E, sp: sp, relay: relay, H: H, B: B, C: C, D: D, SH: SH, SB: SB, SC: SC, SD: SD, logs: logs, grants: grantsIn(SB) };      // the grants AS RECEIVED by B over the carrier
 }
-async function pq1(w) { var toKem = w.grants.filter(function (g) { return g.kid === w.B.kid || g.kid === w.H.kid; }); return { n: toKem.length, hybrid: toKem.filter(function (g) { return !!g.kem_ct; }).length }; }
+async function pq1(w) { var toKem = w.grants.filter(function (g) { return g.kid === w.B.kid || g.kid === w.H.kid || g.kid === w.D.kid; }); return { n: toKem.length, hybrid: toKem.filter(function (g) { return !!g.kem_ct; }).length }; }
 async function pq2(w) {
-  var hy = w.grants.filter(function (g) { return g.kid === w.B.kid && g.kem_ct; }), opened = [];
-  for (var g of hy) { var a = await attackerOpens(w.B.dhPrivateKey, w.H.dhPubJwk, w.sp.space, g); if (a.opened) opened.push(a.how); }
+  var hy = w.grants.filter(function (g) { return (g.kid === w.B.kid || g.kid === w.D.kid) && g.kem_ct; }), opened = [];
+  for (var g of hy) { var a = await attackerOpens(g.kid === w.B.kid ? w.B.dhPrivateKey : w.D.dhPrivateKey, w.H.dhPubJwk, w.sp.space, g); if (a.opened) opened.push(a.how); }
   var cl = w.grants.filter(function (g) { return g.kid === w.C.kid && !g.kem_ct; }), ctl = cl.length ? await attackerOpens(w.C.dhPrivateKey, w.H.dhPubJwk, w.sp.space, cl[0]) : { opened: false };
   return { n: hy.length, opened: opened, controlN: cl.length, control: ctl.opened };
 }
@@ -95,7 +101,7 @@ async function pq2(w) {
   ok('PQ1', 'every KEYGRANT to a device with a KEM key carries kem_ct', p1.hybrid === p1.n, p1.hybrid + ' of ' + p1.n + ' hybrid');
   // PQ2
   var p2 = await pq2(w);
-  ok('PQ2', 'harvest: ECDH private key + carrier opens NO hybrid grant (3 formulas tried each); CONTROL the same attacker opens a classic grant', p2.n > 0 && p2.opened.length === 0 && p2.control,
+  ok('PQ2', 'harvest: ECDH private key + carrier opens NO hybrid grant (5 formulas tried each); CONTROL the same attacker opens a classic grant', p2.n > 0 && p2.opened.length === 0 && p2.control,
     'hybrid grants ' + p2.n + ', opened ' + p2.opened.length + (p2.opened.length ? ' via ' + p2.opened.join(',') : '') + '; control classic grants ' + p2.controlN + ', opened ' + p2.control);
   // PQ3
   var fH = await fold(w.SH), fB = await fold(w.SB), ringB = await w.SB.keyring(), sealedB = w.SB.db.exec('SELECT count(*) FROM cl_sealed')[0].values[0][0];
@@ -109,7 +115,7 @@ async function pq2(w) {
   // PQ5
   var g5 = w.grants.filter(function (g) { return g.kid === w.B.kid && g.kem_ct; })[0], T = E.STORE._t, okOrig = false, okSwap = false;
   try { await T.unwrap(g5.wrapped, w.B.dhPrivateKey, w.H.dhPubJwk, w.sp.space, g5.epoch, g5.from_kid, g5.kid, g5.aud, g5.kem_ct, w.B); okOrig = true; } catch (e) {}
-  var swapCt = b64(KEM.encapsulate(unb64(w.B.kemPub)).cipherText);
+  var swapCt = b64(kemFor(w.B.kemPub).encapsulate(unb64(w.B.kemPub)).cipherText);
   try { await T.unwrap(g5.wrapped, w.B.dhPrivateKey, w.H.dhPubJwk, w.sp.space, g5.epoch, g5.from_kid, g5.kid, g5.aud, swapCt, w.B); okSwap = true; } catch (e) {}
   var kemOf = require(path.join(COMM, 'comm_roster.js')).kemOf, badPk = [w.B.kemPub.slice(1), w.B.kemPub + 'A', '', null, 42].filter(kemOf).length;
   ok('PQ5', 'a valid but SWAPPED kem_ct does not open the grant (CONTROL: the original opens); a malformed KEM key is not a roster key', okOrig && !okSwap && badPk === 0 && kemOf(w.B.kemPub) === w.B.kemPub, 'original ' + okOrig + ', swapped ' + okSwap + ', malformed accepted ' + badPk);
@@ -127,14 +133,27 @@ async function pq2(w) {
   var hB = { 1: rOld }, hC = { 1: rOld }, pB = await J.pollRollover(w.B, sp6, hB, async function () { return lane; }, memberOf), pC = await J.pollRollover(w.C, sp6, hC, async function () { return lane; }, memberOf);
   var nB = JSON.parse(Buffer.from(await lane.get(J.rkName(sp6, 2, w.B.kid, w.H.kid))).toString()), nC = JSON.parse(Buffer.from(await lane.get(J.rkName(sp6, 2, w.C.kid, w.H.kid))).toString());
   ok('PQ6b', 'a hybrid rollover note verifies and opens for its member; an old CLASSIC note still verifies and opens (back-compat)', !!nB.kem_ct && !nC.kem_ct && hB[2] && hex(hB[2]) === hex(rNew) && hC[2] && hex(hC[2]) === hex(rNew), 'B ' + JSON.stringify(pB) + ', C ' + JSON.stringify(pC));
-  var lane2 = PIPE.memPipe('rk2'), forged = Object.assign({}, nB, { kem_ct: b64(KEM.encapsulate(unb64(w.B.kemPub)).cipherText) }); await lane2.put(J.rkName(sp6, 2, w.B.kid, w.H.kid), Buffer.from(JSON.stringify(forged)));
+  var lane2 = PIPE.memPipe('rk2'), forged = Object.assign({}, nB, { kem_ct: b64(kemFor(w.B.kemPub).encapsulate(unb64(w.B.kemPub)).cipherText) }); await lane2.put(J.rkName(sp6, 2, w.B.kid, w.H.kid), Buffer.from(JSON.stringify(forged)));
   var hB2 = { 1: rOld }, pB2 = await J.pollRollover(w.B, sp6, hB2, async function () { return lane2; }, memberOf);
   ok('PQ6c', 'the note\'s kem_ct is under its signature: a note with a swapped kem_ct is REFUSED', !hB2[2] && pB2.some(function (x) { return x.refused; }), JSON.stringify(pB2));
+  // PQ7 (§35): mixed levels in one space
+  var gB1 = w.grants.filter(function (g) { return g.kid === w.B.kid && g.kem_ct; }), gD1 = w.grants.filter(function (g) { return g.kid === w.D.kid && g.kem_ct; }), fD = await fold(w.SD), ringD = await w.SD.keyring();
+  var oB = 0, oD = 0; for (var g7 of gB1) if ((await attackerOpens(w.B.dhPrivateKey, w.H.dhPubJwk, w.sp.space, g7)).opened) oB++; for (var g8 of gD1) if ((await attackerOpens(w.D.dhPrivateKey, w.H.dhPubJwk, w.sp.space, g8)).opened) oD++;
+  ok('PQ7', 'mixed levels: the new device holds an ML-KEM-1024 key and its grant ciphertext is 1024-size; the older device holds 768; both read the ledger; the harvest attacker opens neither',
+    w.B.kemAlg === 'ml-kem-1024' && w.B.kemPub.length === 2092 && gB1.length > 0 && gB1.every(function (g) { return g.kem_ct.length === 2092; }) && gD1.length > 0 && gD1.every(function (g) { return g.kem_ct.length === 1452; }) && JSON.stringify(fD) === JSON.stringify(fH) && !!ringD[1] && oB === 0 && oD === 0,
+    'B ' + (w.B.kemAlg || '768') + ' ct ' + (gB1[0] || {}).kem_ct.length + ' chars, D 768 ct ' + (gD1[0] || {}).kem_ct.length + ' chars, D ops ' + fD.order.length + '/' + fH.order.length + ', attacker opened ' + oB + '+' + oD);
+  // PQ8 (§35): a ciphertext of the wrong size for its recipient
+  var wrongCt = b64(KEMM.ml_kem1024.encapsulate(unb64(w.B.kemPub)).cipherText), refusedU = false;
+  try { await T.unwrap(gD1[0].wrapped, w.D.dhPrivateKey, w.H.dhPubJwk, w.sp.space, gD1[0].epoch, gD1[0].from_kid, gD1[0].kid, gD1[0].aud, wrongCt, w.D); } catch (e) { refusedU = /size/.test(e.message); }
+  var bad = await w.SH.author({ target: { table: 'comm_device', uu: await require(path.join(COMM, 'comm_roster.js')).devUU(w.D.kid) }, refs: [await require(path.join(COMM, 'comm_roster.js')).epochUU(w.sp.space, 1)], body: { op_type: 'KEYGRANT', params: { kid: w.D.kid, epoch: 1, from_kid: w.H.kid, wrapped: gD1[0].wrapped, kem_ct: wrongCt } } });
+  var L8 = await w.SH.order(), v8 = (L8.verdict || {})[bad.hash] || (L8.roster.verdicts || {})[bad.hash] || {};
+  ok('PQ8', 'a grant whose ciphertext is the wrong size for its recipient is REFUSED by the roster (bad-kem-ct) and by the recipient\'s unwrap', v8.verdict === 'REFUSED' && v8.reason === 'bad-kem-ct' && refusedU, 'roster ' + JSON.stringify(v8) + ', unwrap refused ' + refusedU);
   // cost
   var gB = w.grants.filter(function (g) { return g.kid === w.B.kid && g.kem_ct; }), gC = w.grants.filter(function (g) { return g.kid === w.C.kid; }), avg = function (a) { return a.length ? Math.round(a.reduce(function (s, g) { return s + g.bytes; }, 0) / a.length) : 0; };
-  var t0 = process.hrtime.bigint(); for (var q = 0; q < 50; q++) KEM.encapsulate(unb64(w.B.kemPub)); var tE = Number(process.hrtime.bigint() - t0) / 50e6;
-  var sk = KEM.keygen(w.B.kemSeed).secretKey, ct = unb64(gB[0].kem_ct); t0 = process.hrtime.bigint(); for (q = 0; q < 50; q++) KEM.decapsulate(ct, sk); var tD = Number(process.hrtime.bigint() - t0) / 50e6;
-  console.log('§PQ_COST keygrant_op_bytes classic=' + avg(gC) + ' hybrid=' + avg(gB) + ' (+' + (avg(gB) - avg(gC)) + ') encapsulate_ms=' + tE.toFixed(2) + ' decapsulate_ms=' + tD.toFixed(2) + ' join_response_bytes(2 epochs) classic=' + resClassic + ' hybrid=' + resBytes + ' kem_pk_b64=' + w.B.kemPub.length);
+  var KB = kemFor(w.B.kemPub), t0 = process.hrtime.bigint(); for (var q = 0; q < 50; q++) KB.encapsulate(unb64(w.B.kemPub)); var tE = Number(process.hrtime.bigint() - t0) / 50e6;
+  var sk = KB.keygen(w.B.kemSeed).secretKey, ct = unb64(gB[0].kem_ct); t0 = process.hrtime.bigint(); for (q = 0; q < 50; q++) KB.decapsulate(ct, sk); var tD = Number(process.hrtime.bigint() - t0) / 50e6;
+  var gD = w.grants.filter(function (g) { return g.kid === w.D.kid && g.kem_ct; });
+  console.log('§PQ_COST level=ML-KEM-' + (w.B.kemPub.length === 2092 ? 1024 : 768) + ' keygrant_op_bytes classic=' + avg(gC) + ' hybrid=' + avg(gB) + ' (+' + (avg(gB) - avg(gC)) + ') hybrid_768=' + avg(gD) + ' encapsulate_ms=' + tE.toFixed(2) + ' decapsulate_ms=' + tD.toFixed(2) + ' join_response_bytes(2 epochs) classic=' + resClassic + ' hybrid=' + resBytes + ' kem_pk_b64=' + w.B.kemPub.length);
   // mutants
   var m1 = await pq2(await world(engineAt(M1))), m2 = await pq1(await world(engineAt(M2)));
   var M1caught = m1.n > 0 && m1.opened.length > 0, M2caught = m2.n > 0 && m2.hybrid < m2.n;

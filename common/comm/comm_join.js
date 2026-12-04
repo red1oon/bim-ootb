@@ -10,7 +10,12 @@
 (function (global) {
   'use strict';
   var TE = new TextEncoder(), TD = new TextDecoder();
-  var KEM = (function () { var m = global.NobleMlKem; if (!m && typeof require === 'function') { try { m = require('../lib/noble-ml-kem.js'); } catch (e) { m = null; } } return m && m.ml_kem768 ? m.ml_kem768 : null; })();
+  var KEM = (function () { var m = global.NobleMlKem; if (!m && typeof require === 'function') { try { m = require('../lib/noble-ml-kem.js'); } catch (e) { m = null; } } return m && m.ml_kem768 ? m : null; })();      // §35: the module ({ml_kem768, ml_kem1024}); null = lib absent
+  // §35: the algorithm follows the key. 768 = base64 of 1184 B key / 1088 B ciphertext; 1024 = 1568 B / 1568 B. New devices get 1024.
+  function _kemByPk(pk) { var n = String(pk || '').length; return !KEM ? null : n === 1580 ? KEM.ml_kem768 : n === 2092 ? (KEM.ml_kem1024 || null) : null; }
+  function _ctBits(ct) { var n = String(ct || '').length; return n === 1452 ? 768 : n === 2092 ? 1024 : 0; }
+  function _devBits(dev) { return dev && dev.kemAlg === 'ml-kem-1024' ? 1024 : 768; }
+  function _kemOfDev(dev) { return !KEM ? null : _devBits(dev) === 1024 ? (KEM.ml_kem1024 || null) : KEM.ml_kem768; }
   function _c() { var c = global.crypto || (typeof require === 'function' ? require('crypto').webcrypto : null); if (!c || !c.subtle) throw new Error('comm_join: WebCrypto not available'); return c; }
   function b64u(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function unb64u(t) { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; var s = atob(t), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
@@ -31,26 +36,26 @@
   async function _kek(priv, pubDhJwk, space, kid, kss, kct) {
     var C = _c(), pub = await C.subtle.importKey('jwk', { kty: pubDhJwk.kty, crv: pubDhJwk.crv, x: pubDhJwk.x, y: pubDhJwk.y }, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
     var ikm = new Uint8Array(await C.subtle.deriveBits({ name: 'ECDH', public: pub }, priv, 256)), salt = 'bim-join-grant', info = space + '|' + kid;
-    if (kss) { var both = new Uint8Array(64); both.set(ikm, 0); both.set(kss, 32); ikm = both; salt += '-pq1'; info += '|' + await _shaHex(kct); }
+    if (kss) { var both = new Uint8Array(64); both.set(ikm, 0); both.set(kss, 32); ikm = both; salt += _ctBits(kct) === 1024 ? '-pq2' : '-pq1'; info += '|' + await _shaHex(kct); }
     var hk = await C.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveKey']);
     return C.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: TE.encode(salt), info: TE.encode(info) }, hk, { name: 'AES-KW', length: 256 }, false, ['wrapKey', 'unwrapKey']);
   }
   // epochRaw = { <epoch>: Uint8Array(32 raw AES-GCM key) } -> [{ epoch, wrapped, kem_ct? }]. inviteeKemPk (§31, base64) -> one ML-KEM encapsulation per entry (hybrid); absent -> classic
   async function wrapEpochKeys(adminDev, inviteeDhJwk, space, kid, epochRaw, inviteeKemPk) {
-    var C = _c(), out = [], classic = null, pq = !!(inviteeKemPk && KEM);
+    var C = _c(), out = [], classic = null, K = inviteeKemPk ? _kemByPk(inviteeKemPk) : null, pq = !!K;
     for (var ep of Object.keys(epochRaw).map(Number).sort(function (a, b) { return a - b; })) {
       var key = await C.subtle.importKey('raw', epochRaw[ep], { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']), kek, ent = { epoch: ep };
-      if (pq) { var e = KEM.encapsulate(unb64(inviteeKemPk)); ent.kem_ct = b64(e.cipherText); kek = await _kek(adminDev.dhPrivateKey, inviteeDhJwk, space, kid, e.sharedSecret, ent.kem_ct); }
+      if (pq) { var e = K.encapsulate(unb64(inviteeKemPk)); ent.kem_ct = b64(e.cipherText); kek = await _kek(adminDev.dhPrivateKey, inviteeDhJwk, space, kid, e.sharedSecret, ent.kem_ct); }
       else kek = classic || (classic = await _kek(adminDev.dhPrivateKey, inviteeDhJwk, space, kid));
       ent.wrapped = b64(new Uint8Array(await C.subtle.wrapKey('raw', key, kek, 'AES-KW'))); out.push(ent); }
     return out;
   }
   var _kemSkMemo = new WeakMap();
-  function _kemSk(dev) { var k = _kemSkMemo.get(dev); if (!k) { k = KEM.keygen(dev.kemSeed).secretKey; _kemSkMemo.set(dev, k); } return k; }
+  function _kemSk(dev) { var k = _kemSkMemo.get(dev); if (!k) { k = _kemOfDev(dev).keygen(dev.kemSeed).secretKey; _kemSkMemo.set(dev, k); } return k; }
   async function unwrapEpochKeys(inviteeDev, adminDhJwk, space, kid, wrapped) {
     var C = _c(), out = {}, classic = null;
     for (var w of wrapped) { var kek;
-      if (w.kem_ct) { if (!KEM || !inviteeDev.kemSeed) throw new Error('hybrid entry: no KEM secret'); kek = await _kek(inviteeDev.dhPrivateKey, adminDhJwk, space, kid, KEM.decapsulate(unb64(w.kem_ct), _kemSk(inviteeDev)), w.kem_ct); }
+      if (w.kem_ct) { if (!KEM || !inviteeDev.kemSeed) throw new Error('hybrid entry: no KEM secret'); if (_ctBits(w.kem_ct) !== _devBits(inviteeDev)) throw new Error('hybrid entry: ciphertext size does not match my KEM key'); kek = await _kek(inviteeDev.dhPrivateKey, adminDhJwk, space, kid, _kemOfDev(inviteeDev).decapsulate(unb64(w.kem_ct), _kemSk(inviteeDev)), w.kem_ct); }
       else kek = classic || (classic = await _kek(inviteeDev.dhPrivateKey, adminDhJwk, space, kid));
       var key = await C.subtle.unwrapKey('raw', unb64(w.wrapped), kek, 'AES-KW', { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']); out[w.epoch] = new Uint8Array(await C.subtle.exportKey('raw', key)); }
     return out;

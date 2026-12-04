@@ -596,6 +596,8 @@
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
+<!-- SQL_DOCTOR.md §D12.1 U0 - the twin logger (CLogger / CLogMgt / CLogErrorBuffer), W-LOG-LEVELS; before the processes that log through it. -->
+<script src="clog.js?v=73377949"></script>
 <script src="ad_process.js?v=ddf661d0"></script>
 <script src="ad_find.js?v=3926552f"></script>
 <script src="ad_recent.js?v=3e00ab6f"></script>
@@ -792,13 +794,13 @@
 <script src="processes/InOutCreateInvoice.js?v=40e7021d"></script>
 <script src="processes/InvoiceGenerate.js?v=539f4156"></script>
 <script src="processes/InOutGenerate.js?v=e9e241a1"></script>
-<script src="processes/ImportOrder.js?v=3ac4dfca"></script>
-<script src="processes/ImportPayment.js?v=57b2c21f"></script><!-- verbatim ImportPayment.java (AD_Process 343), W-IMPORT-PAYMENT -->
-<script src="processes/ImportInvoice.js?v=93039541"></script><!-- verbatim ImportInvoice.java (AD_Process 207), W-IMPORT-INVOICE -->
-<script src="processes/ImportInventory.js?v=f6f40ed5"></script><!-- verbatim ImportInventory.java (AD_Process 219), W-IMPORT-INVENTORY -->
-<script src="processes/ImportBankStatement.js?v=68c33f66"></script><!-- verbatim ImportBankStatement.java (AD_Process 221), W-IMPORT-BANKSTATEMENT -->
-<script src="processes/ImportGLJournal.js?v=7f08405d"></script><!-- verbatim ImportGLJournal.java (AD_Process 220), W-IMPORT-GLJOURNAL -->
-<script src="processes/ImportProduct.js?v=4b4e124f"></script><!-- verbatim ImportProduct.java (AD_Process 196), W-IMPORT-PRODUCT -->
+<script src="processes/ImportOrder.js?v=7f884f00"></script>
+<script src="processes/ImportPayment.js?v=cc6fd56f"></script><!-- verbatim ImportPayment.java (AD_Process 343), W-IMPORT-PAYMENT -->
+<script src="processes/ImportInvoice.js?v=8cc2c62a"></script><!-- verbatim ImportInvoice.java (AD_Process 207), W-IMPORT-INVOICE -->
+<script src="processes/ImportInventory.js?v=63978447"></script><!-- verbatim ImportInventory.java (AD_Process 219), W-IMPORT-INVENTORY -->
+<script src="processes/ImportBankStatement.js?v=920d907d"></script><!-- verbatim ImportBankStatement.java (AD_Process 221), W-IMPORT-BANKSTATEMENT -->
+<script src="processes/ImportGLJournal.js?v=e8121e02"></script><!-- verbatim ImportGLJournal.java (AD_Process 220), W-IMPORT-GLJOURNAL -->
+<script src="processes/ImportProduct.js?v=6b03c061"></script><!-- verbatim ImportProduct.java (AD_Process 196), W-IMPORT-PRODUCT -->
 <script src="processes/Recurring.js?v=ac2fe072"></script><!-- verbatim Recurring.java (AD_Process 213) + the MRecurring model it runs, W-RECURRING -->
 <script src="processes/RecurringRun.js?v=01f3b453"></script><!-- verbatim RecurringRun.java (AD_Process 200074), W-RECURRING -->
 <script src="processes/ClientAcctProcessor.js?v=0ee32bf1"></script><!-- verbatim ClientAcctProcessor.java (AD_Process 53187 Tenant Accounting Processor), W-ACCT-PROCESSOR -->

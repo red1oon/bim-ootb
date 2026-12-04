@@ -11,7 +11,9 @@
 (function (global) {
   'use strict';
   var P = (typeof module !== 'undefined' && module.exports) ? require('../ad_process.js') : global.AdProcess;
+  var CL = (typeof module !== 'undefined' && module.exports) ? require('../clog.js') : global.CLog;             // the twin logger (clog.js, SQL_DOCTOR.md §D12.1): legacy's log.warning reaches the user's log
   P.defineProcess('org.compiere.process.ImportInventory', function (SvrProcess, X) {
+    var log = CL.CLogger.getCLogger('org.compiere.process.ImportInventory');                                          // SvrProcess: protected CLogger log = CLogger.getCLogger (getClass())
     function ML() { return X.ML; }
     function nz(v) { return v == null || v === '' ? 0 : Number(v); }
     function ne(a, b) { return a != null && b != null && String(a) !== String(b); }                       // SQL a<>b : NULL is unknown
@@ -78,7 +80,7 @@
       }
       function err(label, text, where) {                                                                         // SET I_IsImported='E', I_ErrorMsg=I_ErrorMsg||'...' WHERE <where> AND I_IsImported<>'Y' AND client
         var no = step(label, function (r) { return where(r) && notY(r) && cc(r); }, function (r) { return { i_isimported: 'E', i_errormsg: cat(r.i_errormsg, text) }; });
-        if (no !== 0) trx.say('§IMPORT_INVENTORY_WARN ' + label + '=' + no + ' (log.warning)');
+        if (no !== 0) { trx.say('§IMPORT_INVENTORY_WARN ' + label + '=' + no + ' (log.warning)'); log.logp(CL.Level.WARNING, null, 'doIt', label + '=' + no); }
         return no;
       }
       function scalar(sql, params) { var rs = trx.q(sql, params.map(function (v) { return v === undefined ? null : v; })); if (rs.length > 1) throw new Error('more than one row returned by a subquery used as an expression'); return rs.length ? rs[0][Object.keys(rs[0])[0]] : null; }
