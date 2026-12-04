@@ -22,7 +22,7 @@ House style: bim-compiler `prompts/FILM_NARRATION.md` ▶ PLAYBOOK C (explainer)
   | 7 | A FINAL ACT ASKS FIRST | a process / a final action → "say yes" | "… " → "yes" | M: "Anything final waits for your yes." | the yes-gate line |
   | 8 | NOT BUILT YET | one card: both apps as one tree (two roots) · glow when scrubbing the timeline · real-room microphones | — | — | — |
   | 9 | — | promise line + the back card (prior art incl. Rhasspy and the voice-menu patents) | — | M: "No server, no model in the cloud: your words never leave this machine." | — |
-  - Open for the owner: the tagline wording; whether ch. 7 uses an ERP process (opens its dialog) or a viewer `final` feature; English only.
+  - **Owner OK 2026-12-05 ("OK").** Tagline = the owner's own words: *"freedom from zero learning curve.."*. Ch. 7 = the viewer's **Export** (a `final` feature: the voice adapter's yes-gate guards final actions only; ERP processes are `changes`, they would not ask). English only. Ch. 6 switches the left pane viewer → ERP: the viewer's `bye` makes the NL tab relink (bim-ootb #3725).
 
 ## PART 1 v3 — shot on the ONE view (spec 2026-12-05; owner: *"proceed till it is completely built before making the part 1 film again"*)
 Built and live first: G17 (1)–(1d) (the ONE view, reach classes, glow) — bim-ootb #3707–#3714, NLP_GUIDED_CATEGORIES §G17, W-ONE-TREE 22/22. Voice exists (prompts/NL_VOICE.md) but belongs to **Part 2**: Part 1 never presses Listen.
