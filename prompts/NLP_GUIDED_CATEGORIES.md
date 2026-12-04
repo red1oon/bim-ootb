@@ -35,6 +35,20 @@ Mutants: category→plan mapping broken must FAIL G2; type-ahead returning absen
 **Gates are correctness only (0 silent-wrong, SQL-equal). Coverage is reported, not gated** — the 63 questions are mine, not weighted by real use; the miss + usage logs supply that.
 **Browser witness** (real viewer, HHS + Terminal): chip tap → answer; type-ahead; follow-up; refusal → chips. Console `§NLP_DEC` once per Enter.
 
+## ★ Lend-back, as the owner meant it (2026-12-04): Find's selection IS the scope of the NL ask box
+Owner: *in Find, clicking a category (e.g. Discipline) lists its members and each highlights on the canvas; let the NL ask box ask **against that selection**.* This supersedes "build chips": **the chips already exist — they are Find's facets** (`NF.elType`, `NF.elStorey`, `NF.elName` in `nf_isolate_drill.js` / `nf_panel_search.js`, plus the discipline / tree lens in `nf_tree_lens.js`). We add no new picker.
+- **Hook (tiny, read-only):** Find publishes `A.findScope()` → `{discipline?, type?, storey?, name?}` (what is selected / highlighted *now*). The NL bar calls it if present; **if the lazy Navigate bundle is not loaded there is no scope and no load is forced** (boot-weight ratchet intact).
+- **Decoder:** `decode(text, {…, scope})` ANDs the scope's facet predicates (`discipline = ?`, `storey IN`, class `LIKE`) into the plan — **facet predicates, never a `guid IN (…huge…)`** list. Text slots **narrow further**; a text slot that **contradicts** the scope (scope ELEC, text "plumbing") → one-tap chooser, never a silent override.
+- **Words:** `here` · `this` · `these` · `selected` · `in it` ⇒ use the scope explicitly; with a scope active an unscoped question ("how many doors") is *also* scoped — **but never invisibly:**
+  - the ask box shows a **scope chip** "In: ELEC · Level 2 ✕" (✕ clears the scope, not Find's selection);
+  - **every answer states its scope** ("39 — count door · in ELEC · Level 2").
+  A hidden scope is a silent-wrong generator; this rule is the point of G12.
+- **Suggestions follow the scope:** the amber question band offers questions *about the selection* ("Most common element here", "Count by storey in ELEC") with green answers beside them (G11), computed within the scope.
+- **Highlight stays Find's job:** the answer highlights the *narrowed* set on the canvas through the existing highlight path (mobile cap as today).
+- **Unverified (read before building):** where the discipline/tree-lens selection is held (not `NF.el*`) — `A.findScope()` must read the real state, not a copy. If a selection is a free guid set (room / drill), scope by its parent facet (storey/room id), or refuse "scope too specific" — never a giant IN list.
+- **Witness W-GUIDE-SCOPE (G12):** (a) with a scope, count/rank/breakdown equals ground-truth SQL on the AND of scope + text, 4 DBs; (b) no scope / Navigate not loaded ⇒ identical to W-NLP-GUARD (no regression, no load); (c) every answer string contains its scope; (d) clearing the chip ⇒ the unscoped answer; (e) contradiction ⇒ chooser. Mutant: scope silently dropped from the WHERE must FAIL (a); scope applied but not stated must FAIL (c).
+- **Browser witness:** HHS — Find: Discipline ▸ ELEC (canvas highlights) → NL "how many lights" = SQL(ELEC ∧ light) with the scope chip and scope in the answer; ✕ → building-wide count.
+
 ## Chips as pre-filled slots (owner's refinement, 2026-12-04)
 The user may **tap keywords first, then type on top**: tapped element / storey / discipline / material chips go straight into the decoder's slots (`ctx.preset`), and the typed text only has to supply the verb (count · cost · most · compare · show). Same plan engine, no second path.
 - **Combine:** within a slot group = OR (door + window); across groups = AND (door · Level 2 · copper).
