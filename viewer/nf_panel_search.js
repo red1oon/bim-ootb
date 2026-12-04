@@ -871,6 +871,18 @@
     A.highlightElement = highlightElement; // called by startNavigation in navigate.js
     A.findMainEntrance = findMainEntrance; // called by startNavigation in navigate.js
     A.friendlyName = friendlyName;         // called by startNavigation (nav.targetName)
+    // NL_GUIDED G12 (prompts/NLP_GUIDED_CATEGORIES.md): Find's CURRENT selection, read-only, for the NL ask box to use as its scope.
+    // NF is private to this closure, so this is the only way out. Raw codes (selection keys off `value`, never the friendly label); facets only, never a guid list.
+    // Room / Material / Phase axes hold no facet here → no scope (the NL bar then asks building-wide and says so).
+    A.findScope = function () {
+      var mode = NF._treeMode;
+      var ds = (mode === 'disc' && NF._selDiscs) ? Array.from(NF._selDiscs) : [];
+      var ss = (mode === 'storey' && NF._selStoreys) ? Array.from(NF._selStoreys) : [];
+      var st = NF.elStorey ? NF.elStorey.value : '', ty = NF.elType ? NF.elType.value : '', nm = NF.elName ? String(NF.elName.value || '').trim() : '';
+      if (!ss.length && st) ss = [st];
+      if (!ds.length && !ss.length && !ty && !nm) return null;
+      return { disciplines: ds, storeys: ss, type: ty, name: nm };
+    };
 
     // §FOCUS-ELEM (HISTORY_SCRUB_FIX §1): the NEUTRAL shared focus primitive. Lights a guid set as
     // its real SHAPE MESH — cyan shine-through (depthTest off → visible through occluders) — with

@@ -83,4 +83,6 @@ While the user types or taps, a short list of **probable questions** appears; **
 Should the category chips be always visible or appear on focus? **Recommend: visible under the bar, collapsed to a single "Ask ▾" pill on mobile** (reuse the pill-registry + Lucide icons, `feedback_pill_icon_consistency`).
 
 ## Status
-SPEC written 2026-12-04. Not started.
+SPEC written 2026-12-04.
+**G12 (Find selection = scope) BUILT 2026-12-04, sw v1865:** `decoder.js` `ctx.scope` (facet predicates, conflict → `needs:'choose'`, scope words → `needs:'scope'`, every answer states ` · in <scope>`); `nf_panel_search.js` `A.findScope()` (read-only, one additive block, raw codes from `NF._selDiscs/_selStoreys` + `elType/elStorey/elName`); `nlp.js` amber scope chip (✕ = ask building-wide), sticky chooser, event-driven redraw (no timer). **W-GUIDE-SCOPE 34/34** (S1-S16 vs independent SQL on Terminal+HHS, discriminating scopes only) + mutants M1 (scope dropped) and M2 (scope not stated) detected; W-NLP-GUARD still 47/47. **Browser-witnessed on HHS:** Find ▸ Level 2 (canvas highlights) → chip "In: Level 2 ×" → "how many columns" = **85 — count column · in Level 2** (SQL 85); × → 257 building-wide; Find ▸ Level 3 + typed "level 1" → chooser (2 amber buttons) → building-wide → 43 (SQL). One log line per ask, no console errors.
+**Not built yet:** G1–G11 remainder (category chips, type-ahead, suggested questions + live answers, follow-up carry, bucket-A rules, usage log). Room / Material / Phase axes give no scope (no facet held) — NL asks building-wide there.
