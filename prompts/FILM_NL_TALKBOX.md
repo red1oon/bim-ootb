@@ -12,6 +12,8 @@ Built first: bim-ootb NLP_GUIDED_CATEGORIES §G17 (1)(2)(1b)(3), W-ONE-TREE 13/1
 - **b6_health:** TYPE `model health` (a branch name, G17 (3)) instead of clicking → the branch opens, the answer lists what to fix. M line unchanged (numbers from the take).
 - Title card kicker "BIM OOTB · THE NL TAB · PART 1"; the roadmap card's first line becomes "Part 2: say it — the same tree, by voice".
 - The interim narrowed line ("Can I type there too?") is retired: the claim is now witnessed.
+- **✅ DONE 2026-12-04 — `~/Videos/NL_Tab_Part1_Just_Start_Typing_EN_2026-12-04.mp4`** (take9, 194.92 s, 1080p25, −17.2 LUFS, no silence ≥ 4 s, 30/30 lines DETAIL, 0 tone WRONG, 0 page errors; 6 console 404s = the viewer probing optional files, as in v1). Ch. 6 facts: typing `sla` marked **6** map nodes · *how many slabs* → *Element types › Slab* (83), offshoot *show slabs* (outlined, acts) · typed *model health* answered as a branch: No storey 2,120 · No material 4,251 · No geometry 41 · Night on/off from the map. The fallback branch held only ch. 4's *compare walls vs stairs* (two sets, legitimately not one node; `§NL_TAB locate_miss`).
+- Take8 failed first and found a real page bug: Enter emptied the box without restoring the user's open branches (fixed, bim-ootb #3709, live).
 
 ## v2 CUT — owner notes on v1 (2026-12-04)
 v1 = `~/Videos/NL_Tab_Just_Start_Typing_EN_2026-12-04_v1.mp4` (190.84 s). Owner: *"The last card should have been the opening card"* · *"the male voice is too slow"*.
