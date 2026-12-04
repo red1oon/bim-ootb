@@ -18,7 +18,7 @@
 Coverage probe (not a witness): `node viewer/tests/probe_nlp_63.js` over `viewer/tests/data/nlp_probe_63.json` — Terminal today: **32 ANS · 5 EMPTY · 26 REFUSE · 0 ERROR · 0 silent-wrong** (HHS 22/15/26; was 29/3/28 + 3 ERROR before G7/G6). The 63 questions are **mine**, not weighted by real use.
 Regression gold (88/92 = the unchanged base; the 4 reds are the stale `total cost` harness since cost moved to §COST_ONE_BASIS; 0 storey drift): `~/bim-compiler/sandbox_nlp/cross.js` copied, with `require('./decoder.js')`→`viewer/decoder.js`, `better-sqlite3` from `~/bim-compiler/node_modules`, buildings dir `~/bim-compiler/deploy/buildings`.
 
-**▶ GOVERNING DECISION (2026-12-04): §G16 — the NL lives in ONE separate NL tab; main tabs stay as they are and expose only an app port. Build G16 (1)→(4) first; G14 (b)(d)(e) land in the NL tab.** Cost m² from the meshes: built on branch `feat/cost-mesh-area`, HELD until the Modeller's `pricedRowsFor` follows the same rule (one cost basis) + owner calls on walls net/gross and plates.
+**▶ GOVERNING DECISION (2026-12-04): §G16 — the NL lives in ONE separate NL tab; main tabs stay as they are and expose only an app port. Build G16 (1)→(4) first; G14 (b)(d)(e) land in the NL tab.** (A bbox cost finding was handed off to its owner, `prompts/CAPEX_DASHBOARD.md`.)
 **NEXT, in order (each = a slot/rule + a named witness vs independent SQL + a mutant; spec-first):**
 1. ✅ **G7 done** (§G7 below) — **start at 2.**
 2. ✅ **G5 done** (§G5 below) — NL bar only; Find ▸ Ask passes no `ctx.last`. **Start at 3.**
@@ -88,7 +88,7 @@ All pure SQL on `elements_meta` (+ `spatial_structure` for elevation), each a pl
 - **Main tabs stay as they are** (the viewer incl. its NL bar G1–G15, the ERP incl. its How To widget). No new NL features are built into them; each gets only a thin **app port**.
 - **The NL tab owns the interface:** understanding (decoder.js + the help core), the two shortlists, the menu map, the conversation, model health, trails, voice later. The two preview pages (`reports/nl_two_lists.html`, `reports/nl_map.html`) grow into this one tab. G14 (b) feature rows, (d) acting on an answer and (e) voice are built HERE, not in nlp.js.
 - **The app port** (in each main tab; the viewer's already exists as the `bim-nl` block in nlp.js) answers a FIXED message set over `BroadcastChannel('bim-nl')` (same site, same browser, no server):
-  - `hello` / `hello-back {app, building, dbUrl, elements}` — the NL tab follows whatever building the main tab has open (the map's hard-wired HHS goes away);
+  - `hello` / `hello-back {app, building, dbUrl, elements}` — the NL tab follows whatever building the main tab has open (the previews' fixed sample file was a drift, never a requirement);
   - `query {id, sql, params}` → `{id, columns, rows}` — **SELECT only** (the existing classifier `erp/sql_lens.js` `Lens.classify`), row-capped, read-only: the NL tab runs its decoder plans over the main tab's OWN loaded DB, so no second 75 MB copy and no drift;
   - `run {name}` → a registry feature by EXACT name (built, G14 link); irreversible features are confirmed in the main tab, where the effect is seen;
   - `select {guids}` → highlight + frame through the existing select path;
