@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ms_MY.xml"
   ],
-  "rows": 1148,
-  "translated": 1045,
+  "rows": 1151,
+  "translated": 1048,
   "untranslated": 103
  },
  "labels": {
@@ -1160,10 +1160,13 @@
   "ui_reply_files_queued": "Fail foto dan suara akan dihantar kepada pasukan apabila telefon ini dapat menghubunginya.",
   "ui_reply_err": "Tidak disimpan: {why}",
   "ui_gothere_desc_close": "Sembunyikan jalan",
-  "ui_reply_gps_wait": "Mendapatkan lokasi anda…"
+  "ui_reply_gps_wait": "Mendapatkan lokasi anda…",
+  "pill_missions": "Misi",
+  "pillc_missions_1": "Dapatkan misi yang dihantar HQ",
+  "pillc_missions_2": "Buka satu untuk mula tugasan"
  },
  "tables": {
-  "AD_Message": 995,
+  "AD_Message": 998,
   "BIM_Element": 153
  },
  "terms": [
