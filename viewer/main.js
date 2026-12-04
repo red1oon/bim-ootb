@@ -1499,7 +1499,7 @@ async function initViewer() {
     reply: { src: ['clash_reply.js?v=07dbae5b', 'clash_open_request.js?v=3ceba238', '../erp/ad_attachment.js?v=cd62a79b'],
       init: function() { window.setupClashReply(APP); window.setupClashOpenRequest(APP); }, ready: function() { return !!APP.openClashReply && !!APP.clashOpenRequest && !!window.AdAttachment; } }
   };
-  _LAZY.nlcontrols = { src: ['panel_controls_port.js?v=83265eaf'], ready: function() { return !!window.NlControls; } };   // G17 (B)
+  _LAZY.nlcontrols = { src: ['panel_controls_port.js?v=b416ea3e'], ready: function() { return !!window.NlControls; } };   // G17 (B)
   var _lazyP = {};
   APP.lazy = function(name) {
     var row = _LAZY[name]; if (!row) return Promise.reject(new Error('§LAZY unknown ' + name));

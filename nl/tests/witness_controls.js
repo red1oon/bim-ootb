@@ -196,6 +196,15 @@ const termsFor = (all, typed) => { const p = wordsOf(typed), lw = p[p.length - 1
   { const Core = loadMod(SRC.core), h = hub(), ep = h.ep(); const base = fakeViewer(ep, B, world()); const orig = ep.onmessage; ep.onmessage = e => { if (e.data.type === 'controls') return; orig(e); };
     const core = Core.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: () => {}, ctlMs: 300 }); await core.start(); await core.treeReady(); await core.controlsReady();
     ok('C7', core.controlNodes().length === 0 && !core.l2().some(g => g.name === 'Controls'), `an app that does not answer \`controls\` → ${core.controlNodes().length} twigs, group Controls ${core.l2().some(g => g.name === 'Controls') ? 'PRESENT' : 'absent'} (the tree is not held up: treeReady already resolved)`); core.close(); }
+    // C8 ("Help me", G17): the lazy port answers `help` with the viewer's own help for questions — Find, in Ask mode
+    { const c8 = (src) => { const fc = { find: 0, ask: 0 }, out = []; const m = { exports: {} };
+        vm.runInNewContext(src, sandbox({ module: m, exports: m.exports, window: { PanelControls: null, _mainPillActions: [], APP: { openFindPanel: () => { fc.find++; } }, document: { querySelector: q => (q === '#find-mode-ask' ? { click: () => { fc.ask++; } } : null), addEventListener() {} } } }), { filename: 'panel_controls_port.js' });
+        try { m.exports.handle({ type: 'help', to: 'viewer' }, x => out.push(x)); } catch (e) { out.push({ error: 'threw ' + e.message }); }
+        return { fc, out }; };
+      const r = c8(SRC.port);
+      ok('C8', r.fc.find === 1 && r.fc.ask === 1 && r.out.length === 1 && r.out[0].type === 'asked' && r.out[0].q === 'help me' && /Find/.test(r.out[0].summary || ''), `help → openFindPanel ${r.fc.find}x, Ask clicked ${r.fc.ask}x · ${JSON.stringify(r.out)}`);
+      const cut = SRC.port.replace("if (m.type === 'help') {", "if (false) {");
+      const m8 = cut === SRC.port ? null : c8(cut); ok('MUT6', !!m8 && m8.fc.find === 0, `help branch removed → openFindPanel ${m8 ? m8.fc.find : '?'}x (C8 FAILS as it must)`); }
 
   const verdict = vac ? 'INCONCLUSIVE (' + vac + ' vacuous / unapplied)' : fail ? 'FAIL' : 'PASS';
   L(`\nW-NL-CONTROLS ${verdict} ${pass}/${pass + fail}`);

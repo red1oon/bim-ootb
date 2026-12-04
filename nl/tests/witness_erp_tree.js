@@ -65,7 +65,7 @@ const expCall = l => l.action === 'W' && l.windowId ? ['openWindow', Number(l.wi
     const kdb = new SQL.Database(); const KO = (() => { const w = {}; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'erp/kernel_ops.js'), 'utf8'), { window: w, console: { log() {} }, setTimeout, clearTimeout, Promise, crypto: require('crypto').webcrypto, TextEncoder, Uint8Array, JSON, Date, Math, Object, Array, String, Number, Error, navigator: {} }); return w.KernelOps; })();
     KO.ensureTable(kdb);
     const state = { ses, menu: opt.menu || sc };
-    const host = { db: () => db, kernelDb: () => kdb, menu: () => state.menu, session: () => state.ses, open: pageMenuOpen(calls), openProcess: (pid, name) => { calls.push({ fn: 'openProcess', id: pid, name }); return true; } };
+    const host = { db: () => db, kernelDb: () => kdb, menu: () => state.menu, session: () => state.ses, open: pageMenuOpen(calls), help: () => { calls.push({ fn: 'help' }); return 'How To'; }, openProcess: (pid, name) => { calls.push({ fn: 'openProcess', id: pid, name }); return true; } };
     const portEp = h.ep(), spy = h.ep(); spy.onmessage = e => recv.push(e.data);
     const port = PortMod.create({ channel: portEp, host, SqlLens: Lens, log: s => lines.push(s) });
     const lines = []; const nlEp = h.ep();
@@ -158,6 +158,9 @@ const expCall = l => l.action === 'W' && l.windowId ? ['openWindow', Number(l.wi
     { const n0 = inbox.length; probeEp.postMessage({ type: 'query', id: 'qv', to: 'viewer', sql: 'SELECT COUNT(*) FROM AD_Menu', params: [] }); probeEp.postMessage({ type: 'run', name: 'Sales Order', to: 'viewer' });
       await new Promise(r => setTimeout(r, 200)); const got = inbox.slice(n0);   // G17 (6) routing: a message addressed to the viewer is never answered by the ERP
       ok('T15r', got.length === 0, `messages addressed to the viewer → ERP replies: ${got.length} (two open apps must not both answer)`); }
+    { const n0 = S0.calls.length; const hrep = await ask({ type: 'help' }, 'asked');   // "Help me" (G17): the page's ONE help door
+      const helped = S0.calls.slice(n0).filter(c => c.fn === 'help').length;
+      ok('T15h', !!hrep && hrep.q === 'help me' && /How To/.test(hrep.summary || '') && helped === 1, `help → the page's help door called ${helped}x · reply ${JSON.stringify(hrep)}`); }
     const sel = await ask({ type: 'select', guids: ['x'] }, 'select-result');
     ok('T15k', !!sel && sel.error === 'unsupported', `select → ${JSON.stringify(sel)}`);
     const nm = await ask({ type: 'run', name: 'No Such Entry Anywhere' }, 'asked'), amb = await ask({ type: 'run', name: 'RFQ Response' }, 'asked');

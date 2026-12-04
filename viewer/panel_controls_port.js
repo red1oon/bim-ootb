@@ -32,6 +32,11 @@
   var acts = function () { return root._mainPillActions || []; }, nameOf = function (a) { return a.name || (a.id ? a.id.charAt(0).toUpperCase() + a.id.slice(1) : ''); };
   function idOf(name) { var k = String(name).trim().toLowerCase(), l = acts(); for (var i = 0; i < l.length; i++) if (l[i] && nameOf(l[i]).toLowerCase() === k) return l[i].id; return null; }
   function handle(m, post) {
+    if (m.type === 'help') {   // "Help me" (G17): the viewer's own help for questions = Find, in Ask mode
+      var A = root.APP || {}, ok = typeof A.openFindPanel === 'function';
+      if (ok) { A.openFindPanel(''); var b = root.document && root.document.querySelector('#find-mode-ask'); if (b) b.click(); }
+      return post(ok ? { type: 'asked', q: 'help me', summary: 'opened Find \u203a Ask', from: 'viewer' } : { type: 'asked', q: 'help me', error: 'no help panel here', from: 'viewer' });
+    }
     if (!wired) { wired = true; sync();   // seeds the snapshot; from now on a key / pointer event re-reads every control (debounced) and a canvas change reaches the NL tab
       PC().onChange(function (f, id, v) { seen[f + '\u0000' + id] = JSON.stringify(v); var a = acts().filter(function (x) { return x && x.id === f; })[0]; if (a) post({ type: 'controls-state', feature: nameOf(a), control: id, value: v, ctl: list(f).filter(function (x) { return x.id === id; })[0] || null, error: null, from: 'viewer', app: 'viewer' }); });
       var d = root.document; if (d) ['keyup', 'pointerup'].forEach(function (t) { d.addEventListener(t, function () { if (!tm) tm = setTimeout(function () { tm = 0; sync(); }, 300); }, true); }); }
