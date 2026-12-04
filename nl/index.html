@@ -263,7 +263,8 @@ svg { display: block; }
   }
   function refresh() { L2 = core.l2(); renderL1(); renderLog(); }
   async function ask(q, via) {
-    $('q').value = ''; const t = await core.ask(q, via);
+    $('q').value = ''; if (mapRoot) core.unfold('');   // G17 (1b-a): the box is emptied without an input event — restore the user's own open branches first
+    const t = await core.ask(q, via);
     if (t && t.kind === 'focus') { $('q').focus(); return; }
     if (t && t.q && (t.kind === 'answer' || t.kind === 'action' || t.kind === 'info' || t.kind === 'branch') && mapRoot) { here = await core.locate(mapRoot, t);
       if (here) here._off = t.kind === 'answer' ? core.offshoots(here, t.q) : null;   // G17 (1b-c): the other verbs on the same set grow off the answer
