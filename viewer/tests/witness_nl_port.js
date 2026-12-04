@@ -8,7 +8,7 @@
 //   P3  UPDATE / DELETE / stacked / PRAGMA / ATTACH / comment-hidden write / CTE writes (SQLite allows them — checked here) … → error 'refused: …',
 //       and the DB unchanged afterwards (row count + a checksum over every row); the port refuses everything erp/sql_lens.js Lens.classify refuses
 //   P4  a query over the 5,000 cap → capped:true, rows.length == 5000 (== the direct first 5000), total == direct COUNT
-//   P5  select → highlightGuids lights exactly those meshes; > 2,000 guids = count only (nothing lit); one guid → A.zoomToGuid
+//   P5  select → the app's focusElement when present (P5f: called with the guids, item+frame); without it highlightGuids lights exactly those meshes; > 2,000 guids = count only (nothing lit); one guid → A.zoomToGuid
 //   P6  run {name} exact runs the feature once + posts asked; 'fly' does NOT run 'Fly Tour' and replies asked {error:'no such feature'}; never the NL path; platform gate as ask
 //   P7  no building loaded → error 'no building loaded'
 //   RED CONTROL MUT: the classifier made permissive (always ok) → P3 must FAIL (the UPDATE changes the DB checksum), else INCONCLUSIVE.
@@ -182,7 +182,13 @@ const ALLOW = [
     ok('P5c', T.lit().length === 0 && ob.capped === true && ob.n === 0 && ob.total === 2001 && T.zooms.length === 0, '2,001 guids > HL_CAP 2,000 → count only, nothing lit (as the NL bar): ' + J(ob));
     const at = T.slabGuids.concat(tx("SELECT guid FROM elements_meta WHERE ifc_class <> 'IfcSlab' ORDER BY guid LIMIT 1970").values.map(v => v[0]));
     T.reset(); const oa = T.send({ type: 'select', guids: at })[0] || {};
-    ok('P5d', at.length === 2000 && oa.n === 2000 && oa.lit === 30 && T.lit().length === 30, 'exactly 2,000 guids is within the cap (lit the 30 present meshes): ' + J(oa)); }
+    ok('P5d', at.length === 2000 && oa.n === 2000 && oa.lit === 30 && T.lit().length === 30, 'exactly 2,000 guids is within the cap (lit the 30 present meshes): ' + J(oa));
+    // P5f: when the app's ONE select path exists (Find's focusElement: lights instanced meshes too), the port uses it — not the NL bar's own highlight
+    const calls = []; T.A.focusElement = (g, o) => { calls.push([g.slice(), o]); }; T.reset(); const litBefore = J(T.lit().sort());
+    const of = T.send({ type: 'select', guids: g3 })[0] || {}, of1 = T.send({ type: 'select', guids: [T.slabGuids[5]] })[0] || {};
+    ok('P5f', calls.length === 2 && J(calls[0][0]) === J(g3) && calls[0][1].item === false && calls[1][1].item === true && calls[1][1].frame === true && of.via === 'focusElement' && of.n === 3 && of1.n === 1 && J(T.lit().sort()) === litBefore,
+      'with A.focusElement: select goes through it (3 guids item:false, 1 guid item:true + frame), the NL bar own highlight untouched: ' + J(of));
+    delete T.A.focusElement; }
 
   // P6
   { T.reset(); const o = T.send({ type: 'run', name: 'Fly Tour' });

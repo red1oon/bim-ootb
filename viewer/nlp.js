@@ -844,10 +844,18 @@ function setupNlp(A) {
   function _portSelect(m) {
     const gs = Array.isArray(m.guids) ? m.guids.filter(g => typeof g === 'string' && g) : [];
     if (gs.length > PORT_HL_CAP) { clearHighlights(); console.log('[NLP2026] §NL_PORT select n=' + gs.length + ' COUNT_ONLY (cap ' + PORT_HL_CAP + ')'); _linkCh.postMessage({ type: 'selected', n: 0, total: gs.length, capped: true }); return; }
+    // the app's ONE select path (Find's focusElement, main.js _bimHighlight uses it: it lights instanced meshes too); loaded on demand. Fallback: the NL bar's own highlight.
+    const viaFocus = f => { if (!gs.length) { if (A.clearFocusElement) A.clearFocusElement(); } else f(gs, { item: gs.length === 1, frame: true });
+      console.log('[NLP2026] §NL_PORT select n=' + gs.length + ' via=focusElement'); _linkCh.postMessage({ type: 'selected', n: gs.length, via: 'focusElement' }); };
+    if (typeof A.focusElement === 'function') return viaFocus(A.focusElement);
+    if (typeof A.loadNavigate === 'function') { A.loadNavigate().then(() => { if (typeof A.focusElement === 'function') viaFocus(A.focusElement); else _portSelectOwn(gs); }, () => _portSelectOwn(gs)); return; }
+    _portSelectOwn(gs);
+  }
+  function _portSelectOwn(gs) {
     if (!gs.length) clearHighlights(); else highlightGuids(gs);
     if (gs.length === 1 && typeof A.zoomToGuid === 'function') A.zoomToGuid(gs[0]);
-    console.log('[NLP2026] §NL_PORT select n=' + gs.length + ' lit=' + _nlpHighlights.length + (gs.length === 1 ? ' LEAFZOOM' : ''));
-    _linkCh.postMessage({ type: 'selected', n: gs.length, lit: _nlpHighlights.length });
+    console.log('[NLP2026] §NL_PORT select n=' + gs.length + ' lit=' + _nlpHighlights.length + (gs.length === 1 ? ' LEAFZOOM' : '') + ' via=highlight');
+    _linkCh.postMessage({ type: 'selected', n: gs.length, lit: _nlpHighlights.length, via: 'highlight' });
   }
   if ('BroadcastChannel' in window) {
     _linkCh = new BroadcastChannel('bim-nl');
