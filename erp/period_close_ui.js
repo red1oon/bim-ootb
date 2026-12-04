@@ -45,8 +45,10 @@
   function _signer() {
     return global.ErpSigner.loadOrMint('bim_erp_signer').then(function (kp) {
       var s = global.ErpSigner.makeSigner(kp);
-      return { signTip: function (tipHex) { return s.sign(tipHex); }, signed_by: 'edge',
+      var out = { signTip: function (tipHex) { return s.sign(tipHex); }, signed_by: 'edge',
                _verify: function (tipHex, sig) { return s.verify(tipHex, sig); } };
+      // §34 (ERPSecurity): the seal records the ECDSA public key it was signed with
+      return globalThis.crypto.subtle.exportKey('spki', kp.publicKey).then(function (b) { out.pubHex = Array.prototype.map.call(new Uint8Array(b), function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); return out; }, function () { return out; });
     });
   }
 
@@ -105,12 +107,17 @@
           var archiveSink = (typeof opts.archiveSink === 'function') ? opts.archiveSink : _archiveSink(period);
           Promise.resolve(global.ErpPeriodClose.closePeriod(db, global.KernelOps, signer, { period: period, ts: ts, archiveSink: archiveSink }))
             .then(function (res) {
+              // §34 (ERPSecurity): seal the closed period twice (ECDSA + hash-based SLH-DSA) and store the seal IN the books, before persisting
+              var seal = (global.ErpPqSeal && res && res.tip) ? global.ErpPqSeal.sealAfterClose(db, global.KernelOps, res, signer).catch(function (e) { console.warn(TAG + ' seal FAILED (period closed, NOT sealed)', e && e.message); return null; }) : Promise.resolve(null);
+              return seal.then(function (row) { res.pq_seal = row; return res; });
+            })
+            .then(function (res) {
               if (global.__crud && typeof global.__crud.persist === 'function') global.__crud.persist();
               console.log(TAG + ' closed period=' + res.period + ' compacted=' + res.compacted +
                           ' archived=' + res.archived + '→live=' + res.liveLen + ' archiveRef=' + (res.archive_ref || 'none') +
                           ' accounts=' + Object.keys(res.closing_balances).length +
                           ' closing=' + JSON.stringify(res.closing_balances) +
-                          ' tip=' + (res.tip || '').slice(0, 12) + '… signed=' + (res.sig ? 'Y' : 'N') + ' by=' + res.signed_by);
+                          ' tip=' + (res.tip || '').slice(0, 12) + '… signed=' + (res.sig ? 'Y' : 'N') + ' by=' + res.signed_by + ' pq_seal=' + (res.pq_seal ? 'stored' : 'none'));
               resolve(res);
             }).catch(reject);
         });
