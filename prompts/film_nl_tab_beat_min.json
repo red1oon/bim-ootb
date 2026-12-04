@@ -1,0 +1,33 @@
+{
+ "_note": "narration seconds per TSV row, measured 2026-12-04 with planning values (Kokoro af_kore/am_onyx, speed 1.15x0.92) - holds only, never a fact",
+ "beats": {
+  "b0_before_r": 2.82,
+  "b0_after_m": 4.27,
+  "b0_after_r": 5.35,
+  "b1_type": 1.57,
+  "b1_type_r": 1.85,
+  "b1_pick": 0.82,
+  "b1_pick_m": 2.9,
+  "b1_pick_r": 2.08,
+  "b2_type_r": 0.97,
+  "b2_pick_r": 4.01,
+  "b3_q1": 1.56,
+  "b3_q1_m": 3.7,
+  "b3_q2": 1.43,
+  "b3_q2_m": 4.45,
+  "b3_q3": 1.05,
+  "b3_q3_m": 1.83,
+  "b4_ask": 1.26,
+  "b4_ask_r": 3.66,
+  "b4_chip_r": 3.79,
+  "b5_slabs": 1.47,
+  "b5_slabs_r": 6.46,
+  "b5_cols_r": 8.25,
+  "b6_run": 2.22,
+  "b6_run_m": 2.09,
+  "b6_health_r": 9.27,
+  "b7_id": 1.18,
+  "b7_id_m": 4.35,
+  "b9_promise": 4.97
+ }
+}

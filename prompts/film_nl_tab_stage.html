@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NL tab film — stage</title>
+<!-- ⚠ DO NOT REMOVE — prompts/FILM_NL_TALKBOX.md STORYBOARD v2: the film's ONE 1920x1080 stage. Two same-origin iframes side by side:
+     LEFT the viewer exactly as it ships (?db=…&bld=…), RIGHT the NL tab (nl/index.html) — it finds the viewer by itself over
+     BroadcastChannel('bim-nl'). Nothing here talks to either page; the recorder (prompts/film_nl_tab_rec.js) drives them like a person.
+     The bottom 230 px stay EMPTY (captions are burned there). Query: ?db=<viewer db>&bld=<name>&nlz=<NL zoom>. -->
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0b0f17; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 850px; overflow: hidden; }
+  iframe { position: absolute; top: 0; border: 0; background: #07070f; }
+  #viewer { left: 0; width: 1920px; height: 850px; }
+  body.two #viewer { width: 958px; }
+  #nlbox { position: absolute; top: 0; left: 962px; width: 958px; height: 850px; overflow: hidden; opacity: 0; transition: opacity 1.0s ease; background: #07070f; }
+  body:not(.two) #nlbox { pointer-events: none; }
+  body.two #nlbox { opacity: 1; }
+  #nl { left: 0; transform-origin: 0 0; }
+  #divider { position: absolute; top: 0; left: 958px; width: 4px; height: 850px; background: #1c2433; opacity: 0; transition: opacity 1s; }
+  body.two #divider { opacity: 1; }
+  /* the person's pointer (headless video has no cursor): a ring the recorder moves to each element before it clicks it */
+  #ptr { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid #fff; background: rgba(255,107,120,.35);
+    box-shadow: 0 0 0 2px rgba(0,0,0,.55); pointer-events: none; z-index: 10; opacity: 0; transition: left .55s ease, top .55s ease, opacity .3s, transform .12s; }
+  /* the video-clock sync mark (shown only before the first beat and after the last; cut out of the film) */
+  #sync { position: absolute; left: 0; top: 1020px; width: 60px; height: 60px; background: #fff; display: none; }
+  #ptr.on { opacity: 1; } #ptr.down { transform: scale(.7); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <iframe id="viewer" title="viewer"></iframe>
+  <div id="divider"></div>
+  <div id="nlbox"><iframe id="nl" title="NL tab"></iframe></div>
+</div>
+<div id="ptr"></div>
+<div id="sync"></div>
+<canvas id="clk" width="192" height="6" style="position:absolute;left:0;top:1074px"></canvas>
+<script>
+  const P = new URLSearchParams(location.search);
+  const db = P.get('db') || '../buildings/HHS_Office_Federated_extracted.db', bld = P.get('bld') || 'HHS_Office_Federated', z = +(P.get('nlz') || 1);
+  document.getElementById('viewer').src = '../viewer/viewer.html?db=' + encodeURIComponent(db) + '&bld=' + encodeURIComponent(bld);
+  const nl = document.getElementById('nl');
+  nl.style.width = (958 / z) + 'px'; nl.style.height = (850 / z) + 'px'; nl.style.transform = 'scale(' + z + ')';
+  const ptr = document.getElementById('ptr');
+  window.stagePtr = (x, y) => { ptr.classList.add('on'); ptr.style.left = Math.min(1910, Math.max(10, x)) + 'px'; ptr.style.top = Math.min(840, Math.max(10, y)) + 'px'; return true; };
+  window.stagePtrDown = d => { ptr.classList.toggle('down', !!d); return true; };
+  window.stagePtrHide = () => { ptr.classList.remove('on'); return true; };
+  window.stageSync = on => { document.getElementById('sync').style.display = on ? 'block' : 'none'; return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now())))); };
+  // the content clock: 16 bits of floor(performance.now() / 40) drawn every frame in a 192x6 strip at the very bottom-left (12x6 px per bit, MSB first).
+  // The video's own timestamps drift from the page while software GL is busy; the assembler decodes this strip per frame instead, then paints the strip over.
+  const clk = document.getElementById('clk').getContext('2d');
+  (function tick() { const v = Math.floor(performance.now() / 40) & 0xffff; for (let b = 0; b < 16; b++) { clk.fillStyle = (v >> (15 - b)) & 1 ? '#fff' : '#000'; clk.fillRect(b * 12, 0, 12, 6); } requestAnimationFrame(tick); })();
+  window.stageTwo = () => { nl.src = '../nl/index.html'; document.body.classList.add('two'); return true; };
+</script>
+</body>
+</html>

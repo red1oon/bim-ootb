@@ -1,0 +1,28 @@
+b0_before_r	en	§FILM_FACT help_rows · the viewer alone: its pill strip + Help list open	F: One menu, {help_rows_spoken} features. Where do I start?	F: One menu, {help_rows_spoken} features. Where do I start?
+b0_after_m	en	the Help list closes; the NL tab opens beside the viewer (mark = it opens)	M: In the other tab, beside the viewer.	M: In the other tab. Open it beside the viewer, and it finds the building by itself.
+b0_after_r	en	§FILM_FACT nl_status · nl_elements · linked	M: It reads the building you have open.	M: It reads the building you have open, {nl_elements_spoken} elements, and tells you what is on the menu.
+b1_type	en	typing: do	F: What is anything called?	F: I don't know what anything is called.
+b1_type_r	en	§FILM_FACT do_rows · the list narrowed	M: Type a few letters. It guesses.	M: Type a few letters. It guesses.
+b1_pick	en	↓ Enter: show doors	M: Pick one.	M: Pick one.
+b1_pick_m	en	§FILM_FACT doors_n (mark = the answer shows)	M: {doors_Spoken} doors.	M: It shows the answer: {doors_spoken} doors.
+b1_pick_r	en	§FILM_FACT doors_lit (ready = the viewer has lit them)	M: Lit on the left.	M: And the model on the left lights them.
+b2_type_r	en	§FILM_FACT win_rows · windows_band · typed: win	F: Why is that one red?	F: Why is that one red?
+b2_pick_r	en	§FILM_FACT windows_n · picked: how many windows	M: This file has {windows_spoken}. Red is nothing.	M: This file has {windows_spoken}. Red is nothing, violet is the whole building.
+b3_q1	en	typing: show doors on level 2	F: The doors on level two.	F: Show me the doors on level two.
+b3_q1_m	en	§FILM_FACT l2_doors · l2_lit (mark = the answer shows)	M: {l2_Spoken} doors on level two.	M: {l2_Spoken} doors on level two. The model lights them on the left.
+b3_q2	en	typing: and on level 3?	F: Again?	F: Do I have to repeat myself?
+b3_q2_m	en	§FILM_FACT l3_doors · l3_followup (mark = the answer shows)	M: No. It keeps the rest. {l3_Spoken} on level three.	M: No. Say what changes; it keeps the rest, and says so. {l3_Spoken} on level three.
+b3_q3	en	typing: what about level 1	F: And level one?	F: What about level one?
+b3_q3_m	en	§FILM_FACT l1_doors · l1_followup (mark = the answer shows)	M: {l1_Spoken}.	M: {l1_Spoken}. Still the doors.
+b4_ask	en	typing: which walls are next to the stairs	F: And if it doesn't understand?	F: And when it doesn't understand?
+b4_ask_r	en	§FILM_FACT refuse_alts · refused, amber chips	M: It says so, and offers questions it can answer.	M: It says so, and offers questions it can answer, made from your own words.
+b4_chip_r	en	§FILM_FACT walls_n · stairs_n · chip: compare walls vs stairs	M: {walls_Spoken} walls, {stairs_spoken} stairs.	M: Walls against stairs: {walls_spoken} walls, {stairs_spoken} stairs.
+b5_slabs	en	§FILM_FACT heads_up · typing: what is the volume of the slabs	F: No volumes in the file.	F: The file has no volumes.
+b5_slabs_r	en	§FILM_FACT slab_m3 · slab_closed · slab_derived	M: It measures the shapes: {slab_spoken} cubic metres of slab.	M: So it measures the shapes themselves: {slab_spoken} cubic metres of slab, from {slab_closed_spoken} closed meshes.
+b5_cols_r	en	§FILM_FACT col_open · col_total · typed: what is the volume of the columns	M: A shape that is not closed: it refuses, instead of guessing.	M: And when a shape is not closed, it refuses instead of guessing. {col_open_Spoken} of the {col_total_spoken} column meshes are open.
+b6_run	en	the Map tab: Do	F: Can it run the app?	F: Can it run the app too? The night view, say?
+b6_run_m	en	§FILM_FACT run_feature · night_before · night_after · Map: Do, then Night (mark = the click)	M: Pick a feature here; it runs there.	M: Pick a feature here, and it runs there.
+b6_health_r	en	§FILM_FACT health_storey · health_mat · health_geo · Map: Model health	M: And it shows what to fix: {storey_spoken} elements with no storey.	M: And it shows what to fix in the model: {storey_spoken} elements with no storey, {mat_spoken} with no material, {geo_spoken} with no geometry.
+b7_id	en	typing: #07Ny9J	F: I have an element's id.	F: I have an element's id.
+b7_id_m	en	§FILM_FACT guid_hits · guid_lit (mark = the answer shows)	M: A hash and the first few characters: {guid_spoken} elements.	M: Type a hash and the first few characters. {guid_Spoken} elements start with those.
+b9_promise	en	the two tabs, held	M: The app stays as it is. Every answer from your own file.	M: The app stays as it is. One tab beside it understands you, every answer from your own file.
