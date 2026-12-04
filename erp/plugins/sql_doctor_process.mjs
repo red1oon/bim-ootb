@@ -26,7 +26,7 @@ async function loadLib(name) {
   return m.exports;
 }
 // the doctor's library, in dependency order (blame -> bisect, inspect, checks; inspect/rewind -> oplog); the page's crypto-free paths only (oplog's sha is node-only and not called here)
-const LOAD_ORDER = ['oplog.js', 'checks.js', 'check_links.js', 'inspect.js', 'rewind.js', 'bisect.js', 'blame.js'];
+const LOAD_ORDER = ['oplog.js', 'checks.js', 'check_links.js', 'inspect.js', 'rewind.js', 'fold_rewind.js', 'bisect.js', 'blame.js'];
 // BLAME (§D11.18 2): the history of the host the process runs on. The page: the sql.js factory, the IMMUTABLE base (window.__idmpDb) and the signed sidecar (window.__crud.kernelDb()).
 //   Absent -> null with the reason, and the process judges nothing (INCONCLUSIVE). A node witness provides the same three globals.
 function history() {
@@ -34,7 +34,9 @@ function history() {
   const side = crud && typeof crud.kernelDb === 'function' ? crud.kernelDb() : null;
   if (!g.SQL || !g.__idmpDb) return { why: 'no sql.js factory or no base database on this host' };
   if (!side) return { why: 'no transaction history (the signed sidecar is not loaded): nothing was recorded since the starting books' };
-  return { SQL: g.SQL, base: g.__idmpDb, side: side };
+  // the host's OWN fold of a cut sidecar (§D11.20: the page's books after transaction n ARE its tip shadows); absent -> the op replay (rewind.js), which does not rebuild rows CREATED in the page
+  const fold = crud && typeof crud.foldAt === 'function' && typeof crud.unfold === 'function' ? { on: crud.foldAt, off: crud.unfold } : null;
+  return { SQL: g.SQL, base: g.__idmpDb, side: side, fold: fold };
 }
 const B_ID = 9550002;
 
@@ -118,7 +120,7 @@ export async function activate(ctx) {
         if (!h.SQL) { self.addLog('[' + id + '] Blame INCONCLUSIVE: ' + h.why); console.log('§DOCTOR-BLAME check=' + id + ' target=' + tkey + ' verdict=INCONCLUSIVE why="' + h.why + '" ops=0'); return Promise.resolve({ ok: true, summary: 'SQL Doctor Blame: inconclusive (' + h.why + '). Nothing was changed.' }); }
         const rowsOf = (db) => { const r = db.exec(M['inspect.js'].KERNEL_OPS_SQL)[0]; if (!r) return []; return r.values.map((v) => { const o = {}; r.columns.forEach((cn, i) => { o[cn] = v[i]; }); return o; }); };
         const E = M['inspect.js'].entriesFromKernelOps(rowsOf(h.side)), bytes = h.base.export();
-        const rw = new M['rewind.js'].Rewinder(h.SQL, bytes, E, { atStart: true });
+        const FR = M['fold_rewind.js'], rw = h.fold ? new FR.FoldRewinder(h.SQL, bytes, FR.sideBytesOf(h.SQL, h.side), E, h.fold) : new M['rewind.js'].Rewinder(h.SQL, bytes, E, { atStart: true });
         const D = new C.Dict({ query: (sql, p) => { const st = h.base.prepare(sql), o = []; try { if (p && p.length) st.bind(p); while (st.step()) o.push(st.getAsObject()); } finally { st.free(); } return o; } });   // AD_Table ids from the base (dictionary rows are base rows)
         let b; try { b = M['blame.js'].blame(rw, id, tkey, { tipHasFinding: seen, opts: { asOf: self.AsOfDate } }); } finally { rw.close(); }
         const N = E.length, bound = Math.ceil(Math.log2(Math.max(N, 1))) + 2, ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
@@ -134,7 +136,7 @@ export async function activate(ctx) {
           }));
         } else self.addLog('[' + id + '] Blame INCONCLUSIVE: ' + b.why);
         self.addLog('[' + id + '] ' + b.probes + ' probes (bound ' + bound + ') over ' + N + ' transactions on a copy, ' + ms + ' ms. Nothing was changed.');
-        console.log('§DOCTOR-BLAME check=' + id + ' target=' + tkey + ' seen=' + (seen ? 'Y' : 'N') + ' verdict=' + b.verdict + ' culprit=' + (b.seq || '-') + ' of=' + N + ' probes=' + b.probes + ' bound=' + bound + ' reopened=' + (rw.stats.reopened || 0) + ' ms=' + ms + ' baseBytes=' + bytes.length + ' ops=0' + (b.verdict === 'FOUND' ? '' : ' why="' + b.why + '"'));
+        console.log('§DOCTOR-BLAME check=' + id + ' target=' + tkey + ' seen=' + (seen ? 'Y' : 'N') + ' verdict=' + b.verdict + ' culprit=' + (b.seq || '-') + ' of=' + N + ' probes=' + b.probes + ' bound=' + bound + ' books=' + (h.fold ? 'page-fold folds=' + rw.stats.folds : 'op-replay reopened=' + (rw.stats.reopened || 0)) + ' ms=' + ms + ' baseBytes=' + bytes.length + ' ops=0' + (b.verdict === 'FOUND' ? '' : ' why="' + b.why + '"'));
         return Promise.resolve({ ok: true, summary: 'SQL Doctor Blame: ' + (b.verdict === 'FOUND' ? 'transaction ' + b.seq + ' of ' + N + ' made it' : 'inconclusive') + '. Nothing was changed.' });
       };
       return 'SQL Doctor Blame: replaying ' + id + ' for ' + tkey.replace(/\|$/, '');

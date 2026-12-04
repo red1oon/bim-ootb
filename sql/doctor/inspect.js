@@ -18,8 +18,8 @@ function entriesFromKernelOps(rows) {
     if (Number(r.undone) === 1 || (r.branch_id != null && r.branch_id !== '')) return;   // MUT-UNDONE
     if (r.op_type != null && !CRUD[r.op_type]) return;
     var p; try { p = JSON.parse(r.parameters); } catch (e) { return; } if (!p || !p.table) return;
-    var g = r.gid == null ? 'row' + r.id : r.gid; if (!(g in idx)) { idx[g] = by.length; by.push({ seq: by.length + 1, actor: r.user_tag || null, at: r.timestamp, meta: { gid: g }, payload: { ops: [] } }); }
-    by[idx[g]].payload.ops.push(p);
+    var g = r.gid == null ? 'row' + r.id : r.gid; if (!(g in idx)) { idx[g] = by.length; by.push({ seq: by.length + 1, actor: r.user_tag || null, at: r.timestamp, meta: { gid: g, rows: [] }, payload: { ops: [] } }); }
+    by[idx[g]].payload.ops.push(p); by[idx[g]].meta.rows.push(r.id);   // meta.rows: the kernel_ops row ids of the group (the cut of fold_rewind.js, §D11.20)
   });
   return by;
 }

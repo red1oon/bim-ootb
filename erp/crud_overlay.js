@@ -3092,7 +3092,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
                                  previewDocNo: _previewDocNo },
                     foldBack: foldBackDocOp, foldForward: foldForwardDocOp,  // §A-GRAIL: fold via scrub
                     setStatus: setDocStatus, statusBar: function () { return statusBar; }, pulseProc: pulseProc,
-                    kernelDb: function () { return LC.SIDE; }, withSidecar: withSidecar, deviceLogin: function () { return LC.deviceLogin(); },   // WO-36 D: who is signed in on this device (the viewer's site-mission code reads the same row, LedgerCore deviceLogin)
+                    kernelDb: function () { return LC.SIDE; }, withSidecar: withSidecar,
+                    foldAt: function (db, sideDb) { return LC.tipShadowOn(db, LC.sideTables(sideDb), sideDb); }, unfold: function (db, h) { LC.tipShadowOff(db, h); },   // SQL Doctor Blame (bim-compiler prompts/SQL_DOCTOR.md §D11.20): the page's OWN fold of a cut sidecar on a copy deviceLogin: function () { return LC.deviceLogin(); },   // WO-36 D: who is signed in on this device (the viewer's site-mission code reads the same row, LedgerCore deviceLogin)
                     attachLedger: attachLedger, detachLedger: detachLedger, ledgerInfo: ledgerInfo, ledgerSetRoster: ledgerSetRoster, ledgerPin: ledgerPin, ledgerUnpin: ledgerUnpin, ledgerRoster: ledgerRoster, ledgerFp: _fp,   // §55: the shared ledger file
                     // FS-17 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2o): erp_persist_ui.restore REPLACES the op-log
                     // (ErpReplicaClient.replayAndVerify DELETEs + re-seals) and then calls __crud.persist() — which did not
