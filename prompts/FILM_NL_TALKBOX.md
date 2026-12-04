@@ -4,6 +4,12 @@ SCOPE: the film of the typed-NL talk box + menu map (owner 2026-12-04: "can the 
 House style: bim-compiler `prompts/FILM_NARRATION.md` ▶ PLAYBOOK C (explainer): before/after in the first 25 s · show, then prove · one real event at the end · roadmap = one card "not built yet" · F asks what a newcomer would ask, M answers in one or two plain sentences · chapter cards = silent 3.6 s plain dark segments, no persistent tags · bottom 230 px empty for captions.
 ⛔ DO NOT RECORD until the owner OKs this storyboard.
 
+## v2 CUT — owner notes on v1 (2026-12-04)
+v1 = `~/Videos/NL_Tab_Just_Start_Typing_EN_2026-12-04_v1.mp4` (190.84 s). Owner: *"The last card should have been the opening card"* · *"the male voice is too slow"*.
+- **Title card opens the film.** The "JUST START TYPING" card (kicker, title, promise line, recording note, contact) moves from the end to segment 0; the film ends on the b9 promise beat. Nothing duplicated. Witness: `§ASM_SEG 00 card open`.
+- **M faster.** Measured on v1 (`measure_fit.log`): M 198 wpm, F 245 wpm. M's per-speaker factor 0.97 → 1.10 (+13 %), via a new fitter env knob `FILM_SPK_M` (default stays 0.97, so other films are unchanged). F unchanged. Witness: `§VOX … spk_M=1.10` and M wpm re-measured from the v2 fit log.
+- Same take (take5), same rows, same numbers; beats re-cut to the shorter voices by the assembler as before.
+
 ## STORYBOARD v2 (2026-12-04, after the owner's G16 decision — supersedes v1 below; for the owner's OK)
 **Frame:** two screens side by side — LEFT the viewer exactly as it is today (the main tab; nothing new in it), RIGHT the NL tab (Talk + Map) that drives it over the tab-to-tab link (NLP_GUIDED_CATEGORIES.md §G16). The building is whatever the viewer has open (HHS Office, the public sample, opened in the viewer on screen — never a file built into the NL tab).
 

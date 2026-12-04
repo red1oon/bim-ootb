@@ -16,7 +16,7 @@ BC = '/home/red1/bim-compiler/prompts'
 PY = os.path.expanduser('~/.local/share/film_narration/venv/bin/python')
 FPS, W, H, BG = 25, 1920, 1080, '#0b0f17'
 CARD_SEC, ROAD_SEC, END_SEC, TAIL, LEAD, FREEZE = 3.6, 5.2, 5.6, 1.1, 3.5, 0.12   # FREEZE: in the action phase each distinct picture is held at most 3 frames
-VOX = dict(os.environ, FILM_VOX_F='af_kore', FILM_VOX_M='am_onyx', FILM_VOX_SPEED='0.92')
+VOX = dict(os.environ, FILM_VOX_F='af_kore', FILM_VOX_M='am_onyx', FILM_VOX_SPEED='0.92', FILM_SPK_M=os.environ.get('FILM_SPK_M', '1.10'))   # v2: M +13 % (owner: "the male voice is too slow"; v1 measured M 198 wpm vs F 245)
 os.makedirs(WORK, exist_ok=True)
 logf = open(os.path.join(WORK, 'assemble.log'), 'a')
 def L(s): print(s, flush=True); logf.write(s + '\n'); logf.flush()
@@ -169,13 +169,12 @@ chap_at = {}   # chapter n → index of the first beat after it
 for n, t in chapters:
     k = next((i for i, s in enumerate(segs) if s[0] == 'beat' and beats[s[1]]['start'] >= t - 1e-3), None)
     if k is not None: chap_at.setdefault(k, []).append(n)
-out = []
+out = [('card', 'open', card_png('open', END[0], END[1], END[2], END[3], END[4]), END_SEC)]   # v2: the title card OPENS the film (owner: "the last card should have been the opening card")
 for i, s in enumerate(segs):
     for n in chap_at.get(i, []):
         if n in CARDS: k_, t1_, t2_, ln_ = CARDS[n]; out.append(('card', 'ch%d' % n, card_png('ch%d' % n, k_, t1_, t2_, [ln_]), CARD_SEC))
         elif n == 8: out.append(('card', 'roadmap', card_png('roadmap', ROAD[0], ROAD[1], ROAD[2], ROAD[3]), ROAD_SEC))
     out.append(s)
-out.append(('card', 'end', card_png('end', END[0], END[1], END[2], END[3], END[4]), END_SEC))
 
 # ── (5) the segments, each re-measured in frames ──
 SD = os.path.join(WORK, 'segs'); os.makedirs(SD, exist_ok=True)
