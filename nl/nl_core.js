@@ -5,13 +5,17 @@
 //   The data comes through the app port (BroadcastChannel('bim-nl'), the FIXED G16 message set) or, with no app, from a file the USER gives — never a built-in building.
 // PURE: no DOM, no fetch, no sql.js. Dependencies are injected: D = BimDecoder (viewer/decoder.js), MV = BimMeshVolume, HG = HelpGrammar, HGuid = HelpGuid,
 //   PT = ProvTotals (optional), channel = a BroadcastChannel-shaped object, storage = a localStorage-shaped object. UMD: browser global NLCore + require().
+// G17 (5) THE ERP (prompts/NLP_GUIDED_CATEGORIES.md): an app that says app:'erp' is a second KIND of tree over the SAME mechanisms — `S.kind`. Only the tree builder differs (loadErp: the app's `menu` reply + dictionary rows via `query`, built by nl_erp.js);
+//   keys, list 2, unfold, layout, offshoots, thickness and glow read the tree, not the app. Optional dependency: ERP = NLErp (nl/nl_erp.js).
+// G17 (B) PANEL CONTROLS (prompts/NLP_GUIDED_CATEGORIES.md; witness nl/tests/witness_controls.js): the viewer's declared controls (`controls` → `controls-result`) become TWIGS under their feature's action node, key ctl:<feature>:<id>,
+//   list-2 term "<label> · <feature>" (group Controls). `setControl` posts `set`; the viewer answers `controls-state` (also on every canvas-side change), which updates the twig. Non-blocking: the tree never waits for the controls.
 // THE EXEC DESIGN (decoder.js's exec is synchronous; the port is a round trip): settle(fn) runs fn with a RECORDING exec that answers from a per-building cache
 //   keyed by sql + JSON(params) and records each miss (returning [] for it); the misses go out as `query` messages in parallel, the results are cached, and fn runs
 //   again — until a pass has no miss. The last pass is the decoder's own synchronous code over exactly the rows the app returned. A `result` with `error` is cached
 //   as an error and THROWN by the exec, so an answer that needs it becomes a refusal, never an answer.
 (function (root) {
   'use strict';
-  var HELLO_MS = 1500, QUERY_MS = 20000, MAX_ROUNDS = 6, HL_CAP = 2000, TOP = 8;
+  var HELLO_MS = 1500, QUERY_MS = 20000, MAX_ROUNDS = 6, HL_CAP = 2000, TOP = 8, CTL_MS = 8000;
   var KEY_DBURL = 'bim_nl_dburl_v1', USE_KEY = 'bim_nlp_use_v1', DUR_KEY = 'bim_nl_dur_v1', DUR_KEEP = 5;
   var ESC = ['start over', 'what can I say', 'type it'];
   var CONSEQ = ['safe', 'changes', 'final'];   // G17 (1b-d): look only · changes things (undoable) · final (posts / cannot be plainly undone)
@@ -52,32 +56,50 @@
 
   function create(o) {
     o = o || {};
-    var D = o.D, MV = o.MV || null, HG = o.HG || null, HGuid = o.HGuid || null, PT = o.PT || null, ch = o.channel || null;
+    var D = o.D, MV = o.MV || null, HG = o.HG || null, HGuid = o.HGuid || null, PT = o.PT || null, ERP = o.ERP || null, ch = o.channel || null;
     var store = o.storage || null, log = o.log || function () {}, now = o.now || function () { return Date.now(); }, wall = o.wall || function () { return Date.now(); };
     var helloMs = o.helloMs != null ? o.helloMs : HELLO_MS, queryMs = o.queryMs != null ? o.queryMs : QUERY_MS;
     var S = { status: 'idle', source: null, app: null, building: null, dbUrl: null, elements: null, base: null, countExpr: 'COUNT(*)', N: 0,
-      none: [], last: null, turn: 1, log: [], trail: [], gen: 0, offer: null, legacy: {} };
+      none: [], last: null, turn: 1, log: [], trail: [], gen: 0, offer: null, legacy: {}, kind: 'bim', stamp: null, bandMax: null, erpBy: null, erpOffBy: null, ctl: null, ctlBy: null };
     var cache = new Map(), bandCache = new Map(), pending = new Map(), subs = [];
     var idp = 'nl' + Math.random().toString(36).slice(2, 8) + '-', qn = 0, localExec = null, helloTimer = null, startRes = null;
     var FEAT = [], FEAT_BY = new Map(), keyMemo = new Map();
     var noun = (D && D.noun) || plural;   // G17 (1): the decoder's class wording is the ONE wording (suggest's own)
     function emit(ev) { subs.forEach(function (f) { try { f(ev); } catch (e) { log('§NL_TAB listener_err ' + e.message); } }); }
-    function post(m) { if (!ch) return false; m.from = 'nl'; ch.postMessage(m); return true; }
+    function post(m) { if (!ch) return false; m.from = 'nl'; if (m.type !== 'hello' && S.app && S.source === 'port' && !m.to) m.to = S.app; ch.postMessage(m); return true; }   // addressed to the linked app, so a second open app never answers
     function sget(k) { try { return store ? store.getItem(k) : null; } catch (e) { return null; } }
     function sset(k, v) { try { if (store) store.setItem(k, v); } catch (e) { /* private mode: nothing kept */ } }
     function useRead() { try { return JSON.parse(sget(USE_KEY) || '{}') || {}; } catch (e) { return {}; } }
     function useBump(q) { var u = useRead(); u[q] = (u[q] || 0) + 1; sset(USE_KEY, JSON.stringify(u)); }
-    function setFeatures(list) { FEAT = (list || []).filter(function (f) { return f && f.name; }); FEAT_BY = new Map(FEAT.map(function (f) { return [f.name.toLowerCase(), f]; }));
+    var baseFeat = o.features || [];   // the host app's own feature list (the viewer's); an ERP replaces FEAT with its menu actions, a building change puts this back
+    function setFeatures(list, own) { if (!own) baseFeat = list || []; if (!own && S.kind === 'erp') return; FEAT = (list || []).filter(function (f) { return f && f.name; }); FEAT_BY = new Map(FEAT.map(function (f) { return [f.name.toLowerCase(), f]; }));
       var gap = FEAT.filter(function (f) { return CONSEQ.indexOf(f.consequence) < 0; }).length;   // G17 (1b-d): a class only when DECLARED on the feature record
       if (FEAT.length) log('§NL_TAB consequence_gap n=' + gap + ' of ' + FEAT.length); }
-    function consequenceOf(name) { var f = FEAT_BY.get(String(name).toLowerCase()); return f && CONSEQ.indexOf(f.consequence) >= 0 ? f.consequence : null; }
+    function featOf(name) { var l = String(name).toLowerCase(); return FEAT_BY.get(l) || (S.erpOffBy && S.erpOffBy.get(l)) || null; }   // a menu action, or (ERP) a process bound to a window's button
+    function consequenceOf(name) { var f = featOf(name); return f && CONSEQ.indexOf(f.consequence) >= 0 ? f.consequence : null; }
     // G17 (1b-e): how long a feature takes = measured on THIS device (run → the app's asked reply), median of the last DUR_KEEP runs; never a default
     var durPending = {}, footTip = {}, FOOT = {};   // G17 (1d): FOOT[name] = { guids, dataOps, viewOps } of the last measured run (this session); counts kept per device
     var FOOT_KEY = 'bim_nl_foot_v1', VIEW_OP = /^(VIEW_|ELEMENT_PICK$)/;
     function fresh(sql, params) { return (S.source === 'local' ? localQuery : portQuery)(sql, params); }   // NOT cached: the op log changes between reads
     function guidsOf(txt) { if (!txt) return []; try { var v = JSON.parse(txt); return Array.isArray(v) ? v.map(String) : [String(v)]; } catch (e) { return String(txt).split(/[\s,;]+/).filter(Boolean); } }
     function footRead() { try { return JSON.parse(sget(FOOT_KEY) || '{}') || {}; } catch (e) { return {}; } }
+    var footTipLast = {};   // the stamp of each action's last click: an ERP process confirms in its own dialog AFTER the click, so its footprint is read again when it is pointed at
+    // G17 (5): an ERP op's records = parameters.table (+ id). parameters is the JSON of the op object (crud_core.js buildOp / kernelParamsFor): { table, id, … }; a row that is not JSON or names no table touches nothing.
+    function recsOf(txt) { try { var v = JSON.parse(txt); return v && typeof v.table === 'string' && v.table ? { table: v.table.toLowerCase(), id: v.id == null ? null : String(v.id) } : null; } catch (e) { return null; } }
+    function footCaptureErp(name, again) {
+      var t0 = footTip[name]; delete footTip[name]; if (t0 != null) footTipLast[name] = t0; else if (again) t0 = footTipLast[name]; if (t0 == null) return Promise.resolve(null);
+      return fresh('SELECT op_type, parameters FROM kernel_ops WHERE timestamp >= ? AND undone = 0 ORDER BY id', [t0]).then(function (m) {
+        if (m && m.error && /no such table/i.test(String(m.error))) m = { rows: [] };   // the op log is not hydrated yet: nothing written
+        if (!m || m.error) { log('§NL_TAB footprint ' + JSON.stringify(name) + ' read_error ' + (m && m.error)); return null; }
+        var recs = {}, flat = new Set(), dataOps = 0, viewOps = 0;
+        (m.rows || []).forEach(function (r) { if (VIEW_OP.test(String(r[0]))) { viewOps++; return; } dataOps++; var x = recsOf(r[1]); if (!x) return; (recs[x.table] = recs[x.table] || new Set()).add(x.id == null ? '*' : x.id); flat.add(x.table + ':' + (x.id == null ? '*' : x.id)); });
+        var f = { guids: Array.from(flat), recs: recs, dataOps: dataOps, viewOps: viewOps }; FOOT[name] = f;
+        var all = footRead(); all[name] = { n: f.guids.length, dataOps: dataOps, at: now() }; sset(FOOT_KEY, JSON.stringify(all));
+        log('§NL_TAB footprint ' + JSON.stringify(name) + ' records=' + f.guids.length + ' tables=' + Object.keys(recs).length + ' data_ops=' + dataOps + ' view_ops=' + viewOps); emit({ type: 'footprint', name: name }); return f;
+      });
+    }
     function footCapture(name) {
+      if (S.kind === 'erp') return footCaptureErp(name);
       var t0 = footTip[name]; delete footTip[name]; if (t0 == null) return Promise.resolve(null);
       return fresh('SELECT op_type, input_guids FROM kernel_ops WHERE timestamp >= ? AND undone = 0 ORDER BY id', [t0]).then(function (m) {
         if (m && m.error && /no such table/i.test(String(m.error))) m = { rows: [] };   // still no op log: the run wrote nothing
@@ -102,6 +124,21 @@
         var t = setTimeout(function () { pending.delete(id); rej(new Error('no answer from the ' + (S.app || 'app') + ' in ' + Math.round(queryMs / 1000) + ' s')); }, queryMs);
         pending.set(id, { res: res, t: t });
         post({ type: 'query', id: id, sql: sql, params: params || [] });
+      });
+    }
+    function portMenu() {   // G17 (5): the ERP's CURRENT ROLE's scoped menu tree, exactly as its page built it
+      return new Promise(function (res, rej) {
+        var id = idp + 'm' + (++qn);
+        var t = setTimeout(function () { pending.delete(id); rej(new Error('no menu from the ' + (S.app || 'app') + ' in ' + Math.round(queryMs / 1000) + ' s')); }, queryMs);
+        pending.set(id, { res: res, t: t });
+        post({ type: 'menu', id: id });
+      });
+    }
+    function portControls() {   // G17 (B): the viewer's declared panel controls; an app that does not answer (an older viewer, the ERP) = no controls, never an error
+      return new Promise(function (res) {
+        var id = idp + 'c' + (++qn), t = setTimeout(function () { pending.delete(id); res(null); }, o.ctlMs != null ? o.ctlMs : CTL_MS);
+        pending.set(id, { res: res, t: t });
+        post({ type: 'controls', id: id });
       });
     }
     function localQuery(sql, params) {
@@ -141,8 +178,10 @@
     // ── the building: context, count expression, the "none here" words — rebuilt on every change ──
     function note(text) { var t = { kind: 'note', text: text }; S.log.push(t); emit({ type: 'turn', turn: t }); return t; }
     async function loadBuilding(info, how) {
+      if (info.app === 'erp' && ERP) return loadErp(info, how);
+      S.kind = 'bim'; S.stamp = null; S.bandMax = null; S.erpBy = null; S.erpOffBy = null; setFeatures(baseFeat, true);
       var g = ++S.gen, prev = S.building;
-      cache.clear(); bandCache.clear(); keyMemo.clear(); S.last = null; S.base = null; S.none = []; S.tree = null; S.treeIdx = null; S.treeQs = []; S.treeReady = null; S.treeBranches = []; S.branchBy = null; S.saved = null;
+      cache.clear(); bandCache.clear(); keyMemo.clear(); S.last = null; S.base = null; S.none = []; S.tree = null; S.treeIdx = null; S.treeQs = []; S.treeReady = null; S.treeBranches = []; S.branchBy = null; S.saved = null; S.ctl = null; S.ctlBy = null; ctlPend = {};
       S.building = info.building || '(unnamed building)'; S.dbUrl = info.dbUrl || null; S.app = info.app || S.app; S.elements = info.elements != null ? info.elements : null;
       S.status = 'loading'; emit({ type: 'status' });
       var ctx, cx = 'COUNT(*)';
@@ -157,6 +196,7 @@
       if (g !== S.gen) return;
       S.status = S.source === 'local' ? 'local' : 'linked';
       S.treeReady = indexTree(g).catch(function (e) { if (!e.stale) log('§NL_TAB tree_err ' + e.message); });
+      S.ctlReady = S.source === 'port' ? loadControls(g) : null;
       var who = S.app || 'app';
       note(how === 'change' ? 'The ' + who + ' now has ' + S.building + ' open (' + fmtN(S.N) + ' elements; was ' + prev + '). The lists, the map and the follow-up now follow it.'
         : how === 'local' ? 'Loaded ' + S.building + ' yourself (' + fmtN(S.N) + ' elements). No app is linked: features cannot run from here.'
@@ -165,6 +205,37 @@
       emit({ type: 'building', how: how, prev: prev }); emit({ type: 'status' });
       if (startRes) { var r = startRes; startRes = null; r(S.status); }
     }
+    // ── G17 (5): the ERP's tree. The same state, the same exec (settle over the port's `query`); only the builder differs. ──
+    async function loadErp(info, how) {
+      var g = ++S.gen, prev = S.building;
+      cache.clear(); bandCache.clear(); keyMemo.clear(); S.last = null; S.base = null; S.none = []; S.tree = null; S.treeIdx = null; S.treeQs = []; S.treeReady = null; S.treeBranches = []; S.branchBy = null; S.saved = null; S.erpBy = null; S.erpOffBy = null; S.ctl = null; S.ctlBy = null;
+      S.kind = 'erp'; S.stamp = info.stamp || null; S.building = info.building || '(unnamed ERP)'; S.dbUrl = null; S.app = 'erp'; S.elements = info.elements != null ? info.elements : null;
+      S.status = 'loading'; emit({ type: 'status' });
+      var menu, dict, counts = {}, built, nBatch = 0, nCounted = 0;
+      try {
+        menu = await portMenu(); if (g !== S.gen) return;
+        if (!menu || menu.error || !Array.isArray(menu.tree)) throw new Error(menu && menu.error ? menu.error : 'the ERP sent no menu');
+        dict = (await settle(function (exec) { return ERP.readDict(exec); })).v;
+        var withCol = new Set(dict.tables), want = [], wins = ERP.windowsOf(dict.tabs);
+        wins.forEach(function (w) { if (w.first && withCol.has(w.first) && want.indexOf(w.first) < 0) want.push(w.first); });
+        var cid = menu.clientId != null ? menu.clientId : 0, batches = ERP.countBatches(want, cid); nBatch = batches.length;
+        var rs = (await settle(function (exec) { return batches.map(function (sql) { try { return vals1(exec(sql, [])); } catch (e) { if (e.port) return null; throw e; } }); })).v;
+        rs.forEach(function (r) { if (r) r.forEach(function (x) { counts[String(x[0]).toLowerCase()] = Number(x[1]); nCounted++; }); });
+        built = ERP.build({ menu: menu, dict: dict, counts: counts, building: S.building });
+      } catch (e) { if (e.stale) return; S.status = 'error'; note('Could not read the ' + S.building + ' menu: ' + e.message); emit({ type: 'status' }); return; }
+      if (g !== S.gen) return;
+      S.base = { erp: true }; S.N = built.N; S.countExpr = 'COUNT(*)'; S.bandMax = built.bandMax; S.tree = built.root; S.erpBy = built.winBy; S.erpOffBy = new Map(); S.erpBuilt = built; S.erpClient = menu.clientId != null ? menu.clientId : 0;
+      built.offBy.forEach(function (d) { if (!d.viaMenu) S.erpOffBy.set(d.name.toLowerCase(), d); });
+      setFeatures(built.feats, true);
+      S.status = 'linked';
+      S.treeReady = indexTree(g).catch(function (e) { if (!e.stale) log('§NL_TAB tree_err ' + e.message); });
+      note(how === 'change' ? 'The erp now has ' + S.building + ' open (' + fmtN(S.N) + ' menu entries; was ' + prev + '). The lists and the map now follow it.' : 'Linked to the erp: ' + S.building + ' (' + fmtN(S.N) + ' menu entries). Every answer here is read from its open dictionary and data.');
+      log('§NL_TAB building=' + JSON.stringify(S.building) + ' how=' + how + ' N=' + S.N + ' source=' + S.source + ' kind=erp');
+      log('§NL_TAB erp_menu entries=' + built.N + ' windows=' + built.stats.W + ' processes=' + built.stats.P + ' reports=' + built.stats.R + ' forms=' + built.stats.X + ' other=' + (built.stats.F + built.stats.I + built.stats.T) + ' folders=' + built.stats.folders + ' counted=' + nCounted + ' batches=' + nBatch);
+      emit({ type: 'building', how: how, prev: prev }); emit({ type: 'status' });
+      if (startRes) { var r = startRes; startRes = null; r(S.status); }
+    }
+    function vals1(r) { return r && r[0] ? r[0].values : []; }
     function ctxNow() { return Object.assign({}, S.base, { countExpr: S.countExpr, last: S.last, usage: useRead() }); }
     function ctxMap() { return Object.assign({}, S.base, { countExpr: S.countExpr }); }   // the map is building-wide: no follow-up carry
     function answers(q, ctx) {   // acceptable = decoded AND answerable; a storey this building does not have is not acceptable (a dead end on a building change)
@@ -186,13 +257,20 @@
     function onMessage(e) {
       var m = (e && e.data) || {};
       if (!m || typeof m !== 'object' || m.from === 'nl') return;   // another NL tab
-      if (m.type === 'result') { var p = pending.get(m.id); if (!p) return; clearTimeout(p.t); pending.delete(m.id); p.res(m); return; }
+      if (m.type === 'result' || m.type === 'menu-result' || m.type === 'controls-result') { var p = pending.get(m.id); if (!p) return; clearTimeout(p.t); pending.delete(m.id); p.res(m); return; }
       if (m.type === 'hello-back' || m.type === 'state') {
+        if (m.app && S.source === 'port' && S.app && m.app !== S.app) { if (!S.peers) S.peers = {}; if (!S.peers[m.app]) { S.peers[m.app] = true; log('§NL_TAB peer ' + m.app + ' also open — this tab stays linked to the ' + S.app + ' (both at once = G17 (6))'); } return; }
         if (m.app && (m.building || m.dbUrl)) { follow(m); return; }
         if (m.from && !S.legacy[m.from]) { S.legacy[m.from] = true; log('§NL_TAB peer ' + m.from + ' has no data port'); }
         return;
       }
+      if (m.type === 'controls-state') { ctlState(m); return; }
       if (m.type === 'hello') { post({ type: 'hello' }); return; }   // an app (re)opened: ask it for its building
+      if (m.type === 'asked' && typeof m.q === 'string' && m.error) {   // the app could NOT run it (no such feature / it failed): say so, never "done", and do not count it as a measured run
+        delete durPending[m.q]; delete footTip[m.q];
+        var tr = { kind: 'refusal', q: m.q, via: 'in the ' + (m.from || 'app'), text: 'The ' + (m.from || 'app') + ' could not run ' + m.q + ': ' + m.error };
+        S.log.push(tr); emit({ type: 'turn', turn: tr }); log('§NL_TAB run_failed ' + JSON.stringify(m.q) + ' ' + m.error); return;
+      }
       if (m.type === 'asked' && typeof m.q === 'string') {
         if (durPending[m.q] != null) { var dt = (now() - durPending[m.q]) / 1000; delete durPending[m.q]; durAdd(m.q, dt); log('§NL_TAB dur ' + JSON.stringify(m.q) + ' s=' + dt.toFixed(3) + ' median=' + durOf(m.q)); footCapture(m.q); }
         var t = { kind: 'heard', q: m.q, via: 'in the ' + (m.from || 'app'), text: m.summary || 'done' };
@@ -202,11 +280,11 @@
     function follow(m) {
       if (helloTimer) { clearTimeout(helloTimer); helloTimer = null; }
       if (m.dbUrl) sset(KEY_DBURL, JSON.stringify({ dbUrl: m.dbUrl, building: m.building || '' }));
-      var same = S.source === 'port' && S.building === (m.building || '(unnamed building)') && S.dbUrl === (m.dbUrl || null) && S.status !== 'error';
+      var same = S.source === 'port' && S.building === (m.building || '(unnamed building)') && S.dbUrl === (m.dbUrl || null) && S.stamp === (m.stamp || null) && S.status !== 'error';   // stamp: an ERP role switch keeps the client's name but not its menu
       if (same) { S.elements = m.elements != null ? m.elements : S.elements; return; }
       var how = S.source === 'port' && S.base ? 'change' : 'linked';
       S.source = 'port'; localExec = null;
-      loadBuilding({ building: m.building, dbUrl: m.dbUrl, elements: m.elements, app: m.app }, how);
+      loadBuilding({ building: m.building, dbUrl: m.dbUrl, elements: m.elements, app: m.app, stamp: m.stamp || null }, how);
     }
     if (ch) ch.onmessage = onMessage;
     function start() {
@@ -226,6 +304,56 @@
     }
     function useLocal(exec, info) { S.source = 'local'; localExec = exec; if (helloTimer) { clearTimeout(helloTimer); helloTimer = null; } return loadBuilding(info || {}, 'local'); }
 
+    // ── G17 (B): panel controls as twigs ──
+    var ctlPend = {};   // node key → true while a `set` of ours is unanswered (its controls-state becomes a turn)
+    function ctlText(c) {   // the value as the twig shows it: a toggle ON / OFF, a range its number, a choice its option's own label
+      if (!c || c.value == null) return '\u2014';
+      var t = c.type === 'toggle' ? (c.value ? 'ON' : 'OFF') : c.type === 'choice' ? ((c.options || []).filter(function (x) { return x.value === c.value; })[0] || { label: String(c.value) }).label
+        : Number(c.value).toFixed(Math.max(0, Math.min(4, Math.ceil(-Math.log10(c.step || 1)))));   // a range: its number to the step's own decimals
+      return c.available === false ? t + ' (not available now)' : t;
+    }
+    function loadControls(g) {
+      return portControls().then(function (m) {
+        if (g !== S.gen) return;
+        if (!m || m.error || !m.features || typeof m.features !== 'object') { log('§NL_TAB controls none (the ' + (S.app || 'app') + ' declared nothing / did not answer)'); return; }
+        S.ctl = m.features; return Promise.resolve(S.treeReady).then(function () { if (g === S.gen) graftControls(); });
+      });
+    }
+    function graftControls() {   // one twig per declared control, under its feature's action node (a feature this tab does not list gets none); idempotent
+      if (!S.ctl || !S.treeIdx) return;
+      var by = new Map(), nf = 0, nc = 0;
+      Object.keys(S.ctl).forEach(function (fn) {
+        var f = featOf(fn), list = S.ctl[fn]; if (!f || !Array.isArray(list) || !list.length) return;
+        var an = S.treeIdx.get(f.nodeKey || 'act:' + f.name); if (!an) return;
+        var tw = []; list.forEach(function (c) {
+          var term = c.label + ' \u00b7 ' + f.name, k = term.toLowerCase(); if (by.has(k)) return;
+          var nd = { label: c.label, sub: ctlText(c), ctl: c, feature: f.name, term: term, key: 'ctl:' + f.name + ':' + c.id, parent: an };
+          by.set(k, nd); S.treeIdx.set(nd.key, nd); tw.push(nd); nc++; });
+        if (!tw.length) return; nf++; an.kids = function () { return Promise.resolve(tw); }; an._kids = tw; an._gp = Promise.resolve(tw);
+      });
+      S.ctlBy = by; log('§NL_TAB controls features=' + nf + ' controls=' + nc + ' of ' + Object.keys(S.ctl).length + ' declared features'); emit({ type: 'tree' });
+    }
+    function ctlState(m) {   // the viewer's `controls-state`: our own set's answer, or a change on the canvas
+      var nd = S.treeIdx && S.treeIdx.get('ctl:' + m.feature + ':' + m.control); if (!nd) { log('§NL_TAB controls-state no twig ' + m.feature + ' > ' + m.control); return; }
+      if (m.value !== undefined) nd.ctl.value = m.value; if (m.ctl && typeof m.ctl === 'object') ['available', 'min', 'max', 'step'].forEach(function (k) { if (m.ctl[k] !== undefined) nd.ctl[k] = m.ctl[k]; });   // a range's bounds / availability move with the app
+      nd.sub = ctlText(nd.ctl); var mine = ctlPend[nd.key]; delete ctlPend[nd.key];
+      log('§NL_TAB control ' + JSON.stringify(nd.term) + ' value=' + JSON.stringify(nd.ctl.value) + (m.error ? ' REFUSED ' + m.error : '') + (mine ? ' (answer to our set)' : ' (canvas)'));
+      if (mine) addTurn(m.error ? { kind: 'refusal', q: nd.term, via: 'in the ' + (S.app || 'app'), text: 'The ' + (S.app || 'app') + ' did not set ' + nd.term + ': ' + m.error }
+        : { kind: 'heard', q: nd.term, via: 'in the ' + (S.app || 'app'), text: nd.term + ' = ' + ctlText(nd.ctl) });
+      emit({ type: 'control', node: nd, error: m.error || null });
+    }
+    function setControl(node, value) {   // `set` through the port; the answer comes back as controls-state
+      if (!node || !node.ctl || S.source !== 'port') return false;
+      ctlPend[node.key] = true; post({ type: 'set', feature: node.feature, control: node.ctl.id, value: value });
+      log('§NL_TAB set ' + JSON.stringify(node.term) + ' = ' + JSON.stringify(value)); return true;
+    }
+    function isCtl(t) { return !!(S.ctlBy && S.ctlBy.has(String(t).toLowerCase())); }
+    function controlTurn(q, via) {   // a control's term, picked or typed in full: its twig is shown and the page opens its editor
+      var nd = S.ctlBy.get(q.toLowerCase()); trailPush(nd.term, nd.key);
+      var t = addTurn({ kind: 'info', q: nd.term, key: nd.key, via: (via || 'picked') + ' \u00b7 a control', text: nd.term + ': ' + ctlText(nd.ctl) + (nd.ctl.available === false ? '' : '. Change it in the editor under the box.'), control: nd });
+      emit({ type: 'control-open', node: nd }); return t;
+    }
+
     // ── a turn ──
     function addTurn(t) { S.log.push(t); emit({ type: 'turn', turn: t }); return t; }
     function trailPush(label, key) { var l = S.trail[S.trail.length - 1]; if (!l || l.key !== key) S.trail.push({ label: label, key: key }); emit({ type: 'trail' }); }
@@ -234,12 +362,14 @@
       post({ type: 'select', guids: guids.slice(0, HL_CAP) }); log('§NL_TAB select n=' + guids.length + ' ' + (why || '')); return true;
     }
     function pickFeature(name, via) {
-      var f = FEAT_BY.get(String(name).toLowerCase()); if (!f) return null;
+      var f = featOf(name); if (!f) return null;
       trailPush(f.name, f.name); useBump(f.name);
-      var sent = S.source === 'port' && post({ type: 'run', name: f.name });   // runs at once; never waits for a read
+      var msg = { type: 'run', name: f.name };
+      if (f.erp) { if (f.menuId != null && !f.offshoot) msg.menuId = f.menuId; if (f.processId != null) msg.processId = f.processId; }   // G17 (5): an ERP entry runs by its menu id (names can repeat), a button's process by its id
+      var sent = S.source === 'port' && post(msg);   // runs at once; never waits for a read
       if (sent) { durPending[f.name] = now(); footTip[f.name] = wall(); }   // G17 (1d): the run's ops = the op log's rows stamped from this moment (both tabs share the machine clock)
       log('§NL_TAB run ' + JSON.stringify(f.name) + (sent ? '' : ' NOT_SENT no-app'));
-      return addTurn({ kind: 'action', q: f.name, key: 'act:' + f.name, via: (via || 'picked') + ' · action', name: f.name,
+      return addTurn({ kind: 'action', q: f.name, key: f.nodeKey || 'act:' + f.name, via: (via || 'picked') + ' · action', name: f.name,
         text: sent ? 'Asked the ' + S.app + ' to run ' + f.name + (f.key ? ' (key ' + f.key + ')' : '') + '. Its effect shows there.'
           : 'No app is linked, so ' + f.name + ' cannot run from here. Open the viewer; this tab follows it.' });
     }
@@ -264,6 +394,16 @@
       var text = node.label + ': ' + ks.slice(0, 8).map(function (k) { return k.label + (k.n != null ? ' (' + fmtN(k.n) + ')' : ''); }).join(' · ') + (ks.length > 8 ? ' … ' + ks.length + ' in all' : '') + (ks.length ? '' : 'nothing here');
       return addTurn({ kind: 'branch', q: q, key: node.key, via: via + ' · a branch', text: text, kids: ks.length });
     }
+    async function askErp(q, via) {   // a window by its term: opened in the ERP (the page's own menu branch); anything else is refused with up to 3 real menu terms
+      var w = S.erpBy && S.erpBy.get(q.toLowerCase());
+      if (!w) { var alts = narrow(q).filter(function (t) { return t !== q; }).slice(0, 3); log('§NL_TAB refuse erp ' + JSON.stringify(q));
+        return addTurn({ kind: 'refusal', q: q, via: via, text: 'Not an entry of this role\u2019s menu: ' + q, alts: alts, needs: 'menu' }); }
+      trailPush(q, w.key); useBump(w.q);
+      var sent = S.source === 'port' && post({ type: 'run', name: w.label, menuId: w.menuId });
+      log('§NL_TAB run ' + JSON.stringify(w.label) + ' window=' + w.wid + (sent ? '' : ' NOT_SENT no-app'));
+      var cnt = w.n != null ? w.label + ': ' + fmtN(w.n) + ' record' + (w.n === 1 ? '' : 's') + ' for this client.' : w.label + ': no data of its own here.';
+      return addTurn({ kind: 'answer', q: q, key: w.key, via: via, dkind: 'window', summary: cnt, guids: [], text: cnt + (sent ? ' Asked the erp to open it.' : ' No app is linked, so it cannot open from here.') });
+    }
     async function ask(q, via) {
       q = String(q == null ? '' : q).trim(); via = via || 'typed'; if (!q) return null;
       if (/^start over$/i.test(q)) { S.last = null; S.turn = 1; S.log = []; emit({ type: 'reset' }); return { kind: 'reset' }; }
@@ -271,7 +411,9 @@
       if (/^what can i say$/i.test(q)) { var all = flat(); return addTurn({ kind: 'info', q: q, via: via, text: 'You can say: ' + all.slice(0, 12).join(' · ') + ' … (' + all.length + ' in all)' }); }
       if (/^type it$/i.test(q)) return { kind: 'focus' };
       if (FEAT_BY.has(q.toLowerCase())) return pickFeature(q, via);
+      if (isCtl(q)) return controlTurn(q, via);   // G17 (B)
       if (S.branchBy && S.branchBy.has(q.toLowerCase())) return branchTurn(S.branchBy.get(q.toLowerCase()), q, via);   // G17 (3)
+      if (S.kind === 'erp') return askErp(q, via);   // G17 (5): the ERP's terms are its menu's; no decoder
       if (HG && HGuid) { var g = HG.parse(q); if (g.kind === 'doc') return hashGuid(q, g.number, via); }
       var d = D.decode(q, ctxNow()), inL2 = flat().indexOf(q) >= 0, key = setKey(d);
       var v = via + (via === 'typed' ? (inL2 ? ' · on the list' : ' · typed freely') : '');
@@ -305,8 +447,21 @@
     }
 
     // ── list 2 (everything acceptable now) · list 1 (the narrowing) · the band ──
+    function l2erp() {   // G17 (5): list 2 = the ERP tree and the conversation's view of it — Recent · On the map (windows) · Branches (folders) · Do (processes, reports, forms) · Always
+      var g = [], u = useRead(), has = function (q) { var l = String(q).toLowerCase(); return FEAT_BY.has(l) || (S.erpBy && S.erpBy.has(l)) || (S.branchBy && S.branchBy.has(l)); };
+      var recent = Object.keys(u).sort(function (a, b) { return u[b] - u[a]; }).filter(has).slice(0, 5);
+      if (recent.length) g.push({ name: 'Recent', terms: recent });
+      var ws = []; if (S.erpBy) S.erpBy.forEach(function (n) { if (recent.indexOf(n.q) < 0) ws.push(n.q); });
+      if (ws.length) g.push({ name: 'On the map', terms: ws });
+      var bt = (S.treeBranches || []).map(function (n) { return n.label; }).filter(function (t) { return recent.indexOf(t) < 0; });
+      if (bt.length) g.push({ name: 'Branches', terms: bt, branch: true });
+      g.push({ name: 'Do', terms: FEAT.map(function (f) { return f.name; }).filter(function (n) { return recent.indexOf(n) < 0; }), act: true });
+      g.push({ name: 'Always', terms: ESC.slice(), esc: true });
+      return g;
+    }
     function l2() {
       if (!S.base) return [];
+      if (S.kind === 'erp') return l2erp();
       var g = [], ctx = ctxNow(), base = S.base, u = useRead();
       var recent = Object.keys(u).sort(function (a, b) { return u[b] - u[a]; }).filter(function (q) { return FEAT_BY.has(q.toLowerCase()) || answers(q, ctx); }).slice(0, 5);
       if (recent.length) g.push({ name: 'Recent', terms: recent });
@@ -320,6 +475,7 @@
       g.push({ name: 'Ask about this building', terms: D.suggest('', ctx, { max: 40 }).map(function (x) { return x.q; }).filter(function (q) { return answers(q, ctx) && recent.indexOf(q) < 0; }) });
       var askAt = g.length;
       g.push({ name: 'Do', terms: FEAT.map(function (f) { return f.name; }).filter(function (n) { return recent.indexOf(n) < 0; }), act: true });
+      if (S.ctlBy && S.ctlBy.size) g.push({ name: 'Controls', terms: Array.from(S.ctlBy.values()).map(function (n) { return n.term; }), ctl: true });   // G17 (B): "<label> · <feature>"
       g.push({ name: 'None in this building', terms: S.none.slice(), none: true });
       g.push({ name: 'Always', terms: ESC.slice(), esc: true });
       if (S.treeIdx) {   // G17 (1): every tree question whose element set no OTHER group covers (all groups counted) — the map's questions are typeable; shown after Ask
@@ -344,6 +500,7 @@
     function subsetOk(shown, groups) { var all = flat(groups); return shown.every(function (t) { return all.indexOf(t) >= 0; }); }   // list 1 ⊆ list 2
     function isAct(t) { return FEAT_BY.has(String(t).toLowerCase()) || ESC.indexOf(t) >= 0; }
     function contentOf(q, exec, ctx) {   // how much an answer holds = the elements it covers
+      if (S.kind === 'erp') { var wn = S.erpBy && S.erpBy.get(String(q).toLowerCase()); return wn && wn.n != null ? { n: wn.n, summary: wn.label + ': ' + fmtN(wn.n) + ' record' + (wn.n === 1 ? '' : 's') } : null; }   // G17 (5): a window's count was read once at load
       var d = D.decode(q, ctx); if (!d || d.refuse || d.kind === 'none' || d.kind === 'cost' || d.kind === 'derived') return null;
       var f = D.formatResult(d, exec, {}), v = f.table.vals || [], c = f.table.cols || [], n;
       if (d.kind === 'qto') n = v.length ? +String(v[0][1]).replace(/,/g, '') : 0;
@@ -361,11 +518,11 @@
       }
       return out;
     }
-    function bandHue(n) { return n == null ? null : n > 0 ? Math.round(30 + Math.min(1, Math.log(1 + n) / Math.log(1 + Math.max(1, S.N))) * 245) : 0; }   // 0 red = nothing … 275 violet = every element
+    function bandHue(n) { return n == null ? null : n > 0 ? Math.round(30 + Math.min(1, Math.log(1 + n) / Math.log(1 + Math.max(1, S.bandMax || S.N))) * 245) : 0; }   // 0 red = nothing … 275 violet = every element
 
     // ── the heads-up and model health: computed from the file, never assumed ──
     function headsUp() {
-      var out = [], b = S.base; if (!b) return out; var u = b.qtoUoms || [];
+      var out = [], b = S.base; if (!b || S.kind === 'erp') return out; var u = b.qtoUoms || [];
       if (!u.length) out.push('No quantity take-off in this file: areas, lengths and volumes cannot be asked' + (b.canDeriveVolume ? ' (a volume can be derived from the meshes).' : '.'));
       else { var miss = [['M2', 'areas'], ['M', 'lengths'], ['M3', 'volumes']].filter(function (x) { return u.indexOf(x[0]) < 0; }).map(function (x) { return x[1]; });
         if (miss.length) out.push('No ' + miss.join(' or ') + ' in this file’s take-off' + (miss.indexOf('volumes') >= 0 && b.canDeriveVolume ? ' (volumes can be derived from the meshes).' : '.')); }
@@ -400,7 +557,7 @@
       var ctx = ctxMap(), keep = list.filter(function (x) { return answers(x[0], ctx); }), ns = await countsOf(keep.map(function (x) { return x[0]; }), true);
       return keep.map(function (x, i) { return { label: x[1] || x[0], q: x[0], n: ns[i] ? ns[i].n : null }; });
     }
-    function mapRoot() { if (!S.tree && S.base) S.tree = buildRoot(); return S.tree; }   // G17 (1): ONE tree object per building; the map draws it, list 2 and locate read it
+    function mapRoot() { if (!S.tree && S.base && S.kind !== 'erp') S.tree = buildRoot(); return S.tree; }   // G17 (1): ONE tree object per building; the map draws it, list 2 and locate read it
     function buildRoot() {
       var b = S.base; if (!b) return null;
       var DISC_WORD = {}; Object.keys(D.DISC_MAP).forEach(function (w) { var c = D.DISC_MAP[w]; if (!DISC_WORD[c]) DISC_WORD[c] = w; });
@@ -431,20 +588,24 @@
       return node._gp;
     }
     function keyFor(text, ctx) {   // the node key of a list term: a feature → act:<name>; a question → its element set (decoded in ctx, memoised per follow-up carry)
-      var t = String(text || ''); if (FEAT_BY.has(t.toLowerCase())) return 'act:' + FEAT_BY.get(t.toLowerCase()).name;
+      var t = String(text || ''); if (FEAT_BY.has(t.toLowerCase())) { var ft = FEAT_BY.get(t.toLowerCase()); return ft.nodeKey || 'act:' + ft.name; }
+      var cn = S.ctlBy && S.ctlBy.get(t.toLowerCase()); if (cn) return cn.key;   // G17 (B)
+      if (S.kind === 'erp') { var wn = S.erpBy && S.erpBy.get(t.toLowerCase()); if (wn) return wn.key; var bn = S.branchBy && S.branchBy.get(t.toLowerCase()); return bn ? bn.key : null; }
       if (S.branchBy && S.branchBy.has(t.toLowerCase())) return S.branchBy.get(t.toLowerCase()).key;   // G17 (3)
       var c = ctx || ctxNow(), mk = t + '\u0001' + JSON.stringify(c.last || null);
       if (keyMemo.has(mk)) return keyMemo.get(mk);
       var k = setKey(D.decode(t, c)); keyMemo.set(mk, k); return k;
     }
     async function indexTree(g) {   // grow the ONE tree to depth 3 (as the map reaches it) and index key → node, in the tree's own order
-      var root = mapRoot(), idx = new Map(), qs = [], ctx = ctxMap(), n0 = 0, brs = [], brBy = new Map();
+      var root = mapRoot(), idx = new Map(), qs = [], ctx = ctxMap(), n0 = 0, brs = [], brBy = new Map(), erp = S.kind === 'erp';
       async function walk(node, depth, path) {
-        var ks = depth < 3 ? await grow(node) : (node._kids || []);
+        var ks = depth < 3 || erp ? await grow(node) : (node._kids || []);   // the ERP's tree is whole in memory: every depth is indexed
         if (g !== S.gen) throw stale();
         for (var i = 0; i < ks.length; i++) { var k = ks[i]; n0++;
           var kp = path.concat([k.label]);
-          if (k.q) { k.key = setKey(D.decode(k.q, ctx)); if (k.key) qs.push(k); } else if (k.act) { k.key = 'act:' + k.act; k.conseq = consequenceOf(k.act); }
+          if (erp) {   // G17 (5): the keys are set by the ERP builder (erp:w / erp:p / erp:x / erp:m / erp:d + the dictionary id); every folder is a branch term
+            if (k.win) qs.push(k); else if (k.kids && k.branch) { var ek = String(k.label).toLowerCase(); if (!brBy.has(ek) && !FEAT_BY.has(ek)) { brBy.set(ek, k); brs.push(k); } }
+          } else if (k.q) { k.key = setKey(D.decode(k.q, ctx)); if (k.key) qs.push(k); } else if (k.act) { k.key = 'act:' + k.act; k.conseq = consequenceOf(k.act); }
           else if (k.kids && !k.fromTalk && depth < 2) { k.key = k.key || 'node:' + kp.join('\u203a'); k.branch = true; var lk = String(k.label).toLowerCase();   // G17 (3): a branch name is a term
             if (!brBy.has(lk) && !FEAT_BY.has(lk)) { brBy.set(lk, k); brs.push(k); } }
           if (k.key && !idx.has(k.key)) idx.set(k.key, k);
@@ -462,11 +623,13 @@
       var k = x && typeof x === 'object' && x.key ? x.key : keyFor(q);
       if (S.treeReady) { try { await S.treeReady; } catch (e) { /* logged by indexTree */ } }
       var hit = k && S.treeIdx ? S.treeIdx.get(k) : null;
-      if (hit) { if (hit.branch || (hit.kids && !hit.q && !hit.act)) hit.open = true; for (var p = hit.parent; p; p = p.parent) p.open = true; var par = hit.parent; if (par && par._kids) { var i = par._kids.indexOf(hit); if (i >= (par.shown || TOP)) par.shown = i + 1; } return hit; }
+      if (hit) { if (hit.branch || (hit.kids && !hit.q && !hit.act)) hit.open = true; for (var p = hit.parent; p; p = p.parent) p.open = true;
+        for (var c = hit; c.parent; c = c.parent) { var par = c.parent; if (par._kids) { var i = par._kids.indexOf(c); if (i >= (par.shown || TOP)) par.shown = i + 1; } }   // every level shows its child on the way (a twig sits under a feature that sits under Do: both must be on screen)
+        return hit; }
       log('§NL_TAB locate_miss ' + JSON.stringify(q) + ' key=' + JSON.stringify(k));
       var top = await grow(rootNode), fb = top.find(function (n) { return n.fromTalk; });
       if (!fb) { fb = { label: 'From the conversation', sub: '', fromTalk: true, open: true, list: [], parent: rootNode }; fb.kids = function () { return Promise.resolve(fb.list); }; fb._kids = fb.list; rootNode._kids.unshift(fb); }
-      var made = FEAT_BY.has(String(q).toLowerCase()) ? [{ label: q, act: FEAT_BY.get(q.toLowerCase()).name }] : await qNodes([[q, q]]);
+      var made = FEAT_BY.has(String(q).toLowerCase()) ? [{ label: q, act: FEAT_BY.get(q.toLowerCase()).name }] : S.kind === 'erp' ? [] : await qNodes([[q, q]]);
       var nn = made[0] || { label: q, q: q, n: null }; nn.parent = fb; nn.key = k; fb.list.unshift(nn); fb._kids = fb.list; fb.sub = fb.list.length + ''; return nn;
     }
     function walkGrown(n, f) { f(n); (n._kids || []).forEach(function (k) { walkGrown(k, f); }); }
@@ -483,6 +646,7 @@
       return { open: openSet(), cands: nodes };
     }
     function offshoots(node, q) {   // G17 (1b-c): the other list-2 terms on the SAME element set (other verbs); a `show` (list) acts on the viewer
+      if (S.kind === 'erp') return node && node.win && S.erpBuilt ? S.erpBuilt.offshootsOf(node) : [];   // G17 (5): a window's offshoots = the processes bound to its header table's buttons
       if (!node || !node.key || node.key.indexOf('set:') !== 0) return [];
       var ctx = ctxNow(), seen = new Set([q]), out = [];
       flat().forEach(function (t) { if (seen.has(t) || ESC.indexOf(t) >= 0 || FEAT_BY.has(t.toLowerCase())) return; if (keyFor(t, ctx) !== node.key) return; seen.add(t);
@@ -559,8 +723,25 @@
       log('§NL_TAB glow touched=' + T.size + ' lit=' + lit.size + ' paths=' + paths.size);
       return out;
     }
+    // G17 (5): the ERP glow — a window lights when a table behind one of its tabs was touched by the run (kernel_ops parameters.table); share = the touched records / the window's own count.
+    //   hit = the distinct touched records of its first-tab table when that table was touched, else of the touched tabs' tables; share is clamped to 1 (a new record is not in the count yet).
+    async function glowErp(f, here) {
+      if (!S.tree || !f || !f.recs) return [];
+      var vis = visibleOf(S.tree, here).filter(function (n) { return n.win; }), out = [], lit = new Set();
+      vis.forEach(function (n) {
+        var first = n.first && f.recs[n.first] ? f.recs[n.first].size : 0, hit = first;
+        if (!hit) n.tabs.forEach(function (t) { if (f.recs[t]) hit += f.recs[t].size; });
+        if (!hit) return; var of = n.n != null ? n.n : 0;
+        out.push({ node: n, hit: hit, of: Math.max(of, hit), share: Math.min(1, hit / Math.max(1, of)) }); lit.add(n);
+      });
+      var paths = new Set(); lit.forEach(function (n) { for (var p = n.parent; p && !p.root; p = p.parent) if (!lit.has(p)) paths.add(p); });
+      paths.forEach(function (p) { out.push({ node: p, path: true }); });
+      log('§NL_TAB glow erp tables=' + Object.keys(f.recs).length + ' lit=' + lit.size + ' paths=' + paths.size);
+      return out;
+    }
     async function glowFor(node, here) {   // an action node → what it touches: an offshoot acts on its answer's set (known before it runs); a feature → its measured footprint
       if (!node) return [];
+      if (S.kind === 'erp') { if (!node.act) return []; var fe = await footCaptureErp(node.act, true) || footprintOf(node.act); return fe && fe.recs ? glowErp(fe, here) : []; }   // read again from the click: a process confirms in its own dialog after it
       if (node.off && node.parent && node.parent.q) { await setGuidsOf([node.parent]); return node.parent._guids ? glow(node.parent._guids, here) : []; }
       if (node.act) { var f = footprintOf(node.act); return f && f.guids.length ? glow(f.guids, here) : []; }
       return [];
@@ -576,8 +757,8 @@
       ask: ask, pickFeature: pickFeature, select: select, askInApp: askInApp, settle: settle, rows: rows,
       l2: l2, flat: flat, narrow: narrow, subsetOk: subsetOk, isAct: isAct, countsOf: countsOf, bandHue: bandHue, headsUp: headsUp, health: health,
       mapRoot: mapRoot, grow: grow, locate: locate, keyFor: keyFor, unfold: unfold, offshoots: offshoots, openSet: openSet, durOf: durOf, consequenceOf: consequenceOf,
-      visibleOf: visibleOf, layout: layout, glow: glow, glowFor: glowFor, footprintOf: footprintOf, footCounts: footRead, treeReady: function () { return S.treeReady; }, treeIndex: function () { return S.treeIdx; }, trailPush: trailPush, trailKeys: function () { return S.trail.map(function (t) { return t.key; }).filter(Boolean); },
-      snap: snap, ctxNow: ctxNow, close: close, _cacheSize: function () { return cache.size; } };
+      visibleOf: visibleOf, layout: layout, glow: glow, glowFor: glowFor, glowErp: glowErp, footprintOf: footprintOf, footCounts: footRead, treeReady: function () { return S.treeReady; }, treeIndex: function () { return S.treeIdx; }, trailPush: trailPush, trailKeys: function () { return S.trail.map(function (t) { return t.key; }).filter(Boolean); },
+      snap: snap, ctxNow: ctxNow, close: close, setControl: setControl, isCtl: isCtl, ctlText: ctlText, controlNodes: function () { return S.ctlBy ? Array.from(S.ctlBy.values()) : []; }, controlsReady: function () { return S.ctlReady; }, _cacheSize: function () { return cache.size; } };
   }
   var api = { create: create, keyOf: keyOf, setKey: setKey, lenClass: lenClass, CONSEQ: CONSEQ, plural: plural, human: human, parseTrail: parseTrail, trailHash: trailHash, ESC: ESC, HL_CAP: HL_CAP, TOP: TOP, KEY_DBURL: KEY_DBURL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

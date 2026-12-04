@@ -52,7 +52,8 @@ function boot(src, mobile) {
   const sb = { console: { log: (...a) => logs.push(a.join(' ')), warn: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push(a.join(' ')) },
     document: doc, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     BroadcastChannel: BC, BimDecoder, ProvTotals: { count: () => 'COUNT(*)' }, requestAnimationFrame: () => 0, setTimeout: () => 0, clearTimeout() {},
-    innerWidth: 1280, innerHeight: 800, navigator: { userAgent: 'node' }, _mainPillActions: reg, _isMobile: !!mobile, JSON, Object, Math, String, Array, Set, Map };
+    innerWidth: 1280, innerHeight: 800, navigator: { userAgent: 'node' }, _mainPillActions: reg, _isMobile: !!mobile, JSON, Object, Math, String, Array, Set, Map,
+    _keyRows: () => [{ seq: 'ALT+C', name: 'MaxQ Movie', action: () => { ran.maxq = (ran.maxq || 0) + 1; } }] };   // the keyboard-only rows (scene.js _keyRows): not pills, still features
   sb.window = sb;
   vm.createContext(sb);
   vm.runInContext(src + '\n;this.setupNlp = setupNlp;', sb, { filename: 'nlp.js' });
@@ -82,6 +83,17 @@ let T;
 try { T = boot(NLP, false); } catch (e) { console.log('INCONCLUSIVE LOAD nlp.js did not load in the vm sandbox: ' + e.message); process.exitCode = 2; return; }
 ok('L0', !!T.ch && T.chans.filter(c => c.name === 'bim-nl').length === 1, 'nlp.js opens exactly one BroadcastChannel(\'bim-nl\') at load');
 ok('L0b', T.posted.length === 1 && T.posted[0].type === 'hello' && T.posted[0].from === 'viewer', 'one hello sent at load: ' + JSON.stringify(T.posted));
+
+// L7 (2026-12-05): a keyboard-only feature (scene.js _keyRows: MaxQ Movie, Populate, Zoom, Hover Name) is runnable by its exact name — before, `run` searched only the pills and
+//   silently did nothing for them; an unknown name runs nothing and answers with an error
+{ T.reset(); const out = T.send({ type: 'run', name: 'MaxQ Movie' });
+  ok('L7', T.ran.maxq === 1 && out.some(m => m.type === 'asked' && m.q === 'MaxQ Movie' && !m.error), '"MaxQ Movie" (a key row, not a pill) runs once: ran=' + (T.ran.maxq || 0) + ' · ' + JSON.stringify(out));
+  T.reset(); const out2 = T.send({ type: 'run', name: 'No Such Feature' });
+  ok('L7b', !Object.keys(T.ran).length && out2.some(m => m.type === 'asked' && m.error === 'no such feature'), 'an unknown name runs nothing and answers asked{error}: ' + JSON.stringify(out2)); }
+
+// L8 (G17 (6) routing, 2026-12-05): a message addressed to the ERP is never answered by the viewer (two open apps must not both answer)
+{ T.reset(); const out = T.send({ type: 'run', name: 'MaxQ Movie', to: 'erp' }).concat(T.send({ type: 'query', id: 'q1', sql: 'SELECT 1', params: [], to: 'erp' }));
+  ok('L8', !Object.keys(T.ran).length && out.length === 0, 'addressed to the erp → ran ' + JSON.stringify(T.ran) + ', replies ' + out.length); }
 
 // L1
 { T.reset(); const out = T.send({ type: 'ask', q: 'Fly Tour', from: 'map' });
@@ -143,5 +155,9 @@ ok('L0b', T.posted.length === 1 && T.posted[0].type === 'hello' && T.posted[0].f
   else { const r = l3(mut); ok('MUT2', r.sanityRan > 0, 'platform gate removed → L3 FAILS (Sanity ran on a phone ' + r.sanityRan + 'x)'); } }
 
 console.log('\n§NLP_LINK lines seen (sample): ' + T.logs.filter(l => /§NLP_LINK/.test(l)).slice(0, 4).join(' | '));
+// MUT3: the key-row fallback removed (the bug as it was) → L7 must FAIL
+{ const cut = NLP.replace("const keys = typeof window._keyRows === 'function' ? window._keyRows() : [];", 'const keys = [];');
+  if (cut === NLP) { inconclusive++; console.log('INCONCLUSIVE MUT3 mutation did not apply'); }
+  else { const M = boot(cut, false); M.reset(); M.send({ type: 'run', name: 'MaxQ Movie' }); ok('MUT3', !M.ran.maxq, 'no key-row fallback → "MaxQ Movie" does not run (ran=' + (M.ran.maxq || 0) + ') — L7 discriminates'); } }
 console.log(`\nW-NLP-LINK ${fail ? 'FAIL' : inconclusive ? 'INCONCLUSIVE' : 'PASS'} ${pass}/${pass + fail}${inconclusive ? ' inconclusive=' + inconclusive : ''}`);
 process.exitCode = fail ? 1 : inconclusive ? 2 : 0;

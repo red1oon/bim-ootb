@@ -32,9 +32,9 @@ function pillsOf(src) {
     return { id: s.id, name: unq(nm[1]), key: k && k[1] ? unq(k[1]) : '', kids, tkey: tk ? tk[1] : s.id, c: cq ? cq[1] : null };
   });
 }
-// the keyboard-only rows of showCommandPalette in viewer/scene.js: all.push({ seq: 'X', hkey: 'key:X', name: _hT('key', 'English'), ... })
+// the keyboard-only rows of viewer/scene.js _keyRows (read by the Help palette and the NL link's run): all.push({ seq: 'X', hkey: 'key:X', name: _hT('key', 'English'), ... })
 function keyRowsOf(src) {
-  const a = src.indexOf('function showCommandPalette'), b = src.indexOf('window.HelpPanel.toggle(cfg)', a), blk = src.slice(a, b), out = [];
+  const a = src.indexOf('function _keyRows('), b = src.indexOf('return all;', a), blk = src.slice(a, b), out = [];   // the ONE list of keyboard-only rows (scene.js)
   const re = /seq: (?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"), hkey: (?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"),(?: consequence: '(safe|changes|final)',)? name: _hT\('([A-Za-z0-9_]+)', '((?:[^'\\]|\\.)*)'\)/g; let m;
   while ((m = re.exec(blk))) out.push({ seq: unq(m[1] != null ? m[1] : m[2]), c: m[3] || null, key: m[4], en: unq(m[5]) });
   return out;

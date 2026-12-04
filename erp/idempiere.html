@@ -601,6 +601,9 @@
 <!-- SQL_DOCTOR.md §D12.2 U1a - the twin of AboutWindow (the header logo opens it; the Errors tab = the twin logger's buffer), W-ERRORS-TAB. -->
 <script src="ad_message_overlay.js?v=ef24c05c"></script>
 <script src="about_window.js?v=9a685150"></script>
+<!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
+<script src="sql_lens.js?v=388b612d"></script>
+<script src="nl_port.js?v=2bd044c5"></script>
 <script src="ad_process.js?v=48169566"></script>
 <script src="ad_find.js?v=3926552f"></script>
 <script src="ad_recent.js?v=3e00ab6f"></script>
@@ -1728,7 +1731,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var groups = 0, leaves = 0;
     scoped.tree.forEach(function (n) { var r = renderNode(n); tree.appendChild(r.dom); groups += r.groups; leaves += r.leaves; });
     console.log('§IDEMPIERE menu groups=' + groups + ' leaves=' + leaves + ' visibleWindows=' + scoped.visible + '/' + scoped.total + ' source=ad_menu handAuthored=0');
-    status('Menu: ' + groups + ' groups · ' + leaves + ' items' + (_session ? ' · scoped to ' + _session.role.name : '') + ' — folded from AD_Menu');
+    status('Menu: ' + groups + ' groups · ' + leaves + ' items' + (_session ? ' · scoped to ' + _session.role.name : '') + ' — folded from AD_Menu');    if (_session) _nlWire();   // G17 (5): a built, role-scoped menu announces itself to an open NL tab
   }
   function renderNode(node) {
     var groups = 0, leaves = 0;
@@ -1756,14 +1759,29 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       row.addEventListener('click', function () {
         document.querySelectorAll('.idmp-row.leaf.active').forEach(function (e) { e.classList.remove('active'); });
         row.classList.add('active');
-        if (node.action === 'W' && node.windowId) _dirtyGuard(function () { openWindow(Number(node.windowId), node.name); });
-        else if ((node.action === 'P' || node.action === 'R') && node.processId) openProcess(Number(node.processId), node.name);  // §AD-PROC-LIVE (B-5/C-5)
-        else if (node.action === 'X' && node.formId) openAdForm(Number(node.formId), node.name);                                  // §AD-FORM-LIVE (E-3)
-        else status('"' + node.name + '" — action ' + node.action + ' (window opening only in I1)');
+        _menuOpen(node);
         if (window.innerWidth <= 760) document.body.classList.remove('menu-open');
       });
     }
     return { dom: wrap, groups: groups, leaves: leaves };
+  }
+  // the ONE menu-leaf dispatch: a row click and the NL port's `run` (erp/nl_port.js, G17 (5)) take THIS branch. Returns what it opened ('window' | 'process' | 'form'), or null when only the status line moves.
+  function _menuOpen(node) {
+    if (node.action === 'W' && node.windowId) { _dirtyGuard(function () { openWindow(Number(node.windowId), node.name); }); return 'window'; }
+    if ((node.action === 'P' || node.action === 'R') && node.processId) { openProcess(Number(node.processId), node.name); return 'process'; }   // §AD-PROC-LIVE (B-5/C-5)
+    if (node.action === 'X' && node.formId) { openAdForm(Number(node.formId), node.name); return 'form'; }   // §AD-FORM-LIVE (E-3)
+    status('"' + node.name + '" — action ' + node.action + ' (window opening only in I1)'); return null;
+  }
+  // G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port. It only ANSWERS on BroadcastChannel('bim-nl'); no UI. The page hands it what it already has: its db, its op-log DB, the menu it built, the session, and the menu branch above.
+  var _nlPort = null;
+  function _nlWire() {
+    if (!window.ErpNlPort) return;
+    if (!_nlPort) {
+      _nlPort = window.ErpNlPort.create({ channel: 'BroadcastChannel' in window ? new BroadcastChannel('bim-nl') : null, SqlLens: window.SqlLens, log: function (s) { console.log(s); },
+        host: { db: function () { return db; }, kernelDb: function () { return window.__crud && typeof window.__crud.kernelDb === 'function' ? window.__crud.kernelDb() : null; },
+          menu: function () { return _lastMenu; }, session: function () { return _session; }, open: _menuOpen, openProcess: function (pid, name) { openProcess(Number(pid), name); return true; } } });
+    }
+    _nlPort.menuChanged();
   }
   function _actionGlyph(a) { return a === 'W' ? '▤' : a === 'R' ? '▦' : a === 'P' ? '▸' : a === 'F' ? '□' : '·'; }
 
