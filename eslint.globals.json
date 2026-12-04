@@ -207,5 +207,7 @@
   "RulesEditor": "readonly",
   "HelpGrammar": "readonly",
   "HelpGuid": "readonly",
-  "BimMeshVolume": "readonly"
+  "BimMeshVolume": "readonly",
+  "NlControls": "readonly",
+  "PanelControls": "readonly"
 }
