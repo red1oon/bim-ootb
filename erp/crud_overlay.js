@@ -1025,6 +1025,19 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     });
     return ctx;
   }
+  // §D12.4 V1 (bim-compiler prompts/SQL_DOCTOR.md) - a lookup whose validation (AD_Val_Rule) or query FAILED is a SEVERE line in legacy's log, never a silent degrade: MLookup.MLoader.doRun catch
+  //   SQLException -> logLookup(Level.SEVERE, e.getLocalizedMessage()) (MLookup.java:1298-1304); logLookup's message = "<KeyColumn>: Loader - <problem>, Column=<col>, Table=<table>" (:1321-1330).
+  //   Generic: every lookup of every window, no per-rule code. The § line stays (the test instrument).
+  function _lookupSevere(f, srcTable, err) {
+    var C = global.CLog; if (!C || !C.CLogger) return;
+    try {
+      var col = String(f.col || ''), key = (f.ref ? f.ref : '?') + '.' + (f.refkey || ((f.ref || '?') + '_id')), names = {};
+      try { var b3 = _mvB3(global.__idmpDb), r = b3.prepare('SELECT c.columnname AS c, t.tablename AS t FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)=? AND lower(c.columnname)=?').get(String(srcTable || '').toLowerCase(), col.toLowerCase());
+        if (r) names = { col: r.c, table: r.t }; var k = b3.prepare('SELECT tablename AS t FROM ad_table WHERE lower(tablename)=?').get(String(f.ref || '').toLowerCase()); if (k && names.col) key = k.t + '.' + names.col; } catch (eN) { /* the names stay lower-case */ }
+      var problem = String((err && err.message) || err);
+      C.CLogger.getCLogger('org.compiere.model.MLookup').logp(C.Level.SEVERE, null, 'logLookup', key + ': Loader - ' + problem + ', Column=' + (names.col || col) + ', Table=' + (names.table || srcTable), err instanceof Error ? err : new Error(problem));
+    } catch (e) { /* the log never breaks the lookup */ }
+  }
   // §P8 P8.5 — _valRuleListFilter: apply a column's AD_Val_Rule to its AD_Ref_List option set. iDempiere runs
   //   the SAME ValidationCode against the AD_Ref_List query (MLookupFactory.getLookup_List), so the clause is
   //   evaluated by the SAME shipped engine over ad_ref_list scoped to this reference — not a second evaluator,
@@ -1037,14 +1050,14 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     if (!row || row.code == null) return { verdict: 'no-rule-row', admitted: null };
     var res;
     try { res = VR.evalValRule(b3, Number(f.valruleid), { ctx: _valRuleCtx(row.code, f._entry || { fields: [] }, null), table: 'ad_ref_list' }); }
-    catch (e1) { return { verdict: 'engine-error:' + String((e1 && e1.message) || e1).slice(0, 50), admitted: null }; }
+    catch (e1) { _lookupSevere(f, f._entry && f._entry.key, e1); return { verdict: 'engine-error:' + String((e1 && e1.message) || e1).slice(0, 50), admitted: null }; }
     if (!res || !res.ok) return { verdict: (res && res.deferred) || 'deferred', admitted: null };
     try {
-      var q = b3.prepare('SELECT value FROM ad_ref_list WHERE ad_reference_id=? AND UPPER(isactive)=\'Y\' AND (' + res.sql + ')')
+      var q = b3.prepare('SELECT value FROM ad_ref_list WHERE ad_reference_id=? AND UPPER(isactive)=\'Y\' AND (' + res.sql + ')')   /* b3 converts (§D12.4) */
                 .all(Number(f.refListId));
       var am = {}; (q || []).forEach(function (r) { am[String(r.value)] = 1; });
       return { verdict: 'applied', admitted: am, sql: res.sql };
-    } catch (e2) { return { verdict: 'where-failed:' + String((e2 && e2.message) || e2).slice(0, 50), admitted: null }; }
+    } catch (e2) { _lookupSevere(f, f._entry && f._entry.key, e2); return { verdict: 'where-failed:' + String((e2 && e2.message) || e2).slice(0, 50), admitted: null }; }
   }
   // _valRuleFilter — run the SHIPPED interpreter through the SAME better-sqlite3 shim the beforeSave hooks
   // use (_mvB3), so the witnessed engine executes verbatim in the browser and there is no second evaluator.
@@ -1056,9 +1069,10 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     if (!row || row.code == null) return { verdict: 'no-rule-row', id: f.valruleid, ctx: {} };
     var ctx = _valRuleCtx(row.code, e, rec), res;
     try { res = VR.evalValRule(b3, Number(f.valruleid), { ctx: ctx, table: f.ref }); }
-    catch (e1) { return { verdict: 'engine-error:' + String((e1 && e1.message) || e1).slice(0, 60), id: f.valruleid, name: row.name, ctx: ctx }; }
+    catch (e1) { _lookupSevere(f, e && e.key, e1); return { verdict: 'engine-error:' + String((e1 && e1.message) || e1).slice(0, 60), id: f.valruleid, name: row.name, ctx: ctx }; }
     if (!res.ok) return { verdict: res.deferred, id: res.id, name: res.name, unresolved: res.unresolved || [], ctx: ctx };
-    return { verdict: 'applied', id: res.id, name: res.name, sql: res.sql, ctx: ctx };
+    var Ac = global.AdCallout;   // §D12.4: the clause the lookup query appends goes through the ONE convertSql too (legacy converts the whole lookup SQL: DB.prepareStatement -> Convert)
+    return { verdict: 'applied', id: res.id, name: res.name, sql: Ac && typeof Ac.convertSql === 'function' ? Ac.convertSql(res.sql) : res.sql, ctx: ctx };
   }
 
   // list options from __meta; fk options from the ref table via the page bundle (truth-bound).
@@ -1200,7 +1214,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
             if (!noRows) {
               try { res = db.exec('SELECT ' + pk + ',' + nameCol + ' FROM ' + src + where + ' ORDER BY ' + pk + ' LIMIT 200'); }
               catch (ew) {                                    // a clause naming a column this narrower seed lacks
-                if (vr) vr.verdict = 'where-failed:' + String((ew && ew.message) || ew).slice(0, 60);
+                if (vr) vr.verdict = 'where-failed:' + String((ew && ew.message) || ew).slice(0, 60); _lookupSevere(f, e && e.key, ew);
                 where = ''; res = db.exec('SELECT ' + pk + ',' + nameCol + ' FROM ' + src + ' ORDER BY ' + pk + ' LIMIT 200');
               }
             }
@@ -1791,7 +1805,11 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   function _mvB3(dbh) {   // better-sqlite3-shaped shim over sql.js; lowercase keys (engines proven on ad_full.db);
     function lc(o) { if (!o) return o; var r = {}; for (var k in o) r[k.toLowerCase()] = o[k]; return r; }
     function run(sql, args, all) {                              // absent table/column in this bundle slice → no-row
-      var st;
+      var st, A = global.AdCallout;
+      // §D12.4 (bim-compiler prompts/SQL_DOCTOR.md; found by the SQL Doctor's Inspect): every statement goes through the ONE convertSql, as legacy's DB.prepareStatement -> Convert does
+      //   (Convert_PostgreSQL + ConvertMap_PostgreSQL.java:71 SYSDATE). This shim had bypassed it: AD_Val_Rule 52100's "DateTrx>=SYSDATE" failed with "no such column: SYSDATE" on every new
+      //   Sales Order, which the no-row fallback below turned into "Cannot read properties of undefined (reading 'n')".
+      if (A && typeof A.convertSql === 'function') sql = A.convertSql(sql);
       try { st = dbh.prepare(sql); }
       catch (er) {
         var es = String((er && er.message) || er);
