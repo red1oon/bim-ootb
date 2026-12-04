@@ -128,7 +128,9 @@
       });
       var first = L.ring.length ? L.ring[0].seq : 0, INF = 1e9;
       var noRow = rows.filter(function (r) { return r.noRow; }).sort(function (a, b) { return ((a.join == null ? INF : a.join) - (b.join == null ? INF : b.join)) || (b.seq - a.seq); });
-      return { from: lo, to: to, n: rows.length, rows: rows, noRow: noRow, asideNoRow: rows.filter(function (r) { return r.aside; }).length, missing: Math.max(0, first - lo - 1) };
+      // §D12.4 V2: a statement that THREW (the lens records its error) comes before any no-row read, ranked by the same join rule
+      var failed = rows.filter(function (r) { return r.entry.error != null; }).map(function (r) { r.error = r.entry.error; return r; }).sort(function (a, b) { return ((a.join == null ? INF : a.join) - (b.join == null ? INF : b.join)) || (b.seq - a.seq); });
+      return { from: lo, to: to, n: rows.length, rows: rows, failed: failed, noRow: noRow, asideNoRow: rows.filter(function (r) { return r.aside; }).length, missing: Math.max(0, first - lo - 1) };
     },
     caller: function (entry, K, hset) {   // the first frame that is not a helper; every frame a helper -> the outermost, flagged all_helpers
       var s = entry.site || []; if (!s.length) return null; var h = hset || Lens.helpers(K);

@@ -9,11 +9,11 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 3962 |
-| distinct fields | 1981 |
+| files scanned | 3963 |
+| distinct fields | 1982 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1681 |
-| read but never written (phantom) | 192 |
-| — of those, read from production code | 125 |
+| read but never written (phantom) | 193 |
+| — of those, read from production code | 126 |
 | — of those, with an untied write: NOT proven dead (R11) | 11 |
 
 ## Phantom fields — read, never written
@@ -31,7 +31,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.L` | `viewer/tests/witness_colour_truth_gpu.js:153` | no |
 | `APP.LABOR_RATES` | `viewer/cpe_resource_panel.js:43` | **yes** |
 | `APP.LIB_URL` | `tests/specs/10-deploy-integrity.spec.js:78` | no |
-| `APP.Msg` | `erp/crud_overlay.js:2922` | **yes** |
+| `APP.Msg` | `erp/crud_overlay.js:2940` | **yes** |
 | `APP.NF` | `viewer/tests/measure_whole_shed_push.js:47` | no |
 | `APP.RUNTIME` | `erp/crud_overlay.js:448` | **yes** |
 | `APP.UserName` | `erp/sheet_addin/wps_host.js:60` | **yes** |
@@ -138,6 +138,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.closeSunglass` | `viewer/main.js:362` | **yes** |
 | `APP.column` | `viewer/tests/witness_speed_zones.js:380` | no |
 | `APP.contributeBuilding` | `tests/specs/20-s250-polish.spec.js:338` | no |
+| `APP.convertSql` | `erp/crud_overlay.js:1812` | **yes** |
 | `APP.counts` | `viewer/tests/witness_speed_zones.js:378` | no |
 | `APP.currentBuilding` | `viewer/cpe_room_title.js:296` | **yes** |
 | `APP.error` | `viewer/tests/witness_colour_truth_gpu.js:151` | no |
@@ -1553,6 +1554,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.computePathLength` | `viewer/tour.js:2380` *(as `A.`)* | 1 | 2 |
 | `APP.contributeBuilding` | — *phantom* | 0 | 2 |
 | `APP.controls` | `viewer/scene.js:188` *(as `A.`)* | 2 | 691 |
+| `APP.convertSql` | — *phantom* | 0 | 2 |
 | `APP.costBasis` | `viewer/nf_highlight_cost.js:497` *(as `A.`)* | 2 | 6 |
 | `APP.costOdometerAt` | `viewer/cpe_resource_panel.js:169` *(as `A.`)* | 1 | 2 |
 | `APP.costOdometerTick` | `viewer/cpe_resource_panel.js:205` *(as `A.`)* | 1 | 3 |
