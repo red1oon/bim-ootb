@@ -175,13 +175,14 @@ svg { display: block; }
 <script src="../common/help/help_grammar.js"></script>
 <script src="../common/help/help_guid.js"></script>
 <script src="nl_core.js"></script>
+<script src="nl_erp.js"></script>
 <script src="voice.js"></script><script src="voice_vosk.js"></script>
 <script>
 (async function () {
   'use strict';
   const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', C = window.NLCore;
   const log = s => console.log('[NL_TAB] ' + s);
-  const core = C.create({ D: window.BimDecoder, MV: window.BimMeshVolume, HG: window.HelpGrammar, HGuid: window.HelpGuid, PT: window.ProvTotals,
+  const core = C.create({ D: window.BimDecoder, MV: window.BimMeshVolume, HG: window.HelpGrammar, HGuid: window.HelpGuid, PT: window.ProvTotals, ERP: window.NLErp,
     channel: 'BroadcastChannel' in window ? new BroadcastChannel('bim-nl') : null, storage: window.localStorage, log });
   const S = core.S;
   try { const ix = await (await fetch('../viewer/help/index/en_GB.json')).json(); core.setFeatures(ix.records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '', consequence: r.c || null }))); }   // G17 (1b-d): a class only when the record declares it
@@ -196,14 +197,15 @@ svg { display: block; }
   // ── status + the no-app fallback (never a built-in building) ──
   function paintStatus() {
     const st = $('status'); st.className = S.status;
-    st.textContent = S.status === 'linked' ? 'linked to the ' + S.app + ': ' + S.building + ' · ' + S.N.toLocaleString() + ' elements'
+    const unit = S.kind === 'erp' ? ' menu entries' : ' elements';   // G17 (5): the ERP's tree is its menu
+    st.textContent = S.status === 'linked' ? 'linked to the ' + S.app + ': ' + S.building + ' · ' + S.N.toLocaleString() + unit
       : S.status === 'local' ? 'your file: ' + S.building + ' · ' + S.N.toLocaleString() + ' elements (no app linked)'
       : S.status === 'loading' ? 'reading ' + S.building + '…' : S.status === 'needs-file' ? 'no app open — load a building file' : S.status === 'error' ? 'could not read the building' : 'looking for an open viewer…';
     $('needs').classList.toggle('on', S.status === 'needs-file');
     const r = S.offer && S.offer.remembered, b = $('remembered');
     b.hidden = !r; if (r) b.textContent = 'load ' + (r.building || r.dbUrl) + ' (the file the viewer last had open)';
     const ready = !!S.base; $('q').disabled = !ready; $('heard').disabled = !ready; $('oq').disabled = !ready;
-    $('oq').placeholder = ready ? 'Type, and the tree opens — e.g. "sla", "night", "model health"' : 'Waiting for a building…'; $('oneBld').textContent = ready ? S.building + ' · ' + S.N.toLocaleString() + ' elements' : '';
+    $('oq').placeholder = ready ? (S.kind === 'erp' ? 'Type, and the tree opens — e.g. "sales order", "invoice", "product"' : 'Type, and the tree opens — e.g. "sla", "night", "model health"') : 'Waiting for a building…'; $('oneBld').textContent = ready ? S.building + ' · ' + S.N.toLocaleString() + unit : '';
     $('q').placeholder = ready ? 'Start typing — e.g. "do", "fly", "level 2"' : 'Waiting for a building…';
   }
   let SQLp = null;
@@ -265,7 +267,7 @@ svg { display: block; }
     r.appendChild(b); r.appendChild(el('span', 't', t));
     const f = core.features().find(x => x.name.toLowerCase() === String(t).toLowerCase());
     if (f && f.key) r.appendChild(el('span', 'kbd', f.key));
-    if (f) b.title = 'an action: runs ' + f.name + ' in the viewer';
+    if (f) b.title = 'an action: runs ' + f.name + ' in the ' + S.app;
     r.addEventListener('pointerdown', e => { e.preventDefault(); ask(t, 'picked'); });
     box.appendChild(r); rows.push({ t, r, b });
   }
@@ -349,8 +351,8 @@ svg { display: block; }
     const lab = mk('text', { class: 'lab', x: 14 * sc, y: (sub || n.kids) ? 17 * sc : 25 * sc }, g); lab.textContent = n.label.length > max ? n.label.slice(0, max - 1) + '…' : n.label;
     if (sub || n.kids) { const s2 = mk('text', { class: 'sub', x: 14 * sc, y: 33 * sc }, g); s2.textContent = (n.kids ? (n.open ? '▾ ' : '▸ ') : '') + sub; }
     const fp = n.act ? (core.footCounts()[n.act] || null) : null;
-    const tt = mk('title', {}, g); tt.textContent = (n.q ? (n.off ? (n.offAct ? 'Do (on these elements): ' : 'Also ask: ') : 'Ask: ') + n.q : n.act ? 'Do: ' + n.act + ' — ' + (n.conseq ? REACH[n.conseq] : 'reach not declared') + ', ' + (len ? len + ' (' + dur.toFixed(1) + ' s, measured here)' : 'time not yet measured') + ', ' + (fp ? 'touches ' + fp.n.toLocaleString() + ' element' + (fp.n === 1 ? '' : 's') + ' (last run here)' : 'impact not yet measured') : n.label)
-      + (n.n != null ? ' — ' + n.n.toLocaleString() + ' elements' : '') + (n.info ? ' (a count)' : '') + (gl && !gl.path ? ' · touched: ' + gl.hit.toLocaleString() + ' of ' + gl.of.toLocaleString() : '');
+    const tt = mk('title', {}, g); tt.textContent = (n.q ? (n.off ? (n.offAct ? 'Do (on these elements): ' : 'Also ask: ') : n.win ? 'Open: ' : 'Ask: ') + n.q : n.act ? 'Do: ' + n.act + ' — ' + (n.conseq ? REACH[n.conseq] : 'reach not declared') + ', ' + (len ? len + ' (' + dur.toFixed(1) + ' s, measured here)' : 'time not yet measured') + ', ' + (fp ? 'touches ' + fp.n.toLocaleString() + ' element' + (fp.n === 1 ? '' : 's') + ' (last run here)' : 'impact not yet measured') : n.label)
+      + (n.n != null ? ' — ' + n.n.toLocaleString() + (S.kind === 'erp' ? ' records' : ' elements') : '') + (n.info ? ' (a count)' : '') + (gl && !gl.path ? ' · touched: ' + gl.hit.toLocaleString() + ' of ' + gl.of.toLocaleString() : '');
     if (n.act || n.offAct) { g.addEventListener('mouseenter', () => doGlow(n)); g.addEventListener('mouseleave', () => doGlow(null)); }
     return g;
   }
