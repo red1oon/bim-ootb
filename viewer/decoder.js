@@ -183,6 +183,21 @@
     if (t.kind === 'basement') return /basement|cellar/i.test(name);
     return false;
   }
+  // G17 (1) (2026-12-04, found by W-ONE-TREE): words that spell the NAME of a storey of this building are the storey, not an element.
+  //   "slabs on roof level" was counted as slabs + roofs, and the follow-up "and on roof level" (after slabs) answered "No results — count roof roof"
+  //   while 7 slabs are on Roof Level. A storey name of 2+ words ("roof level") is always the storey; a 1-word name ("roof" on a model whose storey
+  //   is "Roof") only after a place word ("on / at / in [the] roof"). A plural ("roofs") never matches a name, so "how many roofs" stays an element.
+  function storeyNameTokens(tokens, storeys) {
+    const out = new Set(); if (!storeys || !storeys.length) return out;
+    const names = storeys.filter(Boolean).map(x => String(x).toLowerCase().split(/\s+/).filter(Boolean)).filter(w => w.length && w.some(t => /[a-z]/.test(t)));
+    const PLACE = ['on', 'at', 'in'];
+    for (let i = 0; i < tokens.length; i++) for (const nw of names) {
+      if (i + nw.length > tokens.length || nw.some((t, j) => tokens[i + j] !== t)) continue;
+      const located = PLACE.includes(tokens[i - 1]) || (tokens[i - 1] === 'the' && PLACE.includes(tokens[i - 2]));
+      if (nw.length >= 2 || located) nw.forEach((t, j) => out.add(i + j));
+    }
+    return out;
+  }
   // ── storey clause: adaptive when ctx.storeys given, else legacy LIKE fallback ──
   function extractStoreyClause(text, storeys, elev) {
     const t = storeyTargets(text);
@@ -363,7 +378,8 @@
 
     const storey = extractStoreyClause(clean, ctx.storeys, ctx.storeyElev);
     const disc = extractDiscipline(rawTokens);
-    const nouns = extractNouns(rawTokens, M.classMap);
+    const inStorey = storey ? storeyNameTokens(rawTokens, ctx.storeys) : new Set();   // G17 (1): a storey's own words are not element nouns
+    const nouns = extractNouns(rawTokens.filter((t, i) => !inStorey.has(i)), M.classMap);
     // material filter, mined from the DB's own material_name words (NL_DECODER_GUARD I5)
     const matWords = rawTokens.filter(t => !canon(t) && !DISC_MAP[t] && !GLUE.has(t) && !FILLER.has(t) && !WORDNUM[t] && !/^\d/.test(t) && !M.classMap[singularize(t)] && (M.mat.has(t) || M.mat.has(singularize(t))));
     const fparts = [];   // element filters, ANDed: material words · no material · name (G6)
@@ -686,7 +702,8 @@
     return ctx;
   }
 
-  const api = { decode, formatResult, formatDerived, suggest, previewOf, ctxFrom, SYNONYMS, DISC_MAP, singularize, scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
+  const api = { decode, formatResult, formatDerived, suggest, previewOf, ctxFrom, SYNONYMS, DISC_MAP, singularize, noun: c => _plural(_humClass(c)),   // G17 (1): the ONE class wording (suggest's own), used by the NL tab's tree
+    scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.BimDecoder = api;
 })(typeof window !== 'undefined' ? window : null);

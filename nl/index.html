@@ -260,7 +260,7 @@ svg { display: block; }
   async function ask(q, via) {
     $('q').value = ''; const t = await core.ask(q, via);
     if (t && t.kind === 'focus') { $('q').focus(); return; }
-    if (t && t.q && (t.kind === 'answer' || t.kind === 'action' || t.kind === 'info') && mapRoot) { here = await core.locate(mapRoot, t.kind === 'action' ? t.name : t.q); draw(); centre(); }
+    if (t && t.q && (t.kind === 'answer' || t.kind === 'action' || t.kind === 'info') && mapRoot) { here = await core.locate(mapRoot, t); draw(); centre(); }   // G17 (1): the turn carries its node key
     refresh();
   }
   const qi = $('q');
@@ -345,6 +345,7 @@ svg { display: block; }
     if (ev.type === 'building') { newMap(); refresh(); }
     if (ev.type === 'turn' || ev.type === 'reset') renderLog();
     if (ev.type === 'trail') draw();
+    if (ev.type === 'tree') { refresh(); draw(); }   // G17 (1): the tree index is ready → list 2 gains 'On the map'
     if (ev.type === 'asked' && mapRoot && !playing) core.locate(mapRoot, ev.q).then(n => { here = n; core.trailPush(ev.q, ev.q); draw(); centre(); refresh(); });
   });
   paintStatus(); draw();
