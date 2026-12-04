@@ -1,0 +1,42 @@
+# ⚠ DO NOT REMOVE
+**Scope:** `viewer/nlp.js` + `viewer/decoder.js` — narrow the typed-NL bar to the topics it can answer exactly, by a **hybrid: pick a category (or let the verb pick it), then fill the slots from the building's own vocabulary**. Builds on `prompts/NLP_DECODER_GUARD.md` (DONE, live sw v1864). **Read the witness log after every run.** Honour until DONE.
+
+## Owner's idea (2026-12-04) — recorded as the design intent
+"Narrow the NL to the most common topics, or a hybrid NL which selects a category first before asking." Not a smaller LLM, not more regex: a **guided question** whose grammar is fixed by the category, so the unknown-word, typo and ambiguity classes that the guard only *refuses* are removed at the source.
+
+## Why this beats "more rules" (measured, `NLP_DECODER_GUARD.md` §Why)
+Of 63 authored questions the decoder answers ~49%; a further ~25 points are plain SQL on `elements_meta` (bucket A), ~10 need existing relation tables (B), 3 are viewer routing (C), ~6–8 are judgment/missing data (D). A category fixes the slot grammar: "Count" needs *what* + optional *where*; typos fuzz against a **slot vocabulary of tens of words, not the whole language**; a refusal becomes a **one-tap alternative** instead of a dead end.
+
+## Design
+1. **Categories** (chips under the bar; order = this list until the local usage log re-orders it): **Count · Show · Cost · Size** (area/length/volume) **· Most/Least · Breakdown** (by storey / discipline / material / class) **· Compare** (A vs B, level vs level) **· Find** (by name / GUID) **· Schedule** (4D tasks, only when the building has them).
+2. **Category optional.** Free text still works; the verb/cue picks the category (`how many`→Count, `show`→Show…). Ambiguous → **one-tap chips** ("Count · Show · Cost?"), never a guess, never a refusal.
+3. **Slots by type-ahead from the loaded building** (extracted, never invented): element words ← `ifc_class` + aliases; where ← `storey` strings; material ← `material_name` words; discipline ← DISC_MAP. Typing "do…" offers *door*; a typo cannot reach the SQL because the user picks from what exists. Malay/Swedish storey strings come for free.
+4. **Follow-up carry** (`and on level 3?`, `what about the windows`): the last answered plan's category + slots are kept in memory (never stored); a follow-up that changes one slot re-runs it. No previous plan → say so.
+5. **Refusals become suggestions:** `relational`→ "Compare" / "Breakdown" chips; `judgment`→ "Show the elements to review"; `unknown` word → nearest slot values; `action` → the toolbar control named.
+6. **Bucket A rules** (each = one category slot, pure SQL on `elements_meta`): compare (`more X than Y`, `level 1 vs 2` → two counts), GUID lookup (22-char id → highlight + zoom), name search (`element_name LIKE`), breakdown by material / "no material assigned", `top floor` (highest storey by elevation when `storey_elevation` exists, else refuse), `qto_cache` absent → "no quantity data in this building" (no throw).
+7. **Usage log** (local only, same store/rules as the miss log): which categories are answered, so "most common topics" is *measured*, not assumed. `A.nlpUseLog()` / export.
+
+## Non-goals
+Relational joins (B) and schedule SQL (tasks) are **category slots added later, building-dependent**; no LLM; no server; no new data.
+
+## Issues → witness (each test names what it proves)
+| # | Issue | Witness |
+|---|---|---|
+| G1 | Free text still answers exactly what it did before | W-GUIDE-REG: W-NLP-GUARD 47/47 still passes unchanged |
+| G2 | Category chosen = same plan as the equivalent sentence | W-GUIDE-CAT vs ground-truth SQL, 4 DBs |
+| G3 | Type-ahead offers only words that exist in THIS building | W-GUIDE-VOCAB: every offered word has ≥1 row; a word absent from the DB is never offered |
+| G4 | Ambiguous cue → chips, never an answer | W-GUIDE-AMBIG |
+| G5 | Follow-up changes one slot; no previous plan → honest | W-GUIDE-FOLLOW vs SQL |
+| G6 | Compare / GUID / name / material-breakdown / top-floor vs SQL | W-GUIDE-A (one test each) |
+| G7 | Building without `qto_cache`: message, not exception | W-GUIDE-NOQTO on Terminal |
+| G8 | Every refusal offers ≥1 working alternative | W-GUIDE-ALT |
+| G9 | Usage log is local, text-only, capped | W-GUIDE-LOG (no network call, no rows) |
+Mutants: category→plan mapping broken must FAIL G2; type-ahead returning absent words must FAIL G3.
+**Gates are correctness only (0 silent-wrong, SQL-equal). Coverage is reported, not gated** — the 63 questions are mine, not weighted by real use; the miss + usage logs supply that.
+**Browser witness** (real viewer, HHS + Terminal): chip tap → answer; type-ahead; follow-up; refusal → chips. Console `§NLP_DEC` once per Enter.
+
+## Open decision (recommendation given)
+Should the category chips be always visible or appear on focus? **Recommend: visible under the bar, collapsed to a single "Ask ▾" pill on mobile** (reuse the pill-registry + Lucide icons, `feedback_pill_icon_consistency`).
+
+## Status
+SPEC written 2026-12-04. Not started.
