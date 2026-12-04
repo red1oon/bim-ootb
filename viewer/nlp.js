@@ -771,10 +771,98 @@ function setupNlp(A) {
     }
     return null;
   }
+  // ── G16 (1) the app port (prompts/NLP_GUIDED_CATEGORIES.md §G16 (1); witness viewer/tests/witness_nl_port.js W-NL-PORT): the NL tab reads the
+  // building this tab has open — SELECT only, capped — and nothing else. erp/sql_lens.js is not loaded by the viewer, so _portClassify is
+  // Lens.classify's rules (comments + quoted strings stripped first; one statement; SELECT or WITH … SELECT) plus the G16 extras: no
+  // PRAGMA / ATTACH / DETACH / VACUUM / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER and no REPLACE (except the replace() function) anywhere.
+  const PORT_CAP = 5000, PORT_HL_CAP = 2000;   // rows per query · guids per select (= the NL bar's HL_CAP)
+  function _portStrip(sql) {   // = erp/sql_lens.js stripSql: comments removed, quoted strings + quoted identifiers collapsed
+    const s = String(sql), n = s.length; let out = '', i = 0;
+    while (i < n) { const c = s.charAt(i), d = s.charAt(i + 1);
+      if (c === '-' && d === '-') { while (i < n && s.charAt(i) !== '\n') i++; out += ' '; continue; }
+      if (c === '/' && d === '*') { i += 2; while (i < n && !(s.charAt(i) === '*' && s.charAt(i + 1) === '/')) i++; i += 2; out += ' '; continue; }
+      if (c === "'") { i++; while (i < n) { if (s.charAt(i) === "'" && s.charAt(i + 1) === "'") { i += 2; continue; } if (s.charAt(i) === "'") { i++; break; } i++; } out += "''"; continue; }
+      if (c === '"' || c === '`') { const q = c; i++; while (i < n && s.charAt(i) !== q) i++; i++; out += '"x"'; continue; }
+      if (c === '[') { i++; while (i < n && s.charAt(i) !== ']') i++; i++; out += '"x"'; continue; }
+      out += c; i++; }
+    return out;
+  }
+  function _portClassify(sql) {
+    if (typeof sql !== 'string') return { ok: false, why: 'no sql text' };
+    const t = _portStrip(sql).trim().replace(/;\s*$/, '').trim(); if (!t) return { ok: false, why: 'empty statement' };
+    if (t.indexOf(';') >= 0) return { ok: false, why: 'more than one statement (a stacked ;)' };
+    const w = /\b(pragma|attach|detach|vacuum|insert|update|delete|create|drop|alter)\b/i.exec(t) || /\breplace\b(?!\s*\()/i.exec(t);
+    if (w) return { ok: false, why: w[0].toUpperCase() + ' is not read-only' };
+    const first = ((/^[A-Za-z]+/.exec(t)) || [''])[0].toLowerCase();
+    if (first === 'select') return { ok: true, kind: 'select' };
+    if (first === 'with') { const toks = t.match(/[A-Za-z_]+|[()]/g) || []; let depth = 0, main = null;
+      for (let i = 1; i < toks.length; i++) { const k = toks[i]; if (k === '(') depth++; else if (k === ')') depth--; else if (depth === 0 && /^(select|insert|update|delete|replace)$/i.test(k)) { main = k.toLowerCase(); break; } }
+      return main === 'select' ? { ok: true, kind: 'with-select' } : { ok: false, why: 'WITH ... ' + String(main || 'no SELECT').toUpperCase() + ' is not a SELECT' }; }
+    return { ok: false, why: 'only SELECT is run, not ' + (first.toUpperCase() || 'that') };
+  }
+  function _portParams(p) {   // positional array or named object of plain values; anything else is refused
+    if (p == null) return [];
+    const plain = v => v === null || typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean';
+    if (Array.isArray(p)) return p.every(plain) ? p : null;
+    if (typeof p === 'object') return Object.keys(p).every(k => plain(p[k])) ? p : null;
+    return null;
+  }
+  function _portDbUrl() {   // A.DB_URL = config.js: ?db= || localStorage pwa_last_db || the default; absolute so another page can open it
+    if (!A.DB_URL) return null;
+    try { return new URL(A.DB_URL, location.href).href; } catch (x) { return String(A.DB_URL); }
+  }
+  let _portSeen = null;   // what was last announced: { db, bld, url }
+  function _portMsg(type) {
+    let elements = null;
+    if (A.db) { try { const r = A.db.exec('SELECT COUNT(*) FROM elements_meta'); elements = r.length ? r[0].values[0][0] : null; } catch (x) { elements = null; } }
+    const msg = { type: type, from: 'viewer', app: 'viewer', building: A.activeBuilding || null, dbUrl: _portDbUrl(), elements: elements };
+    _portSeen = { db: A.db || null, bld: A.activeBuilding || null, url: A.DB_URL || null };
+    return msg;
+  }
+  function _portSend(type) { const m = _portMsg(type); _linkCh.postMessage(m); console.log('[NLP2026] §NL_PORT ' + type + ' building=' + m.building + ' elements=' + m.elements + ' dbUrl=' + String(m.dbUrl).substring(0, 80)); }
+  // no building-loaded event exists in the viewer (A.activeBuilding is assigned in streaming.js / city.js / scene.js): a change is announced
+  // as `state` before the first message handled after it
+  function _portCheck() { if (_portSeen && (_portSeen.db !== (A.db || null) || _portSeen.bld !== (A.activeBuilding || null) || _portSeen.url !== (A.DB_URL || null))) _portSend('state'); }
+  function _portQuery(m) {
+    const id = m.id, sql = m.sql, head = String(sql == null ? '' : sql).replace(/\s+/g, ' ').substring(0, 80);
+    const reply = r => { r.type = 'result'; r.id = id; _linkCh.postMessage(r); };
+    if (!A.db) { console.log('[NLP2026] §NL_PORT query "' + head + '" error=no building loaded'); reply({ error: 'no building loaded' }); return; }
+    const cls = _portClassify(sql), params = _portParams(m.params);
+    const why = !cls.ok ? cls.why : (params === null ? 'params must be plain values' : null);
+    if (why) { console.log('[NLP2026] §NL_PORT query "' + head + '" refused=' + why); reply({ error: 'refused: ' + why }); return; }
+    let st = null;
+    try {   // prepare runs ONE statement only (a second defence behind the classifier); rows past the cap are stepped, counted, never copied
+      st = A.db.prepare(sql); st.bind(params);
+      const columns = st.getColumnNames(), rows = []; let total = 0;
+      while (st.step()) { total++; if (total <= PORT_CAP) rows.push(st.get()); }
+      const r = { columns: columns, rows: rows }; if (total > PORT_CAP) { r.capped = true; r.total = total; }
+      console.log('[NLP2026] §NL_PORT query "' + head + '" rows=' + rows.length + ' total=' + total + (r.capped ? ' CAPPED' : ''));
+      reply(r);
+    } catch (err) { const msg = String(err && err.message || err); console.log('[NLP2026] §NL_PORT query "' + head + '" error=' + msg.substring(0, 80)); reply({ error: msg }); }
+    finally { if (st) try { st.free(); } catch (x) { /* already freed */ } }
+  }
+  function _portSelect(m) {
+    const gs = Array.isArray(m.guids) ? m.guids.filter(g => typeof g === 'string' && g) : [];
+    if (gs.length > PORT_HL_CAP) { clearHighlights(); console.log('[NLP2026] §NL_PORT select n=' + gs.length + ' COUNT_ONLY (cap ' + PORT_HL_CAP + ')'); _linkCh.postMessage({ type: 'selected', n: 0, total: gs.length, capped: true }); return; }
+    if (!gs.length) clearHighlights(); else highlightGuids(gs);
+    if (gs.length === 1 && typeof A.zoomToGuid === 'function') A.zoomToGuid(gs[0]);
+    console.log('[NLP2026] §NL_PORT select n=' + gs.length + ' lit=' + _nlpHighlights.length + (gs.length === 1 ? ' LEAFZOOM' : ''));
+    _linkCh.postMessage({ type: 'selected', n: gs.length, lit: _nlpHighlights.length });
+  }
   if ('BroadcastChannel' in window) {
     _linkCh = new BroadcastChannel('bim-nl');
     _linkCh.onmessage = function (e) {
       const m = (e && e.data) || {};
+      if (m.type !== 'hello') _portCheck();   // G16 (1): a building change since the last announcement → `state` first
+      if (m.type === 'query') { _portQuery(m); return; }
+      if (m.type === 'select') { _portSelect(m); return; }
+      if (m.type === 'run' && typeof m.name === 'string' && m.name.trim()) {   // G16: a feature by its EXACT registry name (same gate as ask); never the NL path
+        const f = _linkFeature(m.name);
+        console.log('[NLP2026] §NL_PORT run "' + m.name.substring(0, 60) + '" -> ' + (f ? 'feature' : 'none'));
+        if (!f) return;
+        try { f.act.fn(); } catch (err) { console.log('[NLP2026] §NLP_LINK feature_err ' + f.name + ' ' + err.message); return; }
+        _linkAsked(f.name); return;
+      }
       if (m.type === 'ask' && typeof m.q === 'string' && m.q.trim()) {
         const f = _linkFeature(m.q);
         console.log('[NLP2026] §NLP_LINK ask "' + m.q.substring(0, 60) + '" -> ' + (f ? 'feature' : 'question'));
@@ -785,9 +873,9 @@ function setupNlp(A) {
         return;
       }
       console.log('[NLP2026] §NLP_LINK recv ' + String(m.type).substring(0, 20));
-      if (m.type === 'hello') _linkCh.postMessage({ type: 'hello-back', from: 'viewer' });
+      if (m.type === 'hello') _portSend('hello-back');   // G16 (1): with the building, its file and its element count
     };
-    _linkCh.postMessage({ type: 'hello', from: 'viewer' });
+    _portSend('hello');
   }
   // FIND_ASK_ANSWERS.md §H — the Ask sentence grammar reads discipline synonyms from HERE (one owner)
   A._nlpDiscMap = DISC_MAP;
