@@ -11,6 +11,10 @@
 //         C3 a statement run INSIDE an each() callback is captured                                                                                   -> "a nested lookup is hidden by the dedupe"
 //   RING  R1 the ring keeps <= 1.25 x cap, dropped + kept == recorded                                                                                 -> "the recorder leaks memory"
 //   SITE  S0 20 sampled entries: the recorded file:line, read from disk, holds the call the entry names (spot check; the full W-LENS-SITE is step 2)  -> "the call-site link points at the wrong line"
+//   RECORD (step 2a, §D11.10)  R2 recall: every journal op that names a record (table,id) has a captured WRITE statement that touching(table,id) returns; a SELECT-by-id of that record is returned (strong)   -> "the record view misses what changed or read the record"
+//         R3 precision: lookups of OTHER orders are not returned for this id; a statement whose only link is an ARGUMENT equal to the id is WEAK and left out of {strong:true}                 -> "the record view accuses a neighbour"
+//   SITE2 (step 2a)   S1 20 sampled entries: the caller (first non-helper frame, fan-in K=3 measured from the recording) holds the call to the previous frame's function (or a token of the SQL) AND is not itself a raw sql.js call
+//         S2 control: with the helper skip DISABLED the same sample fails the second half for most entries (the check can tell a helper from a real caller)      S3 the link of each sampled caller resolves to a file under the root at a line that exists
 //   STATIC X1 sql_lens.js holds no network or model call; X2 every initSqlJs() site of erp/ is on the known list (a new site = a possible NEW instance the factory hook must meet)  -> "a hidden dependency / an unseen sql.js instance"
 // Cost is PRINTED, never asserted (PERF BUDGET): §LENS-COST. Command: node erp/tests/witness_sql_lens.js 2>&1 | tee /tmp/lens_logs/step1.log
 'use strict';
@@ -18,7 +22,7 @@ var fs = require('fs'), path = require('path'), crypto = require('crypto');
 var ROOT = path.join(__dirname, '..', '..');
 if (!process.env.SQLJS) process.env.SQLJS = process.env.SQLJS_DIR || '/home/red1/bim-ootb/tests/node_modules/sql.js';
 var SQLJS_PATH = require.resolve(process.env.SQLJS);
-var Lens = require(path.join(ROOT, 'erp', 'sql_lens.js')), Bk = require(path.join(ROOT, 'sql', 'doctor', 'books.js')), CH = require(path.join(ROOT, 'sql', 'doctor', 'checks.js'));
+var LENS_FILE = process.env.LENS_FILE || path.join(ROOT, 'erp', 'sql_lens.js'), Lens = require(LENS_FILE), Bk = require(path.join(ROOT, 'sql', 'doctor', 'books.js')), CH = require(path.join(ROOT, 'sql', 'doctor', 'checks.js'));
 var J = JSON.stringify, ALL = { judged: 0, failed: 0 }, CASES = {}, M = ['exec', 'run', 'prepare', 'each', 'iterateStatements'];
 function check(cs, key, rule, ok, info) { var c = CASES[cs] = CASES[cs] || { judged: 0, failed: 0 }; c.judged++; ALL.judged++; if (!ok) { c.failed++; ALL.failed++; }
   console.log('§LENS-W case=' + cs + ' ' + key + ' ' + rule + ' -> ' + (ok ? 'PASS' : 'FAIL') + (info !== undefined ? ' ' + J(info) : '')); }
@@ -56,10 +60,16 @@ function frozen(fn) {
   FakeDate.prototype = RealDate.prototype; FakeDate.now = function () { return T0; }; FakeDate.parse = RealDate.parse; FakeDate.UTC = RealDate.UTC; global.Date = FakeDate;
   return Promise.resolve().then(fn).then(function (r) { global.Date = RealDate; return r; }, function (e) { global.Date = RealDate; throw e; });
 }
-async function workload(opts) {
+async function workload(opts) {   // opts.probe: issue the probe lookups while the lens is ON
   var keepLog = console.log, t0 = performance.now(); try { var B = await Bk.open(), bk = Bk.standardBooks(B); await B.finish(); } finally { console.log = keepLog; }   // books.js silences console.log while it builds (the kernel's own § lines are captured there): put it back
   var src = { kind: 'kernel', name: 'books', query: function (s, p) { return B.k.q(s, p); } }, res = CH.run(src, { asOf: '2026-12-02' });
-  var out = { steps: B.steps.length, bdigests: B.digests.map(function (d) { return d.name + ':' + J(d.bdigest); }), findings: J((res.findings || res.ran || []).map(function (f) { return f.id || f.check || f; })), nfind: (res.findings || []).length, ms: Math.round(performance.now() - t0),
+  var probe = null;
+  if (opts && opts.probe) {   // lookups of the target order, of two other orders (decoys), and an ARGUMENT-only link, issued while the lens is ON
+    var ords = B.k.q('SELECT c_order_id AS id FROM c_order ORDER BY c_order_id DESC LIMIT 3').map(function (r) { return r.id; }); probe = { target: ords[0], decoys: [ords[1], ords[2]] };
+    B.k.db.exec('SELECT * FROM c_order WHERE c_order_id=?', [probe.target]); probe.decoys.forEach(function (d) { B.k.db.exec('SELECT * FROM c_order WHERE c_order_id=?', [d]); }); B.k.db.exec('SELECT * FROM c_order WHERE grandtotal = ?', [probe.target]);
+  }
+  var opsList = []; (B.k.journal || []).forEach(function (j) { ((j.payload && j.payload.ops) || []).forEach(function (o) { if (o.id != null && typeof o.id === 'object') opsList.refs = (opsList.refs || 0) + 1; else if (o.id != null && o.table) opsList.push({ table: String(o.table).toLowerCase(), id: o.id, verb: o.verb || o.op_type }); }); });
+  var out = { probe: probe, ops: opsList, opRefs: opsList.refs || 0, steps: B.steps.length, bdigests: B.digests.map(function (d) { return d.name + ':' + J(d.bdigest); }), findings: J((res.findings || res.ran || []).map(function (f) { return f.id || f.check || f; })), nfind: (res.findings || []).length, ms: Math.round(performance.now() - t0),
     journalTables: (function () { var t = {}; (B.k.journal || []).forEach(function (j) { ((j.payload && j.payload.ops) || []).forEach(function (o) { t[String(o.table).toLowerCase()] = 1; }); }); return Object.keys(t); })(), okSteps: B.steps.filter(function (s) { return s.ok; }).length };
   if (B.dispose) B.dispose(); return out;
 }
@@ -83,7 +93,7 @@ async function workload(opts) {
   var off2 = await frozen(workload); var det = J(off2.bdigests) === J(offRun.bdigests) && off2.findings === offRun.findings, diffAt = []; offRun.bdigests.forEach(function (d, i) { if (d !== off2.bdigests[i]) diffAt.push(d.split(':')[0]); });
   console.log('§LENS-W run=off2 steps=' + off2.steps + ' deterministic=' + det + (det ? '' : ' differs_at=' + J(diffAt)));
   COUNT = { exec: 0, run: 0, runArgs: 0, prepare: 0, each: 0, iterate: 0 }; Lens.clear(); Lens.on({ cap: 1000000 });
-  var onRun = await frozen(workload); var st = Lens.stats(true), exp = expectedOutermost(), ents = Lens.entries(); Lens.off();
+  var onRun = await frozen(function () { return workload({ probe: true }); }); var st = Lens.stats(true), exp = expectedOutermost(), ents = Lens.entries(); Lens.off();
   console.log('§LENS-COST off_ms=' + offRun.ms + ' on_ms=' + onRun.ms + ' ratio=' + (onRun.ms / Math.max(1, offRun.ms)).toFixed(2) + ' statements=' + st.statements + ' bytes=' + st.bytes + ' ms_in_db=' + st.ms_in_db + ' instances_seen=' + SEEN_INSTANCES);
   if (st.statements === 0 || offRun.steps === 0) inconclusive('ON', 'N1', 'nothing was judged: ' + J({ statements: st.statements, steps: offRun.steps }));
   else if (!det) inconclusive('ON', 'N0', 'the workload is not deterministic (two runs with the lens OFF differ at ' + J(diffAt) + '): lens ON vs OFF cannot be compared until that is understood');
@@ -100,6 +110,28 @@ async function workload(opts) {
       var name = e.kind === 'iterateStatements' ? 'iterateStatements' : e.kind; if (!new RegExp('\\.' + name + '\\(|\\["' + name + '"\\]|' + name + '\\(').test(txt)) bad.push({ file: s.file, line: s.line, kind: e.kind, text: txt.trim().slice(0, 90) }); });
     if (!sample.length) inconclusive('SITE', 'S0', 'no entry carried a call site'); else check('SITE', 'S0', 'the recorded file:line of ' + sample.length + ' sampled entries holds the call the entry names', bad.length === 0, bad.slice(0, 3));
   }
+  // ── step 2a: RECORD recall/precision, SITE caller, LINK (judged on the ON run's recording, before it is cleared) ──
+  if (st.statements > 0 && onRun.probe) {
+    var T = onRun.probe, strong = Lens.touching('c_order', T.target, { strong: true }), all = Lens.touching('c_order', T.target), isWrite = function (e) { return /^\s*(insert|update|delete|replace)\b/i.test(e.sql); };
+    var uniq = {}; onRun.ops.forEach(function (o) { uniq[o.table + '#' + o.id] = o; }); var keysOps = Object.keys(uniq), missed = [];
+    keysOps.forEach(function (k) { var o = uniq[k], hit = Lens.touching(o.table, o.id).filter(function (h) { return isWrite(h.entry); }); if (!hit.length) missed.push(k); });
+    var probeHit = strong.filter(function (h) { return /FROM c_order WHERE c_order_id=\?/.test(h.entry.sql) && h.entry.params && String(h.entry.params[0]) === String(T.target); }).length;
+    if (!keysOps.length) inconclusive('RECORD', 'R2', 'the books carried no journal op with an id: nothing to recall');
+    else check('RECORD', 'R2', 'every journal op that names a record has a captured write statement that touching() returns (' + keysOps.length + ' records), and the SELECT-by-id probe is returned (strong)', missed.length === 0 && probeHit >= 1, { records: keysOps.length, opRefsNotJudged: onRun.opRefs, missed: missed.slice(0, 5), probeHit: probeHit });   // an op addressed by reference to a create of the same group ({__opRef}) has no id yet: counted, not judged
+    var leak = strong.filter(function (h) { return T.decoys.some(function (d) { return h.entry.params && String(h.entry.params[0]) === String(d); }); }).length, weak = all.filter(function (h) { return /grandtotal = \?/.test(h.entry.sql); }), weakInStrong = strong.filter(function (h) { return /grandtotal = \?/.test(h.entry.sql); }).length;
+    check('RECORD', 'R3', 'decoy orders are not returned for the target; the argument-only statement is found without {strong} (weak, rule a) and is left out WITH it', leak === 0 && weak.length === 1 && weak[0].strong === false && weakInStrong === 0, { target: T.target, decoys: T.decoys, decoyInStrong: leak, weakFound: weak.length, weakInStrong: weakInStrong });
+    // SITE: the caller that is not a helper
+    var H = Lens.helpers(3), cand = ents.filter(function (e) { return e.site && e.site.length >= 2; }), pick = cand.filter(function (e, i) { return i % Math.max(1, Math.floor(cand.length / 20)) === 0; }).slice(0, 20);
+    var OR = require('./lens_site_oracle.js');
+    function judgeSite(K) { var fails = [], skipped = 0, links = 0, badLinks = []; pick.forEach(function (e) { var c = Lens.caller(e, K, K === 3 ? H : Lens.helpers(K)); if (c.skipped) skipped++;
+        var j = OR.judge(ROOT, { frame: c.frame, prev: c.index > 0 ? (e.site[c.index - 1].fn || '') : '', tables: e.tables, all: c.all_helpers }); if (!j.ok) fails.push({ file: c.frame.file, line: c.frame.line, why: j.why, text: j.text });
+        var lk = Lens.link(c.frame, ROOT), m = /^vscode:\/\/file(.+):(\d+)$/.exec(lk || ''), n = OR.read(ROOT, c.frame); links++; if (!m || !fs.existsSync(m[1]) || !n || +m[2] > n.ls.length || +m[2] < 1) badLinks.push(lk); }); return { fails: fails, skipped: skipped, links: links, badLinks: badLinks }; }
+    var main = judgeSite(3), ctl = judgeSite(1e9);
+    if (!pick.length) inconclusive('SITE2', 'S1', 'no entry carried two frames'); else {
+      check('SITE2', 'S1', 'the caller of ' + pick.length + ' sampled statements sits on a call expression at its own line:column and is not a forwarder of its own parameter to sql.js (lens_site_oracle.js); helpers skipped by fan-in >= 3: ' + Object.keys(H).length + ' frames, ' + main.skipped + ' of ' + pick.length + ' entries moved past one', main.fails.length === 0 && main.skipped > 0, { fails: main.fails.slice(0, 3), helperFrames: Object.keys(H).length, skipped: main.skipped });
+      check('SITE2', 'S2', 'control: with the helper skip DISABLED a quarter or more of the same sample fails (the check tells a forwarder from a real caller)', ctl.fails.length >= Math.ceil(pick.length / 4) && ctl.fails.length > main.fails.length, { failsWithoutSkip: ctl.fails.length, of: pick.length });
+      check('SITE2', 'S3', 'the vscode:// link of each sampled caller resolves to a file under the root at a line that exists', main.badLinks.length === 0 && main.links === pick.length, { links: main.links, bad: main.badLinks.slice(0, 2) }); }
+  } else inconclusive('RECORD', 'R2', 'no recording or no probe: nothing was judged');
   // ── C3 a statement inside an each() callback is captured ──
   { var SQL1 = await require(SQLJS_PATH)(), db = new SQL1.Database(); db.run('CREATE TABLE a(x); CREATE TABLE b(y); INSERT INTO a VALUES (1),(2),(3); INSERT INTO b VALUES (10);'); Lens.clear(); Lens.on({ cap: 1000 }); var inner = 0;
     db.each('SELECT x FROM a', function () { db.exec('SELECT y FROM b'); inner++; }, function () {}); var es = Lens.entries(); Lens.off(); var nb = es.filter(function (e) { return /FROM b/.test(e.sql); }).length, na = es.filter(function (e) { return /FROM a/.test(e.sql) && e.kind === 'each'; }).length;
@@ -114,6 +146,17 @@ async function workload(opts) {
     var KNOWN = { 'chat_lens.html': 1, 'erp.html': 2, 'erp_persist_ui.js': 1, 'erp_pills.js': 2, 'glassbowl.html': 1, 'idempiere.html': 2, 'kanban_lens.html': 2, 'ledger_core.js': 1, 'overlay_kit.js': 1, 'pivot_lens.html': 2, 'spike_writepath.html': 1, 'team_sync.js': 1, 'ws_server.js': 1 }, got = {};   // entry pages (*.html) and modules; a RATCHET: a new site must be looked at
      sites.forEach(function (f) { got[f] = (got[f] || 0) + 1; });
     check('STATIC', 'X2', 'initSqlJs() call sites of erp/ equal the known list (a new site could mint an instance the hook has not met)', Object.keys(KNOWN).every(function (k) { return got[k] === KNOWN[k]; }) && Object.keys(got).every(function (k) { return KNOWN[k] === got[k]; }), { got: got }); }
+  if (!process.env.LENS_FILE && process.env.LENS_MUTANTS === '1' && ALL.failed === 0) {   // MUTANTS: a copy of sql_lens.js with ONE rewrite (must match once, else NOT-APPLIED); the named case must then FAIL: the witness reporting its own failure
+    var cp = require('child_process'), os = require('os'), srcL = fs.readFileSync(path.join(ROOT, 'erp', 'sql_lens.js'), 'utf8'), missed = 0, MUTS = [
+      ['nostrong', "(!opts.strong || rules.some(function (r) { return r !== 'a'; }))", 'true', 'R3'],
+      ['norecall', "if (e.tables.indexOf(t) < 0) return; var rules = [], p = e.params;", "return; var rules = [], p = e.params;", 'R2'],
+      ['nohelper', "if (fi >= K || fo >= K) h[k] =", "if (false) h[k] =", 'S1']];
+    MUTS.forEach(function (m) { var n = srcL.split(m[1]).length - 1; if (n !== 1) { console.log('§LENS_MUTANT ' + m[0] + ' NOT-APPLIED (matches ' + n + ')'); missed++; return; }
+      var f = path.join(os.tmpdir(), 'sql_lens_mut_' + m[0] + '.js'); fs.writeFileSync(f, srcL.replace(m[1], m[2]));
+      var r = cp.spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { LENS_FILE: f }), encoding: 'utf8', timeout: 300000, maxBuffer: 1 << 26 }), hit = new RegExp('case=\\w+ ' + m[3] + ' .* -> FAIL').test(r.stdout || ''), ok = r.status === 1 && hit;
+      console.log('§LENS_MUTANT ' + m[0] + ' exit=' + r.status + ' ' + m[3] + '_failed=' + hit + ' verdict=' + (ok ? 'CAUGHT' : 'MISSED')); if (!ok) missed++; });
+    console.log('§LENS_MUTANTS_DONE missed=' + missed); if (missed) ALL.failed++;
+  }
   Object.keys(CASES).forEach(function (c) { console.log('§LENS-W summary case=' + c + ' judged=' + CASES[c].judged + ' failed=' + CASES[c].failed); });
   console.log('§LENS_WITNESS judged=' + ALL.judged + ' failed=' + ALL.failed + ' VERDICT ' + (ALL.judged === 0 ? 'INCONCLUSIVE' : (ALL.failed ? 'FAIL' : 'PASS'))); process.exit(ALL.judged === 0 ? 2 : (ALL.failed ? 1 : 0));
 })().catch(function (e) { process.stderr.write('§LENS_WITNESS CRASH ' + (e && e.stack || (typeof e === 'object' ? JSON.stringify(e) : e)) + '\n'); process.exit(3); });
