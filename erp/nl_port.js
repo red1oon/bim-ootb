@@ -88,6 +88,7 @@
     }
     function onMessage(e) {
       var m = (e && e.data) || {}; if (!m || typeof m !== 'object' || m.from === 'erp') return;
+      if (m.to && m.to !== 'erp') return;   // addressed to another app (the viewer): never answer it (two apps open = one answer each, G17 (6))
       if (m.type === 'hello') { if (ready()) announce('hello-back'); else log('§ERP_NL_PORT hello ignored (no role or menu yet)'); return; }
       if (m.type === 'query') return query(m);
       if (m.type === 'menu') return menuReply(m);

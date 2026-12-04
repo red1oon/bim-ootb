@@ -155,6 +155,9 @@ const expCall = l => l.action === 'W' && l.windowId ? ['openWindow', Number(l.wi
     let refused = 0; for (let i = 0; i < kinds.length; i++) { const x = await ask({ type: 'query', id: 'q' + i, sql: kinds[i], params: [] }, 'result'); if (x && /^refused/.test(x.error || '')) refused++; }
     const good = await ask({ type: 'query', id: 'qok', sql: 'SELECT COUNT(*) FROM AD_Menu WHERE IsActive = ?', params: ['Y'] }, 'result'), after = one('SELECT COUNT(*) FROM AD_Menu');
     ok('T15j', refused === kinds.length && good && good.rows && good.rows[0][0] > 500 && before === after, `${refused} of ${kinds.length} non-SELECT statements refused through Lens.classify + the G16 extras · a SELECT answered (${good && good.rows ? good.rows[0][0] : '-'} active AD_Menu rows) · AD_Menu rows ${before} before, ${after} after`);
+    { const n0 = inbox.length; probeEp.postMessage({ type: 'query', id: 'qv', to: 'viewer', sql: 'SELECT COUNT(*) FROM AD_Menu', params: [] }); probeEp.postMessage({ type: 'run', name: 'Sales Order', to: 'viewer' });
+      await new Promise(r => setTimeout(r, 200)); const got = inbox.slice(n0);   // G17 (6) routing: a message addressed to the viewer is never answered by the ERP
+      ok('T15r', got.length === 0, `messages addressed to the viewer → ERP replies: ${got.length} (two open apps must not both answer)`); }
     const sel = await ask({ type: 'select', guids: ['x'] }, 'select-result');
     ok('T15k', !!sel && sel.error === 'unsupported', `select → ${JSON.stringify(sel)}`);
     const nm = await ask({ type: 'run', name: 'No Such Entry Anywhere' }, 'asked'), amb = await ask({ type: 'run', name: 'RFQ Response' }, 'asked');

@@ -64,7 +64,7 @@
     var FEAT = [], FEAT_BY = new Map(), keyMemo = new Map();
     var noun = (D && D.noun) || plural;   // G17 (1): the decoder's class wording is the ONE wording (suggest's own)
     function emit(ev) { subs.forEach(function (f) { try { f(ev); } catch (e) { log('§NL_TAB listener_err ' + e.message); } }); }
-    function post(m) { if (!ch) return false; m.from = 'nl'; ch.postMessage(m); return true; }
+    function post(m) { if (!ch) return false; m.from = 'nl'; if (m.type !== 'hello' && S.app && S.source === 'port' && !m.to) m.to = S.app; ch.postMessage(m); return true; }   // addressed to the linked app, so a second open app never answers
     function sget(k) { try { return store ? store.getItem(k) : null; } catch (e) { return null; } }
     function sset(k, v) { try { if (store) store.setItem(k, v); } catch (e) { /* private mode: nothing kept */ } }
     function useRead() { try { return JSON.parse(sget(USE_KEY) || '{}') || {}; } catch (e) { return {}; } }
@@ -249,6 +249,7 @@
       if (!m || typeof m !== 'object' || m.from === 'nl') return;   // another NL tab
       if (m.type === 'result' || m.type === 'menu-result') { var p = pending.get(m.id); if (!p) return; clearTimeout(p.t); pending.delete(m.id); p.res(m); return; }
       if (m.type === 'hello-back' || m.type === 'state') {
+        if (m.app && S.source === 'port' && S.app && m.app !== S.app) { if (!S.peers) S.peers = {}; if (!S.peers[m.app]) { S.peers[m.app] = true; log('§NL_TAB peer ' + m.app + ' also open — this tab stays linked to the ' + S.app + ' (both at once = G17 (6))'); } return; }
         if (m.app && (m.building || m.dbUrl)) { follow(m); return; }
         if (m.from && !S.legacy[m.from]) { S.legacy[m.from] = true; log('§NL_TAB peer ' + m.from + ' has no data port'); }
         return;

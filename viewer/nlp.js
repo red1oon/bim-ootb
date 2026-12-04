@@ -863,6 +863,7 @@ function setupNlp(A) {
     _linkCh = new BroadcastChannel('bim-nl');
     _linkCh.onmessage = function (e) {
       const m = (e && e.data) || {};
+      if (m.to && m.to !== 'viewer') return;   // addressed to another app (the ERP): never answer it (two apps open = one answer each, G17 (6))
       if (m.type !== 'hello') _portCheck();   // G16 (1): a building change since the last announcement → `state` first
       if (m.type === 'query') { _portQuery(m); return; }
       if (m.type === 'select') { _portSelect(m); return; }

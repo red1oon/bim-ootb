@@ -276,6 +276,22 @@ async function states(Core, b) {   // fresh · after a question · after a follo
     if (src === CORE_SRC) { vac++; ok('MUT8', false, 'mutation did not apply — INCONCLUSIVE'); }
     else { const m = await t17(loadCore(src)); ok('MUT8', m.kind !== 'refusal', `error ignored → the turn is "${m.kind}: ${m.text}" (T17 FAILS as it must)`); } }
 
+  // T18 (G17 (6) routing): the viewer answers first, then an ERP says hello → the tab stays on the viewer, and every message it sends is addressed to:'viewer'
+  { const h = hub(), seen = []; fakeApp(h.ep(), BS[0]); const erp = h.ep();
+    erp.onmessage = e => { const m = e.data; seen.push(m); if (m.type === 'hello') setTimeout(() => erp.postMessage({ type: 'hello-back', from: 'erp', app: 'erp', building: 'GardenWorld', elements: 467 }), 30); };
+    const core = Core.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await core.start(); await core.treeReady();
+    await new Promise(r => setTimeout(r, 80)); const t = await core.ask('how many doors', 'typed');
+    const sent = seen.filter(m => m.from === 'nl' && m.type !== 'hello'), unaddressed = sent.filter(m => m.to !== 'viewer');
+    ok('T18', core.S.app === 'viewer' && core.S.building === BS[0].name && sent.length > 0 && !unaddressed.length && t && /133/.test(t.summary || ''),
+      `after an ERP hello-back: linked to ${core.S.app} / ${core.S.building} · ${sent.length} messages sent, ${unaddressed.length} not addressed to the viewer · "how many doors" → ${t && t.summary}`);
+    core.close();
+    const src = CORE_SRC.replace("if (m.type !== 'hello' && S.app && S.source === 'port' && !m.to) m.to = S.app;", '');
+    if (src === CORE_SRC) { vac++; ok('MUT9', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const h2 = hub(), seen2 = []; fakeApp(h2.ep(), BS[0]); const e2 = h2.ep(); e2.onmessage = e => seen2.push(e.data);
+      const c2 = loadCore(src).create({ D, MV, HG, HGuid, PT, channel: h2.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await c2.start(); await c2.treeReady();
+      const un = seen2.filter(m => m.from === 'nl' && m.type !== 'hello' && m.to !== 'viewer').length; c2.close();
+      ok('MUT9', un > 0, `messages not addressed → ${un} unaddressed (T18 FAILS as it must)`); } }
+
   // MUT1: the verb in the key → T1 must FAIL
   { const from = "return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);", to = "return 'set:' + JSON.stringify([d.kind, pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);";
     const src = CORE_SRC.replace(from, to);
