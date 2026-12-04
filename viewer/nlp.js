@@ -247,6 +247,13 @@ function setupNlp(A) {
   // G5 follow-up carry: the LAST answered plan's parsed slots — memory only (never stored), dropped when the building changes
   let _nlpLast = null;
   function _lastCarry() { return _nlpLast && _nlpLast.bld === A.activeBuilding ? _nlpLast.carry : null; }
+  // G14 link (prompts/NLP_GUIDED_CATEGORIES.md §G14 link): the viewer on BroadcastChannel('bim-nl') — the channel is opened in the block after A._nlpExecute; this only posts what was answered
+  let _linkCh = null;
+  function _linkAsked(q, summary) {
+    if (!_linkCh) return;
+    const m = { type: 'asked', q: q, from: 'viewer' }; if (summary != null) m.summary = summary;
+    _linkCh.postMessage(m); console.log('[NLP2026] §NLP_LINK asked "' + String(q).substring(0, 60) + '"');
+  }
   // NL_DECODER_GUARD I9: what the decoder could not answer — LOCAL ONLY (never sent, never rows). Buckets the misses so frequency, not guesswork, decides what to build next.
   const MISS_KEY = 'bim_nlp_miss_v1', MISS_CAP = 300;
   function _nlpMissLog(text, d) {
@@ -386,7 +393,7 @@ function setupNlp(A) {
     if (typeof BimDecoder !== 'undefined') {
       try {
         const d = BimDecoder.decode(text, Object.assign({ countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow(), last: _lastCarry() }, _nlpVocab()));
-        if (d && !d.refuse && d.kind !== 'none') { _nlpLast = { bld: A.activeBuilding, carry: d.carry || null }; _useBump(String(text).trim()); }   // G5 carry · G13 an ANSWERED question ranks the suggestions
+        if (d && !d.refuse && d.kind !== 'none') { _nlpLast = { bld: A.activeBuilding, carry: d.carry || null }; _useBump(String(text).trim()); _linkAsked(String(text).trim(), d.desc); }   // G5 carry · G13 an ANSWERED question ranks the suggestions · G14 link: the map shows it
         if (d && d.refuse) {   // NL_DECODER_GUARD: said so honestly — the legacy regex below must NOT guess at it
           clearHighlights(); showToast(d.desc, null, 'warn');
           if (d.needs === 'choose') _showChooser(text, d); else { _nlpMissLog(text, d); if (d.alts && d.alts.length) _showAlts(d.alts); }
@@ -734,6 +741,37 @@ function setupNlp(A) {
     addHistory(text.trim());
     _origExec(text.trim());
   };
+  // ── G14 link: the viewer joins BroadcastChannel('bim-nl') (prompts/NLP_GUIDED_CATEGORIES.md §G14 link; witness viewer/tests/witness_nlp_link.js) ──
+  // an `ask` whose text EQUALS a registry feature name (the Help palette's name; desktop-only rows skipped on a phone) runs that feature;
+  // anything else runs as an NL question through A._nlpExecute — the typed + Enter path. Exact names only; nothing is ever eval'd.
+  function _linkFeature(q) {
+    const k = String(q).trim().toLowerCase(), acts = window._mainPillActions || [];
+    for (let i = 0; i < acts.length; i++) {
+      const act = acts[i]; if (!act || typeof act.fn !== 'function') continue;
+      if (act.platform === 'desktop' && window._isMobile) continue;   // the Help palette's own rule (scene.js entries:)
+      const nm = act.name || (act.id ? act.id.charAt(0).toUpperCase() + act.id.slice(1) : '');
+      if (nm && nm.toLowerCase() === k) return { act: act, name: nm };
+    }
+    return null;
+  }
+  if ('BroadcastChannel' in window) {
+    _linkCh = new BroadcastChannel('bim-nl');
+    _linkCh.onmessage = function (e) {
+      const m = (e && e.data) || {};
+      if (m.type === 'ask' && typeof m.q === 'string' && m.q.trim()) {
+        const f = _linkFeature(m.q);
+        console.log('[NLP2026] §NLP_LINK ask "' + m.q.substring(0, 60) + '" -> ' + (f ? 'feature' : 'question'));
+        if (f) {
+          try { f.act.fn(); } catch (err) { console.log('[NLP2026] §NLP_LINK feature_err ' + f.name + ' ' + err.message); return; }
+          _linkAsked(f.name);
+        } else { input.value = m.q.trim(); A._nlpExecute(m.q); }
+        return;
+      }
+      console.log('[NLP2026] §NLP_LINK recv ' + String(m.type).substring(0, 20));
+      if (m.type === 'hello') _linkCh.postMessage({ type: 'hello-back', from: 'viewer' });
+    };
+    _linkCh.postMessage({ type: 'hello', from: 'viewer' });
+  }
   // FIND_ASK_ANSWERS.md §H — the Ask sentence grammar reads discipline synonyms from HERE (one owner)
   A._nlpDiscMap = DISC_MAP;
   // Re-wire input handler
