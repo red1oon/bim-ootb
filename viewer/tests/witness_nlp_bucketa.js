@@ -3,11 +3,12 @@
 //   or refused with the reason — never guessed". Before G6 all of them were refused (relational / did not understand).
 // Real DBs: HHS_Office, Terminal_meta, Duplex. Truth = independent SQL here (published SYNONYMS → LIKE-OR; exact storey strings; spatial_structure.center_z).
 //   B1 compare two nouns == two SQL counts       B2 compare two storeys == two SQL counts       B3 a one-sided compare → refused relational
-//   B4 GUID: a real id → exactly that row; the same id with ONE letter's case flipped → No results (case kept)      B5 named / called / "quoted" == SQL LIKE; no cue → still refused
+//   B4 (G14a) a real 22-char id typed as FREE TEXT is no longer a decoder value → refused (never answered): the GUID lookup MOVED to `#` = W-NLP-HASHGUID
+//      (viewer/tests/witness_nlp_hashguid.js H1 exact id · H2 prefix count · H3 case kept · H5 this refusal) — one GUID path in the app, common/help/help_guid.js      B5 named / called / "quoted" == SQL LIKE; no cue → still refused
 //   B6 material breakdown == SQL GROUP BY with the NULL bucket kept; "no material assigned" == SQL IS NULL count
 //   B7 top floor refused (needs=data) where SQL shows a storey without elevation (all 3 DBs); CONTROL: HHS's real elevations with only its elevated storeys → == SQL argmax
 //   B8 suggest never offers an element name
-//   RED CONTROLS: MUT1 compare keeps one operand → B1 FAILS · MUT2 the GUID lowercased → B4 FAILS; else INCONCLUSIVE.
+//   RED CONTROLS: MUT1 compare keeps one operand → B1 FAILS; else INCONCLUSIVE. (MUT2 'the GUID lowercased → B4 fails' MOVED with the GUID path: W-NLP-HASHGUID MUT, HelpGuid caseless → H3 fails.)
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '../..');
 const initSqlJs = require(path.join(ROOT, 'node_modules/sql.js'));
@@ -49,9 +50,10 @@ const ok = (id, c, m) => { if (c) { pass++; console.log('PASS ' + id + ' ' + m);
   { const r = D.decode('compare doors on level 1', E.HHS.ctx); ok('B3', r.refuse && r.needs === 'relational', 'one-sided compare → refused: "' + r.desc + '"'); }
   const g = E.HHS.rows("SELECT guid FROM elements_meta WHERE guid GLOB '*[a-z]*' AND ifc_class = 'IfcDoor' LIMIT 1")[0][0];
   const flip = g.replace(/[a-z]/, c => c.toUpperCase());
-  const b4 = (D) => { const r1 = ans(D, 'HHS', 'where is element ' + g), r2 = ans(D, 'HHS', 'show ' + flip), sqlFlip = E.HHS.one('SELECT COUNT(*) FROM elements_meta WHERE guid = ?', [flip]);
-    return { pass: r1.f && r1.f.guids.length === 1 && r1.f.guids[0] === g && sqlFlip === 0 && r2.f && /^No results/.test(r2.f.summary),
-      msg: `"${g}" → ${r1.f ? r1.f.guids.join(',') + ' (' + r1.f.summary + ')' : r1.d.desc}; case-flipped "${flip}" (SQL rows ${sqlFlip}) → ${r2.f ? r2.f.summary : r2.d.desc}` }; };
+  // G14a: B4 = the new truth — the decoder answers NO GUID (the real id and its case-flipped twin both refused); the lookup is `#` (W-NLP-HASHGUID)
+  const b4 = (D) => { const r1 = ans(D, 'HHS', 'where is element ' + g), r2 = ans(D, 'HHS', 'show ' + flip), sqlG = E.HHS.one('SELECT COUNT(*) FROM elements_meta WHERE guid = ?', [g]);
+    return { pass: sqlG === 1 && !r1.f && r1.d.refuse && !r2.f && r2.d.refuse,
+      msg: `"where is element ${g}" (SQL rows ${sqlG}) → ${r1.f ? 'ANSWERED ' + r1.f.summary : 'refused needs=' + r1.d.needs}; "show ${flip}" → ${r2.f ? 'ANSWERED ' + r2.f.summary : 'refused needs=' + r2.d.needs} — moved to # (W-NLP-HASHGUID)` }; };
   { const r = b4(D); ok('B4', r.pass, r.msg); }
   { const nm = 'Drehflügel', tr = E.HHS.one("SELECT COUNT(*) FROM elements_meta WHERE " + like(D, 'door').sql + " AND LOWER(element_name) LIKE ?", like(D, 'door').params.concat(['%' + nm.toLowerCase() + '%']));
     const got = ['doors named "' + nm + '"', 'doors called ' + nm, 'show doors “' + nm + '”'].map(q => { const r = ans(D, 'HHS', q); return r.f ? +(/^([\d,]+)/.exec(r.f.summary) || [0, '-1'])[1].replace(/,/g, '') : r.d.desc; });
@@ -84,8 +86,7 @@ const ok = (id, c, m) => { if (c) { pass++; console.log('PASS ' + id + ' ' + m);
     ok('B8', sug.length > 0 && !leak.length, `${sug.length} suggestions checked, none carries an element name` + (leak.length ? ' — ' + leak.slice(0, 2).map(x => x.q).join(' ; ') : '')); }
   { const cut = SRC.replace("ops: nouns.hits.map(h => ({ label: h.label, sql: h.sql, params: h.params })) }", "ops: nouns.hits.slice(0, 1).map(h => ({ label: h.label, sql: h.sql, params: h.params })) }");
     const bad = cut === SRC ? [] : b1(load(cut)); ok('MUT1', cut !== SRC && bad.length > 0, 'compare keeps one operand → B1 fails (' + bad.length + ' wrong, e.g. ' + (bad[0] || '-') + ')'); }
-  { const cut = SRC.replace("guids.push(g); return", "guids.push(g.toLowerCase()); return");
-    const r = cut === SRC ? { pass: true, msg: 'mutation did not apply' } : b4(load(cut)); ok('MUT2', cut !== SRC && !r.pass, 'GUID lowercased → B4 fails: ' + r.msg); }
+  // MUT2 (GUID lowercased → B4 fails) retired here with the decoder's GUID path (G14a); its red control is now W-NLP-HASHGUID MUT (HelpGuid caseless → H3 fails).
   console.log(`\nW-NLP-BUCKETA ${fail ? 'FAIL' : 'PASS'} ${pass}/${pass + fail}`);
   process.exitCode = fail ? 1 : 0;
 })();
