@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The two shortlists — a working preview</title>
+<!-- ⚠ DO NOT REMOVE — prompts/NLP_GUIDED_CATEGORIES.md §G14 "Two shortlists". A PREVIEW of the shape, not the product: it runs the REAL viewer/decoder.js over the REAL
+     buildings/HHS_Office_Federated_extracted.db (the file the viewer opens; fetched once, ~75 MB; nothing copied into git — *.db is ignored by design). The list-2 builder and the voice snap below are PROTOTYPES of §G14 (they belong in decoder.js when built); the speech itself is simulated by a typed "heard" line. -->
+<style>
+:root {
+  --paper: #f3f5f6; --sheet: #ffffff; --ink: #18222b; --muted: #56636e; --rule: #d3dadf; --line: #2b5d86;
+  --amber: #a87900; --amber-bg: #fff5cc; --green: #2e7d4f; --green-bg: #e3f3e8; --red: #b3261e; --red-bg: #fbe3e1;
+  --body: "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #0f151a; --sheet: #161f26; --ink: #e3e9ee; --muted: #93a1ad; --rule: #2a3741; --line: #7fb3e0;
+    --amber: #ffc107; --amber-bg: #3a2a00; --green: #81c784; --green-bg: #15301f; --red: #ef9a9a; --red-bg: #3b1715; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 var(--body); }
+header { max-width: 1180px; margin: 0 auto; padding: 22px 18px 6px; }
+h1 { font-size: 24px; margin: 0 0 6px; color: var(--line); }
+header p { margin: 4px 0; color: var(--muted); max-width: 900px; }
+.key { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; margin-right: 6px; }
+.k-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber); }
+.k-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green); }
+main { max-width: 1180px; margin: 0 auto; padding: 8px 18px 40px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+.card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 14px; }
+.card h2 { font-size: 15px; margin: 0 0 8px; color: var(--line); display: flex; justify-content: space-between; gap: 8px; }
+.card h2 small { color: var(--muted); font-weight: 400; }
+#log { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; margin-bottom: 10px; }
+.turn { border-left: 3px solid var(--rule); padding: 2px 10px; }
+.turn .q { font-weight: 600; } .turn .via { color: var(--muted); font-size: 12px; margin-left: 6px; font-weight: 400; }
+.turn .a { color: var(--green); } .turn .r { color: var(--red); } .turn .note { color: var(--muted); font-size: 12px; }
+.inrow { position: relative; }
+input[type=text] { width: 100%; padding: 10px 12px; font: 15px var(--body); background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; outline: none; }
+input[type=text]:focus { border-color: var(--line); }
+#l1 { margin-top: 6px; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+#l1:empty { display: none; }
+.row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; cursor: pointer; border-bottom: 1px solid var(--rule); }
+.row:last-child { border-bottom: 0; }
+.row.sel, .row:hover { background: var(--amber-bg); }
+.row .t { color: var(--amber); } .row .pv { color: var(--green); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber); border-radius: 12px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.voice { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--rule); }
+.voice label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+#snap { margin-top: 6px; font-size: 13px; min-height: 18px; }
+#l2 { max-height: 520px; overflow-y: auto; font-size: 13px; }
+#l2 .grp { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin: 10px 0 4px; }
+#l2 .term { padding: 2px 8px; border-radius: 4px; color: var(--muted); }
+#l2 .term.in1 { background: var(--amber-bg); color: var(--amber); font-weight: 600; }
+.inv { font-size: 13px; margin: 0 0 6px; } .inv.ok { color: var(--green); } .inv.bad { color: var(--red); }
+footer { max-width: 1180px; margin: 0 auto; padding: 0 18px 30px; color: var(--muted); font-size: 12px; }
+code { font-family: var(--mono); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>The two shortlists — a working preview</h1>
+  <p><b>List 2, the acceptable terms:</b> what may be selected at this turn. It is built only from what the file and the app already hold, and every term has been checked to answer. <b>List 1, the narrowing:</b> the live part of list 2 that each keystroke (or each heard word) cuts down. <b>List 1 always stays inside list 2.</b></p>
+  <p><span class="key k-amber">amber</span>your move (a term you can pick) <span class="key k-green">green</span>the answer, run on the data. Building: <b>HHS Office</b> (public sample), <span id="nEl">…</span> elements, loaded in your browser. No server, no model.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Conversation <small id="turnNo">turn 1</small></h2>
+    <div id="log"></div>
+    <div class="inrow">
+      <input id="q" type="text" placeholder="Loading the building…" autocomplete="off" disabled>
+      <div id="l1"></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="voice">
+      <label for="heard">Voice (simulated: type what the recogniser <i>heard</i>). The closed set applies: only a term of list 2 is accepted.</label>
+      <input id="heard" type="text" placeholder="e.g. and on level tree" autocomplete="off" disabled>
+      <div id="snap"></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>List 2 — acceptable terms now <small id="n2"></small></h2>
+    <p class="inv" id="inv"></p>
+    <div id="l2"></div>
+  </section>
+</main>
+<footer>
+  Runs the real <code>viewer/decoder.js</code> (decode · suggest · previewOf · ctxFrom) over <code>buildings/HHS_Office_Federated_extracted.db</code>, the same file the viewer opens (fetched once, about 75 MB).
+  The list-2 builder and the voice snap on this page are <b>prototypes</b> of <code>prompts/NLP_GUIDED_CATEGORIES.md</code> §G14; nothing here is wired into the viewer yet. Typed text that is not in list 2 still goes to the decoder, which answers or refuses as the viewer does. The voice line accepts only list-2 terms.
+</footer>
+<script src="../viewer/lib/sql-wasm.js"></script>
+<script src="../viewer/decoder.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const D = window.BimDecoder, $ = id => document.getElementById(id);
+  const SQL = await initSqlJs({ locateFile: f => '../viewer/lib/' + f });
+  const res = await fetch('../buildings/HHS_Office_Federated_extracted.db'), total = +res.headers.get('content-length') || 0, rd = res.body.getReader(), parts = []; let got = 0;
+  for (;;) { const c = await rd.read(); if (c.done) break; parts.push(c.value); got += c.value.length;
+    $('q').placeholder = 'Loading the building… ' + (total ? Math.round(100 * got / total) + '%' : (got / 1048576).toFixed(0) + ' MB'); }
+  const buf = new Uint8Array(got); { let o = 0; parts.forEach(p => { buf.set(p, o); o += p.length; }); }
+  const db = new SQL.Database(new Uint8Array(buf));
+  const exec = (s, p) => db.exec(s, p || []);
+  const base = D.ctxFrom(s => db.exec(s));
+  $('nEl').textContent = Object.values(base.classCounts).reduce((a, b) => a + b, 0).toLocaleString();
+  const usage = {};
+  let last = null, turn = 1, sel = -1, rows = [], L2 = [];
+
+  const ctxNow = () => Object.assign({}, base, { last, usage });
+  const answers = q => { const d = D.decode(q, ctxNow()); return d && !d.refuse && d.kind !== 'none'; };
+  const plural = c => { const w = String(c).replace(/^Ifc/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; };
+
+  // ── LIST 2 (prototype of §G14): the acceptable terms of THIS turn, from what exists; every question decode-validated ──
+  function buildL2() {
+    const g = [];
+    const ctx = ctxNow();
+    const qs = D.suggest('', ctx, { max: 40 }).map(x => x.q);
+    if (last) {   // after an answer: the follow-ups this answer makes sensible (G5), each checked
+      const fu = [];
+      Object.keys(base.storeyCounts).filter(s => !/unknown/i.test(s)).forEach(s => fu.push('and on ' + s.toLowerCase()));
+      Object.keys(base.classCounts).sort((a, b) => base.classCounts[b] - base.classCounts[a]).slice(0, 8).forEach(c => fu.push('what about the ' + plural(c)));
+      g.push({ name: 'follow-ups of: ' + last.desc, terms: fu.filter(answers) });
+    }
+    g.push({ name: 'questions', terms: qs.filter(answers) });
+    g.push({ name: 'always', terms: ['start over', 'what can I say', 'type it'] });
+    return g;
+  }
+  const flat = () => L2.flatMap(x => x.terms);
+
+  function renderL2(l1set) {
+    const box = $('l2'); box.innerHTML = '';
+    L2.forEach(gr => {
+      const h = document.createElement('div'); h.className = 'grp'; h.textContent = gr.name + ' (' + gr.terms.length + ')'; box.appendChild(h);
+      gr.terms.forEach(t => { const d = document.createElement('div'); d.className = 'term' + (l1set && l1set.has(t) ? ' in1' : ''); d.textContent = t; box.appendChild(d); });
+    });
+    $('n2').textContent = flat().length + ' terms';
+  }
+
+  // ── LIST 1: the narrowing — the terms of list 2 that the typed words still fit (each typed word starts a word of the term, the last one may be partial) ──
+  function narrow(text) {
+    const p = String(text).toLowerCase().replace(/[?.!,;:'"]/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!p.length) return [];
+    return flat().filter(t => { const ws = t.toLowerCase().split(/\s+/), lastW = p[p.length - 1];
+      return p.slice(0, -1).every(w => ws.some(x => x === w || x.indexOf(w) === 0)) && ws.some(x => x.indexOf(lastW) === 0); }).slice(0, 7);
+  }
+  function renderL1() {
+    const text = $('q').value, list = narrow(text), set = new Set(list), box = $('l1');
+    box.innerHTML = ''; rows = []; sel = -1;
+    list.forEach(t => {
+      const r = document.createElement('div'); r.className = 'row';
+      const a = document.createElement('span'); a.className = 't'; a.textContent = t;
+      const b = document.createElement('span'); b.className = 'pv';
+      r.appendChild(a); r.appendChild(b);
+      r.addEventListener('pointerdown', e => { e.preventDefault(); ask(t, 'picked'); });
+      box.appendChild(r); rows.push({ t, r, b });
+    });
+    // the green answer beside each, one per frame (the viewer's rule)
+    let k = 0; const step = () => { if (k >= rows.length || rows !== cur) return; const x = rows[k++];
+      const pv = /^(start over|what can i say|type it)$/i.test(x.t) ? null : D.previewOf(x.t, ctxNow(), exec);
+      x.b.textContent = pv ? String(pv.text).split(' — ')[0] : ''; requestAnimationFrame(step); };
+    const cur = rows; requestAnimationFrame(step);
+    const all = flat(), ok = list.every(t => all.indexOf(t) >= 0);
+    $('inv').className = 'inv ' + (ok ? 'ok' : 'bad');
+    $('inv').textContent = text.trim() ? (ok ? '✓ list 1 ⊆ list 2 — ' + list.length + ' of ' + all.length + ' terms still fit what is typed' : '✗ list 1 left list 2') : 'Type below: the highlighted terms are list 1.';
+    renderL2(set);
+  }
+
+  // ── VOICE SNAP (prototype): the heard line is matched to the nearest list-2 term; nothing outside the set is accepted ──
+  function near1(a, b) { if (a === b) return true; if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false;
+    let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+    return a.length > b.length ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i); }
+  const NUM = { one: '1', two: '2', three: '3', tree: '3', four: '4', for: '4', five: '5', to: '2', too: '2' };
+  const words = s => String(s).toLowerCase().replace(/[?.!,;:'"]/g, ' ').trim().split(/\s+/).filter(Boolean).map(w => NUM[w] || w);
+  function snap(heard) {
+    const h = words(heard); if (!h.length) return null;
+    const scored = flat().map(t => { const w = words(t); let hit = 0; w.forEach(x => { if (h.some(y => y === x || near1(x, y))) hit++; });
+      return { t, s: hit / Math.max(w.length, h.length) }; }).sort((a, b) => b.s - a.s);
+    const top = scored[0], second = scored[1] || { s: 0 };
+    return top && top.s >= 0.6 && top.s > second.s ? top.t : null;
+  }
+
+  // ── a turn ──
+  function addTurn(q, via, d, f) {
+    const t = document.createElement('div'); t.className = 'turn';
+    const qa = document.createElement('div'); qa.className = 'q'; qa.textContent = q;
+    const v = document.createElement('span'); v.className = 'via'; v.textContent = via; qa.appendChild(v); t.appendChild(qa);
+    const a = document.createElement('div');
+    if (f) { a.className = 'a'; a.textContent = f.summary; }
+    else { a.className = 'r'; a.textContent = d ? d.desc : ''; }
+    t.appendChild(a); $('log').appendChild(t); $('log').scrollTop = 1e9;
+    return t;
+  }
+  function ask(q, via) {
+    q = String(q).trim(); if (!q) return;
+    $('q').value = ''; $('chips').innerHTML = '';
+    if (/^start over$/i.test(q)) { last = null; turn = 1; $('log').innerHTML = ''; return refresh(); }
+    if (/^what can i say$/i.test(q)) { const t = addTurn(q, via, { desc: 'You can say: ' + flat().slice(0, 12).join(' · ') + (flat().length > 12 ? ' … (' + flat().length + ' in all)' : '') }, null); t.querySelector('.r').style.color = 'var(--muted)'; return; }
+    if (/^type it$/i.test(q)) { $('q').focus(); return; }
+    const inL2 = flat().indexOf(q) >= 0;
+    const d = D.decode(q, ctxNow());
+    const ok = d && !d.refuse && d.kind !== 'none' && d.kind !== 'cost';
+    const f = ok ? D.formatResult(d, exec, {}) : null;
+    const t = addTurn(q, via + (inL2 ? ' · in list 2' : ' · typed freely'), d, f);
+    if (d && d.kind === 'cost') { t.querySelector('.r').textContent = 'a cost is priced in the viewer (one cost basis), not on this page'; }
+    if (f) { usage[q] = (usage[q] || 0) + 1; last = d.carry || null; turn++; }
+    else if (d && d.alts && d.alts.length) d.alts.forEach(x => { const c = document.createElement('span'); c.className = 'chip'; c.textContent = x; c.onclick = () => ask(x, 'chip'); $('chips').appendChild(c); });
+    refresh();
+  }
+  function refresh() { L2 = buildL2(); $('turnNo').textContent = 'turn ' + turn; renderL1(); }
+
+  const q = $('q');
+  q.addEventListener('input', renderL1);
+  q.addEventListener('keydown', e => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) { sel = e.key === 'ArrowDown' ? Math.min(sel + 1, rows.length - 1) : Math.max(sel - 1, -1);
+      rows.forEach((x, i) => x.r.classList.toggle('sel', i === sel)); e.preventDefault(); }
+    if (e.key === 'Tab' && rows.length) { e.preventDefault(); q.value = rows[Math.max(sel, 0)].t; renderL1(); }
+    if (e.key === 'Enter') { e.preventDefault(); ask(sel >= 0 && rows[sel] ? rows[sel].t : q.value, sel >= 0 ? 'picked' : 'typed'); }
+  });
+  $('heard').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    const heard = e.target.value, t = snap(heard);
+    if (t) { $('snap').innerHTML = ''; $('snap').style.color = 'var(--green)'; $('snap').textContent = 'heard "' + heard + '" → snapped to "' + t + '"'; e.target.value = ''; ask(t, 'voice'); }
+    else { $('snap').style.color = 'var(--red)'; $('snap').textContent = 'heard "' + heard + '" → not one of the choices (nothing runs). Say "what can I say".'; }
+  });
+  q.disabled = false; $('heard').disabled = false; q.placeholder = 'Type — e.g. "do", then pick, or ask "how many doors on level 2"'; q.focus();
+  refresh();
+})();
+</script>
+</body>
+</html>
