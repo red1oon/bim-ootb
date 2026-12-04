@@ -1,0 +1,391 @@
+// Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+// SPDX-License-Identifier: MIT
+// ⚠ DO NOT REMOVE — nl_core.js: the NL tab's core (prompts/NLP_GUIDED_CATEGORIES.md §G16 (2) "the NL tab"). READ nl/tests/witness_nl_tab.log (W-NL-TAB) after every change.
+//   Scope: ONE state for the two views (Talk + Map): the building, the conversation, the follow-up carry, the trail, list 2 / list 1, the bands, model health.
+//   The data comes through the app port (BroadcastChannel('bim-nl'), the FIXED G16 message set) or, with no app, from a file the USER gives — never a built-in building.
+// PURE: no DOM, no fetch, no sql.js. Dependencies are injected: D = BimDecoder (viewer/decoder.js), MV = BimMeshVolume, HG = HelpGrammar, HGuid = HelpGuid,
+//   PT = ProvTotals (optional), channel = a BroadcastChannel-shaped object, storage = a localStorage-shaped object. UMD: browser global NLCore + require().
+// THE EXEC DESIGN (decoder.js's exec is synchronous; the port is a round trip): settle(fn) runs fn with a RECORDING exec that answers from a per-building cache
+//   keyed by sql + JSON(params) and records each miss (returning [] for it); the misses go out as `query` messages in parallel, the results are cached, and fn runs
+//   again — until a pass has no miss. The last pass is the decoder's own synchronous code over exactly the rows the app returned. A `result` with `error` is cached
+//   as an error and THROWN by the exec, so an answer that needs it becomes a refusal, never an answer.
+(function (root) {
+  'use strict';
+  var HELLO_MS = 1500, QUERY_MS = 20000, MAX_ROUNDS = 6, HL_CAP = 2000, TOP = 8;
+  var KEY_DBURL = 'bim_nl_dburl_v1', USE_KEY = 'bim_nlp_use_v1';
+  var ESC = ['start over', 'what can I say', 'type it'];
+  function keyOf(sql, params) { return sql + '\u0000' + JSON.stringify(params || []); }   // §G16(2): the cache key is the SQL AND its parameters
+  function plural(c) { var w = String(c).replace(/^Ifc/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; }
+  function human(c) { return String(c).replace(/^Ifc/, '').replace(/([a-z])([A-Z])/g, '$1 $2'); }
+  function fmtN(n) { return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 }); }
+  function near1(a, b) {
+    if (a === b) return true; if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false;
+    var i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+    return a.length > b.length ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i);
+  }
+  var NUM = { one: '1', two: '2', three: '3', tree: '3', four: '4', for: '4', five: '5', to: '2', too: '2' };
+  function words(s) { return String(s).toLowerCase().replace(/[?.!,;:'"()]/g, ' ').trim().split(/\s+/).filter(Boolean).map(function (w) { return NUM[w] || w; }); }
+  function parseTrail(hash) { var m = /#trail=([^&]*)/.exec(String(hash || '')); try { var v = m ? JSON.parse(decodeURIComponent(m[1])) : []; return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string'; }) : []; } catch (e) { return []; } }
+  function trailHash(keys) { return 'trail=' + encodeURIComponent(JSON.stringify(keys)); }
+
+  function create(o) {
+    o = o || {};
+    var D = o.D, MV = o.MV || null, HG = o.HG || null, HGuid = o.HGuid || null, PT = o.PT || null, ch = o.channel || null;
+    var store = o.storage || null, log = o.log || function () {};
+    var helloMs = o.helloMs != null ? o.helloMs : HELLO_MS, queryMs = o.queryMs != null ? o.queryMs : QUERY_MS;
+    var S = { status: 'idle', source: null, app: null, building: null, dbUrl: null, elements: null, base: null, countExpr: 'COUNT(*)', N: 0,
+      none: [], last: null, turn: 1, log: [], trail: [], gen: 0, offer: null, legacy: {} };
+    var cache = new Map(), bandCache = new Map(), pending = new Map(), subs = [];
+    var idp = 'nl' + Math.random().toString(36).slice(2, 8) + '-', qn = 0, localExec = null, helloTimer = null, startRes = null;
+    var FEAT = [], FEAT_BY = new Map();
+    function emit(ev) { subs.forEach(function (f) { try { f(ev); } catch (e) { log('§NL_TAB listener_err ' + e.message); } }); }
+    function post(m) { if (!ch) return false; m.from = 'nl'; ch.postMessage(m); return true; }
+    function sget(k) { try { return store ? store.getItem(k) : null; } catch (e) { return null; } }
+    function sset(k, v) { try { if (store) store.setItem(k, v); } catch (e) { /* private mode: nothing kept */ } }
+    function useRead() { try { return JSON.parse(sget(USE_KEY) || '{}') || {}; } catch (e) { return {}; } }
+    function useBump(q) { var u = useRead(); u[q] = (u[q] || 0) + 1; sset(USE_KEY, JSON.stringify(u)); }
+    function setFeatures(list) { FEAT = (list || []).filter(function (f) { return f && f.name; }); FEAT_BY = new Map(FEAT.map(function (f) { return [f.name.toLowerCase(), f]; })); }
+    setFeatures(o.features);
+
+    // ── the two sources: the app port (query/result) or a local DB the user gave ──
+    function portQuery(sql, params) {
+      return new Promise(function (res, rej) {
+        var id = idp + (++qn);
+        var t = setTimeout(function () { pending.delete(id); rej(new Error('no answer from the ' + (S.app || 'app') + ' in ' + Math.round(queryMs / 1000) + ' s')); }, queryMs);
+        pending.set(id, { res: res, t: t });
+        post({ type: 'query', id: id, sql: sql, params: params || [] });
+      });
+    }
+    function localQuery(sql, params) {
+      try { var r = localExec(sql, params || []), x = r && r[0]; return Promise.resolve({ columns: x ? x.columns : [], rows: x ? x.values : [] }); }
+      catch (e) { return Promise.resolve({ error: e.message }); }
+    }
+    function fetchInto(k, sql, params) {
+      var g = S.gen;
+      return (S.source === 'local' ? localQuery : portQuery)(sql, params).then(function (m) {
+        if (g !== S.gen) return;
+        if (m.error != null) { cache.set(k, { error: String(m.error) }); return; }
+        var rows = Array.isArray(m.rows) ? m.rows : [];
+        cache.set(k, { res: rows.length ? [{ columns: m.columns || [], values: rows }] : [], capped: !!m.capped, total: m.total });   // sql.js gives [] for no rows
+      });
+    }
+    function stale() { var e = new Error('the building changed'); e.stale = true; return e; }
+    async function settle(fn) {
+      var g = S.gen;
+      for (var round = 0; round < MAX_ROUNDS; round++) {
+        var miss = new Map(), cap = false;
+        var exec = function (sql, params) {
+          var k = keyOf(sql, params), c = cache.get(k);
+          if (c) { if (c.error != null) { var e = new Error(c.error); e.port = true; throw e; } if (c.capped) cap = true; return c.res; }
+          if (!miss.has(k)) miss.set(k, { sql: sql, params: params || [] });
+          return [];
+        };
+        var out, err = null;
+        try { out = fn(exec); } catch (e) { err = e; }
+        if (!miss.size) { if (err) throw err; return { v: out, capped: cap, rounds: round + 1 }; }
+        var jobs = []; miss.forEach(function (x, k) { jobs.push(fetchInto(k, x.sql, x.params)); });
+        await Promise.all(jobs);
+        if (g !== S.gen) throw stale();
+      }
+      throw new Error('the question needed more than ' + MAX_ROUNDS + ' rounds of queries');
+    }
+
+    // ── the building: context, count expression, the "none here" words — rebuilt on every change ──
+    function note(text) { var t = { kind: 'note', text: text }; S.log.push(t); emit({ type: 'turn', turn: t }); return t; }
+    async function loadBuilding(info, how) {
+      var g = ++S.gen, prev = S.building;
+      cache.clear(); bandCache.clear(); S.last = null; S.base = null; S.none = [];
+      S.building = info.building || '(unnamed building)'; S.dbUrl = info.dbUrl || null; S.app = info.app || S.app; S.elements = info.elements != null ? info.elements : null;
+      S.status = 'loading'; emit({ type: 'status' });
+      var ctx, cx = 'COUNT(*)';
+      try {
+        ctx = (await settle(function (exec) { return D.ctxFrom(function (s) { return exec(s); }); })).v;
+        if (PT) cx = (await settle(function (exec) { return PT.count({ exec: exec }, 'guid', 'nl-tab'); })).v;   // the viewer's own count rule (provisional walked devices left out)
+      } catch (e) { if (e.stale) return; S.status = 'error'; note('Could not read ' + S.building + ': ' + e.message); emit({ type: 'status' }); return; }
+      if (g !== S.gen) return;
+      S.base = ctx; S.countExpr = cx;
+      S.N = Object.keys(ctx.classCounts).reduce(function (a, k) { return a + ctx.classCounts[k]; }, 0);
+      try { S.none = await noneWords(); } catch (e) { if (e.stale) return; S.none = []; }
+      if (g !== S.gen) return;
+      S.status = S.source === 'local' ? 'local' : 'linked';
+      var who = S.app || 'app';
+      note(how === 'change' ? 'The ' + who + ' now has ' + S.building + ' open (' + fmtN(S.N) + ' elements; was ' + prev + '). The lists, the map and the follow-up now follow it.'
+        : how === 'local' ? 'Loaded ' + S.building + ' yourself (' + fmtN(S.N) + ' elements). No app is linked: features cannot run from here.'
+        : 'Linked to the ' + who + ': ' + S.building + ' (' + fmtN(S.N) + ' elements). Every answer here is read from its open file.');
+      log('§NL_TAB building=' + JSON.stringify(S.building) + ' how=' + how + ' N=' + S.N + ' source=' + S.source);
+      emit({ type: 'building', how: how, prev: prev }); emit({ type: 'status' });
+      if (startRes) { var r = startRes; startRes = null; r(S.status); }
+    }
+    function ctxNow() { return Object.assign({}, S.base, { countExpr: S.countExpr, last: S.last, usage: useRead() }); }
+    function ctxMap() { return Object.assign({}, S.base, { countExpr: S.countExpr }); }   // the map is building-wide: no follow-up carry
+    function answers(q, ctx) {   // acceptable = decoded AND answerable; a storey this building does not have is not acceptable (a dead end on a building change)
+      var d = D.decode(q, ctx || ctxNow());
+      return !!(d && !d.refuse && d.kind !== 'none' && !/\(no such storey\)/.test(d.desc || ''));
+    }
+    function noneCandidates() { return Object.keys(D.SYNONYMS).filter(function (k) { return !/[a-z]+(fitting|segment)$/.test(k); }).map(function (k) { return 'how many ' + plural(k); }); }
+    async function noneWords() {   // the decoder's element words with NO rows here: still acceptable (they answer "none") — a red row, never silence
+      var base = ctxMap();
+      return (await settle(function (exec) {
+        return noneCandidates().filter(function (q) {
+          var d = D.decode(q, base); if (!d || d.refuse || d.kind === 'none') return false;
+          try { return /^No results/.test(D.formatResult(d, exec, {}).summary); } catch (e) { return false; }
+        });
+      })).v;
+    }
+
+    // ── the port ──
+    function onMessage(e) {
+      var m = (e && e.data) || {};
+      if (!m || typeof m !== 'object' || m.from === 'nl') return;   // another NL tab
+      if (m.type === 'result') { var p = pending.get(m.id); if (!p) return; clearTimeout(p.t); pending.delete(m.id); p.res(m); return; }
+      if (m.type === 'hello-back' || m.type === 'state') {
+        if (m.app && (m.building || m.dbUrl)) { follow(m); return; }
+        if (m.from && !S.legacy[m.from]) { S.legacy[m.from] = true; log('§NL_TAB peer ' + m.from + ' has no data port'); }
+        return;
+      }
+      if (m.type === 'hello') { post({ type: 'hello' }); return; }   // an app (re)opened: ask it for its building
+      if (m.type === 'asked' && typeof m.q === 'string') {
+        var t = { kind: 'heard', q: m.q, via: 'in the ' + (m.from || 'app'), text: m.summary || 'done' };
+        S.log.push(t); emit({ type: 'turn', turn: t }); emit({ type: 'asked', q: m.q, summary: m.summary || '', from: m.from || '' });
+      }
+    }
+    function follow(m) {
+      if (helloTimer) { clearTimeout(helloTimer); helloTimer = null; }
+      if (m.dbUrl) sset(KEY_DBURL, JSON.stringify({ dbUrl: m.dbUrl, building: m.building || '' }));
+      var same = S.source === 'port' && S.building === (m.building || '(unnamed building)') && S.dbUrl === (m.dbUrl || null) && S.status !== 'error';
+      if (same) { S.elements = m.elements != null ? m.elements : S.elements; return; }
+      var how = S.source === 'port' && S.base ? 'change' : 'linked';
+      S.source = 'port'; localExec = null;
+      loadBuilding({ building: m.building, dbUrl: m.dbUrl, elements: m.elements, app: m.app }, how);
+    }
+    if (ch) ch.onmessage = onMessage;
+    function start() {
+      return new Promise(function (res) {
+        startRes = res; S.status = 'waiting'; emit({ type: 'status' });
+        if (!post({ type: 'hello' })) helloMs = 0;
+        helloTimer = setTimeout(function () {
+          helloTimer = null; if (S.source) return;
+          var r = null; try { r = JSON.parse(sget(KEY_DBURL) || 'null'); } catch (e) { r = null; }
+          S.status = 'needs-file'; S.offer = { remembered: r && r.dbUrl ? r : null };
+          note('No app answered. Open the viewer with a building (this tab follows it), or load a building file here.');
+          log('§NL_TAB needs-file remembered=' + (S.offer.remembered ? JSON.stringify(S.offer.remembered.dbUrl) : 'none'));
+          emit({ type: 'status' });
+          if (startRes) { startRes = null; res(S.status); }
+        }, helloMs);
+      });
+    }
+    function useLocal(exec, info) { S.source = 'local'; localExec = exec; if (helloTimer) { clearTimeout(helloTimer); helloTimer = null; } return loadBuilding(info || {}, 'local'); }
+
+    // ── a turn ──
+    function addTurn(t) { S.log.push(t); emit({ type: 'turn', turn: t }); return t; }
+    function trailPush(label, key) { var l = S.trail[S.trail.length - 1]; if (!l || l.key !== key) S.trail.push({ label: label, key: key }); emit({ type: 'trail' }); }
+    function select(guids, why) {
+      if (S.source !== 'port' || !guids || !guids.length) return false;
+      post({ type: 'select', guids: guids.slice(0, HL_CAP) }); log('§NL_TAB select n=' + guids.length + ' ' + (why || '')); return true;
+    }
+    function pickFeature(name, via) {
+      var f = FEAT_BY.get(String(name).toLowerCase()); if (!f) return null;
+      trailPush(f.name, f.name); useBump(f.name);
+      var sent = S.source === 'port' && post({ type: 'run', name: f.name });
+      log('§NL_TAB run ' + JSON.stringify(f.name) + (sent ? '' : ' NOT_SENT no-app'));
+      return addTurn({ kind: 'action', q: f.name, via: (via || 'picked') + ' · action', name: f.name,
+        text: sent ? 'Asked the ' + S.app + ' to run ' + f.name + (f.key ? ' (key ' + f.key + ')' : '') + '. Its effect shows there.'
+          : 'No app is linked, so ' + f.name + ' cannot run from here. Open the viewer; this tab follows it.' });
+    }
+    function askInApp(q) { if (S.source !== 'port') return false; post({ type: 'ask', q: String(q) }); return true; }
+    async function hashGuid(q, typed, via) {
+      var p = HGuid.plan(typed);
+      if (p.kind === 'usage') return addTurn({ kind: 'info', q: q, via: via, text: 'Type # then at least ' + p.min + ' characters of an element GlobalId.' });
+      var r;
+      try { r = await settle(function (exec) { var a = exec(p.sql, p.params), c = exec(p.countSql, p.params); return HGuid.answer(a.length ? a[0].values : [], c.length ? c[0].values[0][0] : 0); }); }
+      catch (e) { if (e.stale) return null; return addTurn({ kind: 'refusal', q: q, via: via, text: 'The ' + (S.app || 'app') + ' could not run this question: ' + e.message, port: true }); }
+      var a = r.v, guids = a.hits.map(function (h) { return h.guid; });
+      trailPush(q, q);
+      if (!a.hits.length) return addTurn({ kind: 'refusal', q: q, via: via, text: 'No element whose id starts with ' + typed });
+      var text = a.hits.length === 1 && !a.more ? a.hits[0].cls + ' · ' + (a.hits[0].name || '-') + ' · ' + a.hits[0].guid
+        : a.total + ' elements whose id starts with ' + typed + (a.more ? ' — first ' + a.hits.length + ' shown' : '');
+      var t = addTurn({ kind: 'answer', q: q, via: via, text: text, summary: text, guids: guids, table: { cols: ['ifc_class', 'element_name', 'guid'], vals: a.hits.map(function (h) { return [h.cls, h.name, h.guid]; }) } });
+      select(guids, 'hashguid'); return t;
+    }
+    async function ask(q, via) {
+      q = String(q == null ? '' : q).trim(); via = via || 'typed'; if (!q) return null;
+      if (/^start over$/i.test(q)) { S.last = null; S.turn = 1; S.log = []; emit({ type: 'reset' }); return { kind: 'reset' }; }
+      if (!S.base) return addTurn({ kind: 'refusal', q: q, via: via, text: S.status === 'needs-file' ? 'No building yet: open the viewer with a building, or load a building file here.' : 'Still reading the building…' });
+      if (/^what can i say$/i.test(q)) { var all = flat(); return addTurn({ kind: 'info', q: q, via: via, text: 'You can say: ' + all.slice(0, 12).join(' · ') + ' … (' + all.length + ' in all)' }); }
+      if (/^type it$/i.test(q)) return { kind: 'focus' };
+      if (FEAT_BY.has(q.toLowerCase())) return pickFeature(q, via);
+      if (HG && HGuid) { var g = HG.parse(q); if (g.kind === 'doc') return hashGuid(q, g.number, via); }
+      var d = D.decode(q, ctxNow()), inL2 = flat().indexOf(q) >= 0;
+      var v = via + (via === 'typed' ? (inL2 ? ' · on the list' : ' · typed freely') : '');
+      if (!d || d.refuse || d.kind === 'none') {
+        log('§NL_TAB refuse needs=' + (d && d.needs) + ' ' + JSON.stringify(q));
+        return addTurn({ kind: 'refusal', q: q, via: v, text: d ? d.desc : 'not understood', alts: (d && d.alts) || [], needs: d && d.needs });
+      }
+      S.last = d.carry || null;   // G5: the viewer keeps the carry of every decoded (not refused) plan — the same rule here
+      trailPush(q, q);
+      if (d.kind === 'cost') return addTurn({ kind: 'info', q: q, via: v, text: 'A cost is priced in the viewer (one cost basis), not here.', askInApp: S.source === 'port' });
+      var r;
+      try {
+        if (d.kind === 'derived') {
+          if (!MV) return addTurn({ kind: 'refusal', q: q, via: v, text: 'Volume from the meshes needs mesh_volume.js — not loaded' });
+          r = await settle(function (exec) { return D.formatDerived(d, MV.derive(exec, d.guidSql, d.guidParams)); });
+        } else r = await settle(function (exec) { return D.formatResult(d, exec, {}); });
+      } catch (e) {
+        if (e.stale) return null;
+        log('§NL_TAB port_error ' + e.message);
+        return addTurn({ kind: 'refusal', q: q, via: v, text: 'The ' + (S.app || 'app') + ' could not run this question: ' + e.message, port: true });
+      }
+      var f = r.v;
+      if (f.refuse) return addTurn({ kind: 'refusal', q: q, via: v, text: f.summary, needs: f.needs });
+      S.turn++; useBump(q);
+      var guids = f.guids || [];
+      var t = addTurn({ kind: 'answer', q: q, via: v, dkind: d.kind, summary: f.summary, guids: guids, table: f.table, capped: r.capped,
+        text: f.summary + (r.capped ? ' (the app capped the rows: not every row came back)' : '') + (guids.length > HL_CAP ? ' (too many to show in 3D — count only)' : '') });
+      if (guids.length && guids.length <= HL_CAP) select(guids, 'answer');
+      log('§NL_TAB answer kind=' + d.kind + ' rounds=' + r.rounds + ' guids=' + guids.length + ' ' + JSON.stringify(f.summary.slice(0, 70)));
+      return t;
+    }
+
+    // ── list 2 (everything acceptable now) · list 1 (the narrowing) · the band ──
+    function l2() {
+      if (!S.base) return [];
+      var g = [], ctx = ctxNow(), base = S.base, u = useRead();
+      var recent = Object.keys(u).sort(function (a, b) { return u[b] - u[a]; }).filter(function (q) { return FEAT_BY.has(q.toLowerCase()) || answers(q, ctx); }).slice(0, 5);
+      if (recent.length) g.push({ name: 'Recent', terms: recent });
+      if (S.last) {
+        var fu = [];
+        Object.keys(base.storeyCounts).filter(function (s) { return !/unknown/i.test(s); }).forEach(function (s) { fu.push('and on ' + s.toLowerCase()); });
+        Object.keys(base.classCounts).sort(function (a, b) { return base.classCounts[b] - base.classCounts[a]; }).slice(0, 8).forEach(function (c) { fu.push('what about the ' + plural(c)); });
+        g.push({ name: 'Follow up', terms: fu.filter(function (q) { return answers(q, ctx); }) });
+      }
+      g.push({ name: 'Ask about this building', terms: D.suggest('', ctx, { max: 40 }).map(function (x) { return x.q; }).filter(function (q) { return answers(q, ctx) && recent.indexOf(q) < 0; }) });
+      g.push({ name: 'Do', terms: FEAT.map(function (f) { return f.name; }).filter(function (n) { return recent.indexOf(n) < 0; }), act: true });
+      g.push({ name: 'None in this building', terms: S.none.slice(), none: true });
+      g.push({ name: 'Always', terms: ESC.slice(), esc: true });
+      return g;
+    }
+    function flat(groups) { return (groups || l2()).reduce(function (a, x) { return a.concat(x.terms); }, []); }
+    function narrow(text, groups) {
+      var p = String(text).toLowerCase().replace(/[?.!,;:'"]/g, ' ').trim().split(/\s+/).filter(Boolean);
+      if (!p.length) return null;
+      return flat(groups).filter(function (t) {
+        var ws = t.toLowerCase().split(/\s+/), lw = p[p.length - 1];
+        return p.slice(0, -1).every(function (w) { return ws.some(function (x) { return x === w || x.indexOf(w) === 0; }); }) && ws.some(function (x) { return x.indexOf(lw) === 0; });
+      }).slice(0, 9);
+    }
+    function subsetOk(shown, groups) { var all = flat(groups); return shown.every(function (t) { return all.indexOf(t) >= 0; }); }   // list 1 ⊆ list 2
+    function isAct(t) { return FEAT_BY.has(String(t).toLowerCase()) || ESC.indexOf(t) >= 0; }
+    function contentOf(q, exec, ctx) {   // how much an answer holds = the elements it covers
+      var d = D.decode(q, ctx); if (!d || d.refuse || d.kind === 'none' || d.kind === 'cost' || d.kind === 'derived') return null;
+      var f = D.formatResult(d, exec, {}), v = f.table.vals || [], c = f.table.cols || [], n;
+      if (d.kind === 'qto') n = v.length ? +String(v[0][1]).replace(/,/g, '') : 0;
+      else if (d.kind === 'list') n = f.guids.length;
+      else { var ci = c.indexOf('count'); n = ci >= 0 ? v.reduce(function (s, x) { return s + (+x[ci] || 0); }, 0) : +((/^([\d,]+)/.exec(f.summary) || [0, '0'])[1].replace(/,/g, '')); }
+      if (d.kind === 'rank') { var m = /\(([\d,]+)\)\s*$/.exec(f.summary); n = m ? +m[1].replace(/,/g, '') : n; }
+      return { n: n, summary: f.summary };
+    }
+    async function countsOf(qs, forMap) {   // one settle for the whole batch: one round of queries for all of them
+      var ctx = forMap ? ctxMap() : ctxNow(), tag = forMap ? '' : JSON.stringify(S.last || null), out = new Array(qs.length), todo = [];
+      qs.forEach(function (q, i) { var k = q + '\u0001' + tag; if (bandCache.has(k)) out[i] = bandCache.get(k); else todo.push(i); });
+      if (todo.length) {
+        var r = await settle(function (exec) { return todo.map(function (i) { try { return contentOf(qs[i], exec, ctx); } catch (e) { return null; } }); });
+        todo.forEach(function (i, j) { out[i] = r.v[j]; bandCache.set(qs[i] + '\u0001' + tag, r.v[j]); });
+      }
+      return out;
+    }
+    function bandHue(n) { return n == null ? null : n > 0 ? Math.round(30 + Math.min(1, Math.log(1 + n) / Math.log(1 + Math.max(1, S.N))) * 245) : 0; }   // 0 red = nothing … 275 violet = every element
+
+    // ── the heads-up and model health: computed from the file, never assumed ──
+    function headsUp() {
+      var out = [], b = S.base; if (!b) return out; var u = b.qtoUoms || [];
+      if (!u.length) out.push('No quantity take-off in this file: areas, lengths and volumes cannot be asked' + (b.canDeriveVolume ? ' (a volume can be derived from the meshes).' : '.'));
+      else { var miss = [['M2', 'areas'], ['M', 'lengths'], ['M3', 'volumes']].filter(function (x) { return u.indexOf(x[0]) < 0; }).map(function (x) { return x[1]; });
+        if (miss.length) out.push('No ' + miss.join(' or ') + ' in this file’s take-off' + (miss.indexOf('volumes') >= 0 && b.canDeriveVolume ? ' (volumes can be derived from the meshes).' : '.')); }
+      var named = Object.keys(b.storeyCounts).filter(function (s) { return !/^unknown$/i.test(s); }), noZ = named.filter(function (s) { return typeof b.storeyElev[s] !== 'number'; });
+      if (noZ.length) out.push('Top / bottom floor cannot be known: ' + noZ.length + ' storey' + (noZ.length > 1 ? 's have' : ' has') + ' no elevation (e.g. “' + noZ[0] + '”).');
+      if (!b.materials.length) out.push('No materials recorded in this file.');
+      return out;
+    }
+    async function rows(sql, params) { var r = await settle(function (exec) { try { var x = exec(sql, params || []); return x[0] ? x[0].values : []; } catch (e) { if (e.port) return []; throw e; } }); return r.v; }
+    var H_STOREY = "(storey IS NULL OR storey = '' OR LOWER(storey) = 'unknown')", H_MAT = "(material_name IS NULL OR material_name = '')", H_GEO = 'guid NOT IN (SELECT guid FROM element_instances)';
+    function byClass(where, params) { return function () { return rows('SELECT ifc_class, COUNT(*) FROM elements_meta WHERE ' + where + ' GROUP BY 1 ORDER BY 2 DESC', params).then(function (rs) { return rs.map(function (x) { return { label: human(x[0]), n: x[1], info: true }; }); }); }; }
+    async function health() {
+      var N = S.N, b = S.base;
+      var r = (await settle(function (exec) {
+        var one = function (s) { try { var x = exec(s); return x[0] ? x[0].values[0][0] : 0; } catch (e) { return 0; } };
+        var hasInst = (function () { try { return exec("SELECT 1 FROM sqlite_master WHERE name = 'element_instances'").length > 0; } catch (e) { return false; } })();
+        return { s: one('SELECT COUNT(*) FROM elements_meta WHERE ' + H_STOREY), m: one('SELECT COUNT(*) FROM elements_meta WHERE ' + H_MAT), hasInst: hasInst, g: hasInst ? one('SELECT COUNT(*) FROM elements_meta WHERE ' + H_GEO) : 0 };
+      })).v;
+      var out = [], pc = function (n) { return fmtN(n) + ' of ' + fmtN(N) + ' (' + Math.round(100 * n / Math.max(1, N)) + '%)'; };
+      if (r.s) out.push({ label: 'No storey', n: r.s, warn: true, sub: pc(r.s), kids: byClass(H_STOREY) });
+      if (r.m) out.push({ label: 'No material', n: r.m, warn: true, sub: pc(r.m), kids: byClass(H_MAT) });
+      if (r.g) out.push({ label: 'No geometry', n: r.g, warn: true, sub: fmtN(r.g) + ' elements', kids: byClass(H_GEO) });
+      var storeys = Object.keys(b.storeyCounts).filter(function (s) { return !/^unknown$/i.test(s); }).sort(), noZ = storeys.filter(function (s) { return typeof b.storeyElev[s] !== 'number'; });
+      if (noZ.length) out.push({ label: 'Storeys without elevation', warn: true, sub: noZ.length + ' (top floor unknown)', kids: function () { return Promise.resolve(noZ.map(function (s) { return { label: s, n: b.storeyCounts[s], info: true }; })); } });
+      var u = b.qtoUoms || [], miss = [['M2', 'areas'], ['M', 'lengths'], ['M3', 'volumes']].filter(function (x) { return u.indexOf(x[0]) < 0; }).map(function (x) { return x[1]; });
+      if (miss.length) out.push({ label: 'Take-off lacks ' + miss.join(' / '), warn: true, red: true, sub: u.length ? 'units present: ' + u.join(', ') : 'no take-off in the file' });
+      return out;
+    }
+
+    // ── the menu map: a lazy hydra over the same state (one level per open; nodes are data, the page draws them) ──
+    async function qNodes(list) {   // a question node only if the decoder ANSWERS it (never a dead branch), with its count for the band
+      var ctx = ctxMap(), keep = list.filter(function (x) { return answers(x[0], ctx); }), ns = await countsOf(keep.map(function (x) { return x[0]; }), true);
+      return keep.map(function (x, i) { return { label: x[1] || x[0], q: x[0], n: ns[i] ? ns[i].n : null }; });
+    }
+    function mapRoot() {
+      var b = S.base; if (!b) return null;
+      var DISC_WORD = {}; Object.keys(D.DISC_MAP).forEach(function (w) { var c = D.DISC_MAP[w]; if (!DISC_WORD[c]) DISC_WORD[c] = w; });
+      var storeys = Object.keys(b.storeyCounts).filter(function (s) { return !/^unknown$/i.test(s); }).sort();
+      var byCount = function (ob) { return Object.keys(ob).sort(function (x, y) { return ob[y] - ob[x]; }); };
+      var cells = function (pred) { return Object.keys(b.cellCounts).filter(function (k) { return pred(k.split('\u0001')); }).map(function (k) { var p = k.split('\u0001'); return { c: p[0], s: p[1], n: b.cellCounts[k] }; }).sort(function (x, y) { return y.n - x.n; }); };
+      return { label: S.building, sub: fmtN(S.N) + ' elements', n: S.N, open: true, root: true, kids: function () { return Promise.resolve([
+        { label: 'Storeys', sub: storeys.length + '', kids: function () { return Promise.resolve(storeys.map(function (s) { return { label: s, n: b.storeyCounts[s], sub: fmtN(b.storeyCounts[s]),
+            kids: function () { return qNodes(cells(function (p) { return p[1] === s; }).map(function (x) { return [plural(x.c) + ' on ' + s, human(x.c)]; })); } }; })); } },
+        { label: 'Element types', sub: Object.keys(b.classCounts).length + '', kids: function () {
+            return qNodes(byCount(b.classCounts).map(function (c) { return ['how many ' + plural(c), human(c)]; })).then(function (ns) {
+              var cls = byCount(b.classCounts); ns.forEach(function (nd) { var c = cls.find(function (x) { return 'how many ' + plural(x) === nd.q; });
+                nd.kids = function () { return qNodes(cells(function (p) { return p[0] === c && !/^unknown$/i.test(p[1]); }).map(function (x) { return [plural(c) + ' on ' + x.s, 'on ' + x.s]; })); }; });
+              return ns; }); } },
+        { label: 'Disciplines', sub: '', kids: function () { return rows('SELECT discipline, COUNT(*) FROM elements_meta WHERE discipline IS NOT NULL GROUP BY 1 ORDER BY 2 DESC').then(function (rs) { return rs.map(function (x) { var dc = x[0];
+            return { label: dc + (DISC_WORD[dc] ? ' · ' + DISC_WORD[dc] : ''), n: x[1], kids: function () { return rows('SELECT ifc_class, COUNT(*) FROM elements_meta WHERE discipline = ? GROUP BY 1 ORDER BY 2 DESC', [dc]).then(function (cs) {
+              return DISC_WORD[dc] ? qNodes(cs.map(function (y) { return ['how many ' + DISC_WORD[dc] + ' ' + plural(y[0]), human(y[0])]; })) : []; }); } }; }); }); } },
+        { label: 'Materials', sub: b.materials.length + '', kids: function () { return rows("SELECT COALESCE(NULLIF(material_name, ''), '(no material)'), COUNT(*) FROM elements_meta GROUP BY 1 ORDER BY 2 DESC").then(function (rs) {
+            return rs.map(function (x) { return { label: x[0], n: x[1], warn: x[0] === '(no material)', kids: x[0] === '(no material)' ? byClass(H_MAT) : byClass('material_name = ?', [x[0]]) }; }); }); } },
+        { label: 'Model health', sub: 'what to fix', warn: true, kids: health },
+        { label: 'Do', sub: FEAT.length + ' features', kids: function () { return Promise.resolve(FEAT.map(function (f) { return { label: f.name, sub: f.key ? 'key ' + f.key : '', act: f.name }; })); } },
+        { label: 'Not here', sub: 'none in this file', red: true, kids: function () { return Promise.resolve(S.none.map(function (q) { return { label: q.replace(/^how many /, ''), q: q, n: 0 }; })); } },
+      ]); } };
+    }
+    async function grow(node) { if (!node._kids && node.kids) { var ks = await node.kids(); node._kids = ks; ks.forEach(function (k) { k.parent = node; }); } return node._kids || []; }
+    async function findQ(node, q, path, depth) {   // grows branches as needed, at most 3 levels deep
+      var ks = node.fromTalk ? node._kids : depth < 3 ? await grow(node) : node._kids; if (!ks) return null;
+      for (var i = 0; i < ks.length; i++) if (ks[i].q === q || ks[i].act === q) return { node: ks[i], path: path.concat([node]) };
+      for (var j = 0; j < ks.length; j++) { var r = await findQ(ks[j], q, path.concat([node]), depth + 1); if (r) return r; }
+      return null;
+    }
+    async function locate(rootNode, q) {
+      var hit = await findQ(rootNode, q, [], 0);
+      if (hit) { hit.path.forEach(function (p) { p.open = true; }); var par = hit.path[hit.path.length - 1], i = par._kids.indexOf(hit.node); if (i >= (par.shown || TOP)) par.shown = i + 1; return hit.node; }
+      var top = await grow(rootNode), fb = top.find(function (k) { return k.fromTalk; });
+      if (!fb) { fb = { label: 'From the conversation', sub: '', fromTalk: true, open: true, list: [], parent: rootNode }; fb.kids = function () { return Promise.resolve(fb.list); }; rootNode._kids.unshift(fb); }
+      var made = FEAT_BY.has(String(q).toLowerCase()) ? [{ label: q, act: FEAT_BY.get(q.toLowerCase()).name }] : await qNodes([[q, q]]);
+      var nn = made[0] || { label: q, q: q, n: null }; nn.parent = fb; fb.list.unshift(nn); fb._kids = fb.list; fb.sub = fb.list.length + ''; return nn;
+    }
+    function snap(heard) {   // voice prototype: the heard line → the nearest list-2 item; nothing outside the list is accepted
+      var h = words(heard); if (!h.length) return null;
+      var sc = flat().map(function (t) { var w = words(t), hit = 0; w.forEach(function (x) { if (h.some(function (y) { return y === x || near1(x, y); })) hit++; }); return { t: t, s: hit / Math.max(w.length, h.length) }; }).sort(function (a, b) { return b.s - a.s; });
+      return sc[0] && sc[0].s >= 0.6 && sc[0].s > (sc[1] ? sc[1].s : 0) ? sc[0].t : null;
+    }
+    function close() { if (helloTimer) clearTimeout(helloTimer); pending.forEach(function (p) { clearTimeout(p.t); }); pending.clear(); if (ch && ch.close) ch.close(); }
+
+    return { S: S, on: function (f) { subs.push(f); }, start: start, useLocal: useLocal, setFeatures: setFeatures, features: function () { return FEAT; },
+      ask: ask, pickFeature: pickFeature, select: select, askInApp: askInApp, settle: settle, rows: rows,
+      l2: l2, flat: flat, narrow: narrow, subsetOk: subsetOk, isAct: isAct, countsOf: countsOf, bandHue: bandHue, headsUp: headsUp, health: health,
+      mapRoot: mapRoot, grow: grow, locate: locate, trailPush: trailPush, trailKeys: function () { return S.trail.map(function (t) { return t.key; }).filter(Boolean); },
+      snap: snap, ctxNow: ctxNow, close: close, _cacheSize: function () { return cache.size; } };
+  }
+  var api = { create: create, keyOf: keyOf, plural: plural, human: human, parseTrail: parseTrail, trailHash: trailHash, ESC: ESC, HL_CAP: HL_CAP, TOP: TOP, KEY_DBURL: KEY_DBURL };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.NLCore = api;
+})(typeof window !== 'undefined' ? window : null);

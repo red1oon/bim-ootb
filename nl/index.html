@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NL — talk and map</title>
+<!-- ⚠ DO NOT REMOVE — prompts/NLP_GUIDED_CATEGORIES.md §G16 (2) "the NL tab": ONE tab, two views (Talk, Map) over ONE state (nl/nl_core.js).
+     The data comes from the app's open building through BroadcastChannel('bim-nl') (hello / hello-back / state / query → result / run / select / ask / asked).
+     NO built-in building: with no app answering, the page ASKS for a file (a file picker, a ?db= the user gave, or the file the app last announced).
+     Witness: nl/tests/witness_nl_tab.js (W-NL-TAB) — READ nl/tests/witness_nl_tab.log after every run. Theme = the app's panel (G15): glass, amber = your move,
+     green = an answer, sky = information; light and dark. -->
+<style>
+:root { --bg: #07070f; --glass: rgba(10,10,30,0.72); --glass2: rgba(10,10,30,0.92); --line: rgba(255,255,255,0.13); --ink: #e0e0e0; --hi: #fff; --muted: #9aa4ad;
+  --amber: #ffc107; --amber-bg: rgba(255,193,7,0.10); --green: #81c784; --sky: #4fc3f7; --sky-bg: rgba(79,195,247,0.10); --red: #ef9a9a; --hover: rgba(255,255,255,0.07);
+  --band-l: 58%; --body: system-ui, -apple-system, "Segoe UI", sans-serif; --mono: ui-monospace, Menlo, monospace; --fs: 13px; --fs2: 11px; }
+@media (prefers-color-scheme: light) { :root { --bg: #e9edf1; --glass: rgba(255,255,255,0.82); --glass2: rgba(255,255,255,0.96); --line: rgba(10,10,30,0.14); --ink: #18222b; --hi: #0b1117;
+  --muted: #56636e; --amber: #a87900; --amber-bg: rgba(168,121,0,0.10); --green: #2e7d4f; --sky: #0277bd; --sky-bg: rgba(2,119,189,0.08); --red: #b3261e; --hover: rgba(10,10,30,0.05); --band-l: 48%; } }
+body.present { --fs: 20px; --fs2: 15px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--body); display: flex; flex-direction: column; }
+.glass { background: var(--glass); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 14px; border-radius: 0; border-width: 0 0 1px 0; }
+h1 { font-size: 17px; margin: 0; color: var(--hi); font-weight: 600; }
+.tabs { display: inline-flex; gap: 4px; }
+.tab, .pill { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; font: 13px var(--body); cursor: pointer; }
+.tab:hover, .pill:hover { background: var(--hover); color: var(--hi); }
+.tab.on { color: var(--sky); border-color: var(--sky); background: var(--sky-bg); }
+.pill.on { color: var(--green); border-color: var(--green); }
+.pill:disabled { opacity: .45; cursor: default; }
+#status { font-size: 12px; color: var(--muted); }
+#status.linked { color: var(--green); } #status.waiting, #status.loading { color: var(--sky); } #status.needs-file, #status.error { color: var(--amber); }
+.legend { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.strip { width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, hsl(0 75% var(--band-l)), hsl(30 85% var(--band-l)), hsl(55 85% var(--band-l)), hsl(120 55% var(--band-l)), hsl(200 70% var(--band-l)), hsl(275 65% var(--band-l))); }
+#needs { margin: 12px 14px 0; padding: 12px 14px; border-left: 3px solid var(--amber); display: none; }
+#needs.on { display: block; }
+#needs p { margin: 0 0 8px; }
+#needs .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#views { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px 14px; }
+.view { flex: 1; min-width: 0; min-height: 0; display: none; }
+.view.on { display: flex; }
+body.split .view { display: flex; }
+#talk { gap: 12px; }
+#talk .card { flex: 1.25; min-width: 0; padding: 12px 14px; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+#talk .card.l2 { flex: 1; }
+body.split #talk .card.l2 { display: none; }
+.card h2 { font-size: 13px; margin: 0 0 8px; color: var(--hi); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+.card h2 small { color: var(--muted); font-weight: 400; }
+#log { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+#log:empty { display: none; }
+.turn { border-left: 3px solid var(--line); padding: 2px 10px; }
+.turn.answer { border-left-color: var(--green); } .turn.refusal { border-left-color: var(--amber); } .turn.info, .turn.note, .turn.heard, .turn.action { border-left-color: var(--sky); }
+.turn .q { font-weight: 600; color: var(--hi); } .turn .via { color: var(--muted); font-size: 11px; margin-left: 6px; font-weight: 400; }
+.turn .a { color: var(--green); } .turn.refusal .a { color: var(--amber); } .turn.info .a, .turn.note .a, .turn.heard .a, .turn.action .a { color: var(--sky); }
+.turn details { font: 12px var(--mono); color: var(--muted); margin-top: 4px; } .turn table { border-collapse: collapse; } .turn td, .turn th { padding: 2px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.btn { background: var(--sky-bg); color: var(--sky); border: 1px solid var(--sky); border-radius: 6px; padding: 2px 10px; font: 12px var(--body); cursor: pointer; margin: 4px 6px 0 0; }
+input[type=text] { width: 100%; padding: 10px 12px; font: 15px var(--body); background: var(--hover); color: var(--hi); border: 1px solid var(--line); border-radius: 8px; outline: none; }
+input[type=text]:focus { border-color: var(--sky); }
+#l1 { margin-top: 6px; }
+.sec { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin: 10px 2px 3px; }
+.row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; cursor: pointer; border-radius: 6px; }
+.row.sel, .row:hover { background: var(--hover); }
+.band { flex: 0 0 34px; height: 12px; border-radius: 6px; background: var(--line); }
+.band.act { background: repeating-linear-gradient(45deg, var(--line) 0 4px, transparent 4px 8px); border: 1px solid var(--line); }
+.row .t { flex: 1; color: var(--amber); }
+.row .kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.heads div { display: flex; gap: 10px; align-items: center; padding: 3px 8px; color: var(--muted); font-size: 13px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber); border-radius: 12px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.voice { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.voice label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+#snap { margin-top: 6px; font-size: 13px; min-height: 18px; }
+#l2 { font-size: 13px; }
+#l2 .term { padding: 2px 8px; border-radius: 4px; color: var(--muted); }
+#l2 .term.in1 { background: var(--amber-bg); color: var(--amber); font-weight: 600; }
+.inv { font-size: 12px; margin: 0 0 6px; color: var(--green); } .inv.bad { color: var(--red); }
+#map { flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+#map .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+#trail, #mapAns { padding: 4px 12px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; overflow-x: auto; min-height: 24px; }
+#trail b { color: var(--amber); font-weight: 600; }
+#mapAns.answer { color: var(--green); } #mapAns.refusal { color: var(--amber); } #mapAns.info, #mapAns.note, #mapAns.heard, #mapAns.action { color: var(--sky); }
+#wrap { flex: 1; overflow: auto; min-height: 0; }
+svg { display: block; }
+.edge { fill: none; stroke: var(--line); stroke-width: 1.4; }
+.edge.path { stroke: var(--amber); stroke-width: 3; }
+.node rect.box { fill: var(--glass2); stroke: var(--line); }
+.node text.lab { fill: var(--ink); font-size: var(--fs); } .node.q text.lab { fill: var(--amber); } .node.warn text.lab { fill: var(--amber); }
+.node text.sub { fill: var(--muted); font-size: var(--fs2); }
+.node { cursor: pointer; } .node:hover rect.box { stroke: var(--sky); }
+.node.asked rect.box { stroke: var(--amber); stroke-width: 1.6; }
+.node.here rect.box { stroke: var(--sky); stroke-width: 3; }
+.node.more text.lab { fill: var(--muted); font-style: italic; }
+@media (max-width: 860px) { #talk { flex-direction: column; } body.split #views { flex-direction: column; } }
+</style>
+</head>
+<body>
+<header class="glass">
+  <h1>NL</h1>
+  <span class="tabs" role="tablist"><button class="tab on" id="tabTalk" role="tab">Talk</button><button class="tab" id="tabMap" role="tab">Map</button></span>
+  <button class="pill" id="split" title="both views side by side">side by side: off</button>
+  <span id="status" class="waiting">Looking for an open viewer…</span>
+  <span class="legend">nothing <span class="strip"></span> every element · <span class="band act" style="display:inline-block;width:28px;height:10px;vertical-align:middle"></span> an action</span>
+</header>
+<section id="needs" class="glass">
+  <p><b>No app answered.</b> This tab follows the building open in the viewer: open the viewer (same site, same browser) and this tab links to it. Or load a building file here.</p>
+  <div class="acts">
+    <label class="pill" for="file">load a building file…</label><input id="file" type="file" accept=".db,.sqlite,.sqlite3" hidden>
+    <button class="pill" id="remembered" hidden></button>
+    <button class="pill" id="retry">look for the viewer again</button>
+    <span id="loadMsg" style="font-size:12px;color:var(--muted)"></span>
+  </div>
+</section>
+<div id="views">
+  <section class="view on" id="talk">
+    <div class="card glass">
+      <h2>Talk <small id="turnNo">turn 1</small></h2>
+      <div id="log"></div>
+      <input id="q" type="text" placeholder="Waiting for a building…" autocomplete="off" disabled>
+      <div id="l1"></div>
+      <div class="chips" id="chips"></div>
+      <div class="voice">
+        <label for="heard">Voice (prototype: type what the recogniser <i>heard</i>). Only an item on the list is accepted.</label>
+        <input id="heard" type="text" placeholder="e.g. and on level tree" autocomplete="off" disabled>
+        <div id="snap"></div>
+      </div>
+    </div>
+    <div class="card glass l2">
+      <h2>Everything you can pick now <small id="n2"></small></h2>
+      <p class="inv" id="inv"></p>
+      <div id="l2"></div>
+    </div>
+  </section>
+  <section class="view glass" id="map">
+    <div class="bar">
+      <button class="pill on" id="follow" title="keep the current item centred">follow: on</button>
+      <button class="pill" id="present" title="large text for a projector">presentation: off</button>
+      <button class="pill" id="replay" title="step through the trail again" disabled>replay trail</button>
+      <button class="pill" id="share" title="put the trail in the address, to send or bookmark">copy trail link</button>
+    </div>
+    <div id="trail"></div>
+    <div id="mapAns"></div>
+    <div id="wrap"><svg id="svg"></svg></div>
+  </section>
+</div>
+<script src="../viewer/decoder.js"></script>
+<script src="../viewer/mesh_volume.js"></script>
+<script src="../viewer/provisional_totals.js"></script>
+<script src="../common/help/help_grammar.js"></script>
+<script src="../common/help/help_guid.js"></script>
+<script src="nl_core.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', C = window.NLCore;
+  const log = s => console.log('[NL_TAB] ' + s);
+  const core = C.create({ D: window.BimDecoder, MV: window.BimMeshVolume, HG: window.HelpGrammar, HGuid: window.HelpGuid, PT: window.ProvTotals,
+    channel: 'BroadcastChannel' in window ? new BroadcastChannel('bim-nl') : null, storage: window.localStorage, log });
+  const S = core.S;
+  try { const ix = await (await fetch('../viewer/help/index/en_GB.json')).json(); core.setFeatures(ix.records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '' }))); }
+  catch (e) { log('features not loaded: ' + e.message); }
+
+  // ── views ──
+  const setView = v => { $('talk').classList.toggle('on', v === 'talk'); $('map').classList.toggle('on', v === 'map'); $('tabTalk').classList.toggle('on', v === 'talk'); $('tabMap').classList.toggle('on', v === 'map'); if (v === 'map') draw(); };
+  $('tabTalk').onclick = () => setView('talk'); $('tabMap').onclick = () => setView('map');
+  $('split').onclick = () => { const on = !document.body.classList.contains('split'); document.body.classList.toggle('split', on); $('split').textContent = 'side by side: ' + (on ? 'on' : 'off'); $('split').classList.toggle('on', on); draw(); };
+
+  // ── status + the no-app fallback (never a built-in building) ──
+  function paintStatus() {
+    const st = $('status'); st.className = S.status;
+    st.textContent = S.status === 'linked' ? 'linked to the ' + S.app + ': ' + S.building + ' · ' + S.N.toLocaleString() + ' elements'
+      : S.status === 'local' ? 'your file: ' + S.building + ' · ' + S.N.toLocaleString() + ' elements (no app linked)'
+      : S.status === 'loading' ? 'reading ' + S.building + '…' : S.status === 'needs-file' ? 'no app open — load a building file' : S.status === 'error' ? 'could not read the building' : 'looking for an open viewer…';
+    $('needs').classList.toggle('on', S.status === 'needs-file');
+    const r = S.offer && S.offer.remembered, b = $('remembered');
+    b.hidden = !r; if (r) b.textContent = 'load ' + (r.building || r.dbUrl) + ' (the file the viewer last had open)';
+    const ready = !!S.base; $('q').disabled = !ready; $('heard').disabled = !ready;
+    $('q').placeholder = ready ? 'Start typing — e.g. "do", "fly", "level 2"' : 'Waiting for a building…';
+  }
+  let SQLp = null;
+  function sqlJs() {
+    if (!SQLp) SQLp = new Promise((res, rej) => { const s = document.createElement('script'); s.src = '../viewer/lib/sql-wasm.js'; s.onload = () => initSqlJs({ locateFile: f => '../viewer/lib/' + f }).then(res, rej); s.onerror = () => rej(new Error('sql-wasm.js not loaded')); document.head.appendChild(s); });
+    return SQLp;
+  }
+  const nameOf = u => decodeURIComponent(String(u).split(/[\\/]/).pop().split('?')[0]).replace(/(_extracted|_meta)?\.(db|sqlite3?)$/i, '').replace(/_/g, ' ');
+  async function openBytes(buf, info) { const SQL = await sqlJs(); const db = new SQL.Database(buf); await core.useLocal((s, p) => db.exec(s, p || []), info); }
+  async function openUrl(url, building) {
+    const msg = $('loadMsg');
+    try {
+      const res = await fetch(url); if (!res.ok) throw new Error('HTTP ' + res.status);
+      const total = +res.headers.get('content-length') || 0, rd = res.body.getReader(), parts = []; let got = 0;
+      for (;;) { const c = await rd.read(); if (c.done) break; parts.push(c.value); got += c.value.length; msg.textContent = 'loading… ' + (total ? Math.round(100 * got / total) + '%' : (got / 1048576).toFixed(0) + ' MB'); }
+      const buf = new Uint8Array(got); let o = 0; parts.forEach(p => { buf.set(p, o); o += p.length; });
+      msg.textContent = ''; await openBytes(buf, { building: building || nameOf(url), dbUrl: url, app: 'file' });
+    } catch (e) { msg.textContent = 'could not load ' + url + ': ' + e.message; }
+  }
+  // the app announces its dbUrl relative to its own page (viewer/); an absolute URL is used as given
+  const fromViewer = u => /^[a-z]+:|^\//i.test(u) ? u : '../viewer/' + u;
+  $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('loadMsg').textContent = 'reading ' + f.name + '…'; await openBytes(new Uint8Array(await f.arrayBuffer()), { building: nameOf(f.name), dbUrl: null, app: 'file' }); $('loadMsg').textContent = ''; };
+  $('remembered').onclick = () => { const r = S.offer && S.offer.remembered; if (r) openUrl(fromViewer(r.dbUrl), r.building); };
+  $('retry').onclick = () => { if (!S.source) core.start(); };
+
+  // ── Talk: the conversation, list 1 / list 2, bands, chips, voice ──
+  let rows = [], sel = -1, gen = 0, L2 = [];
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function renderLog() {
+    const box = $('log'); box.innerHTML = '';
+    S.log.forEach(t => {
+      const d = el('div', 'turn ' + t.kind);
+      if (t.q) { const q = el('div', 'q', t.q); if (t.via) q.appendChild(el('span', 'via', t.via)); d.appendChild(q); }
+      d.appendChild(el('div', 'a', t.text));
+      if (t.kind === 'answer' && t.guids && t.guids.length && S.source === 'port') { const b = el('button', 'btn', 'Show in 3D'); b.onclick = () => core.select(t.guids, 'button'); d.appendChild(b); }
+      if (t.askInApp) { const b = el('button', 'btn', 'Ask it in the viewer'); b.onclick = () => core.askInApp(t.q); d.appendChild(b); }
+      if (t.alts && t.alts.length) { const cs = el('div', 'chips'); t.alts.forEach(x => { const c = el('span', 'chip', x); c.title = 'Try this question instead'; c.onclick = () => ask(x, 'chip'); cs.appendChild(c); }); d.appendChild(cs); }
+      if (t.kind === 'answer' && t.table && t.table.vals && t.table.vals.length) {
+        const det = el('details'); det.appendChild(el('summary', null, 'table (' + t.table.vals.length + ' rows' + (t.table.vals.length > 50 ? ', first 50' : '') + ')'));
+        const tb = el('table'), hr = el('tr'); (t.table.cols || []).forEach(c => hr.appendChild(el('th', null, c))); tb.appendChild(hr);
+        t.table.vals.slice(0, 50).forEach(v => { const tr = el('tr'); v.forEach(x => tr.appendChild(el('td', null, x == null ? '—' : String(x)))); tb.appendChild(tr); });
+        det.appendChild(tb); d.appendChild(det);
+      }
+      box.appendChild(d);
+    });
+    box.scrollTop = 1e9; $('turnNo').textContent = 'turn ' + S.turn;
+    const last = S.log[S.log.length - 1], ma = $('mapAns'); ma.className = last ? last.kind : ''; ma.textContent = last ? (last.q ? last.q + ' → ' : '') + last.text : '';
+  }
+  function paintBand(b, c) {
+    if (!c) { b.title = 'a cost or a derived volume is not previewed'; return; }
+    const hue = core.bandHue(c.n);
+    b.style.background = 'hsl(' + hue + ' ' + (c.n > 0 ? '70%' : '78%') + ' var(--band-l))';
+    b.title = c.n.toLocaleString() + ' element' + (c.n === 1 ? '' : 's') + ' — ' + c.summary; b.setAttribute('aria-label', b.title);
+  }
+  function rowFor(t, box) {
+    const r = el('div', 'row'), b = el('span', 'band' + (core.isAct(t) ? ' act' : ''));
+    r.appendChild(b); r.appendChild(el('span', 't', t));
+    const f = core.features().find(x => x.name.toLowerCase() === String(t).toLowerCase());
+    if (f && f.key) r.appendChild(el('span', 'kbd', f.key));
+    if (f) b.title = 'an action: runs ' + f.name + ' in the viewer';
+    r.addEventListener('pointerdown', e => { e.preventDefault(); ask(t, 'picked'); });
+    box.appendChild(r); rows.push({ t, r, b });
+  }
+  function renderL1() {
+    if (!S.base) { $('l1').innerHTML = ''; $('l2').innerHTML = ''; $('inv').textContent = ''; $('n2').textContent = ''; return; }
+    const text = $('q').value, list = core.narrow(text, L2), box = $('l1'), my = ++gen;
+    box.innerHTML = ''; rows = []; sel = -1;
+    if (list === null) {   // the empty box: recent first, then a taste of the menu, then the heads-up
+      L2.forEach(gr => { if (gr.esc || gr.none) return; const pick = gr.terms.slice(0, gr.act ? 6 : 5); if (!pick.length) return; box.appendChild(el('div', 'sec', gr.name)); pick.forEach(t => rowFor(t, box)); });
+      const hu = core.headsUp();
+      if (hu.length) { box.appendChild(el('div', 'sec', 'Not on the menu today')); const w = el('div', 'heads');
+        hu.forEach(x => { const d = el('div'), b = el('span', 'band'); b.style.background = 'hsl(0 78% var(--band-l))'; b.style.opacity = '.45'; d.appendChild(b); d.appendChild(document.createTextNode(x)); w.appendChild(d); }); box.appendChild(w); }
+    } else list.forEach(t => rowFor(t, box));
+    const qs = rows.filter(x => !core.isAct(x.t));   // the bands: ONE batch of queries for every row shown; a newer keystroke drops the old batch
+    core.countsOf(qs.map(x => x.t)).then(cs => { if (my !== gen) return; qs.forEach((x, i) => paintBand(x.b, cs[i])); }).catch(e => log('bands: ' + e.message));
+    const shown = rows.map(x => x.t), ok = core.subsetOk(shown, L2), all = core.flat(L2);
+    $('inv').className = 'inv' + (ok ? '' : ' bad');
+    $('inv').textContent = (ok ? '✓ everything offered is on this list' : '✗ an offer left the list') + (list ? ' — ' + shown.length + ' of ' + all.length + ' still fit what is typed' : '');
+    const hit = new Set(shown), b2 = $('l2'); b2.innerHTML = '';
+    L2.forEach(gr => { b2.appendChild(el('div', 'sec', gr.name + ' (' + gr.terms.length + ')')); gr.terms.forEach(t => b2.appendChild(el('div', 'term' + (hit.has(t) ? ' in1' : ''), t))); });
+    $('n2').textContent = all.length + ' items';
+  }
+  function refresh() { L2 = core.l2(); renderL1(); renderLog(); }
+  async function ask(q, via) {
+    $('q').value = ''; const t = await core.ask(q, via);
+    if (t && t.kind === 'focus') { $('q').focus(); return; }
+    if (t && t.q && (t.kind === 'answer' || t.kind === 'action' || t.kind === 'info') && mapRoot) { here = await core.locate(mapRoot, t.kind === 'action' ? t.name : t.q); draw(); centre(); }
+    refresh();
+  }
+  const qi = $('q');
+  qi.addEventListener('input', renderL1);
+  qi.addEventListener('keydown', e => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) { sel = e.key === 'ArrowDown' ? Math.min(sel + 1, rows.length - 1) : Math.max(sel - 1, -1); rows.forEach((x, i) => x.r.classList.toggle('sel', i === sel)); e.preventDefault(); }
+    if (e.key === 'Tab' && rows.length && qi.value.trim()) { e.preventDefault(); qi.value = rows[Math.max(sel, 0)].t; renderL1(); }
+    if (e.key === 'Enter') { e.preventDefault(); ask(sel >= 0 && rows[sel] ? rows[sel].t : qi.value, sel >= 0 ? 'picked' : 'typed'); }
+  });
+  $('heard').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    const heard = e.target.value, t = core.snap(heard);
+    if (t) { $('snap').style.color = 'var(--green)'; $('snap').textContent = 'heard “' + heard + '” → “' + t + '”'; e.target.value = ''; ask(t, 'voice'); }
+    else { $('snap').style.color = 'var(--amber)'; $('snap').textContent = 'heard “' + heard + '” → not one of the choices (nothing runs). Say “what can I say”.'; }
+  });
+
+  // ── Map: the lazy hydra over the same state ──
+  let mapRoot = null, here = null, SC = 1, follow = true, playing = false;
+  const W0 = 220, H0 = 42, GX0 = 54, GY0 = 8, TOP = C.TOP, hashTrail = C.parseTrail(location.hash);
+  function visible(node, depth, out) {
+    node.depth = depth; out.push(node);
+    if (node.open && node._kids) {
+      const show = node._kids.slice(0, node.shown || TOP);
+      if (node._kids.length > show.length) { if (!node._more) node._more = { more: node, parent: node }; node._more.label = '+ ' + (node._kids.length - show.length) + ' more'; }
+      node._ch = show.concat(node._kids.length > show.length ? [node._more] : []); node._ch.forEach(c => visible(c, depth + 1, out));
+    } else node._ch = [];
+    return out;
+  }
+  function place(node, st) { const H = H0 * SC, GY = GY0 * SC; if (!node._ch.length) { node.y = st.y; st.y += H + GY; } else { node._ch.forEach(c => place(c, st)); node.y = (node._ch[0].y + node._ch[node._ch.length - 1].y) / 2; } node.x = 12 + node.depth * (W0 * SC + GX0 * SC); }
+  const band = n => { const h = core.bandHue(n); return h == null ? null : 'hsl(' + h + ' ' + (n > 0 ? '70%' : '78%') + ' var(--band-l))'; };
+  function draw() {
+    const svg = $('svg'); svg.innerHTML = '';
+    const keys = new Set(core.trailKeys());
+    $('trail').innerHTML = ''; $('trail').appendChild(document.createTextNode(S.trail.length ? 'Trail: ' : 'Trail: (your picks and questions appear here, in order)'));
+    S.trail.forEach((t, i) => { if (i) $('trail').appendChild(document.createTextNode(' → ')); const s = i === S.trail.length - 1 ? el('b', null, t.label) : document.createTextNode(t.label); $('trail').appendChild(s); });
+    $('replay').disabled = !S.trail.length && !hashTrail.length;
+    if (!mapRoot) return;
+    const W = W0 * SC, H = H0 * SC, all = visible(mapRoot, 0, []); place(mapRoot, { y: 12 });
+    const onPath = new Set(); for (let n = here; n; n = n.parent) onPath.add(n);
+    svg.setAttribute('width', Math.max(...all.map(n => n.x)) + W + 20); svg.setAttribute('height', Math.max(...all.map(n => n.y)) + H + 20);
+    const mk = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
+    all.forEach(n => n._ch.forEach(c => { const x1 = n.x + W, y1 = n.y + H / 2, x2 = c.x, y2 = c.y + H / 2, mx = (x1 + x2) / 2;
+      mk('path', { class: 'edge' + (onPath.has(c) && onPath.has(n) ? ' path' : ''), d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` }); }));
+    const max = SC > 1 ? 23 : 27;
+    all.forEach(n => {
+      const asked = (n.q && keys.has(n.q)) || (n.act && keys.has(n.act));
+      const g = mk('g', { class: 'node' + (n.q ? ' q' : '') + (n.more ? ' more' : '') + (n.warn ? ' warn' : '') + (asked ? ' asked' : '') + (n === here ? ' here' : ''), transform: `translate(${n.x},${n.y})` });
+      mk('rect', { class: 'box', width: W, height: H, rx: 6 * SC }, g);
+      const col = n.red ? 'hsl(0 78% var(--band-l))' : band(n.n);
+      if (col) mk('rect', { x: 0, y: 0, width: 7 * SC, height: H, rx: 3, fill: col }, g);
+      else if (n.act) mk('rect', { x: 1, y: 1, width: 6 * SC, height: H - 2, rx: 3, fill: 'none', stroke: 'var(--muted)', 'stroke-dasharray': '3 2' }, g);
+      const sub = n.sub != null && n.sub !== '' ? n.sub : (n.n != null ? n.n.toLocaleString() + ' element' + (n.n === 1 ? '' : 's') : '');
+      const lab = mk('text', { class: 'lab', x: 14 * SC, y: (sub || n.kids) ? 17 * SC : 25 * SC }, g); lab.textContent = n.label.length > max ? n.label.slice(0, max - 1) + '…' : n.label;
+      if (sub || n.kids) { const s = mk('text', { class: 'sub', x: 14 * SC, y: 33 * SC }, g); s.textContent = (n.kids ? (n.open ? '▾ ' : '▸ ') : '') + sub; }
+      const tt = mk('title', {}, g); tt.textContent = (n.q ? 'Ask: ' + n.q : n.act ? 'Do: ' + n.act : n.label) + (n.n != null ? ' — ' + n.n.toLocaleString() + ' elements' : '') + (n.info ? ' (a count)' : '');
+      g.addEventListener('click', () => pick(n));
+    });
+  }
+  function centre() { if (!follow || !$('map').offsetParent) return; const g = document.querySelector('.node.here'); if (g) g.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }); }
+  async function pick(n) {
+    if (n.more) { n.more.shown = (n.more.shown || TOP) + TOP; return draw(); }
+    if (n.kids) { if (!n._kids) { try { await core.grow(n); } catch (e) { log('grow: ' + e.message); return; } } n.open = !n.open; }
+    if (n.act) { here = n; core.pickFeature(n.act, 'map'); refresh(); }
+    else if (n.q) { here = n; await core.ask(n.q, 'from the map'); refresh(); }
+    draw(); if (n.q || n.act) centre();
+  }
+  async function newMap() { mapRoot = core.mapRoot(); here = null; if (mapRoot) { try { await core.grow(mapRoot); } catch (e) { log('map: ' + e.message); } } draw(); }
+  $('follow').onclick = () => { follow = !follow; $('follow').textContent = 'follow: ' + (follow ? 'on' : 'off'); $('follow').classList.toggle('on', follow); };
+  $('present').onclick = () => { const on = !document.body.classList.contains('present'); document.body.classList.toggle('present', on); SC = on ? 1.55 : 1; $('present').textContent = 'presentation: ' + (on ? 'on' : 'off'); $('present').classList.toggle('on', on); draw(); centre(); };
+  $('share').onclick = () => { const keys = core.trailKeys(); location.hash = C.trailHash(keys);
+    try { navigator.clipboard.writeText(location.href); $('trail').textContent = 'Trail link copied (' + keys.length + ' steps).'; } catch (e) { $('trail').textContent = 'The trail link is in the address bar.'; } };
+  $('replay').onclick = async () => {
+    if (playing || !S.base) return; playing = true;
+    const keys = S.trail.length ? core.trailKeys() : hashTrail.slice(); S.trail.length = 0;
+    for (const k of keys) { if (mapRoot) here = await core.locate(mapRoot, k); await core.ask(k, 'replay'); refresh(); draw(); centre(); await new Promise(r => setTimeout(r, 2200)); }
+    playing = false;
+  };
+
+  // ── one state, both views ──
+  core.on(ev => {
+    if (ev.type === 'status') paintStatus();
+    if (ev.type === 'building') { newMap(); refresh(); }
+    if (ev.type === 'turn' || ev.type === 'reset') renderLog();
+    if (ev.type === 'trail') draw();
+    if (ev.type === 'asked' && mapRoot && !playing) core.locate(mapRoot, ev.q).then(n => { here = n; core.trailPush(ev.q, ev.q); draw(); centre(); refresh(); });
+  });
+  paintStatus(); draw();
+  const st = await core.start();
+  if (st === 'needs-file') {   // a ?db= the user gave is loaded; otherwise the page waits for the user (never a built-in sample)
+    const p = new URLSearchParams(location.search).get('db');
+    if (p) openUrl(p);
+  }
+  if (hashTrail.length) $('trail').textContent = 'A shared trail of ' + hashTrail.length + ' steps is loaded: press replay.';
+})();
+</script>
+</body>
+</html>
