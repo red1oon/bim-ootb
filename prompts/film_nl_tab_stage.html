@@ -51,6 +51,7 @@
   // The video's own timestamps drift from the page while software GL is busy; the assembler decodes this strip per frame instead, then paints the strip over.
   const clk = document.getElementById('clk').getContext('2d');
   (function tick() { const v = Math.floor(performance.now() / 40) & 0xffff; for (let b = 0; b < 16; b++) { clk.fillStyle = (v >> (15 - b)) & 1 ? '#fff' : '#000'; clk.fillRect(b * 12, 0, 12, 6); } requestAnimationFrame(tick); })();
+  window.stageLeft = url => { document.getElementById('viewer').src = url; return true; };   // Part 2 (voice) ch. 6/7: the left pane switches app (viewer -> ERP -> viewer); the leaving app's pagehide says bye and the NL tab relinks
   window.stageTwo = () => { nl.src = '../nl/index.html'; document.body.classList.add('two'); return true; };
 </script>
 </body>

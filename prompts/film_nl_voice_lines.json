@@ -1,0 +1,56 @@
+{
+ "_note": "Part 2 film (prompts/FILM_NL_TALKBOX.md PART 2): the USER's spoken lines (third voice, Kokoro British male, distinct from the narrators F=af_kore / M=am_onyx). Each is played into the page's fake microphone during the take; `term` = the list-2 term it must snap to (checked against the take's \u00a7NL_VOICE snap line, never assumed).",
+ "voice": "bm_george",
+ "lines": [
+  {
+   "id": "u_help1",
+   "text": "Help me.",
+   "term": "help me"
+  },
+  {
+   "id": "u_slabs",
+   "text": "How many slabs?",
+   "term": "how many slabs"
+  },
+  {
+   "id": "u_level2",
+   "text": "And on level two?",
+   "term": "and on level 2"
+  },
+  {
+   "id": "u_night",
+   "text": "Night.",
+   "term": "Night"
+  },
+  {
+   "id": "u_sun",
+   "text": "Sun palette.",
+   "term": "Sun \u00b7 Palette"
+  },
+  {
+   "id": "u_roof",
+   "text": "Show me the roof.",
+   "term": null
+  },
+  {
+   "id": "u_help2",
+   "text": "Help me.",
+   "term": "help me"
+  },
+  {
+   "id": "u_sales",
+   "text": "Sales order.",
+   "term": "Sales Order"
+  },
+  {
+   "id": "u_export",
+   "text": "Export.",
+   "term": "Export"
+  },
+  {
+   "id": "u_yes",
+   "text": "Yes.",
+   "term": "yes"
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "kicker": "PRIOR ART  ·  WHAT IT BRINGS",
+ "left_t": "What we learned from others",
+ "left": [
+  [
+   "NLMenu, Texas Instruments (1983)",
+   "offer only the words that can be understood next, so every sentence is understood"
+  ],
+  [
+   "VoiceXML and SRGS grammars",
+   "what can be said depends on where you are in the conversation"
+  ],
+  [
+   "Rhasspy",
+   "an offline, open-source voice assistant that listens for a fixed list of sentences"
+  ],
+  [
+   "Voice-menu patents",
+   "US5890122, US20060136221, US20150279389, US10019993: voice commands tied to the menu on screen"
+  ],
+  [
+   "Windows Voice Access, Talon",
+   "\"what can I say\" lists what is possible right now"
+  ],
+  [
+   "PRECISE (2004)",
+   "answer what can be answered soundly, and refuse the rest"
+  ]
+ ],
+ "right_t": "What this adds",
+ "right": [
+  [
+   "A fresh list every turn, from your own file",
+   "the recogniser may hear only the model's own questions and features, or the company's own menu: {VOSK_NUM}"
+  ],
+  [
+   "Offline, no server",
+   "the speech model stays in the browser after one download; no audio leaves the machine"
+  ],
+  [
+   "BIM and ERP the same way",
+   "one tree and one voice for the viewer's features and the ERP's menu; a final act (Export) waits for a spoken yes"
+  ],
+  [
+   "Checked in this take",
+   "{TAKE_NUM}"
+  ]
+ ],
+ "foot": [
+  "Prior art searched 2026-12-04 on vendor, standards and patent-number pages, one search each; no patent search, and none of these tools was run on this model.",
+  "If any fact here is not correct, please contact the author: red1org@gmail.com"
+ ]
+}
