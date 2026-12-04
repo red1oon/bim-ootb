@@ -20,12 +20,15 @@
  * EPOCH. Bundles carry business envelopes as `enc:<epoch>:<b64(iv‖ct)>` (op_hash stays plaintext; identity ops and heads
  * stay plaintext). A device derives its epoch keys at fold time from the KEYGRANTs addressed to it (ECDH(its private key,
  * granter public key) → HKDF-SHA256 → AES-KW) — no symmetric key is ever stored. Ops it cannot open yet wait in cl_sealed.
+ * ERPSecurity §31 (Witness: W-PQ): a recipient with a KEM key (roster `kem`, ENROLL `kem_pk`) gets a HYBRID grant: ML-KEM-768 shared secret
+ * appended to the ECDH bits before HKDF (salt '-pq1', info bound to the ciphertext `kem_ct`), so a carrier copied today stays closed if P-256 falls.
  */
 (function (global) {
   'use strict';
   function _dep(n, f) { return global[n] || (typeof require === 'function' ? require('./' + f) : null); }
   var ENV = _dep('CommEnvelope', 'comm_envelope.js'), ORD = _dep('CommOrder', 'comm_order.js');
   var ROS = _dep('CommRoster', 'comm_roster.js'), ADM = _dep('CommAdmit', 'comm_admit.js');
+  var KEM = (function () { var m = global.NobleMlKem; if (!m && typeof require === 'function') { try { m = require('../lib/noble-ml-kem.js'); } catch (e) { m = null; } } return m && m.ml_kem768 ? m.ml_kem768 : null; })();      // §31: absent lib = classic grants, logged
 
   var SCHEMA = [
     'CREATE TABLE IF NOT EXISTS cl_self (kid TEXT PRIMARY KEY, space TEXT, person_uu TEXT, next_seq INTEGER, head_hash TEXT, bundled_to INTEGER)',
@@ -60,17 +63,30 @@
   function _unb64(t) { if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(String(t), 'base64')); var s = atob(String(t)), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
   var _aad = function (space, epoch, aud) { return new TextEncoder().encode('bim-comm-op|' + space + '|' + epoch + (aud ? '|' + aud : '')); };      // §45.11: an audience-sealed op cannot be moved to another audience
   // the KEK for one grant: ECDH(my private, their public) → HKDF-SHA256 (bound to space, epoch, from, to) → AES-KW-256
-  async function _kek(priv, pubJwk, space, epoch, from, to, aud) {
+  // §31 hybrid: kss = the ML-KEM-768 shared secret of this grant, kct = its ciphertext (base64): ikm = ECDH bits ‖ kss, salt '-pq1', info + '|' + sha256(kct)
+  async function _kek(priv, pubJwk, space, epoch, from, to, aud, kss, kct) {
     var pub = await _sub().importKey('jwk', ROS.dhOf(pubJwk), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
-    var bits = await _sub().deriveBits({ name: 'ECDH', public: pub }, priv, 256);
-    var hk = await _sub().importKey('raw', bits, 'HKDF', false, ['deriveKey']);
-    return _sub().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode('bim-comm-keygrant'),
-      info: new TextEncoder().encode(space + '|' + epoch + '|' + from + '|' + to + (aud ? '|' + aud : '')) }, hk, { name: 'AES-KW', length: 256 }, false, ['wrapKey', 'unwrapKey']);
+    var ikm = new Uint8Array(await _sub().deriveBits({ name: 'ECDH', public: pub }, priv, 256)), salt = 'bim-comm-keygrant', info = space + '|' + epoch + '|' + from + '|' + to + (aud ? '|' + aud : '');
+    if (kss) { var both = new Uint8Array(ikm.length + kss.length); both.set(ikm, 0); both.set(kss, ikm.length); ikm = both; salt += '-pq1'; info += '|' + await _shaHex(kct); }
+    var hk = await _sub().importKey('raw', ikm, 'HKDF', false, ['deriveKey']);
+    return _sub().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode(salt),
+      info: new TextEncoder().encode(info) }, hk, { name: 'AES-KW', length: 256 }, false, ['wrapKey', 'unwrapKey']);
+  }
+  async function _shaHex(t) { return Array.prototype.map.call(new Uint8Array(await _sub().digest('SHA-256', new TextEncoder().encode(String(t)))), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
+  var _kemSkMemo = new WeakMap();
+  function _kemSk(dev) { var k = _kemSkMemo.get(dev); if (!k) { k = KEM.keygen(dev.kemSeed).secretKey; _kemSkMemo.set(dev, k); } return k; }
+  // one grant: { wrapped, kem_ct? }. kemPk (the recipient's roster `kem`) -> hybrid; absent -> classic, exactly as before §31
+  async function _grantWrap(key, priv, pubJwk, space, epoch, from, to, aud, kemPk) {
+    var kss = null, kct = null;
+    if (kemPk && KEM) { var e = KEM.encapsulate(_unb64(kemPk)); kss = e.sharedSecret; kct = _b64(e.cipherText); }
+    var out = { wrapped: _b64(await _sub().wrapKey('raw', key, await _kek(priv, pubJwk, space, epoch, from, to, aud, kss, kct), 'AES-KW')) }; if (kct) out.kem_ct = kct; return out;
   }
   async function _newSpaceKey() { return _sub().generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']); }
-  async function _wrap(key, priv, pubJwk, space, epoch, from, to, aud) { return _b64(await _sub().wrapKey('raw', key, await _kek(priv, pubJwk, space, epoch, from, to, aud), 'AES-KW')); }
-  async function _unwrap(wrapped, priv, pubJwk, space, epoch, from, to, aud) {
-    return _sub().unwrapKey('raw', _unb64(wrapped), await _kek(priv, pubJwk, space, epoch, from, to, aud), 'AES-KW', { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  async function _wrap(key, priv, pubJwk, space, epoch, from, to, aud) { return (await _grantWrap(key, priv, pubJwk, space, epoch, from, to, aud, null)).wrapped; }
+  // kemCt + dev (§31): a hybrid grant opens only with the recipient's KEM secret; a classic grant (no kemCt) opens as before
+  async function _unwrap(wrapped, priv, pubJwk, space, epoch, from, to, aud, kemCt, dev) {
+    var kss = null; if (kemCt) { if (!KEM || !dev || !dev.kemSeed) throw new Error('hybrid grant: no KEM secret'); kss = KEM.decapsulate(_unb64(kemCt), _kemSk(dev)); }
+    return _sub().unwrapKey('raw', _unb64(wrapped), await _kek(priv, pubJwk, space, epoch, from, to, aud, kss, kemCt), 'AES-KW', { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
   }
   async function _seal(env, key, epoch, space, aud) {       // aud (§45.11): sealed to one audience, `enc:<epoch>@<aud>:<b64>`; no aud = the space key, `enc:<epoch>:<b64>`, exactly as before
     var iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
@@ -420,8 +436,8 @@
       if (self.dhPrivateKey && R.ok) for (var g of R.grants) {
         if (g.kid !== self.kid) continue;
         var from = R.devices[g.from_kid]; if (!from || !from.dh) continue;
-        var ck = g.wrapped + '|' + g.from_kid + '|' + g.epoch + '|' + (g.aud || '') + '|' + from.dh.x + ',' + from.dh.y, k = _openCache.get(ck);
-        if (k === undefined) { try { k = await _unwrap(g.wrapped, self.dhPrivateKey, from.dh, space, g.epoch, g.from_kid, self.kid, g.aud); } catch (e) { k = _NOKEY; } _openCache.set(ck, k); }
+        var ck = g.wrapped + '|' + g.from_kid + '|' + g.epoch + '|' + (g.aud || '') + '|' + from.dh.x + ',' + from.dh.y + '|' + (g.kem_ct || ''), k = _openCache.get(ck);
+        if (k === undefined) { try { k = await _unwrap(g.wrapped, self.dhPrivateKey, from.dh, space, g.epoch, g.from_kid, self.kid, g.aud, g.kem_ct, self); } catch (e) { k = _NOKEY; } _openCache.set(ck, k); }
         if (k === _NOKEY) continue;                                                             // a grant that does not open is not a key
         if (g.aud) ((ar[g.aud] = ar[g.aud] || {})[g.epoch] = ar[g.aud][g.epoch] || []).push({ key: k, origin: g.origin });       // §45.11: {aud: {epoch: [{key, origin}]}}
         else (ring[g.epoch] = ring[g.epoch] || []).push(k);
@@ -612,9 +628,10 @@
     }
 
     // identity helpers (the ops §11.5 names)
-    async function grantKey(kid, dhJwk, epoch, key, aud, origin) {     // one KEYGRANT: the epoch key wrapped for device `kid` (§13.2); with aud/origin (§45.11) an AUDIENCE key of that epoch
-      var wrapped = await _wrap(key, self.dhPrivateKey, dhJwk, space, epoch, self.kid, kid, aud);
-      var params = { kid: kid, epoch: epoch, from_kid: self.kid, wrapped: wrapped }; if (aud) { params.aud = aud; params.origin = origin; }
+    async function grantKey(kid, dhJwk, epoch, key, aud, origin, kemPk) {     // one KEYGRANT: the epoch key wrapped for device `kid` (§13.2); with aud/origin (§45.11) an AUDIENCE key of that epoch; kemPk (§31) = the recipient's roster `kem` -> hybrid
+      var w = await _grantWrap(key, self.dhPrivateKey, dhJwk, space, epoch, self.kid, kid, aud, kemPk);
+      var params = { kid: kid, epoch: epoch, from_kid: self.kid, wrapped: w.wrapped }; if (w.kem_ct) params.kem_ct = w.kem_ct; if (aud) { params.aud = aud; params.origin = origin; }
+      log('§PQ_GRANT mode=' + (w.kem_ct ? 'hybrid' : 'classic') + ' from=' + self.kid.slice(0, 12) + ' to=' + String(kid).slice(0, 12) + ' epoch=' + epoch + (aud ? ' aud=' + aud : '') + (w.kem_ct ? '' : ' reason=' + (KEM ? 'recipient-no-kem' : 'lib-absent')));
       return author({ target: { table: 'comm_device', uu: await ROS.devUU(kid) }, refs: [await ROS.epochUU(space, epoch)], body: { op_type: 'KEYGRANT', params: params } });
     }
     // §45.11 audience keys, a HUB device's housekeeping (and at enroll): at the newest epoch every audience ('hub', 'p_<person>' of every person with a non-hub device) has a key whose origin is eligible;
@@ -633,7 +650,7 @@
       function mayGrant(k) { return role.comm_admin || R.devices[k].person === me.person; }
       async function give(aud, epoch, key, origin) {
         for (var k of active) { if (have[k + '#' + aud + '#' + epoch] || !mayGrant(k) || !eligForGrant(aud, k, R)) continue;
-          await grantKey(k, R.devices[k].dh, epoch, key, aud, origin); have[k + '#' + aud + '#' + epoch] = 1; n++; if (rep) rep.granted++;
+          await grantKey(k, R.devices[k].dh, epoch, key, aud, origin, R.devices[k].kem); have[k + '#' + aud + '#' + epoch] = 1; n++; if (rep) rep.granted++;
           log('§COMM_KEY kid=' + self.kid + ' aud-grant to=' + k + ' aud=' + aud + ' epoch=' + epoch + ' origin=' + origin.slice(0, 12)); } }
       for (var aud of Object.keys(auds).sort()) {                      // 1. create the key of an audience that has no eligible-origin key at the newest epoch
         var has = ((ar[aud] || {})[ep] || []).some(function (e) { return holdsOf(aud, e.origin, R); });
@@ -647,18 +664,18 @@
       var g = await author({ target: { table: 'comm_space', uu: await ROS.spaceUU(space) }, body: { op_type: 'GENESIS', params: params } });
       var f = params.founder || {};
       if (ROS.dhOf(f.dh_jwk) && f.kid === self.kid && self.dhPrivateKey) {      // the founder creates epoch 1 and grants it to itself
-        await grantKey(self.kid, f.dh_jwk, 1, await _newSpaceKey()); log('§COMM_KEY kid=' + self.kid + ' epoch=1 founder-grant space=' + space.slice(0, 12));
+        await grantKey(self.kid, f.dh_jwk, 1, await _newSpaceKey(), undefined, undefined, ROS.kemOf(f.kem_pk)); log('§COMM_KEY kid=' + self.kid + ' epoch=1 founder-grant space=' + space.slice(0, 12));
       }
       return g;
     }
     async function addPerson(p) { return author({ target: { table: 'comm_person', uu: String(p.person_uu).toLowerCase() }, body: { op_type: 'PERSON', params: p } }); }
     // dhJwk is OPTIONAL: with it the enroller also grants every epoch key it holds, in the same visit (§13.2); without it the
     // device is enrolled but holds no key, so it cannot read business ops.
-    async function enroll(kid, jwk, personUu, dhJwk) {
-      var params = { kid: kid, jwk: jwk, person_uu: String(personUu).toLowerCase() }; if (dhJwk) params.dh_jwk = dhJwk;
+    async function enroll(kid, jwk, personUu, dhJwk, kemPk) {      // kemPk (§31, optional): the device's ML-KEM-768 public key; with it every grant to the device is hybrid
+      kemPk = ROS.kemOf(kemPk); var params = { kid: kid, jwk: jwk, person_uu: String(personUu).toLowerCase() }; if (dhJwk) params.dh_jwk = dhJwk; if (kemPk) params.kem_pk = kemPk;
       var r = await author({ target: { table: 'comm_device', uu: await ROS.devUU(kid) }, refs: [String(personUu).toLowerCase()], body: { op_type: 'ENROLL', params: params } });
       if (dhJwk && self.dhPrivateKey) { var ring = await keyring(), n = 0;
-        for (var ep of Object.keys(ring).map(Number).sort()) { await grantKey(kid, dhJwk, ep, ring[ep][0]); n++; }
+        for (var ep of Object.keys(ring).map(Number).sort()) { await grantKey(kid, dhJwk, ep, ring[ep][0], undefined, undefined, kemPk); n++; }
         log('§COMM_KEY kid=' + self.kid + ' enroll=' + kid + ' granted_epochs=' + n);
         await audKeys(null); }                                                                  // §45.11: the same visit - the pair key(s) of the new device's audiences
       return r;
@@ -804,7 +821,7 @@
         var epoch = R.epoch + 1, key = await _newSpaceKey();
         await author({ target: { table: 'comm_epoch', uu: await ROS.epochUU(space, epoch) }, body: { op_type: 'REKEY', params: { epoch: epoch, excludes: need } } });
         var n = 0, kids = Object.keys(R.devices).sort();
-        for (var k of kids) { if (R.revokes[k] != null || !R.devices[k].dh) continue; await grantKey(k, R.devices[k].dh, epoch, key); n++; }
+        for (var k of kids) { if (R.revokes[k] != null || !R.devices[k].dh) continue; await grantKey(k, R.devices[k].dh, epoch, key, undefined, undefined, R.devices[k].kem); n++; }
         rep.granted += n; log('§COMM_REKEY kid=' + self.kid + ' epoch=' + epoch + ' excludes=' + need.join(',') + ' grants=' + n);
         L = await cur(); R = L.roster; ring = await keyring();
       }
@@ -813,7 +830,7 @@
       for (var kid of Object.keys(R.devices).sort()) { var d = R.devices[kid];
         if (kid === self.kid || R.revokes[kid] != null || !d.dh || !(role.comm_admin || d.person === me.person)) continue;
         for (var ep of Object.keys(ring).map(Number).sort()) { if (have[kid + '#' + ep]) continue;
-          await grantKey(kid, d.dh, ep, ring[ep][0]); rep.granted++; log('§COMM_KEY kid=' + self.kid + ' repair-grant to=' + kid + ' epoch=' + ep); } }
+          await grantKey(kid, d.dh, ep, ring[ep][0], undefined, undefined, d.kem); rep.granted++; log('§COMM_KEY kid=' + self.kid + ' repair-grant to=' + kid + ' epoch=' + ep); } }
       await audKeys(rep);                                                  // §45.11: the audience (pair) keys of a mailbox space
     }
 
@@ -1072,7 +1089,7 @@
     var kp = await globalThis.crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
     var jwk = await globalThis.crypto.subtle.exportKey('jwk', kp.publicKey);
     var pub = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y };
-    return ensureDh({ kid: await ROS.kidOf(pub), privateKey: kp.privateKey, pubJwk: pub });
+    return ensureKem(await ensureDh({ kid: await ROS.kidOf(pub), privateKey: kp.privateKey, pubJwk: pub }));
   }
   // CL8: the second key pair, for key exchange (P-256 signing keys cannot do ECDH). Private part non-extractable.
   // Also upgrades a device object saved before CL8 (no dh keys yet) — it is only useful if done BEFORE the device is enrolled.
@@ -1082,11 +1099,21 @@
     var dj = await globalThis.crypto.subtle.exportKey('jwk', dk.publicKey);
     dev.dhPrivateKey = dk.privateKey; dev.dhPubJwk = { kty: dj.kty, crv: dj.crv, x: dj.x, y: dj.y }; return dev;
   }
+  // §31: the third key, ML-KEM-768 (no WebCrypto ML-KEM yet): a 64-byte seed kept in the device record like the ECDH key; kemPub (base64) is published at enroll.
+  // Custody: extractable bytes, but code inside the page can already use the ECDH key, so the hybrid's page-level exposure is unchanged; it defends the CARRIER.
+  // Lib absent -> no-op, logged once (§PQ_OFF): grants to this device stay classic.
+  var _pqOffLogged = false;
+  function ensureKem(dev) {
+    if (dev.kemSeed && dev.kemPub) return dev;
+    if (!KEM) { if (!_pqOffLogged) { _pqOffLogged = true; console.log('§PQ_OFF noble-ml-kem.js not loaded: this device gets no KEM key, grants to it stay classic'); } return dev; }
+    var seed = globalThis.crypto.getRandomValues(new Uint8Array(64)); dev.kemSeed = seed; dev.kemPub = _b64(KEM.keygen(seed).publicKey); return dev;
+  }
   // a new space: the founder's genesis params and the space id they hash to (the invite)
   async function newSpace(name, founder, personUu, personName, adRoleId, nsOpts) {
     var nonce = _hex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
     var params = { name: name, nonce: nonce, founder: { kid: founder.kid, jwk: founder.pubJwk, person_uu: String(personUu).toLowerCase(), name: personName, ad_role_id: adRoleId } };
     if (founder.dhPubJwk) params.founder.dh_jwk = founder.dhPubJwk;       // CL8: the founder's key-exchange key makes this an encrypted space
+    if (founder.dhPubJwk && founder.kemPub) params.founder.kem_pk = founder.kemPub;       // §31: and its KEM key makes the founder's own grants hybrid
     if (nsOpts && nsOpts.base !== undefined && nsOpts.base !== null) {      // §13.12.I.1: the shared loaded DB this space sits on; the space id hashes it (a different base = a different space)
       var bp = ROS.baseProblem(nsOpts.base); if (bp) throw new Error('newSpace: invalid base (' + bp + ')');
       params.base = { name: nsOpts.base.name, sha256: nsOpts.base.sha256 };
@@ -1122,7 +1149,7 @@
              message: 'Your copy of ' + info.name + ' is not the team\'s (yours ' + (have ? have.slice(0, 12) : 'unknown') + ', the team\'s ' + want.slice(0, 12) + (info.version ? ', version ' + info.version : '') + '). Update it, then try again.' };
   }
 
-  var API = { _t: { seal: _seal, openText: _openText, wrap: _wrap, newKey: _newSpaceKey }, open: open, newDevice: newDevice, ensureDh: ensureDh, newSpace: newSpace, baseFromBytes: baseFromBytes, checkBase: checkBase, kidOf: function (j) { return ROS.kidOf(j); } };
+  var API = { _t: { seal: _seal, openText: _openText, wrap: _wrap, newKey: _newSpaceKey, grantWrap: _grantWrap, unwrap: _unwrap }, open: open, newDevice: newDevice, ensureDh: ensureDh, ensureKem: ensureKem, pqAvailable: function () { return !!KEM; }, newSpace: newSpace, baseFromBytes: baseFromBytes, checkBase: checkBase, kidOf: function (j) { return ROS.kidOf(j); } };
   global.CommStore = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

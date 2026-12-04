@@ -51,7 +51,7 @@
 <script src="../../erp/crud_core.js"></script>
 <script src="../../erp/ad_access.js"></script>
 <script src="team_defaults.js"></script><script src="comm_envelope.js"></script><script src="comm_order.js"></script><script src="team_keys.js"></script><script src="comm_roster.js"></script>
-<script src="comm_admit.js"></script><script src="comm_pipe.js"></script><script src="comm_opaque_pipe.js"></script><script src="comm_join.js"></script><script src="comm_store.js"></script><script src="comm_visitlog.js"></script>
+<script src="comm_admit.js"></script><script src="comm_pipe.js"></script><script src="comm_opaque_pipe.js"></script><script src="comm_join.js"></script><script src="../lib/noble-ml-kem.js"></script><script src="comm_store.js"></script><script src="comm_visitlog.js"></script>
 <script>
 (function () {
   'use strict';
@@ -191,7 +191,7 @@
     cfg.space = pi.space; cfg.founder = false;
     if (pi.J) { cfg.opaque = true; cfg.lane = randHex(32); cfg.joinJ = CommJoin.b64u(pi.J); cfg.mycode = sasText(await CommJoin.sas(pi.J, dev.kid)); }
     await openStore();
-    var rqBytes = new TextEncoder().encode(JSON.stringify({ space: cfg.space, kid: dev.kid, jwk: dev.pubJwk, dh_jwk: dev.dhPubJwk, person_uu: dev.person_uu, name: 'device ' + codeOf(dev.kid) }));
+    var rqBytes = new TextEncoder().encode(JSON.stringify({ space: cfg.space, kid: dev.kid, jwk: dev.pubJwk, dh_jwk: dev.dhPubJwk, kem_pk: dev.kemPub, person_uu: dev.person_uu, name: 'device ' + codeOf(dev.kid) }));
     if (pi.J) await joinPipeOf(pi.J).putMany([{ name: 's/' + cfg.space + '/j/req/' + dev.kid, bytes: rqBytes }]);          // sealed, fixed size, hash-named: the carrier learns nothing about who asks
     else await pipe.putMany([{ name: 's/' + cfg.space + '/r/' + dev.kid, bytes: rqBytes }]);
     log('§PHONE join request posted, code ' + (pi.J ? sasText(await CommJoin.sas(pi.J, dev.kid)) : codeOf(dev.kid))); }); };
@@ -213,12 +213,12 @@
     document.querySelectorAll('.b-approve').forEach(function (b) { b.onclick = function () { act(async function () {
       var rq = JSON.parse(b.closest('.row').getAttribute('data-req')), role = Number(b.closest('.row').querySelector('.req-role').value);
       // the role picked on Approve (an AD_Role id; canUpdate judges every later write by it)
-      await S.addPerson({ person_uu: rq.person_uu, name: rq.name, ad_role_id: role, comm_admin: false }); await S.enroll(rq.kid, rq.jwk, rq.person_uu, rq.dh_jwk);   // CL8: the dh_jwk makes the enroller grant the space key in this same visit
+      await S.addPerson({ person_uu: rq.person_uu, name: rq.name, ad_role_id: role, comm_admin: false }); await S.enroll(rq.kid, rq.jwk, rq.person_uu, rq.dh_jwk, rq.kem_pk);   // CL8: the dh_jwk makes the enroller grant the space key in this same visit
       await visit();
       var jx = b.closest('.row').getAttribute('data-j');
       if (jx) {                // opaque: the answer on the join lane = the epoch keys wrapped to the new device, then the invite is spent
         var ring = await S.keyring(), raw = {}; for (var ep of Object.keys(ring)) raw[ep] = new Uint8Array(await crypto.subtle.exportKey('raw', ring[ep][0]));
-        var wr = await CommJoin.wrapEpochKeys(dev, rq.dh_jwk, cfg.space, rq.kid, raw);
+        var wr = await CommJoin.wrapEpochKeys(dev, rq.dh_jwk, cfg.space, rq.kid, raw, rq.kem_pk);
         await joinPipeOf(CommJoin.unb64u(jx)).putMany([{ name: 's/' + cfg.space + '/j/res/' + rq.kid, bytes: new TextEncoder().encode(JSON.stringify({ admin_dh: dev.dhPubJwk, epochs: wr })) }]);
         cfg.invites = (cfg.invites || []).filter(function (i) { return i.j !== jx; }); log('§PHONE_JOIN response written, invite spent');
       }
@@ -247,6 +247,7 @@
     dev = await kvGet('device');
     if (!dev) { dev = await CommStore.newDevice(); dev.person_uu = crypto.randomUUID(); await kvPut('device', dev); }   // CryptoKey stored as-is (non-extractable)
     else if (!dev.dhPrivateKey) { await CommStore.ensureDh(dev); await kvPut('device', dev); }                          // a device saved before CL8 gets its key-exchange key (useful only if not yet enrolled)
+    if (dev && CommStore.ensureKem && !dev.kemPub) { CommStore.ensureKem(dev); if (dev.kemPub) { await kvPut('device', dev); log('§PHONE_BOOT kem key ensured for ' + dev.kid); } }   // §31: a device saved before ML-KEM gets its hybrid key (log is silent when the lib is absent: the engine logs §PQ_OFF)
     cfg = (await kvGet('cfg')) || {};
     if (!cfg.token && window.TeamDefaults && TeamDefaults.token) { cfg.owner = TeamDefaults.owner; cfg.repo = TeamDefaults.repo; cfg.token = TeamDefaults.token; cfg.trial = true; await kvPut('cfg', cfg);   // §13.8: the system default setup
       log('§PHONE system-default setup applied repo=' + cfg.owner + '/' + cfg.repo + ' trial=true'); }
