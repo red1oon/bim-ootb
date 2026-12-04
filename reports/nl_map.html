@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Menu map — a working preview</title>
+<!-- ⚠ DO NOT REMOVE — prompts/NLP_GUIDED_CATEGORIES.md §G14 + the owner's "hydra mind map on its own tab, connected" (2026-12-04). A PREVIEW, not the product.
+     The REAL viewer/decoder.js over the REAL buildings/HHS_Office_Federated_extracted.db and the REAL viewer/help/index/en_GB.json features. Branches grow ONE level per click
+     (the hydra is lazy), at most TOP children per node (+ "more"). Linked to the talk box (reports/nl_two_lists.html) by the browser's BroadcastChannel('bim-nl'):
+     a picked question is asked THERE; a question asked there is found (or added) HERE. Same site, no server. -->
+<style>
+:root { --paper: #f3f5f6; --sheet: #ffffff; --ink: #18222b; --muted: #56636e; --rule: #c9d1d7; --line: #2b5d86; --amber: #a87900; --sel: #2b5d86; --band-l: 48%;
+  --body: "Segoe UI", system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root { --paper: #0f151a; --sheet: #161f26; --ink: #e3e9ee; --muted: #93a1ad; --rule: #34434e; --line: #7fb3e0; --amber: #ffc107; --sel: #7fb3e0; --band-l: 58%; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.4 var(--body); }
+header { padding: 14px 18px 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; border-bottom: 1px solid var(--rule); background: var(--sheet); }
+h1 { font-size: 20px; margin: 0; color: var(--line); }
+header .note { color: var(--muted); font-size: 13px; }
+.legend { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.strip { width: 150px; height: 9px; border-radius: 5px; background: linear-gradient(90deg, hsl(0 75% var(--band-l)), hsl(30 85% var(--band-l)), hsl(55 85% var(--band-l)), hsl(120 55% var(--band-l)), hsl(200 70% var(--band-l)), hsl(275 65% var(--band-l))); }
+#link { font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--rule); color: var(--muted); }
+#link.on { color: #2e7d4f; border-color: #2e7d4f; }
+a { color: var(--line); }
+#wrap { overflow: auto; height: calc(100vh - 66px); }
+svg { display: block; }
+.edge { fill: none; stroke: var(--rule); stroke-width: 1.4; }
+.node rect.box { fill: var(--sheet); stroke: var(--rule); rx: 6; }
+.node.q text.lab { fill: var(--amber); } .node text.lab { fill: var(--ink); font-size: 13px; }
+.node text.sub { fill: var(--muted); font-size: 11px; }
+.node { cursor: pointer; } .node:hover rect.box { stroke: var(--line); }
+.node.here rect.box { stroke: var(--sel); stroke-width: 2.5; }
+.node.more text.lab { fill: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Menu map</h1>
+  <span class="note" id="status">Loading the building…</span>
+  <span class="legend">nothing <span class="strip"></span> a lot</span>
+  <span id="link" title="BroadcastChannel to the talk box tab">talk box: not open</span>
+  <a href="nl_two_lists.html" target="bim-talk">open the talk box ↗</a>
+</header>
+<div id="wrap"><svg id="svg"></svg></div>
+<script src="../viewer/lib/sql-wasm.js"></script>
+<script src="../viewer/decoder.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const D = window.BimDecoder, $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+  const SQL = await initSqlJs({ locateFile: f => '../viewer/lib/' + f });
+  const res = await fetch('../buildings/HHS_Office_Federated_extracted.db'), total = +res.headers.get('content-length') || 0, rd = res.body.getReader(), parts = []; let got = 0;
+  for (;;) { const c = await rd.read(); if (c.done) break; parts.push(c.value); got += c.value.length; $('status').textContent = 'Loading the building… ' + (total ? Math.round(100 * got / total) + '%' : ''); }
+  const buf = new Uint8Array(got); { let o = 0; parts.forEach(p => { buf.set(p, o); o += p.length; }); }
+  const db = new SQL.Database(buf), exec = (s, p) => db.exec(s, p || []);
+  const base = D.ctxFrom(s => db.exec(s)), N = Object.values(base.classCounts).reduce((a, b) => a + b, 0);
+  let FEAT = []; try { FEAT = (await (await fetch('../viewer/help/index/en_GB.json')).json()).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '' })); } catch (e) {}
+  const TOP = 8;
+  const plural = c => { const w = String(c).replace(/^Ifc/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; };
+  const human = c => String(c).replace(/^Ifc/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+  const storeys = Object.keys(base.storeyCounts).filter(s => !/^unknown$/i.test(s)).sort();
+  const byCount = o => Object.keys(o).sort((a, b) => o[b] - o[a]);
+  // a question node only if the decoder ANSWERS it (never a dead branch), with its element count for the band
+  function qNode(q, label) {
+    const d = D.decode(q, base); if (!d || d.refuse || d.kind === 'none') return null;
+    let n = null; if (d.kind !== 'cost') { const f = D.formatResult(d, exec, {}); n = d.kind === 'list' ? f.guids.length : (() => { const ci = f.table.cols.indexOf('count'); return ci >= 0 ? f.table.vals.reduce((s, x) => s + (+x[ci] || 0), 0) : +(/^([\d,]+)/.exec(f.summary) || [0, '0'])[1].replace(/,/g, ''); })(); }
+    return { label: label || q, q, n };
+  }
+  const cells = (pred) => Object.keys(base.cellCounts).filter(k => pred(k.split('\u0001'))).map(k => { const [c, s] = k.split('\u0001'); return { c, s, n: base.cellCounts[k] }; }).sort((a, b) => b.n - a.n);
+  // ── the hydra: every node grows its children only when opened ──
+  const root = { label: 'HHS Office', sub: N.toLocaleString() + ' elements', n: N, open: true, kids: () => [
+    { label: 'Storeys', sub: storeys.length + '', kids: () => storeys.map(s => ({ label: s, n: base.storeyCounts[s], sub: base.storeyCounts[s].toLocaleString(), kids: () =>
+        cells(([c, st]) => st === s).map(x => qNode(plural(x.c) + ' on ' + s, human(x.c))).filter(Boolean) })) },
+    { label: 'Element types', sub: Object.keys(base.classCounts).length + '', kids: () => byCount(base.classCounts).map(c => { const node = qNode('how many ' + plural(c), human(c));
+        if (!node) return null; node.kids = () => cells(([cc]) => cc === c).filter(x => !/^unknown$/i.test(x.s)).map(x => qNode(plural(c) + ' on ' + x.s, 'on ' + x.s)).filter(Boolean); return node; }).filter(Boolean) },
+    { label: 'Do', sub: FEAT.length + ' features', kids: () => FEAT.map(f => ({ label: f.name, sub: f.key ? 'key ' + f.key : '', act: f.name })) },
+    { label: 'Not here', sub: 'none in this file', red: true, kids: () => Object.keys(D.SYNONYMS).filter(k => !/[a-z]+(fitting|segment)$/.test(k)).map(k => qNode('how many ' + plural(k), k)).filter(x => x && x.n === 0) },
+  ] };
+  // ── layout: a left-to-right tree; visible nodes only; y by leaf order ──
+  const W = 210, H = 40, GAPX = 54, GAPY = 8;
+  function visible(node, depth, out) {
+    node.depth = depth; out.push(node);
+    if (node.open && node.kids) { if (!node._kids) node._kids = node.kids();
+      const show = node._kids.slice(0, node.shown || TOP); node._vis = show;
+      if (node._kids.length > show.length && !node._more) node._more = { label: '+ ' + (node._kids.length - show.length) + ' more', more: node };
+      if (node._more) node._more.label = '+ ' + (node._kids.length - show.length) + ' more';
+      const ch = show.concat(node._kids.length > show.length ? [node._more] : []); node._ch = ch;
+      ch.forEach(c => visible(c, depth + 1, out)); } else node._ch = [];
+    return out;
+  }
+  function place(node, st) { if (!node._ch.length) { node.y = st.y; st.y += H + GAPY; } else { node._ch.forEach(c => place(c, st)); node.y = (node._ch[0].y + node._ch[node._ch.length - 1].y) / 2; } node.x = 12 + node.depth * (W + GAPX); }
+  const band = n => n == null ? null : n === 0 ? 'hsl(0 78% var(--band-l))' : 'hsl(' + Math.round(30 + Math.min(1, Math.log(1 + n) / Math.log(1 + N)) * 245) + ' 70% var(--band-l))';
+  let here = null;
+  function draw() {
+    const all = visible(root, 0, []); place(root, { y: 12 });
+    const svg = $('svg'), maxX = Math.max(...all.map(n => n.x)) + W + 20, maxY = Math.max(...all.map(n => n.y)) + H + 20;
+    svg.setAttribute('width', maxX); svg.setAttribute('height', maxY); svg.innerHTML = '';
+    const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
+    all.forEach(n => n._ch.forEach(c => { const x1 = n.x + W, y1 = n.y + H / 2, x2 = c.x, y2 = c.y + H / 2, mx = (x1 + x2) / 2;
+      el('path', { class: 'edge', d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` }); }));
+    all.forEach(n => {
+      const g = el('g', { class: 'node' + (n.q ? ' q' : '') + (n.more ? ' more' : '') + (n === here ? ' here' : ''), transform: `translate(${n.x},${n.y})` });
+      el('rect', { class: 'box', width: W, height: H, rx: 6 }, g);
+      const col = n.red ? 'hsl(0 78% var(--band-l))' : band(n.n);
+      if (col) el('rect', { x: 0, y: 0, width: 7, height: H, rx: 3, fill: col }, g);
+      else if (n.act) el('rect', { x: 1, y: 1, width: 6, height: H - 2, rx: 3, fill: 'none', stroke: 'var(--rule)', 'stroke-dasharray': '3 2' }, g);
+      const lab = el('text', { class: 'lab', x: 14, y: n.sub || n.n != null ? 17 : 25 }, g); lab.textContent = n.label.length > 27 ? n.label.slice(0, 26) + '…' : n.label;
+      const sub = n.sub || (n.n != null ? n.n.toLocaleString() + ' element' + (n.n === 1 ? '' : 's') : '');
+      if (sub) { const s = el('text', { class: 'sub', x: 14, y: 32 }, g); s.textContent = (n.kids ? (n.open ? '▾ ' : '▸ ') : '') + sub; }
+      const tt = el('title', {}, g); tt.textContent = (n.q ? 'Ask: ' + n.q : n.act ? 'Do: ' + n.act : n.label) + (n.n != null ? ' — ' + n.n.toLocaleString() + ' elements' : '');
+      g.addEventListener('click', () => pick(n));
+    });
+  }
+  // ── the link to the talk box tab ──
+  const ch = 'BroadcastChannel' in window ? new BroadcastChannel('bim-nl') : null;
+  let peerSeen = 0;
+  function pick(n) {
+    if (n.more) { n.more.shown = (n.more.shown || TOP) + TOP; return draw(); }
+    if (n.kids) n.open = !n.open;
+    if (n.q || n.act) { here = n; if (ch) ch.postMessage({ type: 'ask', q: n.q || n.act, from: 'map' }); }
+    draw();
+  }
+  if (ch) ch.onmessage = e => {
+    const m = e.data || {}; peerSeen = Date.now(); $('link').textContent = 'talk box: linked'; $('link').className = 'on';
+    if (m.type === 'asked' && m.q) {   // a question asked in the talk box: find it in the map (opening its branch), else grow it under "From the talk box"
+      const hit = findQ(root, m.q);
+      if (hit) { hit.path.forEach(p => { p.open = true; }); here = hit.node;
+        const par = hit.path[hit.path.length - 1], i = par._kids.indexOf(hit.node); if (i >= (par.shown || TOP)) par.shown = i + 1; }   // widen the branch so the named item is in view
+      else { let fb = root._kids.find(k => k.fromTalk); if (!fb) { fb = { label: 'From the talk box', sub: '', fromTalk: true, open: true, list: [], kids: () => fb.list }; root._kids.unshift(fb); }
+        const nn = qNode(m.q) || { label: m.q, q: m.q, n: null }; fb.list.unshift(nn); fb._kids = fb.list; fb.sub = fb.list.length + ''; here = nn; }
+      draw(); const g = document.querySelector('.node.here'); if (g) g.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+    }
+    if (m.type === 'hello') ch.postMessage({ type: 'hello-back', from: 'map' });
+  };
+  function findQ(node, q, path, depth) {   // grows branches as needed, at most 3 levels deep (the kernel is cheap: a few dozen decodes)
+    path = path || []; depth = depth || 0;
+    const ks = node._kids || (node.kids && depth < 3 && !node.fromTalk ? (node._kids = node.kids()) : null); if (!ks) return null;
+    for (const k of ks) { if (k.q === q || k.act === q) return { node: k, path: path.concat([node]) }; }
+    for (const k of ks) { const r = findQ(k, q, path.concat([node]), depth + 1); if (r) return r; }
+    return null;
+  }
+  if (ch) ch.postMessage({ type: 'hello', from: 'map' });
+  $('status').textContent = 'Click a branch to grow it; click an amber question to ask it in the talk box tab.';
+  draw();
+})();
+</script>
+</body>
+</html>

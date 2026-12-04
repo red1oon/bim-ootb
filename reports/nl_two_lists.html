@@ -65,7 +65,7 @@ code { font-family: var(--mono); font-size: 12px; }
   <h1>One talk box — a working preview</h1>
   <p>Like a first-time diner with no menu knowledge: open the box and it shows <b>what you did recently</b> and <b>what is on the menu</b> (things to ask about this building, things the app can do). Start typing and it guesses what you are after. The <b>colour band</b> tells you before you pick how much each choice holds.</p>
   <span class="legend">nothing <span class="strip"></span> a lot · <span class="band act" style="display:inline-block;width:34px;height:12px;vertical-align:middle"></span> an action · hover a band for the exact count</span>
-  <p style="margin-top:6px">Building: <b>HHS Office</b> (public sample), <span id="nEl">…</span> elements, loaded in your browser. No server, no model.</p>
+  <p style="margin-top:6px">Building: <b>HHS Office</b> (public sample), <span id="nEl">…</span> elements, loaded in your browser. No server, no model. · <a href="nl_map.html" target="bim-map">open the menu map in its own tab ↗</a> <span id="link" style="font-size:12px;color:var(--muted)">(map: not open)</span></p>
 </header>
 <main>
   <section class="card">
@@ -250,11 +250,11 @@ code { font-family: var(--mono); font-size: 12px; }
     if (/^what can i say$/i.test(q)) { addTurn(q, via, 'm', 'You can say: ' + flat().slice(0, 12).join(' · ') + ' … (' + flat().length + ' in all)'); return; }
     if (/^type it$/i.test(q)) { $('q').focus(); return; }
     const f0 = FEAT_BY.get(q.toLowerCase());
-    if (f0) { addTurn(q, via + ' · action', 'm', 'In the viewer this runs ' + f0.name + (f0.key ? ' (key ' + f0.key + ')' : '') + '. This page has no 3D view, so it only says so.'); useBump(f0.name); return refresh(); }
+    if (f0) { if (CH) CH.postMessage({ type: 'asked', q: f0.name }); addTurn(q, via + ' · action', 'm', 'In the viewer this runs ' + f0.name + (f0.key ? ' (key ' + f0.key + ')' : '') + '. This page has no 3D view, so it only says so.'); useBump(f0.name); return refresh(); }
     const inL2 = flat().indexOf(q) >= 0, d = D.decode(q, ctxNow());
     const ok = d && !d.refuse && d.kind !== 'none' && d.kind !== 'cost';
     const f = ok ? D.formatResult(d, exec, {}) : null;
-    if (f) { addTurn(q, via + (inL2 ? ' · on the list' : ' · typed freely'), 'a', f.summary); useBump(q); last = d.carry || null; turn++; }
+    if (f) { addTurn(q, via + (inL2 ? ' · on the list' : ' · typed freely'), 'a', f.summary); useBump(q); last = d.carry || null; turn++; if (CH) CH.postMessage({ type: 'asked', q, summary: f.summary }); }
     else if (d && d.kind === 'cost') addTurn(q, via, 'm', 'a cost is priced in the viewer (one cost basis), not on this page');
     else { addTurn(q, via, 'r', d ? d.desc : 'not understood');
       (d && d.alts || []).forEach(x => { const c = document.createElement('span'); c.className = 'chip'; c.textContent = x; c.onclick = () => ask(x, 'chip'); $('chips').appendChild(c); }); }
@@ -276,6 +276,12 @@ code { font-family: var(--mono); font-size: 12px; }
     if (t) { $('snap').style.color = 'var(--green)'; $('snap').textContent = 'heard “' + heard + '” → “' + t + '”'; e.target.value = ''; ask(t, 'voice'); }
     else { $('snap').style.color = 'var(--red)'; $('snap').textContent = 'heard “' + heard + '” → not one of the choices (nothing runs). Say “what can I say”.'; }
   });
+  // the link to the menu-map tab (same site, no server): the map asks here; what is asked here is shown there
+  const CH = 'BroadcastChannel' in window ? new BroadcastChannel('bim-nl') : null;
+  const linked = () => { const l = $('link'); l.textContent = '(map: linked)'; l.style.color = 'var(--green)'; };
+  if (CH) { CH.onmessage = e => { const m = e.data || {}; if (m.type === 'hello') { linked(); CH.postMessage({ type: 'hello-back', from: 'talk' }); }
+      if (m.type === 'hello-back') linked(); if (m.type === 'ask' && m.q) { linked(); ask(m.q, 'from the map'); } };
+    CH.postMessage({ type: 'hello', from: 'talk' }); }
   q.disabled = false; $('heard').disabled = false; q.placeholder = 'Start typing — e.g. "do", "fly", "level 2"'; q.focus();
   refresh();
 })();
