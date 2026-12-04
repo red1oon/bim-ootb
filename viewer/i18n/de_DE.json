@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_de_DE.xml"
   ],
-  "rows": 1148,
-  "translated": 1063,
+  "rows": 1151,
+  "translated": 1066,
   "untranslated": 85
  },
  "labels": {
@@ -1160,10 +1160,13 @@
   "ui_reply_files_queued": "Die Foto- und Sprachdateien gehen an das Team, sobald dieses Telefon es erreichen kann.",
   "ui_reply_err": "Nicht gespeichert: {why}",
   "ui_gothere_desc_close": "Weg ausblenden",
-  "ui_reply_gps_wait": "Standort wird ermittelt…"
+  "ui_reply_gps_wait": "Standort wird ermittelt…",
+  "pill_missions": "Einsätze",
+  "pillc_missions_1": "Die von der Zentrale gesendeten Einsätze abrufen",
+  "pillc_missions_2": "Einen öffnen, um die Aufgaben zu beginnen"
  },
  "tables": {
-  "AD_Message": 995,
+  "AD_Message": 998,
   "BIM_Element": 153
  },
  "terms": [

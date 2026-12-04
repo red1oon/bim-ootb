@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   var LS_URL = 'nlvoice.vosk_model', LS_OK = 'nlvoice.vosk_ok';
-  var DEFAULT_MODEL_URL = '', DEFAULT_LIB_URL = '';   // set by the deployer (OCI); ?vosk_model= / ?vosk_lib= / localStorage override
+  var DEFAULT_MODEL_URL = 'https://objectstorage.ap-kulai-2.oraclecloud.com/n/ax3cp6tzwuy2/b/bim-ootb/o/voice/vosk-model-small-en-us-0.15.tar.gz', DEFAULT_LIB_URL = 'https://objectstorage.ap-kulai-2.oraclecloud.com/n/ax3cp6tzwuy2/b/bim-ootb/o/voice/vosk-browser-0.0.8.js';   // OCI, uploaded + verified 2026-12-05 (sha256 == the official model / the npm tarball, prompts/NL_VOICE.md)   // set by the deployer (OCI); ?vosk_model= / ?vosk_lib= / localStorage override
   function conf(w, search) {
     var q = new URLSearchParams(search != null ? search : (w && w.location ? w.location.search : '')), ls = w && w.localStorage;
     var get = function (k, ck) { return q.get(k) || (ls && ls.getItem(ck)) || ''; };
