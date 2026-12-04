@@ -74,12 +74,12 @@ function truthSet(db, where, params) {   // elements by an independent WHERE ove
   { const t = truthSet(db, "e.ifc_class = 'IfcWallStandardCase'"), a = ask('volume of the wall standard cases');
     ok('V2a', a.f && !a.f.refuse && Math.abs(a.r.vol - t.vol) <= 0.5 && a.r.closed === t.closed && t.closed === t.n, `wall standard cases: derived ${a.r ? a.r.vol.toFixed(2) : '-'} m³ (${a.r ? a.r.closed + '/' + a.r.n : '-'}) vs independent ${t.vol.toFixed(2)} m³ (${t.closed}/${t.n}) — "${a.f ? a.f.summary : a.d.desc}"`);
     const tw = truthSet(db, "LOWER(e.ifc_class) LIKE '%wall%' OR LOWER(e.ifc_class) LIKE '%partition%'"), b = ask('total volume of walls');
-    const want = `${tw.open.toLocaleString()} of ${(tw.open + tw.closed).toLocaleString()} meshes are not closed`;
+    const want = `${tw.open.toLocaleString()} of ${(tw.open + tw.closed).toLocaleString()} meshes are not closed or inconsistently wound`;
     ok('V2b', tw.open > 0 && b.f && b.f.refuse && b.f.summary.indexOf(want) >= 0 && b.r.missing === tw.missing, `all wall classes: independent ${tw.closed} closed / ${tw.open} not (${tw.unoriented} of them edge-closed but wrongly wound) / ${tw.missing} no mesh → "${b.f ? b.f.summary : b.d.desc}"`); }
 
   // V3 columns
   { const t = truthSet(db, "e.ifc_class = 'IfcColumn'"), a = ask('volume of the columns');
-    const want = `${t.open} of ${t.open + t.closed} meshes are not closed (${t.closed} closed`;
+    const want = `${t.open} of ${t.open + t.closed} meshes are not closed or inconsistently wound (${t.closed} closed`;
     ok('V3', t.open > 0 && a.f && a.f.refuse && a.f.summary.indexOf(want) >= 0 && isNaN(num(a.f.summary)), `columns: independent ${t.closed}/${t.n} closed → "${a.f ? a.f.summary : a.d.desc}"`); }
 
   // V4 per storey

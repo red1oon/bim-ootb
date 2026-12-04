@@ -662,7 +662,7 @@
     const no = (summary, refuse) => ({ kind: 'derived', refuse: !!refuse, needs: refuse ? 'data' : undefined, guids: [], summary, table: { cols: ['volume (derived)', 'closed meshes', 'open meshes', 'no mesh'], vals: [] } });
     const ds = String(d.desc).replace(' (derived from the element meshes)', ''), noMesh = n => `${fmt(n)} element${n === 1 ? ' has' : 's have'} no mesh`;
     if (!r || !r.n) return no(`No results — ${ds}`);
-    if (r.open) return no(`volume not derived: ${fmt(r.open)} of ${fmt(meshes)} meshes are not closed (${fmt(r.closed)} closed${r.missing ? '; ' + noMesh(r.missing) : ''}) — a mesh volume is only true for closed meshes · ${ds}`, true);
+    if (r.open) return no(`volume not derived: ${fmt(r.open)} of ${fmt(meshes)} meshes are not closed or inconsistently wound (${fmt(r.closed)} closed${r.missing ? '; ' + noMesh(r.missing) : ''}) — a mesh volume is only true for closed, consistently wound meshes · ${ds}`, true);
     if (!r.closed) return no(`volume not derived: none of the ${fmt(r.n)} elements has a mesh · ${ds}`, true);
     const miss = r.missing ? `; ${noMesh(r.missing)}, not counted` : '';
     return { kind: 'derived', refuse: false, guids: [], value: r.vol,
