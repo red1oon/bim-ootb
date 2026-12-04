@@ -53,7 +53,7 @@
   function create(o) {
     o = o || {};
     var D = o.D, MV = o.MV || null, HG = o.HG || null, HGuid = o.HGuid || null, PT = o.PT || null, ch = o.channel || null;
-    var store = o.storage || null, log = o.log || function () {}, now = o.now || function () { return Date.now(); };
+    var store = o.storage || null, log = o.log || function () {}, now = o.now || function () { return Date.now(); }, wall = o.wall || function () { return Date.now(); };
     var helloMs = o.helloMs != null ? o.helloMs : HELLO_MS, queryMs = o.queryMs != null ? o.queryMs : QUERY_MS;
     var S = { status: 'idle', source: null, app: null, building: null, dbUrl: null, elements: null, base: null, countExpr: 'COUNT(*)', N: 0,
       none: [], last: null, turn: 1, log: [], trail: [], gen: 0, offer: null, legacy: {} };
@@ -72,7 +72,24 @@
       if (FEAT.length) log('§NL_TAB consequence_gap n=' + gap + ' of ' + FEAT.length); }
     function consequenceOf(name) { var f = FEAT_BY.get(String(name).toLowerCase()); return f && CONSEQ.indexOf(f.consequence) >= 0 ? f.consequence : null; }
     // G17 (1b-e): how long a feature takes = measured on THIS device (run → the app's asked reply), median of the last DUR_KEEP runs; never a default
-    var durPending = {};
+    var durPending = {}, footTip = {}, FOOT = {};   // G17 (1d): FOOT[name] = { guids, dataOps, viewOps } of the last measured run (this session); counts kept per device
+    var FOOT_KEY = 'bim_nl_foot_v1', VIEW_OP = /^(VIEW_|ELEMENT_PICK$)/;
+    function fresh(sql, params) { return (S.source === 'local' ? localQuery : portQuery)(sql, params); }   // NOT cached: the op log changes between reads
+    function guidsOf(txt) { if (!txt) return []; try { var v = JSON.parse(txt); return Array.isArray(v) ? v.map(String) : [String(v)]; } catch (e) { return String(txt).split(/[\s,;]+/).filter(Boolean); } }
+    function footRead() { try { return JSON.parse(sget(FOOT_KEY) || '{}') || {}; } catch (e) { return {}; } }
+    function footCapture(name) {
+      var t0 = footTip[name]; delete footTip[name]; if (t0 == null) return Promise.resolve(null);
+      return fresh('SELECT op_type, input_guids FROM kernel_ops WHERE timestamp >= ? AND undone = 0 ORDER BY id', [t0]).then(function (m) {
+        if (m && m.error && /no such table/i.test(String(m.error))) m = { rows: [] };   // still no op log: the run wrote nothing
+        if (!m || m.error) { log('§NL_TAB footprint ' + JSON.stringify(name) + ' read_error ' + (m && m.error)); return null; }
+        var g = new Set(), dataOps = 0, viewOps = 0;
+        (m.rows || []).forEach(function (r) { if (VIEW_OP.test(String(r[0]))) { viewOps++; return; } dataOps++; guidsOf(r[1]).forEach(function (x) { g.add(x); }); });
+        var f = { guids: Array.from(g), dataOps: dataOps, viewOps: viewOps }; FOOT[name] = f;
+        var all = footRead(); all[name] = { n: f.guids.length, dataOps: dataOps, at: now() }; sset(FOOT_KEY, JSON.stringify(all));
+        log('§NL_TAB footprint ' + JSON.stringify(name) + ' elements=' + f.guids.length + ' data_ops=' + dataOps + ' view_ops=' + viewOps); emit({ type: 'footprint', name: name }); return f;
+      });
+    }
+    function footprintOf(name) { return FOOT[name] || null; }
     function durRead() { try { return JSON.parse(sget(DUR_KEY) || '{}') || {}; } catch (e) { return {}; } }
     function durAdd(name, sec) { var d = durRead(), a = (d[name] || []).concat([Math.round(sec * 1000) / 1000]).slice(-DUR_KEEP); d[name] = a; sset(DUR_KEY, JSON.stringify(d)); }
     function durOf(name) { var a = (durRead()[name] || []).slice().sort(function (x, y) { return x - y; }); if (!a.length) return null; var m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
@@ -177,7 +194,7 @@
       }
       if (m.type === 'hello') { post({ type: 'hello' }); return; }   // an app (re)opened: ask it for its building
       if (m.type === 'asked' && typeof m.q === 'string') {
-        if (durPending[m.q] != null) { var dt = (now() - durPending[m.q]) / 1000; delete durPending[m.q]; durAdd(m.q, dt); log('§NL_TAB dur ' + JSON.stringify(m.q) + ' s=' + dt.toFixed(3) + ' median=' + durOf(m.q)); }
+        if (durPending[m.q] != null) { var dt = (now() - durPending[m.q]) / 1000; delete durPending[m.q]; durAdd(m.q, dt); log('§NL_TAB dur ' + JSON.stringify(m.q) + ' s=' + dt.toFixed(3) + ' median=' + durOf(m.q)); footCapture(m.q); }
         var t = { kind: 'heard', q: m.q, via: 'in the ' + (m.from || 'app'), text: m.summary || 'done' };
         S.log.push(t); emit({ type: 'turn', turn: t }); emit({ type: 'asked', q: m.q, summary: m.summary || '', from: m.from || '' });
       }
@@ -219,8 +236,8 @@
     function pickFeature(name, via) {
       var f = FEAT_BY.get(String(name).toLowerCase()); if (!f) return null;
       trailPush(f.name, f.name); useBump(f.name);
-      var sent = S.source === 'port' && post({ type: 'run', name: f.name });
-      if (sent) durPending[f.name] = now();
+      var sent = S.source === 'port' && post({ type: 'run', name: f.name });   // runs at once; never waits for a read
+      if (sent) { durPending[f.name] = now(); footTip[f.name] = wall(); }   // G17 (1d): the run's ops = the op log's rows stamped from this moment (both tabs share the machine clock)
       log('§NL_TAB run ' + JSON.stringify(f.name) + (sent ? '' : ' NOT_SENT no-app'));
       return addTurn({ kind: 'action', q: f.name, key: 'act:' + f.name, via: (via || 'picked') + ' · action', name: f.name,
         text: sent ? 'Asked the ' + S.app + ' to run ' + f.name + (f.key ? ' (key ' + f.key + ')' : '') + '. Its effect shows there.'
@@ -306,8 +323,9 @@
       g.push({ name: 'None in this building', terms: S.none.slice(), none: true });
       g.push({ name: 'Always', terms: ESC.slice(), esc: true });
       if (S.treeIdx) {   // G17 (1): every tree question whose element set no OTHER group covers (all groups counted) — the map's questions are typeable; shown after Ask
-        var covered = new Set(); g.forEach(function (x) { x.terms.forEach(function (t) { var k = keyFor(t, ctx); if (k) covered.add(k); }); });
-        var om = []; S.treeQs.forEach(function (n) { if (n.key && !covered.has(n.key)) { covered.add(n.key); om.push(n.q); } });
+        var covered = new Set(); g.forEach(function (x) { if (x.name === 'Recent' || x.name === 'Follow up') return; x.terms.forEach(function (t) { var k = keyFor(t, ctx); if (k) covered.add(k); }); });   // the conversation's own phrases never hide a typeable one ("and on level 1" is not found by typing "sla")
+        var listed = new Set(flat(g));   // and never a phrase already listed word for word (Recent): a duplicate would tie snap()
+        var om = []; S.treeQs.forEach(function (n) { if (n.key && !covered.has(n.key) && !listed.has(n.q)) { covered.add(n.key); om.push(n.q); } });
         if (om.length) g.splice(askAt, 0, { name: 'On the map', terms: om });
         var bt = (S.treeBranches || []).map(function (n) { return n.label; });
         if (bt.length) g.splice(askAt + (om.length ? 1 : 0), 0, { name: 'Branches', terms: bt, branch: true });   // G17 (3)
@@ -403,7 +421,7 @@
         { label: 'Materials', sub: b.materials.length + '', kids: function () { return rows("SELECT COALESCE(NULLIF(material_name, ''), '(no material)'), COUNT(*) FROM elements_meta GROUP BY 1 ORDER BY 2 DESC").then(function (rs) {
             return rs.map(function (x) { return { label: x[0], n: x[1], warn: x[0] === '(no material)', kids: x[0] === '(no material)' ? byClass(H_MAT) : byClass('material_name = ?', [x[0]]) }; }); }); } },
         { label: 'Model health', sub: 'what to fix', warn: true, kids: health },
-        { label: 'Do', sub: FEAT.length + ' features', kids: function () { return Promise.resolve(FEAT.map(function (f) { return { label: f.name, sub: f.key ? 'key ' + f.key : '', act: f.name }; })); } },
+        { label: 'Do', actions: true, sub: FEAT.length + ' features', kids: function () { return Promise.resolve(FEAT.map(function (f) { return { label: f.name, sub: f.key ? 'key ' + f.key : '', act: f.name }; })); } },
         { label: 'Not here', sub: 'none in this file', red: true, kids: function () { return Promise.resolve(S.none.map(function (q) { return { label: q.replace(/^how many /, ''), q: q, n: 0 }; })); } },
       ]); } };
     }
@@ -456,11 +474,11 @@
     function unfold(text) {   // G17 (1b-a): typing unfolds the tree — open = the ancestors of list 1's nodes; an empty box restores the user's own open branches
       var root = S.tree; if (!root || !S.treeIdx) return null;
       var l1 = narrow(text);
-      if (l1 === null) { if (S.saved) { var sv = S.saved; walkGrown(root, function (n) { n.open = sv.has(n) || !!n.root; n.cand = false; }); S.saved = null; } return { open: openSet(), cands: [] }; }
+      if (l1 === null) { if (S.saved) { var sv = S.saved; walkGrown(root, function (n) { n.open = sv.has(n) || !!n.root; n.cand = false; n.candPath = false; }); S.saved = null; } return { open: openSet(), cands: [] }; }
       if (!S.saved) { var keep = new Set(); walkGrown(root, function (n) { if (n.open) keep.add(n); }); S.saved = keep; }
       var nodes = []; l1.forEach(function (t) { var n = S.treeIdx.get(keyFor(t)); if (n && nodes.indexOf(n) < 0) nodes.push(n); });
       var anc = new Set([root]); nodes.forEach(function (n) { for (var p = n.parent; p; p = p.parent) anc.add(p); });
-      walkGrown(root, function (n) { n.open = anc.has(n); n.cand = nodes.indexOf(n) >= 0; });
+      walkGrown(root, function (n) { n.open = anc.has(n); n.cand = nodes.indexOf(n) >= 0; n.candPath = anc.has(n) || n.cand; });
       nodes.forEach(function (n) { var par = n.parent; if (par && par._kids) { var i = par._kids.indexOf(n); if (i >= (par.shown || TOP)) par.shown = i + 1; } });
       return { open: openSet(), cands: nodes };
     }
@@ -470,6 +488,82 @@
       flat().forEach(function (t) { if (seen.has(t) || ESC.indexOf(t) >= 0 || FEAT_BY.has(t.toLowerCase())) return; if (keyFor(t, ctx) !== node.key) return; seen.add(t);
         var d = D.decode(t, ctx); out.push({ label: t, q: t, off: true, offAct: !!(d && d.kind === 'list'), parent: node, key: node.key }); });
       return out;
+    }
+    // ── G17 (1c): the visible tree and its RADIAL layout around the box (pure, witnessed T10). Answers on the left half, actions (Do) on the right. ──
+    function visibleOf(root, here) {
+      var out = [];
+      (function walk(n, depth) {
+        n.depth = depth; out.push(n); var ch = [];
+        if (n.open && n._kids) {
+          var typing = !!S.saved, pool = typing ? n._kids.filter(function (k) { return k.candPath; }) : n._kids;   // G17 (1c): while typing only the matches and their paths; the rest fold into "+ N more"
+          var show = typing ? pool : n._kids.slice(0, n.shown || TOP); ch = show.slice();
+          if (n._kids.length > show.length) { if (!n._more) n._more = { more: n }; n._more.parent = n; n._more.label = '+ ' + (n._kids.length - show.length) + ' more'; ch.push(n._more); }
+        }
+        if (n === here && n._off && n._off.length) { n._off.forEach(function (c) { c.parent = n; }); ch = ch.concat(n._off); }
+        n._ch = ch; ch.forEach(function (c) { walk(c, depth + 1); });
+      })(root, 0);
+      return out;
+    }
+    function boxesOverlap(a, b, gx, gy) { return a.x < b.x + b.w + gx && b.x < a.x + a.w + gx && a.y < b.y + b.h + gy && b.y < a.y + a.h + gy; }
+    function layout(root, o) {
+      o = o || {}; var W = o.W || 176, H = o.H || 36, GX = o.gapX != null ? o.gapX : 34, GY = o.gapY != null ? o.gapY : 6, SPAN = (o.span || 66) * Math.PI / 180, R0 = o.r0 || 172, BW = o.boxW || 300, BH = o.boxH || 44;
+      if (!root) return null;
+      var vis = visibleOf(root, o.here), top = root._ch || [], maxD = 0;
+      vis.forEach(function (n) { if (n.depth > maxD) maxD = n.depth; });
+      function leaves(n) { return n._ch && n._ch.length ? n._ch.reduce(function (s, c) { return s + leaves(c); }, 0) : 1; }
+      function side(n, sd) { n.side = sd; (n._ch || []).forEach(function (c) { side(c, sd); }); }
+      var ans = top.filter(function (k) { return !k.actions; }), act = top.filter(function (k) { return k.actions; });
+      ans.forEach(function (k) { side(k, 'ans'); }); act.forEach(function (k) { side(k, 'act'); });
+      function assign(list, a0, a1) { var tot = list.reduce(function (s, n) { return s + leaves(n); }, 0) || 1, a = a0;
+        list.forEach(function (n) { var w = (a1 - a0) * leaves(n) / tot; n.ang = a + w / 2; if (n._ch && n._ch.length) assign(n._ch, a, a + w); a += w; }); }
+      assign(ans, Math.PI - SPAN, Math.PI + SPAN); assign(act, -SPAN, SPAN);
+      var R = [0], placed = vis.filter(function (n) { return n.depth >= 1; }), it = 0, bad = 0;
+      for (var d = 1; d <= maxD; d++) {   // each ring gets the radius IT needs: neighbours on one side must be H + GY apart vertically
+        var base = d === 1 ? R0 : R[d - 1] + W + GX, need = 0;
+        ['ans', 'act'].forEach(function (sd) { var ring = vis.filter(function (n) { return n.depth === d && n.side === sd; }).map(function (n) { return Math.sin(n.ang); }).sort(function (a, b) { return a - b; });
+          for (var i = 1; i < ring.length; i++) { var gap = ring[i] - ring[i - 1]; if (gap > 1e-9) need = Math.max(need, (H + GY) / gap); } });
+        R[d] = Math.max(base, need);
+      }
+      function place() { placed.forEach(function (n) { var r = R[n.depth], cx = r * Math.cos(n.ang), cy = r * Math.sin(n.ang); n.w = W; n.h = H; n.x = cx >= 0 ? cx : cx - W; n.y = cy - H / 2; n.r = r; }); }
+      function overlaps() { var c = 0; for (var i = 0; i < placed.length; i++) for (var j = i + 1; j < placed.length; j++) if (boxesOverlap(placed[i], placed[j], 0, 0)) c++;
+        var box = { x: -BW / 2, y: -BH / 2, w: BW, h: BH }; placed.forEach(function (n) { if (boxesOverlap(n, box, 0, 0)) c++; }); return c; }
+      place(); bad = overlaps();
+      while (bad && it < 60) { it++; for (var d2 = 1; d2 <= maxD; d2++) R[d2] = R[d2] * 1.05; for (var d3 = 2; d3 <= maxD; d3++) R[d3] = Math.max(R[d3], R[d3 - 1] + W + GX); place(); bad = overlaps(); }   // fallback only
+      var bb = { x0: -BW / 2, y0: -BH / 2, x1: BW / 2, y1: BH / 2 }; placed.forEach(function (n) { bb.x0 = Math.min(bb.x0, n.x); bb.y0 = Math.min(bb.y0, n.y); bb.x1 = Math.max(bb.x1, n.x + n.w); bb.y1 = Math.max(bb.y1, n.y + n.h); });
+      var cands = placed.filter(function (n) { return n.cand; }).sort(function (a, b) { return (a.side === b.side ? 0 : a.side === 'ans' ? -1 : 1) || a.y - b.y; });
+      log('§NL_TAB layout nodes=' + placed.length + ' rings=' + maxD + ' radii=' + R.slice(1).map(function (x) { return Math.round(x); }).join('/') + ' grow_steps=' + it + ' overlaps=' + bad + ' cands=' + cands.length);
+      return { nodes: placed, R: R, overlaps: bad, steps: it, bbox: bb, cands: cands, box: { w: BW, h: BH } };
+    }
+    // ── G17 (1d): weight as GLOW — the open nodes whose element set holds a touched element; share = touched / the node's own count ──
+    function whereOf(d) {
+      if (!d) return null; var sql = String(d.guidSql || d.countSql || d.sql || ''), ps = d.guidSql ? (d.guidParams || []) : d.countSql ? (d.countParams || []) : (d.params || []);
+      if (!/\bFROM elements_meta\b/i.test(sql) || /\bUNION\b/i.test(sql)) return null;
+      var m = /\bWHERE\b([\s\S]*?)(?=\bGROUP BY\b|\bORDER BY\b|\bLIMIT\b|$)/i.exec(sql); if (!m) return { sql: '1=1', params: [] };
+      if (sql.slice(0, m.index).indexOf('?') >= 0) return null;
+      var w = m[1].trim(), n = (w.match(/\?/g) || []).length; return { sql: w, params: ps.slice(0, n) };
+    }
+    async function setGuidsOf(nodes) {   // one settle for every node's element list (cached on the node)
+      var todo = nodes.filter(function (n) { return n.q && !n._guids; }); if (!todo.length) return;
+      var ctx = ctxMap(), plans = todo.map(function (n) { return whereOf(D.decode(n.q, ctx)); });
+      var r = await settle(function (exec) { return plans.map(function (w) { if (!w) return null; var x = exec('SELECT guid FROM elements_meta WHERE ' + w.sql, w.params); return x[0] ? x[0].values.map(function (v) { return String(v[0]); }) : []; }); });
+      todo.forEach(function (n, i) { n._guids = r.v[i] ? new Set(r.v[i]) : null; });
+    }
+    async function glow(touched, here) {   // touched: guids (array/Set) → [{node, hit, of, share}] for every visible node; ancestors of a lit node get path=true
+      var T = touched instanceof Set ? touched : new Set((touched || []).map(String)); if (!S.tree || !T.size) return [];
+      var vis = visibleOf(S.tree, here).filter(function (n) { return n.q && !n.off; }); await setGuidsOf(vis);
+      var out = [], lit = new Set();
+      vis.forEach(function (n) { if (!n._guids) return; var hit = 0; T.forEach(function (g) { if (n._guids.has(g)) hit++; }); if (!hit) return;
+        out.push({ node: n, hit: hit, of: n._guids.size, share: hit / Math.max(1, n._guids.size) }); lit.add(n); });
+      var paths = new Set(); lit.forEach(function (n) { for (var p = n.parent; p && !p.root; p = p.parent) if (!lit.has(p)) paths.add(p); });
+      paths.forEach(function (p) { out.push({ node: p, path: true }); });
+      log('§NL_TAB glow touched=' + T.size + ' lit=' + lit.size + ' paths=' + paths.size);
+      return out;
+    }
+    async function glowFor(node, here) {   // an action node → what it touches: an offshoot acts on its answer's set (known before it runs); a feature → its measured footprint
+      if (!node) return [];
+      if (node.off && node.parent && node.parent.q) { await setGuidsOf([node.parent]); return node.parent._guids ? glow(node.parent._guids, here) : []; }
+      if (node.act) { var f = footprintOf(node.act); return f && f.guids.length ? glow(f.guids, here) : []; }
+      return [];
     }
     function snap(heard) {   // voice prototype: the heard line → the nearest list-2 item; nothing outside the list is accepted
       var h = words(heard); if (!h.length) return null;
@@ -481,7 +575,8 @@
     return { S: S, on: function (f) { subs.push(f); }, start: start, useLocal: useLocal, setFeatures: setFeatures, features: function () { return FEAT; },
       ask: ask, pickFeature: pickFeature, select: select, askInApp: askInApp, settle: settle, rows: rows,
       l2: l2, flat: flat, narrow: narrow, subsetOk: subsetOk, isAct: isAct, countsOf: countsOf, bandHue: bandHue, headsUp: headsUp, health: health,
-      mapRoot: mapRoot, grow: grow, locate: locate, keyFor: keyFor, unfold: unfold, offshoots: offshoots, openSet: openSet, durOf: durOf, consequenceOf: consequenceOf, treeReady: function () { return S.treeReady; }, treeIndex: function () { return S.treeIdx; }, trailPush: trailPush, trailKeys: function () { return S.trail.map(function (t) { return t.key; }).filter(Boolean); },
+      mapRoot: mapRoot, grow: grow, locate: locate, keyFor: keyFor, unfold: unfold, offshoots: offshoots, openSet: openSet, durOf: durOf, consequenceOf: consequenceOf,
+      visibleOf: visibleOf, layout: layout, glow: glow, glowFor: glowFor, footprintOf: footprintOf, footCounts: footRead, treeReady: function () { return S.treeReady; }, treeIndex: function () { return S.treeIdx; }, trailPush: trailPush, trailKeys: function () { return S.trail.map(function (t) { return t.key; }).filter(Boolean); },
       snap: snap, ctxNow: ctxNow, close: close, _cacheSize: function () { return cache.size; } };
   }
   var api = { create: create, keyOf: keyOf, setKey: setKey, lenClass: lenClass, CONSEQ: CONSEQ, plural: plural, human: human, parseTrail: parseTrail, trailHash: trailHash, ESC: ESC, HL_CAP: HL_CAP, TOP: TOP, KEY_DBURL: KEY_DBURL };
