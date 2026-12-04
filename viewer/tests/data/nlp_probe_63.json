@@ -1,0 +1,254 @@
+[
+ {
+  "cat": "count",
+  "q": "how many doors are there"
+ },
+ {
+  "cat": "count",
+  "q": "how many windows on level 2"
+ },
+ {
+  "cat": "count",
+  "q": "number of columns"
+ },
+ {
+  "cat": "count",
+  "q": "how many beams in the building"
+ },
+ {
+  "cat": "count",
+  "q": "total number of walls"
+ },
+ {
+  "cat": "count",
+  "q": "count the pipes"
+ },
+ {
+  "cat": "list",
+  "q": "show me all the stairs"
+ },
+ {
+  "cat": "list",
+  "q": "list doors on the ground floor"
+ },
+ {
+  "cat": "list",
+  "q": "highlight all the sprinklers"
+ },
+ {
+  "cat": "scope",
+  "q": "what disciplines are there"
+ },
+ {
+  "cat": "scope",
+  "q": "how many storeys does it have"
+ },
+ {
+  "cat": "scope",
+  "q": "how many floors"
+ },
+ {
+  "cat": "rank",
+  "q": "which floor has the most doors"
+ },
+ {
+  "cat": "rank",
+  "q": "what is the most common element"
+ },
+ {
+  "cat": "rank",
+  "q": "which level has the fewest windows"
+ },
+ {
+  "cat": "neg/range",
+  "q": "doors not on level 1"
+ },
+ {
+  "cat": "neg/range",
+  "q": "windows between level 2 and 4"
+ },
+ {
+  "cat": "cost",
+  "q": "how much do the doors cost"
+ },
+ {
+  "cat": "cost",
+  "q": "total cost of structural"
+ },
+ {
+  "cat": "cost",
+  "q": "what is the budget for walls"
+ },
+ {
+  "cat": "dim",
+  "q": "total area of walls"
+ },
+ {
+  "cat": "dim",
+  "q": "pipe length"
+ },
+ {
+  "cat": "dim",
+  "q": "what is the volume of the slabs"
+ },
+ {
+  "cat": "synonym",
+  "q": "how many luminaires on level 3"
+ },
+ {
+  "cat": "synonym",
+  "q": "number of fire hydrants"
+ },
+ {
+  "cat": "synonym",
+  "q": "how many lifts"
+ },
+ {
+  "cat": "synonym",
+  "q": "count the toilets"
+ },
+ {
+  "cat": "synonym",
+  "q": "how many chairs"
+ },
+ {
+  "cat": "synonym",
+  "q": "how many lights are on the top floor"
+ },
+ {
+  "cat": "phrasing",
+  "q": "can you tell me what is on level 2"
+ },
+ {
+  "cat": "phrasing",
+  "q": "what do we have on the roof"
+ },
+ {
+  "cat": "phrasing",
+  "q": "give me a rundown of the mechanical stuff"
+ },
+ {
+  "cat": "phrasing",
+  "q": "are there any elevators"
+ },
+ {
+  "cat": "typo",
+  "q": "how many dorrs on level 2"
+ },
+ {
+  "cat": "typo",
+  "q": "windos on ground floor"
+ },
+ {
+  "cat": "malay",
+  "q": "berapa banyak pintu di aras 2"
+ },
+ {
+  "cat": "malay",
+  "q": "senarai semua tingkap"
+ },
+ {
+  "cat": "property",
+  "q": "what is the fire rating of the walls on level 2"
+ },
+ {
+  "cat": "property",
+  "q": "which walls are concrete"
+ },
+ {
+  "cat": "property",
+  "q": "what material are the columns"
+ },
+ {
+  "cat": "property",
+  "q": "list elements made of steel"
+ },
+ {
+  "cat": "property",
+  "q": "show elements with no material assigned"
+ },
+ {
+  "cat": "relational",
+  "q": "doors on floors with sprinklers"
+ },
+ {
+  "cat": "relational",
+  "q": "rooms with no windows"
+ },
+ {
+  "cat": "relational",
+  "q": "which walls are next to the stair"
+ },
+ {
+  "cat": "relational",
+  "q": "which doors are in the rooms on level 3"
+ },
+ {
+  "cat": "relational",
+  "q": "columns supporting the roof"
+ },
+ {
+  "cat": "compare",
+  "q": "are there more doors than windows"
+ },
+ {
+  "cat": "compare",
+  "q": "compare level 1 and level 2"
+ },
+ {
+  "cat": "compare",
+  "q": "what changed since the last version"
+ },
+ {
+  "cat": "multi-turn",
+  "q": "and on level 3?"
+ },
+ {
+  "cat": "multi-turn",
+  "q": "what about the windows"
+ },
+ {
+  "cat": "judgment",
+  "q": "is this design compliant with fire code"
+ },
+ {
+  "cat": "judgment",
+  "q": "is there enough exit width"
+ },
+ {
+  "cat": "judgment",
+  "q": "how can I reduce cost"
+ },
+ {
+  "cat": "ops",
+  "q": "export the door schedule"
+ },
+ {
+  "cat": "ops",
+  "q": "hide the ceilings"
+ },
+ {
+  "cat": "ops",
+  "q": "isolate level 2"
+ },
+ {
+  "cat": "schedule",
+  "q": "what is being built next month"
+ },
+ {
+  "cat": "schedule",
+  "q": "which tasks are delayed"
+ },
+ {
+  "cat": "id",
+  "q": "where is element 2O2Fr$t4X7Zf8NOew3FNr2"
+ },
+ {
+  "cat": "name",
+  "q": "find the main entrance door"
+ },
+ {
+  "cat": "name",
+  "q": "show me room 204"
+ }
+]
