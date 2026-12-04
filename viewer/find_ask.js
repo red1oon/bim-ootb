@@ -320,16 +320,7 @@
     var A = A_ref;
     if (!window.BimDecoder || !A.db) return null;
     if (!_dq || _dq.building !== A.activeBuilding) {
-      var q = function (sql) { try { var r = A.db.exec(sql); return r[0] ? r[0].values : []; } catch (e) { return []; } };
-      var ctx = { storeys: [], classes: [], materials: [], classCounts: {}, storeyCounts: {}, cellCounts: {}, hasQto: false };
-      q('SELECT ifc_class, COUNT(*) FROM elements_meta GROUP BY ifc_class').forEach(function (r) { ctx.classCounts[r[0]] = r[1]; ctx.classes.push(r[0]); });
-      q('SELECT storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY storey').forEach(function (r) { ctx.storeyCounts[r[0]] = r[1]; ctx.storeys.push(r[0]); });
-      q('SELECT ifc_class, storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY ifc_class, storey').forEach(function (r) { ctx.cellCounts[r[0] + '\u0001' + r[1]] = r[2]; });
-      ctx.materials = q('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL').map(function (r) { return r[0]; });
-      ctx.hasQto = q("SELECT 1 FROM sqlite_master WHERE name='qto_cache'").length > 0;
-      ctx.qtoUoms = q('SELECT DISTINCT uom FROM qto_cache').map(function (r) { return r[0]; });
-      ctx.storeyElev = {}; q("SELECT name, center_z FROM spatial_structure WHERE type = 'IfcBuildingStorey' AND center_z IS NOT NULL").forEach(function (r) { ctx.storeyElev[r[0]] = r[1]; });   // G6 top floor   // G7: [] = no take-off → the decoder says so
-      ctx.qtoCells = {}; q('SELECT ifc_class, uom, COUNT(*) FROM qto_cache GROUP BY ifc_class, uom').forEach(function (r) { ctx.qtoCells[r[0] + '\u0001' + r[1]] = r[2]; });   // suggest offers only quantities a class HAS
+      var ctx = window.BimDecoder.ctxFrom(function (sql) { return A.db.exec(sql); });   // G13: the ONE context miner (decoder.js), shared with the NL bar
       if (typeof ProvTotals !== 'undefined') ctx.countExpr = ProvTotals.count(A.db, 'guid', 'decoder');
       _dq = { building: A.activeBuilding, ctx: ctx };
     }
