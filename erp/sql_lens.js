@@ -10,7 +10,7 @@
 (function (root) {
   'use strict';
   var METHODS = ['exec', 'run', 'prepare', 'each', 'iterateStatements'];
-  var L = { frames: 6, classes: [], on: false, ring: [], total: 0, dropped: 0, cap: 5000, rowCap: 20, site: true, input: [], skip: null, hooked: [], msTotal: 0 };
+  var L = { muted: 0, dbIds: (typeof WeakMap !== 'undefined' ? new WeakMap() : null), dbSeq: 0, frames: 6, classes: [], on: false, ring: [], total: 0, dropped: 0, cap: 5000, rowCap: 20, site: true, input: [], skip: null, hooked: [], msTotal: 0 };
   function now() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
   function say(s) { try { console.log('§LENS ' + s); } catch (e) { /* no console */ } }
   var SKIP_FRAME = /sql_lens\.js|sql-wasm|sql-asm|sqljs\//;
@@ -27,9 +27,21 @@
   var TBL = /\b(?:from|join|into|update|table|exists)\s+(?:if\s+not\s+exists\s+)?["`\[]?([a-z_][a-z0-9_]*)/g;
   function tablesOf(sql) { var s = String(sql).toLowerCase(), o = {}, m; TBL.lastIndex = 0; while ((m = TBL.exec(s))) o[m[1]] = 1; return Object.keys(o); }
   function push(e) { L.ring.push(e); L.total++; if (L.ring.length > L.cap * 1.25) { var cut = L.ring.length - L.cap; L.ring.splice(0, cut); L.dropped += cut; } return e; }
+  function stripSql(sql) {   // comments removed, quoted strings and quoted identifiers collapsed: what is left is only the statement's own words
+    var s = String(sql), out = '', i = 0, n = s.length;
+    while (i < n) { var c = s.charAt(i), d = s.charAt(i + 1);
+      if (c === '-' && d === '-') { while (i < n && s.charAt(i) !== '\n') i++; out += ' '; continue; }
+      if (c === '/' && d === '*') { i += 2; while (i < n && !(s.charAt(i) === '*' && s.charAt(i + 1) === '/')) i++; i += 2; out += ' '; continue; }
+      if (c === "'") { i++; while (i < n) { if (s.charAt(i) === "'" && s.charAt(i + 1) === "'") { i += 2; continue; } if (s.charAt(i) === "'") { i++; break; } i++; } out += "''"; continue; }
+      if (c === '"' || c === '`') { var q = c; i++; while (i < n && s.charAt(i) !== q) i++; i++; out += '"x"'; continue; }
+      if (c === '[') { i++; while (i < n && s.charAt(i) !== ']') i++; i++; out += '"x"'; continue; }
+      out += c; i++; }
+    return out;
+  }
   function shapeOf(sql) { return String(sql).replace(/'(?:[^']|'')*'/g, '?').replace(/\b\d+(?:\.\d+)?\b/g, '?').replace(/\s+/g, ' ').trim().slice(0, 400); }   // literals and numbers collapse: one call site, one shape
-  function begin(kind, sql, params) {
-    var e = { seq: L.total + 1, kind: kind, sql: String(sql), params: params === undefined ? null : params, nrows: null, rows: null, ms: 0, tables: tablesOf(sql), site: L.site ? siteOf() : null, input: L.input.length ? L.input[L.input.length - 1] : null, t: Date.now() };
+  function dbIdOf(db) { if (!L.dbIds || !db || (typeof db !== 'object' && typeof db !== 'function')) return 0; var id = L.dbIds.get(db); if (!id) { id = ++L.dbSeq; L.dbIds.set(db, id); } return id; }
+  function begin(kind, sql, params, db) {
+    var e = { seq: L.total + 1, db: dbIdOf(db), kind: kind, sql: String(sql), params: params === undefined ? null : params, nrows: null, rows: null, ms: 0, tables: tablesOf(sql), site: L.site ? siteOf() : null, input: L.input.length ? L.input[L.input.length - 1] : null, t: Date.now() };
     return push(e);
   }
   function sample(r, e) {   // exec() result: [{columns, values}] -> nrows over all sets, the first rowCap rows of the first set
@@ -40,14 +52,16 @@
     var ob = stmt.bind, os = stmt.step, og = stmt.getAsObject, oget = stmt.get; e.nrows = 0; e.rows = { columns: null, values: [] };
     stmt.bind = function (p) { e.params = p === undefined ? null : p; return ob.apply(stmt, arguments); };
     stmt.step = function () { var t0 = now(), r = os.apply(stmt, arguments); e.ms += now() - t0; if (r) e.nrows++; return r; };
-    stmt.getAsObject = function () { var o = og.apply(stmt, arguments); if (e.rows.values.length < L.rowCap) { if (!e.rows.columns) e.rows.columns = Object.keys(o); e.rows.values.push(e.rows.columns.map(function (c) { return o[c]; })); } return o; };
-    stmt.get = function () { var o = oget.apply(stmt, arguments); if (e.rows.values.length < L.rowCap) e.rows.values.push(o); return o; };
+    var inGao = false;   // sql.js getAsObject() calls this.get() internally: without this guard every row of a prepared statement was sampled twice (found 2026-12-04 by the re-run's own sample check)
+    stmt.getAsObject = function () { inGao = true; var o; try { o = og.apply(stmt, arguments); } finally { inGao = false; } if (e.rows.values.length < L.rowCap) { if (!e.rows.columns) e.rows.columns = Object.keys(o); e.rows.values.push(e.rows.columns.map(function (c) { return o[c]; })); } return o; };
+    stmt.get = function () { var o = oget.apply(stmt, arguments); if (!inGao && e.rows.values.length < L.rowCap) e.rows.values.push(o); return o; };
     return stmt;
   }
   function wrapper(m, orig) {
     return function (sql, a, b, c) {
+      if (L.muted) return orig.apply(this, arguments);   // the lens's own copy and re-runs are never recorded (step 3)
       if (m === 'prepare' && L.skip === this) { L.skip = null; return orig.apply(this, arguments); }   // run-with-args / each call this.prepare: the OUTER call is the record
-      var e = begin(m, sql, (m === 'iterateStatements' || typeof a === 'function') ? undefined : a), t0 = now(), r;
+      var e = begin(m, sql, (m === 'iterateStatements' || typeof a === 'function') ? undefined : a, this), t0 = now(), r;
       if ((m === 'run' && a) || m === 'each') L.skip = this;
       var args = arguments;
       if (m === 'each') {   // the skip flag is for sql.js's OWN inner prepare only: disarm it before any USER callback runs (a build whose each() does not call this.prepare would otherwise hide the callback's first lookup)
@@ -114,6 +128,51 @@
         if (e.rows && e.rows.columns) { var ci = -1; e.rows.columns.forEach(function (c, i) { var lc = String(c).toLowerCase(); if (ci < 0 && (lc === t + '_id' || lc === 'id')) ci = i; }); if (ci >= 0 && e.rows.values.some(function (r) { return r && r[ci] != null && String(r[ci]) === sid; })) rules.push('c'); }
         if (rules.length && (!opts.strong || rules.some(function (r) { return r !== 'a'; }))) out.push({ entry: e, rules: rules, strong: rules.some(function (r) { return r !== 'a'; }) });
       }); return out;
+    },
+    // ── step 3 (§D11.15): edit and re-run a SELECT on a COPY. Nothing here ever touches the page's own handle ──
+    quiet: function (fn) { L.muted++; try { return fn(); } finally { L.muted--; } },
+    dbId: function (db) { return dbIdOf(db); },
+    classify: function (sql) {   // only a single SELECT (or WITH ... SELECT) is re-run; comments and quoted strings are stripped first
+      var t = stripSql(sql).trim().replace(/;\s*$/, '').trim(); if (!t) return { ok: false, why: 'empty statement' };
+      if (t.indexOf(';') >= 0) return { ok: false, why: 'more than one statement (a stacked ;)' };
+      var first = ((/^[A-Za-z]+/.exec(t)) || [''])[0].toLowerCase();
+      if (first === 'select') return { ok: true, kind: 'select' };
+      if (first === 'with') { var toks = t.match(/[A-Za-z_]+|[()]/g) || [], depth = 0, main = null; for (var i = 1; i < toks.length; i++) { var k = toks[i]; if (k === '(') depth++; else if (k === ')') depth--; else if (depth === 0 && /^(select|insert|update|delete|replace)$/i.test(k)) { main = k.toLowerCase(); break; } }
+        return main === 'select' ? { ok: true, kind: 'with-select' } : { ok: false, why: 'WITH ... ' + String(main || 'no SELECT').toUpperCase() + ' is not a SELECT' }; }
+      return { ok: false, why: 'only SELECT is re-run, not ' + first.toUpperCase() };
+    },
+    dialect: function (sql) {   // WARNINGS that the same text may answer differently on PostgreSQL (legacy); never a block
+      var raw = String(sql), s = stripSql(raw).toLowerCase(), flags = [], m;
+      if (/\blike\b/.test(s)) flags.push({ id: 'like-case', text: 'LIKE: SQLite ignores ASCII letter case, PostgreSQL does not (it has ILIKE for that)' });
+      if (/(?:=|<>|!=|<=|>=|<|>)\s*'-?\d+(?:\.\d+)?'|'-?\d+(?:\.\d+)?'\s*(?:=|<>|!=|<=|>=|<|>)/.test(raw)) flags.push({ id: 'quoted-number', text: 'a quoted number compared with a column: SQLite converts by affinity, PostgreSQL may refuse or compare as text' });
+      if (/\bis[a-z_]+\s*(?:=|<>|!=)\s*[01]\b/.test(s)) flags.push({ id: 'flag-number', text: 'an Is* flag compared with a number: the twin stores Y / N' });
+      if (/\border\s+by\b/.test(s) && !/\bnulls\s+(?:first|last)\b/.test(s)) flags.push({ id: 'null-order', text: 'ORDER BY without NULLS FIRST / LAST: SQLite sorts NULL first, PostgreSQL last' });
+      if ((m = /\b(strftime|datetime|julianday|ifnull|group_concat|typeof|glob)\s*\(|collate\s+nocase/.exec(s))) flags.push({ id: 'sqlite-only', text: 'SQLite-only: ' + m[0].replace(/\s*\($/, '') });
+      if (/(?:=|<>|!=|\blike\b|\bin\s*\()\s*"[^"]*"/i.test(raw)) flags.push({ id: 'double-quoted-literal', text: 'a double-quoted string: SQLite falls back to a literal, PostgreSQL reads an identifier' });
+      return flags;
+    },
+    copyOf: function (SQL, db) {   // db.export() + new Database: the page's handle is read, never written; the recorder is muted
+      return Lens.quiet(function () { var t0 = now(), bytes = db.export(), copy = new SQL.Database(bytes); return { db: copy, bytes: bytes.length, ms: Math.round((now() - t0) * 10) / 10 }; });
+    },
+    diffRows: function (a, b) {   // multiset difference of two row lists (a changed row shows as one removed and one added)
+      var ca = {}, cb = {}, added = [], removed = [], k, i, n;
+      (a || []).forEach(function (r) { k = JSON.stringify(r); ca[k] = (ca[k] || 0) + 1; }); (b || []).forEach(function (r) { k = JSON.stringify(r); cb[k] = (cb[k] || 0) + 1; });
+      Object.keys(cb).forEach(function (key) { n = cb[key] - (ca[key] || 0); for (i = 0; i < n; i++) added.push(JSON.parse(key)); });
+      Object.keys(ca).forEach(function (key) { n = ca[key] - (cb[key] || 0); for (i = 0; i < n; i++) removed.push(JSON.parse(key)); });
+      return { same: !added.length && !removed.length, added: added, removed: removed };
+    },
+    rerun: function (copyDb, entry, edit, opts) {   // edit = { sql?, params? }; the ORIGINAL statement is run on the SAME copy and the edited one is diffed against that
+      opts = opts || {}; var cap = opts.cap || 1000, sql = edit && edit.sql != null ? edit.sql : entry.sql, params = edit && edit.params !== undefined ? edit.params : entry.params;
+      if (edit && edit.sql != null && edit.params === undefined && (stripSql(sql).match(/\?/g) || []).length === 0) params = [];   // an edited text with no placeholder does not inherit the old arguments (sql.js refuses to bind them)
+      var out = { ok: false, refused: false, why: null, dialect: Lens.dialect(sql), sql: sql, params: params, handle_differs: !!(opts.pageDb != null && entry.db && entry.db !== opts.pageDb), orig: null, edited: null, diff: null, recorded_sample_matches: null, ms: 0, error: null };
+      var cls = Lens.classify(sql); if (!cls.ok) { out.refused = true; out.why = cls.why; return out; }
+      var co = Lens.classify(entry.sql); if (!co.ok) { out.refused = true; out.why = 'the captured statement is not a SELECT (' + co.why + '): it is not re-run'; return out; }
+      function runOn(q, p) { var t0 = now(); try { var r = Lens.quiet(function () { return copyDb.exec(q, p == null ? [] : p); }), set = r.length ? r[0] : { columns: [], values: [] }; return { columns: set.columns, rows: set.values.slice(0, cap), nrows: set.values.length, truncated: set.values.length > cap, ms: Math.round((now() - t0) * 10) / 10 }; } catch (x) { return { error: String(x && x.message || x), ms: Math.round((now() - t0) * 10) / 10 }; } }
+      out.orig = runOn(entry.sql, entry.params); out.edited = (sql === entry.sql && JSON.stringify(params) === JSON.stringify(entry.params)) ? out.orig : runOn(sql, params);
+      if (out.orig.error || out.edited.error) { out.error = out.edited.error || out.orig.error; return out; }
+      out.diff = Lens.diffRows(out.orig.rows, out.edited.rows); out.ms = out.edited.ms; out.ok = true;
+      if (entry.rows && entry.rows.values) out.recorded_sample_matches = JSON.stringify(entry.rows.values) === JSON.stringify(out.orig.rows.slice(0, entry.rows.values.length));
+      return out;
     },
     withInput: function (input, fn) { L.input.push(input); try { return fn(); } finally { L.input.pop(); } },   // the input of the ACTION the statements belong to (step 5 wires it to the kernel's actions)
     stats: function (log) {
