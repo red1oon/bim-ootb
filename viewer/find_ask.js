@@ -346,7 +346,7 @@
     var d = window.BimDecoder.decode(q, ctx);
     if (!d || d.kind === 'none') return _answer('dq', q, 'INCONCLUSIVE', (d && d.desc) || 'not understood', null, { sources: src });
     _useBump(q);
-    console.log('§ASK_DQ_PLAN kind=' + d.kind + ' desc="' + d.desc + '" sql=' + String(d.sql).replace(/\s+/g, ' ').slice(0, 260) + ' params=' + JSON.stringify(d.params || []).slice(0, 160));
+    console.log('§ASK_DQ_PLAN kind=' + d.kind + ' desc="' + d.desc + '" sql=' + String(d.sql || d.guidSql).replace(/\s+/g, ' ').slice(0, 260) + ' params=' + JSON.stringify(d.params || []).slice(0, 160));
     if (d.kind === 'cost') {   // priced by the Find bar's ONE basis (§COST_ONE_BASIS), never here
       var guids = []; try { var r0 = A.db.exec(d.sql, d.params || []); guids = r0[0] ? r0[0].values.map(function (v) { return v[0]; }) : []; } catch (e) { guids = []; }
       if (!guids.length) return _answer('dq', q, 'VACUOUS', 'No results \u2014 ' + d.desc, { n: 0 }, { sources: src });
@@ -354,6 +354,12 @@
       if (!cb) return _answer('dq', q, 'INCONCLUSIVE', 'nothing costable \u2014 the cost engine is not loaded or this model has no element sizes', null, { sources: src });
       return _answer('dq', q, 'OK', cb.cur + ' ' + Number(cb.exact).toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' \u2014 ' + d.desc, { exact: cb.exact, elements: cb.elements },
         { sources: src, cols: ['ifc_class', 'qty (rate unit)', 'rate', 'amount'], rows: (cb.detail || []).filter(function (x) { return Number(x.amount) !== 0; }).map(function (x) { return [x.cls, x.qty + ' ' + x.unit, x.rate, x.amount]; }) });
+    }
+    if (d.kind === 'derived') {   // G14c: volume from the element meshes — the same two calls as the NL bar (mesh_volume.js derive, decoder formatDerived)
+      if (!window.BimMeshVolume) return _answer('dq', q, 'INCONCLUSIVE', 'volume from the meshes needs mesh_volume.js \u2014 not loaded', null, { sources: src });
+      var fd = window.BimDecoder.formatDerived(d, window.BimMeshVolume.derive(function (s, p) { return A.db.exec(s, p || []); }, d.guidSql, d.guidParams));
+      return _answer('dq', q, fd.refuse ? 'INCONCLUSIVE' : (/^No results/.test(fd.summary) ? 'VACUOUS' : 'OK'), fd.summary, { value: fd.value == null ? null : fd.value },
+        { sources: { engine: 'decoder.js decode + mesh_volume.js derive (signed-tetrahedron sum over closed element meshes)' }, cols: fd.table.cols, rows: fd.table.vals });
     }
     var f = window.BimDecoder.formatResult(d, function (s, p) { return A.db.exec(s, p || []); }, {});
     var none = /^No results/.test(f.summary);
