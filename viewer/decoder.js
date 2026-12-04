@@ -91,7 +91,8 @@
   const GLUE = new Set(('how many much number count counts total tally quantity qty show list where find display highlight select view cost costs price priced ' +
     'value worth budget expensive most least fewest highest lowest biggest largest smallest commonest common predominant element elements type types discipline ' +
     'disciplines storey storeys story stories floor floors level levels lvl aras våning vaning plan etasje etage between and or to not except excluding other ' +
-    'besides apart from ground basement cellar roof attic gf g/f area length volume by per at stuff things items objects protection top').split(' '));
+    'besides apart from ground basement cellar roof attic gf g/f area length volume by per at stuff things items objects protection top ' +
+    'here these selected highlighted selection current').split(' '));
   const DISC_MAP = {
     structure: 'STR', structural: 'STR', str: 'STR',
     architecture: 'ARC', architectural: 'ARC', arc: 'ARC',
@@ -257,6 +258,21 @@
   const RX_JUDGE = /\b(complian\w*|enough|should|reduce|improve|recommend\w*|advise|suggest\w*|safe|safety|legal|permit\w*|optimi[sz]e)\b/;
   const RX_REL = /\b(next to|adjacent|beside|near|supporting|supported by|connected to|inside|than|versus|vs|compare|compared|difference|differ|without|rooms?|spaces?|zones?)\b|\bwith no\b/;
   const RX_SCHED = /\b(tasks?|schedule|schedules|delayed|late|progress|month|week|next|deadline|changed|since|version)\b/;
+  // ═══ NL_GUIDED G12 — Find's current selection is the scope of the question (prompts/NLP_GUIDED_CATEGORIES.md §Lend-back) ═══
+  // ctx.scope = { disciplines:[raw codes], storeys:[raw storey strings], type:'IfcWall', name:'text', label? } — FACET predicates, never a guid list.
+  function scopeParts(sc) {
+    if (!sc) return null;
+    const ds = (sc.disciplines || []).filter(Boolean), ss = (sc.storeys || []).filter(Boolean);
+    const ph = a => a.map(() => '?').join(',');
+    const w = [], p = [], bits = [], qw = [], qp = [];
+    if (ds.length) { const c = 'discipline IN (' + ph(ds) + ')'; w.push(c); p.push(...ds); qw.push(c); qp.push(...ds); bits.push(ds.join('/')); }
+    if (ss.length) { const c = 'storey IN (' + ph(ss) + ')'; w.push(c); p.push(...ss); qw.push(c); qp.push(...ss); bits.push(ss.length <= 2 ? ss.join('/') : ss.length + ' storeys'); }
+    if (sc.type) { const c = 'LOWER(ifc_class) = ?', t = String(sc.type).toLowerCase(); w.push(c); p.push(t); qw.push(c); qp.push(t); bits.push(String(sc.type).replace(/^Ifc/, '')); }
+    if (sc.name) { w.push('LOWER(element_name) LIKE ?'); p.push('%' + String(sc.name).toLowerCase() + '%'); bits.push('"' + sc.name + '"'); }
+    if (!w.length) return null;
+    return { sql: w.join(' AND '), params: p, qsql: qw.join(' AND '), qparams: qp, hasName: !!sc.name,
+      disciplines: ds, storeys: ss, label: sc.label || bits.join(' · ') };
+  }
   function refuse(needs, desc, extra) { return Object.assign({ kind: 'none', refuse: true, needs, desc }, extra || {}); }
 
   // ── Main decode ──
@@ -278,6 +294,9 @@
     const matWords = rawTokens.filter(t => !canon(t) && !DISC_MAP[t] && !GLUE.has(t) && !FILLER.has(t) && !WORDNUM[t] && !/^\d/.test(t) && !M.classMap[singularize(t)] && (M.mat.has(t) || M.mat.has(singularize(t))));
     const mat = matWords.length ? { sql: '(' + matWords.map(() => 'LOWER(material_name) LIKE ?').join(' OR ') + ')', params: matWords.map(w => '%' + w + '%'), label: 'material ' + matWords.join('/') } : null;
 
+    const S = scopeParts(ctx.scope);
+    if (/\b(here|these|selected|highlighted|current selection|this selection)\b/.test(P.pre) && !S)
+      return refuse('scope', 'nothing is selected in Find — pick a discipline or storey there first, then ask');
     // ── GUARD: honest refusal beats a confident wrong answer ──
     if (RX_FOLLOWUP.test(P.pre) && (!nouns || (!storey && !disc))) return refuse('followup', 'that needs the previous question — ask it in full');
     if (RX_ACTION.test(P.pre)) return refuse('action', 'actions (hide / isolate / export) are not questions — use the toolbar');
@@ -286,13 +305,23 @@
     if (RX_SCHED.test(P.pre)) return refuse('schedule', 'schedule / change questions are not answered by rules yet');
     if (P.unknown.length) return refuse('unknown', 'did not understand ' + P.unknown.map(u => '"' + u + '"').join(', ') + (P.suggest.length ? ' — did you mean ' + P.suggest.map(x => x[1].join(' / ')).join('; ') + '?' : ''), { unknown: P.unknown, suggest: P.suggest });
     const fixNote = P.fixes.length ? '  (read ' + P.fixes.map(f => '"' + f[0] + '" as "' + f[1] + '"').join(', ') + ')' : '';
-    const _d = decodePlan(text, ctx, { clean, rawTokens, tokens, storey, disc, nouns, mat, C });
+    // a typed slot that CONTRADICTS the selection is a question for the user, never a silent override
+    if (S) {
+      if (disc && S.disciplines.length && S.disciplines.indexOf(disc.code) < 0)
+        return refuse('choose', 'Find has ' + S.disciplines.join('/') + ' selected but you typed ' + disc.word + ' — which one?',
+          { choose: [{ label: 'keep the selection: ' + S.label, scope: true }, { label: 'ask building-wide: ' + disc.word, scope: false }] });
+      if (storey && !storey.negate && storey.matched && S.storeys.length && !storey.matched.some(m => S.storeys.indexOf(m) >= 0))
+        return refuse('choose', 'Find has ' + S.storeys.join('/') + ' selected but you typed ' + storey.label + ' — which one?',
+          { choose: [{ label: 'keep the selection: ' + S.label, scope: true }, { label: 'ask building-wide: ' + storey.label, scope: false }] });
+    }
+    const _d = decodePlan(text, ctx, { clean, rawTokens, tokens, storey, disc, nouns, mat, C, S });
     if (_d && _d.kind !== 'none' && fixNote) _d.desc += fixNote;
+    if (_d && _d.kind !== 'none' && S) { _d.desc += ' \u00b7 in ' + S.label; _d.scope = S.label; }
     return _d;
   }
 
   function decodePlan(text, ctx, X) {
-    const { clean, rawTokens, tokens, storey, disc, nouns, mat, C } = X;
+    const { clean, rawTokens, tokens, storey, disc, nouns, mat, C, S } = X;
     const isCost = /\b(cost|costs|how much|price|priced|value|worth|budget|expensive)\b/.test(clean);
     const isCount = /\b(how many|count|number of|tally|total number|quantity of|qty)\b/.test(clean);
     const isList = /\b(show|list|where|find|display|highlight|select|see|view)\b/.test(clean) || /\ball\b/.test(clean);
@@ -302,11 +331,11 @@
     // meta breakdowns (no specific noun)
     if (!nouns && /\bdisciplines?\b/.test(clean)) {
       return { kind: 'group', unit: 'disciplines', desc: 'disciplines breakdown',
-        sql: 'SELECT discipline, ' + C + ' AS count FROM elements_meta GROUP BY discipline ORDER BY count DESC', params: [] };
+        sql: 'SELECT discipline, ' + C + ' AS count FROM elements_meta' + (S ? ' WHERE ' + S.sql : '') + ' GROUP BY discipline ORDER BY count DESC', params: S ? S.params.slice() : [] };
     }
     if (!nouns && !rankM && /\b(stor(e?ys?|ies)|floors?|levels?)\b/.test(clean) && !storey) {
       return { kind: 'group', unit: 'storeys', desc: 'storeys breakdown',
-        sql: 'SELECT storey, ' + C + ' AS count FROM elements_meta GROUP BY storey ORDER BY count DESC', params: [] };
+        sql: 'SELECT storey, ' + C + ' AS count FROM elements_meta' + (S ? ' WHERE ' + S.sql : '') + ' GROUP BY storey ORDER BY count DESC', params: S ? S.params.slice() : [] };
     }
 
     const wantsFloorRank = /\b(floor|level|storey|story)\b/.test(clean);
@@ -318,6 +347,7 @@
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); }
       if (mat) { where.push(mat.sql); params.push(...mat.params); }
       if (disc) { where.push('discipline = ?'); params.push(disc.code); }
+      if (S) { where.push(S.sql); params.push(...S.params); }
       const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
       const dim = wantsFloorRank ? 'storey' : 'ifc_class';
       const desc = `${dir === 'ASC' ? 'fewest' : 'most'} ${nouns ? nouns.label : 'elements'} by ${dim}`;
@@ -325,8 +355,8 @@
         const w2 = where.length ? where.join(' AND ') + ' AND storey IS NOT NULL' : 'storey IS NOT NULL';
         return { kind: 'rank', desc,
           sql: `SELECT label, count FROM (SELECT storey AS label, ${C} AS count FROM elements_meta WHERE ${w2} GROUP BY storey ` +
-               `UNION ALL SELECT storey, 0 FROM (SELECT DISTINCT storey FROM elements_meta WHERE storey IS NOT NULL) WHERE storey NOT IN ` +
-               `(SELECT storey FROM elements_meta WHERE ${w2})) ORDER BY count ASC LIMIT 1`, params: params.concat(params),
+               `UNION ALL SELECT storey, 0 FROM (SELECT DISTINCT storey FROM elements_meta WHERE storey IS NOT NULL${S ? ' AND ' + S.sql : ''}) WHERE storey NOT IN ` +
+               `(SELECT storey FROM elements_meta WHERE ${w2})) ORDER BY count ASC LIMIT 1`, params: params.concat(S ? S.params : [], params),
           totalSql: `SELECT COUNT(*) FROM elements_meta WHERE ${w2}`, totalParams: params.slice() };
       }
       return { kind: 'rank', desc,
@@ -341,6 +371,7 @@
       if (mat) { where.push(mat.sql); params.push(...mat.params); scope += ' ' + mat.label; }
       if (disc) { where.push('discipline = ?'); params.push(disc.code); scope = disc.word; }
       if (storey) { where.push(storey.sql); params.push(...storey.params); scope += ' ' + storey.label; }
+      if (S) { where.push(S.sql); params.push(...S.params); }
       const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
       return { kind: 'cost', desc: scope === 'total building' ? 'total building cost' : 'cost of ' + scope,
         sql: 'SELECT guid FROM elements_meta' + w, params, whereSql: w };
@@ -349,23 +380,26 @@
     // ── REAL QTO dimension (area M2 / length M / volume M3) from extracted qty ──
     if (dimM && !isCount) {
       if (mat) return refuse('relational', 'quantities by material are not answered by rules yet (qto_cache has no material)');
+      if (S && S.hasName) return refuse('relational', 'quantities cannot be scoped by a name filter (qto_cache has no element names)');
       const dim = dimM[1], uom = UOM[dim];
       const where = ['uom = ?'], params = [uom]; let scope = '';
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); scope = ' of ' + nouns.label; }
       if (disc) { where.push('discipline = ?'); params.push(disc.code); scope = ' of ' + disc.word; }
       if (storey) { where.push(storey.sql); params.push(...storey.params); scope += ' ' + storey.label; }
+      if (S) { where.push(S.qsql); params.push(...S.qparams); }
       return { kind: 'qto', uom, dim, desc: `total ${dim}${scope}`,
         sql: 'SELECT ROUND(SUM(qty)) AS qty, SUM(element_count) AS elems FROM qto_cache WHERE ' + where.join(' AND '), params };
     }
 
     // ── COUNT / SHOW / default ──
-    if (nouns || storey || disc || mat || isCount || isList) {
+    if (nouns || storey || disc || mat || isCount || isList) {   // with a scope, a bare verb ("how many") counts the selection
       const where = [], params = [], descBits = [];
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); descBits.push(nouns.label); }
       if (mat) { where.push(mat.sql); params.push(...mat.params); descBits.push(mat.label); }
       if (disc) { where.push('discipline = ?'); params.push(disc.code); descBits.push(disc.word); }
       if (storey) { where.push(storey.sql); params.push(...storey.params); descBits.push(storey.label); }
-      if (!where.length) return { kind: 'none', desc: 'no element/scope recognised in "' + clean + '"' };
+      if (!where.length && !S) return { kind: 'none', desc: 'no element/scope recognised in "' + clean + '"' };
+      if (S) { where.push(S.sql); params.push(...S.params); }
       const w = ' WHERE ' + where.join(' AND ');
       const label = descBits.join(' ');
       if (isCount && !isList) {
@@ -423,7 +457,7 @@
       table: { cols: r.columns, vals: r.values } };
   }
 
-  const api = { decode, formatResult, SYNONYMS, DISC_MAP, singularize };
+  const api = { decode, formatResult, SYNONYMS, DISC_MAP, singularize, scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.BimDecoder = api;
 })(typeof window !== 'undefined' ? window : null);

@@ -1,5 +1,5 @@
 {
- "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1864", "depsDeclared": true,
+ "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1866", "depsDeclared": true,
  "depsReview": {"by":"owner","on":"2026-11-20","tool":"47a05b0449f1a1c782eff24e90cd242040b8738360097b28fd4a01f128aff744"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -310,7 +310,7 @@
   "viewer/sun_path.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/GEOREF_SUNPATH_COMPASS.md"},
   "viewer/support_sweep.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/schedule_gate.js"],"notDeps":[],"owner":"prompts/SCRIPT_LENGTH_REFACTOR_SEAMS.md","phone":false,"phoneGroup":"fourd"},
   "viewer/surface_r10.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/PHOTOREAL_STILL_RENDER.md"},
-  "viewer/sw.js": {"load":"lazy","lazyGroup":"viewer/viewer.html","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/MODELLER_ONE_FRAME.md","prompts/BIMDOC_OPEN_FILE_STORE.md","prompts/CLI_ERP_IVR.md","prompts/VIEWER_ELEMENT_PARTS.md","prompts/NLP_DECODER_GUARD.md"]},
+  "viewer/sw.js": {"load":"lazy","lazyGroup":"viewer/viewer.html","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/MODELLER_ONE_FRAME.md","prompts/BIMDOC_OPEN_FILE_STORE.md","prompts/CLI_ERP_IVR.md","prompts/VIEWER_ELEMENT_PARTS.md","prompts/NLP_DECODER_GUARD.md","prompts/NLP_GUIDED_CATEGORIES.md"]},
   "viewer/task_arrival.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MOBILE_PERF.md"},
   "viewer/task_form.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MOBILE_PERF.md"},
   "viewer/task_mission.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/route_line.js","viewer/task_arrival.js","viewer/task_form.js"],"notDeps":[],"owner":"prompts/MOBILE_PERF.md"},
