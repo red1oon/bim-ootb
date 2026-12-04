@@ -25,6 +25,26 @@ the answer is a set of elements.
 Phrasing is forgiving — filler words, order, case, and punctuation don't matter
 (`SHOW me ALL the doors!!!` works the same as `doors`).
 
+## What it will NOT guess (honest refusals)
+
+The decoder answers only what it understood. Anything else gets a plain "did not understand …" instead of a confident wrong number:
+
+| You type | You get |
+|---|---|
+| `how many dorrs on level 2` | fixed aloud — **(read "dorrs" as "doors")** — only when exactly one known word is one typo away (5+ letters) |
+| `how many fire hydrants` | `did not understand "hydrants"` (never "every element on that level") |
+| `doors on floors with sprinklers` · `rooms with no windows` · `more doors than windows` | *relational* — not answered by rules yet |
+| `is this compliant` · `how can I reduce cost` | *judgment* — needs an engineer, not a lookup |
+| `hide the ceilings` · `isolate level 2` · `export …` | *action* — use the toolbar |
+| `which tasks are delayed` · `what changed since …` | *schedule / change* — not answered by rules yet |
+| `and on level 3?` | *follow-up* — ask it in full |
+
+It also reads **Malay** (`berapa banyak pintu di aras 2`, `senarai semua tingkap`), IFC words (`luminaires`, `lifts`, `toilets`, `pipe fittings`), the building's **own IFC classes** (`flow terminals`) and **material words** (`copper elements`, `concrete columns`) — mined from the loaded building, never invented.
+
+### Miss log (local only)
+Every refusal is appended to `localStorage bim_nlp_miss_v1` (question text + reason, last 300, never rows, never sent anywhere).
+`A.nlpMissLog()` reads it; `A.nlpMissExport()` downloads `bim_nlp_misses.json` bucketed by reason — the evidence for what to build next.
+
 ### Mobile-safe 3D behaviour
 - **Large result (>2000 elements)** → shows the **count only**, no 3D highlight. Lighting up
   tens of thousands of meshes is the one heavy op; skipping it keeps cheap phones smooth.
