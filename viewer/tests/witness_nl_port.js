@@ -9,7 +9,7 @@
 //       and the DB unchanged afterwards (row count + a checksum over every row); the port refuses everything erp/sql_lens.js Lens.classify refuses
 //   P4  a query over the 5,000 cap → capped:true, rows.length == 5000 (== the direct first 5000), total == direct COUNT
 //   P5  select → highlightGuids lights exactly those meshes; > 2,000 guids = count only (nothing lit); one guid → A.zoomToGuid
-//   P6  run {name} exact runs the feature once + posts asked; 'fly' does NOT run 'Fly Tour'; never the NL path; platform gate as ask
+//   P6  run {name} exact runs the feature once + posts asked; 'fly' does NOT run 'Fly Tour' and replies asked {error:'no such feature'}; never the NL path; platform gate as ask
 //   P7  no building loaded → error 'no building loaded'
 //   RED CONTROL MUT: the classifier made permissive (always ok) → P3 must FAIL (the UPDATE changes the DB checksum), else INCONCLUSIVE.
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -188,9 +188,9 @@ const ALLOW = [
   { T.reset(); const o = T.send({ type: 'run', name: 'Fly Tour' });
     ok('P6', T.ran.fly === 1 && T.nlpCalls.length === 0 && o.length === 1 && o[0].type === 'asked' && o[0].q === 'Fly Tour', 'run {name:"Fly Tour"} runs it once, posts asked: ' + J(o));
     T.reset(); const o2 = T.send({ type: 'run', name: 'fly' });
-    ok('P6b', !T.ran.fly && T.nlpCalls.length === 0 && o2.length === 0, 'run "fly" does NOT run "Fly Tour", no NL path, nothing posted');
+    ok('P6b', !T.ran.fly && T.nlpCalls.length === 0 && o2.length === 1 && o2[0].type === 'asked' && o2[0].error === 'no such feature', 'run "fly" does NOT run "Fly Tour", no NL path; replies asked {error:"no such feature"}: ' + J(o2));
     const M = boot(NLP, SQL, bytes, true); M.reset(); const o3 = M.send({ type: 'run', name: 'Sanity' });
-    ok('P6c', !M.ran.sanity && M.nlpCalls.length === 0 && o3.length === 0, 'run a platform:desktop feature on a phone → not run');
+    ok('P6c', !M.ran.sanity && M.nlpCalls.length === 0 && o3.length === 1 && o3[0].error === 'no such feature', 'run a platform:desktop feature on a phone → not run');
     M.db.close();
     T.reset(); [{ type: 'run' }, { type: 'run', name: 42 }, { type: 'run', q: 'Fly Tour' }, { type: 'eval', code: 'x' }, { type: 'QUERY', sql: 'SELECT 1' }].forEach(m => T.send(m));
     ok('P6d', !T.ran.fly && T.posted.length === 0 && T.nlpCalls.length === 0, 'bad run / unknown types: nothing ran, nothing posted'); }

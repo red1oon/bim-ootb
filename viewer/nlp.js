@@ -859,8 +859,8 @@ function setupNlp(A) {
       if (m.type === 'run' && typeof m.name === 'string' && m.name.trim()) {   // G16: a feature by its EXACT registry name (same gate as ask); never the NL path
         const f = _linkFeature(m.name);
         console.log('[NLP2026] §NL_PORT run "' + m.name.substring(0, 60) + '" -> ' + (f ? 'feature' : 'none'));
-        if (!f) return;
-        try { f.act.fn(); } catch (err) { console.log('[NLP2026] §NLP_LINK feature_err ' + f.name + ' ' + err.message); return; }
+        if (!f) { _linkCh.postMessage({ type: 'asked', q: m.name, error: 'no such feature', from: 'viewer' }); return; }   // lead 2026-12-04: the NL tab can say so
+        try { f.act.fn(); } catch (err) { console.log('[NLP2026] §NLP_LINK feature_err ' + f.name + ' ' + err.message); _linkCh.postMessage({ type: 'asked', q: f.name, error: 'feature failed: ' + err.message, from: 'viewer' }); return; }
         _linkAsked(f.name); return;
       }
       if (m.type === 'ask' && typeof m.q === 'string' && m.q.trim()) {
