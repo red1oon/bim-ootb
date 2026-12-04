@@ -73,7 +73,7 @@ export async function activate(ctx) {
         this.addLog('[' + r.id + '] ' + r.verdict + ' judged=' + r.judged + ' found=' + r.found + (r.verdict === 'INCONCLUSIVE' ? ' (nothing to look at: not clean)' : '') + (r.crashed ? ' crashed: ' + r.crashed : ''));
         const k = C.CHECKS.find((c) => c.id === r.id).links;
         r.findings.forEach((f) => {
-          const tid = D.tableId(f.target.table) || 0, rid = /^\d+$/.test(String(f.target.key)) ? Number(f.target.key) : 0;
+          const tid = D.tableId(f.target.table) || 0, rid = /^-?\d+$/.test(String(f.target.key)) ? Number(f.target.key) : 0;   // a row created in the page has the key -<kernel_ops id> (§D11.23)
           this.addLog(0, null, null, '[' + r.id + '] ' + f.detail + ' (' + f.target.table + ' ' + f.target.key + ')', tid, rid);
           // the follow-up on THIS line (§D11.18 3): Blame, with the finding's own check and target; the host offers it only to a role that can run it
           follow.push({ line: this.logs.length - 1, label: 'Blame', ad_process_id: B_ID, params: { Check: r.id, TableName: f.target.table, RecordKey: String(f.target.key), ColumnName: f.target.col || '' } });

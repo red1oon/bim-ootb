@@ -27,7 +27,7 @@ const MUTS = { noderive: ['const hostP = JSON.parse(JSON.stringify(host)), group
   let PW; try { PW = require(require('../../witness_kit/paths.js').nodeModule('playwright')); } catch (e) { say('§PRV verdict=INCONCLUSIVE judged=0 why=' + e.message); process.exit(2); }
   const srv = await new Promise((r) => { const s = http.createServer((req, res) => { const p = decodeURIComponent(req.url.split('?')[0]); fs.readFile(path.join(ROOT, p), (e, b) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); if (MUT && p === '/erp/plugins/sql_doctor_process.mjs') { const m = MUTS[MUT], t = String(b), n = t.split(m[0]).length - 1; if (n !== 1) { say('§PRV-MUTANT ' + MUT + ' NOT-APPLIED ' + n); process.exit(4); } b = Buffer.from(t.replace(m[0], m[1])); } res.end(b); }); }); s.listen(0, () => r(s)); });
   const port = srv.address().port, br = await PW.chromium.launch({ headless: true }), ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }), logs = [], errs = [];
-  const mk = async () => { const p = await ctx.newPage(); p.on('console', (m) => { const t = m.text(); if (/§DOCTOR-|§PROC-FOLLOWUP|§CRUD|§PROC_LOGS|§MODEL-AFTER-SAVE|§MODEL-ERR|§MODEL-SAVE|§PRV-BUG/.test(t)) logs.push(t); }); p.on('pageerror', (e) => errs.push(e.message)); return p; };
+  const mk = async () => { const p = await ctx.newPage(); p.on('console', (m) => { const t = m.text(); if (/§DOCTOR-|§PROC-FOLLOWUP|§CRUD|§PROC_LOGS|§MODEL-AFTER-SAVE|§MODEL-ERR|§MODEL-SAVE|§PRV-BUG|§ZOOM /.test(t)) logs.push(t); }); p.on('pageerror', (e) => errs.push(e.message)); return p; };
   // 1. as System: start the plugin once and persist (an administrator's act, as W-DOCTOR-ACCESS-PAGE does)
   let pg = await mk(); await pg.goto('http://localhost:' + port + '/erp/idempiere.html?seed=ad_seed.db', { waitUntil: 'networkidle', timeout: 90000 });
   await pg.waitForSelector('#idmp-login-clients .idmp-login-user', { timeout: 40000 });
@@ -79,6 +79,13 @@ const MUTS = { noderive: ['const hostP = JSON.parse(JSON.stringify(host)), group
     say('§PRV-' + tag + '-PROVE ' + (pv.line || 'NO PROVE (culprit row ' + (pv.hit ? 'found' : 'NOT found') + ')')); pv.rows.forEach((r) => say('  §PRV-ROW ' + r));
     return { bl, pv, h0, h1 }; };
   const bug = await loop('BUG');
+  // P6 (§D11.23, asked by the owner for Film 7 v2: "it does not show any on the screen"): the finding of an invoice CREATED in the page is a LINK, and it opens that invoice (§ZOOM ... landed=true)
+  await runDoctor(); const z0 = logs.length;
+  const zl = await pg.evaluate((inv) => { const row = [].find.call(document.querySelectorAll('.idmp-procresult .pl-row'), (r) => r.textContent.indexOf('(c_invoice ' + inv + ')') >= 0), a = row && row.querySelector('a.pl-link'); if (!a) return null; const z = { w: a.dataset.zoomWindow, r: a.dataset.zoomRecord }; a.click(); return z; }, line[1]);
+  for (let i = 0; i < 100 && !logs.slice(z0).some((t) => /§ZOOM /.test(t)); i++) await W(100);
+  const zLine = logs.slice(z0).find((t) => /§ZOOM /.test(t)) || '';
+  say('§PRV-P6 link=' + J(zl) + ' ' + zLine);
+  check('P6-created-row-opens', 'the finding of the invoice created in the page is a link (record ' + line[1] + ') and it opens that invoice (landed=true)', !!zl && String(zl.r) === String(line[1]) && new RegExp('§ZOOM window=' + zl.w + ' \\S+=' + String(line[1]).replace('-', '\\-') + ' .*landed=true').test(zLine), { zl, zLine });
   check('P0-blame-names-the-save', 'with the bug in place the doctor finds DOC-TOTALS on invoice ' + line[1] + ' and Blame names a transaction', /verdict=FOUND/.test(bug.bl.line), bug.bl.line);
   check('P1-control-not-ok', 'Prove with the bug STILL in place says NOT OK: the finding is still there (gone=N)', /verdict=NOT-OK/.test(bug.pv.line) && /gone=N/.test(bug.pv.line), bug.pv.line);
   // P1b (found by the Film 7 v2 shoot): the reason given is the TRUE one - the code derives what was recorded; NOT "the wrong value comes with the saved record itself" (the line save does not carry totallines)

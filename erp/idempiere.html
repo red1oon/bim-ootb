@@ -5500,8 +5500,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var r; try { r = _sqlRows('SELECT tablename AS t, ad_window_id AS w, po_window_id AS pw FROM ad_table WHERE ad_table_id=' + Number(tableId))[0]; } catch (e) { return 0; }
     if (!r || !r.w) return 0;
     var w = Number(r.w);
-    if (r.pw && Number(r.pw) > 0 && recId > 0 && /^[a-z_][a-z0-9_]*$/i.test(r.t)) {
-      try { var so = _sqlRows('SELECT issotrx AS s FROM ' + r.t + ' WHERE ' + r.t + '_id=' + Number(recId))[0]; if (so && so.s === 'N') w = Number(r.pw); } catch (e) { /* no IsSOTrx column: a sales transaction, as DB.isSOTrx defaults */ }
+    //   a row CREATED in this page has the key -<kernel_ops id> (crud_core listTip) and lives only in the signed tip: its IsSOTrx is read through the tip (bim-compiler prompts/SQL_DOCTOR.md §D11.23)
+    if (r.pw && Number(r.pw) > 0 && recId !== 0 && /^[a-z_][a-z0-9_]*$/i.test(r.t)) {
+      try { var sql = 'SELECT issotrx AS s FROM ' + r.t + ' WHERE ' + r.t + '_id=' + Number(recId), C = window.__crud;
+        var so = (recId < 0 && C && typeof C.withTipQuery === 'function' ? C.withTipQuery(function (q) { return q ? q(sql) : []; }) : _sqlRows(sql))[0]; if (so && so.s === 'N') w = Number(r.pw); } catch (e) { /* no IsSOTrx column: a sales transaction, as DB.isSOTrx defaults */ }
     }
     return w;
   }
@@ -5527,7 +5529,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var box = el('div', 'idmp-proclogs'); box.setAttribute('data-proc-logs', String(logs.length));
     var linked = 0, shown = 0, fus = _procFollowUps(obj, logs), nf = 0;
     logs.slice(0, PROC_LOG_CAP).forEach(function (l, li) {
-      var row = el('div', 'pl-row'), txt = l.msg == null ? '' : String(l.msg), tid = Number(l.tableId) || 0, rid = Number(l.recordId) || 0, wid = (tid > 0 && rid > 0) ? _zoomWindowFor(tid, rid) : 0;
+      var row = el('div', 'pl-row'), txt = l.msg == null ? '' : String(l.msg), tid = Number(l.tableId) || 0, rid = Number(l.recordId) || 0, wid = (tid > 0 && rid !== 0) ? _zoomWindowFor(tid, rid) : 0;
       if (wid) { var a = el('a', 'pl-link', txt); a.href = '#'; a.setAttribute('data-zoom-window', String(wid)); a.setAttribute('data-zoom-record', String(rid)); a.setAttribute('data-zoom-table-id', String(tid));
         a.addEventListener('click', function (ev) { ev.preventDefault(); _zoom(wid, null, rid, 'proc-log'); }); row.appendChild(a); linked++; }
       else row.appendChild(document.createTextNode(txt));
