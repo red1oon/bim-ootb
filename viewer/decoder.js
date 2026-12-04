@@ -6,7 +6,7 @@
 //   1. Load this file before nlp.js:  <script src="decoder.js?v=1"></script>
 //   2. Decode user text → a query plan:
 //        const d = BimDecoder.decode(userText, { storeys: distinctStoreyStrings });
-//        // d.kind ∈ none|count|list|cost|qto|rank|group ; d.sql, d.params, d.desc
+//        // d.kind ∈ none|count|list|cost|qto|rank|group|compare|derived ; d.sql, d.params, d.desc  (derived = G14c mesh volume: run BimMeshVolume.derive(exec, d.guidSql, d.guidParams) → BimDecoder.formatDerived)
 //   3. Run + format in one call (exec = (sql,params)=>db.exec(...) sql.js shape):
 //        const f = BimDecoder.formatResult(d, exec, { cur:'RM', cur2:'USD', rate:3.91 });
 //        // f.summary (string for the toast) , f.guids (array → highlight in 3D) , f.table
@@ -505,6 +505,16 @@
       if (mat) return refuse('relational', 'quantities by ' + (mat.kinds.indexOf('mat') >= 0 || mat.kinds.indexOf('nomat') >= 0 ? 'material' : 'name') + ' are not answered by rules yet (qto_cache has no element rows)');
       if (S && S.hasName) return refuse('relational', 'quantities cannot be scoped by a name filter (qto_cache has no element names)');
       const dim = dimM[1], uom = UOM[dim];
+      // G14c: no M3 take-off, but the file holds the meshes (ctx.canDeriveVolume) → a DERIVED plan; the caller runs BimMeshVolume.derive (decoder stays pure, no geometry)
+      if (uom === 'M3' && ctx.canDeriveVolume && Array.isArray(ctx.qtoUoms) && ctx.qtoUoms.indexOf('M3') < 0) {
+        const where = [], params = []; let scope = '';
+        if (nouns) { where.push(nouns.sql); params.push(...nouns.params); scope = ' of ' + nouns.label; }
+        if (disc) { where.push('discipline = ?'); params.push(disc.code); scope = ' of ' + disc.word; }
+        if (storey) { where.push(storey.sql); params.push(...storey.params); scope += ' ' + storey.label; }
+        if (S) { where.push(S.sql); params.push(...S.params); }
+        return { kind: 'derived', dim: 'volume', uom, desc: `total volume${scope} (derived from the element meshes)`,
+          guidSql: 'SELECT guid FROM elements_meta' + (where.length ? ' WHERE ' + where.join(' AND ') : ''), guidParams: params };
+      }
       // G7: a quantity the file does not hold is said so — never a missing-table throw, never "0 m³" for absent data. ctx.qtoUoms = DISTINCT uom in qto_cache ([] = no table); omitted = unknown (old path).
       if (Array.isArray(ctx.qtoUoms) && ctx.qtoUoms.indexOf(uom) < 0)
         return refuse('data', 'this building has no ' + dim + ' quantities' + (ctx.qtoUoms.length ? '' : ' (no quantity take-off in the file)') + ' — counts work, e.g. "how many ' + (nouns ? nouns.label.split(' + ')[0].replace(/s?$/, 's') : 'walls') + '"', { dim });
@@ -549,6 +559,8 @@
     const fmt = n => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
     const run = (sql, p) => { const r = exec(sql, p || []); return (r && r[0]) ? r[0] : { columns: [], values: [] }; };
     if (!d || d.kind === 'none') return { kind: 'none', summary: '', guids: [], table: { cols: [], vals: [] } };
+    // G14c: a derived plan is NOT computed here (no geometry in the decoder) — the caller runs BimMeshVolume.derive, then formatDerived
+    if (d.kind === 'derived') return { kind: 'derived', derive: true, guids: [], summary: `not computed — ${d.desc} needs the mesh derivation (mesh_volume.js)`, table: { cols: [], vals: [] } };
 
     if (d.kind === 'qto') {
       const v = (run(d.sql, d.params).values[0]) || [0, 0];
@@ -634,7 +646,7 @@
   //   a list shows its count with no guid fetch. null = nothing to show beside the question.
   function previewOf(q, ctx, exec) {
     const d = decode(q, ctx);
-    if (!d || d.kind === 'none' || d.kind === 'cost') return null;
+    if (!d || d.kind === 'none' || d.kind === 'cost' || d.kind === 'derived') return null;   // G14c: a derived volume reads geometry — never previewed
     try {
       if (d.kind === 'list') {
         const r = exec(d.countSql, d.countParams || []), n = (r && r[0] && r[0].values[0] && r[0].values[0][0]) || 0;
@@ -644,22 +656,37 @@
     } catch (e) { return null; }
   }
 
+  // G14c: the answer for a derived plan from r = BimMeshVolume.derive(...) = {vol, n, closed, open, missing}. Pure (numbers in, text out). Gate: any open mesh → refused with the counts.
+  function formatDerived(d, r) {
+    const fmt = n => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 }), meshes = r.closed + r.open;
+    const no = (summary, refuse) => ({ kind: 'derived', refuse: !!refuse, needs: refuse ? 'data' : undefined, guids: [], summary, table: { cols: ['volume (derived)', 'closed meshes', 'open meshes', 'no mesh'], vals: [] } });
+    const ds = String(d.desc).replace(' (derived from the element meshes)', ''), noMesh = n => `${fmt(n)} element${n === 1 ? ' has' : 's have'} no mesh`;
+    if (!r || !r.n) return no(`No results — ${ds}`);
+    if (r.open) return no(`volume not derived: ${fmt(r.open)} of ${fmt(meshes)} meshes are not closed (${fmt(r.closed)} closed${r.missing ? '; ' + noMesh(r.missing) : ''}) — a mesh volume is only true for closed meshes · ${ds}`, true);
+    if (!r.closed) return no(`volume not derived: none of the ${fmt(r.n)} elements has a mesh · ${ds}`, true);
+    const miss = r.missing ? `; ${noMesh(r.missing)}, not counted` : '';
+    return { kind: 'derived', refuse: false, guids: [], value: r.vol,
+      summary: `${fmt(r.vol)} m³ — ${ds} · derived from geometry, not from the take-off (${fmt(r.closed)} closed meshes${miss})`,
+      table: { cols: ['volume (derived)', 'closed meshes', 'open meshes', 'no mesh'], vals: [[Number(r.vol).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' m³', fmt(r.closed), fmt(r.open), fmt(r.missing)]] } };
+  }
+
   // G13: the ONE building context both callers (NL bar, Find ▸ Ask) use — mined from the loaded DB through exec(sql) (sql.js result shape). Pure: no DOM, no state.
   function ctxFrom(exec) {
     const q = sql => { try { const r = exec(sql); return r && r[0] ? r[0].values : []; } catch (e) { return []; } };
-    const ctx = { storeys: [], classes: [], materials: [], classCounts: {}, storeyCounts: {}, cellCounts: {}, hasQto: false, qtoUoms: [], qtoCells: {}, storeyElev: {} };
+    const ctx = { storeys: [], classes: [], materials: [], classCounts: {}, storeyCounts: {}, cellCounts: {}, hasQto: false, qtoUoms: [], qtoCells: {}, storeyElev: {}, canDeriveVolume: false };
     q('SELECT ifc_class, COUNT(*) FROM elements_meta GROUP BY ifc_class').forEach(r => { ctx.classCounts[r[0]] = r[1]; ctx.classes.push(r[0]); });
     q('SELECT storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY storey').forEach(r => { ctx.storeyCounts[r[0]] = r[1]; ctx.storeys.push(r[0]); });
     q('SELECT ifc_class, storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY ifc_class, storey').forEach(r => { ctx.cellCounts[r[0] + '\u0001' + r[1]] = r[2]; });
     ctx.materials = q('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL').map(r => r[0]);
     ctx.hasQto = q("SELECT 1 FROM sqlite_master WHERE name='qto_cache'").length > 0;
     ctx.qtoUoms = q('SELECT DISTINCT uom FROM qto_cache').map(r => r[0]);   // G7: [] = no take-off → said so
+    ctx.canDeriveVolume = q("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('component_geometries', 'element_instances')").map(r => r[0])[0] === 2;   // G14c: meshes in THIS db (a split _meta.db has none → false)
     q('SELECT ifc_class, uom, COUNT(*) FROM qto_cache GROUP BY ifc_class, uom').forEach(r => { ctx.qtoCells[r[0] + '\u0001' + r[1]] = r[2]; });   // suggest offers only units a class HAS
     q("SELECT name, center_z FROM spatial_structure WHERE type = 'IfcBuildingStorey' AND center_z IS NOT NULL").forEach(r => { ctx.storeyElev[r[0]] = r[1]; });   // G6 top floor
     return ctx;
   }
 
-  const api = { decode, formatResult, suggest, previewOf, ctxFrom, SYNONYMS, DISC_MAP, singularize, scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
+  const api = { decode, formatResult, formatDerived, suggest, previewOf, ctxFrom, SYNONYMS, DISC_MAP, singularize, scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.BimDecoder = api;
 })(typeof window !== 'undefined' ? window : null);
