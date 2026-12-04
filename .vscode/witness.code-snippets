@@ -51,5 +51,65 @@
       "// LOG:   ${5:§TAG key= ...}   Read the log after every run - exit code is not evidence.",
       "$0"
     ]
+  },
+  "Doctor rule (def + legacy source + its planted fault)": {
+    "scope": "javascript",
+    "prefix": "doctorrule",
+    "description": "A new SQL Doctor rule for sql/doctor/checks.js: id, statement, fix, the legacy source it comes from, and run() that returns judged (0 judged must be INCONCLUSIVE, never clean). The rule is NOT done until its planted fault exists (snippet doctorplant): witness_doctor.js \u00a7DOC-GATE fails without it. Spec: bim-compiler prompts/SQL_DOCTOR.md \u00a7D5/\u00a7D11 + CODE_ARCHITECTURE_DESIGN.md (VS Code stubs).",
+    "body": [
+      "// ── ${1:n} ${2:RULE-ID}: ${3:what must hold} (${4:LegacyClass.method}) ──",
+      "def({ id: '${2:RULE-ID}', severity: '${5:error}', statement: \"${6:The invariant, in one sentence.}\", fix: '${7:Which ERP route repairs it (the doctor changes nothing).}',",
+      "  legacy: '${8:org.adempiere.base/src/org/compiere/model/Class.java method}',",
+      "  run: function (src) {",
+      "    var D = dict(src), judged = 0, fs = [];",
+      "    // ${9:read with SELECTs only; count what was LOOKED AT in judged; push one F(fs, { target: { table, key, col }, detail }) per violation}",
+      "    return { judged: judged, findings: fs };   // judged === 0 means INCONCLUSIVE (nothing to look at), never 'clean'",
+      "  } });",
+      "// DONE only when PL['${2:RULE-ID}'] exists in sql/doctor/tests/witness_doctor.js (snippet doctorplant): node sql/doctor/tests/witness_doctor.js prints §DOC-GATE",
+      "$0"
+    ]
+  },
+  "Doctor planted fault (witness_doctor.js PL entry)": {
+    "scope": "javascript",
+    "prefix": "doctorplant",
+    "description": "The planted fault a doctor rule must catch: ONE raw edit on the kernel's books that breaks exactly this invariant, and the exact finding expected (no bystander). Without it the rule is not done (\u00a7DOC-GATE).",
+    "body": [
+      "PL['${1:RULE-ID}'] = { ops: [BD.up('${2:table}', ${3:recordId}, { ${4:column}: ${5:wrongValue} })], expectTable: '${2:table}', expectCol: '${4:column}', expectN: 1 };   // ${6:what a user's raw edit would have left behind}",
+      "$0"
+    ]
+  },
+  "Lens witness skeleton (OFF / ON / COVER with the independent count and the determinism control)": {
+    "scope": "javascript",
+    "prefix": "lenswitness",
+    "description": "A witness for the SQL lens or any recorder: identity off/on/off, lens ON == OFF on the same books, recorded == an INDEPENDENT count, and a determinism control that gates the comparison. Unedited it prints INCONCLUSIVE and exits 2, so it can never PASS by accident. Spec: bim-compiler prompts/SQL_DOCTOR.md \u00a7D11.2, \u00a7D11.9.",
+    "body": [
+      "#!/usr/bin/env node",
+      "// # ⚠ DO NOT REMOVE — WITNESS W-${1:LENS-NAME}   (spec: ${2:bim-compiler prompts/SQL_DOCTOR.md §D11.x})",
+      "// ISSUE THIS PROVES OR DISPROVES: \"${3:the defect, in one sentence}\"",
+      "// POPULATION: ${4:the REAL workload (the doctor's books, a real page action), never a fixture}",
+      "// INDEPENDENT COUNT: ${5:a counting wrapper installed BEFORE the recorder, nesting CALIBRATED on the build under test, never assumed}",
+      "// DETERMINISM CONTROL: ${6:two runs with the recorder OFF must be equal first; random ids and clock stamps excluded by name}; else ON vs OFF is INCONCLUSIVE",
+      "// Command: node ${RELATIVE_FILEPATH}",
+      "'use strict';",
+      "var FILLED = false;   // set true only when every placeholder above and below is a real read",
+      "if (!FILLED) { console.log('§LENS-W INCONCLUSIVE skeleton not filled: nothing was judged'); process.exit(2); }",
+      "var ALL = { judged: 0, failed: 0 };",
+      "function check(key, rule, ok, info) { ALL.judged++; if (!ok) ALL.failed++; console.log('§LENS-W ' + key + ' ' + rule + ' -> ' + (ok ? 'PASS' : 'FAIL') + (info !== undefined ? ' ' + JSON.stringify(info) : '')); }",
+      "// 1 identity: attached but OFF, the original methods are === ; ON they are not; OFF again they are === again",
+      "// 2 calibrate how this build nests run-with-args / each / iterateStatements (the counting wrapper alone, before any recorder)",
+      "// 3 determinism control: workload OFF twice, equal  4 workload ON == OFF  5 recorded == the independent count  6 every table the journal wrote was captured",
+      "console.log('§LENS_WITNESS judged=' + ALL.judged + ' failed=' + ALL.failed + ' VERDICT ' + (ALL.judged === 0 ? 'INCONCLUSIVE' : (ALL.failed ? 'FAIL' : 'PASS')));",
+      "process.exit(ALL.judged === 0 ? 2 : (ALL.failed ? 1 : 0));",
+      "$0"
+    ]
+  },
+  "Preflight citation (spec + witness, above a change)": {
+    "scope": "javascript",
+    "prefix": "preflight",
+    "description": "The line the project's Pre-Flight Citation rule asks for before a code change: the spec section and the witness that will judge it.",
+    "body": [
+      "// Implementing ${1:SQL_DOCTOR.md §D11.x} — Witness: ${2:W-NAME}",
+      "$0"
+    ]
   }
 }

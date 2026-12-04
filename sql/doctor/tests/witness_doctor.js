@@ -276,10 +276,18 @@ async function buildHistory() {   // C: 23 groups of honest cycles with three pl
       check('C', id, 'planted found exactly, no bystander check accuses anything new (' + id + ')', !!run && okMine && cross.length === 0, { got: got.map(function (f) { return key(f) + ' ' + f.detail; }).slice(0, 4), cross: cross, verdict: run && run.verdict });
     });
   }
+  // GATE (owner, 2026-12-04, "Agree"): a new rule cannot ship without its planted fault, and a plant without a rule is an orphan. The number of rules is READ from checks.js, never typed here (it was a hard-coded 15 before:
+  // adding a 16th rule only needed that number edited). DOCTOR_GATE_CONTROL=1 adds one rule with no plant: this gate must then FAIL (the witness reporting its own failure).
+  await guard('C', 'gate', 'every rule of the doctor has a planted fault and every plant has a rule (a new rule cannot ship without its planted fault)', async function () {
+    var ruleIds = CH.CHECKS.map(function (c) { return c.id; }), control = process.env.DOCTOR_GATE_CONTROL === '1'; if (control) ruleIds.push('ZZ-NO-PLANT');
+    var dup = ruleIds.filter(function (id, i) { return ruleIds.indexOf(id) !== i; }), noPlant = ruleIds.filter(function (id) { return !PL[id]; }), orphan = ids.filter(function (id) { return ruleIds.indexOf(id) < 0; });
+    say('§DOC-GATE rules=' + ruleIds.length + ' plants=' + ids.length + ' rules_without_plant=' + J(noPlant) + ' plants_without_rule=' + J(orphan) + ' duplicate_rule_ids=' + J(dup) + (control ? ' CONTROL=a rule with no plant was added' : ''));
+    check('C', 'gate', 'every rule has a planted fault, every plant a rule, no duplicate rule id', ruleIds.length > 0 && noPlant.length === 0 && orphan.length === 0 && dup.length === 0, { noPlant: noPlant, orphan: orphan, dup: dup });
+  });
   await guard('C', 'no-stray', 'every new finding of every check is one of its own plant: no plant makes another check accuse a bystander', async function () {
     var stray = []; ids.forEach(function (id) { var pl = PL[id]; Object.keys(newBy).forEach(function (o) { if (!PL[o]) stray.push(o + ' (no plant)'); }); });
     after.ran.forEach(function (r) { var pl = PL[r.id], got = (newBy[r.id] || []).length, want = pl ? (pl.expect ? pl.expect.length : pl.expectN) : 0; if (got !== want) stray.push(r.id + ' new=' + got + ' planted=' + want); });
-    check('C', 'no-stray', 'new findings per check == its planted count (15 checks, 15 plants)', stray.length === 0 && ids.length === 15, stray);
+    check('C', 'no-stray', 'new findings per check == its planted count (' + CH.CHECKS.length + ' checks, ' + ids.length + ' plants)', stray.length === 0 && ids.length === CH.CHECKS.length, stray);
   });
   verdict('C');
 
