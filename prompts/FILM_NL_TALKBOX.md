@@ -4,6 +4,24 @@ SCOPE: the film of the typed-NL talk box + menu map (owner 2026-12-04: "can the 
 House style: bim-compiler `prompts/FILM_NARRATION.md` ▶ PLAYBOOK C (explainer): before/after in the first 25 s · show, then prove · one real event at the end · roadmap = one card "not built yet" · F asks what a newcomer would ask, M answers in one or two plain sentences · chapter cards = silent 3.6 s plain dark segments, no persistent tags · bottom 230 px empty for captions.
 ⛔ DO NOT RECORD until the owner OKs this storyboard.
 
+## STORYBOARD v2 (2026-12-04, after the owner's G16 decision — supersedes v1 below; for the owner's OK)
+**Frame:** two screens side by side — LEFT the viewer exactly as it is today (the main tab; nothing new in it), RIGHT the NL tab (Talk + Map) that drives it over the tab-to-tab link (NLP_GUIDED_CATEGORIES.md §G16). The building is whatever the viewer has open (HHS Office, the public sample, opened in the viewer on screen — never a file built into the NL tab).
+
+| # | chapter card | on screen (LEFT viewer · RIGHT NL tab) | dialogue (F asks · M answers) | facts from the § log |
+|---|---|---|---|---|
+| 0 | — | **Before:** the viewer alone, the pill drawer open (≈49 icons) · **After:** the NL tab opens beside it and says which building it found ("linked to the viewer: HHS Office") | F: "Forty-nine buttons. Where do I start?" M: "In the other tab. It reads the building you have open and tells you what is on the menu." | building, element count (hello-back), feature count |
+| 1 | JUST START TYPING | RIGHT: type `do` → the list narrows, green answers beside; pick → LEFT: the doors light up | F: "I don't know what anything is called." M: "Type a few letters. It guesses, shows the answer, and the model shows it." | doors, doors on Level 2 |
+| 2 | THE COLOUR TELLS YOU | RIGHT: `win` → *4D Window* (an action) + red *how many windows* | F: "Why is that one red?" M: "There are none in this file. Red is nothing, violet is the whole building." | windows = 0 |
+| 3 | A CONVERSATION | RIGHT: `how many doors on level 2` → `and on level 3?` → `what about level 1`; LEFT follows each | F: "Do I repeat myself?" M: "No. Say what changes; it keeps the rest — and says so." | 39 · 34 · 43 |
+| 4 | WHEN IT DOES NOT KNOW | RIGHT: `which walls are next to the stairs` → refused, amber chips → tap *compare walls vs stairs* | F: "And when it doesn't understand?" M: "It says so, and offers questions it can answer, from your own words." | compare counts |
+| 5 | IT WORKS THINGS OUT | RIGHT: `what is the volume of the slabs` → "derived from geometry" · columns → refused with the count | F: "The file has no volumes." M: "It measures the shapes — and refuses when a shape is not closed, instead of guessing." | 2,517 m³ · columns 249 of 257 open |
+| 6 | IT DOES, NOT ONLY ANSWERS | RIGHT Map: *Do → Reset Camera* → LEFT the camera resets; *Model health → No storey* (2,120, 31 %) | F: "Can it run the app?" M: "Pick a feature here and it runs there. And it shows what to fix in the model." | no storey 2,120 · no material 4,492 · no geometry 41 |
+| 7 | BY ITS ID | RIGHT: `#07Ny9J` → 19, LEFT highlighted | F: "I have an element's id." M: "A hash and the first few characters." | 19 |
+| 8 | NOT BUILT YET | one card: voice with a short list of what can be said next · acting on an answer ("isolate the slabs on level 2") · the ERP on the same link | — | — |
+| 9 | — | promise line + back card | M: "The app stays as it is. One tab beside it understands you — every answer from your own file." | — |
+
+Out of the film (as v1): costs and areas (handed off to the cost lane), top floor, Terminal. Shots: the REAL tabs; the NL tab and the viewer recorded side by side (one 1920×1080 frame, two 960-wide panes, or a second-screen composite). Open choices for the owner: title · languages · voices · a Fly Tour shot (GPU).
+
 ## STORYBOARD v1 (draft 2026-12-04, for the owner's OK)
 Working title: **"Just start typing"** — subtitle: *your building answers, no model, no server*. Target ≈ 3 min, EN first (MS / ZH on request, PLAYBOOK C recipes).
 Model: HHS Office (6,880 elements in the file; the viewer shows 6,698 after load — say which one each shot shows). Shots: the REAL pages, headless where possible (software GL, device-scale 1.5; close-ups at 3).
