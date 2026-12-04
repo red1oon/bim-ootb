@@ -260,7 +260,7 @@ svg { display: block; }
   async function ask(q, via) {
     $('q').value = ''; const t = await core.ask(q, via);
     if (t && t.kind === 'focus') { $('q').focus(); return; }
-    if (t && t.q && (t.kind === 'answer' || t.kind === 'action' || t.kind === 'info') && mapRoot) { here = await core.locate(mapRoot, t);   // G17 (1): the turn carries its node key draw(); centre(); }
+    if (t && t.q && (t.kind === 'answer' || t.kind === 'action' || t.kind === 'info') && mapRoot) { here = await core.locate(mapRoot, t); draw(); centre(); }   // G17 (1): the turn carries its node key
     refresh();
   }
   const qi = $('q');

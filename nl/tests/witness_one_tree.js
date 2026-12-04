@@ -75,6 +75,11 @@ async function states(Core, b) {   // fresh · after a question · after a follo
     }
     core.close();
   }
+  // P0: the NL page's own inline scripts compile (a node witness never loads the page — a comment that swallowed code shipped once, G17 (1) 2026-12-04)
+  { const html = fs.readFileSync(path.join(ROOT, 'nl/index.html'), 'utf8'), blocks = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+    const bad = []; blocks.forEach((b, i) => { try { new vm.Script('(async () => {' + b + '\n})', { filename: 'nl/index.html#script' + i }); } catch (e) { bad.push(i + ': ' + e.message); } });
+    if (!blocks.length) vac++;
+    ok('P0', blocks.length > 0 && !bad.length, `${blocks.length - bad.length} of ${blocks.length} inline script block(s) of nl/index.html compile${bad.length ? ' · ' + bad.join(' | ') : ''}`); }
   ok('T1', A1[1] > 0 && A1[0] === A1[1], `${A1[0]} of ${A1[1]} list-2 terms have a tree node (HHS + Duplex, 3 states; baseline T0 340 of 459)`);
   ok('T2', A2[1] > 0 && A2[0] === A2[1], `${A2[0]} of ${A2[1]} tree questions are pickable in Talk (baseline T0 356 of 630)`);
 
