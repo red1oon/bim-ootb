@@ -306,6 +306,18 @@
   // The generated set<X>_ID(int) setter: an id < 1 is set_Value(col, null); PO.set_Value on a MANDATORY column (AD_Column.IsMandatory) with null remembers the error (PO.java:997-1004
   //   log.saveError("FillMandatory", ColumnName); m_setErrors[index]) and the next save() refuses it (PO.java:2438-2451). Used where a ported constructor/setter chain sets an id that can be 0.
   var _mand = {};
+  // §D12.2 U1 (SQL_DOCTOR.md) - the twin logger (clog.js): legacy's saveError reaches the user's log (Help > About > Errors) at its legacy level.
+  function _CLog() { try { return (typeof module !== 'undefined' && module.exports) ? require('./clog.js') : (typeof window !== 'undefined' ? window.CLog : null); } catch (e) { return null; } }
+  // the logger of a PO = CLogger.getCLogger(getClass()) (PO.java:380); the class = DefaultModelFactory.getClass :145-176: strip a prefix shorter than 3 (AD_, C_, M_), drop the
+  //   underscores, org.compiere.model.M<name>. NOT done: the X_<Table> fallback when legacy has no M class (the twin cannot see legacy's classes; W-ERRORS-TAB measures X of N).
+  var _modelCls = {};
+  function modelClassOf(trx, table) {
+    var k = String(table).toLowerCase(); if (_modelCls[k]) return _modelCls[k];
+    var tn = k; try { var r = trx.q('SELECT tablename AS t FROM ad_table WHERE lower(tablename)=?', [k])[0]; if (r && r.t) tn = r.t; } catch (e) { /* a scratch db without AD_Table */ }
+    var i = tn.indexOf('_'), n = i > 0 && i < 3 ? tn.substring(i + 1) : tn;
+    return (_modelCls[k] = 'org.compiere.model.M' + n.replace(/_/g, ''));
+  }
+  function logSaveError(cls, method, AD_Message, message) { var C = _CLog(); if (C) C.CLogger.getCLogger(cls).saveErrorp(method, AD_Message, message); }
   function isMandatoryCol(trx, table, col) {
     var dk = ck(trx.dbId, table + '.' + col); if (_mand[dk] !== undefined) return _mand[dk];
     var r = trx.q("SELECT c.ismandatory AS m FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)=? AND lower(c.columnname)=? AND c.isactive='Y'", [table, col.toLowerCase()])[0];
@@ -313,7 +325,7 @@
   }
   PO.prototype.setID = function (c, v) {
     var id = v == null || v === '' || Number(v) === 0 ? null : v;   // Java: < 1; the twin's id law (a row made through the op log has a NEGATIVE synthetic key): 'no id' = null or 0
-    if (id == null && isMandatoryCol(this.trx, this.table, c)) { (this.setErrors = this.setErrors || []).push('FillMandatory - ' + c); this.trx.say('§MODEL-SEVERE ' + this.table + '.saveError: FillMandatory - ' + c); }
+    if (id == null && isMandatoryCol(this.trx, this.table, c)) { (this.setErrors = this.setErrors || []).push('FillMandatory - ' + c); this.trx.say('§MODEL-SEVERE ' + this.table + '.saveError: FillMandatory - ' + c); logSaveError(modelClassOf(this.trx, this.table), 'set_Value', 'FillMandatory', c); }   // PO.java:1001 (in set_Value :961)
     return this.set(c, id);
   };
   PO.prototype.save = function () {
@@ -428,6 +440,8 @@
     }
     return null;
   }
+  // §D12.2 (d): DB.java:849-851 logs TWO SEVERE records, the statement (sql + " [" + trxName + "]") and saveError("DBExecuteError", e); the twin refuses BEFORE running the
+  //   statement (notNullError), so only the saveError record exists (stated in SQL_DOCTOR.md §D12.2 RESULT).
   var NN_SAVED = 'DBExecuteError:';   // the saved error of a failed statement: DB.java:852 log.saveError("DBExecuteError", e), joined as "DBExecuteError:<text>" (PO.java:6025, GridTable.java:1795)
   // save — PO.save (PO.java saveNew/saveUpdate): beforeSave → validators → write → afterSave → validators.
   // opts.isReplication = PO.saveReplica(true): the AFTER timing is the *_REPLICATION one INSTEAD of afterNew/afterChange (PO.java:2783-2789; the twin's AFTER_SAVE alias is a NEW-or-CHANGE alias so it
@@ -447,12 +461,12 @@
     var e1 = fire(trx, isNew ? 'BEFORE_NEW' : 'BEFORE_CHANGE', table, rec, Object.assign({ recordOld: old }, rx)) || fire(trx, 'BEFORE_SAVE', table, rec, Object.assign({ recordOld: old }, rx));
     if (e1) return { ok: false, error: e1 };
     var live;
-    if (isNew) { saveNewNumbers(trx, table, rec); var en = notNullError(trx, table, rec, true); if (en) return { ok: false, error: NN_SAVED + en }; var eu = uniqueError(trx, table, rec, null); if (eu) return { ok: false, error: eu }; ev(trx, 'WRITE_INSERT', table); live = trx.insert(table, rec, repl ? { keepKey: true } : null); }   // the DB refuses a duplicate key at the INSERT (B0)
+    if (isNew) { saveNewNumbers(trx, table, rec); var en = notNullError(trx, table, rec, true); if (en) { /* DB.java:849-851 */ logSaveError('org.compiere.util.DB', 'executeUpdate', 'DBExecuteError', en); return { ok: false, error: NN_SAVED + en }; } var eu = uniqueError(trx, table, rec, null); if (eu) return { ok: false, error: eu }; ev(trx, 'WRITE_INSERT', table); live = trx.insert(table, rec, repl ? { keepKey: true } : null); }   // the DB refuses a duplicate key at the INSERT (B0)
     else { var ch = {}; for (var k in rec) if (!same(rec[k], row[k]) || (rec[k] == null) !== (row[k] == null)) ch[k] = rec[k];
       if (Object.keys(ch).length && trx.env && trx.env.now) {   // PO.doUpdate (PO.java:3181-3190): when anything changed and Updated was not set explicitly, Updated := now (UpdatedBy := the session user); SODA's watermark (Export2Queue rule, POS_PLUGIN_LOCAL_FIRST §28.1) reads it. SQLITE_GAP found by bridge/witness_soda_parity.js §SODAP_DELTA.
         if ('updated' in rec && !(changes && Object.prototype.hasOwnProperty.call(changes, 'updated'))) { ch.updated = rec.updated = trx.env.now; }
         if ('updatedby' in rec && trx.env.user != null && !(changes && Object.prototype.hasOwnProperty.call(changes, 'updatedby'))) { ch.updatedby = rec.updatedby = Number(trx.env.user); } }
-      var en2 = notNullError(trx, table, rec, false, Object.keys(ch)); if (en2) return { ok: false, error: NN_SAVED + en2 };
+      var en2 = notNullError(trx, table, rec, false, Object.keys(ch)); if (en2) { /* DB.java:849-851 */ logSaveError('org.compiere.util.DB', 'executeUpdate', 'DBExecuteError', en2); return { ok: false, error: NN_SAVED + en2 }; }
       var eu2 = uniqueError(trx, table, rec, row[trx.idCol(table)], Object.keys(ch)); if (eu2) return { ok: false, error: eu2 }; ev(trx, 'WRITE_UPDATE', table); live = trx.update(table, row, ch); }   // ... and at the UPDATE of an indexed column (B0)
     if (M.afterSave) { ev(trx, 'M.afterSave', table); var e2 = M.afterSave(trx, live, isNew, old); if (e2) return { ok: false, error: e2 }; }
     var e3 = fire(trx, isNew ? (repl ? 'AFTER_NEW_REPLICATION' : 'AFTER_NEW') : (repl ? 'AFTER_CHANGE_REPLICATION' : 'AFTER_CHANGE'), table, live, Object.assign({ recordOld: old }, rx))

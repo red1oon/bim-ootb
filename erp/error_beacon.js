@@ -62,14 +62,20 @@
       return;
     }
     record('error', e && e.message, e && e.filename, e && e.lineno, e && e.colno, e && e.error && e.error.stack);
+    toCLog(e && e.error ? e.error : new Error(e && e.message));
   }, true);
 
   window.addEventListener('unhandledrejection', function (e) {
     var r = e && e.reason;
     var msg = (r && r.message) || (typeof r === 'string' ? r : 'unhandledrejection');
     record('promise', msg, '', 0, 0, r && r.stack);
+    toCLog(r instanceof Error ? r : new Error(msg));
   });
 
+  // bim-compiler prompts/SQL_DOCTOR.md §D12.2 U1 (a): legacy's uncaught UI exception = ZK UiEngineImpl.handleError -> log.error("", t) (zk-10.0.1.jar), slf4j-jdk14 -> JUL SEVERE,
+  //   kept by CLogErrorBuffer (a root handler, CLogMgt.java:168): Class.Method UiEngineImpl.handleError, an empty message, the stack as Trace. The beacon stays the ONE listener;
+  //   an error before clog.js has loaded (this file loads first) reaches only the beacon (stated).
+  function toCLog(err) { var C = window.CLog; if (!C) return; try { C.CLogger.getCLogger('org.zkoss.zk.ui.impl.UiEngineImpl').logp(C.Level.SEVERE, null, 'handleError', '', err); } catch (x) { /* never throw from the catcher */ } }
   var api = {
     captured: 0,
     list: function () { var s = store(); try { return JSON.parse(s.getItem(KEY) || '[]'); } catch (e) { return []; } },
