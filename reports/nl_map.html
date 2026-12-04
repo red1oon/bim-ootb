@@ -4,32 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Menu map — a working preview</title>
-<!-- ⚠ DO NOT REMOVE — prompts/NLP_GUIDED_CATEGORIES.md §G14 + the owner's "hydra mind map on its own tab, connected" (2026-12-04). A PREVIEW, not the product.
-     The REAL viewer/decoder.js over the REAL buildings/HHS_Office_Federated_extracted.db and the REAL viewer/help/index/en_GB.json features. Branches grow ONE level per click
-     (the hydra is lazy), at most TOP children per node (+ "more"). Linked to the talk box (reports/nl_two_lists.html) by the browser's BroadcastChannel('bim-nl'):
-     a picked question is asked THERE; a question asked there is found (or added) HERE. Same site, no server. -->
+<!-- ⚠ DO NOT REMOVE — prompts/NLP_GUIDED_CATEGORIES.md §G14 + the owner's "hydra mind map on its own tab, connected" and "review for ideas to build this truly useful" (2026-12-04).
+     A PREVIEW, not the product. The REAL viewer/decoder.js over the REAL buildings/HHS_Office_Federated_extracted.db and the REAL viewer/help/index/en_GB.json features.
+     Branches grow ONE level per click (lazy), at most TOP children per node (+ "more"). Linked to the talk box (reports/nl_two_lists.html) by BroadcastChannel('bim-nl'):
+     a picked question is asked THERE; a question asked there is found (or added) HERE. Model health = counts computed by SQL here (no storey / no material / no geometry),
+     never assumed. Trail + replay: the picks of this session, shareable as a #trail= link (no server). -->
 <style>
-:root { --paper: #f3f5f6; --sheet: #ffffff; --ink: #18222b; --muted: #56636e; --rule: #c9d1d7; --line: #2b5d86; --amber: #a87900; --sel: #2b5d86; --band-l: 48%;
-  --body: "Segoe UI", system-ui, sans-serif; }
-@media (prefers-color-scheme: dark) { :root { --paper: #0f151a; --sheet: #161f26; --ink: #e3e9ee; --muted: #93a1ad; --rule: #34434e; --line: #7fb3e0; --amber: #ffc107; --sel: #7fb3e0; --band-l: 58%; } }
+:root { --paper: #f3f5f6; --sheet: #ffffff; --ink: #18222b; --muted: #56636e; --rule: #c9d1d7; --line: #2b5d86; --amber: #a87900; --sel: #2b5d86; --warn: #c4600f; --band-l: 48%;
+  --body: "Segoe UI", system-ui, sans-serif; --fs: 13px; --fs2: 11px; }
+@media (prefers-color-scheme: dark) { :root { --paper: #0f151a; --sheet: #161f26; --ink: #e3e9ee; --muted: #93a1ad; --rule: #34434e; --line: #7fb3e0; --amber: #ffc107; --sel: #7fb3e0; --warn: #ffb74d; --band-l: 58%; } }
+body.present { --fs: 20px; --fs2: 15px; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.4 var(--body); }
-header { padding: 14px 18px 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; border-bottom: 1px solid var(--rule); background: var(--sheet); }
+header { padding: 10px 18px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; border-bottom: 1px solid var(--rule); background: var(--sheet); }
 h1 { font-size: 20px; margin: 0; color: var(--line); }
 header .note { color: var(--muted); font-size: 13px; }
 .legend { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .strip { width: 150px; height: 9px; border-radius: 5px; background: linear-gradient(90deg, hsl(0 75% var(--band-l)), hsl(30 85% var(--band-l)), hsl(55 85% var(--band-l)), hsl(120 55% var(--band-l)), hsl(200 70% var(--band-l)), hsl(275 65% var(--band-l))); }
-#link { font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--rule); color: var(--muted); }
-#link.on { color: #2e7d4f; border-color: #2e7d4f; }
+.pill { font-size: 12px; padding: 2px 9px; border-radius: 10px; border: 1px solid var(--rule); color: var(--muted); background: transparent; cursor: pointer; font-family: inherit; }
+.pill.on { color: #2e7d4f; border-color: #2e7d4f; }
 a { color: var(--line); }
-#wrap { overflow: auto; height: calc(100vh - 66px); }
+#wrap { overflow: auto; height: calc(100vh - 92px); }
+#trail { padding: 4px 18px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--rule); white-space: nowrap; overflow-x: auto; min-height: 24px; }
+#trail b { color: var(--amber); font-weight: 600; }
 svg { display: block; }
 .edge { fill: none; stroke: var(--rule); stroke-width: 1.4; }
-.node rect.box { fill: var(--sheet); stroke: var(--rule); rx: 6; }
-.node.q text.lab { fill: var(--amber); } .node text.lab { fill: var(--ink); font-size: 13px; }
-.node text.sub { fill: var(--muted); font-size: 11px; }
+.edge.path { stroke: var(--amber); stroke-width: 3; }
+.node rect.box { fill: var(--sheet); stroke: var(--rule); }
+.node.q text.lab { fill: var(--amber); } .node text.lab { fill: var(--ink); font-size: var(--fs); }
+.node text.sub { fill: var(--muted); font-size: var(--fs2); }
+.node.warn text.lab { fill: var(--warn); }
 .node { cursor: pointer; } .node:hover rect.box { stroke: var(--line); }
-.node.here rect.box { stroke: var(--sel); stroke-width: 2.5; }
+.node.asked rect.box { stroke: var(--amber); stroke-width: 1.6; }
+.node.here rect.box { stroke: var(--sel); stroke-width: 3; }
 .node.more text.lab { fill: var(--muted); font-style: italic; }
 </style>
 </head>
@@ -38,9 +45,14 @@ svg { display: block; }
   <h1>Menu map</h1>
   <span class="note" id="status">Loading the building…</span>
   <span class="legend">nothing <span class="strip"></span> a lot</span>
-  <span id="link" title="BroadcastChannel to the talk box tab">talk box: not open</span>
-  <a href="nl_two_lists.html" target="bim-talk">open the talk box ↗</a>
+  <span class="pill" id="link" title="the link to the talk box tab">talk box: not open</span>
+  <a href="nl_two_lists.html" target="bim-talk" style="font-size:13px">open the talk box ↗</a>
+  <button class="pill on" id="follow" title="keep the asked item centred">follow: on</button>
+  <button class="pill" id="present" title="large text for a projector">presentation: off</button>
+  <button class="pill" id="replay" title="step through the trail again" disabled>replay trail</button>
+  <button class="pill" id="share" title="put the trail in the address, to send or bookmark">copy trail link</button>
 </header>
+<div id="trail"></div>
 <div id="wrap"><svg id="svg"></svg></div>
 <script src="../viewer/lib/sql-wasm.js"></script>
 <script src="../viewer/decoder.js"></script>
@@ -53,9 +65,11 @@ svg { display: block; }
   for (;;) { const c = await rd.read(); if (c.done) break; parts.push(c.value); got += c.value.length; $('status').textContent = 'Loading the building… ' + (total ? Math.round(100 * got / total) + '%' : ''); }
   const buf = new Uint8Array(got); { let o = 0; parts.forEach(p => { buf.set(p, o); o += p.length; }); }
   const db = new SQL.Database(buf), exec = (s, p) => db.exec(s, p || []);
+  const rows = (s, p) => { try { const r = db.exec(s, p || []); return r[0] ? r[0].values : []; } catch (e) { return []; } };
   const base = D.ctxFrom(s => db.exec(s)), N = Object.values(base.classCounts).reduce((a, b) => a + b, 0);
   let FEAT = []; try { FEAT = (await (await fetch('../viewer/help/index/en_GB.json')).json()).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '' })); } catch (e) {}
   const TOP = 8;
+  const DISC_WORD = {}; Object.keys(D.DISC_MAP).forEach(w => { const c = D.DISC_MAP[w]; if (!DISC_WORD[c]) DISC_WORD[c] = w; });
   const plural = c => { const w = String(c).replace(/^Ifc/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; };
   const human = c => String(c).replace(/^Ifc/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
   const storeys = Object.keys(base.storeyCounts).filter(s => !/^unknown$/i.test(s)).sort();
@@ -66,81 +80,128 @@ svg { display: block; }
     let n = null; if (d.kind !== 'cost') { const f = D.formatResult(d, exec, {}); n = d.kind === 'list' ? f.guids.length : (() => { const ci = f.table.cols.indexOf('count'); return ci >= 0 ? f.table.vals.reduce((s, x) => s + (+x[ci] || 0), 0) : +(/^([\d,]+)/.exec(f.summary) || [0, '0'])[1].replace(/,/g, ''); })(); }
     return { label: label || q, q, n };
   }
-  const cells = (pred) => Object.keys(base.cellCounts).filter(k => pred(k.split('\u0001'))).map(k => { const [c, s] = k.split('\u0001'); return { c, s, n: base.cellCounts[k] }; }).sort((a, b) => b.n - a.n);
+  // an information node: a count straight from SQL (no question to ask in the talk box yet), its children by element type
+  const infoByClass = (where, params) => () => rows('SELECT ifc_class, COUNT(*) FROM elements_meta WHERE ' + where + ' GROUP BY 1 ORDER BY 2 DESC', params).map(([c, n]) => ({ label: human(c), n, info: true }));
+  const cells = pred => Object.keys(base.cellCounts).filter(k => pred(k.split('\u0001'))).map(k => { const [c, s] = k.split('\u0001'); return { c, s, n: base.cellCounts[k] }; }).sort((a, b) => b.n - a.n);
+  // ── model health: what a BIM manager would fix in the authoring tool (computed here, never assumed) ──
+  const one = (s, p) => (rows(s, p)[0] || [0])[0];
+  const H_STOREY = "(storey IS NULL OR storey = '' OR LOWER(storey) = 'unknown')", H_MAT = "(material_name IS NULL OR material_name = '')";
+  const hasInst = rows("SELECT 1 FROM sqlite_master WHERE name = 'element_instances'").length > 0;
+  const H_GEO = 'guid NOT IN (SELECT guid FROM element_instances)';
+  function healthKids() {
+    const out = [];
+    const nS = one('SELECT COUNT(*) FROM elements_meta WHERE ' + H_STOREY); if (nS) out.push({ label: 'No storey', n: nS, warn: true, sub: nS.toLocaleString() + ' of ' + N.toLocaleString() + ' (' + Math.round(100 * nS / N) + '%)', kids: infoByClass(H_STOREY) });
+    const nM = one('SELECT COUNT(*) FROM elements_meta WHERE ' + H_MAT); if (nM) out.push({ label: 'No material', n: nM, warn: true, sub: nM.toLocaleString() + ' of ' + N.toLocaleString() + ' (' + Math.round(100 * nM / N) + '%)', kids: infoByClass(H_MAT) });
+    if (hasInst) { const nG = one('SELECT COUNT(*) FROM elements_meta WHERE ' + H_GEO); if (nG) out.push({ label: 'No geometry', n: nG, warn: true, sub: nG.toLocaleString() + ' elements', kids: infoByClass(H_GEO) }); }
+    const noZ = storeys.filter(s => typeof base.storeyElev[s] !== 'number'); if (noZ.length) out.push({ label: 'Storeys without elevation', warn: true, sub: noZ.length + ' (top floor unknown)', kids: () => noZ.map(s => ({ label: s, n: base.storeyCounts[s], info: true })) });
+    const u = base.qtoUoms || [], miss = [['M2', 'areas'], ['M', 'lengths'], ['M3', 'volumes']].filter(x => u.indexOf(x[0]) < 0).map(x => x[1]);
+    if (miss.length) out.push({ label: 'Take-off lacks ' + miss.join(' / '), warn: true, red: true, sub: u.length ? 'units present: ' + u.join(', ') : 'no take-off in the file' });
+    return out;
+  }
   // ── the hydra: every node grows its children only when opened ──
   const root = { label: 'HHS Office', sub: N.toLocaleString() + ' elements', n: N, open: true, kids: () => [
     { label: 'Storeys', sub: storeys.length + '', kids: () => storeys.map(s => ({ label: s, n: base.storeyCounts[s], sub: base.storeyCounts[s].toLocaleString(), kids: () =>
         cells(([c, st]) => st === s).map(x => qNode(plural(x.c) + ' on ' + s, human(x.c))).filter(Boolean) })) },
     { label: 'Element types', sub: Object.keys(base.classCounts).length + '', kids: () => byCount(base.classCounts).map(c => { const node = qNode('how many ' + plural(c), human(c));
         if (!node) return null; node.kids = () => cells(([cc]) => cc === c).filter(x => !/^unknown$/i.test(x.s)).map(x => qNode(plural(c) + ' on ' + x.s, 'on ' + x.s)).filter(Boolean); return node; }).filter(Boolean) },
+    { label: 'Disciplines', sub: '', kids: () => rows('SELECT discipline, COUNT(*) FROM elements_meta WHERE discipline IS NOT NULL GROUP BY 1 ORDER BY 2 DESC').map(([dc, n]) => ({ label: dc + (DISC_WORD[dc] ? ' · ' + DISC_WORD[dc] : ''), n,
+        kids: () => rows('SELECT ifc_class, COUNT(*) FROM elements_meta WHERE discipline = ? GROUP BY 1 ORDER BY 2 DESC', [dc]).map(([c]) => DISC_WORD[dc] ? qNode('how many ' + DISC_WORD[dc] + ' ' + plural(c), human(c)) : null).filter(Boolean) })) },
+    { label: 'Materials', sub: base.materials.length + '', kids: () => rows("SELECT COALESCE(NULLIF(material_name, ''), '(no material)'), COUNT(*) FROM elements_meta GROUP BY 1 ORDER BY 2 DESC").map(([m, n]) => ({ label: m, n, warn: m === '(no material)',
+        kids: m === '(no material)' ? infoByClass(H_MAT) : infoByClass('material_name = ?', [m]) })) },
+    { label: 'Model health', sub: 'what to fix', warn: true, kids: healthKids },
     { label: 'Do', sub: FEAT.length + ' features', kids: () => FEAT.map(f => ({ label: f.name, sub: f.key ? 'key ' + f.key : '', act: f.name })) },
     { label: 'Not here', sub: 'none in this file', red: true, kids: () => Object.keys(D.SYNONYMS).filter(k => !/[a-z]+(fitting|segment)$/.test(k)).map(k => qNode('how many ' + plural(k), k)).filter(x => x && x.n === 0) },
   ] };
-  // ── layout: a left-to-right tree; visible nodes only; y by leaf order ──
-  const W = 210, H = 40, GAPX = 54, GAPY = 8;
+  // ── layout: a left-to-right tree; visible nodes only; y by leaf order; presentation mode scales it ──
+  let SC = 1; const W0 = 220, H0 = 42, GX0 = 54, GY0 = 8;
   function visible(node, depth, out) {
     node.depth = depth; out.push(node);
-    if (node.open && node.kids) { if (!node._kids) node._kids = node.kids();
-      const show = node._kids.slice(0, node.shown || TOP); node._vis = show;
-      if (node._kids.length > show.length && !node._more) node._more = { label: '+ ' + (node._kids.length - show.length) + ' more', more: node };
-      if (node._more) node._more.label = '+ ' + (node._kids.length - show.length) + ' more';
-      const ch = show.concat(node._kids.length > show.length ? [node._more] : []); node._ch = ch;
-      ch.forEach(c => visible(c, depth + 1, out)); } else node._ch = [];
+    if (node.open && node.kids) { if (!node._kids) { node._kids = node.kids(); node._kids.forEach(k => { k.parent = node; }); }
+      const show = node._kids.slice(0, node.shown || TOP);
+      if (node._kids.length > show.length) { if (!node._more) node._more = { more: node, parent: node }; node._more.label = '+ ' + (node._kids.length - show.length) + ' more'; }
+      node._ch = show.concat(node._kids.length > show.length ? [node._more] : []);
+      node._ch.forEach(c => visible(c, depth + 1, out)); } else node._ch = [];
     return out;
   }
-  function place(node, st) { if (!node._ch.length) { node.y = st.y; st.y += H + GAPY; } else { node._ch.forEach(c => place(c, st)); node.y = (node._ch[0].y + node._ch[node._ch.length - 1].y) / 2; } node.x = 12 + node.depth * (W + GAPX); }
+  function place(node, st) { const H = H0 * SC, GY = GY0 * SC; if (!node._ch.length) { node.y = st.y; st.y += H + GY; } else { node._ch.forEach(c => place(c, st)); node.y = (node._ch[0].y + node._ch[node._ch.length - 1].y) / 2; } node.x = 12 + node.depth * (W0 * SC + GX0 * SC); }
   const band = n => n == null ? null : n === 0 ? 'hsl(0 78% var(--band-l))' : 'hsl(' + Math.round(30 + Math.min(1, Math.log(1 + n) / Math.log(1 + N)) * 245) + ' 70% var(--band-l))';
-  let here = null;
+  let here = null; const trail = [];   // the picks / asks of this session, in order
+  const onPath = new Set();
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const hashTrail = (() => { const m = /#trail=([^&]*)/.exec(location.hash); try { return m ? JSON.parse(decodeURIComponent(m[1])) : []; } catch (e) { return []; } })();
   function draw() {
+    const W = W0 * SC, H = H0 * SC;
     const all = visible(root, 0, []); place(root, { y: 12 });
+    onPath.clear(); for (let n = here; n; n = n.parent) onPath.add(n);
     const svg = $('svg'), maxX = Math.max(...all.map(n => n.x)) + W + 20, maxY = Math.max(...all.map(n => n.y)) + H + 20;
     svg.setAttribute('width', maxX); svg.setAttribute('height', maxY); svg.innerHTML = '';
     const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
     all.forEach(n => n._ch.forEach(c => { const x1 = n.x + W, y1 = n.y + H / 2, x2 = c.x, y2 = c.y + H / 2, mx = (x1 + x2) / 2;
-      el('path', { class: 'edge', d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` }); }));
+      el('path', { class: 'edge' + (onPath.has(c) && onPath.has(n) ? ' path' : ''), d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` }); }));
+    const max = SC > 1 ? 23 : 27;
     all.forEach(n => {
-      const g = el('g', { class: 'node' + (n.q ? ' q' : '') + (n.more ? ' more' : '') + (n === here ? ' here' : ''), transform: `translate(${n.x},${n.y})` });
-      el('rect', { class: 'box', width: W, height: H, rx: 6 }, g);
+      const asked = trail.some(t => t.node === n);
+      const g = el('g', { class: 'node' + (n.q ? ' q' : '') + (n.more ? ' more' : '') + (n.warn ? ' warn' : '') + (asked ? ' asked' : '') + (n === here ? ' here' : ''), transform: `translate(${n.x},${n.y})` });
+      el('rect', { class: 'box', width: W, height: H, rx: 6 * SC }, g);
       const col = n.red ? 'hsl(0 78% var(--band-l))' : band(n.n);
-      if (col) el('rect', { x: 0, y: 0, width: 7, height: H, rx: 3, fill: col }, g);
-      else if (n.act) el('rect', { x: 1, y: 1, width: 6, height: H - 2, rx: 3, fill: 'none', stroke: 'var(--rule)', 'stroke-dasharray': '3 2' }, g);
-      const lab = el('text', { class: 'lab', x: 14, y: n.sub || n.n != null ? 17 : 25 }, g); lab.textContent = n.label.length > 27 ? n.label.slice(0, 26) + '…' : n.label;
-      const sub = n.sub || (n.n != null ? n.n.toLocaleString() + ' element' + (n.n === 1 ? '' : 's') : '');
-      if (sub) { const s = el('text', { class: 'sub', x: 14, y: 32 }, g); s.textContent = (n.kids ? (n.open ? '▾ ' : '▸ ') : '') + sub; }
-      const tt = el('title', {}, g); tt.textContent = (n.q ? 'Ask: ' + n.q : n.act ? 'Do: ' + n.act : n.label) + (n.n != null ? ' — ' + n.n.toLocaleString() + ' elements' : '');
+      if (col) el('rect', { x: 0, y: 0, width: 7 * SC, height: H, rx: 3, fill: col }, g);
+      else if (n.act) el('rect', { x: 1, y: 1, width: 6 * SC, height: H - 2, rx: 3, fill: 'none', stroke: 'var(--rule)', 'stroke-dasharray': '3 2' }, g);
+      const sub = n.sub != null && n.sub !== '' ? n.sub : (n.n != null ? n.n.toLocaleString() + ' element' + (n.n === 1 ? '' : 's') : '');
+      const lab = el('text', { class: 'lab', x: 14 * SC, y: (sub || n.kids) ? 17 * SC : 25 * SC }, g); lab.textContent = n.label.length > max ? n.label.slice(0, max - 1) + '…' : n.label;
+      if (sub || n.kids) { const s = el('text', { class: 'sub', x: 14 * SC, y: 33 * SC }, g); s.textContent = (n.kids ? (n.open ? '▾ ' : '▸ ') : '') + sub; }
+      const tt = el('title', {}, g); tt.textContent = (n.q ? 'Ask: ' + n.q : n.act ? 'Do: ' + n.act : n.label) + (n.n != null ? ' — ' + n.n.toLocaleString() + ' elements' : '') + (n.info ? ' (a count; selectable in the viewer once linked)' : '');
       g.addEventListener('click', () => pick(n));
     });
+    $('trail').innerHTML = trail.length ? 'Trail: ' + trail.map((t, i) => (i === trail.length - 1 ? '<b>' : '') + esc(t.label) + (i === trail.length - 1 ? '</b>' : '')).join(' → ') : 'Trail: (your picks and questions appear here, in order)';
+    $('replay').disabled = !trail.length && !hashTrail.length;
   }
+  let follow = true;
+  function centre() { if (!follow) return; const g = document.querySelector('.node.here'); if (g) g.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }); }
   // ── the link to the talk box tab ──
   const ch = 'BroadcastChannel' in window ? new BroadcastChannel('bim-nl') : null;
-  let peerSeen = 0;
+  const linked = () => { $('link').textContent = 'talk box: linked'; $('link').className = 'pill on'; };
+  function mark(n) { here = n; const t = trail[trail.length - 1]; if (!t || t.node !== n) trail.push({ node: n, label: n.label, key: n.q || n.act || null }); }
   function pick(n) {
     if (n.more) { n.more.shown = (n.more.shown || TOP) + TOP; return draw(); }
     if (n.kids) n.open = !n.open;
-    if (n.q || n.act) { here = n; if (ch) ch.postMessage({ type: 'ask', q: n.q || n.act, from: 'map' }); }
-    draw();
+    if (n.q || n.act) { mark(n); if (ch) ch.postMessage({ type: 'ask', q: n.q || n.act, from: 'map' }); }
+    draw(); if (n.q || n.act) centre();
   }
-  if (ch) ch.onmessage = e => {
-    const m = e.data || {}; peerSeen = Date.now(); $('link').textContent = 'talk box: linked'; $('link').className = 'on';
-    if (m.type === 'asked' && m.q) {   // a question asked in the talk box: find it in the map (opening its branch), else grow it under "From the talk box"
-      const hit = findQ(root, m.q);
-      if (hit) { hit.path.forEach(p => { p.open = true; }); here = hit.node;
-        const par = hit.path[hit.path.length - 1], i = par._kids.indexOf(hit.node); if (i >= (par.shown || TOP)) par.shown = i + 1; }   // widen the branch so the named item is in view
-      else { let fb = root._kids.find(k => k.fromTalk); if (!fb) { fb = { label: 'From the talk box', sub: '', fromTalk: true, open: true, list: [], kids: () => fb.list }; root._kids.unshift(fb); }
-        const nn = qNode(m.q) || { label: m.q, q: m.q, n: null }; fb.list.unshift(nn); fb._kids = fb.list; fb.sub = fb.list.length + ''; here = nn; }
-      draw(); const g = document.querySelector('.node.here'); if (g) g.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
-    }
-    if (m.type === 'hello') ch.postMessage({ type: 'hello-back', from: 'map' });
-  };
+  function grow(node) { if (!node._kids && node.kids) { node._kids = node.kids(); node._kids.forEach(k => { k.parent = node; }); } return node._kids; }
   function findQ(node, q, path, depth) {   // grows branches as needed, at most 3 levels deep (the kernel is cheap: a few dozen decodes)
     path = path || []; depth = depth || 0;
-    const ks = node._kids || (node.kids && depth < 3 && !node.fromTalk ? (node._kids = node.kids()) : null); if (!ks) return null;
+    const ks = node.fromTalk ? node._kids : (depth < 3 ? grow(node) : node._kids); if (!ks) return null;
     for (const k of ks) { if (k.q === q || k.act === q) return { node: k, path: path.concat([node]) }; }
     for (const k of ks) { const r = findQ(k, q, path.concat([node]), depth + 1); if (r) return r; }
     return null;
   }
+  function locate(q) {
+    const hit = findQ(root, q);
+    if (hit) { hit.path.forEach(p => { p.open = true; }); const par = hit.path[hit.path.length - 1], i = par._kids.indexOf(hit.node); if (i >= (par.shown || TOP)) par.shown = i + 1; return hit.node; }
+    let fb = grow(root).find(k => k.fromTalk);
+    if (!fb) { fb = { label: 'From the talk box', sub: '', fromTalk: true, open: true, list: [], parent: root }; fb.kids = () => fb.list; root._kids.unshift(fb); }
+    const nn = qNode(q) || { label: q, q, n: null }; nn.parent = fb; fb.list.unshift(nn); fb._kids = fb.list; fb.sub = fb.list.length + ''; return nn;
+  }
+  if (ch) ch.onmessage = e => {
+    const m = e.data || {}; linked();
+    if (m.type === 'asked' && m.q && !playing) { mark(locate(m.q)); draw(); centre(); }
+    if (m.type === 'hello') ch.postMessage({ type: 'hello-back', from: 'map' });
+  };
+  // ── follow · presentation · trail link · replay ──
+  $('follow').onclick = () => { follow = !follow; $('follow').textContent = 'follow: ' + (follow ? 'on' : 'off'); $('follow').className = 'pill' + (follow ? ' on' : ''); };
+  $('present').onclick = () => { const on = !document.body.classList.contains('present'); document.body.classList.toggle('present', on); SC = on ? 1.55 : 1;
+    $('present').textContent = 'presentation: ' + (on ? 'on' : 'off'); $('present').className = 'pill' + (on ? ' on' : ''); draw(); centre(); };
+  $('share').onclick = () => { const keys = trail.map(t => t.key).filter(Boolean); location.hash = 'trail=' + encodeURIComponent(JSON.stringify(keys));
+    try { navigator.clipboard.writeText(location.href); $('status').textContent = 'Trail link copied (' + keys.length + ' steps).'; } catch (e) { $('status').textContent = 'Trail link is in the address bar.'; } };
+  let playing = false;
+  $('replay').onclick = async () => {
+    if (playing) return; playing = true; const keys = trail.length ? trail.map(t => t.key).filter(Boolean) : hashTrail.slice();
+    trail.length = 0;
+    for (const k of keys) { const n = locate(k); mark(n); if (ch) ch.postMessage({ type: 'ask', q: k, from: 'map' }); draw(); centre(); await new Promise(r => setTimeout(r, 2200)); }
+    playing = false; $('status').textContent = 'Replayed ' + keys.length + ' steps.';
+  };
   if (ch) ch.postMessage({ type: 'hello', from: 'map' });
-  $('status').textContent = 'Click a branch to grow it; click an amber question to ask it in the talk box tab.';
+  $('status').textContent = hashTrail.length ? 'A shared trail of ' + hashTrail.length + ' steps is loaded: press replay.' : 'Click a branch to grow it; an amber question is asked in the talk box tab.';
   draw();
 })();
 </script>
