@@ -10,6 +10,7 @@
 //                (isAddLogRecordToContext), the last LOG_SIZE=100 records and ERROR_SIZE=20 SEVERE, a history of each SEVERE; getColumnNames / getLogData / getRecords / resetBuffer.
 //                NOT done: the System Issue row a SEVERE becomes when issue reporting is on (MIssue.create, CLogErrorBuffer.java:213) - SQL_DOCTOR.md D12-Q2, open.
 //   Console      CLogConsole + CLogFormatter.format: "hh:mm:ss.SSS===========> Class.method: message" for SEVERE, "----------->" for WARNING, spaces for the rest; never a § line.
+//   Context      (§D12.2 U1) setContextProvider(fn): each record keeps rec.ctx = fn() ({AD_Window_ID, tableName, Record_ID, opTip}); not a column (L&F unchanged), read by U2 / U3.
 //   Source       record.sourceMethodName from logp(level, cls, method, msg) (java.util.logging.Logger.logp), else the JS caller's frame name.
 (function (global) {
   'use strict';
@@ -54,6 +55,7 @@
     var out = opts.out || function (s) { if (typeof console !== 'undefined') console.log(s); };
     var stored = null; try { stored = toLevel(store.getItem(KEY)); } catch (e) { stored = null; }
     var root = stored || toLevel(DEFAULT_TRACELEVEL), loggers = {};
+    var ctxProvider = null;                                                                                        // §D12.2: set ONCE by the page (setContextProvider)
     function passes(recLevel, threshold) {                                                                         // java.util.logging Logger.isLoggable: level < threshold or threshold OFF -> not logged
       if (mutant === 'invert') return threshold.value !== LV.OFF.value && recLevel.value <= threshold.value;
       return threshold.value !== LV.OFF.value && recLevel.value >= threshold.value;
@@ -75,7 +77,7 @@
         if (lv === LV.SEVERE) sp = '===========> '; else if (lv === LV.WARNING) sp = '-----------> ';
         else sp = '                          '.substring(0, lv === LV.INFO ? 1 : lv === LV.CONFIG ? 3 : lv === LV.FINE ? 5 : lv === LV.FINER ? 7 : lv === LV.FINEST ? 9 : 11);
         var p = CLogFormatter.getParameters(record), t = CLogFormatter.getExceptionTrace(record);
-        return ts + sp + CLogFormatter.getClassMethod(record) + ': ' + record.message + (p.length ? ' (' + p + ')' : '') + (t ? '\n' + t : '');
+        return ts + sp + CLogFormatter.getClassMethod(record) + ': ' + record.message + (p.length ? ' (' + p + ')' : '') + '\n' + (t ? t + '\n' : '');   // :141-144 NL after the message, the trace + NL (SQL_DOCTOR.md §D12.2: getErrorInfo concatenates records)
       }
     };
 
@@ -122,7 +124,7 @@
       getHistory: function () { return buf.history.map(function (h) { return h.slice(); }); },
       resetBuffer: function (errorsOnly) { buf.errors.length = 0; buf.history.length = 0; if (!errorsOnly) buf.logs.length = 0; }
     };
-    var CLogConsole = { level: LV.ALL, publish: function (record) { if (passes(record.level, CLogConsole.level)) out(CLogFormatter.format(record)); } };
+    var CLogConsole = { level: LV.ALL, publish: function (record) { if (passes(record.level, CLogConsole.level)) out(CLogFormatter.format(record).replace(/\n$/, '')); } };   // console.log adds its own line end
     var HANDLERS = [CLogConsole, CLogErrorBuffer];
 
     // ── CLogMgt ──
@@ -159,6 +161,7 @@
       var l = toLevel(level); if (l == null || !this.isLoggable(l)) return null;
       var rec = { level: l, loggerName: this.name, message: msg == null ? 'null' : String(msg), millis: now(), sourceClassName: this.name,
         sourceMethodName: method != null ? method : callerName(4), thrown: thrown || null, parameters: params || null };
+      if (ctxProvider) { try { rec.ctx = ctxProvider(); } catch (eC) { rec.ctx = null; } }                      // §D12.2 U1 the context hook: WHERE it happened (window, record, kernel op tip), for U2 / U3; never a column
       for (var i = 0; i < HANDLERS.length; i++) HANDLERS[i].publish(rec);
       return rec;
     };
@@ -185,6 +188,13 @@
       if (issueError) this._emit(LV.SEVERE, callerName(3), AD_Message + ' - ' + message, null, null);
       return true;
     };
+    // saveErrorp(sourceMethod, AD_Message, message[, issueError]) - TWIN-INTERNAL (logp's counterpart for saveError): a ported caller names the legacy method JUL would infer from
+    //   the Java stack (e.g. PO.set_Value), since a JS helper's frame is not legacy's. Same effect as saveError otherwise (SQL_DOCTOR.md §D12.2).
+    CLogger.prototype.saveErrorp = function (sourceMethod, AD_Message, message, issueError) {
+      last.error = new ValueNamePair(AD_Message, message);
+      if (issueError !== false) this._emit(LV.SEVERE, sourceMethod == null ? null : String(sourceMethod), AD_Message + ' - ' + message, null, null);
+      return true;
+    };
     CLogger.prototype.saveWarning = function (AD_Message, message) {                                              // :284-295
       last.warning = new ValueNamePair(AD_Message, message);
       this._emit(LV.WARNING, callerName(3), AD_Message + ' - ' + message, null, null);                    // if (true) //	issueError
@@ -209,7 +219,8 @@
     CLogger.resetLast = function () { last.error = null; last.exception = null; last.warning = null; last.info = null; };
     CLogger.getRootCause = function (t) { var c = t; while (c && c.cause && c.cause !== c) c = c.cause; return c; };
 
-    return { Level: LV, LEVELS: LEVELS, CLogMgt: CLogMgt, CLogger: CLogger, CLogErrorBuffer: CLogErrorBuffer, CLogFormatter: CLogFormatter, ValueNamePair: ValueNamePair, toLevel: toLevel, create: create };
+    function setContextProvider(fn) { ctxProvider = typeof fn === 'function' ? fn : null; }
+    return { setContextProvider: setContextProvider, Level: LV, LEVELS: LEVELS, CLogMgt: CLogMgt, CLogger: CLogger, CLogErrorBuffer: CLogErrorBuffer, CLogFormatter: CLogFormatter, ValueNamePair: ValueNamePair, toLevel: toLevel, create: create };
   }
 
   var CLog = create();

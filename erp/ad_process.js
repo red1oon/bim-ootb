@@ -905,7 +905,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     this.m_ctx = ctx; this.m_pi = pi; this.m_trx = trx;
     var msg = null, success = true, A = _A();
     try { this.prepare(); msg = this.doIt(); }
-    catch (e) { msg = (e && e.message) || String(e); success = false; if (trx && trx.say) trx.say('§PROC-EXCEPTION ' + pi.className + ' ' + msg + (e && e.stack ? ' @' + String(e.stack).split('\n')[1] : '')); }
+    catch (e) { msg = (e && e.message) || String(e); success = false; if (trx && trx.say) trx.say('§PROC-EXCEPTION ' + pi.className + ' ' + msg + (e && e.stack ? ' @' + String(e.stack).split('\n')[1] : ''));
+      try { var CLg = (typeof module !== 'undefined' && module.exports) ? require('./clog.js') : global.CLog;   // §D12.2 U1 (b): SvrProcess.java:270-273 log.log(SEVERE, Msg.parseTranslation(msg), cause | e) on the process class's logger
+        if (CLg) CLg.CLogger.getCLogger(pi.className).logp(CLg.Level.SEVERE, null, 'process', A.Msg.parseTranslation(ctx, msg), (e && e.cause) || e); } catch (eL) { /* the log never breaks the run */ } }
     if (msg != null && String(msg).indexOf('@Error@') === 0) success = false;
     msg = A.Msg.parseTranslation(ctx, msg == null ? '' : String(msg));
     pi.summary = msg; pi.isError = !success;
