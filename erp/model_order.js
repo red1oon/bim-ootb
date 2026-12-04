@@ -847,6 +847,24 @@
       getC_BPartner_ID: function () { return nz(line.get('c_bpartner_id')); }, getQtyOrdered: function () { return bd(line.get('qtyordered')); }, getDateOrdered: function () { return dayTS(line.get('dateordered')); } };
   }
   function bdz(v) { return v == null ? ZERO() : bd(v); }                    // X_C_OrderLine BigDecimal getters: a NULL column reads as Env.ZERO
+  // §D12.3 P1 (bim-compiler prompts/SQL_DOCTOR.md): ProductNotOnPriceListException.buildMessage (:44-79) and what PO.save does with it (PO.java save catch: log.log(WARNING,
+  //   "beforeSave - " + toString(), e) + log.saveError("Error", e, false), the info = AdempiereException.getLocalizedMessage = Msg.parseTranslation, :62-66). Date = DisplayType Date
+  //   in en_US (MM/dd/yyyy, Language.java:520). The twin logger is clog.js; the window's save path reads CLogger.retrieveError() back (GridTable.dataSavePO :1611-1625).
+  function pnoplLog(trx, line, mpp, plId) {
+    try {
+      var CLg = NODE ? require('./clog.js') : GL.CLog; if (!CLg) return;
+      var sb = [], ln = nz(line.get('line')), pid = nz(line.get('m_product_id'));
+      if (ln > 0) sb.push('@Line@:' + ln);
+      if (pid > 0) { var p = trx.get('m_product', pid); sb.push('@M_Product_ID@: ' + (p ? p.value + ' - ' + p.name : '?')); }
+      if (plId > 0) { var pl = trx.get('m_pricelist', plId); sb.push('@M_PriceList_ID@: ' + (pl ? pl.name : '?')); }
+      var pd = mpp && mpp.getPriceDate ? mpp.getPriceDate() : null;
+      if (pd != null) { var d = new Date(typeof pd.getTime === 'function' ? pd.getTime() : pd), z = function (n) { return (n < 10 ? '0' : '') + n; };
+        sb.push('@Date@: ' + z(d.getMonth() + 1) + '/' + z(d.getDate()) + '/' + d.getFullYear()); }
+      var info = A().Msg.parseTranslation(null, '@ProductNotOnPriceList@ -> ' + sb.join(', ')), lg = CLg.CLogger.getCLogger('org.compiere.model.MOrderLine'), ex = new Error(info);
+      lg.logp(CLg.Level.WARNING, null, 'save', 'beforeSave - MOrderLine[' + (line.id ? line.id() || 0 : 0) + ', Line=' + ln + ', Ordered=' + line.get('qtyordered') + ']', ex);   // MOrderLine.toString :614 (first fields)
+      lg.saveErrorp('save', 'Error', info, false);
+    } catch (e) { say(trx, '§MODEL-LOG skipped: ' + (e && e.message)); }
+  }
   function olBeforeSavePricing(trx, ctx, line, order) {
     var Mm = R().M, plId = nz(order.m_pricelist_id), Env = A().Env;
     if (nz(line.get('c_charge_id')) !== 0 && nz(line.get('m_product_id')) !== 0) line.set('m_product_id', null);       // :816-817
@@ -874,6 +892,7 @@
     var dt = trx.get('c_doctype', dtId);
     if (!(dt && Y(dt.isnopricelistcheck)) && !mpp.isCalculated()) {                                                     // :846-849
       say(trx, '§MODEL-SEVERE MOrderLine.save ProductNotOnPriceListException Line No:' + line.get('line') + ', Product: ' + nz(line.get('m_product_id')) + ', Price List: ' + plId);
+      pnoplLog(trx, line, mpp, plId);   // §D12.3 P1: what legacy logs and saves for this refusal (the status line reads it back)
       return 'ProductNotOnPriceList';
     }
     return null;

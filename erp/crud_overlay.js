@@ -1429,8 +1429,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     // hook-DERIVED values fill the form/op (the info.derived seam) BEFORE the field-level checks (see above).
     fireBeforeSaveHooks(e, vals, orig, function (mv) {
       if (mv && !mv.ok) {
-        var s0 = fhost.querySelector('.cfe'); if (s0) s0.textContent = mv.blocked + ': ' + mv.error;
-        toast('Save rejected — ' + mv.error);
+        var rt = _refusalText(), s0 = fhost.querySelector('.cfe');                                   // §D12.3 P1: legacy's status line when the model saved its error (GridTable.dataSavePO)
+        if (rt) { if (s0) s0.textContent = ''; _statusLineError(rt); toast(rt); }
+        else { if (s0) s0.textContent = mv.blocked + ': ' + mv.error; toast('Save rejected — ' + mv.error); }   // a refusal whose port saves no error yet keeps today's text (stated)
         console.log('§AD-MODELVAL-LIVE table=' + e.key + ' verb=' + verb + ' hook=' + mv.blocked + ' verdict=REJECT error="' + mv.error + '"');
         _settleSave({ ok: false, reason: 'modelval', error: mv.blocked + ': ' + mv.error });
         return;
@@ -2910,6 +2911,26 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function fname(k) { return (typeof window.fname === 'function') ? window.fname(k) : k; }
+  // §D12.3 P1 (bim-compiler prompts/SQL_DOCTOR.md) - a model REJECT as legacy SHOWS it. GridTable.dataSavePO :1611-1625: ppE = CLogger.retrieveError(); AD_Message = its value, info = its name
+  //   ("DBExecuteError:" + info for that key) -> fireDataStatusEEvent :1684-1705 (log.saveWarning(AD_Message, info)) -> AbstractADWindowContent.dataStatusChanged: Msg.getMsg(AD_Message), ": " unless it
+  //   already ends with ":", then the info split on ";" as {0}, {1}... joined ", " (MessageFormat), a first newline -> " - "; StatusBar.setStatusLine(text, error) (+ the error popup, here toast()).
+  //   null when the model saved no error (the caller keeps its own text).
+  function _refusalText() {
+    var C = global.CLog, A = global.AdCallout; if (!C || !C.CLogger) return null;
+    var vp = C.CLogger.retrieveError(); if (!vp) return null;
+    var ad = String(vp.getValue() == null ? '' : vp.getValue()), info = vp.getName() == null ? '' : String(vp.getName());
+    if (ad === 'DBExecuteError') { var nl = info.indexOf('\n'), first = 'DBExecuteError:' + (nl > 0 ? info.slice(0, nl) : info), tr = A && A.Msg ? A.Msg.getMsg(null, first) : first; if (tr !== first) info = tr; }
+    try { C.CLogger.getCLogger('org.compiere.model.GridTable').logp(C.Level.WARNING, null, 'fireDataStatusEEvent', ad + ' - ' + info); } catch (e) { /* never breaks the save path */ }
+    var m = A && A.Msg ? String(A.Msg.getMsg(null, ad)) : ad, args = info.length ? info.split(';') : [];
+    if (args.length && !(args.length === 1 && m === args[0])) { if (m.length && !/:\s*$/.test(m)) m += ': '; m += args.join(', '); }
+    var pos = m.indexOf('\n'); if (pos !== -1 && pos + 1 < m.length) m = m.slice(0, pos) + ' - ' + m.slice(pos + 1);
+    return m;
+  }
+  function _statusLineError(text) {   // StatusBar.setStatusLine(text, true): the page's status line, error style, until the next status
+    var el = global.document && global.document.getElementById('idmp-status-main'); if (!el) return;
+    el.textContent = text; el.setAttribute('data-error', '1'); el.style.color = '#c0392b';
+    console.log('§STATUS-LINE error=Y text="' + text.replace(/"/g, "'") + '"');
+  }
   function toast(msg) {
     var t = document.createElement('div'); t.className = 'crud-toast'; t.textContent = msg; document.body.appendChild(t);
     requestAnimationFrame(function () { t.classList.add('show'); });

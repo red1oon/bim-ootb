@@ -96,10 +96,11 @@
     unhookFactory: function () { L.hooked.forEach(function (h) { if (h.g.initSqlJs === h.w) h.g.initSqlJs = h.real; }); L.hooked = []; },
     on: function (opts) {
       opts = opts || {}; if (opts.cap) L.cap = opts.cap; if (opts.rowCap) L.rowCap = opts.rowCap; if (opts.site === false) L.site = false; if (opts.frames) L.frames = opts.frames;
+      if (opts.stackLimit && typeof Error !== 'undefined' && Error.stackTraceLimit < opts.stackLimit) { L.stackLimit0 = Error.stackTraceLimit; Error.stackTraceLimit = opts.stackLimit; }   // §D12.3 P4: deep enough to reach the model code (V8 keeps 10 frames by default); off() restores it
       if (root.SQL && root.SQL.Database) Lens.attach(root.SQL);
       L.classes.forEach(patch); L.on = true; say('on classes=' + L.classes.length + ' cap=' + L.cap + ' rowCap=' + L.rowCap + ' site=' + L.site); return Lens;
     },
-    off: function () { L.classes.forEach(unpatch); L.on = false; Lens.stats(true); return Lens; },
+    off: function () { L.classes.forEach(unpatch); L.on = false; if (L.stackLimit0 != null) { Error.stackTraceLimit = L.stackLimit0; L.stackLimit0 = null; } Lens.stats(true); return Lens; },
     isOn: function () { return L.on; },
     entries: function () { return L.ring.slice(); },
     clear: function () { L.ring = []; L.total = 0; L.dropped = 0; L.msTotal = 0; },
@@ -110,6 +111,24 @@
       K = K || 3; var callers = {}, shapes = {};
       L.ring.forEach(function (e) { var s = e.site || [], sh = shapeOf(e.sql); for (var i = 0; i < s.length; i++) { var k = s[i].file + ':' + s[i].line; (callers[k] = callers[k] || {})[i + 1 < s.length ? s[i + 1].file + ':' + s[i + 1].line : '-'] = 1; if (i === 0) (shapes[k] = shapes[k] || {})[sh] = 1; } });
       var h = {}; Object.keys(callers).forEach(function (k) { var fi = Object.keys(callers[k]).length, fo = shapes[k] ? Object.keys(shapes[k]).length : 0; if (fi >= K || fo >= K) h[k] = { fanin: fi, shapes: fo }; }); return h;
+    },
+    // §D12.3 P4 (bim-compiler prompts/SQL_DOCTOR.md, Inspect): the statements of ONE action = seq in (from, to], each with rows returned and its caller; a READ (a SELECT / WITH) that returned
+    //   NO row is marked. The no-row reads are RANKED by WHERE they join the refusal's own stack: `join` = the index, in the refusal's stack (innermost first), of the first frame (file + function)
+    //   the read's own call site also passes through. The smaller, the closer to the failure point the read branched off (the same code path); a read that shares no frame comes last; ties go to
+    //   the later statement (closer to the failure). Counting shared frames instead favoured a shallow read near the save's entry (measured 2026-12-05, W-INSPECT-NOROW I1). Deterministic, read-only.
+    //   from null -> the last 400 statements before `to`. -> { from, to, n, rows, noRow: [rows ranked], missing: <statements already dropped from the ring> }
+    inspectWindow: function (from, to, stack, K, opts) {   // opts.aside = [{ file: RegExp, fn: RegExp }]: reads made through such a frame are set aside (the caller says why), counted, not ranked
+      var lo = from == null ? Math.max(0, to - 400) : from, H = Lens.helpers(K || 3), key = function (f) { return f.file + '#' + f.fn; }, at = {};
+      (stack || []).forEach(function (f, i) { if (f && f.file && f.fn && !(key(f) in at)) at[key(f)] = { i: i, frame: f }; });
+      var rows = L.ring.filter(function (e) { return e.seq > lo && e.seq <= to; }).map(function (e) {
+        var read = /^\s*(select|with)\b/i.test(stripSql(e.sql)), c = Lens.caller(e, K || 3, H), join = null;
+        (e.site || []).forEach(function (f) { var j = at[key(f)]; if (j && (join == null || j.i < join.i)) join = j; });
+        var aside = ((opts && opts.aside) || []).some(function (a) { return (e.site || []).some(function (f) { return a.file.test(f.file) && a.fn.test(f.fn); }); });
+        return { seq: e.seq, kind: e.kind, sql: e.sql, params: e.params, nrows: e.nrows, tables: e.tables, caller: c ? c.frame : null, noRow: read && e.nrows === 0 && !aside, aside: read && e.nrows === 0 && aside, join: join ? join.i : null, joinFrame: join ? join.frame : null, entry: e };
+      });
+      var first = L.ring.length ? L.ring[0].seq : 0, INF = 1e9;
+      var noRow = rows.filter(function (r) { return r.noRow; }).sort(function (a, b) { return ((a.join == null ? INF : a.join) - (b.join == null ? INF : b.join)) || (b.seq - a.seq); });
+      return { from: lo, to: to, n: rows.length, rows: rows, noRow: noRow, asideNoRow: rows.filter(function (r) { return r.aside; }).length, missing: Math.max(0, first - lo - 1) };
     },
     caller: function (entry, K, hset) {   // the first frame that is not a helper; every frame a helper -> the outermost, flagged all_helpers
       var s = entry.site || []; if (!s.length) return null; var h = hset || Lens.helpers(K);

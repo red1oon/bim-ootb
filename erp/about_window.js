@@ -19,7 +19,7 @@
 //               NOT printed (no twin fact): java.io.tmpdir, Active Threads, Key Store, Cluster Nodes; getInfoDetail's DB Connection Pool block.
 //   NOT done (U1b / U1c, SQL_DOCTOR.md §D12.2): the About and Credits tabs' content (they show their label over an empty panel); the buttons iDempiere Log,
 //             Reload Log Props, Garbage Collect and Send EMail (not drawn until U1c's own spec).
-//   Messages  the 15 AD_Message rows the window reads are this file's boot overlay ensure(db) (below), outside the Team base hash.
+//   Messages  the 15 AD_Message rows the window reads are in erp/ad_message_overlay.js (a boot overlay, outside the Team base hash).
 //   § lines   §ABOUT-WINDOW open / tab / level / errors-only / view / save: the witness reads them; the user's log is the table, not these lines.
 (function (global) {
   'use strict';
@@ -176,41 +176,9 @@
     update();
   }
 
-  // ── the About window's AD_Message rows (15): a boot OVERLAY, NOT a line of patches/ad_seed.db.sql. That file is hashed into the Team BASE (team_sync.js hashBase) and a line there
-  //   turns every paired team 'base-mismatch' (the e2a78d18 / ad_site_task_overlay.js precedent; W-SCRIPT-VALIDATOR BASE pins it). EXTRACTED, never typed: the legacy `idempiere` DB,
-  //   select * from adempiere.ad_message where value in (About, Credits, Info, ErrorsOnly, Errors, TraceInfo, SaveFile, SendEMail, View, DateTime, Level, Class.Method, Message,
-  //   Parameter, Trace) order by ad_message_id (2026-12-05); legacy's ids and UUs, so every device holds the same rows with no synced op. W-ERRORS-TAB E2 compares them with the live DB.
-  var MSG_ROWS = [
-    [111, "28ce9774-da66-4f31-8289-03ccbb4b9463", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (111, 0, 0, 'Y', '1999-07-25 00:00:00', 0, '2000-01-02 00:00:00', 0, 'About', 'About ', NULL, 'M', 'D', '28ce9774-da66-4f31-8289-03ccbb4b9463');"],
-    [298, "2dc84c17-2c29-4043-975d-03fd840f9303", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (298, 0, 0, 'Y', '2000-01-13 09:26:44', 0, '2000-01-02 00:00:00', 0, 'Info', 'Info', NULL, 'M', 'D', '2dc84c17-2c29-4043-975d-03fd840f9303');"],
-    [320, "569db117-d116-48a8-988c-5a4e823c1e31", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (320, 0, 0, 'Y', '2000-04-11 15:55:35', 0, '2000-01-02 00:00:00', 0, 'Level', 'Level', NULL, 'E', 'D', '569db117-d116-48a8-988c-5a4e823c1e31');"],
-    [386, "895a5389-1aeb-4dc1-b537-cf1480260530", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (386, 0, 0, 'Y', '2000-05-03 20:44:26', 0, '2000-01-02 00:00:00', 0, 'Parameter', 'Parameter', NULL, 'I', 'D', '895a5389-1aeb-4dc1-b537-cf1480260530');"],
-    [535, "b3d769db-81c8-4e37-97de-d17906dc36e3", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (535, 0, 0, 'Y', '1999-08-18 00:00:00', 0, '2000-01-02 00:00:00', 0, 'SendEMail', 'Send EMail', NULL, 'M', 'D', 'b3d769db-81c8-4e37-97de-d17906dc36e3');"],
-    [599, "fffb4bce-f15d-42b8-bfe2-c07cbf4efeb7", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (599, 0, 0, 'Y', '2000-07-06 20:56:56', 0, '2000-01-02 00:00:00', 0, 'View', 'View', NULL, 'M', 'D', 'fffb4bce-f15d-42b8-bfe2-c07cbf4efeb7');"],
-    [661, "d7b2170d-c80d-4a25-a786-65acedbe90a3", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (661, 0, 0, 'Y', '2003-01-13 18:02:28', 0, '2000-01-02 00:00:00', 0, 'Errors', 'Errors', NULL, 'E', 'D', 'd7b2170d-c80d-4a25-a786-65acedbe90a3');"],
-    [809, "09fbf592-4f0f-4174-a689-30a33305a4aa", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (809, 0, 0, 'Y', '2005-01-02 00:51:45', 100, '2005-01-02 00:51:45', 100, 'SaveFile', 'Save to File', NULL, 'I', 'D', '09fbf592-4f0f-4174-a689-30a33305a4aa');"],
-    [810, "f4f0ba49-500d-44d5-abaa-23af05f39d48", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (810, 0, 0, 'Y', '2005-01-02 00:54:45', 100, '2005-01-02 00:54:45', 100, 'ErrorsOnly', 'Errors Only', NULL, 'I', 'D', 'f4f0ba49-500d-44d5-abaa-23af05f39d48');"],
-    [812, "dfaaed8c-ce69-4add-98a7-263b943670fc", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (812, 0, 0, 'Y', '2005-01-02 00:58:14', 100, '2005-01-02 00:58:14', 100, 'TraceInfo', 'Trace Information', NULL, 'I', 'D', 'dfaaed8c-ce69-4add-98a7-263b943670fc');"],
-    [53127, "ca2520c2-0c18-4797-aff1-6cb239c40f41", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (53127, 0, 0, 'Y', '2010-12-16 14:08:26', 100, '2010-12-16 14:08:26', 100, 'Credits', 'Credit', NULL, 'I', 'D', 'ca2520c2-0c18-4797-aff1-6cb239c40f41');"],
-    [53128, "395de481-82b9-4af5-9ac1-7c16d6ce8bcf", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (53128, 0, 0, 'Y', '2010-12-16 14:33:47', 100, '2010-12-16 14:34:00', 100, 'DateTime', 'Date/Time', NULL, 'I', 'D', '395de481-82b9-4af5-9ac1-7c16d6ce8bcf');"],
-    [53129, "51630daa-0e79-42f1-9e9b-4559096ed4eb", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (53129, 0, 0, 'Y', '2010-12-16 14:34:29', 100, '2010-12-16 14:34:29', 100, 'Class.Method', 'Class.Method', NULL, 'I', 'D', '51630daa-0e79-42f1-9e9b-4559096ed4eb');"],
-    [53130, "7698d863-7f25-4c4d-b7c0-f3bf36ebdf80", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (53130, 0, 0, 'Y', '2010-12-16 14:34:55', 100, '2010-12-16 14:34:55', 100, 'Message', 'Message', NULL, 'I', 'D', '7698d863-7f25-4c4d-b7c0-f3bf36ebdf80');"],
-    [53131, "97bf9a37-b422-466c-999a-52cdb36a2fa6", "INSERT OR IGNORE INTO ad_message (\"ad_message_id\", \"ad_client_id\", \"ad_org_id\", \"isactive\", \"created\", \"createdby\", \"updated\", \"updatedby\", \"value\", \"msgtext\", \"msgtip\", \"msgtype\", \"entitytype\", \"ad_message_uu\") VALUES (53131, 0, 0, 'Y', '2010-12-16 14:35:30', 100, '2010-12-16 14:35:30', 100, 'Trace', 'Trace', NULL, 'I', 'D', '97bf9a37-b422-466c-999a-52cdb36a2fa6');"]
-  ];
-  // ensure(db): idempotent, device-local; a row is added only when neither its id nor its UU is there (ad_site_task_overlay.js's rule)
-  function ensure(db) {
-    var added = 0, present = 0, skipped = 0;
-    MSG_ROWS.forEach(function (r) {
-      try { var have = db.exec("SELECT 1 FROM ad_message WHERE ad_message_uu = '" + r[1] + "' OR ad_message_id = " + r[0] + ' LIMIT 1');
-        if (have.length) { present++; return; } db.run(r[2]); added++; }
-      catch (e) { skipped++; console.log('§ABOUT-WINDOW ensure ad_message ' + r[0] + ' skipped: ' + (e && e.message)); }
-    });
-    console.log('§ABOUT-WINDOW ensure added=' + added + ' present=' + present + ' skipped=' + skipped + ' (AD_Message rows of the About window; boot overlay, outside the team base hash)');
-    return { added: added, present: present, skipped: skipped };
-  }
   // env = { CLog, Msg, query(sql, params) -> rows, session() -> {user, role, client, org}, context() -> {#key: value}, seedName() }
   function init(e) { env = e; return API; }
-  var API = { ensure: ensure, MSG_ROWS: MSG_ROWS, init: init, open: open, close: close, isAdministrator: isAdministrator, levelEnabled: levelEnabled, tableModel: tableModel, truncate: truncate, ts: ts,
+  var API = { init: init, open: open, close: close, isAdministrator: isAdministrator, levelEnabled: levelEnabled, tableModel: tableModel, truncate: truncate, ts: ts,
     getInfo: getInfo, getInfoDetail: getInfoDetail, getErrorInfo: getErrorInfo, TOOLTIP: TOOLTIP, MAXLEN: MAXLEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else global.AboutWindow = API;
