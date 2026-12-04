@@ -1,0 +1,87 @@
+// Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+// SPDX-License-Identifier: MIT
+// # ⚠ DO NOT REMOVE — SPEC (W-ERP-LENS), bim-compiler prompts/SQL_DOCTOR.md §D11.12 / §D11.13 (owner decision 2026-12-04). DEV-ONLY: never loaded by a shipped page, never by the product's Help panel.
+// ISSUE: "which statements touched the record I have open, and which code line asked for them?" took a breakpoint, the lookup's SQL copied into another editor, and a replay.
+// WHAT:  a developer overlay, loaded by a bookmarklet like erp_hover.js. It loads erp/sql_lens.js ITSELF (late, after the boot: the page's sql.js instances share one Database class, so a late patch sees every later
+//        statement), hooks the factory, turns the recorder on, and shows ONE generic panel for the open record: the statements that name its table and carry its id, each with the rules that matched, time, SQL, arguments
+//        and the first caller that is not a data-access helper as a vscode:// link (the root is read from erp_index.json, like erp_hover.js). The record is read from the open form's own marks (data-ad-table, data-ad-record):
+//        NO per-window or per-table code (AD-LAYER LAW; a static scan in the witness holds this file to it). Alt+L shows or hides the panel; OFF restores the original sql.js methods and removes the panel.
+//        rowsFor() is PURE (the node witness can call it); install() is the page half. Changes nothing in the ERP: it never runs or edits a statement (step 3 does, on a copy).
+// LOG:   §ERP_LENS installed lens=on root=<dir>   ·   §ERP_LENS record=<table>#<id> statements=N strong=S shown=K   ·   §ERP_LENS off restored=Y   Read the log after every run - exit code is not evidence.
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else if (root && root.document) api.install(root);
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var CAP_ROWS = 200;
+  // PURE: the rows of the panel for one record. Lens = the recorder (erp/sql_lens.js API); opts = { strong, root }
+  function rowsFor(Lens, table, id, opts) {
+    opts = opts || {}; var hits = Lens.touching(table, id, { strong: !!opts.strong }), H = Lens.helpers(3);
+    return hits.map(function (h) {
+      var e = h.entry, c = Lens.caller(e, 3, H);
+      return { seq: e.seq, kind: e.kind, ms: Math.round(e.ms * 10) / 10, rules: h.rules.join(''), strong: h.strong, sql: e.sql, params: e.params, nrows: e.nrows, caller: c ? c.frame : null, all_helpers: c ? c.all_helpers : false, link: c ? Lens.link(c.frame, opts.root) : null };
+    });
+  }
+  // the open record: the FORM's own marks (a grid row also carries them, but a row is not the open record)
+  function recordOf(doc) {
+    var f = doc.querySelector('#idmp-form[data-ad-table][data-ad-record], .idmp-form[data-ad-table][data-ad-record]');
+    return f ? { table: String(f.getAttribute('data-ad-table')).toLowerCase(), id: f.getAttribute('data-ad-record') } : null;
+  }
+  function install(win) {
+    if (win.__ERP_LENS) return win.__ERP_LENS;
+    var doc = win.document, state = { root: null, shown: true, key: null, count: -1, strong: false, rows: [], total: 0 }, api = { state: state, rowsFor: rowsFor, recordOf: recordOf, ready: null, refresh: null, off: null }, timer = null, panel = null, Lens = null;
+    function say(m) { try { console.log('§ERP_LENS ' + m); } catch (e) { /* no console */ } }
+    function el(tag, css, text) { var e = doc.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; }
+    function build() {
+      panel = el('div', 'position:fixed;z-index:99998;right:8px;bottom:8px;width:600px;max-height:46vh;overflow:auto;padding:8px 10px;border-radius:5px;font:11px/1.4 ui-monospace,monospace;background:rgba(20,24,30,.95);color:#e8eef5;box-shadow:0 2px 10px rgba(0,0,0,.45)');
+      panel.id = 'erp-lens-panel';
+      var head = el('div', 'display:flex;gap:10px;align-items:center;margin-bottom:6px;position:sticky;top:0;background:rgba(20,24,30,.98)');
+      var title = el('b', 'flex:1', 'SQL lens'); title.id = 'erp-lens-title';
+      var lab = el('label', 'cursor:pointer'), cb = el('input'); cb.type = 'checkbox'; cb.id = 'erp-lens-strong'; cb.onchange = function () { state.strong = cb.checked; refresh(true); }; lab.appendChild(cb); lab.appendChild(doc.createTextNode(' strong only'));
+      var rb = el('button', 'cursor:pointer', 'refresh'); rb.id = 'erp-lens-refresh'; rb.onclick = function () { refresh(true); };
+      var ob = el('button', 'cursor:pointer', 'OFF'); ob.id = 'erp-lens-off'; ob.onclick = function () { api.off(); };
+      head.appendChild(title); head.appendChild(lab); head.appendChild(rb); head.appendChild(ob); panel.appendChild(head);
+      var body = el('div'); body.id = 'erp-lens-body'; panel.appendChild(body); doc.body.appendChild(panel);
+    }
+    function render(rec, rows, total) {
+      var title = doc.getElementById('erp-lens-title'), body = doc.getElementById('erp-lens-body'); if (!title || !body) return;
+      var strongN = rows.filter(function (r) { return r.strong; }).length;
+      panel.setAttribute('data-record', rec ? rec.table + '#' + rec.id : ''); panel.setAttribute('data-rows', String(rows.length));
+      title.textContent = rec ? 'SQL lens  ·  ' + rec.table + '#' + rec.id + '  ·  ' + rows.length + ' statements (' + strongN + ' strong)  ·  recorded ' + total : 'SQL lens  ·  no record open (open a record in its form)';
+      while (body.firstChild) body.removeChild(body.firstChild);
+      if (!state.root) body.appendChild(el('div', 'color:#fbbf24', 'no erp_index.json: run node devtools/hover/gen_erp_index.js for the vscode:// links'));
+      rows.slice(0, CAP_ROWS).forEach(function (r) {
+        var d = el('div', 'border-top:1px solid #334155;padding:4px 0'); d.className = 'erp-lens-row'; d.setAttribute('data-seq', String(r.seq));
+        d.appendChild(el('span', 'color:#7dd3fc', '#' + r.seq + ' ' + r.kind + ' ' + r.ms + ' ms  rules ' + r.rules + (r.strong ? '' : ' (weak)') + (r.nrows != null ? '  rows ' + r.nrows : '') + '   '));
+        if (r.caller) { var a = el('a', 'color:#4ade80'), t = r.caller.file + ':' + r.caller.line + (r.all_helpers ? ' (helpers only)' : ''); a.textContent = t; a.className = 'erp-lens-link'; if (r.link) a.href = r.link; d.appendChild(a); }
+        d.appendChild(el('div', 'white-space:pre-wrap;color:#fbbf24', String(r.sql).slice(0, 300)));
+        if (r.params != null) d.appendChild(el('div', 'color:#94a3b8', 'args ' + JSON.stringify(r.params).slice(0, 300)));
+        body.appendChild(d);
+      });
+      if (rows.length > CAP_ROWS) body.appendChild(el('div', 'color:#94a3b8', 'showing ' + CAP_ROWS + ' of ' + rows.length));
+    }
+    function refresh(force) {
+      if (!Lens || !panel) return; var rec = recordOf(doc), key = rec ? rec.table + '#' + rec.id : null, cnt = Lens.count();
+      if (!force && key === state.key && cnt === state.count) return;
+      var rows = rec ? rowsFor(Lens, rec.table, rec.id, { strong: state.strong, root: state.root }) : [];
+      if (key !== state.key) say('record=' + (key || 'none') + ' statements=' + rows.length + ' strong=' + rows.filter(function (r) { return r.strong; }).length + ' shown=' + Math.min(rows.length, CAP_ROWS));
+      state.key = key; state.count = cnt; state.rows = rows; state.total = cnt; render(rec, rows, cnt);
+    }
+    api.refresh = function () { refresh(true); };
+    api.off = function () {
+      if (timer) { win.clearInterval(timer); timer = null; } if (Lens) { Lens.off(); Lens.unhookFactory(); }
+      if (panel && panel.parentNode) panel.parentNode.removeChild(panel); panel = null; delete win.__ERP_LENS; say('off restored=Y');
+    };
+    win.addEventListener('keydown', function (e) { if (e.altKey && (e.code === 'KeyL' || e.key === 'l')) { e.preventDefault(); if (panel) { state.shown = !state.shown; panel.style.display = state.shown ? 'block' : 'none'; } } });
+    function start() {
+      Lens = win.SqlLens; Lens.hookFactory(win); Lens.on({ cap: 20000, rowCap: 20, frames: 6 }); build();
+      timer = win.setInterval(function () { refresh(false); }, 700); refresh(true); say('installed lens=on root=' + (state.root || 'none'));
+    }
+    api.ready = win.fetch('/devtools/hover/erp_index.json?' + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (ix) { state.root = ix && ix.root ? ix.root : null; })
+      .then(function () { return win.SqlLens ? null : new Promise(function (res, rej) { var s = doc.createElement('script'); s.src = '/erp/sql_lens.js?' + Date.now(); s.onload = res; s.onerror = function () { rej(new Error('erp/sql_lens.js did not load')); }; doc.head.appendChild(s); }); })
+      .then(start);
+    win.__ERP_LENS = api; return api;
+  }
+  return { rowsFor: rowsFor, recordOf: recordOf, install: install };
+});

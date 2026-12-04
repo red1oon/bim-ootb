@@ -39,3 +39,14 @@ Spec: bim-compiler `prompts/CODE_ARCHITECTURE_DESIGN.md` §F.22. Witness: `devto
 4. Hover a field: its layers in the order they fire (the field's dictionary row, on change: callouts, picker: validation rule, on save: model hooks, doc action, model validators,
    button: process), each with its owner, the line that registered it and the iDempiere Java file it was ported from. Keys **1-9** open that line in VS Code.
    A layer with nothing registered says UNPORTED (checked against the engine's own lookup); nothing is guessed. In a text field use Alt+1-9. Before the first save the page has not installed its model validators yet: the tooltip lists the ones the code registers.
+
+# ERP SQL lens: the statements that touched the open record (dev-only)
+
+Spec: bim-compiler `prompts/SQL_DOCTOR.md` §D11.12 / §D11.13. Witness: `devtools/hover/tests/witness_erp_lens.js` (W-ERP-LENS); the recorder `erp/sql_lens.js` has its own (`erp/tests/witness_sql_lens*.js`).
+
+1. `node devtools/hover/gen_erp_index.js` (the same index as the field hover: it holds the repo path the `vscode://` links need).
+2. Serve the repo, open `/erp/idempiere.html`, log in, open a window and a record in its form.
+3. The bookmarklet (loads the recorder itself, late, after the boot): `javascript:(function(){var s=document.createElement('script');s.src='/devtools/hover/erp_lens.js?'+Date.now();document.head.appendChild(s)})()`
+4. A panel (bottom right) lists the statements that name the open record's table and carry its id: sequence, kind, time, the rules that matched (a argument = weak, b SQL text, c returned row), the SQL, the arguments, and the first caller that is not a data-access helper as a `vscode://` link. It follows the record you open. **Alt+L** shows or hides it; **OFF** restores the original `sql.js` methods and removes the panel.
+
+Nothing is loaded by a shipped page and the product's Help panel is untouched. A statement made before the bookmarklet ran (the boot) is not in the list. Business Partner opens empty in its window until its find step is used, so the witness takes a small window (Tax Category) for its second record.
