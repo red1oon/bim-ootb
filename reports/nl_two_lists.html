@@ -3,89 +3,93 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The two shortlists — a working preview</title>
-<!-- ⚠ DO NOT REMOVE — prompts/NLP_GUIDED_CATEGORIES.md §G14 "Two shortlists". A PREVIEW of the shape, not the product: it runs the REAL viewer/decoder.js over the REAL
-     buildings/HHS_Office_Federated_extracted.db (the file the viewer opens; fetched once, ~75 MB; nothing copied into git — *.db is ignored by design). The list-2 builder and the voice snap below are PROTOTYPES of §G14 (they belong in decoder.js when built); the speech itself is simulated by a typed "heard" line. -->
+<title>One talk box — a working preview</title>
+<!-- ⚠ DO NOT REMOVE — prompts/NLP_GUIDED_CATEGORIES.md §G14 "Two shortlists" + the owner's diner brief (2026-12-04). A PREVIEW of the shape, not the product:
+     it runs the REAL viewer/decoder.js over the REAL buildings/HHS_Office_Federated_extracted.db (the file the viewer opens; fetched once, ~75 MB; *.db is not in git by design)
+     and the REAL feature records of viewer/help/index/en_GB.json. The menu, the list-2 builder, the colour band and the voice snap are PROTOTYPES of §G14 (they belong in
+     decoder.js / nlp.js when built). A feature cannot run on this page (no viewer here): picking one says what it would run. The speech itself is simulated by a typed "heard" line. -->
 <style>
 :root {
   --paper: #f3f5f6; --sheet: #ffffff; --ink: #18222b; --muted: #56636e; --rule: #d3dadf; --line: #2b5d86;
-  --amber: #a87900; --amber-bg: #fff5cc; --green: #2e7d4f; --green-bg: #e3f3e8; --red: #b3261e; --red-bg: #fbe3e1;
+  --amber: #a87900; --amber-bg: #fff5cc; --green: #2e7d4f; --red: #b3261e; --hover: #eef2f5; --band-l: 48%;
   --body: "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root { --paper: #0f151a; --sheet: #161f26; --ink: #e3e9ee; --muted: #93a1ad; --rule: #2a3741; --line: #7fb3e0;
-    --amber: #ffc107; --amber-bg: #3a2a00; --green: #81c784; --green-bg: #15301f; --red: #ef9a9a; --red-bg: #3b1715; }
+    --amber: #ffc107; --amber-bg: #3a2a00; --green: #81c784; --red: #ef9a9a; --hover: #1e2a33; --band-l: 58%; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 var(--body); }
 header { max-width: 1180px; margin: 0 auto; padding: 22px 18px 6px; }
 h1 { font-size: 24px; margin: 0 0 6px; color: var(--line); }
-header p { margin: 4px 0; color: var(--muted); max-width: 900px; }
-.key { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; margin-right: 6px; }
-.k-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber); }
-.k-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green); }
+header p { margin: 4px 0; color: var(--muted); max-width: 940px; }
+.legend { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.legend .strip { width: 180px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, hsl(0 75% var(--band-l)), hsl(30 85% var(--band-l)), hsl(55 85% var(--band-l)), hsl(120 55% var(--band-l)), hsl(200 70% var(--band-l)), hsl(275 65% var(--band-l))); }
 main { max-width: 1180px; margin: 0 auto; padding: 8px 18px 40px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
 @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
 .card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 14px; }
 .card h2 { font-size: 15px; margin: 0 0 8px; color: var(--line); display: flex; justify-content: space-between; gap: 8px; }
 .card h2 small { color: var(--muted); font-weight: 400; }
-#log { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; margin-bottom: 10px; }
+#log { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; margin-bottom: 10px; }
+#log:empty { display: none; }
 .turn { border-left: 3px solid var(--rule); padding: 2px 10px; }
 .turn .q { font-weight: 600; } .turn .via { color: var(--muted); font-size: 12px; margin-left: 6px; font-weight: 400; }
-.turn .a { color: var(--green); } .turn .r { color: var(--red); } .turn .note { color: var(--muted); font-size: 12px; }
-.inrow { position: relative; }
-input[type=text] { width: 100%; padding: 10px 12px; font: 15px var(--body); background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; outline: none; }
+.turn .a { color: var(--green); } .turn .r { color: var(--red); } .turn .m { color: var(--muted); }
+input[type=text] { width: 100%; padding: 11px 12px; font: 15px var(--body); background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; outline: none; }
 input[type=text]:focus { border-color: var(--line); }
-#l1 { margin-top: 6px; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
-#l1:empty { display: none; }
-.row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; cursor: pointer; border-bottom: 1px solid var(--rule); }
-.row:last-child { border-bottom: 0; }
-.row.sel, .row:hover { background: var(--amber-bg); }
-.row .t { color: var(--amber); } .row .pv { color: var(--green); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#l1 { margin-top: 6px; }
+.sec { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin: 10px 2px 3px; }
+.row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; cursor: pointer; border-radius: 5px; }
+.row.sel, .row:hover { background: var(--hover); }
+.band { flex: 0 0 34px; height: 12px; border-radius: 6px; background: var(--rule); }
+.band.act { background: repeating-linear-gradient(45deg, var(--rule) 0 4px, transparent 4px 8px); border: 1px solid var(--rule); }
+.row .t { flex: 1; color: var(--amber); }
+.row .kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--rule); border-radius: 4px; padding: 0 5px; }
+.heads { margin-top: 2px; font-size: 13px; }
+.heads div { display: flex; gap: 10px; align-items: center; padding: 3px 8px; color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber); border-radius: 12px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
 .voice { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--rule); }
 .voice label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
 #snap { margin-top: 6px; font-size: 13px; min-height: 18px; }
-#l2 { max-height: 520px; overflow-y: auto; font-size: 13px; }
-#l2 .grp { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin: 10px 0 4px; }
+#l2 { max-height: 560px; overflow-y: auto; font-size: 13px; }
 #l2 .term { padding: 2px 8px; border-radius: 4px; color: var(--muted); }
 #l2 .term.in1 { background: var(--amber-bg); color: var(--amber); font-weight: 600; }
-.inv { font-size: 13px; margin: 0 0 6px; } .inv.ok { color: var(--green); } .inv.bad { color: var(--red); }
+.inv { font-size: 13px; margin: 0 0 6px; color: var(--green); } .inv.bad { color: var(--red); }
 footer { max-width: 1180px; margin: 0 auto; padding: 0 18px 30px; color: var(--muted); font-size: 12px; }
 code { font-family: var(--mono); font-size: 12px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>The two shortlists — a working preview</h1>
-  <p><b>List 2, the acceptable terms:</b> what may be selected at this turn. It is built only from what the file and the app already hold, and every term has been checked to answer. <b>List 1, the narrowing:</b> the live part of list 2 that each keystroke (or each heard word) cuts down. <b>List 1 always stays inside list 2.</b></p>
-  <p><span class="key k-amber">amber</span>your move (a term you can pick) <span class="key k-green">green</span>the answer, run on the data. Building: <b>HHS Office</b> (public sample), <span id="nEl">…</span> elements, loaded in your browser. No server, no model.</p>
+  <h1>One talk box — a working preview</h1>
+  <p>Like a first-time diner with no menu knowledge: open the box and it shows <b>what you did recently</b> and <b>what is on the menu</b> (things to ask about this building, things the app can do). Start typing and it guesses what you are after. The <b>colour band</b> tells you before you pick how much each choice holds.</p>
+  <span class="legend">nothing <span class="strip"></span> a lot · <span class="band act" style="display:inline-block;width:34px;height:12px;vertical-align:middle"></span> an action · hover a band for the exact count</span>
+  <p style="margin-top:6px">Building: <b>HHS Office</b> (public sample), <span id="nEl">…</span> elements, loaded in your browser. No server, no model.</p>
 </header>
 <main>
   <section class="card">
-    <h2>Conversation <small id="turnNo">turn 1</small></h2>
+    <h2>Talk box <small id="turnNo">turn 1</small></h2>
     <div id="log"></div>
-    <div class="inrow">
-      <input id="q" type="text" placeholder="Loading the building…" autocomplete="off" disabled>
-      <div id="l1"></div>
-    </div>
+    <input id="q" type="text" placeholder="Loading the building…" autocomplete="off" disabled>
+    <div id="l1"></div>
     <div class="chips" id="chips"></div>
     <div class="voice">
-      <label for="heard">Voice (simulated: type what the recogniser <i>heard</i>). The closed set applies: only a term of list 2 is accepted.</label>
+      <label for="heard">Voice (simulated: type what the recogniser <i>heard</i>). Only an item on the list is accepted.</label>
       <input id="heard" type="text" placeholder="e.g. and on level tree" autocomplete="off" disabled>
       <div id="snap"></div>
     </div>
   </section>
   <section class="card">
-    <h2>List 2 — acceptable terms now <small id="n2"></small></h2>
+    <h2>Everything you can pick now (list 2) <small id="n2"></small></h2>
     <p class="inv" id="inv"></p>
     <div id="l2"></div>
   </section>
 </main>
 <footer>
-  Runs the real <code>viewer/decoder.js</code> (decode · suggest · previewOf · ctxFrom) over <code>buildings/HHS_Office_Federated_extracted.db</code>, the same file the viewer opens (fetched once, about 75 MB).
-  The list-2 builder and the voice snap on this page are <b>prototypes</b> of <code>prompts/NLP_GUIDED_CATEGORIES.md</code> §G14; nothing here is wired into the viewer yet. Typed text that is not in list 2 still goes to the decoder, which answers or refuses as the viewer does. The voice line accepts only list-2 terms.
+  Runs the real <code>viewer/decoder.js</code> (decode · suggest · previewOf · formatResult · ctxFrom) over <code>buildings/HHS_Office_Federated_extracted.db</code> (the file the viewer opens) and the real feature list <code>viewer/help/index/en_GB.json</code>.
+  "Recent" reads this browser's own question log (<code>bim_nlp_use_v1</code>, shared with the viewer on this site; it never leaves the browser). The band's scale: red = no elements, then up a log scale to violet = every element of the building.
+  The menu, band and voice snap are <b>prototypes</b> of <code>prompts/NLP_GUIDED_CATEGORIES.md</code> §G14; nothing here is wired into the viewer yet.
 </footer>
 <script src="../viewer/lib/sql-wasm.js"></script>
 <script src="../viewer/decoder.js"></script>
@@ -98,112 +102,162 @@ code { font-family: var(--mono); font-size: 12px; }
   for (;;) { const c = await rd.read(); if (c.done) break; parts.push(c.value); got += c.value.length;
     $('q').placeholder = 'Loading the building… ' + (total ? Math.round(100 * got / total) + '%' : (got / 1048576).toFixed(0) + ' MB'); }
   const buf = new Uint8Array(got); { let o = 0; parts.forEach(p => { buf.set(p, o); o += p.length; }); }
-  const db = new SQL.Database(new Uint8Array(buf));
-  const exec = (s, p) => db.exec(s, p || []);
+  const db = new SQL.Database(buf), exec = (s, p) => db.exec(s, p || []);
   const base = D.ctxFrom(s => db.exec(s));
-  $('nEl').textContent = Object.values(base.classCounts).reduce((a, b) => a + b, 0).toLocaleString();
-  const usage = {};
+  const N = Object.values(base.classCounts).reduce((a, b) => a + b, 0);
+  $('nEl').textContent = N.toLocaleString();
+  // the app's features: the REAL help index records (kind 'pill'), name + key
+  let FEAT = [];
+  try { const ix = await (await fetch('../viewer/help/index/en_GB.json')).json(); FEAT = ix.records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '', hkey: r.go && r.go.hkey })); } catch (e) { FEAT = []; }
+  const FEAT_BY = new Map(FEAT.map(f => [f.name.toLowerCase(), f]));
+  const USE_KEY = 'bim_nlp_use_v1';
+  const useRead = () => { try { return JSON.parse(localStorage.getItem(USE_KEY) || '{}'); } catch (e) { return {}; } };
+  const useBump = q => { try { const u = useRead(); u[q] = (u[q] || 0) + 1; localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch (e) {} };
   let last = null, turn = 1, sel = -1, rows = [], L2 = [];
 
-  const ctxNow = () => Object.assign({}, base, { last, usage });
+  const ctxNow = () => Object.assign({}, base, { last, usage: useRead() });
   const answers = q => { const d = D.decode(q, ctxNow()); return d && !d.refuse && d.kind !== 'none'; };
   const plural = c => { const w = String(c).replace(/^Ifc/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; };
+  const ESC = ['start over', 'what can I say', 'type it'];
+  const NONE = Object.keys(D.SYNONYMS).filter(k => !/[a-z]+(fitting|segment)$/.test(k)).map(k => 'how many ' + plural(k)).filter(q => { const d = D.decode(q, base);
+    if (!d || d.refuse || d.kind === 'none') return false; const f = D.formatResult(d, exec, {}); return /^No results/.test(f.summary); });
 
-  // ── LIST 2 (prototype of §G14): the acceptable terms of THIS turn, from what exists; every question decode-validated ──
+  // ── the HEADS-UP: what is not on the menu in THIS file (computed, never assumed) ──
+  function headsUp() {
+    const out = [], u = base.qtoUoms || [];
+    if (!u.length) out.push('No quantity take-off in this file: areas, lengths and volumes cannot be asked.');
+    else { const miss = [['M2', 'areas'], ['M', 'lengths'], ['M3', 'volumes']].filter(x => u.indexOf(x[0]) < 0).map(x => x[1]);
+      if (miss.length) out.push('No ' + miss.join(' or ') + ' in this file’s take-off.'); }
+    const named = Object.keys(base.storeyCounts).filter(s => !/^unknown$/i.test(s)), noZ = named.filter(s => typeof base.storeyElev[s] !== 'number');
+    if (noZ.length) out.push('Top / bottom floor cannot be known: ' + noZ.length + ' storey' + (noZ.length > 1 ? 's have' : ' has') + ' no elevation (e.g. “' + noZ[0] + '”).');
+    if (!base.materials.length) out.push('No materials recorded in this file.');
+    return out;
+  }
+
+  // ── LIST 2: everything that can be picked at this turn — recent · follow-ups · ask about · do · always. Every question decode-validated ──
   function buildL2() {
-    const g = [];
-    const ctx = ctxNow();
-    const qs = D.suggest('', ctx, { max: 40 }).map(x => x.q);
-    if (last) {   // after an answer: the follow-ups this answer makes sensible (G5), each checked
+    const g = [], ctx = ctxNow();
+    const u = useRead(), recent = Object.keys(u).sort((a, b) => u[b] - u[a]).filter(q => answers(q) || FEAT_BY.has(q.toLowerCase())).slice(0, 5);
+    if (recent.length) g.push({ name: 'Recent', terms: recent });
+    if (last) {
       const fu = [];
       Object.keys(base.storeyCounts).filter(s => !/unknown/i.test(s)).forEach(s => fu.push('and on ' + s.toLowerCase()));
       Object.keys(base.classCounts).sort((a, b) => base.classCounts[b] - base.classCounts[a]).slice(0, 8).forEach(c => fu.push('what about the ' + plural(c)));
-      g.push({ name: 'follow-ups of: ' + last.desc, terms: fu.filter(answers) });
+      g.push({ name: 'Follow up: ' + last.desc, terms: fu.filter(answers) });
     }
-    g.push({ name: 'questions', terms: qs.filter(answers) });
-    g.push({ name: 'always', terms: ['start over', 'what can I say', 'type it'] });
+    g.push({ name: 'Ask about this building', terms: D.suggest('', ctx, { max: 40 }).map(x => x.q).filter(q => answers(q) && recent.indexOf(q) < 0) });
+    g.push({ name: 'Do', terms: FEAT.map(f => f.name).filter(n => recent.indexOf(n) < 0), act: true });
+    // the decoder's own element words that have NO rows here: still acceptable (they answer "none"), so a diner typing "windows" sees a red row, not silence
+    g.push({ name: 'None in this building', terms: NONE, none: true });
+    g.push({ name: 'Always', terms: ESC, esc: true });
     return g;
   }
   const flat = () => L2.flatMap(x => x.terms);
+  const isAct = t => FEAT_BY.has(String(t).toLowerCase());
 
-  function renderL2(l1set) {
-    const box = $('l2'); box.innerHTML = '';
-    L2.forEach(gr => {
-      const h = document.createElement('div'); h.className = 'grp'; h.textContent = gr.name + ' (' + gr.terms.length + ')'; box.appendChild(h);
-      gr.terms.forEach(t => { const d = document.createElement('div'); d.className = 'term' + (l1set && l1set.has(t) ? ' in1' : ''); d.textContent = t; box.appendChild(d); });
-    });
-    $('n2').textContent = flat().length + ' terms';
+  // ── how much an answer holds = the number of elements it covers (the band) ──
+  function contentOf(q) {
+    const d = D.decode(q, ctxNow()); if (!d || d.refuse || d.kind === 'none' || d.kind === 'cost') return null;
+    const f = D.formatResult(d, exec, {}), v = f.table.vals || [], c = f.table.cols || [];
+    let n;
+    if (d.kind === 'qto') n = v.length ? +String(v[0][1]).replace(/,/g, '') : 0;
+    else if (d.kind === 'list') n = f.guids.length;
+    else { const ci = c.indexOf('count'); n = ci >= 0 ? v.reduce((s, x) => s + (+x[ci] || 0), 0) : (+(/^([\d,]+)/.exec(f.summary) || [0, '0'])[1].replace(/,/g, '')); }
+    if (d.kind === 'rank') { const m = /\(([\d,]+)\)\s*$/.exec(f.summary); n = m ? +m[1].replace(/,/g, '') : n; }
+    return { n, summary: f.summary };
+  }
+  function paint(el, c) {
+    if (!c) { el.title = 'a cost is priced in the viewer (one cost basis), not here'; return; }
+    const t = c.n > 0 ? Math.log(1 + c.n) / Math.log(1 + N) : 0;
+    const hue = c.n > 0 ? Math.round(30 + Math.min(1, t) * 245) : 0;   // 0 = red (nothing) · 30 orange … 275 violet (every element)
+    el.style.background = 'hsl(' + hue + ' ' + (c.n > 0 ? '70%' : '78%') + ' var(--band-l))';
+    el.title = c.n.toLocaleString() + ' element' + (c.n === 1 ? '' : 's') + ' — ' + c.summary;
+    el.setAttribute('aria-label', el.title);
   }
 
-  // ── LIST 1: the narrowing — the terms of list 2 that the typed words still fit (each typed word starts a word of the term, the last one may be partial) ──
+  // ── LIST 1: the narrowing (empty box = the menu; typing = the guesses that still fit) ──
   function narrow(text) {
     const p = String(text).toLowerCase().replace(/[?.!,;:'"]/g, ' ').trim().split(/\s+/).filter(Boolean);
-    if (!p.length) return [];
-    return flat().filter(t => { const ws = t.toLowerCase().split(/\s+/), lastW = p[p.length - 1];
-      return p.slice(0, -1).every(w => ws.some(x => x === w || x.indexOf(w) === 0)) && ws.some(x => x.indexOf(lastW) === 0); }).slice(0, 7);
+    if (!p.length) return null;
+    return flat().filter(t => { const ws = t.toLowerCase().split(/\s+/), lw = p[p.length - 1];
+      return p.slice(0, -1).every(w => ws.some(x => x === w || x.indexOf(w) === 0)) && ws.some(x => x.indexOf(lw) === 0); }).slice(0, 9);
   }
+  function rowFor(t, box) {
+    const r = document.createElement('div'); r.className = 'row';
+    const b = document.createElement('span'); b.className = 'band' + (isAct(t) || ESC.indexOf(t) >= 0 ? ' act' : '');
+    const a = document.createElement('span'); a.className = 't'; a.textContent = t;
+    r.appendChild(b); r.appendChild(a);
+    const f = FEAT_BY.get(String(t).toLowerCase());
+    if (f && f.key) { const k = document.createElement('span'); k.className = 'kbd'; k.textContent = f.key; r.appendChild(k); }
+    if (f) b.title = 'an action: runs ' + f.name + ' in the viewer';
+    r.addEventListener('pointerdown', e => { e.preventDefault(); ask(t, 'picked'); });
+    box.appendChild(r); rows.push({ t, r, b });
+  }
+  let gen = 0;
   function renderL1() {
-    const text = $('q').value, list = narrow(text), set = new Set(list), box = $('l1');
+    const text = $('q').value, list = narrow(text), box = $('l1'), my = ++gen;
     box.innerHTML = ''; rows = []; sel = -1;
-    list.forEach(t => {
-      const r = document.createElement('div'); r.className = 'row';
-      const a = document.createElement('span'); a.className = 't'; a.textContent = t;
-      const b = document.createElement('span'); b.className = 'pv';
-      r.appendChild(a); r.appendChild(b);
-      r.addEventListener('pointerdown', e => { e.preventDefault(); ask(t, 'picked'); });
-      box.appendChild(r); rows.push({ t, r, b });
-    });
-    // the green answer beside each, one per frame (the viewer's rule)
-    let k = 0; const step = () => { if (k >= rows.length || rows !== cur) return; const x = rows[k++];
-      const pv = /^(start over|what can i say|type it)$/i.test(x.t) ? null : D.previewOf(x.t, ctxNow(), exec);
-      x.b.textContent = pv ? String(pv.text).split(' — ')[0] : ''; requestAnimationFrame(step); };
-    const cur = rows; requestAnimationFrame(step);
-    const all = flat(), ok = list.every(t => all.indexOf(t) >= 0);
-    $('inv').className = 'inv ' + (ok ? 'ok' : 'bad');
-    $('inv').textContent = text.trim() ? (ok ? '✓ list 1 ⊆ list 2 — ' + list.length + ' of ' + all.length + ' terms still fit what is typed' : '✗ list 1 left list 2') : 'Type below: the highlighted terms are list 1.';
-    renderL2(set);
+    if (list === null) {   // the empty box: recent first, then a taste of the menu, then the heads-up
+      L2.forEach(gr => { if (gr.esc || gr.none) return; const pick = gr.terms.slice(0, gr.act ? 6 : 5); if (!pick.length) return;
+        const h = document.createElement('div'); h.className = 'sec'; h.textContent = gr.name; box.appendChild(h); pick.forEach(t => rowFor(t, box)); });
+      const hu = headsUp();
+      if (hu.length) { const h = document.createElement('div'); h.className = 'sec'; h.textContent = 'Not on the menu today'; box.appendChild(h);
+        const w = document.createElement('div'); w.className = 'heads';
+        hu.forEach(x => { const d = document.createElement('div'); const b = document.createElement('span'); b.className = 'band'; b.style.background = 'hsl(0 78% var(--band-l))'; b.style.opacity = '.45';
+          d.appendChild(b); d.appendChild(document.createTextNode(x)); w.appendChild(d); }); box.appendChild(w); }
+    } else list.forEach(t => rowFor(t, box));
+    // bands one per frame (the viewer's preview rule); a newer keystroke stops the old run
+    let k = 0; const step = () => { if (my !== gen || k >= rows.length) return; const x = rows[k++];
+      if (!isAct(x.t) && ESC.indexOf(x.t) < 0) paint(x.b, contentOf(x.t)); requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+    const all = flat(), shown = rows.map(x => x.t), ok = shown.every(t => all.indexOf(t) >= 0);
+    $('inv').className = 'inv' + (ok ? '' : ' bad');
+    $('inv').textContent = (ok ? '✓ everything offered is on this list' : '✗ an offer left the list') + (list ? ' — ' + shown.length + ' of ' + all.length + ' still fit what is typed' : '');
+    renderL2(new Set(shown));
+  }
+  function renderL2(hit) {
+    const box = $('l2'); box.innerHTML = '';
+    L2.forEach(gr => { const h = document.createElement('div'); h.className = 'sec'; h.textContent = gr.name + ' (' + gr.terms.length + ')'; box.appendChild(h);
+      gr.terms.forEach(t => { const d = document.createElement('div'); d.className = 'term' + (hit.has(t) ? ' in1' : ''); d.textContent = t; box.appendChild(d); }); });
+    $('n2').textContent = flat().length + ' items';
   }
 
-  // ── VOICE SNAP (prototype): the heard line is matched to the nearest list-2 term; nothing outside the set is accepted ──
+  // ── VOICE SNAP (prototype): the heard line → the nearest list-2 item; nothing outside the list is accepted ──
   function near1(a, b) { if (a === b) return true; if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false;
     let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
     if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
     return a.length > b.length ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i); }
   const NUM = { one: '1', two: '2', three: '3', tree: '3', four: '4', for: '4', five: '5', to: '2', too: '2' };
-  const words = s => String(s).toLowerCase().replace(/[?.!,;:'"]/g, ' ').trim().split(/\s+/).filter(Boolean).map(w => NUM[w] || w);
+  const words = s => String(s).toLowerCase().replace(/[?.!,;:'"()]/g, ' ').trim().split(/\s+/).filter(Boolean).map(w => NUM[w] || w);
   function snap(heard) {
     const h = words(heard); if (!h.length) return null;
-    const scored = flat().map(t => { const w = words(t); let hit = 0; w.forEach(x => { if (h.some(y => y === x || near1(x, y))) hit++; });
-      return { t, s: hit / Math.max(w.length, h.length) }; }).sort((a, b) => b.s - a.s);
-    const top = scored[0], second = scored[1] || { s: 0 };
-    return top && top.s >= 0.6 && top.s > second.s ? top.t : null;
+    const sc = flat().map(t => { const w = words(t); let hit = 0; w.forEach(x => { if (h.some(y => y === x || near1(x, y))) hit++; }); return { t, s: hit / Math.max(w.length, h.length) }; }).sort((a, b) => b.s - a.s);
+    return sc[0] && sc[0].s >= 0.6 && sc[0].s > (sc[1] ? sc[1].s : 0) ? sc[0].t : null;
   }
 
   // ── a turn ──
-  function addTurn(q, via, d, f) {
+  function addTurn(q, via, cls, text) {
     const t = document.createElement('div'); t.className = 'turn';
     const qa = document.createElement('div'); qa.className = 'q'; qa.textContent = q;
     const v = document.createElement('span'); v.className = 'via'; v.textContent = via; qa.appendChild(v); t.appendChild(qa);
-    const a = document.createElement('div');
-    if (f) { a.className = 'a'; a.textContent = f.summary; }
-    else { a.className = 'r'; a.textContent = d ? d.desc : ''; }
-    t.appendChild(a); $('log').appendChild(t); $('log').scrollTop = 1e9;
-    return t;
+    const a = document.createElement('div'); a.className = cls; a.textContent = text; t.appendChild(a);
+    $('log').appendChild(t); $('log').scrollTop = 1e9;
   }
   function ask(q, via) {
     q = String(q).trim(); if (!q) return;
     $('q').value = ''; $('chips').innerHTML = '';
     if (/^start over$/i.test(q)) { last = null; turn = 1; $('log').innerHTML = ''; return refresh(); }
-    if (/^what can i say$/i.test(q)) { const t = addTurn(q, via, { desc: 'You can say: ' + flat().slice(0, 12).join(' · ') + (flat().length > 12 ? ' … (' + flat().length + ' in all)' : '') }, null); t.querySelector('.r').style.color = 'var(--muted)'; return; }
+    if (/^what can i say$/i.test(q)) { addTurn(q, via, 'm', 'You can say: ' + flat().slice(0, 12).join(' · ') + ' … (' + flat().length + ' in all)'); return; }
     if (/^type it$/i.test(q)) { $('q').focus(); return; }
-    const inL2 = flat().indexOf(q) >= 0;
-    const d = D.decode(q, ctxNow());
+    const f0 = FEAT_BY.get(q.toLowerCase());
+    if (f0) { addTurn(q, via + ' · action', 'm', 'In the viewer this runs ' + f0.name + (f0.key ? ' (key ' + f0.key + ')' : '') + '. This page has no 3D view, so it only says so.'); useBump(f0.name); return refresh(); }
+    const inL2 = flat().indexOf(q) >= 0, d = D.decode(q, ctxNow());
     const ok = d && !d.refuse && d.kind !== 'none' && d.kind !== 'cost';
     const f = ok ? D.formatResult(d, exec, {}) : null;
-    const t = addTurn(q, via + (inL2 ? ' · in list 2' : ' · typed freely'), d, f);
-    if (d && d.kind === 'cost') { t.querySelector('.r').textContent = 'a cost is priced in the viewer (one cost basis), not on this page'; }
-    if (f) { usage[q] = (usage[q] || 0) + 1; last = d.carry || null; turn++; }
-    else if (d && d.alts && d.alts.length) d.alts.forEach(x => { const c = document.createElement('span'); c.className = 'chip'; c.textContent = x; c.onclick = () => ask(x, 'chip'); $('chips').appendChild(c); });
+    if (f) { addTurn(q, via + (inL2 ? ' · on the list' : ' · typed freely'), 'a', f.summary); useBump(q); last = d.carry || null; turn++; }
+    else if (d && d.kind === 'cost') addTurn(q, via, 'm', 'a cost is priced in the viewer (one cost basis), not on this page');
+    else { addTurn(q, via, 'r', d ? d.desc : 'not understood');
+      (d && d.alts || []).forEach(x => { const c = document.createElement('span'); c.className = 'chip'; c.textContent = x; c.onclick = () => ask(x, 'chip'); $('chips').appendChild(c); }); }
     refresh();
   }
   function refresh() { L2 = buildL2(); $('turnNo').textContent = 'turn ' + turn; renderL1(); }
@@ -213,16 +267,16 @@ code { font-family: var(--mono); font-size: 12px; }
   q.addEventListener('keydown', e => {
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) { sel = e.key === 'ArrowDown' ? Math.min(sel + 1, rows.length - 1) : Math.max(sel - 1, -1);
       rows.forEach((x, i) => x.r.classList.toggle('sel', i === sel)); e.preventDefault(); }
-    if (e.key === 'Tab' && rows.length) { e.preventDefault(); q.value = rows[Math.max(sel, 0)].t; renderL1(); }
+    if (e.key === 'Tab' && rows.length && q.value.trim()) { e.preventDefault(); q.value = rows[Math.max(sel, 0)].t; renderL1(); }
     if (e.key === 'Enter') { e.preventDefault(); ask(sel >= 0 && rows[sel] ? rows[sel].t : q.value, sel >= 0 ? 'picked' : 'typed'); }
   });
   $('heard').addEventListener('keydown', e => {
     if (e.key !== 'Enter') return; e.preventDefault();
     const heard = e.target.value, t = snap(heard);
-    if (t) { $('snap').innerHTML = ''; $('snap').style.color = 'var(--green)'; $('snap').textContent = 'heard "' + heard + '" → snapped to "' + t + '"'; e.target.value = ''; ask(t, 'voice'); }
-    else { $('snap').style.color = 'var(--red)'; $('snap').textContent = 'heard "' + heard + '" → not one of the choices (nothing runs). Say "what can I say".'; }
+    if (t) { $('snap').style.color = 'var(--green)'; $('snap').textContent = 'heard “' + heard + '” → “' + t + '”'; e.target.value = ''; ask(t, 'voice'); }
+    else { $('snap').style.color = 'var(--red)'; $('snap').textContent = 'heard “' + heard + '” → not one of the choices (nothing runs). Say “what can I say”.'; }
   });
-  q.disabled = false; $('heard').disabled = false; q.placeholder = 'Type — e.g. "do", then pick, or ask "how many doors on level 2"'; q.focus();
+  q.disabled = false; $('heard').disabled = false; q.placeholder = 'Start typing — e.g. "do", "fly", "level 2"'; q.focus();
   refresh();
 })();
 </script>
