@@ -8,7 +8,7 @@
 //   is INCONCLUSIVE in the answer, never clean; a check that cannot run (DOC-STUCK without an As-Of date) is listed as skipped with its reason.
 // The legacy source LINE is not known in the page (no legacy tree there): the log names file + symbol; the editor tools (code-facts doctor, S3) resolve the line.
 export const CLASSNAME = 'org.kernel.doctor.SQLDoctor';
-const LIB = {};
+const LIB = { mods: {} };
 
 async function loadLib(name) {
   const rel = '../../sql/doctor/' + name;
@@ -19,12 +19,27 @@ async function loadLib(name) {
   const r = await fetch(new URL(rel, import.meta.url));
   if (!r.ok) throw new Error('SQL Doctor: ' + name + ' not reachable (HTTP ' + r.status + ')');
   const m = { exports: {} };
-  new Function('module', 'exports', await r.text())(m, m.exports);
+  // the library's own require('./x.js') resolves to a sibling ALREADY loaded (LOAD_ORDER below); anything else is refused, never fetched behind the reader's back
+  //   'path' / 'crypto' (oplog.js line 9): named here as EMPTY, because the page never calls their users (oplog.sha, check_links.verify are node-only); a call would throw, never return a wrong value
+  const req = (p) => { if (p === 'path' || p === 'crypto') return {}; const k = String(p).split('/').pop(); if (!LIB.mods[k]) throw new Error('SQL Doctor: ' + name + ' requires ' + p + ' before it is loaded'); return LIB.mods[k]; };
+  new Function('module', 'exports', 'require', await r.text())(m, m.exports, req);
   return m.exports;
 }
+// the doctor's library, in dependency order (blame -> bisect, inspect, checks; inspect/rewind -> oplog); the page's crypto-free paths only (oplog's sha is node-only and not called here)
+const LOAD_ORDER = ['oplog.js', 'checks.js', 'check_links.js', 'inspect.js', 'rewind.js', 'bisect.js', 'blame.js'];
+// BLAME (§D11.18 2): the history of the host the process runs on. The page: the sql.js factory, the IMMUTABLE base (window.__idmpDb) and the signed sidecar (window.__crud.kernelDb()).
+//   Absent -> null with the reason, and the process judges nothing (INCONCLUSIVE). A node witness provides the same three globals.
+function history() {
+  const g = typeof window !== 'undefined' ? window : globalThis, crud = g.__crud;
+  const side = crud && typeof crud.kernelDb === 'function' ? crud.kernelDb() : null;
+  if (!g.SQL || !g.__idmpDb) return { why: 'no sql.js factory or no base database on this host' };
+  if (!side) return { why: 'no transaction history (the signed sidecar is not loaded): nothing was recorded since the starting books' };
+  return { SQL: g.SQL, base: g.__idmpDb, side: side };
+}
+const B_ID = 9550002;
 
 export async function activate(ctx) {
-  try { LIB.C = await loadLib('checks.js'); LIB.L = await loadLib('check_links.js'); LIB.err = null; }
+  try { LIB.mods = {}; for (const n of LOAD_ORDER) LIB.mods[n] = await loadLib(n); LIB.C = LIB.mods['checks.js']; LIB.L = LIB.mods['check_links.js']; LIB.err = null; }
   catch (e) { LIB.err = e && e.message || String(e); console.log('§DOCTOR-LIB FAIL ' + LIB.err); }
   console.log('§DOCTOR-LIB checks=' + (LIB.C ? LIB.C.CHECKS.length : 0) + ' links=' + (LIB.L ? Object.keys(LIB.L.LINKS).length : 0));
   const AP = ctx.process;
@@ -50,7 +65,7 @@ export async function activate(ctx) {
       L.attach(C.CHECKS);
       const R = C.run(src, { only: only, asOf: this.AsOfDate, stuckDays: this.StuckDays });
       const D = new C.Dict(src);
-      let total = 0, inconclusive = 0;
+      let total = 0, inconclusive = 0; const follow = [];
       R.ran.forEach((r) => {
         total += r.found; if (r.verdict === 'INCONCLUSIVE') inconclusive++;
         this.addLog('[' + r.id + '] ' + r.verdict + ' judged=' + r.judged + ' found=' + r.found + (r.verdict === 'INCONCLUSIVE' ? ' (nothing to look at: not clean)' : '') + (r.crashed ? ' crashed: ' + r.crashed : ''));
@@ -58,6 +73,8 @@ export async function activate(ctx) {
         r.findings.forEach((f) => {
           const tid = D.tableId(f.target.table) || 0, rid = /^\d+$/.test(String(f.target.key)) ? Number(f.target.key) : 0;
           this.addLog(0, null, null, '[' + r.id + '] ' + f.detail + ' (' + f.target.table + ' ' + f.target.key + ')', tid, rid);
+          // the follow-up on THIS line (§D11.18 3): Blame, with the finding's own check and target; the host offers it only to a role that can run it
+          follow.push({ line: this.logs.length - 1, label: 'Blame', ad_process_id: B_ID, params: { Check: r.id, TableName: f.target.table, RecordKey: String(f.target.key), ColumnName: f.target.col || '' } });
         });
         if (r.found > r.findings.length) this.addLog('[' + r.id + '] ... and ' + (r.found - r.findings.length) + ' more (the count is exact, the list is capped)');
         if (r.found && k) {
@@ -66,9 +83,62 @@ export async function activate(ctx) {
         }
       });
       R.skipped.forEach((s) => this.addLog('[' + s.id + '] SKIPPED: ' + s.why));
+      if (follow.length) this.getProcessInfo().serializableObject = { followUps: follow };
       console.log('§DOCTOR-RUN ran=' + R.ran.length + ' skipped=' + R.skipped.length + ' findings=' + total + ' inconclusive=' + inconclusive + ' ms=' + Math.round(R.ms) + ' asOf=' + (this.AsOfDate || 'none') + ' ops=0');
       return 'SQL Doctor: ' + R.ran.length + ' checks ran (' + inconclusive + ' inconclusive), ' + R.skipped.length + ' skipped, ' + total + ' findings. Nothing was changed.';
     };
     return SQLDoctor;
+  });
+  // ── SQL Doctor Blame (AD_Process 9550002, §D11.18 2) ──
+  AP.defineProcess('org.kernel.doctor.SQLDoctorBlame', function (SvrProcess) {
+    function SQLDoctorBlame() { SvrProcess.call(this); this.Check = ''; this.TableName = ''; this.RecordKey = ''; this.ColumnName = ''; this.AsOfDate = null; }
+    SQLDoctorBlame.prototype = Object.create(SvrProcess.prototype);
+    SQLDoctorBlame.prototype.prepare = function () {
+      const para = this.getParameter();
+      for (let i = 0; i < para.length; i++) {
+        const name = para[i].getParameterName(), pv = para[i].getParameter();
+        if (pv == null || pv === '') continue;
+        if (name === 'Check') this.Check = String(pv).trim().toUpperCase();
+        else if (name === 'TableName') this.TableName = String(pv).trim().toLowerCase();
+        else if (name === 'RecordKey') this.RecordKey = String(pv).trim();
+        else if (name === 'ColumnName') this.ColumnName = String(pv).trim().toLowerCase();
+        else if (name === 'AsOfDate') this.AsOfDate = String(pv).slice(0, 10);
+      }
+    };
+    SQLDoctorBlame.prototype.doIt = function () {
+      if (LIB.err || !LIB.mods['blame.js']) throw new Error('SQL Doctor library not loaded: ' + (LIB.err || 'unknown'));
+      const C = LIB.C, M = LIB.mods, trx = this.get_TrxName(), self = this, id = this.Check, tkey = this.TableName + '|' + this.RecordKey + '|' + this.ColumnName;
+      if (!C.CHECKS.some((c) => c.id === id)) throw new Error('unknown check id: ' + id + ' (known: ' + C.CHECKS.map((c) => c.id).join(', ') + ')');
+      const opts = { only: [id], asOf: this.AsOfDate };
+      // 1. the books the user sees (the tip, read through the process Trx): is the finding there?
+      const tip = C.run({ query: (sql, p) => trx.q(sql, p || []) }, opts).ran[0], seen = !!tip && tip.findings.some((f) => f.target.table + '|' + f.target.key + '|' + (f.target.col || '') === tkey);
+      // 2. the replay runs AFTER the process step (the host awaits pi.then): copying the base inside doIt would drop the page's read-the-tip shadows mid-run (sql.js export() re-opens the database)
+      this.getProcessInfo().then = function () {
+        const h = history(), t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        if (!h.SQL) { self.addLog('[' + id + '] Blame INCONCLUSIVE: ' + h.why); console.log('§DOCTOR-BLAME check=' + id + ' target=' + tkey + ' verdict=INCONCLUSIVE why="' + h.why + '" ops=0'); return Promise.resolve({ ok: true, summary: 'SQL Doctor Blame: inconclusive (' + h.why + '). Nothing was changed.' }); }
+        const rowsOf = (db) => { const r = db.exec(M['inspect.js'].KERNEL_OPS_SQL)[0]; if (!r) return []; return r.values.map((v) => { const o = {}; r.columns.forEach((cn, i) => { o[cn] = v[i]; }); return o; }); };
+        const E = M['inspect.js'].entriesFromKernelOps(rowsOf(h.side)), bytes = h.base.export();
+        const rw = new M['rewind.js'].Rewinder(h.SQL, bytes, E, { atStart: true });
+        const D = new C.Dict({ query: (sql, p) => { const st = h.base.prepare(sql), o = []; try { if (p && p.length) st.bind(p); while (st.step()) o.push(st.getAsObject()); } finally { st.free(); } return o; } });   // AD_Table ids from the base (dictionary rows are base rows)
+        let b; try { b = M['blame.js'].blame(rw, id, tkey, { tipHasFinding: seen, opts: { asOf: self.AsOfDate } }); } finally { rw.close(); }
+        const N = E.length, bound = Math.ceil(Math.log2(Math.max(N, 1))) + 2, ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+        if (!seen) self.addLog('[' + id + '] the books you see do not show this finding now (' + tkey.replace(/\|$/, '') + ')');
+        if (b.verdict === 'FOUND') {
+          const c = b.card, when = typeof c.at === 'number' ? new Date(c.at).toISOString().replace('T', ' ').slice(0, 19) : String(c.at || '?');
+          self.addLog('[' + id + '] made by transaction ' + c.seq + ' of ' + N + ': ' + c.label + ' (by ' + (c.actor || '?') + ', at ' + when + '): ' + c.ops + ' ops on ' + c.tables.map((t) => t.table).join(', '));
+          let zl = 0;
+          c.tables.forEach((t) => t.rows.forEach((row) => {
+            if (zl >= 10 || !/^\d+$/.test(String(row.key))) return; zl++;
+            const cols = row.cols.map((x) => x.col).filter((x) => x !== 'updated' && x !== 'updatedby').slice(0, 6).join(', ');
+            self.addLog(0, null, null, '[' + id + '] ' + (row.kind === 'CREATE' ? 'created' : row.kind === 'DELETE' ? 'deleted' : 'changed') + ' by it: ' + t.table + ' ' + row.key + (cols ? ' (' + cols + ')' : ''), D.tableId(t.table) || 0, Number(row.key));
+          }));
+        } else self.addLog('[' + id + '] Blame INCONCLUSIVE: ' + b.why);
+        self.addLog('[' + id + '] ' + b.probes + ' probes (bound ' + bound + ') over ' + N + ' transactions on a copy, ' + ms + ' ms. Nothing was changed.');
+        console.log('§DOCTOR-BLAME check=' + id + ' target=' + tkey + ' seen=' + (seen ? 'Y' : 'N') + ' verdict=' + b.verdict + ' culprit=' + (b.seq || '-') + ' of=' + N + ' probes=' + b.probes + ' bound=' + bound + ' reopened=' + (rw.stats.reopened || 0) + ' ms=' + ms + ' baseBytes=' + bytes.length + ' ops=0' + (b.verdict === 'FOUND' ? '' : ' why="' + b.why + '"'));
+        return Promise.resolve({ ok: true, summary: 'SQL Doctor Blame: ' + (b.verdict === 'FOUND' ? 'transaction ' + b.seq + ' of ' + N + ' made it' : 'inconclusive') + '. Nothing was changed.' });
+      };
+      return 'SQL Doctor Blame: replaying ' + id + ' for ' + tkey.replace(/\|$/, '');
+    };
+    return SQLDoctorBlame;
   });
 }

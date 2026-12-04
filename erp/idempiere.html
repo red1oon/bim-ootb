@@ -299,6 +299,7 @@
   .idmp-proclogs .pl-row { padding:3px 8px; border-bottom:1px solid var(--idmp-border); white-space:pre-wrap; overflow-wrap:anywhere; }
   .idmp-proclogs .pl-row:last-child { border-bottom:none; }
   .idmp-proclogs a.pl-link { color:var(--idmp-accent, #1a73e8); text-decoration:underline; cursor:pointer; }
+  .idmp-proclogs a.pl-follow { margin-left:8px; color:var(--idmp-accent, #1a73e8); text-decoration:underline; cursor:pointer; font-size:0.9em; }   /* a follow-up process on a log line (§D11.18 3) */
   .idmp-proclogs .pl-more { padding:4px 8px; color:#777; }
   .idmp-procresult.absent { border-left:4px solid #c0392b; }
   .idmp-procresult.absent .msg { color:#8a4040; }
@@ -5506,18 +5507,36 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // _procLogs(logs, proc): the lines a SvrProcess wrote with addLog, in order; a line with a table AND a record whose table has a zoom window is a link that opens that window on that record (AEnv.zoom). Text only (never HTML).
   var PROC_LOG_CAP = 500;
-  function _procLogs(logs, proc) {
+  // _procFollowUps(object, logs): a process may offer a FOLLOW-UP process on one of its log lines (bim-compiler prompts/SQL_DOCTOR.md §D11.18 3): ProcessInfo.serializableObject.followUps = [{ line, label,
+  //   ad_process_id, params }]. Generic (no process id here): kept only when the line exists and the ROLE can run the follow-up (MRole.getProcessAccess, read live as the toolbar does). -> { <line>: [fu] }
+  function _procFollowUps(obj, logs) {
+    var list = obj && Array.isArray(obj.followUps) ? obj.followUps : [], by = {}, role = (window.APP && window.APP.roleId) != null ? Number(window.APP.roleId) : null, ok = {};
+    list.forEach(function (f) {
+      var pid = Number(f && f.ad_process_id) || 0, li = Number(f && f.line); if (!pid || !(li >= 0 && li < logs.length) || !f.label) return;
+      if (!(pid in ok)) { ok[pid] = !!(_session && _session.procSet && _session.procSet[pid]); if (!ok[pid] && role != null) try { ok[pid] = _sqlRows("SELECT 1 AS x FROM ad_process_access WHERE isactive='Y' AND ad_role_id=" + role + ' AND ad_process_id=' + pid).length > 0; } catch (e) {} }
+      if (ok[pid]) (by[li] = by[li] || []).push(f);
+    });
+    return by;
+  }
+  function _runFollowUp(f) {
+    var b = _b3(window.__idmpDb), proc; try { proc = window.AdProcess.readProcess(b, Number(f.ad_process_id)); } catch (e) { status('Process ' + f.ad_process_id + ' not found'); return; }
+    console.log('§PROC-FOLLOWUP run proc=' + proc.AD_Process_ID + ' label=' + JSON.stringify(f.label) + ' line=' + f.line + ' params=' + JSON.stringify(f.params || {}));
+    runProcess(proc, f.params || {});
+  }
+  function _procLogs(logs, proc, obj) {
     var box = el('div', 'idmp-proclogs'); box.setAttribute('data-proc-logs', String(logs.length));
-    var linked = 0, shown = 0;
-    logs.slice(0, PROC_LOG_CAP).forEach(function (l) {
+    var linked = 0, shown = 0, fus = _procFollowUps(obj, logs), nf = 0;
+    logs.slice(0, PROC_LOG_CAP).forEach(function (l, li) {
       var row = el('div', 'pl-row'), txt = l.msg == null ? '' : String(l.msg), tid = Number(l.tableId) || 0, rid = Number(l.recordId) || 0, wid = (tid > 0 && rid > 0) ? _zoomWindowFor(tid, rid) : 0;
       if (wid) { var a = el('a', 'pl-link', txt); a.href = '#'; a.setAttribute('data-zoom-window', String(wid)); a.setAttribute('data-zoom-record', String(rid)); a.setAttribute('data-zoom-table-id', String(tid));
         a.addEventListener('click', function (ev) { ev.preventDefault(); _zoom(wid, null, rid, 'proc-log'); }); row.appendChild(a); linked++; }
       else row.appendChild(document.createTextNode(txt));
+      (fus[li] || []).forEach(function (f) { var b = el('a', 'pl-follow', f.label); b.href = '#'; b.setAttribute('data-follow-process', String(f.ad_process_id)); b.setAttribute('data-follow-line', String(li)); /*MUT-FOLLOW-LINE*/
+        b.addEventListener('click', function (ev) { ev.preventDefault(); _runFollowUp(f); }); row.appendChild(b); nf++; });
       box.appendChild(row); shown++;
     });
     if (logs.length > PROC_LOG_CAP) box.appendChild(el('div', 'pl-more', '(+' + (logs.length - PROC_LOG_CAP) + ' more, the count is exact)'));
-    console.log('§PROC_LOGS process=' + ((proc && proc.id) || (proc && proc.name) || '?') + ' lines=' + logs.length + ' linked=' + linked + ' shown=' + shown);
+    console.log('§PROC_LOGS process=' + ((proc && proc.id) || (proc && proc.name) || '?') + ' lines=' + logs.length + ' linked=' + linked + ' shown=' + shown + (nf ? ' followUps=' + nf : ''));
     return box;
   }
   window.__idmpProcLogs = { render: _procLogs, zoomWindowFor: _zoomWindowFor, renderResult: renderProcResult };   // witness hook (like __idmpFieldHelp): W-PROC-LOGS judges the render and the table -> window rule directly
@@ -5531,7 +5550,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // the spine's OWN message — the absent-handler text is ProcessUtil's, the honest card never reworded to "success".
     pane.appendChild(el('div', 'msg', res.message || ''));
     var r = res.result;
-    if (!absent && r && r.logs && r.logs.length) pane.appendChild(_procLogs(r.logs, proc));   // §D10.16: the run's process-log lines, ONE generic render (no per-process branch)
+    if (!absent && r && r.logs && r.logs.length) pane.appendChild(_procLogs(r.logs, proc, r.object));   // §D10.16: the run's process-log lines, ONE generic render (no per-process branch)
     if (!absent && r && r.lines) {
       var tbl = document.createElement('table'), tr;
       var isTB = r.totalDr !== undefined;

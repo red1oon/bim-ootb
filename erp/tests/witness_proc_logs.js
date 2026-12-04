@@ -23,7 +23,7 @@ async function login(pg) {
 // the real flow: System login -> start the doctor plugin -> persist -> reload -> login -> open the leaf -> Run
 async function runDoctor(PW, port, logs, errs) {
   const br = await PW.chromium.launch({ headless: true }), pg = await br.newPage({ viewport: { width: 1280, height: 900 } });
-  pg.on('console', (m) => { const t = m.text(); if (/§PROC_LOGS|§ZOOM /.test(t)) logs.push(t); }); pg.on('pageerror', (e) => errs.push(e.message));
+  pg.on('console', (m) => { const t = m.text(); if (/§PROC_LOGS|§ZOOM |§PROC-FOLLOWUP|§DOCTOR-BLAME|§AD-PROC-LIVE/.test(t)) logs.push(t); }); pg.on('pageerror', (e) => errs.push(e.message));
   await pg.goto('http://localhost:' + port + '/erp/idempiere.html?seed=ad_seed.db', { waitUntil: 'networkidle', timeout: 90000 }); await login(pg);
   await pg.evaluate(async () => { await window.PluginEngine._reg().startBundle('org.kernel.doctor'); await window.PluginEngine.persist(); });
   await pg.reload({ waitUntil: 'networkidle' }); await login(pg);
@@ -73,12 +73,34 @@ async function runDoctor(PW, port, logs, errs) {
   check('PL6-other-shapes-unchanged', 'a result with the old "lines" shape renders its table and NO log box; an empty log list adds no box; a non-empty one adds the box', t6.oldTable && !t6.oldHasBox && !t6.emptyBox && t6.withBox, t6);
   const src = fs.readFileSync(path.join(ERP, 'idempiere.html'), 'utf8'), blk = src.slice(src.indexOf('function _zoomWindowFor'), src.indexOf('window.__idmpProcLogs ='));
   check('PL5-generic-no-doctor-branch', 'the render code holds no process id, class or check name (one render for every Java process)', blk.length > 500 && !/9550001|SQLDoctor|SQL Doctor|DOC-|LINE-ORPHAN|org\.kernel/.test(blk), { len: blk.length });
+  // PL8 (W-PROC-FOLLOWUP, bim-compiler prompts/SQL_DOCTOR.md §D11.18 3): a follow-up process on a log line - on exactly its line, only for a process the role can run, and a click runs it
+  const syn = async (fus) => pg.evaluate((f) => { const box = window.__idmpProcLogs.render([{ msg: 'a', tableId: 0, recordId: 0 }, { msg: 'b', tableId: 0, recordId: 0 }, { msg: 'c', tableId: 0, recordId: 0 }], { name: 'fu' }, { followUps: f });
+    return [].map.call(box.querySelectorAll('.pl-row'), (r, i) => ({ i, text: r.firstChild && r.firstChild.textContent, fu: [].map.call(r.querySelectorAll('a.pl-follow'), (a) => ({ p: Number(a.dataset.followProcess), line: Number(a.dataset.followLine), label: a.textContent })) })); }, fus);
+  const s1 = await syn([{ line: 1, label: 'Blame', ad_process_id: 9550002, params: {} }]), s2 = await syn([{ line: 1, label: 'X', ad_process_id: 999999999, params: {} }, { line: 7, label: 'Y', ad_process_id: 9550002 }]), s3 = await syn(null);
+  check('PL8a-on-its-line', 'one follow-up on line 1 of 3 = one link, in row 1 ("b") and nowhere else', s1[1].fu.length === 1 && s1[1].text === 'b' && s1[1].fu[0].line === 1 && s1[0].fu.length + s1[2].fu.length === 0, s1);
+  check('PL8b-only-runnable', 'a process the role cannot run (no access row) and a line that does not exist give NO link', s2.every((r) => r.fu.length === 0), s2);
+  check('PL8c-none-unchanged', 'a result with no follow-ups renders no follow-up link (every other process unchanged)', s3.every((r) => r.fu.length === 0), s3);
+  await open();
+  const real8 = await pg.evaluate(() => { const rows = [].slice.call(document.querySelectorAll('.idmp-procresult .pl-row'));
+    return rows.map((r, i) => ({ i, text: r.textContent, fu: [].map.call(r.querySelectorAll('a.pl-follow'), (a) => Number(a.dataset.followLine)) })); });
+  const findRows = real8.filter((r) => /^\[[A-Z-]+\] (?!CLEAN|FOUND|INCONCLUSIVE|CRASHED|rule from|repair through|SKIPPED|\.\.\.).*\(\w+ [^)]+\)/.test(r.text)), fuRows = real8.filter((r) => r.fu.length);
+  say('§PLG-FOLLOWUP real rows=' + real8.length + ' findingRows=' + findRows.length + ' rowsWithFollowUp=' + fuRows.length);
+  check('PL8d-one-per-finding', 'on the real doctor run every finding row carries exactly one follow-up on its own line and no other row does (' + fuRows.length + ' of ' + findRows.length + ')', findRows.length > 0 && fuRows.length === findRows.length && fuRows.every((r) => r.fu.length === 1 && r.fu[0] === r.i && findRows.some((f) => f.i === r.i)), { f: findRows.slice(0, 2), u: fuRows.slice(0, 2) });
+  const n8 = logs.length; await pg.evaluate(() => { const a = document.querySelector('.idmp-procresult a.pl-follow'); if (a) a.click(); }); await pg.waitForFunction(() => { const h = document.querySelector('.idmp-procresult h3'); return h && /Blame/.test(h.textContent); }, null, { timeout: 120000 }).catch(() => {}); await W(500);
+  const after8 = logs.slice(n8), runL = after8.find((t) => /§PROC-FOLLOWUP run proc=9550002/.test(t)) || '', blL = after8.find((t) => /§DOCTOR-BLAME /.test(t)) || '', head8 = await pg.evaluate(() => { const h = document.querySelector('.idmp-procresult h3'); return h ? h.textContent : ''; });
+  say('§PLG-FOLLOWUP click ' + runL.slice(0, 200) + ' | ' + blL.slice(0, 260) + ' | pane=' + JSON.stringify(head8));
+  check('PL8e-click-runs-it', 'a click on a finding\'s follow-up runs SQL Doctor Blame with that line\'s check and target, and its result pane replaces the doctor\'s (§DOCTOR-BLAME ops=0)', /"Check":"[A-Z-]+","TableName":"\w+","RecordKey":"[^"]+"/.test(runL) && /ops=0/.test(blL) && /Blame/.test(head8), { runL, blL, head8 });
   check('PL7-no-page-errors', '0 page errors across the run', errs.length === 0, errs.slice(0, 2));
   await br.close(); real.close();
   // mutant: the page without the render line must fail PL1
-  const mut = await serve((t) => t.replace("if (!absent && r && r.logs && r.logs.length) pane.appendChild(_procLogs(r.logs, proc));", "")), mlogs = [], merrs = [];
+  const mut = await serve((t) => t.replace("if (!absent && r && r.logs && r.logs.length) pane.appendChild(_procLogs(r.logs, proc, r.object));", "")), mlogs = [], merrs = [];
   const m = await runDoctor(PW, mut.address().port, mlogs, merrs), mdom = await m.pg.evaluate(() => ({ n: document.querySelectorAll('.idmp-procresult .pl-row').length })); await m.br.close(); mut.close();
   check('PL1-mutant-caught', 'the page WITHOUT the render draws 0 lines (' + mdom.n + '): the same judge PL1 fails on it, so it can fail', mdom.n === 0, mdom);
+  // mutant: the follow-up drawn on the NEXT line must fail PL8a (the same judge, on a page that misplaces it)
+  const mut2 = await serve((t) => { const a = "(fus[li] || []).forEach(function (f) {", n = t.split(a).length - 1; if (n !== 1) throw new Error('wrongline mutant NOT-APPLIED ' + n); return t.replace(a, "(fus[li - 1] || []).forEach(function (f) {"); }), m2 = await runDoctor(PW, mut2.address().port, [], []);
+  const ms1 = await m2.pg.evaluate(() => { const box = window.__idmpProcLogs.render([{ msg: 'a' }, { msg: 'b' }, { msg: 'c' }], { name: 'fu' }, { followUps: [{ line: 1, label: 'Blame', ad_process_id: 9550002 }] }); return [].map.call(box.querySelectorAll('.pl-row'), (r) => r.querySelectorAll('a.pl-follow').length); });
+  await m2.br.close(); mut2.close();
+  check('PL8a-mutant-caught', 'the page drawing the follow-up on the next line puts it in row ' + ms1.indexOf(1) + ', not row 1: PL8a\'s judge fails on it', ms1[1] === 0 && ms1[2] === 1, ms1);
   say('§PLG verdict=' + (!judged ? 'INCONCLUSIVE' : failed ? 'FAIL' : 'PASS') + ' judged=' + judged + ' failed=' + failed);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { say('§PLG-CRASH ' + (e && e.stack || e)); process.exit(1); });

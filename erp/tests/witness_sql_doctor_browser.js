@@ -35,7 +35,8 @@ function check(key, rule, ok, info) { judged++; if (!ok) failed++; say('  §DOCB
       function q(sql, p) { var st = db.prepare(sql), rows = []; try { st.bind(p || []); while (st.step()) rows.push(st.getAsObject()); } finally { st.free(); } return rows; }
       var M = await import('/erp/plugins/sql_doctor_process.mjs'), Cls = null, writes = 0;
       await M.activate({ process: { defineProcess: function (name, factory) { function Svr() { this.logs = []; } Svr.prototype.addLog = function (a, b, c, msg, t, i) { if (arguments.length === 1) { msg = a; t = 0; i = 0; } this.logs.push({ msg: msg, tableId: t || 0, recordId: i || 0 }); };
-        Svr.prototype.getParameter = function () { return this.params; }; Svr.prototype.get_TrxName = function () { return this.trx; }; Cls = factory(Svr); } } });
+        Svr.prototype.getParameter = function () { return this.params; }; Svr.prototype.get_TrxName = function () { return this.trx; }; Svr.prototype.getProcessInfo = function () { return this.pi || (this.pi = {}); };
+        var C0 = factory(Svr); if (name === 'org.kernel.doctor.SQLDoctor') Cls = C0; } } });   // the bundle defines TWO classes since §D11.18 (the doctor + Blame): this witness judges the doctor's
       var o = new Cls(); o.params = [{ getParameterName: function () { return 'AsOfDate'; }, getParameter: function () { return '2026-12-03'; } }];
       o.trx = { q: q, insert: function () { writes++; }, update: function () { writes++; }, del: function () { writes++; } };
       o.prepare(); var summary = o.doIt(), map = {};

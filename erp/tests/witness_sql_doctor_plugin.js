@@ -41,7 +41,8 @@ function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0 }, v = !c.jud
   var P = one('SELECT classname AS c, name AS n FROM ad_process WHERE ad_process_id=9550001');
   check('PLUG', 'class', 'AD_Process 9550001 names org.kernel.doctor.SQLDoctor and that class is registered', !!P && P.c === 'org.kernel.doctor.SQLDoctor' && !!AP.JAVA[P.c], { P: P });
   var paras = q("SELECT columnname AS c FROM ad_process_para WHERE ad_process_id=9550001 AND isactive='Y' ORDER BY seqno").map(function (r) { return r.c; });
-  var src = fs.readFileSync(path.join(ERP, 'plugins', 'sql_doctor_process.mjs'), 'utf8'), used = (src.match(/name === '([A-Za-z_]+)'/g) || []).map(function (s) { return /'([^']+)'/.exec(s)[1]; });
+  var srcAll = fs.readFileSync(path.join(ERP, 'plugins', 'sql_doctor_process.mjs'), 'utf8'), cut = srcAll.indexOf("AP.defineProcess('org.kernel.doctor.SQLDoctorBlame'"), src = cut > 0 ? srcAll.slice(0, cut) : srcAll, bsrc = cut > 0 ? srcAll.slice(cut) : '';   // each class's prepare() judged on its own text
+  var namesIn = function (t) { return (t.match(/name === '([A-Za-z_]+)'/g) || []).map(function (s) { return /'([^']+)'/.exec(s)[1]; }); }, used = namesIn(src);
   var X = paras.filter(function (n) { return used.indexOf(n) >= 0; }).length;
   check('PLUG', 'paras', 'the AD_Process_Para are exactly what prepare() reads (X of N = ' + X + ' of ' + paras.length + ')', paras.length === 3 && X === 3 && used.length === 3, { paras: paras, used: used });
   var acc = q('SELECT ad_role_id AS r FROM ad_process_access WHERE ad_process_id=9550001').map(function (r) { return r.r; });
@@ -130,6 +131,44 @@ function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0 }, v = !c.jud
   var d1 = digest(), r5 = run({ Check: 'NOT-A-CHECK' });
   check('REFUSE', 'unknown-id', 'an unknown check id fails the process naming it, nothing written', !r5.ok && /unknown check id: NOT-A-CHECK/.test(String(r5.summary)) && digest() === d1, { ok: r5.ok, summary: r5.summary });
   verdict('REFUSE');
+
+  // ═══ BLAME (bim-compiler prompts/SQL_DOCTOR.md §D11.18 2-3, W-BLAME-PROCESS): the follow-up on a finding line names THAT finding; running it names the planted transaction; it writes nothing ═══
+  var bparas = q("SELECT columnname AS c FROM ad_process_para WHERE ad_process_id=9550002 AND isactive='Y' ORDER BY seqno").map(function (r) { return r.c; }), bused = namesIn(bsrc);
+  var bX = bparas.filter(function (n) { return bused.indexOf(n) >= 0; }).length;
+  check('BLAME', 'paras', 'AD_Process 9550002 (SQL Doctor Blame) has exactly the parameters its prepare() reads (X of N = ' + bX + ' of ' + bparas.length + ')', bparas.length === 5 && bX === 5 && bused.length === 5 && !!AP.JAVA['org.kernel.doctor.SQLDoctorBlame'], { bparas: bparas, bused: bused });
+  var bacc = q('SELECT ad_role_id AS r FROM ad_process_access WHERE ad_process_id=9550002').map(function (r) { return r.r; }).sort(function (a, b) { return a - b; });
+  check('BLAME', 'access', 'Blame has access rows for exactly the roles 0, 102, 1000000 (the doctor\'s own, §D10.17)', J(bacc) === '[0,102,1000000]', bacc);
+  // the page's shape on node: the BASE = the books now (a copy), the SIDECAR = the REAL KernelOps.commitGroup over the groups committed from here on; the process reads the same three globals as in the page
+  var invB = one('SELECT h.c_invoice_id AS id, h.totallines AS t FROM c_invoice h WHERE EXISTS (SELECT 1 FROM c_invoiceline l WHERE l.c_invoice_id=h.c_invoice_id) AND ABS(COALESCE(h.totallines,0) - COALESCE((SELECT SUM(linenetamt) FROM c_invoiceline l WHERE l.c_invoice_id=h.c_invoice_id),0)) < 0.005 ORDER BY 1 LIMIT 1');
+  var others = q("SELECT c_invoice_id AS id, description AS d FROM c_invoice WHERE c_invoice_id<>? ORDER BY 1 LIMIT 6", [invB.id]), SQLf = { Database: db.constructor }, base = new SQLf.Database(db.export()), j0 = k.journal.length;
+  var upd = function (t, id, ch) { var row = one('SELECT * FROM ' + t + ' WHERE ' + t + '_id=?', [id]), c = {}; Object.keys(ch).forEach(function (x) { c[x] = { old: row[x], new: ch[x] }; }); return { op_type: 'CRUD_UPDATE', key: t, table: t, verb: 'update', id: id, changes: c }; };
+  others.slice(0, 3).forEach(function (o, i) { k.commit(S, [upd('c_invoice', o.id, { description: 'blame witness honest edit ' + i })], { ws: 'witness:honest' }); });
+  k.commit(S, [upd('c_invoice', invB.id, { totallines: Number(invB.t) + 7 })], { ws: 'witness:planted' }); var plantedSeq = k.journal.length - j0;
+  others.slice(3, 6).forEach(function (o, i) { k.commit(S, [upd('c_invoice', o.id, { description: 'blame witness honest edit ' + (3 + i) })], { ws: 'witness:honest' }); });
+  require(path.join(ERP, 'kernel_ops.js')); var KO = global.window.KernelOps, sdb = new SQLf.Database(), hist = k.journal.slice(j0);
+  for (var hi = 0; hi < hist.length; hi++) await KO.commitGroup(sdb, hist[hi].payload.ops.map(function (o) { return { op_type: o.op_type, params: o }; }), { gid: 'g' + (hi + 1) });
+  global.window.SQL = SQLf; global.window.__idmpDb = base; global.window.__crud = { kernelDb: function () { return sdb; } };
+  var rd2 = run({ Check: 'DOC-TOTALS' }), fl = SEEN.length, follow = null;
+  // the follow-ups are on the ProcessInfo's serializable object: re-run through runInTrx to read it
+  var trxF = new ML.Trx(k.q, k.env(S)), rF = AP.runInTrx(trxF, 9550001, { params: { Check: 'DOC-TOTALS' } }); follow = (rF.object && rF.object.followUps) || [];
+  var findLines = (rF.logs || []).map(function (l, i) { return { l: l, i: i }; }).filter(function (x) { return /^\[DOC-TOTALS\] TotalLines/.test(x.l.msg || ''); });
+  var fuOf = follow.filter(function (f) { var l = rF.logs[f.line]; return l && l.recordId === invB.id; })[0];
+  say('§DOCP-BLAME history=' + hist.length + ' planted=#' + plantedSeq + ' findingLines=' + findLines.length + ' followUps=' + follow.length + ' planted_followUp=' + J(fuOf || null));
+  check('BLAME', 'followups', 'one follow-up per finding line, each on THAT line and naming its check + target (' + follow.length + ' of ' + findLines.length + ')', findLines.length > 0 && follow.length === findLines.length && follow.every(function (f) { var l = rF.logs[f.line]; return l && /^\[DOC-TOTALS\] /.test(l.msg) && f.ad_process_id === 9550002 && f.params.Check === 'DOC-TOTALS' && l.msg.indexOf('(' + f.params.TableName + ' ' + f.params.RecordKey + ')') >= 0; }), { follow: follow.slice(0, 2), lines: findLines.slice(0, 2) });
+  var d2 = digest(), sb0 = crypto.createHash('sha256').update(Buffer.from(sdb.export())).digest('hex');
+  var trxB = new ML.Trx(k.q, k.env(S)), rB = AP.runInTrx(trxB, 9550002, { params: (fuOf || {}).params || {} }), bOps = rB.ok ? trxB.groupOps().length : -1;
+  var tr = rB.then ? await rB.then() : null, blog = (rB.logs || []).map(function (l) { return l.msg; }), bline = SEEN.filter(function (l) { return l.indexOf('§DOCTOR-BLAME') === 0; }).pop() || '';
+  say('§DOCP-BLAME-RUN ok=' + rB.ok + ' ops=' + bOps + ' then=' + J(tr) + ' ' + bline); blog.forEach(function (m) { say('  §DOCP-BLAME-LOG ' + m); });
+  var made = blog.filter(function (m) { return /^\[DOC-TOTALS\] made by transaction (\d+) of (\d+)/.test(m); })[0] || '', mm = /transaction (\d+) of (\d+)/.exec(made) || [];
+  check('BLAME', 'culprit', 'run from the follow-up, Blame names the planted transaction (' + plantedSeq + ' of ' + hist.length + ')', !!fuOf && Number(mm[1]) === plantedSeq && Number(mm[2]) === hist.length && /verdict=FOUND/.test(bline), { made: made, bline: bline });
+  var zl = (rB.logs || []).filter(function (l) { return /changed by it: c_invoice /.test(l.msg || ''); })[0];
+  check('BLAME', 'zoom', 'the record the culprit changed is a zoom line (AD_Table_ID of c_invoice + the planted invoice)', !!zl && zl.recordId === invB.id && zl.tableId === one("SELECT ad_table_id AS i FROM ad_table WHERE lower(tablename)='c_invoice' ORDER BY isview, 1 LIMIT 1").i, zl);
+  check('BLAME', 'no-write', 'Blame commits no op, the books and the sidecar hash the same, and says nothing was changed', bOps === 0 && digest() === d2 && crypto.createHash('sha256').update(Buffer.from(sdb.export())).digest('hex') === sb0 && blog.some(function (m) { return /Nothing was changed/.test(m); }) && /ops=0/.test(bline), { ops: bOps });
+  var rN = AP.runInTrx(new ML.Trx(k.q, k.env(S)), 9550002, { params: { Check: 'DOC-TOTALS', TableName: 'c_invoice', RecordKey: String(others[0].id) } }), tN = rN.then ? await rN.then() : null, nline = SEEN.filter(function (l) { return l.indexOf('§DOCTOR-BLAME') === 0; }).pop() || '';
+  check('BLAME', 'not-seen', 'a record with NO finding: Blame says the books do not show it and names no transaction (INCONCLUSIVE)', /seen=N verdict=INCONCLUSIVE culprit=-/.test(nline) && (rN.logs || []).some(function (l) { return /do not show this finding now/.test(l.msg || ''); }), { nline: nline });
+  delete global.window.__crud; var rH = AP.runInTrx(new ML.Trx(k.q, k.env(S)), 9550002, { params: (fuOf || {}).params || {} }), tH = rH.then ? await rH.then() : null;
+  check('BLAME', 'no-history', 'with no sidecar on the host, Blame judges nothing and says why (INCONCLUSIVE, no transaction named)', (rH.logs || []).some(function (l) { return /Blame INCONCLUSIVE: no transaction history/.test(l.msg || ''); }) && !(rH.logs || []).some(function (l) { return /made by transaction/.test(l.msg || ''); }), (rH.logs || []).map(function (l) { return l.msg; }));
+  verdict('BLAME');
 
   say('§DOCP-ALL judged=' + ALL.judged + ' failed=' + ALL.failed + ' verdict=' + (!ALL.judged ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : 'PASS'));
   process.exit(ALL.failed || !ALL.judged ? 1 : 0);
