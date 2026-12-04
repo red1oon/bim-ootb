@@ -7,10 +7,16 @@
 'use strict';
 var O = require('./oplog.js');
 
-// entriesFromKernelOps(rows): the page-tier `kernel_ops` table (id, gid, op_type, parameters JSON, timestamp, user_tag) as entries: one entry per gid, in first-row order
+// entriesFromKernelOps(rows): the page-tier `kernel_ops` table (id, gid, op_type, parameters JSON, timestamp, user_tag[, undone, branch_id]) as entries: one entry per gid, in first-row order
+//   The OFFICIAL books only, as the page's own fold reads them (ledger_core.js _sideTables: CRUD ops with undone=0): a row with undone=1 or a branch_id (a speculative branch, kernel_ops.js:32) is skipped (§D11.18 1).
+//   KERNEL_OPS_SQL is the one SELECT a caller uses, so node and the page read the same columns.
+var KERNEL_OPS_SQL = 'SELECT id, gid, op_type, parameters, timestamp, user_tag, undone, branch_id FROM kernel_ops ORDER BY id';
+var CRUD = { CRUD_CREATE: 1, CRUD_UPDATE: 1, CRUD_DELETE: 1 };
 function entriesFromKernelOps(rows) {
   var by = [], idx = {};
   rows.slice().sort(function (a, b) { return a.id - b.id; }).forEach(function (r) {
+    if (Number(r.undone) === 1 || (r.branch_id != null && r.branch_id !== '')) return;   // MUT-UNDONE
+    if (r.op_type != null && !CRUD[r.op_type]) return;
     var p; try { p = JSON.parse(r.parameters); } catch (e) { return; } if (!p || !p.table) return;
     var g = r.gid == null ? 'row' + r.id : r.gid; if (!(g in idx)) { idx[g] = by.length; by.push({ seq: by.length + 1, actor: r.user_tag || null, at: r.timestamp, meta: { gid: g }, payload: { ops: [] } }); }
     by[idx[g]].payload.ops.push(p);
@@ -90,4 +96,4 @@ function card(entries, seq, ix, o) {
   });
   return { seq: en.seq, actor: en.actor, at: en.at, label: lb.label, labelSource: lb.source, business: lb.business, ops: rs.length, tables: order.map(function (k2) { return by[k2]; }) };
 }
-module.exports = { card: card, labelOf: labelOf, chain: chain, story: story, records: records, entriesFromKernelOps: entriesFromKernelOps, cellOf: cellOf, same: same };
+module.exports = { card: card, labelOf: labelOf, chain: chain, story: story, records: records, entriesFromKernelOps: entriesFromKernelOps, KERNEL_OPS_SQL: KERNEL_OPS_SQL, cellOf: cellOf, same: same };

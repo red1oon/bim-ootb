@@ -6,12 +6,16 @@
 //   of DELETE = re-insert the row image folded from the log (CREATE fields + later UPDATEs), else NAMED unrestorable. Nothing is invented: a value comes from the op or from an earlier op.
 'use strict';
 var O = require('./oplog.js');
+// the clock only times a move (stats.ms): node has process.hrtime, the page has performance.now (the same rule as checks.js:291; §D11.18 1)
+var NOW = (typeof performance !== 'undefined' && performance.now) ? function () { return performance.now(); } : function () { return Number(process.hrtime.bigint()) / 1e6; };
 
 function Rewinder(SQL, bytes, entries, opts) {
   this.db = new SQL.Database(new Uint8Array(bytes));          // the COPY (the doctor's own); the caller's bytes are untouched
-  this.entries = entries; this.ix = O.index(entries); this.pos = entries.length;   // the bytes handed in are the TIP
-  this.unrestorable = []; this.cols = {}; this.stats = { reversed: 0, replayed: 0, ms: 0 };
+  this.SQL = SQL; this.base = (opts && opts.atStart) ? bytes : null;   // atStart: a move BACKWARDS re-opens the base and replays forward (exact: no before-image is needed, §D11.18 1)
+  this.entries = entries; this.ix = O.index(entries);
   this.opts = opts || {};
+  this.pos = this.opts.atStart ? 0 : entries.length;   // the bytes handed in are the TIP; with atStart they are the books BEFORE entry 1 (the page: the immutable base + the sidecar's groups, §D11.18)
+  this.unrestorable = []; this.cols = {}; this.stats = { reversed: 0, replayed: 0, ms: 0 };
 }
 Rewinder.prototype.colsOf = function (t) {
   if (this.cols[t]) return this.cols[t];
@@ -73,12 +77,13 @@ Rewinder.prototype.walkOps = function (e, fn) {
 };
 // goto(n): the state after entry n (0 = before any group; entries.length = the tip). Moves from where it is, backwards or forwards.
 Rewinder.prototype.goto = function (n) {
-  var t0 = process.hrtime.bigint();
+  var t0 = NOW();
   if (n < 0 || n > this.entries.length) throw new Error('rewind: no such transaction ' + n);
   if (this.pos < 0) throw new Error('rewind: the copy sits inside a transaction (walkOps); a state inside a transaction is not a state the doctor offers');
+  if (this.base && n < this.pos) { this.db.close(); this.db = new this.SQL.Database(new Uint8Array(this.base)); this.pos = 0; this.stats.reopened = (this.stats.reopened || 0) + 1; }
   while (this.pos > n) { this.reverseEntry(this.pos - 1); this.pos--; }   // MUT-REWIND
   while (this.pos < n) { this.replayEntry(this.pos); this.pos++; }
-  this.stats.ms += Number(process.hrtime.bigint() - t0) / 1e6;
+  this.stats.ms += NOW() - t0;
   return this;
 };
 Rewinder.prototype.query = function (sql, params) { var st = this.db.prepare(sql), out = []; try { if (params && params.length) st.bind(params); while (st.step()) out.push(st.getAsObject()); } finally { st.free(); } return out; };
