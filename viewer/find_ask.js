@@ -276,7 +276,7 @@
     if (x && typeof x === 'object') sent = x;
     else if (G) { var V0 = await _vocabFresh(); sent = G.make(x, Object.assign(G.defaults(x, V0), opts || {}), V0); }
     else sent = { tpl: x, slots: opts || {}, text: x };
-    var e = CATALOG.filter(function (c) { return c.id === sent.tpl; })[0];
+    var e = sent.tpl === 'dq' ? { tags: /§ASK_/, run: runDq } : CATALOG.filter(function (c) { return c.id === sent.tpl; })[0];
     if (!e) throw new Error('unknown ask template ' + sent.tpl);
     var cap = _capture(e.tags), ans;
     console.log('§ASK_CONFIRM tpl=' + sent.tpl + ' "' + sent.text + '"');
@@ -304,9 +304,67 @@
       ' trades=' + _vocab.opsTrades.length + ' pairs=' + _vocab.pairs.length + ' rooms=' + _vocab.rooms.length);
     return _vocab;
   }
+  // ── NL_GUIDED G11 (prompts/NLP_GUIDED_CATEGORIES.md): decoder-backed DATA QUESTIONS (count / show / most / cost / area) suggested from THIS building's own
+  //    words, appended AFTER the grammar's sentences (CATALOG and the grammar are untouched). The live answer beside each is the SAME answer the tap gives. ──
+  var USE_KEY = 'bim_nlp_use_v1';   // local only: question text -> times asked (ranks suggestions; never rows, never sent)
+  function _useRead() { try { return JSON.parse(localStorage.getItem(USE_KEY) || '{}'); } catch (e) { return {}; } }
+  function _useBump(q) {
+    try { var u = _useRead(); u[q] = (u[q] || 0) + 1; var ks = Object.keys(u);
+      if (ks.length > 200) { ks.sort(function (a, b) { return u[a] - u[b]; }).slice(0, ks.length - 200).forEach(function (k) { delete u[k]; }); }
+      localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch (e) { /* best effort */ }
+  }
+  var _dq = null;
+  function _pvKey(t) { return JSON.stringify(_scopeNow()) + '|' + t; }   // a preview belongs to ITS scope — a new Find selection must not reuse it
+  function _scopeNow() { try { return typeof A_ref.findScope === 'function' ? A_ref.findScope() : null; } catch (e) { return null; } }
+  function _dqCtx() {
+    var A = A_ref;
+    if (!window.BimDecoder || !A.db) return null;
+    if (!_dq || _dq.building !== A.activeBuilding) {
+      var q = function (sql) { try { var r = A.db.exec(sql); return r[0] ? r[0].values : []; } catch (e) { return []; } };
+      var ctx = { storeys: [], classes: [], materials: [], classCounts: {}, storeyCounts: {}, cellCounts: {}, hasQto: false };
+      q('SELECT ifc_class, COUNT(*) FROM elements_meta GROUP BY ifc_class').forEach(function (r) { ctx.classCounts[r[0]] = r[1]; ctx.classes.push(r[0]); });
+      q('SELECT storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY storey').forEach(function (r) { ctx.storeyCounts[r[0]] = r[1]; ctx.storeys.push(r[0]); });
+      q('SELECT ifc_class, storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY ifc_class, storey').forEach(function (r) { ctx.cellCounts[r[0] + '\u0001' + r[1]] = r[2]; });
+      ctx.materials = q('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL').map(function (r) { return r[0]; });
+      ctx.hasQto = q("SELECT 1 FROM sqlite_master WHERE name='qto_cache'").length > 0;
+      if (typeof ProvTotals !== 'undefined') ctx.countExpr = ProvTotals.count(A.db, 'guid', 'decoder');
+      _dq = { building: A.activeBuilding, ctx: ctx };
+    }
+    _dq.ctx.scope = _scopeNow(); _dq.ctx.usage = _useRead();
+    return _dq.ctx;
+  }
   async function askSuggest(text) {
     var V = await _vocabFresh();
-    return window.FindAskGrammar.suggest(A_ref, V, text || '', 10);
+    var list = window.FindAskGrammar.suggest(A_ref, V, text || '', 10);
+    var ctx = _dqCtx();
+    if (ctx) {
+      var seen = {}; list.forEach(function (x) { seen[x.text] = 1; });
+      window.BimDecoder.suggest(text || '', ctx, { max: 6 }).forEach(function (x) {
+        if (!seen[x.q]) list.push({ tpl: 'dq', text: x.q, slots: { q: x.q }, available: true, dq: x.kind });
+      });
+    }
+    return list;
+  }
+  // a tapped data question: the decoder's plan run over A.db, in the Answer contract (VACUOUS = ran, found nothing; INCONCLUSIVE = could not answer, named)
+  async function runDq(slots) {
+    var A = A_ref, q = slots.q, ctx = _dqCtx(), src = { engine: 'decoder.js decode + formatResult over elements_meta (+ A.costBasis for cost)' };
+    if (!ctx) return _answer('dq', q, 'INCONCLUSIVE', 'the data-question engine is not loaded', null, { sources: src });
+    var d = window.BimDecoder.decode(q, ctx);
+    if (!d || d.kind === 'none') return _answer('dq', q, 'INCONCLUSIVE', (d && d.desc) || 'not understood', null, { sources: src });
+    _useBump(q);
+    console.log('§ASK_DQ_PLAN kind=' + d.kind + ' desc="' + d.desc + '" sql=' + String(d.sql).replace(/\s+/g, ' ').slice(0, 260) + ' params=' + JSON.stringify(d.params || []).slice(0, 160));
+    if (d.kind === 'cost') {   // priced by the Find bar's ONE basis (§COST_ONE_BASIS), never here
+      var guids = []; try { var r0 = A.db.exec(d.sql, d.params || []); guids = r0[0] ? r0[0].values.map(function (v) { return v[0]; }) : []; } catch (e) { guids = []; }
+      if (!guids.length) return _answer('dq', q, 'VACUOUS', 'No results \u2014 ' + d.desc, { n: 0 }, { sources: src });
+      var cb = typeof A.costBasis === 'function' ? A.costBasis(new Set(guids)) : null;
+      if (!cb) return _answer('dq', q, 'INCONCLUSIVE', 'nothing costable \u2014 the cost engine is not loaded or this model has no element sizes', null, { sources: src });
+      return _answer('dq', q, 'OK', cb.cur + ' ' + Number(cb.exact).toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' \u2014 ' + d.desc, { exact: cb.exact, elements: cb.elements },
+        { sources: src, cols: ['ifc_class', 'qty (rate unit)', 'rate', 'amount'], rows: (cb.detail || []).filter(function (x) { return Number(x.amount) !== 0; }).map(function (x) { return [x.cls, x.qty + ' ' + x.unit, x.rate, x.amount]; }) });
+    }
+    var f = window.BimDecoder.formatResult(d, function (s, p) { return A.db.exec(s, p || []); }, {});
+    var none = /^No results/.test(f.summary);
+    return _answer('dq', q, none ? 'VACUOUS' : 'OK', f.summary, { n: f.guids ? f.guids.length : null },
+      { sources: src, cols: f.table.cols, rows: (f.table.vals || []).slice(0, 200) });
   }
 
   // ── §E workbook (ExcelJS, lazy — boq_charts.html:59 precedent) ──
@@ -369,6 +427,12 @@
     if (!ui) return;
     var A = A_ref, list = ui.suggestions || [];
     ui.catalog.innerHTML = list.map(function (sg, k) {
+      if (sg.dq) {   // amber = a question you can ask (your move); green = the answer beside it (the system's) — same decode + SQL as the tap
+        var pv = ui.previews && ui.previews[_pvKey(sg.text)];
+        return '<div class="ask-q ask-dq" data-k="' + k + '" data-tpl="dq" title="Ask this — the answer beside it is the answer you get" style="padding:5px 10px;font-size:12px;cursor:pointer;color:#ffc107">' +
+          _esc(sg.text) +
+          (pv ? ' <span class="ask-pv" style="margin-left:8px;padding:1px 8px;border-radius:9px;' + (/^No results/.test(pv) ? 'background:rgba(158,158,158,.2);color:#bbb' : 'background:rgba(76,175,80,.22);color:#a5d6a7') + '">' + _esc(pv) + '</span>' : '') + '</div>';
+      }
       return '<div class="ask-q" data-k="' + k + '" data-tpl="' + sg.tpl + '" title="' + _esc(sg.available ? 'Run this question' : sg.reason) + '" style="padding:5px 10px;font-size:12px;' +
         (sg.available ? 'cursor:pointer;color:#e0f7fa' : 'opacity:0.4;cursor:not-allowed') + '">' + (k === 0 && sg.available ? '\u21B5 ' : '') + _esc(sg.text) +
         (sg.available ? '' : ' <span style="font-size:10px">— ' + _esc(sg.reason) + '</span>') + '</div>';
@@ -385,6 +449,7 @@
   function mount(A, panel) {
     A_ref = A;
     if (!A.askAnswers) A.askAnswers = [];
+    A.nlpUseLog = _useRead;   // local only, question text -> count
     A.askRun = askRun; A.askSuggest = askSuggest; A.askBuildWorkbook = askBuildWorkbook; A.askSave = askSave;
     A.askCatalog = function () { return CATALOG.map(function (c) { return { id: c.id, question: c.q }; }); };
     var bar = document.createElement('div');
@@ -394,7 +459,7 @@
     bar.innerHTML = '<button id="find-mode-find" style="' + pill + '" data-trl="ui_find_tab_find">' + _trl('ui_find_tab_find', null, 'Find') + '</button><button id="find-mode-ask" style="' + pill + '" data-trl="ui_find_tab_ask">' + _trl('ui_find_tab_ask', null, 'Ask') + '</button>';
     var pane = document.createElement('div');
     pane.id = 'find-ask-pane'; pane.style.display = 'none';
-    pane.innerHTML = '<div id="find-ask-catalog"></div>' +
+    pane.innerHTML = '<div id="find-ask-catalog" style="max-height:45vh;overflow:auto"></div>' +
       '<div style="display:flex;gap:6px;align-items:center;padding:4px 10px;border-top:1px solid rgba(255,255,255,0.08)"><span id="find-ask-count" style="flex:1;font-size:11px;opacity:0.7"></span>' +
       '<button id="find-ask-save" style="padding:3px 10px;font-size:11px;border:1px solid rgba(76,175,80,0.5);border-radius:6px;background:rgba(76,175,80,0.15);color:#81c784;cursor:pointer" data-trl="ui_save_xlsx">' + _trl('ui_save_xlsx', null, 'Save .xlsx') + '</button>' +
       '<button id="find-ask-clear" style="padding:3px 10px;font-size:11px;border:1px solid rgba(255,255,255,0.2);border-radius:6px;background:rgba(255,255,255,0.06);color:#ccc;cursor:pointer" data-trl="ui_clear">' + _trl('ui_clear', null, 'Clear') + '</button></div>' +
@@ -410,9 +475,25 @@
       var my = ++_seq;
       ui.filter = text || '';
       return askSuggest(ui.filter).then(function (list) {
-        if (my === _seq) { ui.suggestions = list; _render(); } else console.log('§ASK_SUGGEST_STALE dropped request ' + my + ' (newest ' + _seq + ')');
+        if (my === _seq) { ui.suggestions = list; _render(); _pvStart(my); } else console.log('§ASK_SUGGEST_STALE dropped request ' + my + ' (newest ' + _seq + ')');
         return list;
       });
+    }
+    // live answers beside the amber questions: ONE preview per animation frame, only for rows on screen, and a newer request cancels the rest —
+    // a stale answer must never sit under a newer question. Count-only (previewOf): no guid fetch, and a cost is never previewed (priced lazily on tap).
+    function _pvStart(seq) {
+      var ctx = _dqCtx(); if (!ctx || !window.BimDecoder) return;
+      ui.previews = ui.previews || {};
+      var todo = (ui.suggestions || []).filter(function (sg) { return sg.dq && sg.dq !== 'cost' && !(_pvKey(sg.text) in ui.previews); });
+      (function step() {
+        if (seq !== _seq || !todo.length) return;
+        var sg = todo.shift(), t0 = performance.now();
+        var r = window.BimDecoder.previewOf(sg.text, ctx, function (sql, p) { return A.db.exec(sql, p || []); });
+        ui.previews[_pvKey(sg.text)] = r ? r.text : '';
+        console.log('§ASK_DQ_PREVIEW ms=' + (performance.now() - t0).toFixed(1) + ' "' + sg.text + '" -> ' + (r ? r.text : '(none)'));
+        _render();
+        requestAnimationFrame(step);
+      })();
     }
     var hidden = [];
     function setMode(ask) {
