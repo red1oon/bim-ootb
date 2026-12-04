@@ -769,6 +769,8 @@ function setupNlp(A) {
       const nm = act.name || (act.id ? act.id.charAt(0).toUpperCase() + act.id.slice(1) : '');
       if (nm && nm.toLowerCase() === k) return { act: act, name: nm };
     }
+    const keys = typeof window._keyRows === 'function' ? window._keyRows() : [];   // the keyboard-only rows (MaxQ Movie, Populate, Zoom, Hover Name): the SAME list the Help palette shows
+    for (let j = 0; j < keys.length; j++) { const r = keys[j]; if (r && typeof r.action === 'function' && String(r.name || '').toLowerCase() === k) return { act: { fn: r.action, name: r.name }, name: r.name }; }
     return null;
   }
   // ── G16 (1) the app port (prompts/NLP_GUIDED_CATEGORIES.md §G16 (1); witness viewer/tests/witness_nl_port.js W-NL-PORT): the NL tab reads the
