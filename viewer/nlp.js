@@ -310,15 +310,51 @@ function setupNlp(A) {
     else showToast('Cost needs the Find panel', null, 'warn');
   }
 
+  // ── NL_GUIDED G12: Find's selection is the scope of the question — and NEVER invisibly (amber band chip; every answer also states it) ──
+  let _scopeOffSig = null;   // signature of the selection the user dismissed with ✕ (clears when the selection changes)
+  const _scopeSig = sc => sc ? JSON.stringify([sc.disciplines, sc.storeys, sc.type, sc.name]) : '';
+  function _scopeNow() {
+    try { const sc = typeof A.findScope === 'function' ? A.findScope() : null;
+      if (!sc) return null; if (_scopeOffSig && _scopeOffSig === _scopeSig(sc)) return null; return sc; } catch (e) { return null; }
+  }
+  const band = document.createElement('div');
+  band.id = 'nlp-band';
+  band.style.cssText = 'position:fixed;top:72px;left:0;right:0;z-index:20;display:none;gap:6px;flex-wrap:wrap;' +
+    'background:rgba(60,40,0,0.82);padding:4px 12px;border-bottom:1px solid rgba(255,179,0,0.5)';   // amber = your move
+  document.body.appendChild(band);
+  function _bandChip(label, onTap, title) {
+    const b = document.createElement('button');
+    b.textContent = label; if (title) b.title = title;
+    b.style.cssText = 'background:#3a2a00;color:#ffc107;border:1px solid #ffb300;border-radius:12px;padding:3px 10px;font-size:11px;cursor:pointer;white-space:nowrap';
+    b.onclick = e => { e.stopPropagation(); onTap(); }; return b;
+  }
+  let _chooserOn = false;   // the chooser stays until the user taps a choice or types again — focus/tap redraws must not erase it
+  function _renderBand() {
+    if (_chooserOn) return;
+    const sc = _barVisible ? _scopeNow() : null;
+    band.innerHTML = '';
+    if (!sc) { band.style.display = 'none'; return; }
+    const lab = BimDecoder.scopeLabel ? BimDecoder.scopeLabel(sc) : '';
+    band.appendChild(_bandChip('In: ' + lab + '  \u00d7', () => { _scopeOffSig = _scopeSig(A.findScope && A.findScope()); _renderBand(); },
+      'Questions are asked within what Find has selected. Tap to ask the whole building instead.'));
+    band.style.display = 'flex';
+  }
+  function _showChooser(text, d) {
+    _chooserOn = true; band.innerHTML = ''; band.style.display = 'flex';
+    d.choose.forEach(c => band.appendChild(_bandChip(c.label, () => {
+      if (!c.scope) _scopeOffSig = _scopeSig(A.findScope && A.findScope());   // building-wide: drop the scope for this ask
+      _chooserOn = false; _renderBand(); executeQuery(text);
+    })));
+  }
   function executeQuery(text) {
     if (!A.db) { showToast('No building loaded', null, 'warn'); return; }
     // NLP2026: typed natural-language decoder (decoder.js). Tries first; on no-match it
     // falls through to the legacy regex PATTERNS below. See decoder.js "HOW TO USE".
     if (typeof BimDecoder !== 'undefined') {
       try {
-        const d = BimDecoder.decode(text, Object.assign({ storeys: _nlpStoreys(), countExpr: ProvTotals.count(A.db, 'guid', 'decoder') }, _nlpVocab()));
+        const d = BimDecoder.decode(text, Object.assign({ storeys: _nlpStoreys(), countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow() }, _nlpVocab()));
         if (d && d.refuse) {   // NL_DECODER_GUARD: said so honestly — the legacy regex below must NOT guess at it
-          clearHighlights(); showToast(d.desc, null, 'warn'); _nlpMissLog(text, d);
+          clearHighlights(); showToast(d.desc, null, 'warn'); if (d.needs !== 'choose') _nlpMissLog(text, d); else _showChooser(text, d);
           console.log('[NLP2026] §NLP_REFUSE needs=' + d.needs + (d.unknown && d.unknown.length ? ' unknown=' + d.unknown.join(',') : '') + ' "' + String(text).substring(0, 60) + '"');
           return;
         }
@@ -557,6 +593,10 @@ function setupNlp(A) {
 
   document.body.appendChild(bar);
   document.body.appendChild(chips);
+  // the scope chip follows Find's selection — event-driven (no timer, S286 idle gate): on focus, typing, and after any tap while the bar is open
+  input.addEventListener('focus', _renderBand);
+  input.addEventListener('input', function () { _chooserOn = false; _renderBand(); });
+  document.addEventListener('pointerup', function () { if (_barVisible) setTimeout(_renderBand, 60); });
 
   // ── History ──
   const HISTORY_KEY = 'bim_nlp_history';
@@ -670,7 +710,9 @@ function setupNlp(A) {
       input.style.fontStyle = 'normal';
       input.style.color = '#fff';
       input.focus();
+      _renderBand();
     } else {
+      _chooserOn = false; band.style.display = 'none';
       dismissToast();
       dismissHistory();
       if (_listening && _recognition) _recognition.stop();
