@@ -807,6 +807,36 @@
       }
     }
 
+    // ── ERPSecurity §33: KEMKEY + the post-quantum rotation ──
+    // selfKem: a known, non-revoked device with a DH key and a KEM seed whose roster record has no `kem` publishes its own KEMKEY once (accepted or not, never re-issued)
+    async function selfKem() {
+      if (!self.kemSeed || !self.kemPub || !self.dhPrivateKey) return false;
+      var R = (await cur()).roster, me = R.ok && R.devices[self.kid]; if (!me || !R.encrypted || me.kem || !me.dh || R.revokes[self.kid] != null) return false;
+      if (rowsOf("SELECT op_hash, envelope FROM cl_op WHERE author_kid=? AND op_type='KEMKEY'", [self.kid]).length) return false;
+      await author({ target: { table: 'comm_device_kem', uu: await ROS.kemUU(space, self.kid) }, refs: [await ROS.devUU(self.kid)], body: { op_type: 'KEMKEY',      // refs: read the device record, so the fold places KEMKEY after the ENROLL (nothing on that record reads KEMKEY back)
+        params: { kid: self.kid, kem_pk: self.kemPub } } });
+      log('§PQ_KEMKEY published kid=' + self.kid.slice(0, 12)); return true;
+    }
+    // pqStatus: is the NEWEST epoch's key exposed? One classic grant of it on the carrier (to any device, revoked or not) is enough to expose it.
+    async function pqStatus() {
+      var R = (await cur()).roster, ep = R.epoch, out = { epoch: ep, devices_no_kem: [], classic_newest: [], aud_classic_newest: 0, newest_hybrid: false };
+      Object.keys(R.devices).sort().forEach(function (k) { if (R.revokes[k] == null && R.devices[k].dh && !R.devices[k].kem) out.devices_no_kem.push(k); });
+      R.grants.forEach(function (g) { if (g.epoch !== ep || g.kem_ct) return; if (g.aud) out.aud_classic_newest++; else if (out.classic_newest.indexOf(g.kid) < 0) out.classic_newest.push(g.kid); });
+      out.newest_hybrid = ep > 0 && !out.classic_newest.length && !out.aud_classic_newest;
+      log('§PQ_STATUS kid=' + self.kid.slice(0, 12) + ' epoch=' + ep + ' newest_hybrid=' + out.newest_hybrid + ' classic_newest=' + out.classic_newest.length + ' aud_classic_newest=' + out.aud_classic_newest + ' devices_no_kem=' + out.devices_no_kem.length);
+      return out;
+    }
+    // pqRotate (admin, EXPLICIT - not automatic, see §33: the opaque relay needs the rollover note first): epoch n+1, granted to every non-revoked device, hybrid where the roster has `kem`
+    async function pqRotate() {
+      var R = (await cur()).roster, role = R.ok && R.devices[self.kid] ? R.roleAt(self.kid, selfRow().next_seq) : null;
+      if (!R.ok || !R.encrypted || !role || !role.comm_admin || !self.dhPrivateKey || R.revokes[self.kid] != null) { log('§PQ_ROTATE refused kid=' + self.kid.slice(0, 12) + ' reason=not-admin-or-not-encrypted'); return { rotated: false, reason: 'not-admin-or-not-encrypted' }; }
+      var epoch = R.epoch + 1, key = await _newSpaceKey(), n = 0, hy = 0;
+      await author({ target: { table: 'comm_epoch', uu: await ROS.epochUU(space, epoch) }, body: { op_type: 'REKEY', params: { epoch: epoch, excludes: [] } } });
+      for (var k of Object.keys(R.devices).sort()) { if (R.revokes[k] != null || !R.devices[k].dh) continue; await grantKey(k, R.devices[k].dh, epoch, key, undefined, undefined, R.devices[k].kem); n++; if (R.devices[k].kem && KEM) hy++; }
+      log('§PQ_ROTATE kid=' + self.kid.slice(0, 12) + ' epoch=' + epoch + ' grants=' + n + ' hybrid=' + hy + ' classic=' + (n - hy));
+      await audKeys(null);                                               // §45.11: the audience keys of the new epoch, granted the same way
+      return { rotated: true, epoch: epoch, grants: n, hybrid: hy };
+    }
     // admin/same-person housekeeping at the start of a visit (§13.2): (1) a revoked device that held a key → REKEY epoch n+1 and
     // grant it to every non-revoked device; (2) any epoch key I hold that an eligible device still lacks → grant it.
     async function autoKeys(rep) {
@@ -917,6 +947,7 @@
         restorePending = rn0 < rHead.seq; last = null;
         log('§COMM_RESTORE kid=' + self.kid + ' own_ops=' + rn0 + ' head_seq=' + rHead.seq + ' next_seq=' + (rtop + 1) + ' pending=' + restorePending);
       } else if (restorePending && _q(db, 'SELECT COUNT(*) AS n FROM cl_op WHERE author_kid=?', [self.kid])[0].n >= (selfRow().next_seq - 1)) { restorePending = false; log('§COMM_RESTORE kid=' + self.kid + ' complete'); }
+      await selfKem();                                                   // §33: a device enrolled before §31 tells the roster its KEM key, once
       await autoKeys(rep);
       // 2. send my news
       var nb = await bundleNew();
@@ -1076,7 +1107,7 @@
     }
 
     return { kid: self.kid, space: space, db: db, author: author, authorMany: authorMany, ingest: ingest, order: order, frontier: frontier, versions: versions, gaps: gaps,
-             genesis: genesis, baseInfo: baseInfo, planTrust: planTrust, planTrustInfo: planTrustInfo, anchor: anchor, publishAnchor: publishAnchor, addPerson: addPerson, enroll: enroll, setRole: setRole, revoke: revoke, setPolicy: setPolicy, publishStatement: publishStatement, policy: policy, visitOffset: visitOffset, versionState: versionState, refold: refold,
+             genesis: genesis, baseInfo: baseInfo, planTrust: planTrust, planTrustInfo: planTrustInfo, anchor: anchor, publishAnchor: publishAnchor, addPerson: addPerson, enroll: enroll, pqStatus: pqStatus, pqRotate: pqRotate, setRole: setRole, revoke: revoke, setPolicy: setPolicy, publishStatement: publishStatement, policy: policy, visitOffset: visitOffset, versionState: versionState, refold: refold,
              checkpoint: checkpoint, cosign: cosign, claim: claim, claimOf: claimOf, claims: claims, claimNotices: claimNotices, checkpointInfo: checkpointInfo, checkpointDue: checkpointDue,
              keyring: keyring, audKeyring: audKeyring, sealed: function () { return _q(db, 'SELECT op_hash, epoch, bundle FROM cl_sealed'); },
              bundleNew: bundleNew, readBundle: readBundle, signedHead: signedHead, sync: sync, setMailbox: setMailbox, delivery: delivery, placedEnvelopes: placedEnvelopes,

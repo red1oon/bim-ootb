@@ -73,8 +73,8 @@ async function world(E) {
     if (typeof S.setMailbox === 'function') S.setMailbox(hostCfg(w)); return S; };
   w.S = devs.map(function (d, i) { return w.open(i); });
   var H = w.S[0]; await H.genesis(sp.params);
-  for (var j = 1; j <= K; j++) { await H.addPerson({ person_uu: devs[j].person_uu, name: 'Station ' + j, ad_role_id: 200, comm_admin: false }); await H.enroll(devs[j].kid, devs[j].pubJwk, devs[j].person_uu, devs[j].dhPubJwk); }
-  await H.enroll(devs[K + 1].kid, devs[K + 1].pubJwk, devs[K + 1].person_uu, devs[K + 1].dhPubJwk);
+  for (var j = 1; j <= K; j++) { await H.addPerson({ person_uu: devs[j].person_uu, name: 'Station ' + j, ad_role_id: 200, comm_admin: false }); await H.enroll(devs[j].kid, devs[j].pubJwk, devs[j].person_uu, devs[j].dhPubJwk, devs[j].kemPub); }
+  await H.enroll(devs[K + 1].kid, devs[K + 1].pubJwk, devs[K + 1].person_uu, devs[K + 1].dhPubJwk, devs[K + 1].kemPub);
   await H.setPolicy({ epoch: 1, visit_ms: 600000 });
   await H.sync(w.relay); for (var s = 1; s < w.S.length; s++) await w.S[s].sync(w.relay); await H.sync(w.relay); for (s = 1; s < w.S.length; s++) await w.S[s].sync(w.relay);
   return w;

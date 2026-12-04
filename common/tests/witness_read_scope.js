@@ -91,10 +91,10 @@ async function founding(E, o) {
     var H = w.S[0]; await H.genesis(sp.params);
     if (o.noAud) H.setMailbox(null);                                                            // arm H: the hub enrolls without audience-key support (no pair key exists yet)
     await H.addPerson({ person_uu: devs[1].person_uu, name: 'Station X', ad_role_id: 200, comm_admin: false });
-    await H.enroll(devs[1].kid, devs[1].pubJwk, devs[1].person_uu, devs[1].dhPubJwk);
-    if (o.x2) await H.enroll(devs[3].kid, devs[3].pubJwk, devs[3].person_uu, devs[3].dhPubJwk);
+    await H.enroll(devs[1].kid, devs[1].pubJwk, devs[1].person_uu, devs[1].dhPubJwk, devs[1].kemPub);
+    if (o.x2) await H.enroll(devs[3].kid, devs[3].pubJwk, devs[3].person_uu, devs[3].dhPubJwk, devs[3].kemPub);
     await H.addPerson({ person_uu: devs[2].person_uu, name: 'Station Y', ad_role_id: 200, comm_admin: false });
-    await H.enroll(devs[2].kid, devs[2].pubJwk, devs[2].person_uu, devs[2].dhPubJwk);
+    await H.enroll(devs[2].kid, devs[2].pubJwk, devs[2].person_uu, devs[2].dhPubJwk, devs[2].kemPub);
     await H.setPolicy({ epoch: 1, visit_ms: 600000 });
     await H.sync(w.relay);
     if (o.noAud) H.setMailbox(plan !== 'office' ? hostCfg(w, { holds: o.holds }) : null);
@@ -222,7 +222,7 @@ async function armE(E, ctx) {
   w.open = function (i, oo) { var S = E.STORE.open(new SQL.Database(), { SQL: SQL, space: sp.space, self: devs[i], access: function () { return { allowed: true }; }, log: function () {} }); S.setMailbox(hostCfg(w, { all: i === 2 })); return S; };
   var H = w.open(0), X1 = w.open(1), Y = w.open(2), X = devs[1].person_uu, YP = devs[2].person_uu;
   await H.genesis(sp.params);
-  await H.addPerson({ person_uu: YP, name: 'Station Y', ad_role_id: 200, comm_admin: false }); await H.enroll(devs[2].kid, devs[2].pubJwk, YP, devs[2].dhPubJwk);
+  await H.addPerson({ person_uu: YP, name: 'Station Y', ad_role_id: 200, comm_admin: false }); await H.enroll(devs[2].kid, devs[2].pubJwk, YP, devs[2].dhPubJwk, devs[2].kemPub);
   await H.setPolicy({ epoch: 1, visit_ms: 600000 }); await H.sync(w.relay); await Y.sync(w.relay);
   async function rogueGrant(to, key) { var wr = await wrapAud(key, devs[2].dhPrivateKey, to.dhPubJwk, sp.space, 1, devs[2].kid, to.kid, 'p_' + X);
     return Y.author({ target: { table: 'comm_device', uu: await E.ROS.devUU(to.kid) }, refs: [await E.ROS.epochUU(sp.space, 1)], body: { op_type: 'KEYGRANT', params: { kid: to.kid, epoch: 1, from_kid: devs[2].kid, wrapped: wr, aud: 'p_' + X, origin: devs[2].kid } } }); }
@@ -236,7 +236,7 @@ async function armE(E, ctx) {
   var g2 = await rogueGrant(devs[0], K2); await rogueGrant(devs[2], K2); await Y.sync(w.relay); await H.sync(w.relay);
   var v2 = (await H.order()).verdict[g2.hash];
   if (!v2 || v2.verdict !== 'MERGED') return vacuous('E', 'the roster did not accept the rogue grant (' + (v2 ? v2.reason : 'none') + ') - the sealer\'s eligibility rule was not exercised');
-  await H.addPerson({ person_uu: X, name: 'Station X', ad_role_id: 200, comm_admin: false }); await H.enroll(devs[1].kid, devs[1].pubJwk, X, devs[1].dhPubJwk);
+  await H.addPerson({ person_uu: X, name: 'Station X', ad_role_id: 200, comm_admin: false }); await H.enroll(devs[1].kid, devs[1].pubJwk, X, devs[1].dhPubJwk, devs[1].kemPub);
   var dx = uid('rogue-down' + sp.space); w.addr[dx] = X;
   await H.author({ target: { table: 't_down', uu: dx }, intent: 'K2', body: { op_type: 'CRUD_CREATE', params: { fields: fields({ documentno: 'SEALNEEDLE-ROGUE-DOWN' }) } } });
   await H.sync(w.relay); await X1.sync(w.relay); var yrep = await Y.sync(w.relay); await H.sync(w.relay);
