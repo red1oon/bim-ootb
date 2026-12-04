@@ -495,10 +495,12 @@ function setupNlp(A) {
   input.placeholder = typeof _TRL!=='undefined'&&_TRL.ui_nlp_placeholder||'count doors, floor 1 walls, total cost, Find fire pump...';
   input.style.cssText = 'flex:1;background:#222;color:#fff;border:1px solid #555;border-radius:4px;' +
     'padding:8px 10px;font-size:14px;font-family:"Segoe UI",sans-serif;outline:none';
-  input.addEventListener('keydown', e => {
+  // input._kd is what the later re-wire removes — it was never assigned, so every Enter ran the query TWICE (history, highlight, and the miss log all doubled)
+  input._kd = e => {
     if (e.key === 'Enter') { e.preventDefault(); executeQuery(input.value); }
     if (e.key === 'Escape') { toggleBar(); }
-  });
+  };
+  input.addEventListener('keydown', input._kd);
   // History dropdown on arrow-down in empty input
   input.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' && !input.value) { showHistory(); e.preventDefault(); }
