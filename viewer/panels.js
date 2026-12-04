@@ -581,7 +581,7 @@ function setupPanels(A) {
     existing.appendChild(closeBtn);
 
     // Slider row helper — icon + range + fade-value
-    function sliderRow(iconName, sliderId, valId, min, max, val, step, onInput) {
+    function sliderRow(iconName, sliderId, valId, min, max, val, step, onInput, ctl) {
       var row = document.createElement('div');
       row.className = 'bim-slider-row';
       // Icon button
@@ -606,7 +606,10 @@ function setupPanels(A) {
         if (fadeTimer) clearTimeout(fadeTimer);
         fadeTimer = setTimeout(function() { valSpan.classList.remove('visible'); }, 1000);
         if (onInput) onInput(inp.value);
+        if (ctl && window.PanelControls) PanelControls.notify('palette', ctl.id);
       });
+      if (ctl && window.PanelControls) PanelControls.declare('palette', { id: ctl.id, label: ctl.label, type: 'range', min: min, max: max, step: step, get: ctl.get,
+        set: function(v) { inp.value = String(v); if (onInput) onInput(inp.value); } });
       // Show value on pointerdown too
       inp.addEventListener('pointerdown', function() { valSpan.classList.add('visible'); });
       return row;
@@ -615,7 +618,7 @@ function setupPanels(A) {
     // Row 1: Palette / Color Studio (ambience 0-100)
     existing.appendChild(sliderRow('palette', 'sunglass-slider', 'sunglass-val', 0, 100, 0, 1, function(v) {
       if (typeof updateAmbience === 'function') updateAmbience(v);
-    }));
+    }, { id: 'ambience', label: 'Ambience', get: function() { return Number(A._ambienceTick || 0); } }));
 
     // Separator
     var sep = document.createElement('hr');
@@ -625,19 +628,19 @@ function setupPanels(A) {
     // Row 2: Sun (0-5.0)
     existing.appendChild(sliderRow('sun', 'sl-sun', 'sl-sun-val', 0, 5.0, 1.4, 0.05, function(v) {
       if (typeof updateLighting === 'function') updateLighting('sun', v);
-    }));
+    }, { id: 'sun', label: 'Sun', get: function() { return A.sun.intensity; } }));
     // Row 3: Aperture / Exposure (0.1-3.0)
     existing.appendChild(sliderRow('sunDim', 'sl-exposure', 'sl-exposure-val', 0.1, 3.0, 0.45, 0.05, function(v) {
       if (typeof updateLighting === 'function') updateLighting('exposure', v);
-    }));
+    }, { id: 'exposure', label: 'Exposure', get: function() { return A.renderer.toneMappingExposure; } }));
     // Row 4: Ambient (0-2.0)
     existing.appendChild(sliderRow('lightbulb', 'sl-ambient', 'sl-ambient-val', 0, 2.0, 0.25, 0.01, function(v) {
       if (typeof updateLighting === 'function') updateLighting('ambient', v);
-    }));
+    }, { id: 'ambient', label: 'Ambient', get: function() { return A.ambient.intensity; } }));
     // Row 5: Hemisphere (0-2.0)
     existing.appendChild(sliderRow('sunrise', 'sl-hemi', 'sl-hemi-val', 0, 2.0, 0.40, 0.01, function(v) {
       if (typeof updateLighting === 'function') updateLighting('hemi', v);
-    }));
+    }, { id: 'hemi', label: 'Hemisphere', get: function() { return A.hemi.intensity; } }));
 
     // §SHADOW-GROUND MERGE (PILL_DRAWER_REORGANIZATION.md): the old separate 4-button Ground
     // picker (None/Grass/Earth/Paved) is REMOVED here — replaced by the single Shadow+Ground
@@ -1982,6 +1985,9 @@ function setupPanels(A) {
         });
       }, 0);
 
+      if (window.PanelControls) PanelControls.declare('palette', { id: 'shadow', label: 'Shadow + Ground', type: 'choice', options: [{ value: 'off', label: 'Off' }, { value: 'earth', label: 'Earth' }, { value: 'grass', label: 'Grass' }, { value: 'paved', label: 'Paved' }],
+        get: function() { return A._shadowGroundKey || 'off'; },
+        set: function(v) { for (var i = 0; i < 4 && (A._shadowGroundKey || 'off') !== v; i++) act.fn(); _paint(); } });
       function _paint() {
         var cur = A._shadowGroundKey || 'off';
         _keys.forEach(function(key) {
@@ -1989,6 +1995,7 @@ function setupPanels(A) {
         });
         row.classList.toggle('active', cur !== 'off');
         console.log('§SHADOW_GROUND_SWATCH key=' + cur);
+        if (window.PanelControls) PanelControls.notify('palette', 'shadow');
       }
       row._sync = _paint;
       // Re-paint whenever the ground texture actually changes (A._applyGroundTexture already
@@ -2100,6 +2107,11 @@ function setupPanels(A) {
       var audioAct = _actionById('audio');
       if (audioAct) panel.appendChild(_buildDrawerActionRow(audioAct));
 
+      if (window.PanelControls) [['night', 'Night'], ['background', 'Reverse background'], ['audio', 'Sound FX']].forEach(function(p) {
+        var act = _actionById(p[0]); if (!act || (act.platform === 'desktop' && window._isMobile)) return;
+        var on = function() { try { return !!act.isActive(); } catch (e) { return false; } };
+        PanelControls.declare('palette', { id: p[0], label: p[1], type: 'toggle', get: on, set: function(v) { if (on() !== !!v) act.fn(); } });
+      });
       console.log('§VISUALFX_EXTEND rows=4');
     }
     _extendVisualFxPanel();

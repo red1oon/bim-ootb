@@ -867,6 +867,10 @@ function setupNlp(A) {
       if (m.type !== 'hello') _portCheck();   // G16 (1): a building change since the last announcement → `state` first
       if (m.type === 'query') { _portQuery(m); return; }
       if (m.type === 'select') { _portSelect(m); return; }
+      if (m.type === 'controls' || m.type === 'set') {   // G17 (B): panel_controls_port.js (lazy)
+        if (A.lazy) A.lazy('nlcontrols').then(() => NlControls.handle(m, x => _linkCh.postMessage(x))).catch(e => console.log('§NL_PORT controls ' + e.message));
+        return;
+      }
       if (m.type === 'run' && typeof m.name === 'string' && m.name.trim()) {   // G16: a feature by its EXACT registry name (same gate as ask); never the NL path
         const f = _linkFeature(m.name);
         console.log('[NLP2026] §NL_PORT run "' + m.name.substring(0, 60) + '" -> ' + (f ? 'feature' : 'none'));
