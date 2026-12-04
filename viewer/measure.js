@@ -210,6 +210,10 @@ function setupMeasure(A) {
     return ((rules && rules.clash_rules) || []).filter(function(r) { var s = r.source && r.source.discipline, t = r.target && r.target.discipline;
       return (s === discA && t === discB) || (s === discB && t === discA); })[0] || null; };
   A._pairTolerance = function(rules, discA, discB) { return A._clashTolerance(A._clashRuleFor(rules, discA, discB)); };
+  // G17 (B): A._clashTol is set in _revealClashes, so the control exists while a pair's list is open
+  if (window.PanelControls) PanelControls.declare('clash', { id: 'tolerance', label: 'Tolerance', type: 'range', min: 1, max: 100, step: 1,
+    available: function() { return !!(A._clashTol && A._clashListDiv); }, get: function() { return Math.round(A._clashTol.rule.tolerance_m * 1000); },
+    set: function(v) { A._clashTol.apply(v); } });
 
   A._clashWhereParts = function(rules, discA, discB) {
     A._ensureClashIndexes();
@@ -822,16 +826,12 @@ function setupMeasure(A) {
       if (entry && A._openJsonEditor) { console.log('§CLASH_TOL_SOURCING open clash_rules editor'); A._openJsonEditor(entry); }
     });
 
-    // Tolerance slider — re-query on change
+    // Tolerance slider — re-query on change (G17 (B): applyTol = the slider's `change` and the NL `set`)
     var slider = listDiv.querySelector('#clash-tol-slider');
     if (slider && pairRule) {
-      slider.addEventListener('input', function() {
-        var valEl = listDiv.querySelector('#clash-tol-val');
-        if (valEl) valEl.textContent = slider.value + 'mm';
-      });
-      slider.addEventListener('change', function() {
-        pairRule.tolerance_m = parseInt(slider.value) / 1000;
-        console.log('§CLASH_TOL_SLIDER ' + (pairLabel || '') + ' to ' + slider.value + 'mm');
+      var applyTol = function(mm) {
+        pairRule.tolerance_m = mm / 1000;
+        console.log('§CLASH_TOL_SLIDER ' + (pairLabel || '') + ' to ' + mm + 'mm');
         // §S278: Save list position before rebuild (preserves drag state)
         var prevRect = listDiv.getBoundingClientRect();
         // Re-query with new tolerance (keep matrix open)
@@ -853,7 +853,14 @@ function setupMeasure(A) {
             if (!A._currentClashStorey) A._countClashesAsync(rules, parts[0], parts[1]).catch(A._clashIndexFailed);
           }, A._clashIndexFailed);
         }
+      };
+      slider.addEventListener('input', function() {
+        var valEl = listDiv.querySelector('#clash-tol-val');
+        if (valEl) valEl.textContent = slider.value + 'mm';
       });
+      slider.addEventListener('change', function() { applyTol(parseInt(slider.value)); });
+      A._clashTol = { rule: pairRule, apply: function(mm) { slider.value = String(mm); var valEl = listDiv.querySelector('#clash-tol-val'); if (valEl) valEl.textContent = mm + 'mm'; applyTol(mm); } };
+      if (window.PanelControls) PanelControls.notify('clash', 'tolerance');
     }
 
     // Click handler — left-click row to fly, right-click/long-press/double-tap row to toggle status
@@ -1066,6 +1073,7 @@ function setupMeasure(A) {
     }
     if (A.markDirty) A.markDirty();
     console.log('§CLASH_DISMISS' + (keepMatrix ? ' (kept matrix+list)' : ''));
+    if (window.PanelControls) PanelControls.notify('clash', 'tolerance');
   };
 
   A.toggleMeasure = function() {
