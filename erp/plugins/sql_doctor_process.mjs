@@ -129,12 +129,15 @@ export async function activate(ctx) {
           const c = b.card, when = typeof c.at === 'number' ? new Date(c.at).toISOString().replace('T', ' ').slice(0, 19) : String(c.at || '?');
           self.addLog('[' + id + '] made by transaction ' + c.seq + ' of ' + N + ': ' + c.label + ' (by ' + (c.actor || '?') + ', at ' + when + '): ' + c.ops + ' ops on ' + c.tables.map((t) => t.table).join(', '));
           if (h.fold) follow.push({ line: self.logs.length - 1, label: 'Prove', ad_process_id: V_ID, params: { Check: id, TableName: self.TableName, RecordKey: self.RecordKey, ColumnName: self.ColumnName, TxnNo: c.seq } });   // §D11.21: is it fixed by the code running now?
-          let zl = 0;
-          c.tables.forEach((t) => t.rows.forEach((row) => {
-            if (zl >= 10 || !/^\d+$/.test(String(row.key))) return; zl++;
-            const cols = row.cols.map((x) => x.col).filter((x) => x !== 'updated' && x !== 'updatedby').slice(0, 6).join(', ');
-            self.addLog(0, null, null, '[' + id + '] ' + (row.kind === 'CREATE' ? 'created' : row.kind === 'DELETE' ? 'deleted' : 'changed') + ' by it: ' + t.table + ' ' + row.key + (cols ? ' (' + cols + ')' : ''), D.tableId(t.table) || 0, Number(row.key));
-          }));
+          // one line per op of the culprit, each with its record: a row CREATED in the page has no key in its op, the page's fold keys it -<kernel_ops id> (crud_core listTip), and the
+          //   group's row ids are known (entries meta.rows) - so a created row is NAMED and linked, never skipped (found by the Film 7 v2 shoot, 2026-12-04: it was left out)
+          let zl = 0; const en = E[c.seq - 1], rids = (en.meta && en.meta.rows) || [];
+          M['oplog.js'].resolveEntry(en).forEach((r) => {
+            const key = r.id != null && typeof r.id !== 'object' ? r.id : (h.fold && rids[r.i] != null ? -Number(rids[r.i]) : null);
+            if (zl >= 10 || key == null || !/^-?\d+$/.test(String(key))) return; zl++;
+            const cols = Object.keys(r.kind === 'CREATE' ? r.fields || {} : r.changes || {}).filter((x) => x !== 'updated' && x !== 'updatedby' && !/_uu$/.test(x)).slice(0, 6).join(', ');
+            self.addLog(0, null, null, '[' + id + '] ' + (r.kind === 'CREATE' ? 'created' : r.kind === 'DELETE' ? 'deleted' : 'changed') + ' by it: ' + r.table + ' ' + key + (cols ? ' (' + cols + ')' : ''), D.tableId(r.table) || 0, Number(key));
+          });
         } else self.addLog('[' + id + '] Blame INCONCLUSIVE: ' + b.why);
         self.addLog('[' + id + '] ' + b.probes + ' probes (bound ' + bound + ') over ' + N + ' transactions on a copy, ' + ms + ' ms. Nothing was changed.');
         console.log('§DOCTOR-BLAME check=' + id + ' target=' + tkey + ' seen=' + (seen ? 'Y' : 'N') + ' verdict=' + b.verdict + ' culprit=' + (b.seq || '-') + ' of=' + N + ' probes=' + b.probes + ' bound=' + bound + ' books=' + (h.fold ? 'page-fold folds=' + rw.stats.folds : 'op-replay reopened=' + (rw.stats.reopened || 0)) + ' ms=' + ms + ' baseBytes=' + bytes.length + ' ops=0' + (b.verdict === 'FOUND' ? '' : ' why="' + b.why + '"'));

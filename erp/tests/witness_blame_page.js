@@ -76,6 +76,8 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
   say('§BLP-B3 expected=' + J(expO) + ' clicked=' + J(bO.hit) + ' ' + (bO.line || 'NO §DOCTOR-BLAME LINE')); (bO.rows || []).forEach((r) => say('  §BLP-ROW ' + r));
   // §D11.20 tightened B3: the books after transaction n are the page's OWN fold, so a row CREATED in the page is FOUND at its group (it was INCONCLUSIVE with the op replay, §D11.18 RESULT (1))
   check('B3-created-row-found', 'for a row CREATED in the page Blame names its own group ' + expO.pos + ' of ' + expO.of + ' on the page\'s fold (measured: ' + (mO[1] || 'no run') + ' ' + (mO[2] || '') + ')', !!bO.hit && mO[1] === 'FOUND' && Number(mO[2]) === expO.pos && Number(mO[3]) === expO.of && /books=page-fold/.test(bO.line), { expO, line: bO.line, hit: bO.hit });
+  // B6 (found by the Film 7 v2 shoot): the culprit's records are each named, a row CREATED in the page included (key -<kernel_ops id>), never skipped
+  check('B6-created-row-named', 'Blame on the created orphan line names it: a "created by it: c_invoiceline -N" line (the planted UPDATE names "changed by it: c_invoice ' + inv[0][0] + '")', (bO.rows || []).some((r) => /created by it: c_invoiceline -\d+/.test(r)) && (bP.rows || []).some((r) => new RegExp('changed by it: c_invoice ' + inv[0][0] + ' ').test(r)), { bO: (bO.rows || []).slice(0, 4), bP: (bP.rows || []).slice(0, 4) });
   check('B1-page-fold', 'the B1 run used the page\'s own fold (books=page-fold), not the op replay', /books=page-fold/.test(bP.line || ''), bP.line);
   const cost = /of=(\d+) .*ms=(\d+)/.exec(bP.line || '') || [];
   say('§BLP-B4 transactions=' + (cost[1] || '?') + ' blame_ms=' + (cost[2] || '?') + ' (the in-page cost, logged, not judged)');
