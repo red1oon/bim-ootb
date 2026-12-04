@@ -57,6 +57,10 @@
     conduit: ['conduit', 'cabletray'], furniture: ['furniture', 'furnishing'],
     equipment: ['equipment', 'device', 'unit'], plate: ['plate'],
     covering: ['covering', 'ceiling'], sprinkler: ['sprinkler', 'firesuppression'],
+    // NL_DECODER_GUARD I3 — IFC-schema classes present in the real DBs that no plain word reached
+    transport: ['transport'], toilet: ['sanitaryterminal'], pipefitting: ['pipefitting'], ductfitting: ['ductfitting'],
+    pipesegment: ['pipesegment'], ductsegment: ['ductsegment'], airterminal: ['airterminal'], curtainwall: ['curtainwall'],
+    opening: ['opening'], footing: ['footing'], ramp: ['ramp'], alarm: ['alarm'], proxy: ['proxy'],
   };
   const PLURALS = {
     beams: 'beam', columns: 'column', walls: 'wall', slabs: 'slab', doors: 'door',
@@ -66,6 +70,28 @@
     fixtures: 'light', fittings: 'fitting', plates: 'plate', coverings: 'covering',
     ceilings: 'covering', sprinklers: 'sprinkler',
   };
+  // NL_DECODER_GUARD I3 — words users actually say → canonical key (explicit; reversing SYNONYMS would turn 'floor' into a slab)
+  const ALIAS = {
+    luminaire: 'light', pillar: 'column', partition: 'wall', doorway: 'door', staircase: 'stair', handrail: 'railing',
+    balustrade: 'railing', ductwork: 'duct', piping: 'pipe', switchboard: 'panel', socket: 'outlet', cabletray: 'conduit',
+    lift: 'transport', elevator: 'transport', escalator: 'transport', wc: 'toilet', basin: 'toilet', sink: 'toilet',
+    diffuser: 'airterminal', grille: 'airterminal', foundation: 'footing', ceiling: 'covering', furnishing: 'furniture',
+  };
+  // Malay (Terminal/LTU are Malaysian) → English token, applied before everything else
+  const MALAY = {
+    pintu: 'door', tingkap: 'window', dinding: 'wall', tiang: 'column', tangga: 'stair', paip: 'pipe', lampu: 'light',
+    kipas: 'fan', pam: 'pump', bumbung: 'roof', siling: 'ceiling', lif: 'lift', tandas: 'toilet', rasuk: 'beam', papak: 'slab',
+    senarai: 'list', tunjuk: 'show', jumlah: 'total', kos: 'cost', dan: 'and', di: 'on', pada: 'on', semua: 'all', luas: 'area', panjang: 'length',
+  };
+  const PHRASES = [[/\bpipe fittings?\b/g, 'pipefitting'], [/\bduct fittings?\b/g, 'ductfitting'], [/\bpipe segments?\b/g, 'pipesegment'],
+    [/\bduct segments?\b/g, 'ductsegment'], [/\bair terminals?\b/g, 'airterminal'], [/\bcurtain walls?\b/g, 'curtainwall'],
+    [/\bsanitary terminals?\b/g, 'toilet'], [/\bfire suppression\b/g, 'sprinkler'], [/\blight fixtures?\b/g, 'light'],
+    [/\bberapa banyak\b/g, 'how many'], [/\bapa ada\b/g, 'what']];
+  // words that are structure, not content: verbs, quantity/rank/cost cues, storey words, glue. Anything else must be a noun/discipline/material/number.
+  const GLUE = new Set(('how many much number count counts total tally quantity qty show list where find display highlight select view cost costs price priced ' +
+    'value worth budget expensive most least fewest highest lowest biggest largest smallest commonest common predominant element elements type types discipline ' +
+    'disciplines storey storeys story stories floor floors level levels lvl aras våning vaning plan etasje etage between and or to not except excluding other ' +
+    'besides apart from ground basement cellar roof attic gf g/f area length volume by per at stuff things items objects protection top').split(' '));
   const DISC_MAP = {
     structure: 'STR', structural: 'STR', str: 'STR',
     architecture: 'ARC', architectural: 'ARC', arc: 'ARC',
@@ -78,7 +104,8 @@
   const FILLER = new Set(['me', 'all', 'the', 'a', 'an', 'of', 'are', 'is', 'there',
     'please', 'kindly', 'just', 'do', 'we', 'have', 'i', 'want', 'to', 'see', 'get',
     'give', 'tell', 'whats', 'what', 's', 'in', 'on', 'this', 'building', 'now',
-    'with', 'for', 'my', 'our', 'any', 'some', 'every', 'each', 'that', 'has', 'which']);
+    'with', 'for', 'my', 'our', 'any', 'some', 'every', 'each', 'that', 'has', 'which',
+    'can', 'you', 'could', 'would', 'like', 'know', 'need', 'looking', 'look', 'it', 'its', 'be', 'been', 'if', 'then', 'also', 'does', 'did', 'made']);
   const UOM = { area: 'M2', length: 'M', volume: 'M3' };
 
   function singularize(w) {
@@ -87,8 +114,9 @@
     if (l.endsWith('s') && l.length > 3) return l.slice(0, -1);
     return l;
   }
+  function canon(t) { const s = singularize(t); return SYNONYMS[s] ? s : (ALIAS[s] || null); }
   function ifcLike1(token) {
-    const s = singularize(token);
+    const s = canon(token) || singularize(token);
     const syns = SYNONYMS[s] || [s];
     return { sql: '(' + syns.map(() => 'LOWER(ifc_class) LIKE ?').join(' OR ') + ')', params: syns.map(t => '%' + t + '%'), label: s };
   }
@@ -103,11 +131,12 @@
   }
 
   // ── multi-noun (compound) ──
-  function extractNouns(tokens) {
+  function extractNouns(tokens, classMap) {
     const hits = [], seen = new Set();
     for (const t of tokens) {
-      const s = singularize(t);
-      if ((SYNONYMS[s] || PLURALS[t]) && !seen.has(s)) { seen.add(s); hits.push(ifcLike1(t)); }
+      const s = singularize(t), c = canon(t);
+      if (c && !seen.has(c)) { seen.add(c); hits.push(ifcLike1(t)); }
+      else if (!c && classMap && classMap[s] && !seen.has(s)) { seen.add(s); hits.push({ sql: 'LOWER(ifc_class) = ?', params: [classMap[s]], label: s }); }
     }
     if (!hits.length) return null;
     return {
@@ -163,6 +192,73 @@
     return { sql, params: parts, label: (negate ? 'not ' : '') + t.label, negate };
   }
 
+
+  // ═══ NL_DECODER_GUARD (prompts/NLP_DECODER_GUARD.md) — never answer a question we did not understand ═══
+  // Damerau-Levenshtein ≤ 1 (substitution / insertion / deletion / adjacent swap)
+  function near1(a, b) {
+    if (a === b) return true;
+    const la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 1) return false;
+    let i = 0; while (i < la && i < lb && a[i] === b[i]) i++;
+    if (la === lb) {
+      if (a.slice(i + 1) === b.slice(i + 1)) return true;                                   // substitution
+      return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);   // swap
+    }
+    return la > lb ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i);          // insertion / deletion
+  }
+  const _words = o => Object.keys(o);
+  const STATIC_VOCAB = (() => { const v = new Set();
+    [..._words(SYNONYMS), ..._words(ALIAS), ..._words(PLURALS), ..._words(DISC_MAP), ...GLUE].forEach(w => { if (w.length >= 4) { v.add(w); if (!w.endsWith('s')) v.add(w + 's'); } });
+    return v; })();
+  function mineCtx(ctx) {
+    const classMap = {}, extra = [];
+    (ctx.classes || []).forEach(c => { if (!c) return; const k = String(c).replace(/^Ifc/i, '').toLowerCase(); classMap[k] = String(c).toLowerCase();
+      const parts = String(c).replace(/^Ifc/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+      if (parts.indexOf(' ') > 0) extra.push([new RegExp('\\b' + parts.replace(/ /g, ' ') + 's?\\b', 'g'), k]); });
+    const mat = new Set();
+    (ctx.materials || []).forEach(m => String(m || '').toLowerCase().split(/[^a-z]+/).forEach(w => { if (w.length >= 4) mat.add(w); }));
+    return { classMap, phrases: extra, mat };
+  }
+  function isKnown(t, M, topOk) {
+    if (/^\d+(st|nd|rd|th)?$/.test(t) || FILLER.has(t) || WORDNUM[t] || DISC_MAP[t]) return true;
+    if (t === 'top') return topOk;
+    if (GLUE.has(t) || canon(t)) return true;
+    const s = singularize(t);
+    return !!(M.classMap[s] || M.mat.has(t) || M.mat.has(s));
+  }
+  // → { clean, tokens (normalised, typos fixed), fixes:[[from,to]], unknown:[], suggest:[[from,[w…]]] }
+  function prepare(text, ctx) {
+    const M = mineCtx(ctx);
+    let clean = String(text || '').toLowerCase().replace(/[?.!,;:'"]/g, ' ').replace(/\s+/g, ' ').trim();
+    for (const [re, to] of PHRASES.concat(M.phrases)) clean = clean.replace(re, to);
+    let tokens = clean.split(' ').filter(Boolean).map(w => MALAY[w] || w);
+    clean = tokens.join(' ').replace(/\bhow many\b/g, 'how many');           // 'how many' may be two Malay tokens already folded
+    tokens = clean.split(' ').filter(Boolean);
+    const pre = clean;   // refusal cues are read BEFORE typo-fixing: 'rooms' must not be "corrected" to 'roofs'
+    const topOk = /\btop(?!\s+(?:floor|level|storey|story))\b/.test(clean);
+    const fixes = [], unknown = [], suggest = [];
+    const vocab = new Set(STATIC_VOCAB); Object.keys(M.classMap).forEach(k => vocab.add(k)); M.mat.forEach(w => vocab.add(w));
+    tokens = tokens.map(t => {
+      if (isKnown(t, M, topOk)) return t;
+      if (t.length >= 5 && !/\d/.test(t)) {   // len>=5: 'room'→'roof' is distance 1 and would be a silent-wrong
+        const c = [];
+        vocab.forEach(w => { if (w[0] === t[0] || (w[1] === t[0] && w[0] === t[1])) if (near1(t, w)) c.push(w); });
+        const ones = [...new Set(c.map(singularize))];
+        if (ones.length === 1) { fixes.push([t, c[0]]); return c[0]; }
+        if (ones.length > 1) { suggest.push([t, ones]); }
+      }
+      unknown.push(t); return t;
+    });
+    clean = tokens.join(' ');
+    return { clean, pre, tokens, fixes, unknown, suggest, M };
+  }
+  const RX_FOLLOWUP = /^(and|also|what about|how about|then)\b/;
+  const RX_ACTION = /\b(hide|isolate|export|delete|remove|rename|edit|print)\b/;
+  const RX_JUDGE = /\b(complian\w*|enough|should|reduce|improve|recommend\w*|advise|suggest\w*|safe|safety|legal|permit\w*|optimi[sz]e)\b/;
+  const RX_REL = /\b(next to|adjacent|beside|near|supporting|supported by|connected to|inside|than|versus|vs|compare|compared|difference|differ|without|rooms?|spaces?|zones?)\b|\bwith no\b/;
+  const RX_SCHED = /\b(tasks?|schedule|schedules|delayed|late|progress|month|week|next|deadline|changed|since|version)\b/;
+  function refuse(needs, desc, extra) { return Object.assign({ kind: 'none', refuse: true, needs, desc }, extra || {}); }
+
   // ── Main decode ──
   // ctx.storeys (optional) = the building's distinct storey strings, for exact, any-
   // language storey resolution. Omit it and storey scoping falls back to "Level N" guess.
@@ -170,28 +266,46 @@
     ctx = ctx || {};
     // §11 P7: the caller's count expression (ProvTotals.count) so provisional walked devices stay out of every count; pure default.
     const C = ctx.countExpr || 'COUNT(*)';
-    const clean = String(text || '').toLowerCase().replace(/[?.!,;:'"]/g, ' ').replace(/\s+/g, ' ').trim();
+    const P = prepare(text, ctx), clean = P.clean, M = P.M;
     if (!clean) return { kind: 'none', desc: 'empty' };
-    const rawTokens = clean.split(' ');
+    const rawTokens = P.tokens;
     const tokens = rawTokens.filter(w => !FILLER.has(w));
 
     const storey = extractStoreyClause(clean, ctx.storeys);
     const disc = extractDiscipline(rawTokens);
-    const nouns = extractNouns(rawTokens);
+    const nouns = extractNouns(rawTokens, M.classMap);
+    // material filter, mined from the DB's own material_name words (NL_DECODER_GUARD I5)
+    const matWords = rawTokens.filter(t => !canon(t) && !DISC_MAP[t] && !GLUE.has(t) && !FILLER.has(t) && !WORDNUM[t] && !/^\d/.test(t) && !M.classMap[singularize(t)] && (M.mat.has(t) || M.mat.has(singularize(t))));
+    const mat = matWords.length ? { sql: '(' + matWords.map(() => 'LOWER(material_name) LIKE ?').join(' OR ') + ')', params: matWords.map(w => '%' + w + '%'), label: 'material ' + matWords.join('/') } : null;
 
+    // ── GUARD: honest refusal beats a confident wrong answer ──
+    if (RX_FOLLOWUP.test(P.pre) && (!nouns || (!storey && !disc))) return refuse('followup', 'that needs the previous question — ask it in full');
+    if (RX_ACTION.test(P.pre)) return refuse('action', 'actions (hide / isolate / export) are not questions — use the toolbar');
+    if (RX_JUDGE.test(P.pre)) return refuse('judgment', 'that needs engineering judgment, not a data lookup — I can list the elements to review');
+    if (RX_REL.test(P.pre) || (/\bwith\b/.test(P.pre) && nouns && nouns.count >= 2)) return refuse('relational', 'relations between elements (next to / with / more than / rooms) are not answered by rules yet');
+    if (RX_SCHED.test(P.pre)) return refuse('schedule', 'schedule / change questions are not answered by rules yet');
+    if (P.unknown.length) return refuse('unknown', 'did not understand ' + P.unknown.map(u => '"' + u + '"').join(', ') + (P.suggest.length ? ' — did you mean ' + P.suggest.map(x => x[1].join(' / ')).join('; ') + '?' : ''), { unknown: P.unknown, suggest: P.suggest });
+    const fixNote = P.fixes.length ? '  (read ' + P.fixes.map(f => '"' + f[0] + '" as "' + f[1] + '"').join(', ') + ')' : '';
+    const _d = decodePlan(text, ctx, { clean, rawTokens, tokens, storey, disc, nouns, mat, C });
+    if (_d && _d.kind !== 'none' && fixNote) _d.desc += fixNote;
+    return _d;
+  }
+
+  function decodePlan(text, ctx, X) {
+    const { clean, rawTokens, tokens, storey, disc, nouns, mat, C } = X;
     const isCost = /\b(cost|costs|how much|price|priced|value|worth|budget|expensive)\b/.test(clean);
     const isCount = /\b(how many|count|number of|tally|total number|quantity of|qty)\b/.test(clean);
     const isList = /\b(show|list|where|find|display|highlight|select|see|view)\b/.test(clean) || /\ball\b/.test(clean);
-    const rankM = clean.match(/\b(most|least|fewest|highest|lowest|biggest|largest|smallest|top|commonest|common|predominant)\b/);
+    const rankM = clean.match(/\b(most|least|fewest|highest|lowest|biggest|largest|smallest|top(?!\s+(?:floor|level|storey|story))|commonest|common|predominant)\b/);
     const dimM = clean.match(/\b(area|length|volume)\b/);
 
     // meta breakdowns (no specific noun)
     if (!nouns && /\bdisciplines?\b/.test(clean)) {
-      return { kind: 'group', desc: 'disciplines breakdown',
+      return { kind: 'group', unit: 'disciplines', desc: 'disciplines breakdown',
         sql: 'SELECT discipline, ' + C + ' AS count FROM elements_meta GROUP BY discipline ORDER BY count DESC', params: [] };
     }
     if (!nouns && !rankM && /\b(stor(e?ys?|ies)|floors?|levels?)\b/.test(clean) && !storey) {
-      return { kind: 'group', desc: 'storeys breakdown',
+      return { kind: 'group', unit: 'storeys', desc: 'storeys breakdown',
         sql: 'SELECT storey, ' + C + ' AS count FROM elements_meta GROUP BY storey ORDER BY count DESC', params: [] };
     }
 
@@ -202,10 +316,20 @@
       const dir = /\b(least|fewest|lowest|smallest)\b/.test(clean) ? 'ASC' : 'DESC';
       const where = [], params = [];
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); }
+      if (mat) { where.push(mat.sql); params.push(...mat.params); }
       if (disc) { where.push('discipline = ?'); params.push(disc.code); }
       const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
       const dim = wantsFloorRank ? 'storey' : 'ifc_class';
-      return { kind: 'rank', desc: `${dir === 'ASC' ? 'fewest' : 'most'} ${nouns ? nouns.label : 'elements'} by ${dim}`,
+      const desc = `${dir === 'ASC' ? 'fewest' : 'most'} ${nouns ? nouns.label : 'elements'} by ${dim}`;
+      if (dir === 'ASC' && dim === 'storey') {   // NL_DECODER_GUARD I7: a storey with NONE is the fewest — include zero-count storeys
+        const w2 = where.length ? where.join(' AND ') + ' AND storey IS NOT NULL' : 'storey IS NOT NULL';
+        return { kind: 'rank', desc,
+          sql: `SELECT label, count FROM (SELECT storey AS label, ${C} AS count FROM elements_meta WHERE ${w2} GROUP BY storey ` +
+               `UNION ALL SELECT storey, 0 FROM (SELECT DISTINCT storey FROM elements_meta WHERE storey IS NOT NULL) WHERE storey NOT IN ` +
+               `(SELECT storey FROM elements_meta WHERE ${w2})) ORDER BY count ASC LIMIT 1`, params: params.concat(params),
+          totalSql: `SELECT COUNT(*) FROM elements_meta WHERE ${w2}`, totalParams: params.slice() };
+      }
+      return { kind: 'rank', desc,
         sql: `SELECT ${dim} AS label, ${C} AS count FROM elements_meta${w} GROUP BY ${dim} ORDER BY count ${dir} LIMIT 1`, params };
     }
 
@@ -214,6 +338,7 @@
     if (isCost && !dimM) {
       const where = [], params = []; let scope = 'total building';
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); scope = nouns.label; }
+      if (mat) { where.push(mat.sql); params.push(...mat.params); scope += ' ' + mat.label; }
       if (disc) { where.push('discipline = ?'); params.push(disc.code); scope = disc.word; }
       if (storey) { where.push(storey.sql); params.push(...storey.params); scope += ' ' + storey.label; }
       const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
@@ -223,6 +348,7 @@
 
     // ── REAL QTO dimension (area M2 / length M / volume M3) from extracted qty ──
     if (dimM && !isCount) {
+      if (mat) return refuse('relational', 'quantities by material are not answered by rules yet (qto_cache has no material)');
       const dim = dimM[1], uom = UOM[dim];
       const where = ['uom = ?'], params = [uom]; let scope = '';
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); scope = ' of ' + nouns.label; }
@@ -233,9 +359,10 @@
     }
 
     // ── COUNT / SHOW / default ──
-    if (nouns || storey || disc || isCount || isList) {
+    if (nouns || storey || disc || mat || isCount || isList) {
       const where = [], params = [], descBits = [];
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); descBits.push(nouns.label); }
+      if (mat) { where.push(mat.sql); params.push(...mat.params); descBits.push(mat.label); }
       if (disc) { where.push('discipline = ?'); params.push(disc.code); descBits.push(disc.word); }
       if (storey) { where.push(storey.sql); params.push(...storey.params); descBits.push(storey.label); }
       if (!where.length) return { kind: 'none', desc: 'no element/scope recognised in "' + clean + '"' };
@@ -271,6 +398,9 @@
     }
     if (d.kind === 'rank') {
       const r = run(d.sql, d.params), v = r.values[0] || [null, 0];
+      // nothing of that kind anywhere → say so, never name a storey (DESC: a top of 0 means the same)
+      const none = d.totalSql ? !((run(d.totalSql, d.totalParams).values[0] || [0])[0]) : !v[1];
+      if (none) return { kind: 'rank', guids: [], summary: `No results — none in this building (${d.desc})`, table: { cols: r.columns, vals: r.values } };
       return { kind: 'rank', guids: [], summary: `${v[0] == null ? '—' : v[0]} — ${d.desc} (${fmt(v[1])})`,
         table: { cols: r.columns, vals: r.values } };
     }
@@ -284,6 +414,10 @@
     }
     // count / group
     const r = run(d.sql, d.params), ci = r.columns.indexOf('count');
+    if (d.kind === 'group' && d.unit) {   // NL_DECODER_GUARD I6: headline = number of groups, not elements
+      const n = r.values.filter(x => x[0] != null).length;
+      return { kind: 'group', guids: [], summary: n ? `${fmt(n)} ${d.unit}` : `No results — ${d.desc}`, table: { cols: r.columns, vals: r.values } };
+    }
     const tot = ci >= 0 ? r.values.reduce((s, x) => s + (x[ci] || 0), 0) : r.values.length;
     return { kind: d.kind, guids: [], summary: tot ? `${fmt(tot)} — ${d.desc}` : `No results — ${d.desc}`,
       table: { cols: r.columns, vals: r.values } };

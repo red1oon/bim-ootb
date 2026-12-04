@@ -247,6 +247,33 @@ function setupNlp(A) {
     _storeyBld = A.activeBuilding; return _storeyCache;
   }
 
+  // NL_DECODER_GUARD I3/I5: vocabulary mined from THIS building's own rows (extracted, never invented) — classes become nouns, material words become filters.
+  let _vocabCache = null, _vocabBld = null;
+  function _nlpVocab() {
+    if (!A.db) return { classes: [], materials: [] };
+    if (_vocabCache && _vocabBld === A.activeBuilding) return _vocabCache;
+    const col = q => { try { const r = A.db.exec(q); return r[0] ? r[0].values.map(v => v[0]) : []; } catch (e) { return []; } };
+    _vocabCache = { classes: col('SELECT DISTINCT ifc_class FROM elements_meta'), materials: col('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL') };
+    _vocabBld = A.activeBuilding; return _vocabCache;
+  }
+  // NL_DECODER_GUARD I9: what the decoder could not answer — LOCAL ONLY (never sent, never rows). Buckets the misses so frequency, not guesswork, decides what to build next.
+  const MISS_KEY = 'bim_nlp_miss_v1', MISS_CAP = 300;
+  function _nlpMissLog(text, d) {
+    try {
+      const log = JSON.parse(localStorage.getItem(MISS_KEY) || '[]');
+      log.push({ t: Date.now(), q: String(text).slice(0, 200), needs: d.needs || 'unknown', unknown: d.unknown || [] });
+      localStorage.setItem(MISS_KEY, JSON.stringify(log.slice(-MISS_CAP)));
+    } catch (e) { /* private mode / quota: the log is best-effort */ }
+  }
+  A.nlpMissLog = function () { try { return JSON.parse(localStorage.getItem(MISS_KEY) || '[]'); } catch (e) { return []; } };
+  A.nlpMissExport = function () {
+    const log = A.nlpMissLog(), by = {};
+    log.forEach(x => { by[x.needs] = (by[x.needs] || 0) + 1; });
+    const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), total: log.length, byNeeds: by, misses: log }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'bim_nlp_misses.json'; a.click();
+    return by;
+  };
+
   // ── "total cost" / "cost of beams" / "cost of structure level 1" — §COST_ONE_BASIS (owner 2026-11-22; spec prompts/CAPEX_DASHBOARD.md §COST-ONE-BASIS):
   // the decoder names the elements; the price is rate x quantity in the rate's own unit, the SAME function the Find bar and the > ERP push use
   // (A.costBasis -> find_erp_push.js basisAmount -> ProjFold.lineAmounts). No rate lookup, no count x rate, no fallback price lives in this file.
@@ -289,7 +316,12 @@ function setupNlp(A) {
     // falls through to the legacy regex PATTERNS below. See decoder.js "HOW TO USE".
     if (typeof BimDecoder !== 'undefined') {
       try {
-        const d = BimDecoder.decode(text, { storeys: _nlpStoreys(), countExpr: ProvTotals.count(A.db, 'guid', 'decoder') });
+        const d = BimDecoder.decode(text, Object.assign({ storeys: _nlpStoreys(), countExpr: ProvTotals.count(A.db, 'guid', 'decoder') }, _nlpVocab()));
+        if (d && d.refuse) {   // NL_DECODER_GUARD: said so honestly — the legacy regex below must NOT guess at it
+          clearHighlights(); showToast(d.desc, null, 'warn'); _nlpMissLog(text, d);
+          console.log('[NLP2026] §NLP_REFUSE needs=' + d.needs + (d.unknown && d.unknown.length ? ' unknown=' + d.unknown.join(',') : '') + ' "' + String(text).substring(0, 60) + '"');
+          return;
+        }
         if (d && d.kind === 'cost') { runCost(d); return; }   // §COST_ONE_BASIS: priced by the Find bar's own basis, never here
         if (d && d.kind !== 'none') {
           const cur = typeof _TRL!=='undefined'&&_TRL.cur||'RM',
