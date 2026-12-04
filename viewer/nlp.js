@@ -331,7 +331,7 @@ function setupNlp(A) {
       '#nlp-input{flex:1;background:rgba(255,255,255,0.06);color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:8px 10px;font:14px system-ui,-apple-system,sans-serif;outline:none}' +
       '#nlp-input:focus{border-color:#4fc3f7}' +
       '#nlp-toast.bim-panel{top:50%;left:50%;transform:translate(-50%,-50%);width:420px;max-width:88vw;padding:16px 46px 14px 18px;font-size:13px;z-index:300;text-align:left;' +
-        'border-left:3px solid var(--nlp-accent,#4fc3f7);box-shadow:0 8px 32px rgba(0,0,0,0.5);cursor:default;animation:nlpFadeIn 0.2s ease-out}' +
+        'border-left:3px solid #4fc3f7;box-shadow:0 8px 32px rgba(0,0,0,0.5);cursor:default;animation:nlpFadeIn 0.2s ease-out}' +
       '.nlp-fig{font-size:22px;font-weight:600;color:#fff;line-height:1.25}.nlp-fig2{font-size:13px;color:#9aa4ad;font-weight:400;margin-left:8px}' +
       '.nlp-what{font-size:12px;color:#9aa4ad;margin-top:3px}.nlp-msg{font-size:15px;color:#e0e0e0;line-height:1.35}' +
       '.nlp-acts{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}' +
@@ -532,7 +532,7 @@ function setupNlp(A) {
     _toast = document.createElement('div');
     _toast.id = 'nlp-toast';
     _toast.className = 'bim-panel';   // G15: the app's one panel theme; the status is a 3 px accent, not a filled slab
-    _toast.style.setProperty('--nlp-accent', type === 'ok' ? '#81c784' : type === 'warn' ? '#ffc107' : '#4fc3f7');
+    _toast.style.borderLeftColor = type === 'ok' ? '#81c784' : type === 'warn' ? '#ffc107' : '#4fc3f7';
     // the answer: the figure first (large), what it is second (muted); a cost's second currency muted beside the figure
     const text = String(summary == null ? '' : summary), cut = type === 'ok' ? text.indexOf(' \u2014 ') : -1;
     if (cut > 0) {
