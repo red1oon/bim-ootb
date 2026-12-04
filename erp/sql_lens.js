@@ -10,22 +10,24 @@
 (function (root) {
   'use strict';
   var METHODS = ['exec', 'run', 'prepare', 'each', 'iterateStatements'];
-  var L = { classes: [], on: false, ring: [], total: 0, dropped: 0, cap: 5000, rowCap: 20, site: true, input: [], skip: null, hooked: [], msTotal: 0 };
+  var L = { frames: 6, classes: [], on: false, ring: [], total: 0, dropped: 0, cap: 5000, rowCap: 20, site: true, input: [], skip: null, hooked: [], msTotal: 0 };
   function now() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
   function say(s) { try { console.log('§LENS ' + s); } catch (e) { /* no console */ } }
   var SKIP_FRAME = /sql_lens\.js|sql-wasm|sql-asm|sqljs\//;
   function siteOf() {
     var st = (new Error()).stack || '', out = [], lines = st.split('\n');
-    for (var i = 1; i < lines.length && out.length < 4; i++) {
+    for (var i = 1; i < lines.length && out.length < L.frames; i++) {
       var m = /(?:\()?((?:https?:\/\/[^\s)]+?|file:\/\/[^\s)]+?|\/[^\s):]+|[A-Za-z]:\\[^\s):]+)):(\d+):(\d+)\)?\s*$/.exec(lines[i]);
       if (!m || SKIP_FRAME.test(m[1])) continue;
-      out.push({ file: m[1].replace(/^https?:\/\/[^/]+\//, '').replace(/^file:\/\//, '').replace(/[?#].*$/, ''), line: +m[2], col: +m[3] });
+      var head = lines[i].slice(0, lines[i].indexOf(m[0])).trim(), fn = ''; var f1 = /^at\s+(?:async\s+|new\s+)?(.+?)\s*$/.exec(head); if (f1) fn = f1[1]; else { var f2 = /^(.*?)@$/.exec(head); if (f2) fn = f2[1]; }
+      out.push({ fn: fn, file: m[1].replace(/^https?:\/\/[^/]+\//, '').replace(/^file:\/\//, '').replace(/[?#].*$/, ''), line: +m[2], col: +m[3] });
     }
     return out;
   }
   var TBL = /\b(?:from|join|into|update|table|exists)\s+(?:if\s+not\s+exists\s+)?["`\[]?([a-z_][a-z0-9_]*)/g;
   function tablesOf(sql) { var s = String(sql).toLowerCase(), o = {}, m; TBL.lastIndex = 0; while ((m = TBL.exec(s))) o[m[1]] = 1; return Object.keys(o); }
   function push(e) { L.ring.push(e); L.total++; if (L.ring.length > L.cap * 1.25) { var cut = L.ring.length - L.cap; L.ring.splice(0, cut); L.dropped += cut; } return e; }
+  function shapeOf(sql) { return String(sql).replace(/'(?:[^']|'')*'/g, '?').replace(/\b\d+(?:\.\d+)?\b/g, '?').replace(/\s+/g, ' ').trim().slice(0, 400); }   // literals and numbers collapse: one call site, one shape
   function begin(kind, sql, params) {
     var e = { seq: L.total + 1, kind: kind, sql: String(sql), params: params === undefined ? null : params, nrows: null, rows: null, ms: 0, tables: tablesOf(sql), site: L.site ? siteOf() : null, input: L.input.length ? L.input[L.input.length - 1] : null, t: Date.now() };
     return push(e);
@@ -79,7 +81,7 @@
     },
     unhookFactory: function () { L.hooked.forEach(function (h) { if (h.g.initSqlJs === h.w) h.g.initSqlJs = h.real; }); L.hooked = []; },
     on: function (opts) {
-      opts = opts || {}; if (opts.cap) L.cap = opts.cap; if (opts.rowCap) L.rowCap = opts.rowCap; if (opts.site === false) L.site = false;
+      opts = opts || {}; if (opts.cap) L.cap = opts.cap; if (opts.rowCap) L.rowCap = opts.rowCap; if (opts.site === false) L.site = false; if (opts.frames) L.frames = opts.frames;
       if (root.SQL && root.SQL.Database) Lens.attach(root.SQL);
       L.classes.forEach(patch); L.on = true; say('on classes=' + L.classes.length + ' cap=' + L.cap + ' rowCap=' + L.rowCap + ' site=' + L.site); return Lens;
     },
@@ -89,6 +91,30 @@
     clear: function () { L.ring = []; L.total = 0; L.dropped = 0; L.msTotal = 0; },
     count: function () { return L.total; },
     tables: function () { var o = {}; L.ring.forEach(function (e) { e.tables.forEach(function (t) { o[t] = (o[t] || 0) + 1; }); }); return o; },
+    // ── step 2a (§D11.10): the record view ──
+    helpers: function (K) {   // a frame is a DATA-ACCESS HELPER when (i) >= K different callers reach it (fan-in), or (ii) it is a raw sql.js call site through which >= K different SQL SHAPES pass (fan-out: a forwarder carries many statements, a real call site carries one). Both measured over the recording, never a hand list
+      K = K || 3; var callers = {}, shapes = {};
+      L.ring.forEach(function (e) { var s = e.site || [], sh = shapeOf(e.sql); for (var i = 0; i < s.length; i++) { var k = s[i].file + ':' + s[i].line; (callers[k] = callers[k] || {})[i + 1 < s.length ? s[i + 1].file + ':' + s[i + 1].line : '-'] = 1; if (i === 0) (shapes[k] = shapes[k] || {})[sh] = 1; } });
+      var h = {}; Object.keys(callers).forEach(function (k) { var fi = Object.keys(callers[k]).length, fo = shapes[k] ? Object.keys(shapes[k]).length : 0; if (fi >= K || fo >= K) h[k] = { fanin: fi, shapes: fo }; }); return h;
+    },
+    caller: function (entry, K, hset) {   // the first frame that is not a helper; every frame a helper -> the outermost, flagged all_helpers
+      var s = entry.site || []; if (!s.length) return null; var h = hset || Lens.helpers(K);
+      for (var i = 0; i < s.length; i++) if (!h[s[i].file + ':' + s[i].line]) return { frame: s[i], index: i, skipped: i, all_helpers: false };
+      return { frame: s[s.length - 1], index: s.length - 1, skipped: s.length - 1, all_helpers: true };
+    },
+    link: function (frame, root) {   // vscode://file/<root>/<file>:<line>; the root is GIVEN (a page cannot know where the checkout is), an absolute file keeps its own path
+      if (!frame) return null; var f = frame.file, abs = /^(\/|[A-Za-z]:\\)/.test(f) ? f : String(root || '').replace(/\/$/, '') + '/' + f; return 'vscode://file' + (abs.charAt(0) === '/' ? '' : '/') + abs + ':' + frame.line;
+    },
+    touching: function (table, id, opts) {   // statements that name the table AND carry the id: a argument, b SQL text `<table>_id = <id>`/`id = <id>`, c a returned row of `<table>_id`/`id`. HEURISTIC: a is weak (an argument can equal an id by chance), b and c are strong; {strong:true} keeps those only
+      opts = opts || {}; var t = String(table).toLowerCase(), sid = String(id), idRe = new RegExp('\\b(?:' + t + '_id|id)\\s*=\\s*' + sid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![0-9a-z_.])', 'i'), out = [];
+      L.ring.forEach(function (e) {
+        if (e.tables.indexOf(t) < 0) return; var rules = [], p = e.params;
+        if (p != null) { var vals = Array.isArray(p) ? p : (typeof p === 'object' ? Object.keys(p).map(function (k) { return p[k]; }) : [p]); if (vals.some(function (v) { return v != null && String(v) === sid; })) rules.push('a'); }
+        if (idRe.test(e.sql)) rules.push('b');
+        if (e.rows && e.rows.columns) { var ci = -1; e.rows.columns.forEach(function (c, i) { var lc = String(c).toLowerCase(); if (ci < 0 && (lc === t + '_id' || lc === 'id')) ci = i; }); if (ci >= 0 && e.rows.values.some(function (r) { return r && r[ci] != null && String(r[ci]) === sid; })) rules.push('c'); }
+        if (rules.length && (!opts.strong || rules.some(function (r) { return r !== 'a'; }))) out.push({ entry: e, rules: rules, strong: rules.some(function (r) { return r !== 'a'; }) });
+      }); return out;
+    },
     withInput: function (input, fn) { L.input.push(input); try { return fn(); } finally { L.input.pop(); } },   // the input of the ACTION the statements belong to (step 5 wires it to the kernel's actions)
     stats: function (log) {
       var bytes = 0; try { bytes = JSON.stringify(L.ring).length; } catch (e) { bytes = -1; }
