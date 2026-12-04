@@ -176,7 +176,7 @@ async function states(Core, b) {   // fresh · after a question · after a follo
     ok('T8', n8 > 0 && !bad.length, `${n8 - bad.length} of ${n8} branches (depth ≤ 2): a list-2 term, its answer lists its own children, the map opens it`); }
 
   // MUT3: unfold that leaves the old branches open → T5 must FAIL
-  { const from = "walkGrown(root, function (n) { n.open = anc.has(n); n.cand = nodes.indexOf(n) >= 0; });", to = "walkGrown(root, function (n) { n.open = n.open || anc.has(n); n.cand = nodes.indexOf(n) >= 0; });";
+  { const from = "walkGrown(root, function (n) { n.open = anc.has(n); n.cand = nodes.indexOf(n) >= 0; n.candPath = anc.has(n) || n.cand; });", to = "walkGrown(root, function (n) { n.open = n.open || anc.has(n); n.cand = nodes.indexOf(n) >= 0; n.candPath = anc.has(n) || n.cand; });";
     const src = CORE_SRC.replace(from, to);
     if (src === CORE_SRC) { vac++; ok('MUT3', false, 'mutation did not apply — INCONCLUSIVE'); }
     else { const r = await t5(loadCore(src)); ok('MUT3', r.bad.length > 0, `unfold keeps stale branches → T5 ${r.bad.length ? 'FAILS on ' + r.bad.length + ' keystrokes, e.g. ' + r.bad[0] : 'still passes: INCONCLUSIVE'}`); } }
@@ -187,6 +187,81 @@ async function states(Core, b) {   // fresh · after a question · after a follo
     else { const { core } = await linked(loadCore(src), BS[0]); const t = await core.ask('how many doors', 'typed'), node = core.treeIndex().get(t.key), off = core.offshoots(node, 'how many doors');
       const ctx = core.ctxNow(), wrong = off.filter(o => core.keyFor(o.q, ctx) !== t.key); core.close();
       ok('MUT4', wrong.length > 0, `offshoots by first word → ${wrong.length} of ${off.length} are another set (e.g. "${wrong[0] && wrong[0].q}") — T6 would FAIL`); } }
+
+  // ── G17 (1b-d′) + (1c) + (1d) ──
+  const FEAT_C = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer/help/index/en_GB.json'), 'utf8')).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '', consequence: r.c || null, id: r.id }));
+  // T9: every feature declares its reach; the index == the source (an independent read of panels.js + scene.js)
+  const t9 = (feats) => { const logs = []; const h = hub(); fakeApp(h.ep(), BS[0]);
+    Core.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: feats, helloMs: 2000, log: m => logs.push(m) });
+    const gap = (logs.find(m => /consequence_gap/.test(m)) || ''); const m = /n=(\d+) of (\d+)/.exec(gap); return { gap: m ? +m[1] : -1, of: m ? +m[2] : -1, line: gap }; };
+  { const src = fs.readFileSync(path.join(ROOT, 'viewer/panels.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'viewer/scene.js'), 'utf8');
+    const decl = {}; for (const m of src.matchAll(/\{ id: '([A-Za-z0-9_-]+)', consequence: '(safe|changes|final)'/g)) decl['pill/' + m[1]] = m[2];
+    for (const m of src.matchAll(/seq: (?:'((?:[^'\\]|\\.)*)'|"([^"]*)"), hkey: [^,]+, consequence: '(safe|changes|final)'/g)) decl['pill/key:' + (m[1] != null ? m[1].replace(/\\'/g, "'") : m[2])] = m[3];
+    const mism = FEAT_C.filter(f => decl[f.id] !== f.consequence), r = t9(FEAT_C.map(({ id, ...f }) => f));
+    const by = {}; FEAT_C.forEach(f => { by[f.consequence] = (by[f.consequence] || 0) + 1; });
+    if (!FEAT_C.length) vac++;
+    ok('T9', r.gap === 0 && r.of === FEAT_C.length && !mism.length && FEAT_C.every(f => ['safe', 'changes', 'final'].indexOf(f.consequence) >= 0),
+      `${r.line} · classes ${JSON.stringify(by)} · index == source for ${FEAT_C.length - mism.length} of ${FEAT_C.length}${mism.length ? ' · differ: ' + mism.map(f => f.id).join(',') : ''}`);
+    const r5 = t9(FEAT_C.map(({ id, ...f }, i) => i ? f : Object.assign({}, f, { consequence: null })));
+    ok('MUT5', r5.gap === 1, `one feature without its class → ${r5.line} (T9 would FAIL)`); }
+
+  // T10: the radial layout — every candidate placed, no overlap (with the centre box), radius grows with depth, answers left / actions right
+  const t10 = async (CoreX) => { const out = []; const { core } = await linked(CoreX, BS[0]);
+    for (const w of ['sla', 'do', 'level 2', 'nigh', '']) { core.unfold(w); const L = core.layout(core.mapRoot(), {});
+      const cands = L.nodes.filter(n => n.cand), want = (core.narrow(w) || []).map(t => core.treeIndex().get(core.keyFor(t))).filter(Boolean);
+      const grow = L.R.slice(1).every((r, i, a) => !i || r > a[i - 1]);
+      const sides = L.nodes.every(n => n.side === 'act' ? n.x >= 0 : n.x + n.w <= 0);
+      out.push({ w, n: L.nodes.length, overlaps: L.overlaps, grow, sides, placed: new Set(want).size === cands.length, cands: cands.length, R: L.R.slice(1).map(Math.round) }); }
+    core.close(); return out; };
+  { const r = await t10(Core); r.forEach(x => L(`  §ONE_TREE_T10 "${x.w}" nodes=${x.n} cands=${x.cands} overlaps=${x.overlaps} radii=${x.R.join('/')} grows=${x.grow} sides=${x.sides} all_cands_placed=${x.placed}`));
+    if (!r.length) vac++;
+    ok('T10', r.length > 0 && r.every(x => x.overlaps === 0 && x.grow && x.sides && x.placed), `${r.filter(x => x.overlaps === 0 && x.grow && x.sides && x.placed).length} of ${r.length} typed states lay out cleanly around the box`);
+    const src = CORE_SRC.replace('R[d] = Math.max(base, need);', 'R[d] = R0;').replace('for (var d3 = 2; d3 <= maxD; d3++) R[d3] = Math.max(R[d3], R[d3 - 1] + W + GX);', '');
+    if (src === CORE_SRC) { vac++; ok('MUT6', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const m = await t10(loadCore(src)); const broke = m.some(x => !(x.overlaps === 0 && x.grow && x.sides && x.placed)); ok('MUT6', broke, `every ring at one radius → T10 ${broke ? 'FAILS (' + m.filter(x => !x.grow || x.overlaps).map(x => '"' + x.w + '" grows=' + x.grow + ' overlaps=' + x.overlaps).join(', ') + ')' : 'still passes: INCONCLUSIVE'}`); } }
+
+  // T11: glow — touched = doors on Level 2 (independent SQL); lit = exactly the open nodes whose set holds them, with the right shares; ancestors on the path
+  const t11 = async (CoreX) => { const b = BS[0], { core } = await linked(CoreX, b);
+    const T = b.db.exec("SELECT guid FROM elements_meta WHERE LOWER(ifc_class) LIKE '%door%' AND storey = 'Level 2'")[0].values.map(v => String(v[0]));
+    const allDoors = b.db.exec("SELECT COUNT(*) FROM elements_meta WHERE LOWER(ifc_class) LIKE '%door%'")[0].values[0][0];
+    core.unfold('doors'); const lit = await core.glow(T, null), byLab = n => (n.parent ? n.parent.label + ' › ' : '') + n.label;
+    const L2 = lit.find(x => !x.path && x.node.parent && x.node.parent.label === 'Level 2'), L1 = lit.find(x => !x.path && x.node.parent && x.node.parent.label === 'Level 1');
+    const ET = lit.find(x => !x.path && x.node.parent && x.node.parent.label === 'Element types');
+    const paths = lit.filter(x => x.path).map(x => x.node.label);
+    core.close(); return { T: T.length, allDoors, lit: lit.filter(x => !x.path).map(x => byLab(x.node) + ' ' + x.hit + '/' + x.of), paths, L2, L1, ET }; };
+  { const r = await t11(Core);
+    const okL2 = r.L2 && r.L2.hit === r.T && r.L2.of === r.T, okET = r.ET && r.ET.hit === r.T && r.ET.of === r.allDoors, okL1 = !r.L1, okP = r.paths.indexOf('Level 2') >= 0 && r.paths.indexOf('Storeys') >= 0;
+    if (!r.T) vac++;
+    ok('T11', okL2 && okET && okL1 && okP, `touched ${r.T} doors on Level 2 (SQL) → lit ${JSON.stringify(r.lit)} · path ${JSON.stringify(r.paths)} · Level 1 doors dark: ${okL1} · share on Element types›Door ${r.ET ? r.ET.hit + '/' + r.ET.of : 'none'} (SQL doors ${r.allDoors})`);
+    const src = CORE_SRC.replace('if (n._guids.has(g)) hit++;', 'if (n.label) hit++;');
+    if (src === CORE_SRC) { vac++; ok('MUT7', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const m = await t11(loadCore(src)); const broke = !!m.L1 || !(m.L2 && m.L2.hit === m.T); ok('MUT7', broke, `glow by label, not by set → ${broke ? 'Level 1 doors lit: ' + !!m.L1 + ' (T11 FAILS)' : 'still passes: INCONCLUSIVE'}`); } }
+
+  // T12 + T13: a feature run → its footprint = the DATA ops it wrote (a VIEW_FILTER is ignored), read from the op log by id; offshoot glow = its answer's set
+  { const b = BS[0], h = hub(), ep = h.ep(); fakeApp(ep, b); const orig = ep.onmessage;
+    const pick3 = b.db.exec("SELECT guid FROM elements_meta WHERE LOWER(ifc_class) LIKE '%slab%' ORDER BY guid LIMIT 3")[0].values.map(v => String(v[0]));
+    const viewAll = b.db.exec("SELECT guid FROM elements_meta LIMIT 500")[0].values.map(v => String(v[0]));
+    ep.onmessage = e => { orig(e); if (e.data.type === 'run') setTimeout(() => {
+      b.db.run('CREATE TABLE IF NOT EXISTS kernel_ops (id INTEGER PRIMARY KEY, timestamp INTEGER, op_type TEXT, parameters TEXT, input_guids TEXT, output_guid TEXT, undone INTEGER DEFAULT 0)');
+      b.db.run("INSERT INTO kernel_ops (timestamp, op_type, parameters, input_guids) VALUES (?, 'GRID_MOVE', '{}', ?)", [Date.now() - 60000, JSON.stringify(viewAll.slice(0, 7))]);   // an OLDER op (before the click): must stay out
+      b.db.run("INSERT INTO kernel_ops (timestamp, op_type, parameters, input_guids) VALUES (?, 'VIEW_FILTER', '{}', ?)", [Date.now(), JSON.stringify(viewAll)]);
+      b.db.run("INSERT INTO kernel_ops (timestamp, op_type, parameters, input_guids) VALUES (?, 'GRID_MOVE', '{}', ?)", [Date.now(), JSON.stringify(pick3)]);
+      ep.postMessage({ type: 'asked', q: e.data.name, from: 'viewer', summary: 'ran' }); }, 5); };
+    const core = Core.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await core.start(); await core.treeReady();
+    const f = FEAT[1].name; core.pickFeature(f, 'map'); for (let i = 0; i < 400 && !core.footprintOf(f); i++) await new Promise(r => setTimeout(r, 5));
+    const fp = core.footprintOf(f), cnt = core.footCounts()[f];
+    ok('T12', !!fp && fp.viewOps === 1 && fp.dataOps === 1 && fp.guids.length === 3 && pick3.every(g => fp.guids.indexOf(g) >= 0), `"${f}" footprint: data ops ${fp && fp.dataOps}, view ops ${fp && fp.viewOps} (ignored), elements ${fp && fp.guids.length} == the GRID_MOVE's 3 (not the VIEW_FILTER's ${viewAll.length}, not the 7 of an op older than the click)`);
+    const t = await core.ask('how many slabs', 'typed'), node = core.treeIndex().get(t.key), off = core.offshoots(node, 'how many slabs').find(o => o.offAct);
+    core.unfold('slabs'); const g = off ? await core.glowFor(off, node) : [], self = g.find(x => x.node === node);
+    const slabs = b.db.exec("SELECT COUNT(*) FROM elements_meta WHERE LOWER(ifc_class) LIKE '%slab%'")[0].values[0][0];
+    ok('T13', !!cnt && cnt.n === 3 && !!self && self.hit === slabs && self.share === 1, `stored per device: touches ${cnt && cnt.n} · offshoot "${off && off.q}" glows its answer before it runs: ${self ? self.hit + '/' + self.of : 'none'} (SQL slabs ${slabs})`);
+    b.db.run('DROP TABLE IF EXISTS kernel_ops'); core.close(); }
+
+  // T14: after a question, a map item is still found by typing its own words (the conversation's phrases never hide it — found by the page probe, 2026-12-05)
+  { const { core } = await linked(Core, BS[0]); await core.ask('how many slabs', 'typed'); const l1 = core.narrow('sla') || [];
+    const want = BS[0].db.exec("SELECT storey FROM elements_meta WHERE LOWER(ifc_class) LIKE '%slab%' AND storey IS NOT NULL AND LOWER(storey) <> 'unknown' GROUP BY 1 ORDER BY 1")[0].values.map(v => 'slabs on ' + v[0]);
+    const all = core.flat(), missing = want.filter(t => all.indexOf(t) < 0); core.close();
+    ok('T14', want.length > 0 && !missing.length, `after "how many slabs": ${want.length - missing.length} of ${want.length} "slabs on <storey>" items still in list 2 · typing "sla" offers ${JSON.stringify(l1)}${missing.length ? ' · missing ' + JSON.stringify(missing) : ''}`); }
 
   // MUT1: the verb in the key → T1 must FAIL
   { const from = "return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);", to = "return 'set:' + JSON.stringify([d.kind, pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);";
