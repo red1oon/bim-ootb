@@ -124,8 +124,33 @@
       getHistory: function () { return buf.history.map(function (h) { return h.slice(); }); },
       resetBuffer: function (errorsOnly) { buf.errors.length = 0; buf.history.length = 0; if (!errorsOnly) buf.logs.length = 0; }
     };
+    // §D12.3 P2 (bim-compiler prompts/SQL_DOCTOR.md) - RUNTIME SINCE LOGIN: legacy's Errors tab is empty at the default WARNING (isAddLogRecordToContext), so the doctor's Checkup has its OWN
+    //   handler: every WARNING / SEVERE record since login, whatever the trace level (the logger's own isLoggable still applies, as in legacy). Not shown in the Errors tab (L&F unchanged).
+    //   Each record gets a stable number (seq) the Checkup's Inspect follow-up names. The last 100, the SEVERE among them kept for the last 20.
+    var rt = { seq: 0, recs: [] };
+    var RuntimeCollector = {
+      publish: function (record) {
+        if (record.level.value < LV.WARNING.value) return;
+        record.seq = ++rt.seq; rt.recs.push(record);
+        if (rt.recs.length > LOG_SIZE) { var sev = rt.recs.filter(function (r) { return r.level === LV.SEVERE; }).length, i = 0;
+          while (rt.recs.length > LOG_SIZE && i < rt.recs.length) { if (rt.recs[i].level !== LV.SEVERE || sev > ERROR_SIZE) { if (rt.recs[i].level === LV.SEVERE) sev--; rt.recs.splice(i, 1); } else i++; } }
+      },
+      getRecords: function () { return rt.recs.slice(); },
+      get: function (seq) { for (var i = 0; i < rt.recs.length; i++) if (rt.recs[i].seq === Number(seq)) return rt.recs[i]; return null; },
+      reset: function () { rt.recs.length = 0; }
+    };
+    // the code path of a record: the frames of its thrown error, else of the logging call (file, function, line), helpers of this file removed
+    function stackOf(thrown) {
+      var st = String((thrown && thrown.stack) || (new Error()).stack || ''), out = [];
+      st.split('\n').forEach(function (ln) {
+        var m = /at\s+(?:async\s+)?(?:(.+?)\s+\()?((?:https?:\/\/[^\s)]+?|\/[^\s):]+)):(\d+):\d+\)?\s*$/.exec(ln); if (!m) return;
+        var file = m[2].replace(/^https?:\/\/[^/]+\//, '').replace(/[?#].*$/, ''); if (/clog\.js$/.test(file)) return;
+        out.push({ fn: m[1] || '', file: file, line: +m[3] });
+      });
+      return out.slice(0, 16);
+    }
     var CLogConsole = { level: LV.ALL, publish: function (record) { if (passes(record.level, CLogConsole.level)) out(CLogFormatter.format(record).replace(/\n$/, '')); } };   // console.log adds its own line end
-    var HANDLERS = [CLogConsole, CLogErrorBuffer];
+    var HANDLERS = [CLogConsole, CLogErrorBuffer, RuntimeCollector];
 
     // ── CLogMgt ──
     var CLogMgt = {
@@ -161,7 +186,8 @@
       var l = toLevel(level); if (l == null || !this.isLoggable(l)) return null;
       var rec = { level: l, loggerName: this.name, message: msg == null ? 'null' : String(msg), millis: now(), sourceClassName: this.name,
         sourceMethodName: method != null ? method : callerName(4), thrown: thrown || null, parameters: params || null };
-      if (ctxProvider) { try { rec.ctx = ctxProvider(); } catch (eC) { rec.ctx = null; } }                      // §D12.2 U1 the context hook: WHERE it happened (window, record, kernel op tip), for U2 / U3; never a column
+      if (ctxProvider) { try { rec.ctx = ctxProvider(); } catch (eC) { rec.ctx = null; } }
+      if (l.value >= LV.WARNING.value) rec.stack = stackOf(thrown);                                                    // §D12.3 P2: the code path of a WARNING / SEVERE (Inspect ranks the lens's statements by it)                      // §D12.2 U1 the context hook: WHERE it happened (window, record, kernel op tip), for U2 / U3; never a column
       for (var i = 0; i < HANDLERS.length; i++) HANDLERS[i].publish(rec);
       return rec;
     };
@@ -220,7 +246,7 @@
     CLogger.getRootCause = function (t) { var c = t; while (c && c.cause && c.cause !== c) c = c.cause; return c; };
 
     function setContextProvider(fn) { ctxProvider = typeof fn === 'function' ? fn : null; }
-    return { setContextProvider: setContextProvider, Level: LV, LEVELS: LEVELS, CLogMgt: CLogMgt, CLogger: CLogger, CLogErrorBuffer: CLogErrorBuffer, CLogFormatter: CLogFormatter, ValueNamePair: ValueNamePair, toLevel: toLevel, create: create };
+    return { setContextProvider: setContextProvider, RuntimeCollector: RuntimeCollector, stackOf: stackOf, Level: LV, LEVELS: LEVELS, CLogMgt: CLogMgt, CLogger: CLogger, CLogErrorBuffer: CLogErrorBuffer, CLogFormatter: CLogFormatter, ValueNamePair: ValueNamePair, toLevel: toLevel, create: create };
   }
 
   var CLog = create();

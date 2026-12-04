@@ -81,7 +81,7 @@
     function render(rec, rows, total) {
       var title = doc.getElementById('erp-lens-title'), body = doc.getElementById('erp-lens-body'); if (!title || !body) return;
       var strongN = rows.filter(function (r) { return r.strong; }).length;
-      panel.setAttribute('data-record', rec ? rec.table + '#' + rec.id : ''); panel.setAttribute('data-rows', String(rows.length));
+      panel.setAttribute('data-mode', 'record'); panel.setAttribute('data-record', rec ? rec.table + '#' + rec.id : ''); panel.setAttribute('data-rows', String(rows.length));
       title.textContent = rec ? 'SQL lens  ·  ' + rec.table + '#' + rec.id + '  ·  ' + rows.length + ' statements (' + strongN + ' strong)  ·  recorded ' + total : 'SQL lens  ·  no record open (open a record in its form)';
       while (body.firstChild) body.removeChild(body.firstChild); state.editing = 0;
       if (!state.root) body.appendChild(el('div', 'color:#fbbf24', 'no erp_index.json: run node devtools/hover/gen_erp_index.js for the vscode:// links'));
@@ -96,8 +96,30 @@
       });
       if (rows.length > CAP_ROWS) body.appendChild(el('div', 'color:#94a3b8', 'showing ' + CAP_ROWS + ' of ' + rows.length));
     }
+    // §D12.3 P4 (bim-compiler prompts/SQL_DOCTOR.md): INSPECT mode - the panel shows ONE action's statements, given by the doctor's Inspect (Lens.inspectWindow): the reads that returned NO
+    //   row first, ranked by the refusal's code path, each with its caller (vscode link), SQL and arguments; "back" returns to the open record.
+    function renderInspect(v) {
+      var title = doc.getElementById('erp-lens-title'), body = doc.getElementById('erp-lens-body'); if (!title || !body) return;
+      panel.setAttribute('data-mode', 'inspect'); panel.setAttribute('data-norow', String(v.noRow.length));
+      title.textContent = 'SQL lens  ·  Inspect: ' + v.label + '  ·  ' + v.n + ' statements, ' + v.noRow.length + ' returned no row';
+      while (body.firstChild) body.removeChild(body.firstChild);
+      var back = el('button', 'cursor:pointer;margin-bottom:4px', 'back to the open record'); back.id = 'erp-lens-back'; back.onclick = function () { state.inspect = null; refresh(true); }; body.appendChild(back);
+      v.noRow.slice(0, 20).forEach(function (r, i) {
+        var d = el('div', 'border-top:1px solid #334155;padding:4px 0;' + (i === 0 ? 'background:rgba(248,113,113,.12)' : '')); d.className = 'erp-lens-row erp-lens-norow'; d.setAttribute('data-seq', String(r.seq)); d.setAttribute('data-rank', String(i + 1));
+        d.appendChild(el('span', 'color:#f87171;font-weight:bold', 'NO ROW  '));
+        d.appendChild(el('span', 'color:#7dd3fc', '#' + r.seq + ' ' + r.kind + '  rank ' + (i + 1) + (r.joinFrame ? '  joins the failing path at ' + r.joinFrame.fn + ' (' + r.join + ' from the failure)   ' : '  not on the failing path   ')));
+        if (r.caller) { var a = el('a', 'color:#4ade80'); a.textContent = r.caller.file + ':' + r.caller.line + (r.caller.fn ? ' (' + r.caller.fn + ')' : ''); a.className = 'erp-lens-link'; var ln = Lens.link(r.caller, state.root); if (ln) a.href = ln; d.appendChild(a); }
+        d.appendChild(el('div', 'white-space:pre-wrap;color:#fbbf24', String(r.sql).slice(0, 400)));
+        if (r.params != null) d.appendChild(el('div', 'color:#94a3b8', 'args ' + JSON.stringify(r.params).slice(0, 300)));
+        body.appendChild(d);
+      });
+      body.appendChild(el('div', 'color:#94a3b8;margin-top:4px', (v.n - v.noRow.length) + ' other statements of this action returned rows' + (v.missing ? '; ' + v.missing + ' older ones had left the ring' : '')));
+      say('inspect record=' + v.recordSeq + ' statements=' + v.n + ' norow=' + v.noRow.length + ' first=' + (v.noRow[0] ? '#' + v.noRow[0].seq + ' ' + v.noRow[0].tables.join(',') + ' join=' + v.noRow[0].join : 'none'));
+    }
+    api.inspect = function (v) { state.inspect = v; if (!state.shown && panel) { state.shown = true; panel.style.display = 'block'; } renderInspect(v); };
     function refresh(force) {
-      if (!Lens || !panel) return; if (!force && state.editing && recordKey() === state.key) return;   // never re-draw a row while its editor is open (the record changing closes it)
+      if (!Lens || !panel) return; if (state.inspect) return;   // Inspect mode holds until "back"
+      if (!force && state.editing && recordKey() === state.key) return;   // never re-draw a row while its editor is open (the record changing closes it)
       var rec = recordOf(doc), key = rec ? rec.table + '#' + rec.id : null, cnt = Lens.count();
       if (!force && key === state.key && cnt === state.count) return;
       var rows = rec ? rowsFor(Lens, rec.table, rec.id, { strong: state.strong, root: state.root }) : [];
@@ -111,7 +133,7 @@
     };
     win.addEventListener('keydown', function (e) { if (e.altKey && (e.code === 'KeyL' || e.key === 'l')) { e.preventDefault(); if (panel) { state.shown = !state.shown; panel.style.display = state.shown ? 'block' : 'none'; } } });
     function start() {
-      Lens = win.SqlLens; Lens.hookFactory(win); Lens.on({ cap: 20000, rowCap: 20, frames: 6 }); build();
+      Lens = win.SqlLens; Lens.hookFactory(win); Lens.on({ cap: 20000, rowCap: 20, frames: 16, stackLimit: 30 });   /* §D12.3 P4: frames deep enough for Inspect's shared-path ranking */ build();
       timer = win.setInterval(function () { refresh(false); }, 700); refresh(true); say('installed lens=on root=' + (state.root || 'none'));
     }
     api.ready = win.fetch('/devtools/hover/erp_index.json?' + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (ix) { state.root = ix && ix.root ? ix.root : null; })

@@ -39,8 +39,8 @@ function legacyTexts() {
   } catch (e) { /* not reachable: fall through */ }
   return { from: 'none', m: null };
 }
-function patchTexts() {   // the overlay's rows (about_window.js MSG_ROWS), NOT the hashed patch
-  const m = {}, s = require('../about_window.js').MSG_ROWS.map((r) => r[2]).join('\n');
+function patchTexts() {   // the overlay's rows (ad_message_overlay.js ROWS), NOT the hashed patch
+  const m = {}, s = require('../ad_message_overlay.js').ROWS.map((r) => r[3]).join('\n');
   s.split('\n').forEach((l) => { if (!/^INSERT OR IGNORE INTO ad_message /.test(l)) return; const v = /VALUES \((.*)\);$/.exec(l); if (!v) return;
     const vals = []; let re = /'((?:[^']|'')*)'|(NULL|-?[0-9.]+)/g, x; while ((x = re.exec(v[1]))) vals.push(x[1] != null ? x[1].replace(/''/g, "'") : x[2]);
     const cols = /\(([^)]*)\) VALUES/.exec(l)[1].split(',').map((c) => c.trim().replace(/"/g, '')); const o = {}; cols.forEach((c, i) => { o[c] = vals[i]; }); if (KEYS.indexOf(o.value) >= 0) m[o.value] = o.msgtext; });
@@ -196,7 +196,7 @@ async function probe(PW, mut, tag) {
   const msg = (k) => (P[k] || k).trim();
   check('E1-door', 'one click on the logo opens ONE About window, tabs [About, Credit, Info, Errors (n)] from the Msg texts', o.e1.n === 1 && JSON.stringify(o.e1.tabs.slice(0, 3)) === JSON.stringify([msg('About'), msg('Credits'), msg('Info')]) && /^Errors \(\d+\)$/.test(o.e1.tabs[3]) && o.e1log.length === 1, { tabs: o.e1.tabs, n: o.e1.n, log: o.e1log.length });
   const pageTexts = o.e5tab && o.e5tab.heads ? { heads: o.e5tab.heads, cb: o.e5tab.cbLabel, buttons: o.e5tab.buttons } : null;
-  check('E2-messages', 'X of 15: the about_window.js overlay rows carry each legacy text (' + L.from + '), and the page shows them (6 headers, Errors Only, Save to File, View)', L.m && e2ok === KEYS.length && pageTexts && JSON.stringify(pageTexts.heads) === JSON.stringify(['DateTime', 'Level', 'Class.Method', 'Message', 'Parameter', 'Trace'].map(msg)) && pageTexts.cb === msg('ErrorsOnly') && JSON.stringify(pageTexts.buttons) === JSON.stringify([msg('SaveFile'), msg('View')]), { e2ok, legacyFrom: L.from, pageTexts, missing: e2.filter((x) => x.patch == null || (L.m && x.patch !== x.legacy)) });
+  check('E2-messages', 'X of 15: the ad_message_overlay.js rows carry each legacy text (' + L.from + '), and the page shows them (6 headers, Errors Only, Save to File, View)', L.m && e2ok === KEYS.length && pageTexts && JSON.stringify(pageTexts.heads) === JSON.stringify(['DateTime', 'Level', 'Class.Method', 'Message', 'Parameter', 'Trace'].map(msg)) && pageTexts.cb === msg('ErrorsOnly') && JSON.stringify(pageTexts.buttons) === JSON.stringify([msg('SaveFile'), msg('View')]), { e2ok, legacyFrom: L.from, pageTexts, missing: e2.filter((x) => x.patch == null || (L.m && x.patch !== x.legacy)) });
   const levels = ['OFF', 'SEVERE', 'WARNING', 'INFO', 'CONFIG', 'FINE', 'FINER', 'FINEST', 'ALL'];
   check('E3-gate', 'node: SuperUser@0 enabled, SuperUser@11 disabled, GardenAdmin@11 disabled; page: System (client 0) enabled + legacy tooltip, SuperUser as GardenWorld Admin (client 11) disabled; 9 levels in order, selected = getLevel',
     G.su0 === true && G.su11 === false && G.ga11 === false && o.session.client === 0 && o.e3su.sel && !o.e3su.sel.disabled && o.e3su.sel.title === 'Set trace level. Warning: this will effect all session not just the current session' && JSON.stringify(o.e3su.sel.opts) === JSON.stringify(levels) && o.e3su.sel.value === o.session.level && o.gaSession.client === 11 && o.e3ga.sel && o.e3ga.sel.disabled === true && o.stored === 'INFO',

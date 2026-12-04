@@ -38,7 +38,58 @@ function history() {
   const fold = crud && typeof crud.foldAt === 'function' && typeof crud.unfold === 'function' ? { on: crud.foldAt, off: crud.unfold } : null;
   return { SQL: g.SQL, base: g.__idmpDb, side: side, fold: fold };
 }
-const B_ID = 9550002, V_ID = 9550003;
+const B_ID = 9550002, V_ID = 9550003, I_ID = 9550004;
+// §D12.3 P3 (bim-compiler prompts/SQL_DOCTOR.md): the CHECKUP sections, before the rules. KERNEL-LOG = the kernel's own verifyChain on a COPY of the signed sidecar; RECENT = the last 10 transactions
+//   (inspect.card labels); RUNTIME = the twin logger's WARNING / SEVERE records since login (CLog.RuntimeCollector, §D12.3 P2), each with its record and an Inspect follow-up (AD_Process 9550004).
+const SECTIONS = ['KERNEL-LOG', 'RECENT', 'RUNTIME'];
+const G = () => (typeof window !== 'undefined' ? window : globalThis);
+const hms = (ms) => { const d = new Date(ms), z = (n) => (n < 10 ? '0' : '') + n; return z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
+function opRows(db) { const r = db.exec(LIB.mods['inspect.js'].KERNEL_OPS_SQL)[0]; if (!r) return []; return r.values.map((v) => { const o = {}; r.columns.forEach((cn, i) => { o[cn] = v[i]; }); return o; }); }
+function baseDict(h) { return new LIB.C.Dict({ query: (sql, p) => { const st = h.base.prepare(sql), o = []; try { if (p && p.length) st.bind(p); while (st.step()) o.push(st.getAsObject()); } finally { st.free(); } return o; } }); }
+async function sectionsInto(self, secs, follow) {
+  const M = LIB.mods, h = history(), g = G(), out = { kernel: null, recent: 0, runtime: 0 };
+  const D = h.base ? baseDict(h) : null, tid = (t) => (D && t ? D.tableId(String(t).toLowerCase()) || 0 : 0);
+  if (secs.indexOf('KERNEL-LOG') >= 0) {
+    if (!h.side || !g.KernelOps) self.addLog('[KERNEL-LOG] INCONCLUSIVE: ' + (h.why || 'no kernel verifier on this host'));
+    else {
+      const t0 = Date.now(), copy = new h.SQL.Database(M['fold_rewind.js'].sideBytesOf(h.SQL, h.side)); let v; try { v = await g.KernelOps.verifyChain(copy); } finally { copy.close(); }
+      const saves = M['inspect.js'].entriesFromKernelOps(opRows(h.side)).length; out.kernel = v;
+      self.addLog(v.ok ? '[KERNEL-LOG] intact: ' + v.len + ' signed operations, ' + saves + ' saves; the chain verifies (tip ' + String(v.tip).slice(0, 12) + '), checked on a copy'
+                       : '[KERNEL-LOG] BROKEN at operation ' + v.brokeAt + ': ' + v.why + ' (checked on a copy; nothing was changed)');
+      console.log('§DOCTOR-KERNEL-LOG ok=' + (v.ok ? 'Y' : 'N') + ' len=' + (v.len || 0) + ' saves=' + saves + ' brokeAt=' + (v.brokeAt || '-') + ' why=' + (v.why || '-') + ' ms=' + (Date.now() - t0) + ' copy=Y');
+    }
+  }
+  if (secs.indexOf('RECENT') >= 0) {
+    if (!h.side) self.addLog('[RECENT] INCONCLUSIVE: ' + h.why);
+    else {
+      const E = M['inspect.js'].entriesFromKernelOps(opRows(h.side)), N = E.length, last = E.slice(-10).reverse();
+      if (!N) self.addLog('[RECENT] no saves since the starting books');
+      last.forEach((en) => {
+        const c = M['inspect.js'].card(E, en.seq), rids = (en.meta && en.meta.rows) || [], r0 = M['oplog.js'].resolveEntry(en)[0] || null;
+        const key = r0 ? (r0.id != null && typeof r0.id !== 'object' ? r0.id : (rids[0] != null ? -Number(rids[0]) : null)) : null, when = typeof c.at === 'number' ? hms(c.at) : String(c.at || '?');   // local clock, as the RUNTIME lines
+        self.addLog(0, null, null, '[RECENT] transaction ' + c.seq + ' of ' + N + ': ' + c.label + ' (by ' + (c.actor || '?') + ', at ' + when + ')', key != null && /^-?\d+$/.test(String(key)) ? tid(r0.table) : 0, key != null && /^-?\d+$/.test(String(key)) ? Number(key) : 0);
+        out.recent++;
+      });
+      console.log('§DOCTOR-RECENT shown=' + out.recent + ' of=' + N + ' seqs=' + last.map((e) => e.seq).join(','));
+    }
+  }
+  if (secs.indexOf('RUNTIME') >= 0) {
+    const RC = g.CLog && g.CLog.RuntimeCollector;
+    if (!RC) self.addLog('[RUNTIME] INCONCLUSIVE: no twin logger on this host (erp/clog.js)');
+    else {
+      const recs = RC.getRecords().reverse().slice(0, 20), F = g.CLog.CLogFormatter;
+      if (!recs.length) self.addLog('[RUNTIME] nothing since login: no warning and no error was logged');
+      recs.forEach((r) => {
+        const x = r.ctx || {}, rid = x.Record_ID != null && /^-?\d+$/.test(String(x.Record_ID)) ? Number(x.Record_ID) : 0, where = x.tableName ? ' (' + x.tableName + (rid ? ' ' + rid : ', not saved') + ')' : '';
+        self.addLog(0, null, null, '[RUNTIME] ' + hms(r.millis) + ' ' + r.level.getName() + ' ' + F.getClassMethod(r) + ': ' + String(r.message).split('\n')[0] + where, rid ? tid(x.tableName) : 0, rid);
+        follow.push({ line: self.logs.length - 1, label: 'Inspect', ad_process_id: I_ID, params: { RecordNo: String(r.seq) } });
+        out.runtime++;
+      });
+      console.log('§DOCTOR-RUNTIME shown=' + out.runtime + ' of=' + RC.getRecords().length + ' seqs=' + recs.map((r) => r.seq).join(','));
+    }
+  }
+  return out;
+}
 
 export async function activate(ctx) {
   try { LIB.mods = {}; for (const n of LOAD_ORDER) LIB.mods[n] = await loadLib(n); LIB.C = LIB.mods['checks.js']; LIB.L = LIB.mods['check_links.js']; LIB.err = null; }
@@ -62,10 +113,13 @@ export async function activate(ctx) {
       if (LIB.err || !LIB.C) throw new Error('SQL Doctor library not loaded: ' + (LIB.err || 'unknown'));
       const C = LIB.C, L = LIB.L, trx = this.get_TrxName();
       const src = { query: function (sql, p) { return trx.q(sql, p || []); }, __dict: null };
-      const only = this.Check.trim() ? this.Check.split(/[\s,;]+/).filter(Boolean).map((s) => s.toUpperCase()) : null;
-      if (only) { const known = C.CHECKS.map((c) => c.id), bad = only.filter((x) => known.indexOf(x) < 0); if (bad.length) throw new Error('unknown check id: ' + bad.join(', ') + ' (known: ' + known.join(', ') + ')'); }
+      const named = this.Check.trim() ? this.Check.split(/[\s,;]+/).filter(Boolean).map((s) => s.toUpperCase()) : null;
+      if (named) { const known = C.CHECKS.map((c) => c.id), bad = named.filter((x) => known.indexOf(x) < 0 && SECTIONS.indexOf(x) < 0); if (bad.length) throw new Error('unknown check id: ' + bad.join(', ') + ' (known: ' + SECTIONS.concat(known).join(', ') + ')'); }
+      const secs = named ? named.filter((x) => SECTIONS.indexOf(x) >= 0) : SECTIONS.slice(), ruleIds = named ? named.filter((x) => SECTIONS.indexOf(x) < 0) : null, runRules = !named || ruleIds.length > 0;
+      const only = ruleIds && ruleIds.length ? ruleIds : null, self0 = this, buf = [], realAdd = this.addLog;
+      if (secs.length) this.addLog = function () { buf.push(Array.prototype.slice.call(arguments)); };   // the rule lines wait for the sections (written first, in the async rest)
       L.attach(C.CHECKS);
-      const R = C.run(src, { only: only, asOf: this.AsOfDate, stuckDays: this.StuckDays });
+      const R = runRules ? C.run(src, { only: only, asOf: this.AsOfDate, stuckDays: this.StuckDays }) : { ran: [], skipped: [], ms: 0 };
       const D = new C.Dict(src);
       let total = 0, inconclusive = 0; const follow = [];
       R.ran.forEach((r) => {
@@ -76,7 +130,7 @@ export async function activate(ctx) {
           const tid = D.tableId(f.target.table) || 0, rid = /^-?\d+$/.test(String(f.target.key)) ? Number(f.target.key) : 0;   // a row created in the page has the key -<kernel_ops id> (§D11.23)
           this.addLog(0, null, null, '[' + r.id + '] ' + f.detail + ' (' + f.target.table + ' ' + f.target.key + ')', tid, rid);
           // the follow-up on THIS line (§D11.18 3): Blame, with the finding's own check and target; the host offers it only to a role that can run it
-          follow.push({ line: this.logs.length - 1, label: 'Blame', ad_process_id: B_ID, params: { Check: r.id, TableName: f.target.table, RecordKey: String(f.target.key), ColumnName: f.target.col || '' } });
+          follow.push({ line: secs.length ? -buf.length : this.logs.length - 1, label: 'Blame', ad_process_id: B_ID, params: { Check: r.id, TableName: f.target.table, RecordKey: String(f.target.key), ColumnName: f.target.col || '' } });
         });
         if (r.found > r.findings.length) this.addLog('[' + r.id + '] ... and ' + (r.found - r.findings.length) + ' more (the count is exact, the list is capped)');
         if (r.found && k) {
@@ -85,9 +139,20 @@ export async function activate(ctx) {
         }
       });
       R.skipped.forEach((s) => this.addLog('[' + s.id + '] SKIPPED: ' + s.why));
-      if (follow.length) this.getProcessInfo().serializableObject = { followUps: follow };
+      const summary = 'SQL Doctor: ' + R.ran.length + ' checks ran (' + inconclusive + ' inconclusive), ' + R.skipped.length + ' skipped, ' + total + ' findings. Nothing was changed.';
+      if (secs.length) {   // §D12.3 P3: the sections first (async: the kernel verifier), then the buffered rule lines; a buffered follow-up's line is re-based on where its line lands
+        this.addLog = realAdd; const all = []; this.getProcessInfo().serializableObject = { followUps: all };
+        this.getProcessInfo().then = async function () {
+          const out = await sectionsInto(self0, secs, all), base = self0.logs.length;
+          buf.forEach((a) => realAdd.apply(self0, a));
+          follow.forEach((f) => all.push(Object.assign({}, f, { line: base + (-f.line) - 1 })));
+          console.log('§DOCTOR-CHECKUP sections=' + secs.join(',') + ' rules=' + R.ran.length + ' findings=' + total + ' runtime=' + out.runtime + ' recent=' + out.recent + ' kernel=' + (out.kernel ? (out.kernel.ok ? 'intact' : 'broken') : 'n/a') + ' ops=0');
+          return { ok: true, summary: summary };
+        };
+      }
+      else if (follow.length) this.getProcessInfo().serializableObject = { followUps: follow };
       console.log('§DOCTOR-RUN ran=' + R.ran.length + ' skipped=' + R.skipped.length + ' findings=' + total + ' inconclusive=' + inconclusive + ' ms=' + Math.round(R.ms) + ' asOf=' + (this.AsOfDate || 'none') + ' ops=0');
-      return 'SQL Doctor: ' + R.ran.length + ' checks ran (' + inconclusive + ' inconclusive), ' + R.skipped.length + ' skipped, ' + total + ' findings. Nothing was changed.';
+      return secs.length ? 'SQL Doctor: checking ' + secs.join(', ') + (runRules ? ' and ' + R.ran.length + ' rules' : '') : summary;
     };
     return SQLDoctor;
   });
@@ -213,5 +278,41 @@ export async function activate(ctx) {
       return 'SQL Doctor Prove: re-deriving transaction ' + n + ' for ' + tkey.replace(/\|$/, '');
     };
     return SQLDoctorProve;
+  });
+  // ── SQL Doctor Inspect (AD_Process 9550004, §D12.3 P4): one RUNTIME record -> the statements the SQL lens recorded for its action, the reads that returned NO row ranked by the refusal's code path ──
+  AP.defineProcess('org.kernel.doctor.SQLDoctorInspect', function (SvrProcess) {
+    function SQLDoctorInspect() { SvrProcess.call(this); this.RecordNo = 0; }
+    SQLDoctorInspect.prototype = Object.create(SvrProcess.prototype);
+    SQLDoctorInspect.prototype.prepare = function () { const para = this.getParameter(); for (let i = 0; i < para.length; i++) if (para[i].getParameterName() === 'RecordNo' && para[i].getParameter() != null) this.RecordNo = Number(String(para[i].getParameter())); };
+    SQLDoctorInspect.prototype.doIt = function () {
+      const g = G(), RC = g.CLog && g.CLog.RuntimeCollector, M = LIB.mods, say = (m) => this.addLog('[INSPECT] ' + m);
+      if (!RC) throw new Error('no twin logger on this host (erp/clog.js)');
+      const r = RC.get(this.RecordNo); if (!r) throw new Error('no runtime record ' + this.RecordNo + ' (the list holds the last 100 since login)');
+      const F = g.CLog.CLogFormatter, x = r.ctx || {}, label = hms(r.millis) + ' ' + r.level.getName() + ' ' + F.getClassMethod(r) + ': ' + String(r.message).split('\n')[0];
+      say(label);
+      const L = g.SqlLens;
+      if (!L || x.lensSeq == null) { say('INCONCLUSIVE: the SQL lens was off when this was logged, so no statement was recorded. Turn the lens on (the developer overlay), repeat the action, then Inspect again.');
+        console.log('§DOCTOR-INSPECT record=' + r.seq + ' verdict=INCONCLUSIVE why=lens-off ops=0'); return 'SQL Doctor Inspect: inconclusive (the lens was off). Nothing was changed.'; }
+      // set aside: the MESSAGE-TEXT reads (Msg.getMsg / translate -> AD_Message, AD_Element: erp/ad_callout.js _dbText). They write the words of the failure, they do not cause it, and a
+      //   word that is not an AD_Message falls back by design (Msg.translate, legacy Msg.java:609-650): their "no row" is normal. Counted in the answer, never ranked as a cause.
+      const v = L.inspectWindow(x.lensFrom, x.lensSeq, r.stack || [], 3, { aside: [{ file: /(^|\/)erp\/ad_callout\.js$/, fn: /^_dbText$/ }] });
+      say('the lens recorded ' + v.n + ' statements for this action (#' + (v.from + 1) + ' to #' + v.to + '); ' + v.noRow.length + ' read' + (v.noRow.length === 1 ? '' : 's') + ' returned no row' + (v.asideNoRow ? ' (and ' + v.asideNoRow + ' message-text lookups, set aside)' : '') + (v.missing ? ' (' + v.missing + ' older statements had left the lens ring)' : ''));
+      v.noRow.slice(0, 6).forEach((q, i) => say('NO ROW ' + (i + 1) + ': #' + q.seq + ' ' + String(q.sql).replace(/\s+/g, ' ').trim().slice(0, 160) + (q.params != null ? ' args ' + JSON.stringify(q.params).slice(0, 80) : '')
+        + (q.caller ? ' at ' + q.caller.file + ':' + q.caller.line + (q.caller.fn ? ' (' + q.caller.fn + ')' : '') : '') + (q.joinFrame ? ' - joins the failing path at ' + q.joinFrame.fn + ' (' + q.join + ' frame' + (q.join === 1 ? '' : 's') + ' from the failure)' : ' - not on the failing path')));
+      // the record's history (inspect.story) when it was saved; a record never saved has none
+      const h = history(), rid = x.Record_ID != null && /^-?\d+$/.test(String(x.Record_ID)) ? Number(x.Record_ID) : null;
+      if (x.tableName && rid != null && h.side) {
+        const E = M['inspect.js'].entriesFromKernelOps(opRows(h.side)), st = M['inspect.js'].story(E, String(x.tableName).toLowerCase(), rid);
+        if (!st.length) say('history of ' + x.tableName + ' ' + rid + ': no save recorded since the starting books');
+        st.slice(-5).forEach((t) => say('history: transaction ' + t.seq + ': ' + t.kind.toLowerCase() + ' ' + x.tableName + ' ' + rid + ' (' + t.cols.map((c) => c.col).filter((c) => c !== 'updated' && c !== 'updatedby').slice(0, 6).join(', ') + ')'));
+      } else say('history: ' + (x.tableName ? 'the ' + x.tableName + ' record was never saved, so nothing was recorded for it' : 'no record was open'));
+      const panel = !!(g.__ERP_LENS && typeof g.__ERP_LENS.inspect === 'function');
+      if (panel) g.__ERP_LENS.inspect(Object.assign({ label: label, recordSeq: r.seq }, v));
+      say(panel ? 'opened in the SQL lens panel (developer overlay)' : 'the SQL lens panel is not open (developer overlay); the lines above are the same view');
+      const f0 = v.noRow[0];
+      console.log('§DOCTOR-INSPECT record=' + r.seq + ' verdict=' + (v.noRow.length ? 'NOROW' : 'NONE') + ' statements=' + v.n + ' norow=' + v.noRow.length + ' first=' + (f0 ? '#' + f0.seq + ' tables=' + f0.tables.join(',') + ' join=' + (f0.join == null ? '-' : f0.join + ':' + f0.joinFrame.fn) + ' caller=' + (f0.caller ? f0.caller.file + ':' + f0.caller.line : '-') : '-') + ' panel=' + (panel ? 'Y' : 'N') + ' ops=0');
+      return 'SQL Doctor Inspect: ' + v.n + ' statements, ' + v.noRow.length + ' returned no row. Nothing was changed.';
+    };
+    return SQLDoctorInspect;
   });
 }
