@@ -22,8 +22,10 @@
 (function (global) {
   'use strict';
   var P = (typeof module !== 'undefined' && module.exports) ? require('../ad_process.js') : global.AdProcess;
+  var CL = (typeof module !== 'undefined' && module.exports) ? require('../clog.js') : global.CLog;             // the twin logger (clog.js, SQL_DOCTOR.md §D12.1): legacy's log.warning reaches the user's log
   var MT = (typeof module !== 'undefined' && module.exports) ? require('../model_trade') : global.ModelTrade;       // MAccount.get + the MJournal / MJournalLine hooks live in model_trade.js
   P.defineProcess('org.compiere.process.ImportGLJournal', function (SvrProcess, X) {
+    var log = CL.CLogger.getCLogger('org.compiere.process.ImportGLJournal');                                          // SvrProcess: protected CLogger log = CLogger.getCLogger (getClass())
     function ML() { return X.ML; }
     function nz(v) { return v == null || v === '' ? 0 : Number(v); }
     function ne(a, b) { return a != null && b != null && String(a) !== String(b); }                       // SQL a<>b : NULL is unknown
@@ -86,12 +88,12 @@
       }
       function err(label, text, where) {                                                                         // SET I_IsImported='E', I_ErrorMsg=I_ErrorMsg||'<text>' WHERE <where> (the caller writes the full WHERE, precedence as Java)
         var no = step(label, where, function (r) { return { i_isimported: 'E', i_errormsg: cat(r.i_errormsg, text) }; });
-        if (no !== 0) trx.say('§IMPORT_GLJOURNAL_WARN ' + label + '=' + no + ' (log.warning)');
+        if (no !== 0) { trx.say('§IMPORT_GLJOURNAL_WARN ' + label + '=' + no + ' (log.warning)'); log.logp(CL.Level.WARNING, null, 'doIt', label + '=' + no); }
         return no;
       }
       function warn(label, text, where) {                                                                        // SET I_ErrorMsg=I_ErrorMsg||'WARN=...' only
         var no = step(label, where, function (r) { return { i_errormsg: cat(r.i_errormsg, text) }; });
-        if (no !== 0) trx.say('§IMPORT_GLJOURNAL_WARN ' + label + '=' + no + ' (log.warning)');
+        if (no !== 0) { trx.say('§IMPORT_GLJOURNAL_WARN ' + label + '=' + no + ' (log.warning)'); log.logp(CL.Level.WARNING, null, 'doIt', label + '=' + no); }
         return no;
       }
       function scalar(sql, params) { var rs = trx.q(sql, params.map(function (v) { return v === undefined ? null : v; })); if (rs.length > 1) throw new Error('more than one row returned by a subquery used as an expression'); return rs.length ? rs[0][Object.keys(rs[0])[0]] : null; }
@@ -223,7 +225,7 @@
         if (r.amtacctdr != null && r.amtacctcr != null) { sAcct = (sAcct || 0) + Number(r.amtacctdr) - Number(r.amtacctcr); hasAcct = true; } });
       if (anyN) {
         var srcV = hasSrc ? Math.round(sSrc * 1e6) / 1e6 : null, acctV = hasAcct ? Math.round(sAcct * 1e6) / 1e6 : null;
-        if (srcV != null && srcV === 0 && acctV != null && acctV === 0) trx.say('§IMPORT_GLJOURNAL_BALANCE Import Balance = 0'); else trx.say('§IMPORT_GLJOURNAL_BALANCE Balance Source=' + srcV + ', Acct=' + acctV + ' (log.warning)');   // :585-593
+        if (srcV != null && srcV === 0 && acctV != null && acctV === 0) { trx.say('§IMPORT_GLJOURNAL_BALANCE Import Balance = 0'); log.logp(CL.Level.INFO, null, 'doIt', 'Import Balance = 0'); } else { trx.say('§IMPORT_GLJOURNAL_BALANCE Balance Source=' + srcV + ', Acct=' + acctV + ' (log.warning)'); log.logp(CL.Level.WARNING, null, 'doIt', 'Balance Source=' + srcV + ', Acct=' + acctV); }   // :585-593
         if (srcV != null) this.addLog(0, null, A.toBD(String(srcV)), '@AmtSourceDr@ - @AmtSourceCr@');            // :598-599
         if (acctV != null) this.addLog(0, null, A.toBD(String(acctV)), '@AmtAcctDr@ - @AmtAcctCr@');              // :600-601
       }
