@@ -54,7 +54,7 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
   const waitConsole = (re, ms) => new Promise((res, rej) => { const w = { re, hit: res }; watchers.push(w); setTimeout(() => { const i = watchers.indexOf(w); if (i >= 0) { watchers.splice(i, 1); rej(new Error('timeout waiting for ' + re)); } }, Math.max(ms || 0, 240000)); });
   const settled = async () => { await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))); };
 
-  await pg.goto(BASE + '/prompts/film_nl_tab_stage.html?db=' + encodeURIComponent('../buildings/HHS_Office_Federated_extracted.db') + '&bld=HHS_Office_Federated&nlz=' + (process.env.FILM_NLZ || '0.75'));
+  await pg.goto(BASE + '/prompts/film_nl_tab_stage.html?db=' + encodeURIComponent('../buildings/HHS_Office_Federated_extracted.db') + '&bld=HHS_Office_Federated&nlz=' + (process.env.FILM_NLZ || '1'));
   const V = pg.frameLocator('#viewer'), N = pg.frameLocator('#nl');
   await pg.waitForFunction(() => { const w = document.getElementById('viewer').contentWindow, A = w && w.APP; return !!(A && A.db && A.activeBuilding && A.buildingsRendered && A.buildingsRendered.has(A.activeBuilding) && !A.streaming); }, null, { timeout: 600000, polling: 500 });
   L('§FILM_VIEWER_LOADED t=' + ts());
@@ -70,17 +70,12 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
 
   // ── the person: a pointer ring moved to the element, then a real click ──
   async function pointAt(loc) { await loc.scrollIntoViewIfNeeded(); const b = await loc.boundingBox(); if (!b) throw new Error('no box for click');
-    await pg.evaluate(([x, y]) => window.stagePtr(x, y), [b.x + b.width / 2, b.y + b.height / 2]); await sleep(650); return b; }
+    await pg.evaluate(([x, y]) => window.stagePtr(x, y), [b.x + b.width / 2, b.y + b.height / 2]); await sleep(450); return b; }
   async function click(loc, label) { await pointAt(loc); await pg.evaluate(() => window.stagePtrDown(1)); await loc.click(); L('§FILM_CLICK ' + label + ' t=' + ts()); await sleep(140); await pg.evaluate(() => window.stagePtrDown(0)); }
   // v3 (FILM_NL_TALKBOX §PART 1 v3): EVERY question goes into the ONE box (#oq); the tree around it is #osvg; the answer line is #oneAns; refusal chips are #oneChips.
   const OQ = N.locator('#oq');
-  // a person clicks the part of the input they can see: with an empty tree the box is laid out against the top of the pane and its upper edge sits under the header (§FILM_FACT one_box_clipped_*)
-  async function clickInput() { await centreBox('before-typing'); const f = await nlEval(() => { const i = document.getElementById('oq').getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect();
-      const y = Math.max(i.top + i.height / 2, h.bottom + 4); return { frac: (y - i.top) / i.height, hid: Math.max(0, h.bottom - i.top) }; });
-    if (f.frac > 0.95) throw new Error('the input is under the header: nothing of it can be clicked (hidden ' + f.hid.toFixed(1) + ' px)'); const b = await OQ.boundingBox(); if (!b) throw new Error('no box for the input');
-    const x = b.x + b.width / 2, y = b.y + Math.min(0.95, f.frac) * b.height; await pg.evaluate(([x, y]) => window.stagePtr(x, y), [x, y]); await sleep(650); await pg.evaluate(() => window.stagePtrDown(1)); await pg.mouse.click(x, y); L('§FILM_CLICK the ONE box (visible part from ' + (100 * f.frac).toFixed(0) + '% of its height; hidden under the header ' + f.hid.toFixed(1) + ' px) t=' + ts()); await sleep(140); await pg.evaluate(() => window.stagePtrDown(0)); }
-  async function typeQ(text) { await clickInput(); await OQ.press('Control+A'); await OQ.press('Backspace'); await OQ.pressSequentially(text, { delay: 110 }); L('§FILM_TYPED "' + text + '" t=' + ts()); }
-  async function key(k, label) { await OQ.press(k); L('§FILM_KEY ' + (label || k) + ' t=' + ts()); await sleep(380); }
+  async function typeQ(text) { await click(OQ, 'the ONE box'); await OQ.press('Control+A'); await OQ.press('Backspace'); await OQ.pressSequentially(text, { delay: 80 }); L('§FILM_TYPED "' + text + '" t=' + ts()); }
+  async function key(k, label) { await OQ.press(k); L('§FILM_KEY ' + (label || k) + ' t=' + ts()); await sleep(150); }
   const nlEval = fn => N.locator('body').evaluate(fn);
   // the ONE view's state, read from the DOM (never from the storyboard): candidates, selection, offshoots, glow, overlaps (8 px = the halo/stroke allowance, as nl/tests/probe_nl_page.js), what is out of the pane
   const oneState = () => nlEval(() => {
@@ -93,18 +88,15 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
     const has = (g, k) => new RegExp('(^| )' + k + '( |$)').test(g.c), key = g => has(g, 'cand') || has(g, 'sel') || has(g, 'off') || has(g, 'offact') || has(g, 'act') || has(g, 'here');
     const boxIn = bxr.left >= wrap.left && bxr.right <= wrap.right && bxr.top >= wrap.top && bxr.bottom <= wrap.bottom;
     const hdr = document.querySelector('header').getBoundingClientRect();
-    return { boxTop: Math.round(bxr.top), wrapTop: Math.round(wrap.top), hdrBottom: Math.round(hdr.bottom), n: gs.length, cands: gs.filter(g => has(g, 'cand')), sel: gs.filter(g => has(g, 'sel')), off: gs.filter(g => has(g, 'off')), glow: gs.filter(g => has(g, 'glow')), here: gs.filter(g => has(g, 'here')), acts: gs.filter(g => has(g, 'act')),
+    return { scale: (document.getElementById('oneStage') || { dataset: {} }).dataset.s || 'n/a', boxTop: Math.round(bxr.top), wrapTop: Math.round(wrap.top), hdrBottom: Math.round(hdr.bottom), n: gs.length, cands: gs.filter(g => has(g, 'cand')), sel: gs.filter(g => has(g, 'sel')), off: gs.filter(g => has(g, 'off')), glow: gs.filter(g => has(g, 'glow')), here: gs.filter(g => has(g, 'here')), acts: gs.filter(g => has(g, 'act')),
       overlaps: ov + ovBox, offscreen: gs.filter(g => key(g) && !g.inview).length + (boxIn ? 0 : 1), keyN: gs.filter(key).length, wrapW: Math.round(wrap.width), wrapH: Math.round(wrap.height), all: gs.map(g => g.lab), ans: (document.getElementById('oneAns').textContent || ''), ansCls: document.getElementById('oneAns').className }; });
   let ovMax = 0;
   async function oneFacts(tag) { const s = await oneState(); ovMax = Math.max(ovMax, s.overlaps);
     fact('one_cands_' + tag, s.cands.length); fact('one_cands_' + tag + '_titles', JSON.stringify(s.cands.map(g => g.title.slice(0, 48))));
-    fact('one_overlaps_' + tag, s.overlaps); fact('one_box_clipped_' + tag, (s.boxTop < s.wrapTop) + ' (box top ' + s.boxTop + ', pane top ' + s.wrapTop + ', header bottom ' + s.hdrBottom + ')'); fact('one_offscreen_' + tag, s.offscreen + ' of ' + s.keyN + ' (pane ' + s.wrapW + 'x' + s.wrapH + ')');
+    fact('one_scale_' + tag, s.scale); fact('one_overlaps_' + tag, s.overlaps); fact('one_box_clipped_' + tag, (s.boxTop < s.wrapTop) + ' (box top ' + s.boxTop + ', pane top ' + s.wrapTop + ', header bottom ' + s.hdrBottom + ')'); fact('one_offscreen_' + tag, s.offscreen + ' of ' + s.keyN + ' (pane ' + s.wrapW + 'x' + s.wrapH + ')');
     if (s.overlaps > 0) throw new Error('overlap in the ONE view after "' + tag + '": ' + s.overlaps);
     if (s.boxTop < s.wrapTop) throw new Error('the ONE box is under the header after "' + tag + '" (box top ' + s.boxTop + ' < pane top ' + s.wrapTop + ')'); return s; }   // bim-ootb #3716: the box stays in the pane in every state
   async function waitOne(pred, ms, what) { const t1 = Date.now(); let s; while (Date.now() - t1 < (ms || 30000)) { s = await oneState(); if (pred(s)) return s; await sleep(150); } throw new Error('timeout waiting for ' + what + ' (cands=' + (s && s.cands.length) + ' off=' + (s && s.off.length) + ')'); }
-  // the person scrolls the pane so the box is in the middle of it (the tree is wider than the pane in some states)
-  async function centreBox(tag) { const r = await nlEval(() => { const w = document.getElementById('oneWrap'), b = document.getElementById('oneBox'), wr = w.getBoundingClientRect(), br = b.getBoundingClientRect();
-      w.scrollLeft += (br.left + br.width / 2) - (wr.left + wr.width / 2); w.scrollTop += (br.top + br.height / 2) - (wr.top + wr.height / 2); return [Math.round(w.scrollLeft), Math.round(w.scrollTop)]; }); L('§FILM_SCROLL ' + tag + ' ' + JSON.stringify(r)); await sleep(250); }
   // ↓ until the selected match IS the wanted one (a person presses ↓ and watches the sky outline move)
   async function arrowTo(re, what) { let s = await oneState(); const max = s.cands.length + 2;
     for (let k = 0; k < max; k++) { await key('ArrowDown', '↓'); s = await oneState(); if (s.sel.length === 1 && re.test(s.sel[0].title)) { fact('one_sel_' + what.replace(/\W+/g, '_'), JSON.stringify(s.sel[0].title.slice(0, 60))); return s; } }
@@ -168,13 +160,13 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
   await OQ.waitFor({ state: 'visible', timeout: 90000 }); await waitOne(s => s.n > 0, 90000, 'the ONE tree');
   await beat('b1_type', async () => {
     fact('nl_features', num(await nlEval(() => { const g = [...document.querySelectorAll('#osvg g.node')].find(x => ((x.querySelector('text.lab') || {}).textContent) === 'Do'); return g ? (g.querySelector('text.sub') || {}).textContent : ''; })));
-    await sleep(1500); await typeQ('do'); await waitOne(s => s.cands.length > 0, 30000, 'candidates for do'); await sleep(500); await centreBox('do'); const s = await oneFacts('do');
+    await sleep(700); await typeQ('do'); await waitOne(s => s.cands.length > 0, 30000, 'candidates for do'); await sleep(250); const s = await oneFacts('do');
     fact('do_rows', JSON.stringify(s.cands.map(g => g.title.slice(0, 48) + ' [' + g.side + ']'))); });
   await beat('b1_pick', async () => {
     // the ONE view has no "show doors" among the matches of `do`: it grows off the answer to "how many doors" (the offshoot that acts) — so ↓ to the count, Enter, then the offshoot
     await arrowTo(/^Ask: how many doors —/, 'how many doors');
     const n0 = await turnCount(); await key('Enter', 'Enter (how many doors)'); const t = await waitTurn(n0); mark(); fact('doors_count_answer', JSON.stringify(t.a)); const n = num(t.a); fact('doors_n', n); spokenFact('doors', n);
-    const s = await waitOne(s => s.off.some(g => /show doors/.test(g.title)), 30000, 'offshoot show doors'); fact('doors_offshoots', JSON.stringify(s.off.map(g => g.title))); await sleep(500); await centreBox('doors-answer'); await oneFacts('doors_answer'); await sleep(900);
+    const s = await waitOne(s => s.off.some(g => /show doors/.test(g.title)), 30000, 'offshoot show doors'); fact('doors_offshoots', JSON.stringify(s.off.map(g => g.title))); await sleep(250); await oneFacts('doors_answer'); await sleep(400);
     const sel = waitConsole(/§NL_PORT select n=\d+/, 90000), n1 = await turnCount();
     await click(N.locator('#osvg g.node.offact').filter({ hasText: 'show doors' }), 'offshoot "show doors"'); const t2 = await waitTurn(n1); fact('doors_answer', JSON.stringify(t2.a)); fact('doors_show_n', num(t2.a));
     const sl = await sel; fact('doors_lit', num(sl.split('select n=')[1])); L('§FILM_VIEWER ' + sl.slice(0, 160)); await sleep(800);
@@ -184,7 +176,7 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
   // ═══ 2 · THE COLOUR TELLS YOU ═══
   chapter(2);
   await beat('b2_type', async () => {
-    await typeQ('win'); await waitOne(s => s.cands.length > 0, 30000, 'candidates for win'); await sleep(500); await centreBox('win'); const s = await oneFacts('win');
+    await typeQ('win'); await waitOne(s => s.cands.length > 0, 30000, 'candidates for win'); await sleep(250); const s = await oneFacts('win');
     const isAct = g => /(^| )act( |$)/.test(g.c);
     fact('win_rows', JSON.stringify(s.cands.map(g => g.title.slice(0, 48) + ' [' + g.side + ']' + (isAct(g) ? ' [action]' : ' [' + g.fill + ']'))));
     const red = s.cands.find(g => /how many windows/.test(g.title)), act = s.cands.find(g => /4D Window/.test(g.title));
@@ -197,7 +189,7 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
     fact('windows_answer', JSON.stringify(t.a)); const n = /^No results|→ 0\b/.test(t.a) ? 0 : num(t.a); fact('windows_n', n);
     fact('windows_spoken', n === 0 ? 'no windows' : spoken(n) + ' windows');
     fact('legend', JSON.stringify((await N.locator('.legend').count()) ? await N.locator('.legend').first().textContent() : 'none'));
-    await sleep(600); await oneFacts('win_answer');
+    await sleep(300); await oneFacts('win_answer');
   });
 
   // ═══ 3 · A CONVERSATION ═══
@@ -206,19 +198,19 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
     await typeQ(text); await sleep(300); const n0 = await turnCount(), sel = selects ? waitConsole(/§NL_PORT select n=\d+/, 90000) : null;
     await key('Enter', 'Enter'); const t = await waitTurn(n0); mark(); fact(tag + '_answer', JSON.stringify(t.a));
     if (sel) { const s = await sel; fact(tag + '_lit', num(s.split('select n=')[1])); L('§FILM_VIEWER ' + s.slice(0, 160)); await sleep(800); }
-    await sleep(500); await centreBox(tag); const st = await oneFacts(tag + '_ans'); fact(tag + '_here', JSON.stringify(st.here.map(g => g.title.slice(0, 60))));   // where the tree stands after the answer
+    await sleep(250); const st = await oneFacts(tag + '_ans'); fact(tag + '_here', JSON.stringify(st.here.map(g => g.title.slice(0, 60))));   // where the tree stands after the answer
     return t;
   }
-  await beat('b3_q1', async () => { await sleep(900); const t = await askTyped('show doors on level 2', 'l2', true); const n = num(t.a); fact('l2_doors', n); spokenFact('l2', n); });
+  await beat('b3_q1', async () => { await sleep(400); const t = await askTyped('show doors on level 2', 'l2', true); const n = num(t.a); fact('l2_doors', n); spokenFact('l2', n); });
   await clearViewer();
-  await beat('b3_q2', async () => { await sleep(1200); const t = await askTyped('and on level 3?', 'l3', true); const n = num(t.a); fact('l3_doors', n); spokenFact('l3', n); fact('l3_followup', /follow-up of/.test(t.a)); });
+  await beat('b3_q2', async () => { await sleep(300); const t = await askTyped('and on level 3?', 'l3', true); const n = num(t.a); fact('l3_doors', n); spokenFact('l3', n); fact('l3_followup', /follow-up of/.test(t.a)); });
   await clearViewer();
-  await beat('b3_q3', async () => { await sleep(900); const t = await askTyped('what about level 1', 'l1', true); const n = num(t.a); fact('l1_doors', n); spokenFact('l1', n); fact('l1_followup', /follow-up of/.test(t.a)); });
+  await beat('b3_q3', async () => { await sleep(400); const t = await askTyped('what about level 1', 'l1', true); const n = num(t.a); fact('l1_doors', n); spokenFact('l1', n); fact('l1_followup', /follow-up of/.test(t.a)); });
 
   await clearViewer();
   // ═══ 4 · WHEN IT DOES NOT KNOW ═══
   chapter(4);
-  await beat('b4_ask', async () => { await sleep(700); const t = await askTyped('which walls are next to the stairs', 'refuse', false); fact('refuse_kind', /refusal/.test(t.cls) ? 'refusal' : t.cls); fact('refuse_ans_class', (await oneState()).ansCls); fact('refuse_alts', JSON.stringify(t.chips)); if (!t.chips.length) throw new Error('the refusal offered no chips'); });
+  await beat('b4_ask', async () => { await sleep(400); const t = await askTyped('which walls are next to the stairs', 'refuse', false); fact('refuse_kind', /refusal/.test(t.cls) ? 'refusal' : t.cls); fact('refuse_ans_class', (await oneState()).ansCls); fact('refuse_alts', JSON.stringify(t.chips)); if (!t.chips.length) throw new Error('the refusal offered no chips'); });
   await beat('b4_chip', async () => {
     const n0 = await turnCount(); await click(N.locator('#oneChips .chip', { hasText: 'compare walls vs stairs' }), 'chip "compare walls vs stairs"');
     const t = await waitTurn(n0); fact('compare_answer', JSON.stringify(t.a));
@@ -230,7 +222,7 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
   chapter(5);
   await beat('b5_slabs', async () => {
     fact('heads_up', JSON.stringify(await nlEval(() => [...document.querySelectorAll('#l1 .heads div')].map(d => d.textContent))));
-    await sleep(900); const t = await askTyped('what is the volume of the slabs', 'slab', false);
+    await sleep(400); const t = await askTyped('what is the volume of the slabs', 'slab', false);
     const m = num(t.a); fact('slab_m3', m); spokenFact('slab', m); const c = /\((\d[\d,]*) closed meshes\)/.exec(t.a); const cn = num(c && c[1]); fact('slab_closed', cn); spokenFact('slab_closed', cn);
     fact('slab_derived', /derived from geometry/.test(t.a));
   });
@@ -244,35 +236,39 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
   chapter(6);
   const FEATURE = process.env.FILM_FEATURE || 'Night';
   await beat('b6_map', async () => {
-    await sleep(1500); await typeQ('sla'); await waitOne(s => s.cands.length > 0, 30000, 'candidates for sla'); await sleep(600); await centreBox('sla'); const s = await oneFacts('sla');
+    await sleep(700); await typeQ('sla'); await waitOne(s => s.cands.length > 0, 30000, 'candidates for sla'); await sleep(300); const s = await oneFacts('sla');
     fact('one_cands', s.cands.length); fact('one_cands_titles', JSON.stringify(s.cands.map(g => g.title.slice(0, 48) + ' [' + g.side + ']'))); fact('one_cands_amber', JSON.stringify([...new Set(s.cands.map(g => g.stroke))]));
     if (!s.cands.length) throw new Error('typing sla marked no node');
     await arrowTo(/^Ask: how many slabs —/, 'how many slabs');
     const n0 = await turnCount(); await key('Enter', 'Enter (how many slabs)'); const t = await waitTurn(n0); mark(); fact('one_q', JSON.stringify('how many slabs')); fact('one_answer', JSON.stringify(t.a)); fact('one_answer_n', num(t.a));
-    const a = await waitOne(s => s.off.length > 0 && s.here.length > 0, 30000, 'offshoots of the answer'); await sleep(900); await centreBox('slabs-answer'); const a2 = await oneFacts('slabs_answer');
+    const a = await waitOne(s => s.off.length > 0 && s.here.length > 0, 30000, 'offshoots of the answer'); await sleep(400); const a2 = await oneFacts('slabs_answer');
     fact('one_here', JSON.stringify(a2.here.map(g => g.title.slice(0, 60)))); fact('one_offshoots', a2.off.length); fact('one_offshoots_titles', JSON.stringify(a2.off.map(g => g.title.slice(0, 60) + ' [' + g.side + ']')));
     const acting = a2.off.filter(g => /(^| )offact( |$)/.test(g.c)); fact('one_offshoots_acting', acting.length); if (!acting.length) throw new Error('no acting offshoot (show slabs) grew off the answer');
     // hover the acting offshoot: Slab and its path light up ("what this touches", G17 (1d))
-    const off = N.locator('#osvg g.node.offact').first(); const b = await pointAt(off); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); L('§FILM_HOVER offshoot "' + acting[0].title.slice(0, 60) + '" t=' + ts());
-    const g = await waitOne(s => s.glow.length > 0, 20000, 'the glow on hover'); await sleep(1200); const g2 = await oneFacts('slabs_hover');
+    const off = N.locator('#osvg g.node.offact').first();
+    // hovered where it is (the ONE view zooms to fit, #3717). Take12 measured: after this answer the tree is wider than the pane at the 0.55 floor and the offshoot lies OUTSIDE it (the mouse then hit nothing: no glow) -> only then does the person scroll it into view (§FILM_FACT one_hover_scrolled)
+    const inView = await off.evaluate(g => { const r = g.getBoundingClientRect(), w = document.getElementById('oneWrap').getBoundingClientRect(); return r.left >= w.left && r.right <= w.right && r.top >= w.top && r.bottom <= w.bottom; });
+    fact('one_hover_scrolled', !inView); if (!inView) await off.scrollIntoViewIfNeeded(); const b = await off.boundingBox(); if (!b) throw new Error('no box for the offshoot');
+    await pg.evaluate(([x, y]) => window.stagePtr(x, y), [b.x + b.width / 2, b.y + b.height / 2]); await sleep(450); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); L('§FILM_HOVER offshoot "' + acting[0].title.slice(0, 60) + '" t=' + ts());
+    const g = await waitOne(s => s.glow.length > 0, 20000, 'the glow on hover'); await sleep(900); const g2 = await oneFacts('slabs_hover');
     fact('one_glow', g2.glow.length); fact('one_glow_labels', JSON.stringify(g2.glow.map(x => x.title.slice(0, 70)))); if (!g2.glow.length) throw new Error('hover lit nothing');
-    await pg.mouse.move(b.x - 30, b.y - 30); await pg.evaluate(() => window.stagePtrHide()); await sleep(500); const g3 = await oneState(); fact('one_glow_cleared', g3.glow.length === 0);
+    await pg.mouse.move(b.x - 30, b.y - 30); await pg.evaluate(() => window.stagePtrHide()); await sleep(600); const g3 = await oneState(); fact('one_glow_cleared', g3.glow.length === 0); if (g3.glow.length) throw new Error('the glow did not clear when the pointer left the action (' + g3.glow.length + ' lit)');
   });
   await clearViewer();
   await beat('b6_run', async () => {
-    await sleep(1800); await typeQ('night'); await waitOne(s => s.cands.length > 0, 30000, 'candidates for night'); await sleep(500); await centreBox('night'); const s = await oneFacts('night');
+    await sleep(800); await typeQ('night'); await waitOne(s => s.cands.length > 0, 30000, 'candidates for night'); await sleep(250); const s = await oneFacts('night');
     const act = s.cands.find(g => /^Do: Night/.test(g.title)); if (!act) throw new Error('the Night action is not among the matches: ' + JSON.stringify(s.cands.map(g => g.title.slice(0, 30))));
     const sw = parseFloat(act.sw); fact('one_action_stroke', JSON.stringify({ t: act.lab, stroke: act.stroke, width: act.sw, side: act.side, outlined: !!act.stroke && act.stroke !== 'none' && sw >= 2 }));
     if (!act.stroke || act.stroke === 'none' || !(sw >= 2)) throw new Error('the action node has no outline'); if (act.side !== 'right') throw new Error('the action is not on the right half');
     await arrowTo(/^Do: Night/, 'Night');
     const run = waitConsole(/§NL_PORT run "/, 60000); fact('night_before', await vf.evaluate(() => !!window.APP._nightMode));
     mark(); await key('Enter', 'Enter (Night)');
-    const r = await run; fact('run_feature', JSON.stringify(r.replace(/^.*§NL_PORT run /, ''))); await sleep(1500); await settled();
+    const r = await run; fact('run_feature', JSON.stringify(r.replace(/^.*§NL_PORT run /, ''))); await sleep(700); await settled();
     fact('night_after', await vf.evaluate(() => !!window.APP._nightMode));
   });
   await beat('b6_health', async () => {
     { const n0 = await turnCount(); await typeQ('model health'); await waitOne(s => s.cands.length > 0, 30000, 'candidates for model health'); await oneFacts('health_typed'); await key('Enter', 'Enter (model health = a branch name, G17 (3))'); const t = await waitTurn(n0); fact('health_turn', JSON.stringify(t.cls + ' | ' + t.a)); if (!/branch/.test(t.cls)) throw new Error('model health was not answered as a branch: ' + t.cls); }
-    await N.locator('#osvg g.node', { hasText: 'No storey' }).waitFor({ timeout: 60000 }); await sleep(600); await centreBox('health'); await oneFacts('health');
+    await N.locator('#osvg g.node', { hasText: 'No storey' }).waitFor({ timeout: 60000 }); await sleep(300); await oneFacts('health');
     const nodes = await nlEval(() => [...document.querySelectorAll('#osvg g.node')].map(g => [...g.querySelectorAll('text')].map(t => t.textContent).join(' | ')).filter(s => /^(No |Storeys without|Take-off)/.test(s)));
     fact('health_nodes', JSON.stringify(nodes));
     const get = re => (nodes.find(s => re.test(s)) || '');
@@ -286,18 +282,18 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
 
   // between beats (cut out of the film): Night off again, typed in the same box
   { await typeQ('night'); await waitOne(s => s.cands.some(g => /^Do: Night/.test(g.title)), 30000, 'Night again'); await arrowTo(/^Do: Night/, 'Night (off)'); const r2 = waitConsole(/§NL_PORT run "/, 60000); await key('Enter', 'Enter (Night off; between beats)');
-    await r2; await sleep(1500); fact('night_off_before_ch7', !(await vf.evaluate(() => !!window.APP._nightMode))); await smooth('after-night-off'); }
+    await r2; await sleep(700); fact('night_off_before_ch7', !(await vf.evaluate(() => !!window.APP._nightMode))); await smooth('after-night-off'); }
   // ═══ 7 · BY ITS ID ═══
   chapter(7);
   await beat('b7_id', async () => {
-    await sleep(900);
+    await sleep(400);
     const t = await askTyped('#07Ny9J', 'guid', true); const n = num(t.a); fact('guid_hits', n); spokenFact('guid', n);
   });
 
   // ═══ 8 · NOT BUILT YET = a card (assembly) · 9 · the promise over the two tabs ═══
   chapter(8);
   await clearViewer();
-  await beat('b9_promise', async () => { await pg.evaluate(() => window.stagePtrHide()); await sleep(500); });
+  await beat('b9_promise', async () => { await pg.evaluate(() => window.stagePtrHide()); await sleep(250); });
   chapter(9);
   await sleep(1500);
 

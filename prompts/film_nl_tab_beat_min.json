@@ -1,7 +1,7 @@
 {
- "_note": "narration seconds per TSV row, measured 2026-12-04 with planning values (Kokoro af_kore/am_onyx, speed 1.15x0.92) - holds only, never a fact; b6_map/b6_map_m measured 2026-12-04 at FILM_SPK_M=1.10",
+ "_note": "narration seconds per TSV row, measured 2026-12-05 at the OLDER tempo (Kokoro af_kore/am_onyx, speed 0.92, spk_F 1.03, spk_M 0.97 = the fitter default; fit log = measure_fit.log of the 0.97 re-measure of take11's filled rows) - holds only, never a fact",
  "beats": {
-  "b0_before_r": 2.82,
+  "b0_before_r": 2.5,
   "b0_after_m": 4.27,
   "b0_after_r": 5.35,
   "b1_type": 1.57,
@@ -24,10 +24,10 @@
   "b5_slabs_r": 6.46,
   "b5_cols_r": 8.25,
   "b6_map": 1.9,
-  "b6_map_m": 5.07,
+  "b6_map_m": 5.5,
   "b6_run": 2.22,
-  "b6_run_m": 3.17,
-  "b6_health_r": 9.27,
+  "b6_run_m": 3.42,
+  "b6_health_r": 9.25,
   "b7_id": 1.18,
   "b7_id_m": 4.35,
   "b9_promise": 4.97

@@ -16,7 +16,7 @@ BC = '/home/red1/bim-compiler/prompts'
 PY = os.path.expanduser('~/.local/share/film_narration/venv/bin/python')
 FPS, W, H, BG = 25, 1920, 1080, '#0b0f17'
 CARD_SEC, ROAD_SEC, END_SEC, TAIL, LEAD, FREEZE = 3.6, 5.2, 5.6, 1.1, 3.5, 0.12   # FREEZE: in the action phase each distinct picture is held at most 3 frames
-VOX = dict(os.environ, FILM_VOX_F='af_kore', FILM_VOX_M='am_onyx', FILM_VOX_SPEED='0.92', FILM_SPK_M=os.environ.get('FILM_SPK_M', '1.10'))   # v2: M +13 % (owner: "the male voice is too slow"; v1 measured M 198 wpm vs F 245)
+VOX = {k: v for k, v in os.environ.items() if k != 'FILM_SPK_M'}; VOX.update(FILM_VOX_F='af_kore', FILM_VOX_M='am_onyx', FILM_VOX_SPEED='0.92')   # 2026-12-05 'v2 cut': the OLDER tempo is back (owner: "use back the older voice tempo. This is too low tone") = the fitter's default FILM_SPK_M 0.97; the 1.10 knob is no longer set here
 os.makedirs(WORK, exist_ok=True)
 logf = open(os.path.join(WORK, 'assemble.log'), 'a')
 def L(s): print(s, flush=True); logf.write(s + '\n'); logf.flush()
