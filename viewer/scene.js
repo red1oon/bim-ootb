@@ -2946,6 +2946,24 @@ async function setupScene(A) {
 
   // §14.5: the panel itself is common/help/help_panel.js (shared with the Modeller). This is the VIEWER ADAPTER: its entries
   // (the pill registry + keyboard-only rows), its place (left, below the HUD), the install badge, the Report / Guide footer.
+  // the keyboard-only rows (NOT pills): ONE list, read by the Help palette (showCommandPalette), the NL link's `run` (viewer/nlp.js _linkFeature, via window._keyRows)
+  //   and the help index (viewer/tools/help_records.js keyRowsOf parses THIS function). A row here is a feature the NL tab can name and run.
+  function _keyRows(_hT) {
+    var all = [];
+    // §ZOOM: keyboard-only shortcuts (NOT pills) — surfaced in the Help listing for discoverability
+    all.push({ seq: '+', hkey: 'key:+', consequence: 'safe', name: _hT('ui_cmd_zoom_in', 'Zoom In'), icon: '', action: function () { _shortcuts['+'](); }, children: null });
+    all.push({ seq: '-', hkey: 'key:-', consequence: 'safe', name: _hT('ui_cmd_zoom_out', 'Zoom Out'), icon: '', action: function () { _shortcuts['-'](); }, children: null });
+    // §CINEMA_SHORTCUT (2026-07-17): Cinema Orbit lives as a row inside the Sunglass panel, not its own pill
+    // MOBILE_PERF WO-4: not listed on a phone — the film's code (maxq_start.js) is not loaded there and the Alt+C key handler is dead there (the keydown handler below returns on _isMobile)
+    if (!window._isMobile) all.push({ seq: 'ALT+C', hkey: 'key:ALT+C', consequence: 'changes', name: _hT('ui_cmd_maxq', 'MaxQ Movie'), icon: '', action: function () { if (typeof A.startMaxQualityOrbit === 'function') A.startMaxQualityOrbit(); else if (typeof A.startCinemaOrbit === 'function') A.startCinemaOrbit(); }, children: null });
+    // §PHOTO_POPULATE (2026-07-17): Alt+P adds fabricated staffage (people + trees) for the presentation shot
+    // MOBILE_PERF WO-6: not listed on a phone — Populate lives in fx_props_staffage.js (the `still` group, not loaded there; A.togglePopulate was never defined on a phone) and the Alt+P key handler is dead there
+    if (!window._isMobile) all.push({ seq: 'ALT+P', hkey: 'key:ALT+P', consequence: 'safe', name: _hT('ui_cmd_populate', 'Populate (people + trees)'), icon: '', action: function () { if (typeof A.togglePopulate === 'function') A.togglePopulate(); }, children: null });
+    // §HOVER_NAME: a Find-panel checkbox, not a pill. Dead key on some international layouts — fails harmlessly there.
+    if (!window._isMobile) all.push({ seq: "'", hkey: "key:'", consequence: 'safe', name: _hT('ui_cmd_hover_name', 'Hover Name'), icon: '', action: function () { if (A.toggleHoverName) A.toggleHoverName('key'); }, children: null });
+    return all;
+  }
+  window._keyRows = function () { return _keyRows(function (k, en) { return (typeof _trl === 'function') ? _trl(k, null, en) : en; }); };
   function showCommandPalette() {
     // S226 §R2d: the panel's own strings through the dictionary — rebuilt on every open, so always in the current language
     var _hT = function (k, en) { return (typeof _trl === 'function') ? _trl(k, null, en) : en; };
@@ -2994,17 +3012,7 @@ async function setupScene(A) {
             icon: act.icon ? _ic(act.icon) : (act.img ? '<img src="' + act.img + '" width="16" height="16">' : ''),
             action: act.fn, children: act.children || null, hkey: act.id, howto: (_howto && _howto.pills && _howto.pills[act.id]) || null });
         });
-        // §ZOOM: keyboard-only shortcuts (NOT pills) — surfaced in the Help listing for discoverability
-        all.push({ seq: '+', hkey: 'key:+', consequence: 'safe', name: _hT('ui_cmd_zoom_in', 'Zoom In'), icon: '', action: function () { _shortcuts['+'](); }, children: null });
-        all.push({ seq: '-', hkey: 'key:-', consequence: 'safe', name: _hT('ui_cmd_zoom_out', 'Zoom Out'), icon: '', action: function () { _shortcuts['-'](); }, children: null });
-        // §CINEMA_SHORTCUT (2026-07-17): Cinema Orbit lives as a row inside the Sunglass panel, not its own pill
-        // MOBILE_PERF WO-4: not listed on a phone — the film's code (maxq_start.js) is not loaded there and the Alt+C key handler is dead there (the keydown handler below returns on _isMobile)
-        if (!window._isMobile) all.push({ seq: 'ALT+C', hkey: 'key:ALT+C', consequence: 'changes', name: _hT('ui_cmd_maxq', 'MaxQ Movie'), icon: '', action: function () { if (typeof A.startMaxQualityOrbit === 'function') A.startMaxQualityOrbit(); else if (typeof A.startCinemaOrbit === 'function') A.startCinemaOrbit(); }, children: null });
-        // §PHOTO_POPULATE (2026-07-17): Alt+P adds fabricated staffage (people + trees) for the presentation shot
-        // MOBILE_PERF WO-6: not listed on a phone — Populate lives in fx_props_staffage.js (the `still` group, not loaded there; A.togglePopulate was never defined on a phone) and the Alt+P key handler is dead there
-        if (!window._isMobile) all.push({ seq: 'ALT+P', hkey: 'key:ALT+P', consequence: 'safe', name: _hT('ui_cmd_populate', 'Populate (people + trees)'), icon: '', action: function () { if (typeof A.togglePopulate === 'function') A.togglePopulate(); }, children: null });
-        // §HOVER_NAME: a Find-panel checkbox, not a pill. Dead key on some international layouts — fails harmlessly there.
-        if (!window._isMobile) all.push({ seq: "'", hkey: "key:'", consequence: 'safe', name: _hT('ui_cmd_hover_name', 'Hover Name'), icon: '', action: function () { if (A.toggleHoverName) A.toggleHoverName('key'); }, children: null });
+        _keyRows(_hT).forEach(function (r) { all.push(r); });   // the keyboard-only rows: ONE list (_keyRows, below the palette's opener's caller)
         return all;
       },
       onMount: function (pal, api) {

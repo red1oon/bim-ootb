@@ -193,6 +193,11 @@
         return;
       }
       if (m.type === 'hello') { post({ type: 'hello' }); return; }   // an app (re)opened: ask it for its building
+      if (m.type === 'asked' && typeof m.q === 'string' && m.error) {   // the app could NOT run it (no such feature / it failed): say so, never "done", and do not count it as a measured run
+        delete durPending[m.q]; delete footTip[m.q];
+        var tr = { kind: 'refusal', q: m.q, via: 'in the ' + (m.from || 'app'), text: 'The ' + (m.from || 'app') + ' could not run ' + m.q + ': ' + m.error };
+        S.log.push(tr); emit({ type: 'turn', turn: tr }); log('§NL_TAB run_failed ' + JSON.stringify(m.q) + ' ' + m.error); return;
+      }
       if (m.type === 'asked' && typeof m.q === 'string') {
         if (durPending[m.q] != null) { var dt = (now() - durPending[m.q]) / 1000; delete durPending[m.q]; durAdd(m.q, dt); log('§NL_TAB dur ' + JSON.stringify(m.q) + ' s=' + dt.toFixed(3) + ' median=' + durOf(m.q)); footCapture(m.q); }
         var t = { kind: 'heard', q: m.q, via: 'in the ' + (m.from || 'app'), text: m.summary || 'done' };
