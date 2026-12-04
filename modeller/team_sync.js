@@ -396,6 +396,7 @@
     SQLm = await global.initSqlJs({ locateFile: function (f) { return (f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f; } });
     dev = await kvGet('device'); cfg = (await kvGet('cfg')) || {};
     if (dev && global.CommStore.ensureDh && !dev.dhPrivateKey) { try { await global.CommStore.ensureDh(dev); await kvPut('device', dev); log('§TEAM_BOOT dh key ensured for ' + dev.kid); } catch (e) { log('§TEAM_BOOT ensureDh failed ' + (e && e.message)); } }
+    if (dev && global.CommStore.ensureKem && !dev.kemPub) { try { global.CommStore.ensureKem(dev); if (dev.kemPub) { await kvPut('device', dev); log('§TEAM_BOOT kem key ensured for ' + dev.kid); } } catch (e) { log('§TEAM_BOOT ensureKem failed ' + (e && e.message)); } }   // §31: hybrid ML-KEM key for a device saved before it existed
     applySystemDefault();
     if (!dev) { await newDevice(); log('§TEAM_BOOT new device ' + dev.kid + ' (no phone page needed — pair from the Team icon)'); }
     if (!cfg.space) { log('§TEAM_BOOT not paired — device=' + !!dev + ' space=false (click the Team icon: Start a team or Join)'); _resolveReady(false); await render(); return; }
@@ -423,7 +424,7 @@
   async function join(inv) {
     await ready; needKey(); inv = String(inv || '').trim().toLowerCase(); if (!/^[0-9a-f]{64}$/.test(inv)) throw new Error('An invite is 64 characters 0-9 a-f');
     await fresh(); cfg.space = inv; cfg.founder = false; await kvPut('cfg', cfg); openStore(undefined); attach();
-    var rqName = 's/' + cfg.space + '/r/' + dev.kid, rqBytes = new TextEncoder().encode(JSON.stringify({ space: cfg.space, kid: dev.kid, jwk: dev.pubJwk, dh_jwk: dev.dhPubJwk, person_uu: dev.person_uu, name: 'device ' + codeOf(dev.kid) }));
+    var rqName = 's/' + cfg.space + '/r/' + dev.kid, rqBytes = new TextEncoder().encode(JSON.stringify({ space: cfg.space, kid: dev.kid, jwk: dev.pubJwk, dh_jwk: dev.dhPubJwk, kem_pk: dev.kemPub, person_uu: dev.person_uu, name: 'device ' + codeOf(dev.kid) }));
     if (pipe.putMany) await pipe.putMany([{ name: rqName, bytes: rqBytes }]); else await pipe.put(rqName, rqBytes);   // the folder pipe has put only; the GitHub pipe batches
     log('§TEAM_PAIR join request posted, code ' + codeOf(dev.kid)); _resolveReady(true); await persist(); await render();
   }
@@ -439,7 +440,7 @@
   }
   function roleList() { return [{ id: 102, name: 'Team member' }]; }   // the Modeller has no AD dictionary and access() is open (§15.5): one role, the same id the ERP film used
   async function approve(rq, roleId) {
-    await S.addPerson({ person_uu: rq.person_uu, name: rq.name, ad_role_id: Number(roleId), comm_admin: false }); await S.enroll(rq.kid, rq.jwk, rq.person_uu, rq.dh_jwk);
+    await S.addPerson({ person_uu: rq.person_uu, name: rq.name, ad_role_id: Number(roleId), comm_admin: false }); await S.enroll(rq.kid, rq.jwk, rq.person_uu, rq.dh_jwk, rq.kem_pk);
     log('§TEAM_PAIR approved ' + codeOf(rq.kid) + ' as role ' + roleId); await visit(); await render();
   }
   async function pairState() {

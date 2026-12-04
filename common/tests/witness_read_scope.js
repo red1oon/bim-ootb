@@ -20,6 +20,8 @@
  *   MUT ten mutants, each a source replacement of the engine (needle count printed, 0 = NOT APPLIED = INCONCLUSIVE); each must turn >= 1 of its arms red; a crashing mutant is NOT a kill.
  * Verdict: §RS_SCOPE_VERDICT PASS | FAIL | INCONCLUSIVE (an arm that judged nothing = INCONCLUSIVE).   Run: node common/tests/witness_read_scope.js [bim-ootb dir] [--no-mut] [--only=A,B] | tee <log> */
 'use strict';
+// ERPSecurity §31: the engine is copied into a temp dir without common/lib, so give it the vendored ML-KEM here; without this the copy runs classic only (§PQ_OFF)
+try { globalThis.NobleMlKem = require(require('path').join(__dirname, '..', 'lib', 'noble-ml-kem.js')); } catch (e) { console.log('§PQ_OFF witness could not load common/lib/noble-ml-kem.js: ' + e.message); }
 if (typeof globalThis.crypto === 'undefined' || !globalThis.crypto.subtle) globalThis.crypto = require('crypto').webcrypto;
 var path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process'), nodeCrypto = require('crypto');
 var ARGS = process.argv.slice(2), NOMUT = ARGS.indexOf('--no-mut') >= 0, POS = ARGS.filter(function (a) { return !/^--/.test(a); });

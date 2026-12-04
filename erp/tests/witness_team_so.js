@@ -87,7 +87,7 @@ function kidOfName(n) { var p = n.split('/'); return (p.length >= 4 && p[0] === 
     for (var who of HDR) {
       await ctx[who].route('https://api.github.com/**', fakeGh);
       pg[who] = await ctx[who].newPage();
-      (function (w) { pg[w].on('console', function (m) { var t = m.text(); L[w].push(t); if (/§TEAM_|§TEAM-REFRESH|§TEAM-REBUILD|§COMM_SYNC|🔴/.test(t)) console.log('     [' + w + '] ' + t.slice(0, 330)); });
+      (function (w) { pg[w].on('console', function (m) { var t = m.text(); L[w].push(t); if (/§TEAM_|§TEAM-REFRESH|§TEAM-REBUILD|§COMM_SYNC|§PQ_|🔴/.test(t)) console.log('     [' + w + '] ' + t.slice(0, 330)); });
         pg[w].on('pageerror', function (e) { errors++; L[w].push('PAGEERR ' + e.message); console.log('     [' + w + '] 🔴 pageerror ' + e.message); });
         pg[w].on('dialog', function (d) { d.accept().catch(function () {}); }); })(who);
     }

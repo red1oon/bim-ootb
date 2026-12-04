@@ -24,6 +24,9 @@
   var TK = global.TeamKeys || (typeof require === 'function' ? require('./team_keys.js') : null);      // §46.5 F5/F7 (Stage 2): key roles, threshold, time anchor
   var IDENTITY = { GENESIS: 1, PERSON: 1, ENROLL: 1, ROLE: 1, REVOKE: 1, KEYGRANT: 1, REKEY: 1, POLICY: 1, CHECKPOINT: 1 };
   // a device's ECDH public key as it travels in GENESIS/ENROLL: an EC P-256 public JWK, nothing else (else treated as absent)
+  // ERPSecurity §31: a device's ML-KEM-768 public key (base64 of exactly 1184 bytes) and a grant's ML-KEM ciphertext (exactly 1088 bytes); anything else is null / refused
+  function kemOf(t) { return typeof t === 'string' && /^[A-Za-z0-9+\/]{1579}=$/.test(t) ? t : null; }
+  function kemCtOk(t) { return typeof t === 'string' && /^[A-Za-z0-9+\/]{1451}=$/.test(t); }
   function dhOf(j) { return j && j.kty === 'EC' && j.crv === 'P-256' && typeof j.x === 'string' && typeof j.y === 'string' && !j.d ? { kty: j.kty, crv: j.crv, x: j.x, y: j.y } : null; }
 
   function _hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
@@ -257,7 +260,7 @@
         var e = byHash[h], p = e.body.params || {}, t = e.body.op_type;
         if (h === gen.hash) {
           var f = p.founder; person[String(f.person_uu).toLowerCase()] = { name: f.name, hist: [{ ad_role_id: f.ad_role_id, comm_admin: true, from: {} }] };
-          dev[f.kid] = { jwk: f.jwk, dh: dhOf(f.dh_jwk), person: String(f.person_uu).toLowerCase() }; v[h] = { verdict: 'MERGED', reason: 'genesis' };
+          dev[f.kid] = { jwk: f.jwk, dh: dhOf(f.dh_jwk), kem: kemOf(f.kem_pk), person: String(f.person_uu).toLowerCase() }; v[h] = { verdict: 'MERGED', reason: 'genesis' };
           if (dev[f.kid].dh) { maxE = 1; holders[1] = {}; holders[1][f.kid] = 1; }    // the founder creates epoch 1 and holds it
           return;
         }
@@ -277,7 +280,7 @@
           if (!person[ep]) return no('no-person');
           if (!(admin || signer.person === ep)) return no('not-admin-or-same-person');
           if (dev[p.kid]) return no('device-exists');
-          dev[p.kid] = { jwk: p.jwk, dh: dhOf(p.dh_jwk), person: ep };
+          dev[p.kid] = { jwk: p.jwk, dh: dhOf(p.dh_jwk), kem: kemOf(p.kem_pk), person: ep };
         } else if (t === 'ROLE') {
           var rp = String(p.person_uu || '').toLowerCase();
           if (!admin) return no('not-admin'); if (!person[rp]) return no('no-person');
@@ -294,14 +297,15 @@
           if (p.from_kid !== e.author) return no('from-mismatch');
           if (!(admin || gk.person === signer.person)) return no('not-admin-or-same-person');
           if (typeof p.wrapped !== 'string' || !holders[p.epoch]) return no('no-epoch');
+          if (p.kem_ct !== undefined && (!kemCtOk(p.kem_ct) || !gk.kem)) return no('bad-kem-ct');       // §31: a hybrid grant needs a well-formed ciphertext AND a recipient with a KEM key
           if (!holders[p.epoch][e.author]) return no('granter-not-holder');       // only a device that holds the epoch can pass it on
           if (p.aud !== undefined) {         // §45.11: an AUDIENCE key of that epoch (mailbox sealing). Accepted if the granter holds the space epoch (above) AND holds (aud, epoch, origin) or IS the origin (first grant of that key). Who SHOULD hold it is the host's rule, not the roster's.
             if (typeof p.aud !== 'string' || !/^[A-Za-z0-9_.-]+$/.test(p.aud) || typeof p.origin !== 'string' || !dev[p.origin]) return no('bad-aud-grant');
             var ak = p.aud + '#' + p.epoch + '#' + p.origin; audHold[ak] = audHold[ak] || {};
             if (e.author !== p.origin && !audHold[ak][e.author]) return no('granter-not-aud-holder');
             audHold[ak][e.author] = 1; audHold[ak][p.kid] = 1;
-            grants.push({ hash: h, epoch: p.epoch, kid: p.kid, from_kid: e.author, wrapped: p.wrapped, aud: p.aud, origin: p.origin });
-          } else { holders[p.epoch][p.kid] = 1; grants.push({ hash: h, epoch: p.epoch, kid: p.kid, from_kid: e.author, wrapped: p.wrapped }); }
+            grants.push({ hash: h, epoch: p.epoch, kid: p.kid, from_kid: e.author, wrapped: p.wrapped, kem_ct: p.kem_ct, aud: p.aud, origin: p.origin });
+          } else { holders[p.epoch][p.kid] = 1; grants.push({ hash: h, epoch: p.epoch, kid: p.kid, from_kid: e.author, wrapped: p.wrapped, kem_ct: p.kem_ct }); }
         } else if (t === 'REKEY') {          // §13.2: epoch n+1; a second REKEY for the same epoch is refused (first in fold order wins)
           if (!admin) return no('not-admin');
           if (!dev[e.author].dh) return no('no-dh');
@@ -368,7 +372,7 @@
              roleAt: function (kid, seq) { var d = w.dev[kid]; return roleAt(d && w.person[d.person], kid, seq); } };
   }
 
-  var API = { IDENTITY: IDENTITY, fold: fold, kidOf: kidOf, devUU: devUU, spaceUU: spaceUU, epochUU: epochUU, policyUU: policyUU, spaceOf: spaceOf, touched: touched, dhOf: dhOf,
+  var API = { IDENTITY: IDENTITY, fold: fold, kidOf: kidOf, devUU: devUU, spaceUU: spaceUU, epochUU: epochUU, policyUU: policyUU, spaceOf: spaceOf, touched: touched, dhOf: dhOf, kemOf: kemOf,
               staggerOffset: staggerOffset, policyProblem: policyProblem, ckptUU: ckptUU, claimUU: claimUU, ckptProblem: ckptProblem, stableAgainst: stableAgainst, baseProblem: baseProblem, planTrustProblem: planTrustProblem, planTrustOf: planTrustOf, planTrustStmtProblem: planTrustStmtProblem, planTrustHash: planTrustHash, planTrustThresholdProblem: planTrustThresholdProblem, executorsStmtProblem: executorsStmtProblem, executorsHash: executorsHash };
   global.CommRoster = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

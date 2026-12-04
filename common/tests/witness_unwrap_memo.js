@@ -14,6 +14,8 @@
  *   MUT M1 cache lookup disabled (needle count printed, 0 = NOT APPLIED = INCONCLUSIVE) -> U1 or U2 red; a crashing mutant is NOT a kill.
  * Verdict: §UM_VERDICT PASS | FAIL | INCONCLUSIVE.   Run: node common/tests/witness_unwrap_memo.js [bim-ootb dir] [--k 6] [--rounds 3] [--no-mut] | tee <log> */
 'use strict';
+// ERPSecurity §31: the engine is copied into a temp dir without common/lib, so give it the vendored ML-KEM here; without this the copy runs classic only (§PQ_OFF)
+try { globalThis.NobleMlKem = require(require('path').join(__dirname, '..', 'lib', 'noble-ml-kem.js')); } catch (e) { console.log('§PQ_OFF witness could not load common/lib/noble-ml-kem.js: ' + e.message); }
 if (typeof globalThis.crypto === 'undefined' || !globalThis.crypto.subtle) globalThis.crypto = require('crypto').webcrypto;
 var path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process'), nodeCrypto = require('crypto');
 var ARGS = process.argv.slice(2), NOMUT = ARGS.indexOf('--no-mut') >= 0;
