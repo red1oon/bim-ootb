@@ -597,11 +597,12 @@
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
 <!-- SQL_DOCTOR.md §D12.1 U0 - the twin logger (CLogger / CLogMgt / CLogErrorBuffer), W-LOG-LEVELS; before the processes that log through it. -->
-<script src="clog.js?v=88c73b62"></script>
+<script src="clog.js?v=4d2686d0"></script>
 <!-- SQL_DOCTOR.md §D12.2 U1a - the twin of AboutWindow (the header logo opens it; the Errors tab = the twin logger's buffer), W-ERRORS-TAB. -->
-<script src="about_window.js?v=90912fc7"></script>
+<script src="ad_message_overlay.js?v=ef24c05c"></script>
+<script src="about_window.js?v=9a685150"></script>
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
-<script src="sql_lens.js?v=d247d3ee"></script>
+<script src="sql_lens.js?v=388b612d"></script>
 <script src="nl_port.js?v=19a12e56"></script>
 <script src="ad_process.js?v=48169566"></script>
 <script src="ad_find.js?v=3926552f"></script>
@@ -719,7 +720,7 @@
 <script src="model_ctor.js?v=21733d48"></script>
 <script src="model_cost.js?v=de6f988e"></script>
 <script src="model_match.js?v=3c75280a"></script>
-<script src="model_order.js?v=a840a494"></script>
+<script src="model_order.js?v=6f217cde"></script>
 <script src="model_invoice.js?v=88f970ba"></script>
 <script src="request_changed.js?v=4bd94938"></script>
 <script src="model_master.js?v=846f7c89"></script>
@@ -881,9 +882,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <script src="tip_fold.js?v=f020abc1"></script>
 <script src="erp_shard.js?v=393c765c"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
-<script src="crud_core.js?v=ee2d30be"></script>
+<script src="crud_core.js?v=0986eb94"></script>
 <script src="ledger_core.js?v=b7e05be4"></script>
-<script src="crud_overlay.js?v=5ae31f72"></script>
+<script src="crud_overlay.js?v=76fbf06b"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
@@ -994,7 +995,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-  function status(main) { if (main != null) $('idmp-status-main').textContent = main; }
+  function status(main) { if (main != null) { var sm = $('idmp-status-main'); sm.textContent = main; if (sm.getAttribute('data-error')) { sm.removeAttribute('data-error'); sm.style.color = ''; } } }   // a new status ends an error line (§D12.3 P1)
   // _T — UI-locale string (erp_i18n.js chrome catalogue, ERP_UI_LOCALES.md §L3); English when the module/key is absent.
   function _T(key, en, args) {
     if (window.ErpI18n && ErpI18n.lang !== ErpI18n.BASE && ErpI18n.has(key)) return ErpI18n.t(key, args);   // English = the caller's literal, byte-identical
@@ -1286,7 +1287,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // HS3 (TEAMWORK_FRAMEWORK §45.7) - legacy's official dictionary indexes on the physical tables: the same boot overlay, outside the hashed patches
     if (window.AdIndexOverlay) { try { AdIndexOverlay.ensure(db); } catch (e) { console.log('§INDEX_OVERLAY_ERR ' + e.message); } }
     if (window.AdSiteTaskOverlay) { try { AdSiteTaskOverlay.ensure(db); } catch (e) { console.log('§SITE_TASK_OVERLAY_ERR ' + e.message); } }   // W-SITE-TASK-ENSURE: the Request Type "Site Task" + its Status Category (WO-25), outside the hashed patches
-    if (window.AboutWindow) { try { AboutWindow.ensure(db); } catch (e) { console.log('§ABOUT-WINDOW ensure ERR ' + e.message); } }   // SQL_DOCTOR.md §D12.2: the About window's AD_Message rows (outside the team base)
+    if (window.AdMessageOverlay) { try { AdMessageOverlay.ensure(db); } catch (e) { console.log('§AD-MESSAGE ensure ERR ' + e.message); } }   // SQL_DOCTOR.md §D12.2/§D12.3: the AD_Message rows the ported screens show (outside the team base)
     if (window.AdDashboardOverlay) { try { AdDashboardOverlay.ensure(db); } catch (e) { console.log('§DASH_OVERLAY_ERR ' + e.message); } }   // W-DONATE-OUT (SHEET_FRONT_DOOR §32): the seed's Donate Home gadget made inactive by data, after the seed patch inserted it; outside the hashed patches
     if (window.AdTaxCatOverlay) { try { AdTaxCatOverlay.ensure(db); } catch (e) { console.log('§TAXCAT_OVERLAY_ERR ' + e.message); } }   // W-TAXCAT-OVERLAY (CAPEX_DASHBOARD.md §12.4)
     if (window.AdHbaSeedOverlay) { try { AdHbaSeedOverlay.ensure(db); } catch (e) { console.log('§HBA_SEED_OVERLAY_ERR ' + e.message); } }   // W-HBA-SEED-PLUGIN (MIGRATE_INSTALL_TENANT §HBA-SEED-SPEC): the HBA demo party rows are plugin org.kernel.hba.demo, not base seed
@@ -1599,8 +1600,12 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     window.CLog.setContextProvider(function () {
       var tab = _curTab(), rec = _records[_recIdx], kc = tab ? _keyCol(tab) : null, tip = null;
       try { var k = window.__crud && typeof window.__crud.kernelDb === 'function' ? window.__crud.kernelDb() : null; if (k) { var r = k.exec('SELECT max(id) FROM kernel_ops'); tip = r.length ? r[0].values[0][0] : null; } } catch (e) { tip = null; }
-      return { AD_Window_ID: _activeWin, tableName: tab ? tab.tableName : null, Record_ID: rec && kc ? rec[_recKey(rec, kc)] : null, opTip: tip };
+      var SL = window.SqlLens, lensOn = !!(SL && SL.isOn && SL.isOn());
+      return { AD_Window_ID: _activeWin, tableName: tab ? tab.tableName : null, Record_ID: rec && kc ? rec[_recKey(rec, kc)] : null, opTip: tip,
+        lensSeq: lensOn ? SL.count() : null, lensFrom: lensOn && window.__lensGestureSeq != null ? window.__lensGestureSeq : null };   // §D12.3 P2: the lens's statements of this action (Inspect)
     });
+    // §D12.3 P2: the lens's statement count at each user gesture (a click or a change), so Inspect knows where the action that logged a record began. Read only while the lens is on.
+    ['click', 'change', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function (e) { var SL = window.SqlLens; if (ev === 'keydown' && e.key !== 'Enter') return; if (SL && SL.isOn && SL.isOn()) window.__lensGestureSeq = SL.count(); }, true); });
     var logo = $('idmp-logo'); if (logo) { logo.style.cursor = 'pointer'; logo.addEventListener('click', function () { window.AboutWindow.open(); }); }
     console.log('§ABOUT-WINDOW wired logo=' + (logo ? 'Y' : 'N'));
   }
@@ -1774,8 +1779,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (!_nlPort) {
       _nlPort = window.ErpNlPort.create({ channel: 'BroadcastChannel' in window ? new BroadcastChannel('bim-nl') : null, SqlLens: window.SqlLens, log: function (s) { console.log(s); },
         host: { db: function () { return db; }, kernelDb: function () { return window.__crud && typeof window.__crud.kernelDb === 'function' ? window.__crud.kernelDb() : null; },
-          menu: function () { return _lastMenu; }, session: function () { return _session; }, open: _menuOpen, openProcess: function (pid, name) { openProcess(Number(pid), name); return true; },
-          help: function () { _openHelpDoor(); var q = $('idmp-howto-q'); if (q) q.focus(); return 'How To'; } } });   // "Help me" (G17): the ONE help door, its question box focused
+          menu: function () { return _lastMenu; }, session: function () { return _session; }, open: _menuOpen, openProcess: function (pid, name) { openProcess(Number(pid), name); return true; } } });
     }
     _nlPort.menuChanged();
   }

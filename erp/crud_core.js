@@ -831,7 +831,7 @@
     opts = opts || {};
     var roTable = !!opts.isView || !!opts.isReadOnly;     // AD_Table.IsView or AD_Tab.IsReadOnly → the whole row is read-only
     var forVerb = opts.forVerb || 'update';
-    var exemptLog = [], dtLog = [], exprLog = [], unresolvedLog = [], refTblLog = [], spLog = [];   // §P7/§P8 — witness seams, emitted once per fold
+    var exemptLog = [], dtLog = [], exprLog = [], unresolvedLog = [], refTblLog = [], spLog = [], sqlDeferLog = [];   // §P7/§P8 — witness seams, emitted once per fold
     var fields = (adFields || []).map(function (f) {
       // type from the AUTHORITATIVE AD_Reference_ID; fall back to the coarse referenceType string.
       var type = (f && f.referenceId != null ? mapRefDisplayType(f.referenceId) : null) || mapRefType(f && f.referenceType);
@@ -905,7 +905,12 @@
       if (!Object.prototype.hasOwnProperty.call(spec, 'default') && ctx.sysPref && ctx.sysPref[spec.col] != null && String(ctx.sysPref[spec.col]) !== '') {
         spec.default = ctx.sysPref[spec.col]; spec.defaultsource = 'syspref'; spLog.push(spec.col + '=' + spec.default);
       }
-      if (!Object.prototype.hasOwnProperty.call(spec, 'default')) {
+      // GridField.getDefault runs stage 2 (@SQL=, :797-842) BEFORE stage 6 (the datatype default): a column whose DefaultValue is an @SQL= expression must not be pre-filled here with
+      //   its datatype default, or the host's stage-2 run (crud_overlay _coOpen0 -> tab.load(row, true) -> GridField.getDefault) sees it as GIVEN and never runs. Found by bim-compiler
+      //   prompts/SQL_DOCTOR.md §D12.3 (C_OrderLine.Line stayed 0 where legacy shows 10: "@SQL=SELECT COALESCE(MAX(Line),0)+10 ..."); the host's getDefault still falls to stage 6.
+      var sqlDefault = d != null && String(d).indexOf('@SQL=') === 0;
+      if (sqlDefault && !Object.prototype.hasOwnProperty.call(spec, 'default')) { spec.sqldefault = String(d); sqlDeferLog.push(spec.col); }
+      if (!Object.prototype.hasOwnProperty.call(spec, 'default') && !sqlDefault) {
         var dtd = gridFieldDatatypeDefault(f.columnName, f.referenceId, type);
         if (dtd != null) { spec.default = dtd; spec.defaultsource = 'datatype'; dtLog.push(spec.col + '=' + dtd); }
       }
@@ -959,6 +964,7 @@
                   '] (GridField.isMandatory:377-385)');
       console.log('§GRIDFIELD-DATATYPE-DEFAULT key=' + (opts.key || '?') + ' n=' + dtLog.length + ' [' + dtLog.join(',') +
                   '] (GridField.defaultFromDatatype:1022-1051)');
+      console.log('§GRIDFIELD-SQL-DEFAULT-DEFERRED key=' + (opts.key || '?') + ' n=' + sqlDeferLog.length + ' [' + sqlDeferLog.join(',') + '] (stage 2 @SQL= left to the host\'s GridField.getDefault, :797-842)');
       console.log('§GRIDFIELD-EXPR-DEFAULT key=' + (opts.key || '?') + ' resolved=' + exprLog.length + ' [' + exprLog.join(' · ') +
                   '] unresolved=' + unresolvedLog.length + ' [' + unresolvedLog.join(' · ') + '] (GridField.defaultFromExpression:875-913)');
       if (opts.ctx && opts.ctx.sysPref) console.log('§GRIDFIELD-SYSPREF-DEFAULT key=' + (opts.key || '?') + ' n=' + spLog.length + ' [' + spLog.join(',') +
