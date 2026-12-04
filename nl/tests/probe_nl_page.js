@@ -21,6 +21,13 @@ const PORT = process.argv[2] || '8793';
     return { view: document.getElementById('one').classList.contains('on'), n: bx.length, cand: bx.filter(b => / cand/.test(b.cls)).map(b => b.t), sel: bx.filter(b => / sel/.test(b.cls)).map(b => b.t), off: bx.filter(b => / off/.test(b.cls)).map(b => b.t + (/offact/.test(b.cls) ? ' [acts]' : '')), glow: bx.filter(b => / glow/.test(b.cls)).map(b => b.t), overlaps: ov, onBox: ovBox, oneAns: document.getElementById('oneAns').textContent };
   });
   console.log('§PAGE one default', JSON.stringify(await oneState()));
+  // the box stays in the MIDDLE of the visible pane and never under the header (a small / empty tree once put it at the top, under the header)
+  const boxPlace = async (tag) => { const r = await pg.evaluate(() => { const b = document.getElementById('oneBox').getBoundingClientRect(), w = document.getElementById('oneWrap').getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect();
+      return { dx: Math.round((b.left + b.right) / 2 - (w.left + w.right) / 2), dy: Math.round((b.top + b.bottom) / 2 - (w.top + w.bottom) / 2), underHeader: b.top < h.bottom, top: Math.round(b.top), headerBottom: Math.round(h.bottom) }; });
+    console.log('§PAGE box ' + tag + ' ' + JSON.stringify(r) + ' → ' + (Math.abs(r.dx) <= 2 && Math.abs(r.dy) <= 2 && !r.underHeader ? 'CENTRED' : 'NOT CENTRED')); };
+  await boxPlace('default');
+  await pg.click('#oq'); await pg.keyboard.type('which walls are next to the stairs', { delay: 5 }); await pg.keyboard.press('Enter'); await pg.waitForTimeout(1200); await boxPlace('after a refusal (empty tree)');
+  await pg.keyboard.type('sla', { delay: 30 }); await pg.waitForTimeout(400); await boxPlace('typed sla'); await pg.fill('#oq', ''); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
   await pg.click('#oq'); await pg.keyboard.type('sla', { delay: 60 }); await pg.waitForTimeout(500);
   console.log('§PAGE one typed sla', JSON.stringify(await oneState()));
   await pg.keyboard.press('ArrowDown'); await pg.waitForTimeout(200); const st1 = await oneState(); console.log('§PAGE one ArrowDown sel', JSON.stringify(st1.sel));
@@ -30,6 +37,7 @@ const PORT = process.argv[2] || '8793';
   await pg.evaluate(() => { const g = [...document.querySelectorAll('#osvg g.node.offact')][0]; if (g) g.dispatchEvent(new MouseEvent('mouseenter')); });
   for (let i = 0; i < 40; i++) { const st = await oneState(); if (st.glow.length) break; await pg.waitForTimeout(150); }
   console.log('§PAGE one hover offshoot → glow', JSON.stringify((await oneState()).glow));
+  await boxPlace('after an answer + hover');
   await pg.fill('#oq', ''); await pg.keyboard.type('nigh', { delay: 40 }); await pg.waitForTimeout(400);
   console.log('§PAGE one action stroke', JSON.stringify(await pg.evaluate(() => { const g = document.querySelector('#osvg g.node.act'); const b = g && g.querySelector('rect.box'); return b ? { t: g.querySelector('text.lab').textContent, stroke: getComputedStyle(b).stroke, width: getComputedStyle(b).strokeWidth, title: g.querySelector('title').textContent } : null; })));
   await pg.fill('#oq', ''); await pg.keyboard.press('Escape');
