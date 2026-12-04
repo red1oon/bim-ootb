@@ -4,6 +4,15 @@ SCOPE: the film of the typed-NL talk box + menu map (owner 2026-12-04: "can the 
 House style: bim-compiler `prompts/FILM_NARRATION.md` ▶ PLAYBOOK C (explainer): before/after in the first 25 s · show, then prove · one real event at the end · roadmap = one card "not built yet" · F asks what a newcomer would ask, M answers in one or two plain sentences · chapter cards = silent 3.6 s plain dark segments, no persistent tags · bottom 230 px empty for captions.
 ⛔ DO NOT RECORD until the owner OKs this storyboard.
 
+## PART 1 — "Just start typing" re-shot on the ONE TREE (owner 2026-12-04: *"DO until before the actual audio part, so we got two part films"*)
+Built first: bim-ootb NLP_GUIDED_CATEGORIES §G17 (1)(2)(1b)(3), W-ONE-TREE 13/13, so "the same tree" is now a witnessed claim (T1 1087/1087 terms have a node, T2 480/480 map questions pickable, T3 pick = click = snap). Part 2 = voice (G17 (4)), later.
+- **Chapter 6 card:** ONE TREE, / TWO WAYS IN — "Type, and the map opens. Answer, and the next steps grow."
+- **b6_map (side by side):** type `sla` key by key → the map's slab branches open as list 1 narrows (`unfold`) → pick *how many slabs* → the map walks to it and its offshoots grow. F: "And the map? Is that another menu?" · M: "No, it is the same tree. Type, and its branches open; answer, and what you can do next grows off it." Facts: `map_cands` (marked nodes after `sla`), `map_here` + parent (must not be the fallback), `map_offshoots` (labels; the outlined ones act).
+- **b6_run:** unchanged (Do → Night from the map). M adds: "An outline means it acts."
+- **b6_health:** TYPE `model health` (a branch name, G17 (3)) instead of clicking → the branch opens, the answer lists what to fix. M line unchanged (numbers from the take).
+- Title card kicker "BIM OOTB · THE NL TAB · PART 1"; the roadmap card's first line becomes "Part 2: say it — the same tree, by voice".
+- The interim narrowed line ("Can I type there too?") is retired: the claim is now witnessed.
+
 ## v2 CUT — owner notes on v1 (2026-12-04)
 v1 = `~/Videos/NL_Tab_Just_Start_Typing_EN_2026-12-04_v1.mp4` (190.84 s). Owner: *"The last card should have been the opening card"* · *"the male voice is too slow"*.
 - **Title card opens the film.** The "JUST START TYPING" card (kicker, title, promise line, recording note, contact) moves from the end to segment 0; the film ends on the b9 promise beat. Nothing duplicated. Witness: `§ASM_SEG 00 card open`.

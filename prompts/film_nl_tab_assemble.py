@@ -134,9 +134,9 @@ CARDS = {1: ('CHAPTER 1', 'JUST START', 'TYPING', 'A few letters. It guesses, an
          3: ('CHAPTER 3', 'A', 'CONVERSATION', 'Say what changes. It keeps the rest.'),
          4: ('CHAPTER 4', 'WHEN IT DOES', 'NOT KNOW', 'It says so, and offers what it can answer.'),
          5: ('CHAPTER 5', 'IT WORKS', 'THINGS OUT', 'Measured from the shapes, or refused.'),
-         6: ('CHAPTER 6', 'IT DOES,', 'NOT ONLY ANSWERS', 'Same tree as the typing. Pick a feature; it runs there.'),
+         6: ('CHAPTER 6', 'ONE TREE,', 'TWO WAYS IN', 'Type, and the map opens. Answer, and the next steps grow.'),
          7: ('CHAPTER 7', 'BY ITS', 'ID', 'A hash and the first few characters.')}
-ROAD = ('CHAPTER 8  ·  NOT BUILT YET', 'WHAT COMES', 'NEXT', ['Voice, with a short list of what can be said next', 'Acting on an answer: “isolate the slabs on level 2”', 'The ERP on the same link'])
+ROAD = ('CHAPTER 8  ·  NOT BUILT YET', 'WHAT COMES', 'NEXT', ['Part 2: say it, the same tree by voice', 'Acting on an answer: “isolate the slabs on level 2”', 'The ERP on the same link'])
 FONT, FONTB = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 def card_png(name, kicker, t1, t2, lines, small=()):
     p = os.path.join(WORK, 'card_%s.png' % name)
@@ -160,7 +160,7 @@ def facts():
         if m: f[m.group(1)] = m.group(2)
     return f
 F = facts()
-END = ('BIM OOTB  ·  THE NL TAB', 'JUST START', 'TYPING', ['Every answer from your own file.'],
+END = ('BIM OOTB  ·  THE NL TAB  ·  PART 1', 'JUST START', 'TYPING', ['Every answer from your own file.'],
        ['Recorded live in one take: the viewer and the NL tab side by side (headless Chromium, software rendering);',
         'the waits while it drew the 3D view are shortened in the edit. Every number was read from the page during the take.',
         'Model: HHS Office, the public sample (%s elements in the file).' % format(int(float(F['nl_elements'])), ','),

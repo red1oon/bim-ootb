@@ -205,6 +205,8 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
     await sleep(1500); await click(N.locator('#split'), 'side by side'); await sleep(900);
     fact('split_on', await nlEval(() => document.body.classList.contains('split')));
     await typeQ('sla'); const r = await waitBands(); fact('sla_rows', JSON.stringify(r.map(x => x.t + (x.act ? ' [action]' : ''))));
+    { const c = await nlEval(() => [...document.querySelectorAll('#svg g.node.cand')].map(g => (g.querySelector('title') || {}).textContent || ''));   // Part 1: typing unfolded the tree (G17 (1b-a))
+      fact('map_cands', c.length); fact('map_cands_titles', JSON.stringify(c)); if (!c.length) throw new Error('typing sla marked no map node'); }
     const i = r.findIndex(x => !x.act && /^how many /.test(x.t)); if (i < 0) throw new Error('no "how many" row for sla: ' + JSON.stringify(r));
     for (let k = 0; k <= i; k++) await key('ArrowDown', '↓');
     const n0 = await turnCount(); await key('Enter', 'Enter (' + r[i].t + ')'); const t = await waitTurn(n0); mark(); fact('map_q', JSON.stringify(r[i].t)); fact('map_answer', JSON.stringify(t.a));
@@ -226,6 +228,8 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
           return pg_ ? (pg_.querySelector('text.lab') || {}).textContent : '?'; } }
       return null; });
     fact('map_here_parent', JSON.stringify(par));
+    { const off = await nlEval(() => [...document.querySelectorAll('#svg g.node.off')].map(g => (g.querySelector('title') || {}).textContent || ''));   // G17 (1b-c): what grows off the answer
+      fact('map_offshoots', JSON.stringify(off)); fact('map_offshoots_n', off.length); fact('map_offshoots_acting', off.filter(t => /^Do \(on these elements\)/.test(t)).length); }
     fact('map_fallback_branch_open', h.open.some(x => /From the conversation/.test(x)));   // G17 T0 evidence: earlier chapters' questions not on the tree (reported, not a failure)
     const fromTalk = !par || /From the conversation/.test(par); fact('map_from_talk', fromTalk);
     if (fromTalk) throw new Error('the typed item is not on the map tree (fell back to From the conversation): ' + h.tx);
@@ -243,7 +247,7 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
     fact('night_after', await vf.evaluate(() => !!window.APP._nightMode));
   });
   await beat('b6_health', async () => {
-    await click(N.locator('#svg g.node').filter({ hasText: 'Model health' }), 'map: Model health');
+    { const n0 = await turnCount(); await typeQ('model health'); await key('Enter', 'Enter (model health = a branch name, G17 (3))'); const t = await waitTurn(n0); fact('health_turn', JSON.stringify(t.cls + ' | ' + t.a)); if (!/branch/.test(t.cls)) throw new Error('model health was not answered as a branch: ' + t.cls); }
     await N.locator('#svg g.node', { hasText: 'No storey' }).waitFor({ timeout: 60000 }); await sleep(600);
     const nodes = await nlEval(() => [...document.querySelectorAll('#svg g.node')].map(g => [...g.querySelectorAll('text')].map(t => t.textContent).join(' | ')).filter(s => /^(No |Storeys without|Take-off)/.test(s)));
     fact('health_nodes', JSON.stringify(nodes));
