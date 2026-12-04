@@ -7,6 +7,8 @@
 //   F7 nothing named → refused followup   F8 unknown word in a follow-up → refused unknown   F9 desc states the carry   F10 a breakdown carries nothing
 //   F11 nlp.js keeps the carry in memory only (no localStorage) and per building
 //   RED CONTROL MUT: the merge ignores the last plan's noun → F2 must FAIL, else the verdict is INCONCLUSIVE.
+//   F12 (G17 (1), 2026-12-04) a storey's own words are not an element: HHS "how many slabs on level 1" → "and on roof level" == SQL slabs on Roof Level (was "No results — count roof roof"),
+//       and "how many slabs on roof level" counts slabs only (desc has no "+ roof"). RED CONTROL MUT2: storey words read as nouns again → F12 must FAIL.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '../..');
 const initSqlJs = require(path.join(ROOT, 'node_modules/sql.js'));
@@ -62,6 +64,14 @@ const ok = (id, c, m) => { if (c) { pass++; console.log('PASS ' + id + ' ' + m);
   { const t = talk(D, 'HHS', ['what disciplines are there', 'and doors?']); ok('F10', !t[0].d.carry && t[1].d.refuse && t[1].d.needs === 'followup', 'a breakdown carries nothing → follow-up refused'); }
   { const nlp = fs.readFileSync(path.join(ROOT, 'viewer/nlp.js'), 'utf8'), blk = (nlp.match(/let _nlpLast[\s\S]{0,300}/) || [''])[0];
     ok('F11', /last: _lastCarry\(\)/.test(nlp) && /_nlpLast\.bld === A\.activeBuilding/.test(blk) && !/localStorage[^\n]*_nlpLast|_nlpLast[^\n]*localStorage/.test(nlp), 'nlp.js passes ctx.last from a memory-only, per-building carry'); }
+  const f12 = (D) => { const t = talk(D, 'HHS', ['how many slabs on level 1', 'and on roof level']), got = t[1].f ? num(t[1].f.summary) : -1, tr = truth(D, 'HHS', 'slab', 'Roof Level');
+    const dq = D.decode('how many slabs on roof level', E.HHS.ctx), full = dq.refuse ? -1 : num(D.formatResult(dq, E.HHS.exec, {}).summary);
+    return { pass: tr > 0 && got === tr && full === tr && !/\+ roof/.test(dq.desc || '') && !/count roof/.test(t[1].d.desc || ''),
+      msg: `"and on roof level" after slabs on level 1 = ${got} ("${t[1].f ? t[1].f.summary : t[1].d.desc}"); "how many slabs on roof level" = ${full} ("${dq.desc}"); SQL slabs on Roof Level = ${tr}` }; };
+  { const r = f12(D); ok('F12', r.pass, r.msg); }
+  { const cut = SRC.replace('const inStorey = storey ? storeyNameTokens(rawTokens, ctx.storeys) : new Set();', 'const inStorey = new Set();');
+    const r = cut === SRC ? { pass: true, msg: 'mutation did not apply' } : f12(load(cut));
+    ok('MUT2', cut !== SRC && !r.pass, 'storey words read as nouns again → F12 fails: ' + r.msg); }
   { const cut = SRC.replace('cNouns = nouns || L.nouns', 'cNouns = nouns');
     const r = cut === SRC ? { pass: true, msg: 'mutation did not apply' } : f2(load(cut));
     ok('MUT', cut !== SRC && !r.pass, 'merge ignores the last noun → F2 fails: ' + r.msg); }

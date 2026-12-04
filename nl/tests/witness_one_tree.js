@@ -1,0 +1,141 @@
+// ⚠ DO NOT REMOVE — WITNESS W-ONE-TREE (2026-12-04, prompts/NLP_GUIDED_CATEGORIES.md §G17 (1) "one tree, identity = the element set"). READ nl/tests/witness_one_tree.log AFTER EVERY RUN.
+// ISSUE THIS PROVES OR DISPROVES: "Talk (list 2) and the Map are ONE tree": every term the user can pick has a node, every map question can be picked,
+//   and a pick in Talk, a click on the map and a snapped (spoken) phrase land on the SAME node. Baseline before G17 (1): T0 = 340 of 459 / 356 of 630 (TWO SHAPES).
+// Node, no browser: nl/nl_core.js over a SIMULATED port on REAL sql.js DBs (HHS Office + Duplex), as W-NL-TAB.
+//   T1 every list-2 term (escapes excepted) has a tree node (core.keyFor → the tree index)                      X of N, must be N of N
+//   T2 every tree question node's element set is covered by a list-2 term                                       X of N, must be N of N
+//   T3 sampled terms: Talk pick (ask → turn.key) · map click (ask(node.q, 'from the map')) · snap(words) → the SAME node, and locate() returns it (never the fallback)
+//   T4 follow-up: after "how many doors on <s1>", "and on <s>" lands on the doors-on-<s> node and its count == independent SQL (LIKE '%door%', not the decoder's GLOB)
+//   VACUOUS: a group or population of 0 → INCONCLUSIVE.  MUT1 the verb in the key → T1 must FAIL.  MUT2 the map names classes with the core's own plural() → T1 or T2 must FAIL.
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ROOT = path.resolve(__dirname, '../..');
+const initSqlJs = require(path.join(ROOT, 'node_modules/sql.js'));
+const D = require(path.join(ROOT, 'viewer/decoder.js')), MV = require(path.join(ROOT, 'viewer/mesh_volume.js'));
+const HG = require(path.join(ROOT, 'common/help/help_grammar.js')), HGuid = require(path.join(ROOT, 'common/help/help_guid.js'));
+const PT = require(path.join(ROOT, 'viewer/provisional_totals.js'));
+const CORE_SRC = fs.readFileSync(path.join(ROOT, 'nl/nl_core.js'), 'utf8');
+const FEAT = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer/help/index/en_GB.json'), 'utf8')).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '' }));
+const loadCore = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, console, setTimeout, clearTimeout, setImmediate, Promise, Map, Set, JSON, Math, Object, Array, String, Number, RegExp, Error, Date, structuredClone }); return m.exports; };
+const LOG = fs.createWriteStream(path.join(__dirname, 'witness_one_tree.log'));
+const L = s => { console.log(s); LOG.write(s + '\n'); };
+const quiet = () => {};
+const memStore = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
+function hub() { const eps = []; return { ep() { const e = { onmessage: null, postMessage(m) { const c = structuredClone(m); eps.forEach(o => { if (o !== e && o.onmessage) setImmediate(() => o.onmessage({ data: c })); }); }, close() {} }; eps.push(e); return e; } }; }
+function fakeApp(ep, b) {
+  ep.onmessage = e => { const m = e.data;
+    if (m.type === 'hello') ep.postMessage({ type: 'hello-back', from: 'viewer', app: 'viewer', building: b.name, dbUrl: b.url, elements: b.N });
+    if (m.type === 'query') { if (!/^\s*select\b/i.test(m.sql)) return ep.postMessage({ type: 'result', id: m.id, error: 'SELECT only' });
+      try { const r = b.db.exec(m.sql, m.params || []), x = r[0], rows = x ? x.values : []; ep.postMessage({ type: 'result', id: m.id, columns: x ? x.columns : [], rows, capped: false, total: rows.length }); }
+      catch (err) { ep.postMessage({ type: 'result', id: m.id, error: err.message }); } } };
+}
+const ESC = new Set(['start over', 'what can I say', 'type it']);
+async function linked(Core, b) {
+  const h = hub(); fakeApp(h.ep(), b);
+  const core = Core.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet });
+  const st = await core.start(); await core.treeReady(); return { core, st };
+}
+// T1 + T2 for one state → { t1: [x, n, missing], t2: [x, n, missing] }
+function judge(core) {
+  const idx = core.treeIndex(), ctx = core.ctxNow(), groups = core.l2(), terms = [];
+  groups.forEach(g => g.terms.forEach(t => { if (!ESC.has(t)) terms.push({ t, g: g.name }); }));
+  const miss1 = terms.filter(x => { const k = core.keyFor(x.t, ctx); return !(k && idx.has(k)); });
+  const keys = new Set(terms.map(x => core.keyFor(x.t, ctx)).filter(Boolean));
+  const qn = []; idx.forEach(n => { if (n.q) qn.push(n); });
+  const miss2 = qn.filter(n => !keys.has(n.key));
+  return { t1: [terms.length - miss1.length, terms.length, miss1], t2: [qn.length - miss2.length, qn.length, miss2], groups };
+}
+async function states(Core, b) {   // fresh · after a question · after a follow-up
+  const { core, st } = await linked(Core, b); const out = [];
+  if (st !== 'linked') return { out, core };
+  out.push(['fresh', judge(core)]);
+  const s1 = Object.keys(core.S.base.storeyCounts).filter(s => !/unknown/i.test(s)).sort()[0];
+  await core.ask('how many doors on ' + s1.toLowerCase(), 'typed'); out.push(['after a question', judge(core)]);
+  const fu = (core.l2().find(g => g.name === 'Follow up') || { terms: [] }).terms[1];
+  if (fu) { await core.ask(fu, 'typed'); out.push(['after the follow-up "' + fu + '"', judge(core)]); }
+  return { out, core };
+}
+(async () => {
+  const SQL = await initSqlJs();
+  const open = (rel, name) => { const db = new SQL.Database(fs.readFileSync(path.join(ROOT, rel))); return { db, name, url: '../' + rel, N: db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0] }; };
+  const BS = [open('buildings/HHS_Office_Federated_extracted.db', 'HHS Office'), open('modeller/Duplex_extracted.db', 'Duplex')];
+  const Core = loadCore(CORE_SRC);
+  let fail = 0, pass = 0, vac = 0;
+  const ok = (id, c, m) => { if (c) pass++; else fail++; L((c ? 'PASS ' : 'FAIL ') + id + ' ' + m); };
+  let A1 = [0, 0], A2 = [0, 0];
+  for (const b of BS) {
+    const { out, core } = await states(Core, b);
+    if (!out.length) { vac++; L('§ONE_TREE_VACUOUS ' + b.name + ' did not link'); continue; }
+    for (const [st, r] of out) {
+      A1[0] += r.t1[0]; A1[1] += r.t1[1]; A2[0] += r.t2[0]; A2[1] += r.t2[1];
+      if (!r.t1[1] || !r.t2[1]) vac++;
+      L(`§ONE_TREE ${b.name} [${st}] T1 ${r.t1[0]} of ${r.t1[1]} terms have a node · T2 ${r.t2[0]} of ${r.t2[1]} map questions are pickable · groups ${r.groups.map(g => g.name + ' ' + g.terms.length).join(', ')}`);
+      r.t1[2].slice(0, 6).forEach(x => L(`  §ONE_TREE_T1_MISS ${b.name} [${st}] ${x.g}: "${x.t}" key=${JSON.stringify(core.keyFor(x.t, core.ctxNow())).slice(0, 160)}`));
+      r.t2[2].slice(0, 6).forEach(n => L(`  §ONE_TREE_T2_MISS ${b.name} [${st}] "${n.q}" (${n.label})`));
+    }
+    core.close();
+  }
+  ok('T1', A1[1] > 0 && A1[0] === A1[1], `${A1[0]} of ${A1[1]} list-2 terms have a tree node (HHS + Duplex, 3 states; baseline T0 340 of 459)`);
+  ok('T2', A2[1] > 0 && A2[0] === A2[1], `${A2[0]} of ${A2[1]} tree questions are pickable in Talk (baseline T0 356 of 630)`);
+
+  // T3: Talk pick · map click · snap → the same node; locate() returns it (not the fallback)
+  { let n3 = 0, bad = [];
+    for (const b of BS) {
+      const { core } = await linked(Core, b); const idx = core.treeIndex();
+      const sample = []; core.l2().forEach(g => { if (g.esc) return; g.terms.slice(0, 3).forEach(t => sample.push(t)); });
+      for (const t of sample) {
+        const k = core.keyFor(t, core.ctxNow()), node = idx.get(k);
+        const talk = await core.ask(t, 'typed'), tk = talk && talk.key;
+        let mapK = null; if (node && (node.q || node.act)) { const m = node.act ? core.pickFeature(node.act, 'map') : await core.ask(node.q, 'from the map'); mapK = m && m.key; }
+        else if (node && node.kids) { const ks = await core.grow(node); mapK = ks.length ? node.key : null; }   // a branch: the map click opens it (its children are the answer)
+        const sn = core.snap(t), sk = sn ? core.keyFor(sn, core.ctxNow()) : null;
+        const loc = await core.locate(core.mapRoot(), talk || t);
+        const same = !!node && tk === node.key && mapK === node.key && sk === node.key && loc === node;
+        n3++; if (!same) bad.push(`${b.name} "${t}": node=${!!node} talk=${tk === (node && node.key)} map=${mapK === (node && node.key)} snap=${JSON.stringify(sn)}→${sk === (node && node.key)} locate=${loc === node}${loc && loc.parent && loc.parent.fromTalk ? ' (FALLBACK)' : ''}`);
+        if (talk && /^and on|^what about/.test(t)) await core.ask('start over');
+      }
+      core.close();
+    }
+    bad.slice(0, 8).forEach(x => L('  §ONE_TREE_T3_BAD ' + x));
+    if (!n3) vac++;
+    ok('T3', n3 > 0 && !bad.length, `${n3 - bad.length} of ${n3} sampled terms: Talk pick, map click, snap and locate() land on the same node`); }
+
+  // T4: follow-up = a step in the tree, count == independent SQL
+  { let n4 = 0, bad = [];
+    for (const b of BS) {
+      const { core } = await linked(Core, b); const idx = core.treeIndex();
+      const ss = b.db.exec("SELECT storey FROM elements_meta WHERE LOWER(ifc_class) LIKE '%door%' AND storey IS NOT NULL AND LOWER(storey) <> 'unknown' GROUP BY 1 ORDER BY 1")[0];
+      const sts = ss ? ss.values.map(r => r[0]) : [];
+      if (sts.length < 2) { L('§ONE_TREE_T4_SKIP ' + b.name + ' doors on fewer than 2 storeys'); core.close(); continue; }
+      await core.ask('how many doors on ' + sts[0].toLowerCase(), 'typed');
+      for (const s of sts.slice(1)) {
+        const t = await core.ask('and on ' + s.toLowerCase(), 'typed'), node = t && t.key ? idx.get(t.key) : null;
+        const truth = b.db.exec("SELECT COUNT(*) FROM elements_meta WHERE LOWER(ifc_class) LIKE '%door%' AND storey = ?", [s])[0].values[0][0];
+        const got = t && t.summary ? +((/^([\d,]+)/.exec(t.summary) || [0, 'NaN'])[1].replace(/,/g, '')) : NaN;
+        const onStorey = !!node && node.parent && (node.parent.label === s || node.label === 'on ' + s);
+        n4++; L(`  §ONE_TREE_T4 ${b.name} "and on ${s.toLowerCase()}" → node ${node ? JSON.stringify((node.parent ? node.parent.label + ' › ' : '') + node.label) : 'NONE'} · answer ${got} · SQL ${truth}`);
+        if (!(onStorey && got === truth)) bad.push(b.name + ' ' + s);
+      }
+      core.close();
+    }
+    if (!n4) vac++;
+    ok('T4', n4 > 0 && !bad.length, `${n4 - bad.length} of ${n4} follow-ups land on the class-on-storey node with the SQL count${bad.length ? ' · bad: ' + bad.join(', ') : ''}`); }
+
+  // MUT1: the verb in the key → T1 must FAIL
+  { const from = "return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);", to = "return 'set:' + JSON.stringify([d.kind, pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);";
+    const src = CORE_SRC.replace(from, to);
+    if (src === CORE_SRC) { vac++; ok('MUT1', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const { out, core } = await states(loadCore(src), BS[0]); const r = out[1][1]; core.close();
+      ok('MUT1', r.t1[0] < r.t1[1], `verb in the key → T1 ${r.t1[0]} of ${r.t1[1]} on HHS after a question${r.t1[0] < r.t1[1] ? ' (FAILS as it must, e.g. "' + r.t1[2][0].t + '")' : ' — still passes: INCONCLUSIVE'}`); } }
+  // MUT2: the core's own plural() names classes again → T1 or T2 must FAIL
+  { const from = 'var noun = (D && D.noun) || plural;', to = 'var noun = plural;';
+    const src = CORE_SRC.replace(from, to);
+    if (src === CORE_SRC) { vac++; ok('MUT2', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const { out, core } = await states(loadCore(src), BS[0]); const r = out[0][1]; core.close();
+      const broke = r.t1[0] < r.t1[1] || r.t2[0] < r.t2[1];
+      ok('MUT2', broke, `two class wordings → T1 ${r.t1[0]} of ${r.t1[1]} · T2 ${r.t2[0]} of ${r.t2[1]} on HHS fresh${broke ? ' (FAILS as it must' + (r.t1[2][0] ? ', e.g. "' + r.t1[2][0].t + '"' : '') + ')' : ' — still passes: INCONCLUSIVE'}`); } }
+
+  const verdict = vac ? 'INCONCLUSIVE (' + vac + ' vacuous / unapplied)' : fail ? 'FAIL' : 'PASS';
+  L(`\nW-ONE-TREE ${verdict} ${pass}/${pass + fail}`);
+  LOG.end(); process.exitCode = verdict === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 50);
+})().catch(e => { L('FAIL CRASH ' + (e && e.stack || e)); L('\nW-ONE-TREE FAIL crash'); setTimeout(() => process.exit(1), 50); });
