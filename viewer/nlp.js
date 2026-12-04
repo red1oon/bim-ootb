@@ -769,7 +769,7 @@ function setupNlp(A) {
       const nm = act.name || (act.id ? act.id.charAt(0).toUpperCase() + act.id.slice(1) : '');
       if (nm && nm.toLowerCase() === k) return { act: act, name: nm };
     }
-    const keys = typeof window._keyRows === 'function' ? window._keyRows() : [];   // the keyboard-only rows (MaxQ Movie, Populate, Zoom, Hover Name): the SAME list the Help palette shows
+    const keys = typeof window._keyRows === 'function' ? window._keyRows() : [];   // key rows (scene.js)
     for (let j = 0; j < keys.length; j++) { const r = keys[j]; if (r && typeof r.action === 'function' && String(r.name || '').toLowerCase() === k) return { act: { fn: r.action, name: r.name }, name: r.name }; }
     return null;
   }
@@ -863,11 +863,11 @@ function setupNlp(A) {
     _linkCh = new BroadcastChannel('bim-nl');
     _linkCh.onmessage = function (e) {
       const m = (e && e.data) || {};
-      if (m.to && m.to !== 'viewer') return;   // addressed to another app (the ERP): never answer it (two apps open = one answer each, G17 (6))
+      if (m.to && m.to !== 'viewer') return;   // G17 (6): another app's
       if (m.type !== 'hello') _portCheck();   // G16 (1): a building change since the last announcement → `state` first
       if (m.type === 'query') { _portQuery(m); return; }
       if (m.type === 'select') { _portSelect(m); return; }
-      if (m.type === 'controls' || m.type === 'set') {   // G17 (B): panel_controls_port.js (lazy)
+      if (m.type === 'controls' || m.type === 'set' || m.type === 'help') {   // G17 (B) + Help me: panel_controls_port.js (lazy)
         if (A.lazy) A.lazy('nlcontrols').then(() => NlControls.handle(m, x => _linkCh.postMessage(x))).catch(e => console.log('§NL_PORT controls ' + e.message));
         return;
       }

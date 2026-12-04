@@ -602,7 +602,7 @@
 <script src="about_window.js?v=90912fc7"></script>
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=d247d3ee"></script>
-<script src="nl_port.js?v=2bd044c5"></script>
+<script src="nl_port.js?v=19a12e56"></script>
 <script src="ad_process.js?v=48169566"></script>
 <script src="ad_find.js?v=3926552f"></script>
 <script src="ad_recent.js?v=3e00ab6f"></script>
@@ -1774,7 +1774,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (!_nlPort) {
       _nlPort = window.ErpNlPort.create({ channel: 'BroadcastChannel' in window ? new BroadcastChannel('bim-nl') : null, SqlLens: window.SqlLens, log: function (s) { console.log(s); },
         host: { db: function () { return db; }, kernelDb: function () { return window.__crud && typeof window.__crud.kernelDb === 'function' ? window.__crud.kernelDb() : null; },
-          menu: function () { return _lastMenu; }, session: function () { return _session; }, open: _menuOpen, openProcess: function (pid, name) { openProcess(Number(pid), name); return true; } } });
+          menu: function () { return _lastMenu; }, session: function () { return _session; }, open: _menuOpen, openProcess: function (pid, name) { openProcess(Number(pid), name); return true; },
+          help: function () { _openHelpDoor(); var q = $('idmp-howto-q'); if (q) q.focus(); return 'How To'; } } });   // "Help me" (G17): the ONE help door, its question box focused
     }
     _nlPort.menuChanged();
   }

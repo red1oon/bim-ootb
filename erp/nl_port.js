@@ -93,6 +93,10 @@
       if (m.type === 'query') return query(m);
       if (m.type === 'menu') return menuReply(m);
       if (m.type === 'run' && typeof m.name === 'string' && m.name.trim()) return runReply(m);
+      if (m.type === 'help') {   // "Help me" (G17): the page's ONE help door, its How To question box focused
+        var hAsk = function (x) { x.type = 'asked'; x.q = 'help me'; post(x); }, hw = null;
+        try { hw = host.help ? host.help() : null; } catch (e) { log('§ERP_NL_PORT help failed ' + e.message); return hAsk({ error: 'help failed: ' + e.message }); }
+        log('§ERP_NL_PORT help -> ' + hw); return hAsk(hw ? { summary: 'opened ' + hw + ' (context help for the window in view)' } : { error: 'no help panel here' }); }
       if (m.type === 'select') { log('§ERP_NL_PORT select unsupported'); post({ type: 'select-result', error: 'unsupported' }); }
     }
     if (ch) ch.onmessage = onMessage;

@@ -63,7 +63,7 @@ function boot(src, mobile) {
   A._nlpExecute = function (q) { nlpCalls.push(q); return real.apply(this, arguments); };
   const ch = chans.find(c => c.name === 'bim-nl');
   const send = m => { const before = posted.length; ch.onmessage({ data: m }); return posted.slice(before); };
-  return { A, ch, chans, posted, all, ran, nlpCalls, logs, send, reset() { posted.length = 0; nlpCalls.length = 0; for (const k in ran) delete ran[k]; } };
+  return { A, ch, chans, posted, all, ran, nlpCalls, logs, send, sb, reset() { posted.length = 0; nlpCalls.length = 0; for (const k in ran) delete ran[k]; } };
 }
 
 // the exactness case (L1x) as a function, so the mutants can be judged by it
@@ -94,6 +94,11 @@ ok('L0b', T.posted.length === 1 && T.posted[0].type === 'hello' && T.posted[0].f
 // L8 (G17 (6) routing, 2026-12-05): a message addressed to the ERP is never answered by the viewer (two open apps must not both answer)
 { T.reset(); const out = T.send({ type: 'run', name: 'MaxQ Movie', to: 'erp' }).concat(T.send({ type: 'query', id: 'q1', sql: 'SELECT 1', params: [], to: 'erp' }));
   ok('L8', !Object.keys(T.ran).length && out.length === 0, 'addressed to the erp → ran ' + JSON.stringify(T.ran) + ', replies ' + out.length); }
+
+// L9 ("Help me", G17): `help` is routed to the lazy panel_controls_port.js (its handle does the work: witness_controls C8)
+{ T.reset(); const lz = [], got = []; T.A.lazy = n => { lz.push(n); return Promise.resolve(); }; T.sb.NlControls = { handle: (m) => { got.push(m.type); } };
+  T.send({ type: 'help', to: 'viewer' });
+  ok('L9', lz.indexOf('nlcontrols') >= 0, 'help → lazy row requested ' + JSON.stringify(lz) + ' · handled ' + JSON.stringify(got)); }
 
 // L1
 { T.reset(); const out = T.send({ type: 'ask', q: 'Fly Tour', from: 'map' });

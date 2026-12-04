@@ -29,7 +29,7 @@ function fakeApp(ep, b) {
       try { const r = b.db.exec(m.sql, m.params || []), x = r[0], rows = x ? x.values : []; ep.postMessage({ type: 'result', id: m.id, columns: x ? x.columns : [], rows, capped: false, total: rows.length }); }
       catch (err) { ep.postMessage({ type: 'result', id: m.id, error: err.message }); } } };
 }
-const ESC = new Set(['start over', 'what can I say', 'type it']);
+let ESC = new Set();   // the core's own escape list (Core.ESC) — set once the core is loaded; never a second hand-kept copy
 async function linked(Core, b) {
   const h = hub(); fakeApp(h.ep(), b);
   const core = Core.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet });
@@ -60,6 +60,7 @@ async function states(Core, b) {   // fresh · after a question · after a follo
   const open = (rel, name) => { const db = new SQL.Database(fs.readFileSync(path.join(ROOT, rel))); return { db, name, url: '../' + rel, N: db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0] }; };
   const BS = [open('buildings/HHS_Office_Federated_extracted.db', 'HHS Office'), open('modeller/Duplex_extracted.db', 'Duplex')];
   const Core = loadCore(CORE_SRC);
+  ESC = new Set(Core.ESC);
   let fail = 0, pass = 0, vac = 0;
   const ok = (id, c, m) => { if (c) pass++; else fail++; L((c ? 'PASS ' : 'FAIL ') + id + ' ' + m); };
   let A1 = [0, 0], A2 = [0, 0];
@@ -307,6 +308,17 @@ async function states(Core, b) {   // fresh · after a question · after a follo
     const src = CORE_SRC.replace('S.focus = new Set([hit]); for (var fp = hit.parent; fp; fp = fp.parent) S.focus.add(fp);', '');
     if (src === CORE_SRC) { vac++; ok('MUT10', false, 'mutation did not apply — INCONCLUSIVE'); }
     else { const m = await t19(loadCore(src)); const broke = m.some(x => 1 / x.need < 0.55); ok('MUT10', broke, `no fold after an answer → ${m.map(x => x.nodes + ' nodes, scale ' + (1 / x.need).toFixed(2)).join(' · ')} (T19 FAILS as it must)`); } }
+
+  // T20 ("Help me", owner 2026-12-05): a term always offered; asking it sends `help` to the linked app; voice snaps to it
+  const t20 = async (CoreX) => { const h = hub(), seen = []; fakeApp(h.ep(), BS[0]); const spy = h.ep(); spy.onmessage = e => seen.push(e.data);
+    const core = CoreX.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await core.start(); await core.treeReady();
+    const inL2 = core.flat().indexOf('help me') >= 0, sn = core.snap('help me'), t = await core.ask('help me', 'voice'); await new Promise(r => setTimeout(r, 30));
+    const sent = seen.filter(m => m.type === 'help' && m.from === 'nl'); core.close(); return { inL2, sn, kind: t && t.kind, sent }; };
+  { const r = await t20(Core);
+    ok('T20', r.inL2 && r.sn === 'help me' && r.kind === 'info' && r.sent.length === 1 && r.sent[0].to === 'viewer', `"help me" in list 2: ${r.inL2} · snap → ${JSON.stringify(r.sn)} · turn ${r.kind} · help sent ${r.sent.length}x to ${r.sent[0] && r.sent[0].to}`);
+    const src = CORE_SRC.replace("var ESC = ['start over', 'what can I say', 'help me', 'type it'];", "var ESC = ['start over', 'what can I say', 'type it'];");
+    if (src === CORE_SRC) { vac++; ok('MUT11', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const m = await t20(loadCore(src)); ok('MUT11', !m.inL2 || m.sn !== 'help me', `"help me" not a term → in list 2 ${m.inL2}, snap ${JSON.stringify(m.sn)} (T20 FAILS as it must)`); } }
 
   // MUT1: the verb in the key → T1 must FAIL
   { const from = "return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);", to = "return 'set:' + JSON.stringify([d.kind, pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);";

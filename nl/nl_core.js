@@ -17,7 +17,7 @@
   'use strict';
   var HELLO_MS = 1500, QUERY_MS = 20000, MAX_ROUNDS = 6, HL_CAP = 2000, TOP = 8, CTL_MS = 8000;
   var KEY_DBURL = 'bim_nl_dburl_v1', USE_KEY = 'bim_nlp_use_v1', DUR_KEY = 'bim_nl_dur_v1', DUR_KEEP = 5;
-  var ESC = ['start over', 'what can I say', 'type it'];
+  var ESC = ['start over', 'what can I say', 'help me', 'type it'];   // 'help me' (owner 2026-12-05): the linked app opens its own help
   var CONSEQ = ['safe', 'changes', 'final'];   // G17 (1b-d): look only · changes things (undoable) · final (posts / cannot be plainly undone)
   function lenClass(sec) { return sec == null ? null : sec < 1 ? 'instant' : sec < 60 ? 'seconds' : 'minute'; }
   function keyOf(sql, params) { return sql + '\u0000' + JSON.stringify(params || []); }   // §G16(2): the cache key is the SQL AND its parameters
@@ -410,6 +410,7 @@
       if (!S.base) return addTurn({ kind: 'refusal', q: q, via: via, text: S.status === 'needs-file' ? 'No building yet: open the viewer with a building, or load a building file here.' : 'Still reading the building…' });
       if (/^what can i say$/i.test(q)) { var all = flat(); return addTurn({ kind: 'info', q: q, via: via, text: 'You can say: ' + all.slice(0, 12).join(' · ') + ' … (' + all.length + ' in all)' }); }
       if (/^type it$/i.test(q)) return { kind: 'focus' };
+      if (/^help me$/i.test(q)) { var sentH = S.source === 'port' && post({ type: 'help' }); return addTurn({ kind: 'info', q: q, via: via, text: (sentH ? 'Asked the ' + S.app + ' to open its help. ' : 'No app is linked. ') + 'Here you can say: ' + flat().filter(function (t) { return ESC.indexOf(t) < 0; }).slice(0, 8).join(' · ') + ' …' }); }
       if (FEAT_BY.has(q.toLowerCase())) return pickFeature(q, via);
       if (isCtl(q)) return controlTurn(q, via);   // G17 (B)
       if (S.branchBy && S.branchBy.has(q.toLowerCase())) return branchTurn(S.branchBy.get(q.toLowerCase()), q, via);   // G17 (3)
