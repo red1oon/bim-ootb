@@ -38,7 +38,7 @@ function history() {
   const fold = crud && typeof crud.foldAt === 'function' && typeof crud.unfold === 'function' ? { on: crud.foldAt, off: crud.unfold } : null;
   return { SQL: g.SQL, base: g.__idmpDb, side: side, fold: fold };
 }
-const B_ID = 9550002;
+const B_ID = 9550002, V_ID = 9550003;
 
 export async function activate(ctx) {
   try { LIB.mods = {}; for (const n of LOAD_ORDER) LIB.mods[n] = await loadLib(n); LIB.C = LIB.mods['checks.js']; LIB.L = LIB.mods['check_links.js']; LIB.err = null; }
@@ -111,7 +111,7 @@ export async function activate(ctx) {
       if (LIB.err || !LIB.mods['blame.js']) throw new Error('SQL Doctor library not loaded: ' + (LIB.err || 'unknown'));
       const C = LIB.C, M = LIB.mods, trx = this.get_TrxName(), self = this, id = this.Check, tkey = this.TableName + '|' + this.RecordKey + '|' + this.ColumnName;
       if (!C.CHECKS.some((c) => c.id === id)) throw new Error('unknown check id: ' + id + ' (known: ' + C.CHECKS.map((c) => c.id).join(', ') + ')');
-      const opts = { only: [id], asOf: this.AsOfDate };
+      const opts = { only: [id], asOf: this.AsOfDate }, follow = []; this.getProcessInfo().serializableObject = { followUps: follow };   // filled in the async rest (the host reads it after pi.then)
       // 1. the books the user sees (the tip, read through the process Trx): is the finding there?
       const tip = C.run({ query: (sql, p) => trx.q(sql, p || []) }, opts).ran[0], seen = !!tip && tip.findings.some((f) => f.target.table + '|' + f.target.key + '|' + (f.target.col || '') === tkey);
       // 2. the replay runs AFTER the process step (the host awaits pi.then): copying the base inside doIt would drop the page's read-the-tip shadows mid-run (sql.js export() re-opens the database)
@@ -128,6 +128,7 @@ export async function activate(ctx) {
         if (b.verdict === 'FOUND') {
           const c = b.card, when = typeof c.at === 'number' ? new Date(c.at).toISOString().replace('T', ' ').slice(0, 19) : String(c.at || '?');
           self.addLog('[' + id + '] made by transaction ' + c.seq + ' of ' + N + ': ' + c.label + ' (by ' + (c.actor || '?') + ', at ' + when + '): ' + c.ops + ' ops on ' + c.tables.map((t) => t.table).join(', '));
+          if (h.fold) follow.push({ line: self.logs.length - 1, label: 'Prove', ad_process_id: V_ID, params: { Check: id, TableName: self.TableName, RecordKey: self.RecordKey, ColumnName: self.ColumnName, TxnNo: c.seq } });   // §D11.21: is it fixed by the code running now?
           let zl = 0;
           c.tables.forEach((t) => t.rows.forEach((row) => {
             if (zl >= 10 || !/^\d+$/.test(String(row.key))) return; zl++;
@@ -142,5 +143,70 @@ export async function activate(ctx) {
       return 'SQL Doctor Blame: replaying ' + id + ' for ' + tkey.replace(/\|$/, '');
     };
     return SQLDoctorBlame;
+  });
+  // ── SQL Doctor Prove (AD_Process 9550003, §D11.21): the culprit save re-derived with the code running NOW, on copies; OK = the finding gone + no new finding ──
+  AP.defineProcess('org.kernel.doctor.SQLDoctorProve', function (SvrProcess) {
+    function SQLDoctorProve() { SvrProcess.call(this); this.Check = ''; this.TableName = ''; this.RecordKey = ''; this.ColumnName = ''; this.TxnNo = 0; this.AsOfDate = null; }
+    SQLDoctorProve.prototype = Object.create(SvrProcess.prototype);
+    SQLDoctorProve.prototype.prepare = function () {
+      const para = this.getParameter();
+      for (let i = 0; i < para.length; i++) {
+        const name = para[i].getParameterName(), pv = para[i].getParameter();
+        if (pv == null || pv === '') continue;
+        if (name === 'Check') this.Check = String(pv).trim().toUpperCase();
+        else if (name === 'TableName') this.TableName = String(pv).trim().toLowerCase();
+        else if (name === 'RecordKey') this.RecordKey = String(pv).trim();
+        else if (name === 'ColumnName') this.ColumnName = String(pv).trim().toLowerCase();
+        else if (name === 'TxnNo') this.TxnNo = Number(String(pv));
+        else if (name === 'AsOfDate') this.AsOfDate = String(pv).slice(0, 10);
+      }
+    };
+    SQLDoctorProve.prototype.doIt = function () {
+      if (LIB.err || !LIB.mods['fold_rewind.js']) throw new Error('SQL Doctor library not loaded: ' + (LIB.err || 'unknown'));
+      const C = LIB.C, M = LIB.mods, self = this, id = this.Check, n = this.TxnNo, tkey = this.TableName + '|' + this.RecordKey + '|' + this.ColumnName;
+      if (!C.CHECKS.some((c) => c.id === id)) throw new Error('unknown check id: ' + id);
+      const say = (m) => self.addLog('[' + id + '] ' + m), done = (v, sum, extra) => { console.log('§DOCTOR-PROVE check=' + id + ' target=' + tkey + ' txn=' + n + ' verdict=' + v + ' ' + (extra || '') + ' ops=0'); return { ok: true, summary: 'SQL Doctor Prove: ' + sum + '. Nothing was changed.' }; };
+      this.getProcessInfo().then = async function () {
+        const g = typeof window !== 'undefined' ? window : globalThis, h = history(), t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        if (!h.SQL || !h.fold || !g.__crud || typeof g.__crud.proveSave !== 'function' || !g.KernelOps) { say('Prove INCONCLUSIVE: ' + (h.why || 'this host offers no fold / proveSave / KernelOps')); return done('INCONCLUSIVE', 'inconclusive', 'why="no prove host"'); }
+        const rowsOf = (db) => { const r = db.exec(M['inspect.js'].KERNEL_OPS_SQL)[0]; if (!r) return []; return r.values.map((v) => { const o = {}; r.columns.forEach((cn, i) => { o[cn] = v[i]; }); return o; }); };
+        const E = M['inspect.js'].entriesFromKernelOps(rowsOf(h.side)), N = E.length;
+        if (!(n >= 1 && n <= N)) { say('Prove INCONCLUSIVE: there is no transaction ' + n + ' (the history has ' + N + ')'); return done('INCONCLUSIVE', 'inconclusive', 'why="no such transaction"'); }
+        const en = E[n - 1], ops = en.payload.ops, host = ops[0], key = (o) => (o.op_type || '?') + ':' + String(o.table).toLowerCase();
+        if (!host || (host.op_type !== 'CRUD_CREATE' && host.op_type !== 'CRUD_UPDATE')) { say('Prove INCONCLUSIVE: transaction ' + n + ' does not start with a saved record: it is not a window save, its input is not recorded'); return done('INCONCLUSIVE', 'inconclusive', 'why="not a window save"'); }
+        let tail = ops.length; while (tail > 1 && String(ops[tail - 1].table).toLowerCase() === 'ad_sequence') tail--;
+        const recDerived = ops.slice(1, tail), seqOps = ops.slice(tail);
+        const fr = new M['fold_rewind.js'].FoldRewinder(h.SQL, h.base.export(), M['fold_rewind.js'].sideBytesOf(h.SQL, h.side), E, h.fold);
+        try {
+          const tf = (q) => C.run({ query: q }, { asOf: self.AsOfDate }), keyOf = (f) => f.check + '|' + f.target.table + '|' + f.target.key + '|' + (f.target.col || '');
+          const flat = (R) => { const o = []; R.ran.forEach((r) => r.findings.forEach((f) => o.push(Object.assign({ check: r.id }, f)))); return o; };
+          fr.goto(n); const A = flat(tf((s2, p) => fr.query(s2, p)));                          // the books the recorded transaction made
+          fr.goto(n - 1); const side0 = fr.side;
+          const pr = g.__crud.proveSave(fr.db, side0, host, en.at);                          // the save re-derived with the code running NOW
+          if (pr.refusal) { say('Prove: the code running now REFUSES this save: ' + pr.refusal); return done('NOT-OK', 'the save is refused by the code running now', 'why=' + JSON.stringify(pr.refusal)); }
+          const shapeRec = recDerived.map(key).join(','), shapeNew = pr.ops.map(key).join(',');
+          if (shapeRec !== shapeNew) { say('Prove INCONCLUSIVE: transaction ' + n + ' is not the save of its first record (its other ops are not what that save derives: recorded ' + (shapeRec || 'none') + ', derived now ' + (shapeNew || 'none') + '): its input is not recorded'); return done('INCONCLUSIVE', 'inconclusive', 'why="not a window save" recorded=' + JSON.stringify(shapeRec) + ' derived=' + JSON.stringify(shapeNew)); }
+          const hostP = JSON.parse(JSON.stringify(host)), groupOps = [hostP].concat(pr.ops, seqOps);   // MUT-NODERIVE-GROUP
+          const res = await fr.withGroup(g.KernelOps, groupOps, { gid: 'prove-' + n });
+          // a row CREATED in the transaction has the synthetic key -<kernel_ops id> (crud_core listTip): map the recorded keys to the proved ones, op by op (the shapes are equal)
+          const km = {}; (en.meta.rows || []).forEach((rid, i) => { if (groupOps[i] && groupOps[i].op_type === 'CRUD_CREATE' && res.ids[i] != null) km[String(-rid)] = String(-res.ids[i]); });
+          const B = flat(tf((s2, p) => fr.query(s2, p))).map((f) => { const k2 = Object.keys(km).find((x) => km[x] === String(f.target.key)); return k2 ? Object.assign({}, f, { target: Object.assign({}, f.target, { key: k2 }) }) : f; });
+          const inA = {}; A.forEach((f) => { inA[keyOf(f)] = 1; });
+          const gone = !B.some((f) => f.check === id && f.target.table + '|' + f.target.key + '|' + (f.target.col || '') === tkey), fresh = B.filter((f) => !inA[keyOf(f)]);
+          const changes = [];
+          recDerived.forEach((o, i) => { const nw = pr.ops[i]; if (!nw) return; const a = o.changes || o.fields || {}, b = nw.changes || nw.fields || {};
+            Object.keys(Object.assign({}, a, b)).forEach((c) => { if (c === 'updated' || c === 'updatedby' || /_uu$/.test(c)) return;   /* a *_uu is a fresh random id on every run (SQL_DOCTOR.md trap 9), never what the code changed */ const va = a[c] && typeof a[c] === 'object' && 'new' in a[c] ? a[c].new : a[c], vb = b[c] && typeof b[c] === 'object' && 'new' in b[c] ? b[c].new : b[c];
+              if (JSON.stringify(va) !== JSON.stringify(vb)) changes.push(o.table + ' ' + (o.id != null && typeof o.id !== 'object' ? o.id : '(new)') + ' ' + c + ': ' + JSON.stringify(va) + ' -> ' + JSON.stringify(vb)); }); });
+          const ok = gone && fresh.length === 0, ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+          say('Prove: transaction ' + n + ' of ' + N + ' re-derived with the code running now: the finding is ' + (gone ? 'GONE' : 'STILL THERE') + (gone ? '' : (changes.length ? '' : ' (the code derives the same values: the wrong value comes with the saved record itself)')));
+          say('what the code changed: ' + (changes.length ? changes.slice(0, 6).join('; ') : 'nothing (the same ops as recorded)'));
+          say('new findings: ' + fresh.length + (fresh.length ? ' (' + fresh.slice(0, 4).map((f) => f.check + ' ' + f.target.table + ' ' + f.target.key).join(', ') + ')' : ''));
+          say((ok ? 'OK' : 'NOT OK') + '. Checked on a copy in ' + ms + ' ms; nothing was changed.');
+          return done(ok ? 'OK' : 'NOT-OK', ok ? 'OK, the finding is gone with the code running now' : 'NOT OK', 'gone=' + (gone ? 'Y' : 'N') + ' new=' + fresh.length + ' changed=' + JSON.stringify(changes.slice(0, 3)) + ' derived=' + pr.ops.length + ' of=' + N + ' ms=' + ms);
+        } finally { fr.close(); }
+      };
+      return 'SQL Doctor Prove: re-deriving transaction ' + n + ' for ' + tkey.replace(/\|$/, '');
+    };
+    return SQLDoctorProve;
   });
 }

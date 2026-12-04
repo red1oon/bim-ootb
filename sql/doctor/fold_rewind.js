@@ -15,7 +15,7 @@ function FoldRewinder(SQL, baseBytes, sideBytes, entries, fold) {
 }
 FoldRewinder.prototype.goto = function (n) {
   if (n < 0 || n > this.entries.length) throw new Error('fold_rewind: no such transaction ' + n);
-  if (n === this.pos) return this;
+  if (n === this.pos) return this;   // (pos -2 after withGroup never equals a boundary: a goto then re-cuts)
   var t0 = NOW();
   if (this.h) { this.fold.off(this.db, this.h); this.h = null; }
   if (this.side) { this.side.close(); this.side = null; }
@@ -25,6 +25,17 @@ FoldRewinder.prototype.goto = function (n) {
   this.h = this.fold.on(this.db, this.side) || [];
   this.pos = n; this.stats.folds++; this.stats.kept = keep.length; this.stats.ms += NOW() - t0;
   return this;
+};
+// withGroup(K, ops, meta) (SQL Doctor Prove, §D11.21): commit ONE more group into the CUT sidecar COPY (the books at this position + it) and re-fold. The live sidecar is never touched (this.side is a copy).
+//   -> Promise<{ ids, gid }>; the position becomes not-a-boundary (pos = -2): only query / close may follow, a goto re-cuts from the original bytes.
+FoldRewinder.prototype.withGroup = function (K, ops, meta) {
+  var self = this;
+  return Promise.resolve(K.commitGroup(this.side, ops.map(function (o) { return { op_type: o.op_type, params: o }; }), meta || {})).then(function (res) {
+    if (!res || res.committed !== true) throw new Error('fold_rewind: the proved group did not commit on the copy: ' + (res && res.reason));
+    if (self.h) self.fold.off(self.db, self.h);
+    self.h = self.fold.on(self.db, self.side) || []; self.pos = -2; self.stats.folds++;
+    return { ids: res.ids || [], gid: res.gid };
+  });
 };
 FoldRewinder.prototype.query = function (sql, params) { var st = this.db.prepare(sql), out = []; try { if (params && params.length) st.bind(params); while (st.step()) out.push(st.getAsObject()); } finally { st.free(); } return out; };
 FoldRewinder.prototype.close = function () { if (this.h) { try { this.fold.off(this.db, this.h); } catch (e) {} } if (this.side) this.side.close(); this.db.close(); };

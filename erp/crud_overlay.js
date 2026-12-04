@@ -1854,10 +1854,11 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // reads what the user sees), env = the session's client/org/user + the recorded clock. cb(result|null).
   // A-2/A-6 (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md A2-EDGE-2): the trx env is a VIEW of the one edge clock. The instant and the id come from the edge
   // the page installs (Env.edge(): erp/idempiere.html); the text from Env.stamp (the one local-stamp implementation). No edge = §ENV_NO_DATE + throw (A-3).
-  function _modelEnv() {
+  //   atMs (optional, SQL Doctor Prove, bim-compiler prompts/SQL_DOCTOR.md §D11.21): the RECORDED instant of a transaction being re-derived, so a replay is deterministic; default the edge clock (every caller unchanged)
+  function _modelEnv(atMs) {
     var A = global.APP || {}, E = global.AdCallout && global.AdCallout.Env;
     if (!E) { console.log('§ENV_NO_DATE crud_overlay._modelEnv: AdCallout.Env not loaded'); throw new Error('crud_overlay._modelEnv: no AdCallout.Env (A-3)'); }
-    var edge = E.edge(), ms = edge.nowMs(), st = E.stamp(ms);
+    var edge = E.edge(), ms = atMs != null ? Number(atMs) : edge.nowMs(), st = E.stamp(ms);
     return { client: A.clientId != null ? Number(A.clientId) : null, org: A.orgId != null ? Number(A.orgId) : 0, user: A.actor != null ? A.actor : null, role: A.roleId || 0,
              date: st.day + ' 00:00:00', now: st.now, nowMillis: ms,
              session: _modelSession,   // the holder of this tab's login context (ad_callout sessionContext: built once per login identity, HS1)
@@ -2709,29 +2710,49 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       cb(ops);
     });
   }
+  // _afterSaveSpec(q, op, nextId) / _afterSaveOps(op, mr): the two PURE halves of a save's AFTER_SAVE (the record the model sees; the model's ops placed after the host op). ONE implementation for the live save
+  //   (_modelAfterSaveGo) and SQL Doctor Prove (proveSave, bim-compiler prompts/SQL_DOCTOR.md §D11.21), which re-derives a recorded save on a copy of the books.
+  function _afterSaveSpec(q, op, nextId) {
+    var pk = op.table + '_id', rec, old = null;
+    if (op.op_type === 'CRUD_CREATE') { rec = Object.assign({}, op.fields); rec[pk] = -nextId; }
+    else { old = q('SELECT * FROM ' + op.table + ' WHERE ' + pk + '=?', [op.id])[0] || null; rec = Object.assign({}, old || {});
+      Object.keys(op.changes || {}).forEach(function (c) { var ch = op.changes[c]; rec[c.toLowerCase()] = (ch && Object.prototype.hasOwnProperty.call(ch, 'new')) ? ch.new : ch; }); rec[pk] = op.id; }
+    return { table: op.table, timing: 'AFTER_SAVE', record: rec, old: old, isNew: op.op_type === 'CRUD_CREATE' };
+  }
+  function _afterSaveOps(op, mr) {   // -> { ops, refusal }
+    // PO.save semantics (PO.java saveNew/saveFinish): an afterSave/AFTER_NEW refusal fails the WHOLE save and the trx rolls back - the host row must not be sealed either (twin rule).
+    if (mr && !mr.ok) { var why = mr.error || mr.msg || 'refused'; console.log('§MODEL-AFTER-SAVE table=' + op.table + ' refused: ' + why); return { ops: [], refusal: why }; }
+    if (!mr || !mr.ops.length) return { ops: [] };
+    // the host op sits at index 0 → every model {__opRef:i} shifts by one
+    var shift = function (v) { return (v && typeof v === 'object' && v.__opRef != null) ? { __opRef: v.__opRef + 1 } : v; };
+    var ops = mr.ops.map(function (o) { var c = JSON.parse(JSON.stringify(o)); if (c.fields) Object.keys(c.fields).forEach(function (k) { c.fields[k] = shift(c.fields[k]); });
+      if (c.changes) Object.keys(c.changes).forEach(function (k) { c.changes[k].new = shift(c.changes[k].new); }); c.id = shift(c.id); return c; });
+    console.log('§MODEL-AFTER-SAVE table=' + op.table + ' ops=' + ops.length + ' tables=' + JSON.stringify(ops.reduce(function (m, x) { m[x.table] = (m[x.table] || 0) + 1; return m; }, {})));
+    return { ops: ops };
+  }
   function _modelAfterSaveGo(op, db, cb) {
     var nextId = 1; try { var r = db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); if (r.length) nextId = Number(r[0].values[0][0]) + 1; } catch (e) {}
-    var pk = op.table + '_id', rec, old = null;
+    var spec;
     withBundle(function (bdb) {
       var sh = LC.SIDE ? _tipShadowOn(bdb, _sideTables(LC.SIDE)) : [];
-      try {
-        if (op.op_type === 'CRUD_CREATE') { rec = Object.assign({}, op.fields); rec[pk] = -nextId; }
-        else { old = _modelQuery(bdb)('SELECT * FROM ' + op.table + ' WHERE ' + pk + '=?', [op.id])[0] || null; rec = Object.assign({}, old || {});
-          Object.keys(op.changes || {}).forEach(function (c) { var ch = op.changes[c]; rec[c.toLowerCase()] = (ch && Object.prototype.hasOwnProperty.call(ch, 'new')) ? ch.new : ch; }); rec[pk] = op.id; }
-      } finally { _tipShadowOff(bdb, sh); }
-      modelRun({ table: op.table, timing: 'AFTER_SAVE', record: rec, old: old, isNew: op.op_type === 'CRUD_CREATE' }, function (mr) {
-        // PO.save semantics (PO.java saveNew/saveFinish): an afterSave/AFTER_NEW refusal fails the WHOLE save and the trx rolls back - the host row must not be sealed either (twin rule). cb(ops, refusal).
-        if (mr && !mr.ok) { var why = mr.error || mr.msg || 'refused'; console.log('§MODEL-AFTER-SAVE table=' + op.table + ' refused: ' + why); cb([], why); return; }
-        op._observed = mr && mr.observed && mr.observed.length ? mr.observed : null;   // delivered by _deliverObserved once THIS op's group commits
-        if (!mr || !mr.ops.length) { cb([]); return; }
-        // the host op sits at index 0 → every model {__opRef:i} shifts by one
-        var shift = function (v) { return (v && typeof v === 'object' && v.__opRef != null) ? { __opRef: v.__opRef + 1 } : v; };
-        var ops = mr.ops.map(function (o) { var c = JSON.parse(JSON.stringify(o)); if (c.fields) Object.keys(c.fields).forEach(function (k) { c.fields[k] = shift(c.fields[k]); });
-          if (c.changes) Object.keys(c.changes).forEach(function (k) { c.changes[k].new = shift(c.changes[k].new); }); c.id = shift(c.id); return c; });
-        console.log('§MODEL-AFTER-SAVE table=' + op.table + ' ops=' + ops.length + ' tables=' + JSON.stringify(ops.reduce(function (m, x) { m[x.table] = (m[x.table] || 0) + 1; return m; }, {})));
-        cb(ops);
+      try { spec = _afterSaveSpec(_modelQuery(bdb), op, nextId); } finally { _tipShadowOff(bdb, sh); }
+      modelRun(spec, function (mr) {
+        if (!(mr && !mr.ok)) op._observed = mr && mr.observed && mr.observed.length ? mr.observed : null;   // delivered by _deliverObserved once THIS op's group commits
+        var a = _afterSaveOps(op, mr); cb(a.ops, a.refusal);
       });
     });
+  }
+  // proveSave(copyDb, sideCopy, hostOp, atMs) - SQL Doctor Prove (§D11.21): re-derive a RECORDED window save with the code the page runs NOW, on COPIES (copyDb = the books just before it, already folded;
+  //   sideCopy = the cut sidecar copy). The model's AFTER_SAVE is run exactly as a live save runs it (the same two halves above), at the transaction's recorded instant; the ops are resolved against
+  //   the side copy. Nothing is committed here and nothing touches the live bundle or sidecar. -> { ops, refusal }
+  function proveSave(copyDb, sideCopy, hostOp, atMs) {
+    var ML = global.ModelLayer; if (!ML || typeof ML.run !== 'function') return { ops: [], refusal: 'the model layer is not loaded' };
+    if (typeof _coBindUdf === 'function') _coBindUdf(copyDb);
+    var nextId = 1; try { var r = sideCopy.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); if (r.length) nextId = Number(r[0].values[0][0]) + 1; } catch (e) {}
+    var q = _modelQuery(copyDb), mr; try { mr = ML.run(q, _modelEnv(atMs), _afterSaveSpec(q, hostOp, nextId)); } catch (e) { return { ops: [], refusal: 'the model threw: ' + (e && e.message) }; }
+    var a = _afterSaveOps(hostOp, mr); if (a.refusal) return a;
+    var host = JSON.parse(JSON.stringify(hostOp)); delete host.op_type;
+    return { ops: _resolveOpRefs(sideCopy, [host].concat(a.ops)).slice(1) };   // MUT-NODERIVE
   }
   // _deliverObserved - the OBSERVE moment (prompts/TEAM_REPLICATION_PLUGIN_STUDY.md §10.3.3): called ONLY after K.commitGroup returned committed:true and the group was persisted, with the events the model
   //   run queued (post* + {observe:true}); never reached for a refused / not-committed / rolled-back group. res.ids[i] is the kernel op of groupOps[i]; a row created in the group has the synthetic
@@ -3093,6 +3114,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
                     foldBack: foldBackDocOp, foldForward: foldForwardDocOp,  // §A-GRAIL: fold via scrub
                     setStatus: setDocStatus, statusBar: function () { return statusBar; }, pulseProc: pulseProc,
                     kernelDb: function () { return LC.SIDE; }, withSidecar: withSidecar,
+                    proveSave: proveSave,   // SQL Doctor Prove (§D11.21)
                     foldAt: function (db, sideDb) { return LC.tipShadowOn(db, LC.sideTables(sideDb), sideDb); }, unfold: function (db, h) { LC.tipShadowOff(db, h); },   // SQL Doctor Blame (bim-compiler prompts/SQL_DOCTOR.md §D11.20): the page's OWN fold of a cut sidecar on a copy deviceLogin: function () { return LC.deviceLogin(); },   // WO-36 D: who is signed in on this device (the viewer's site-mission code reads the same row, LedgerCore deviceLogin)
                     attachLedger: attachLedger, detachLedger: detachLedger, ledgerInfo: ledgerInfo, ledgerSetRoster: ledgerSetRoster, ledgerPin: ledgerPin, ledgerUnpin: ledgerUnpin, ledgerRoster: ledgerRoster, ledgerFp: _fp,   // §55: the shared ledger file
                     // FS-17 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2o): erp_persist_ui.restore REPLACES the op-log
