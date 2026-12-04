@@ -82,10 +82,10 @@ function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0 }, v = !c.jud
 
   // ═══ the run helper: ONE Trx like the host, read the process log and the ops it would commit ═══
   var S = { clientId: 11, orgId: 11, userId: 100, roleId: 102, actor: 'witness:sql-doctor' };
-  function run(params) {
+  async function run(params) {   // the host's contract: a process's async rest (pi.then) is awaited before its log is read (idempiere.html §PROC-ASYNC; the Checkup sections, SQL_DOCTOR.md §D12.3 P3)
     SEEN.length = 0;
-    var trx = new ML.Trx(k.q, k.env(S)), r = AP.runInTrx(trx, 9550001, { params: params || {} });
-    return { ok: !!r.ok, summary: r.summary, logs: r.logs || [], ops: r.ok ? trx.groupOps().length : -1, say: SEEN.slice() };
+    var trx = new ML.Trx(k.q, k.env(S)), r = AP.runInTrx(trx, 9550001, { params: params || {} }), t = r.ok && typeof r.then === 'function' ? await r.then() : null;
+    return { ok: !!r.ok && (!t || t.ok !== false), summary: t ? t.summary : r.summary, logs: r.logs || [], ops: r.ok ? trx.groupOps().length : -1, say: SEEN.slice() };
   }
   function digest() { var h = crypto.createHash('sha256'); ['c_invoice', 'c_order', 'fact_acct', 'c_invoiceline', 'c_orderline'].forEach(function (t) { h.update(J(q('SELECT * FROM ' + t + ' ORDER BY 1')) ); }); return h.digest('hex'); }
   function parse(logs) { var o = {}; logs.forEach(function (l) { var m = /^\[([A-Z-]+)\] (CLEAN|FOUND|INCONCLUSIVE|CRASHED) judged=(\d+) found=(\d+)/.exec(l.msg || ''); if (m) o[m[1]] = { v: m[2], judged: +m[3], found: +m[4] }; }); return o; }
@@ -94,7 +94,7 @@ function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0 }, v = !c.jud
   var C = require(path.join(ERP, '..', 'sql', 'doctor', 'checks.js')), d0 = digest();
   var lib = C.run({ query: function (s, p) { return q(s, p); }, __dict: null }, { asOf: '2026-12-03', stuckDays: 30 }), libMap = {};
   lib.ran.forEach(function (r) { libMap[r.id] = { v: r.verdict, judged: r.judged, found: r.found }; });
-  var r1 = run({ AsOfDate: '2026-12-03' }), got = parse(r1.logs);
+  var r1 = await run({ AsOfDate: '2026-12-03' }), got = parse(r1.logs);
   say('§DOCP-RUN ok=' + r1.ok + ' ops=' + r1.ops + ' lines=' + r1.logs.length + ' summary=' + r1.summary);
   check('CLEAN', 'ok', 'the process answers ok with a summary that says nothing was changed', r1.ok && /Nothing was changed/.test(String(r1.summary)), { ok: r1.ok, summary: r1.summary });
   check('CLEAN', 'same-as-library', 'per check, verdict + judged + found equal the node library on the same books (X of N checks = ' + Object.keys(libMap).length + ')', J(got) === J(libMap) && Object.keys(libMap).length > 0, { got: got, lib: libMap });
@@ -107,7 +107,7 @@ function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0 }, v = !c.jud
   check('PLANT', 'target', 'a consistent invoice with lines exists to plant on (population not empty)', !!inv, {});
   if (inv) {
     db.run('UPDATE c_invoice SET totallines = COALESCE(totallines,0) + 7 WHERE c_invoice_id=?', [inv.id]);
-    var r2 = run({ Check: 'DOC-TOTALS' }), g2 = parse(r2.logs), tid = one("SELECT ad_table_id AS i FROM ad_table WHERE lower(tablename)='c_invoice' ORDER BY isview, 1 LIMIT 1").i;
+    var r2 = await run({ Check: 'DOC-TOTALS' }), g2 = parse(r2.logs), tid = one("SELECT ad_table_id AS i FROM ad_table WHERE lower(tablename)='c_invoice' ORDER BY isview, 1 LIMIT 1").i;
     var line = r2.logs.filter(function (l) { return /^\[DOC-TOTALS\] TotalLines/.test(l.msg || '') && l.recordId === inv.id; })[0];
     say('§DOCP-PLANT invoice=' + inv.id + ' before=' + J(libMap['DOC-TOTALS']) + ' after=' + J(g2['DOC-TOTALS']) + ' zoom=' + J(line && { tableId: line.tableId, recordId: line.recordId }));
     check('PLANT', 'one-more', 'DOC-TOTALS found rose by exactly 1 (' + libMap['DOC-TOTALS'].found + ' -> ' + (g2['DOC-TOTALS'] && g2['DOC-TOTALS'].found) + ') and no other check was run', !!g2['DOC-TOTALS'] && g2['DOC-TOTALS'].found === libMap['DOC-TOTALS'].found + 1 && Object.keys(g2).length === 1, { g2: g2 });
@@ -115,20 +115,20 @@ function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0 }, v = !c.jud
     check('PLANT', 'links', 'the log says where the rule comes from (legacy file + symbol) and which process repairs it, and that the doctor changes nothing',
       r2.logs.some(function (l) { return /^\[DOC-TOTALS\] rule from: .*MInvoiceLine\.java public boolean updateHeaderTax/.test(l.msg || ''); }) && r2.logs.some(function (l) { return /^\[DOC-TOTALS\] repair through: .*changes nothing/.test(l.msg || ''); }), r2.logs.map(function (l) { return l.msg; }).slice(-4));
     db.run('UPDATE c_invoice SET totallines = totallines - 7 WHERE c_invoice_id=?', [inv.id]);   // put the witness's own plant back
-    var r2b = run({ Check: 'DOC-TOTALS' }), g2b = parse(r2b.logs);
+    var r2b = await run({ Check: 'DOC-TOTALS' }), g2b = parse(r2b.logs);
     check('PLANT', 'undone', 'with the plant removed the count returns to ' + libMap['DOC-TOTALS'].found + ' (the finding was the plant, not noise)', g2b['DOC-TOTALS'] && g2b['DOC-TOTALS'].found === libMap['DOC-TOTALS'].found, g2b);
   }
   verdict('PLANT');
 
   // ═══ SKIP: the doctor never reads the clock ═══
-  var r3 = run({ Check: 'DOC-STUCK' }), skipped = r3.logs.some(function (l) { return /^\[DOC-STUCK\] SKIPPED: no as-of date/.test(l.msg || ''); });
-  var r4 = run({ Check: 'DOC-STUCK', AsOfDate: '2026-12-03' }), g4 = parse(r4.logs);
+  var r3 = await run({ Check: 'DOC-STUCK' }), skipped = r3.logs.some(function (l) { return /^\[DOC-STUCK\] SKIPPED: no as-of date/.test(l.msg || ''); });
+  var r4 = await run({ Check: 'DOC-STUCK', AsOfDate: '2026-12-03' }), g4 = parse(r4.logs);
   check('SKIP', 'no-date', 'without an As-Of date DOC-STUCK is SKIPPED with its reason and judges nothing', skipped && !parse(r3.logs)['DOC-STUCK'], r3.logs.map(function (l) { return l.msg; }));
   check('SKIP', 'with-date', 'with an As-Of date it runs (verdict printed, judged > 0 or INCONCLUSIVE)', !!g4['DOC-STUCK'], g4);
   verdict('SKIP');
 
   // ═══ REFUSE ═══
-  var d1 = digest(), r5 = run({ Check: 'NOT-A-CHECK' });
+  var d1 = digest(), r5 = await run({ Check: 'NOT-A-CHECK' });
   check('REFUSE', 'unknown-id', 'an unknown check id fails the process naming it, nothing written', !r5.ok && /unknown check id: NOT-A-CHECK/.test(String(r5.summary)) && digest() === d1, { ok: r5.ok, summary: r5.summary });
   verdict('REFUSE');
 
@@ -148,7 +148,7 @@ function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0 }, v = !c.jud
   require(path.join(ERP, 'kernel_ops.js')); var KO = global.window.KernelOps, sdb = new SQLf.Database(), hist = k.journal.slice(j0);
   for (var hi = 0; hi < hist.length; hi++) await KO.commitGroup(sdb, hist[hi].payload.ops.map(function (o) { return { op_type: o.op_type, params: o }; }), { gid: 'g' + (hi + 1) });
   global.window.SQL = SQLf; global.window.__idmpDb = base; global.window.__crud = { kernelDb: function () { return sdb; } };
-  var rd2 = run({ Check: 'DOC-TOTALS' }), fl = SEEN.length, follow = null;
+  var rd2 = await run({ Check: 'DOC-TOTALS' }), fl = SEEN.length, follow = null;
   // the follow-ups are on the ProcessInfo's serializable object: re-run through runInTrx to read it
   var trxF = new ML.Trx(k.q, k.env(S)), rF = AP.runInTrx(trxF, 9550001, { params: { Check: 'DOC-TOTALS' } }); follow = (rF.object && rF.object.followUps) || [];
   var findLines = (rF.logs || []).map(function (l, i) { return { l: l, i: i }; }).filter(function (x) { return /^\[DOC-TOTALS\] TotalLines/.test(x.l.msg || ''); });

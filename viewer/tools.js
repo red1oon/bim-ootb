@@ -489,6 +489,7 @@ function setupTools(A) {
   A.sectionModes = {};
   A._secMode = null;
   function _secExit() { var m = A._secMode && A.sectionModes[A._secMode]; A._secMode = null; if (m) m.exit(); }
+  function _sn(id) { if (window.PanelControls) PanelControls.notify('section', id); }
   A.refreshSectionModes = function() {
     var box = document.getElementById('sec-axes'); if (!box) return;
     Object.keys(A.sectionModes).forEach(function(id) {
@@ -525,6 +526,7 @@ function setupTools(A) {
       if (A.onSectionOff) A.onSectionOff();
     }
     if (A.markDirty) A.markDirty();
+    _sn('axis'); _sn('position');
   };
 
   A.setSectionAxis = function(axis) {
@@ -536,11 +538,12 @@ function setupTools(A) {
       b.style.background = (a === axis) ? '#4fc3f7' : '#444';
       b.style.color = (a === axis) ? '#000' : '#fff';
     });
-    if (A.sectionModes[axis]) { A._secMode = axis; A.sectionModes[axis].enter(); if (A.markDirty) A.markDirty(); return; }
+    if (A.sectionModes[axis]) { A._secMode = axis; A.sectionModes[axis].enter(); if (A.markDirty) A.markDirty(); _sn('axis'); return; }
     if (axis === 'Y') A.sectionPlane.normal.set(0, -1, 0);
     else if (axis === 'X') A.sectionPlane.normal.set(-1, 0, 0);
     else A.sectionPlane.normal.set(0, 0, -1);
     if (A.sectionOn) A.applySectionAxis();
+    _sn('axis');
   };
 
   A.applySectionAxis = function() {
@@ -591,12 +594,20 @@ function setupTools(A) {
 
   A.updateSectionPlane = function(val) {
     const v = parseFloat(val);
-    if (A._secMode) { A.sectionModes[A._secMode].scrub(v); return; }
+    if (A._secMode) { A.sectionModes[A._secMode].scrub(v); _sn('position'); return; }
     A.sectionPlane.constant = v;
     document.getElementById('section-val').textContent = v.toFixed(1) + ' m';
     if (A.onSectionSliderChange) A.onSectionSliderChange(v);
     if (A.markDirty) A.markDirty();
+    _sn('position');
   };
+  if (window.PanelControls) {
+    PanelControls.declare('section', { id: 'axis', label: 'Axis', type: 'choice', options: [{ value: 'Y', label: 'Y axis (vertical)' }, { value: 'X', label: 'X axis (lateral)' }, { value: 'Z', label: 'Z axis (depth)' }],
+      get: function() { return A.sectionAxis; }, set: function(v) { A.setSectionAxis(v); } });
+    PanelControls.declare('section', { id: 'position', label: 'Cut position', type: 'range', min: function() { return A.sectionMin; }, max: function() { return A.sectionMax; }, step: function() { return (A.sectionMax - A.sectionMin) / 500; },
+      available: function() { return !!A.sectionOn; }, get: function() { return A.sectionPlane.constant; },
+      set: function(v) { var sl = document.getElementById('section-slider'); if (sl) sl.value = String(v); A.updateSectionPlane(v); } });
+  }
 
   // 4D/5D Export
   // opts.exportKind ('5d', from the Export menu, prompts/VIEWER_IFC_EXPORT_BY_DISCIPLINE.md §(b2)) adds &export=5d so boq_charts.html writes the cost workbook itself; no argument = today's behaviour.

@@ -769,6 +769,8 @@ function setupNlp(A) {
       const nm = act.name || (act.id ? act.id.charAt(0).toUpperCase() + act.id.slice(1) : '');
       if (nm && nm.toLowerCase() === k) return { act: act, name: nm };
     }
+    const keys = typeof window._keyRows === 'function' ? window._keyRows() : [];   // key rows (scene.js)
+    for (let j = 0; j < keys.length; j++) { const r = keys[j]; if (r && typeof r.action === 'function' && String(r.name || '').toLowerCase() === k) return { act: { fn: r.action, name: r.name }, name: r.name }; }
     return null;
   }
   // ── G16 (1) the app port (prompts/NLP_GUIDED_CATEGORIES.md §G16 (1); witness viewer/tests/witness_nl_port.js W-NL-PORT): the NL tab reads the
@@ -859,11 +861,17 @@ function setupNlp(A) {
   }
   if ('BroadcastChannel' in window) {
     _linkCh = new BroadcastChannel('bim-nl');
+    if (window.addEventListener) window.addEventListener('pagehide', () => { try { _linkCh.postMessage({ type: 'bye', app: 'viewer', from: 'viewer' }); } catch (e) {} });
     _linkCh.onmessage = function (e) {
       const m = (e && e.data) || {};
+      if (m.to && m.to !== 'viewer') return;   // G17 (6): another app's
       if (m.type !== 'hello') _portCheck();   // G16 (1): a building change since the last announcement → `state` first
       if (m.type === 'query') { _portQuery(m); return; }
       if (m.type === 'select') { _portSelect(m); return; }
+      if (m.type === 'controls' || m.type === 'set' || m.type === 'help') {   // G17 (B) + Help me: panel_controls_port.js (lazy)
+        if (A.lazy) A.lazy('nlcontrols').then(() => NlControls.handle(m, x => _linkCh.postMessage(x))).catch(e => console.log('§NL_PORT controls ' + e.message));
+        return;
+      }
       if (m.type === 'run' && typeof m.name === 'string' && m.name.trim()) {   // G16: a feature by its EXACT registry name (same gate as ask); never the NL path
         const f = _linkFeature(m.name);
         console.log('[NLP2026] §NL_PORT run "' + m.name.substring(0, 60) + '" -> ' + (f ? 'feature' : 'none'));

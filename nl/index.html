@@ -110,6 +110,12 @@ svg { display: block; }
 #oneAns { font-size: 12px; color: var(--green); margin-top: 6px; max-height: 64px; overflow: auto; }
 #oneAns.refusal { color: var(--amber); } #oneAns.info, #oneAns.action, #oneAns.branch { color: var(--sky); }
 .node.sel > rect.box { stroke: var(--sky); stroke-width: 3; }
+.node .dot.on { fill: #2f7fd8; } .node .dot.off { fill: #8b5a2b; }   /* G17 (B): a toggle control = a FILLED dot, blue ON / brown OFF (the outline stays "action") */
+.node.ctl text.sub { fill: var(--ink); font-weight: 600; }
+#oneEd { display: none; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--glass2); font-size: 12px; }
+#oneEd.on { display: block; } #oneEd .hd { display: flex; justify-content: space-between; gap: 8px; color: var(--hi); margin-bottom: 6px; } #oneEd .x { cursor: pointer; color: var(--muted); }
+#oneEd .dotb { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -2px; margin-right: 6px; } #oneEd .dotb.on { background: #2f7fd8; } #oneEd .dotb.off { background: #8b5a2b; }
+#oneEd input[type=range] { width: 100%; } #oneEd .btn.cur { background: var(--sky); color: var(--bg); }
 .node rect.halo { fill: none; stroke: var(--amber); stroke-width: 7; }
 .node rect.halo.path { stroke-width: 3; stroke-dasharray: 5 4; opacity: .45; }
 </style>
@@ -134,7 +140,7 @@ svg { display: block; }
 <div id="views">
   <section class="view on" id="one">
     <div id="oneWrap"><div id="oneSizer"><div id="oneStage"><svg id="osvg"></svg>
-      <div id="oneBox"><div id="oneBld"></div><input id="oq" type="text" placeholder="Waiting for a building…" autocomplete="off" disabled><div id="oneAns"></div><div class="chips" id="oneChips"></div><div id="oneMicRow"><button id="oneMic" class="btn" type="button" title="Voice: on this device only (the English model downloads once, the first time)">Listen</button> <span id="oneMicState"></span></div></div></div></div>
+      <div id="oneBox"><div id="oneBld"></div><input id="oq" type="text" placeholder="Waiting for a building…" autocomplete="off" disabled><div id="oneAns"></div><div id="oneEd" data-editor="control"></div><div class="chips" id="oneChips"></div><div id="oneMicRow"><button id="oneMic" class="btn" type="button" title="Voice: on this device only (the English model downloads once, the first time)">Listen</button> <span id="oneMicState"></span></div></div></div></div>
     </div>
   </section>
   <section class="view" id="talk">
@@ -175,13 +181,14 @@ svg { display: block; }
 <script src="../common/help/help_grammar.js"></script>
 <script src="../common/help/help_guid.js"></script>
 <script src="nl_core.js"></script>
+<script src="nl_erp.js"></script>
 <script src="voice.js"></script><script src="voice_vosk.js"></script>
 <script>
 (async function () {
   'use strict';
   const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', C = window.NLCore;
   const log = s => console.log('[NL_TAB] ' + s);
-  const core = C.create({ D: window.BimDecoder, MV: window.BimMeshVolume, HG: window.HelpGrammar, HGuid: window.HelpGuid, PT: window.ProvTotals,
+  const core = C.create({ D: window.BimDecoder, MV: window.BimMeshVolume, HG: window.HelpGrammar, HGuid: window.HelpGuid, PT: window.ProvTotals, ERP: window.NLErp,
     channel: 'BroadcastChannel' in window ? new BroadcastChannel('bim-nl') : null, storage: window.localStorage, log });
   const S = core.S;
   try { const ix = await (await fetch('../viewer/help/index/en_GB.json')).json(); core.setFeatures(ix.records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '', consequence: r.c || null }))); }   // G17 (1b-d): a class only when the record declares it
@@ -196,14 +203,15 @@ svg { display: block; }
   // ── status + the no-app fallback (never a built-in building) ──
   function paintStatus() {
     const st = $('status'); st.className = S.status;
-    st.textContent = S.status === 'linked' ? 'linked to the ' + S.app + ': ' + S.building + ' · ' + S.N.toLocaleString() + ' elements'
+    const unit = S.kind === 'erp' ? ' menu entries' : ' elements';   // G17 (5): the ERP's tree is its menu
+    st.textContent = S.status === 'linked' ? 'linked to the ' + S.app + ': ' + S.building + ' · ' + S.N.toLocaleString() + unit
       : S.status === 'local' ? 'your file: ' + S.building + ' · ' + S.N.toLocaleString() + ' elements (no app linked)'
       : S.status === 'loading' ? 'reading ' + S.building + '…' : S.status === 'needs-file' ? 'no app open — load a building file' : S.status === 'error' ? 'could not read the building' : 'looking for an open viewer…';
     $('needs').classList.toggle('on', S.status === 'needs-file');
     const r = S.offer && S.offer.remembered, b = $('remembered');
     b.hidden = !r; if (r) b.textContent = 'load ' + (r.building || r.dbUrl) + ' (the file the viewer last had open)';
     const ready = !!S.base; $('q').disabled = !ready; $('heard').disabled = !ready; $('oq').disabled = !ready;
-    $('oq').placeholder = ready ? 'Type, and the tree opens — e.g. "sla", "night", "model health"' : 'Waiting for a building…'; $('oneBld').textContent = ready ? S.building + ' · ' + S.N.toLocaleString() + ' elements' : '';
+    $('oq').placeholder = ready ? (S.kind === 'erp' ? 'Type, and the tree opens — e.g. "sales order", "invoice", "product"' : 'Type, and the tree opens — e.g. "sla", "night", "model health"') : 'Waiting for a building…'; $('oneBld').textContent = ready ? S.building + ' · ' + S.N.toLocaleString() + unit : '';
     $('q').placeholder = ready ? 'Start typing — e.g. "do", "fly", "level 2"' : 'Waiting for a building…';
   }
   let SQLp = null;
@@ -265,7 +273,7 @@ svg { display: block; }
     r.appendChild(b); r.appendChild(el('span', 't', t));
     const f = core.features().find(x => x.name.toLowerCase() === String(t).toLowerCase());
     if (f && f.key) r.appendChild(el('span', 'kbd', f.key));
-    if (f) b.title = 'an action: runs ' + f.name + ' in the viewer';
+    if (f) b.title = 'an action: runs ' + f.name + ' in the ' + S.app;
     r.addEventListener('pointerdown', e => { e.preventDefault(); ask(t, 'picked'); });
     box.appendChild(r); rows.push({ t, r, b });
   }
@@ -279,7 +287,7 @@ svg { display: block; }
       if (hu.length) { box.appendChild(el('div', 'sec', 'Not on the menu today')); const w = el('div', 'heads');
         hu.forEach(x => { const d = el('div'), b = el('span', 'band'); b.style.background = 'hsl(0 78% var(--band-l))'; b.style.opacity = '.45'; d.appendChild(b); d.appendChild(document.createTextNode(x)); w.appendChild(d); }); box.appendChild(w); }
     } else list.forEach(t => rowFor(t, box));
-    const qs = rows.filter(x => !core.isAct(x.t));   // the bands: ONE batch of queries for every row shown; a newer keystroke drops the old batch
+    const qs = rows.filter(x => !core.isAct(x.t) && !core.isCtl(x.t));   // the bands: ONE batch of queries for every row shown; a newer keystroke drops the old batch
     core.countsOf(qs.map(x => x.t)).then(cs => { if (my !== gen) return; qs.forEach((x, i) => paintBand(x.b, cs[i])); }).catch(e => log('bands: ' + e.message));
     const shown = rows.map(x => x.t), ok = core.subsetOk(shown, L2), all = core.flat(L2);
     $('inv').className = 'inv' + (ok ? '' : ' bad');
@@ -337,7 +345,7 @@ svg { display: block; }
   let glowMap = new Map();
   function paintNode(mk, n, x, y, W, H, sc, keys, extra) {
     const max = sc > 1 ? 23 : 27, asked = (n.q && keys.has(n.q)) || (n.act && keys.has(n.act)), gl = glowMap.get(n);
-    const g = mk('g', { class: 'node' + (n.q ? ' q' : '') + (n.more ? ' more' : '') + (n.warn ? ' warn' : '') + (asked ? ' asked' : '') + (n === here ? ' here' : '') + (n.act ? ' act' : '') + (n.offAct ? ' offact' : '') + (n.off ? ' off' : '') + (n.cand ? ' cand' : '') + (gl ? ' glow' : '') + (extra || ''), transform: `translate(${x},${y})` });
+    const g = mk('g', { class: 'node' + (n.ctl ? ' ctl' : '') + (n.q ? ' q' : '') + (n.more ? ' more' : '') + (n.warn ? ' warn' : '') + (asked ? ' asked' : '') + (n === here ? ' here' : '') + (n.act ? ' act' : '') + (n.offAct ? ' offact' : '') + (n.off ? ' off' : '') + (n.cand ? ' cand' : '') + (gl ? ' glow' : '') + (extra || ''), transform: `translate(${x},${y})` });
     if (gl) mk('rect', { class: 'halo' + (gl.path ? ' path' : ''), x: -4, y: -4, width: W + 8, height: H + 8, rx: 9, style: gl.path ? '' : 'opacity:' + (0.3 + 0.7 * gl.share).toFixed(2) }, g);
     const dur = n.act ? core.durOf(n.act) : null, len = C.lenClass(dur);
     const bx = mk('rect', { class: 'box', width: W, height: H, rx: 6 * sc }, g);
@@ -346,11 +354,13 @@ svg { display: block; }
     if (col) mk('rect', { x: 0, y: 0, width: 7 * sc, height: H, rx: 3, fill: col }, g);
     else if (n.act && n.conseq) mk('rect', { class: 'cq-' + n.conseq, x: 0, y: 0, width: 7 * sc, height: H, rx: 3 }, g);
     const sub = n.sub != null && n.sub !== '' ? n.sub : (n.n != null ? n.n.toLocaleString() + ' element' + (n.n === 1 ? '' : 's') : '');
-    const lab = mk('text', { class: 'lab', x: 14 * sc, y: (sub || n.kids) ? 17 * sc : 25 * sc }, g); lab.textContent = n.label.length > max ? n.label.slice(0, max - 1) + '…' : n.label;
-    if (sub || n.kids) { const s2 = mk('text', { class: 'sub', x: 14 * sc, y: 33 * sc }, g); s2.textContent = (n.kids ? (n.open ? '▾ ' : '▸ ') : '') + sub; }
+    const sub2 = n._crumb ? n._crumb + ' \u203a' + (sub ? ' ' + sub : '') : sub;
+    if (n.ctl && n.ctl.type === 'toggle') mk('circle', { class: 'dot ' + (n.ctl.value ? 'on' : 'off'), cx: 15 * sc, cy: H / 2, r: 6 * sc }, g);   // G17 (B)
+    const lab = mk('text', { class: 'lab', x: (n.ctl && n.ctl.type === 'toggle' ? 28 : 14) * sc, y: (sub2 || n.kids) ? 17 * sc : 25 * sc }, g); lab.textContent = n.label.length > max ? n.label.slice(0, max - 1) + '…' : n.label;
+    if (sub2 || n.kids) { const s2 = mk('text', { class: 'sub', x: 14 * sc, y: 33 * sc }, g); s2.textContent = (n.kids ? (n.open ? '▾ ' : '▸ ') : '') + sub2; }
     const fp = n.act ? (core.footCounts()[n.act] || null) : null;
-    const tt = mk('title', {}, g); tt.textContent = (n.q ? (n.off ? (n.offAct ? 'Do (on these elements): ' : 'Also ask: ') : 'Ask: ') + n.q : n.act ? 'Do: ' + n.act + ' — ' + (n.conseq ? REACH[n.conseq] : 'reach not declared') + ', ' + (len ? len + ' (' + dur.toFixed(1) + ' s, measured here)' : 'time not yet measured') + ', ' + (fp ? 'touches ' + fp.n.toLocaleString() + ' element' + (fp.n === 1 ? '' : 's') + ' (last run here)' : 'impact not yet measured') : n.label)
-      + (n.n != null ? ' — ' + n.n.toLocaleString() + ' elements' : '') + (n.info ? ' (a count)' : '') + (gl && !gl.path ? ' · touched: ' + gl.hit.toLocaleString() + ' of ' + gl.of.toLocaleString() : '');
+    const tt = mk('title', {}, g); tt.textContent = n.ctl ? 'Control: ' + n.term + ' = ' + core.ctlText(n.ctl) + ' — pick it to change it' : (n.q ? (n.off ? (n.offAct ? 'Do (on these elements): ' : 'Also ask: ') : n.win ? 'Open: ' : 'Ask: ') + n.q : n.act ? 'Do: ' + n.act + ' — ' + (n.conseq ? REACH[n.conseq] : 'reach not declared') + ', ' + (len ? len + ' (' + dur.toFixed(1) + ' s, measured here)' : 'time not yet measured') + ', ' + (fp ? 'touches ' + fp.n.toLocaleString() + ' element' + (fp.n === 1 ? '' : 's') + ' (last run here)' : 'impact not yet measured') : n.label)
+      + (n.n != null ? ' — ' + n.n.toLocaleString() + (S.kind === 'erp' ? ' records' : ' elements') : '') + (n.info ? ' (a count)' : '') + (gl && !gl.path ? ' · touched: ' + gl.hit.toLocaleString() + ' of ' + gl.of.toLocaleString() : '');
     if (n.act || n.offAct) { g.addEventListener('mouseenter', () => doGlow(n)); g.addEventListener('mouseleave', () => doGlow(null)); }
     return g;
   }
@@ -359,6 +369,20 @@ svg { display: block; }
     const my = ++glowGen; if (!n) { if (glowMap.size) { glowMap = new Map(); oneKeep = true; try { draw(); } finally { oneKeep = false; } } return; }
     let lit = []; try { lit = await core.glowFor(n, here); } catch (e) { log('glow: ' + e.message); }
     if (my !== glowGen) return; glowMap = new Map(lit.map(x => [x.node, x])); oneKeep = true; try { draw(); } finally { oneKeep = false; }
+  }
+  // ── G17 (B): the control editor under the box (the ONE view): a toggle flips, a range is a slider, a choice is its option buttons; every change = core.setControl → the viewer's own set() → controls-state ──
+  let edNode = null;
+  async function openEd(n) { edNode = n; paintEd(); if (mapRoot) { await core.locate(mapRoot, n); draw(); } }   // locate() opens the twig's ancestors and widens their "+ N more": the edited twig stays on the tree
+  function paintEd() {
+    const ed = $('oneEd'); ed.innerHTML = ''; ed.classList.toggle('on', !!edNode); if (!edNode) return;
+    const n = edNode, c = n.ctl, hd = el('div', 'hd'), x = el('span', 'x', '\u00d7'); x.title = 'close'; x.onclick = () => { edNode = null; paintEd(); };
+    hd.appendChild(el('b', null, n.term)); hd.appendChild(x); ed.appendChild(hd);
+    if (c.available === false) { ed.appendChild(el('div', null, core.ctlText(c))); return; }
+    const send = v => core.setControl(n, v);
+    if (c.type === 'toggle') { const b = el('button', 'btn'); const d = el('span', 'dotb ' + (c.value ? 'on' : 'off')); b.appendChild(d); b.appendChild(document.createTextNode(c.value ? 'ON \u2014 turn off' : 'OFF \u2014 turn on')); b.onclick = () => send(!c.value); b.dataset.ctl = 'toggle'; ed.appendChild(b); }
+    else if (c.type === 'range') { const r = el('input'); r.type = 'range'; r.min = c.min; r.max = c.max; r.step = c.step || 'any'; r.value = c.value; r.dataset.ctl = 'range'; const v = el('div', null, core.ctlText(c));
+      r.oninput = () => { v.textContent = r.value; }; r.onchange = () => send(Number(r.value)); ed.appendChild(r); ed.appendChild(v); }
+    else (c.options || []).forEach(o => { const b = el('button', 'btn' + (o.value === c.value ? ' cur' : ''), o.label); b.dataset.ctl = 'choice'; b.onclick = () => send(o.value); ed.appendChild(b); });
   }
   // ── G17 (1c): the ONE view — the same tree, laid out around the box ──
   let oneSel = -1, oneLay = null, oneKeep = false;   // oneKeep: a redraw that must not move the user's scroll (the hover glow)
@@ -379,7 +403,7 @@ svg { display: block; }
     const mk = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
     const onPath = new Set(); for (let n = here; n; n = n.parent) onPath.add(n);
     const inner = n => n.side === 'act' ? n.x : n.x + n.w, outer = n => n.side === 'act' ? n.x + n.w : n.x;
-    L.nodes.forEach(c => { const p = c.parent; if (!p) return;
+    L.nodes.forEach(c => { const p = c._vp || c.parent; if (!p) return;   // _vp: the visual parent when a deep path is collapsed into a breadcrumb
       const x1 = ox + (p.root ? (c.side === 'act' ? L.box.w / 2 : -L.box.w / 2) : outer(p)), y1 = oy + (p.root ? 0 : p.y + p.h / 2), x2 = ox + inner(c), y2 = oy + c.y + c.h / 2, mx = (x1 + x2) / 2;
       mk('path', { class: 'edge' + (onPath.has(c) && onPath.has(p) ? ' path' : ''), d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` }); });
     const sel = oneSel >= 0 ? L.cands[oneSel] : null;
@@ -397,6 +421,7 @@ svg { display: block; }
     if (e.key === 'Escape') { oq.value = ''; oneSel = -1; if (mapRoot) core.unfold(''); doGlow(null); draw(); }
     if (e.key === 'Enter') { e.preventDefault(); const n = oneSel >= 0 ? cs[oneSel] : null;
       if (!n) { if (oq.value.trim()) ask(oq.value, 'typed'); return; }
+      if (n.ctl) { oq.value = ''; oneSel = -1; core.unfold(''); here = n; openEd(n); draw(); return; }   // G17 (B): a control twig opens its editor, it does not run anything
       if (n.act) { oq.value = ''; oneSel = -1; core.unfold(''); here = n; core.pickFeature(n.act, 'picked'); refresh(); draw(); return; }
       ask(n.q || n.label, 'picked'); }
   });
@@ -418,8 +443,9 @@ svg { display: block; }
   }
   function centre() { if (!follow || !$('map').offsetParent) return; const g = document.querySelector('.node.here'); if (g) g.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }); }
   async function pick(n) {
-    if (n.more) { n.more.shown = (n.more.shown || TOP) + TOP; return draw(); }
-    if (n.kids) { if (!n._kids) { try { await core.grow(n); } catch (e) { log('grow: ' + e.message); return; } } n.open = !n.open; }
+    if (n.ctl) { here = n; openEd(n); draw(); return; }   // G17 (B)
+    if (n.more) { core.clearFocus(); n.more.shown = (n.more.shown || TOP) + TOP; return draw(); }   // exploring clears the answer's fold
+    if (n.kids) { core.clearFocus(); if (!n._kids) { try { await core.grow(n); } catch (e) { log('grow: ' + e.message); return; } } n.open = !n.open; }
     if (n.act) { here = n; core.pickFeature(n.act, 'map'); refresh(); }
     else if (n.off) { await ask(n.q, 'from the map'); return; }   // an offshoot = ask it (the map walks to its set)
     else if (n.q) { here = n; const t = await core.ask(n.q, 'from the map'); here._off = t && t.kind === 'answer' ? core.offshoots(here, n.q) : null; refresh(); }
@@ -440,9 +466,11 @@ svg { display: block; }
   // ── one state, both views ──
   core.on(ev => {
     if (ev.type === 'status') paintStatus();
-    if (ev.type === 'building') { newMap(); refresh(); }
+    if (ev.type === 'building') { edNode = null; paintEd(); newMap(); refresh(); }
     if (ev.type === 'turn' || ev.type === 'reset') renderLog();
     if (ev.type === 'trail') draw();
+    if (ev.type === 'control-open') { here = ev.node; openEd(ev.node); draw(); }
+    if (ev.type === 'control') { if (edNode === ev.node) paintEd(); oneKeep = true; try { draw(); } finally { oneKeep = false; } refresh(); }   // a canvas-side change redraws the twig, never moves the user's scroll
     if (ev.type === 'tree') { refresh(); draw(); }   // G17 (1): the tree index is ready → list 2 gains 'On the map'
     if (ev.type === 'asked' && mapRoot && !playing) core.locate(mapRoot, ev.q).then(n => { here = n; core.trailPush(ev.q, ev.q); draw(); centre(); refresh(); });
   });

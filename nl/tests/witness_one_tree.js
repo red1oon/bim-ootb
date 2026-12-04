@@ -29,7 +29,7 @@ function fakeApp(ep, b) {
       try { const r = b.db.exec(m.sql, m.params || []), x = r[0], rows = x ? x.values : []; ep.postMessage({ type: 'result', id: m.id, columns: x ? x.columns : [], rows, capped: false, total: rows.length }); }
       catch (err) { ep.postMessage({ type: 'result', id: m.id, error: err.message }); } } };
 }
-const ESC = new Set(['start over', 'what can I say', 'type it']);
+let ESC = new Set();   // the core's own escape list (Core.ESC) — set once the core is loaded; never a second hand-kept copy
 async function linked(Core, b) {
   const h = hub(); fakeApp(h.ep(), b);
   const core = Core.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet });
@@ -60,6 +60,7 @@ async function states(Core, b) {   // fresh · after a question · after a follo
   const open = (rel, name) => { const db = new SQL.Database(fs.readFileSync(path.join(ROOT, rel))); return { db, name, url: '../' + rel, N: db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0] }; };
   const BS = [open('buildings/HHS_Office_Federated_extracted.db', 'HHS Office'), open('modeller/Duplex_extracted.db', 'Duplex')];
   const Core = loadCore(CORE_SRC);
+  ESC = new Set(Core.ESC);
   let fail = 0, pass = 0, vac = 0;
   const ok = (id, c, m) => { if (c) pass++; else fail++; L((c ? 'PASS ' : 'FAIL ') + id + ' ' + m); };
   let A1 = [0, 0], A2 = [0, 0];
@@ -262,6 +263,78 @@ async function states(Core, b) {   // fresh · after a question · after a follo
     const want = BS[0].db.exec("SELECT storey FROM elements_meta WHERE LOWER(ifc_class) LIKE '%slab%' AND storey IS NOT NULL AND LOWER(storey) <> 'unknown' GROUP BY 1 ORDER BY 1")[0].values.map(v => 'slabs on ' + v[0]);
     const all = core.flat(), missing = want.filter(t => all.indexOf(t) < 0); core.close();
     ok('T14', want.length > 0 && !missing.length, `after "how many slabs": ${want.length - missing.length} of ${want.length} "slabs on <storey>" items still in list 2 · typing "sla" offers ${JSON.stringify(l1)}${missing.length ? ' · missing ' + JSON.stringify(missing) : ''}`); }
+
+  // T17 (2026-12-05): the app could NOT run a feature (asked{error}) → the conversation says so (a refusal), never "done", and nothing is measured
+  const t17 = async (CoreX) => { const h = hub(), ep = h.ep(); fakeApp(ep, BS[0]); const orig = ep.onmessage;
+    ep.onmessage = e => { orig(e); if (e.data.type === 'run') setTimeout(() => ep.postMessage({ type: 'asked', q: e.data.name, error: 'no such feature', from: 'viewer' }), 5); };
+    const core = CoreX.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await core.start(); await core.treeReady();
+    const f = FEAT[2].name, n0 = core.S.log.length; core.pickFeature(f, 'map');
+    for (let i = 0; i < 400 && core.S.log.length < n0 + 2; i++) await new Promise(r => setTimeout(r, 5));
+    const last = core.S.log[core.S.log.length - 1], r = { kind: last && last.kind, text: last && last.text, dur: core.durOf(f), foot: core.footprintOf(f) }; core.close(); return r; };
+  { const r = await t17(Core);
+    ok('T17', r.kind === 'refusal' && /could not run/.test(r.text) && r.dur === null && !r.foot, `asked{error} → ${r.kind}: "${r.text}" · time measured: ${r.dur} · footprint: ${!!r.foot}`);
+    const src = CORE_SRC.replace("if (m.type === 'asked' && typeof m.q === 'string' && m.error) {", "if (false) {");
+    if (src === CORE_SRC) { vac++; ok('MUT8', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const m = await t17(loadCore(src)); ok('MUT8', m.kind !== 'refusal', `error ignored → the turn is "${m.kind}: ${m.text}" (T17 FAILS as it must)`); } }
+
+  // T18 (G17 (6) routing): the viewer answers first, then an ERP says hello → the tab stays on the viewer, and every message it sends is addressed to:'viewer'
+  { const h = hub(), seen = []; fakeApp(h.ep(), BS[0]); const erp = h.ep();
+    erp.onmessage = e => { const m = e.data; seen.push(m); if (m.type === 'hello') setTimeout(() => erp.postMessage({ type: 'hello-back', from: 'erp', app: 'erp', building: 'GardenWorld', elements: 467 }), 30); };
+    const core = Core.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await core.start(); await core.treeReady();
+    await new Promise(r => setTimeout(r, 80)); const t = await core.ask('how many doors', 'typed');
+    const sent = seen.filter(m => m.from === 'nl' && m.type !== 'hello'), unaddressed = sent.filter(m => m.to !== 'viewer');
+    ok('T18', core.S.app === 'viewer' && core.S.building === BS[0].name && sent.length > 0 && !unaddressed.length && t && /133/.test(t.summary || ''),
+      `after an ERP hello-back: linked to ${core.S.app} / ${core.S.building} · ${sent.length} messages sent, ${unaddressed.length} not addressed to the viewer · "how many doors" → ${t && t.summary}`);
+    core.close();
+    const src = CORE_SRC.replace("if (m.type !== 'hello' && S.app && S.source === 'port' && !m.to) m.to = S.app;", '');
+    if (src === CORE_SRC) { vac++; ok('MUT9', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const h2 = hub(), seen2 = []; fakeApp(h2.ep(), BS[0]); const e2 = h2.ep(); e2.onmessage = e => seen2.push(e.data);
+      const c2 = loadCore(src).create({ D, MV, HG, HGuid, PT, channel: h2.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await c2.start(); await c2.treeReady();
+      const un = seen2.filter(m => m.from === 'nl' && m.type !== 'hello' && m.to !== 'viewer').length; c2.close();
+      ok('MUT9', un > 0, `messages not addressed → ${un} unaddressed (T18 FAILS as it must)`); } }
+
+  // T19 (2026-12-05): after an answer the tree folds to the answer's path, so it fits a 930x758 pane at the 0.55 zoom floor (the film take saw 42 of 42 nodes off-screen)
+  const t19 = async (CoreX) => { const { core } = await linked(CoreX, BS[0]); const out = [];
+    for (const q of ['how many slabs', 'model health', 'how many doors on level 2', 'Night']) {
+      const t = q === 'Night' ? core.pickFeature('Night', 'typed') : await core.ask(q, 'typed'); const here = await core.locate(core.mapRoot(), t);
+      if (t && t.kind === 'answer' && here) here._off = core.offshoots(here, q);
+      const L = core.layout(core.mapRoot(), { here }), reachX = Math.max(-L.bbox.x0, L.bbox.x1) + 28, reachY = Math.max(-L.bbox.y0, L.bbox.y1) + 28;
+      const crumbs = L.nodes.filter(n => n._crumb).map(n => n._crumb + ' \u203a ' + n.label);
+      out.push({ q, nodes: L.nodes.length, overlaps: L.overlaps, need: +Math.max(reachX / 465, reachY / 379).toFixed(3), crumbs }); }
+    core.close(); return out; };
+  { const r = await t19(Core); r.forEach(x => L(`  §ONE_TREE_T19 "${x.q}" nodes=${x.nodes} overlaps=${x.overlaps} needs scale ≤ ${(1 / x.need).toFixed(2)} (fits at ≥0.55: ${1 / x.need >= 0.55})`));
+    const deep = r.find(x => /level 2/.test(x.q)); L('  §ONE_TREE_T19 breadcrumb on the deep answer: ' + JSON.stringify(deep && deep.crumbs));
+    ok('T19', r.length === 4 && r.every(x => x.overlaps === 0 && 1 / x.need >= 0.55) && !!deep && deep.crumbs.length === 1, `${r.filter(x => x.overlaps === 0 && 1 / x.need >= 0.55).length} of ${r.length} answers fit the pane at or above the zoom floor (${r.map(x => x.nodes).join('/')} nodes)`);
+    const src = CORE_SRC.replace('S.focus = new Set([hit]); for (var fp = hit.parent; fp; fp = fp.parent) S.focus.add(fp);', '');
+    if (src === CORE_SRC) { vac++; ok('MUT10', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const m = await t19(loadCore(src)); const broke = m.some(x => 1 / x.need < 0.55); ok('MUT10', broke, `no fold after an answer → ${m.map(x => x.nodes + ' nodes, scale ' + (1 / x.need).toFixed(2)).join(' · ')} (T19 FAILS as it must)`); } }
+
+  // T20 ("Help me", owner 2026-12-05): a term always offered; asking it sends `help` to the linked app; voice snaps to it
+  const t20 = async (CoreX) => { const h = hub(), seen = []; fakeApp(h.ep(), BS[0]); const spy = h.ep(); spy.onmessage = e => seen.push(e.data);
+    const core = CoreX.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await core.start(); await core.treeReady();
+    const inL2 = core.flat().indexOf('help me') >= 0, sn = core.snap('help me'), t = await core.ask('help me', 'voice'); await new Promise(r => setTimeout(r, 30));
+    const sent = seen.filter(m => m.type === 'help' && m.from === 'nl'); core.close(); return { inL2, sn, kind: t && t.kind, sent }; };
+  { const r = await t20(Core);
+    ok('T20', r.inL2 && r.sn === 'help me' && r.kind === 'info' && r.sent.length === 1 && r.sent[0].to === 'viewer', `"help me" in list 2: ${r.inL2} · snap → ${JSON.stringify(r.sn)} · turn ${r.kind} · help sent ${r.sent.length}x to ${r.sent[0] && r.sent[0].to}`);
+    const src = CORE_SRC.replace("var ESC = ['start over', 'what can I say', 'help me', 'type it'];", "var ESC = ['start over', 'what can I say', 'type it'];");
+    if (src === CORE_SRC) { vac++; ok('MUT11', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const m = await t20(loadCore(src)); ok('MUT11', !m.inL2 || m.sn !== 'help me', `"help me" not a term → in list 2 ${m.inL2}, snap ${JSON.stringify(m.sn)} (T20 FAILS as it must)`); } }
+
+  // T21 (G17, the Part 2 film's ch. 6): the linked viewer closes (`bye`) → the tab relinks to the app that answers next (the ERP)
+  const t21 = async (CoreX) => { const h = hub(), vEp = h.ep(); fakeApp(vEp, BS[0]); const erp = h.ep(); let erpOn = false;
+    erp.onmessage = e => { const m = e.data; if (!erpOn) return;
+      if (m.type === 'hello') erp.postMessage({ type: 'hello-back', from: 'erp', app: 'erp', building: 'GardenWorld', elements: 1, stamp: 's1' });
+      if (m.type === 'menu') erp.postMessage({ type: 'menu-result', id: m.id, tree: [{ id: 1, name: 'Sales Order', action: 'W', windowId: 143, children: [] }], clientId: 11, procs: [], from: 'erp' });
+      if (m.type === 'query') erp.postMessage({ type: 'result', id: m.id, error: 'no such table', from: 'erp' }); };
+    const core = CoreX.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await core.start(); await core.treeReady();
+    const before = core.S.app; erpOn = true; vEp.onmessage = null; vEp.postMessage({ type: 'bye', app: 'viewer', from: 'viewer' });
+    for (let i = 0; i < 400 && core.S.app !== 'erp'; i++) await new Promise(r => setTimeout(r, 5));
+    const after = core.S.app, bld = core.S.building; core.close(); return { before, after, bld }; };
+  { const r = await t21(Core);
+    ok('T21', r.before === 'viewer' && r.after === 'erp' && r.bld === 'GardenWorld', `linked ${r.before} → the viewer says bye → linked ${r.after} (${r.bld})`);
+    const src = CORE_SRC.replace("if (m.type === 'bye' && m.app && m.app === S.app && S.source === 'port') {", "if (false) {");
+    if (src === CORE_SRC) { vac++; ok('MUT12', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const m = await t21(loadCore(src)); ok('MUT12', m.after !== 'erp', `bye ignored → still ${m.after} (T21 FAILS as it must)`); } }
 
   // MUT1: the verb in the key → T1 must FAIL
   { const from = "return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);", to = "return 'set:' + JSON.stringify([d.kind, pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);";
