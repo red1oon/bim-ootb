@@ -72,6 +72,14 @@
     function stop() { if (o.engine && o.engine.stop) { try { o.engine.stop(); } catch (e) { /* already stopped */ } } if (A.rec) { try { A.rec.stop(); } catch (e) { /* already stopped */ } } if (A.phase === 'listening') A.phase = 'idle'; }
     function interim(text) { if (A.muted) return; if (unfold) unfold(text); onState({ kind: 'interim', text: text }); }
     async function speak(text) { A.muted = true; try { await say(text); } finally { A.muted = false; } }
+    // STRICT voice match (2026-12-05, found by the Part 2 film take: "Make the slabs blue" came back from the closed grammar as "many the slabs" and the
+    //   60 % typed matcher acted on "how many slabs"): EVERY heard word must match the term's spoken word in order (one typo per word), same word count,
+    //   and exactly one term may match. Anything less is refused — the typed matcher (core.snap) is never used for voice.
+    function near1w(a, b) { if (a === b) return true; if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false; var i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+      if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2)); return a.length > b.length ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i); }
+    function strict(heard) { var h = norm(spoken(heard)).split(' ').filter(Boolean), hit = null, n = 0;   // both sides in the SAME spoken form ("level 1" = "level one")
+      core.flat().forEach(function (t) { var w = norm(spoken(t)).split(' ').filter(Boolean); if (w.length !== h.length) return; for (var i = 0; i < w.length; i++) if (!near1w(w[i], h[i])) return; if (hit !== t) { n++; hit = t; } });
+      return n === 1 ? hit : null; }
     function exact(heard) {   // the heard words ARE the spoken form of exactly one list-2 term ("auto pivot" = "Auto-Pivot", "level one" = "Level 1")
       var h = spoken(heard), hit = []; if (!h) return null;
       core.flat().forEach(function (t) { if (hit.indexOf(t) < 0 && spoken(t) === h) hit.push(t); });
@@ -82,15 +90,15 @@
     }
     async function final1(text) {
       if (A.muted) return { kind: 'muted' };
-      var heard = heardForm(text); if (!heard) return { kind: 'empty' };
+      var unk = /\[unk\]/i.test(String(text || '')), heard = heardForm(text); if (!heard && !unk) return { kind: 'empty' };   // [unk] = a word outside the list: never silent, never acted on
       if (A.pending) {   // closed reply set while a final action waits: only "yes" runs it; anything else cancels
         var p = A.pending; A.pending = null;
-        if (norm(heard) === 'yes') { log('§NL_VOICE confirm yes ' + JSON.stringify(p)); await ask(p); onState({ kind: 'ran', term: p }); return { kind: 'ran', term: p }; }
+        if (!unk && norm(heard) === 'yes') { log('§NL_VOICE confirm yes ' + JSON.stringify(p)); await ask(p); onState({ kind: 'ran', term: p }); return { kind: 'ran', term: p }; }
         log('§NL_VOICE confirm cancel heard=' + JSON.stringify(heard)); onState({ kind: 'cancelled', heard: heard }); return { kind: 'cancelled' };
       }
-      var t = exact(heard); if (t == null) t = core.snap(heard);
-      log('§NL_VOICE snap heard=' + JSON.stringify(heard) + ' -> ' + (t == null ? 'null' : JSON.stringify(t)));
-      if (t == null) { onState({ kind: 'refused', heard: heard }); return { kind: 'refused' }; }   // never acts
+      var t = unk ? null : exact(heard); if (t == null && !unk) t = strict(heard);
+      log('§NL_VOICE snap heard=' + JSON.stringify(heard) + (unk ? ' unk=1' : '') + ' -> ' + (t == null ? 'null' : JSON.stringify(t)));
+      if (t == null) { onState({ kind: 'refused', heard: heard || '(words outside the list)' }); return { kind: 'refused' }; }   // never acts; the page says "not one of the choices"
       if (core.consequenceOf(t) === 'final') { A.pending = t; log('§NL_VOICE confirm pending ' + JSON.stringify(t)); await speak('Say yes to run ' + t); onState({ kind: 'confirm', term: t }); return { kind: 'pending', term: t }; }
       await ask(t);
       if (norm(t) === 'what can i say') await speak('You can say: ' + core.flat().slice(0, 12).join(', '));
