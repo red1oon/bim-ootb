@@ -168,6 +168,28 @@ guard('§EZC_LOG_SNIPPETS', function z4() {
                               spec_header: allComment && marker && logRule ? 'Y' : 'N' }, ok ? 'PASS' : 'FAIL');
 });
 
+// ── Z5 doctor rule / planted fault / lens witness / preflight snippets (owner, 2026-12-04: "Agree" to: a doctor rule must not be able to ship without its planted fault) ──────────────────────────────
+// ISSUE: a new SQL Doctor rule, or a lens witness, written from nothing skips the planted fault / the independent count / the determinism control, and a witness that was never filled passes by accident.
+// The snippets must exist, expand to code that parses, carry the markers that make the gate (§DOC-GATE in sql/doctor/tests/witness_doctor.js) and the controls visible, and the lens witness skeleton must print INCONCLUSIVE and exit 2 UNEDITED.
+guard('§EZC_DOCTOR_SNIPPETS', function z5() {
+  const vm = require('vm'), snips = readJsonc(path.join(ROOT, '.vscode', 'witness.code-snippets')), by = pre => Object.values(snips).find(x => x.prefix === pre), need = ['doctorrule', 'doctorplant', 'lenswitness', 'preflight'], miss = need.filter(x => !by(x));
+  if (miss.length) { line('§EZC_DOCTOR_SNIPPETS', { missing: miss.join(',') }, 'FAIL'); return; }
+  const rule = expand(by('doctorrule').body, 'x.js'), plant = expand(by('doctorplant').body, 'x.js'), lens = expand(by('lenswitness').body, 'app/tests/witness_lens.js'), pre = expand(by('preflight').body, 'x.js');
+  const parses = (src, head) => { try { new vm.Script((head || '') + src.replace(/^#!.*\n/, '')); return true; } catch (e) { return false; } };
+  const ruleOk = parses(rule, 'function def(){}; ') && /legacy:/.test(rule) && /statement:/.test(rule) && /judged/.test(rule) && /INCONCLUSIVE/.test(rule) && /PL\['/.test(rule) && /§DOC-GATE/.test(rule);
+  const plantOk = parses(plant, 'var PL={},BD={up(){}}; ') && /expectTable/.test(plant) && /expectCol/.test(plant) && /expectN/.test(plant);
+  const run = (src) => { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ezc-lens-')), f = path.join(tmp, 'witness_lens.js'); fs.writeFileSync(f, src); const r = cp.spawnSync(process.execPath, [f], { encoding: 'utf8' }); fs.rmSync(tmp, { recursive: true, force: true }); return { exit: r.status, out: (r.stdout || '') + (r.stderr || '') }; };
+  const unedited = run(lens), inconc = unedited.exit === 2 && /INCONCLUSIVE/.test(unedited.out);
+  console.log('  §EZC_LENS_UNEDITED exit=' + unedited.exit + ' inconclusive=' + inconc);
+  // red control: the SAME skeleton with FILLED=true and one real passing check must PASS: the check can see a PASS when there is one
+  const filled = run(lens.replace('var FILLED = false;', 'var FILLED = true;').replace('// 1 identity', "check('demo', 'a real check', true);\n// 1 identity")), filledPass = filled.exit === 0 && /VERDICT PASS/.test(filled.out);
+  console.log('  §EZC_LENS_FILLED exit=' + filled.exit + ' pass=' + filledPass);
+  const lensMarks = /calibrate/i.test(lens) && /independent/i.test(lens) && /determinism/i.test(lens) && /=== \+? ?|identity/i.test(lens), lensOk = parses(lens) && lensMarks;
+  const preOk = /^\/\/ Implementing .+ — Witness: .+/m.test(pre);
+  const ok = ruleOk && plantOk && lensOk && inconc && filledPass && preOk;
+  line('§EZC_DOCTOR_SNIPPETS', { rule: ruleOk ? 'Y' : 'N', plant: plantOk ? 'Y' : 'N', lens_parses_with_marks: lensOk ? 'Y' : 'N', lens_unedited_inconclusive: inconc ? 'Y' : 'N', lens_filled_passes: filledPass ? 'Y' : 'N', preflight: preOk ? 'Y' : 'N' }, ok ? 'PASS' : 'FAIL');
+});
+
 const final = verdicts.includes('FAIL') ? 'FAIL' : verdicts.includes('INCONCLUSIVE') ? 'INCONCLUSIVE' : 'PASS';
 console.log('§EZC checks=' + verdicts.length + ' verdict=' + final);
 if (final === 'FAIL') process.exitCode = 1;
