@@ -394,6 +394,14 @@ function setupNlp(A) {
           return;
         }
         if (d && d.kind === 'cost') { runCost(d); return; }   // §COST_ONE_BASIS: priced by the Find bar's own basis, never here
+        if (d && d.kind === 'derived') {   // G14c: volume derived from the element meshes (mesh_volume.js); the decoder words it, the gate refuses open meshes
+          if (typeof BimMeshVolume === 'undefined') { showToast('Volume from the meshes needs mesh_volume.js — not loaded', null, 'warn'); console.log('[NLP2026] §NLP_DERIVED INCONCLUSIVE no-module'); return; }
+          const f = BimDecoder.formatDerived(d, BimMeshVolume.derive((s, p) => A.db.exec(s, p || []), d.guidSql, d.guidParams));
+          clearHighlights(); showToast(f.summary, f.refuse ? null : { cols: f.table.cols, vals: f.table.vals, parsed: { desc: d.desc } }, f.refuse ? 'warn' : 'ok');
+          if (f.refuse) _nlpMissLog(text, f);
+          console.log('[NLP2026] §NLP_DERIVED ' + (f.refuse ? 'REFUSED' : 'OK') + ' "' + f.summary.substring(0, 90) + '"');
+          return;
+        }
         if (d && d.kind !== 'none') {
           const cur = typeof _TRL!=='undefined'&&_TRL.cur||'RM',
                 cur2 = typeof _TRL!=='undefined'&&_TRL.cur2||'USD',
