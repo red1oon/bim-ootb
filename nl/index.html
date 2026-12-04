@@ -354,18 +354,20 @@ svg { display: block; }
   }
   let glowGen = 0;
   async function doGlow(n) {
-    const my = ++glowGen; if (!n) { if (glowMap.size) { glowMap = new Map(); draw(); } return; }
+    const my = ++glowGen; if (!n) { if (glowMap.size) { glowMap = new Map(); oneKeep = true; try { draw(); } finally { oneKeep = false; } } return; }
     let lit = []; try { lit = await core.glowFor(n, here); } catch (e) { log('glow: ' + e.message); }
-    if (my !== glowGen) return; glowMap = new Map(lit.map(x => [x.node, x])); draw();
+    if (my !== glowGen) return; glowMap = new Map(lit.map(x => [x.node, x])); oneKeep = true; try { draw(); } finally { oneKeep = false; }
   }
   // ── G17 (1c): the ONE view — the same tree, laid out around the box ──
-  let oneSel = -1, oneLay = null, oneCentred = false;
+  let oneSel = -1, oneLay = null, oneKeep = false;   // oneKeep: a redraw that must not move the user's scroll (the hover glow)
   function drawOne() {
     const svg = $('osvg'); svg.innerHTML = '';
     if (!mapRoot || !$('one').classList.contains('on')) return;
     const L = core.layout(mapRoot, { here }); oneLay = L; if (!L) return;
-    const pad = 28, ox = -L.bbox.x0 + pad, oy = -L.bbox.y0 + pad, keys = new Set(core.trailKeys());
-    svg.setAttribute('width', Math.ceil(L.bbox.x1 - L.bbox.x0 + 2 * pad)); svg.setAttribute('height', Math.ceil(L.bbox.y1 - L.bbox.y0 + 2 * pad));
+    // the box sits in the MIDDLE of the visible pane whatever the tree's size (a small tree once put it under the header): room of at least half the pane on every side
+    const wrap = $('oneWrap'), WW = wrap.clientWidth || 800, WH = wrap.clientHeight || 600, pad = 28, keys = new Set(core.trailKeys());
+    const ox = Math.max(-L.bbox.x0 + pad, WW / 2), oy = Math.max(-L.bbox.y0 + pad, WH / 2);
+    svg.setAttribute('width', Math.ceil(ox + Math.max(L.bbox.x1 + pad, WW / 2))); svg.setAttribute('height', Math.ceil(oy + Math.max(L.bbox.y1 + pad, WH / 2)));
     const box = $('oneBox'); box.style.left = ox + 'px'; box.style.top = oy + 'px';
     const mk = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
     const onPath = new Set(); for (let n = here; n; n = n.parent) onPath.add(n);
@@ -375,7 +377,7 @@ svg { display: block; }
       mk('path', { class: 'edge' + (onPath.has(c) && onPath.has(p) ? ' path' : ''), d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` }); });
     const sel = oneSel >= 0 ? L.cands[oneSel] : null;
     L.nodes.forEach(n => { const g = paintNode(mk, n, ox + n.x, oy + n.y, n.w, n.h, 1, keys, n === sel ? ' sel' : ''); g.addEventListener('click', () => pick(n)); });
-    if (!oneCentred) { const w = $('oneWrap'); w.scrollLeft = ox - w.clientWidth / 2; w.scrollTop = oy - w.clientHeight / 2; oneCentred = true; }
+    if (!oneKeep) { wrap.scrollLeft = ox - WW / 2; wrap.scrollTop = oy - WH / 2; }   // typing / an answer re-centres the box; a hover glow keeps the user's scroll
   }
   const oq = $('oq');
   oq.addEventListener('input', () => { oneSel = -1; if (mapRoot) core.unfold(oq.value); glowMap = new Map(); draw(); });
