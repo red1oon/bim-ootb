@@ -204,5 +204,5 @@ async function states(Core, b) {   // fresh · after a question · after a follo
 
   const verdict = vac ? 'INCONCLUSIVE (' + vac + ' vacuous / unapplied)' : fail ? 'FAIL' : 'PASS';
   L(`\nW-ONE-TREE ${verdict} ${pass}/${pass + fail}`);
-  LOG.end(); process.exitCode = verdict === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 50);
+  process.exitCode = verdict === 'PASS' ? 0 : 1; LOG.end(() => process.exit(process.exitCode));   // exit only after the log is flushed (a 50 ms timer once cut the log before its verdict line)
 })().catch(e => { L('FAIL CRASH ' + (e && e.stack || e)); L('\nW-ONE-TREE FAIL crash'); setTimeout(() => process.exit(1), 50); });

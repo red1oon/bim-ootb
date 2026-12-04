@@ -75,5 +75,5 @@ async function reach(core, root) {
   L(`§T0_TOTAL A ${totA[0]} of ${totA[1]} (${pc(totA)}) list-2 terms on the map · B ${totB[0]} of ${totB[1]} (${pc(totB)}) map nodes in list 2 · instrument disagreements ${selfBad}`);
   const verdict = !judged ? 'INCONCLUSIVE (VACUOUS: nothing judged)' : selfBad ? 'INCONCLUSIVE (the instrument disagrees with locate())' : (totA[0] === totA[1] && totB[0] === totB[1] ? 'ONE TREE' : 'TWO SHAPES');
   L(`\nW-ONE-TREE T0 REPORT ${verdict}`);
-  LOG.end(); setTimeout(() => process.exit(0), 50);
+  LOG.end(() => process.exit(0));   // exit only after the log is flushed
 })().catch(e => { L('§T0_CRASH ' + (e && e.stack || e)); L('\nW-ONE-TREE T0 REPORT INCONCLUSIVE (crash)'); setTimeout(() => process.exit(1), 50); });
