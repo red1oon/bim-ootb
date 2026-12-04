@@ -1009,7 +1009,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._nightSyncPads` | `viewer/tools.js:2998` *(as `A.`)* | 1 | 4 |
 | `APP._nightUpdateLights` | `viewer/tools.js:2575` *(as `A.`)* | 2 | 21 |
 | `APP._nightWindowGlowClasses` | `viewer/tools.js:2214` *(as `A.`)* | 1 | 2 |
-| `APP._nlpDiscMap` | `viewer/nlp.js:896` *(as `A.`)* | 1 | 1 |
+| `APP._nlpDiscMap` | `viewer/nlp.js:897` *(as `A.`)* | 1 | 1 |
 | `APP._nlpExecute` | `viewer/nlp.js:756` *(as `A.`)* | 1 | 28 |
 | `APP._normalsComputed` | `viewer/scene.js:2404` *(as `A.`)* | 2 | 5 |
 | `APP._normalsPrecomputed` | `viewer/scene.js:2401` *(as `A.`)* | 2 | 5 |
@@ -2133,7 +2133,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.toggleIssues` | `viewer/issues.js:252` *(as `A.`)* | 1 | 14 |
 | `APP.toggleMeasure` | `viewer/measure.js:1079` *(as `A.`)* | 1 | 8 |
 | `APP.toggleNightMode` | `viewer/tools.js:2131` *(as `A.`)* | 1 | 22 |
-| `APP.toggleNlp` | `viewer/nlp.js:980` *(as `A.`)* | 1 | 9 |
+| `APP.toggleNlp` | `viewer/nlp.js:981` *(as `A.`)* | 1 | 9 |
 | `APP.togglePanel` | `viewer/panels.js:757` *(as `A.`)* | 1 | 2 |
 | `APP.togglePopulate` | `viewer/fx_props_staffage.js:1624` *(as `A.`)* | 1 | 18 |
 | `APP.toggleRoadReport` | `viewer/road_report.js:153` *(as `A.`)* | 1 | 5 |

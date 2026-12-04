@@ -142,7 +142,7 @@ ok('L0b', T.posted.length === 1 && T.posted[0].type === 'hello' && T.posted[0].f
   ok('L5b', T.posted.length === 0 && T.nlpCalls.length === 0 && !Object.keys(T.ran).length, 'hello-back / others\' asked / unknown types / bad q: nothing ran, nothing posted (posted=' + T.posted.length + ', nlp=' + T.nlpCalls.length + ', ran=' + JSON.stringify(T.ran) + ')');
   const blk = (NLP.split('// ── G14 link: the viewer joins')[1] || '').split('// FIND_ASK_ANSWERS.md §H')[0] + (NLP.match(/function _linkAsked\([\s\S]*?\n  \}\n/) || [''])[0];
   const types = Array.from(new Set(Array.from(blk.matchAll(/(?:type: |_portSend\(|r\.type = )'([^']+)'/g)).map(x => x[1]))).sort();
-  ok('L5c', blk.length > 0 && types.join(',') === 'asked,hello,hello-back,result,selected,state', 'the only message types the link code posts (the G16 fixed set): ' + types.join(','));
+  ok('L5c', blk.length > 0 && types.join(',') === 'asked,bye,hello,hello-back,result,selected,state', 'the only message types the link code posts (the G16 fixed set + bye, G17 2026-12-05): ' + types.join(','));
   const allT = Array.from(new Set(T.all.map(m => m.type))).sort();
   ok('L5f', allT.every(t => ['asked', 'hello', 'hello-back'].includes(t)), 'every message posted in this whole run is hello / hello-back / asked: ' + allT.join(','));
   ok('L5d', !/\beval\s*\(|new Function\s*\(/.test(NLP), 'no eval / new Function in nlp.js');
