@@ -33,6 +33,11 @@
    "term": null
   },
   {
+   "id": "u_pretty",
+   "text": "Make it prettier.",
+   "term": null
+  },
+  {
    "id": "u_help2",
    "text": "Help me.",
    "term": "help me"

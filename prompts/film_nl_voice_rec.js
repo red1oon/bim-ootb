@@ -125,7 +125,7 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
     const p = await mic.play(NLF(), path.join(WAVDIR, id + '.wav')), tp = (p.startEpochMs - T0) / 1000, end = tp + MAN[id].speech_end_s;
     if (curBeat) { userEv.push({ t: tp, end }); L('§FILM_USER ' + curBeat + ' ' + id + ' t=' + tp.toFixed(3) + ' end=' + end.toFixed(3) + ' dur=' + p.dur.toFixed(3)); } else L('§FILM_USER_CUT ' + id + ' t=' + tp.toFixed(3));
     const line = await w, tr = now(); let heard, snapped;
-    if (/confirm yes/.test(line)) { heard = 'yes'; snapped = 'yes'; } else { const m = /heard=(".*") -> (null|".*")$/.exec(line); heard = JSON.parse(m[1]); snapped = m[2] === 'null' ? null : JSON.parse(m[2]); }
+    if (/confirm yes/.test(line)) { heard = 'yes'; snapped = 'yes'; } else { const m = /heard=(".*?")(?: unk=1)? -> (null|".*")$/.exec(line); heard = JSON.parse(m[1]); snapped = m[2] === 'null' ? null : JSON.parse(m[2]); }
     const ok = expect === undefined ? true : snapped === expect;
     L('§FILM_VOICE ' + id + ' said=' + JSON.stringify(LINES[id].text) + ' heard=' + JSON.stringify(heard) + ' snapped=' + JSON.stringify(snapped) + ' expected=' + JSON.stringify(expect === undefined ? '(any)' : expect) + ' ' + (ok ? 'OK' : 'WRONG') + ' result_after_play_s=' + (tr - tp).toFixed(2) + ' turns_before=' + n0 + ' runs_before=' + r0);
     if (!ok) throw new Error('the page snapped "' + heard + '" to ' + JSON.stringify(snapped) + ', expected ' + JSON.stringify(expect) + ' (' + id + ')');
@@ -197,9 +197,9 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
     },
     5: async () => {   // WHEN IT DOES NOT HEAR YOU: a phrase outside the list → "not one of the choices", nothing runs
       chapter(5);
-      await beat('b5_roof', async t0 => {
-        await sleepUntil(t0 + 0.3 + BEAT_MIN.b5_roof + 0.5); const r = await say('u_roof', null); await sleep(400); mark(); const s = await oneState();
-        fact('roof_heard', JSON.stringify(r.heard)); fact('roof_state', JSON.stringify(s.mic)); fact('roof_ran', runs - r.r0); fact('roof_new_turns', (await turnCount()) - r.n0); acted('u_roof', 'ran=' + (runs - r.r0) + ' turns=' + ((await turnCount()) - r.n0) + ' state=' + s.mic);
+      await beat('b5_pretty', async t0 => {
+        await sleepUntil(t0 + 0.3 + BEAT_MIN.b5_pretty + 0.5); const r = await say('u_pretty', null); await sleep(400); mark(); const s = await oneState();
+        fact('pretty_heard', JSON.stringify(r.heard)); fact('pretty_state', JSON.stringify(s.mic)); fact('pretty_ran', runs - r.r0); fact('pretty_new_turns', (await turnCount()) - r.n0); acted('u_pretty', 'ran=' + (runs - r.r0) + ' turns=' + ((await turnCount()) - r.n0) + ' state=' + s.mic);
         if (runs - r.r0 !== 0 || (await turnCount()) !== r.n0) throw new Error('an unlisted phrase ran something'); if (!/not one of the choices/.test(s.mic)) throw new Error('no "not one of the choices" line: ' + s.mic);
       });
     },

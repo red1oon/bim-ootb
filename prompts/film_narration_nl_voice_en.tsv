@@ -5,8 +5,8 @@ b2_level2_m	en	§FILM_FACT l2_n · l2_followup · heard→snapped (mark = the an
 b3_night	en	F asks, then the user says: night	F: Can it run the app?	F: Can it run the app?
 b3_night_m	en	§FILM_FACT run_feature · night_before · night_after (mark = Night runs in the viewer)	M: The same features, by name.	M: The same features, by name. Night is {night_word}.
 b4_sun_r	en	§FILM_FACT sun_before · sun_after (ready = the slider moved, the canvas follows)	M: Even a panel's setting: sun {sun_before_spoken} to {sun_after_spoken}.	M: Even a panel's setting. Sun went from {sun_before_spoken} to {sun_after_spoken}, and the canvas follows.
-b5_roof	en	F asks, then the user says: show me the roof	F: And if I say something else?	F: And if I say something else?
-b5_roof_m	en	§FILM_FACT roof_heard · roof_ran (mark = the refusal shows)	M: Nothing runs. It says so.	M: Nothing runs. It says so.
+b5_pretty	en	F asks, then the user says: make it prettier	F: And if I say something else?	F: And if I say something else?
+b5_pretty_m	en	§FILM_FACT pretty_heard · pretty_ran (mark = the refusal shows)	M: Nothing runs. It says so.	M: Nothing runs. It says so.
 b6_help_r	en	§FILM_FACT erp_help (ready = the ERP's How To is open)	M: The same word opens the ERP's own help.	M: The same word opens the ERP's own help, with the question box ready.
 b6_switch_m	en	§FILM_FACT erp_entries (mark = the NL tab has relinked to the ERP: its menu tree)	M: The company's menu, the same voice: {erp_entries_spoken} entries.	M: The company's menu, the same voice. The ERP has {erp_entries_spoken} entries.
 b6_sales_m	en	§FILM_FACT erp_window (mark = the window opens in the ERP)	M: Say a window's name, and {erp_window} opens.	M: Say a window's name, and {erp_window} opens in the ERP.

@@ -248,7 +248,7 @@ ev, ptsv = [], open(os.path.join(FD, 'nl_plan.tsv')).read()
 for cid, cs in ucues:
     wav = os.path.join(WAVDIR, cid + '.wav'); ptsv += '%s\t%.3f\t%s\n' % (cid, cs, wav)
     h, sn, said = voices[cid]; m = MAN[cid]
-    txt = ('heard \u201c%s\u201d \u2192 not one of the choices; nothing runs' % h) if sn is None else ('heard \u201c%s\u201d' % h if h == sn else 'heard \u201c%s\u201d \u2192 understood as \u201c%s\u201d' % (h, sn))
+    txt = (('heard \u201c%s\u201d \u2192 not one of the choices; nothing runs' % h) if h else 'heard words outside the list \u2192 not one of the choices; nothing runs') if sn is None else ('heard \u201c%s\u201d' % h if h == sn else 'heard \u201c%s\u201d \u2192 understood as \u201c%s\u201d' % (h, sn))
     ev.append('Dialogue: 0,%s,%s,U,%s,0,0,0,,%s' % (ts_(cs + m['speech_start_s']), ts_(cs + m['speech_end_s'] + 2.2), cid, txt))
     L('§ASM_USER %s play@%.2f speech %.2f-%.2f s · caption: %s' % (cid, cs, cs + m['speech_start_s'], cs + m['speech_end_s'], txt))
 open(os.path.join(FD, 'nl_plan.tsv'), 'w').write(ptsv)

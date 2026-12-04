@@ -23,7 +23,7 @@ for cid, cs in p['ucues']:
     print('§W user_clip %s play@%.2f speech %.2f-%.2f mean=%.1f dB narrator_overlap=%s %s' % (cid, cs, s0, s0 + d, mv, ov or 'none', 'OK' if ok else 'BAD'))
 print('§W user_clips n=%d bad=%d' % (len(p['ucues']), bad) + ('  INCONCLUSIVE: no user clip judged' if not p['ucues'] else ''))
 # (2) contact sheet: one frame per chapter, the middle of each chosen row's cue
-pick = [('1', 'b1_help_r'), ('2', 'b2_slabs_m'), ('3', 'b3_night_m'), ('4', 'b4_sun_r'), ('5', 'b5_roof_m'), ('6', 'b6_sales_m'), ('7', 'b7_export_m'), ('9', 'b9_promise')]
+pick = [('1', 'b1_help_r'), ('2', 'b2_slabs_m'), ('3', 'b3_night_m'), ('4', 'b4_sun_r'), ('5', 'b5_pretty_m'), ('6', 'b6_sales_m'), ('7', 'b7_export_m'), ('9', 'b9_promise')]
 fs = []
 for ch, rid in pick:
     if rid not in cues: print('§W contact ch%s %s not in the film' % (ch, rid)); continue
