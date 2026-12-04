@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>W-VOICE-VOSK harness (not the NL page)</title>
+<!-- ⚠ DO NOT REMOVE — harness for nl/tests/witness_voice_vosk.js (prompts/NL_VOICE.md Part B). Runs the REAL nl/voice_vosk.js engine + the REAL vosk-browser bundle on recorded WAVs
+     (the microphone replaced by a file) and hands the raw transcripts back to node, which snaps them with the real core. No screenshots; read the witness log. -->
+<script src="/nl/voice.js"></script><script src="/nl/voice_vosk.js"></script>
+<script>
+window.__run = async function (cfg) {
+  const out = { prep: null, states: [], logs: [], transcripts: [], ms: 0 }, t0 = performance.now();
+  const eng = NLVoiceVosk.create({ window, storage: window.localStorage, modelUrl: cfg.modelUrl, libUrl: cfg.libUrl, spoken: NLVoice.spoken, noGrammar: !!cfg.noGrammar,
+    consent: async d => { out.consentAsked = d; return !!cfg.consent; }, log: s => out.logs.push(s) });
+  out.prep = await eng.prepare({ onState: e => { if (e.kind !== 'download') out.states.push(e.kind); else out.lastDownload = e; out.nDownload = (out.nDownload || 0) + (e.kind === 'download' ? 1 : 0); } });
+  if (out.prep !== true) { out.ms = performance.now() - t0; return out; }
+  const pcm = async url => { const b = new DataView(await (await fetch(url)).arrayBuffer()); const sr = b.getUint32(24, true), n = (b.byteLength - 44) >> 1, f = new Float32Array(n); for (let i = 0; i < n; i++) f[i] = b.getInt16(44 + 2 * i, true) / 32768; return { f, sr }; };
+  for (const u of cfg.wavs || []) {
+    const { f, sr } = await pcm(u); let got = null, fin;
+    const done = new Promise(r => { fin = r; });
+    await eng.feed({ phrases: cfg.phrases, interim: () => {}, final: t => { if (got === null) { got = t; fin(); } } }, f, sr);
+    eng.rec.retrieveFinalResult(); await Promise.race([done, new Promise(r => setTimeout(r, 8000))]);
+    out.transcripts.push(got === null ? '' : got); out.grammarN = eng.grammarN;
+  }
+  out.ms = performance.now() - t0; return out;
+};
+</script>
