@@ -18,6 +18,7 @@ function entriesFromKernelOps(rows) {
     if (Number(r.undone) === 1 || (r.branch_id != null && r.branch_id !== '')) return;   // MUT-UNDONE
     if (r.op_type != null && !CRUD[r.op_type]) return;
     var p; try { p = JSON.parse(r.parameters); } catch (e) { return; } if (!p || !p.table) return;
+    if (p.op_type == null && r.op_type != null) p.op_type = r.op_type;   // a window save records its host op WITHOUT op_type in parameters (crud_overlay _commitCrudSealed): the row's op_type is the op's (§D11.21)
     var g = r.gid == null ? 'row' + r.id : r.gid; if (!(g in idx)) { idx[g] = by.length; by.push({ seq: by.length + 1, actor: r.user_tag || null, at: r.timestamp, meta: { gid: g, rows: [] }, payload: { ops: [] } }); }
     by[idx[g]].payload.ops.push(p); by[idx[g]].meta.rows.push(r.id);   // meta.rows: the kernel_ops row ids of the group (the cut of fold_rewind.js, §D11.20)
   });
@@ -79,7 +80,7 @@ function labelOf(en, rs, ix, e, o) {
   if (staging && docs.length) lab = 'Import ' + staging.table + ' (' + staging.n + ' row' + (staging.n > 1 ? 's' : '') + ') -> ' + docList(docs);
   else if (docs.length) lab = docList(docs);
   if (lab) return { label: lab, source: 'derived', business: true };
-  if (first) { var v = first.kind === 'CREATE' ? 'Create' : first.kind === 'DELETE' ? 'Delete' : 'Edit'; return { label: v + ' ' + first.table + ' ' + first.id + (first.kind === 'UPDATE' ? ' (' + Object.keys(first.changes).filter(function (c) { return c !== 'updated' && c !== 'updatedby'; }).join(',') + ')' : '') + (rs.length > 1 ? ' (+' + (rs.length - 1) + ' ops)' : ''), source: 'derived-generic', business: false }; }
+  if (first) { var v = first.kind === 'CREATE' ? 'Create' : first.kind === 'DELETE' ? 'Delete' : 'Edit'; return { label: v + ' ' + first.table + ' ' + (first.id == null ? '(new)' : first.id) + (first.kind === 'UPDATE' ? ' (' + Object.keys(first.changes).filter(function (c) { return c !== 'updated' && c !== 'updatedby'; }).join(',') + ')' : '') + (rs.length > 1 ? ' (+' + (rs.length - 1) + ' ops)' : ''), source: 'derived-generic', business: false }; }
   return { label: '(empty transaction)', source: 'none', business: false };
 }
 // card(entries, seq, ix, opts): { seq, actor, at, label, labelSource, business, ops, tables:[{table, creates, updates, deletes, rows:[{kind,key,cols:[{col,before,beforeSource,after}]}]}] }

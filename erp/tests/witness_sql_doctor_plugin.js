@@ -41,7 +41,7 @@ function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0 }, v = !c.jud
   var P = one('SELECT classname AS c, name AS n FROM ad_process WHERE ad_process_id=9550001');
   check('PLUG', 'class', 'AD_Process 9550001 names org.kernel.doctor.SQLDoctor and that class is registered', !!P && P.c === 'org.kernel.doctor.SQLDoctor' && !!AP.JAVA[P.c], { P: P });
   var paras = q("SELECT columnname AS c FROM ad_process_para WHERE ad_process_id=9550001 AND isactive='Y' ORDER BY seqno").map(function (r) { return r.c; });
-  var srcAll = fs.readFileSync(path.join(ERP, 'plugins', 'sql_doctor_process.mjs'), 'utf8'), cut = srcAll.indexOf("AP.defineProcess('org.kernel.doctor.SQLDoctorBlame'"), src = cut > 0 ? srcAll.slice(0, cut) : srcAll, bsrc = cut > 0 ? srcAll.slice(cut) : '';   // each class's prepare() judged on its own text
+  var srcAll = fs.readFileSync(path.join(ERP, 'plugins', 'sql_doctor_process.mjs'), 'utf8'), cut = srcAll.indexOf("AP.defineProcess('org.kernel.doctor.SQLDoctorBlame'"), src = cut > 0 ? srcAll.slice(0, cut) : srcAll, cutV = srcAll.indexOf("AP.defineProcess('org.kernel.doctor.SQLDoctorProve'"), bsrc = cut > 0 ? srcAll.slice(cut, cutV > cut ? cutV : undefined) : '';   // each class's prepare() judged on its own text
   var namesIn = function (t) { return (t.match(/name === '([A-Za-z_]+)'/g) || []).map(function (s) { return /'([^']+)'/.exec(s)[1]; }); }, used = namesIn(src);
   var X = paras.filter(function (n) { return used.indexOf(n) >= 0; }).length;
   check('PLUG', 'paras', 'the AD_Process_Para are exactly what prepare() reads (X of N = ' + X + ' of ' + paras.length + ')', paras.length === 3 && X === 3 && used.length === 3, { paras: paras, used: used });
