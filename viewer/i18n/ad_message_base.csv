@@ -1003,3 +1003,6 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001146,ui_reply_err,Not saved: {why},I
 1001147,ui_gothere_desc_close,Hide the way,I
 1001148,ui_reply_gps_wait,Getting your location…,I
+1001149,pill_missions,Missions,I
+1001150,pillc_missions_1,Get the missions HQ sent,I
+1001151,pillc_missions_2,Open one to start the tasks,I

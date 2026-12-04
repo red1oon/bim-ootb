@@ -12,6 +12,28 @@ const PORT = process.argv[2] || '8793';
   console.log('§PAGE status', JSON.stringify(await pg.$eval('#status', e => e.textContent)));
   console.log('§PAGE tree', logs.find(l => /tree nodes=/.test(l)) || 'NONE');
   console.log('§PAGE consequence', logs.find(l => /consequence_gap/.test(l)) || 'NONE');
+  // ── G17 (1c)(1d): the ONE view (default) ──
+  const oneState = () => pg.evaluate(() => {
+    const gs = [...document.querySelectorAll('#osvg g.node')], bx = gs.map(g => { const r = g.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, cls: g.getAttribute('class'), t: (g.querySelector('text.lab') || {}).textContent }; });
+    const box = document.getElementById('oneBox').getBoundingClientRect(); let ov = 0, ovBox = 0;
+    const hit = (a, b) => a.x < b.x + b.w - 8 && b.x < a.x + a.w - 8 && a.y < b.y + b.h - 8 && b.y < a.y + a.h - 8;   // 8 px = the halo / stroke allowance
+    for (let i = 0; i < bx.length; i++) { if (hit(bx[i], { x: box.left, y: box.top, w: box.width, h: box.height })) ovBox++; for (let j = i + 1; j < bx.length; j++) if (hit(bx[i], bx[j])) ov++; }
+    return { view: document.getElementById('one').classList.contains('on'), n: bx.length, cand: bx.filter(b => / cand/.test(b.cls)).map(b => b.t), sel: bx.filter(b => / sel/.test(b.cls)).map(b => b.t), off: bx.filter(b => / off/.test(b.cls)).map(b => b.t + (/offact/.test(b.cls) ? ' [acts]' : '')), glow: bx.filter(b => / glow/.test(b.cls)).map(b => b.t), overlaps: ov, onBox: ovBox, oneAns: document.getElementById('oneAns').textContent };
+  });
+  console.log('§PAGE one default', JSON.stringify(await oneState()));
+  await pg.click('#oq'); await pg.keyboard.type('sla', { delay: 60 }); await pg.waitForTimeout(500);
+  console.log('§PAGE one typed sla', JSON.stringify(await oneState()));
+  await pg.keyboard.press('ArrowDown'); await pg.waitForTimeout(200); const st1 = await oneState(); console.log('§PAGE one ArrowDown sel', JSON.stringify(st1.sel));
+  await pg.fill('#oq', ''); await pg.keyboard.type('how many slabs', { delay: 15 }); await pg.keyboard.press('Enter');
+  for (let i = 0; i < 60; i++) { const st = await oneState(); if (st.off.length) break; await pg.waitForTimeout(200); }
+  const st2 = await oneState(); console.log('§PAGE one answer', JSON.stringify({ ans: st2.oneAns, off: st2.off, n: st2.n, overlaps: st2.overlaps, onBox: st2.onBox }));
+  await pg.evaluate(() => { const g = [...document.querySelectorAll('#osvg g.node.offact')][0]; if (g) g.dispatchEvent(new MouseEvent('mouseenter')); });
+  for (let i = 0; i < 40; i++) { const st = await oneState(); if (st.glow.length) break; await pg.waitForTimeout(150); }
+  console.log('§PAGE one hover offshoot → glow', JSON.stringify((await oneState()).glow));
+  await pg.fill('#oq', ''); await pg.keyboard.type('nigh', { delay: 40 }); await pg.waitForTimeout(400);
+  console.log('§PAGE one action stroke', JSON.stringify(await pg.evaluate(() => { const g = document.querySelector('#osvg g.node.act'); const b = g && g.querySelector('rect.box'); return b ? { t: g.querySelector('text.lab').textContent, stroke: getComputedStyle(b).stroke, width: getComputedStyle(b).strokeWidth, title: g.querySelector('title').textContent } : null; })));
+  await pg.fill('#oq', ''); await pg.keyboard.press('Escape');
+  await pg.click('#tabTalk'); await pg.waitForTimeout(300);
   await pg.click('#split'); await pg.waitForTimeout(400);
   const groups = await pg.$$eval('#l2 .sec', xs => xs.map(x => x.textContent));
   console.log('§PAGE l2 groups', JSON.stringify(groups));

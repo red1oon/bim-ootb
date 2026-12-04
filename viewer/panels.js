@@ -1576,37 +1576,37 @@ function setupPanels(A) {
       // Document verbs — Save the open building / Open a saved one. Native OS dialogs, no card.
       // §VIEWER_EXPORT_MENU (bim-ootb prompts/VIEWER_IFC_EXPORT_BY_DISCIPLINE.md §(a)): ONE Export pill — Building (.db) = the old Save Building (A.saveModelDb), IFC, BCF. id/#pill-save/Ctrl+S unchanged;
       // trlKey = the dictionary key stem ('pill_export', 'pillc_export_<n>') so the saved-order id stays 'save'.
-      { id: 'save',       name: 'Export',  key: 'Ctrl+S', trlKey: 'export', icon: I.save.svg,
+      { id: 'save', consequence: 'final',       name: 'Export',  key: 'Ctrl+S', trlKey: 'export', icon: I.save.svg,
         fn: function() { if (A.openExportMenu) A.openExportMenu(document.getElementById('pill-save')); else if (A.saveModelDb) A.saveModelDb(); },   // MOBILE_PERF WO-9: export_menu.js is not loaded on a phone; its one phone row was Building (.db) = A.saveModelDb (export_menu.js run('db')), so the pill saves directly
         children: [ { name: 'Building (.db): same as Save Building, Ctrl+S' }, { name: 'IFC (whole building): an .ifc file for other BIM tools' }, { name: 'BCF (issues): saved issues as a .bcfzip, greyed until one exists' }, { name: 'Schedule (MSP / PMXML / XER): the work schedule for MS Project or Primavera P6, greyed until the Time Machine has made one' }, { name: '5D cost: a cost workbook (.xlsx) from the 4D/5D page' } ] },
       // §LOD400 (bim-compiler prompts/LOD400_UPGRADER.md §H): auto-upgrader pill — step 1 weld+smooth on the open building's geometry tables.
-      { id: 'lod400',     name: 'LOD400 Upgrade', icon: I.box.svg,
+      { id: 'lod400', consequence: 'changes',     name: 'LOD400 Upgrade', icon: I.box.svg,
         fn: function() { if (window.LOD400 && window.LOD400.openPanel) window.LOD400.openPanel(A); },
         children: [ { name: 'Weld duplicate vertices + smooth curved surfaces' }, { name: 'Same triangles, area and size; fewer vertices' }, { name: 'Counted, logged; Save to keep it' } ] },
-      { id: 'open',       name: 'Open Building',  key: 'Ctrl+O', icon: I.folderOpen.svg,
+      { id: 'open', consequence: 'final',       name: 'Open Building',  key: 'Ctrl+O', icon: I.folderOpen.svg,
         fn: function() { if (A.openModelDb) A.openModelDb(); },
         children: [ { name: 'Open a saved .db file' }, { name: 'Native Open… dialog' }, { name: 'Replaces the current scene' } ] },
       // PILL_DRAWER_REORGANIZATION.md §2 Navigate — absorbed into the Sailboat drawer below.
       // pill:false + keepOpen removed from rail; fn/isActive/hold/key wiring UNCHANGED (single
       // source of truth — the Navigate drawer rows call these SAME entries by id).
-      { id: 'find',       name: 'Find / Navigate', key: 'f', pill: false, icon: I.search.svg, fn: function() { if (A.openFindPanel) A.openFindPanel(''); },
+      { id: 'find', consequence: 'safe',       name: 'Find / Navigate', key: 'f', pill: false, icon: I.search.svg, fn: function() { if (A.openFindPanel) A.openFindPanel(''); },
         children: [ { name: 'Search by name/class' }, { name: 'Filter by storey/type' }, { name: 'Voice search (mic)' }, { name: 'Navigate to element' } ] },
       // §OUTLINER_TAXONOMY_REDESIGN.md §3/§6b: Eye icon freed by the bone/X-Ray swap, repurposed
       // as the Role/Profession view filter — cycles All -> Plumber -> Electrician -> ACMV Tech ->
       // Structural -> Cleaner -> All, each tap calling A.filterDiscs (§NAV_FIND_002), the ONLY
       // filtering mechanism reused here. Convenience view toggle, NOT access control (no auth).
-      { id: 'roleFilter', name: 'Role View',       key: 'd', pill: false, icon: I.eye.svg,
+      { id: 'roleFilter', consequence: 'safe', name: 'Role View',       key: 'd', pill: false, icon: I.eye.svg,
         fn: function() { if (typeof A.cycleRoleFilter === 'function') A.cycleRoleFilter(); },
         isActive: function() { return typeof A._roleFilterIdx === 'number' && A._roleFilterIdx !== -1; },
         stateLabel: function() { return typeof A._roleFilterLabel === 'function' ? A._roleFilterLabel() : 'All'; },
         children: [ { name: 'Cycle a profession preset (Plumber/Electrician/ACMV/Structural/Cleaner)' }, { name: 'Filters the 3D scene + Outliner to that role\'s disciplines' }, { name: 'Convenience filter only — not access control' } ] },
-      { id: 'help',       name: 'Help',            key: 'F1', icon: I.circleHelp.svg, fn: function() { if (typeof showCommandPalette === 'function') showCommandPalette(); } },
+      { id: 'help', consequence: 'safe',       name: 'Help',            key: 'F1', icon: I.circleHelp.svg, fn: function() { if (typeof showCommandPalette === 'function') showCommandPalette(); } },
       // HISTORY_KNOB_DIAL.md rework: ONE "W" World-history pill replaces the old History pill.
       //   TAP        = open the cross-page overlay (which building/doc/page).
       //   LONG-PRESS = the bomb only now (clear history, warns first) — Z moved out, see 'docHist'
       //     below (2026-07-06, user: the dangerous action stays hidden, the safe one doesn't).
       // PILL_DRAWER_REORGANIZATION.md §2: absorbed into Navigate — own tap/long-press UNCHANGED per spec.
-      { id: 'worldhist',  name: 'World History',   key: 'w', pill: false, icon: I.worldHist.svg,
+      { id: 'worldhist', consequence: 'safe',  name: 'World History',   key: 'w', pill: false, icon: I.worldHist.svg,
         fn: function() { if (window.WholeHistory && WholeHistory.toggleOpen) WholeHistory.toggleOpen(); },
         hold: function(btn) { _worldHistDrawer(btn); },
         isActive: function() { var p = document.getElementById('whole-hist-panel'); return !!(p && p.classList.contains('show')); },
@@ -1617,20 +1617,20 @@ function setupPanels(A) {
       // to World History. Existing 'z' key (already wired in scene.js _shortcuts, ICONS.docHist.key)
       // is unchanged — now it's actually discoverable (shows in this row + Help) instead of hiding
       // inside a hold-only chip. Bomb stays long-press-only on 'worldhist' above, unchanged.
-      { id: 'docHist',    name: 'Page History',    key: 'z', pill: false, icon: I.docHist.svg,
+      { id: 'docHist', consequence: 'changes',    name: 'Page History',    key: 'z', pill: false, icon: I.docHist.svg,
         fn: function() { if (window.UniversalHistory && UniversalHistory.toggleOpen) UniversalHistory.toggleOpen(); },
         isActive: function() { var b = document.getElementById('universal-hist-btns'); return !!(b && b.style.display !== 'none'); },
         children: [ { name: 'This page\'s own dot timeline' }, { name: 'Step back/forward through your edits' } ] },
       // PILL_DRAWER_REORGANIZATION.md §2: absorbed into Navigate on mobile — still NEVER on desktop
       // (the Navigate drawer row-builder re-applies the same platform gate).
-      { id: 'walk',       name: 'Walk',            platform: 'mobile', pill: false, icon: '<ellipse cx="15" cy="5" rx="3" ry="4"/><ellipse cx="15" cy="11" rx="2" ry="1.5"/><ellipse cx="9" cy="13" rx="3" ry="4"/><ellipse cx="9" cy="19" rx="2" ry="1.5"/>', fn: function() { if (typeof toggleWalkMode === 'function') toggleWalkMode(); }, isActive: function() { return !!A._walkMode; } },
+      { id: 'walk', consequence: 'safe',       name: 'Walk',            platform: 'mobile', pill: false, icon: '<ellipse cx="15" cy="5" rx="3" ry="4"/><ellipse cx="15" cy="11" rx="2" ry="1.5"/><ellipse cx="9" cy="13" rx="3" ry="4"/><ellipse cx="9" cy="19" rx="2" ry="1.5"/>', fn: function() { if (typeof toggleWalkMode === 'function') toggleWalkMode(); }, isActive: function() { return !!A._walkMode; } },
       // SPATIAL_PICKING_SPEC §S-3 — DATA-GATED (the pos-pill showWhen precedent): starts pill:false;
       // wh_walk.js flips it on + rebuilds ONLY when the loaded model carries locator-GUID bins (§S-1).
-      { id: 'whwalk',     name: 'Pick Walk',       pill: false, icon: I.route.svg,
+      { id: 'whwalk', consequence: 'final',     name: 'Pick Walk',       pill: false, icon: I.route.svg,
         fn: function() { if (window.WHWalk) WHWalk.toggle(); },
         isActive: function() { return !!(window.WHWalk && WHWalk.isOpen && WHWalk.isOpen()); },
         children: [ { name: 'Route over locators (walk order)' }, { name: 'Fly-to next bin, FIND-lens depth' }, { name: 'Scan bin QR / type code' }, { name: 'Signed pick group per bin' } ] },
-      { id: 'share',      name: 'Share',           key: '/', icon: I.share.svg, fn: function() { if (A.quickShare) A.quickShare(); } },
+      { id: 'share', consequence: 'final',      name: 'Share',           key: '/', icon: I.share.svg, fn: function() { if (A.quickShare) A.quickShare(); } },
       // HR_BIM_Asset — ONE "Human-Asset" family pill (RESUME_HR_BIM_ASSET.md §FM-FAMILY + §P10a, user 2026-07-01
       // / renamed 2026-07-02). De-clutter: the HBA lenses+panes (Tenancy folded into Occupancy = de-conflate)
       // live under one pill that opens a wake-aware drawer. DATA-GATED like whwalk: pill:false until
@@ -1638,56 +1638,56 @@ function setupPanels(A) {
       // live in hba_lens.js (the additive HBA module) — panels.js carries ONLY this one entry, keeping the
       // shared bar (and the Teams-adjacent file) minimal. Inert if hr_bim_asset/* did not load. id stays `hbaFM`
       // (internal, unrenamed — 29+ witness files reference it); only the user-visible label changed.
-      { id: 'hbaFM',      name: 'Human-Asset',     pill: false, icon: I.twoHeads.svg,
+      { id: 'hbaFM', consequence: 'safe',      name: 'Human-Asset',     pill: false, icon: I.twoHeads.svg,
         fn: function() { if (window.HBALens && HBALens.openFamilyDrawer) HBALens.openFamilyDrawer(A); },
         isActive: function() { return !!(window.HBALens && HBALens.familyActive && HBALens.familyActive()); },
         children: [ { name: 'Operate-phase (7D) cockpit — one model, lenses each answering ONE question' }, { name: 'Occupancy (incl. lease status) · Presence · Unit class · Assets/IoT · Dashboard' }, { name: 'Wake-aware: only lenses with data in THIS building are enabled (others greyed)' }, { name: 'All off one signed op-log; toggle a lens off restores the model' } ] },
       // PILL_DRAWER_REORGANIZATION.md §4 Inspect — absorbed into the HardHat drawer below.
       // Long-press→Clash chip UNCHANGED (clash entry itself untouched, still pill:false/chip-only).
-      { id: 'measure',    name: 'Measure',         key: 'm', pill: false, icon: I.ruler.svg,
+      { id: 'measure', consequence: 'safe',    name: 'Measure',         key: 'm', pill: false, icon: I.ruler.svg,
         fn: function() { if (typeof A.toggleMeasure === 'function') A.toggleMeasure(); },
         hold: function(btn) { _revealChip(btn, 'clash', I.triangle.svg, function(){ if (window._shortcuts && window._shortcuts['c']) window._shortcuts['c'](); }); },
         isActive: function() { return !!A.measureActive; } },
       // §SIGN_CHECK (bim-compiler prompts/CIVIL_HIGHWAY_JELAPANG.md): civil-only. A.isCivilModel() gates the row (drawer
       // build, see _buildMasterDrawer) AND A.showRoadStandards itself, so a building never reaches it.
-      { id: 'roadstd',    name: 'Road standards',  key: 'j', pill: false, icon: I.signpost.svg, platform: 'desktop', civilOnly: true,   // MOBILE_PERF WO-8: the four civil rows (this + roadreport / ew / rw) are office tools (owner 2026-11-28) and their files are not loaded on a phone — the drawer / rail / Help list / Pill Icons skip a platform:'desktop' row, civilOnly or not
+      { id: 'roadstd', consequence: 'safe',    name: 'Road standards',  key: 'j', pill: false, icon: I.signpost.svg, platform: 'desktop', civilOnly: true,   // MOBILE_PERF WO-8: the four civil rows (this + roadreport / ew / rw) are office tools (owner 2026-11-28) and their files are not loaded on a phone — the drawer / rail / Help list / Pill Icons skip a platform:'desktop' row, civilOnly or not
         fn: function() { if (A.toggleRoadStandards) A.toggleRoadStandards(); }, isActive: function() { return !!(A.roadStandardsOpen && A.roadStandardsOpen()); },
         children: [ { name: 'Sign codes vs ATJ 2A/85' }, { name: 'OK / UNKNOWN / MISSING tree' }, { name: 'Click a sign: zoom + standard' } ] },
       // §ROAD_REPORT: civil-only, R (a building's R stays Room Cycle — scene.js)
-      { id: 'roadreport', name: 'Road report',     key: 'r', pill: false, icon: I.clipboard.svg, platform: 'desktop', civilOnly: true,
+      { id: 'roadreport', consequence: 'safe', name: 'Road report',     key: 'r', pill: false, icon: I.clipboard.svg, platform: 'desktop', civilOnly: true,
         fn: function() { if (A.toggleRoadReport) A.toggleRoadReport(); }, isActive: function() { return !!(A.roadReportOpen && A.roadReportOpen()); },
         children: [ { name: 'Alignment & Drift' }, { name: 'Earthworks' }, { name: 'Geometric Health' }, { name: 'Signs · Environment' }, { name: 'Copy / .txt / PDF' } ] },
       // §INSPECT_EARTH_ROAD (bim-compiler prompts/CIVIL_HIGHWAY_JELAPANG.md E6): civil-only EW / RW panels; Cut & Fill is the one live feature.
-      { id: 'ew',         name: 'Earthworks',      key: 'u', pill: false, icon: I.excavator.svg, platform: 'desktop', civilOnly: true,
+      { id: 'ew', consequence: 'safe',         name: 'Earthworks',      key: 'u', pill: false, icon: I.excavator.svg, platform: 'desktop', civilOnly: true,
         fn: function() { if (A.toggleEarthworksPanel) A.toggleEarthworksPanel(); }, isActive: function() { return !!(A.earthworksPanelOpen && A.earthworksPanelOpen()); },
         children: [ { name: 'Cut & Fill overlay (inferred)' }, { name: 'Cost · duration · plant: pending' } ] },
-      { id: 'rw',         name: 'Roadworks',       key: 'k', pill: false, icon: I.shovelling.svg, platform: 'desktop', civilOnly: true,
+      { id: 'rw', consequence: 'safe',         name: 'Roadworks',       key: 'k', pill: false, icon: I.shovelling.svg, platform: 'desktop', civilOnly: true,
         fn: function() { if (A.toggleRoadworksPanel) A.toggleRoadworksPanel(); }, isActive: function() { return !!(A.roadworksPanelOpen && A.roadworksPanelOpen()); },
         children: [ { name: 'Sight distance · radius · furniture: pending' } ] },
-      { id: 'clash',      name: 'Clash Matrix',    key: 'c', pill: false, icon: I.triangle.svg,
+      { id: 'clash', consequence: 'changes',      name: 'Clash Matrix',    key: 'c', pill: false, icon: I.triangle.svg,
         fn: function() { if (window._shortcuts && window._shortcuts['c']) window._shortcuts['c'](); },
         children: [ { name: 'Discipline pair grid' }, { name: 'Tolerance 1–100mm' }, { name: 'Status: Review/Resolve/Accept' }, { name: 'HTML Report + CSV export' } ] },
       // STRUCTURAL_SANITY.md T4 — rule-based load-path sanity checklist (generic A.showRuleChecklist chassis, shared with Egress later).
-      { id: 'sanity',     name: 'Sanity',          key: 'y', pill: false, platform: 'desktop',   // MOBILE_PERF WO-2: its code (rule_checklist.js) is not loaded on a phone — same gate as gi-preview
+      { id: 'sanity', consequence: 'safe',     name: 'Sanity',          key: 'y', pill: false, platform: 'desktop',   // MOBILE_PERF WO-2: its code (rule_checklist.js) is not loaded on a phone — same gate as gi-preview
         icon: I.shieldAlert.svg,
         fn: function() { if (A.showStructuralSanity) A.showStructuralSanity(); },
         children: [ { name: 'Floating Member (STR beams)' }, { name: 'Span/Depth (advisory)' }, { name: 'Column Continuity' } ] },
       // EGRESS_SANITY.md T4 — reuses the SAME generic A.showRuleChecklist chassis as Sanity, zero new panel code.
-      { id: 'egress',     name: 'Egress',          key: 'e', pill: false, platform: 'desktop',   // MOBILE_PERF WO-2: as Sanity above
+      { id: 'egress', consequence: 'safe',     name: 'Egress',          key: 'e', pill: false, platform: 'desktop',   // MOBILE_PERF WO-2: as Sanity above
         icon: I.doorOpen.svg,
         fn: function() { if (A.showEgressSanity) A.showEgressSanity(); },
         children: [ { name: 'Isolated Room (no measured route out)' }, { name: 'Circulation Distance (to real exit, falls back to spine)' }, { name: 'Door Width (advisory)' } ] },
       // PILL_DRAWER_REORGANIZATION.md §4: icon Eye→Bone (Eye freed, Bone = X-ray metaphor).
       // REVISED (user, 2026-07-06): Alt+X retired — this row is now a 3-state cycle
       // Off→X-Ray→Bbox→Off (A.cycleXrayBboxMode, tools.js), no more hold-to-reveal chip.
-      { id: 'xray',       name: 'X-Ray / Bbox',    key: 'Alt+Z', pill: false, icon: I.bone.svg,
+      { id: 'xray', consequence: 'safe',       name: 'X-Ray / Bbox',    key: 'Alt+Z', pill: false, icon: I.bone.svg,
         fn: function() { if (typeof A.cycleXrayBboxMode === 'function') A.cycleXrayBboxMode(); },
         isActive: function() { return !!A.xrayOn || (typeof window.ghostXrayOn === 'function' && window.ghostXrayOn()); },
         stateLabel: function() { return A.xrayOn ? 'X-Ray' : ((typeof window.ghostXrayOn === 'function' && window.ghostXrayOn()) ? 'Bbox' : 'Off'); } },
       // Bounding-box envelope ghost — absorbed into the 'xray' cycle above, key removed (was
       // Alt+X). Entry kept (pill:false) only so Settings' pill editor still has a stable id.
-      { id: 'bbox',       name: 'Bounding Boxes',  key: null, pill: false, icon: I.box.svg, fn: function() { if (typeof window.toggleGhostXray === 'function') window.toggleGhostXray(); }, isActive: function() { return typeof window.ghostXrayOn === 'function' && window.ghostXrayOn(); } },
-      { id: 'tm',         name: 'Time Machine',    key: 't', pill: false, platform: 'desktop', icon: I.clock.svg,   // MOBILE_PERF WO-5: the 4D files are not loaded on a phone (the task mission replaces them) — the drawer / rail / Help list skip a platform:'desktop' row
+      { id: 'bbox', consequence: 'safe',       name: 'Bounding Boxes',  key: null, pill: false, icon: I.box.svg, fn: function() { if (typeof window.toggleGhostXray === 'function') window.toggleGhostXray(); }, isActive: function() { return typeof window.ghostXrayOn === 'function' && window.ghostXrayOn(); } },
+      { id: 'tm', consequence: 'changes',         name: 'Time Machine',    key: 't', pill: false, platform: 'desktop', icon: I.clock.svg,   // MOBILE_PERF WO-5: the 4D files are not loaded on a phone (the task mission replaces them) — the drawer / rail / Help list skip a platform:'desktop' row
         fn: function() { if (typeof toggleTimeMachine === 'function') toggleTimeMachine(); }, isActive: function() { return !!A._tmOn; },
         children: [ { name: 'Gantt timeline' }, { name: 'Author 4D schedule (✎)' }, { name: 'What-if (slip a phase)' }, { name: 'Play / Pause sequence' }, { name: 'Phase slider' }, { name: 'Share ?tm=play link' } ] },
       // S7 (TM_4D5D_VARIANCE_LANE §S7-DO item 4) — DATA-GATED like whwalk/hbaFM above (starts
@@ -1706,7 +1706,7 @@ function setupPanels(A) {
       // UNCHANGED — a schedule-less building still shows no window on hover/click, only the pill's
       // reachability changed. See viewer/tests/witness_s7_gate.js for the updated PART B assertions
       // this required (documented there, not silently changed).
-      { id: 'sched4d',    name: '4D Window',      pill: false, platform: 'desktop', icon: I.calendar.svg,   // MOBILE_PERF WO-5: as 'tm' above (its poll below may still set .pill; the platform gate wins)
+      { id: 'sched4d', consequence: 'safe',    name: '4D Window',      pill: false, platform: 'desktop', icon: I.calendar.svg,   // MOBILE_PERF WO-5: as 'tm' above (its poll below may still set .pill; the platform gate wins)
         fn: function() {
           var SA = window.ScheduleAuthor;
           var sched = null;
@@ -1740,68 +1740,68 @@ function setupPanels(A) {
           });
         },
         children: [ { name: 'Task name + start→finish beside the picked element' }, { name: 'Trade + float, critical-path marker' }, { name: 'One extra line on hover' }, { name: 'No schedule yet? Tap to generate one on the fly' } ] },
-      { id: 'section',    name: 'Section Cut',     key: 'x', pill: false, platform: 'desktop', icon: I.scissors.svg,   // MOBILE_PERF WO-7: the section cut + scissors are office tools (owner 2026-11-28) and section_cut.js / grid_scissors.js are not loaded on a phone — the drawer / rail / Help list / Pill Icons skip a platform:'desktop' row (the same rule as 'tm' above)
+      { id: 'section', consequence: 'safe',    name: 'Section Cut',     key: 'x', pill: false, platform: 'desktop', icon: I.scissors.svg,   // MOBILE_PERF WO-7: the section cut + scissors are office tools (owner 2026-11-28) and section_cut.js / grid_scissors.js are not loaded on a phone — the drawer / rail / Help list / Pill Icons skip a platform:'desktop' row (the same rule as 'tm' above)
         fn: function() { if (A.toggleSection) A.toggleSection(); }, isActive: function() { return !!A.sectionOn; },
         children: [ { name: 'Y axis (vertical)' }, { name: 'X axis (lateral)' }, { name: 'Z axis (depth)' }, { name: 'Slider 0–100%' }, { name: 'Bookmarks' } ] },
       // PILL_DRAWER_REORGANIZATION.md §1 Visual FX — absorbed into the Palette (sunglass) panel.
       // Screenshot hold-chip DELETED (§DELETIONS — screenshot itself removed below).
-      { id: 'background', name: 'Background',      key: 'b', pill: false, icon: I.contrast.svg,
+      { id: 'background', consequence: 'safe', name: 'Background',      key: 'b', pill: false, icon: I.contrast.svg,
         fn: function() { if (typeof window.toggleBackground === 'function') window.toggleBackground(); },
         isActive: function() { return !!A._whiteBg; } },
-      { id: 'night',      name: 'Night',           key: 'n', pill: false, icon: I.moon.svg, fn: function() { if (typeof toggleNightMode === 'function') toggleNightMode(); }, isActive: function() { return !!A._nightMode; } },
-      { id: 'palette',    name: 'Palette',         key: 'p', icon: I.palette.svg, fn: function() { if (typeof toggleSunglass === 'function') toggleSunglass(); }, isActive: function() { return !!A.sunglassOn; },
+      { id: 'night', consequence: 'safe',      name: 'Night',           key: 'n', pill: false, icon: I.moon.svg, fn: function() { if (typeof toggleNightMode === 'function') toggleNightMode(); }, isActive: function() { return !!A._nightMode; } },
+      { id: 'palette', consequence: 'safe',    name: 'Palette',         key: 'p', icon: I.palette.svg, fn: function() { if (typeof toggleSunglass === 'function') toggleSunglass(); }, isActive: function() { return !!A.sunglassOn; },
         children: [ { name: 'Ambience 0–100' }, { name: 'Sun 0–5' }, { name: 'Exposure 0.1–3' }, { name: 'Ambient 0–2' }, { name: 'Hemisphere 0–2' }, { name: 'Night' }, { name: 'Shadow + Ground (cycle)' }, { name: 'Reverse background' }, { name: 'Sound FX' } ] },
       // §SHADOW-GROUND MERGE: one 4-state cycle (Off→Grass→Earth→Paved→Off) — A.toggleShadow's
       // BODY changed in tools.js to do the cycling; this entry (id/key/fn UNCHANGED) still drives
       // the 'h' shortcut + Help listing. Row rendered specially (real texture-swatch) — see
       // _buildShadowGroundRow() below, not the generic drawer-row.
-      { id: 'shadow',     name: 'Shadow + Ground', key: 'h', pill: false, icon: I.cloud.svg, fn: function() { if (typeof A.toggleShadow === 'function') A.toggleShadow(); }, isActive: function() { return !!A._shadowOn; } },
+      { id: 'shadow', consequence: 'safe',     name: 'Shadow + Ground', key: 'h', pill: false, icon: I.cloud.svg, fn: function() { if (typeof A.toggleShadow === 'function') A.toggleShadow(); }, isActive: function() { return !!A._shadowOn; } },
       // effects_gi_poc.js §GI_POC: N8AO ambient-occlusion research spike, desktop-only (stubbed to
       // a no-op on mobile — extra full-res GPU render targets, real memory cost). Registered here
       // ONLY for desktop findability (2026-07-22 user: "i cant find it") — same fix shape as the
       // 'o'/dlodnav entry below (v1 shortcut existed but wasn't in any drawer id-list). Do NOT lift
       // the mobile stub via this entry; it stays hidden/no-op there by design.
-      { id: 'gi-preview', name: 'GI Preview (AO)', key: 'Alt+G', pill: false, platform: 'desktop',   // §P1: no-op stub on phones
+      { id: 'gi-preview', consequence: 'safe', name: 'GI Preview (AO)', key: 'Alt+G', pill: false, platform: 'desktop',   // §P1: no-op stub on phones
         icon: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.287 1.287L3 12l5.8 1.9a2 2 0 0 1 1.287 1.287L12 21l1.9-5.8a2 2 0 0 1 1.287-1.287L21 12l-5.8-1.9a2 2 0 0 1-1.287-1.287Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/>',
         fn: function() { if (typeof A.toggleGIPreview === 'function') A.toggleGIPreview(); },
         isActive: function() { return !!A._giComposerActive; },
         children: [ { name: 'N8AO ambient occlusion (research spike)' }, { name: 'Desktop only — disabled on mobile (memory)' } ] },
-      { id: 'fly',        name: 'Fly Tour',        key: 'l', pill: false, icon: I.plane.svg, fn: function() { if (typeof toggleFlyAround === 'function') toggleFlyAround(); }, isActive: function() { return !!A.flyActive; } },
+      { id: 'fly', consequence: 'safe',        name: 'Fly Tour',        key: 'l', pill: false, icon: I.plane.svg, fn: function() { if (typeof toggleFlyAround === 'function') toggleFlyAround(); }, isActive: function() { return !!A.flyActive; } },
       // FLY_TOUR_DLOD_SCALE.md §9: nav-scope DLOD pill — sibling of Fly Tour (must be reachable
       // during tours/orbit, unlike TM's tm-lod which dies with the TM panel). Same box glyph as
       // tm-lod. Default OFF; no-ops with a toast on <50k-element buildings (§DLOD_NAV_GATE).
       // 2026-07-21 user feedback: key 'o' (bOx; 'b' is Background) + listed in Navigate drawer —
       // v1 registered the entry but put it in NO drawer id-list, so the icon rendered nowhere.
-      { id: 'dlodnav',    name: 'Nav LOD (large bldgs)', key: 'o', pill: false,
+      { id: 'dlodnav', consequence: 'safe',    name: 'Nav LOD (large bldgs)', key: 'o', pill: false,
         icon: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
         fn: function() { if (typeof window.toggleDlodNav === 'function') window.toggleDlodNav(); },
         isActive: function() { return !!window._dlodNavOn; },
         children: [ { name: 'Boxes far/off-screen elements while you fly/orbit' }, { name: 'Real mesh within 50 m + in view' }, { name: 'Off during Time Machine, Find isolate, Cinema' } ] },
-      { id: 'report',     name: '4D / 5D',         key: '4', pill: false, icon: I.barChart.svg, fn: function() { if (A.export4D5D) A.export4D5D(); } },
-      { id: 'issues',     name: 'Issues',          key: 'i', pill: false, icon: I.clipboard.svg,
+      { id: 'report', consequence: 'changes',     name: '4D / 5D',         key: '4', pill: false, icon: I.barChart.svg, fn: function() { if (A.export4D5D) A.export4D5D(); } },
+      { id: 'issues', consequence: 'changes',     name: 'Issues',          key: 'i', pill: false, icon: I.clipboard.svg,
         fn: function() { if (typeof toggleIssues === 'function') toggleIssues(); },
         children: [ { name: 'Snag photo + annotation' }, { name: 'Fly to clash deep-link' }, { name: 'Export Excel' } ] },
       // MOBILE_PERF WO-26: the site missions HQ sent to this team. Phone only; its code (viewer/mission_inbox.js) loads on the first tap (APP.lazy 'missioninbox'), nothing of it at boot.
-      { id: 'missions',   name: 'Missions',        pill: false, platform: 'mobile', icon: I.signpost.svg,
+      { id: 'missions', consequence: 'safe',   name: 'Missions',        pill: false, platform: 'mobile', icon: I.signpost.svg,
         fn: function() { A.lazy('missioninbox').then(function() { A.openMissionInbox(); }).catch(function(e) { console.warn('§MISSION_INBOX_ERR ' + e.message); }); },
         isActive: function() { var e = document.getElementById('missions-sheet'); return !!(e && e.style.display !== 'none'); },
         children: [ { name: 'Get the missions HQ sent' }, { name: 'Open one to start the tasks' } ] },
-      { id: 'fullscreen', name: 'Fullscreen',      key: 'F11', pill: false, icon: I.maximize.svg,
+      { id: 'fullscreen', consequence: 'safe', name: 'Fullscreen',      key: 'F11', pill: false, icon: I.maximize.svg,
         fn: function() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } },
       // PILL_DRAWER_REORGANIZATION.md §2 Camera/View — absorbed into the Camera drawer below.
       // §MASTER-ICON BEHAVIOR fix: Feather no longer dual-fires (old `hold` reveal-chip to
       // Reset/Pivot REMOVED — those are now their own rows inside the Camera/View drawer).
-      { id: 'precision',  name: 'Precision (Fine)', key: 'Caps Lock', pill: false, icon: '<path d="M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z"/><path d="M16 8 2 22"/><path d="M17.5 15H9"/>',
+      { id: 'precision', consequence: 'safe',  name: 'Precision (Fine)', key: 'Caps Lock', pill: false, icon: '<path d="M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z"/><path d="M16 8 2 22"/><path d="M17.5 15H9"/>',
         fn: function() { if (typeof window.togglePrecisionFine === 'function') window.togglePrecisionFine(); },
         isActive: function() { return !!window._precisionFine; } },
-      { id: 'cam-reset',  name: 'Reset Camera',    key: 'a', pill: false,
+      { id: 'cam-reset', consequence: 'safe',  name: 'Reset Camera',    key: 'a', pill: false,
         icon: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/>',
         fn: function() { if (typeof window.resetCamOrbit === 'function') window.resetCamOrbit(); } },
-      { id: 'cam-pivot',  name: 'Auto-Pivot',      key: 'q', pill: false,
+      { id: 'cam-pivot', consequence: 'safe',  name: 'Auto-Pivot',      key: 'q', pill: false,
         icon: '<path d="M20.341 6.484A10 10 0 0 1 10.266 21.85"/><path d="M3.659 17.516A10 10 0 0 1 13.74 2.152"/><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/>',
         fn: function() { if (typeof window.toggleCamPivot === 'function') window.toggleCamPivot(); },
         isActive: function() { return !!window._autoPivot; } },
-      { id: 'home',       name: 'Home',            pill: false, icon: I.home.svg, fn: function() {
+      { id: 'home', consequence: 'safe',       name: 'Home',            pill: false, icon: I.home.svg, fn: function() {
           // §S283: Standalone PWA — open live hub only when online; fall back to cached index offline
           if ((window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) && navigator.onLine) {
             window.open('https://red1oon.github.io/bim-ootb/', '_blank');
@@ -1810,12 +1810,12 @@ function setupPanels(A) {
             location.href = '../index.html';
           }
         } },
-      { id: 'audio',      name: 'Sound FX',        key: 'v', pill: false, platform: 'desktop',   // MOBILE_PERF WO-4: sfx.js is not loaded on a phone — same gate as Sanity / Egress / gi-preview
+      { id: 'audio', consequence: 'safe',      name: 'Sound FX',        key: 'v', pill: false, platform: 'desktop',   // MOBILE_PERF WO-4: sfx.js is not loaded on a phone — same gate as Sanity / Egress / gi-preview
         icon: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
         fn: function() { if (typeof window.toggleSfx === 'function') window.toggleSfx(); },
         isActive: function() { return !!(window.__sfx && window.__sfx.isOn()); },
         children: [ { name: 'Time Machine: earcon per construction phase' }, { name: 'Fly Tour: positional waypoint cues' }, { name: 'UI: soft tap tick' }, { name: 'Synthesized — no audio files, default OFF' } ] },
-      { id: 'settings',   name: 'Settings',        key: '=', icon: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+      { id: 'settings', consequence: 'changes',   name: 'Settings',        key: '=', icon: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
         fn: function() { _openSettingsPanel(); },
         isActive: function() { var p = document.getElementById('settings-panel'); return p && p.style.display !== 'none'; } },
       // PILL_DRAWER_REORGANIZATION.md — the 4 real drawer masters. §MASTER-ICON BEHAVIOR: fn
@@ -1824,11 +1824,11 @@ function setupPanels(A) {
       // down (defined after _actions closes, so it can look up each absorbed sub-action's real
       // fn/isActive/hold by id) — safe because these are closures, only invoked on click, long
       // after _navigateDrawer/_inspectDrawer/_camviewDrawer are assigned.
-      { id: 'navigate',   name: 'Navigate',        icon: I.sailboat.svg,
+      { id: 'navigate', consequence: 'safe',   name: 'Navigate',        icon: I.sailboat.svg,
         fn: function() { _navigateDrawer.toggle(); }, isActive: function() { return _navigateDrawer.isOpen(); } },
-      { id: 'inspect',    name: 'Inspect',         icon: I.draftingCompass.svg,
+      { id: 'inspect', consequence: 'safe',    name: 'Inspect',         icon: I.draftingCompass.svg,
         fn: function() { _inspectDrawer.toggle(); }, isActive: function() { return _inspectDrawer.isOpen(); } },
-      { id: 'camview',    name: 'Camera / View',   icon: I.camera.svg,
+      { id: 'camview', consequence: 'safe',    name: 'Camera / View',   icon: I.camera.svg,
         fn: function() { _camviewDrawer.toggle(); }, isActive: function() { return _camviewDrawer.isOpen(); } }
     ];
     // S226 §R2 — pill names through the AD_Message dictionary: key = 'pill_' + id (lower-case, '-' → '_'), the English

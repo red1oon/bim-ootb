@@ -28,14 +28,15 @@ function pillsOf(src) {
     const k = head.match(/\bkey: (?:'((?:[^'\\]|\\.)*)'|null)/), ci = t.indexOf('children: ['), kids = [];
     if (ci >= 0) { const cre = /\{ name: '((?:[^'\\]|\\.)*)' \}/g; let c; const tail = t.slice(ci); while ((c = cre.exec(tail))) kids.push(unq(c[1])); }
     const tk = head.match(/\btrlKey: '([A-Za-z0-9_-]+)'/);   // §VIEWER_EXPORT_MENU: the dictionary key stem when it is not the id (panels.js _pillKey)
-    return { id: s.id, name: unq(nm[1]), key: k && k[1] ? unq(k[1]) : '', kids, tkey: tk ? tk[1] : s.id };
+    const cq = head.match(/\bconsequence: '(safe|changes|final)'/);   // NLP_GUIDED_CATEGORIES §G17 (1b-d′): the class is declared on the entry
+    return { id: s.id, name: unq(nm[1]), key: k && k[1] ? unq(k[1]) : '', kids, tkey: tk ? tk[1] : s.id, c: cq ? cq[1] : null };
   });
 }
 // the keyboard-only rows of showCommandPalette in viewer/scene.js: all.push({ seq: 'X', hkey: 'key:X', name: _hT('key', 'English'), ... })
 function keyRowsOf(src) {
   const a = src.indexOf('function showCommandPalette'), b = src.indexOf('window.HelpPanel.toggle(cfg)', a), blk = src.slice(a, b), out = [];
-  const re = /seq: (?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"), hkey: (?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"), name: _hT\('([A-Za-z0-9_]+)', '((?:[^'\\]|\\.)*)'\)/g; let m;
-  while ((m = re.exec(blk))) out.push({ seq: unq(m[1] != null ? m[1] : m[2]), key: m[3], en: unq(m[4]) });
+  const re = /seq: (?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"), hkey: (?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"),(?: consequence: '(safe|changes|final)',)? name: _hT\('([A-Za-z0-9_]+)', '((?:[^'\\]|\\.)*)'\)/g; let m;
+  while ((m = re.exec(blk))) out.push({ seq: unq(m[1] != null ? m[1] : m[2]), c: m[3] || null, key: m[4], en: unq(m[5]) });
   return out;
 }
 const labelsOf = (lang) => JSON.parse(read(path.join(VIEWER, 'i18n', lang + '.json'))).labels;
@@ -49,10 +50,10 @@ function load(lang) {
     const ht = howto[p.id] || {}, n = tidy(lab(pillKey(p.tkey), p.name)), kids = p.kids.map((c, i) => tidy(lab(childKey(p.tkey, i), c)));
     const cli = (ht.cli || []).map((c) => tidy(c.title) + '\n' + c.verb).join('\n');
     const a = p.key ? [p.key.toUpperCase()] : [];
-    recs.push(Object.assign({ id: 'pill/' + p.id, k: 'pill', n }, a.length ? { a } : {}, kids.length ? { d: kids.join('\n') } : {}, cli ? { h: cli } : {}, { go: { hkey: p.id } }));
+    recs.push(Object.assign({ id: 'pill/' + p.id, k: 'pill', n }, a.length ? { a } : {}, kids.length ? { d: kids.join('\n') } : {}, cli ? { h: cli } : {}, p.c ? { c: p.c } : {}, { go: { hkey: p.id } }));
     if (ht.guide) recs.push({ id: 'howto/' + p.id, k: 'howto', n: tidy(lab(ghKey(ht.guide.anchor), ht.guide.heading)), go: { hkey: p.id, via: 'howto' } });
   });
-  keys.forEach((r) => recs.push({ id: 'pill/key:' + r.seq, k: 'pill', n: tidy(lab(r.key, r.en)), a: [r.seq.toUpperCase()], go: { hkey: 'key:' + r.seq } }));
+  keys.forEach((r) => recs.push(Object.assign({ id: 'pill/key:' + r.seq, k: 'pill', n: tidy(lab(r.key, r.en)), a: [r.seq.toUpperCase()] }, r.c ? { c: r.c } : {}, { go: { hkey: 'key:' + r.seq } })));
   const order = {}; KINDS.forEach((k, i) => { order[k] = i; });
   recs.sort((a, b) => order[a.k] - order[b.k] || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));   // the builder no longer sorts: the file is deterministic by kind order, then id (the adapter's duty)
   return { records: recs, kinds: KINDS, ntexts: 0, resolve: () => '' };
