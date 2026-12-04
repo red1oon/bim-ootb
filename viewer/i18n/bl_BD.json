@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_bl_BD.xml"
   ],
-  "rows": 1148,
-  "translated": 1045,
+  "rows": 1151,
+  "translated": 1048,
   "untranslated": 103
  },
  "labels": {
@@ -1160,10 +1160,13 @@
   "ui_reply_files_queued": "Ei phone doler shathe jogajog korte parle chhobi o voice file doler kachhe jabe.",
   "ui_reply_err": "Save hoyni: {why}",
   "ui_gothere_desc_close": "Poth lukan",
-  "ui_reply_gps_wait": "Apnar obosthan neoa hochhe…"
+  "ui_reply_gps_wait": "Apnar obosthan neoa hochhe…",
+  "pill_missions": "Mission",
+  "pillc_missions_1": "Sodor doptorer pathano mission anun",
+  "pillc_missions_2": "Kaj shuru korte ekti khulun"
  },
  "tables": {
-  "AD_Message": 995,
+  "AD_Message": 998,
   "BIM_Element": 153
  },
  "terms": [

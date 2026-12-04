@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_pt_BR.xml"
   ],
-  "rows": 1148,
-  "translated": 1141,
+  "rows": 1151,
+  "translated": 1144,
   "untranslated": 7
  },
  "labels": {
@@ -1160,10 +1160,13 @@
   "ui_reply_files_queued": "Os arquivos de foto e voz vão para a equipe quando este telefone conseguir alcançá-la.",
   "ui_reply_err": "Não salvo: {why}",
   "ui_gothere_desc_close": "Ocultar o caminho",
-  "ui_reply_gps_wait": "Obtendo sua localização…"
+  "ui_reply_gps_wait": "Obtendo sua localização…",
+  "pill_missions": "Missões",
+  "pillc_missions_1": "Receber as missões enviadas pela sede",
+  "pillc_missions_2": "Abra uma para começar as tarefas"
  },
  "tables": {
-  "AD_Message": 995,
+  "AD_Message": 998,
   "BIM_Element": 153
  },
  "terms": [
