@@ -327,7 +327,8 @@
       q('SELECT ifc_class, storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY ifc_class, storey').forEach(function (r) { ctx.cellCounts[r[0] + '\u0001' + r[1]] = r[2]; });
       ctx.materials = q('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL').map(function (r) { return r[0]; });
       ctx.hasQto = q("SELECT 1 FROM sqlite_master WHERE name='qto_cache'").length > 0;
-      ctx.qtoUoms = q('SELECT DISTINCT uom FROM qto_cache').map(function (r) { return r[0]; });   // G7: [] = no take-off → the decoder says so
+      ctx.qtoUoms = q('SELECT DISTINCT uom FROM qto_cache').map(function (r) { return r[0]; });
+      ctx.storeyElev = {}; q("SELECT name, center_z FROM spatial_structure WHERE type = 'IfcBuildingStorey' AND center_z IS NOT NULL").forEach(function (r) { ctx.storeyElev[r[0]] = r[1]; });   // G6 top floor   // G7: [] = no take-off → the decoder says so
       ctx.qtoCells = {}; q('SELECT ifc_class, uom, COUNT(*) FROM qto_cache GROUP BY ifc_class, uom').forEach(function (r) { ctx.qtoCells[r[0] + '\u0001' + r[1]] = r[2]; });   // suggest offers only quantities a class HAS
       if (typeof ProvTotals !== 'undefined') ctx.countExpr = ProvTotals.count(A.db, 'guid', 'decoder');
       _dq = { building: A.activeBuilding, ctx: ctx };
