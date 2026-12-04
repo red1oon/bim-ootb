@@ -878,7 +878,9 @@
       var mode = NF._treeMode;
       var ds = (mode === 'disc' && NF._selDiscs) ? Array.from(NF._selDiscs) : [];
       var ss = (mode === 'storey' && NF._selStoreys) ? Array.from(NF._selStoreys) : [];
-      var st = NF.elStorey ? NF.elStorey.value : '', ty = NF.elType ? NF.elType.value : '', nm = NF.elName ? String(NF.elName.value || '').trim() : '';
+      // While Ask mode is active the search box holds the QUESTION being typed, not a name filter — it must never become the scope (found in the browser: typing "wal" scoped every answer to "wal").
+      var askOn = typeof A.askIsActive === 'function' && A.askIsActive();
+      var st = NF.elStorey ? NF.elStorey.value : '', ty = NF.elType ? NF.elType.value : '', nm = (!askOn && NF.elName) ? String(NF.elName.value || '').trim() : '';
       if (!ss.length && st) ss = [st];
       if (!ds.length && !ss.length && !ty && !nm) return null;
       return { disciplines: ds, storeys: ss, type: ty, name: nm };
