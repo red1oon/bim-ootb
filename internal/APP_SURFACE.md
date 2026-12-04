@@ -9,11 +9,11 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 3962 |
-| distinct fields | 1981 |
+| files scanned | 3963 |
+| distinct fields | 1982 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1681 |
-| read but never written (phantom) | 192 |
-| — of those, read from production code | 125 |
+| read but never written (phantom) | 193 |
+| — of those, read from production code | 126 |
 | — of those, with an untied write: NOT proven dead (R11) | 11 |
 
 ## Phantom fields — read, never written
@@ -31,7 +31,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.L` | `viewer/tests/witness_colour_truth_gpu.js:153` | no |
 | `APP.LABOR_RATES` | `viewer/cpe_resource_panel.js:43` | **yes** |
 | `APP.LIB_URL` | `tests/specs/10-deploy-integrity.spec.js:78` | no |
-| `APP.Msg` | `erp/crud_overlay.js:2922` | **yes** |
+| `APP.Msg` | `erp/crud_overlay.js:2940` | **yes** |
 | `APP.NF` | `viewer/tests/measure_whole_shed_push.js:47` | no |
 | `APP.RUNTIME` | `erp/crud_overlay.js:448` | **yes** |
 | `APP.UserName` | `erp/sheet_addin/wps_host.js:60` | **yes** |
@@ -138,6 +138,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.closeSunglass` | `viewer/main.js:362` | **yes** |
 | `APP.column` | `viewer/tests/witness_speed_zones.js:380` | no |
 | `APP.contributeBuilding` | `tests/specs/20-s250-polish.spec.js:338` | no |
+| `APP.convertSql` | `erp/crud_overlay.js:1812` | **yes** |
 | `APP.counts` | `viewer/tests/witness_speed_zones.js:378` | no |
 | `APP.currentBuilding` | `viewer/cpe_room_title.js:296` | **yes** |
 | `APP.error` | `viewer/tests/witness_colour_truth_gpu.js:151` | no |
@@ -169,10 +170,10 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.openTab` | `erp/crud_overlay.js:507` | **yes** |
 | `APP.order` | `erp/tests/gen_idempiere_identity.js:58` | no |
 | `APP.pageErrors` | `viewer/tests/witness_colour_truth_gpu.js:151` | no |
-| `APP.paramsToParas` | `erp/idempiere.html:5296` | **yes** |
-| `APP.parasToParams` | `erp/idempiere.html:5315` | **yes** |
+| `APP.paramsToParas` | `erp/idempiere.html:5297` | **yes** |
+| `APP.parasToParams` | `erp/idempiere.html:5316` | **yes** |
 | `APP.pg` | `pdf/pdf_write.js:544` | **yes** |
-| `APP.pinstanceList` | `erp/idempiere.html:5280` | **yes** |
+| `APP.pinstanceList` | `erp/idempiere.html:5281` | **yes** |
 | `APP.poses` | `viewer/tests/witness_colour_truth_gpu.js:141` | no |
 | `APP.probeGradeHdr` | `scripts/probe_grade_hdr.js:20` | no |
 | `APP.probes` | `capex/tests/witness_td_pack_dash.js:142` | no |
@@ -545,8 +546,8 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._cpeRevealSavedHidden` | `viewer/fx_cpe_reveal_bands.js:482` *(as `A.`)* | 3 | 6 |
 | `APP._cpeRevealVisualKey` | `viewer/fx_cpe_reveal_bands.js:483` *(as `A.`)* | 2 | 7 |
 | `APP._cpeViewfinderRender` | — *phantom* | 0 | 6 |
-| `APP._createIsSOTrx` | `erp/idempiere.html:5872` | 1 | 1 |
-| `APP._createMovementType` | `erp/idempiere.html:5880` | 1 | 1 |
+| `APP._createIsSOTrx` | `erp/idempiere.html:5873` | 1 | 1 |
+| `APP._createMovementType` | `erp/idempiere.html:5881` | 1 | 1 |
 | `APP._csmLastFit` | `viewer/fx_sun_shadow.js:1044` *(as `A.`)* | 1 | 1 |
 | `APP._csmNearFix` | — *phantom* | 0 | 1 |
 | `APP._csmUncovered` | `viewer/fx_sun_shadow.js:974` *(as `A.`)* | 2 | 4 |
@@ -1009,7 +1010,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._nightSyncPads` | `viewer/tools.js:2998` *(as `A.`)* | 1 | 4 |
 | `APP._nightUpdateLights` | `viewer/tools.js:2575` *(as `A.`)* | 2 | 21 |
 | `APP._nightWindowGlowClasses` | `viewer/tools.js:2214` *(as `A.`)* | 1 | 2 |
-| `APP._nlpDiscMap` | `viewer/nlp.js:897` *(as `A.`)* | 1 | 1 |
+| `APP._nlpDiscMap` | `viewer/nlp.js:898` *(as `A.`)* | 1 | 1 |
 | `APP._nlpExecute` | `viewer/nlp.js:756` *(as `A.`)* | 1 | 28 |
 | `APP._normalsComputed` | `viewer/scene.js:2404` *(as `A.`)* | 2 | 5 |
 | `APP._normalsPrecomputed` | `viewer/scene.js:2401` *(as `A.`)* | 2 | 5 |
@@ -1395,7 +1396,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._webglContextLost` | `viewer/scene.js:499` *(as `A.`)* | 2 | 3 |
 | `APP._whenClashIndexReady` | `viewer/measure.js:71` *(as `A.`)* | 1 | 9 |
 | `APP._whiteBg` | `viewer/tools.js:1206` *(as `A.`)* | 2 | 11 |
-| `APP._winCtx` | `erp/idempiere.html:6173` | 1 | 1 |
+| `APP._winCtx` | `erp/idempiere.html:6174` | 1 | 1 |
 | `APP._windBuckets` | `viewer/streaming.js:1501` *(as `A.`)* | 1 | 4 |
 | `APP._windFlip` | `viewer/still_fault.js:186` | 1 | 2 |
 | `APP._windFlipAny` | `viewer/streaming.js:1501` *(as `A.`)* | 1 | 4 |
@@ -1553,6 +1554,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.computePathLength` | `viewer/tour.js:2380` *(as `A.`)* | 1 | 2 |
 | `APP.contributeBuilding` | — *phantom* | 0 | 2 |
 | `APP.controls` | `viewer/scene.js:188` *(as `A.`)* | 2 | 691 |
+| `APP.convertSql` | — *phantom* | 0 | 2 |
 | `APP.costBasis` | `viewer/nf_highlight_cost.js:497` *(as `A.`)* | 2 | 6 |
 | `APP.costOdometerAt` | `viewer/cpe_resource_panel.js:169` *(as `A.`)* | 1 | 2 |
 | `APP.costOdometerTick` | `viewer/cpe_resource_panel.js:205` *(as `A.`)* | 1 | 3 |
@@ -1951,7 +1953,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.roadworksPanelOpen` | `viewer/earthworks_overlay.js:191` *(as `A.`)* | 1 | 4 |
 | `APP.role` | — *phantom* | 0 | 4 |
 | `APP.roleId` | `erp/idempiere.html:1620` | 5 | 55 |
-| `APP.roleOrgWhere` | `erp/idempiere.html:2906` | 1 | 2 |
+| `APP.roleOrgWhere` | `erp/idempiere.html:2907` | 1 | 2 |
 | `APP.roomTitleApplyHold` | `viewer/cpe_room_title.js:799` *(as `A.`)* | 1 | 10 |
 | `APP.roomTitleApplyLead` | `viewer/cpe_room_title.js:747` *(as `A.`)* | 1 | 12 |
 | `APP.roomTitleBandSize` | `viewer/cpe_room_title.js:859` *(as `A.`)* | 1 | 1 |
@@ -2133,7 +2135,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.toggleIssues` | `viewer/issues.js:252` *(as `A.`)* | 1 | 14 |
 | `APP.toggleMeasure` | `viewer/measure.js:1079` *(as `A.`)* | 1 | 8 |
 | `APP.toggleNightMode` | `viewer/tools.js:2131` *(as `A.`)* | 1 | 22 |
-| `APP.toggleNlp` | `viewer/nlp.js:981` *(as `A.`)* | 1 | 9 |
+| `APP.toggleNlp` | `viewer/nlp.js:982` *(as `A.`)* | 1 | 9 |
 | `APP.togglePanel` | `viewer/panels.js:757` *(as `A.`)* | 1 | 2 |
 | `APP.togglePopulate` | `viewer/fx_props_staffage.js:1624` *(as `A.`)* | 1 | 18 |
 | `APP.toggleRoadReport` | `viewer/road_report.js:153` *(as `A.`)* | 1 | 5 |

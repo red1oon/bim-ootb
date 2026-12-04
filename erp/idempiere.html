@@ -602,7 +602,7 @@
 <script src="ad_message_overlay.js?v=ef24c05c"></script>
 <script src="about_window.js?v=9a685150"></script>
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
-<script src="sql_lens.js?v=388b612d"></script>
+<script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=3385fcdf"></script>
 <script src="ad_process.js?v=48169566"></script>
 <script src="ad_find.js?v=3926552f"></script>
@@ -884,7 +884,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
 <script src="crud_core.js?v=0986eb94"></script>
 <script src="ledger_core.js?v=b7e05be4"></script>
-<script src="crud_overlay.js?v=76fbf06b"></script>
+<script src="crud_overlay.js?v=28f52774"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
@@ -1779,7 +1779,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (!_nlPort) {
       _nlPort = window.ErpNlPort.create({ channel: 'BroadcastChannel' in window ? new BroadcastChannel('bim-nl') : null, SqlLens: window.SqlLens, log: function (s) { console.log(s); },
         host: { db: function () { return db; }, kernelDb: function () { return window.__crud && typeof window.__crud.kernelDb === 'function' ? window.__crud.kernelDb() : null; },
-          menu: function () { return _lastMenu; }, session: function () { return _session; }, open: _menuOpen, openProcess: function (pid, name) { openProcess(Number(pid), name); return true; } } });
+          menu: function () { return _lastMenu; }, session: function () { return _session; }, open: _menuOpen, openProcess: function (pid, name) { openProcess(Number(pid), name); return true; },
+          help: function () { _openHelpDoor(); var q = $('idmp-howto-q'); if (q) q.focus(); return 'How To'; } } });   // "Help me" (G17): the ONE help door, its question box focused
     }
     _nlPort.menuChanged();
   }

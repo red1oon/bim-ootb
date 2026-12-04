@@ -158,6 +158,8 @@ const expCall = l => l.action === 'W' && l.windowId ? ['openWindow', Number(l.wi
     { const n0 = inbox.length; probeEp.postMessage({ type: 'query', id: 'qv', to: 'viewer', sql: 'SELECT COUNT(*) FROM AD_Menu', params: [] }); probeEp.postMessage({ type: 'run', name: 'Sales Order', to: 'viewer' });
       await new Promise(r => setTimeout(r, 200)); const got = inbox.slice(n0);   // G17 (6) routing: a message addressed to the viewer is never answered by the ERP
       ok('T15r', got.length === 0, `messages addressed to the viewer → ERP replies: ${got.length} (two open apps must not both answer)`); }
+    { const page = fs.readFileSync(path.join(ROOT, 'erp/idempiere.html'), 'utf8'), at = page.indexOf('ErpNlPort.create('), blk = at < 0 ? '' : page.slice(at, page.indexOf('});', at) + 3);   // the REAL page's wiring (the stub host below cannot see a lost hook — 2026-12-05)
+      ok('T15hw', at >= 0 && /\bhelp:\s*function/.test(blk) && /_openHelpDoor\(\)/.test(blk), `erp/idempiere.html's ErpNlPort host has help() → _openHelpDoor: ${/\bhelp:\s*function/.test(blk)}`); }
     { const n0 = S0.calls.length; const hrep = await ask({ type: 'help' }, 'asked');   // "Help me" (G17): the page's ONE help door
       const helped = S0.calls.slice(n0).filter(c => c.fn === 'help').length;
       ok('T15h', !!hrep && hrep.q === 'help me' && /How To/.test(hrep.summary || '') && helped === 1, `help → the page's help door called ${helped}x · reply ${JSON.stringify(hrep)}`); }

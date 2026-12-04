@@ -861,6 +861,7 @@ function setupNlp(A) {
   }
   if ('BroadcastChannel' in window) {
     _linkCh = new BroadcastChannel('bim-nl');
+    if (typeof setInterval === 'function') setInterval(() => { if (_portSeen) _portCheck(); }, 1500);
     if (window.addEventListener) window.addEventListener('pagehide', () => { try { _linkCh.postMessage({ type: 'bye', app: 'viewer', from: 'viewer' }); } catch (e) {} });
     _linkCh.onmessage = function (e) {
       const m = (e && e.data) || {};
