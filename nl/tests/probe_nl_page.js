@@ -26,6 +26,13 @@ const PORT = process.argv[2] || '8793';
   const off = await pg.$$eval('#svg g.node.off', xs => xs.map(x => ({ t: (x.querySelector('title') || {}).textContent, cls: x.getAttribute('class') })));
   const here = await pg.$eval('#svg g.node.here', x => (x.querySelector('title') || {}).textContent).catch(() => 'NONE');
   console.log('§PAGE answer "how many doors" → here', JSON.stringify(here), '· offshoots', JSON.stringify(off));
+  { // after Enter the box is empty: the branches the USER opened before typing must be back (Enter clears the box without an input event)
+    const openNow = () => pg.$$eval('#svg g.node', xs => xs.filter(x => /^▾/.test((x.querySelector('text.sub') || {}).textContent || '')).map(x => (x.querySelector('text.lab') || {}).textContent));
+    await pg.fill('#q', ''); await pg.evaluate(() => { const g = [...document.querySelectorAll('#svg g.node')].find(x => (x.querySelector('text.lab') || {}).textContent === 'Do'); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    await pg.waitForTimeout(500); const before = await openNow();
+    await pg.click('#q'); await pg.keyboard.type('sla', { delay: 30 }); await pg.waitForTimeout(300); const during = await openNow();
+    await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(1500); const after = await openNow();
+    console.log('§PAGE restore after Enter: Do open before typing=' + before.includes('Do') + ' · while typing sla=' + during.includes('Do') + ' · after Enter=' + after.includes('Do') + ' → ' + (before.includes('Do') && !during.includes('Do') && after.includes('Do') ? 'RESTORED' : 'NOT RESTORED') + ' · open after: ' + JSON.stringify(after)); }
   await pg.keyboard.type('model health', { delay: 20 }); await pg.keyboard.press('Enter'); await pg.waitForTimeout(1500);
   const lastA = await pg.$$eval('#log .turn', ts => { const t = ts[ts.length - 1]; return t ? t.className + ' | ' + t.querySelector('.a').textContent : ''; });
   console.log('§PAGE asked "model health" →', JSON.stringify(lastA));
