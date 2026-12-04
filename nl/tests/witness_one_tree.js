@@ -263,6 +263,19 @@ async function states(Core, b) {   // fresh · after a question · after a follo
     const all = core.flat(), missing = want.filter(t => all.indexOf(t) < 0); core.close();
     ok('T14', want.length > 0 && !missing.length, `after "how many slabs": ${want.length - missing.length} of ${want.length} "slabs on <storey>" items still in list 2 · typing "sla" offers ${JSON.stringify(l1)}${missing.length ? ' · missing ' + JSON.stringify(missing) : ''}`); }
 
+  // T17 (2026-12-05): the app could NOT run a feature (asked{error}) → the conversation says so (a refusal), never "done", and nothing is measured
+  const t17 = async (CoreX) => { const h = hub(), ep = h.ep(); fakeApp(ep, BS[0]); const orig = ep.onmessage;
+    ep.onmessage = e => { orig(e); if (e.data.type === 'run') setTimeout(() => ep.postMessage({ type: 'asked', q: e.data.name, error: 'no such feature', from: 'viewer' }), 5); };
+    const core = CoreX.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await core.start(); await core.treeReady();
+    const f = FEAT[2].name, n0 = core.S.log.length; core.pickFeature(f, 'map');
+    for (let i = 0; i < 400 && core.S.log.length < n0 + 2; i++) await new Promise(r => setTimeout(r, 5));
+    const last = core.S.log[core.S.log.length - 1], r = { kind: last && last.kind, text: last && last.text, dur: core.durOf(f), foot: core.footprintOf(f) }; core.close(); return r; };
+  { const r = await t17(Core);
+    ok('T17', r.kind === 'refusal' && /could not run/.test(r.text) && r.dur === null && !r.foot, `asked{error} → ${r.kind}: "${r.text}" · time measured: ${r.dur} · footprint: ${!!r.foot}`);
+    const src = CORE_SRC.replace("if (m.type === 'asked' && typeof m.q === 'string' && m.error) {", "if (false) {");
+    if (src === CORE_SRC) { vac++; ok('MUT8', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const m = await t17(loadCore(src)); ok('MUT8', m.kind !== 'refusal', `error ignored → the turn is "${m.kind}: ${m.text}" (T17 FAILS as it must)`); } }
+
   // MUT1: the verb in the key → T1 must FAIL
   { const from = "return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);", to = "return 'set:' + JSON.stringify([d.kind, pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);";
     const src = CORE_SRC.replace(from, to);
