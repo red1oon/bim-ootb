@@ -69,6 +69,13 @@ async function checks(V, core, ctl) {   // V = the module under test (voice.js)
     for (const j of junk) { const h = await live(); await hear(h, j); n++; const b0 = bad.length; if (h.calls.ask.length) bad.push(`"${j}" ran ${JSON.stringify(h.calls.ask)}`); if (!h.calls.states.some(s => s.kind === 'refused')) bad.push(`"${j}" gave no refusal state`); if (bad.length > b0) nb++; }
     bad.forEach(x => L('  §VOICE_V2_BAD ' + x));
     out.V2 = { pass: n > 0 && !bad.length, vac: !n, msg: `${n - nb} of ${n} out-of-list transcripts refused, nothing ran` }; }
+  // V9 (2026-12-05, the Part 2 film take): a closed grammar FORCES unlisted speech onto list words ("Make the slabs blue." came back as "many the slabs")
+  //   → it must NOT act; a result holding [unk] (a word outside the list) is refused out loud, never silent; a real term still runs
+  { const forced = ['many the slabs', 'many the walls', 'make [unk] blue', '[unk]', 'show the [unk]'], bad = []; let n = 0;
+    for (const j of forced) { const h = await live(); await hear(h, j); n++; if (h.calls.ask.length) bad.push(`"${j}" ran ${JSON.stringify(h.calls.ask)}`); if (!h.calls.states.some(s => s.kind === 'refused')) bad.push(`"${j}" gave no refusal`); }
+    const g = await live(); await hear(g, 'how many slabs'); const good = g.calls.ask.length === 1 && g.calls.ask[0] === 'how many slabs';
+    bad.forEach(x => L('  §VOICE_V9_BAD ' + x));
+    out.V9 = { pass: n > 0 && !bad.length && good, vac: !n, msg: `${n - new Set(bad.map(b => b.split('"')[1])).size} of ${n} forced/[unk] transcripts refused, nothing ran · "how many slabs" ran: ${good}` }; }
   // V3 — the final gate
   { const bad = []; let n = 0;
     if (!F) { out.V3 = { pass: false, vac: true, msg: 'no feature snaps to itself — nothing to gate' }; }
@@ -147,7 +154,7 @@ async function checks(V, core, ctl) {   // V = the module under test (voice.js)
   let fail = 0, vac = 0;
   const report = (tag, r, ids) => { ids.forEach(id => { const c = r[id]; if (c.vac) vac++; if (!c.pass) fail++; L(`${c.pass ? 'PASS' : c.vac ? 'INCONCLUSIVE' : 'FAIL'} ${tag}${id} ${c.msg}`); }); };
   const VP = loadSrc(VOICE_SRC), real = await checks(VP, core, ctl);
-  report('', real, ['V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8']);
+  report('', real, ['V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9']);
 
   // mutants: each must make ITS check FAIL (else the check cannot fail)
   const mut = async (name, from, to, id) => {
@@ -156,7 +163,8 @@ async function checks(V, core, ctl) {   // V = the module under test (voice.js)
     L(`${killed ? 'PASS' : 'FAIL'} ${name} mutant "${to.slice(0, 60)}" → ${id} ${killed ? 'FAILS as it must (' + r[id].msg + ')' : 'STILL PASSES — the check cannot see this defect'}`); if (!killed) fail++; };
   await mut('MUT1', "if (t == null) { onState({ kind: 'refused'", "if (t == null) t = heard; if (false) { onState({ kind: 'refused'", 'V2');
   await mut('MUT2', "core.consequenceOf(t) === 'final'", "core.consequenceOf(t) === 'never'", 'V3');
-  await mut('MUT5', "var t = exact(heard); if (t == null) t = core.snap(heard);", "var t = core.snap(heard);", 'V8');
+  await mut('MUT5', "var t = unk ? null : exact(heard); if (t == null && !unk) t = strict(heard);", "var t = core.snap(heard);", 'V8');
+  await mut('MUT7', "if (t == null && !unk) t = strict(heard);", "if (t == null) t = core.snap(heard);", 'V9');
   await mut('MUT6', "return A.pending ? ['yes', 'no'] : core.flat();", "return core.flat();", 'V7');
   await mut('MUT3', "rec.processLocally = true;\n      if (rec.processLocally !== true) return off('processLocally-unsupported');", "rec.processLocally = false;", 'V4');
   await mut('MUT4', "else if (av !== 'available') return off('on-device-' + av);", "else if (false) return off('on-device-' + av);", 'V4');

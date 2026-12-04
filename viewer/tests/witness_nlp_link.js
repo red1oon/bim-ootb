@@ -30,7 +30,7 @@ function fakeEl() {
 
 // one sandbox = one viewer tab. src = the nlp.js source (real or mutant)
 function boot(src, mobile) {
-  const posted = [], all = [], chans = [], ran = {}, nlpCalls = [], logs = [];
+  const posted = [], all = [], chans = [], ran = {}, nlpCalls = [], logs = [], intervals = [];
   class BC { constructor(name) { this.name = name; chans.push(this); } postMessage(m) { const c = JSON.parse(JSON.stringify(m)); posted.push(c); all.push(c); } close() {} }
   const reg = [
     { id: 'fly', name: 'Fly Tour', fn() { ran.fly = (ran.fly || 0) + 1; } },
@@ -53,7 +53,7 @@ function boot(src, mobile) {
     document: doc, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     BroadcastChannel: BC, BimDecoder, ProvTotals: { count: () => 'COUNT(*)' }, requestAnimationFrame: () => 0, setTimeout: () => 0, clearTimeout() {},
     innerWidth: 1280, innerHeight: 800, navigator: { userAgent: 'node' }, _mainPillActions: reg, _isMobile: !!mobile, JSON, Object, Math, String, Array, Set, Map,
-    _keyRows: () => [{ seq: 'ALT+C', name: 'MaxQ Movie', action: () => { ran.maxq = (ran.maxq || 0) + 1; } }] };   // the keyboard-only rows (scene.js _keyRows): not pills, still features
+    _keyRows: () => [{ seq: 'ALT+C', name: 'MaxQ Movie', action: () => { ran.maxq = (ran.maxq || 0) + 1; } }], setInterval: fn => { intervals.push(fn); return intervals.length; } };   // the keyboard-only rows (scene.js _keyRows): not pills, still features
   sb.window = sb;
   vm.createContext(sb);
   vm.runInContext(src + '\n;this.setupNlp = setupNlp;', sb, { filename: 'nlp.js' });
@@ -63,7 +63,7 @@ function boot(src, mobile) {
   A._nlpExecute = function (q) { nlpCalls.push(q); return real.apply(this, arguments); };
   const ch = chans.find(c => c.name === 'bim-nl');
   const send = m => { const before = posted.length; ch.onmessage({ data: m }); return posted.slice(before); };
-  return { A, ch, chans, posted, all, ran, nlpCalls, logs, send, sb, reset() { posted.length = 0; nlpCalls.length = 0; for (const k in ran) delete ran[k]; } };
+  return { A, ch, chans, posted, all, ran, nlpCalls, logs, send, sb, intervals, reset() { posted.length = 0; nlpCalls.length = 0; for (const k in ran) delete ran[k]; } };
 }
 
 // the exactness case (L1x) as a function, so the mutants can be judged by it
@@ -99,6 +99,11 @@ ok('L0b', T.posted.length === 1 && T.posted[0].type === 'hello' && T.posted[0].f
 { T.reset(); const lz = [], got = []; T.A.lazy = n => { lz.push(n); return Promise.resolve(); }; T.sb.NlControls = { handle: (m) => { got.push(m.type); } };
   T.send({ type: 'help', to: 'viewer' });
   ok('L9', lz.indexOf('nlcontrols') >= 0, 'help → lazy row requested ' + JSON.stringify(lz) + ' · handled ' + JSON.stringify(got)); }
+
+// L10 (2026-12-05, the Part 2 film take): the viewer announces a building that loads AFTER it answered hello — a 1.5 s tick posts `state`, nobody has to ask
+{ const V = boot(NLP, false); V.reset(); V.send({ type: 'hello', from: 'nl' }); V.A.activeBuilding = 'B2'; V.reset();
+  V.intervals.forEach(f => f()); const st = V.posted.filter(m => m.type === 'state');
+  ok('L10', V.intervals.length === 1 && st.length === 1 && st[0].building === 'B2', 'a building change with no NL message → ' + st.length + ' state post(s) ' + JSON.stringify(st.map(m => m.building))); }
 
 // L1
 { T.reset(); const out = T.send({ type: 'ask', q: 'Fly Tour', from: 'map' });
