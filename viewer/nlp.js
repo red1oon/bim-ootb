@@ -315,15 +315,45 @@ function setupNlp(A) {
     try { const sc = typeof A.findScope === 'function' ? A.findScope() : null;
       if (!sc) return null; if (_scopeOffSig && _scopeOffSig === _scopeSig(sc)) return null; return sc; } catch (e) { return null; }
   }
+  // ── G15 (prompts/NLP_GUIDED_CATEGORIES.md §G15): every NL surface on the app's ONE panel theme (viewer.html .bim-panel, S265) — meaning kept as an ACCENT only:
+  //    green = an answer, amber = your move (a chip, a refusal with choices), sky = information. One chip style, ghost buttons, the panel's own close.
+  if (!document.getElementById('nlp-theme')) {
+    const st = document.createElement('style'); st.id = 'nlp-theme';
+    st.textContent =
+      '.nlp-glass{background:rgba(10,10,30,0.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,0.12)}' +
+      'html.is-phone .nlp-glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,10,30,0.94)}' +
+      '.nlp-chip{background:rgba(255,193,7,0.10);color:#ffc107;border:1px solid rgba(255,193,7,0.45);border-radius:12px;padding:3px 10px;font:11px system-ui,-apple-system,sans-serif;cursor:pointer;white-space:nowrap;margin-right:4px}' +
+      '.nlp-chip:hover{background:rgba(255,193,7,0.22)}' +
+      '.nlp-ghost{background:transparent;color:#cfd8dc;border:1px solid rgba(255,255,255,0.15);border-radius:8px;cursor:pointer;font:13px system-ui,-apple-system,sans-serif;padding:7px 10px;line-height:1;flex-shrink:0}' +
+      '.nlp-ghost:hover{background:rgba(255,255,255,0.08);color:#fff}' +
+      '.nlp-x{background:none;border:none;color:#9aa4ad;font-size:20px;line-height:1;min-width:40px;min-height:36px;border-radius:8px;cursor:pointer;flex-shrink:0}' +
+      '.nlp-x:hover{color:#fff;background:rgba(255,255,255,0.1)}' +
+      '#nlp-input{flex:1;background:rgba(255,255,255,0.06);color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:8px 10px;font:14px system-ui,-apple-system,sans-serif;outline:none}' +
+      '#nlp-input:focus{border-color:#4fc3f7}' +
+      '#nlp-toast.bim-panel{top:50%;left:50%;transform:translate(-50%,-50%);width:420px;max-width:88vw;padding:16px 46px 14px 18px;font-size:13px;z-index:300;text-align:left;' +
+        'border-left:3px solid #4fc3f7;box-shadow:0 8px 32px rgba(0,0,0,0.5);cursor:default;animation:nlpFadeIn 0.2s ease-out}' +
+      '.nlp-fig{font-size:22px;font-weight:600;color:#fff;line-height:1.25}.nlp-fig2{font-size:13px;color:#9aa4ad;font-weight:400;margin-left:8px}' +
+      '.nlp-what{font-size:12px;color:#9aa4ad;margin-top:3px}.nlp-msg{font-size:15px;color:#e0e0e0;line-height:1.35}' +
+      '.nlp-acts{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}' +
+      '.nlp-act{background:rgba(79,195,247,0.10);color:#4fc3f7;border:1px solid rgba(79,195,247,0.35);border-radius:6px;padding:3px 10px;font:12px system-ui,-apple-system,sans-serif;cursor:pointer}' +
+      '.nlp-act:hover{background:rgba(79,195,247,0.22)}' +
+      '.nlp-table{max-height:180px;overflow-y:auto;margin-top:10px;font:12px ui-monospace,Menlo,monospace}.nlp-table table{width:100%;border-collapse:collapse}' +
+      '.nlp-table th{text-align:left;padding:3px 6px;border-bottom:1px solid rgba(255,255,255,0.15);color:#9aa4ad;font-weight:500}' +
+      '.nlp-table td{padding:3px 6px;border-bottom:1px solid rgba(255,255,255,0.06)}' +
+      '#nlp-suggest{background:rgba(10,10,30,0.92);border:1px solid rgba(255,255,255,0.15);border-radius:10px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}' +
+      'html.is-phone #nlp-suggest{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,10,30,0.97)}';
+    document.head.appendChild(st);
+  }
+  const _esc = v => String(v == null ? '\u2014' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);   // file text never becomes markup
   const band = document.createElement('div');
   band.id = 'nlp-band';
-  band.style.cssText = 'position:fixed;top:72px;left:0;right:0;z-index:20;display:none;gap:6px;flex-wrap:wrap;' +
-    'background:rgba(60,40,0,0.82);padding:4px 12px;border-bottom:1px solid rgba(255,179,0,0.5)';   // amber = your move
+  band.className = 'nlp-glass';
+  band.style.cssText = 'position:fixed;top:72px;left:0;right:0;z-index:20;display:none;gap:6px;flex-wrap:wrap;padding:5px 12px';   // the chips in it are amber = your move
   document.body.appendChild(band);
   function _bandChip(label, onTap, title) {
     const b = document.createElement('button');
     b.textContent = label; if (title) b.title = title;
-    b.style.cssText = 'background:#3a2a00;color:#ffc107;border:1px solid #ffb300;border-radius:12px;padding:3px 10px;font-size:11px;cursor:pointer;white-space:nowrap';
+    b.className = 'nlp-chip';
     b.onclick = e => { e.stopPropagation(); onTap(); }; return b;
   }
   let _chooserOn = false;   // the chooser stays until the user taps a choice or types again — focus/tap redraws must not erase it
@@ -501,57 +531,52 @@ function setupNlp(A) {
     dismissToast();
     _toast = document.createElement('div');
     _toast.id = 'nlp-toast';
-    const bg = type === 'ok' ? 'rgba(20,60,20,0.92)' : type === 'warn' ? 'rgba(80,60,10,0.92)' : 'rgba(20,40,60,0.92)';
-    const border = type === 'ok' ? '#4caf50' : type === 'warn' ? '#ff9800' : '#4fc3f7';
-    const mobile = window.innerWidth <= 600;
-    _toast.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
-      ${mobile ? 'width:85vw' : 'width:420px'};
-      background:${bg};color:#e0e0e0;border:2px solid ${border};border-radius:12px;padding:20px 24px;
-      z-index:300;font-size:16px;font-family:'Segoe UI',sans-serif;backdrop-filter:blur(12px);
-      box-shadow:0 8px 32px rgba(0,0,0,0.6);cursor:default;animation:nlpFadeIn 0.2s ease-out;
-      text-align:center`;
-    // Summary line
-    const sumDiv = document.createElement('div');
-    sumDiv.style.cssText = 'font-weight:700;margin-bottom:8px;color:#fff;font-size:20px;line-height:1.3';
-    sumDiv.textContent = summary;
-    _toast.appendChild(sumDiv);
+    _toast.className = 'bim-panel';   // G15: the app's one panel theme; the status is a 3 px accent, not a filled slab
+    _toast.style.borderLeftColor = type === 'ok' ? '#81c784' : type === 'warn' ? '#ffc107' : '#4fc3f7';
+    // the answer: the figure first (large), what it is second (muted); a cost's second currency muted beside the figure
+    const text = String(summary == null ? '' : summary), cut = type === 'ok' ? text.indexOf(' \u2014 ') : -1;
+    if (cut > 0) {
+      let fig = text.slice(0, cut), fig2 = '';
+      const m2 = /^(.*?)\s*\(([^()]+)\)\s*$/.exec(fig); if (m2) { fig = m2[1]; fig2 = m2[2]; }
+      const f = document.createElement('div'); f.className = 'nlp-fig'; f.textContent = fig;
+      if (fig2) { const f2 = document.createElement('span'); f2.className = 'nlp-fig2'; f2.textContent = fig2; f.appendChild(f2); }
+      const w = document.createElement('div'); w.className = 'nlp-what'; w.textContent = text.slice(cut + 3);
+      _toast.appendChild(f); _toast.appendChild(w);
+    } else { const m = document.createElement('div'); m.className = 'nlp-msg'; m.textContent = text; _toast.appendChild(m); }
+    const acts = document.createElement('div'); acts.className = 'nlp-acts';
     // Show in 3D button (if guid results)
     if (data && data.cols && data.cols.includes('guid')) {
       const btn3d = document.createElement('button');
       btn3d.textContent = typeof _TRL!=='undefined'&&_TRL.ui_show_3d||'Show in 3D';
-      btn3d.style.cssText = 'background:#4fc3f7;color:#000;border:none;border-radius:4px;padding:3px 10px;font-size:12px;cursor:pointer;margin-right:6px';
+      btn3d.className = 'nlp-act';
       btn3d.onclick = () => { highlightGuids(data.vals.map(r => r[data.cols.indexOf('guid')])); };
-      _toast.appendChild(btn3d);
+      acts.appendChild(btn3d);
     }
     // Expand to table (on demand)
     if (data && data.vals && data.vals.length > 0) {
       const expandBtn = document.createElement('button');
       expandBtn.textContent = (typeof _TRL!=='undefined'&&_TRL.ui_details||'Details ({n})').replace('{n}', data.vals.length);
-      expandBtn.style.cssText = 'background:transparent;color:#4fc3f7;border:1px solid #4fc3f7;border-radius:4px;padding:3px 10px;font-size:12px;cursor:pointer;margin-right:6px';
+      expandBtn.className = 'nlp-act';
       expandBtn.onclick = () => {
         if (_toast.querySelector('.nlp-table')) { _toast.querySelector('.nlp-table').remove(); return; }
         clearTimeout(_toastTimer); // pin it
         const tbl = document.createElement('div');
         tbl.className = 'nlp-table';
-        tbl.style.cssText = 'max-height:180px;overflow-y:auto;margin-top:8px;font-size:12px;font-family:monospace';
         const maxRows = Math.min(data.vals.length, 20);
-        let html = '<table style="width:100%;border-collapse:collapse"><tr>' +
-          data.cols.map(c => `<th style="text-align:left;padding:2px 6px;border-bottom:1px solid #555;color:#4fc3f7">${c}</th>`).join('') + '</tr>';
-        for (let i = 0; i < maxRows; i++) {
-          html += '<tr>' + data.vals[i].map(v => `<td style="padding:2px 6px;border-bottom:1px solid #333">${v ?? '—'}</td>`).join('') + '</tr>';
-        }
-        if (data.vals.length > maxRows) html += `<tr><td colspan="${data.cols.length}" style="color:#888;padding:4px 6px">... ${data.vals.length - maxRows} more</td></tr>`;
+        let html = '<table><tr>' + data.cols.map(c => `<th>${_esc(c)}</th>`).join('') + '</tr>';
+        for (let i = 0; i < maxRows; i++) html += '<tr>' + data.vals[i].map(v => `<td>${_esc(v)}</td>`).join('') + '</tr>';
+        if (data.vals.length > maxRows) html += `<tr><td colspan="${data.cols.length}" style="color:#9aa4ad">... ${data.vals.length - maxRows} more</td></tr>`;
         html += '</table>';
         tbl.innerHTML = html;
         _toast.appendChild(tbl);
       };
-      _toast.appendChild(expandBtn);
+      acts.appendChild(expandBtn);
     }
-    // Dismiss button — tap-friendly on mobile
+    if (acts.children.length) _toast.appendChild(acts);
+    // Dismiss — the panel's own close (44 px target on a phone, viewer.html .bim-panel-close)
     const xBtn = document.createElement('button');
     xBtn.textContent = '\u00d7';
-    xBtn.style.cssText = 'position:absolute;top:4px;right:4px;cursor:pointer;color:#fff;font-size:16px;' +
-      'background:#c33;border:none;border-radius:4px;padding:8px 14px;min-width:44px;min-height:44px;font-weight:700';
+    xBtn.className = 'bim-panel-close'; xBtn.title = 'Close';
     xBtn.addEventListener('pointerup', function(e) { e.stopPropagation(); dismissToast(true); });
     _toast.appendChild(xBtn);
     // S275: Prevent toast pointerup from closing Find panel
@@ -571,16 +596,14 @@ function setupNlp(A) {
   let _barVisible = false;
   const bar = document.createElement('div');
   bar.id = 'nlp-bar';
-  bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:20;display:none;' +
-    'background:rgba(0,0,0,0.85);backdrop-filter:blur(8px);padding:6px 12px;' +
-    'border-bottom:1px solid rgba(79,195,247,0.3);align-items:center;gap:6px';
+  bar.className = 'nlp-glass';
+  bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:20;display:none;padding:6px 12px;align-items:center;gap:6px';
 
   const input = document.createElement('input');
   input.id = 'nlp-input';
   input.type = 'text';
   input.placeholder = typeof _TRL!=='undefined'&&_TRL.ui_nlp_placeholder||'count doors, floor 1 walls, total cost, Find fire pump...';
-  input.style.cssText = 'flex:1;background:#222;color:#fff;border:1px solid #555;border-radius:4px;' +
-    'padding:8px 10px;font-size:14px;font-family:"Segoe UI",sans-serif;outline:none';
+  // styled by #nlp-input in the G15 sheet
   // input._kd is what the later re-wire removes — it was never assigned, so every Enter ran the query TWICE (history, highlight, and the miss log all doubled)
   input._kd = e => {
     if (e.key === 'Enter') { e.preventDefault(); executeQuery(input.value); }
@@ -597,8 +620,7 @@ function setupNlp(A) {
   const goBtn = document.createElement('button');
   goBtn.id = 'nlp-go';
   goBtn.textContent = typeof _TRL!=='undefined'&&_TRL.ui_go||'Go';
-  goBtn.style.cssText = 'background:#444;color:#888;border:1px solid #555;border-radius:4px;' +
-    'cursor:pointer;font-size:13px;padding:8px 10px;line-height:1;flex-shrink:0';
+  goBtn.className = 'nlp-ghost';
   goBtn.onclick = () => { A._nlpExecute ? A._nlpExecute(input.value) : executeQuery(input.value); };
   bar.appendChild(goBtn);
 
@@ -610,8 +632,7 @@ function setupNlp(A) {
     micBtn.id = 'nlp-mic';
     micBtn.textContent = '\uD83C\uDFA4'; // 🎤
     micBtn.title = typeof _TRL!=='undefined'&&_TRL.ui_tt_voice||'Voice command';
-    micBtn.style.cssText = 'background:#444;color:#fff;border:1px solid #666;border-radius:4px;' +
-      'cursor:pointer;font-size:20px;padding:6px 10px;line-height:1;flex-shrink:0;transition:background 0.2s';
+    micBtn.className = 'nlp-ghost'; micBtn.style.cssText = 'font-size:18px;padding:5px 9px;transition:background 0.2s';
     micBtn.onclick = toggleVoice;
     bar.appendChild(micBtn);
   }
@@ -620,23 +641,20 @@ function setupNlp(A) {
   const closeBtn = document.createElement('button');
   closeBtn.textContent = '\u00d7';
   closeBtn.id = 'nlp-close';
-  closeBtn.style.cssText = 'background:#c33;color:#fff;border:none;border-radius:4px;' +
-    'cursor:pointer;font-size:18px;font-weight:700;padding:8px 12px;line-height:1;flex-shrink:0;min-width:40px;min-height:36px';
+  closeBtn.className = 'nlp-x'; closeBtn.title = 'Close';
   closeBtn.onclick = function(e) { e.stopPropagation(); toggleBar(); };
   bar.appendChild(closeBtn);
 
   // Example chips
   const chips = document.createElement('div');
   chips.id = 'nlp-chips';
-  chips.style.cssText = 'position:fixed;top:42px;left:0;right:0;z-index:20;display:none;' +
-    'background:rgba(0,0,0,0.7);padding:4px 12px;overflow-x:auto;white-space:nowrap;' +
-    'border-bottom:1px solid rgba(79,195,247,0.15)';
+  chips.className = 'nlp-glass';
+  chips.style.cssText = 'position:fixed;top:48px;left:0;right:0;z-index:20;display:none;padding:5px 12px;overflow-x:auto;white-space:nowrap';
   const EXAMPLES = ['count doors','floor 1 walls','total cost','show structure','find fire doors'];
   EXAMPLES.forEach(ex => {
     const chip = document.createElement('button');
     chip.textContent = ex;
-    chip.style.cssText = 'background:#333;color:#4fc3f7;border:1px solid #555;border-radius:12px;' +
-      'padding:3px 10px;font-size:11px;cursor:pointer;margin-right:4px;white-space:nowrap';
+    chip.className = 'nlp-chip';
     chip.onclick = () => { input.value = ex; A._nlpExecute ? A._nlpExecute(ex) : executeQuery(ex); };
     chips.appendChild(chip);
   });
@@ -660,11 +678,10 @@ function setupNlp(A) {
   let _sgT = null, _sgGen = 0, _sgSel = -1, _sgRows = [], _pvCache = new Map(), _pvBld = null;
   const sgBox = document.createElement('div');
   sgBox.id = 'nlp-suggest';
-  sgBox.style.cssText = 'position:fixed;top:42px;left:12px;z-index:21;background:#1b1b1b;border:1px solid #555;border-radius:4px;' +
-    'max-height:260px;overflow-y:auto;min-width:280px;max-width:calc(100vw - 24px);display:none;font:13px "Segoe UI",sans-serif';
+  sgBox.style.cssText = 'position:fixed;top:48px;left:12px;z-index:21;max-height:260px;overflow-y:auto;min-width:280px;max-width:calc(100vw - 24px);display:none;font:13px system-ui,-apple-system,sans-serif';   // glass: #nlp-suggest in the G15 sheet
   document.body.appendChild(sgBox);
   function _sgHide() { _sgGen++; sgBox.style.display = 'none'; sgBox.innerHTML = ''; _sgRows = []; _sgSel = -1; }
-  function _sgMark() { _sgRows.forEach((r, i) => { r.el.style.background = i === _sgSel ? '#333' : 'transparent'; }); }
+  function _sgMark() { _sgRows.forEach((r, i) => { r.el.style.background = i === _sgSel ? 'rgba(255,255,255,0.08)' : 'transparent'; }); }
   function _sgRun(q) { input.value = q; _sgHide(); A._nlpExecute ? A._nlpExecute(q) : executeQuery(q); }
   function _sgShow() {
     const gen = ++_sgGen, text = input.value;
@@ -676,7 +693,7 @@ function setupNlp(A) {
     if (_pvBld !== A.activeBuilding) { _pvCache = new Map(); _pvBld = A.activeBuilding; }
     list.forEach(x => {
       const el = document.createElement('div'), qEl = document.createElement('span'), pvEl = document.createElement('span');
-      el.style.cssText = 'padding:6px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #2a2a2a';
+      el.style.cssText = 'padding:7px 12px;cursor:pointer;display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(255,255,255,0.06)';
       qEl.textContent = x.q; qEl.style.color = '#ffc107'; pvEl.style.cssText = 'color:#81c784;white-space:nowrap';
       el.appendChild(qEl); el.appendChild(pvEl);
       el.addEventListener('pointerdown', e => { e.preventDefault(); _sgRun(x.q); });   // pointerdown: before the input's blur hides the list
