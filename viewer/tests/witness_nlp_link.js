@@ -91,6 +91,10 @@ ok('L0b', T.posted.length === 1 && T.posted[0].type === 'hello' && T.posted[0].f
   T.reset(); const out2 = T.send({ type: 'run', name: 'No Such Feature' });
   ok('L7b', !Object.keys(T.ran).length && out2.some(m => m.type === 'asked' && m.error === 'no such feature'), 'an unknown name runs nothing and answers asked{error}: ' + JSON.stringify(out2)); }
 
+// L8 (G17 (6) routing, 2026-12-05): a message addressed to the ERP is never answered by the viewer (two open apps must not both answer)
+{ T.reset(); const out = T.send({ type: 'run', name: 'MaxQ Movie', to: 'erp' }).concat(T.send({ type: 'query', id: 'q1', sql: 'SELECT 1', params: [], to: 'erp' }));
+  ok('L8', !Object.keys(T.ran).length && out.length === 0, 'addressed to the erp → ran ' + JSON.stringify(T.ran) + ', replies ' + out.length); }
+
 // L1
 { T.reset(); const out = T.send({ type: 'ask', q: 'Fly Tour', from: 'map' });
   ok('L1', T.ran.fly === 1 && T.nlpCalls.length === 0, '"Fly Tour" runs the feature once (ran=' + (T.ran.fly || 0) + '), A._nlpExecute calls=' + T.nlpCalls.length);
