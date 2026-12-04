@@ -236,27 +236,12 @@ function setupNlp(A) {
     return null;
   }
 
-  // distinct storey strings of the loaded building — lets decoder.js resolve "level 3"
-  // exactly against ANY naming (Level 3 / Aras 03 / VÅNING 3). Cached per building.
-  let _storeyCache = null, _storeyBld = null;
-  function _nlpStoreys() {
-    if (!A.db) return [];
-    if (_storeyCache && _storeyBld === A.activeBuilding) return _storeyCache;
-    try { const r = A.db.exec('SELECT DISTINCT storey FROM elements_meta WHERE storey IS NOT NULL');
-      _storeyCache = r[0] ? r[0].values.map(v => v[0]) : []; } catch (e) { _storeyCache = []; }
-    _storeyBld = A.activeBuilding; return _storeyCache;
-  }
-
   // NL_DECODER_GUARD I3/I5: vocabulary mined from THIS building's own rows (extracted, never invented) — classes become nouns, material words become filters.
   let _vocabCache = null, _vocabBld = null;
-  // G6: storey elevations (spatial_structure.center_z) — "top floor" is answered only when every storey has one
-  function _nlpElev() { const o = {}; try { const r = A.db.exec("SELECT name, center_z FROM spatial_structure WHERE type = 'IfcBuildingStorey' AND center_z IS NOT NULL"); if (r[0]) r[0].values.forEach(v => { o[v[0]] = v[1]; }); } catch (e) { /* no table: no elevations */ } return o; }
-  function _nlpVocab() {
-    if (!A.db) return { classes: [], materials: [] };
+  function _nlpVocab() {   // G13: the ONE context miner (BimDecoder.ctxFrom, shared with Find ▸ Ask), cached per building
+    if (!A.db) return { classes: [], materials: [], storeys: [] };
     if (_vocabCache && _vocabBld === A.activeBuilding) return _vocabCache;
-    const col = q => { try { const r = A.db.exec(q); return r[0] ? r[0].values.map(v => v[0]) : []; } catch (e) { return []; } };
-    _vocabCache = { classes: col('SELECT DISTINCT ifc_class FROM elements_meta'), materials: col('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL'),
-      qtoUoms: col('SELECT DISTINCT uom FROM qto_cache'), storeyElev: _nlpElev() };   // G7: [] when the file has no take-off → "no area quantities", not a throw
+    _vocabCache = BimDecoder.ctxFrom(sql => A.db.exec(sql));
     _vocabBld = A.activeBuilding; return _vocabCache;
   }
   // G5 follow-up carry: the LAST answered plan's parsed slots — memory only (never stored), dropped when the building changes
@@ -352,16 +337,25 @@ function setupNlp(A) {
       _chooserOn = false; _renderBand(); executeQuery(text);
     })));
   }
+  // G8: a refusal's alternatives as amber chips (your move) — each was decoded and answered by the decoder; a tap asks it
+  function _showAlts(alts) {
+    _chooserOn = true; band.innerHTML = ''; band.style.display = 'flex';
+    alts.forEach(q => band.appendChild(_bandChip(q, () => {
+      _chooserOn = false; _renderBand(); const i = document.getElementById('nlp-input'); if (i) i.value = q; executeQuery(q);
+    }, 'Try this question instead')));
+    console.log('[NLP2026] §NLP_ALTS n=' + alts.length + ' ' + JSON.stringify(alts).substring(0, 160));
+  }
   function executeQuery(text) {
     if (!A.db) { showToast('No building loaded', null, 'warn'); return; }
     // NLP2026: typed natural-language decoder (decoder.js). Tries first; on no-match it
     // falls through to the legacy regex PATTERNS below. See decoder.js "HOW TO USE".
     if (typeof BimDecoder !== 'undefined') {
       try {
-        const d = BimDecoder.decode(text, Object.assign({ storeys: _nlpStoreys(), countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow(), last: _lastCarry() }, _nlpVocab()));
-        if (d && !d.refuse && d.kind !== 'none') _nlpLast = { bld: A.activeBuilding, carry: d.carry || null };   // G5: the next question may be a follow-up of this one
+        const d = BimDecoder.decode(text, Object.assign({ countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow(), last: _lastCarry() }, _nlpVocab()));
+        if (d && !d.refuse && d.kind !== 'none') { _nlpLast = { bld: A.activeBuilding, carry: d.carry || null }; _useBump(String(text).trim()); }   // G5 carry · G13 an ANSWERED question ranks the suggestions
         if (d && d.refuse) {   // NL_DECODER_GUARD: said so honestly — the legacy regex below must NOT guess at it
-          clearHighlights(); showToast(d.desc, null, 'warn'); if (d.needs !== 'choose') _nlpMissLog(text, d); else _showChooser(text, d);
+          clearHighlights(); showToast(d.desc, null, 'warn');
+          if (d.needs === 'choose') _showChooser(text, d); else { _nlpMissLog(text, d); if (d.alts && d.alts.length) _showAlts(d.alts); }
           console.log('[NLP2026] §NLP_REFUSE needs=' + d.needs + (d.unknown && d.unknown.length ? ' unknown=' + d.unknown.join(',') : '') + ' "' + String(text).substring(0, 60) + '"');
           return;
         }
@@ -602,8 +596,56 @@ function setupNlp(A) {
   document.body.appendChild(chips);
   // the scope chip follows Find's selection — event-driven (no timer, S286 idle gate): on focus, typing, and after any tap while the bar is open
   input.addEventListener('focus', _renderBand);
-  input.addEventListener('input', function () { _chooserOn = false; _renderBand(); });
+  input.addEventListener('input', function () { _chooserOn = false; _renderBand(); clearTimeout(_sgT); _sgT = setTimeout(_sgShow, 120); });
+  input.addEventListener('blur', function () { setTimeout(_sgHide, 150); });
   document.addEventListener('pointerup', function () { if (_barVisible) setTimeout(_renderBand, 60); });
+
+  // ── G13: suggestions while typing — the SAME generator + live previews as Find ▸ Ask (decoder.js suggest / previewOf); amber = your move, green = the answer ──
+  const USE_KEY = 'bim_nlp_use_v1';   // shared with Find ▸ Ask: question text → times answered (local only, text only, capped)
+  function _useRead() { try { return JSON.parse(localStorage.getItem(USE_KEY) || '{}'); } catch (e) { return {}; } }
+  function _useBump(q) {
+    try { const u = _useRead(); u[q] = (u[q] || 0) + 1; const ks = Object.keys(u);
+      if (ks.length > 200) ks.sort((a, b) => u[a] - u[b]).slice(0, ks.length - 200).forEach(k => { delete u[k]; });
+      localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch (e) { /* best effort */ }
+  }
+  let _sgT = null, _sgGen = 0, _sgSel = -1, _sgRows = [], _pvCache = new Map(), _pvBld = null;
+  const sgBox = document.createElement('div');
+  sgBox.id = 'nlp-suggest';
+  sgBox.style.cssText = 'position:fixed;top:42px;left:12px;z-index:21;background:#1b1b1b;border:1px solid #555;border-radius:4px;' +
+    'max-height:260px;overflow-y:auto;min-width:280px;max-width:calc(100vw - 24px);display:none;font:13px "Segoe UI",sans-serif';
+  document.body.appendChild(sgBox);
+  function _sgHide() { _sgGen++; sgBox.style.display = 'none'; sgBox.innerHTML = ''; _sgRows = []; _sgSel = -1; }
+  function _sgMark() { _sgRows.forEach((r, i) => { r.el.style.background = i === _sgSel ? '#333' : 'transparent'; }); }
+  function _sgRun(q) { input.value = q; _sgHide(); A._nlpExecute ? A._nlpExecute(q) : executeQuery(q); }
+  function _sgShow() {
+    const gen = ++_sgGen, text = input.value;
+    if (!_barVisible || !A.db || typeof BimDecoder === 'undefined' || !BimDecoder.suggest || !text.trim()) { _sgHide(); return; }
+    const ctx = Object.assign({ countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow(), usage: _useRead() }, _nlpVocab());
+    const list = BimDecoder.suggest(text, ctx, { max: 6 });
+    sgBox.innerHTML = ''; _sgRows = []; _sgSel = -1;
+    if (!list.length) { sgBox.style.display = 'none'; return; }
+    if (_pvBld !== A.activeBuilding) { _pvCache = new Map(); _pvBld = A.activeBuilding; }
+    list.forEach(x => {
+      const el = document.createElement('div'), qEl = document.createElement('span'), pvEl = document.createElement('span');
+      el.style.cssText = 'padding:6px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #2a2a2a';
+      qEl.textContent = x.q; qEl.style.color = '#ffc107'; pvEl.style.cssText = 'color:#81c784;white-space:nowrap';
+      el.appendChild(qEl); el.appendChild(pvEl);
+      el.addEventListener('pointerdown', e => { e.preventDefault(); _sgRun(x.q); });   // pointerdown: before the input's blur hides the list
+      sgBox.appendChild(el); _sgRows.push({ q: x.q, el, pvEl });
+    });
+    sgBox.style.display = 'block';
+    // the green answer beside each: ONE preview per animation frame; a newer keystroke (gen) cancels the rest; cached per building + scope
+    const sig = JSON.stringify(ctx.scope || null); let k = 0;
+    const step = () => {
+      if (gen !== _sgGen || k >= _sgRows.length) return;
+      const r = _sgRows[k++], key = sig + '|' + r.q;
+      let pv = _pvCache.get(key);
+      if (pv === undefined) { pv = BimDecoder.previewOf(r.q, ctx, (s2, p) => A.db.exec(s2, p || [])); _pvCache.set(key, pv); }
+      r.pvEl.textContent = pv ? String(pv.text).split(' \u2014 ')[0] : '';
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
 
   // ── History ──
   const HISTORY_KEY = 'bim_nlp_history';
@@ -654,9 +696,12 @@ function setupNlp(A) {
   A._nlpDiscMap = DISC_MAP;
   // Re-wire input handler
   input.removeEventListener('keydown', input._kd);
-  input.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); A.inputWasVoice = false; A._nlpExecute(input.value); }
-    if (e.key === 'Escape') { toggleBar(); }
+  input.addEventListener('keydown', e => {   // THE live handler (the one above is removed here)
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && _sgRows.length) {   // G13: walk the suggestions
+      _sgSel = e.key === 'ArrowDown' ? Math.min(_sgSel + 1, _sgRows.length - 1) : Math.max(_sgSel - 1, -1); _sgMark(); e.preventDefault(); return;
+    }
+    if (e.key === 'Enter') { e.preventDefault(); A.inputWasVoice = false; if (_sgSel >= 0 && _sgRows[_sgSel]) { _sgRun(_sgRows[_sgSel].q); return; } _sgHide(); A._nlpExecute(input.value); }
+    if (e.key === 'Escape') { if (sgBox.style.display !== 'none') { _sgHide(); return; } toggleBar(); }
     if (e.key === 'ArrowDown' && !input.value) { showHistory(); e.preventDefault(); }
   });
 
@@ -719,7 +764,7 @@ function setupNlp(A) {
       input.focus();
       _renderBand();
     } else {
-      _chooserOn = false; band.style.display = 'none';
+      _chooserOn = false; band.style.display = 'none'; _sgHide();
       dismissToast();
       dismissHistory();
       if (_listening && _recognition) _recognition.stop();

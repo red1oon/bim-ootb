@@ -307,7 +307,47 @@
   // ── Main decode ──
   // ctx.storeys (optional) = the building's distinct storey strings, for exact, any-
   // language storey resolution. Omit it and storey scoping falls back to "Level N" guess.
+  // G8: a refusal carries up to 3 alternatives — built only from the user's own words + structure words, EACH decoded and answered (never a dead end)
+  const ALT_NEEDS = new Set(['unknown', 'relational', 'judgment', 'data']);
   function decode(text, ctx) {
+    const d = decode0(text, ctx);
+    if (d && d.refuse && ALT_NEEDS.has(d.needs)) d.alts = alternatives(text, d, ctx || {});
+    return d;
+  }
+  function alternatives(text, d, ctx) {
+    const P = prepare(String(text || ''), ctx), cand = [], typed = P.pre.split(' ').filter(Boolean);   // the words AS TYPED — before the typo fix ('rooms' must not become 'roofs')
+    const nouns = extractNouns(typed, P.M.classMap), disc = extractDiscipline(typed);
+    let storey = extractStoreyClause(P.pre, ctx.storeys, ctx.storeyElev);
+    const nl = nouns ? nouns.hits.map(h => h.label) : [];
+    if (storey && (storey.noElev || /[\u2013(]/.test(storey.label) || nl.indexOf(storey.label) >= 0)) storey = null;   // "the roof" the element is not the roof storey
+    const on = storey ? ' on ' + storey.label : '', dw = disc ? disc.word + ' ' : '', nn = nl.map(_plural);
+    const verb = /\b(how many|count|number of|tally|total number)\b/.test(P.pre) ? 'how many ' : 'show ';
+    if (d.needs === 'unknown') {
+      // a did-you-mean candidate keeps the user's own sentence; otherwise only the plain question of the elements/storey they named
+      // (dropping the unknown word from the sentence can change its meaning: "fire rating of the walls" is not "fire walls")
+      const un = d.unknown || [], sg = (d.suggest || []).find(x => un.indexOf(x[0]) >= 0);
+      if (sg && un.length === 1) sg[1].forEach(w => {   // only SLOT values (an element, a discipline, a material word) — 'plan' / 'price' are not what a typo of "planes" meant
+        const isNoun = !!(canon(w) || P.M.classMap[singularize(w)]);
+        if (!isNoun && !DISC_MAP[w] && !P.M.mat.has(w)) return;
+        const rep = isNoun && /s$/.test(sg[0]) ? _plural(w) : w;
+        cand.push(P.pre.replace(new RegExp('\\b' + sg[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b'), rep));
+      });
+      nn.forEach(n => cand.push(verb + n + on));
+      if (!nn.length && disc) cand.push(verb + disc.word + ' elements' + on);
+    } else if (d.needs === 'relational') {
+      if (nn.length >= 2) cand.push('compare ' + dw + nn[0] + ' vs ' + nn[1] + on);
+      nn.forEach(n => cand.push('how many ' + dw + n + on));
+    } else if (d.needs === 'judgment') nn.forEach(n => cand.push('show ' + dw + n + on));
+    else if (d.needs === 'data') nn.forEach(n => cand.push('how many ' + dw + n + on));
+    const out = [];
+    for (const q of cand) {
+      if (!q || q === P.pre || out.indexOf(q) >= 0) continue;
+      const r = decode0(q, ctx); if (r && !r.refuse && r.kind !== 'none') out.push(q);
+      if (out.length >= 3) break;
+    }
+    return out;
+  }
+  function decode0(text, ctx) {
     ctx = ctx || {};
     // §11 P7: the caller's count expression (ProvTotals.count) so provisional walked devices stay out of every count; pure default.
     const C = ctx.countExpr || 'COUNT(*)';
@@ -606,7 +646,22 @@
     } catch (e) { return null; }
   }
 
-  const api = { decode, formatResult, suggest, previewOf, SYNONYMS, DISC_MAP, singularize, scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
+  // G13: the ONE building context both callers (NL bar, Find ▸ Ask) use — mined from the loaded DB through exec(sql) (sql.js result shape). Pure: no DOM, no state.
+  function ctxFrom(exec) {
+    const q = sql => { try { const r = exec(sql); return r && r[0] ? r[0].values : []; } catch (e) { return []; } };
+    const ctx = { storeys: [], classes: [], materials: [], classCounts: {}, storeyCounts: {}, cellCounts: {}, hasQto: false, qtoUoms: [], qtoCells: {}, storeyElev: {} };
+    q('SELECT ifc_class, COUNT(*) FROM elements_meta GROUP BY ifc_class').forEach(r => { ctx.classCounts[r[0]] = r[1]; ctx.classes.push(r[0]); });
+    q('SELECT storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY storey').forEach(r => { ctx.storeyCounts[r[0]] = r[1]; ctx.storeys.push(r[0]); });
+    q('SELECT ifc_class, storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY ifc_class, storey').forEach(r => { ctx.cellCounts[r[0] + '\u0001' + r[1]] = r[2]; });
+    ctx.materials = q('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL').map(r => r[0]);
+    ctx.hasQto = q("SELECT 1 FROM sqlite_master WHERE name='qto_cache'").length > 0;
+    ctx.qtoUoms = q('SELECT DISTINCT uom FROM qto_cache').map(r => r[0]);   // G7: [] = no take-off → said so
+    q('SELECT ifc_class, uom, COUNT(*) FROM qto_cache GROUP BY ifc_class, uom').forEach(r => { ctx.qtoCells[r[0] + '\u0001' + r[1]] = r[2]; });   // suggest offers only units a class HAS
+    q("SELECT name, center_z FROM spatial_structure WHERE type = 'IfcBuildingStorey' AND center_z IS NOT NULL").forEach(r => { ctx.storeyElev[r[0]] = r[1]; });   // G6 top floor
+    return ctx;
+  }
+
+  const api = { decode, formatResult, suggest, previewOf, ctxFrom, SYNONYMS, DISC_MAP, singularize, scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.BimDecoder = api;
 })(typeof window !== 'undefined' ? window : null);

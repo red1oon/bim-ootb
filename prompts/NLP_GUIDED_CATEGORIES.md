@@ -13,6 +13,8 @@
 | No-quantity (G7) | this PR | a quantity the file lacks → refused `needs:data` (no `qto_cache` / no unit rows); no matching rows → "No results", not "0 m"; suggest offers only units a class has | `witness_nlp_noqto.js` → 8/8 + mutant |
 | Follow-up (G5) | this PR | `and on level 3?` / `what about the walls` / `and mep` = the last plan with the named slot replaced, verb kept unless restated; stated `(follow-up of: …)`; memory-only per building; nothing named / breakdown → refused | `witness_nlp_followup.js` → 12/12 + mutant |
 | Bucket-A (G6) | this PR | compare = two counts in one UNION ALL; GUID read case-sensitive from the raw text; names only with a cue, never indexed; materials keep the NULL bucket; top floor only when every storey has an elevation | `witness_nlp_bucketa.js` → 10/10 + 2 mutants |
+| Alternatives (G8) | this PR | unknown → did-you-mean slot values (user's plural) else the plain question of their nouns/storey · relational → compare / per-noun counts · judgment → show · data → counts; each decoded + answered; amber chips, tap asks | `witness_nlp_alts.js` → 8/8 + mutant |
+| Bar suggest (G13) | this PR | NL bar dropdown: amber questions + green previews (one per frame, newer keystroke cancels), ↑/↓/Enter/Esc, tap; `BimDecoder.ctxFrom` = the ONE context miner (NL bar + Ask); an answered bar question bumps the shared usage log | `witness_nlp_barsuggest.js` → 7/7 + mutant |
 Coverage probe (not a witness): `node viewer/tests/probe_nlp_63.js` over `viewer/tests/data/nlp_probe_63.json` — Terminal today: **32 ANS · 5 EMPTY · 26 REFUSE · 0 ERROR · 0 silent-wrong** (HHS 22/15/26; was 29/3/28 + 3 ERROR before G7/G6). The 63 questions are **mine**, not weighted by real use.
 Regression gold (88/92 = the unchanged base; the 4 reds are the stale `total cost` harness since cost moved to §COST_ONE_BASIS; 0 storey drift): `~/bim-compiler/sandbox_nlp/cross.js` copied, with `require('./decoder.js')`→`viewer/decoder.js`, `better-sqlite3` from `~/bim-compiler/node_modules`, buildings dir `~/bim-compiler/deploy/buildings`.
 
@@ -20,8 +22,8 @@ Regression gold (88/92 = the unchanged base; the 4 reds are the stale `total cos
 1. ✅ **G7 done** (§G7 below) — **start at 2.**
 2. ✅ **G5 done** (§G5 below) — NL bar only; Find ▸ Ask passes no `ctx.last`. **Start at 3.**
 3. ✅ **G6 done** (§G6 below): compare (two nouns / two storeys), GUID lookup, name (`named`/`called`/quoted), material breakdown + no-material, top/bottom floor by elevation (refused today on every shipped model — each has a storey without `center_z`). **Start at 4.**
-4. **Refusals → one-tap alternatives** (G8): relational → Compare/Breakdown; judgment → "show the elements to review"; unknown word → nearest slot values. Only the scope chooser does this today.
-5. **NL bar suggestion dropdown** from the same `suggest()` (the generator already lives in `decoder.js`; only Find ▸ Ask renders it today).
+4. ✅ **G8 done** (§G8 below): refusals carry up to 3 decoded-and-answered alternatives from the user's own words, shown as amber chips in the NL bar. **Start at 5.**
+5. ✅ **G13 done** (§G13 below): NL bar dropdown from the same `suggest()`/`previewOf()`, one context miner `ctxFrom` for both surfaces, shared usage log. **Next is 6 — real-use logs; nothing to build before them.**
 6. **Read the logs from REAL use before building more:** `A.nlpMissLog()` (what was refused, by `needs`) and `A.nlpUseLog()`. The relational share of the miss log decides whether an LLM tier is worth building at all (ladder below). Pareto is **unmeasured** until then.
 **Boot weight:** `decoder.js` is a boot module (38 → ~52 KB this session); G6 raised the W-BOOT-WEIGHT baseline to 4,139,981 B (main was already +0.96% from other lanes). Follow-up worth doing: load `decoder.js` on the NL bar's first open / Find ▸ Ask's first data question (both reach it through `window.BimDecoder`), which takes ~52 KB off every phone boot.
 Deferred unless usage asks: category chips / keyword chips (Find's facets already are the chips). Move `ALIAS`/`MALAY` tables to an editable JSON (Power BI "linguistic schema" lesson).
@@ -64,6 +66,21 @@ All pure SQL on `elements_meta` (+ `spatial_structure` for elevation), each a pl
 - **Top floor** — `top floor / top level / highest floor` → the highest `IfcBuildingStorey` by `spatial_structure.center_z` **when every storey has one**; then it is a storey slot (`on the top floor` = that storey). No elevation → refused `needs:'data'` ("this file has no storey elevations"). `lowest floor` symmetric. Every storey means every distinct `elements_meta.storey` except `Unknown`: HHS has `Roof Level` with no elevation, so its top floor is NOT `Level 3` → refused, honestly. The guard's W-I4b/W-I4i (`more doors than windows`, `compare level 1 and level 2`) move to the new truth (answered) and are replaced by still-relational cases (one noun vs one storey).
 - **Witness `witness_nlp_bucketa.js` (W-NLP-BUCKETA), truth = independent SQL:** B1 compare nouns == two SQL counts · B2 compare storeys == two SQL counts · B3 compare with one noun+one storey → refused relational · B4 GUID of a real row → 1 row, that guid; unknown GUID → No results; GUID case preserved · B5 `named` / quoted → == SQL LIKE; no cue → unchanged · B6 material breakdown == SQL GROUP BY incl. NULL bucket · B7 top floor == SQL MAX(center_z) storey on Terminal/HHS, refused on Duplex (no center_z) · B8 suggest never offers an element name · **MUTs:** compare drops the second operand → B1 fails; GUID lowercased → B4 fails.
 
+## G8 — every refusal offers a working alternative (spec 2026-12-04)
+- **Issue:** a refusal says why but leaves the user stuck; only the scope chooser offers a next step.
+- **Rule (pure, `decoder.js`):** a refused plan carries `d.alts` = up to 3 questions built ONLY from the words the user typed (their nouns, storey, discipline) plus the decoder's own structure words, and **each one decoded and answered** (not refused, not `none`) — never a dead end.
+  `unknown` → the question with each "did you mean" candidate in place of the word, else without the word · `relational` → `compare <a>s vs <b>s` when two nouns, `how many <n>s [on <storey>]` per noun · `judgment` → `show <n>s [on <storey>]` (the elements to review) · `data` → `how many <n>s [on <storey>]`. `action` / `schedule` / `scope` / `followup` / `choose` → none (no invented path; `choose` already has its chooser).
+- **UI:** the NL bar shows the alternatives as amber chips under the bar (the chooser band: amber = your move); a tap runs that question. Find ▸ Ask keeps its own suggestions (no change).
+- **Witness `witness_nlp_alts.js` (W-NLP-ALTS):** A1 every refusal of the 63-question probe on Terminal + HHS: every alt is answered (not refused / none) · A2 an alt uses no element word the user did not type (except a did-you-mean candidate) · A3 a did-you-mean typo → the candidate's question is offered and == decoding it · A4 relational with two nouns → a compare alt == the compare answer · A5 action / schedule / followup / scope → no alts · A6 `nlp.js` renders `d.alts` as chips whose tap runs the alt · A7 with a Find selection, an alt that would contradict it is not offered · **MUT:** decode-validation removed → A7 FAILS (measured: on the probe alone every candidate already answers, so A1 cannot catch it), else INCONCLUSIVE.
+
+## G13 — NL bar suggestions (spec 2026-12-04, NEXT 5)
+- **Issue:** the NL bar gives no guidance while typing. The generator (`suggest`) and the previews (`previewOf`) live in `decoder.js`, but only Find ▸ Ask renders them, and the two callers each mine the building context their own way (nlp.js `_nlpVocab`, find_ask.js `_dqCtx`), so they can drift.
+- **Rule:** one pure `BimDecoder.ctxFrom(exec)` mines the building context from the loaded DB through an `exec(sql)` callback (no DOM): storeys, classes, materials, class/storey/cell counts, qto units + cells, storey elevations. Both callers use it.
+  The NL bar shows a dropdown under the input while typing: `suggest(text, ctx, {max: 6})` rows, each an amber question. Its green preview is filled **one per animation frame**, and a newer keystroke cancels the rest (generation counter). Previews are cached per building + scope. ↑/↓ select a row, Enter runs the selected row (else the typed text), Esc closes the list first. A tap runs the row.
+  Ranking uses the same local usage log (`bim_nlp_use_v1`, text only, capped 200); a decoder-answered NL bar question bumps it, like an Ask tap.
+- **Boot weight:** nlp.js stays boot and stays small; no lazy bundle is pulled in.
+- **Witness `witness_nlp_barsuggest.js` (W-NLP-BARSUGGEST):** S1 `ctxFrom` == independent mining (4 DBs, every field) · S2 suggestions from `ctxFrom` == the suggest witness's ctx (same list, same previews) · S3 nlp.js renders `suggest` rows with `previewOf`, one per `requestAnimationFrame`, behind a generation guard (static) · S4 nlp.js and find_ask.js both take their context from `ctxFrom` (no second miner) · S5 the NL bar bumps the shared usage log only for an answered question · **MUT:** `ctxFrom` drops `cellCounts` → S1 FAILS, else INCONCLUSIVE.
+
 ## Design (kept, trimmed)
 - **Categories** are a *cue*, not a UI the user must use: the verb picks them (`how many`→Count, `show`→Show, `cost`, `area`, `most`, `compare`, breakdown, find-by-name/GUID, schedule). Ambiguous cue → one-tap choice, never a guess.
 - **Slots** come only from the loaded building (classes, storeys, materials, disciplines — extracted, never invented); a tapped/suggested value cannot be a typo or a language mismatch.
@@ -75,13 +92,13 @@ All pure SQL on `elements_meta` (+ `spatial_structure` for elevation), each a pl
 |---|---|---|
 | G1 | free text answers exactly as before | ✅ `witness_nlp_guard` unchanged |
 | G3 | suggestions use only words with rows | ✅ suggest B |
-| G9 | usage log local, text-only, capped | ✅ `bim_nlp_use_v1` (no export button yet) |
+| G9 | usage log local, text-only, capped | ✅ `bim_nlp_use_v1` (Ask taps + answered NL bar questions since G13; no export button yet) |
 | G11 | suggested questions + live answers | ✅ |
 | G12 | Find selection = scope | ✅ |
 | G5 | follow-up carry | ✅ `witness_nlp_followup` 12/12 |
 | G6 | compare / GUID / name / material-breakdown / top-floor | ✅ `witness_nlp_bucketa` 10/10 |
 | G7 | no `qto_cache` / no unit rows → message, not exception or "0" | ✅ `witness_nlp_noqto` 8/8 |
-| G8 | every refusal offers a working alternative | ⬜ NEXT 4 |
+| G8 | every refusal offers a working alternative | ✅ `witness_nlp_alts` 8/8 |
 | G2/G4/G10 | category chips / ambiguity chips / chips-as-slots | ⏸ deferred (Find facets are the chips) |
 **Gates are correctness only — 0 silent-wrong, SQL-equal. Coverage is reported, not gated.**
 
