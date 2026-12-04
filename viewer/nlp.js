@@ -257,6 +257,9 @@ function setupNlp(A) {
       qtoUoms: col('SELECT DISTINCT uom FROM qto_cache') };   // G7: [] when the file has no take-off → "no area quantities", not a throw
     _vocabBld = A.activeBuilding; return _vocabCache;
   }
+  // G5 follow-up carry: the LAST answered plan's parsed slots — memory only (never stored), dropped when the building changes
+  let _nlpLast = null;
+  function _lastCarry() { return _nlpLast && _nlpLast.bld === A.activeBuilding ? _nlpLast.carry : null; }
   // NL_DECODER_GUARD I9: what the decoder could not answer — LOCAL ONLY (never sent, never rows). Buckets the misses so frequency, not guesswork, decides what to build next.
   const MISS_KEY = 'bim_nlp_miss_v1', MISS_CAP = 300;
   function _nlpMissLog(text, d) {
@@ -353,7 +356,8 @@ function setupNlp(A) {
     // falls through to the legacy regex PATTERNS below. See decoder.js "HOW TO USE".
     if (typeof BimDecoder !== 'undefined') {
       try {
-        const d = BimDecoder.decode(text, Object.assign({ storeys: _nlpStoreys(), countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow() }, _nlpVocab()));
+        const d = BimDecoder.decode(text, Object.assign({ storeys: _nlpStoreys(), countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow(), last: _lastCarry() }, _nlpVocab()));
+        if (d && !d.refuse && d.kind !== 'none') _nlpLast = { bld: A.activeBuilding, carry: d.carry || null };   // G5: the next question may be a follow-up of this one
         if (d && d.refuse) {   // NL_DECODER_GUARD: said so honestly — the legacy regex below must NOT guess at it
           clearHighlights(); showToast(d.desc, null, 'warn'); if (d.needs !== 'choose') _nlpMissLog(text, d); else _showChooser(text, d);
           console.log('[NLP2026] §NLP_REFUSE needs=' + d.needs + (d.unknown && d.unknown.length ? ' unknown=' + d.unknown.join(',') : '') + ' "' + String(text).substring(0, 60) + '"');

@@ -92,7 +92,7 @@
     'value worth budget expensive most least fewest highest lowest biggest largest smallest commonest common predominant element elements type types discipline ' +
     'disciplines storey storeys story stories floor floors level levels lvl aras våning vaning plan etasje etage between and or to not except excluding other ' +
     'besides apart from ground basement cellar roof attic gf g/f area length volume by per at stuff things items objects protection top ' +
-    'here these selected highlighted selection current').split(' '));
+    'here these selected highlighted selection current about also then them those ones it').split(' '));
   const DISC_MAP = {
     structure: 'STR', structural: 'STR', str: 'STR',
     architecture: 'ARC', architectural: 'ARC', arc: 'ARC',
@@ -112,6 +112,7 @@
   function singularize(w) {
     const l = w.toLowerCase();
     if (PLURALS[l]) return PLURALS[l];
+    if (l.endsWith('ies') && l.length > 4) return l.slice(0, -3) + 'y';   // proxies → proxy (was 'proxie' → "did not understand")
     if (l.endsWith('s') && l.length > 3) return l.slice(0, -1);
     return l;
   }
@@ -257,6 +258,7 @@
     return { clean, pre, tokens, fixes, unknown, suggest, M };
   }
   const RX_FOLLOWUP = /^(and|also|what about|how about|then)\b/;
+  const RX_VERB = /\b(how many|count|number of|tally|qty|show|list|where|find|display|highlight|select|see|view|all|cost|costs|how much|price|value|worth|budget|area|length|volume|most|least|fewest|highest|lowest|biggest|largest|smallest|common)\b/;   // G5: a follow-up with its own verb keeps it
   const RX_ACTION = /\b(hide|isolate|export|delete|remove|rename|edit|print)\b/;
   const RX_JUDGE = /\b(complian\w*|enough|should|reduce|improve|recommend\w*|advise|suggest\w*|safe|safety|legal|permit\w*|optimi[sz]e)\b/;
   const RX_REL = /\b(next to|adjacent|beside|near|supporting|supported by|connected to|inside|than|versus|vs|compare|compared|difference|differ|without|rooms?|spaces?|zones?)\b|\bwith no\b/;
@@ -301,23 +303,34 @@
     if (/\b(here|these|selected|highlighted|current selection|this selection)\b/.test(P.pre) && !S)
       return refuse('scope', 'nothing is selected in Find — pick a discipline or storey there first, then ask');
     // ── GUARD: honest refusal beats a confident wrong answer ──
-    if (RX_FOLLOWUP.test(P.pre) && (!nouns || (!storey && !disc))) return refuse('followup', 'that needs the previous question — ask it in full');
+    // ── G5 follow-up carry: the slots the follow-up names replace the LAST answered plan's; the rest are kept (ctx.last = that plan's d.carry, memory-only in the caller) ──
+    let L = null, cClean = clean, cNouns = nouns, cStorey = storey, cDisc = disc, cMat = mat;
+    if (RX_FOLLOWUP.test(P.pre)) {
+      if (ctx.last && ctx.last.clean) {
+        L = ctx.last; cNouns = nouns || L.nouns; cStorey = storey || L.storey; cDisc = disc || L.disc; cMat = mat || L.mat;
+        if (!RX_VERB.test(clean)) cClean = L.clean;   // no verb of its own → the last question's verb
+      } else if (!nouns || (!storey && !disc)) return refuse('followup', 'that needs the previous question — ask it in full');
+    }
     if (RX_ACTION.test(P.pre)) return refuse('action', 'actions (hide / isolate / export) are not questions — use the toolbar');
     if (RX_JUDGE.test(P.pre)) return refuse('judgment', 'that needs engineering judgment, not a data lookup — I can list the elements to review');
     if (RX_REL.test(P.pre) || (/\bwith\b/.test(P.pre) && nouns && nouns.count >= 2)) return refuse('relational', 'relations between elements (next to / with / more than / rooms) are not answered by rules yet');
     if (RX_SCHED.test(P.pre)) return refuse('schedule', 'schedule / change questions are not answered by rules yet');
     if (P.unknown.length) return refuse('unknown', 'did not understand ' + P.unknown.map(u => '"' + u + '"').join(', ') + (P.suggest.length ? ' — did you mean ' + P.suggest.map(x => x[1].join(' / ')).join('; ') + '?' : ''), { unknown: P.unknown, suggest: P.suggest });
+    if (L && !nouns && !storey && !disc && !mat) return refuse('followup', 'say what to change from "' + L.desc + '" — a storey, an element or a discipline');   // after the unknown-word check: "and the blorps" names the word it did not know
     const fixNote = P.fixes.length ? '  (read ' + P.fixes.map(f => '"' + f[0] + '" as "' + f[1] + '"').join(', ') + ')' : '';
     // a typed slot that CONTRADICTS the selection is a question for the user, never a silent override
     if (S) {
-      if (disc && S.disciplines.length && S.disciplines.indexOf(disc.code) < 0)
-        return refuse('choose', 'Find has ' + S.disciplines.join('/') + ' selected but you typed ' + disc.word + ' — which one?',
-          { choose: [{ label: 'keep the selection: ' + S.label, scope: true }, { label: 'ask building-wide: ' + disc.word, scope: false }] });
-      if (storey && !storey.negate && storey.matched && S.storeys.length && !storey.matched.some(m => S.storeys.indexOf(m) >= 0))
-        return refuse('choose', 'Find has ' + S.storeys.join('/') + ' selected but you typed ' + storey.label + ' — which one?',
-          { choose: [{ label: 'keep the selection: ' + S.label, scope: true }, { label: 'ask building-wide: ' + storey.label, scope: false }] });
+      if (cDisc && S.disciplines.length && S.disciplines.indexOf(cDisc.code) < 0)
+        return refuse('choose', 'Find has ' + S.disciplines.join('/') + ' selected but you typed ' + cDisc.word + ' — which one?',
+          { choose: [{ label: 'keep the selection: ' + S.label, scope: true }, { label: 'ask building-wide: ' + cDisc.word, scope: false }] });
+      if (cStorey && !cStorey.negate && cStorey.matched && S.storeys.length && !cStorey.matched.some(m => S.storeys.indexOf(m) >= 0))
+        return refuse('choose', 'Find has ' + S.storeys.join('/') + ' selected but you typed ' + cStorey.label + ' — which one?',
+          { choose: [{ label: 'keep the selection: ' + S.label, scope: true }, { label: 'ask building-wide: ' + cStorey.label, scope: false }] });
     }
-    const _d = decodePlan(text, ctx, { clean, rawTokens, tokens, storey, disc, nouns, mat, C, S });
+    const _d = decodePlan(text, ctx, { clean: cClean, rawTokens, tokens, storey: cStorey, disc: cDisc, nouns: cNouns, mat: cMat, C, S });
+    // an answered plan carries its parsed slots (plain data, never rows) so the NEXT question can be a follow-up; a breakdown has nothing to carry
+    if (_d && _d.kind !== 'none' && _d.kind !== 'group') _d.carry = { desc: _d.desc, clean: cClean, nouns: cNouns, storey: cStorey, disc: cDisc, mat: cMat };
+    if (_d && _d.kind !== 'none' && L) _d.desc += ' (follow-up of: ' + L.desc + ')';
     if (_d && _d.kind !== 'none' && fixNote) _d.desc += fixNote;
     if (_d && _d.kind !== 'none' && S) { _d.desc += ' \u00b7 in ' + S.label; _d.scope = S.label; }
     return _d;
