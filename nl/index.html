@@ -12,9 +12,9 @@
 <style>
 :root { --bg: #07070f; --glass: rgba(10,10,30,0.72); --glass2: rgba(10,10,30,0.92); --line: rgba(255,255,255,0.13); --ink: #e0e0e0; --hi: #fff; --muted: #9aa4ad;
   --amber: #ffc107; --amber-bg: rgba(255,193,7,0.10); --green: #81c784; --sky: #4fc3f7; --sky-bg: rgba(79,195,247,0.10); --red: #ef9a9a; --hover: rgba(255,255,255,0.07);
-  --band-l: 58%; --body: system-ui, -apple-system, "Segoe UI", sans-serif; --mono: ui-monospace, Menlo, monospace; --fs: 13px; --fs2: 11px; }
+  --band-l: 58%; --act-line: #ffffff; --body: system-ui, -apple-system, "Segoe UI", sans-serif; --mono: ui-monospace, Menlo, monospace; --fs: 13px; --fs2: 11px; }
 @media (prefers-color-scheme: light) { :root { --bg: #e9edf1; --glass: rgba(255,255,255,0.82); --glass2: rgba(255,255,255,0.96); --line: rgba(10,10,30,0.14); --ink: #18222b; --hi: #0b1117;
-  --muted: #56636e; --amber: #a87900; --amber-bg: rgba(168,121,0,0.10); --green: #2e7d4f; --sky: #0277bd; --sky-bg: rgba(2,119,189,0.08); --red: #b3261e; --hover: rgba(10,10,30,0.05); --band-l: 48%; } }
+  --muted: #56636e; --amber: #a87900; --amber-bg: rgba(168,121,0,0.10); --green: #2e7d4f; --sky: #0277bd; --sky-bg: rgba(2,119,189,0.08); --red: #b3261e; --hover: rgba(10,10,30,0.05); --band-l: 48%; --act-line: #000000; } }
 body.present { --fs: 20px; --fs2: 15px; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -61,7 +61,12 @@ input[type=text]:focus { border-color: var(--sky); }
 .row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; cursor: pointer; border-radius: 6px; }
 .row.sel, .row:hover { background: var(--hover); }
 .band { flex: 0 0 34px; height: 12px; border-radius: 6px; background: var(--line); }
-.band.act { background: repeating-linear-gradient(45deg, var(--line) 0 4px, transparent 4px 8px); border: 1px solid var(--line); }
+.band.act { background: none; border: 2px solid var(--act-line); box-sizing: border-box; }   /* G17 (1b-b): outline = action, on every surface */
+.node.act > rect.box, .node.offact > rect.box { stroke: var(--act-line); stroke-width: 2; }
+.node.cand > rect.box { stroke: var(--amber); stroke-width: 2; }
+.node.off > rect.box { opacity: .92; }
+.node .cq-safe { fill: var(--sky); } .node .cq-changes { fill: var(--amber); } .node .cq-final { fill: var(--red); }
+.node .tick { stroke: var(--act-line); stroke-width: 2; }
 .row .t { flex: 1; color: var(--amber); }
 .row .kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
 .heads div { display: flex; gap: 10px; align-items: center; padding: 3px 8px; color: var(--muted); font-size: 13px; }
@@ -156,7 +161,7 @@ svg { display: block; }
   const core = C.create({ D: window.BimDecoder, MV: window.BimMeshVolume, HG: window.HelpGrammar, HGuid: window.HelpGuid, PT: window.ProvTotals,
     channel: 'BroadcastChannel' in window ? new BroadcastChannel('bim-nl') : null, storage: window.localStorage, log });
   const S = core.S;
-  try { const ix = await (await fetch('../viewer/help/index/en_GB.json')).json(); core.setFeatures(ix.records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '' }))); }
+  try { const ix = await (await fetch('../viewer/help/index/en_GB.json')).json(); core.setFeatures(ix.records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '', consequence: r.c || null }))); }   // G17 (1b-d): a class only when the record declares it
   catch (e) { log('features not loaded: ' + e.message); }
 
   // ── views ──
@@ -260,11 +265,13 @@ svg { display: block; }
   async function ask(q, via) {
     $('q').value = ''; const t = await core.ask(q, via);
     if (t && t.kind === 'focus') { $('q').focus(); return; }
-    if (t && t.q && (t.kind === 'answer' || t.kind === 'action' || t.kind === 'info') && mapRoot) { here = await core.locate(mapRoot, t); draw(); centre(); }   // G17 (1): the turn carries its node key
+    if (t && t.q && (t.kind === 'answer' || t.kind === 'action' || t.kind === 'info' || t.kind === 'branch') && mapRoot) { here = await core.locate(mapRoot, t);
+      if (here) here._off = t.kind === 'answer' ? core.offshoots(here, t.q) : null;   // G17 (1b-c): the other verbs on the same set grow off the answer
+      draw(); centre(); }   // G17 (1): the turn carries its node key
     refresh();
   }
   const qi = $('q');
-  qi.addEventListener('input', renderL1);
+  qi.addEventListener('input', () => { renderL1(); if (mapRoot && core.unfold(qi.value)) draw(); });   // G17 (1b-a): typing unfolds the tree
   qi.addEventListener('keydown', e => {
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) { sel = e.key === 'ArrowDown' ? Math.min(sel + 1, rows.length - 1) : Math.max(sel - 1, -1); rows.forEach((x, i) => x.r.classList.toggle('sel', i === sel)); e.preventDefault(); }
     if (e.key === 'Tab' && rows.length && qi.value.trim()) { e.preventDefault(); qi.value = rows[Math.max(sel, 0)].t; renderL1(); }
@@ -287,6 +294,7 @@ svg { display: block; }
       if (node._kids.length > show.length) { if (!node._more) node._more = { more: node, parent: node }; node._more.label = '+ ' + (node._kids.length - show.length) + ' more'; }
       node._ch = show.concat(node._kids.length > show.length ? [node._more] : []); node._ch.forEach(c => visible(c, depth + 1, out));
     } else node._ch = [];
+    if (node === here && node._off && node._off.length) { node._off.forEach(c => { c.parent = node; }); node._ch = node._ch.concat(node._off); node._off.forEach(c => visible(c, depth + 1, out)); }   // offshoots
     return out;
   }
   function place(node, st) { const H = H0 * SC, GY = GY0 * SC; if (!node._ch.length) { node.y = st.y; st.y += H + GY; } else { node._ch.forEach(c => place(c, st)); node.y = (node._ch[0].y + node._ch[node._ch.length - 1].y) / 2; } node.x = 12 + node.depth * (W0 * SC + GX0 * SC); }
@@ -307,15 +315,17 @@ svg { display: block; }
     const max = SC > 1 ? 23 : 27;
     all.forEach(n => {
       const asked = (n.q && keys.has(n.q)) || (n.act && keys.has(n.act));
-      const g = mk('g', { class: 'node' + (n.q ? ' q' : '') + (n.more ? ' more' : '') + (n.warn ? ' warn' : '') + (asked ? ' asked' : '') + (n === here ? ' here' : ''), transform: `translate(${n.x},${n.y})` });
+      const g = mk('g', { class: 'node' + (n.q ? ' q' : '') + (n.more ? ' more' : '') + (n.warn ? ' warn' : '') + (asked ? ' asked' : '') + (n === here ? ' here' : '') + (n.act ? ' act' : '') + (n.offAct ? ' offact' : '') + (n.off ? ' off' : '') + (n.cand ? ' cand' : ''), transform: `translate(${n.x},${n.y})` });
       mk('rect', { class: 'box', width: W, height: H, rx: 6 * SC }, g);
       const col = n.red ? 'hsl(0 78% var(--band-l))' : band(n.n);
       if (col) mk('rect', { x: 0, y: 0, width: 7 * SC, height: H, rx: 3, fill: col }, g);
-      else if (n.act) mk('rect', { x: 1, y: 1, width: 6 * SC, height: H - 2, rx: 3, fill: 'none', stroke: 'var(--muted)', 'stroke-dasharray': '3 2' }, g);
+      else if (n.act && n.conseq) mk('rect', { class: 'cq-' + n.conseq, x: 0, y: 0, width: 7 * SC, height: H, rx: 3 }, g);   // G17 (1b-d): declared consequence only; else no fill (neutral)
+      const dur = n.act ? core.durOf(n.act) : null, len = C.lenClass(dur);   // G17 (1b-e): measured length → 1 · 2 · 3 ticks
+      if (len) for (let i = 0; i < ({ instant: 1, seconds: 2, minute: 3 })[len]; i++) mk('line', { class: 'tick', x1: W - 10 * SC - i * 6 * SC, y1: 6 * SC, x2: W - 10 * SC - i * 6 * SC, y2: 14 * SC }, g);
       const sub = n.sub != null && n.sub !== '' ? n.sub : (n.n != null ? n.n.toLocaleString() + ' element' + (n.n === 1 ? '' : 's') : '');
       const lab = mk('text', { class: 'lab', x: 14 * SC, y: (sub || n.kids) ? 17 * SC : 25 * SC }, g); lab.textContent = n.label.length > max ? n.label.slice(0, max - 1) + '…' : n.label;
       if (sub || n.kids) { const s = mk('text', { class: 'sub', x: 14 * SC, y: 33 * SC }, g); s.textContent = (n.kids ? (n.open ? '▾ ' : '▸ ') : '') + sub; }
-      const tt = mk('title', {}, g); tt.textContent = (n.q ? 'Ask: ' + n.q : n.act ? 'Do: ' + n.act : n.label) + (n.n != null ? ' — ' + n.n.toLocaleString() + ' elements' : '') + (n.info ? ' (a count)' : '');
+      const tt = mk('title', {}, g); tt.textContent = (n.q ? (n.off ? (n.offAct ? 'Do (on these elements): ' : 'Also ask: ') : 'Ask: ') + n.q : n.act ? 'Do: ' + n.act + ' — ' + (n.conseq ? n.conseq : 'consequence not declared') + ', ' + (len ? len + ' (' + dur.toFixed(1) + ' s, measured here)' : 'not yet measured') : n.label) + (n.n != null ? ' — ' + n.n.toLocaleString() + ' elements' : '') + (n.info ? ' (a count)' : '');
       g.addEventListener('click', () => pick(n));
     });
   }
@@ -324,7 +334,8 @@ svg { display: block; }
     if (n.more) { n.more.shown = (n.more.shown || TOP) + TOP; return draw(); }
     if (n.kids) { if (!n._kids) { try { await core.grow(n); } catch (e) { log('grow: ' + e.message); return; } } n.open = !n.open; }
     if (n.act) { here = n; core.pickFeature(n.act, 'map'); refresh(); }
-    else if (n.q) { here = n; await core.ask(n.q, 'from the map'); refresh(); }
+    else if (n.off) { await ask(n.q, 'from the map'); return; }   // an offshoot = ask it (the map walks to its set)
+    else if (n.q) { here = n; const t = await core.ask(n.q, 'from the map'); here._off = t && t.kind === 'answer' ? core.offshoots(here, n.q) : null; refresh(); }
     draw(); if (n.q || n.act) centre();
   }
   async function newMap() { mapRoot = core.mapRoot(); here = null; if (mapRoot) { try { await core.grow(mapRoot); } catch (e) { log('map: ' + e.message); } } draw(); }

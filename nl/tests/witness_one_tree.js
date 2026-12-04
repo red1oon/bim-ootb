@@ -126,6 +126,68 @@ async function states(Core, b) {   // fresh · after a question · after a follo
     if (!n4) vac++;
     ok('T4', n4 > 0 && !bad.length, `${n4 - bad.length} of ${n4} follow-ups land on the class-on-storey node with the SQL count${bad.length ? ' · bad: ' + bad.join(', ') : ''}`); }
 
+  // T5: typing unfolds the tree — after every keystroke, open == root + ancestors of list 1's nodes; an empty box restores the saved set
+  const t5 = async (CoreX) => { let n = 0; const bad = [];
+    const { core } = await linked(CoreX, BS[0]); const root = core.mapRoot(), idx = core.treeIndex();
+    const before = core.openSet();
+    for (const word of ['sla', 'do', 'level 2']) {
+      for (let i = 1; i <= word.length; i++) { const typed = word.slice(0, i), r = core.unfold(typed), l1 = core.narrow(typed) || [];
+        const want = new Set([root]); l1.forEach(t => { const nd = idx.get(core.keyFor(t)); for (let p = nd && nd.parent; p; p = p.parent) want.add(p); });
+        const got = core.openSet(); n++;
+        const same = got.size === want.size && [...want].every(x => got.has(x));
+        if (!same) bad.push(`"${typed}" open ${got.size} want ${want.size}`); }
+      core.unfold(''); }
+    const after = core.openSet(), restored = after.size === before.size && [...before].every(x => after.has(x));
+    core.close(); return { n, bad, restored }; };
+  { const r = await t5(Core); if (!r.n) vac++;
+    ok('T5', r.n > 0 && !r.bad.length && r.restored, `${r.n - r.bad.length} of ${r.n} keystrokes: the open branches == the ancestors of list 1 · empty box restores the user's own set: ${r.restored}${r.bad.length ? ' · ' + r.bad.slice(0, 4).join(' | ') : ''}`); }
+
+  // T6: offshoots of "how many doors" == the other list-2 terms with its key (recomputed here), and the `show` offshoot selects SQL-many doors
+  { const h = hub(), rec = []; const b = BS[0]; const ep = h.ep(); fakeApp(ep, b); const orig = ep.onmessage; ep.onmessage = e => { rec.push(e.data); orig(e); };
+    const core = Core.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await core.start(); await core.treeReady();
+    const t = await core.ask('how many doors', 'typed'), node = core.treeIndex().get(t.key), off = core.offshoots(node, 'how many doors');
+    const ctx = core.ctxNow(), want = core.flat().filter(x => x !== 'how many doors' && !ESC.has(x) && !FEAT.some(f => f.name.toLowerCase() === x.toLowerCase()) && core.keyFor(x, ctx) === t.key);
+    const same = off.length === new Set(want).size && off.every(o => want.indexOf(o.q) >= 0);
+    const show = off.find(o => o.offAct); rec.length = 0; if (show) await core.ask(show.q, 'from the map'); await new Promise(r => setTimeout(r, 30));
+    const selN = (rec.find(m => m.type === 'select') || { guids: [] }).guids.length, truth = b.db.exec("SELECT COUNT(*) FROM elements_meta WHERE LOWER(ifc_class) LIKE '%door%'")[0].values[0][0];
+    if (!off.length) vac++;
+    ok('T6', same && off.length > 0 && !!show && selN === truth, `offshoots of "how many doors" = ${JSON.stringify(off.map(o => o.q + (o.offAct ? ' [acts]' : '')))} == the ${new Set(want).size} other terms on that set · "${show && show.q}" selects ${selN} == SQL doors ${truth}`);
+    core.close(); }
+
+  // T7: the length tick is measured — nothing before a run; a reply 120 ms after `run` → stored, instant
+  { const h = hub(), b = BS[0]; let clock = 1000; const ep = h.ep(); fakeApp(ep, b); const orig = ep.onmessage;
+    ep.onmessage = e => { orig(e); if (e.data.type === 'run') setTimeout(() => { clock += 120; ep.postMessage({ type: 'asked', q: e.data.name, from: 'viewer', summary: 'ran' }); }, 5); };
+    const core = Core.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet, now: () => clock }); await core.start(); await core.treeReady();   // the tree index floods the port at load: wait for it, then poll (no fixed sleep)
+    const f = FEAT[0].name, before = core.durOf(f); core.pickFeature(f, 'map');
+    for (let i = 0; i < 400 && core.durOf(f) === null; i++) await new Promise(r => setTimeout(r, 5));
+    const d = core.durOf(f), cls = Core.lenClass(d);
+    ok('T7', before === null && Math.abs(d - 0.12) < 1e-6 && cls === 'instant' && Core.lenClass(null) === null && Core.lenClass(5) === 'seconds' && Core.lenClass(75) === 'minute',
+      `"${f}": before any run ${before} · after a reply at +120 ms ${d} s → ${cls} · classes null/5 s/75 s → ${Core.lenClass(null)}/${Core.lenClass(5)}/${Core.lenClass(75)}`);
+    core.close(); }
+
+  // T8: every branch to depth 2 is a list-2 term; asking it opens THAT node and lists its own children
+  { let n8 = 0; const bad = [];
+    for (const b of BS) { const { core } = await linked(Core, b); const br = core.S.treeBranches || [], flat = new Set(core.flat());
+      for (const nd of br) { n8++; const inL2 = flat.has(nd.label), t = await core.ask(nd.label, 'typed'), loc = t ? await core.locate(core.mapRoot(), t) : null;
+        const kids = nd._kids || [], okKids = t && t.kind === 'branch' && t.kids === kids.length && (!kids.length || t.text.indexOf(kids[0].label) >= 0);
+        if (!(inL2 && okKids && loc === nd && nd.open)) bad.push(`${b.name} "${nd.label}": inL2=${inL2} kind=${t && t.kind} kids=${t && t.kids}/${kids.length} located=${loc === nd} open=${!!nd.open}`); }
+      core.close(); }
+    bad.slice(0, 6).forEach(x => L('  §ONE_TREE_T8_BAD ' + x)); if (!n8) vac++;
+    ok('T8', n8 > 0 && !bad.length, `${n8 - bad.length} of ${n8} branches (depth ≤ 2): a list-2 term, its answer lists its own children, the map opens it`); }
+
+  // MUT3: unfold that leaves the old branches open → T5 must FAIL
+  { const from = "walkGrown(root, function (n) { n.open = anc.has(n); n.cand = nodes.indexOf(n) >= 0; });", to = "walkGrown(root, function (n) { n.open = n.open || anc.has(n); n.cand = nodes.indexOf(n) >= 0; });";
+    const src = CORE_SRC.replace(from, to);
+    if (src === CORE_SRC) { vac++; ok('MUT3', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const r = await t5(loadCore(src)); ok('MUT3', r.bad.length > 0, `unfold keeps stale branches → T5 ${r.bad.length ? 'FAILS on ' + r.bad.length + ' keystrokes, e.g. ' + r.bad[0] : 'still passes: INCONCLUSIVE'}`); } }
+  // MUT4: offshoots that ignore the key (same first word) → T6's equality must FAIL
+  { const from = "if (keyFor(t, ctx) !== node.key) return; seen.add(t);", to = "if (t.split(' ')[0] !== String(q).split(' ')[0]) return; seen.add(t);";
+    const src = CORE_SRC.replace(from, to);
+    if (src === CORE_SRC) { vac++; ok('MUT4', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const { core } = await linked(loadCore(src), BS[0]); const t = await core.ask('how many doors', 'typed'), node = core.treeIndex().get(t.key), off = core.offshoots(node, 'how many doors');
+      const ctx = core.ctxNow(), wrong = off.filter(o => core.keyFor(o.q, ctx) !== t.key); core.close();
+      ok('MUT4', wrong.length > 0, `offshoots by first word → ${wrong.length} of ${off.length} are another set (e.g. "${wrong[0] && wrong[0].q}") — T6 would FAIL`); } }
+
   // MUT1: the verb in the key → T1 must FAIL
   { const from = "return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);", to = "return 'set:' + JSON.stringify([d.kind, pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);";
     const src = CORE_SRC.replace(from, to);
