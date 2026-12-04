@@ -39,7 +39,7 @@
     var bal = {}, a;
     if (opening) { for (a in opening) if (Object.prototype.hasOwnProperty.call(opening, a)) bal[a] = opening[a]; }
     (ops || []).forEach(function (op) {
-      if (op.op_type === CKPT_TYPE || op.op_type === REOPEN_TYPE) return;   // control ops, not postings
+      if (op.op_type === CKPT_TYPE || op.op_type === REOPEN_TYPE || op.op_type === 'PERIOD_SEAL') return;   // control ops, not postings (PERIOD_SEAL: erp_pq_seal.js, ERPSecurity §34)
       var p = op.parameters;                                                // replayOps already JSON-parses
       if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { return; } }
       if (!p) return;
