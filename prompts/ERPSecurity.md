@@ -1,4 +1,4 @@
-<!-- COPY for reading in bim-ootb. Master copy: bim-compiler prompts/ERPSecurity.md (BIMCompiler branch prompts/erpsecurity-s34 @ 20d69e59e, synced 2026-12-04). Edit the master, then re-sync this copy. Full history of ERPSecurity: bim-compiler prompts/archive/ERPSecurity_full_2026-12-04.md -->
+<!-- COPY for reading in bim-ootb. Master copy: bim-compiler prompts/ERPSecurity.md (BIMCompiler @ 4f1d6b917, synced 2026-12-04). Edit the master, then re-sync this copy. Full history: bim-compiler prompts/archive/ERPSecurity_full_2026-12-04.md -->
 # ⚠ DO NOT REMOVE — ERP SECURITY LANE (alias: **'resume security'**)
 **Scope:** defensive security of the ERP (iDempiere/ADempiere legacy AND the SQLite twin), with emphasis on **business-logic and data-borne code**, not only code CVEs. Everything here is for systems the owner controls. No tool in this lane is pointed at a third party.
 **Read the log after every run.** Exit code is not evidence. Spec-first: no implementation, including test code, without a section. Honour this block until the lane is DONE.
@@ -52,6 +52,7 @@
 | 32 | Post-quantum result | RESULT | W-PQ PASS 9/9, 2 mutants; KEYGRANT 1,470 -> 2,934 B; team_keys PASS 46, mutants 9/9 | #3684 | archive §32 |
 | 33 | KEMKEY: upgrade devices enrolled before §31 | SPEC + RESULT | W-PQ-KEMKEY PASS 6/6, 2 mutants; pre-#3684 engine reads the new ledger with 0 differences | #3689 | §33 below |
 | 34 | Hybrid seal on closed books (ECDSA + hash-based SLH-DSA) | SPEC + RESULT | W-PQ-SEAL PASS 6/6, 2 mutants; browser period-close 8/8 incl. the seal surviving a reload | (bim-ootb PR, see §34) | §34 below |
+| 35 | Key grants to ML-KEM-1024 (highest level) | SPEC + RESULT | W-PQ PASS 11/11 (PQ7 mixed levels, PQ8 wrong size refused), 2 mutants; hybrid grant 3,574 B | (bim-ootb PR, see §35) | §35 below |
 
 ## §33 KEMKEY: upgrading devices enrolled before §31 (2026-12-04; owner: "proceed"; spec written before code, result below)
 - **Issue:** a device enrolled before #3684 has no roster KEM key, so every grant to it stays classic, and a classic grant opens with the ECDH key alone (W-PQ PQ4).
@@ -120,9 +121,28 @@
 - **Limits:** a seal sealed into the live log is removed by the NEXT close's compaction like every pre-close op; it then lives in that close's downloaded archive file. Per-op signatures stay ECDSA. A forger who controls the device AND its key store can mint seals (device compromise, §20 T10).
 **Out of scope (stated):** per-op signatures stay ECDSA. Release-bundle signing (`tools/sign_bundle.js`) and the relay envelopes are a later slice. The demo `PINNED_PUBKEY` in `erp_snapshot_sign.js` is untouched.
 
+## §35 SPEC - key grants move to ML-KEM-1024 (2026-12-04; owner: "Go, as long as the film can be as I penned its title"; written before code)
+- **Why:** CIRG (§34) advises "choose the highest security level each application can support". Our grants used ML-KEM-768. 1024 is the highest level and costs about +1,000 B per hybrid grant: public key 1,568 B, ciphertext 1,568 B, against 1,184 / 1,088 B at 768.
+- **Design (agility):**
+  - NEW devices get an ML-KEM-1024 key (`dev.kemAlg = 'ml-kem-1024'`). Devices that already hold a 768 key keep it: their grants stay hybrid, at the lower level, and `pqStatus` counts them.
+  - The algorithm follows the key. The sender reads it from the recipient's key length; the recipient decapsulates with its own `kemAlg`. A ciphertext whose length does not match the recipient's algorithm is refused.
+  - The roster accepts both key sizes and both ciphertext sizes, nothing else.
+  - The 1024 KEK uses its own salt (`-pq2`), separate from the 768 one; the 768 formula is unchanged, so every existing grant still opens.
+  - Same rules for the join lane and the rollover notes.
+- **Library:** `common/lib/noble-ml-kem.js` rebuilt to export `ml_kem768` and `ml_kem1024` (same package, same provenance header).
+- **Witness W-PQ-1024:** `witness_pq_keygrant.js` extended. PQ7: a 1024 device and a 768 device in one space both open their hybrid grants, and the harvest attacker opens neither. PQ8: a ciphertext of the wrong size for its recipient is refused by the roster. Plus every PQ1-PQ6 check re-run with 1024 devices, the KEMKEY witness, and the regressions.
+- **Limit:** a device enrolled with a 768 key stays at 768 (upgrading an existing key in place is not built: KEMKEY is once per device).
+**RESULT (2026-12-04, logs `scripts/film_relay_security/logs_src/pq_witness_keygrant_1024.log`, `pq_witness_kemkey_1024.log`, `pq_team_so_browser_1024.log`, read):**
+- **W-PQ: PASS judged=11, mutants 2/2.** PQ1: 3 of 3 grants to KEM devices hybrid. PQ2: the harvest attacker tried 5 formulas per grant, including the 1024 one, and opened 0; the classic control opened. PQ7: a new device holds ML-KEM-1024 (ciphertext 2,092 base64 characters), an older device holds 768 (1,452); both read the ledger, and the attacker opened 0+0. PQ8: a wrong-size ciphertext is REFUSED by the roster (`bad-kem-ct`) and by the recipient's unwrap.
+- **Cost:** hybrid grant 3,574 B at 1024 against 2,935 B at 768 and 1,470 B classic; encapsulate 1.16 ms, decapsulate 1.32 ms; a 2-epoch join response 4,520 B.
+- **Regressions:** unchanged: W-PQ-KEMKEY 5/5, join 12, rotation 6, unwrap_memo 5, read_scope 41, opaque 17, cl3 16, team_keys 46 with the old engine, relay_metadata the same rows.
+- **Real ERP page** (`witness_team_so`): `§PQ_GRANT mode=hybrid` for both grants with 1024 keys; the same 16 green; the same pre-existing Seatbelt click timeout.
+- **Hardening:** a browser holding a cached 768-only `noble-ml-kem.js` falls back to a 768 key (logged `§PQ_KEM_LEVEL 768`), never a crash.
+- **Limit found and stated (`§PQK-K5b-MEASURED`):** the engines merged earlier the same day (#3684, #3689) accept only 768-size ciphertexts, so they cannot read a space founded by a 1024 device (20 differing ops in the witness ledger). They were live for a few hours; pages must reload to the new version. The engine every device ran before 2026-12-04 still reads the new ledger with 0 differences (`§PQK-K5a`).
+
 ---
 ## OPEN ITEMS and owner decisions pending (in full)
-- **(2026-12-04, §34) Grants to ML-KEM-1024?** CIRG advises the highest security level each application can support. Our grants use ML-KEM-768 inside a hybrid with ECDH. Moving to 1024 costs about +400 B per grant and a new key format. Owner decides; recommended: yes, as the next agile step, after the seal.
+- ~~(§34) Grants to ML-KEM-1024?~~ DECIDED 2026-12-04, owner "Go": §35.
 **Owner decisions pending (none actioned):**
 - **F2b lane tags (§30):** scalability versus a pseudonymous per-recipient volume. A coarse tag per class (HMAC of the lane key) lets a device list only its own lane. The carrier would then see how many objects sit under each tag (one pseudonymous group per recipient box and its message count; no identity, no kid). It does not remove the O(N) heads list. Alternative if that leak is unacceptable: an encrypted index object per writer (more writes, no group sizes visible).
 - **Legacy hardening (§18):** change the passwords of `system`, `superusr`, `gardenad`, `gardenusr` (and the web-service user's if default) and set `USER_PASSWORD_HASH=Y`; set `USER_LOCKING_MAX_LOGIN_ATTEMPT` and a password age; bind Jetty and Hazelcast to loopback or switch the host firewall on; publish Postgres on loopback or turn SSL on; keep the §17 role grants. None applied: they change the live pilot, and the parallel run `scripts/bridge/run_all.sh` logs in to legacy over web services, so a password change breaks the oracle until the runner config is updated. Owner's call.
@@ -194,3 +214,4 @@
 - 2026-12-04 — §33 KEMKEY spec + result (#3689): W-PQ-KEMKEY PASS 6/6, 2 mutants; two defects found and fixed before merge; FILM_QUANTUM_HARVEST.md plan written.
 - 2026-12-04 — §34 spec: the hybrid seal on closed books (ECDSA + SLH-DSA-SHA2-256s), after reading this week's lattice papers and the CIRG statement; finding: the period-close signature is never stored today.
 - 2026-12-04 — §34 RESULT: W-PQ-SEAL PASS 6/6 + 2 mutants; browser period-close 8/8 (seal survives reload); design corrected twice (op not table; pin from outside the books).
+- 2026-12-04 — §35 RESULT: ML-KEM-1024 for new devices, 768 still read; W-PQ 11/11 + 2 mutants; the same-day #3684/#3689 engines must reload (measured, stated).

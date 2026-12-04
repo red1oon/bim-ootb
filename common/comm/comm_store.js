@@ -28,7 +28,12 @@
   function _dep(n, f) { return global[n] || (typeof require === 'function' ? require('./' + f) : null); }
   var ENV = _dep('CommEnvelope', 'comm_envelope.js'), ORD = _dep('CommOrder', 'comm_order.js');
   var ROS = _dep('CommRoster', 'comm_roster.js'), ADM = _dep('CommAdmit', 'comm_admit.js');
-  var KEM = (function () { var m = global.NobleMlKem; if (!m && typeof require === 'function') { try { m = require('../lib/noble-ml-kem.js'); } catch (e) { m = null; } } return m && m.ml_kem768 ? m.ml_kem768 : null; })();      // §31: absent lib = classic grants, logged
+  var KEM = (function () { var m = global.NobleMlKem; if (!m && typeof require === 'function') { try { m = require('../lib/noble-ml-kem.js'); } catch (e) { m = null; } } return m && m.ml_kem768 ? m : null; })();      // §35: the module ({ml_kem768, ml_kem1024}); null = lib absent
+  // §35: the algorithm follows the key. 768 = base64 of 1184 B key / 1088 B ciphertext; 1024 = 1568 B / 1568 B. New devices get 1024.
+  function _kemByPk(pk) { var n = String(pk || '').length; return !KEM ? null : n === 1580 ? KEM.ml_kem768 : n === 2092 ? (KEM.ml_kem1024 || null) : null; }
+  function _ctBits(ct) { var n = String(ct || '').length; return n === 1452 ? 768 : n === 2092 ? 1024 : 0; }
+  function _devBits(dev) { return dev && dev.kemAlg === 'ml-kem-1024' ? 1024 : 768; }
+  function _kemOfDev(dev) { return !KEM ? null : _devBits(dev) === 1024 ? (KEM.ml_kem1024 || null) : KEM.ml_kem768; }      // §31: absent lib = classic grants, logged
 
   var SCHEMA = [
     'CREATE TABLE IF NOT EXISTS cl_self (kid TEXT PRIMARY KEY, space TEXT, person_uu TEXT, next_seq INTEGER, head_hash TEXT, bundled_to INTEGER)',
@@ -67,25 +72,25 @@
   async function _kek(priv, pubJwk, space, epoch, from, to, aud, kss, kct) {
     var pub = await _sub().importKey('jwk', ROS.dhOf(pubJwk), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
     var ikm = new Uint8Array(await _sub().deriveBits({ name: 'ECDH', public: pub }, priv, 256)), salt = 'bim-comm-keygrant', info = space + '|' + epoch + '|' + from + '|' + to + (aud ? '|' + aud : '');
-    if (kss) { var both = new Uint8Array(ikm.length + kss.length); both.set(ikm, 0); both.set(kss, ikm.length); ikm = both; salt += '-pq1'; info += '|' + await _shaHex(kct); }
+    if (kss) { var both = new Uint8Array(ikm.length + kss.length); both.set(ikm, 0); both.set(kss, ikm.length); ikm = both; salt += _ctBits(kct) === 1024 ? '-pq2' : '-pq1'; info += '|' + await _shaHex(kct); }      // §35: 1024 has its own salt; the 768 formula is unchanged
     var hk = await _sub().importKey('raw', ikm, 'HKDF', false, ['deriveKey']);
     return _sub().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode(salt),
       info: new TextEncoder().encode(info) }, hk, { name: 'AES-KW', length: 256 }, false, ['wrapKey', 'unwrapKey']);
   }
   async function _shaHex(t) { return Array.prototype.map.call(new Uint8Array(await _sub().digest('SHA-256', new TextEncoder().encode(String(t)))), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
   var _kemSkMemo = new WeakMap();
-  function _kemSk(dev) { var k = _kemSkMemo.get(dev); if (!k) { k = KEM.keygen(dev.kemSeed).secretKey; _kemSkMemo.set(dev, k); } return k; }
+  function _kemSk(dev) { var k = _kemSkMemo.get(dev); if (!k) { k = _kemOfDev(dev).keygen(dev.kemSeed).secretKey; _kemSkMemo.set(dev, k); } return k; }
   // one grant: { wrapped, kem_ct? }. kemPk (the recipient's roster `kem`) -> hybrid; absent -> classic, exactly as before §31
   async function _grantWrap(key, priv, pubJwk, space, epoch, from, to, aud, kemPk) {
     var kss = null, kct = null;
-    if (kemPk && KEM) { var e = KEM.encapsulate(_unb64(kemPk)); kss = e.sharedSecret; kct = _b64(e.cipherText); }
+    var K = kemPk ? _kemByPk(kemPk) : null; if (K) { var e = K.encapsulate(_unb64(kemPk)); kss = e.sharedSecret; kct = _b64(e.cipherText); }
     var out = { wrapped: _b64(await _sub().wrapKey('raw', key, await _kek(priv, pubJwk, space, epoch, from, to, aud, kss, kct), 'AES-KW')) }; if (kct) out.kem_ct = kct; return out;
   }
   async function _newSpaceKey() { return _sub().generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']); }
   async function _wrap(key, priv, pubJwk, space, epoch, from, to, aud) { return (await _grantWrap(key, priv, pubJwk, space, epoch, from, to, aud, null)).wrapped; }
   // kemCt + dev (§31): a hybrid grant opens only with the recipient's KEM secret; a classic grant (no kemCt) opens as before
   async function _unwrap(wrapped, priv, pubJwk, space, epoch, from, to, aud, kemCt, dev) {
-    var kss = null; if (kemCt) { if (!KEM || !dev || !dev.kemSeed) throw new Error('hybrid grant: no KEM secret'); kss = KEM.decapsulate(_unb64(kemCt), _kemSk(dev)); }
+    var kss = null; if (kemCt) { if (!KEM || !dev || !dev.kemSeed) throw new Error('hybrid grant: no KEM secret'); if (_ctBits(kemCt) !== _devBits(dev)) throw new Error('hybrid grant: ciphertext size does not match my KEM key'); kss = _kemOfDev(dev).decapsulate(_unb64(kemCt), _kemSk(dev)); }
     return _sub().unwrapKey('raw', _unb64(wrapped), await _kek(priv, pubJwk, space, epoch, from, to, aud, kss, kemCt), 'AES-KW', { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
   }
   async function _seal(env, key, epoch, space, aud) {       // aud (§45.11): sealed to one audience, `enc:<epoch>@<aud>:<b64>`; no aud = the space key, `enc:<epoch>:<b64>`, exactly as before
@@ -1130,14 +1135,14 @@
     var dj = await globalThis.crypto.subtle.exportKey('jwk', dk.publicKey);
     dev.dhPrivateKey = dk.privateKey; dev.dhPubJwk = { kty: dj.kty, crv: dj.crv, x: dj.x, y: dj.y }; return dev;
   }
-  // §31: the third key, ML-KEM-768 (no WebCrypto ML-KEM yet): a 64-byte seed kept in the device record like the ECDH key; kemPub (base64) is published at enroll.
+  // §31: the third key, ML-KEM (no WebCrypto ML-KEM yet; ML-KEM-1024 since §35, a device made before keeps its 768 key and kemAlg unset): a 64-byte seed kept in the device record like the ECDH key; kemPub (base64) is published at enroll.
   // Custody: extractable bytes, but code inside the page can already use the ECDH key, so the hybrid's page-level exposure is unchanged; it defends the CARRIER.
   // Lib absent -> no-op, logged once (§PQ_OFF): grants to this device stay classic.
   var _pqOffLogged = false;
   function ensureKem(dev) {
     if (dev.kemSeed && dev.kemPub) return dev;
     if (!KEM) { if (!_pqOffLogged) { _pqOffLogged = true; console.log('§PQ_OFF noble-ml-kem.js not loaded: this device gets no KEM key, grants to it stay classic'); } return dev; }
-    var seed = globalThis.crypto.getRandomValues(new Uint8Array(64)); dev.kemSeed = seed; dev.kemPub = _b64(KEM.keygen(seed).publicKey); return dev;
+    var seed = globalThis.crypto.getRandomValues(new Uint8Array(64)); if (KEM.ml_kem1024) { dev.kemAlg = 'ml-kem-1024'; dev.kemPub = _b64(KEM.ml_kem1024.keygen(seed).publicKey); } else { dev.kemPub = _b64(KEM.ml_kem768.keygen(seed).publicKey); console.log('§PQ_KEM_LEVEL 768 (a cached noble-ml-kem.js without ML-KEM-1024)'); } dev.kemSeed = seed; return dev;      // §35: new keys are ML-KEM-1024
   }
   // a new space: the founder's genesis params and the space id they hash to (the invite)
   async function newSpace(name, founder, personUu, personName, adRoleId, nsOpts) {

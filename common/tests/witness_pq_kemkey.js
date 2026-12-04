@@ -10,7 +10,7 @@
  *      the device reads an op written after the rotation, newest_hybrid is true. The old epoch's classic grant stays on the carrier: printed as the stated limit.
  *   K4 a device with no KEM seed stays in devices_no_kem; pqRotate grants it classic, logged; newest_hybrid stays false (honest status)
  *   K5a the engine before #3684 (git archive 0c84e814) syncs the new ledger from an empty store without throwing; every non-KEMKEY op keeps its verdict
- *   K5b the #3684 engine (8b1a2a13: hybrid grants, no KEMKEY) differs ONLY on hybrid grants to KEMKEY-upgraded devices (stated, transient until pages reload)
+ *   K5b MEASURED (not judged since §35): what the same-day #3684 engine (8b1a2a13) makes of the ledger; with ML-KEM-1024 founders it refuses the 1024 grants (stated limit)
  * Mutants (a mutated COPY, never the product): M1 the roster accepts a KEMKEY from any author -> K2 must FAIL; M2 the engine skips the self-publish -> K1 must FAIL.
  * Verdict §PQK-VERDICT PASS | FAIL | INCONCLUSIVE.   Run: SQLJS_DIR=<sql.js dir> [PQK_PRE31_REF=<ref> PQK_3684_REF=<ref>] node common/tests/witness_pq_kemkey.js [bim-ootb dir] | tee <log> */
 'use strict';
@@ -124,8 +124,10 @@ async function k1(w) {      // returns { first, second, rosterKem }
   }
   var pre = await oldRead(process.env.PQK_PRE31_REF || '0c84e814'), mid = await oldRead(process.env.PQK_3684_REF || '8b1a2a13');
   ok('K5a', 'the engine every device ran BEFORE the hybrid grants (' + (pre.ref || '?').slice(0, 8) + ', pre-#3684) folds the new ledger without throwing; every non-KEMKEY op keeps its verdict; it places NO KEMKEY op, so its host page never projects one', !pre.err && pre.diffs.length === 0 && pre.kemPlaced === 0, pre.err || ('ops new/old ' + newF.order.length + '/' + pre.ops + ', differing ' + pre.diffs.length + ', KEMKEY ops ' + Object.keys(kemHashes).length + ', placed by the old engine ' + pre.kemPlaced));
+  // K5b, MEASURED not judged (§35): the same-day engines (#3684 hybrid grants, #3689 KEMKEY) accept only 768-size ciphertexts; since §35 new devices hold
+  // ML-KEM-1024 keys, so such an engine refuses the 1024 grants and, through them, much of a space founded by a 1024 device. Stated limit: those pages must reload.
   var onlyGrants = !mid.err && mid.diffs.every(function (d) { return d.type === 'KEYGRANT' && d.kem_ct && upgraded[d.kid]; });
-  ok('K5b', 'the #3684 engine (' + (mid.ref || '?').slice(0, 8) + ', hybrid grants without KEMKEY) differs ONLY on hybrid grants to KEMKEY-upgraded devices (its roster wants a kem it cannot learn): a stated, transient limit until those pages reload', onlyGrants, mid.err || (mid.diffs.length + ' differing op(s), all hybrid grants to upgraded devices: ' + onlyGrants));
+  console.log('§PQK-K5b-MEASURED the same-day #3684 engine (' + (mid.ref || '?').slice(0, 8) + ') on this ledger: ' + (mid.err || (mid.diffs.length + ' differing op(s); only hybrid grants to upgraded devices: ' + onlyGrants)) + ' - stated limit (ERPSecurity §35): pages running #3684/#3689 must reload to read a space founded by an ML-KEM-1024 device');
   // mutants
   var EM1 = loadAt(copyTree(M1)), wm1 = await worldA(EM1, []), fk = Buffer.from(KEM.keygen(new Uint8Array(nodeCrypto.randomBytes(64))).publicKey).toString('base64');
   var am1 = await wm1.SH.author({ target: { table: 'comm_device_kem', uu: await EM1.ROS.kemUU(wm1.sp.space, wm1.O.kid) }, refs: [await EM1.ROS.devUU(wm1.O.kid)], body: { op_type: 'KEMKEY', params: { kid: wm1.O.kid, kem_pk: fk } } }), vm1 = await verdictOf(wm1.SH, am1.hash);
