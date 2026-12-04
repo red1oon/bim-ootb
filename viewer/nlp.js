@@ -352,6 +352,14 @@ function setupNlp(A) {
       _chooserOn = false; _renderBand(); executeQuery(text);
     })));
   }
+  // G8: a refusal's alternatives as amber chips (your move) — each was decoded and answered by the decoder; a tap asks it
+  function _showAlts(alts) {
+    _chooserOn = true; band.innerHTML = ''; band.style.display = 'flex';
+    alts.forEach(q => band.appendChild(_bandChip(q, () => {
+      _chooserOn = false; _renderBand(); const i = document.getElementById('nlp-input'); if (i) i.value = q; executeQuery(q);
+    }, 'Try this question instead')));
+    console.log('[NLP2026] §NLP_ALTS n=' + alts.length + ' ' + JSON.stringify(alts).substring(0, 160));
+  }
   function executeQuery(text) {
     if (!A.db) { showToast('No building loaded', null, 'warn'); return; }
     // NLP2026: typed natural-language decoder (decoder.js). Tries first; on no-match it
@@ -361,7 +369,8 @@ function setupNlp(A) {
         const d = BimDecoder.decode(text, Object.assign({ storeys: _nlpStoreys(), countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow(), last: _lastCarry() }, _nlpVocab()));
         if (d && !d.refuse && d.kind !== 'none') _nlpLast = { bld: A.activeBuilding, carry: d.carry || null };   // G5: the next question may be a follow-up of this one
         if (d && d.refuse) {   // NL_DECODER_GUARD: said so honestly — the legacy regex below must NOT guess at it
-          clearHighlights(); showToast(d.desc, null, 'warn'); if (d.needs !== 'choose') _nlpMissLog(text, d); else _showChooser(text, d);
+          clearHighlights(); showToast(d.desc, null, 'warn');
+          if (d.needs === 'choose') _showChooser(text, d); else { _nlpMissLog(text, d); if (d.alts && d.alts.length) _showAlts(d.alts); }
           console.log('[NLP2026] §NLP_REFUSE needs=' + d.needs + (d.unknown && d.unknown.length ? ' unknown=' + d.unknown.join(',') : '') + ' "' + String(text).substring(0, 60) + '"');
           return;
         }
