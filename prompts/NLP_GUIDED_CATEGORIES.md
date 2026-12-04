@@ -18,6 +18,7 @@
 Coverage probe (not a witness): `node viewer/tests/probe_nlp_63.js` over `viewer/tests/data/nlp_probe_63.json` — Terminal today: **32 ANS · 5 EMPTY · 26 REFUSE · 0 ERROR · 0 silent-wrong** (HHS 22/15/26; was 29/3/28 + 3 ERROR before G7/G6). The 63 questions are **mine**, not weighted by real use.
 Regression gold (88/92 = the unchanged base; the 4 reds are the stale `total cost` harness since cost moved to §COST_ONE_BASIS; 0 storey drift): `~/bim-compiler/sandbox_nlp/cross.js` copied, with `require('./decoder.js')`→`viewer/decoder.js`, `better-sqlite3` from `~/bim-compiler/node_modules`, buildings dir `~/bim-compiler/deploy/buildings`.
 
+**▶ GOVERNING DECISION (2026-12-04): §G16 — the NL lives in ONE separate NL tab; main tabs stay as they are and expose only an app port. Build G16 (1)→(4) first; G14 (b)(d)(e) land in the NL tab.** Cost m² from the meshes: built on branch `feat/cost-mesh-area`, HELD until the Modeller's `pricedRowsFor` follows the same rule (one cost basis) + owner calls on walls net/gross and plates.
 **NEXT, in order (each = a slot/rule + a named witness vs independent SQL + a mutant; spec-first):**
 1. ✅ **G7 done** (§G7 below) — **start at 2.**
 2. ✅ **G5 done** (§G5 below) — NL bar only; Find ▸ Ask passes no `ctx.last`. **Start at 3.**
@@ -81,6 +82,22 @@ All pure SQL on `elements_meta` (+ `spatial_structure` for elevation), each a pl
   Ranking uses the same local usage log (`bim_nlp_use_v1`, text only, capped 200); a decoder-answered NL bar question bumps it, like an Ask tap.
 - **Boot weight:** nlp.js stays boot and stays small; no lazy bundle is pulled in.
 - **Witness `witness_nlp_barsuggest.js` (W-NLP-BARSUGGEST):** S1 `ctxFrom` == independent mining (4 DBs, every field) · S2 suggestions from `ctxFrom` == the suggest witness's ctx (same list, same previews) · S3 nlp.js renders `suggest` rows with `previewOf`, one per `requestAnimationFrame`, behind a generation guard (static) · S4 nlp.js and find_ask.js both take their context from `ctxFrom` (no second miner) · S5 the NL bar bumps the shared usage log only for an answered question · **MUT:** `ctxFrom` drops `cellCounts` → S1 FAILS, else INCONCLUSIVE.
+
+## G16 — the NL tab: ONE interface tab over the apps (owner decision 2026-12-04, separation of concern)
+**Owner:** *"what is at present in the main tabs, remains so. It is just this new NL tab that will interface all we are doing. Separation of concern"* — and the precedent: *"For ERP, it is a new tab and its interacting with the CtxHelp panel will show in the standard tab."*
+- **Main tabs stay as they are** (the viewer incl. its NL bar G1–G15, the ERP incl. its How To widget). No new NL features are built into them; each gets only a thin **app port**.
+- **The NL tab owns the interface:** understanding (decoder.js + the help core), the two shortlists, the menu map, the conversation, model health, trails, voice later. The two preview pages (`reports/nl_two_lists.html`, `reports/nl_map.html`) grow into this one tab. G14 (b) feature rows, (d) acting on an answer and (e) voice are built HERE, not in nlp.js.
+- **The app port** (in each main tab; the viewer's already exists as the `bim-nl` block in nlp.js) answers a FIXED message set over `BroadcastChannel('bim-nl')` (same site, same browser, no server):
+  - `hello` / `hello-back {app, building, dbUrl, elements}` — the NL tab follows whatever building the main tab has open (the map's hard-wired HHS goes away);
+  - `query {id, sql, params}` → `{id, columns, rows}` — **SELECT only** (the existing classifier `erp/sql_lens.js` `Lens.classify`), row-capped, read-only: the NL tab runs its decoder plans over the main tab's OWN loaded DB, so no second 75 MB copy and no drift;
+  - `run {name}` → a registry feature by EXACT name (built, G14 link); irreversible features are confirmed in the main tab, where the effect is seen;
+  - `select {guids}` → highlight + frame through the existing select path;
+  - `ask {q}` / `asked {q, summary}` (built) — kept.
+  The ERP port: the same messages over the ERP's dictionary (windows, document actions, the How To core) — after the viewer port.
+- **Why it helps operations:** the main tab keeps the screen and the GPU; the NL tab is light (no 3D) and can sit on a second screen as the control and overview console; trails are replayable procedures (a QA routine anyone can follow); later one channel joins the viewer, the ERP and the NL tab.
+- **Limits (said, not hidden):** one browser on one device (BroadcastChannel); a phone has no side-by-side tabs (there the NL tab is a sheet); a phone as a remote needs a relay — not built.
+- **Build order (each: spec section, a named witness vs independent truth + mutant, one PR):** (1) the viewer port: `hello-back` with the building, `query` SELECT-only + cap, `select`; witness W-NL-PORT (refuses non-SELECT incl. comment/CTE tricks, caps rows, exact names, a mutant that lets an UPDATE through must FAIL) · (2) the NL tab page = talk box + map in one tab, its data through `query` (no DB download when a viewer is open; a stand-alone fallback loads the file the viewer announced); witness W-NL-TAB (the tab follows a building change; answers == the main tab's own decoder over the same DB) · (3) an "open the NL tab" entry + a linked indicator in the main tab (the one viewer change besides the port) · (4) the ERP port.
+**In-house precedent:** the ERP's companion help (How To / CtxHelp) and the existing channels `bim-zoom-across` (ERP ↔ viewer) and `bim_erp`.
 
 ## G14 — the NL is an extension of the help core; voice later, with a per-turn short list (STUDY + SPEC, 2026-12-04; nothing built)
 **Owner direction (2026-12-04):** an interactive NL that reads as a narrow AI in action — it runs the app's features and works out missing data; ERP already has the help context, so the NL should be a mere extension; later, voice so the user converses hands-free, using *the short list of keywords as it progresses in the conversation*.
