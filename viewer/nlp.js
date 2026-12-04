@@ -249,12 +249,14 @@ function setupNlp(A) {
 
   // NL_DECODER_GUARD I3/I5: vocabulary mined from THIS building's own rows (extracted, never invented) — classes become nouns, material words become filters.
   let _vocabCache = null, _vocabBld = null;
+  // G6: storey elevations (spatial_structure.center_z) — "top floor" is answered only when every storey has one
+  function _nlpElev() { const o = {}; try { const r = A.db.exec("SELECT name, center_z FROM spatial_structure WHERE type = 'IfcBuildingStorey' AND center_z IS NOT NULL"); if (r[0]) r[0].values.forEach(v => { o[v[0]] = v[1]; }); } catch (e) { /* no table: no elevations */ } return o; }
   function _nlpVocab() {
     if (!A.db) return { classes: [], materials: [] };
     if (_vocabCache && _vocabBld === A.activeBuilding) return _vocabCache;
     const col = q => { try { const r = A.db.exec(q); return r[0] ? r[0].values.map(v => v[0]) : []; } catch (e) { return []; } };
     _vocabCache = { classes: col('SELECT DISTINCT ifc_class FROM elements_meta'), materials: col('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL'),
-      qtoUoms: col('SELECT DISTINCT uom FROM qto_cache') };   // G7: [] when the file has no take-off → "no area quantities", not a throw
+      qtoUoms: col('SELECT DISTINCT uom FROM qto_cache'), storeyElev: _nlpElev() };   // G7: [] when the file has no take-off → "no area quantities", not a throw
     _vocabBld = A.activeBuilding; return _vocabCache;
   }
   // G5 follow-up carry: the LAST answered plan's parsed slots — memory only (never stored), dropped when the building changes

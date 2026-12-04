@@ -92,7 +92,8 @@
     'value worth budget expensive most least fewest highest lowest biggest largest smallest commonest common predominant element elements type types discipline ' +
     'disciplines storey storeys story stories floor floors level levels lvl aras våning vaning plan etasje etage between and or to not except excluding other ' +
     'besides apart from ground basement cellar roof attic gf g/f area length volume by per at stuff things items objects protection top ' +
-    'here these selected highlighted selection current about also then them those ones it').split(' '));
+    'here these selected highlighted selection current about also then them those ones it ' +
+    'more fewer less than vs versus compare compared comparison difference material materials breakdown assigned without no with uppermost bottom').split(' '));
   const DISC_MAP = {
     structure: 'STR', structural: 'STR', str: 'STR',
     architecture: 'ARC', architectural: 'ARC', arc: 'ARC',
@@ -147,7 +148,7 @@
     return {
       sql: hits.length === 1 ? hits[0].sql : '(' + hits.map(h => h.sql).join(' OR ') + ')',
       params: hits.flatMap(h => h.params),
-      label: hits.map(h => h.label).join(' + '), count: hits.length,
+      label: hits.map(h => h.label).join(' + '), count: hits.length, hits,
     };
   }
   function extractDiscipline(tokens) {
@@ -157,10 +158,13 @@
   // ── storey targets the user named: numbers (incl. range), ground, roof, basement ──
   const WORDNUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
     first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 };
+  const RX_TOPFLOOR1 = /\b(top|highest|uppermost|lowest|bottom)\s+(?:floor|level|storey|story)\b/, RX_TOPFLOOR = new RegExp(RX_TOPFLOOR1.source, 'g');
   function storeyTargets(text) {
     const r = text.match(/between\s+(?:level|floor|storey|lvl)?\s*(\d+)\s+(?:and|to|[-–])\s+(?:level\s+)?(\d+)/i);
     if (r) { let lo = +r[1], hi = +r[2]; if (lo > hi) { const t = lo; lo = hi; hi = t; }
       const out = []; for (let i = lo; i <= hi; i++) out.push({ kind: 'num', n: i }); return { targets: out, label: `level ${lo}–${hi}` }; }
+    const tb = text.match(RX_TOPFLOOR1);   // G6: top / bottom storey by ELEVATION (resolved in extractStoreyClause; refused when the file has none)
+    if (tb) return { targets: [{ kind: /^(top|highest|uppermost)$/.test(tb[1]) ? 'top' : 'bottom' }], label: (/^(top|highest|uppermost)$/.test(tb[1]) ? 'top' : 'bottom') + ' floor' };
     if (/\bground(\s+floor)?\b|\bg\/?f\b/.test(text)) return { targets: [{ kind: 'ground' }], label: 'ground floor' };
     if (/\bbasement\b|\bcellar\b/.test(text)) return { targets: [{ kind: 'basement' }], label: 'basement' };
     let m = text.match(/(?:level|floor|storey|story|lvl|aras|våning|vaning|plan|etasje|etage)\s*([0-9]+)/i)
@@ -180,10 +184,17 @@
     return false;
   }
   // ── storey clause: adaptive when ctx.storeys given, else legacy LIKE fallback ──
-  function extractStoreyClause(text, storeys) {
+  function extractStoreyClause(text, storeys, elev) {
     const t = storeyTargets(text);
     if (!t) return null;
     const negate = /\b(not|except|excluding|other than|apart from|besides)\b/.test(text);
+    const tk = t.targets[0].kind;
+    if (tk === 'top' || tk === 'bottom') {   // only when EVERY named storey has an elevation — a storey without one could be the top (HHS 'Roof Level')
+      const named = (storeys || []).filter(x => x && !/^unknown$/i.test(x));
+      if (!elev || !named.length || !named.every(x => typeof elev[x] === 'number')) return { noElev: true, sql: '1=0', params: [], label: t.label };
+      const pick = named.reduce((a, b) => (tk === 'top' ? elev[b] > elev[a] : elev[b] < elev[a]) ? b : a);
+      return { sql: `storey ${negate ? 'NOT IN' : 'IN'} (?)`, params: [pick], label: (negate ? 'not ' : '') + t.label + ' (' + pick + ')', negate, matched: [pick], byElev: true };
+    }
     if (storeys && storeys.length) {
       const matched = storeys.filter(s => s && t.targets.some(tg => matchStorey(s, tg)));
       const label = (negate ? 'not ' : '') + t.label;
@@ -197,6 +208,19 @@
     return { sql, params: parts, label: (negate ? 'not ' : '') + t.label, negate };
   }
 
+
+  // G6 compare: every storey the text names, each resolved by the same resolver ("level 1 and 2": a bare number continues the numbered mention)
+  function storeyMentions(text, storeys, elev) {
+    const re = /\b(?:level|floor|storey|story|lvl|aras|våning|vaning|plan|etasje|etage)\s*\d+\b|\b(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s+(?:floor|storey|level)\b|\bground(?:\s+floor)?\b|\bbasement\b|\broof\b|\b(?:top|highest|uppermost|lowest|bottom)\s+(?:floor|level|storey|story)\b/g;
+    const out = text.match(re) || [];
+    const bare = text.match(/\b(?:level|floor|storey|aras|lvl)\s*\d+\s+(?:and|vs|versus|or|with)\s+(\d+)\b/);
+    if (bare && out.length === 1) out.push('level ' + bare[1]);
+    return out.map(x => extractStoreyClause(x, storeys, elev)).filter(Boolean);
+  }
+  const NOMAT = '(no material assigned)';
+  const RX_GUID = /(?:^|[^0-9A-Za-z_$])([0-9A-Za-z_$]{22})(?=$|[^0-9A-Za-z_$])/g;
+  const RX_CMP = /\b(than|versus|vs|compare|compared|comparison|difference|differ)\b/, RX_CMP_ALL = new RegExp(RX_CMP.source, 'g');
+  const RX_NOMAT = /\b(?:with\s+no|without(?:\s+a(?:ny)?)?|no)\s+materials?(?:\s+assigned)?\b/;
 
   // ═══ NL_DECODER_GUARD (prompts/NLP_DECODER_GUARD.md) — never answer a question we did not understand ═══
   // Damerau-Levenshtein ≤ 1 (substitution / insertion / deletion / adjacent swap)
@@ -240,7 +264,7 @@
     clean = tokens.join(' ').replace(/\bhow many\b/g, 'how many');           // 'how many' may be two Malay tokens already folded
     tokens = clean.split(' ').filter(Boolean);
     const pre = clean;   // refusal cues are read BEFORE typo-fixing: 'rooms' must not be "corrected" to 'roofs'
-    const topOk = /\btop(?!\s+(?:floor|level|storey|story))\b/.test(clean);
+    const topOk = /\btop\b/.test(clean);   // G6: "top floor" is a storey (by elevation), "top" alone a rank word
     const fixes = [], unknown = [], suggest = [];
     const vocab = new Set(STATIC_VOCAB); Object.keys(M.classMap).forEach(k => vocab.add(k)); M.mat.forEach(w => vocab.add(w));
     tokens = tokens.map(t => {
@@ -287,17 +311,30 @@
     ctx = ctx || {};
     // §11 P7: the caller's count expression (ProvTotals.count) so provisional walked devices stay out of every count; pure default.
     const C = ctx.countExpr || 'COUNT(*)';
-    const P = prepare(text, ctx), clean = P.clean, M = P.M;
-    if (!clean) return { kind: 'none', desc: 'empty' };
+    // ── G6 pre-pass on the RAW text: an IFC GUID (case-sensitive) and a name the user QUOTED or cued (named / called) are values, not words to understand ──
+    let raw = String(text || '');
+    const guids = []; raw = raw.replace(RX_GUID, (m0, g) => { if (/[0-9_$]/.test(g) || (/[A-Z]/.test(g) && /[a-z]/.test(g))) { guids.push(g); return m0.slice(0, m0.length - 22) + ' '; } return m0; });
+    let nameV = null;
+    raw = raw.replace(/(?:\b(?:named|called)\s+)?["\u201c]([^"\u201d]{1,60})["\u201d]/i, (m0, v) => { nameV = v.trim(); return ' '; });
+    if (!nameV) raw = raw.replace(/\b(named|called)\s+([^\s?.,!;:]+)/i, (m0, cue, v) => { nameV = v; return ' '; });
+    const P = prepare(raw, ctx), M = P.M, clean = P.clean || (guids.length || nameV ? 'show' : '');   // a bare GUID / quoted name is a lookup
+    if (!clean && !guids.length && !nameV) return { kind: 'none', desc: 'empty' };
     const rawTokens = P.tokens;
     const tokens = rawTokens.filter(w => !FILLER.has(w));
 
-    const storey = extractStoreyClause(clean, ctx.storeys);
+    const storey = extractStoreyClause(clean, ctx.storeys, ctx.storeyElev);
     const disc = extractDiscipline(rawTokens);
     const nouns = extractNouns(rawTokens, M.classMap);
     // material filter, mined from the DB's own material_name words (NL_DECODER_GUARD I5)
     const matWords = rawTokens.filter(t => !canon(t) && !DISC_MAP[t] && !GLUE.has(t) && !FILLER.has(t) && !WORDNUM[t] && !/^\d/.test(t) && !M.classMap[singularize(t)] && (M.mat.has(t) || M.mat.has(singularize(t))));
-    const mat = matWords.length ? { sql: '(' + matWords.map(() => 'LOWER(material_name) LIKE ?').join(' OR ') + ')', params: matWords.map(w => '%' + w + '%'), label: 'material ' + matWords.join('/') } : null;
+    const fparts = [];   // element filters, ANDed: material words · no material · name · GUID (G6)
+    if (matWords.length) fparts.push({ k: 'mat', sql: '(' + matWords.map(() => 'LOWER(material_name) LIKE ?').join(' OR ') + ')', params: matWords.map(w => '%' + w + '%'), label: 'material ' + matWords.join('/') });
+    const noMat = RX_NOMAT.test(clean);
+    if (noMat) fparts.push({ k: 'nomat', sql: "(material_name IS NULL OR material_name = '')", params: [], label: 'with no material assigned' });
+    if (nameV) fparts.push({ k: 'name', sql: 'LOWER(element_name) LIKE ?', params: ['%' + nameV.toLowerCase() + '%'], label: 'named "' + nameV + '"' });
+    if (guids.length) fparts.push({ k: 'guid', sql: 'guid IN (' + guids.map(() => '?').join(',') + ')', params: guids.slice(), label: 'element ' + guids.join(', ') });
+    const mat = fparts.length ? { sql: fparts.map(f => f.sql).join(' AND '), params: fparts.flatMap(f => f.params), label: fparts.map(f => f.label).join(' '), kinds: fparts.map(f => f.k) } : null;
+    const preNoMat = noMat ? P.pre.replace(RX_NOMAT, ' ') : P.pre;   // "with no material" is a filter, not the relational "with no"
 
     const S = scopeParts(ctx.scope);
     if (/\b(here|these|selected|highlighted|current selection|this selection)\b/.test(P.pre) && !S)
@@ -313,9 +350,18 @@
     }
     if (RX_ACTION.test(P.pre)) return refuse('action', 'actions (hide / isolate / export) are not questions — use the toolbar');
     if (RX_JUDGE.test(P.pre)) return refuse('judgment', 'that needs engineering judgment, not a data lookup — I can list the elements to review');
-    if (RX_REL.test(P.pre) || (/\bwith\b/.test(P.pre) && nouns && nouns.count >= 2)) return refuse('relational', 'relations between elements (next to / with / more than / rooms) are not answered by rules yet');
+    // ── G6 compare: two element nouns (shared storey) OR two storeys (shared noun) → two counts; anything else with a compare cue stays relational ──
+    let cmp = null;
+    if (RX_CMP.test(preNoMat) && !RX_REL.test(preNoMat.replace(RX_CMP_ALL, ' '))) {
+      if (nouns && nouns.count === 2) cmp = { by: 'noun', ops: nouns.hits.map(h => ({ label: h.label, sql: h.sql, params: h.params })) };
+      else if (!nouns || nouns.count === 1) { const ms = storeyMentions(clean, ctx.storeys, ctx.storeyElev); if (ms.length === 2) cmp = { by: 'storey', ops: ms.map(m => ({ label: m.label, sql: m.sql, params: m.params, noElev: m.noElev })) }; }
+    }
+    if (!cmp && RX_CMP.test(preNoMat) && !RX_REL.test(preNoMat.replace(RX_CMP_ALL, ' ')))
+      return refuse('relational', 'a comparison needs two sides — two elements ("doors vs windows") or two storeys ("level 1 vs level 2")');
+    if (!cmp && (RX_REL.test(preNoMat) || (/\bwith\b/.test(preNoMat) && !noMat && nouns && nouns.count >= 2))) return refuse('relational', 'relations between elements (next to / with / more than / rooms) are not answered by rules yet');
     if (RX_SCHED.test(P.pre)) return refuse('schedule', 'schedule / change questions are not answered by rules yet');
     if (P.unknown.length) return refuse('unknown', 'did not understand ' + P.unknown.map(u => '"' + u + '"').join(', ') + (P.suggest.length ? ' — did you mean ' + P.suggest.map(x => x[1].join(' / ')).join('; ') + '?' : ''), { unknown: P.unknown, suggest: P.suggest });
+    if ((cStorey && cStorey.noElev) || (cmp && cmp.ops.some(o => o.noElev))) return refuse('data', 'this file has no elevation for every storey, so the top / bottom floor cannot be known — name the storey, e.g. "level 3"');
     if (L && !nouns && !storey && !disc && !mat) return refuse('followup', 'say what to change from "' + L.desc + '" — a storey, an element or a discipline');   // after the unknown-word check: "and the blorps" names the word it did not know
     const fixNote = P.fixes.length ? '  (read ' + P.fixes.map(f => '"' + f[0] + '" as "' + f[1] + '"').join(', ') + ')' : '';
     // a typed slot that CONTRADICTS the selection is a question for the user, never a silent override
@@ -327,9 +373,9 @@
         return refuse('choose', 'Find has ' + S.storeys.join('/') + ' selected but you typed ' + cStorey.label + ' — which one?',
           { choose: [{ label: 'keep the selection: ' + S.label, scope: true }, { label: 'ask building-wide: ' + cStorey.label, scope: false }] });
     }
-    const _d = decodePlan(text, ctx, { clean: cClean, rawTokens, tokens, storey: cStorey, disc: cDisc, nouns: cNouns, mat: cMat, C, S });
+    const _d = decodePlan(text, ctx, { clean: cStorey && cStorey.byElev ? cClean.replace(RX_TOPFLOOR, ' ') : cClean, rawTokens, tokens, storey: cStorey, disc: cDisc, nouns: cNouns, mat: cMat, C, S, cmp, noMat });
     // an answered plan carries its parsed slots (plain data, never rows) so the NEXT question can be a follow-up; a breakdown has nothing to carry
-    if (_d && _d.kind !== 'none' && _d.kind !== 'group') _d.carry = { desc: _d.desc, clean: cClean, nouns: cNouns, storey: cStorey, disc: cDisc, mat: cMat };
+    if (_d && _d.kind !== 'none' && _d.kind !== 'group' && _d.kind !== 'compare') _d.carry = { desc: _d.desc, clean: cClean, nouns: cNouns, storey: cStorey, disc: cDisc, mat: cMat };
     if (_d && _d.kind !== 'none' && L) _d.desc += ' (follow-up of: ' + L.desc + ')';
     if (_d && _d.kind !== 'none' && fixNote) _d.desc += fixNote;
     if (_d && _d.kind !== 'none' && S) { _d.desc += ' \u00b7 in ' + S.label; _d.scope = S.label; }
@@ -337,13 +383,36 @@
   }
 
   function decodePlan(text, ctx, X) {
-    const { clean, rawTokens, tokens, storey, disc, nouns, mat, C, S } = X;
+    const { clean, rawTokens, tokens, storey, disc, nouns, mat, C, S, cmp, noMat } = X;
+    // ── G6 COMPARE: one UNION ALL of the two counts, shared filters on both sides ──
+    if (cmp) {
+      const sh = [], sp = [], bits = [];
+      if (cmp.by === 'storey' && nouns) { sh.push(nouns.sql); sp.push(...nouns.params); bits.push(nouns.label); }
+      if (cmp.by === 'noun' && storey) { sh.push(storey.sql); sp.push(...storey.params); bits.push(storey.label); }
+      if (mat) { sh.push(mat.sql); sp.push(...mat.params); bits.push(mat.label); }
+      if (disc) { sh.push('discipline = ?'); sp.push(disc.code); bits.push(disc.word); }
+      if (S) { sh.push(S.sql); sp.push(...S.params); }
+      const params = [];
+      const sql = cmp.ops.map(o => { params.push(o.label, ...o.params, ...sp); return `SELECT ? AS label, ${C} AS count FROM elements_meta WHERE ` + [o.sql].concat(sh).join(' AND '); }).join(' UNION ALL ');
+      return { kind: 'compare', desc: 'compare ' + cmp.ops.map(o => o.label).join(' vs ') + (bits.length ? ' ' + bits.join(' ') : ''), sql, params };
+    }
     const isCost = /\b(cost|costs|how much|price|priced|value|worth|budget|expensive)\b/.test(clean);
     const isCount = /\b(how many|count|number of|tally|total number|quantity of|qty)\b/.test(clean);
     const isList = /\b(show|list|where|find|display|highlight|select|see|view)\b/.test(clean) || /\ball\b/.test(clean);
     const rankM = clean.match(/\b(most|least|fewest|highest|lowest|biggest|largest|smallest|top(?!\s+(?:floor|level|storey|story))|commonest|common|predominant)\b/);
     const dimM = clean.match(/\b(area|length|volume)\b/);
 
+    // ── G6 MATERIAL breakdown ("walls by material", "what material are the columns") — NULL is its own row, never dropped ──
+    if (/\bmaterials?\b/.test(clean) && !noMat && !(mat && mat.kinds.indexOf('mat') >= 0)) {
+      const where = [], params = [], bits = [];
+      if (nouns) { where.push(nouns.sql); params.push(...nouns.params); bits.push(nouns.label); }
+      if (mat) { where.push(mat.sql); params.push(...mat.params); bits.push(mat.label); }
+      if (disc) { where.push('discipline = ?'); params.push(disc.code); bits.push(disc.word); }
+      if (storey) { where.push(storey.sql); params.push(...storey.params); bits.push(storey.label); }
+      if (S) { where.push(S.sql); params.push(...S.params); }
+      return { kind: 'group', unit: 'materials', desc: 'materials' + (bits.length ? ' of ' + bits.join(' ') : ''),
+        sql: `SELECT COALESCE(NULLIF(material_name, ''), '${NOMAT}') AS material, ${C} AS count FROM elements_meta` + (where.length ? ' WHERE ' + where.join(' AND ') : '') + ' GROUP BY 1 ORDER BY count DESC', params };
+    }
     // meta breakdowns (no specific noun)
     if (!nouns && /\bdisciplines?\b/.test(clean)) {
       return { kind: 'group', unit: 'disciplines', desc: 'disciplines breakdown',
@@ -395,7 +464,7 @@
 
     // ── REAL QTO dimension (area M2 / length M / volume M3) from extracted qty ──
     if (dimM && !isCount) {
-      if (mat) return refuse('relational', 'quantities by material are not answered by rules yet (qto_cache has no material)');
+      if (mat) return refuse('relational', 'quantities by ' + (mat.kinds.indexOf('mat') >= 0 || mat.kinds.indexOf('nomat') >= 0 ? 'material' : mat.kinds.indexOf('name') >= 0 ? 'name' : 'element id') + ' are not answered by rules yet (qto_cache has no element rows)');
       if (S && S.hasName) return refuse('relational', 'quantities cannot be scoped by a name filter (qto_cache has no element names)');
       const dim = dimM[1], uom = UOM[dim];
       // G7: a quantity the file does not hold is said so — never a missing-table throw, never "0 m³" for absent data. ctx.qtoUoms = DISTINCT uom in qto_cache ([] = no table); omitted = unknown (old path).
@@ -450,6 +519,11 @@
       return { kind: 'qto', guids: [], summary: `${fmt(v[0])} ${unit} — ${d.desc}`,
         table: { cols: ['quantity', 'elements'], vals: [[fmt(v[0]) + ' ' + unit, fmt(v[1] || 0)]] } };
     }
+    if (d.kind === 'compare') {   // G6
+      const r = run(d.sql, d.params), a = r.values[0] || ['?', 0], b = r.values[1] || ['?', 0], df = (a[1] || 0) - (b[1] || 0);
+      return { kind: 'compare', guids: [], summary: `${a[0]} ${fmt(a[1])} · ${b[0]} ${fmt(b[1])} (${df === 0 ? 'equal' : (df > 0 ? a[0] : b[0]) + ' +' + fmt(Math.abs(df))}) — ${d.desc}`,
+        table: { cols: r.columns, vals: r.values } };
+    }
     if (d.kind === 'rank') {
       const r = run(d.sql, d.params), v = r.values[0] || [null, 0];
       // nothing of that kind anywhere → say so, never name a storey (DESC: a top of 0 means the same)
@@ -468,6 +542,11 @@
     }
     // count / group
     const r = run(d.sql, d.params), ci = r.columns.indexOf('count');
+    if (d.kind === 'group' && d.unit === 'materials') {   // G6: headline = distinct materials; the no-material count is said, never dropped
+      const nm = r.values.find(x => x[0] === NOMAT), n = r.values.filter(x => x[0] != null && x[0] !== NOMAT).length;
+      const tail = nm ? ` · ${fmt(nm[1])} with no material assigned` : '';
+      return { kind: 'group', guids: [], summary: r.values.length ? `${fmt(n)} material${n === 1 ? '' : 's'}${tail} — ${d.desc}` : `No results — ${d.desc}`, table: { cols: r.columns, vals: r.values } };
+    }
     if (d.kind === 'group' && d.unit) {   // NL_DECODER_GUARD I6: headline = number of groups, not elements
       const n = r.values.filter(x => x[0] != null).length;
       return { kind: 'group', guids: [], summary: n ? `${fmt(n)} ${d.unit}` : `No results — ${d.desc}`, table: { cols: r.columns, vals: r.values } };

@@ -66,10 +66,10 @@ const ok = (id, cond, msg) => { if (cond) { pass++; console.log('PASS ' + id + '
 
   // ── W-I4 refusals ───────────────────────────────────────────────────────────────────────
   const need = (id, q, n) => { const d = D.decode(q, T); ok(id, d.kind === 'none' && d.refuse === true && d.needs === n, `"${q}" → refuse needs=${d.needs} (want ${n})`); };
-  need('W-I4a', 'doors on floors with sprinklers', 'relational'); need('W-I4b', 'are there more doors than windows', 'relational');
+  need('W-I4a', 'doors on floors with sprinklers', 'relational'); need('W-I4b', 'are there more doors than on level 2', 'relational');   // G6: a two-noun compare is answered now (witness_nlp_bucketa B1); a one-sided one is still refused
   need('W-I4c', 'rooms with no windows', 'relational'); need('W-I4d', 'is this design compliant with fire code', 'judgment');
   need('W-I4e', 'how can I reduce cost', 'judgment'); need('W-I4f', 'hide the ceilings', 'action'); need('W-I4g', 'which tasks are delayed', 'schedule');
-  need('W-I4h', 'and on level 3?', 'followup'); need('W-I4i', 'compare level 1 and level 2', 'relational');
+  need('W-I4h', 'and on level 3?', 'followup'); need('W-I4i', 'compare doors on level 1', 'relational');   // G6: two storeys are answered now (bucketa B2)
   need('W-I4l', 'which doors are in the rooms on level 3', 'relational');   // was silently "corrected" rooms→roofs before the cue was read
   { const d = D.decode('how many storeys does it have', T); ok('W-I4m', d.kind === 'group', '"how many storeys does it have" understood (does/it are filler): ' + d.kind); }
   const dd = D.decode('doors and windows', T); ok('W-I4j', dd.kind === 'list', 'compound "doors and windows" is NOT refused as relational');
