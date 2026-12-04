@@ -35,6 +35,16 @@ Mutants: category→plan mapping broken must FAIL G2; type-ahead returning absen
 **Gates are correctness only (0 silent-wrong, SQL-equal). Coverage is reported, not gated** — the 63 questions are mine, not weighted by real use; the miss + usage logs supply that.
 **Browser witness** (real viewer, HHS + Terminal): chip tap → answer; type-ahead; follow-up; refusal → chips. Console `§NLP_DEC` once per Enter.
 
+## Chips as pre-filled slots (owner's refinement, 2026-12-04)
+The user may **tap keywords first, then type on top**: tapped element / storey / discipline / material chips go straight into the decoder's slots (`ctx.preset`), and the typed text only has to supply the verb (count · cost · most · compare · show). Same plan engine, no second path.
+- **Combine:** within a slot group = OR (door + window); across groups = AND (door · Level 2 · copper).
+- **Two-way sync:** typing a recognised word lights its chip; tapping a chip does not require typing. Typing alone = today's behaviour.
+- **Conflict:** text names a different value for a slot a chip already holds (chip Level 2, text "level 3") → one-tap "Level 2 or 3?"; never a silent override.
+- **Chips come only from the loaded building** (same mined vocabulary as the type-ahead), so a missing chip tells the user the thing does not exist.
+- **Why it should be more accurate:** a tapped value cannot be a typo, a synonym or a language mismatch; the free text shrinks to the verb, the part the decoder already does well.
+- **Witness W-GUIDE-CHIPS (G10):** each of the 63 authored questions re-expressed as chips + a short verb equals ground-truth SQL; chip/text conflict → the chooser, never an answer; a chip absent from the DB cannot be created. Mutant: chip AND/OR swapped must FAIL.
+- **Also the right shape for any later LLM tier:** chips become hard constraints, so a model only picks the verb/plan and cannot invent a slot value.
+
 ## Open decision (recommendation given)
 Should the category chips be always visible or appear on focus? **Recommend: visible under the bar, collapsed to a single "Ask ▾" pill on mobile** (reuse the pill-registry + Lucide icons, `feedback_pill_icon_consistency`).
 
