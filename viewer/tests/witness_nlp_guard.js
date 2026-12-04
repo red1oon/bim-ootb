@@ -56,7 +56,9 @@ const ok = (id, cond, msg) => { if (cond) { pass++; console.log('PASS ' + id + '
   // ── W-I3 vocabulary vs ground-truth SQL ─────────────────────────────────────────────────
   const eq = (id, k, q, sqlTruth, params) => { const d = D.decode(q, ctxs[k]); const got = d.kind === 'none' ? 'REFUSED:' + d.desc : num(k, d); const want = one(k, sqlTruth, params);
     ok(id, got === want, `[${k}] "${q}" → ${got} (SQL truth ${want})`); };
-  eq('W-I3a', 'Terminal', 'how many luminaires', "SELECT COUNT(*) FROM elements_meta WHERE LOWER(ifc_class) LIKE '%light%'");
+  // truth = the EXACT class. The earlier truth '%light%' (847) also counted 32 IfcStairFlight + 1 IfcRampFlight (f-LIGHT) and passed vacuously because the decoder shared the flaw; fixed 2026-12-04 (camel-word-start match)
+  eq('W-I3a', 'Terminal', 'how many luminaires', "SELECT COUNT(*) FROM elements_meta WHERE ifc_class = 'IfcLightFixture'");
+  eq('W-I3a2', 'Terminal', 'how many lights', "SELECT COUNT(*) FROM elements_meta WHERE ifc_class = 'IfcLightFixture'");   // a plain noun must not leak into IfcStairFlight
   eq('W-I3b', 'Terminal', 'how many pipe fittings', "SELECT COUNT(*) FROM elements_meta WHERE LOWER(ifc_class) LIKE '%pipefitting%'");
   eq('W-I3c', 'Terminal', 'berapa banyak pintu di aras 2', "SELECT COUNT(*) FROM elements_meta WHERE LOWER(ifc_class) LIKE '%door%' AND storey IN (SELECT DISTINCT storey FROM elements_meta WHERE storey GLOB '*[^0-9]02' OR storey GLOB '*[^0-9]2')");
   eq('W-I3d', 'Terminal', 'how many flow terminals', "SELECT COUNT(*) FROM elements_meta WHERE ifc_class='IfcFlowTerminal'");

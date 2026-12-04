@@ -119,7 +119,10 @@
   function ifcLike1(token) {
     const s = canon(token) || singularize(token);
     const syns = SYNONYMS[s] || [s];
-    return { sql: '(' + syns.map(() => 'LOWER(ifc_class) LIKE ?').join(' OR ') + ')', params: syns.map(t => '%' + t + '%'), label: s };
+    // Match at a CAMEL-WORD START, never mid-word: '%light%' also counted IfcStairFlight / IfcRampFlight (f-LIGHT). Class names are uniformly IfcCamelCase
+    // (42 buildings checked, incl. qto_cache), so GLOB with a capital first letter and case-free rest = "a word of the class name begins with this".
+    const glob = t => '*' + t[0].toUpperCase() + t.slice(1).split('').map(ch => /[a-z]/.test(ch) ? '[' + ch + ch.toUpperCase() + ']' : ch).join('') + '*';
+    return { sql: '(' + syns.map(() => 'ifc_class GLOB ?').join(' OR ') + ')', params: syns.map(glob), label: s };
   }
   function floorPattern(raw) {
     const n = String(raw).replace(/(\d+)(?:st|nd|rd|th)/i, '$1').toLowerCase();
@@ -457,7 +460,56 @@
       table: { cols: r.columns, vals: r.values } };
   }
 
-  const api = { decode, formatResult, SYNONYMS, DISC_MAP, singularize, scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
+  // ═══ NL_GUIDED G11 — suggested questions with live answers (prompts/NLP_GUIDED_CATEGORIES.md §Suggested questions) ═══
+  // PURE. suggest() makes CANDIDATE questions from the building's own words (no SQL, no model); previewOf() is the SAME answer the tap gives.
+  // ctx: classCounts {IfcDoor: 135,…} (only classes with rows), storeyCounts {'Level 2': 1783,…}, cellCounts {'IfcDoor\u0001Level 2': 39,…} (class×storey with rows — without it no class-on-storey question is made), hasQto, usage {question: n}, plus decode's own ctx.
+  const _fmtN = n => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+  function _plural(w) { return /s$/.test(w) ? w : w + 's'; }
+  function _humClass(c) { return String(c).replace(/^Ifc/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); }
+  function suggest(prefix, ctx, opts) {
+    ctx = ctx || {}; opts = opts || {};
+    const max = opts.max || 8, usage = ctx.usage || {};
+    const cc = ctx.classCounts || {}, sc = ctx.storeyCounts || {};
+    const typed = String(prefix || '').trim().length > 0, cells = ctx.cellCounts || {};
+    // nothing typed → the biggest classes; something typed → search ALL classes ("do" must find doors even when doors are not in the top 12)
+    const classes = Object.keys(cc).filter(c => cc[c] > 0).sort((a, b) => cc[b] - cc[a]).slice(0, typed ? 400 : 12);
+    const storeys = Object.keys(sc).filter(x => sc[x] > 0 && !/unknown/i.test(x)).sort((a, b) => sc[b] - sc[a]).slice(0, 3);
+    const out = [], seen = new Set();
+    const add = (q, kind) => { if (!seen.has(q)) { seen.add(q); out.push({ q, kind }); } };
+    add('what is the most common element', 'rank'); add('what disciplines are there', 'group'); add('how many storeys', 'group');
+    classes.forEach((c, i) => {
+      const w = _plural(_humClass(c));
+      add('how many ' + w, 'count'); add('show ' + w, 'list');
+      if (i < 4) { add('which floor has the most ' + w, 'rank'); add('total cost of ' + w, 'cost'); if (ctx.hasQto) add('total area of ' + w, 'qto'); }
+      if (i < 3 || typed) storeys.slice(0, 2).forEach(st => { if (cells[c + '\u0001' + st] > 0) add(w + ' on ' + st, 'list'); });   // only cells that HAVE rows — a class on a storey it is not on is a dead end
+    });
+    // prefix filter: the last typed token must START a word of the question; earlier typed tokens must appear whole
+    const p = String(prefix || '').toLowerCase().replace(/[?.!,;:'"]/g, ' ').trim().split(/\s+/).filter(Boolean);
+    const keep = out.filter(x => {
+      if (!p.length) return true;
+      const ws = x.q.toLowerCase().split(/\s+/), last = p[p.length - 1];
+      return p.slice(0, -1).every(t => ws.indexOf(t) >= 0) && ws.some(w => w.indexOf(last) === 0);
+    });
+    // only questions the decoder ANSWERS (never suggest a dead end); most-used first, then the generation order (biggest classes first)
+    const ok = keep.filter(x => { const d = decode(x.q, ctx); return d && d.kind !== 'none'; });
+    ok.sort((a, b) => (usage[b.q] || 0) - (usage[a.q] || 0));
+    return ok.slice(0, max);
+  }
+  // → { text, kind } | null. Same decode + SQL as the tap. Counts / rank / group / qto / list-COUNT only — a cost is priced lazily elsewhere (never previewed),
+  //   a list shows its count with no guid fetch. null = nothing to show beside the question.
+  function previewOf(q, ctx, exec) {
+    const d = decode(q, ctx);
+    if (!d || d.kind === 'none' || d.kind === 'cost') return null;
+    try {
+      if (d.kind === 'list') {
+        const r = exec(d.countSql, d.countParams || []), n = (r && r[0] && r[0].values[0] && r[0].values[0][0]) || 0;
+        return { text: n ? `${_fmtN(n)} — ${d.desc}` : `No results — ${d.desc}`, kind: 'list' };
+      }
+      return { text: formatResult(d, exec, {}).summary, kind: d.kind };
+    } catch (e) { return null; }
+  }
+
+  const api = { decode, formatResult, suggest, previewOf, SYNONYMS, DISC_MAP, singularize, scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.BimDecoder = api;
 })(typeof window !== 'undefined' ? window : null);
