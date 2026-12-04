@@ -15,6 +15,9 @@
 //         R3 precision: lookups of OTHER orders are not returned for this id; a statement whose only link is an ARGUMENT equal to the id is WEAK and left out of {strong:true}                 -> "the record view accuses a neighbour"
 //   SITE2 (step 2a)   S1 20 sampled entries: the caller (first non-helper frame, fan-in K=3 measured from the recording) holds the call to the previous frame's function (or a token of the SQL) AND is not itself a raw sql.js call
 //         S2 control: with the helper skip DISABLED the same sample fails the second half for most entries (the check can tell a helper from a real caller)      S3 the link of each sampled caller resolves to a file under the root at a line that exists
+//   RERUN (step 3, §D11.15)  E1 on the doctor's books with a PLANTED wrong total: the doctor's DOC-TOTALS statement, captured and re-run on the COPY, returns exactly the finding's row; a SELECT-by-id with ONE argument changed returns what a DIRECT second copy returns; the real digest is unchanged
+//         E2 REFUSE an UPDATE, DELETE, INSERT, DROP, a stacked statement, a comment-hidden UPDATE, WITH ... DELETE and a PRAGMA are refused and NOT executed on the copy (its digest unchanged); a SELECT with ; inside a quoted string is NOT refused
+//         E3 DIALECT the planted constructs are flagged, a clean statement is not       E4 ISOLATE the recorder's count is the same before and after a re-run (muted), and the copy can be closed
 //   STATIC X1 sql_lens.js holds no network or model call; X2 every initSqlJs() site of erp/ is on the known list (a new site = a possible NEW instance the factory hook must meet)  -> "a hidden dependency / an unseen sql.js instance"
 // Cost is PRINTED, never asserted (PERF BUDGET): §LENS-COST. Command: node erp/tests/witness_sql_lens.js 2>&1 | tee /tmp/lens_logs/step1.log
 'use strict';
@@ -132,6 +135,34 @@ async function workload(opts) {   // opts.probe: issue the probe lookups while t
       check('SITE2', 'S2', 'control: with the helper skip DISABLED a quarter or more of the same sample fails (the check tells a forwarder from a real caller)', ctl.fails.length >= Math.ceil(pick.length / 4) && ctl.fails.length > main.fails.length, { failsWithoutSkip: ctl.fails.length, of: pick.length });
       check('SITE2', 'S3', 'the vscode:// link of each sampled caller resolves to a file under the root at a line that exists', main.badLinks.length === 0 && main.links === pick.length, { links: main.links, bad: main.badLinks.slice(0, 2) }); }
   } else inconclusive('RECORD', 'R2', 'no recording or no probe: nothing was judged');
+  // ── step 3: edit and re-run on a COPY (the doctor's books with a planted wrong total) ──
+  { var kk3 = console.log, B3; try { B3 = await Bk.open(); Bk.standardBooks(B3); await B3.finish(); } finally { console.log = kk3; }
+    var inv = B3.k.q("SELECT * FROM c_invoice i WHERE EXISTS (SELECT 1 FROM c_invoiceline l WHERE l.c_invoice_id=i.c_invoice_id) ORDER BY c_invoice_id DESC LIMIT 1")[0];
+    B3.raw('lens-plant', [B3.up('c_invoice', inv.c_invoice_id, { totallines: Number(inv.totallines) + 10, grandtotal: Number(inv.grandtotal) + 10 })]);
+    var shaOf = function (db) { return crypto.createHash('sha256').update(Buffer.from(db.export())).digest('hex'); };
+    var ords = B3.k.q('SELECT c_order_id AS id FROM c_order ORDER BY c_order_id DESC LIMIT 2').map(function (r) { return r.id; });
+    Lens.clear(); Lens.on({ cap: 100000, site: false });
+    var res3 = CH.run({ kind: 'kernel', name: 'books', query: function (q, p) { return B3.k.q(q, p); } }, { only: ['DOC-TOTALS'], asOf: '2026-12-02' }), dt = res3.ran.filter(function (r) { return r.id === 'DOC-TOTALS'; })[0], fnd = dt ? dt.findings.filter(function (f) { return f.target.table === 'c_invoice'; }) : [];
+    B3.k.db.exec('SELECT * FROM c_order WHERE c_order_id=?', [ords[0]]); var ents3 = Lens.entries(); Lens.off();
+    var SQL3 = SQL0, realBefore = shaOf(B3.k.db), cp3 = Lens.copyOf(SQL3, B3.k.db), copyBefore = shaOf(cp3.db), tot = ents3.filter(function (e) { return /FROM c_invoice h/.test(e.sql) && /totallines/.test(e.sql); })[0], byId = ents3.filter(function (e) { return /FROM c_order WHERE c_order_id=\?/.test(e.sql); })[0];
+    if (!tot || !byId || !fnd.length) inconclusive('RERUN', 'E1', 'nothing to judge: ' + J({ statement: !!tot, probe: !!byId, findings: fnd.length }));
+    else {
+      var r1 = Lens.rerun(cp3.db, tot, null), r2 = Lens.rerun(cp3.db, byId, { params: [ords[1]] }), ind = new SQL3.Database(B3.k.db.export()), direct = ind.exec('SELECT * FROM c_order WHERE c_order_id=?', [ords[1]]), dv = direct.length ? direct[0].values : [];
+      var okA = r1.ok && r1.edited.nrows === fnd.length && r1.edited.rows[0][0] == inv.c_invoice_id && Number(r1.edited.rows[0][1]) === Number(inv.totallines) + 10 && r1.diff.same && r1.recorded_sample_matches === true;
+      var okB = r2.ok && JSON.stringify(r2.edited.rows) === JSON.stringify(dv) && !r2.diff.same && r2.edited.nrows === dv.length;
+      check('RERUN', 'E1', 'the DOC-TOTALS statement re-run on the copy returns exactly the finding\'s row (invoice ' + inv.c_invoice_id + '); a SELECT-by-id with one argument changed returns what a direct second copy returns; the real digest is unchanged', okA && okB && shaOf(B3.k.db) === realBefore, { findingRows: fnd.length, rerunRows: r1.edited.nrows, sampleMatches: r1.recorded_sample_matches, editedRows: r2.edited && r2.edited.nrows, directRows: dv.length, differs: r2.diff && !r2.diff.same, copy: { bytes: cp3.bytes, ms: cp3.ms }, dbg: okA ? null : { recorded: tot.rows && tot.rows.values, rerun: r1.orig.rows, cols: [tot.rows && tot.rows.columns, r1.orig.columns], sql: tot.sql.slice(0, 120) } });
+      ind.close();
+      var bad = ['UPDATE c_order SET grandtotal = 1', 'DELETE FROM c_order', 'INSERT INTO c_order(c_order_id) VALUES (1)', 'DROP TABLE c_order', 'SELECT 1; DROP TABLE c_order', '/* x */ UPDATE c_order SET grandtotal = 2', 'WITH x AS (SELECT 1) DELETE FROM c_order', 'PRAGMA writable_schema = 1', "select 1 -- ; \n; delete from c_order"], refusedAll = true, ranOnCopy = [];
+      bad.forEach(function (q) { var r = Lens.rerun(cp3.db, byId, { sql: q }); if (!r.refused) { refusedAll = false; ranOnCopy.push(q); } });
+      var sc = Lens.rerun(cp3.db, byId, { sql: "SELECT 'a;b' AS x" });
+      check('REFUSE', 'E2', bad.length + ' write / stacked / hidden statements are refused and not executed on the copy (its digest unchanged, the real one too); a SELECT with ; inside a quoted string is not refused', refusedAll && shaOf(cp3.db) === copyBefore && shaOf(B3.k.db) === realBefore && sc.ok && sc.edited.rows[0][0] === 'a;b', { refusedAll: refusedAll, acceptedBad: ranOnCopy.slice(0, 3), copyUnchanged: shaOf(cp3.db) === copyBefore, realUnchanged: shaOf(B3.k.db) === realBefore, quotedSemicolonOk: sc.ok });
+      var want = [["SELECT * FROM c_order WHERE documentno LIKE 'So%'", 'like-case'], ["SELECT * FROM c_order WHERE grandtotal > '5'", 'quoted-number'], ['SELECT * FROM c_order WHERE isactive = 1', 'flag-number'], ['SELECT * FROM c_order ORDER BY created', 'null-order'], ["SELECT strftime('%Y', created) FROM c_order", 'sqlite-only'], ['SELECT * FROM c_order WHERE documentno = "x"', 'double-quoted-literal']], missingFlag = want.filter(function (w2) { return Lens.dialect(w2[0]).map(function (f) { return f.id; }).indexOf(w2[1]) < 0; }).map(function (w2) { return w2[1]; }), clean = Lens.dialect('SELECT c_order_id FROM c_order WHERE c_order_id = ? ORDER BY c_order_id NULLS LAST');
+      check('DIALECT', 'E3', 'each planted construct is flagged (' + want.length + ') and a clean statement (with NULLS LAST) is not', missingFlag.length === 0 && clean.length === 0, { missing: missingFlag, cleanFlags: clean.map(function (f) { return f.id; }) });
+      Lens.clear(); Lens.on({ cap: 100000, site: false }); var c0 = Lens.count(); Lens.rerun(cp3.db, byId, { params: [ords[1]] }); Lens.rerun(cp3.db, tot, null); var c1 = Lens.count(), cp4 = Lens.copyOf(SQL3, B3.k.db), c2 = Lens.count(); Lens.off();
+      var closed = false; try { cp3.db.close(); cp4.db.close(); closed = true; } catch (x) { closed = false; }
+      check('ISOLATE', 'E4', 'the recorder\'s count is the same before and after two re-runs and a fresh copy (they are muted), and the copies close', c0 === c1 && c1 === c2 && closed, { before: c0, afterRerun: c1, afterCopy: c2, closed: closed });
+    }
+    if (B3.dispose) B3.dispose(); }
   // ── C3 a statement inside an each() callback is captured ──
   { var SQL1 = await require(SQLJS_PATH)(), db = new SQL1.Database(); db.run('CREATE TABLE a(x); CREATE TABLE b(y); INSERT INTO a VALUES (1),(2),(3); INSERT INTO b VALUES (10);'); Lens.clear(); Lens.on({ cap: 1000 }); var inner = 0;
     db.each('SELECT x FROM a', function () { db.exec('SELECT y FROM b'); inner++; }, function () {}); var es = Lens.entries(); Lens.off(); var nb = es.filter(function (e) { return /FROM b/.test(e.sql); }).length, na = es.filter(function (e) { return /FROM a/.test(e.sql) && e.kind === 'each'; }).length;
@@ -150,7 +181,10 @@ async function workload(opts) {   // opts.probe: issue the probe lookups while t
     var cp = require('child_process'), os = require('os'), srcL = fs.readFileSync(path.join(ROOT, 'erp', 'sql_lens.js'), 'utf8'), missed = 0, MUTS = [
       ['nostrong', "(!opts.strong || rules.some(function (r) { return r !== 'a'; }))", 'true', 'R3'],
       ['norecall', "if (e.tables.indexOf(t) < 0) return; var rules = [], p = e.params;", "return; var rules = [], p = e.params;", 'R2'],
-      ['nohelper', "if (fi >= K || fo >= K) h[k] =", "if (false) h[k] =", 'S1']];
+      ['nohelper', "if (fi >= K || fo >= K) h[k] =", "if (false) h[k] =", 'S1'],
+      ['norefuse', "return { ok: false, why: 'only SELECT is re-run, not ' + first.toUpperCase() };", "return { ok: true, kind: 'unchecked' };", 'E2'],
+      ['nodialect', "var raw = String(sql), s = stripSql(raw).toLowerCase(), flags = [], m;", "return []; var raw = String(sql), s = stripSql(raw).toLowerCase(), flags = [], m;", 'E3'],
+      ['noquiet', "if (L.muted) return orig.apply(this, arguments);", "", 'E4']];
     MUTS.forEach(function (m) { var n = srcL.split(m[1]).length - 1; if (n !== 1) { console.log('§LENS_MUTANT ' + m[0] + ' NOT-APPLIED (matches ' + n + ')'); missed++; return; }
       var f = path.join(os.tmpdir(), 'sql_lens_mut_' + m[0] + '.js'); fs.writeFileSync(f, srcL.replace(m[1], m[2]));
       var r = cp.spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { LENS_FILE: f }), encoding: 'utf8', timeout: 300000, maxBuffer: 1 << 26 }), hit = new RegExp('case=\\w+ ' + m[3] + ' .* -> FAIL').test(r.stdout || ''), ok = r.status === 1 && hit;
