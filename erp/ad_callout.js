@@ -425,6 +425,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   var _deferredDefs = [];
   // LAYERED (Host work H1, layered_registry.js): CLASSES / LEGACY stay the materialised effective views; a bundle registers with opts {owner, rank}, stopping it removes its layers and the base entry (if any) is effective again.
   function _LR() { return (typeof module !== 'undefined' && module.exports) ? require('./layered_registry.js') : global.LayeredRegistry; }
+  // §D12.2 U1 (SQL_DOCTOR.md): the twin logger; each routed line below cites the legacy log call it mirrors, at that call's level
+  function _CLg() { try { return (typeof module !== 'undefined' && module.exports) ? require('./clog.js') : global.CLog; } catch (e) { return null; } }
+  function _clog(cls, level, method, msg, thrown) { var C = _CLg(); if (C) { try { C.CLogger.getCLogger(cls).logp(C.Level[level], null, method, msg, thrown || undefined); } catch (e) { /* never breaks the caller */ } } }
   var CLASS_L = _LR().create(), CLASS_BASE = {};
   function _reclass(k) {
     var t = CLASS_L.top(k);
@@ -453,7 +456,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   }
   function getCallout(className, method) {
     var C = CLASSES[className];
-    if (C && typeof C.prototype[method] === 'function') return new C();
+    if (C && typeof C.prototype[method] === 'function') { var o = new C(); o.fqcn = C.fqcn || className; return o; }   // §D12.2: the instance knows its class (its logger, CalloutEngine :52 getClass())
     var leg = LEGACY[className + '.' + method];
     if (leg) return new LegacyCallout(leg);
     return null;
@@ -478,6 +481,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     } catch (ex) {
       retValue = (ex && ex.message) || String(ex);
       if (RUNTIME.log) RUNTIME.log('§CALLOUT-EXCEPTION ' + methodName + ' ' + retValue + (ex && ex.stack ? ' @' + String(ex.stack).split('\n')[1] : ''));
+      _clog(this.fqcn || 'org.compiere.model.CalloutEngine', 'SEVERE', 'start', 'start: ' + methodName, (ex && ex.cause) || ex);   // CalloutEngine.java:119 log.log(SEVERE, "start: " + methodName, ex) on getClass()'s logger
     } finally { this.m_mTab = null; this.m_mField = null; }
     return retValue == null ? '' : retValue;
   };
@@ -688,7 +692,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       if (DT.isDate(dt)) return Timestamp.of(value);
       if (dt === DT.YesNo) return String(value) === 'Y';
       return String(value);
-    } catch (e) { RUNTIME.log('§GRIDFIELD-DEFAULT ' + cn + ' createDefault failed: ' + (e && e.message)); return null; }
+    } catch (e) { RUNTIME.log('§GRIDFIELD-DEFAULT ' + cn + ' createDefault failed: ' + (e && e.message)); _clog('org.compiere.model.GridField', 'SEVERE', 'createDefault', cn + ' - ' + (e && e.message)); return null; }   // GridField.java:1131
   };
   GridField.prototype.defaultForSpecialCase = function () {                             // :733-751
     var vo = this.vo, t = this.m_gridTab, cn = vo.ColumnName;
@@ -704,10 +708,10 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var dv = this.vo.DefaultValue, t = this.m_gridTab;
     if (dv == null || dv.indexOf('@SQL=') !== 0) return null;
     var sql = Env.parseContext(t.ctx, t.windowNo, undefined, dv.substring(5), false, false);
-    if (sql === '') { RUNTIME.log('§GRIDFIELD-DEFAULT (' + this.vo.ColumnName + ') - Default SQL variable parse failed: ' + dv); return null; }
+    if (sql === '') { RUNTIME.log('§GRIDFIELD-DEFAULT (' + this.vo.ColumnName + ') - Default SQL variable parse failed: ' + dv); _clog('org.compiere.model.GridField', 'WARNING', 'defaultFromSQLExpression', '(' + this.vo.ColumnName + ') - Default SQL variable parse failed: ' + dv); return null; }   // GridField.java:829
     var defStr = '';
     try { var r = RUNTIME.DB.query(sql, [])[0]; if (r) { var k = Object.keys(r)[0]; defStr = r[k] == null ? '' : String(r[k]); } }
-    catch (e) { RUNTIME.log('§GRIDFIELD-DEFAULT (' + this.vo.ColumnName + ') ' + sql + ' — ' + (e && e.message)); }
+    catch (e) { RUNTIME.log('§GRIDFIELD-DEFAULT (' + this.vo.ColumnName + ') ' + sql + ' — ' + (e && e.message)); _clog('org.compiere.model.GridField', 'WARNING', 'defaultFromSQLExpression', '(' + this.vo.ColumnName + ') ' + sql, e); }   // GridField.java:851
     return defStr.length > 0 ? this.createDefault(defStr) : null;
   };
   GridField.prototype.defaultFromExpression = function () {                             // :844-882
