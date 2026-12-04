@@ -1,0 +1,26 @@
+# ⚠ DO NOT REMOVE
+SCOPE: the film of the typed-NL talk box + menu map (owner 2026-12-04: "can the film be worked on now?"). Storyboard → (only on the owner's OK) shots → narration → assembly → witness.
+**Read the log after every run; exit code is not evidence.** Every spoken or captioned number is a `§FILM_FACT` / `§FILM_SHOT` line of the take, never this file. Neutral naming: HHS Office = the public sample model; no client names.
+House style: bim-compiler `prompts/FILM_NARRATION.md` ▶ PLAYBOOK C (explainer): before/after in the first 25 s · show, then prove · one real event at the end · roadmap = one card "not built yet" · F asks what a newcomer would ask, M answers in one or two plain sentences · chapter cards = silent 3.6 s plain dark segments, no persistent tags · bottom 230 px empty for captions.
+⛔ DO NOT RECORD until the owner OKs this storyboard.
+
+## STORYBOARD v1 (draft 2026-12-04, for the owner's OK)
+Working title: **"Just start typing"** — subtitle: *your building answers, no model, no server*. Target ≈ 3 min, EN first (MS / ZH on request, PLAYBOOK C recipes).
+Model: HHS Office (6,880 elements in the file; the viewer shows 6,698 after load — say which one each shot shows). Shots: the REAL pages, headless where possible (software GL, device-scale 1.5; close-ups at 3).
+
+| # | chapter card | on screen | dialogue (F asks · M answers) | facts to take from the § log |
+|---|---|---|---|---|
+| 0 | — | **Before:** the viewer with the static pill drawer open (≈49 features, icons only) and an empty search bar · **After:** the same viewer, the talk box open: *Recent* · *Ask about this building* · *Do* · *Not on the menu today*, each row with its colour band | F: "Forty-nine buttons. Where do I even start?" M: "You don't. Open the box and it tells you what is on the menu — for this building." | feature count (help index), element count |
+| 1 | JUST START TYPING | type `do` → the list narrows to doors; green answers beside each; ↓ Enter | F: "I don't know what anything is called." M: "Type a few letters. It guesses, and shows the answer before you pick." | `doors` count, `doors on Level 2` |
+| 2 | THE COLOUR TELLS YOU | the band legend; type `win` → *4D Window* (an action) + **red** *how many windows* | F: "Why is that one red?" M: "There are no windows in this file. You know before you ask — red is nothing, violet is the whole building." | windows = 0 |
+| 3 | A CONVERSATION | `how many doors on level 2` → `and on level 3?` → `what about level 1` | F: "Do I have to repeat myself?" M: "No. Say what changes; it keeps the rest — and says so." | 39 · 34 · 43 (+ "follow-up of …") |
+| 4 | WHEN IT DOES NOT KNOW | `which walls are next to the stairs` → refused, three amber chips → tap *compare walls vs stairs* | F: "And when it doesn't understand?" M: "It says so — and offers questions it can answer, made from your own words." | compare walls / stairs counts |
+| 5 | IT WORKS THINGS OUT | `what is the volume of the slabs` → "derived from geometry, not from the take-off" · `volume of the columns` → refused with the count of open meshes | F: "The file has no volumes." M: "It measures the shapes themselves — and refuses when a shape is not closed, instead of guessing." | 2,517 m³ · 83 closed · columns 249 of 257 open |
+| 6 | THE MAP | two tabs: the menu map beside the viewer; pick *Reset Camera* in the map → the viewer moves; type in the viewer → the map lights the branch; open **Model health** | F: "Can I see everything at once?" M: "On a second screen. Every branch carries the same colour — and it shows what to fix." | no storey 2,120 (31 %), no material 4,492, no geometry 41 |
+| 7 | BY ITS ID | `#07Ny9J` → 19 highlighted | F: "I have an element's id." M: "Type a hash and the first few characters." | 19 |
+| 8 | NOT BUILT YET | one card: voice with a short list of what can be said next · map picks that select in 3D · areas from the shapes in cost | — | — |
+| 9 | — | promise line + back card | M: "Every answer from your own file. No model, no server." | — |
+
+**Deliberately OUT of this film:** areas and costs — the slab area in the cost basis and the file's own take-off are bounding-box numbers (2.43× high on HHS, NLP_GUIDED_CATEGORIES "Found in passing"); a fix is in progress; per the owner's rule a bug fixed while preparing is not a story beat, so area/cost wait for a later film. Top floor (refused on every shipped model) is out. Terminal is out (federated storey names).
+**Shots needing a GPU take (owner's go; never beside a live tab):** none in v1 — chapter 6 uses Reset Camera / Night, not Fly Tour. If the owner wants the 3D fly in chapter 6, that one shot needs the GPU.
+**Open choices for the owner:** (a) title; (b) EN only, or EN + MS + ZH; (c) voices — the Do-Once pair (Kokoro af_kore / am_onyx, speed 0.92) or Edge voices; (d) include the 3D Fly Tour (GPU take) in ch. 6.
