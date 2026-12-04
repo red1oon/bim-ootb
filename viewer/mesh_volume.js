@@ -5,6 +5,7 @@
 // derive(exec, guidSql, guidParams) -> {vol, n, closed, open, missing}   exec(sql, params) returns the sql.js shape [{columns, values}].
 //   Blob layout (viewer/vertex_weld.js): component_geometries.vertices Float32 xyz, faces Uint32 index triples; element_instances(guid, geometry_hash).
 //   vol sums the CLOSED meshes only; the caller (BimDecoder.formatDerived) refuses when any mesh is open and states the missing ones.
+// planAreaOf(v, f) / deriveArea(exec, guidSql, guidParams, memo): the plan (m²) area of plate-like elements for the cost basis (§"Cost m² from the meshes").
 (function (root) {
   var Q = 1e5;   // weld grid: 5 decimals (m) — the measured rule
   function volumeOf(v, f) {
@@ -56,7 +57,54 @@
     }
     return out;
   }
-  var api = { volumeOf: volumeOf, derive: derive };
+  // ── Cost m² from the meshes (prompts/NLP_GUIDED_CATEGORIES.md §"Cost m² from the meshes") ──
+  // planAreaOf(v, f) -> {area, closed, axis, rect}   axis = the thinnest extent of the mesh's own AABB (raw blob = element-local coordinates; ties -> lower index).
+  //   area = sum of n[axis]/2 over the triangles with n[axis] > 0, n = (b-a) x (c-a): the faces pointing to +axis projected onto the plane perpendicular to axis.
+  //   Closed + consistently wound -> sum n[axis] = 0, so it equals the -axis faces' area (winding direction does not matter). rect = the other two extents' product
+  //   (= the bbox expression's rectangle, measured equal to element_transforms.bbox_*). closed = volumeOf's gate.
+  function planAreaOf(v, f) {
+    var nv = (v && v.length / 3) | 0, nf = (f && f.length / 3) | 0, i, a;
+    if (nv < 3 || nf < 1) return { area: 0, closed: false, axis: -1, rect: 0 };
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (i = 0; i < nv; i++) for (a = 0; a < 3; a++) { var x = v[3 * i + a]; if (x < lo[a]) lo[a] = x; if (x > hi[a]) hi[a] = x; }
+    var ext = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], k = 0;
+    if (ext[1] < ext[k]) k = 1; if (ext[2] < ext[k]) k = 2;
+    var p = (k + 1) % 3, q = (k + 2) % 3, s = 0;   // n[k] = (b-a)[p]*(c-a)[q] - (b-a)[q]*(c-a)[p]
+    for (i = 0; i < nf; i++) {
+      var A = f[3 * i], B = f[3 * i + 1], C = f[3 * i + 2];
+      if (A >= nv || B >= nv || C >= nv) return { area: 0, closed: false, axis: k, rect: ext[p] * ext[q] };
+      var n = (v[3 * B + p] - v[3 * A + p]) * (v[3 * C + q] - v[3 * A + q]) - (v[3 * B + q] - v[3 * A + q]) * (v[3 * C + p] - v[3 * A + p]);
+      if (n > 0) s += n;
+    }
+    return { area: s / 2, closed: volumeOf(v, f).closed, axis: k, rect: ext[p] * ext[q] };
+  }
+  var FOLD = 1.001;   // area above its own rect x this = two layers along the thin axis (counted twice) -> not usable (measured: SampleCastle slabs / coverings)
+  // deriveArea(exec, guidSql, guidParams, memo) -> {area, n, closed, open, folded, missing, per}   per = Map guid -> area (usable) | null (missing / open / folded).
+  //   Same gate + shared-hash dedupe as derive; memo (optional Map geometry_hash -> {area, closed, rect} | null) persists across calls: blobs are read only for new hashes.
+  function deriveArea(exec, guidSql, guidParams, memo) {
+    var r = exec('SELECT m.guid, i.geometry_hash FROM (' + guidSql + ') m LEFT JOIN element_instances i ON i.guid = m.guid', guidParams || []);
+    var rows = r && r[0] ? r[0].values : [], M = memo || new Map(), need = [], seen = new Set(), j;
+    for (j = 0; j < rows.length; j++) { var h = rows[j][1]; if (h != null && !M.has(h) && !seen.has(h)) { seen.add(h); need.push(h); } }
+    for (j = 0; j < need.length; j += 900) {
+      var part = need.slice(j, j + 900), got = exec('SELECT geometry_hash, vertices, faces FROM component_geometries WHERE geometry_hash IN (' + part.map(function () { return '?'; }).join(',') + ')', part);
+      (got && got[0] ? got[0].values : []).forEach(function (g) {
+        var vb = _f32(_blob(g[1])), fb = _u32(_blob(g[2]));
+        M.set(g[0], vb && fb ? planAreaOf(vb, fb) : null);
+      });
+      part.forEach(function (h2) { if (!M.has(h2)) M.set(h2, null); });   // hash with no geometry row
+    }
+    var out = { area: 0, n: rows.length, closed: 0, open: 0, folded: 0, missing: 0, per: new Map() };
+    for (j = 0; j < rows.length; j++) {
+      var res = rows[j][1] != null ? M.get(rows[j][1]) : null, use = null;
+      if (!res) out.missing++;
+      else if (!res.closed) out.open++;
+      else if (res.area > res.rect * FOLD) out.folded++;
+      else { out.closed++; out.area += res.area; use = res.area; }
+      out.per.set(rows[j][0], use);
+    }
+    return out;
+  }
+  var api = { volumeOf: volumeOf, derive: derive, planAreaOf: planAreaOf, deriveArea: deriveArea };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.BimMeshVolume = api;
 })(typeof window !== 'undefined' ? window : null);

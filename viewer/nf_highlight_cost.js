@@ -473,14 +473,47 @@
           a.cnt += r[3] || 0; a.len += r[4] || 0; a.area += r[5] || 0; a.vol += r[6] || 0;
         });
       }
+      var mesh = {}; try { mesh = _meshAreaRows(guids, R); } catch (e) { mesh = {}; console.log('[RP-C] §COST_MESHAREA_ERR ' + e.message + ' — every row stays bbox'); }   // key -> Σ mesh area, only for rows whose EVERY element has a usable mesh (spec "Cost m² from the meshes")
       var priced = [], elements = 0;
       Object.keys(agg).forEach(function (k) {
-        var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', rate = rt ? rt.rate : 0, qty;
-        if (unit === 'M') qty = a.len; else if (unit === 'M2') qty = a.area; else if (unit === 'M3') qty = a.vol; else { unit = rt ? unit : 'EA'; qty = a.cnt; }
+        var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', rate = rt ? rt.rate : 0, qty, basis = 'bbox';
+        if (unit === 'M') qty = a.len; else if (unit === 'M2') { if (mesh[k] && mesh[k].n === a.cnt && mesh[k].ok) { qty = mesh[k].area; basis = 'mesh'; } else qty = a.area; } else if (unit === 'M3') qty = a.vol; else { unit = rt ? unit : 'EA'; qty = a.cnt; }
         elements += a.cnt;
-        priced.push({ disc: a.disc, cls: a.cls, storey: a.storey, count: a.cnt, unit: unit, qty: qty, rate: rate, cost: Math.round(rate * qty) });
+        priced.push({ disc: a.disc, cls: a.cls, storey: a.storey, count: a.cnt, unit: unit, qty: qty, rate: rate, cost: Math.round(rate * qty), basis: basis });
       });
       return { capped: false, elements: elements, rows: priced };
+    }
+    // ── Cost m² from the meshes (prompts/NLP_GUIDED_CATEGORIES.md §"Cost m² from the meshes"): an M2 class on _MESH_AREA_CLS is priced by its mesh plan area
+    // (BimMeshVolume.deriveArea: closed + consistently wound + not folded) instead of the bbox rectangle, row by row, all-or-nothing. Measured: HHS slabs bbox 25,600.3 m²
+    // vs mesh 10,556.4 m² (2.43×). Only IfcSlab: the per-class evidence (and why walls / coverings / plates stay on bbox) is in the spec. Same population as the
+    // bbox query (bbox_x > 0); the per-hash memo lives per building. Returns {} (every row stays bbox) when the module or the mesh tables are absent.
+    var _MESH_AREA_CLS = ['IfcSlab'];
+    var _meshMemo = null, _meshBld = null, _meshDb = null, _meshOk = false;   // the memo is per (building, db object): a re-opened file starts a fresh one
+    function _meshAreaRows(guids, R) {
+      var MV = (typeof window !== 'undefined' && window.BimMeshVolume) || null, out = {};
+      if (!MV || !MV.deriveArea || !A.db || typeof A.db.exec !== 'function') return out;
+      var cls = _MESH_AREA_CLS.filter(function (c) { return R[c] && R[c].unit === 'M2'; });
+      if (!cls.length) return out;
+      if (_meshBld !== A.activeBuilding || _meshDb !== A.db || !_meshMemo) {
+        _meshBld = A.activeBuilding; _meshDb = A.db; _meshMemo = new Map();
+        var tq = A.dbQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('component_geometries','element_instances')");
+        _meshOk = !!(tq.length && tq[0][0] === 2);
+      }
+      if (!_meshOk) return out;
+      var exec = function (s, p) { return A.db.exec(s, p || []); }, cph = cls.map(function () { return '?'; }).join(',');
+      var prov = ProvTotals.provisional(A.db) > 0 ? " AND m.guid NOT IN (SELECT guid FROM element_pset_common WHERE " + ProvTotals.PRED + ")" : '';   // the bbox query's ProvTotals rule: a provisional element is left out of both
+      for (var i = 0; i < guids.length; i += 900) {
+        var chunk = guids.slice(i, i + 900), ph = chunk.map(function () { return '?'; }).join(','), params = chunk.concat(cls);
+        var where = " FROM elements_meta m JOIN element_transforms t ON m.guid=t.guid WHERE m.guid IN (" + ph + ") AND t.bbox_x IS NOT NULL AND t.bbox_x>0 AND m.ifc_class IN (" + cph + ")" + prov;
+        var keys = A.dbQuery("SELECT m.guid, m.discipline, m.ifc_class, m.storey" + where, params);
+        if (!keys.length) continue;
+        var d = MV.deriveArea(exec, "SELECT m.guid" + where, params, _meshMemo);
+        keys.forEach(function (r) {
+          var k = (r[1] || '_') + '|' + (r[2] || '_') + '|' + (r[3] || '_'), o = out[k] || (out[k] = { n: 0, area: 0, ok: true }), ar = d.per.get(r[0]);
+          o.n++; if (ar == null) o.ok = false; else o.area += ar;
+        });
+      }
+      return out;
     }
     // the bar's cost = what its own push would post (bim-compiler prompts/CLI_ERP_IVR.md §32, owner 2026-11-17 "Same as its push"): find_erp_push.js basisAmount
     //   (the push's rows, split per the page's 4D schedule when there is one, ProjFold.lineAmounts) — exact; shown at the order currency's precision.
