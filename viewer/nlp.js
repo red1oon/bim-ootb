@@ -253,7 +253,8 @@ function setupNlp(A) {
     if (!A.db) return { classes: [], materials: [] };
     if (_vocabCache && _vocabBld === A.activeBuilding) return _vocabCache;
     const col = q => { try { const r = A.db.exec(q); return r[0] ? r[0].values.map(v => v[0]) : []; } catch (e) { return []; } };
-    _vocabCache = { classes: col('SELECT DISTINCT ifc_class FROM elements_meta'), materials: col('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL') };
+    _vocabCache = { classes: col('SELECT DISTINCT ifc_class FROM elements_meta'), materials: col('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL'),
+      qtoUoms: col('SELECT DISTINCT uom FROM qto_cache') };   // G7: [] when the file has no take-off → "no area quantities", not a throw
     _vocabBld = A.activeBuilding; return _vocabCache;
   }
   // NL_DECODER_GUARD I9: what the decoder could not answer — LOCAL ONLY (never sent, never rows). Buckets the misses so frequency, not guesswork, decides what to build next.

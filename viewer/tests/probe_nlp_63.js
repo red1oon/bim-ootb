@@ -15,8 +15,8 @@ const DBS = { Terminal: 'modeller/Terminal_meta.db', HHS: 'buildings/HHS_Office_
   for (const name of Object.keys(DBS)) {
     if (only && only !== name) continue;
     const db = new SQL.Database(fs.readFileSync(path.join(ROOT, DBS[name])));
-    const col = q => { const r = db.exec(q); return r[0] ? r[0].values.map(v => v[0]) : []; };
-    const ctx = { storeys: col('SELECT DISTINCT storey FROM elements_meta WHERE storey IS NOT NULL'), classes: col('SELECT DISTINCT ifc_class FROM elements_meta'), materials: col('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL') };
+    const col = q => { try { const r = db.exec(q); return r[0] ? r[0].values.map(v => v[0]) : []; } catch (e) { return []; } };
+    const ctx = { storeys: col('SELECT DISTINCT storey FROM elements_meta WHERE storey IS NOT NULL'), classes: col('SELECT DISTINCT ifc_class FROM elements_meta'), materials: col('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL'), qtoUoms: col('SELECT DISTINCT uom FROM qto_cache') };   // the same ctx nlp.js mines (G7)
     const exec = (s, p) => db.exec(s, p || []);
     const by = {}, rows = [];
     for (const { cat, q } of Q) {

@@ -24,7 +24,8 @@ const ok = (id, c, m) => { if (c) { pass++; console.log('PASS ' + id + ' ' + m);
     const storeyCounts = {}; col('SELECT storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY storey').forEach(([c, n]) => { storeyCounts[c] = n; });
     const cellCounts = {}; col('SELECT ifc_class, storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY ifc_class, storey').forEach(([c, st, n]) => { cellCounts[c + '\u0001' + st] = n; });
     const hasQto = col("SELECT 1 FROM sqlite_master WHERE name='qto_cache'").length > 0;
-    const ctx = { storeys: Object.keys(storeyCounts), classes: Object.keys(classCounts), materials: col('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL').map(r => r[0]), classCounts, storeyCounts, cellCounts, hasQto };
+    const qtoCells = {}; if (hasQto) col('SELECT ifc_class, uom, COUNT(*) FROM qto_cache GROUP BY ifc_class, uom').forEach(([c, u, n]) => { qtoCells[c + '\u0001' + u] = n; });   // same as find_ask.js (G7)
+    const ctx = { storeys: Object.keys(storeyCounts), classes: Object.keys(classCounts), materials: col('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL').map(r => r[0]), classCounts, storeyCounts, cellCounts, hasQto, qtoCells };
     const exec = (s, p) => db.exec(s, p || []);
     const one = (q, p) => { const r = db.exec(q, p || []); return r[0] ? r[0].values[0][0] : 0; };
     return { db, ctx, exec, one };
