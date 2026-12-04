@@ -100,6 +100,7 @@
       if (m.type === 'select') { log('§ERP_NL_PORT select unsupported'); post({ type: 'select-result', error: 'unsupported' }); }
     }
     if (ch) ch.onmessage = onMessage;
+    if (ch && typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', function () { post({ type: 'bye', app: 'erp' }); });   // G17: the NL tab may relink to another app
     return { ready: ready, menuChanged: function () { if (ready()) return announce('state'); log('§ERP_NL_PORT state not sent (no role or menu yet)'); return null; }, onMessage: onMessage, classify: classify, close: function () { closed = true; if (ch && ch.close) ch.close(); } };
   }
   var api = { create: create };

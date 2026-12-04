@@ -320,6 +320,22 @@ async function states(Core, b) {   // fresh · after a question · after a follo
     if (src === CORE_SRC) { vac++; ok('MUT11', false, 'mutation did not apply — INCONCLUSIVE'); }
     else { const m = await t20(loadCore(src)); ok('MUT11', !m.inL2 || m.sn !== 'help me', `"help me" not a term → in list 2 ${m.inL2}, snap ${JSON.stringify(m.sn)} (T20 FAILS as it must)`); } }
 
+  // T21 (G17, the Part 2 film's ch. 6): the linked viewer closes (`bye`) → the tab relinks to the app that answers next (the ERP)
+  const t21 = async (CoreX) => { const h = hub(), vEp = h.ep(); fakeApp(vEp, BS[0]); const erp = h.ep(); let erpOn = false;
+    erp.onmessage = e => { const m = e.data; if (!erpOn) return;
+      if (m.type === 'hello') erp.postMessage({ type: 'hello-back', from: 'erp', app: 'erp', building: 'GardenWorld', elements: 1, stamp: 's1' });
+      if (m.type === 'menu') erp.postMessage({ type: 'menu-result', id: m.id, tree: [{ id: 1, name: 'Sales Order', action: 'W', windowId: 143, children: [] }], clientId: 11, procs: [], from: 'erp' });
+      if (m.type === 'query') erp.postMessage({ type: 'result', id: m.id, error: 'no such table', from: 'erp' }); };
+    const core = CoreX.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: quiet }); await core.start(); await core.treeReady();
+    const before = core.S.app; erpOn = true; vEp.onmessage = null; vEp.postMessage({ type: 'bye', app: 'viewer', from: 'viewer' });
+    for (let i = 0; i < 400 && core.S.app !== 'erp'; i++) await new Promise(r => setTimeout(r, 5));
+    const after = core.S.app, bld = core.S.building; core.close(); return { before, after, bld }; };
+  { const r = await t21(Core);
+    ok('T21', r.before === 'viewer' && r.after === 'erp' && r.bld === 'GardenWorld', `linked ${r.before} → the viewer says bye → linked ${r.after} (${r.bld})`);
+    const src = CORE_SRC.replace("if (m.type === 'bye' && m.app && m.app === S.app && S.source === 'port') {", "if (false) {");
+    if (src === CORE_SRC) { vac++; ok('MUT12', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const m = await t21(loadCore(src)); ok('MUT12', m.after !== 'erp', `bye ignored → still ${m.after} (T21 FAILS as it must)`); } }
+
   // MUT1: the verb in the key → T1 must FAIL
   { const from = "return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);", to = "return 'set:' + JSON.stringify([d.kind, pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);";
     const src = CORE_SRC.replace(from, to);

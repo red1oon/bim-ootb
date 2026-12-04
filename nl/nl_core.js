@@ -266,6 +266,8 @@
       }
       if (m.type === 'controls-state') { ctlState(m); return; }
       if (m.type === 'hello') { post({ type: 'hello' }); return; }   // an app (re)opened: ask it for its building
+      if (m.type === 'bye' && m.app && m.app === S.app && S.source === 'port') {   // the linked app closed: unlink, and follow whichever app answers next (G17)
+        log('§NL_TAB bye ' + m.app + ' - relinking'); S.source = null; S.app = null; S.peers = {}; S.status = 'waiting'; emit({ type: 'status' }); post({ type: 'hello' }); return; }
       if (m.type === 'asked' && typeof m.q === 'string' && m.error) {   // the app could NOT run it (no such feature / it failed): say so, never "done", and do not count it as a measured run
         delete durPending[m.q]; delete footTip[m.q];
         var tr = { kind: 'refusal', q: m.q, via: 'in the ' + (m.from || 'app'), text: 'The ' + (m.from || 'app') + ' could not run ' + m.q + ': ' + m.error };
