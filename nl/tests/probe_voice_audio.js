@@ -15,13 +15,14 @@ const HEADED = !!process.env.HEADED, LIMIT = +process.env.LIMIT || 1e9, WAIT = +
     const wav = path.join(WAVS, 'p' + String(i).padStart(2, '0') + '.wav');
     const ctx0 = await chromium.launchPersistentContext(PROFILE, { headless: !HEADED, permissions: ['microphone'], args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + wav + '%noloop', '--disable-gpu'] });
     const br = { version: () => 'chromium', close: () => ctx0.close() }, pg = ctx0.pages()[0] || await ctx0.newPage(), lines = [], errs = [];
+    pg.on('requestfinished', r => { if (/objectstorage\.[^/]*oraclecloud\.com\/.*\/voice\//.test(r.url())) console.log('  §PROBE fetched from OCI: ' + r.url().split('/o/')[1]); });   // where the model and the library really came from
     pg.on('dialog', d => { console.log('  §PROBE dialog: ' + d.message().slice(0, 120)); d.accept(); });   // the one-time model-download consent (Part B)
     pg.on('console', m => { const t = m.text(); if (/§NL_VOICE/.test(t)) lines.push(t); }); pg.on('pageerror', e => errs.push(e.message)); let crashed = false; pg.on('crash', () => { crashed = true; });
     try {
       await pg.goto(`http://127.0.0.1:${PORT}/nl/index.html?db=../buildings/HHS_Office_Federated_extracted.db${QUERY}`);
       await pg.waitForFunction(() => !document.getElementById('q').disabled, null, { timeout: 120000 });
       if (i === 0) console.log('§PROBE browser', br.version(), JSON.stringify(await pg.evaluate(() => ({ SR: typeof (window.SpeechRecognition || window.webkitSpeechRecognition), available: typeof (window.SpeechRecognition || window.webkitSpeechRecognition || {}).available, phrasesCtor: typeof window.SpeechRecognitionPhrase }))));
-      await pg.click('#mic');
+      await pg.click((await pg.isVisible('#oneMic')) ? '#oneMic' : '#mic');   // the ONE view (default) has its own Listen button
       for (let t = 0; t < WAIT * 4 && !crashed && !lines.some(l => /snap heard=|off reason=|confirm pending/.test(l)); t++) await pg.waitForTimeout(250);
       const off = lines.find(l => /off reason=/.test(l)), snap = lines.find(l => /snap heard=/.test(l));
       n++;
