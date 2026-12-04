@@ -102,6 +102,8 @@ svg { display: block; }
 #one { flex-direction: column; min-height: 0; }
 #oneWrap { position: relative; flex: 1; min-height: 0; overflow: auto; }
 #osvg { display: block; }
+#oneSizer { position: relative; }
+#oneStage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 #oneBox { position: absolute; width: 300px; transform: translate(-50%, -50%); z-index: 2; }
 #oneBld { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 4px; }
 #oneMicRow { margin-top: 6px; font-size: 11px; } #oneMicRow .btn { margin: 0 6px 0 0; }
@@ -131,8 +133,8 @@ svg { display: block; }
 </section>
 <div id="views">
   <section class="view on" id="one">
-    <div id="oneWrap"><svg id="osvg"></svg>
-      <div id="oneBox"><div id="oneBld"></div><input id="oq" type="text" placeholder="Waiting for a building…" autocomplete="off" disabled><div id="oneAns"></div><div class="chips" id="oneChips"></div><div id="oneMicRow"><button id="oneMic" class="btn" type="button" title="Voice: on this device only (the English model downloads once, the first time)">Listen</button> <span id="oneMicState"></span></div></div>
+    <div id="oneWrap"><div id="oneSizer"><div id="oneStage"><svg id="osvg"></svg>
+      <div id="oneBox"><div id="oneBld"></div><input id="oq" type="text" placeholder="Waiting for a building…" autocomplete="off" disabled><div id="oneAns"></div><div class="chips" id="oneChips"></div><div id="oneMicRow"><button id="oneMic" class="btn" type="button" title="Voice: on this device only (the English model downloads once, the first time)">Listen</button> <span id="oneMicState"></span></div></div></div></div>
     </div>
   </section>
   <section class="view" id="talk">
@@ -365,9 +367,14 @@ svg { display: block; }
     if (!mapRoot || !$('one').classList.contains('on')) return;
     const L = core.layout(mapRoot, { here }); oneLay = L; if (!L) return;
     // the box sits in the MIDDLE of the visible pane whatever the tree's size (a small tree once put it under the header): room of at least half the pane on every side
+    // zoom to fit AROUND the centred box: one scale s for the whole stage (tree + box), never below 0.55 (beyond that the pane scrolls)
     const wrap = $('oneWrap'), WW = wrap.clientWidth || 800, WH = wrap.clientHeight || 600, pad = 28, keys = new Set(core.trailKeys());
-    const ox = Math.max(-L.bbox.x0 + pad, WW / 2), oy = Math.max(-L.bbox.y0 + pad, WH / 2);
-    svg.setAttribute('width', Math.ceil(ox + Math.max(L.bbox.x1 + pad, WW / 2))); svg.setAttribute('height', Math.ceil(oy + Math.max(L.bbox.y1 + pad, WH / 2)));
+    const reachX = Math.max(-L.bbox.x0, L.bbox.x1) + pad, reachY = Math.max(-L.bbox.y0, L.bbox.y1) + pad;
+    const sc = Math.max(0.55, Math.min(1, (WW / 2) / reachX, (WH / 2) / reachY));
+    const ox = Math.max(reachX, (WW / 2) / sc), oy = Math.max(reachY, (WH / 2) / sc);
+    svg.setAttribute('width', Math.ceil(2 * ox)); svg.setAttribute('height', Math.ceil(2 * oy));
+    const stage = $('oneStage'), sizer = $('oneSizer'); stage.style.transform = 'scale(' + sc + ')'; stage.dataset.s = sc.toFixed(3);
+    sizer.style.width = Math.ceil(2 * ox * sc) + 'px'; sizer.style.height = Math.ceil(2 * oy * sc) + 'px';
     const box = $('oneBox'); box.style.left = ox + 'px'; box.style.top = oy + 'px';
     const mk = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
     const onPath = new Set(); for (let n = here; n; n = n.parent) onPath.add(n);
@@ -377,8 +384,11 @@ svg { display: block; }
       mk('path', { class: 'edge' + (onPath.has(c) && onPath.has(p) ? ' path' : ''), d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` }); });
     const sel = oneSel >= 0 ? L.cands[oneSel] : null;
     L.nodes.forEach(n => { const g = paintNode(mk, n, ox + n.x, oy + n.y, n.w, n.h, 1, keys, n === sel ? ' sel' : ''); g.addEventListener('click', () => pick(n)); });
-    if (!oneKeep) { wrap.scrollLeft = ox - WW / 2; wrap.scrollTop = oy - WH / 2; }   // typing / an answer re-centres the box; a hover glow keeps the user's scroll
+    if (!oneKeep) { wrap.scrollLeft = ox * sc - WW / 2; wrap.scrollTop = oy * sc - WH / 2; }   // typing / an answer re-centres the box; a hover glow keeps the user's scroll
   }
+  // the glow clears as soon as the pointer is over anything that is not an action (the hover redraw replaces the node under the pointer, so its own mouseleave may never fire)
+  $('oneWrap').addEventListener('pointermove', e => { if (!glowMap.size) return; const g = e.target && e.target.closest ? e.target.closest('g.node') : null; if (!(g && /\b(act|offact)\b/.test(g.getAttribute('class')))) doGlow(null); });
+  $('oneWrap').addEventListener('pointerleave', () => { if (glowMap.size) doGlow(null); });
   const oq = $('oq');
   oq.addEventListener('input', () => { oneSel = -1; if (mapRoot) core.unfold(oq.value); glowMap = new Map(); draw(); });
   oq.addEventListener('keydown', e => {
