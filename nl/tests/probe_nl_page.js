@@ -44,6 +44,10 @@ const PORT = process.argv[2] || '8793';
   console.log('§PAGE one hover offshoot → glow', JSON.stringify((await oneState()).glow));
   await boxPlace('after an answer + hover');
   await fit('after an answer');
+  { await pg.fill('#oq', ''); await pg.click('#oq'); await pg.keyboard.type('how many doors on level 2', { delay: 5 }); await pg.keyboard.press('Enter'); await pg.waitForTimeout(1500);
+    await fit('after a deep answer (doors on level 2)'); await boxPlace('after a deep answer');
+    const crumb = await pg.$$eval('#osvg g.node text.sub', xs => xs.map(x => x.textContent).filter(t => /\u203a/.test(t)));
+    console.log('§PAGE breadcrumb ' + JSON.stringify(crumb) + ' → ' + (crumb.length ? 'SHOWN' : 'NONE')); }
   await pg.mouse.move(5, 300); await pg.mouse.move(12, 310); await pg.waitForTimeout(600);   // the pointer leaves the action for the empty pane
   console.log('§PAGE glow after the pointer left: ' + JSON.stringify((await oneState()).glow) + ' → ' + ((await oneState()).glow.length ? 'STILL LIT' : 'CLEARED'));
   await pg.fill('#oq', ''); await pg.keyboard.type('nigh', { delay: 40 }); await pg.waitForTimeout(400);
@@ -66,11 +70,14 @@ const PORT = process.argv[2] || '8793';
   console.log('§PAGE answer "how many doors" → here', JSON.stringify(here), '· offshoots', JSON.stringify(off));
   { // after Enter the box is empty: the branches the USER opened before typing must be back (Enter clears the box without an input event)
     const openNow = () => pg.$$eval('#svg g.node', xs => xs.filter(x => /^▾/.test((x.querySelector('text.sub') || {}).textContent || '')).map(x => (x.querySelector('text.lab') || {}).textContent));
+    await pg.click('#q'); await pg.keyboard.type('x'); await pg.fill('#q', ''); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);   // typing clears an answer's fold (the user's own way back)
     await pg.fill('#q', ''); await pg.evaluate(() => { const g = [...document.querySelectorAll('#svg g.node')].find(x => (x.querySelector('text.lab') || {}).textContent === 'Do'); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     await pg.waitForTimeout(500); const before = await openNow();
     await pg.click('#q'); await pg.keyboard.type('sla', { delay: 30 }); await pg.waitForTimeout(300); const during = await openNow();
     await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(1500); const after = await openNow();
-    console.log('§PAGE restore after Enter: Do open before typing=' + before.includes('Do') + ' · while typing sla=' + during.includes('Do') + ' · after Enter=' + after.includes('Do') + ' → ' + (before.includes('Do') && !during.includes('Do') && after.includes('Do') ? 'RESTORED' : 'NOT RESTORED') + ' · open after: ' + JSON.stringify(after)); }
+    console.log('§PAGE after Enter (the answer fold): Do open before typing=' + before.includes('Do') + ' · while typing sla=' + during.includes('Do') + ' · after Enter=' + after.includes('Do') + ' → ' + (before.includes('Do') && !during.includes('Do') && after.includes('Do') ? 'RESTORED' : 'FOLDED TO THE ANSWER (by design)') + ' · open after: ' + JSON.stringify(after));
+    await pg.click('#q'); await pg.keyboard.type('x'); await pg.fill('#q', ''); await pg.keyboard.press('Escape'); await pg.waitForTimeout(400); const back = await openNow();   // the user types again: the answer's fold ends, their own branches are back
+    console.log('§PAGE restore after typing again: Do open=' + back.includes('Do') + ' → ' + (back.includes('Do') ? 'RESTORED' : 'NOT RESTORED') + ' · open: ' + JSON.stringify(back)); }
   await pg.keyboard.type('model health', { delay: 20 }); await pg.keyboard.press('Enter'); await pg.waitForTimeout(1500);
   const lastA = await pg.$$eval('#log .turn', ts => { const t = ts[ts.length - 1]; return t ? t.className + ' | ' + t.querySelector('.a').textContent : ''; });
   console.log('§PAGE asked "model health" →', JSON.stringify(lastA));

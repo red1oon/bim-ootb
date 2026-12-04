@@ -292,6 +292,22 @@ async function states(Core, b) {   // fresh · after a question · after a follo
       const un = seen2.filter(m => m.from === 'nl' && m.type !== 'hello' && m.to !== 'viewer').length; c2.close();
       ok('MUT9', un > 0, `messages not addressed → ${un} unaddressed (T18 FAILS as it must)`); } }
 
+  // T19 (2026-12-05): after an answer the tree folds to the answer's path, so it fits a 930x758 pane at the 0.55 zoom floor (the film take saw 42 of 42 nodes off-screen)
+  const t19 = async (CoreX) => { const { core } = await linked(CoreX, BS[0]); const out = [];
+    for (const q of ['how many slabs', 'model health', 'how many doors on level 2', 'Night']) {
+      const t = q === 'Night' ? core.pickFeature('Night', 'typed') : await core.ask(q, 'typed'); const here = await core.locate(core.mapRoot(), t);
+      if (t && t.kind === 'answer' && here) here._off = core.offshoots(here, q);
+      const L = core.layout(core.mapRoot(), { here }), reachX = Math.max(-L.bbox.x0, L.bbox.x1) + 28, reachY = Math.max(-L.bbox.y0, L.bbox.y1) + 28;
+      const crumbs = L.nodes.filter(n => n._crumb).map(n => n._crumb + ' \u203a ' + n.label);
+      out.push({ q, nodes: L.nodes.length, overlaps: L.overlaps, need: +Math.max(reachX / 465, reachY / 379).toFixed(3), crumbs }); }
+    core.close(); return out; };
+  { const r = await t19(Core); r.forEach(x => L(`  §ONE_TREE_T19 "${x.q}" nodes=${x.nodes} overlaps=${x.overlaps} needs scale ≤ ${(1 / x.need).toFixed(2)} (fits at ≥0.55: ${1 / x.need >= 0.55})`));
+    const deep = r.find(x => /level 2/.test(x.q)); L('  §ONE_TREE_T19 breadcrumb on the deep answer: ' + JSON.stringify(deep && deep.crumbs));
+    ok('T19', r.length === 4 && r.every(x => x.overlaps === 0 && 1 / x.need >= 0.55) && !!deep && deep.crumbs.length === 1, `${r.filter(x => x.overlaps === 0 && 1 / x.need >= 0.55).length} of ${r.length} answers fit the pane at or above the zoom floor (${r.map(x => x.nodes).join('/')} nodes)`);
+    const src = CORE_SRC.replace('S.focus = new Set([hit]); for (var fp = hit.parent; fp; fp = fp.parent) S.focus.add(fp);', '');
+    if (src === CORE_SRC) { vac++; ok('MUT10', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const m = await t19(loadCore(src)); const broke = m.some(x => 1 / x.need < 0.55); ok('MUT10', broke, `no fold after an answer → ${m.map(x => x.nodes + ' nodes, scale ' + (1 / x.need).toFixed(2)).join(' · ')} (T19 FAILS as it must)`); } }
+
   // MUT1: the verb in the key → T1 must FAIL
   { const from = "return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);", to = "return 'set:' + JSON.stringify([d.kind, pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);";
     const src = CORE_SRC.replace(from, to);

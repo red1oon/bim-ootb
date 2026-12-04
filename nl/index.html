@@ -354,9 +354,10 @@ svg { display: block; }
     if (col) mk('rect', { x: 0, y: 0, width: 7 * sc, height: H, rx: 3, fill: col }, g);
     else if (n.act && n.conseq) mk('rect', { class: 'cq-' + n.conseq, x: 0, y: 0, width: 7 * sc, height: H, rx: 3 }, g);
     const sub = n.sub != null && n.sub !== '' ? n.sub : (n.n != null ? n.n.toLocaleString() + ' element' + (n.n === 1 ? '' : 's') : '');
+    const sub2 = n._crumb ? n._crumb + ' \u203a' + (sub ? ' ' + sub : '') : sub;
     if (n.ctl && n.ctl.type === 'toggle') mk('circle', { class: 'dot ' + (n.ctl.value ? 'on' : 'off'), cx: 15 * sc, cy: H / 2, r: 6 * sc }, g);   // G17 (B)
-    const lab = mk('text', { class: 'lab', x: (n.ctl && n.ctl.type === 'toggle' ? 28 : 14) * sc, y: (sub || n.kids) ? 17 * sc : 25 * sc }, g); lab.textContent = n.label.length > max ? n.label.slice(0, max - 1) + '…' : n.label;
-    if (sub || n.kids) { const s2 = mk('text', { class: 'sub', x: 14 * sc, y: 33 * sc }, g); s2.textContent = (n.kids ? (n.open ? '▾ ' : '▸ ') : '') + sub; }
+    const lab = mk('text', { class: 'lab', x: (n.ctl && n.ctl.type === 'toggle' ? 28 : 14) * sc, y: (sub2 || n.kids) ? 17 * sc : 25 * sc }, g); lab.textContent = n.label.length > max ? n.label.slice(0, max - 1) + '…' : n.label;
+    if (sub2 || n.kids) { const s2 = mk('text', { class: 'sub', x: 14 * sc, y: 33 * sc }, g); s2.textContent = (n.kids ? (n.open ? '▾ ' : '▸ ') : '') + sub2; }
     const fp = n.act ? (core.footCounts()[n.act] || null) : null;
     const tt = mk('title', {}, g); tt.textContent = n.ctl ? 'Control: ' + n.term + ' = ' + core.ctlText(n.ctl) + ' — pick it to change it' : (n.q ? (n.off ? (n.offAct ? 'Do (on these elements): ' : 'Also ask: ') : n.win ? 'Open: ' : 'Ask: ') + n.q : n.act ? 'Do: ' + n.act + ' — ' + (n.conseq ? REACH[n.conseq] : 'reach not declared') + ', ' + (len ? len + ' (' + dur.toFixed(1) + ' s, measured here)' : 'time not yet measured') + ', ' + (fp ? 'touches ' + fp.n.toLocaleString() + ' element' + (fp.n === 1 ? '' : 's') + ' (last run here)' : 'impact not yet measured') : n.label)
       + (n.n != null ? ' — ' + n.n.toLocaleString() + (S.kind === 'erp' ? ' records' : ' elements') : '') + (n.info ? ' (a count)' : '') + (gl && !gl.path ? ' · touched: ' + gl.hit.toLocaleString() + ' of ' + gl.of.toLocaleString() : '');
@@ -402,7 +403,7 @@ svg { display: block; }
     const mk = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
     const onPath = new Set(); for (let n = here; n; n = n.parent) onPath.add(n);
     const inner = n => n.side === 'act' ? n.x : n.x + n.w, outer = n => n.side === 'act' ? n.x + n.w : n.x;
-    L.nodes.forEach(c => { const p = c.parent; if (!p) return;
+    L.nodes.forEach(c => { const p = c._vp || c.parent; if (!p) return;   // _vp: the visual parent when a deep path is collapsed into a breadcrumb
       const x1 = ox + (p.root ? (c.side === 'act' ? L.box.w / 2 : -L.box.w / 2) : outer(p)), y1 = oy + (p.root ? 0 : p.y + p.h / 2), x2 = ox + inner(c), y2 = oy + c.y + c.h / 2, mx = (x1 + x2) / 2;
       mk('path', { class: 'edge' + (onPath.has(c) && onPath.has(p) ? ' path' : ''), d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` }); });
     const sel = oneSel >= 0 ? L.cands[oneSel] : null;
@@ -443,8 +444,8 @@ svg { display: block; }
   function centre() { if (!follow || !$('map').offsetParent) return; const g = document.querySelector('.node.here'); if (g) g.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }); }
   async function pick(n) {
     if (n.ctl) { here = n; openEd(n); draw(); return; }   // G17 (B)
-    if (n.more) { n.more.shown = (n.more.shown || TOP) + TOP; return draw(); }
-    if (n.kids) { if (!n._kids) { try { await core.grow(n); } catch (e) { log('grow: ' + e.message); return; } } n.open = !n.open; }
+    if (n.more) { core.clearFocus(); n.more.shown = (n.more.shown || TOP) + TOP; return draw(); }   // exploring clears the answer's fold
+    if (n.kids) { core.clearFocus(); if (!n._kids) { try { await core.grow(n); } catch (e) { log('grow: ' + e.message); return; } } n.open = !n.open; }
     if (n.act) { here = n; core.pickFeature(n.act, 'map'); refresh(); }
     else if (n.off) { await ask(n.q, 'from the map'); return; }   // an offshoot = ask it (the map walks to its set)
     else if (n.q) { here = n; const t = await core.ask(n.q, 'from the map'); here._off = t && t.kind === 'answer' ? core.offshoots(here, n.q) : null; refresh(); }

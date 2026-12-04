@@ -624,6 +624,7 @@
       if (S.treeReady) { try { await S.treeReady; } catch (e) { /* logged by indexTree */ } }
       var hit = k && S.treeIdx ? S.treeIdx.get(k) : null;
       if (hit) { if (hit.branch || (hit.kids && !hit.q && !hit.act)) hit.open = true; for (var p = hit.parent; p; p = p.parent) p.open = true;
+        S.focus = new Set([hit]); for (var fp = hit.parent; fp; fp = fp.parent) S.focus.add(fp);   // G17 (1c): after an answer the tree FOLDS to its path (it fits around the box); typing or opening a branch clears it
         for (var c = hit; c.parent; c = c.parent) { var par = c.parent; if (par._kids) { var i = par._kids.indexOf(c); if (i >= (par.shown || TOP)) par.shown = i + 1; } }   // every level shows its child on the way (a twig sits under a feature that sits under Do: both must be on screen)
         return hit; }
       log('§NL_TAB locate_miss ' + JSON.stringify(q) + ' key=' + JSON.stringify(k));
@@ -639,6 +640,7 @@
       var l1 = narrow(text);
       if (l1 === null) { if (S.saved) { var sv = S.saved; walkGrown(root, function (n) { n.open = sv.has(n) || !!n.root; n.cand = false; n.candPath = false; }); S.saved = null; } return { open: openSet(), cands: [] }; }
       if (!S.saved) { var keep = new Set(); walkGrown(root, function (n) { if (n.open) keep.add(n); }); S.saved = keep; }
+      S.focus = null;   // typing replaces the answer's fold
       var nodes = []; l1.forEach(function (t) { var n = S.treeIdx.get(keyFor(t)); if (n && nodes.indexOf(n) < 0) nodes.push(n); });
       var anc = new Set([root]); nodes.forEach(function (n) { for (var p = n.parent; p; p = p.parent) anc.add(p); });
       walkGrown(root, function (n) { n.open = anc.has(n); n.cand = nodes.indexOf(n) >= 0; n.candPath = anc.has(n) || n.cand; });
@@ -656,11 +658,22 @@
     // ── G17 (1c): the visible tree and its RADIAL layout around the box (pure, witnessed T10). Answers on the left half, actions (Do) on the right. ──
     function visibleOf(root, here) {
       var out = [];
+      // G17 (1c) focus + context: after a DEEP answer the top of its path collapses into a breadcrumb on the nearest shown ancestor, so the drawing keeps at most
+      //   3 rings (it fits around the box at a readable zoom). The anchor = the answer's parent; the skipped ancestors are its crumb.
+      var anchor = null, crumb = [];
+      if (!S.saved && S.focus && here && S.focus.has(here)) { var chain = []; for (var a = here; a && !a.root; a = a.parent) chain.unshift(a);
+        if (chain.length >= 3) { anchor = chain[chain.length - 2]; crumb = chain.slice(0, chain.length - 2).map(function (x) { return x.label; }); } }
+      out.anchor = anchor;
       (function walk(n, depth) {
-        n.depth = depth; out.push(n); var ch = [];
+        n.depth = depth; n._vp = null; n._crumb = null; out.push(n); var ch = [];
+        if (n.root && anchor && depth === 0) { var rest = (n._kids || []).length - 1;
+          if (rest > 0) { if (!n._more) n._more = { more: n }; n._more.parent = n; n._more.label = '+ ' + rest + ' more'; }
+          n._ch = [anchor].concat(rest > 0 ? [n._more] : []); n._ch.forEach(function (c) { walk(c, depth + 1); });
+          anchor._vp = n; anchor._crumb = crumb.length ? crumb.join(' \u203a ') : null; return; }   // set AFTER the walk (the walk clears them on entry)
         if (n.open && n._kids) {
-          var typing = !!S.saved, pool = typing ? n._kids.filter(function (k) { return k.candPath; }) : n._kids;   // G17 (1c): while typing only the matches and their paths; the rest fold into "+ N more"
-          var show = typing ? pool : n._kids.slice(0, n.shown || TOP); ch = show.slice();
+          var typing = !!S.saved, focus = !typing && S.focus && S.focus.has(n) && n._kids.some(function (k) { return S.focus.has(k); }) ? S.focus : null;
+          var pool = typing ? n._kids.filter(function (k) { return k.candPath; }) : focus ? n._kids.filter(function (k) { return focus.has(k); }) : n._kids;   // G17 (1c): while typing only the matches and their paths; the rest fold into "+ N more"
+          var show = typing || focus ? pool : n._kids.slice(0, n.shown || TOP); ch = show.slice();
           if (n._kids.length > show.length) { if (!n._more) n._more = { more: n }; n._more.parent = n; n._more.label = '+ ' + (n._kids.length - show.length) + ' more'; ch.push(n._more); }
         }
         if (n === here && n._off && n._off.length) { n._off.forEach(function (c) { c.parent = n; }); ch = ch.concat(n._off); }
@@ -676,7 +689,8 @@
       vis.forEach(function (n) { if (n.depth > maxD) maxD = n.depth; });
       function leaves(n) { return n._ch && n._ch.length ? n._ch.reduce(function (s, c) { return s + leaves(c); }, 0) : 1; }
       function side(n, sd) { n.side = sd; (n._ch || []).forEach(function (c) { side(c, sd); }); }
-      var ans = top.filter(function (k) { return !k.actions; }), act = top.filter(function (k) { return k.actions; });
+      var isAct = function (k) { for (var t = k; t && !t.root; t = t.parent) if (t.actions) return true; return false; };   // a collapsed path keeps its top branch's side
+      var ans = top.filter(function (k) { return !isAct(k); }), act = top.filter(function (k) { return isAct(k); });
       ans.forEach(function (k) { side(k, 'ans'); }); act.forEach(function (k) { side(k, 'act'); });
       function assign(list, a0, a1) { var tot = list.reduce(function (s, n) { return s + leaves(n); }, 0) || 1, a = a0;
         list.forEach(function (n) { var w = (a1 - a0) * leaves(n) / tot; n.ang = a + w / 2; if (n._ch && n._ch.length) assign(n._ch, a, a + w); a += w; }); }
@@ -756,7 +770,7 @@
     return { S: S, on: function (f) { subs.push(f); }, start: start, useLocal: useLocal, setFeatures: setFeatures, features: function () { return FEAT; },
       ask: ask, pickFeature: pickFeature, select: select, askInApp: askInApp, settle: settle, rows: rows,
       l2: l2, flat: flat, narrow: narrow, subsetOk: subsetOk, isAct: isAct, countsOf: countsOf, bandHue: bandHue, headsUp: headsUp, health: health,
-      mapRoot: mapRoot, grow: grow, locate: locate, keyFor: keyFor, unfold: unfold, offshoots: offshoots, openSet: openSet, durOf: durOf, consequenceOf: consequenceOf,
+      mapRoot: mapRoot, grow: grow, locate: locate, clearFocus: function () { S.focus = null; }, keyFor: keyFor, unfold: unfold, offshoots: offshoots, openSet: openSet, durOf: durOf, consequenceOf: consequenceOf,
       visibleOf: visibleOf, layout: layout, glow: glow, glowFor: glowFor, glowErp: glowErp, footprintOf: footprintOf, footCounts: footRead, treeReady: function () { return S.treeReady; }, treeIndex: function () { return S.treeIdx; }, trailPush: trailPush, trailKeys: function () { return S.trail.map(function (t) { return t.key; }).filter(Boolean); },
       snap: snap, ctxNow: ctxNow, close: close, setControl: setControl, isCtl: isCtl, ctlText: ctlText, controlNodes: function () { return S.ctlBy ? Array.from(S.ctlBy.values()) : []; }, controlsReady: function () { return S.ctlReady; }, _cacheSize: function () { return cache.size; } };
   }
