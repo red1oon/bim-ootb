@@ -217,7 +217,17 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
       const trail = (document.getElementById('trail') || {}).textContent || ''; const b = g && g.getBoundingClientRect(), w = document.getElementById('wrap').getBoundingClientRect();
       return { tx, open, trail, inView: !!(b && b.left >= w.left && b.right <= w.right && b.top >= w.top && b.bottom <= w.bottom) }; });
     fact('map_here', JSON.stringify(h.tx)); fact('map_path', JSON.stringify(h.open)); fact('map_trail', JSON.stringify(h.trail)); fact('map_here_in_view', h.inView);
-    const fromTalk = h.open.some(x => /From the conversation/.test(x)) || /From the conversation/.test(h.tx); fact('map_from_talk', fromTalk);
+    // the parent of the .here node, from the drawn tree: the highlighted edge that ends at .here starts at its parent's box (draw(): x1 = parent.x + W, y1 = parent.y + H/2)
+    const par = await nlEval(() => { const g = document.querySelector('#svg g.node.here'); if (!g) return null; const box = g.querySelector('rect.box'), W = +box.getAttribute('width'), H = +box.getAttribute('height');
+      const tr = g.getAttribute('transform').match(/translate\(([-\d.]+),([-\d.]+)\)/), hx = +tr[1], hy = +tr[2];
+      for (const e of document.querySelectorAll('#svg path.edge.path')) { const m = e.getAttribute('d').match(/^M([-\d.]+),([-\d.]+) C.* ([-\d.]+),([-\d.]+)$/); if (!m) continue;
+        if (Math.abs(+m[3] - hx) < 0.5 && Math.abs(+m[4] - (hy + H / 2)) < 0.5) { const px = +m[1] - W, py = +m[2] - H / 2;
+          const pg_ = [...document.querySelectorAll('#svg g.node')].find(n => { const t = n.getAttribute('transform').match(/translate\(([-\d.]+),([-\d.]+)\)/); return t && Math.abs(+t[1] - px) < 0.5 && Math.abs(+t[2] - py) < 0.5; });
+          return pg_ ? (pg_.querySelector('text.lab') || {}).textContent : '?'; } }
+      return null; });
+    fact('map_here_parent', JSON.stringify(par));
+    fact('map_fallback_branch_open', h.open.some(x => /From the conversation/.test(x)));   // G17 T0 evidence: earlier chapters' questions not on the tree (reported, not a failure)
+    const fromTalk = !par || /From the conversation/.test(par); fact('map_from_talk', fromTalk);
     if (fromTalk) throw new Error('the typed item is not on the map tree (fell back to From the conversation): ' + h.tx);
   });
   await clearViewer();

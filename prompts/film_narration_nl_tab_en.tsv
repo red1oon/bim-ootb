@@ -20,8 +20,8 @@ b4_chip_r	en	§FILM_FACT walls_n · stairs_n · chip: compare walls vs stairs	M:
 b5_slabs	en	§FILM_FACT heads_up · typing: what is the volume of the slabs	F: No volumes in the file.	F: The file has no volumes.
 b5_slabs_r	en	§FILM_FACT slab_m3 · slab_closed · slab_derived	M: It measures the shapes: {slab_spoken} cubic metres of slab.	M: So it measures the shapes themselves: {slab_spoken} cubic metres of slab, from {slab_closed_spoken} closed meshes.
 b5_cols_r	en	§FILM_FACT col_open · col_total · typed: what is the volume of the columns	M: A shape that is not closed: it refuses, instead of guessing.	M: And when a shape is not closed, it refuses instead of guessing. {col_open_Spoken} of the {col_total_spoken} column meshes are open.
-b6_map	en	the NL tab: side by side, typed sla	F: And the map, is that another menu?	F: And the map? Is that another menu?
-b6_map_m	en	§FILM_FACT map_q · map_here · map_from_talk=false (mark = the answer)	M: No. It is the same tree you were typing through.	M: No, it is the same tree you were typing through. Type in the box, and the map walks to that branch. Next, the same tree will take your voice.
+b6_map	en	the NL tab: side by side, typed sla	F: And the map? Can I type there too?	F: And the map? Can I type there too?
+b6_map_m	en	§FILM_FACT map_q · map_here · map_here_parent · map_from_talk=false (mark = the answer)	M: Yes. Type, and the map walks there.	M: Yes. Type in the box, and the map walks to that question on its branch. Next, it will take your voice.
 b6_run	en	the Map tab: Do	F: Can it run the app?	F: Can it run the app too? The night view, say?
 b6_run_m	en	§FILM_FACT run_feature · night_before · night_after · Map: Do, then Night (mark = the click)	M: Pick a feature here; it runs there.	M: Pick a feature here, and it runs there.
 b6_health_r	en	§FILM_FACT health_storey · health_mat · health_geo · Map: Model health	M: And it shows what to fix: {storey_spoken} elements with no storey.	M: And it shows what to fix in the model: {storey_spoken} elements with no storey, {mat_spoken} with no material, {geo_spoken} with no geometry.
