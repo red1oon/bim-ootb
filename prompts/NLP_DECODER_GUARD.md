@@ -27,5 +27,7 @@ Relational/spatial SQL, follow-up context, name search ("room 204", "main entran
 W-I1 typo corpus: 0 silent-wrong · W-I2 fixed typos equal the correct word's plan · W-I3 alias/Malay/class vocabulary vs ground-truth SQL · W-I4 refuse flags · W-I5 material vs SQL · W-I6 headline = COUNT(DISTINCT storey) · W-I7 fewest incl. zero · W-I8 "top floor" refused · W-REG regression gold (counts/list/neg/range/rank) vs ground-truth SQL on 4 DBs. A mutant (guard disabled) must FAIL W-I1.
 
 ## Status
-SPEC written 2026-12-04. IMPL DONE on branch `feat/nlp-decoder-guard` (sw v1864): W-NLP-GUARD 47/47 + mutant killed; cross-building gold 88/92 = identical to base (the 4 reds are the pre-existing stale `total cost` harness, cost moved to §COST_ONE_BASIS); 63-question sim on Terminal: silent-wrong 25 → 0.
-Known edges (not fixed): `fewest X by storey` names ONE storey when many tie at 0; `total area/length/volume` throws when a building has no `qto_cache` (Terminal) → legacy fallback; names/room numbers/properties (fire rating) refused, logged.
+**DONE and LIVE** (PR #3659, 2026-12-04): W-NLP-GUARD **48/48** + mutant killed; cross-building gold 88/92 = identical to base (the 4 reds are the stale `total cost` harness, cost moved to §COST_ONE_BASIS); 63-question probe on Terminal: silent-wrong 25 → 0 (`node viewer/tests/probe_nlp_63.js`).
+Later fix: class matching moved from substring `LIKE '%light%'` (counted `IfcStairFlight`) to a **camel-word-start GLOB**; the original W-I3a truth had the same flaw — corrected to the exact class.
+Known edges (unfixed): `fewest X by storey` names ONE storey when many tie at 0; area/length/volume **throws** when a building has no `qto_cache` (Terminal) → legacy fallback; names / room numbers / properties are refused and logged.
+**Continues in `prompts/NLP_GUIDED_CATEGORIES.md` — its ▶▶▶ RESUME NL block is the entry point ("resume NL").**
