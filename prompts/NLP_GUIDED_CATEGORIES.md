@@ -60,7 +60,7 @@ Deferred unless usage asks: category chips / keyword chips (Find's facets alread
 ## G6 — bucket-A rules: compare · GUID · name · material breakdown · top floor (spec 2026-12-04)
 All pure SQL on `elements_meta` (+ `spatial_structure` for elevation), each a plan kind the SAME formatResult runs; nothing guessed.
 - **Compare** — cue `compare|vs|versus|than|difference` with EITHER two element nouns (shared storey/discipline) OR two storeys (shared noun): `kind:'compare'` = one `UNION ALL` of the two counts → table `[label, count]`, headline `doors 135 · windows 37 (doors +98)`. A cue with neither (one noun, one storey) → still refused `relational`. Storeys for compare are every `level N` / `ground` / `roof` named in the text, each resolved by the existing resolver.
-- **GUID lookup** — a 22-char IFC GUID token (`[0-9A-Za-z_$]{22}`, read from the RAW text: GUIDs are case-sensitive) → `kind:'list'` with `guid = ?`; 1 row → the NL bar already highlights + zooms a single result; 0 rows → "No results — element <guid>". The GUID is a known token (never "did not understand").
+- **GUID lookup** — *SUPERSEDED by §G14a (`#<prefix>` through HelpGuid; this path is removed).* A 22-char IFC GUID token (`[0-9A-Za-z_$]{22}`, read from the RAW text: GUIDs are case-sensitive) → `kind:'list'` with `guid = ?`; 1 row → the NL bar already highlights + zooms a single result; 0 rows → "No results — element <guid>". The GUID is a known token (never "did not understand").
 - **Name search** — only with an explicit cue: `named X` / `called X` / `"X"` (quoted) → `LOWER(element_name) LIKE %x%` (+ any noun/storey slots); element names are **never indexed or suggested**. No cue → unchanged (an unknown word is still refused).
 - **Material breakdown** — `by material` / `what materials` / `materials of X` → `kind:'group', unit:'materials'` grouping `COALESCE(material_name,'(no material assigned)')`, with noun/storey/discipline/scope filters; headline = number of distinct materials (+ "n with no material").
 - **No material** — `with no material (assigned)` / `without material` → `material_name IS NULL` filter (was refused relational on `with no`).
@@ -135,6 +135,16 @@ All pure SQL on `elements_meta` (+ `spatial_structure` for elevation), each a pl
 
 **Build order (each = spec section first, a named witness vs independent truth + a mutant, one PR):** (a) `#` → HelpGuid, the decoder GUID path removed · (b) one card: decoder answer + HelpQuery feature rows + HelpDym · (c) derivation: mesh volume (HHS first; split-building path studied) · (d) selection-aware features · (e) voice adapter: per-turn list → biasing + on-device + snap + "what can I say" + spoken confirm.
 **Not read in full for this study:** `HELP_QUERY_CORE_DESIGN.md` and `VOCAB_MESSAGE_CATALOG.md` §19 (they live in a bim-compiler agent worktree; `~/bim-ootb/prompts/VOCAB_MESSAGE_CATALOG.md` is an 8 KB stub of 2026-11-16) — read them before (b).
+### G14a — `#` is HelpGuid in the NL bar (spec 2026-12-04, build order (a))
+- **Issue:** the NL bar's G6 GUID lookup (`decoder.js` RX_GUID pre-pass → `guids` → the `'guid'` fpart `guid IN (?)`, and a bare GUID falling back to `show`) duplicates `common/help/help_guid.js` and is weaker: it needs the full 22-char GlobalId, where HelpGuid takes a case-sensitive prefix of ≥ `HelpGuid.MIN` (4) characters and lists up to `HelpGuid.MAX` (20). Two GUID paths in one app = two answers to the same id.
+- **Rule (nlp.js `executeQuery`, before the decoder):** `HelpGrammar.parse(line).kind === 'doc'` (the line's leading character is `#`, NFKC, so `＃` too) → `HelpGuid.plan(number)`:
+  - `usage` (fewer than MIN characters, `#` alone included) → toast the usage line "Type # then at least <MIN> characters of an element GlobalId" (the Help panel's own text, `ui_help_doc_usage`); no query runs.
+  - `query` → run `plan.sql` and `plan.countSql` over `A.db` with `plan.params`, shaped by `HelpGuid.answer`. 0 hits → toast "No element whose id starts with <typed>"; 1 hit → that element highlighted + zoomed (`highlightGuids` + `A.zoomToGuid`, the same calls as the decoder's `n === 1` LEAFZOOM path); several → all hits (≤ MAX) highlighted, toast "<total> elements whose id starts with <typed>" (+ "— first <MAX> shown" when total > MAX), the hit table (class · name · guid) in the toast.
+  - It never reaches the decoder or the legacy regex. Log `§NLP_HASHGUID kind=usage|none|one|many hits= total= typed=`.
+- **Removed from `decoder.js`:** RX_GUID, the `guids` array, the `'guid'` fpart, the bare-GUID `'show'` fallback. A 22-char id typed as free text is then an unknown word like any other — MEASURED: refused `needs:'unknown'` ("did not understand …"), both `where is element <id>` and the bare id. `#` is now the one way to look up an element id. W-NLP-BUCKETA B4 / MUT2 move here (comment left in that file).
+- **Witness `viewer/tests/witness_nlp_hashguid.js` (W-NLP-HASHGUID)**, real DB `buildings/HHS_Office_Federated_extracted.db`, truth = independent SQL in the witness (`SELECT COUNT(*) FROM elements_meta WHERE substr(guid,1,n) = ?`). The nlp.js `#` branch function is lifted from the source and run with stub toast / highlight / zoom over the real DB (behaviour, not a copy):
+  H1 `#<real 22-char guid>` → exactly that element, highlighted + zoomed · H2 a 6-char prefix → the hit count == the independent SQL count (and > 1, discriminating) · H3 that prefix with one letter's case flipped → 0 hits, "No element whose id starts with …" (independent SQL 0; case kept) · H4 `#ab` → the usage line, no SQL run · H5 static: no RX_GUID / `k: 'guid'` in decoder.js AND `decode('where is element <guid>')` answers no GUID (refused or `none` — the log says which) · H6 static: nlp.js `executeQuery` calls the `#` branch before `BimDecoder.decode`, and the branch uses `HelpGrammar.parse` + `HelpGuid.plan` + `HelpGuid.answer` · **RED CONTROL MUT:** HelpGuid loaded with its own falsifier `HQ_BREAK=caseless` → H3 must FAIL, else INCONCLUSIVE.
+
 **Found in passing (separate PR, not NL scope):** the cost engine prices m³ rates by BOUNDING BOX (`nf_highlight_cost.js:466`, `bbox_x*bbox_y*bbox_z`) → HHS slab concrete ≈ 2.4× its mesh volume.
 
 ## Design (kept, trimmed)
@@ -152,7 +162,8 @@ All pure SQL on `elements_meta` (+ `spatial_structure` for elevation), each a pl
 | G11 | suggested questions + live answers | ✅ |
 | G12 | Find selection = scope | ✅ |
 | G5 | follow-up carry | ✅ `witness_nlp_followup` 12/12 |
-| G6 | compare / GUID / name / material-breakdown / top-floor | ✅ `witness_nlp_bucketa` 10/10 |
+| G6 | compare / name / material-breakdown / top-floor (GUID moved to G14a) | ✅ `witness_nlp_bucketa` 9/9 (B4 = a free-text id is refused; MUT2 moved to W-NLP-HASHGUID) |
+| G14a | `#` = HelpGuid in the NL bar; the decoder GUID path removed | ✅ `witness_nlp_hashguid` 7/7 (MUT caseless → H3 fails) |
 | G7 | no `qto_cache` / no unit rows → message, not exception or "0" | ✅ `witness_nlp_noqto` 8/8 |
 | G8 | every refusal offers a working alternative | ✅ `witness_nlp_alts` 8/8 |
 | G2/G4/G10 | category chips / ambiguity chips / chips-as-slots | ⏸ deferred (Find facets are the chips) |

@@ -218,7 +218,6 @@
     return out.map(x => extractStoreyClause(x, storeys, elev)).filter(Boolean);
   }
   const NOMAT = '(no material assigned)';
-  const RX_GUID = /(?:^|[^0-9A-Za-z_$])([0-9A-Za-z_$]{22})(?=$|[^0-9A-Za-z_$])/g;
   const RX_CMP = /\b(than|versus|vs|compare|compared|comparison|difference|differ)\b/, RX_CMP_ALL = new RegExp(RX_CMP.source, 'g');
   const RX_NOMAT = /\b(?:with\s+no|without(?:\s+a(?:ny)?)?|no)\s+materials?(?:\s+assigned)?\b/;
 
@@ -351,14 +350,14 @@
     ctx = ctx || {};
     // §11 P7: the caller's count expression (ProvTotals.count) so provisional walked devices stay out of every count; pure default.
     const C = ctx.countExpr || 'COUNT(*)';
-    // ── G6 pre-pass on the RAW text: an IFC GUID (case-sensitive) and a name the user QUOTED or cued (named / called) are values, not words to understand ──
+    // ── G6 pre-pass on the RAW text: a name the user QUOTED or cued (named / called) is a value, not words to understand ──
+    //    (G14a: no GUID here any more — an element id is `#<GlobalId prefix>`, handled by nlp.js through common/help/help_guid.js before the decoder)
     let raw = String(text || '');
-    const guids = []; raw = raw.replace(RX_GUID, (m0, g) => { if (/[0-9_$]/.test(g) || (/[A-Z]/.test(g) && /[a-z]/.test(g))) { guids.push(g); return m0.slice(0, m0.length - 22) + ' '; } return m0; });
     let nameV = null;
     raw = raw.replace(/(?:\b(?:named|called)\s+)?["\u201c]([^"\u201d]{1,60})["\u201d]/i, (m0, v) => { nameV = v.trim(); return ' '; });
     if (!nameV) raw = raw.replace(/\b(named|called)\s+([^\s?.,!;:]+)/i, (m0, cue, v) => { nameV = v; return ' '; });
-    const P = prepare(raw, ctx), M = P.M, clean = P.clean || (guids.length || nameV ? 'show' : '');   // a bare GUID / quoted name is a lookup
-    if (!clean && !guids.length && !nameV) return { kind: 'none', desc: 'empty' };
+    const P = prepare(raw, ctx), M = P.M, clean = P.clean || (nameV ? 'show' : '');   // a bare quoted name is a lookup
+    if (!clean && !nameV) return { kind: 'none', desc: 'empty' };
     const rawTokens = P.tokens;
     const tokens = rawTokens.filter(w => !FILLER.has(w));
 
@@ -367,12 +366,11 @@
     const nouns = extractNouns(rawTokens, M.classMap);
     // material filter, mined from the DB's own material_name words (NL_DECODER_GUARD I5)
     const matWords = rawTokens.filter(t => !canon(t) && !DISC_MAP[t] && !GLUE.has(t) && !FILLER.has(t) && !WORDNUM[t] && !/^\d/.test(t) && !M.classMap[singularize(t)] && (M.mat.has(t) || M.mat.has(singularize(t))));
-    const fparts = [];   // element filters, ANDed: material words · no material · name · GUID (G6)
+    const fparts = [];   // element filters, ANDed: material words · no material · name (G6)
     if (matWords.length) fparts.push({ k: 'mat', sql: '(' + matWords.map(() => 'LOWER(material_name) LIKE ?').join(' OR ') + ')', params: matWords.map(w => '%' + w + '%'), label: 'material ' + matWords.join('/') });
     const noMat = RX_NOMAT.test(clean);
     if (noMat) fparts.push({ k: 'nomat', sql: "(material_name IS NULL OR material_name = '')", params: [], label: 'with no material assigned' });
     if (nameV) fparts.push({ k: 'name', sql: 'LOWER(element_name) LIKE ?', params: ['%' + nameV.toLowerCase() + '%'], label: 'named "' + nameV + '"' });
-    if (guids.length) fparts.push({ k: 'guid', sql: 'guid IN (' + guids.map(() => '?').join(',') + ')', params: guids.slice(), label: 'element ' + guids.join(', ') });
     const mat = fparts.length ? { sql: fparts.map(f => f.sql).join(' AND '), params: fparts.flatMap(f => f.params), label: fparts.map(f => f.label).join(' '), kinds: fparts.map(f => f.k) } : null;
     const preNoMat = noMat ? P.pre.replace(RX_NOMAT, ' ') : P.pre;   // "with no material" is a filter, not the relational "with no"
 
@@ -504,7 +502,7 @@
 
     // ── REAL QTO dimension (area M2 / length M / volume M3) from extracted qty ──
     if (dimM && !isCount) {
-      if (mat) return refuse('relational', 'quantities by ' + (mat.kinds.indexOf('mat') >= 0 || mat.kinds.indexOf('nomat') >= 0 ? 'material' : mat.kinds.indexOf('name') >= 0 ? 'name' : 'element id') + ' are not answered by rules yet (qto_cache has no element rows)');
+      if (mat) return refuse('relational', 'quantities by ' + (mat.kinds.indexOf('mat') >= 0 || mat.kinds.indexOf('nomat') >= 0 ? 'material' : 'name') + ' are not answered by rules yet (qto_cache has no element rows)');
       if (S && S.hasName) return refuse('relational', 'quantities cannot be scoped by a name filter (qto_cache has no element names)');
       const dim = dimM[1], uom = UOM[dim];
       // G7: a quantity the file does not hold is said so — never a missing-table throw, never "0 m³" for absent data. ctx.qtoUoms = DISTINCT uom in qto_cache ([] = no table); omitted = unknown (old path).

@@ -204,5 +204,8 @@
   "GeorefFrame": "readonly",
   "IfcGridRead": "readonly",
   "setDrawnOnlyView": "readonly",
-  "RulesEditor": "readonly"
+  "RulesEditor": "readonly",
+  "HelpGrammar": "readonly",
+  "HelpGuid": "readonly",
+  "BimMeshVolume": "readonly"
 }
