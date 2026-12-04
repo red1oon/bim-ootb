@@ -200,6 +200,27 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
   chapter(6);
   const FEATURE = process.env.FILM_FEATURE || 'Night';
   const cam = () => vf.evaluate(() => { const c = window.APP.camera; return JSON.stringify([c.position.x, c.position.y, c.position.z].map(v => +v.toFixed(2))); });
+  // v3 (FILM_NL_TALKBOX §v3): the map is the shape of the typing — side by side, the Talk box drives the map (asked → core.locate → .node.here)
+  await beat('b6_map', async () => {
+    await sleep(1500); await click(N.locator('#split'), 'side by side'); await sleep(900);
+    fact('split_on', await nlEval(() => document.body.classList.contains('split')));
+    await typeQ('sla'); const r = await waitBands(); fact('sla_rows', JSON.stringify(r.map(x => x.t + (x.act ? ' [action]' : ''))));
+    const i = r.findIndex(x => !x.act && /^how many /.test(x.t)); if (i < 0) throw new Error('no "how many" row for sla: ' + JSON.stringify(r));
+    for (let k = 0; k <= i; k++) await key('ArrowDown', '↓');
+    const n0 = await turnCount(); await key('Enter', 'Enter (' + r[i].t + ')'); const t = await waitTurn(n0); mark(); fact('map_q', JSON.stringify(r[i].t)); fact('map_answer', JSON.stringify(t.a));
+    { const q = r[i].t, t1 = Date.now(); let ok = false;   // .here may still be the item of an earlier chapter: wait for the node whose title is THIS question
+      while (Date.now() - t1 < 60000) { ok = await N.locator('body').evaluate((_b, q) => { const g = document.querySelector('#svg g.node.here'), tt = g && g.querySelector('title'); return !!(tt && tt.textContent.startsWith('Ask: ' + q)); }, q).catch(() => false); if (ok) break; await sleep(200); }
+      fact('map_here_is_typed', ok); if (!ok) throw new Error('the map did not walk to the typed item: ' + q); }
+    await sleep(1200);
+    const h = await nlEval(() => { const g = document.querySelector('#svg g.node.here'), tx = g ? [...g.querySelectorAll('text')].map(x => x.textContent).join(' | ') : '';
+      const open = [...document.querySelectorAll('#svg g.node')].filter(x => /^▾/.test((x.querySelector('text.sub') || {}).textContent || '')).map(x => (x.querySelector('text.lab') || {}).textContent || '');
+      const trail = (document.getElementById('trail') || {}).textContent || ''; const b = g && g.getBoundingClientRect(), w = document.getElementById('wrap').getBoundingClientRect();
+      return { tx, open, trail, inView: !!(b && b.left >= w.left && b.right <= w.right && b.top >= w.top && b.bottom <= w.bottom) }; });
+    fact('map_here', JSON.stringify(h.tx)); fact('map_path', JSON.stringify(h.open)); fact('map_trail', JSON.stringify(h.trail)); fact('map_here_in_view', h.inView);
+    const fromTalk = h.open.some(x => /From the conversation/.test(x)) || /From the conversation/.test(h.tx); fact('map_from_talk', fromTalk);
+    if (fromTalk) throw new Error('the typed item is not on the map tree (fell back to From the conversation): ' + h.tx);
+  });
+  await clearViewer();
   await beat('b6_run', async () => {
     await sleep(1800); await click(N.locator('#tabMap'), 'Map'); await sleep(600);
     await click(N.locator('#svg g.node').filter({ hasText: 'features' }), 'map: Do'); await sleep(700);
@@ -226,6 +247,7 @@ const spokenFact = (k, n) => { fact(k + '_spoken', spoken(n)); fact(k + '_Spoken
 
   { const r2 = waitConsole(/§NL_PORT run "/, 60000); await click(N.locator('#svg g.node').filter({ hasText: new RegExp('^' + FEATURE) }).first(), 'map: ' + FEATURE + ' again (off; between beats)');
     await r2; await sleep(1500); fact('night_off_before_ch7', !(await vf.evaluate(() => !!window.APP._nightMode))); await smooth('after-night-off'); }
+  await click(N.locator('#split'), 'side by side off (between beats)'); await sleep(700); fact('split_off_before_ch7', !(await nlEval(() => document.body.classList.contains('split'))));
   // ═══ 7 · BY ITS ID ═══
   chapter(7);
   await beat('b7_id', async () => {

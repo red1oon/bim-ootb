@@ -134,7 +134,7 @@ CARDS = {1: ('CHAPTER 1', 'JUST START', 'TYPING', 'A few letters. It guesses, an
          3: ('CHAPTER 3', 'A', 'CONVERSATION', 'Say what changes. It keeps the rest.'),
          4: ('CHAPTER 4', 'WHEN IT DOES', 'NOT KNOW', 'It says so, and offers what it can answer.'),
          5: ('CHAPTER 5', 'IT WORKS', 'THINGS OUT', 'Measured from the shapes, or refused.'),
-         6: ('CHAPTER 6', 'IT DOES,', 'NOT ONLY ANSWERS', 'Pick a feature here. It runs there.'),
+         6: ('CHAPTER 6', 'IT DOES,', 'NOT ONLY ANSWERS', 'Same tree as the typing. Pick a feature; it runs there.'),
          7: ('CHAPTER 7', 'BY ITS', 'ID', 'A hash and the first few characters.')}
 ROAD = ('CHAPTER 8  ·  NOT BUILT YET', 'WHAT COMES', 'NEXT', ['Voice, with a short list of what can be said next', 'Acting on an answer: “isolate the slabs on level 2”', 'The ERP on the same link'])
 FONT, FONTB = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'

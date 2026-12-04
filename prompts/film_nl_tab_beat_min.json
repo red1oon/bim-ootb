@@ -1,5 +1,5 @@
 {
- "_note": "narration seconds per TSV row, measured 2026-12-04 with planning values (Kokoro af_kore/am_onyx, speed 1.15x0.92) - holds only, never a fact",
+ "_note": "narration seconds per TSV row, measured 2026-12-04 with planning values (Kokoro af_kore/am_onyx, speed 1.15x0.92) - holds only, never a fact; b6_map/b6_map_m measured 2026-12-04 at FILM_SPK_M=1.10",
  "beats": {
   "b0_before_r": 2.82,
   "b0_after_m": 4.27,
@@ -23,6 +23,8 @@
   "b5_slabs": 1.47,
   "b5_slabs_r": 6.46,
   "b5_cols_r": 8.25,
+  "b6_map": 1.9,
+  "b6_map_m": 6.8,
   "b6_run": 2.22,
   "b6_run_m": 2.09,
   "b6_health_r": 9.27,

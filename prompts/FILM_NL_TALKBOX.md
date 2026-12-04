@@ -10,6 +10,16 @@ v1 = `~/Videos/NL_Tab_Just_Start_Typing_EN_2026-12-04_v1.mp4` (190.84 s). Owner:
 - **M faster.** Measured on v1 (`measure_fit.log`): M 198 wpm, F 245 wpm. M's per-speaker factor 0.97 → 1.10 (+13 %), via a new fitter env knob `FILM_SPK_M` (default stays 0.97, so other films are unchanged). F unchanged. Witness: `§VOX … spk_M=1.10` and M wpm re-measured from the v2 fit log.
 - Same take (take5), same rows, same numbers; beats re-cut to the shorter voices by the assembler as before.
 
+## v3 — chapter 6 re-shot: the map is the shape of the NL (owner 2026-12-04)
+Owner on v2: *"the Map part is by clicking thru. … 1. This mapping technique is supposed to be the shape of the earlier NL part. 2. The map navigating thru also has a NL typing box. This is good show at this point, baseline for going for the next audio driven phase."* · *"Yes do the CH 6"*.
+- **The mechanism shown (already shipped, nl/index.html):** *side by side* puts Talk and Map in one tab; a typed question fires `asked` → `core.locate(mapRoot, q)` opens the branch holding that item and centres it (`.node.here`), and the trail records it. Same tree, two ways in; voice is the third (roadmap card).
+- **New beat `b6_map` (first in ch. 6):** press *side by side* → type `sla` → pick the first *how many …* row → the map walks to it. F: "And the map — is that another menu?" · M: "No, it is the same tree you were typing through: type in the box, and the map walks to that branch. Next, the same tree will take your voice."
+- **Facts (take log, never this file):** `map_here` (label of `.node.here`), `map_path` (the open ancestors), `map_from_talk` (true if it fell back to *From the conversation* = the typed item was NOT on the tree → the claim "same tree" is then FALSE for that item; the take FAILS on true).
+- `b6_run` / `b6_health` unchanged; *side by side* is switched off again between beats before ch. 7. Card 6 subline: "Same tree as the typing. Pick a feature; it runs there."
+- **Whole take re-recorded** (take6), because the opening card says "Recorded live in one take": a spliced chapter would make that false. M stays at 1.10.
+- **⏸ PARKED 2026-12-04 (take6):** the map walked to the typed item, but a "From the conversation" branch was already open: earlier chapters' questions are not on the map tree. So "the same tree" is not yet true in general. Owner: spec first (bim-ootb NLP_GUIDED_CATEGORIES §G17). Re-shoot ch. 6 after G17 (1); the recorder's check must then test the *here* node's parent, not any open fallback branch. v2 stays the current film.
+- **Claim wording:** not "novel" — NLMenu (TI, 1983) is the ancestor (NLP_GUIDED_CATEGORIES prior art). Say "natural language without a language model".
+
 ## STORYBOARD v2 (2026-12-04, after the owner's G16 decision — supersedes v1 below; for the owner's OK)
 **Frame:** two screens side by side — LEFT the viewer exactly as it is today (the main tab; nothing new in it), RIGHT the NL tab (Talk + Map) that drives it over the tab-to-tab link (NLP_GUIDED_CATEGORIES.md §G16). The building is whatever the viewer has open (HHS Office, the public sample, opened in the viewer on screen — never a file built into the NL tab).
 
