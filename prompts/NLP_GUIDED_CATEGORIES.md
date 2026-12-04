@@ -4,17 +4,18 @@
 ## ▶▶▶ RESUME NL — read this block first (state as of 2026-12-04)
 **Read order:** this block → `NLP_DECODER_GUARD.md` (§Why, 4 KB) → memory `project_typed_nl_decoder.md` + `reference_bot_merge_deploy.md`.
 
-**LIVE on github.io (all merged, deployed, sw v1868):**
+**LIVE on github.io (all merged, deployed, sw v1868; G7 → sw v1869, see the G7 row):**
 | Piece | PR | What it does | Proof (run from repo root) |
 |---|---|---|---|
 | Guard | #3659 | unknown word / relational / judgment / action / schedule / follow-up → **refused with a `needs` tag**, never a guess; aloud typo fix (len≥5, unique, d≤1); vocabulary mined from the DB (`ctx.classes/materials`) + Malay; group headline = group count; "fewest" includes zero storeys; local **miss log** `A.nlpMissLog()/nlpMissExport()` | `node viewer/tests/witness_nlp_guard.js` → 48/48 + mutant |
 | Scope (G12) | #3663 | **Find's selection is the scope of the NL question**: `A.findScope()` → decoder `ctx.scope` (facet predicates, never a guid list); amber scope chip "In: Level 2 ×"; **every answer states its scope**; contradiction → sticky 2-button chooser | `witness_nlp_scope.js` → 34/34 + 2 mutants |
 | Suggest (G11) | #3665 | Find ▸ Ask lists **amber data questions with the live green answer beside each** (appended after the grammar's six; CATALOG/grammar untouched); tap = answer card in the Answer contract (`§ASK_DQ_PLAN` = SQL evidence); local usage log `A.nlpUseLog()` | `witness_nlp_suggest.js` → 16/16 + 2 mutants |
-Coverage probe (not a witness): `node viewer/tests/probe_nlp_63.js` over `viewer/tests/data/nlp_probe_63.json` — Terminal today: **29 ANS · 3 EMPTY · 28 REFUSE · 3 ERROR · 0 silent-wrong**. The 63 questions are **mine**, not weighted by real use.
+| No-quantity (G7) | this PR | a quantity the file lacks → refused `needs:data` (no `qto_cache` / no unit rows); no matching rows → "No results", not "0 m"; suggest offers only units a class has | `witness_nlp_noqto.js` → 8/8 + mutant |
+Coverage probe (not a witness): `node viewer/tests/probe_nlp_63.js` over `viewer/tests/data/nlp_probe_63.json` — Terminal today: **29 ANS · 3 EMPTY · 31 REFUSE · 0 ERROR · 0 silent-wrong** (was 3 ERROR before G7; HHS: "pipe length" 0 m → No results, volume → refused). The 63 questions are **mine**, not weighted by real use.
 Regression gold (88/92 = the unchanged base; the 4 reds are the stale `total cost` harness since cost moved to §COST_ONE_BASIS; 0 storey drift): `~/bim-compiler/sandbox_nlp/cross.js` copied, with `require('./decoder.js')`→`viewer/decoder.js`, `better-sqlite3` from `~/bim-compiler/node_modules`, buildings dir `~/bim-compiler/deploy/buildings`.
 
 **NEXT, in order (each = a slot/rule + a named witness vs independent SQL + a mutant; spec-first):**
-1. **`qto_cache` absent** (Terminal): "total area/length/volume" **throws** → falls into the legacy regex. Return a clear "no quantity data in this building" (G7). *Smallest, real defect — start here.*
+1. ✅ **G7 done** (§G7 below) — **start at 2.**
 2. **Follow-up carry** (`and on level 3?`, `what about the windows`): keep the last answered plan's slots **in memory only**; a follow-up changes one slot and re-runs; no previous plan → say so (G5). Today refused as `followup`.
 3. **Bucket-A rules**, pure SQL on `elements_meta` (G6): compare (`more X than Y`, `level 1 vs 2` = two counts), GUID lookup (22-char id → highlight + zoom), name search (`element_name LIKE`, **never index element names**), breakdown by material + "no material assigned", `top floor` (highest storey by `storey_elevation` when present, else refuse).
 4. **Refusals → one-tap alternatives** (G8): relational → Compare/Breakdown; judgment → "show the elements to review"; unknown word → nearest slot values. Only the scope chooser does this today.
@@ -34,6 +35,12 @@ Deferred unless usage asks: category chips / keyword chips (Find's facets alread
 
 **Known edges (unfixed):** `fewest X by storey` names ONE storey when many tie at 0 · the suggest list can offer a low-value `Unknown` storey · desc shows joined class tokens (`wallstandardcase`) — cosmetic · names, room numbers, properties (fire rating) are refused and logged · Find-Ask witness unrunnable headless · the existing grammar rows are untouched but that witness has not re-confirmed them.
 
+## G7 — no quantity data → say so (spec 2026-12-04)
+- **Issue (measured):** Terminal / Duplex / SampleHouse have **no `qto_cache`** → "total area of walls" built SQL on a missing table → `formatResult` **throws** → the NL bar's catch fell into the legacy regex (a guess), Find ▸ Ask raised. HHS has `qto_cache` with `M2`/`M`/`EA` but **no `M3`** → "volume of the slabs" answered **"0 m³"** — absence of data shown as a zero = silent-wrong.
+- **Rule:** the caller mines `ctx.qtoUoms` = `SELECT DISTINCT uom FROM qto_cache` (`[]` when the table is absent). Given, and the asked unit is not in it → `refuse('data', 'this building has no <dim> quantities …')` naming what DOES work (counts). `ctx.qtoUoms` omitted → old behaviour (pure default). No SQL is planned for a refused quantity.
+- `needs:'data'` goes to the miss log (it tells which quantities users want that the files lack). Suggest: decode-validation drops refused quantities, but a class with take-off rows in ANOTHER unit was still offered (HHS "total area of members" — members are lengths: a dead end) → callers also mine `ctx.qtoCells` = `{class\u0001uom: rows}` and suggest offers `total area of X` only with an `M2` cell, else `total length of X` with an `M` cell (caught by W-GUIDE-SUGGEST B, which failed before this).
+- **Witness `witness_nlp_noqto.js` (W-NLP-NOQTO):** Q1 no-qto DBs (truth = `sqlite_master` here): area/length/volume → `needs=data`, no SQL · Q2 HHS volume → refused (truth `COUNT(uom='M3')=0`) · Q3 HHS area/length still answered and == independent `SUM(qty)` (discriminating: no over-refusal) · Q4 no qto question suggested on a no-qto DB · Q5 both callers (`nlp.js`, `find_ask.js`) pass `qtoUoms` · Q6 a quantity whose filter matches **no take-off rows** (HHS "pipe length": IFC2x3 has no pipe class, only `IfcFlowSegment`) → "No results — …", not "0 m" (truth: matching rows = 0); a synonym pipe→FlowSegment is NOT added (FlowSegment includes ducts) · **MUT:** rule removed → Q1 must FAIL (throws), else INCONCLUSIVE.
+
 ## Design (kept, trimmed)
 - **Categories** are a *cue*, not a UI the user must use: the verb picks them (`how many`→Count, `show`→Show, `cost`, `area`, `most`, `compare`, breakdown, find-by-name/GUID, schedule). Ambiguous cue → one-tap choice, never a guess.
 - **Slots** come only from the loaded building (classes, storeys, materials, disciplines — extracted, never invented); a tapped/suggested value cannot be a typo or a language mismatch.
@@ -50,7 +57,7 @@ Deferred unless usage asks: category chips / keyword chips (Find's facets alread
 | G12 | Find selection = scope | ✅ |
 | G5 | follow-up carry | ⬜ NEXT 2 |
 | G6 | compare / GUID / name / material-breakdown / top-floor | ⬜ NEXT 3 |
-| G7 | no `qto_cache` → message, not exception | ⬜ NEXT 1 |
+| G7 | no `qto_cache` / no unit rows → message, not exception or "0" | ✅ `witness_nlp_noqto` 8/8 |
 | G8 | every refusal offers a working alternative | ⬜ NEXT 4 |
 | G2/G4/G10 | category chips / ambiguity chips / chips-as-slots | ⏸ deferred (Find facets are the chips) |
 **Gates are correctness only — 0 silent-wrong, SQL-equal. Coverage is reported, not gated.**

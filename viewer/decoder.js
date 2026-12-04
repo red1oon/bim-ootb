@@ -385,6 +385,9 @@
       if (mat) return refuse('relational', 'quantities by material are not answered by rules yet (qto_cache has no material)');
       if (S && S.hasName) return refuse('relational', 'quantities cannot be scoped by a name filter (qto_cache has no element names)');
       const dim = dimM[1], uom = UOM[dim];
+      // G7: a quantity the file does not hold is said so — never a missing-table throw, never "0 m³" for absent data. ctx.qtoUoms = DISTINCT uom in qto_cache ([] = no table); omitted = unknown (old path).
+      if (Array.isArray(ctx.qtoUoms) && ctx.qtoUoms.indexOf(uom) < 0)
+        return refuse('data', 'this building has no ' + dim + ' quantities' + (ctx.qtoUoms.length ? '' : ' (no quantity take-off in the file)') + ' — counts work, e.g. "how many ' + (nouns ? nouns.label.split(' + ')[0].replace(/s?$/, 's') : 'walls') + '"', { dim });
       const where = ['uom = ?'], params = [uom]; let scope = '';
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); scope = ' of ' + nouns.label; }
       if (disc) { where.push('discipline = ?'); params.push(disc.code); scope = ' of ' + disc.word; }
@@ -430,6 +433,7 @@
     if (d.kind === 'qto') {
       const v = (run(d.sql, d.params).values[0]) || [0, 0];
       const unit = { M2: 'm²', M: 'm', M3: 'm³' }[d.uom] || '';
+      if (!v[1]) return { kind: 'qto', guids: [], summary: `No results — ${d.desc}`, table: { cols: ['quantity', 'elements'], vals: [] } };   // G7: no matching take-off rows ≠ "0 m"
       return { kind: 'qto', guids: [], summary: `${fmt(v[0])} ${unit} — ${d.desc}`,
         table: { cols: ['quantity', 'elements'], vals: [[fmt(v[0]) + ' ' + unit, fmt(v[1] || 0)]] } };
     }
@@ -462,7 +466,7 @@
 
   // ═══ NL_GUIDED G11 — suggested questions with live answers (prompts/NLP_GUIDED_CATEGORIES.md §Suggested questions) ═══
   // PURE. suggest() makes CANDIDATE questions from the building's own words (no SQL, no model); previewOf() is the SAME answer the tap gives.
-  // ctx: classCounts {IfcDoor: 135,…} (only classes with rows), storeyCounts {'Level 2': 1783,…}, cellCounts {'IfcDoor\u0001Level 2': 39,…} (class×storey with rows — without it no class-on-storey question is made), hasQto, usage {question: n}, plus decode's own ctx.
+  // ctx: classCounts {IfcDoor: 135,…} (only classes with rows), storeyCounts {'Level 2': 1783,…}, cellCounts {'IfcDoor\u0001Level 2': 39,…} (class×storey with rows — without it no class-on-storey question is made), qtoUoms + qtoCells (G7: DISTINCT uom; class×uom take-off rows), usage {question: n}, plus decode's own ctx.
   const _fmtN = n => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
   function _plural(w) { return /s$/.test(w) ? w : w + 's'; }
   function _humClass(c) { return String(c).replace(/^Ifc/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); }
@@ -471,6 +475,7 @@
     const max = opts.max || 8, usage = ctx.usage || {};
     const cc = ctx.classCounts || {}, sc = ctx.storeyCounts || {};
     const typed = String(prefix || '').trim().length > 0, cells = ctx.cellCounts || {};
+    const qc = ctx.qtoCells || {};   // G7: {'IfcSlab\u0001M2': rows} — a quantity is offered only for a class that HAS take-off rows in that unit (members are lengths, not areas)
     // nothing typed → the biggest classes; something typed → search ALL classes ("do" must find doors even when doors are not in the top 12)
     const classes = Object.keys(cc).filter(c => cc[c] > 0).sort((a, b) => cc[b] - cc[a]).slice(0, typed ? 400 : 12);
     const storeys = Object.keys(sc).filter(x => sc[x] > 0 && !/unknown/i.test(x)).sort((a, b) => sc[b] - sc[a]).slice(0, 3);
@@ -480,7 +485,7 @@
     classes.forEach((c, i) => {
       const w = _plural(_humClass(c));
       add('how many ' + w, 'count'); add('show ' + w, 'list');
-      if (i < 4) { add('which floor has the most ' + w, 'rank'); add('total cost of ' + w, 'cost'); if (ctx.hasQto) add('total area of ' + w, 'qto'); }
+      if (i < 4) { add('which floor has the most ' + w, 'rank'); add('total cost of ' + w, 'cost'); if (qc[c + '\u0001M2']) add('total area of ' + w, 'qto'); else if (qc[c + '\u0001M']) add('total length of ' + w, 'qto'); }
       if (i < 3 || typed) storeys.slice(0, 2).forEach(st => { if (cells[c + '\u0001' + st] > 0) add(w + ' on ' + st, 'list'); });   // only cells that HAVE rows — a class on a storey it is not on is a dead end
     });
     // prefix filter: the last typed token must START a word of the question; earlier typed tokens must appear whole
