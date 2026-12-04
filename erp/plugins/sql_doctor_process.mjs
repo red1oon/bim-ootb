@@ -129,12 +129,15 @@ export async function activate(ctx) {
           const c = b.card, when = typeof c.at === 'number' ? new Date(c.at).toISOString().replace('T', ' ').slice(0, 19) : String(c.at || '?');
           self.addLog('[' + id + '] made by transaction ' + c.seq + ' of ' + N + ': ' + c.label + ' (by ' + (c.actor || '?') + ', at ' + when + '): ' + c.ops + ' ops on ' + c.tables.map((t) => t.table).join(', '));
           if (h.fold) follow.push({ line: self.logs.length - 1, label: 'Prove', ad_process_id: V_ID, params: { Check: id, TableName: self.TableName, RecordKey: self.RecordKey, ColumnName: self.ColumnName, TxnNo: c.seq } });   // §D11.21: is it fixed by the code running now?
-          let zl = 0;
-          c.tables.forEach((t) => t.rows.forEach((row) => {
-            if (zl >= 10 || !/^\d+$/.test(String(row.key))) return; zl++;
-            const cols = row.cols.map((x) => x.col).filter((x) => x !== 'updated' && x !== 'updatedby').slice(0, 6).join(', ');
-            self.addLog(0, null, null, '[' + id + '] ' + (row.kind === 'CREATE' ? 'created' : row.kind === 'DELETE' ? 'deleted' : 'changed') + ' by it: ' + t.table + ' ' + row.key + (cols ? ' (' + cols + ')' : ''), D.tableId(t.table) || 0, Number(row.key));
-          }));
+          // one line per op of the culprit, each with its record: a row CREATED in the page has no key in its op, the page's fold keys it -<kernel_ops id> (crud_core listTip), and the
+          //   group's row ids are known (entries meta.rows) - so a created row is NAMED and linked, never skipped (found by the Film 7 v2 shoot, 2026-12-04: it was left out)
+          let zl = 0; const en = E[c.seq - 1], rids = (en.meta && en.meta.rows) || [];
+          M['oplog.js'].resolveEntry(en).forEach((r) => {
+            const key = r.id != null && typeof r.id !== 'object' ? r.id : (h.fold && rids[r.i] != null ? -Number(rids[r.i]) : null);
+            if (zl >= 10 || key == null || !/^-?\d+$/.test(String(key))) return; zl++;
+            const cols = Object.keys(r.kind === 'CREATE' ? r.fields || {} : r.changes || {}).filter((x) => x !== 'updated' && x !== 'updatedby' && !/_uu$/.test(x)).slice(0, 6).join(', ');
+            self.addLog(0, null, null, '[' + id + '] ' + (r.kind === 'CREATE' ? 'created' : r.kind === 'DELETE' ? 'deleted' : 'changed') + ' by it: ' + r.table + ' ' + key + (cols ? ' (' + cols + ')' : ''), D.tableId(r.table) || 0, Number(key));
+          });
         } else self.addLog('[' + id + '] Blame INCONCLUSIVE: ' + b.why);
         self.addLog('[' + id + '] ' + b.probes + ' probes (bound ' + bound + ') over ' + N + ' transactions on a copy, ' + ms + ' ms. Nothing was changed.');
         console.log('§DOCTOR-BLAME check=' + id + ' target=' + tkey + ' seen=' + (seen ? 'Y' : 'N') + ' verdict=' + b.verdict + ' culprit=' + (b.seq || '-') + ' of=' + N + ' probes=' + b.probes + ' bound=' + bound + ' books=' + (h.fold ? 'page-fold folds=' + rw.stats.folds : 'op-replay reopened=' + (rw.stats.reopened || 0)) + ' ms=' + ms + ' baseBytes=' + bytes.length + ' ops=0' + (b.verdict === 'FOUND' ? '' : ' why="' + b.why + '"'));
@@ -198,7 +201,9 @@ export async function activate(ctx) {
             Object.keys(Object.assign({}, a, b)).forEach((c) => { if (c === 'updated' || c === 'updatedby' || /_uu$/.test(c)) return;   /* a *_uu is a fresh random id on every run (SQL_DOCTOR.md trap 9), never what the code changed */ const va = a[c] && typeof a[c] === 'object' && 'new' in a[c] ? a[c].new : a[c], vb = b[c] && typeof b[c] === 'object' && 'new' in b[c] ? b[c].new : b[c];
               if (JSON.stringify(va) !== JSON.stringify(vb)) changes.push(o.table + ' ' + (o.id != null && typeof o.id !== 'object' ? o.id : '(new)') + ' ' + c + ': ' + JSON.stringify(va) + ' -> ' + JSON.stringify(vb)); }); });
           const ok = gone && fresh.length === 0, ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
-          say('Prove: transaction ' + n + ' of ' + N + ' re-derived with the code running now: the finding is ' + (gone ? 'GONE' : 'STILL THERE') + (gone ? '' : (changes.length ? '' : ' (the code derives the same values: the wrong value comes with the saved record itself)')));
+          // why it is still there, said only as far as it is known: the saved record itself carries the target column (the input is wrong), or the code running now derives what was recorded (no fix in the code that runs)
+          const hostSets = String(host.table).toLowerCase() === self.TableName && !!self.ColumnName && Object.keys(host.changes || host.fields || {}).some((c) => c.toLowerCase() === self.ColumnName);
+          say('Prove: transaction ' + n + ' of ' + N + ' re-derived with the code running now: the finding is ' + (gone ? 'GONE' : 'STILL THERE') + (gone || changes.length ? '' : hostSets ? ' (the wrong value comes with the saved record itself, not from the code)' : ' (the code running now derives the same values as when it was saved)'));
           say('what the code changed: ' + (changes.length ? changes.slice(0, 6).join('; ') : 'nothing (the same ops as recorded)'));
           say('new findings: ' + fresh.length + (fresh.length ? ' (' + fresh.slice(0, 4).map((f) => f.check + ' ' + f.target.table + ' ' + f.target.key).join(', ') + ')' : ''));
           say((ok ? 'OK' : 'NOT OK') + '. Checked on a copy in ' + ms + ' ms; nothing was changed.');

@@ -81,6 +81,8 @@ const MUTS = { noderive: ['const hostP = JSON.parse(JSON.stringify(host)), group
   const bug = await loop('BUG');
   check('P0-blame-names-the-save', 'with the bug in place the doctor finds DOC-TOTALS on invoice ' + line[1] + ' and Blame names a transaction', /verdict=FOUND/.test(bug.bl.line), bug.bl.line);
   check('P1-control-not-ok', 'Prove with the bug STILL in place says NOT OK: the finding is still there (gone=N)', /verdict=NOT-OK/.test(bug.pv.line) && /gone=N/.test(bug.pv.line), bug.pv.line);
+  // P1b (found by the Film 7 v2 shoot): the reason given is the TRUE one - the code derives what was recorded; NOT "the wrong value comes with the saved record itself" (the line save does not carry totallines)
+  check('P1b-control-reason', 'the control says "the code running now derives the same values as when it was saved", not that the saved record carries the wrong value', bug.pv.rows.some((r) => /derives the same values as when it was saved/.test(r)) && !bug.pv.rows.some((r) => /comes with the saved record itself/.test(r)), bug.pv.rows.slice(0, 2));
   await pg.evaluate(() => { window.__bug = false; });   // THE FIX (in the film: an edit in VS Code + a reload; here the planted wrapper is switched off)
   const fix = await loop('FIX');
   check('P2-fixed-is-ok', 'with the bug REMOVED Prove says OK: gone=Y, new=0, and what the code changed names totallines', /verdict=OK /.test(fix.pv.line) && /gone=Y/.test(fix.pv.line) && /new=0/.test(fix.pv.line) && /totallines/.test(fix.pv.line) && fix.pv.rows.some((r) => /what the code changed: .*totallines/.test(r)), fix.pv.line);

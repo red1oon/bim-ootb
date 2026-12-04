@@ -345,8 +345,42 @@ function setupNlp(A) {
     }, 'Try this question instead')));
     console.log('[NLP2026] §NLP_ALTS n=' + alts.length + ' ' + JSON.stringify(alts).substring(0, 160));
   }
+  // G14a (prompts/NLP_GUIDED_CATEGORIES.md §G14a): a line led by `#` is a GlobalId PREFIX, through the ONE grammar + the ONE lookup the Help panels use
+  //   (common/help/help_grammar.js + help_guid.js). The decoder has no GUID path of its own any more. Returns true when the line was a `#` line.
+  function _hashGuid(text) {
+    if (typeof HelpGrammar === 'undefined' || typeof HelpGuid === 'undefined') return false;
+    const g = HelpGrammar.parse(text);
+    if (g.kind !== 'doc') return false;
+    const typed = g.number, p = HelpGuid.plan(typed);
+    if (p.kind === 'usage') {
+      clearHighlights();
+      showToast(typeof _TRL !== 'undefined' && _TRL.ui_help_doc_usage || 'Type # then at least ' + p.min + ' characters of an element GlobalId', null, 'info');
+      console.log('[NLP2026] §NLP_HASHGUID kind=usage typed=' + JSON.stringify(typed));
+      return true;
+    }
+    let a;
+    try {
+      const r = A.db.exec(p.sql, p.params), c = A.db.exec(p.countSql, p.params);
+      a = HelpGuid.answer(r.length ? r[0].values : [], c.length ? c[0].values[0][0] : 0);
+    } catch (e) { showToast('Query error: ' + e.message, null, 'warn'); console.log('[NLP2026] §NLP_HASHGUID_ERR ' + e.message); return true; }
+    const kind = !a.hits.length ? 'none' : a.hits.length === 1 && !a.more ? 'one' : 'many';
+    const table = { cols: ['ifc_class', 'element_name', 'guid'], vals: a.hits.map(h => [h.cls, h.name, h.guid]), parsed: { desc: '#' + typed } };
+    if (kind === 'none') { clearHighlights(); showToast('No element whose id starts with ' + typed, null, 'warn'); }
+    else if (kind === 'one') {
+      const h = a.hits[0];
+      showToast(h.cls + ' · ' + (h.name || '-') + ' · ' + h.guid, table, 'ok');
+      highlightGuids([h.guid]);
+      if (typeof A.zoomToGuid === 'function') A.zoomToGuid(h.guid);   // final leaf → frame it (the decoder's n === 1 LEAFZOOM path)
+    } else {
+      showToast(a.total + ' elements whose id starts with ' + typed + (a.more ? ' — first ' + a.hits.length + ' shown' : ''), table, 'ok');
+      highlightGuids(a.hits.map(h => h.guid));
+    }
+    console.log('[NLP2026] §NLP_HASHGUID kind=' + kind + ' hits=' + a.hits.length + ' total=' + a.total + (kind === 'one' ? ' LEAFZOOM' : '') + ' typed=' + JSON.stringify(typed));
+    return true;
+  }
   function executeQuery(text) {
     if (!A.db) { showToast('No building loaded', null, 'warn'); return; }
+    if (_hashGuid(text)) return;   // G14a: `#<GlobalId prefix>` never reaches the decoder or the legacy regex
     // NLP2026: typed natural-language decoder (decoder.js). Tries first; on no-match it
     // falls through to the legacy regex PATTERNS below. See decoder.js "HOW TO USE".
     if (typeof BimDecoder !== 'undefined') {
