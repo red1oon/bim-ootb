@@ -3,7 +3,7 @@
 // Real DBs: Terminal_meta / Duplex / SampleHouse (no qto_cache) and HHS_Office (qto_cache with M2/M/EA, no M3). Truth = independent SQL here (sqlite_master, uom counts, SUM(qty)).
 //   Q1 no-qto DB: area/length/volume → refused needs=data, no SQL planned      Q2 HHS volume (no M3 rows) → refused, not "0 m³"
 //   Q3 HHS area/length still answered and == independent SUM(qty) — discriminating: the rule must not over-refuse
-//   Q4 no quantity question is suggested on a no-qto DB      Q5 both callers (nlp.js, find_ask.js) mine qtoUoms
+//   Q4 no quantity question is suggested on a no-qto DB      Q5 both callers (nlp.js, find_ask.js) mine qtoUoms (through ctxFrom since G13)
 //   Q6 a quantity matching NO take-off rows (HHS pipe length) → "No results", not "0 m" — truth = matching row count here
 //   RED CONTROL MUT: the G7 rule removed from a decoder copy → Q1 must FAIL (formatResult throws on the missing table), else the verdict is INCONCLUSIVE.
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -57,7 +57,10 @@ const ok = (id, c, m) => { if (c) { pass++; console.log('PASS ' + id + ' ' + m);
     for (const k of noq) D.suggest('', E[k].ctx, { max: 80 }).concat(D.suggest('total', E[k].ctx, { max: 80 })).forEach(x => { if (x.kind === 'qto' || /\b(area|length|volume)\b/.test(x.q)) bad.push(k + ': ' + x.q); });
     ok('Q4', bad.length === 0, 'no quantity question suggested on ' + noq.join('/') + (bad.length ? ' — ' + bad.slice(0, 3).join(' ; ') : '')); }
   { const nlp = fs.readFileSync(path.join(ROOT, 'viewer/nlp.js'), 'utf8'), fa = fs.readFileSync(path.join(ROOT, 'viewer/find_ask.js'), 'utf8');
-    ok('Q5', /qtoUoms:\s*col\('SELECT DISTINCT uom FROM qto_cache'\)/.test(nlp) && /ctx\.qtoUoms\s*=\s*q\('SELECT DISTINCT uom FROM qto_cache'\)/.test(fa), 'nlp.js and find_ask.js both mine qtoUoms from the loaded DB'); }
+    // G13: both callers take their context from the ONE miner BimDecoder.ctxFrom — which must mine qtoUoms (and is run here on the no-qto DB: [] → the refusal)
+    const viaCtx = /BimDecoder\.ctxFrom\(/.test(nlp) && /BimDecoder\.ctxFrom\(/.test(fa) && /ctx\.qtoUoms = q\('SELECT DISTINCT uom FROM qto_cache'\)/.test(SRC);
+    const mined = viaCtx ? D.ctxFrom(s => E.Terminal.db.exec(s)) : null;
+    ok('Q5', viaCtx && Array.isArray(mined.qtoUoms) && mined.qtoUoms.length === 0 && D.decode('total area of walls', mined).needs === 'data', 'nlp.js and find_ask.js mine qtoUoms through ctxFrom; on Terminal it is [] and the question is refused needs=data'); }
   { const d = D.decode('pipe length', E.HHS.ctx), f = D.formatResult(d, E.HHS.exec, {});
     const pats = (D.SYNONYMS.pipe || ['pipe']).map(x => '%' + x + '%');
     const rows = E.HHS.db.exec("SELECT COUNT(*) FROM qto_cache WHERE uom='M' AND (" + pats.map(() => 'LOWER(ifc_class) LIKE ?').join(' OR ') + ')', pats)[0].values[0][0];

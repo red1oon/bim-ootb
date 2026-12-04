@@ -646,7 +646,22 @@
     } catch (e) { return null; }
   }
 
-  const api = { decode, formatResult, suggest, previewOf, SYNONYMS, DISC_MAP, singularize, scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
+  // G13: the ONE building context both callers (NL bar, Find ▸ Ask) use — mined from the loaded DB through exec(sql) (sql.js result shape). Pure: no DOM, no state.
+  function ctxFrom(exec) {
+    const q = sql => { try { const r = exec(sql); return r && r[0] ? r[0].values : []; } catch (e) { return []; } };
+    const ctx = { storeys: [], classes: [], materials: [], classCounts: {}, storeyCounts: {}, cellCounts: {}, hasQto: false, qtoUoms: [], qtoCells: {}, storeyElev: {} };
+    q('SELECT ifc_class, COUNT(*) FROM elements_meta GROUP BY ifc_class').forEach(r => { ctx.classCounts[r[0]] = r[1]; ctx.classes.push(r[0]); });
+    q('SELECT storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY storey').forEach(r => { ctx.storeyCounts[r[0]] = r[1]; ctx.storeys.push(r[0]); });
+    q('SELECT ifc_class, storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY ifc_class, storey').forEach(r => { ctx.cellCounts[r[0] + '\u0001' + r[1]] = r[2]; });
+    ctx.materials = q('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL').map(r => r[0]);
+    ctx.hasQto = q("SELECT 1 FROM sqlite_master WHERE name='qto_cache'").length > 0;
+    ctx.qtoUoms = q('SELECT DISTINCT uom FROM qto_cache').map(r => r[0]);   // G7: [] = no take-off → said so
+    q('SELECT ifc_class, uom, COUNT(*) FROM qto_cache GROUP BY ifc_class, uom').forEach(r => { ctx.qtoCells[r[0] + '\u0001' + r[1]] = r[2]; });   // suggest offers only units a class HAS
+    q("SELECT name, center_z FROM spatial_structure WHERE type = 'IfcBuildingStorey' AND center_z IS NOT NULL").forEach(r => { ctx.storeyElev[r[0]] = r[1]; });   // G6 top floor
+    return ctx;
+  }
+
+  const api = { decode, formatResult, suggest, previewOf, ctxFrom, SYNONYMS, DISC_MAP, singularize, scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.BimDecoder = api;
 })(typeof window !== 'undefined' ? window : null);
