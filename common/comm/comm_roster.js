@@ -25,8 +25,10 @@
   var IDENTITY = { GENESIS: 1, PERSON: 1, ENROLL: 1, ROLE: 1, REVOKE: 1, KEYGRANT: 1, REKEY: 1, POLICY: 1, CHECKPOINT: 1, KEMKEY: 1 };
   // a device's ECDH public key as it travels in GENESIS/ENROLL: an EC P-256 public JWK, nothing else (else treated as absent)
   // ERPSecurity §31: a device's ML-KEM-768 public key (base64 of exactly 1184 bytes) and a grant's ML-KEM ciphertext (exactly 1088 bytes); anything else is null / refused
-  function kemOf(t) { return typeof t === 'string' && /^[A-Za-z0-9+\/]{1579}=$/.test(t) ? t : null; }
-  function kemCtOk(t) { return typeof t === 'string' && /^[A-Za-z0-9+\/]{1451}=$/.test(t); }
+  // §35: also ML-KEM-1024 (key and ciphertext both 1568 bytes = 2092 base64 characters)
+  function kemOf(t) { return typeof t === 'string' && /^(?:[A-Za-z0-9+\/]{1579}|[A-Za-z0-9+\/]{2091})=$/.test(t) ? t : null; }
+  function kemCtOk(t) { return typeof t === 'string' && /^(?:[A-Za-z0-9+\/]{1451}|[A-Za-z0-9+\/]{2091})=$/.test(t); }
+  function kemBits(t) { var n = String(t || '').length; return n === 1580 || n === 1452 ? 768 : n === 2092 ? 1024 : 0; }
   function dhOf(j) { return j && j.kty === 'EC' && j.crv === 'P-256' && typeof j.x === 'string' && typeof j.y === 'string' && !j.d ? { kty: j.kty, crv: j.crv, x: j.x, y: j.y } : null; }
 
   function _hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
@@ -298,7 +300,7 @@
           if (p.from_kid !== e.author) return no('from-mismatch');
           if (!(admin || gk.person === signer.person)) return no('not-admin-or-same-person');
           if (typeof p.wrapped !== 'string' || !holders[p.epoch]) return no('no-epoch');
-          if (p.kem_ct !== undefined && !kemCtOk(p.kem_ct)) return no('bad-kem-ct');       // §31: a hybrid grant needs a well-formed ciphertext. §33: NOT ordered after the recipient's KEMKEY (only the recipient can use kem_ct), so no grant depends on it
+          if (p.kem_ct !== undefined && (!kemCtOk(p.kem_ct) || (gk.kem && kemBits(gk.kem) !== kemBits(p.kem_ct)))) return no('bad-kem-ct');       // §35: and its size must match the recipient's key when the roster knows it       // §31: a hybrid grant needs a well-formed ciphertext. §33: NOT ordered after the recipient's KEMKEY (only the recipient can use kem_ct), so no grant depends on it
           if (!holders[p.epoch][e.author]) return no('granter-not-holder');       // only a device that holds the epoch can pass it on
           if (p.aud !== undefined) {         // §45.11: an AUDIENCE key of that epoch (mailbox sealing). Accepted if the granter holds the space epoch (above) AND holds (aud, epoch, origin) or IS the origin (first grant of that key). Who SHOULD hold it is the host's rule, not the roster's.
             if (typeof p.aud !== 'string' || !/^[A-Za-z0-9_.-]+$/.test(p.aud) || typeof p.origin !== 'string' || !dev[p.origin]) return no('bad-aud-grant');

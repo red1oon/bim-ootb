@@ -1,14 +1,14 @@
-/* noble-ml-kem.js — ML-KEM-768 (FIPS 203) for the relay's hybrid key grants (bim-compiler prompts/ERPSecurity.md §31).
- * VENDORED, NOT EDITED: @noble/post-quantum 0.7.1 (MIT, (c) Paul Miller, https://github.com/paulmillr/noble-post-quantum), ml_kem768 only.
+/* noble-ml-kem.js — ML-KEM-768 (FIPS 203) for the relay's hybrid key grants (bim-compiler prompts/ERPSecurity.md §31; ML-KEM-1024 added §35).
+ * VENDORED, NOT EDITED: @noble/post-quantum 0.7.1 (MIT, (c) Paul Miller, https://github.com/paulmillr/noble-post-quantum), ml_kem768 and ml_kem1024 only.
  * Not independently audited (its README: self-audited at 0.6.1, Apr 2026). Used ONLY beside ECDH P-256 (hybrid), never alone.
  * Source tarballs (npm package-lock integrity):
  *   @noble/post-quantum 0.7.1 sha512-+P9981IiAnVh+rmcubozzVwrEy3XsN/tMhTnvsjV9VDaYpOnNCqWqKo2FLWxbu92YHfjGIlE5XnW175UK+ln+Q==
  *   @noble/hashes       2.4.0 sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==
  *   @noble/curves       2.4.0 sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==  (utils.js only)
  *   @noble/ciphers 2.4.0 is a declared dependency, not reached by ml-kem.js.
- * Build (once, esbuild 0.24.2): entry = "export { ml_kem768 } from '@noble/post-quantum/ml-kem.js'";
+ * Build (once, esbuild 0.24.2): entry = "export { ml_kem768, ml_kem1024 } from '@noble/post-quantum/ml-kem.js'";
  *   esbuild entry.js --bundle --format=iife --global-name=NobleMlKem --target=es2020 --legal-comments=inline --footer:js=<module.exports + globalThis.NobleMlKem>
- * sha256 of the bundle below this header: 995b5d7e00e8065667588d8f765bc567147c23c13cb170a3fcf7f125d5b772dd
+ * sha256 of the bundle below this header: 52f7cd06e88ba3efc8376ab245247e4c3a7c76ca7a86ff6e89b58b9304a62e25
  */
 var NobleMlKem = (() => {
   var __defProp = Object.defineProperty;
@@ -31,9 +31,10 @@ var NobleMlKem = (() => {
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-  // entry.js
-  var entry_exports = {};
-  __export(entry_exports, {
+  // entry2.js
+  var entry2_exports = {};
+  __export(entry2_exports, {
+    ml_kem1024: () => ml_kem1024,
     ml_kem768: () => ml_kem768
   });
 
@@ -1149,6 +1150,7 @@ var NobleMlKem = (() => {
     ...params
   });
   var ml_kem768 = /* @__PURE__ */ (() => mk(PARAMS[768]))();
-  return __toCommonJS(entry_exports);
+  var ml_kem1024 = /* @__PURE__ */ (() => mk(PARAMS[1024]))();
+  return __toCommonJS(entry2_exports);
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NobleMlKem;if(typeof globalThis!=='undefined')globalThis.NobleMlKem=NobleMlKem;
