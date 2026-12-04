@@ -16,7 +16,8 @@ var DIR = process.env.DOCTOR_DIR || path.join(__dirname, '..'), ROOT = path.join
 var MUT = {
   bisect: { file: 'bisect.js', from: 'var en = rw.entries[hi - 1]; /*MUT-BISECT*/', to: 'var en = rw.entries[Math.max(0, hi - 2)];', kills: 'A' },
   undone: { file: 'inspect.js', from: "if (Number(r.undone) === 1 || (r.branch_id != null && r.branch_id !== '')) return;   // MUT-UNDONE", to: '', kills: 'U' },
-  roundtrip: { file: 'blame.js', from: "b.roundTrip = false; }   // MUT-ROUNDTRIP", to: '}', kills: 'T' }
+  roundtrip: { file: 'blame.js', from: "b.roundTrip = false; }   // MUT-ROUNDTRIP", to: '}', kills: 'T' },
+  foldcut: { file: 'fold_rewind.js', from: 'for (var i = 0; i < n; i++) Array.prototype.push', to: 'for (var i = 0; i < Math.min(n + 1, this.entries.length); i++) Array.prototype.push', kills: 'F' }
 };
 if (process.env.BLAME_MUTANTS === '1') return runMutants();
 var Bk = require(path.join(DIR, 'books.js')), RW = require(path.join(DIR, 'rewind.js')), BI = require(path.join(DIR, 'bisect.js')), CH = require(path.join(DIR, 'checks.js')), IN = require(path.join(DIR, 'inspect.js')), BLM = require(path.join(DIR, 'blame.js'));
@@ -105,6 +106,39 @@ var tk = function (f) { return f.target.table + '|' + f.target.key + '|' + (f.ta
     check('T', 'roundtrip', 'the finding is in the user\'s books but not in the replay -> INCONCLUSIVE "does not rebuild the books you see", no culprit', rt.verdict === 'INCONCLUSIVE' && rt.roundTrip === false && /does not rebuild/.test(rt.why || ''), rt);
   } else check('T', 'roundtrip', 'needs the A finding', false, null);
   verdict('T');
+  // ═══ F (§D11.20): the books after transaction n ARE the page's own fold (ledger_core _tipShadowOn over crud_core listTip, loaded here in node) ═══
+  // a sidecar in the PAGE's shape on the SEED books: honest edits, a planted wrong total (UPDATE), honest, a CREATED orphan line with no key in the op (as the page writes it), honest
+  var FR = require(path.join(DIR, 'fold_rewind.js')), CC = require(path.join(ROOT, 'erp', 'crud_core.js')), LCm = require(path.join(ROOT, 'erp', 'ledger_core.js'));
+  var bdb = new SQL.Database(new Uint8Array(base)); global.__idmpDb = bdb;   // crud_core reads the table columns of the base (the page's __idmpDb)
+  var LC = LCm.create({ core: CC, global: global }), fold = { on: function (db, sd) { return LC.tipShadowOn(db, LC.sideTables(sd), sd); }, off: function (db, h) { LC.tipShadowOff(db, h); } };
+  var bq = function (s, p) { var st = bdb.prepare(s), o = []; if (p) st.bind(p); while (st.step()) o.push(st.getAsObject()); st.free(); return o; };
+  var sInv = bq("SELECT h.c_invoice_id AS id, h.totallines AS t FROM c_invoice h WHERE EXISTS (SELECT 1 FROM c_invoiceline l WHERE l.c_invoice_id=h.c_invoice_id) AND ABS(COALESCE(h.totallines,0) - COALESCE((SELECT SUM(linenetamt) FROM c_invoiceline l WHERE l.c_invoice_id=h.c_invoice_id),0)) < 0.005 ORDER BY 1 LIMIT 2");
+  var fdb = new SQL.Database(), G = [], hon = function (n) { return { op_type: 'CRUD_UPDATE', key: 'c_invoice', table: 'c_invoice', verb: 'update', id: sInv[1].id, changes: { description: { new: 'fold honest ' + n } } }; };
+  var add = async function (ops) { await KO.commitGroup(fdb, ops.map(function (o) { return { op_type: o.op_type, params: o }; }), { gid: 'f' + (G.length + 1) }); G.push(G.length + 1); return G.length; };
+  await add([hon(1)]); await add([hon(2)]);
+  var fP = await add([{ op_type: 'CRUD_UPDATE', key: 'c_invoice', table: 'c_invoice', verb: 'update', id: sInv[0].id, changes: { totallines: { old: sInv[0].t, new: Number(sInv[0].t) + 10 } } }]);
+  await add([hon(3)]);
+  var fO = await add([{ op_type: 'CRUD_CREATE', key: 'c_invoiceline', table: 'c_invoiceline', verb: 'create', fields: { c_invoice_id: 999999991, line: 10, qtyinvoiced: 1, priceactual: 1, linenetamt: 1 }, stdDefaults: { actor: 100, clientId: 11, orgId: 11 } }]);
+  await add([hon(4)]);
+  var FE = IN.entriesFromKernelOps(rowsOf(fdb)), fside = fdb.export(), fsha0 = sha(fside);
+  var frw = new FR.FoldRewinder(SQL, base, fside, FE, fold), tipQ = function (s, p) { return frw.query(s, p); };
+  var fTip = CH.run({ query: tipQ }, { only: ['DOC-TOTALS', 'LINE-ORPHAN'] }), pick = function (id, pr) { var r = fTip.ran.filter(function (x) { return x.id === id; })[0]; return r ? r.findings.filter(pr)[0] || null : null; };
+  var ffT = pick('DOC-TOTALS', function (f) { return f.target.table === 'c_invoice' && String(f.target.key) === String(sInv[0].id); }), ffO = pick('LINE-ORPHAN', function (f) { return f.target.table === 'c_invoiceline' && Number(f.target.key) < 0; });
+  // the fold IS the books: at n = N the cut keeps every row, so the copy's c_invoice equals a direct tip shadow over the whole sidecar
+  var d2 = new SQL.Database(new Uint8Array(base)), dh = LC.tipShadowOn(d2, LC.sideTables(fdb), fdb), dig = function (q) { return crypto.createHash('sha256').update(J(q('SELECT * FROM c_invoice ORDER BY c_invoice_id'))).digest('hex').slice(0, 16); };
+  var dDirect = dig(function (s) { var st = d2.prepare(s), o = []; while (st.step()) o.push(st.getAsObject()); st.free(); return o; }), dFold = dig(tipQ); LC.tipShadowOff(d2, dh); d2.close();
+  say('§BLAME-F groups=' + FE.length + ' planted=#' + fP + ' created=#' + fO + ' tipFindings: totals=' + !!ffT + ' orphan=' + (ffO ? tk(ffO) : 'none') + ' foldDigest=' + dFold + ' directDigest=' + dDirect + ' folds=' + frw.stats.folds);
+  check('F', 'fold-is-books', 'at n = N the FoldRewinder\'s c_invoice equals a direct tip shadow of the whole sidecar (the fold IS the books)', dFold === dDirect, { dFold: dFold, dDirect: dDirect });
+  var gF = function (id, f) { return function (x) { var rr = CH.run({ query: function (s, p) { return x.query(s, p); } }, { only: [id] }).ran[0]; return !rr.findings.some(function (g) { return tk(g) === tk(f); }); }; };
+  [['update', 'DOC-TOTALS', ffT, fP], ['created', 'LINE-ORPHAN', ffO, fO]].forEach(function (c) {
+    if (!c[2]) return check('F', c[0], 'the planted ' + c[0] + ' fault is a ' + c[1] + ' finding of the folded tip', false, 'not found');
+    var r = BLM.blame(new FR.FoldRewinder(SQL, base, fside, FE, fold), c[1], tk(c[2]), { tipHasFinding: true }), lin = BI.linearScan(new FR.FoldRewinder(SQL, base, fside, FE, fold), gF(c[1], c[2]));
+    say('§BLAME-F case=' + c[0] + ' target=' + tk(c[2]) + ' verdict=' + r.verdict + ' culprit=#' + r.seq + ' linear=#' + lin + ' planted=#' + c[3] + ' probes=' + r.probes + ' why=' + J(r.why || null));
+    check('F', c[0], 'Blame on the page\'s fold names the planted ' + c[0] + ' group #' + c[3] + ' == the linear scan', r.verdict === 'FOUND' && r.seq === c[3] && lin === c[3], { v: r.verdict, seq: r.seq, lin: lin, why: r.why });
+  });
+  frw.close();
+  check('F', 'readonly', 'the base and the sidecar bytes are unchanged (sha256)', sha(base) === shaBase0 && sha(fdb.export()) === fsha0, {});
+  verdict('F');
   say('§BLAME-WITNESS-ALL verdict=' + (!ALL.judged ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : 'PASS') + ' judged=' + ALL.judged + ' failed=' + ALL.failed + ' transactions=' + N + ' ms=' + (Date.now() - t0));
   process.exit(ALL.failed ? 1 : 0);
 })().catch(function (e) { say('§BLAME-WITNESS-ALL verdict=CRASHED ' + (e && e.stack || e)); process.exit(3); });

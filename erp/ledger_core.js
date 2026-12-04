@@ -38,8 +38,9 @@
     // a TEMP table of the SAME name holding CORE.listTip's folded rows; SQLite resolves an unqualified name to `temp`
     // first, so every read in the synchronous hook call sees the tip. _tipShadowOff drops them (main tables untouched).
     // Same materialisation rules as _fkFoldSource (declared column types kept, case-insensitive column bind).
-    function _tipShadowOn(db, tables) {
-      var sdb = SIDE, done = [];
+    //   sideDb (optional, bim-compiler prompts/SQL_DOCTOR.md §D11.20): fold ANOTHER sidecar (a cut copy: the books after transaction n, SQL Doctor Blame); default the live SIDE, so every caller is unchanged
+    function _tipShadowOn(db, tables, sideDb) {
+      var sdb = sideDb || SIDE, done = [];
       if (!db || !sdb || !CORE || typeof CORE.listTip !== 'function') return done;
       tables.forEach(function (t) {
         if (!_sidecarTouches(sdb, t)) return;

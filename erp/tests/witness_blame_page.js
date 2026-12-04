@@ -6,8 +6,7 @@
 //   (window.__crud.applyOpGroup, one signed group) is found by the SQL Doctor, its Blame link is clicked, and Blame must
 //   B1 name THAT group (its position among the official groups, computed here by SQL on the sidecar, not by the library)      -> "blame names a bystander on the real page"
 //   B2 write nothing: the base database and the sidecar hash the same before and after Blame                                   -> "blame writes to the user's books"
-//   B3 a row CREATED in the page (the page's fold gives it a synthetic key and standard defaults the replay does not): Blame names the right group OR says INCONCLUSIVE,
-//      never another group (a MEASUREMENT of the known limit, §D11.18: the replay is not yet the page's fold for created rows)  -> "a wrong culprit for a created row"
+//   B3 a row CREATED in the page (synthetic key, standard defaults): Blame names ITS group, on the page's own fold (§D11.20; it was INCONCLUSIVE with the op replay)   -> "a created row cannot be blamed / a wrong culprit"
 //   B4 the cost: ms + transactions from the §DOCTOR-BLAME line (logged, not judged against a budget)
 // Command: node erp/tests/witness_blame_page.js > /tmp/doctor_logs/blame_page.log 2>&1
 'use strict';
@@ -75,7 +74,9 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
   const bO = await blameRow('^\\[LINE-ORPHAN\\] .*c_invoiceline');
   const mO = /verdict=(\w+) culprit=(\S+) of=(\d+)/.exec(bO.line || '') || [];
   say('§BLP-B3 expected=' + J(expO) + ' clicked=' + J(bO.hit) + ' ' + (bO.line || 'NO §DOCTOR-BLAME LINE')); (bO.rows || []).forEach((r) => say('  §BLP-ROW ' + r));
-  check('B3-created-row-never-wrong', 'for a row CREATED in the page Blame names group ' + expO.pos + ' or says INCONCLUSIVE, never another group (measured: ' + (mO[1] || 'no run') + ')', !!bO.hit && (mO[1] === 'INCONCLUSIVE' || (mO[1] === 'FOUND' && Number(mO[2]) === expO.pos)), { expO, line: bO.line, hit: bO.hit });
+  // §D11.20 tightened B3: the books after transaction n are the page's OWN fold, so a row CREATED in the page is FOUND at its group (it was INCONCLUSIVE with the op replay, §D11.18 RESULT (1))
+  check('B3-created-row-found', 'for a row CREATED in the page Blame names its own group ' + expO.pos + ' of ' + expO.of + ' on the page\'s fold (measured: ' + (mO[1] || 'no run') + ' ' + (mO[2] || '') + ')', !!bO.hit && mO[1] === 'FOUND' && Number(mO[2]) === expO.pos && Number(mO[3]) === expO.of && /books=page-fold/.test(bO.line), { expO, line: bO.line, hit: bO.hit });
+  check('B1-page-fold', 'the B1 run used the page\'s own fold (books=page-fold), not the op replay', /books=page-fold/.test(bP.line || ''), bP.line);
   const cost = /of=(\d+) .*ms=(\d+)/.exec(bP.line || '') || [];
   say('§BLP-B4 transactions=' + (cost[1] || '?') + ' blame_ms=' + (cost[2] || '?') + ' (the in-page cost, logged, not judged)');
   check('B5-no-page-errors', '0 page errors across the run', errs.length === 0, errs.slice(0, 3));
