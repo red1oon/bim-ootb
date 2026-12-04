@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ⚠ DO NOT REMOVE — the submission-pack film's back card (prompts/FILM_DXF2BIM_WHY_MARKINGS.md "BACK CARD SPEC"): one card after the end card, the film's card style, its music bed, no voice.
 # Left column = BIMCompiler docs/DXF2BIM_Prior_Art.md §3 "What we learned from others" (shortened, its own words); right = what this film shows; footer = the page's scope + the owner's contact.
-# usage: film_back_card.py <film.mp4> <out.mp4> [seconds=25]   Logs §BACK_CARD. Read the log after every run.
+# usage: film_back_card.py <film.mp4> <out.mp4> [seconds=25] [text.json]   Logs §BACK_CARD. Read the log after every run.
 import os, subprocess, sys, json
 from PIL import Image, ImageDraw, ImageFont
 film, out = sys.argv[1], sys.argv[2]; SEC = float(sys.argv[3]) if len(sys.argv) > 3 else 25.0
@@ -18,6 +18,9 @@ RIGHT = [('Architects and engineers', 'the 2D set\'s own notes and schedules rea
          ('Accountants', 'every price names its PWD Schedule of Rates item and page; unpriced lines, assumptions and facts not stated are listed in the report you hand in')]
 FOOT = ['Prior art researched 2026-10-18 from vendor and project pages; no patent or literature search, and none of these tools was run on these drawings.',
         'If any fact here is not correct, please contact the author: red1org@gmail.com']
+if len(sys.argv) > 4:   # optional 4th argument: a JSON file with this film's text {kicker, left_t, left[[name, body]], right_t, right, foot[]} (the NL-tab film, 2026-12-04); the text above stays the default
+    _c = json.load(open(sys.argv[4])); KICKER, LEFT_T, RIGHT_T, FOOT = _c['kicker'], _c['left_t'], _c['right_t'], _c['foot']
+    LEFT, RIGHT = [tuple(x) for x in _c['left']], [tuple(x) for x in _c['right']]
 def font(sz, bold=False): return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans' + ('-Bold' if bold else '') + '.ttf', sz)
 def wrap(d, text, f, width):
     out, cur = [], ''

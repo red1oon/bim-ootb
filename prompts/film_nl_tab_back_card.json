@@ -1,0 +1,19 @@
+{
+ "kicker": "PRIOR ART  ·  WHAT IT BRINGS",
+ "left_t": "What we learned from others",
+ "left": [
+  ["NLMenu, Texas Instruments (1983)", "offer only the words that can be understood next, so every sentence is understood"],
+  ["VoiceXML and SRGS grammars", "what can be said depends on where you are in the conversation"],
+  ["Windows Voice Access, Talon", "\"what can I say\" lists what is possible right now"],
+  ["ThoughtSpot, Power BI Q&A", "suggestions built from the data's own words, with the answer beside them"],
+  ["PRECISE (2004)", "answer what can be answered soundly, and refuse the rest"]
+ ],
+ "right_t": "What this adds",
+ "right": [
+  ["One tree, two ways in (voice is next)", "typing and the map reach the same node: every one of 1,087 offered items has its node, every one of 480 map questions can be typed (witness W-ONE-TREE, 13 checks)"],
+  ["Read from your own open file", "the menu, the counts and the colours come from the building itself; nothing is written per question"],
+  ["No language model, no server", "it refuses when it does not know; every number in this film was read from the page and checked against the database"]
+ ],
+ "foot": ["Prior art searched 2026-12-04 on vendor, standards and paper pages, one search each; no patent search, and none of these tools was run on this model.",
+          "If any fact here is not correct, please contact the author: red1org@gmail.com"]
+}
