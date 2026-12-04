@@ -19,6 +19,7 @@ Coverage probe (not a witness): `node viewer/tests/probe_nlp_63.js` over `viewer
 Regression gold (88/92 = the unchanged base; the 4 reds are the stale `total cost` harness since cost moved to §COST_ONE_BASIS; 0 storey drift): `~/bim-compiler/sandbox_nlp/cross.js` copied, with `require('./decoder.js')`→`viewer/decoder.js`, `better-sqlite3` from `~/bim-compiler/node_modules`, buildings dir `~/bim-compiler/deploy/buildings`.
 
 **▶ GOVERNING DECISION (2026-12-04): §G16 — the NL lives in ONE separate NL tab; main tabs stay as they are and expose only an app port. Build G16 (1)→(4) first; G14 (b)(d)(e) land in the NL tab.** (A bbox cost finding was handed off to its owner, `prompts/CAPEX_DASHBOARD.md`.)
+**▶ NEXT BEFORE ANY VOICE WORK: §G17 (one tree, three ways in) — build order (0) T0 baseline first (report only), then (1)…(4); G14 (e) voice = G17 (4).**
 **NEXT, in order (each = a slot/rule + a named witness vs independent SQL + a mutant; spec-first):**
 1. ✅ **G7 done** (§G7 below) — **start at 2.**
 2. ✅ **G5 done** (§G5 below) — NL bar only; Find ▸ Ask passes no `ctx.last`. **Start at 3.**
@@ -125,6 +126,38 @@ All pure SQL on `elements_meta` (+ `spatial_structure` for elevation), each a pl
 **Witness W-NL-TAB:** a SIMULATED port (fake channel; `query` runs on a real sql.js DB, SELECT only, row cap) over HHS then Duplex; truth = decoder.js run DIRECTLY on the same DB. N1 ctx through the port == ctxFrom direct (every field) · N2 ten answers (count / list / rank / compare / follow-up / qto / derived volume / refusal with alts / same SQL with different params) == direct summaries + guids · N3 `state` → Duplex rebuilds list 2: no HHS-only term survives, Duplex terms appear, the conversation says so · N4 a feature pick posts `run {name}` exact, never `ask` · N5 a `result` with `error` → a refusal · N6 no hello-back → state `needs-file` · MUT the cache key without params → N2 must FAIL, else INCONCLUSIVE. Plus every `viewer/tests/witness_nlp_*.js` re-run (no viewer file changed).
 **Result (2026-12-04):** W-NL-TAB PASS 11/11 (MUT bites: N2 fails on 2 of 11); the 12 `viewer/tests/witness_nlp_*.js` still pass; a browser smoke run against a simulated port page (not the viewer) showed linked → `select` 133 → `run "Sound FX"` → `state` Duplex followed, and the no-app → needs-file → `?db=` path, with no console errors, dark and light.
 **Not proven here (needs the real port, build step (1)):** the viewer's `query` handler (SELECT-only classifier, its cap value, blob transfer for derived volume, the `ProvTotals.count` count expression the viewer passes — the NL tab uses the decoder's default `COUNT(*)`), two real tabs, `run`/`select` effects.
+
+## G17 — ONE TREE, three ways in: typing, the map, voice (SPEC 2026-12-04; nothing built; blocks the voice phase G14 (e))
+**Owner, 2026-12-04:** *"This mapping technique is supposed to be the shape of the earlier NL part. … The map navigating thru also has a NL typing box. … baseline for going for the next audio driven phase."* · *"So, the concept of both halves taking on the same shape will work? Spec out first before embarking on it together with the audio phase."*
+
+**Answer: yes, it can work, but today it is NOT the same shape by construction. Read, not run (nl/nl_core.js @ d2fb85f0):**
+| Half | Built by | Branches |
+|---|---|---|
+| Talk, list 2 | `l2()` (:251): `D.suggest('', ctx, {max:40})` + usage log + follow-up phrases + `FEAT` + `S.none` + escapes | Recent · Follow up · Ask about this building · Do · None in this building · Always |
+| Map | `mapRoot()` (:336): its OWN phrasing from `S.base` counts (`plural(c)+' on '+s`, `'how many '+plural(c)`) | Storeys · Element types · Disciplines · Materials · Model health · Do · Not here |
+| The join | `locate()` (:367): EXACT string match of the typed text to a node's `q`/`act`, at most 3 levels deep; no match → a new node under **"From the conversation"** | — |
+Only *Do* (same `FEAT`) and *Not here* (same `S.none`) are shared by construction. Element-type questions overlap only where the two phrasings happen to agree as strings. Disciplines, Materials and Model health exist only on the map; the 40 suggest questions, Recent, Follow up and the escapes exist only in Talk. So "same tree" holds for some picks (chapter 6's `how many slabs` take checks it: `map_from_talk` must be false), and it is not guaranteed for the rest. **The film may not say "the same tree" as a general claim until G17 (1) is green.**
+
+**The design: one generator, three renderings.**
+1. **`core.tree()` = the ONE source.** A node = `{key, label, q | act | none, n, kids}`, built once per building from what is already mined (`S.base`, `FEAT`, `S.none`, decoder `suggest` and the health queries). Every question node is decode-validated and answered, as today's `qNodes` rule already says. Phrasing (plural, storey case) is made in ONE place.
+2. **Map = draw(tree)**, as today, minus its own phrasing.
+3. **Talk list 2 = flatten(tree) in the turn's context.** Recent = tree nodes ordered by the usage log. **Follow up = moving in the tree**: `and on level 3` is the sibling of `doors on level 2` under *doors*, and `what about the walls` is the cousin under the same storey. G5's carry becomes a tree step, not a second phrase list. The escapes stay as a fixed group outside the tree (they are commands, not content). Typing (list 1) narrows list 2 as today; **list 1 ⊆ list 2 ⊆ tree** becomes one invariant.
+4. **A branch name is typeable and speakable**: `model health`, `materials` → opens that branch, and the answer is its children. That is what voice needs for "what can I say".
+5. **Locate = identity.** Each list term carries its node `key`; the map walks to the key. There is no string match, and *From the conversation* stays only for free text that is outside list 2, which the guard already refuses or answers by G8.
+6. **Voice (G14 (e)) is the third rendering of the same tree:** the phrases for biasing = list 2, weighted by the current node's children. The transcript is snapped to the nearest list-2 term, and snapped means its node key, so speaking = typing = clicking the same node. "What can I say" reads the current node's children aloud. Nothing new is invented for voice: it consumes the tree.
+
+**Witness W-ONE-TREE (spec; node + sql.js over the shipped DBs, HHS + Duplex + Terminal; X of N, N from the tree and the lists, never hand-picked):**
+- T0 **measure today first (report-only, no build):** N = list-2 terms over a scripted 10-turn conversation per building; count how many `locate()` to a real tree node vs fall back. This number is the baseline, and it decides whether the film's chapter-6 line stands.
+- T1 every list-2 term (escapes excepted) has a tree node: X of N, must be N of N.
+- T2 every tree question leaf down to depth 3 is reachable by typing: `narrow(prefix)` of its label offers it, X of N.
+- T3 a pick in Talk, a click on the map and a snapped transcript of the same phrase land on the SAME node key (3 of 3 per sampled term).
+- T4 follow-up: `and on <storey>` after `<class> on <s>` = the sibling node, and its count = independent SQL.
+- VACUOUS when N = 0 → INCONCLUSIVE. **Mutant:** drop the *Materials* branch from the tree → T1 must FAIL (the material questions lose their node). **Mutant 2:** re-introduce a second phrasing for one class → T3 must FAIL.
+- Deletion budget: `mapRoot`'s own phrasing, `locate`'s string search and the G5 follow-up phrase list are removed, not kept beside the tree.
+
+**Build order (each = its own PR, spec section already here):** (0) T0 baseline, report only · (1) `core.tree()` + map from it + list 2 from it + locate by key (T1–T3) · (2) follow-up as a tree step (T4) · (3) branch names typeable · (4) voice = G14 (e) on top of the tree (biasing + on-device + snap + "what can I say"), with no new lists.
+**Out of scope:** an LLM rung (ladder unchanged), dictating ids or numbers (picked, never spoken; G14), cost/area (the cost lane).
+**Prior art:** NLMenu 1983 (menus = the grammar) and VoiceXML/SRGS (per-state grammars) are the principle (§G14 prior art). **Ours is the combination:** the grammar is mined from the open file, the same tree is three renderings, and every node carries its live count.
 
 ## G14 — the NL is an extension of the help core; voice later, with a per-turn short list (STUDY + SPEC, 2026-12-04; nothing built)
 **Owner direction (2026-12-04):** an interactive NL that reads as a narrow AI in action — it runs the app's features and works out missing data; ERP already has the help context, so the NL should be a mere extension; later, voice so the user converses hands-free, using *the short list of keywords as it progresses in the conversation*.
@@ -238,6 +271,7 @@ All pure SQL on `elements_meta` (+ `spatial_structure` for elevation), each a pl
 | G14a | `#` = HelpGuid in the NL bar; the decoder GUID path removed | ✅ `witness_nlp_hashguid` 7/7 (MUT caseless → H3 fails) |
 | G7 | no `qto_cache` / no unit rows → message, not exception or "0" | ✅ `witness_nlp_noqto` 8/8 |
 | G8 | every refusal offers a working alternative | ✅ `witness_nlp_alts` 8/8 |
+| G17 | one tree: typing, map and voice render the same nodes (list 1 ⊆ list 2 ⊆ tree; locate by key) | ⏳ spec 2026-12-04, W-ONE-TREE T0 baseline next |
 | G2/G4/G10 | category chips / ambiguity chips / chips-as-slots | ⏸ deferred (Find facets are the chips) |
 **Gates are correctness only — 0 silent-wrong, SQL-equal. Coverage is reported, not gated.**
 
