@@ -12,8 +12,10 @@
 (function (root) {
   'use strict';
   var HELLO_MS = 1500, QUERY_MS = 20000, MAX_ROUNDS = 6, HL_CAP = 2000, TOP = 8;
-  var KEY_DBURL = 'bim_nl_dburl_v1', USE_KEY = 'bim_nlp_use_v1';
+  var KEY_DBURL = 'bim_nl_dburl_v1', USE_KEY = 'bim_nlp_use_v1', DUR_KEY = 'bim_nl_dur_v1', DUR_KEEP = 5;
   var ESC = ['start over', 'what can I say', 'type it'];
+  var CONSEQ = ['safe', 'changes', 'final'];   // G17 (1b-d): look only · changes things (undoable) · final (posts / cannot be plainly undone)
+  function lenClass(sec) { return sec == null ? null : sec < 1 ? 'instant' : sec < 60 ? 'seconds' : 'minute'; }
   function keyOf(sql, params) { return sql + '\u0000' + JSON.stringify(params || []); }   // §G16(2): the cache key is the SQL AND its parameters
   function plural(c) { var w = String(c).replace(/^Ifc/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; }
   // G17 (1): a node's identity = the element SET the decoder selects, never its words; the verb is not in the key. The set = the plan's carry
@@ -51,7 +53,7 @@
   function create(o) {
     o = o || {};
     var D = o.D, MV = o.MV || null, HG = o.HG || null, HGuid = o.HGuid || null, PT = o.PT || null, ch = o.channel || null;
-    var store = o.storage || null, log = o.log || function () {};
+    var store = o.storage || null, log = o.log || function () {}, now = o.now || function () { return Date.now(); };
     var helloMs = o.helloMs != null ? o.helloMs : HELLO_MS, queryMs = o.queryMs != null ? o.queryMs : QUERY_MS;
     var S = { status: 'idle', source: null, app: null, building: null, dbUrl: null, elements: null, base: null, countExpr: 'COUNT(*)', N: 0,
       none: [], last: null, turn: 1, log: [], trail: [], gen: 0, offer: null, legacy: {} };
@@ -65,7 +67,15 @@
     function sset(k, v) { try { if (store) store.setItem(k, v); } catch (e) { /* private mode: nothing kept */ } }
     function useRead() { try { return JSON.parse(sget(USE_KEY) || '{}') || {}; } catch (e) { return {}; } }
     function useBump(q) { var u = useRead(); u[q] = (u[q] || 0) + 1; sset(USE_KEY, JSON.stringify(u)); }
-    function setFeatures(list) { FEAT = (list || []).filter(function (f) { return f && f.name; }); FEAT_BY = new Map(FEAT.map(function (f) { return [f.name.toLowerCase(), f]; })); }
+    function setFeatures(list) { FEAT = (list || []).filter(function (f) { return f && f.name; }); FEAT_BY = new Map(FEAT.map(function (f) { return [f.name.toLowerCase(), f]; }));
+      var gap = FEAT.filter(function (f) { return CONSEQ.indexOf(f.consequence) < 0; }).length;   // G17 (1b-d): a class only when DECLARED on the feature record
+      if (FEAT.length) log('§NL_TAB consequence_gap n=' + gap + ' of ' + FEAT.length); }
+    function consequenceOf(name) { var f = FEAT_BY.get(String(name).toLowerCase()); return f && CONSEQ.indexOf(f.consequence) >= 0 ? f.consequence : null; }
+    // G17 (1b-e): how long a feature takes = measured on THIS device (run → the app's asked reply), median of the last DUR_KEEP runs; never a default
+    var durPending = {};
+    function durRead() { try { return JSON.parse(sget(DUR_KEY) || '{}') || {}; } catch (e) { return {}; } }
+    function durAdd(name, sec) { var d = durRead(), a = (d[name] || []).concat([Math.round(sec * 1000) / 1000]).slice(-DUR_KEEP); d[name] = a; sset(DUR_KEY, JSON.stringify(d)); }
+    function durOf(name) { var a = (durRead()[name] || []).slice().sort(function (x, y) { return x - y; }); if (!a.length) return null; var m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
     setFeatures(o.features);
 
     // ── the two sources: the app port (query/result) or a local DB the user gave ──
@@ -115,7 +125,7 @@
     function note(text) { var t = { kind: 'note', text: text }; S.log.push(t); emit({ type: 'turn', turn: t }); return t; }
     async function loadBuilding(info, how) {
       var g = ++S.gen, prev = S.building;
-      cache.clear(); bandCache.clear(); keyMemo.clear(); S.last = null; S.base = null; S.none = []; S.tree = null; S.treeIdx = null; S.treeQs = []; S.treeReady = null;
+      cache.clear(); bandCache.clear(); keyMemo.clear(); S.last = null; S.base = null; S.none = []; S.tree = null; S.treeIdx = null; S.treeQs = []; S.treeReady = null; S.treeBranches = []; S.branchBy = null; S.saved = null;
       S.building = info.building || '(unnamed building)'; S.dbUrl = info.dbUrl || null; S.app = info.app || S.app; S.elements = info.elements != null ? info.elements : null;
       S.status = 'loading'; emit({ type: 'status' });
       var ctx, cx = 'COUNT(*)';
@@ -167,6 +177,7 @@
       }
       if (m.type === 'hello') { post({ type: 'hello' }); return; }   // an app (re)opened: ask it for its building
       if (m.type === 'asked' && typeof m.q === 'string') {
+        if (durPending[m.q] != null) { var dt = (now() - durPending[m.q]) / 1000; delete durPending[m.q]; durAdd(m.q, dt); log('§NL_TAB dur ' + JSON.stringify(m.q) + ' s=' + dt.toFixed(3) + ' median=' + durOf(m.q)); }
         var t = { kind: 'heard', q: m.q, via: 'in the ' + (m.from || 'app'), text: m.summary || 'done' };
         S.log.push(t); emit({ type: 'turn', turn: t }); emit({ type: 'asked', q: m.q, summary: m.summary || '', from: m.from || '' });
       }
@@ -209,6 +220,7 @@
       var f = FEAT_BY.get(String(name).toLowerCase()); if (!f) return null;
       trailPush(f.name, f.name); useBump(f.name);
       var sent = S.source === 'port' && post({ type: 'run', name: f.name });
+      if (sent) durPending[f.name] = now();
       log('§NL_TAB run ' + JSON.stringify(f.name) + (sent ? '' : ' NOT_SENT no-app'));
       return addTurn({ kind: 'action', q: f.name, key: 'act:' + f.name, via: (via || 'picked') + ' · action', name: f.name,
         text: sent ? 'Asked the ' + S.app + ' to run ' + f.name + (f.key ? ' (key ' + f.key + ')' : '') + '. Its effect shows there.'
@@ -229,6 +241,12 @@
       var t = addTurn({ kind: 'answer', q: q, via: via, text: text, summary: text, guids: guids, table: { cols: ['ifc_class', 'element_name', 'guid'], vals: a.hits.map(function (h) { return [h.cls, h.name, h.guid]; }) } });
       select(guids, 'hashguid'); return t;
     }
+    async function branchTurn(node, q, via) {   // G17 (3): a branch name → that branch opens, the answer lists its children with their counts
+      var ks; try { ks = await grow(node); } catch (e) { if (e.stale) return null; return addTurn({ kind: 'refusal', q: q, via: via, text: 'The ' + (S.app || 'app') + ' could not open ' + node.label + ': ' + e.message, port: true }); }
+      trailPush(q, q);
+      var text = node.label + ': ' + ks.slice(0, 8).map(function (k) { return k.label + (k.n != null ? ' (' + fmtN(k.n) + ')' : ''); }).join(' · ') + (ks.length > 8 ? ' … ' + ks.length + ' in all' : '') + (ks.length ? '' : 'nothing here');
+      return addTurn({ kind: 'branch', q: q, key: node.key, via: via + ' · a branch', text: text, kids: ks.length });
+    }
     async function ask(q, via) {
       q = String(q == null ? '' : q).trim(); via = via || 'typed'; if (!q) return null;
       if (/^start over$/i.test(q)) { S.last = null; S.turn = 1; S.log = []; emit({ type: 'reset' }); return { kind: 'reset' }; }
@@ -236,6 +254,7 @@
       if (/^what can i say$/i.test(q)) { var all = flat(); return addTurn({ kind: 'info', q: q, via: via, text: 'You can say: ' + all.slice(0, 12).join(' · ') + ' … (' + all.length + ' in all)' }); }
       if (/^type it$/i.test(q)) return { kind: 'focus' };
       if (FEAT_BY.has(q.toLowerCase())) return pickFeature(q, via);
+      if (S.branchBy && S.branchBy.has(q.toLowerCase())) return branchTurn(S.branchBy.get(q.toLowerCase()), q, via);   // G17 (3)
       if (HG && HGuid) { var g = HG.parse(q); if (g.kind === 'doc') return hashGuid(q, g.number, via); }
       var d = D.decode(q, ctxNow()), inL2 = flat().indexOf(q) >= 0, key = setKey(d);
       var v = via + (via === 'typed' ? (inL2 ? ' · on the list' : ' · typed freely') : '');
@@ -290,6 +309,8 @@
         var covered = new Set(); g.forEach(function (x) { x.terms.forEach(function (t) { var k = keyFor(t, ctx); if (k) covered.add(k); }); });
         var om = []; S.treeQs.forEach(function (n) { if (n.key && !covered.has(n.key)) { covered.add(n.key); om.push(n.q); } });
         if (om.length) g.splice(askAt, 0, { name: 'On the map', terms: om });
+        var bt = (S.treeBranches || []).map(function (n) { return n.label; });
+        if (bt.length) g.splice(askAt + (om.length ? 1 : 0), 0, { name: 'Branches', terms: bt, branch: true });   // G17 (3)
       }
       return g;
     }
@@ -393,25 +414,29 @@
     }
     function keyFor(text, ctx) {   // the node key of a list term: a feature → act:<name>; a question → its element set (decoded in ctx, memoised per follow-up carry)
       var t = String(text || ''); if (FEAT_BY.has(t.toLowerCase())) return 'act:' + FEAT_BY.get(t.toLowerCase()).name;
+      if (S.branchBy && S.branchBy.has(t.toLowerCase())) return S.branchBy.get(t.toLowerCase()).key;   // G17 (3)
       var c = ctx || ctxNow(), mk = t + '\u0001' + JSON.stringify(c.last || null);
       if (keyMemo.has(mk)) return keyMemo.get(mk);
       var k = setKey(D.decode(t, c)); keyMemo.set(mk, k); return k;
     }
     async function indexTree(g) {   // grow the ONE tree to depth 3 (as the map reaches it) and index key → node, in the tree's own order
-      var root = mapRoot(), idx = new Map(), qs = [], ctx = ctxMap(), n0 = 0;
-      async function walk(node, depth) {
+      var root = mapRoot(), idx = new Map(), qs = [], ctx = ctxMap(), n0 = 0, brs = [], brBy = new Map();
+      async function walk(node, depth, path) {
         var ks = depth < 3 ? await grow(node) : (node._kids || []);
         if (g !== S.gen) throw stale();
         for (var i = 0; i < ks.length; i++) { var k = ks[i]; n0++;
-          if (k.q) { k.key = setKey(D.decode(k.q, ctx)); if (k.key) qs.push(k); } else if (k.act) k.key = 'act:' + k.act;
+          var kp = path.concat([k.label]);
+          if (k.q) { k.key = setKey(D.decode(k.q, ctx)); if (k.key) qs.push(k); } else if (k.act) { k.key = 'act:' + k.act; k.conseq = consequenceOf(k.act); }
+          else if (k.kids && !k.fromTalk && depth < 2) { k.key = k.key || 'node:' + kp.join('\u203a'); k.branch = true; var lk = String(k.label).toLowerCase();   // G17 (3): a branch name is a term
+            if (!brBy.has(lk) && !FEAT_BY.has(lk)) { brBy.set(lk, k); brs.push(k); } }
           if (k.key && !idx.has(k.key)) idx.set(k.key, k);
-          await walk(k, depth + 1); }
+          await walk(k, depth + 1, kp); }
       }
       if (root.key) idx.set(root.key, root);
-      await walk(root, 0);
+      await walk(root, 0, []);
       if (g !== S.gen) throw stale();
-      S.treeIdx = idx; S.treeQs = qs;
-      log('§NL_TAB tree nodes=' + n0 + ' keys=' + idx.size + ' questions=' + qs.length);
+      S.treeIdx = idx; S.treeQs = qs; S.treeBranches = brs; S.branchBy = brBy;
+      log('§NL_TAB tree nodes=' + n0 + ' keys=' + idx.size + ' questions=' + qs.length + ' branches=' + brs.length);
       emit({ type: 'tree' }); return idx;
     }
     async function locate(rootNode, x) {   // G17 (1): locate = identity (the turn's key, else the text's key); a key with no node → From the conversation, logged
@@ -419,12 +444,32 @@
       var k = x && typeof x === 'object' && x.key ? x.key : keyFor(q);
       if (S.treeReady) { try { await S.treeReady; } catch (e) { /* logged by indexTree */ } }
       var hit = k && S.treeIdx ? S.treeIdx.get(k) : null;
-      if (hit) { for (var p = hit.parent; p; p = p.parent) p.open = true; var par = hit.parent; if (par && par._kids) { var i = par._kids.indexOf(hit); if (i >= (par.shown || TOP)) par.shown = i + 1; } return hit; }
+      if (hit) { if (hit.branch || (hit.kids && !hit.q && !hit.act)) hit.open = true; for (var p = hit.parent; p; p = p.parent) p.open = true; var par = hit.parent; if (par && par._kids) { var i = par._kids.indexOf(hit); if (i >= (par.shown || TOP)) par.shown = i + 1; } return hit; }
       log('§NL_TAB locate_miss ' + JSON.stringify(q) + ' key=' + JSON.stringify(k));
       var top = await grow(rootNode), fb = top.find(function (n) { return n.fromTalk; });
       if (!fb) { fb = { label: 'From the conversation', sub: '', fromTalk: true, open: true, list: [], parent: rootNode }; fb.kids = function () { return Promise.resolve(fb.list); }; fb._kids = fb.list; rootNode._kids.unshift(fb); }
       var made = FEAT_BY.has(String(q).toLowerCase()) ? [{ label: q, act: FEAT_BY.get(q.toLowerCase()).name }] : await qNodes([[q, q]]);
       var nn = made[0] || { label: q, q: q, n: null }; nn.parent = fb; nn.key = k; fb.list.unshift(nn); fb._kids = fb.list; fb.sub = fb.list.length + ''; return nn;
+    }
+    function walkGrown(n, f) { f(n); (n._kids || []).forEach(function (k) { walkGrown(k, f); }); }
+    function openSet() { var s = new Set(); if (S.tree) walkGrown(S.tree, function (n) { if (n.open) s.add(n); }); return s; }
+    function unfold(text) {   // G17 (1b-a): typing unfolds the tree — open = the ancestors of list 1's nodes; an empty box restores the user's own open branches
+      var root = S.tree; if (!root || !S.treeIdx) return null;
+      var l1 = narrow(text);
+      if (l1 === null) { if (S.saved) { var sv = S.saved; walkGrown(root, function (n) { n.open = sv.has(n) || !!n.root; n.cand = false; }); S.saved = null; } return { open: openSet(), cands: [] }; }
+      if (!S.saved) { var keep = new Set(); walkGrown(root, function (n) { if (n.open) keep.add(n); }); S.saved = keep; }
+      var nodes = []; l1.forEach(function (t) { var n = S.treeIdx.get(keyFor(t)); if (n && nodes.indexOf(n) < 0) nodes.push(n); });
+      var anc = new Set([root]); nodes.forEach(function (n) { for (var p = n.parent; p; p = p.parent) anc.add(p); });
+      walkGrown(root, function (n) { n.open = anc.has(n); n.cand = nodes.indexOf(n) >= 0; });
+      nodes.forEach(function (n) { var par = n.parent; if (par && par._kids) { var i = par._kids.indexOf(n); if (i >= (par.shown || TOP)) par.shown = i + 1; } });
+      return { open: openSet(), cands: nodes };
+    }
+    function offshoots(node, q) {   // G17 (1b-c): the other list-2 terms on the SAME element set (other verbs); a `show` (list) acts on the viewer
+      if (!node || !node.key || node.key.indexOf('set:') !== 0) return [];
+      var ctx = ctxNow(), seen = new Set([q]), out = [];
+      flat().forEach(function (t) { if (seen.has(t) || ESC.indexOf(t) >= 0 || FEAT_BY.has(t.toLowerCase())) return; if (keyFor(t, ctx) !== node.key) return; seen.add(t);
+        var d = D.decode(t, ctx); out.push({ label: t, q: t, off: true, offAct: !!(d && d.kind === 'list'), parent: node, key: node.key }); });
+      return out;
     }
     function snap(heard) {   // voice prototype: the heard line → the nearest list-2 item; nothing outside the list is accepted
       var h = words(heard); if (!h.length) return null;
@@ -436,10 +481,10 @@
     return { S: S, on: function (f) { subs.push(f); }, start: start, useLocal: useLocal, setFeatures: setFeatures, features: function () { return FEAT; },
       ask: ask, pickFeature: pickFeature, select: select, askInApp: askInApp, settle: settle, rows: rows,
       l2: l2, flat: flat, narrow: narrow, subsetOk: subsetOk, isAct: isAct, countsOf: countsOf, bandHue: bandHue, headsUp: headsUp, health: health,
-      mapRoot: mapRoot, grow: grow, locate: locate, keyFor: keyFor, treeReady: function () { return S.treeReady; }, treeIndex: function () { return S.treeIdx; }, trailPush: trailPush, trailKeys: function () { return S.trail.map(function (t) { return t.key; }).filter(Boolean); },
+      mapRoot: mapRoot, grow: grow, locate: locate, keyFor: keyFor, unfold: unfold, offshoots: offshoots, openSet: openSet, durOf: durOf, consequenceOf: consequenceOf, treeReady: function () { return S.treeReady; }, treeIndex: function () { return S.treeIdx; }, trailPush: trailPush, trailKeys: function () { return S.trail.map(function (t) { return t.key; }).filter(Boolean); },
       snap: snap, ctxNow: ctxNow, close: close, _cacheSize: function () { return cache.size; } };
   }
-  var api = { create: create, keyOf: keyOf, setKey: setKey, plural: plural, human: human, parseTrail: parseTrail, trailHash: trailHash, ESC: ESC, HL_CAP: HL_CAP, TOP: TOP, KEY_DBURL: KEY_DBURL };
+  var api = { create: create, keyOf: keyOf, setKey: setKey, lenClass: lenClass, CONSEQ: CONSEQ, plural: plural, human: human, parseTrail: parseTrail, trailHash: trailHash, ESC: ESC, HL_CAP: HL_CAP, TOP: TOP, KEY_DBURL: KEY_DBURL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.NLCore = api;
 })(typeof window !== 'undefined' ? window : null);
