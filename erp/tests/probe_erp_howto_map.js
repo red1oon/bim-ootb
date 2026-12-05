@@ -45,6 +45,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   console.log('§PROBE typed "Sales Order" → chips ' + JSON.stringify(chips2) + ' · tap chip 1 → ' + JSON.stringify(ran) + (ran.some(l => /§HELP_LINK window=\d+ onMenu=true/.test(l)) ? ' OK' : ' — WRONG'));
   const left = await pg.evaluate(() => ({ lit: document.querySelectorAll('#idmp-tree .erp-talk-glow').length, rows: document.querySelectorAll('#idmp-tree .idmp-row').length }));
   console.log('§PROBE after 2 s: glow classes left ' + left.lit + ' · menu rows ' + rowsBefore + ' → ' + left.rows + (left.lit === 0 && left.rows === rowsBefore ? ' OK (no lasting change to the legacy menu)' : ' — WRONG'));
+  // §G18 (9)(a) follow-up (the ERP film v4 findings): page zoomed ×1.5 — the lit row is INSIDE the tree's visible box and is the asked report's own row; #200000 typed is asked once, spoken from the page's result
+  pg.on('console', m => { const t = m.text(); if (/§HELP_DOC|§ERP_TALK glow scroll/.test(t)) logs.push(t); });
+  await pg.evaluate(() => { document.documentElement.style.zoom = '1.5'; }); await sleep(500);
+  const deep = await pg.evaluate(() => { const rs = [...document.querySelectorAll('#idmp-tree .idmp-row.leaf')].filter(r => r.querySelector('.ic') && r.querySelector('.ic').textContent === '▤'); const r = rs[rs.length - 1]; return r ? r.textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim() : null; });   // the LAST window of the menu: the longest scroll
+  for (const name of ['Open Items (Aging)', 'Trial Balance', deep].filter(Boolean)) {
+    await pg.evaluate(() => { let sc = document.querySelector('#idmp-tree .idmp-row'); while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement; if (sc) sc.scrollTop = 0; });   // start from the top each time
+    await pg.fill('#idmp-howto-q', name); await pg.press('#idmp-howto-q', 'Enter'); await sleep(900);
+    const g = await pg.evaluate(nm => { const r = document.querySelector('#idmp-tree .idmp-row.erp-talk-glow'); if (!r) return null; let sc = r.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+      const a = r.getBoundingClientRect(), b = sc ? sc.getBoundingClientRect() : null, txt = r.textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+      return { id: r.dataset.menuId, txt, inside: !!b && a.top >= b.top - 1 && a.bottom <= b.bottom + 1, own: txt.toLowerCase() === nm.toLowerCase(), docY: window.scrollY }; }, name);
+    console.log('§PROBE zoom ×1.5 "' + name + '" → lit ' + JSON.stringify(g) + ' · ' + (logs.filter(l => /glow scroll/.test(l)).slice(-1)[0] || 'no scroll line') + ' → ' + (g && g.inside && g.own && g.docY === 0 ? 'inside the tree box, its own row OK' : 'WRONG'));
+  }
+  await pg.evaluate(() => { document.documentElement.style.zoom = ''; }); await sleep(300);
+  const d0 = logs.filter(l => /§HELP_DOC open/.test(l)).length; await pg.fill('#idmp-howto-q', '#200000'); await pg.press('#idmp-howto-q', 'Enter'); await sleep(1500);
+  const said = await pg.evaluate(() => window.__erpTalk.facade.typed('#200000', { listening: true, speaker: true }));   // the reply a Listening session speaks (the real cardOf: the page's last answer)
+  await sleep(800); const opens = logs.filter(l => /§HELP_DOC open/.test(l)).length - d0;
+  console.log('§PROBE typed "#200000" → §HELP_DOC open ' + opens + 'x · spoken ' + JSON.stringify(said && said.text) + ' → ' + (opens === 1 && said && /^Document 200000/.test(said.text) ? 'once, from the page\'s own result OK' : 'WRONG'));
   console.log('§PROBE logs ' + JSON.stringify(logs.filter(l => /§ERP_TALK (list|chips|glow|bands)/.test(l)).slice(0, 12)));
   console.log('§PROBE page errors ' + errs.length + (errs.length ? ' ' + JSON.stringify(errs.slice(0, 3)) : ''));
   await br.close(); srv.close();
