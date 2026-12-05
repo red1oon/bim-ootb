@@ -4,7 +4,7 @@ import sys, re, subprocess, numpy as np, json
 from faster_whisper import WhisperModel
 F, BL = sys.argv[1:3]; bl = open(BL).read(); SR = 16000
 a = np.frombuffer(subprocess.run(f'ffmpeg -v error -i {F} -vn -ac 1 -ar {SR} -f f32le -', shell=True, capture_output=True).stdout, np.float32)
-m = WhisperModel('small.en', device='cpu', compute_type='int8')
+m = WhisperModel('medium.en', device='cpu', compute_type='int8')
 W = {'one': '1', 'two': '2', 'three': '3', 'thirty four': '34', 'eighty three': '83', '34': '34', '83': '83'}
 def norm(t):
     t = re.sub(r'[^a-z0-9 ]', ' ', t.lower().replace('-', ' ')); t = re.sub(r'\bthirty four\b', '34', t); t = re.sub(r'\beighty three\b', '83', t)
