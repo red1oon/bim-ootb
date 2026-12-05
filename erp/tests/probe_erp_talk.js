@@ -1,0 +1,38 @@
+// ⚠ DO NOT REMOVE — PROBE P-ERP-TALK (wiring on the REAL page, not a unit witness) for prompts/NLP_GUIDED_CATEGORIES.md §G18 (4b). READ ITS OUTPUT; the exit code is not evidence.
+// The real erp/idempiere.html (GardenAdmin), headless desktop 1600x1000, software GL. Checks: the Talk pill sits inside #idmp-howto · a tap loads ../nl/voice.js from the ERP page ·
+//   voice "Sales Order" (fed to the page's own voice adapter: there is no microphone headless) → the How To card names the window · "yes" → that window's MDI tab opens · 0 page errors.
+// RUN: node erp/tests/probe_erp_talk.js   (serves this checkout; erp/ad_seed.db falls back to ~/bim-ootb/erp/ad_seed.db when the checkout's copy is a pointer stub)
+'use strict';
+const os = require('os'), http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require(os.homedir() + '/bim-ootb/tests/node_modules/playwright');
+const ROOT = path.join(__dirname, '..', '..'), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.db': 'application/octet-stream', '.sql': 'text/plain' };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const srv = http.createServer((q, r) => { const p = decodeURIComponent(q.url.split('?')[0]); let f = path.join(ROOT, p);
+    if (/\.db$/.test(p) && (!fs.existsSync(f) || fs.statSync(f).size < 4096)) f = path.join(os.homedir(), 'bim-ootb', p);
+    fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(b); }); }).listen(0, '127.0.0.1');
+  await new Promise(r => srv.on('listening', r)); const o = 'http://127.0.0.1:' + srv.address().port;
+  const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), ctx = await br.newContext({ viewport: { width: 1600, height: 1000 } }), pg = await ctx.newPage();
+  const errs = [], logs = []; pg.on('pageerror', e => errs.push(String(e.message))); pg.on('console', m => { const t = m.text(); if (/§ERP_TALK|§NL_VOICE|§HELP_SEARCH|§HELP_LINK|§HELP_DOOR/.test(t)) logs.push(t); });
+  pg.on('dialog', d => d.dismiss());   // the offline-voice download consent: dismissed (no model download in a probe)
+  await pg.goto(o + '/erp/idempiere.html?seed=ad_seed.db&login=GardenAdmin', { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await pg.waitForFunction(() => window.APP && window.APP.roleId != null && document.querySelector('#idmp-tree .idmp-row'), null, { timeout: 120000 });
+  for (let i = 0; i < 120 && !(await pg.$('#erp-talk-pill')); i++) await sleep(500);
+  const inBox = await pg.evaluate(() => { const p = document.getElementById('erp-talk-pill'); return !!p && !!p.closest('#idmp-howto'); });
+  console.log('§PROBE pill inside #idmp-howto: ' + inBox + ' · ' + (logs.find(l => /§ERP_TALK ready/.test(l)) || 'no ready line'));
+  await pg.evaluate(() => window.__idmpHowto.open()); await sleep(300);
+  await pg.click('#erp-talk-pill'); for (let i = 0; i < 60 && !(await pg.evaluate(() => !!(window.__erpTalk && window.__erpTalk.voiceReady))); i++) await sleep(250);
+  const ready = await pg.evaluate(() => !!(window.__erpTalk && window.__erpTalk.voiceReady && window.NLVoice));
+  console.log('§PROBE voice loaded from the ERP page: ' + ready + ' · ' + (logs.find(l => /voice ready|voice_err/.test(l)) || '') + ' · ' + (logs.filter(l => /§NL_VOICE off/.test(l)).slice(-1)[0] || ''));
+  const tabsBefore = await pg.evaluate(() => [...document.querySelectorAll('.idmp-mdi-tab, .mdi-tab, [data-mdi-tab]')].map(t => t.textContent.trim()));
+  const k1 = await pg.evaluate(() => window.__erpTalk.voice().final('Sales Order')); await sleep(600);
+  const card = await pg.evaluate(() => (document.getElementById('idmp-howto-card') || {}).textContent || '');
+  const k2 = await pg.evaluate(() => window.__erpTalk.voice().final('yes')); await sleep(2500);
+  const st = await pg.evaluate(() => window.__idmpHowto.state ? window.__idmpHowto.state() : null);
+  const tabsAfter = await pg.evaluate(() => [...document.querySelectorAll('.idmp-mdi-tab, .mdi-tab, [data-mdi-tab]')].map(t => t.textContent.trim()));
+  console.log('§PROBE voice "Sales Order" → ' + JSON.stringify(k1) + ' · card ' + JSON.stringify(card.slice(0, 120)));
+  console.log('§PROBE voice "yes" → ' + JSON.stringify(k2) + ' · state ' + JSON.stringify(st) + ' · MDI tabs ' + JSON.stringify(tabsBefore) + ' → ' + JSON.stringify(tabsAfter));
+  console.log('§PROBE logs ' + JSON.stringify(logs.filter(l => /§ERP_TALK (ask|act)|walk|§HELP_LINK/.test(l)).slice(0, 8)));
+  console.log('§PROBE page errors ' + errs.length + (errs.length ? ' ' + JSON.stringify(errs.slice(0, 3)) : ''));
+  await br.close(); srv.close();
+})().catch(e => { console.log('§PROBE ERROR ' + (e && e.stack || e)); process.exit(1); });
