@@ -1,0 +1,28 @@
+§FILM_SYNC_CHECK marker video_on=7.133s video_off=7.600s (video span 0.467s vs node span 0.505s, diff 0.038s) -> footage starts at video 8.042s OK
+§FILM_FOOTAGE frames=1373 expected=1373 seconds=45.764 OK
+§FILM_FRAMES footage=1373 endcard=210 planned=1583 counted=1583 seconds=52.77 OK
+§FILM_RETIME dropped app cue "Do you want to open Business Partner?" at 44.16s (it would run past the end of the footage)
+§FILM_CUES worker t=3.75s end=4.65s clip=0.898s (take used 0.898s) OK "Sales Order"
+§FILM_CUES app t=4.71s end=9.43s clip=4.720s (take used 4.720s) OK "Sales Order is a window. Create Sales Orders from Expense is a process."
+§FILM_CUES app t=9.44s end=11.07s clip=1.631s (take used 1.631s) OK "Do you want to open Sales Order?"
+§FILM_CUES worker t=11.57s end=12.10s clip=0.525s (take used 0.525s) OK "yes"
+§FILM_CUES app t=12.47s end=13.72s clip=1.253s (take used 1.253s) OK "Opening Sales Order."
+§FILM_CUES app t=13.72s end=15.35s clip=1.631s (take used 1.631s) OK "Do you want to open Sales Order?"
+§FILM_CUES worker t=15.85s end=16.86s clip=1.008s (take used 1.008s) OK "Business Partner"
+§FILM_CUES app t=16.90s end=20.90s clip=4.005s (take used 4.005s) OK "Business Partner is a window. Business Partner Detail is a report."
+§FILM_CUES app t=20.91s end=22.69s clip=1.777s (take used 1.777s) OK "Do you want to open Business Partner?"
+§FILM_CUES worker t=23.18s end=23.67s clip=0.487s (take used 0.487s) OK "no"
+§FILM_CUES app t=23.68s end=25.20s clip=1.524s (take used 1.524s) OK "Do you want to new Business Partner?"
+§FILM_CUES worker t=25.71s end=26.23s clip=0.525s (take used 0.525s) OK "yes"
+§FILM_CUES app t=27.00s end=28.16s clip=1.164s (take used 1.164s) OK "New Business Partner."
+§FILM_CUES app t=28.16s end=29.94s clip=1.777s (take used 1.777s) OK "Do you want to open Business Partner?"
+§FILM_CUES worker t=30.44s end=31.00s clip=0.561s (take used 0.561s) OK "stop"
+§FILM_CUES worker t=37.66s end=38.33s clip=0.671s (take used 0.671s) OK "Menu"
+§FILM_CUES app t=38.34s end=39.37s clip=1.028s (take used 1.028s) OK "Here is the menu."
+§FILM_CUES app t=39.37s end=41.15s clip=1.777s (take used 1.777s) OK "Do you want to open Business Partner?"
+§FILM_CUES worker t=41.65s end=42.40s clip=0.752s (take used 0.752s) OK "shutdown"
+§FILM_CUES app t=42.41s end=44.17s clip=1.754s (take used 1.754s) OK "Say it again to close everything."
+§FILM_CUES keys n=29 first=32.18s last=34.69s
+§FILM_LEVELS raw_I=-22.10LUFS raw_TP=n/adBTP -> final I=-16.6LUFS peak=0.840 OK
+§FILM_CAPTIONS events=20
+§FILM_OUT /home/red1/Videos/ERP_Talk_Desktop_EN_2026-12-05.mp4 frames=1583 planned=1583 OK width=1920 height=1080 r_frame_rate=30/1 r_frame_rate=0/0 duration=52.766667
