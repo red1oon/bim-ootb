@@ -4,6 +4,22 @@ SCOPE: the film of the typed-NL talk box + menu map (owner 2026-12-04: "can the 
 House style: bim-compiler `prompts/FILM_NARRATION.md` ▶ PLAYBOOK C (explainer): before/after in the first 25 s · show, then prove · one real event at the end · roadmap = one card "not built yet" · F asks what a newcomer would ask, M answers in one or two plain sentences · chapter cards = silent 3.6 s plain dark segments, no persistent tags · bottom 230 px empty for captions.
 ⛔ DO NOT RECORD until the owner OKs this storyboard.
 
+## PART 4 STORYBOARD — "Talk to the ERP" (desktop, the How To box) — 2026-12-05, ⛔ for the owner's OK before any recording
+**Owner, 2026-12-05:** *"go ahead with the ERP Talk panel, and the film on it should be desktop based."* · the Talk lives in the CtxHelp How To box (§G18 (4b)), so the film shows the ERP exactly as it is, with its right-hand help panel doing the talking.
+**Frame:** ONE desktop screen, 1920×1080, the REAL `erp/idempiere.html` (the GardenWorld demo tenant, GardenAdmin), recorded headless (software GL). House style (`prompts/FILM_NARRATION.md`): the CLI split screen is for typed commands; here the input is spoken, so the lower band carries the **captions** of what is said (worker in one colour, the ERP's voice in another), and real key sounds only when a question is typed into the How To box. Every name and number on screen or spoken comes from the take's `§ERP_TALK` / `§NL_VOICE` / `§HELP_LINK` lines.
+
+| s | on screen | sound | facts from the take |
+|---|---|---|---|
+| 0–5 | the ERP desktop, menu on the left, the `?` help door → the How To panel opens on the right; zoom to the panel: the **Talk** pill above the question box | music bed | — |
+| 5–14 | tap **Talk** → *Listening*, the waveform moves · worker: "Sales Order" → the How To card fills (Window · New · Process · Guide) → ERP voice: *"Sales Order is a window."* → *"Do you wish to open Sales Order?"* | worker + ERP voice, captions | the card's names |
+| 14–20 | worker: "yes" → the Sales Order window opens in the middle (its first record), the card stays | ERP voice: *"Opening Sales Order."* | window id/name from `§HELP_LINK` |
+| 20–30 | worker: "Business Partner" → card → *"Do you wish to open Business Partner?"* · worker: "no" → *"Do you wish to new Business Partner?"* · "yes" → a new Business Partner record | worker + ERP voice | from the take |
+| 30–36 | worker types in the How To box `How do I close a Sales Order?` (real key sounds) → the card names the action → ERP voice: *"Close (in Sales Order): …"* (the action's own description) | keys, then ERP voice | the action name + description |
+| 36–42 | worker: "Menu" → the menu tree is shown · "shutdown" → *"Say shutdown again to close everything."* · (cut before the second, the film does not close itself) · end card: **"Talk to your ERP through its own help. No AI inside. Speech stays on the device."** | music out | — |
+
+**Honest edges kept out of the claims:** voice needs an on-device recogniser or the one-time English model download (the end card says "on the device", never "no download"); barge-in while the ERP speaks is not built; the How To answers only what its dictionary + help rows hold (a card with "No match in the help." is shown as it is, if it happens).
+**Open choices for the owner:** (1) captions band instead of the CLI split screen (recommended, the input is spoken) · (2) voices: worker = Kokoro am_michael, ERP voice = Kokoro af_heart standing in for the device voice (said on the end card) · (3) ≈ 42 s, EN first.
+
 ## PART 3 STORYBOARD — "Talk on site" (the NL on a phone) — 2026-12-05, ⛔ for the owner's OK before any recording
 **Owner, 2026-12-05:** *"Give a snapshot how the mobile panel looks like. If you think it's modern then make a film simulate so starting from the Citaglobal film opening frame of the mobile stick man zoomed."* — the panel was judged not modern at first (§G18 (5) review), rebuilt (§G18 (5)(6), NL_VOICE Part C), now ready to film.
 **Frame device (reused, not redrawn):** bim-compiler branch `film/citaglobal-trailer`, `scripts/film_citaglobal_trailer/{opener.html,render_opener.js}` — the dusk overview, the building-site stick figure raising a phone, the zoom until the phone fills the frame height; the phone screen box `§OPENER_BOX phone x=732 y=73 w=456 h=933` → every phone shot is recorded PORTRAIT at 456×933 (the trailer's rule; the seam = the first / last frame of the phone footage drawn in the box during the zoom). Client name never on screen (the trailer's frame carries none).
