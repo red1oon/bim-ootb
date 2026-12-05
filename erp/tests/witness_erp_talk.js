@@ -4,7 +4,7 @@
 // RUN: node erp/tests/witness_erp_talk.js   (node: erp/howto_talk.js's facade over a stub How To core that returns real card shapes + nl/voice.js with a recording speaker)
 //   T1 list 2 = the menu leaves + the card's action phrases + the keywords, no duplicates (case-folded)
 //   T2 a window card → "Sales Order is a window." and choices ["open Sales Order", "new Sales Order"]; a card without New → no "new" choice; an action card names action + window
-//   T3 voice "Sales Order" → asked once; the walk says "Do you wish to open Sales Order?"; "yes" → the card's 'win' link ran once · again: "no" then "yes" → the 'new' link ran once
+//   T3 voice "Sales Order" → asked once; the walk says "Do you want to open Sales Order?"; "yes" → the card's 'win' link ran once · again: "no" then "yes" → the 'new' link ran once
 //   T4 an unknown spoken word → the How To was not asked, no link ran
 //   T5 keywords: "Menu" → showMenu once · "reset" → clear once · "shutdown" once → close 0 · "shutdown" twice → close once
 //   MUT (red control) the facade with o.mut='closeOnFirst' → T5's single-shutdown judge must FAIL
@@ -38,9 +38,9 @@ function rig(extra) {
   { const r = rig(); const t = await r.F.ask('Sales Order'), ch = r.F.choicesNow(); await r.F.ask('Product'); const ch2 = r.F.choicesNow(); const ta = await r.F.ask('close a sales order');
     res.T2 = t.text === 'Sales Order is a window.' && JSON.stringify(ch) === JSON.stringify(['open Sales Order', 'new Sales Order']) && !ch2.some(x => /^new /.test(x)) && /^Close \(in Sales Order\): Finally close this document\.$/.test(ta.text);
     S((res.T2 ? 'PASS' : 'FAIL') + ' T2 ' + JSON.stringify(t.text) + ' · choices ' + JSON.stringify(ch) + ' · Product choices ' + JSON.stringify(ch2) + ' · action card ' + JSON.stringify(ta.text)); }
-  { const r = rig(); await r.vc.final('sales order'); await sleep(30); const firstWalk = r.said.find(s => /^Do you wish to/.test(s)); await r.vc.final('yes'); await sleep(30);
+  { const r = rig(); await r.vc.final('sales order'); await sleep(30); const firstWalk = r.said.find(s => /^Do you want to/.test(s)); await r.vc.final('yes'); await sleep(30);
     const a1 = r.ran.slice(); const r2 = rig(); await r2.vc.final('sales order'); await sleep(30); await r2.vc.final('no'); await sleep(30); await r2.vc.final('yes'); await sleep(30);
-    res.T3 = r.asked.length === 1 && r.said.includes('Sales Order is a window.') && firstWalk === 'Do you wish to open Sales Order?' && JSON.stringify(a1) === JSON.stringify(['win:143']) && JSON.stringify(r2.ran) === JSON.stringify(['new:143']);
+    res.T3 = r.asked.length === 1 && r.said.includes('Sales Order is a window.') && firstWalk === 'Do you want to open Sales Order?' && JSON.stringify(a1) === JSON.stringify(['win:143']) && JSON.stringify(r2.ran) === JSON.stringify(['new:143']);
     S((res.T3 ? 'PASS' : 'FAIL') + ' T3 asked ' + JSON.stringify(r.asked) + ' · spoken ' + JSON.stringify(r.said.slice(0, 3)) + ' · yes ran ' + JSON.stringify(a1) + ' · no,yes ran ' + JSON.stringify(r2.ran));
     r.vc.walk([]); r2.vc.walk([]); }
   { const r = rig(); const k = await r.vc.final('banana split'); await sleep(20);

@@ -1,8 +1,8 @@
 // ⚠ DO NOT REMOVE — WITNESS W-NL-WALK (prompts/NLP_GUIDED_CATEGORIES.md §G18 (5) rule 5 "the voice walks the list"). READ THE LOG after every run; the exit code is not evidence.
-// ISSUE THIS PROVES OR DISPROVES: with the panel swiped down to the pill, the user converses by ear. The app speaks each choice — "Do you wish to <choice>?" — one at a time;
+// ISSUE THIS PROVES OR DISPROVES: with the panel swiped down to the pill, the user converses by ear. The app speaks each choice — "Do you want to <choice>?" — one at a time;
 //   "no" = the next one, "yes" = run it, an exact list term = run that at once, "stop" = end, "more" = the next 3, "repeat"/"back" = this/previous; nothing else runs.
 // RUN: node nl/tests/witness_nl_walk.js   (node, no browser: nl/voice.js over a stub core + a stub speaker that records every spoken line)
-//   W1 5 choices, no reply → spoken == A?, B?, C?, "Or say more." then the walk ends by itself (a question is offered as "Do you wish to ask: …?", a doing word as "Do you wish to …?")
+//   W1 5 choices, no reply → spoken == A?, B?, C?, "Or say more." then the walk ends by itself (a question is offered as "Do you want to ask: …?", a doing word as "Do you want to …?")
 //   W2 "no" after A → B is spoken next, nothing ran
 //   W3 "yes" after B → the core ran B exactly once and its reply sentence (core.sayOf) was spoken
 //   W4 an exact list term while walking → that term ran, the walk ended
@@ -28,9 +28,9 @@ function rig(o) {
 (async () => {
   const res = {}; let red = 0;
   { const r = rig(); await r.vc.walk(CH); await sleep(400);
-    res.W1 = JSON.stringify(r.said) === JSON.stringify(['Do you wish to ask: how many doors?', 'Do you wish to ask: how many walls?', 'Do you wish to show slabs?', 'Or say more.']) && !r.vc.state().walking && r.asked.length === 0;
+    res.W1 = JSON.stringify(r.said) === JSON.stringify(['Do you want to ask: how many doors?', 'Do you want to ask: how many walls?', 'Do you want to show slabs?', 'Or say more.']) && !r.vc.state().walking && r.asked.length === 0;
     S((res.W1 ? 'PASS' : 'FAIL') + ' W1 spoken ' + JSON.stringify(r.said) + ' · walking=' + r.vc.state().walking + ' · ran ' + r.asked.length); }
-  const judgeW2 = r => r.said[1] === 'Do you wish to ask: how many walls?' && r.asked.length === 0;
+  const judgeW2 = r => r.said[1] === 'Do you want to ask: how many walls?' && r.asked.length === 0;
   { const r = rig({ walkWait: 5000 }); await r.vc.walk(CH); await sleep(20); await r.vc.final('no'); await sleep(20);
     res.W2 = judgeW2(r); S((res.W2 ? 'PASS' : 'FAIL') + ' W2 after "no": ' + JSON.stringify(r.said) + ' · ran ' + JSON.stringify(r.asked)); r.vc.walk([]); }
   { const r = rig({ walkWait: 5000 }); await r.vc.walk(CH); await sleep(20); await r.vc.final('no'); await sleep(20); await r.vc.final('yes'); await sleep(20);
@@ -46,7 +46,7 @@ function rig(o) {
     res.W6 = r.asked.length === 0 && r.vc.state().walking && k.kind === 'refused';
     S((res.W6 ? 'PASS' : 'FAIL') + ' W6 "banana": ' + JSON.stringify(k) + ' · ran ' + r.asked.length + ' · walking=' + r.vc.state().walking); r.vc.walk([]); }
   { const r = rig({ walkWait: 5000 }); await r.vc.walk(CH); await sleep(20); await r.vc.final('more'); await sleep(20);
-    res.W7 = r.said[r.said.length - 1] === 'Do you wish to ask: how many columns?' && r.asked.length === 0;
+    res.W7 = r.said[r.said.length - 1] === 'Do you want to ask: how many columns?' && r.asked.length === 0;
     S((res.W7 ? 'PASS' : 'FAIL') + ' W7 "more": last spoken ' + JSON.stringify(r.said[r.said.length - 1])); r.vc.walk([]); }
   { const r = rig({ canSpeak: () => false }); const ok = await r.vc.walk(CH); await sleep(100);
     res.W8 = ok === false && r.said.length === 0; S((res.W8 ? 'PASS' : 'FAIL') + ' W8 speaker off: walk()=' + ok + ' · spoken ' + r.said.length); }
