@@ -316,7 +316,7 @@ async function states(Core, b) {   // fresh · after a question · after a follo
     const sent = seen.filter(m => m.type === 'help' && m.from === 'nl'); core.close(); return { inL2, sn, kind: t && t.kind, sent }; };
   { const r = await t20(Core);
     ok('T20', r.inL2 && r.sn === 'help me' && r.kind === 'info' && r.sent.length === 1 && r.sent[0].to === 'viewer', `"help me" in list 2: ${r.inL2} · snap → ${JSON.stringify(r.sn)} · turn ${r.kind} · help sent ${r.sent.length}x to ${r.sent[0] && r.sent[0].to}`);
-    const src = CORE_SRC.replace("var ESC = ['start over', 'what can I say', 'help me', 'type it'];", "var ESC = ['start over', 'what can I say', 'type it'];");
+    const src = CORE_SRC.replace("var ESC = ['start over', 'what can I say', 'help me', 'type it', ", "var ESC = ['start over', 'what can I say', 'type it', ");   // G18 (7) widened the list; the mutant still removes only 'help me'
     if (src === CORE_SRC) { vac++; ok('MUT11', false, 'mutation did not apply — INCONCLUSIVE'); }
     else { const m = await t20(loadCore(src)); ok('MUT11', !m.inL2 || m.sn !== 'help me', `"help me" not a term → in list 2 ${m.inL2}, snap ${JSON.stringify(m.sn)} (T20 FAILS as it must)`); } }
 

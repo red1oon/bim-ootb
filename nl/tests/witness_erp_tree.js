@@ -19,6 +19,7 @@ const initSqlJs = require(path.join(ROOT, 'node_modules/sql.js'));
 const CORE_SRC = fs.readFileSync(path.join(ROOT, 'nl/nl_core.js'), 'utf8'), ERP_SRC = fs.readFileSync(path.join(ROOT, 'nl/nl_erp.js'), 'utf8');
 const FEAT = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer/help/index/en_GB.json'), 'utf8')).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '', consequence: r.c || null }));
 const loadMod = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, console, setTimeout, clearTimeout, setImmediate, structuredClone }); return m.exports; };
+const RESERVED = new Set((loadMod(CORE_SRC).ESC || []).map(x => String(x).toLowerCase()));   // the core's own keyword list (G18 (7)), never a hand-kept copy
 const LOG = fs.createWriteStream(path.join(__dirname, 'witness_erp_tree.log'));
 const L = s => { console.log(s); LOG.write(s + '\n'); };
 let pass = 0, fail = 0, inconc = 0;
@@ -86,18 +87,20 @@ const expCall = l => l.action === 'W' && l.windowId ? ['openWindow', Number(l.wi
     const bOK = leaves.filter(l => { const nd = byMenu.get(l.id); return nd && nd.key === expKey(l); });
     C.b = bOK.length === N && N > 0; res.b = `${bOK.length} of ${N} leaves are tree nodes with the dictionary key`;
     // (c) typeable, (d) run
-    const flat = core.flat(), ctx = core.ctxNow(); let cOK = 0, dOK = 0; const cBad = [], dBad = [], viaKind = {};
+    const flat = core.flat(), ctx = core.ctxNow(); let cOK = 0, dOK = 0; const cBad = [], dBad = [], viaKind = {}; const resv = [];
     for (const l of leaves) {
       const key = expKey(l), nm = String(l.name).trim().toLowerCase(), terms = flat.filter(t => core.keyFor(t, ctx) === key && t.toLowerCase().indexOf(nm) === 0);
       if (terms.length) cOK++; else { cBad.push(l.name); continue; }
       const before = calls.length; let turn;
-      try { turn = await core.ask(terms[0], 'typed'); } catch (e) { dBad.push(l.name + ' threw ' + e.message); continue; }
+      const reserved = RESERVED.has(String(terms[0]).toLowerCase());   // G18 (7): an entry named like an owner keyword (the ERP's "Menu" window) is run by its TAP (via 'from the menu'); typing it gives the keyword
+      if (reserved) resv.push(l.name);
+      try { turn = await core.ask(terms[0], reserved ? 'from the menu' : 'typed'); } catch (e) { dBad.push(l.name + ' threw ' + e.message); continue; }
       const got = await until(() => calls.length > before, 4000), c = calls[calls.length - 1], ex = expCall(l);
       const good = got && turn && turn.key === key && (turn.kind === 'answer' || turn.kind === 'action') && c.fn === ex[0] && (ex[1] == null || Number(c.id) === ex[1]);
       if (good) { dOK++; viaKind[l.action || 'F'] = (viaKind[l.action || 'F'] || 0) + 1; } else dBad.push(`${l.name}[${l.action}] turn=${turn && turn.kind}/${turn && turn.key} call=${got ? c.fn + ':' + c.id : 'none'} want ${ex.join(':')}`);
     }
     C.c = cOK === N; res.c = `${cOK} of ${N} leaves typeable: a list-2 term starting with the menu name, keyed to the dictionary id${cBad.length ? ' · missing ' + JSON.stringify(cBad.slice(0, 4)) : ''}`;
-    C.d = dOK === N; res.d = `${dOK} of ${N} typed terms ran through the page's own menu branch with the leaf's id (${Object.keys(viaKind).sort().map(k => k + ' ' + viaKind[k]).join(', ')})${dBad.length ? ' · bad ' + JSON.stringify(dBad.slice(0, 3)) : ''}`;
+    C.d = dOK === N; res.d = `${dOK} of ${N} typed terms ran through the page's own menu branch with the leaf's id (${Object.keys(viaKind).sort().map(k => k + ' ' + viaKind[k]).join(', ')})${dBad.length ? ' · bad ' + JSON.stringify(dBad.slice(0, 3)) : ''}${resv.length ? ' · run by tap (name = a keyword): ' + JSON.stringify(resv) : ''}`;
     // (e) counts == SQL
     const wins = []; (function w(n) { if (n.win) wins.push(n); (n._kids || []).forEach(w); })(core.S.tree);
     let eOK = 0, withN = 0; const vals = new Set(), eBad = [];
