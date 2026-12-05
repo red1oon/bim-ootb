@@ -12,7 +12,10 @@
 //   F6 typed: Listening + speaker on → spoken (the same sentence); no session / speaker off → silent; a question the VOICE asked is flagged running (never spoken twice); a tap while idle is not
 //   F7 talk_core.js sentenceOf / sayOf / setKey / keyOf / elementsOf == the OLD nl_core.js bodies (frozen below) on the nlp_probe_63 questions over HHS + Duplex (byte-equal)
 //   RED CONTROLS (source mutants; each must make its check FAIL, else INCONCLUSIVE): MUT1 a band from the wrong total (the largest class, not the building) → F4 · MUT2 the whole answer read aloud → F1 · MUT3 a closer that fires on the first shutdown → F5 · MUT4 the voice's own run not flagged → F6
-// VERDICT: §W-FIND-TALK checks=7 fail=<n> red=<k>/4 verdict=PASS|FAIL|INCONCLUSIVE
+//   F8 (§G18 (9)(c) follow-up) a category is sayable: X of N storeys + disciplines (independent SQL) in list 2, said → that category run ONCE, the sentence == the cost bar's own words, never in the walk, wins a tie with a decoder question
+//   F9 the › ERP push is a spoken FINAL action: not offered while the bar is hidden; say → the gate line and 0 pushes; "no"/"maybe" 0; "yes" exactly 1 and the page's own words said; the walk and a bare ask can never push; "Push again?" yes/no = the prompt's own buttons
+//   MUT5 a category runs another category → F8 · MUT6 the push without the gate → F9 · MUT7 the walk offers the push unguarded → F9
+// VERDICT: §W-FIND-TALK checks=9 fail=<n> red=<k>/7 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '../..');
@@ -172,6 +175,64 @@ const OLD = (function () {
       [{ kind: 'answer', sentence: a[0], text: f.summary }, { kind: 'answer', text: f.summary }, { kind: 'refusal', alts: ['a', 'b', 'c'] }, { kind: 'refusal' }, { kind: 'action', text: f.summary }, { kind: 'info', text: f.summary }, { kind: 'info', choices: ['how many a', 'show b', 'c', 'd'] }, { kind: 'close', text: 'Closing. now' }, { kind: 'reset' }, null].forEach(t => { sayN++; if (TC.sayOf(t) !== OLD.sayOf(t)) bad.push('sayOf ' + JSON.stringify(t)); }); } }
     res.F7 = n >= 60 && bad.length === 0 && TC.keyOf('s', [1]) === OLD.keyOf('s', [1]);
     S((res.F7 ? 'PASS' : 'FAIL') + ' F7 sentenceOf / setKey / elementsOf byte-equal to the old nl_core.js on ' + n + ' answered questions (HHS + Duplex) · sayOf on ' + sayN + ' turn shapes · keyOf equal' + (bad.length ? ' · DIFFER ' + JSON.stringify(bad.slice(0, 3)) : '')); }
+
+  // ── §G18 (9)(c) follow-up: F8 categories sayable, F9 the push is a spoken FINAL action ──
+  //   the categories come from an INDEPENDENT SQL (DISTINCT storey / discipline); the page's own A.findCategories()  == the same SQL is judged on the real page by probe_find_talk.js P11
+  const catsOf = (b) => { const col = (c) => (b.exec('SELECT DISTINCT ' + c + ' FROM elements_meta WHERE ' + c + ' IS NOT NULL')[0] || { values: [] }).values.map(r => r[0]);
+    return col('storey').map(v => ({ mode: 'storey', value: v, label: String(v) })).concat(col('discipline').map(v => ({ mode: 'disc', value: v, label: String(v) }))); };
+  const elemsOf = (b, c) => cnt(b, 'SELECT COUNT(*) FROM elements_meta WHERE ' + (c.mode === 'storey' ? 'storey' : 'discipline') + ' = ?', [c.value]);
+  function rig2(b, o) {
+    o = o || {}; const ctx = ctxOf(b), said = [], cats = o.cats || [], tapped = [], clicks = { push: 0, again: 0, cancel: 0 }, st = { bar: !!o.bar, dialog: false, pushState: o.pushState || 'pushed' }; let F;
+    const run = async t => ({ verdict: 'OK', summary: '1 — ' + t, plan: null });
+    const dq = FT.dqTermsOf(D, ctx), erp = () => st.dialog ? [{ t: 'push again', act: true, erp: 'again' }] : st.bar ? [{ t: 'send to ERP', act: true, erp: 'send' }, { t: 'ERP', act: true, erp: 'send' }] : [];
+    const barOf = c => ({ text: c.label + ' · 1 ' + c.mode, title: 'Cost as the push would post it · ' + elemsOf(b, c) + ' elements · 4 lines · no 4D schedule · pack X', cost: 'MYR 1,234.50' });
+    F = FT.facade({ terms: () => FT.termsOf(dq, [], [], cats.map(c => ({ t: c.label, cat: c })).concat(erp())), run, keyOf: t => TC.setKey(D.decode(t, ctx)), showMenu() {}, clear() {}, close() {}, log: () => {}, mut: o.mut,
+      runCategory: async c => { tapped.push(c); st.bar = true; return barOf(c); },
+      push: async () => { clicks.push++; if (st.pushState === 'again') { st.dialog = true; return { state: 'again', text: 'Push again?' }; } return st.pushState === 'rejected' ? { state: 'rejected', text: 'Select something to push to ERP.' } : { state: 'pushed', text: 'Project Order: 43 lines, contract MYR 1,234 (saved). Linked as HHS #5.' }; },
+      pushAnswer: async yes => { st.dialog = false; if (yes) { clicks.again++; return { state: 'pushed', text: 'Project Order: 43 lines, contract MYR 1,234 (saved). Linked as HHS #5.' }; } clicks.cancel++; return { state: 'cancelled', text: '' }; } });
+    const vc = V.create({ core: F, ask: t => F.ask(t), say: t => { said.push(t); return Promise.resolve(); }, log: () => {}, canSpeak: () => true, walkWhen: () => false, walkWait: 5000 });
+    return { F, vc, said, tapped, clicks, st, barOf, ctx, dq };
+  }
+  const F8 = async mut => {
+    const out = [];
+    for (const b of BS) { const cats = catsOf(b), r = rig2(b, { cats, mut }), flat = r.F.flat(), low = flat.map(x => x.toLowerCase()), row = { b: b.name, N: cats.length, sayable: 0, once: 0, sent: 0, nums: 0, walk: 0, bad: [] };
+      row.dup = new Set(low).size !== low.length;
+      const walkSet = new Set(r.F.choicesNow(1000)); 
+      for (const c of cats) { if (flat.some(x => x.toLowerCase() === c.label.toLowerCase())) row.sayable++; if (walkSet.has(c.label)) row.walk++; }
+      for (const c of cats.slice(0, 12)) { const n0 = r.tapped.length, s0 = r.said.length; await r.vc.final(c.label); await sleep(5);
+        const t = r.tapped.slice(n0), bar = r.barOf(c), want = c.label + ' · 1 ' + c.mode; const wantSent = c.label + ': ' + elemsOf(b, c) + ' elements, cost MYR 1,234.50.', got = r.said[s0];
+        if (t.length === 1 && t[0].value === c.value && t[0].mode === c.mode) row.once++; else row.bad.push(c.label + ' ran ' + JSON.stringify(t.map(x => x.value)));
+        if (got === wantSent) row.sent++; else row.bad.push('said ' + JSON.stringify(got) + ' want ' + JSON.stringify(wantSent));
+        const shown = bar.text + ' ' + bar.title + ' ' + bar.cost; if (nums(got).every(x => nums(shown).includes(x) || nums(shown).some(y => y.replace(/,/g, '') === x.replace(/,/g, '')))) row.nums++; }
+      row.judged = Math.min(12, cats.length); out.push(row); }
+    // a category that spells like a decoder question wins: the tap, not the question
+    const b = B, rt = rig2(b, { cats: [{ mode: 'storey', value: 'how many doors', label: 'how many doors' }], mut }); await rt.vc.final('how many doors'); const tie = rt.tapped.length === 1;
+    const ok = out.every(r => r.N >= 2 && r.sayable === r.N && r.once === r.judged && r.sent === r.judged && r.nums === r.judged && r.walk === 0 && !r.dup && r.bad.length === 0) && tie;
+    return { out, tie, ok };
+  };
+  { const o = await F8(); res.F8 = o.ok; S((res.F8 ? 'PASS' : 'FAIL') + ' F8 categories: ' + o.out.map(r => r.b + ' ' + r.sayable + ' of ' + r.N + ' in list 2 (SQL), ' + r.once + '/' + r.judged + ' said → that category run once, ' + r.sent + '/' + r.judged + ' sentence == the bar\'s own words, ' + r.nums + '/' + r.judged + ' numbers on the bar, ' + r.walk + ' in the walk, dup ' + r.dup).join(' · ') + ' · a category spelt like a decoder question wins: ' + o.tie + (o.out.some(r => r.bad.length) ? ' · BAD ' + JSON.stringify(o.out.map(r => r.bad).flat().slice(0, 3)) : '')); }
+  const F9 = async mut => {
+    const R = {}, cats = catsOf(B).slice(0, 2);
+    { const r = rig2(B, { cats, bar: false, mut }); R.hiddenOffered = r.F.flat().some(x => /erp/i.test(x)); const k = await r.vc.final('send to ERP'); R.hiddenRefused = k.kind === 'refused' && r.clicks.push === 0; }
+    { const r = rig2(B, { cats, bar: true, mut }), fl = r.F.flat(); R.offered = fl.includes('send to ERP') && fl.includes('ERP'); R.final = r.F.consequenceOf('send to ERP') === 'final' && r.F.consequenceOf('ERP') === 'final' && r.F.consequenceOf('how many doors') === 'safe';
+      const k = await r.vc.final('send to ERP'); await sleep(5); R.gateLine = r.said[r.said.length - 1] === 'Say yes to run send to ERP'; R.afterSay = r.clicks.push; R.pending = k.kind === 'pending';
+      await r.vc.final('no'); R.afterNo = r.clicks.push;
+      await r.vc.final('send to ERP'); await r.vc.final('maybe'); R.afterMaybe = r.clicks.push;
+      const y0 = r.said.length; await r.vc.final('send to ERP'); await r.vc.final('yes'); await sleep(5); R.afterYes = r.clicks.push; R.reported = r.said[r.said.length - 1] === 'Project Order: 43 lines, contract MYR 1,234 (saved). Linked as HHS #5.';
+      await r.vc.final('yes'); R.yesAlone = r.clicks.push;   // a bare "yes" with nothing pending runs nothing
+      R.walkOffers = r.F.choicesNow(1000).filter(t => /erp/i.test(t)).length;
+      const t = await r.F.ask('send to ERP'); R.directRefused = t.kind === 'info' && /needs a yes/.test(t.text) && r.clicks.push === R.afterYes;
+      r.vc.walk(['send to ERP']); await r.vc.final('yes'); await sleep(5); r.vc.walk([]); R.walkYes = r.clicks.push; }
+    { const r = rig2(B, { cats, bar: true, pushState: 'again', mut }); await r.vc.final('send to ERP'); await r.vc.final('yes'); await sleep(5);
+      R.againAsked = r.said[r.said.length - 1] === 'Push again? Say yes or no.' && r.vc.state().pending === 'push again' && r.F.flat().includes('push again') && !r.F.flat().includes('send to ERP');
+      await r.vc.final('yes'); await sleep(5); R.againYes = [r.clicks.push, r.clicks.again, r.clicks.cancel]; R.againReported = /^Project Order: /.test(r.said[r.said.length - 1] || '');
+      const q = rig2(B, { cats, bar: true, pushState: 'again', mut }); await q.vc.final('send to ERP'); await q.vc.final('yes'); await sleep(5); await q.vc.final('no'); await sleep(5); R.againNo = [q.clicks.push, q.clicks.again, q.clicks.cancel]; R.againNoSaid = q.said[q.said.length - 1]; }
+    { const r = rig2(B, { cats, bar: true, pushState: 'rejected', mut }); await r.vc.final('ERP'); await r.vc.final('yes'); await sleep(5); R.rejectedSaid = r.said[r.said.length - 1]; }
+    R.ok = !R.hiddenOffered && R.hiddenRefused && R.offered && R.final && R.gateLine && R.pending && R.afterSay === 0 && R.afterNo === 0 && R.afterMaybe === 0 && R.afterYes === 1 && R.reported && R.yesAlone === 1 && R.walkOffers === 0 && R.directRefused && R.walkYes === 1
+      && R.againAsked && R.againYes.join() === '1,1,0' && R.againReported && R.againNo.join() === '1,0,1' && R.againNoSaid === 'Not pushed.' && R.rejectedSaid === 'Select something to push to ERP.';
+    return R;
+  };
+  { const R = await F9(); res.F9 = R.ok; S((res.F9 ? 'PASS' : 'FAIL') + ' F9 push: not offered while the bar is hidden (offered ' + R.hiddenOffered + ', said → refused ' + R.hiddenRefused + ') · offered as "send to ERP" + "ERP" when shown ' + R.offered + ', consequence final ' + R.final + ' · say it → gate line "Say yes to run send to ERP" ' + R.gateLine + ', pushes ' + R.afterSay + ' · "no" → ' + R.afterNo + ' · "maybe" → ' + R.afterMaybe + ' · "yes" → ' + R.afterYes + ' and the page\'s own words said ' + R.reported + ' · a bare "yes" → still ' + R.yesAlone + ' · walk offers ' + R.walkOffers + ' push terms · a direct ask with no gate refused ' + R.directRefused + ' · a walk list handed the push, "yes" → still ' + R.walkYes + ' · "Push again?" asked ' + R.againAsked + ', yes → [push,again,cancel] ' + JSON.stringify(R.againYes) + ', no → ' + JSON.stringify(R.againNo) + ' said ' + JSON.stringify(R.againNoSaid) + ' · a rejected push said ' + JSON.stringify(R.rejectedSaid)); }
   // ── red controls: source mutants of find_talk.js ──
   const mutate = (from, to) => { const s = FTsrc.replace(from, to); return s === FTsrc ? null : loadFT(s); };
   { const M = mutate("return Object.keys(c).reduce(function (a, k) { return a + c[k]; }, 0); }", "return Math.max.apply(null, Object.keys(c).map(function (k) { return c[k]; })); }");
@@ -181,6 +242,9 @@ const OLD = (function () {
   { const o = await F5('closeOnFirst'), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT3 closeOnFirst: one shutdown → close ' + o.one + (det ? ' (F5 FAILS as it must)' : '')); }
   { const M = mutate("running: function () { return running > 0; }", "running: function () { return false; }");
     if (!M) S('FAIL MUT4 did not apply — INCONCLUSIVE'); else { const o = await F6(M), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT4 the voice\'s own run not flagged (running=' + o.voiceRun + '): F6 ' + (det ? 'FAILS as it must (it would be spoken twice)' : 'passed')); } }
-  const ks = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7'], fail = ks.filter(k => res[k] !== true).length, v = red < 4 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
-  S('§W-FIND-TALK checks=7 fail=' + fail + ' red=' + red + '/4 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 50);
+  { const o = await F8('catWrong'), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT5 a category said runs a DIFFERENT category than the one named: F8 ' + (det ? 'FAILS as it must — ' + o.out.map(r => r.once + '/' + r.judged + ' ran the right one').join(', ') : 'passed')); }
+  { const R = await F9('noGate'), det = !R.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT6 the push without the gate: F9 ' + (det ? 'FAILS as it must — say it → pushes ' + R.afterSay + ' (want 0), "no" → ' + R.afterNo : 'passed')); }
+  { const R = await F9('walkPush'), det = !R.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT7 the walk offers the push and nothing guards it: F9 ' + (det ? 'FAILS as it must — walk offers ' + R.walkOffers + ', a walk "yes" → pushes ' + R.walkYes : 'passed')); }
+  const ks = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9'], fail = ks.filter(k => res[k] !== true).length, v = red < 7 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
+  S('§W-FIND-TALK checks=9 fail=' + fail + ' red=' + red + '/7 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 50);
 })();

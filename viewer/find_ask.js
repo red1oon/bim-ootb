@@ -506,7 +506,7 @@
       if (ask) {
         hidden = [];
         Array.prototype.forEach.call(panel.children, function (ch) {
-          if (ch === bar || ch === pane || ch === searchBar || ch.id === 'find-close') return;
+          if (ch === bar || ch === pane || ch === searchBar || ch.id === 'find-close' || ch.id === 'find-selected') return;   // §G18 (9)(c) follow-up: the selection bar (cost + › ERP) stays on screen in Ask — a spoken category / push is seen there
           hidden.push([ch, ch.style.display]); ch.style.display = 'none';
         });
         pane.style.display = 'block'; refresh(ui.filter);

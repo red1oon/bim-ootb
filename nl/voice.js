@@ -127,6 +127,7 @@
       var turn = await ask(t);
       if (turn && core.sayOf) await speak(core.sayOf(turn));
       onState({ kind: 'ran', term: t });
+      if (turn && turn.confirm) { A.pending = turn.confirm; log('§NL_VOICE confirm pending ' + JSON.stringify(turn.confirm) + ' (asked by the reply)'); onState({ kind: 'confirm', term: turn.confirm }); return turn; }   // §G18 (9)(c) follow-up: a reply may itself ask for a yes (Find's "Push again?"): only yes / no until answered, the walk waits
       if (walkWhen() && core.choicesNow) walk(core.choicesNow(12));
       return turn;
     }
@@ -152,7 +153,8 @@
       if (A.pending) {   // closed reply set while a final action waits: only "yes" runs it; anything else cancels
         var p = A.pending; A.pending = null;
         if (!unk && norm(heard) === 'yes') { log('§NL_VOICE confirm yes ' + JSON.stringify(p)); await runTerm(p); return { kind: 'ran', term: p }; }
-        log('§NL_VOICE confirm cancel heard=' + JSON.stringify(heard)); onState({ kind: 'cancelled', heard: heard }); return { kind: 'cancelled' };
+        log('§NL_VOICE confirm cancel heard=' + JSON.stringify(heard)); if (core.cancelOf) { var ct = await core.cancelOf(p); if (ct) await speak(ct); }   // the app's own Cancel (Find's "Push again?" prompt)
+        onState({ kind: 'cancelled', heard: heard }); return { kind: 'cancelled' };
       }
       if (A.walk && !unk && WALK_WORDS.indexOf(norm(heard)) >= 0) { log('§NL_VOICE walk heard ' + JSON.stringify(norm(heard))); await walkHeard(norm(heard)); return { kind: 'walk', word: norm(heard) }; }
       var t = unk ? null : exact(heard); if (t == null && !unk) t = strict(heard);

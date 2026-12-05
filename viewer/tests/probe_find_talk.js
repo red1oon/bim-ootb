@@ -10,7 +10,11 @@ const os = require('os'), http = require('http'), fs = require('fs'), path = req
 const { chromium } = require(os.homedir() + '/bim-ootb/tests/node_modules/playwright');
 const ROOT = path.join(__dirname, '..', '..'), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.db': 'application/octet-stream' };
 const DB = 'buildings/HHS_Office_Federated_extracted.db', LOG = path.join(__dirname, 'probe_find_talk.log'), out = [];
-let MUT = null; const S = m => { out.push(m); console.log(m); }, sleep = ms => new Promise(r => setTimeout(r, ms));
+let MUT = null, MUTAPPLIED = false; const MUTS = {   // source mutants of the SERVED find_talk.js (each red control must make its check FAIL)
+  wrongTotal: [["return Object.keys(c).reduce(function (a, k) { return a + c[k]; }, 0); }", "return Math.max.apply(null, Object.keys(c).map(function (k) { return c[k]; })); }"]],
+  catWrong: [["o.mut === 'catWrong' ?", 'true ?']],   // a spoken category runs the FIRST category instead of the one named
+  noGate: [["o.mut !== 'noGate'", 'false'], ["armed === low(x.t) || o.mut === 'noGate'", 'true']] };  // the push without the gate
+ const S = m => { out.push(m); console.log(m); }, sleep = ms => new Promise(r => setTimeout(r, ms));
 let fail = 0, checks = 0; const ck = (id, ok, m) => { checks++; if (!ok) fail++; S((ok ? 'PASS ' : 'FAIL ') + id + ' ' + m); return ok; };
 const INIT = () => {   // the test seam: a stub recogniser engine + a recording speaker
   window.__said = []; window.__stub = { listening: false, cb: null };
@@ -20,7 +24,7 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
 (async () => {
   const srv = http.createServer((q, r) => { const p = decodeURIComponent(q.url.split('?')[0]); let f = path.join(ROOT, p);
     if (/\.db$/.test(p) && (!fs.existsSync(f) || fs.statSync(f).size < 4096)) f = path.join(os.homedir(), 'bim-ootb', p);
-    fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } if (MUT && /\/viewer\/find_talk\.js$/.test(p)) b = Buffer.from(String(b).replace("return Object.keys(c).reduce(function (a, k) { return a + c[k]; }, 0); }", "return Math.max.apply(null, Object.keys(c).map(function (k) { return c[k]; })); }")); r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(b); }); }).listen(0, '127.0.0.1');
+    fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } if (MUT && /\/viewer\/find_talk\.js$/.test(p)) { const src = String(b); b = Buffer.from(MUTS[MUT].reduce((a, [f, t]) => a.replace(f, t), src)); MUTAPPLIED = b.toString() !== src; } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(b); }); }).listen(0, '127.0.0.1');
   await new Promise(r => srv.on('listening', r)); const o = 'http://127.0.0.1:' + srv.address().port;
   const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await br.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' });
@@ -114,6 +118,82 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
   await pg.evaluate(() => APP.openFindPanel('')); await sleep(600);   // ONE click on the toolbar's Find opens it (folded = hidden, not 'shown')
   const f9b = await pg.evaluate(() => { const v = e => !!e && e.getClientRects().length > 0; return { size: window.__findTalk.size(), panel: v(document.getElementById('find-panel')), stored: localStorage.getItem('bim_find_talk_size_v1') }; });
   ck('P9', stored === 'audio' && f9.size === 'audio' && f9.folded && !f9.panel && !f9.dot && f9b.size === 'open' && f9b.panel, 'stored "' + stored + '" → after reload + the first open: size ' + f9.size + ', Find panel folded ' + f9.folded + ' (inline display ' + f9.inline + ', visible ' + f9.panel + '), mic off so no dot ' + !f9.dot + ' · a later explicit open of Find restores: size ' + f9b.size + ', panel visible ' + f9b.panel + ', stored ' + f9b.stored);
+  await pg.close(); await ctx.close();   // the first page's render loop would starve the P11 pages (software GL)
+  // ── P11 (§G18 (9)(c) follow-up): a Find CATEGORY and the › ERP push by voice, on the real page ──
+  //   P11a  A.findCategories() == the independent SQL (X of N) and each tree row's own label == the category's label
+  //   P11b  for EVERY category: SAY it (stub engine → voice.js → the facade) and TAP its row (a real pointerup on the tree row), each starting from ANOTHER selection:
+  //         same guid set, same bar text, same cost text, same tooltip (0 mismatches of N); the spoken sentence == "<head>: <n> elements, cost <cost>." built here from the bar's DOM text
+  //   P11c  "send to ERP" → the gate line, 0 `§PROJ_PUSH project=` lines; "yes" → exactly 1 + the page's status / link said; again → the prompt, "no" → still 1; again + "yes" → 2
+  const mkPage = async () => { const c = await br.newContext({ viewport: { width: 800, height: 520 }, serviceWorkers: 'block' }); await c.addInitScript(INIT); const g = await c.newPage(), pl = [], er = [];
+    g.on('console', m => { const t = m.text(); if (/§PROJ_PUSH|§FIND_MULTISEL|§FIND_TALK (category|push|gate|bar)|§NL_VOICE confirm/.test(t)) pl.push(t); }); g.on('pageerror', e => er.push(String(e.message))); g.on('dialog', d => d.dismiss());
+    await g.goto(o + '/viewer/viewer.html?db=' + DB, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    for (let i = 0; i < 3000; i++) { if (await g.evaluate(() => !!(window.APP && APP.guidMap && Object.keys(APP.guidMap).length > 0 && APP.streaming === false)).catch(() => false)) break; await sleep(100); }
+    await g.evaluate(() => APP.openFindPanel('')); for (let i = 0; i < 150 && !(await g.evaluate(() => !!document.getElementById('find-mode-ask'))); i++) await sleep(200);
+    await g.evaluate(() => document.getElementById('find-mode-ask').click()); for (let i = 0; i < 150 && !(await g.evaluate(() => !!window.__findTalk && !!document.getElementById('find-talk-pill'))); i++) await sleep(200); await sleep(1500);
+    await g.evaluate(() => document.getElementById('find-talk-pill').click()); for (let i = 0; i < 100 && !(await g.evaluate(() => window.__stub.listening)); i++) await sleep(100);
+    return { g, pl, er, c }; };
+  const SNAP = () => { const A = window.APP, s = A.findSelection(), set = s.set ? [...s.set].sort() : [], b = e => (document.getElementById(e) || {}); let h = 0; for (const x of set.join('|')) h = (h * 31 + x.charCodeAt(0)) >>> 0;
+    return { n: set.length, h, text: b('find-selected-text').textContent, cost: b('find-selected-cost').textContent, title: b('find-selected-cost').title, barShown: getComputedStyle(document.getElementById('find-selected')).display !== 'none' }; };
+  const settleSel = async g => { await g.evaluate(() => APP.findSelection().ready); await sleep(300); };   // the bar's cost is FINAL when the page says so (A.findSelection().ready), then a short look
+  const p11cat = async (pg, cats) => {
+    const rows = [], bad = [];
+    const mark = () => pg.evaluate(() => { window.__selTok = window.APP.findSelection().set; });
+    const moved = () => pg.evaluate(() => window.APP.findSelection().set !== window.__selTok);
+    const waitMoved = async () => { for (let i = 0; i < 100 && !(await moved()); i++) await sleep(150); await settleSel(pg); };
+    const tap = async c => { await pg.evaluate(() => document.getElementById('find-mode-find').click()); await sleep(150); const ok = await pg.evaluate(c0 => { if (APP._setTreeMode) APP._setTreeMode(c0.mode); const row = [...document.querySelectorAll('[data-find-parent]')].find(r => r.getAttribute('data-find-parent') === c0.value); if (!row) return false; window.__selTok = APP.findSelection().set; row.querySelector('span:nth-child(2)').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' })); return true; }, c);
+      if (ok) await waitMoved(); const sn = await pg.evaluate(SNAP); await pg.evaluate(() => document.getElementById('find-mode-ask').click()); await sleep(150); return ok ? sn : null; };
+    const say = async c => { await pg.evaluate(() => { window.__said.length = 0; }); await mark(); await pg.evaluate(l => window.__stub.cb.final(l), c.label); await waitMoved(); for (let i = 0; i < 40 && !(await pg.evaluate(() => window.__said.length)); i++) await sleep(100);
+      return { sn: await pg.evaluate(SNAP), said: await pg.evaluate(() => window.__said.slice()) }; };
+    // pass A: SAY every category in turn (each starts from the previous category's selection, so each one must really move it); pass B: TAP every category, walking back from a different one
+    // (a warm-up tap of the first category first), so each tap also starts from another selection. 2N + 1 drills.
+    const SA = [], TB = [];
+    await tap(cats[cats.length - 1]);   // warm-up (not judged): the first selection after load waits for the ERP database (its currency precision) before the cost is final; Talk then waits up to 30 s and says no cost rather than a transitional figure
+    for (let i = 0; i < cats.length; i++) { const t0 = Date.now(); SA.push(await say(cats[i])); console.log('§PROBE P11b say ' + (i + 1) + '/' + cats.length + ' ' + JSON.stringify(cats[i].label) + ' ' + (Date.now() - t0) + ' ms'); }
+    await tap(cats[0]); for (let i = cats.length - 1; i >= 0; i--) { const t0 = Date.now(); TB[i] = await tap(cats[i]); console.log('§PROBE P11b tap ' + (i + 1) + '/' + cats.length + ' ' + JSON.stringify(cats[i].label) + ' ' + (Date.now() - t0) + ' ms'); }
+    for (let i = 0; i < cats.length; i++) { const c = cats[i], sd = SA[i], tp = TB[i], S1 = sd.sn;
+      const head = String(S1.text).split(' · ')[0], m = /(\d[\d,]*) elements?/.exec(S1.title || ''), want = head + (m || /\d/.test(S1.cost) ? ': ' + [m ? m[1] + ' element' + (m[1] === '1' ? '' : 's') : null, /\d/.test(S1.cost) ? 'cost ' + S1.cost.trim() : null].filter(Boolean).join(', ') : ' selected') + '.';
+      const same = tp && S1.h === tp.h && S1.n === tp.n && S1.text === tp.text && S1.cost === tp.cost && S1.title === tp.title;
+      rows.push({ label: c.label, mode: c.mode, n: S1.n, same: !!same, sentenceOk: sd.said[0] === want, said: sd.said[0], want, barShown: S1.barShown, cost: S1.cost });
+      if (!same || sd.said[0] !== want) bad.push(c.label + ': ' + (same ? '' : 'say ' + JSON.stringify([S1.n, S1.h, S1.text, S1.cost]) + ' vs tap ' + JSON.stringify(tp && [tp.n, tp.h, tp.text, tp.cost])) + (sd.said[0] === want ? '' : ' said ' + JSON.stringify(sd.said[0]) + ' want ' + JSON.stringify(want))); }
+    return { rows, bad };
+  };
+  const dbCats = async pg => pg.evaluate(() => { const col = c => (APP.db.exec('SELECT DISTINCT ' + c + ' FROM elements_meta WHERE ' + c + ' IS NOT NULL')[0] || { values: [] }).values.map(r => r[0]); return { storey: col('storey'), discipline: col('discipline') }; });
+  const p11a = async pg => { const sql = await dbCats(pg), got = await pg.evaluate(() => APP.findCategories().map(c => ({ mode: c.mode, value: c.value, label: c.label })));
+    const rowLabels = await pg.evaluate(async () => { await new Promise(r => setTimeout(r, 50)); const out = {}; for (const m of ['storey', 'disc']) { APP._setTreeMode(m); document.querySelectorAll('[data-find-parent]').forEach(r => { out[m + '|' + r.getAttribute('data-find-parent')] = (r.querySelector('span:nth-child(2)') || {}).textContent; }); } return out; });
+    const ex = sql.storey.map(v => 'storey|' + v).concat(sql.discipline.map(v => 'disc|' + v)).sort(), have = got.map(c => c.mode + '|' + c.value).sort(), labelBad = got.filter(c => rowLabels[c.mode + '|' + c.value] !== c.label && !String(rowLabels[c.mode + '|' + c.value] || '').startsWith(c.label));
+    return { got, N: ex.length, same: JSON.stringify(ex) === JSON.stringify(have), labelBad, rowLabels }; };
+  const p11push = async (pg, pl, cats) => {
+    const R = {}, cnt = () => pl.filter(l => /§PROJ_PUSH project=/.test(l)).length, saidNow = () => pg.evaluate(() => window.__said.slice()), waitCnt = async n => { for (let i = 0; i < 400 && cnt() < n; i++) await sleep(150); };
+    const waitSaid = async re => { for (let i = 0; i < 200; i++) { const s = await saidNow(); if (s.some(x => re.test(x))) return s; await sleep(150); } return saidNow(); };
+    const say = async t => pg.evaluate(x => window.__stub.cb.final(x), t);
+    await pg.evaluate(() => { window.__said.length = 0; });
+    await say(cats[0].label); await waitSaid(/elements|cost|selected/); await sleep(600);
+    const bar0 = await pg.evaluate(SNAP); R.bar = bar0; R.said0 = (await saidNow())[0];
+    R.offered = await pg.evaluate(() => window.__findTalk.facade.flat().filter(t => /erp/i.test(t)));
+    await pg.evaluate(() => { window.__said.length = 0; }); await say('send to ERP'); const s1 = await waitSaid(/Say yes to run/); R.gate = s1.find(x => /Say yes to run/.test(x)); await sleep(500); R.afterSay = cnt();
+    await say('yes'); await waitCnt(1); const s2 = await waitSaid(/Project Order|Select|Nothing costable|not reported|ERP/); R.afterYes = cnt(); R.reported = s2.filter(x => !/Say yes|Do you want/.test(x));
+    R.status = await pg.evaluate(() => (document.getElementById('status') || {}).textContent); R.link = await pg.evaluate(() => { const a = document.getElementById('find-erp-open'); return a ? { shown: getComputedStyle(a).display !== 'none', text: a.textContent, href: a.getAttribute('href') } : null; });
+    await pg.evaluate(() => { window.__said.length = 0; }); await say('send to ERP'); await waitSaid(/Say yes to run/); await say('yes'); const s3 = await waitSaid(/Push again/); await sleep(400);
+    R.promptShown = await pg.evaluate(() => !!document.getElementById('find-erp-again')); R.againSaid = s3.find(x => /Push again/.test(x)); R.afterAgainAsk = cnt(); R.pendingAgain = await pg.evaluate(() => window.__findTalk.voice().state().pending);
+    await say('no'); await sleep(800); R.afterNo = cnt(); R.promptGone = await pg.evaluate(() => !document.getElementById('find-erp-again')); R.noSaid = (await saidNow()).includes('Not pushed.');
+    await pg.evaluate(() => { window.__said.length = 0; }); await say('send to ERP'); await waitSaid(/Say yes to run/); await say('yes'); await waitSaid(/Push again/); await say('yes'); await waitCnt(2); R.afterAgainYes = cnt();
+    return R; };
+  { const P = await mkPage(); const pg11 = P.g, pl = P.pl;
+    const a = await p11a(pg11); ck('P11a', a.same && a.N >= 4 && a.labelBad.length === 0, 'A.findCategories() == the independent SQL: ' + a.got.length + ' of ' + a.N + ' categories (storeys + disciplines), each label == its tree row\'s own text' + (a.labelBad.length ? ' · LABEL ≠ ROW ' + JSON.stringify(a.labelBad.slice(0, 3)) : '') + ' · ' + JSON.stringify(a.got.map(c => c.label)));
+    const cats = a.got, r = await p11cat(pg11, cats);
+    ck('P11b', r.rows.length === cats.length && cats.length >= 4 && r.bad.length === 0 && r.rows.every(x => x.barShown), 'SAY vs TAP, each from another selection: ' + r.rows.filter(x => x.same).length + ' of ' + cats.length + ' categories gave the same guid set + bar text + cost + tooltip · ' + r.rows.filter(x => x.sentenceOk).length + ' of ' + cats.length + ' spoken sentences == "<head>: <n> elements, cost <cost>." from the bar\'s own DOM · the bar on screen in Ask: ' + r.rows.filter(x => x.barShown).length + ' · e.g. ' + JSON.stringify(r.rows.slice(0, 2).map(x => x.said)) + (r.bad.length ? ' · BAD ' + JSON.stringify(r.bad.slice(0, 2)) : ''));
+    const R = await p11push(pg11, pl, cats.filter(c => c.mode === 'storey').concat(cats)[0] ? [cats.filter(c => c.mode === 'storey')[0]] : cats);
+    ck('P11c', /Say yes to run send to ERP/.test(R.gate || '') && R.afterSay === 0 && R.afterYes === 1 && R.reported.some(x => /Project Order: /.test(x)) && R.promptShown && /^Push again\?/.test(R.againSaid || '') && R.pendingAgain === 'push again' && R.afterAgainAsk === 1 && R.afterNo === 1 && R.promptGone && R.noSaid && R.afterAgainYes === 2 && R.offered.includes('send to ERP'),
+      'the bar said ' + JSON.stringify(R.said0) + ' · offered ' + JSON.stringify(R.offered) + ' · "send to ERP" → ' + JSON.stringify(R.gate) + ', pushes ' + R.afterSay + ' · "yes" → pushes ' + R.afterYes + ', said ' + JSON.stringify(R.reported) + ' (page status ' + JSON.stringify(R.status) + ', link ' + JSON.stringify(R.link && R.link.text) + ') · again → prompt shown ' + R.promptShown + ' said ' + JSON.stringify(R.againSaid) + ' pending ' + R.pendingAgain + ', pushes ' + R.afterAgainAsk + ' · "no" → pushes ' + R.afterNo + ', prompt gone ' + R.promptGone + ', "Not pushed." ' + R.noSaid + ' · again + "yes" → pushes ' + R.afterAgainYes);
+    ck('P11d', P.er.length === 0, 'page errors in the category / push drive: ' + P.er.length + (P.er.length ? ' ' + JSON.stringify(P.er.slice(0, 2)) : ''));
+    S('§PROBE push log: ' + JSON.stringify(pl.filter(l => /§PROJ_PUSH project=|§PROJ_PUSH_AGAIN|§FIND_TALK (push|gate)/.test(l)).map(l => l.slice(0, 200)))); await P.c.close(); }
+  // RED P11-catWrong: the served find_talk.js runs the FIRST category whatever was said → P11b must FAIL; RED P11-noGate: the push without the gate → P11c must FAIL
+  for (const [mut, what] of [['catWrong', 'a spoken category runs another category'], ['noGate', 'the push without the gate']]) { MUT = mut; MUTAPPLIED = false;
+    const P = await mkPage(); const pg = P.g, pl = P.pl; const a = await p11a(pg); let det = false, why = '';
+    if (mut === 'catWrong') { const r = await p11cat(pg, a.got.slice(0, 3)); det = r.bad.length > 0; why = r.bad.length + ' of 3 categories differ from the tap'; }
+    else { await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(l => window.__stub.cb.final(l), a.got.filter(c => c.mode === 'storey')[0].label); await sleep(3000); await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(() => window.__stub.cb.final('send to ERP')); await sleep(3000);
+      const n = pl.filter(l => /§PROJ_PUSH project=/.test(l)).length; det = n > 0; why = 'one spoken "send to ERP" with no yes → ' + n + ' push line(s) (want 0)'; }
+    checks++; if (!MUTAPPLIED || !det) fail++; S((MUTAPPLIED && det ? 'PASS' : 'FAIL') + ' RED P11-' + mut + ' (' + what + '): mutant applied ' + MUTAPPLIED + ' · the probe ' + (det ? 'FAILS as it must — ' + why : 'did NOT detect it (the probe judged nothing)')); await P.c.close(); MUT = null; }
   ck('P10', errs.length === 0, 'page errors: ' + errs.length + (errs.length ? ' ' + JSON.stringify(errs.slice(0, 3)) : ''));
   // RED CONTROL on the real page: find_talk.js served with the band's total = the largest class (not the building) → P2 must FAIL, else the probe judged nothing
   MUT = 'wrongTotal'; { const ctx2 = await br.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' }); const pg2 = await ctx2.newPage(), lg2 = []; pg2.on('console', m => { const t = m.text(); if (/§FIND_TALK ready/.test(t)) lg2.push(t); });
@@ -122,7 +202,7 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
     await pg2.evaluate(() => APP.openFindPanel('')); for (let i = 0; i < 150 && !(await pg2.evaluate(() => !!document.getElementById('find-mode-ask'))); i++) await sleep(200);
     await pg2.click('#find-mode-ask'); for (let i = 0; i < 150 && !lg2.length; i++) await sleep(200); await sleep(2500);
     const r = await p2(pg2, total), det = !r.ok && r.bad.length > 0; checks++; if (!det) fail++; S((det ? 'PASS' : 'FAIL') + ' RED P2-MUT band total = the largest class: P2 ' + (det ? 'FAILS as it must — ' + r.bad.length + ' of ' + r.checked.length + ' rows wrong, e.g. ' + JSON.stringify(r.bad[0]) : 'passed (the probe judged nothing)')); await ctx2.close(); MUT = null; }
-  S('§P-FIND-TALK checks=' + checks + ' fail=' + fail + ' verdict=' + (checks < 14 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS'));
+  S('§P-FIND-TALK checks=' + checks + ' fail=' + fail + ' verdict=' + (checks < 20 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS'));
   S('§PROBE log lines: ' + logs.length + ' since reload; first-load FIND_TALK lines kept in the run output');
   fs.writeFileSync(LOG, out.join('\n') + '\n'); await br.close(); srv.close(); process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.log('§P-FIND-TALK ERROR ' + (e && e.stack || e)); process.exit(2); });

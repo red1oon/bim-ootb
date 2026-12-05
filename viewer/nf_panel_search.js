@@ -874,6 +874,7 @@
     // NL_GUIDED G12 (prompts/NLP_GUIDED_CATEGORIES.md): Find's CURRENT selection, read-only, for the NL ask box to use as its scope.
     // NF is private to this closure, so this is the only way out. Raw codes (selection keys off `value`, never the friendly label); facets only, never a guid list.
     // Room / Material / Phase axes hold no facet here → no scope (the NL bar then asks building-wide and says so).
+    A.findSelection = function () { return { set: NF._lastSelSet, label: NF._lastSelLabel, ready: NF._costReady || Promise.resolve() }; };   // §G18 (9)(c) follow-up: the selection the cost bar / › ERP act on (Talk reads it; the owner stays _updateSelCost)
     A.findScope = function () {
       var mode = NF._treeMode;
       var ds = (mode === 'disc' && NF._selDiscs) ? Array.from(NF._selDiscs) : [];
