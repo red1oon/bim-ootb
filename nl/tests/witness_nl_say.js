@@ -8,8 +8,9 @@
 //   Y2 "what can I say" → sayOf == "Say a or b …, or another one on the screen.": 1-3 named terms, each in list 2, the ending only when list 2 has more, <= 20 words, no derived count
 //   Y3 every turn of the run (answers, refusals, info): sayOf has <= 20 words and every number in it occurs in the turn's own text / summary / alternatives
 //   Y5 pickVoice([network en, local en]) = the local one; [network en] only → speakWith speaks nothing and logs "tts off reason=no-local-voice"
+//   Y6 after an answer, core.choicesNow() holds no term with the answered question's words or element set (the film take heard the walk offer the question just asked)
 //   MUT1 a sayOf that reads the whole list → the Y3 word judge must FAIL · MUT2 a speaker taking voices[0] → the Y5 judge must FAIL
-// VERDICT: §W-NL-SAY checks=4 fail=<n> red=<k>/2 verdict=PASS|FAIL|INCONCLUSIVE   (INCONCLUSIVE: no answering question sampled, or a red control not detected)
+// VERDICT: §W-NL-SAY checks=5 fail=<n> red=<k>/2 verdict=PASS|FAIL|INCONCLUSIVE   (INCONCLUSIVE: no answering question sampled, or a red control not detected)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '../..');
@@ -67,6 +68,11 @@ const plural = w => /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + '
       const named = m ? m[1].split(' or ') : [], more = m && m[2] ? 1 : 0;
       res.Y2 = !!m && named.length >= 1 && named.length <= 3 && named.every(x => L2.indexOf(x) >= 0) && more === (L2.length > named.length ? 1 : 0) && words(s) <= 20;
       S((res.Y2 ? 'PASS' : 'FAIL') + ' Y2 ' + JSON.stringify(s) + ' · list 2 (no escapes) = ' + L2.length);
+      // Y6 (film take 2026-12-05): the walk never offers what was just answered — same words or the same element set
+      const st6 = Object.keys(core.S.base.storeyCounts).filter(x => !/unknown/i.test(x)).sort()[1] || Object.keys(core.S.base.storeyCounts)[0], q6 = 'how many doors on ' + st6.toLowerCase();
+      const t6 = await core.ask(q6, 'voice'), ch6 = core.choicesNow(12), k6 = t6 && (t6.key || core.keyFor(q6, core.ctxNow())), rep = ch6.filter(c => c.toLowerCase() === q6 || (k6 && core.keyFor(c, core.ctxNow()) === k6));
+      res.Y6 = !!t6 && t6.kind === 'answer' && ch6.length > 0 && rep.length === 0;
+      S((res.Y6 ? 'PASS' : 'FAIL') + ' Y6 after ' + JSON.stringify(q6) + ': choices ' + JSON.stringify(ch6.slice(0, 5)) + ' · repeats of the answered set ' + JSON.stringify(rep));
     }
   }
   res.Y0 = y0n > 0 && y0bad.length === 0;
@@ -89,7 +95,7 @@ const plural = w => /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + '
   S((res.Y5 ? 'PASS' : 'FAIL') + ' Y5 pick([net,local]) = ' + (pick1 && pick1.name) + ' · pick([net]) = ' + pick2 + ' · spoken with ' + JSON.stringify(spoken) + ' · ' + JSON.stringify(logs));
   const mutPick = vs => vs[0] || null, det2 = !y5judge(mutPick([net, loc]), mutPick([net]), [net.name]); if (det2) red++;
   S((det2 ? 'PASS' : 'NOT-DETECTED') + ' MUT2 voices[0] speaker: Y5 judge ' + (det2 ? 'FAILS as it must' : 'passed'));
-  const ks = ['Y0', 'Y2', 'Y3', 'Y5'], fail = ks.filter(k => res[k] !== true).length, v = (red < 2 || !y0n) ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
-  S('§W-NL-SAY checks=4 fail=' + fail + ' red=' + red + '/2 verdict=' + v);
+  const ks = ['Y0', 'Y2', 'Y3', 'Y5', 'Y6'], fail = ks.filter(k => res[k] !== true).length, v = (red < 2 || !y0n) ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
+  S('§W-NL-SAY checks=5 fail=' + fail + ' red=' + red + '/2 verdict=' + v);
   fs.writeFileSync(LOGP, outL.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 100);
 })().catch(e => { console.log('§W-NL-SAY ERROR ' + (e && e.stack || e)); process.exit(1); });

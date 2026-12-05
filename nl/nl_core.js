@@ -543,7 +543,10 @@
       var last = S.log[S.log.length - 1];
       if (last && last.kind === 'refusal' && last.alts && last.alts.length) return last.alts.slice(0, n || 12);
       var g = l2(), pick = ['Follow up', 'Ask about this building', 'On the menu', 'Do'];
-      for (var i = 0; i < pick.length; i++) { var x = g.find(function (y) { return y.name === pick[i]; }); if (x && x.terms.length) return x.terms.slice(0, n || 12); }
+      var ctx = ctxNow(), lastAsked = null; for (var j = S.log.length - 1; j >= 0 && !lastAsked; j--) if (S.log[j].kind === 'answer' && S.log[j].q) lastAsked = S.log[j];
+      var lastKey = lastAsked ? (lastAsked.key || keyFor(lastAsked.q, ctx)) : null, lastQ = lastAsked ? String(lastAsked.q).toLowerCase() : null;
+      var fresh = function (t) { if (lastQ && String(t).toLowerCase() === lastQ) return false; var k = lastKey && keyFor(t, ctx); return !(k && k === lastKey); };   // never offer what was just answered (same words or same element set) — film take 2026-12-05
+      for (var i = 0; i < pick.length; i++) { var x = g.find(function (y) { return y.name === pick[i]; }); var ts = x ? x.terms.filter(fresh) : []; if (ts.length) return ts.slice(0, n || 12); }
       return [];
     }
     function flat(groups) { return (groups || l2()).reduce(function (a, x) { return a.concat(x.terms); }, []); }
