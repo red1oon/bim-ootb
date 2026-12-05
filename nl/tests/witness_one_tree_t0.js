@@ -18,7 +18,7 @@ const PT = require(path.join(ROOT, 'viewer/provisional_totals.js'));
 //   self-check disagrees by design (locate is by key now) and it prints INCONCLUSIVE. The G17 (1) claims are W-ONE-TREE (witness_one_tree.js).
 const CORE_SRC = fs.readFileSync(process.env.NL_CORE || path.join(ROOT, 'nl/nl_core.js'), 'utf8');
 const FEAT = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer/help/index/en_GB.json'), 'utf8')).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '' }));
-const loadCore = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, console, setTimeout, clearTimeout, setImmediate, Promise, Map, Set, JSON, Math, Object, Array, String, Number, RegExp, Error, Date, structuredClone }); return m.exports; };
+const loadCore = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, TalkCore: require(path.join(ROOT, 'common/talk/talk_core.js')), console, setTimeout, clearTimeout, setImmediate, Promise, Map, Set, JSON, Math, Object, Array, String, Number, RegExp, Error, Date, structuredClone }); return m.exports; };
 const LOG = fs.createWriteStream(path.join(__dirname, 'witness_one_tree_t0.log'));
 const L = s => { console.log(s); LOG.write(s + '\n'); };
 const quiet = () => {};

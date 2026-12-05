@@ -1,5 +1,5 @@
 {
- "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1213", "depsDeclared": true,
+ "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1214", "depsDeclared": true,
  "depsReview": {"by":"owner","on":"2026-11-29","tool":"44d4c8d9c81f57205cec12ba6f619f83d5c7b5334845eca0bd6770af26068299"},
  "modules": {
   "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
@@ -150,7 +150,7 @@
   "erp/help_overlay.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":""},
   "erp/help_records_core.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/VOCAB_MESSAGE_CATALOG.md","prompts/HELP_QUERY_CORE_DESIGN.md"]},
   "erp/help_search.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/VOCAB_MESSAGE_CATALOG.md"},
-  "erp/howto_talk.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["nl/voice.js","nl/voice_vosk.js"],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
+  "erp/howto_talk.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["nl/voice.js","nl/voice_vosk.js","nl/nl_erp.js","common/talk/talk_core.js"],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
   "erp/icons.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "erp/idmp_history.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/whole_history.js"],"notDeps":[],"owner":""},
   "erp/idmp_pills.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/pill_builder.js","common/whole_history.js","erp/icons.js","erp/idmp_history.js","erp/overlay/boot.js"],"notDeps":[],"owner":""},
