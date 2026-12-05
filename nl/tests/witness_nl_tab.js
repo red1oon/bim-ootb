@@ -18,7 +18,9 @@ const HG = require(path.join(ROOT, 'common/help/help_grammar.js')), HGuid = requ
 const PT = require(path.join(ROOT, 'viewer/provisional_totals.js'));
 const CORE_SRC = fs.readFileSync(path.join(ROOT, 'nl/nl_core.js'), 'utf8');
 const FEAT = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer/help/index/en_GB.json'), 'utf8')).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '' }));
-const loadCore = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, TalkCore: require(path.join(ROOT, 'common/talk/talk_core.js')), console, setTimeout, clearTimeout, Promise, Map, Set, JSON, Math, Object, Array, String, Number, Error }); return m.exports; };
+const TC_SRC = fs.readFileSync(path.join(ROOT, 'common/talk/talk_core.js'), 'utf8');   // §G18 (9)(c): keyOf moved into talk_core.js, so the MUT mutates THAT source
+const loadTC = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, console, Math, String, Date, JSON, Object, Array, RegExp, Number }); return m.exports; };
+const loadCore = (src, tcSrc) => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, TalkCore: tcSrc ? loadTC(tcSrc) : require(path.join(ROOT, 'common/talk/talk_core.js')), console, setTimeout, clearTimeout, Promise, Map, Set, JSON, Math, Object, Array, String, Number, Error }); return m.exports; };
 let fail = 0, pass = 0;
 const ok = (id, c, m) => { if (c) { pass++; console.log('PASS ' + id + ' ' + m); } else { fail++; console.log('FAIL ' + id + ' ' + m); } };
 const quiet = () => {};
@@ -158,9 +160,9 @@ async function runN2(Core, b) {   // → [{q, got, want, same}]
 
   // MUT: the cache key without params → another query's cached rows → N2 must FAIL
   { const from = 'function keyOf(sql, params) { return sql + \'\\u0000\' + JSON.stringify(params || []); }', to = 'function keyOf(sql, params) { return sql; }';
-    const src = CORE_SRC.replace(from, to);
-    if (src === CORE_SRC) ok('MUT', false, 'mutation did not apply — INCONCLUSIVE');
-    else { const r = await runN2(loadCore(src), HHS), bad = r.out.filter(x => !x.same);
+    const src = TC_SRC.replace(from, to);
+    if (src === TC_SRC) ok('MUT', false, 'mutation did not apply — INCONCLUSIVE');
+    else { const r = await runN2(loadCore(CORE_SRC, src), HHS), bad = r.out.filter(x => !x.same);
       ok('MUT', bad.length > 0, `cache key without params → N2 ${bad.length ? 'FAILS on ' + bad.length + ': ' + bad.map(x => '"' + x.q + '" got ' + x.got + ' want ' + x.want).join(' | ') : 'still PASSES — INCONCLUSIVE'}`);
       r.core.close(); } }
 

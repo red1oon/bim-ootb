@@ -103,7 +103,7 @@ async function grammarProbe(rulePairs) {
   const bad = [], seen = [];
   for (const t of inputs) {
     const list = await A.askSuggest(t);
-    seen.push({ t, n: list.length, top: list.slice(0, 4).map(x => x.text) });
+    seen.push({ t, n: list.length, g: list.filter(x => !x.dq).length, top: list.slice(0, 4).map(x => x.text) });   // g = the grammar's own sentences (G11 appends up to 6 decoder questions, `dq`, after them)
     for (const sg of list) {
       const s = sg.slots || {}, in_ = (v, arr) => v === null || v === undefined || arr.includes(v);
       let ok = true;
@@ -118,7 +118,8 @@ async function grammarProbe(rulePairs) {
   }
   const byT = Object.fromEntries(seen.map(x => [x.t, x]));
   const w6 = { bad, seen,
-    emptyDefaults: byT[''].n === 6, junkEmpty: byT['zzqx qqzz'].n === 0,
+    emptyDefaults: byT[''].g === 6,   // was `n === 6` — stale since G11 appended the dq rows: it FAILED on origin/main before §G18 (9)(c) (re-measured 2026-12-06 against the base find_ask.js)
+     junkEmpty: byT['zzqx qqzz'].n === 0,
     costMep: !(W.qto && W.qd.includes('MEP')) ? 'n/a' : JSON.stringify(byT['cost. MEP'].top) === JSON.stringify(['all', 'materials', 'labour', 'equipment'].map(c => 'Find 5D cost of ' + c + ' for MEP')) };
   // W7 — filters actually applied (witness SQL / own op filter)
   const w7 = {};

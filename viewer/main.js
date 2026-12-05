@@ -236,7 +236,9 @@ async function initViewer() {
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
         'find_ask_grammar.js?v=435e6745',
-        'find_ask.js?v=f61240ce',
+        'find_ask.js?v=86f05de1',
+        '../common/talk/talk_core.js?v=13681436',
+        'find_talk.js?v=71cda808',
         'nf_ui_history.js?v=c423f108',
         'nf_tree_lens.js?v=adc7e21d',
         'route_line.js?v=f5a22eca',

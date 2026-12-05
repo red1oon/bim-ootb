@@ -1,0 +1,186 @@
+// ⚠ DO NOT REMOVE — WITNESS W-FIND-TALK (prompts/NLP_GUIDED_CATEGORIES.md §G18 (9)(c) BUILD SPEC). READ viewer/tests/witness_find_talk.log after every run; the exit code is not evidence.
+// ISSUE THIS PROVES OR DISPROVES: Find ▸ Ask answered by screen only and could not be talked to. Now a spoken question must run Find's OWN answer ONCE and say the NL tab's sentence with the SAME number
+//   the screen shows; the voice walks Find's own list without re-offering what was just answered; each listed row's band must equal its element count's share of the building (an independent SQL),
+//   an action is outlined; the keywords act; a typed question is spoken only while Listening and never twice; and the sentence / set-key / element-count code moved into talk_core.js must equal the old nl_core.js bodies.
+// RUN: node viewer/tests/witness_find_talk.js   (node: the real viewer/find_talk.js facade + common/talk/talk_core.js + viewer/decoder.js + nl/voice.js over the REAL HHS Office + Duplex DBs via sql.js;
+//   the facade's `run` mirrors find_ask.js runDq (decode + formatResult + the OK / VACUOUS verdict) — the real askRun wiring is judged by viewer/tests/probe_find_talk.js on the real page)
+//   F1 voice "how many doors" (and 4 more classes) → Find's run called ONCE per question; the sentence spoken == "There are N <noun>." with N from an independent SQL class count, <= 20 words, every number in it in the summary
+//   F2 list 2 = decoder questions (each decode-checked) + the keywords, no case-folded duplicates; list 1 (Find's own suggest for 6 typed inputs) ⊆ list 2; an unknown word is refused and never run
+//   F3 the walk: after an answer the first offer is "Do you want to …?" from choicesNow, never the answered question or one selecting the same element set; "no" → the next (compact); "yes" → that term ran once and its sentence was spoken
+//   F4 bands == SQL: for every "how many <class>" / "show <class>" row (X of N) the band hue == bandHue(n, N) with n from an independent SQL class count and N = SELECT COUNT(*) FROM elements_meta; an action row is outlined, no hue
+//   F5 keywords: Menu → showMenu once · reset → clear once · shutdown once → close 0 · shutdown twice → close 1
+//   F6 typed: Listening + speaker on → spoken (the same sentence); no session / speaker off → silent; a question the VOICE asked is flagged running (never spoken twice); a tap while idle is not
+//   F7 talk_core.js sentenceOf / sayOf / setKey / keyOf / elementsOf == the OLD nl_core.js bodies (frozen below) on the nlp_probe_63 questions over HHS + Duplex (byte-equal)
+//   RED CONTROLS (source mutants; each must make its check FAIL, else INCONCLUSIVE): MUT1 a band from the wrong total (the largest class, not the building) → F4 · MUT2 the whole answer read aloud → F1 · MUT3 a closer that fires on the first shutdown → F5 · MUT4 the voice's own run not flagged → F6
+// VERDICT: §W-FIND-TALK checks=7 fail=<n> red=<k>/4 verdict=PASS|FAIL|INCONCLUSIVE
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ROOT = path.resolve(__dirname, '../..');
+const initSqlJs = require(path.join(ROOT, 'node_modules/sql.js'));
+const D = require(path.join(ROOT, 'viewer/decoder.js')), V = require(path.join(ROOT, 'nl/voice.js'));
+const TCsrc = fs.readFileSync(path.join(ROOT, 'common/talk/talk_core.js'), 'utf8'), FTsrc = fs.readFileSync(path.join(ROOT, 'viewer/find_talk.js'), 'utf8');
+const TC = require(path.join(ROOT, 'common/talk/talk_core.js'));
+const loadFT = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, require: p => require(path.resolve(ROOT, 'viewer', p)), console, Math, String, Date, JSON, Object, Array, Number, RegExp, Promise }); return m.exports; };
+const FT = loadFT(FTsrc);
+const LOG = path.join(__dirname, 'witness_find_talk.log'), out = []; const S = m => { out.push(m); console.log(m); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const words = t => String(t || '').split(/\s+/).filter(Boolean).length, nums = t => (String(t || '').match(/\d[\d,.]*/g) || []).map(x => x.replace(/[.,]$/, ''));
+const fmt = n => Number(n).toLocaleString('en-US');
+// ── the OLD code (frozen verbatim from origin/main 149d674a nl/nl_core.js, before §G18 (9)(c) moved it into talk_core.js) ──
+const OLD = (function () {
+  function oldChoicesLine(choices) { var k = Math.min(3, choices.length), mk = function (j) { var more = choices.length - j; return 'Say ' + choices.slice(0, j).join(' or ') + (more > 0 ? ', or another one on the screen' : '') + '.'; }; while (k > 1 && mk(k).split(/\s+/).length > 20) k--; return mk(k); }
+    function oldKeyOf(sql, params) { return sql + '\u0000' + JSON.stringify(params || []); }   // §G16(2): the cache key is the SQL AND its parameters
+    function oldSetKey(d) {
+      if (!d || d.refuse || d.kind === 'none') return null;
+      var c = d.carry;   // the decoder's own description of the set (class words · storey · discipline · material / name filter): the identity when present
+      if (c && (c.nouns || c.storey || c.disc || c.mat)) {
+        var pk = function (x) { return !x ? null : x.sql != null ? [x.sql, x.params || [], !!x.negate] : (x.code || x); };
+        return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);
+      }
+      var src = d.countSql ? [d.countSql, d.countParams] : d.guidSql ? [d.guidSql, d.guidParams] : [d.sql, d.params];
+      var sql = String(src[0] || ''), ps = src[1] || [];
+      if (!sql) return null;
+      if (/\bUNION\b/i.test(sql)) return 'q:' + oldKeyOf(sql, ps);
+      var m = /\bWHERE\b([\s\S]*?)(?=\bGROUP BY\b|\bORDER BY\b|\bLIMIT\b|$)/i.exec(sql);
+      if ((m ? sql.slice(0, m.index) : sql).indexOf('?') >= 0) return 'q:' + oldKeyOf(sql, ps);
+      if (!m) { var g = /\bGROUP BY\s+([a-z_]+)/i.exec(sql); return 'all:' + (g ? g[1].toLowerCase() : ''); }
+      var w = m[1].replace(/\s+/g, ' ').trim(), n = (w.match(/\?/g) || []).length;
+      return 'set:' + w + '\u0000' + JSON.stringify(ps.slice(0, n));
+    }
+  var UNIT_WORD = { 'm²': 'square metres', 'm2': 'square metres', 'm³': 'cubic metres', 'm3': 'cubic metres', 'm': 'metres' };
+  function oldSentenceOf(d, f) {
+    if (!d || !f || !d.carry || !d.carry.nouns) return null;
+    var c = d.carry, lab = String(c.nouns.label || ''), parts = lab.split(/\s*\+\s*/).filter(Boolean); if (!parts.length) return null;
+    var head = String(f.summary || '').split(' — ')[0].trim(), none = /^No results/i.test(head), num = (/^([\d][\d,.]*)/.exec(head) || [])[1] || null;
+    if (!none && !num) return null;
+    var n = none ? 0 : Number(String(num).replace(/,/g, '')), one = n === 1;
+    var pl = function (w) { return /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; };
+    var nouns = parts.map(function (w) { return one && parts.length === 1 ? w : pl(w); }).join(' and ');
+    if (c.disc && c.disc.word) nouns = c.disc.word + ' ' + nouns;
+    if (c.mat && c.mat.label) nouns += ' of ' + c.mat.label;
+    var st = c.storey, where = '';
+    if (st && st.matched && st.matched.length) { var m = st.matched; where = (st.negate ? ' not on ' : ' on ') + (m.length <= 3 ? m.join(' and ') : m.length + ' storeys'); }
+    else if (!st) where = none ? ' in this building' : '';
+    if (d.kind === 'count') return none ? 'There are no ' + nouns + where + '.' : (one ? 'There is ' : 'There are ') + num + ' ' + nouns + where + '.';
+    if (d.kind === 'list') return none ? 'There are no ' + nouns + where + '.' : 'Showing ' + num + ' ' + nouns + where + '.';
+    if (d.kind === 'qto') { if (none) return 'No take-off rows for ' + pl(parts[0]) + where + '.'; var u = (/^[\d][\d,.]*\s*(\S+)/.exec(head) || [])[1] || ''; return 'The ' + nouns + where + ' total ' + num + (UNIT_WORD[u] ? ' ' + UNIT_WORD[u] : u ? ' ' + u : '') + '.'; }
+    return null;
+  }
+  var SAY_MAX = 20;
+  function oldFirstClause(t) { if (!String(t || '').trim()) return null; return String(t || '').split(/\s+—\s+|\.\s/)[0].replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.?$/, '.'); }
+      function oldCapWords(t) { var w = String(t).split(/\s+/); return w.length <= SAY_MAX ? t : w.slice(0, SAY_MAX).join(' ').replace(/[,;:]$/, '') + '.'; }
+  function oldSayOf(t) {   // ONE short sentence for a reply turn, from the turn's own fields (no new fact, no new number); null = nothing to say
+    if (!t) return null; var s = null; if (t.kind === 'reset') return 'Starting over.';
+    if (t.kind === 'answer') s = t.sentence || oldFirstClause(t.text);
+    else if (t.kind === 'refusal') s = "I can't answer that." + (t.alts && t.alts.length ? ' Try ' + t.alts.slice(0, 2).join(', or ') + '.' : '');
+    else if (t.kind === 'action' || t.kind === 'branch' || t.kind === 'close') s = oldFirstClause(t.text);
+    else if (t.kind === 'info' && t.choices) {   // as many choices as fit in SAY_MAX words (at most SAY_LIST), and the ending always says how many more are on the screen
+      return oldChoicesLine(t.choices);   // no derived count: a spoken number must be one the turn shows (W-NL-SAY Y3) — §G18 (9)(b) the line lives in talk_core.js
+    }
+    else if (t.kind === 'info') s = oldFirstClause(t.text);
+    return s ? oldCapWords(s) : null;
+  }
+  function oldElementsOf(d, f) {
+    var v = f.table.vals || [], c = f.table.cols || [], n;
+    if (d.kind === 'qto') n = v.length ? +String(v[0][1]).replace(/,/g, '') : 0;
+    else if (d.kind === 'list') n = f.guids.length;
+    else { var ci = c.indexOf('count'); n = ci >= 0 ? v.reduce(function (s, x) { return s + (+x[ci] || 0); }, 0) : +((/^([\d,]+)/.exec(f.summary) || [0, '0'])[1].replace(/,/g, '')); }
+    if (d.kind === 'rank') { var m = /\(([\d,]+)\)\s*$/.exec(f.summary); n = m ? +m[1].replace(/,/g, '') : n; }
+    return n;
+  }
+  return { keyOf: oldKeyOf, setKey: oldSetKey, sentenceOf: oldSentenceOf, sayOf: oldSayOf, elementsOf: oldElementsOf };
+})();
+
+(async () => {
+  const SQL = await initSqlJs();
+  const open = (rel, name) => { const db = new SQL.Database(fs.readFileSync(path.join(ROOT, rel))); return { db, name, exec: (s, p) => db.exec(s, p || []) }; };
+  const BS = [open('buildings/HHS_Office_Federated_extracted.db', 'HHS Office'), open('modeller/Duplex_extracted.db', 'Duplex')], B = BS[0];
+  const ctxOf = b => { const c = D.ctxFrom(b.exec); c.scope = null; c.usage = {}; return c; };
+  const cnt = (b, sql, p) => { const r = b.exec(sql, p); return r[0] ? r[0].values[0][0] : 0; };
+  const classN = (b, core) => cnt(b, 'SELECT COUNT(*) FROM elements_meta WHERE ifc_class LIKE ?', ['%' + core + '%']);   // the witness's OWN oracle: a plain SQL, "the class name contains the noun" (so Wall = IfcWall + IfcWallStandardCase + IfcCurtainWall), not the decoder
+  function rig(b, extra) {
+    extra = extra || {}; const FTx = extra.FT || FT, ctx = ctxOf(b), ran = [], said = [], runFlag = [], calls = { menu: 0, clear: 0, close: 0 }; let F;
+    const run = async t => { ran.push(t); runFlag.push(F.running());   // mirrors find_ask.js runDq: decode → formatResult → OK / VACUOUS (a cost / derived is INCONCLUSIVE here)
+      const d = D.decode(t, ctx); if (!d || d.kind === 'none' || d.kind === 'cost' || d.kind === 'derived') return { verdict: 'INCONCLUSIVE', summary: (d && d.desc) || 'not understood' };
+      const f = D.formatResult(d, b.exec, {}); return { verdict: /^No results/.test(f.summary) ? 'VACUOUS' : 'OK', summary: f.summary, plan: d, rows: f.table.vals }; };
+    const dq = FTx.dqTermsOf(D, ctx);
+    F = FTx.facade({ terms: () => FTx.termsOf(dq, extra.sugg || [], []), run, keyOf: t => TC.setKey(D.decode(t, ctx)), showMenu: () => calls.menu++, clear: () => calls.clear++, close: () => calls.close++, log: () => {}, mut: extra.mut });
+    const vc = V.create({ core: F, ask: t => F.ask(t), say: t => { said.push(t); return Promise.resolve(); }, log: () => {}, canSpeak: () => true, walkWhen: () => FTx.walkWhen('open', true), walkWait: 5000 });
+    return { F, vc, ran, said, calls, ctx, dq, runFlag, FTx };
+  }
+  const res = {}; let red = 0;
+  // ── F1 voice "how many doors" → one run, the sentence with the independent count ──
+  const F1 = async extra => {
+    const r = rig(B, extra), rows = []; r.vc.walk([]);
+    for (const [word, cls] of [['doors', 'Door'], ['walls', 'Wall'], ['windows', 'Window'], ['columns', 'Column'], ['slabs', 'Slab'], ['plates', 'Plate']]) {
+      const term = 'how many ' + word; if (!r.F.flat().includes(term)) { rows.push({ term, missing: true }); continue; }
+      const before = r.ran.length, n0 = r.said.length; await r.vc.final(term); await sleep(15); r.vc.walk([]);
+      const n = classN(B, cls), noun = word.replace(/s$/, ''), want = n === 0 ? 'There are no ' + word + ' in this building.' : n === 1 ? 'There is 1 ' + noun + '.' : 'There are ' + fmt(n) + ' ' + word + '.';
+      const said = r.said[n0], sum = (r.F.last || null);
+      rows.push({ term, ran: r.ran.length - before, said, want, n, ok: r.ran.length - before === 1 && said === want && words(said) <= 20 });
+    }
+    const judged = rows.filter(x => !x.missing); return { rows, judged: judged.length, ok: judged.length >= 3 && judged.every(x => x.ok) };
+  };
+  { const o = await F1(); res.F1 = o.ok; S((res.F1 ? 'PASS' : 'FAIL') + ' F1 ' + o.rows.filter(x => x.ok).length + ' of ' + o.judged + ' voice questions ran once and said the independent count: ' + o.rows.map(x => x.missing ? x.term + ' (not in list 2)' : JSON.stringify(x.said) + (x.ok ? '' : ' ≠ ' + JSON.stringify(x.want) + ' ran ' + x.ran)).join(' · ')); }
+  // ── F2 list 2 ──
+  { const r = rig(B), L = r.F.flat(), low = L.map(x => x.toLowerCase()), nonKey = L.filter(x => !TC.KEYS.includes(x));
+    const dead = nonKey.filter(t => { const d = D.decode(t, r.ctx); return !d || d.kind === 'none' || d.refuse; });
+    const typed = ['do', 'wal', 'sla', 'how', 'show', 'level'], l1 = typed.map(t => D.suggest(t, r.ctx, { max: 6 }).map(x => x.q)), all1 = [].concat(...l1), notBase = all1.filter(q => !r.dq.some(x => x.t === q));
+    const r2 = rig(B, { sugg: all1.map(q => ({ text: q, available: true, dq: 'count' })) }), L2 = r2.F.flat().map(x => x.toLowerCase()), miss = all1.filter(q => !L2.includes(q.toLowerCase()));
+    const k = await r.vc.final('banana split'); await sleep(10);
+    res.F2 = new Set(low).size === low.length && TC.KEYS.every(x => L.includes(x)) && dead.length === 0 && nonKey.length > 20 && miss.length === 0 && r.ran.length === 0 && k.kind === 'refused' && all1.length > 0;
+    S((res.F2 ? 'PASS' : 'FAIL') + ' F2 list 2 = ' + nonKey.length + ' decoder questions (0 dead: ' + dead.length + ') + ' + TC.KEYS.length + ' keywords, no duplicates · list 1 (6 typed inputs, ' + all1.length + ' rows, ' + notBase.length + ' of them outside the base list) ⊆ list 2: missing ' + JSON.stringify(miss) + ' · "banana split" → ' + k.kind + ', run ' + r.ran.length); }
+  // ── F3 the walk ──
+  { const r = rig(B); await r.vc.final('how many doors'); await sleep(30);
+    const ch = r.F.choicesNow(12), kAns = TC.setKey(D.decode('how many doors', r.ctx)), sameSet = ch.filter(t => t === 'how many doors' || TC.setKey(D.decode(t, r.ctx)) === kAns);
+    const DO = /^(open|new|run|show|select|isolate|hide|go|start|reset|close|print|export|share|turn|set)\b/i, first = 'Do you want to ' + (DO.test(ch[0]) ? ch[0] : 'ask: ' + ch[0]) + '?';
+    const s1 = r.said[1], nAsk = r.ran.length; await r.vc.final('no'); await sleep(30); const s2 = r.said[2], doorsN = classN(B, 'Door');
+    await r.vc.final('yes'); await sleep(30); r.vc.walk([]);
+    const cap = t => t.charAt(0).toUpperCase() + t.slice(1), ranTerm = r.ran[1], sent = r.said[3];
+    res.F3 = ch.length >= 3 && sameSet.length === 0 && r.said[0] === 'There are ' + fmt(doorsN) + ' doors.' && s1 === first && s2 === cap(ch[1]) + '?' && ranTerm === ch[1] && r.ran.length === nAsk + 1 && /\d/.test(sent || '');
+    S((res.F3 ? 'PASS' : 'FAIL') + ' F3 spoken ' + JSON.stringify(r.said.slice(0, 5)) + ' · choicesNow ' + JSON.stringify(ch.slice(0, 4)) + ' (same-set as the answer: ' + sameSet.length + ') · first offer ' + JSON.stringify(s1) + ' (want ' + JSON.stringify(first) + ') · "no" → ' + JSON.stringify(s2) + ' · "yes" ran ' + JSON.stringify(ranTerm) + ' once and said ' + JSON.stringify(sent)); }
+  // ── F4 bands == SQL ──
+  const F4 = (FTx, b) => {
+    const ctx = ctxOf(b), Nsql = cnt(b, 'SELECT COUNT(*) FROM elements_meta'), N = FTx.totalOf(ctx), terms = FTx.dqTermsOf(D, ctx).map(x => x.t), classes = Object.keys(ctx.classCounts), rows = [], bad = [];
+    classes.forEach(c => { const noun = D.noun(c); ['how many ' + noun, 'show ' + noun].forEach(q => { if (!terms.includes(q)) return;
+      const d = D.decode(q, ctx); if (!d || d.kind === 'none') return; const n = FTx.countOfTerm(D, TC, b.exec, ctx, q), want = classN(b, c.replace(/^Ifc/, '')), nHere = n;
+      const band = FTx.bandOf(TC, n, N), expHue = TC.bandHue(want, Nsql), sw = FTx.swatch('dq', band);
+      const okRow = n === want && band.hue === expHue && sw.includes('hsl(' + expHue + ' ') && sw.includes(fmt(want) + ' element');
+      rows.push({ q, n, want, hue: band.hue, expHue, ok: okRow }); if (!okRow) bad.push(q + ': n ' + n + ' vs SQL ' + want + ', hue ' + band.hue + ' vs ' + expHue); }); });
+    const act = FTx.swatch('act', null), none = FTx.swatch('dq', FTx.bandOf(TC, null, N));
+    return { rows, bad, Nsql, N, actOk: /class="ft-band act"/.test(act) && !/background:hsl/.test(act), noneOk: /ft-band none/.test(none), terms: terms.length };
+  };
+  { const o = F4(FT, B), o2 = F4(FT, BS[1]); const nOk = o.rows.filter(x => x.ok).length, nOk2 = o2.rows.filter(x => x.ok).length;
+    res.F4 = o.rows.length >= 20 && o.bad.length === 0 && o2.rows.length >= 4 && o2.bad.length === 0 && o.N === o.Nsql && o2.N === o2.Nsql && o.actOk && o.noneOk;
+    S((res.F4 ? 'PASS' : 'FAIL') + ' F4 bands == SQL: HHS ' + nOk + ' of ' + o.rows.length + ' class rows (N=' + o.N + ' == COUNT(*) ' + o.Nsql + '), Duplex ' + nOk2 + ' of ' + o2.rows.length + ' (N=' + o2.N + ' == ' + o2.Nsql + ') · action row outlined without a hue ' + o.actOk + ' · uncounted row dashed ' + o.noneOk + (o.bad.length + o2.bad.length ? ' · BAD ' + JSON.stringify(o.bad.concat(o2.bad).slice(0, 3)) : '')); }
+  // ── F5 keywords ──
+  const F5 = async mut => { const r = rig(B, { mut }); await r.F.ask('Menu'); await r.F.ask('reset'); const one = await (async () => { const q = rig(B, { mut }); await q.F.ask('shutdown'); return q.calls.close; })(); const r2 = rig(B, { mut }); await r2.F.ask('shutdown'); await r2.F.ask('close all');
+    return { menu: r.calls.menu, clear: r.calls.clear, one, two: r2.calls.close, ok: r.calls.menu === 1 && r.calls.clear === 1 && one === 0 && r2.calls.close === 1 }; };
+  { const o = await F5(); res.F5 = o.ok; S((res.F5 ? 'PASS' : 'FAIL') + ' F5 Menu → showMenu ' + o.menu + ' · reset → clear ' + o.clear + ' · one shutdown → close ' + o.one + ' · shutdown + close all → close ' + o.two); }
+  // ── F6 typed while Listening, never twice ──
+  const F6 = async FTx => { const r = rig(B, { FT: FTx }); const ans = { verdict: 'OK', summary: '133 — count door', plan: D.decode('how many doors', r.ctx) };
+    const on = r.F.typed('how many doors', { listening: true, speaker: true }, ans), nos = r.F.typed('how many doors', { listening: false, speaker: true }, ans), spk = r.F.typed('how many doors', { listening: true, speaker: false }, ans);
+    await r.vc.final('how many doors'); await sleep(10); r.vc.walk([]); const tapFlag = r.F.running();
+    return { on, nos, spk, voiceRun: r.runFlag[0], tapFlag, ok: on.spoken === true && on.text === 'There are 133 doors.' && nos.spoken === false && nos.reason === 'no-session' && spk.spoken === false && spk.reason === 'speaker-off' && r.runFlag[0] === true && tapFlag === false }; };
+  { const o = await F6(FT); res.F6 = o.ok; S((res.F6 ? 'PASS' : 'FAIL') + ' F6 typed: Listening → ' + JSON.stringify(o.on) + ' · no session → ' + JSON.stringify(o.nos) + ' · speaker off → ' + JSON.stringify(o.spk) + ' · the voice\'s own run is flagged running=' + o.voiceRun + ' (never spoken twice), idle after: ' + o.tapFlag); }
+  // ── F7 moved code == the old bodies ──
+  { let n = 0, bad = [], sayN = 0; const qs = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer/tests/data/nlp_probe_63.json'), 'utf8')).map(x => x.q).concat(['how many doors on level 2', 'total area of slabs', 'what is the most common element', 'how many storeys']);
+    for (const b of BS) { const ctx = ctxOf(b); for (const q of qs) { const d = D.decode(q, ctx); if (!d || d.refuse || d.kind === 'none' || d.kind === 'cost' || d.kind === 'derived') continue;
+      const f = D.formatResult(d, b.exec, {}); n++;
+      const a = [TC.sentenceOf(d, f), TC.setKey(d), TC.elementsOf(d, f)], o = [OLD.sentenceOf(d, f), OLD.setKey(d), OLD.elementsOf(d, f)];
+      if (JSON.stringify(a) !== JSON.stringify(o)) bad.push(b.name + ' ' + q + ' ' + JSON.stringify(a) + ' vs ' + JSON.stringify(o));
+      [{ kind: 'answer', sentence: a[0], text: f.summary }, { kind: 'answer', text: f.summary }, { kind: 'refusal', alts: ['a', 'b', 'c'] }, { kind: 'refusal' }, { kind: 'action', text: f.summary }, { kind: 'info', text: f.summary }, { kind: 'info', choices: ['how many a', 'show b', 'c', 'd'] }, { kind: 'close', text: 'Closing. now' }, { kind: 'reset' }, null].forEach(t => { sayN++; if (TC.sayOf(t) !== OLD.sayOf(t)) bad.push('sayOf ' + JSON.stringify(t)); }); } }
+    res.F7 = n >= 60 && bad.length === 0 && TC.keyOf('s', [1]) === OLD.keyOf('s', [1]);
+    S((res.F7 ? 'PASS' : 'FAIL') + ' F7 sentenceOf / setKey / elementsOf byte-equal to the old nl_core.js on ' + n + ' answered questions (HHS + Duplex) · sayOf on ' + sayN + ' turn shapes · keyOf equal' + (bad.length ? ' · DIFFER ' + JSON.stringify(bad.slice(0, 3)) : '')); }
+  // ── red controls: source mutants of find_talk.js ──
+  const mutate = (from, to) => { const s = FTsrc.replace(from, to); return s === FTsrc ? null : loadFT(s); };
+  { const M = mutate("return Object.keys(c).reduce(function (a, k) { return a + c[k]; }, 0); }", "return Math.max.apply(null, Object.keys(c).map(function (k) { return c[k]; })); }");
+    if (!M) S('FAIL MUT1 did not apply — INCONCLUSIVE'); else { const o = F4(M, B), det = o.bad.length > 0 || o.N !== o.Nsql; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT1 band total = the largest class (' + o.N + ') not the building (' + o.Nsql + '): F4 ' + (det ? 'FAILS as it must — ' + o.bad.length + ' of ' + o.rows.length + ' rows wrong, e.g. ' + JSON.stringify(o.bad[0]) : 'passed')); } }
+  { const M = mutate("sentence: TC.sentenceOf(ans.plan, { summary: ans.summary }) };", "sentence: ans.summary + ' ' + JSON.stringify(ans.rows) };");
+    if (!M) S('FAIL MUT2 did not apply — INCONCLUSIVE'); else { const o = await F1.call(null, { FT: M }), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT2 the whole answer read aloud: F1 ' + (det ? 'FAILS as it must — e.g. ' + JSON.stringify(String((o.rows.find(x => !x.ok) || {}).said || '').slice(0, 60)) + '… (' + words((o.rows.find(x => !x.ok) || {}).said) + ' words)' : 'passed')); } }
+  { const o = await F5('closeOnFirst'), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT3 closeOnFirst: one shutdown → close ' + o.one + (det ? ' (F5 FAILS as it must)' : '')); }
+  { const M = mutate("running: function () { return running > 0; }", "running: function () { return false; }");
+    if (!M) S('FAIL MUT4 did not apply — INCONCLUSIVE'); else { const o = await F6(M), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT4 the voice\'s own run not flagged (running=' + o.voiceRun + '): F6 ' + (det ? 'FAILS as it must (it would be spoken twice)' : 'passed')); } }
+  const ks = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7'], fail = ks.filter(k => res[k] !== true).length, v = red < 4 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
+  S('§W-FIND-TALK checks=7 fail=' + fail + ' red=' + red + '/4 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 50);
+})();

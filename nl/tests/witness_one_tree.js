@@ -16,7 +16,9 @@ const HG = require(path.join(ROOT, 'common/help/help_grammar.js')), HGuid = requ
 const PT = require(path.join(ROOT, 'viewer/provisional_totals.js'));
 const CORE_SRC = fs.readFileSync(path.join(ROOT, 'nl/nl_core.js'), 'utf8');
 const FEAT = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer/help/index/en_GB.json'), 'utf8')).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '' }));
-const loadCore = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, TalkCore: require(path.join(ROOT, 'common/talk/talk_core.js')), console, setTimeout, clearTimeout, setImmediate, Promise, Map, Set, JSON, Math, Object, Array, String, Number, RegExp, Error, Date, structuredClone }); return m.exports; };
+const TC_SRC = fs.readFileSync(path.join(ROOT, 'common/talk/talk_core.js'), 'utf8');   // §G18 (9)(c): setKey moved into talk_core.js, so MUT1 mutates THAT source
+const loadTC = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, console, Math, String, Date, JSON, Object, Array, RegExp, Number }); return m.exports; };
+const loadCore = (src, tcSrc) => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, TalkCore: tcSrc ? loadTC(tcSrc) : require(path.join(ROOT, 'common/talk/talk_core.js')), console, setTimeout, clearTimeout, setImmediate, Promise, Map, Set, JSON, Math, Object, Array, String, Number, RegExp, Error, Date, structuredClone }); return m.exports; };
 const LOG = fs.createWriteStream(path.join(__dirname, 'witness_one_tree.log'));
 const L = s => { console.log(s); LOG.write(s + '\n'); };
 const quiet = () => {};
@@ -338,9 +340,9 @@ async function states(Core, b) {   // fresh · after a question · after a follo
 
   // MUT1: the verb in the key → T1 must FAIL
   { const from = "return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);", to = "return 'set:' + JSON.stringify([d.kind, pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);";
-    const src = CORE_SRC.replace(from, to);
-    if (src === CORE_SRC) { vac++; ok('MUT1', false, 'mutation did not apply — INCONCLUSIVE'); }
-    else { const { out, core } = await states(loadCore(src), BS[0]); const r = out[1][1]; core.close();
+    const src = TC_SRC.replace(from, to);
+    if (src === TC_SRC) { vac++; ok('MUT1', false, 'mutation did not apply — INCONCLUSIVE'); }
+    else { const { out, core } = await states(loadCore(CORE_SRC, src), BS[0]); const r = out[1][1]; core.close();
       ok('MUT1', r.t1[0] < r.t1[1], `verb in the key → T1 ${r.t1[0]} of ${r.t1[1]} on HHS after a question${r.t1[0] < r.t1[1] ? ' (FAILS as it must, e.g. "' + r.t1[2][0].t + '")' : ' — still passes: INCONCLUSIVE'}`); } }
   // MUT2: the core's own plural() names classes again → T1 or T2 must FAIL
   { const from = 'var noun = (D && D.noun) || plural;', to = 'var noun = plural;';
