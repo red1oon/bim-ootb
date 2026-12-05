@@ -429,7 +429,7 @@ details.tvwrap summary{cursor:pointer;font-size:13.5px;color:var(--accent-ink);f
 <div class="mockbar" id="mockbar">
   <span>⚠ Research instrument, v0.1 — the model check, readiness-profile scoring, and anonymous submission are all live; gap analysis and recommendations are still illustrative example content</span>
   <span>·</span>
-  <span id="buildstamp">build 2026-09-09T22:54Z</span>
+  <span id="buildstamp">build 2026-12-05T15:00Z</span>
 </div>
 
 <div class="shell">
@@ -1080,7 +1080,7 @@ SCREENS.results = function () { var DIMS = computeDims(); return (
       '<div class="ic">!</div><div>' +
         '<h4>Classification</h4>' +
         '<p>You reported that classification coverage is measured and reported per project. 4.2% of elements in the file carry a ' +
-        'classification reference. We scored the measurement.</p>' +
+        'classification reference, counting codes set on element types. Your score uses your answer; the measurement is shown beside it.</p>' +
         '<div class="vs"><span><b>You said</b>L3 · applied consistently</span>' +
         '<span><b>Measured</b>L1 · 4.2% coverage</span></div>' +
       '</div></div>' +
@@ -2203,7 +2203,7 @@ document.addEventListener('keydown', function (e) {
 /* A tab left open serves whatever it loaded, and GH Pages caches for 10 minutes on top of that.
    Rather than expecting anyone to guess, the page checks its own build against the published one
    and says plainly when it is out of date. Cache-busted so the check itself is never stale. */
-var BUILD_ID = '2026-09-09T22:54Z';
+var BUILD_ID = '2026-12-05T15:00Z';
 (function checkBuild() {
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
