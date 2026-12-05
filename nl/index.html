@@ -115,8 +115,10 @@ html.sheet-pill, body.sheet.sheet-pill { background: transparent !important; bor
 body.sheet.sheet-pill > *:not(#talkPill):not(script) { display: none !important; }
 body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; background: var(--glass2); border: 1px solid var(--line); color: var(--ink); font-size: 14px; cursor: pointer; touch-action: none; user-select: none; box-shadow: 0 4px 16px rgba(0,0,0,.35); }
 #talkPill svg { width: 18px; height: 18px; flex: 0 0 auto; }
+#pillSpk { background: none; border: 0; color: var(--muted); padding: 4px; min-width: 32px; min-height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; }   /* Lucide volume-2 / volume-x, lucide-static 1.88.0 */
+#pillSpk svg.off { display: none; } #pillSpk.mute svg.on { display: none; } #pillSpk.mute svg.off { display: block; } #talkPill.listening #pillSpk:not(.mute) { color: var(--sky); }
 #talkPill .wave { display: flex; align-items: center; gap: 3px; height: 30px; }
-#talkPill .wave i { display: block; width: 4px; height: 4px; border-radius: 2px; background: var(--muted); }
+#talkPill .wave i { display: block; width: 4px; height: 26px; border-radius: 2px; background: var(--muted); transform: scaleY(0.16); transform-origin: center; will-change: transform; }   /* G18 (6): moved by transform only (no layout) */
 #talkPill.listening .wave i { background: var(--sky); }
 #talkPill.listening { border-color: var(--sky); }
 /* G17 (1c): ONE centred view — the box in the middle, the tree around it (answers left, actions right) */
@@ -129,7 +131,7 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
 #oneBld { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 4px; }
 #oneMicRow { margin-top: 6px; font-size: 11px; } #oneMicRow .btn { margin: 0 6px 0 0; }
 #oneAns { font-size: 12px; color: var(--green); margin-top: 6px; max-height: 64px; overflow: auto; }
-#oneAns.refusal { color: var(--amber); } #oneAns.info, #oneAns.action, #oneAns.branch { color: var(--sky); }
+#oneAns.refusal { color: var(--amber); } .turn .sub { font-size: 11px; color: var(--muted); margin-top: 2px; } #oneAns.info, #oneAns.action, #oneAns.branch { color: var(--sky); }
 .node.sel > rect.box { stroke: var(--sky); stroke-width: 3; }
 .node .dot.on { fill: #2f7fd8; } .node .dot.off { fill: #8b5a2b; }   /* G17 (B): a toggle control = a FILLED dot, blue ON / brown OFF (the outline stays "action") */
 .node.ctl text.sub { fill: var(--ink); font-weight: 600; }
@@ -144,10 +146,10 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
 <body>
 <script>if (/[?&]sheet=1\b/.test(location.search)) document.body.classList.add('sheet');   // G18 (4): set before first paint</script>
 <div id="sheetBar"><div id="sheetHandle" role="button" tabindex="0" aria-label="Swipe down: make Talk a small button" title="Swipe down (or tap) to make Talk a small button"><span></span></div><button id="sheetClose" type="button" aria-label="Close Talk" title="Close (the conversation is kept)">✕</button></div>
-<div id="talkPill" role="button" tabindex="0" aria-label="Talk: tap to listen or stop, swipe up or hold to open" title="Tap: listen / stop · swipe up or hold: open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></svg><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="pillTxt">Talk</span></div>
+<div id="talkPill" role="button" tabindex="0" aria-label="Talk: tap to listen or stop, swipe up or hold to open" title="Tap: listen / stop · swipe up or hold: open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></svg><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="pillTxt">Talk</span><button id="pillSpk" type="button" aria-label="Speaker: replies and choices read aloud" title="Speaker on: the choices are read aloud; off: silent"><svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path d="M16 9a5 5 0 0 1 0 6" /><path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg><svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /><path d="m16.5 14.5 5-5" /><path d="m16.5 9.5 5 5" /></svg></button></div>
 <header class="glass">
   <h1>NL</h1>
-  <span class="tabs" role="tablist"><button class="tab on" id="tabOne" role="tab" title="the box in the middle, the tree around it">One</button><button class="tab" id="tabTalk" role="tab">Talk</button><button class="tab" id="tabMap" role="tab">Map</button></span>
+  <span class="tabs" role="tablist"><button class="tab on" id="tabOne" role="tab" title="the box in the middle, the tree around it">One</button><button class="tab" id="tabTalk" role="tab">Talk</button><button class="tab" id="tabMap" role="tab" title="the menu: every branch, one level per tap">Menu</button></span>
   <button class="pill" id="split" title="both views side by side">side by side: off</button>
   <span id="status" class="waiting">Looking for an open viewer…</span>
   <span class="legend">nothing <span class="strip"></span> every element · <span class="band act" style="display:inline-block;width:28px;height:10px;vertical-align:middle"></span> an action (thicker = longer)</span>
@@ -269,7 +271,8 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
     S.log.forEach(t => {
       const d = el('div', 'turn ' + t.kind);
       if (t.q) { const q = el('div', 'q', t.q); if (t.via) q.appendChild(el('span', 'via', t.via)); d.appendChild(q); }
-      d.appendChild(el('div', 'a', t.text));
+      d.appendChild(el('div', 'a', t.sentence || t.text));   // Part C: the sentence is the headline; the short form stays beneath it
+      if (t.sentence) d.appendChild(el('div', 'sub', t.text));
       if (t.kind === 'answer' && t.guids && t.guids.length && S.source === 'port') { const b = el('button', 'btn', 'Show in 3D'); b.onclick = () => core.select(t.guids, 'button'); d.appendChild(b); }
       if (t.askInApp) { const b = el('button', 'btn', 'Ask it in the viewer'); b.onclick = () => core.askInApp(t.q); d.appendChild(b); }
       if (t.alts && t.alts.length) { const cs = el('div', 'chips'); t.alts.forEach(x => { const c = el('span', 'chip', x); c.title = 'Try this question instead'; c.onclick = () => ask(x, 'chip'); cs.appendChild(c); }); d.appendChild(cs); }
@@ -282,7 +285,7 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
       box.appendChild(d);
     });
     box.scrollTop = 1e9; $('turnNo').textContent = 'turn ' + S.turn;
-    const last = S.log[S.log.length - 1], ma = $('mapAns'); ma.className = last ? last.kind : ''; ma.textContent = last ? (last.q ? last.q + ' → ' : '') + last.text : '';
+    const last = S.log[S.log.length - 1], ma = $('mapAns'); ma.className = last ? last.kind : ''; ma.textContent = last ? (last.sentence ? last.sentence : (last.q ? last.q + ' → ' : '') + last.text) : '';   // Part C: the sentence already says what was asked
     const oa = $('oneAns'); oa.className = ma.className; oa.textContent = ma.textContent;
     const oc = $('oneChips'); oc.innerHTML = ''; if (last && last.alts && last.alts.length) last.alts.forEach(x => { const c = el('span', 'chip', x); c.title = 'Try this question instead'; c.onclick = () => ask(x, 'chip'); oc.appendChild(c); });
   }
@@ -328,7 +331,7 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
     if (t && t.q && (t.kind === 'answer' || t.kind === 'action' || t.kind === 'info' || t.kind === 'branch') && mapRoot) { here = await core.locate(mapRoot, t);
       if (here) here._off = t.kind === 'answer' ? core.offshoots(here, t.q) : null;   // G17 (1b-c): the other verbs on the same set grow off the answer
       draw(); centre(); }   // G17 (1): the turn carries its node key
-    refresh();
+    refresh(); return t;   // Part C: the voice adapter speaks the turn it gets back
   }
   const qi = $('q');
   qi.addEventListener('input', () => { renderL1(); if (mapRoot && core.unfold(qi.value)) draw(); });   // G17 (1b-a): typing unfolds the tree
@@ -350,8 +353,13 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
     const useVosk = VK && VK.conf(window).modelUrl && new URLSearchParams(location.search).get('voice') !== 'webspeech', mbs = b => VK.mb(b);
     const box = () => [$('oq'), $('q')].find(x => x && x.offsetParent !== null);   // #oq = the One view's box, #q = Talk's
     const engine = useVosk ? VK.create({ window, spoken: V.spoken, log: s => console.log(s), consent: x => Promise.resolve(confirm('Voice needs a one-time download of the English speech model (' + x.size + '). It is kept in this browser, so voice then works offline. Download now?')) }) : null;
-    const vc = V.create({ core, engine, SR: d.SR, SRPhrase: d.SRPhrase, say: V.speakWith(window), log: s => console.log(s), ask: t => ask(t, 'voice'), unfold: t => { if (!box() && mapRoot && core.unfold(t)) draw(); },
-      onState: e => { if (e.kind === 'off') say('Voice is OFF: ' + e.reason + ' (never sent to a server)', 'var(--amber)'); else if (e.kind === 'listening') say('listening, on this device' + (engine ? ' (offline)' : ''), 'var(--green)');
+    const spk = () => { try { return localStorage.getItem('bim_nl_speaker_v1') !== 'off'; } catch (e) { return true; } };   // Part C: the speaker toggle (pill), on by default
+    window.__nlSpeaker = spk;
+    const vc = V.create({ core, engine, SR: d.SR, SRPhrase: d.SRPhrase, say: V.speakWith(window, { log: s => console.log(s), onOff: r => say('Replies are shown, not read aloud: this browser has no on-device voice (' + r + ')', 'var(--amber)') }),
+      canSpeak: spk, walkWhen: () => spk() && !!(window.__nlIsPill && window.__nlIsPill()),
+      log: s => console.log(s), ask: t => ask(t, 'voice'), unfold: t => { if (!box() && mapRoot && core.unfold(t)) draw(); },
+      onState: e => { window.dispatchEvent(new CustomEvent('nlvoice', { detail: e }));   // G18 (6): the Talk pill starts / stops its waveform on this
+        if (e.kind === 'off') say('Voice is OFF: ' + e.reason + ' (never sent to a server)', 'var(--amber)'); else if (e.kind === 'listening') say('listening, on this device' + (engine ? ' (offline)' : ''), 'var(--green)');
         else if (e.kind === 'installing') say('installing the on-device English language pack (browser download, one time)…', 'var(--sky)');
         else if (e.kind === 'download') say('downloading the voice model, one time: ' + mbs(e.done) + (e.total ? ' of ' + mbs(e.total) + ' (' + Math.round(100 * e.done / e.total) + '%)' : ''), 'var(--sky)'); else if (e.kind === 'model-loading') say('preparing the voice model…', 'var(--sky)');
         else if (e.kind === 'interim') { say('hearing “' + e.text + '”'); const b = box(); if (b) { b.value = e.text; b.dispatchEvent(new Event('input', { bubbles: true })); } } else if (e.kind === 'refused') say('heard “' + e.heard + '” → not one of the choices (nothing runs). Say “what can I say”.', 'var(--amber)');
@@ -370,17 +378,24 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
       if (m !== 'open' && m !== 'btn') return; mode = m;
       document.documentElement.classList.toggle('sheet-pill', m === 'btn'); document.body.classList.toggle('sheet-pill', m === 'btn');   // not 'btn': that is the page's button class (it framed the whole page)
       console.log('§NL_SHEET mode=' + m + ' from=' + (from || 'app')); tell(m);
-      if (m === 'btn') { if (!raf) raf = requestAnimationFrame(wave); } else { draw(); refresh(); }
+      if (m === 'btn') kick(); else { draw(); refresh(); }
     }
     window.__nlSheetMode = m => setMode(m, 'app');
+    // G18 (6): the loop runs ONLY while the voice says listening (started by the voice's 'nlvoice' event or a tap, stopped by itself); idle = 0 frames. ?mut=waveidle = W-NL-PERF's mutant.
+    const idleMut = /[?&]mut=waveidle\b/.test(location.search); window.__nlWaveFrames = 0;
+    const listening = () => { const v = voice(), st = v && v.state ? v.state() : null; return !!(st && st.phase === 'listening'); };
+    function paintIdle() { pill.classList.remove('listening'); $('pillTxt').textContent = 'Talk'; bars.forEach(b => { b.style.transform = 'scaleY(0.16)'; }); }
+    function kick() { if (mode !== 'btn') return; if (listening() || idleMut) { if (!raf) raf = requestAnimationFrame(wave); } else paintIdle(); }
+    window.addEventListener('nlvoice', kick);
     function wave(t) {
       raf = 0; if (mode !== 'btn') return;
-      const v = voice(), st = v && v.state ? v.state() : null, on = !!(st && st.phase === 'listening'), lv = on && v.level ? v.level() : null;
-      pill.classList.toggle('listening', on); $('pillTxt').textContent = on ? 'Listening' : 'Talk';
-      if (on !== lastL) { lastL = on; console.log('§NL_SHEET pill listening=' + on + ' level=' + (lv == null ? 'none' : 'mic')); }
-      bars.forEach((b, i) => { let h = 4;
-        if (on) h = calm ? 14 : lv != null ? 4 + 26 * Math.min(1, lv) * (0.55 + 0.45 * Math.abs(Math.sin(t / 140 + i * 0.9))) : 6 + 14 * Math.abs(Math.sin(t / 220 + i * 0.8));
-        b.style.height = h.toFixed(1) + 'px'; });
+      const on = listening(); window.__nlWaveFrames++;
+      if (on !== lastL) { lastL = on; const v0 = voice(); console.log('§NL_SHEET pill listening=' + on + ' level=' + (v0 && v0.level && v0.level() != null ? 'mic' : 'none')); }
+      if (!on) { paintIdle(); if (idleMut) raf = requestAnimationFrame(wave); return; }   // stops itself
+      const v = voice(), lv = v.level ? v.level() : null;
+      pill.classList.add('listening'); $('pillTxt').textContent = 'Listening';
+      bars.forEach((b, i) => { const k = calm ? 0.55 : lv != null ? 0.15 + 0.85 * Math.min(1, lv) * (0.55 + 0.45 * Math.abs(Math.sin(t / 140 + i * 0.9))) : 0.25 + 0.55 * Math.abs(Math.sin(t / 220 + i * 0.8));
+        b.style.transform = 'scaleY(' + k.toFixed(3) + ')'; });
       raf = requestAnimationFrame(wave);
     }
     // the handle: swipe down or tap → button
@@ -391,11 +406,17 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
     $('sheetClose').onclick = () => { const v = voice(); if (v && v.stop) v.stop(); tell('hide'); };
     // the pill: tap → listen / stop · swipe up or hold → open
     let py = null, held = false, ht = 0;
+    const spkBtn = $('pillSpk'), paintSpk = () => spkBtn.classList.toggle('mute', !(window.__nlSpeaker ? window.__nlSpeaker() : true)); paintSpk();
+    spkBtn.addEventListener('pointerdown', e => e.stopPropagation()); spkBtn.addEventListener('pointerup', e => e.stopPropagation());
+    spkBtn.addEventListener('click', e => { e.stopPropagation(); const on = !(window.__nlSpeaker ? window.__nlSpeaker() : true); try { localStorage.setItem('bim_nl_speaker_v1', on ? 'on' : 'off'); } catch (x) { /* private mode */ }
+      paintSpk(); console.log('§NL_SHEET speaker ' + (on ? 'on' : 'off')); const v = voice(); if (!on && v && v.walk) v.walk([]); if (on && v && listening() && v.walk) v.walk(core.choicesNow(12)); });
+    window.__nlIsPill = () => mode === 'btn';
+    window.addEventListener('nlvoice', e => { const v = voice(); if (mode === 'btn' && e.detail && e.detail.kind === 'listening' && v && v.walk && (window.__nlSpeaker ? window.__nlSpeaker() : true)) v.walk(core.choicesNow(12)); });   // G18 (5) rule 5: listening in the pill → the voice walks the choices
     pill.addEventListener('pointerdown', e => { py = e.clientY; held = false; try { pill.setPointerCapture(e.pointerId); } catch (x) { /* synthetic event */ } ht = setTimeout(() => { held = true; setMode('open', 'hold'); }, 550); });
     pill.addEventListener('pointerup', e => { clearTimeout(ht); if (py == null || held) { py = null; return; } const dy = e.clientY - py; py = null;
       if (dy < -30) { setMode('open', 'swipe'); return; }
       const v = voice(); if (!v) return; const on = v.state && v.state().phase === 'listening';
-      console.log('§NL_SHEET pill tap -> ' + (on ? 'stop' : 'start')); if (on) v.stop(); else v.start(); });
+      console.log('§NL_SHEET pill tap -> ' + (on ? 'stop' : 'start')); Promise.resolve(on ? v.stop() : v.start()).then(kick, kick); kick(); });
     pill.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const v = voice(); if (v) { if (v.state().phase === 'listening') v.stop(); else v.start(); } } });
   }
 
@@ -519,8 +540,8 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
     if (n.more) { core.clearFocus(); n.more.shown = (n.more.shown || TOP) + TOP; return draw(); }   // exploring clears the answer's fold
     if (n.kids) { core.clearFocus(); if (!n._kids) { try { await core.grow(n); } catch (e) { log('grow: ' + e.message); return; } } n.open = !n.open; }
     if (n.act) { here = n; core.pickFeature(n.act, 'map'); refresh(); }
-    else if (n.off) { await ask(n.q, 'from the map'); return; }   // an offshoot = ask it (the map walks to its set)
-    else if (n.q) { here = n; const t = await core.ask(n.q, 'from the map'); here._off = t && t.kind === 'answer' ? core.offshoots(here, n.q) : null; refresh(); }
+    else if (n.off) { await ask(n.q, 'from the menu'); return; }   // an offshoot = ask it (the map walks to its set)
+    else if (n.q) { here = n; const t = await core.ask(n.q, 'from the menu'); here._off = t && t.kind === 'answer' ? core.offshoots(here, n.q) : null; refresh(); }
     draw(); if (n.q || n.act) centre();
   }
   async function newMap() { mapRoot = core.mapRoot(); here = null; if (mapRoot) { try { await core.grow(mapRoot); } catch (e) { log('map: ' + e.message); } } draw(); }
@@ -543,7 +564,7 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
     if (ev.type === 'trail') draw();
     if (ev.type === 'control-open') { here = ev.node; openEd(ev.node); draw(); }
     if (ev.type === 'control') { if (edNode === ev.node) paintEd(); oneKeep = true; try { draw(); } finally { oneKeep = false; } refresh(); }   // a canvas-side change redraws the twig, never moves the user's scroll
-    if (ev.type === 'tree') { refresh(); draw(); }   // G17 (1): the tree index is ready → list 2 gains 'On the map'
+    if (ev.type === 'tree') { refresh(); draw(); }   // G17 (1): the tree index is ready → list 2 gains 'On the menu' (owner 2026-12-05: "map" is called "menu" on screen)
     if (ev.type === 'asked' && mapRoot && !playing) core.locate(mapRoot, ev.q).then(n => { here = n; core.trailPush(ev.q, ev.q); draw(); centre(); refresh(); });
   });
   paintStatus(); draw();
