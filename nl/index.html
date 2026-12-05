@@ -324,10 +324,18 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
     $('n2').textContent = all.length + ' items';
   }
   function refresh() { L2 = core.l2(); renderL1(); renderLog(); }
+  function closeSelf() {   // G18 (7): stop the voice; in an app's panel the APP closes (it got the same 'close'); a stand-alone NL tab closes itself, or becomes the Closed page when the browser refuses
+    const v = window.__nlVoice; if (v && v.walk) v.walk([]); if (v && v.stop) v.stop();
+    console.log('§NL_TAB close self in_panel=' + (window.parent !== window));
+    if (window.parent !== window) return;
+    setTimeout(() => { try { window.close(); } catch (x) { /* refused */ } setTimeout(() => { if (!window.closed) location.replace('closed.html'); }, 400); }, 1200);
+  }
   async function ask(q, via) {
     $('q').value = ''; $('oq').value = ''; oneSel = -1; if (mapRoot) core.unfold('');   // G17 (1b-a): the box is emptied without an input event — restore the user's own open branches first
     const t = await core.ask(q, via);
     if (t && t.kind === 'focus') { $('q').focus(); return; }
+    if (t && t.view) { setView(t.view); if (window.__nlIsPill && window.__nlIsPill() && window.__nlSheetMode) window.__nlSheetMode('open'); }   // G18 (7) "Menu": show it (the pill opens to it)
+    if (t && t.kind === 'close') closeSelf();   // G18 (7): the second "shutdown" — the apps got {type:'close'} from the core
     if (t && t.q && (t.kind === 'answer' || t.kind === 'action' || t.kind === 'info' || t.kind === 'branch') && mapRoot) { here = await core.locate(mapRoot, t);
       if (here) here._off = t.kind === 'answer' ? core.offshoots(here, t.q) : null;   // G17 (1b-c): the other verbs on the same set grow off the answer
       draw(); centre(); }   // G17 (1): the turn carries its node key

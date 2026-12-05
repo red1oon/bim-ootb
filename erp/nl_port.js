@@ -93,6 +93,10 @@
       if (m.type === 'query') return query(m);
       if (m.type === 'menu') return menuReply(m);
       if (m.type === 'run' && typeof m.name === 'string' && m.name.trim()) return runReply(m);
+      if (m.type === 'close') {   // G18 (7) (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md): "shutdown" said twice in the NL — close this tab, or (the browser refuses a tab a script did not open) replace it with the Closed page
+        var W = typeof window !== 'undefined' ? window : null; log('§ERP_NL_PORT close');
+        if (W && typeof W.close === 'function' && typeof setTimeout === 'function') setTimeout(function () { try { W.close(); } catch (x) { /* refused */ } setTimeout(function () { log('§ERP_NL_PORT close closed=' + !!W.closed); if (!W.closed && W.location && W.location.replace) W.location.replace('../nl/closed.html'); }, 400); }, 1200);   // 1.2 s: the NL's "Closing." is heard first
+        return; }
       if (m.type === 'help') {   // "Help me" (G17): the page's ONE help door, its How To question box focused
         var hAsk = function (x) { x.type = 'asked'; x.q = 'help me'; post(x); }, hw = null;
         try { hw = host.help ? host.help() : null; } catch (e) { log('§ERP_NL_PORT help failed ' + e.message); return hAsk({ error: 'help failed: ' + e.message }); }

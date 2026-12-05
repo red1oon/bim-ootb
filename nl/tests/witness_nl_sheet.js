@@ -16,9 +16,10 @@
 //       __nlVoice.start once; while the voice says listening the 7 waveform bars MOVE (their scaleY differs across 6 samples — G18 (6): transform, not height) and the pill says "Listening"
 //   H8  (G18 (5)) while open, the camera view offset = half the panel's height and the orbit target projects ABOVE the panel's top; in the pill state the offset is cleared
 //   H6 desktop (no phone emulation): Talk calls window.open(…nl/index.html, 'bim_nl') once and makes no iframe
+//   H9  (G18 (7)) "shutdown" typed once in the frame → the viewer page stays; twice → it is closed, or shows nl/closed.html (the browser refused window.close)
 //   MUT (red control) ?mut=newtab on the phone forces the desktop branch → the H1 judge must FAIL on it, else NOT-DETECTED → INCONCLUSIVE
 //   MUT2 (red control) the frame with ?mut=oldfit (the ring layout at phone width) → the H5' judge must FAIL on it
-// VERDICT: §W-NL-SHEET checks=9 fail=<n> red=<k>/2 verdict=PASS|FAIL|INCONCLUSIVE   (INCONCLUSIVE: the viewer never got ready, or the red control was not detected)
+// VERDICT: §W-NL-SHEET checks=10 fail=<n> red=<k>/2 verdict=PASS|FAIL|INCONCLUSIVE   (INCONCLUSIVE: the viewer never got ready, or the red control was not detected)
 'use strict';
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PW || (os.homedir() + '/bim-ootb/tests/node_modules/playwright'));
@@ -64,6 +65,7 @@ const runTalk = page => page.evaluate(() => { const a = (window._mainPillActions
 const sheetState = page => page.evaluate(() => { const fs = document.querySelectorAll('#nl-sheet-frame'), p = document.getElementById('nl-sheet');
   const r = p ? p.getBoundingClientRect() : null;
   return { frames: fs.length, src: fs[0] ? fs[0].getAttribute('src') : null, shown: !!p && getComputedStyle(p).display !== 'none', h: r ? Math.round(r.height) : 0, vh: innerHeight, opens: window.__opens.slice(), phone: !!(window._caps && window._caps.phone) }; });
+const frameOf = page => page.frames().find(f => /nl\/index\.html\?sheet=1/.test(f.url()));
 const nodesFit = fr => fr.evaluate(() => {   // visible band = the frame's width ∩ the drawing's own box (an SVG clips what lies outside it even when the node's box is inside the frame)
   const W = innerWidth, sv = document.getElementById('osvg').getBoundingClientRect(), wr = document.getElementById('oneWrap').getBoundingClientRect(), L = Math.max(0, sv.left, wr.left), R = Math.min(W, sv.right, wr.right), out = []; let n = 0;
   document.querySelectorAll('#osvg g.node').forEach(g => { const r = g.getBoundingClientRect(); if (!r.width) return; n++; if (r.left < L - 0.5 || r.right > R + 0.5) out.push((g.textContent || '').trim().slice(0, 24) + ' [' + Math.round(r.left) + ',' + Math.round(r.right) + ']'); });
@@ -142,6 +144,16 @@ const judgeH1 = st => st.frames === 1 && /nl\/index\.html\?sheet=1$/.test(st.src
     await runTalk(P.page); await sleep(400);
   }
   if (P.ready) { await sleep(3500); S('§W-NL-SHEET phone §NL_SHEET lines (information, the frame\'s heap cost): ' + JSON.stringify(P.logs.filter(l => /§NL_SHEET/.test(l)))); }
+  if (P.ready) {   // H9 (G18 (7)): "shutdown" typed once → the viewer stays; twice → it closes (or, refused by the browser, shows nl/closed.html)
+    const f9 = frameOf(P.page); let one = null, two = null;
+    if (f9) { await runTalk(P.page); await sleep(400);
+      await f9.fill('#oq', 'shutdown'); await f9.press('#oq', 'Enter'); await sleep(2500); one = { closed: P.page.isClosed(), url: P.page.isClosed() ? null : P.page.url() };
+      if (!P.page.isClosed()) { const f9b = frameOf(P.page); if (f9b) { await f9b.fill('#oq', 'shutdown'); await f9b.press('#oq', 'Enter'); } }
+      for (let i = 0; i < 40 && !P.page.isClosed() && !/\/nl\/closed\.html$/.test(P.page.url()); i++) await sleep(100);
+      two = { closed: P.page.isClosed(), url: P.page.isClosed() ? null : P.page.url() }; }
+    res.H9 = !!one && !one.closed && /viewer\.html/.test(one.url || '') && !!two && (two.closed || /\/nl\/closed\.html$/.test(two.url || ''));
+    S((res.H9 ? 'PASS' : 'FAIL') + ' H9 once ' + JSON.stringify(one) + ' · twice ' + JSON.stringify(two));
+  }
   if (P.errs.length) S('§W-NL-SHEET phone page errors (information): ' + JSON.stringify(P.errs.slice(0, 5)));
   await P.ctx.close();
 
@@ -170,10 +182,10 @@ const judgeH1 = st => st.frames === 1 && /nl\/index\.html\?sheet=1$/.test(st.src
     S((res.H6 ? 'PASS' : 'FAIL') + ' H6 desktop: ' + JSON.stringify(stD)); }
   await Dk.ctx.close(); await browser.close(); here.srv.close();
 
-  const ks = ['H1', 'H2', 'H3', 'H4', 'H5', "H5p", 'H6', 'H7', 'H8'], fail = ks.filter(k => res[k] !== true).length;
+  const ks = ['H1', 'H2', 'H3', 'H4', 'H5', "H5p", 'H6', 'H7', 'H8', 'H9'], fail = ks.filter(k => res[k] !== true).length;
   if (!inconclusive && red < 2) inconclusive = 'the red control was not detected';
   const v = inconclusive ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
-  S('§W-NL-SHEET checks=9 fail=' + fail + ' red=' + red + '/2 verdict=' + v + (inconclusive ? ' (' + inconclusive + ')' : ''));
+  S('§W-NL-SHEET checks=10 fail=' + fail + ' red=' + red + '/2 verdict=' + v + (inconclusive ? ' (' + inconclusive + ')' : ''));
   fs.writeFileSync(LOG, out.join('\n') + '\n');
   process.exitCode = v === 'PASS' ? 0 : 1;
 })().catch(e => { S('§W-NL-SHEET ERROR ' + (e && e.stack || e)); try { fs.writeFileSync(LOG, out.join('\n') + '\n'); } catch (x) { /* log write failed */ } process.exitCode = 1; });

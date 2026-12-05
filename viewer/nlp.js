@@ -873,6 +873,12 @@ function setupNlp(A) {
         if (A.lazy) A.lazy('nlcontrols').then(() => NlControls.handle(m, x => _linkCh.postMessage(x))).catch(e => console.log('§NL_PORT controls ' + e.message));
         return;
       }
+      if (m.type === 'close') {   // G18 (7): "shutdown" said twice in the NL. The viewer saves what is pending as it unloads (helpers.js beforeunload flush). A page may close only a tab a script opened
+        //   (MDN window.close) → when the browser refuses, this tab becomes the Closed page, so the 3D and the microphone stop. 1.2 s first: the NL's "Closing." is heard.
+        console.log('[NLP2026] §NL_PORT close received');
+        if (typeof window.close === 'function') setTimeout(function () { try { window.close(); } catch (x) { /* refused */ } setTimeout(function () { console.log('[NLP2026] §NL_PORT close closed=' + !!window.closed); if (!window.closed && window.location && window.location.replace) window.location.replace('../nl/closed.html'); }, 400); }, 1200);
+        return;
+      }
       if (m.type === 'run' && typeof m.name === 'string' && m.name.trim()) {   // G16: a feature by its EXACT registry name (same gate as ask); never the NL path
         const f = _linkFeature(m.name);
         console.log('[NLP2026] §NL_PORT run "' + m.name.substring(0, 60) + '" -> ' + (f ? 'feature' : 'none'));
