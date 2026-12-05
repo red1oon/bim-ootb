@@ -1026,6 +1026,7 @@ function setupNlp(A) {
   function openNlTalk() {
     const phone = !!(window._caps && window._caps.phone) && !/[?&]mut=newtab\b/.test(location.search);
     if (!phone) { window.open('../nl/index.html', 'bim_nl'); console.log('[NLP2026] §NL_SHEET newtab'); return; }
+    { const cp = document.getElementById('cmd-palette'); if (cp && cp.offsetParent !== null && typeof window.showCommandPalette === 'function') { window.showCommandPalette(); console.log('[NLP2026] §NL_SHEET closed the Help list'); } }   // Talk is picked from the Help list: close it, or it stays on top of the panel (film take 2026-12-05)
     const first = !_nlSheet, h0 = _heapMB();
     if (first) {
       const p = document.createElement('div'); p.id = 'nl-sheet';

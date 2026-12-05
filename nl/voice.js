@@ -12,7 +12,7 @@
     var unfold = o.unfold || null;
     var canSpeak = o.canSpeak || function () { return true; };   // Part C: the speaker toggle (off = nothing is spoken)
     var walkWhen = o.walkWhen || function () { return false; };   // G18 (5) rule 5: walk the choices only when the panel is a pill (the screen is not there)
-    var WALK_WAIT = o.walkWait != null ? o.walkWait : 1600, WALK_ROUND = 3, WALK_WORDS = ['yes', 'no', 'stop', 'more', 'repeat', 'back'];
+    var WALK_WAIT = o.walkWait != null ? o.walkWait : 2500,   /* 2.5 s: the film take found 1.6 s tight for a reply such as "show slabs" (recogniser final after the speech + silence) */ WALK_ROUND = 3, WALK_WORDS = ['yes', 'no', 'stop', 'more', 'repeat', 'back'];
     var A = { phase: 'idle', reason: null, pending: null, rec: null, muted: false, walk: null };
     function off(reason) { A.phase = 'off'; A.reason = reason; log('§NL_VOICE off reason=' + reason); onState({ kind: 'off', reason: reason }); return false; }
     function norm(t) { return String(t == null ? '' : t).toLowerCase().replace(/[?.!,;:'"]/g, ' ').replace(/\s+/g, ' ').trim(); }
@@ -83,10 +83,14 @@
       if (W.i >= W.list.length) { walkEnd('list done'); return; }
       if (W.i > 0 && W.i % WALK_ROUND === 0 && !W.moreAsked) { W.moreAsked = true; await speak(W.list.length > W.i ? 'Or say more.' : ''); W.timer = setTimeout(function () { walkEnd('no reply'); }, WALK_WAIT * 2); return; }
       W.moreAsked = false; var item = W.list[W.i];
-      await speak('Do you wish to ' + item + '?'); log('§NL_VOICE walk ask ' + (W.i + 1) + '/' + W.list.length + ' ' + JSON.stringify(item));
+      await speak(askLine(item)); log('§NL_VOICE walk ask ' + (W.i + 1) + '/' + W.list.length + ' ' + JSON.stringify(item));
       if (A.walk !== W) return;
       W.timer = setTimeout(function () { if (A.walk === W) { W.i++; walkSay(); } }, WALK_WAIT);
     }
+    // a choice that starts with a doing word is offered as is ("Do you wish to open Sales Order?"); a question is offered as a question ("Do you wish to ask: and on level 1?")
+    //   — film take 2026-12-05 heard "Do you wish to and on level 1?" (FILM_NL_TALKBOX PART 3 RESULT, app findings)
+    var DO_WORDS = /^(open|new|run|show|select|isolate|hide|go|start|reset|close|print|export|share|turn|set)\b/i;
+    function askLine(item) { return DO_WORDS.test(String(item)) ? 'Do you wish to ' + item + '?' : 'Do you wish to ask: ' + item + '?'; }
     async function walk(list) {
       list = (list || []).filter(Boolean); walkEnd('restart'); if (!list.length || !canSpeak()) return false;
       A.walk = { list: list, i: 0, timer: 0 }; log('§NL_VOICE walk start n=' + list.length); await refresh().catch(function () {}); walkSay(); return true;
