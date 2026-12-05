@@ -12,7 +12,9 @@
 //   M6 narrowTerms == the PRE-MOVE nl_core.js narrow() body (frozen below from origin/main 582f2b14 nl/nl_core.js:556-563) on 12 inputs over the role's terms + the viewer's feature names
 //   RED CONTROLS (source mutants, each must make its check FAIL, else the verdict is INCONCLUSIVE): MUT1 talk_core matches anywhere in a word → M1 · MUT3 glow by the MENU id instead of the window id → M3
 //     (the spec's 'by window NAME' mutant cannot fail here: measured 0 windows on ≥ 2 leaves and no shared names for GardenAdmin) · MUT5 counts without the client filter → M5
-// VERDICT: §W-ERP-HOWTO-MAP checks=<n> fail=<f> red=<k>/3 verdict=PASS|FAIL|INCONCLUSIVE
+//   M7 cardOf READS the page's last answer (a typed #n is asked once, spoken from the page's own result) · M8 the asked item is the main one (glow + sentence) · M9 "what can I say" = the choices of now
+//   MUT7 a cardOf that asks again → M7 · MUT8 the glow ignores the question → M8   (§G18 (9)(a) follow-up, the ERP film v4 findings)
+// VERDICT: §W-ERP-HOWTO-MAP checks=<n> fail=<f> red=<k>/5 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.resolve(__dirname, '../..');
@@ -111,6 +113,31 @@ const leavesOf = tree => { const o = []; (function w(ns) { ns.forEach(n => isFol
   const diff = IN6.filter(i => JSON.stringify(TC0.narrowTerms(i, terms6, 9)) !== JSON.stringify(oldNarrow(i, terms6)));
   ok('M6', !diff.length, `narrowTerms == the pre-move narrow() on ${IN6.length} inputs over ${terms6.length} terms${diff.length ? ' — differs on ' + JSON.stringify(diff) : ''}`);
 
+  // ── M7–M9: the film-v4 findings (§G18 (9)(a) follow-up) ──
+  function judgeM7(HT) {
+    const res = [], page = { asks: 0, last: null, ask(q) { this.asks++; const n = String(q).replace(/^#/, ''); const r = { doc: n === '1' ? { number: '1', none: true, hits: [] } : n === '2' ? { number: '2', hits: [{}], opened: { win: 1, pk: 2 } } : n === '3' ? { number: '3', hits: [{}, {}] } : { number: '', usage: true, hits: [] }, hits: [] }; this.last = { q: String(q), r }; return r; } };
+    const F7 = HT.facade({ leaves: () => [], howtoAsk: () => ({ card: null, actions: [] }), cardOf: q => HT.lastAnswer(page, q) });
+    ['#1', '#2', '#3', '#'].forEach(q => { page.ask(q); res.push(F7.typed(q, { listening: true, speaker: true }).text); });
+    const want = ['No document 1.', 'Document 2: opened.', 'Several documents numbered 3: pick one on the screen.', 'Type a document number.'];
+    return { good: page.asks === 4 && JSON.stringify(res) === JSON.stringify(want), m: `4 typed "#n" while Listening → the page asked ${page.asks}x${page.asks === 4 ? ' (once each)' : ' (asked AGAIN)'} · spoken ${JSON.stringify(res)}` };
+  }
+  { const j = judgeM7(HT0); ok('M7', j.good, j.m); }
+  function judgeM8(HT) {
+    const rep = leaves.find(l => l.action === 'R' && l.processId), win = leaves.find(l => l.action === 'W' && l.windowId);
+    const links = [{ kind: 'win', id: Number(win.windowId), name: win.name }, { kind: 'new', id: Number(win.windowId), name: 'New' }, { kind: 'proc', id: Number(rep.processId), name: rep.name }];
+    const card = { window: { id: Number(win.windowId), name: win.name }, process: { id: Number(rep.processId), name: rep.name, report: true } };
+    const gB = HT.glowTarget(links, tree, rep.name), gA = HT.glowTarget(links, tree, win.name), gZ = HT.glowTarget(links, tree, 'zzz');
+    const sB = HT.sentenceOf(card, rep.name + '?'), sA = HT.sentenceOf(card, win.name), sZ = HT.sentenceOf(card, 'zzz');
+    const good = gB.menuId === Number(rep.id) && gA.menuId === Number(win.id) && gZ.menuId === Number(win.id) && sB === rep.name + ': a report.' && sA === win.name + ': a window.' && sZ === win.name + ': a window.';
+    return { good, m: `card [window "${win.name}", report "${rep.name}"]: asked the report → glow ${gB.menuId} (want ${rep.id}) "${sB}" · asked the window → ${gA.menuId} "${sA}" · other words → ${gZ.menuId} "${sZ}"` };
+  }
+  { const j = judgeM8(HT0); ok('M8', j.good, j.m); }
+  { const acts = [{ p: 'open Product', kind: 'win', id: 140, name: 'Product', run: () => true }];
+    const F9 = HT0.facade({ leaves: () => leafItems.map(x => x.t), howtoAsk: () => ({ card: { window: { id: 140, name: 'Product' }, dym: ['Product Category'] }, actions: acts }) });
+    const before = await F9.ask('what can I say'); await F9.ask('Product'); const after = await F9.ask('what can I say');
+    ok('M9', JSON.stringify(after.choices) === '["open Product","Product Category"]' && before.choices.length === leafItems.length && before.choices[0] === leafItems[0].t,
+      `"what can I say" before any card → ${before.choices.length} menu names (${before.choices.slice(0, 2).join(', ')}…) · after the Product card → ${JSON.stringify(after.choices)}`); }
+
   // ── red controls ──
   let red = 0, redInc = 0; const redOk = (id, failed, m) => { if (failed) red++; L((failed ? 'PASS ' : 'FAIL ') + id + ' ' + m + (failed ? ' (FAILS as it must)' : ' (did NOT fail)')); };
   { const TCm = loadSrc(SRC.tc.replace('ws.some(function (x) { return x.indexOf(lw) === 0; })', 'ws.some(function (x) { return x.indexOf(lw) >= 0; })'), 'tc.js');
@@ -122,7 +149,11 @@ const leavesOf = tree => { const o = []; (function w(ns) { ns.forEach(n => isFol
   { const Em = loadSrc(SRC.erp.replace("' WHERE AD_Client_ID = ' + cid", "''"), 'erp.js'), j = judgeM5(bandsVia(Em, TC0));
     redOk('MUT5', j.good !== j.n, `counts without the client filter → M5 ${j.good} of ${j.n}${j.bad.length ? ' (' + j.bad[0] + ')' : ''}`); }
 
-  const RED_N = 3, verdict = fail ? 'FAIL' : (red + redInc < RED_N || redInc) ? 'INCONCLUSIVE' : 'PASS';
+  { const HTm = loadSrc(SRC.ht.replace("function lastAnswer(H, q) { var L = H && H.last;", "function lastAnswer(H, q) { if (H && H.ask) H.ask(q); var L = H && H.last;"), 'ht7.js'), j = judgeM7(HTm);
+    redOk('MUT7', !j.good, 'a cardOf that asks again → M7: ' + j.m); }
+  { const HTm = loadSrc(SRC.ht.replace("var lq = low(String(q == null ? '' : q).replace(/^\\?+|\\?+$/g, ''))", "var lq = ''"), 'ht8.js'), j = judgeM8(HTm);
+    redOk('MUT8', !j.good, 'the glow ignores the question → M8: ' + j.m); }
+  const RED_N = 5, verdict = fail ? 'FAIL' : (red + redInc < RED_N || redInc) ? 'INCONCLUSIVE' : 'PASS';
   L(`§W-ERP-HOWTO-MAP checks=${pass + fail} fail=${fail} red=${red}/${RED_N} verdict=${verdict}`);
   fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(fail ? 1 : 0);
 })().catch(e => { L('§W-ERP-HOWTO-MAP crash ' + (e && e.stack || e)); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(2); });

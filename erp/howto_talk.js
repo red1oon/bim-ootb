@@ -10,8 +10,20 @@
   // The card → ONE compact sentence for the main item only, from its own fields (no new fact) — §G18 (4b) follow-up rule 1 (owner 2026-12-05: "more compact sentencing"):
   //   an action "Close: <first description sentence>." · a window "Sales Order: a window." · a process / report "<name>: a process." · a leaf "<name>: a <kind>." c = __idmpHowto.ask's card.
   function firstSentence(t) { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); var m = /^[\s\S]*?[.!?](?=\s|$)/.exec(t); return (m ? m[0] : t).replace(/[.!?]+$/, ''); }
-  function sentenceOf(c) {
+  // §G18 (9)(a) follow-up rule 3: the item whose name IS the question is the main item (a card can hold a window AND a report); q = the asked words, '?' dropped
+  function mainOf(c, q) {
+    var l = low(String(q == null ? '' : q).replace(/^\?+|\?+$/g, ''));
+    if (l) { if (c.process && low(c.process.name) === l) return 'process'; if (c.leaf && low(c.leaf.name) === l) return 'leaf'; if (c.window && low(c.window.name) === l) return 'window'; }
+    return null;
+  }
+  function sentenceOf(c, q) {
     if (!c) return 'No match in the help.';
+    if (c.reserved) return '@ is reserved and does nothing yet.';
+    if (c.doc) { var d = c.doc; return d.usage ? 'Type a document number.' : d.none ? 'No document ' + d.number + '.' : (d.hits || []).length > 1 ? 'Several documents numbered ' + d.number + ': pick one on the screen.' : 'Document ' + d.number + (d.opened ? ': opened.' : '.'); }   // rule 1: the page's own document result
+    var m = mainOf(c, q);
+    if (m === 'process') return c.process.name + ': a ' + (c.process.report ? 'report' : 'process') + '.';
+    if (m === 'leaf') return c.leaf.name + ': a ' + String(c.leaf.kind || 'menu entry') + '.';
+    if (m === 'window') return c.window.name + ': a window.';
     if (c.action && c.action.name) return c.action.name + (c.action.description ? ': ' + firstSentence(c.action.description) : '') + '.';
     if (c.window && c.window.name) return c.window.name + ': a window.';
     if (c.process && c.process.name) return c.process.name + ': a ' + (c.process.report ? 'report' : 'process') + '.';
@@ -36,13 +48,16 @@
     return m;
   }
   // the ONE menu row a card lights: its first window link → the first leaf opening that window; else its process → the first leaf running it; else its menu entry. links = [{kind, id}] in card order.
-  function glowTarget(links, tree) {
-    var first = null; ['win', 'proc', 'menu'].some(function (k) { first = (links || []).filter(function (l) { return l.kind === k; })[0] || null; return !!first; });
+  function glowTarget(links, tree, q) {
+    var lq = low(String(q == null ? '' : q).replace(/^\?+|\?+$/g, '')), first = lq ? (links || []).filter(function (l) { return l.kind !== 'new' && l.name != null && low(l.name) === lq; })[0] || null : null;   // rule 3: the asked item first
+    if (!first) ['win', 'proc', 'menu'].some(function (k) { first = (links || []).filter(function (l) { return l.kind === k; })[0] || null; return !!first; });
     if (!first) return { menuId: null, for: 'none' };
     var hit = null; (function walk(ns) { (ns || []).forEach(function (n) { if (hit != null) return; if (n.isSummary || (n.children && n.children.length)) return walk(n.children);
       if (first.kind === 'win' ? (n.action === 'W' && Number(n.windowId) === first.id) : first.kind === 'proc' ? ((n.action === 'P' || n.action === 'R') && Number(n.processId) === first.id) : Number(n.id) === first.id) hit = Number(n.id); }); })(tree);
     return { menuId: hit, for: (first.kind === 'win' ? 'window' : first.kind === 'proc' ? 'process' : 'leaf') + ':' + first.id };
   }
+  // rule 1: the answer the page itself gave to q (its last), READ, never asked again — H = window.__idmpHowto
+  function lastAnswer(H, q) { var L = H && H.last; return L && L.q === String(q) ? L.r : null; }
   function chipLabel(a) { var p = String(a.p); return p.charAt(0).toUpperCase() + p.slice(1); }
   // o: { leaves() → [names], titles() → [how-to titles], howtoAsk(q) → { card, actions:[{p, kind, id, name, run()}] }, showMenu(), clear(), close(), log(s), mut }
   function facade(o) {
@@ -57,14 +72,14 @@
       if (cs === 'go') { log('§ERP_TALK close go'); if (o.close) o.close(); return { kind: 'close', q: q, text: 'Closing.' }; }
       if (kw === 'menu') { if (o.showMenu) o.showMenu(); log('§ERP_TALK menu'); return { kind: 'info', q: q, text: 'Here is the menu.' }; }
       if (kw === 'reset') { last = null; done = {}; if (o.clear) o.clear(); log('§ERP_TALK reset'); return { kind: 'reset', q: q }; }
-      if (kw === 'what') { var ch = flat().filter(function (t) { return KEYS.indexOf(t) < 0; }); return { kind: 'info', q: q, choices: ch, text: 'You can say a menu name.' }; }
+      if (kw === 'what') { var now0 = choicesNow(), ch = now0.length ? now0 : flat().filter(function (t) { return KEYS.indexOf(t) < 0; });   /* rule 4: the choices of NOW; the menu names only when there are none */ return { kind: 'info', q: q, choices: ch, text: 'You can say a menu name.' }; }
       var a = last && last.actions ? last.actions.find(function (x) { return low(x.p) === l; }) : null;
       if (a) { done[l] = 1; log('§ERP_TALK act ' + a.kind + ' ' + a.id);   // rule 3: an action that ran is not offered again (until a new card replaces it)
          var ok = a.run ? a.run() : false; return { kind: 'action', q: q, act: a, text: (a.kind === 'new' ? 'New ' + a.name : a.kind === 'proc' ? 'Running ' + a.name : 'Opening ' + a.name) + '.', ok: ok !== false }; }
       var r = o.howtoAsk(q) || { card: null, actions: [] }; last = r; done = {}; var c = r.card;
       var what = !c ? 'none' : c.action ? 'action' : c.window ? 'window' : c.process ? 'process' : c.leaf ? 'leaf' : 'none';
       log('§ERP_TALK ask ' + JSON.stringify(q) + ' -> ' + what + ' actions=' + (r.actions || []).length);
-      return { kind: what === 'none' ? 'refusal' : 'answer', q: q, card: c, text: sentenceOf(c), alts: (c && c.dym) || [] };
+      return { kind: what === 'none' ? 'refusal' : 'answer', q: q, card: c, text: sentenceOf(c, q), alts: (c && c.dym) || [] };
     }
     function sayOf(t) {
       if (!t) return null; var TC = TCf();
@@ -78,7 +93,7 @@
       q = String(q == null ? '' : q).trim(); if (!q) return null; sess = sess || {};
       var why = o.mut === 'typedSilent' || !sess.listening ? 'no-session' : !sess.speaker ? 'speaker-off' : 'listening';
       log('§ERP_TALK typed spoken=' + (why === 'listening' ? 'yes' : 'no') + ' reason=' + why); if (why !== 'listening') return { spoken: false, reason: why };
-      return { spoken: true, reason: why, text: sentenceOf(o.cardOf ? o.cardOf(q) : null) };
+      return { spoken: true, reason: why, text: sentenceOf(o.cardOf ? o.cardOf(q) : null, q) };
     }
     // a card the person TYPED (or tapped) becomes the walk's card too, when its actions differ from the current ones (§G18 (9)(a) rule 5)
     function adopt(actions) { var a = (actions || []).map(function (x) { return low(x.p); }).join('|'), b = phrases().map(low).join('|'); if (a === b) return false; last = { card: null, actions: actions || [] }; done = {}; return true; }
@@ -140,13 +155,16 @@
       else if (ev.key === 'Enter') { if (sel >= 0 && shown[sel]) { qbox.value = shown[sel].t; console.log('§ERP_TALK list pick ' + JSON.stringify(shown[sel].t)); } closeList(); }
     }, true);
     function treeScroller(el) { for (var p = el.parentElement; p && p !== D.body; p = p.parentElement) { var cs = W.getComputedStyle(p); if (/(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight) return p; } return null; }
-    function glow(links) {
-      var H = W.__idmpHowto, mn = H && H.menu ? H.menu() : null, g = glowTarget(links, mn ? mn.tree : []), row = g.menuId != null ? D.querySelector('#idmp-tree .idmp-row.leaf[data-menu-id="' + g.menuId + '"]') : null;
+    function glow(links, q) {
+      var H = W.__idmpHowto, mn = H && H.menu ? H.menu() : null, g = glowTarget(links, mn ? mn.tree : [], q), row = g.menuId != null ? D.querySelector('#idmp-tree .idmp-row.leaf[data-menu-id="' + g.menuId + '"]') : null;
       console.log('§ERP_TALK glow menu=' + (row ? g.menuId : 'none') + ' for=' + g.for);
       if (!row) return;
       for (var n = row.parentElement && row.parentElement.parentElement; n && n.id !== 'idmp-tree'; n = n.parentElement) if (n.classList && n.classList.contains('idmp-node') && !n.classList.contains('open')) { n.classList.add('open'); var tw = n.querySelector(':scope > .idmp-row .tw'); if (tw) tw.textContent = '▾'; }   // what the person's clicks on the folders would do
       if (W.innerWidth <= 760) D.body.classList.add('menu-open');
-      var sc = treeScroller(row); if (sc) { var rr = row.getBoundingClientRect(), sr = sc.getBoundingClientRect(); if (rr.top < sr.top || rr.bottom > sr.bottom) sc.scrollTop += rr.top - sr.top - sc.clientHeight / 2; }   // the TREE's own scroll box, never the document (§G18 (4b) follow-up rule 6)
+      var sc = treeScroller(row); if (sc) {   // the TREE's own scroll box, never the document (§G18 (4b) follow-up rule 6); offsets in CSS px on both sides, so a zoomed page scrolls right (rule 2)
+        var absTop = function (e) { var t = 0; for (; e; e = e.offsetParent) t += e.offsetTop; return t; }, top = absTop(row) - absTop(sc) - sc.clientTop;
+        if (top < sc.scrollTop || top + row.offsetHeight > sc.scrollTop + sc.clientHeight) sc.scrollTop = Math.max(0, top - (sc.clientHeight - row.offsetHeight) / 2);
+        console.log('§ERP_TALK glow scroll top=' + Math.round(top) + ' box=' + sc.clientHeight + ' scrollTop=' + Math.round(sc.scrollTop)); }
       row.classList.add('erp-talk-glow'); setTimeout(function () { row.classList.remove('erp-talk-glow'); }, 1600);
     }
     function paintChips(acts) {
@@ -162,7 +180,7 @@
       console.log('§ERP_TALK chips n=' + acts.length);
     }
     var cardTick = 0;
-    function onCard() { cardTick = 0; var acts = cardActions(null); F.adopt(acts); paintChips(acts); glow(cardLinks().map(function (a) { var k = a.hasAttribute('data-help-new') ? 'new' : a.hasAttribute('data-help-win') ? 'win' : a.hasAttribute('data-help-proc') ? 'proc' : 'menu'; return { kind: k, id: Number(a.getAttribute('data-help-' + k)) }; })); }
+    function onCard() { cardTick = 0; var acts = cardActions(null); F.adopt(acts); paintChips(acts); glow(cardLinks().map(function (a) { var k = a.hasAttribute('data-help-new') ? 'new' : a.hasAttribute('data-help-win') ? 'win' : a.hasAttribute('data-help-proc') ? 'proc' : 'menu'; return { kind: k, id: Number(a.getAttribute('data-help-' + k)), name: (a.textContent || '').trim() }; }), qbox.value); }
     if (cardEl && W.MutationObserver) new W.MutationObserver(function () { if (!cardTick) cardTick = W.setTimeout(onCard, 0); }).observe(cardEl, { childList: true, subtree: true });
     function loadBands() {   // once per login, lazily: the NL ERP tree's own builder (nl/nl_erp.js) over the page's own db, the SAME counts the NL map shows (§G18 (9)(a) rule 3)
       var H = W.__idmpHowto, mn = H && H.menu ? H.menu() : null; if (!mn || !H.exec || !W.NLErp || !TC) { console.log('§ERP_TALK bands skipped reason=' + (!mn ? 'no-menu' : !H.exec ? 'no-exec' : 'no-module')); return; }
@@ -197,7 +215,7 @@
       });
       return acts;
     }
-    var F = facade({ leaves: leaves, titles: function () { return titles(); }, howtoAsk: howtoAsk, cardOf: function (q) { return W.__idmpHowto && W.__idmpHowto.ask ? W.__idmpHowto.ask(q) : null; }, log: function (s) { console.log(s); },
+    var F = facade({ leaves: leaves, titles: function () { return titles(); }, howtoAsk: howtoAsk, cardOf: function (q) { return lastAnswer(W.__idmpHowto, q); }   /* rule 1: READ the page's last answer, never ask again */, log: function (s) { console.log(s); },
       showMenu: function () { D.body.classList.add('menu-open'); var t = $('idmp-tree'), mf = $('idmp-menu-filter');   // rule 5: visible on a wide screen too — the menu's own filter box is focused and lit for ~1.2 s (no layout change; no document scroll on a wide page)
         if (t && t.scrollIntoView && W.innerWidth <= 760) t.scrollIntoView({ block: 'nearest' });
         if (mf) { try { mf.focus({ preventScroll: true }); } catch (e) { mf.focus(); } mf.classList.add('erp-talk-lit'); setTimeout(function () { mf.classList.remove('erp-talk-lit'); }, 1200); }
@@ -231,7 +249,7 @@
     console.log('§ERP_TALK ready leaves=' + leaves().length);
     return true;
   }
-  var api = { facade: facade, mount: mount, sentenceOf: sentenceOf, get KEYS() { return TCf().KEYS; }, howtoTitles: howtoTitles, listOf: listOf, bandsOf: bandsOf, glowTarget: glowTarget, chipLabel: chipLabel };
+  var api = { facade: facade, mount: mount, sentenceOf: sentenceOf, get KEYS() { return TCf().KEYS; }, howtoTitles: howtoTitles, listOf: listOf, bandsOf: bandsOf, glowTarget: glowTarget, chipLabel: chipLabel, lastAnswer: lastAnswer };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) {
     root.HowtoTalk = api;
