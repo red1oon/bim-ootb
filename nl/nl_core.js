@@ -21,27 +21,9 @@
   var ESC = TC.KEYS.slice(0, 2).concat(['help me', 'type it'], TC.KEYS.slice(2));   // G18 (7) (owner 2026-12-05): Menu · reset (= start over) · shutdown / close all said twice   // 'help me' (owner 2026-12-05): the linked app opens its own help
   var CONSEQ = ['safe', 'changes', 'final'];   // G17 (1b-d): look only · changes things (undoable) · final (posts / cannot be plainly undone)
   function lenClass(sec) { return sec == null ? null : sec < 1 ? 'instant' : sec < 60 ? 'seconds' : 'minute'; }
-  function keyOf(sql, params) { return sql + '\u0000' + JSON.stringify(params || []); }   // §G16(2): the cache key is the SQL AND its parameters
+  var keyOf = TC.keyOf;
   function plural(c) { var w = String(c).replace(/^Ifc/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; }
-  // G17 (1): a node's identity = the element SET the decoder selects, never its words; the verb is not in the key. The set = the plan's carry
-  //   (nouns · storey · discipline · material/name) when it has one, else its WHERE + parameters. No WHERE = 'all:<GROUP BY column>' (a branch's building-wide question). A plan whose SELECT carries parameters, or a UNION (compare), keeps an opaque key.
-  function setKey(d) {
-    if (!d || d.refuse || d.kind === 'none') return null;
-    var c = d.carry;   // the decoder's own description of the set (class words · storey · discipline · material / name filter): the identity when present
-    if (c && (c.nouns || c.storey || c.disc || c.mat)) {
-      var pk = function (x) { return !x ? null : x.sql != null ? [x.sql, x.params || [], !!x.negate] : (x.code || x); };
-      return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);
-    }
-    var src = d.countSql ? [d.countSql, d.countParams] : d.guidSql ? [d.guidSql, d.guidParams] : [d.sql, d.params];
-    var sql = String(src[0] || ''), ps = src[1] || [];
-    if (!sql) return null;
-    if (/\bUNION\b/i.test(sql)) return 'q:' + keyOf(sql, ps);
-    var m = /\bWHERE\b([\s\S]*?)(?=\bGROUP BY\b|\bORDER BY\b|\bLIMIT\b|$)/i.exec(sql);
-    if ((m ? sql.slice(0, m.index) : sql).indexOf('?') >= 0) return 'q:' + keyOf(sql, ps);
-    if (!m) { var g = /\bGROUP BY\s+([a-z_]+)/i.exec(sql); return 'all:' + (g ? g[1].toLowerCase() : ''); }
-    var w = m[1].replace(/\s+/g, ' ').trim(), n = (w.match(/\?/g) || []).length;
-    return 'set:' + w + '\u0000' + JSON.stringify(ps.slice(0, n));
-  }
+  var setKey = TC.setKey;   // §G18 (9)(c): the element-set identity lives in common/talk/talk_core.js (BIM Find ▸ Ask needs the same one)
   function human(c) { return String(c).replace(/^Ifc/, '').replace(/([a-z])([A-Z])/g, '$1 $2'); }
   function fmtN(n) { return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 }); }
   function near1(a, b) {
@@ -504,41 +486,7 @@
       }
       return g;
     }
-    // ── G18 (2) / NL_VOICE Part C: the answer said back as a sentence, built from the DECODED PLAN (d.carry) + the result's own number — never by pasting the
-    //   raw question. So it is also an implicit confirmation: the storey is the building's own name the decoder resolved. Pure; null when the plan has no carry.
-    var UNIT_WORD = { 'm²': 'square metres', 'm2': 'square metres', 'm³': 'cubic metres', 'm3': 'cubic metres', 'm': 'metres' };
-    function sentenceOf(d, f) {
-      if (!d || !f || !d.carry || !d.carry.nouns) return null;
-      var c = d.carry, lab = String(c.nouns.label || ''), parts = lab.split(/\s*\+\s*/).filter(Boolean); if (!parts.length) return null;
-      var head = String(f.summary || '').split(' — ')[0].trim(), none = /^No results/i.test(head), num = (/^([\d][\d,.]*)/.exec(head) || [])[1] || null;
-      if (!none && !num) return null;
-      var n = none ? 0 : Number(String(num).replace(/,/g, '')), one = n === 1;
-      var pl = function (w) { return /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; };
-      var nouns = parts.map(function (w) { return one && parts.length === 1 ? w : pl(w); }).join(' and ');
-      if (c.disc && c.disc.word) nouns = c.disc.word + ' ' + nouns;
-      if (c.mat && c.mat.label) nouns += ' of ' + c.mat.label;
-      var st = c.storey, where = '';
-      if (st && st.matched && st.matched.length) { var m = st.matched; where = (st.negate ? ' not on ' : ' on ') + (m.length <= 3 ? m.join(' and ') : m.length + ' storeys'); }
-      else if (!st) where = none ? ' in this building' : '';
-      if (d.kind === 'count') return none ? 'There are no ' + nouns + where + '.' : (one ? 'There is ' : 'There are ') + num + ' ' + nouns + where + '.';
-      if (d.kind === 'list') return none ? 'There are no ' + nouns + where + '.' : 'Showing ' + num + ' ' + nouns + where + '.';
-      if (d.kind === 'qto') { if (none) return 'No take-off rows for ' + pl(parts[0]) + where + '.'; var u = (/^[\d][\d,.]*\s*(\S+)/.exec(head) || [])[1] || ''; return 'The ' + nouns + where + ' total ' + num + (UNIT_WORD[u] ? ' ' + UNIT_WORD[u] : u ? ' ' + u : '') + '.'; }
-      return null;
-    }
-    var SAY_MAX = TC.SAY_MAX;
-    function firstClause(t) { if (!String(t || '').trim()) return null; return String(t || '').split(/\s+—\s+|\.\s/)[0].replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.?$/, '.'); }
-        function capWords(t) { var w = String(t).split(/\s+/); return w.length <= SAY_MAX ? t : w.slice(0, SAY_MAX).join(' ').replace(/[,;:]$/, '') + '.'; }
-    function sayOf(t) {   // ONE short sentence for a reply turn, from the turn's own fields (no new fact, no new number); null = nothing to say
-      if (!t) return null; var s = null; if (t.kind === 'reset') return 'Starting over.';
-      if (t.kind === 'answer') s = t.sentence || firstClause(t.text);
-      else if (t.kind === 'refusal') s = "I can't answer that." + (t.alts && t.alts.length ? ' Try ' + t.alts.slice(0, 2).join(', or ') + '.' : '');
-      else if (t.kind === 'action' || t.kind === 'branch' || t.kind === 'close') s = firstClause(t.text);
-      else if (t.kind === 'info' && t.choices) {   // as many choices as fit in SAY_MAX words (at most SAY_LIST), and the ending always says how many more are on the screen
-        return TC.choicesLine(t.choices);   // no derived count: a spoken number must be one the turn shows (W-NL-SAY Y3) — §G18 (9)(b) the line lives in talk_core.js
-      }
-      else if (t.kind === 'info') s = firstClause(t.text);
-      return s ? capWords(s) : null;
-    }
+    var sentenceOf = TC.sentenceOf, sayOf = TC.sayOf;   // §G18 (9)(c): ONE implementation in common/talk/talk_core.js (shared with BIM Find ▸ Ask)
     function choicesNow(n) {   // the per-turn short list the voice walks (G18 (5) rule 5): the last refusal's alternatives, else Follow up, else Ask about this building, else Do — never the escapes
       var last = S.log[S.log.length - 1];
       if (last && last.kind === 'refusal' && last.alts && last.alts.length) return last.alts.slice(0, n || 12);
@@ -556,11 +504,7 @@
     function contentOf(q, exec, ctx) {   // how much an answer holds = the elements it covers
       if (S.kind === 'erp') { var wn = S.erpBy && S.erpBy.get(String(q).toLowerCase()); return wn && wn.n != null ? { n: wn.n, summary: wn.label + ': ' + fmtN(wn.n) + ' record' + (wn.n === 1 ? '' : 's') } : null; }   // G17 (5): a window's count was read once at load
       var d = D.decode(q, ctx); if (!d || d.refuse || d.kind === 'none' || d.kind === 'cost' || d.kind === 'derived') return null;
-      var f = D.formatResult(d, exec, {}), v = f.table.vals || [], c = f.table.cols || [], n;
-      if (d.kind === 'qto') n = v.length ? +String(v[0][1]).replace(/,/g, '') : 0;
-      else if (d.kind === 'list') n = f.guids.length;
-      else { var ci = c.indexOf('count'); n = ci >= 0 ? v.reduce(function (s, x) { return s + (+x[ci] || 0); }, 0) : +((/^([\d,]+)/.exec(f.summary) || [0, '0'])[1].replace(/,/g, '')); }
-      if (d.kind === 'rank') { var m = /\(([\d,]+)\)\s*$/.exec(f.summary); n = m ? +m[1].replace(/,/g, '') : n; }
+      var f = D.formatResult(d, exec, {}), n = TC.elementsOf(d, f);   // §G18 (9)(c): the count of elements an answer covers lives in talk_core.js
       return { n: n, summary: f.summary };
     }
     async function countsOf(qs, forMap) {   // one settle for the whole batch: one round of queries for all of them

@@ -286,7 +286,9 @@
     var v = ans.value === null || ans.value === undefined ? '' : JSON.stringify(ans.value);
     console.log('§ASK_ANSWER id=' + sent.tpl + ' verdict=' + ans.verdict + ' value=' + v.slice(0, 400));
     ans.evidence = cap.stop();
+    if (sent.tpl === 'dq') ans.plan = _plan;
     A.askAnswers.push(ans);
+    if (A.askOnAnswer) { try { A.askOnAnswer(ans, sent); } catch (eT) { console.warn('§FIND_TALK_ERR ' + eT.message); } }   // §G18 (9)(c): a typed / tapped question is spoken while the Talk pill listens
     _vocab = null;   // a run can create data (e.g. the 4D timeline) — rebuild the vocabulary next time
     _render();
     return ans;
@@ -340,10 +342,12 @@
     return list;
   }
   // a tapped data question: the decoder's plan run over A.db, in the Answer contract (VACUOUS = ran, found nothing; INCONCLUSIVE = could not answer, named)
+  var _plan = null;   // §G18 (9)(c): the decoder plan of the last data question, handed to the answer (find_talk.js says its sentence from it)
   async function runDq(slots) {
+    _plan = null;
     var A = A_ref, q = slots.q, ctx = _dqCtx(), src = { engine: 'decoder.js decode + formatResult over elements_meta (+ A.costBasis for cost)' };
     if (!ctx) return _answer('dq', q, 'INCONCLUSIVE', 'the data-question engine is not loaded', null, { sources: src });
-    var d = window.BimDecoder.decode(q, ctx);
+    var d = window.BimDecoder.decode(q, ctx); _plan = d;
     if (!d || d.kind === 'none') return _answer('dq', q, 'INCONCLUSIVE', (d && d.desc) || 'not understood', null, { sources: src });
     _useBump(q);
     console.log('§ASK_DQ_PLAN kind=' + d.kind + ' desc="' + d.desc + '" sql=' + String(d.sql || d.guidSql).replace(/\s+/g, ' ').slice(0, 260) + ' params=' + JSON.stringify(d.params || []).slice(0, 160));
@@ -430,11 +434,11 @@
       if (sg.dq) {   // amber = a question you can ask (your move); green = the answer beside it (the system's) — same decode + SQL as the tap
         var pv = ui.previews && ui.previews[_pvKey(sg.text)];
         return '<div class="ask-q ask-dq" data-k="' + k + '" data-tpl="dq" title="Ask this — the answer beside it is the answer you get" style="padding:5px 10px;font-size:12px;cursor:pointer;color:#ffc107">' +
-          _esc(sg.text) +
+          (A.askBand ? A.askBand(sg) : '') + _esc(sg.text) +
           (pv ? ' <span class="ask-pv" style="margin-left:8px;padding:1px 8px;border-radius:9px;' + (/^No results/.test(pv) ? 'background:rgba(158,158,158,.2);color:#bbb' : 'background:rgba(76,175,80,.22);color:#a5d6a7') + '">' + _esc(pv) + '</span>' : '') + '</div>';
       }
       return '<div class="ask-q" data-k="' + k + '" data-tpl="' + sg.tpl + '" title="' + _esc(sg.available ? 'Run this question' : sg.reason) + '" style="padding:5px 10px;font-size:12px;' +
-        (sg.available ? 'cursor:pointer;color:#e0f7fa' : 'opacity:0.4;cursor:not-allowed') + '">' + (k === 0 && sg.available ? '\u21B5 ' : '') + _esc(sg.text) +
+        (sg.available ? 'cursor:pointer;color:#e0f7fa' : 'opacity:0.4;cursor:not-allowed') + '">' + (k === 0 && sg.available ? '\u21B5 ' : '') + (A.askBand ? A.askBand(sg) : '') + _esc(sg.text) +
         (sg.available ? '' : ' <span style="font-size:10px">— ' + _esc(sg.reason) + '</span>') + '</div>';
     }).join('') || '<div style="padding:6px 10px;font-size:11px;opacity:0.7">' + _esc(ui.hint || 'No question fits those words — try: cost MEP · schedule Level 1 · clash ARC MEP · largest room · exit · count') + '</div>';
     ui.answers.innerHTML = A.askAnswers.map(function (a, i) {
@@ -490,6 +494,7 @@
         var sg = todo.shift(), t0 = performance.now();
         var r = window.BimDecoder.previewOf(sg.text, ctx, function (sql, p) { return A.db.exec(sql, p || []); });
         ui.previews[_pvKey(sg.text)] = r ? r.text : '';
+        if (A.askOnPreview) A.askOnPreview(sg);   // §G18 (9)(c): the row's band (find_talk.js) is counted in the same step
         console.log('§ASK_DQ_PREVIEW ms=' + (performance.now() - t0).toFixed(1) + ' "' + sg.text + '" -> ' + (r ? r.text : '(none)'));
         _render();
         requestAnimationFrame(step);
@@ -537,7 +542,9 @@
       });
     };
     A.askSetMode = setMode;
+    A._askTalk = { ctx: _dqCtx, scope: _scopeNow, suggestions: function () { return ui.suggestions; } };   // §G18 (9)(c): what find_talk.js reads (no copy of Find's state)
     setMode(false);
+    if (window.FindTalk && window.FindTalk.mount) { try { window.FindTalk.mount(A, panel, pane); } catch (eTk) { console.warn('§FIND_TALK_ERR ' + eTk.message); } }
     console.log('§ASK_MOUNT templates=' + CATALOG.length + ' grammar=' + !!window.FindAskGrammar);
   }
 

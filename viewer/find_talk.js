@@ -1,0 +1,230 @@
+// Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+// SPDX-License-Identifier: MIT
+// ⚠ DO NOT REMOVE — viewer/find_talk.js: BIM Find ▸ Ask takes Talk (prompts/NLP_GUIDED_CATEGORIES.md §G18 (9)(c) BUILD SPEC). Witnesses: viewer/tests/witness_find_talk.js (W-FIND-TALK),
+//   viewer/tests/witness_audio_mode.js (W-AUDIO-MODE), probe viewer/tests/probe_find_talk.js — READ THEIR LOGS. Same pattern as erp/howto_talk.js: NO second answer engine — Find's own askRun answers,
+//   nl/voice.js is the ONE voice adapter (fetched on the first pill tap), the sentence / keyword / band rules are common/talk/talk_core.js. This file is the facade voice.js talks to + the pill,
+//   the bands on Find's rows and the three sizes (open → pill → pure audio). Loaded in Find's lazy bundle (0 boot bytes). A live mic is never invisible.
+(function (root) {
+  'use strict';
+  var TC0 = null; function TCf() { return TC0 || (TC0 = (root && root.TalkCore) || (typeof require === 'function' ? require('../common/talk/talk_core.js') : null)); }
+  function low(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+  var SIZE_KEY = 'bim_find_talk_size_v1', SIZES = ['open', 'pill', 'audio'];
+  // the size is remembered per device; anything else stored reads as open
+  function readSize(store) { var v = null; try { v = store && store.getItem(SIZE_KEY); } catch (e) { v = null; } return SIZES.indexOf(v) >= 0 ? v : 'open'; }
+  function writeSize(store, v) { try { if (store && SIZES.indexOf(v) >= 0) store.setItem(SIZE_KEY, v); } catch (e) { /* private mode */ } }
+  // THE visibility rule — what is on screen for a size (§G18 (9)(c) "the three sizes"). The DOM follows this; W-AUDIO-MODE judges it over the whole table.
+  //   panel: the Find panel is shown only in `open` · pill: the Talk pill is visible in `pill`, or in `open` while the panel is shown AND Ask mode is on ·
+  //   dot: the minimal listening indicator — shown iff the microphone is on and no pill is visible (a live mic is never invisible).
+  function visible(size, listening, panelShown, askActive) {
+    var panel = size === 'open' && !!panelShown, pill = size === 'pill' || (size === 'open' && !!panelShown && !!askActive), dot = !!listening && !pill;
+    return { panel: panel, pill: pill, dot: dot };
+  }
+  // the walk (the voice offering the choices one by one) runs whenever the speaker is on, in every size (the ERP's rule; the speaker toggle is the user's control)
+  function walkWhen(size, speaker) { return !!speaker; }
+  // the map's band for a row: n elements of the building's N (the NL map's log scale) — null n = no band (a cost is priced lazily; an unanswerable question has none)
+  function bandOf(TC, n, N) {
+    if (n == null) return { hue: null, n: null, N: N, label: 'no count' };
+    var hue = TC.bandHue(n, N);
+    return { hue: hue, n: n, N: N, label: fmt(n) + ' element' + (n === 1 ? '' : 's') + ' of ' + fmt(N) };
+  }
+  function fmt(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
+  function totalOf(ctx) { var c = (ctx && ctx.classCounts) || {}; return Object.keys(c).reduce(function (a, k) { return a + c[k]; }, 0); }
+  // the swatch HTML for a row: a band (colour = share, exact count in title + aria-label) · an action (outlined) · none (dashed)
+  function swatch(kind, b) {
+    var t = kind === 'act' ? 'action: runs an engine' : b && b.hue != null ? b.label : kind === 'dq' ? 'no count (priced lazily or not countable)' : 'no count';
+    var cls = 'ft-band' + (kind === 'act' ? ' act' : b && b.hue != null ? '' : ' none'), st = kind !== 'act' && b && b.hue != null ? ' style="background:hsl(' + b.hue + ' ' + (b.n > 0 ? '70%' : '78%') + ' 52%)"' : '';
+    return '<span class="' + cls + '"' + st + ' title="' + t + '" aria-label="' + t + '"></span>';
+  }
+
+  // how many elements a question's OWN decoded answer covers — the NL map's rule (talk_core.elementsOf); null = not counted (a cost is priced lazily, a derived volume reads geometry, a refusal has none).
+  //   A list counts through its count SQL (no guid fetch), as Find's own preview does.
+  function countOfTerm(BD, TC, exec, ctx, text) {
+    var d = BD.decode(text, ctx); if (!d || d.refuse || d.kind === 'none' || d.kind === 'cost' || d.kind === 'derived') return null;
+    if (d.kind === 'list') { var r = exec(d.countSql, d.countParams || []); return (r && r[0] && r[0].values[0] && r[0].values[0][0]) || 0; }
+    return TC.elementsOf(d, BD.formatResult(d, exec, {}));
+  }
+  // list 2's decoder part: the box's own first list (40) + EVERY "how many <class>" / "show <class>" the decoder answers here (a spoken class need not be among the biggest twelve); each is decode-checked by suggest
+  function dqTermsOf(BD, ctx) {
+    var seen = {}, dq = []; [BD.suggest('', ctx, { max: 40 }), BD.suggest('how many', ctx, { max: 300 }), BD.suggest('show', ctx, { max: 300 })].forEach(function (l) { l.forEach(function (x) { if (!seen[x.q]) { seen[x.q] = 1; dq.push({ t: x.q, dq: x.kind }); } }); });
+    return dq;
+  }
+  // list 2 = the decoder questions + what Find's box lists NOW (so list 1 ⊆ list 2) + the grammar sentences Find offers (actions); case-folded, no duplicates
+  function termsOf(dq, sugg, gram) {
+    var seen = {}, out = []; function add(t, extra) { var k = low(t); if (t && !seen[k]) { seen[k] = 1; out.push(Object.assign({ t: t }, extra)); } }
+    (dq || []).forEach(function (x) { add(x.t, { dq: x.dq }); });
+    (sugg || []).forEach(function (sg) { if (sg.available) add(sg.text, sg.dq ? { dq: sg.dq } : { act: true, sg: sg }); });
+    (gram || []).forEach(function (sg) { if (sg.available) add(sg.text, { act: true, sg: sg }); });
+    return out;
+  }
+
+  // ── the facade voice.js talks to (S.base · flat · ask · sayOf · choicesNow · consequenceOf) — PURE ──
+  // o: { terms() → [{t, act?}], run(t) → Promise<ans>, keyOf?(t) → element-set key, showMenu(), clear(), close(), log(s), now(), mut }
+  //   ans = Find's own answer { verdict OK|INCONCLUSIVE|VACUOUS, summary, plan? (the decoder plan, a decoder question only) }
+  function facade(o) {
+    var TC = TCf(), KEYS = TC.KEYS, log = o.log || function () {}, now = o.now || function () { return Date.now(); }, CLOSER = TC.closer({ now: function () { return now(); }, mut: o.mut });
+    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0;
+    function termList() { return (o.terms() || []).filter(function (x) { return x && x.t; }); }
+    function flat() { var seen = {}, out = []; termList().map(function (x) { return x.t; }).concat(KEYS).forEach(function (t) { var k = low(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
+    function termOf(q) { var l = low(q); return termList().filter(function (x) { return low(x.t) === l; })[0] || null; }
+    // an answer → the turn voice.js speaks: the SAME sentence the NL tab says for a decoder answer (talk_core.sentenceOf), else the first clause of the answer's own summary (talk_core.sayOf)
+    function turnOf(q, ans) {
+      if (!ans) return { kind: 'refusal', q: q, text: 'No answer.', alts: [] };
+      if (ans.verdict === 'INCONCLUSIVE') return { kind: 'refusal', q: q, text: ans.summary, alts: [] };
+      return { kind: 'answer', q: q, verdict: ans.verdict, summary: ans.summary, text: ans.summary, sentence: TC.sentenceOf(ans.plan, { summary: ans.summary }) };
+    }
+    async function ask(q) {
+      q = String(q == null ? '' : q).trim(); if (!q) return null; var kw = TC.keywordOf(q), cs = CLOSER.step(kw === 'close');
+      if (cs === 'disarmed') log('§FIND_TALK close disarmed');
+      if (cs === 'armed') { log('§FIND_TALK close armed'); return lastTurn = { kind: 'info', q: q, text: 'Say it again to close everything.' }; }
+      if (cs === 'go') { log('§FIND_TALK close go'); if (o.close) o.close(); return lastTurn = { kind: 'close', q: q, text: 'Closing.' }; }
+      if (kw === 'menu') { if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
+      if (kw === 'reset') { lastAsked = null; lastTurn = null; if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
+      if (kw === 'what') { var cn = choicesNow(), ch = cn.length ? cn : termList().map(function (x) { return x.t; }); return lastTurn = { kind: 'info', q: q, choices: ch, text: 'You can say a question about this building.' }; }
+      var x = termOf(q);
+      if (!x) { var alts = TC.narrowTerms(q, termList().map(function (y) { return y.t; }), 3); log('§FIND_TALK refuse ' + JSON.stringify(q)); return lastTurn = { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: alts }; }
+      var ans; running++; try { ans = await o.run(x.t); } finally { running--; }
+      var t = turnOf(q, ans); lastAsked = { t: x.t, key: o.keyOf ? o.keyOf(x.t) : null };
+      log('§FIND_TALK ask ' + JSON.stringify(q) + ' -> ' + (ans ? ans.verdict : 'none') + ' ' + JSON.stringify(TC.sayOf(t)));
+      return lastTurn = t;
+    }
+    function sayOf(t) { return TC.sayOf(t); }
+    // the walk's list: the refusal's alternatives, else Find's own questions minus the one just answered and minus any that selects the SAME element set (W-NL-SAY Y6's rule)
+    function choicesNow(n) {
+      if (lastTurn && lastTurn.kind === 'refusal' && lastTurn.alts && lastTurn.alts.length) return lastTurn.alts.slice(0, n || 12);
+      return termList().map(function (x) { return x.t; }).filter(function (t) {
+        if (!lastAsked) return true; if (low(t) === low(lastAsked.t)) return false;
+        if (o.keyOf && lastAsked.key) { var k = o.keyOf(t); if (k && k === lastAsked.key) return false; } return true; }).slice(0, n || 12);
+    }
+    // a question TYPED or TAPPED in Find while a voice session is on is spoken too (the ERP's rule 4): sess = { listening, speaker }; ans = the answer Find just made
+    function typed(q, sess, ans) {
+      sess = sess || {}; var why = o.mut === 'typedSilent' || !sess.listening ? 'no-session' : !sess.speaker ? 'speaker-off' : 'listening';
+      log('§FIND_TALK typed spoken=' + (why === 'listening' ? 'yes' : 'no') + ' reason=' + why); if (why !== 'listening') return { spoken: false, reason: why };
+      return { spoken: true, reason: why, text: TC.sayOf(turnOf(q, ans)) };
+    }
+    return { S: S, flat: flat, ask: ask, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: function () { return 'safe'; }, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
+  }
+
+  // ── the page part: the Talk pill, the sizes, the bands (browser only) ──
+  var ICON_TALK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></svg>';
+  var ICON_SPK_ON = '<svg class="on" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path d="M16 9a5 5 0 0 1 0 6" /><path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg>';
+  var ICON_SPK_OFF = '<svg class="off" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /><path d="m16.5 14.5 5-5" /><path d="m16.5 9.5 5 5" /></svg>';
+  var ICON_UP = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6" /></svg>';
+  var ICON_DOWN = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>';
+  var ICON_AUDIO = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3" /><path d="M6 6v11" /><path d="M10 3v18" /><path d="M14 8v7" /><path d="M18 5v13" /><path d="M22 10v3" /></svg>';
+  var CSS =
+    '#find-talk-row{display:flex;align-items:center;gap:6px;padding:4px 10px}#find-talk-row[hidden]{display:none}' +
+    '#find-talk-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid rgba(79,195,247,.4);border-radius:999px;background:rgba(10,10,30,.55);color:#4fc3f7;font:12px system-ui,sans-serif;cursor:pointer}' +
+    '#find-talk-pill svg{width:14px;height:14px}#find-talk-pill .wave{display:inline-flex;align-items:center;gap:2px;height:16px}' +
+    '#find-talk-pill .wave i{display:block;width:3px;height:16px;border-radius:2px;background:#8a949e;transform:scaleY(.2);will-change:transform}' +
+    '#find-talk-pill.listening{border-color:#4fc3f7}#find-talk-pill.listening .wave i{background:#4fc3f7}#find-talk-spk{background:none;border:0;padding:0 0 0 4px;color:inherit;cursor:pointer;display:inline-flex}' +
+    '#find-talk-spk .off{display:none}#find-talk-spk.mute .on{display:none}#find-talk-spk.mute .off{display:inline}' +
+    '#find-talk-row .ft-size{background:none;border:1px solid rgba(255,255,255,.2);border-radius:6px;color:#ccc;cursor:pointer;padding:2px 5px;display:inline-flex}#find-talk-row .ft-size[hidden]{display:none}' +
+    '#find-talk-float{position:fixed;top:54px;right:70px;z-index:210;display:none;border-radius:999px;background:rgba(10,10,30,.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.15)}' +
+    '@media (max-width:600px){#find-talk-float{top:60px;right:8px}}' +
+    '#find-talk-dot{position:fixed;top:54px;right:70px;z-index:210;display:none;width:12px;height:12px;border-radius:50%;background:#f44336;border:2px solid #fff;box-sizing:content-box;cursor:pointer;padding:0}' +
+    '@media (max-width:600px){#find-talk-dot{top:60px;right:8px}}' +
+    '#find-panel.ft-folded{display:none !important}' +
+    '.ft-band{display:inline-block;flex:0 0 auto;width:10px;height:10px;margin-right:6px;border-radius:3px;background:#c9d1d9;box-sizing:border-box;vertical-align:baseline}.ft-band.act{background:none;border:2px solid currentColor}.ft-band.none{background:none;border:1px dashed #8a949e}';
+
+  function mount(A, panel, pane) {
+    var W = root, D = W.document, TC = TCf(), T = A._askTalk; if (!T || !pane || D.getElementById('find-talk-row')) return false;
+    var BD = W.BimDecoder, store = W.localStorage, size = readSize(store), vc = null, loading = null, raf = 0, bandCache = {}, totalN = null, bandMs = 0, bandCount = 0, skipFirstOpen = size !== 'open';
+    var st = D.createElement('style'); st.id = 'find-talk-style'; st.textContent = CSS; D.head.appendChild(st);
+    var row = D.createElement('div'); row.id = 'find-talk-row';
+    row.innerHTML = '<button type="button" id="find-talk-pill" title="Talk: ask Find by voice" aria-label="Talk">' + ICON_TALK +
+      '<span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="find-talk-txt">Talk</span><span id="find-talk-spk" role="button" aria-label="Speaker">' + ICON_SPK_ON + ICON_SPK_OFF + '</span></button>' +
+      '<button type="button" class="ft-size" id="find-talk-s-pill" title="Fold Find to the Talk pill" aria-label="Fold to the Talk pill">' + ICON_DOWN + '</button>' +
+      '<button type="button" class="ft-size" id="find-talk-s-open" title="Open Find" aria-label="Open Find">' + ICON_UP + '</button>' +
+      '<button type="button" class="ft-size" id="find-talk-s-audio" title="Audio only: fold Find away, keep listening" aria-label="Audio only">' + ICON_AUDIO + '</button>';
+    var flt = D.createElement('div'); flt.id = 'find-talk-float'; D.body.appendChild(flt);
+    var dot = D.createElement('button'); dot.type = 'button'; dot.id = 'find-talk-dot'; dot.setAttribute('aria-label', 'Microphone on — tap to stop'); dot.title = 'Microphone on — tap to stop'; D.body.appendChild(dot);
+    pane.insertBefore(row, pane.firstChild);
+    var $ = function (id) { return D.getElementById(id); }, bars = [].slice.call(row.querySelectorAll('.wave i')), pill = $('find-talk-pill'), spkEl = $('find-talk-spk');
+    var calm = W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var spk = function () { try { return W.localStorage.getItem('bim_nl_speaker_v1') !== 'off'; } catch (e) { return true; } };
+    function paintSpk() { spkEl.classList.toggle('mute', !spk()); } paintSpk();
+    function listening() { var s = vc && vc.state ? vc.state() : null; return !!(s && s.phase === 'listening'); }
+    function panelShown() { return panel.style.display === 'block'; }
+    // ── render: the ONE rule (visible) → the DOM ──
+    var lastSig = '', mine = false;
+    function ensureOpen() { if (!panelShown() && typeof A.openFindPanel === 'function') A.openFindPanel(''); }
+    function render(why) {
+      var V = visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive());
+      panel.classList.toggle('ft-folded', size !== 'open'); if (size !== 'open' && panelShown()) { mine = true; panel.style.display = 'none'; mine = false; }   // folded = hidden by us (closeFindPanel is NOT called: Find's state is kept), so the toolbar's Find button opens it again in ONE click
+      var inFloat = size === 'pill'; if (inFloat && row.parentNode !== flt) flt.appendChild(row); else if (!inFloat && row.parentNode !== pane) pane.insertBefore(row, pane.firstChild);
+      flt.style.display = size === 'pill' ? 'block' : 'none'; row.hidden = size === 'audio';
+      $('find-talk-s-pill').hidden = size !== 'open'; $('find-talk-s-open').hidden = size === 'open'; $('find-talk-s-audio').hidden = size === 'audio';
+      dot.style.display = V.dot ? 'block' : 'none';
+      var sig = size + '|' + V.panel + V.pill + V.dot; if (sig !== lastSig) { lastSig = sig; console.log('§FIND_TALK size ' + size + ' panel=' + (V.panel ? 1 : 0) + ' pill=' + (V.pill ? 1 : 0) + ' dot=' + (V.dot ? 1 : 0) + (why ? ' (' + why + ')' : '')); }
+      pill.classList.toggle('listening', listening()); $('find-talk-txt').textContent = listening() ? 'Listening' : 'Talk';
+      if (listening() && !raf) raf = W.requestAnimationFrame(wave);
+    }
+    function setSize(to, why) { if (SIZES.indexOf(to) < 0 || to === size) { render(why); return; } var from = size; size = to; writeSize(store, to); console.log('§FIND_TALK size ' + from + '→' + to + ' (' + (why || 'user') + ')'); lastSig = ''; render(why); }
+    function wave(t) {   // the waveform runs ONLY while listening (the ERP's rule): compositor-only scaleY, steady bars under reduced motion
+      raf = 0; if (!listening()) { bars.forEach(function (b) { b.style.transform = 'scaleY(.2)'; }); return; }
+      var lv = vc.level ? vc.level() : null;
+      bars.forEach(function (b, i) { var k = calm ? 0.55 : lv != null ? 0.15 + 0.85 * Math.min(1, lv) * (0.55 + 0.45 * Math.abs(Math.sin(t / 140 + i * 0.9))) : 0.25 + 0.55 * Math.abs(Math.sin(t / 220 + i * 0.8)); b.style.transform = 'scaleY(' + k.toFixed(3) + ')'; });
+      raf = W.requestAnimationFrame(wave);
+    }
+    // ── the terms (list 2) over THIS building and scope: the decoder's own questions + the grammar sentences Find offers now + what the box lists + the keywords ──
+    var termMemo = { key: null, dq: [] }, gram = [];
+    function ctx() { return T.ctx(); }
+    function dqTerms() {
+      var c = ctx(); if (!c || !BD) return []; var key = A.activeBuilding + '|' + JSON.stringify(c.scope || null);
+      if (termMemo.key !== key) { var t0 = Date.now(); termMemo = { key: key, dq: dqTermsOf(BD, c) }; console.log('§FIND_TALK terms dq=' + termMemo.dq.length + ' ms=' + (Date.now() - t0)); }
+      return termMemo.dq;
+    }
+    function termsNow() { return termsOf(dqTerms(), T.suggestions(), gram); }
+    function refreshGrammar() { return A.askSuggest('').then(function (list) { gram = (list || []).filter(function (sg) { return !sg.dq; }); return list; }).catch(function () { return []; }); }
+    function keyOfTerm(t) { try { var c = ctx(); return c && BD ? TC.setKey(BD.decode(t, c)) : null; } catch (e) { return null; } }
+    // ── the bands on Find's rows: n = the elements the row's OWN decoded answer covers (talk_core.elementsOf, the NL map's rule), N = the building's total ──
+    function total() { if (totalN == null || totalN.b !== A.activeBuilding) totalN = { b: A.activeBuilding, n: totalOf(ctx()) }; return totalN.n; }
+    function bandKey(sg) { return JSON.stringify(T.scope()) + '|' + sg.text; }
+    function countOf(sg) { return countOfTerm(BD, TC, function (q, p) { return A.db.exec(q, p || []); }, ctx(), sg.text); }
+    A.askOnPreview = function (sg) {
+      if (!sg || !sg.dq) return; var k = bandKey(sg); if (k in bandCache) return; var t0 = performance.now(), n = null;
+      try { n = countOf(sg); } catch (e) { n = null; }
+      bandCache[k] = bandOf(TC, n, total()); bandMs += performance.now() - t0; bandCount++;
+      console.log('§FIND_TALK band ' + JSON.stringify(sg.text) + ' n=' + (n == null ? 'none' : n) + ' N=' + total() + ' hue=' + bandCache[k].hue);
+    };
+    A.askBand = function (sg) { if (!sg) return ''; if (sg.dq) return swatch('dq', bandCache[bandKey(sg)]); if (sg.tpl && sg.available) return swatch('act', null); return ''; };
+    A._askBands = function () { return bandCache; };
+    // ── the voice: fetched on the first pill tap (nl/voice.js, voice_vosk.js unchanged) ──
+    function load(src) { return new Promise(function (res, rej) { var s = D.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error(src + ' not loaded')); }; D.head.appendChild(s); }); }
+    function runTerm(t) { var x = F.termOf(t); return x && x.sg ? A.askRun(x.sg) : A.askRun({ tpl: 'dq', text: t, slots: { q: t }, available: true, dq: (x && x.dq) || 'count' }); }
+    function showMenu() { setSize('open', 'menu'); ensureOpen(); if (A.askSetMode) A.askSetMode(true); }
+    var F = facade({ terms: termsNow, run: runTerm, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
+      clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
+      close: function () { if (vc) vc.stop(); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 1200); } });
+    W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive()); }, bands: function () { return bandCache; }, total: total };
+    function ensure() {
+      if (vc) return Promise.resolve(vc);
+      var test = W.__findTalkTest || null;   // the documented test seam: a stub engine + a recording speaker (a headless browser has no recogniser) — never set in production
+      return loading || (loading = (W.NLVoice ? Promise.resolve() : load('../nl/voice.js').then(function () { return load('../nl/voice_vosk.js'); })).then(function () {
+        var V = W.NLVoice, VK = W.NLVoiceVosk, d = V.detect(W), useVosk = !test && VK && VK.conf(W).modelUrl;
+        var engine = test && test.engine ? test.engine : useVosk ? VK.create({ window: W, spoken: V.spoken, log: function (s) { console.log(s); }, consent: function (x) { return Promise.resolve(W.confirm('Voice needs a one-time download of the English speech model (' + x.size + '). It is kept in this browser, so voice then works offline. Download now?')); } }) : null;
+        vc = V.create({ core: F, engine: engine, preferNative: !test, SR: d.SR, SRPhrase: d.SRPhrase, say: test && test.say ? test.say : V.speakWith(W, { log: function (s) { console.log(s); } }), canSpeak: spk, walkWhen: function () { return walkWhen(size, spk()); },
+          walkWait: test && test.walkWait, log: function (s) { console.log(s); }, ask: function (t) { return F.ask(t); },
+          unfold: function (t) { var nm = $('find-name'); if (nm && A.askIsActive && A.askIsActive()) { nm.value = t; nm.dispatchEvent(new W.Event('input', { bubbles: true })); } },   // Find's OWN list narrows live (one list-1 implementation)
+          onState: function () { render('voice'); } });
+        console.log('§FIND_TALK voice ready engine=' + (engine ? (test ? 'test' : 'vosk') : 'webspeech')); return vc; }));
+    }
+    spkEl.addEventListener('click', function (e) { e.stopPropagation(); try { W.localStorage.setItem('bim_nl_speaker_v1', spk() ? 'off' : 'on'); } catch (x) { /* private mode */ } paintSpk(); if (vc && !spk()) vc.walk([]); });
+    pill.addEventListener('click', function () { ensure().then(function (v) { var on = listening(); console.log('§FIND_TALK pill tap -> ' + (on ? 'stop' : 'start')); return Promise.resolve(on ? v.stop() : v.start()).then(function () { render('tap'); }, function () { render('tap'); }); }).catch(function (e) { console.log('§FIND_TALK voice_err ' + e.message); }); });
+    dot.addEventListener('click', function () { console.log('§FIND_TALK dot tap -> stop'); if (vc) vc.stop(); render('dot'); });
+    $('find-talk-s-pill').addEventListener('click', function () { setSize('pill', 'user'); });
+    $('find-talk-s-open').addEventListener('click', function () { setSize('open', 'user'); ensureOpen(); });
+    $('find-talk-s-audio').addEventListener('click', function () { setSize('audio', 'user'); });
+    // a question TYPED or TAPPED in Find while the pill is Listening is spoken (not the voice's own run — voice.js speaks that reply itself)
+    A.askOnAnswer = function (ans, sent) { if (F.running()) return; var r = F.typed(sent && sent.text, { listening: !!vc && listening(), speaker: spk() }, ans); if (r && r.spoken && vc) vc.speak(r.text); };
+    // the panel / Ask mode changing re-renders; an explicit open of Find while folded restores it (the first open after mount keeps the remembered size)
+    var wasShown = panelShown();
+    if (W.MutationObserver) { var mo = new W.MutationObserver(function () { var s = panelShown(); if (mine) return; if (s && !wasShown && size !== 'open') { if (skipFirstOpen) skipFirstOpen = false; else setSize('open', 'find-opened'); } render('observe'); wasShown = panelShown(); });
+      mo.observe(panel, { attributes: true, attributeFilter: ['style', 'class'] }); mo.observe(pane, { attributes: true, attributeFilter: ['style'] }); }
+    refreshGrammar().then(function () { console.log('§FIND_TALK ready terms=' + termsNow().length + ' size=' + size); render('mount'); });
+    render('mount'); return true;
+  }
+  var api = { countOfTerm: countOfTerm, dqTermsOf: dqTermsOf, termsOf: termsOf, facade: facade, mount: mount, visible: visible, walkWhen: walkWhen, bandOf: bandOf, totalOf: totalOf, swatch: swatch, readSize: readSize, writeSize: writeSize, SIZES: SIZES, SIZE_KEY: SIZE_KEY };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.FindTalk = api;
+})(typeof window !== 'undefined' ? window : null);
