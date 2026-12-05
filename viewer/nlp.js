@@ -981,37 +981,59 @@ function setupNlp(A) {
   }
   A.toggleNlp = toggleBar;
 
-  // ── G18 (4) "Talk" (prompts/NLP_GUIDED_CATEGORIES.md §G18 (4); witness nl/tests/witness_nl_sheet.js W-NL-SHEET): the ONE way into the NL from this tab.
-  //   Desktop → the NL tab (reused by name). Phone (config.js window._caps.phone) → a bottom panel holding ONE same-site iframe of nl/index.html?sheet=1:
-  //   the NL code stays in nl/, the link is the existing bim-nl port (frame and page are two contexts of the same site, both on screen, neither frozen).
-  //   Created on the first open only; close HIDES it (conversation kept) and stops its voice; reopen shows the same frame. ?mut=newtab = W-NL-SHEET's mutant.
-  let _nlSheet = null;
+  // ── G18 (4)+(5) "Talk" (prompts/NLP_GUIDED_CATEGORIES.md §G18 (4)(5); witness nl/tests/witness_nl_sheet.js W-NL-SHEET): the ONE way into the NL from this tab.
+  //   Desktop → the NL tab (reused by name). Phone (config.js window._caps.phone) → ONE same-site iframe of nl/index.html?sheet=1, in one of two states the FRAME
+  //   asks for (postMessage {nlSheet:'open'|'btn'|'hide'}, same origin, from that frame only): 'open' = a bottom panel, and the 3D view's centre moves up into the
+  //   uncovered part (camera view offset = half the panel's height); 'btn' = the frame shrinks to a small Talk pill (its waveform moves while listening), the view
+  //   offset is cleared; 'hide' = gone (✕), voice stopped. The frame is created on the first open only; the conversation is kept. ?mut=newtab = W-NL-SHEET's mutant.
+  let _nlSheet = null, _nlMode = null;
+  const _NL_PILL = { w: 176, h: 58 };
   function _heapMB() { const m = performance && performance.memory; return m ? Math.round(m.usedJSHeapSize / 1048576) : null; }
+  function _nlFrame() { return document.getElementById('nl-sheet-frame'); }
+  function _nlViewOffset(px) {   // px = the panel's height covering the canvas bottom; 0 = clear
+    const c = A.camera; if (!c || !c.setViewOffset) return;
+    if (px > 0) c.setViewOffset(window.innerWidth, window.innerHeight, 0, Math.round(px / 2), window.innerWidth, window.innerHeight);
+    else if (c.view && c.view.enabled) c.clearViewOffset(); else return;
+    c.updateProjectionMatrix(); if (A.markDirty) A.markDirty();
+    console.log('[NLP2026] §NL_SHEET view_offset y=' + (px > 0 ? Math.round(px / 2) : 0));
+  }
+  function _nlApply(m) {
+    if (!_nlSheet) return; _nlMode = m; const p = _nlSheet;
+    if (m === 'hide') { p.style.display = 'none'; _nlViewOffset(0); return; }
+    p.style.display = 'block';
+    if (m === 'btn') { p.className = ''; p.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));width:' + _NL_PILL.w + 'px;height:' + _NL_PILL.h + 'px;z-index:1200;display:block;background:transparent;border:0;padding:0;overflow:visible'; _nlViewOffset(0); }
+    else {   // NOT a .bim-panel: §PANEL-AUTOPLACE would refit it on every reopen (300 px wide, pinned top-left — W-NL-SHEET H5/H8 caught it) and §SHEET would close it on a tap on the model;
+      // the look = the phone panel's (viewer.html `html.is-phone .bim-panel` + the §SHEET bottom-sheet radius), copied
+      p.className = ''; p.style.cssText = 'position:fixed;left:0;right:0;bottom:0;transform:none;height:62vh;height:62dvh;z-index:1200;display:block;padding:0;border-radius:14px 14px 0 0;overflow:hidden;background:rgba(10,10,30,0.92);border:1px solid rgba(255,255,255,0.15);border-bottom:0;box-sizing:border-box';
+      _nlViewOffset(p.getBoundingClientRect().height); }
+  }
+  const _nlOn = (t, f) => { if (typeof window.addEventListener === 'function') window.addEventListener(t, f); };   // a host without events (the witnesses' vm sandbox) simply has no Talk panel
+  _nlOn('message', function (e) {
+    const f = _nlFrame(); if (!f || e.source !== f.contentWindow || e.origin !== location.origin) return;
+    const m = e.data && e.data.nlSheet; if (m !== 'open' && m !== 'btn' && m !== 'hide') return;
+    if (m === 'hide') { closeNlTalk(); return; }
+    _nlApply(m); console.log('[NLP2026] §NL_SHEET state=' + m);
+  });
+  _nlOn('resize', function () { if (_nlMode === 'open' && _nlSheet) _nlViewOffset(_nlSheet.getBoundingClientRect().height); });   // after A._onResize (added earlier): the offset is re-based on the new size
   function openNlTalk() {
     const phone = !!(window._caps && window._caps.phone) && !/[?&]mut=newtab\b/.test(location.search);
     if (!phone) { window.open('../nl/index.html', 'bim_nl'); console.log('[NLP2026] §NL_SHEET newtab'); return; }
     const first = !_nlSheet, h0 = _heapMB();
     if (first) {
-      const p = document.createElement('div'); p.id = 'nl-sheet'; p.className = 'bim-panel';
-      p.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:62vh;height:62dvh;z-index:1200;display:flex;flex-direction:column;padding:0;border-radius:14px 14px 0 0;overflow:hidden';
-      const bar = document.createElement('div'); bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:6px 12px;font-size:13px;flex:0 0 auto';
-      const t = document.createElement('span'); t.textContent = 'Talk';
-      const x = document.createElement('button'); x.id = 'nl-sheet-close'; x.textContent = '✕'; x.title = 'Close (the conversation is kept)'; x.setAttribute('aria-label', 'Close Talk');
-      x.style.cssText = 'background:none;border:0;color:inherit;font-size:18px;min-width:44px;min-height:36px;cursor:pointer';
-      x.onclick = closeNlTalk; bar.appendChild(t); bar.appendChild(x);
+      const p = document.createElement('div'); p.id = 'nl-sheet';
       const f = document.createElement('iframe'); f.id = 'nl-sheet-frame'; f.src = '../nl/index.html?sheet=1'; f.setAttribute('allow', 'microphone'); f.title = 'Talk';
-      f.style.cssText = 'flex:1 1 auto;width:100%;border:0;background:transparent';
-      f.addEventListener('load', function () { setTimeout(function () { console.log('[NLP2026] §NL_SHEET loaded heap_before_open=' + h0 + ' heap_now=' + _heapMB()); }, 3000); }, { once: true });   // the frame's cost, read after it has loaded (the open line is read before)
-      p.appendChild(bar); p.appendChild(f); document.body.appendChild(p); _nlSheet = p;
-    }
-    _nlSheet.style.display = 'flex';
+      f.setAttribute('allowtransparency', 'true'); f.style.cssText = 'width:100%;height:100%;border:0;background:transparent;display:block';
+      f.addEventListener('load', function () { setTimeout(function () { console.log('[NLP2026] §NL_SHEET loaded heap_before_open=' + h0 + ' heap_now=' + _heapMB()); }, 3000); }, { once: true });   // the frame's cost, read after it has loaded
+      p.appendChild(f); document.body.appendChild(p); _nlSheet = p;
+    } else { try { const w = _nlFrame().contentWindow; if (w && w.__nlSheetMode) w.__nlSheetMode('open'); } catch (e) { /* frame not ready: the app opens it below */ } }
+    _nlApply('open');
     console.log('[NLP2026] §NL_SHEET open first=' + first + ' heap_before=' + h0 + ' heap_after=' + _heapMB());
   }
   function closeNlTalk() {
     if (!_nlSheet) return;
     let stopped = false;
-    try { const w = document.getElementById('nl-sheet-frame').contentWindow; if (w && w.__nlVoice) { w.__nlVoice.stop(); stopped = true; } } catch (e) { stopped = false; }   // same site; a frame not loaded yet has no voice
-    _nlSheet.style.display = 'none';
+    try { const w = _nlFrame().contentWindow; if (w && w.__nlVoice) { w.__nlVoice.stop(); stopped = true; } } catch (e) { stopped = false; }   // same site; a frame not loaded yet has no voice
+    _nlApply('hide');
     console.log('[NLP2026] §NL_SHEET close voice_stopped=' + stopped);
   }
   A.openNlTalk = openNlTalk; A.closeNlTalk = closeNlTalk;

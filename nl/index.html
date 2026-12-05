@@ -102,6 +102,23 @@ svg { display: block; }
 body.sheet header h1, body.sheet #split, body.sheet header .legend { display: none; }
 body.sheet header { padding: 4px 8px; gap: 6px; flex-wrap: wrap; }
 body.sheet #status { font-size: 11px; }
+/* G18 (5): the panel's own chrome (handle + close) and the Talk pill — inside the frame, so a tap here is a user action in the page that owns the microphone */
+#sheetBar, #talkPill { display: none; }
+body.sheet #sheetBar { display: flex; align-items: center; justify-content: center; position: relative; height: 28px; flex: 0 0 auto; touch-action: none; }
+#sheetHandle { width: 120px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; }
+#sheetHandle span { width: 40px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.35); }   /* = the viewer's §SHEET grab strip */
+#sheetClose { position: absolute; right: 4px; top: 0; min-width: 44px; height: 28px; background: none; border: 0; color: var(--ink); font-size: 17px; cursor: pointer; }
+body.sheet #oneBld { display: none; }
+body.sheet .tabs .tab { padding: 2px 10px; font-size: 12px; }
+body.sheet #status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+html.sheet-pill, body.sheet.sheet-pill { background: transparent !important; border: 0 !important; padding: 0 !important; }
+body.sheet.sheet-pill > *:not(#talkPill):not(script) { display: none !important; }
+body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; background: var(--glass2); border: 1px solid var(--line); color: var(--ink); font-size: 14px; cursor: pointer; touch-action: none; user-select: none; box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+#talkPill svg { width: 18px; height: 18px; flex: 0 0 auto; }
+#talkPill .wave { display: flex; align-items: center; gap: 3px; height: 30px; }
+#talkPill .wave i { display: block; width: 4px; height: 4px; border-radius: 2px; background: var(--muted); }
+#talkPill.listening .wave i { background: var(--sky); }
+#talkPill.listening { border-color: var(--sky); }
 /* G17 (1c): ONE centred view — the box in the middle, the tree around it (answers left, actions right) */
 #one { flex-direction: column; min-height: 0; }
 #oneWrap { position: relative; flex: 1; min-height: 0; overflow: auto; }
@@ -126,6 +143,8 @@ body.sheet #status { font-size: 11px; }
 </head>
 <body>
 <script>if (/[?&]sheet=1\b/.test(location.search)) document.body.classList.add('sheet');   // G18 (4): set before first paint</script>
+<div id="sheetBar"><div id="sheetHandle" role="button" tabindex="0" aria-label="Swipe down: make Talk a small button" title="Swipe down (or tap) to make Talk a small button"><span></span></div><button id="sheetClose" type="button" aria-label="Close Talk" title="Close (the conversation is kept)">✕</button></div>
+<div id="talkPill" role="button" tabindex="0" aria-label="Talk: tap to listen or stop, swipe up or hold to open" title="Tap: listen / stop · swipe up or hold: open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></svg><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="pillTxt">Talk</span></div>
 <header class="glass">
   <h1>NL</h1>
   <span class="tabs" role="tablist"><button class="tab on" id="tabOne" role="tab" title="the box in the middle, the tree around it">One</button><button class="tab" id="tabTalk" role="tab">Talk</button><button class="tab" id="tabMap" role="tab">Map</button></span>
@@ -339,6 +358,47 @@ body.sheet #status { font-size: 11px; }
         else if (e.kind === 'confirm') say('say “yes” to run ' + e.term, 'var(--sky)'); else if (e.kind === 'ran') say('heard → “' + e.term + '”', 'var(--green)'); else if (e.kind === 'cancelled') say('cancelled'); } });
     $('mic').onclick = () => { if (vc.state().phase === 'listening') { vc.stop(); say('stopped'); } else vc.start(); }; $('oneMic').onclick = $('mic').onclick; window.__nlVoice = vc; }
 
+  // ── G18 (5) the panel's two states inside an app (prompts/NLP_GUIDED_CATEGORIES.md §G18 (5); witness nl/tests/witness_nl_sheet.js): open ⇄ button. The frame decides on the gesture and asks
+  //    its app to resize (postMessage, same site only); the app's "Talk" row asks for 'open' through window.__nlSheetMode. The pill's waveform moves with the microphone level
+  //    (the offline engine's RMS) while listening; with no level (Web Speech) it moves on its own; reduced motion → steady bars. Everything reads window.__nlVoice at call time.
+  if (document.body.classList.contains('sheet')) {
+    const host = window.parent !== window ? window.parent : null, pill = $('talkPill'), bars = [...pill.querySelectorAll('.wave i')], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let mode = 'open', raf = 0, lastL = null;
+    const tell = m => { if (host) host.postMessage({ nlSheet: m }, location.origin); };
+    const voice = () => window.__nlVoice || null;
+    function setMode(m, from) {
+      if (m !== 'open' && m !== 'btn') return; mode = m;
+      document.documentElement.classList.toggle('sheet-pill', m === 'btn'); document.body.classList.toggle('sheet-pill', m === 'btn');   // not 'btn': that is the page's button class (it framed the whole page)
+      console.log('§NL_SHEET mode=' + m + ' from=' + (from || 'app')); tell(m);
+      if (m === 'btn') { if (!raf) raf = requestAnimationFrame(wave); } else { draw(); refresh(); }
+    }
+    window.__nlSheetMode = m => setMode(m, 'app');
+    function wave(t) {
+      raf = 0; if (mode !== 'btn') return;
+      const v = voice(), st = v && v.state ? v.state() : null, on = !!(st && st.phase === 'listening'), lv = on && v.level ? v.level() : null;
+      pill.classList.toggle('listening', on); $('pillTxt').textContent = on ? 'Listening' : 'Talk';
+      if (on !== lastL) { lastL = on; console.log('§NL_SHEET pill listening=' + on + ' level=' + (lv == null ? 'none' : 'mic')); }
+      bars.forEach((b, i) => { let h = 4;
+        if (on) h = calm ? 14 : lv != null ? 4 + 26 * Math.min(1, lv) * (0.55 + 0.45 * Math.abs(Math.sin(t / 140 + i * 0.9))) : 6 + 14 * Math.abs(Math.sin(t / 220 + i * 0.8));
+        b.style.height = h.toFixed(1) + 'px'; });
+      raf = requestAnimationFrame(wave);
+    }
+    // the handle: swipe down or tap → button
+    let hy = null; const hd = $('sheetHandle');
+    hd.addEventListener('pointerdown', e => { hy = e.clientY; try { hd.setPointerCapture(e.pointerId); } catch (x) { /* synthetic event */ } });
+    hd.addEventListener('pointerup', e => { if (hy == null) return; const dy = e.clientY - hy; hy = null; if (dy > 30 || Math.abs(dy) < 8) setMode('btn', dy > 30 ? 'swipe' : 'tap'); });
+    hd.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMode('btn', 'key'); } });
+    $('sheetClose').onclick = () => { const v = voice(); if (v && v.stop) v.stop(); tell('hide'); };
+    // the pill: tap → listen / stop · swipe up or hold → open
+    let py = null, held = false, ht = 0;
+    pill.addEventListener('pointerdown', e => { py = e.clientY; held = false; try { pill.setPointerCapture(e.pointerId); } catch (x) { /* synthetic event */ } ht = setTimeout(() => { held = true; setMode('open', 'hold'); }, 550); });
+    pill.addEventListener('pointerup', e => { clearTimeout(ht); if (py == null || held) { py = null; return; } const dy = e.clientY - py; py = null;
+      if (dy < -30) { setMode('open', 'swipe'); return; }
+      const v = voice(); if (!v) return; const on = v.state && v.state().phase === 'listening';
+      console.log('§NL_SHEET pill tap -> ' + (on ? 'stop' : 'start')); if (on) v.stop(); else v.start(); });
+    pill.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const v = voice(); if (v) { if (v.state().phase === 'listening') v.stop(); else v.start(); } } });
+  }
+
   // ── Map: the lazy hydra over the same state ──
   let mapRoot = null, here = null, SC = 1, follow = true, playing = false;
   const W0 = 220, H0 = 42, GX0 = 54, GY0 = 8, TOP = C.TOP, hashTrail = C.parseTrail(location.hash);
@@ -392,29 +452,36 @@ body.sheet #status { font-size: 11px; }
   // ── G17 (1c): the ONE view — the same tree, laid out around the box ──
   let oneSel = -1, oneLay = null, oneKeep = false;   // oneKeep: a redraw that must not move the user's scroll (the hover glow)
   function drawOne() {
+    if ($('one').classList.contains('on') && !$('oneWrap').clientWidth) return;   // G18 (5): hidden — keep the last drawing; the ResizeObserver lays it out again when it has a size
     const svg = $('osvg'); svg.innerHTML = '';
     if (!mapRoot || !$('one').classList.contains('on')) return;
-    const L = core.layout(mapRoot, { here }); oneLay = L; if (!L) return;
+    const narrow = $('oneWrap').clientWidth < 560 && !/[?&]mut=oldfit\b/.test(location.search);   // G18 (5): a phone-width pane = the outline (W-NL-SHEET H5' mutant: ?mut=oldfit)
+    let boxH = null; if (narrow) { const bx = $('oneBox'); bx.style.width = Math.max(160, $('oneWrap').clientWidth - 32) + 'px'; boxH = bx.offsetHeight || null; }   // the outline is laid out around the box's REAL height (input + answer + chips + Listen), not a 44 px guess
+    const L = core.layout(mapRoot, narrow ? { here, narrow: $('oneWrap').clientWidth - 8, boxH: boxH || undefined } : { here }); oneLay = L; if (!L) return;
     // the box sits in the MIDDLE of the visible pane whatever the tree's size (a small tree once put it under the header): room of at least half the pane on every side
     // zoom to fit AROUND the centred box: one scale s for the whole stage (tree + box), never below 0.55 (beyond that the pane scrolls)
     const wrap = $('oneWrap'), WW = wrap.clientWidth || 800, WH = wrap.clientHeight || 600, pad = 28, keys = new Set(core.trailKeys());
     const reachX = Math.max(-L.bbox.x0, L.bbox.x1) + pad, reachY = Math.max(-L.bbox.y0, L.bbox.y1) + pad;
-    const sc = Math.max(0.55, Math.min(1, (WW / 2) / reachX, (WH / 2) / reachY));
+    const sc = L.mode === 'outline' ? 1 : Math.max(0.55, Math.min(1, (WW / 2) / reachX, (WH / 2) / reachY));
     const ox = Math.max(reachX, (WW / 2) / sc), oy = Math.max(reachY, (WH / 2) / sc);
     svg.setAttribute('width', Math.ceil(2 * ox)); svg.setAttribute('height', Math.ceil(2 * oy));
     const stage = $('oneStage'), sizer = $('oneSizer'); stage.style.transform = 'scale(' + sc + ')'; stage.dataset.s = sc.toFixed(3);
     sizer.style.width = Math.ceil(2 * ox * sc) + 'px'; sizer.style.height = Math.ceil(2 * oy * sc) + 'px';
-    const box = $('oneBox'); box.style.left = ox + 'px'; box.style.top = oy + 'px';
+    const box = $('oneBox'); box.style.left = ox + 'px'; box.style.top = oy + 'px'; box.style.width = L.mode === 'outline' ? L.box.w + 'px' : '';
     const mk = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
     const onPath = new Set(); for (let n = here; n; n = n.parent) onPath.add(n);
     const inner = n => n.side === 'act' ? n.x : n.x + n.w, outer = n => n.side === 'act' ? n.x + n.w : n.x;
-    L.nodes.forEach(c => { const p = c._vp || c.parent; if (!p) return;   // _vp: the visual parent when a deep path is collapsed into a breadcrumb
+    if (L.mode === 'outline') L.nodes.forEach(c => { const p = c._vp || c.parent; if (!p || p.root || p.x == null) return;   // outline: an elbow from the parent's left rail to the child (indent = depth)
+      const x1 = ox + p.x + 7, y1 = oy + (c.y > p.y ? p.y + p.h : p.y), x2 = ox + c.x, y2 = oy + c.y + c.h / 2;
+      mk('path', { class: 'edge' + (onPath.has(c) && onPath.has(p) ? ' path' : ''), d: `M${x1},${y1} L${x1},${y2} L${x2},${y2}` }); });
+    else     L.nodes.forEach(c => { const p = c._vp || c.parent; if (!p) return;   // _vp: the visual parent when a deep path is collapsed into a breadcrumb
       const x1 = ox + (p.root ? (c.side === 'act' ? L.box.w / 2 : -L.box.w / 2) : outer(p)), y1 = oy + (p.root ? 0 : p.y + p.h / 2), x2 = ox + inner(c), y2 = oy + c.y + c.h / 2, mx = (x1 + x2) / 2;
       mk('path', { class: 'edge' + (onPath.has(c) && onPath.has(p) ? ' path' : ''), d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` }); });
     const sel = oneSel >= 0 ? L.cands[oneSel] : null;
     L.nodes.forEach(n => { const g = paintNode(mk, n, ox + n.x, oy + n.y, n.w, n.h, 1, keys, n === sel ? ' sel' : ''); g.addEventListener('click', () => pick(n)); });
     if (!oneKeep) { wrap.scrollLeft = ox * sc - WW / 2; wrap.scrollTop = oy * sc - WH / 2; }   // typing / an answer re-centres the box; a hover glow keeps the user's scroll
   }
+  if (typeof ResizeObserver === 'function') { let rw = -1, rq = 0; new ResizeObserver(() => { const w = $('oneWrap').clientWidth; if (!w) { rw = 0; return; } if (w === rw) return; rw = w; cancelAnimationFrame(rq); rq = requestAnimationFrame(() => drawOne()); }).observe($('oneWrap')); }   // G18 (5): a width change (panel shown, phone rotated) lays the One view out again
   // the glow clears as soon as the pointer is over anything that is not an action (the hover redraw replaces the node under the pointer, so its own mouseleave may never fire)
   $('oneWrap').addEventListener('pointermove', e => { if (!glowMap.size) return; const g = e.target && e.target.closest ? e.target.closest('g.node') : null; if (!(g && /\b(act|offact)\b/.test(g.getAttribute('class')))) doGlow(null); });
   $('oneWrap').addEventListener('pointerleave', () => { if (glowMap.size) doGlow(null); });

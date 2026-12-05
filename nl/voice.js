@@ -104,7 +104,8 @@
       if (norm(t) === 'what can i say') await speak('You can say: ' + core.flat().slice(0, 12).join(', '));
       onState({ kind: 'ran', term: t, heard: heard }); return { kind: 'ran', term: t };
     }
-    var api = { start: start, stop: stop, interim: interim, final: final, gate: gate, state: function () { return { phase: A.phase, reason: A.reason, pending: A.pending }; } };
+    var api = { start: start, stop: stop, interim: interim, final: final, gate: gate, state: function () { return { phase: A.phase, reason: A.reason, pending: A.pending }; },
+      level: function () { return o.engine && o.engine.level ? o.engine.level() : null; } };   // G18 (5): the mic level 0..1 for the waveform; null = the engine has none (Web Speech) → the pill animates without a level
     return api;
   }
   // spoken form of a list-2 term for a closed-grammar recogniser: lower case, digits → words, punctuation dropped

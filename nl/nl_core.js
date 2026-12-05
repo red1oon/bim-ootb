@@ -685,11 +685,29 @@
       return out;
     }
     function boxesOverlap(a, b, gx, gy) { return a.x < b.x + b.w + gx && b.x < a.x + a.w + gx && a.y < b.y + b.h + gy && b.y < a.y + a.h + gy; }
+    // G18 (5) (prompts/NLP_GUIDED_CATEGORIES.md): the phone convention for a tree = an indented outline. The same visible nodes and sides as the ring layout
+    //   (answers / actions); answers stack upward from the box, actions downward, depth = indent. Width = the pane's (o.narrow), so nothing is cut by the frame's edge;
+    //   the pane scrolls vertically. Same return shape as layout(); `mode:'outline'`.
+    function outline(root, vis, o) {
+      var FW = o.narrow, IND = 14, H = o.H || 36, GY = o.gapY != null ? o.gapY : 6, BW = Math.max(160, FW - 24), BH = o.boxH || 44, inV = new Set(vis);
+      var isAct = function (k) { for (var t = k; t && !t.root; t = t.parent) if (t.actions) return true; return false; };
+      var order = []; (function dfs(n) { (n._ch || []).forEach(function (c) { if (inV.has(c)) { order.push(c); dfs(c); } }); })(root);
+      var ans = order.filter(function (n) { return !isAct(n); }), act = order.filter(function (n) { return isAct(n); });
+      function put(n, i, sd, y) { var d = Math.max(0, n.depth - 1); n.side = sd; n.w = BW - d * IND; n.h = H; n.x = -BW / 2 + d * IND; n.y = y; n.r = 0; }
+      var hA = ans.length * (H + GY); ans.forEach(function (n, i) { put(n, i, 'ans', -BH / 2 - GY - hA + i * (H + GY)); });
+      act.forEach(function (n, i) { put(n, i, 'act', BH / 2 + GY + i * (H + GY)); });
+      var placed = ans.concat(act), bb = { x0: -BW / 2, y0: -BH / 2, x1: BW / 2, y1: BH / 2 };
+      placed.forEach(function (n) { bb.y0 = Math.min(bb.y0, n.y); bb.y1 = Math.max(bb.y1, n.y + n.h); });
+      var cands = placed.filter(function (n) { return n.cand; }).sort(function (a, b) { return a.y - b.y; });
+      log('§NL_TAB layout mode=outline width=' + FW + ' nodes=' + placed.length + ' above=' + ans.length + ' below=' + act.length + ' cands=' + cands.length);
+      return { nodes: placed, R: [], overlaps: 0, steps: 0, bbox: bb, cands: cands, box: { w: BW, h: BH }, mode: 'outline' };
+    }
     function layout(root, o) {
       o = o || {}; var W = o.W || 176, H = o.H || 36, GX = o.gapX != null ? o.gapX : 34, GY = o.gapY != null ? o.gapY : 6, SPAN = (o.span || 66) * Math.PI / 180, R0 = o.r0 || 172, BW = o.boxW || 300, BH = o.boxH || 44;
       if (!root) return null;
       var vis = visibleOf(root, o.here), top = root._ch || [], maxD = 0;
       vis.forEach(function (n) { if (n.depth > maxD) maxD = n.depth; });
+      if (o.narrow) return outline(root, vis, o);   // G18 (5): a phone-width pane draws the SAME visible tree as an outline (answers above the box, actions below), never wider than the pane
       function leaves(n) { return n._ch && n._ch.length ? n._ch.reduce(function (s, c) { return s + leaves(c); }, 0) : 1; }
       function side(n, sd) { n.side = sd; (n._ch || []).forEach(function (c) { side(c, sd); }); }
       var isAct = function (k) { for (var t = k; t && !t.root; t = t.parent) if (t.actions) return true; return false; };   // a collapsed path keeps its top branch's side

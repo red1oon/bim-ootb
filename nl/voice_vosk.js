@@ -66,7 +66,8 @@
       try { E.stream = await w.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }); } catch (e) { throw new Error('microphone:' + (e && e.name || e)); }
       build(h.phrases);
       var src = E.ctx.createMediaStreamSource(E.stream), node = E.ctx.createScriptProcessor(4096, 1, 1);   // ScriptProcessor: one code path in every browser; the chunk is posted to the recogniser as-is
-      node.onaudioprocess = function (e) { if (E.rec) { try { E.rec.acceptWaveformFloat(e.inputBuffer.getChannelData(0), E.ctx.sampleRate); } catch (err) { /* recogniser swapped */ } } };
+      node.onaudioprocess = function (e) { var ch = e.inputBuffer.getChannelData(0), q = 0; for (var i = 0; i < ch.length; i += 16) q += ch[i] * ch[i]; E.lvl = Math.min(1, 4 * Math.sqrt(q / (ch.length / 16)));   // G18 (5): the mic level (RMS, every 16th sample, x4 so speech fills the range) drives the Talk pill's waveform
+        if (E.rec) { try { E.rec.acceptWaveformFloat(ch, E.ctx.sampleRate); } catch (err) { /* recogniser swapped */ } } };
       src.connect(node); node.connect(E.ctx.destination); E.node = node;
     };
     // feed a decoded recording instead of the microphone (the witness: Kokoro-spoken phrases). Returns when the audio and a flush are done.
@@ -74,7 +75,8 @@
       E.handlers = h; E.ctx = E.ctx || { sampleRate: sampleRate }; E.ctx.sampleRate = sampleRate; build(h.phrases);
       for (var i = 0; i < samples.length; i += 4096) E.rec.acceptWaveformFloat(samples.subarray(i, Math.min(samples.length, i + 4096)), sampleRate);
     };
-    E.stop = function () { E.gen++; try { if (E.node) E.node.disconnect(); } catch (e) { /* already */ } if (E.stream) E.stream.getTracks().forEach(function (t) { t.stop(); }); if (E.ctx && E.ctx.close) { try { E.ctx.close(); } catch (e) { /* already */ } } if (E.rec) { try { E.rec.remove(); } catch (e) { /* gone */ } } E.rec = E.node = E.stream = null; };
+    E.level = function () { return E.lvl || 0; };   // G18 (5): 0..1, read by the Talk pill each frame
+    E.stop = function () { E.lvl = 0; E.gen++; try { if (E.node) E.node.disconnect(); } catch (e) { /* already */ } if (E.stream) E.stream.getTracks().forEach(function (t) { t.stop(); }); if (E.ctx && E.ctx.close) { try { E.ctx.close(); } catch (e) { /* already */ } } if (E.rec) { try { E.rec.remove(); } catch (e) { /* gone */ } } E.rec = E.node = E.stream = null; };
     return E;
   }
   var api = { create: create, conf: conf, mb: mb, DEFAULT_MODEL_URL: DEFAULT_MODEL_URL };
