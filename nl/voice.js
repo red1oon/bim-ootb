@@ -90,7 +90,7 @@
     // a choice that starts with a doing word is offered as is ("Do you wish to open Sales Order?"); a question is offered as a question ("Do you wish to ask: and on level 1?")
     //   — film take 2026-12-05 heard "Do you wish to and on level 1?" (FILM_NL_TALKBOX PART 3 RESULT, app findings)
     var DO_WORDS = /^(open|new|run|show|select|isolate|hide|go|start|reset|close|print|export|share|turn|set)\b/i;
-    function askLine(item) { return DO_WORDS.test(String(item)) ? 'Do you wish to ' + item + '?' : 'Do you wish to ask: ' + item + '?'; }
+    function askLine(item) { return DO_WORDS.test(String(item)) ? 'Do you want to ' + item + '?' : 'Do you want to ask: ' + item + '?'; }   // owner 2026-12-05: "Does 'do you want to,' sounds better?" — yes
     async function walk(list) {
       list = (list || []).filter(Boolean); walkEnd('restart'); if (!list.length || !canSpeak()) return false;
       A.walk = { list: list, i: 0, timer: 0 }; log('§NL_VOICE walk start n=' + list.length); await refresh().catch(function () {}); walkSay(); return true;

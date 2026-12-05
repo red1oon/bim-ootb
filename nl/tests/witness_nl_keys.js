@@ -49,7 +49,10 @@ const tick = () => new Promise(r => setTimeout(r, 30));
     await r.core.ask('how many doors', 'typed'); const before = r.core.S.log.length; const z = await r.core.ask('reset', 'voice');
     res.K2 = z && z.kind === 'reset' && r.core.S.log.length === 0 && r.core.S.turn === 1 && before > 0; S((res.K2 ? 'PASS' : 'FAIL') + ' K2 "reset": log ' + before + ' → ' + r.core.S.log.length + ', turn ' + r.core.S.turn + ' · spoken ' + JSON.stringify(r.core.sayOf(z)));
     const k6 = ['Menu', 'start over', 'reset', 'shutdown', 'close all'], alw = (r.core.l2().find(g => g.name === 'Always') || { terms: [] }).terms;
-    res.K6 = k6.every(x => alw.indexOf(x) >= 0); S((res.K6 ? 'PASS' : 'FAIL') + ' K6 Always = ' + JSON.stringify(alw)); }
+    res.K6 = k6.every(x => alw.indexOf(x) >= 0); S((res.K6 ? 'PASS' : 'FAIL') + ' K6 Always = ' + JSON.stringify(alw));
+    const fl = r.core.flat(), ctx7 = r.core.ctxNow(), tf = await r.core.ask('Find', 'voice');   // K7 (owner 2026-12-05): "Find" alone = the feature "Find / Navigate"
+    res.K7 = fl.includes('Find') && r.core.keyFor('Find', ctx7) === r.core.keyFor('Find / Navigate', ctx7) && !!tf && tf.kind === 'action' && /Find \/ Navigate/.test(tf.text || tf.name || '');
+    S((res.K7 ? 'PASS' : 'FAIL') + ' K7 "Find" in list 2: ' + fl.includes('Find') + ' · same node as "Find / Navigate" · ask → ' + JSON.stringify(tf && { kind: tf.kind, name: tf.name })); }
   const judgeK3 = (t, n) => t && t.kind === 'info' && /again/.test(t.text) && n === 0;
   { const r = await rig(Core, b); const t = await r.core.ask('shutdown', 'voice'); await tick(); res.K3 = judgeK3(t, r.closes());
     S((res.K3 ? 'PASS' : 'FAIL') + ' K3 one "shutdown": ' + JSON.stringify(t && t.text) + ' · close posted ' + r.closes());
@@ -59,6 +62,6 @@ const tick = () => new Promise(r => setTimeout(r, 30));
     res.K5 = r.closes() === 0 && t.kind === 'info'; S((res.K5 ? 'PASS' : 'FAIL') + ' K5 shutdown · a question · shutdown: close posted ' + r.closes() + ' · last turn ' + JSON.stringify(t.text)); }
   { const r = await rig(Core, b, { mut: 'closeOnFirst' }); const t = await r.core.ask('shutdown', 'voice'); await tick(); const det = !judgeK3(t, r.closes()); if (det) red++;
     S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT closeOnFirst: K3 judge ' + (det ? 'FAILS as it must' : 'passed') + ' · close posted ' + r.closes()); }
-  const ks = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6'], fail = ks.filter(k => res[k] !== true).length, v = red < 1 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
-  S('§W-NL-KEYS checks=6 fail=' + fail + ' red=' + red + '/1 verdict=' + v); fs.writeFileSync(LOGP, outL.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 100);
+  const ks = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7'], fail = ks.filter(k => res[k] !== true).length, v = red < 1 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
+  S('§W-NL-KEYS checks=7 fail=' + fail + ' red=' + red + '/1 verdict=' + v); fs.writeFileSync(LOGP, outL.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 100);
 })().catch(e => { console.log('§W-NL-KEYS ERROR ' + (e && e.stack || e)); process.exit(1); });
