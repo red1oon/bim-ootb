@@ -30,6 +30,8 @@
     });
     return m;
   }
+  // the tables to count: each window's FIRST tab's table that has a client column, once (the NL tree and the ERP How To box's bands both count THESE, §G18 (9)(a))
+  function countTables(dict) { var withCol = new Set(dict.tables || []), want = []; windowsOf(dict.tabs || []).forEach(function (w) { if (w.first && withCol.has(w.first) && want.indexOf(w.first) < 0) want.push(w.first); }); return want; }
   // one statement per batch of existing tables: SELECT 'table', COUNT(*) … UNION ALL …  (the client's rows only)
   function countBatches(tables, clientId) {
     var cid = Number(clientId); if (!isFinite(cid)) cid = 0;
@@ -121,7 +123,7 @@
     windows.forEach(offshootsOf);   // registers every offshoot descriptor now: typing and the glow read them by term, not only after a window is answered
     return { root: rootNode, N: N, windows: windows, feats: feats, winBy: winBy, offBy: offBy, offshootsOf: offshootsOf, docPids: docPid, stats: stats, bandMax: bandMax, menuPids: menuPids, pinfo: pinfo };
   }
-  var api = { SQL: SQL, readDict: readDict, windowsOf: windowsOf, countBatches: countBatches, build: build, termsOf: termsOf, leafKey: leafKey, isFolder: isFolder, KIND_WORD: KIND_WORD };
+  var api = { SQL: SQL, readDict: readDict, windowsOf: windowsOf, countTables: countTables, countBatches: countBatches, build: build, termsOf: termsOf, leafKey: leafKey, isFolder: isFolder, KIND_WORD: KIND_WORD };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.NLErp = api;
 })(typeof window !== 'undefined' ? window : null);

@@ -16,7 +16,7 @@ const rd = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const SRC = { panels: rd('viewer/panels.js'), tools: rd('viewer/tools.js'), measure: rd('viewer/measure.js'), maxq: rd('viewer/maxq_start.js'), html: rd('viewer/viewer.html'), pc: rd('viewer/panel_controls.js'), port: rd('viewer/panel_controls_port.js'), nlp: rd('viewer/nlp.js'), core: rd('nl/nl_core.js') };
 const FEAT = JSON.parse(rd('viewer/help/index/en_GB.json')).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '' }));
 const LOG = fs.createWriteStream(path.join(__dirname, 'witness_controls.log')), L = s => { console.log(s); LOG.write(s + '\n'); };
-const sandbox = x => Object.assign({ console, setTimeout, clearTimeout, setImmediate, Promise, Map, Set, JSON, Math, Object, Array, String, Number, RegExp, Error, Date, isFinite, parseFloat, parseInt }, x);
+const sandbox = x => Object.assign({ TalkCore: require(path.join(ROOT, 'common/talk/talk_core.js')), console, setTimeout, clearTimeout, setImmediate, Promise, Map, Set, JSON, Math, Object, Array, String, Number, RegExp, Error, Date, isFinite, parseFloat, parseInt }, x);
 const loadMod = src => { const m = { exports: {} }; vm.runInNewContext(src, sandbox({ module: m, exports: m.exports }), { filename: 'mod.js' }); return m.exports; };
 const between = (s, a, b, incl) => { const i = s.indexOf(a), j = i < 0 ? -1 : s.indexOf(b, i + a.length); if (i < 0 || j < 0) throw new Error('marker not found: ' + (i < 0 ? a : b).slice(0, 60)); return s.slice(i, j + (incl ? b.length : 0)); };
 const memStore = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };

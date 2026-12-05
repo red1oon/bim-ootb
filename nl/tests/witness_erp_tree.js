@@ -18,7 +18,7 @@ const ROOT = path.resolve(__dirname, '../..');
 const initSqlJs = require(path.join(ROOT, 'node_modules/sql.js'));
 const CORE_SRC = fs.readFileSync(path.join(ROOT, 'nl/nl_core.js'), 'utf8'), ERP_SRC = fs.readFileSync(path.join(ROOT, 'nl/nl_erp.js'), 'utf8');
 const FEAT = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer/help/index/en_GB.json'), 'utf8')).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '', consequence: r.c || null }));
-const loadMod = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, console, setTimeout, clearTimeout, setImmediate, structuredClone }); return m.exports; };
+const loadMod = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, TalkCore: require(path.join(ROOT, 'common/talk/talk_core.js')), console, setTimeout, clearTimeout, setImmediate, structuredClone }); return m.exports; };
 const RESERVED = new Set((loadMod(CORE_SRC).ESC || []).map(x => String(x).toLowerCase()));   // the core's own keyword list (G18 (7)), never a hand-kept copy
 const LOG = fs.createWriteStream(path.join(__dirname, 'witness_erp_tree.log'));
 const L = s => { console.log(s); LOG.write(s + '\n'); };

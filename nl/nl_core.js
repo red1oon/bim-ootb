@@ -15,6 +15,7 @@
 //   as an error and THROWN by the exec, so an answer that needs it becomes a refusal, never an answer.
 (function (root) {
   'use strict';
+  var TC = typeof TalkCore !== 'undefined' ? TalkCore : (root && root.TalkCore) || (typeof require === 'function' ? require('../common/talk/talk_core.js') : null);   // §G18 (9) rule 2: the shared talk logic (narrowing, band hue)
   var CLOSE_MS = 20000;   // G18 (7): the two 'shutdown's must be this close
   var HELLO_MS = 1500, QUERY_MS = 20000, MAX_ROUNDS = 6, HL_CAP = 2000, TOP = 8, CTL_MS = 8000;
   var KEY_DBURL = 'bim_nl_dburl_v1', USE_KEY = 'bim_nlp_use_v1', DUR_KEY = 'bim_nl_dur_v1', DUR_KEEP = 5;
@@ -221,8 +222,7 @@
         menu = await portMenu(); if (g !== S.gen) return;
         if (!menu || menu.error || !Array.isArray(menu.tree)) throw new Error(menu && menu.error ? menu.error : 'the ERP sent no menu');
         dict = (await settle(function (exec) { return ERP.readDict(exec); })).v;
-        var withCol = new Set(dict.tables), want = [], wins = ERP.windowsOf(dict.tabs);
-        wins.forEach(function (w) { if (w.first && withCol.has(w.first) && want.indexOf(w.first) < 0) want.push(w.first); });
+        var want = ERP.countTables(dict);   // the tables whose rows are a window's count (nl_erp.js: also the ERP How To box's bands, §G18 (9)(a))
         var cid = menu.clientId != null ? menu.clientId : 0, batches = ERP.countBatches(want, cid); nBatch = batches.length;
         var rs = (await settle(function (exec) { return batches.map(function (sql) { try { return vals1(exec(sql, [])); } catch (e) { if (e.port) return null; throw e; } }); })).v;
         rs.forEach(function (r) { if (r) r.forEach(function (x) { counts[String(x[0]).toLowerCase()] = Number(x[1]); nCounted++; }); });
@@ -553,14 +553,7 @@
       return [];
     }
     function flat(groups) { return (groups || l2()).reduce(function (a, x) { return a.concat(x.terms); }, []); }
-    function narrow(text, groups) {
-      var p = String(text).toLowerCase().replace(/[?.!,;:'"]/g, ' ').trim().split(/\s+/).filter(Boolean);
-      if (!p.length) return null;
-      return flat(groups).filter(function (t) {
-        var ws = t.toLowerCase().split(/\s+/), lw = p[p.length - 1];
-        return p.slice(0, -1).every(function (w) { return ws.some(function (x) { return x === w || x.indexOf(w) === 0; }); }) && ws.some(function (x) { return x.indexOf(lw) === 0; });
-      }).slice(0, 9);
-    }
+    function narrow(text, groups) { return TC.narrowTerms(text, flat(groups), 9); }   // §G18 (9)(a): the ONE rule lives in common/talk/talk_core.js
     function subsetOk(shown, groups) { var all = flat(groups); return shown.every(function (t) { return all.indexOf(t) >= 0; }); }   // list 1 ⊆ list 2
     function isAct(t) { return FEAT_BY.has(String(t).toLowerCase()) || ESC.indexOf(t) >= 0; }
     function contentOf(q, exec, ctx) {   // how much an answer holds = the elements it covers
@@ -582,7 +575,7 @@
       }
       return out;
     }
-    function bandHue(n) { return n == null ? null : n > 0 ? Math.round(30 + Math.min(1, Math.log(1 + n) / Math.log(1 + Math.max(1, S.bandMax || S.N))) * 245) : 0; }   // 0 red = nothing … 275 violet = every element
+    function bandHue(n) { return TC.bandHue(n, S.bandMax || S.N); }   // 0 red = nothing … 275 violet = every element
 
     // ── the heads-up and model health: computed from the file, never assumed ──
     function headsUp() {

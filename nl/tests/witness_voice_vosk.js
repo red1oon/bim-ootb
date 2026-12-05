@@ -16,7 +16,7 @@ const initSqlJs = require(path.join(ROOT, 'node_modules/sql.js'));
 const { chromium } = require(path.join(require('os').homedir(), 'bim-ootb', 'tests', 'node_modules', 'playwright'));
 const D = require(path.join(ROOT, 'viewer/decoder.js')), MV = require(path.join(ROOT, 'viewer/mesh_volume.js'));
 const HG = require(path.join(ROOT, 'common/help/help_grammar.js')), HGuid = require(path.join(ROOT, 'common/help/help_guid.js')), PT = require(path.join(ROOT, 'viewer/provisional_totals.js'));
-const loadSrc = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, console, setTimeout, clearTimeout, setImmediate, Promise, Map, Set, JSON, Math, Object, Array, String, Number, RegExp, Error, Date, structuredClone, URLSearchParams }); return m.exports; };
+const loadSrc = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, TalkCore: require(path.join(ROOT, 'common/talk/talk_core.js')), console, setTimeout, clearTimeout, setImmediate, Promise, Map, Set, JSON, Math, Object, Array, String, Number, RegExp, Error, Date, structuredClone, URLSearchParams }); return m.exports; };
 const CORE_SRC = fs.readFileSync(path.join(ROOT, 'nl/nl_core.js'), 'utf8'), VOICE_SRC = fs.readFileSync(path.join(ROOT, 'nl/voice.js'), 'utf8');
 const FEAT = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer/help/index/en_GB.json'), 'utf8')).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '' }));
 const LOG = fs.createWriteStream(path.join(__dirname, 'witness_voice_vosk.log')); const L = s => { console.log(s); LOG.write(s + '\n'); };
