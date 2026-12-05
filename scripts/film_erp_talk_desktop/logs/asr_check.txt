@@ -1,20 +1,20 @@
 §FILM_ASR worker t=6.24s want='Sales Order' heard='Sales order.' OK
-§FILM_ASR app t=7.22s want='Sales Order: a window.' heard='Sales order, a window.' OK
+§FILM_ASR app t=7.22s want='Sales Order: a window.' heard='Sales order. A window.' OK
 §FILM_ASR app t=8.74s want='Do you want to open Sales Order?' heard='Do you want to open sales order?' OK
 §FILM_ASR worker t=10.88s want='yes' heard='Yes.' OK
 §FILM_ASR app t=11.76s want='Opening Sales Order.' heard='Opening sales order.' OK
 §FILM_ASR app t=13.02s want='Do you want to create a new Sales Order?' heard='Do you want to create a new sales order?' OK
-§FILM_ASR worker t=15.32s want='Business Partner' heard='Business Partner' OK
+§FILM_ASR worker t=15.32s want='Business Partner' heard='Business Partner.' OK
 §FILM_ASR app t=16.37s want='Business Partner: a window.' heard='Business partner, a window.' OK
 §FILM_ASR app t=17.98s want='Do you want to open Business Partner?' heard='Do you want to open Business Partner?' OK
 §FILM_ASR worker t=20.27s want='no' heard='No.' OK
-§FILM_ASR app t=20.76s want='New?' heard='New?' OK
+§FILM_ASR app t=20.76s want='New?' heard='New.' OK
 §FILM_ASR worker t=21.77s want='yes' heard='Yes.' OK
-§FILM_ASR app t=23.03s want='New Business Partner.' heard='New business partner.' OK
+§FILM_ASR app t=23.03s want='New Business Partner.' heard='new business partner.' OK
 §FILM_ASR app t=24.20s want='Do you want to open Business Partner?' heard='Do you want to open Business Partner?' OK
 §FILM_ASR worker t=26.47s want='stop' heard='Stop.' OK
 §FILM_ASR app t=31.23s want='Close: Finally close this transaction.' heard='Close. Finally close this transaction.' OK
-§FILM_ASR worker t=34.33s want='Menu' heard='menus.' OK
+§FILM_ASR worker t=34.33s want='Menu' heard='menu.' OK
 §FILM_ASR app t=35.02s want='Here is the menu.' heard='Here is the menu.' OK
 §FILM_ASR app t=36.05s want='Do you want to open Business Partner?' heard='Do you want to open Business Partner?' OK
 §FILM_ASR worker t=38.32s want='shutdown' heard='Shut down.' OK
