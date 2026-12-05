@@ -4,6 +4,13 @@ All notable, user-facing changes are batched here by [release-please](https://gi
 from our conventional-commit prefixes (`feat` → minor, `fix`/`docs` → patch, `feat!`/`BREAKING CHANGE` → major).
 The per-deploy build id (`erp/sw.js` `CACHE_VERSION` = `vNNN`) is separate — a cache-bust id, not a release.
 
+## [1.98.3](https://github.com/red1oon/bim-ootb/compare/v1.98.2...v1.98.3) (2026-12-05)
+
+
+### 📝 Documentation
+
+* team guide links to Post Quantum Security? Checked! (the relay's keys are locked twice); erp CACHE_VERSION v1201 ([#3702](https://github.com/red1oon/bim-ootb/issues/3702)) ([071ab94](https://github.com/red1oon/bim-ootb/commit/071ab9442edbd19f79d0694d165f26ab31f93c82))
+
 ## [1.98.2](https://github.com/red1oon/bim-ootb/compare/v1.98.1...v1.98.2) (2026-11-28)
 
 
