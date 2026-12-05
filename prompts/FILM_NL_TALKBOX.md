@@ -4,6 +4,28 @@ SCOPE: the film of the typed-NL talk box + menu map (owner 2026-12-04: "can the 
 House style: bim-compiler `prompts/FILM_NARRATION.md` ▶ PLAYBOOK C (explainer): before/after in the first 25 s · show, then prove · one real event at the end · roadmap = one card "not built yet" · F asks what a newcomer would ask, M answers in one or two plain sentences · chapter cards = silent 3.6 s plain dark segments, no persistent tags · bottom 230 px empty for captions.
 ⛔ DO NOT RECORD until the owner OKs this storyboard.
 
+## PART 5 STORYBOARD — "BIM and ERP, by talking only" (the big showcase) — 2026-12-06, ⛔ DRAFT for the owner's OK, NOT for recording yet
+**Owner, 2026-12-05/06 (verbatim):** *"Ready for a film, i suggest it be compact with just actual interaction with NL, no need any narrator?"* · *"And do the part where there is Find and category and ERP to Project Order in ERP. Whatever is in frame determines the context"* · *"slowly prepare for that all in NL only BIM-ERP film, as a big showcase."*
+**Shape:** NO narrator. Only the real interaction: the person's spoken (or typed) words and the app's own spoken replies, both as captions (person one colour, app another), real key sounds only where something is typed. Every step is done by talking to the app (or typing into its Talk box); a mouse appears only where the feature is a tap by design (a list row, a chip) and is said so. Desktop 1920×1080, the REAL viewer (HHS Office, the public sample) and the REAL ERP (GardenWorld demo) side by side or cut between, headless software GL as before. Every name and number from the take's `§` lines (`§FIND_TALK`, `§ERP_TALK`, `§NL_VOICE`, the push's own lines), never this file.
+
+| # | in frame | the person says / types | the app does + says | needs (status 2026-12-06) |
+|---|---|---|---|---|
+| 1 | the viewer, HHS Office | taps **Talk** in Find ▸ Ask | Listening; waveform | §G18 (9)(c) — being built |
+| 2 | viewer | "how many doors on level 2" → "and on level 3" | the count, spoken as one sentence; the follow-up keeps the rest | (9)(c) + the decoder (live) |
+| 3 | viewer | types `sla` | the narrowing list with colour bands (share of the building); a pick → the answer + its outlined next step | (9)(c) |
+| 4 | viewer | a category by voice, e.g. "Level 1" or "Architecture" | Find selects it, the 5D cost bar shows the selection's cost | Find categories + cost bar (live); reaching them by voice = (9)(c) — to confirm in its RESULT |
+| 5 | viewer | "send to ERP" (or the push's own name) → "yes" | the selection folds into a **Project Order** (phases · tasks · lines), the final gate holds it until "yes" | `viewer/find_erp_push.js` › ERP (live); as a SPOKEN action with the yes-gate = needs Talk to reach it — to confirm |
+| 6 | the ERP comes into frame | "Project" (or the order's own name) | the How To answers, its menu row glows, the chip opens the Project window on the new order | ERP Talk (live, #3755/#3760) + the push's ERP record |
+| 7 | ERP | "what can I say" · a list pick · `#<number>` | the choices of now · a banded list · a document by number | live |
+| 8 | the viewer again | folds Find to **audio only** | only the small listening dot on screen; a question answered aloud | (9)(c) three sizes |
+| 9 | either | "reset" | "Starting over." | live |
+
+**Open for the owner (asked 2026-12-05, not yet answered — nothing chosen here):**
+1. *"Whatever is in frame determines the context"*. Either (a) the WINDOW on screen picks which app Talk speaks to: already the design, so a film decision only; or (b) the 3D CAMERA VIEW is the scope (the elements in view are what Find counts, prices and pushes): a new feature, its own spec first.
+2. Cards: a short title card + a closing guide-link card (~3 s), or none at all.
+
+**Before recording:** (9)(c) merged and its RESULT read · a dry take that logs every beat's `§` line (no film) · beats 4–5 confirmed reachable by voice (else a ⛔ named, never faked) · length after the dry take (a showcase, but each beat as short as the app allows).
+
 ## PART 4 STORYBOARD — "Talk to the ERP" (desktop, the How To box) — 2026-12-05, ⛔ for the owner's OK before any recording
 **Owner, 2026-12-05:** *"go ahead with the ERP Talk panel, and the film on it should be desktop based."* · the Talk lives in the CtxHelp How To box (§G18 (4b)), so the film shows the ERP exactly as it is, with its right-hand help panel doing the talking.
 **Frame:** ONE desktop screen, 1920×1080, the REAL `erp/idempiere.html` (the GardenWorld demo tenant, GardenAdmin), recorded headless (software GL). House style (`prompts/FILM_NARRATION.md`): the CLI split screen is for typed commands; here the input is spoken, so the lower band carries the **captions** of what is said (worker in one colour, the ERP's voice in another), and real key sounds only when a question is typed into the How To box. Every name and number on screen or spoken comes from the take's `§ERP_TALK` / `§NL_VOICE` / `§HELP_LINK` lines.
