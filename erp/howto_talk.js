@@ -7,19 +7,20 @@
   'use strict';
   var KEYS = ['Menu', 'start over', 'reset', 'what can I say', 'shutdown', 'close all'], CLOSE_MS = 20000;   // §G18 (7) keywords, the same words as the NL tab
   function low(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
-  // The card → one sentence from its own fields (no new fact). c = __idmpHowto.ask's card.
+  // The card → ONE compact sentence for the main item only, from its own fields (no new fact) — §G18 (4b) follow-up rule 1 (owner 2026-12-05: "more compact sentencing"):
+  //   an action "Close: <first description sentence>." · a window "Sales Order: a window." · a process / report "<name>: a process." · a leaf "<name>: a <kind>." c = __idmpHowto.ask's card.
+  function firstSentence(t) { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); var m = /^[\s\S]*?[.!?](?=\s|$)/.exec(t); return (m ? m[0] : t).replace(/[.!?]+$/, ''); }
   function sentenceOf(c) {
     if (!c) return 'No match in the help.';
-    var parts = [];
-    if (c.action && c.action.name) parts.push(c.action.name + (c.window && c.window.name ? ' (in ' + c.window.name + ')' : '') + (c.action.description ? ': ' + c.action.description : '') + '.');
-    else if (c.window && c.window.name) parts.push(c.window.name + ' is a window.');
-    if (c.process && c.process.name) parts.push(c.process.name + (c.process.report ? ' is a report.' : ' is a process.'));
-    if (c.leaf && c.leaf.name && !c.window && !c.process) parts.push(c.leaf.name + ' is a ' + String(c.leaf.kind || 'menu entry') + '.');
-    return parts.length ? parts.join(' ').replace(/\.\.+/g, '.') : 'No match in the help.';
+    if (c.action && c.action.name) return c.action.name + (c.action.description ? ': ' + firstSentence(c.action.description) : '') + '.';
+    if (c.window && c.window.name) return c.window.name + ': a window.';
+    if (c.process && c.process.name) return c.process.name + ': a ' + (c.process.report ? 'report' : 'process') + '.';
+    if (c.leaf && c.leaf.name) return c.leaf.name + ': a ' + String(c.leaf.kind || 'menu entry') + '.';
+    return 'No match in the help.';
   }
   // o: { leaves() → [names], howtoAsk(q) → { card, actions:[{p, kind, id, name, run()}] }, showMenu(), clear(), close(), log(s), mut }
   function facade(o) {
-    var log = o.log || function () {}, last = null, closeArmed = 0, now = o.now || function () { return Date.now(); };
+    var log = o.log || function () {}, last = null, done = {}, closeArmed = 0, now = o.now || function () { return Date.now(); };
     var S = { base: true };
     function phrases() { return last && last.actions ? last.actions.map(function (a) { return a.p; }) : []; }
     function flat() { var seen = {}, out = []; (o.leaves() || []).concat(phrases(), KEYS).forEach(function (t) { var k = low(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
@@ -32,11 +33,12 @@
         closeArmed = 0; log('§ERP_TALK close go'); if (o.close) o.close(); return { kind: 'close', q: q, text: 'Closing.' };
       }
       if (l === 'menu') { if (o.showMenu) o.showMenu(); log('§ERP_TALK menu'); return { kind: 'info', q: q, text: 'Here is the menu.' }; }
-      if (l === 'start over' || l === 'reset') { last = null; if (o.clear) o.clear(); log('§ERP_TALK reset'); return { kind: 'reset', q: q }; }
+      if (l === 'start over' || l === 'reset') { last = null; done = {}; if (o.clear) o.clear(); log('§ERP_TALK reset'); return { kind: 'reset', q: q }; }
       if (l === 'what can i say') { var ch = flat().filter(function (t) { return KEYS.indexOf(t) < 0; }); return { kind: 'info', q: q, choices: ch, text: 'You can say a menu name.' }; }
       var a = last && last.actions ? last.actions.find(function (x) { return low(x.p) === l; }) : null;
-      if (a) { log('§ERP_TALK act ' + a.kind + ' ' + a.id); var ok = a.run ? a.run() : false; return { kind: 'action', q: q, act: a, text: (a.kind === 'new' ? 'New ' + a.name : a.kind === 'proc' ? 'Running ' + a.name : 'Opening ' + a.name) + '.', ok: ok !== false }; }
-      var r = o.howtoAsk(q) || { card: null, actions: [] }; last = r; var c = r.card;
+      if (a) { done[l] = 1; log('§ERP_TALK act ' + a.kind + ' ' + a.id);   // rule 3: an action that ran is not offered again (until a new card replaces it)
+         var ok = a.run ? a.run() : false; return { kind: 'action', q: q, act: a, text: (a.kind === 'new' ? 'New ' + a.name : a.kind === 'proc' ? 'Running ' + a.name : 'Opening ' + a.name) + '.', ok: ok !== false }; }
+      var r = o.howtoAsk(q) || { card: null, actions: [] }; last = r; done = {}; var c = r.card;
       var what = !c ? 'none' : c.action ? 'action' : c.window ? 'window' : c.process ? 'process' : c.leaf ? 'leaf' : 'none';
       log('§ERP_TALK ask ' + JSON.stringify(q) + ' -> ' + what + ' actions=' + (r.actions || []).length);
       return { kind: what === 'none' ? 'refusal' : 'answer', q: q, card: c, text: sentenceOf(c), alts: (c && c.dym) || [] };
@@ -47,8 +49,15 @@
       if (t.choices) { var k = Math.min(3, t.choices.length), mk = function (j) { return 'Say ' + t.choices.slice(0, j).join(' or ') + (t.choices.length > j ? ', or another one on the screen' : '') + '.'; }; while (k > 1 && mk(k).split(/\s+/).length > 20) k--; return t.choices.length ? mk(k) : t.text; }
       return t.text || null;
     }
-    function choicesNow(n) { var c = last && last.card, d = (c && c.dym) || []; return phrases().concat(d).slice(0, n || 12); }
-    return { S: S, flat: flat, ask: ask, sayOf: sayOf, choicesNow: choicesNow, consequenceOf: function () { return 'safe'; }, sentenceOf: sentenceOf, KEYS: KEYS, last: function () { return last; } };
+    function choicesNow(n) { var c = last && last.card, d = (c && c.dym) || []; return phrases().concat(d).filter(function (t) { return o.mut === 'reoffer' || !done[low(t)]; }).slice(0, n || 12); }
+    // rule 4: the reply to a TYPED How To question. sess = { listening, speaker } (the page's voice session); o.cardOf(q) reads the card the page's own handler just answered (a typed keyword never RUNS).
+    function typed(q, sess) {
+      q = String(q == null ? '' : q).trim(); if (!q) return null; sess = sess || {};
+      var why = o.mut === 'typedSilent' || !sess.listening ? 'no-session' : !sess.speaker ? 'speaker-off' : 'listening';
+      log('§ERP_TALK typed spoken=' + (why === 'listening' ? 'yes' : 'no') + ' reason=' + why); if (why !== 'listening') return { spoken: false, reason: why };
+      return { spoken: true, reason: why, text: sentenceOf(o.cardOf ? o.cardOf(q) : null) };
+    }
+    return { S: S, flat: flat, ask: ask, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: function () { return 'safe'; }, sentenceOf: sentenceOf, KEYS: KEYS, last: function () { return last; } };
   }
 
   // ── the page part: the Talk pill in the How To widget (browser only) ──
@@ -60,7 +69,7 @@
       '#erp-talk-pill svg{width:14px;height:14px}#erp-talk-pill .wave{display:inline-flex;align-items:center;gap:2px;height:16px}' +
       '#erp-talk-pill .wave i{display:block;width:3px;height:16px;border-radius:2px;background:#8a949e;transform:scaleY(.2);will-change:transform}' +
       '#erp-talk-pill.listening{border-color:#1a73e8}#erp-talk-pill.listening .wave i{background:#1a73e8}#erp-talk-spk{background:none;border:0;padding:0 0 0 4px;color:inherit;cursor:pointer;display:inline-flex}' +
-      '#erp-talk-spk .off{display:none}#erp-talk-spk.mute .on{display:none}#erp-talk-spk.mute .off{display:inline}';
+      '#idmp-menu-filter.erp-talk-lit{box-shadow:0 0 0 3px #1a73e8;transition:box-shadow .2s}#erp-talk-spk .off{display:none}#erp-talk-spk.mute .on{display:none}#erp-talk-spk.mute .off{display:inline}';
     D.head.appendChild(st);
     var pill = D.createElement('button'); pill.type = 'button'; pill.id = 'erp-talk-pill'; pill.title = 'Talk: say a menu name, then yes / no'; pill.setAttribute('aria-label', 'Talk');
     pill.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></svg>' +
@@ -83,8 +92,11 @@
       });
       return { card: c, actions: acts };
     }
-    var F = facade({ leaves: leaves, howtoAsk: howtoAsk, log: function (s) { console.log(s); },
-      showMenu: function () { D.body.classList.add('menu-open'); var t = $('idmp-tree'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest' }); },
+    var F = facade({ leaves: leaves, howtoAsk: howtoAsk, cardOf: function (q) { return W.__idmpHowto && W.__idmpHowto.ask ? W.__idmpHowto.ask(q) : null; }, log: function (s) { console.log(s); },
+      showMenu: function () { D.body.classList.add('menu-open'); var t = $('idmp-tree'), mf = $('idmp-menu-filter');   // rule 5: visible on a wide screen too — the menu's own filter box is focused and lit for ~1.2 s (no layout change; no document scroll on a wide page)
+        if (t && t.scrollIntoView && W.innerWidth <= 760) t.scrollIntoView({ block: 'nearest' });
+        if (mf) { try { mf.focus({ preventScroll: true }); } catch (e) { mf.focus(); } mf.classList.add('erp-talk-lit'); setTimeout(function () { mf.classList.remove('erp-talk-lit'); }, 1200); }
+        console.log('§ERP_TALK menu focus=' + (mf ? 'idmp-menu-filter' : 'none')); },
       clear: function () { qbox.value = ''; var c = $('idmp-howto-card'); if (c) c.innerHTML = ''; },
       close: function () { if (vc) vc.stop(); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 1200); } });
     W.__erpTalk = { facade: F, voice: function () { return vc; } };
@@ -101,12 +113,16 @@
       return loading || (loading = (W.NLVoice ? Promise.resolve() : load('../nl/voice.js').then(function () { return load('../nl/voice_vosk.js'); })).then(function () {
         var V = W.NLVoice, VK = W.NLVoiceVosk, d = V.detect(W), useVosk = VK && VK.conf(W).modelUrl;
         var engine = useVosk ? VK.create({ window: W, spoken: V.spoken, log: function (s) { console.log(s); }, consent: function (x) { return Promise.resolve(W.confirm('Voice needs a one-time download of the English speech model (' + x.size + '). It is kept in this browser, so voice then works offline. Download now?')); } }) : null;
-        vc = V.create({ core: F, engine: engine, SR: d.SR, SRPhrase: d.SRPhrase, say: V.speakWith(W, { log: function (s) { console.log(s); } }), canSpeak: spk, walkWhen: spk,
+        vc = V.create({ core: F, engine: engine, preferNative: true, SR: d.SR, SRPhrase: d.SRPhrase, say: V.speakWith(W, { log: function (s) { console.log(s); } }), canSpeak: spk, walkWhen: spk,
           log: function (s) { console.log(s); }, ask: function (t) { return F.ask(t); }, onState: function () { kick(); } });
         W.__erpTalk.voiceReady = true; console.log('§ERP_TALK voice ready engine=' + (engine ? 'vosk' : 'webspeech')); return vc; }));
     }
     spkEl.addEventListener('click', function (e) { e.stopPropagation(); try { W.localStorage.setItem('bim_nl_speaker_v1', spk() ? 'off' : 'on'); } catch (x) { /* private mode */ } paintSpk(); if (vc && !spk()) vc.walk([]); });
     pill.addEventListener('click', function () { ensure().then(function (v) { var on = listening(); console.log('§ERP_TALK pill tap -> ' + (on ? 'stop' : 'start')); return Promise.resolve(on ? v.stop() : v.start()).then(kick, kick); }).catch(function (e) { console.log('§ERP_TALK voice_err ' + e.message); }); });
+    // rule 4: a TYPED How To question is spoken while a voice session is on (the pill is Listening) and the speaker is on; with no session typing stays silent (extends NL_VOICE Part C rule 3)
+    function typedSpeak(q) { var r = F.typed(q, { listening: !!vc && listening(), speaker: spk() }); if (r && r.spoken) vc.speak(r.text); }
+    W.__erpTalk.typedSpeak = typedSpeak;
+    qbox.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { var q = qbox.value; setTimeout(function () { typedSpeak(q); }, 0); } });
     console.log('§ERP_TALK ready leaves=' + leaves().length);
     return true;
   }
