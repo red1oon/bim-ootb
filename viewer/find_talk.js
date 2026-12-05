@@ -49,12 +49,24 @@
     return dq;
   }
   // list 2 = the decoder questions + what Find's box lists NOW (so list 1 ⊆ list 2) + the grammar sentences Find offers (actions); case-folded, no duplicates
-  function termsOf(dq, sugg, gram) {
-    var seen = {}, out = []; function add(t, extra) { var k = low(t); if (t && !seen[k]) { seen[k] = 1; out.push(Object.assign({ t: t }, extra)); } }
+  //   extra (§G18 (9)(c) follow-up) = terms the page adds from Find's OWN data: the categories (the storeys + disciplines the tree lists: { t, cat }) and the › ERP push ({ t, erp }); they come last
+  //   in the list (the walk never reaches them) but WIN a spelling tie with a decoder question: saying "Level 1" is the tap on the "Level 1" row, never a question
+  function termsOf(dq, sugg, gram, extra) {
+    var seen = {}, out = [], ex = {}; (extra || []).forEach(function (x) { if (x && x.t) ex[low(x.t)] = 1; });
+    function add(t, extra1) { var k = low(t); if (t && !seen[k] && !ex[k]) { seen[k] = 1; out.push(Object.assign({ t: t }, extra1)); } }
     (dq || []).forEach(function (x) { add(x.t, { dq: x.dq }); });
     (sugg || []).forEach(function (sg) { if (sg.available) add(sg.text, sg.dq ? { dq: sg.dq } : { act: true, sg: sg }); });
     (gram || []).forEach(function (sg) { if (sg.available) add(sg.text, { act: true, sg: sg }); });
+    (extra || []).forEach(function (x) { var k = low(x && x.t); if (x && x.t && !(k in seen)) { seen[k] = 1; out.push(x); } });
     return out;
+  }
+  // the cost bar's own words → the ONE sentence Talk says for a category (built only from what the bar shows: its text, the element count in its tooltip, its cost text)
+  //   bar = { text: '#find-selected-text', cost: '#find-selected-cost', title: its tooltip }; null / empty text = nothing selected
+  function barSentence(bar) {
+    var head = String((bar && bar.text) || '').split(' · ')[0].trim(); if (!head) return null;
+    var m = /(\d[\d,]*) elements?/.exec(String((bar && bar.title) || '')), cost = String((bar && bar.cost) || '').trim();
+    var parts = []; if (m) parts.push(m[1] + ' element' + (m[1] === '1' ? '' : 's')); if (/\d/.test(cost)) parts.push('cost ' + cost);
+    return head + (parts.length ? ': ' + parts.join(', ') : ' selected') + '.';
   }
 
   // ── the facade voice.js talks to (S.base · flat · ask · sayOf · choicesNow · consequenceOf) — PURE ──
@@ -62,7 +74,7 @@
   //   ans = Find's own answer { verdict OK|INCONCLUSIVE|VACUOUS, summary, plan? (the decoder plan, a decoder question only) }
   function facade(o) {
     var TC = TCf(), KEYS = TC.KEYS, log = o.log || function () {}, now = o.now || function () { return Date.now(); }, CLOSER = TC.closer({ now: function () { return now(); }, mut: o.mut });
-    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0;
+    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0, armed = null;   // armed = the final term whose "Say yes" gate voice.js has just raised
     function termList() { return (o.terms() || []).filter(function (x) { return x && x.t; }); }
     function flat() { var seen = {}, out = []; termList().map(function (x) { return x.t; }).concat(KEYS).forEach(function (t) { var k = low(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
     function termOf(q) { var l = low(q); return termList().filter(function (x) { return low(x.t) === l; })[0] || null; }
@@ -82,16 +94,43 @@
       if (kw === 'what') { var cn = choicesNow(), ch = cn.length ? cn : termList().map(function (x) { return x.t; }); return lastTurn = { kind: 'info', q: q, choices: ch, text: 'You can say a question about this building.' }; }
       var x = termOf(q);
       if (!x) { var alts = TC.narrowTerms(q, termList().map(function (y) { return y.t; }), 3); log('§FIND_TALK refuse ' + JSON.stringify(q)); return lastTurn = { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: alts }; }
+      if (x.erp) {   // a FINAL term (it writes another system's records) runs only straight after voice.js raised its "Say yes" gate (consequenceOf → armed); any other way in (the walk's yes, a typed call) is refused
+        var gated = armed === low(x.t) || o.mut === 'noGate' || o.mut === 'walkPush'; armed = null;
+        if (!gated) { log('§FIND_TALK gate refused ' + JSON.stringify(x.t) + ' (no yes)'); return lastTurn = { kind: 'info', q: q, text: 'That needs a yes first: ' + x.t + '.' }; }
+        return lastTurn = await pushTurn(q, x);
+      }
+      armed = null;
+      if (x.cat) {   // a category = the tap on its row: the page's OWN group select runs, then the sentence is the cost bar's own words
+        var cat = o.mut === 'catWrong' ? (termList().filter(function (y) { return y.cat; })[0] || x).cat : x.cat, bar; running++; try { bar = await o.runCategory(cat); } finally { running--; }
+        var sent = barSentence(bar); lastAsked = { t: x.t, key: null };
+        log('§FIND_TALK category ' + JSON.stringify(x.t) + ' mode=' + cat.mode + ' value=' + JSON.stringify(cat.value) + ' -> ' + JSON.stringify(sent));
+        return lastTurn = sent ? { kind: 'answer', q: q, verdict: 'OK', summary: sent, text: sent, sentence: sent } : { kind: 'info', q: q, text: 'Nothing is selected.' };
+      }
       var ans; running++; try { ans = await o.run(x.t); } finally { running--; }
       var t = turnOf(q, ans); lastAsked = { t: x.t, key: o.keyOf ? o.keyOf(x.t) : null };
       log('§FIND_TALK ask ' + JSON.stringify(q) + ' -> ' + (ans ? ans.verdict : 'none') + ' ' + JSON.stringify(TC.sayOf(t)));
       return lastTurn = t;
     }
+    // the push (the › ERP button's OWN handler runs in o.push / o.pushAnswer; they return what the page reported): { state: 'again' | 'pushed' | 'rejected' | 'timeout', text }
+    async function pushTurn(q, x) {
+      var r; running++; try { r = x.erp === 'again' ? await o.pushAnswer(true) : await o.push(); } finally { running--; }
+      log('§FIND_TALK push ' + JSON.stringify(x.t) + ' -> ' + (r ? r.state : 'none') + ' ' + JSON.stringify(r && r.text));
+      if (!r || r.state === 'timeout') return { kind: 'info', q: q, text: 'The push has not reported yet.' };
+      if (r.state === 'again') { armed = 'push again'; return { kind: 'answer', q: q, verdict: 'OK', summary: r.text, text: r.text, sentence: r.text + ' Say yes or no.', confirm: 'push again' }; }
+      if (r.state === 'rejected') return { kind: 'info', q: q, text: r.text };
+      return { kind: 'answer', q: q, verdict: 'OK', summary: r.text, text: r.text, sentence: r.text };
+    }
+    // "no" (or anything but yes) while "Push again?" waits = the prompt's own Cancel
+    async function cancelOf(term) {
+      armed = null; if (low(term) !== 'push again') return null; var r; running++; try { r = await o.pushAnswer(false); } finally { running--; }
+      log('§FIND_TALK push cancelled'); return 'Not pushed.';
+    }
     function sayOf(t) { return TC.sayOf(t); }
+    function consequenceOf(t) { var x = termOf(t); if (x && x.erp && o.mut !== 'noGate') { armed = low(x.t); return 'final'; } armed = null; return 'safe'; }
     // the walk's list: the refusal's alternatives, else Find's own questions minus the one just answered and minus any that selects the SAME element set (W-NL-SAY Y6's rule)
     function choicesNow(n) {
       if (lastTurn && lastTurn.kind === 'refusal' && lastTurn.alts && lastTurn.alts.length) return lastTurn.alts.slice(0, n || 12);
-      return termList().map(function (x) { return x.t; }).filter(function (t) {
+      return termList().filter(function (x) { return (!x.erp || o.mut === 'walkPush') && !x.cat; }).map(function (x) { return x.t; }).filter(function (t) {
         if (!lastAsked) return true; if (low(t) === low(lastAsked.t)) return false;
         if (o.keyOf && lastAsked.key) { var k = o.keyOf(t); if (k && k === lastAsked.key) return false; } return true; }).slice(0, n || 12);
     }
@@ -101,7 +140,7 @@
       log('§FIND_TALK typed spoken=' + (why === 'listening' ? 'yes' : 'no') + ' reason=' + why); if (why !== 'listening') return { spoken: false, reason: why };
       return { spoken: true, reason: why, text: TC.sayOf(turnOf(q, ans)) };
     }
-    return { S: S, flat: flat, ask: ask, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: function () { return 'safe'; }, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
+    return { S: S, flat: flat, ask: ask, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, cancelOf: cancelOf, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
   }
 
   // ── the page part: the Talk pill, the sizes, the bands (browser only) ──
@@ -174,7 +213,49 @@
       if (termMemo.key !== key) { var t0 = Date.now(); termMemo = { key: key, dq: dqTermsOf(BD, c) }; console.log('§FIND_TALK terms dq=' + termMemo.dq.length + ' ms=' + (Date.now() - t0)); }
       return termMemo.dq;
     }
-    function termsNow() { return termsOf(dqTerms(), T.suggestions(), gram); }
+    // ── the categories + the push: Find's OWN data and Find's OWN handlers (no second selection path, no second push) ──
+    var catMemo = { at: 0, list: [] };   // the two GROUP BY queries are read at most once per 1.5 s (flat() is asked many times per spoken turn); a changed building / a finished merge shows within that
+    function catTerms() {
+      if (Date.now() - catMemo.at > 1500) catMemo = { at: Date.now(), list: A.findCategories ? A.findCategories() : [] };
+      var seen = {}; return catMemo.list.filter(function (c) { var k = low(c.label); if (seen[k]) return false; seen[k] = 1; return true; }).map(function (c) { return { t: c.label, cat: c }; });
+    }
+    function visibleNow(el) { return !!el && W.getComputedStyle(el).display !== 'none'; }
+    function sel() { return A.findSelection ? A.findSelection() : { set: null, label: '' }; }
+    // the › ERP button is sayable only while the bar shows it (the bar is up, the button's own label is its spoken name); while the "Push again?" prompt is up only its own answer is
+    function erpTerms() {
+      if ($('find-erp-again')) return [{ t: 'push again', act: true, erp: 'again' }];
+      var bar = $('find-selected'), btn = $('find-erp-btn'), s0 = sel(); if (!visibleNow(bar) || !visibleNow(btn) || !s0.set || !s0.set.size) return [];
+      var lab = String(btn.textContent || '').replace(/[^A-Za-z0-9 ]/g, '').trim(), out = []; if (!lab) return out;
+      out.push({ t: 'send to ' + lab, act: true, erp: 'send' }); out.push({ t: lab, act: true, erp: 'send' }); return out;
+    }
+    function termsNow() { return termsOf(dqTerms(), T.suggestions(), gram, catTerms().concat(erpTerms())); }
+    function barNow() { var c = $('find-selected-cost'); return { text: ($('find-selected-text') || {}).textContent, cost: c && c.textContent, title: c && c.title }; }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    // say a category = A.findCategoryTap (the axis switch + NF._groupSelect: the code a finger tap runs); then wait for the NEW selection's cost to be FINAL on the bar (A.findSelection().ready)
+    async function runCategory(cat) {
+      var before = sel().set; if (!A.findCategoryTap(cat)) return null;
+      var i = 0; for (; i < 60 && sel().set === before; i++) await wait(150);   // the drill's async step makes the NEW selection set (≤ 9 s)
+      var s1 = sel(), fin = await Promise.race([s1.ready.then(function () { return true; }), wait(30000).then(function () { return false; })]);   // …then the bar's cost is FINAL (the precision is read once per currency: until then the bar shows every digit)
+      var b2 = barNow(); if (!fin) b2.cost = '';   // still repainting after 30 s: say no cost rather than a transitional figure
+      console.log('§FIND_TALK bar text=' + JSON.stringify(b2.text) + ' cost=' + JSON.stringify(b2.cost) + ' title=' + JSON.stringify(b2.title) + ' looks=' + i); return b2;
+    }
+    var PUSH_END = /^(Project Order: |Project Order push failed|Select something|Nothing costable|ERP push engine|ERP db unavailable|ERP push module)/;
+    // run the button's / the prompt's own handler by clicking it; resolve with what the PAGE then reports: the prompt (again), its status line (pushed | rejected), or a timeout
+    function settle(act) {
+      return new Promise(function (res) {
+        var st = A.status, done = false, mo = null, iv = 0, tm = 0;
+        function fin(r) { if (done) return; done = true; if (mo) mo.disconnect(); clearInterval(iv); clearTimeout(tm); res(r); }
+        function dlg() { var d = $('find-erp-again'); if (!d) return null; var box = d.firstChild, t = box && box.firstChild; return { state: 'again', text: t ? t.textContent : 'Push again?' }; }   // the prompt's own title line
+        function ended() { var t = st ? st.textContent : ''; if (!PUSH_END.test(t)) return; var ok = /^Project Order: /.test(t);
+          wait(ok ? 400 : 0).then(function () { var t2 = st.textContent, lk = $('find-erp-open'), link = ok && lk && visibleNow(lk) ? String(lk.textContent).replace(/\s*\u2197\s*$/, '').trim() : '';
+            fin({ state: ok ? 'pushed' : 'rejected', text: String(t2).replace(/\s+·\s+/g, ', ') + (link ? '. Linked as ' + link + '.' : '.') }); }); }
+        if (st && W.MutationObserver) { mo = new W.MutationObserver(ended); mo.observe(st, { childList: true, characterData: true, subtree: true }); }
+        iv = setInterval(function () { var r = dlg(); if (r) fin(r); }, 150); tm = setTimeout(function () { fin({ state: 'timeout', text: '' }); }, 40000);
+        act();
+      });
+    }
+    function push() { return settle(function () { $('find-erp-btn').click(); }); }   // the button's own onclick → _pushToErp
+    function pushAnswer(yes) { var b = $(yes ? 'find-erp-again-push' : 'find-erp-again-cancel'); if (!b) return Promise.resolve({ state: 'rejected', text: 'The prompt is gone.' }); return yes ? settle(function () { b.click(); }) : Promise.resolve(b.click()).then(function () { return { state: 'cancelled', text: '' }; }); }
     function refreshGrammar() { return A.askSuggest('').then(function (list) { gram = (list || []).filter(function (sg) { return !sg.dq; }); return list; }).catch(function () { return []; }); }
     function keyOfTerm(t) { try { var c = ctx(); return c && BD ? TC.setKey(BD.decode(t, c)) : null; } catch (e) { return null; } }
     // ── the bands on Find's rows: n = the elements the row's OWN decoded answer covers (talk_core.elementsOf, the NL map's rule), N = the building's total ──
@@ -193,7 +274,7 @@
     function load(src) { return new Promise(function (res, rej) { var s = D.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error(src + ' not loaded')); }; D.head.appendChild(s); }); }
     function runTerm(t) { var x = F.termOf(t); return x && x.sg ? A.askRun(x.sg) : A.askRun({ tpl: 'dq', text: t, slots: { q: t }, available: true, dq: (x && x.dq) || 'count' }); }
     function showMenu() { setSize('open', 'menu'); ensureOpen(); if (A.askSetMode) A.askSetMode(true); }
-    var F = facade({ terms: termsNow, run: runTerm, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
+    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, push: push, pushAnswer: pushAnswer, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
       clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
       close: function () { if (vc) vc.stop(); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 1200); } });
     W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive()); }, bands: function () { return bandCache; }, total: total };
@@ -224,7 +305,7 @@
     refreshGrammar().then(function () { console.log('§FIND_TALK ready terms=' + termsNow().length + ' size=' + size); render('mount'); });
     render('mount'); return true;
   }
-  var api = { countOfTerm: countOfTerm, dqTermsOf: dqTermsOf, termsOf: termsOf, facade: facade, mount: mount, visible: visible, walkWhen: walkWhen, bandOf: bandOf, totalOf: totalOf, swatch: swatch, readSize: readSize, writeSize: writeSize, SIZES: SIZES, SIZE_KEY: SIZE_KEY };
+  var api = { barSentence: barSentence, countOfTerm: countOfTerm, dqTermsOf: dqTermsOf, termsOf: termsOf, facade: facade, mount: mount, visible: visible, walkWhen: walkWhen, bandOf: bandOf, totalOf: totalOf, swatch: swatch, readSize: readSize, writeSize: writeSize, SIZES: SIZES, SIZE_KEY: SIZE_KEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.FindTalk = api;
 })(typeof window !== 'undefined' ? window : null);

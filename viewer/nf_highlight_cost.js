@@ -506,6 +506,7 @@
       return _erpPush.precision(cur).then(function (prec) { return _erpPush.centsText(cur, exact, prec); }, function () { return _erpPush.centsText(cur, exact, null); });
     };
     function _updateSelCost(set, scopeLabel) {
+      var _costDone; NF._costReady = new Promise(function(r) { _costDone = r; });   // §G18 (9)(c) follow-up: resolves when the bar's cost is FINAL (a spoken cost is the one the bar ends on, never the pre-precision digits)
       NF._lastSelSet = (set && set.size) ? set : null;            // remember selection for the > to ERP push
       NF._lastSelLabel = scopeLabel || '';
       // selection changed → any prior push's deep-link is now stale; hide it until this set is pushed
@@ -516,11 +517,11 @@
       // of re-creating it. Guarded + async; cannot affect cost/push/navigate (user: don't impact Find).
       try { _surfaceExistingOrder(set); } catch (e) {}
       var el = document.getElementById('find-selected-cost');
-      if (!el) return;
+      if (!el) { _costDone(); return; }
       try {
         var res = _selectionCost(set);
-        if (!res) { el.textContent = ''; return; }
-        if (res.capped) { el.textContent = '~ ' + res.cur; el.title = 'Selection too large for indicative cost (' + res.elements + ' elements)'; return; }
+        if (!res) { el.textContent = ''; _costDone(); return; }
+        if (res.capped) { el.textContent = '~ ' + res.cur; el.title = 'Selection too large for indicative cost (' + res.elements + ' elements)'; _costDone(); return; }
         el.title = 'Cost as the push would post it · ' + res.elements + ' elements · ' + res.lines + ' lines · ' + (res.tasks ? res.tasks + ' 4D tasks' : 'no 4D schedule') + ' · pack ' + res.pack;
         var paint = function (prec) {
           if (NF._lastSelSet !== set) return;   // the selection moved on while the precision was read
@@ -529,9 +530,9 @@
             ' costExact=' + res.costExact + ' basis=' + (res.tasks ? 'tasks:' + res.tasks : 'none') + ' lines=' + res.lines + ' precision=' + prec + ' cur=' + res.cur + ' pack=' + res.pack + ' ms=' + res.ms);
         };
         var known = _erpPush.precisionNow(res.cur);
-        if (known !== undefined) paint(known);   // the precision is read once per currency from the ERP db; until then every digit, then the rounded figure
-        else { paint(null); _erpPush.precision(res.cur).then(function (prec) { if (prec != null) paint(prec); }).catch(function () {}); }
-      } catch (e) { el.textContent = ''; console.log('[RP-C] §FIND_COST_ERR ' + e.message); }
+        if (known !== undefined) { paint(known); _costDone(); }   // the precision is read once per currency from the ERP db; until then every digit, then the rounded figure
+        else { paint(null); _erpPush.precision(res.cur).then(function (prec) { if (prec != null) paint(prec); _costDone(); }).catch(function () { _costDone(); }); return; }
+      } catch (e) { el.textContent = ''; console.log('[RP-C] §FIND_COST_ERR ' + e.message); _costDone(); }
     }
 
     // ── §PROJ_PUSH / §S2 / §GOVERNANCE-GATE block — EXTRACTED VERBATIM to find_erp_push.js

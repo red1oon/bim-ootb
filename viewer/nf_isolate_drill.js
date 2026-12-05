@@ -10,6 +10,8 @@
   NF._treeNode = _treeNode;
   NF._buildStoreyTree = _buildStoreyTree;
   NF._buildDiscTree = _buildDiscTree;
+  NF._groupSelect = _groupSelect;   // §G18 (9)(c) follow-up: the ONE body of a storey / discipline group tap (finger and voice call it)
+  NF._categories = _categories;     // §G18 (9)(c) follow-up: the storeys + disciplines the tree lists, from the SAME queries the tree builders run
   Object.defineProperty(NF, '_nlpRe', { get: function () { return _nlpRe; }, set: function (v) { _nlpRe = v; }, enumerable: true });
   yield;   // phase 2 resumes here, in this same scope: the original statements, in original order
 
@@ -114,6 +116,69 @@
     if (NF.elIsoBtn) NF.elIsoBtn.addEventListener('pointerup', function(e) { e.stopPropagation(); applyIsolate(); });
     if (NF.elShowAllBtn) NF.elShowAllBtn.addEventListener('pointerup', function(e) { e.stopPropagation(); clearIsolate(); });
 
+    // §G18 (9)(c) follow-up (prompts/NLP_GUIDED_CATEGORIES.md): the storey / discipline rows the tree lists — ONE owner of the two queries (the tree builders and Talk both read them).
+    function _storeyRows(bld) {
+      var r = A.db.exec('SELECT storey, ' + ProvTotals.count(A.db, 'guid', 'drill.storeys') + ' as cnt FROM elements_meta' +
+        ' WHERE storey IS NOT NULL' + (bld ? ' AND building = ?' : '') + ' GROUP BY storey ORDER BY storey', bld ? [bld] : []);
+      return r.length ? r[0].values : [];
+    }
+    function _discRows(bld) {
+      var r = A.db.exec('SELECT discipline, ' + ProvTotals.count(A.db, 'guid', 'drill.discs') + ' as cnt FROM elements_meta' +
+        ' WHERE discipline IS NOT NULL' + (bld ? ' AND building = ?' : '') + ' GROUP BY discipline ORDER BY cnt DESC', bld ? [bld] : []);
+      return r.length ? r[0].values : [];
+    }
+    // every category a tap can select: { mode:'storey'|'disc', value:<raw code = identity>, label:<what the row shows>, count }
+    function _categories() {
+      if (!A.db) return [];
+      var bld = NF._scopeBld(), out = [];
+      _storeyRows(bld).forEach(function(r) { if (r[0]) out.push({ mode: 'storey', value: r[0], label: String(r[0]), count: r[1] }); });
+      _discRows(bld).forEach(function(r) { if (r[0]) out.push({ mode: 'disc', value: r[0], label: NF.friendlyDisc(r[0]), count: r[1] }); });
+      return out;
+    }
+    // the body of a storey / discipline group tap (was inline in _treeNode's _doTap): plain = replace, ctrl = toggle, shift = range. A tap passes NF._treeMode; Talk passes the category's own mode
+    // (after switching the axis exactly as the axis pill does), so a spoken category and a tapped one run THIS function.
+    function _groupSelect(mode, value, mod) {
+      var sel = (mode === 'storey') ? NF._selStoreys : NF._selDiscs;
+      // §DISC_LABELS: identity/selection keys off `value` (raw code), never the friendly `label`.
+      if (mod === 'shift' && NF._anchor !== null) {
+        var labels = NF._orderedParentLabels();
+        var ai = labels.indexOf(NF._anchor), bi = labels.indexOf(value);
+        if (ai >= 0 && bi >= 0) {
+          sel.clear();
+          for (var k = Math.min(ai, bi); k <= Math.max(ai, bi); k++) sel.add(labels[k]);
+        } else { sel.clear(); sel.add(value); NF._anchor = value; }
+      } else if (mod === 'ctrl') {
+        if (sel.has(value)) sel.delete(value); else sel.add(value);
+        NF._anchor = value;
+      } else {
+        sel.clear(); sel.add(value); NF._anchor = value;
+      }
+      NF._applyParentHighlight();
+      var arr = Array.from(sel);
+      NF._axisGroupSelect(mode, arr); // §DEPTH: ghost rest 0.1 + selected solid (was filterStorey hide)
+      console.log('§FIND_MULTISEL mode=' + mode + ' sel=[' + arr.join(',') + '] n=' + arr.length + ' mod=' + mod);
+      // BIM→Project TASK A/C: a storey/disc selection IS a WBS level to price & push, so reveal the
+      // #find-selected bar (cost span + > ERP) for GROUP scopes too — previously it only showed on a
+      // single result-item click (line ~3027), so a group's cost + push button were never visible.
+      var _elSelText = document.getElementById('find-selected-text');
+      if (arr.length) {
+        // Display friendly words for disc mode; storey codes are already human (e.g. "Level 1").
+        var _dispArr = (mode === 'disc') ? arr.map(NF.friendlyDisc) : arr;
+        if (_elSelText) _elSelText.textContent = _dispArr.join(', ') + ' · ' + arr.length + ' ' + mode + (arr.length > 1 ? 's' : '');
+        NF.elSelected.style.display = 'flex';
+      } else {
+        NF.elSelected.style.display = 'none';
+      }
+    }
+    // Talk: say a category = switch the axis (as the axis pill does) when it is the other one, then the SAME group select a tap runs
+    A.findCategoryTap = function(cat) {
+      if (!cat || !A.db) return false;
+      if (NF._treeMode !== cat.mode) NF._setTreeMode(cat.mode);
+      _groupSelect(cat.mode, cat.value, 'plain');
+      return true;
+    };
+    A.findCategories = _categories;
+
     function _treeNode(label, count, level, opts) {
       opts = opts || {};
       // §DISC_LABELS display-only relabel: `value` is the underlying identity used for
@@ -207,40 +272,7 @@
         e.stopPropagation();
         console.log('[RP-TA] §TAP_FIRE "' + label + '" pType=' + (e.pointerType || '?')); // §TAP-RESPONSE witness: 1 log per genuine tap
         if (isParent && opts.multiSelect) {
-          var sel = (NF._treeMode === 'storey') ? NF._selStoreys : NF._selDiscs;
-          var ctrl = e.ctrlKey || e.metaKey;
-          var shift = e.shiftKey;
-          var mod = shift ? 'shift' : (ctrl ? 'ctrl' : 'plain');
-          // §DISC_LABELS: identity/selection keys off `value` (raw code), never the friendly `label`.
-          if (shift && NF._anchor !== null) {
-            var labels = NF._orderedParentLabels();
-            var ai = labels.indexOf(NF._anchor), bi = labels.indexOf(value);
-            if (ai >= 0 && bi >= 0) {
-              sel.clear();
-              for (var k = Math.min(ai, bi); k <= Math.max(ai, bi); k++) sel.add(labels[k]);
-            } else { sel.clear(); sel.add(value); NF._anchor = value; }
-          } else if (ctrl) {
-            if (sel.has(value)) sel.delete(value); else sel.add(value);
-            NF._anchor = value;
-          } else {
-            sel.clear(); sel.add(value); NF._anchor = value;
-          }
-          NF._applyParentHighlight();
-          var arr = Array.from(sel);
-          NF._axisGroupSelect(NF._treeMode, arr); // §DEPTH: ghost rest 0.1 + selected solid (was filterStorey hide)
-          console.log('§FIND_MULTISEL mode=' + NF._treeMode + ' sel=[' + arr.join(',') + '] n=' + arr.length + ' mod=' + mod);
-          // BIM→Project TASK A/C: a storey/disc selection IS a WBS level to price & push, so reveal the
-          // #find-selected bar (cost span + > ERP) for GROUP scopes too — previously it only showed on a
-          // single result-item click (line ~3027), so a group's cost + push button were never visible.
-          var _elSelText = document.getElementById('find-selected-text');
-          if (arr.length) {
-            // Display friendly words for disc mode; storey codes are already human (e.g. "Level 1").
-            var _dispArr = (NF._treeMode === 'disc') ? arr.map(NF.friendlyDisc) : arr;
-            if (_elSelText) _elSelText.textContent = _dispArr.join(', ') + ' · ' + arr.length + ' ' + NF._treeMode + (arr.length > 1 ? 's' : '');
-            NF.elSelected.style.display = 'flex';
-          } else {
-            NF.elSelected.style.display = 'none';
-          }
+          NF._groupSelect(NF._treeMode, value, e.shiftKey ? 'shift' : ((e.ctrlKey || e.metaKey) ? 'ctrl' : 'plain'));
           return;
         }
         if (opts.onTap) { opts.onTap(); return; }
@@ -264,13 +296,10 @@
 
     // §S280: Storey mode — parent nodes instant, children lazy-load on expand
     function _buildStoreyTree(bld, filter) {
-      var storeySql = 'SELECT storey, ' + ProvTotals.count(A.db, 'guid', 'drill.storeys') + ' as cnt FROM elements_meta' +
-        ' WHERE storey IS NOT NULL' + (bld ? ' AND building = ?' : '') +
-        ' GROUP BY storey ORDER BY storey';
-      var storeys = A.db.exec(storeySql, bld ? [bld] : []);
+      var storeys = _storeyRows(bld);
       if (!storeys.length) return;
 
-      storeys[0].values.forEach(function(sr) {
+      storeys.forEach(function(sr) {
         var storey = sr[0];
         var storeyCnt = sr[1];
         if (!storey) return;
@@ -316,18 +345,15 @@
         });
         NF.elTree.appendChild(node);
       });
-      console.log('§FIND_TREE mode=storey storeys=' + storeys[0].values.length);
+      console.log('§FIND_TREE mode=storey storeys=' + storeys.length);
     }
 
     // §S280: Disc mode — parent nodes instant, children lazy-load on expand
     function _buildDiscTree(bld, filter) {
-      var discSql = 'SELECT discipline, ' + ProvTotals.count(A.db, 'guid', 'drill.discs') + ' as cnt FROM elements_meta' +
-        ' WHERE discipline IS NOT NULL' + (bld ? ' AND building = ?' : '') +
-        ' GROUP BY discipline ORDER BY cnt DESC';
-      var discs = A.db.exec(discSql, bld ? [bld] : []);
+      var discs = _discRows(bld);
       if (!discs.length) return;
 
-      discs[0].values.forEach(function(dr) {
+      discs.forEach(function(dr) {
         var disc = dr[0];
         var discCnt = dr[1];
         if (!disc) return;
@@ -362,7 +388,7 @@
         });
         NF.elTree.appendChild(node);
       });
-      console.log('§FIND_TREE mode=disc discs=' + discs[0].values.length);
+      console.log('§FIND_TREE mode=disc discs=' + discs.length);
     }
 
     // Tap selected text → re-expand results list

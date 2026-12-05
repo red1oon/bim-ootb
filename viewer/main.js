@@ -236,17 +236,17 @@ async function initViewer() {
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
         'find_ask_grammar.js?v=435e6745',
-        'find_ask.js?v=86f05de1',
+        'find_ask.js?v=d24d003c',
         '../common/talk/talk_core.js?v=13681436',
-        'find_talk.js?v=71cda808',
+        'find_talk.js?v=4eb6d95c',
         'nf_ui_history.js?v=c423f108',
         'nf_tree_lens.js?v=adc7e21d',
         'route_line.js?v=f5a22eca',
-        'nf_highlight_cost.js?v=312a3098',
+        'nf_highlight_cost.js?v=06f2939e',
         'nf_room.js?v=7b2dc985',
         'nf_trees.js?v=c18fc73d',
-        'nf_isolate_drill.js?v=3282c383',
-        'nf_panel_search.js?v=8fa6e4eb',
+        'nf_isolate_drill.js?v=673eae5d',
+        'nf_panel_search.js?v=6e7484fe',
         // navigate_find.js is now the setup shell for the nf_*.js parts above (move-only split, scripts/split_closure.js)
         'navigate_find.js?v=77fb578f',
         'navigate_grid.js?v=d1058f02',

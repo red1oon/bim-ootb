@@ -13,18 +13,18 @@ House style: bim-compiler `prompts/FILM_NARRATION.md` ▶ PLAYBOOK C (explainer)
 | 1 | the viewer, HHS Office | taps **Talk** in Find ▸ Ask | Listening; waveform | §G18 (9)(c) — being built |
 | 2 | viewer | "how many doors on level 2" → "and on level 3" | the count, spoken as one sentence; the follow-up keeps the rest | (9)(c) + the decoder (live) |
 | 3 | viewer | types `sla` | the narrowing list with colour bands (share of the building); a pick → the answer + its outlined next step | (9)(c) |
-| 4 | viewer | a category by voice, e.g. "Level 1" or "Architecture" | Find selects it, the 5D cost bar shows the selection's cost | Find categories + cost bar (live); reaching them by voice = (9)(c) — to confirm in its RESULT |
-| 5 | viewer | "send to ERP" (or the push's own name) → "yes" | the selection folds into a **Project Order** (phases · tasks · lines), the final gate holds it until "yes" | `viewer/find_erp_push.js` › ERP (live); as a SPOKEN action with the yes-gate = needs Talk to reach it — to confirm |
-| 6 | the ERP comes into frame | "Project" (or the order's own name) | the How To answers, its menu row glows, the chip opens the Project window on the new order | ERP Talk (live, #3755/#3760) + the push's ERP record |
+| 4 | viewer | a category by voice: "Level 1" or "Architecture" | Find selects it (the same code a tap runs); the 5D cost bar shows, and Talk says one sentence from the bar: *"Level 1: 1505 elements, cost USD 3,011,829.51."* | ✅ built 2026-12-06 (NLP §G18 (9)(c) follow-up): W-FIND-TALK F8, P-FIND-TALK P11a/b — 8 of 8 HHS categories, say == tap |
+| 5 | viewer | "send to ERP" → "yes" | Talk: *"Say yes to run send to ERP"* (0 pushes until the yes); "yes" → the Project Order is folded (HHS: 13 lines), Talk says the page's own status: *"Project Order: 13 lines, contract USD 3,011,830 (saved). Linked as HHS_Office_Federated #990001."*; saying it again → the page's *"Push again?"*, "no" = Cancel | ✅ built 2026-12-06: W-FIND-TALK F9, P-FIND-TALK P11c (0 → 1 → prompt → no 1 → yes 2) |
+| 6 | the ERP comes into frame | open the order | the ERP at the Project window ON the pushed order | **MEASURED 2026-12-06 (`viewer/tests/probe_find_talk_erp.js`): YES via the push's "open ↗" link in the form `erp/idempiere.html?login=GardenAdmin&window=130&record=<id>` (lands on the order, `§IDEMPIERE-DEEPLINK … landed`); the link as shipped (`client=garden`) stops at the login screen first. By ERP Talk alone: "Project" → "yes" opens the Project window on its FIRST record ("Standard"), the order is the 4th record; "#990001" / its name → no match. ⛔ BLOCKED: should ERP Talk find a record of any window by its key / name (generic AD lookup, like `#<number>` for documents)? Until then the film taps "open ↗" (a tap by design).** |
 | 7 | ERP | "what can I say" · a list pick · `#<number>` | the choices of now · a banded list · a document by number | live |
 | 8 | the viewer again | folds Find to **audio only** | only the small listening dot on screen; a question answered aloud | (9)(c) three sizes |
 | 9 | either | "reset" | "Starting over." | live |
 
-**Open for the owner (asked 2026-12-05, not yet answered — nothing chosen here):**
-1. *"Whatever is in frame determines the context"*. Either (a) the WINDOW on screen picks which app Talk speaks to: already the design, so a film decision only; or (b) the 3D CAMERA VIEW is the scope (the elements in view are what Find counts, prices and pushes): a new feature, its own spec first.
-2. Cards: a short title card + a closing guide-link card (~3 s), or none at all.
+**Open for the owner — both DECIDED 2026-12-06 by the coordinator on the owner's "You get to decide, let's experiment":**
+1. *"Whatever is in frame determines the context"* = **(a) the WINDOW on screen picks which app Talk speaks to.** A film decision only (already the design). The camera-view-as-scope reading (b) is PARKED, not built.
+2. Cards: **a 1.5 s title card and a 1.5 s closing guide-link card** (https://red1oon.github.io/BIMCompiler/NLGuide/).
 
-**Before recording:** (9)(c) merged and its RESULT read · a dry take that logs every beat's `§` line (no film) · beats 4–5 confirmed reachable by voice (else a ⛔ named, never faked) · length after the dry take (a showcase, but each beat as short as the app allows).
+**Before recording:** (9)(c) merged and its RESULT read · a dry take that logs every beat's `§` line (no film) · beats 4–5 confirmed reachable by voice ✅ 2026-12-06 · beat 6 ⛔ (the one question in its row; the film may use the "open ↗" tap meanwhile) · length after the dry take (a showcase, but each beat as short as the app allows).
 
 ## PART 4 STORYBOARD — "Talk to the ERP" (desktop, the How To box) — 2026-12-05, ⛔ for the owner's OK before any recording
 **Owner, 2026-12-05:** *"go ahead with the ERP Talk panel, and the film on it should be desktop based."* · the Talk lives in the CtxHelp How To box (§G18 (4b)), so the film shows the ERP exactly as it is, with its right-hand help panel doing the talking.
