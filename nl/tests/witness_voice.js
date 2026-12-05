@@ -7,7 +7,7 @@
 //   V5  the phrases handed to the recogniser = core.flat() (list 2); unsupported is logged, not silent
 //   V7  the engine path (Part B, nl/voice_vosk.js): per-turn phrases = core.flat(); yes/no only while a final action waits; a missing engine → off + reason
 //   V8  the SPOKEN form (lower case, digits as words, no punctuation) of every list-2 term snaps back to that term
-//   V6  "what can I say" speaks the list and runs no feature · interim results narrow (unfold) and never act
+//   V6  "what can I say" speaks ONE "Say …" sentence of list-2 terms (NL_VOICE Part C) and runs no feature · interim results narrow (unfold) and never act
 //   MUT1 an adapter that acts on an unsnapped transcript → V2 must FAIL · MUT2 the 'final' gate removed → V3 must FAIL · MUT3 a server fallback (processLocally=false, no check) → V4 must FAIL · MUT4 'unavailable' falls through to listening → V4 must FAIL · MUT5 no exact spoken-form match → V8 must FAIL · MUT6 yes/no phrase swap removed → V7 must FAIL
 //   VACUOUS (an empty sample) → INCONCLUSIVE, never PASS.
 // Node, no browser: nl/voice.js over a FAKE recogniser, nl/nl_core.js over a simulated port on the REAL HHS DB. Real audio: nl/tests/probe_voice_audio.js.
@@ -109,11 +109,14 @@ async function checks(V, core, ctl) {   // V = the module under test (voice.js)
     bad.forEach(x => L('  §VOICE_V5_BAD ' + x));
     out.V5 = { pass: fl.length > 0 && !bad.length, vac: !fl.length, msg: `${ph.length} of ${fl.length} list-2 terms handed over as biasing phrases (in order); an unsupported browser logs it and stays on` }; }
   // V6 — what can I say · interim
-  { const bad = []; const h = await live(); await hear(h, 'what can I say');
-    if (!(h.calls.ask.length === 1 && h.calls.ask[0] === 'what can I say')) bad.push('ask: ' + JSON.stringify(h.calls.ask)); if (!h.calls.say.some(s => /^You can say: /.test(s) && s.includes(fl[0]))) bad.push('did not speak the list: ' + JSON.stringify(h.calls.say));
+  { const bad = []; const asked = [], said = [];   // NL_VOICE Part C: the reply is ONE "Say …" sentence from the core's own turn (sayOf), not 12 terms read out
+    const a6 = V.create({ core, say: async t => { said.push(t); }, ask: async t => { asked.push(t); return core.ask(t, 'voice'); }, log: () => {}, onState: () => {} });
+    await a6.final('what can I say'); await settle();
+    const m6 = said.map(s => /^Say (.+?)(?:, or another one on the screen)?\.$/.exec(s)).find(Boolean), named6 = m6 ? m6[1].split(' or ') : [];
+    if (!(asked.length === 1 && asked[0] === 'what can I say')) bad.push('ask: ' + JSON.stringify(asked)); if (!(named6.length >= 1 && named6.every(x => fl.indexOf(x) >= 0))) bad.push('did not speak a "Say …" sentence of list-2 terms: ' + JSON.stringify(said));
     const g = await live(); if (g.f.rec.inst && g.f.rec.inst.onresult) g.f.rec.inst.onresult(res('how man', false)); await settle(); if (!(g.calls.unfold.length === 1 && g.calls.unfold[0] === 'how man') || g.calls.ask.length) bad.push('interim: unfold=' + JSON.stringify(g.calls.unfold) + ' ask=' + JSON.stringify(g.calls.ask));
     bad.forEach(x => L('  §VOICE_V6_BAD ' + x));
-    out.V6 = { pass: !bad.length, vac: false, msg: `"what can I say" speaks the list (${Math.min(12, fl.length)} of ${fl.length}) and runs the core's list turn; an interim result unfolds and never acts` }; }
+    out.V6 = { pass: !bad.length, vac: false, msg: `"what can I say" runs the core's list turn and speaks ONE "Say …" sentence of list-2 terms (Part C); an interim result unfolds and never acts` }; }
   // V7 — the engine path (Part B): prepare reasons, per-turn phrases = list 2, only yes/no while a final action waits
   { const bad = []; let n = 0;
     const eng = o => { const e = { name: 'fake', prep: o.prep === undefined ? true : o.prep, started: 0, sets: [], handlers: null, stopped: 0, prepare: async () => e.prep, start: async h => { e.started++; e.handlers = h; e.first = h.phrases; }, setPhrases: async p => { e.sets.push(p); }, stop: () => { e.stopped++; } }; return e; };
@@ -165,7 +168,7 @@ async function checks(V, core, ctl) {   // V = the module under test (voice.js)
   await mut('MUT2', "core.consequenceOf(t) === 'final'", "core.consequenceOf(t) === 'never'", 'V3');
   await mut('MUT5', "var t = unk ? null : exact(heard); if (t == null && !unk) t = strict(heard);", "var t = core.snap(heard);", 'V8');
   await mut('MUT7', "if (t == null && !unk) t = strict(heard);", "if (t == null) t = core.snap(heard);", 'V9');
-  await mut('MUT6', "return A.pending ? ['yes', 'no'] : core.flat();", "return core.flat();", 'V7');
+  await mut('MUT6', "return A.pending ? ['yes', 'no'] : A.walk ? core.flat().concat(WALK_WORDS) : core.flat();", "return core.flat();", 'V7');
   await mut('MUT3', "rec.processLocally = true;\n      if (rec.processLocally !== true) return off('processLocally-unsupported');", "rec.processLocally = false;", 'V4');
   await mut('MUT4', "else if (av !== 'available') return off('on-device-' + av);", "else if (false) return off('on-device-' + av);", 'V4');
   // P0: the page's inline scripts compile and carry the hook (a node witness never loads the page)

@@ -13,7 +13,7 @@
 //   H5 inside the frame: no horizontal overflow (scrollWidth <= clientWidth) and the box + Listen button lie inside the frame's viewport
 //   H5' (G18 (5); H5 alone was scope-blind) EVERY drawn map node lies inside the frame's width (left >= 0, right <= width), after linking AND after an answer
 //   H7  (G18 (5)) swipe the handle down → the frame shrinks to the pill (<= 80 px tall, still 1 iframe, panel bar gone, view offset cleared); a tap on the pill calls
-//       __nlVoice.start once; while the voice says listening the 7 waveform bars MOVE (their heights differ across 6 samples) and the pill says "Listening"
+//       __nlVoice.start once; while the voice says listening the 7 waveform bars MOVE (their scaleY differs across 6 samples — G18 (6): transform, not height) and the pill says "Listening"
 //   H8  (G18 (5)) while open, the camera view offset = half the panel's height and the orbit target projects ABOVE the panel's top; in the pill state the offset is cleared
 //   H6 desktop (no phone emulation): Talk calls window.open(…nl/index.html, 'bim_nl') once and makes no iframe
 //   MUT (red control) ?mut=newtab on the phone forces the desktop branch → the H1 judge must FAIL on it, else NOT-DETECTED → INCONCLUSIVE
@@ -133,7 +133,7 @@ const judgeH1 = st => st.frames === 1 && /nl\/index\.html\?sheet=1$/.test(st.src
       window.__lvT = setInterval(() => { window.__lv = 0.2 + 0.6 * Math.random(); }, 60); });   // the stub voice: a moving mic level while "listening"
     const pb = await (await fr.$('#talkPill')).boundingBox();
     await P.page.mouse.click(pb.x + pb.width / 2, pb.y + pb.height / 2); await sleep(300);
-    const samples = []; for (let i = 0; i < 6; i++) { samples.push(await fr.evaluate(() => [...document.querySelectorAll('#talkPill .wave i')].map(b => parseFloat(b.style.height) || 0).join(','))); await sleep(120); }
+    const samples = []; for (let i = 0; i < 6; i++) { samples.push(await fr.evaluate(() => [...document.querySelectorAll('#talkPill .wave i')].map(b => { const m = /scaleY\(([\d.]+)\)/.exec(b.style.transform || ''); return m ? +m[1] : 0; }).join(','))); await sleep(120); }
     const pill = await fr.evaluate(() => ({ starts: window.__startCalls, cls: document.getElementById('talkPill').className, txt: document.getElementById('pillTxt').textContent, visible: getComputedStyle(document.getElementById('talkPill')).display !== 'none' }));
     res.H7 = pst.frames === 1 && pst.h <= 80 && pill.visible && pill.starts === 1 && /listening/.test(pill.cls) && pill.txt === 'Listening' && new Set(samples).size >= 3;
     S((res.H7 ? 'PASS' : 'FAIL') + ' H7 pill ' + JSON.stringify(pst) + ' ' + JSON.stringify(pill) + ' · distinct waveform samples ' + new Set(samples).size + ' of 6 ' + JSON.stringify(samples.slice(0, 3)));
