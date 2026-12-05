@@ -1,0 +1,13 @@
+# FINDING (not fixed, app code untouched): a typed #<number> while the Talk pill is Listening. Probe = the take's stubs, typed #200000 + Enter. The document opens, then the typed-question speaker re-asks the page's
+# document grammar (a second §HELP_DOC open) and says 'No match in the help.' while the document is on screen. Source: erp/howto_talk.js typed() -> sentenceOf(o.cardOf(q)); the doc path returns { doc, hits } with no card.
+§HELP_DOC open window=167 pk=100 zoomed=true
+§HELP_DOC number="200000" targets=64 reachable=52 tables=52 withNumber=4 hits=1 total=1 exact=true opened=167:100 windows=[167]
+§ERP_TALK chips n=0
+§ERP_TALK glow menu=none for=none
+§ERP_TALK typed spoken=yes reason=listening
+§HELP_DOC open window=167 pk=100 zoomed=true
+§HELP_DOC number="200000" targets=64 reachable=52 tables=52 withNumber=4 hits=1 total=1 exact=true opened=167:100 windows=[167]
+§NL_VOICE say "No match in the help."
+§FILM_TTS start "No match in the help."
+§ERP_TALK chips n=0
+§ERP_TALK glow menu=none for=none

@@ -1,0 +1,2 @@
+§TONE_CHECK app#2 YN praat tail_median=303Hz head_median=195Hz delta=+7.6st last_voiced=309Hz want=rise OK "Do you want to run Open Requisitions?"
+§TONE_CHECK questions judged=1 wrong=0 verdict=PASS

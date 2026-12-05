@@ -9,6 +9,7 @@ W = {'one': '1', 'two': '2', 'three': '3', 'thirty four': '34', 'eighty three': 
 def norm(t):
     t = re.sub(r'[^a-z0-9 ]', ' ', t.lower().replace('-', ' ')); t = re.sub(r'\bthirty four\b', '34', t); t = re.sub(r'\beighty three\b', '83', t)
     t = re.sub(r'\bshut down\b', 'shutdown', t)   # a compound the recogniser may split in two words
+    t = t.replace('favourites', 'favorites')   # the recogniser writes US spelling; the menu entry says favourites (a spelling variant, not a different word)
     t = re.sub(r'\b(one|two|three)\b', lambda x: {'one': '1', 'two': '2', 'three': '3'}[x.group(1)], t); return ' '.join(t.split())
 ok = bad = 0
 for kind, t, e, c, txt in re.findall(r'§FILM_CUES (app|worker) t=([\d.]+)s end=([\d.]+)s clip=([\d.]+)s .*? (".*")$', bl, re.M):
