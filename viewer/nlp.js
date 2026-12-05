@@ -981,6 +981,41 @@ function setupNlp(A) {
   }
   A.toggleNlp = toggleBar;
 
+  // ── G18 (4) "Talk" (prompts/NLP_GUIDED_CATEGORIES.md §G18 (4); witness nl/tests/witness_nl_sheet.js W-NL-SHEET): the ONE way into the NL from this tab.
+  //   Desktop → the NL tab (reused by name). Phone (config.js window._caps.phone) → a bottom panel holding ONE same-site iframe of nl/index.html?sheet=1:
+  //   the NL code stays in nl/, the link is the existing bim-nl port (frame and page are two contexts of the same site, both on screen, neither frozen).
+  //   Created on the first open only; close HIDES it (conversation kept) and stops its voice; reopen shows the same frame. ?mut=newtab = W-NL-SHEET's mutant.
+  let _nlSheet = null;
+  function _heapMB() { const m = performance && performance.memory; return m ? Math.round(m.usedJSHeapSize / 1048576) : null; }
+  function openNlTalk() {
+    const phone = !!(window._caps && window._caps.phone) && !/[?&]mut=newtab\b/.test(location.search);
+    if (!phone) { window.open('../nl/index.html', 'bim_nl'); console.log('[NLP2026] §NL_SHEET newtab'); return; }
+    const first = !_nlSheet, h0 = _heapMB();
+    if (first) {
+      const p = document.createElement('div'); p.id = 'nl-sheet'; p.className = 'bim-panel';
+      p.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:62vh;height:62dvh;z-index:1200;display:flex;flex-direction:column;padding:0;border-radius:14px 14px 0 0;overflow:hidden';
+      const bar = document.createElement('div'); bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:6px 12px;font-size:13px;flex:0 0 auto';
+      const t = document.createElement('span'); t.textContent = 'Talk';
+      const x = document.createElement('button'); x.id = 'nl-sheet-close'; x.textContent = '✕'; x.title = 'Close (the conversation is kept)'; x.setAttribute('aria-label', 'Close Talk');
+      x.style.cssText = 'background:none;border:0;color:inherit;font-size:18px;min-width:44px;min-height:36px;cursor:pointer';
+      x.onclick = closeNlTalk; bar.appendChild(t); bar.appendChild(x);
+      const f = document.createElement('iframe'); f.id = 'nl-sheet-frame'; f.src = '../nl/index.html?sheet=1'; f.setAttribute('allow', 'microphone'); f.title = 'Talk';
+      f.style.cssText = 'flex:1 1 auto;width:100%;border:0;background:transparent';
+      f.addEventListener('load', function () { setTimeout(function () { console.log('[NLP2026] §NL_SHEET loaded heap_before_open=' + h0 + ' heap_now=' + _heapMB()); }, 3000); }, { once: true });   // the frame's cost, read after it has loaded (the open line is read before)
+      p.appendChild(bar); p.appendChild(f); document.body.appendChild(p); _nlSheet = p;
+    }
+    _nlSheet.style.display = 'flex';
+    console.log('[NLP2026] §NL_SHEET open first=' + first + ' heap_before=' + h0 + ' heap_after=' + _heapMB());
+  }
+  function closeNlTalk() {
+    if (!_nlSheet) return;
+    let stopped = false;
+    try { const w = document.getElementById('nl-sheet-frame').contentWindow; if (w && w.__nlVoice) { w.__nlVoice.stop(); stopped = true; } } catch (e) { stopped = false; }   // same site; a frame not loaded yet has no voice
+    _nlSheet.style.display = 'none';
+    console.log('[NLP2026] §NL_SHEET close voice_stopped=' + stopped);
+  }
+  A.openNlTalk = openNlTalk; A.closeNlTalk = closeNlTalk;
+
   // Expose for main.js
   window.toggleNlp = toggleBar;
 
