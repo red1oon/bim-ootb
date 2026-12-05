@@ -28,7 +28,7 @@
       var closeWord = l === 'shutdown' || l === 'shut down' || l === 'close all';
       if (!closeWord && closeArmed) { closeArmed = 0; log('§ERP_TALK close disarmed'); }
       if (closeWord) {
-        if (o.mut !== 'closeOnFirst' && !(closeArmed && now() - closeArmed <= CLOSE_MS)) { closeArmed = now(); log('§ERP_TALK close armed'); return { kind: 'info', q: q, text: 'Say shutdown again to close everything.' }; }
+        if (o.mut !== 'closeOnFirst' && !(closeArmed && now() - closeArmed <= CLOSE_MS)) { closeArmed = now(); log('§ERP_TALK close armed'); return { kind: 'info', q: q, text: 'Say it again to close everything.' }; }
         closeArmed = 0; log('§ERP_TALK close go'); if (o.close) o.close(); return { kind: 'close', q: q, text: 'Closing.' };
       }
       if (l === 'menu') { if (o.showMenu) o.showMenu(); log('§ERP_TALK menu'); return { kind: 'info', q: q, text: 'Here is the menu.' }; }

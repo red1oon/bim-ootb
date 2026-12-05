@@ -415,7 +415,7 @@
       var closeWord = !tapNode && /^(shutdown|shut down|close all)$/i.test(q), mut1 = o.mut === 'closeOnFirst';
       if (!closeWord && S.closeArmed) { S.closeArmed = 0; log('§NL_TAB close disarmed by ' + JSON.stringify(q)); }
       if (closeWord) {
-        if (!mut1 && !(S.closeArmed && now() - S.closeArmed <= CLOSE_MS)) { S.closeArmed = now(); log('§NL_TAB close armed'); return addTurn({ kind: 'info', q: q, via: via, text: 'Say shutdown again to close everything.' }); }
+        if (!mut1 && !(S.closeArmed && now() - S.closeArmed <= CLOSE_MS)) { S.closeArmed = now(); log('§NL_TAB close armed'); return addTurn({ kind: 'info', q: q, via: via, text: 'Say it again to close everything.' }); }
         S.closeArmed = 0; var sentC = post({ type: 'close' }); log('§NL_TAB close go posted=' + !!sentC);
         return addTurn({ kind: 'close', q: q, via: via, text: 'Closing.' });
       }
