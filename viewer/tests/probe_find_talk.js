@@ -48,7 +48,7 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
       if (!r.dq) { if (r.cls) act.push(r); continue; } if (seen[r.q]) continue; seen[r.q] = 1; dqN++; if (r.cls && r.title) dqLabelled++;
       const m = /^(?:how many|show) ([a-z ]+)$/.exec(r.q || ''); if (!m) continue;
       const want = await pg.evaluate(w => { const cls = APP.db.exec('SELECT DISTINCT ifc_class FROM elements_meta')[0].values.map(x => x[0]).filter(c => BimDecoder.noun(c) === w); if (!cls.length) return null; const core = cls[0].replace(/^Ifc/, ''); return APP.db.exec('SELECT COUNT(*) FROM elements_meta WHERE ifc_class LIKE ?', ['%' + core + '%'])[0].values[0][0]; }, m[1].trim());
-      if (want == null) continue; const hue = await pg.evaluate(([n, N]) => TalkCore.bandHue(n, N), [want, total]);
+      if (want == null) continue; const hue = await pg.evaluate(([n, N]) => window.TalkCore.bandHue(n, N), [want, total]);
       const exp = await pg.evaluate(([h, n]) => { const e = document.createElement('span'); e.style.background = 'hsl(' + h + ' ' + (n > 0 ? '70%' : '78%') + ' 52%)'; document.body.appendChild(e); const c = getComputedStyle(e).backgroundColor; e.remove(); return c; }, [hue, want]);   // the browser's own colour for the expected hue
       const ok = r.title === Number(want).toLocaleString('en-US') + ' element' + (want === 1 ? '' : 's') + ' of ' + Number(total).toLocaleString('en-US') && r.aria === r.title && r.bgc === exp;
       checked.push(r.q); if (!ok) bad.push(r.q + ' title ' + r.title + ' bg ' + r.bgc + ' vs ' + exp + ' want n=' + want + ' hue=' + hue); } };
