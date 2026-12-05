@@ -16,10 +16,9 @@
 (function (root) {
   'use strict';
   var TC = typeof TalkCore !== 'undefined' ? TalkCore : (root && root.TalkCore) || (typeof require === 'function' ? require('../common/talk/talk_core.js') : null);   // §G18 (9) rule 2: the shared talk logic (narrowing, band hue)
-  var CLOSE_MS = 20000;   // G18 (7): the two 'shutdown's must be this close
   var HELLO_MS = 1500, QUERY_MS = 20000, MAX_ROUNDS = 6, HL_CAP = 2000, TOP = 8, CTL_MS = 8000;
   var KEY_DBURL = 'bim_nl_dburl_v1', USE_KEY = 'bim_nlp_use_v1', DUR_KEY = 'bim_nl_dur_v1', DUR_KEEP = 5;
-  var ESC = ['start over', 'what can I say', 'help me', 'type it', 'Menu', 'reset', 'shutdown', 'close all'];   // G18 (7) (owner 2026-12-05): Menu · reset (= start over) · shutdown / close all said twice   // 'help me' (owner 2026-12-05): the linked app opens its own help
+  var ESC = TC.KEYS.slice(0, 2).concat(['help me', 'type it'], TC.KEYS.slice(2));   // G18 (7) (owner 2026-12-05): Menu · reset (= start over) · shutdown / close all said twice   // 'help me' (owner 2026-12-05): the linked app opens its own help
   var CONSEQ = ['safe', 'changes', 'final'];   // G17 (1b-d): look only · changes things (undoable) · final (posts / cannot be plainly undone)
   function lenClass(sec) { return sec == null ? null : sec < 1 ? 'instant' : sec < 60 ? 'seconds' : 'minute'; }
   function keyOf(sql, params) { return sql + '\u0000' + JSON.stringify(params || []); }   // §G16(2): the cache key is the SQL AND its parameters
@@ -60,7 +59,9 @@
     o = o || {};
     var D = o.D, MV = o.MV || null, HG = o.HG || null, HGuid = o.HGuid || null, PT = o.PT || null, ERP = o.ERP || null, ch = o.channel || null;
     var sentN = 0;   // G18 (6): port queries sent (the tree build's cost)
+    var CLOSER = null;   // §G18 (9)(b) the twice-close state (talk_core.js closer), made below once `now` is known
     var store = o.storage || null, log = o.log || function () {}, now = o.now || function () { return Date.now(); }, wall = o.wall || function () { return Date.now(); };
+    CLOSER = TC.closer({ now: function () { return now(); }, mut: o.mut });
     var helloMs = o.helloMs != null ? o.helloMs : HELLO_MS, queryMs = o.queryMs != null ? o.queryMs : QUERY_MS;
     var S = { status: 'idle', source: null, app: null, building: null, dbUrl: null, elements: null, base: null, countExpr: 'COUNT(*)', N: 0,
       none: [], last: null, turn: 1, log: [], trail: [], gen: 0, offer: null, legacy: {}, kind: 'bim', stamp: null, bandMax: null, erpBy: null, erpOffBy: null, ctl: null, ctlBy: null };
@@ -415,17 +416,14 @@
       q = String(q == null ? '' : q).trim(); via = via || 'typed'; if (!q) return null;
       // G18 (7): shutdown / close all said TWICE in a row (either word, within CLOSE_MS) closes everything; any other ask between disarms
       var tapNode = via === 'from the menu';   // a tap on a NAMED node of the menu tree runs that node — an app entry that happens to be called "Menu" (the ERP's AD window) stays reachable; typed / spoken / chips get the keyword
-      var closeWord = !tapNode && /^(shutdown|shut down|close all)$/i.test(q), mut1 = o.mut === 'closeOnFirst';
-      if (!closeWord && S.closeArmed) { S.closeArmed = 0; log('§NL_TAB close disarmed by ' + JSON.stringify(q)); }
-      if (closeWord) {
-        if (!mut1 && !(S.closeArmed && now() - S.closeArmed <= CLOSE_MS)) { S.closeArmed = now(); log('§NL_TAB close armed'); return addTurn({ kind: 'info', q: q, via: via, text: 'Say it again to close everything.' }); }
-        S.closeArmed = 0; var sentC = post({ type: 'close' }); log('§NL_TAB close go posted=' + !!sentC);
-        return addTurn({ kind: 'close', q: q, via: via, text: 'Closing.' });
-      }
-      if (!tapNode && /^menu$/i.test(q)) return addTurn({ kind: 'info', q: q, via: via, view: 'map', text: 'Here is the menu.' });
-      if (!tapNode && /^(start over|reset)$/i.test(q)) { S.last = null; S.turn = 1; S.log = []; emit({ type: 'reset' }); return { kind: 'reset' }; }   // G18 (7): "reset" = start over
+      var kw = tapNode ? null : TC.keywordOf(q), cs = CLOSER.step(kw === 'close');   // §G18 (9)(b): the keyword words + the twice-close live in common/talk/talk_core.js
+      if (cs === 'disarmed') log('§NL_TAB close disarmed by ' + JSON.stringify(q));
+      if (cs === 'armed') { log('§NL_TAB close armed'); return addTurn({ kind: 'info', q: q, via: via, text: 'Say it again to close everything.' }); }
+      if (cs === 'go') { var sentC = post({ type: 'close' }); log('§NL_TAB close go posted=' + !!sentC); return addTurn({ kind: 'close', q: q, via: via, text: 'Closing.' }); }
+      if (kw === 'menu') return addTurn({ kind: 'info', q: q, via: via, view: 'map', text: 'Here is the menu.' });
+      if (kw === 'reset') { S.last = null; S.turn = 1; S.log = []; emit({ type: 'reset' }); return { kind: 'reset' }; }   // G18 (7): "reset" = start over
       if (!S.base) return addTurn({ kind: 'refusal', q: q, via: via, text: S.status === 'needs-file' ? 'No building yet: open the viewer with a building, or load a building file here.' : 'Still reading the building…' });
-      if (/^what can i say$/i.test(q)) { var all = flat(); return addTurn({ kind: 'info', q: q, via: via, choices: all.filter(function (x) { return ESC.indexOf(x) < 0; }), text: 'You can say: ' + all.slice(0, 12).join(' · ') + ' … (' + all.length + ' in all)' }); }
+      if (TC.keywordOf(q) === 'what') { var all = flat(); return addTurn({ kind: 'info', q: q, via: via, choices: all.filter(function (x) { return ESC.indexOf(x) < 0; }), text: 'You can say: ' + all.slice(0, 12).join(' · ') + ' … (' + all.length + ' in all)' }); }
       if (/^type it$/i.test(q)) return { kind: 'focus' };
       if (/^help me$/i.test(q)) { var sentH = S.source === 'port' && post({ type: 'help' }); return addTurn({ kind: 'info', q: q, via: via, text: (sentH ? 'Asked the ' + S.app + ' to open its help. ' : 'No app is linked. ') + 'Here you can say: ' + flat().filter(function (t) { return ESC.indexOf(t) < 0; }).slice(0, 8).join(' · ') + ' …' }); }
       if (FEAT_BY.has(q.toLowerCase())) return pickFeature(q, via);
@@ -527,7 +525,7 @@
       if (d.kind === 'qto') { if (none) return 'No take-off rows for ' + pl(parts[0]) + where + '.'; var u = (/^[\d][\d,.]*\s*(\S+)/.exec(head) || [])[1] || ''; return 'The ' + nouns + where + ' total ' + num + (UNIT_WORD[u] ? ' ' + UNIT_WORD[u] : u ? ' ' + u : '') + '.'; }
       return null;
     }
-    var SAY_MAX = 20, SAY_LIST = 3;
+    var SAY_MAX = TC.SAY_MAX;
     function firstClause(t) { if (!String(t || '').trim()) return null; return String(t || '').split(/\s+—\s+|\.\s/)[0].replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.?$/, '.'); }
         function capWords(t) { var w = String(t).split(/\s+/); return w.length <= SAY_MAX ? t : w.slice(0, SAY_MAX).join(' ').replace(/[,;:]$/, '') + '.'; }
     function sayOf(t) {   // ONE short sentence for a reply turn, from the turn's own fields (no new fact, no new number); null = nothing to say
@@ -536,8 +534,7 @@
       else if (t.kind === 'refusal') s = "I can't answer that." + (t.alts && t.alts.length ? ' Try ' + t.alts.slice(0, 2).join(', or ') + '.' : '');
       else if (t.kind === 'action' || t.kind === 'branch' || t.kind === 'close') s = firstClause(t.text);
       else if (t.kind === 'info' && t.choices) {   // as many choices as fit in SAY_MAX words (at most SAY_LIST), and the ending always says how many more are on the screen
-        var k = Math.min(SAY_LIST, t.choices.length), mk = function (j) { var more = t.choices.length - j; return 'Say ' + t.choices.slice(0, j).join(' or ') + (more > 0 ? ', or another one on the screen' : '') + '.'; };   // no derived count: a spoken number must be one the turn shows (W-NL-SAY Y3)
-        while (k > 1 && mk(k).split(/\s+/).length > SAY_MAX) k--; return mk(k);
+        return TC.choicesLine(t.choices);   // no derived count: a spoken number must be one the turn shows (W-NL-SAY Y3) — §G18 (9)(b) the line lives in talk_core.js
       }
       else if (t.kind === 'info') s = firstClause(t.text);
       return s ? capWords(s) : null;

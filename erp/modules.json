@@ -1,5 +1,5 @@
 {
- "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1214", "depsDeclared": true,
+ "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1216", "depsDeclared": true,
  "depsReview": {"by":"owner","on":"2026-11-29","tool":"44d4c8d9c81f57205cec12ba6f619f83d5c7b5334845eca0bd6770af26068299"},
  "modules": {
   "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
@@ -27,6 +27,7 @@
   "common/history_tap.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/HISTORY_KNOB_SIGNAL_TAP.md"},
   "common/i18n/lang_choice.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TRL_TRILOGY_STANDARD.md"},
   "common/pill_builder.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
+  "common/talk/talk_core.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
   "common/whole_history.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/icons.js"],"notDeps":[],"owner":""},
   "erp/about_window.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/clog.js"],"notDeps":[],"owner":"prompts/SQL_DOCTOR.md"},
   "erp/accts_posted.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/erp_postings.js"],"notDeps":[],"owner":"prompts/ACCTS_POSTED_PANEL.md"},
@@ -467,6 +468,7 @@
    {"kind":"tag","as":"erp_i18n.js"},
    {"kind":"tag","as":"ad_parser.js"},
    {"kind":"tag","as":"field_help.js"},
+   {"kind":"tag","as":"../common/talk/talk_core.js"},
    {"kind":"tag","as":"howto_talk.js"},
    {"kind":"tag","as":"ctx_help.js"},
    {"kind":"tag","as":"../common/help/help_query.js"},
@@ -948,6 +950,7 @@
   "ad_message_overlay.js",
   "about_window.js",
   "sql_lens.js",
+  "../common/talk/talk_core.js",
   "howto_talk.js",
   "nl_port.js",
   "ad_process.js",

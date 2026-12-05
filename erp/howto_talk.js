@@ -5,7 +5,7 @@
 //   gate), and the voice is nl/voice.js unchanged — this file is only the facade voice.js talks to + the Talk pill in the How To widget. The voice code is fetched on the first tap.
 (function (root) {
   'use strict';
-  var KEYS = ['Menu', 'start over', 'reset', 'what can I say', 'shutdown', 'close all'], CLOSE_MS = 20000;   // §G18 (7) keywords, the same words as the NL tab
+  var TC0 = null; function TCf() { return TC0 || (TC0 = (root && root.TalkCore) || (typeof require === 'function' ? require('../common/talk/talk_core.js') : null)); }   // §G18 (9)(b): read at call time (a boot tag loads it first; no load-order edge)   // §G18 (7) keywords, the same words as the NL tab
   function low(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
   // The card → ONE compact sentence for the main item only, from its own fields (no new fact) — §G18 (4b) follow-up rule 1 (owner 2026-12-05: "more compact sentencing"):
   //   an action "Close: <first description sentence>." · a window "Sales Order: a window." · a process / report "<name>: a process." · a leaf "<name>: a <kind>." c = __idmpHowto.ask's card.
@@ -46,21 +46,18 @@
   function chipLabel(a) { var p = String(a.p); return p.charAt(0).toUpperCase() + p.slice(1); }
   // o: { leaves() → [names], titles() → [how-to titles], howtoAsk(q) → { card, actions:[{p, kind, id, name, run()}] }, showMenu(), clear(), close(), log(s), mut }
   function facade(o) {
-    var log = o.log || function () {}, last = null, done = {}, closeArmed = 0, now = o.now || function () { return Date.now(); };
+    var TC = TCf(), KEYS = TC.KEYS, log = o.log || function () {}, last = null, done = {}, now = o.now || function () { return Date.now(); }, CLOSER = TC.closer({ now: function () { return now(); }, mut: o.mut });
     var S = { base: true };
     function phrases() { return last && last.actions ? last.actions.map(function (a) { return a.p; }) : []; }
     function flat() { var seen = {}, out = []; (o.leaves() || []).concat(o.titles ? o.titles() || [] : [], phrases(), KEYS).forEach(function (t) { var k = low(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
     async function ask(q) {
-      q = String(q == null ? '' : q).trim(); if (!q) return null; var l = low(q);
-      var closeWord = l === 'shutdown' || l === 'shut down' || l === 'close all';
-      if (!closeWord && closeArmed) { closeArmed = 0; log('§ERP_TALK close disarmed'); }
-      if (closeWord) {
-        if (o.mut !== 'closeOnFirst' && !(closeArmed && now() - closeArmed <= CLOSE_MS)) { closeArmed = now(); log('§ERP_TALK close armed'); return { kind: 'info', q: q, text: 'Say it again to close everything.' }; }
-        closeArmed = 0; log('§ERP_TALK close go'); if (o.close) o.close(); return { kind: 'close', q: q, text: 'Closing.' };
-      }
-      if (l === 'menu') { if (o.showMenu) o.showMenu(); log('§ERP_TALK menu'); return { kind: 'info', q: q, text: 'Here is the menu.' }; }
-      if (l === 'start over' || l === 'reset') { last = null; done = {}; if (o.clear) o.clear(); log('§ERP_TALK reset'); return { kind: 'reset', q: q }; }
-      if (l === 'what can i say') { var ch = flat().filter(function (t) { return KEYS.indexOf(t) < 0; }); return { kind: 'info', q: q, choices: ch, text: 'You can say a menu name.' }; }
+      q = String(q == null ? '' : q).trim(); if (!q) return null; var l = low(q), kw = TC.keywordOf(q), cs = CLOSER.step(kw === 'close');   // §G18 (9)(b): talk_core.js keywords + twice-close
+      if (cs === 'disarmed') log('§ERP_TALK close disarmed');
+      if (cs === 'armed') { log('§ERP_TALK close armed'); return { kind: 'info', q: q, text: 'Say it again to close everything.' }; }
+      if (cs === 'go') { log('§ERP_TALK close go'); if (o.close) o.close(); return { kind: 'close', q: q, text: 'Closing.' }; }
+      if (kw === 'menu') { if (o.showMenu) o.showMenu(); log('§ERP_TALK menu'); return { kind: 'info', q: q, text: 'Here is the menu.' }; }
+      if (kw === 'reset') { last = null; done = {}; if (o.clear) o.clear(); log('§ERP_TALK reset'); return { kind: 'reset', q: q }; }
+      if (kw === 'what') { var ch = flat().filter(function (t) { return KEYS.indexOf(t) < 0; }); return { kind: 'info', q: q, choices: ch, text: 'You can say a menu name.' }; }
       var a = last && last.actions ? last.actions.find(function (x) { return low(x.p) === l; }) : null;
       if (a) { done[l] = 1; log('§ERP_TALK act ' + a.kind + ' ' + a.id);   // rule 3: an action that ran is not offered again (until a new card replaces it)
          var ok = a.run ? a.run() : false; return { kind: 'action', q: q, act: a, text: (a.kind === 'new' ? 'New ' + a.name : a.kind === 'proc' ? 'Running ' + a.name : 'Opening ' + a.name) + '.', ok: ok !== false }; }
@@ -70,9 +67,9 @@
       return { kind: what === 'none' ? 'refusal' : 'answer', q: q, card: c, text: sentenceOf(c), alts: (c && c.dym) || [] };
     }
     function sayOf(t) {
-      if (!t) return null;
+      if (!t) return null; var TC = TCf();
       if (t.kind === 'reset') return 'Starting over.';
-      if (t.choices) { var k = Math.min(3, t.choices.length), mk = function (j) { return 'Say ' + t.choices.slice(0, j).join(' or ') + (t.choices.length > j ? ', or another one on the screen' : '') + '.'; }; while (k > 1 && mk(k).split(/\s+/).length > 20) k--; return t.choices.length ? mk(k) : t.text; }
+      if (t.choices) return t.choices.length ? TC.choicesLine(t.choices) : t.text;   // §G18 (9)(b) the line lives in talk_core.js; an empty list says the turn's text
       return t.text || null;
     }
     function choicesNow(n) { var c = last && last.card, d = (c && c.dym) || []; return phrases().concat(d).filter(function (t) { return o.mut === 'reoffer' || !done[low(t)]; }).slice(0, n || 12); }
@@ -234,7 +231,7 @@
     console.log('§ERP_TALK ready leaves=' + leaves().length);
     return true;
   }
-  var api = { facade: facade, mount: mount, sentenceOf: sentenceOf, KEYS: KEYS, howtoTitles: howtoTitles, listOf: listOf, bandsOf: bandsOf, glowTarget: glowTarget, chipLabel: chipLabel };
+  var api = { facade: facade, mount: mount, sentenceOf: sentenceOf, get KEYS() { return TCf().KEYS; }, howtoTitles: howtoTitles, listOf: listOf, bandsOf: bandsOf, glowTarget: glowTarget, chipLabel: chipLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) {
     root.HowtoTalk = api;
