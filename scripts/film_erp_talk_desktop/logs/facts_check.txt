@@ -1,19 +1,21 @@
-§FILM_FACTCHECK take app_say_lines=9 worker_words=7 answered_names=2 walk_asks=12 card_chars=3197 captions=20
-§FILM_FACTCHECK F1 provenance: 20/20 caption texts are a take line
-§FILM_FACTCHECK F2 numbers in captions + end card: 0 (the take's lines carry none; every one would have to be in a fact line)
-§FILM_FACTCHECK exempt 'CC BY 3.0' (a licence name) in ['Key sounds: eklee / qubodup, CC BY 3.0.']
-§FILM_FACTCHECK F3 name 'Sales Order' in 'Sales Order is a window.' in the card the How To box showed
-§FILM_FACTCHECK F3 name 'Create Sales Orders from Expense' in 'Create Sales Orders from Expense is a process.' in the card the How To box showed
+§FILM_FACTCHECK take app_say_lines=11 worker_words=7 answered_names=2 walk_asks=12 card_chars=3197 captions=21
+§FILM_FACTCHECK F1 provenance: 21/21 caption texts are a take line
+§FILM_FACTCHECK card text (exempt as card text, verbatim from the owner / coordinator): 13 lines; numbers in them ['0', '3', '7,493,257', '1'] (the licence name, the patent number, the version — not facts about the model)
+§FILM_FACTCHECK card text == the given strings: True
+§FILM_FACTCHECK F2 numbers in the captions: 0 (the take's lines carry none; every one would have to be in a fact line)
+§FILM_FACTCHECK F3 name 'Sales Order' in 'Sales Order: a window.' in the card the How To box showed
 §FILM_FACTCHECK F3 ask name 'Sales Order' in 'Do you want to open Sales Order?' in the card and in a walk ask
 §FILM_FACTCHECK F3 name 'Sales Order' in 'Opening Sales Order.' in the card the How To box showed
-§FILM_FACTCHECK F3 ask name 'Sales Order' in 'Do you want to open Sales Order?' in the card and in a walk ask
-§FILM_FACTCHECK F3 name 'Business Partner' in 'Business Partner is a window.' in the card the How To box showed
-§FILM_FACTCHECK F3 name 'Business Partner Detail' in 'Business Partner Detail is a report.' in the card the How To box showed
+§FILM_FACTCHECK F3 ask name 'Sales Order' in 'Do you want to create a new Sales Order?' in the card and in a walk ask
+§FILM_FACTCHECK F3 name 'Business Partner' in 'Business Partner: a window.' in the card the How To box showed
 §FILM_FACTCHECK F3 ask name 'Business Partner' in 'Do you want to open Business Partner?' in the card and in a walk ask
-§FILM_FACTCHECK F3 ask name 'Business Partner' in 'Do you want to new Business Partner?' in the card and in a walk ask
+§FILM_FACTCHECK F3 bare verb 'New' in 'New?' a walk ask item of the take starts with it
 §FILM_FACTCHECK F3 name 'Business Partner' in 'New Business Partner.' in the card the How To box showed
 §FILM_FACTCHECK F3 ask name 'Business Partner' in 'Do you want to open Business Partner?' in the card and in a walk ask
+§FILM_FACTCHECK F3 action 'Close' + description in 'Close: Finally close this transaction.' the typed card names it and carries the description
+§FILM_FACTCHECK F3 app line 'Here is the menu.' in 'Here is the menu.' `§ERP_TALK menu` in the take
 §FILM_FACTCHECK F3 ask name 'Business Partner' in 'Do you want to open Business Partner?' in the card and in a walk ask
+§FILM_FACTCHECK F3 app line 'Say it again…' in 'Say it again to close everything.' `§ERP_TALK close armed` in the take
 §FILM_FACTCHECK F3 worker word 'Business Partner': an answered name
 §FILM_FACTCHECK F3 worker word 'Menu': a walk / keyword word
 §FILM_FACTCHECK F3 worker word 'Sales Order': an answered name
@@ -21,9 +23,11 @@
 §FILM_FACTCHECK F3 worker word 'shutdown': a walk / keyword word
 §FILM_FACTCHECK F3 worker word 'stop': a walk / keyword word
 §FILM_FACTCHECK F3 worker word 'yes': a walk / keyword word
-§FILM_FACTCHECK F3 end-card tenant name in ['Voices: Kokoro, generated on this computer.   Demo tenant: GardenWorld (sample data).']: in §FILM_FACT tenant 'GardenWorld · GardenWorld Admin · HQ'
-§FILM_FACTCHECK F3 names judged=20 not_in_take=0
-§FILM_FACTCHECK RED control planted name "Gizmo is a window.": FAILS as it must
+§FILM_FACTCHECK F3 end-card tenant name in ['Voices: Kokoro, generated on this computer.   Key sounds: eklee / qubodup, CC BY 3.0.   Demo tenant: GardenWorld (sample data).']: in §FILM_FACT tenant 'GardenWorld · GardenWorld Admin · HQ'
+§FILM_FACTCHECK F3 names judged=21 not_in_take=0
+§FILM_FACTCHECK RED control planted name "Gizmo: a window.": FAILS as it must
 §FILM_FACTCHECK RED control planted ask "Do you want to open Gizmo?": FAILS as it must
 §FILM_FACTCHECK RED control planted worker word "banana": FAILS as it must
+§FILM_FACTCHECK RED control planted keyword offer "Open Gizmo?": FAILS as it must
+§FILM_FACTCHECK RED control planted action line "Frobnicate: Do the thing.": FAILS as it must
 §FILM_FACTCHECK verdict=PASS

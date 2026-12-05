@@ -1,55 +1,57 @@
-PASS W4 frames=1583 planned=1583 1920x1080 30/1 audio=aac,48000
-PASS W1 footage on the canvas vs the take frames: best MAD luma per sample [1.03, 1.1, 1.19, 1.2, 0.61, 0.73, 0.7] (limit 3.0)
-§FILM_WITNESS moving region while Listening (y0,y1,x0,x1) = (210, 239, 1620, 1674) from 774 pixels with std>3 over 40 take frames
-PASS W1b waveform timing at take frame 242: nearest take frame 242 (offset +0), error spread 26.74 (must exceed 1.0 or the test saw no motion)
-PASS W1b waveform timing at take frame 402: nearest take frame 403 (offset +1), error spread 26.24 (must exceed 1.0 or the test saw no motion)
-PASS W1b RED control: judged as take frame 417 must FAIL (nearest is 403) — a timing judge that cannot fail is not a witness
-PASS W1b waveform timing at take frame 592: nearest take frame 593 (offset +1), error spread 23.39 (must exceed 1.0 or the test saw no motion)
-PASS W6 the middle of the screen changes at 12.37s vs "§ERP_TALK act win 143" at 12.10s (limit +1.0 s; None = nothing opened -> FAIL)
-PASS W6 the middle of the screen changes at 26.93s vs "§ERP_TALK act new 123" at 26.24s (limit +1.0 s; None = nothing opened -> FAIL)
-§FILM_WITNESS music-only floor rms=0.01672 (0.5-3.0 s)
-PASS W2 worker cue at 3.75s audible: rms 0.1751 vs floor 0.01672 (x10.5)
-PASS W2 app cue at 4.71s audible: rms 0.1933 vs floor 0.01672 (x11.6)
-PASS W2 app cue at 9.44s audible: rms 0.2408 vs floor 0.01672 (x14.4)
-PASS W2 worker cue at 11.57s audible: rms 0.2101 vs floor 0.01672 (x12.6)
-PASS W2 app cue at 12.47s audible: rms 0.2293 vs floor 0.01672 (x13.7)
-PASS W2 app cue at 13.72s audible: rms 0.2405 vs floor 0.01672 (x14.4)
-PASS W2 worker cue at 15.85s audible: rms 0.2183 vs floor 0.01672 (x13.1)
-PASS W2 app cue at 16.90s audible: rms 0.2175 vs floor 0.01672 (x13.0)
-PASS W2 app cue at 20.91s audible: rms 0.2395 vs floor 0.01672 (x14.3)
-PASS W2 worker cue at 23.18s audible: rms 0.2039 vs floor 0.01672 (x12.2)
-PASS W2 app cue at 23.68s audible: rms 0.2306 vs floor 0.01672 (x13.8)
-PASS W2 worker cue at 25.71s audible: rms 0.2104 vs floor 0.01672 (x12.6)
-PASS W2 app cue at 27.00s audible: rms 0.2663 vs floor 0.01672 (x15.9)
-PASS W2 app cue at 28.16s audible: rms 0.2396 vs floor 0.01672 (x14.3)
-PASS W2 worker cue at 30.44s audible: rms 0.1884 vs floor 0.01672 (x11.3)
-PASS W2 worker cue at 37.66s audible: rms 0.2058 vs floor 0.01672 (x12.3)
-PASS W2 app cue at 38.34s audible: rms 0.2031 vs floor 0.01672 (x12.1)
-PASS W2 app cue at 39.37s audible: rms 0.2376 vs floor 0.01672 (x14.2)
-PASS W2 worker cue at 41.65s audible: rms 0.2037 vs floor 0.01672 (x12.2)
-PASS W2 app cue at 42.41s audible: rms 0.1998 vs floor 0.01672 (x12.0)
-PASS W2 29 key clicks audible: mean rms over the first 50 ms of each click 0.0631 vs floor 0.01672 (x3.8; audible = at least 2.5x = +8 dB over the music bed)
-PASS W3 worker caption at 3.75s: bright (caption) pixels 2037 in its row while spoken
-PASS W3 app caption at 4.71s: bright (caption) pixels 2063 in its row while spoken
-PASS W3 app caption at 9.44s: bright (caption) pixels 2434 in its row while spoken
-PASS W3 worker caption at 11.57s: bright (caption) pixels 599 in its row while spoken
-PASS W3 app caption at 12.47s: bright (caption) pixels 2618 in its row while spoken
-PASS W3 app caption at 13.72s: bright (caption) pixels 2439 in its row while spoken
-PASS W3 worker caption at 15.85s: bright (caption) pixels 2952 in its row while spoken
-PASS W3 app caption at 16.90s: bright (caption) pixels 2952 in its row while spoken
-PASS W3 app caption at 20.91s: bright (caption) pixels 3358 in its row while spoken
-PASS W3 worker caption at 23.18s: bright (caption) pixels 431 in its row while spoken
-PASS W3 app caption at 23.68s: bright (caption) pixels 3120 in its row while spoken
-PASS W3 worker caption at 25.71s: bright (caption) pixels 599 in its row while spoken
-PASS W3 app caption at 27.00s: bright (caption) pixels 2456 in its row while spoken
-PASS W3 app caption at 28.16s: bright (caption) pixels 2446 in its row while spoken
-PASS W3 worker caption at 30.44s: bright (caption) pixels 835 in its row while spoken
-PASS W3 worker caption at 37.66s: bright (caption) pixels 1024 in its row while spoken
-PASS W3 app caption at 38.34s: bright (caption) pixels 1782 in its row while spoken
-PASS W3 app caption at 39.37s: bright (caption) pixels 3354 in its row while spoken
-PASS W3 worker caption at 41.65s: bright (caption) pixels 1752 in its row while spoken
-PASS W3 app caption at 42.41s: bright (caption) pixels 1982 in its row while spoken
-PASS W7 typed text changes after the key click: 29/29 keys followed by a visible change in the box within 0.25 s (need 80 %; box 1576,251,329,39)
+PASS W4 frames=1663 planned=1663 1920x1080 30/1 audio=aac,48000
+PASS W1 footage on the canvas vs the take frames: best MAD luma per sample [1.03, 1.11, 1.15, 1.22, 0.73, 0.75] (limit 3.0)
+§FILM_WITNESS moving region while Listening (y0,y1,x0,x1) = (279, 308, 1618, 1674) from 681 pixels with std>3 over 20 take frames
+PASS W1b waveform timing at take frame 160: nearest take frame 161 (offset +1), error spread 23.28 (must exceed 1.0 or the test saw no motion)
+PASS W1b waveform timing at take frame 300: nearest take frame 301 (offset +1), error spread 32.60 (must exceed 1.0 or the test saw no motion)
+PASS W1b RED control: judged as take frame 315 must FAIL (nearest is 301) — a timing judge that cannot fail is not a witness
+PASS W1b waveform timing at take frame 430: nearest take frame 431 (offset +1), error spread 28.33 (must exceed 1.0 or the test saw no motion)
+PASS W6 the middle of the screen changes at 9.2s vs "§ERP_TALK act win 143" at 8.91s (limit +1.0 s; None = nothing opened -> FAIL)
+PASS W6 the middle of the screen changes at 20.53s vs "§ERP_TALK act new 123" at 19.80s (limit +1.0 s; None = nothing opened -> FAIL)
+§FILM_WITNESS music-only floor rms=0.01443 (footage 0.5-3.0 s)
+PASS W2 worker cue at 6.24s audible: rms 0.1792 vs floor 0.01443 (x12.4)
+PASS W2 app cue at 7.22s audible: rms 0.1941 vs floor 0.01443 (x13.5)
+PASS W2 app cue at 8.74s audible: rms 0.2477 vs floor 0.01443 (x17.2)
+PASS W2 worker cue at 10.88s audible: rms 0.2129 vs floor 0.01443 (x14.8)
+PASS W2 app cue at 11.76s audible: rms 0.2353 vs floor 0.01443 (x16.3)
+PASS W2 app cue at 13.02s audible: rms 0.2550 vs floor 0.01443 (x17.7)
+PASS W2 worker cue at 15.32s audible: rms 0.2240 vs floor 0.01443 (x15.5)
+PASS W2 app cue at 16.37s audible: rms 0.2068 vs floor 0.01443 (x14.3)
+PASS W2 app cue at 17.98s audible: rms 0.2505 vs floor 0.01443 (x17.4)
+PASS W2 worker cue at 20.27s audible: rms 0.2071 vs floor 0.01443 (x14.4)
+PASS W2 app cue at 20.76s audible: rms 0.2425 vs floor 0.01443 (x16.8)
+PASS W2 worker cue at 21.77s audible: rms 0.2140 vs floor 0.01443 (x14.8)
+PASS W2 app cue at 23.03s audible: rms 0.2761 vs floor 0.01443 (x19.1)
+PASS W2 app cue at 24.20s audible: rms 0.2498 vs floor 0.01443 (x17.3)
+PASS W2 worker cue at 26.47s audible: rms 0.1899 vs floor 0.01443 (x13.2)
+PASS W2 app cue at 31.23s audible: rms 0.2133 vs floor 0.01443 (x14.8)
+PASS W2 worker cue at 34.33s audible: rms 0.2081 vs floor 0.01443 (x14.4)
+PASS W2 app cue at 35.02s audible: rms 0.2103 vs floor 0.01443 (x14.6)
+PASS W2 app cue at 36.05s audible: rms 0.2517 vs floor 0.01443 (x17.4)
+PASS W2 worker cue at 38.32s audible: rms 0.2067 vs floor 0.01443 (x14.3)
+PASS W2 app cue at 39.09s audible: rms 0.2117 vs floor 0.01443 (x14.7)
+PASS W2 29 key clicks audible: mean rms over the first 50 ms of each click 0.0616 vs floor 0.01443 (x4.3; audible = at least 2.5x = +8 dB over the music bed)
+PASS W3 worker caption at 6.24s: bright (caption) pixels 2035 in its row while spoken
+PASS W3 app caption at 7.22s: bright (caption) pixels 2120 in its row while spoken
+PASS W3 app caption at 8.74s: bright (caption) pixels 2443 in its row while spoken
+PASS W3 worker caption at 10.88s: bright (caption) pixels 599 in its row while spoken
+PASS W3 app caption at 11.76s: bright (caption) pixels 2621 in its row while spoken
+PASS W3 app caption at 13.02s: bright (caption) pixels 2431 in its row while spoken
+PASS W3 worker caption at 15.32s: bright (caption) pixels 2948 in its row while spoken
+PASS W3 app caption at 16.37s: bright (caption) pixels 2998 in its row while spoken
+PASS W3 app caption at 17.98s: bright (caption) pixels 3358 in its row while spoken
+PASS W3 worker caption at 20.27s: bright (caption) pixels 431 in its row while spoken
+PASS W3 app caption at 20.76s: bright (caption) pixels 945 in its row while spoken
+PASS W3 worker caption at 21.77s: bright (caption) pixels 599 in its row while spoken
+PASS W3 app caption at 23.03s: bright (caption) pixels 2452 in its row while spoken
+PASS W3 app caption at 24.20s: bright (caption) pixels 2443 in its row while spoken
+PASS W3 worker caption at 26.47s: bright (caption) pixels 835 in its row while spoken
+PASS W3 app caption at 31.23s: bright (caption) pixels 2248 in its row while spoken
+PASS W3 worker caption at 34.33s: bright (caption) pixels 1023 in its row while spoken
+PASS W3 app caption at 35.02s: bright (caption) pixels 1783 in its row while spoken
+PASS W3 app caption at 36.05s: bright (caption) pixels 2440 in its row while spoken
+PASS W3 worker caption at 38.32s: bright (caption) pixels 1754 in its row while spoken
+PASS W3 app caption at 39.09s: bright (caption) pixels 1984 in its row while spoken
+PASS W7 typed text changes after the key click: 29/29 keys followed by a visible change in the box within 0.25 s (need 80 %; box 1576,320,329,39)
 PASS W8 "shutdown" said 1x · `§ERP_TALK close armed` True · `§ERP_TALK close go` False (must be 1, True, False)
-PASS W5 loudness -16.6 LUFS (target -16 +-1.5)
-§FILM_WITNESS checks=52 fail=0 verdict=PASS
+PASS W5 loudness -16.8 LUFS (target -16 +-1.5)
+§FILM_WITNESS checks=54 fail=0 verdict=PASS

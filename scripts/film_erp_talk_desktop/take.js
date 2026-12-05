@@ -90,12 +90,15 @@ const GAP = 0.5, PAUSE = 2.5;   // the worker starts 0.5 s after the app's line 
   const qb = await centre('#idmp-howto-q'); const qr = await page.evaluate(() => { const r = document.getElementById('idmp-howto-q').getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
   S('§FILM_SHOT 4a tap the How To box rect=' + JSON.stringify(qr)); await page.mouse.click(qb[0], qb[1]); await sleep(300); await page.keyboard.press('Control+A'); await sleep(250);   // select what the box holds (the last spoken name), as a user would, then type over it
   for (let i = 0; i < TYPED.length; i++) { S('§FILM_KEY i=' + i + ' char=' + JSON.stringify(TYPED[i])); await page.keyboard.type(TYPED[i]); await sleep(i % 5 === 4 ? 120 : 75); }
-  await sleep(300); const c0 = await card(); S('§FILM_SHOT 4b Enter'); await page.keyboard.press('Enter');
+  await sleep(300); const c0 = await card(); const iType = lines.length; S('§FILM_SHOT 4b Enter'); await page.keyboard.press('Enter');
   let c1 = c0; for (let i = 0; i < 100 && c1 === c0; i++) { await sleep(50); c1 = await card(); } await sleep(300); c1 = await card();
-  S('§FILM_FACT typed_card ' + JSON.stringify(c1)); await sleep(2200);
+  S('§FILM_FACT typed_card ' + JSON.stringify(c1));
+  const iTs = await waitLine(/§ERP_TALK typed spoken=/, iType, 4000); S('§FILM_FACT typed_spoken ' + (iTs >= 0 ? lines[iTs].text : 'NONE'));   // §G18 (4b) follow-up rule 4: a typed question is spoken while Listening
+  const iTq = await waitLine(/§NL_VOICE say /, iType, 4000); if (iTq >= 0) { S('§FILM_FACT typed_say ' + lines[iTq].text); await waitLine(/§FILM_TTS end/, iTq, 15000); } else BAD.push('typed question was not spoken');
+  await sleep(900);
   // ── beat 5: "Menu", then "shutdown" ONCE (the film does not close itself) ──
   j = await worker('Menu', null); a = await ask(null, j);   // after any run the walk starts again: the next word is said in its pause
-  S('§FILM_FACT menu_state ' + await tabs()); j = await worker('shutdown', a); await waitLine(/§NL_VOICE say "Say it again/, j, 10000); await waitLine(/§FILM_TTS end "Say it again/, j, 10000); await sleep(1600);
+  S('§FILM_FACT menu_state ' + await tabs()); S('§FILM_FACT menu_focus ' + JSON.stringify(await page.evaluate(() => ({ id: document.activeElement && document.activeElement.id, lit: !!document.querySelector('#idmp-menu-filter.erp-talk-lit') })))); j = await worker('shutdown', a); await waitLine(/§NL_VOICE say "Say it again/, j, 10000); await waitLine(/§FILM_TTS end "Say it again/, j, 10000); await sleep(1600);
   S('§FILM_SHOT end of the footage'); const tEnd = Date.now(); S('§FILM_SYNC footage_end_ms=' + tEnd + ' footage_s=' + ((tEnd - T0) / 1000).toFixed(3), 1);
   const rel = l => 't=' + ((l.ms - T0) / 1000).toFixed(3) + ' ' + l.text;
   fs.writeFileSync(path.join(OUT, 'take.log'), lines.map(rel).join('\n') + '\n' + LOG.join('\n') + '\n');

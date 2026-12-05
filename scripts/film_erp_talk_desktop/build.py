@@ -29,36 +29,60 @@ N = int(round(fsec * FPS)); P = f'{WORK}/p'; shutil.rmtree(P, ignore_errors=True
 sh(['ffmpeg', '-v', 'error', '-y', '-ss', f'{vstart:.3f}', '-i', V, '-frames:v', str(N), '-vf', f'fps={FPS},scale=1920:850:flags=lanczos', f'{P}/%04d.png'])
 got = len(glob.glob(f'{P}/*.png')); L(f'§FILM_FOOTAGE frames={got} expected={N} seconds={fsec} {"OK" if got == N else "MISMATCH"}')
 if got != N: sys.exit(1)
-BG = '#0b0f17'; nI = 0; EC = 7.0; nO = int(round(EC * FPS))   # end card: plain dark, 7.0 s
-# the end card (house style: plain dark, DejaVu/Noto, no still): lines reveal one by one, a fade in and out
-CARD = [('Talk to your ERP through its own help.', 84, '#ffffff'), ('No AI inside.', 84, '#7cf3c0'), ('Speech stays on the device.', 84, '#7cf3c0')]
-NOTES = ["The ERP's voice here is a stand-in: a second computer voice (Kokoro). A real device speaks with its own.",
-         'Voices: Kokoro, generated on this computer.   Demo tenant: GardenWorld (sample data).', 'Key sounds: eklee / qubodup, CC BY 3.0.']
-shutil.rmtree(f'{WORK}/card', ignore_errors=True); os.makedirs(f'{WORK}/card')
+BG = '#0b0f17'
+# the cards (house style: silent, plain dark, no still, DejaVu/Noto) — texts are the owner's / the coordinator's, verbatim; facts_check.py reads them from these four lines as CARD TEXT
+OPEN = ['CH 0 · ERP walks the talk', 'Open-source ERP you can talk to — speech on the device, no cloud AI.']
+CREDITS = ['Learned from:', '· SAP Joule — an ERP assistant you can ask by voice (cloud)', '· Odoo voice add-ons — browser speech to open apps and records', '· iDempiere context help — the place this ERP talks through', '· Honeywell Vocollect — voice-directed work, step by step', '· Amazon Alexa list design; W3C VoiceXML — spoken choices', '· Implicit confirmation in spoken dialogue systems (e.g. US 7,493,257)', "Ours is only the combination: the ERP's own help, its own menu, no AI model, speech on the device.", 'User guide: https://red1oon.github.io/BIMCompiler/NLGuide/']
+NOTES = ["The ERP's voice here is a stand-in: a second computer voice (Kokoro af_heart). A real device speaks with its own.", 'Voices: Kokoro, generated on this computer.   Key sounds: eklee / qubodup, CC BY 3.0.   Demo tenant: GardenWorld (sample data).']
+OPEN_S, CRED_S = 2.5, 13.0; nOp, nO = int(round(OPEN_S * FPS)), int(round(CRED_S * FPS)); nI = nOp
 from PIL import Image, ImageDraw, ImageFont
 def font(sz, bold=True):
     for pth in ('/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf' if bold else '/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf' if bold else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'):
         if os.path.exists(pth): return ImageFont.truetype(pth, sz)
     return ImageFont.load_default()
-for i in range(nO):
-    t = i / FPS; im = Image.new('RGB', (1920, 1080), BG); d = ImageDraw.Draw(im)
-    fade = min(1.0, t / 0.4) * min(1.0, (EC - t) / 0.4)
-    def col(hexc, a): h = hexc.lstrip('#'); r, g, b = [int(h[k:k + 2], 16) for k in (0, 2, 4)]; bg = [int(BG[k:k + 2], 16) for k in (1, 3, 5)]; return tuple(int(bg[j] + (c - bg[j]) * a) for j, c in enumerate((r, g, b)))
-    for k, (txt, sz, c) in enumerate(CARD):
-        a = max(0.0, min(1.0, (t - 0.5 - k * 0.55) / 0.35)) * fade
-        if a > 0: f = font(sz); w = d.textlength(txt, font=f); d.text(((1920 - w) / 2, 330 + k * 130), txt, font=f, fill=col(c, a))
-    for k, txt in enumerate(NOTES):
-        a = max(0.0, min(1.0, (t - 2.4 - k * 0.3) / 0.35)) * fade
-        if a > 0: f = font(30, False); w = d.textlength(txt, font=f); d.text(((1920 - w) / 2, 800 + k * 48), txt, font=f, fill=col('#9fb8d6', a))
-    im.save(f'{WORK}/card/{i + 1:04d}.png')
-# ── C. silent video: footage on the canvas (captions band below), then the end card ──
+def col(hexc, a): h = hexc.lstrip('#'); r, g, b = [int(h[k:k + 2], 16) for k in (0, 2, 4)]; bg = [int(BG[k:k + 2], 16) for k in (1, 3, 5)]; return tuple(int(bg[j] + (c - bg[j]) * a) for j, c in enumerate((r, g, b)))
+def wrap(d, text, f, width):
+    out, cur = [], ''
+    for w in text.split(' '):
+        t = (cur + ' ' + w).strip()
+        if d.textlength(t, font=f) <= width: cur = t
+        else: out.append(cur); cur = w
+    return out + [cur]
+def draw_card(name, dur, build):   # build(d, t, fade) draws one frame's content
+    shutil.rmtree(f'{WORK}/{name}', ignore_errors=True); os.makedirs(f'{WORK}/{name}'); n = int(round(dur * FPS))
+    for i in range(n):
+        t = i / FPS; im = Image.new('RGB', (1920, 1080), BG); d = ImageDraw.Draw(im); build(d, t, min(1.0, t / 0.35) * min(1.0, (dur - t) / 0.35)); im.save(f'{WORK}/{name}/{i + 1:04d}.png')
+    return n
+def b_open(d, t, fade):
+    f1 = font(100); a1 = fade; seg = [('CH 0 · ', '#FF6B78'), ('ERP walks the talk', '#F3EEE8')]; w = sum(d.textlength(x, font=f1) for x, _ in seg); x = (1920 - w) / 2
+    for txt, c in seg: d.text((x, 400), txt, font=f1, fill=col(c, a1)); x += d.textlength(txt, font=f1)
+    f2 = font(40, False); lines2 = wrap(d, OPEN[1], f2, 1600)
+    for k, ln in enumerate(lines2): d.text(((1920 - d.textlength(ln, font=f2)) / 2, 560 + k * 56), ln, font=f2, fill=col('#cfd8e3', fade))
+def b_cred(d, t, fade):
+    d.text((160, 90), CREDITS[0], font=font(56), fill=col('#ffffff', fade))
+    f = font(34, False)
+    for k, ln in enumerate(CREDITS[1:7]):
+        a = max(0.0, min(1.0, (t - 0.4 - k * 0.5) / 0.35)) * fade
+        if a > 0: d.text((180, 200 + k * 62), ln, font=f, fill=col('#e6eefb', a))
+    a = max(0.0, min(1.0, (t - 4.0) / 0.4)) * fade; fo = font(36)
+    if a > 0:
+        for k, ln in enumerate(wrap(d, CREDITS[7], fo, 1600)): d.text((160, 600 + k * 52), ln, font=fo, fill=col('#7cf3c0', a))
+    a = max(0.0, min(1.0, (t - 5.2) / 0.4)) * fade
+    if a > 0: d.text((160, 740), CREDITS[8], font=font(36), fill=col('#7dd3fc', a))
+    for k, ln in enumerate(NOTES):
+        a = max(0.0, min(1.0, (t - 6.0 - k * 0.3) / 0.4)) * fade; fn = font(27, False)
+        if a > 0:
+            for j, l2 in enumerate(wrap(d, ln, fn, 1600)): d.text((160, 860 + k * 70 + j * 34), l2, font=fn, fill=col('#9fb8d6', a))
+draw_card('card_open', OPEN_S, b_open); draw_card('card_cred', CRED_S, b_cred)
+# ── C. silent video: the opening card, the footage on the canvas (captions band below), the credits card ──
+sh(f'ffmpeg -v error -y -framerate {FPS} -i {WORK}/card_open/%04d.png -c:v libx264 -crf 17 -pix_fmt yuv420p -r {FPS} {WORK}/open.mp4')
 sh(f'ffmpeg -v error -y -framerate {FPS} -i {P}/%04d.png -vf "pad=1920:1080:0:0:color={BG},format=yuv420p" -c:v libx264 -crf 17 -r {FPS} {WORK}/phone.mp4')
-sh(f'ffmpeg -v error -y -framerate {FPS} -i {WORK}/card/%04d.png -c:v libx264 -crf 17 -pix_fmt yuv420p -r {FPS} {WORK}/outro.mp4')
-open(f'{WORK}/list.txt', 'w').write(''.join(f"file '{WORK}/{x}.mp4'\n" for x in ('phone', 'outro')))
+sh(f'ffmpeg -v error -y -framerate {FPS} -i {WORK}/card_cred/%04d.png -c:v libx264 -crf 17 -pix_fmt yuv420p -r {FPS} {WORK}/outro.mp4')
+open(f'{WORK}/list.txt', 'w').write(''.join(f"file '{WORK}/{x}.mp4'\n" for x in ('open', 'phone', 'outro')))
 sh(f'ffmpeg -v error -y -f concat -safe 0 -i {WORK}/list.txt -c copy {WORK}/silent.mp4')
 cnt = int(sh(f'ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames -of csv=p=0 {WORK}/silent.mp4').strip().split()[0])
-TOT = cnt / FPS; PH0 = 0.0
-L(f'§FILM_FRAMES footage={N} endcard={nO} planned={N + nO} counted={cnt} seconds={TOT:.2f} {"OK" if cnt == N + nO else "MISMATCH"}')
+TOT = cnt / FPS; PH0 = nOp / FPS; nO_total = nO
+L(f'§FILM_FRAMES opening={nOp} footage={N} credits={nO} planned={nOp + N + nO} counted={cnt} seconds={TOT:.2f} {"OK" if cnt == nOp + N + nO else "MISMATCH"}')
 # ── D. cues from the take (page clock) ──
 lines = json.load(open(f'{TAKE}/take_lines.json')); cues = []   # (film_s, kind, text, dur)
 for l in lines:
