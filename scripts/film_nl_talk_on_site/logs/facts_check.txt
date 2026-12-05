@@ -1,0 +1,16 @@
+§FILM_FACTCHECK take_fact_lines=28 app_say_lines=5 worker_words=3 captions=10 card_texts=6
+§FILM_FACTCHECK exempt 'CC BY 3.0' (a licence name) in 'Key sounds: eklee / qubodup, CC BY 3.0.'
+§FILM_FACTCHECK F1 provenance: 10/10 caption texts are a take line
+§FILM_FACTCHECK F2 number 1 in 'Do you wish to and on level 1?' <- [walk ask] t=14.767 §NL_VOICE walk ask 1/9 "and on level 1"
+§FILM_FACTCHECK F2 number 2 in 'Do you wish to and on level 2?' <- [walk ask] t=17.322 §NL_VOICE walk ask 2/9 "and on level 2"
+§FILM_FACTCHECK F2 number 3 in 'Do you wish to and on level 3?' <- [walk ask] t=19.962 §NL_VOICE walk ask 3/9 "and on level 3"
+§FILM_FACTCHECK F2 number 34 in 'There are 34 doors on Level 3.' <- [answer/select] t=20.746 [NL_TAB] §NL_TAB answer kind=count rounds=1 guids=0 "34 — count door level 3 (follow-up of: count doo
+§FILM_FACTCHECK F2 number 3 in 'There are 34 doors on Level 3.' <- [answer/select] t=20.746 [NL_TAB] §NL_TAB answer kind=count rounds=1 guids=0 "34 — count door level 3 (follow-up of: count doo
+§FILM_FACTCHECK F2 number 1 in 'Do you wish to and on level 1?' <- [walk ask] t=14.767 §NL_VOICE walk ask 1/9 "and on level 1"
+§FILM_FACTCHECK F2 number 83 in 'Showing 83 slabs.' <- [answer/select] t=25.897 [NL_TAB] §NL_TAB select n=83 answer
+§FILM_FACTCHECK F2 numbers judged=7 not_in_take=0 
+§FILM_FACTCHECK RED number 3 in 'There are 99 doors on Level 3.' <- [answer/select] t=20.746 [NL_TAB] §NL_TAB answer kind=count rounds=1 guids=0 "34 — count door level 3 (follow-up of: count doo
+§FILM_FACTCHECK RED control 'There are 99 doors on Level 3.': FAILS as it must
+§FILM_FACTCHECK RED control 'Do you wish to and on level 7?': FAILS as it must
+§FILM_FACTCHECK RED control 'Showing 84 slabs.': FAILS as it must
+§FILM_FACTCHECK verdict=PASS

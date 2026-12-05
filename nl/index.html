@@ -363,7 +363,7 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
     const engine = useVosk ? VK.create({ window, spoken: V.spoken, log: s => console.log(s), consent: x => Promise.resolve(confirm('Voice needs a one-time download of the English speech model (' + x.size + '). It is kept in this browser, so voice then works offline. Download now?')) }) : null;
     const spk = () => { try { return localStorage.getItem('bim_nl_speaker_v1') !== 'off'; } catch (e) { return true; } };   // Part C: the speaker toggle (pill), on by default
     window.__nlSpeaker = spk;
-    const vc = V.create({ core, engine, SR: d.SR, SRPhrase: d.SRPhrase, say: V.speakWith(window, { log: s => console.log(s), onOff: r => say('Replies are shown, not read aloud: this browser has no on-device voice (' + r + ')', 'var(--amber)') }),
+    const vc = V.create({ core, engine, preferNative: true, SR: d.SR, SRPhrase: d.SRPhrase, say: V.speakWith(window, { log: s => console.log(s), onOff: r => say('Replies are shown, not read aloud: this browser has no on-device voice (' + r + ')', 'var(--amber)') }),
       canSpeak: spk, walkWhen: () => spk() && !!(window.__nlIsPill && window.__nlIsPill()),
       log: s => console.log(s), ask: t => ask(t, 'voice'), unfold: t => { if (!box() && mapRoot && core.unfold(t)) draw(); },
       onState: e => { window.dispatchEvent(new CustomEvent('nlvoice', { detail: e }));   // G18 (6): the Talk pill starts / stops its waveform on this
