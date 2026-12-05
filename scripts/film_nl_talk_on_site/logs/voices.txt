@@ -1,0 +1,15 @@
+§VOX app=af_heart worker=am_michael app_lines=5 worker_words=3
+§NARR_TONE app#0 YN rose=5.0st endDelta=+2.6st want=rise OK "Do you wish to and on level 1?"
+§VOX_CLIP app_0.wav 1.857s "Do you wish to and on level 1?"
+§NARR_TONE app#1 YN rose=11.0st endDelta=+1.3st want=rise OK "Do you wish to and on level 2?"
+§VOX_CLIP app_1.wav 1.816s "Do you wish to and on level 2?"
+§NARR_TONE app#2 YN rose=5.0st endDelta=+2.8st want=rise OK "Do you wish to and on level 3?"
+§VOX_CLIP app_2.wav 1.901s "Do you wish to and on level 3?"
+§NARR_TONE app#3 . rose=0st endDelta=-1.7st want=any OK "There are 34 doors on Level 3."
+§VOX_CLIP app_3.wav 2.086s "There are 34 doors on Level 3."
+§NARR_TONE app#4 . rose=0st endDelta=-2.7st want=any OK "Showing 83 slabs."
+§VOX_CLIP app_4.wav 1.347s "Showing 83 slabs."
+§VOX_CLIP worker_0.wav 0.487s "no"
+§VOX_CLIP worker_1.wav 0.525s "yes"
+§VOX_CLIP worker_2.wav 0.914s "show slabs"
+§VOX durations -> voices_final/durations.json n=8
