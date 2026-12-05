@@ -1,4 +1,4 @@
-# ⚠ DO NOT REMOVE — Scope: assemble the film "Talk to the ERP" (prompts/FILM_NL_TALKBOX.md PART 4) from a take (take.js), the voices (voices.py) and an end card (drawn here).
+# ⚠ DO NOT REMOVE — Scope: assemble the film "Talk to the ERP" v4 (prompts/FILM_NL_TALKBOX.md PART 4 STORYBOARD v4 / RESULT v4) from a take (take.js), the voices (voices.py) and an end card (drawn here).
 #   Everything timed here is read from <take>/take.log + take_lines.json (the page's own § lines, node-clock ms). READ <work>/build.log AFTER EVERY RUN — the exit code is not evidence.
 #   Issues this proves or disproves: (1) the phone footage starts exactly where the take says (magenta sync marker → §FILM_SYNC_CHECK), (2) the frame count of the film == planned == counted (§FILM_FRAMES),
 #   (3) every voice / key cue lands inside the footage (§FILM_CUES), (4) levels (§FILM_LEVELS). Frame = the 1920x850 ERP screencast on a 1920x1080 canvas, the lower 230 px = the captions band.
@@ -33,7 +33,7 @@ BG = '#0b0f17'
 # the cards (house style: silent, plain dark, no still, DejaVu/Noto) — texts are the owner's / the coordinator's, verbatim; facts_check.py reads them from these four lines as CARD TEXT
 OPEN = ['CH 0 · ERP walks the talk', 'Open-source ERP you can talk to — speech on the device, no cloud AI.']
 CREDITS = ['Learned from:', '· SAP Joule — an ERP assistant you can ask by voice (cloud)', '· Odoo voice add-ons — browser speech to open apps and records', '· iDempiere context help — the place this ERP talks through', '· Honeywell Vocollect — voice-directed work, step by step', '· Amazon Alexa list design; W3C VoiceXML — spoken choices', '· Implicit confirmation in spoken dialogue systems (e.g. US 7,493,257)', "Ours is only the combination: the ERP's own help, its own menu, no AI model, speech on the device."]
-COST = ['What it costs:', '· ERP Talk: 123 lines of code, 6 KB, loaded with the page; the voice code loads on the first tap', '· The whole talk layer (understanding, voice, Talk): about 3,600 lines, 116 KB compressed', '· Speech in: on the device when the browser can (no download), else a one-time 41 MB offline model', "· Speech out: the device's own voice (no download)", '· On a phone (simulated, CPU slowed 4×): about 23 MB memory while open; 60 fps while listening']
+COST = ['What it costs:', '· ERP Talk: 221 lines of code, 10 KB, loaded with the page; the voice code loads on the first tap', '· The whole talk layer (understanding, voice, Talk): about 3,700 lines, 122 KB compressed', '· Speech in: on the device when the browser can (no download), else a one-time 41 MB offline model', "· Speech out: the device's own voice (no download)", '· On a phone (simulated, CPU slowed 4×): about 23 MB memory while open; 60 fps while listening']
 GUIDE = ['User guide: https://red1oon.github.io/BIMCompiler/NLGuide/']
 NOTES = ["The ERP's voice here is a stand-in: a second computer voice (Kokoro af_heart). A real device speaks with its own.", 'Voices: Kokoro, generated on this computer.   Key sounds: eklee / qubodup, CC BY 3.0.   Demo tenant: GardenWorld (sample data).']
 OPEN_S, CRED_S, COST_S = 2.5, 9.0, 2.0; nOp, nCr, nCo = int(round(OPEN_S * FPS)), int(round(CRED_S * FPS)), int(round(COST_S * FPS)); nO = nCr + nCo; nI = nOp   # v3 (owner 2026-12-05: "The last card need not linger and can end 2s of it"): the cost card is shown for 2.0 s, all its lines at once, then the film ends
@@ -99,14 +99,16 @@ for l in lines:
 for ln in open(f'{TAKE}/take.log'):
     mm = re.match(r't=([\d.]+) §FILM_WORKER say (".*") dur=([\d.]+)', ln)
     if mm: cues.append((PH0 + float(mm.group(1)), 'worker', json.loads(mm.group(2)), float(mm.group(3))))
-keys = [(PH0 + float(a), json.loads(b)) for a, b in re.findall(r't=([\d.]+) §FILM_KEY i=\d+ char=(".*")', log)]
+typed_keys = [(PH0 + float(a), json.loads(b)) for a, b in re.findall(r't=([\d.]+) §FILM_KEY i=\d+ char=(".*")', log)]
+nav_keys = [(PH0 + float(a), b) for a, b in re.findall(r't=([\d.]+) §FILM_NAV key=(\w+) i=\d+', log)]   # v4: the arrow keys and Enter of the list are real key presses too (they get the sound; the witness judges each against the list / card)
+keys = sorted(typed_keys + nav_keys)
 cues.sort(); clips = json.load(open(f'{VOX}/clips.json')); dur = json.load(open(f'{VOX}/durations.json'))
 for c in [c for c in cues if c[0] + dur[c[2] if c[1] == 'app' else 'worker:' + c[2]] > PH0 + fsec]:   # a line the app starts just before the footage ends would be cut mid-word: it is left out of the audio and the captions (nothing added)
     L(f'§FILM_RETIME dropped {c[1]} cue "{c[2]}" at {c[0]:.2f}s (it would run past the end of the footage)'); cues.remove(c)
 for t, kind, txt, d in cues:
     real = dur[txt if kind == 'app' else 'worker:' + txt]
     L(f'§FILM_CUES {kind} t={t:.2f}s end={t + real:.2f}s clip={real:.3f}s (take used {d:.3f}s) {"OK" if abs(real - d) < 0.01 and t + real <= PH0 + fsec else "WRONG"} {json.dumps(txt)}')
-[L(f'§FILM_KEYT {k[0]:.3f}') for k in keys]; L(f'§FILM_CUES keys n={len(keys)} first={keys[0][0]:.2f}s last={keys[-1][0]:.2f}s' if keys else '§FILM_CUES keys n=0 INCONCLUSIVE')
+[L(f'§FILM_KEYT {k[0]:.3f}') for k in typed_keys]; [L(f'§FILM_NAVT {k[0]:.3f} {k[1]}') for k in nav_keys]; L(f'§FILM_CUES keys n={len(keys)} typed={len(typed_keys)} nav={len(nav_keys)} first={keys[0][0]:.2f}s last={keys[-1][0]:.2f}s' if keys else '§FILM_CUES keys n=0 INCONCLUSIVE')
 for a, b in zip(cues, cues[1:]):
     if b[0] < a[0] + dur[a[2] if a[1] == 'app' else 'worker:' + a[2]] - 0.01: L(f'§FILM_CUES OVERLAP {a[2]!r} / {b[2]!r}')
 # ── E. audio ──
@@ -125,7 +127,7 @@ rnd = random.Random(2026); kc = {}
 for i in range(1, 8):
     a, sr = sf.read(f'{KEYS}eklee-KeyPressMac0{i}.flac', dtype='float32'); a = a.mean(1) if a.ndim > 1 else a
     onset = int(np.argmax(np.abs(a) > 0.02)); a = a[max(0, onset - 100):max(0, onset - 100) + int(0.16 * sr)].copy(); a *= np.linspace(1, 0, len(a)) ** 0.7; kc[i] = a   # sr is 48000 (checked)
-for j, (t, ch) in enumerate(keys): put(kb, kc[7 if ch == ' ' else 1 + (j * 5) % 6] * (0.8 + 0.2 * rnd.random()), t - 0.01)
+for j, (t, ch) in enumerate(keys): put(kb, kc[7 if ch in (' ', 'Enter') else 1 + (j * 5) % 6] * (0.8 + 0.2 * rnd.random()), t - 0.01)
 # music bed: a soft synthesized pad (A minor), under everything, out at the end
 tt = np.arange(total) / SR; pad = np.zeros(total)
 for f, a_ in ((110.0, 1.0), (164.81, .7), (220.0, .6), (261.63, .45), (329.63, .35)):

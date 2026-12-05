@@ -14,16 +14,18 @@ log = open(sys.argv[1]).read().splitlines(); caps = json.load(open(sys.argv[2]))
 OPEN = ast.literal_eval(re.search(r'^OPEN = (\[.*\])$', bsrc, re.M).group(1)); CREDITS = ast.literal_eval(re.search(r'^CREDITS = (\[.*\])$', bsrc, re.M).group(1)); COST = ast.literal_eval(re.search(r'^COST = (\[.*\])$', bsrc, re.M).group(1)); GUIDE = ast.literal_eval(re.search(r'^GUIDE = (\[.*\])$', bsrc, re.M).group(1)); NOTES = ast.literal_eval(re.search(r'^NOTES = (\[.*\])$', bsrc, re.M).group(1)); CARD = OPEN + CREDITS + COST + GUIDE + NOTES
 EXPECTED_OPEN = ['CH 0 · ERP walks the talk', 'Open-source ERP you can talk to — speech on the device, no cloud AI.']
 EXPECTED_CREDITS = ['Learned from:', '· SAP Joule — an ERP assistant you can ask by voice (cloud)', '· Odoo voice add-ons — browser speech to open apps and records', '· iDempiere context help — the place this ERP talks through', '· Honeywell Vocollect — voice-directed work, step by step', '· Amazon Alexa list design; W3C VoiceXML — spoken choices', '· Implicit confirmation in spoken dialogue systems (e.g. US 7,493,257)', "Ours is only the combination: the ERP's own help, its own menu, no AI model, speech on the device."]
-EXPECTED_COST = ['What it costs:', '· ERP Talk: 123 lines of code, 6 KB, loaded with the page; the voice code loads on the first tap', '· The whole talk layer (understanding, voice, Talk): about 3,600 lines, 116 KB compressed', '· Speech in: on the device when the browser can (no download), else a one-time 41 MB offline model', "· Speech out: the device's own voice (no download)", '· On a phone (simulated, CPU slowed 4×): about 23 MB memory while open; 60 fps while listening']
+EXPECTED_COST = ['What it costs:', '· ERP Talk: 221 lines of code, 10 KB, loaded with the page; the voice code loads on the first tap', '· The whole talk layer (understanding, voice, Talk): about 3,700 lines, 122 KB compressed', '· Speech in: on the device when the browser can (no download), else a one-time 41 MB offline model', "· Speech out: the device's own voice (no download)", '· On a phone (simulated, CPU slowed 4×): about 23 MB memory while open; 60 fps while listening']
 EXPECTED_GUIDE = ['User guide: https://red1oon.github.io/BIMCompiler/NLGuide/']
 EXEMPT = 'CC BY 3.0'; KEYWORDS = {'yes', 'no', 'stop', 'more', 'repeat', 'back', 'menu', 'shutdown', 'close all', 'start over', 'reset', 'what can i say'}
 say = {json.loads(m.group(1)) for l in log for m in [re.search(r'§NL_VOICE say (".*")$', l)] if m}
 wsay = {json.loads(m.group(1)) for l in log for m in [re.search(r'§FILM_WORKER say (".*") dur=', l)] if m}
 asks = {json.loads(m.group(1)).lower() for l in log for m in [re.search(r'§ERP_TALK ask (".*") ->', l)] if m}
 walk = [json.loads(m.group(1)) for l in log for m in [re.search(r'§NL_VOICE walk ask \d+/\d+ (".*")$', l)] if m]
-cardtxt = ' '.join(json.loads(m.group(1)) for l in log for m in [re.search(r'§FILM_FACT (?:card1|card2|typed_card) (".*")$', l)] if m)
+cardtxt = ' '.join(json.loads(m.group(1)) for l in log for m in [re.search(r'§FILM_FACT (?:card1|card2|typed_card|card_pick|card_report) (".*")$', l)] if m)
 tenant = ' '.join(json.loads(m.group(1)) for l in log for m in [re.search(r'§FILM_FACT tenant (".*")$', l)] if m)
 fact_lines = [l for l in log if re.search(r'§NL_VOICE|§FILM_FACT|§ERP_TALK|§HELP_LINK', l)]
+RESET = any('§ERP_TALK reset' in l for l in log)
+_ff = [json.loads(m.group(1)) for l in log for m in [re.search(r'§FILM_FACT flat_first (\{.*\})$', l)] if m]; FLAT = _ff[0]['first'] if _ff else []; FLAT_LEAVES = bool(_ff and _ff[0].get('all_leaves'))
 def nums(t): return re.findall(r'\d[\d,.]*\d|\d', t.replace(EXEMPT, ''))
 WALKITEMS = [json.loads(m.group(1)) for l in log for m in [re.search(r'§NL_VOICE walk ask \d+/\d+ (".*")$', l)] if m]; MENU = any('§ERP_TALK menu' in l for l in log); ARMED = any('§ERP_TALK close armed' in l for l in log)
 def judge(texts, label, quiet=False):
@@ -46,6 +48,9 @@ def judge(texts, label, quiet=False):
         if t == 'More?': rep(any(re.search(r'§NL_VOICE say "More\?"', l) for l in log), "prompt 'More?'", t, 'said by the walk in the take'); continue
         if t == 'Here is the menu.': rep(MENU, "app line 'Here is the menu.'", t, '`§ERP_TALK menu` in the take'); continue
         if t == 'Say it again to close everything.': rep(ARMED, "app line 'Say it again…'", t, '`§ERP_TALK close armed` in the take'); continue
+        if t == 'Starting over.': rep(RESET, "app line 'Starting over.'", t, '`§ERP_TALK reset` in the take'); continue
+        m = re.match(r'^Say (.+?)(, or another one on the screen)?\.$', t)   # the spoken choices line (§G18 (9)(b)): 'Say A or B or C, or another one on the screen.' = the first k names of the facade's own flat list, all menu leaves
+        if m: rep(any(t == 'Say ' + ' or '.join(FLAT[:k]) + (', or another one on the screen' if len(FLAT) > k else '') + '.' for k in (1, 2, 3)) and FLAT_LEAVES, "choices line vs the take's `flat_first` (the first names the ERP can say, all menu leaves)", t, 'equals Say + the first k names of flat_first'); continue
         m = re.match(r'^([^:]+): (.+)\.$', t)   # an action card: "Close: <first description sentence>."
         if m: rep(m.group(1) in cardtxt and m.group(2) in cardtxt, f'action {m.group(1)!r} + description', t, 'the typed card names it and carries the description'); continue
     return judged, bad
@@ -65,9 +70,9 @@ nn = [n for t in caps for n in nums(t)]; print(f'§FILM_FACTCHECK F2 numbers in 
 j3, b3 = judge(caps, 'F3'); jw, bw = judge_workers(sorted(wsay), 'F3')
 tn = [t for t in NOTES if 'GardenWorld' in t]; jt = len(tn); bt = [t for t in tn if 'GardenWorld' not in tenant]; print(f'§FILM_FACTCHECK F3 end-card tenant name in {tn!r}: ' + ('in §FILM_FACT tenant ' + repr(tenant) if not bt else 'NOT IN THE TAKE'))
 print(f'§FILM_FACTCHECK F3 names judged={j3 + jw + jt} not_in_take={len(b3) + len(bw) + len(bt)}')
-r1 = judge(['Gizmo: a window.'], 'RED', True)[1]; r2 = judge(['Do you want to open Gizmo?'], 'RED', True)[1]; r3 = judge_workers(['banana'], 'RED', True)[1]; r4 = judge(['Open Gizmo?'], 'RED', True)[1]; r5 = judge(['Frobnicate: Do the thing.'], 'RED', True)[1]
-for nm, r in (('planted name "Gizmo: a window."', r1), ('planted ask "Do you want to open Gizmo?"', r2), ('planted worker word "banana"', r3), ('planted keyword offer "Open Gizmo?"', r4), ('planted action line "Frobnicate: Do the thing."', r5)): print(f'§FILM_FACTCHECK RED control {nm}: {"FAILS as it must" if r else "NOT DETECTED"}')
-red = bool(r1 and r2 and r3 and r4 and r5); judged = j3 + jw + jt
+r1 = judge(['Gizmo: a window.'], 'RED', True)[1]; r2 = judge(['Do you want to open Gizmo?'], 'RED', True)[1]; r3 = judge_workers(['banana'], 'RED', True)[1]; r4 = judge(['Open Gizmo?'], 'RED', True)[1]; r5 = judge(['Frobnicate: Do the thing.'], 'RED', True)[1]; r6 = judge(['Say Gizmo or Widget, or another one on the screen.'], 'RED', True)[1]
+for nm, r in (('planted name "Gizmo: a window."', r1), ('planted ask "Do you want to open Gizmo?"', r2), ('planted worker word "banana"', r3), ('planted keyword offer "Open Gizmo?"', r4), ('planted action line "Frobnicate: Do the thing."', r5), ('planted choices line "Say Gizmo or Widget, ..."', r6)): print(f'§FILM_FACTCHECK RED control {nm}: {"FAILS as it must" if r else "NOT DETECTED"}')
+red = bool(r1 and r2 and r3 and r4 and r5 and r6); judged = j3 + jw + jt
 if not caps or judged == 0: v = 'INCONCLUSIVE (nothing judged)'
 elif not red: v = 'INCONCLUSIVE (red control not detected)'
 elif prov or b3 or bw or bt or numbad or not cardok: v = 'FAIL'
