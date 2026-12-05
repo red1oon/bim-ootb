@@ -1,0 +1,27 @@
+§FILM_SYNC_CHECK marker video_on=8.633s video_off=9.167s (video span 0.533s vs node span 0.505s, diff 0.028s) -> footage starts at video 9.543s OK
+§FILM_FOOTAGE frames=943 expected=943 seconds=31.443 OK
+§OPENER_STILLS phone,phoneOut
+§OPENER_LANG en
+§OPENER_BOX phone x=732 y=73 w=456 h=933
+§OPENER_FRAMES phase=intro dur=3 expected=90 written=90 OK
+§OPENER_FRAMES phase=outro dur=7.2 expected=216 written=216 OK
+§OPENER_END intro_viewBox="414.14814814814815 634.8333333333334 103.70370370370368 58.33333333333332"
+§OPENER_PAGEERRORS n=0
+§FILM_BOX {'x': 732, 'y': 73, 'w': 456, 'h': 933} footage 456x933 OK
+§FILM_FRAMES intro=90 phone=943 outro=216 planned=1249 counted=1249 seconds=41.63 OK
+§FILM_RETIME slabs lit in the picture at take frame 833 (27.73s) vs the app line at 25.92s -> audio of "Showing" and later cues moved +1.82s (render latency of software GL)
+§FILM_RETIME dropped app cue "Do you wish to and on level 1?" at 33.26s (it would run into the end of the phone footage / the zoom-out)
+§FILM_CUES app t=15.91s end=17.77s clip=1.857s (take used 1.857s) OK "Do you wish to and on level 1?"
+§FILM_CUES worker t=18.02s end=18.50s clip=0.487s (take used 0.487s) OK "no"
+§FILM_CUES app t=18.51s end=20.32s clip=1.816s (take used 1.816s) OK "Do you wish to and on level 2?"
+§FILM_CUES worker t=20.57s end=21.06s clip=0.487s (take used 0.487s) OK "no"
+§FILM_CUES app t=21.06s end=22.96s clip=1.901s (take used 1.901s) OK "Do you wish to and on level 3?"
+§FILM_CUES worker t=23.21s end=23.74s clip=0.525s (take used 0.525s) OK "yes"
+§FILM_CUES app t=23.76s end=25.85s clip=2.086s (take used 2.086s) OK "There are 34 doors on Level 3."
+§FILM_CUES app t=25.86s end=27.71s clip=1.857s (take used 1.857s) OK "Do you wish to and on level 1?"
+§FILM_CUES worker t=27.96s end=28.88s clip=0.914s (take used 0.914s) OK "show slabs"
+§FILM_CUES app t=30.73s end=32.08s clip=1.347s (take used 1.347s) OK "Showing 83 slabs."
+§FILM_CUES keys n=25 first=9.46s last=12.07s
+§FILM_LEVELS raw_I=-23.60LUFS raw_TP=n/adBTP -> final I=-17.1LUFS peak=0.840 OK
+§FILM_CAPTIONS events=10
+§FILM_OUT /home/red1/Videos/NL_Talk_on_Site_EN_2026-12-05.mp4 frames=1249 planned=1249 OK width=1920 height=1080 r_frame_rate=30/1 r_frame_rate=0/0 duration=41.633333
