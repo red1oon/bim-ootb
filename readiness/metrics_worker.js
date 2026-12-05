@@ -191,7 +191,25 @@ self.onmessage = async function (e) {
       var rc = line(api, modelID, relCls[c]); if (!rc) continue;
       asArray(rc.RelatedObjects).forEach(function (o) { if (o && elementIds.has(o.value)) classified.add(o.value); });
     }
-    M.classified_pc = pc(classified.size, N);
+    /* Type-level codes count too (§CLS_TYPE_AND_CARD): in IFC a type's associations apply to its
+       occurrences, so an element whose IfcRelDefinesByType type carries a code IS classified. */
+    var clsTargets = new Set();
+    for (var c2 = 0; c2 < relCls.length; c2++) {
+      var rc2 = line(api, modelID, relCls[c2]); if (!rc2) continue;
+      asArray(rc2.RelatedObjects).forEach(function (o) { if (o && o.value !== undefined) clsTargets.add(o.value); });
+    }
+    var viaType = new Set();
+    var relTypeCls = idsOf(api, modelID, WebIFC.IFCRELDEFINESBYTYPE);
+    for (var t2 = 0; t2 < relTypeCls.length; t2++) {
+      var rt2 = line(api, modelID, relTypeCls[t2]); if (!rt2 || !rt2.RelatingType) continue;
+      if (!clsTargets.has(rt2.RelatingType.value)) continue;
+      asArray(rt2.RelatedObjects).forEach(function (o) {
+        if (o && elementIds.has(o.value) && !classified.has(o.value)) viaType.add(o.value);
+      });
+    }
+    M.classified_direct_pc = pc(classified.size, N);
+    M.classified_via_type_pc = pc(viaType.size, N);
+    M.classified_pc = pc(classified.size + viaType.size, N);
 
     /* ---- M7 property sets, standard vs vendor ---------------------------------------- */
     var withPsets = new Set(), stdPset = 0, vendorPset = 0;
