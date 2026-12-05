@@ -98,6 +98,10 @@ svg { display: block; }
 .node.here rect.box { stroke: var(--sky); stroke-width: 3; }
 .node.more text.lab { fill: var(--muted); font-style: italic; }
 @media (max-width: 860px) { #talk { flex-direction: column; } body.split #views { flex-direction: column; } }
+/* G18 (4) ?sheet=1 — the NL inside an app's panel on a phone: the One view, header trimmed (the app's panel bar already says "Talk"); behaviour unchanged */
+body.sheet header h1, body.sheet #split, body.sheet header .legend { display: none; }
+body.sheet header { padding: 4px 8px; gap: 6px; flex-wrap: wrap; }
+body.sheet #status { font-size: 11px; }
 /* G17 (1c): ONE centred view — the box in the middle, the tree around it (answers left, actions right) */
 #one { flex-direction: column; min-height: 0; }
 #oneWrap { position: relative; flex: 1; min-height: 0; overflow: auto; }
@@ -121,6 +125,7 @@ svg { display: block; }
 </style>
 </head>
 <body>
+<script>if (/[?&]sheet=1\b/.test(location.search)) document.body.classList.add('sheet');   // G18 (4): set before first paint</script>
 <header class="glass">
   <h1>NL</h1>
   <span class="tabs" role="tablist"><button class="tab on" id="tabOne" role="tab" title="the box in the middle, the tree around it">One</button><button class="tab" id="tabTalk" role="tab">Talk</button><button class="tab" id="tabMap" role="tab">Map</button></span>
