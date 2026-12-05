@@ -4,6 +4,23 @@ SCOPE: the film of the typed-NL talk box + menu map (owner 2026-12-04: "can the 
 House style: bim-compiler `prompts/FILM_NARRATION.md` ▶ PLAYBOOK C (explainer): before/after in the first 25 s · show, then prove · one real event at the end · roadmap = one card "not built yet" · F asks what a newcomer would ask, M answers in one or two plain sentences · chapter cards = silent 3.6 s plain dark segments, no persistent tags · bottom 230 px empty for captions.
 ⛔ DO NOT RECORD until the owner OKs this storyboard.
 
+## PART 3 STORYBOARD — "Talk on site" (the NL on a phone) — 2026-12-05, ⛔ for the owner's OK before any recording
+**Owner, 2026-12-05:** *"Give a snapshot how the mobile panel looks like. If you think it's modern then make a film simulate so starting from the Citaglobal film opening frame of the mobile stick man zoomed."* — the panel was judged not modern at first (§G18 (5) review), rebuilt (§G18 (5)(6), NL_VOICE Part C), now ready to film.
+**Frame device (reused, not redrawn):** bim-compiler branch `film/citaglobal-trailer`, `scripts/film_citaglobal_trailer/{opener.html,render_opener.js}` — the dusk overview, the building-site stick figure raising a phone, the zoom until the phone fills the frame height; the phone screen box `§OPENER_BOX phone x=732 y=73 w=456 h=933` → every phone shot is recorded PORTRAIT at 456×933 (the trailer's rule; the seam = the first / last frame of the phone footage drawn in the box during the zoom). Client name never on screen (the trailer's frame carries none).
+**Shots = the REAL viewer + Talk panel, headless, phone profile** (as W-NL-SHEET / W-NL-PERF), HHS Office (the public sample). Every number spoken or shown is a `§FILM_FACT` line of the take, never this table.
+
+| s | on screen (inside the phone box unless said) | sound | facts from the take |
+|---|---|---|---|
+| 0–3 | the CitaGlobal overview → the building-site figure raises the phone → zoom to full height | music bed | — |
+| 3–9 | the viewer with the model → Menu → **Talk** → the panel slides up, the building moves up into view; "linked to the viewer: HHS Office · N elements" | — | N (the viewer's element count) |
+| 9–16 | tap the box, type `how many doors on level 2` → *"There are 39 doors on Level 2."* | real key sounds (eklee/qubodup), then the app voice says the sentence | the count, the storey name |
+| 16–28 | swipe the handle down → the **Talk pill**; tap → **Listening**, the waveform moves; app voice: *"Do you wish to …?"* (the first choice of the turn) — worker: "no" → next choice — worker: "yes" → the answer sentence | worker voice + app voice; caption under the phone with each spoken word | the choices and the answer, from the take |
+| 28–36 | worker says an exact request (e.g. `show slabs`) → the slabs light up in 3D, *"Showing 83 slabs."* | worker + app voice | the count |
+| 36–42 | zoom back out to the overview (the trailer's outro move) → card: **"Talk to your model. No AI inside. Speech stays on the phone."** | music out | — |
+
+**Honest edges kept out of the film's claims:** the NL panel is NOT offline yet (§G18 (3) — the trailer's offline claim is about the viewer); barge-in while the app speaks is not built (the worker answers in the pause); real-phone voices untested. If a line needs one of these, it goes on a "not yet" card, never as a claim.
+**Open choices for the owner (one each):** (1) **house style** — `prompts/FILM_NARRATION.md` says every future film is the CLI split screen (typed terminal above, app below); this film is a phone in the trailer's frame, and its input is mostly SPOKEN. Recommended: keep the phone frame; real key sounds only for the typed question; spoken words as captions under the phone. (2) **voices** — the worker = a Kokoro voice; the app's own voice is the phone's on-device voice, which a headless take cannot record → recommended: a second, clearly different Kokoro voice stands in for it (said on the end card). (3) length ≈ 42 s, EN first (MS on request).
+
 ## STORYBOARD v2 (2026-12-04, after the owner's G16 decision — supersedes v1 below; for the owner's OK)
 **Frame:** two screens side by side — LEFT the viewer exactly as it is today (the main tab; nothing new in it), RIGHT the NL tab (Talk + Map) that drives it over the tab-to-tab link (NLP_GUIDED_CATEGORIES.md §G16). The building is whatever the viewer has open (HHS Office, the public sample, opened in the viewer on screen — never a file built into the NL tab).
 
