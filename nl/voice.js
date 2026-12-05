@@ -42,7 +42,13 @@
     async function start() {
       if (!core.S.base) { onState({ kind: 'wait' }); return false; }
       if (A.phase === 'listening') return true;
-      if (o.engine) return startEngine();   // Part B: our own offline recogniser (nl/voice_vosk.js) behind the same snap / gate / closed-reply code
+      A.native = false;
+      var automated = typeof navigator !== 'undefined' && navigator.webdriver === true;   // an automated (headless) Chromium has no speech service: SpeechRecognition.available() crashed the renderer there (probe 2026-12-05) — not asked, the engine is used
+      if (o.engine && o.preferNative && SR && typeof SR.available === 'function' && !automated) {   // §G18 (4b) follow-up rule 7: the browser's own on-device recogniser wins when it says 'available' — no model, no consent dialog
+        var av0; try { av0 = await Promise.race([SR.available({ langs: [lang], processLocally: true }), new Promise(function (r) { setTimeout(function () { r('timeout'); }, o.availableWait != null ? o.availableWait : 1500); })]); } catch (e) { av0 = 'threw:' + (e && e.name || e); }   // headless Chromium never answers available(): a timeout is 'not available', never a hang
+        A.native = av0 === 'available'; log('§NL_VOICE engine=' + (A.native ? 'native' : 'vosk') + ' available=' + av0);
+      } else if (o.engine) log('§NL_VOICE engine=vosk available=' + (o.preferNative ? (automated ? 'automation-skip' : SR ? 'unverifiable' : 'no-speech-recognition') : 'not-asked'));
+      if (o.engine && !A.native) return startEngine();   // Part B: our own offline recogniser (nl/voice_vosk.js) behind the same snap / gate / closed-reply code
       if (!(await gate())) return false;
       var rec = new SR();
       rec.lang = lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
@@ -71,8 +77,8 @@
       A.phase = 'listening'; log('§NL_VOICE listening engine=' + (E.name || 'engine') + ' phrases=' + phrasesNow().length); onState({ kind: 'listening' }); return true;
     }
     function phrasesNow() { return A.pending ? ['yes', 'no'] : A.walk ? core.flat().concat(WALK_WORDS) : core.flat(); }   // walking: + yes / no / stop / more / repeat / back   // the per-turn short list; only yes/no while a final action waits
-    async function refresh() { if (o.engine && A.phase === 'listening' && o.engine.setPhrases) { var p = phrasesNow(); await o.engine.setPhrases(p); log('§NL_VOICE phrases n=' + p.length + ' set=true turn'); } }
-    function stop() { if (o.engine && o.engine.stop) { try { o.engine.stop(); } catch (e) { /* already stopped */ } } if (A.rec) { try { A.rec.stop(); } catch (e) { /* already stopped */ } } if (A.phase === 'listening') A.phase = 'idle'; }
+    async function refresh() { if (o.engine && !A.native && A.phase === 'listening' && o.engine.setPhrases) { var p = phrasesNow(); await o.engine.setPhrases(p); log('§NL_VOICE phrases n=' + p.length + ' set=true turn'); } }
+    function stop() { if (o.engine && !A.native && o.engine.stop) { try { o.engine.stop(); } catch (e) { /* already stopped */ } } if (A.rec) { try { A.rec.stop(); } catch (e) { /* already stopped */ } } if (A.phase === 'listening') A.phase = 'idle'; }
     function interim(text) { if (A.muted) return; if (unfold) unfold(text); onState({ kind: 'interim', text: text }); }
     async function speak(text) { if (!text || !canSpeak()) return; log('§NL_VOICE say ' + JSON.stringify(text)); A.muted = true; try { await say(text); } finally { A.muted = false; } }
     // ── G18 (5) rule 5: the walk — "Do you wish to <choice>?" one at a time, a listening pause after each; "no" = next, "yes" = run it, an exact term = run that,
@@ -81,16 +87,27 @@
     async function walkSay() {
       var W = A.walk; if (!W) return; clearTimeout(W.timer);
       if (W.i >= W.list.length) { walkEnd('list done'); return; }
-      if (W.i > 0 && W.i % WALK_ROUND === 0 && !W.moreAsked) { W.moreAsked = true; await speak(W.list.length > W.i ? 'Or say more.' : ''); W.timer = setTimeout(function () { walkEnd('no reply'); }, WALK_WAIT * 2); return; }
+      if (W.i > 0 && W.i % WALK_ROUND === 0 && !W.moreAsked) { W.moreAsked = true; await speak(W.list.length > W.i ? (o.mut === 'longOffers' ? 'Or say more.' : 'More?') : ''); W.timer = setTimeout(function () { walkEnd('no reply'); }, WALK_WAIT * 2); return; }   // compact: "Or say more." → "More?" (§G18 (4b) follow-up rule 1)
       W.moreAsked = false; var item = W.list[W.i];
-      await speak(askLine(item)); log('§NL_VOICE walk ask ' + (W.i + 1) + '/' + W.list.length + ' ' + JSON.stringify(item));
+      await speak(offerLine(item, W.last, !W.spoken)); W.spoken = true; W.last = item; log('§NL_VOICE walk ask ' + (W.i + 1) + '/' + W.list.length + ' ' + JSON.stringify(item));
       if (A.walk !== W) return;
       W.timer = setTimeout(function () { if (A.walk === W) { W.i++; walkSay(); } }, WALK_WAIT);
     }
-    // a choice that starts with a doing word is offered as is ("Do you wish to open Sales Order?"); a question is offered as a question ("Do you wish to ask: and on level 1?")
-    //   — film take 2026-12-05 heard "Do you wish to and on level 1?" (FILM_NL_TALKBOX PART 3 RESULT, app findings)
+    // COMPACT OFFERS (owner 2026-12-05: "more compact sentencing. Even mere keywords during repeats", NLP_GUIDED_CATEGORIES.md §G18 (4b) follow-up rules 1-2).
+    //   The FIRST offer of a walk (and a "repeat" of the same item) is the full sentence: a doing word → "Do you want to open Sales Order?", "new X" → "Do you want to create a new X?",
+    //   a question → "Do you want to ask: and on level 1?". Every LATER offer is keywords: the verb alone when the name is the previous offer's ("New?"), verb + name when the name differs, the bare question ("And on level 3?").
     var DO_WORDS = /^(open|new|run|show|select|isolate|hide|go|start|reset|close|print|export|share|turn|set)\b/i;
-    function askLine(item) { return DO_WORDS.test(String(item)) ? 'Do you want to ' + item + '?' : 'Do you want to ask: ' + item + '?'; }   // owner 2026-12-05: "Does 'do you want to,' sounds better?" — yes
+    function parts(item) { var m = /^(\S+)\s+([\s\S]+)$/.exec(String(item == null ? '' : item)); return m && DO_WORDS.test(item) ? { verb: m[1], name: m[2] } : null; }
+    function cap(t) { t = String(t); return t.charAt(0).toUpperCase() + t.slice(1); }
+    function offerLine(item, prev, first) {
+      var s = String(item), p = parts(s); if (o.mut === 'longOffers') first = true;   // W-NL-WALK's red control only
+      if (first || (prev != null && String(prev) === s)) {
+        if (p && /^new$/i.test(p.verb)) return 'Do you want to create a new ' + p.name + '?';
+        return DO_WORDS.test(s) ? 'Do you want to ' + s + '?' : 'Do you want to ask: ' + s + '?';
+      }
+      if (!p) return cap(s) + '?';
+      var pp = parts(prev); return pp && pp.name === p.name ? cap(p.verb) + '?' : cap(s) + '?';
+    }
     async function walk(list) {
       list = (list || []).filter(Boolean); walkEnd('restart'); if (!list.length || !canSpeak()) return false;
       A.walk = { list: list, i: 0, timer: 0 }; log('§NL_VOICE walk start n=' + list.length); await refresh().catch(function () {}); walkSay(); return true;
@@ -145,8 +162,8 @@
       walkEnd('exact term');   // an exact request interrupts the walk (owner: "user can interrupt with exact request")
       await runTerm(t); return { kind: 'ran', term: t };
     }
-    var api = { start: start, stop: function () { walkEnd('stopped'); stop(); }, interim: interim, final: final, gate: gate, walk: walk, speak: speak, state: function () { return { phase: A.phase, reason: A.reason, pending: A.pending, walking: !!A.walk }; },
-      level: function () { return o.engine && o.engine.level ? o.engine.level() : null; } };   // G18 (5): the mic level 0..1 for the waveform; null = the engine has none (Web Speech) → the pill animates without a level
+    var api = { start: start, stop: function () { walkEnd('stopped'); stop(); }, interim: interim, final: final, gate: gate, walk: walk, speak: speak, state: function () { return { phase: A.phase, reason: A.reason, pending: A.pending, walking: !!A.walk, native: !!A.native }; },
+      level: function () { return o.engine && !A.native && o.engine.level ? o.engine.level() : null; } };   // G18 (5): the mic level 0..1 for the waveform; null = the engine has none (Web Speech) → the pill animates without a level
     return api;
   }
   // spoken form of a list-2 term for a closed-grammar recogniser: lower case, digits → words, punctuation dropped
