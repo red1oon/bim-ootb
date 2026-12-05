@@ -1,6 +1,6 @@
 §FILM_FACTCHECK take app_say_lines=11 worker_words=7 answered_names=2 walk_asks=12 card_chars=3197 captions=21
 §FILM_FACTCHECK F1 provenance: 21/21 caption texts are a take line
-§FILM_FACTCHECK card text (exempt as card text, verbatim from the owner / coordinator): 13 lines; numbers in them ['0', '3', '7,493,257', '1'] (the licence name, the patent number, the version — not facts about the model)
+§FILM_FACTCHECK card text (exempt as card text, verbatim from the owner / coordinator): 19 lines; numbers in them ['0', '3', '7,493,257', '123', '6', '3,600', '116', '41', '4', '23', '60', '1'] (the licence name, the patent number, the version, and the cost figures the owner asked for — card text, sourced in the RESULT block, not facts of the take)
 §FILM_FACTCHECK card text == the given strings: True
 §FILM_FACTCHECK F2 numbers in the captions: 0 (the take's lines carry none; every one would have to be in a fact line)
 §FILM_FACTCHECK F3 name 'Sales Order' in 'Sales Order: a window.' in the card the How To box showed
