@@ -36,7 +36,7 @@ CREDITS = ['Learned from:', '· SAP Joule — an ERP assistant you can ask by vo
 COST = ['What it costs:', '· ERP Talk: 123 lines of code, 6 KB, loaded with the page; the voice code loads on the first tap', '· The whole talk layer (understanding, voice, Talk): about 3,600 lines, 116 KB compressed', '· Speech in: on the device when the browser can (no download), else a one-time 41 MB offline model', "· Speech out: the device's own voice (no download)", '· On a phone (simulated, CPU slowed 4×): about 23 MB memory while open; 60 fps while listening']
 GUIDE = ['User guide: https://red1oon.github.io/BIMCompiler/NLGuide/']
 NOTES = ["The ERP's voice here is a stand-in: a second computer voice (Kokoro af_heart). A real device speaks with its own.", 'Voices: Kokoro, generated on this computer.   Key sounds: eklee / qubodup, CC BY 3.0.   Demo tenant: GardenWorld (sample data).']
-OPEN_S, CRED_S, COST_S = 2.5, 9.0, 11.0; nOp, nCr, nCo = int(round(OPEN_S * FPS)), int(round(CRED_S * FPS)), int(round(COST_S * FPS)); nO = nCr + nCo; nI = nOp
+OPEN_S, CRED_S, COST_S = 2.5, 9.0, 2.0; nOp, nCr, nCo = int(round(OPEN_S * FPS)), int(round(CRED_S * FPS)), int(round(COST_S * FPS)); nO = nCr + nCo; nI = nOp   # v3 (owner 2026-12-05: "The last card need not linger and can end 2s of it"): the cost card is shown for 2.0 s, all its lines at once, then the film ends
 from PIL import Image, ImageDraw, ImageFont
 def font(sz, bold=True):
     for pth in ('/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf' if bold else '/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf' if bold else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'):
@@ -50,10 +50,10 @@ def wrap(d, text, f, width):
         if d.textlength(t, font=f) <= width: cur = t
         else: out.append(cur); cur = w
     return out + [cur]
-def draw_card(name, dur, build):   # build(d, t, fade) draws one frame's content
+def draw_card(name, dur, build, fin=0.35, fout=0.35):   # build(d, t, fade) draws one frame's content; fin / fout = fade in / out seconds
     shutil.rmtree(f'{WORK}/{name}', ignore_errors=True); os.makedirs(f'{WORK}/{name}'); n = int(round(dur * FPS))
     for i in range(n):
-        t = i / FPS; im = Image.new('RGB', (1920, 1080), BG); d = ImageDraw.Draw(im); build(d, t, min(1.0, t / 0.35) * min(1.0, (dur - t) / 0.35)); im.save(f'{WORK}/{name}/{i + 1:04d}.png')
+        t = i / FPS; im = Image.new('RGB', (1920, 1080), BG); d = ImageDraw.Draw(im); build(d, t, min(1.0, t / fin) * min(1.0, (dur - t) / fout)); im.save(f'{WORK}/{name}/{i + 1:04d}.png')
     return n
 def b_open(d, t, fade):
     f1 = font(100); a1 = fade; seg = [('CH 0 · ', '#FF6B78'), ('ERP walks the talk', '#F3EEE8')]; w = sum(d.textlength(x, font=f1) for x, _ in seg); x = (1920 - w) / 2
@@ -69,21 +69,18 @@ def b_cred(d, t, fade):
     a = max(0.0, min(1.0, (t - 4.0) / 0.4)) * fade; fo = font(38)
     if a > 0:
         for k, ln in enumerate(wrap(d, CREDITS[7], fo, 1600)): d.text((160, 740 + k * 56), ln, font=fo, fill=col('#7cf3c0', a))
-def b_cost(d, t, fade):
+def b_cost(d, t, fade):   # v3: every line at once (a 2 s card has no time for a stagger)
     d.text((160, 100), COST[0], font=font(56), fill=col('#ffffff', fade))
     f = font(32, False); y = 210
     for k, ln in enumerate(COST[1:]):
-        a = max(0.0, min(1.0, (t - 0.4 - k * 0.5) / 0.35)) * fade; lines_ = wrap(d, ln, f, 1560)
-        if a > 0:
-            for j, l2 in enumerate(lines_): d.text((180 + (28 if j else 0), y + j * 44), l2, font=f, fill=col('#e6eefb', a))
+        lines_ = wrap(d, ln, f, 1560)
+        for j, l2 in enumerate(lines_): d.text((180 + (28 if j else 0), y + j * 44), l2, font=f, fill=col('#e6eefb', fade))
         y += 44 * len(lines_) + 22
-    a = max(0.0, min(1.0, (t - 3.6) / 0.4)) * fade
-    if a > 0: d.text((160, 720), GUIDE[0], font=font(38), fill=col('#7dd3fc', a))
+    d.text((160, 720), GUIDE[0], font=font(38), fill=col('#7dd3fc', fade))
     for k, ln in enumerate(NOTES):
-        a = max(0.0, min(1.0, (t - 4.4 - k * 0.3) / 0.4)) * fade; fn = font(27, False)
-        if a > 0:
-            for j, l2 in enumerate(wrap(d, ln, fn, 1600)): d.text((160, 850 + k * 74 + j * 34), l2, font=fn, fill=col('#9fb8d6', a))
-draw_card('card_open', OPEN_S, b_open); draw_card('card_cred', CRED_S, b_cred); draw_card('card_cost', COST_S, b_cost)
+        fn = font(27, False)
+        for j, l2 in enumerate(wrap(d, ln, fn, 1600)): d.text((160, 850 + k * 74 + j * 34), l2, font=fn, fill=col('#9fb8d6', fade))
+draw_card('card_open', OPEN_S, b_open); draw_card('card_cred', CRED_S, b_cred); draw_card('card_cost', COST_S, b_cost, 0.15, 0.2)
 # ── C. silent video: the opening card, the footage on the canvas (captions band below), the credits card ──
 sh(f'ffmpeg -v error -y -framerate {FPS} -i {WORK}/card_open/%04d.png -c:v libx264 -crf 17 -pix_fmt yuv420p -r {FPS} {WORK}/open.mp4')
 sh(f'ffmpeg -v error -y -framerate {FPS} -i {P}/%04d.png -vf "pad=1920:1080:0:0:color={BG},format=yuv420p" -c:v libx264 -crf 17 -r {FPS} {WORK}/phone.mp4')
