@@ -65,7 +65,7 @@
       none: [], last: null, turn: 1, log: [], trail: [], gen: 0, offer: null, legacy: {}, kind: 'bim', stamp: null, bandMax: null, erpBy: null, erpOffBy: null, ctl: null, ctlBy: null };
     var cache = new Map(), bandCache = new Map(), pending = new Map(), subs = [];
     var idp = 'nl' + Math.random().toString(36).slice(2, 8) + '-', qn = 0, localExec = null, helloTimer = null, startRes = null;
-    var FEAT = [], FEAT_BY = new Map(), keyMemo = new Map();
+    var FEAT = [], FEAT_BY = new Map(), keyMemo = new Map(), FEAT_ALIAS = [];
     var noun = (D && D.noun) || plural;   // G17 (1): the decoder's class wording is the ONE wording (suggest's own)
     function emit(ev) { subs.forEach(function (f) { try { f(ev); } catch (e) { log('§NL_TAB listener_err ' + e.message); } }); }
     function post(m) { if (!ch) return false; m.from = 'nl'; if (m.type !== 'hello' && S.app && S.source === 'port' && !m.to) m.to = S.app; ch.postMessage(m); return true; }   // addressed to the linked app, so a second open app never answers
@@ -75,6 +75,9 @@
     function useBump(q) { var u = useRead(); u[q] = (u[q] || 0) + 1; sset(USE_KEY, JSON.stringify(u)); }
     var baseFeat = o.features || [];   // the host app's own feature list (the viewer's); an ERP replaces FEAT with its menu actions, a building change puts this back
     function setFeatures(list, own) { if (!own) baseFeat = list || []; if (!own && S.kind === 'erp') return; FEAT = (list || []).filter(function (f) { return f && f.name; }); FEAT_BY = new Map(FEAT.map(function (f) { return [f.name.toLowerCase(), f]; }));
+      // owner 2026-12-05 (the film begins with the user saying "Menu", "Find"): each part of a slashed feature name ("Find / Navigate") is a term of its own when no other name or part uses it
+      FEAT_ALIAS = []; var partN = {}; FEAT.forEach(function (f) { if (/\s\/\s/.test(f.name)) f.name.split(/\s*\/\s*/).forEach(function (p) { var l = p.toLowerCase(); partN[l] = (partN[l] || 0) + 1; }); });
+      FEAT.forEach(function (f) { if (!/\s\/\s/.test(f.name)) return; f.name.split(/\s*\/\s*/).forEach(function (p) { var l = p.toLowerCase(); if (p && partN[l] === 1 && !FEAT_BY.has(l) && ESC.every(function (e) { return e.toLowerCase() !== l; })) { FEAT_BY.set(l, f); FEAT_ALIAS.push(p); } }); });
       var gap = FEAT.filter(function (f) { return CONSEQ.indexOf(f.consequence) < 0; }).length;   // G17 (1b-d): a class only when DECLARED on the feature record
       if (FEAT.length) log('§NL_TAB consequence_gap n=' + gap + ' of ' + FEAT.length); }
     function featOf(name) { var l = String(name).toLowerCase(); return FEAT_BY.get(l) || (S.erpOffBy && S.erpOffBy.get(l)) || null; }   // a menu action, or (ERP) a process bound to a window's button
@@ -415,7 +418,7 @@
       var closeWord = !tapNode && /^(shutdown|shut down|close all)$/i.test(q), mut1 = o.mut === 'closeOnFirst';
       if (!closeWord && S.closeArmed) { S.closeArmed = 0; log('§NL_TAB close disarmed by ' + JSON.stringify(q)); }
       if (closeWord) {
-        if (!mut1 && !(S.closeArmed && now() - S.closeArmed <= CLOSE_MS)) { S.closeArmed = now(); log('§NL_TAB close armed'); return addTurn({ kind: 'info', q: q, via: via, text: 'Say shutdown again to close everything.' }); }
+        if (!mut1 && !(S.closeArmed && now() - S.closeArmed <= CLOSE_MS)) { S.closeArmed = now(); log('§NL_TAB close armed'); return addTurn({ kind: 'info', q: q, via: via, text: 'Say it again to close everything.' }); }
         S.closeArmed = 0; var sentC = post({ type: 'close' }); log('§NL_TAB close go posted=' + !!sentC);
         return addTurn({ kind: 'close', q: q, via: via, text: 'Closing.' });
       }
@@ -489,7 +492,7 @@
       }
       g.push({ name: 'Ask about this building', terms: D.suggest('', ctx, { max: 40 }).map(function (x) { return x.q; }).filter(function (q) { return answers(q, ctx) && recent.indexOf(q) < 0; }) });
       var askAt = g.length;
-      g.push({ name: 'Do', terms: FEAT.map(function (f) { return f.name; }).filter(function (n) { return recent.indexOf(n) < 0; }), act: true });
+      g.push({ name: 'Do', terms: FEAT.map(function (f) { return f.name; }).concat(FEAT_ALIAS).filter(function (n) { return recent.indexOf(n) < 0; }), act: true });   // + the slashed names' own parts ("Find")
       if (S.ctlBy && S.ctlBy.size) g.push({ name: 'Controls', terms: Array.from(S.ctlBy.values()).map(function (n) { return n.term; }), ctl: true });   // G17 (B): "<label> · <feature>"
       g.push({ name: 'None in this building', terms: S.none.slice(), none: true });
       g.push({ name: 'Always', terms: ESC.slice(), esc: true });

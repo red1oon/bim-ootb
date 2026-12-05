@@ -1,0 +1,11 @@
+§FILM_ASR app t=15.91s want='Do you wish to and on level 1?' heard='Do you wish to, and on level 1?' OK
+§FILM_ASR worker t=18.02s want='no' heard='No.' OK
+§FILM_ASR app t=18.51s want='Do you wish to and on level 2?' heard='Do you wish to, and on level 2?' OK
+§FILM_ASR worker t=20.57s want='no' heard='No.' OK
+§FILM_ASR app t=21.06s want='Do you wish to and on level 3?' heard='Do you wish to, and on level 3?' OK
+§FILM_ASR worker t=23.21s want='yes' heard='Yes.' OK
+§FILM_ASR app t=23.76s want='There are 34 doors on Level 3.' heard='There are 34 doors on level 3.' OK
+§FILM_ASR app t=25.86s want='Do you wish to and on level 1?' heard='Do you wish to, and on level 1?' OK
+§FILM_ASR worker t=27.96s want='show slabs' heard='Show slabs.' OK
+§FILM_ASR app t=30.73s want='Showing 83 slabs.' heard='Showing 83 Slabs' OK
+§FILM_ASR windows=10 mismatch=0 verdict=PASS

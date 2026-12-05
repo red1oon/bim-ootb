@@ -1,0 +1,1073 @@
+t=-8.223 §SPIKE-BEACON installed=Y captured=0 sample=(none-yet) buf=localStorage:bim_field_errors bound=50 telemetryPipe=N pii=N
+t=-8.212 §AD_PARSER_LOADED v1
+t=-8.123 §AD_DATA_LOADED v1
+t=-8.122 §IDMP-SESSION_LOADED v3
+t=-8.122 §ERP-DESCRIPTOR registered=ad active=ad facets=structure/data/session
+t=-8.120 §FIELDHEALTH_LOADED v1 (4 widgets: field_errors/durability_ladder/db_size_gauge/environment)
+t=-8.111 §KERNEL_OPS_LOADED v13 (W-CHAIN/W-SIGN/G-IDENTITY/W-OPGROUP/W-RATE-INPUT/W-BLUE-FUTURE/W-EMIT/T6-persist-guard/T2-content-sign/T7-incremental/W-OPLOG-APPEND)
+t=-8.110 §OP_UPCASTER_LOADED v1 (D2: schema_version stamp + read-time upcaster registry)
+t=-8.110 §OP_UPCASTER install OK — schema_version stamping is now the default write seam
+t=-8.110 §SIGN_LOADED erp_signer.js (W-SIGN edge keypair, ECDSA P-256)
+t=-8.110 §T1_ATTRIB_LOADED erp_attrib.js (PIN → audit metadata; device key still the only signer)
+t=-8.110 §KANBAN_LENS_LOADED v1 (F2 kanban chrome)
+t=-8.108 §REPORT layer mounted (read face — ▤ Report)
+t=-8.108 §RULE_FOLD_LOADED rule_fold.js (the ONE gesture — L2 premium + L1 may-complete, signed, reversible)
+t=-8.085 §MODEL-PA registered PA_Goal afterSave (MGoal.afterSave :594-603)
+t=-8.079 §ENV_EDGE set nowMs=Y uuid=Y perfMs=Y replaced=N
+t=-7.998 §NINJA-PILL loaded
+t=-7.997 §CONNECT broker loaded v1 (channels: selection/timeline/identity + toggle)
+t=-7.988 §TIPFOLD_LOADED tip_fold.js (T7 memoized tip-folds — moveDeltaFor precedent, ERP-side)
+t=-7.986 §SHARD_LOADED erp_shard.js (T7 fix 4/4b — signed snapshot boundary, archive-confirmed, lazy-verified)
+t=-7.985 §IDMP-HIST seed restored=0 (log empty)
+t=-7.964 §CRUD layer mounted (Edit-mode ready)
+t=-7.958 §REPLICA_CLIENT_LOADED v1
+t=-7.957 §PERSIST-UI loaded (window.ErpPersist: backup/restore/renderInto)
+t=-7.957 §RELAY_CLIENT_LOADED v1
+t=-7.956 §SYNC_FSM_LOADED v1 (schema-gate + chain-gate)
+t=-7.955 §SYNC_RELAY_LOADED v1 (no ?relay= param — disabled)
+t=-7.954 §BLUE_FUTURE_LOADED v1 (item 0 browser legs — rim/banner/watermark + dot gestures + zoom)
+t=-7.910 §DICT-LAZY asked=(none) deferred=[odoo] registered=[ad]
+t=-7.910 §SEAM-FROZEN seam=host-contract globals=IdmpHost methods=trace,focus,openTab,has,locate,zoom,recentItems,recentRemove,housekeeping mount=#idmp-content
+t=-7.910 §CRUD-IDMP-ADAPTER mounted globals=withBundle,curChain,fname,__crudHostAnchor overlay=present
+t=-7.910 §AD-SELFEDIT-LIVE tip-source wired (ad_parser ← crud sidecar)
+t=-7.908 §HELP layer mounted (NeedHelp? ready)
+t=-7.908 §TOUR overlay=help_overlay host=idempiere forked=0 mounts=2 init=ok
+t=-7.907 §TOUR overlay=help_overlay host=idempiere forked=0 adapter=init-only keys=6 globals=live
+t=-7.907 §SW_REG_FAIL TypeError: Cannot read properties of undefined (reading 'scope')
+    at http://127.0.0.1:36355/erp/idempiere.html?seed=ad_seed.db&login=GardenAdmin:8567:79
+t=-7.904 §ZOOM-ACROSS register id=viewer total=1
+t=-7.903 §ZOOM-ACROSS register id=timemachine total=2
+t=-7.903 §TEAMS-EMBED OFF (default) — no pill, no pane, pixel-identical
+t=-7.901 §WHOLE-MOUNT page=idempiere rootPrefix="../" mode=whole
+t=-7.900 §EVT SNIFF|on — recording every §act, deny-filtered
+t=-7.900 §IDMP-HIST-TAP wired fields(search,clean) + sniffer ON + bar SUBSCRIBES tap (knob=high) — one symmetric line each
+t=-7.889 §DURABLE-KV hydrate mirror=0 restored=0 skippedClosed=0 ms=80
+t=-7.888 §OVERLAY pills registered ids=setuplens,windowlens
+t=-7.888 §PILL_BUILDER ready actions=13 layout=flow
+t=-7.888 §SETTINGS_SAVE items=13 hidden=0
+t=-7.888 §PILL_SYNC synced=1
+t=-7.888 §IDMP-LIFECYCLE stage=pre-client install=rail migrate=rail shown=[reports,setuplens,windowlens,dashboard,team,rule,warehouse,showme,plugin,share,home,worldhist]
+t=-7.888 §PILL-CUE attract=⋯ collapsed=true hidden=0
+t=-7.888 §PILL-CUE attract=⋯ collapsed=true hidden=0
+t=-7.888 §IDMP-PILLS source=registry pills=13 handAuthored=0 mountedButtons=12 overflow=⋯ hidden=0 stage=pre-client ids=[reports,setuplens,windowlens,zoomacross,dashboard,team,rule,warehouse,showme,plugin,share,home,worldhist] contributed=[]
+t=-7.888 §LEDGERUI no kept folder
+t=-7.835 §VFS chosen=idb opfsApi=Y crossOriginIsolated=N misconfig=N — OPFS API present but NOT crossOriginIsolated (no COOP/COEP — e.g. GitHub Pages) → IndexedDB VFS
+t=-7.828 §SIGN installed alg=ECDSA-P256 pubkey=3059301306072a86… custody=idb-nonextractable
+t=-7.816 §NINJA-REPORT-PILL loaded base=/erp/overlay/ninja/
+t=-7.803 §DOOR-DROP overlay ready (nothing loaded until a file is dropped)
+t=-7.803 §OVERLAY loaded 10/10
+t=-6.528 §AD-SEED-PATCH file=patches/ad_seed.db.sql statements=3836 changed=19348 failed=3 duplicate_rows_removed=0 (self-heal, idempotent)
+t=-6.079 §AD-SEED-PATCH file=patches/mfg.sql statements=92 changed=36 failed=0 duplicate_rows_removed=0 (self-heal, idempotent)
+t=-6.079 §AD-SEED-FINGERPRINT 6a447266
+t=-6.076 §UDF-BOUND at load
+t=-6.075 §UDF-DATA bound at load db=true
+t=-6.039 §BIMLINK_OVERLAY ensure column=added inserted=3(AD_Element=1000016,AD_Column=7500017,AD_Field=7820407) present=0 tab200500=N ms=35 (C_Project.BIM_ViewerURL "BIM Model", URL, read-only; rows from the legacy 2Pack 13.1.1; boot overlay, outside the team base hash)
+t=-6.037 §BIM_OVERLAY none (NotFoundError)
+t=-6.034 §SYSTEM-TENANT insert-fail AD_Org UNIQUE constraint failed: ad_org.ad_org_id
+t=-6.034 §SYSTEM-TENANT insert-fail AD_Role UNIQUE constraint failed: ad_role.ad_role_id
+t=-6.034 §SYSTEM-TENANT insert-fail AD_User_Roles UNIQUE constraint failed: ad_user_roles.ad_user_id, ad_user_roles.ad_role_id
+t=-6.033 §SYSTEM-TENANT insert-fail AD_User_Roles UNIQUE constraint failed: ad_user_roles.ad_user_id, ad_user_roles.ad_role_id
+t=-6.033 §SYSTEM-TENANT insert-fail AD_Role_OrgAccess UNIQUE constraint failed: ad_role_orgaccess.ad_role_id, ad_role_orgaccess.ad_org_id
+t=-6.033 §SYSTEM-TENANT insert-fail AD_Process_Access UNIQUE constraint failed: ad_process_access.ad_process_id, ad_process_access.ad_role_id
+t=-6.033 §SYSTEM-TENANT ensure rows=1 (System tenant 0 + role 0 + user-roles 10/100 + org-access 0 + proc-access 53161) source=idempiere_test
+t=-6.032 §RULE_TABLES ensure created=2 (ad_rule, ad_table_scriptvalidator; boot overlay, outside the team base hash)
+t=-6.032 §IMPORT_TABLES ensure created=3 (i_payment, i_product, i_order; boot overlay, outside the team base hash)
+t=-6.029 §RECUR_TABLES ensure created=2 (c_recurring_run, c_recurringgroup; boot overlay, outside the team base hash)
+t=-6.029 §IMPORT_INV_TABLES ensure created=1 (i_inventory; boot overlay, outside the team base hash)
+t=-6.029 §IMPORT_GLJ_TABLES ensure created=1 (i_gljournal; boot overlay, outside the team base hash)
+t=-6.028 §IMPORT_IBS_TABLES ensure created=1 (i_bankstatement; boot overlay, outside the team base hash)
+t=-6.027 §IMPORT_INVOICE_TABLES ensure created=1 (i_invoice; boot overlay, outside the team base hash)
+t=-6.027 §PIPO_TABLES ensure created=1 (ad_package_uuid_map; boot overlay, outside the team base hash)
+t=-6.026 §BANKTRANSFER_TABLES ensure created=1 (c_banktransfer; boot overlay, outside the team base hash)
+t=-5.843 §INDEX_OVERLAY ensure created=259 present=0 skipped=46 analyze_ms=22 ms=182 (legacy official dictionary indexes, IDEMPIERE-1132; boot overlay, outside the team base hash)
+t=-5.842 §SITE_TASK_ENSURE added=7 present=0 skipped=0 (Request Type "Site Task" + its Status Category; boot overlay, outside the team base hash)
+t=-5.840 §AD-MESSAGE ensure rows=19 added=0 present=19 skipped=0 (boot overlay, outside the team base hash)
+t=-5.840 §DASH_OVERLAY off=1 already=0 absent=0 skipped=0 (seed Home content rows switched off by data: 200005 Donate; boot overlay, outside the team base hash)
+t=-5.838 §TAXCAT_OVERLAY ensure filled=41 left=59 ms=1 (M_Product.C_TaxCategory_ID NOT NULL on legacy; the IsDefault tax category, as the legacy window; boot overlay, outside the team base hash)
+t=-5.836 §HBA_SEED_OVERLAY ensure removed=36 {"c_subscription":4,"hr_movement":7,"hr_employee":2,"s_resourceunavailable":6,"s_resourceassignment":7,"s_resource":2,"ad_user":2,"c_bpartner":6} (base seed == legacy; the rows are plugin org.kernel.hba.demo, boot overlay outside the team base hash)
+t=-5.807 §CTXHELP_OVERLAY ensure tables=4/4 rows=3/3 app=409/409 skipped=0 ms=29 (legacy context help tables; boot overlay, outside the team base hash)
+t=-5.805 §DOCVALUE_OVERLAY ensure applied=2 skipped=0 ms=2 (document-value workflows, DocWorkflowManager; boot overlay, outside the team base hash)
+t=-5.638 §AD_TABLES ensure created=371 cols=6856 untyped_cols=11 ms=167 (the dictionary's tables with no physical table, created EMPTY; boot overlay, outside the team base hash)
+t=-5.626 §AD_VIEWS ensure created=1 present=0 skipped=none ms=11 (legacy views the base patch lacks; boot overlay, outside the team base hash)
+t=-5.615 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/webservices.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/webservices.mjs
+t=-5.611 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/pos_integration.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/pos_integration.mjs
+t=-5.608 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/mf_lens.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/mf_lens.mjs
+t=-5.604 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/ninja_migrate.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/ninja_migrate.mjs
+t=-5.600 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/odoo_migrate.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/odoo_migrate.mjs
+t=-5.594 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/bc_migrate.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/bc_migrate.mjs
+t=-5.591 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/sap_migrate.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/sap_migrate.mjs
+t=-5.589 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/idempiere_migrate.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/idempiere_migrate.mjs
+t=-5.585 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/hba_demo.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/hba_demo.mjs
+t=-5.581 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/einvoice_my.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/einvoice_my.mjs
+t=-5.578 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/sql_doctor.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/sql_doctor.mjs
+t=-5.575 §PLUGIN-BUILTIN install failed url=http://127.0.0.1:36355/erp/plugins/dev_tools.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/dev_tools.mjs
+t=-5.573 §PLUGIN-BUILTIN failed url=http://127.0.0.1:36355/erp/plugins/ninja_excel.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/ninja_excel.mjs
+t=-5.569 §PLUGIN-BUILTIN failed url=http://127.0.0.1:36355/erp/plugins/ninja_create.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/ninja_create.mjs
+t=-5.567 §PLUGIN-BUILTIN failed url=http://127.0.0.1:36355/erp/plugins/bim_document.mjs Failed to fetch dynamically imported module: http://127.0.0.1:36355/erp/plugins/bim_document.mjs
+t=-5.564 §PLUGIN-BOOT restored=0
+t=-5.563 §AD_PARSER init menu=590 windows=375 tabs=1136 fields=20989 columns=26162 tables=1004
+t=-5.557 §I18N initial choice=en_US src=browser shows=en_US
+t=-5.557 §IDEMPIERE boot db=gen:ad_seed.db ms=2375
+t=-5.556 §IDMP-SESSION listUsers users=18 withRoles=12 source=ad_user/ad_user_roles
+t=-5.556 §IDMP-SESSION rolesForUser user=101 roles=3 source=ad_user_roles/ad_role
+t=-5.555 §IDMP-SESSION orgsForRole role=102 orgs=10 source=ad_role_orgaccess/ad_org
+t=-5.555 §AUTOLOGIN-ORG picked=11 of [0,11,12,50000,50001,50002,50004,50005,50006,50007] realOrgs=9 (AD_Val_Rule 130: a document org is never 0)
+t=-5.554 §IDMP-SESSION rolesForUser user=101 roles=3 source=ad_user_roles/ad_role
+t=-5.554 §IDMP-SESSION clientFor role=102 client=GardenWorld(11) source=ad_role/ad_client
+t=-5.554 §IDMP-SESSION orgsForRole role=102 orgs=10 source=ad_role_orgaccess/ad_org
+t=-5.554 §IDMP-SESSION listUsers users=18 withRoles=12 source=ad_user/ad_user_roles
+t=-5.546 §IDMP-SESSION accessibleWindows role=102 windows=413 rw=413 source=AdAccess/ad_window_access
+t=-5.539 §IDMP-SESSION accessibleProcesses role=102 processes=406 source=AdAccess/ad_process_access
+t=-5.532 §IDMP-SESSION accessibleForms role=102 forms=43 source=AdAccess/ad_form_access
+t=-5.525 §IDMP-SESSION accessibleLeaves role=102 workflows=57 infos=15 tasks=0 source=AdAccess
+t=-5.525 §IDMP-SESSION acctGate role=102 isShowAcct=true source=ad_role.isshowacct
+t=-5.525 §IDEMPIERE-AUTOLOGIN user=GardenAdmin role=102 via=GardenAdmin
+t=-5.524 §ABOUT-WINDOW wired logo=Y
+t=-5.520 §ACTOR login user=101 app.actor=101 client=11 org=11 role=102
+t=-5.509 §FIELD_HELP focus=none
+t=-5.509 §FIELD_HELP panel bound collapsed=false tech=false
+t=-5.504 §AD_PARSER getMenuTree enter
+t=-5.501 §AD_PARSER getMenuTree nodes=587 roots=15
+t=-5.499 §IDMP-SESSION scopeMenu visibleWindows=294/332 visibleProcs=137/159 visibleForms=21/24 visibleWorkflows=11/12 visibleInfos=3/4 visibleTasks=0/3 roots=15
+t=-5.493 §IDEMPIERE menu groups=51 leaves=466 visibleWindows=294/332 source=ad_menu handAuthored=0
+t=-5.490 §ERP_NL_PORT state client=GardenWorld role=GardenWorld Admin entries=466 stamp=102.cc1daec7
+t=-5.490 §IDEMPIERE-LOGIN user=GardenAdmin roles=3 client=GardenWorld(11) org=HQ menu-visible=294/332 source=ad_user/ad_role/ad_window_access handAuthored=0
+t=-5.489 §SETTINGS_SAVE items=13 hidden=0
+t=-5.489 §IDMP-LIFECYCLE stage=in-client install=overflow migrate=overflow shown=[reports,setuplens,windowlens,dashboard,team,rule,warehouse,showme,plugin,share,home,worldhist]
+t=-5.426 §PILL-CUE attract=⋯ collapsed=true hidden=0
+t=-5.425 §HELP setOps store=default
+t=-5.424 §RESUME candidate=0 seen=0 otherUser=0 noDraft=0
+t=-5.407 §LOGINCTX build client=11 org=11 role=102 user=101 wh= day=2026-12-05 keys=50 ms=14
+t=-5.385 §DASH-GADGET docstatus indicators=6 Notice=0 | Request=1 | Workflow Activities=0 | Unprocessed Documents=0 | Sales Orders received today=0 | Pending Customer Shipments=0 (click opens the window WITHOUT the indicator filter: §DASH-UNPORTED zoom-filter)
+t=-5.385 §DASH-UNPORTED id=200018 name="KPI1" kind=statusline placement=main
+t=-5.385 §DASH-UNPORTED id=50002 name="Views" kind=views placement=main
+t=-5.385 §DASH-UNPORTED id=200019 name="KPI2" kind=statusline placement=main
+t=-5.385 §DASH-UNPORTED id=200002 name="Running Jobs" kind=runningjobs placement=main
+t=-5.385 §DASH-UNPORTED id=50004 name="Calendar" kind=calendar placement=main
+t=-5.382 §DASH-GOAL id=101 source=live actual=0 percent=0
+t=-5.377 §DASH-GOAL id=102 source=live actual=430.35 percent=43
+t=-5.377 §DASH-GOAL id=104 source=live actual=0 percent=0
+t=-5.376 §DASH-GOAL id=105 source=live actual=1 percent=10
+t=-5.375 §DASH-GADGET performance goals=4 titles=["Invoice Revenue: 0%","Open Invoices: 43%","Service Requests (Quarter): 0%","Total Open Service Requests: 10%"]
+t=-5.375 §DASH-UNPORTED id=50001 name="Favorites" kind=favourites placement=side
+t=-5.372 §DASH-HOME client=11 role=102 user=101 main=7 side=2 cols=5 rendered=3 unported=6 ids=[200003,200018,50002,200019,200002,50004,50003]
+t=-5.342 §HELP_PACK loaded lang=en_US fields=0 tabs=0 processes=0 howto=0
+t=-5.342 §HELP_PACK index loaded lang=en_US records=header-only vocab=0
+t=-5.342 §OPLOG-HYDRATE ops=0 tip=0000000000000000000000000000000000000000000000000000000000000000 source=readAll
+t=-5.338 §ADMIN3-CHANGEAUDIT rebuilt rows=0 from=login ms=182 (temp.ad_changelog, derived from the op-log, not exported)
+t=-5.338 §GRID-CUSTOM loaded user=101 tabs=[]
+t=-5.338 §DASH-HOME sidecar ready=true (Performance + docstatus redrawn over base + tip when the tip holds edits)
+t=-5.338 §UDP6G-LIST user=101 rows=0 shown=0 maxShown=10 noWindowAccess=0 staleDeleted=0 recordAccess=NOT-PORTED labels=[]
+t=-5.336 §DASH-GADGET recentitems shown=0 labels=[]
+t=-5.327 §LOGINCTX build client=11 org=11 role=102 user=101 wh= day=2026-12-05 keys=50 ms=6
+t=-5.266 §HELP_SEARCH index lang=en_US windows=294 records=1074 actions=13 statuses=12 howto=130 (en_US) phrases=721 vocab=0
+t=-5.257 §HELP_CTX window=null type=H id=0 howto=200000 shown=msg lang=en_US
+t=-5.249 §OPLOG-HYDRATE ops=0 tip=0000000000000000000000000000000000000000000000000000000000000000 source=readAll
+t=-5.247 §KRN_GROUP committed gid=18706f65-5083-41be-bf01-2cdb7df73d0f ops=1 groupHash=2adbd7862c5b… tip=78f6aec9df56… sealed=1 (WHOLE — all-or-none)
+t=-5.246 §KRN_CHAIN verify OK len=1 tip=78f6aec9df56…
+t=-5.234 §OPLOG-APPEND key=1 id=1 op_uuid=16a1cb0f-3a18-4644-ae55-1cd023b736c0
+t=-5.233 §CRUD-GROUP-PERSIST ops=1 source=sidecar gid=18706f65-5083-41be-bf01-2cdb7df73d0f sealed=1 verifyChain=ok
+t=-5.233 §IDMP-HIST crumb tag=CRUD label="-GROUP-PERSIST ops=1 source=sidecar gid=18706f65-5083-41be-bf01-2cdb7df73d0f sea" depth=1 (from §-stream, no per-feature wiring)
+t=-5.233 §IDMP-HIST render dots=1 idx=0 draftPip=N
+t=-5.232 §UDP8-SESSION open user=101 role=102 client=11 websession=1bc58320-9135-4d6d-97e6-bd779140c7d3 committed=true row=-1 device_login=none
+t=-5.226 §KRN_CHAIN verify OK len=1 tip=78f6aec9df56…
+t=-5.226 §OPLOG-HYDRATE ops=1 tip=78f6aec9df56757f632ec579e93f23e5947787124846d88fb4770ae79d1df2dc source=readAll
+t=-5.225 §KRN_GROUP committed gid=2e50ddd7-1029-4ad1-a3bc-4897fc9ec969 ops=4 groupHash=09733f68b3c4… tip=9e5b2f7dec6a… sealed=4 (WHOLE — all-or-none)
+t=-5.224 §KRN_CHAIN verify-incr OK checked=4 skipped=1 tip=9e5b2f7dec6a…
+t=-5.222 §OPLOG-APPEND key=2 id=2 op_uuid=b22a9a35-a3a4-4390-a907-284a4426362a
+t=-5.222 §OPLOG-APPEND key=3 id=3 op_uuid=cf88af2a-5bb6-4335-94a0-8a5297212968
+t=-5.222 §OPLOG-APPEND key=4 id=4 op_uuid=ecd2c4a8-a352-426f-afe4-95e05bf00326
+t=-5.222 §OPLOG-APPEND key=5 id=5 op_uuid=12ee384e-de58-4135-afd1-9d53e9542f62
+t=-5.222 §CRUD-GROUP-PERSIST ops=4 source=sidecar gid=2e50ddd7-1029-4ad1-a3bc-4897fc9ec969 sealed=4 verifyChain=ok
+t=-5.222 §GOAL_STORE goals=4 written=4 ops=4 committed=true ms=151 heapMB=54
+t=-5.202 §ERP_TALK ready leaves=464
+t=-4.901 §STD-DEFAULTS create table=ad_session client=11 org=11 by=101 active=Y
+t=-4.901 §ADMIN3-CHANGEAUDIT rebuilt rows=2 from=commit ms=14 (temp.ad_changelog, derived from the op-log, not exported)
+t=-3.868 §ERP_TALK voice ready engine=vosk
+t=-3.868 §ERP_TALK pill tap -> start
+t=-3.867 §NL_VOICE engine=vosk available=automation-skip
+t=0.627 §NL_VOICE model_size url=https://objectstorage.ap-kulai-2.oraclecloud.com/n/ax3cp6tzwuy2/b/bim-ootb/o/voice/vosk-model-small-en-us-0.15.tar.gz bytes=41205442
+t=0.631 §NL_VOICE off reason=download-declined
+t=0.914 §PILL open=true
+t=1.083 §FIELD_HELP hover=title "Pills"
+t=1.624 §HELP_DOOR open window=null guide=https://red1oon.github.io/BIMCompiler/ERPUserGuide/ lens=0
+t=1.624 §PILL action=showme
+t=1.773 §FIELD_HELP hover=title "ShowMe Help"
+t=2.532 §PILL open=false
+t=2.684 §FIELD_HELP hover=title "Pills"
+t=3.040 §ERP_TALK pill tap -> start
+t=3.041 §FILM_MIC stub listening
+t=4.652 §NL_VOICE snap heard="Sales Order" -> "Sales Order"
+t=4.653 §HELP_DOOR open window=null guide=https://red1oon.github.io/BIMCompiler/ERPUserGuide/ lens=0
+t=4.691 §AD_PARSER getWindow id=143 source=db
+t=4.698 §AD_PARSER getTabs windowId=143
+t=4.698 §AD_PARSER getFields tabId=186 count=88
+t=4.698 §AD_PARSER getFields tabId=187 count=54
+t=4.699 §AD_PARSER getFields tabId=236 count=11
+t=4.699 §AD_PARSER getFields tabId=53374 count=14
+t=4.699 §AD_PARSER getFields tabId=200016 count=24
+t=4.699 §AD_PARSER getTabs windowId=143 count=5
+t=4.699 §AD_PARSER getWindow id=143 name=Sales Order tabs=5
+t=4.720 §HELP_SEARCH ask="Sales Order" lang=en_US window=143 action=none process=186 cli=none howto=1000000 matched=["window:salesorder"] hits=window/143,howto/1000000,process/186,process/193,howto/1000119
+t=4.720 §ERP_TALK ask "Sales Order" -> window actions=10
+t=4.720 §NL_VOICE say "Sales Order: a window."
+t=4.720 §NL_VOICE tts voice="Film stand-in (second Kokoro voice)" local=true
+t=4.720 §FILM_TTS start "Sales Order: a window." dur=1.520
+t=6.239 §FILM_TTS end "Sales Order: a window."
+t=6.240 §NL_VOICE walk start n=10
+t=6.241 §NL_VOICE say "Do you want to open Sales Order?"
+t=6.241 §FILM_TTS start "Do you want to open Sales Order?" dur=1.631
+t=7.875 §FILM_TTS end "Do you want to open Sales Order?"
+t=7.875 §NL_VOICE walk ask 1/10 "open Sales Order"
+t=8.906 §NL_VOICE walk heard "yes"
+t=8.907 §NL_VOICE walk end yes
+t=8.907 §NL_VOICE walk yes "open Sales Order"
+t=8.908 §ERP_TALK act win 143
+t=8.908 §HELP_LINK window=143 onMenu=true
+t=8.917 §AD_PARSER getWindow id=143 source=db
+t=8.917 §AD_PARSER getTabs windowId=143
+t=8.917 §AD_PARSER getFields tabId=186 count=88
+t=8.917 §AD_PARSER getFields tabId=187 count=54
+t=8.917 §AD_PARSER getFields tabId=236 count=11
+t=8.918 §AD_PARSER getFields tabId=53374 count=14
+t=8.920 §AD_PARSER getFields tabId=200016 count=24
+t=8.920 §AD_PARSER getTabs windowId=143 count=5
+t=8.921 §AD_PARSER getWindow id=143 name=Sales Order tabs=5
+t=8.921 §IDEMPIERE window=Sales Order(143) tabs=5 source=sqlite
+t=8.921 §OPEN-MODE window=143 tab=186 (Order) isSingleRow=true IsDisplayedGrid=- -> form
+t=8.940 §HELP_CTX window=143 type=T id=186 howto=1000000 shown=dict+msg lang=en_US
+t=8.966 §AD-TBB tab=186(C_Order) rows=1 shown=1 [C_Order_CreateProduction->200138]
+t=9.038 §TB-ICONS window=143 bar=[Find,New,Copy,Save,Delete|,Ignore,Refresh,Toggle,Attachment,ZoomAcross,Report,Process,Print,ParentRecord,DetailRecord,Label,ShowMore] more=[Help,Chat,SaveCreate,PostIt,Archive,Lock,ActiveWorkflows,AttributeForm,Requests,Export,Customize,QuickForm,FileImport,CSVImport] skipped=SearchQuery:not-in-catalogue,PrintFormatEditor:not-in-catalogue unported=[Report,ParentRecord,DetailRecord,Label,Help,Chat,PostIt,Archive,Lock,ActiveWorkflows,AttributeForm,Export,QuickForm,FileImport,CSVImport]
+t=9.038 §OPS-LENS panel window=143 buttons=[]
+t=9.049 §HELP_CTX window=143 type=T id=186 howto=1000000 shown=dict+msg lang=en_US
+t=9.077 §UDP4-INITIAL window=143 type=T highVolume=false onlyCurrentRows=true findFirst=false
+t=9.077 §UDP4-ONLY-CURRENT table=C_Order clause=(Processed='N' OR Updated>datetime('now','localtime','-1 day'))
+t=9.091 §AD_DATA readRecords table=C_Order where=(C_Order.IsSOTrx='Y') AND AD_Client_ID IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007) AND (Processed='N' OR Updated>datetime('now','localtime','-1 day'))
+t=9.092 §AD_DATA readRecords table=C_Order count=1
+t=9.092 §UDP-ORDER table=C_Order orderBy=DocumentNo DESC applied=true
+t=9.101 §UDP4-AUTONEW-STAY window=143 table=C_Order rows=1 (after the fold)
+t=9.102 §SETTINGS_SAVE items=13 hidden=0
+t=9.102 §IDMP-LIFECYCLE stage=in-client install=overflow migrate=overflow shown=[reports,setuplens,windowlens,dashboard,team,rule,warehouse,showme,plugin,share,home,worldhist]
+t=9.106 §PILL-CUE attract=⋯ collapsed=true hidden=0
+t=9.106 §IDEMPIERE tab=Order table=C_Order rows=1 fields=88 parentFilter=onlyCurrentRows postingDoc=true
+t=9.107 §AD-DOCFSM-LIVE table=259(C_Order) record=1500003 status=DR legal=[CO,PR,VO] periodOpen=true(no-dateacct→assume-open) backDate=true(named-default)
+t=9.114 §STATUSLINE_UI win=143 tab=186 line="7 Lines - null - Total: null MYR = null"
+t=9.115 §AD-DOCFSM-LIVE table=259(C_Order) record=1500003 status=DR legal=[CO,PR,VO] periodOpen=true(no-dateacct→assume-open) backDate=true(named-default)
+t=9.121 §STATUSLINE_UI win=143 tab=186 line="7 Lines - null - Total: null MYR = null"
+t=9.121 §SETTINGS_SAVE items=13 hidden=0
+t=9.121 §IDMP-LIFECYCLE stage=in-client install=overflow migrate=overflow shown=[reports,setuplens,windowlens,dashboard,team,rule,warehouse,showme,plugin,share,home,worldhist]
+t=9.122 §PILL-CUE attract=⋯ collapsed=true hidden=0
+t=9.162 §AD-TBB tab=186(C_Order) rows=1 shown=1 [C_Order_CreateProduction->200138]
+t=9.171 §AD-TBB sqllogic rows=0 ds=DR dbds=[{"docstatus":"DR"}] sql=roduct_ID=p.M_Product_ID) WHERE ol.C_Order_ID=1500003 AND ol.Processed='Y' AND p.IsBOM='Y'
+t=9.253 §TB-ICONS window=143 bar=[Find,New,Copy,Save,Delete|,Ignore,Refresh,Toggle,Attachment,ZoomAcross,Report,Process,Print,ParentRecord,DetailRecord,Label,ShowMore] more=[Help,Chat,SaveCreate,PostIt,Archive,Lock,ActiveWorkflows,AttributeForm,Requests,Export,Customize,QuickForm,FileImport,CSVImport] skipped=SearchQuery:not-in-catalogue,PrintFormatEditor:not-in-catalogue unported=[Report,ParentRecord,DetailRecord,Label,Help,Chat,PostIt,Archive,Lock,ActiveWorkflows,AttributeForm,Export,QuickForm,FileImport,CSVImport]
+t=9.253 §OPS-LENS panel window=143 buttons=[]
+t=9.254 §WHOLE-DEDUP doc=idempiere|Sales Order day=2026-12-05 action=append count=1
+t=9.254 §WHOLE-REC page=idempiere kind=nav ts=1796475104172 label="Sales Order"
+t=9.255 §IDMP-HIST push=window:Sales Order depth=2 idx=1
+t=9.255 §IDMP-HIST render dots=2 idx=1 draftPip=N
+t=9.261 §NL_VOICE say "Opening Sales Order."
+t=9.261 §FILM_TTS start "Opening Sales Order." dur=1.253
+t=9.267 §ATT ad_attachment.js loaded on first use
+t=9.308 §AD-TBB tab=186(C_Order) rows=1 shown=1 [C_Order_CreateProduction->200138]
+t=9.313 §AD-TBB sqllogic rows=0 ds=DR dbds=[{"docstatus":"DR"}] sql=roduct_ID=p.M_Product_ID) WHERE ol.C_Order_ID=1500003 AND ol.Processed='Y' AND p.IsBOM='Y'
+t=9.326 §ATT tabs window=143 eligible=5 of 5
+t=9.382 §TB-ICONS window=143 bar=[Find,New,Copy,Save,Delete|,Ignore,Refresh,Toggle,Attachment,ZoomAcross,Report,Process,Print,ParentRecord,DetailRecord,Label,ShowMore] more=[Help,Chat,SaveCreate,PostIt,Archive,Lock,ActiveWorkflows,AttributeForm,Requests,Export,Customize,QuickForm,FileImport,CSVImport] skipped=SearchQuery:not-in-catalogue,PrintFormatEditor:not-in-catalogue unported=[Report,ParentRecord,DetailRecord,Label,Help,Chat,PostIt,Archive,Lock,ActiveWorkflows,AttributeForm,Export,QuickForm,FileImport,CSVImport]
+t=9.382 §OPS-LENS panel window=143 buttons=[]
+t=9.407 §LOGIN-DEFAULTS client=11 n=19 m_pricelist_id=101 c_paymentterm_id=105 c_doctypetarget_id=126 (Login.loadDefault :701-734)
+t=9.409 §AD_PARSER resolveRefTable id=170 table=C_DocType key=C_DocType_ID where=yes
+t=9.409 §AD_PARSER resolveRefTable id=138 table=C_BPartner key=C_BPartner_ID where=yes
+t=9.409 §AD_PARSER resolveRefTable id=159 table=C_BPartner_Location key=C_BPartner_Location_ID where=none
+t=9.409 §AD_PARSER resolveRefTable id=110 table=AD_User key=AD_User_ID where=none
+t=9.410 §AD_PARSER resolveRef id=151
+t=9.411 §AD_PARSER resolveRef id=151 type=List options=6 orderBy=Name
+t=9.411 §AD_PARSER resolveRef id=154
+t=9.412 §AD_PARSER resolveRef id=154 type=List options=5 orderBy=Name
+t=9.412 §AD_PARSER resolveRefTable id=138 table=C_BPartner key=C_BPartner_ID where=yes
+t=9.412 §AD_PARSER resolveRefTable id=159 table=C_BPartner_Location key=C_BPartner_Location_ID where=none
+t=9.412 §AD_PARSER resolveRefTable id=110 table=AD_User key=AD_User_ID where=none
+t=9.414 §AD_PARSER resolveRef id=152
+t=9.415 §AD_PARSER resolveRef id=152 type=List options=3 orderBy=Name
+t=9.415 §AD_PARSER resolveRefTable id=200037 table=M_Shipper key=M_Shipper_ID where=none
+t=9.415 §AD_PARSER resolveRef id=153
+t=9.415 §AD_PARSER resolveRef id=153 type=List options=4 orderBy=Name
+t=9.415 §AD_PARSER resolveRef id=150
+t=9.415 §AD_PARSER resolveRef id=150 type=List options=4 orderBy=Name
+t=9.415 §AD_PARSER resolveRefTable id=110 table=AD_User key=AD_User_ID where=none
+t=9.415 §AD_PARSER resolveRefTable id=200 table=C_Charge key=C_Charge_ID where=yes
+t=9.418 §AD_PARSER resolveRefTable id=130 table=AD_Org key=AD_Org_ID where=yes
+t=9.418 §AD_PARSER resolveRefTable id=134 table=C_ElementValue key=C_ElementValue_ID where=yes
+t=9.418 §AD_PARSER resolveRefTable id=137 table=C_ElementValue key=C_ElementValue_ID where=yes
+t=9.418 §AD_PARSER resolveRef id=131
+t=9.418 §AD_PARSER resolveRef id=131 type=List options=12 orderBy=Name
+t=9.418 §AD_PARSER resolveRefTable id=170 table=C_DocType key=C_DocType_ID where=yes
+t=9.418 §AD_PARSER resolveRefTable id=290 table=C_Order key=C_Order_ID where=none
+t=9.418 §AD_PARSER resolveRefTable id=290 table=C_Order key=C_Order_ID where=none
+t=9.418 §GRIDFIELD-EXEMPT key=c_order n=1 cols=[DocumentNo:DocumentNo] (GridField.isMandatory:377-385)
+t=9.418 §GRIDFIELD-DATATYPE-DEFAULT key=c_order n=6 [isselfservice=N,freightamt=0,isdiscountprinted=N,chargeamt=0,totallines=0,grandtotal=0] (GridField.defaultFromDatatype:1022-1051)
+t=9.419 §GRIDFIELD-SQL-DEFAULT-DEFERRED key=c_order n=0 [] (stage 2 @SQL= left to the host's GridField.getDefault, :797-842)
+t=9.419 §GRIDFIELD-EXPR-DEFAULT key=c_order resolved=0 [] unresolved=1 [c_currency_id="@C_Currency_ID@"] (GridField.defaultFromExpression:875-913)
+t=9.419 §GRIDFIELD-SYSPREF-DEFAULT key=c_order n=4 [c_doctypetarget_id=126,m_pricelist_id=101,c_conversiontype_id=114,c_paymentterm_id=105] (GridField stage 5 #ColumnName ← Login.loadDefault, FS-12)
+t=9.419 §REFTABLE-FOLD key=c_order resolved=16 [c_doctypetarget_id→c_doctype+where,bill_bpartner_id→c_bpartner+where,bill_location_id→c_bpartner_location,bill_user_id→ad_user,dropship_bpartner_id→c_bpartner+where,dropship_location_id→c_bpartner_location,dropship_user_id→ad_user,m_shipper_id→m_shipper,salesrep_id→ad_user,c_charge_id→c_charge+where,ad_orgtrx_id→ad_org+where,user1_id→c_elementvalue+where,user2_id→c_elementvalue+where,c_doctype_id→c_doctype+where,quotationorder_id→c_order,link_order_id→c_order] (MLookupFactory.getLookup_Table — DisplayType 18/30 targets that <col minus _id> gets wrong)
+t=9.419 §GRIDFIELD-HIDDEN-DEFAULT key=c_order n=17 [isactive=Y,isapproved=N,iscreditapproved=N,isdelivered=N,isinvoiced=N,isprinted=N,istransferred=N,dateacct=2026-12-05,processed=N,istaxincluded=N,isselected=N,sendemail=N,volume=0,weight=0,amounttendered=0,amountrefunded=0,processedon=0] (GridTable.dataNew: every field, displayed or not)
+t=9.419 §S2B-FOLD table=c_order verb=update verbs=[create,update,delete,process] fields=56 isView=false tabRO=false
+t=9.422 §PARITY-FIELDSET key=c_order curated=6 ad=56 merged=56 pinned=6 appended=50 withLogic=28 source=AD-fold+curated-pins
+t=9.422 §CRUD-DATE col=dateordered raw="2026-07-03 00:00:00" normalized="2026-07-03" widget=date
+t=9.423 §IDMP-HIST crumb tag=CRUD label="-DATE col=dateordered raw="2026-07-03 00:00:00" normalized="2026-07-03" widget=d" depth=3 (from §-stream, no per-feature wiring)
+t=9.423 §IDMP-HIST render dots=3 idx=2 draftPip=N
+t=9.423 §YESNO col=isselfservice cur="" editable=false
+t=9.423 §CRUD-DATE col=datepromised raw="" normalized="" widget=date
+t=9.423 §YESNO col=isdropship cur="" editable=true
+t=9.423 §YESNO col=ispriviledgedrate cur="" editable=true
+t=9.423 §YESNO col=isdiscountprinted cur="N" editable=true
+t=9.423 §YESNO col=ispayschedulevalid cur="" editable=false
+t=9.429 §FK-ACCESS col=c_bpartner_id table=c_bpartner client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=18 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.429 §VALRULE col=c_bpartner_id vr=230 rule="C_BPartner (Trx)" table=c_bpartner before=107 after=18 offered=18 verdict=applied ctx={} kept=(blank)
+t=9.429 §CRUD-LIST col=docstatus cur="DR" options=4 selected="DR"
+t=9.429 §FK-ACCESS col=ad_org_id table=ad_org client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=8 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.429 §VALRULE col=ad_org_id vr=130 rule="AD_Org Trx Security validation" table=ad_org before=23 after=8 offered=8 verdict=applied ctx={} kept=(blank)
+t=9.430 §FK-ACCESS col=c_doctypetarget_id table=c_doctype client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=7 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.430 §REFTABLE col=c_doctypetarget_id src=AD_Ref_Table:170 table=c_doctype key=c_doctype_id refWhere=applied rows=7
+t=9.430 §VALRULE col=c_doctypetarget_id vr=133 rule="C_DocTypeTarget PO or SO" table=c_doctype before=52 after=7 offered=7 verdict=applied ctx={"IsSOTrx":"Y","#AD_Client_ID":"11"} kept=(blank)
+t=9.431 §FK-ACCESS col=bill_bpartner_id table=c_bpartner client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.431 §REFTABLE col=bill_bpartner_id src=AD_Ref_Table:138 table=c_bpartner key=c_bpartner_id refWhere=applied rows=0
+t=9.431 §VALRULE col=bill_bpartner_id vr=192 rule="C_BPartner Bill" table=c_bpartner before=107 after=0 offered=0 verdict=unresolved-tokens unresolved=[C_BPartner_ID,C_BPartner_ID] ctx={"IsSOTrx":"Y"} kept=(blank)
+t=9.432 §FK-ACCESS col=c_bpartner_location_id table=c_bpartner_location client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.432 §VALRULE col=c_bpartner_location_id vr=167 rule="C_BPartner_Loc Ship To" table=c_bpartner_location before=16 after=0 offered=0 verdict=unresolved-tokens unresolved=[C_BPartner_ID] ctx={} kept=(blank)
+t=9.432 §FK-ACCESS col=bill_location_id table=c_bpartner_location client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.432 §REFTABLE col=bill_location_id src=AD_Ref_Table:159 table=c_bpartner_location key=c_bpartner_location_id refWhere=none rows=0
+t=9.432 §VALRULE col=bill_location_id vr=119 rule="C_BPartner_Loc BillTo - Bill BPartner" table=c_bpartner_location before=16 after=0 offered=0 verdict=unresolved-tokens unresolved=[Bill_BPartner_ID] ctx={} kept=(blank)
+t=9.433 §FK-ACCESS col=ad_user_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.433 §VALRULE col=ad_user_id vr=123 rule="AD_User BPartner" table=ad_user before=19 after=0 offered=0 verdict=unresolved-tokens unresolved=[C_BPartner_ID] ctx={} kept=(blank)
+t=9.433 §FK-ACCESS col=bill_user_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.434 §REFTABLE col=bill_user_id src=AD_Ref_Table:110 table=ad_user key=ad_user_id refWhere=none rows=0
+t=9.434 §VALRULE col=bill_user_id vr=191 rule="AD_User BPartner Bill" table=ad_user before=19 after=0 offered=0 verdict=unresolved-tokens unresolved=[Bill_BPartner_ID] ctx={} kept=(blank)
+t=9.434 §REFLIST col=deliveryrule refId=151 options=6 cur="" selected="(blank)" source=AD_Ref_List
+t=9.434 §CRUD-LIST col=deliveryrule cur="" options=6 selected="(blank)"
+t=9.434 §REFLIST col=priorityrule refId=154 options=5 cur="" selected="(blank)" source=AD_Ref_List
+t=9.434 §CRUD-LIST col=priorityrule cur="" options=5 selected="(blank)"
+t=9.434 §FK-ACCESS col=m_warehouse_id table=m_warehouse client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.435 §VALRULE col=m_warehouse_id vr=189 rule="M_Warehouse Org" table=m_warehouse before=12 after=0 offered=0 verdict=applied ctx={"AD_Org_ID":0} kept=(blank)
+t=9.435 §FK-INVALID-VALUE col=m_warehouse_id value=990000 admitted=0 → null (GridField.validateValue :1266-1278)
+t=9.437 §FK-ACCESS col=dropship_bpartner_id table=c_bpartner client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=18 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.437 §REFTABLE col=dropship_bpartner_id src=AD_Ref_Table:138 table=c_bpartner key=c_bpartner_id refWhere=applied rows=18
+t=9.437 §VALRULE col=dropship_bpartner_id vr=230 rule="C_BPartner (Trx)" table=c_bpartner before=107 after=18 offered=18 verdict=applied ctx={} kept=(blank)
+t=9.438 §FK-ACCESS col=dropship_location_id table=c_bpartner_location client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.438 §REFTABLE col=dropship_location_id src=AD_Ref_Table:159 table=c_bpartner_location key=c_bpartner_location_id refWhere=none rows=0
+t=9.438 §VALRULE col=dropship_location_id vr=52022 rule="C_BPartner_Loc Ship - Drop Ship BPartner" table=c_bpartner_location before=16 after=0 offered=0 verdict=unresolved-tokens unresolved=[DropShip_BPartner_ID] ctx={} kept=(blank)
+t=9.445 §FK-ACCESS col=dropship_user_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.445 §REFTABLE col=dropship_user_id src=AD_Ref_Table:110 table=ad_user key=ad_user_id refWhere=none rows=0
+t=9.445 §VALRULE col=dropship_user_id vr=168 rule="AD_User BPartner Drop" table=ad_user before=19 after=0 offered=0 verdict=unresolved-tokens unresolved=[DropShip_BPartner_ID] ctx={} kept=(blank)
+t=9.445 §REFLIST col=deliveryviarule refId=152 options=3 cur="" selected="(blank)" source=AD_Ref_List
+t=9.445 §CRUD-LIST col=deliveryviarule cur="" options=3 selected="(blank)"
+t=9.445 §FK-ACCESS col=m_shipper_id table=m_shipper client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=3 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.445 §REFTABLE col=m_shipper_id src=AD_Ref_Table:200037 table=m_shipper key=m_shipper_id refWhere=none rows=3
+t=9.445 §REFLIST col=freightcostrule refId=153 options=4 cur="" selected="(blank)" source=AD_Ref_List
+t=9.445 §CRUD-LIST col=freightcostrule cur="" options=4 selected="(blank)"
+t=9.445 §FK-ACCESS col=m_freightcategory_id table=m_freightcategory client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.445 §VALRULE col=m_freightcategory_id vr=52034 rule="M_FreightCategory of Shipper" table=m_freightcategory before=2 after=0 offered=0 verdict=unresolved-tokens unresolved=[M_Shipper_ID] ctx={} kept=(blank)
+t=9.445 §REFLIST col=invoicerule refId=150 options=4 cur="" selected="(blank)" source=AD_Ref_List
+t=9.445 §CRUD-LIST col=invoicerule cur="" options=4 selected="(blank)"
+t=9.445 §FK-ACCESS col=m_pricelist_id table=m_pricelist client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.445 §VALRULE col=m_pricelist_id vr=271 rule="M_PriceList is SO/PO" table=m_pricelist before=5 after=2 offered=2 verdict=applied ctx={"IsSOTrx":"Y"} kept=(blank)
+t=9.449 §FK-ACCESS col=c_conversiontype_id table=c_conversiontype client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=4 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.451 §FK-ACCESS col=salesrep_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.451 §REFTABLE col=salesrep_id src=AD_Ref_Table:110 table=ad_user key=ad_user_id refWhere=none rows=2
+t=9.451 §VALRULE col=salesrep_id vr=200025 rule="AD_User - SalesRep" table=ad_user before=19 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=9.452 §FK-ACCESS col=c_charge_id table=c_charge client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=3 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.452 §REFTABLE col=c_charge_id src=AD_Ref_Table:200 table=c_charge key=c_charge_id refWhere=applied rows=3
+t=9.452 §FK-ACCESS col=c_paymentterm_id table=c_paymentterm client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=5 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.453 §VALRULE col=c_paymentterm_id vr=52098 rule="Payment Term based on IsSOTrx" table=c_paymentterm before=5 after=5 offered=5 verdict=applied ctx={"IsSOTrx":"Y"} kept=(blank)
+t=9.455 §FK-ACCESS col=c_project_id table=c_project client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.455 §VALRULE col=c_project_id vr=227 rule="C_Project of BPartner" table=c_project before=3 after=0 offered=0 verdict=unresolved-tokens unresolved=[C_BPartner_ID,C_BPartner_ID] ctx={} kept=(blank)
+t=9.456 §FK-ACCESS col=c_activity_id table=c_activity client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.456 §VALRULE col=c_activity_id vr=235 rule="C_Activity (Trx)" table=c_activity before=0 after=0 offered=0 verdict=applied ctx={} kept=(blank)
+t=9.456 §FK-ACCESS col=c_campaign_id table=c_campaign client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.456 §VALRULE col=c_campaign_id vr=236 rule="C_Campaign (Trx)" table=c_campaign before=2 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=9.457 §FK-ACCESS col=ad_orgtrx_id table=ad_org client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=8 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.457 §REFTABLE col=ad_orgtrx_id src=AD_Ref_Table:130 table=ad_org key=ad_org_id refWhere=applied rows=8
+t=9.459 §FK-ACCESS col=user1_id table=c_elementvalue client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.459 §REFTABLE col=user1_id src=AD_Ref_Table:134 table=c_elementvalue key=c_elementvalue_id refWhere=applied rows=0
+t=9.460 §FK-ACCESS col=user2_id table=c_elementvalue client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.460 §REFTABLE col=user2_id src=AD_Ref_Table:137 table=c_elementvalue key=c_elementvalue_id refWhere=applied rows=0
+t=9.461 §FK-ACCESS col=c_ordersource_id table=c_ordersource client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.463 §FK-ACCESS col=c_cashplanline_id table=c_cashplanline client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.463 §VALRULE col=c_cashplanline_id vr=52100 rule="CashFlow_Same IsSOTrx" table=c_cashplanline before=0 after=0 offered=0 verdict=applied ctx={"IsSOTrx":"Y"} kept=(blank)
+t=9.464 §FK-ACCESS col=c_department_id table=c_department client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.464 §FK-ACCESS col=c_costcenter_id table=c_costcenter client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.466 §LOGIC_EVAL attr=display col=datepromised expr="@OrderType@='SO' | @OrderType@='PR'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.467 §LOGIC_EVAL attr=display col=deliveryrule expr="@OrderType@='PR' | @OrderType@='SO'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.467 §LOGIC_EVAL attr=display col=priorityrule expr="@OrderType@='PR' | @OrderType@='SO'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.468 §LOGIC_EVAL attr=readonly col=m_warehouse_id expr="@IsDropShip@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.468 §LOGIC_EVAL attr=display col=dropship_bpartner_id expr="@IsDropShip@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.468 §LOGIC_EVAL attr=mandatory col=dropship_bpartner_id expr="@IsDropShip@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.468 §LOGIC_EVAL attr=display col=dropship_location_id expr="@IsDropShip@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.468 §LOGIC_EVAL attr=mandatory col=dropship_location_id expr="@IsDropShip@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.469 §LOGIC_EVAL attr=display col=dropship_user_id expr="@IsDropShip@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.470 §LOGIC_EVAL attr=display col=m_shipper_id expr="@DeliveryViaRule@='S'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.470 §LOGIC_EVAL attr=display col=freightcostrule expr="@OrderType@='SO'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.470 §LOGIC_EVAL attr=display col=m_freightcategory_id expr="@DeliveryViaRule@='S'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.470 §LOGIC_EVAL attr=readonly col=m_freightcategory_id expr="@DocStatus@!CO" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=9.470 §LOGIC_EVAL attr=display col=freightamt expr="@OrderType@='SO' & @FreightCostRule@='F'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.470 §LOGIC_EVAL attr=display col=ispriviledgedrate expr="@OrderType@='SO' & @FreightCostRule@='C'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.470 §LOGIC_EVAL attr=display col=invoicerule expr="@OrderType@='SO' | @OrderType@='WP' | @OrderType@='PR'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.470 §LOGIC_EVAL attr=display col=c_conversiontype_id expr="@C_Currency_ID@!@$C_Currency_ID@" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=9.471 §LOGIC_EVAL attr=display col=c_charge_id expr="@HasCharges@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=chargeamt expr="@HasCharges@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=readonly col=paymentrule expr="@OrderType@='WP'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=c_paymentterm_id expr="@PaymentRule@='P' | @PaymentRule@='D'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=c_project_id expr="@$Element_PJ@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=c_activity_id expr="@$Element_AY@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=c_campaign_id expr="@$Element_MC@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=ad_orgtrx_id expr="@$Element_OT@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=user1_id expr="@$Element_U1@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=user2_id expr="@$Element_U2@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=quotationorder_id expr="@QuotationOrder_ID@>0" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=link_order_id expr="@Link_Order_ID:0@>0" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=c_department_id expr="@$Element_DP@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §LOGIC_EVAL attr=display col=c_costcenter_id expr="@$Element_CC@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.471 §AD-LOGIC-LIVE key=c_order fields=56 withLogic=28 visibilityFlips=25 applied=DOM
+t=9.472 §STD-DEFAULTS create table=ad_session client=11 org=11 by=101 active=Y
+t=9.472 §MV-TIP-SHADOW table=ad_session base=0 tip=1 created=1
+t=9.474 §MV-TIP-SHADOW table=pa_goal base=4 tip=4 created=0
+t=9.475 §MV-TIP-SHADOW views=1 [ad_sessioninfo_v]
+t=9.482 §LOGINCTX build client=11 org=11 role=102 user=101 wh=103 day=2026-12-05 keys=51 ms=4
+t=9.487 §CALLOUT-OPEN table=c_order tab=186 fields=88 verb=update
+t=9.488 §INPLACE-EDIT table=c_order id=1500003 verb=update fields=56 mount=inline (no modal, no ✎ Edit)
+t=9.489 §AD_PARSER resolveRefTable id=170 table=C_DocType key=C_DocType_ID where=yes
+t=9.489 §AD_PARSER resolveRefTable id=138 table=C_BPartner key=C_BPartner_ID where=yes
+t=9.490 §AD_PARSER resolveRefTable id=159 table=C_BPartner_Location key=C_BPartner_Location_ID where=none
+t=9.490 §AD_PARSER resolveRefTable id=110 table=AD_User key=AD_User_ID where=none
+t=9.490 §AD_PARSER resolveRef id=151
+t=9.491 §AD_PARSER resolveRef id=151 type=List options=6 orderBy=Name
+t=9.491 §AD_PARSER resolveRef id=154
+t=9.491 §AD_PARSER resolveRef id=154 type=List options=5 orderBy=Name
+t=9.491 §AD_PARSER resolveRefTable id=138 table=C_BPartner key=C_BPartner_ID where=yes
+t=9.491 §AD_PARSER resolveRefTable id=159 table=C_BPartner_Location key=C_BPartner_Location_ID where=none
+t=9.491 §AD_PARSER resolveRefTable id=110 table=AD_User key=AD_User_ID where=none
+t=9.491 §AD_PARSER resolveRef id=152
+t=9.491 §AD_PARSER resolveRef id=152 type=List options=3 orderBy=Name
+t=9.491 §AD_PARSER resolveRefTable id=200037 table=M_Shipper key=M_Shipper_ID where=none
+t=9.491 §AD_PARSER resolveRef id=153
+t=9.492 §AD_PARSER resolveRef id=153 type=List options=4 orderBy=Name
+t=9.492 §AD_PARSER resolveRef id=150
+t=9.492 §AD_PARSER resolveRef id=150 type=List options=4 orderBy=Name
+t=9.492 §AD_PARSER resolveRefTable id=110 table=AD_User key=AD_User_ID where=none
+t=9.492 §AD_PARSER resolveRefTable id=200 table=C_Charge key=C_Charge_ID where=yes
+t=9.492 §AD_PARSER resolveRefTable id=130 table=AD_Org key=AD_Org_ID where=yes
+t=9.493 §AD_PARSER resolveRefTable id=134 table=C_ElementValue key=C_ElementValue_ID where=yes
+t=9.493 §AD_PARSER resolveRefTable id=137 table=C_ElementValue key=C_ElementValue_ID where=yes
+t=9.493 §AD_PARSER resolveRef id=131
+t=9.493 §AD_PARSER resolveRef id=131 type=List options=12 orderBy=Name
+t=9.493 §AD_PARSER resolveRefTable id=170 table=C_DocType key=C_DocType_ID where=yes
+t=9.493 §AD_PARSER resolveRefTable id=290 table=C_Order key=C_Order_ID where=none
+t=9.493 §AD_PARSER resolveRefTable id=290 table=C_Order key=C_Order_ID where=none
+t=9.493 §GRIDFIELD-EXEMPT key=c_order n=1 cols=[DocumentNo:DocumentNo] (GridField.isMandatory:377-385)
+t=9.493 §GRIDFIELD-DATATYPE-DEFAULT key=c_order n=6 [isselfservice=N,freightamt=0,isdiscountprinted=N,chargeamt=0,totallines=0,grandtotal=0] (GridField.defaultFromDatatype:1022-1051)
+t=9.493 §GRIDFIELD-SQL-DEFAULT-DEFERRED key=c_order n=0 [] (stage 2 @SQL= left to the host's GridField.getDefault, :797-842)
+t=9.493 §GRIDFIELD-EXPR-DEFAULT key=c_order resolved=0 [] unresolved=1 [c_currency_id="@C_Currency_ID@"] (GridField.defaultFromExpression:875-913)
+t=9.493 §GRIDFIELD-SYSPREF-DEFAULT key=c_order n=4 [c_doctypetarget_id=126,m_pricelist_id=101,c_conversiontype_id=114,c_paymentterm_id=105] (GridField stage 5 #ColumnName ← Login.loadDefault, FS-12)
+t=9.493 §REFTABLE-FOLD key=c_order resolved=16 [c_doctypetarget_id→c_doctype+where,bill_bpartner_id→c_bpartner+where,bill_location_id→c_bpartner_location,bill_user_id→ad_user,dropship_bpartner_id→c_bpartner+where,dropship_location_id→c_bpartner_location,dropship_user_id→ad_user,m_shipper_id→m_shipper,salesrep_id→ad_user,c_charge_id→c_charge+where,ad_orgtrx_id→ad_org+where,user1_id→c_elementvalue+where,user2_id→c_elementvalue+where,c_doctype_id→c_doctype+where,quotationorder_id→c_order,link_order_id→c_order] (MLookupFactory.getLookup_Table — DisplayType 18/30 targets that <col minus _id> gets wrong)
+t=9.493 §GRIDFIELD-HIDDEN-DEFAULT key=c_order n=17 [isactive=Y,isapproved=N,iscreditapproved=N,isdelivered=N,isinvoiced=N,isprinted=N,istransferred=N,dateacct=2026-12-05,processed=N,istaxincluded=N,isselected=N,sendemail=N,volume=0,weight=0,amounttendered=0,amountrefunded=0,processedon=0] (GridTable.dataNew: every field, displayed or not)
+t=9.493 §S2B-FOLD table=c_order verb=update verbs=[create,update,delete,process] fields=56 isView=false tabRO=false
+t=9.493 §PARITY-FIELDSET key=c_order curated=6 ad=56 merged=56 pinned=6 appended=50 withLogic=28 source=AD-fold+curated-pins
+t=9.493 §CRUD-DATE col=dateordered raw="2026-07-03 00:00:00" normalized="2026-07-03" widget=date
+t=9.493 §YESNO col=isselfservice cur="" editable=false
+t=9.493 §CRUD-DATE col=datepromised raw="" normalized="" widget=date
+t=9.494 §YESNO col=isdropship cur="" editable=true
+t=9.494 §YESNO col=ispriviledgedrate cur="" editable=true
+t=9.494 §YESNO col=isdiscountprinted cur="N" editable=true
+t=9.494 §YESNO col=ispayschedulevalid cur="" editable=false
+t=9.496 §FK-ACCESS col=c_bpartner_id table=c_bpartner client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=18 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.497 §VALRULE col=c_bpartner_id vr=230 rule="C_BPartner (Trx)" table=c_bpartner before=107 after=18 offered=18 verdict=applied ctx={} kept=(blank)
+t=9.497 §CRUD-LIST col=docstatus cur="DR" options=4 selected="DR"
+t=9.497 §FK-ACCESS col=ad_org_id table=ad_org client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=8 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.498 §VALRULE col=ad_org_id vr=130 rule="AD_Org Trx Security validation" table=ad_org before=23 after=8 offered=8 verdict=applied ctx={} kept=(blank)
+t=9.500 §FK-ACCESS col=c_doctypetarget_id table=c_doctype client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=7 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.500 §REFTABLE col=c_doctypetarget_id src=AD_Ref_Table:170 table=c_doctype key=c_doctype_id refWhere=applied rows=7
+t=9.500 §VALRULE col=c_doctypetarget_id vr=133 rule="C_DocTypeTarget PO or SO" table=c_doctype before=52 after=7 offered=7 verdict=applied ctx={"IsSOTrx":"Y","#AD_Client_ID":"11"} kept=(blank)
+t=9.501 §FK-ACCESS col=bill_bpartner_id table=c_bpartner client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.502 §REFTABLE col=bill_bpartner_id src=AD_Ref_Table:138 table=c_bpartner key=c_bpartner_id refWhere=applied rows=0
+t=9.502 §VALRULE col=bill_bpartner_id vr=192 rule="C_BPartner Bill" table=c_bpartner before=107 after=0 offered=0 verdict=unresolved-tokens unresolved=[C_BPartner_ID,C_BPartner_ID] ctx={"IsSOTrx":"Y"} kept=(blank)
+t=9.502 §FK-ACCESS col=c_bpartner_location_id table=c_bpartner_location client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.502 §VALRULE col=c_bpartner_location_id vr=167 rule="C_BPartner_Loc Ship To" table=c_bpartner_location before=16 after=0 offered=0 verdict=unresolved-tokens unresolved=[C_BPartner_ID] ctx={} kept=(blank)
+t=9.503 §FK-ACCESS col=bill_location_id table=c_bpartner_location client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.503 §REFTABLE col=bill_location_id src=AD_Ref_Table:159 table=c_bpartner_location key=c_bpartner_location_id refWhere=none rows=0
+t=9.503 §VALRULE col=bill_location_id vr=119 rule="C_BPartner_Loc BillTo - Bill BPartner" table=c_bpartner_location before=16 after=0 offered=0 verdict=unresolved-tokens unresolved=[Bill_BPartner_ID] ctx={} kept=(blank)
+t=9.504 §FK-ACCESS col=ad_user_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.504 §VALRULE col=ad_user_id vr=123 rule="AD_User BPartner" table=ad_user before=19 after=0 offered=0 verdict=unresolved-tokens unresolved=[C_BPartner_ID] ctx={} kept=(blank)
+t=9.505 §FK-ACCESS col=bill_user_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.505 §REFTABLE col=bill_user_id src=AD_Ref_Table:110 table=ad_user key=ad_user_id refWhere=none rows=0
+t=9.505 §VALRULE col=bill_user_id vr=191 rule="AD_User BPartner Bill" table=ad_user before=19 after=0 offered=0 verdict=unresolved-tokens unresolved=[Bill_BPartner_ID] ctx={} kept=(blank)
+t=9.505 §REFLIST col=deliveryrule refId=151 options=6 cur="" selected="(blank)" source=AD_Ref_List
+t=9.505 §CRUD-LIST col=deliveryrule cur="" options=6 selected="(blank)"
+t=9.505 §REFLIST col=priorityrule refId=154 options=5 cur="" selected="(blank)" source=AD_Ref_List
+t=9.505 §CRUD-LIST col=priorityrule cur="" options=5 selected="(blank)"
+t=9.507 §FK-ACCESS col=m_warehouse_id table=m_warehouse client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.507 §VALRULE col=m_warehouse_id vr=189 rule="M_Warehouse Org" table=m_warehouse before=12 after=0 offered=0 verdict=applied ctx={"AD_Org_ID":0} kept=(blank)
+t=9.507 §FK-INVALID-VALUE col=m_warehouse_id value=990000 admitted=0 → null (GridField.validateValue :1266-1278)
+t=9.508 §FK-ACCESS col=dropship_bpartner_id table=c_bpartner client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=18 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.508 §REFTABLE col=dropship_bpartner_id src=AD_Ref_Table:138 table=c_bpartner key=c_bpartner_id refWhere=applied rows=18
+t=9.508 §VALRULE col=dropship_bpartner_id vr=230 rule="C_BPartner (Trx)" table=c_bpartner before=107 after=18 offered=18 verdict=applied ctx={} kept=(blank)
+t=9.510 §FK-ACCESS col=dropship_location_id table=c_bpartner_location client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.510 §REFTABLE col=dropship_location_id src=AD_Ref_Table:159 table=c_bpartner_location key=c_bpartner_location_id refWhere=none rows=0
+t=9.510 §VALRULE col=dropship_location_id vr=52022 rule="C_BPartner_Loc Ship - Drop Ship BPartner" table=c_bpartner_location before=16 after=0 offered=0 verdict=unresolved-tokens unresolved=[DropShip_BPartner_ID] ctx={} kept=(blank)
+t=9.511 §FK-ACCESS col=dropship_user_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.511 §REFTABLE col=dropship_user_id src=AD_Ref_Table:110 table=ad_user key=ad_user_id refWhere=none rows=0
+t=9.511 §VALRULE col=dropship_user_id vr=168 rule="AD_User BPartner Drop" table=ad_user before=19 after=0 offered=0 verdict=unresolved-tokens unresolved=[DropShip_BPartner_ID] ctx={} kept=(blank)
+t=9.511 §REFLIST col=deliveryviarule refId=152 options=3 cur="" selected="(blank)" source=AD_Ref_List
+t=9.511 §CRUD-LIST col=deliveryviarule cur="" options=3 selected="(blank)"
+t=9.511 §FK-ACCESS col=m_shipper_id table=m_shipper client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=3 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.511 §REFTABLE col=m_shipper_id src=AD_Ref_Table:200037 table=m_shipper key=m_shipper_id refWhere=none rows=3
+t=9.511 §REFLIST col=freightcostrule refId=153 options=4 cur="" selected="(blank)" source=AD_Ref_List
+t=9.511 §CRUD-LIST col=freightcostrule cur="" options=4 selected="(blank)"
+t=9.512 §FK-ACCESS col=m_freightcategory_id table=m_freightcategory client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.512 §VALRULE col=m_freightcategory_id vr=52034 rule="M_FreightCategory of Shipper" table=m_freightcategory before=2 after=0 offered=0 verdict=unresolved-tokens unresolved=[M_Shipper_ID] ctx={} kept=(blank)
+t=9.513 §REFLIST col=invoicerule refId=150 options=4 cur="" selected="(blank)" source=AD_Ref_List
+t=9.513 §CRUD-LIST col=invoicerule cur="" options=4 selected="(blank)"
+t=9.513 §FK-ACCESS col=m_pricelist_id table=m_pricelist client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.514 §VALRULE col=m_pricelist_id vr=271 rule="M_PriceList is SO/PO" table=m_pricelist before=5 after=2 offered=2 verdict=applied ctx={"IsSOTrx":"Y"} kept=(blank)
+t=9.520 §FK-ACCESS col=c_conversiontype_id table=c_conversiontype client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=4 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.522 §FK-ACCESS col=salesrep_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.522 §REFTABLE col=salesrep_id src=AD_Ref_Table:110 table=ad_user key=ad_user_id refWhere=none rows=2
+t=9.522 §VALRULE col=salesrep_id vr=200025 rule="AD_User - SalesRep" table=ad_user before=19 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=9.522 §FK-ACCESS col=c_charge_id table=c_charge client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=3 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.523 §REFTABLE col=c_charge_id src=AD_Ref_Table:200 table=c_charge key=c_charge_id refWhere=applied rows=3
+t=9.524 §FK-ACCESS col=c_paymentterm_id table=c_paymentterm client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=5 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.524 §VALRULE col=c_paymentterm_id vr=52098 rule="Payment Term based on IsSOTrx" table=c_paymentterm before=5 after=5 offered=5 verdict=applied ctx={"IsSOTrx":"Y"} kept=(blank)
+t=9.525 §FK-ACCESS col=c_project_id table=c_project client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.525 §VALRULE col=c_project_id vr=227 rule="C_Project of BPartner" table=c_project before=3 after=0 offered=0 verdict=unresolved-tokens unresolved=[C_BPartner_ID,C_BPartner_ID] ctx={} kept=(blank)
+t=9.525 §FK-ACCESS col=c_activity_id table=c_activity client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.526 §VALRULE col=c_activity_id vr=235 rule="C_Activity (Trx)" table=c_activity before=0 after=0 offered=0 verdict=applied ctx={} kept=(blank)
+t=9.526 §FK-ACCESS col=c_campaign_id table=c_campaign client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.527 §VALRULE col=c_campaign_id vr=236 rule="C_Campaign (Trx)" table=c_campaign before=2 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=9.527 §FK-ACCESS col=ad_orgtrx_id table=ad_org client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=8 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.527 §REFTABLE col=ad_orgtrx_id src=AD_Ref_Table:130 table=ad_org key=ad_org_id refWhere=applied rows=8
+t=9.529 §FK-ACCESS col=user1_id table=c_elementvalue client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.529 §REFTABLE col=user1_id src=AD_Ref_Table:134 table=c_elementvalue key=c_elementvalue_id refWhere=applied rows=0
+t=9.530 §FK-ACCESS col=user2_id table=c_elementvalue client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.530 §REFTABLE col=user2_id src=AD_Ref_Table:137 table=c_elementvalue key=c_elementvalue_id refWhere=applied rows=0
+t=9.530 §FK-ACCESS col=c_ordersource_id table=c_ordersource client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.532 §FK-ACCESS col=c_cashplanline_id table=c_cashplanline client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.532 §VALRULE col=c_cashplanline_id vr=52100 rule="CashFlow_Same IsSOTrx" table=c_cashplanline before=0 after=0 offered=0 verdict=applied ctx={"IsSOTrx":"Y"} kept=(blank)
+t=9.532 §FK-ACCESS col=c_department_id table=c_department client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.533 §FK-ACCESS col=c_costcenter_id table=c_costcenter client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=9.533 §LOGIC_EVAL attr=display col=datepromised expr="@OrderType@='SO' | @OrderType@='PR'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.534 §LOGIC_EVAL attr=display col=deliveryrule expr="@OrderType@='PR' | @OrderType@='SO'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.534 §LOGIC_EVAL attr=display col=priorityrule expr="@OrderType@='PR' | @OrderType@='SO'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.535 §LOGIC_EVAL attr=readonly col=m_warehouse_id expr="@IsDropShip@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.535 §LOGIC_EVAL attr=display col=dropship_bpartner_id expr="@IsDropShip@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.535 §LOGIC_EVAL attr=mandatory col=dropship_bpartner_id expr="@IsDropShip@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.535 §LOGIC_EVAL attr=display col=dropship_location_id expr="@IsDropShip@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.536 §LOGIC_EVAL attr=mandatory col=dropship_location_id expr="@IsDropShip@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.536 §LOGIC_EVAL attr=display col=dropship_user_id expr="@IsDropShip@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.537 §LOGIC_EVAL attr=display col=m_shipper_id expr="@DeliveryViaRule@='S'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.537 §LOGIC_EVAL attr=display col=freightcostrule expr="@OrderType@='SO'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.537 §LOGIC_EVAL attr=display col=m_freightcategory_id expr="@DeliveryViaRule@='S'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.537 §LOGIC_EVAL attr=readonly col=m_freightcategory_id expr="@DocStatus@!CO" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=9.538 §LOGIC_EVAL attr=display col=freightamt expr="@OrderType@='SO' & @FreightCostRule@='F'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.538 §LOGIC_EVAL attr=display col=ispriviledgedrate expr="@OrderType@='SO' & @FreightCostRule@='C'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.538 §LOGIC_EVAL attr=display col=invoicerule expr="@OrderType@='SO' | @OrderType@='WP' | @OrderType@='PR'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.538 §LOGIC_EVAL attr=display col=c_conversiontype_id expr="@C_Currency_ID@!@$C_Currency_ID@" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=9.538 §LOGIC_EVAL attr=display col=c_charge_id expr="@HasCharges@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.538 §LOGIC_EVAL attr=display col=chargeamt expr="@HasCharges@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.538 §LOGIC_EVAL attr=readonly col=paymentrule expr="@OrderType@='WP'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §LOGIC_EVAL attr=display col=c_paymentterm_id expr="@PaymentRule@='P' | @PaymentRule@='D'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §LOGIC_EVAL attr=display col=c_project_id expr="@$Element_PJ@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §LOGIC_EVAL attr=display col=c_activity_id expr="@$Element_AY@='Y'" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §LOGIC_EVAL attr=display col=c_campaign_id expr="@$Element_MC@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §LOGIC_EVAL attr=display col=ad_orgtrx_id expr="@$Element_OT@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §LOGIC_EVAL attr=display col=user1_id expr="@$Element_U1@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §LOGIC_EVAL attr=display col=user2_id expr="@$Element_U2@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §LOGIC_EVAL attr=display col=quotationorder_id expr="@QuotationOrder_ID@>0" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §LOGIC_EVAL attr=display col=link_order_id expr="@Link_Order_ID:0@>0" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §LOGIC_EVAL attr=display col=c_department_id expr="@$Element_DP@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §LOGIC_EVAL attr=display col=c_costcenter_id expr="@$Element_CC@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=9.540 §AD-LOGIC-LIVE key=c_order fields=56 withLogic=28 visibilityFlips=25 applied=DOM
+t=9.541 §STD-DEFAULTS create table=ad_session client=11 org=11 by=101 active=Y
+t=9.541 §MV-TIP-SHADOW table=ad_session base=0 tip=1 created=1
+t=9.542 §MV-TIP-SHADOW table=pa_goal base=4 tip=4 created=0
+t=9.542 §MV-TIP-SHADOW views=1 [ad_sessioninfo_v]
+t=9.547 §CALLOUT-OPEN table=c_order tab=186 fields=88 verb=update
+t=9.548 §INPLACE-EDIT table=c_order id=1500003 verb=update fields=56 mount=inline (no modal, no ✎ Edit)
+t=10.516 §FILM_TTS end "Opening Sales Order."
+t=10.516 §NL_VOICE walk start n=9
+t=10.516 §NL_VOICE say "Do you want to create a new Sales Order?"
+t=10.516 §FILM_TTS start "Do you want to create a new Sales Order?" dur=1.803
+t=12.324 §FILM_TTS end "Do you want to create a new Sales Order?"
+t=12.324 §NL_VOICE walk ask 1/9 "new Sales Order"
+t=13.848 §NL_VOICE snap heard="Business Partner" -> "Business Partner"
+t=13.848 §NL_VOICE walk end exact term
+t=13.848 §HELP_DOOR open window=143 guide=https://red1oon.github.io/BIMCompiler/ERPUserGuide/ lens=0
+t=13.849 §AD_PARSER getWindow id=123 source=db
+t=13.850 §AD_PARSER getTabs windowId=123
+t=13.850 §AD_PARSER getFields tabId=220 count=69
+t=13.850 §AD_PARSER getFields tabId=496 count=33
+t=13.850 §AD_PARSER getFields tabId=439 count=8
+t=13.850 §AD_PARSER getFields tabId=756 count=9
+t=13.850 §AD_PARSER getFields tabId=222 count=19
+t=13.851 §AD_PARSER getFields tabId=226 count=32
+t=13.851 §AD_PARSER getFields tabId=200040 count=11
+t=13.851 §AD_PARSER getFields tabId=212 count=8
+t=13.851 §AD_PARSER getFields tabId=213 count=8
+t=13.851 §AD_PARSER getTabs windowId=123 count=9
+t=13.851 §AD_PARSER getWindow id=123 name=Business Partner tabs=9
+t=13.870 §HELP_SEARCH ask="Business Partner" lang=en_US window=123 action=none process=334 cli=none howto=1000011 matched=["window:businesspartner"] hits=window/123,howto/1000011,process/334,window/192,howto/1000123
+t=13.871 §ERP_TALK ask "Business Partner" -> window actions=16
+t=13.871 §NL_VOICE say "Business Partner: a window."
+t=13.871 §FILM_TTS start "Business Partner: a window." dur=1.608
+t=15.479 §FILM_TTS end "Business Partner: a window."
+t=15.480 §NL_VOICE walk start n=12
+t=15.480 §NL_VOICE say "Do you want to open Business Partner?"
+t=15.480 §FILM_TTS start "Do you want to open Business Partner?" dur=1.777
+t=17.264 §FILM_TTS end "Do you want to open Business Partner?"
+t=17.265 §NL_VOICE walk ask 1/12 "open Business Partner"
+t=18.260 §NL_VOICE walk heard "no"
+t=18.260 §NL_VOICE say "New?"
+t=18.261 §FILM_TTS start "New?" dur=0.501
+t=18.765 §FILM_TTS end "New?"
+t=18.765 §NL_VOICE walk ask 2/12 "new Business Partner"
+t=19.795 §NL_VOICE walk heard "yes"
+t=19.795 §NL_VOICE walk end yes
+t=19.795 §NL_VOICE walk yes "new Business Partner"
+t=19.795 §ERP_TALK act new 123
+t=19.805 §HELP_NEW window=123 onMenu=true newable=true readWrite=true allowed=true
+t=19.805 §AD_PARSER getWindow id=123 source=db
+t=19.805 §AD_PARSER getTabs windowId=123
+t=19.805 §AD_PARSER getFields tabId=220 count=69
+t=19.805 §AD_PARSER getFields tabId=496 count=33
+t=19.806 §AD_PARSER getFields tabId=439 count=8
+t=19.806 §AD_PARSER getFields tabId=756 count=9
+t=19.806 §AD_PARSER getFields tabId=222 count=19
+t=19.806 §AD_PARSER getFields tabId=226 count=32
+t=19.807 §AD_PARSER getFields tabId=200040 count=11
+t=19.816 §AD_PARSER getFields tabId=212 count=8
+t=19.816 §AD_PARSER getFields tabId=213 count=8
+t=19.816 §AD_PARSER getTabs windowId=123 count=9
+t=19.816 §AD_PARSER getWindow id=123 name=Business Partner tabs=9
+t=19.816 §IDEMPIERE window=Business Partner(123) tabs=9 source=sqlite
+t=19.816 §OPEN-MODE window=123 tab=220 (Business Partner) isSingleRow=true IsDisplayedGrid=- -> form
+t=19.819 §HELP_CTX window=123 type=T id=220 howto=1000011 shown=dict+msg lang=en_US
+t=19.872 §AD-TBB tab=220(C_BPartner) rows=0 shown=0 []
+t=19.878 §ATT disabled table=C_BPartner canHave=true key=C_BPartner_ID fields=69 ctx=null
+t=19.881 §ATT tabs window=123 eligible=9 of 9
+t=19.948 §TB-ICONS window=123 bar=[Find,New,Copy,Save,Delete|,Ignore,Refresh,Toggle,Attachment,ZoomAcross,Report,Process,Print,ParentRecord,DetailRecord,Label,ShowMore] more=[Help,Chat,SaveCreate,PostIt,Archive,Lock,ActiveWorkflows,AttributeForm,Requests,Export,Customize,QuickForm,FileImport,CSVImport] skipped=SearchQuery:not-in-catalogue,PrintFormatEditor:not-in-catalogue unported=[Report,ParentRecord,DetailRecord,Label,Help,Chat,PostIt,Archive,Lock,ActiveWorkflows,AttributeForm,Export,QuickForm,FileImport,CSVImport]
+t=19.948 §OPS-LENS panel window=123 buttons=[]
+t=19.963 §HELP_CTX window=123 type=T id=220 howto=1000011 shown=dict+msg lang=en_US
+t=19.971 §UDP4-INITIAL window=123 type=M highVolume=true onlyCurrentRows=false findFirst=true
+t=20.030 §PROC-PARAM-PICKER col=AD_Org_ID table=AD_Org rows=10 display=[Name] clause="AD_Client_ID IN (0,11)"
+t=20.042 §PROC-PARAM-PICKER col=C_BP_Group_ID table=C_BP_Group rows=3 display=[Name] clause="AD_Client_ID IN (0,11)"
+t=20.066 §PROC-PARAM-PICKER col=SalesRep_ID table=SalesRep skipped=no-table-or-identifier → text box kept
+t=20.095 §PROC-PARAM-PICKER col=C_InvoiceSchedule_ID table=C_InvoiceSchedule rows=1 display=[Name] clause="AD_Client_ID IN (0,11)"
+t=20.111 §PROC-PARAM-PICKER col=C_PaymentTerm_ID table=C_PaymentTerm rows=4 display=[Name] clause="AD_Client_ID IN (0,11)"
+t=20.128 §PROC-PARAM-PICKER col=M_PriceList_ID table=M_PriceList rows=4 display=[Name] clause="AD_Client_ID IN (0,11)"
+t=20.140 §PROC-PARAM-PICKER col=M_DiscountSchema_ID table=M_DiscountSchema rows=3 display=[Name] clause="AD_Client_ID IN (0,11)"
+t=20.152 §PROC-PARAM-PICKER col=C_Dunning_ID table=C_Dunning rows=2 display=[Name] clause="AD_Client_ID IN (0,11)"
+t=20.164 §PROC-PARAM-PICKER col=PO_PaymentTerm_ID table=PO_PaymentTerm skipped=no-table-or-identifier → text box kept
+t=20.176 §PROC-PARAM-PICKER col=PO_PriceList_ID table=PO_PriceList skipped=no-table-or-identifier → text box kept
+t=20.184 §PROC-PARAM-PICKER col=PO_DiscountSchema_ID table=PO_DiscountSchema skipped=no-table-or-identifier → text box kept
+t=20.196 §PROC-PARAM-PICKER col=Default1099Box_ID table=Default1099Box skipped=no-table-or-identifier → text box kept
+t=20.209 §PROC-PARAM-PICKER col=AD_Language table=AD_Language rows=0 display=[Name] clause="AD_Client_ID IN (0,11)"
+t=20.221 §PROC-PARAM-PICKER col=C_Greeting_ID table=C_Greeting rows=1 display=[Name] clause="AD_Client_ID IN (0,11)"
+t=20.230 §PROC-PARAM-PICKER col=Invoice_PrintFormat_ID table=Invoice_PrintFormat skipped=no-table-or-identifier → text box kept
+t=20.305 §UDP3-FIND queries tab=220 []
+t=20.305 §UDP3-FIND open tab=Business Partner(220) table=C_BPartner simple=[Value,Name,Name2,Description] more=55
+t=20.306 §WHOLE-DEDUP doc=idempiere|Business Partner day=2026-12-05 action=append count=2
+t=20.306 §WHOLE-REC page=idempiere kind=nav ts=1796475115225 label="Business Partner"
+t=20.306 §IDMP-HIST push=window:Business Partner depth=4 idx=3
+t=20.306 §IDMP-HIST render dots=4 idx=3 draftPip=N
+t=20.308 §AD_PARSER resolveRefTable id=110 table=AD_User key=AD_User_ID where=none
+t=20.308 §AD_PARSER resolveRef id=289
+t=20.308 §AD_PARSER resolveRef id=289 type=List options=5 orderBy=Name
+t=20.308 §AD_PARSER resolveRef id=150
+t=20.308 §AD_PARSER resolveRef id=150 type=List options=4 orderBy=Name
+t=20.309 §AD_PARSER resolveRef id=195
+t=20.309 §AD_PARSER resolveRef id=195 type=List options=7 orderBy=Name
+t=20.309 §AD_PARSER resolveRefTable id=53383 table=C_PaymentTerm key=C_PaymentTerm_ID where=yes
+t=20.309 §AD_PARSER resolveRef id=151
+t=20.309 §AD_PARSER resolveRef id=151 type=List options=6 orderBy=Name
+t=20.309 §AD_PARSER resolveRef id=152
+t=20.309 §AD_PARSER resolveRef id=152 type=List options=3 orderBy=Name
+t=20.309 §AD_PARSER resolveRefTable id=325 table=M_DiscountSchema key=M_DiscountSchema_ID where=yes
+t=20.309 §AD_PARSER resolveRef id=195
+t=20.309 §AD_PARSER resolveRef id=195 type=List options=7 orderBy=Name
+t=20.310 §AD_PARSER resolveRefTable id=53384 table=C_PaymentTerm key=C_PaymentTerm_ID where=yes
+t=20.310 §AD_PARSER resolveRefTable id=166 table=M_PriceList key=M_PriceList_ID where=none
+t=20.310 §AD_PARSER resolveRefTable id=325 table=M_DiscountSchema key=M_DiscountSchema_ID where=yes
+t=20.310 §AD_PARSER resolveRefTable id=200065 table=C_1099Box key=C_1099Box_ID where=none
+t=20.310 §AD_PARSER resolveRefTable id=327 table=AD_Language key=AD_Language where=yes
+t=20.310 §AD_PARSER resolveRefTable id=261 table=AD_PrintFormat key=AD_PrintFormat_ID where=yes
+t=20.310 §GRIDFIELD-EXEMPT key=c_bpartner n=1 cols=[Value:Value] (GridField.isMandatory:377-385)
+t=20.310 §GRIDFIELD-DATATYPE-DEFAULT key=c_bpartner n=18 [iscustomer=N,isvendor=N,isemployee=N,issalesrep=N,so_creditlimit=0,totalopenbalance=0,istaxexempt=N,issummary=N,flatdiscount=0,shelflifeminpct=0,documentcopies=0,isdiscountprinted=N,shareofcustomer=0,acqusitioncost=0,numberemployees=0,salesvolume=0,potentiallifetimevalue=0,actuallifetimevalue=0] (GridField.defaultFromDatatype:1022-1051)
+t=20.310 §GRIDFIELD-SQL-DEFAULT-DEFERRED key=c_bpartner n=0 [] (stage 2 @SQL= left to the host's GridField.getDefault, :797-842)
+t=20.310 §GRIDFIELD-EXPR-DEFAULT key=c_bpartner resolved=0 [] unresolved=0 [] (GridField.defaultFromExpression:875-913)
+t=20.311 §GRIDFIELD-SYSPREF-DEFAULT key=c_bpartner n=4 [c_bp_group_id=103,c_paymentterm_id=105,m_pricelist_id=101,c_dunning_id=100] (GridField stage 5 #ColumnName ← Login.loadDefault, FS-12)
+t=20.311 §REFTABLE-FOLD key=c_bpartner resolved=9 [salesrep_id→ad_user,c_paymentterm_id→c_paymentterm+where,m_discountschema_id→m_discountschema+where,po_paymentterm_id→c_paymentterm+where,po_pricelist_id→m_pricelist,po_discountschema_id→m_discountschema+where,default1099box_id→c_1099box,ad_language→ad_language+where,invoice_printformat_id→ad_printformat+where] (MLookupFactory.getLookup_Table — DisplayType 18/30 targets that <col minus _id> gets wrong)
+t=20.311 §GRIDFIELD-HIDDEN-DEFAULT key=c_bpartner n=3 [so_creditused=0,isonetime=N,sendemail=N] (GridTable.dataNew: every field, displayed or not)
+t=20.311 §S2B-FOLD table=c_bpartner verb=create verbs=[create,update,delete] fields=60 isView=false tabRO=false
+t=20.312 §YESNO col=iscustomer cur="N" editable=true
+t=20.312 §YESNO col=isvendor cur="N" editable=true
+t=20.312 §YESNO col=isemployee cur="N" editable=true
+t=20.312 §YESNO col=isprospect cur="N" editable=true
+t=20.313 §YESNO col=issalesrep cur="N" editable=true
+t=20.313 §YESNO col=istaxexempt cur="N" editable=true
+t=20.313 §YESNO col=ispotaxexempt cur="N" editable=true
+t=20.313 §YESNO col=issummary cur="N" editable=true
+t=20.313 §YESNO col=isactive cur="Y" editable=true
+t=20.313 §CRUD-DATE col=dunninggrace raw="" normalized="" widget=date
+t=20.314 §IDMP-HIST crumb tag=CRUD label="-DATE col=dunninggrace raw="" normalized="" widget=date" depth=5 (from §-stream, no per-feature wiring)
+t=20.314 §IDMP-HIST render dots=5 idx=4 draftPip=N
+t=20.314 §YESNO col=ismanufacturer cur="'N'" editable=true
+t=20.314 §YESNO col=is1099vendor cur="N" editable=true
+t=20.314 §YESNO col=isdiscountprinted cur="N" editable=true
+t=20.314 §CRUD-DATE col=firstsale raw="" normalized="" widget=date
+t=20.317 §FK-ACCESS col=ad_org_id table=ad_org client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=9 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.317 §VALRULE col=ad_org_id vr=104 rule="AD_Org Security validation" table=ad_org before=23 after=9 offered=9 verdict=applied ctx={} kept=11
+t=20.317 §FK-ACCESS col=c_bp_group_id table=c_bp_group client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=3 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.319 §FK-ACCESS col=salesrep_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.319 §REFTABLE col=salesrep_id src=AD_Ref_Table:110 table=ad_user key=ad_user_id refWhere=none rows=2
+t=20.320 §VALRULE col=salesrep_id vr=200025 rule="AD_User - SalesRep" table=ad_user before=19 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=20.320 §REFLIST col=socreditstatus refId=289 options=5 cur="" selected="(blank)" source=AD_Ref_List
+t=20.320 §CRUD-LIST col=socreditstatus cur="" options=5 selected="(blank)"
+t=20.320 §REFLIST col=invoicerule refId=150 options=4 cur="" selected="(blank)" source=AD_Ref_List
+t=20.320 §CRUD-LIST col=invoicerule cur="" options=4 selected="(blank)"
+t=20.320 §FK-ACCESS col=c_invoiceschedule_id table=c_invoiceschedule client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=1 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.322 §REFLIST-VALRULE col=paymentrule vr=52033 before=7 after=6 verdict=applied
+t=20.322 §REFLIST col=paymentrule refId=195 options=7 cur="" selected="(blank)" source=AD_Ref_List
+t=20.322 §CRUD-LIST col=paymentrule cur="" options=6 selected="(blank)"
+t=20.324 §FK-ACCESS col=c_paymentterm_id table=c_paymentterm client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=5 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.324 §REFTABLE col=c_paymentterm_id src=AD_Ref_Table:53383 table=c_paymentterm key=c_paymentterm_id refWhere=applied rows=5
+t=20.324 §REFLIST col=deliveryrule refId=151 options=6 cur="" selected="(blank)" source=AD_Ref_List
+t=20.324 §CRUD-LIST col=deliveryrule cur="" options=6 selected="(blank)"
+t=20.324 §REFLIST col=deliveryviarule refId=152 options=3 cur="" selected="(blank)" source=AD_Ref_List
+t=20.324 §CRUD-LIST col=deliveryviarule cur="" options=3 selected="(blank)"
+t=20.325 §FK-ACCESS col=m_pricelist_id table=m_pricelist client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.325 §VALRULE col=m_pricelist_id vr=200057 rule="M_PriceList is SO" table=m_pricelist before=5 after=2 offered=2 verdict=applied ctx={} kept=101
+t=20.327 §FK-ACCESS col=m_discountschema_id table=m_discountschema client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=1 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.327 §REFTABLE col=m_discountschema_id src=AD_Ref_Table:325 table=m_discountschema key=m_discountschema_id refWhere=applied rows=1
+t=20.328 §FK-ACCESS col=c_dunning_id table=c_dunning client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.328 §REFLIST-VALRULE col=paymentrulepo vr=161 before=7 after=5 verdict=applied
+t=20.329 §REFLIST col=paymentrulepo refId=195 options=7 cur="" selected="(blank)" source=AD_Ref_List
+t=20.329 §CRUD-LIST col=paymentrulepo cur="" options=5 selected="(blank)"
+t=20.335 §FK-ACCESS col=po_paymentterm_id table=c_paymentterm client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=5 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.336 §REFTABLE col=po_paymentterm_id src=AD_Ref_Table:53384 table=c_paymentterm key=c_paymentterm_id refWhere=applied rows=5
+t=20.337 §FK-ACCESS col=po_pricelist_id table=m_pricelist client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.337 §REFTABLE col=po_pricelist_id src=AD_Ref_Table:166 table=m_pricelist key=m_pricelist_id refWhere=none rows=2
+t=20.337 §VALRULE col=po_pricelist_id vr=200058 rule="M_PriceList is PO" table=m_pricelist before=5 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=20.338 §FK-ACCESS col=po_discountschema_id table=m_discountschema client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=1 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.338 §REFTABLE col=po_discountschema_id src=AD_Ref_Table:325 table=m_discountschema key=m_discountschema_id refWhere=applied rows=1
+t=20.339 §FK-ACCESS col=default1099box_id table=c_1099box client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.339 §REFTABLE col=default1099box_id src=AD_Ref_Table:200065 table=c_1099box key=c_1099box_id refWhere=none rows=0
+t=20.339 §FK-ACCESS col=ad_language table=ad_language client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.339 §REFTABLE col=ad_language src=AD_Ref_Table:327 table=ad_language key=ad_language refWhere=applied rows=0
+t=20.340 §FK-ACCESS col=c_greeting_id table=c_greeting client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=1 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.340 §FK-ACCESS col=invoice_printformat_id table=ad_printformat client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.340 §REFTABLE col=invoice_printformat_id src=AD_Ref_Table:261 table=ad_printformat key=ad_printformat_id refWhere=applied rows=2
+t=20.341 §LOGIC_EVAL attr=display col=iscustomer expr="@_ParentIsSOTrx_@=Y & @C_BPartner_ID@>0 | @_QUICK_ENTRY_MODE_@!Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.341 §LOGIC_EVAL attr=readonly col=iscustomer expr="@_ParentIsSOTrx_@=Y & @IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.342 §LOGIC_EVAL attr=display col=isvendor expr="@_ParentIsSOTrx_@=N & @C_BPartner_ID@>0 | @_QUICK_ENTRY_MODE_@!Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.342 §LOGIC_EVAL attr=readonly col=isvendor expr="@_ParentIsSOTrx_@=N & @IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.342 §LOGIC_EVAL attr=display col=isprospect expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.344 §LOGIC_EVAL attr=display col=invoicerule expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.344 §LOGIC_EVAL attr=display col=c_invoiceschedule_id expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.344 §LOGIC_EVAL attr=display col=paymentrule expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.344 §LOGIC_EVAL attr=display col=c_paymentterm_id expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.344 §LOGIC_EVAL attr=display col=deliveryrule expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.344 §LOGIC_EVAL attr=display col=deliveryviarule expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=m_pricelist_id expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=m_discountschema_id expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=flatdiscount expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=c_dunning_id expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=dunninggrace expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=shelflifeminpct expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=paymentrulepo expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=po_paymentterm_id expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=ismanufacturer expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=po_pricelist_id expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=po_discountschema_id expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=is1099vendor expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=default1099box_id expr="@IsVendor@=Y&@Is1099Vendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.345 §LOGIC_EVAL attr=display col=shareofcustomer expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.345 §LOGIC_EVAL attr=display col=acqusitioncost expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.345 §LOGIC_EVAL attr=display col=numberemployees expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.346 §LOGIC_EVAL attr=display col=salesvolume expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.346 §LOGIC_EVAL attr=display col=potentiallifetimevalue expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.346 §LOGIC_EVAL attr=display col=actuallifetimevalue expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.346 §AD-LOGIC-LIVE key=c_bpartner fields=60 withLogic=28 visibilityFlips=19 applied=DOM
+t=20.346 §STD-DEFAULTS create table=ad_session client=11 org=11 by=101 active=Y
+t=20.347 §MV-TIP-SHADOW table=ad_session base=0 tip=1 created=1
+t=20.348 §MV-TIP-SHADOW table=pa_goal base=4 tip=4 created=0
+t=20.349 §MV-TIP-SHADOW views=1 [ad_sessioninfo_v]
+t=20.356 §GRIDTAB-DEFAULTS table=c_bpartner tab=220 given=29 defaulted=3 {"IsOneTime":"N","SO_CreditUsed":"0","SendEMail":"N"}
+t=20.356 §CALLOUT-NEW table=c_bpartner tab=220 fan fields=69 set=[] extra={"IsOneTime":"N","SO_CreditUsed":"0","SendEMail":"N"}
+t=20.358 §FK-ACCESS col=ad_org_id table=ad_org client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=9 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.358 §VALRULE col=ad_org_id vr=104 rule="AD_Org Security validation" table=ad_org before=23 after=9 offered=9 verdict=applied ctx={} kept=11
+t=20.359 §FK-ACCESS col=salesrep_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.360 §REFTABLE col=salesrep_id src=AD_Ref_Table:110 table=ad_user key=ad_user_id refWhere=none rows=2
+t=20.360 §VALRULE col=salesrep_id vr=200025 rule="AD_User - SalesRep" table=ad_user before=19 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=20.361 §FK-ACCESS col=m_pricelist_id table=m_pricelist client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.361 §VALRULE col=m_pricelist_id vr=200057 rule="M_PriceList is SO" table=m_pricelist before=5 after=2 offered=2 verdict=applied ctx={} kept=101
+t=20.362 §FK-ACCESS col=po_pricelist_id table=m_pricelist client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.362 §REFTABLE col=po_pricelist_id src=AD_Ref_Table:166 table=m_pricelist key=m_pricelist_id refWhere=none rows=2
+t=20.362 §VALRULE col=po_pricelist_id vr=200058 rule="M_PriceList is PO" table=m_pricelist before=5 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=20.363 §INPLACE-NEW table=c_bpartner id=new verb=create fields=60 mount=inline (no modal, no ✎ Edit)
+t=20.363 §STATUSLINE_UI win=123 tab=220 line=""
+t=20.363 §AD_PARSER resolveRefTable id=110 table=AD_User key=AD_User_ID where=none
+t=20.364 §AD_PARSER resolveRef id=289
+t=20.364 §AD_PARSER resolveRef id=289 type=List options=5 orderBy=Name
+t=20.364 §AD_PARSER resolveRef id=150
+t=20.364 §AD_PARSER resolveRef id=150 type=List options=4 orderBy=Name
+t=20.364 §AD_PARSER resolveRef id=195
+t=20.364 §AD_PARSER resolveRef id=195 type=List options=7 orderBy=Name
+t=20.365 §AD_PARSER resolveRefTable id=53383 table=C_PaymentTerm key=C_PaymentTerm_ID where=yes
+t=20.366 §AD_PARSER resolveRef id=151
+t=20.366 §AD_PARSER resolveRef id=151 type=List options=6 orderBy=Name
+t=20.366 §AD_PARSER resolveRef id=152
+t=20.367 §AD_PARSER resolveRef id=152 type=List options=3 orderBy=Name
+t=20.368 §AD_PARSER resolveRefTable id=325 table=M_DiscountSchema key=M_DiscountSchema_ID where=yes
+t=20.368 §AD_PARSER resolveRef id=195
+t=20.368 §AD_PARSER resolveRef id=195 type=List options=7 orderBy=Name
+t=20.368 §AD_PARSER resolveRefTable id=53384 table=C_PaymentTerm key=C_PaymentTerm_ID where=yes
+t=20.368 §AD_PARSER resolveRefTable id=166 table=M_PriceList key=M_PriceList_ID where=none
+t=20.370 §AD_PARSER resolveRefTable id=325 table=M_DiscountSchema key=M_DiscountSchema_ID where=yes
+t=20.370 §AD_PARSER resolveRefTable id=200065 table=C_1099Box key=C_1099Box_ID where=none
+t=20.370 §AD_PARSER resolveRefTable id=327 table=AD_Language key=AD_Language where=yes
+t=20.370 §AD_PARSER resolveRefTable id=261 table=AD_PrintFormat key=AD_PrintFormat_ID where=yes
+t=20.370 §GRIDFIELD-EXEMPT key=c_bpartner n=1 cols=[Value:Value] (GridField.isMandatory:377-385)
+t=20.370 §GRIDFIELD-DATATYPE-DEFAULT key=c_bpartner n=18 [iscustomer=N,isvendor=N,isemployee=N,issalesrep=N,so_creditlimit=0,totalopenbalance=0,istaxexempt=N,issummary=N,flatdiscount=0,shelflifeminpct=0,documentcopies=0,isdiscountprinted=N,shareofcustomer=0,acqusitioncost=0,numberemployees=0,salesvolume=0,potentiallifetimevalue=0,actuallifetimevalue=0] (GridField.defaultFromDatatype:1022-1051)
+t=20.370 §GRIDFIELD-SQL-DEFAULT-DEFERRED key=c_bpartner n=0 [] (stage 2 @SQL= left to the host's GridField.getDefault, :797-842)
+t=20.370 §GRIDFIELD-EXPR-DEFAULT key=c_bpartner resolved=0 [] unresolved=0 [] (GridField.defaultFromExpression:875-913)
+t=20.370 §GRIDFIELD-SYSPREF-DEFAULT key=c_bpartner n=4 [c_bp_group_id=103,c_paymentterm_id=105,m_pricelist_id=101,c_dunning_id=100] (GridField stage 5 #ColumnName ← Login.loadDefault, FS-12)
+t=20.370 §REFTABLE-FOLD key=c_bpartner resolved=9 [salesrep_id→ad_user,c_paymentterm_id→c_paymentterm+where,m_discountschema_id→m_discountschema+where,po_paymentterm_id→c_paymentterm+where,po_pricelist_id→m_pricelist,po_discountschema_id→m_discountschema+where,default1099box_id→c_1099box,ad_language→ad_language+where,invoice_printformat_id→ad_printformat+where] (MLookupFactory.getLookup_Table — DisplayType 18/30 targets that <col minus _id> gets wrong)
+t=20.371 §GRIDFIELD-HIDDEN-DEFAULT key=c_bpartner n=3 [so_creditused=0,isonetime=N,sendemail=N] (GridTable.dataNew: every field, displayed or not)
+t=20.371 §S2B-FOLD table=c_bpartner verb=create verbs=[create,update,delete] fields=60 isView=false tabRO=false
+t=20.371 §YESNO col=iscustomer cur="N" editable=true
+t=20.371 §YESNO col=isvendor cur="N" editable=true
+t=20.371 §YESNO col=isemployee cur="N" editable=true
+t=20.371 §YESNO col=isprospect cur="N" editable=true
+t=20.371 §YESNO col=issalesrep cur="N" editable=true
+t=20.371 §YESNO col=istaxexempt cur="N" editable=true
+t=20.371 §YESNO col=ispotaxexempt cur="N" editable=true
+t=20.371 §YESNO col=issummary cur="N" editable=true
+t=20.372 §YESNO col=isactive cur="Y" editable=true
+t=20.372 §CRUD-DATE col=dunninggrace raw="" normalized="" widget=date
+t=20.372 §YESNO col=ismanufacturer cur="'N'" editable=true
+t=20.372 §YESNO col=is1099vendor cur="N" editable=true
+t=20.372 §YESNO col=isdiscountprinted cur="N" editable=true
+t=20.372 §CRUD-DATE col=firstsale raw="" normalized="" widget=date
+t=20.372 §FK-ACCESS col=ad_org_id table=ad_org client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=9 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.372 §VALRULE col=ad_org_id vr=104 rule="AD_Org Security validation" table=ad_org before=23 after=9 offered=9 verdict=applied ctx={} kept=11
+t=20.372 §FK-ACCESS col=c_bp_group_id table=c_bp_group client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=3 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.373 §FK-ACCESS col=salesrep_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.374 §REFTABLE col=salesrep_id src=AD_Ref_Table:110 table=ad_user key=ad_user_id refWhere=none rows=2
+t=20.374 §VALRULE col=salesrep_id vr=200025 rule="AD_User - SalesRep" table=ad_user before=19 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=20.374 §REFLIST col=socreditstatus refId=289 options=5 cur="" selected="(blank)" source=AD_Ref_List
+t=20.374 §CRUD-LIST col=socreditstatus cur="" options=5 selected="(blank)"
+t=20.374 §REFLIST col=invoicerule refId=150 options=4 cur="" selected="(blank)" source=AD_Ref_List
+t=20.374 §CRUD-LIST col=invoicerule cur="" options=4 selected="(blank)"
+t=20.375 §FK-ACCESS col=c_invoiceschedule_id table=c_invoiceschedule client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=1 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.375 §REFLIST-VALRULE col=paymentrule vr=52033 before=7 after=6 verdict=applied
+t=20.375 §REFLIST col=paymentrule refId=195 options=7 cur="" selected="(blank)" source=AD_Ref_List
+t=20.375 §CRUD-LIST col=paymentrule cur="" options=6 selected="(blank)"
+t=20.383 §FK-ACCESS col=c_paymentterm_id table=c_paymentterm client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=5 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.383 §REFTABLE col=c_paymentterm_id src=AD_Ref_Table:53383 table=c_paymentterm key=c_paymentterm_id refWhere=applied rows=5
+t=20.383 §REFLIST col=deliveryrule refId=151 options=6 cur="" selected="(blank)" source=AD_Ref_List
+t=20.383 §CRUD-LIST col=deliveryrule cur="" options=6 selected="(blank)"
+t=20.383 §REFLIST col=deliveryviarule refId=152 options=3 cur="" selected="(blank)" source=AD_Ref_List
+t=20.383 §CRUD-LIST col=deliveryviarule cur="" options=3 selected="(blank)"
+t=20.384 §FK-ACCESS col=m_pricelist_id table=m_pricelist client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.384 §VALRULE col=m_pricelist_id vr=200057 rule="M_PriceList is SO" table=m_pricelist before=5 after=2 offered=2 verdict=applied ctx={} kept=101
+t=20.385 §FK-ACCESS col=m_discountschema_id table=m_discountschema client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=1 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.385 §REFTABLE col=m_discountschema_id src=AD_Ref_Table:325 table=m_discountschema key=m_discountschema_id refWhere=applied rows=1
+t=20.386 §FK-ACCESS col=c_dunning_id table=c_dunning client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.387 §REFLIST-VALRULE col=paymentrulepo vr=161 before=7 after=5 verdict=applied
+t=20.387 §REFLIST col=paymentrulepo refId=195 options=7 cur="" selected="(blank)" source=AD_Ref_List
+t=20.387 §CRUD-LIST col=paymentrulepo cur="" options=5 selected="(blank)"
+t=20.388 §FK-ACCESS col=po_paymentterm_id table=c_paymentterm client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=5 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.388 §REFTABLE col=po_paymentterm_id src=AD_Ref_Table:53384 table=c_paymentterm key=c_paymentterm_id refWhere=applied rows=5
+t=20.389 §FK-ACCESS col=po_pricelist_id table=m_pricelist client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.390 §REFTABLE col=po_pricelist_id src=AD_Ref_Table:166 table=m_pricelist key=m_pricelist_id refWhere=none rows=2
+t=20.390 §VALRULE col=po_pricelist_id vr=200058 rule="M_PriceList is PO" table=m_pricelist before=5 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=20.390 §FK-ACCESS col=po_discountschema_id table=m_discountschema client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=1 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.390 §REFTABLE col=po_discountschema_id src=AD_Ref_Table:325 table=m_discountschema key=m_discountschema_id refWhere=applied rows=1
+t=20.391 §FK-ACCESS col=default1099box_id table=c_1099box client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.391 §REFTABLE col=default1099box_id src=AD_Ref_Table:200065 table=c_1099box key=c_1099box_id refWhere=none rows=0
+t=20.392 §FK-ACCESS col=ad_language table=ad_language client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=0 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.392 §REFTABLE col=ad_language src=AD_Ref_Table:327 table=ad_language key=ad_language refWhere=applied rows=0
+t=20.392 §FK-ACCESS col=c_greeting_id table=c_greeting client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=1 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.393 §FK-ACCESS col=invoice_printformat_id table=ad_printformat client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.393 §REFTABLE col=invoice_printformat_id src=AD_Ref_Table:261 table=ad_printformat key=ad_printformat_id refWhere=applied rows=2
+t=20.394 §LOGIC_EVAL attr=display col=iscustomer expr="@_ParentIsSOTrx_@=Y & @C_BPartner_ID@>0 | @_QUICK_ENTRY_MODE_@!Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.394 §LOGIC_EVAL attr=readonly col=iscustomer expr="@_ParentIsSOTrx_@=Y & @IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.394 §LOGIC_EVAL attr=display col=isvendor expr="@_ParentIsSOTrx_@=N & @C_BPartner_ID@>0 | @_QUICK_ENTRY_MODE_@!Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.394 §LOGIC_EVAL attr=readonly col=isvendor expr="@_ParentIsSOTrx_@=N & @IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.394 §LOGIC_EVAL attr=display col=isprospect expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.395 §LOGIC_EVAL attr=display col=invoicerule expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.395 §LOGIC_EVAL attr=display col=c_invoiceschedule_id expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.395 §LOGIC_EVAL attr=display col=paymentrule expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.396 §LOGIC_EVAL attr=display col=c_paymentterm_id expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.396 §LOGIC_EVAL attr=display col=deliveryrule expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.397 §LOGIC_EVAL attr=display col=deliveryviarule expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.397 §LOGIC_EVAL attr=display col=m_pricelist_id expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.397 §LOGIC_EVAL attr=display col=m_discountschema_id expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.398 §LOGIC_EVAL attr=display col=flatdiscount expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.398 §LOGIC_EVAL attr=display col=c_dunning_id expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.399 §LOGIC_EVAL attr=display col=dunninggrace expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.399 §LOGIC_EVAL attr=display col=shelflifeminpct expr="@IsCustomer@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.399 §LOGIC_EVAL attr=display col=paymentrulepo expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.399 §LOGIC_EVAL attr=display col=po_paymentterm_id expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.399 §LOGIC_EVAL attr=display col=ismanufacturer expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.399 §LOGIC_EVAL attr=display col=po_pricelist_id expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.399 §LOGIC_EVAL attr=display col=po_discountschema_id expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.399 §LOGIC_EVAL attr=display col=is1099vendor expr="@IsVendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.399 §LOGIC_EVAL attr=display col=default1099box_id expr="@IsVendor@=Y&@Is1099Vendor@=Y" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=false
+t=20.399 §LOGIC_EVAL attr=display col=shareofcustomer expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.399 §LOGIC_EVAL attr=display col=acqusitioncost expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.399 §LOGIC_EVAL attr=display col=numberemployees expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.399 §LOGIC_EVAL attr=display col=salesvolume expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.399 §LOGIC_EVAL attr=display col=potentiallifetimevalue expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.399 §LOGIC_EVAL attr=display col=actuallifetimevalue expr="@IsEmployee@=N" ctx={"ad_client_id":11,"ad_org_id":11,"ad_user_id":101,"date":"2026-12-05"} result=true
+t=20.399 §AD-LOGIC-LIVE key=c_bpartner fields=60 withLogic=28 visibilityFlips=19 applied=DOM
+t=20.399 §STD-DEFAULTS create table=ad_session client=11 org=11 by=101 active=Y
+t=20.399 §MV-TIP-SHADOW table=ad_session base=0 tip=1 created=1
+t=20.401 §MV-TIP-SHADOW table=pa_goal base=4 tip=4 created=0
+t=20.402 §MV-TIP-SHADOW views=1 [ad_sessioninfo_v]
+t=20.407 §GRIDTAB-DEFAULTS table=c_bpartner tab=220 given=29 defaulted=3 {"IsOneTime":"N","SO_CreditUsed":"0","SendEMail":"N"}
+t=20.407 §CALLOUT-NEW table=c_bpartner tab=220 fan fields=69 set=[] extra={"IsOneTime":"N","SO_CreditUsed":"0","SendEMail":"N"}
+t=20.408 §FK-ACCESS col=ad_org_id table=ad_org client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=9 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.408 §VALRULE col=ad_org_id vr=104 rule="AD_Org Security validation" table=ad_org before=23 after=9 offered=9 verdict=applied ctx={} kept=11
+t=20.409 §FK-ACCESS col=salesrep_id table=ad_user client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.409 §REFTABLE col=salesrep_id src=AD_Ref_Table:110 table=ad_user key=ad_user_id refWhere=none rows=2
+t=20.410 §VALRULE col=salesrep_id vr=200025 rule="AD_User - SalesRep" table=ad_user before=19 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=20.411 §FK-ACCESS col=m_pricelist_id table=m_pricelist client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.412 §VALRULE col=m_pricelist_id vr=200057 rule="M_PriceList is SO" table=m_pricelist before=5 after=2 offered=2 verdict=applied ctx={} kept=101
+t=20.412 §FK-ACCESS col=po_pricelist_id table=m_pricelist client=11 clause="ad_client_id IN (0,11) AND AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)" admitted=2 (MRole.addAccessSQL via MLookupFactory.java:270)
+t=20.412 §REFTABLE col=po_pricelist_id src=AD_Ref_Table:166 table=m_pricelist key=m_pricelist_id refWhere=none rows=2
+t=20.412 §VALRULE col=po_pricelist_id vr=200058 rule="M_PriceList is PO" table=m_pricelist before=5 after=2 offered=2 verdict=applied ctx={} kept=(blank)
+t=20.413 §INPLACE-NEW table=c_bpartner id=new verb=create fields=60 mount=inline (no modal, no ✎ Edit)
+t=20.413 §STATUSLINE_UI win=123 tab=220 line=""
+t=20.413 §SETTINGS_SAVE items=13 hidden=0
+t=20.414 §IDMP-LIFECYCLE stage=in-client install=overflow migrate=overflow shown=[reports,setuplens,windowlens,dashboard,team,rule,warehouse,showme,plugin,share,home,worldhist]
+t=20.418 §PILL-CUE attract=⋯ collapsed=true hidden=0
+t=20.453 §AD-TBB tab=220(C_BPartner) rows=0 shown=0 []
+t=20.527 §TB-ICONS window=123 bar=[Find,New,Copy,Save,Delete|,Ignore,Refresh,Toggle,Attachment,ZoomAcross,Report,Process,Print,ParentRecord,DetailRecord,Label,ShowMore] more=[Help,Chat,SaveCreate,PostIt,Archive,Lock,ActiveWorkflows,AttributeForm,Requests,Export,Customize,QuickForm,FileImport,CSVImport] skipped=SearchQuery:not-in-catalogue,PrintFormatEditor:not-in-catalogue unported=[Report,ParentRecord,DetailRecord,Label,Help,Chat,PostIt,Archive,Lock,ActiveWorkflows,AttributeForm,Export,QuickForm,FileImport,CSVImport]
+t=20.527 §OPS-LENS panel window=123 buttons=[]
+t=20.527 §FORM-PILL new=inline-create table=c_bpartner (no modal, ring not fanned)
+t=20.527 §HELP_NEW opened window=123 unsaved=true
+t=20.533 §NL_VOICE say "New Business Partner."
+t=20.533 §FILM_TTS start "New Business Partner." dur=1.164
+t=21.697 §FILM_TTS end "New Business Partner."
+t=21.697 §NL_VOICE walk start n=12
+t=21.698 §NL_VOICE say "Do you want to open Business Partner?"
+t=21.698 §FILM_TTS start "Do you want to open Business Partner?" dur=1.777
+t=23.472 §FILM_TTS end "Do you want to open Business Partner?"
+t=23.472 §NL_VOICE walk ask 1/12 "open Business Partner"
+t=24.541 §NL_VOICE walk heard "stop"
+t=24.541 §NL_VOICE walk end stop
+t=28.708 §HELP_SEARCH ask="How do I close a Sales Order?" lang=en_US window=143 action=CL process=193 cli="erp.close kind=Order number=<Document No>" howto=1000000 matched=["action:close","window:salesorder"] hits=window/143,process/193,howto/1000119,howto/1000028,howto/1000117
+t=28.714 §ERP_TALK typed spoken=yes reason=listening
+t=28.726 §HELP_SEARCH ask="How do I close a Sales Order?" lang=en_US window=143 action=CL process=193 cli="erp.close kind=Order number=<Document No>" howto=1000000 matched=["action:close","window:salesorder"] hits=window/143,process/193,howto/1000119,howto/1000028,howto/1000117
+t=28.726 §NL_VOICE say "Close: Finally close this transaction."
+t=28.726 §FILM_TTS start "Close: Finally close this transaction." dur=2.189
+t=30.914 §FILM_TTS end "Close: Finally close this transaction."
+t=32.518 §NL_VOICE snap heard="Menu" -> "Menu"
+t=32.518 §ERP_TALK menu focus=idmp-menu-filter
+t=32.518 §ERP_TALK menu
+t=32.518 §NL_VOICE say "Here is the menu."
+t=32.518 §FILM_TTS start "Here is the menu." dur=1.028
+t=33.544 §FILM_TTS end "Here is the menu."
+t=33.544 §NL_VOICE walk start n=12
+t=33.546 §NL_VOICE say "Do you want to open Business Partner?"
+t=33.546 §FILM_TTS start "Do you want to open Business Partner?" dur=1.777
+t=35.322 §FILM_TTS end "Do you want to open Business Partner?"
+t=35.322 §NL_VOICE walk ask 1/12 "open Business Partner"
+t=36.588 §NL_VOICE snap heard="shutdown" -> "shutdown"
+t=36.589 §NL_VOICE walk end exact term
+t=36.589 §ERP_TALK close armed
+t=36.589 §NL_VOICE say "Say it again to close everything."
+t=36.589 §FILM_TTS start "Say it again to close everything." dur=1.754
+t=38.339 §FILM_TTS end "Say it again to close everything."
+t=38.339 §NL_VOICE walk start n=12
+t=38.340 §NL_VOICE say "Do you want to open Business Partner?"
+t=38.341 §FILM_TTS start "Do you want to open Business Partner?" dur=1.777
+§FILM_SYNC node_on_ms=1796475094012 node_off_ms=1796475094516 footage_t0_ms=1796475094920
+t=0.002 §FILM_SHOT 0 the ERP desktop (GardenWorld, GardenAdmin) with the How To panel on the right
+t=0.906 §FILM_FACT tenant "GardenWorld · GardenWorld Admin · HQ"
+t=0.909 §FILM_SHOT 1a tap Pills
+t=1.619 §FILM_SHOT 1b tap the ? help door (ShowMe Help)
+t=2.529 §FILM_SHOT 1c close Pills
+t=3.037 §FILM_SHOT 1d tap Talk
+t=3.744 §FILM_FACT pill {"cls":"listening","txt":"Listening"}
+t=3.744 §FILM_WORKER say "Sales Order" dur=0.898
+t=6.241 §FILM_WORKER final "Sales Order" -> {"kind":"ran","term":"Sales Order"}
+t=6.241 §FILM_WORKER check "Sales Order" after_ask=0.000s OK
+t=6.245 §FILM_FACT card1 "WindowSales Order New ProcessCreate Sales Orders from Expense GuideSales Order Before you start. You need these first: Target Document Type (Document Type), Business Partner, Partner Location (Business Partner), Warehouse (Warehouse and Locators), Price List, Sales Representative (User), Payment Term. Do it. Fill the tabs in this order: Order, Order Line, Order Tax, Payment Schedule, POS Payment, then choose Complete. What Complete does. On Credit Order, Warehouse Order, POS Order (Prepay Order if Generate Shipment): also creates and completes the shipment POS Order, On Credit Order (Prepay Order if Generate Invoice): also creates the invoice Standard Order: reserves the ordered quantity; shipment and invoice are made next Quotation: reserves the quantity and creates nothing else Proposal: reserves nothing and creates nothing else Prepay Order: waits for a payment (status Waiting Payment) The next action offered is Close From iDempiere's own rules and its dictionary. More, and questions: Kernel ERP User Guide →"
+t=7.877 §FILM_SHOT the ERP asks: §NL_VOICE walk ask 1/10 "open Sales Order"
+t=8.376 §FILM_WORKER say "yes" dur=0.525
+t=10.516 §FILM_WORKER final "yes" -> {"kind":"walk","word":"yes"}
+t=10.517 §FILM_WORKER check "yes" after_ask=1.027s OK
+t=11.720 §FILM_FACT erp_state_after_open {"win":143,"openWins":1,"table":"C_Order","key":1500003,"docno":"IOT-HHS_Office_Federated-latest","newMode":false,"inlineForm":true,"roleOrgWhere":"AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)","roleId":102,"userId":101,"clientId":11,"rw":[103,107,108,109,110,111,112,113,114,115,116,117,118,120,121,122,123,125,127,128,129,130,131,132,134,135,137,138,139,140,141,142,143,144,146,147,149,150,152,153,154,158,159,160,161,162,163,167,168,169,170,172,174,175,176,178,180,181,183,184,185,186,188,189,191,192,193,194,195,196,197,198,201,203,204,205,206,207,208,210,212,213,215,216,217,218,220,221,223,224,227,228,229,232,233,234,235,236,237,238,239,240,241,242,243,244,245,247,248,249,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,379,380,383,384,386,387,388,50001,50002,50003,50004,50005,50006,50007,52001,52002,52003,53004,53005,53006,53007,53008,53009,53010,53011,53012,53013,53014,53016,53018,53020,53021,53022,53023,53024,53025,53026,53027,53028,53029,53032,53033,53034,53035,53036,53037,53038,53039,53040,53041,53042,53044,53045,53046,53047,53048,53049,53050,53051,53052,53053,53054,53057,53058,53059,53060,53061,53062,53064,53065,53068,53071,53073,53074,53078,53085,53086,53087,53097,53098,53099,53100,53101,53102,53104,53108,53109,53113,53114,53115,53116,53117,53118,53119,53120,53121,53124,53125,53127,53128,53134,53141,53142,53143,53144,53145,53149,53150,53152,53153,53154,53155,53156,53165,200001,200005,200006,200008,200009,200013,200015,200017,200018,200020,200022,200023,200024,200025,200026,200028,200029,200030,200031,200034,200036,200043,200044,200045,200046,200047,200048,200059,200061,200063,200073,200074,200083,200086,200089,200090,200095,200105,200109,200110,200111,200112,200113,200115,200116,200117,200118,200119,200120,200123,200128,200129,200130,200137,200138,200139,200140,200147,200148,200149,200150,200151,200158,1000000]}
+t=11.721 §FILM_FACT help_link §HELP_LINK window=143 onMenu=true
+t=12.334 §FILM_SHOT the ERP asks: §NL_VOICE walk ask 1/9 "new Sales Order"
+t=12.334 §FILM_SHOT the walk goes on after the window opened
+t=12.824 §FILM_WORKER say "Business Partner" dur=1.008
+t=15.480 §FILM_WORKER final "Business Partner" -> {"kind":"ran","term":"Business Partner"}
+t=15.481 §FILM_WORKER check "Business Partner" after_ask=1.510s OK
+t=15.484 §FILM_FACT card2 "WindowBusiness Partner New ReportBusiness Partner Detail GuideBusiness Partner Before you start. You need these first: Business Partner Group. Needed by. These documents ask for one: Sales Order, Purchase Order, Shipment (Customer), Payment and Receipt, Purchase Invoice and Credit/Debit Note, Material Receipt, Sales Invoice and Credit/Debit Note, Bank/Cash Transfer. Do it. Fill the tabs in this order: Business Partner, Contact (User), Location, Bank Account, Shipping Accounts, Customer Accounting, Vendor Accounting. From iDempiere's dictionary. Step 4 · Create a customer Open Business Partner (window 123) and click New record on the toolbar. Organization: pick your company's HQ, or * to share the record across organizations. Search Key: e.g. C-001. Name: e.g. Acme Retail Sdn Bhd. Business Partner Group: pick Standard, the group the setup created for your company. Tick Customer and click Save on the toolbar. More, and questions: Kernel ERP: Your First Setup →"
+t=17.278 §FILM_SHOT the ERP asks: §NL_VOICE walk ask 1/12 "open Business Partner"
+t=17.765 §FILM_WORKER say "no" dur=0.487
+t=18.261 §FILM_WORKER final "no" -> {"kind":"walk","word":"no"}
+t=18.261 §FILM_WORKER check "no" after_ask=0.987s OK
+t=18.771 §FILM_SHOT the ERP asks: §NL_VOICE walk ask 2/12 "new Business Partner"
+t=19.265 §FILM_WORKER say "yes" dur=0.525
+t=21.698 §FILM_WORKER final "yes" -> {"kind":"walk","word":"yes"}
+t=21.698 §FILM_WORKER check "yes" after_ask=1.025s OK
+t=23.505 §FILM_FACT erp_state_after_new {"win":123,"openWins":2,"table":"C_BPartner","key":null,"docno":null,"newMode":true,"inlineForm":true,"roleOrgWhere":"AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)","roleId":102,"userId":101,"clientId":11,"rw":[103,107,108,109,110,111,112,113,114,115,116,117,118,120,121,122,123,125,127,128,129,130,131,132,134,135,137,138,139,140,141,142,143,144,146,147,149,150,152,153,154,158,159,160,161,162,163,167,168,169,170,172,174,175,176,178,180,181,183,184,185,186,188,189,191,192,193,194,195,196,197,198,201,203,204,205,206,207,208,210,212,213,215,216,217,218,220,221,223,224,227,228,229,232,233,234,235,236,237,238,239,240,241,242,243,244,245,247,248,249,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,379,380,383,384,386,387,388,50001,50002,50003,50004,50005,50006,50007,52001,52002,52003,53004,53005,53006,53007,53008,53009,53010,53011,53012,53013,53014,53016,53018,53020,53021,53022,53023,53024,53025,53026,53027,53028,53029,53032,53033,53034,53035,53036,53037,53038,53039,53040,53041,53042,53044,53045,53046,53047,53048,53049,53050,53051,53052,53053,53054,53057,53058,53059,53060,53061,53062,53064,53065,53068,53071,53073,53074,53078,53085,53086,53087,53097,53098,53099,53100,53101,53102,53104,53108,53109,53113,53114,53115,53116,53117,53118,53119,53120,53121,53124,53125,53127,53128,53134,53141,53142,53143,53144,53145,53149,53150,53152,53153,53154,53155,53156,53165,200001,200005,200006,200008,200009,200013,200015,200017,200018,200020,200022,200023,200024,200025,200026,200028,200029,200030,200031,200034,200036,200043,200044,200045,200046,200047,200048,200059,200061,200063,200073,200074,200083,200086,200089,200090,200095,200105,200109,200110,200111,200112,200113,200115,200116,200117,200118,200119,200120,200123,200128,200129,200130,200137,200138,200139,200140,200147,200148,200149,200150,200151,200158,1000000]}
+t=23.506 §FILM_SHOT the ERP asks: §NL_VOICE walk ask 1/12 "open Business Partner"
+t=23.972 §FILM_WORKER say "stop" dur=0.561
+t=24.541 §FILM_WORKER final "stop" -> {"kind":"walk","word":"stop"}
+t=24.542 §FILM_WORKER check "stop" after_ask=1.061s OK
+t=25.150 §FILM_SHOT 4a tap the How To box rect=[1576,320,329,39]
+t=25.723 §FILM_KEY i=0 char="H"
+t=25.807 §FILM_KEY i=1 char="o"
+t=25.893 §FILM_KEY i=2 char="w"
+t=25.972 §FILM_KEY i=3 char=" "
+t=26.051 §FILM_KEY i=4 char="d"
+t=26.177 §FILM_KEY i=5 char="o"
+t=26.257 §FILM_KEY i=6 char=" "
+t=26.336 §FILM_KEY i=7 char="I"
+t=26.416 §FILM_KEY i=8 char=" "
+t=26.500 §FILM_KEY i=9 char="c"
+t=26.635 §FILM_KEY i=10 char="l"
+t=26.721 §FILM_KEY i=11 char="o"
+t=26.810 §FILM_KEY i=12 char="s"
+t=26.889 §FILM_KEY i=13 char="e"
+t=26.970 §FILM_KEY i=14 char=" "
+t=27.099 §FILM_KEY i=15 char="a"
+t=27.179 §FILM_KEY i=16 char=" "
+t=27.271 §FILM_KEY i=17 char="S"
+t=27.351 §FILM_KEY i=18 char="a"
+t=27.435 §FILM_KEY i=19 char="l"
+t=27.570 §FILM_KEY i=20 char="e"
+t=27.657 §FILM_KEY i=21 char="s"
+t=27.742 §FILM_KEY i=22 char=" "
+t=27.828 §FILM_KEY i=23 char="O"
+t=27.906 §FILM_KEY i=24 char="r"
+t=28.035 §FILM_KEY i=25 char="d"
+t=28.114 §FILM_KEY i=26 char="e"
+t=28.198 §FILM_KEY i=27 char="r"
+t=28.284 §FILM_KEY i=28 char="?"
+t=28.675 §FILM_SHOT 4b Enter
+t=29.078 §FILM_FACT typed_card "WindowSales Order New ProcessGenerate PO from Sales Order ActionClose — Finally close this transaction. It cannot be re-activated. Allowed when the document is: Completed, Waiting Payment CLIerp.close kind=Order number=<Document No> GuideSales Order Before you start. You need these first: Target Document Type (Document Type), Business Partner, Partner Location (Business Partner), Warehouse (Warehouse and Locators), Price List, Sales Representative (User), Payment Term. Do it. Fill the tabs in this order: Order, Order Line, Order Tax, Payment Schedule, POS Payment, then choose Complete. What Complete does. On Credit Order, Warehouse Order, POS Order (Prepay Order if Generate Shipment): also creates and completes the shipment POS Order, On Credit Order (Prepay Order if Generate Invoice): also creates the invoice Standard Order: reserves the ordered quantity; shipment and invoice are made next Quotation: reserves the quantity and creates nothing else Proposal: reserves nothing and creates nothing else Prepay Order: waits for a payment (status Waiting Payment) The next action offered is Close From iDempiere's own rules and its dictionary. More, and questions: Kernel ERP User Guide →"
+t=29.078 §FILM_FACT typed_spoken §ERP_TALK typed spoken=yes reason=listening
+t=29.078 §FILM_FACT typed_say §NL_VOICE say "Close: Finally close this transaction."
+t=31.829 §FILM_WORKER say "Menu" dur=0.671
+t=33.546 §FILM_WORKER final "Menu" -> {"kind":"ran","term":"Menu"}
+t=33.546 §FILM_WORKER check "Menu" after_ask=0.000s OK
+t=35.338 §FILM_SHOT the ERP asks: §NL_VOICE walk ask 1/12 "open Business Partner"
+t=35.348 §FILM_FACT menu_state {"win":123,"openWins":2,"table":"C_BPartner","key":null,"docno":null,"newMode":true,"inlineForm":true,"roleOrgWhere":"AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)","roleId":102,"userId":101,"clientId":11,"rw":[103,107,108,109,110,111,112,113,114,115,116,117,118,120,121,122,123,125,127,128,129,130,131,132,134,135,137,138,139,140,141,142,143,144,146,147,149,150,152,153,154,158,159,160,161,162,163,167,168,169,170,172,174,175,176,178,180,181,183,184,185,186,188,189,191,192,193,194,195,196,197,198,201,203,204,205,206,207,208,210,212,213,215,216,217,218,220,221,223,224,227,228,229,232,233,234,235,236,237,238,239,240,241,242,243,244,245,247,248,249,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,379,380,383,384,386,387,388,50001,50002,50003,50004,50005,50006,50007,52001,52002,52003,53004,53005,53006,53007,53008,53009,53010,53011,53012,53013,53014,53016,53018,53020,53021,53022,53023,53024,53025,53026,53027,53028,53029,53032,53033,53034,53035,53036,53037,53038,53039,53040,53041,53042,53044,53045,53046,53047,53048,53049,53050,53051,53052,53053,53054,53057,53058,53059,53060,53061,53062,53064,53065,53068,53071,53073,53074,53078,53085,53086,53087,53097,53098,53099,53100,53101,53102,53104,53108,53109,53113,53114,53115,53116,53117,53118,53119,53120,53121,53124,53125,53127,53128,53134,53141,53142,53143,53144,53145,53149,53150,53152,53153,53154,53155,53156,53165,200001,200005,200006,200008,200009,200013,200015,200017,200018,200020,200022,200023,200024,200025,200026,200028,200029,200030,200031,200034,200036,200043,200044,200045,200046,200047,200048,200059,200061,200063,200073,200074,200083,200086,200089,200090,200095,200105,200109,200110,200111,200112,200113,200115,200116,200117,200118,200119,200120,200123,200128,200129,200130,200137,200138,200139,200140,200147,200148,200149,200150,200151,200158,1000000]}
+t=35.351 §FILM_FACT menu_focus {"id":"idmp-menu-filter","lit":false}
+t=35.823 §FILM_WORKER say "shutdown" dur=0.752
+t=38.341 §FILM_WORKER final "shutdown" -> {"kind":"ran","term":"shutdown"}
+t=38.341 §FILM_WORKER check "shutdown" after_ask=1.253s OK
+t=39.941 §FILM_SHOT end of the footage
+§FILM_SYNC footage_end_ms=1796475134861 footage_s=39.941

@@ -1,0 +1,631 @@
+t=-9.658 §CAPS phone=true touch=true narrow=true fsAccess=true
+t=-9.647 §INPUTREG ready (facade over scene.js focus state)
+t=-9.579 §WH-WALK loaded (data-gated pick-walk lens, SPATIAL_PICKING_SPEC §S-3..§S-5)
+t=-9.572 §KERNEL_OPS_LOADED v13 (W-CHAIN/W-SIGN/G-IDENTITY/W-OPGROUP/W-RATE-INPUT/W-BLUE-FUTURE/W-EMIT/T6-persist-guard/T2-content-sign/T7-incremental/W-OPLOG-APPEND)
+t=-9.548 §TRL_DETECT src=browser req=- code=en_US
+t=-9.548 §TRL_LANGDIR locale=en_US lang=en dir=ltr
+t=-9.547 §RATE_LOCALE_MAP locale=en_US template=rsmeans2024_us
+t=-9.527 §HIST_CONFIGURE source=viewer depth=high host=status-bar-wrap treeKey=bim.hist.tree.buildings_HHS_Office_Federated_extracted.db.s1796467853608
+t=-9.527 §HIST_LIST n=0 cursor=-1 
+t=-9.527 §HIST_SESSION id=s1796467853608 reHome=false treeKey=bim.hist.tree.buildings_HHS_Office_Federated_extracted.db.s1796467853608 dots=0
+t=-9.527 §HIST_WRAP commitOp wrapped
+t=-9.526 §EVT SNIFF|on — recording every §act, deny-filtered
+t=-9.526 §HIST_TAP_WIRED fields(ghost,xray,cam,section,palette,clash) + sniffer ON + bar SUBSCRIBES tap — one symmetric line each
+t=-9.526 §WHOLE-MOUNT page=viewer rootPrefix="../" mode=whole
+t=-9.526 §WHOLE-LANDED page=viewer origin=http://127.0.0.1:43767 db=buildings/HHS_Office_Federated_extracted.db ghost=0 sess=none reHome=false
+t=-9.526 §UNIVERSAL_HISTORY_LOADED v3 (viewer adapter on shared HistoryBar)
+t=-9.515 §CORE_EDGE set by=viewer.html nowMs=Y uuid=Y perfMs=Y
+t=-9.509 §ROOM-WALKER module loaded, version=v3 (§LOCAL-FRAME + §RASTER-EPS + §CONTAINMENT-ALIAS, post-§SUSPECT-LARGE)
+t=-9.507 §LEVEL_DERIVE module loaded
+t=-9.506 §LOC_AXIS module loaded
+t=-9.502 §DLOD_NAV_READY pill=off engaged=false
+t=-9.487 §SCHEDULE_AUTHOR_LOADED v8
+t=-9.472 §CONNECT broker loaded v1 (channels: selection/timeline/identity + toggle)
+t=-9.470 §MAIN_JS v38 loaded — S287b single-owner render loop
+t=-9.467 §BUILD_VERSION (no active controller yet — reload once to confirm)
+t=-9.465 §SW_REG_FAIL TypeError: Cannot read properties of undefined (reading 'scope')
+    at http://127.0.0.1:43767/viewer/viewer.html?db=buildings/HHS_Office_Federated_extracted.db:1338:54
+t=-9.465 §DESK_GATE phone=true runs=33 files=118 written=0
+t=-9.458 §TRL_LABELS locale=en_US keys=1151 src=fetched translated=13 untranslated=1138
+t=-9.458 §SCHEMA_HIERARCHY_LOADED classes=1006
+t=-9.458 §TRL_LOADED fetched locale=en_US keys=25
+t=-9.437 §RATES_JSON loaded=json rules=58 labor=28 nameOverrides=8
+t=-9.435 §SCHEMA_HIERARCHY_LOADED classes=1006
+t=-9.433 §COST_LOCAL_CUR locale=en_US pack=rsmeans2024_us cur=USD cur2=RM per_cur2=0.26
+t=-9.431 §RATE_PACK_SEQUENCE_IGNORED pack=rsmeans2024_us rows=49 differing=14 (rates/sequence_rules.json is the trade order)
+t=-9.431 §QTO_RATES_LOADED template=rsmeans2024_us classes=50 cur=USD misc=180/EA words=language source=RS Means Building Construction Cost Data 2024
+t=-9.398 §UPGRADE_THREE local WebGPU ESM loaded r=186 WebGPURenderer=function
+t=-9.398 §UPGRADE_THREE_DONE r=186 ms=258 BatchedMesh=function
+t=-9.398 §COLOR_MGMT enabled=false
+t=-9.376 §UPGRADE_ORBIT local ESM loaded
+t=-9.376 §UPGRADE_ORBIT_DONE ms=23 OrbitControls=function
+t=-9.376 §UPGRADE_API_CHECK BatchedMesh=function InstancedMesh=function BufferGeometry=function WebGLRenderer=undefined NeutralToneMapping=7 SRGBColorSpace=srgb
+t=-9.375 §BVH_LOADING importing three-mesh-bvh@0.8.0 from common/lib (vendored, offline)...
+t=-9.364 §BVH_FETCHED ms=12 exports=AVERAGE,BVHShaderGLSL,CENTER,CONTAINED,ExtendedTriangle,FloatVertexAttributeTexture,INTERSECTED,IntVertexAttributeTexture,MeshBVH,MeshBVHHelper,MeshBVHUniformStruct,NOT_INTERSECTED,OrientedBox,SAH,StaticGeometryGenerator,UIntVertexAttributeTexture,VertexAttributeTexture,acceleratedRaycast,computeBatchedBoundsTree,computeBoundsTree,disposeBatchedBoundsTree,disposeBoundsTree,estimateMemoryInBytes,getBVHExtremes,getJSONStructure,getTriangleHitPointInfo,shaderDistanceFunction,shaderIntersectFunction,shaderStructs,validateBounds
+t=-9.364 §BVH_INIT three-mesh-bvh v0.8.0 monkey-patch applied in 12ms
+t=-9.360 §BVH_SELFTEST boundsTree=true
+t=-9.342 §BOOT_T initViewer_ms=359
+t=-9.342 §CLASH_REQUEST_FLAG on=0 source=default
+t=-9.336 §SHEETJS_DEFER phone — loads with the Issues panel
+t=-9.319 §S277b_RENDERER WebGLRenderer r184 (WebGPU deferred)
+t=-9.318 §RENDERER_CAPS multi_draw=on (fast batched path) gpu=ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+t=-9.318 §GPU_BASELINE_INIT gpu=ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) multi_draw=true
+t=-9.317 §TONEMAPPING type=ACESFilmic exposure=0.45
+t=-9.297 §SKY_SHADER loaded — Preetham r184 (hidden until Shadow H or TM sun)
+t=-9.272 §ENV_MAP Sky-based atmospheric env map ready (per-material, not scene.environment)
+t=-9.271 §LENSFLARE loaded — disc + halo sprites
+t=-9.269 §EFFECTS_SKIP mobile — direct render only
+t=-9.267 §HELPERS_READY collectMeshes+filterInstancedMesh+dbQuery+reportBug+QR+snags
+t=-9.262 §SURFACE_RULES ON (default; ?surf=off for the previous look)
+t=-9.257 §SHEET_TOPLAYER on
+t=-9.257 §SHEET_READY adapters=cmd-palette,whole-hist-panel,clash-matrix,clash-list,issues-panel
+t=-9.255 §COLOR_PALETTE built with bim-panel + icon slider rows
+t=-9.255 §PILL_AUDIT ids_checked=7 collisions=[xray,section,sunglass,fly,shadow,bg,grid2d] removed=[xray,section,sunglass,fly,shadow,bg,grid2d] (dead overflow-menu registration removed — canonical path = pill_builder.js _actions/_sync)
+t=-9.254 §UI_PILL rendered=true icons=0 total=0
+t=-9.252 §SHADOW_GROUND_SWATCH key=off
+t=-9.252 §VISUALFX_EXTEND rows=4
+t=-9.251 §PILL_BUILDER ready actions=46 layout=rail
+t=-9.251 §MOBILE_BAR_READY actions=46
+t=-9.247 §ESCAPE_ROUTE_INIT wired stride=0.75m (uncited) walk=1.19m/s (SFPE, cited) window=orbit[0.15..0.7000000000000001] draw=0.7 fade=0.1 easeA=1.2 (no allocation until build)
+t=-9.247 §SUN_PATH ready — NOAA low-precision solar position, offline, no network
+t=-9.245 [TOUR] §TOUR_VERSION v19 (timeline-scrub + highlight-first + SUSPECT_OPEN + wall-legal room-spine bridge + A* polyline flight + no lift-door entrance — FLY_TOUR_CORRIDOR_GRAPH.md)
+t=-9.242 §MEASURE_VERSION S245e-v1
+t=-9.241 §CLASH_MATRIX_INIT loaded
+t=-9.241 §CLASH_NARROW_INIT wired (no allocation until qualifyRows) triPairCap=4096 obbEps=0.000001 vertCap=4096 (§MESH_OVERLAP_DEPTH on)
+t=-9.240 §CLASH_LABELS_INIT wired topN=8 rankMarginM=0.6 fade=0.5s text=A:rgb(255,133,129)/B:rgb(137,176,255) (marker colours tinted 0.45 toward white) weight=700 plate=rgba(0,0,0,0.45) leader=rgba(255,255,255,0.92)+halo rgba(0,0,0,0.55) (no allocation until update)
+t=-9.239 §CLASH_REPORT_MODULE loaded
+t=-9.239 §CLASH_SNAG_MODULE loaded
+t=-9.238 [S210] §SITECAM_INIT textBtn=removed
+t=-9.237 §SHARE_LOADED share.js v2 (S265 Phase 3 — navigator.share + buildShareUrl)
+t=-9.236 §CONNECT register surface=viewer inst=inst-mqh9sm2
+t=-9.234 [S211] §NLP_INIT voice=true
+t=-9.233 [NLP2026] §NL_PORT hello building=null elements=null dbUrl=http://127.0.0.1:43767/viewer/buildings/HHS_Office_Federated_extracted.db
+t=-9.232 [S211] §NLP_READY patterns=8 voice=true
+t=-9.232 §GHOSTGLASS_READY
+t=-9.231 [S274] §ERROR_REPORTER_READY max=3 toasts/session
+t=-9.231 §4D_CHANNEL_READY listener=viewer
+t=-9.231 §RENDER_LOOP start total=1
+t=-9.222 [S203] §QUOTA available=1979MB used=0MB
+t=-9.217 §SHADER_ASYNC run=1 programs_added=3 ms=4 streaming=false
+t=-9.215 §PILL_SYNC synced=5
+t=-9.214 [S203] §PERSIST granted=false — cache is best-effort, browser may evict
+t=-8.287 §IDLE_GATE park — rAF chain stopped (self-parking, 0 frames) parks=1
+t=-8.286 §PANEL_REGISTER id=toolbar hasNav=true hasClose=false totalPanels=1 allIds=[toolbar]
+t=-8.286 §LISTNAV_WIRE panel=toolbar
+t=-8.286 §PANEL_REGISTER id=section hasNav=true hasClose=true totalPanels=2 allIds=[toolbar,section]
+t=-8.286 §LISTNAV_WIRE panel=section
+t=-8.286 §PANEL_REGISTER id=sunglass hasNav=true hasClose=true totalPanels=3 allIds=[toolbar,section,sunglass]
+t=-8.286 §LISTNAV_WIRE panel=sunglass
+t=-8.286 §PANELS_INIT static panels registered
+t=-8.286 §SHORTCUT key=2 status=ok target=open2DPlans
+t=-8.286 §SHORTCUT key=4 status=ok target=export4D5D
+t=-8.286 §SHORTCUT key=+ status=ok target=_zoomStep
+t=-8.286 §SHORTCUT key=- status=ok target=_zoomStep
+t=-8.285 §SHORTCUT key=x status=ok target=console.log
+t=-8.285 §SHORTCUT key=f status=ok target=openFindPanel
+t=-8.285 §SHORTCUT key=j status=ok target=_pillRun
+t=-8.285 §SHORTCUT key=p status=ok target=toggleSunglass
+t=-8.285 §SHORTCUT key=t status=ok target=_pillRun
+t=-8.285 §SHORTCUT key=z status=ok target=UniversalHistory.toggleOpen
+t=-8.285 §SHORTCUT key=w status=ok target=WholeHistory.toggleOpen
+t=-8.285 §SHORTCUT key=l status=ok target=toggleFlyAround
+t=-8.285 §SHORTCUT key=o status=ok target=toggleDlodNav
+t=-8.285 §SHORTCUT key=v status=ok target=_pillRun
+t=-8.285 §SHORTCUT key=s status=ok target=screenshot
+t=-8.285 §SHORTCUT key=n status=ok target=toggleNightMode
+t=-8.285 §SHORTCUT key=b status=ok target=toggleBackground
+t=-8.285 §SHORTCUT key=i status=ok target=toggleIssues
+t=-8.285 §SHORTCUT key=h status=ok target=toggleShadow
+t=-8.284 §SHORTCUT key=c status=ok target=_panels.splice
+t=-8.284 §SHORTCUT key=m status=ok target=toggleMeasure
+t=-8.284 §SHORTCUT key=r status=ok target=isCivilModel
+t=-8.284 §SHORTCUT key=a status=ok target=resetCamOrbit
+t=-8.284 §SHORTCUT key=q status=ok target=toggleCamPivot
+t=-8.284 §SHORTCUT key=Ctrl+S status=ok target=saveModelDb
+t=-8.284 §SHORTCUT key=Ctrl+O status=ok target=openModelDb
+t=-8.284 §SHORTCUT key== status=ok target=_openSettingsPanel
+t=-8.284 §SHORTCUT key=/ status=ok target=quickShare
+t=-8.284 §SHORTCUT key=' status=ok target=toggleHoverName
+t=-8.284 §SHORTCUT key=. status=ok target=toggleMobilePill
+t=-8.284 §SHORTCUT key=y status=ok target=_pillRun
+t=-8.284 §SHORTCUT key=e status=ok target=_pillRun
+t=-8.283 §SHORTCUT key=d status=ok target=_pillRun
+t=-8.283 §SHORTCUT key=u status=ok target=_pillRun
+t=-8.283 §SHORTCUT key=k status=ok target=_pillRun
+t=-8.283 §SHORTCUT_AUDIT total=35 ok=35 inline=0 dead=0 deadKeys=-
+t=-8.283 §SCRIPT_DUP_AUDIT total=192 dup=0
+t=-8.282 §PILLKEY id=save key=Ctrl+S status=own-listener
+t=-8.282 §PILLKEY id=open key=Ctrl+O status=own-listener
+t=-8.280 §PILLKEY id=find key=f status=ok
+t=-8.280 §PILLKEY id=roleFilter key=d status=ok
+t=-8.280 §PILLKEY id=help key=F1 status=own-listener
+t=-8.280 §PILLKEY id=worldhist key=w status=ok
+t=-8.280 §PILLKEY id=docHist key=z status=ok
+t=-8.280 §PILLKEY id=share key=/ status=ok
+t=-8.275 §PILLKEY id=measure key=m status=ok
+t=-8.275 §PILLKEY id=roadstd key=j status=ok
+t=-8.275 §PILLKEY id=roadreport key=r status=ok
+t=-8.275 §PILLKEY id=ew key=u status=ok
+t=-8.275 §PILLKEY id=rw key=k status=ok
+t=-8.275 §PILLKEY id=clash key=c status=ok
+t=-8.275 §PILLKEY id=sanity key=y status=ok
+t=-8.275 §PILLKEY id=egress key=e status=ok
+t=-8.275 §PILLKEY id=xray key=Alt+Z status=own-listener
+t=-8.275 §PILLKEY id=tm key=t status=ok
+t=-8.275 §PILLKEY id=section key=x status=ok
+t=-8.274 §PILLKEY id=background key=b status=ok
+t=-8.274 §PILLKEY id=night key=n status=ok
+t=-8.274 §PILLKEY id=palette key=p status=ok
+t=-8.274 §PILLKEY id=shadow key=h status=ok
+t=-8.274 §PILLKEY id=gi-preview key=Alt+G status=own-listener
+t=-8.274 §PILLKEY id=fly key=l status=ok
+t=-8.274 §PILLKEY id=dlodnav key=o status=ok
+t=-8.274 §PILLKEY id=report key=4 status=ok
+t=-8.274 §PILLKEY id=issues key=i status=ok
+t=-8.274 §PILLKEY id=fullscreen key=F11 status=own-listener
+t=-8.274 §PILLKEY id=precision key=Caps Lock status=own-listener
+t=-8.274 §PILLKEY id=cam-reset key=a status=ok
+t=-8.274 §PILLKEY id=cam-pivot key=q status=ok
+t=-8.273 §PILLKEY id=audio key=v status=ok
+t=-8.273 §PILLKEY id=settings key== status=ok
+t=-8.273 §PILLKEY_AUDIT keyed=34 ok=27 missing=0 clash=0 other-tool=0 own-listener=7
+t=-8.267 [S192] §DB_SPLIT_DETECT meta=buildings/HHS_Office_Federated_meta.db geo=buildings/HHS_Office_Federated_geo.db found=false
+t=-8.213 [S260] §DB_SIZE_CHECK size=0MB src=network
+t=-8.209 [S281] §POSITIONS_SKIP single-DB — sidecar not found: 404; full download
+t=-8.208 [S203] §CACHE_MISS_READ url=HHS_Office_Federated_extracted.db — not in IDB, will fetch
+t=-7.835 [S203] §CACHE_WRITE_OK url=HHS_Office_Federated_extracted.db size=72.1MB
+t=-7.822 §DB_LOAD_STEP fetched bytes=75579392
+t=-7.821 §DB_LOAD_STEP patch-fetch buildings/patches/HHS_Office_Federated_extracted.db.sql
+t=-7.821 §DB_LOAD_STEP patch-response status=200
+t=-7.654 [S203] §PATCH_APPLY HHS_Office_Federated_extracted.db applied (355646 bytes, 2244 statements, 5 chunk(s)) from buildings/patches/HHS_Office_Federated_extracted.db.sql
+t=-7.654 §LIGHT_FIELD_PATCH none HHS_Office_Federated_extracted.db (404)
+t=-7.654 §PATCH_QTO_NONE HHS_Office_Federated_extracted.db (404)
+t=-7.609 §PATCH_CHAIN opens=1 exports=1 patches=1 bytesIn=75579392 bytesOut=75890688
+t=-7.609 §DB_LOAD_STEP patched bytes=75890688
+t=-7.609 §DB_LOAD_STEP opening
+t=-7.561 §DB_LOAD_STEP opened
+t=-7.457 [S203] §NOGEO_COMPOSE composed=41 ms=103 (aggregate-parent elements, transform_source=composed_aggregate, union bbox of real AGGREGATES children)
+t=-7.457 §DB_LOAD_STEP ghosts composed
+t=-7.456 [S192] §DB_LOADED size=72MB
+t=-7.456 §CENTRES_QUERY A.db=true tables=[{"columns":["name"],"values":[["project_metadata"],["elements_meta"],["element_transforms"],["element_instances"],["component_geometries"],["schedules"],["tasks"],["task_sequences"],["task_elements"],["qto_cache"],["spatial_structure"],["rel_contained_in_space"],["storey_walkable_raster"],["rel_aggregates"]]}]
+t=-7.443 §CENTRES_RESULT rows=1 bldCol=true first=["HHS_Office_Federated",6880,9.323474714475001,10.093194256466889,5.798496776020917]
+t=-7.443 [S192] §BOOTSTRAP centres=1
+t=-7.443 §FOG_DENSITY env=100m density=0.00400
+t=-7.431 [S261b] §SINGLE_DB_HUD building=HHS_Office_Federated
+t=-7.431 [S192] §OFFSET ifc=(9, 10, 6)
+t=-7.424 §GROUND_DOOR_CHECK storey=Level 1 doorMode=0.00 (36 doors) consistent
+t=-7.424 §GROUND_Y src=gf-storey-slab(Level 1) z=-0.21 y=-6.00
+t=-7.424 [S200] §GROUND_INIT y=-6.0 visible=false
+t=-7.424 §PROV-TOTALS provisional=0 totals unchanged
+t=-7.408 §FRAME_ROBUST n=6880 minmax=68x55x15m p2-98=62x54x10m ratio=1.09 KEEP min/max
+t=-7.407 §FOG_DENSITY env=68m density=0.00400
+t=-7.407 §RENDER_LOOP start total=2
+t=-7.407 [S203] §CAMERA envelope=68x55x15m dist=102m
+t=-7.406 [S204] §TRUE_NORTH 0° (source=default_zero) — the bearing of MODEL north measured from TRUE north; sitecam/walk rotate by this
+t=-7.406 [S204] §GEOREF_SITE lat=48.133 lon=11.583 elev=0m (source=ifc_site)
+t=-7.406 [S192] §DS_AUTO_START bld=HHS_Office_Federated dist=87m
+t=-7.405 §MATNAME_COL present=true
+t=-7.187 §DUP_SHELL building=HHS_Office_Federated candidates=179 hidden=142 verdicts={"hidden":143,"chain":36} of=6839 ms=165 meshesRead=80
+t=-7.187 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk0L hidden=3XrBtx9eX7mQE6EqWHPk0a cls=IfcWallStandardCase aabb=1 iou=1 verdict=hidden
+t=-7.187 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPetZ hidden=3XrBtx9eX7mQE6EqWHPeor cls=IfcSlab aabb=1 iou=1 verdict=hidden
+t=-7.186 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfzz hidden=1UDlgEuSLAZ9OyOKOB0RyW cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.186 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfyZ hidden=0LmR_Oafz6LvpHnBLJOGi$ cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.186 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPewN hidden=1$UpvIQGr26fVMILiVqtc2 cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.186 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfyN hidden=1jed26F8H3FxTh6lLUYuEv cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.186 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfP1 hidden=1pRtBSu0z4P8EpNQWS3r92 cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.186 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfPB hidden=3o_GCmRPz11O5gf8DTu4ei cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.182 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfO3 hidden=30YWKXSvjEyQ6w7ZaT9cBV cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfD9 hidden=1ewKZc1VfEbR5acgrNkAU_ cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfDc hidden=31fSe3l6j2ExKGjZ$j7S8K cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfCV hidden=1VI5HV9EbDl9LToxMlyCcq cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfCq hidden=0lKZdaAjTCjBh_cVCMRZrh cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfCi hidden=2y9$$_hFLFsxMKVMWirDjC cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfB4 hidden=2$g3en0DTA0gRv25KAgQsm cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfBy hidden=1Jil894uX328zr$s_sQLvj cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfAK hidden=0Z1xu3E5b8zPJTx3GNZg8Y cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfAC hidden=0TgQK$gCn8wu43pHf2VHup cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf1Q hidden=2y28eH4S1E5fnglVo814qi cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk2z hidden=3XrBtx9eX7mQE6EqWHPf$5 cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk2z hidden=3XrBtx9eX7mQE6EqWHPf_J cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1T hidden=3XrBtx9eX7mQE6EqWHPf$A cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1T hidden=3XrBtx9eX7mQE6EqWHPf_G cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk12 hidden=3XrBtx9eX7mQE6EqWHPf$B cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk12 hidden=3XrBtx9eX7mQE6EqWHPf_H cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk13 hidden=3XrBtx9eX7mQE6EqWHPf$8 cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk13 hidden=3XrBtx9eX7mQE6EqWHPf_M cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk10 hidden=3XrBtx9eX7mQE6EqWHPf$9 cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk10 hidden=3XrBtx9eX7mQE6EqWHPf_N cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk17 hidden=3XrBtx9eX7mQE6EqWHPf$E cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk17 hidden=3XrBtx9eX7mQE6EqWHPf_K cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk14 hidden=3XrBtx9eX7mQE6EqWHPf$F cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk14 hidden=3XrBtx9eX7mQE6EqWHPf_L cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.181 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk15 hidden=3XrBtx9eX7mQE6EqWHPf$C cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk15 hidden=3XrBtx9eX7mQE6EqWHPf_Q cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1A hidden=3XrBtx9eX7mQE6EqWHPf$D cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1A hidden=3XrBtx9eX7mQE6EqWHPf_R cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk19 hidden=3XrBtx9eX7mQE6EqWHPf$o cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk19 hidden=3XrBtx9eX7mQE6EqWHPf_O cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1E hidden=3XrBtx9eX7mQE6EqWHPf$p cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1E hidden=3XrBtx9eX7mQE6EqWHPf_P cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1F hidden=3XrBtx9eX7mQE6EqWHPf$m cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1F hidden=3XrBtx9eX7mQE6EqWHPf_U cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1C hidden=3XrBtx9eX7mQE6EqWHPf$n cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1C hidden=3XrBtx9eX7mQE6EqWHPf_V cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1p hidden=3XrBtx9eX7mQE6EqWHPf$s cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.179 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1p hidden=3XrBtx9eX7mQE6EqWHPf_S cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1m hidden=3XrBtx9eX7mQE6EqWHPf$t cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1m hidden=3XrBtx9eX7mQE6EqWHPf_T cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1n hidden=3XrBtx9eX7mQE6EqWHPf$q cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1n hidden=3XrBtx9eX7mQE6EqWHPf_2 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1s hidden=3XrBtx9eX7mQE6EqWHPf$r cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1s hidden=3XrBtx9eX7mQE6EqWHPf_3 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1r hidden=3XrBtx9eX7mQE6EqWHPf$w cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1r hidden=3XrBtx9eX7mQE6EqWHPf_0 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1w hidden=3XrBtx9eX7mQE6EqWHPf_1 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1x hidden=3XrBtx9eX7mQE6EqWHPf$u cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1x hidden=3XrBtx9eX7mQE6EqWHPf_6 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1u hidden=3XrBtx9eX7mQE6EqWHPf$v cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1u hidden=3XrBtx9eX7mQE6EqWHPf_7 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1$ hidden=3XrBtx9eX7mQE6EqWHPf$_ cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1$ hidden=3XrBtx9eX7mQE6EqWHPf_4 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1y hidden=3XrBtx9eX7mQE6EqWHPf$$ cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1y hidden=3XrBtx9eX7mQE6EqWHPf_5 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1z hidden=3XrBtx9eX7mQE6EqWHPf$y cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1z hidden=3XrBtx9eX7mQE6EqWHPf_A cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1Y hidden=3XrBtx9eX7mQE6EqWHPf$z cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1Y hidden=3XrBtx9eX7mQE6EqWHPf_B cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1Z hidden=3XrBtx9eX7mQE6EqWHPf$Y cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1Z hidden=3XrBtx9eX7mQE6EqWHPf_8 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1W hidden=3XrBtx9eX7mQE6EqWHPf$Z cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1W hidden=3XrBtx9eX7mQE6EqWHPf_9 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1X hidden=3XrBtx9eX7mQE6EqWHPf$W cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1c hidden=3XrBtx9eX7mQE6EqWHPf$X cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1c hidden=3XrBtx9eX7mQE6EqWHPf_E cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1d hidden=3XrBtx9eX7mQE6EqWHPf$c cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1d hidden=3XrBtx9eX7mQE6EqWHPf_F cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1a hidden=3XrBtx9eX7mQE6EqWHPf$d cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1a hidden=3XrBtx9eX7mQE6EqWHPf_C cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1b hidden=3XrBtx9eX7mQE6EqWHPf$a cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1b hidden=3XrBtx9eX7mQE6EqWHPf_D cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1g hidden=3XrBtx9eX7mQE6EqWHPf$b cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1g hidden=3XrBtx9eX7mQE6EqWHPf_o cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1h hidden=3XrBtx9eX7mQE6EqWHPf$g cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1h hidden=3XrBtx9eX7mQE6EqWHPeEY cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1e hidden=3XrBtx9eX7mQE6EqWHPf$h cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1e hidden=3XrBtx9eX7mQE6EqWHPf_p cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1f hidden=3XrBtx9eX7mQE6EqWHPf$e cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1f hidden=3XrBtx9eX7mQE6EqWHPf_m cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1k hidden=3XrBtx9eX7mQE6EqWHPf$f cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1k hidden=3XrBtx9eX7mQE6EqWHPf_n cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1l hidden=3XrBtx9eX7mQE6EqWHPf$k cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1l hidden=3XrBtx9eX7mQE6EqWHPf_s cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.178 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1i hidden=3XrBtx9eX7mQE6EqWHPf$l cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.177 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1i hidden=3XrBtx9eX7mQE6EqWHPf_t cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.177 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1j hidden=3XrBtx9eX7mQE6EqWHPf$i cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.177 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1j hidden=3XrBtx9eX7mQE6EqWHPf_q cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.177 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk0I hidden=3XrBtx9eX7mQE6EqWHPf$j cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.177 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk0I hidden=3XrBtx9eX7mQE6EqWHPf_r cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.177 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk0J hidden=3XrBtx9eX7mQE6EqWHPf_I cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-7.177 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk0J hidden=3XrBtx9eX7mQE6EqWHPf_w cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-7.177 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$5 hidden=3XrBtx9eX7mQE6EqWHPf_J cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.177 §DUP_SHELL_PAIR kept=1VRPjB8Jn9dQHDn0L367Jp hidden=3NmVdhh1f0xQ6FcFIJVcEU cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.177 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$A hidden=3XrBtx9eX7mQE6EqWHPf_G cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.177 §DUP_SHELL_PAIR kept=1ccxsBeDj27uJwVSfQnBYe hidden=2uj2F8REHEPwZbC$f1Xeig cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.177 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$B hidden=3XrBtx9eX7mQE6EqWHPf_H cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.177 §DUP_SHELL_PAIR kept=3r8jcNjznEnfTFcylDExA6 hidden=1r_zxmwRDCJ9UurTCJTbOu cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.176 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$8 hidden=3XrBtx9eX7mQE6EqWHPf_M cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.176 §DUP_SHELL_PAIR kept=0B48KUb_f7Og5ZmS9QkV$8 hidden=1KMk_yBzr2deLjbhjAfjaB cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.176 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$9 hidden=3XrBtx9eX7mQE6EqWHPf_N cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.176 §DUP_SHELL_PAIR kept=3PvN0S4_r3z9aXRqgoLvMR hidden=0cA4Yxhw915f7ysYopZQik cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.176 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$E hidden=3XrBtx9eX7mQE6EqWHPf_K cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.176 §DUP_SHELL_PAIR kept=3nZH6eql97xPL136dx1qMQ hidden=3qcmfNvOj17R2AmJmoAOqY cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.176 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$F hidden=3XrBtx9eX7mQE6EqWHPf_L cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.176 §DUP_SHELL_PAIR kept=3mmc4jGYD67e52KtgKWP6a hidden=0Z79e6djL00fWc4RLhLGpr cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.176 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$C hidden=3XrBtx9eX7mQE6EqWHPf_Q cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.176 §DUP_SHELL_PAIR kept=3ArCrLQUH6NfB1d55CzNz$ hidden=3A6yDabkLCehoMuKPtGrXF cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.176 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$D hidden=3XrBtx9eX7mQE6EqWHPf_R cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.176 §DUP_SHELL_PAIR kept=10gkFWD0nFnBAClo$bk$ZH hidden=1Z_1rHwa1F9AoLMRkMUBht cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.176 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$o hidden=3XrBtx9eX7mQE6EqWHPf_O cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.176 §DUP_SHELL_PAIR kept=2c$w_GRCX5chWtZCZzKLPR hidden=1Oh9rVfrf9vhl9C5KA0IyR cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.176 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$p hidden=3XrBtx9eX7mQE6EqWHPf_P cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.176 §DUP_SHELL_PAIR kept=3qDn06Kgz61gh0im4WQrZt hidden=0UwIvARUX2lxMIu63dmGLy cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.176 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$m hidden=3XrBtx9eX7mQE6EqWHPf_U cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.175 §DUP_SHELL_PAIR kept=3gpnoO_9r9Sfl55B2LLMM0 hidden=2Vu2$jCaj1E9SaHT9HMdZE cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.175 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$n hidden=3XrBtx9eX7mQE6EqWHPf_V cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.175 §DUP_SHELL_PAIR kept=0GWEzQ215D_Bxly3EIW1VH hidden=2QGqxfs6X4oPBPX0WmZGZK cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.175 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$s hidden=3XrBtx9eX7mQE6EqWHPf_S cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.175 §DUP_SHELL_PAIR kept=1gtGuoMIH4$Q6cN2wF5iG_ hidden=1snhNe_uX82hCg9Q5208f4 cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.174 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$t hidden=3XrBtx9eX7mQE6EqWHPf_T cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.174 §DUP_SHELL_PAIR kept=3jwIvXV7TBkhWUBUyFLP0g hidden=3lUjADZ8v8QwPwf7c9tsPs cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.174 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$q hidden=3XrBtx9eX7mQE6EqWHPf_2 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.174 §DUP_SHELL_PAIR kept=29e$uPYjTCrBy7cLfc6ka8 hidden=3JTJsyIdz1jw4hsbdOYb1s cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.173 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$r hidden=3XrBtx9eX7mQE6EqWHPf_3 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.173 §DUP_SHELL_PAIR kept=0jx5IplDnEZgzzzvfuOaGB hidden=3kMSq5Av92CRN1Juq1ZQ0a cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.173 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$w hidden=3XrBtx9eX7mQE6EqWHPf_0 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.173 §DUP_SHELL_PAIR kept=247hIpEArAm9Hh_izchPaK hidden=19Joo$3aH5OfxbtitKnYk8 cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.173 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$x hidden=3XrBtx9eX7mQE6EqWHPf_1 cls=IfcColumn aabb=0.97 iou=0.97 verdict=hidden
+t=-7.173 §DUP_SHELL_PAIR kept=2LuLW5hMn0x8GYTKN9nrod hidden=1M9AbrpdD2uhQMq9S6haYk cls=IfcColumn aabb=0.97 iou=0.97 verdict=hidden
+t=-7.173 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$u hidden=3XrBtx9eX7mQE6EqWHPf_6 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.172 §DUP_SHELL_PAIR kept=2IxK4Xo1v2kOLEW5ASHmv$ hidden=3suLAz8cn31hDsTE3AAB_q cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.172 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$v hidden=3XrBtx9eX7mQE6EqWHPf_7 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.172 §DUP_SHELL_PAIR kept=3DOvH3pTn7SARFJe6eqaYS hidden=2RaDgAvg18khoh6nlKFQOb cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.172 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$_ hidden=3XrBtx9eX7mQE6EqWHPf_4 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.172 §DUP_SHELL_PAIR kept=1LEoFe66971f7k_TVNad7n hidden=17va5T1o11Ev_9o8WJ5xxe cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.171 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$$ hidden=3XrBtx9eX7mQE6EqWHPf_5 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.171 §DUP_SHELL_PAIR kept=15it$ScmrA1w0P3e$uTESx hidden=0TMeoHQ3XBJfgaj8ObhhdF cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.171 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$y hidden=3XrBtx9eX7mQE6EqWHPf_A cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.170 §DUP_SHELL_PAIR kept=3Mi67oHNHDkvYWSGjDsg_l hidden=3SZTMbA0rEwAtF9x9zaPne cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.170 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$z hidden=3XrBtx9eX7mQE6EqWHPf_B cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.168 §DUP_SHELL_PAIR kept=2SA79hgKTDLQbfbPYhrOdA hidden=2fGTVtYjXCSusm0zOr2K9G cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.168 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$Y hidden=3XrBtx9eX7mQE6EqWHPf_8 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.168 §DUP_SHELL_PAIR kept=3ZOoauG8jDHOJ2C7$TFTSU hidden=1rPw4Z2PH2zBGIqaa8iXhg cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.168 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$Z hidden=3XrBtx9eX7mQE6EqWHPf_9 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.168 §DUP_SHELL_PAIR kept=2pz4KTEaj9gQob16J7o4Ww hidden=3WzRvQPHz8Avmf6fzCI0B_ cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.168 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$X hidden=3XrBtx9eX7mQE6EqWHPf_E cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.168 §DUP_SHELL_PAIR kept=1Dn7Tqakj23xyg_w3s5gjz hidden=0QTroP29n8nuhU5m0JXMvL cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.165 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$c hidden=3XrBtx9eX7mQE6EqWHPf_F cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.165 §DUP_SHELL_PAIR kept=3Ttow03ULAr8eNV0bkRihl hidden=0vkjnGg4H80wXX39$XJ5z2 cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.165 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$d hidden=3XrBtx9eX7mQE6EqWHPf_C cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.165 §DUP_SHELL_PAIR kept=3caV8cUbH8VuM80RGa_xgr hidden=0YkQEulhf5M9l0_pQddlnY cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.165 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$a hidden=3XrBtx9eX7mQE6EqWHPf_D cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.165 §DUP_SHELL_PAIR kept=0N2sg33ELDYxlsgAR6sk2_ hidden=37C$l1janAcxV9KYmAoZmo cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.165 §DUP_SHELL_PAIR kept=1pDHcBh7H8EQjN$m0iAxQM hidden=2Iz0PqKy9FYRCBXfOwf$Ad cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.165 §DUP_SHELL_PAIR kept=0TGGjSusH8qxo5kKHHG6yi hidden=3ILkDXDYz0oBdD2yOowC7q cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.165 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$h hidden=3XrBtx9eX7mQE6EqWHPf_p cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.165 §DUP_SHELL_PAIR kept=3PFgctILj2wAwrl7WYK4_s hidden=21_dcU1Wf9buX7rhENiI6p cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.165 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$e hidden=3XrBtx9eX7mQE6EqWHPf_m cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.165 §DUP_SHELL_PAIR kept=3DefF9if94me8kOPOGC7ME hidden=34Eq4Cecn2bPNMq25XscnI cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.163 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$f hidden=3XrBtx9eX7mQE6EqWHPf_n cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.163 §DUP_SHELL_PAIR kept=2S9U5C2y10hvHAs4h_ZvR3 hidden=3UxUbChqD0LP6aecem2Jsl cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.163 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$k hidden=3XrBtx9eX7mQE6EqWHPf_s cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.163 §DUP_SHELL_PAIR kept=1_9IO5PFfFSAXT66ThXxEZ hidden=0h$p$$BPLC1gchyF$885y8 cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.163 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$l hidden=3XrBtx9eX7mQE6EqWHPf_t cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.163 §DUP_SHELL_PAIR kept=1l7PHm3_H3mwu$hvSD1QNz hidden=0IFZ5h_7z1J9muE3Heqfqo cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.163 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$i hidden=3XrBtx9eX7mQE6EqWHPf_q cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-7.163 §DUP_SHELL_PAIR kept=25CMJX1G9ALuj_UOhs1Ilf hidden=3DqD6gSNvCgxb58OvQkr5v cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.163 §DUP_SHELL_PAIR kept=1m1S7vPtjCG9wpsVwhHOKt hidden=2_NjnL2a1EvxBs923PuK7p cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.163 §DUP_SHELL_PAIR kept=0nu7dSMa15CA479gU_Jr_7 hidden=05mlVQKZj9KPs$3Egf_$9H cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-7.156 [S192] §DS_QUEUED bld=HHS_Office_Federated elements=6697 dlod=false (sorted by camera distance)
+t=-7.156 [S241] §BBOX_EARLY placeholders drawn before library fetch
+t=-7.156 §FPS_MODE mean=1032.9 max=2055.8 n=2 dlod=off disp=solid fly=0 orbit=0
+t=-7.155 §SHADER_ASYNC run=2 programs_added=1 ms=1 streaming=true
+t=-7.151 [S241] §BBOX_PAINT_YIELD bboxes painted; enabling mesh stream
+t=-7.150 [S223] §DIFF_PARAM diffdb=none db_ready=true computeDiff=function
+t=-7.150 §HASH_PARSE keys= clash=none db=true
+t=-7.149 §SCENE_STATE_RESTORE none (no scene_state table)
+t=-7.147 §PILL_HIDDEN action=sched4d platform=desktop
+t=-7.147 §4D_PILL_GATE capable=true has_schedule=false
+t=-7.147 [NLP2026] §NL_PORT state building=HHS_Office_Federated elements=6880 dbUrl=http://127.0.0.1:43767/viewer/buildings/HHS_Office_Federated_extracted.db
+t=-7.146 §HELPERS_QUERY_ERR no such table: m_bom_line SELECT COUNT(*) FROM m_bom_line WHERE role='BIN'
+t=-7.145 §WH PILL gate=off (locator-GUID bins absent)
+t=-7.143 §SHORTCUT_AUDIT MISS action=help key=F1 — no scene.js shortcut
+t=-7.142 §SHORTCUT_AUDIT MISS action=xray key=Alt+Z — no scene.js shortcut
+t=-7.142 §SHORTCUT_AUDIT MISS action=gi-preview key=Alt+G — no scene.js shortcut
+t=-7.142 §SHORTCUT_AUDIT MISS action=fullscreen key=F11 — no scene.js shortcut
+t=-7.142 §SHORTCUT_AUDIT MISS action=precision key=Caps Lock — no scene.js shortcut
+t=-7.142 §SHORTCUT_AUDIT matched=29 missing=5
+t=-7.141 §PREBAKE sidecar none HHS_Office_Federated_extracted.db (404)
+t=-7.141 [BBOX] §BBOX_PLACEHOLDERS total=6697 shown=6697 step=1 discs=3 mobile=true short_rows=0
+t=-7.134 [S231] §NORMALS_PROBE libHasNormals=false
+t=-7.132 §DUCT_SILHOUETTE_SKIP phone
+t=-6.983 [S231] §BLOB_FETCH new=323 total_cached=323 normals_pre=0 normals_cpu=323 bvh=0
+t=-6.981 [S231] §INSTANCED_STREAM batch=500 pending_hashes=323
+t=-6.940 §SURFACE_ROOF_LAYER bld=HHS_Office_Federated flat=1869 roofLayer=118 ms=37 path=grid cells=36918
+t=-6.938 §METAL_PBR on (pipes/ducts/steel metal 0 unless bare-metal named -> 1; pipe/duct envInt 0.05 dropped; specific-trade discipline before the name hint)
+t=-6.897 §TRIPLANAR_INIT class=IfcWallStandardCase tex=textures/materials/plaster_color_1k.jpg src=surf:R5 name=≈ Grey
+t=-6.896 §TRIPLANAR_INIT class=IfcColumn tex=textures/materials/concrete_color_1k.jpg src=surf:R3 name=≈ White
+t=-6.896 §TRIPLANAR_INIT class=IfcCovering tex=textures/materials/concrete_color_1k.jpg src=surf:R2c name=
+t=-6.893 §TRIPLANAR_INIT class=IfcWall tex=textures/materials/concrete_color_1k.jpg src=surf:R3 name=≈ White
+t=-6.893 §TRIPLANAR_INIT class=IfcSlab tex=textures/materials/concrete_color_1k.jpg src=surf:R2c name=≈ Grey
+t=-6.892 §TRIPLANAR_INIT class=IfcCovering tex=textures/materials/plaster_color_1k.jpg src=surf:R5 name=
+t=-6.890 [S260] §BATCHED_FLUSH instanced=145 batched=355 drawCalls=52 (was 500) mobile=true
+t=-6.890 §MEP_DISC_COVERAGE instancedMeshes uniformDisc=13 mixedDisc=0 (100% now keyed; these were ALL 'Unknown' before §MEP_DISC_PALETTE)
+t=-6.890 §BATCHED_DETAIL buckets=37 elements=355 saved=318 drawCalls
+t=-6.889 [S260] §PROGRESSIVE_FLUSH at=500/6697 drawCalls=63
+t=-6.870 §SHADER_ASYNC run=4 programs_added=11 ms=19 streaming=true
+t=-5.869 §TRIPLANAR_TEX_READY path=textures/materials/plaster_rough_1k.jpg
+t=-5.868 §TRIPLANAR_TEX_READY path=textures/materials/concrete_color_1k.jpg
+t=-5.868 §TRIPLANAR_TEX_READY path=textures/materials/plaster_color_1k.jpg
+t=-5.868 §TRIPLANAR_TEX_READY path=textures/materials/concrete_rough_1k.jpg
+t=-5.868 §TRIPLANAR_TEX_READY path=textures/materials/concrete_normal_1k.jpg
+t=-5.868 §TRIPLANAR_TEX_READY path=textures/materials/plaster_normal_1k.jpg
+t=-5.393 §INST_RGBA_SPLIT this flush hashes=1 extraGroups=1 elements=24 (building total {"hashes":1,"extraGroups":1,"elements":24})
+t=-5.052 §SHADER_ASYNC run=7 programs_added=1 ms=9 streaming=true
+t=-5.049 §FPS_MODE mean=351.2 max=820.8 n=6 dlod=off disp=solid fly=0 orbit=0
+t=-4.986 §ENTOURAGE_INIT variant=logo class=IfcBuildingElementProxy
+t=-4.986 [S260] §BATCHED_FLUSH instanced=84 batched=113 drawCalls=37 (was 197) mobile=true
+t=-4.986 §MEP_DISC_COVERAGE instancedMeshes uniformDisc=254 mixedDisc=0 (100% now keyed; these were ALL 'Unknown' before §MEP_DISC_PALETTE)
+t=-4.986 §BATCHED_DETAIL buckets=26 elements=113 saved=87 drawCalls
+t=-4.985 §CONTRACT_CHECK batch=3628 instanced=3046 merged=0 mergedIndex=0 guidMap=6697 streamed=6697 orphans=0
+t=-4.985 [BBOX] §BBOX_CLEARED
+t=-4.981 §TRI_SRC_TALLY bld=HHS_Office_Federated rows=6697 palette_tick=0 palette_recoloured=0 named=2263 approx_named=2263 by_name=0 by_class=5475 alpha_none=438 none=784 textured=5475 distinct_names_resolved=0 NO-OP — no element resolved by material_name on this building
+t=-4.979 §TRI_BIG_ONLY_TALLY bld=HHS_Office_Federated switch=off texturedNow=5475 texturedUnderSwitch=430 perClass(now/switch)=IfcMember:1450/0 IfcFlowFitting:1381/0 IfcFlowSegment:1284/0 IfcFlowTerminal:725/0 IfcPlate:191/0 IfcWallStandardCase:147/147 IfcColumn:134/134 IfcSlab:82/82 IfcCovering:43/43 IfcRailing:14/0 IfcWall:12/12 IfcStairFlight:8/8 IfcStair:4/4
+t=-4.978 §SURFACE_RULES_TALLY bld=HHS_Office_Federated R2c=9(againstOwnRow=1) R3=146(againstOwnRow=0) R4=87(againstOwnRow=9) R5=188(againstOwnRow=1) R6=1641(againstOwnRow=0) R7=795(againstOwnRow=0) R8=3393(againstOwnRow=0) R9=438(againstOwnRow=0) textured=R1+R2+R3=155
+t=-4.978 §SURFACE_RULES_COLOUR bld=HHS_Office_Federated authored=2272 classDefault=4425 (colours unchanged by the rules)
+t=-4.977 §SURFACE_RULES_CLASS bld=HHS_Office_Federated IfcMember:R6=1450 IfcFlowFitting:R8=1381 IfcFlowSegment:R8=1284 IfcFlowTerminal:R8=725 IfcBuildingElementProxy:R7=665 IfcPlate:R9=438,R6=191 IfcWallStandardCase:R5=147 IfcColumn:R3=134 IfcDoor:R7=116 IfcSlab:R2c=16,R4=66 IfcCovering:R2c=2,R5=41 IfcRailing:R7=14 IfcWall:R3=12 IfcStairFlight:R4=8 IfcStair:R4=4 IfcEnergyConversionDevice:R8=1 IfcFlowInstrumentType:R8=1 IfcSensorType:R8=1
+t=-4.976 §SURFACE_OPENING_SINGLE_STYLE bld=HHS_Office_Federated class=IfcWindow n=0
+t=-4.976 §SURFACE_OPENING_SINGLE_STYLE bld=HHS_Office_Federated class=IfcDoor n=116
+t=-4.976 §SURFACE_R10_SPLIT bld=HHS_Office_Federated windows clean=0 fallback=0 (none) doors hardware=116 leafOnly=0 (untouched: none) paneAlpha=unused paneAlphaSrc=unused
+t=-4.976 §SURFACE_R10_PATHS bld=HHS_Office_Federated instanced=93 merged=0 batchedMoved=43 single=23 (moved out of a batch/merge -> instanced 20, -> single 23)
+t=-4.976 §SURFACE_R10_SHADOW bld=HHS_Office_Federated paneCasters=0 frameCasters=0 (split window meshes=0, pane triangles drawn=0, all discarded in the depth pass by aPane)
+t=-4.972 §MEP_HUE_TALLY bld=HHS_Office_Federated rows=6697 mep_elements=3391 tinted=2198 tier1_authored_name=0 tier1_own_hue=0 no_trade_hue=1193 distinct_hues=4 trade_codes=4 legend_ceiling=12 T=0.344 inst_mep_uniform=254 inst_mep_mixed=0 consulted_T=1 min_dist_to_T=0.3440 hue_off=0
+t=-4.971 §MEP_HUE_CODE bld=HHS_Office_Federated code=DUCT n=1767
+t=-4.971 §MEP_HUE_CODE bld=HHS_Office_Federated code=LUMINAIRE n=410
+t=-4.971 §MEP_HUE_CODE bld=HHS_Office_Federated code=DRAIN n=15
+t=-4.971 §MEP_HUE_CODE bld=HHS_Office_Federated code=SPRINKLER n=6
+t=-4.966 §PROXY_SUBSTANCE bld=HHS_Office_Federated rows=659 routed=656 byKey={"proxy:equip":563,"proxy:steel":81,"porcelain":11,"logo":1} flagLeft=3 left=["Aufzug 2-flg"]
+t=-4.966 §PLACEHOLDER_COLOUR bld=HHS_Office_Federated rows=6697 placeholder=0 replaced=0 mepTier2=0 proxyKept=0 noStdMat=0 porcelain=0 off=0 VACUOUS — no placeholder row on this building, its 0 means nothing
+t=-4.966 §PORCELAIN bld=HHS_Office_Federated matched=11 byClass={"IfcBuildingElementProxy":11} byKey={"name":11} ownColour=0 classDefault=11 roughness=0.08 (cited 0, https://api.physicallybased.info/materials#Porcelain)
+t=-4.965 [DLOD] §DLOD_SKIP_MOBILE count=6697 — r160 perObjectFrustumCulled handles BM natively
+t=-4.899 §KERNEL_OP committed id=1 uuid=a70f1008 type=BUILDING_OPEN params={"name":"HHS_Office_Federated","count":6697}
+t=-4.899 §KRN_PERSIST_DEFER type=BUILDING_OPEN (observational — rides the next mutating persist)
+t=-4.897 §WHOLE-DEDUP doc=viewer|Opened HHS_Office_Federated day=2026-12-05 action=append count=1
+t=-4.897 §WHOLE-REC page=viewer kind=op ts=1796467858243 label="Opened HHS_Office_Federated"
+t=-4.897 §HIST_PUSH n=1 idx=0 kind=op label="Opened HHS_Office_Federated" opType=BUILDING_OPEN opId=1
+t=-3.341 §HBA_LAZY armed — no seed, no pill promotion until the Human-Asset pill is used (guidMap=6697, deep_link=no)
+t=-3.130 [S258] §BVH_DEFERRED built=3269 ms=1834 (incremental)
+t=0.821 §RENDER_LOOP start total=3
+t=0.823 §PILL open=true
+t=0.825 §FPS_MODE mean=2936.8 max=5815.6 n=2 dlod=off disp=solid fly=0 orbit=0
+t=1.933 §PWA_BADGE state=blue standalone=false accepted=false prompt=false
+t=1.934 §KBD_HELP open
+t=1.939 §HOWTO_PALETTE entries=37 guide=0 cli=0 loaded=false filter="" via=all
+t=1.939 §PWA_BADGE rendered color=#4fc3f7
+t=1.951 §HELP_DOCK open left=0 top=0 w=456 h=933 mobile=true filter="" open=0
+t=1.951 §PILL action=help
+t=1.953 §SHEET_OPEN id=cmd-palette n=1 layer=top sheet=modal
+t=1.956 §SHEET_HIST push
+t=2.301 §HOWTO_LOAD pills=44
+t=2.311 §HOWTO_PALETTE entries=37 guide=32 cli=1 loaded=true filter="" via=all
+t=3.066 [NLP2026] §NL_SHEET view_offset y=289
+t=3.066 [NLP2026] §NL_SHEET open first=true heap_before=242 heap_after=242
+t=3.066 §KBD_PALETTE_RUN name=Talk seq=
+t=3.067 §FPS_MODE mean=1118 max=1129.9 n=2 dlod=off disp=solid fly=0 orbit=0
+t=3.429 [NL_TAB] §NL_TAB consequence_gap n=0 of 51
+t=3.433 [NLP2026] §NLP_LINK recv hello
+t=3.434 [NLP2026] §NL_PORT hello-back building=HHS_Office_Federated elements=6880 dbUrl=http://127.0.0.1:43767/viewer/buildings/HHS_Office_Federated_extracted.db
+t=3.435 [NL_TAB] §NL_TAB consequence_gap n=0 of 51
+t=3.452 §PROV-TOTALS provisional=0 totals unchanged
+t=3.452 §PROV-TOTALS provisional=0 totals unchanged
+t=3.516 [NL_TAB] §NL_TAB building="HHS_Office_Federated" how=linked N=6880 source=port
+t=3.660 §LAZY name=nlcontrols files=1 fetched=1 ms=123 ok=true
+t=3.901 [NL_TAB] §NL_TAB tree nodes=262 keys=175 questions=143 branches=23 ms=385 queries=178
+t=3.912 [NL_TAB] §NL_TAB controls features=2 controls=9 of 2 declared features
+t=3.980 §KBD_HELP close via=x
+t=4.008 §SHEET_CLOSE id=cmd-palette via=other
+t=4.008 §SHEET_HIST consume
+t=6.417 [NLP2026] §NL_SHEET loaded heap_before_open=242 heap_now=242
+t=9.705 [NL_TAB] §NL_TAB answer kind=count rounds=2 guids=0 "39 — count door level 2"
+t=11.581 §NL_SHEET mode=btn from=swipe
+t=11.595 [NLP2026] §NL_SHEET view_offset y=0
+t=11.596 [NLP2026] §NL_SHEET state=btn
+t=11.616 §FPS_MODE mean=4277.4 max=7622.7 n=2 dlod=off disp=solid fly=0 orbit=0
+t=12.900 §NL_SHEET pill tap -> start
+t=12.908 §NL_VOICE walk start n=9
+t=12.908 §FILM_MIC stub listening
+t=12.908 §NL_VOICE say "Do you wish to and on level 1?"
+t=12.908 §NL_VOICE tts voice="Film stand-in (second Kokoro voice)" local=true
+t=12.908 §FILM_TTS start "Do you wish to and on level 1?" dur=1.857
+t=12.910 §NL_SHEET pill listening=true level=mic
+t=14.767 §FILM_TTS end "Do you wish to and on level 1?"
+t=14.767 §NL_VOICE walk ask 1/9 "and on level 1"
+t=15.507 §NL_VOICE walk heard "no"
+t=15.507 §NL_VOICE say "Do you wish to and on level 2?"
+t=15.507 §FILM_TTS start "Do you wish to and on level 2?" dur=1.816
+t=17.322 §FILM_TTS end "Do you wish to and on level 2?"
+t=17.322 §NL_VOICE walk ask 2/9 "and on level 2"
+t=18.062 §NL_VOICE walk heard "no"
+t=18.062 §NL_VOICE say "Do you wish to and on level 3?"
+t=18.062 §FILM_TTS start "Do you wish to and on level 3?" dur=1.901
+t=19.962 §FILM_TTS end "Do you wish to and on level 3?"
+t=19.962 §NL_VOICE walk ask 3/9 "and on level 3"
+t=20.741 §NL_VOICE walk heard "yes"
+t=20.741 §NL_VOICE walk end yes
+t=20.741 §NL_VOICE walk yes "and on level 3"
+t=20.746 [NL_TAB] §NL_TAB answer kind=count rounds=1 guids=0 "34 — count door level 3 (follow-up of: count door level 2)"
+t=20.764 §NL_VOICE say "There are 34 doors on Level 3."
+t=20.764 §FILM_TTS start "There are 34 doors on Level 3." dur=2.086
+t=22.850 §FILM_TTS end "There are 34 doors on Level 3."
+t=22.855 §NL_VOICE walk start n=9
+t=22.855 §NL_VOICE say "Do you wish to and on level 1?"
+t=22.855 §FILM_TTS start "Do you wish to and on level 1?" dur=1.857
+t=24.712 §FILM_TTS end "Do you wish to and on level 1?"
+t=24.712 §NL_VOICE walk ask 1/9 "and on level 1"
+t=25.883 §NL_VOICE snap heard="show slabs" -> "show slabs"
+t=25.883 §NL_VOICE walk end exact term
+t=25.897 [NL_TAB] §NL_TAB select n=83 answer
+t=25.897 [NL_TAB] §NL_TAB answer kind=list rounds=2 guids=83 "83 — show slab"
+t=25.916 §NL_VOICE say "Showing 83 slabs."
+t=25.916 §FILM_TTS start "Showing 83 slabs." dur=1.347
+t=25.996 §NAV_FIND_VERSION v41 — yellow-outline + focus-bg(tree+results) + adjustable-panel
+t=26.015 §ASK_MODE find
+t=26.016 §ASK_MOUNT templates=6 grammar=true
+t=26.019 §PANEL_REGISTER id=find hasNav=true hasClose=true totalPanels=4 allIds=[toolbar,section,sunglass,find]
+t=26.019 §PANEL_NAV_WIRE id=find zones=4
+t=26.019 §PANEL_NAV_FIND wired zones=4
+t=26.019 [S233] §NAV_FIND_MODULE_LOADED panel=true
+t=26.019 [S233] §NAV_FIND_WIRED openFindPanel=function
+t=26.020 [S233] §NAV_MODULE_LOADED
+t=26.020 [S239] §NAVIGATE_LAZY_LOADED
+t=26.020 §PANEL_FIT id=find-panel from=0,0 w0 to=8,8 w0 vw=456
+t=26.021 §XRAY on=true mats=38
+t=26.022 §HIST_PUSH n=2 idx=1 kind=event label="on=true mats=38"
+t=26.022 §HIST_TAP_DOT tag=XRAY label="on=true mats=38" t=425 (from §-stream, no per-feature wiring)
+t=26.024 [RP-TB] §XRAY_DIM opacity=0.1 mats=38 readback=[0.10T,0.10T,0.10T,0.10T] cache=38 xrayOn=true
+t=26.024 [RP-C] §INSTROWS_SET rows=83 of set=83 (direct, no full join)
+t=26.025 §TRIPLANAR_INIT class=IfcSlab tex=textures/materials/concrete_color_1k.jpg src=class name=
+t=26.026 §TRIPLANAR_INIT class=IfcSlab tex=textures/materials/concrete_color_1k.jpg src=class name=
+t=26.029 [RP-C] §INSTROWS_SET rows=83 of set=83 (direct, no full join)
+t=26.044 [RP-TB] §GROUP_ZOOM fill dist=196.7 mult=1 size=80.5x11.1x59.9
+t=26.044 [RP-TB] §FOCUS_ELEM guids=83 lit=83 outline=65 frame=true zoom=fit xray=on mode=xray-dim
+t=26.044 [NLP2026] §NL_PORT select n=83 via=focusElement
+t=26.045 §FPS_MODE mean=14429.6 max=14429.6 n=1 dlod=off disp=xray fly=0 orbit=0
+t=28.434 §FILM_TTS end "Showing 83 slabs."
+t=28.440 §NL_VOICE walk start n=12
+t=28.440 §NL_VOICE say "Do you wish to and on level 1?"
+t=28.440 §FILM_TTS start "Do you wish to and on level 1?" dur=1.857
+t=28.441 §FPS_MODE mean=1197.4 max=1751.9 n=2 dlod=off disp=xray fly=0 orbit=0
+t=30.605 §FPS_MODE mean=541.2 max=556.2 n=4 dlod=off disp=xray fly=0 orbit=0
+t=31.087 §FILM_TTS end "Do you wish to and on level 1?"
+t=31.087 §NL_VOICE walk ask 1/12 "and on level 1"
+§FILM_SYNC node_on_ms=1796467862232 node_off_ms=1796467862737 footage_t0_ms=1796467863142
+t=0.007 §FILM_SHOT 0 viewer with the model: building=HHS_Office_Federated guidMap=6697
+t=0.812 §FILM_SHOT 1a tap Menu (the ⋯ button)
+t=1.928 §FILM_SHOT 1b tap Help
+t=3.054 §FILM_SHOT 1c tap the Talk row
+t=3.976 §FILM_SHOT 1d close Help (the panel is under it)
+t=4.688 §FILM_SHOT 1e panel open, status="linked to the viewer: HHS_Office_Federated · 6,880 elements"
+t=4.688 §FILM_FACT status "linked to the viewer: HHS_Office_Federated · 6,880 elements"
+t=5.941 §FILM_SHOT 2a tap the box rect=[31,627,394,42]
+t=6.463 §FILM_KEY i=0 char="h"
+t=6.572 §FILM_KEY i=1 char="o"
+t=6.670 §FILM_KEY i=2 char="w"
+t=6.769 §FILM_KEY i=3 char=" "
+t=6.867 §FILM_KEY i=4 char="m"
+t=7.033 §FILM_KEY i=5 char="a"
+t=7.130 §FILM_KEY i=6 char="n"
+t=7.229 §FILM_KEY i=7 char="y"
+t=7.327 §FILM_KEY i=8 char=" "
+t=7.424 §FILM_KEY i=9 char="d"
+t=7.589 §FILM_KEY i=10 char="o"
+t=7.687 §FILM_KEY i=11 char="o"
+t=7.784 §FILM_KEY i=12 char="r"
+t=7.882 §FILM_KEY i=13 char="s"
+t=7.980 §FILM_KEY i=14 char=" "
+t=8.144 §FILM_KEY i=15 char="o"
+t=8.240 §FILM_KEY i=16 char="n"
+t=8.336 §FILM_KEY i=17 char=" "
+t=8.432 §FILM_KEY i=18 char="l"
+t=8.529 §FILM_KEY i=19 char="e"
+t=8.691 §FILM_KEY i=20 char="v"
+t=8.787 §FILM_KEY i=21 char="e"
+t=8.882 §FILM_KEY i=22 char="l"
+t=8.977 §FILM_KEY i=23 char=" "
+t=9.073 §FILM_KEY i=24 char="2"
+t=9.686 §FILM_SHOT 2b Enter
+t=9.726 §FILM_SHOT 2c answer shown "There are 39 doors on Level 2." ([NL_TAB] §NL_TAB answer kind=count rounds=2 guids=0 "39 — count door level 2")
+t=9.727 §FILM_FACT answer "There are 39 doors on Level 2."
+t=11.441 §FILM_SHOT 3a swipe the handle down
+t=12.897 §FILM_SHOT 3b tap the Talk pill
+t=12.912 §FILM_FACT pill {"cls":"listening","txt":"Listening"}
+t=14.783 §FILM_SHOT 4a the app asks the first choice: §NL_VOICE walk ask 1/9 "and on level 1"
+t=15.016 §FILM_WORKER say "no" dur=0.487
+t=15.507 §FILM_WORKER final "no" -> {"kind":"walk","word":"no"}
+t=15.507 §FILM_WORKER check "no" after_ask=0.736s OK
+t=17.330 §FILM_SHOT 4b the app asks the second choice: §NL_VOICE walk ask 2/9 "and on level 2"
+t=17.572 §FILM_WORKER say "no" dur=0.487
+t=18.063 §FILM_WORKER final "no" -> {"kind":"walk","word":"no"}
+t=18.063 §FILM_WORKER check "no" after_ask=0.736s OK
+t=19.971 §FILM_SHOT 4b2 the app asks the third choice: §NL_VOICE walk ask 3/9 "and on level 3"
+t=20.211 §FILM_WORKER say "yes" dur=0.525
+t=22.855 §FILM_WORKER final "yes" -> {"kind":"walk","word":"yes"}
+t=22.855 §FILM_WORKER check "yes" after_ask=0.775s OK
+t=22.855 §FILM_SHOT 4c the app says the answer: §NL_VOICE say "There are 34 doors on Level 3."
+t=24.729 §FILM_SHOT 4d the walk goes on (pill state): §NL_VOICE walk ask 1/9 "and on level 1"
+t=24.963 §FILM_WORKER say "show slabs" dur=0.914
+t=28.440 §FILM_WORKER final "show slabs" -> {"kind":"ran","term":"show slabs"}
+t=28.440 §FILM_WORKER check "show slabs" after_ask=1.164s OK
+t=28.441 §FILM_SHOT 5a the app says: §NL_VOICE say "Showing 83 slabs."
+t=28.842 §FILM_FACT slabs selected=83 lit_in_3d=83
+t=31.443 §FILM_SHOT 6 end of the phone footage
+§FILM_SYNC footage_end_ms=1796467894585 footage_s=31.443
