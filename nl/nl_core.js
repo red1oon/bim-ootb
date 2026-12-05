@@ -57,6 +57,7 @@
   function create(o) {
     o = o || {};
     var D = o.D, MV = o.MV || null, HG = o.HG || null, HGuid = o.HGuid || null, PT = o.PT || null, ERP = o.ERP || null, ch = o.channel || null;
+    var sentN = 0;   // G18 (6): port queries sent (the tree build's cost)
     var store = o.storage || null, log = o.log || function () {}, now = o.now || function () { return Date.now(); }, wall = o.wall || function () { return Date.now(); };
     var helloMs = o.helloMs != null ? o.helloMs : HELLO_MS, queryMs = o.queryMs != null ? o.queryMs : QUERY_MS;
     var S = { status: 'idle', source: null, app: null, building: null, dbUrl: null, elements: null, base: null, countExpr: 'COUNT(*)', N: 0,
@@ -123,7 +124,7 @@
         var id = idp + (++qn);
         var t = setTimeout(function () { pending.delete(id); rej(new Error('no answer from the ' + (S.app || 'app') + ' in ' + Math.round(queryMs / 1000) + ' s')); }, queryMs);
         pending.set(id, { res: res, t: t });
-        post({ type: 'query', id: id, sql: sql, params: params || [] });
+        sentN++; post({ type: 'query', id: id, sql: sql, params: params || [] });   // G18 (6): counted for §NL_TAB tree queries=
       });
     }
     function portMenu() {   // G17 (5): the ERP's CURRENT ROLE's scoped menu tree, exactly as its page built it
@@ -410,7 +411,7 @@
       q = String(q == null ? '' : q).trim(); via = via || 'typed'; if (!q) return null;
       if (/^start over$/i.test(q)) { S.last = null; S.turn = 1; S.log = []; emit({ type: 'reset' }); return { kind: 'reset' }; }
       if (!S.base) return addTurn({ kind: 'refusal', q: q, via: via, text: S.status === 'needs-file' ? 'No building yet: open the viewer with a building, or load a building file here.' : 'Still reading the building…' });
-      if (/^what can i say$/i.test(q)) { var all = flat(); return addTurn({ kind: 'info', q: q, via: via, text: 'You can say: ' + all.slice(0, 12).join(' · ') + ' … (' + all.length + ' in all)' }); }
+      if (/^what can i say$/i.test(q)) { var all = flat(); return addTurn({ kind: 'info', q: q, via: via, choices: all.filter(function (x) { return ESC.indexOf(x) < 0; }), text: 'You can say: ' + all.slice(0, 12).join(' · ') + ' … (' + all.length + ' in all)' }); }
       if (/^type it$/i.test(q)) return { kind: 'focus' };
       if (/^help me$/i.test(q)) { var sentH = S.source === 'port' && post({ type: 'help' }); return addTurn({ kind: 'info', q: q, via: via, text: (sentH ? 'Asked the ' + S.app + ' to open its help. ' : 'No app is linked. ') + 'Here you can say: ' + flat().filter(function (t) { return ESC.indexOf(t) < 0; }).slice(0, 8).join(' · ') + ' …' }); }
       if (FEAT_BY.has(q.toLowerCase())) return pickFeature(q, via);
@@ -442,7 +443,7 @@
       if (f.refuse) return addTurn({ kind: 'refusal', q: q, via: v, text: f.summary, needs: f.needs });
       S.turn++; useBump(q);
       var guids = f.guids || [];
-      var t = addTurn({ kind: 'answer', q: q, key: key, via: v, dkind: d.kind, summary: f.summary, guids: guids, table: f.table, capped: r.capped,
+      var t = addTurn({ kind: 'answer', q: q, key: key, via: v, dkind: d.kind, summary: f.summary, sentence: sentenceOf(d, f), guids: guids, table: f.table, capped: r.capped,
         text: f.summary + (r.capped ? ' (the app capped the rows: not every row came back)' : '') + (guids.length > HL_CAP ? ' (too many to show in 3D — count only)' : '') });
       if (guids.length && guids.length <= HL_CAP) select(guids, 'answer');
       log('§NL_TAB answer kind=' + d.kind + ' rounds=' + r.rounds + ' guids=' + guids.length + ' ' + JSON.stringify(f.summary.slice(0, 70)));
@@ -455,7 +456,7 @@
       var recent = Object.keys(u).sort(function (a, b) { return u[b] - u[a]; }).filter(has).slice(0, 5);
       if (recent.length) g.push({ name: 'Recent', terms: recent });
       var ws = []; if (S.erpBy) S.erpBy.forEach(function (n) { if (recent.indexOf(n.q) < 0) ws.push(n.q); });
-      if (ws.length) g.push({ name: 'On the map', terms: ws });
+      if (ws.length) g.push({ name: 'On the menu', terms: ws });   // owner 2026-12-05: the map is called the menu on screen
       var bt = (S.treeBranches || []).map(function (n) { return n.label; }).filter(function (t) { return recent.indexOf(t) < 0; });
       if (bt.length) g.push({ name: 'Branches', terms: bt, branch: true });
       g.push({ name: 'Do', terms: FEAT.map(function (f) { return f.name; }).filter(function (n) { return recent.indexOf(n) < 0; }), act: true });
@@ -485,11 +486,54 @@
         var covered = new Set(); g.forEach(function (x) { if (x.name === 'Recent' || x.name === 'Follow up') return; x.terms.forEach(function (t) { var k = keyFor(t, ctx); if (k) covered.add(k); }); });   // the conversation's own phrases never hide a typeable one ("and on level 1" is not found by typing "sla")
         var listed = new Set(flat(g));   // and never a phrase already listed word for word (Recent): a duplicate would tie snap()
         var om = []; S.treeQs.forEach(function (n) { if (n.key && !covered.has(n.key) && !listed.has(n.q)) { covered.add(n.key); om.push(n.q); } });
-        if (om.length) g.splice(askAt, 0, { name: 'On the map', terms: om });
+        if (om.length) g.splice(askAt, 0, { name: 'On the menu', terms: om });
         var bt = (S.treeBranches || []).map(function (n) { return n.label; });
         if (bt.length) g.splice(askAt + (om.length ? 1 : 0), 0, { name: 'Branches', terms: bt, branch: true });   // G17 (3)
       }
       return g;
+    }
+    // ── G18 (2) / NL_VOICE Part C: the answer said back as a sentence, built from the DECODED PLAN (d.carry) + the result's own number — never by pasting the
+    //   raw question. So it is also an implicit confirmation: the storey is the building's own name the decoder resolved. Pure; null when the plan has no carry.
+    var UNIT_WORD = { 'm²': 'square metres', 'm2': 'square metres', 'm³': 'cubic metres', 'm3': 'cubic metres', 'm': 'metres' };
+    function sentenceOf(d, f) {
+      if (!d || !f || !d.carry || !d.carry.nouns) return null;
+      var c = d.carry, lab = String(c.nouns.label || ''), parts = lab.split(/\s*\+\s*/).filter(Boolean); if (!parts.length) return null;
+      var head = String(f.summary || '').split(' — ')[0].trim(), none = /^No results/i.test(head), num = (/^([\d][\d,.]*)/.exec(head) || [])[1] || null;
+      if (!none && !num) return null;
+      var n = none ? 0 : Number(String(num).replace(/,/g, '')), one = n === 1;
+      var pl = function (w) { return /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; };
+      var nouns = parts.map(function (w) { return one && parts.length === 1 ? w : pl(w); }).join(' and ');
+      if (c.disc && c.disc.word) nouns = c.disc.word + ' ' + nouns;
+      if (c.mat && c.mat.label) nouns += ' of ' + c.mat.label;
+      var st = c.storey, where = '';
+      if (st && st.matched && st.matched.length) { var m = st.matched; where = (st.negate ? ' not on ' : ' on ') + (m.length <= 3 ? m.join(' and ') : m.length + ' storeys'); }
+      else if (!st) where = none ? ' in this building' : '';
+      if (d.kind === 'count') return none ? 'There are no ' + nouns + where + '.' : (one ? 'There is ' : 'There are ') + num + ' ' + nouns + where + '.';
+      if (d.kind === 'list') return none ? 'There are no ' + nouns + where + '.' : 'Showing ' + num + ' ' + nouns + where + '.';
+      if (d.kind === 'qto') { if (none) return 'No take-off rows for ' + pl(parts[0]) + where + '.'; var u = (/^[\d][\d,.]*\s*(\S+)/.exec(head) || [])[1] || ''; return 'The ' + nouns + where + ' total ' + num + (UNIT_WORD[u] ? ' ' + UNIT_WORD[u] : u ? ' ' + u : '') + '.'; }
+      return null;
+    }
+    var SAY_MAX = 20, SAY_LIST = 3;
+    function firstClause(t) { if (!String(t || '').trim()) return null; return String(t || '').split(/\s+—\s+|\.\s/)[0].replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.?$/, '.'); }
+        function capWords(t) { var w = String(t).split(/\s+/); return w.length <= SAY_MAX ? t : w.slice(0, SAY_MAX).join(' ').replace(/[,;:]$/, '') + '.'; }
+    function sayOf(t) {   // ONE short sentence for a reply turn, from the turn's own fields (no new fact, no new number); null = nothing to say
+      if (!t) return null; var s = null;
+      if (t.kind === 'answer') s = t.sentence || firstClause(t.text);
+      else if (t.kind === 'refusal') s = "I can't answer that." + (t.alts && t.alts.length ? ' Try ' + t.alts.slice(0, 2).join(', or ') + '.' : '');
+      else if (t.kind === 'action' || t.kind === 'branch') s = firstClause(t.text);
+      else if (t.kind === 'info' && t.choices) {   // as many choices as fit in SAY_MAX words (at most SAY_LIST), and the ending always says how many more are on the screen
+        var k = Math.min(SAY_LIST, t.choices.length), mk = function (j) { var more = t.choices.length - j; return 'Say ' + t.choices.slice(0, j).join(' or ') + (more > 0 ? ', or another one on the screen' : '') + '.'; };   // no derived count: a spoken number must be one the turn shows (W-NL-SAY Y3)
+        while (k > 1 && mk(k).split(/\s+/).length > SAY_MAX) k--; return mk(k);
+      }
+      else if (t.kind === 'info') s = firstClause(t.text);
+      return s ? capWords(s) : null;
+    }
+    function choicesNow(n) {   // the per-turn short list the voice walks (G18 (5) rule 5): the last refusal's alternatives, else Follow up, else Ask about this building, else Do — never the escapes
+      var last = S.log[S.log.length - 1];
+      if (last && last.kind === 'refusal' && last.alts && last.alts.length) return last.alts.slice(0, n || 12);
+      var g = l2(), pick = ['Follow up', 'Ask about this building', 'On the menu', 'Do'];
+      for (var i = 0; i < pick.length; i++) { var x = g.find(function (y) { return y.name === pick[i]; }); if (x && x.terms.length) return x.terms.slice(0, n || 12); }
+      return [];
     }
     function flat(groups) { return (groups || l2()).reduce(function (a, x) { return a.concat(x.terms); }, []); }
     function narrow(text, groups) {
@@ -600,7 +644,7 @@
       var k = setKey(D.decode(t, c)); keyMemo.set(mk, k); return k;
     }
     async function indexTree(g) {   // grow the ONE tree to depth 3 (as the map reaches it) and index key → node, in the tree's own order
-      var root = mapRoot(), idx = new Map(), qs = [], ctx = ctxMap(), n0 = 0, brs = [], brBy = new Map(), erp = S.kind === 'erp';
+      var t0 = now(), q0 = sentN, root = mapRoot(), idx = new Map(), qs = [], ctx = ctxMap(), n0 = 0, brs = [], brBy = new Map(), erp = S.kind === 'erp';
       async function walk(node, depth, path) {
         var ks = depth < 3 || erp ? await grow(node) : (node._kids || []);   // the ERP's tree is whole in memory: every depth is indexed
         if (g !== S.gen) throw stale();
@@ -618,7 +662,7 @@
       await walk(root, 0, []);
       if (g !== S.gen) throw stale();
       S.treeIdx = idx; S.treeQs = qs; S.treeBranches = brs; S.branchBy = brBy;
-      log('§NL_TAB tree nodes=' + n0 + ' keys=' + idx.size + ' questions=' + qs.length + ' branches=' + brs.length);
+      log('§NL_TAB tree nodes=' + n0 + ' keys=' + idx.size + ' questions=' + qs.length + ' branches=' + brs.length + ' ms=' + Math.round(now() - t0) + ' queries=' + (sentN - q0));   // G18 (6): timed, with the port queries it cost
       emit({ type: 'tree' }); return idx;
     }
     async function locate(rootNode, x) {   // G17 (1): locate = identity (the turn's key, else the text's key); a key with no node → From the conversation, logged
@@ -792,6 +836,7 @@
       ask: ask, pickFeature: pickFeature, select: select, askInApp: askInApp, settle: settle, rows: rows,
       l2: l2, flat: flat, narrow: narrow, subsetOk: subsetOk, isAct: isAct, countsOf: countsOf, bandHue: bandHue, headsUp: headsUp, health: health,
       mapRoot: mapRoot, grow: grow, locate: locate, clearFocus: function () { S.focus = null; }, keyFor: keyFor, unfold: unfold, offshoots: offshoots, openSet: openSet, durOf: durOf, consequenceOf: consequenceOf,
+      sentenceOf: sentenceOf, sayOf: sayOf, choicesNow: choicesNow,   // G18 (2)(5) / NL_VOICE Part C
       visibleOf: visibleOf, layout: layout, glow: glow, glowFor: glowFor, glowErp: glowErp, footprintOf: footprintOf, footCounts: footRead, treeReady: function () { return S.treeReady; }, treeIndex: function () { return S.treeIdx; }, trailPush: trailPush, trailKeys: function () { return S.trail.map(function (t) { return t.key; }).filter(Boolean); },
       snap: snap, ctxNow: ctxNow, close: close, setControl: setControl, isCtl: isCtl, ctlText: ctlText, controlNodes: function () { return S.ctlBy ? Array.from(S.ctlBy.values()) : []; }, controlsReady: function () { return S.ctlReady; }, _cacheSize: function () { return cache.size; } };
   }

@@ -987,12 +987,14 @@ function setupNlp(A) {
   //   uncovered part (camera view offset = half the panel's height); 'btn' = the frame shrinks to a small Talk pill (its waveform moves while listening), the view
   //   offset is cleared; 'hide' = gone (✕), voice stopped. The frame is created on the first open only; the conversation is kept. ?mut=newtab = W-NL-SHEET's mutant.
   let _nlSheet = null, _nlMode = null;
-  const _NL_PILL = { w: 176, h: 58 };
+  const _NL_PILL = { w: 220, h: 58 };   // chat icon + waveform + label + speaker toggle
   function _heapMB() { const m = performance && performance.memory; return m ? Math.round(m.usedJSHeapSize / 1048576) : null; }
   function _nlFrame() { return document.getElementById('nl-sheet-frame'); }
   function _nlViewOffset(px) {   // px = the panel's height covering the canvas bottom; 0 = clear
     const c = A.camera; if (!c || !c.setViewOffset) return;
-    if (px > 0) c.setViewOffset(window.innerWidth, window.innerHeight, 0, Math.round(px / 2), window.innerWidth, window.innerHeight);
+    const v = c.view, y = Math.round(px / 2);
+    if (px > 0 && v && v.enabled && v.offsetY === y && v.fullWidth === window.innerWidth && v.fullHeight === window.innerHeight) return;   // G18 (6): unchanged → no redraw (the frame echoes 'open' back; a redraw of a big model is the panel's only long task, W-NL-PERF)
+    if (px > 0) c.setViewOffset(window.innerWidth, window.innerHeight, 0, y, window.innerWidth, window.innerHeight);
     else if (c.view && c.view.enabled) c.clearViewOffset(); else return;
     c.updateProjectionMatrix(); if (A.markDirty) A.markDirty();
     console.log('[NLP2026] §NL_SHEET view_offset y=' + (px > 0 ? Math.round(px / 2) : 0));

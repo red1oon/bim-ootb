@@ -125,7 +125,7 @@ const expCall = l => l.action === 'W' && l.windowId ? ['openWindow', Number(l.wi
     // (h) list 2
     const groups = core.l2(), gn = groups.map(g => g.name), viewerNames = new Set(FEAT.map(f => f.name.toLowerCase())), doTerms = (groups.find(g => g.name === 'Do') || { terms: [] }).terms;
     const leak = doTerms.filter(t => viewerNames.has(t.toLowerCase()) && !leaves.some(l => String(l.name).trim().toLowerCase() === t.toLowerCase()));
-    C.h = gn.every(x => ['Recent', 'On the map', 'Branches', 'Do', 'Always'].includes(x)) && !leak.length && doTerms.length > 0 && core.features().every(f => f.erp);
+    C.h = gn.every(x => ['Recent', 'On the menu', 'Branches', 'Do', 'Always'].includes(x)) && !leak.length && doTerms.length > 0 && core.features().every(f => f.erp);
     res.h = `list 2 groups ${JSON.stringify(gn.map((x, i) => x + ' ' + groups[i].terms.length))} · viewer features leaked into Do: ${leak.length} · every feature is an ERP menu action: ${core.features().every(f => f.erp)}`;
     return Object.assign(res, { S0, core, wins, procs });
   }
