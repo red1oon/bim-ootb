@@ -1,21 +1,22 @@
-§FILM_ASR worker t=3.75s want='Sales Order' heard='Sales order.' OK
-§FILM_ASR app t=4.71s want='Sales Order is a window. Create Sales Orders from Expense is a process.' heard='Sales order is a window. Create sales orders from expense is a process.' OK
-§FILM_ASR app t=9.44s want='Do you want to open Sales Order?' heard='Do you want to open sales order?' OK
-§FILM_ASR worker t=11.57s want='yes' heard='Yes.' OK
-§FILM_ASR app t=12.47s want='Opening Sales Order.' heard='Opening sales order.' OK
-§FILM_ASR app t=13.72s want='Do you want to open Sales Order?' heard='Do you want to open sales order?' OK
-§FILM_ASR worker t=15.85s want='Business Partner' heard='Business Partner' OK
-§FILM_ASR app t=16.90s want='Business Partner is a window. Business Partner Detail is a report.' heard='Business partner is a window. Business partner detail is a report.' OK
-§FILM_ASR app t=20.91s want='Do you want to open Business Partner?' heard='Do you want to open Business Partner?' OK
-§FILM_ASR worker t=23.18s want='no' heard='No.' OK
-§FILM_ASR app t=23.68s want='Do you want to new Business Partner?' heard='Do you want a new business partner?' MISMATCH
-§FILM_ASR worker t=25.71s want='yes' heard='Yes.' OK
-§FILM_ASR app t=27.00s want='New Business Partner.' heard='New business partner.' OK
-§FILM_ASR app t=28.16s want='Do you want to open Business Partner?' heard='Do you want to open Business Partner?' OK
-§FILM_ASR worker t=30.44s want='stop' heard='Stop.' OK
-§FILM_ASR worker t=37.66s want='Menu' heard='menu.' OK
-§FILM_ASR app t=38.34s want='Here is the menu.' heard='Here is the menu.' OK
-§FILM_ASR app t=39.37s want='Do you want to open Business Partner?' heard='Do you want to open Business Partner?' OK
-§FILM_ASR worker t=41.65s want='shutdown' heard='Shut down.' OK
-§FILM_ASR app t=42.41s want='Say it again to close everything.' heard='Say it again to close everything.' OK
-§FILM_ASR windows=20 mismatch=1 verdict=FAIL
+§FILM_ASR worker t=6.24s want='Sales Order' heard='Sales order.' OK
+§FILM_ASR app t=7.22s want='Sales Order: a window.' heard='Sales order, a window.' OK
+§FILM_ASR app t=8.74s want='Do you want to open Sales Order?' heard='Do you want to open sales order?' OK
+§FILM_ASR worker t=10.88s want='yes' heard='Yes.' OK
+§FILM_ASR app t=11.76s want='Opening Sales Order.' heard='Opening sales order.' OK
+§FILM_ASR app t=13.02s want='Do you want to create a new Sales Order?' heard='Do you want to create a new sales order?' OK
+§FILM_ASR worker t=15.32s want='Business Partner' heard='Business Partner' OK
+§FILM_ASR app t=16.37s want='Business Partner: a window.' heard='Business partner, a window.' OK
+§FILM_ASR app t=17.98s want='Do you want to open Business Partner?' heard='Do you want to open Business Partner?' OK
+§FILM_ASR worker t=20.27s want='no' heard='No.' OK
+§FILM_ASR app t=20.76s want='New?' heard='New?' OK
+§FILM_ASR worker t=21.77s want='yes' heard='Yes.' OK
+§FILM_ASR app t=23.03s want='New Business Partner.' heard='New business partner.' OK
+§FILM_ASR app t=24.20s want='Do you want to open Business Partner?' heard='Do you want to open Business Partner?' OK
+§FILM_ASR worker t=26.47s want='stop' heard='Stop.' OK
+§FILM_ASR app t=31.23s want='Close: Finally close this transaction.' heard='Close. Finally close this transaction.' OK
+§FILM_ASR worker t=34.33s want='Menu' heard='menus.' OK
+§FILM_ASR app t=35.02s want='Here is the menu.' heard='Here is the menu.' OK
+§FILM_ASR app t=36.05s want='Do you want to open Business Partner?' heard='Do you want to open Business Partner?' OK
+§FILM_ASR worker t=38.32s want='shutdown' heard='Shut down.' OK
+§FILM_ASR app t=39.09s want='Say it again to close everything.' heard='Say it again to close everything.' OK
+§FILM_ASR windows=21 mismatch=0 verdict=PASS
