@@ -1,0 +1,13 @@
+§VOX app=af_heart worker=am_michael app_lines=4 worker_words=3
+§NARR_TONE app#0 . rose=0st endDelta=-2.9st want=any OK "Here is the menu."
+§VOX_CLIP app_0.wav 1.028s "Here is the menu."
+§NARR_TONE app#1 YN rose=8.0st endDelta=+2.3st want=rise OK "Do you want to ask: what is the most common element?"
+§VOX_CLIP app_1.wav 2.736s "Do you want to ask: what is the most common element?"
+§NARR_TONE app#2 . rose=0st endDelta=-1.2st want=any OK "There are 133 doors."
+§VOX_CLIP app_2.wav 1.811s "There are 133 doors."
+§NARR_TONE app#3 . rose=0st endDelta=-5.8st want=any OK "5 storeys."
+§VOX_CLIP app_3.wav 0.954s "5 storeys."
+§VOX_CLIP worker_0.wav 0.671s "Menu"
+§VOX_CLIP worker_1.wav 1.033s "how many doors"
+§VOX_CLIP worker_2.wav 1.115s "how many storeys"
+§VOX durations -> /tmp/claude-1000/s/983225079172/scratchpad/shorts/runA/voices/durations.json n=7

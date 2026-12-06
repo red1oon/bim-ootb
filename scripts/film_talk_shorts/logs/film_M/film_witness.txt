@@ -1,0 +1,179 @@
+PASS W4 frames=3578 planned=3578 = intro 210 + footage 3323 + closing 45 · 1920x1080 30/1 audio=aac,48000
+PASS W0 film frames 0-209 vs the intro clip: 210 frames, MAD mean 0.07 max 0.14 (limit 3.0) · RED control (clip shifted by 1 s) mean MAD 40.90 must be > 3x the aligned one
+PASS W1 footage on the canvas vs the take frames: 223 samples over 64 piece(s), best MAD luma per sample [1.3, 1.3, 1.3, 1.3, 1.32, 1.31, 1.31, 1.31, 1.35, 1.34, 1.33, 1.34, 1.41, 1.41, 1.41, 1.4, 1.4, 1.4, 1.43, 1.43, 1.43, 1.45, 1.44, 1.44, 1.46, 1.46, 1.46, 1.47, 1.47, 1.47, 1.48, 1.48, 1.48, 1.49, 1.49, 1.49, 1.5, 1.5, 1.5, 1.49, 1.49, 1.49, 1.49, 1.5, 1.5, 1.5, 1.51, 1.51, 1.51, 1.64, 1.54, 1.53, 1.51, 1.51, 1.51, 1.34, 1.34, 1.34, 1.44, 1.43, 1.43, 1.47, 1.46, 1.46, 1.46, 1.48, 1.48, 1.48, 1.48, 1.5, 1.5, 1.5, 1.52, 1.52, 1.52, 1.52, 1.5, 1.5, 1.5, 1.49, 1.49, 1.49, 1.47, 1.47, 1.47, 1.49, 1.49, 1.47, 1.47, 1.5, 1.41, 1.42, 1.51, 1.54, 1.54, 1.54, 1.68, 1.46, 1.46, 1.47, 1.43, 1.42, 1.42, 1.44, 1.47, 1.48, 1.48, 1.46, 1.45, 1.45, 1.45, 1.52, 1.32, 1.34, 1.41, 1.49, 1.49, 1.49, 1.48, 1.54, 1.54, 1.53, 1.53, 1.41, 1.4, 1.4, 1.45, 1.45, 1.45, 1.45, 1.38, 1.44, 1.4, 1.45, 1.48, 1.48, 1.48, 1.44, 1.44, 1.44, 1.53, 1.57, 1.58, 1.57, 1.57, 1.5, 1.5, 1.5, 1.44, 1.44, 1.36, 1.45, 1.5, 1.5, 1.5, 1.33, 1.51, 1.51, 1.51, 1.5, 1.5, 1.5, 1.49, 1.49, 1.49, 1.49, 1.49, 1.49, 1.49, 1.45, 1.45, 1.48, 1.48, 1.52, 1.52, 1.52, 1.54, 1.53, 1.53, 1.53, 1.53, 1.53, 1.53, 1.51, 1.51, 1.51, 1.52, 1.52, 1.5, 1.51, 1.47, 1.49, 1.49, 1.49, 1.54, 1.54, 1.54, 1.56, 1.56, 1.56, 1.56, 1.58, 1.58, 1.58, 1.72, 1.51, 1.52, 1.51, 1.49, 1.49, 1.48, 1.5, 1.37, 1.39, 1.39, 1.24, 1.34, 1.32, 1.33, 1.32, 1.34, 1.69, 1.36] (limit 3.0)
+PASS W1b tap at take 1.41s (film 8.41s, page v): ripple-colour pixels max 0 0.8 s before -> max 194 within -0.07..+0.5 s (need <5 -> >25)
+PASS W1b tap at take 215.71s on the push link (no ripple frame exists: the new tab takes the screen): the click point (1264,493) is inside the link rect [1175, 477, 204, 32]; the tab it opened is '/erp/idempiere.html?client=garden&window=130&record=990001' == the link href '../erp/idempiere.html?client=garden&window=130&record=990001'
+PASS W1b tap at take 230.71s (film 104.81s, page v): ripple-colour pixels max 0 0.8 s before -> max 244 within -0.07..+0.5 s (need <5 -> >25)
+PASS WC cut page=v take 1.49-6.89s (5.41s): MAD between its first and last frame 0.087 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 8.81-13.08s (4.28s): MAD between its first and last frame 0.142 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 49.39-62.37s (12.98s): MAD between its first and last frame 0.225 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 62.49-69.57s (7.08s): MAD between its first and last frame 0.218 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 69.70-70.87s (1.17s): MAD between its first and last frame 0.200 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 70.99-72.10s (1.11s): MAD between its first and last frame 0.223 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 72.24-73.40s (1.16s): MAD between its first and last frame 0.035 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 73.52-74.77s (1.25s): MAD between its first and last frame 0.170 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 74.92-76.20s (1.28s): MAD between its first and last frame 0.413 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 76.32-77.67s (1.35s): MAD between its first and last frame 0.125 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 77.79-79.13s (1.34s): MAD between its first and last frame 0.085 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 79.25-80.82s (1.57s): MAD between its first and last frame 0.492 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 80.99-82.77s (1.78s): MAD between its first and last frame 0.282 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 82.89-84.53s (1.65s): MAD between its first and last frame 0.398 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 84.68-85.60s (0.92s): MAD between its first and last frame 0.152 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 85.72-86.50s (0.78s): MAD between its first and last frame 0.382 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 86.62-88.30s (1.68s): MAD between its first and last frame 0.270 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 88.43-90.29s (1.86s): MAD between its first and last frame 0.282 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 90.42-90.73s (0.31s): MAD between its first and last frame 0.000 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 90.89-92.33s (1.45s): MAD between its first and last frame 0.273 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 92.53-94.27s (1.74s): MAD between its first and last frame 0.326 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 94.39-95.87s (1.48s): MAD between its first and last frame 0.068 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 96.02-96.33s (0.31s): MAD between its first and last frame 0.636 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 96.45-98.47s (2.01s): MAD between its first and last frame 0.302 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 98.59-100.33s (1.75s): MAD between its first and last frame 0.023 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 100.47-100.97s (0.49s): MAD between its first and last frame 0.000 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 101.12-102.60s (1.48s): MAD between its first and last frame 0.448 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 106.25-107.93s (1.68s): MAD between its first and last frame 0.446 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 108.05-111.20s (3.15s): MAD between its first and last frame 0.581 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 111.39-111.78s (0.40s): MAD between its first and last frame 0.017 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 114.25-114.61s (0.36s): MAD between its first and last frame 0.027 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 114.73-116.33s (1.60s): MAD between its first and last frame 0.118 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 116.49-117.25s (0.76s): MAD between its first and last frame 0.497 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 119.82-121.47s (1.65s): MAD between its first and last frame 0.211 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 121.62-126.57s (4.95s): MAD between its first and last frame 0.715 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 126.72-131.10s (4.38s): MAD between its first and last frame 0.541 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 131.22-131.70s (0.48s): MAD between its first and last frame 0.261 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 131.85-134.09s (2.24s): MAD between its first and last frame 0.555 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 143.75-144.77s (1.02s): MAD between its first and last frame 0.229 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 144.89-146.78s (1.89s): MAD between its first and last frame 0.407 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 149.39-151.97s (2.58s): MAD between its first and last frame 0.417 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 152.32-154.60s (2.28s): MAD between its first and last frame 0.555 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 154.72-157.30s (2.58s): MAD between its first and last frame 0.593 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 158.44-160.08s (1.64s): MAD between its first and last frame 0.323 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 160.22-162.40s (2.18s): MAD between its first and last frame 0.300 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 162.59-162.93s (0.35s): MAD between its first and last frame 0.306 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 163.05-165.50s (2.45s): MAD between its first and last frame 0.461 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 165.63-167.53s (1.91s): MAD between its first and last frame 0.098 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 167.69-168.17s (0.48s): MAD between its first and last frame 0.465 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 169.21-171.04s (1.84s): MAD between its first and last frame 0.320 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 171.19-172.67s (1.48s): MAD between its first and last frame 0.006 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 172.82-173.50s (0.68s): MAD between its first and last frame 0.692 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 173.62-176.16s (2.54s): MAD between its first and last frame 0.352 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 176.29-177.77s (1.48s): MAD between its first and last frame 0.469 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 177.92-178.84s (0.93s): MAD between its first and last frame 0.541 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 179.58-181.81s (2.23s): MAD between its first and last frame 0.465 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 181.93-182.90s (0.97s): MAD between its first and last frame 0.038 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 183.05-185.94s (2.88s): MAD between its first and last frame 1.081 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 186.06-188.00s (1.94s): MAD between its first and last frame 0.537 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 188.19-190.24s (2.05s): MAD between its first and last frame 0.551 (frozen < 1.5: nothing visible was cut)
+PASS WC cut page=v take 190.36-192.63s (2.27s): MAD between its first and last frame 0.315 (frozen < 1.5: nothing visible was cut)
+PASS WC RED control: the take frame at the start vs after the first fly-in (the canvas zooms) MAD 25.77 must be > 3.0 and 3x the largest cut (1.081): the judge can see a real change
+§FILM_WITNESS music-only floor rms=0.01942 (median over 58 quarter-second windows of the footage with no voice cue: the bed as it plays under the footage)
+PASS W2 worker cue at 8.55s audible: rms 0.2000 vs floor 0.01942 (x10.3)
+PASS W2 app cue at 9.24s audible: rms 0.1939 vs floor 0.01942 (x10.0)
+PASS W2 app cue at 10.48s audible: rms 0.2220 vs floor 0.01942 (x11.4)
+PASS W2 worker cue at 13.72s audible: rms 0.1859 vs floor 0.01942 (x9.6)
+PASS W2 worker cue at 14.30s audible: rms 0.1628 vs floor 0.01942 (x8.4)
+PASS W2 app cue at 15.34s audible: rms 0.2364 vs floor 0.01942 (x12.2)
+PASS W2 app cue at 17.16s audible: rms 0.2180 vs floor 0.01942 (x11.2)
+PASS W2 worker cue at 21.41s audible: rms 0.1378 vs floor 0.01942 (x7.1)
+PASS W2 app cue at 21.90s audible: rms 0.1958 vs floor 0.01942 (x10.1)
+PASS W2 app cue at 27.17s audible: rms 0.2209 vs floor 0.01942 (x11.4)
+PASS W2 worker cue at 30.41s audible: rms 0.1886 vs floor 0.01942 (x9.7)
+PASS W2 app cue at 30.99s audible: rms 0.1883 vs floor 0.01942 (x9.7)
+PASS W2 worker cue at 32.74s audible: rms 0.2059 vs floor 0.01942 (x10.6)
+PASS W2 app cue at 33.27s audible: rms 0.2333 vs floor 0.01942 (x12.0)
+PASS W2 app cue at 34.36s audible: rms 0.2211 vs floor 0.01942 (x11.4)
+PASS W2 worker cue at 37.60s audible: rms 0.1860 vs floor 0.01942 (x9.6)
+PASS W2 worker cue at 38.17s audible: rms 0.2071 vs floor 0.01942 (x10.7)
+PASS W2 app cue at 39.05s audible: rms 0.2233 vs floor 0.01942 (x11.5)
+PASS W2 app cue at 40.93s audible: rms 0.2208 vs floor 0.01942 (x11.4)
+PASS W2 worker cue at 45.19s audible: rms 0.1854 vs floor 0.01942 (x9.5)
+PASS W2 worker cue at 45.76s audible: rms 0.1781 vs floor 0.01942 (x9.2)
+PASS W2 app cue at 50.18s audible: rms 0.2163 vs floor 0.01942 (x11.1)
+PASS W2 app cue at 54.18s audible: rms 0.2520 vs floor 0.01942 (x13.0)
+PASS W2 worker cue at 57.86s audible: rms 0.1850 vs floor 0.01942 (x9.5)
+PASS W2 worker cue at 58.44s audible: rms 0.1869 vs floor 0.01942 (x9.6)
+PASS W2 app cue at 60.15s audible: rms 0.1926 vs floor 0.01942 (x9.9)
+PASS W2 app cue at 69.95s audible: rms 0.2517 vs floor 0.01942 (x13.0)
+PASS W2 app cue at 73.05s audible: rms 0.2306 vs floor 0.01942 (x11.9)
+PASS W2 app cue at 74.95s audible: rms 0.2308 vs floor 0.01942 (x11.9)
+PASS W2 app cue at 76.72s audible: rms 0.2457 vs floor 0.01942 (x12.7)
+PASS W2 worker cue at 78.22s audible: rms 0.1845 vs floor 0.01942 (x9.5)
+PASS W2 worker cue at 78.78s audible: rms 0.1859 vs floor 0.01942 (x9.6)
+PASS W2 app cue at 79.95s audible: rms 0.2111 vs floor 0.01942 (x10.9)
+PASS W2 worker cue at 82.34s audible: rms 0.2084 vs floor 0.01942 (x10.7)
+PASS W2 app cue at 83.56s audible: rms 0.1718 vs floor 0.01942 (x8.8)
+PASS W2 app cue at 96.79s audible: rms 0.2562 vs floor 0.01942 (x13.2)
+PASS W2 worker cue at 99.56s audible: rms 0.1860 vs floor 0.01942 (x9.6)
+PASS W2 worker cue at 105.25s audible: rms 0.1786 vs floor 0.01942 (x9.2)
+PASS W2 app cue at 106.38s audible: rms 0.2456 vs floor 0.01942 (x12.6)
+PASS W2 app cue at 107.32s audible: rms 0.2120 vs floor 0.01942 (x10.9)
+PASS W2 worker cue at 109.71s audible: rms 0.1867 vs floor 0.01942 (x9.6)
+PASS W2 worker cue at 110.28s audible: rms 0.2100 vs floor 0.01942 (x10.8)
+PASS W2 app cue at 110.90s audible: rms 0.1747 vs floor 0.01942 (x9.0)
+PASS W2 worker cue at 114.47s audible: rms 0.2015 vs floor 0.01942 (x10.4)
+PASS W2 app cue at 115.09s audible: rms 0.2568 vs floor 0.01942 (x13.2)
+PASS W2 worker cue at 2.93s audible: rms 0.1905 vs floor 0.01942 (x9.8)
+PASS W3 worker caption at 8.55s: bright (caption) pixels 1021 in its row while spoken
+PASS W3 app caption at 9.24s: bright (caption) pixels 1788 in its row while spoken
+PASS W3 app caption at 10.48s: bright (caption) pixels 2429 in its row while spoken
+PASS W3 worker caption at 13.72s: bright (caption) pixels 837 in its row while spoken
+PASS W3 worker caption at 14.30s: bright (caption) pixels 2677 in its row while spoken
+PASS W3 app caption at 15.34s: bright (caption) pixels 1576 in its row while spoken
+PASS W3 app caption at 17.16s: bright (caption) pixels 2428 in its row while spoken
+PASS W3 worker caption at 21.41s: bright (caption) pixels 899 in its row while spoken
+PASS W3 app caption at 21.90s: bright (caption) pixels 2521 in its row while spoken
+PASS W3 app caption at 27.17s: bright (caption) pixels 2423 in its row while spoken
+PASS W3 worker caption at 30.41s: bright (caption) pixels 762 in its row while spoken
+PASS W3 app caption at 30.99s: bright (caption) pixels 3018 in its row while spoken
+PASS W3 worker caption at 32.74s: bright (caption) pixels 598 in its row while spoken
+PASS W3 app caption at 33.27s: bright (caption) pixels 2217 in its row while spoken
+PASS W3 app caption at 34.36s: bright (caption) pixels 2429 in its row while spoken
+PASS W3 worker caption at 37.60s: bright (caption) pixels 836 in its row while spoken
+PASS W3 worker caption at 38.17s: bright (caption) pixels 1944 in its row while spoken
+PASS W3 app caption at 39.05s: bright (caption) pixels 1608 in its row while spoken
+PASS W3 app caption at 40.93s: bright (caption) pixels 2426 in its row while spoken
+PASS W3 worker caption at 45.19s: bright (caption) pixels 835 in its row while spoken
+PASS W3 worker caption at 45.76s: bright (caption) pixels 893 in its row while spoken
+PASS W3 app caption at 50.18s: bright (caption) pixels 892 in its row while spoken
+PASS W3 app caption at 54.18s: bright (caption) pixels 2414 in its row while spoken
+PASS W3 worker caption at 57.86s: bright (caption) pixels 833 in its row while spoken
+PASS W3 worker caption at 58.44s: bright (caption) pixels 895 in its row while spoken
+PASS W3 app caption at 60.15s: bright (caption) pixels 891 in its row while spoken
+PASS W3 app caption at 69.95s: bright (caption) pixels 2420 in its row while spoken
+PASS W3 app caption at 73.05s: bright (caption) pixels 2908 in its row while spoken
+PASS W3 app caption at 74.95s: bright (caption) pixels 2148 in its row while spoken
+PASS W3 app caption at 76.72s: bright (caption) pixels 1126 in its row while spoken
+PASS W3 worker caption at 78.22s: bright (caption) pixels 836 in its row while spoken
+PASS W3 worker caption at 78.78s: bright (caption) pixels 1256 in its row while spoken
+PASS W3 app caption at 79.95s: bright (caption) pixels 1677 in its row while spoken
+PASS W3 worker caption at 82.34s: bright (caption) pixels 598 in its row while spoken
+PASS W3 app caption at 83.56s: bright (caption) pixels 1294 in its row while spoken
+PASS W3 app caption at 96.79s: bright (caption) pixels 2408 in its row while spoken
+PASS W3 worker caption at 99.56s: bright (caption) pixels 833 in its row while spoken
+PASS W3 worker caption at 105.25s: bright (caption) pixels 2937 in its row while spoken
+PASS W3 app caption at 106.38s: bright (caption) pixels 1484 in its row while spoken
+PASS W3 app caption at 107.32s: bright (caption) pixels 2410 in its row while spoken
+PASS W3 worker caption at 109.71s: bright (caption) pixels 835 in its row while spoken
+PASS W3 worker caption at 110.28s: bright (caption) pixels 1167 in its row while spoken
+PASS W3 app caption at 110.90s: bright (caption) pixels 2281 in its row while spoken
+PASS W3 worker caption at 114.47s: bright (caption) pixels 1247 in its row while spoken
+PASS W3 app caption at 115.09s: bright (caption) pixels 2524 in its row while spoken
+PASS W3 worker caption at 2.93s: bright (caption) pixels 1599 in its row while spoken
+PASS W5 loudness -16.5 LUFS (target -16 +-1.5)
+PASS WA take facts at the fold: visible={'panel': False, 'pill': False, 'dot': True} panel=False pill=False row=False float=False dot=True (only the dot)
+PASS WA film: UI-cyan pixels in the footage 1518 0.4 s before the fold -> 1 while the last question is spoken (film 105.55s); mic-dot red pixels in its rect 185 (need >30 -> <5, dot >40)
+PASS WP the push happens only after the spoken yes: pushes before 0 · at the gate 0 · after 1 (must be 0, 0, 1) · `§NL_VOICE confirm yes` at log line 1307 < `§PROJ_PUSH` at [1310]
+PASS WE the ERP lands on the order WITHOUT a login: device login line '§IDEMPIERE-DEVICELOGIN user=GardenAdmin role=102 org=11 session=-1 (bypassed the login scr' · deep link '§IDEMPIERE-DEEPLINK record=990001 landed idx=0 of 1' · login screen display=none · window 130 record 990001 (pushed order 990001) · db row [990001, 'HHS_Office_Federated', 'BIM: HHS_Office_Federated']
+PASS WE film: the last footage is the ERP page (second piece, page p): luma std 47.7 (>10 = not blank), differs from the viewer's last frame by MAD 196.0 (>15)
+PASS WZ1 "Level 1": camera moved after the spoken category: position [61.3, 81.8, 61.3] -> [35.5, 32.1, 42.4] (distance 59.1 > 5: the first category flies in from the overview, the second only reframes), target moved 4.5 > 0.5 (the viewer's own group-zoom: this script never touches the camera)
+PASS WZ2 "Level 1": the frame holds the selected set: selected set 1505 == the 1505 elements the app said · centres inside 1461/1505 (>= 95 %) · box corners inside 6/8 (>= 6: the viewer fill-fit lets the near-bottom corners fall below the frame, measured) · span of the frame 2.37 (> 0.5: it fills the view, it is not a speck)
+PASS WZ3 "Level 1": the viewer's own §GROUP_ZOOM at take 51.46 is followed by a fly-in of 13 distinct camera samples (>= 8 = a flight, not a jump), total path 46.0 units, each sample a new position
+PASS WZ4 "Level 1": THE FILM shows the zoom: canvas MAD between the frame at the spoken word (film 45.91s) and after the fly-in (film 54.21s) = 21.44 (> 2.0, and 5x a still pair 0.01); 32 distinct picture levels between them (>= 8: a visible flight)
+PASS WZ1 "Level 2": camera moved after the spoken category: position [35.5, 32.1, 42.4] -> [34.8, 32.0, 40.1] (distance 2.4 > 1: the first category flies in from the overview, the second only reframes), target moved 2.4 > 0.5 (the viewer's own group-zoom: this script never touches the camera)
+PASS WZ2 "Level 2": the frame holds the selected set: selected set 1783 == the 1783 elements the app said · centres inside 1721/1783 (>= 95 %) · box corners inside 6/8 (>= 6: the viewer fill-fit lets the near-bottom corners fall below the frame, measured) · span of the frame 2.56 (> 0.5: it fills the view, it is not a speck)
+PASS WZ3 "Level 2": the viewer's own §GROUP_ZOOM at take 119.822 is followed by a fly-in of 10 distinct camera samples (>= 8 = a flight, not a jump), total path 1.9 units, each sample a new position
+PASS WZ4 "Level 2": THE FILM shows the zoom: canvas MAD between the frame at the spoken word (film 58.59s) and after the fly-in (film 76.77s) = 11.95 (> 2.0, and 5x a still pair 0.01); 35 distinct picture levels between them (>= 8: a visible flight)
+PASS WZ5 FINDING asserted as a number: "how many doors" (and every list question: show / count) does NOT move the camera: position moved 0.000 (< 0.05); no film beat claims a zoom for it
+PASS WZ5b FINDING asserted as a number: "show doors" moves the camera 0.000 (< 0.05) and selects nothing (§FILTER_GUIDS ALL); no film beat claims a zoom for it
+PASS WZ6 exactly 2 group-zooms in the take, one per spoken category: 2
+§FILM_WITNESS film=M checks=177 fail=0 verdict=PASS

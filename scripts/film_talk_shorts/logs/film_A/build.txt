@@ -1,0 +1,17 @@
+§FILM_SYNC_CHECK page=v video_on=58.600s video_off=59.067s (video span 0.467s vs page span 0.503s, diff 0.036s) OK
+§FILM_CUT page=v take 2.152-8.163s (6.01s cut) = the tail of the logged stall of 6.51s; the first 0.50s of it are kept so the cue spoken inside it is heard in full
+§FILM_CUT page=v take 10.668-15.939s (5.27s cut) = the tail of the logged stall of 6.64s; the first 1.37s of it are kept so the cue spoken inside it is heard in full
+§FILM_FOOTAGE pieces=3 frames=484 expected=484 OK [v 0.00-2.15s @0] [v 8.16-10.67s @65] [v 15.94-27.39s @140]
+§FILM_FRAMES intro=210 footage=484 closing=45 planned=739 counted=739 seconds=24.63 OK
+§FILM_RETIME not in the film: app cue "Do you want to ask: what is the most common element?" starts at 23.13s, at / after the end of the footage (23.13s)
+§FILM_CUES worker t=9.68s end=10.35s clip=0.671s (take used 0.671s) OK "Menu"
+§FILM_CUES app t=10.39s end=11.42s clip=1.028s (take used 1.028s) OK "Here is the menu."
+§FILM_CUES app t=11.68s end=14.42s clip=2.736s (take used 2.736s) OK "Do you want to ask: what is the most common element?"
+§FILM_CUES worker t=14.92s end=15.95s clip=1.033s (take used 1.033s) OK "how many doors"
+§FILM_CUES app t=15.98s end=17.79s clip=1.811s (take used 1.811s) OK "There are 133 doors."
+§FILM_CUES app t=17.80s end=20.53s clip=2.736s (take used 2.736s) OK "Do you want to ask: what is the most common element?"
+§FILM_CUES worker t=21.04s end=22.15s clip=1.115s (take used 1.115s) OK "how many storeys"
+§FILM_CUES app t=22.16s end=23.12s clip=0.954s (take used 0.954s) OK "5 storeys."
+§FILM_LEVELS raw_I=-20.60LUFS -> final I=-16.7LUFS peak=0.840 OK
+§FILM_CAPTIONS events=8
+§FILM_OUT /home/red1/Videos/Talk_Short_A_Ask_Out_Loud_EN_2026-12-06.mp4 frames=739 planned=739 OK width=1920 height=1080 r_frame_rate=30/1 r_frame_rate=0/0 duration=24.633333

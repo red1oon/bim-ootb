@@ -1,0 +1,115 @@
+§FILM_SYNC_CHECK page=v video_on=46.600s video_off=47.067s (video span 0.467s vs page span 0.504s, diff 0.037s) OK
+§FILM_SYNC_CHECK page=p video_on=9.133s video_off=9.633s (video span 0.500s vs page span 0.505s, diff 0.005s) OK
+§FILM_CUT page=v take 1.486-6.891s (5.40s cut) = a frozen stretch of the screencast inside a logged stall of 5.58s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 8.809-13.084s (4.27s cut) = a frozen stretch of the screencast inside a logged stall of 5.56s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 49.390-62.367s (12.98s cut) = a frozen stretch of the screencast inside a logged stall of 20.36s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 62.487-69.567s (7.08s cut) = a frozen stretch of the screencast inside a logged stall of 20.36s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 69.699-70.867s (1.17s cut) = a frozen stretch of the screencast inside a logged stall of 2.54s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 70.987-72.100s (1.11s cut) = a frozen stretch of the screencast inside a logged stall of 2.54s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 72.236-73.400s (1.16s cut) = a frozen stretch of the screencast inside a logged stall of 2.68s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 73.520-74.767s (1.25s cut) = a frozen stretch of the screencast inside a logged stall of 2.68s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 74.916-76.200s (1.28s cut) = a frozen stretch of the screencast inside a logged stall of 2.88s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 76.320-77.667s (1.35s cut) = a frozen stretch of the screencast inside a logged stall of 2.88s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 77.792-79.133s (1.34s cut) = a frozen stretch of the screencast inside a logged stall of 3.15s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 79.253-80.824s (1.57s cut) = a frozen stretch of the screencast inside a logged stall of 3.15s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 80.987-82.767s (1.78s cut) = a frozen stretch of the screencast inside a logged stall of 3.73s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 82.887-84.533s (1.65s cut) = a frozen stretch of the screencast inside a logged stall of 3.73s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 84.676-85.600s (0.92s cut) = a frozen stretch of the screencast inside a logged stall of 3.75s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 85.720-86.500s (0.78s cut) = a frozen stretch of the screencast inside a logged stall of 3.75s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 86.620-88.300s (1.68s cut) = a frozen stretch of the screencast inside a logged stall of 3.75s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 88.428-90.289s (1.86s cut) = a frozen stretch of the screencast inside a logged stall of 1.98s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 90.420-90.733s (0.31s cut) = a frozen stretch of the screencast inside a logged stall of 2.12s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 90.887-92.333s (1.45s cut) = a frozen stretch of the screencast inside a logged stall of 2.12s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 92.529-94.267s (1.74s cut) = a frozen stretch of the screencast inside a logged stall of 3.92s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 94.387-95.867s (1.48s cut) = a frozen stretch of the screencast inside a logged stall of 3.92s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 96.020-96.328s (0.31s cut) = a frozen stretch of the screencast inside a logged stall of 3.92s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 96.453-98.467s (2.01s cut) = a frozen stretch of the screencast inside a logged stall of 4.03s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 98.587-100.333s (1.75s cut) = a frozen stretch of the screencast inside a logged stall of 4.03s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 100.475-100.967s (0.49s cut) = a frozen stretch of the screencast inside a logged stall of 4.97s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 101.120-102.599s (1.48s cut) = a frozen stretch of the screencast inside a logged stall of 4.97s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 106.253-107.933s (1.68s cut) = a frozen stretch of the screencast inside a logged stall of 6.49s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 108.053-111.200s (3.15s cut) = a frozen stretch of the screencast inside a logged stall of 6.49s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 111.387-111.785s (0.40s cut) = a frozen stretch of the screencast inside a logged stall of 6.49s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 114.253-114.609s (0.36s cut) = a frozen stretch of the screencast inside a logged stall of 2.80s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 114.729-116.333s (1.60s cut) = a frozen stretch of the screencast inside a logged stall of 2.64s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 116.487-117.245s (0.76s cut) = a frozen stretch of the screencast inside a logged stall of 2.64s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 119.820-121.467s (1.65s cut) = a frozen stretch of the screencast inside a logged stall of 14.47s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 121.620-126.567s (4.95s cut) = a frozen stretch of the screencast inside a logged stall of 14.47s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 126.720-131.100s (4.38s cut) = a frozen stretch of the screencast inside a logged stall of 14.47s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 131.220-131.700s (0.48s cut) = a frozen stretch of the screencast inside a logged stall of 14.47s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 131.853-134.089s (2.24s cut) = a frozen stretch of the screencast inside a logged stall of 14.47s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 143.749-144.767s (1.02s cut) = a frozen stretch of the screencast inside a logged stall of 4.20s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 144.887-146.779s (1.89s cut) = a frozen stretch of the screencast inside a logged stall of 4.20s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 149.387-151.967s (2.58s cut) = a frozen stretch of the screencast inside a logged stall of 5.34s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 152.320-154.599s (2.28s cut) = a frozen stretch of the screencast inside a logged stall of 5.34s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 154.720-157.300s (2.58s cut) = a frozen stretch of the screencast inside a logged stall of 5.48s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 158.445-160.080s (1.63s cut) = a frozen stretch of the screencast inside a logged stall of 5.48s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 160.220-162.400s (2.18s cut) = a frozen stretch of the screencast inside a logged stall of 5.43s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 162.587-162.933s (0.35s cut) = a frozen stretch of the screencast inside a logged stall of 5.43s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 163.053-165.500s (2.45s cut) = a frozen stretch of the screencast inside a logged stall of 5.43s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 165.626-167.533s (1.91s cut) = a frozen stretch of the screencast inside a logged stall of 5.54s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 167.687-168.169s (0.48s cut) = a frozen stretch of the screencast inside a logged stall of 5.54s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 169.206-171.045s (1.84s cut) = a frozen stretch of the screencast inside a logged stall of 5.54s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 171.187-172.667s (1.48s cut) = a frozen stretch of the screencast inside a logged stall of 5.12s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 172.820-173.500s (0.68s cut) = a frozen stretch of the screencast inside a logged stall of 5.12s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 173.620-176.163s (2.54s cut) = a frozen stretch of the screencast inside a logged stall of 5.12s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 176.287-177.767s (1.48s cut) = a frozen stretch of the screencast inside a logged stall of 5.64s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 177.920-178.845s (0.92s cut) = a frozen stretch of the screencast inside a logged stall of 5.64s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 179.576-181.806s (2.23s cut) = a frozen stretch of the screencast inside a logged stall of 5.64s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 181.926-182.900s (0.97s cut) = a frozen stretch of the screencast inside a logged stall of 4.13s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 183.053-185.935s (2.88s cut) = a frozen stretch of the screencast inside a logged stall of 4.13s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 186.055-188.000s (1.94s cut) = a frozen stretch of the screencast inside a logged stall of 4.31s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 188.187-190.242s (2.06s cut) = a frozen stretch of the screencast inside a logged stall of 4.31s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_CUT page=v take 190.362-192.635s (2.27s cut) = a frozen stretch of the screencast inside a logged stall of 2.40s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_FOOTAGE pieces=64 frames=3323 expected=3323 OK [v 0.00-1.49s @0] [v 6.89-8.81s @45] [v 13.08-49.39s @103] [v 62.37-62.49s @1192] [v 69.57-69.70s @1196] [v 70.87-70.99s @1200] [v 72.10-72.24s @1204] [v 73.40-73.52s @1208] [v 74.77-74.92s @1212] [v 76.20-76.32s @1216] [v 77.67-77.79s @1220] [v 79.13-79.25s @1224] [v 80.82-80.99s @1228] [v 82.77-82.89s @1233] [v 84.53-84.68s @1237] [v 85.60-85.72s @1241] [v 86.50-86.62s @1245] [v 88.30-88.43s @1249] [v 90.29-90.42s @1253] [v 90.73-90.89s @1257] [v 92.33-92.53s @1262] [v 94.27-94.39s @1268] [v 95.87-96.02s @1272] [v 96.33-96.45s @1277] [v 98.47-98.59s @1281] [v 100.33-100.47s @1285] [v 100.97-101.12s @1289] [v 102.60-106.25s @1294] [v 107.93-108.05s @1404] [v 111.20-111.39s @1408] [v 111.78-114.25s @1414] [v 114.61-114.73s @1488] [v 116.33-116.49s @1492] [v 117.25-119.82s @1497] [v 121.47-121.62s @1574] [v 126.57-126.72s @1579] [v 131.10-131.22s @1584] [v 131.70-131.85s @1588] [v 134.09-143.75s @1593] [v 144.77-144.89s @1883] [v 146.78-149.39s @1887] [v 151.97-152.32s @1965] [v 154.60-154.72s @1976] [v 157.30-158.45s @1980] [v 160.08-160.22s @2014] [v 162.40-162.59s @2018] [v 162.93-163.05s @2024] [v 165.50-165.63s @2028] [v 167.53-167.69s @2032] [v 168.17-169.21s @2037] [v 171.04-171.19s @2068] [v 172.67-172.82s @2072] [v 173.50-173.62s @2077] [v 176.16-176.29s @2081] [v 177.77-177.92s @2085] [v 178.84-179.58s @2090] [v 181.81-181.93s @2112] [v 182.90-183.05s @2116] [v 185.94-186.06s @2121] [v 188.00-188.19s @2125] [v 190.24-190.36s @2131] [v 192.63-216.41s @2135] [p 226.06-228.36s @2848] [v 230.14-243.65s @2917]
+§FILM_FRAMES intro=210 footage=3323 closing=45 planned=3578 counted=3578 seconds=119.27 OK
+§FILM_CUES worker t=8.55s end=9.22s clip=0.671s (take used 0.671s) OK "Menu"
+§FILM_CUES app t=9.24s end=10.27s clip=1.028s (take used 1.028s) OK "Here is the menu."
+§FILM_CUES app t=10.48s end=13.22s clip=2.736s (take used 2.736s) OK "Do you want to ask: what is the most common element?"
+§FILM_CUES worker t=13.72s end=14.28s clip=0.561s (take used 0.561s) OK "stop"
+§FILM_CUES worker t=14.30s end=15.33s clip=1.033s (take used 1.033s) OK "how many doors"
+§FILM_CUES app t=15.34s end=17.15s clip=1.811s (take used 1.811s) OK "There are 133 doors."
+§FILM_CUES app t=17.16s end=19.90s clip=2.736s (take used 2.736s) OK "Do you want to ask: what is the most common element?"
+§FILM_CUES worker t=21.41s end=21.88s clip=0.467s (take used 0.467s) OK "help"
+§FILM_CUES app t=21.90s end=27.15s clip=5.259s (take used 5.259s) OK "Say what is the most common element or what disciplines are there, or another one on the screen."
+§FILM_CUES app t=27.17s end=29.91s clip=2.736s (take used 2.736s) OK "Do you want to ask: what is the most common element?"
+§FILM_CUES worker t=30.41s end=30.99s clip=0.587s (take used 0.587s) OK "next"
+§FILM_CUES app t=30.99s end=32.24s clip=1.245s (take used 1.245s) OK "What disciplines are there?"
+§FILM_CUES worker t=32.74s end=33.26s clip=0.525s (take used 0.525s) OK "yes"
+§FILM_CUES app t=33.27s end=34.35s clip=1.080s (take used 1.080s) OK "3 disciplines."
+§FILM_CUES app t=34.36s end=37.09s clip=2.736s (take used 2.736s) OK "Do you want to ask: what is the most common element?"
+§FILM_CUES worker t=37.60s end=38.16s clip=0.561s (take used 0.561s) OK "stop"
+§FILM_CUES worker t=38.17s end=39.05s clip=0.876s (take used 0.876s) OK "show doors"
+§FILM_CUES app t=39.05s end=40.92s clip=1.861s (take used 1.861s) OK "Showing 133 doors."
+§FILM_CUES app t=40.93s end=43.66s clip=2.736s (take used 2.736s) OK "Do you want to ask: what is the most common element?"
+§FILM_CUES worker t=45.19s end=45.75s clip=0.561s (take used 0.561s) OK "stop"
+§FILM_CUES worker t=45.76s end=46.59s clip=0.828s (take used 0.828s) OK "Level 1"
+§FILM_CUES app t=50.18s end=53.43s clip=3.250s (take used 3.250s) OK "Level 1: 1505 elements."
+§FILM_CUES app t=54.18s end=56.45s clip=2.268s (take used 2.268s) OK "Do you want to ask: what disciplines are there?"
+§FILM_CUES worker t=57.86s end=58.43s clip=0.561s (take used 0.561s) OK "stop"
+§FILM_CUES worker t=58.44s end=59.33s clip=0.884s (take used 0.884s) OK "Level 2"
+§FILM_CUES app t=60.15s end=69.61s clip=9.460s (take used 9.460s) OK "Level 2: 1783 elements, cost USD 1,524,615.98."
+§FILM_CUES app t=69.95s end=72.22s clip=2.268s (take used 2.268s) OK "Do you want to ask: what disciplines are there?"
+§FILM_CUES app t=73.05s end=74.00s clip=0.943s (take used 0.943s) OK "How many doors?"
+§FILM_CUES app t=74.95s end=75.79s clip=0.837s (take used 0.837s) OK "Show doors?"
+§FILM_CUES app t=76.72s end=77.25s clip=0.531s (take used 0.531s) OK "More?"
+§FILM_CUES worker t=78.22s end=78.78s clip=0.561s (take used 0.561s) OK "stop"
+§FILM_CUES worker t=78.78s end=79.94s clip=1.152s (take used 1.152s) OK "send to ERP"
+§FILM_CUES app t=79.95s end=81.84s clip=1.890s (take used 1.890s) OK "Say yes to run send to ERP"
+§FILM_CUES worker t=82.34s end=82.86s clip=0.525s (take used 0.525s) OK "yes"
+§FILM_CUES app t=83.56s end=96.78s clip=13.217s (take used 13.217s) OK "Project Order: 14 lines, contract USD 1,524,616 (saved). Linked as HHS_Office_Federated #990001."
+§FILM_CUES app t=96.79s end=99.06s clip=2.268s (take used 2.268s) OK "Do you want to ask: what disciplines are there?"
+§FILM_CUES worker t=99.56s end=100.12s clip=0.561s (take used 0.561s) OK "stop"
+§FILM_CUES worker t=105.25s end=106.37s clip=1.115s (take used 1.115s) OK "how many storeys"
+§FILM_CUES app t=106.38s end=107.31s clip=0.929s (take used 0.929s) OK "1 storeys."
+§FILM_CUES app t=107.32s end=109.21s clip=1.893s (take used 1.893s) OK "Do you want to ask: how many doors?"
+§FILM_CUES worker t=109.71s end=110.27s clip=0.561s (take used 0.561s) OK "stop"
+§FILM_CUES worker t=110.28s end=110.90s clip=0.612s (take used 0.612s) OK "louder"
+§FILM_CUES app t=110.90s end=113.97s clip=3.073s (take used 3.073s) OK "That's as loud as I can go. Turn up your device volume."
+§FILM_CUES worker t=114.47s end=115.09s clip=0.614s (take used 0.614s) OK "thanks"
+§FILM_CUES app t=115.09s end=117.75s clip=2.662s (take used 2.662s) OK "You're welcome. Tap Talk when you want to speak again."
+§FILM_CUES worker t=2.93s end=3.59s clip=0.662s (take used 0.662s) OK "Help me!"
+§FILM_INTRO the line above is the cartoon intro line, found in the clip's own audio (not a line of the take)
+§FILM_LEVELS raw_I=-22.50LUFS -> final I=-16.5LUFS peak=0.840 OK
+§FILM_CAPTIONS events=46
+§FILM_OUT /home/red1/Videos/Talk_Hands_Busy_EN_2026-12-06.mp4 frames=3578 planned=3578 OK width=1920 height=1080 r_frame_rate=30/1 r_frame_rate=0/0 duration=119.266667

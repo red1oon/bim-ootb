@@ -1,0 +1,511 @@
+t=-52.036 §FILM_STALL from=1796535517407 to=1796535518450 ms=1043
+t=-51.558 §FILM_STALL from=1796535518450 to=1796535518928 ms=478
+t=-50.585 §ERP_NL_PORT state client=GardenWorld role=GardenWorld Admin entries=467 stamp=102.84b7f363
+t=-50.445 §ERP_TALK ready leaves=465
+t=-50.402 §ERP_TALK bands windows=295 actions=172 counted=373 batches=10 max=300 ms=37
+t=-47.057 §FILM_CAM pos=300.00,200.00,400.00 tgt=0.00,0.00,0.00 fov=60.0
+t=-46.958 §FILM_BOXES_INIT wired (three fixed boxes: HUD column, status below it, Measure panel opposite; geometry is a pure function of frame size + corner + armed members — never of the text)
+t=-46.032 §FILM_STALL from=1796535523481 to=1796535524454 ms=973
+t=-44.667 §FILM_STALL from=1796535524958 to=1796535525819 ms=861
+t=-44.666 §FILM_CAM pos=61.35,81.80,61.35 tgt=0.00,0.00,0.00 fov=60.0
+t=-38.849 §FILM_STALL from=1796535525819 to=1796535531637 ms=5818
+t=-37.164 §FILM_STALL from=1796535531637 to=1796535533322 ms=1685
+t=-35.631 §FILM_STALL from=1796535533322 to=1796535534855 ms=1533
+t=-21.912 §FILM_STALL from=1796535534855 to=1796535548574 ms=13719
+t=-15.797 §FILM_STALL from=1796535548574 to=1796535554689 ms=6115
+t=-15.398 §FIND_TALK size open panel=0 pill=0 dot=0 (mount)
+t=-15.392 [RP-A1] §FILTER_GUIDS ALL
+t=-15.390 [RP-A1] §FILTER_GUIDS ALL
+t=-15.389 [RP-A1] §FILTER_GUIDS ALL
+t=-15.360 §FIND_TALK size open panel=1 pill=0 dot=0 (observe)
+t=-9.057 §FILM_STALL from=1796535555052 to=1796535561429 ms=6377
+t=-8.998 §FIND_TALK terms dq=55 ms=4
+t=-8.992 §FIND_TALK ready terms=69 size=open
+t=-8.990 §FIND_TALK size open panel=1 pill=1 dot=0 (observe)
+t=-8.981 §FIND_TALK band "what is the most common element" n=1450 N=6880 hue=232
+t=-8.972 §FIND_TALK band "what disciplines are there" n=6880 N=6880 hue=275
+t=-8.964 §FIND_TALK band "how many storeys" n=6880 N=6880 hue=275
+t=-8.932 §FIND_TALK band "how many members" n=1450 N=6880 hue=232
+t=-8.917 §FIND_TALK band "show members" n=1450 N=6880 hue=232
+t=-8.900 §FIND_TALK band "which floor has the most members" n=1450 N=6880 hue=232
+t=-7.457 §FILM_TIMERS silenceMs=600000 idleStopMs=600000 (stretched for the slow software-GL machine)
+t=-7.456 §FIND_TALK voice ready engine=test
+t=-7.456 §FIND_TALK pill tap -> start
+t=-7.456 §NL_VOICE engine=vosk available=not-asked
+t=-7.450 §FILM_MIC stub listening
+t=-7.449 §NL_VOICE listening engine=stub phrases=83
+t=-6.558 §FIND_TALK pill tap -> stop
+t=-6.557 §FILM_MIC stub stopped
+t=-6.557 §NL_VOICE mic off why=tap
+t=-6.556 §NL_VOICE line id=tapOff "Listening off. Tap Talk to speak again."
+t=-6.556 §FIND_TALK line "Listening off. Tap Talk to speak again."
+t=-6.556 §NL_VOICE say "Listening off. Tap Talk to speak again."
+t=-6.555 §FILM_TTS start "Listening off. Tap Talk to speak again." dur=2.293
+t=-4.262 §FILM_TTS end "Listening off. Tap Talk to speak again."
+t=-2.414 §FIND_TALK size open→pill (preroll)
+t=-2.413 §FIND_TALK size pill panel=0 pill=1 dot=0 (preroll)
+t=-0.908 §FILM_MARK on
+t=-0.404 §FILM_MARK off
+t=0.000 §FILM_MARK t0
+t=1.404 §NL_VOICE hold start cut=true walking=false
+t=1.406 §FILM_TAP x=1071 y=71
+t=1.408 §NL_VOICE hold end tap
+t=1.408 §FIND_TALK pill tap -> start
+t=1.409 §NL_VOICE engine=vosk available=not-asked
+t=1.418 §FILM_MIC stub listening
+t=1.419 §NL_VOICE listening engine=stub phrases=83
+t=6.941 §FILM_WORKER say "Menu" dur=0.671
+t=6.942 §FILM_STALL from=1796535571852 to=1796535577428 ms=5576
+t=7.613 §NL_VOICE anytime menu -> "Menu"
+t=7.614 §FIND_TALK size pill→open (menu)
+t=7.615 §FIND_TALK size open panel=0 pill=0 dot=1 (menu)
+t=7.616 [RP-A1] §FILTER_GUIDS ALL
+t=7.616 [RP-A1] §FILTER_GUIDS ALL
+t=7.617 [RP-A1] §FILTER_GUIDS ALL
+t=7.626 §FIND_TALK menu
+t=7.627 §FIND_TALK size open panel=1 pill=1 dot=0 (observe)
+t=7.631 §NL_VOICE say "Here is the menu."
+t=7.631 §FILM_TTS start "Here is the menu." dur=1.028
+t=13.124 §FILM_STALL from=1796535578052 to=1796535583610 ms=5558
+t=13.128 §FILM_TTS end "Here is the menu."
+t=13.133 §NL_VOICE walk start n=12
+t=13.133 §NL_VOICE phrases n=22 set=true turn
+t=13.134 §NL_VOICE say "Do you want to ask: what is the most common element?"
+t=13.134 §FILM_TTS start "Do you want to ask: what is the most common element?" dur=2.736
+t=13.135 §NL_VOICE phrases n=22 set=true turn
+t=13.135 §FILM_WORKER final "Menu" -> {"kind":"ran","term":"Menu","word":"menu"}
+t=13.135 §FILM_WORKER check "Menu" after_ask=0.000s talked_over=false OK
+t=15.871 §FILM_TTS end "Do you want to ask: what is the most common element?"
+t=15.871 §NL_VOICE walk ask 1/12 "what is the most common element"
+t=15.871 §NL_VOICE phrases n=22 set=true turn
+t=16.371 §FILM_WORKER say "stop" dur=0.561
+t=16.932 §NL_VOICE walk heard "stop"
+t=16.933 §NL_VOICE walk end stop
+t=16.938 §NL_VOICE phrases n=83 set=true turn
+t=16.939 §NL_VOICE phrases n=83 set=true turn
+t=16.939 §FILM_WORKER final "stop" -> {"kind":"walk","word":"stop"}
+t=16.939 §FILM_WORKER check "stop" after_ask=1.061s talked_over=false OK
+t=16.946 §FILM_WORKER say "how many doors" dur=1.033
+t=17.255 §FILM_WORKER interim "how"
+t=17.566 §FIND_TALK band "how many flow fittings" n=1381 N=6880 hue=230
+t=17.567 §FILM_WORKER interim "how many"
+t=17.577 §FIND_TALK band "how many flow segments" n=1284 N=6880 hue=228
+t=17.595 §FIND_TALK band "how many flow terminals" n=725 N=6880 hue=213
+t=17.612 §FIND_TALK band "how many building element proxys" n=665 N=6880 hue=210
+t=17.981 §NL_VOICE snap heard="how many doors" -> "how many doors"
+t=17.988 §FIND_TALK ask "how many doors" -> OK "There are 133 doors."
+t=17.988 §NL_VOICE say "There are 133 doors."
+t=17.988 §FILM_TTS start "There are 133 doors." dur=1.811
+t=19.800 §FILM_TTS end "There are 133 doors."
+t=19.811 §NL_VOICE walk start n=12
+t=19.811 §NL_VOICE phrases n=22 set=true turn
+t=19.811 §NL_VOICE say "Do you want to ask: what is the most common element?"
+t=19.812 §FILM_TTS start "Do you want to ask: what is the most common element?" dur=2.736
+t=19.812 §NL_VOICE phrases n=22 set=true turn
+t=19.812 §FILM_WORKER final "how many doors" -> {"kind":"ran","term":"how many doors"}
+t=19.812 §FILM_WORKER check "how many doors" after_ask=0.000s talked_over=false OK
+t=22.548 §FILM_TTS end "Do you want to ask: what is the most common element?"
+t=22.549 §NL_VOICE walk ask 1/12 "what is the most common element"
+t=22.549 §NL_VOICE phrases n=22 set=true turn
+t=24.060 §FILM_WORKER say "help" dur=0.467
+t=24.528 §NL_VOICE walk end any-time
+t=24.538 §NL_VOICE anytime help -> "what can I say"
+t=24.545 §NL_VOICE phrases n=84 set=true turn
+t=24.546 §NL_VOICE say "Say what is the most common element or what disciplines are there, or another one on the screen."
+t=24.546 §FILM_TTS start "Say what is the most common element or what disciplines are there, or another one on the screen." dur=5.259
+t=29.805 §FILM_TTS end "Say what is the most common element or what disciplines are there, or another one on the screen."
+t=29.819 §NL_VOICE walk start n=12
+t=29.819 §NL_VOICE phrases n=22 set=true turn
+t=29.819 §NL_VOICE say "Do you want to ask: what is the most common element?"
+t=29.820 §FILM_TTS start "Do you want to ask: what is the most common element?" dur=2.736
+t=29.820 §NL_VOICE phrases n=22 set=true turn
+t=29.820 §FILM_WORKER final "help" -> {"kind":"ran","term":"what can I say","word":"help"}
+t=29.820 §FILM_WORKER check "help" after_ask=1.979s talked_over=false OK
+t=32.556 §FILM_TTS end "Do you want to ask: what is the most common element?"
+t=32.556 §NL_VOICE walk ask 1/12 "what is the most common element"
+t=32.557 §NL_VOICE phrases n=22 set=true turn
+t=33.056 §FILM_WORKER say "next" dur=0.587
+t=33.642 §NL_VOICE walk heard "next" as "no"
+t=33.643 §NL_VOICE say "What disciplines are there?"
+t=33.643 §FILM_TTS start "What disciplines are there?" dur=1.245
+t=33.643 §NL_VOICE phrases n=22 set=true turn
+t=33.643 §FILM_WORKER final "next" -> {"kind":"walk","word":"next"}
+t=33.644 §FILM_WORKER check "next" after_ask=1.086s talked_over=false OK
+t=34.887 §FILM_TTS end "What disciplines are there?"
+t=34.888 §NL_VOICE walk ask 2/12 "what disciplines are there"
+t=34.888 §NL_VOICE phrases n=22 set=true turn
+t=35.388 §FILM_WORKER say "yes" dur=0.525
+t=35.914 §NL_VOICE walk heard "yes"
+t=35.914 §NL_VOICE walk end yes
+t=35.919 §NL_VOICE walk yes "what disciplines are there"
+t=35.923 §NL_VOICE phrases n=84 set=true turn
+t=35.924 §FIND_TALK ask "what disciplines are there" -> OK "3 disciplines."
+t=35.924 §NL_VOICE say "3 disciplines."
+t=35.925 §FILM_TTS start "3 disciplines." dur=1.080
+t=37.004 §FILM_TTS end "3 disciplines."
+t=37.009 §NL_VOICE walk start n=12
+t=37.009 §NL_VOICE phrases n=22 set=true turn
+t=37.009 §NL_VOICE say "Do you want to ask: what is the most common element?"
+t=37.009 §FILM_TTS start "Do you want to ask: what is the most common element?" dur=2.736
+t=37.010 §NL_VOICE phrases n=22 set=true turn
+t=37.010 §FILM_WORKER final "yes" -> {"kind":"walk","word":"yes"}
+t=37.010 §FILM_WORKER check "yes" after_ask=1.026s talked_over=false OK
+t=39.746 §FILM_TTS end "Do you want to ask: what is the most common element?"
+t=39.747 §NL_VOICE walk ask 1/12 "what is the most common element"
+t=39.747 §NL_VOICE phrases n=22 set=true turn
+t=40.247 §FILM_WORKER say "stop" dur=0.561
+t=40.809 §NL_VOICE walk heard "stop"
+t=40.809 §NL_VOICE walk end stop
+t=40.815 §NL_VOICE phrases n=84 set=true turn
+t=40.815 §NL_VOICE phrases n=84 set=true turn
+t=40.815 §FILM_WORKER final "stop" -> {"kind":"walk","word":"stop"}
+t=40.816 §FILM_WORKER check "stop" after_ask=1.062s talked_over=false OK
+t=40.820 §FILM_WORKER say "show doors" dur=0.876
+t=41.215 §FILM_WORKER interim "show"
+t=41.536 §FIND_TALK band "show flow fittings" n=1381 N=6880 hue=230
+t=41.540 §FIND_TALK band "show flow segments" n=1284 N=6880 hue=228
+t=41.547 §FIND_TALK band "show flow terminals" n=725 N=6880 hue=213
+t=41.566 §FIND_TALK band "show building element proxys" n=665 N=6880 hue=210
+t=41.573 §FIND_TALK band "show plates" n=629 N=6880 hue=209
+t=41.697 §NL_VOICE snap heard="show doors" -> "show doors"
+t=41.704 §FIND_TALK ask "show doors" -> OK "Showing 133 doors."
+t=41.704 §NL_VOICE say "Showing 133 doors."
+t=41.705 §FILM_TTS start "Showing 133 doors." dur=1.861
+t=43.566 §FILM_TTS end "Showing 133 doors."
+t=43.575 §NL_VOICE walk start n=12
+t=43.576 §NL_VOICE phrases n=22 set=true turn
+t=43.576 §NL_VOICE say "Do you want to ask: what is the most common element?"
+t=43.576 §FILM_TTS start "Do you want to ask: what is the most common element?" dur=2.736
+t=43.576 §NL_VOICE phrases n=22 set=true turn
+t=43.576 §FILM_WORKER final "show doors" -> {"kind":"ran","term":"show doors"}
+t=43.576 §FILM_WORKER check "show doors" after_ask=0.000s talked_over=false OK
+t=46.312 §FILM_TTS end "Do you want to ask: what is the most common element?"
+t=46.313 §NL_VOICE walk ask 1/12 "what is the most common element"
+t=46.313 §NL_VOICE phrases n=22 set=true turn
+t=47.836 §FILM_WORKER say "stop" dur=0.561
+t=48.398 §NL_VOICE walk heard "stop"
+t=48.398 §NL_VOICE walk end stop
+t=48.406 §NL_VOICE phrases n=83 set=true turn
+t=48.407 §NL_VOICE phrases n=83 set=true turn
+t=48.407 §FILM_WORKER final "stop" -> {"kind":"walk","word":"stop"}
+t=48.407 §FILM_WORKER check "stop" after_ask=2.085s talked_over=false OK
+t=48.412 §FILM_WORKER say "Level 1" dur=0.828
+t=48.784 §FILM_WORKER interim "Level"
+t=49.095 §FIND_TALK band "flow fittings on Level 2" n=495 N=6880 hue=202
+t=49.103 §FIND_TALK band "flow fittings on Level 1" n=429 N=6880 hue=198
+t=49.123 §FIND_TALK band "flow segments on Level 2" n=481 N=6880 hue=201
+t=49.141 §FIND_TALK band "flow segments on Level 1" n=386 N=6880 hue=195
+t=49.162 §FIND_TALK band "flow terminals on Level 2" n=250 N=6880 hue=183
+t=49.179 §FIND_TALK band "flow terminals on Level 1" n=224 N=6880 hue=180
+t=49.240 §NL_VOICE snap heard="Level 1" -> "Level 1"
+t=49.257 [RP-A1] §FILTER_GUIDS ALL
+t=49.260 [RP-TB] §XRAY_DIM opacity=0.2 mats=38 readback=[0.20T,0.20T,0.20T,0.20T] cache=38 xrayOn=true
+t=49.261 §FIND_MULTISEL mode=storey sel=[Level 1] n=1 mod=plain
+t=51.460 [RP-TB] §GROUP_ZOOM fill dist=65.3 mult=1 size=82.2x11.0x59.4
+t=51.460 [RP-TB] §STOREY_SELECT "Level 1" GROUP focus=1505 solid=1478 hl=858 anc=[] base=0.2 overlays=858 zoom=fit xray=on
+t=69.578 §FILM_STALL from=1796535619702 to=1796535640064 ms=20362
+t=69.578 §FILM_CAM pos=55.64,70.80,57.16 tgt=2.75,-0.69,-3.50 fov=60.0
+t=72.117 §FILM_STALL from=1796535640064 to=1796535642602 ms=2538
+t=72.117 §FILM_CAM pos=50.84,61.56,53.63 tgt=2.75,-0.69,-3.50 fov=60.0
+t=74.796 §FILM_STALL from=1796535642602 to=1796535645282 ms=2680
+t=74.796 §FILM_CAM pos=46.87,53.92,50.72 tgt=2.75,-0.69,-3.50 fov=60.0
+t=77.672 §FILM_STALL from=1796535645282 to=1796535648158 ms=2876
+t=77.672 §FILM_CAM pos=43.66,47.73,48.36 tgt=2.75,-0.69,-3.50 fov=60.0
+t=80.824 §FILM_STALL from=1796535648158 to=1796535651310 ms=3152
+t=80.825 §FILM_CAM pos=41.12,42.84,46.50 tgt=2.75,-0.69,-3.50 fov=60.0
+t=84.556 §FILM_STALL from=1796535651310 to=1796535655042 ms=3732
+t=84.557 §FILM_CAM pos=39.18,39.10,45.07 tgt=2.75,-0.69,-3.50 fov=60.0
+t=88.308 §FILM_STALL from=1796535655042 to=1796535658794 ms=3752
+t=88.308 §FILM_CAM pos=37.75,36.34,44.02 tgt=2.75,-0.69,-3.50 fov=60.0
+t=90.289 §FILM_STALL from=1796535658794 to=1796535660775 ms=1981
+t=90.290 §FILM_CAM pos=37.20,35.29,43.62 tgt=2.75,-0.69,-3.50 fov=60.0
+t=92.409 §FILM_STALL from=1796535660775 to=1796535662895 ms=2120
+t=92.410 §FILM_CAM pos=36.75,34.43,43.29 tgt=2.75,-0.69,-3.50 fov=60.0
+t=96.328 §FILM_STALL from=1796535662895 to=1796535666814 ms=3919
+t=96.328 §FILM_CAM pos=36.12,33.20,42.82 tgt=2.75,-0.69,-3.50 fov=60.0
+t=100.355 §FILM_STALL from=1796535666814 to=1796535670841 ms=4027
+t=100.355 §FILM_CAM pos=35.76,32.51,42.56 tgt=2.75,-0.69,-3.50 fov=60.0
+t=102.648 §FIND_TALK bar text="Level 1 · 1 storey" cost="" title="Cost as the push would post it · 1505 elements · 13 lines · no 4D schedule · pack rsmeans2024_us" looks=1
+t=102.648 §FIND_TALK category "Level 1" mode=storey value="Level 1" -> "Level 1: 1505 elements."
+t=102.649 §NL_VOICE say "Level 1: 1505 elements."
+t=102.649 §FILM_TTS start "Level 1: 1505 elements." dur=3.250
+t=105.320 §FILM_STALL from=1796535670841 to=1796535675806 ms=4965
+t=105.320 §FILM_CAM pos=35.59,32.19,42.44 tgt=2.75,-0.69,-3.50 fov=60.0
+t=111.811 §FILM_STALL from=1796535675806 to=1796535682297 ms=6491
+t=111.811 §FILM_CAM pos=35.55,32.11,42.41 tgt=2.75,-0.69,-3.50 fov=60.0
+t=111.812 §FILM_TTS end "Level 1: 1505 elements."
+t=111.823 §FIND_TALK terms dq=53 ms=11
+t=111.834 §NL_VOICE walk start n=12
+t=111.834 §NL_VOICE phrases n=22 set=true turn
+t=111.835 §NL_VOICE say "Do you want to ask: what disciplines are there?"
+t=111.835 §FILM_TTS start "Do you want to ask: what disciplines are there?" dur=2.268
+t=111.835 §NL_VOICE phrases n=22 set=true turn
+t=111.835 §FILM_WORKER final "Level 1" -> {"kind":"ran","term":"Level 1"}
+t=111.835 §FILM_WORKER check "Level 1" after_ask=0.000s talked_over=false OK
+t=114.609 §FILM_STALL from=1796535682297 to=1796535685095 ms=2798
+t=117.244 §FILM_TTS end "Do you want to ask: what disciplines are there?"
+t=117.244 §NL_VOICE walk ask 1/12 "what disciplines are there"
+t=117.244 §NL_VOICE phrases n=22 set=true turn
+t=117.245 §FILM_STALL from=1796535685095 to=1796535687731 ms=2636
+t=118.201 §FILM_FRAME label=Level 1 set=1505 with_box=1505 centres_inside=1461/1505 corners_inside=6/8 ndc_x=-0.63,0.62 ndc_y=-1.89,0.48 span=2.37
+t=118.209 §FILM_WORKER say "stop" dur=0.561
+t=118.771 §NL_VOICE walk heard "stop"
+t=118.771 §NL_VOICE walk end stop
+t=118.777 §NL_VOICE phrases n=87 set=true turn
+t=118.777 §NL_VOICE phrases n=87 set=true turn
+t=118.777 §FILM_WORKER final "stop" -> {"kind":"walk","word":"stop"}
+t=118.778 §FILM_WORKER check "stop" after_ask=1.527s talked_over=false OK
+t=118.786 §FILM_WORKER say "Level 2" dur=0.884
+t=119.184 §FILM_WORKER interim "Level"
+t=119.499 §FIND_TALK band "flow fittings on Level 1" n=429 N=6880 hue=198
+t=119.512 §FIND_TALK band "flow segments on Level 1" n=386 N=6880 hue=195
+t=119.544 §FIND_TALK band "flow terminals on Level 1" n=224 N=6880 hue=180
+t=119.578 §FIND_TALK band "building element proxys on Level 1" n=189 N=6880 hue=175
+t=119.617 §FIND_TALK band "columns on Level 1" n=131 N=6880 hue=165
+t=119.648 §FIND_TALK band "wall standard cases on Level 1" n=44 N=6880 hue=136
+t=119.671 §NL_VOICE snap heard="Level 2" -> "Level 2"
+t=119.692 [RP-A1] §FILTER_GUIDS ALL
+t=119.708 [RP-TB] §XRAY_DIM opacity=0.2 mats=49 readback=[0.20T,0.20T,0.20T,0.20T] cache=49 xrayOn=true
+t=119.709 §FIND_MULTISEL mode=storey sel=[Level 2] n=1 mod=plain
+t=119.822 [RP-TB] §GROUP_ZOOM fill dist=61.2 mult=1 size=79.3x7.5x59.2
+t=119.822 [RP-TB] §STOREY_SELECT "Level 2" GROUP focus=1783 solid=1772 hl=1247 anc=[] base=0.2 overlays=1247 zoom=fit xray=on
+t=134.138 §FILM_STALL from=1796535690152 to=1796535704624 ms=14472
+t=134.138 §FILM_CAM pos=35.39,32.09,41.90 tgt=4.07,1.28,-2.93 fov=60.0
+t=134.139 §FIND_TALK bar text="Level 2 · 1 storey" cost="USD 1,524,615.98" title="Cost as the push would post it · 1783 elements · 14 lines · no 4D schedule · pack rsmeans2024_us" looks=1
+t=134.139 §FIND_TALK category "Level 2" mode=storey value="Level 2" -> "Level 2: 1783 elements, cost USD 1,524,615.98."
+t=134.139 §NL_VOICE say "Level 2: 1783 elements, cost USD 1,524,615.98."
+t=134.139 §FILM_TTS start "Level 2: 1783 elements, cost USD 1,524,615.98." dur=9.460
+t=138.403 §FILM_STALL from=1796535704624 to=1796535708889 ms=4265
+t=138.403 §FILM_CAM pos=35.25,32.08,41.47 tgt=4.07,1.28,-2.93 fov=60.0
+t=142.609 §FILM_STALL from=1796535708889 to=1796535713095 ms=4206
+t=142.610 §FILM_CAM pos=35.14,32.07,41.12 tgt=4.07,1.28,-2.93 fov=60.0
+t=146.812 §FILM_STALL from=1796535713095 to=1796535717298 ms=4203
+t=146.812 §FILM_CAM pos=35.05,32.06,40.84 tgt=4.07,1.28,-2.93 fov=60.0
+t=146.813 §FILM_TTS end "Level 2: 1783 elements, cost USD 1,524,615.98."
+t=146.820 §FIND_TALK terms dq=53 ms=7
+t=146.828 §NL_VOICE walk start n=12
+t=146.828 §NL_VOICE phrases n=22 set=true turn
+t=146.829 §NL_VOICE say "Do you want to ask: what disciplines are there?"
+t=146.829 §FILM_TTS start "Do you want to ask: what disciplines are there?" dur=2.268
+t=146.829 §NL_VOICE phrases n=22 set=true turn
+t=146.829 §FILM_WORKER final "Level 2" -> {"kind":"ran","term":"Level 2"}
+t=146.829 §FILM_WORKER check "Level 2" after_ask=0.000s talked_over=false OK
+t=149.259 §FILM_STALL from=1796535717298 to=1796535719745 ms=2447
+t=151.944 §FILM_CAM pos=34.98,32.05,40.61 tgt=4.07,1.28,-2.93 fov=60.0
+t=151.945 §FILM_TTS end "Do you want to ask: what disciplines are there?"
+t=151.945 §NL_VOICE walk ask 1/12 "what disciplines are there"
+t=151.946 §NL_VOICE phrases n=22 set=true turn
+t=154.599 §FILM_STALL from=1796535719745 to=1796535725085 ms=5340
+t=157.350 §FILM_CAM pos=34.92,32.04,40.44 tgt=4.07,1.28,-2.93 fov=60.0
+t=157.351 §NL_VOICE say "How many doors?"
+t=157.352 §FILM_TTS start "How many doors?" dur=0.943
+t=160.080 §FILM_STALL from=1796535725085 to=1796535730566 ms=5481
+t=162.936 §FILM_CAM pos=34.88,32.04,40.31 tgt=4.07,1.28,-2.93 fov=60.0
+t=162.937 §FILM_TTS end "How many doors?"
+t=162.937 §NL_VOICE walk ask 2/12 "how many doors"
+t=162.938 §NL_VOICE phrases n=22 set=true turn
+t=165.506 §FILM_STALL from=1796535730566 to=1796535735992 ms=5426
+t=168.217 §FILM_CAM pos=34.86,32.03,40.22 tgt=4.07,1.28,-2.93 fov=60.0
+t=168.218 §NL_VOICE say "Show doors?"
+t=168.219 §FILM_TTS start "Show doors?" dur=0.837
+t=171.045 §FILM_STALL from=1796535735992 to=1796535741531 ms=5539
+t=173.489 §FILM_CAM pos=34.84,32.03,40.17 tgt=4.07,1.28,-2.93 fov=60.0
+t=173.489 §FILM_TTS end "Show doors?"
+t=173.490 §NL_VOICE walk ask 3/12 "show doors"
+t=173.490 §NL_VOICE phrases n=22 set=true turn
+t=176.163 §FILM_STALL from=1796535741531 to=1796535746649 ms=5118
+t=178.894 §FILM_CAM pos=34.83,32.03,40.13 tgt=4.07,1.28,-2.93 fov=60.0
+t=178.895 §NL_VOICE say "More?"
+t=178.895 §FILM_TTS start "More?" dur=0.531
+t=181.806 §FILM_STALL from=1796535746649 to=1796535752292 ms=5643
+t=183.961 §FILM_TTS end "More?"
+t=185.935 §FILM_STALL from=1796535752292 to=1796535756421 ms=4129
+t=190.242 §FILM_STALL from=1796535756421 to=1796535760728 ms=4307
+t=192.629 §NL_VOICE walk end no reply
+t=192.637 §NL_VOICE phrases n=89 set=true turn
+t=192.639 §FILM_STALL from=1796535760728 to=1796535763125 ms=2397
+t=192.673 §FILM_FRAME label=Level 2 set=1783 with_box=1783 centres_inside=1721/1783 corners_inside=6/8 ndc_x=-0.65,0.63 ndc_y=-2.09,0.47 span=2.56
+t=192.685 §FILM_WORKER say "stop" dur=0.561
+t=193.248 §NL_VOICE stop (no offers running)
+t=193.248 §NL_VOICE phrases n=89 set=true turn
+t=193.249 §FILM_WORKER final "stop" -> {"kind":"stop-idle"}
+t=193.249 §FILM_WORKER check "stop" after_ask=0.000s talked_over=false OK
+t=193.253 §FILM_WORKER say "send to ERP" dur=1.152
+t=193.598 §FILM_WORKER interim "send"
+t=193.944 §FILM_WORKER interim "send to"
+t=194.413 §NL_VOICE snap heard="send to ERP" -> "send to ERP"
+t=194.414 §NL_VOICE confirm pending "send to ERP"
+t=194.414 §NL_VOICE say "Say yes to run send to ERP"
+t=194.414 §FILM_TTS start "Say yes to run send to ERP" dur=1.890
+t=196.304 §FILM_TTS end "Say yes to run send to ERP"
+t=196.304 §NL_VOICE phrases n=2 set=true turn
+t=196.304 §FILM_WORKER final "send to ERP" -> {"kind":"pending","term":"send to ERP"}
+t=196.305 §FILM_WORKER check "send to ERP" after_ask=0.000s talked_over=false OK
+t=196.804 §FILM_WORKER say "yes" dur=0.525
+t=197.330 §NL_VOICE confirm yes "send to ERP"
+t=197.358 [RP-C] §PROJ_PUSH_SCHEDULE none → NO_4D_SCHEDULE
+t=197.415 [RP-C] §PROJ_PUSH project="HHS_Office_Federated" scope="STOREY_SELECT:Level 2" phases=+6 tasks=+9 lines=+14 products=+6 order=- plannedAmt=1524615.984 notes=["NO_4D_SCHEDULE phases carry no dates — the programme is the 4D owner's (pass opts.schedule)","§PROJ_VERSION project=HHS_Office_Federated tag=36a76e871f54 state=new","LEGACY_LINE_RULE plannedAmt fold=1524616 legacy=1524615.984 (PlannedQty x PlannedPrice, unrounded); plannedQty elements=1783 legacy=12005.398","PLAN_ONLY no supplier → no C_Order PO"]
+t=197.622 [RP-C] §PROJ_PUSH_PERSIST opfs=true store=bim_project_orders.db
+t=197.624 [RP-C] §PROJ_PUSH_AUDIO id=erp_pushed sfx=played
+t=197.624 [RP-C] §PROJ_PUSH_LINK project=990001 order=- url=../erp/idempiere.html?client=garden&window=130&record=990001
+t=197.625 [RP-C] §PROJ_PUSH_LEGACY skip=no-target
+t=198.026 §FIND_TALK push "send to ERP" -> pushed "Project Order: 14 lines, contract USD 1,524,616 (saved). Linked as HHS_Office_Federated #990001."
+t=198.027 §NL_VOICE say "Project Order: 14 lines, contract USD 1,524,616 (saved). Linked as HHS_Office_Federated #990001."
+t=198.027 §FILM_TTS start "Project Order: 14 lines, contract USD 1,524,616 (saved). Linked as HHS_Office_Federated #990001." dur=13.217
+t=211.243 §FILM_TTS end "Project Order: 14 lines, contract USD 1,524,616 (saved). Linked as HHS_Office_Federated #990001."
+t=211.255 §NL_VOICE walk start n=12
+t=211.255 §NL_VOICE phrases n=22 set=true turn
+t=211.256 §NL_VOICE say "Do you want to ask: what disciplines are there?"
+t=211.256 §FILM_TTS start "Do you want to ask: what disciplines are there?" dur=2.268
+t=211.256 §NL_VOICE phrases n=22 set=true turn
+t=211.256 §FILM_WORKER final "yes" -> {"kind":"ran","term":"send to ERP"}
+t=211.256 §FILM_WORKER check "yes" after_ask=0.000s talked_over=false OK
+t=213.524 §FILM_TTS end "Do you want to ask: what disciplines are there?"
+t=213.525 §NL_VOICE walk ask 1/12 "what disciplines are there"
+t=213.525 §NL_VOICE phrases n=22 set=true turn
+t=214.025 §FILM_WORKER say "stop" dur=0.561
+t=214.587 §NL_VOICE walk heard "stop"
+t=214.587 §NL_VOICE walk end stop
+t=214.596 §NL_VOICE phrases n=83 set=true turn
+t=214.597 §NL_VOICE phrases n=83 set=true turn
+t=214.597 §FILM_WORKER final "stop" -> {"kind":"walk","word":"stop"}
+t=214.597 §FILM_WORKER check "stop" after_ask=1.062s talked_over=false OK
+t=215.714 §FILM_TAP x=1264 y=493
+t=218.867 §FILM_STALL from=1796535787300 to=1796535789353 ms=2053
+t=219.701 §FILM_STALL from=1796535789353 to=1796535790187 ms=834
+t=220.687 §FILM_STALL from=1796535790196 to=1796535791173 ms=977
+t=221.485 §FILM_STALL from=1796535791446 to=1796535791971 ms=525
+t=221.538 §IDEMPIERE-DEVICELOGIN user=GardenAdmin role=102 org=11 session=-1 (bypassed the login screen)
+t=221.598 §ERP_NL_PORT state client=GardenWorld role=GardenWorld Admin entries=467 stamp=102.84b7f363
+t=222.039 §IDEMPIERE-DEEPLINK record=990001 landed idx=0 of 1
+t=222.046 §FILM_STALL from=1796535791971 to=1796535792532 ms=561
+t=222.051 §ERP_TALK ready leaves=465
+t=222.540 §ERP_TALK bands windows=295 actions=172 counted=373 batches=10 max=300 ms=33
+t=225.148 §FILM_MARK on
+t=225.653 §FILM_MARK off
+t=226.058 §FILM_MARK t0
+t=230.136 §FILM_PIECE v2
+t=230.713 §FILM_TAP x=1206 y=140
+t=230.714 §FIND_TALK size open→audio (user)
+t=230.715 §FIND_TALK size audio panel=0 pill=0 dot=1 (user)
+t=231.151 §FILM_FRAME label=audio-only set=1783 with_box=1783 centres_inside=1721/1783 corners_inside=6/8 ndc_x=-0.65,0.63 ndc_y=-2.09,0.47 span=2.56
+t=231.156 §FILM_WORKER say "how many storeys" dur=1.115
+t=231.490 §FILM_WORKER interim "how"
+t=231.797 §FIND_TALK band "how many doors" n=39 N=6880 hue=132
+t=231.800 §FIND_TALK band "how many storeys" n=1783 N=6880 hue=238
+t=231.816 §FIND_TALK band "how many members" n=0 N=6880 hue=0
+t=231.824 §FILM_WORKER interim "how many"
+t=231.834 §FIND_TALK band "how many flow fittings" n=495 N=6880 hue=202
+t=231.850 §FIND_TALK band "how many flow segments" n=481 N=6880 hue=201
+t=231.866 §FIND_TALK band "how many flow terminals" n=250 N=6880 hue=183
+t=232.278 §NL_VOICE snap heard="how many storeys" -> "how many storeys"
+t=232.281 §FIND_TALK ask "how many storeys" -> OK "1 storeys."
+t=232.281 §NL_VOICE say "1 storeys."
+t=232.282 §FILM_TTS start "1 storeys." dur=0.929
+t=233.211 §FILM_TTS end "1 storeys."
+t=233.218 §NL_VOICE walk start n=12
+t=233.219 §NL_VOICE phrases n=22 set=true turn
+t=233.219 §NL_VOICE say "Do you want to ask: how many doors?"
+t=233.220 §FILM_TTS start "Do you want to ask: how many doors?" dur=1.893
+t=233.220 §NL_VOICE phrases n=22 set=true turn
+t=233.220 §FILM_WORKER final "how many storeys" -> {"kind":"ran","term":"how many storeys"}
+t=233.220 §FILM_WORKER check "how many storeys" after_ask=0.000s talked_over=false OK
+t=235.112 §FILM_TTS end "Do you want to ask: how many doors?"
+t=235.113 §NL_VOICE walk ask 1/12 "how many doors"
+t=235.113 §NL_VOICE phrases n=22 set=true turn
+t=235.613 §FILM_WORKER say "stop" dur=0.561
+t=236.175 §NL_VOICE walk heard "stop"
+t=236.175 §NL_VOICE walk end stop
+t=236.183 §NL_VOICE phrases n=84 set=true turn
+t=236.184 §NL_VOICE phrases n=84 set=true turn
+t=236.184 §FILM_WORKER final "stop" -> {"kind":"walk","word":"stop"}
+t=236.184 §FILM_WORKER check "stop" after_ask=1.062s talked_over=false OK
+t=236.187 §FILM_WORKER say "louder" dur=0.612
+t=236.799 §NL_VOICE sound louder volume=1 step=4 at-limit
+t=236.800 §NL_VOICE line id=sound_louder_max "That's as loud as I can go. Turn up your device volume."
+t=236.800 §FIND_TALK line "That's as loud as I can go. Turn up your device volume."
+t=236.800 §NL_VOICE say "That's as loud as I can go. Turn up your device volume."
+t=236.800 §FILM_TTS start "That's as loud as I can go. Turn up your device volume." dur=3.073
+t=239.874 §FILM_TTS end "That's as loud as I can go. Turn up your device volume."
+t=239.884 §NL_VOICE phrases n=84 set=true turn
+t=239.885 §FILM_WORKER final "louder" -> {"kind":"sound","word":"louder","result":{"kind":"volume","value":1,"index":4,"atEnd":true}}
+t=239.885 §FILM_WORKER check "louder" after_ask=0.000s talked_over=false OK
+t=240.374 §FILM_WORKER say "thanks" dur=0.614
+t=240.989 §NL_VOICE thanks
+t=240.990 §FILM_MIC stub stopped
+t=240.990 §FIND_TALK size audio→pill (mic-off)
+t=240.991 §FIND_TALK size pill panel=0 pill=1 dot=0 (mic-off)
+t=240.991 §NL_VOICE mic off why=thanks
+t=240.991 §NL_VOICE line id=welcome "You're welcome. Tap Talk when you want to speak again."
+t=240.991 §FIND_TALK line "You're welcome. Tap Talk when you want to speak again."
+t=240.992 §NL_VOICE say "You're welcome. Tap Talk when you want to speak again."
+t=240.992 §FILM_TTS start "You're welcome. Tap Talk when you want to speak again." dur=2.662
+t=243.653 §FILM_TTS end "You're welcome. Tap Talk when you want to speak again."
+t=243.654 §FILM_WORKER final "thanks" -> {"kind":"thanks"}
+t=243.654 §FILM_WORKER check "thanks" after_ask=0.000s talked_over=false OK
+t=1796535520.190 §FILM_FACT preroll_signin "§UDP8-SESSION open user=101 role=102 client=11 websession=efccaae5-213b-4ff1-9e44-fa9e80687c6b committed=true row=-1 device_login=user=101 role=102 session=-1"
+t=1796535568.070 §FILM_FACT preroll_bands 6
+§FILM_SYNC page=v node_on_ms=1796535569578 node_off_ms=1796535570082 footage_t0_ms=1796535570486
+t=0.183 §FILM_SHOT 0 the viewer, HHS Office; Find is folded to its Talk pill (top right)
+t=0.889 §FILM_FACT start_state {"size":"pill","visible":{"panel":false,"pill":true,"dot":false},"building":"HHS_Office_Federated","cam":{"pos":[61.34929411544678,81.79905882059575,61.34929411544679],"tgt":[0,0,0],"fov":60}}
+t=0.893 §FILM_FACT tap_target {"sel":"#find-talk-pill","point":[1072,72],"rect":[1008,59,127,25]}
+t=0.893 §FILM_SHOT 1 tap Talk (the pill)
+t=1.723 §FILM_STEP menu says "Menu"
+t=15.884 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what is the most common element"
+t=15.884 §FILM_STEP stop0 says "stop"
+t=16.943 §FILM_CAMERA label=doors phase=before {"pos":[61.34929411544678,81.79905882059575,61.34929411544679],"tgt":[0,0,0],"fov":60}
+t=16.943 §FILM_STEP doors says "how many doors"
+t=22.555 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what is the most common element"
+t=24.058 §FILM_CAMERA label=doors phase=after {"pos":[61.34929411544678,81.79905882059575,61.34929411544679],"tgt":[0,0,0],"fov":60}
+t=24.059 §FILM_STEP help says "help"
+t=32.561 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what is the most common element"
+t=32.562 §FILM_STEP next says "next"
+t=34.889 §FILM_SHOT the app offers: §NL_VOICE walk ask 2/12 "what disciplines are there"
+t=34.889 §FILM_STEP yes says "yes"
+t=39.756 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what is the most common element"
+t=39.757 §FILM_STEP stop1 says "stop"
+t=40.818 §FILM_CAMERA label=show-doors phase=before {"pos":[61.34929411544678,81.79905882059575,61.34929411544679],"tgt":[0,0,0],"fov":60}
+t=40.819 §FILM_STEP show-doors says "show doors"
+t=46.329 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what is the most common element"
+t=47.833 §FILM_CAMERA label=show-doors phase=after {"pos":[61.34929411544678,81.79905882059575,61.34929411544679],"tgt":[0,0,0],"fov":60}
+t=47.833 §FILM_STEP stop2 says "stop"
+t=48.410 §FILM_CAMERA label=Level 1 phase=before {"pos":[61.34929411544678,81.79905882059575,61.34929411544679],"tgt":[0,0,0],"fov":60}
+t=48.410 §FILM_STEP Level 1 says "Level 1"
+t=118.168 §FILM_CAMERA label=Level 1 phase=after still=true {"pos":[35.54867249040226,32.108777208666694,42.4070783461572],"tgt":[2.7544403536044415,-0.6854549281311173,-3.5048466453597342],"fov":60}
+t=118.206 §FILM_FACT category_Level 1 §FIND_TALK category "Level 1" mode=storey value="Level 1" -> "Level 1: 1505 elements."
+t=118.207 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what disciplines are there"
+t=118.207 §FILM_STEP stop3 says "stop"
+t=118.784 §FILM_CAMERA label=Level 2 phase=before {"pos":[35.54867249040226,32.108777208666694,42.4070783461572],"tgt":[2.7544403536044415,-0.6854549281311173,-3.5048466453597342],"fov":60}
+t=118.785 §FILM_STEP Level 2 says "Level 2"
+t=192.638 §FILM_CAMERA label=Level 2 phase=after still=false {"pos":[34.82206548628001,32.03107920678229,40.11643376017917],"tgt":[4.072275427046055,1.2812891475483341,-2.933272322748353],"fov":60}
+t=192.680 §FILM_FACT category_Level 2 §FIND_TALK category "Level 2" mode=storey value="Level 2" -> "Level 2: 1783 elements, cost USD 1,524,615.98."
+t=192.680 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what disciplines are there"
+t=192.680 §FILM_STEP stop4 says "stop"
+t=193.251 §FILM_FACT pushes_before 0
+t=193.251 §FILM_STEP send says "send to ERP"
+t=196.306 §FILM_FACT pushes_at_gate 0
+t=196.306 §FILM_STEP yes-push says "yes"
+t=211.259 §FILM_FACT pushes_after 1
+t=211.263 §FILM_FACT link {"shown":true,"text":"HHS_Office_Federated #990001 ↗","href":"../erp/idempiere.html?client=garden&window=130&record=990001","target":"_blank"}
+t=213.542 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what disciplines are there"
+t=213.542 §FILM_STEP stop5 says "stop"
+t=215.108 §FILM_FACT tap_target {"sel":"#find-erp-open","point":[1265,493],"rect":[1175,477,204,32]}
+t=215.108 §FILM_SHOT 8 tap open ↗ (the push's own link)
+t=215.790 §FILM_FACT popup_url "/erp/idempiere.html?client=garden&window=130&record=990001"
+t=222.059 §FILM_FACT landed §IDEMPIERE-DEEPLINK record=990001 landed idx=0 of 1
+t=222.060 §FILM_FACT devicelogin §IDEMPIERE-DEVICELOGIN user=GardenAdmin role=102 org=11 session=-1 (bypassed the login screen)
+t=225.139 §FILM_FACT erp_state {"login":"none","role":102,"state":{"win":130,"openWins":1,"table":"C_Project","key":990001,"docno":"","newMode":false,"inlineForm":true,"roleOrgWhere":"AD_Org_ID IN (0,11,12,50000,50001,50002,50004,50005,50006,50007)","roleId":102,"userId":101,"clientId":11,"rw":[103,107,108,109,110,111,112,113,114,115,116,117,118,120,121,122,123,125,127,128,129,130,131,132,134,135,137,138,139,140,141,142,143,144,146,147,149,150,152,153,154,158,159,160,161,162,163,167,168,169,170,172,174,175,176,178,180,181,183,184,185,186,188,189,191,192,193,194,195,196,197,198,201,203,204,205,206,207,208,210,212,213,215,216,217,218,220,221,223,224,227,228,229,232,233,234,235,236,237,238,239,240,241,242,243,244,245,247,248,249,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,379,380,383,384,386,387,388,50001,50002,50003,50004,50005,50006,50007,52001,52002,52003,53004,53005,53006,53007,53008,53009,53010,53011,53012,53013,53014,53016,53018,53020,53021,53022,53023,53024,53025,53026,53027,53028,53029,53032,53033,53034,53035,53036,53037,53038,53039,53040,53041,53042,53044,53045,53046,53047,53048,53049,53050,53051,53052,53053,53054,53057,53058,53059,53060,53061,53062,53064,53065,53068,53071,53073,53074,53078,53085,53086,53087,53097,53098,53099,53100,53101,53102,53104,53108,53109,53113,53114,53115,53116,53117,53118,53119,53120,53121,53124,53125,53127,53128,53134,53141,53142,53143,53144,53145,53149,53150,53152,53153,53154,53155,53156,53165,200001,200005,200006,200008,200009,200013,200015,200017,200018,200020,200022,200023,200024,200025,200026,200028,200029,200030,200031,200034,200036,200043,200044,200045,200046,200047,200048,200059,200061,200063,200073,200074,200083,200086,200089,200090,200095,200105,200109,200110,200111,200112,200113,200115,200116,200117,200118,200119,200120,200123,200128,200129,200130,200137,200138,200139,200140,200147,200148,200149,200150,200151,200158,1000000,9541001]},"row":[990001,"HHS_Office_Federated","BIM: HHS_Office_Federated"],"url":"/erp/idempiere.html?client=garden&window=130&record=990001"}
+§FILM_SYNC page=p node_on_ms=1796535795634 node_off_ms=1796535796139 page_t0_ms=1796535796544
+t=226.061 §FILM_SHOT the ERP, on the order
+t=230.142 §FILM_FACT pre_fold {"size":"open","visible":{"panel":true,"pill":true,"dot":false},"cam":{"pos":[34.82206548628001,32.03107920678229,40.11643376017917],"tgt":[4.072275427046055,1.2812891475483341,-2.933272322748353],"fov":60}}
+t=230.146 §FILM_FACT tap_target {"sel":"#find-talk-s-audio","point":[1207,141],"rect":[1194,131,26,20]}
+t=230.146 §FILM_SHOT 9 tap Audio only
+t=231.121 §FILM_FACT audio_only {"size":"audio","visible":{"panel":false,"pill":false,"dot":true},"panel":false,"pill":false,"row":false,"float":false,"dot":true,"dotRect":[1194,54,16,16],"cam":{"pos":[34.82206548628001,32.03107920678229,40.11643376017917],"tgt":[4.072275427046055,1.2812891475483341,-2.933272322748353],"fov":60}}
+t=231.153 §FILM_STEP storeys says "how many storeys"
+t=235.127 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "how many doors"
+t=235.430 §FILM_CAMERA label=storeys phase=after {"pos":[34.82206548628001,32.03107920678229,40.11643376017917],"tgt":[4.072275427046055,1.2812891475483341,-2.933272322748353],"fov":60}
+t=235.431 §FILM_STEP stop6 says "stop"
+t=236.186 §FILM_STEP louder says "louder"
+t=239.887 §FILM_STEP thanks says "thanks"
+t=246.160 §FILM_SHOT end of the footage
+§FILM_TAKE worker_checks_bad=0 OK pageerrors=0
