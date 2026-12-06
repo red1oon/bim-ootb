@@ -22,9 +22,38 @@ function setupWalk(A) {
   A.walkStepCooldown = 0;
   A.walkStepCount = 0;
 
+  // Augmented Display finding 1 (prompts/NLP_GUIDED_CATEGORIES.md): THE user-facing way out of walk mode. Asks "Leave walk mode?" first — shown (the in-page dialog; never window.confirm) and,
+  // while Talk listens, spoken and answered by the voice's yes/no gate (only "yes" leaves). Resolves true = left, false = stayed. Not walking = true at once. A.stopWalkMode stays the raw action.
+  A.leaveWalkMode = function(via) {
+    if (!A.walkModeActive) return Promise.resolve(true);
+    if (A._leaveAsk) return A._leaveAsk;
+    via = via || 'unknown'; console.log('§WALK_EXIT asked via=' + via);
+    A._leaveAsk = new Promise(function(resolve) {
+      var done = false, ov = document.createElement('div'), box = document.createElement('div'), h = document.createElement('div'), bt = document.createElement('div'), no = document.createElement('button'), ok = document.createElement('button');
+      ov.id = 'walk-leave-ask'; ov.setAttribute('role', 'dialog'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;font:13px sans-serif';
+      box.style.cssText = 'background:#1e2530;color:#eee;padding:16px 18px;border-radius:8px;min-width:240px;box-shadow:0 4px 24px #000a';
+      h.textContent = 'Leave walk mode?'; h.style.cssText = 'font-weight:bold;margin-bottom:12px'; bt.style.cssText = 'text-align:right';
+      no.type = 'button'; no.id = 'walk-leave-stay'; no.textContent = 'Stay'; no.style.marginRight = '6px'; ok.type = 'button'; ok.id = 'walk-leave-yes'; ok.textContent = 'Leave';
+      bt.appendChild(no); bt.appendChild(ok); box.appendChild(h); box.appendChild(bt); ov.appendChild(box); document.body.appendChild(ov);
+      function end(yes, how) {
+        if (done) return; done = true; document.removeEventListener('keydown', onKey, true); if (ov.parentNode) ov.parentNode.removeChild(ov);
+        A._leaveAsk = null; if (A.talkClearYesNo) A.talkClearYesNo();
+        console.log('§WALK_EXIT ' + (yes ? 'confirmed' : 'kept') + ' via=' + via + ' by=' + how);
+        if (yes) A.stopWalkMode();
+        resolve(yes);
+      }
+      function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false, 'escape'); } }
+      document.addEventListener('keydown', onKey, true);
+      no.onclick = function() { end(false, 'tap'); }; ok.onclick = function() { end(true, 'tap'); };
+      var spoken = A.talkAskYesNo ? A.talkAskYesNo('Leave walk mode?', function(yes) { end(yes, 'voice'); }) : false;
+      console.log('§WALK_EXIT dialog shown spoken=' + !!spoken); no.focus();
+    });
+    return A._leaveAsk;
+  };
+
   A.toggleWalkMode = function() {
     if (A.walkModeActive) {
-      A.stopWalkMode();
+      A.leaveWalkMode('button');
       return;
     }
     document.getElementById('walk-anchor-prompt').style.display = 'block';

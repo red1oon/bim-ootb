@@ -619,6 +619,9 @@
     var _lerpId = 0, _lerpHooked = false;
     function _lerpCam(center, dist) {
       if (!A.camera || !A.controls || typeof THREE === 'undefined') return;
+      // Augmented Display finding 2 (prompts/NLP_GUIDED_CATEGORIES.md): the walker's camera is the walker's — a Find zoom (a category said or tapped, a spoken list) never flies it to an overview.
+      // Every Find fit-zoom ends here (_zoomToBox, _zoomToBoxFill), so this ONE guard covers them; the selection itself still happens.
+      if (A.walkModeActive) { console.log('§FIND_TALK frame skipped reason=walk'); return null; }
       // §FLY-YIELD: the moment the user grabs the controls (OrbitControls 'start'), cancel any in-flight
       // fly — otherwise the lerp keeps writing target+position and fights the pull ("hits back").
       if (!_lerpHooked && A.controls.addEventListener) {
@@ -644,7 +647,7 @@
     }
     // Item zoom: maxDim*factor heuristic — a tight frame on a small lit item.
     function _zoomToBox(center, size, factor) {
-      _lerpCam(center, Math.max(size.x, size.y, size.z) * (factor || 3) + 1);  // §FILL: small pad
+      return !!_lerpCam(center, Math.max(size.x, size.y, size.z) * (factor || 3) + 1);  // §FILL: small pad (false = the walk guard refused the fly)
     }
     // §DEPTH box-fit: the distance at which the WHOLE box is in frame from the iso view angle. Talk film finding 6 (prompts/NLP_GUIDED_CATEGORIES.md): the old fit used the box's CENTRE
     // cross-section (+0.3 of the half-depth), but under perspective the corners nearest the camera project larger than the centre, so the two low FRONT corners left the frame (6 of 8 in
@@ -673,8 +676,8 @@
       var f2 = function (v) { return v.x.toFixed(2) + ',' + v.y.toFixed(2) + ',' + v.z.toFixed(2); };
       console.log('[RP-TB] §' + (tag || 'GROUP_ZOOM') + ' fill dist=' + dist.toFixed(1) + ' mult=' + (mult || 1) +
         ' size=' + size.x.toFixed(1) + 'x' + size.y.toFixed(1) + 'x' + size.z.toFixed(1) +
-        (end ? ' cam from=' + f2(p0) + ' to=' + f2(end) + ' tgt=' + f2(center) + ' moved=' + p0.distanceTo(end).toFixed(2) : ''));
-      return true;
+        (end ? ' cam from=' + f2(p0) + ' to=' + f2(end) + ' tgt=' + f2(center) + ' moved=' + p0.distanceTo(end).toFixed(2) : ' (no fly)'));
+      return !!end;
     }
     function _zoomToGroup(set) {
       var bb = NF._bboxOfGuids(set); if (!bb || !A.camera) return false;

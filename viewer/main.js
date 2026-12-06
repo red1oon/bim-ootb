@@ -231,27 +231,27 @@ async function initViewer() {
         // ERP-push block, extracted from navigate_find.js. Must load BEFORE navigate_find.js — its
         // init() calls FindErpPush.create() at closure-build time (honest §ERP_PUSH_MODULE_ABSENT
         // no-op if missing, but then every › ERP surface is inert).
-        'find_erp_push.js?v=93e5fd26',
+        'find_erp_push.js?v=9e8580f7',
         // v58 (§S59, 2026-08-23): ERP-push block extracted to find_erp_push.js above — a stale v57
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
         'find_ask_grammar.js?v=435e6745',
         'find_ask.js?v=7f64b6d1',
         '../common/talk/talk_core.js?v=db76ab52',
-        'find_talk.js?v=7629d896',
+        'find_talk.js?v=e3d03def',
         'nf_ui_history.js?v=cdb3cfaa',
         'nf_tree_lens.js?v=adc7e21d',
         'route_line.js?v=f5a22eca',
         'nf_highlight_cost.js?v=06f2939e',
-        'nf_room.js?v=3cef3b89',
-        'nf_trees.js?v=c18fc73d',
+        'nf_room.js?v=321daf12',
+        'nf_trees.js?v=353e9f5e',
         'nf_isolate_drill.js?v=ae0f3411',
-        'nf_panel_search.js?v=6e7484fe',
+        'nf_panel_search.js?v=7425575d',
         // navigate_find.js is now the setup shell for the nf_*.js parts above (move-only split, scripts/split_closure.js)
         'navigate_find.js?v=77fb578f',
         'navigate_grid.js?v=d1058f02',
         'navigate_path.js?v=de95e1ee',
-        'navigate_engine.js?v=c4636ad9',
+        'navigate_engine.js?v=c1f11f2c',
         'navigate_controls.js?v=feb11165',
         'navigate.js?v=8c8aec40'
       ];

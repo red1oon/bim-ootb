@@ -86,7 +86,7 @@
     else if (t.kind === 'info' && t.choices) {   // as many choices as fit in SAY_MAX words (at most SAY_LIST), and the ending always says how many more are on the screen
       return choicesLine(t.choices);   // no derived count: a spoken number must be one the turn shows (W-NL-SAY Y3) — §G18 (9)(b) the line lives in talk_core.js
     }
-    else if (t.kind === 'info') s = firstClause(t.text);
+    else if (t.kind === 'info') s = t.sentence || firstClause(t.text);   // an info turn may carry its own whole sentence (the push's offline line is TWO clauses and is said in full)
     return s ? capWords(s) : null;
   }
   // how many ELEMENTS an answer covers (the band's n): d = the decoder plan, f = D.formatResult(d, …). The body of nl_core contentOf after decode + format.

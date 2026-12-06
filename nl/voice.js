@@ -320,9 +320,14 @@
     function holdEnd() { var was = A.holdWas; A.held = false; if (!was) { log('§NL_VOICE hold end tap'); armSilence(); onState({ kind: 'hold', on: false, sent: false }); return false; }
       log('§NL_VOICE hold end send'); if (o.engine && !A.native && o.engine.flush) { try { o.engine.flush(); } catch (e) { /* none */ } } onState({ kind: 'hold', on: false, sent: true });
       var t = setTimeout(function () { if (A.held) return; if (A.walk) walkSay(); else if (A.resumeWalk && walkWhen() && core.choicesNow) { A.resumeWalk = false; walk(core.choicesNow(12)); } armSilence(); }, o.holdResume != null ? o.holdResume : 900); if (t && t.unref) t.unref(); return true; }
+    // Augmented Display finding 1 (prompts/NLP_GUIDED_CATEGORIES.md): the APP asks a yes/no (leaving walk mode). Same pending mechanism as a final step (L290: only "yes" runs it, anything else cancels through
+    //   core.cancelOf) — raised here by the app instead of by a heard term. false = not listening (the caller shows its own dialog only). The line is spoken; a tap on the dialog calls confirmClear.
+    function confirmAsk(term, line) { if (A.phase !== 'listening') return false; walkEnd('confirm'); A.pending = term; log('§NL_VOICE confirm pending ' + JSON.stringify(term) + ' (asked by the app)'); onState({ kind: 'confirm', term: term }); refresh().catch(function () {});
+      speak(line).catch(function () {}); return true; }
+    function confirmClear(term) { if (A.pending !== term) return false; A.pending = null; log('§NL_VOICE confirm cleared (answered by a tap)'); refresh().catch(function () {}); armSilence(); return true; }
     var api = { start: start, stop: function (why) { why = why || 'tap'; var was = A.phase === 'listening'; walkEnd('stopped'); stop(); A.letters = null; A.number = false; A.letterOffer = false; A.held = false;
         if (was && why !== 'closing' && o.mut !== 'micOffSilent') return endMic(why); return Promise.resolve(); },   // D8: every way the mic goes off is followed by its line, except 'closing' (its own "Closing everything.")
-      interim: interim, final: final, gate: gate, walk: walk, speak: speak, lineSay: lineSay, cancelSpeech: cancelSpeech, holdStart: holdStart, holdListen: holdListen, holdEnd: holdEnd, holdWas: function () { return A.holdWas; },
+      interim: interim, final: final, gate: gate, walk: walk, speak: speak, confirmAsk: confirmAsk, confirmClear: confirmClear, lineSay: lineSay, cancelSpeech: cancelSpeech, holdStart: holdStart, holdListen: holdListen, holdEnd: holdEnd, holdWas: function () { return A.holdWas; },
       phrases: phrasesNow, prefs: prefs, state: function () { return { phase: A.phase, reason: A.reason, pending: A.pending, walking: !!A.walk, native: !!A.native, misses: A.misses, letters: A.letters ? A.letters.buf : null, letterOffer: A.letterOffer, number: A.number, held: A.held }; },
       level: function () { return o.engine && !A.native && o.engine.level ? o.engine.level() : null; } };   // G18 (5): the mic level 0..1 for the waveform; null = the engine has none (Web Speech) → the pill animates without a level
     return api;

@@ -61,16 +61,12 @@
         return;
       }
       nav.voiceMode = !!A.inputWasVoice;
-      // Exit walk mode from previous navigation — ensures next Navigate starts from main entrance
-      if (A.walkModeActive) {
-        if (nav.active) { if (A.stopNavigation) A.stopNavigation(); }
-        A.walkModeActive = false;
-        if (A.controls) A.controls.enabled = true;
-        if (A.camera) A.camera.rotation.reorder('XYZ');
-        var walkBtn = document.getElementById('walk-mode-btn');
-        if (walkBtn) walkBtn.classList.remove('active');
-        console.log('[S233] §FIND_OPEN_RESET_WALK exited walk mode for fresh search');
-      }
+      // Augmented Display finding 1 (prompts/NLP_GUIDED_CATEGORIES.md): Find opens BESIDE a walk — it no longer drops the walker's mode (it did, silently, by poking the flag here: Talk's "Menu"
+      //   while walking lost the walk and the HUD cue fell back to pose=camera). Safe because Navigate already starts a route from "current position" while A.walkModeActive (navigate_engine.js
+      //   startNavigation) and the snag row below already follows the flag with Find open. A route in flight still stops (a new Find replaces it); a walk the route itself raised ends with it,
+      //   a user's own walk survives it (nav.walkOwned). The ONE way out of walk is A.leaveWalkMode (walk.js), which asks.
+      if (nav.active) { if (A.stopNavigation) A.stopNavigation(); }
+      if (A.walkModeActive) console.log('§FIND_OPEN_BESIDE_WALK walk kept');
       // Full reset — clear previous search state
       nav.results = [];
       nav.activeIdx = -1;

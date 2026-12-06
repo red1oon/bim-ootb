@@ -8,6 +8,7 @@
   'use strict';
   var TC0 = null; function TCf() { return TC0 || (TC0 = (root && root.TalkCore) || (typeof require === 'function' ? require('../common/talk/talk_core.js') : null)); }
   function low(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+  var WALK_TERM = 'leave walk mode';   // the pending term of the app's own yes/no (viewer/walk.js A.leaveWalkMode); not a list-2 term
   var SIZE_KEY = 'bim_find_talk_size_v1', SIZES = ['open', 'pill', 'audio'];
   // the size is remembered per device; anything else stored reads as open
   function readSize(store) { var v = null; try { v = store && store.getItem(SIZE_KEY); } catch (e) { v = null; } return SIZES.indexOf(v) >= 0 ? v : 'open'; }
@@ -74,7 +75,7 @@
   //   ans = Find's own answer { verdict OK|INCONCLUSIVE|VACUOUS, summary, plan? (the decoder plan, a decoder question only) }
   function facade(o) {
     var TC = TCf(), KEYS = TC.KEYS, log = o.log || function () {}, now = o.now || function () { return Date.now(); }, CLOSER = TC.closer({ now: function () { return now(); }, mut: o.mut });
-    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0, armed = null;   // armed = the final term whose "Say yes" gate voice.js has just raised
+    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0, armed = null, walkAsked = false;   // walkAsked: the APP raised its "Leave walk mode?" gate (the term is never in the grammar, so a heard word cannot run it)   // armed = the final term whose "Say yes" gate voice.js has just raised
     function termList() { return (o.terms() || []).filter(function (x) { return x && x.t; }); }
     function flat() { var seen = {}, out = []; termList().map(function (x) { return x.t; }).concat(KEYS).forEach(function (t) { var k = low(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
     function termOf(q) { var l = low(q); return termList().filter(function (x) { return low(x.t) === l; })[0] || null; }
@@ -92,6 +93,7 @@
       if (kw === 'menu') { if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
       if (kw === 'reset') { lastAsked = null; lastTurn = null; if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
       if (kw === 'what') { var cn = choicesNow(), ch = cn.length ? cn : termList().map(function (x) { return x.t; }); return lastTurn = { kind: 'info', q: q, choices: ch, text: 'You can say a question about this building.' }; }
+      if (low(q) === WALK_TERM && walkAsked) { walkAsked = false; log('§FIND_TALK walk leave yes'); if (o.walkAnswer) o.walkAnswer(o.mut !== 'walkNeverLeaves'); return lastTurn = { kind: 'info', q: q, text: 'Left walk mode.' }; }   // Augmented Display finding 1: the voice's yes to the app's own gate
       var x = termOf(q);
       if (!x) { var alts = TC.narrowTerms(q, termList().map(function (y) { return y.t; }), 3); log('§FIND_TALK refuse ' + JSON.stringify(q)); return lastTurn = { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: alts }; }
       if (x.erp) {   // a FINAL term (it writes another system's records) runs only straight after voice.js raised its "Say yes" gate (consequenceOf → armed); any other way in (the walk's yes, a typed call) is refused
@@ -119,11 +121,12 @@
       log('§FIND_TALK push ' + JSON.stringify(x.t) + ' -> ' + (r ? r.state : 'none') + ' ' + JSON.stringify(r && r.text));
       if (!r || r.state === 'timeout') return { kind: 'info', q: q, text: 'The push has not reported yet.' };
       if (r.state === 'again') { armed = 'push again'; return { kind: 'answer', q: q, verdict: 'OK', summary: r.text, text: r.text, sentence: r.text + ' Say yes or no.', confirm: 'push again' }; }
-      if (r.state === 'rejected') return { kind: 'info', q: q, text: r.text };
+      if (r.state === 'rejected') return { kind: 'info', q: q, text: r.text, sentence: r.text };   // said in full: the offline line is two clauses
       return { kind: 'answer', q: q, verdict: 'OK', summary: r.text, text: r.text, sentence: r.text };
     }
     // "no" (or anything but yes) while "Push again?" waits = the prompt's own Cancel
     async function cancelOf(term) {
+      if (low(term) === WALK_TERM) { walkAsked = false; log('§FIND_TALK walk stays'); if (o.walkAnswer) o.walkAnswer(o.mut === 'walkNoLeaves'); return 'Staying in walk mode.'; }   // anything but yes = stay
       armed = null; if (low(term) !== 'push again') return null; var r; running++; try { r = await o.pushAnswer(false); } finally { running--; }
       log('§FIND_TALK push cancelled'); return 'Not pushed.';
     }
@@ -143,7 +146,7 @@
       return { spoken: true, reason: why, text: TC.sayOf(turnOf(q, ans)) };
     }
     function contextKey() { return o.contextKey ? o.contextKey() : null; }   // nl/voice.js: the offers made are forgotten when this changes (Talk film finding 3)
-    return { S: S, flat: flat, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, cancelOf: cancelOf, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
+    return { S: S, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, cancelOf: cancelOf, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
   }
 
   // ── the page part: the Talk pill, the sizes, the bands (browser only) ──
@@ -246,7 +249,7 @@
       var b2 = barNow(); if (!fin) b2.cost = '';   // still repainting after 30 s: say no cost rather than a transitional figure
       console.log('§FIND_TALK bar text=' + JSON.stringify(b2.text) + ' cost=' + JSON.stringify(b2.cost) + ' title=' + JSON.stringify(b2.title) + ' looks=' + i); return b2;
     }
-    var PUSH_END = /^(Project Order: |Project Order push failed|Select something|Nothing costable|ERP push engine|ERP db unavailable|ERP push module)/;
+    var PUSH_END = /^(Project Order: |Project Order push failed|Select something|Nothing costable|ERP push engine|ERP db unavailable|The ERP data is not on this device|ERP push module)/;
     // run the button's / the prompt's own handler by clicking it; resolve with what the PAGE then reports: the prompt (again), its status line (pushed | rejected), or a timeout
     function settle(act) {
       return new Promise(function (res) {
@@ -255,7 +258,7 @@
         function dlg() { var d = $('find-erp-again'); if (!d) return null; var box = d.firstChild, t = box && box.firstChild; return { state: 'again', text: t ? t.textContent : 'Push again?' }; }   // the prompt's own title line
         function ended() { var t = st ? st.textContent : ''; if (!PUSH_END.test(t)) return; var ok = /^Project Order: /.test(t);
           wait(ok ? 400 : 0).then(function () { var t2 = st.textContent, lk = $('find-erp-open'), link = ok && lk && visibleNow(lk) ? String(lk.textContent).replace(/\s*\u2197\s*$/, '').trim() : '';
-            fin({ state: ok ? 'pushed' : 'rejected', text: String(t2).replace(/\s+·\s+/g, ', ') + (link ? '. Linked as ' + link + '.' : '.') }); }); }
+            fin({ state: ok ? 'pushed' : 'rejected', text: String(t2).replace(/\.$/, '').replace(/\s+·\s+/g, ', ') + (link ? '. Linked as ' + link + '.' : '.') }); }); }
         if (st && W.MutationObserver) { mo = new W.MutationObserver(ended); mo.observe(st, { childList: true, characterData: true, subtree: true }); }
         iv = setInterval(function () { var r = dlg(); if (r) fin(r); }, 150); tm = setTimeout(function () { fin({ state: 'timeout', text: '' }); }, 40000);
         act();
@@ -289,7 +292,8 @@
       var last = null, still = 0, n = 0, iv = setInterval(function () { var now = camText(); n++; still = now === last ? still + 1 : 0; last = now; if (still >= 3 || n > 240) { clearInterval(iv); console.log('§FIND_TALK frame settled ' + JSON.stringify(label) + ' cam before=' + before + ' after=' + now + ' ticks=' + n); } }, 250);
       return ok;
     }
-    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
+    var walkCb = null;   // the walk module's answer callback while its "Leave walk mode?" gate is up
+    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
       clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
       close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line, no "Tap Talk" hint (NL_VOICE D8)
     W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive()); }, bands: function () { return bandCache; }, total: total };
@@ -307,6 +311,11 @@
             render('voice'); } });
         attachHold(); console.log('§FIND_TALK voice ready engine=' + (engine ? (test ? 'test' : 'vosk') : 'webspeech')); return vc; }));
     }
+    // Augmented Display finding 1: the walk module's yes/no (A.leaveWalkMode) is SPOKEN and answered by the voice's own gate while the mic is on (false = not listening: the dialog alone)
+    A.talkAskYesNo = function (line, cb) { if (!vc || !listening()) return false; walkCb = cb; var ok = vc.confirmAsk(F.walkAsk(), line); if (!ok) { walkCb = null; F.walkClear(); } return ok; };
+    A.talkClearYesNo = function () { if (vc && walkCb) { walkCb = null; F.walkClear(); vc.confirmClear(WALK_TERM); } };
+    // Augmented Display finding 3: an end-of-push line spoken in the app's own voice (the walk's offline line) — only while listening
+    A.talkSay = function (text) { if (vc && listening() && spk() && !F.running()) { vc.speak(text); return true; } return false; };
     function attachHold() { if (!pill.__hold && W.NLVoice && W.NLVoice.holdToTalk) pill.__hold = W.NLVoice.holdToTalk(pill, { get: function () { return vc; }, ensure: ensure }); }   // NL_VOICE Part D D7: press cuts the speech, hold listens, release sends
     spkEl.addEventListener('click', function (e) { e.stopPropagation(); try { W.localStorage.setItem('bim_nl_speaker_v1', spk() ? 'off' : 'on'); } catch (x) { /* private mode */ } paintSpk(); if (vc && !spk()) vc.walk([]); });
     pill.addEventListener('click', function () { ensure().then(function (v) { var on = listening(); console.log('§FIND_TALK pill tap -> ' + (on ? 'stop' : 'start')); return Promise.resolve(on ? v.stop() : v.start()).then(function () { render('tap'); }, function () { render('tap'); }); }).catch(function (e) { console.log('§FIND_TALK voice_err ' + e.message); }); });

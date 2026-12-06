@@ -104,7 +104,9 @@ const ok = (id, cond, msg) => { if (cond) { pass++; console.log('PASS ' + id + '
   }
   eq('W-REG', 'Terminal', 'show me all the stairs', "SELECT COUNT(*) FROM elements_meta WHERE LOWER(ifc_class) LIKE '%stair%' OR LOWER(ifc_class) LIKE '%staircase%' OR LOWER(ifc_class) LIKE '%steps%'");
   { const d = D.decode('what is the most common element', T), f = run('Terminal', d), top = one('Terminal', 'SELECT ifc_class FROM elements_meta GROUP BY ifc_class ORDER BY COUNT(*) DESC LIMIT 1');
-    ok('W-REG', f.summary.startsWith(top), `most common element → "${f.summary}" (SQL truth ${top})`); }
+    // Augmented Display finding 4 (2026-12-06): the headline names the class in the decoder's OWN wording ("flow fitting"), never the raw IFC name; the independent rule is restated here
+    const want = String(top).replace(/^Ifc/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+    ok('W-REG', f.summary.startsWith(want + ' \u2014') && !/Ifc/.test(f.summary), `most common element → "${f.summary}" (SQL truth ${top} → "${want}")`); }
   { const d = D.decode('doors not on level 1', H); const want = one('HHS', "SELECT COUNT(*) FROM elements_meta WHERE LOWER(ifc_class) LIKE '%door%' AND storey NOT IN ('Level 1')");
     ok('W-REG', num('HHS', d) === want, `HHS "doors not on level 1" → ${num('HHS', d)} (SQL truth ${want})`); }
 

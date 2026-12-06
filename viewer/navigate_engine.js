@@ -140,6 +140,7 @@
       var targetThree = A.ifc2three(target.cx, target.cy, target.cz);
       if (A.highlightElement) A.highlightElement(target.guid, new THREE.Vector3(targetThree.x, targetThree.y, targetThree.z));
 
+      nav.walkOwned = !A.walkModeActive;   // Augmented Display finding 1: only a walk THIS route raised may end with it (stopNavigation); a user's own walk (setWalkAnchor) survives
       if (!A.walkModeActive) {
         A.walkModeActive = true;
         if (A.controls) A.controls.enabled = true;
@@ -194,13 +195,15 @@
 
       if (document.pointerLockElement) document.exitPointerLock();
 
-      A.walkModeActive = false;
-      if (A.controls) A.controls.enabled = true;
-      if (A.camera) A.camera.rotation.reorder('XYZ');
-      var walkBtn = document.getElementById('walk-mode-btn');
-      if (walkBtn) walkBtn.classList.remove('active');
-
-      console.log('[S233] §NAV_STOP walk_exited=true');
+      if (nav.walkOwned) {   // the walk this route raised (§NAV_WALK_ACTIVATED minimal) ends with it; a user's own walk is left alone (the walk module's leaveWalkMode is its only exit)
+        A.walkModeActive = false;
+        if (A.controls) A.controls.enabled = true;
+        if (A.camera) A.camera.rotation.reorder('XYZ');
+        var walkBtn = document.getElementById('walk-mode-btn');
+        if (walkBtn) walkBtn.classList.remove('active');
+      }
+      console.log('[S233] §NAV_STOP walk_exited=' + !!nav.walkOwned);
+      nav.walkOwned = false;
     }
 
     A.navJumpToEnd = function() {
