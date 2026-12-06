@@ -1,0 +1,1018 @@
+t=-16.171 §CAPS phone=true touch=true narrow=true fsAccess=true
+t=-16.161 §INPUTREG ready (facade over scene.js focus state)
+t=-16.151 §FILM_HUDDOM shown=false dist="" label="" rot=""
+t=-16.090 §WH-WALK loaded (data-gated pick-walk lens, SPATIAL_PICKING_SPEC §S-3..§S-5)
+t=-16.084 §KERNEL_OPS_LOADED v13 (W-CHAIN/W-SIGN/G-IDENTITY/W-OPGROUP/W-RATE-INPUT/W-BLUE-FUTURE/W-EMIT/T6-persist-guard/T2-content-sign/T7-incremental/W-OPLOG-APPEND)
+t=-16.056 §TRL_DETECT src=browser req=- code=en_US
+t=-16.055 §TRL_LANGDIR locale=en_US lang=en dir=ltr
+t=-16.054 §RATE_LOCALE_MAP locale=en_US template=rsmeans2024_us
+t=-16.039 §HIST_CONFIGURE source=viewer depth=high host=status-bar-wrap treeKey=bim.hist.tree.buildings_HHS_Office_Federated_extracted.db.s1796551645493
+t=-16.037 §HIST_LIST n=0 cursor=-1 
+t=-16.037 §HIST_SESSION id=s1796551645493 reHome=false treeKey=bim.hist.tree.buildings_HHS_Office_Federated_extracted.db.s1796551645493 dots=0
+t=-16.037 §HIST_WRAP commitOp wrapped
+t=-16.037 §EVT SNIFF|on — recording every §act, deny-filtered
+t=-16.037 §HIST_TAP_WIRED fields(ghost,xray,cam,section,palette,clash) + sniffer ON + bar SUBSCRIBES tap — one symmetric line each
+t=-16.035 §WHOLE-MOUNT page=viewer rootPrefix="../" mode=whole
+t=-16.035 §WHOLE-LANDED page=viewer origin=http://127.0.0.1:32777 db=buildings/HHS_Office_Federated_extracted.db ghost=0 sess=none reHome=false
+t=-16.034 §UNIVERSAL_HISTORY_LOADED v3 (viewer adapter on shared HistoryBar)
+t=-16.028 §CORE_EDGE set by=viewer.html nowMs=Y uuid=Y perfMs=Y
+t=-16.026 §ROOM-WALKER module loaded, version=v3 (§LOCAL-FRAME + §RASTER-EPS + §CONTAINMENT-ALIAS, post-§SUSPECT-LARGE)
+t=-16.023 §LEVEL_DERIVE module loaded
+t=-16.022 §LOC_AXIS module loaded
+t=-16.021 §DLOD_NAV_READY pill=off engaged=false
+t=-16.017 §SCHEDULE_AUTHOR_LOADED v8
+t=-15.985 §CONNECT broker loaded v1 (channels: selection/timeline/identity + toggle)
+t=-15.975 §MAIN_JS v38 loaded — S287b single-owner render loop
+t=-15.970 §BUILD_VERSION (no active controller yet — reload once to confirm)
+t=-15.966 §SW_REG_FAIL TypeError: Cannot read properties of undefined (reading 'scope')
+    at http://127.0.0.1:32777/viewer/viewer.html?db=buildings/HHS_Office_Federated_extracted.db&hud=1:1338:54
+t=-15.969 §DESK_GATE phone=true runs=33 files=118 written=0
+t=-15.968 §SCHEMA_HIERARCHY_LOADED classes=1006
+t=-15.965 §SCHEMA_HIERARCHY_LOADED classes=1006
+t=-15.960 §TRL_LOADED fetched locale=en_US keys=25
+t=-15.957 §RATES_JSON loaded=json rules=58 labor=28 nameOverrides=8
+t=-15.955 §TRL_LABELS locale=en_US keys=1151 src=fetched translated=13 untranslated=1138
+t=-15.934 §RATE_PACK_SEQUENCE_IGNORED pack=rsmeans2024_us rows=49 differing=14 (rates/sequence_rules.json is the trade order)
+t=-15.933 §QTO_RATES_LOADED template=rsmeans2024_us classes=50 cur=USD misc=180/EA words=language source=RS Means Building Construction Cost Data 2024
+t=-15.930 §COST_LOCAL_CUR locale=en_US pack=rsmeans2024_us cur=USD cur2=RM per_cur2=0.26
+t=-15.889 §UPGRADE_THREE local WebGPU ESM loaded r=186 WebGPURenderer=function
+t=-15.889 §UPGRADE_THREE_DONE r=186 ms=279 BatchedMesh=function
+t=-15.889 §COLOR_MGMT enabled=false
+t=-15.860 §UPGRADE_ORBIT local ESM loaded
+t=-15.860 §UPGRADE_ORBIT_DONE ms=29 OrbitControls=function
+t=-15.860 §UPGRADE_API_CHECK BatchedMesh=function InstancedMesh=function BufferGeometry=function WebGLRenderer=undefined NeutralToneMapping=7 SRGBColorSpace=srgb
+t=-15.860 §BVH_LOADING importing three-mesh-bvh@0.8.0 from common/lib (vendored, offline)...
+t=-15.847 §BVH_FETCHED ms=13 exports=AVERAGE,BVHShaderGLSL,CENTER,CONTAINED,ExtendedTriangle,FloatVertexAttributeTexture,INTERSECTED,IntVertexAttributeTexture,MeshBVH,MeshBVHHelper,MeshBVHUniformStruct,NOT_INTERSECTED,OrientedBox,SAH,StaticGeometryGenerator,UIntVertexAttributeTexture,VertexAttributeTexture,acceleratedRaycast,computeBatchedBoundsTree,computeBoundsTree,disposeBatchedBoundsTree,disposeBoundsTree,estimateMemoryInBytes,getBVHExtremes,getJSONStructure,getTriangleHitPointInfo,shaderDistanceFunction,shaderIntersectFunction,shaderStructs,validateBounds
+t=-15.847 §BVH_INIT three-mesh-bvh v0.8.0 monkey-patch applied in 13ms
+t=-15.846 §BVH_SELFTEST boundsTree=true
+t=-15.837 §BOOT_T initViewer_ms=379
+t=-15.836 §CLASH_REQUEST_FLAG on=0 source=default
+t=-15.831 §SHEETJS_DEFER phone — loads with the Issues panel
+t=-15.813 §S277b_RENDERER WebGLRenderer r184 (WebGPU deferred)
+t=-15.812 §RENDERER_CAPS multi_draw=on (fast batched path) gpu=ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+t=-15.811 §GPU_BASELINE_INIT gpu=ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) multi_draw=true
+t=-15.810 §TONEMAPPING type=ACESFilmic exposure=0.45
+t=-15.794 §FILM_CAM pos=300.00,200.00,400.00 tgt=0.00,0.00,0.00 fov=60.0
+t=-15.793 §SKY_SHADER loaded — Preetham r184 (hidden until Shadow H or TM sun)
+t=-15.766 §ENV_MAP Sky-based atmospheric env map ready (per-material, not scene.environment)
+t=-15.765 §LENSFLARE loaded — disc + halo sprites
+t=-15.764 §EFFECTS_SKIP mobile — direct render only
+t=-15.762 §HELPERS_READY collectMeshes+filterInstancedMesh+dbQuery+reportBug+QR+snags
+t=-15.761 §SURFACE_RULES ON (default; ?surf=off for the previous look)
+t=-15.756 §SHEET_TOPLAYER on
+t=-15.752 §SHEET_READY adapters=cmd-palette,whole-hist-panel,clash-matrix,clash-list,issues-panel
+t=-15.751 §COLOR_PALETTE built with bim-panel + icon slider rows
+t=-15.750 §PILL_AUDIT ids_checked=7 collisions=[xray,section,sunglass,fly,shadow,bg,grid2d] removed=[xray,section,sunglass,fly,shadow,bg,grid2d] (dead overflow-menu registration removed — canonical path = pill_builder.js _actions/_sync)
+t=-15.750 §UI_PILL rendered=true icons=0 total=0
+t=-15.749 §SHADOW_GROUND_SWATCH key=off
+t=-15.747 §VISUALFX_EXTEND rows=4
+t=-15.746 §PILL_BUILDER ready actions=46 layout=rail
+t=-15.746 §MOBILE_BAR_READY actions=46
+t=-15.743 §ESCAPE_ROUTE_INIT wired stride=0.75m (uncited) walk=1.19m/s (SFPE, cited) window=orbit[0.15..0.7000000000000001] draw=0.7 fade=0.1 easeA=1.2 (no allocation until build)
+t=-15.742 §SUN_PATH ready — NOAA low-precision solar position, offline, no network
+t=-15.741 [TOUR] §TOUR_VERSION v19 (timeline-scrub + highlight-first + SUSPECT_OPEN + wall-legal room-spine bridge + A* polyline flight + no lift-door entrance — FLY_TOUR_CORRIDOR_GRAPH.md)
+t=-15.738 §MEASURE_VERSION S245e-v1
+t=-15.736 §CLASH_MATRIX_INIT loaded
+t=-15.736 §CLASH_NARROW_INIT wired (no allocation until qualifyRows) triPairCap=4096 obbEps=0.000001 vertCap=4096 (§MESH_OVERLAP_DEPTH on)
+t=-15.734 §CLASH_LABELS_INIT wired topN=8 rankMarginM=0.6 fade=0.5s text=A:rgb(255,133,129)/B:rgb(137,176,255) (marker colours tinted 0.45 toward white) weight=700 plate=rgba(0,0,0,0.45) leader=rgba(255,255,255,0.92)+halo rgba(0,0,0,0.55) (no allocation until update)
+t=-15.734 §CLASH_REPORT_MODULE loaded
+t=-15.733 §CLASH_SNAG_MODULE loaded
+t=-15.733 [S210] §SITECAM_INIT textBtn=removed
+t=-15.732 §SHARE_LOADED share.js v2 (S265 Phase 3 — navigator.share + buildShareUrl)
+t=-15.730 §CONNECT register surface=viewer inst=inst-oc3qqen
+t=-15.729 [S211] §NLP_INIT voice=true
+t=-15.727 [NLP2026] §NL_PORT hello building=null elements=null dbUrl=http://127.0.0.1:32777/viewer/buildings/HHS_Office_Federated_extracted.db
+t=-15.726 [S211] §NLP_READY patterns=8 voice=true
+t=-15.726 §GHOSTGLASS_READY
+t=-15.726 [S274] §ERROR_REPORTER_READY max=3 toasts/session
+t=-15.725 §4D_CHANNEL_READY listener=viewer
+t=-15.725 §RENDER_LOOP start total=1
+t=-15.716 [S203] §QUOTA available=1757MB used=0MB
+t=-15.710 §SHADER_ASYNC run=1 programs_added=3 ms=4 streaming=false
+t=-15.709 §PILL_SYNC synced=5
+t=-15.707 [S203] §PERSIST granted=false — cache is best-effort, browser may evict
+t=-14.677 §IDLE_GATE park — rAF chain stopped (self-parking, 0 frames) parks=1
+t=-14.677 §FILM_STALL from=1796551645825 to=1796551646855 ms=1030
+t=-14.676 §PANEL_REGISTER id=toolbar hasNav=true hasClose=false totalPanels=1 allIds=[toolbar]
+t=-14.676 §LISTNAV_WIRE panel=toolbar
+t=-14.675 §PANEL_REGISTER id=section hasNav=true hasClose=true totalPanels=2 allIds=[toolbar,section]
+t=-14.675 §LISTNAV_WIRE panel=section
+t=-14.675 §PANEL_REGISTER id=sunglass hasNav=true hasClose=true totalPanels=3 allIds=[toolbar,section,sunglass]
+t=-14.675 §LISTNAV_WIRE panel=sunglass
+t=-14.675 §PANELS_INIT static panels registered
+t=-14.674 §SHORTCUT key=2 status=ok target=open2DPlans
+t=-14.674 §SHORTCUT key=4 status=ok target=export4D5D
+t=-14.674 §SHORTCUT key=+ status=ok target=_zoomStep
+t=-14.674 §SHORTCUT key=- status=ok target=_zoomStep
+t=-14.673 §SHORTCUT key=x status=ok target=console.log
+t=-14.673 §SHORTCUT key=f status=ok target=openFindPanel
+t=-14.673 §SHORTCUT key=j status=ok target=_pillRun
+t=-14.673 §SHORTCUT key=p status=ok target=toggleSunglass
+t=-14.673 §SHORTCUT key=t status=ok target=_pillRun
+t=-14.673 §SHORTCUT key=z status=ok target=UniversalHistory.toggleOpen
+t=-14.673 §SHORTCUT key=w status=ok target=WholeHistory.toggleOpen
+t=-14.673 §SHORTCUT key=l status=ok target=toggleFlyAround
+t=-14.673 §SHORTCUT key=o status=ok target=toggleDlodNav
+t=-14.673 §SHORTCUT key=v status=ok target=_pillRun
+t=-14.672 §SHORTCUT key=s status=ok target=screenshot
+t=-14.672 §SHORTCUT key=n status=ok target=toggleNightMode
+t=-14.672 §SHORTCUT key=b status=ok target=toggleBackground
+t=-14.672 §SHORTCUT key=i status=ok target=toggleIssues
+t=-14.672 §SHORTCUT key=h status=ok target=toggleShadow
+t=-14.671 §SHORTCUT key=c status=ok target=_panels.splice
+t=-14.671 §SHORTCUT key=m status=ok target=toggleMeasure
+t=-14.671 §SHORTCUT key=r status=ok target=isCivilModel
+t=-14.671 §SHORTCUT key=a status=ok target=resetCamOrbit
+t=-14.671 §SHORTCUT key=q status=ok target=toggleCamPivot
+t=-14.671 §SHORTCUT key=Ctrl+S status=ok target=saveModelDb
+t=-14.671 §SHORTCUT key=Ctrl+O status=ok target=openModelDb
+t=-14.671 §SHORTCUT key== status=ok target=_openSettingsPanel
+t=-14.671 §SHORTCUT key=/ status=ok target=quickShare
+t=-14.671 §SHORTCUT key=' status=ok target=toggleHoverName
+t=-14.671 §SHORTCUT key=. status=ok target=toggleMobilePill
+t=-14.671 §SHORTCUT key=y status=ok target=_pillRun
+t=-14.671 §SHORTCUT key=e status=ok target=_pillRun
+t=-14.671 §SHORTCUT key=d status=ok target=_pillRun
+t=-14.670 §SHORTCUT key=u status=ok target=_pillRun
+t=-14.670 §SHORTCUT key=k status=ok target=_pillRun
+t=-14.670 §SHORTCUT_AUDIT total=35 ok=35 inline=0 dead=0 deadKeys=-
+t=-14.670 §SCRIPT_DUP_AUDIT total=192 dup=0
+t=-14.669 §PILLKEY id=save key=Ctrl+S status=own-listener
+t=-14.669 §PILLKEY id=open key=Ctrl+O status=own-listener
+t=-14.668 §PILLKEY id=find key=f status=ok
+t=-14.668 §PILLKEY id=roleFilter key=d status=ok
+t=-14.668 §PILLKEY id=help key=F1 status=own-listener
+t=-14.668 §PILLKEY id=worldhist key=w status=ok
+t=-14.668 §PILLKEY id=docHist key=z status=ok
+t=-14.668 §PILLKEY id=share key=/ status=ok
+t=-14.668 §PILLKEY id=measure key=m status=ok
+t=-14.668 §PILLKEY id=roadstd key=j status=ok
+t=-14.668 §PILLKEY id=roadreport key=r status=ok
+t=-14.668 §PILLKEY id=ew key=u status=ok
+t=-14.668 §PILLKEY id=rw key=k status=ok
+t=-14.668 §PILLKEY id=clash key=c status=ok
+t=-14.668 §PILLKEY id=sanity key=y status=ok
+t=-14.667 §PILLKEY id=egress key=e status=ok
+t=-14.667 §PILLKEY id=xray key=Alt+Z status=own-listener
+t=-14.667 §PILLKEY id=tm key=t status=ok
+t=-14.667 §PILLKEY id=section key=x status=ok
+t=-14.667 §PILLKEY id=background key=b status=ok
+t=-14.667 §PILLKEY id=night key=n status=ok
+t=-14.667 §PILLKEY id=palette key=p status=ok
+t=-14.667 §PILLKEY id=shadow key=h status=ok
+t=-14.667 §PILLKEY id=gi-preview key=Alt+G status=own-listener
+t=-14.667 §PILLKEY id=fly key=l status=ok
+t=-14.667 §PILLKEY id=dlodnav key=o status=ok
+t=-14.667 §PILLKEY id=report key=4 status=ok
+t=-14.667 §PILLKEY id=issues key=i status=ok
+t=-14.666 §PILLKEY id=fullscreen key=F11 status=own-listener
+t=-14.666 §PILLKEY id=precision key=Caps Lock status=own-listener
+t=-14.666 §PILLKEY id=cam-reset key=a status=ok
+t=-14.666 §PILLKEY id=cam-pivot key=q status=ok
+t=-14.666 §PILLKEY id=audio key=v status=ok
+t=-14.666 §PILLKEY id=settings key== status=ok
+t=-14.666 §PILLKEY_AUDIT keyed=34 ok=27 missing=0 clash=0 other-tool=0 own-listener=7
+t=-14.661 [S192] §DB_SPLIT_DETECT meta=buildings/HHS_Office_Federated_meta.db geo=buildings/HHS_Office_Federated_geo.db found=false
+t=-14.602 [S260] §DB_SIZE_CHECK size=0MB src=network
+t=-14.598 [S281] §POSITIONS_SKIP single-DB — sidecar not found: 404; full download
+t=-14.597 [S203] §CACHE_MISS_READ url=HHS_Office_Federated_extracted.db — not in IDB, will fetch
+t=-14.240 [S203] §CACHE_WRITE_OK url=HHS_Office_Federated_extracted.db size=72.1MB
+t=-14.235 §DB_LOAD_STEP fetched bytes=75579392
+t=-14.234 §DB_LOAD_STEP patch-fetch buildings/patches/HHS_Office_Federated_extracted.db.sql
+t=-14.230 §DB_LOAD_STEP patch-response status=200
+t=-14.075 [S203] §PATCH_APPLY HHS_Office_Federated_extracted.db applied (355646 bytes, 2244 statements, 5 chunk(s)) from buildings/patches/HHS_Office_Federated_extracted.db.sql
+t=-14.075 §LIGHT_FIELD_PATCH none HHS_Office_Federated_extracted.db (404)
+t=-14.075 §PATCH_QTO_NONE HHS_Office_Federated_extracted.db (404)
+t=-14.032 §PATCH_CHAIN opens=1 exports=1 patches=1 bytesIn=75579392 bytesOut=75890688
+t=-14.031 §DB_LOAD_STEP patched bytes=75890688
+t=-14.031 §DB_LOAD_STEP opening
+t=-13.992 §DB_LOAD_STEP opened
+t=-13.891 [S203] §NOGEO_COMPOSE composed=41 ms=100 (aggregate-parent elements, transform_source=composed_aggregate, union bbox of real AGGREGATES children)
+t=-13.890 §DB_LOAD_STEP ghosts composed
+t=-13.890 [S192] §DB_LOADED size=72MB
+t=-13.890 §CENTRES_QUERY A.db=true tables=[{"columns":["name"],"values":[["project_metadata"],["elements_meta"],["element_transforms"],["element_instances"],["component_geometries"],["schedules"],["tasks"],["task_sequences"],["task_elements"],["qto_cache"],["spatial_structure"],["rel_contained_in_space"],["storey_walkable_raster"],["rel_aggregates"]]}]
+t=-13.876 §CENTRES_RESULT rows=1 bldCol=true first=["HHS_Office_Federated",6880,9.323474714475001,10.093194256466889,5.798496776020917]
+t=-13.876 [S192] §BOOTSTRAP centres=1
+t=-13.876 §FOG_DENSITY env=100m density=0.00400
+t=-13.863 [S261b] §SINGLE_DB_HUD building=HHS_Office_Federated
+t=-13.863 [S192] §OFFSET ifc=(9, 10, 6)
+t=-13.858 §GROUND_DOOR_CHECK storey=Level 1 doorMode=0.00 (36 doors) consistent
+t=-13.858 §GROUND_Y src=gf-storey-slab(Level 1) z=-0.21 y=-6.00
+t=-13.858 [S200] §GROUND_INIT y=-6.0 visible=false
+t=-13.857 §PROV-TOTALS provisional=0 totals unchanged
+t=-13.841 §FRAME_ROBUST n=6880 minmax=68x55x15m p2-98=62x54x10m ratio=1.09 KEEP min/max
+t=-13.841 §FOG_DENSITY env=68m density=0.00400
+t=-13.841 §RENDER_LOOP start total=2
+t=-13.840 [S203] §CAMERA envelope=68x55x15m dist=102m
+t=-13.839 [S204] §TRUE_NORTH 0° (source=default_zero) — the bearing of MODEL north measured from TRUE north; sitecam/walk rotate by this
+t=-13.839 [S204] §GEOREF_SITE lat=48.133 lon=11.583 elev=0m (source=ifc_site)
+t=-13.839 [S192] §DS_AUTO_START bld=HHS_Office_Federated dist=87m
+t=-13.838 §MATNAME_COL present=true
+t=-13.621 §DUP_SHELL building=HHS_Office_Federated candidates=179 hidden=142 verdicts={"hidden":143,"chain":36} of=6839 ms=165 meshesRead=80
+t=-13.621 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk0L hidden=3XrBtx9eX7mQE6EqWHPk0a cls=IfcWallStandardCase aabb=1 iou=1 verdict=hidden
+t=-13.621 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPetZ hidden=3XrBtx9eX7mQE6EqWHPeor cls=IfcSlab aabb=1 iou=1 verdict=hidden
+t=-13.621 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfzz hidden=1UDlgEuSLAZ9OyOKOB0RyW cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.621 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfyZ hidden=0LmR_Oafz6LvpHnBLJOGi$ cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.621 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPewN hidden=1$UpvIQGr26fVMILiVqtc2 cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.621 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfyN hidden=1jed26F8H3FxTh6lLUYuEv cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.621 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfP1 hidden=1pRtBSu0z4P8EpNQWS3r92 cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.621 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfPB hidden=3o_GCmRPz11O5gf8DTu4ei cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfO3 hidden=30YWKXSvjEyQ6w7ZaT9cBV cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfD9 hidden=1ewKZc1VfEbR5acgrNkAU_ cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfDc hidden=31fSe3l6j2ExKGjZ$j7S8K cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfCV hidden=1VI5HV9EbDl9LToxMlyCcq cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfCq hidden=0lKZdaAjTCjBh_cVCMRZrh cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfCi hidden=2y9$$_hFLFsxMKVMWirDjC cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfB4 hidden=2$g3en0DTA0gRv25KAgQsm cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfBy hidden=1Jil894uX328zr$s_sQLvj cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfAK hidden=0Z1xu3E5b8zPJTx3GNZg8Y cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPfAC hidden=0TgQK$gCn8wu43pHf2VHup cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf1Q hidden=2y28eH4S1E5fnglVo814qi cls=IfcDoor aabb=1 iou=1 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk2z hidden=3XrBtx9eX7mQE6EqWHPf$5 cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.620 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk2z hidden=3XrBtx9eX7mQE6EqWHPf_J cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1T hidden=3XrBtx9eX7mQE6EqWHPf$A cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1T hidden=3XrBtx9eX7mQE6EqWHPf_G cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk12 hidden=3XrBtx9eX7mQE6EqWHPf$B cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk12 hidden=3XrBtx9eX7mQE6EqWHPf_H cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk13 hidden=3XrBtx9eX7mQE6EqWHPf$8 cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk13 hidden=3XrBtx9eX7mQE6EqWHPf_M cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk10 hidden=3XrBtx9eX7mQE6EqWHPf$9 cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk10 hidden=3XrBtx9eX7mQE6EqWHPf_N cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk17 hidden=3XrBtx9eX7mQE6EqWHPf$E cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk17 hidden=3XrBtx9eX7mQE6EqWHPf_K cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk14 hidden=3XrBtx9eX7mQE6EqWHPf$F cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.619 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk14 hidden=3XrBtx9eX7mQE6EqWHPf_L cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk15 hidden=3XrBtx9eX7mQE6EqWHPf$C cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk15 hidden=3XrBtx9eX7mQE6EqWHPf_Q cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1A hidden=3XrBtx9eX7mQE6EqWHPf$D cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1A hidden=3XrBtx9eX7mQE6EqWHPf_R cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk19 hidden=3XrBtx9eX7mQE6EqWHPf$o cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk19 hidden=3XrBtx9eX7mQE6EqWHPf_O cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1E hidden=3XrBtx9eX7mQE6EqWHPf$p cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1E hidden=3XrBtx9eX7mQE6EqWHPf_P cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1F hidden=3XrBtx9eX7mQE6EqWHPf$m cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1F hidden=3XrBtx9eX7mQE6EqWHPf_U cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1C hidden=3XrBtx9eX7mQE6EqWHPf$n cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.618 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1C hidden=3XrBtx9eX7mQE6EqWHPf_V cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1p hidden=3XrBtx9eX7mQE6EqWHPf$s cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1p hidden=3XrBtx9eX7mQE6EqWHPf_S cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1m hidden=3XrBtx9eX7mQE6EqWHPf$t cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1m hidden=3XrBtx9eX7mQE6EqWHPf_T cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1n hidden=3XrBtx9eX7mQE6EqWHPf$q cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1n hidden=3XrBtx9eX7mQE6EqWHPf_2 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1s hidden=3XrBtx9eX7mQE6EqWHPf$r cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1s hidden=3XrBtx9eX7mQE6EqWHPf_3 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1r hidden=3XrBtx9eX7mQE6EqWHPf$w cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1r hidden=3XrBtx9eX7mQE6EqWHPf_0 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1w hidden=3XrBtx9eX7mQE6EqWHPf_1 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.617 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1x hidden=3XrBtx9eX7mQE6EqWHPf$u cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.616 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1x hidden=3XrBtx9eX7mQE6EqWHPf_6 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.616 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1u hidden=3XrBtx9eX7mQE6EqWHPf$v cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.616 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1u hidden=3XrBtx9eX7mQE6EqWHPf_7 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.616 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1$ hidden=3XrBtx9eX7mQE6EqWHPf$_ cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.616 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1$ hidden=3XrBtx9eX7mQE6EqWHPf_4 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.616 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1y hidden=3XrBtx9eX7mQE6EqWHPf$$ cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.616 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1y hidden=3XrBtx9eX7mQE6EqWHPf_5 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.616 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1z hidden=3XrBtx9eX7mQE6EqWHPf$y cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.616 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1z hidden=3XrBtx9eX7mQE6EqWHPf_A cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.616 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1Y hidden=3XrBtx9eX7mQE6EqWHPf$z cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.616 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1Y hidden=3XrBtx9eX7mQE6EqWHPf_B cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.615 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1Z hidden=3XrBtx9eX7mQE6EqWHPf$Y cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.615 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1Z hidden=3XrBtx9eX7mQE6EqWHPf_8 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.615 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1W hidden=3XrBtx9eX7mQE6EqWHPf$Z cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.615 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1W hidden=3XrBtx9eX7mQE6EqWHPf_9 cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.615 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1X hidden=3XrBtx9eX7mQE6EqWHPf$W cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.615 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1c hidden=3XrBtx9eX7mQE6EqWHPf$X cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.615 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1c hidden=3XrBtx9eX7mQE6EqWHPf_E cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.615 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1d hidden=3XrBtx9eX7mQE6EqWHPf$c cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.615 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1d hidden=3XrBtx9eX7mQE6EqWHPf_F cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.615 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1a hidden=3XrBtx9eX7mQE6EqWHPf$d cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.615 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1a hidden=3XrBtx9eX7mQE6EqWHPf_C cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.614 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1b hidden=3XrBtx9eX7mQE6EqWHPf$a cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.614 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1b hidden=3XrBtx9eX7mQE6EqWHPf_D cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.614 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1g hidden=3XrBtx9eX7mQE6EqWHPf$b cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.614 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1g hidden=3XrBtx9eX7mQE6EqWHPf_o cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.614 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1h hidden=3XrBtx9eX7mQE6EqWHPf$g cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.614 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1h hidden=3XrBtx9eX7mQE6EqWHPeEY cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.614 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1e hidden=3XrBtx9eX7mQE6EqWHPf$h cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.614 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1e hidden=3XrBtx9eX7mQE6EqWHPf_p cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.614 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1f hidden=3XrBtx9eX7mQE6EqWHPf$e cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.613 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1f hidden=3XrBtx9eX7mQE6EqWHPf_m cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.613 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1k hidden=3XrBtx9eX7mQE6EqWHPf$f cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.613 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1k hidden=3XrBtx9eX7mQE6EqWHPf_n cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.613 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1l hidden=3XrBtx9eX7mQE6EqWHPf$k cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.613 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1l hidden=3XrBtx9eX7mQE6EqWHPf_s cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.613 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1i hidden=3XrBtx9eX7mQE6EqWHPf$l cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.613 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1i hidden=3XrBtx9eX7mQE6EqWHPf_t cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.613 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1j hidden=3XrBtx9eX7mQE6EqWHPf$i cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.613 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk1j hidden=3XrBtx9eX7mQE6EqWHPf_q cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.613 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk0I hidden=3XrBtx9eX7mQE6EqWHPf$j cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.612 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk0I hidden=3XrBtx9eX7mQE6EqWHPf_r cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.612 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk0J hidden=3XrBtx9eX7mQE6EqWHPf_I cls=IfcColumn aabb=0.973 iou=0.973 verdict=hidden
+t=-13.612 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPk0J hidden=3XrBtx9eX7mQE6EqWHPf_w cls=IfcColumn aabb=0.916 iou=0.916 verdict=hidden
+t=-13.612 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$5 hidden=3XrBtx9eX7mQE6EqWHPf_J cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.612 §DUP_SHELL_PAIR kept=1VRPjB8Jn9dQHDn0L367Jp hidden=3NmVdhh1f0xQ6FcFIJVcEU cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.612 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$A hidden=3XrBtx9eX7mQE6EqWHPf_G cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.612 §DUP_SHELL_PAIR kept=1ccxsBeDj27uJwVSfQnBYe hidden=2uj2F8REHEPwZbC$f1Xeig cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.612 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$B hidden=3XrBtx9eX7mQE6EqWHPf_H cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.612 §DUP_SHELL_PAIR kept=3r8jcNjznEnfTFcylDExA6 hidden=1r_zxmwRDCJ9UurTCJTbOu cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.612 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$8 hidden=3XrBtx9eX7mQE6EqWHPf_M cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.611 §DUP_SHELL_PAIR kept=0B48KUb_f7Og5ZmS9QkV$8 hidden=1KMk_yBzr2deLjbhjAfjaB cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.611 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$9 hidden=3XrBtx9eX7mQE6EqWHPf_N cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.611 §DUP_SHELL_PAIR kept=3PvN0S4_r3z9aXRqgoLvMR hidden=0cA4Yxhw915f7ysYopZQik cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.611 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$E hidden=3XrBtx9eX7mQE6EqWHPf_K cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.611 §DUP_SHELL_PAIR kept=3nZH6eql97xPL136dx1qMQ hidden=3qcmfNvOj17R2AmJmoAOqY cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.611 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$F hidden=3XrBtx9eX7mQE6EqWHPf_L cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.611 §DUP_SHELL_PAIR kept=3mmc4jGYD67e52KtgKWP6a hidden=0Z79e6djL00fWc4RLhLGpr cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.611 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$C hidden=3XrBtx9eX7mQE6EqWHPf_Q cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.611 §DUP_SHELL_PAIR kept=3ArCrLQUH6NfB1d55CzNz$ hidden=3A6yDabkLCehoMuKPtGrXF cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.611 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$D hidden=3XrBtx9eX7mQE6EqWHPf_R cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.610 §DUP_SHELL_PAIR kept=10gkFWD0nFnBAClo$bk$ZH hidden=1Z_1rHwa1F9AoLMRkMUBht cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.610 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$o hidden=3XrBtx9eX7mQE6EqWHPf_O cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.610 §DUP_SHELL_PAIR kept=2c$w_GRCX5chWtZCZzKLPR hidden=1Oh9rVfrf9vhl9C5KA0IyR cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.610 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$p hidden=3XrBtx9eX7mQE6EqWHPf_P cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.610 §DUP_SHELL_PAIR kept=3qDn06Kgz61gh0im4WQrZt hidden=0UwIvARUX2lxMIu63dmGLy cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.610 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$m hidden=3XrBtx9eX7mQE6EqWHPf_U cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.610 §DUP_SHELL_PAIR kept=3gpnoO_9r9Sfl55B2LLMM0 hidden=2Vu2$jCaj1E9SaHT9HMdZE cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.610 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$n hidden=3XrBtx9eX7mQE6EqWHPf_V cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.610 §DUP_SHELL_PAIR kept=0GWEzQ215D_Bxly3EIW1VH hidden=2QGqxfs6X4oPBPX0WmZGZK cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.610 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$s hidden=3XrBtx9eX7mQE6EqWHPf_S cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.609 §DUP_SHELL_PAIR kept=1gtGuoMIH4$Q6cN2wF5iG_ hidden=1snhNe_uX82hCg9Q5208f4 cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.609 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$t hidden=3XrBtx9eX7mQE6EqWHPf_T cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.609 §DUP_SHELL_PAIR kept=3jwIvXV7TBkhWUBUyFLP0g hidden=3lUjADZ8v8QwPwf7c9tsPs cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.609 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$q hidden=3XrBtx9eX7mQE6EqWHPf_2 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.609 §DUP_SHELL_PAIR kept=29e$uPYjTCrBy7cLfc6ka8 hidden=3JTJsyIdz1jw4hsbdOYb1s cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.609 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$r hidden=3XrBtx9eX7mQE6EqWHPf_3 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.609 §DUP_SHELL_PAIR kept=0jx5IplDnEZgzzzvfuOaGB hidden=3kMSq5Av92CRN1Juq1ZQ0a cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.609 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$w hidden=3XrBtx9eX7mQE6EqWHPf_0 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.609 §DUP_SHELL_PAIR kept=247hIpEArAm9Hh_izchPaK hidden=19Joo$3aH5OfxbtitKnYk8 cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.609 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$x hidden=3XrBtx9eX7mQE6EqWHPf_1 cls=IfcColumn aabb=0.97 iou=0.97 verdict=hidden
+t=-13.609 §DUP_SHELL_PAIR kept=2LuLW5hMn0x8GYTKN9nrod hidden=1M9AbrpdD2uhQMq9S6haYk cls=IfcColumn aabb=0.97 iou=0.97 verdict=hidden
+t=-13.608 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$u hidden=3XrBtx9eX7mQE6EqWHPf_6 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.608 §DUP_SHELL_PAIR kept=2IxK4Xo1v2kOLEW5ASHmv$ hidden=3suLAz8cn31hDsTE3AAB_q cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.608 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$v hidden=3XrBtx9eX7mQE6EqWHPf_7 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.608 §DUP_SHELL_PAIR kept=3DOvH3pTn7SARFJe6eqaYS hidden=2RaDgAvg18khoh6nlKFQOb cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.608 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$_ hidden=3XrBtx9eX7mQE6EqWHPf_4 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.608 §DUP_SHELL_PAIR kept=1LEoFe66971f7k_TVNad7n hidden=17va5T1o11Ev_9o8WJ5xxe cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.608 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$$ hidden=3XrBtx9eX7mQE6EqWHPf_5 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.608 §DUP_SHELL_PAIR kept=15it$ScmrA1w0P3e$uTESx hidden=0TMeoHQ3XBJfgaj8ObhhdF cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.608 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$y hidden=3XrBtx9eX7mQE6EqWHPf_A cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.608 §DUP_SHELL_PAIR kept=3Mi67oHNHDkvYWSGjDsg_l hidden=3SZTMbA0rEwAtF9x9zaPne cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.607 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$z hidden=3XrBtx9eX7mQE6EqWHPf_B cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.607 §DUP_SHELL_PAIR kept=2SA79hgKTDLQbfbPYhrOdA hidden=2fGTVtYjXCSusm0zOr2K9G cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.607 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$Y hidden=3XrBtx9eX7mQE6EqWHPf_8 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.607 §DUP_SHELL_PAIR kept=3ZOoauG8jDHOJ2C7$TFTSU hidden=1rPw4Z2PH2zBGIqaa8iXhg cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.607 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$Z hidden=3XrBtx9eX7mQE6EqWHPf_9 cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.607 §DUP_SHELL_PAIR kept=2pz4KTEaj9gQob16J7o4Ww hidden=3WzRvQPHz8Avmf6fzCI0B_ cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.607 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$X hidden=3XrBtx9eX7mQE6EqWHPf_E cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.607 §DUP_SHELL_PAIR kept=1Dn7Tqakj23xyg_w3s5gjz hidden=0QTroP29n8nuhU5m0JXMvL cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.607 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$c hidden=3XrBtx9eX7mQE6EqWHPf_F cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.606 §DUP_SHELL_PAIR kept=3Ttow03ULAr8eNV0bkRihl hidden=0vkjnGg4H80wXX39$XJ5z2 cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.606 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$d hidden=3XrBtx9eX7mQE6EqWHPf_C cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.606 §DUP_SHELL_PAIR kept=3caV8cUbH8VuM80RGa_xgr hidden=0YkQEulhf5M9l0_pQddlnY cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.606 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$a hidden=3XrBtx9eX7mQE6EqWHPf_D cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.606 §DUP_SHELL_PAIR kept=0N2sg33ELDYxlsgAR6sk2_ hidden=37C$l1janAcxV9KYmAoZmo cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.606 §DUP_SHELL_PAIR kept=1pDHcBh7H8EQjN$m0iAxQM hidden=2Iz0PqKy9FYRCBXfOwf$Ad cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.606 §DUP_SHELL_PAIR kept=0TGGjSusH8qxo5kKHHG6yi hidden=3ILkDXDYz0oBdD2yOowC7q cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.606 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$h hidden=3XrBtx9eX7mQE6EqWHPf_p cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.606 §DUP_SHELL_PAIR kept=3PFgctILj2wAwrl7WYK4_s hidden=21_dcU1Wf9buX7rhENiI6p cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.606 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$e hidden=3XrBtx9eX7mQE6EqWHPf_m cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.605 §DUP_SHELL_PAIR kept=3DefF9if94me8kOPOGC7ME hidden=34Eq4Cecn2bPNMq25XscnI cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.605 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$f hidden=3XrBtx9eX7mQE6EqWHPf_n cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.605 §DUP_SHELL_PAIR kept=2S9U5C2y10hvHAs4h_ZvR3 hidden=3UxUbChqD0LP6aecem2Jsl cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.605 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$k hidden=3XrBtx9eX7mQE6EqWHPf_s cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.605 §DUP_SHELL_PAIR kept=1_9IO5PFfFSAXT66ThXxEZ hidden=0h$p$$BPLC1gchyF$885y8 cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.605 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$l hidden=3XrBtx9eX7mQE6EqWHPf_t cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.605 §DUP_SHELL_PAIR kept=1l7PHm3_H3mwu$hvSD1QNz hidden=0IFZ5h_7z1J9muE3Heqfqo cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.605 §DUP_SHELL_PAIR kept=3XrBtx9eX7mQE6EqWHPf$i hidden=3XrBtx9eX7mQE6EqWHPf_q cls=IfcColumn aabb=0.943 iou=0.943 verdict=chain
+t=-13.605 §DUP_SHELL_PAIR kept=25CMJX1G9ALuj_UOhs1Ilf hidden=3DqD6gSNvCgxb58OvQkr5v cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.604 §DUP_SHELL_PAIR kept=1m1S7vPtjCG9wpsVwhHOKt hidden=2_NjnL2a1EvxBs923PuK7p cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.604 §DUP_SHELL_PAIR kept=0nu7dSMa15CA479gU_Jr_7 hidden=05mlVQKZj9KPs$3Egf_$9H cls=IfcColumn aabb=0.943 iou=0.943 verdict=hidden
+t=-13.595 [S192] §DS_QUEUED bld=HHS_Office_Federated elements=6697 dlod=false (sorted by camera distance)
+t=-13.595 [S241] §BBOX_EARLY placeholders drawn before library fetch
+t=-13.595 §FPS_MODE mean=1060 max=2109.6 n=2 dlod=off disp=solid fly=0 orbit=0
+t=-13.593 §SHADER_ASYNC run=2 programs_added=1 ms=1 streaming=true
+t=-13.591 §FILM_STALL from=1796551647292 to=1796551647941 ms=649
+t=-13.590 §FILM_CAM pos=61.35,81.80,61.35 tgt=0.00,0.00,0.00 fov=60.0
+t=-13.590 [S241] §BBOX_PAINT_YIELD bboxes painted; enabling mesh stream
+t=-13.589 [S223] §DIFF_PARAM diffdb=none db_ready=true computeDiff=function
+t=-13.588 §HASH_PARSE keys= clash=none db=true
+t=-13.588 §SCENE_STATE_RESTORE none (no scene_state table)
+t=-13.585 §HELPERS_QUERY_ERR no such table: m_bom_line SELECT COUNT(*) FROM m_bom_line WHERE role='BIN'
+t=-13.585 §WH PILL gate=off (locator-GUID bins absent)
+t=-13.582 §PILL_HIDDEN action=sched4d platform=desktop
+t=-13.582 §4D_PILL_GATE capable=true has_schedule=false
+t=-13.580 §SHORTCUT_AUDIT MISS action=help key=F1 — no scene.js shortcut
+t=-13.580 §SHORTCUT_AUDIT MISS action=xray key=Alt+Z — no scene.js shortcut
+t=-13.580 §SHORTCUT_AUDIT MISS action=gi-preview key=Alt+G — no scene.js shortcut
+t=-13.580 §SHORTCUT_AUDIT MISS action=fullscreen key=F11 — no scene.js shortcut
+t=-13.580 §SHORTCUT_AUDIT MISS action=precision key=Caps Lock — no scene.js shortcut
+t=-13.581 §SHORTCUT_AUDIT matched=29 missing=5
+t=-13.580 §PREBAKE sidecar none HHS_Office_Federated_extracted.db (404)
+t=-13.578 [S231] §NORMALS_PROBE libHasNormals=false
+t=-13.576 §DUCT_SILHOUETTE_SKIP phone
+t=-13.428 [S231] §BLOB_FETCH new=323 total_cached=323 normals_pre=0 normals_cpu=323 bvh=0
+t=-13.425 [S231] §INSTANCED_STREAM batch=500 pending_hashes=323
+t=-13.387 §SURFACE_ROOF_LAYER bld=HHS_Office_Federated flat=1869 roofLayer=118 ms=36 path=grid cells=36918
+t=-13.384 §METAL_PBR on (pipes/ducts/steel metal 0 unless bare-metal named -> 1; pipe/duct envInt 0.05 dropped; specific-trade discipline before the name hint)
+t=-13.344 §TRIPLANAR_INIT class=IfcWallStandardCase tex=textures/materials/plaster_color_1k.jpg src=surf:R5 name=≈ Grey
+t=-13.342 §TRIPLANAR_INIT class=IfcColumn tex=textures/materials/concrete_color_1k.jpg src=surf:R3 name=≈ White
+t=-13.342 §TRIPLANAR_INIT class=IfcCovering tex=textures/materials/concrete_color_1k.jpg src=surf:R2c name=
+t=-13.339 §TRIPLANAR_INIT class=IfcWall tex=textures/materials/concrete_color_1k.jpg src=surf:R3 name=≈ White
+t=-13.339 §TRIPLANAR_INIT class=IfcSlab tex=textures/materials/concrete_color_1k.jpg src=surf:R2c name=≈ Grey
+t=-13.338 §TRIPLANAR_INIT class=IfcCovering tex=textures/materials/plaster_color_1k.jpg src=surf:R5 name=
+t=-13.337 [S260] §BATCHED_FLUSH instanced=145 batched=355 drawCalls=52 (was 500) mobile=true
+t=-13.336 §MEP_DISC_COVERAGE instancedMeshes uniformDisc=13 mixedDisc=0 (100% now keyed; these were ALL 'Unknown' before §MEP_DISC_PALETTE)
+t=-13.336 §BATCHED_DETAIL buckets=37 elements=355 saved=318 drawCalls
+t=-13.336 [S260] §PROGRESSIVE_FLUSH at=500/6697 drawCalls=63
+t=-13.317 §SHADER_ASYNC run=4 programs_added=11 ms=19 streaming=true
+t=-13.315 [BBOX] §BBOX_PLACEHOLDERS total=6697 shown=6697 step=1 discs=3 mobile=true short_rows=0
+t=-13.313 §HUD_CUE_ON interval=200ms emit>=2deg/0.5m axes=IFC+Y_north heading=cw_from_north ms=1
+t=-13.312 §LAZY name=hudcue files=1 fetched=1 ms=276 ok=true
+t=-12.738 §FILM_STALL from=1796551647941 to=1796551648794 ms=853
+t=-12.308 §TRIPLANAR_TEX_READY path=textures/materials/plaster_color_1k.jpg
+t=-12.307 §TRIPLANAR_TEX_READY path=textures/materials/plaster_rough_1k.jpg
+t=-12.307 §TRIPLANAR_TEX_READY path=textures/materials/concrete_color_1k.jpg
+t=-12.307 §TRIPLANAR_TEX_READY path=textures/materials/concrete_rough_1k.jpg
+t=-12.307 §TRIPLANAR_TEX_READY path=textures/materials/concrete_normal_1k.jpg
+t=-12.307 §TRIPLANAR_TEX_READY path=textures/materials/plaster_normal_1k.jpg
+t=-12.306 [NLP2026] §NL_PORT state building=HHS_Office_Federated elements=6880 dbUrl=http://127.0.0.1:32777/viewer/buildings/HHS_Office_Federated_extracted.db
+t=-12.306 §FILM_STALL from=1796551648794 to=1796551649226 ms=432
+t=-11.827 §INST_RGBA_SPLIT this flush hashes=1 extraGroups=1 elements=24 (building total {"hashes":1,"extraGroups":1,"elements":24})
+t=-11.484 §SHADER_ASYNC run=7 programs_added=1 ms=10 streaming=true
+t=-11.481 §FPS_MODE mean=352.4 max=825.2 n=6 dlod=off disp=solid fly=0 orbit=0
+t=-11.422 §FILM_STALL from=1796551649226 to=1796551650110 ms=884
+t=-11.417 §ENTOURAGE_INIT variant=logo class=IfcBuildingElementProxy
+t=-11.416 [S260] §BATCHED_FLUSH instanced=84 batched=113 drawCalls=37 (was 197) mobile=true
+t=-11.416 §MEP_DISC_COVERAGE instancedMeshes uniformDisc=254 mixedDisc=0 (100% now keyed; these were ALL 'Unknown' before §MEP_DISC_PALETTE)
+t=-11.416 §BATCHED_DETAIL buckets=26 elements=113 saved=87 drawCalls
+t=-11.415 §CONTRACT_CHECK batch=3628 instanced=3046 merged=0 mergedIndex=0 guidMap=6697 streamed=6697 orphans=0
+t=-11.414 [BBOX] §BBOX_CLEARED
+t=-11.410 §TRI_SRC_TALLY bld=HHS_Office_Federated rows=6697 palette_tick=0 palette_recoloured=0 named=2263 approx_named=2263 by_name=0 by_class=5475 alpha_none=438 none=784 textured=5475 distinct_names_resolved=0 NO-OP — no element resolved by material_name on this building
+t=-11.406 §TRI_BIG_ONLY_TALLY bld=HHS_Office_Federated switch=off texturedNow=5475 texturedUnderSwitch=430 perClass(now/switch)=IfcMember:1450/0 IfcFlowFitting:1381/0 IfcFlowSegment:1284/0 IfcFlowTerminal:725/0 IfcPlate:191/0 IfcWallStandardCase:147/147 IfcColumn:134/134 IfcSlab:82/82 IfcCovering:43/43 IfcRailing:14/0 IfcWall:12/12 IfcStairFlight:8/8 IfcStair:4/4
+t=-11.406 §SURFACE_RULES_TALLY bld=HHS_Office_Federated R2c=9(againstOwnRow=1) R3=146(againstOwnRow=0) R4=87(againstOwnRow=9) R5=188(againstOwnRow=1) R6=1641(againstOwnRow=0) R7=795(againstOwnRow=0) R8=3393(againstOwnRow=0) R9=438(againstOwnRow=0) textured=R1+R2+R3=155
+t=-11.406 §SURFACE_RULES_COLOUR bld=HHS_Office_Federated authored=2272 classDefault=4425 (colours unchanged by the rules)
+t=-11.406 §SURFACE_RULES_CLASS bld=HHS_Office_Federated IfcMember:R6=1450 IfcFlowFitting:R8=1381 IfcFlowSegment:R8=1284 IfcFlowTerminal:R8=725 IfcBuildingElementProxy:R7=665 IfcPlate:R9=438,R6=191 IfcWallStandardCase:R5=147 IfcColumn:R3=134 IfcDoor:R7=116 IfcSlab:R2c=16,R4=66 IfcCovering:R2c=2,R5=41 IfcRailing:R7=14 IfcWall:R3=12 IfcStairFlight:R4=8 IfcStair:R4=4 IfcEnergyConversionDevice:R8=1 IfcFlowInstrumentType:R8=1 IfcSensorType:R8=1
+t=-11.404 §SURFACE_OPENING_SINGLE_STYLE bld=HHS_Office_Federated class=IfcWindow n=0
+t=-11.404 §SURFACE_OPENING_SINGLE_STYLE bld=HHS_Office_Federated class=IfcDoor n=116
+t=-11.404 §SURFACE_R10_SPLIT bld=HHS_Office_Federated windows clean=0 fallback=0 (none) doors hardware=116 leafOnly=0 (untouched: none) paneAlpha=unused paneAlphaSrc=unused
+t=-11.404 §SURFACE_R10_PATHS bld=HHS_Office_Federated instanced=93 merged=0 batchedMoved=43 single=23 (moved out of a batch/merge -> instanced 20, -> single 23)
+t=-11.403 §SURFACE_R10_SHADOW bld=HHS_Office_Federated paneCasters=0 frameCasters=0 (split window meshes=0, pane triangles drawn=0, all discarded in the depth pass by aPane)
+t=-11.399 §MEP_HUE_TALLY bld=HHS_Office_Federated rows=6697 mep_elements=3391 tinted=2198 tier1_authored_name=0 tier1_own_hue=0 no_trade_hue=1193 distinct_hues=4 trade_codes=4 legend_ceiling=12 T=0.344 inst_mep_uniform=254 inst_mep_mixed=0 consulted_T=1 min_dist_to_T=0.3440 hue_off=0
+t=-11.398 §MEP_HUE_CODE bld=HHS_Office_Federated code=DUCT n=1767
+t=-11.398 §MEP_HUE_CODE bld=HHS_Office_Federated code=LUMINAIRE n=410
+t=-11.398 §MEP_HUE_CODE bld=HHS_Office_Federated code=DRAIN n=15
+t=-11.398 §MEP_HUE_CODE bld=HHS_Office_Federated code=SPRINKLER n=6
+t=-11.394 §PROXY_SUBSTANCE bld=HHS_Office_Federated rows=659 routed=656 byKey={"proxy:equip":563,"proxy:steel":81,"porcelain":11,"logo":1} flagLeft=3 left=["Aufzug 2-flg"]
+t=-11.393 §PLACEHOLDER_COLOUR bld=HHS_Office_Federated rows=6697 placeholder=0 replaced=0 mepTier2=0 proxyKept=0 noStdMat=0 porcelain=0 off=0 VACUOUS — no placeholder row on this building, its 0 means nothing
+t=-11.393 §PORCELAIN bld=HHS_Office_Federated matched=11 byClass={"IfcBuildingElementProxy":11} byKey={"name":11} ownColour=0 classDefault=11 roughness=0.08 (cited 0, https://api.physicallybased.info/materials#Porcelain)
+t=-11.392 [DLOD] §DLOD_SKIP_MOBILE count=6697 — r160 perObjectFrustumCulled handles BM natively
+t=-11.327 §KERNEL_OP committed id=1 uuid=03f7b723 type=BUILDING_OPEN params={"name":"HHS_Office_Federated","count":6697}
+t=-11.326 §KRN_PERSIST_DEFER type=BUILDING_OPEN (observational — rides the next mutating persist)
+t=-11.325 §WHOLE-DEDUP doc=viewer|Opened HHS_Office_Federated day=2026-12-06 action=append count=1
+t=-11.325 §WHOLE-REC page=viewer kind=op ts=1796551650207 label="Opened HHS_Office_Federated"
+t=-11.324 §HIST_PUSH n=1 idx=0 kind=op label="Opened HHS_Office_Federated" opType=BUILDING_OPEN opId=1
+t=-9.739 §FILM_STALL from=1796551650110 to=1796551651793 ms=1683
+t=-9.737 §HBA_LAZY armed — no seed, no pill promotion until the Human-Asset pill is used (guidMap=6697, deep_link=no)
+t=-9.696 [S275] §FIND_PROXY loading navigate modules…
+t=-9.519 [S258] §BVH_DEFERRED built=3269 ms=1872 (incremental)
+t=-9.461 §NAV_FIND_VERSION v41 — yellow-outline + focus-bg(tree+results) + adjustable-panel
+t=-9.441 §ASK_MODE find
+t=-9.435 §FIND_TALK size open panel=0 pill=0 dot=0 (mount)
+t=-9.435 §ASK_MOUNT templates=6 grammar=true
+t=-9.433 §PANEL_REGISTER id=find hasNav=true hasClose=true totalPanels=4 allIds=[toolbar,section,sunglass,find]
+t=-9.432 §PANEL_NAV_WIRE id=find zones=4
+t=-9.432 §PANEL_NAV_FIND wired zones=4
+t=-9.432 [S233] §NAV_FIND_MODULE_LOADED panel=true
+t=-9.432 [S233] §NAV_FIND_WIRED openFindPanel=function
+t=-9.431 [S233] §NAV_MODULE_LOADED
+t=-9.431 [S239] §NAVIGATE_LAZY_LOADED
+t=-9.431 §PANEL_FIT id=find-panel from=0,0 w0 to=8,8 w0 vw=390
+t=-9.428 [RP-A1] §FILTER_GUIDS ALL
+t=-9.428 §RENDER_LOOP start total=3
+t=-9.427 [RP-A1] §FILTER_GUIDS ALL
+t=-9.426 [RP-A1] §FILTER_GUIDS ALL
+t=-9.425 §SCENE_SCOPE one bld=HHS_Office_Federated
+t=-9.422 [RP-T3] §LENS_PROBE room=true roomVol=true material=true phase=false spaceCount=105 needleState=recompute
+t=-9.422 [RP-T3] §PERF_PROBE _probeLenses ms=3.1
+t=-9.422 [RP-T3] §LENS_AXES toggle cur=storey next=disc available=storey,disc,room,material
+t=-9.422 [NEEDLE] §NEEDLE_RECOMPUTE_AVAILABLE bld=HHS_Office_Federated rooms=105
+t=-9.418 §FIND_TREE mode=storey storeys=5
+t=-9.388 §PANEL_FOCUS id=find prev=none hasNav=true hasClose=true expanded=false stack=[]
+t=-9.388 [S233] §NAV_FIND_OPEN term="" voice=false
+t=-9.387 §FIND_TALK size open panel=1 pill=0 dot=0 (observe)
+t=-9.387 §FIND_VIS_TRACE display=block at=1796551652145
+Error
+    at MutationObserver.observe.attributes (http://127.0.0.1:32777/viewer/nf_ui_history.js?v=cdb3cfaa:264:19)
+t=-9.385 §SHEET_OPEN id=find-panel n=1 layer=top sheet=bottom
+t=-9.383 §SHEET_HIST push
+t=-9.382 §FPS_MODE mean=1049.1 max=2037.8 n=2 dlod=off disp=solid fly=0 orbit=0
+t=-9.041 §FILM_STALL from=1796551652081 to=1796551652491 ms=410
+t=-9.040 §CLASH_RULES loaded 18 rules pageSize=200
+t=-9.020 [RP-CORRIDOR] §ROOM_GRAPH_STAIR_MERGE flightRows=8 assemblyOnlyRows=12 (assembly stairs not already covered by a flight — merged in, not replacing)
+t=-9.019 [RP-CORRIDOR] §ROOM_GRAPH_STAIR_SPLIT baseKeys=5 split=3 into=9 radius=4m — one NAME covered several physically separate shafts; plan distance subdivides it. Split-only: no group is ever merged that the name key kept apart.
+t=-9.018 [RP-CORRIDOR] §COMMON_SENSE_FILTER dropped=2 reasons={"ungrounded":2}
+t=-9.017 [RP-CORRIDOR] §HALLWAY_BACKBONE buckets=31 joined=13 chains=8 crossings=5 openEnds=5 stairTerminated=0 stairGroups=11
+t=-9.013 [RP-CORRIDOR] §CORRIDOR_TYPE_LABEL classifiedRooms=2 / 105
+t=-9.008 [RP-TA] §ROOM_VOL_COUNT habitable=105 excluded=0 boxes=105
+t=-9.007 [RP-TA] §PERF_PROBE _allRoomVolumes ms=27.4
+t=-9.007 §ASK_VOCAB building=HHS_Office_Federated discs=3 storeys=5 qto=true qtoClasses=16 raster=true ops=0 phases=0 trades=0 pairs=3 rooms=105
+t=-8.982 §FIND_TALK terms dq=55 ms=4
+t=-8.976 §FIND_TALK ready terms=68 size=open
+t=-8.975 §ASK_MODE ask
+t=-8.975 §FIND_TALK size open panel=1 pill=1 dot=0 (observe)
+t=-8.966 §FIND_TALK band "what is the most common element" n=1450 N=6880 hue=232
+t=-8.965 §ASK_DQ_PREVIEW ms=6.2 "what is the most common element" -> IfcMember — most elements by ifc_class (1,450)
+t=-8.957 §FIND_TALK band "what disciplines are there" n=6880 N=6880 hue=275
+t=-8.957 §ASK_DQ_PREVIEW ms=4.4 "what disciplines are there" -> 3 disciplines
+t=-8.948 §FIND_TALK band "how many storeys" n=6880 N=6880 hue=275
+t=-8.948 §ASK_DQ_PREVIEW ms=6.7 "how many storeys" -> 5 storeys
+t=-8.938 §FIND_TALK band "how many members" n=1450 N=6880 hue=232
+t=-8.938 §ASK_DQ_PREVIEW ms=6.6 "how many members" -> 1,450 — count member
+t=-8.925 §FIND_TALK band "show members" n=1450 N=6880 hue=232
+t=-8.925 §ASK_DQ_PREVIEW ms=4.1 "show members" -> 1,450 — show member
+t=-8.913 §FIND_TALK band "which floor has the most members" n=1450 N=6880 hue=232
+t=-8.913 §ASK_DQ_PREVIEW ms=4.1 "which floor has the most members" -> Unknown — most member by storey (1,450)
+t=-7.438 §FILM_TIMERS silenceMs=600000 idleStopMs=600000 (stretched for the slow software-GL machine)
+t=-7.437 §FIND_TALK voice ready engine=test
+t=-7.437 §FIND_TALK pill tap -> start
+t=-7.436 §NL_VOICE engine=vosk available=not-asked
+t=-7.430 §FILM_MIC stub listening
+t=-7.430 §NL_VOICE listening engine=stub phrases=82
+t=-6.540 §FIND_TALK pill tap -> stop
+t=-6.540 §FILM_MIC stub stopped
+t=-6.539 §NL_VOICE mic off why=tap
+t=-6.539 §NL_VOICE line id=tapOff "Listening off. Tap Talk to speak again."
+t=-6.539 §FIND_TALK line "Listening off. Tap Talk to speak again."
+t=-6.539 §NL_VOICE say "Listening off. Tap Talk to speak again."
+t=-6.538 §NL_VOICE timer paused reason=speaking
+t=-6.538 §FILM_TTS start "Listening off. Tap Talk to speak again." dur=2.293
+t=-4.245 §FILM_TTS end "Listening off. Tap Talk to speak again."
+t=-2.414 §FIND_TALK size open→pill (preroll)
+t=-2.414 §FIND_TALK size pill panel=0 pill=1 dot=0 (preroll)
+t=-2.413 §FIND_VIS_TRACE display=none at=1796551659119
+Error
+    at MutationObserver.observe.attributes (http://127.0.0.1:32777/viewer/nf_ui_history.js?v=cdb3cfaa:264:19)
+t=-2.412 §SHEET_CLOSE id=find-panel via=other
+t=-2.411 §SHEET_HIST consume
+t=-0.909 §FILM_MARK on
+t=-0.405 §FILM_MARK off
+t=0.000 §FILM_MARK t0
+t=0.005 [S243] §NET_STATUS offline
+t=0.007 §FILM_OFFLINE on navigator.onLine=false
+t=0.898 §NL_VOICE hold start cut=true walking=false
+t=0.899 §NL_VOICE hold end tap
+t=0.900 §FILM_TAP x=244 y=78
+t=0.901 §FIND_TALK pill tap -> start
+t=0.901 §NL_VOICE engine=vosk available=not-asked
+t=0.907 §FILM_MIC stub listening
+t=0.907 §NL_VOICE listening engine=stub phrases=82
+t=0.908 §FPS_MODE mean=10290.7 max=10290.7 n=1 dlod=off disp=solid fly=0 orbit=0
+t=1.513 §FILM_WORKER say "Menu" dur=0.671
+t=2.185 §NL_VOICE anytime menu -> "Menu"
+t=2.186 §NL_VOICE timer paused reason=busy
+t=2.187 §FIND_TALK size pill→open (menu)
+t=2.188 §FIND_TALK size open panel=0 pill=0 dot=1 (menu)
+t=2.188 [RP-A1] §FILTER_GUIDS ALL
+t=2.189 [RP-A1] §FILTER_GUIDS ALL
+t=2.189 [RP-A1] §FILTER_GUIDS ALL
+t=2.192 [RP-T3] §LENS_PROBE room=true roomVol=true material=true phase=false spaceCount=105 needleState=recompute
+t=2.192 [RP-T3] §PERF_PROBE _probeLenses ms=2.3
+t=2.192 [RP-T3] §LENS_AXES toggle cur=storey next=disc available=storey,disc,room,material
+t=2.192 [NEEDLE] §NEEDLE_RECOMPUTE_AVAILABLE bld=HHS_Office_Federated rooms=105
+t=2.196 §FIND_TREE mode=storey storeys=5
+t=2.198 §PANEL_FOCUS id=find prev=find hasNav=true hasClose=true expanded=false stack=[find]
+t=2.198 [S233] §NAV_FIND_OPEN term="" voice=false
+t=2.198 §ASK_MODE ask
+t=2.198 §FIND_TALK menu
+t=2.199 §PANEL_FIT id=find-panel from=8,8 w382 to=8,8 w374 vw=390
+t=2.199 §FIND_TALK size open panel=1 pill=1 dot=0 (observe)
+t=2.200 §FIND_VIS_TRACE display=block at=1796551663732
+Error
+    at MutationObserver.observe.attributes (http://127.0.0.1:32777/viewer/nf_ui_history.js?v=cdb3cfaa:264:19)
+t=2.202 §NL_VOICE say "Here is the menu."
+t=2.203 §FILM_TTS start "Here is the menu." dur=1.028
+t=2.215 §SHEET_OPEN id=find-panel n=1 layer=top sheet=bottom
+t=2.216 §SHEET_HIST push
+t=3.231 §FILM_TTS end "Here is the menu."
+t=3.237 §NL_VOICE walk start n=12
+t=3.237 §NL_VOICE phrases n=22 set=true turn
+t=3.238 §NL_VOICE say "Do you want to ask: what is the most common element?"
+t=3.238 §NL_VOICE timer paused reason=speaking
+t=3.239 §FILM_TTS start "Do you want to ask: what is the most common element?" dur=2.736
+t=3.239 §NL_VOICE phrases n=22 set=true turn
+t=3.239 §FILM_WORKER final "Menu" -> {"kind":"ran","term":"Menu","word":"menu"}
+t=3.239 §FILM_WORKER check "Menu" after_ask=0.000s talked_over=false OK
+t=5.975 §FILM_TTS end "Do you want to ask: what is the most common element?"
+t=5.975 §NL_VOICE walk ask 1/12 "what is the most common element"
+t=5.976 §NL_VOICE phrases n=22 set=true turn
+t=6.476 §FILM_WORKER say "stop" dur=0.561
+t=7.037 §NL_VOICE walk heard "stop"
+t=7.038 §NL_VOICE walk end stop
+t=7.043 §NL_VOICE phrases n=82 set=true turn
+t=7.044 §NL_VOICE phrases n=82 set=true turn
+t=7.044 §FILM_WORKER final "stop" -> {"kind":"walk","word":"stop"}
+t=7.044 §FILM_WORKER check "stop" after_ask=1.062s talked_over=false OK
+t=7.049 §FILM_WORKER say "Level 2" dur=0.884
+t=7.447 §FILM_WORKER interim "Level"
+t=7.753 §FIND_TALK band "flow fittings on Level 2" n=495 N=6880 hue=202
+t=7.753 §ASK_DQ_PREVIEW ms=3.7 "flow fittings on Level 2" -> 495 — show flowfitting level 2
+t=7.754 §ASK_SUGGEST "Level" n=6 top="flow fittings on Level 2"
+t=7.758 §FIND_TALK band "flow fittings on Level 1" n=429 N=6880 hue=198
+t=7.758 §ASK_DQ_PREVIEW ms=3.5 "flow fittings on Level 1" -> 429 — show flowfitting level 1
+t=7.769 §FIND_TALK band "flow segments on Level 2" n=481 N=6880 hue=201
+t=7.770 §ASK_DQ_PREVIEW ms=3.6 "flow segments on Level 2" -> 481 — show flowsegment level 2
+t=7.786 §FIND_TALK band "flow segments on Level 1" n=386 N=6880 hue=195
+t=7.786 §ASK_DQ_PREVIEW ms=3.8 "flow segments on Level 1" -> 386 — show flowsegment level 1
+t=7.803 §FIND_TALK band "flow terminals on Level 2" n=250 N=6880 hue=183
+t=7.803 §ASK_DQ_PREVIEW ms=3.7 "flow terminals on Level 2" -> 250 — show flowterminal level 2
+t=7.821 §FIND_TALK band "flow terminals on Level 1" n=224 N=6880 hue=180
+t=7.821 §ASK_DQ_PREVIEW ms=5.2 "flow terminals on Level 1" -> 224 — show flowterminal level 1
+t=7.934 §NL_VOICE snap heard="Level 2" -> "Level 2"
+t=7.935 §NL_VOICE timer paused reason=busy
+t=7.940 [S200] §STOREY_FILTER ALL
+t=7.942 [S200] §DISC_FILTER ALL
+t=7.943 [RP-A1] §FILTER_GUIDS ALL
+t=7.943 §HIST_PUSH n=2 idx=1 kind=view label="Level 2"
+t=7.944 §VIEWLOG_PUSH n=1 idx=0 kind=group label="Level 2"
+t=7.965 [MG] §SHELL_GHOST_BBOX bld=HHS_Office_Federated boxes=948 discs=1 build_ms=21
+t=7.966 [RP-TA] §LARGE_BUILDING_CHECK elems=6880 threshold=25000 large=false
+t=7.966 [MG] §BBOX_SHELL_DEFAULT Find→bbox (no heavy x-ray) mobile=true large=false lensOwned=1
+t=7.968 [RP-A1] §FILTER_GUIDS isolate=0
+t=7.968 §FIND_MULTISEL mode=storey sel=[Level 2] n=1 mod=plain
+t=7.971 §FPS_MODE mean=3531.3 max=5766.5 n=2 dlod=off disp=bbox fly=0 orbit=0
+t=8.001 [RP-C] §INSTROWS_CACHED rows=6839 bld=HHS_Office_Federated
+t=8.007 §TRIPLANAR_INIT class=IfcFlowSegment tex=textures/materials/metal_color_1k.jpg src=class name=
+t=8.013 §TRIPLANAR_INIT class=IfcFlowTerminal tex=textures/materials/metal_color_1k.jpg src=class name=
+t=8.016 §TRIPLANAR_INIT class=IfcFlowFitting tex=textures/materials/metal_color_1k.jpg src=class name=
+t=8.022 §TRIPLANAR_INIT class=IfcWallStandardCase tex=textures/materials/plaster_color_1k.jpg src=class name=
+t=8.022 §TRIPLANAR_INIT class=IfcSlab tex=textures/materials/concrete_color_1k.jpg src=class name=
+t=8.023 §TRIPLANAR_INIT class=IfcCovering tex=textures/materials/plaster_color_1k.jpg src=class name=
+t=8.024 §TRIPLANAR_INIT class=IfcWall tex=textures/materials/concrete_color_1k.jpg src=class name=
+t=8.025 §TRIPLANAR_INIT class=IfcRailing tex=textures/materials/metal_color_1k.jpg src=class name=
+t=8.025 §TRIPLANAR_INIT class=IfcColumn tex=textures/materials/concrete_color_1k.jpg src=class name=
+t=8.041 [RP-TB] §GROUP_ZOOM fill dist=193.8 mult=1 size=79.3x7.5x59.2 cam from=61.35,81.80,61.35 to=101.46,98.67,133.41 tgt=4.07,1.28,-2.93 moved=84.18
+t=8.042 [RP-TB] §STOREY_SELECT "Level 2" GROUP focus=1783 solid=1772 hl=1772 anc=[] base=shell overlays=2494 zoom=fit xray=off
+t=8.044 §PROJ_FOLD_SCHEDULE none — no active dated schedule in the building db
+t=8.057 [RP-C] §FIND_COST scope="STOREY_SELECT:Level 2" elements=1783 cost=1524615.984 costExact=1524615.984 basis=none lines=14 precision=null cur=USD pack=rsmeans2024_us ms=14
+t=8.570 §FILM_CAM pos=70.23,85.53,77.30 tgt=4.07,1.28,-2.93 fov=60.0
+t=8.576 §HUD_CUE_CENTROID selected=1783 with_centre=1783 chunks=5 ms=5.6
+t=8.577 §HUD_CUE arrowDeg=-3.8 distanceM=104.2 dzM=-85.3 label="Level 2" pose=camera target=storey_select:Level 2
+t=8.578 §FILM_STALL from=1796551669640 to=1796551670110 ms=470
+t=8.579 §FILM_HUDDOM shown=true dist="104 m" label="Level 2" rot="rotate(-3.8deg)"
+t=8.842 §TRIPLANAR_TEX_READY path=textures/materials/metal_color_1k.jpg
+t=8.842 §TRIPLANAR_TEX_READY path=textures/materials/metal_rough_1k.jpg
+t=8.842 §TRIPLANAR_TEX_READY path=textures/materials/metal_normal_1k.jpg
+t=9.099 §FILM_STALL from=1796551670110 to=1796551670631 ms=521
+t=9.099 §FILM_CAM pos=77.69,88.67,90.70 tgt=4.07,1.28,-2.93 fov=60.0
+t=9.100 §HUD_CUE arrowDeg=-3.3 distanceM=119.1 dzM=-88.4 label="Level 2" pose=camera target=storey_select:Level 2
+t=9.642 §FILM_STALL from=1796551670631 to=1796551671174 ms=543
+t=9.643 §FILM_HUDDOM shown=true dist="119 m" label="Level 2" rot="rotate(-3.3deg)"
+t=9.644 §FILM_CAM pos=83.85,91.26,101.78 tgt=4.07,1.28,-2.93 fov=60.0
+t=9.644 §HUD_CUE arrowDeg=-3 distanceM=131.6 dzM=-91 label="Level 2" pose=camera target=storey_select:Level 2
+t=9.896 [S203] §CACHE_MISS_READ url=ad_seed.db — not in IDB, will fetch
+t=10.164 §FILM_STALL from=1796551671174 to=1796551671696 ms=522
+t=10.164 §FILM_HUDDOM shown=true dist="132 m" label="Level 2" rot="rotate(-3deg)"
+t=10.164 §HUD_CUE arrowDeg=-2.8 distanceM=141.6 dzM=-93.1 label="Level 2" pose=camera target=storey_select:Level 2
+t=10.165 §FILM_CAM pos=88.85,93.36,110.75 tgt=4.07,1.28,-2.93 fov=60.0
+t=10.166 §FPS_MODE mean=274.3 max=470.4 n=8 dlod=off disp=bbox fly=0 orbit=0
+t=10.689 §FILM_STALL from=1796551671696 to=1796551672221 ms=525
+t=10.689 §FILM_CAM pos=92.80,95.02,117.84 tgt=4.07,1.28,-2.93 fov=60.0
+t=10.689 §FILM_HUDDOM shown=true dist="142 m" label="Level 2" rot="rotate(-2.8deg)"
+t=10.690 §HUD_CUE arrowDeg=-2.7 distanceM=149.6 dzM=-94.7 label="Level 2" pose=camera target=storey_select:Level 2
+t=11.179 §FILM_STALL from=1796551672221 to=1796551672711 ms=490
+t=11.180 §FILM_CAM pos=95.82,96.30,123.28 tgt=4.07,1.28,-2.93 fov=60.0
+t=11.180 §FILM_HUDDOM shown=true dist="150 m" label="Level 2" rot="rotate(-2.7deg)"
+t=11.181 §HUD_CUE arrowDeg=-2.6 distanceM=155.8 dzM=-96 label="Level 2" pose=camera target=storey_select:Level 2
+t=11.489 §FILM_CAM pos=97.02,96.80,125.44 tgt=4.07,1.28,-2.93 fov=60.0
+t=11.489 §FILM_HUDDOM shown=true dist="156 m" label="Level 2" rot="rotate(-2.6deg)"
+t=11.734 §HUD_CUE arrowDeg=-2.5 distanceM=160.3 dzM=-97 label="Level 2" pose=camera target=storey_select:Level 2
+t=11.983 §FILM_STALL from=1796551673021 to=1796551673515 ms=494
+t=11.984 §FILM_CAM pos=98.89,97.59,128.80 tgt=4.07,1.28,-2.93 fov=60.0
+t=11.984 §FILM_HUDDOM shown=true dist="160 m" label="Level 2" rot="rotate(-2.5deg)"
+t=12.243 §HUD_CUE arrowDeg=-2.4 distanceM=163.4 dzM=-97.6 label="Level 2" pose=camera target=storey_select:Level 2
+t=12.244 §FPS_MODE mean=259.9 max=301.6 n=8 dlod=off disp=bbox fly=0 orbit=0
+t=12.505 §FILM_STALL from=1796551673515 to=1796551674037 ms=522
+t=12.506 §FILM_CAM pos=100.15,98.12,131.05 tgt=4.07,1.28,-2.93 fov=60.0
+t=12.506 §FILM_HUDDOM shown=true dist="163 m" label="Level 2" rot="rotate(-2.4deg)"
+t=12.761 §HUD_CUE arrowDeg=-2.4 distanceM=165.4 dzM=-98 label="Level 2" pose=camera target=storey_select:Level 2
+t=13.022 §FILM_STALL from=1796551674037 to=1796551674554 ms=517
+t=13.022 §FILM_HUDDOM shown=true dist="165 m" label="Level 2" rot="rotate(-2.4deg)"
+t=13.023 §FILM_CAM pos=100.91,98.44,132.41 tgt=4.07,1.28,-2.93 fov=60.0
+t=13.270 §HUD_CUE arrowDeg=-2.4 distanceM=166.6 dzM=-98.3 label="Level 2" pose=camera target=storey_select:Level 2
+t=13.611 §FILM_STALL from=1796551674554 to=1796551675143 ms=589
+t=13.612 §FILM_HUDDOM shown=true dist="167 m" label="Level 2" rot="rotate(-2.4deg)"
+t=13.612 §FILM_CAM pos=101.30,98.60,133.11 tgt=4.07,1.28,-2.93 fov=60.0
+t=13.876 [S203] §CACHE_WRITE_OK url=ad_seed.db size=25.9MB
+t=14.166 §HUD_CUE arrowDeg=-2.4 distanceM=167.2 dzM=-98.4 label="Level 2" pose=camera target=storey_select:Level 2
+t=14.167 §FILM_CAM pos=101.44,98.66,133.37 tgt=4.07,1.28,-2.93 fov=60.0
+t=14.168 §S9-STORE src=seed bytes=27193344
+t=14.461 §FILM_STALL from=1796551675409 to=1796551675993 ms=584
+t=14.462 §FPS_MODE mean=277.2 max=330.6 n=8 dlod=off disp=bbox fly=0 orbit=0
+t=14.725 §FILM_CAM pos=101.46,98.67,133.41 tgt=4.07,1.28,-2.93 fov=60.0
+t=15.885 §S9-STORE patch applied ok=3836 failed=3
+t=15.887 §DOCVALUE_OVERLAY ensure applied=2 skipped=0 ms=0 (document-value workflows, DocWorkflowManager; boot overlay, outside the team base hash)
+t=15.888 §TAXCAT_OVERLAY ensure filled=41 left=59 ms=1 (M_Product.C_TaxCategory_ID NOT NULL on legacy; the IsDefault tax category, as the legacy window; boot overlay, outside the team base hash)
+t=15.925 §BIMLINK_OVERLAY ensure column=added inserted=3(AD_Element=1000016,AD_Column=7500017,AD_Field=7820407) present=0 tab200500=N ms=35 (C_Project.BIM_ViewerURL "BIM Model", URL, read-only; rows from the legacy 2Pack 13.1.1; boot overlay, outside the team base hash)
+t=15.925 §S9-STORE overlays src=seed AdDocValueOverlay={"applied":2,"skipped":0,"ms":0} AdTaxCatOverlay={"filled":41,"left":59} AdBimLinkOverlay={"column":"added","inserted":3,"present":0,"tab":"N","ms":35}
+t=15.925 §PO_SHARED opens=1 src=seed stamp=gone
+t=15.927 §FILM_STALL from=1796551676278 to=1796551677459 ms=1181
+t=15.928 [RP-C] §FIND_COST scope="STOREY_SELECT:Level 2" elements=1783 cost=1524615.98 costExact=1524615.984 basis=none lines=14 precision=2 cur=USD pack=rsmeans2024_us ms=14
+t=15.929 §FIND_TALK bar text="Level 2 · 1 storey" cost="USD 1,524,615.98" title="Cost as the push would post it · 1783 elements · 14 lines · no 4D schedule · pack rsmeans2024_us" looks=1
+t=15.929 §FIND_TALK category "Level 2" mode=storey value="Level 2" -> "Level 2: 1783 elements, cost USD 1,524,615.98."
+t=15.930 §NL_VOICE say "Level 2: 1783 elements, cost USD 1,524,615.98."
+t=15.930 §FILM_TTS start "Level 2: 1783 elements, cost USD 1,524,615.98." dur=9.460
+t=25.389 §FILM_TTS end "Level 2: 1783 elements, cost USD 1,524,615.98."
+t=25.398 §FIND_TALK terms dq=53 ms=8
+t=25.404 §NL_VOICE offers reset context="[\"HHS_Office_Federated\",{\"disciplines\":[],\"storeys\":[\"Level 2\"],\"type\":\"\",\"name\":\"\"}]"
+t=25.405 §NL_VOICE walk start n=12
+t=25.405 §NL_VOICE phrases n=22 set=true turn
+t=25.405 §NL_VOICE say "Do you want to ask: what is the most common element?"
+t=25.406 §NL_VOICE timer paused reason=speaking
+t=25.406 §FILM_TTS start "Do you want to ask: what is the most common element?" dur=2.736
+t=25.406 §NL_VOICE phrases n=22 set=true turn
+t=25.406 §FILM_WORKER final "Level 2" -> {"kind":"ran","term":"Level 2"}
+t=25.406 §FILM_WORKER check "Level 2" after_ask=0.000s talked_over=false OK
+t=28.142 §FILM_TTS end "Do you want to ask: what is the most common element?"
+t=28.142 §NL_VOICE walk ask 1/12 "what is the most common element"
+t=28.143 §NL_VOICE phrases n=22 set=true turn
+t=28.642 §FILM_WORKER say "next" dur=0.587
+t=29.229 §NL_VOICE walk heard "next" as "no"
+t=29.230 §NL_VOICE say "What disciplines are there?"
+t=29.230 §FILM_TTS start "What disciplines are there?" dur=1.245
+t=29.230 §NL_VOICE phrases n=22 set=true turn
+t=29.230 §FILM_WORKER final "next" -> {"kind":"walk","word":"next"}
+t=29.231 §FILM_WORKER check "next" after_ask=1.087s talked_over=false OK
+t=30.474 §FILM_TTS end "What disciplines are there?"
+t=30.475 §NL_VOICE walk ask 2/12 "what disciplines are there"
+t=30.475 §NL_VOICE phrases n=22 set=true turn
+t=30.975 §FILM_WORKER say "yes" dur=0.525
+t=31.501 §NL_VOICE walk heard "yes"
+t=31.501 §NL_VOICE walk end yes
+t=31.506 §NL_VOICE walk yes "what disciplines are there"
+t=31.507 §NL_VOICE timer paused reason=busy
+t=31.508 §ASK_CONFIRM tpl=dq "what disciplines are there"
+t=31.509 §ASK_DQ_PLAN kind=group desc="disciplines breakdown · in Level 2" sql=SELECT discipline, COUNT(*) AS count FROM elements_meta WHERE storey IN (?) GROUP BY discipline ORDER BY count DESC params=["Level 2"]
+t=31.511 §NL_VOICE phrases n=86 set=true turn
+t=31.511 §ASK_ANSWER id=dq verdict=OK value={"n":0}
+t=31.512 §FIND_TALK ask "what disciplines are there" -> OK "3 disciplines."
+t=31.513 §NL_VOICE say "3 disciplines."
+t=31.513 §FILM_TTS start "3 disciplines." dur=1.080
+t=32.592 §FILM_TTS end "3 disciplines."
+t=32.600 §NL_VOICE walk start n=12
+t=32.601 §NL_VOICE phrases n=22 set=true turn
+t=32.601 §NL_VOICE say "Do you want to ask: how many members?"
+t=32.602 §NL_VOICE timer paused reason=speaking
+t=32.602 §FILM_TTS start "Do you want to ask: how many members?" dur=1.942
+t=32.603 §NL_VOICE phrases n=22 set=true turn
+t=32.603 §FILM_WORKER final "yes" -> {"kind":"walk","word":"yes"}
+t=32.603 §FILM_WORKER check "yes" after_ask=1.026s talked_over=false OK
+t=34.544 §FILM_TTS end "Do you want to ask: how many members?"
+t=34.544 §NL_VOICE walk ask 1/12 "how many members"
+t=34.545 §NL_VOICE phrases n=22 set=true turn
+t=35.044 §FILM_WORKER say "stop" dur=0.561
+t=35.606 §NL_VOICE walk heard "stop"
+t=35.607 §NL_VOICE walk end stop
+t=35.613 §NL_VOICE phrases n=86 set=true turn
+t=35.614 §NL_VOICE phrases n=86 set=true turn
+t=35.614 §FILM_WORKER final "stop" -> {"kind":"walk","word":"stop"}
+t=35.614 §FILM_WORKER check "stop" after_ask=1.062s talked_over=false OK
+t=35.654 §FILM_TAP x=187 y=492
+t=35.656 §FIND_TALK size open→pill (user)
+t=35.657 §FIND_TALK size pill panel=0 pill=1 dot=0 (user)
+t=35.658 §FIND_VIS_TRACE display=none at=1796551697190
+Error
+    at MutationObserver.observe.attributes (http://127.0.0.1:32777/viewer/nf_ui_history.js?v=cdb3cfaa:264:19)
+t=35.666 §SHEET_CLOSE id=find-panel via=other
+t=35.666 §SHEET_HIST consume
+t=36.335 §FILM_TAP x=358 y=812
+t=36.337 §PILL open=true
+t=36.348 §FPS_MODE mean=10943.3 max=21601.7 n=2 dlod=off disp=bbox fly=0 orbit=0
+t=37.118 §PANEL_REGISTER id=navigate-drawer-panel hasNav=true hasClose=true totalPanels=5 allIds=[toolbar,section,sunglass,find,navigate-drawer-panel]
+t=37.118 §PANEL_NAV_WIRE id=navigate-drawer-panel zones=1
+t=37.119 §PANEL_REGISTER id=navigatedrawerpanel hasNav=false hasClose=true totalPanels=6 allIds=[toolbar,section,sunglass,find,navigate-drawer-panel,navigatedrawerpanel]
+t=37.119 §PANEL_CREATE id=navigate-drawer-panel
+t=37.119 §PANEL_REGISTER id=navigate-drawer hasNav=false hasClose=true totalPanels=7 allIds=[toolbar,section,sunglass,find,navigate-drawer-panel,navigatedrawerpanel,navigate-drawer]
+t=37.119 §DRAWER_BUILD id=navigate rows=9
+t=37.120 §DRAWER toggle=navigate open=true
+t=37.120 §PILL action=navigate
+t=37.123 §PANEL_FIT id=navigate-drawer-panel from=148,70 w230 to=148,70 w230 vw=390
+t=37.125 §FILM_TAP x=352 y=611
+t=37.132 §SHEET_OPEN id=navigate-drawer-panel n=1 layer=top sheet=bottom
+t=37.133 §SHEET_HIST push
+t=37.917 §DRAWER_ROW action=walk
+t=37.923 §FILM_TAP x=195 y=678
+t=37.933 §SHEET_ROW_PROMPT row=drawer-row-walk prompt=walk-anchor-prompt closes=navigate-drawer-panel
+t=37.933 §DRAWER_CLOSE id=navigate
+t=37.935 §SHEET_CLOSE id=navigate-drawer-panel via=row-prompt
+t=37.935 §SHEET_HIST consume
+t=38.700 §FILM_TAP x=195 y=448
+t=38.704 [S208] §WALK_DOOR picked (51.4,-5.2,1.2) dist=132.2m from 43 doors
+t=38.707 §HIST_PUSH n=3 idx=2 kind=event label="Walk · 0 steps · 0.0 m · start"
+t=38.707 §WALK_TRACE i=1 why=start steps=0 p=44.92,-2.97,16.29 yaw=-70 geo=site
+t=38.707 [S210] §WALK_LOCK controls.enabled=false before orientation setup
+t=38.708 [S208] §WALK_INIT pos=(44.9,-3.0,16.3) dir=(-0.940,0.000,-0.341) q=(0.000,0.574,0.000,0.819)
+t=38.716 [S205] §WALK_STOREYS 5 levels cached
+t=38.717 [S207] §WALK_MODE_START anchor IFC=(51.4,-5.2,1.2)
+t=38.722 §FPS_MODE mean=1186.6 max=1588.2 n=2 dlod=off disp=bbox fly=0 orbit=0
+t=39.382 §FILM_STALL from=1796551700181 to=1796551700914 ms=733
+t=39.382 §FILM_CAM pos=44.92,-2.97,16.29 tgt=42.10,-2.97,15.27 fov=60.0
+t=39.383 §HUD_CUE arrowDeg=-2.2 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=40.060 §FILM_STALL from=1796551700914 to=1796551701592 ms=678
+t=40.061 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(-2.2deg)"
+t=40.399 §FILM_TAP x=358 y=812
+t=40.400 §PILL open=false
+t=40.730 §FILM_STALL from=1796551701592 to=1796551702262 ms=670
+t=40.730 §FPS_MODE mean=334.8 max=350.3 n=6 dlod=off disp=bbox fly=0 orbit=0
+t=41.738 §FILM_COMPASS alpha=100.0
+t=41.739 [S210] §WALK_BASELINE alpha=100.0 offset=-29.9° — camera frozen at door
+t=42.702 §FILM_STALL from=1796551703593 to=1796551704234 ms=641
+t=43.018 §FPS_MODE mean=326.8 max=340.6 n=7 dlod=off disp=bbox fly=0 orbit=0
+t=43.642 §FILM_COMPASS alpha=106.0
+t=43.643 [S210] §WALK_UNLOCK delta=6.0° — camera now follows device
+t=43.965 §FILM_STALL from=1796551704866 to=1796551705497 ms=631
+t=43.966 §HUD_CUE arrowDeg=3.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=43.966 §FILM_COMPASS alpha=112.0
+t=44.306 §FILM_COMPASS alpha=118.0
+t=44.642 §FILM_STALL from=1796551705497 to=1796551706174 ms=677
+t=44.643 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(3.8deg)"
+t=44.643 §HUD_CUE arrowDeg=15.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=44.644 §FILM_COMPASS alpha=124.0
+t=45.007 §FILM_COMPASS alpha=130.0
+t=45.346 §FILM_STALL from=1796551706174 to=1796551706878 ms=704
+t=45.347 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(15.8deg)"
+t=45.347 §HUD_CUE arrowDeg=27.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=45.348 §FILM_COMPASS alpha=136.0
+t=45.349 §FPS_MODE mean=332.9 max=363.0 n=7 dlod=off disp=bbox fly=0 orbit=0
+t=45.669 §FILM_COMPASS alpha=142.0
+t=45.955 §FILM_STALL from=1796551706878 to=1796551707487 ms=609
+t=45.956 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(27.8deg)"
+t=45.956 §HUD_CUE arrowDeg=39.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=45.956 §FILM_COMPASS alpha=148.0
+t=46.234 §FILM_COMPASS alpha=154.0
+t=46.477 §FILM_STALL from=1796551707487 to=1796551708009 ms=522
+t=46.477 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(39.8deg)"
+t=46.478 §HUD_CUE arrowDeg=51.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=46.479 §FILM_COMPASS alpha=160.0
+t=46.724 §FILM_COMPASS alpha=166.0
+t=46.725 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(51.8deg)"
+t=46.978 §HUD_CUE arrowDeg=63.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=46.979 §FILM_COMPASS alpha=172.0
+t=47.200 §FILM_STALL from=1796551708257 to=1796551708732 ms=475
+t=47.201 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(63.8deg)"
+t=47.201 §FILM_COMPASS alpha=178.0
+t=47.202 §HUD_CUE arrowDeg=69.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=47.446 §FILM_COMPASS alpha=184.0
+t=47.447 §FPS_MODE mean=262.3 max=321.0 n=8 dlod=off disp=bbox fly=0 orbit=0
+t=47.667 §FILM_STALL from=1796551708732 to=1796551709199 ms=467
+t=47.667 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(69.8deg)"
+t=47.668 §HUD_CUE arrowDeg=81.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=47.668 §FILM_COMPASS alpha=190.0
+t=48.102 §HUD_CUE arrowDeg=87.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=48.103 §FILM_STALL from=1796551709199 to=1796551709635 ms=436
+t=48.104 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(87.8deg)"
+t=48.739 §FILM_STALL from=1796551709850 to=1796551710271 ms=421
+t=49.368 §FILM_STALL from=1796551710479 to=1796551710900 ms=421
+t=49.569 §FPS_MODE mean=212.3 max=225.1 n=10 dlod=off disp=bbox fly=0 orbit=0
+t=49.780 §FILM_STALL from=1796551710900 to=1796551711312 ms=412
+t=50.015 §FILM_COMPASS alpha=184.0
+t=50.239 §FILM_STALL from=1796551711312 to=1796551711771 ms=459
+t=50.239 §HUD_CUE arrowDeg=81.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=50.240 §FILM_COMPASS alpha=178.0
+t=50.498 §FILM_COMPASS alpha=172.0
+t=50.734 §FILM_STALL from=1796551711771 to=1796551712266 ms=495
+t=50.735 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(81.8deg)"
+t=50.736 §HUD_CUE arrowDeg=69.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=50.737 §FILM_COMPASS alpha=166.0
+t=50.969 §FILM_COMPASS alpha=160.0
+t=51.238 §FILM_STALL from=1796551712266 to=1796551712770 ms=504
+t=51.238 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(69.8deg)"
+t=51.238 §HUD_CUE arrowDeg=57.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=51.239 §FILM_COMPASS alpha=154.0
+t=51.504 §FILM_COMPASS alpha=148.0
+t=51.777 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(57.8deg)"
+t=51.778 §HUD_CUE arrowDeg=45.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=51.778 §FILM_COMPASS alpha=142.0
+t=51.779 §FPS_MODE mean=245.5 max=273.1 n=9 dlod=off disp=bbox fly=0 orbit=0
+t=52.061 §FILM_STALL from=1796551713037 to=1796551713593 ms=556
+t=52.062 §FILM_COMPASS alpha=136.0
+t=52.380 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(45.8deg)"
+t=52.381 §HUD_CUE arrowDeg=33.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=52.382 §FILM_COMPASS alpha=130.0
+t=52.719 §FILM_STALL from=1796551713593 to=1796551714251 ms=658
+t=52.720 §FILM_COMPASS alpha=124.0
+t=53.070 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(33.8deg)"
+t=53.071 §HUD_CUE arrowDeg=21.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=53.072 §FILM_COMPASS alpha=118.0
+t=53.440 §FILM_STALL from=1796551714251 to=1796551714972 ms=721
+t=53.440 §FILM_COMPASS alpha=112.0
+t=53.780 §HUD_CUE arrowDeg=9.8 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=53.781 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(9.8deg)"
+t=53.781 §FILM_COMPASS alpha=106.0
+t=53.782 §FPS_MODE mean=333.9 max=367.9 n=6 dlod=off disp=bbox fly=0 orbit=0
+t=54.139 §FILM_COMPASS alpha=100.0
+t=54.469 §FILM_STALL from=1796551715314 to=1796551716001 ms=687
+t=54.470 §HUD_CUE arrowDeg=-2.2 distanceM=48.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=55.097 §FILM_STALL from=1796551716001 to=1796551716629 ms=628
+t=55.098 §FILM_HUDDOM shown=true dist="49 m" label="Level 2" rot="rotate(-2.2deg)"
+t=55.710 §FILM_STALL from=1796551716629 to=1796551717242 ms=613
+t=56.040 §FPS_MODE mean=322.6 max=358.1 n=7 dlod=off disp=bbox fly=0 orbit=0
+t=56.674 §FILM_STALL from=1796551717572 to=1796551718206 ms=634
+t=56.994 §FILM_CAM pos=44.36,-2.97,16.09 tgt=42.10,-2.97,15.27 fov=60.0
+t=56.995 §HUD_CUE arrowDeg=-2.2 distanceM=47.9 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=57.297 §FILM_STALL from=1796551718206 to=1796551718829 ms=623
+t=57.298 §FILM_HUDDOM shown=true dist="48 m" label="Level 2" rot="rotate(-2.2deg)"
+t=57.298 §HUD_CUE arrowDeg=-2.2 distanceM=47.3 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=57.299 §FILM_CAM pos=43.79,-2.97,15.88 tgt=42.10,-2.97,15.27 fov=60.0
+t=57.937 §FILM_STALL from=1796551718829 to=1796551719469 ms=640
+t=57.938 §FILM_HUDDOM shown=true dist="47 m" label="Level 2" rot="rotate(-2.2deg)"
+t=57.939 §HUD_CUE arrowDeg=-2.3 distanceM=46.7 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=58.245 §FPS_MODE mean=315 max=329.7 n=7 dlod=off disp=bbox fly=0 orbit=0
+t=58.552 §FILM_STALL from=1796551719469 to=1796551720084 ms=615
+t=58.553 §FILM_HUDDOM shown=true dist="47 m" label="Level 2" rot="rotate(-2.3deg)"
+t=58.553 §FILM_CAM pos=43.23,-2.97,15.68 tgt=42.10,-2.97,15.27 fov=60.0
+t=58.554 §HUD_CUE arrowDeg=-2.3 distanceM=46.1 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=58.841 §FILM_CAM pos=42.66,-2.97,15.47 tgt=42.10,-2.97,15.27 fov=60.0
+t=58.842 §FILM_HUDDOM shown=true dist="46 m" label="Level 2" rot="rotate(-2.3deg)"
+t=59.154 §HIST_PUSH n=4 idx=3 kind=event label="Walk · 5 steps · 3.0 m"
+t=59.154 §WALK_TRACE i=2 why=step steps=5 p=42.1,-2.97,15.27 yaw=-70 geo=site
+t=59.154 §HUD_CUE arrowDeg=-2.3 distanceM=45.5 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=59.459 §FILM_CAM pos=42.10,-2.97,15.27 tgt=42.10,-2.97,15.27 fov=60.0
+t=59.748 §FILM_STALL from=1796551720687 to=1796551721280 ms=593
+t=59.749 §HUD_CUE arrowDeg=-2.4 distanceM=44.9 dzM=3.2 label="Level 2" pose=walk target=storey_select:Level 2
+t=59.749 §FILM_CAM pos=41.53,-2.97,15.06 tgt=42.10,-2.97,15.27 fov=60.0
+t=60.043 §FILM_HUDDOM shown=true dist="45 m" label="Level 2" rot="rotate(-2.4deg)"
+t=60.336 §FPS_MODE mean=298.6 max=312.7 n=7 dlod=off disp=bbox fly=0 orbit=0
+t=60.630 §FILM_STALL from=1796551721575 to=1796551722162 ms=587
+t=61.211 §FILM_STALL from=1796551722162 to=1796551722743 ms=581
+t=61.779 §FILM_STALL from=1796551722743 to=1796551723311 ms=568
+t=62.331 §FILM_STALL from=1796551723311 to=1796551723863 ms=552
+t=62.625 §FILM_WORKER say "thanks" dur=0.614
+t=62.626 §FPS_MODE mean=286.3 max=302.0 n=8 dlod=off disp=bbox fly=0 orbit=0
+t=62.909 §FILM_STALL from=1796551723863 to=1796551724441 ms=578
+t=63.472 §FILM_STALL from=1796551724441 to=1796551725004 ms=563
+t=63.473 §NL_VOICE thanks
+t=63.474 §FILM_MIC stub stopped
+t=63.474 §NL_VOICE mic off why=thanks
+t=63.474 §NL_VOICE line id=welcome "You're welcome. Tap Talk when you want to speak again."
+t=63.475 §FIND_TALK line "You're welcome. Tap Talk when you want to speak again."
+t=63.475 §NL_VOICE say "You're welcome. Tap Talk when you want to speak again."
+t=63.475 §NL_VOICE timer paused reason=speaking
+t=63.475 §FILM_TTS start "You're welcome. Tap Talk when you want to speak again." dur=2.662
+t=64.041 §FILM_STALL from=1796551725004 to=1796551725573 ms=569
+t=64.897 §FPS_MODE mean=283.9 max=291.1 n=8 dlod=off disp=bbox fly=0 orbit=0
+t=65.174 §FILM_STALL from=1796551726138 to=1796551726706 ms=568
+t=66.020 §FILM_STALL from=1796551726980 to=1796551727552 ms=572
+t=66.585 §FILM_STALL from=1796551727552 to=1796551728117 ms=565
+t=66.585 §FILM_TTS end "You're welcome. Tap Talk when you want to speak again."
+t=66.586 §FILM_WORKER final "thanks" -> {"kind":"thanks"}
+t=66.587 §FILM_WORKER check "thanks" after_ask=0.000s talked_over=false OK
+t=67.166 §FPS_MODE mean=283.6 max=297.0 n=8 dlod=off disp=bbox fly=0 orbit=0
+t=67.449 §FILM_STALL from=1796551728416 to=1796551728981 ms=565
+t=68.859 §FILM_STALL from=1796551729817 to=1796551730391 ms=574
+t=1796551659.116 §FILM_FACT preroll_bands 6
+§FILM_SYNC page=v node_on_ms=1796551660623 node_off_ms=1796551661127 footage_t0_ms=1796551661532
+t=0.008 §FILM_OFFLINE on (context.setOffline(true) + route-abort of every non-local request; the app and the voice code were loaded before)
+t=0.190 §FILM_SHOT 0 the viewer on a phone, HHS Office, ?hud=1; Find is folded to its Talk pill
+t=0.894 §FILM_FACT start_state {"size":"pill","visible":{"panel":false,"pill":true,"dot":false},"building":"HHS_Office_Federated","cam":{"pos":[61.34929411544678,81.79905882059575,61.34929411544679],"tgt":[0,0,0],"fov":60},"hud":true,"cue":null,"vw":[390,844],"touch":1}
+t=0.895 §FILM_FACT tap_target {"sel":"#find-talk-pill","point":[244,78],"rect":[180,65,127,25]}
+t=0.896 §FILM_SHOT 1 tap Talk (the pill)
+t=1.510 §FILM_STEP menu says "Menu"
+t=5.991 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what is the most common element"
+t=5.991 §FILM_STEP stop0 says "stop"
+t=7.048 §FILM_CAMERA label=Level 2 phase=before {"pos":[61.34929411544678,81.79905882059575,61.34929411544679],"tgt":[0,0,0],"fov":60}
+t=7.048 §FILM_STEP Level 2 says "Level 2"
+t=26.317 §FILM_CAMERA label=Level 2 phase=after still=true {"pos":[101.45949937799371,98.668513098496,133.40884120857837],"tgt":[4.072275427046055,1.2812891475483341,-2.933272322748353],"fov":60}
+t=26.318 §FILM_FACT category_Level 2 §FIND_TALK category "Level 2" mode=storey value="Level 2" -> "Level 2: 1783 elements, cost USD 1,524,615.98."
+t=27.222 §FILM_FACT cue_after_Level 2 {"arrowDeg":-2.4,"distanceM":167.2,"label":"Level 2","pose":"camera","target":"storey_select:Level"}
+t=28.146 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what is the most common element"
+t=28.147 §FILM_STEP next says "next"
+t=30.487 §FILM_SHOT the app offers: §NL_VOICE walk ask 2/12 "what disciplines are there"
+t=30.487 §FILM_STEP yes says "yes"
+t=34.553 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "how many members"
+t=34.554 §FILM_STEP stop1 says "stop"
+t=35.621 §FILM_FACT tap_target {"sel":"#find-talk-s-pill","point":[187,492],"rect":[174,482,26,20]}
+t=35.621 §FILM_SHOT 4a fold Find to the pill
+t=36.312 §FILM_FACT tap_target {"sel":"#mobile-trigger","point":[358,812],"rect":[334,788,48,48]}
+t=36.312 §FILM_SHOT 4b tap Menu
+t=37.092 §FILM_FACT tap_target {"sel":"#pill-navigate","point":[352,611],"rect":[330,589,44,44]}
+t=37.092 §FILM_SHOT 4c tap Navigate
+t=37.881 §FILM_FACT tap_target {"sel":"#drawer-row-walk","point":[195,678],"rect":[9,657,372,42]}
+t=37.881 §FILM_SHOT 4d tap Walk
+t=38.679 §FILM_FACT tap_target {"sel":"#walk-anchor-prompt button:not(.cancel)","point":[195,448],"rect":[155,426,79,44]}
+t=38.679 §FILM_SHOT 4e tap SET (anchor at the entrance)
+t=39.386 §FILM_FACT tap_target {"sel":"#mobile-trigger","point":[358,812],"rect":[334,788,48,48]}
+t=39.386 §FILM_SHOT 4f close the menu
+t=41.069 §FILM_FACT walk_state {"walkModeActive":true,"cam":{"pos":[44.91913422097263,-2.969768741414116,16.2900165815146],"tgt":[42.09886345410362,-2.969768741414116,15.267239576716348],"fov":60},"drive":true}
+t=41.741 §FILM_COMPASS first reading alpha=100 (simulated: the phone at rest, facing the door)
+t=43.545 §FILM_FACT cue_walk_start {"arrowDeg":-2.2,"distanceM":48.5,"label":"Level 2","pose":"walk","target":"storey_select:Level"}
+t=43.545 §FILM_STEP compass turn 100 -> 190
+t=48.993 §FILM_FACT cue_turned {"arrowDeg":87.8,"distanceM":48.5,"label":"Level 2","pose":"walk","target":"storey_select:Level"} compass_turn=90
+t=49.894 §FILM_STEP compass turn 190 -> 100
+t=55.465 §FILM_FACT cue_ahead {"arrowDeg":-2.2,"distanceM":48.5,"label":"Level 2","pose":"walk","target":"storey_select:Level"} compass_turn=-90
+t=55.718 §FILM_SHOT 6 hold the walk button (glide)
+t=62.333 §FILM_FACT cue_after_glide {"arrowDeg":-2.4,"distanceM":44.9,"label":"Level 2","pose":"walk","target":"storey_select:Level"} cam_moved=[-3.38,0,-1.23]
+t=62.333 §FILM_STEP thanks says "thanks"
+t=69.089 §FILM_SHOT end of the footage
+§FILM_OFFLINE requests=5 blocked=0 local=5 failed=0 nonlocal_responses=0 []
+§FILM_TAKE worker_checks_bad=0 OK pageerrors=0
