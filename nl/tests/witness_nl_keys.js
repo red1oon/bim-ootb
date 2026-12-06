@@ -4,8 +4,9 @@
 // RUN: node nl/tests/witness_nl_keys.js   (node, the real nl_core.js over a simulated port on the real HHS Office DB, a spy on the channel counting {type:'close'})
 //   K1 "Menu" → a turn with view 'map' · K2 "reset" == "start over" (log emptied, turn 1) · K3 one "shutdown" → armed, 0 close posted · K4 "shutdown" then "close all" → exactly 1 close posted
 //   K5 "shutdown", another question, "shutdown" → 0 close posted (disarmed) · K6 all five keywords are in list 2 (group Always)
-//   MUT (red control) a core with o.mut='closeOnFirst' → the K3 judge must FAIL
-// VERDICT: §W-NL-KEYS checks=6 fail=<n> red=<k>/1 verdict=PASS|FAIL|INCONCLUSIVE
+//   K8 (G18 (8) rule 2) the first word of a feature name is a term when unique ≥ 4 letters: "Clash" → Clash Matrix, "Zoom" stays unknown (independent rule over the help index's features)
+//   MUT (red control) a core with o.mut='closeOnFirst' → the K3 judge must FAIL; o.mut='firstWordAny' → K8 must FAIL
+// VERDICT: §W-NL-KEYS checks=8 fail=<n> red=<k>/2 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '../..');
@@ -53,6 +54,15 @@ const tick = () => new Promise(r => setTimeout(r, 30));
     const fl = r.core.flat(), ctx7 = r.core.ctxNow(), tf = await r.core.ask('Find', 'voice');   // K7 (owner 2026-12-05): "Find" alone = the feature "Find / Navigate"
     res.K7 = fl.includes('Find') && r.core.keyFor('Find', ctx7) === r.core.keyFor('Find / Navigate', ctx7) && !!tf && tf.kind === 'action' && /Find \/ Navigate/.test(tf.text || tf.name || '');
     S((res.K7 ? 'PASS' : 'FAIL') + ' K7 "Find" in list 2: ' + fl.includes('Find') + ' · same node as "Find / Navigate" · ask → ' + JSON.stringify(tf && { kind: tf.kind, name: tf.name })); }
+  // K8 (G18 (8) rule 2, owner 2026-12-05 "Clash"): the FIRST word of a feature name is a term when >= 4 letters, used by no other feature (first word or slashed part) and not an escape word — "Clash" runs Clash Matrix,
+  //   "Zoom" (Zoom In / Zoom Out) and "Road" stay unknown ("4D" is the pre-existing slashed-part term of "4D / 5D"). Truth = the help index's own feature names, the rule restated independently here (never read back from the core).
+  const k8 = async mut => { const r = await rig(Core, b, mut ? { mut } : {}), fl = r.core.flat(), names = FEAT.map(f => f.name), fw = n => n.split(/[\s\/]+/)[0], cnt = {};
+    names.forEach(n => { const w = fw(n).toLowerCase(); cnt[w] = (cnt[w] || 0) + 1; }); const parts = {}; names.forEach(n => { if (/\s\/\s/.test(n)) n.split(/\s*\/\s*/).forEach(p => { parts[p.toLowerCase()] = 1; }); });
+    const esc = ['start over', 'what can i say', 'help me', 'type it', 'menu', 'reset', 'shutdown', 'close all'], want = names.filter(n => /\s/.test(n) && !/\s\/\s/.test(n)).map(fw).filter(w => w.length >= 4 && cnt[w.toLowerCase()] === 1 && !parts[w.toLowerCase()] && esc.indexOf(w.toLowerCase()) < 0 && names.every(x => x.toLowerCase() !== w.toLowerCase()));
+    const got = want.filter(w => fl.indexOf(w) >= 0), dups = ['Zoom', 'Road'].filter(w => fl.indexOf(w) >= 0), t = await r.core.ask('Clash', 'voice');
+    return { ok: want.indexOf('Clash') >= 0 && got.length === want.length && dups.length === 0 && !!t && t.kind === 'action' && /Clash Matrix/.test(t.text || t.name || ''), want: want.length, got: got.length, dups, ask: t && { kind: t.kind, name: t.name } }; };
+  { const o = await k8(null); res.K8 = o.ok; S((o.ok ? 'PASS' : 'FAIL') + ' K8 first-word terms: expected ' + o.want + ' (independent rule over ' + FEAT.length + ' features), in list 2 ' + o.got + ', duplicated words in list 2 ' + JSON.stringify(o.dups) + ' · "Clash" → ' + JSON.stringify(o.ask)); }
+  { const o = await k8('firstWordAny'), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT firstWordAny (no uniqueness test): K8 ' + (det ? 'FAILS as it must — duplicates in list 2 ' + JSON.stringify(o.dups) : 'did not notice')); }
   const judgeK3 = (t, n) => t && t.kind === 'info' && /again/.test(t.text) && n === 0;
   { const r = await rig(Core, b); const t = await r.core.ask('shutdown', 'voice'); await tick(); res.K3 = judgeK3(t, r.closes());
     S((res.K3 ? 'PASS' : 'FAIL') + ' K3 one "shutdown": ' + JSON.stringify(t && t.text) + ' · close posted ' + r.closes());
@@ -62,6 +72,6 @@ const tick = () => new Promise(r => setTimeout(r, 30));
     res.K5 = r.closes() === 0 && t.kind === 'info'; S((res.K5 ? 'PASS' : 'FAIL') + ' K5 shutdown · a question · shutdown: close posted ' + r.closes() + ' · last turn ' + JSON.stringify(t.text)); }
   { const r = await rig(Core, b, { mut: 'closeOnFirst' }); const t = await r.core.ask('shutdown', 'voice'); await tick(); const det = !judgeK3(t, r.closes()); if (det) red++;
     S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT closeOnFirst: K3 judge ' + (det ? 'FAILS as it must' : 'passed') + ' · close posted ' + r.closes()); }
-  const ks = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7'], fail = ks.filter(k => res[k] !== true).length, v = red < 1 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
-  S('§W-NL-KEYS checks=7 fail=' + fail + ' red=' + red + '/1 verdict=' + v); fs.writeFileSync(LOGP, outL.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 100);
+  const ks = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8'], fail = ks.filter(k => res[k] !== true).length, v = red < 2 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
+  S('§W-NL-KEYS checks=8 fail=' + fail + ' red=' + red + '/2 verdict=' + v); fs.writeFileSync(LOGP, outL.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 100);
 })().catch(e => { console.log('§W-NL-KEYS ERROR ' + (e && e.stack || e)); process.exit(1); });

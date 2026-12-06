@@ -62,6 +62,11 @@
       // owner 2026-12-05 (the film begins with the user saying "Menu", "Find"): each part of a slashed feature name ("Find / Navigate") is a term of its own when no other name or part uses it
       FEAT_ALIAS = []; var partN = {}; FEAT.forEach(function (f) { if (/\s\/\s/.test(f.name)) f.name.split(/\s*\/\s*/).forEach(function (p) { var l = p.toLowerCase(); partN[l] = (partN[l] || 0) + 1; }); });
       FEAT.forEach(function (f) { if (!/\s\/\s/.test(f.name)) return; f.name.split(/\s*\/\s*/).forEach(function (p) { var l = p.toLowerCase(); if (p && partN[l] === 1 && !FEAT_BY.has(l) && ESC.every(function (e) { return e.toLowerCase() !== l; })) { FEAT_BY.set(l, f); FEAT_ALIAS.push(p); } }); });
+      // §G18 (8) rule 2 (owner 2026-12-05: "Clash"): the FIRST word of a feature name is a term of its own when it is >= 4 letters, used by NO other feature (as a first word or a slashed part), not an escape
+      //   word and not already a name — the same mechanism as the slashed parts. "Clash" -> Clash Matrix; "Zoom" (two features) stays unknown. o.mut 'firstWordAny' = W-NL-KEYS's red control (no uniqueness test).
+      var firstN = {}; if (!(S.base && S.base.erp)) FEAT.forEach(function (f) {   // the viewer's features only: an ERP's menu actions are not named by their first word (a window of that name would be shadowed — witness_erp_tree T15)
+        var w = String(f.name).split(/[\s\/]+/)[0].toLowerCase(); firstN[w] = (firstN[w] || 0) + 1; });
+      if (!(S.base && S.base.erp)) FEAT.forEach(function (f) { var n = String(f.name), w = n.split(/[\s\/]+/)[0], l = w.toLowerCase(); if (!/\s/.test(n) || /\s\/\s/.test(n) || w.length < 4 || FEAT_BY.has(l) || (o.mut !== 'firstWordAny' && (firstN[l] !== 1 || partN[l]))) return; if (ESC.every(function (e) { return e.toLowerCase() !== l; })) { FEAT_BY.set(l, f); FEAT_ALIAS.push(w); } });
       var gap = FEAT.filter(function (f) { return CONSEQ.indexOf(f.consequence) < 0; }).length;   // G17 (1b-d): a class only when DECLARED on the feature record
       if (FEAT.length) log('§NL_TAB consequence_gap n=' + gap + ' of ' + FEAT.length); }
     function featOf(name) { var l = String(name).toLowerCase(); return FEAT_BY.get(l) || (S.erpOffBy && S.erpOffBy.get(l)) || null; }   // a menu action, or (ERP) a process bound to a window's button
