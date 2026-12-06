@@ -1,0 +1,81 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#0f1a24}svg{display:block}</style></head><body>
+<svg id="s" width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ec8f0"/><stop offset="1" stop-color="#d9f0fb"/></linearGradient>
+ <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b98a57"/><stop offset="1" stop-color="#8a6238"/></linearGradient>
+</defs>
+<animate attributeName="viewBox" dur="7s" fill="freeze" calcMode="spline"
+  keyTimes="0;0.2857;0.4143;0.5714;0.6571;0.8;0.8857;1"
+  keySplines=".4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1"
+  values="0 0 1920 1080; 0 0 1920 1080; 835 470 120 67.5; 835 470 120 67.5; 776 452 120 67.5; 776 452 120 67.5; 880 552 114 64; 898 562 78 44"/>
+<rect width="1920" height="1080" fill="url(#sky)"/>
+<!-- sun + clouds -->
+<circle cx="1260" cy="330" r="60" fill="#ffe27a"/>
+<g fill="#fff" opacity=".9"><ellipse cx="420" cy="160" rx="120" ry="38"/><ellipse cx="500" cy="140" rx="80" ry="40"/>
+ <animateTransform attributeName="transform" type="translate" values="0 0; 60 0; 0 0" dur="6s" repeatCount="indefinite"/></g>
+<!-- distant crane -->
+<g stroke="#e8a530" stroke-width="10" fill="none" opacity=".55"><path d="M1480 700 V300 H1800"/><path d="M1480 300 L1560 360"/><line x1="1760" y1="300" x2="1760" y2="420" stroke-width="4"/></g>
+<!-- the slope -->
+<path d="M0 760 L1920 520 L1920 1080 L0 1080 Z" fill="url(#hill)"/>
+<path d="M0 760 L1920 520" stroke="#6e4d2b" stroke-width="6"/>
+<g fill="#a07446"><circle cx="300" cy="860" r="10"/><circle cx="1150" cy="760" r="14"/><circle cx="1600" cy="700" r="9"/><circle cx="700" cy="900" r="12"/></g>
+<!-- survey stakes -->
+<g><rect x="1290" y="585" width="10" height="90" fill="#f4f4f4"/><rect x="1290" y="585" width="10" height="20" fill="#e53935"/>
+<rect x="1500" y="560" width="10" height="90" fill="#f4f4f4"/><rect x="1500" y="560" width="10" height="20" fill="#e53935"/></g>
+<!-- WORKER (standing on the slope, about x 760) -->
+<g id="worker" transform="translate(760 330)">
+ <!-- legs -->
+ <path d="M80 400 L60 560 L100 560 L120 410 Z" fill="#2f3e5c"/><path d="M150 400 L175 545 L215 540 L190 400 Z" fill="#2f3e5c"/>
+ <path d="M50 555 h60 v22 h-70 z" fill="#3b2a1a"/><path d="M168 538 h60 v22 h-70 z" fill="#3b2a1a"/>
+ <!-- body: hi-vis jacket -->
+ <path d="M55 210 Q135 180 215 210 L230 410 Q135 430 45 410 Z" fill="#ff7a1a"/>
+ <rect x="50" y="300" width="182" height="16" fill="#e9eef2"/><rect x="48" y="350" width="186" height="16" fill="#e9eef2"/>
+ <line x1="135" y1="200" x2="135" y2="415" stroke="#cc5a0a" stroke-width="5"/>
+ <!-- head -->
+ <circle cx="135" cy="150" r="62" fill="#f1c27d"/>
+ <path d="M100 185 Q135 205 170 185" stroke="#7a4b2a" stroke-width="5" fill="none"/>
+ <!-- mouth talking -->
+ <ellipse cx="135" cy="182" rx="14" ry="6" fill="#7a2e2e"><animate attributeName="ry" values="3;9;4;8;3" dur="0.8s" repeatCount="indefinite"/></ellipse>
+ <!-- goggles -->
+ <rect x="78" y="118" width="114" height="40" rx="18" fill="#2b3a4a"/><rect x="86" y="124" width="44" height="28" rx="12" fill="#9fe3ff" opacity=".85"/><rect x="140" y="124" width="44" height="28" rx="12" fill="#9fe3ff" opacity=".85"/>
+ <rect x="68" y="132" width="14" height="10" fill="#2b3a4a"/><rect x="188" y="132" width="14" height="10" fill="#2b3a4a"/>
+ <!-- hard hat -->
+ <path d="M68 112 Q135 20 202 112 Z" fill="#ffd21f"/><rect x="58" y="104" width="154" height="16" rx="8" fill="#f2c200"/><path d="M128 62 Q135 56 142 62 L142 106 L128 106 Z" fill="#f2c200"/>
+ <!-- earbud + sound waves -->
+ <circle cx="76" cy="158" r="11" fill="#fafafa" stroke="#333" stroke-width="3"/>
+ <g fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round">
+  <path d="M48 140 Q36 158 48 176"><animate attributeName="opacity" values="0;1;0" dur="1s" repeatCount="indefinite"/></path>
+  <path d="M30 128 Q12 158 30 188"><animate attributeName="opacity" values="0;1;0" dur="1s" begin="0.25s" repeatCount="indefinite"/></path>
+  <path d="M12 116 Q-12 158 12 200"><animate attributeName="opacity" values="0;1;0" dur="1s" begin="0.5s" repeatCount="indefinite"/></path>
+ </g>
+ <!-- arms + shovel, digging motion -->
+ <g id="dig"><animateTransform attributeName="transform" type="rotate" values="0 135 230; -14 135 230; 0 135 230" dur="1.6s" repeatCount="indefinite"/>
+  <line x1="-40" y1="250" x2="330" y2="470" stroke="#8d6e63" stroke-width="12" stroke-linecap="round"/>
+  <path d="M318 455 L392 470 L378 540 L300 505 Z" fill="#9aa6ad" stroke="#5f6b72" stroke-width="5"/>
+  <path d="M70 230 Q40 290 60 300" stroke="#ff7a1a" stroke-width="40" fill="none" stroke-linecap="round"/>
+  <path d="M200 230 Q240 300 230 360" stroke="#ff7a1a" stroke-width="40" fill="none" stroke-linecap="round"/>
+  <circle cx="60" cy="300" r="22" fill="#4a7d3a"/><circle cx="232" cy="365" r="22" fill="#4a7d3a"/>
+ </g>
+ <!-- phone clipped on the chest, mic glow -->
+ <g transform="translate(160 228)"><rect x="0" y="0" width="34" height="58" rx="6" fill="#1e2630"/><rect x="4" y="6" width="26" height="40" rx="3" fill="#4fc3f7"/>
+  <circle cx="17" cy="52" r="3" fill="#ff5252"><animate attributeName="opacity" values="1;.2;1" dur="0.9s" repeatCount="indefinite"/></circle>
+  <rect x="9" y="-10" width="16" height="14" fill="#555"/>
+  <circle cx="17" cy="26" r="22" fill="none" stroke="#4fc3f7" stroke-width="3" opacity=".7"><animate attributeName="r" values="22;48" dur="1.2s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0" dur="1.2s" repeatCount="indefinite"/></circle>
+ </g>
+</g>
+<g opacity="0" font-family="system-ui,Segoe UI,Arial,sans-serif">
+ <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.41;0.43;0.59;0.61;1" dur="7s" fill="freeze"/>
+ <path d="M903 486 h42 a5 5 0 0 1 5 5 v14 a5 5 0 0 1 -5 5 h-30 l-7 6 l1 -6 h-6 a5 5 0 0 1 -5 -5 v-14 a5 5 0 0 1 5 -5 z" fill="#fff" stroke="#222" stroke-width="0.8"/>
+ <text x="924" y="502" font-size="8.5" font-weight="800" text-anchor="middle" fill="#222">Help me!</text>
+</g>
+<!-- flying dirt -->
+<g fill="#7b5532"><circle cx="1180" cy="790" r="9"><animate attributeName="cy" values="800;740;800" dur="1.6s" repeatCount="indefinite"/></circle>
+<circle cx="1210" cy="780" r="6"><animate attributeName="cy" values="790;720;790" dur="1.6s" begin="0.2s" repeatCount="indefinite"/></circle></g>
+<rect x="924" y="564" width="26" height="40" rx="3" fill="#e9f7ff" opacity="0"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.9;1" dur="7s" fill="freeze"/></rect>
+<!-- title -->
+<g font-family="system-ui,Segoe UI,Arial,sans-serif" text-anchor="middle"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.24;0.29;1" dur="7s" fill="freeze"/>
+ <rect x="260" y="40" width="1400" height="150" rx="24" fill="#0f1a24" opacity=".72"/>
+ <text x="960" y="105" font-size="54" font-weight="700" fill="#fff">Your hands and eyes are busy —</text>
+ <text x="960" y="165" font-size="54" font-weight="700" fill="#ffd21f">but your ears and mouth are not.</text>
+</g>
+</svg></body></html>
