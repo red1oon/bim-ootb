@@ -1,0 +1,9 @@
+§FILM_ASR worker t=9.68s want='Menu' heard='menu.' OK
+§FILM_ASR app t=10.39s want='Here is the menu.' heard='Here is the menu.' OK
+§FILM_ASR app t=11.68s want='Do you want to ask: what is the most common element?' heard='Do you want to ask, what is the most common element?' OK
+§FILM_ASR worker t=14.92s want='how many doors' heard='How many doors?' OK
+§FILM_ASR app t=15.98s want='There are 133 doors.' heard='There are 133 doors.' OK
+§FILM_ASR app t=17.80s want='Do you want to ask: what is the most common element?' heard='Do you want to ask, what is the most common element?' OK
+§FILM_ASR worker t=21.04s want='how many storeys' heard='How many stories?' OK
+§FILM_ASR app t=22.16s want='5 storeys.' heard='Five stories.' OK
+§FILM_ASR windows=8 mismatch=0 verdict=PASS

@@ -1,0 +1,2 @@
+§TONE_CHECK app#1 YN praat tail_median=273Hz head_median=209Hz delta=+4.6st last_voiced=222Hz want=rise OK "Do you want to ask: what is the most common element?"
+§TONE_CHECK questions judged=1 wrong=0 verdict=PASS
