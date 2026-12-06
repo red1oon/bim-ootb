@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Malay voice check</title>
+<!-- ⚠ DO NOT REMOVE — prompts/NL_VOICE.md "Malay check page (2026-12-07)". ONE static page, no service worker, no outside request, no network recogniser, nothing sent anywhere.
+     On a tap it only ASKS this device what it has for Malay: the on-device recogniser (SpeechRecognition.available, processLocally:true; it never calls install, never starts listening)
+     and the speech voices. The owner pastes the copied text back. GUARD: SpeechRecognition.available() crashes automated Chromium, so it is skipped when navigator.webdriver is set.
+     Witness: nl/tests/witness_malay_check.js (W-MALAY-CHECK) — READ nl/tests/witness_malay_check.log after every run. -->
+<style>
+body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 16px; max-width: 42em; background: #0b1117; color: #e0e0e0; }
+@media (prefers-color-scheme: light) { body { background: #f4f6f8; color: #18222b; } }
+h1 { font-size: 20px; margin: 0 0 6px; }
+p { margin: 6px 0 12px; }
+button { font: inherit; padding: 10px 18px; margin: 0 8px 8px 0; border-radius: 8px; border: 1px solid #4fc3f7; background: transparent; color: inherit; }
+button:disabled { opacity: .45; }
+pre { white-space: pre-wrap; word-break: break-word; font: 14px/1.5 ui-monospace, Menlo, monospace; border: 1px solid #8886; border-radius: 8px; padding: 10px; min-height: 4em; }
+</style>
+</head>
+<body>
+<h1>Malay voice check</h1>
+<p>Tap <b>Check this device</b>. The page only asks this phone or computer what it can do for Malay. It does not listen, does not record, and sends nothing anywhere. Then tap <b>Copy result</b> and paste it back.</p>
+<button id="go" type="button">Check this device</button><button id="copy" type="button" disabled>Copy result</button>
+<pre id="out" aria-live="polite">Not run yet.</pre>
+<script>
+(function () {
+  'use strict';
+  var out = document.getElementById('out'), go = document.getElementById('go'), copy = document.getElementById('copy'), lines = [];
+  function put(s) { lines.push(s); out.textContent = lines.join('\n'); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function guarded(p, ms) { return Promise.race([p, sleep(ms).then(function () { return 'no answer in ' + ms / 1000 + ' s'; })]); }
+  async function run() {
+    lines = []; go.disabled = true; copy.disabled = true;
+    put('Malay voice check ' + new Date().toISOString().slice(0, 10));
+    put('user agent: ' + navigator.userAgent);
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    put('SpeechRecognition present: ' + (SR ? 'yes (' + (window.SpeechRecognition ? 'SpeechRecognition' : 'webkitSpeechRecognition') + ')' : 'no'));
+    put('SpeechRecognition.available present: ' + (SR && typeof SR.available === 'function' ? 'yes' : 'no'));
+    put('SpeechRecognition.install present: ' + (SR && typeof SR.install === 'function' ? 'yes' : 'no'));
+    if (navigator.webdriver) {
+      put('on-device availability: skipped: automated browser');   // SpeechRecognition.available() crashes automated Chromium
+    } else if (SR && typeof SR.available === 'function') {
+      var langs = ['ms-MY', 'id-ID', 'en-US'];
+      for (var i = 0; i < langs.length; i++) {
+        var r;
+        try { r = await guarded(Promise.resolve(SR.available({ langs: [langs[i]], processLocally: true })), 5000); } catch (e) { r = 'error: ' + (e && e.message || e); }
+        put('on-device ' + langs[i] + (i ? ' (control)' : '') + ': ' + (typeof r === 'object' ? JSON.stringify(r) : r));
+      }
+    } else {
+      put('on-device availability: not asked (this browser has no SpeechRecognition.available)');
+    }
+    var syn = window.speechSynthesis;
+    if (!syn || typeof syn.getVoices !== 'function') {
+      put('speech voices: no speechSynthesis here');
+    } else {
+      var v = syn.getVoices();
+      if (!v.length) { await Promise.race([new Promise(function (r) { syn.addEventListener('voiceschanged', r, { once: true }); }), sleep(1500)]); v = syn.getVoices(); }
+      var hit = v.filter(function (x) { return /^(ms|id)([-_]|$)/i.test(x.lang || ''); });
+      put('speech voices on this device: ' + v.length + ' in all, ' + hit.length + ' Malay or Indonesian');
+      hit.forEach(function (x) { put('  voice: ' + x.name + ' | ' + x.lang + ' | localService=' + x.localService); });
+    }
+    put('done');
+    go.disabled = false; copy.disabled = false;
+  }
+  go.addEventListener('click', function () { run().catch(function (e) { put('error: ' + (e && e.message || e)); go.disabled = false; copy.disabled = false; }); });
+  copy.addEventListener('click', function () {
+    var text = out.textContent;
+    function fallback() { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } t.remove(); copy.textContent = ok ? 'Copied' : 'Select the text above and copy it by hand'; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { copy.textContent = 'Copied'; }, fallback); else fallback();
+  });
+})();
+</script>
+</body>
+</html>
