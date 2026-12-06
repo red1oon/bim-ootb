@@ -14,8 +14,11 @@
 //   RED CONTROLS (source mutants; each must make its check FAIL, else INCONCLUSIVE): MUT1 a band from the wrong total (the largest class, not the building) → F4 · MUT2 the whole answer read aloud → F1 · MUT3 a closer that fires on the first shutdown → F5 · MUT4 the voice's own run not flagged → F6
 //   F8 (§G18 (9)(c) follow-up) a category is sayable: X of N storeys + disciplines (independent SQL) in list 2, said → that category run ONCE, the sentence == the cost bar's own words, never in the walk, wins a tie with a decoder question
 //   F9 the › ERP push is a spoken FINAL action: not offered while the bar is hidden; say → the gate line and 0 pushes; "no"/"maybe" 0; "yes" exactly 1 and the page's own words said; the walk and a bare ask can never push; "Push again?" yes/no = the prompt's own buttons
+//   F10 (Talk film finding 2, 2026-12-06) a spoken LIST answer ("show doors") selects its set: the page's select called ONCE with exactly the answer's guid set (== SQL); a count / refusal selects nothing
+//   F11 (finding 4) a count of 1 is singular: "1 storey" / "1 discipline" (decoder group headline), plural otherwise (independent SQL counts)
+//   MUT8 no select → F10 · MUT9 half the set → F10 · MUT10 headline always plural → F11
 //   MUT5 a category runs another category → F8 · MUT6 the push without the gate → F9 · MUT7 the walk offers the push unguarded → F9
-// VERDICT: §W-FIND-TALK checks=9 fail=<n> red=<k>/7 verdict=PASS|FAIL|INCONCLUSIVE
+// VERDICT: §W-FIND-TALK checks=11 fail=<n> red=<k>/10 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '../..');
@@ -233,6 +236,27 @@ const OLD = (function () {
     return R;
   };
   { const R = await F9(); res.F9 = R.ok; S((res.F9 ? 'PASS' : 'FAIL') + ' F9 push: not offered while the bar is hidden (offered ' + R.hiddenOffered + ', said → refused ' + R.hiddenRefused + ') · offered as "send to ERP" + "ERP" when shown ' + R.offered + ', consequence final ' + R.final + ' · say it → gate line "Say yes to run send to ERP" ' + R.gateLine + ', pushes ' + R.afterSay + ' · "no" → ' + R.afterNo + ' · "maybe" → ' + R.afterMaybe + ' · "yes" → ' + R.afterYes + ' and the page\'s own words said ' + R.reported + ' · a bare "yes" → still ' + R.yesAlone + ' · walk offers ' + R.walkOffers + ' push terms · a direct ask with no gate refused ' + R.directRefused + ' · a walk list handed the push, "yes" → still ' + R.walkYes + ' · "Push again?" asked ' + R.againAsked + ', yes → [push,again,cancel] ' + JSON.stringify(R.againYes) + ', no → ' + JSON.stringify(R.againNo) + ' said ' + JSON.stringify(R.againNoSaid) + ' · a rejected push said ' + JSON.stringify(R.rejectedSaid)); }
+
+  // ── F10 (Talk film finding 2) a SPOKEN answer that selects a set selects it: "show doors" calls the page's select ONCE with exactly the answer's guid set; a count / a refusal selects nothing ──
+  //    ISSUE: "show doors" said "Showing 133 doors." and framed nothing (the answer card only). The page-side frame (camera numbers on the real page) is P-FIND-TALK P15.
+  const F10 = async mut => {
+    const sel = []; const r = rig(B, { mut }); let F2;
+    const ctx = r.ctx, run = async t => { const d = D.decode(t, ctx); if (!d || d.kind === 'none' || d.kind === 'cost' || d.kind === 'derived') return { verdict: 'INCONCLUSIVE', summary: (d && d.desc) || 'not understood' };   // mirrors find_ask.js runDq incl. ans.guids for a LIST
+      const f = D.formatResult(d, B.exec, {}); const a = { verdict: /^No results/.test(f.summary) ? 'VACUOUS' : 'OK', summary: f.summary, plan: d, rows: f.table.vals }; if (d.kind === 'list' && f.guids && f.guids.length) a.guids = f.guids; return a; };
+    F2 = r.FTx.facade({ terms: () => r.FTx.termsOf(r.dq, [], []), run, select: (g, l) => sel.push({ n: g.length, label: l, guids: g }), keyOf: () => null, log: () => {}, mut });
+    const R = {}; await F2.ask('show doors'); R.showCalls = sel.length; R.showN = sel[0] && sel[0].n; R.showLabel = sel[0] && sel[0].label;
+    const sqlDoors = cnt(B, "SELECT COUNT(*) FROM elements_meta WHERE ifc_class IN (" + B.exec('SELECT DISTINCT ifc_class FROM elements_meta')[0].values.map(x => x[0]).filter(c => D.noun(c) === 'doors').map(c => "'" + c + "'").join(',') + ")");
+    R.sql = sqlDoors; const dd = D.decode('show doors', ctx), all = new Set(D.formatResult(dd, B.exec, {}).guids); R.sameSet = !!sel[0] && sel[0].guids.length === all.size && sel[0].guids.every(g => all.has(g));
+    const n0 = sel.length; await F2.ask('how many doors'); R.afterCount = sel.length - n0; await F2.ask('blorp zzz'); R.afterRefusal = sel.length - n0;
+    R.ok = R.showCalls === 1 && R.showN === sqlDoors && sqlDoors > 0 && R.sameSet && R.showLabel === 'show doors' && R.afterCount === 0 && R.afterRefusal === 0; return R; };
+  { const R = await F10(); res.F10 = R.ok; S((R.ok ? 'PASS' : 'FAIL') + ' F10 film finding 2: "show doors" -> select called ' + R.showCalls + 'x with ' + R.showN + ' guids (SQL doors ' + R.sql + ', the answer\'s own set ' + R.sameSet + ', label ' + JSON.stringify(R.showLabel) + ') · "how many doors" -> ' + R.afterCount + ' select · a refusal -> ' + R.afterRefusal + ' select'); }
+  // ── F11 (Talk film finding 4) a count of 1 is singular, generically: the decoder's group headline ("1 storey." / "1 discipline."), the plural otherwise ──
+  const F11 = Dm => { const bad = [], R = {}; const head = (b, q, scope) => { const c = ctxOf(b); c.scope = scope || null; const d = Dm.decode(q, c); return d.refuse ? 'REFUSED ' + d.desc : Dm.formatResult(d, b.exec, {}).summary.split(' — ')[0]; };
+    const stor = B.exec('SELECT DISTINCT storey FROM elements_meta WHERE storey IS NOT NULL')[0].values.map(x => x[0]), disc = B.exec('SELECT DISTINCT discipline FROM elements_meta WHERE discipline IS NOT NULL')[0].values.map(x => x[0]);
+    R.one = head(B, 'how many storeys', { storeys: [stor[0]], disciplines: [] }); R.many = head(B, 'how many storeys'); R.oneD = head(B, 'what disciplines are there', { storeys: [], disciplines: [disc[0]] }); R.manyD = head(B, 'what disciplines are there');
+    R.nS = stor.length, R.nD = disc.length;
+    R.ok = R.one === '1 storey' && R.many === R.nS + ' storeys' && R.oneD === '1 discipline' && R.manyD === R.nD + ' disciplines' && R.nS > 1 && R.nD > 1; return R; };
+  { const R = F11(D); res.F11 = R.ok; S((R.ok ? 'PASS' : 'FAIL') + ' F11 film finding 4: one storey selected -> ' + JSON.stringify(R.one) + ' (want "1 storey") · all -> ' + JSON.stringify(R.many) + ' (independent SQL: ' + R.nS + ' storeys) · one discipline -> ' + JSON.stringify(R.oneD) + ' · all -> ' + JSON.stringify(R.manyD) + ' (SQL ' + R.nD + ')'); }
   // ── red controls: source mutants of find_talk.js ──
   const mutate = (from, to) => { const s = FTsrc.replace(from, to); return s === FTsrc ? null : loadFT(s); };
   { const M = mutate("return Object.keys(c).reduce(function (a, k) { return a + c[k]; }, 0); }", "return Math.max.apply(null, Object.keys(c).map(function (k) { return c[k]; })); }");
@@ -245,6 +269,11 @@ const OLD = (function () {
   { const o = await F8('catWrong'), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT5 a category said runs a DIFFERENT category than the one named: F8 ' + (det ? 'FAILS as it must — ' + o.out.map(r => r.once + '/' + r.judged + ' ran the right one').join(', ') : 'passed')); }
   { const R = await F9('noGate'), det = !R.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT6 the push without the gate: F9 ' + (det ? 'FAILS as it must — say it → pushes ' + R.afterSay + ' (want 0), "no" → ' + R.afterNo : 'passed')); }
   { const R = await F9('walkPush'), det = !R.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT7 the walk offers the push and nothing guards it: F9 ' + (det ? 'FAILS as it must — walk offers ' + R.walkOffers + ', a walk "yes" → pushes ' + R.walkYes : 'passed')); }
-  const ks = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9'], fail = ks.filter(k => res[k] !== true).length, v = red < 7 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
-  S('§W-FIND-TALK checks=9 fail=' + fail + ' red=' + red + '/7 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 50);
+  { const M = mutate("if (ans && ans.guids && ans.guids.length && o.select && o.mut !== 'noSelect')", "if (false)");
+    if (!M) S('FAIL MUT8 did not apply — INCONCLUSIVE'); else { const R = await (async () => { const sel = []; const r = rig(B, {}); const F2 = M.facade({ terms: () => M.termsOf(r.dq, [], []), run: async t => { const d = D.decode(t, r.ctx), f = D.formatResult(d, B.exec, {}); return { verdict: 'OK', summary: f.summary, plan: d, guids: f.guids }; }, select: (g) => sel.push(g.length), keyOf: () => null, log: () => {} }); await F2.ask('show doors'); return sel.length; })(), det = R === 0; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT8 "show doors" selects nothing: F10 ' + (det ? 'FAILS as it must (select calls ' + R + ')' : 'still sees ' + R + ' select call(s)')); } }
+  { const o = await F10('wrongSelect'), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT9 the page is handed HALF the answer\'s set: F10 ' + (det ? 'FAILS as it must (' + o.showN + ' guids vs SQL ' + o.sql + ')' : 'did not notice')); }
+  { const DS = fs.readFileSync(path.join(ROOT, 'viewer/decoder.js'), 'utf8'), from = "${n === 1 ? _singularUnit(d.unit) : d.unit}", Dm = (() => { if (DS.split(from).length !== 2) return null; const m = { exports: {} }; vm.runInNewContext(DS.replace(from, '${d.unit}'), { module: m, exports: m.exports, console, Math, String, Date, JSON, Object, Array, Number, RegExp, Set, Map }); return m.exports; })();
+    if (!Dm) S('FAIL MUT10 did not apply — INCONCLUSIVE'); else { const R = F11(Dm), det = !R.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT10 the group headline always plural: F11 ' + (det ? 'FAILS as it must (' + JSON.stringify(R.one) + ')' : 'did not notice')); } }
+  const ks = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11'], fail = ks.filter(k => res[k] !== true).length, v = red < 10 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
+  S('§W-FIND-TALK checks=11 fail=' + fail + ' red=' + red + '/10 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 50);
 })();

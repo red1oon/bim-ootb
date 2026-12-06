@@ -108,6 +108,8 @@
       }
       var ans; running++; try { ans = await o.run(x.t); } finally { running--; }
       var t = turnOf(q, ans); lastAsked = { t: x.t, key: o.keyOf ? o.keyOf(x.t) : null };
+      // Talk film finding 2: a SPOKEN answer that selects a set (a list: "show doors") selects and frames it through the viewer's OWN select-and-frame path (o.select = A.findSelectSet -> NF._drillSelect -> _zoomToGroup), once
+      if (ans && ans.guids && ans.guids.length && o.select && o.mut !== 'noSelect') { var gs = o.mut === 'wrongSelect' ? ans.guids.slice(0, Math.ceil(ans.guids.length / 2)) : ans.guids; log('§FIND_TALK frame ' + JSON.stringify(x.t) + ' guids=' + gs.length + ' of ' + ans.guids.length); o.select(gs, x.t); }
       log('§FIND_TALK ask ' + JSON.stringify(q) + ' -> ' + (ans ? ans.verdict : 'none') + ' ' + JSON.stringify(TC.sayOf(t)));
       return lastTurn = t;
     }
@@ -140,7 +142,8 @@
       log('§FIND_TALK typed spoken=' + (why === 'listening' ? 'yes' : 'no') + ' reason=' + why); if (why !== 'listening') return { spoken: false, reason: why };
       return { spoken: true, reason: why, text: TC.sayOf(turnOf(q, ans)) };
     }
-    return { S: S, flat: flat, ask: ask, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, cancelOf: cancelOf, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
+    function contextKey() { return o.contextKey ? o.contextKey() : null; }   // nl/voice.js: the offers made are forgotten when this changes (Talk film finding 3)
+    return { S: S, flat: flat, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, cancelOf: cancelOf, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
   }
 
   // ── the page part: the Talk pill, the sizes, the bands (browser only) ──
@@ -278,7 +281,15 @@
     function load(src) { return new Promise(function (res, rej) { var s = D.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error(src + ' not loaded')); }; D.head.appendChild(s); }); }
     function runTerm(t) { var x = F.termOf(t); return x && x.sg ? A.askRun(x.sg) : A.askRun({ tpl: 'dq', text: t, slots: { q: t }, available: true, dq: (x && x.dq) || 'count' }); }
     function showMenu() { setSize('open', 'menu'); ensureOpen(); if (A.askSetMode) A.askSetMode(true); }
-    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, push: push, pushAnswer: pushAnswer, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
+    // Talk film finding 2: select + frame a spoken answer's set with the viewer's OWN path (A.findSelectSet = NF._drillSelect -> NF._zoomToGroup: the call a Type / Storey tap makes); logs the camera before and, once the fly has settled, after
+    function camText() { var c = A.camera, t = A.controls && A.controls.target; return c ? [c.position.x, c.position.y, c.position.z].map(function (v) { return v.toFixed(2); }).join(',') + ' tgt=' + (t ? [t.x, t.y, t.z].map(function (v) { return v.toFixed(2); }).join(',') : '?') : 'no-camera'; }
+    function frameSet(guids, label) {
+      if (!A.findSelectSet) { console.log('§FIND_TALK frame skipped reason=no-findSelectSet'); return false; }
+      var before = camText(), ok = A.findSelectSet(new Set(guids), label); console.log('§FIND_TALK frame start ' + JSON.stringify(label) + ' guids=' + guids.length + ' ok=' + ok + ' cam before=' + before);
+      var last = null, still = 0, n = 0, iv = setInterval(function () { var now = camText(); n++; still = now === last ? still + 1 : 0; last = now; if (still >= 3 || n > 240) { clearInterval(iv); console.log('§FIND_TALK frame settled ' + JSON.stringify(label) + ' cam before=' + before + ' after=' + now + ' ticks=' + n); } }, 250);
+      return ok;
+    }
+    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
       clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
       close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line, no "Tap Talk" hint (NL_VOICE D8)
     W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive()); }, bands: function () { return bandCache; }, total: total };

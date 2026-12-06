@@ -75,6 +75,15 @@ const ok = (id, c, m) => { if (c) { pass++; console.log('PASS ' + id + ' ' + m);
   { const cut = SRC.replace('cNouns = nouns || L.nouns', 'cNouns = nouns');
     const r = cut === SRC ? { pass: true, msg: 'mutation did not apply' } : f2(load(cut));
     ok('MUT', cut !== SRC && !r.pass, 'merge ignores the last noun → F2 fails: ' + r.msg); }
+  // F13 (Talk film finding 5, 2026-12-06): the film's "and on level 2" after "how many doors" was refused. NOT a decoder defect: given the last plan the decoder carries the class (= the SQL), and with
+  //   no last plan the same words are refused `followup` — which is what Find ▸ Ask / Talk give (find_ask.js _dqCtx passes no ctx.last; Talk's closed list 2 holds no follow-up phrase). Pinned here so a change is seen.
+  const f13 = D => { const t = talk(D, 'HHS', ['how many doors', 'and on level 2']), got = t[1].f ? num(t[1].f.summary) : -1, tr = truth(D, 'HHS', 'door', 'Level 2'), all = truth(D, 'HHS', 'door');
+    const bare = D.decode('and on level 2', E.HHS.ctx);
+    return { pass: tr > 0 && tr !== all && got === tr && bare.refuse && bare.needs === 'followup', msg: `"how many doors" -> "and on level 2" = ${got} == SQL doors on Level 2 ${tr} (whole building ${all}, must differ) · the same words with no last plan: refused ${bare.needs}` }; };
+  { const r = f13(D); ok('F13', r.pass, r.msg); }
+  { const cut = SRC.replace('cNouns = nouns || L.nouns', 'cNouns = nouns');
+    const r = cut === SRC ? { pass: true, msg: 'mutation did not apply' } : f13(load(cut));
+    ok('MUT3', cut !== SRC && !r.pass, 'merge ignores the last noun -> F13 fails: ' + r.msg); }
   console.log(`\nW-NLP-FOLLOWUP ${fail ? 'FAIL' : 'PASS'} ${pass}/${pass + fail}`);
   process.exitCode = fail ? 1 : 0;
 })();

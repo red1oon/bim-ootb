@@ -77,7 +77,7 @@ function rig(extra) {
   { const a = await T9('available'), b = await T9('downloadable'); res.T9 = judgeT9(a, b);
     S((res.T9 ? 'PASS' : 'FAIL') + ' T9 available → ' + JSON.stringify(a) + ' · downloadable → ' + JSON.stringify(b)); }
   { const m = await single({ mut: 'closeOnFirst' }), det = m !== 0; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT closeOnFirst: one shutdown → close ' + m + (det ? ' (T5 judge FAILS as it must)' : '')); }
-  { const t = await T7({ mut: 'reoffer' }), det = !t.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT reoffer: T7 judge ' + (det ? 'FAILS as it must' : 'passed') + ' · spoken after yes ' + JSON.stringify(t.afterYes)); }
+  { const t = await T7({ mut: 'reoffer', vmut: 'noOfferMemory' }), det = !t.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT reoffer: T7 judge ' + (det ? 'FAILS as it must' : 'passed') + ' · spoken after yes ' + JSON.stringify(t.afterYes)); }
   { const t = await T8({ mut: 'typedSilent' }), det = !t.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT typedSilent: T8 judge ' + (det ? 'FAILS as it must' : 'passed')); }
   { const a = await T9('available', { preferNative: false }), b = await T9('downloadable', { preferNative: false }), det = !judgeT9(a, b); if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT engine-first (preferNative off): T9 judge ' + (det ? 'FAILS as it must' : 'passed') + ' · available → native=' + a.native + ' prepared=' + a.prepared); }
   const T10 = async mut => {   // the stub page answers `#990001` like the real one: a key hit that opened the Project window

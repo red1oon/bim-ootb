@@ -13,7 +13,10 @@ const DB = 'buildings/HHS_Office_Federated_extracted.db', LOG = path.join(__dirn
 let MUT = null, MUTAPPLIED = false; const MUTS = {   // source mutants of the SERVED find_talk.js (each red control must make its check FAIL)
   wrongTotal: [["return Object.keys(c).reduce(function (a, k) { return a + c[k]; }, 0); }", "return Math.max.apply(null, Object.keys(c).map(function (k) { return c[k]; })); }"]],
   catWrong: [["o.mut === 'catWrong' ?", 'true ?']],   // a spoken category runs the FIRST category instead of the one named
-  noGate: [["o.mut !== 'noGate'", 'false'], ["armed === low(x.t) || o.mut === 'noGate'", 'true']] };  // the push without the gate
+  noGate: [["o.mut !== 'noGate'", 'false'], ["armed === low(x.t) || o.mut === 'noGate'", 'true']],  // the push without the gate
+  noSelect: [["if (ans && ans.guids && ans.guids.length && o.select && o.mut !== 'noSelect')", 'if (false)']],   // Talk film finding 2: "show doors" selects and frames nothing again
+  oldFit: [["need = Math.max(need, FIT_PAD * Math.abs(c.dot(right)) / tanH - f, FIT_PAD * Math.abs(c.dot(up)) / tanV - f);", 'need = Math.max(need, FIT_PAD * Math.abs(c.dot(right)) / tanH, FIT_PAD * Math.abs(c.dot(up)) / tanV);']] };   // Talk film finding 6: the fit ignores each corner's depth (the old centre cross-section) so the near corners leave the frame
+const MUTFILE = { oldFit: /\/viewer\/nf_room\.js$/ };   // the served file a mutant edits (default: find_talk.js)
  const S = m => { out.push(m); console.log(m); }, sleep = ms => new Promise(r => setTimeout(r, ms));
 let fail = 0, checks = 0; const ck = (id, ok, m) => { checks++; if (!ok) fail++; S((ok ? 'PASS ' : 'FAIL ') + id + ' ' + m); return ok; };
 const INIT = () => {   // the test seam: a stub recogniser engine + a recording speaker
@@ -25,7 +28,7 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
 (async () => {
   const srv = http.createServer((q, r) => { const p = decodeURIComponent(q.url.split('?')[0]); let f = path.join(ROOT, p);
     if (/\.db$/.test(p) && (!fs.existsSync(f) || fs.statSync(f).size < 4096)) f = path.join(os.homedir(), 'bim-ootb', p);
-    fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } if (MUT && /\/viewer\/find_talk\.js$/.test(p)) { const src = String(b); b = Buffer.from(MUTS[MUT].reduce((a, [f, t]) => a.replace(f, t), src)); MUTAPPLIED = b.toString() !== src; } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(b); }); }).listen(0, '127.0.0.1');
+    fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } if (MUT && (MUTFILE[MUT] || /\/viewer\/find_talk\.js$/).test(p)) { const src = String(b); b = Buffer.from(MUTS[MUT].reduce((a, [f, t]) => a.replace(f, t), src)); MUTAPPLIED = b.toString() !== src; } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(b); }); }).listen(0, '127.0.0.1');
   await new Promise(r => srv.on('listening', r)); const o = 'http://127.0.0.1:' + srv.address().port;
   const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await br.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' });
@@ -197,6 +200,48 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
     else { await pg.evaluate(() => window.__stub.cb.final('stop')); await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(l => window.__stub.cb.final(l), a.got.filter(c => c.mode === 'storey')[0].label); await sleep(3000); await pg.evaluate(() => window.__stub.cb.final('stop')); await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(() => window.__stub.cb.final('send to ERP')); await sleep(3000);
       const n = pl.filter(l => /§PROJ_PUSH project=/.test(l)).length; det = n > 0; why = 'one spoken "send to ERP" with no yes → ' + n + ' push line(s) (want 0)'; }
     checks++; if (!MUTAPPLIED || !det) fail++; S((MUTAPPLIED && det ? 'PASS' : 'FAIL') + ' RED P11-' + mut + ' (' + what + '): mutant applied ' + MUTAPPLIED + ' · the probe ' + (det ? 'FAILS as it must — ' + why : 'did NOT detect it (the probe judged nothing)')); await P.c.close(); MUT = null; }
+  // ── P15-P17 (Talk film findings 2, 4, 6 on the REAL page): a spoken "show doors" selects + frames its set through the viewer's OWN group zoom; a spoken storey reframes each time and fits ALL 8 corners of the
+  //    selection box; "how many storeys" with one storey selected says "1 storey." — camera numbers read from the live camera (APP.camera), the box from the app's own element table (as NF._bboxOfGuids), never a picture
+  const FRAMEJ = () => { const A = window.APP, s = A.findSelection && A.findSelection().set; if (!s || !s.size) return { set: 0 };
+    const rows = A.dbQuery('SELECT guid, center_x, center_y, center_z, bbox_x, bbox_y, bbox_z FROM element_transforms'); A.camera.updateMatrixWorld(); A.camera.updateProjectionMatrix();
+    const V = A.camera.position.constructor, mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; let n = 0;
+    for (const r of rows) { if (r[1] == null || !s.has(r[0])) continue; const c = A.ifc2three(r[1], r[2], r[3]), hx = Math.max(r[4] || 0.05, 0.05) / 2, hy = Math.max(r[6] || 0.05, 0.05) / 2, hz = Math.max(r[5] || 0.05, 0.05) / 2; n++;
+      [[c.x - hx, c.y - hy, c.z - hz], [c.x + hx, c.y + hy, c.z + hz]].forEach(p => p.forEach((v, i) => { mn[i] = Math.min(mn[i], v); mx[i] = Math.max(mx[i], v); })); }
+    let inK = 0, worst = 0; for (let i = 0; i < 8; i++) { const v = new V(i & 1 ? mx[0] : mn[0], i & 2 ? mx[1] : mn[1], i & 4 ? mx[2] : mn[2]).project(A.camera); const m = Math.max(Math.abs(v.x), Math.abs(v.y)); worst = Math.max(worst, m); if (m <= 1 && v.z >= -1 && v.z <= 1) inK++; }
+    const c = A.camera, t = A.controls.target; return { set: s.size, withBox: n, corners: inK, worst, pos: [c.position.x, c.position.y, c.position.z], tgt: [t.x, t.y, t.z], centre: [0, 1, 2].map(i => (mn[i] + mx[i]) / 2), size: [0, 1, 2].map(i => mx[i] - mn[i]) }; };
+  const camStill = async g => { let last = '', since = Date.now(), t0 = Date.now(); while (Date.now() - t0 < 120000) { const c = await g.evaluate(() => { const c = APP.camera, t = APP.controls.target; return [c.position.x, c.position.y, c.position.z, t.x, t.y, t.z].map(v => v.toFixed(3)).join(','); }); if (c !== last) { last = c; since = Date.now(); } else if (Date.now() - since >= 1500) return true; await sleep(200); } return false; };
+  const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const p15 = async () => { const P = await mkPage(), g = P.g, R = {}; const sayW = async (t, re) => { await g.evaluate(() => window.__stub.cb.final('stop')); await g.evaluate(() => { window.__said.length = 0; }); await g.evaluate(l => window.__stub.cb.final(l), t);
+      for (let i = 0; i < 400 && !(await g.evaluate(r => window.__said.some(x => new RegExp(r).test(x)), re)); i++) await sleep(150); return g.evaluate(() => window.__said.slice()); };
+    R.cam0 = await g.evaluate(() => { const c = APP.camera; return [c.position.x, c.position.y, c.position.z]; }); R.set0 = (await g.evaluate(FRAMEJ)).set;
+    R.saidDoors = (await sayW('show doors', '^Showing ')).find(x => /^Showing /.test(x)); R.still1 = await camStill(g); R.doors = await g.evaluate(FRAMEJ);
+    R.sqlDoors = await g.evaluate(() => { const cls = APP.db.exec('SELECT DISTINCT ifc_class FROM elements_meta')[0].values.map(x => x[0]).filter(c => BimDecoder.noun(c) === 'doors'); return cls.length ? APP.db.exec('SELECT COUNT(*) FROM elements_meta WHERE ifc_class IN (' + cls.map(c => "'" + c + "'").join(',') + ')')[0].values[0][0] : null; });
+    R.doorsLog = P.pl.filter(l => /§FIND_TALK frame/.test(l)).map(l => l.slice(0, 260));
+    const cats = (await g.evaluate(() => APP.findCategories())).filter(c => c.mode === 'storey'); R.cats = cats.map(c => c.label); const pick = n => cats.find(c => c.label === n) || null, L1 = pick('Level 1'), L2 = pick('Level 2');
+    if (L1 && L2) { await sayW(L1.label, 'elements|selected'); await g.evaluate(() => APP.findSelection().ready); R.still2 = await camStill(g); R.l1 = await g.evaluate(FRAMEJ);
+      await sayW(L2.label, 'elements|selected'); await g.evaluate(() => APP.findSelection().ready); R.still3 = await camStill(g); R.l2 = await g.evaluate(FRAMEJ);
+      const said = await sayW('how many storeys', '^[0-9]+ storey'); R.storeys = said.find(x => /storey/.test(x)); }
+    R.zoomLog = P.pl.filter(l => /§FIND_TALK frame settled/.test(l)).length; R.er = P.er.length; await P.c.close(); return R; };
+  const j3 = a => a ? a.map(v => v.toFixed(2)).join(',') : '?';
+  const judge15 = R => { const bad = [];
+    if (!R.doors || R.doors.set < 1) return ['no selection after "show doors"']; const n = Number((/Showing ([\d,]+)/.exec(R.saidDoors || '') || [])[1].replace(/,/g, ''));
+    if (R.doors.set !== n || n !== R.sqlDoors) bad.push('selected ' + R.doors.set + ' vs said ' + n + ' vs SQL ' + R.sqlDoors);
+    const mv = dist3(R.cam0, R.doors.pos); if (!(mv > 1)) bad.push('the camera moved only ' + mv.toFixed(3) + ' (want > 1) after "show doors"');
+    if (R.doors.corners !== 8) bad.push('doors: ' + R.doors.corners + ' of 8 box corners in frame');
+    if (!(R.doors.worst >= 0.9 && R.doors.worst <= 1.0)) bad.push('doors: the frame is not tight/inside: worst NDC ' + R.doors.worst.toFixed(3) + ' (want 0.90..1.00)');
+    if (dist3(R.doors.tgt, R.doors.centre) > 0.05) bad.push('doors: the camera target is not the box centre (' + j3(R.doors.tgt) + ' vs ' + j3(R.doors.centre) + ')');
+    return bad; };
+  const judge16 = R => { const bad = []; if (!R.l1 || !R.l2) return ['Level 1 / Level 2 are not both storeys here: ' + JSON.stringify(R.cats)];
+    [['Level 1', R.l1], ['Level 2', R.l2]].forEach(([nm, f]) => { if (f.corners !== 8) bad.push(nm + ': ' + f.corners + ' of 8 box corners in frame'); if (!(f.worst >= 0.9 && f.worst <= 1.0)) bad.push(nm + ': worst NDC ' + f.worst.toFixed(3) + ' (want 0.90..1.00)'); if (dist3(f.tgt, f.centre) > 0.05) bad.push(nm + ': target != box centre'); });
+    if (!(dist3(R.l1.pos, R.l2.pos) > 0.5)) bad.push('Level 2 did not reframe: camera moved ' + dist3(R.l1.pos, R.l2.pos).toFixed(3)); if (!(dist3(R.l1.tgt, R.l2.tgt) > 0.5)) bad.push('Level 2: the target did not move'); return bad; };
+  { const R = await p15(); S('§PROBE P15 camera: before ' + j3(R.cam0) + ' -> after "show doors" ' + j3(R.doors && R.doors.pos) + ' (moved ' + (R.doors && R.doors.pos ? dist3(R.cam0, R.doors.pos).toFixed(2) : '?') + ') · said ' + JSON.stringify(R.saidDoors) + ' · selected ' + (R.doors && R.doors.set) + ' · SQL ' + R.sqlDoors + ' · corners ' + (R.doors && R.doors.corners) + '/8 worst NDC ' + (R.doors && R.doors.worst.toFixed(3)) + ' · ' + JSON.stringify(R.doorsLog));
+    const b15 = judge15(R); ck('P15', !b15.length && R.still1 && R.er === 0, 'Talk film finding 2: a spoken "show doors" selected + framed its set through the viewer\'s own group zoom: ' + (R.doors ? R.doors.set : 0) + ' selected == said == SQL ' + R.sqlDoors + ', camera moved ' + (R.doors && R.doors.pos ? dist3(R.cam0, R.doors.pos).toFixed(2) : '?') + ', box corners ' + (R.doors && R.doors.corners) + '/8 · ' + b15.join(' | '));
+    S('§PROBE P16 Level 1: cam ' + j3(R.l1 && R.l1.pos) + ' tgt ' + j3(R.l1 && R.l1.tgt) + ' box ' + j3(R.l1 && R.l1.size) + ' corners ' + (R.l1 && R.l1.corners) + '/8 worst ' + (R.l1 && R.l1.worst.toFixed(3)) + ' · Level 2: cam ' + j3(R.l2 && R.l2.pos) + ' tgt ' + j3(R.l2 && R.l2.tgt) + ' box ' + j3(R.l2 && R.l2.size) + ' corners ' + (R.l2 && R.l2.corners) + '/8 worst ' + (R.l2 && R.l2.worst.toFixed(3)) + ' · moved ' + (R.l1 && R.l2 ? dist3(R.l1.pos, R.l2.pos).toFixed(2) : '?'));
+    const b16 = judge16(R); ck('P16', !b16.length && R.still2 && R.still3, 'Talk film finding 6: each spoken storey reframes and fits ALL 8 selection-box corners: Level 1 ' + (R.l1 && R.l1.corners) + '/8, Level 2 ' + (R.l2 && R.l2.corners) + '/8, the camera target = the box centre each time, Level 2 moved the camera ' + (R.l1 && R.l2 ? dist3(R.l1.pos, R.l2.pos).toFixed(2) : '?') + ' · ' + b16.join(' | '));
+    ck('P17', R.storeys === '1 storey.', 'Talk film finding 4: "how many storeys" with Level 2 selected said ' + JSON.stringify(R.storeys) + ' (want "1 storey.")'); }
+  for (const [mut, id, what] of [['noSelect', 'P15', '"show doors" selects and frames nothing'], ['oldFit', 'P16', 'the fit ignores each corner\'s depth (the old centre cross-section)']]) { MUT = mut; MUTAPPLIED = false;
+    const R = await p15(); const bad = id === 'P15' ? judge15(R) : judge16(R); const det = MUTAPPLIED && bad.length > 0; checks++; if (!det) fail++;
+    S((det ? 'PASS' : 'FAIL') + ' RED ' + id + '-' + mut + ' (' + what + '): mutant applied ' + MUTAPPLIED + ' · the probe ' + (det ? 'FAILS as it must — ' + bad.slice(0, 2).join(' | ') : 'did NOT detect it (the probe judged nothing)')); MUT = null; }
   // P12-P14 (NL_VOICE Part D, on the REAL page with the stub engine): D3 the miss line is SHOWN (#find-talk-line) and SPOKEN · D8 audio-only folds back to the pill BEFORE the stop line is spoken and shown · D7 a press cuts the speech, a hold listens, release sends
     const dBlock = async () => { const P = await mkPage(); const g = P.g;
     for (let i = 0; i < 100 && !(await g.evaluate(() => window.__stub.listening)); i++) await sleep(100);   // mkPage already tapped the pill: the mic is ON

@@ -131,7 +131,7 @@
       '.find-result-item .ri-name { color: #e0e0e0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }',
       '.find-result-item .ri-meta { color: #888; font-size: 9px; }',
       // Selected summary — inline with navigate icon
-      '#find-selected { display: none; align-items: center; padding: 5px 10px;',
+      '#find-selected { display: none; align-items: center; flex-wrap: wrap; padding: 5px 10px;',   // wrap: a long push-link label drops to its own row instead of being clipped (Talk film finding 7)
       '  border-bottom: 1px solid rgba(255,255,255,0.06); gap: 6px; }',
       '#find-selected-text { flex: 1; font-size: 11px; color: #4fc3f7; cursor: pointer;',
       '  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
@@ -144,7 +144,7 @@
       // BIM→Project (find-erp-deeplink): after a push, the created record's deep-link surfaces here as "open ↗"
       '#find-erp-open { display: none; background: rgba(76,175,80,0.28); color: #81c784;',
       '  border: none; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer;',
-      '  flex-shrink: 0; min-height: 32px; line-height: 1.6; text-decoration: none; white-space: nowrap;',
+      '  flex-shrink: 0; min-height: 32px; line-height: 1.6; text-decoration: none; white-space: normal; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere;',
       '  transition: background 0.15s; }',
       '#find-erp-open:hover { background: rgba(76,175,80,0.5); color: #fff; }',
       // §2026-07-04 thread A: Room/storey tap → "zoom to iDempiere" (the Construction AD_Window over the
