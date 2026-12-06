@@ -86,8 +86,18 @@
   //   ans = Find's own answer { verdict OK|INCONCLUSIVE|VACUOUS, summary, plan? (the decoder plan, a decoder question only) }
   function facade(o) {
     var TC = TCf(), KEYS = TC.KEYS, log = o.log || function () {}, now = o.now || function () { return Date.now(); }, CLOSER = TC.closer({ now: function () { return now(); }, mut: o.mut });
-    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0, armed = null, walkAsked = false, follow = [];   // walkAsked: the APP raised its "Leave walk mode?" gate (the term is never in the grammar, so a heard word cannot run it);   // follow = D-A: the "and on <storey>" terms, held ONLY while the turn just answered is a COUNT   // armed = the final term whose "Say yes" gate voice.js has just raised
-    function termList() { return (o.terms() || []).concat(follow).filter(function (x) { return x && x.t; }); }
+    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0, armed = null, walkAsked = false, follow = [], listOn = false;   // walkAsked: the APP raised its "Leave walk mode?" gate (the term is never in the grammar, so a heard word cannot run it);   // follow = D-A: the "and on <storey>" terms, held ONLY while the turn just answered is a COUNT   // armed = the final term whose "Say yes" gate voice.js has just raised
+    // §G18 (8) the LIST moment (prompts/NLP_GUIDED_CATEGORIES.md "G18 (8) build spec"): "next" exists only while the clash list the voice opened is still on screen; "first one" … "ninth one" name a row of the list on
+    //   screen now — the clash list when it is the moment, else Find's own question rows (the rows a finger taps). The page serves the rows (o.listRows / o.listAt / o.listFrame, o.rowsOnScreen): no second clash engine here.
+    var ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'], LAST_ONE = 'That was the last one.';
+    function listActive() { return listOn && !!o.listRows && o.listRows().length > 0; }
+    function listTerms() {
+      var out = [], nr = listActive() ? o.listRows().length : 0; if (nr) out.push({ t: 'next', list: 'next' });
+      var n = nr || (o.rowsOnScreen ? o.rowsOnScreen().length : 0); for (var i = 0; i < Math.min(n, ORD.length); i++) out.push({ t: ORD[i] + ' one', list: 'ord', n: i + 1 });
+      return out;
+    }
+    function listNow() { return listTerms().map(function (x) { return x.t; }); }   // the words valid at this moment even while the walk offers (nl/voice.js core.listNow)
+    function termList() { return (o.terms() || []).concat(follow, listTerms()).filter(function (x) { return x && x.t; }); }
     function followNow() { return follow.map(function (x) { return x.t; }); }
     function flat() { var seen = {}, out = []; termList().map(function (x) { return x.t; }).concat(KEYS).forEach(function (t) { var k = low(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
     function termOf(q) { var l = low(q); return termList().filter(function (x) { return low(x.t) === l; })[0] || null; }
@@ -107,18 +117,21 @@
       if (cs === 'armed') { log('§FIND_TALK close armed'); return lastTurn = { kind: 'info', q: q, text: TC.CLOSE_ARMED_TEXT }; }
       if (cs === 'go') { log('§FIND_TALK close go'); if (o.close) o.close(); return lastTurn = { kind: 'close', q: q, text: TC.CLOSE_GO_TEXT }; }
       if (kw === 'menu') { if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
-      if (kw === 'reset') { lastAsked = null; lastTurn = null; follow = []; if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
+      if (kw === 'reset') { lastAsked = null; lastTurn = null; follow = []; listOn = false; if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
       if (kw === 'what') { var cn = choicesNow(), ch = cn.length ? cn : termList().map(function (x) { return x.t; }); return lastTurn = { kind: 'info', q: q, choices: ch, text: 'You can say a question about this building.' }; }
       if (low(q) === WALK_TERM && walkAsked) { walkAsked = false; log('§FIND_TALK walk leave yes'); if (o.walkAnswer) o.walkAnswer(o.mut !== 'walkNeverLeaves'); return lastTurn = { kind: 'info', q: q, text: 'Left walk mode.' }; }   // Augmented Display finding 1: the voice's yes to the app's own gate
       var x = termOf(q), prevFollow = follow, prevAsked = lastAsked;
       if (o.mut !== 'followStays') follow = [];   // D-A: the follow-up moment ends with the next turn (a count answer re-opens it below)
       if (!x) { var alts = TC.narrowTerms(q, termList().map(function (y) { return y.t; }), 3); log('§FIND_TALK refuse ' + JSON.stringify(q)); return lastTurn = { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: alts }; }
-      if (x.erp) {   // a FINAL term (it writes another system's records) runs only straight after voice.js raised its "Say yes" gate (consequenceOf → armed); any other way in (the walk's yes, a typed call) is refused
-        var gated = armed === low(x.t) || o.mut === 'noGate' || o.mut === 'walkPush'; armed = null;
+      if (x.erp || x.share) {   // a FINAL term (it writes another system's records, or sends this view out) runs only straight after voice.js raised its "Say yes" gate (consequenceOf → armed); any other way in (the walk's yes, a typed call) is refused
+        var gated = armed === low(x.t) || o.mut === 'noGate' || o.mut === 'walkPush' || (x.share && o.mut === 'sendNoGate'); armed = null;
         if (!gated) { log('§FIND_TALK gate refused ' + JSON.stringify(x.t) + ' (no yes)'); return lastTurn = { kind: 'info', q: q, text: 'That needs a yes first: ' + x.t + '.' }; }
-        return lastTurn = await pushTurn(q, x);
+        return lastTurn = x.share ? await shareTurn(q, x) : await pushTurn(q, x);
       }
       armed = null;
+      if (x.list) return lastTurn = await listTurn(q, x);
+      if (x.clash) return lastTurn = await clashTurn(q, x);
+      listOn = false;   // any other term ends the list moment (the walk's offers come back)
       if (x.cat) {   // a category = the tap on its row: the page's OWN group select runs, then the sentence is the cost bar's own words
         var cat = o.mut === 'catWrong' ? (termList().filter(function (y) { return y.cat; })[0] || x).cat : x.cat, bar; running++; try { bar = await o.runCategory(cat); } finally { running--; }
         var sent = barSentence(bar); lastAsked = { t: x.t, key: null };
@@ -132,6 +145,44 @@
       if (ans && ans.guids && ans.guids.length && o.select && o.mut !== 'noSelect') { var gs = o.mut === 'wrongSelect' ? ans.guids.slice(0, Math.ceil(ans.guids.length / 2)) : ans.guids; log('§FIND_TALK frame ' + JSON.stringify(x.t) + ' guids=' + gs.length + ' of ' + ans.guids.length); o.select(gs, x.t); }
       log('§FIND_TALK ask ' + JSON.stringify(q) + ' -> ' + (ans ? ans.verdict : 'none') + ' ' + JSON.stringify(TC.sayOf(t)));
       return lastTurn = t;
+    }
+    // §G18 (8) "Clash": the viewer's OWN matrix is opened, the first cell with clashes is tapped (its own handler lists the pair), the FIRST row is framed with the row tap's own call — all in o.listOpen (the page)
+    async function clashTurn(q, x) {
+      listOn = false; lastAsked = { t: x.t, key: null }; var r; running++; try { r = o.listOpen ? await o.listOpen() : null; } finally { running--; }
+      if (!r || !r.ok) { var tx = (r && r.text) || 'The clash matrix is not available here.'; log('§FIND_TALK clash refused ' + JSON.stringify(tx)); return { kind: 'info', q: q, text: tx, sentence: tx }; }
+      listOn = true; log('§FIND_TALK clash open rows=' + r.rows + ' framed=' + r.id + ' ' + JSON.stringify(r.text)); return { kind: 'answer', q: q, verdict: 'OK', summary: r.text, text: r.text, sentence: r.text };
+    }
+    // "next" = the row after the one framed now in the list on screen NOW (a finger tap moves it too: o.listAt is the viewer's own); "first one" … = that row of the list on screen
+    async function listTurn(q, x) {
+      var rows = listActive() ? o.listRows() : null, pick = null, tx;
+      if (x.list === 'next') {
+        if (!rows) { tx = 'There is no list on screen. Say clash.'; log('§FIND_TALK list next none'); return { kind: 'info', q: q, text: tx, sentence: tx }; }
+        var at = o.listAt ? o.listAt() : null, i = at == null ? -1 : rows.indexOf(at);
+        if (o.mut === 'repeatRow') pick = i >= 0 ? rows[i] : rows[0];
+        else if (o.mut === 'skipRow') pick = i >= 0 ? rows[i + 2] : rows[1];
+        else if (i >= 0) pick = rows[i + 1];
+        else pick = at == null ? rows[0] : rows.filter(function (id) { return id > at; })[0];
+        if (pick == null) { log('§FIND_TALK list next end at=' + at + ' rows=' + rows.length); if (o.mut === 'noLast') return { kind: 'info', q: q, text: '', sentence: null }; return { kind: 'info', q: q, text: LAST_ONE, sentence: LAST_ONE }; }
+        return listFrameTurn(q, pick, 'next');
+      }
+      if (rows) {   // the n-th row of the clash list on screen
+        pick = rows[x.n - 1]; if (pick == null) { tx = 'There are only ' + rows.length + ' on the list.'; return { kind: 'info', q: q, text: tx, sentence: tx }; }
+        return listFrameTurn(q, pick, 'ord ' + x.n);
+      }
+      var fr = o.rowsOnScreen ? o.rowsOnScreen() : [], r = fr[x.n - 1];   // else Find's own question rows (what a finger taps)
+      if (!r) { tx = 'There are only ' + fr.length + ' on the list.'; return { kind: 'info', q: q, text: tx, sentence: tx }; }
+      if (!r.ok) { tx = 'That one is not available.'; return { kind: 'info', q: q, text: tx, sentence: tx }; }
+      log('§FIND_TALK list ord ' + x.n + ' -> ' + JSON.stringify(r.t)); return await ask(r.t);
+    }
+    function listFrameTurn(q, id, why) {
+      var f = o.listFrame ? o.listFrame(id) : null; if (!f) { var tx = 'That clash is no longer on the list.'; return { kind: 'info', q: q, text: tx, sentence: tx }; }
+      log('§FIND_TALK list frame ' + why + ' id=' + id + ' pos=' + f.pos + ' of ' + f.of); return { kind: 'answer', q: q, verdict: 'OK', summary: f.text, text: f.text, sentence: f.text };
+    }
+    // "Send" = "Share" (owner 2026-12-05): the Share button's own handler, after the voice's "Say yes to run Share" gate
+    async function shareTurn(q, x) {
+      var r; running++; try { r = o.share ? await o.share() : null; } finally { running--; }
+      log('§FIND_TALK share ' + JSON.stringify(x.t) + ' -> ' + (r && r.ok ? 'started' : 'unavailable')); var tx = r && r.text || 'Share is not available here.';
+      return { kind: r && r.ok ? 'answer' : 'info', q: q, verdict: 'OK', summary: tx, text: tx, sentence: tx };
     }
     // the push (the › ERP button's OWN handler runs in o.push / o.pushAnswer; they return what the page reported): { state: 'again' | 'pushed' | 'rejected' | 'timeout', text }
     async function pushTurn(q, x) {
@@ -149,11 +200,13 @@
       log('§FIND_TALK push cancelled'); return 'Not pushed.';
     }
     function sayOf(t) { return TC.sayOf(t); }
-    function consequenceOf(t) { var x = termOf(t); if (x && x.erp && o.mut !== 'noGate') { armed = low(x.t); return 'final'; } armed = null; return 'safe'; }
+    function consequenceOf(t) { var x = termOf(t); if (x && (x.erp || x.share) && o.mut !== 'noGate' && !(x.share && o.mut === 'sendNoGate')) { armed = low(x.t); return 'final'; } armed = null; return 'safe'; }
+    function gateName(t) { var x = termOf(t); return x && x.share ? 'Share' : t; }   // "send" asks "Say yes to run Share" (nl/voice.js core.gateName)
     // the walk's list: the refusal's alternatives, else Find's own questions minus the one just answered and minus any that selects the SAME element set (W-NL-SAY Y6's rule)
     function choicesNow(n) {
+      if (listActive() && o.mut !== 'walkNotSuppressed') return [];   // §G18 (8): while the clash list is the moment, "next" is a LIST word (not the walk's "no"): the walk's offers wait
       if (lastTurn && lastTurn.kind === 'refusal' && lastTurn.alts && lastTurn.alts.length) return lastTurn.alts.slice(0, n || 12);
-      return termList().filter(function (x) { return (!x.erp || o.mut === 'walkPush') && !x.cat && !x.follow; }).map(function (x) { return x.t; }).filter(function (t) {
+      return termList().filter(function (x) { return (!x.erp || o.mut === 'walkPush') && !x.cat && !x.follow && !x.clash && !x.share && !x.list; }).map(function (x) { return x.t; }).filter(function (t) {
         if (!lastAsked) return true; if (low(t) === low(lastAsked.t)) return false;
         if (o.keyOf && lastAsked.key) { var k = o.keyOf(t); if (k && k === lastAsked.key) return false; } return true; }).slice(0, n || 12);
     }
@@ -164,7 +217,7 @@
       return { spoken: true, reason: why, text: TC.sayOf(turnOf(q, ans)) };
     }
     function contextKey() { return o.contextKey ? o.contextKey() : null; }   // nl/voice.js: the offers made are forgotten when this changes (Talk film finding 3)
-    return { S: S, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, cancelOf: cancelOf, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
+    return { S: S, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, gateName: gateName, listNow: listNow, cancelOf: cancelOf, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
   }
 
   // ── the page part: the Talk pill, the sizes, the bands (browser only) ──
@@ -256,7 +309,9 @@
       var lab = String(btn.textContent || '').replace(/[^A-Za-z0-9 ]/g, '').trim(), out = []; if (!lab) return out;
       out.push({ t: 'send to ' + lab, act: true, erp: 'send' }); out.push({ t: lab, act: true, erp: 'send' }); return out;
     }
-    function termsNow() { return termsOf(dqTerms(), T.suggestions(), gram, catTerms().concat(erpTerms())); }
+    // §G18 (8): the words that are ACTIONS of the viewer, not questions — "clash" (its own Clash Matrix) and "share" / "send" (the Share button; a FINAL step: the voice asks "Say yes to run Share")
+    function actTerms() { return [{ t: 'clash', act: true, clash: true }, { t: 'share', act: true, share: true }, { t: 'send', act: true, share: true }]; }
+    function termsNow() { return termsOf(dqTerms(), T.suggestions(), gram, catTerms().concat(erpTerms(), actTerms())); }
     function barNow() { var c = $('find-selected-cost'); return { text: ($('find-selected-text') || {}).textContent, cost: c && c.textContent, title: c && c.title }; }
     function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     // say a category = A.findCategoryTap (the axis switch + NF._groupSelect: the code a finger tap runs); then wait for the NEW selection's cost to be FINAL on the bar (A.findSelection().ready)
@@ -310,8 +365,46 @@
       var last = null, still = 0, n = 0, iv = setInterval(function () { var now = camText(); n++; still = now === last ? still + 1 : 0; last = now; if (still >= 3 || n > 240) { clearInterval(iv); console.log('§FIND_TALK frame settled ' + JSON.stringify(label) + ' cam before=' + before + ' after=' + now + ' ticks=' + n); } }, 250);
       return ok;
     }
+    // ── §G18 (8) the clash list = the viewer's OWN Clash Matrix (clash_matrix.js / measure.js); nothing here counts or judges a clash ──
+    //   rows = the list's own [data-clash-idx] rows in DOM order, read NOW; framing = A._flyToClash (the row tap's own call); the current row = A._currentClashViewIdx (a finger tap sets it too)
+    var clashSeen = null;   // the A._currentClashes array last framed by the voice: a DIFFERENT list (a finger opened another pair) restarts "next" at its first row
+    function clashRows() { var d = A._clashListDiv; if (!d || !d.isConnected) return []; return [].slice.call(d.querySelectorAll('[data-clash-idx]')).map(function (e) { return +e.getAttribute('data-clash-idx'); }); }
+    function clashAt() { return A._currentClashes === clashSeen && typeof A._currentClashViewIdx === 'number' ? A._currentClashViewIdx : null; }
+    function clsWord(c) { var w = String(c || '?').replace('StandardCase', ''); return BD && BD.humanClass ? BD.humanClass(w) : w.replace(/^Ifc/, ''); }
+    function discWord(code) { var m = BD && BD.DISC_MAP || {}, k = Object.keys(m).filter(function (w) { return m[w] === code; })[0]; return k && k.length > 4 ? k : code; }   // a long word ("architecture") reads aloud; a short key ("mep") stays the code ("MEP")
+    function clashFrame(id) {
+      var c = (A._currentClashes || [])[id]; if (!c || !A._flyToClash) return null;
+      clashSeen = A._currentClashes; A._flyToClash(id);
+      var rows = clashRows(), pos = rows.indexOf(id) + 1;
+      return { id: id, pos: pos, of: rows.length, text: 'Clash ' + pos + ' of ' + rows.length + ': ' + clsWord(c[2]) + ' and ' + clsWord(c[3]) + '.' };
+    }
+    async function clashOpen() {
+      if (!A._loadClashRules || !A._showClashMatrix || !W._shortcuts || !W._shortcuts.c || !A._clashRuleFor || !A._countClashesRtree) return { ok: false, text: 'The clash matrix is not available here.' };
+      if (!A._clashMatrixDiv) W._shortcuts.c();   // the Clash Matrix button's own fn (panels.js): loads the rules, opens the matrix
+      for (var i = 0; i < 50 && !A._clashMatrixDiv; i++) await wait(100);
+      if (!A._clashMatrixDiv) return { ok: false, text: String((A.status && A.status.textContent) || 'The clash matrix did not open.') };   // the viewer's own reason (2D mode, fewer than two disciplines)
+      var rules = A._currentClashRules || A._clashRules, storey = A._currentClashStorey;
+      try { await Promise.race([A._whenClashIndexReady('count', '*'), wait(180000).then(function () { throw new Error('The clash index is still being built.'); })]); } catch (e) { return { ok: false, text: e.message }; }
+      var cells = [].slice.call(A._clashMatrixDiv.querySelectorAll('[data-pair]')), pick = null, scanned = 0;   // the matrix's cells in ITS order; the first whose pair has clashes (its own count)
+      for (var k = 0; k < cells.length && !pick; k++) { var pr = String(cells[k].getAttribute('data-pair')).split('|'); if (!A._clashRuleFor(rules, pr[0], pr[1])) continue; scanned++;
+        var n = A._countClashesRtree(storey, rules, pr[0], pr[1]); if (n > 0) pick = { cell: cells[k], a: pr[0], b: pr[1], n: n }; }
+      if (!pick) { console.log('§FIND_TALK clash none scanned=' + scanned); return { ok: false, text: 'No clashes in this building.' }; }
+      var label = pick.a + ' vs ' + pick.b;
+      if (!(A._clashRevealActive && A._clashListDiv && A._currentClashPairLabel === label && clashRows().length)) {   // the pair's list is not on screen yet: tap its cell (a second tap on the SAME pair would page, so never re-tap)
+        pick.cell.click();
+        for (var j = 0; j < 1200 && !(A._currentClashPairLabel === label && A._clashListDiv && !A._clashListPending && clashRows().length); j++) await wait(100);
+      }
+      var rows = clashRows(); if (!rows.length) return { ok: false, text: 'The clash list did not open.' };
+      var f = clashFrame(rows[0]); console.log('§FIND_TALK clash pair ' + label + ' count=' + pick.n + ' rows=' + rows.length + ' first=' + rows[0]);
+      return f ? { ok: true, rows: rows.length, id: rows[0], pair: label, text: cap1(discWord(pick.a)) + ' and ' + discWord(pick.b) + '. ' + f.text } : { ok: false, text: 'The first clash could not be framed.' };
+    }
+    function cap1(t) { return String(t).charAt(0).toUpperCase() + String(t).slice(1); }
+    function rowsOnScreen() { return (T.suggestions() || []).map(function (sg) { return { t: sg.text, ok: !!sg.available }; }); }   // Find's own question rows, in the order on screen (what a finger taps)
+    function share() { if (!A.quickShare) return Promise.resolve({ ok: false, text: 'Share is not available here.' }); var clash = !!(A._currentClashes && A._currentClashes.length);
+      Promise.resolve().then(function () { return A.quickShare(); }).catch(function (e) { console.log('§FIND_TALK share_err ' + e.message); });   // not awaited: the OS sheet stays open until the person is done
+      return Promise.resolve({ ok: true, text: clash ? 'Sharing this clash.' : 'Sharing this view.' }); }
     var walkCb = null;   // the walk module's answer callback while its "Leave walk mode?" gate is up
-    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
+    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, listOpen: clashOpen, listRows: clashRows, listAt: clashAt, listFrame: clashFrame, rowsOnScreen: rowsOnScreen, share: share, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
       clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
       close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line, no "Tap Talk" hint (NL_VOICE D8)
     W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive()); }, bands: function () { return bandCache; }, total: total };

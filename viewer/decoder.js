@@ -151,9 +151,26 @@
       label: hits.map(h => h.label).join(' + '), count: hits.length, hits,
     };
   }
+  // G18 (8) rule 1: EVERY discipline the sentence names (distinct codes, in the order said) — "architecture and electrical" is both, never the first only.
+  //   code = the first (the single-discipline shape every caller already read); word = the words said, joined; codes / words = the lists.
   function extractDiscipline(tokens) {
-    for (const t of tokens) if (DISC_MAP[t]) return { code: DISC_MAP[t], word: t };
-    return null;
+    const codes = [], words = [];
+    for (const t of tokens) { const c = DISC_MAP[t]; if (c && codes.indexOf(c) < 0) { codes.push(c); words.push(t); } }
+    return codes.length ? { code: codes[0], word: words.join(' and '), codes, words } : null;
+  }
+  // a sentence naming ≥ 2 disciplines when the file holds only some (ctx.discCounts): query the held ones and CARRY the missing words so the answer says it
+  //   (never silently dropped). Nothing held → untouched (the honest "No results" of the whole sentence). A single discipline is untouched.
+  function heldDisc(disc, ctx) {
+    if (!disc || disc.codes.length < 2 || !ctx || !ctx.discCounts) return disc;
+    const has = c => (ctx.discCounts[c] || 0) > 0, ix = disc.codes.map((c, i) => i);
+    const held = ix.filter(i => has(disc.codes[i])), miss = ix.filter(i => !has(disc.codes[i]));
+    if (!miss.length || !held.length) return disc;
+    return { code: disc.codes[held[0]], word: held.map(i => disc.words[i]).join(' and '), codes: held.map(i => disc.codes[i]), words: held.map(i => disc.words[i]), missing: miss.map(i => disc.words[i]) };
+  }
+  // the ONE place a discipline becomes SQL: `discipline = ?` for one (byte-identical to before), `discipline IN (?, ?)` for several
+  function pushDisc(where, params, disc) {
+    if (disc.codes.length > 1) { where.push('discipline IN (' + disc.codes.map(() => '?').join(', ') + ')'); params.push(...disc.codes); }
+    else { where.push('discipline = ?'); params.push(disc.code); }
   }
   // ── storey targets the user named: numbers (incl. range), ground, roof, basement ──
   const WORDNUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -377,7 +394,7 @@
     const tokens = rawTokens.filter(w => !FILLER.has(w));
 
     const storey = extractStoreyClause(clean, ctx.storeys, ctx.storeyElev);
-    const disc = extractDiscipline(rawTokens);
+    const disc = heldDisc(extractDiscipline(rawTokens), ctx);
     const inStorey = storey ? storeyNameTokens(rawTokens, ctx.storeys) : new Set();   // G17 (1): a storey's own words are not element nouns
     const nouns = extractNouns(rawTokens.filter((t, i) => !inStorey.has(i)), M.classMap);
     // material filter, mined from the DB's own material_name words (NL_DECODER_GUARD I5)
@@ -420,7 +437,7 @@
     const fixNote = P.fixes.length ? '  (read ' + P.fixes.map(f => '"' + f[0] + '" as "' + f[1] + '"').join(', ') + ')' : '';
     // a typed slot that CONTRADICTS the selection is a question for the user, never a silent override
     if (S) {
-      if (cDisc && S.disciplines.length && S.disciplines.indexOf(cDisc.code) < 0)
+      if (cDisc && S.disciplines.length && cDisc.codes.some(c => S.disciplines.indexOf(c) < 0))
         return refuse('choose', 'Find has ' + S.disciplines.join('/') + ' selected but you typed ' + cDisc.word + ' — which one?',
           { choose: [{ label: 'keep the selection: ' + S.label, scope: true }, { label: 'ask building-wide: ' + cDisc.word, scope: false }] });
       if (cStorey && !cStorey.negate && cStorey.matched && S.storeys.length && !cStorey.matched.some(m => S.storeys.indexOf(m) >= 0))
@@ -429,6 +446,7 @@
     }
     const _d = decodePlan(text, ctx, { clean: cStorey && cStorey.byElev ? cClean.replace(RX_TOPFLOOR, ' ') : cClean, rawTokens, tokens, storey: cStorey, disc: cDisc, nouns: cNouns, mat: cMat, C, S, cmp, noMat });
     // an answered plan carries its parsed slots (plain data, never rows) so the NEXT question can be a follow-up; a breakdown has nothing to carry
+    if (_d && _d.kind !== 'none' && cDisc && cDisc.missing && _d.desc) _d.desc += ' (this file has no ' + cDisc.missing.join(' or ') + ')';   // G18 (8) rule 1: a named discipline the file lacks is SAID in the answer
     if (_d && _d.kind !== 'none' && _d.kind !== 'group' && _d.kind !== 'compare') _d.carry = { desc: _d.desc, clean: cClean, nouns: cNouns, storey: cStorey, disc: cDisc, mat: cMat };
     if (_d && _d.kind !== 'none' && L) _d.desc += ' (follow-up of: ' + L.desc + ')';
     if (_d && _d.kind !== 'none' && fixNote) _d.desc += fixNote;
@@ -444,7 +462,7 @@
       if (cmp.by === 'storey' && nouns) { sh.push(nouns.sql); sp.push(...nouns.params); bits.push(nouns.label); }
       if (cmp.by === 'noun' && storey) { sh.push(storey.sql); sp.push(...storey.params); bits.push(storey.label); }
       if (mat) { sh.push(mat.sql); sp.push(...mat.params); bits.push(mat.label); }
-      if (disc) { sh.push('discipline = ?'); sp.push(disc.code); bits.push(disc.word); }
+      if (disc) { pushDisc(sh, sp, disc); bits.push(disc.word); }
       if (S) { sh.push(S.sql); sp.push(...S.params); }
       const params = [];
       const sql = cmp.ops.map(o => { params.push(o.label, ...o.params, ...sp); return `SELECT ? AS label, ${C} AS count FROM elements_meta WHERE ` + [o.sql].concat(sh).join(' AND '); }).join(' UNION ALL ');
@@ -461,7 +479,7 @@
       const where = [], params = [], bits = [];
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); bits.push(nouns.label); }
       if (mat) { where.push(mat.sql); params.push(...mat.params); bits.push(mat.label); }
-      if (disc) { where.push('discipline = ?'); params.push(disc.code); bits.push(disc.word); }
+      if (disc) { pushDisc(where, params, disc); bits.push(disc.word); }
       if (storey) { where.push(storey.sql); params.push(...storey.params); bits.push(storey.label); }
       if (S) { where.push(S.sql); params.push(...S.params); }
       return { kind: 'group', unit: 'materials', desc: 'materials' + (bits.length ? ' of ' + bits.join(' ') : ''),
@@ -485,7 +503,7 @@
       const where = [], params = [];
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); }
       if (mat) { where.push(mat.sql); params.push(...mat.params); }
-      if (disc) { where.push('discipline = ?'); params.push(disc.code); }
+      if (disc) { pushDisc(where, params, disc); }
       if (S) { where.push(S.sql); params.push(...S.params); }
       const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
       const dim = wantsFloorRank ? 'storey' : 'ifc_class';
@@ -508,7 +526,7 @@
       const where = [], params = []; let scope = 'total building';
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); scope = nouns.label; }
       if (mat) { where.push(mat.sql); params.push(...mat.params); scope += ' ' + mat.label; }
-      if (disc) { where.push('discipline = ?'); params.push(disc.code); scope = disc.word; }
+      if (disc) { pushDisc(where, params, disc); scope = disc.word; }
       if (storey) { where.push(storey.sql); params.push(...storey.params); scope += ' ' + storey.label; }
       if (S) { where.push(S.sql); params.push(...S.params); }
       const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
@@ -525,7 +543,7 @@
       if (uom === 'M3' && ctx.canDeriveVolume && Array.isArray(ctx.qtoUoms) && ctx.qtoUoms.indexOf('M3') < 0) {
         const where = [], params = []; let scope = '';
         if (nouns) { where.push(nouns.sql); params.push(...nouns.params); scope = ' of ' + nouns.label; }
-        if (disc) { where.push('discipline = ?'); params.push(disc.code); scope = ' of ' + disc.word; }
+        if (disc) { pushDisc(where, params, disc); scope = ' of ' + disc.word; }
         if (storey) { where.push(storey.sql); params.push(...storey.params); scope += ' ' + storey.label; }
         if (S) { where.push(S.sql); params.push(...S.params); }
         return { kind: 'derived', dim: 'volume', uom, desc: `total volume${scope} (derived from the element meshes)`,
@@ -536,7 +554,7 @@
         return refuse('data', 'this building has no ' + dim + ' quantities' + (ctx.qtoUoms.length ? '' : ' (no quantity take-off in the file)') + ' — counts work, e.g. "how many ' + (nouns ? nouns.label.split(' + ')[0].replace(/s?$/, 's') : 'walls') + '"', { dim });
       const where = ['uom = ?'], params = [uom]; let scope = '';
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); scope = ' of ' + nouns.label; }
-      if (disc) { where.push('discipline = ?'); params.push(disc.code); scope = ' of ' + disc.word; }
+      if (disc) { pushDisc(where, params, disc); scope = ' of ' + disc.word; }
       if (storey) { where.push(storey.sql); params.push(...storey.params); scope += ' ' + storey.label; }
       if (S) { where.push(S.qsql); params.push(...S.qparams); }
       return { kind: 'qto', uom, dim, desc: `total ${dim}${scope}`,
@@ -548,7 +566,7 @@
       const where = [], params = [], descBits = [];
       if (nouns) { where.push(nouns.sql); params.push(...nouns.params); descBits.push(nouns.label); }
       if (mat) { where.push(mat.sql); params.push(...mat.params); descBits.push(mat.label); }
-      if (disc) { where.push('discipline = ?'); params.push(disc.code); descBits.push(disc.word); }
+      if (disc) { pushDisc(where, params, disc); descBits.push(disc.word); }
       if (storey) { where.push(storey.sql); params.push(...storey.params); descBits.push(storey.label); }
       if (!where.length && !S) return { kind: 'none', desc: 'no element/scope recognised in "' + clean + '"' };
       if (S) { where.push(S.sql); params.push(...S.params); }
@@ -695,6 +713,7 @@
     q('SELECT ifc_class, COUNT(*) FROM elements_meta GROUP BY ifc_class').forEach(r => { ctx.classCounts[r[0]] = r[1]; ctx.classes.push(r[0]); });
     q('SELECT storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY storey').forEach(r => { ctx.storeyCounts[r[0]] = r[1]; ctx.storeys.push(r[0]); });
     q('SELECT ifc_class, storey, COUNT(*) FROM elements_meta WHERE storey IS NOT NULL GROUP BY ifc_class, storey').forEach(r => { ctx.cellCounts[r[0] + '\u0001' + r[1]] = r[2]; });
+    q('SELECT discipline, COUNT(*) FROM elements_meta WHERE discipline IS NOT NULL GROUP BY discipline').forEach(r => { (ctx.discCounts = ctx.discCounts || {})[r[0]] = r[1]; });   // G18 (8) rule 1: which disciplines the file holds (an answer to two names says the missing one)
     ctx.materials = q('SELECT DISTINCT material_name FROM elements_meta WHERE material_name IS NOT NULL').map(r => r[0]);
     ctx.hasQto = q("SELECT 1 FROM sqlite_master WHERE name='qto_cache'").length > 0;
     ctx.qtoUoms = q('SELECT DISTINCT uom FROM qto_cache').map(r => r[0]);   // G7: [] = no take-off → said so
