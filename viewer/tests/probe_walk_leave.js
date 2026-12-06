@@ -76,9 +76,12 @@ const INIT = () => {
 
     if (need('W6')) {
     // ── W6 (F2): "Level 1" while walking: the camera does not move, the cue target follows ──
-    const k0 = await settleCam(); await say(L1); const k1 = await settleCam(), cueB = await waitCue(c => c.label === L1 && c.pose === 'walk');
-    ck('W6', dist(k0, k1) < 1e-6 && dir(k0, k1) < 1e-6 && cueB && cueB.label === L1 && cueB.pose === 'walk' && cnt(/§FIND_TALK frame skipped reason=walk/) >= 1,
-      'F2: WALKING, "' + L1 + '" said -> camera position moved ' + dist(k0, k1).toExponential(2) + ', view direction ' + dir(k0, k1).toExponential(2) + ' (both must be 0) · cue label ' + JSON.stringify(cueB && cueB.label) + ' pose=' + (cueB && cueB.pose) + ' dist ' + (cueB && cueB.distanceM) + ' · `§FIND_TALK frame skipped reason=walk` x' + cnt(/§FIND_TALK frame skipped reason=walk/) + ' · `§GROUP_ZOOM` lines since the walk began ' + logs.slice(logs.findIndex(l => /§WALK_EXIT|§FIND_OPEN_BESIDE_WALK/.test(l))).filter(l => /§GROUP_ZOOM/.test(l)).map(l => (/moved=\S+|\(no fly\)/.exec(l) || ['?'])[0]).join(','));
+    const k0 = await settleCam(), cueBefore = await pg.evaluate(() => APP.hudCue()); await say(L1); const k1 = await settleCam();
+    // the cue's target in walk mode = the NEAREST selected element (hud_cue.js chooseTarget, Step 1b): kind 'item', its guid inside the NEW selection, different from the target before
+    const cueB = await waitCue(c => c.pose === 'walk' && c.target && c.target.kind === 'item' && (!cueBefore || !cueBefore.target || c.target.id !== cueBefore.target.id));
+    const inSel = cueB && cueB.target ? await pg.evaluate(id => { const s = APP.findSelection(); return !!(s.set && s.set.has(id)) && /Level 1/.test(String(s.label)); }, cueB.target.id) : false;
+    ck('W6', dist(k0, k1) < 1e-6 && dir(k0, k1) < 1e-6 && cueB && cueB.pose === 'walk' && cueB.target.kind === 'item' && inSel && cnt(/§FIND_TALK frame skipped reason=walk/) >= 1,
+      'F2: WALKING, "' + L1 + '" said -> camera position moved ' + dist(k0, k1).toExponential(2) + ', view direction ' + dir(k0, k1).toExponential(2) + ' (both must be 0) · the cue re-targeted: before ' + JSON.stringify(cueBefore && cueBefore.target) + ' -> now target ' + JSON.stringify(cueB && cueB.target) + ' (inside the new "' + L1 + '" selection: ' + inSel + ') label ' + JSON.stringify(cueB && cueB.label) + ' pose=' + (cueB && cueB.pose) + ' dist ' + (cueB && cueB.distanceM) + ' · `§FIND_TALK frame skipped reason=walk` x' + cnt(/§FIND_TALK frame skipped reason=walk/) + ' · `§GROUP_ZOOM` lines since the walk began ' + logs.slice(logs.findIndex(l => /§WALK_EXIT|§FIND_OPEN_BESIDE_WALK/.test(l))).filter(l => /§GROUP_ZOOM/.test(l)).map(l => (/moved=\S+|\(no fly\)/.exec(l) || ['?'])[0]).join(','));
     }
 
     if (need('W3a', 'W3b', 'W3c')) {
