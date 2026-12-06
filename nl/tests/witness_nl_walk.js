@@ -11,6 +11,9 @@
 //   W7 "more" during the first round → the 4th choice is spoken next (as a keyword offer: "How many columns?")
 //   W9 (rule 1) a "repeat" says the item in FULL again; the verb alone when only the verb changes ("open Sales Order" → "new Sales Order" = "New?"); a different name in full; "new X" first = "Do you want to create a new X?"
 //   W10-W13 (§G18 (9)(c) follow-up 2 rule 5): "next" = "no" (walk choice) · "go" is HELD pending the owner (one consonant from "no"): while walking it is refused and runs nothing · at a FINAL gate ("Say yes to run …") only "yes" runs it; "next" / "go" cancel · "next" is in the recogniser phrases while walking, "go" is not
+//   PART D (2026-12-06, prompts/NL_VOICE.md D2) CHANGED three expectations, none deleted, and added W4b: while walking the recogniser hears only the walk words + the OFFERED choice + the any-time words, so
+//   (W4) saying the OFFERED term exactly runs it and ends the walk, and (W4b) a different list term is NOT heard while walking ("stop" first) · (W12) the final-gate rig offers the final term as the walk's choice ·
+//   (W13) the walking list is the walk words + the offered choice only (no other list term, no "number"), the idle list still holds every term and "number".
 //   W8 speaker off (canSpeak false) → walk() refuses, nothing is spoken
 //   MUT (red controls) o.mut='runOnNo' → W2's judge must FAIL (a choice ran on "no") · o.mut='longOffers' (every offer a full sentence, "Or say more.") → W1's and W9's judges must FAIL; else NOT-DETECTED → INCONCLUSIVE
 // VERDICT: §W-NL-WALK checks=9 fail=<n> red=<k>/3 verdict=PASS|FAIL|INCONCLUSIVE
@@ -39,9 +42,11 @@ function rig(o) {
   { const r = rig({ walkWait: 5000 }); await r.vc.walk(CH); await sleep(20); await r.vc.final('no'); await sleep(20); await r.vc.final('yes'); await sleep(20);
     res.W3 = JSON.stringify(r.asked) === JSON.stringify(['how many walls']) && r.said.indexOf('reply to how many walls') >= 0 && !r.vc.state().walking;
     S((res.W3 ? 'PASS' : 'FAIL') + ' W3 after "yes": ran ' + JSON.stringify(r.asked) + ' · spoken ' + JSON.stringify(r.said.slice(-1)) + ' · walking=' + r.vc.state().walking); }
-  { const r = rig({ walkWait: 5000 }); await r.vc.walk(CH); await sleep(20); await r.vc.final(EXTRA); await sleep(20);
-    res.W4 = JSON.stringify(r.asked) === JSON.stringify([EXTRA]) && !r.vc.state().walking;
-    S((res.W4 ? 'PASS' : 'FAIL') + ' W4 exact term "' + EXTRA + '": ran ' + JSON.stringify(r.asked) + ' · walking=' + r.vc.state().walking); }
+  { const r = rig({ walkWait: 5000 }); await r.vc.walk(CH); await sleep(20); await r.vc.final(CH[0]); await sleep(20); const r2 = rig({ walkWait: 5000 }); await r2.vc.walk(CH); await sleep(20); const k4 = await r2.vc.final(EXTRA); await sleep(20);
+    res.W4 = JSON.stringify(r.asked) === JSON.stringify([CH[0]]) && !r.vc.state().walking;
+    S((res.W4 ? 'PASS' : 'FAIL') + ' W4 the OFFERED term "' + CH[0] + '" said exactly: ran ' + JSON.stringify(r.asked) + ' · walking=' + r.vc.state().walking);
+    res.W4b = r2.asked.length === 0 && r2.vc.state().walking && k4.kind === 'refused';
+    S((res.W4b ? 'PASS' : 'FAIL') + ' W4b a list term that is NOT the offered one "' + EXTRA + '" is not heard while walking (D2: "stop" first): ran ' + r2.asked.length + ' · walking=' + r2.vc.state().walking); r2.vc.walk([]); }
   { const r = rig(); await r.vc.walk(CH); await sleep(5); await r.vc.final('stop'); const n = r.said.length; await sleep(200);
     res.W5 = !r.vc.state().walking && r.said.length === n && r.asked.length === 0;
     S((res.W5 ? 'PASS' : 'FAIL') + ' W5 "stop": spoken after stop ' + (r.said.length - n) + ' · walking=' + r.vc.state().walking); }
@@ -67,9 +72,9 @@ function rig(o) {
     res.W11 = r.asked.length === 0 && r.vc.state().walking && k.kind === 'refused';
     S((res.W11 ? 'PASS' : 'FAIL') + ' W11 "go" is HELD (not a walk word): ' + JSON.stringify(k) + ' · ran ' + r.asked.length + ' · walking=' + r.vc.state().walking); r.vc.walk([]); }
   const GATE = 'send it', gateRig = async () => {   // a FINAL term waits for "yes"; a walk is going on at the same time
-    const said = [], asked = [], core = { S: { base: {} }, flat: () => CH.concat([GATE]), consequenceOf: t => t === GATE ? 'final' : 'safe', sayOf: t => 'reply to ' + t.q, choicesNow: () => CH.slice() };
+    const said = [], asked = [], core = { S: { base: {} }, flat: () => CH.concat([GATE]), choicesNow: () => CH.slice(), consequenceOf: t => t === GATE ? 'final' : 'safe', sayOf: t => 'reply to ' + t.q, choicesNow: () => CH.slice() };
     const vc = V.create({ core, say: t => { said.push(t); return Promise.resolve(); }, ask: q => { asked.push(q); return Promise.resolve({ kind: 'answer', q }); }, log: () => {}, walkWait: 5000, canSpeak: () => true, walkWhen: () => false });
-    await vc.walk(CH); await sleep(10); await vc.final(GATE); await sleep(10); return { vc, said, asked }; };
+    await vc.walk([GATE].concat(CH)); await sleep(10); await vc.final(GATE); await sleep(10); return { vc, said, asked }; };   // D2: the final term is the OFFERED choice, said exactly
   { const ws = ['go', 'next', 'maybe']; let good = true; const det = [];
     for (const w of ws) { const r = await gateRig(); const pend = r.vc.state().pending === GATE; await r.vc.final(w); await sleep(10); const ok = pend && r.asked.length === 0 && r.vc.state().pending == null; det.push(w + ':' + (ok ? 'nothing ran' : 'RAN')); if (!ok) good = false; }
     const r = await gateRig(); await r.vc.final('yes'); await sleep(10); const yesRuns = JSON.stringify(r.asked) === JSON.stringify([GATE]); res.W12 = good && yesRuns;
@@ -78,11 +83,11 @@ function rig(o) {
     const core = { S: { base: {} }, flat: () => CH.slice(), consequenceOf: () => 'safe', sayOf: () => null, choicesNow: () => CH.slice(), grammarExtra: () => ['number', 'nine'] };
     const vc = V.create({ core, engine: eng, say: () => Promise.resolve(), ask: q => Promise.resolve({ kind: 'answer', q }), log: () => {}, walkWait: 5000, canSpeak: () => true, walkWhen: () => false });
     await vc.start(); const idle = phr.slice(); await vc.walk(CH); await sleep(20); const walking = phr.slice(); vc.walk([]); vc.stop();
-    res.W13 = walking.indexOf('next') >= 0 && walking.indexOf('go') < 0 && idle.indexOf('next') < 0 && walking.indexOf('number') >= 0 && idle.indexOf('number') >= 0 && CH.every(c => walking.indexOf(c) >= 0);
-    S((res.W13 ? 'PASS' : 'FAIL') + ' W13 recogniser phrases while walking include "next" (not "go"; idle: neither) and the app\'s grammarExtra words in both; n=' + walking.length); }
+    res.W13 = walking.indexOf('next') >= 0 && walking.indexOf('go') < 0 && idle.indexOf('next') < 0 && walking.indexOf('number') < 0 && idle.indexOf('number') >= 0 && walking.indexOf(CH[0]) >= 0 && CH.slice(1).every(c => walking.indexOf(c) < 0) && CH.every(c => idle.indexOf(c) >= 0);
+    S((res.W13 ? 'PASS' : 'FAIL') + ' W13 recogniser phrases while walking = the walk words incl. "next" (not "go") + the offered choice only (idle: every term + "number", no "next"); n=' + walking.length); }
   { const r = rig({ walkWait: 5000, mut: 'nextAsYes' }); await r.vc.walk(CH); await sleep(20); await r.vc.final('next'); await sleep(20);
     const det = !judgeW10(r); if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT nextAsYes: W10 judge ' + (det ? 'FAILS as it must' : 'passed') + ' · ran ' + JSON.stringify(r.asked)); r.vc.walk([]); }
-  const ks = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13'], fail = ks.filter(k => res[k] !== true).length;
+  const ks = ['W1', 'W2', 'W3', 'W4', 'W4b', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13'], fail = ks.filter(k => res[k] !== true).length;
   const v = red < 3 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
   S('§W-NL-WALK checks=' + ks.length + ' fail=' + fail + ' red=' + red + '/3 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1;
   setTimeout(() => process.exit(process.exitCode), 50);

@@ -17,8 +17,9 @@ let MUT = null, MUTAPPLIED = false; const MUTS = {   // source mutants of the SE
  const S = m => { out.push(m); console.log(m); }, sleep = ms => new Promise(r => setTimeout(r, ms));
 let fail = 0, checks = 0; const ck = (id, ok, m) => { checks++; if (!ok) fail++; S((ok ? 'PASS ' : 'FAIL ') + id + ' ' + m); return ok; };
 const INIT = () => {   // the test seam: a stub recogniser engine + a recording speaker
-  window.__said = []; window.__stub = { listening: false, cb: null };
-  window.__findTalkTest = { walkWait: 600000, say: t => { window.__said.push(t); return Promise.resolve(); },
+  window.__said = []; window.__cancels = 0; window.__stub = { listening: false, cb: null };
+  const say = t => { window.__said.push(t); return Promise.resolve(); }; say.cancel = () => { window.__cancels++; };   // NL_VOICE Part D D7: the speaker's cancel is the seam's too
+  window.__findTalkTest = { walkWait: 600000, say,
     engine: { name: 'stub', prepare: async () => true, start: async o => { window.__stub.cb = o; window.__stub.listening = true; }, stop() { window.__stub.listening = false; }, setPhrases: async () => {}, level: () => 0.5 + 0.4 * Math.sin(performance.now() / 90) } };
 };
 (async () => {
@@ -30,7 +31,7 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
   const ctx = await br.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' });
   await ctx.addInitScript(INIT);
   const pg = await ctx.newPage(), errs = [], logs = [];
-  pg.on('pageerror', e => errs.push(String(e.message))); pg.on('console', m => { const t = m.text(); if (/§FIND_TALK|§ASK_/.test(t)) logs.push(t); }); pg.on('dialog', d => d.dismiss());
+  pg.on('pageerror', e => errs.push(String(e.message))); pg.on('console', m => { const t = m.text(); if (/§FIND_TALK|§ASK_|§NL_VOICE (off|mic|line|listening|stop|hold)/.test(t)) logs.push(t); }); pg.on('dialog', d => d.dismiss());
   const openFind = async () => {
     await pg.goto(o + '/viewer/viewer.html?db=' + DB, { waitUntil: 'domcontentloaded', timeout: 120000 });
     for (let i = 0; i < 3000; i++) { if (await pg.evaluate(() => !!(window.APP && APP.guidMap && Object.keys(APP.guidMap).length > 0 && APP.streaming === false)).catch(() => false)) break; await sleep(100); }
@@ -111,13 +112,14 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
   await pg.click('#find-talk-dot'); await sleep(400);
   const f8 = await pg.evaluate(() => { const v = e => !!e && e.getClientRects().length > 0; clearInterval(window.__micT); const m = window.__mic; return { dot: v(document.getElementById('find-talk-dot')), listening: window.__stub.listening, phase: window.__findTalk.voice().state().phase, n: m.length, live: m.filter(x => x.L).length, blind: m.filter(x => x.L && !x.pill && !x.dot).length, sizes: [...new Set(m.map(x => x.size))] }; });
   ck('P8', !f8.dot && !f8.listening && f8.phase !== 'listening' && f8.live > 20 && f8.blind === 0, 'tap the dot → mic off (stub listening ' + f8.listening + ', phase ' + f8.phase + '), dot gone · sampled every 100 ms: ' + f8.n + ' samples, ' + f8.live + ' with the mic on, ' + f8.blind + ' with the mic on and neither pill nor dot visible · sizes seen ' + JSON.stringify(f8.sizes));
-  // P9 remembered per device: reload with the stored size audio → the panel comes up folded after the first open; a later explicit open restores it
+  // P9 remembered per device: reload with the stored size → the panel comes up folded after the first open; a later explicit open restores it.
+  //   NL_VOICE Part D D8 CHANGED the stored size from 'audio' to 'pill': the P8 dot tap turns the mic off, and audio-only folds back to the Talk pill FIRST so "Tap Talk" points at something visible (expectation changed, check kept)
   const stored = await pg.evaluate(() => localStorage.getItem('bim_find_talk_size_v1')); logs.length = 0;
   await openFind(); await sleep(1500);
   const f9 = await pg.evaluate(() => { const v = e => !!e && e.getClientRects().length > 0; return { size: window.__findTalk && window.__findTalk.size(), panel: v(document.getElementById('find-panel')), folded: document.getElementById('find-panel').classList.contains('ft-folded'), dot: v(document.getElementById('find-talk-dot')), inline: document.getElementById('find-panel').style.display }; });
   await pg.evaluate(() => APP.openFindPanel('')); await sleep(600);   // ONE click on the toolbar's Find opens it (folded = hidden, not 'shown')
   const f9b = await pg.evaluate(() => { const v = e => !!e && e.getClientRects().length > 0; return { size: window.__findTalk.size(), panel: v(document.getElementById('find-panel')), stored: localStorage.getItem('bim_find_talk_size_v1') }; });
-  ck('P9', stored === 'audio' && f9.size === 'audio' && f9.folded && !f9.panel && !f9.dot && f9b.size === 'open' && f9b.panel, 'stored "' + stored + '" → after reload + the first open: size ' + f9.size + ', Find panel folded ' + f9.folded + ' (inline display ' + f9.inline + ', visible ' + f9.panel + '), mic off so no dot ' + !f9.dot + ' · a later explicit open of Find restores: size ' + f9b.size + ', panel visible ' + f9b.panel + ', stored ' + f9b.stored);
+  ck('P9', stored === 'pill' && f9.size === 'pill' && f9.folded && !f9.panel && !f9.dot && f9b.size === 'open' && f9b.panel, 'stored "' + stored + '" → after reload + the first open: size ' + f9.size + ', Find panel folded ' + f9.folded + ' (inline display ' + f9.inline + ', visible ' + f9.panel + '), mic off so no dot ' + !f9.dot + ' · a later explicit open of Find restores: size ' + f9b.size + ', panel visible ' + f9b.panel + ', stored ' + f9b.stored);
   await pg.close(); await ctx.close();   // the first page's render loop would starve the P11 pages (software GL)
   // ── P11 (§G18 (9)(c) follow-up): a Find CATEGORY and the › ERP push by voice, on the real page ──
   //   P11a  A.findCategories() == the independent SQL (X of N) and each tree row's own label == the category's label
@@ -142,7 +144,8 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
     const waitMoved = async () => { for (let i = 0; i < 100 && !(await moved()); i++) await sleep(150); await settleSel(pg); };
     const tap = async c => { await pg.evaluate(() => document.getElementById('find-mode-find').click()); await sleep(150); const ok = await pg.evaluate(c0 => { if (APP._setTreeMode) APP._setTreeMode(c0.mode); const row = [...document.querySelectorAll('[data-find-parent]')].find(r => r.getAttribute('data-find-parent') === c0.value); if (!row) return false; window.__selTok = APP.findSelection().set; row.querySelector('span:nth-child(2)').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' })); return true; }, c);
       if (ok) await waitMoved(); const sn = await pg.evaluate(SNAP); await pg.evaluate(() => document.getElementById('find-mode-ask').click()); await sleep(150); return ok ? sn : null; };
-    const say = async c => { await pg.evaluate(() => { window.__said.length = 0; }); await mark(); await pg.evaluate(l => window.__stub.cb.final(l), c.label); await waitMoved(); for (let i = 0; i < 40 && !(await pg.evaluate(() => window.__said.length)); i++) await sleep(100);
+    const say = async c => { await pg.evaluate(() => window.__stub.cb.final('stop')); await pg.evaluate(() => { window.__said.length = 0; }); await mark();   // NL_VOICE D2: while the walk offers choices only the offered one is heard — changing topic = "stop" first
+     await pg.evaluate(l => window.__stub.cb.final(l), c.label); await waitMoved(); for (let i = 0; i < 40 && !(await pg.evaluate(() => window.__said.length)); i++) await sleep(100);
       return { sn: await pg.evaluate(SNAP), said: await pg.evaluate(() => window.__said.slice()) }; };
     // pass A: SAY every category in turn (each starts from the previous category's selection, so each one must really move it); pass B: TAP every category, walking back from a different one
     // (a warm-up tap of the first category first), so each tap also starts from another selection. 2N + 1 drills.
@@ -165,7 +168,7 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
   const p11push = async (pg, pl, cats) => {
     const R = {}, cnt = () => pl.filter(l => /§PROJ_PUSH project=/.test(l)).length, saidNow = () => pg.evaluate(() => window.__said.slice()), waitCnt = async n => { for (let i = 0; i < 400 && cnt() < n; i++) await sleep(150); };
     const waitSaid = async re => { for (let i = 0; i < 200; i++) { const s = await saidNow(); if (s.some(x => re.test(x))) return s; await sleep(150); } return saidNow(); };
-    const say = async t => pg.evaluate(x => window.__stub.cb.final(x), t);
+    const say = async t => { if (!/^(yes|no)$/.test(t)) await pg.evaluate(() => window.__stub.cb.final('stop')); return pg.evaluate(x => window.__stub.cb.final(x), t); };   // D2: "stop" first when changing topic (not before a yes / no)
     await pg.evaluate(() => { window.__said.length = 0; });
     await say(cats[0].label); await waitSaid(/elements|cost|selected/); await sleep(600);
     const bar0 = await pg.evaluate(SNAP); R.bar = bar0; R.said0 = (await saidNow())[0];
@@ -191,9 +194,30 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
   for (const [mut, what] of [['catWrong', 'a spoken category runs another category'], ['noGate', 'the push without the gate']]) { MUT = mut; MUTAPPLIED = false;
     const P = await mkPage(); const pg = P.g, pl = P.pl; const a = await p11a(pg); let det = false, why = '';
     if (mut === 'catWrong') { const r = await p11cat(pg, a.got.slice(0, 3)); det = r.bad.length > 0; why = r.bad.length + ' of 3 categories differ from the tap'; }
-    else { await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(l => window.__stub.cb.final(l), a.got.filter(c => c.mode === 'storey')[0].label); await sleep(3000); await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(() => window.__stub.cb.final('send to ERP')); await sleep(3000);
+    else { await pg.evaluate(() => window.__stub.cb.final('stop')); await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(l => window.__stub.cb.final(l), a.got.filter(c => c.mode === 'storey')[0].label); await sleep(3000); await pg.evaluate(() => window.__stub.cb.final('stop')); await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(() => window.__stub.cb.final('send to ERP')); await sleep(3000);
       const n = pl.filter(l => /§PROJ_PUSH project=/.test(l)).length; det = n > 0; why = 'one spoken "send to ERP" with no yes → ' + n + ' push line(s) (want 0)'; }
     checks++; if (!MUTAPPLIED || !det) fail++; S((MUTAPPLIED && det ? 'PASS' : 'FAIL') + ' RED P11-' + mut + ' (' + what + '): mutant applied ' + MUTAPPLIED + ' · the probe ' + (det ? 'FAILS as it must — ' + why : 'did NOT detect it (the probe judged nothing)')); await P.c.close(); MUT = null; }
+  // P12-P14 (NL_VOICE Part D, on the REAL page with the stub engine): D3 the miss line is SHOWN (#find-talk-line) and SPOKEN · D8 audio-only folds back to the pill BEFORE the stop line is spoken and shown · D7 a press cuts the speech, a hold listens, release sends
+    const dBlock = async () => { const P = await mkPage(); const g = P.g;
+    for (let i = 0; i < 100 && !(await g.evaluate(() => window.__stub.listening)); i++) await sleep(100);   // mkPage already tapped the pill: the mic is ON
+    await g.evaluate(() => window.__stub.cb.final('[unk]')); await sleep(300);
+    const m = await g.evaluate(() => ({ line: (document.getElementById('find-talk-line') || {}).textContent, shown: document.getElementById('find-talk-line') && getComputedStyle(document.getElementById('find-talk-line')).display !== 'none', said: window.__said.slice(-1)[0] }));
+    ck('P12', m.line === "Sorry, I didn't catch that. Say it again, or say help." && m.shown && m.said === m.line, 'D3 a miss said on the real page: line SHOWN ' + JSON.stringify(m.line) + ' (visible ' + m.shown + ') · SPOKEN ' + JSON.stringify(m.said));
+    await g.evaluate(() => { window.__findTalk.setSize('audio', 'probe'); }); await sleep(300);
+    const a0 = await g.evaluate(() => ({ phase: window.__findTalk.voice().state().phase, size: window.__findTalk.size(), dot: getComputedStyle(document.getElementById('find-talk-dot')).display, said: window.__said.length }));
+    await g.evaluate(() => document.getElementById('find-talk-dot').click()); await sleep(500);
+    const a1 = await g.evaluate(() => ({ size: window.__findTalk.size(), dot: getComputedStyle(document.getElementById('find-talk-dot')).display, line: document.getElementById('find-talk-line').textContent, said: window.__said.slice(-1)[0], listening: window.__stub.listening, pillVisible: !!document.getElementById('find-talk-float') && getComputedStyle(document.getElementById('find-talk-float')).display !== 'none' }));
+    S('  §PROBE P13 context: stubListening ' + (await g.evaluate(() => window.__stub.listening)) + ' · voice lines ' + JSON.stringify(P.pl.filter(l => /§NL_VOICE/.test(l)).slice(-8)));
+    ck('P13', a0.size === 'audio' && a0.dot !== 'none' && a1.size === 'pill' && a1.pillVisible && a1.line === 'Listening off. Tap Talk to speak again.' && a1.said === a1.line && !a1.listening, 'D8 audio-only: phase ' + a0.phase + ', dot shown (' + a0.dot + ') → tap the dot → size ' + a1.size + ' (pill visible ' + a1.pillVisible + ') · mic ' + (a1.listening ? 'ON' : 'off') + ' · line SHOWN ' + JSON.stringify(a1.line) + ' · SPOKEN ' + JSON.stringify(a1.said));
+    await g.evaluate(() => document.getElementById('find-talk-pill').click()); for (let i = 0; i < 100 && !(await g.evaluate(() => window.__stub.listening)); i++) await sleep(100);
+    const c0 = await g.evaluate(() => window.__cancels); await g.evaluate(() => { const p = document.getElementById('find-talk-pill'); p.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }); await sleep(60);
+    const c1 = await g.evaluate(() => ({ cancels: window.__cancels, held: window.__findTalk.voice().state().held })); await sleep(350);
+    await g.evaluate(() => { const p = document.getElementById('find-talk-pill'); p.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }); await sleep(100);
+    const c2 = await g.evaluate(() => ({ held: window.__findTalk.voice().state().held, listening: window.__stub.listening }));
+    ck('P14', c1.cancels === c0 + 1 && c1.held === true && c2.held === false && c2.listening === true, 'D7 hold-to-talk on the real pill: press → speech cancelled ' + (c1.cancels - c0) + '× at once, held=' + c1.held + ' · after the hold + release held=' + c2.held + ', mic still ' + (c2.listening ? 'ON' : 'off'));
+    await P.c.close(); };
+  if (process.env.P_ONLY === 'D') { await dBlock(); S('§P-FIND-TALK ONLY-D checks=' + checks + ' fail=' + fail); await br.close(); srv.close(); process.exit(fail ? 1 : 0); }
+  await dBlock();
   ck('P10', errs.length === 0, 'page errors: ' + errs.length + (errs.length ? ' ' + JSON.stringify(errs.slice(0, 3)) : ''));
   // RED CONTROL on the real page: find_talk.js served with the band's total = the largest class (not the building) → P2 must FAIL, else the probe judged nothing
   MUT = 'wrongTotal'; { const ctx2 = await br.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' }); const pg2 = await ctx2.newPage(), lg2 = []; pg2.on('console', m => { const t = m.text(); if (/§FIND_TALK ready/.test(t)) lg2.push(t); });

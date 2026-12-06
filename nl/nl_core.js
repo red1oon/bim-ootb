@@ -400,8 +400,8 @@
       var tapNode = via === 'from the menu';   // a tap on a NAMED node of the menu tree runs that node — an app entry that happens to be called "Menu" (the ERP's AD window) stays reachable; typed / spoken / chips get the keyword
       var kw = tapNode ? null : TC.keywordOf(q), cs = CLOSER.step(kw === 'close');   // §G18 (9)(b): the keyword words + the twice-close live in common/talk/talk_core.js
       if (cs === 'disarmed') log('§NL_TAB close disarmed by ' + JSON.stringify(q));
-      if (cs === 'armed') { log('§NL_TAB close armed'); return addTurn({ kind: 'info', q: q, via: via, text: 'Say it again to close everything.' }); }
-      if (cs === 'go') { var sentC = post({ type: 'close' }); log('§NL_TAB close go posted=' + !!sentC); return addTurn({ kind: 'close', q: q, via: via, text: 'Closing.' }); }
+      if (cs === 'armed') { log('§NL_TAB close armed'); return addTurn({ kind: 'info', q: q, via: via, text: TC.CLOSE_ARMED_TEXT }); }
+      if (cs === 'go') { var sentC = post({ type: 'close' }); log('§NL_TAB close go posted=' + !!sentC); return addTurn({ kind: 'close', q: q, via: via, text: TC.CLOSE_GO_TEXT }); }
       if (kw === 'menu') return addTurn({ kind: 'info', q: q, via: via, view: 'map', text: 'Here is the menu.' });
       if (kw === 'reset') { S.last = null; S.turn = 1; S.log = []; emit({ type: 'reset' }); return { kind: 'reset' }; }   // G18 (7): "reset" = start over
       if (!S.base) return addTurn({ kind: 'refusal', q: q, via: via, text: S.status === 'needs-file' ? 'No building yet: open the viewer with a building, or load a building file here.' : 'Still reading the building…' });

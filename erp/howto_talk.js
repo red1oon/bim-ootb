@@ -71,8 +71,8 @@
       q = String(q == null ? '' : q).trim(); if (!q) return null; var nt = o.mut === 'noNumber' ? null : TC.numberTerm(q); if (nt) { log('§ERP_TALK number ' + JSON.stringify(q) + ' -> ' + nt); q = nt; }   // follow-up 2 rule 2: "number nine nine …" is asked as #99…, the call a typed # makes
       var l = low(q), kw = TC.keywordOf(q), cs = CLOSER.step(kw === 'close');   // §G18 (9)(b): talk_core.js keywords + twice-close
       if (cs === 'disarmed') log('§ERP_TALK close disarmed');
-      if (cs === 'armed') { log('§ERP_TALK close armed'); return { kind: 'info', q: q, text: 'Say it again to close everything.' }; }
-      if (cs === 'go') { log('§ERP_TALK close go'); if (o.close) o.close(); return { kind: 'close', q: q, text: 'Closing.' }; }
+      if (cs === 'armed') { log('§ERP_TALK close armed'); return { kind: 'info', q: q, text: TC.CLOSE_ARMED_TEXT }; }
+      if (cs === 'go') { log('§ERP_TALK close go'); if (o.close) o.close(); return { kind: 'close', q: q, text: TC.CLOSE_GO_TEXT }; }
       if (kw === 'menu') { if (o.showMenu) o.showMenu(); log('§ERP_TALK menu'); return { kind: 'info', q: q, text: 'Here is the menu.' }; }
       if (kw === 'reset') { last = null; done = {}; if (o.clear) o.clear(); log('§ERP_TALK reset'); return { kind: 'reset', q: q }; }
       if (kw === 'what') { var now0 = choicesNow(), ch = now0.length ? now0 : flat().filter(function (t) { return KEYS.indexOf(t) < 0; });   /* rule 4: the choices of NOW; the menu names only when there are none */ return { kind: 'info', q: q, choices: ch, text: 'You can say a menu name.' }; }
@@ -113,6 +113,7 @@
       '#erp-talk-pill svg{width:14px;height:14px}#erp-talk-pill .wave{display:inline-flex;align-items:center;gap:2px;height:16px}' +
       '#erp-talk-pill .wave i{display:block;width:3px;height:16px;border-radius:2px;background:#8a949e;transform:scaleY(.2);will-change:transform}' +
       '#erp-talk-pill.listening{border-color:#1a73e8}#erp-talk-pill.listening .wave i{background:#1a73e8}#erp-talk-spk{background:none;border:0;padding:0 0 0 4px;color:inherit;cursor:pointer;display:inline-flex}' +
+      '#erp-talk-line{margin:0 0 6px;font-size:12px;color:#5f6b76;min-height:0}#erp-talk-line:empty{display:none}#erp-talk-line.warn{color:#b26a00}' +
       '#erp-talk-list{margin:0 0 6px;border:1px solid var(--idmp-border,#c9d1d9);border-radius:4px;max-height:230px;overflow:auto}#erp-talk-list:empty{display:none}' +
       '#erp-talk-list .r{display:flex;align-items:center;gap:6px;padding:3px 6px;font-size:12px;cursor:pointer}#erp-talk-list .r.sel,#erp-talk-list .r:hover{background:var(--idmp-hover,rgba(10,10,30,.06))}' +
       '.erp-band{flex:0 0 auto;width:10px;height:10px;border-radius:3px;background:#c9d1d9;box-sizing:border-box}.erp-band.act{background:none;border:2px solid currentColor}.erp-band.none{background:none;border:1px dashed #8a949e}' +
@@ -126,6 +127,7 @@
       '<span id="erp-talk-spk" role="button" aria-label="Speaker"><svg class="on" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path d="M16 9a5 5 0 0 1 0 6" /><path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg>' +
       '<svg class="off" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /><path d="m16.5 14.5 5-5" /><path d="m16.5 9.5 5 5" /></svg></span>';   // Lucide message-circle / volume-2 / volume-x, lucide-static 1.88.0, verbatim
     box.insertBefore(pill, qbox);
+    var lineEl = D.createElement('div'); lineEl.id = 'erp-talk-line'; lineEl.setAttribute('role', 'status'); lineEl.setAttribute('aria-live', 'polite'); pill.insertAdjacentElement('afterend', lineEl);   // NL_VOICE Part D D3 / D8: the line the voice speaks is shown here, word for word
     // ── §G18 (9)(a): list 1 under the box, the bands, the glow in the role's own menu tree, the card's actions as chips ──
     var TC = W.TalkCore || null, bands = null, listEl = D.createElement('div'), chipsEl = D.createElement('div'), sel = -1, shown = [];
     listEl.id = 'erp-talk-list'; listEl.setAttribute('role', 'listbox'); listEl.setAttribute('aria-label', 'Matching menu entries and how-tos'); qbox.insertAdjacentElement('afterend', listEl);
@@ -225,7 +227,7 @@
         if (mf) { try { mf.focus({ preventScroll: true }); } catch (e) { mf.focus(); } mf.classList.add('erp-talk-lit'); setTimeout(function () { mf.classList.remove('erp-talk-lit'); }, 1200); }
         console.log('§ERP_TALK menu focus=' + (mf ? 'idmp-menu-filter' : 'none')); },
       clear: function () { qbox.value = ''; var c = $('idmp-howto-card'); if (c) c.innerHTML = ''; },
-      close: function () { if (vc) vc.stop(); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 1200); } });
+      close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line ("Closing everything."), no "Tap Talk" hint (NL_VOICE D8); 2.2 s so it is heard
     W.__erpTalk = { facade: F, voice: function () { return vc; } };
     function listening() { var s = vc && vc.state ? vc.state() : null; return !!(s && s.phase === 'listening'); }
     function wave(t) { raf = 0; var on = listening(); pill.classList.toggle('listening', on); $('erp-talk-txt').textContent = on ? 'Listening' : 'Talk';
@@ -240,10 +242,12 @@
       return loading || (loading = (W.NLVoice ? Promise.resolve() : load('../nl/voice.js').then(function () { return load('../nl/voice_vosk.js'); })).then(function () {
         var V = W.NLVoice, VK = W.NLVoiceVosk, d = V.detect(W), useVosk = VK && VK.conf(W).modelUrl;
         var engine = useVosk ? VK.create({ window: W, spoken: V.spoken, log: function (s) { console.log(s); }, consent: function (x) { return Promise.resolve(W.confirm('Voice needs a one-time download of the English speech model (' + x.size + '). It is kept in this browser, so voice then works offline. Download now?')); } }) : null;
-        vc = V.create({ core: F, engine: engine, preferNative: true, SR: d.SR, SRPhrase: d.SRPhrase, say: V.speakWith(W, { log: function (s) { console.log(s); } }), canSpeak: spk, walkWhen: spk,
-          log: function (s) { console.log(s); }, ask: function (t) { return F.ask(t); }, unfold: function (t) { paintList(t); }, onState: function () { kick(); } });
-        W.__erpTalk.voiceReady = true; console.log('§ERP_TALK voice ready engine=' + (engine ? 'vosk' : 'webspeech')); return vc; }));
+        var sp = V.speakWith(W, { log: function (s) { console.log(s); } });   // NL_VOICE Part D D4 (volume + speed per device) + D7 (sp.cancel cuts the speech)
+        vc = V.create({ core: F, engine: engine, preferNative: true, SR: d.SR, SRPhrase: d.SRPhrase, say: sp, cancelSpeech: sp.cancel, canSpeak: spk, walkWhen: spk,
+          log: function (s) { console.log(s); }, ask: function (t) { return F.ask(t); }, unfold: function (t) { paintList(t); }, onState: function (e) { if (e && e.kind === 'line') { lineEl.textContent = e.text; lineEl.className = /^(miss|mic|silence)/.test(e.id) ? 'warn' : ''; console.log('§ERP_TALK line ' + JSON.stringify(e.text)); } kick(); } });
+        attachHold(); W.__erpTalk.voiceReady = true; console.log('§ERP_TALK voice ready engine=' + (engine ? 'vosk' : 'webspeech')); return vc; }));
     }
+    function attachHold() { if (!pill.__hold && W.NLVoice && W.NLVoice.holdToTalk) pill.__hold = W.NLVoice.holdToTalk(pill, { get: function () { return vc; }, ensure: ensure }); }   // NL_VOICE Part D D7: press cuts the speech, hold listens, release sends
     spkEl.addEventListener('click', function (e) { e.stopPropagation(); try { W.localStorage.setItem('bim_nl_speaker_v1', spk() ? 'off' : 'on'); } catch (x) { /* private mode */ } paintSpk(); if (vc && !spk()) vc.walk([]); });
     pill.addEventListener('click', function () { ensure().then(function (v) { var on = listening(); console.log('§ERP_TALK pill tap -> ' + (on ? 'stop' : 'start')); return Promise.resolve(on ? v.stop() : v.start()).then(kick, kick); }).catch(function (e) { console.log('§ERP_TALK voice_err ' + e.message); }); });
     // rule 4: a TYPED How To question is spoken while a voice session is on (the pill is Listening) and the speaker is on; with no session typing stays silent (extends NL_VOICE Part C rule 3)

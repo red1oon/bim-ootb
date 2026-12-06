@@ -4,6 +4,50 @@
 // (core.snap) and an unsnapped one never acts · the reply set is closed · a 'final' feature needs a spoken "yes".
 (function (root) {
   'use strict';
+  // ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // Part D (prompts/NL_VOICE.md "THE VOICE PACKAGE", owner decisions 2026-12-06). ONE vocabulary, ONE set of lines, for the NL tab, ERP How To and BIM Find ▸ Ask.
+  // D1: the spoken vocabulary = single words. Typed text keeps the old phrases (talk_core.js KEYS is unchanged).
+  var NATO = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima', 'mike', 'november', 'oscar', 'papa', 'quebec', 'romeo', 'sierra', 'tango', 'uniform', 'victor', 'whiskey', 'xray', 'yankee', 'zulu'];
+  var LETTER_OF = {}; NATO.forEach(function (w, i) { LETTER_OF[w] = String.fromCharCode(97 + i); });
+  var VOCAB = {
+    answer: ['yes', 'no', 'next', 'more', 'repeat', 'back', 'stop'],       // answering the app (next = no)
+    anytime: ['help', 'menu', 'clear', 'shutdown', 'thanks', 'thank you'], // any time
+    sound: ['louder', 'softer', 'slower', 'faster'],                       // "please" is ignored
+    digits: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'],   // after "number"
+    letters: NATO, letterCtl: ['back', 'done', 'stop']                      // only when offered
+  };
+  var DROPPED = ['go', 'reset', 'start over', 'what can i say', 'close all',   // the owner's five (D1): multi-word or sound-alike, gone from SPEECH (typing keeps them)
+    'help me'];   // + one found by the D2 confusable-pair measurement (witness_voice_pkg_vosk.js Q2): the NL tab's own term "help me" was heard for "help" (2 of 8 voices); typed it still works. ⛔ the owner names a single word for it (NL_VOICE.md RESULT)
+  var ANYTIME_ASK = { help: 'what can I say', menu: 'Menu', clear: 'reset', shutdown: 'shutdown' };   // the typed keyword each spoken any-time word asks the core (talk_core.js keywordOf)
+  // D3 + D8 + D4 + D6: the lines. Spoken AND shown, the same words on every surface.
+  var LINES = {
+    miss1: "Sorry, I didn't catch that. Say it again, or say help.", miss2: 'Still not clear. Try a quieter place, or type it.', letterOffer: 'Say out each letter?', letterGo: 'Say each letter, use alpha bravo charlie.',
+    silence: "I didn't hear anything.", mic: 'The microphone is not available. You can type instead.',
+    welcome: "You're welcome. Tap Talk when you want to speak again.", tapOff: 'Listening off. Tap Talk to speak again.', timeout: "I've stopped listening. Tap Talk to speak again.",
+    sound_louder: 'Louder.', sound_louder_max: "That's as loud as I can go. Turn up your device volume.", sound_softer: 'Softer.', sound_softer_max: "That's as soft as I can go.",
+    sound_slower: 'Slower.', sound_slower_max: "That's as slow as I can go.", sound_faster: 'Faster.', sound_faster_max: "That's as fast as I can go.", numberGo: 'Say the number.'
+  };
+  var FEW_LEFT = 3;                   // D6 "when a few names are left, the walk offers them": 3 (not owner-set)
+  var SILENCE_MS = 8000, IDLE_STOP_MS = 30000, HOLD_MS = 250;   // D3 line 3 / D8 time-out / D7 hold: named constants, not owner-set
+  // D5: the confidence below which a recognised word is a miss. MEASURED 2026-12-06 on 646 correct words of Kokoro CLEAN synthetic speech (8 voices, US + UK) through the small model: the lowest was 0.541, so 0.54
+  //   (nl/tests/witness_voice_pkg_vosk.js §VOICE_PKG_Q4; it fails if this constant stops matching the measurement). A FLOOR so correct words pass, not a filter of every error (under noise it refuses about a quarter of the
+  //   wrong words). Synthetic speech is an upper bound: re-measure on real voices (NL_VOICE.md "Later"). null = not measured → never rejects.
+  var CONF_MIN = 0.54;
+  // D4: speech volume / rate steps, remembered per device. Defaults = today's behaviour (volume 1, rate 1), so the first "louder" says the maximum line.
+  var VOL_STEPS = [0.2, 0.4, 0.6, 0.8, 1.0], RATE_STEPS = [0.7, 0.85, 1.0, 1.15, 1.3], PREF_KEY = 'bim_nl_voice_prefs_v1';
+  function devicePrefs(storage) {
+    var st = { vi: VOL_STEPS.length - 1, ri: 2 };
+    try { var r = storage && JSON.parse(storage.getItem(PREF_KEY) || 'null'); if (r && r.vi >= 0 && r.vi < VOL_STEPS.length && r.ri >= 0 && r.ri < RATE_STEPS.length) st = { vi: r.vi, ri: r.ri }; } catch (e) { /* unreadable: defaults */ }
+    function save() { try { if (storage) storage.setItem(PREF_KEY, JSON.stringify(st)); } catch (e) { /* private mode */ } }
+    return { vol: function () { return VOL_STEPS[st.vi]; }, rate: function () { return RATE_STEPS[st.ri]; }, index: function () { return { vol: st.vi, rate: st.ri }; },
+      step: function (w) {   // one step per word; atEnd = it was already at the limit (nothing changed)
+        var k = w === 'louder' || w === 'softer' ? 'vi' : 'ri', arr = k === 'vi' ? VOL_STEPS : RATE_STEPS, d = w === 'louder' || w === 'faster' ? 1 : -1, n = st[k] + d;
+        if (n < 0 || n >= arr.length) return { kind: k === 'vi' ? 'volume' : 'rate', value: arr[st[k]], index: st[k], atEnd: true };
+        st[k] = n; save(); return { kind: k === 'vi' ? 'volume' : 'rate', value: arr[n], index: n, atEnd: false }; } };
+  }
+  var PREFS = []; function prefsFor(storage) { for (var i = 0; i < PREFS.length; i++) if (PREFS[i][0] === storage) return PREFS[i][1]; var p = devicePrefs(storage); PREFS.push([storage, p]); return p; }
+  function tryRequire() { try { return require('../common/talk/talk_core.js'); } catch (e) { return null; } }
+
   function create(o) {
     var core = o.core, SR = o.SR || null, SRPhrase = o.SRPhrase || null, lang = o.lang || 'en-US';
     var log = o.log || function () {}, onState = o.onState || function () {};
@@ -12,9 +56,18 @@
     var unfold = o.unfold || null;
     var canSpeak = o.canSpeak || function () { return true; };   // Part C: the speaker toggle (off = nothing is spoken)
     var walkWhen = o.walkWhen || function () { return false; };   // G18 (5) rule 5: walk the choices only when the panel is a pill (the screen is not there)
-    var WALK_WAIT = o.walkWait != null ? o.walkWait : 2500,   /* 2.5 s: the film take found 1.6 s tight for a reply such as "show slabs" (recogniser final after the speech + silence) */ WALK_ROUND = 3, WALK_WORDS = ['yes', 'no', 'stop', 'more', 'repeat', 'back', 'next'], WALK_ALIAS = { next: 'no' };   // §G18 (9)(c) follow-up 2 rule 5: next = no for a walk choice ("go" = yes is HELD pending the owner: one consonant from "no"; a final gate stays closed: only "yes" runs it)
-    var A = { phase: 'idle', reason: null, pending: null, rec: null, muted: false, walk: null };
-    function off(reason) { A.phase = 'off'; A.reason = reason; log('§NL_VOICE off reason=' + reason); onState({ kind: 'off', reason: reason }); return false; }
+    var talkCore = o.talk || (root && root.TalkCore) || (typeof require === 'function' ? tryRequire() : null);
+    var prefs = o.prefs || prefsFor(typeof localStorage !== 'undefined' ? localStorage : null), confMin = o.confMin != null ? o.confMin : CONF_MIN;   // Part D D4 (volume + speed, per device) · D5 (the threshold: a named constant, see its comment)
+    var timing = { silence: o.silenceMs != null ? o.silenceMs : SILENCE_MS, idleStop: o.idleStopMs != null ? o.idleStopMs : IDLE_STOP_MS, hold: o.holdMs != null ? o.holdMs : HOLD_MS };
+    var WALK_WAIT = o.walkWait != null ? o.walkWait : 2500,   /* 2.5 s: the film take found 1.6 s tight for a reply such as "show slabs" (recogniser final after the speech + silence) */ WALK_ROUND = 3, WALK_WORDS = VOCAB.answer.slice(), WALK_ALIAS = { next: 'no' };   // §G18 (9)(c) follow-up 2 rule 5: next = no for a walk choice ("go" = yes is HELD pending the owner: one consonant from "no"; a final gate stays closed: only "yes" runs it)
+    var A = { phase: 'idle', reason: null, pending: null, rec: null, muted: false, walk: null, misses: 0, letterOffer: false, letters: null, number: false, held: false, holdWas: false, sil: 0 };
+    // Part D D3 / D8: a line is SHOWN (onState 'line') and SPOKEN (when the speaker is on); the same words on every surface (LINES, below)
+    function showLine(id, text) { text = text || LINES[id]; log('§NL_VOICE line id=' + id + ' ' + JSON.stringify(text)); onState({ kind: 'line', id: id, text: text }); return text; }
+    async function lineSay(id, text) { text = showLine(id, text); await speak(text); return text; }
+    var MIC_REASON = /microphone|not-allowed|audio-capture|service-not-allowed|no-microphone-api/i;
+    function off(reason) { var wasOn = A.phase === 'listening'; A.phase = 'off'; A.reason = reason; clearTimeout(A.sil); log('§NL_VOICE off reason=' + reason); onState({ kind: 'off', reason: reason });
+      if (wasOn || MIC_REASON.test(String(reason))) { onState({ kind: 'mic-off', why: 'mic', line: LINES.mic }); lineSay('mic').catch(function () {}); }   // D3 line 4 / D8: the microphone lost or blocked
+      return false; }
     function norm(t) { return String(t == null ? '' : t).toLowerCase().replace(/[?.!,;:'"]/g, ' ').replace(/\s+/g, ' ').trim(); }
 
     // Gate: the recogniser must be PROVABLY on-device. Nothing here ever sets processLocally = false.
@@ -34,7 +87,7 @@
       return true;
     }
     function bias(rec) {   // the current list 2 as contextual biasing phrases, when the browser supports it
-      var L = core.flat().concat(extra());
+      var L = phrasesNow();   // Part D D1: the speech list of this moment (single words), not the typed list
       if (!SRPhrase || !('phrases' in rec)) { log('§NL_VOICE phrases=unsupported list2=' + L.length); return false; }
       try { rec.phrases = L.map(function (t) { return new SRPhrase(t, 5.0); }); log('§NL_VOICE phrases n=' + L.length + ' set=true'); return true; }
       catch (e) { log('§NL_VOICE phrases n=' + L.length + ' set=false err=' + (e && e.name || e)); return false; }
@@ -58,40 +111,63 @@
       rec.onresult = function (e) {
         for (var i = e.resultIndex; i < e.results.length; i++) {
           var r = e.results[i], tx = r[0] && r[0].transcript || '';
-          if (r.isFinal) api.final(tx); else api.interim(tx);
+          if (r.isFinal) api.final(tx); else api.interim(tx);   // Web Speech: no per-word confidence is measured, so D5 does not apply (logged once per final)
         }
       };
       rec.onerror = function (e) { var c = e && e.error || 'unknown'; if (c === 'no-speech' || c === 'aborted') return; off('error:' + c); };
-      rec.onend = function () { if (A.phase === 'listening') { A.phase = 'idle'; onState({ kind: 'stopped' }); } };
+      rec.onend = function () { if (A.phase === 'listening') { A.phase = 'idle'; onState({ kind: 'stopped' }); endMic('timeout'); } };   // the browser's own recogniser ended by itself = a time-out (D8)
       A.rec = rec;
       try { rec.start(); } catch (e) { return off('start-threw:' + (e && e.name || e)); }
-      A.phase = 'listening'; log('§NL_VOICE listening lang=' + lang + ' processLocally=' + rec.processLocally); onState({ kind: 'listening' });
+      A.phase = 'listening'; A.misses = 0; log('§NL_VOICE listening lang=' + lang + ' processLocally=' + rec.processLocally); onState({ kind: 'listening' }); armSilence();
       return true;
     }
     async function startEngine() {
       var E = o.engine, r;
       try { r = await E.prepare({ onState: onState, log: log }); } catch (e) { return off('prepare-threw:' + (e && e.message || e)); }
       if (r !== true) return off(r || 'engine-not-ready');
-      try { await E.start({ phrases: phrasesNow(), interim: function (t) { api.interim(t); }, final: function (t) { return api.final(t); }, error: function (c) { off('error:' + c); } }); }
+      try { await E.start({ phrases: phrasesNow(), interim: function (t) { api.interim(t); }, final: function (t, words) { return api.final(t, words); }, error: function (c) { off('error:' + c); } }); }
       catch (e) { return off('start-threw:' + (e && e.message || e)); }
-      A.phase = 'listening'; log('§NL_VOICE listening engine=' + (E.name || 'engine') + ' phrases=' + phrasesNow().length); onState({ kind: 'listening' }); return true;
+      A.phase = 'listening'; A.misses = 0; A.silenced = false; log('§NL_VOICE listening engine=' + (E.name || 'engine') + ' phrases=' + phrasesNow().length); onState({ kind: 'listening' }); armSilence(); return true;
     }
     function extra() { return core.grammarExtra ? core.grammarExtra() || [] : []; }   // §G18 (9)(c) follow-up 2 rule 2: words the recogniser must hear that are NOT list-2 terms (ERP: "number" + the digit words) — never snapped to, never run alone
-    function phrasesNow() { return A.pending ? ['yes', 'no'] : A.walk ? core.flat().concat(WALK_WORDS, extra()) : core.flat().concat(extra()); }   // walking: + yes / no / stop / more / repeat / back   // the per-turn short list; only yes/no while a final action waits
+    // ── Part D D1 + D2: the SPOKEN vocabulary is single words, and the list heard at one moment is the narrowest one for that moment. Typed text keeps the old phrases (core.flat() is untouched);
+    //    the speech list = core.flat() minus the dropped phrases (speechTerms) + the single words of the moment. ──
+    function speechTerms() { return core.flat().filter(function (t) { var n = norm(t); return DROPPED.indexOf(n) < 0 && VOCAB.anytime.indexOf(n) < 0; }); }   // the any-time words are added by phrasesNow, not twice
+    function offered() { var W = A.walk; return W && W.list[Math.min(W.i, W.list.length - 1)] || null; }
+    function soundPhrases() { var o2 = []; VOCAB.sound.forEach(function (w) { o2.push(w, w + ' please'); }); return o2; }
+    function numberWords() { return extra().filter(function (w) { return w !== 'number'; }); }
+    function phrasesNow() {   // D2: one list per moment
+      if (A.pending) return ['yes', 'no'];                                                      // a final step pending → yes / no only
+      if (A.letters) return VOCAB.letters.concat(VOCAB.letterCtl);                              // letter mode → the NATO words + back + done + stop
+      if (A.number) return numberWords().concat(['stop']);                                      // after "number" → digits + stop only, until the number is done
+      var any = VOCAB.anytime.concat(soundPhrases());
+      if (A.walk) { var f = offered(); return WALK_WORDS.concat(f != null ? [f] : [], any); }   // walking → the walk words + the offered choice + the any-time words (changing topic = "stop" first)
+      return speechTerms().concat(any, extra(), A.letterOffer ? ['yes', 'no'] : []);
+    }
     async function refresh() { if (o.engine && !A.native && A.phase === 'listening' && o.engine.setPhrases) { var p = phrasesNow(); await o.engine.setPhrases(p); log('§NL_VOICE phrases n=' + p.length + ' set=true turn'); } }
-    function stop() { if (o.engine && !A.native && o.engine.stop) { try { o.engine.stop(); } catch (e) { /* already stopped */ } } if (A.rec) { try { A.rec.stop(); } catch (e) { /* already stopped */ } } if (A.phase === 'listening') A.phase = 'idle'; }
-    function interim(text) { if (A.muted) return; if (unfold) unfold(text); onState({ kind: 'interim', text: text }); }
-    async function speak(text) { if (!text || !canSpeak()) return; log('§NL_VOICE say ' + JSON.stringify(text)); A.muted = true; try { await say(text); } finally { A.muted = false; } }
+    function stop() { clearTimeout(A.sil); if (o.engine && !A.native && o.engine.stop) { try { o.engine.stop(); } catch (e) { /* already stopped */ } } if (A.rec) { try { A.rec.stop(); } catch (e) { /* already stopped */ } } if (A.phase === 'listening') A.phase = 'idle'; }
+    // Part D D8: whenever the microphone goes off, the reason's line is shown and spoken — so the person is told how to turn it on again. Audio-only surfaces fold back to the Talk pill FIRST (onState 'mic-off').
+    var END = { tap: 'tapOff', thanks: 'welcome', timeout: 'timeout', mic: 'mic' };
+    async function endMic(why) { var id = END[why]; if (!id) return; clearTimeout(A.sil); onState({ kind: 'mic-off', why: why, line: LINES[id] }); log('§NL_VOICE mic off why=' + why); await lineSay(id); }
+    // D3 line 3 / D8 time-out: silence after listening starts → "I didn't hear anything."; a longer silence → the mic stops (with its line). Never while the walk or the app's own voice runs.
+    function armSilence() { clearTimeout(A.sil); if (A.phase !== 'listening' || A.walk || A.muted || A.held) return;
+      var t = A.sil = setTimeout(function () { if (A.silenced) { if (A.phase !== 'listening') return; stop(); endMic('timeout'); } else onSilence(); }, A.silenced ? timing.idleStop : timing.silence); if (t && t.unref) t.unref(); }   // the silence line once; a longer silence after it stops the mic (with its line)
+    async function onSilence() { if (A.phase !== 'listening' || A.walk || A.muted || A.held) return; A.silenced = true; await lineSay('silence'); }
+    function interim(text) { if (A.muted) return; A.silenced = false; armSilence(); if (unfold) unfold(text); onState({ kind: 'interim', text: text }); }
+    async function speak(text) { if (!text || !canSpeak()) return; log('§NL_VOICE say ' + JSON.stringify(text)); A.muted = true; try { await say(text); } finally { A.muted = false; armSilence(); } }
+    function cancelSpeech() { try { if (o.cancelSpeech) o.cancelSpeech(); else if (say && say.cancel) say.cancel(); } catch (e) { /* none */ } }
     // ── G18 (5) rule 5: the walk — "Do you wish to <choice>?" one at a time, a listening pause after each; "no" = next, "yes" = run it, an exact term = run that,
     //    "stop" = end, "more" = the next 3, "repeat" / "back" = this / the previous one. Half-duplex: the recogniser hears only in the pauses (A.muted while speaking). ──
-    function walkEnd(why) { if (!A.walk) return; clearTimeout(A.walk.timer); log('§NL_VOICE walk end ' + why); A.walk = null; refresh().catch(function () {}); }
+    function walkEnd(why) { if (!A.walk) return; clearTimeout(A.walk.timer); log('§NL_VOICE walk end ' + why); A.walk = null; refresh().catch(function () {}); armSilence(); }
     async function walkSay() {
       var W = A.walk; if (!W) return; clearTimeout(W.timer);
       if (W.i >= W.list.length) { walkEnd('list done'); return; }
-      if (W.i > 0 && W.i % WALK_ROUND === 0 && !W.moreAsked) { W.moreAsked = true; await speak(W.list.length > W.i ? (o.mut === 'longOffers' ? 'Or say more.' : 'More?') : ''); W.timer = setTimeout(function () { walkEnd('no reply'); }, WALK_WAIT * 2); return; }   // compact: "Or say more." → "More?" (§G18 (4b) follow-up rule 1)
+      if (W.i > 0 && W.i % WALK_ROUND === 0 && !W.moreAsked) { W.moreAsked = true; await speak(W.list.length > W.i ? (o.mut === 'longOffers' ? 'Or say more.' : 'More?') : ''); if (A.held) return; W.timer = setTimeout(function () { walkEnd('no reply'); }, WALK_WAIT * 2); return; }   // compact: "Or say more." → "More?" (§G18 (4b) follow-up rule 1)
       W.moreAsked = false; var item = W.list[W.i];
       await speak(offerLine(item, W.last, !W.spoken)); W.spoken = true; W.last = item; log('§NL_VOICE walk ask ' + (W.i + 1) + '/' + W.list.length + ' ' + JSON.stringify(item));
       if (A.walk !== W) return;
+      refresh().catch(function () {});   // D2: the list of this moment holds the choice just offered
+      if (A.held) return;   // D7: a hold cut the speech; the release decides (holdEnd resumes the walk when nothing was said)
       W.timer = setTimeout(function () { if (A.walk === W) { W.i++; walkSay(); } }, WALK_WAIT);
     }
     // COMPACT OFFERS (owner 2026-12-05: "more compact sentencing. Even mere keywords during repeats", NLP_GUIDED_CATEGORIES.md §G18 (4b) follow-up rules 1-2).
@@ -129,7 +205,8 @@
       if (turn && core.sayOf) await speak(core.sayOf(turn));
       onState({ kind: 'ran', term: t });
       if (turn && turn.confirm) { A.pending = turn.confirm; log('§NL_VOICE confirm pending ' + JSON.stringify(turn.confirm) + ' (asked by the reply)'); onState({ kind: 'confirm', term: turn.confirm }); return turn; }   // §G18 (9)(c) follow-up: a reply may itself ask for a yes (Find's "Push again?"): only yes / no until answered, the walk waits
-      if (walkWhen() && core.choicesNow) walk(core.choicesNow(12));
+      if (A.held) A.resumeWalk = true;   // D7: the person pressed to interrupt: the release decides whether the walk goes on
+      else if (walkWhen() && core.choicesNow) walk(core.choicesNow(12));
       return turn;
     }
     // STRICT voice match (2026-12-05, found by the Part 2 film take: "Make the slabs blue" came back from the closed grammar as "many the slabs" and the
@@ -138,35 +215,104 @@
     function near1w(a, b) { if (a === b) return true; if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false; var i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
       if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2)); return a.length > b.length ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i); }
     function strict(heard) { var h = norm(spoken(heard)).split(' ').filter(Boolean), hit = null, n = 0;   // both sides in the SAME spoken form ("level 1" = "level one")
-      core.flat().forEach(function (t) { var w = norm(spoken(t)).split(' ').filter(Boolean); if (w.length !== h.length) return; for (var i = 0; i < w.length; i++) if (!near1w(w[i], h[i])) return; if (hit !== t) { n++; hit = t; } });
+      speechTerms().forEach(function (t) { var w = norm(spoken(t)).split(' ').filter(Boolean); if (w.length !== h.length) return; for (var i = 0; i < w.length; i++) if (!near1w(w[i], h[i])) return; if (hit !== t) { n++; hit = t; } });
       return n === 1 ? hit : null; }
     function exact(heard) {   // the heard words ARE the spoken form of exactly one list-2 term ("auto pivot" = "Auto-Pivot", "level one" = "Level 1")
       var h = spoken(heard), hit = []; if (!h) return null;
-      core.flat().forEach(function (t) { if (hit.indexOf(t) < 0 && spoken(t) === h) hit.push(t); });
+      speechTerms().forEach(function (t) { if (hit.indexOf(t) < 0 && spoken(t) === h) hit.push(t); });
       return hit.length === 1 ? hit[0] : null;
     }
-    async function final(text) {
-      var r = await final1(text); try { await refresh(); } catch (e) { log('§NL_VOICE phrases_err ' + (e && e.message || e)); } return r;
+    async function final(text, words) {
+      var r = await final1(text, words); try { await refresh(); } catch (e) { log('§NL_VOICE phrases_err ' + (e && e.message || e)); } return r;
     }
-    async function final1(text) {
+    // ── Part D D5: a recognised word whose confidence is below CONF_MIN is a MISS, never snapped to the nearest list word. words = [{word, conf}] from the engine (vosk-browser setWords); the browser's own
+    //    recogniser gives none (unmeasured → D5 does not apply to it). ──
+    function lowConf(words) {
+      if (!words || !words.length || o.mut === 'noConf') return null; var lo = null;
+      words.forEach(function (x) { if (x && x.word !== '[unk]' && typeof x.conf === 'number' && (lo == null || x.conf < lo.conf)) lo = x; });
+      return lo && confMin != null && lo.conf < confMin ? lo : null;
+    }
+    // ── Part D D3: a miss is spoken AND shown, nothing runs. Second miss in a row also offers letter mode (D6). ──
+    async function miss(why, heard) {
+      A.misses++; var two = A.misses >= 2, offer = two && !A.letterDeclined && !A.letters && !A.pending; if (o.mut === 'lettersNever') offer = false;
+      var id = two ? 'miss2' : 'miss1', txt = LINES[id] + (offer ? ' ' + LINES.letterOffer : ''); if (offer) A.letterOffer = true;
+      log('§NL_VOICE miss n=' + A.misses + ' why=' + why + ' heard=' + JSON.stringify(heard || ''));
+      onState({ kind: 'refused', heard: heard || '(words outside the list)', why: why });
+      await lineSay(id, txt);
+      if (A.walk && !A.held) walkSay();   // the walk offers the same choice again
+      return { kind: 'refused', why: why };
+    }
+    function ok() { A.misses = 0; A.letterDeclined = false; }
+    // ── Part D D6: letter mode (the NATO alphabet). The letters go into the box like typing and narrow the list; when FEW_LEFT names are left, the walk offers them. ──
+    function narrow(buf) { var terms = speechTerms(); if (talkCore && talkCore.narrowTerms) return talkCore.narrowTerms(buf, terms, 9) || []; return terms.filter(function (t) { return norm(t).split(' ').some(function (x) { return x.indexOf(buf) === 0; }); }).slice(0, 9); }
+    async function lettersStart() { A.letterOffer = false; A.letters = { buf: '' }; ok(); log('§NL_VOICE letters start'); onState({ kind: 'letters', buf: '' }); await lineSay('letterGo'); }
+    function lettersEnd(why) { var b = A.letters && A.letters.buf; A.letters = null; log('§NL_VOICE letters end ' + why + ' buf=' + JSON.stringify(b || '')); onState({ kind: 'letters-end', why: why, buf: b || '' }); }
+    async function lettersHeard(w, heard) {
+      var L = A.letters;
+      if (w === 'stop') { if (unfold) unfold(''); lettersEnd('stop'); return { kind: 'letters-stop' }; }
+      if (w === 'done') { lettersEnd('done'); return { kind: 'letters-done', buf: L.buf }; }
+      if (w === 'back') L.buf = L.buf.slice(0, -1);
+      else if (LETTER_OF[w]) L.buf += LETTER_OF[w];
+      else return miss('letter', heard);
+      ok(); if (o.mut !== 'lettersNoBox') { if (unfold) unfold(L.buf); onState({ kind: 'interim', text: L.buf }); }
+      var names = L.buf && o.mut !== 'lettersNoNarrow' ? narrow(L.buf) : [];
+      log('§NL_VOICE letters buf=' + JSON.stringify(L.buf) + ' left=' + names.length);
+      if (names.length && names.length <= FEW_LEFT) { lettersEnd('few-left'); await walk(names); return { kind: 'letters-walk', names: names }; }
+      return { kind: 'letters', buf: L.buf };
+    }
+    // ── Part D D2: after "number" the list is digits + stop only, until the number is done (the first final that holds digits). ──
+    async function numberHeard(w, heard) {
+      if (w === 'stop') { A.number = false; log('§NL_VOICE number stop'); return { kind: 'number-stop' }; }
+      var t = core.openTerm ? (core.openTerm(heard) || core.openTerm('number ' + heard)) : null; if (t == null) return miss('number', heard);   // a whole "number …" utterance still parses (a recogniser without the narrowed grammar)
+      A.number = false; ok(); log('§NL_VOICE number ' + JSON.stringify(heard) + ' -> ' + JSON.stringify(t)); walkEnd('number'); await runTerm(t); return { kind: 'ran', term: t };
+    }
+    // ── Part D D4: louder / softer / slower / faster step the speech of the NEXT reply by exactly one step ("please" ignored); at the end of the range the line says so. ──
+    async function soundHeard(w) {
+      var r = o.mut === 'volJump' ? (prefs.step(w), prefs.step(w)) : prefs.step(w); log('§NL_VOICE sound ' + w + ' ' + r.kind + '=' + r.value + ' step=' + r.index + (r.atEnd ? ' at-limit' : ''));
+      await lineSay('sound_' + w + (r.atEnd ? '_max' : '')); return { kind: 'sound', word: w, result: r };
+    }
+    async function final1(text, words) {
       if (A.muted) return { kind: 'muted' };
       var unk = /\[unk\]/i.test(String(text || '')), heard = heardForm(text); if (!heard && !unk) return { kind: 'empty' };   // [unk] = a word outside the list: never silent, never acted on
+      A.silenced = false; armSilence();
+      var lc = lowConf(words); if (lc) { log('§NL_VOICE lowconf word=' + JSON.stringify(lc.word) + ' conf=' + lc.conf + ' < ' + confMin + ' heard=' + JSON.stringify(heard)); return miss('lowconf', heard); }
+      var w1 = norm(heard).replace(/\s+please$/, ''), plain = norm(heard);
       if (A.pending) {   // closed reply set while a final action waits: only "yes" runs it; anything else cancels
         var p = A.pending; A.pending = null;
-        if (!unk && norm(heard) === 'yes') { log('§NL_VOICE confirm yes ' + JSON.stringify(p)); await runTerm(p); return { kind: 'ran', term: p }; }
+        if (!unk && norm(heard) === 'yes') { log('§NL_VOICE confirm yes ' + JSON.stringify(p)); ok(); await runTerm(p); return { kind: 'ran', term: p }; }
         log('§NL_VOICE confirm cancel heard=' + JSON.stringify(heard)); if (core.cancelOf) { var ct = await core.cancelOf(p); if (ct) await speak(ct); }   // the app's own Cancel (Find's "Push again?" prompt)
         onState({ kind: 'cancelled', heard: heard }); return { kind: 'cancelled' };
       }
-      if (A.walk && !unk && WALK_WORDS.indexOf(norm(heard)) >= 0) { var ww = norm(heard), wm = o.mut === 'nextAsYes' && ww === 'next' ? 'yes' : (WALK_ALIAS[ww] || ww); log('§NL_VOICE walk heard ' + JSON.stringify(ww) + (wm !== ww ? ' as ' + JSON.stringify(wm) : '')); await walkHeard(wm); return { kind: 'walk', word: ww }; }
-      var t = unk ? null : exact(heard); if (t == null && !unk) t = strict(heard);
-      if (t == null && !unk && core.openTerm) { t = core.openTerm(heard) || null; if (t != null) log('§NL_VOICE open ' + JSON.stringify(heard) + ' -> ' + JSON.stringify(t)); }   // §G18 (9)(c) follow-up 2 rule 2: the app's own open vocabulary (ERP: "number <digits>" -> #<digits>); a [unk] utterance never gets here
-      log('§NL_VOICE snap heard=' + JSON.stringify(heard) + (unk ? ' unk=1' : '') + ' -> ' + (t == null ? 'null' : JSON.stringify(t)));
-      if (t == null) { onState({ kind: 'refused', heard: heard || '(words outside the list)' }); return { kind: 'refused' }; }   // never acts; the page says "not one of the choices"
-      if (core.consequenceOf(t) === 'final') { A.pending = t; log('§NL_VOICE confirm pending ' + JSON.stringify(t)); await speak('Say yes to run ' + t); onState({ kind: 'confirm', term: t }); return { kind: 'pending', term: t }; }
-      walkEnd('exact term');   // an exact request interrupts the walk (owner: "user can interrupt with exact request")
-      await runTerm(t); return { kind: 'ran', term: t };
+      if (A.letters) return unk ? miss('unk', heard) : lettersHeard(w1, heard);
+      if (A.letterOffer) { A.letterOffer = false; if (!unk && w1 === 'yes') { await lettersStart(); return { kind: 'letters-start' }; } A.letterDeclined = true; log('§NL_VOICE letters declined heard=' + JSON.stringify(heard)); if (!unk && w1 === 'no') return { kind: 'letters-declined' }; }
+      if (A.number) return unk ? miss('unk', heard) : numberHeard(w1, heard);
+      if (unk) return miss('unk', heard);
+      if (A.walk && WALK_WORDS.indexOf(plain) >= 0) { var ww = plain, wm = o.mut === 'nextAsYes' && ww === 'next' ? 'yes' : (WALK_ALIAS[ww] || ww); ok(); log('§NL_VOICE walk heard ' + JSON.stringify(ww) + (wm !== ww ? ' as ' + JSON.stringify(wm) : '')); await walkHeard(wm); return { kind: 'walk', word: ww }; }
+      if (plain === 'stop') { log('§NL_VOICE stop (no offers running)'); return { kind: 'stop-idle' }; }   // D8: "stop" ends the offers only, the mic stays on, no hint
+      if (plain === 'thanks' || plain === 'thank you') { ok(); log('§NL_VOICE thanks'); walkEnd('thanks'); stop(); await endMic('thanks'); return { kind: 'thanks' }; }
+      if (VOCAB.sound.indexOf(w1) >= 0) { ok(); return soundHeard(w1); }
+      if (ANYTIME_ASK[plain]) { ok(); walkEnd('any-time'); log('§NL_VOICE anytime ' + plain + ' -> ' + JSON.stringify(ANYTIME_ASK[plain])); await runTerm(ANYTIME_ASK[plain]); return { kind: 'ran', term: ANYTIME_ASK[plain], word: plain }; }
+      if (plain === 'number' && extra().indexOf('number') >= 0) { A.number = true; ok(); log('§NL_VOICE number start'); onState({ kind: 'number' }); await lineSay('numberGo'); return { kind: 'number-start' }; }
+      var t = exact(heard); if (t == null) t = strict(heard);
+      if (t == null && core.openTerm) { t = core.openTerm(heard) || null; if (t != null) log('§NL_VOICE open ' + JSON.stringify(heard) + ' -> ' + JSON.stringify(t)); }   // §G18 (9)(c) follow-up 2 rule 2: the app's own open vocabulary (ERP: "number <digits>" -> #<digits>)
+      if (t != null && A.walk && t !== offered() && o.mut !== 'walkAnyTerm') { log('§NL_VOICE walk refuses ' + JSON.stringify(t) + ' (not the offered choice; say stop first)'); t = null; }   // D2: while walking only the offered choice is heard
+      log('§NL_VOICE snap heard=' + JSON.stringify(heard) + ' -> ' + (t == null ? 'null' : JSON.stringify(t)));
+      if (t == null) return miss('not-a-choice', heard);   // never acts; the line is spoken and shown
+      if (core.consequenceOf(t) === 'final') { A.pending = t; ok(); log('§NL_VOICE confirm pending ' + JSON.stringify(t)); await speak('Say yes to run ' + t); onState({ kind: 'confirm', term: t }); return { kind: 'pending', term: t }; }
+      ok(); walkEnd('exact term'); await runTerm(t); return { kind: 'ran', term: t };
     }
-    var api = { start: start, stop: function () { walkEnd('stopped'); stop(); }, interim: interim, final: final, gate: gate, walk: walk, speak: speak, state: function () { return { phase: A.phase, reason: A.reason, pending: A.pending, walking: !!A.walk, native: !!A.native }; },
+    // ── Part D D7: hold-to-talk = the interrupt. Pressing cuts the app's own speech AT ONCE (and drops what the recogniser heard of it), a hold longer than HOLD_MS listens, releasing sends. A tap still toggles. ──
+    function holdStart() { A.held = true; A.holdWas = false; clearTimeout(A.sil); if (A.walk) clearTimeout(A.walk.timer);
+      if (o.mut !== 'holdNoCut') cancelSpeech(); A.muted = false; log('§NL_VOICE hold start cut=' + (o.mut !== 'holdNoCut') + ' walking=' + !!A.walk);
+      refresh().catch(function () {}); onState({ kind: 'hold', on: true }); }   // a new recogniser: nothing of the app's own voice carries over into the next transcript
+    async function holdListen() { A.holdWas = true; if (A.phase !== 'listening') await start(); }
+    function holdEnd() { var was = A.holdWas; A.held = false; if (!was) { log('§NL_VOICE hold end tap'); armSilence(); onState({ kind: 'hold', on: false, sent: false }); return false; }
+      log('§NL_VOICE hold end send'); if (o.engine && !A.native && o.engine.flush) { try { o.engine.flush(); } catch (e) { /* none */ } } onState({ kind: 'hold', on: false, sent: true });
+      var t = setTimeout(function () { if (A.held) return; if (A.walk) walkSay(); else if (A.resumeWalk && walkWhen() && core.choicesNow) { A.resumeWalk = false; walk(core.choicesNow(12)); } armSilence(); }, o.holdResume != null ? o.holdResume : 900); if (t && t.unref) t.unref(); return true; }
+    var api = { start: start, stop: function (why) { why = why || 'tap'; var was = A.phase === 'listening'; walkEnd('stopped'); stop(); A.letters = null; A.number = false; A.letterOffer = false; A.held = false;
+        if (was && why !== 'closing' && o.mut !== 'micOffSilent') return endMic(why); return Promise.resolve(); },   // D8: every way the mic goes off is followed by its line, except 'closing' (its own "Closing everything.")
+      interim: interim, final: final, gate: gate, walk: walk, speak: speak, lineSay: lineSay, cancelSpeech: cancelSpeech, holdStart: holdStart, holdListen: holdListen, holdEnd: holdEnd, holdWas: function () { return A.holdWas; },
+      phrases: phrasesNow, prefs: prefs, state: function () { return { phase: A.phase, reason: A.reason, pending: A.pending, walking: !!A.walk, native: !!A.native, misses: A.misses, letters: A.letters ? A.letters.buf : null, letterOffer: A.letterOffer, number: A.number, held: A.held }; },
       level: function () { return o.engine && !A.native && o.engine.level ? o.engine.level() : null; } };   // G18 (5): the mic level 0..1 for the waveform; null = the engine has none (Web Speech) → the pill animates without a level
     return api;
   }
@@ -181,13 +327,26 @@
   // Part C rule 4: ONLY an on-device voice (SpeechSynthesisVoice.localService === true, English). None → nothing is spoken and the reason is logged once; a network
   //   voice is never used, even as a fallback (desktop Chrome's preloaded Google voices are network voices). o.log / o.onOff are optional.
   function pickVoice(voices, lang) { lang = (lang || 'en').toLowerCase().slice(0, 2); return (voices || []).find(function (v) { return v && v.localService === true && String(v.lang || '').toLowerCase().slice(0, 2) === lang; }) || null; }
-  function speakWith(w, o) { w = w || (typeof window !== 'undefined' ? window : {}); o = o || {}; var told = null;
-    return function (text) { return new Promise(function (res) { var ss = w.speechSynthesis, U = w.SpeechSynthesisUtterance; if (!ss || !U || !text) return res();
+  function speakWith(w, o) { w = w || (typeof window !== 'undefined' ? window : {}); o = o || {}; var told = null, prefs = o.prefs || prefsFor(w.localStorage || null);
+    var f = function (text) { return new Promise(function (res) { var ss = w.speechSynthesis, U = w.SpeechSynthesisUtterance; if (!ss || !U || !text) return res();
       var v = pickVoice(ss.getVoices ? ss.getVoices() : [], 'en');
       if (!v) { if (told !== 'off') { told = 'off'; if (o.log) o.log('§NL_VOICE tts off reason=no-local-voice'); if (o.onOff) o.onOff('no-local-voice'); } return res(); }
       if (told !== v.name) { told = v.name; if (o.log) o.log('§NL_VOICE tts voice=' + JSON.stringify(v.name) + ' local=true'); }
-      var u = new U(text); u.voice = v; u.lang = v.lang || 'en-US'; u.onend = u.onerror = function () { res(); }; ss.speak(u); }); }; }
-  var api = { create: create, detect: detect, speakWith: speakWith, pickVoice: pickVoice, spoken: spoken, heardForm: heardForm };
+      var u = new U(text); u.voice = v; u.lang = v.lang || 'en-US'; u.volume = prefs.vol(); u.rate = prefs.rate();   // D4: read per utterance, so a "louder" changes the NEXT reply
+      if (o.log) o.log('§NL_VOICE tts volume=' + u.volume + ' rate=' + u.rate);
+      u.onend = u.onerror = function () { res(); }; ss.speak(u); }); };
+    f.cancel = function () { var ss = w.speechSynthesis; if (ss && ss.cancel) ss.cancel(); };   // D7: a press cuts the app's own speech at once
+    return f; }
+  // D7: hold-to-talk for ONE element (the Talk pill / the One view's button). press → cut the speech; held longer than HOLD_MS → listen; release → send; a short press stays a tap (the page's own click toggles).
+  //   get() = the voice (or null before it is loaded), ensure() = loads it (lazy surfaces). A hold swallows the click that follows it.
+  function holdToTalk(el, o) { o = o || {}; var timer = 0, active = false, swallowUntil = 0, ms = o.holdMs != null ? o.holdMs : HOLD_MS;
+    el.addEventListener('pointerdown', function () { active = false; var v = o.get(); if (v) v.holdStart(); clearTimeout(timer);
+      timer = setTimeout(function () { active = true; Promise.resolve(o.get() || (o.ensure && o.ensure())).then(function (v2) { if (v2) { if (!v) v2.holdStart(); return v2.holdListen(); } }).catch(function () {}); }, ms); });
+    function up() { clearTimeout(timer); var v = o.get(); if (active) { active = false; swallowUntil = Date.now() + 400; if (v) v.holdEnd(); } else if (v) v.holdEnd(); }
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('click', function (e) { if (Date.now() < swallowUntil) { swallowUntil = 0; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    return { active: function () { return active; } }; }
+  var api = { create: create, detect: detect, speakWith: speakWith, pickVoice: pickVoice, spoken: spoken, heardForm: heardForm, VOCAB: VOCAB, LINES: LINES, DROPPED: DROPPED, ANYTIME_ASK: ANYTIME_ASK, LETTER_OF: LETTER_OF, CONF_MIN: CONF_MIN, FEW_LEFT: FEW_LEFT, VOL_STEPS: VOL_STEPS, RATE_STEPS: RATE_STEPS, devicePrefs: devicePrefs, prefsFor: prefsFor, holdToTalk: holdToTalk };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.NLVoice = api;
 })(typeof window !== 'undefined' ? window : null);
