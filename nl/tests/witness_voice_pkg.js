@@ -12,6 +12,7 @@
 //   P9  wiring: each of the three surfaces shows the 'line' / 'mic-off' states, passes the voice's stop reason, and attaches hold-to-talk (the behaviour is one implementation: nl/voice.js)
 //   P10 film finding 1 (2026-12-06): the silence / idle clocks pause while the APP is busy (ask() pending) or speaking; `§NL_VOICE timer paused reason=busy|speaking`; the clock restarts after the answer
 //   P11 film finding 3 (2026-12-06): an offer already made since the context changed is not made again; the full long line is said once; "repeat" still says it in full
+//   P12 D-A (2026-12-06): the core's follow-up phrases ("and on level two") are in the list ONLY while the core reports them (right after a count), idle and while walking; never pending / number / letters
 //   MUT (red controls, each must make ITS check FAIL): runOnMiss→P3 · lowconf ignored→P5 · volume jumps 2 steps→P4 · cut-speech removed→P7 · mic-off silent→P8 · letters never offered→P6 · letters do not narrow→P6 · walk hears any term→P2 · dropped phrase kept in speech→P1
 //   INCONCLUSIVE when a check judged nothing, or a mutant is not detected — never PASS.
 // Node, no browser: nl/voice.js over a FAKE engine + a stub core (the real talk_core.js). Real audio / real recogniser: nl/tests/witness_voice_pkg_vosk.js.
@@ -77,7 +78,7 @@ const lines = r => r.states.filter(s => s.kind === 'line').map(s => s.text);
     { const r = rig(V); await r.vc.start(); await r.hear('zzz [unk]'); await r.hear('[unk]'); await r.hear('yes'); const p = r.vc.phrases(), want = D1.nato.concat(['back', 'done', 'stop']); if (!same(p, want)) bad.push('letters: ' + JSON.stringify(p.length)); }
     return bad; };
   { const bad = await p2(V0); ok('P2', !bad.length, `D2 per-moment lists: pending = yes/no · walking = the 7 walk words + the offered choice + any-time + sound (no other term, no "number") · after "number" = ${D1.digits.length} digits + oh + stop · letter mode = ${D1.nato.length} NATO words + back/done/stop ${bad.length ? '· ' + bad.join(' | ') : ''}`); }
-  await mut('MUT walk-hears-any-term', "if (A.walk) { var f = offered(); return WALK_WORDS.concat(f != null ? [f] : [], any); }", "if (A.walk) { return WALK_WORDS.concat(speechTerms(), any); }", 'P2', async V => !(await p2(V)).length);
+  await mut('MUT walk-hears-any-term', "if (A.walk) { var f = offered(); return WALK_WORDS.concat(f != null ? [f] : [], follow(), any); }", "if (A.walk) { return WALK_WORDS.concat(speechTerms(), any); }", 'P2', async V => !(await p2(V)).length);
 
   // ── P3 D3 misses ──
   const p3 = async V => { const bad = [];
@@ -199,6 +200,29 @@ const lines = r => r.states.filter(s => s.kind === 'line').map(s => s.text);
   { const r = await p11(V0); ok('P11', !r.bad.length, `film finding 3: 5 walks over one list of ${LIST.length} -> each full offer said ${JSON.stringify(r.R11.counts)} time(s) (want 1 each), ${r.R11.skips} skip line(s); a changed context offers it again (${r.R11.afterCtx} in all); "repeat" still says the full line (${r.R11.afterRepeat}) ${r.bad.length ? '· ' + r.bad.join(' | ') : ''}`, !r.R11.counts); }
   await mut('MUT offers-not-remembered', "return o.mut === 'noOfferMemory' || !A.offered[t];", "return true;", 'P11', async V => !(await p11(V)).bad.length);
   await mut('MUT offers-never-reset', "if (k !== A.ctxKey) {", "if (false) {", 'P11', async V => !(await p11(V)).bad.length);
+
+  // ── P12 D-A (prompts/NLP_GUIDED_CATEGORIES.md "D-A"): the core's follow-up phrases ("and on level two") are in the recogniser's list ONLY in the moment the core reports them (right after a count) — idle AND while the walk offers —
+  //    and in no other moment (pending / letters / number). ISSUE: after "how many doors" Talk's closed list held no follow-up phrase, so "and on level 2" snapped to nothing and was refused.
+  const FU = ['and on level 1', 'and on level 2'], FUW = FU.map(t => t.replace(/\b(\d)\b/, (m, d) => ['', 'one', 'two'][d]));
+  const p12 = async V => { const bad = [], norm = a => a.map(x => x.toLowerCase());
+    const mk = async (fu, walk) => { const r = rig(V, { create: { walkWhen: () => true, walkWait: 600000 } }); r.core.followNow = () => fu.slice(); r.core.flat = () => NAMES.concat(fu, TC.KEYS); await r.vc.start(); if (walk) { await r.vc.walk(NAMES.slice(0, 3)); await sleep(5); } return r; };
+    const has = (r, a) => { const p = norm(r.vc.phrases()); return a.filter(t => p.indexOf(t) >= 0).length; };
+    { const r = await mk([], false); if (has(r, FU)) bad.push('idle without a count holds ' + has(r, FU) + ' follow-up phrases'); }
+    { const r = await mk([], true); if (has(r, FU)) bad.push('walking without a count holds ' + has(r, FU)); r.vc.walk([]); }
+    { const r = await mk(FU, false); if (has(r, FU) !== FU.length) bad.push('idle right after a count holds ' + has(r, FU) + ' of ' + FU.length); }
+    { const r = await mk(FU, true); if (has(r, FU) !== FU.length) bad.push('walking right after a count holds ' + has(r, FU) + ' of ' + FU.length);
+      const a0 = r.asked.length; await r.hear('and on level two'); if (r.asked.length !== a0 + 1 || r.asked[r.asked.length - 1] !== 'and on level 2') bad.push('the follow-up said while the walk offers did not run: asked ' + JSON.stringify(r.asked.slice(a0)));
+      r.vc.walk([]); }
+    { const r = await mk(FU, true); const a0 = r.asked.length; await r.hear('show slabs'); if (r.asked.length !== a0) bad.push('a term that is NOT the offered choice ran while walking (D2 broken): ' + JSON.stringify(r.asked.slice(a0))); r.vc.walk([]); }
+    { const r = await mk(FU, false); r.core.consequenceOf = t => t === 'sales order' ? 'final' : 'safe'; await r.hear('sales order'); if (has(r, FU)) bad.push('pending (yes/no) holds a follow-up phrase'); }
+    { const r = await mk(FU, false); await r.hear('number'); if (has(r, FU)) bad.push('after "number" holds a follow-up phrase'); }
+    { const r = await mk(FU, false); await r.hear('zzz [unk]'); await r.hear('[unk]'); await r.hear('yes'); if (has(r, FU)) bad.push('letter mode holds a follow-up phrase'); }
+    { const r = await mk(FU, false); r.core.flat = () => NAMES.concat(FU, ['level 2'], TC.KEYS); const a0 = r.asked.length; await r.hear('level two'); if (r.asked[r.asked.length - 1] !== 'level 2' || r.asked.length !== a0 + 1) bad.push('a bare "level two" no longer means the bare term: ' + JSON.stringify(r.asked.slice(a0))); }
+    return bad; };
+  { const bad = await p12(V0); ok('P12', !bad.length, `D-A follow-up phrases ("${FU.join('" · "')}", spoken "${FUW.join('" · "')}"): in the list ONLY when the core reports them (idle + walking), run when said during the walk, absent without a count and in the pending / number / letters moments; a non-offered term still refused while walking; a bare "level two" still the bare term ${bad.length ? '· ' + bad.join(' | ') : ''}`); }
+  await mut('MUT follow-always-in-list', "return WALK_WORDS.concat(f != null ? [f] : [], follow(), any);", "return WALK_WORDS.concat(f != null ? [f] : [], ['and on level 1', 'and on level 2'], any);", 'P12', async V => !(await p12(V)).length);
+  await mut('MUT follow-not-heard-while-walking', "return WALK_WORDS.concat(f != null ? [f] : [], follow(), any);", "return WALK_WORDS.concat(f != null ? [f] : [], any);", 'P12', async V => !(await p12(V)).length);
+  await mut('MUT follow-refused-by-walk', "&& follow().indexOf(t) < 0 &&", "&&", 'P12', async V => !(await p12(V)).length);
 
   // ── P9 wiring ──
   { const bad = [], src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');

@@ -18,7 +18,9 @@
 //   F11 (finding 4) a count of 1 is singular: "1 storey" / "1 discipline" (decoder group headline), plural otherwise (independent SQL counts)
 //   MUT8 no select → F10 · MUT9 half the set → F10 · MUT10 headline always plural → F11
 //   MUT5 a category runs another category → F8 · MUT6 the push without the gate → F9 · MUT7 the walk offers the push unguarded → F9
-// VERDICT: §W-FIND-TALK checks=11 fail=<n> red=<k>/10 verdict=PASS|FAIL|INCONCLUSIVE
+//   F12 (D-A) the "and on <storey>" phrases are in the recogniser's list ONLY right after a count · F13 "how many doors" -> "and on level two" == SQL, "(follow-up of how many doors)" · F14 a bare "Level 2" still category-selects · F15 every offered follow-up == SQL
+//   MUT11 the phrases always in the grammar -> F12 · MUT12 the follow-up without ctx.last -> F13 · MUT13 no follow-up statement -> F13
+// VERDICT: §W-FIND-TALK checks=15 fail=<n> red=<k>/13 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '../..');
@@ -257,11 +259,63 @@ const OLD = (function () {
     R.nS = stor.length, R.nD = disc.length;
     R.ok = R.one === '1 storey' && R.many === R.nS + ' storeys' && R.oneD === '1 discipline' && R.manyD === R.nD + ' disciplines' && R.nS > 1 && R.nD > 1; return R; };
   { const R = F11(D); res.F11 = R.ok; S((R.ok ? 'PASS' : 'FAIL') + ' F11 film finding 4: one storey selected -> ' + JSON.stringify(R.one) + ' (want "1 storey") · all -> ' + JSON.stringify(R.many) + ' (independent SQL: ' + R.nS + ' storeys) · one discipline -> ' + JSON.stringify(R.oneD) + ' · all -> ' + JSON.stringify(R.manyD) + ' (SQL ' + R.nD + ')'); }
+  // ── F12-F15 (D-A, prompts/NLP_GUIDED_CATEGORIES.md "D-A"): Find holds the last answered question; "and on <storey>" is in the grammar ONLY right after a COUNT ──
+  //    ISSUE: "how many doors" then "and on level 2" was refused in Find (no ctx.last in find_ask.js _dqCtx; no follow-up phrase in Talk's list). The page's own _dqCtx / grammar is judged by P-FIND-TALK P18.
+  //    The rig's `run` mirrors the NEW find_ask.js runDq: the decoder is handed `last` = the carry of the last ANSWERED plan (memory only); F13's mutant drops it.
+  const FU_STOREY = 'Level 2';
+  const fuRig = (mut, noLast, walkOn) => {
+    const ctx = ctxOf(B), said = [], tapped = [], ran = []; let last = null, F, vc;
+    const run = async t => { ran.push(t); const d = D.decode(t, noLast ? ctx : Object.assign({}, ctx, { last })); if (!d || d.kind === 'none' || d.kind === 'cost' || d.kind === 'derived') return { verdict: 'INCONCLUSIVE', summary: (d && d.desc) || 'not understood' };
+      last = d.carry || null; const f = D.formatResult(d, B.exec, {}); const a = { verdict: /^No results/.test(f.summary) ? 'VACUOUS' : 'OK', summary: f.summary, plan: d }; if (d.kind === 'list' && f.guids && f.guids.length) a.guids = f.guids; return a; };
+    const cats = catsOf(B), dq = FT.dqTermsOf(D, ctx);
+    F = FT.facade({ terms: () => FT.termsOf(dq, [], [], cats.map(c => ({ t: c.label, cat: c }))), run, runCategory: async c => { tapped.push(c); return { text: c.label + ' · 1 ' + c.mode, title: 'x · ' + elemsOf(B, c) + ' elements', cost: '' }; },
+      followTerms: plan => FT.followTermsOf(D, Object.assign({}, ctx, { last }), plan), forget: () => { last = null; }, select: () => {}, keyOf: () => null, showMenu() {}, clear() {}, close() {}, log: () => {}, mut });
+    vc = V.create({ core: F, ask: t => F.ask(t), say: t => { said.push(t); return Promise.resolve(); }, log: () => {}, canSpeak: () => true, walkWhen: () => walkOn !== false, walkWait: 60000 });
+    return { F, vc, ctx, said, tapped, ran };
+  };
+  const fuHas = r => r.vc.phrases().filter(p => /^and on /.test(p));
+  const doorsOn = st => cnt(B, "SELECT COUNT(*) FROM elements_meta WHERE storey = ? AND ifc_class IN (" + B.exec('SELECT DISTINCT ifc_class FROM elements_meta')[0].values.map(x => x[0]).filter(c => D.noun(c) === 'doors').map(c => "'" + c + "'").join(',') + ")", [st]);
+  // F12 the phrases exist ONLY in the moment right after a count
+  const F12 = async mut => {   // the walk starts right after an answer (the speaker is on): the person says "stop" (voice.js walk.end) before a topic that is not the offer — D2; the follow-up phrases are heard DURING that walk too
+    const r = fuRig(mut), R = {}, say = async t => { await r.vc.walk([]); await r.vc.final(t); await sleep(20); }; R.start = fuHas(r).length; R.flatStart = r.F.flat().filter(t => /^and on /.test(t)).length;
+    await say('how many doors'); R.afterCount = fuHas(r); R.flatCount = r.F.flat().filter(t => /^and on /.test(t)).length; R.walking = !!(r.vc.state && r.vc.state().walking);
+    const storeys = r.ctx.storeys.filter(s => !/unknown/i.test(s)); R.storeys = storeys.length; R.allStoreys = storeys.every(s => R.afterCount.includes('and on ' + s.toLowerCase()));
+    await r.vc.walk([]); R.countIdle = fuHas(r).length;   // idle (the walk ended): still the moment right after the count
+    await say('show doors'); R.afterList = fuHas(r).length; await r.vc.walk([]); R.afterListIdle = fuHas(r).length;
+    await say('how many doors'); const again = fuHas(r).length; await say(FU_STOREY); R.afterCat = fuHas(r).length; R.catRan = r.tapped.length;
+    await say('how many walls'); const again2 = fuHas(r).length; await r.F.ask('blorp zzz'); R.afterRefusal = fuHas(r).length;
+    await say('how many doors'); const again3 = fuHas(r).length; await r.F.ask('reset'); R.afterReset = fuHas(r).length;
+    await say('how many doors'); const again4 = fuHas(r).length; await r.vc.final('and on level two'); await sleep(20); R.afterFollowAgain = fuHas(r).length;   // a follow-up IS a count: the moment goes on (chained), heard during the walk with no "stop"
+    R.reopen = [again, again2, again3, again4]; R.ok = R.start === 0 && R.flatStart === 0 && R.afterCount.length === storeys.length && storeys.length > 1 && R.allStoreys && R.flatCount === storeys.length && R.countIdle === storeys.length && R.afterList === 0 && R.afterListIdle === 0 && R.afterCat === 0 && R.catRan === 1 && R.afterRefusal === 0 && R.afterReset === 0 && R.reopen.every(n => n === storeys.length) && R.afterFollowAgain === storeys.length; return R; };
+  { const R = await F12(); res.F12 = R.ok; S((R.ok ? 'PASS' : 'FAIL') + ' F12 D-A the "and on <storey>" phrases are in the recogniser\'s list ONLY right after a count: at start ' + R.start + ' (typed list ' + R.flatStart + ') · after "how many doors" ' + R.afterCount.length + ' of ' + R.storeys + ' storeys (' + JSON.stringify(R.afterCount.slice(0, 3)) + '…, every storey of the model ' + R.allStoreys + ') · after "show doors" ' + R.afterList + '/' + R.afterListIdle + ' (walking/idle) · after the count at idle ' + R.countIdle + ' · after the category "' + FU_STOREY + '" ' + R.afterCat + ' · after a refusal ' + R.afterRefusal + ' · after reset ' + R.afterReset + ' · re-opened by every new count ' + JSON.stringify(R.reopen) + ' · a follow-up (itself a count) keeps it ' + R.afterFollowAgain); }
+  // F13 "how many doors" -> "and on level two" == SQL, spoken with the follow-up wording
+  const F13 = async (mut, noLast) => {
+    const r = fuRig(mut, noLast), R = {}; await r.vc.final('how many doors'); await sleep(20); const n0 = r.said.length, ran0 = r.ran.length; const out = await r.vc.final('and on level two'); await sleep(20);
+    R.ran = r.ran.slice(ran0); R.said = r.said[n0] || ''; R.kind = out && out.kind; const t = r.F.termOf('and on level 2'); R.listed = !!t;
+    const sql = doorsOn(FU_STOREY); R.sql = sql; R.whole = cnt(B, "SELECT COUNT(*) FROM elements_meta WHERE ifc_class LIKE '%Door%'");
+    R.n = (/(\d[\d,]*) doors/.exec(R.said) || [])[1]; R.nn = R.n == null ? null : Number(R.n.replace(/,/g, ''));
+    R.ok = R.listed && R.kind === 'ran' && R.ran.length === 1 && R.ran[0] === 'and on level 2' && R.nn === sql && sql > 0 && sql !== R.whole && /\bon Level 2\b/.test(R.said) && /\(follow-up of how many doors\)\.$/.test(R.said) && R.said.split(/\s+/).length <= 20; return R; };
+  { const R = await F13(); res.F13 = R.ok; S((R.ok ? 'PASS' : 'FAIL') + ' F13 D-A "how many doors" -> "and on level two" -> ran ' + JSON.stringify(R.ran) + ' once · said ' + JSON.stringify(R.said) + ' · ' + R.nn + ' == SQL doors on Level 2 ' + R.sql + ' (whole building ' + R.whole + ', must differ) · the wording "(follow-up of how many doors)"'); }
+  // F14 a bare "Level 2" still category-selects, in the idle moment AND right after a count (where "and on level 2" is also sayable)
+  const F14 = async () => {   // idle (no walk, speaker off) AND while the walk runs (after "stop")
+    const R = {};
+    for (const walkOn of [false, true]) { const r = fuRig(null, false, walkOn), k = walkOn ? 'walk' : 'idle'; await r.vc.final('Level 2'); await sleep(20); R[k + 'First'] = r.tapped.length + '/' + r.ran.length;
+      await r.vc.final('how many doors'); await sleep(20); await r.vc.walk([]); const t0 = r.tapped.length, ran0 = r.ran.length; await r.vc.final('Level 2'); await sleep(20); R[k + 'After'] = (r.tapped.length - t0) + '/' + (r.ran.length - ran0); R[k + 'Label'] = r.tapped[0] && r.tapped[0].label; }
+    R.ok = ['idle', 'walk'].every(k => R[k + 'First'] === '1/0' && R[k + 'After'] === '1/0' && R[k + 'Label'] === FU_STOREY); return R; };
+  { const R = await F14(); res.F14 = R.ok; S((R.ok ? 'PASS' : 'FAIL') + ' F14 D-A a bare "Level 2" is still the category select: first (speaker off) ' + R.idleFirst + ' · right after a count ' + R.idleAfter + ' · (speaker on, walking) first ' + R.walkFirst + ' · right after a count ' + R.walkAfter + ' — each is categories/questions run; the follow-up phrase is a different spoken form, "Level 2" stays the tap'); }
+  // F15 every offered follow-up decodes (no dead end) and answers == an independent SQL (doors on that storey)
+  const F15 = async () => {
+    const r = fuRig(null), R = { bad: [], n: 0 }; await r.vc.final('how many doors'); await sleep(20); const terms = r.F.followNow(); let last = null;
+    const d0 = D.decode('how many doors', r.ctx);
+    for (const t of terms) { const d = D.decode(t, Object.assign({}, r.ctx, { last: d0.carry })), f = d.refuse || d.kind === 'none' ? null : D.formatResult(d, B.exec, {}); const st = r.ctx.storeys.find(s => 'and on ' + s.toLowerCase() === t), want = doorsOn(st), got = f ? Number(String(f.summary.split(' — ')[0]).replace(/,/g, '')) : null; R.n++;
+      if (!(f && (got === want || (/^No results/.test(f.summary) && want === 0)))) R.bad.push(t + ': got ' + JSON.stringify(f && f.summary) + ' want ' + want); }
+    R.ok = R.n > 1 && R.n === r.ctx.storeys.filter(s => !/unknown/i.test(s)).length && R.bad.length === 0; return R; };
+  { const R = await F15(); res.F15 = R.ok; S((R.ok ? 'PASS' : 'FAIL') + ' F15 D-A all ' + R.n + ' offered follow-ups answer == an independent SQL (doors on that storey)' + (R.bad.length ? ' · wrong: ' + JSON.stringify(R.bad.slice(0, 3)) : '')); }
   // ── red controls: source mutants of find_talk.js ──
   const mutate = (from, to) => { const s = FTsrc.replace(from, to); return s === FTsrc ? null : loadFT(s); };
   { const M = mutate("return Object.keys(c).reduce(function (a, k) { return a + c[k]; }, 0); }", "return Math.max.apply(null, Object.keys(c).map(function (k) { return c[k]; })); }");
     if (!M) S('FAIL MUT1 did not apply — INCONCLUSIVE'); else { const o = F4(M, B), det = o.bad.length > 0 || o.N !== o.Nsql; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT1 band total = the largest class (' + o.N + ') not the building (' + o.Nsql + '): F4 ' + (det ? 'FAILS as it must — ' + o.bad.length + ' of ' + o.rows.length + ' rows wrong, e.g. ' + JSON.stringify(o.bad[0]) : 'passed')); } }
-  { const M = mutate("sentence: TC.sentenceOf(ans.plan, { summary: ans.summary }) };", "sentence: ans.summary + ' ' + JSON.stringify(ans.rows) };");
+  { const M = mutate("sentence: sentence };", "sentence: ans.summary + ' ' + JSON.stringify(ans.rows) };");
     if (!M) S('FAIL MUT2 did not apply — INCONCLUSIVE'); else { const o = await F1.call(null, { FT: M }), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT2 the whole answer read aloud: F1 ' + (det ? 'FAILS as it must — e.g. ' + JSON.stringify(String((o.rows.find(x => !x.ok) || {}).said || '').slice(0, 60)) + '… (' + words((o.rows.find(x => !x.ok) || {}).said) + ' words)' : 'passed')); } }
   { const o = await F5('closeOnFirst'), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT3 closeOnFirst: one shutdown → close ' + o.one + (det ? ' (F5 FAILS as it must)' : '')); }
   { const M = mutate("running: function () { return running > 0; }", "running: function () { return false; }");
@@ -274,6 +328,9 @@ const OLD = (function () {
   { const o = await F10('wrongSelect'), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT9 the page is handed HALF the answer\'s set: F10 ' + (det ? 'FAILS as it must (' + o.showN + ' guids vs SQL ' + o.sql + ')' : 'did not notice')); }
   { const DS = fs.readFileSync(path.join(ROOT, 'viewer/decoder.js'), 'utf8'), from = "${n === 1 ? _singularUnit(d.unit) : d.unit}", Dm = (() => { if (DS.split(from).length !== 2) return null; const m = { exports: {} }; vm.runInNewContext(DS.replace(from, '${d.unit}'), { module: m, exports: m.exports, console, Math, String, Date, JSON, Object, Array, Number, RegExp, Set, Map }); return m.exports; })();
     if (!Dm) S('FAIL MUT10 did not apply — INCONCLUSIVE'); else { const R = F11(Dm), det = !R.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT10 the group headline always plural: F11 ' + (det ? 'FAILS as it must (' + JSON.stringify(R.one) + ')' : 'did not notice')); } }
-  const ks = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11'], fail = ks.filter(k => res[k] !== true).length, v = red < 10 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
-  S('§W-FIND-TALK checks=11 fail=' + fail + ' red=' + red + '/10 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 50);
+  { const o = await F12('followStays'), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT11 the phrases never leave the grammar (always in the list once offered): F12 ' + (det ? 'FAILS as it must — after "show doors" ' + o.afterList + ', after a category ' + o.afterCat + ', after reset ' + o.afterReset : 'did not notice')); }
+  { const o = await F13(null, true), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT12 the follow-up without ctx.last (Find never hands the decoder its last plan): F13 ' + (det ? 'FAILS as it must — said ' + JSON.stringify(o.said || '(nothing)') + ', ran ' + JSON.stringify(o.ran) : 'did not notice')); }
+  { const o = await F13('noFollowLine'), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT13 the reply does not state the follow-up: F13 ' + (det ? 'FAILS as it must — said ' + JSON.stringify(o.said) : 'did not notice')); }
+  const ks = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'F13', 'F14', 'F15'], fail = ks.filter(k => res[k] !== true).length, v = red < 13 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
+  S('§W-FIND-TALK checks=15 fail=' + fail + ' red=' + red + '/13 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 50);
 })();

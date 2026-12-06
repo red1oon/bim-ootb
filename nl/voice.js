@@ -135,13 +135,14 @@
     function speechTerms() { return core.flat().filter(function (t) { var n = norm(t); return DROPPED.indexOf(n) < 0 && VOCAB.anytime.indexOf(n) < 0; }); }   // the any-time words are added by phrasesNow, not twice
     function offered() { var W = A.walk; return W && W.list[Math.min(W.i, W.list.length - 1)] || null; }
     function soundPhrases() { var o2 = []; VOCAB.sound.forEach(function (w) { o2.push(w, w + ' please'); }); return o2; }
+    function follow() { return core.followNow ? core.followNow() || [] : []; }   // D-A (NLP_GUIDED_CATEGORIES.md): the core's follow-up phrases ("and on level two"), non-empty ONLY in the moment right after a count answer — an optional core hook
     function numberWords() { return extra().filter(function (w) { return w !== 'number'; }); }
     function phrasesNow() {   // D2: one list per moment
       if (A.pending) return ['yes', 'no'];                                                      // a final step pending → yes / no only
       if (A.letters) return VOCAB.letters.concat(VOCAB.letterCtl);                              // letter mode → the NATO words + back + done + stop
       if (A.number) return numberWords().concat(['stop']);                                      // after "number" → digits + stop only, until the number is done
       var any = VOCAB.anytime.concat(soundPhrases());
-      if (A.walk) { var f = offered(); return WALK_WORDS.concat(f != null ? [f] : [], any); }   // walking → the walk words + the offered choice + the any-time words (changing topic = "stop" first)
+      if (A.walk) { var f = offered(); return WALK_WORDS.concat(f != null ? [f] : [], follow(), any); }   // walking → the walk words + the offered choice + the any-time words (changing topic = "stop" first)
       return speechTerms().concat(any, extra(), A.letterOffer ? ['yes', 'no'] : []);
     }
     async function refresh() { if (o.engine && !A.native && A.phase === 'listening' && o.engine.setPhrases) { var p = phrasesNow(); await o.engine.setPhrases(p); log('§NL_VOICE phrases n=' + p.length + ' set=true turn'); } }
@@ -306,7 +307,7 @@
       if (plain === 'number' && extra().indexOf('number') >= 0) { A.number = true; ok(); log('§NL_VOICE number start'); onState({ kind: 'number' }); await lineSay('numberGo'); return { kind: 'number-start' }; }
       var t = exact(heard); if (t == null) t = strict(heard);
       if (t == null && core.openTerm) { t = core.openTerm(heard) || null; if (t != null) log('§NL_VOICE open ' + JSON.stringify(heard) + ' -> ' + JSON.stringify(t)); }   // §G18 (9)(c) follow-up 2 rule 2: the app's own open vocabulary (ERP: "number <digits>" -> #<digits>)
-      if (t != null && A.walk && t !== offered() && o.mut !== 'walkAnyTerm') { log('§NL_VOICE walk refuses ' + JSON.stringify(t) + ' (not the offered choice; say stop first)'); t = null; }   // D2: while walking only the offered choice is heard
+      if (t != null && A.walk && t !== offered() && follow().indexOf(t) < 0 && o.mut !== 'walkAnyTerm') { log('§NL_VOICE walk refuses ' + JSON.stringify(t) + ' (not the offered choice; say stop first)'); t = null; }   // D2: while walking only the offered choice is heard
       log('§NL_VOICE snap heard=' + JSON.stringify(heard) + ' -> ' + (t == null ? 'null' : JSON.stringify(t)));
       if (t == null) return miss('not-a-choice', heard);   // never acts; the line is spoken and shown
       if (core.consequenceOf(t) === 'final') { A.pending = t; ok(); log('§NL_VOICE confirm pending ' + JSON.stringify(t)); await speak('Say yes to run ' + t); onState({ kind: 'confirm', term: t }); return { kind: 'pending', term: t }; }
