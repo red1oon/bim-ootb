@@ -1,0 +1,29 @@
+PASS W4 frames=739 planned=739 = intro 210 + footage 484 + closing 45 · 1920x1080 30/1 audio=aac,48000
+PASS W0 film frames 0-209 vs the intro clip: 210 frames, MAD mean 0.07 max 0.13 (limit 3.0) · RED control (clip shifted by 1 s) mean MAD 40.53 must be > 3x the aligned one
+PASS W1 footage on the canvas vs the take frames: 12 samples over 3 piece(s), best MAD luma per sample [1.3, 1.3, 1.3, 1.32, 1.31, 1.31, 1.31, 1.31, 1.33, 1.32, 1.3, 1.3] (limit 3.0)
+PASS W1b tap at take 1.67s (film 8.67s, page v): ripple-colour pixels max 0 0.8 s before -> max 161 within -0.07..+0.5 s (need <5 -> >25)
+PASS W1b tap at take 22.63s (film 18.35s, page v): ripple-colour pixels max 0 0.8 s before -> max 247 within -0.07..+0.5 s (need <5 -> >25)
+PASS WC cut page=v take 2.15-8.16s (6.01s): MAD between its first and last frame 0.080 (frozen < 1.0: nothing visible was cut)
+PASS WC cut page=v take 10.67-15.94s (5.27s): MAD between its first and last frame 0.080 (frozen < 1.0: nothing visible was cut)
+PASS WC RED control: the take frame before the Menu vs frames after it (Find opens) MAD 3.13 must be > 1.0 and 3x the largest cut (0.080) — the judge can see a real change
+§FILM_WITNESS music-only floor rms=0.03975 (intro 0.3-1.5 s)
+PASS W2 worker cue at 9.68s audible: rms 0.2128 vs floor 0.03975 (x5.4)
+PASS W2 app cue at 10.39s audible: rms 0.2140 vs floor 0.03975 (x5.4)
+PASS W2 app cue at 11.68s audible: rms 0.2447 vs floor 0.03975 (x6.2)
+PASS W2 worker cue at 14.92s audible: rms 0.1733 vs floor 0.03975 (x4.4)
+PASS W2 app cue at 15.98s audible: rms 0.2544 vs floor 0.03975 (x6.4)
+PASS W2 app cue at 17.80s audible: rms 0.2461 vs floor 0.03975 (x6.2)
+PASS W2 worker cue at 21.04s audible: rms 0.1942 vs floor 0.03975 (x4.9)
+PASS W2 app cue at 22.16s audible: rms 0.2198 vs floor 0.03975 (x5.5)
+PASS W3 worker caption at 9.68s: bright (caption) pixels 1021 in its row while spoken
+PASS W3 app caption at 10.39s: bright (caption) pixels 1783 in its row while spoken
+PASS W3 app caption at 11.68s: bright (caption) pixels 2424 in its row while spoken
+PASS W3 worker caption at 14.92s: bright (caption) pixels 2682 in its row while spoken
+PASS W3 app caption at 15.98s: bright (caption) pixels 1578 in its row while spoken
+PASS W3 app caption at 17.80s: bright (caption) pixels 2427 in its row while spoken
+PASS W3 worker caption at 21.04s: bright (caption) pixels 2936 in its row while spoken
+PASS W3 app caption at 22.16s: bright (caption) pixels 1542 in its row while spoken
+PASS W5 loudness -16.7 LUFS (target -16 +-1.5)
+PASS WA take facts at the fold: visible={'panel': False, 'pill': False, 'dot': True} panel=False pill=False row=False float=False dot=True (only the dot)
+PASS WA film: UI-cyan pixels in the footage 1358 0.4 s before the fold -> 2 while the last question is spoken (film 21.34s); mic-dot red pixels in its rect 185 (need >30 -> <5, dot >40)
+§FILM_WITNESS film=A checks=27 fail=0 verdict=PASS

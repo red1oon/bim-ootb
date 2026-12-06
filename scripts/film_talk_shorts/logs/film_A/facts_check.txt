@@ -1,0 +1,20 @@
+§FILM_FACTCHECK film=A take app_say_lines=4 person_words=3 walk_items=1 gates=0 quoted_sentences=2 captions=8
+§FILM_FACTCHECK F1 provenance: 8/8 caption texts are a take line
+§FILM_FACTCHECK F2 numbers in the captions: ['133', '5'] — each is in a fact line of the take
+§FILM_FACTCHECK F3 app line in 'Here is the menu.' `§FIND_TALK menu` in the take
+§FILM_FACTCHECK F3 offer 'what is the most common element' in 'Do you want to ask: what is the most common element?' a `walk ask` item of the take
+§FILM_FACTCHECK F3 sentence in 'There are 133 doors.' the quoted sentence of a §FIND_TALK ask / category / push line
+§FILM_FACTCHECK F3 offer 'what is the most common element' in 'Do you want to ask: what is the most common element?' a `walk ask` item of the take
+§FILM_FACTCHECK F3 sentence in '5 storeys.' the quoted sentence of a §FIND_TALK ask / category / push line
+§FILM_FACTCHECK F3 person says 'Menu': a keyword
+§FILM_FACTCHECK F3 person says 'how many doors': understood by the app (snap)
+§FILM_FACTCHECK F3 person says 'how many storeys': understood by the app (snap)
+§FILM_FACTCHECK F3 judged=8 not_in_take=0
+§FILM_FACTCHECK F4 banned words in 12 texts: none
+§FILM_FACTCHECK F5 closing card == the given strings: True · guide link https://red1oon.github.io/BIMCompiler/NLGuide/ -> HTTP 200
+§FILM_FACTCHECK RED control planted answer "There are 134 doors.": FAILS as it must
+§FILM_FACTCHECK RED control planted offer "how many gizmos": FAILS as it must
+§FILM_FACTCHECK RED control planted person word "banana": FAILS as it must
+§FILM_FACTCHECK RED control planted banned words: FAILS as it must
+§FILM_FACTCHECK RED control planted number 9999999: FAILS as it must
+§FILM_FACTCHECK verdict=PASS

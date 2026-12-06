@@ -1,0 +1,8 @@
+§TONE_CHECK app#2 YN praat tail_median=273Hz head_median=209Hz delta=+4.6st last_voiced=222Hz want=rise OK "Do you want to ask: what is the most common element?"
+§TONE_CHECK app#5 YN praat tail_median=281Hz head_median=246Hz delta=+2.3st last_voiced=303Hz want=rise OK "What disciplines are there?"
+§TONE_CHECK app#9 YN praat tail_median=331Hz head_median=237Hz delta=+5.8st last_voiced=398Hz want=rise OK "Do you want to ask: what disciplines are there?"
+§TONE_CHECK app#11 YN praat tail_median=308Hz head_median=249Hz delta=+3.7st last_voiced=309Hz want=rise OK "How many doors?"
+§TONE_CHECK app#12 YN praat tail_median=360Hz head_median=309Hz delta=+2.7st last_voiced=366Hz want=rise OK "Show doors?"
+§TONE_CHECK app#13 YN praat tail_median=296Hz head_median=260Hz delta=+2.2st last_voiced=306Hz want=rise OK "More?"
+§TONE_CHECK app#17 INCONCLUSIVE voiced frames tail=1 head=49 "Do you want to ask: how many doors?"
+§TONE_CHECK questions judged=7 wrong=1 verdict=FAIL

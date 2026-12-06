@@ -1,0 +1,126 @@
+t=-58.624 §FILM_BOXES_INIT wired (three fixed boxes: HUD column, status below it, Measure panel opposite; geometry is a pure function of frame size + corner + armed members — never of the text)
+t=-57.137 §FILM_STALL from=1796531109694 to=1796531111246 ms=1552
+t=-54.917 §FILM_STALL from=1796531112136 to=1796531113466 ms=1330
+t=-47.278 §FILM_STALL from=1796531113466 to=1796531121105 ms=7639
+t=-42.608 §FILM_STALL from=1796531121105 to=1796531125775 ms=4670
+t=-32.352 §FILM_STALL from=1796531125775 to=1796531136031 ms=10256
+t=-17.098 §FILM_STALL from=1796531136031 to=1796531151285 ms=15254
+t=-16.175 §FIND_TALK size open panel=0 pill=0 dot=0 (mount)
+t=-16.164 [RP-A1] §FILTER_GUIDS ALL
+t=-16.161 [RP-A1] §FILTER_GUIDS ALL
+t=-16.160 [RP-A1] §FILTER_GUIDS ALL
+t=-16.100 §FIND_TALK size open panel=1 pill=0 dot=0 (observe)
+t=-9.051 §FILM_STALL from=1796531152185 to=1796531159332 ms=7147
+t=-8.981 §FIND_TALK terms dq=55 ms=4
+t=-8.975 §FIND_TALK ready terms=69 size=open
+t=-8.973 §FIND_TALK size open panel=1 pill=1 dot=0 (observe)
+t=-8.964 §FIND_TALK band "what is the most common element" n=1450 N=6880 hue=232
+t=-8.952 §FIND_TALK band "what disciplines are there" n=6880 N=6880 hue=275
+t=-8.944 §FIND_TALK band "how many storeys" n=6880 N=6880 hue=275
+t=-8.918 §FIND_TALK band "how many members" n=1450 N=6880 hue=232
+t=-8.902 §FIND_TALK band "show members" n=1450 N=6880 hue=232
+t=-8.887 §FIND_TALK band "which floor has the most members" n=1450 N=6880 hue=232
+t=-7.437 §FIND_TALK voice ready engine=test
+t=-7.436 §FIND_TALK pill tap -> start
+t=-7.435 §NL_VOICE engine=vosk available=not-asked
+t=-7.424 §FILM_MIC stub listening
+t=-7.423 §NL_VOICE listening engine=stub phrases=75
+t=-6.538 §FIND_TALK pill tap -> stop
+t=-6.537 §FILM_MIC stub stopped
+t=-2.411 §FIND_TALK size open→pill (preroll)
+t=-2.410 §FIND_TALK size pill panel=0 pill=1 dot=0 (preroll)
+t=-0.907 §FILM_MARK on
+t=-0.404 §FILM_MARK off
+t=0.000 §FILM_MARK t0
+t=1.673 §FILM_TAP x=1071 y=71
+t=1.675 §FIND_TALK pill tap -> start
+t=1.675 §NL_VOICE engine=vosk available=not-asked
+t=1.685 §FILM_MIC stub listening
+t=1.686 §NL_VOICE listening engine=stub phrases=75
+t=8.163 §FILM_STALL from=1796531170035 to=1796531176546 ms=6511
+t=8.672 §FILM_WORKER say "Menu" dur=0.671
+t=9.354 §NL_VOICE snap heard="Menu" -> "Menu"
+t=9.355 §FIND_TALK size pill→open (menu)
+t=9.357 §FIND_TALK size open panel=0 pill=0 dot=1 (menu)
+t=9.359 [RP-A1] §FILTER_GUIDS ALL
+t=9.360 [RP-A1] §FILTER_GUIDS ALL
+t=9.361 [RP-A1] §FILTER_GUIDS ALL
+t=9.382 §FIND_TALK menu
+t=9.383 §FIND_TALK size open panel=1 pill=1 dot=0 (observe)
+t=9.389 §NL_VOICE say "Here is the menu."
+t=9.390 §FILM_TTS start "Here is the menu." dur=1.028
+t=15.939 §FILM_STALL from=1796531177685 to=1796531184322 ms=6637
+t=15.942 §FILM_TTS end "Here is the menu."
+t=15.952 §NL_VOICE walk start n=12
+t=15.953 §NL_VOICE phrases n=82 set=true turn
+t=15.955 §NL_VOICE say "Do you want to ask: what is the most common element?"
+t=15.955 §FILM_TTS start "Do you want to ask: what is the most common element?" dur=2.736
+t=15.955 §NL_VOICE phrases n=82 set=true turn
+t=15.956 §FILM_WORKER final "Menu" -> {"kind":"ran","term":"Menu"}
+t=15.956 §FILM_WORKER check "Menu" after_ask=0.000s OK
+t=18.692 §FILM_TTS end "Do you want to ask: what is the most common element?"
+t=18.692 §NL_VOICE walk ask 1/12 "what is the most common element"
+t=19.192 §FILM_WORKER say "how many doors" dur=1.033
+t=19.502 §FILM_WORKER interim "how"
+t=19.809 §FIND_TALK band "how many flow fittings" n=1381 N=6880 hue=230
+t=19.811 §FILM_WORKER interim "how many"
+t=19.826 §FIND_TALK band "how many flow segments" n=1284 N=6880 hue=228
+t=19.843 §FIND_TALK band "how many flow terminals" n=725 N=6880 hue=213
+t=19.867 §FIND_TALK band "how many building element proxys" n=665 N=6880 hue=210
+t=20.236 §NL_VOICE snap heard="how many doors" -> "how many doors"
+t=20.237 §NL_VOICE walk end exact term
+t=20.244 §NL_VOICE phrases n=76 set=true turn
+t=20.247 §FIND_TALK ask "how many doors" -> OK "There are 133 doors."
+t=20.247 §NL_VOICE say "There are 133 doors."
+t=20.248 §FILM_TTS start "There are 133 doors." dur=1.811
+t=22.060 §FILM_TTS end "There are 133 doors."
+t=22.070 §NL_VOICE walk start n=12
+t=22.070 §NL_VOICE phrases n=83 set=true turn
+t=22.071 §NL_VOICE say "Do you want to ask: what is the most common element?"
+t=22.071 §FILM_TTS start "Do you want to ask: what is the most common element?" dur=2.736
+t=22.071 §NL_VOICE phrases n=83 set=true turn
+t=22.071 §FILM_WORKER final "how many doors" -> {"kind":"ran","term":"how many doors"}
+t=22.071 §FILM_WORKER check "how many doors" after_ask=1.533s OK
+t=22.627 §FILM_TAP x=1206 y=140
+t=22.629 §FIND_TALK size open→audio (user)
+t=22.629 §FIND_TALK size audio panel=0 pill=0 dot=1 (user)
+t=24.807 §FILM_TTS end "Do you want to ask: what is the most common element?"
+t=24.808 §NL_VOICE walk ask 1/12 "what is the most common element"
+t=25.308 §FILM_WORKER say "how many storeys" dur=1.115
+t=25.643 §FILM_WORKER interim "how"
+t=25.977 §FIND_TALK band "how many doors" n=133 N=6880 hue=166
+t=25.978 §FILM_WORKER interim "how many"
+t=26.430 §NL_VOICE snap heard="how many storeys" -> "how many storeys"
+t=26.431 §NL_VOICE walk end exact term
+t=26.434 §NL_VOICE phrases n=76 set=true turn
+t=26.436 §FIND_TALK ask "how many storeys" -> OK "5 storeys."
+t=26.436 §NL_VOICE say "5 storeys."
+t=26.436 §FILM_TTS start "5 storeys." dur=0.954
+t=27.389 §FILM_TTS end "5 storeys."
+t=27.394 §NL_VOICE walk start n=12
+t=27.395 §NL_VOICE phrases n=83 set=true turn
+t=27.395 §NL_VOICE say "Do you want to ask: what is the most common element?"
+t=27.395 §FILM_TTS start "Do you want to ask: what is the most common element?" dur=2.736
+t=27.396 §NL_VOICE phrases n=83 set=true turn
+t=27.396 §FILM_WORKER final "how many storeys" -> {"kind":"ran","term":"how many storeys"}
+t=27.396 §FILM_WORKER check "how many storeys" after_ask=1.614s OK
+t=1796531165.970 §FILM_FACT preroll_bands 6
+§FILM_SYNC page=v node_on_ms=1796531167476 node_off_ms=1796531167979 footage_t0_ms=1796531168383
+t=0.292 §FILM_SHOT 0 the viewer, HHS Office; Find is folded to its Talk pill (top right)
+t=1.197 §FILM_FACT start_state {"size":"pill","visible":{"panel":false,"pill":true,"dot":false},"panel":"none","building":"HHS_Office_Federated"}
+t=1.199 §FILM_FACT pill_rect [1008,59,127,25]
+t=1.201 §FILM_SHOT 1 tap Talk (the pill)
+t=8.163 §FILM_FACT gaps_after_tap []
+t=8.168 §FILM_FACT listening {"cls":"listening","txt":"Listening"}
+t=16.162 §FILM_FACT after_menu {"size":"open","visible":{"panel":true,"pill":true,"dot":false},"panel":"block","ask":true}
+t=18.699 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what is the most common element"
+t=22.074 §FILM_FACT answer1 §FIND_TALK ask "how many doors" -> OK "There are 133 doors."
+t=22.078 §FILM_FACT pre_fold {"size":"open","visible":{"panel":true,"pill":true,"dot":false},"panelRect":[988,54,280,456],"pillRect":[999,128,157,25]}
+t=22.080 §FILM_SHOT 4 tap Audio only
+t=22.935 §FILM_FACT audio_only {"size":"audio","visible":{"panel":false,"pill":false,"dot":true},"panel":false,"pill":false,"row":false,"float":false,"dot":true,"dotRect":[1194,54,16,16]}
+t=24.815 §FILM_SHOT the app offers: §NL_VOICE walk ask 1/12 "what is the most common element"
+t=27.398 §FILM_FACT answer3 §FIND_TALK ask "how many storeys" -> OK "5 storeys."
+t=29.903 §FILM_FACT audio_only_end {"panel":false,"pill":false,"dot":true}
+t=29.903 §FILM_SHOT end of the footage
+§FILM_SYNC footage_end_ms=1796531198286 footage_s=29.903
+§FILM_TAKE worker_checks_bad=0 OK pageerrors=0

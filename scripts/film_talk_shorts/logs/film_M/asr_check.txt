@@ -1,0 +1,47 @@
+§FILM_ASR worker t=8.55s want='Menu' heard='menu.' OK
+§FILM_ASR app t=9.24s want='Here is the menu.' heard='Here is the menu.' OK
+§FILM_ASR app t=10.48s want='Do you want to ask: what is the most common element?' heard='Do you want to ask, what is the most common element?' OK
+§FILM_ASR worker t=13.72s want='stop' heard='Stop.' OK
+§FILM_ASR worker t=14.30s want='how many doors' heard='How many doors?' OK
+§FILM_ASR app t=15.34s want='There are 133 doors.' heard='There are 133 doors.' OK
+§FILM_ASR app t=17.16s want='Do you want to ask: what is the most common element?' heard='Do you want to ask, what is the most common element?' OK
+§FILM_ASR worker t=21.41s want='help' heard='Help!' OK
+§FILM_ASR app t=21.90s want='Say what is the most common element or what disciplines are there, or another one on the screen.' heard='Say what is the most common element, or what disciplines are there, or another one on the screen.' OK
+§FILM_ASR app t=27.17s want='Do you want to ask: what is the most common element?' heard='Do you want to ask, what is the most common element?' OK
+§FILM_ASR worker t=30.41s want='next' heard='Next.' OK
+§FILM_ASR app t=30.99s want='What disciplines are there?' heard='What disciplines are there?' OK
+§FILM_ASR worker t=32.74s want='yes' heard='Yes.' OK
+§FILM_ASR app t=33.27s want='3 disciplines.' heard='Three disciplines.' OK
+§FILM_ASR app t=34.36s want='Do you want to ask: what is the most common element?' heard='Do you want to ask, what is the most common element?' OK
+§FILM_ASR worker t=37.60s want='stop' heard='Stop.' OK
+§FILM_ASR worker t=38.17s want='show doors' heard='Show doors.' OK
+§FILM_ASR app t=39.05s want='Showing 133 doors.' heard='Showing 133 doors.' OK
+§FILM_ASR app t=40.93s want='Do you want to ask: what is the most common element?' heard='Do you want to ask, what is the most common element?' OK
+§FILM_ASR worker t=45.19s want='stop' heard='Stop' OK
+§FILM_ASR worker t=45.76s want='Level 1' heard='Level 1' OK
+§FILM_ASR app t=50.18s want='Level 1: 1505 elements.' heard='Level 1, 1505 Elements.' OK
+§FILM_ASR app t=54.18s want='Do you want to ask: what disciplines are there?' heard='Do you want to ask, what disciplines are there?' OK
+§FILM_ASR worker t=57.86s want='stop' heard='Stop.' OK
+§FILM_ASR worker t=58.44s want='Level 2' heard='Level 2' OK
+§FILM_ASR app t=60.15s want='Level 2: 1783 elements, cost USD 1,524,615.98.' heard='Level 2, 1783 elements, cost USD 1,524,615.98.' OK
+§FILM_ASR app t=69.95s want='Do you want to ask: what disciplines are there?' heard='Do you want to ask, what disciplines are there?' OK
+§FILM_ASR app t=73.05s want='How many doors?' heard='How many doors?' OK
+§FILM_ASR app t=74.95s want='Show doors?' heard='Show doors?' OK
+§FILM_ASR app t=76.72s want='More?' heard='More?' OK
+§FILM_ASR worker t=78.22s want='stop' heard='Stop.' OK
+§FILM_ASR worker t=78.78s want='send to ERP' heard='Send to ERP.' OK
+§FILM_ASR app t=79.95s want='Say yes to run send to ERP' heard='Say yes to RunSend to ERP.' OK
+§FILM_ASR worker t=82.34s want='yes' heard='Yes.' OK
+§FILM_ASR app t=83.56s want='Project Order: 14 lines, contract USD 1,524,616 (saved). Linked as HHS_Office_Federated #990001.' heard='Project order. 14 lines. Contract USD 1,524,616. Saved. Linked as HHS Office Federated Hash 990,001.' OK
+§FILM_ASR app t=96.79s want='Do you want to ask: what disciplines are there?' heard='Do you want to ask what disciplines are there?' OK
+§FILM_ASR worker t=99.56s want='stop' heard='Stop.' OK
+§FILM_ASR worker t=105.25s want='how many storeys' heard='How many stories?' OK
+§FILM_ASR app t=106.38s want='1 storeys.' heard='One stories.' OK
+§FILM_ASR app t=107.32s want='Do you want to ask: how many doors?' heard='Do you want to ask, how many doors?' OK
+§FILM_ASR worker t=109.71s want='stop' heard='Stop.' OK
+§FILM_ASR worker t=110.28s want='louder' heard='Louder!' OK
+§FILM_ASR app t=110.90s want="That's as loud as I can go. Turn up your device volume." heard="That's as loud as I can go. Turn up your device volume." OK
+§FILM_ASR worker t=114.47s want='thanks' heard='Thanks.' OK
+§FILM_ASR app t=115.09s want="You're welcome. Tap Talk when you want to speak again." heard="You're welcome. Tap talk when you want to speak again." OK
+§FILM_ASR worker t=2.93s want='Help me!' heard='Help me.' OK
+§FILM_ASR windows=46 mismatch=0 verdict=PASS
