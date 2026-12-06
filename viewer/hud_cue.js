@@ -4,12 +4,15 @@
 //   viewer/tests/probe_hud_cue.js (P-HUD-CUE, the real page) — READ THEIR LOGS. Lazy row `hudcue` (viewer/main.js), loaded only with `?hud=1`: off = no module bytes, no timer, no DOM.
 // Step 1b (2026-12-06, owner: "help decide for me"): in WALK mode the target is the NEAREST selected element (its centre, horizontal distance from the pose; label = its class: "Door · 12 m"); with the orbit camera it stays the selection's
 //   centroid (label = the selection). `§HUD_CUE ... target=nearest|centroid`. chooseTarget() is the pure rule.
+// Step 1d (2026-12-07, "walk there"): while a route is being walked (A._walkThere, made by viewer/go_there.js A.goThereWalk) the target is the NEXT door of the route (stairs likewise), then the clash pair at the end — never
+//   a straight line at the clash. routeTarget()/advanceIdx() are the pure rule. The glasses SEAM: A.hudDevice (null until a device adapter calls A.registerHudDevice(dev)); the "Are you ready?" offer depends on nothing else;
+//   emitted cues are pushed to dev.push(cue) once A.hudDeviceLive (the wearer's "yes" recalibration). `§HUD_DEVICE registered name=`, target=route in `§HUD_CUE`.
 // One pure function cueOf(pose, target) -> { arrowDeg, distanceM, label, target } (UMD, no DOM) + setupHudCue(A): the pose (walk camera or orbit camera), the target (Find's own selection centroid),
 //   the small overlay and the A.hudCue() / `hudcue` event exports. Axes: IFC X east, Y north (model north, true-north angle NOT applied); heading/bearing = degrees CLOCKWISE from +Y;
 //   arrowDeg = bearing - heading in (-180, 180]: 0 ahead, +90 right, 180 behind. The cue is COMPUTED from the model's own positions, never drawn.
 (function (root) {
   'use strict';
-  var EMIT_DEG = 2, EMIT_M = 0.5, TICK_MS = 200, CHUNK = 400;
+  var EMIT_DEG = 2, EMIT_M = 0.5, TICK_MS = 200, CHUNK = 400, REACH_M = 1.5, REACH_DZ = 2.2;
   function r1(v) { return Math.round(v * 10) / 10; }
   // an angle in degrees -> (-180, 180]
   function wrap180(a) { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; }
@@ -41,6 +44,18 @@
     var g = o.centroid(); if (!g) return null; var sp = splitLabel(o.label), one = g.ids.length === 1;
     return { x: g.x, y: g.y, z: g.z, kind: one ? 'item' : sp.kind, id: one ? g.ids[0] : sp.text, label: sp.text, mode: 'centroid' };
   }
+  // Step 1d: the walker has REACHED a step when it is within REACH_M horizontally (and REACH_DZ vertically: another storey does not count) — then the next one is the target. Monotone (never goes back); the clash (last) is never "reached".
+  function advanceIdx(idx, pose, T) {
+    var i = Math.max(0, idx | 0), last = T.length - 1, s;
+    while (i < last) { s = T[i]; if (Math.hypot(s.x - pose.x, s.y - pose.y) < REACH_M && Math.abs((s.z || 0) - (pose.z || 0)) < REACH_DZ) i++; else break; }
+    return i;
+  }
+  // o = { pose, steps (go_there.js stepsOf, in order), idx } -> { idx, target } ; rooms are text steps only, never targets
+  function routeTarget(o) {
+    var T = (o.steps || []).filter(function (s) { return s.kind !== 'room'; }); if (!T.length) return null;
+    var i = advanceIdx(Math.min(o.idx || 0, T.length - 1), o.pose, T), s = T[i];
+    return { idx: i, target: { x: s.x, y: s.y, z: s.z, kind: s.kind, id: s.guid, label: s.cue || s.kind, mode: 'route' } };
+  }
   // circular difference of two arrow angles, degrees
   function angDiff(a, b) { return Math.abs(wrap180(a - b)); }
   // the change rule: a first cue, another target / label / pose source, an arrow moved >= EMIT_DEG, a distance moved >= EMIT_M; and ONCE more when the pose has stopped (settled = the inputs
@@ -56,7 +71,7 @@
     return m ? { kind: m[1].toLowerCase(), text: m[2].trim() } : { kind: 'selection', text: String(raw == null ? '' : raw).trim() };
   }
   function distText(m) { return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : (m < 10 ? m.toFixed(1) : String(Math.round(m))) + ' m'; }
-  var api = { cueOf: cueOf, nearestIndex: nearestIndex, classLabel: classLabel, chooseTarget: chooseTarget, wrap180: wrap180, bearingDeg: bearingDeg, shouldEmit: shouldEmit, splitLabel: splitLabel, distText: distText, EMIT_DEG: EMIT_DEG, EMIT_M: EMIT_M, TICK_MS: TICK_MS };
+  var api = { routeTarget: routeTarget, advanceIdx: advanceIdx, REACH_M: REACH_M, REACH_DZ: REACH_DZ, cueOf: cueOf, nearestIndex: nearestIndex, classLabel: classLabel, chooseTarget: chooseTarget, wrap180: wrap180, bearingDeg: bearingDeg, shouldEmit: shouldEmit, splitLabel: splitLabel, distText: distText, EMIT_DEG: EMIT_DEG, EMIT_M: EMIT_M, TICK_MS: TICK_MS };
 
   function setupHudCue(A) {
     if (A.hudCue) return;
@@ -101,6 +116,8 @@
       return clsMemo[id];
     }
     function target(p) {
+      var wt = A._walkThere;   // Step 1d: a route is being walked -> the next door of the route (then the clash pair), whatever is selected
+      if (wt && wt.steps && p.src === 'walk') { var rt = routeTarget({ pose: p, steps: wt.steps, idx: wt.idx }); if (rt) { wt.idx = rt.idx; return rt.target; } }
       var s = A.findSelection ? A.findSelection() : null; if (!s || !s.set || !s.set.size) return null;
       return chooseTarget({ walk: p.src === 'walk', pose: p, label: s.label, centroid: function () { return centroid(s.set); }, centres: function () { return centres(s.set); }, classOf: classOf });
     }
@@ -126,9 +143,16 @@
       last = c; emits++; paint(c);
       console.log('§HUD_CUE arrowDeg=' + c.arrowDeg + ' distanceM=' + c.distanceM + ' dzM=' + c.dzM + ' label="' + c.label + '" pose=' + p.src + ' target=' + c.mode + ' id=' + c.target.kind + ':' + c.target.id);
       try { root.dispatchEvent(new root.CustomEvent('hudcue', { detail: c })); } catch (e) { /* no CustomEvent */ }
+      var dv = A.hudDevice; if (dv && A.hudDeviceLive && typeof dv.push === 'function') { try { dv.push(c); } catch (e2) { console.log('§HUD_DEVICE push_err ' + (e2 && e2.message)); } }   // Step 1d: the glasses show what the phone pushes
       return last;
     }
     A.hudCue = function () { return last; };
+    A.hudCueReset = function () { last = null; lastKey = ''; };   // Step 1d: after a recalibration the next tick always emits (the eyepiece starts at step 0)
+    A.hudDevice = null; A.hudDeviceLive = false;   // the glasses seam: no transport exists yet (no device is chosen); an adapter registers here
+    A.registerHudDevice = function (dev) {
+      A.hudDevice = dev || null; A.hudDeviceLive = false; console.log('§HUD_DEVICE registered name=' + (dev && dev.name || ''));
+      try { root.dispatchEvent(new root.CustomEvent('huddevice', { detail: { name: dev && dev.name || '' } })); } catch (e) { /* no CustomEvent */ }
+    };
     A.hudCueTick = tick;   // one pass now (the witness drives it; the interval is the same call)
     A.hudCueOff = function () { if (timer) { clearInterval(timer); timer = 0; } if (box) box.style.display = 'none'; last = null; console.log('§HUD_CUE_OFF emits=' + emits + ' ticks=' + ticks); };
     A.hudCueStats = function () { return { emits: emits, ticks: ticks, on: !!timer }; };

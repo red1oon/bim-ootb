@@ -62,7 +62,18 @@
     ui_gothere_nostorey: 'this model names no level here',
     ui_gothere_route: 'Show the way',
     ui_gothere_wait: 'Finding the place…',
-    ui_gothere_desc_close: 'Hide the way'
+    ui_gothere_desc_close: 'Hide the way',
+    // HUD Step 1d (bim-compiler prompts/HUD_GLASSES_CUES.md): the route IN TEXT, door to door / room to room; and the 1-3 word cue label of each step
+    ui_gothere_step_dname: 'door {name}',
+    ui_gothere_step_dnum: 'door {n}',
+    ui_gothere_step_enter: 'Enter by {door}',
+    ui_gothere_step_door: 'Go through {door}',
+    ui_gothere_step_stairs: 'Take the stairs',
+    ui_gothere_step_room: 'Go through {room}',
+    ui_gothere_cue_entrance: 'Entrance door',
+    ui_gothere_cue_door: 'Door {n}',
+    ui_gothere_cue_stairs: 'Stairs',
+    ui_gothere_cue_clash: 'Clash'
   };
 
   function _num(v) { return typeof v === 'number' && isFinite(v); }
@@ -244,7 +255,45 @@
     return '§GO_THERE_ROUTE from=room-door why=' + ((er && er.why) || 'no-route') + ' door=' + (r && r.door_guid ? (r.door || ('door ' + r.door_n + ' of ' + r.door_total)) : '') + ' meshes=' + meshes;
   }
 
-  var API = { describePlace: describePlace, frameOf: frameOf, storeyAt: storeyAt, storeyHeight: storeyHeight, levelCandidates: levelCandidates, round05: round05, distToBox: distToBox,
+  // ── HUD Step 1d (bim-compiler prompts/HUD_GLASSES_CUES.md "Step 1d"): the steps of the route in words, door to door / room to room. PURE; the ROUTE itself is entranceRoute's — nothing is routed here, only read. ──
+  // er = entranceRoute's result, graph = the room graph, r = describePlace's result for the clash (point, clash, text), o = { msg(key), nameOf(rawDoorName) -> the model's plain name }.
+  // Steps come from er.path in order (entrance first): an 'exit' node whose own 'doorwp' follows is ONE door; every 'doorwp' is a door; consecutive 'stairwp' are ONE stairs step; a 'room' node that is not the
+  // destination is a room to go through; 'spine' / 'circ' (corridor abstractions) are not steps. The last step is the clash (its place text). Each step: { kind, guid, x, y, z, cue (<= 3 words), text }.
+  // entrance = { guid, x, y, z, facingDeg }: the entrance door (the route's first point) and the bearing of the route's FIRST LEG (the first drawn-line point >= 0.5 m away; IFC +Y clockwise).
+  function _bearing(dx, dy) { return Math.atan2(dx, dy) * 180 / Math.PI; }
+  function _cleanRoom(n) { return _s(n).replace(/^[^A-Za-z0-9]+/, ''); }
+  function stepsOf(er, graph, r, o) {
+    o = o || {}; var msg = function (k) { var t = o.msg ? o.msg(k) : null; return t || DEFAULT_MSG[k] || k; }, nameOf = o.nameOf || function (x) { return x; };
+    if (!er || !er.ok || !er.path || !er.path.length) return { ok: false, why: (er && er.why) || 'no-route', steps: [], doors: [], entrance: null };
+    var nodes = (graph && graph.nodesByGuid) || {}, path = er.path, raw = [], i, k;
+    for (i = 0; i < path.length; i++) {
+      var g = path[i], n = nodes[g]; if (!n || !_num(n.cx) || !_num(n.cy)) continue; k = n.kind;
+      if (k === 'exit') { var dg = String(g).replace(/^EXIT::/, ''); if (path[i + 1] === dg) continue; raw.push({ kind: 'door', guid: dg, n: n }); }
+      else if (k === 'doorwp') { if (raw.length && raw[raw.length - 1].guid === g) continue; raw.push({ kind: 'door', guid: g, n: n }); }
+      else if (k === 'stairwp') { if (raw.length && raw[raw.length - 1].kind === 'stairs') continue; raw.push({ kind: 'stairs', guid: g, n: n }); }
+      else if (k === 'room' && i > 0 && i < path.length - 1) raw.push({ kind: 'room', guid: g, n: n });
+    }
+    var names = raw.map(function (x) { return x.kind === 'door' ? (_s(nameOf(_s(x.n.name))) || null) : null; }), cnt = {};
+    names.forEach(function (x) { if (x) cnt[x] = (cnt[x] || 0) + 1; });
+    var doors = [], dn = 0, steps = raw.map(function (x, j) {
+      var st = { kind: x.kind, guid: x.guid, x: x.n.cx, y: x.n.cy, z: _num(x.n.cz) ? x.n.cz : 0, cue: '', text: '' };
+      if (x.kind === 'door') {
+        dn++; doors.push(x.guid); var nm = names[j] && cnt[names[j]] === 1 ? names[j] : null, dw = nm ? fill(msg('ui_gothere_step_dname'), { name: nm }) : fill(msg('ui_gothere_step_dnum'), { n: dn });
+        st.text = fill(msg(dn === 1 ? 'ui_gothere_step_enter' : 'ui_gothere_step_door'), { door: dw }); st.cue = dn === 1 ? msg('ui_gothere_cue_entrance') : fill(msg('ui_gothere_cue_door'), { n: dn }); st.n = dn;
+      } else if (x.kind === 'stairs') { st.text = msg('ui_gothere_step_stairs'); st.cue = msg('ui_gothere_cue_stairs'); }
+      else { st.text = fill(msg('ui_gothere_step_room'), { room: fill(msg('ui_gothere_room'), { name: _cleanRoom(x.n.name) || x.guid }) }); st.cue = ''; }
+      return st;
+    });
+    var P = r && r.point;
+    if (P && _num(P.x) && _num(P.y)) steps.push({ kind: 'clash', guid: ((r.clash || []).join('|')), x: P.x, y: P.y, z: _num(P.z) ? P.z : 0, cue: msg('ui_gothere_cue_clash'), text: _s(r.text) });
+    var pts = er.points || [], p0 = pts[0], face = null;
+    if (p0) { for (i = 1; i < pts.length; i++) { var dx = pts[i].x - p0.x, dy = pts[i].y - p0.y; if (Math.hypot(dx, dy) >= 0.5) { face = _bearing(dx, dy); break; } } if (face == null && P) face = _bearing(P.x - p0.x, P.y - p0.y); }
+    var first = steps.filter(function (s) { return s.kind === 'door'; })[0];
+    var ent = p0 && face != null && first ? { guid: first.guid, x: p0.x, y: p0.y, z: _num(p0.z) ? p0.z : first.z, facingDeg: face } : null;
+    return { ok: !!(ent && steps.length), why: ent ? null : 'no-entrance', steps: steps, doors: doors, entrance: ent };
+  }
+
+  var API = { stepsOf: stepsOf, describePlace: describePlace, frameOf: frameOf, storeyAt: storeyAt, storeyHeight: storeyHeight, levelCandidates: levelCandidates, round05: round05, distToBox: distToBox,
     roomText: roomText, logLine: logLine, entranceRoute: entranceRoute, routeLogLine: routeLogLine, DEFAULT_MSG: DEFAULT_MSG };
 
   // ───────────────────────────────── the viewer side (a browser only; the pure part above never reads the page) ─────────────────────────────────
@@ -322,11 +371,12 @@
     };
 
     // WO-51: the route from the entrance (entranceRoute above); no room or no route -> today's line, the room's door -> the clash, with the reason logged
-    function _routeLine(r) {
+    function _friendly(raw) { return typeof A.friendlyName === 'function' ? A.friendlyName(raw, 'IfcDoor') : raw; }
+    function _routeLine(r, er0) {
       if (!A.drawRoutePoints) return 0;
       A.clearRoutePoints && A.clearRoutePoints('gothere');
       var g = null; try { g = A.getRoomGraph ? A.getRoomGraph() : null; } catch (e) { g = null; }
-      var er = entranceRoute(root.RoomGraph, g, r), n = 0;
+      var er = er0 || entranceRoute(root.RoomGraph, g, r), n = 0, st = null;
       if (er.ok) n = A.drawRoutePoints(er.points, er.markers, { owner: 'gothere' });
       else if (r.floorZ != null && r.door_guid) {
         var a = { x: r.door_x, y: r.door_y, z: r.floorZ }, b = { x: r.point.x, y: r.point.y, z: r.floorZ };
@@ -334,20 +384,34 @@
       }
       A._goThereRoute = er;
       console.log(routeLogLine(er, n, r));
-      if (n > 0) _showDesc(r.text);
+      if (er.ok) { st = stepsOf(er, g, r, { msg: _msg, nameOf: _friendly }); A._goThereSteps = st; console.log('§GO_THERE_STEPS steps=' + st.steps.length + ' doors=' + st.doors.length + ' entrance=' + (st.entrance ? st.entrance.guid : '') + ' facingDeg=' + (st.entrance ? st.entrance.facingDeg.toFixed(1) : '')); }
+      if (n > 0) _showDesc(r.text, st && st.ok ? st.steps : null);
       if (A.markDirty) A.markDirty();
       return n;
     }
+    // HUD Step 1d: "walk there" — the SAME route and box as "Show the way" (one router, one drawer), then the route's steps are kept for the cue (A._walkThere, read by viewer/hud_cue.js).
+    //   No place / no route -> { ok:false, why } and nothing is drawn or started. READ THE LOG: §WALK_THERE route=1 steps= doors= entrance= facingDeg= length_m=   |   §WALK_THERE route=0 why=
+    A.goThereWalk = async function (c) {
+      var r = await A.describeClashPlace(c); if (!r) { console.log('§WALK_THERE route=0 why=no-place'); return { ok: false, why: 'no-place' }; }
+      var g = null; try { g = A.getRoomGraph ? A.getRoomGraph() : null; } catch (e) { g = null; }
+      var er = entranceRoute(root.RoomGraph, g, r);
+      if (!er.ok) { console.log('§WALK_THERE route=0 why=' + er.why); return { ok: false, why: er.why, r: r }; }
+      var n = _routeLine(r, er), st = A._goThereSteps;
+      if (!(n > 0) || !st || !st.ok) { console.log('§WALK_THERE route=0 why=' + (n > 0 ? 'no-steps' : 'not-drawn')); return { ok: false, why: n > 0 ? 'no-steps' : 'not-drawn', r: r }; }
+      A._walkThere = { clash: c, r: r, er: er, steps: st.steps, doors: st.doors, entrance: st.entrance, idx: 0 };
+      console.log('§WALK_THERE route=1 steps=' + st.steps.length + ' doors=' + st.doors.length + ' entrance=' + st.entrance.guid + ' facingDeg=' + st.entrance.facingDeg.toFixed(1) + ' length_m=' + er.length_m.toFixed(1));
+      return { ok: true, r: r, er: er, steps: st.steps, entrance: st.entrance, meshes: n };
+    };
 
     // WO-51: while the route is shown, the place in words stays on screen in a small box (#gothere-desc) under the clash buttons; the sheet steps aside so the route is seen. The box closes with the route
     //   (its own close, the sheet's close, a new Go there) and when the clash view is dismissed (viewer/measure.js A._dismissClashes calls A.closeGoThereRoute).
-    function _showDesc(text) {
+    function _showDesc(text, steps) {
       var d = document.getElementById('gothere-desc');
       if (!d) {
         d = document.createElement('div'); d.id = 'gothere-desc';
         d.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 108px);z-index:299;max-width:520px;max-height:30vh;overflow:auto;box-sizing:border-box;' +
           'padding:8px 40px 8px 12px;border-radius:10px;background:rgba(0,0,0,.72);color:#fff;font:600 16px/1.35 sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.45);pointer-events:auto';
-        d.innerHTML = '<span id="gothere-desc-text"></span>';
+        d.innerHTML = '<span id="gothere-desc-text"></span><ol id="gothere-desc-steps" style="margin:6px 0 0;padding-left:22px;font:500 15px/1.4 sans-serif"></ol>';
         var x = document.createElement('button'); x.type = 'button'; x.id = 'gothere-desc-close'; x.textContent = '×'; x.title = _msg('ui_gothere_desc_close'); x.setAttribute('aria-label', _msg('ui_gothere_desc_close'));
         x.style.cssText = 'position:absolute;top:2px;right:2px;width:36px;height:36px;border:0;background:transparent;color:#fff;font:600 22px sans-serif;cursor:pointer';
         x.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
@@ -357,6 +421,9 @@
         document.body.appendChild(d);
       }
       d.querySelector('#gothere-desc-text').textContent = text;
+      var ol = d.querySelector('#gothere-desc-steps'); ol.innerHTML = '';   // the route IN TEXT, door to door / room to room (HUD Step 1d); empty when there is no entrance route
+      (steps || []).forEach(function (s0) { var li = document.createElement('li'); li.textContent = s0.text; li.setAttribute('data-kind', s0.kind); li.setAttribute('data-guid', s0.guid); ol.appendChild(li); });
+      ol.style.display = steps && steps.length ? '' : 'none';
       d.style.display = 'block';
       var p = document.getElementById('gothere-panel'); if (p) p.style.display = 'none';   // the sheet steps aside (not closed: its close would clear the route)
       console.log('§GO_THERE_DESC shown=1 chars=' + String(text).length);
@@ -365,6 +432,7 @@
     A.closeGoThereRoute = function (why) {
       var d = document.getElementById('gothere-desc'), had = !!(d && d.style.display !== 'none'), n = A.clearRoutePoints ? A.clearRoutePoints('gothere') : 0;
       if (d) d.style.display = 'none';
+      if (A._walkThere) { A._walkThere = null; console.log('§WALK_THERE ended why=' + (why || '')); }   // the guidance ends with its route
       if (had || n) console.log('§GO_THERE_DESC shown=0 why=' + (why || '') + ' meshes_cleared=' + n);
       if (A.markDirty) A.markDirty();
     };

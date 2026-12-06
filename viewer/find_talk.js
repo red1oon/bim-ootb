@@ -86,18 +86,27 @@
   //   ans = Find's own answer { verdict OK|INCONCLUSIVE|VACUOUS, summary, plan? (the decoder plan, a decoder question only) }
   function facade(o) {
     var TC = TCf(), KEYS = TC.KEYS, log = o.log || function () {}, now = o.now || function () { return Date.now(); }, CLOSER = TC.closer({ now: function () { return now(); }, mut: o.mut });
-    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0, armed = null, walkAsked = false, follow = [], listOn = false;   // walkAsked: the APP raised its "Leave walk mode?" gate (the term is never in the grammar, so a heard word cannot run it);   // follow = D-A: the "and on <storey>" terms, held ONLY while the turn just answered is a COUNT   // armed = the final term whose "Say yes" gate voice.js has just raised
+    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0, armed = null, walkAsked = false, follow = [], listOn = false, wtArmed = false, wt = false, readyAsked = false;   // walkAsked: the APP raised its "Leave walk mode?" gate (the term is never in the grammar, so a heard word cannot run it);   // follow = D-A: the "and on <storey>" terms, held ONLY while the turn just answered is a COUNT   // armed = the final term whose "Say yes" gate voice.js has just raised
     // §G18 (8) the LIST moment (prompts/NLP_GUIDED_CATEGORIES.md "G18 (8) build spec"): "next" exists only while the clash list the voice opened is still on screen; "first one" … "ninth one" name a row of the list on
     //   screen now — the clash list when it is the moment, else Find's own question rows (the rows a finger taps). The page serves the rows (o.listRows / o.listAt / o.listFrame, o.rowsOnScreen): no second clash engine here.
     var ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'], LAST_ONE = 'That was the last one.';
     function listActive() { return listOn && !!o.listRows && o.listRows().length > 0; }
+    // HUD Step 1d (bim-compiler prompts/HUD_GLASSES_CUES.md "Step 1d", prompts/NLP_GUIDED_CATEGORIES.md "HUD Step 1d build spec"): the WALK-THERE moments. (1) a clash item is on screen: "yes" is a list word, and ONLY after that yes does
+    //   "walk there" exist (for that item; "next" / an ordinal disarms it) — heard nowhere else. (2) once the route is shown (the page says so: o.walkThereOn): "move" / "go" = one Drive-Thru step, "reset" / "restart" = "Are you ready?"
+    //   again; a closed word list (momentNow) — "go" is NOT a yes here, "reset" is NEVER the Reset Camera feature here.
+    var READY_LINE = 'Are you ready?', MAP_LINE = 'Map to walk there is displayed.', READY_TERM = 'walk ready';
+    function wtOn() { if (wt && o.walkThereOn && !o.walkThereOn()) { wt = false; readyAsked = false; log('§FIND_TALK walk-there moment ended'); } return wt; }
+    function wtTerms() { return wtOn() ? [{ t: 'move', wt: 'step' }, { t: 'go', wt: 'step' }, { t: 'reset', wt: 'reset' }, { t: 'restart', wt: 'reset' }] : []; }
     function listTerms() {
       var out = [], nr = listActive() ? o.listRows().length : 0; if (nr) out.push({ t: 'next', list: 'next' });
+      if (nr && o.walkThere && o.listAt && o.listAt() != null && !wtOn()) { if (!wtArmed) out.push({ t: 'yes', list: 'yes' }); }
+      if ((wtArmed && nr) || o.mut === 'anywhere') out.push({ t: 'walk there', walkThere: true });
       var n = nr || (o.rowsOnScreen ? o.rowsOnScreen().length : 0); for (var i = 0; i < Math.min(n, ORD.length); i++) out.push({ t: ORD[i] + ' one', list: 'ord', n: i + 1 });
       return out;
     }
-    function listNow() { return listTerms().map(function (x) { return x.t; }); }   // the words valid at this moment even while the walk offers (nl/voice.js core.listNow)
-    function termList() { return (o.terms() || []).concat(follow, listTerms()).filter(function (x) { return x && x.t; }); }
+    function listNow() { return listTerms().concat(wtTerms()).map(function (x) { return x.t; }); }
+    function momentNow() { if (wtOn()) return wtTerms().map(function (x) { return x.t; }); if (wtArmed && listActive()) return listNow(); return null; }   // the closed list of the walk-there moments (nl/voice.js core.momentNow)   // the words valid at this moment even while the walk offers (nl/voice.js core.listNow)
+    function termList() { return (o.terms() || []).concat(follow, listTerms(), wtTerms()).filter(function (x) { return x && x.t; }); }
     function followNow() { return follow.map(function (x) { return x.t; }); }
     function flat() { var seen = {}, out = []; termList().map(function (x) { return x.t; }).concat(KEYS).forEach(function (t) { var k = low(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
     function termOf(q) { var l = low(q); return termList().filter(function (x) { return low(x.t) === l; })[0] || null; }
@@ -112,12 +121,19 @@
     // a COUNT answer (a plan with a carry the next question can follow up) opens the follow-up moment; nothing else does
     function isCount(ans) { return !!(ans && ans.plan && ans.plan.kind === 'count' && ans.plan.carry && ans.verdict !== 'INCONCLUSIVE'); }
     async function ask(q) {
-      q = String(q == null ? '' : q).trim(); if (!q) return null; var kw = TC.keywordOf(q), cs = CLOSER.step(kw === 'close');
+      q = String(q == null ? '' : q).trim(); if (!q) return null; var lq = low(q), kw = TC.keywordOf(q), cs;
+      if (wtOn()) {   // the walk-there moment is checked BEFORE the keywords: "reset" here is "Are you ready?" again, never the Reset Camera feature
+        if (lq === READY_TERM && readyAsked) return lastTurn = await readyTurn(q);
+        if (wtTerm(lq) === 'step' && o.mut !== 'goAsYes') return lastTurn = await stepTurn(q);
+        if (wtTerm(lq) === 'reset' && o.mut !== 'resetIsCamera') return lastTurn = await resetTurn(q);
+        if (lq === 'go' && o.mut === 'goAsYes') return lastTurn = await readyTurn(q);
+      }
+      cs = CLOSER.step(kw === 'close');
       if (cs === 'disarmed') log('§FIND_TALK close disarmed');
       if (cs === 'armed') { log('§FIND_TALK close armed'); return lastTurn = { kind: 'info', q: q, text: TC.CLOSE_ARMED_TEXT }; }
       if (cs === 'go') { log('§FIND_TALK close go'); if (o.close) o.close(); return lastTurn = { kind: 'close', q: q, text: TC.CLOSE_GO_TEXT }; }
-      if (kw === 'menu') { if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
-      if (kw === 'reset') { lastAsked = null; lastTurn = null; follow = []; listOn = false; if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
+      if (kw === 'menu') { wt = false; wtArmed = false; readyAsked = false; if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
+      if (kw === 'reset') { lastAsked = null; lastTurn = null; follow = []; listOn = false; wtArmed = false; wt = false; readyAsked = false; if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
       if (kw === 'what') { var cn = choicesNow(), ch = cn.length ? cn : termList().map(function (x) { return x.t; }); return lastTurn = { kind: 'info', q: q, choices: ch, text: 'You can say a question about this building.' }; }
       if (low(q) === WALK_TERM && walkAsked) { walkAsked = false; log('§FIND_TALK walk leave yes'); if (o.walkAnswer) o.walkAnswer(o.mut !== 'walkNeverLeaves'); return lastTurn = { kind: 'info', q: q, text: 'Left walk mode.' }; }   // Augmented Display finding 1: the voice's yes to the app's own gate
       var x = termOf(q), prevFollow = follow, prevAsked = lastAsked;
@@ -129,9 +145,10 @@
         return lastTurn = x.share ? await shareTurn(q, x) : await pushTurn(q, x);
       }
       armed = null;
+      if (x.walkThere) return lastTurn = await walkThereTurn(q);
       if (x.list) return lastTurn = await listTurn(q, x);
       if (x.clash) return lastTurn = await clashTurn(q, x);
-      listOn = false;   // any other term ends the list moment (the walk's offers come back)
+      listOn = false; wtArmed = false;   // any other term ends the list moment (the walk's offers come back)
       if (x.cat) {   // a category = the tap on its row: the page's OWN group select runs, then the sentence is the cost bar's own words
         var cat = o.mut === 'catWrong' ? (termList().filter(function (y) { return y.cat; })[0] || x).cat : x.cat, bar; running++; try { bar = await o.runCategory(cat); } finally { running--; }
         var sent = barSentence(bar); lastAsked = { t: x.t, key: null };
@@ -155,6 +172,11 @@
     // "next" = the row after the one framed now in the list on screen NOW (a finger tap moves it too: o.listAt is the viewer's own); "first one" … = that row of the list on screen
     async function listTurn(q, x) {
       var rows = listActive() ? o.listRows() : null, pick = null, tx;
+      if (x.list === 'yes') {   // "yes" to the clash item on screen: the narrow list now holds "walk there" (HUD Step 1d); the item itself is unchanged
+        if (!rows || !o.listAt || o.listAt() == null) { tx = 'There is no clash on screen. Say clash.'; return { kind: 'info', q: q, text: tx, sentence: tx }; }
+        wtArmed = true; tx = 'Say walk there.'; log('§FIND_TALK walk-there armed item=' + o.listAt()); return { kind: 'info', q: q, text: tx, sentence: tx };
+      }
+      wtArmed = false;   // another item / row: the yes belongs to the one before
       if (x.list === 'next') {
         if (!rows) { tx = 'There is no list on screen. Say clash.'; log('§FIND_TALK list next none'); return { kind: 'info', q: q, text: tx, sentence: tx }; }
         var at = o.listAt ? o.listAt() : null, i = at == null ? -1 : rows.indexOf(at);
@@ -178,6 +200,29 @@
       var f = o.listFrame ? o.listFrame(id) : null; if (!f) { var tx = 'That clash is no longer on the list.'; return { kind: 'info', q: q, text: tx, sentence: tx }; }
       log('§FIND_TALK list frame ' + why + ' id=' + id + ' pos=' + f.pos + ' of ' + f.of); return { kind: 'answer', q: q, verdict: 'OK', summary: f.text, text: f.text, sentence: f.text };
     }
+    // HUD Step 1d "walk there": the SAME route the Go there sheet shows (the page: A.goThereWalk), its steps in text beside the map; then (glasses connected) "Are you ready?" as a closed yes/no
+    async function walkThereTurn(q) {
+      wtArmed = false; var r; running++; try { r = o.walkThere ? await o.walkThere() : null; } finally { running--; }
+      if (!r || !r.ok) { var tx0 = r && r.why === 'no-route' || r && r.why === 'no-room' ? 'There is no route to that clash.' : (r && r.text) || 'There is no route to that clash.'; log('§FIND_TALK walk-there refused why=' + (r && r.why)); return { kind: 'info', q: q, text: tx0, sentence: tx0 }; }
+      wt = true; listOn = false; lastAsked = { t: 'walk there', key: null }; var dev = o.glasses ? !!o.glasses() : false; if (o.mut === 'offerNoDevice') dev = true;
+      log('§FIND_TALK walk-there shown steps=' + r.steps + ' glasses=' + dev);
+      if (dev) { readyAsked = true; return { kind: 'answer', q: q, verdict: 'OK', summary: MAP_LINE, text: MAP_LINE, sentence: MAP_LINE + ' ' + READY_LINE, confirm: READY_TERM }; }
+      return { kind: 'answer', q: q, verdict: 'OK', summary: MAP_LINE, text: MAP_LINE, sentence: MAP_LINE };
+    }
+    function wtTerm(lq) { var m = wtTerms().filter(function (x) { return x.t === lq; })[0]; return m ? m.wt : null; }
+    // "move" / "go" = ONE Drive-Thru step, nothing said (the walk's own status line shows the steps)
+    async function stepTurn(q) { var r = o.walkStep ? await o.walkStep() : null; log('§FIND_TALK walk-there step steps=' + (r ? r.steps : 'none')); return { kind: 'info', q: q, text: '', sentence: null }; }
+    // "reset" / "restart": "Are you ready?" again (glasses connected); the recalibration waits for the yes
+    async function resetTurn(q) {
+      if (o.mut === 'resetNoYes' && o.recalibrate) { var rr = await o.recalibrate(); log('§FIND_TALK walk-there recalibrated (MUT no yes)'); return { kind: 'info', q: q, text: 'Ready.', sentence: 'Ready.' }; }
+      var dev = o.glasses ? !!o.glasses() : false; if (!dev) { readyAsked = false; var t0 = 'No glasses are connected.'; return { kind: 'info', q: q, text: t0, sentence: t0 }; }
+      readyAsked = true; log('§FIND_TALK walk-there ready? asked via ' + JSON.stringify(q)); return { kind: 'answer', q: q, verdict: 'OK', summary: READY_LINE, text: READY_LINE, sentence: READY_LINE, confirm: READY_TERM };
+    }
+    // the wearer's "yes": the walk is re-calibrated at the route's entrance door (the page: A.walkRecalibrate), the glasses start from step 0
+    async function readyTurn(q) {
+      readyAsked = false; var r; running++; try { r = o.recalibrate ? await o.recalibrate() : null; } finally { running--; }
+      log('§FIND_TALK walk-there recalibrated ok=' + !!(r && r.ok)); var tx = r && r.ok ? 'Ready.' : 'The walk could not start from the door.'; return { kind: 'info', q: q, text: tx, sentence: tx };
+    }
     // "Send" = "Share" (owner 2026-12-05): the Share button's own handler, after the voice's "Say yes to run Share" gate
     async function shareTurn(q, x) {
       var r; running++; try { r = o.share ? await o.share() : null; } finally { running--; }
@@ -196,6 +241,7 @@
     // "no" (or anything but yes) while "Push again?" waits = the prompt's own Cancel
     async function cancelOf(term) {
       if (low(term) === WALK_TERM) { walkAsked = false; log('§FIND_TALK walk stays'); if (o.walkAnswer) o.walkAnswer(o.mut === 'walkNoLeaves'); return 'Staying in walk mode.'; }   // anything but yes = stay
+      if (low(term) === READY_TERM) { readyAsked = false; log('§FIND_TALK walk-there ready cancelled (not a yes)'); return null; }   // anything but yes: no recalibration
       armed = null; if (low(term) !== 'push again') return null; var r; running++; try { r = await o.pushAnswer(false); } finally { running--; }
       log('§FIND_TALK push cancelled'); return 'Not pushed.';
     }
@@ -204,7 +250,7 @@
     function gateName(t) { var x = termOf(t); return x && x.share ? 'Share' : t; }   // "send" asks "Say yes to run Share" (nl/voice.js core.gateName)
     // the walk's list: the refusal's alternatives, else Find's own questions minus the one just answered and minus any that selects the SAME element set (W-NL-SAY Y6's rule)
     function choicesNow(n) {
-      if (listActive() && o.mut !== 'walkNotSuppressed') return [];   // §G18 (8): while the clash list is the moment, "next" is a LIST word (not the walk's "no"): the walk's offers wait
+      if ((listActive() || wtOn()) && o.mut !== 'walkNotSuppressed') return [];   // §G18 (8): while the clash list is the moment, "next" is a LIST word (not the walk's "no"): the walk's offers wait
       if (lastTurn && lastTurn.kind === 'refusal' && lastTurn.alts && lastTurn.alts.length) return lastTurn.alts.slice(0, n || 12);
       return termList().filter(function (x) { return (!x.erp || o.mut === 'walkPush') && !x.cat && !x.follow && !x.clash && !x.share && !x.list; }).map(function (x) { return x.t; }).filter(function (t) {
         if (!lastAsked) return true; if (low(t) === low(lastAsked.t)) return false;
@@ -217,7 +263,7 @@
       return { spoken: true, reason: why, text: TC.sayOf(turnOf(q, ans)) };
     }
     function contextKey() { return o.contextKey ? o.contextKey() : null; }   // nl/voice.js: the offers made are forgotten when this changes (Talk film finding 3)
-    return { S: S, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, gateName: gateName, listNow: listNow, cancelOf: cancelOf, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
+    return { S: S, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, gateName: gateName, listNow: listNow, momentNow: momentNow, cancelOf: cancelOf, READY_LINE: READY_LINE, MAP_LINE: MAP_LINE,  KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
   }
 
   // ── the page part: the Talk pill, the sizes, the bands (browser only) ──
@@ -403,8 +449,20 @@
     function share() { if (!A.quickShare) return Promise.resolve({ ok: false, text: 'Share is not available here.' }); var clash = !!(A._currentClashes && A._currentClashes.length);
       Promise.resolve().then(function () { return A.quickShare(); }).catch(function (e) { console.log('§FIND_TALK share_err ' + e.message); });   // not awaited: the OS sheet stays open until the person is done
       return Promise.resolve({ ok: true, text: clash ? 'Sharing this clash.' : 'Sharing this view.' }); }
+    // ── HUD Step 1d "walk there" (page part; the facade holds the moments). The SAME route as the Go there sheet (viewer/go_there.js A.goThereWalk: entranceRoute + route_line + #gothere-desc, now with its steps in text); walk
+    //   mode started for it when it is not on (the route's entrance door, same baseline code); move / go = the Drive-Thru step; the wearer's yes = A.walkRecalibrate at the route's entrance. The glasses seam = A.hudDevice (viewer/hud_cue.js). ──
+    async function walkThere() {
+      var idx = clashAt(), c = idx != null ? (A._currentClashes || [])[idx] : null; if (!c) return { ok: false, why: 'no-clash', text: 'There is no clash on screen. Say clash.' };
+      try { await A.lazy('gothere'); } catch (e) { return { ok: false, why: 'load', text: 'The route is not available here.' }; }
+      var r = await A.goThereWalk(c); if (!r || !r.ok) return { ok: false, why: r && r.why };
+      if (!A.walkModeActive && typeof A.setWalkAnchor === 'function') { A.setWalkAnchor(); var e = r.entrance; if (A.walkModeActive && A.walkRecalibrate) A.walkRecalibrate({ x: e.x, y: e.y, z: e.z, facingDeg: e.facingDeg, door: e.guid, why: 'start' }); }
+      return { ok: A.walkModeActive === true, why: A.walkModeActive ? null : 'no-walk', steps: r.steps.length };
+    }
+    function walkStep() { if (!A.walkModeActive) return { steps: 0 }; A.walkStepCount++; A.advanceWalkStep(); return { steps: A.walkStepCount }; }
+    function recalibrate() { var w = A._walkThere; if (!w || !w.entrance || !A.walkRecalibrate) return { ok: false }; var e = w.entrance, out = A.walkRecalibrate({ x: e.x, y: e.y, z: e.z, facingDeg: e.facingDeg, door: e.guid, why: 'yes' });
+      w.idx = 0; A.hudDeviceLive = !!A.hudDevice; if (A.hudCueReset) A.hudCueReset(); return { ok: !!out }; }
     var walkCb = null;   // the walk module's answer callback while its "Leave walk mode?" gate is up
-    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, listOpen: clashOpen, listRows: clashRows, listAt: clashAt, listFrame: clashFrame, rowsOnScreen: rowsOnScreen, share: share, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
+    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, listOpen: clashOpen, listRows: clashRows, listAt: clashAt, listFrame: clashFrame, rowsOnScreen: rowsOnScreen, share: share, walkThere: walkThere, walkStep: walkStep, recalibrate: recalibrate, glasses: function () { return !!A.hudDevice; }, walkThereOn: function () { return !!(A._walkThere && A.walkModeActive); }, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
       clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
       close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line, no "Tap Talk" hint (NL_VOICE D8)
     W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive()); }, bands: function () { return bandCache; }, total: total };
