@@ -26,6 +26,16 @@ House style: bim-compiler `prompts/FILM_NARRATION.md` ▶ PLAYBOOK C (explainer)
 
 **Before recording:** (9)(c) merged and its RESULT read · a dry take that logs every beat's `§` line (no film) · beats 4–5 confirmed reachable by voice ✅ 2026-12-06 · beat 6 ⛔ (the one question in its row; the film may use the "open ↗" tap meanwhile) · length after the dry take (a showcase, but each beat as short as the app allows).
 
+**Beat ORDER, owner agreed 2026-12-06** (*"Should we put this vocab exercises at start or later part of film? It still all NL, compact, rather quickly"* → coordinator: woven in, not a block → owner: *"Good thinking. Agree"*): one quick continuous conversation; the single-word vocabulary (`prompts/NL_VOICE.md` Part D) appears where it is naturally needed:
+1. opening seconds: a question and its spoken answer (the payoff first);
+2. Find, a category, its cost: **next** / **yes** in the offers;
+3. send to ERP: **yes** at the final step (only yes works there);
+4. the ERP opens the order: **number nine nine zero zero zero one**;
+5. a REAL miss (a name truly outside the recogniser's lexicon, never staged): "Sorry, I didn't catch that…" → "Say out each letter?" → **yes** → **alpha**, **bravo** … → the list narrows → **yes**;
+6. audio only: one question with the panel folded;
+7. end: **thanks** → "You're welcome. Tap Talk when you want to speak again."
+Needs the voice package (NL_VOICE Part D) and the record-by-number PR built first; then the dry take that logs every beat; then the recording.
+
 ## PART 4 STORYBOARD — "Talk to the ERP" (desktop, the How To box) — 2026-12-05, ⛔ for the owner's OK before any recording
 **Owner, 2026-12-05:** *"go ahead with the ERP Talk panel, and the film on it should be desktop based."* · the Talk lives in the CtxHelp How To box (§G18 (4b)), so the film shows the ERP exactly as it is, with its right-hand help panel doing the talking.
 **Frame:** ONE desktop screen, 1920×1080, the REAL `erp/idempiere.html` (the GardenWorld demo tenant, GardenAdmin), recorded headless (software GL). House style (`prompts/FILM_NARRATION.md`): the CLI split screen is for typed commands; here the input is spoken, so the lower band carries the **captions** of what is said (worker in one colour, the ERP's voice in another), and real key sounds only when a question is typed into the How To box. Every name and number on screen or spoken comes from the take's `§ERP_TALK` / `§NL_VOICE` / `§HELP_LINK` lines.
