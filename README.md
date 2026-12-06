@@ -53,6 +53,7 @@ A browser-native IFC viewer — no server, no cloud subscription, no install. Op
 
 - **Universal history timeline** — one merged op|view stream in a shared `common/history_bar.js`, retiring the legacy grid-undo bar; recording-depth toggle; persists and recalls across page-leave / tab-close / return
 - **Typed natural-language query** — type a question in the viewer bar → SQL → answer + 3D highlight; 92/92 across 7 buildings (EN/Malay/Swedish), zero drift
+- **Talk to it — typed or spoken, no AI model, no server** — the viewer's **Find › Ask** and the ERP's **How To** panel each carry a **Talk** button: ask out loud (*"There are 133 doors."*), say a storey to select it and hear its cost, say *send to ERP* then *yes* to make a Project Order, open any ERP record by *number* + digits. A closed per-moment vocabulary (yes · no · next · stop …), speech recognised on the device (offline model downloaded once only when the browser has none), every spoken number checked against SQL by its witness — **[the guide](https://red1oon.github.io/BIMCompiler/NLGuide/)**
 - **Find / Revit+ Lens** — uniform depth model (ghost / group-solid / shine-through item), room·material·phase·storey lenses, x-ray (Alt+X), tight-FOV group-zoom drill
 - **Alt+X envelope ghost** — disc-coloured instanced bbox wireframes (free, no hang) — see the model's skeleton through its skin
 - **Precision camera** — Auto-Pivot live re-centre orbit (room-centroid / selected element), keyboard cluster
@@ -71,6 +72,7 @@ A browser-native IFC viewer — no server, no cloud subscription, no install. Op
 The ERP side has its own long sprint, in order:
 
 - **AD renderer** — `erp/erp.html`: every window, tab and field rendered live from the Application Dictionary in SQLite WASM; multi-tenant, `?login=` demo auto-login, shareable context (Share pill captures *and* restores), mobile cards ≤760px
+- **Talk in the How To panel** — type a few letters for a list with colour bands (record counts), the answer's menu row lights up, its links become buttons, **Talk** answers in one sentence and offers the next step; `#number` or spoken *number* + digits opens a record of any window (the legacy windows stay legacy — Talk lives only in the help extra)
 - **iDempiere client** — `erp/idempiere.html`: the same AD framework rendered as an iDempiere-flavoured client, with a real Odoo Client 12 tenant folded in as a second renderer
 - **Lens family** — over the one op-log: durable, drag-to-`SET_STATUS` **Kanban** (Odoo-marvel cards), chat-as-inbox **feed-fold**, **Pivot**, **Data Globe** graph, Accts-Posted ledger lens — one-tap Graph ⇆ Kanban; plus the standalone **uniCenta-style till and kitchen** (`erp/till.html`, `erp/kitchen.html`). [Table of every lens, shipped vs concept](https://red1oon.github.io/BIMCompiler/ERPUserGuide/#other-views-of-the-same-log-the-lens-family)
 - **⚖ Rule pill** — *lifecycle-as-data*: "when may this Order Complete" is itself a signed, reversible op that re-folds live; client-scoped to the logged-in tenant, honest-disabled
