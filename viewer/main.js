@@ -237,8 +237,8 @@ async function initViewer() {
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
         'find_ask_grammar.js?v=435e6745',
         'find_ask.js?v=d24d003c',
-        '../common/talk/talk_core.js?v=c1adf239',
-        'find_talk.js?v=4eb6d95c',
+        '../common/talk/talk_core.js?v=db76ab52',
+        'find_talk.js?v=da2c0668',
         'nf_ui_history.js?v=c423f108',
         'nf_tree_lens.js?v=adc7e21d',
         'route_line.js?v=f5a22eca',

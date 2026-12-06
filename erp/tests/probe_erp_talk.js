@@ -38,6 +38,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const kM = await pg.evaluate(() => window.__erpTalk.voice().final('Menu')); await sleep(400);
   const foc = await pg.evaluate(() => ({ id: document.activeElement && document.activeElement.id, lit: !!document.querySelector('#idmp-menu-filter.erp-talk-lit') }));
   console.log('§PROBE voice "Menu" → ' + JSON.stringify(kM) + ' · focus ' + JSON.stringify(foc) + ' → ' + (foc.id === 'idmp-menu-filter' ? 'menu filter focused OK' : 'NOT FOCUSED — WRONG'));
+  // NL_VOICE Part D on the REAL ERP page: D3 a miss is SHOWN (#erp-talk-line) and nothing ran · D7 a press on the pill holds the voice (the page's own hold-to-talk), a release lets go
+  { const MISS = "Sorry, I didn't catch that. Say it again, or say help."; const tb = (await pg.evaluate(() => [...document.querySelectorAll('.idmp-mdi-tab, .mdi-tab, [data-mdi-tab]')].length));
+    await pg.evaluate(() => window.__erpTalk.voice().final('[unk]')); await sleep(300); const ln = await pg.evaluate(() => (document.getElementById('erp-talk-line') || {}).textContent);
+    const tb2 = (await pg.evaluate(() => [...document.querySelectorAll('.idmp-mdi-tab, .mdi-tab, [data-mdi-tab]')].length));
+    console.log('§PROBE D3 miss → line SHOWN ' + JSON.stringify(ln) + ' · tabs ' + tb + ' → ' + tb2 + ' (nothing ran) → ' + (ln === MISS && tb === tb2 ? 'PASS' : 'FAIL — WRONG'));
+    await pg.evaluate(() => document.getElementById('erp-talk-pill').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await sleep(60);
+    const h1 = await pg.evaluate(() => window.__erpTalk.voice().state().held); await pg.evaluate(() => document.getElementById('erp-talk-pill').dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))); await sleep(60);
+    const h2 = await pg.evaluate(() => window.__erpTalk.voice().state().held);
+    console.log('§PROBE D7 press → held ' + h1 + ' · release → held ' + h2 + ' → ' + (h1 === true && h2 === false ? 'PASS' : 'FAIL — WRONG')); }
   console.log('§PROBE logs ' + JSON.stringify(logs.filter(l => /§ERP_TALK (ask|act|menu|typed)|walk|§HELP_LINK|engine=/.test(l)).slice(0, 14)));
   console.log('§PROBE page errors ' + errs.length + (errs.length ? ' ' + JSON.stringify(errs.slice(0, 3)) : ''));
   await br.close(); srv.close();

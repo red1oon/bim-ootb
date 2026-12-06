@@ -87,8 +87,8 @@
     async function ask(q) {
       q = String(q == null ? '' : q).trim(); if (!q) return null; var kw = TC.keywordOf(q), cs = CLOSER.step(kw === 'close');
       if (cs === 'disarmed') log('§FIND_TALK close disarmed');
-      if (cs === 'armed') { log('§FIND_TALK close armed'); return lastTurn = { kind: 'info', q: q, text: 'Say it again to close everything.' }; }
-      if (cs === 'go') { log('§FIND_TALK close go'); if (o.close) o.close(); return lastTurn = { kind: 'close', q: q, text: 'Closing.' }; }
+      if (cs === 'armed') { log('§FIND_TALK close armed'); return lastTurn = { kind: 'info', q: q, text: TC.CLOSE_ARMED_TEXT }; }
+      if (cs === 'go') { log('§FIND_TALK close go'); if (o.close) o.close(); return lastTurn = { kind: 'close', q: q, text: TC.CLOSE_GO_TEXT }; }
       if (kw === 'menu') { if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
       if (kw === 'reset') { lastAsked = null; lastTurn = null; if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
       if (kw === 'what') { var cn = choicesNow(), ch = cn.length ? cn : termList().map(function (x) { return x.t; }); return lastTurn = { kind: 'info', q: q, choices: ch, text: 'You can say a question about this building.' }; }
@@ -162,12 +162,14 @@
     '@media (max-width:600px){#find-talk-float{top:60px;right:8px}}' +
     '#find-talk-dot{position:fixed;top:54px;right:70px;z-index:210;display:none;width:12px;height:12px;border-radius:50%;background:#f44336;border:2px solid #fff;box-sizing:content-box;cursor:pointer;padding:0}' +
     '@media (max-width:600px){#find-talk-dot{top:60px;right:8px}}' +
+    '#find-talk-line{position:fixed;top:84px;right:70px;max-width:280px;z-index:211;padding:4px 10px;border-radius:10px;background:rgba(10,10,30,.8);color:#e8f4fb;font:12px system-ui,sans-serif;display:none}#find-talk-line.warn{color:#ffd180}' +
+    '@media (max-width:600px){#find-talk-line{top:90px;right:8px}}' +
     '#find-panel.ft-folded{display:none !important}' +
     '.ft-band{display:inline-block;flex:0 0 auto;width:10px;height:10px;margin-right:6px;border-radius:3px;background:#c9d1d9;box-sizing:border-box;vertical-align:baseline}.ft-band.act{background:none;border:2px solid currentColor}.ft-band.none{background:none;border:1px dashed #8a949e}';
 
   function mount(A, panel, pane) {
     var W = root, D = W.document, TC = TCf(), T = A._askTalk; if (!T || !pane || D.getElementById('find-talk-row')) return false;
-    var BD = W.BimDecoder, store = W.localStorage, size = readSize(store), vc = null, loading = null, raf = 0, bandCache = {}, totalN = null, bandMs = 0, bandCount = 0, skipFirstOpen = size !== 'open';
+    var lineT = 0, BD = W.BimDecoder, store = W.localStorage, size = readSize(store), vc = null, loading = null, raf = 0, bandCache = {}, totalN = null, bandMs = 0, bandCount = 0, skipFirstOpen = size !== 'open';
     var st = D.createElement('style'); st.id = 'find-talk-style'; st.textContent = CSS; D.head.appendChild(st);
     var row = D.createElement('div'); row.id = 'find-talk-row';
     row.innerHTML = '<button type="button" id="find-talk-pill" title="Talk: ask Find by voice" aria-label="Talk">' + ICON_TALK +
@@ -178,6 +180,8 @@
     var flt = D.createElement('div'); flt.id = 'find-talk-float'; D.body.appendChild(flt);
     var dot = D.createElement('button'); dot.type = 'button'; dot.id = 'find-talk-dot'; dot.setAttribute('aria-label', 'Microphone on — tap to stop'); dot.title = 'Microphone on — tap to stop'; D.body.appendChild(dot);
     pane.insertBefore(row, pane.firstChild);
+    var lineEl = D.createElement('div'); lineEl.id = 'find-talk-line'; lineEl.setAttribute('role', 'status'); lineEl.setAttribute('aria-live', 'polite'); D.body.appendChild(lineEl);   // NL_VOICE Part D D3 / D8: the line the voice speaks is shown here, in every size
+    function showLine(e) { lineEl.textContent = e.text; lineEl.className = /^(miss|mic|silence)/.test(e.id) ? 'warn' : ''; lineEl.style.display = 'block'; console.log('§FIND_TALK line ' + JSON.stringify(e.text)); W.clearTimeout(lineT); lineT = W.setTimeout(function () { lineEl.style.display = 'none'; }, 12000); }
     var $ = function (id) { return D.getElementById(id); }, bars = [].slice.call(row.querySelectorAll('.wave i')), pill = $('find-talk-pill'), spkEl = $('find-talk-spk');
     var calm = W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var spk = function () { try { return W.localStorage.getItem('bim_nl_speaker_v1') !== 'off'; } catch (e) { return true; } };
@@ -276,7 +280,7 @@
     function showMenu() { setSize('open', 'menu'); ensureOpen(); if (A.askSetMode) A.askSetMode(true); }
     var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, push: push, pushAnswer: pushAnswer, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
       clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
-      close: function () { if (vc) vc.stop(); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 1200); } });
+      close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line, no "Tap Talk" hint (NL_VOICE D8)
     W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive()); }, bands: function () { return bandCache; }, total: total };
     function ensure() {
       if (vc) return Promise.resolve(vc);
@@ -284,12 +288,15 @@
       return loading || (loading = (W.NLVoice ? Promise.resolve() : load('../nl/voice.js').then(function () { return load('../nl/voice_vosk.js'); })).then(function () {
         var V = W.NLVoice, VK = W.NLVoiceVosk, d = V.detect(W), useVosk = !test && VK && VK.conf(W).modelUrl;
         var engine = test && test.engine ? test.engine : useVosk ? VK.create({ window: W, spoken: V.spoken, log: function (s) { console.log(s); }, consent: function (x) { return Promise.resolve(W.confirm('Voice needs a one-time download of the English speech model (' + x.size + '). It is kept in this browser, so voice then works offline. Download now?')); } }) : null;
-        vc = V.create({ core: F, engine: engine, preferNative: !test, SR: d.SR, SRPhrase: d.SRPhrase, say: test && test.say ? test.say : V.speakWith(W, { log: function (s) { console.log(s); } }), canSpeak: spk, walkWhen: function () { return walkWhen(size, spk()); },
+        var sp = test && test.say ? test.say : V.speakWith(W, { log: function (s) { console.log(s); } });   // NL_VOICE Part D D4 (volume + speed per device) + D7 (sp.cancel cuts the speech)
+        vc = V.create({ core: F, engine: engine, preferNative: !test, SR: d.SR, SRPhrase: d.SRPhrase, say: sp, cancelSpeech: sp.cancel, canSpeak: spk, walkWhen: function () { return walkWhen(size, spk()); },
           walkWait: test && test.walkWait, log: function (s) { console.log(s); }, ask: function (t) { return F.ask(t); },
           unfold: function (t) { var nm = $('find-name'); if (nm && A.askIsActive && A.askIsActive()) { nm.value = t; nm.dispatchEvent(new W.Event('input', { bubbles: true })); } },   // Find's OWN list narrows live (one list-1 implementation)
-          onState: function () { render('voice'); } });
-        console.log('§FIND_TALK voice ready engine=' + (engine ? (test ? 'test' : 'vosk') : 'webspeech')); return vc; }));
+          onState: function (e) { if (e && e.kind === 'line') showLine(e); if (e && e.kind === 'mic-off' && size === 'audio') setSize('pill', 'mic-off');   // D8: audio-only folds back to the Talk pill FIRST, so "Tap Talk" points at something visible
+            render('voice'); } });
+        attachHold(); console.log('§FIND_TALK voice ready engine=' + (engine ? (test ? 'test' : 'vosk') : 'webspeech')); return vc; }));
     }
+    function attachHold() { if (!pill.__hold && W.NLVoice && W.NLVoice.holdToTalk) pill.__hold = W.NLVoice.holdToTalk(pill, { get: function () { return vc; }, ensure: ensure }); }   // NL_VOICE Part D D7: press cuts the speech, hold listens, release sends
     spkEl.addEventListener('click', function (e) { e.stopPropagation(); try { W.localStorage.setItem('bim_nl_speaker_v1', spk() ? 'off' : 'on'); } catch (x) { /* private mode */ } paintSpk(); if (vc && !spk()) vc.walk([]); });
     pill.addEventListener('click', function () { ensure().then(function (v) { var on = listening(); console.log('§FIND_TALK pill tap -> ' + (on ? 'stop' : 'start')); return Promise.resolve(on ? v.stop() : v.start()).then(function () { render('tap'); }, function () { render('tap'); }); }).catch(function (e) { console.log('§FIND_TALK voice_err ' + e.message); }); });
     dot.addEventListener('click', function () { console.log('§FIND_TALK dot tap -> stop'); if (vc) vc.stop(); render('dot'); });

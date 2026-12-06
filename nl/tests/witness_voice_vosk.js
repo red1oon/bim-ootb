@@ -93,7 +93,7 @@ const inconclusive = why => { L('§VOICE_VOSK_VACUOUS ' + why); L('W-VOICE-VOSK 
     // B3: junk never acts; B2: no grammar
     const rj = await session(prof('b3'), Object.assign({}, base, { consent: true, wavs: wavs('j', nJunk) }));
     const jg = await judge(V, rj.transcripts, null); jg.rows.forEach(x => L(`  §VOICE_VOSK_B3 heard=${JSON.stringify(x.heard)} → ${JSON.stringify(x.asked)}`));
-    const mutSrc = VOICE_SRC.replace("if (t == null) { onState({ kind: 'refused'", "if (t == null) t = heard; if (false) { onState({ kind: 'refused'"); const VM = loadSrc(mutSrc);
+    const mutSrc = VOICE_SRC.replace("if (t == null) return miss('not-a-choice', heard);", "if (t == null) t = heard;"); const VM = loadSrc(mutSrc);   // NL_VOICE Part D: the refusal is now miss() (spoken + shown); the mutant acts on the raw transcript instead
     const jm = await judge(VM, rj.transcripts, null);
     if (VOICE_SRC === mutSrc) { vac++; L('INCONCLUSIVE MUT1 pattern not found'); }
     if (!nJunk) { vac++; L('INCONCLUSIVE B3 no junk clips'); } else ok('B3', jg.acted === 0, `${nJunk - jg.acted} of ${nJunk} spoken out-of-list phrases refused (nothing acted; the grammar's [unk] absorbs them: ${rj.transcripts.filter(t => !t.trim()).length} empty transcripts)`);
