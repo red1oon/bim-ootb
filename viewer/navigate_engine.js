@@ -42,7 +42,7 @@
           e.stopPropagation();
           e.preventDefault();
           console.log('§NAV_STOP_BTN clicked');
-          stopNavigation();
+          stopNavigation('stop-button');
         }
       }
       elBar.addEventListener('pointerup', _handleNavStop);
@@ -174,7 +174,9 @@
       speak('Navigate to ' + nav.targetName + ' from ' + startLabel + '. ' + Math.round(totalDist) + ' metres.');
     }
 
-    function stopNavigation() {
+    // via = a USER exit ('stop-button' | 'find-open' | 'find-close'): the route always stops at once, and a walk THIS route raised is left through A.leaveWalkMode (walk.js: the one gate that asks
+    // "Leave walk mode?"; "no" keeps the walk, the state an arrival leaves). No via = programmatic (witnesses, callers): the raw end, no question. prompts/NLP_GUIDED_CATEGORIES.md "Owner decisions 2026-12-07" #1.
+    function stopNavigation(via) {
       nav.active = false;
       nav.waypoints = [];
       nav.stepIdx = 0;
@@ -195,15 +197,17 @@
 
       if (document.pointerLockElement) document.exitPointerLock();
 
-      if (nav.walkOwned) {   // the walk this route raised (§NAV_WALK_ACTIVATED minimal) ends with it; a user's own walk is left alone (the walk module's leaveWalkMode is its only exit)
+      var owned = !!nav.walkOwned; nav.walkOwned = false;   // cleared at once: a second stop never asks twice
+      var ask = owned && typeof via === 'string' && typeof A.leaveWalkMode === 'function';
+      if (owned && !ask) {   // programmatic end: the walk this route raised ends with it
         A.walkModeActive = false;
         if (A.controls) A.controls.enabled = true;
         if (A.camera) A.camera.rotation.reorder('XYZ');
         var walkBtn = document.getElementById('walk-mode-btn');
         if (walkBtn) walkBtn.classList.remove('active');
       }
-      console.log('[S233] §NAV_STOP walk_exited=' + !!nav.walkOwned);
-      nav.walkOwned = false;
+      console.log('[S233] §NAV_STOP walk_exited=' + (owned && !ask) + ' walk_ask=' + ask + (via ? ' via=' + via : ''));
+      if (ask) A.leaveWalkMode('route-' + via);
     }
 
     A.navJumpToEnd = function() {

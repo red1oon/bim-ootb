@@ -3,6 +3,9 @@
 //   F1  leaving walk mode was SILENT: Talk's "Menu" (openFindPanel) dropped the walk and the HUD cue fell back to pose=camera; the Walk button left without asking; a route's stop ended a walk the USER had started.
 //       Now: Find opens beside the walk (walk kept, pose=walk, 0 exits); the Walk button asks "Leave walk mode?" (shown; spoken + yes/no gate while Talk listens): "no" stays, "yes" leaves; the finger path asks too.
 //   F2  a category said while walking flew the camera to the building overview. Now: the walk camera moves 0.000000 and the cue's target follows the new selection (label + pose=walk); outside walk the zoom is as before.
+//   F5  (2026-12-07, owner: "Leave mode confirm question is normal to ask") the Navigate route's OWN private walk (nav.walkOwned, §NAV_WALK_ACTIVATED minimal) ended silently with its route. Now: the user exits of a route (Stop
+//       button, Find open, Find close) stop the route at once and ask the SAME gate; "no" keeps the walk (state measured: route off, walk on, a new route starts from the current position, the Walk button still asks); "yes" leaves; a
+//       programmatic stopNavigation() (no via) stays raw. W11.  RED silentEnd (the Stop button ends the walk raw) -> W11.
 // The real viewer/viewer.html on HHS Office (?hud=1), headless desktop 1400x900, software GL, service worker blocked. Voice = the documented test seam window.__findTalkTest (stub engine + recording speaker); the walk is the REAL start
 //   (A.setWalkAnchor). The finger = a click on the real button / dialog element. Camera numbers are read from APP.camera, never from a picture.
 // RED CONTROLS (each served-file mutant must make ITS check FAIL, else INCONCLUSIVE): gateOff (walk.js: the Walk button exits silently) -> W3/W4 · findExits (nf_panel_search.js: Find open drops the walk) -> W2 ·
@@ -19,7 +22,8 @@ const MUTS = {
   findExits: { re: /\/viewer\/nf_panel_search\.js$/, ed: [["if (A.walkModeActive) console.log('§FIND_OPEN_BESIDE_WALK walk kept');", 'if (A.walkModeActive) { A.walkModeActive = false; }']] },
   noLeaves: { re: /\/viewer\/find_talk\.js$/, ed: [["o.mut === 'walkNoLeaves'", 'true']] },
   zoomInWalk: { re: /\/viewer\/nf_room\.js$/, ed: [['if (A.walkModeActive) { console.log(\'§FIND_TALK frame skipped reason=walk\'); return null; }', '']] },
-  navClears: { re: /\/viewer\/navigate_engine\.js$/, ed: [['if (nav.walkOwned) {', 'if (true) {']] } };
+  navClears: { re: /\/viewer\/navigate_engine\.js$/, ed: [['if (owned && !ask) {', 'if (true) {']] },
+  silentEnd: { re: /\/viewer\/navigate_engine\.js$/, ed: [["stopNavigation('stop-button');", 'stopNavigation();']] } };
 const S = m => { out.push(m); console.log(m); }, sleep = ms => new Promise(r => setTimeout(r, ms));
 const INIT = () => {
   window.__said = []; window.__stub = { listening: false, cb: null };
@@ -41,7 +45,7 @@ const INIT = () => {
     MUT = mut; const R = [], ck = (id, ok, m) => { if (only && only.indexOf(id) < 0) return; R.push([id, !!ok, m]); if (!mut) S((ok ? 'PASS ' : 'FAIL ') + id + ' ' + m); };
     const ctx = await br.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' }); await ctx.addInitScript(INIT);
     const pg = await ctx.newPage(), errs = [], logs = []; pg.on('pageerror', e => errs.push(String(e.message))); pg.on('dialog', d => d.dismiss());
-    pg.on('console', m => { const t = m.text(); if (/§WALK_EXIT|§FIND_OPEN_BESIDE_WALK|§FIND_TALK (frame skipped|walk|menu|pill|category)|§HUD_CUE |§NL_VOICE confirm|§NAV_STOP|§GROUP_ZOOM|§WALK_MODE_STOP|§FIND_OPEN_RESET_WALK/.test(t)) logs.push(t); });
+    pg.on('console', m => { const t = m.text(); if (/§WALK_EXIT|§FIND_OPEN_BESIDE_WALK|§FIND_TALK (frame skipped|walk|menu|pill|category)|§HUD_CUE |§NL_VOICE confirm|§NAV_STOP|§NAV_START_POS|§NAV_WALK_ACTIVATED|§GROUP_ZOOM|§WALK_MODE_STOP|§FIND_OPEN_RESET_WALK/.test(t)) logs.push(t); });
     for (let g = 0; g < 2 && !(await loaded(pg)); g++) { await pg.goto(o + '/viewer/viewer.html?db=' + DB + '&hud=1', { waitUntil: 'domcontentloaded', timeout: 120000 }); for (let i = 0; i < 3000 && !(await loaded(pg)); i++) await sleep(100); }
     for (let i = 0; i < 100 && !(await pg.evaluate(() => typeof APP.hudCue === 'function')); i++) await sleep(100);
     await pg.evaluate(() => APP.openFindPanel('')); for (let i = 0; i < 150 && !(await pg.evaluate(() => !!document.getElementById('find-mode-ask'))); i++) await sleep(200);
@@ -120,13 +124,47 @@ const INIT = () => {
     ck('W8', nav1.ok && nav2.ok && nav1.walkDuring && nav1.walkAfter === true && nav2.walkDuring === true && nav2.walkAfter === false,
       'F1: a route started DURING the user\'s walk then stopped -> walk still on=' + nav1.walkAfter + ' (route owned the walk: ' + nav1.owned + '); a route with NO prior walk raises its own walk (' + nav2.walkDuring + ') and it ends with the route -> walk on=' + nav2.walkAfter);
     }
+
+    if (need('W11a', 'W11b', 'W11c')) {
+    // ── W11 (F5): the route's OWN walk asks through the same gate (Stop button / Find close / Find open); "no" keeps (state measured), "yes" leaves ──
+    await pg.evaluate(() => APP.stopWalkMode()); await sleep(300); if (!(await state()).listening) { await pg.evaluate(() => document.getElementById('find-talk-pill').click()); for (let i = 0; i < 100 && !(await state()).listening; i++) await sleep(100); }
+    const raise = () => pg.evaluate(async () => { const A = window.APP; if (typeof A.loadNavigate === 'function' && !A._navigateLoaded) { try { await A.loadNavigate(); } catch (e) { /* none */ } }
+      const rows = A.dbQuery("SELECT m.guid, m.ifc_class, m.element_name, m.storey, t.center_x, t.center_y, t.center_z FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid WHERE m.ifc_class IN ('IfcDoor','IfcDoorStandardCase') AND m.building = ? LIMIT 12", [A.activeBuilding || '']);
+      for (const r of rows) { A.startNavigation({ guid: r[0], ifc_class: r[1], element_name: r[2], storey: r[3], cx: r[4], cy: r[5], cz: r[6] }); if (A._nav && A._nav.active) return { ok: true, walk: !!A.walkModeActive, owned: !!A._nav.walkOwned }; }
+      return { ok: false }; });
+    const nst = () => pg.evaluate(() => ({ active: !!APP._nav.active, navActive: !!APP.navActive, owned: !!APP._nav.walkOwned, walk: !!APP.walkModeActive, dialog: !!document.getElementById('walk-leave-ask'), pending: window.__findTalk.voice() ? window.__findTalk.voice().state().pending : null, said: window.__said.slice() }));
+    // (a) Stop button -> asked, "no" keeps
+    const r1 = await raise(); await pg.evaluate(() => document.getElementById('nav-stop-btn').click()); await sleep(600); const s1 = await nst();
+    await pg.evaluate(() => window.__stub.cb.final('no')); await sleep(500); const s2 = await nst();
+    // the kept walk: a NEW route starts from the current position (not the main entrance), is not owned, and a programmatic stop leaves the walk on; the Walk button still asks
+    const startsBefore = cnt(/§NAV_START_POS from="current position"/); const r2 = await raise(); const s3 = await nst(); await pg.evaluate(() => APP.stopNavigation()); await sleep(200); const s4 = await nst();
+    await pg.evaluate(() => document.getElementById('walk-mode-btn').click()); await sleep(500); const s5 = await nst(); await pg.evaluate(() => window.__stub.cb.final('no')); await sleep(400);
+    ck('W11a', r1.ok && r1.walk && r1.owned && !s1.active && !s1.navActive && s1.walk && s1.dialog && s1.pending === 'leave walk mode' && s1.said.indexOf('Leave walk mode?') >= 0 && cnt(/§WALK_EXIT asked via=route-stop-button/) === 1
+      && s2.walk && !s2.dialog && !s2.owned && !s2.active && s2.said.indexOf('Staying in walk mode.') >= 0 && cnt(/§WALK_EXIT kept via=route-stop-button by=voice/) === 1
+      && r2.ok && r2.walk && !r2.owned && cnt(/§NAV_START_POS from="current position"/) - startsBefore === 1 && s3.active && s4.walk && !s4.dialog && s5.dialog && cnt(/§WALK_EXIT asked via=button/) >= 1,
+      'F5 (a): a route raised its own walk (walk ' + r1.walk + ', owned ' + r1.owned + '); the Stop button -> the route stopped at once (active ' + s1.active + '), walk still on ' + s1.walk + ', dialog ' + s1.dialog + ', voice gate ' + JSON.stringify(s1.pending) + ', spoken ' + JSON.stringify(s1.said.filter(x => /Leave walk/.test(x))) + ', `§WALK_EXIT asked via=route-stop-button` x' + cnt(/asked via=route-stop-button/) +
+      ' · spoken "no" -> walk on ' + s2.walk + ', route off ' + !s2.active + ', owned cleared ' + !s2.owned + ', spoken ' + JSON.stringify(s2.said.slice(-1)) + ', `kept ... by=voice` x' + cnt(/kept via=route-stop-button by=voice/) +
+      ' · state after "no": a NEW route starts "from current position" x' + (cnt(/§NAV_START_POS from="current position"/) - startsBefore) + ' (walk ' + r2.walk + ', owned ' + r2.owned + '), a programmatic stop leaves the walk on ' + s4.walk + ' with no dialog ' + !s4.dialog + ', the Walk button still asks ' + s5.dialog);
+    await pg.evaluate(() => APP.stopWalkMode()); await sleep(400);
+    // (b) Stop button -> "yes" leaves
+    const r3 = await raise(); const stops0 = cnt(/§WALK_MODE_STOP/); await pg.evaluate(() => document.getElementById('nav-stop-btn').click()); await sleep(600); const t1 = await nst(); await pg.evaluate(() => window.__stub.cb.final('yes')); await sleep(800); const t2 = await nst();
+    ck('W11b', r3.ok && r3.owned && t1.dialog && t1.walk && !t2.walk && !t2.dialog && !t2.active && cnt(/§WALK_EXIT confirmed via=route-stop-button by=voice/) === 1 && cnt(/§WALK_MODE_STOP/) - stops0 === 1,
+      'F5 (b): the Stop button on a route that raised its own walk asked (dialog ' + t1.dialog + '); spoken "yes" -> walkModeActive ' + t2.walk + ', route off ' + !t2.active + ', `confirmed via=route-stop-button by=voice` x' + cnt(/confirmed via=route-stop-button/) + ', `§WALK_MODE_STOP` +' + (cnt(/§WALK_MODE_STOP/) - stops0));
+    // (c) Find close / Find open over a live route ask the same gate
+    const r4 = await raise(); await pg.evaluate(() => APP.closeFindPanel()); await sleep(600); const u1 = await nst(); await pg.evaluate(() => window.__stub.cb.final('no')); await sleep(500); const u2 = await nst();
+    await pg.evaluate(() => APP.stopWalkMode()); await sleep(400);
+    const r5 = await raise(); await pg.evaluate(() => APP.openFindPanel('')); await sleep(600); const u3 = await nst(); await pg.evaluate(() => window.__stub.cb.final('yes')); await sleep(800); const u4 = await nst();
+    ck('W11c', r4.ok && r4.owned && u1.dialog && !u1.active && cnt(/§WALK_EXIT asked via=route-find-close/) === 1 && u2.walk && cnt(/§WALK_EXIT kept via=route-find-close by=voice/) === 1
+      && r5.ok && r5.owned && u3.dialog && !u3.active && cnt(/§WALK_EXIT asked via=route-find-open/) === 1 && !u4.walk && cnt(/§WALK_EXIT confirmed via=route-find-open by=voice/) === 1,
+      'F5 (c): Find CLOSE over a live route -> asked x' + cnt(/asked via=route-find-close/) + ' (dialog ' + u1.dialog + ', route off ' + !u1.active + '), "no" -> walk on ' + u2.walk + ' · Find OPEN over a live route -> asked x' + cnt(/asked via=route-find-open/) + ' (dialog ' + u3.dialog + '), "yes" -> walk on ' + u4.walk);
+    }
     { const terms = await pg.evaluate(() => window.__findTalk.facade.flat()); ck('W10', terms.length > 20 && !terms.some(t => /Ifc/i.test(t)), 'F4 on the real page: Talk\'s ' + terms.length + ' sayable / offered terms (the "Do you want to ask: ..." lines are made from them) carry no "Ifc": ' + terms.filter(t => /Ifc/i.test(t)).length + ' do'); }
     ck('W9', errs.length === 0, 'page errors: ' + errs.length + (errs.length ? ' ' + JSON.stringify(errs.slice(0, 3)) : ''));
     await ctx.close(); return R;
   }
 
   const base = process.env.ONLY_RED ? [] : await drive(null, null);
-  const want = { gateOff: ['W3a', 'W4'], findExits: ['W2'], noLeaves: ['W3b'], zoomInWalk: ['W6'], navClears: ['W8'] };
+  const want = { gateOff: ['W3a', 'W4'], findExits: ['W2'], noLeaves: ['W3b'], zoomInWalk: ['W6'], navClears: ['W8'], silentEnd: ['W11a', 'W11b'] };
   let redOk = 0, redN = 0;
   for (const m of (process.env.ONLY_BASE ? [] : Object.keys(want).filter(m => !process.env.RED_ONLY || process.env.RED_ONLY.split(',').indexOf(m) >= 0))) {
     const R = await drive(m, want[m]); redN++;
@@ -134,6 +172,6 @@ const INIT = () => {
     if (detected) redOk++; S((detected ? 'PASS' : 'FAIL') + ' RED ' + m + ' (' + MUTS[m].re.source.replace(/\\/g, '') + '): ' + (MUTSEEN[m] ? '' : 'MUTANT NEVER SERVED · ') + 'checks ' + want[m].join('+') + ' ' + (detected ? 'FAIL as they must (' + failed.join('+') + ')' : 'did NOT detect the defect (judged ' + R.length + ')'));
   }
   const fail = base.filter(x => !x[1]).length + (redN - redOk), judged = base.length;
-  S('§P-WALK-LEAVE checks=' + judged + ' fail=' + base.filter(x => !x[1]).length + ' red=' + redOk + '/' + redN + ' verdict=' + (judged < 8 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS'));
+  S('§P-WALK-LEAVE checks=' + judged + ' fail=' + base.filter(x => !x[1]).length + ' red=' + redOk + '/' + redN + ' verdict=' + (judged < 12 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); await br.close(); srv.close(); process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.log('§P-WALK-LEAVE ERROR ' + (e && e.stack || e)); process.exit(2); });
