@@ -246,12 +246,12 @@ async function initViewer() {
         'nf_room.js?v=321daf12',
         'nf_trees.js?v=353e9f5e',
         'nf_isolate_drill.js?v=ae0f3411',
-        'nf_panel_search.js?v=7425575d',
+        'nf_panel_search.js?v=0b0918c5',
         // navigate_find.js is now the setup shell for the nf_*.js parts above (move-only split, scripts/split_closure.js)
         'navigate_find.js?v=77fb578f',
         'navigate_grid.js?v=d1058f02',
         'navigate_path.js?v=de95e1ee',
-        'navigate_engine.js?v=c1f11f2c',
+        'navigate_engine.js?v=ff097d48',
         'navigate_controls.js?v=feb11165',
         'navigate.js?v=8c8aec40'
       ];
