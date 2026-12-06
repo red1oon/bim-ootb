@@ -25,6 +25,8 @@ What the model contains, each item measured from the scan or a stated default:
 | **Two gable walls, each with a 0.47 x 0.56 m window** | the roof sheet draws them; window size = this house's own (§59.5) |
 | **Roof at 22°**, eaves **0.75 m** past the walls | pitch printed `22 GRAD` = model 22.00°; the printed `-30` answered: it is the eave's 0.30 m drop (measured 0.305), not the overhang (§59.1, §63) |
 
+**Public proof (2026-12-07):** the 7 DE-1 sheets, sanitised (geometry + drawing marks only, no names / addresses / title block), are in bim-ootb `samples/german_house_scan/` with a how-to-prove guide; the page witness on those exact files with the published library: `§RESULT judged=12 fails=0 PASS` (Convert 94 / 33 / 33). The scan itself stays private (owner allows test-bed use).
+
 Every importer change was checked on the **real Modeller page with the live library**, not only by unit witnesses. The library is live at `3dcb16af81b1` (204 / 204 shards verified).
 
 ### Also done
