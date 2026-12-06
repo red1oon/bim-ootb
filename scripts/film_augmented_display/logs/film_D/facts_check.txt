@@ -1,0 +1,27 @@
+§FILM_FACTCHECK film=D take app_say_lines=8 person_words=6 walk_items=3 gates=0 quoted_sentences=2 captions=16
+§FILM_FACTCHECK exempt as the cartoon intro line (the clip's own audio, heard by the ASR check, never an app command): 'Help me!'
+§FILM_FACTCHECK F1 provenance: 15/15 caption texts are a take line
+§FILM_FACTCHECK F2 numbers in the captions: ['2', '2', '1783', '1,524,615.98', '3'] — each is in a fact line of the take
+§FILM_FACTCHECK F3 app line in 'Here is the menu.' `§FIND_TALK menu` in the take
+§FILM_FACTCHECK F3 offer 'what is the most common element' in 'Do you want to ask: what is the most common element?' a `walk ask` item of the take
+§FILM_FACTCHECK F3 sentence in 'Level 2: 1783 elements, cost USD 1,524,615.98.' the quoted sentence of a §FIND_TALK ask / category / push line
+§FILM_FACTCHECK F3 offer 'what is the most common element' in 'Do you want to ask: what is the most common element?' a `walk ask` item of the take
+§FILM_FACTCHECK F3 offer 'What disciplines are there' in 'What disciplines are there?' a `walk ask` item of the take
+§FILM_FACTCHECK F3 sentence in '3 disciplines.' the quoted sentence of a §FIND_TALK ask / category / push line
+§FILM_FACTCHECK F3 offer 'how many members' in 'Do you want to ask: how many members?' a `walk ask` item of the take
+§FILM_FACTCHECK F3 fixed line in "You're welcome. Tap Talk when you want to speak again." a string literal of nl/voice.js / find_talk.js / talk_core.js
+§FILM_FACTCHECK F3 person says 'Level 2': understood by the app (snap)
+§FILM_FACTCHECK F3 person says 'Menu': a keyword
+§FILM_FACTCHECK F3 person says 'next': a keyword
+§FILM_FACTCHECK F3 person says 'stop': a keyword
+§FILM_FACTCHECK F3 person says 'thanks': a keyword
+§FILM_FACTCHECK F3 person says 'yes': a keyword
+§FILM_FACTCHECK F3 judged=14 not_in_take=0
+§FILM_FACTCHECK F4 banned words in 19 texts: none
+§FILM_FACTCHECK F5 closing card == the given strings: True · guide link https://red1oon.github.io/BIMCompiler/NLGuide/ -> HTTP 200
+§FILM_FACTCHECK RED control planted answer "There are 134 doors.": FAILS as it must
+§FILM_FACTCHECK RED control planted offer "how many gizmos": FAILS as it must
+§FILM_FACTCHECK RED control planted person word "banana": FAILS as it must
+§FILM_FACTCHECK RED control planted banned words: FAILS as it must
+§FILM_FACTCHECK RED control planted number 9999999: FAILS as it must
+§FILM_FACTCHECK verdict=PASS

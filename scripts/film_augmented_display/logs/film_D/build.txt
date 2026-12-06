@@ -1,0 +1,28 @@
+§FILM_OFFLINE requests=5 blocked=0 local=5 failed=0 nonlocal_responses=0 (read from the take)
+§FILM_SYNC_CHECK page=v video_on=15.133s video_off=15.633s (video span 0.500s vs page span 0.504s, diff 0.004s) OK
+§FILM_CUT take 14.866-15.880s (1.01s cut) = a frozen stretch of the screencast inside a logged stall of 1.18s; the first 0.12s of each such stretch are kept and no voice cue is ever inside a cut
+§FILM_FOOTAGE pieces=2 frames=1991 expected=1991 OK [0.00-14.87s @0] [15.88-67.38s @446]
+§FILM_LAG screencast latency of the phone overlay = 0.223 s (first §HUD_CUE at take 8.577s, first footage frame with the overlay at take 8.800s); the specs pane is drawn with the same latency
+§HUD_TIMELINE cue events in the take: 35 cues + 0 clears
+§SPECS_DRAW frames=1991 drawn from 33 distinct cue states (see specs_render.log; the film witness re-derives each frame's cue from the take)
+§FILM_FRAMES intro=210 transition=18 footage=1991 closing=45 planned=2264 counted=2264 seconds=75.47 OK
+§FILM_CUES worker t=9.11s end=9.78s clip=0.671s (take used 0.671s) OK "Menu"
+§FILM_CUES app t=9.80s end=10.83s clip=1.028s (take used 1.028s) OK "Here is the menu."
+§FILM_CUES app t=10.84s end=13.58s clip=2.736s (take used 2.736s) OK "Do you want to ask: what is the most common element?"
+§FILM_CUES worker t=14.08s end=14.64s clip=0.561s (take used 0.561s) OK "stop"
+§FILM_CUES worker t=14.65s end=15.53s clip=0.884s (take used 0.884s) OK "Level 2"
+§FILM_CUES app t=22.52s end=31.98s clip=9.460s (take used 9.460s) OK "Level 2: 1783 elements, cost USD 1,524,615.98."
+§FILM_CUES app t=31.99s end=34.73s clip=2.736s (take used 2.736s) OK "Do you want to ask: what is the most common element?"
+§FILM_CUES worker t=35.23s end=35.82s clip=0.587s (take used 0.587s) OK "next"
+§FILM_CUES app t=35.82s end=37.06s clip=1.245s (take used 1.245s) OK "What disciplines are there?"
+§FILM_CUES worker t=37.56s end=38.09s clip=0.525s (take used 0.525s) OK "yes"
+§FILM_CUES app t=38.10s end=39.18s clip=1.080s (take used 1.080s) OK "3 disciplines."
+§FILM_CUES app t=39.19s end=41.13s clip=1.942s (take used 1.942s) OK "Do you want to ask: how many members?"
+§FILM_CUES worker t=41.63s end=42.19s clip=0.561s (take used 0.561s) OK "stop"
+§FILM_CUES worker t=69.21s end=69.83s clip=0.614s (take used 0.614s) OK "thanks"
+§FILM_CUES app t=70.06s end=72.72s clip=2.662s (take used 2.662s) OK "You're welcome. Tap Talk when you want to speak again."
+§FILM_CUES worker t=2.93s end=3.59s clip=0.662s (take used 0.662s) OK "Help me!"
+§FILM_INTRO the line above is the intro clip's own line, found in the clip's own audio (not a line of the take)
+§FILM_LEVELS raw_I=-23.00LUFS -> final I=-16.8LUFS peak=0.840 OK
+§FILM_CAPTIONS events=16
+§FILM_OUT /home/red1/Videos/Augmented_Display_EN_2026-12-06.mp4 frames=2264 planned=2264 OK width=1920 height=1080 r_frame_rate=30/1 r_frame_rate=0/0 duration=75.466667

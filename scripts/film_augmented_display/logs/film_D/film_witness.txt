@@ -1,0 +1,60 @@
+PASS W4 film frames=2264 planned=2264 counted=2264 = intro 210 + transition 18 + footage 1991 + closing 45 · 1920x1080 30/1 audio=aac,48000 · 75.47 s
+PASS W0 film frames 0-209 vs the intro clip: 210 frames, MAD mean 0.06 max 0.14 (limit 3.0) · RED control (clip shifted by 1 s) mean MAD 43.22 must be > 3x the aligned one
+PASS W1 phone screen on the canvas vs the take frames: 25 samples, best MAD per sample max 2.65 mean 2.42 (limit 4.0) · RED control (a take frame 3 s away) mean MAD 15.03 must be > 3x
+PASS W1b finger tap at take 0.90s (film 8.50s) at phone (244,78): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 317 within -0.07..+(screencast latency 0.22 + 0.7) s (need a rise of >= 20 over a pre-tap level < 60)
+PASS W1b finger tap at take 35.65s (film 42.24s) at phone (187,492): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 610 within -0.07..+(screencast latency 0.22 + 0.7) s (need a rise of >= 20 over a pre-tap level < 60)
+PASS W1b finger tap at take 36.34s (film 42.92s) at phone (358,812): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 550 within -0.07..+(screencast latency 0.22 + 0.7) s (need a rise of >= 20 over a pre-tap level < 60)
+PASS W1b finger tap at take 37.12s (film 43.71s) at phone (352,611): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 466 within -0.07..+(screencast latency 0.22 + 0.7) s (need a rise of >= 20 over a pre-tap level < 60)
+PASS W1b finger tap at take 37.92s (film 44.51s) at phone (195,678): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 814 within -0.07..+(screencast latency 0.22 + 0.7) s (need a rise of >= 20 over a pre-tap level < 60)
+PASS W1b finger tap at take 38.70s (film 45.29s) at phone (195,448): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 586 within -0.07..+(screencast latency 0.22 + 0.7) s (need a rise of >= 20 over a pre-tap level < 60)
+PASS W1b finger tap at take 40.40s (film 46.99s) at phone (358,812): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 560 within -0.07..+(screencast latency 0.22 + 0.7) s (need a rise of >= 20 over a pre-tap level < 60)
+PASS W1b RED control: the same tap boxes at 6 moments with no tap within 3 s: pink-pixel rise [0, 0, 0, 0, 0, 0] (must all be < 20: the judge does not see a ripple that is not there)
+PASS WC cut take 14.87-15.88s: MAD first vs last frame 0.782 (frozen < 1.5)
+PASS WL screencast latency of the phone overlay: build used 0.223 s, re-measured here 0.223 s (first §HUD_CUE at 8.577s, overlay first on a footage frame at 8.8) — within 0.05 s, inside 0..0.6 s
+PASS W6 phone overlay (the page's own DOM log) == the last §HUD_CUE before it in the log, at 32 DOM changes (>= 10 needed, else INCONCLUSIVE): mismatches []
+PASS W6 RED control: a cue with the distance + 5 m does NOT equal the overlay text (the judge can see a wrong cue)
+PASS W6b phone overlay on screen when a cue is in effect: 35/35 frames have the overlay's green pixels (> 60), 6/6 frames without a cue have none (< 15)
+PASS W6c phone overlay text READ (OCR) from the take's pixels == the §HUD_CUE label + distance at 12/12 sampled frames (>= 75 %): f287 want "Level 2 119 m" read "A 119m Level 2"; f429 want "Level 2 167 m" read "A 167m Level 2"; f571 want "Level 2 167 m" read "A 167m Level 2"; f713 want "Level 2 167 m" read "A 167m Level 2"
+PASS W7a the renderer's record (specs_frames.json: 1991 frames) == the cue in effect (screencast latency 0.223 s) derived HERE from the take (§HUD_CUE + the piece map) at ALL 1991 footage frames: mismatching frames []
+PASS W7b the arrow's angle READ BACK FROM THE FILM'S PIXELS (tip = the green pixel farthest from the pivot) == the cue's arrowDeg: 864 cue frames sampled (every 2nd footage frame), max |error| 0.41 deg mean 0.28 (limit 2.5); idle frames with no arrow drawn 132/132
+PASS W7c the pane's text + arrow match the expected render of the cue in effect (pixel MAD inside the lens): 288 frames, max 1.46 mean 1.43 (limit 3.0) · RED control (distance + 7 m, reversed label) mean MAD 5.29 must be > 3x
+PASS W7d header box across the top: OCR reads '(%) OF F LI N E network cut - every outside request blocked - 0 requests left this computer' (needs "OFFLINE" and "0 requests left"), red header pixels 125785 (> 20000 of 134400)
+PASS W8 arrow swing == compass turn: compass alpha 100 -> 190 (turn +90 deg) · the cue's arrowDeg -2.2 -> 87.8 (delta +90.0) and back to -2.2 (delta -90.0) · in THE FILM (specs pane pixels) the walk-pose arrow swings by 90.0 deg from its resting angle (peak at footage frame 1420)
+PASS W9 OFFLINE count of the take: requests attempted 5 (> 0: the counter was live), blocked 0 (the app TRIED to reach out: must be 0), nonlocal_responses 0 (a request LEFT the machine: must be 0), local answered 5, local failed 0 · navigator.onLine=false logged at take 0.007s, before the first Talk line (0.90s) · §FILM_OFFLINE requests=5 blocked=0
+PASS W9 RED control (the rule on a planted violation): blocked=1 or nonlocal_responses=1 -> FAIL, 0/0 -> PASS
+PASS W9 planted-request control (offline_control.js, same wiring): §FILM_OFFLINE_CONTROL requests=2 blocked=1 local=1 failed=0 nonlocal_responses=0 -> a planted outside request is counted (requests 2) and blocked (1), nothing left (0); under the film rule blocked > 0 would FAIL the film
+§FILM_WITNESS music-only floor rms=0.02065 (140 quarter-second windows with no voice cue)
+PASS W2 worker cue at 9.11s audible: rms 0.2094 vs floor 0.02065 (x10.1)
+PASS W2 app cue at 9.80s audible: rms 0.2078 vs floor 0.02065 (x10.1)
+PASS W2 app cue at 10.84s audible: rms 0.2372 vs floor 0.02065 (x11.5)
+PASS W2 worker cue at 14.08s audible: rms 0.1904 vs floor 0.02065 (x9.2)
+PASS W2 worker cue at 14.65s audible: rms 0.1997 vs floor 0.02065 (x9.7)
+PASS W2 app cue at 22.52s audible: rms 0.2068 vs floor 0.02065 (x10.0)
+PASS W2 app cue at 31.99s audible: rms 0.2354 vs floor 0.02065 (x11.4)
+PASS W2 worker cue at 35.23s audible: rms 0.1937 vs floor 0.02065 (x9.4)
+PASS W2 app cue at 35.82s audible: rms 0.2005 vs floor 0.02065 (x9.7)
+PASS W2 worker cue at 37.56s audible: rms 0.2113 vs floor 0.02065 (x10.2)
+PASS W2 app cue at 38.10s audible: rms 0.2478 vs floor 0.02065 (x12.0)
+PASS W2 app cue at 39.19s audible: rms 0.2115 vs floor 0.02065 (x10.2)
+PASS W2 worker cue at 41.63s audible: rms 0.1886 vs floor 0.02065 (x9.1)
+PASS W2 worker cue at 69.21s audible: rms 0.2050 vs floor 0.02065 (x9.9)
+PASS W2 app cue at 70.06s audible: rms 0.2694 vs floor 0.02065 (x13.0)
+PASS W2 worker cue at 2.93s audible: rms 0.1965 vs floor 0.02065 (x9.5)
+PASS W3 worker caption at 9.11s: bright (caption) pixels 1021 in its row while spoken
+PASS W3 app caption at 9.80s: bright (caption) pixels 1785 in its row while spoken
+PASS W3 app caption at 10.84s: bright (caption) pixels 2426 in its row while spoken
+PASS W3 worker caption at 14.08s: bright (caption) pixels 834 in its row while spoken
+PASS W3 worker caption at 14.65s: bright (caption) pixels 894 in its row while spoken
+PASS W3 app caption at 22.52s: bright (caption) pixels 891 in its row while spoken
+PASS W3 app caption at 31.99s: bright (caption) pixels 2427 in its row while spoken
+PASS W3 worker caption at 35.23s: bright (caption) pixels 761 in its row while spoken
+PASS W3 app caption at 35.82s: bright (caption) pixels 3017 in its row while spoken
+PASS W3 worker caption at 37.56s: bright (caption) pixels 598 in its row while spoken
+PASS W3 app caption at 38.10s: bright (caption) pixels 2217 in its row while spoken
+PASS W3 app caption at 39.19s: bright (caption) pixels 2429 in its row while spoken
+PASS W3 worker caption at 41.63s: bright (caption) pixels 833 in its row while spoken
+PASS W3 worker caption at 69.21s: bright (caption) pixels 1247 in its row while spoken
+PASS W3 app caption at 70.06s: bright (caption) pixels 2523 in its row while spoken
+PASS W3 worker caption at 2.93s: bright (caption) pixels 1599 in its row while spoken
+PASS W5 loudness -16.8 LUFS (target -16 +-1.5)
+§FILM_WITNESS film=D checks=58 fail=0 verdict=PASS
