@@ -9,10 +9,11 @@
 //   T7 (rule 3) after "yes" the opened action is not offered again: the restarted walk offers only the rest; a card with one action → nothing offered after "Opening Product." (walk quiet)
 //   T8 (rule 4) typed question: Listening + speaker on → spoken (the compact sentence) · no session → silent · speaker off → silent
 //   T9 (rule 7) engine choice with a stub SpeechRecognition.available: 'available' → native (the engine's prepare is never called, no consent) · 'downloadable'/'unavailable' → the engine
+//   T10 (§G18 (9)(c) follow-up 2 rule 2) voice "number nine nine zero zero zero one" → the How To is asked `#990001` ONCE and the page's own sentence is spoken ("Project 990001: opened."); "nine" alone / "number" alone / "number nine [unk]" ask NOTHING; the recogniser grammar gets "number" + the digit words, list 2 does not; a facade ask "number 990001" asks `#990001`
 //   T4 an unknown spoken word → the How To was not asked, no link ran
 //   T5 keywords: "Menu" → showMenu once · "reset" → clear once · "shutdown" once → close 0 · "shutdown" twice → close once
-//   MUT (red controls) closeOnFirst → T5's judge FAILS · reoffer (the acted phrase stays in choicesNow) → T7's judge FAILS · typedSilent → T8's judge FAILS · preferNative off (the old engine-first start) → T9's judge FAILS
-// VERDICT: §W-ERP-TALK checks=9 fail=<n> red=<k>/4 verdict=PASS|FAIL|INCONCLUSIVE
+//   MUT (red controls) closeOnFirst → T5's judge FAILS · noOpen (no open vocabulary) / noNumber (facade ask does not map) / digitsInList (the digit words in list 2) → T10's judge FAILS · reoffer (the acted phrase stays in choicesNow) → T7's judge FAILS · typedSilent → T8's judge FAILS · preferNative off (the old engine-first start) → T9's judge FAILS
+// VERDICT: §W-ERP-TALK checks=9 fail=<n> red=<k>/7 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path');
 const HT = require(path.join(__dirname, '..', 'howto_talk.js')), V = require(path.join(__dirname, '..', '..', 'nl', 'voice.js'));
@@ -79,6 +80,19 @@ function rig(extra) {
   { const t = await T7({ mut: 'reoffer' }), det = !t.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT reoffer: T7 judge ' + (det ? 'FAILS as it must' : 'passed') + ' · spoken after yes ' + JSON.stringify(t.afterYes)); }
   { const t = await T8({ mut: 'typedSilent' }), det = !t.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT typedSilent: T8 judge ' + (det ? 'FAILS as it must' : 'passed')); }
   { const a = await T9('available', { preferNative: false }), b = await T9('downloadable', { preferNative: false }), det = !judgeT9(a, b); if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT engine-first (preferNative off): T9 judge ' + (det ? 'FAILS as it must' : 'passed') + ' · available → native=' + a.native + ' prepared=' + a.prepared); }
-  const ks = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9'], fail = ks.filter(k => res[k] !== true).length, v = red < 4 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
-  S('§W-ERP-TALK checks=9 fail=' + fail + ' red=' + red + '/4 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 50);
+  const T10 = async mut => {   // the stub page answers `#990001` like the real one: a key hit that opened the Project window
+    const asked = [], said = [], DOCS = { '#990001': { number: '990001', hits: [{}], opened: { win: 130, pk: 990001 }, byKey: true, name: 'Project', keyTried: true }, '#5': { number: '5', hits: [{}, {}], byKey: true, keyTried: true }, '#999999': { number: '999999', none: true, hits: [], keyTried: true } };
+    const F = HT.facade({ leaves: () => LEAVES.slice(), mut, howtoAsk: q => { asked.push(q); return { card: DOCS[q] ? { doc: DOCS[q] } : null, actions: [] }; }, log: () => {} });
+    const vc = V.create({ core: F, ask: t => F.ask(t), say: t => { said.push(t); return Promise.resolve(); }, log: () => {}, canSpeak: () => true, walkWhen: () => false, walkWait: 5000 });
+    const r1 = await vc.final('number nine nine zero zero zero one'); await sleep(10); const a1 = asked.slice(), s1 = said.slice();
+    await vc.final('nine'); await vc.final('number'); await vc.final('number nine [unk]'); await vc.final('[unk] nine'); await vc.final('number nine point five'); await sleep(10); const a2 = asked.slice();
+    await vc.final('number five'); await sleep(10); await vc.final('number nine nine nine nine nine nine'); await sleep(10);
+    const t = await F.ask('number 990001');
+    return { a1, s1, extra: asked.length - a2.length, a2, said, g: F.grammarExtra(), flat: F.flat(), r1, typed: t, asked,
+      ok: JSON.stringify(a1) === '["#990001"]' && s1.indexOf('Project 990001: opened.') >= 0 && a2.length === 1 && said.indexOf('Several records numbered 5: pick one on the screen.') >= 0 && said.indexOf('No document or record 999999.') >= 0
+        && F.grammarExtra().indexOf('number') >= 0 && ['zero', 'one', 'nine'].every(w => F.grammarExtra().indexOf(w) >= 0) && !F.flat().some(x => /^(number|zero|one|two|nine)$/i.test(x)) && asked[asked.length - 1] === '#990001' && t.text === 'Project 990001: opened.' }; };
+  { const t = await T10(); res.T10 = t.ok; S((t.ok ? 'PASS' : 'FAIL') + ' T10 voice "number nine nine zero zero zero one" asked ' + JSON.stringify(t.a1) + ' → spoken ' + JSON.stringify(t.s1) + ' · "nine" / "number" / "number nine [unk]" / "[unk] nine" / "number nine point five" asked nothing more (asked total ' + t.a2.length + ') · "number five" → ' + JSON.stringify(t.said.filter(x => /Several/.test(x))) + ' · "number nine nine nine nine nine nine" → ' + JSON.stringify(t.said.filter(x => /No document/.test(x))) + ' · facade ask "number 990001" → ' + JSON.stringify(t.typed && t.typed.text) + ' · grammar ' + JSON.stringify(t.g.slice(0, 3)) + '… list 2 holds none of them'); }
+  for (const mut of ['noOpen', 'noNumber', 'digitsInList']) { const t = await T10(mut), det = !t.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT ' + mut + ': T10 judge ' + (det ? 'FAILS as it must' : 'passed') + ' · asked ' + JSON.stringify(t.asked.slice(0, 3))); }
+  const ks = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10'], fail = ks.filter(k => res[k] !== true).length, v = red < 7 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
+  S('§W-ERP-TALK checks=10 fail=' + fail + ' red=' + red + '/7 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1; setTimeout(() => process.exit(process.exitCode), 50);
 })();

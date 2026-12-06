@@ -1,5 +1,5 @@
 {
- "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1218", "depsDeclared": true,
+ "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1219", "depsDeclared": true,
  "depsReview": {"by":"owner","on":"2026-11-29","tool":"44d4c8d9c81f57205cec12ba6f619f83d5c7b5334845eca0bd6770af26068299"},
  "modules": {
   "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
@@ -146,7 +146,7 @@
   "erp/genesis_seed.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "erp/glassbowl_pills.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/pill_builder.js","common/whole_history.js","erp/icons.js","erp/overlay/boot.js"],"notDeps":[],"owner":""},
   "erp/goal_engine.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/ad_callout.js","erp/db_export_safe.js","erp/invoice_open.js"],"notDeps":[],"owner":["prompts/ERP_DEPTH_FILM.md","prompts/CAPEX_DASHBOARD.md"]},
-  "erp/help_actions.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/VOCAB_MESSAGE_CATALOG.md","prompts/HELP_QUERY_CORE_DESIGN.md"]},
+  "erp/help_actions.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/VOCAB_MESSAGE_CATALOG.md","prompts/HELP_QUERY_CORE_DESIGN.md","prompts/NLP_GUIDED_CATEGORIES.md"]},
   "erp/help_idmp.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":["erp/help_overlay.js"],"uses":[],"notDeps":[],"owner":"prompts/IDEMPIERE_TOUR_GUIDE.md"},
   "erp/help_overlay.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":""},
   "erp/help_records_core.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/VOCAB_MESSAGE_CATALOG.md","prompts/HELP_QUERY_CORE_DESIGN.md"]},

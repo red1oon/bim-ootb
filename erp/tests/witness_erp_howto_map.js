@@ -122,6 +122,14 @@ const leavesOf = tree => { const o = []; (function w(ns) { ns.forEach(n => isFol
     return { good: page.asks === 4 && JSON.stringify(res) === JSON.stringify(want), m: `4 typed "#n" while Listening → the page asked ${page.asks}x${page.asks === 4 ? ' (once each)' : ' (asked AGAIN)'} · spoken ${JSON.stringify(res)}` };
   }
   { const j = judgeM7(HT0); ok('M7', j.good, j.m); }
+  // M7b (§G18 (9)(c) follow-up 2 rule 3): the sentences of a record found by its KEY say the window's own name; a DocumentNo hit keeps its words; "none" says it looked for a record too only when it did
+  function judgeM7b(HT) {
+    const D = { opened: { number: '990001', hits: [{}], opened: { win: 130, pk: 990001 }, byKey: true, name: 'Project' }, several: { number: '5', hits: [{}, {}], byKey: true }, none: { number: '9', none: true, hits: [], keyTried: true }, noneDoc: { number: 'AB1', none: true, hits: [] }, doc: { number: '2', hits: [{}], opened: { win: 1, pk: 2 } } };
+    const got = Object.keys(D).map(k => HT.sentenceOf({ doc: D[k] }, '#'));
+    const want = ['Project 990001: opened.', 'Several records numbered 5: pick one on the screen.', 'No document or record 9.', 'No document AB1.', 'Document 2: opened.'];
+    return { good: JSON.stringify(got) === JSON.stringify(want), m: `key-hit sentences ${JSON.stringify(got)}` };
+  }
+  { const j = judgeM7b(HT0); ok('M7b', j.good, j.m); }
   function judgeM8(HT) {
     const rep = leaves.find(l => l.action === 'R' && l.processId), win = leaves.find(l => l.action === 'W' && l.windowId);
     const links = [{ kind: 'win', id: Number(win.windowId), name: win.name }, { kind: 'new', id: Number(win.windowId), name: 'New' }, { kind: 'proc', id: Number(rep.processId), name: rep.name }];
@@ -153,7 +161,9 @@ const leavesOf = tree => { const o = []; (function w(ns) { ns.forEach(n => isFol
     redOk('MUT7', !j.good, 'a cardOf that asks again → M7: ' + j.m); }
   { const HTm = loadSrc(SRC.ht.replace("var lq = low(String(q == null ? '' : q).replace(/^\\?+|\\?+$/g, ''))", "var lq = ''"), 'ht8.js'), j = judgeM8(HTm);
     redOk('MUT8', !j.good, 'the glow ignores the question → M8: ' + j.m); }
-  const RED_N = 5, verdict = fail ? 'FAIL' : (red + redInc < RED_N || redInc) ? 'INCONCLUSIVE' : 'PASS';
+  { const HTm = loadSrc(SRC.ht.replace("(key && d.name ? d.name : 'Document')", "'Document'"), 'ht7b.js'), j = judgeM7b(HTm);
+    redOk('MUT7b', !j.good, 'a key hit said as "Document" → M7b: ' + j.m); }
+  const RED_N = 6, verdict = fail ? 'FAIL' : (red + redInc < RED_N || redInc) ? 'INCONCLUSIVE' : 'PASS';
   L(`§W-ERP-HOWTO-MAP checks=${pass + fail} fail=${fail} red=${red}/${RED_N} verdict=${verdict}`);
   fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(fail ? 1 : 0);
 })().catch(e => { L('§W-ERP-HOWTO-MAP crash ' + (e && e.stack || e)); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(2); });

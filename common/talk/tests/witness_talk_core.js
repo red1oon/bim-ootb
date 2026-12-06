@@ -43,9 +43,15 @@ const T = load(SRC), R = judge(T);
   ok('K4', JSON.stringify(m.exports.ESC) === JSON.stringify(OLD_ESC), `nl_core.js ESC ${JSON.stringify(m.exports.ESC)} == the old list, same order`); }
 { const HT = require(path.join(ROOT, 'erp/howto_talk.js')), Tq = require(path.join(ROOT, 'common/talk/talk_core.js'));
   ok('K5', HT.KEYS === Tq.KEYS, `erp/howto_talk.js KEYS is talk_core.js KEYS (the same array, not a copy): ${JSON.stringify(HT.KEYS)}`); }
+// N1 (§G18 (9)(c) follow-up 2 rule 2): the spoken-number parse. ISSUE: "number <digits>" must become exactly `#<digits>`; near-misses must be null (a wrong parse opens a wrong record). A NEW function: the K1-K5 frozen expectations are unchanged.
+const NUM_IN = [['number nine nine zero zero zero one', '#990001'], ['Number 990001', '#990001'], ['number 99 0001', '#990001'], ['number 9 9 zero zero zero one', '#990001'], ['  NUMBER  two  oh  five ', '#205'], ['number oh one', '#01'], ['number seven', '#7'],
+  ['number', null], ['numbers 5', null], ['a number nine', null], ['number nine point five', null], ['number one hundred', null], ['number nine apples', null], ['number #5', null], ['number -5', null], ['number 5.5', null], ['nine nine', null], ['', null], [null, null], ['number 123456789012345', '#123456789012345'], ['number 1234567890123456', null]];
+function judgeN(T) { const d = NUM_IN.filter(([i, w]) => T.numberTerm(i) !== w).map(([i, w]) => JSON.stringify(i) + ' -> ' + JSON.stringify(T.numberTerm(i)) + ' want ' + JSON.stringify(w)); return { ok: !d.length, m: `numberTerm on ${NUM_IN.length} inputs (${NUM_IN.filter(x => x[1]).length} numbers, ${NUM_IN.filter(x => !x[1]).length} near-misses)${d.length ? ' — ' + d.slice(0, 3).join('; ') : ''}` }; }
+{ const r = judgeN(T), g = T.NUMBER_GRAMMAR; ok('N1', r.ok && g.indexOf('number') >= 0 && ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].every(w => g.indexOf(w) >= 0), r.m + ` · grammar ${JSON.stringify(g)}`); }
 let red = 0; const redOk = (id, failed, m) => { if (failed) red++; L((failed ? 'PASS ' : 'FAIL ') + id + ' ' + m + (failed ? ' (FAILS as it must)' : ' (did NOT fail)')); };
 { const mu = SRC.replace("if (!isClose) { if (armed) { armed = 0; return 'disarmed'; } return null; }", "if (!isClose) { return null; }"); const r = judge(load(mu)).K2; redOk('MUT1', mu !== SRC && !r.ok, 'a closer that never disarms → K2: ' + r.m); }
 { const mu = SRC.replace("', or another one on the screen'", "''"); const r = judge(load(mu)).K3; redOk('MUT2', mu !== SRC && !r.ok, 'a choices line without the "another one" ending → K3: ' + r.m); }
-const verdict = fail ? 'FAIL' : red < 2 ? 'INCONCLUSIVE' : 'PASS';
-L(`§W-TALK-CORE checks=${pass + fail} fail=${fail} red=${red}/2 verdict=${verdict}`);
+{ const mu = SRC.replace("else if (Object.prototype.hasOwnProperty.call(DIGIT_WORDS, t)) d += DIGIT_WORDS[t]; else return null;", "else d += DIGIT_WORDS[t] || '';"); const r = judgeN(load(mu)); redOk('MUT3', mu !== SRC && !r.ok, 'a parse that skips any word after "number" → N1: ' + r.m); }
+const verdict = fail ? 'FAIL' : red < 3 ? 'INCONCLUSIVE' : 'PASS';
+L(`§W-TALK-CORE checks=${pass + fail} fail=${fail} red=${red}/3 verdict=${verdict}`);
 fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(fail ? 1 : 0);

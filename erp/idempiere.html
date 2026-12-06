@@ -582,8 +582,8 @@
 <script src="../common/i18n/lang_choice.js?v=593c6e40"></script><script src="menu_name.js?v=83332080"></script><script src="erp_i18n.js?v=719138f5"></script><!-- UI locales (bim-compiler prompts/ERP_UI_LOCALES.md) — W-ERP-I18N -->
 <script src="ad_parser.js?v=16fdbd6b"></script>
 <script src="field_help.js?v=564f9442"></script>
-<script src="../common/talk/talk_core.js?v=13681436"></script><script src="howto_talk.js?v=d43f9fa0"></script>
-<!-- §G18 (4b) ERP Talk = the How To box (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md); voice code loads on the first tap --><script src="ctx_help.js?v=6f9936e0"></script><script src="../common/help/help_query.js?v=864b524f"></script><script src="../common/door/assist_core.js?v=c30385be"></script><script src="../common/help/help_dym.js?v=ca3018d5"></script><script src="help_records_core.js?v=54f6debb"></script><script src="help_search.js?v=30be1953"></script><script src="../common/help/help_grammar.js?v=1f6eeb69"></script><script src="help_actions.js?v=e96438ae"></script><!-- VOCAB_MESSAGE_CATALOG §10 H2: the How To question box (deterministic, no AI inside) — W-HELP-SHOWCASE S3 --><!-- VOCAB_MESSAGE_CATALOG §7 P1b: ONE field tooltip setter + the Tool Tip panel (legacy WEditor / HelpController) — W-FIELD-HELP -->
+<script src="../common/talk/talk_core.js?v=c1adf239"></script><script src="howto_talk.js?v=a66007fc"></script>
+<!-- §G18 (4b) ERP Talk = the How To box (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md); voice code loads on the first tap --><script src="ctx_help.js?v=6f9936e0"></script><script src="../common/help/help_query.js?v=864b524f"></script><script src="../common/door/assist_core.js?v=c30385be"></script><script src="../common/help/help_dym.js?v=ca3018d5"></script><script src="help_records_core.js?v=54f6debb"></script><script src="help_search.js?v=30be1953"></script><script src="../common/help/help_grammar.js?v=1f6eeb69"></script><script src="help_actions.js?v=74b9ef43"></script><!-- VOCAB_MESSAGE_CATALOG §10 H2: the How To question box (deterministic, no AI inside) — W-HELP-SHOWCASE S3 --><!-- VOCAB_MESSAGE_CATALOG §7 P1b: ONE field tooltip setter + the Tool Tip panel (legacy WEditor / HelpController) — W-FIELD-HELP -->
 <!-- UI_UNPARK_RESUME.md — proven AD engines (source of truth: bim-compiler build/erp/): logic evaluator
      (W-LOGIC-EVAL 3044/3044) · DocAction FSM (W-*-FSM, 22 tables) · beforeSave hooks (W-*-SAVE, 12 installers). -->
 <script src="ad_evaluator.js?v=8929f41d"></script>
@@ -3537,17 +3537,43 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     });
     var out = HelpActions.rank(rows, number, _howtoWinName); out.seen = seen; return out;
   }
-  function _docOpen(win, pk) {
-    var ok = _zoom(win, null, pk, 'help-doc'); console.log('§HELP_DOC open window=' + win + ' pk=' + pk + ' zoomed=' + ok); return ok;
+  function _docOpen(win, pk, col) {
+    var ok = _zoom(win, col || null, pk, 'help-doc'); console.log('§HELP_DOC open window=' + win + ' pk=' + pk + (col ? ' key=' + col : '') + ' zoomed=' + ok); return ok;
+  }
+  // §G18 (9)(c) follow-up 2 (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md): `#<n>` that no DocumentNo answers is looked up as the record KEY of the header table of every window the role's menu holds
+  //   (legacy AEnv.zoom(AD_Table_ID, Record_ID) :161-173 → MTable.getKeyColumns()[0] :499-528 → MQuery.getEqualQuery). The key column is the DICTIONARY's (AD_Column IsKey, HelpActions.KEY_TARGETS_SQL), each table is read through its window's OWN query
+  //   (GridTab WhereClause + client/org access) like _docFind; read only. A hit opens through _zoom with that dictionary column.
+  var _keyTargetsCache = null;
+  function _keyTargets() { if (!_keyTargetsCache) _keyTargetsCache = HelpActions.keyTargets(_sqlRows(HelpActions.KEY_TARGETS_SQL)); return _keyTargetsCache; }
+  function _docKeyFind(n) {
+    var on = {}; window.__idmpFieldHelp.menu().windows.forEach(function (w) { on[w] = 1; });
+    var gate = !HelpActions.nogate(), rows = [], seen = { targets: 0, reachable: 0, tables: 0, probed: 0 };
+    _keyTargets().forEach(function (t) {
+      seen.targets++; if (gate && !on[t.win]) return; seen.reachable++;
+      if (!_tableExists(t.table)) return; seen.tables++;
+      var pre = _sqlRows(HelpActions.keyProbeSql(t, n)); if (!pre || !pre.length) return; seen.probed++;
+      var win = null, tm = null, where = null; try { win = ADP.getWindow(db, t.win); } catch (e) {}
+      if (!win || !win.tabs || !win.tabs[0]) return;
+      var access = _tabAccessClauses(t.table);
+      if (window.AdGridTab) { tm = AdGridTab.open(db, win.tabs, 0); where = tm ? AdGridTab.query(tm, _ctxGetFor(0, t.win), access).where : null; } else where = access.join(' AND ') || null;
+      _sqlRows(HelpActions.keyHitSql(t, where, n)).forEach(function (r) { var pk = r.pk != null ? r.pk : r.PK; rows.push({ win: t.win, table: t.table, pk: pk, docno: String(pk), keyCol: t.keyCol }); });
+    });
+    var out = HelpActions.rank(rows, n, _howtoWinName); out.seen = seen; return out;
   }
   function _howtoDoc(number) {
     var box = $('idmp-howto-card'), h = '<div class="hs-card">', res = { number: number, usage: false, none: false, hits: [], total: 0, more: 0, opened: null };
     _howtoDym([]);
     if (!number) { res.usage = true; h += '<div class="hs-sub">' + escH(_T('help.doc.usage', 'Type # then a document number')) + '</div>'; console.log('§HELP_DOC usage'); }
     else {
-      var r = _docFind(number); res.hits = r.hits; res.total = r.total; res.more = r.more;
+      var r = _docFind(number), kn = HelpActions.keyNumber(number), byKey = false;
+      if (kn != null && (!r.hits.length || HelpActions.docsecond())) {   // no DocumentNo answers: the number is a record KEY (docsecond = the W-HQ-KEY falsifier: the key search first)
+        var kr = _docKeyFind(kn); res.keyTried = true;
+        console.log('§HELP_DOC key number=' + JSON.stringify(number) + ' targets=' + kr.seen.targets + ' reachable=' + kr.seen.reachable + ' tables=' + kr.seen.tables + ' withKey=' + kr.seen.probed + ' hits=' + kr.hits.length + ' total=' + kr.total + ' windows=' + JSON.stringify(kr.hits.map(function (x) { return x.win; })));
+        if (kr.hits.length) { r = kr; byKey = true; res.byKey = true; }
+      }
+      res.hits = r.hits; res.total = r.total; res.more = r.more;
       if (!r.hits.length) { res.none = true; h += '<div class="hs-sub">' + escH(_T('help.doc.none', 'No document #{0}', [number])) + '</div>'; }
-      else if (r.hits.length === 1) { var o = r.hits[0]; res.opened = _docOpen(o.win, o.pk) ? { win: o.win, pk: o.pk } : null; h += '<div class="hs-row"><span class="hs-k">' + escH(_howtoWinName(o.win)) + '</span>' + escH(o.docno) + '</div>'; }
+      else if (r.hits.length === 1) { var o = r.hits[0]; res.opened = _docOpen(o.win, o.pk, byKey ? o.keyCol : null) ? { win: o.win, pk: o.pk } : null; res.name = _howtoWinName(o.win); h += '<div class="hs-row"><span class="hs-k">' + escH(_howtoWinName(o.win)) + '</span>' + escH(o.docno) + '</div>'; }
       else {
         r.hits.forEach(function (o) { h += '<div class="hs-row"><a href="#" data-help-doc="' + o.win + '|' + escH(o.pk) + '">' + escH(_howtoWinName(o.win)) + '</a> ' + escH(o.docno) + '</div>'; });
         if (r.more) h += '<div class="hs-sub">' + r.more + ' ' + escH(_T('help.doc.more', 'more')) + '</div>';
