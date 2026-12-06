@@ -4,6 +4,13 @@ All notable, user-facing changes are batched here by [release-please](https://gi
 from our conventional-commit prefixes (`feat` → minor, `fix`/`docs` → patch, `feat!`/`BREAKING CHANGE` → major).
 The per-deploy build id (`erp/sw.js` `CACHE_VERSION` = `vNNN`) is separate — a cache-bust id, not a release.
 
+## [1.98.4](https://github.com/red1oon/bim-ootb/compare/v1.98.3...v1.98.4) (2026-12-06)
+
+
+### 🐛 Fixes
+
+* **readiness:** M6 counts type-level classification codes; sample gap card no longer claims the measurement is scored ([#3757](https://github.com/red1oon/bim-ootb/issues/3757)) ([cc03be0](https://github.com/red1oon/bim-ootb/commit/cc03be0c5080fb308978918fd1ef5e7b25c73912))
+
 ## [1.98.3](https://github.com/red1oon/bim-ootb/compare/v1.98.2...v1.98.3) (2026-12-05)
 
 
