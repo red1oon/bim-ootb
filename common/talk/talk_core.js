@@ -98,7 +98,18 @@
     if (d.kind === 'rank') { var m = /\(([\d,]+)\)\s*$/.exec(f.summary); n = m ? +m[1].replace(/,/g, '') : n; }
     return n;
   }
-  var api = { setKey: setKey, keyOf: keyOf, sentenceOf: sentenceOf, sayOf: sayOf, firstClause: firstClause, capWords: capWords, elementsOf: elementsOf, narrowTerms: narrowTerms, bandHue: bandHue, KEYS: KEYS, CLOSE_MS: CLOSE_MS, keywordOf: keywordOf, closer: closer, choicesLine: choicesLine, SAY_MAX: SAY_MAX };
+  // §G18 (9)(c) follow-up 2 rule 2 (prompts/NLP_GUIDED_CATEGORIES.md): "number <digits>" is the open vocabulary for a record by its number. ONLY the word "number" followed by digit words
+  //   (zero … nine, "oh" = zero) and/or numerals → '#<digits>' (the How To box's own `#<n>`); anything else → null. 1..MAX_DIGITS digits. The grammar words are what a closed-grammar recogniser must be given.
+  var DIGIT_WORDS = { zero: '0', oh: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' }, MAX_DIGITS = 15;
+  var NUMBER_GRAMMAR = ['number', 'zero', 'oh', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  function numberTerm(text) {
+    var w = String(text == null ? '' : text).trim().toLowerCase().split(/\s+/);
+    if (w.length < 2 || w[0] !== 'number') return null;
+    var d = '';
+    for (var i = 1; i < w.length; i++) { var t = w[i]; if (/^\d+$/.test(t)) d += t; else if (Object.prototype.hasOwnProperty.call(DIGIT_WORDS, t)) d += DIGIT_WORDS[t]; else return null; }
+    return d.length >= 1 && d.length <= MAX_DIGITS ? '#' + d : null;
+  }
+  var api = { setKey: setKey, keyOf: keyOf, sentenceOf: sentenceOf, sayOf: sayOf, firstClause: firstClause, capWords: capWords, elementsOf: elementsOf, narrowTerms: narrowTerms, bandHue: bandHue, KEYS: KEYS, CLOSE_MS: CLOSE_MS, keywordOf: keywordOf, closer: closer, choicesLine: choicesLine, SAY_MAX: SAY_MAX, numberTerm: numberTerm, NUMBER_GRAMMAR: NUMBER_GRAMMAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.TalkCore = api;
 })(typeof window !== 'undefined' ? window : null);

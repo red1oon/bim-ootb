@@ -9,8 +9,10 @@
 //   probeSql(t, number)  -> does the table hold the number at all (cheap), before the window's own query is built
 //   hitSql(t, keyCol, where, number) -> the SELECT for one target, over the window's own query `where` (GridTab: WhereClause + client + org access)
 //   rank(rows, number, nameOf) -> {hits, total, more, exact}: an EXACT DocumentNo (case-insensitive) answers alone; else every prefix match; sorted by window name, then DocumentNo, then key; at most MAX shown
+//   KEY_TARGETS_SQL      §G18 (9)(c) follow-up 2 (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md): the (window, header table, KEY column) triples of the dictionary: the key = AD_Column.IsKey, exactly one per table (legacy MTable.getKeyColumns()[0], MTable.java:499-528); N = ALL windows (a Project has no DocumentNo)
+//   keyTargets(rows) · keyNumber(s) · keyProbeSql(t, n) · keyHitSql(t, where, n)   the record-by-number lookup (`#<n>` when no document answers): n digits only, the window's own `where` as for documents
 //   canNew(winSet, win)  -> New is offered only where the role holds the window READ-WRITE (idmp_session winSet[w].rw, from AdAccess ctx.win)
-// Falsifier: HQ_BREAK=nogate (read the way help_query.js reads it) makes the page skip the role's menu gate for documents and the read-write test for New -> W-HQ-DOC and W-HQ-NEW FAIL.
+// Falsifiers: HQ_BREAK=keyhand (the key column picked by hand as <table>_ID, not from the dictionary) and HQ_BREAK=docsecond (the page runs the key search BEFORE the document search) -> W-HQ-KEY K1 / K3 FAIL. HQ_BREAK=nogate (read the way help_query.js reads it) makes the page skip the role's menu gate for documents and the read-write test for New -> W-HQ-DOC and W-HQ-NEW FAIL.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(); else root.HelpActions = factory();
 })(typeof window !== 'undefined' ? window : this, function () {
@@ -21,7 +23,16 @@
     "JOIN ad_tab b ON b.ad_window_id = w.ad_window_id AND b.isactive = 'Y' JOIN ad_table t ON t.ad_table_id = b.ad_table_id " +
     "WHERE w.isactive = 'Y' AND b.tablevel = 0 AND b.seqno = (SELECT MIN(b2.seqno) FROM ad_tab b2 WHERE b2.ad_window_id = w.ad_window_id AND b2.isactive = 'Y') " +
     "AND EXISTS (SELECT 1 FROM ad_column c WHERE c.ad_table_id = t.ad_table_id AND c.isactive = 'Y' AND LOWER(c.columnname) = 'documentno') ORDER BY w.ad_window_id";
+  var KEY_TARGETS_SQL = "SELECT DISTINCT w.ad_window_id AS win, w.name AS winname, t.tablename AS tablename, c.columnname AS keycol FROM ad_window w " +
+    "JOIN ad_tab b ON b.ad_window_id = w.ad_window_id AND b.isactive = 'Y' JOIN ad_table t ON t.ad_table_id = b.ad_table_id " +
+    "JOIN ad_column c ON c.ad_table_id = t.ad_table_id AND c.isactive = 'Y' AND c.iskey = 'Y' " +
+    "WHERE w.isactive = 'Y' AND b.tablevel = 0 AND b.seqno = (SELECT MIN(b2.seqno) FROM ad_tab b2 WHERE b2.ad_window_id = w.ad_window_id AND b2.isactive = 'Y') " +
+    "AND (SELECT COUNT(*) FROM ad_column c2 WHERE c2.ad_table_id = t.ad_table_id AND c2.isactive = 'Y' AND c2.iskey = 'Y') = 1 ORDER BY w.ad_window_id";
   function targets(rows) { return (rows || []).map(function (r) { return { win: Number(r.win), winName: String(r.winname), table: String(r.tablename) }; }); }
+  function keyTargets(rows) { return (rows || []).map(function (r) { return { win: Number(r.win), winName: String(r.winname), table: String(r.tablename), keyCol: brk() === 'keyhand' ? String(r.tablename) + '_ID' : String(r.keycol) }; }); }
+  function keyNumber(s) { s = String(s == null ? '' : s); return /^\d{1,15}$/.test(s) ? String(Number(s)) : null; }   // digits only (an id), canonical: "007" is 7; anything else never reaches the key search
+  function keyProbeSql(t, n) { return 'SELECT 1 AS x FROM ' + t.table + ' WHERE ' + t.keyCol + ' = ' + n + ' LIMIT 1'; }
+  function keyHitSql(t, where, n) { return 'SELECT ' + t.keyCol + ' AS pk FROM ' + t.table + ' WHERE ' + (where ? '(' + where + ') AND ' : '') + t.keyCol + ' = ' + n + ' LIMIT ' + (MAX + 1); }
   function likeEsc(s) { return String(s).replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_').replace(/'/g, "''"); }
   function hitSql(t, keyCol, where, number) {
     return 'SELECT ' + keyCol + ' AS pk, documentno AS docno FROM ' + t.table + ' WHERE ' + (where ? '(' + where + ') AND ' : '') +
@@ -34,5 +45,5 @@
     return { hits: list.slice(0, MAX), total: list.length, more: Math.max(0, list.length - MAX), exact: exact.length > 0 };
   }
   function canNew(winSet, win) { return brk() === 'nogate' ? true : !!(winSet && winSet[win] && winSet[win].rw); }
-  return { MAX: MAX, TARGETS_SQL: TARGETS_SQL, targets: targets, likeEsc: likeEsc, hitSql: hitSql, probeSql: probeSql, rank: rank, canNew: canNew, nogate: function () { return brk() === 'nogate'; } };
+  return { MAX: MAX, TARGETS_SQL: TARGETS_SQL, KEY_TARGETS_SQL: KEY_TARGETS_SQL, targets: targets, keyTargets: keyTargets, keyNumber: keyNumber, keyProbeSql: keyProbeSql, keyHitSql: keyHitSql, docsecond: function () { return brk() === 'docsecond'; }, likeEsc: likeEsc, hitSql: hitSql, probeSql: probeSql, rank: rank, canNew: canNew, nogate: function () { return brk() === 'nogate'; } };
 });

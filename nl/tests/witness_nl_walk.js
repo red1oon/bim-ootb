@@ -10,9 +10,10 @@
 //   W6 a word outside the list ("banana") → nothing ran, the walk goes on
 //   W7 "more" during the first round → the 4th choice is spoken next (as a keyword offer: "How many columns?")
 //   W9 (rule 1) a "repeat" says the item in FULL again; the verb alone when only the verb changes ("open Sales Order" → "new Sales Order" = "New?"); a different name in full; "new X" first = "Do you want to create a new X?"
+//   W10-W13 (§G18 (9)(c) follow-up 2 rule 5): "next" = "no" (walk choice) · "go" is HELD pending the owner (one consonant from "no"): while walking it is refused and runs nothing · at a FINAL gate ("Say yes to run …") only "yes" runs it; "next" / "go" cancel · "next" is in the recogniser phrases while walking, "go" is not
 //   W8 speaker off (canSpeak false) → walk() refuses, nothing is spoken
 //   MUT (red controls) o.mut='runOnNo' → W2's judge must FAIL (a choice ran on "no") · o.mut='longOffers' (every offer a full sentence, "Or say more.") → W1's and W9's judges must FAIL; else NOT-DETECTED → INCONCLUSIVE
-// VERDICT: §W-NL-WALK checks=9 fail=<n> red=<k>/2 verdict=PASS|FAIL|INCONCLUSIVE
+// VERDICT: §W-NL-WALK checks=9 fail=<n> red=<k>/3 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path');
 const V = require(path.join(__dirname, '..', 'voice.js'));
@@ -58,8 +59,31 @@ function rig(o) {
   { const r = rig({ walkWait: 5000, mut: 'runOnNo' }); await r.vc.walk(CH); await sleep(20); await r.vc.final('no'); await sleep(20);
     const det = !judgeW2(r); if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT runOnNo: W2 judge ' + (det ? 'FAILS as it must' : 'passed') + ' · ran ' + JSON.stringify(r.asked)); r.vc.walk([]); }
   { const r = rig({ mut: 'longOffers' }); await r.vc.walk(CH); await sleep(400); const m9 = await runW9('longOffers'), det = !judgeW1(r) && !judgeW9(m9); if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT longOffers: W1 + W9 judges ' + (det ? 'FAIL as they must' : 'passed') + ' · spoken ' + JSON.stringify(r.said)); }
-  const ks = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9'], fail = ks.filter(k => res[k] !== true).length;
-  const v = red < 2 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
-  S('§W-NL-WALK checks=9 fail=' + fail + ' red=' + red + '/2 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1;
+  // ── W10-W13 ──
+  const judgeW10 = r => judgeW2(r) && r.vc.state().walking;
+  { const r = rig({ walkWait: 5000 }); await r.vc.walk(CH); await sleep(20); await r.vc.final('next'); await sleep(20);
+    res.W10 = judgeW10(r); S((res.W10 ? 'PASS' : 'FAIL') + ' W10 "next" moves like "no": ' + JSON.stringify(r.said) + ' · ran ' + JSON.stringify(r.asked) + ' · walking=' + r.vc.state().walking); r.vc.walk([]); }
+  { const r = rig({ walkWait: 5000 }); await r.vc.walk(CH); await sleep(20); const k = await r.vc.final('go'); await sleep(20);
+    res.W11 = r.asked.length === 0 && r.vc.state().walking && k.kind === 'refused';
+    S((res.W11 ? 'PASS' : 'FAIL') + ' W11 "go" is HELD (not a walk word): ' + JSON.stringify(k) + ' · ran ' + r.asked.length + ' · walking=' + r.vc.state().walking); r.vc.walk([]); }
+  const GATE = 'send it', gateRig = async () => {   // a FINAL term waits for "yes"; a walk is going on at the same time
+    const said = [], asked = [], core = { S: { base: {} }, flat: () => CH.concat([GATE]), consequenceOf: t => t === GATE ? 'final' : 'safe', sayOf: t => 'reply to ' + t.q, choicesNow: () => CH.slice() };
+    const vc = V.create({ core, say: t => { said.push(t); return Promise.resolve(); }, ask: q => { asked.push(q); return Promise.resolve({ kind: 'answer', q }); }, log: () => {}, walkWait: 5000, canSpeak: () => true, walkWhen: () => false });
+    await vc.walk(CH); await sleep(10); await vc.final(GATE); await sleep(10); return { vc, said, asked }; };
+  { const ws = ['go', 'next', 'maybe']; let good = true; const det = [];
+    for (const w of ws) { const r = await gateRig(); const pend = r.vc.state().pending === GATE; await r.vc.final(w); await sleep(10); const ok = pend && r.asked.length === 0 && r.vc.state().pending == null; det.push(w + ':' + (ok ? 'nothing ran' : 'RAN')); if (!ok) good = false; }
+    const r = await gateRig(); await r.vc.final('yes'); await sleep(10); const yesRuns = JSON.stringify(r.asked) === JSON.stringify([GATE]); res.W12 = good && yesRuns;
+    S((res.W12 ? 'PASS' : 'FAIL') + ' W12 at a final gate "go" / "next" / "maybe" run NOTHING (' + det.join(', ') + ') and "yes" runs it once: ' + JSON.stringify(r.asked)); }
+  { let phr = []; const eng = { prepare: async () => true, start: async o => { phr = o.phrases; }, setPhrases: async p => { phr = p; }, stop() {} };
+    const core = { S: { base: {} }, flat: () => CH.slice(), consequenceOf: () => 'safe', sayOf: () => null, choicesNow: () => CH.slice(), grammarExtra: () => ['number', 'nine'] };
+    const vc = V.create({ core, engine: eng, say: () => Promise.resolve(), ask: q => Promise.resolve({ kind: 'answer', q }), log: () => {}, walkWait: 5000, canSpeak: () => true, walkWhen: () => false });
+    await vc.start(); const idle = phr.slice(); await vc.walk(CH); await sleep(20); const walking = phr.slice(); vc.walk([]); vc.stop();
+    res.W13 = walking.indexOf('next') >= 0 && walking.indexOf('go') < 0 && idle.indexOf('next') < 0 && walking.indexOf('number') >= 0 && idle.indexOf('number') >= 0 && CH.every(c => walking.indexOf(c) >= 0);
+    S((res.W13 ? 'PASS' : 'FAIL') + ' W13 recogniser phrases while walking include "next" (not "go"; idle: neither) and the app\'s grammarExtra words in both; n=' + walking.length); }
+  { const r = rig({ walkWait: 5000, mut: 'nextAsYes' }); await r.vc.walk(CH); await sleep(20); await r.vc.final('next'); await sleep(20);
+    const det = !judgeW10(r); if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT nextAsYes: W10 judge ' + (det ? 'FAILS as it must' : 'passed') + ' · ran ' + JSON.stringify(r.asked)); r.vc.walk([]); }
+  const ks = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13'], fail = ks.filter(k => res[k] !== true).length;
+  const v = red < 3 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
+  S('§W-NL-WALK checks=' + ks.length + ' fail=' + fail + ' red=' + red + '/3 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exitCode = v === 'PASS' ? 0 : 1;
   setTimeout(() => process.exit(process.exitCode), 50);
 })();

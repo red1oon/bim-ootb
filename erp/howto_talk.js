@@ -19,7 +19,9 @@
   function sentenceOf(c, q) {
     if (!c) return 'No match in the help.';
     if (c.reserved) return '@ is reserved and does nothing yet.';
-    if (c.doc) { var d = c.doc; return d.usage ? 'Type a document number.' : d.none ? 'No document ' + d.number + '.' : (d.hits || []).length > 1 ? 'Several documents numbered ' + d.number + ': pick one on the screen.' : 'Document ' + d.number + (d.opened ? ': opened.' : '.'); }   // rule 1: the page's own document result
+    if (c.doc) {   // rule 1: the page's own document result; follow-up 2 rule 3: a record found by its KEY (d.byKey) says the window's own name
+      var d = c.doc, key = !!d.byKey;
+      return d.usage ? 'Type a document number.' : d.none ? 'No document' + (d.keyTried ? ' or record' : '') + ' ' + d.number + '.' : (d.hits || []).length > 1 ? 'Several ' + (key ? 'records' : 'documents') + ' numbered ' + d.number + ': pick one on the screen.' : (key && d.name ? d.name : 'Document') + ' ' + d.number + (d.opened ? ': opened.' : '.'); }
     var m = mainOf(c, q);
     if (m === 'process') return c.process.name + ': a ' + (c.process.report ? 'report' : 'process') + '.';
     if (m === 'leaf') return c.leaf.name + ': a ' + String(c.leaf.kind || 'menu entry') + '.';
@@ -66,7 +68,8 @@
     function phrases() { return last && last.actions ? last.actions.map(function (a) { return a.p; }) : []; }
     function flat() { var seen = {}, out = []; (o.leaves() || []).concat(o.titles ? o.titles() || [] : [], phrases(), KEYS).forEach(function (t) { var k = low(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
     async function ask(q) {
-      q = String(q == null ? '' : q).trim(); if (!q) return null; var l = low(q), kw = TC.keywordOf(q), cs = CLOSER.step(kw === 'close');   // §G18 (9)(b): talk_core.js keywords + twice-close
+      q = String(q == null ? '' : q).trim(); if (!q) return null; var nt = o.mut === 'noNumber' ? null : TC.numberTerm(q); if (nt) { log('§ERP_TALK number ' + JSON.stringify(q) + ' -> ' + nt); q = nt; }   // follow-up 2 rule 2: "number nine nine …" is asked as #99…, the call a typed # makes
+      var l = low(q), kw = TC.keywordOf(q), cs = CLOSER.step(kw === 'close');   // §G18 (9)(b): talk_core.js keywords + twice-close
       if (cs === 'disarmed') log('§ERP_TALK close disarmed');
       if (cs === 'armed') { log('§ERP_TALK close armed'); return { kind: 'info', q: q, text: 'Say it again to close everything.' }; }
       if (cs === 'go') { log('§ERP_TALK close go'); if (o.close) o.close(); return { kind: 'close', q: q, text: 'Closing.' }; }
@@ -77,7 +80,7 @@
       if (a) { done[l] = 1; log('§ERP_TALK act ' + a.kind + ' ' + a.id);   // rule 3: an action that ran is not offered again (until a new card replaces it)
          var ok = a.run ? a.run() : false; return { kind: 'action', q: q, act: a, text: (a.kind === 'new' ? 'New ' + a.name : a.kind === 'proc' ? 'Running ' + a.name : 'Opening ' + a.name) + '.', ok: ok !== false }; }
       var r = o.howtoAsk(q) || { card: null, actions: [] }; last = r; done = {}; var c = r.card;
-      var what = !c ? 'none' : c.action ? 'action' : c.window ? 'window' : c.process ? 'process' : c.leaf ? 'leaf' : 'none';
+      var what = !c ? 'none' : c.doc ? (c.doc.none || c.doc.usage ? 'none' : 'doc') : c.reserved ? 'none' : c.action ? 'action' : c.window ? 'window' : c.process ? 'process' : c.leaf ? 'leaf' : 'none';
       log('§ERP_TALK ask ' + JSON.stringify(q) + ' -> ' + what + ' actions=' + (r.actions || []).length);
       return { kind: what === 'none' ? 'refusal' : 'answer', q: q, card: c, text: sentenceOf(c, q), alts: (c && c.dym) || [] };
     }
@@ -97,7 +100,8 @@
     }
     // a card the person TYPED (or tapped) becomes the walk's card too, when its actions differ from the current ones (§G18 (9)(a) rule 5)
     function adopt(actions) { var a = (actions || []).map(function (x) { return low(x.p); }).join('|'), b = phrases().map(low).join('|'); if (a === b) return false; last = { card: null, actions: actions || [] }; done = {}; return true; }
-    return { S: S, flat: flat, ask: ask, adopt: adopt, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: function () { return 'safe'; }, sentenceOf: sentenceOf, KEYS: KEYS, last: function () { return last; } };
+    function grammarExtra() { return o.mut === 'digitsInList' ? [] : TC.NUMBER_GRAMMAR.slice(); }
+    return { S: S, flat: o.mut === 'digitsInList' ? function () { return flat().concat(TC.NUMBER_GRAMMAR); } : flat, grammarExtra: grammarExtra, openTerm: o.mut === 'noOpen' ? null : function (heard) { return TC.numberTerm(heard); }, ask: ask, adopt: adopt, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: function () { return 'safe'; }, sentenceOf: sentenceOf, KEYS: KEYS, last: function () { return last; } };
   }
 
   // ── the page part: the Talk pill in the How To widget (browser only) ──
@@ -180,7 +184,7 @@
       console.log('§ERP_TALK chips n=' + acts.length);
     }
     var cardTick = 0;
-    function onCard() { cardTick = 0; var acts = cardActions(null); F.adopt(acts); paintChips(acts); glow(cardLinks().map(function (a) { var k = a.hasAttribute('data-help-new') ? 'new' : a.hasAttribute('data-help-win') ? 'win' : a.hasAttribute('data-help-proc') ? 'proc' : 'menu'; return { kind: k, id: Number(a.getAttribute('data-help-' + k)), name: (a.textContent || '').trim() }; }), qbox.value); }
+    function onCard() { cardTick = 0; var acts = cardActions(null); F.adopt(acts); paintChips(acts); glow(cardLinks().map(function (a) { var k = a.hasAttribute('data-help-doc') ? 'doc' : a.hasAttribute('data-help-new') ? 'new' : a.hasAttribute('data-help-win') ? 'win' : a.hasAttribute('data-help-proc') ? 'proc' : 'menu'; return { kind: k, id: Number(a.getAttribute('data-help-' + k)), name: (a.textContent || '').trim() }; }), qbox.value); }
     if (cardEl && W.MutationObserver) new W.MutationObserver(function () { if (!cardTick) cardTick = W.setTimeout(onCard, 0); }).observe(cardEl, { childList: true, subtree: true });
     function loadBands() {   // once per login, lazily: the NL ERP tree's own builder (nl/nl_erp.js) over the page's own db, the SAME counts the NL map shows (§G18 (9)(a) rule 3)
       var H = W.__idmpHowto, mn = H && H.menu ? H.menu() : null; if (!mn || !H.exec || !W.NLErp || !TC) { console.log('§ERP_TALK bands skipped reason=' + (!mn ? 'no-menu' : !H.exec ? 'no-exec' : 'no-module')); return; }
@@ -203,11 +207,11 @@
       var c = W.__idmpHowto.ask(q);
       return { card: c, actions: cardActions(c && c.window ? c.window.name : null) };
     }
-    function cardLinks() { var card = $('idmp-howto-card'); return [].slice.call(card ? card.querySelectorAll('a[data-help-win],a[data-help-new],a[data-help-proc],a[data-help-menu]') : []); }
+    function cardLinks() { var card = $('idmp-howto-card'); return [].slice.call(card ? card.querySelectorAll('a[data-help-win],a[data-help-new],a[data-help-proc],a[data-help-menu],a[data-help-doc]') : []); }   // follow-up 2: a LIST of records found by number (data-help-doc="win|pk") is walkable: "open <window name>" 
     function cardActions(winName) {   // the card's own links, in order → the walk's phrases (one list for the chips, the voice and list 2)
       var acts = [], ls = cardLinks();
       ls.forEach(function (a) {
-        var k = a.hasAttribute('data-help-new') ? 'new' : a.hasAttribute('data-help-win') ? 'win' : a.hasAttribute('data-help-proc') ? 'proc' : 'menu', id = Number(a.getAttribute('data-help-' + k));
+        var k = a.hasAttribute('data-help-doc') ? 'doc' : a.hasAttribute('data-help-new') ? 'new' : a.hasAttribute('data-help-win') ? 'win' : a.hasAttribute('data-help-proc') ? 'proc' : 'menu', id = k === 'doc' ? a.getAttribute('data-help-doc') : Number(a.getAttribute('data-help-' + k));
         var wl = k === 'new' ? ls.filter(function (x) { return Number(x.getAttribute('data-help-win')) === id; })[0] : null;
         var nm = k === 'new' ? (winName || (wl ? (wl.textContent || '').trim() : '')) : (a.textContent || '').trim(); if (!nm) return;
         var p = (k === 'new' ? 'new ' : k === 'proc' ? 'run ' : 'open ') + nm; if (acts.some(function (x) { return low(x.p) === low(p); })) return;   // a card naming one target twice (a how-to's links) → one phrase, one chip
