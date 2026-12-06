@@ -1,0 +1,4 @@
+§TONE_CHECK app#2 YN praat tail_median=273Hz head_median=209Hz delta=+4.6st last_voiced=222Hz want=rise OK "Do you want to ask: what is the most common element?"
+§TONE_CHECK app#4 YN praat tail_median=281Hz head_median=246Hz delta=+2.3st last_voiced=303Hz want=rise OK "What disciplines are there?"
+§TONE_CHECK app#6 INCONCLUSIVE voiced frames tail=0 head=52 "Do you want to ask: how many members?"
+§TONE_CHECK questions judged=3 wrong=1 verdict=FAIL

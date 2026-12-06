@@ -21,10 +21,10 @@ async function open(outDir, durFile) {
   const S = (m, raw) => { const l = (raw ? '' : 't=' + ((Date.now() - T.t0) / 1000).toFixed(3) + ' ') + m; LOG.push(l); console.log(l); };
   const srv = http.createServer((q, r) => { const p = decodeURIComponent(q.url.split('?')[0]); let f = path.join(ROOT, p);
     if (/\.db$/.test(p) && (!fs.existsSync(f) || fs.statSync(f).size < 4096)) f = path.join(os.homedir(), 'bim-ootb', p);   // DBs are never in git: a pointer stub / missing file falls back to the main checkout's copy
-    fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(b); }); }).listen(0, '127.0.0.1');
+    fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream', ...(process.env.FILM_CACHE ? { 'Cache-Control': 'max-age=3600' } : {}) }); r.end(b); }); }).listen(0, '127.0.0.1');
   await new Promise(r => srv.on('listening', r)); const origin = 'http://127.0.0.1:' + srv.address().port;
   const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });   // software GL: no GPU flags
-  const ctx = await br.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, serviceWorkers: 'block', ...(process.env.FILM_NOREC ? {} : { recordVideo: { dir: path.join(OUT, 'raw'), size: { width: W, height: H } } }) });
+  const ctx = await br.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, serviceWorkers: 'block', ...(process.env.FILM_MOBILE ? { isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36' } : {}), ...(process.env.FILM_NOREC ? {} : { recordVideo: { dir: path.join(OUT, 'raw'), size: { width: W, height: H } } }) });
   await ctx.addInitScript('window.__FILM_DUR=' + JSON.stringify(DUR || {}) + ';window.__FILM_EST=' + est.toString() + ';');
   // SLOW-MACHINE TIMERS (disclosed on the closing card note + PART 6): the voice's own constructor options silenceMs (8 s: "I didn't hear anything.") and idleStopMs (30 s: "I've stopped listening.") are stretched, because a category selection on this
   //   software-GL machine takes 12-60 s where a device takes ~1-3 s; without it the app speaks its time-out lines in the middle of the app's own computing. Nothing else of the voice is touched.

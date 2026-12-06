@@ -1,0 +1,17 @@
+§FILM_ASR worker t=9.11s want='Menu' heard='menu.' OK
+§FILM_ASR app t=9.80s want='Here is the menu.' heard='Here is the menu.' OK
+§FILM_ASR app t=10.84s want='Do you want to ask: what is the most common element?' heard='Do you want to ask, what is the most common element?' OK
+§FILM_ASR worker t=14.08s want='stop' heard='Stop.' OK
+§FILM_ASR worker t=14.65s want='Level 2' heard='Level 2' OK
+§FILM_ASR app t=22.52s want='Level 2: 1783 elements, cost USD 1,524,615.98.' heard='Level 2, 1783 elements, cost USD 1,524,615.98.' OK
+§FILM_ASR app t=31.99s want='Do you want to ask: what is the most common element?' heard='Do you want to ask, what is the most common element?' OK
+§FILM_ASR worker t=35.23s want='next' heard='Next.' OK
+§FILM_ASR app t=35.82s want='What disciplines are there?' heard='What disciplines are there?' OK
+§FILM_ASR worker t=37.56s want='yes' heard='Yes.' OK
+§FILM_ASR app t=38.10s want='3 disciplines.' heard='Three disciplines.' OK
+§FILM_ASR app t=39.19s want='Do you want to ask: how many members?' heard='Do you want to ask how many members?' OK
+§FILM_ASR worker t=41.63s want='stop' heard='Stop.' OK
+§FILM_ASR worker t=69.21s want='thanks' heard='Thanks.' OK
+§FILM_ASR app t=70.06s want="You're welcome. Tap Talk when you want to speak again." heard="You're welcome. Tap talk when you want to speak again." OK
+§FILM_ASR worker t=2.93s want='Help me!' heard='Help me.' OK
+§FILM_ASR windows=16 mismatch=0 verdict=PASS
