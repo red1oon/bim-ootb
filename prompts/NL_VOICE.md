@@ -56,3 +56,68 @@
 - The ONE view (G17 (1c)) has its own **Listen** button under the box (`#oneMic`), sharing the handler and the status line with Talk's.
 - **End to end from OCI (2026-12-05):** `node nl/tests/probe_voice_audio.js <port> picks_sel.json wav_sel ""` (no override, fresh profile, the One view's Listen button) → **10 of 10** Kokoro-spoken phrases recognised AND snapped to the intended term; `§PROBE fetched from OCI`: the library + the model. **Known:** on first use the model URL is requested TWICE (our progress-counting fetch + the library's own); whether the second is served from the HTTP cache is not measured — a single fetch handed to the library is the fix if it is not.
 - W-VOICE PASS · W-ONE-TREE 22/22 · W-NL-TAB 11/11 after merging main (the ONE view).
+
+## Part D — THE VOICE PACKAGE: owner decisions 2026-12-06 (DECIDED; spec of record, nothing built yet)
+**Build after** the record-by-number / "next" PR (§G18 (9)(c) follow-up 2 in `NLP_GUIDED_CATEGORIES.md`) has merged; it touches the same `nl/voice.js`. ONE implementation for all three talk surfaces (NL tab, ERP How To, BIM Find ▸ Ask): `nl/voice.js` + `common/talk/talk_core.js`, never per app.
+**Owner's words, in order (verbatim):**
+- *"I think by number ie become abstract vocab enough for voice capture"*
+- *"yes"* (to "next" and "go" as aliases, final steps still accepting only "yes"). Then "go" was HELD by the coordinator as confusable with "no", and the owner went on to *"I go for single word commands as it helps narrow the vocab."*
+- *"how do we deal with words that are outside or not legible?"* → *"Are there std replies such as 'too noisy. Go to a quiet place.' 'Repeat again.'"* → *"Yes"* (lines 1–4 now, line 5 once the noise level is measured)
+- *"can it turn its own audio volume higher, if user say 'louder please'?"*
+- *"It seems 5 can also act as 4? When hold, the NL should know user is barging in."* (hold-to-talk = the interrupt; true barge-in dropped)
+- *"Yes, go ahead"*
+- *"I think the context vocab is powerful in solving narrow recognition"*
+- *"if alpha, bravo, charlie is cheap for capturing letters, than use that ... The NL has to say 'Say each letter, use alpha bravo charlie'"*
+- *"'Thank you' is also nice if better option. System then reply with 'You are welcome' and shut listener off."*
+- *"Or should it say, 'You are welcome. Tap <icon> if you want to speak again.'"*
+- *"Also for other shutdown commands."*
+- *"Ok, put it all in the voice package"*
+
+**D1. The spoken vocabulary = single words (typing keeps the old phrases; typed text cannot be misheard):**
+| use | words |
+|---|---|
+| answering the app | yes · no · next (= no) · more · repeat · back · stop |
+| any time | help (= what can I say) · menu · clear (empties box + card) · shutdown (twice closes everything) |
+| closing politely | thanks / thank you |
+| sound | louder · softer · slower · faster ("please" ignored) |
+| numbers | number, then zero … nine |
+| letters (only when offered) | alpha … zulu (the NATO alphabet, 26 words), then done |
+**Dropped from SPEECH:** go (sounds like no), reset (sounds like repeat), start over, what can I say, close all (multi-word; replaced by clear, help, shutdown).
+
+**D2. Context vocabulary, narrower:**
+- a final step pending → yes / no only (as today);
+- walking → the walk words + the offered choice + the any-time words (changing topic = "stop" first);
+- after "number" → digits + stop only, until the number is done;
+- letter mode → the 26 NATO words + back + done + stop.
+- **Check:** no two words that can be heard at the SAME moment sound alike (a confusable-pair table, measured against the recogniser, not judged by ear).
+
+**D3. Misses — spoken AND shown, the same lines on all surfaces:**
+1. not one of the choices / unclear → "Sorry, I didn't catch that. Say it again, or say help."
+2. second miss in a row → "Still not clear. Try a quieter place, or type it." (and, see D6, "Say out each letter?")
+3. silence after listening starts → "I didn't hear anything."
+4. microphone blocked / missing → "The microphone is not available. You can type instead." (Talk falls back to typing)
+5. LATER, only when MEASURED (the mic level shows sustained loud sound with no words, threshold from recorded site noise): "It's too noisy here. Try a quieter place, or type it."
+- Nothing ever runs on a miss.
+
+**D4. Volume and speed:** softer / louder step the speech volume (`SpeechSynthesisUtterance.volume`); at the maximum, "louder" says "That's as loud as I can go. Turn up your device volume." (a web page cannot raise the device volume). slower / faster step the rate. Remembered per device. **Check:** each word changes the NEXT reply by exactly one step.
+
+**D5. Low-confidence rejection:** a recognised word whose engine confidence is below a threshold is a miss (D3), never snapped to the nearest list word. The threshold is set from measured clean speech so correct words pass. **Check:** both sides (correct words pass, low-confidence ones are refused).
+
+**D6. Letter mode:** offered after two misses in a row: "Say out each letter?" → yes → "Say each letter, use alpha bravo charlie." Each letter goes into the box like typing and narrows the list; when a few names are left, the walk offers them (yes / no / next). back = delete the last letter, done / stop = leave. **FIRST measure** that the small Vosk model's lexicon holds all 26 NATO words, and the confusions on synthetic speech; a missing word is REPORTED, never replaced by an invented one.
+
+**D7. Hold-to-talk = the interrupt:** pressing the Talk pill CUTS the app's own speech at once and listens; releasing sends what was said. A tap still toggles listening as today. True barge-in (listening while the app speaks) is DROPPED (the mic hears the app's own voice). **Check:** a hold during speech → the speech stops at once and nothing the app said is taken as the user's words.
+
+**D8. Whenever the microphone goes off, say how to turn it on** (in audio-only mode, fold back to the Talk pill first, so "Tap Talk" points at something visible):
+| how it ends | reply |
+|---|---|
+| thanks / thank you | "You're welcome. Tap Talk when you want to speak again." |
+| the person taps Talk off | "Listening off. Tap Talk to speak again." |
+| a time-out | "I've stopped listening. Tap Talk to speak again." |
+| the mic lost / blocked | "The microphone is not available. You can type instead." |
+| shutdown, first | "Say shutdown again to close everything." (mic stays on) |
+| shutdown, second | "Closing everything." (the app closes) |
+| stop | ends the offers only, mic stays on: no hint |
+**Check:** every way the mic can go off is followed by its line; the mic is never off without one, except after "Closing everything."
+
+**Later, not in this package:** the real-voice test (openly licensed human recordings with mixed accents, plus mixed-in site noise, scored like W-VOICE-VOSK), which also sets the D3 line 5 noise threshold and re-measures D5 and D6 on real speech.
+**Each item:** spec here → code → a witness that names its issue and has a mutant that must FAIL → read the log → RESULT block. The NL guide (bim-compiler `docs/NLGuide.md`) is updated by the coordinator after it is live.
