@@ -5,6 +5,7 @@
 //   W-I1 typo corpus: 0 silent-wrong         W-I2 every fixed typo has the plan of the correct word, and says so in desc   W-I3 vocabulary (alias/Malay/class) vs SQL
 //   W-I4 refuse flags (relational/judgment/action/schedule/followup)  W-I5 material filter vs SQL  W-I6 headline = COUNT(DISTINCT storey)
 //   W-I7 fewest includes zero storeys     W-I8 "top floor" refused        W-REG regression gold vs SQL
+//   W-I9 (G18 (8) rule 1) two named disciplines are both, or the absent one is named — independent SQL per discipline; MUT9 the old one-discipline parse FAILS it
 //   RED CONTROL MUT: guard disabled (a decoder copy with the unknown-word refusal removed) must FAIL W-I1, else the verdict is INCONCLUSIVE.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '../..');
@@ -109,6 +110,30 @@ const ok = (id, cond, msg) => { if (cond) { pass++; console.log('PASS ' + id + '
     ok('W-REG', f.summary.startsWith(want + ' \u2014') && !/Ifc/.test(f.summary), `most common element → "${f.summary}" (SQL truth ${top} → "${want}")`); }
   { const d = D.decode('doors not on level 1', H); const want = one('HHS', "SELECT COUNT(*) FROM elements_meta WHERE LOWER(ifc_class) LIKE '%door%' AND storey NOT IN ('Level 1')");
     ok('W-REG', num('HHS', d) === want, `HHS "doors not on level 1" → ${num('HHS', d)} (SQL truth ${want})`); }
+
+  // ── W-I9 (G18 (8) rule 1, 2026-12-07) TWO DISCIPLINES ARE BOTH, OR A STATED REFUSAL — never the first one silently. Measured before the fix: "architecture and electrical" on Terminal answered 35,552 (ARC only), on HHS
+  //    1,774 with no word that electrical was absent. Truth = an independent SQL count per discipline; the missing one is named in the plan, the summary AND the spoken sentence.
+  const I9 = (Dec, label) => {
+    const TCm = require(path.join(ROOT, 'common/talk/talk_core.js')), res = { judged: 0, bad: [] };
+    for (const k of ['Terminal', 'HHS']) {
+      const held = {}; for (const r of (dbs[k].exec('SELECT discipline, COUNT(*) FROM elements_meta WHERE discipline IS NOT NULL GROUP BY discipline')[0] || { values: [] }).values) held[r[0]] = r[1];
+      const ctx = Object.assign({}, ctxs[k], { discCounts: held }), exec = (s, p) => dbs[k].exec(s, p || []);
+      for (const [q, codes, words] of [['show architecture and electrical', ['ARC', 'ELEC'], ['architecture', 'electrical']], ['how many architecture and electrical', ['ARC', 'ELEC'], ['architecture', 'electrical']], ['show architecture and structure', ['ARC', 'STR'], ['architecture', 'structure']]]) {
+        const d = Dec.decode(q, ctx), f = d && !d.refuse ? Dec.formatResult(d, exec, {}) : null, said = f ? TCm.sentenceOf(d, f) : null;
+        const have = codes.filter(c => held[c] > 0), miss = codes.filter(c => !(held[c] > 0)), want = have.length ? one(k, "SELECT COUNT(*) FROM elements_meta WHERE discipline IN (" + have.map(c => "'" + c + "'").join(',') + ")") : 0;
+        res.judged++; const got = f ? +(/^([\d,]+)/.exec(f.summary) || [0, '0'])[1].toString().replace(/,/g, '') : -1;
+        const names = words.filter((w, i) => have.indexOf(codes[i]) >= 0 || true), missW = words.filter((w, i) => miss.indexOf(codes[i]) >= 0);
+        const said_ok = said && have.every((c, i) => said.indexOf(words[codes.indexOf(c)]) >= 0) && missW.every(w => said.indexOf('no ' + w) >= 0 || said.indexOf(w) >= 0) && (!missW.length || /^The file has no /.test(said));
+        if (!(got === want && said_ok && (!missW.length || (f.summary.indexOf('has no ' + missW[0]) >= 0)))) res.bad.push(k + ' ' + q + ': got ' + got + ' want ' + want + ' said ' + JSON.stringify(said));
+      }
+    }
+    console.log('  [' + label + '] W-I9 judged ' + res.judged + ' two-discipline questions over 2 DBs, wrong ' + res.bad.length + (res.bad.length ? ' e.g. ' + res.bad.slice(0, 3).join(' | ') : ''));
+    return res;
+  };
+  { const r = I9(D, 'shipped'); ok('W-I9', r.judged === 6 && r.bad.length === 0, `two disciplines = both (Terminal ARC∪ELEC == SQL) or the absent one NAMED (HHS has no ELEC: "The file has no electrical elements; showing …"); judged ${r.judged}, wrong ${r.bad.length}`);
+    if (r.judged === 0) console.log('INCONCLUSIVE W-I9: nothing judged'); }
+  { const m9 = SRC.replace("words.push(t); } }", "words.push(t); break; } }"); ok('MUT9-src', m9 !== SRC, 'mutant built (the OLD one-discipline parse: first discipline token only)');
+    const r = I9(load(m9), 'MUTANT one discipline'); ok('MUT9', r.bad.length > 0, `RED CONTROL: with the old one-discipline parse ${r.bad.length} of ${r.judged} two-discipline questions are wrong → W-I9 detects the silent drop`); }
 
   // ── RED CONTROL: guard removed must FAIL W-I1 ───────────────────────────────────────────
   const mutSrc = SRC.replace("if (P.unknown.length) return refuse(", "if (false && P.unknown.length) return refuse(");

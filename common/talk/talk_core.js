@@ -43,7 +43,7 @@
     if (!d || d.refuse || d.kind === 'none') return null;
     var c = d.carry;   // the decoder's own description of the set (class words · storey · discipline · material / name filter): the identity when present
     if (c && (c.nouns || c.storey || c.disc || c.mat)) {
-      var pk = function (x) { return !x ? null : x.sql != null ? [x.sql, x.params || [], !!x.negate] : (x.code || x); };
+      var pk = function (x) { return !x ? null : x.sql != null ? [x.sql, x.params || [], !!x.negate] : x.codes && x.codes.length > 1 ? x.codes : (x.code || x); };   // G18 (8): a discipline UNION keys by all its codes
       return 'set:' + JSON.stringify([pk(c.nouns), pk(c.storey), pk(c.disc), pk(c.mat)]);
     }
     var src = d.countSql ? [d.countSql, d.countParams] : d.guidSql ? [d.guidSql, d.guidParams] : [d.sql, d.params];
@@ -59,20 +59,22 @@
   // G18 (2) / NL_VOICE Part C: the answer said back as a sentence, built from the DECODED PLAN (d.carry) + the result's own number — never by pasting the raw question (so it is also an implicit confirmation). Pure; null when the plan has no carry.
   var UNIT_WORD = { 'm²': 'square metres', 'm2': 'square metres', 'm³': 'cubic metres', 'm3': 'cubic metres', 'm': 'metres' };
   function sentenceOf(d, f) {
-    if (!d || !f || !d.carry || !d.carry.nouns) return null;
-    var c = d.carry, lab = String(c.nouns.label || ''), parts = lab.split(/\s*\+\s*/).filter(Boolean); if (!parts.length) return null;
+    if (!d || !f || !d.carry || !(d.carry.nouns || (d.carry.disc && d.carry.disc.word && !d.carry.storey && !d.carry.mat))) return null;   // G18 (8): a discipline-only plan ("architecture and electrical") is said too
+    var c = d.carry, lab = c.nouns ? String(c.nouns.label || '') : 'element', parts = lab.split(/\s*\+\s*/).filter(Boolean); if (!parts.length) return null;
     var head = String(f.summary || '').split(' — ')[0].trim(), none = /^No results/i.test(head), num = (/^([\d][\d,.]*)/.exec(head) || [])[1] || null;
     if (!none && !num) return null;
     var n = none ? 0 : Number(String(num).replace(/,/g, '')), one = n === 1;
     var pl = function (w) { return /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; };
     var nouns = parts.map(function (w) { return one && parts.length === 1 ? w : pl(w); }).join(' and ');
     if (c.disc && c.disc.word) nouns = c.disc.word + ' ' + nouns;
+    var gone = c.disc && c.disc.missing && c.disc.missing.length ? 'The file has no ' + c.disc.missing.join(' or ') + ' elements; ' : '';   // G18 (8) rule 1: the discipline the file lacks is SAID, then the rest is shown
     if (c.mat && c.mat.label) nouns += ' of ' + c.mat.label;
     var st = c.storey, where = '';
     if (st && st.matched && st.matched.length) { var m = st.matched; where = (st.negate ? ' not on ' : ' on ') + (m.length <= 3 ? m.join(' and ') : m.length + ' storeys'); }
     else if (!st) where = none ? ' in this building' : '';
-    if (d.kind === 'count') return none ? 'There are no ' + nouns + where + '.' : (one ? 'There is ' : 'There are ') + num + ' ' + nouns + where + '.';
-    if (d.kind === 'list') return none ? 'There are no ' + nouns + where + '.' : 'Showing ' + num + ' ' + nouns + where + '.';
+    var lc = function (t) { return gone ? t.charAt(0).toLowerCase() + t.slice(1) : t; };   // "The file has no X elements; showing N …" / "There are …"
+    if (d.kind === 'count') return gone + lc(none ? 'There are no ' + nouns + where + '.' : (one ? 'There is ' : 'There are ') + num + ' ' + nouns + where + '.');
+    if (d.kind === 'list') return gone + lc(none ? 'There are no ' + nouns + where + '.' : 'Showing ' + num + ' ' + nouns + where + '.');
     if (d.kind === 'qto') { if (none) return 'No take-off rows for ' + pl(parts[0]) + where + '.'; var u = (/^[\d][\d,.]*\s*(\S+)/.exec(head) || [])[1] || ''; return 'The ' + nouns + where + ' total ' + num + (UNIT_WORD[u] ? ' ' + UNIT_WORD[u] : u ? ' ' + u : '') + '.'; }
     return null;
   }

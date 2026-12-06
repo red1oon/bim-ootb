@@ -78,7 +78,7 @@ const lines = r => r.states.filter(s => s.kind === 'line').map(s => s.text);
     { const r = rig(V); await r.vc.start(); await r.hear('zzz [unk]'); await r.hear('[unk]'); await r.hear('yes'); const p = r.vc.phrases(), want = D1.nato.concat(['back', 'done', 'stop']); if (!same(p, want)) bad.push('letters: ' + JSON.stringify(p.length)); }
     return bad; };
   { const bad = await p2(V0); ok('P2', !bad.length, `D2 per-moment lists: pending = yes/no · walking = the 7 walk words + the offered choice + any-time + sound (no other term, no "number") · after "number" = ${D1.digits.length} digits + oh + stop · letter mode = ${D1.nato.length} NATO words + back/done/stop ${bad.length ? '· ' + bad.join(' | ') : ''}`); }
-  await mut('MUT walk-hears-any-term', "if (A.walk) { var f = offered(); return WALK_WORDS.concat(f != null ? [f] : [], follow(), any); }", "if (A.walk) { return WALK_WORDS.concat(speechTerms(), any); }", 'P2', async V => !(await p2(V)).length);
+  await mut('MUT walk-hears-any-term', "if (A.walk) { var f = offered(); return WALK_WORDS.concat(f != null ? [f] : [], follow(), listNow(), any); }", "if (A.walk) { return WALK_WORDS.concat(speechTerms(), any); }", 'P2', async V => !(await p2(V)).length);
 
   // ── P3 D3 misses ──
   const p3 = async V => { const bad = [];
@@ -220,8 +220,8 @@ const lines = r => r.states.filter(s => s.kind === 'line').map(s => s.text);
     { const r = await mk(FU, false); r.core.flat = () => NAMES.concat(FU, ['level 2'], TC.KEYS); const a0 = r.asked.length; await r.hear('level two'); if (r.asked[r.asked.length - 1] !== 'level 2' || r.asked.length !== a0 + 1) bad.push('a bare "level two" no longer means the bare term: ' + JSON.stringify(r.asked.slice(a0))); }
     return bad; };
   { const bad = await p12(V0); ok('P12', !bad.length, `D-A follow-up phrases ("${FU.join('" · "')}", spoken "${FUW.join('" · "')}"): in the list ONLY when the core reports them (idle + walking), run when said during the walk, absent without a count and in the pending / number / letters moments; a non-offered term still refused while walking; a bare "level two" still the bare term ${bad.length ? '· ' + bad.join(' | ') : ''}`); }
-  await mut('MUT follow-always-in-list', "return WALK_WORDS.concat(f != null ? [f] : [], follow(), any);", "return WALK_WORDS.concat(f != null ? [f] : [], ['and on level 1', 'and on level 2'], any);", 'P12', async V => !(await p12(V)).length);
-  await mut('MUT follow-not-heard-while-walking', "return WALK_WORDS.concat(f != null ? [f] : [], follow(), any);", "return WALK_WORDS.concat(f != null ? [f] : [], any);", 'P12', async V => !(await p12(V)).length);
+  await mut('MUT follow-always-in-list', "return WALK_WORDS.concat(f != null ? [f] : [], follow(), listNow(), any);", "return WALK_WORDS.concat(f != null ? [f] : [], ['and on level 1', 'and on level 2'], any);", 'P12', async V => !(await p12(V)).length);
+  await mut('MUT follow-not-heard-while-walking', "return WALK_WORDS.concat(f != null ? [f] : [], follow(), listNow(), any);", "return WALK_WORDS.concat(f != null ? [f] : [], any);", 'P12', async V => !(await p12(V)).length);
   await mut('MUT follow-refused-by-walk', "&& follow().indexOf(t) < 0 &&", "&&", 'P12', async V => !(await p12(V)).length);
 
   // ── P9 wiring ──
