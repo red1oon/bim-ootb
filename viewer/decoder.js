@@ -489,16 +489,16 @@
       if (S) { where.push(S.sql); params.push(...S.params); }
       const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
       const dim = wantsFloorRank ? 'storey' : 'ifc_class';
-      const desc = `${dir === 'ASC' ? 'fewest' : 'most'} ${nouns ? nouns.label : 'elements'} by ${dim}`;
+      const desc = `${dir === 'ASC' ? 'fewest' : 'most'} ${nouns ? nouns.label : 'elements'} by ${dim === 'ifc_class' ? 'class' : dim}`;   // Augmented Display finding 4: the plan says "class", not the column name
       if (dir === 'ASC' && dim === 'storey') {   // NL_DECODER_GUARD I7: a storey with NONE is the fewest — include zero-count storeys
         const w2 = where.length ? where.join(' AND ') + ' AND storey IS NOT NULL' : 'storey IS NOT NULL';
-        return { kind: 'rank', desc,
+        return { kind: 'rank', desc, dim,
           sql: `SELECT label, count FROM (SELECT storey AS label, ${C} AS count FROM elements_meta WHERE ${w2} GROUP BY storey ` +
                `UNION ALL SELECT storey, 0 FROM (SELECT DISTINCT storey FROM elements_meta WHERE storey IS NOT NULL${S ? ' AND ' + S.sql : ''}) WHERE storey NOT IN ` +
                `(SELECT storey FROM elements_meta WHERE ${w2})) ORDER BY count ASC LIMIT 1`, params: params.concat(S ? S.params : [], params),
           totalSql: `SELECT COUNT(*) FROM elements_meta WHERE ${w2}`, totalParams: params.slice() };
       }
-      return { kind: 'rank', desc,
+      return { kind: 'rank', desc, dim,
         sql: `SELECT ${dim} AS label, ${C} AS count FROM elements_meta${w} GROUP BY ${dim} ORDER BY count ${dir} LIMIT 1`, params };
     }
 
@@ -595,7 +595,8 @@
       // nothing of that kind anywhere → say so, never name a storey (DESC: a top of 0 means the same)
       const none = d.totalSql ? !((run(d.totalSql, d.totalParams).values[0] || [0])[0]) : !v[1];
       if (none) return { kind: 'rank', guids: [], summary: `No results — none in this building (${d.desc})`, table: { cols: r.columns, vals: r.values } };
-      return { kind: 'rank', guids: [], summary: `${v[0] == null ? '—' : v[0]} — ${d.desc} (${fmt(v[1])})`,
+      // Augmented Display finding 4: a class answer is NAMED in the decoder's own class wording (what D.noun is built on), never the raw IFC name ("IfcFlowFitting" was read aloud "if flow fitting"); the table cell stays the raw data
+      return { kind: 'rank', guids: [], summary: `${v[0] == null ? '—' : (d.dim === 'ifc_class' ? _humClass(v[0]) : v[0])} — ${d.desc} (${fmt(v[1])})`,
         table: { cols: r.columns, vals: r.values } };
     }
     if (d.kind === 'list') {
@@ -703,7 +704,7 @@
     return ctx;
   }
 
-  const api = { decode, formatResult, formatDerived, suggest, previewOf, ctxFrom, SYNONYMS, DISC_MAP, singularize, noun: c => _plural(_humClass(c)),   // G17 (1): the ONE class wording (suggest's own), used by the NL tab's tree
+  const api = { decode, formatResult, formatDerived, suggest, previewOf, ctxFrom, SYNONYMS, DISC_MAP, singularize, noun: c => _plural(_humClass(c)), humanClass: _humClass,   // G17 (1): the ONE class wording (suggest's own), used by the NL tab's tree
     scopeLabel: sc => { const p = scopeParts(sc); return p ? p.label : ''; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.BimDecoder = api;

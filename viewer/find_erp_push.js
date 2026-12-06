@@ -64,14 +64,24 @@
     // persisted to OPFS (bim_project_orders.db) — a viewer-owned project-orders store. NOTE: the
     // cross-page hand-off so the ERP app reads it is the BIMtoERP §B write-path (follow-on).
     // §A4: the store is ONE shared sql.js instance (ProjOrderState.shared, stamp-guarded; OPFS-first, else the seed) — no private copy / export here.
-    function _ensureErpDb() {
+    // Augmented Display finding 3 (prompts/NLP_GUIDED_CATEGORIES.md): the ERP db is fetched lazily (never precached, ~26 MB) through A.cachedFetch = the viewer's ONE big-file store (IndexedDB), and the push
+    // persists the writable store to OPFS. `push` = the › ERP push path: log §ERP_PUSH db=cached|fetched|missing-offline; offline with the data nowhere on the device -> null AT ONCE (no 97 s wait) and
+    // _erpDbWhy = 'missing-offline' (the push then says ERP_OFFLINE_LINE).
+    var ERP_OFFLINE_LINE = 'The ERP data is not on this device yet. Connect once to download it.', _erpDbWhy = null;
+    function _ensureErpDb(push) {
       var SQL = A._SQL || (typeof window !== 'undefined' && (window.SQL || window._SQL_CACHED));   // viewer caches the sql.js factory as A._SQL (streaming.js:1343); window.SQL is only set on the ERP page
+      _erpDbWhy = null;
       if (!SQL || !global.ProjFold) return Promise.resolve(null);
-      var seed = function () { return A.cachedFetch('../erp/ad_seed.db'); };
-      var p = (global.ProjOrderState && global.ProjOrderState.shared)
-        ? global.ProjOrderState.shared(SQL, seed, 'find_erp_push').then(function (st) { return st.db; })
-        : seed().then(function (buf) { return new SQL.Database(new Uint8Array(buf)); });
-      return p.catch(function (e) { console.log('[RP-C] §PROJ_PUSH_DBERR ' + e.message); return null; });
+      var url = '../erp/ad_seed.db', seed = function () { return A.cachedFetch(url); }, PS = global.ProjOrderState, t0 = Date.now();
+      var onDevice = (!push || !A.cacheHas) ? Promise.resolve(null) : Promise.all([A.cacheHas(url), (PS && PS.storeStamp) ? PS.storeStamp() : Promise.resolve('gone')]).then(function (r) { return { cache: r[0], opfs: r[1] !== 'gone' && r[1] !== 'unknown' }; });
+      return onDevice.then(function (have) {
+        var offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        if (push && have && offline && !have.cache && !have.opfs) { _erpDbWhy = 'missing-offline'; console.log('[RP-C] §ERP_PUSH db=missing-offline online=false cache=false opfs=false ms=' + (Date.now() - t0)); return null; }
+        var p = (PS && PS.shared)
+          ? PS.shared(SQL, seed, 'find_erp_push').then(function (st) { return st.db; })
+          : seed().then(function (buf) { return new SQL.Database(new Uint8Array(buf)); });
+        return p.then(function (db) { if (push && have) console.log('[RP-C] §ERP_PUSH db=' + (have.cache || have.opfs ? 'cached' : 'fetched') + ' online=' + !offline + ' cache=' + have.cache + ' opfs=' + have.opfs + ' ms=' + (Date.now() - t0)); return db; });
+      }).catch(function (e) { console.log('[RP-C] §PROJ_PUSH_DBERR ' + e.message); return null; });
     }
     function _persistErpDb(db) {
       var PS = global.ProjOrderState;
@@ -455,8 +465,11 @@
       // carry no bbox sizes). Say so + a low cue, instead of looking like the push silently did nothing.
       if (!priced || !priced.rows.length) { _pushReject('Nothing costable in selection — pick a type/storey group (this model may lack element sizes)'); console.log('[RP-C] §PROJ_PUSH_DEFER no priced rows (elements=' + (priced ? priced.elements : 0) + ')'); return; }
       if (A.status) A.status.textContent = 'Folding Project Order…';
-      return _ensureErpDb().then(function (db) {
-        if (!db) { _pushReject('ERP db unavailable for push'); console.log('[RP-C] §PROJ_PUSH_DEFER no ERP db'); return; }
+      return _ensureErpDb(true).then(function (db) {
+        if (!db) {
+          if (_erpDbWhy === 'missing-offline') { _pushReject(ERP_OFFLINE_LINE); if (A.talkSay) A.talkSay(ERP_OFFLINE_LINE); console.log('[RP-C] §PROJ_PUSH_DEFER no ERP db (offline, not on this device)'); return; }
+          _pushReject('ERP db unavailable for push'); console.log('[RP-C] §PROJ_PUSH_DEFER no ERP db'); return;
+        }
         var opts = {
           seqRules: window.SEQUENCE_RULES || {}, schedule: sched4D,
           hierarchy: window.IFC_SCHEMA_HIERARCHY || {},

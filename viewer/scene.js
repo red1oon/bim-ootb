@@ -1751,6 +1751,13 @@ async function setupScene(A) {
     return true;
   };
 
+  // Augmented Display finding 3: is `url` already in the device's big-file store? Same key rule as cachedFetch, a count() read — no blob is loaded, no network is touched.
+  A.cacheHas = async function(url) {
+    var key = (window.DbResolve && window.DbResolve.cacheKey) ? window.DbResolve.cacheKey(url, A.PROD_BASE) : url, db = await A.openCacheDB();
+    if (!db) return false;
+    return new Promise(function(resolve) { try { var r = db.transaction(A.CACHE_STORE, 'readonly').objectStore(A.CACHE_STORE).count(key); r.onsuccess = function() { resolve(r.result > 0); }; r.onerror = function() { resolve(false); }; } catch (e) { resolve(false); } });
+  };
+
   A.cachedFetch = async function(url) {
     // §CACHE_KEY (W-DB-CACHE-KEY — prompts/HISTORY_PERSIST_RECALL.md §VERIFY-FIRST ITEM 1): look the
     // blob up under the CANONICAL key, not the raw url. The landing opens a building with the absolute

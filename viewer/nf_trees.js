@@ -677,7 +677,7 @@
       return { center: new THREE.Vector3((minx + maxx) / 2, (miny + maxy) / 2, (minz + maxz) / 2),
                size: new THREE.Vector3(maxx - minx, maxy - miny, maxz - minz) };
     }
-    function _zoomToGuids(set, factor) { var bb = _bboxOfGuids(set); if (bb) NF._zoomToBox(bb.center, bb.size, factor); return !!bb; }
+    function _zoomToGuids(set, factor) { var bb = _bboxOfGuids(set); return bb ? NF._zoomToBox(bb.center, bb.size, factor) : false; }
 
     // §RP-SHAPE drill: x-ray the rest (transparent), keep the WHOLE PHASE solid (real-geometry
     // opaque overlay), and light the SELECTED item's real SHAPE in cyan. Never hides. `phaseSet`

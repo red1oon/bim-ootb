@@ -68,7 +68,7 @@ const NOUNS = { door: "LOWER(ifc_class) LIKE '%door%'", window: "LOWER(ifc_class
     // S5 rank in scope
     { const top = one('SELECT ifc_class FROM elements_meta WHERE discipline = ? GROUP BY ifc_class ORDER BY COUNT(*) DESC LIMIT 1', [disc]);
       const a = ans('what is the most common element', { disciplines: [disc] });
-      ok(tag('S5') + ' ' + name, a.f && a.f.summary.startsWith(top), `most common in ${disc} → "${a.f && a.f.summary}" (SQL ${top})`); }
+      ok(tag('S5') + ' ' + name, a.f && a.f.summary.startsWith(String(top).replace(/^Ifc/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() + ' \u2014'), `most common in ${disc} → "${a.f && a.f.summary}" (SQL ${top}; the headline names the class in the decoder's own wording since 2026-12-06, Augmented Display finding 4)`); }
     // S6 breakdown in scope: disciplines present on the storey
     { const n = one('SELECT COUNT(DISTINCT discipline) FROM elements_meta WHERE storey = ? AND discipline IS NOT NULL', [stor]);
       const a = ans('what disciplines are there', { storeys: [stor] });
