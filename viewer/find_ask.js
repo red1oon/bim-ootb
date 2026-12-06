@@ -367,8 +367,10 @@
     }
     var f = window.BimDecoder.formatResult(d, function (s, p) { return A.db.exec(s, p || []); }, {});
     var none = /^No results/.test(f.summary);
-    return _answer('dq', q, none ? 'VACUOUS' : 'OK', f.summary, { n: f.guids ? f.guids.length : null },
+    var ans2 = _answer('dq', q, none ? 'VACUOUS' : 'OK', f.summary, { n: f.guids ? f.guids.length : null },
       { sources: src, cols: f.table.cols, rows: (f.table.vals || []).slice(0, 200) });
+    if (d.kind === 'list' && f.guids && f.guids.length) ans2.guids = f.guids;   // Talk film finding 2: the set a LIST answer ("show doors") is about; Talk selects + frames it (find_talk.js), a typed / tapped card does not
+    return ans2;
   }
 
   // ── §E workbook (ExcelJS, lazy — boq_charts.html:59 precedent) ──

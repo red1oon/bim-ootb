@@ -10,6 +10,8 @@
 //   P7  D7  pressing the Talk pill CUTS the app's own speech at once, drops what the recogniser heard of it, a hold listens, release sends (flush); a tap does none of that; the DOM helper swallows the click after a hold
 //   P8  D8  every way the mic goes off is followed by its line (spoken + shown, 'mic-off' state BEFORE the speech so audio-only can fold back): thanks · tap off · time-out · mic lost · shutdown twice; "stop" ends offers only, no hint
 //   P9  wiring: each of the three surfaces shows the 'line' / 'mic-off' states, passes the voice's stop reason, and attaches hold-to-talk (the behaviour is one implementation: nl/voice.js)
+//   P10 film finding 1 (2026-12-06): the silence / idle clocks pause while the APP is busy (ask() pending) or speaking; `§NL_VOICE timer paused reason=busy|speaking`; the clock restarts after the answer
+//   P11 film finding 3 (2026-12-06): an offer already made since the context changed is not made again; the full long line is said once; "repeat" still says it in full
 //   MUT (red controls, each must make ITS check FAIL): runOnMiss→P3 · lowconf ignored→P5 · volume jumps 2 steps→P4 · cut-speech removed→P7 · mic-off silent→P8 · letters never offered→P6 · letters do not narrow→P6 · walk hears any term→P2 · dropped phrase kept in speech→P1
 //   INCONCLUSIVE when a check judged nothing, or a mutant is not detected — never PASS.
 // Node, no browser: nl/voice.js over a FAKE engine + a stub core (the real talk_core.js). Real audio / real recogniser: nl/tests/witness_voice_pkg_vosk.js.
@@ -160,6 +162,43 @@ const lines = r => r.states.filter(s => s.kind === 'line').map(s => s.text);
     return bad; };
   { const bad = await p8(V0); ok('P8', !bad.length, `D8 every way the mic goes off has its line (thanks / thank you · tap off · time-out · mic lost · shutdown 1st "${LINE.armed}" mic stays on · 2nd "${LINE.closing}" no hint); 'mic-off' state before the speech; "stop" = no hint ${bad.length ? '· ' + bad.join(' | ') : ''}`); }
   await mut('MUT mic-off-silent', "if (was && why !== 'closing' && o.mut !== 'micOffSilent') return endMic(why);", "if (false) return endMic(why);", 'P8', async V => !(await p8(V)).length);
+
+
+  // ── P10 Talk film finding 1 (prompts/NLP_GUIDED_CATEGORIES.md "Talk film findings"): the silence / idle clocks do not count while the APP is busy (ask() pending) or speaking ──
+  //    ISSUE: the film heard "I didn't hear anything." and "I've stopped listening." in the middle of the app's own 12-60 s category selection.
+  const p10 = async V => { const bad = [], R10 = {};
+    { let release; const hang = new Promise(r => { release = r; }); const r = rig(V, { create: { silenceMs: 25, idleStopMs: 40, ask: async q => { await hang; return { kind: 'answer', q, say: 'Done.' }; } } }); await r.vc.start();
+      const run = r.H().final('how many doors'); await sleep(400);   // 6x the idle clock while the turn is pending
+      R10.dur = 400; R10.silenceDuring = lines(r).filter(x => x === LINE.silence || x === LINE.timeout).length; R10.phaseDuring = r.vc.state().phase; R10.pausedBusy = r.logs.filter(l => /§NL_VOICE timer paused reason=busy/.test(l)).length;
+      if (R10.silenceDuring || R10.phaseDuring !== 'listening') bad.push('while the app was busy ' + R10.dur + ' ms (silenceMs 25, idleStopMs 40) the voice said ' + JSON.stringify(lines(r)) + ' and phase=' + R10.phaseDuring);
+      if (R10.pausedBusy !== 1) bad.push('no "§NL_VOICE timer paused reason=busy" line (' + R10.pausedBusy + ')');
+      release(); await run; await sleep(8); const early = lines(r).filter(x => x === LINE.silence).length; await sleep(70); const late = lines(r).filter(x => x === LINE.silence).length;
+      R10.early = early; R10.late = late; if (early !== 0 || late !== 1) bad.push('after the answer the clock must restart: silence lines ' + early + ' at +8 ms (want 0) and ' + late + ' at +78 ms (want 1)'); if (r.said.indexOf('Done.') < 0) bad.push('the answer was not spoken'); }
+    { const r = rig(V, { hangSpeech: true, create: { silenceMs: 25, idleStopMs: 40 } }); await r.vc.start(); const run = r.H().final('[unk]'); await sleep(300);   // a miss: the app speaks its own line with the clock already running
+      R10.pausedSpeaking = r.logs.filter(l => /§NL_VOICE timer paused reason=speaking/.test(l)).length; R10.speakingLines = lines(r).filter(x => x === LINE.silence || x === LINE.timeout).length;
+      if (R10.pausedSpeaking < 1 || R10.speakingLines || r.vc.state().phase !== 'listening') bad.push('while the app spoke 300 ms: paused-speaking lines ' + R10.pausedSpeaking + ', silence/timeout lines ' + R10.speakingLines + ', phase ' + r.vc.state().phase); r.vc.cancelSpeech(); await run; }
+    return { bad, R10 }; };
+  { const r = await p10(V0); ok('P10', !r.bad.length, `film finding 1: while an app turn is pending ${r.R10.dur} ms (16x silenceMs, 10x idleStopMs) the voice says NO silence / time-out line, the mic stays on, \`timer paused reason=busy\` x${r.R10.pausedBusy} and \`reason=speaking\` x${r.R10.pausedSpeaking}; after the answer the clock restarts fresh (silence lines ${r.R10.early} at +8 ms, ${r.R10.late} at +78 ms) ${r.bad.length ? '· ' + r.bad.join(' | ') : ''}`, r.R10.dur !== 400 || r.R10.pausedBusy == null); }
+  await mut('MUT busy-not-held', "A.busy++; pauseSil('busy'); var turn, say1 = null;", "var turn, say1 = null;", 'P10', async V => !(await p10(V)).bad.length);
+  await mut('MUT speech-not-paused', "A.muted = true; pauseSil('speaking'); try { await say(text); }", "A.muted = true; try { await say(text); }", 'P10', async V => !(await p10(V)).bad.length);
+
+  // ── P11 Talk film finding 3: an offer already made since the context last changed is not made again; the full long line is said once ──
+  //    ISSUE: "Do you want to ask: what is the most common element?" was said 4 times in one film, once per turn.
+  const MC = 'what is the most common element', LONG = t => 'Do you want to ask: ' + t + '?', LIST = [MC, 'what disciplines are there', 'how many doors'];
+  const p11 = async V => { const bad = [], R11 = {}; const ctx = { key: 'HHS|none' };
+    const r = rig(V, { create: { walkWhen: () => true, walkWait: 600000 } }); r.core.choicesNow = () => LIST.slice(); r.core.contextKey = () => ctx.key; await r.vc.start();
+    const said = () => r.said.slice(), count = t => r.said.filter(x => x === LONG(t)).length;
+    await r.vc.walk(LIST.slice()); await sleep(5);
+    for (let turn = 0; turn < 4; turn++) { await r.hear('stop'); await r.hear('how many walls'); await sleep(5); }
+    R11.counts = LIST.map(count); R11.skips = r.logs.filter(l => /§NL_VOICE walk skip already-offered/.test(l)).length; R11.offers = r.said.filter(x => /^Do you want to ask:/.test(x)).length;
+    LIST.forEach((t, i) => { if (R11.counts[i] !== 1) bad.push('the full offer of "' + t + '" was said ' + R11.counts[i] + ' times in 5 walks (want exactly 1)'); });
+    if (R11.skips < 1) bad.push('no "walk skip already-offered" line');
+    ctx.key = 'HHS|Level 2'; await r.hear('stop'); await r.hear('how many walls'); await sleep(5); R11.afterCtx = count(MC); if (R11.afterCtx !== 2) bad.push('after the context changed the offer was said ' + R11.afterCtx + ' times in all (want 2: made once more)');
+    await r.hear('repeat'); await sleep(5); R11.afterRepeat = count(MC); if (R11.afterRepeat !== 3) bad.push('"repeat" must still say the full line (Part C): ' + R11.afterRepeat + ' (want 3)');
+    return { bad, R11 }; };
+  { const r = await p11(V0); ok('P11', !r.bad.length, `film finding 3: 5 walks over one list of ${LIST.length} -> each full offer said ${JSON.stringify(r.R11.counts)} time(s) (want 1 each), ${r.R11.skips} skip line(s); a changed context offers it again (${r.R11.afterCtx} in all); "repeat" still says the full line (${r.R11.afterRepeat}) ${r.bad.length ? '· ' + r.bad.join(' | ') : ''}`, !r.R11.counts); }
+  await mut('MUT offers-not-remembered', "return o.mut === 'noOfferMemory' || !A.offered[t];", "return true;", 'P11', async V => !(await p11(V)).bad.length);
+  await mut('MUT offers-never-reset', "if (k !== A.ctxKey) {", "if (false) {", 'P11', async V => !(await p11(V)).bad.length);
 
   // ── P9 wiring ──
   { const bad = [], src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');

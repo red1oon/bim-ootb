@@ -615,7 +615,7 @@
     }
     if (d.kind === 'group' && d.unit) {   // NL_DECODER_GUARD I6: headline = number of groups, not elements
       const n = r.values.filter(x => x[0] != null).length;
-      return { kind: 'group', guids: [], summary: n ? `${fmt(n)} ${d.unit}` : `No results — ${d.desc}`, table: { cols: r.columns, vals: r.values } };
+      return { kind: 'group', guids: [], summary: n ? `${fmt(n)} ${n === 1 ? _singularUnit(d.unit) : d.unit}` : `No results — ${d.desc}`, table: { cols: r.columns, vals: r.values } };   // Talk film finding 4: "1 storey", not "1 storeys"
     }
     const tot = ci >= 0 ? r.values.reduce((s, x) => s + (x[ci] || 0), 0) : r.values.length;
     return { kind: d.kind, guids: [], summary: tot ? `${fmt(tot)} — ${d.desc}` : `No results — ${d.desc}`,
@@ -626,6 +626,7 @@
   // PURE. suggest() makes CANDIDATE questions from the building's own words (no SQL, no model); previewOf() is the SAME answer the tap gives.
   // ctx: classCounts {IfcDoor: 135,…} (only classes with rows), storeyCounts {'Level 2': 1783,…}, cellCounts {'IfcDoor\u0001Level 2': 39,…} (class×storey with rows — without it no class-on-storey question is made), qtoUoms + qtoCells (G7: DISTINCT uom; class×uom take-off rows), usage {question: n}, plus decode's own ctx.
   const _fmtN = n => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+  function _singularUnit(u) { return /[^aeiou]ies$/.test(u) ? u.slice(0, -3) + 'y' : u.replace(/s$/, ''); }   // 'storeys' -> 'storey', 'disciplines' -> 'discipline' (the inverse of _plural)
   function _plural(w) { return /s$/.test(w) ? w : w + 's'; }
   function _humClass(c) { return String(c).replace(/^Ifc/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); }
   function suggest(prefix, ctx, opts) {

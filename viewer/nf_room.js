@@ -640,38 +640,40 @@
         if (t < 1) requestAnimationFrame(anim);
       }
       anim();
+      return end;
     }
     // Item zoom: maxDim*factor heuristic — a tight frame on a small lit item.
     function _zoomToBox(center, size, factor) {
       _lerpCam(center, Math.max(size.x, size.y, size.z) * (factor || 3) + 1);  // §FILL: small pad
     }
-    // §DEPTH box-fit: distance so the box's PROJECTED extent fills the frame from the iso view
-    // angle. The old bounding-SPHERE fit overshot (the box sits small inside its sphere → "doesn't
-    // fill the screen"); this projects the 8 corners onto the camera right/up/forward basis and fits
-    // width AND height to the frustum — so a whole storey/phase/material/room actually FILLS the view.
+    // §DEPTH box-fit: the distance at which the WHOLE box is in frame from the iso view angle. Talk film finding 6 (prompts/NLP_GUIDED_CATEGORIES.md): the old fit used the box's CENTRE
+    // cross-section (+0.3 of the half-depth), but under perspective the corners nearest the camera project larger than the centre, so the two low FRONT corners left the frame (6 of 8 in
+    // frame). Exact now: a corner at offset c from the box centre is at depth z = dist + c.fwd from the camera and is in frame when |c.right| <= z*tanH and |c.up| <= z*tanV, so
+    // dist >= max over the 8 corners of (FIT_PAD*max(|c.right|/tanH, |c.up|/tanV) - c.fwd); and the nearest corner stays beyond 2x the near plane. FIT_PAD = 1.03 breathing room (as before).
+    var FIT_PAD = 1.03;
     function _fitDistForBox(size) {
       var dir = new THREE.Vector3(0.5, 0.5, 0.7).normalize();   // matches _lerpCam offset direction
       var fwd = dir.clone().negate();
       var right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
       var up = new THREE.Vector3().crossVectors(right, fwd).normalize();
-      var hx = size.x / 2, hy = size.y / 2, hz = size.z / 2, hW = 0, hH = 0, hD = 0, c = new THREE.Vector3();
-      for (var sx = -1; sx <= 1; sx += 2) for (var sy = -1; sy <= 1; sy += 2) for (var sz = -1; sz <= 1; sz += 2) {
-        c.set(sx * hx, sy * hy, sz * hz);
-        hW = Math.max(hW, Math.abs(c.dot(right))); hH = Math.max(hH, Math.abs(c.dot(up))); hD = Math.max(hD, Math.abs(c.dot(fwd)));
-      }
+      var hx = size.x / 2, hy = size.y / 2, hz = size.z / 2, need = 0, minF = Infinity, c = new THREE.Vector3();
       var tanV = Math.tan((A.camera.fov || 50) * Math.PI / 360);  // tan(fov/2)
       var tanH = tanV * (A.camera.aspect || 1);
-      // Fit the box's CENTER cross-section so it FILLS the frame. Only a SMALL fraction of the
-      // half-depth is added (full hD pushed the camera way back on elongated storeys → "doesn't
-      // fill"); 0.3·hD keeps the near face off the near-plane without losing the fill. 1.03 breathing.
-      return (Math.max(hH / tanV, hW / tanH) + hD * 0.3) * 1.03;
+      for (var sx = -1; sx <= 1; sx += 2) for (var sy = -1; sy <= 1; sy += 2) for (var sz = -1; sz <= 1; sz += 2) {
+        c.set(sx * hx, sy * hy, sz * hz);
+        var f = c.dot(fwd); minF = Math.min(minF, f);
+        need = Math.max(need, FIT_PAD * Math.abs(c.dot(right)) / tanH - f, FIT_PAD * Math.abs(c.dot(up)) / tanV - f);
+      }
+      return Math.max(need, 2 * (A.camera.near || 0.1) - minF);
     }
     function _zoomToBoxFill(center, size, tag, mult) {
       if (!A.camera || !size) return false;
       var dist = _fitDistForBox(size) * (mult || 1);   // mult>1 pulls the camera back (room picks: not too near)
-      _lerpCam(center, dist);
+      var p0 = A.camera.position.clone(), end = _lerpCam(center, dist);
+      var f2 = function (v) { return v.x.toFixed(2) + ',' + v.y.toFixed(2) + ',' + v.z.toFixed(2); };
       console.log('[RP-TB] §' + (tag || 'GROUP_ZOOM') + ' fill dist=' + dist.toFixed(1) + ' mult=' + (mult || 1) +
-        ' size=' + size.x.toFixed(1) + 'x' + size.y.toFixed(1) + 'x' + size.z.toFixed(1));
+        ' size=' + size.x.toFixed(1) + 'x' + size.y.toFixed(1) + 'x' + size.z.toFixed(1) +
+        (end ? ' cam from=' + f2(p0) + ' to=' + f2(end) + ' tgt=' + f2(center) + ' moved=' + p0.distanceTo(end).toFixed(2) : ''));
       return true;
     }
     function _zoomToGroup(set) {

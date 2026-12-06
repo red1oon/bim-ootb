@@ -60,7 +60,7 @@
     var prefs = o.prefs || prefsFor(typeof localStorage !== 'undefined' ? localStorage : null), confMin = o.confMin != null ? o.confMin : CONF_MIN;   // Part D D4 (volume + speed, per device) · D5 (the threshold: a named constant, see its comment)
     var timing = { silence: o.silenceMs != null ? o.silenceMs : SILENCE_MS, idleStop: o.idleStopMs != null ? o.idleStopMs : IDLE_STOP_MS, hold: o.holdMs != null ? o.holdMs : HOLD_MS };
     var WALK_WAIT = o.walkWait != null ? o.walkWait : 2500,   /* 2.5 s: the film take found 1.6 s tight for a reply such as "show slabs" (recogniser final after the speech + silence) */ WALK_ROUND = 3, WALK_WORDS = VOCAB.answer.slice(), WALK_ALIAS = { next: 'no' };   // §G18 (9)(c) follow-up 2 rule 5: next = no for a walk choice ("go" = yes is HELD pending the owner: one consonant from "no"; a final gate stays closed: only "yes" runs it)
-    var A = { phase: 'idle', reason: null, pending: null, rec: null, muted: false, walk: null, misses: 0, letterOffer: false, letters: null, number: false, held: false, holdWas: false, sil: 0 };
+    var A = { phase: 'idle', reason: null, pending: null, rec: null, muted: false, walk: null, misses: 0, letterOffer: false, letters: null, number: false, held: false, holdWas: false, sil: 0, silOn: false, busy: 0, offered: null, ctxKey: null };
     // Part D D3 / D8: a line is SHOWN (onState 'line') and SPOKEN (when the speaker is on); the same words on every surface (LINES, below)
     function showLine(id, text) { text = text || LINES[id]; log('§NL_VOICE line id=' + id + ' ' + JSON.stringify(text)); onState({ kind: 'line', id: id, text: text }); return text; }
     async function lineSay(id, text) { text = showLine(id, text); await speak(text); return text; }
@@ -127,7 +127,7 @@
       if (r !== true) return off(r || 'engine-not-ready');
       try { await E.start({ phrases: phrasesNow(), interim: function (t) { api.interim(t); }, final: function (t, words) { return api.final(t, words); }, error: function (c) { off('error:' + c); } }); }
       catch (e) { return off('start-threw:' + (e && e.message || e)); }
-      A.phase = 'listening'; A.misses = 0; A.silenced = false; log('§NL_VOICE listening engine=' + (E.name || 'engine') + ' phrases=' + phrasesNow().length); onState({ kind: 'listening' }); armSilence(); return true;
+      A.phase = 'listening'; A.misses = 0; A.silenced = false; A.offered = null; log('§NL_VOICE listening engine=' + (E.name || 'engine') + ' phrases=' + phrasesNow().length); onState({ kind: 'listening' }); armSilence(); return true;
     }
     function extra() { return core.grammarExtra ? core.grammarExtra() || [] : []; }   // §G18 (9)(c) follow-up 2 rule 2: words the recogniser must hear that are NOT list-2 terms (ERP: "number" + the digit words) — never snapped to, never run alone
     // ── Part D D1 + D2: the SPOKEN vocabulary is single words, and the list heard at one moment is the narrowest one for that moment. Typed text keeps the old phrases (core.flat() is untouched);
@@ -150,11 +150,14 @@
     var END = { tap: 'tapOff', thanks: 'welcome', timeout: 'timeout', mic: 'mic' };
     async function endMic(why) { var id = END[why]; if (!id) return; clearTimeout(A.sil); onState({ kind: 'mic-off', why: why, line: LINES[id] }); log('§NL_VOICE mic off why=' + why); await lineSay(id); }
     // D3 line 3 / D8 time-out: silence after listening starts → "I didn't hear anything."; a longer silence → the mic stops (with its line). Never while the walk or the app's own voice runs.
-    function armSilence() { clearTimeout(A.sil); if (A.phase !== 'listening' || A.walk || A.muted || A.held) return;
-      var t = A.sil = setTimeout(function () { if (A.silenced) { if (A.phase !== 'listening') return; stop(); endMic('timeout'); } else onSilence(); }, A.silenced ? timing.idleStop : timing.silence); if (t && t.unref) t.unref(); }   // the silence line once; a longer silence after it stops the mic (with its line)
-    async function onSilence() { if (A.phase !== 'listening' || A.walk || A.muted || A.held) return; A.silenced = true; await lineSay('silence'); }
+    function armSilence() { clearTimeout(A.sil); A.silOn = false; if (A.phase !== 'listening' || A.walk || A.muted || A.held || A.busy) return;   // Talk film finding 1: never while the app is busy (a turn it runs has not answered) or speaking
+      A.silOn = true; var t = A.sil = setTimeout(function () { A.silOn = false; if (A.silenced) { if (A.phase !== 'listening') return; stop(); endMic('timeout'); } else onSilence(); }, A.silenced ? timing.idleStop : timing.silence); if (t && t.unref) t.unref(); }   // the silence line once; a longer silence after it stops the mic (with its line)
+    // Talk film finding 1 (prompts/NLP_GUIDED_CATEGORIES.md "Talk film findings"): the silence / idle clocks count the PERSON's silence, not the app's work or speech. A running clock is stopped, and logged once, when the app
+    //   starts a turn (`busy`: ask() pending) or speaks; armSilence() starts it afresh when the turn is answered / the speech ends.
+    function pauseSil(reason) { if (A.silOn) { clearTimeout(A.sil); A.silOn = false; log('§NL_VOICE timer paused reason=' + reason); } }
+    async function onSilence() { if (A.phase !== 'listening' || A.walk || A.muted || A.held || A.busy) return; A.silenced = true; await lineSay('silence'); }
     function interim(text) { if (A.muted) return; A.silenced = false; armSilence(); if (unfold) unfold(text); onState({ kind: 'interim', text: text }); }
-    async function speak(text) { if (!text || !canSpeak()) return; log('§NL_VOICE say ' + JSON.stringify(text)); A.muted = true; try { await say(text); } finally { A.muted = false; armSilence(); } }
+    async function speak(text) { if (!text || !canSpeak()) return; log('§NL_VOICE say ' + JSON.stringify(text)); A.muted = true; pauseSil('speaking'); try { await say(text); } finally { A.muted = false; armSilence(); } }
     function cancelSpeech() { try { if (o.cancelSpeech) o.cancelSpeech(); else if (say && say.cancel) say.cancel(); } catch (e) { /* none */ } }
     // ── G18 (5) rule 5: the walk — "Do you wish to <choice>?" one at a time, a listening pause after each; "no" = next, "yes" = run it, an exact term = run that,
     //    "stop" = end, "more" = the next 3, "repeat" / "back" = this / the previous one. Half-duplex: the recogniser hears only in the pauses (A.muted while speaking). ──
@@ -164,7 +167,7 @@
       if (W.i >= W.list.length) { walkEnd('list done'); return; }
       if (W.i > 0 && W.i % WALK_ROUND === 0 && !W.moreAsked) { W.moreAsked = true; await speak(W.list.length > W.i ? (o.mut === 'longOffers' ? 'Or say more.' : 'More?') : ''); if (A.held) return; W.timer = setTimeout(function () { walkEnd('no reply'); }, WALK_WAIT * 2); return; }   // compact: "Or say more." → "More?" (§G18 (4b) follow-up rule 1)
       W.moreAsked = false; var item = W.list[W.i];
-      await speak(offerLine(item, W.last, !W.spoken)); W.spoken = true; W.last = item; log('§NL_VOICE walk ask ' + (W.i + 1) + '/' + W.list.length + ' ' + JSON.stringify(item));
+      await speak(offerLine(item, W.last, !W.spoken)); W.spoken = true; W.last = item; if (A.offered) A.offered[item] = 1; log('§NL_VOICE walk ask ' + (W.i + 1) + '/' + W.list.length + ' ' + JSON.stringify(item));
       if (A.walk !== W) return;
       refresh().catch(function () {});   // D2: the list of this moment holds the choice just offered
       if (A.held) return;   // D7: a hold cut the speech; the release decides (holdEnd resumes the walk when nothing was said)
@@ -185,8 +188,14 @@
       if (!p) return cap(s) + '?';
       var pp = parts(prev); return pp && pp.name === p.name ? cap(p.verb) + '?' : cap(s) + '?';
     }
-    async function walk(list) {
+    // Talk film finding 3: an offer already made since the CONTEXT last changed is not made again (the film heard "Do you want to ask: what is the most common element?" four times, one per turn).
+    //   The context changes when the mic starts again, when the page's own core.contextKey() changes (Find: building + scope), or on Menu. `fresh` (letter mode's own short list) is never filtered.
+    function contextNow() { var k = core.contextKey ? core.contextKey() : null; if (A.offered == null) { A.offered = {}; A.ctxKey = k; return; } if (k !== A.ctxKey) { if (Object.keys(A.offered).length) log('§NL_VOICE offers reset context=' + JSON.stringify(k)); A.offered = {}; A.ctxKey = k; } }
+    function walk(list, fresh) { return walk1(list, fresh); }
+    // (o.mut 'noOfferMemory' = W-ERP-TALK's red control: the facade's own re-offer rule must stay visible)
+    async function walk1(list, fresh) {
       list = (list || []).filter(Boolean); walkEnd('restart'); if (!list.length || !canSpeak()) return false;
+      if (!fresh) { contextNow(); var n0 = list.length; list = list.filter(function (t) { return o.mut === 'noOfferMemory' || !A.offered[t]; }); if (list.length < n0) log('§NL_VOICE walk skip already-offered=' + (n0 - list.length) + ' of ' + n0); if (!list.length) return false; }
       A.walk = { list: list, i: 0, timer: 0 }; log('§NL_VOICE walk start n=' + list.length); await refresh().catch(function () {}); walkSay(); return true;
     }
     async function walkHeard(w) {   // a walk word, heard while walking; returns true when handled
@@ -201,8 +210,9 @@
       return false;
     }
     async function runTerm(t) {   // run a list term and speak its reply; in the pill state the walk goes on from the new turn
-      var turn = await ask(t);
-      if (turn && core.sayOf) await speak(core.sayOf(turn));
+      A.busy++; pauseSil('busy'); var turn, say1 = null;
+      try { turn = await ask(t); say1 = turn && core.sayOf ? core.sayOf(turn) : null; } finally { A.busy--; A.silenced = false; }   // the app's own turn (a category select can take 12-60 s) is not the person's silence
+      if (say1) await speak(say1); else armSilence();
       onState({ kind: 'ran', term: t });
       if (turn && turn.confirm) { A.pending = turn.confirm; log('§NL_VOICE confirm pending ' + JSON.stringify(turn.confirm) + ' (asked by the reply)'); onState({ kind: 'confirm', term: turn.confirm }); return turn; }   // §G18 (9)(c) follow-up: a reply may itself ask for a yes (Find's "Push again?"): only yes / no until answered, the walk waits
       if (A.held) A.resumeWalk = true;   // D7: the person pressed to interrupt: the release decides whether the walk goes on
@@ -257,7 +267,7 @@
       ok(); if (o.mut !== 'lettersNoBox') { if (unfold) unfold(L.buf); onState({ kind: 'interim', text: L.buf }); }
       var names = L.buf && o.mut !== 'lettersNoNarrow' ? narrow(L.buf) : [];
       log('§NL_VOICE letters buf=' + JSON.stringify(L.buf) + ' left=' + names.length);
-      if (names.length && names.length <= FEW_LEFT) { lettersEnd('few-left'); await walk(names); return { kind: 'letters-walk', names: names }; }
+      if (names.length && names.length <= FEW_LEFT) { lettersEnd('few-left'); await walk(names, true); return { kind: 'letters-walk', names: names }; }
       return { kind: 'letters', buf: L.buf };
     }
     // ── Part D D2: after "number" the list is digits + stop only, until the number is done (the first final that holds digits). ──
@@ -291,7 +301,8 @@
       if (plain === 'stop') { log('§NL_VOICE stop (no offers running)'); return { kind: 'stop-idle' }; }   // D8: "stop" ends the offers only, the mic stays on, no hint
       if (plain === 'thanks' || plain === 'thank you') { ok(); log('§NL_VOICE thanks'); walkEnd('thanks'); stop(); await endMic('thanks'); return { kind: 'thanks' }; }
       if (VOCAB.sound.indexOf(w1) >= 0) { ok(); return soundHeard(w1); }
-      if (ANYTIME_ASK[plain]) { ok(); walkEnd('any-time'); log('§NL_VOICE anytime ' + plain + ' -> ' + JSON.stringify(ANYTIME_ASK[plain])); await runTerm(ANYTIME_ASK[plain]); return { kind: 'ran', term: ANYTIME_ASK[plain], word: plain }; }
+      if (ANYTIME_ASK[plain]) { ok(); walkEnd('any-time'); if (plain === 'menu') A.offered = null;   // Menu = a new context: every offer may be made again
+        log('§NL_VOICE anytime ' + plain + ' -> ' + JSON.stringify(ANYTIME_ASK[plain])); await runTerm(ANYTIME_ASK[plain]); return { kind: 'ran', term: ANYTIME_ASK[plain], word: plain }; }
       if (plain === 'number' && extra().indexOf('number') >= 0) { A.number = true; ok(); log('§NL_VOICE number start'); onState({ kind: 'number' }); await lineSay('numberGo'); return { kind: 'number-start' }; }
       var t = exact(heard); if (t == null) t = strict(heard);
       if (t == null && core.openTerm) { t = core.openTerm(heard) || null; if (t != null) log('§NL_VOICE open ' + JSON.stringify(heard) + ' -> ' + JSON.stringify(t)); }   // §G18 (9)(c) follow-up 2 rule 2: the app's own open vocabulary (ERP: "number <digits>" -> #<digits>)

@@ -160,16 +160,24 @@
       // BIM→Project TASK A/C: a storey/disc selection IS a WBS level to price & push, so reveal the
       // #find-selected bar (cost span + > ERP) for GROUP scopes too — previously it only showed on a
       // single result-item click (line ~3027), so a group's cost + push button were never visible.
-      var _elSelText = document.getElementById('find-selected-text');
-      if (arr.length) {
-        // Display friendly words for disc mode; storey codes are already human (e.g. "Level 1").
-        var _dispArr = (mode === 'disc') ? arr.map(NF.friendlyDisc) : arr;
-        if (_elSelText) _elSelText.textContent = _dispArr.join(', ') + ' · ' + arr.length + ' ' + mode + (arr.length > 1 ? 's' : '');
-        NF.elSelected.style.display = 'flex';
-      } else {
-        NF.elSelected.style.display = 'none';
-      }
+      // Display friendly words for disc mode; storey codes are already human (e.g. "Level 1").
+      var _dispArr = (mode === 'disc') ? arr.map(NF.friendlyDisc) : arr;
+      _showSelBar(arr.length ? _dispArr.join(', ') + ' · ' + arr.length + ' ' + mode + (arr.length > 1 ? 's' : '') : null);
     }
+    // the ONE reveal of the selection bar (#find-selected): text = its label, null = hidden (a group tap and a spoken answer's set both end here)
+    function _showSelBar(text) {
+      var _elSelText = document.getElementById('find-selected-text');
+      if (text != null) { if (_elSelText) _elSelText.textContent = text; NF.elSelected.style.display = 'flex'; }
+      else NF.elSelected.style.display = 'none';
+    }
+    // Talk film finding 2 (prompts/NLP_GUIDED_CATEGORIES.md "Talk film findings"): a spoken answer that selects a set ("show doors") = the group select a Type / Storey tap makes:
+    // NF._drillSelect (x-ray the rest, solid + outlined set, the cost on the bar, then NF._zoomToGroup = the fit-zoom), never a second camera path.
+    A.findSelectSet = function(set, label) {
+      if (!set || !set.size || !A.db) return false;
+      NF._drillSelect(set, label, 'ASK_SELECT', { isItem: false });
+      _showSelBar(label + ' · ' + set.size + ' elements');
+      return true;
+    };
     // Talk: say a category = switch the axis (as the axis pill does) when it is the other one, then the SAME group select a tap runs
     A.findCategoryTap = function(cat) {
       if (!cat || !A.db) return false;
