@@ -48,6 +48,17 @@
     var seen = {}, dq = []; [BD.suggest('', ctx, { max: 40 }), BD.suggest('how many', ctx, { max: 300 }), BD.suggest('show', ctx, { max: 300 })].forEach(function (l) { l.forEach(function (x) { if (!seen[x.q]) { seen[x.q] = 1; dq.push({ t: x.q, dq: x.kind }); } }); });
     return dq;
   }
+  // D-A (prompts/NLP_GUIDED_CATEGORIES.md "D-A"): the follow-up phrases offered right after a COUNT = "and on <storey>" for each storey of the open model (its own names; the spoken form is voice.js's `spoken()`),
+  //   kept only when the decoder answers them with the count's plan as `last` (a dead end is not offered: the NL tab's rule, nl_core.js l2()). plan = the decoder plan of the count just answered.
+  function followTermsOf(BD, ctx, plan) {
+    if (!BD || !ctx || !plan || !plan.carry) return [];
+    var c2 = Object.assign({}, ctx, { last: plan.carry }), out = [];
+    (ctx.storeys || []).forEach(function (s) {
+      if (/unknown/i.test(s)) return; var t = 'and on ' + String(s).toLowerCase(), d = BD.decode(t, c2);
+      if (d && !d.refuse && d.kind !== 'none') out.push({ t: t, dq: 'count', follow: true });
+    });
+    return out;
+  }
   // list 2 = the decoder questions + what Find's box lists NOW (so list 1 ⊆ list 2) + the grammar sentences Find offers (actions); case-folded, no duplicates
   //   extra (§G18 (9)(c) follow-up) = terms the page adds from Find's OWN data: the categories (the storeys + disciplines the tree lists: { t, cat }) and the › ERP push ({ t, erp }); they come last
   //   in the list (the walk never reaches them) but WIN a spelling tie with a decoder question: saying "Level 1" is the tap on the "Level 1" row, never a question
@@ -74,25 +85,31 @@
   //   ans = Find's own answer { verdict OK|INCONCLUSIVE|VACUOUS, summary, plan? (the decoder plan, a decoder question only) }
   function facade(o) {
     var TC = TCf(), KEYS = TC.KEYS, log = o.log || function () {}, now = o.now || function () { return Date.now(); }, CLOSER = TC.closer({ now: function () { return now(); }, mut: o.mut });
-    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0, armed = null;   // armed = the final term whose "Say yes" gate voice.js has just raised
-    function termList() { return (o.terms() || []).filter(function (x) { return x && x.t; }); }
+    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0, armed = null, follow = [];   // follow = D-A: the "and on <storey>" terms, held ONLY while the turn just answered is a COUNT   // armed = the final term whose "Say yes" gate voice.js has just raised
+    function termList() { return (o.terms() || []).concat(follow).filter(function (x) { return x && x.t; }); }
+    function followNow() { return follow.map(function (x) { return x.t; }); }
     function flat() { var seen = {}, out = []; termList().map(function (x) { return x.t; }).concat(KEYS).forEach(function (t) { var k = low(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
     function termOf(q) { var l = low(q); return termList().filter(function (x) { return low(x.t) === l; })[0] || null; }
     // an answer → the turn voice.js speaks: the SAME sentence the NL tab says for a decoder answer (talk_core.sentenceOf), else the first clause of the answer's own summary (talk_core.sayOf)
-    function turnOf(q, ans) {
+    function turnOf(q, ans, prior) {
       if (!ans) return { kind: 'refusal', q: q, text: 'No answer.', alts: [] };
       if (ans.verdict === 'INCONCLUSIVE') return { kind: 'refusal', q: q, text: ans.summary, alts: [] };
-      return { kind: 'answer', q: q, verdict: ans.verdict, summary: ans.summary, text: ans.summary, sentence: TC.sentenceOf(ans.plan, { summary: ans.summary }) };
+      var sentence = TC.sentenceOf(ans.plan, { summary: ans.summary }), fo = TC.followOf(ans.plan);   // D-A: a follow-up STATES what it follows ("(follow-up of how many doors)"): the decoder's own words "follow-up of"; the question = the one just asked, else the decoder's desc
+      if (sentence && fo && o.mut !== 'noFollowLine') sentence = sentence.replace(/\.$/, '') + ' (follow-up of ' + (prior || fo) + ').';
+      return { kind: 'answer', q: q, verdict: ans.verdict, summary: ans.summary, text: ans.summary, sentence: sentence };
     }
+    // a COUNT answer (a plan with a carry the next question can follow up) opens the follow-up moment; nothing else does
+    function isCount(ans) { return !!(ans && ans.plan && ans.plan.kind === 'count' && ans.plan.carry && ans.verdict !== 'INCONCLUSIVE'); }
     async function ask(q) {
       q = String(q == null ? '' : q).trim(); if (!q) return null; var kw = TC.keywordOf(q), cs = CLOSER.step(kw === 'close');
       if (cs === 'disarmed') log('§FIND_TALK close disarmed');
       if (cs === 'armed') { log('§FIND_TALK close armed'); return lastTurn = { kind: 'info', q: q, text: TC.CLOSE_ARMED_TEXT }; }
       if (cs === 'go') { log('§FIND_TALK close go'); if (o.close) o.close(); return lastTurn = { kind: 'close', q: q, text: TC.CLOSE_GO_TEXT }; }
       if (kw === 'menu') { if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
-      if (kw === 'reset') { lastAsked = null; lastTurn = null; if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
+      if (kw === 'reset') { lastAsked = null; lastTurn = null; follow = []; if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
       if (kw === 'what') { var cn = choicesNow(), ch = cn.length ? cn : termList().map(function (x) { return x.t; }); return lastTurn = { kind: 'info', q: q, choices: ch, text: 'You can say a question about this building.' }; }
-      var x = termOf(q);
+      var x = termOf(q), prevFollow = follow, prevAsked = lastAsked;
+      if (o.mut !== 'followStays') follow = [];   // D-A: the follow-up moment ends with the next turn (a count answer re-opens it below)
       if (!x) { var alts = TC.narrowTerms(q, termList().map(function (y) { return y.t; }), 3); log('§FIND_TALK refuse ' + JSON.stringify(q)); return lastTurn = { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: alts }; }
       if (x.erp) {   // a FINAL term (it writes another system's records) runs only straight after voice.js raised its "Say yes" gate (consequenceOf → armed); any other way in (the walk's yes, a typed call) is refused
         var gated = armed === low(x.t) || o.mut === 'noGate' || o.mut === 'walkPush'; armed = null;
@@ -107,7 +124,8 @@
         return lastTurn = sent ? { kind: 'answer', q: q, verdict: 'OK', summary: sent, text: sent, sentence: sent } : { kind: 'info', q: q, text: 'Nothing is selected.' };
       }
       var ans; running++; try { ans = await o.run(x.t); } finally { running--; }
-      var t = turnOf(q, ans); lastAsked = { t: x.t, key: o.keyOf ? o.keyOf(x.t) : null };
+      var t = turnOf(q, ans, x.follow && prevFollow.length && prevAsked && !prevAsked.follow ? prevAsked.t : null); lastAsked = { t: x.t, key: o.keyOf ? o.keyOf(x.t) : null, follow: !!x.follow };
+      if (isCount(ans) && o.followTerms) { follow = o.followTerms(ans.plan) || []; log('§FIND_TALK follow terms=' + follow.length + ' after ' + JSON.stringify(x.t)); }
       // Talk film finding 2: a SPOKEN answer that selects a set (a list: "show doors") selects and frames it through the viewer's OWN select-and-frame path (o.select = A.findSelectSet -> NF._drillSelect -> _zoomToGroup), once
       if (ans && ans.guids && ans.guids.length && o.select && o.mut !== 'noSelect') { var gs = o.mut === 'wrongSelect' ? ans.guids.slice(0, Math.ceil(ans.guids.length / 2)) : ans.guids; log('§FIND_TALK frame ' + JSON.stringify(x.t) + ' guids=' + gs.length + ' of ' + ans.guids.length); o.select(gs, x.t); }
       log('§FIND_TALK ask ' + JSON.stringify(q) + ' -> ' + (ans ? ans.verdict : 'none') + ' ' + JSON.stringify(TC.sayOf(t)));
@@ -132,7 +150,7 @@
     // the walk's list: the refusal's alternatives, else Find's own questions minus the one just answered and minus any that selects the SAME element set (W-NL-SAY Y6's rule)
     function choicesNow(n) {
       if (lastTurn && lastTurn.kind === 'refusal' && lastTurn.alts && lastTurn.alts.length) return lastTurn.alts.slice(0, n || 12);
-      return termList().filter(function (x) { return (!x.erp || o.mut === 'walkPush') && !x.cat; }).map(function (x) { return x.t; }).filter(function (t) {
+      return termList().filter(function (x) { return (!x.erp || o.mut === 'walkPush') && !x.cat && !x.follow; }).map(function (x) { return x.t; }).filter(function (t) {
         if (!lastAsked) return true; if (low(t) === low(lastAsked.t)) return false;
         if (o.keyOf && lastAsked.key) { var k = o.keyOf(t); if (k && k === lastAsked.key) return false; } return true; }).slice(0, n || 12);
     }
@@ -143,7 +161,7 @@
       return { spoken: true, reason: why, text: TC.sayOf(turnOf(q, ans)) };
     }
     function contextKey() { return o.contextKey ? o.contextKey() : null; }   // nl/voice.js: the offers made are forgotten when this changes (Talk film finding 3)
-    return { S: S, flat: flat, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, cancelOf: cancelOf, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
+    return { S: S, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, cancelOf: cancelOf, KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
   }
 
   // ── the page part: the Talk pill, the sizes, the bands (browser only) ──
@@ -289,7 +307,7 @@
       var last = null, still = 0, n = 0, iv = setInterval(function () { var now = camText(); n++; still = now === last ? still + 1 : 0; last = now; if (still >= 3 || n > 240) { clearInterval(iv); console.log('§FIND_TALK frame settled ' + JSON.stringify(label) + ' cam before=' + before + ' after=' + now + ' ticks=' + n); } }, 250);
       return ok;
     }
-    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
+    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
       clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
       close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line, no "Tap Talk" hint (NL_VOICE D8)
     W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive()); }, bands: function () { return bandCache; }, total: total };
@@ -323,7 +341,7 @@
     refreshGrammar().then(function () { console.log('§FIND_TALK ready terms=' + termsNow().length + ' size=' + size); render('mount'); });
     render('mount'); return true;
   }
-  var api = { barSentence: barSentence, countOfTerm: countOfTerm, dqTermsOf: dqTermsOf, termsOf: termsOf, facade: facade, mount: mount, visible: visible, walkWhen: walkWhen, bandOf: bandOf, totalOf: totalOf, swatch: swatch, readSize: readSize, writeSize: writeSize, SIZES: SIZES, SIZE_KEY: SIZE_KEY };
+  var api = { barSentence: barSentence, countOfTerm: countOfTerm, dqTermsOf: dqTermsOf, followTermsOf: followTermsOf, termsOf: termsOf, facade: facade, mount: mount, visible: visible, walkWhen: walkWhen, bandOf: bandOf, totalOf: totalOf, swatch: swatch, readSize: readSize, writeSize: writeSize, SIZES: SIZES, SIZE_KEY: SIZE_KEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.FindTalk = api;
 })(typeof window !== 'undefined' ? window : null);

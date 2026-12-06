@@ -5,7 +5,7 @@
 //   K1 keywordOf == the four old regexes on 24 inputs · K2 closer == the old twice-close on 6 timed sequences (+ the closeOnFirst mutant hook) · K3 choicesLine == the old NL mk loop on 8 lists
 //   K4 nl_core.js's ESC (loaded from the file) == the old 8-word list, same order · K5 erp/howto_talk.js's KEYS == talk_core's KEYS (one list, not a copy)
 //   RED CONTROLS (source mutants of talk_core.js; each must make its check FAIL, else INCONCLUSIVE): MUT1 a closer that never disarms → K2 · MUT2 a choices line without "or another one on the screen" → K3
-// VERDICT: §W-TALK-CORE checks=5 fail=<f> red=<k>/2 verdict=PASS|FAIL|INCONCLUSIVE
+// VERDICT: §W-TALK-CORE checks=<n> fail=<f> red=<k>/4 (N2 followOf, D-A) verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '../../..'), SRC = fs.readFileSync(path.join(ROOT, 'common/talk/talk_core.js'), 'utf8');
@@ -48,10 +48,15 @@ const NUM_IN = [['number nine nine zero zero zero one', '#990001'], ['Number 990
   ['number', null], ['numbers 5', null], ['a number nine', null], ['number nine point five', null], ['number one hundred', null], ['number nine apples', null], ['number #5', null], ['number -5', null], ['number 5.5', null], ['nine nine', null], ['', null], [null, null], ['number 123456789012345', '#123456789012345'], ['number 1234567890123456', null]];
 function judgeN(T) { const d = NUM_IN.filter(([i, w]) => T.numberTerm(i) !== w).map(([i, w]) => JSON.stringify(i) + ' -> ' + JSON.stringify(T.numberTerm(i)) + ' want ' + JSON.stringify(w)); return { ok: !d.length, m: `numberTerm on ${NUM_IN.length} inputs (${NUM_IN.filter(x => x[1]).length} numbers, ${NUM_IN.filter(x => !x[1]).length} near-misses)${d.length ? ' — ' + d.slice(0, 3).join('; ') : ''}` }; }
 { const r = judgeN(T), g = T.NUMBER_GRAMMAR; ok('N1', r.ok && g.indexOf('number') >= 0 && ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].every(w => g.indexOf(w) >= 0), r.m + ` · grammar ${JSON.stringify(g)}`); }
+// N2 (D-A, prompts/NLP_GUIDED_CATEGORIES.md "D-A"): followOf(plan) = the question a follow-up plan follows, in the DECODER'S own words (its desc carries ' (follow-up of: <desc>)'); null for a first question. ISSUE: the reply must state the follow-up, with no new wording.
+const FO_IN = [[{ desc: 'count door level 2 (follow-up of: count door)' }, 'count door'], [{ desc: 'count door level 3 (follow-up of: count door level 2)  (read "dors" as "doors") \u00b7 in Level 1' }, 'count door level 2'], [{ desc: 'count door' }, null], [{ desc: '' }, null], [{}, null], [null, null]];
+function judgeF(T) { const d = FO_IN.filter(([p, w]) => T.followOf(p) !== w).map(([p, w]) => JSON.stringify(p) + ' -> ' + JSON.stringify(T.followOf(p)) + ' want ' + JSON.stringify(w)); return { ok: !d.length, m: `followOf on ${FO_IN.length} plans${d.length ? ' — ' + d.join('; ') : ' (a follow-up names what it follows; a first question and a missing plan give null)'}` }; }
+{ const r = judgeF(T); ok('N2', r.ok, r.m); }
 let red = 0; const redOk = (id, failed, m) => { if (failed) red++; L((failed ? 'PASS ' : 'FAIL ') + id + ' ' + m + (failed ? ' (FAILS as it must)' : ' (did NOT fail)')); };
 { const mu = SRC.replace("if (!isClose) { if (armed) { armed = 0; return 'disarmed'; } return null; }", "if (!isClose) { return null; }"); const r = judge(load(mu)).K2; redOk('MUT1', mu !== SRC && !r.ok, 'a closer that never disarms → K2: ' + r.m); }
 { const mu = SRC.replace("', or another one on the screen'", "''"); const r = judge(load(mu)).K3; redOk('MUT2', mu !== SRC && !r.ok, 'a choices line without the "another one" ending → K3: ' + r.m); }
 { const mu = SRC.replace("else if (Object.prototype.hasOwnProperty.call(DIGIT_WORDS, t)) d += DIGIT_WORDS[t]; else return null;", "else d += DIGIT_WORDS[t] || '';"); const r = judgeN(load(mu)); redOk('MUT3', mu !== SRC && !r.ok, 'a parse that skips any word after "number" → N1: ' + r.m); }
-const verdict = fail ? 'FAIL' : red < 3 ? 'INCONCLUSIVE' : 'PASS';
-L(`§W-TALK-CORE checks=${pass + fail} fail=${fail} red=${red}/3 verdict=${verdict}`);
+{ const mu = SRC.replace("/\\(follow-up of: ([^)]+)\\)/", "/\\(follow of: ([^)]+)\\)/"); const r = judgeF(load(mu)); redOk('MUT4', mu !== SRC && !r.ok, 'a followOf that reads the wrong words → N2: ' + r.m.slice(0, 90)); }
+const verdict = fail ? 'FAIL' : red < 4 ? 'INCONCLUSIVE' : 'PASS';
+L(`§W-TALK-CORE checks=${pass + fail} fail=${fail} red=${red}/4 verdict=${verdict}`);
 fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(fail ? 1 : 0);

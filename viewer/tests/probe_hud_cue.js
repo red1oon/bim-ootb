@@ -11,14 +11,16 @@
 //   P7  walk mode (A.setWalkAnchor, the real start) + a synthetic deviceorientation turn -> pose=walk, arrowDeg follows the camera yaw the walk drives
 //   P8  0 page errors; module bytes
 //   P9  perf: draw calls / triangles / geometries before vs after the module loads over a 1,500-element selection (equal: the overlay is DOM), heap after a forced GC, the centroid's own ms, one steady tick's ms
-//   RED CONTROLS on the served hud_cue.js (each must make a check FAIL): heading sign flipped -> P2/P3; centroid = the first element only -> P2.
+//   P10b the camera lifted (found in node) until a 3D rule would name ANOTHER element than the horizontal one: the cue still names the horizontal nearest
+//   P10 (Step 1b) walk mode + "Level 2" SAID: the cue's target == the NEAREST Level 2 element (SQL over the selected guids' centres + the raw pose; horizontal), its guid / distance / arrow / class label, `target=nearest` in the log; P7 repeats it over the device turn
+//   RED CONTROLS on the served hud_cue.js (each must make a check FAIL): heading sign flipped -> P2/P3; centroid = the first element only -> P2; nearest in 3D -> P7/P10; the farthest element -> P7/P10.
 // RUN: ln -s ~/bim-ootb/node_modules node_modules (worktree); node viewer/tests/probe_hud_cue.js
 'use strict';
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require(os.homedir() + '/bim-ootb/tests/node_modules/playwright');
 const ROOT = path.join(__dirname, '..', '..'), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.db': 'application/octet-stream', '.png': 'image/png' };
 const DB = 'buildings/HHS_Office_Federated_extracted.db', LOG = path.join(__dirname, 'probe_hud_cue.log'), out = [];
-const MUTS = { headSign: [['lastHeading = Math.atan2(dir.x, -dir.z)', 'lastHeading = -Math.atan2(dir.x, -dir.z)']], firstOnly: [['var ids = Array.from(set),', 'var ids = Array.from(set).slice(0, 1),']] };
+const MUTS = { nearest3d: [['i = c && c.ids.length ? nearestIndex(o.pose, c.xs, c.ys) : -1;', 'i = c && c.ids.length ? (function () { var b = -1, bd = Infinity, k; for (k = 0; k < c.xs.length; k++) { var dx = c.xs[k] - o.pose.x, dy = c.ys[k] - o.pose.y, dz = c.zs[k] - (o.pose.z || 0), d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; b = k; } } return b; })() : -1;']], farthest: [['if (d < bd) { bd = d; best = i; }', 'if (best < 0 || d > bd) { bd = d; best = i; }']], headSign: [['lastHeading = Math.atan2(dir.x, -dir.z)', 'lastHeading = -Math.atan2(dir.x, -dir.z)']], firstOnly: [['var ids = Array.from(set),', 'var ids = Array.from(set).slice(0, 1),']] };
 let MUT = null, base1 = [], perfOk = false;
 const S = m => { out.push(m); console.log(m); }, sleep = ms => new Promise(r => setTimeout(r, ms));
 const wrap = a => { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; };
@@ -86,7 +88,7 @@ let DBF = path.join(ROOT, DB); if (!fs.existsSync(DBF) || fs.statSync(DBF).size 
       seq.push(dArr);
     }
     // P4 the overlay IS the log
-    const last = hud.filter(l => /arrowDeg=/.test(l)).pop() || '', m = /arrowDeg=(\S+) distanceM=(\S+) dzM=\S+ label="([^"]*)" pose=(\w+) target=(\S+)/.exec(last) || [];
+    const last = hud.filter(l => /arrowDeg=/.test(l)).pop() || '', m = /arrowDeg=(\S+) distanceM=(\S+) dzM=\S+ label="([^"]*)" pose=(\w+) target=(\w+) id=(\S+)/.exec(last) || [];
     const dom = await pg.evaluate(() => { const b = document.getElementById('hud-cue'), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== 'none', dist: document.getElementById('hud-cue-dist').textContent, label: document.getElementById('hud-cue-label').textContent, rot: document.getElementById('hud-cue-arrow').style.transform, inView: r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; });
     const dm = Number(m[2]), wantTxt = dm >= 1000 ? (dm / 1000).toFixed(1) + ' km' : (dm < 10 ? dm.toFixed(1) : String(Math.round(dm))) + ' m';
     ck('P4', !!m[0] && dom.shown && dom.inView && dom.dist === wantTxt && dom.label === m[3] && dom.rot === 'rotate(' + m[1] + 'deg)', 'overlay shows "' + dom.dist + '" / "' + dom.label + '" / ' + dom.rot + ' == the last §HUD_CUE (' + last.replace(/^.*§HUD_CUE /, '') + ') · in the viewport ' + dom.inView);
@@ -101,21 +103,42 @@ let DBF = path.join(ROOT, DB); if (!fs.existsSync(DBF) || fs.statSync(DBF).size 
     for (let i = 0; i < 100 && tapped && !(await pg.evaluate(() => APP.findSelection().set !== window.__selTok)); i++) await sleep(150); await pg.evaluate(() => APP.findSelection().ready);
     await settleCam(pg); const sel2 = await guidsOf(pg), cen2 = centroid(sel2.guids), rp2 = await rawPose(pg), ex2 = expectOf(rp2, cen2), cue2 = await waitCue(pg, c => (c.label !== cue1.label || c.target.id !== cue1.target.id) && Math.abs(wrap(c.arrowDeg - ex2.arrow)) <= 0.15 && Math.abs(c.distanceM - ex2.dist) <= 0.15, 4000);
     ck('P6', tapped && sel2.guids.length > 0 && !!cue2 && cue2.label !== cue1.label && Math.abs(wrap(cue2.arrowDeg - ex2.arrow)) <= 0.15 && Math.abs(cue2.distanceM - ex2.dist) <= 0.15, 'tapped "' + c2.label + '" -> ' + sel2.guids.length + ' elements; cue ' + JSON.stringify(cue2 && { a: cue2.arrowDeg, d: cue2.distanceM, l: cue2.label }) + ' want ' + ex2.arrow.toFixed(2) + ' / ' + ex2.dist.toFixed(2) + ' (the first target was "' + cue1.label + '")');
-    // P7 walk mode: the real start, then a synthetic device turn (the sensor is the only thing simulated)
+    // P7 walk mode: the real start, then a synthetic device turn (the sensor is the only thing simulated). Step 1b: in walk mode the target is the NEAREST selected element (horizontal, SQL + maths over the selected guids), labelled by its class
+    const classWords = c => String(c || '').replace(/^Ifc/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim().split(/\s+/).slice(0, 3).join(' ');
+    const nearestOf = (guids, rp) => { let best = null; for (let i = 0; i < guids.length; i += 400) { const ch = guids.slice(i, i + 400), r = truth.exec('SELECT t.guid, t.center_x, t.center_y, t.center_z, m.ifc_class FROM element_transforms t JOIN elements_meta m ON m.guid = t.guid WHERE t.center_x IS NOT NULL AND t.center_y IS NOT NULL AND t.guid IN (' + ch.map(() => '?').join(',') + ')', ch)[0];
+      (r ? r.values : []).forEach(v => { const d = Math.hypot(v[1] - rp.px, v[2] - rp.py); if (!best || d < best.d) best = { guid: v[0], x: v[1], y: v[2], z: v[3], cls: v[4], d }; }); } return best; };
+    const walkNear = (cue, rp, guids, hudLog) => { const nb = nearestOf(guids, rp), ex = nb && expectOf(rp, nb), cen = centroid(guids), dc = Math.hypot(cen.x - rp.px, cen.y - rp.py);
+      const okN = !!cue && !!nb && cue.pose === 'walk' && cue.mode === 'nearest' && cue.target.kind === 'item' && cue.target.id === nb.guid && Math.abs(cue.distanceM - nb.d) <= 0.15 && Math.abs(wrap(cue.arrowDeg - ex.arrow)) <= 0.15 && cue.label === classWords(nb.cls) && /target=nearest/.test(hudLog || '');
+      return { okN, nb, dc, msg: 'walk: ' + guids.length + ' selected; nearest by SQL = ' + (nb && nb.guid.slice(0, 8)) + ' (' + (nb && nb.cls) + ', ' + (nb && nb.d.toFixed(2)) + ' m horizontal; the centroid is ' + dc.toFixed(2) + ' m away) · cue target ' + JSON.stringify(cue && cue.target) + ' mode ' + (cue && cue.mode) + ' label "' + (cue && cue.label) + '" (want "' + (nb && classWords(nb.cls)) + '") distanceM ' + (cue && cue.distanceM) + ' arrowDeg ' + (cue && cue.arrowDeg) + ' (want ' + (ex && ex.arrow.toFixed(2)) + ')' }; };
     let walkOk = false, walkMsg = 'not run';
-    if (!mut) {
+    if (!mut || /^(nearest3d|farthest)$/.test(mut)) {
       await pg.evaluate(() => { const p = document.getElementById('walk-anchor-prompt'); if (p) p.style.display = 'none'; APP.setWalkAnchor(); });
       await sleep(600);
       // software GL renders slowly with a big selection lit: the walk's quaternion is set per FRAME from the cached sensor event, so wait until the camera heading stops moving (3 equal reads) after each event
       const headOf = async () => { const r = await rawPose(pg); return Math.atan2(r.dx, -r.dz) * 180 / Math.PI; };
       const fire = async a => { await pg.evaluate(al => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: al, beta: 90, gamma: 0, absolute: false })), a); let prev = NaN, same = 0; for (let i = 0; i < 100 && same < 3; i++) { await sleep(300); const h = await headOf(); same = Math.abs(h - prev) < 0.01 ? same + 1 : 0; prev = h; } };
       await fire(10); await fire(30); await fire(100);
-      const rw1 = await rawPose(pg), exw1 = expectOf(rw1, cen2), cw1 = await waitCue(pg, c => c.pose === 'walk' && Math.abs(wrap(c.arrowDeg - exw1.arrow)) <= 1.5, 5000);
+      const rw1 = await rawPose(pg), s7 = await guidsOf(pg), cw1 = await waitCue(pg, c => c.pose === 'walk' && c.mode === 'nearest' && Math.abs(c.distanceM - (nearestOf(s7.guids, rw1) || { d: -9 }).d) <= 0.15, 5000);
       await fire(190);
-      const rw2 = await rawPose(pg), exw2 = expectOf(rw2, cen2), cw2 = await waitCue(pg, c => c.pose === 'walk' && Math.abs(wrap(c.arrowDeg - exw2.arrow)) <= 1.5, 5000), dh = wrap(exw2.head - exw1.head), da = cw1 && cw2 ? wrap(cw2.arrowDeg - cw1.arrowDeg) : NaN;
-      walkOk = rw1.walk && !!cw1 && !!cw2 && cw1.pose === 'walk' && Math.abs(wrap(cw1.arrowDeg - exw1.arrow)) <= 0.15 && Math.abs(wrap(cw2.arrowDeg - exw2.arrow)) <= 0.15 && Math.abs(dh) > 30 && Math.abs(wrap(da + dh)) <= 0.4;
-      walkMsg = 'walkModeActive ' + rw1.walk + ', pose=' + (cw1 && cw1.pose) + ' · device alpha 100 -> 190: camera heading ' + exw1.head.toFixed(1) + ' -> ' + exw2.head.toFixed(1) + ' (delta ' + dh.toFixed(1) + '), arrowDeg ' + (cw1 && cw1.arrowDeg) + ' -> ' + (cw2 && cw2.arrowDeg) + ' (delta ' + (isNaN(da) ? 'NaN' : da.toFixed(1)) + '), want ' + exw1.arrow.toFixed(2) + ' / ' + exw2.arrow.toFixed(2);
+      const rw2 = await rawPose(pg), exw1 = expectOf(rw1, nearestOf(s7.guids, rw1)), cw2 = await waitCue(pg, c => c.pose === 'walk' && Math.abs(wrap(c.arrowDeg - expectOf(rw2, nearestOf(s7.guids, rw2)).arrow)) <= 1.5, 5000);
+      const exw2 = expectOf(rw2, nearestOf(s7.guids, rw2)), dh = wrap(exw2.head - exw1.head), da = cw1 && cw2 ? wrap(cw2.arrowDeg - cw1.arrowDeg) : NaN;
+      const w1 = walkNear(cw1, rw1, s7.guids, hud.filter(l => /pose=walk/.test(l)).slice(-2).join(' ')), w2 = walkNear(cw2, rw2, s7.guids, hud.filter(l => /pose=walk/.test(l)).slice(-1).join(' '));
+      walkOk = rw1.walk && w1.okN && w2.okN && Math.abs(dh) > 30 && Math.abs(wrap(da + dh)) <= 0.4;
+      walkMsg = 'walkModeActive ' + rw1.walk + ' · device alpha 100 -> 190: heading ' + exw1.head.toFixed(1) + ' -> ' + exw2.head.toFixed(1) + ' (delta ' + dh.toFixed(1) + '), arrowDeg ' + (cw1 && cw1.arrowDeg) + ' -> ' + (cw2 && cw2.arrowDeg) + ' (delta ' + (isNaN(da) ? 'NaN' : da.toFixed(1)) + ' = -heading delta) · ' + w1.msg;
       ck('P7', walkOk, walkMsg);
+      // P10 walk mode + "Level 2" SAID through Talk: the selection becomes Level 2; the cue's target == the nearest Level 2 element by SQL + maths; the label names it; the camera-mode centroid is NOT the target
+      await pg.evaluate(() => window.__stub.cb.final('stop')); await pg.evaluate(() => { window.__selTok = APP.findSelection().set; }); await pg.evaluate(l => window.__stub.cb.final(l), c1.label);   // 'stop' first: the voice walk offers choices after every answer and hears only the offered one (NL_VOICE D2)
+      for (let i = 0; i < 100 && !(await pg.evaluate(() => APP.findSelection().set !== window.__selTok)); i++) await sleep(150); await pg.evaluate(() => APP.findSelection().ready); await settleCam(pg);
+      const s10 = await guidsOf(pg), rw3 = await rawPose(pg), nb3 = nearestOf(s10.guids, rw3), cw3 = await waitCue(pg, c => !!nb3 && c.pose === 'walk' && c.target.id === nb3.guid && Math.abs(c.distanceM - nb3.d) <= 0.15, 6000), w3 = walkNear(cw3, rw3, s10.guids, hud.filter(l => /pose=walk/.test(l)).slice(-1).join(' '));
+      ck('P10', rw3.walk && s10.guids.length > 0 && s10.label.replace(/^[A-Za-z_]+:/, '') === c1.label && w3.okN, 'walk mode, "' + c1.label + '" said: ' + w3.msg + ' (label of the selection "' + s10.label + '" is NOT the cue label)');
+      // P10b the HEIGHT must not matter: put the walk camera where a 3D rule would name ANOTHER element than the horizontal one (found in node over the same SQL centres: a grid of poses over the selection's extent at several heights), then the cue must still name the HORIZONTAL nearest
+      { const pts = []; for (let k = 0; k < s10.guids.length; k += 400) { const ch = s10.guids.slice(k, k + 400), r = truth.exec('SELECT guid, center_x, center_y, center_z FROM element_transforms WHERE center_x IS NOT NULL AND center_y IS NOT NULL AND guid IN (' + ch.map(() => '?').join(',') + ')', ch)[0]; (r ? r.values : []).forEach(v => pts.push({ g: v[0], x: v[1], y: v[2], z: v[3] || 0 })); }
+        const xs = pts.map(p => p.x), ys = pts.map(p => p.y), zs = pts.map(p => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), z0 = Math.min(...zs), z1 = Math.max(...zs);
+        const win = (px, py, pz) => { let h = null, t = null; for (const p of pts) { const d2 = Math.hypot(p.x - px, p.y - py), d3 = Math.hypot(p.x - px, p.y - py, p.z - pz); if (!h || d2 < h.d) h = { g: p.g, d: d2 }; if (!t || d3 < t.d) t = { g: p.g, d: d3 }; } return { h, t }; };
+        let pick = null; for (const pz of [z1 + 6, z0 - 6, (z0 + z1) / 2]) { for (let a = 0; a <= 8 && !pick; a++) for (let b = 0; b <= 8 && !pick; b++) { const px = x0 - 6 + (x1 - x0 + 12) * a / 8, py = y0 - 6 + (y1 - y0 + 12) * b / 8, w = win(px, py, pz); if (w.h.g !== w.t.g) pick = { px, py, pz, w }; } if (pick) break; }
+        if (pick) await pg.evaluate(p => { const c = APP.ifc2three(p.px, p.py, p.pz); APP.camera.position.set(c.x, c.y, c.z); APP.camera.updateMatrixWorld(); }, pick);
+        await sleep(300); const rp4 = await rawPose(pg), nb4 = nearestOf(s10.guids, rp4), t34 = (() => { let b = null; pts.forEach(p => { const d = Math.hypot(p.x - rp4.px, p.y - rp4.py, p.z - rp4.pz); if (!b || d < b.d) b = { g: p.g, d }; }); return b; })(), cw4 = await waitCue(pg, c => !!nb4 && c.pose === 'walk' && c.target.id === nb4.guid && Math.abs(c.distanceM - nb4.d) <= 0.15, 6000), w4 = walkNear(cw4, rp4, s10.guids, hud.filter(l => /pose=walk/.test(l)).slice(-1).join(' '));
+        ck('P10b', !!pick && !!nb4 && !!t34 && nb4.guid !== t34.g && w4.okN && cw4.target.id !== t34.g, 'walk camera placed at IFC (' + (pick && [pick.px, pick.pz].map(v => v.toFixed(1)).join(', z ')) + '): the HORIZONTAL nearest is ' + (nb4 && nb4.guid) + ' (' + (nb4 && nb4.d.toFixed(2)) + ' m), a 3D rule would name ' + (t34 && t34.g) + ' (' + (t34 && t34.d.toFixed(2)) + ' m in 3D) -> different ' + (nb4 && t34 && nb4.guid !== t34.g) + ' · ' + w4.msg); }
     }
     // P8 perf + errors
     const st = await pg.evaluate(() => APP.hudCueStats());
@@ -147,7 +170,7 @@ let DBF = path.join(ROOT, DB); if (!fs.existsSync(DBF) || fs.statSync(DBF).size 
   const R0 = await drive(null);
   const failedBase = R0.filter(r => !r[1]).length + base1.filter(x => !x).length + (perfOk ? 0 : 1);
   // ---- red controls ----
-  let redOk = 0; const REDS = [['headSign', 'heading sign flipped (served hud_cue.js)', ['P2', 'P3a', 'P3b', 'P3c']], ['firstOnly', 'centroid = the first selected element only', ['P2']]];
+  let redOk = 0; const REDS = [['headSign', 'heading sign flipped (served hud_cue.js)', ['P2', 'P3a', 'P3b', 'P3c']], ['firstOnly', 'centroid = the first selected element only', ['P2']], ['nearest3d', 'nearest computed in 3D (height counted)', ['P7', 'P10', 'P10b']], ['farthest', 'the FARTHEST selected element instead of the nearest', ['P7', 'P10', 'P10b']]];
   for (const [mut, what, ids] of REDS) { const Rm = await drive(mut), red = Rm.filter(r => ids.includes(r[0]) && !r[1]).map(r => r[0]); const det = red.length > 0; if (det) redOk++;
     S((det ? 'PASS' : 'FAIL') + ' RED ' + mut + ' (' + what + '): ' + (det ? 'FAILS as it must — ' + red.join(',') + ' red' : 'the probe stayed GREEN on ' + ids.join('/') + ': it cannot see this defect')); }
   const checks = R0.length + base1.length + 1, verdict = checks < 15 ? 'INCONCLUSIVE' : (failedBase || redOk < REDS.length) ? 'FAIL' : 'PASS';

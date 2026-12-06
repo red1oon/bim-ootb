@@ -15,15 +15,17 @@ let MUT = null, MUTAPPLIED = false; const MUTS = {   // source mutants of the SE
   catWrong: [["o.mut === 'catWrong' ?", 'true ?']],   // a spoken category runs the FIRST category instead of the one named
   noGate: [["o.mut !== 'noGate'", 'false'], ["armed === low(x.t) || o.mut === 'noGate'", 'true']],  // the push without the gate
   noSelect: [["if (ans && ans.guids && ans.guids.length && o.select && o.mut !== 'noSelect')", 'if (false)']],   // Talk film finding 2: "show doors" selects and frames nothing again
+  followStays: [["if (o.mut !== 'followStays') follow = [];", '']],   // D-A: the follow-up phrases never leave the grammar
+  noLast: [["_dq.ctx.last = _lastCarry();", '_dq.ctx.last = null;']],   // D-A: Find never hands the decoder its last answered plan
   oldFit: [["need = Math.max(need, FIT_PAD * Math.abs(c.dot(right)) / tanH - f, FIT_PAD * Math.abs(c.dot(up)) / tanV - f);", 'need = Math.max(need, FIT_PAD * Math.abs(c.dot(right)) / tanH, FIT_PAD * Math.abs(c.dot(up)) / tanV);']] };   // Talk film finding 6: the fit ignores each corner's depth (the old centre cross-section) so the near corners leave the frame
-const MUTFILE = { oldFit: /\/viewer\/nf_room\.js$/ };   // the served file a mutant edits (default: find_talk.js)
+const MUTFILE = { oldFit: /\/viewer\/nf_room\.js$/, noLast: /\/viewer\/find_ask\.js$/ };   // the served file a mutant edits (default: find_talk.js)
  const S = m => { out.push(m); console.log(m); }, sleep = ms => new Promise(r => setTimeout(r, ms));
 let fail = 0, checks = 0; const ck = (id, ok, m) => { checks++; if (!ok) fail++; S((ok ? 'PASS ' : 'FAIL ') + id + ' ' + m); return ok; };
 const INIT = () => {   // the test seam: a stub recogniser engine + a recording speaker
   window.__said = []; window.__cancels = 0; window.__stub = { listening: false, cb: null };
   const say = t => { window.__said.push(t); return Promise.resolve(); }; say.cancel = () => { window.__cancels++; };   // NL_VOICE Part D D7: the speaker's cancel is the seam's too
   window.__findTalkTest = { walkWait: 600000, say,
-    engine: { name: 'stub', prepare: async () => true, start: async o => { window.__stub.cb = o; window.__stub.listening = true; }, stop() { window.__stub.listening = false; }, setPhrases: async () => {}, level: () => 0.5 + 0.4 * Math.sin(performance.now() / 90) } };
+    engine: { name: 'stub', prepare: async () => true, start: async o => { window.__stub.cb = o; window.__phr = o.phrases; window.__stub.listening = true; }, stop() { window.__stub.listening = false; }, setPhrases: async p => { window.__phr = p; }, level: () => 0.5 + 0.4 * Math.sin(performance.now() / 90) } };
 };
 (async () => {
   const srv = http.createServer((q, r) => { const p = decodeURIComponent(q.url.split('?')[0]); let f = path.join(ROOT, p);
@@ -130,7 +132,7 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
   //         same guid set, same bar text, same cost text, same tooltip (0 mismatches of N); the spoken sentence == "<head>: <n> elements, cost <cost>." built here from the bar's DOM text
   //   P11c  "send to ERP" → the gate line, 0 `§PROJ_PUSH project=` lines; "yes" → exactly 1 + the page's status / link said; again → the prompt, "no" → still 1; again + "yes" → 2
   const mkPage = async () => { const c = await br.newContext({ viewport: { width: 800, height: 520 }, serviceWorkers: 'block' }); await c.addInitScript(INIT); const g = await c.newPage(), pl = [], er = [];
-    g.on('console', m => { const t = m.text(); if (/§PROJ_PUSH|§FIND_MULTISEL|§FIND_TALK (category|push|gate|bar)|§NL_VOICE confirm/.test(t)) pl.push(t); }); g.on('pageerror', e => er.push(String(e.message))); g.on('dialog', d => d.dismiss());
+    g.on('console', m => { const t = m.text(); if (/§PROJ_PUSH|§FIND_MULTISEL|§FIND_TALK (category|push|gate|bar|follow)|§ASK_FOLLOW|§NL_VOICE confirm/.test(t)) pl.push(t); }); g.on('pageerror', e => er.push(String(e.message))); g.on('dialog', d => d.dismiss());
     await g.goto(o + '/viewer/viewer.html?db=' + DB, { waitUntil: 'domcontentloaded', timeout: 120000 });
     for (let i = 0; i < 3000; i++) { if (await g.evaluate(() => !!(window.APP && APP.guidMap && Object.keys(APP.guidMap).length > 0 && APP.streaming === false)).catch(() => false)) break; await sleep(100); }
     await g.evaluate(() => APP.openFindPanel('')); for (let i = 0; i < 150 && !(await g.evaluate(() => !!document.getElementById('find-mode-ask'))); i++) await sleep(200);
@@ -242,6 +244,34 @@ const INIT = () => {   // the test seam: a stub recogniser engine + a recording 
   for (const [mut, id, what] of [['noSelect', 'P15', '"show doors" selects and frames nothing'], ['oldFit', 'P16', 'the fit ignores each corner\'s depth (the old centre cross-section)']]) { MUT = mut; MUTAPPLIED = false;
     const R = await p15(); const bad = id === 'P15' ? judge15(R) : judge16(R); const det = MUTAPPLIED && bad.length > 0; checks++; if (!det) fail++;
     S((det ? 'PASS' : 'FAIL') + ' RED ' + id + '-' + mut + ' (' + what + '): mutant applied ' + MUTAPPLIED + ' · the probe ' + (det ? 'FAILS as it must — ' + bad.slice(0, 2).join(' | ') : 'did NOT detect it (the probe judged nothing)')); MUT = null; }
+  // ── P18 (D-A, prompts/NLP_GUIDED_CATEGORIES.md "D-A", on the REAL page): Find holds the last answered question; "and on <storey>" is in the recogniser's list ONLY right after a count ──
+  //    ISSUE: "how many doors" then "and on level 2" was refused in Find. The list the recogniser is handed is read raw from the stub engine (start / setPhrases), the answer from the live card and SQL.
+  const p18 = async () => { const P = await mkPage(), g = P.g, R = {};
+    const said = () => g.evaluate(() => window.__said.slice()), fu = () => g.evaluate(() => (window.__phr || []).filter(t => /^and on /.test(t)));
+    const sayW = async (t, re, stopFirst) => { if (stopFirst !== false) await g.evaluate(() => window.__stub.cb.final('stop')); await g.evaluate(() => { window.__said.length = 0; }); await g.evaluate(l => window.__stub.cb.final(l), t);
+      for (let i = 0; i < 400 && !(await g.evaluate(r => window.__said.some(x => new RegExp(r).test(x)), re)); i++) await sleep(150); return said(); };
+    const waitFu = async want => { let r = []; for (let i = 0; i < 60; i++) { r = await fu(); if (!!r.length === want) break; await sleep(150); } return r; };
+    R.start = (await fu()).length; await sayW('show doors', '^Showing '); R.afterList = (await waitFu(false)).length;
+    R.saidCount = (await sayW('how many doors', '^There are')).find(x => /^There (are|is) /.test(x)); R.after = await waitFu(true);
+    R.storeys = await g.evaluate(() => APP._askTalk.ctx().storeys.filter(s => !/unknown/i.test(s)).map(s => 'and on ' + s.toLowerCase()));
+    R.saidFollow = (await sayW('and on level two', 'follow-up of', false)).find(x => /follow-up of/.test(x)); R.card = await g.evaluate(() => { const c = [...document.querySelectorAll('.ask-card')].pop(); return c ? c.textContent : null; });
+    R.sql = await g.evaluate(() => { const cls = APP.db.exec('SELECT DISTINCT ifc_class FROM elements_meta')[0].values.map(x => x[0]).filter(c => BimDecoder.noun(c) === 'doors'); return APP.db.exec("SELECT COUNT(*) FROM elements_meta WHERE storey = 'Level 2' AND ifc_class IN (" + cls.map(c => "'" + c + "'").join(',') + ')')[0].values[0][0]; });
+    R.afterFollow = (await waitFu(true)).length;   // a follow-up is itself a count: the moment goes on
+    const c0 = P.pl.filter(l => /§FIND_TALK category/.test(l)).length; await sayW('Level 2', 'elements|selected'); await g.evaluate(() => APP.findSelection().ready); R.cat = P.pl.filter(l => /§FIND_TALK category/.test(l)).slice(c0); R.afterCat = (await waitFu(false)).length;
+    R.last = P.pl.filter(l => /§ASK_FOLLOW/.test(l)).slice(-3); R.er = P.er.length; await P.c.close(); return R; };
+  const judge18 = R => { const bad = [], n = Number((/(\d[\d,]*) doors/.exec(R.saidFollow || '') || [])[1] || NaN);
+    if (R.start !== 0) bad.push('at start the list holds ' + R.start + ' follow-up phrases'); if (R.afterList !== 0) bad.push('after "show doors" ' + R.afterList);
+    if (!R.after || R.after.length !== R.storeys.length || !R.storeys.every(t => R.after.indexOf(t) >= 0)) bad.push('right after the count the list holds ' + JSON.stringify(R.after) + ' want every storey ' + JSON.stringify(R.storeys));
+    if (!(n === R.sql && R.sql > 0) || !/Level 2/.test(R.saidFollow || '') || !/\(follow-up of how many doors\)/.test(R.saidFollow || '')) bad.push('the follow-up said ' + JSON.stringify(R.saidFollow) + ' want ' + R.sql + ' doors on Level 2 with "(follow-up of how many doors)"');
+    if (!/follow-up of: /.test(R.card || '') || !new RegExp('(^|[^0-9,])' + R.sql + '([^0-9,]|$)').test(R.card || '')) bad.push('the answer card does not carry the count ' + R.sql + ' with the decoder\'s own follow-up statement: ' + JSON.stringify((R.card || '').slice(0, 140)));
+    if (R.afterFollow !== R.storeys.length) bad.push('after the follow-up the moment did not go on: ' + R.afterFollow);
+    if (R.cat.length !== 1 || !/category "Level 2" mode=storey/.test(R.cat[0] || '')) bad.push('"Level 2" said afterwards was not the category select: ' + JSON.stringify(R.cat)); if (R.afterCat !== 0) bad.push('after the category ' + R.afterCat + ' follow-up phrases remain');
+    return bad; };
+  { const R = await p18(); S('§PROBE P18 start ' + R.start + ' · after "show doors" ' + R.afterList + ' · after "how many doors" ' + JSON.stringify(R.saidCount) + ' list holds ' + (R.after && R.after.length) + ' of ' + (R.storeys && R.storeys.length) + ' storeys (' + JSON.stringify((R.after || []).slice(0, 4)) + ') · "and on level two" said ' + JSON.stringify(R.saidFollow) + ' · SQL doors on Level 2 ' + R.sql + ' · card ' + JSON.stringify((R.card || '').slice(0, 120)) + ' · after the follow-up ' + R.afterFollow + ' · "Level 2" -> ' + JSON.stringify(R.cat) + ' then ' + R.afterCat + ' · ' + JSON.stringify(R.last));
+    const b18 = judge18(R); ck('P18', !b18.length && R.er === 0, 'D-A on the real page: "how many doors" -> the recogniser is handed ' + (R.after && R.after.length) + ' "and on <storey>" phrases (none at start, none after "show doors", none after the category) · "and on level two" -> ' + (R.saidFollow || 'REFUSED') + ' == SQL ' + R.sql + ' · a bare "Level 2" is the category select · ' + b18.join(' | ')); }
+  for (const [mut, what] of [['noLast', 'Find never hands the decoder its last answered plan (find_ask.js)'], ['followStays', 'the follow-up phrases never leave the grammar (find_talk.js)']]) { MUT = mut; MUTAPPLIED = false;
+    const R = await p18(); const bad = judge18(R); const det = MUTAPPLIED && bad.length > 0; checks++; if (!det) fail++;
+    S((det ? 'PASS' : 'FAIL') + ' RED P18-' + mut + ' (' + what + '): mutant applied ' + MUTAPPLIED + ' · the probe ' + (det ? 'FAILS as it must — ' + bad.slice(0, 2).join(' | ') : 'did NOT detect it (the probe judged nothing)')); MUT = null; }
   // P12-P14 (NL_VOICE Part D, on the REAL page with the stub engine): D3 the miss line is SHOWN (#find-talk-line) and SPOKEN · D8 audio-only folds back to the pill BEFORE the stop line is spoken and shown · D7 a press cuts the speech, a hold listens, release sends
     const dBlock = async () => { const P = await mkPage(); const g = P.g;
     for (let i = 0; i < 100 && !(await g.evaluate(() => window.__stub.listening)); i++) await sleep(100);   // mkPage already tapped the pill: the mic is ON

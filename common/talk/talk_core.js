@@ -76,6 +76,8 @@
     if (d.kind === 'qto') { if (none) return 'No take-off rows for ' + pl(parts[0]) + where + '.'; var u = (/^[\d][\d,.]*\s*(\S+)/.exec(head) || [])[1] || ''; return 'The ' + nouns + where + ' total ' + num + (UNIT_WORD[u] ? ' ' + UNIT_WORD[u] : u ? ' ' + u : '') + '.'; }
     return null;
   }
+  // D-A (prompts/NLP_GUIDED_CATEGORIES.md "D-A"): the question a decoder plan FOLLOWS UP, in the decoder's OWN words (decoder.js appends ' (follow-up of: <desc>)' to a follow-up plan's desc); null = a first question
+  function followOf(d) { var m = d && /\(follow-up of: ([^)]+)\)/.exec(String(d.desc || '')); return m ? m[1].trim() : null; }
   function firstClause(t) { if (!String(t || '').trim()) return null; return String(t || '').split(/\s+—\s+|\.\s/)[0].replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.?$/, '.'); }
       function capWords(t) { var w = String(t).split(/\s+/); return w.length <= SAY_MAX ? t : w.slice(0, SAY_MAX).join(' ').replace(/[,;:]$/, '') + '.'; }
   function sayOf(t) {   // ONE short sentence for a reply turn, from the turn's own fields (no new fact, no new number); null = nothing to say
@@ -111,7 +113,7 @@
   }
   // NL_VOICE Part D D8: the two lines of the twice-close, spoken AND shown on every surface (typed or spoken); ONE definition
   var CLOSE_ARMED_TEXT = 'Say shutdown again to close everything.', CLOSE_GO_TEXT = 'Closing everything.';
-  var api = { CLOSE_ARMED_TEXT: CLOSE_ARMED_TEXT, CLOSE_GO_TEXT: CLOSE_GO_TEXT, setKey: setKey, keyOf: keyOf, sentenceOf: sentenceOf, sayOf: sayOf, firstClause: firstClause, capWords: capWords, elementsOf: elementsOf, narrowTerms: narrowTerms, bandHue: bandHue, KEYS: KEYS, CLOSE_MS: CLOSE_MS, keywordOf: keywordOf, closer: closer, choicesLine: choicesLine, SAY_MAX: SAY_MAX, numberTerm: numberTerm, NUMBER_GRAMMAR: NUMBER_GRAMMAR };
+  var api = { CLOSE_ARMED_TEXT: CLOSE_ARMED_TEXT, CLOSE_GO_TEXT: CLOSE_GO_TEXT, setKey: setKey, keyOf: keyOf, sentenceOf: sentenceOf, followOf: followOf, sayOf: sayOf, firstClause: firstClause, capWords: capWords, elementsOf: elementsOf, narrowTerms: narrowTerms, bandHue: bandHue, KEYS: KEYS, CLOSE_MS: CLOSE_MS, keywordOf: keywordOf, closer: closer, choicesLine: choicesLine, SAY_MAX: SAY_MAX, numberTerm: numberTerm, NUMBER_GRAMMAR: NUMBER_GRAMMAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.TalkCore = api;
 })(typeof window !== 'undefined' ? window : null);

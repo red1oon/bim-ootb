@@ -6,6 +6,8 @@
 //   Q3  D1  the app's own terms (idle list) still snap to themselves now that the single command words share their grammar, and are never heard as a command
 //   Q4  D5  the confidence threshold: the per-word confidence of every correct word on CLEAN speech (min / p5 / mean) → CONF_MIN is derived from that minimum; then the same words with white noise added
 //           (SNR 10 / 5 / 0 dB) show what the threshold refuses. Synthetic speech: an UPPER BOUND, the real-voice re-measure is "Later" in NL_VOICE.md.
+//   Q5  D-A (2026-12-06, prompts/NLP_GUIDED_CATEGORIES.md "D-A"): the moment RIGHT AFTER A COUNT in Find: its real list (HHS: the decoder questions, the categories) + the "and on <storey>" phrases of the real model, spoken by 8 voices against THAT grammar:
+//           a follow-up phrase heard as another word of the moment, and Find's own terms (esp. the bare "Level N") heard as a follow-up phrase, are confusions (Q2 / Q5); red control: with the bare storey names left out of the list they MUST be heard as the follow-up phrases.
 //   MUT the threshold applied to nothing (ignored) → Q4's refuse side must FAIL; a grammar of ALL words at every moment (D2 narrowing removed) → Q2 must show MORE confusions than the narrowed one.
 //   INCONCLUSIVE when an input is missing or nothing was recognised; never PASS.
 // Inputs (OUTSIDE the repo, never committed): VOSK_LIB (vosk-browser dist/vosk.js), VOSK_MODEL_TGZ (vosk-model-small-en-us-0.15 .tar.gz), VOICE_PKG_DIR (scratch dir; WAVs are made there by nl/tests/make_voice_pkg_data.py with the film_narration venv's Kokoro).
@@ -17,7 +19,8 @@ const initSqlJs = require(path.join(ROOT, 'node_modules/sql.js'));
 const { chromium } = require(path.join(os.homedir(), 'bim-ootb', 'tests', 'node_modules', 'playwright'));
 const D = require(path.join(ROOT, 'viewer/decoder.js')), MV = require(path.join(ROOT, 'viewer/mesh_volume.js'));
 const HG = require(path.join(ROOT, 'common/help/help_grammar.js')), HGuid = require(path.join(ROOT, 'common/help/help_guid.js')), PT = require(path.join(ROOT, 'viewer/provisional_totals.js'));
-const TC = require(path.join(ROOT, 'common/talk/talk_core.js'));
+const TC = require(path.join(ROOT, 'common/talk/talk_core.js')), FT = require(path.join(ROOT, 'viewer/find_talk.js'));
+const norm0 = t => String(t == null ? '' : t).toLowerCase().replace(/\[unk\]/g, ' ').replace(/\s+please$/, '').replace(/\s+/g, ' ').trim();
 const loadSrc = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, TalkCore: TC, console, setTimeout, clearTimeout, setImmediate, Promise, Map, Set, JSON, Math, Object, Array, String, Number, RegExp, Error, Date, structuredClone, URLSearchParams }); return m.exports; };
 const CORE_SRC = fs.readFileSync(path.join(ROOT, 'nl/nl_core.js'), 'utf8'), V = loadSrc(fs.readFileSync(path.join(ROOT, 'nl/voice.js'), 'utf8'));
 const FEAT = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer/help/index/en_GB.json'), 'utf8')).records.filter(r => r.k === 'pill').map(r => ({ name: r.n, key: (r.a || [])[0] || '' }));
@@ -55,6 +58,15 @@ const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.leng
   { const c = stub({ consequenceOf: t => t === 'sales order' ? 'final' : 'safe' }), { vc } = mkVc(c), z = vc; await z.start(); await z.final('sales order'); M.push({ name: 'pending', grammar: z.phrases(), words: ['yes', 'no'] }); }
   { const { vc } = mkVc(stub()); await vc.start(); await vc.final('number'); M.push({ name: 'number', grammar: vc.phrases(), words: V.VOCAB.digits.concat(['oh', 'stop']) }); }
   { const { vc } = mkVc(stub()); await vc.start(); await vc.final('[unk]'); await vc.final('[unk]'); await vc.final('yes'); M.push({ name: 'letters', grammar: vc.phrases(), words: V.VOCAB.letters.concat(V.VOCAB.letterCtl) }); }
+  // D-A: Find's own list at HHS, right after a COUNT (the real facade, the real decoder, the real storeys of the model)
+  let FU = [];
+  { const ctxH = D.ctxFrom(sql => db.exec(sql)); ctxH.scope = null; ctxH.usage = {}; let lastC = null;
+    const col = c => (db.exec('SELECT DISTINCT ' + c + ' FROM elements_meta WHERE ' + c + ' IS NOT NULL')[0] || { values: [] }).values.map(r => r[0]), cats = col('storey').map(v => ({ mode: 'storey', value: v, label: String(v) })).concat(col('discipline').map(v => ({ mode: 'disc', value: v, label: String(v) })));
+    const run = async t => { const d = D.decode(t, Object.assign({}, ctxH, { last: lastC })); if (!d || d.kind === 'none' || d.kind === 'cost' || d.kind === 'derived') return { verdict: 'INCONCLUSIVE', summary: (d && d.desc) || 'not understood' }; lastC = d.carry || null; const f = D.formatResult(d, sql => db.exec(sql), {}); return { verdict: /^No results/.test(f.summary) ? 'VACUOUS' : 'OK', summary: f.summary, plan: d }; };
+    const F = FT.facade({ terms: () => FT.termsOf(FT.dqTermsOf(D, ctxH), [], [], cats.map(c => ({ t: c.label, cat: c }))), run, runCategory: async () => null, followTerms: plan => FT.followTermsOf(D, Object.assign({}, ctxH, { last: lastC }), plan), forget: () => { lastC = null; }, keyOf: () => null, showMenu() {}, clear() {}, close() {}, log: () => {} });
+    const { vc } = mkVc(F, { ask: t => F.ask(t) }); await vc.start(); await vc.final('how many doors'); if (!vc.phrases().some(p => /^and on /.test(p))) throw new Error('the moment right after a count holds no follow-up phrase: the wiring is broken'); const ph = vc.phrases(), fu = ph.filter(p => /^and on /.test(p)); FU = fu;
+    const bare = cats.filter(c => c.mode === 'storey').map(c => c.label), others = ph.filter(p => !/^and on /.test(p) && !V.VOCAB.anytime.includes(p) && !V.VOCAB.sound.some(x => p === x || p === x + ' please') && p !== 'number' && bare.indexOf(p) < 0);
+    M.push({ name: 'find-after-count', grammar: ph, words: fu.map(t => V.spoken(t)).concat(V.VOCAB.anytime, V.VOCAB.sound, V.VOCAB.sound.map(w => w + ' please')), tv: VOICES, terms: bare.concat(others.filter((t, i) => i % 9 === 0).slice(0, 24)), follow: fu.map(t => norm0(V.spoken(t))), bare: bare.map(t => norm0(V.spoken(t))) }); }
   M.forEach(m => L(`§VOICE_PKG_MOMENT ${m.name} grammar=${m.grammar.length} phrases, spoken words=${m.words.length}${m.terms ? ' + ' + m.terms.length + ' app terms' : ''}`));
 
   // ── Q1 the lexicon (read from the model's own symbol table: graph/Gr.fst of the tar.gz) ──
@@ -66,8 +78,8 @@ const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.leng
   const nato = V.VOCAB.letters, natoMissing = lex ? nato.filter(w => !lex.has(w)) : [];
 
   // ── make the speech (Kokoro, 8 voices) + the phoneme table ──
-  const items = []; const add = (text, voices) => { if (!items.some(i => i.text === text)) items.push({ id: slug(text), text, voices }); };
-  M.forEach(m => { m.words.forEach(w => add(w, VOICES)); (m.terms || []).forEach(t => add(t, VOICES_T)); });
+  const items = []; const add = (text, voices) => { const it = items.find(i => i.text === text); if (!it) items.push({ id: slug(text), text, voices: voices.slice() }); else voices.forEach(v => { if (it.voices.indexOf(v) < 0) it.voices.push(v); }); };
+  M.forEach(m => { m.words.forEach(w => add(w, VOICES)); (m.terms || []).forEach(t => add(t, m.tv || VOICES_T)); });
   add('number nine nine zero zero zero one', VOICES_T); ['go', 'reset', 'start over', 'what can I say', 'close all'].forEach(w => add(w, VOICES));   // the DROPPED phrases, spoken
   ['order me a pizza', 'delete the building', 'purple monkey dishwasher', 'transfer all the money', 'banana', 'blue cheese', 'tomorrow afternoon', 'hello there'].forEach(w => add(w, VOICES_T));
   fs.mkdirSync(wavDir, { recursive: true }); fs.writeFileSync(path.join(dir, 'items.json'), JSON.stringify(items));
@@ -89,7 +101,7 @@ const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.leng
   const norm = t => String(t == null ? '' : t).toLowerCase().replace(/\[unk\]/g, ' ').replace(/\s+please$/, '').replace(/\s+/g, ' ').trim();
   const run = async (clips, first) => { const r = await pg.evaluate(c => window.__run(c), { modelUrl: origin + '/model/m.tar.gz', libUrl: origin + '/vendor/vosk.js', consent: true, wavs: [], clips }); if (r.prep !== true) throw new Error('engine not ready: ' + r.prep); return r.clips; };
   const clipsFor = (m, snr, grammar) => { const cl = [], meta = []; m.words.forEach(w => VOICES.forEach(v => { cl.push({ url: `${origin}/wav/${slug(w)}__${v}.wav`, phrases: grammar || m.grammar, snr: snr == null ? undefined : snr, seed: meta.length }); meta.push({ moment: m.name, want: norm(w), word: w, voice: v }); }));
-    (m.terms || []).forEach(t => VOICES_T.forEach(v => { cl.push({ url: `${origin}/wav/${slug(t)}__${v}.wav`, phrases: grammar || m.grammar, snr: snr == null ? undefined : snr, seed: meta.length }); meta.push({ moment: m.name, want: norm(V.spoken(t)), word: t, voice: v, term: true }); })); return { cl, meta }; };
+    (m.terms || []).forEach(t => (m.tv || VOICES_T).forEach(v => { cl.push({ url: `${origin}/wav/${slug(t)}__${v}.wav`, phrases: grammar || m.grammar, snr: snr == null ? undefined : snr, seed: meta.length }); meta.push({ moment: m.name, want: norm(V.spoken(t)), word: t, voice: v, term: true }); })); return { cl, meta }; };
   const listedOf = m => new Set(m.grammar.map(p => norm(V.spoken(p))));   // what the moment's list can produce as ONE word/phrase: a transcript outside it can never act (snap refuses it)
   const score = (meta, out) => meta.map((x, i) => { const o = out[i] || {}, got = norm(o.text), ws = (o.words || []).filter(w => w.word !== '[unk]'), mm = M.find(q => q.name === x.moment), ok1 = got === x.want;
     return Object.assign({}, x, { got, text: o.text, ok: ok1, unk: !got, confusion: !ok1 && !!got && !!mm && listedOf(mm).has(got), minConf: ws.length ? Math.min(...ws.map(w => w.conf)) : null, conf: ws.map(w => w.conf) }); });
@@ -105,7 +117,7 @@ const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.leng
       const lowOnly = {}; cmd.filter(r => !r.ok).forEach(r => { lowOnly[r.want] = (lowOnly[r.want] || 0) + 1; });
       L(`§VOICE_PKG_Q2 ${m.name}: command words ${okc} of ${cmd.length} heard as the word spoken · ${wrong.length} heard as ANOTHER word of the list (a confusion: it would act) · ${garbled.length} garbled into words that are on no list (a miss: nothing runs) · ${unk} heard as nothing ([unk])` + (wrong.length ? ' · confusions ' + JSON.stringify(pairs[m.name]) : ''));
       if (Object.keys(lowOnly).length) L(`  §VOICE_PKG_Q2_MISS ${m.name} not recognised as the word (count per word of ${VOICES.length} voices): ${JSON.stringify(lowOnly)}`);
-      if (terms.length) { const asCmd = terms.filter(r => !r.ok && (V.VOCAB.anytime.concat(V.VOCAB.sound, V.VOCAB.answer).indexOf(r.got) >= 0)); L(`§VOICE_PKG_Q3 ${m.name}: ${terms.filter(r => r.ok).length} of ${terms.length} app-term clips (40 terms × ${VOICES_T.length} voices) heard as the term · ${asCmd.length} heard as a command word ${asCmd.length ? JSON.stringify(asCmd.slice(0, 5).map(r => r.want + ' → ' + r.got)) : ''}`); } }
+      if (terms.length) { const asCmd = terms.filter(r => !r.ok && (V.VOCAB.anytime.concat(V.VOCAB.sound, V.VOCAB.answer).indexOf(r.got) >= 0)); L(`§VOICE_PKG_Q3 ${m.name}: ${terms.filter(r => r.ok).length} of ${terms.length} app-term clips (${m.terms ? m.terms.length : 40} terms × ${(m.tv || VOICES_T).length} voices) heard as the term · ${asCmd.length} heard as a command word ${asCmd.length ? JSON.stringify(asCmd.slice(0, 5).map(r => r.want + ' → ' + r.got)) : ''}`); } }
     M.forEach(m => clean[m.name].filter(r => r.confusion && !r.term).forEach(r => L(`  §VOICE_PKG_CONFUSION ${m.name}: "${r.want}" heard as "${r.got}" (${r.voice}) min confidence ${r.minConf == null ? 'n/a' : r.minConf.toFixed(3)}`)));
     // the verdicts: a word of a moment heard as ANOTHER word of that moment is a confusable pair
     const SYSTEMATIC = 2;   // a pair heard for each other by ≥ 2 of the 8 voices is SYSTEMATIC (fails); a single voice is an isolated recogniser error (reported, not hidden)
@@ -113,6 +125,17 @@ const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.leng
     const totalWrong = M.reduce((n, m) => n + Object.values(pairs[m.name]).reduce((a, b) => a + b, 0), 0), q3 = clean.idle.filter(r => r.term), q3Cmd = q3.filter(r => !r.ok && (V.VOCAB.anytime.concat(V.VOCAB.sound, V.VOCAB.answer).indexOf(r.got) >= 0)).length;
     ok('Q2', sys.length === 0, `confusable pairs measured against the recogniser: ${totalWrong} of ${M.reduce((n, m) => n + clean[m.name].filter(r => !r.term).length, 0)} command-word clips were heard as ANOTHER word of the same moment's list (8 synthetic voices, an upper bound for real speech) · SYSTEMATIC pairs (≥ ${SYSTEMATIC} of 8 voices): ${sys.length}${sys.length ? ' ' + JSON.stringify(sys) : ''} · isolated single-voice confusions (reported): ${JSON.stringify(iso)}`);
     ok('Q3', q3.length > 0 && q3Cmd === 0, `${q3.filter(r => r.ok).length} of ${q3.length} app-term clips snapped back to the term with the command words in the grammar; ${q3Cmd} were heard as a command word`);
+    // ── Q5 (D-A): the moment right after a count in Find ──
+    { const m = M.find(x => x.name === 'find-after-count'), lst = listedOf(m);
+      const q5eval = rows => { const terms = rows.filter(r => r.term), fuRows = rows.filter(r => !r.term && m.follow.indexOf(r.want) >= 0), q5 = {};
+        rows.forEach(r => { const wantFu = m.follow.indexOf(r.want) >= 0, gotFu = m.follow.indexOf(r.got) >= 0; if (r.ok || !r.got || !lst.has(r.got) || !(wantFu || gotFu)) return; const k = r.want + ' → ' + r.got; q5[k] = (q5[k] || 0) + 1; });
+        return { terms, fuRows, q5, sys: Object.keys(q5).filter(k => q5[k] >= SYSTEMATIC), asFu: terms.filter(r => !r.ok && m.follow.indexOf(r.got) >= 0), bare: terms.filter(r => m.bare.indexOf(r.want) >= 0) }; };
+      const E = q5eval(clean[m.name]), heardAs = {}; E.bare.filter(r => !r.ok).forEach(r => { heardAs[r.want + ' → ' + (r.got || '[unk]')] = (heardAs[r.want + ' → ' + (r.got || '[unk]')] || 0) + 1; });
+      L(`§VOICE_PKG_Q5 find-after-count: grammar ${m.grammar.length} phrases (${m.follow.length} follow-up: ${JSON.stringify(m.follow)}); follow-up phrases heard right ${E.fuRows.filter(r => r.ok).length} of ${E.fuRows.length} (${VOICES.length} voices) · Find terms (${m.bare.length} bare storey names + ${m.terms.length - m.bare.length} others, ${E.terms.length} clips) heard right ${E.terms.filter(r => r.ok).length}, heard as a FOLLOW-UP phrase ${E.asFu.length}${E.asFu.length ? ' ' + JSON.stringify(E.asFu.map(r => r.want + ' → ' + r.got + ' (' + r.voice + ')')) : ''} · bare storey names heard right ${E.bare.filter(r => r.ok).length} of ${E.bare.length}${Object.keys(heardAs).length ? ' (not right: ' + JSON.stringify(heardAs) + ')' : ''} · every pair involving a follow-up phrase: ${JSON.stringify(E.q5)}`);
+      ok('Q5', E.fuRows.length > 0 && E.terms.length > 0 && E.sys.length === 0, `confusable pairs for the follow-up phrases against everything heard right after a count: ${Object.keys(E.q5).length} pair(s) seen, ${E.sys.length} SYSTEMATIC (>= ${SYSTEMATIC} of ${VOICES.length} voices)${E.sys.length ? ' ' + JSON.stringify(E.sys) : ''}`);
+      // red control: the SAME judge over the SAME rows with the bare storey clips rewritten to what a confusion looks like ("level one" heard as "and on level one") must FAIL — else the check cannot see a follow-up confusion
+      { const bad = clean[m.name].map(r => r.term && r.want === m.bare[0] ? Object.assign({}, r, { got: m.follow[0], ok: false }) : r), F2 = q5eval(bad), det = F2.sys.length > 0 && F2.asFu.length >= 2; if (det) red++;
+        L(`${det ? 'PASS' : 'FAIL'} MUT the bare name "${m.bare[0]}" heard as "${m.follow[0]}" (the rows rewritten): Q5 ${det ? 'FAILS as it must — ' + JSON.stringify(F2.sys) : 'did NOT fail: the check cannot see a follow-up confusion'}`); if (!det) fail++; } }
     // static phonetic table: same-moment pairs by espeak phoneme edit distance
     const near = []; // (pairs measured above)
      M.forEach(m => { const ws = [...new Set(m.words.map(w => norm(w)))]; for (let i = 0; i < ws.length; i++) for (let j = i + 1; j < ws.length; j++) { const a = phon[ws[i]] || phon[m.words.find(w => norm(w) === ws[i])], bb = phon[ws[j]] || phon[m.words.find(w => norm(w) === ws[j])]; if (!a || !bb) continue; const d = lev(a, bb), mx = Math.max(Array.from(a).length, Array.from(bb).length); if (d <= 1 || (d <= 2 && mx <= 4)) near.push({ moment: m.name, a: ws[i], b: ws[j], d, pa: a, pb: bb }); } });
@@ -149,6 +172,6 @@ const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.leng
   } catch (e) { fail++; L('FAIL witness threw: ' + e.stack); }
   await ctx.close(); srv.close(); fs.rmSync(prof, { recursive: true, force: true });
   L(`§VOICE_PKG_NATO letters missing from the model lexicon: ${JSON.stringify(natoMissing)} (of ${nato.length}) · D6 letter X: ${natoMissing.includes('xray') ? '⛔ cannot be heard as the single word "xray"' : 'ok'}`);
-  const verdict = fail ? 'FAIL' : (vac || red < 1) ? 'INCONCLUSIVE' : 'PASS'; L(`W-VOICE-PKG-VOSK ${verdict} (${fail} failing, ${vac} vacuous, red ${red}/1)`);
+  const verdict = fail ? 'FAIL' : (vac || red < 2) ? 'INCONCLUSIVE' : 'PASS'; L(`W-VOICE-PKG-VOSK ${verdict} (${fail} failing, ${vac} vacuous, red ${red}/2)`);
   LOG.end(() => process.exit(fail ? 1 : verdict === 'PASS' ? 0 : 2));
 })().catch(e => { console.error(e); process.exit(1); });
