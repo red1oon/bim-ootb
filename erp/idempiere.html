@@ -885,7 +885,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
 <script src="crud_core.js?v=0986eb94"></script>
 <script src="ledger_core.js?v=b7e05be4"></script>
-<script src="crud_overlay.js?v=28f52774"></script>
+<script src="crud_overlay.js?v=b338d7f6"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
@@ -1340,9 +1340,27 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var cl = SES.listClients(db).filter(function (c) { return String(c.id) === clientParam || (c.name || '').toLowerCase().indexOf(String(clientParam).toLowerCase()) >= 0; })[0];
       if (cl) { _loginClient = cl; console.log('§IDEMPIERE login-client-preselect ' + cl.name + '(' + cl.id + ')'); }
     }
+    var _loginFallback = function () { if (_loginClient) { $('idmp-login').style.display = 'flex'; loginStep1(); _syncPillStage(); } else showLogin('user'); };
     if (loginParam && _tryAutoLogin(loginParam)) { /* auto-login bypasses the picker */ }
-    else if (_loginClient) { $('idmp-login').style.display = 'flex'; loginStep1(); _syncPillStage(); }
-    else showLogin('user');
+    else if (_isDeepLink() && window.__crud && typeof window.__crud.withSidecar === 'function' && typeof window.__crud.deviceLogin === 'function') {
+      // owner 2026-12-06: "It should bypass if the local first already logged in." — a deep link (the viewer's push "open ↗", ?window=&record=) skips the login screen ONLY when this
+      //   device already has a signed-in ERP user (the ledger's own open ad_session row, ledger_core deviceLogin); nobody signed in → the login screen as before (no demo fallback).
+      window.__crud.withSidecar(function () { var dl = null; try { dl = window.__crud.deviceLogin(); } catch (e) { dl = null; } if (!_tryDeviceLogin(dl)) _loginFallback(); });
+    }
+    else _loginFallback();
+  }
+  function _isDeepLink() { var u = new URLSearchParams(location.search); return u.has('record') || u.has('window') || u.has('process'); }
+  // the device's signed-in user → that user, role and org (validated against the dictionary, as the login screen would); the deep link's own ?client= must be that user's client
+  function _tryDeviceLogin(dl) {
+    if (!dl || dl.actor == null) { console.log('§IDEMPIERE-DEVICELOGIN none -> login screen'); return false; }
+    if (_loginClient && dl.clientId != null && String(dl.clientId) !== String(_loginClient.id)) { console.log('§IDEMPIERE-DEVICELOGIN client mismatch device=' + dl.clientId + ' link=' + _loginClient.id + ' -> login screen'); return false; }
+    var m = SES.listUsers(db).filter(function (u) { return String(u.id) === String(dl.actor) && u.hasRoles; })[0]; if (!m) { console.log('§IDEMPIERE-DEVICELOGIN user ' + dl.actor + ' not found -> login screen'); return false; }
+    var roles = SES.rolesForUser(db, m.id), role = roles.filter(function (r) { return String(r.id) === String(dl.roleId); })[0] || null; if (!role) { console.log('§IDEMPIERE-DEVICELOGIN role ' + dl.roleId + ' not held -> login screen'); return false; }
+    var orgs = SES.orgsForRole(db, role.id), org = orgs.filter(function (o) { return String(o.id) === String(dl.orgId); })[0] || null; if (!org) { console.log('§IDEMPIERE-DEVICELOGIN org ' + dl.orgId + ' not allowed -> login screen'); return false; }
+    _loginUser = m; _session = SES.buildContext(db, m.id, { roleId: role.id, orgId: org.id }); if (!_session) return false;
+    $('idmp-login').style.display = 'none';
+    console.log('§IDEMPIERE-DEVICELOGIN user=' + m.name + ' role=' + role.id + ' org=' + org.id + ' session=' + dl.session + ' (bypassed the login screen)');
+    applySession(); return true;
   }
   function _tryAutoLogin(q) {
     var ql = String(q).toLowerCase();
