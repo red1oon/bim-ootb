@@ -49,20 +49,49 @@ for l in TL:
 taps = [l['t'] for l in TL if l['text'].startswith('§FILM_TAP') and l.get('page') == 'v']
 if FILM == 'A':
     ends = [l['t'] for l in TL if re.match(r'§FILM_TTS end "(?!Do you)', l['text']) and l['t'] > 0]; t_end = ends[-1]; base = [('v', 0.0, t_end)]   # the footage ends where the last ANSWER has been said; the offer the app starts right after it is not in the film
+elif FILM == 'M':
+    ends = [l['t'] for l in TL if re.match(r'§FILM_TTS end "(?!Do you)', l['text']) and l['t'] > 0]; t_end = [l['t'] for l in TL if l['text'].startswith('§FILM_TTS end "You\'re welcome')][-1]
+    mkp = marks('p'); t_open = max(t for t in taps if t < mkp['on']); t_v2 = [l['t'] for l in TL if l['text'] == '§FILM_PIECE v2'][0]
+    base = [('v', 0.0, t_open + 0.7), ('p', mkp['t0'], mkp['t0'] + 2.3), ('v', t_v2, t_end)]
 else:
     t_open = taps[-1]; mkp = marks('p'); base = [('v', 0.0, t_open + 0.7), ('p', mkp['t0'], mkp['t0'] + 2.3)]
+# Dead time is cut ONLY where (1) the page logged a main-thread stall (§FILM_STALL, >= 1 s) AND (2) the screencast itself is FROZEN there (frame-to-frame difference ~0). The first KEEP seconds of every frozen stretch stay, so every picture the page really
+#   painted is held for a moment: a camera fly-in that the slow software renderer painted as 25 frames 3 s apart reads as 25 real frames, not as a pause. Nothing that changes on screen is cut (the witness WC re-checks each cut on the take video).
+KEEP = 0.12; THR = 0.25
+def gray(page, ta, tb):
+    n = int(round((tb - ta) * FPS)); raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{VT[page](ta):.3f}', '-i', VID[page], '-frames:v', str(n), '-vf', f'fps={FPS},scale=96:54,format=gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
+    return np.frombuffer(raw, np.uint8).reshape(-1, 54, 96).astype(np.float32)
 pieces = []; cutlog = []
 for page, a0, b0 in base:
-    cur = a0
-    for sa, sb in sorted(s for s in stalls.get(page, []) if s[1] > a0 and s[0] < b0):
-        keep = KEEP_MIN
-        for c in cues:
-            ce = c[0] + real(c)
-            if c[0] <= sb and ce > sa: keep = max(keep, ce - sa + KEEP_PAD)
-        if sa + keep >= sb - 0.3 or sa + keep < cur: continue
-        pieces.append((page, cur, sa + keep)); cutlog.append((page, sa + keep, sb, sb - sa, keep)); cur = sb
+    cur = a0; st = sorted(s for s in stalls.get(page, []) if s[1] > a0 and s[0] < b0)
+    if not st: pieces.append((page, a0, b0)); continue
+    G = gray(page, a0, b0); d = np.abs(np.diff(G, axis=0)).mean(axis=(1, 2)); frozen = np.concatenate([[False], d <= THR])   # frozen[i] = frame i equals frame i-1
+    i = 0; cuts = []
+    while i < len(frozen):
+        if not frozen[i]: i += 1; continue
+        j = i
+        while j + 1 < len(frozen) and frozen[j + 1]: j += 1
+        r0, r1 = a0 + (i - 1) / FPS, a0 + (j + 1) / FPS   # the run of identical pictures: take times (frame i-1 .. j)
+        for sa, sb in st:
+            lo, hi = max(r0, sa) + KEEP, min(r1, sb)
+            if hi - lo < 0.3: continue
+            sub = [(lo, hi)]   # only SILENT time is cut: remove every stretch where a voice cue (its real clip length + 0.15 s) is playing, so no cue moves against another
+            for c in cues:
+                s0, s1 = c[0] - 0.05, c[0] + real(c) + 0.15; nxt = []
+                for x, y in sub:
+                    if s1 <= x or s0 >= y: nxt.append((x, y))
+                    else:
+                        if s0 > x: nxt.append((x, s0))
+                        if s1 < y: nxt.append((s1, y))
+                sub = nxt
+            for x, y in sub:
+                if y - x >= 0.3: cuts.append((x, y, sb - sa))
+        i = j + 1
+    for lo, hi, sl in sorted(cuts):
+        if lo < cur: continue
+        pieces.append((page, cur, lo)); cutlog.append((page, lo, hi, sl, KEEP)); cur = hi
     pieces.append((page, cur, b0))
-for page, cs, ce, sl, keep in cutlog: L(f'§FILM_CUT page={page} take {cs:.3f}-{ce:.3f}s ({ce - cs:.2f}s cut) = the tail of the logged stall of {sl:.2f}s; the first {keep:.2f}s of it are kept so the cue spoken inside it is heard in full')
+for page, cs, ce, sl, keep in cutlog: L(f'§FILM_CUT page={page} take {cs:.3f}-{ce:.3f}s ({ce - cs:.2f}s cut) = a frozen stretch of the screencast inside a logged stall of {sl:.2f}s; the first {keep:.2f}s of each such stretch are kept and no voice cue is ever inside a cut')
 N = sum(int(round((b - a) * FPS)) for _, a, b in pieces); P = f'{WORK}/p'; shutil.rmtree(P, ignore_errors=True); os.makedirs(P); idx = 0; pmap = []
 for page, a, b in pieces:
     n = int(round((b - a) * FPS)); tmp = f'{WORK}/_pc'; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
@@ -105,7 +134,7 @@ for i in range(nCl):
         for j, l2 in enumerate(wrap(d, ln, f3, 1600)): d.text(((1920 - d.textlength(l2, font=f3)) / 2, 700 + k * 90 + j * 38), l2, font=f3, fill=col('#9fb8d6', fade))
     im.save(f'{WORK}/card_close/{i + 1:04d}.png')
 # ── D. silent video: the cartoon intro, the footage on the canvas (captions band below), the closing card ──
-sh(f'ffmpeg -v error -y -i {film_cfg.INTRO} -c:v libx264 -crf 17 -pix_fmt yuv420p -r {FPS} {WORK}/intro.mp4')
+sh(f'ffmpeg -v error -y -i {film_cfg.INTRO} -an -c:v libx264 -crf 17 -pix_fmt yuv420p -r {FPS} {WORK}/intro.mp4')
 sh(f'ffmpeg -v error -y -framerate {FPS} -i {P}/%04d.png -vf "pad=1920:1080:0:0:color={BG},format=yuv420p" -c:v libx264 -crf 17 -r {FPS} {WORK}/footage.mp4')
 sh(f'ffmpeg -v error -y -framerate {FPS} -i {WORK}/card_close/%04d.png -c:v libx264 -crf 17 -pix_fmt yuv420p -r {FPS} {WORK}/close.mp4')
 open(f'{WORK}/list.txt', 'w').write(''.join(f"file '{WORK}/{x}.mp4'\n" for x in ('intro', 'footage', 'close')))
@@ -113,9 +142,12 @@ sh(f'ffmpeg -v error -y -f concat -safe 0 -i {WORK}/list.txt -c copy {WORK}/sile
 cnt = int(sh(f'ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames -of csv=p=0 {WORK}/silent.mp4').strip().split()[0]); TOT = cnt / FPS
 L(f'§FILM_FRAMES intro={INTRO_N} footage={N} closing={nCl} planned={INTRO_N + N + nCl} counted={cnt} seconds={TOT:.2f} {"OK" if cnt == INTRO_N + N + nCl else "MISMATCH"}')
 # ── E. cues → film time ──
-fc = []   # (film_s, kind, text, clip)
+fc = []   # (film_s, kind, text, clip); a cue whose start fell into a cut is placed where the cut was, and never before the end of the cue before it (the app's lines and the person's never overlap in the take)
+prev_end = 0.0
 for c in cues:
-    ft = PH0 + ftime(c[0]); fc.append((ft, c[1], c[2], real(c)))
+    ft = PH0 + ftime(c[0])
+    if ft < prev_end - 0.001: L(f'§FILM_RETIME shifted {c[1]} cue "{c[2]}" from {ft:.2f}s to {prev_end:.2f}s (its start fell inside a cut; it waits for the cue before it)'); ft = prev_end
+    fc.append((ft, c[1], c[2], real(c))); prev_end = ft + real(c)
 for c in [c for c in fc if c[0] >= PH0 + fsec - 0.02]: fc.remove(c); L(f'§FILM_RETIME not in the film: {c[1]} cue "{c[2]}" starts at {c[0]:.2f}s, at / after the end of the footage ({PH0 + fsec:.2f}s)')
 for c in [c for c in fc if c[0] + c[3] > PH0 + fsec + 0.05]: L(f'§FILM_RETIME dropped {c[1]} cue "{c[2]}" at {c[0]:.2f}s (it would run past the end of the footage)'); fc.remove(c)
 for t, kind, txt, d in fc:
@@ -180,7 +212,7 @@ ev.insert(0, f'Dialogue: 0,{ts(film_cfg.INTRO_CAP[0])},{ts(film_cfg.INTRO_CAP[1]
 open(f'{WORK}/captions.ass', 'w').write(head + '\n'.join(ev) + '\n'); json.dump(texts, open(f'{WORK}/caption_texts.json', 'w')); L(f'§FILM_CAPTIONS events={len(ev)}')
 # ── H. mux ──
 if os.path.exists(OUT): L(f'§FILM_BUILD refuses to overwrite {OUT}'); sys.exit(1)
-sh(f'ffmpeg -v error -y -i {WORK}/silent.mp4 -i {WORK}/audio.wav -vf "ass={WORK}/captions.ass" -map 0:v -map 1:a -c:v libx264 -crf 17 -preset medium -pix_fmt yuv420p -r {FPS} -c:a aac -b:a 192k -shortest {OUT}')
+sh(f'ffmpeg -v error -y -i {WORK}/silent.mp4 -i {WORK}/audio.wav -vf "ass={WORK}/captions.ass" -map 0:v -map 1:a -c:v libx264 -crf 17 -preset medium -pix_fmt yuv420p -fps_mode passthrough -c:a aac -b:a 192k -shortest {OUT}')
 fr = int(sh(f'ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames -of csv=p=0 {OUT}').strip().split()[0])
 dd = sh(f'ffprobe -v error -show_entries format=duration:stream=width,height,r_frame_rate -of default=nw=1 {OUT}').split()
 L(f'§FILM_OUT {OUT} frames={fr} planned={cnt} {"OK" if fr == cnt else "MISMATCH"} {" ".join(dd)}')

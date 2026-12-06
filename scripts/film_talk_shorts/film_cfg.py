@@ -8,6 +8,7 @@ GUIDE_URL = 'https://red1oon.github.io/BIMCompiler/NLGuide/'
 VOICES_NOTE = "Voices: Kokoro, generated on this computer. The app's voice here is a stand-in for the device's own voice."
 CFG = {
   'A': {'theme': 'Ask your building out loud', 'demo': 'Demo: HHS Office, the public sample building.'},
+  'M': {'theme': 'From building to Project Order, by voice', 'demo': 'Demo: HHS Office (the public sample building) and GardenWorld (the ERP demo tenant).'},
   'B': {'theme': 'From building to Project Order, by voice', 'demo': 'Demo: HHS Office (the public sample building) and GardenWorld (the ERP demo tenant).'},
 }
 def closing(film):

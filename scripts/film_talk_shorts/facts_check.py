@@ -20,7 +20,13 @@ for l in log:
     if re.search(r'§FIND_TALK (ask|category|push) ', l):
         for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', l.split(' -> ', 1)[-1]): quoted.add(json.loads('"' + m.group(1) + '"'))
 fact_lines = [l for l in log if re.search(r'§FIND_TALK (ask|category|push|bar)|§PROJ_PUSH', l)]
-MENU = any('§FIND_TALK menu' in l for l in log); KEYWORDS = {'menu', 'yes'}
+MENU = any('§FIND_TALK menu' in l for l in log); KEYWORDS = {'menu', 'yes', 'no', 'next', 'more', 'repeat', 'back', 'stop', 'help', 'clear', 'thanks', 'louder', 'softer'}   # nl/voice.js VOCAB (the voice package, NL_VOICE Part D)
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+FIXED = set()   # every string literal of the three source files that hold the app's fixed lines: a fixed line is a line of the code itself (and must still be a `§NL_VOICE say` of the take: F1)
+for fn in ('nl/voice.js', 'viewer/find_talk.js', 'common/talk/talk_core.js'):
+    try:
+        for m in re.finditer(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"", open(os.path.join(ROOT, fn)).read()): FIXED.add((m.group(1) or m.group(2) or '').replace("\\'", "'"))
+    except OSError: pass
 BANNED = [r'\breset\b', r'\bstart over\b', r'what can i say', r'\bfirst\b', r'\bonly\b', r'\bAI inside\b']
 def nums(t): return re.findall(r'\d[\d,.]*\d|\d', t)
 def judge(texts, label, quiet=False):
@@ -30,6 +36,10 @@ def judge(texts, label, quiet=False):
         if not quiet: print(f'§FILM_FACTCHECK {label} {what} in {t!r} {why if ok else "NOT IN THE TAKE"}')
         if not ok: bad.append((what, t))
     for t in texts:
+        m = re.match(r'^Say (.+?)(, or another one on the screen)?\.$', t)   # the spoken choices line (help): 'Say A or B, or another one on the screen.' = the first names of the app's own list = items the walk offered in this take
+        if m and not t.startswith('Say yes'):
+            parts = m.group(1).split(' or '); rep(all(any(p.lower() == w.lower() for w in walk) for p in parts), f'choices line {parts!r}', t, 'each name is a `walk ask` item of the take'); continue
+        if t in FIXED and t != 'Here is the menu.' and not t.startswith('Say yes to run') and not t.startswith('Do you want'): rep(True, 'fixed line', t, 'a string literal of nl/voice.js / find_talk.js / talk_core.js'); continue
         if t == 'Here is the menu.': rep(MENU, 'app line', t, '`§FIND_TALK menu` in the take'); continue
         m = re.match(r'^Say yes to run (.+)$', t)
         if m: rep(m.group(1) in pend, f'gate {m.group(1)!r}', t, 'a `confirm pending` of the take'); continue
@@ -53,6 +63,7 @@ j3, b3 = judge([t for t in caps if t in say], 'F3'); jw, bw = judge_workers(sort
 CLOSE = film_cfg.closing(FILM); allt = caps + CLOSE; ban = [(p, t) for p in BANNED for t in allt if re.search(p, t, re.I)]
 print(f'§FILM_FACTCHECK F4 banned words in {len(allt)} texts: ' + (f'FOUND {ban}' if ban else 'none'))
 exp = {'A': ['Ask your building out loud', 'User guide: https://red1oon.github.io/BIMCompiler/NLGuide/', 'Demo: HHS Office, the public sample building.', "Voices: Kokoro, generated on this computer. The app's voice here is a stand-in for the device's own voice."],
+       'M': ['From building to Project Order, by voice', 'User guide: https://red1oon.github.io/BIMCompiler/NLGuide/', 'Demo: HHS Office (the public sample building) and GardenWorld (the ERP demo tenant).', "Voices: Kokoro, generated on this computer. The app's voice here is a stand-in for the device's own voice."],
        'B': ['From building to Project Order, by voice', 'User guide: https://red1oon.github.io/BIMCompiler/NLGuide/', 'Demo: HHS Office (the public sample building) and GardenWorld (the ERP demo tenant).', "Voices: Kokoro, generated on this computer. The app's voice here is a stand-in for the device's own voice."]}[FILM]
 http = 'unreachable'
 try: http = urllib.request.urlopen(urllib.request.Request(film_cfg.GUIDE_URL, method='HEAD'), timeout=20).status
