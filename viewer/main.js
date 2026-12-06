@@ -246,12 +246,12 @@ async function initViewer() {
         'nf_room.js?v=321daf12',
         'nf_trees.js?v=353e9f5e',
         'nf_isolate_drill.js?v=ae0f3411',
-        'nf_panel_search.js?v=7425575d',
+        'nf_panel_search.js?v=0b0918c5',
         // navigate_find.js is now the setup shell for the nf_*.js parts above (move-only split, scripts/split_closure.js)
         'navigate_find.js?v=77fb578f',
         'navigate_grid.js?v=d1058f02',
         'navigate_path.js?v=de95e1ee',
-        'navigate_engine.js?v=c1f11f2c',
+        'navigate_engine.js?v=ff097d48',
         'navigate_controls.js?v=feb11165',
         'navigate.js?v=8c8aec40'
       ];
@@ -1470,9 +1470,20 @@ async function initViewer() {
     document.body.appendChild(badge);
   }
 
-  window.addEventListener('offline', function() { showNetStatus(false); _offlineBadge(true); });
-  window.addEventListener('online', function() { showNetStatus(true); _offlineBadge(false); });
-  if (!navigator.onLine) { showNetStatus(false); _offlineBadge(true); }
+  // Owner 2026-12-07 (prompts/NLP_GUIDED_CATEGORIES.md "Owner decisions 2026-12-07" #2): a change of connection is SAID once, in the app's own Talk voice, only while Talk listens (A.talkSay, the same rule as the push's
+  // offline line); otherwise it is written to the status line. The browser's offline / online events only: no probe, no fetch timeout (air-gap works).
+  var _netAnnounced = null;
+  function netLine(online) {
+    if (_netAnnounced === online) return;
+    _netAnnounced = online;
+    var line = online ? 'You are online.' : 'You are offline.';
+    var spoken = !!(APP.talkSay && APP.talkSay(line));
+    if (!spoken && APP.status) APP.status.textContent = line;
+    console.log('§NET_STATE ' + (online ? 'online' : 'offline') + ' spoken=' + spoken);
+  }
+  window.addEventListener('offline', function() { showNetStatus(false); _offlineBadge(true); netLine(false); });
+  window.addEventListener('online', function() { showNetStatus(true); _offlineBadge(false); netLine(true); });
+  if (!navigator.onLine) { showNetStatus(false); _offlineBadge(true); _netAnnounced = false; }   // already offline at load: no line (nothing changed while the app ran)
 
   // §LAZY (bim-compiler prompts/MOBILE_PERF.md §P3 STAGE 2 MOVE 2; WO-3) — ONE on-demand loader for modules that left the boot tags.
   // A row = the coded script literals (kept by scripts/bump.js like every lazy literal) + ready(): what must exist before the caller

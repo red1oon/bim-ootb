@@ -4,7 +4,7 @@
 //   P1 the 7 sheets open and the gate qualifies (blocking 0, accepted > 0)     P2 Convert builds, no hard fail or refusal
 //   P3 Export ▸ Viewer database is on the menu and its DB holds the Convert's inserts + one IfcOpeningElement per cut     P4 the Viewer opens that DB as the building ("DONE ... N elements")
 //   P5 the DB carries the house ground slab (an IfcSlab whose bbox is z -0.275..0)     P11 (§L48) every wall body is a line, none a block     E 0 page errors
-// Inputs: SCAN_SET_DIR (scan2dxf.py std/, a private client set, never committed); SCAN_LIB_DIR = a local library export served in place of the bucket (else the PUBLISHED library is used, and
+// Inputs: SCAN_SET_DIR (scan2dxf.py std/; the public, sanitised copy of the DE-1 sheets is samples/german_house_scan/, its source scan stays private); SCAN_LIB_DIR = a local library export served in place of the bucket (else the PUBLISHED library is used, and
 // the log says which answered). SCAN_DB_OUT = where to keep the exported DB. Absent sheets -> §SKIP, INCONCLUSIVE.
 // usage: NODE_PATH=~/bim-compiler/node_modules SCAN_SET_DIR=<dir> [SCAN_LIB_DIR=<lib/>] [SCAN_DB_OUT=<file.db>] node modeller/tests/witness_dxf_scan_set_page.js
 'use strict';

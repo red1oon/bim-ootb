@@ -18,7 +18,7 @@ Beside it runs a full ERP kernel, folded from the Compiere → ADempiere → iDe
 **How it's built — the only three rules.**
 - **Extract or compile, never invent.** Every number traces to a real source.
 - **Talk is cheap.** Every claim here has a witness you can run; corrupt the rule and the number goes wrong. If it doesn't reproduce, it isn't true.
-- **In the open, or not at all.** MIT-licensed, because a tool you can't fork is a tool that owns you.
+- **In the open, or not at all.** MIT-licensed, because a tool you can't fork is a tool that owns you. (The ERP parts ported from iDempiere are GPL-2.0, as their origin requires: see [License](#license).)
 
 It won't replace Autodesk or SAP this year. It already does things they were never shaped to do — and it gets closer every week, mostly because it's a genuine blast to build.
 
@@ -51,6 +51,7 @@ A browser-native IFC viewer — no server, no cloud subscription, no install. Op
 
 **Bigger topics shipped recently:**
 
+- **2D drawings → 3D model, including scanned paper plans** — vector PDF and DXF drawing sets convert in the Modeller (Pill ▸ Open ▸ *Open 2D drawings*); a real scanned 4-page German house plan (200 dpi) becomes a complete model with one command in the reader (walls, openings, stair, the open void and its guard, gable walls, a 22° roof with the measured eave). The reader measures independently and checks itself against what the drawing prints (void depth 2.253 m vs printed 2.25). **Check it yourself: [the 7 public sheets + how to prove the result](samples/german_house_scan/)** (witness 12/12, 94 elements, 0 errors) · [the 2D drawings guide](https://red1oon.github.io/BIMCompiler/DXF2BIMGuide/) · [status, method and roadmap](prompts/PDF2BIM_VECTOR_PROBE.md)
 - **Universal history timeline** — one merged op|view stream in a shared `common/history_bar.js`, retiring the legacy grid-undo bar; recording-depth toggle; persists and recalls across page-leave / tab-close / return
 - **Typed natural-language query** — type a question in the viewer bar → SQL → answer + 3D highlight; 92/92 across 7 buildings (EN/Malay/Swedish), zero drift
 - **Talk to it — typed or spoken, no AI model, no server** — the viewer's **Find › Ask** and the ERP's **How To** panel each carry a **Talk** button: ask out loud (*"There are 133 doors."*), say a storey to select it and hear its cost, say *send to ERP* then *yes* to make a Project Order, open any ERP record by *number* + digits. A closed per-moment vocabulary (yes · no · next · stop …), speech recognised on the device (offline model downloaded once only when the browser has none), every spoken number checked against SQL by its witness — **[the guide](https://red1oon.github.io/BIMCompiler/NLGuide/)**
@@ -203,6 +204,7 @@ The BOM algebra, IFC extraction pipeline, Rosetta Stone verification, and buildi
 | **Live viewer** | [red1oon.github.io/bim-ootb](https://red1oon.github.io/bim-ootb/) |
 | **Morpheus front door** | [red1oon.github.io/bim-ootb/index2.html](https://red1oon.github.io/bim-ootb/index2.html) |
 | **DAGeVu authoring modeller** | [red1oon.github.io/bim-ootb/modeller/modeller.html](https://red1oon.github.io/bim-ootb/modeller/modeller.html) |
+| **Scanned German house → 3D (proof sheets + how to check)** | [samples/german_house_scan](samples/german_house_scan/) |
 | **Film — BIM and ERP, one engine** | [youtu.be/hnLYNcRihzs](https://youtu.be/hnLYNcRihzs) |
 | **BIM feature paper** | [red1oon.github.io/BIMCompiler/FeatureComparison](https://red1oon.github.io/BIMCompiler/FeatureComparison/) |
 | **ERP migrate & compare paper** | [red1oon.github.io/BIMCompiler/MigrateComparisonPaper](https://red1oon.github.io/BIMCompiler/MigrateComparisonPaper/) |
@@ -218,4 +220,10 @@ The BOM algebra, IFC extraction pipeline, Rosetta Stone verification, and buildi
 
 ## License
 
-MIT. Copyright (c) 2025–2026 Redhuan D. Oon.
+**MIT** for this project's own code: Copyright (c) 2025–2026 Redhuan D. Oon, see [LICENSE](LICENSE). Two exceptions:
+
+1. **GPL-2.0 parts of the ERP engine.** Files under `erp/` that carry `SPDX-License-Identifier: GPL-2.0-only` are ported from
+   iDempiere / Libero / 2Pack (GPLv2) and stay GPL-2.0, as does the iDempiere-derived data shipped with them (`erp/ad_seed.db`,
+   `erp/13-idempiere.db`, the Libero 2Pack zips). Text: [LICENSES/GPL-2.0.txt](LICENSES/GPL-2.0.txt).
+2. **Third-party components** (libraries such as web-ifc, OpenCascade/occt-wasm, planegcs; fonts; textures; sample models and
+   documents) keep their own licences: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSES/](LICENSES/).
