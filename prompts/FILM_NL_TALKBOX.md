@@ -35,6 +35,7 @@ House style: bim-compiler `prompts/FILM_NARRATION.md` ▶ PLAYBOOK C (explainer)
 6. audio only: one question with the panel folded;
 7. end: **thanks** → "You're welcome. Tap Talk when you want to speak again."
 Needs the voice package (NL_VOICE Part D) and the record-by-number PR built first; then the dry take that logs every beat; then the recording.
+**2026-12-06, voice package BUILT (`prompts/NL_VOICE.md` Part D RESULT):** unblocks order items 2 (**next** = no), 5 (the miss lines, "Say out each letter?", alpha/bravo letters; letter X is not hearable, so no film word may need X), 6 (audio only folds back to the pill when the mic goes off) and 7 (**thanks** → "You're welcome. Tap Talk when you want to speak again."). Still needed before recording: the dry take, and a REAL miss (never staged).
 
 ## PART 4 STORYBOARD — "Talk to the ERP" (desktop, the How To box) — 2026-12-05, ⛔ for the owner's OK before any recording
 **Owner, 2026-12-05:** *"go ahead with the ERP Talk panel, and the film on it should be desktop based."* · the Talk lives in the CtxHelp How To box (§G18 (4b)), so the film shows the ERP exactly as it is, with its right-hand help panel doing the talking.

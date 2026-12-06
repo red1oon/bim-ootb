@@ -120,7 +120,7 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
 #talkPill .wave { display: flex; align-items: center; gap: 3px; height: 30px; }
 #talkPill .wave i { display: block; width: 4px; height: 26px; border-radius: 2px; background: var(--muted); transform: scaleY(0.16); transform-origin: center; will-change: transform; }   /* G18 (6): moved by transform only (no layout) */
 #talkPill.listening .wave i { background: var(--sky); }
-#talkPill.listening { border-color: var(--sky); }
+#talkPill.listening { border-color: var(--sky); } #pillTxt { max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* G17 (1c): ONE centred view — the box in the middle, the tree around it (answers left, actions right) */
 #one { flex-direction: column; min-height: 0; }
 #oneWrap { position: relative; flex: 1; min-height: 0; overflow: auto; }
@@ -326,10 +326,10 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
   }
   function refresh() { L2 = core.l2(); renderL1(); renderLog(); }
   function closeSelf() {   // G18 (7): stop the voice; in an app's panel the APP closes (it got the same 'close'); a stand-alone NL tab closes itself, or becomes the Closed page when the browser refuses
-    const v = window.__nlVoice; if (v && v.walk) v.walk([]); if (v && v.stop) v.stop();
+    const v = window.__nlVoice; if (v && v.walk) v.walk([]); if (v && v.stop) v.stop('closing');   // NL_VOICE Part D D8: the close has its own line ("Closing everything."), no "Tap Talk" hint
     console.log('§NL_TAB close self in_panel=' + (window.parent !== window));
     if (window.parent !== window) return;
-    setTimeout(() => { try { window.close(); } catch (x) { /* refused */ } setTimeout(() => { if (!window.closed) location.replace('closed.html'); }, 400); }, 1200);
+    setTimeout(() => { try { window.close(); } catch (x) { /* refused */ } setTimeout(() => { if (!window.closed) location.replace('closed.html'); }, 400); }, 2200);   // 2.2 s: "Closing everything." is heard first
   }
   async function ask(q, via) {
     $('q').value = ''; $('oq').value = ''; oneSel = -1; if (mapRoot) core.unfold('');   // G17 (1b-a): the box is emptied without an input event — restore the user's own open branches first
@@ -364,16 +364,18 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
     const engine = useVosk ? VK.create({ window, spoken: V.spoken, log: s => console.log(s), consent: x => Promise.resolve(confirm('Voice needs a one-time download of the English speech model (' + x.size + '). It is kept in this browser, so voice then works offline. Download now?')) }) : null;
     const spk = () => { try { return localStorage.getItem('bim_nl_speaker_v1') !== 'off'; } catch (e) { return true; } };   // Part C: the speaker toggle (pill), on by default
     window.__nlSpeaker = spk;
-    const vc = V.create({ core, engine, preferNative: true, SR: d.SR, SRPhrase: d.SRPhrase, say: V.speakWith(window, { log: s => console.log(s), onOff: r => say('Replies are shown, not read aloud: this browser has no on-device voice (' + r + ')', 'var(--amber)') }),
+    let lastLine = ''; const sp = V.speakWith(window, { log: s => console.log(s), onOff: r => say((lastLine ? lastLine + ' · ' : '') + 'Replies are shown, not read aloud: this browser has no on-device voice (' + r + ')', 'var(--amber)') });   // the line just shown stays beside the notice (NL_VOICE D3: a line is never wiped)   // NL_VOICE Part D D4: volume + speed (per device) live in speakWith; D7: sp.cancel cuts the speech
+    const vc = V.create({ core, engine, preferNative: true, SR: d.SR, SRPhrase: d.SRPhrase, say: sp, cancelSpeech: sp.cancel,
       canSpeak: spk, walkWhen: () => spk() && !!(window.__nlIsPill && window.__nlIsPill()),
       log: s => console.log(s), ask: t => ask(t, 'voice'), unfold: t => { if (!box() && mapRoot && core.unfold(t)) draw(); },
       onState: e => { window.dispatchEvent(new CustomEvent('nlvoice', { detail: e }));   // G18 (6): the Talk pill starts / stops its waveform on this
-        if (e.kind === 'off') say('Voice is OFF: ' + e.reason + ' (never sent to a server)', 'var(--amber)'); else if (e.kind === 'listening') say('listening, on this device' + (engine ? ' (offline)' : ''), 'var(--green)');
+        if (e.kind === 'line') { lastLine = e.text; say(e.text, /^(miss|mic|silence)/.test(e.id) ? 'var(--amber)' : 'var(--sky)'); if (window.__nlPillLine) window.__nlPillLine(e.text); }   // NL_VOICE Part D D3 / D8: the line the voice speaks is SHOWN (panel: the status line; pill: its text)
+        else if (e.kind === 'off') say('Voice is OFF: ' + e.reason + ' (never sent to a server)', 'var(--amber)'); else if (e.kind === 'listening') say('listening, on this device' + (engine ? ' (offline)' : ''), 'var(--green)');
         else if (e.kind === 'installing') say('installing the on-device English language pack (browser download, one time)…', 'var(--sky)');
         else if (e.kind === 'download') say('downloading the voice model, one time: ' + mbs(e.done) + (e.total ? ' of ' + mbs(e.total) + ' (' + Math.round(100 * e.done / e.total) + '%)' : ''), 'var(--sky)'); else if (e.kind === 'model-loading') say('preparing the voice model…', 'var(--sky)');
-        else if (e.kind === 'interim') { say('hearing “' + e.text + '”'); const b = box(); if (b) { b.value = e.text; b.dispatchEvent(new Event('input', { bubbles: true })); } } else if (e.kind === 'refused') say('heard “' + e.heard + '” → not one of the choices (nothing runs). Say “what can I say”.', 'var(--amber)');
+        else if (e.kind === 'interim') { say('hearing “' + e.text + '”'); const b = box(); if (b) { b.value = e.text; b.dispatchEvent(new Event('input', { bubbles: true })); } }
         else if (e.kind === 'confirm') say('say “yes” to run ' + e.term, 'var(--sky)'); else if (e.kind === 'ran') say('heard → “' + e.term + '”', 'var(--green)'); else if (e.kind === 'cancelled') say('cancelled'); } });
-    $('mic').onclick = () => { if (vc.state().phase === 'listening') { vc.stop(); say('stopped'); } else vc.start(); }; $('oneMic').onclick = $('mic').onclick; window.__nlVoice = vc; }
+    $('mic').onclick = () => { if (vc.state().phase === 'listening') vc.stop(); else vc.start(); }; $('oneMic').onclick = $('mic').onclick; window.__nlVoice = vc; }   // the stop's own line (D8) is shown by onState
 
   // ── G18 (5) the panel's two states inside an app (prompts/NLP_GUIDED_CATEGORIES.md §G18 (5); witness nl/tests/witness_nl_sheet.js): open ⇄ button. The frame decides on the gesture and asks
   //    its app to resize (postMessage, same site only); the app's "Talk" row asks for 'open' through window.__nlSheetMode. The pill's waveform moves with the microphone level
@@ -393,7 +395,10 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
     // G18 (6): the loop runs ONLY while the voice says listening (started by the voice's 'nlvoice' event or a tap, stopped by itself); idle = 0 frames. ?mut=waveidle = W-NL-PERF's mutant.
     const idleMut = /[?&]mut=waveidle\b/.test(location.search); window.__nlWaveFrames = 0;
     const listening = () => { const v = voice(), st = v && v.state ? v.state() : null; return !!(st && st.phase === 'listening'); };
-    function paintIdle() { pill.classList.remove('listening'); $('pillTxt').textContent = 'Talk'; bars.forEach(b => { b.style.transform = 'scaleY(0.16)'; }); }
+    // NL_VOICE Part D D3 / D8: a line the voice speaks is SHOWN in the pill's text for LINE_MS (the pill is the whole frame in this state); the full sentence is the title
+    let lineText = '', lineUntil = 0; const LINE_MS = 6000, pillWord = on => (Date.now() < lineUntil ? lineText : on ? 'Listening' : 'Talk');
+    window.__nlPillLine = t => { lineText = t; lineUntil = Date.now() + LINE_MS; pill.title = t; $('pillTxt').textContent = pillWord(listening()); console.log('§NL_SHEET pill line ' + JSON.stringify(t)); setTimeout(() => { $('pillTxt').textContent = pillWord(listening()); kick(); }, LINE_MS + 20); };
+    function paintIdle() { pill.classList.remove('listening'); $('pillTxt').textContent = pillWord(false); bars.forEach(b => { b.style.transform = 'scaleY(0.16)'; }); }
     function kick() { if (mode !== 'btn') return; if (listening() || idleMut) { if (!raf) raf = requestAnimationFrame(wave); } else paintIdle(); }
     window.addEventListener('nlvoice', kick);
     function wave(t) {
@@ -402,7 +407,7 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
       if (on !== lastL) { lastL = on; const v0 = voice(); console.log('§NL_SHEET pill listening=' + on + ' level=' + (v0 && v0.level && v0.level() != null ? 'mic' : 'none')); }
       if (!on) { paintIdle(); if (idleMut) raf = requestAnimationFrame(wave); return; }   // stops itself
       const v = voice(), lv = v.level ? v.level() : null;
-      pill.classList.add('listening'); $('pillTxt').textContent = 'Listening';
+      pill.classList.add('listening'); $('pillTxt').textContent = pillWord(true);
       bars.forEach((b, i) => { const k = calm ? 0.55 : lv != null ? 0.15 + 0.85 * Math.min(1, lv) * (0.55 + 0.45 * Math.abs(Math.sin(t / 140 + i * 0.9))) : 0.25 + 0.55 * Math.abs(Math.sin(t / 220 + i * 0.8));
         b.style.transform = 'scaleY(' + k.toFixed(3) + ')'; });
       raf = requestAnimationFrame(wave);
@@ -421,8 +426,10 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
       paintSpk(); console.log('§NL_SHEET speaker ' + (on ? 'on' : 'off')); const v = voice(); if (!on && v && v.walk) v.walk([]); if (on && v && listening() && v.walk) v.walk(core.choicesNow(12)); });
     window.__nlIsPill = () => mode === 'btn';
     window.addEventListener('nlvoice', e => { const v = voice(); if (mode === 'btn' && e.detail && e.detail.kind === 'listening' && v && v.walk && (window.__nlSpeaker ? window.__nlSpeaker() : true)) v.walk(core.choicesNow(12)); });   // G18 (5) rule 5: listening in the pill → the voice walks the choices
+    if (window.NLVoice && window.NLVoice.holdToTalk) window.NLVoice.holdToTalk(pill, { get: voice });   // NL_VOICE Part D D7: press cuts the app's speech, hold listens, release sends; registered BEFORE the pill's own pointerup below
     pill.addEventListener('pointerdown', e => { py = e.clientY; held = false; try { pill.setPointerCapture(e.pointerId); } catch (x) { /* synthetic event */ } ht = setTimeout(() => { held = true; setMode('open', 'hold'); }, 550); });
     pill.addEventListener('pointerup', e => { clearTimeout(ht); if (py == null || held) { py = null; return; } const dy = e.clientY - py; py = null;
+      { const vh = voice(); if (vh && vh.holdWas && vh.holdWas()) return; }   // a hold-to-talk (D7) is not a tap
       if (dy < -30) { setMode('open', 'swipe'); return; }
       const v = voice(); if (!v) return; const on = v.state && v.state().phase === 'listening';
       console.log('§NL_SHEET pill tap -> ' + (on ? 'stop' : 'start')); Promise.resolve(on ? v.stop() : v.start()).then(kick, kick); kick(); });

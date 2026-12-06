@@ -54,9 +54,10 @@
     function build(phrases) {   // a recogniser whose grammar is the current list: [unk] absorbs everything else (snap then refuses it)
       if (E.rec) { try { E.rec.remove(); } catch (e) { /* gone */ } E.rec = null; }
       var g = []; (phrases || []).forEach(function (p) { var s = spoken(p); if (s && g.indexOf(s) < 0) g.push(s); }); g.push('[unk]');
-      var rec = new E.model.KaldiRecognizer(E.ctx.sampleRate, o.noGrammar ? undefined : JSON.stringify(g)), h = E.handlers;
-      rec.on('result', function (m) { var t = m && m.result && m.result.text; if (t && h.final) h.final(t); });
-      rec.on('partialresult', function (m) { var t = m && m.result && m.result.partial; if (t && h.interim) h.interim(t); });
+      var rec = new E.model.KaldiRecognizer(E.ctx.sampleRate, o.noGrammar ? undefined : JSON.stringify(g));
+      try { rec.setWords(true); } catch (e) { /* older library: no per-word confidence */ }   // Part D D5: result.result = [{word, conf, start, end}]
+      rec.on('result', function (m) { var t = m && m.result && m.result.text; var h = E.handlers; if (t && h.final) h.final(t, m.result.result || null); });
+      rec.on('partialresult', function (m) { var t = m && m.result && m.result.partial, h = E.handlers; if (t && h.interim) h.interim(t); });
       E.rec = rec; E.grammarN = g.length; log('§NL_VOICE grammar n=' + g.length + ' (incl. [unk])'); return rec;
     }
     E.setPhrases = async function (phrases) { if (E.rec) build(phrases); };
@@ -71,10 +72,11 @@
       src.connect(node); node.connect(E.ctx.destination); E.node = node;
     };
     // feed a decoded recording instead of the microphone (the witness: Kokoro-spoken phrases). Returns when the audio and a flush are done.
-    E.feed = async function (h, samples, sampleRate) {
-      E.handlers = h; E.ctx = E.ctx || { sampleRate: sampleRate }; E.ctx.sampleRate = sampleRate; build(h.phrases);
+    E.feed = async function (h, samples, sampleRate, keep) {   // keep = reuse the recogniser built for the same grammar (the measurement witness feeds hundreds of clips)
+      E.handlers = h; E.ctx = E.ctx || { sampleRate: sampleRate }; E.ctx.sampleRate = sampleRate; if (!(keep && E.rec)) build(h.phrases);
       for (var i = 0; i < samples.length; i += 4096) E.rec.acceptWaveformFloat(samples.subarray(i, Math.min(samples.length, i + 4096)), sampleRate);
     };
+    E.flush = function () { if (E.rec) E.rec.retrieveFinalResult(); };   // Part D D7: releasing the Talk pill sends what was said now (the recogniser's final result), not after the next silence
     E.level = function () { return E.lvl || 0; };   // G18 (5): 0..1, read by the Talk pill each frame
     E.stop = function () { E.lvl = 0; E.gen++; try { if (E.node) E.node.disconnect(); } catch (e) { /* already */ } if (E.stream) E.stream.getTracks().forEach(function (t) { t.stop(); }); if (E.ctx && E.ctx.close) { try { E.ctx.close(); } catch (e) { /* already */ } } if (E.rec) { try { E.rec.remove(); } catch (e) { /* gone */ } } E.rec = E.node = E.stream = null; };
     return E;

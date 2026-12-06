@@ -9,6 +9,9 @@
 //   V8  the SPOKEN form (lower case, digits as words, no punctuation) of every list-2 term snaps back to that term
 //   V6  "what can I say" speaks ONE "Say …" sentence of list-2 terms (NL_VOICE Part C) and runs no feature · interim results narrow (unfold) and never act
 //   MUT1 an adapter that acts on an unsnapped transcript → V2 must FAIL · MUT2 the 'final' gate removed → V3 must FAIL · MUT3 a server fallback (processLocally=false, no check) → V4 must FAIL · MUT4 'unavailable' falls through to listening → V4 must FAIL · MUT5 no exact spoken-form match → V8 must FAIL · MUT6 yes/no phrase swap removed → V7 must FAIL
+//   PART D (2026-12-06, prompts/NL_VOICE.md D1/D2) CHANGED these expectations, none deleted: the SPEECH vocabulary is single words, so (V5/V7) the phrases handed to a recogniser are the D1/D2 list of the moment
+//   (core.flat() minus the dropped phrases + the any-time words), not the whole typed list; (V6) the list is asked by saying "help" (the typed "what can I say" is dropped from speech and is refused if heard: V6b);
+//   (V8) the dropped phrases and the any-time words are excluded from the snap-back (the any-time words are V10 in witness_voice_pkg.js); "Help" the feature and "help" the any-time word are the SAME word: the any-time meaning wins (reported).
 //   VACUOUS (an empty sample) → INCONCLUSIVE, never PASS.
 // Node, no browser: nl/voice.js over a FAKE recogniser, nl/nl_core.js over a simulated port on the REAL HHS DB. Real audio: nl/tests/probe_voice_audio.js.
 'use strict';
@@ -104,35 +107,37 @@ async function checks(V, core, ctl) {   // V = the module under test (voice.js)
     out.V4 = { pass: n > 0 && !bad.length, vac: !n, msg: `${n - bad.length} of ${n} gate cases correct (off + reason when on-device is not proven; processLocally only ever true; en-US)` }; }
   // V5 — the phrases = list 2
   { const bad = []; const h = await live(); const ph = h.f.rec.phrases || [];
-    if (!(fl.length && ph.length === fl.length && fl.every((t, i) => ph[i] === t))) bad.push(`phrases ${ph.length} vs list 2 ${fl.length}`);
+    const idle = fl.filter(t => !V.DROPPED.includes(t.toLowerCase()) && !V.VOCAB.anytime.includes(t.toLowerCase())).concat(V.VOCAB.anytime, V.VOCAB.sound.flatMap(w => [w, w + ' please']));   // D1: the speech list (typed phrases dropped, single words added)
+    if (!(fl.length && ph.length === idle.length && idle.every((t, i) => ph[i] === t))) bad.push(`phrases ${ph.length} vs the speech list ${idle.length}`);
     const g = await live({ phrasesUnsupported: true }); if (!g.calls.log.some(s => s.startsWith('§NL_VOICE phrases=unsupported'))) bad.push('unsupported not logged'); if (!g.ok) bad.push('absence of phrases must not turn voice off');
     bad.forEach(x => L('  §VOICE_V5_BAD ' + x));
-    out.V5 = { pass: fl.length > 0 && !bad.length, vac: !fl.length, msg: `${ph.length} of ${fl.length} list-2 terms handed over as biasing phrases (in order); an unsupported browser logs it and stays on` }; }
+    out.V5 = { pass: fl.length > 0 && !bad.length, vac: !fl.length, msg: `${ph.length} of ${idle.length} speech-list terms handed over as biasing phrases (in order; list 2 minus the dropped phrases, plus the any-time words); an unsupported browser logs it and stays on` }; }
   // V6 — what can I say · interim
   { const bad = []; const asked = [], said = [];   // NL_VOICE Part C: the reply is ONE "Say …" sentence from the core's own turn (sayOf), not 12 terms read out
     const a6 = V.create({ core, say: async t => { said.push(t); }, ask: async t => { asked.push(t); return core.ask(t, 'voice'); }, log: () => {}, onState: () => {} });
-    await a6.final('what can I say'); await settle();
+    await a6.final('help'); await settle();
     const m6 = said.map(s => /^Say (.+?)(?:, or another one on the screen)?\.$/.exec(s)).find(Boolean), named6 = m6 ? m6[1].split(' or ') : [];
-    if (!(asked.length === 1 && asked[0] === 'what can I say')) bad.push('ask: ' + JSON.stringify(asked)); if (!(named6.length >= 1 && named6.every(x => fl.indexOf(x) >= 0))) bad.push('did not speak a "Say …" sentence of list-2 terms: ' + JSON.stringify(said));
+    if (!(asked.length === 1 && asked[0] === 'what can I say')) bad.push('ask: ' + JSON.stringify(asked));   // the spoken word "help" asks the core's typed keyword
+    { const ask2 = []; const a7 = V.create({ core, say: async () => {}, ask: async t => { ask2.push(t); return {}; }, log: () => {}, onState: () => {} }); await a7.final('what can I say'); await a7.final('start over'); await a7.final('reset'); await a7.final('close all'); if (ask2.length) bad.push('V6b a dropped phrase was heard and RAN: ' + JSON.stringify(ask2)); }   // V6b: the multi-word phrases are gone from speech if (!(named6.length >= 1 && named6.every(x => fl.indexOf(x) >= 0))) bad.push('did not speak a "Say …" sentence of list-2 terms: ' + JSON.stringify(said));
     const g = await live(); if (g.f.rec.inst && g.f.rec.inst.onresult) g.f.rec.inst.onresult(res('how man', false)); await settle(); if (!(g.calls.unfold.length === 1 && g.calls.unfold[0] === 'how man') || g.calls.ask.length) bad.push('interim: unfold=' + JSON.stringify(g.calls.unfold) + ' ask=' + JSON.stringify(g.calls.ask));
     bad.forEach(x => L('  §VOICE_V6_BAD ' + x));
-    out.V6 = { pass: !bad.length, vac: false, msg: `"what can I say" runs the core's list turn and speaks ONE "Say …" sentence of list-2 terms (Part C); an interim result unfolds and never acts` }; }
+    out.V6 = { pass: !bad.length, vac: false, msg: `"help" (typed: "what can I say") runs the core's list turn and speaks ONE "Say …" sentence of list-2 terms (Part C); an interim result unfolds and never acts` }; }
   // V7 — the engine path (Part B): prepare reasons, per-turn phrases = list 2, only yes/no while a final action waits
-  { const bad = []; let n = 0;
+  { const bad = []; let n = 0; const idle7 = fl.filter(t => !V.DROPPED.includes(t.toLowerCase()) && !V.VOCAB.anytime.includes(t.toLowerCase())).concat(V.VOCAB.anytime, V.VOCAB.sound.flatMap(w => [w, w + ' please']));
     const eng = o => { const e = { name: 'fake', prep: o.prep === undefined ? true : o.prep, started: 0, sets: [], handlers: null, stopped: 0, prepare: async () => e.prep, start: async h => { e.started++; e.handlers = h; e.first = h.phrases; }, setPhrases: async p => { e.sets.push(p); }, stop: () => { e.stopped++; } }; return e; };
     const mkE = (e) => { const calls = { ask: [], say: [], log: [], states: [] }; return { a: V.create({ core, engine: e, ask: async t => { calls.ask.push(t); return {}; }, say: async t => { calls.say.push(t); }, log: s => calls.log.push(s), onState: s => calls.states.push(s) }), calls }; };
     { const e = eng({ prep: 'no-model-url' }), h = mkE(e); const ok = await h.a.start(); n++; if (ok !== false || h.a.state().reason !== 'no-model-url' || e.started || !h.calls.log.some(l => l.startsWith('§NL_VOICE off reason=no-model-url'))) bad.push('prepare reason not honoured: ' + JSON.stringify(h.a.state())); }
-    { const e = eng({}), h = mkE(e); const ok = await h.a.start(); n++; if (!ok || e.started !== 1 || !e.first || e.first.length !== fl.length || !e.first.every((t, i) => t === fl[i])) bad.push('start phrases != core.flat()'); 
-      await e.handlers.final('how many doors'); n++; if (!(e.sets.length === 1 && e.sets[0].length === fl.length)) bad.push('no per-turn phrase refresh after a final: sets=' + e.sets.length); }
+    { const e = eng({}), h = mkE(e); const ok = await h.a.start(); n++; if (!ok || e.started !== 1 || !e.first || e.first.length !== idle7.length || !e.first.every((t, i) => t === idle7[i])) bad.push('start phrases != the D1 speech list'); 
+      await e.handlers.final('how many doors'); n++; if (!(e.sets.length === 1 && e.sets[0].length === idle7.length)) bad.push('no per-turn phrase refresh after a final: sets=' + e.sets.length); }
     if (F) { const e = eng({}), h = mkE(e); await h.a.start(); await e.handlers.final(F); n++;
       const ph = e.sets[e.sets.length - 1]; if (!(ph && ph.length === 2 && ph[0] === 'yes' && ph[1] === 'no')) bad.push('while a final action waits the phrases must be exactly yes/no: ' + JSON.stringify(ph));
-      await e.handlers.final('yes'); n++; const back = e.sets[e.sets.length - 1]; if (!(back && back.length === fl.length)) bad.push('after yes the list 2 must be back: ' + (back && back.length)); if (!(h.calls.ask.length === 1 && h.calls.ask[0] === F)) bad.push('yes did not run the held feature'); }
+      await e.handlers.final('yes'); n++; const back = e.sets[e.sets.length - 1]; if (!(back && back.length === idle7.length)) bad.push('after yes the list 2 must be back: ' + (back && back.length)); if (!(h.calls.ask.length === 1 && h.calls.ask[0] === F)) bad.push('yes did not run the held feature'); }
     { const sp = fl.map(t => V.spoken(t)), badSp = sp.filter(x => /[^a-z' ]/.test(x) || !x); n++; if (badSp.length) bad.push(`${badSp.length} spoken forms hold a digit/punctuation/empty: ${JSON.stringify(badSp.slice(0, 3))}`); }
     bad.forEach(x => L('  §VOICE_V7_BAD ' + x));
-    out.V7 = { pass: n > 0 && !bad.length, vac: !n, msg: `${n - bad.length} of ${n} engine-path checks correct (a missing model/engine → off + reason and never started; start + every turn hand over core.flat(); only yes/no while a final action waits; every spoken form is plain a-z words)` }; }
+    out.V7 = { pass: n > 0 && !bad.length, vac: !n, msg: `${n - bad.length} of ${n} engine-path checks correct (a missing model/engine → off + reason and never started; start + every turn hand over the D1 speech list (list 2 minus the dropped phrases + the single words); only yes/no while a final action waits; every spoken form is plain a-z words)` }; }
   // V8 — the spoken form of EVERY list-2 term (what a closed-grammar recogniser returns: lower case, digits as words, no punctuation) snaps back to that term
   { const bad = []; let n = 0, amb = 0; const seen = new Map(); fl.forEach(t => { const k = V.spoken(t); seen.set(k, (seen.get(k) || new Set()).add(t)); });
-    for (const t of fl) { if (t === F) continue; if (seen.get(V.spoken(t)).size > 1) { amb++; continue; }
+    for (const t of fl) { if (t === F || V.DROPPED.includes(t.toLowerCase()) || V.VOCAB.anytime.includes(t.toLowerCase())) continue; /* PART D: those are not speech terms any more */ if (seen.get(V.spoken(t)).size > 1) { amb++; continue; }
       const h = await live(); await hear(h, V.spoken(t)); n++; if (!(h.calls.ask.length === 1 && h.calls.ask[0] === t)) bad.push(`"${t}" spoken "${V.spoken(t)}" → ${JSON.stringify(h.calls.ask)}`); }
     bad.slice(0, 12).forEach(x => L('  §VOICE_V8_BAD ' + x));
     out.V8 = { pass: n > 0 && !bad.length, vac: !n, msg: `${n - bad.length} of ${n} list-2 terms, spoken as a closed-grammar recogniser would return them, snap back to that term (${amb} terms share a spoken form with another and are excluded; the gated feature is excluded)` }; }
@@ -164,11 +169,11 @@ async function checks(V, core, ctl) {   // V = the module under test (voice.js)
     if (VOICE_SRC.split(from).length !== 2) { L(`INCONCLUSIVE ${name} mutation pattern not found exactly once`); vac++; return; }
     const r = await checks(loadSrc(VOICE_SRC.replace(from, to)), core, ctl), killed = !r[id].pass;
     L(`${killed ? 'PASS' : 'FAIL'} ${name} mutant "${to.slice(0, 60)}" → ${id} ${killed ? 'FAILS as it must (' + r[id].msg + ')' : 'STILL PASSES — the check cannot see this defect'}`); if (!killed) fail++; };
-  await mut('MUT1', "if (t == null) { onState({ kind: 'refused'", "if (t == null) t = heard; if (false) { onState({ kind: 'refused'", 'V2');
+  await mut('MUT1', "if (t == null) return miss('not-a-choice', heard);", "if (t == null) t = heard;", 'V2');
   await mut('MUT2', "core.consequenceOf(t) === 'final'", "core.consequenceOf(t) === 'never'", 'V3');
-  await mut('MUT5', "var t = unk ? null : exact(heard); if (t == null && !unk) t = strict(heard);", "var t = core.snap(heard);", 'V8');
-  await mut('MUT7', "if (t == null && !unk) t = strict(heard);", "if (t == null) t = core.snap(heard);", 'V9');
-  await mut('MUT6', "return A.pending ? ['yes', 'no'] : A.walk ? core.flat().concat(WALK_WORDS, extra()) : core.flat().concat(extra());", "return core.flat();", 'V7');   // §G18 (9)(c) follow-up 2: the line gained the app's grammarExtra()
+  await mut('MUT5', "var t = exact(heard); if (t == null) t = strict(heard);", "var t = core.snap(heard);", 'V8');
+  await mut('MUT7', "if (t == null) t = strict(heard);", "if (t == null) t = core.snap(heard);", 'V9');
+  await mut('MUT6', "if (A.pending) return ['yes', 'no'];", "if (A.pending) return core.flat();", 'V7');   // §G18 (9)(c) follow-up 2: the line gained the app's grammarExtra()
   await mut('MUT3', "rec.processLocally = true;\n      if (rec.processLocally !== true) return off('processLocally-unsupported');", "rec.processLocally = false;", 'V4');
   await mut('MUT4', "else if (av !== 'available') return off('on-device-' + av);", "else if (false) return off('on-device-' + av);", 'V4');
   // P0: the page's inline scripts compile and carry the hook (a node witness never loads the page)
