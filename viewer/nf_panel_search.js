@@ -65,7 +65,7 @@
       //   while walking lost the walk and the HUD cue fell back to pose=camera). Safe because Navigate already starts a route from "current position" while A.walkModeActive (navigate_engine.js
       //   startNavigation) and the snag row below already follows the flag with Find open. A route in flight still stops (a new Find replaces it); a walk the route itself raised ends with it,
       //   a user's own walk survives it (nav.walkOwned). The ONE way out of walk is A.leaveWalkMode (walk.js), which asks.
-      if (nav.active) { if (A.stopNavigation) A.stopNavigation(); }
+      if (nav.active) { if (A.stopNavigation) A.stopNavigation('find-open'); }
       if (A.walkModeActive) console.log('§FIND_OPEN_BESIDE_WALK walk kept');
       // Full reset — clear previous search state
       nav.results = [];
@@ -118,7 +118,7 @@
 
     function closeFindPanel() {
       NF.panel.style.display = 'none';
-      if (nav.active) { if (A.stopNavigation) A.stopNavigation(); }
+      if (nav.active) { if (A.stopNavigation) A.stopNavigation('find-close'); }
       clearHighlight();
       // §NAV_FIND_002: exit KEEPS the storey/disc + guid filter applied. Only the
       // axis pills restore full scene. (was: filterStorey/Disc(null))
