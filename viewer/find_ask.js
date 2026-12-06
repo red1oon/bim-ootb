@@ -315,7 +315,8 @@
       if (ks.length > 200) { ks.sort(function (a, b) { return u[a] - u[b]; }).slice(0, ks.length - 200).forEach(function (k) { delete u[k]; }); }
       localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch (e) { /* best effort */ }
   }
-  var _dq = null;
+  var _dq = null, _last = null;   // D-A: _last = { bld, carry } — the last ANSWERED plan's parsed slots, memory only (never stored), dropped when the building changes (nlp.js _lastCarry's rule); the decoder reads it as ctx.last (G5)
+  function _lastCarry() { return _last && _last.bld === A_ref.activeBuilding ? _last.carry : null; }
   function _pvKey(t) { return JSON.stringify(_scopeNow()) + '|' + t; }   // a preview belongs to ITS scope — a new Find selection must not reuse it
   function _scopeNow() { try { return typeof A_ref.findScope === 'function' ? A_ref.findScope() : null; } catch (e) { return null; } }
   function _dqCtx() {
@@ -326,7 +327,7 @@
       if (typeof ProvTotals !== 'undefined') ctx.countExpr = ProvTotals.count(A.db, 'guid', 'decoder');
       _dq = { building: A.activeBuilding, ctx: ctx };
     }
-    _dq.ctx.scope = _scopeNow(); _dq.ctx.usage = _useRead();
+    _dq.ctx.scope = _scopeNow(); _dq.ctx.usage = _useRead(); _dq.ctx.last = _lastCarry();
     return _dq.ctx;
   }
   async function askSuggest(text) {
@@ -350,6 +351,7 @@
     var d = window.BimDecoder.decode(q, ctx); _plan = d;
     if (!d || d.kind === 'none') return _answer('dq', q, 'INCONCLUSIVE', (d && d.desc) || 'not understood', null, { sources: src });
     _useBump(q);
+    if (!d.refuse) { _last = { bld: A.activeBuilding, carry: d.carry || null }; console.log('§ASK_FOLLOW last=' + (d.carry ? JSON.stringify(d.carry.desc) : 'none (a breakdown carries nothing)') + ' kind=' + d.kind + ' follow=' + /\(follow-up of: /.test(d.desc || '')); }   // D-A: G5 carry, as nlp.js executeQuery
     console.log('§ASK_DQ_PLAN kind=' + d.kind + ' desc="' + d.desc + '" sql=' + String(d.sql || d.guidSql).replace(/\s+/g, ' ').slice(0, 260) + ' params=' + JSON.stringify(d.params || []).slice(0, 160));
     if (d.kind === 'cost') {   // priced by the Find bar's ONE basis (§COST_ONE_BASIS), never here
       var guids = []; try { var r0 = A.db.exec(d.sql, d.params || []); guids = r0[0] ? r0[0].values.map(function (v) { return v[0]; }) : []; } catch (e) { guids = []; }
@@ -544,7 +546,7 @@
       });
     };
     A.askSetMode = setMode;
-    A._askTalk = { ctx: _dqCtx, scope: _scopeNow, suggestions: function () { return ui.suggestions; } };   // §G18 (9)(c): what find_talk.js reads (no copy of Find's state)
+    A._askTalk = { ctx: _dqCtx, forget: function () { _last = null; }, scope: _scopeNow, suggestions: function () { return ui.suggestions; } };   // §G18 (9)(c): what find_talk.js reads (no copy of Find's state)
     setMode(false);
     if (window.FindTalk && window.FindTalk.mount) { try { window.FindTalk.mount(A, panel, pane); } catch (eTk) { console.warn('§FIND_TALK_ERR ' + eTk.message); } }
     console.log('§ASK_MOUNT templates=' + CATALOG.length + ' grammar=' + !!window.FindAskGrammar);
