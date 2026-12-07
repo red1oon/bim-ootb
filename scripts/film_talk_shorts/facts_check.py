@@ -19,7 +19,9 @@ quoted = set()
 for l in log:
     if re.search(r'§FIND_TALK (ask|category|push) ', l):
         for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', l.split(' -> ', 1)[-1]): quoted.add(json.loads('"' + m.group(1) + '"'))
-fact_lines = [l for l in log if re.search(r'§FIND_TALK (ask|category|push|bar)|§PROJ_PUSH', l)]
+fact_lines = [l for l in log if re.search(r'§FIND_TALK (ask|category|push|bar)|§PROJ_PUSH' + (r'|§FIND_TALK (clash open|list frame)' if FILM == 'W' else ''), l)]   # film W: the clash framings' own lines carry the numbers ("Clash 2 of 20")
+framed = {(int(m.group(1)), int(m.group(2))) for l in log for m in [re.search(r'§FIND_TALK list frame \w+ id=\d+ pos=(\d+) of (\d+)', l)] if m}
+opened = {json.loads(m.group(1)) for l in log for m in [re.search(r'§FIND_TALK clash open rows=\d+ framed=\d+ (".*")$', l)] if m}
 MENU = any('§FIND_TALK menu' in l for l in log); KEYWORDS = {'menu', 'yes', 'no', 'next', 'more', 'repeat', 'back', 'stop', 'help', 'clear', 'thanks', 'louder', 'softer'}   # nl/voice.js VOCAB (the voice package, NL_VOICE Part D)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 FIXED = set()   # every string literal of the three source files that hold the app's fixed lines: a fixed line is a line of the code itself (and must still be a `§NL_VOICE say` of the take: F1)
@@ -28,6 +30,7 @@ for fn in ('nl/voice.js', 'viewer/find_talk.js', 'common/talk/talk_core.js'):
         for m in re.finditer(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"", open(os.path.join(ROOT, fn)).read()): FIXED.add((m.group(1) or m.group(2) or '').replace("\\'", "'"))
     except OSError: pass
 BANNED = [r'\breset\b', r'\bstart over\b', r'what can i say', r'\bfirst\b', r'\bonly\b', r'\bAI inside\b']
+if FILM == 'W': BANNED = [b for b in BANNED if b != r'\breset\b']   # film W: "reset" / "restart" are the owner's own words of the walk-there moment (NLP_GUIDED_CATEGORIES.md Step 1d); every other banned word stays
 def nums(t): return re.findall(r'\d[\d,.]*\d|\d', t)
 def judge(texts, label, quiet=False):
     bad = []; judged = 0
@@ -36,6 +39,11 @@ def judge(texts, label, quiet=False):
         if not quiet: print(f'§FILM_FACTCHECK {label} {what} in {t!r} {why if ok else "NOT IN THE TAKE"}')
         if not ok: bad.append((what, t))
     for t in texts:
+        if FILM == 'W':   # film W (Walk There): the clash framing, the walk-there offer and the route line are the app's own lines of THIS take
+            if t == 'Do you want to walk there?': rep(t in FIXED and any(w.startswith('walk there ') for w in walk), 'offer', t, 'the app\'s own OFFER_LINE (a string literal of find_talk.js) and a `walk ask "walk there <row>"` item of the take'); continue
+            m = re.match(r'^(?:.+?\. )?Clash (\d+) of (\d+): .+\.$', t)
+            if m: rep(t in opened or (int(m.group(1)), int(m.group(2))) in framed, 'clash framing', t, 'a `§FIND_TALK clash open "<text>"` / `list frame ... pos=K of N` line of the take'); continue
+            if t == 'Map to walk there is displayed. Are you ready?': rep(all(p in FIXED for p in ('Map to walk there is displayed.', 'Are you ready?')) and any('§FIND_TALK walk-there shown' in l for l in log), 'route line', t, 'two string literals of find_talk.js + `§FIND_TALK walk-there shown` in the take'); continue
         m = re.match(r'^Say (.+?)(, or another one on the screen)?\.$', t)   # the spoken choices line (help): 'Say A or B, or another one on the screen.' = the first names of the app's own list = items the walk offered in this take
         if m and not t.startswith('Say yes'):
             parts = m.group(1).split(' or '); rep(all(any(p.lower() == w.lower() for w in walk) for p in parts), f'choices line {parts!r}', t, 'each name is a `walk ask` item of the take'); continue
@@ -62,7 +70,8 @@ print(f'§FILM_FACTCHECK F2 numbers in the captions: {nn}' + (f' — NOT IN A FA
 j3, b3 = judge([t for t in caps if t in say], 'F3'); jw, bw = judge_workers(sorted(wsay), 'F3'); print(f'§FILM_FACTCHECK F3 judged={j3 + jw} not_in_take={len(b3) + len(bw)}')
 CLOSE = film_cfg.closing(FILM); allt = caps + CLOSE; ban = [(p, t) for p in BANNED for t in allt if re.search(p, t, re.I)]
 print(f'§FILM_FACTCHECK F4 banned words in {len(allt)} texts: ' + (f'FOUND {ban}' if ban else 'none'))
-exp = {'D': ['Augmented Display', 'User guide: https://red1oon.github.io/BIMCompiler/NLGuide/', 'Demo: HHS Office, the public sample building. Recorded with the network cut.', 'Stand-ins: the device voice is Kokoro af_heart; the compass and the walking are simulated; the specs display is a mockup, there is no glasses device yet.'],
+exp = {'W': ['Walk There', 'User guide: https://red1oon.github.io/BIMCompiler/NLGuide/', 'Demo: HHS Office, the public sample building. Recorded with the network cut.', "Stand-ins: the device voice is Kokoro af_heart; the compass and the walking are simulated; the glasses are a stand-in adapter registered through the app's own seam, and the specs display is a mockup: there is no glasses device yet."],
+       'D': ['Augmented Display', 'User guide: https://red1oon.github.io/BIMCompiler/NLGuide/', 'Demo: HHS Office, the public sample building. Recorded with the network cut.', 'Stand-ins: the device voice is Kokoro af_heart; the compass and the walking are simulated; the specs display is a mockup, there is no glasses device yet.'],
        'A': ['Ask your building out loud', 'User guide: https://red1oon.github.io/BIMCompiler/NLGuide/', 'Demo: HHS Office, the public sample building.', "Voices: Kokoro, generated on this computer. The app's voice here is a stand-in for the device's own voice."],
        'M': ['From building to Project Order, by voice', 'User guide: https://red1oon.github.io/BIMCompiler/NLGuide/', 'Demo: HHS Office (the public sample building) and GardenWorld (the ERP demo tenant).', "Voices: Kokoro, generated on this computer. The app's voice here is a stand-in for the device's own voice."],
        'B': ['From building to Project Order, by voice', 'User guide: https://red1oon.github.io/BIMCompiler/NLGuide/', 'Demo: HHS Office (the public sample building) and GardenWorld (the ERP demo tenant).', "Voices: Kokoro, generated on this computer. The app's voice here is a stand-in for the device's own voice."]}[FILM]

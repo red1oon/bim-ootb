@@ -1,0 +1,4 @@
+§TONE_CHECK app#2 YN praat tail_median=322Hz head_median=230Hz delta=+5.8st last_voiced=377Hz want=rise OK "Do you want to walk there?"
+§TONE_CHECK app#6 YN praat tail_median=260Hz head_median=211Hz delta=+3.6st last_voiced=267Hz want=rise OK "Map to walk there is displayed. Are you ready?"
+§TONE_CHECK app#8 YN praat tail_median=302Hz head_median=256Hz delta=+2.8st last_voiced=196Hz want=rise OK "Are you ready?"
+§TONE_CHECK questions judged=3 wrong=0 verdict=PASS

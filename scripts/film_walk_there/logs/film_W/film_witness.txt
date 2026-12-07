@@ -1,0 +1,196 @@
+PASS W4 film frames=4027 planned=4027 counted=4027 = intro 210 + transition 18 + footage 3754 + closing 45 · 1920x1080 30/1 audio=aac,48000 · 134.23 s
+PASS W0 film frames 0-209 vs the intro clip: 210 frames, MAD mean 0.06 max 0.14 (limit 3.0) · RED control (clip shifted by 1 s) mean MAD 43.22 must be > 3x the aligned one
+PASS W1 phone screen on the canvas vs the take frames: 24 samples, best MAD per sample max 2.84 mean 2.51 (limit 4.0) · RED control (a take frame 3 s away) mean MAD 11.43 must be > 3x
+PASS W1b finger tap at take 0.94s (film 8.54s) at phone (244,78): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 507 within -0.07..+(max screencast latency 1.71 + 0.7) s (need a rise of >= 20 over the pre-tap level; the clash matrix / list have pink-ish pixels of their own, so the level before is not required to be 0)
+PASS W1b finger tap at take 18.24s (film 25.84s) at phone (364,371): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 888 within -0.07..+(max screencast latency 1.71 + 0.7) s (need a rise of >= 20 over the pre-tap level; the clash matrix / list have pink-ish pixels of their own, so the level before is not required to be 0)
+PASS W1b finger tap at take 19.28s (film 26.88s) at phone (358,812): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 815 within -0.07..+(max screencast latency 1.71 + 0.7) s (need a rise of >= 20 over the pre-tap level; the clash matrix / list have pink-ish pixels of their own, so the level before is not required to be 0)
+PASS W1b finger tap at take 20.08s (film 27.68s) at phone (352,564): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 455 within -0.07..+(max screencast latency 1.71 + 0.7) s (need a rise of >= 20 over the pre-tap level; the clash matrix / list have pink-ish pixels of their own, so the level before is not required to be 0)
+PASS W1b finger tap at take 20.88s (film 28.48s) at phone (195,678): ripple-colour (pink) pixels in the tap box 0 before the tap -> max 1144 within -0.07..+(max screencast latency 1.71 + 0.7) s (need a rise of >= 20 over the pre-tap level; the clash matrix / list have pink-ish pixels of their own, so the level before is not required to be 0)
+PASS W1b finger tap at take 22.11s (film 29.71s) at phone (348,814): ripple-colour (pink) pixels in the tap box 162 before the tap -> max 851 within -0.07..+(max screencast latency 1.71 + 0.7) s (need a rise of >= 20 over the pre-tap level; the clash matrix / list have pink-ish pixels of their own, so the level before is not required to be 0)
+PASS W1b finger tap at take 28.95s (film 35.65s) at phone (195,754): ripple-colour (pink) pixels in the tap box 432 before the tap -> max 1317 within -0.07..+(max screencast latency 1.71 + 0.7) s (need a rise of >= 20 over the pre-tap level; the clash matrix / list have pink-ish pixels of their own, so the level before is not required to be 0)
+PASS W1b RED control: the same tap boxes at 6 moments with no tap within 3 s: pink-pixel rise [0, 0, 0, 0, 7, 0] (must all be < 20: the judge does not see a ripple that is not there)
+PASS WC cut take 22.22-23.13s: MAD first vs last frame 0.053 (frozen < 1.5)
+PASS WC cut take 36.80-37.17s: MAD first vs last frame 0.001 (frozen < 1.5)
+PASS WC cut take 37.29-38.93s: MAD first vs last frame 0.033 (frozen < 1.5)
+PASS WC cut take 39.32-40.76s: MAD first vs last frame 0.986 (frozen < 1.5)
+PASS WC cut take 40.88-41.75s: MAD first vs last frame 0.010 (frozen < 1.5)
+PASS WC cut take 45.83-46.18s: MAD first vs last frame 0.000 (frozen < 1.5)
+PASS WC cut take 46.30-47.90s: MAD first vs last frame 0.043 (frozen < 1.5)
+PASS WC cut take 48.02-48.80s: MAD first vs last frame 0.006 (frozen < 1.5)
+PASS WC cut take 48.92-49.40s: MAD first vs last frame 0.107 (frozen < 1.5)
+PASS WC cut take 49.76-50.40s: MAD first vs last frame 0.000 (frozen < 1.5)
+PASS WC cut take 50.52-51.07s: MAD first vs last frame 0.033 (frozen < 1.5)
+PASS WC cut take 51.19-51.70s: MAD first vs last frame 0.906 (frozen < 1.5)
+PASS WC cut take 51.82-52.27s: MAD first vs last frame 0.036 (frozen < 1.5)
+PASS WC cut take 52.41-52.90s: MAD first vs last frame 0.477 (frozen < 1.5)
+PASS WC cut take 53.02-53.50s: MAD first vs last frame 0.080 (frozen < 1.5)
+PASS WC cut take 53.65-54.07s: MAD first vs last frame 0.885 (frozen < 1.5)
+PASS WC cut take 54.19-54.50s: MAD first vs last frame 0.000 (frozen < 1.5)
+PASS WC cut take 54.79-55.23s: MAD first vs last frame 0.016 (frozen < 1.5)
+PASS WC cut take 55.35-55.73s: MAD first vs last frame 0.520 (frozen < 1.5)
+PASS WC cut take 55.88-56.27s: MAD first vs last frame 0.354 (frozen < 1.5)
+PASS WC cut take 56.39-56.79s: MAD first vs last frame 0.045 (frozen < 1.5)
+PASS WC cut take 57.39-58.31s: MAD first vs last frame 0.488 (frozen < 1.5)
+PASS WC cut take 60.92-61.30s: MAD first vs last frame 0.703 (frozen < 1.5)
+PASS WC cut take 61.42-61.87s: MAD first vs last frame 0.034 (frozen < 1.5)
+PASS WC cut take 62.00-62.40s: MAD first vs last frame 0.048 (frozen < 1.5)
+PASS WC cut take 62.52-63.00s: MAD first vs last frame 0.980 (frozen < 1.5)
+PASS WC cut take 63.13-63.60s: MAD first vs last frame 0.000 (frozen < 1.5)
+PASS WC cut take 63.72-64.19s: MAD first vs last frame 0.011 (frozen < 1.5)
+PASS WC cut take 64.32-64.73s: MAD first vs last frame 0.493 (frozen < 1.5)
+PASS WC cut take 64.92-65.43s: MAD first vs last frame 0.915 (frozen < 1.5)
+PASS WC cut take 65.55-66.07s: MAD first vs last frame 0.740 (frozen < 1.5)
+PASS WC cut take 66.19-66.87s: MAD first vs last frame 0.596 (frozen < 1.5)
+PASS WC cut take 67.02-67.73s: MAD first vs last frame 0.597 (frozen < 1.5)
+PASS WC cut take 67.85-68.67s: MAD first vs last frame 0.481 (frozen < 1.5)
+PASS WC cut take 68.82-69.60s: MAD first vs last frame 0.000 (frozen < 1.5)
+PASS WC cut take 70.02-70.46s: MAD first vs last frame 0.051 (frozen < 1.5)
+PASS WC cut take 70.58-72.18s: MAD first vs last frame 1.055 (frozen < 1.5)
+PASS WC cut take 74.50-75.00s: MAD first vs last frame 0.011 (frozen < 1.5)
+PASS WC cut take 75.15-75.97s: MAD first vs last frame 0.958 (frozen < 1.5)
+PASS WC cut take 76.08-77.79s: MAD first vs last frame 0.208 (frozen < 1.5)
+PASS WC cut take 77.91-78.67s: MAD first vs last frame 0.003 (frozen < 1.5)
+PASS WC cut take 81.01-81.47s: MAD first vs last frame 0.157 (frozen < 1.5)
+PASS WC cut take 81.59-83.18s: MAD first vs last frame 0.161 (frozen < 1.5)
+PASS WC cut take 83.30-84.84s: MAD first vs last frame 0.022 (frozen < 1.5)
+PASS WC cut take 87.16-87.50s: MAD first vs last frame 0.000 (frozen < 1.5)
+PASS WC cut take 87.62-89.22s: MAD first vs last frame 0.154 (frozen < 1.5)
+PASS WC cut take 90.52-90.84s: MAD first vs last frame 0.991 (frozen < 1.5)
+PASS WC cut take 93.61-95.16s: MAD first vs last frame 0.188 (frozen < 1.5)
+PASS WC cut take 95.62-96.79s: MAD first vs last frame 1.040 (frozen < 1.5)
+PASS WC cut take 99.11-99.43s: MAD first vs last frame 0.003 (frozen < 1.5)
+PASS WC cut take 128.50-129.00s: MAD first vs last frame 0.008 (frozen < 1.5)
+PASS WC cut take 134.01-134.34s: MAD first vs last frame 0.028 (frozen < 1.5)
+PASS WC cut take 141.84-142.20s: MAD first vs last frame 0.001 (frozen < 1.5)
+PASS WC cut take 144.52-145.07s: MAD first vs last frame 0.016 (frozen < 1.5)
+PASS WC cut take 145.19-145.95s: MAD first vs last frame 0.111 (frozen < 1.5)
+PASS WC cut take 146.07-146.67s: MAD first vs last frame 0.010 (frozen < 1.5)
+PASS WC cut take 146.82-147.78s: MAD first vs last frame 0.982 (frozen < 1.5)
+PASS WC cut take 147.90-149.63s: MAD first vs last frame 0.151 (frozen < 1.5)
+PASS WC cut take 149.77-150.50s: MAD first vs last frame 0.599 (frozen < 1.5)
+PASS WC cut take 150.62-151.30s: MAD first vs last frame 0.571 (frozen < 1.5)
+PASS WC cut take 151.44-151.80s: MAD first vs last frame 0.511 (frozen < 1.5)
+PASS WC cut take 152.12-152.60s: MAD first vs last frame 0.000 (frozen < 1.5)
+PASS WC cut take 152.73-153.20s: MAD first vs last frame 0.990 (frozen < 1.5)
+PASS WC cut take 153.32-153.70s: MAD first vs last frame 0.342 (frozen < 1.5)
+PASS WC cut take 163.15-163.46s: MAD first vs last frame 0.001 (frozen < 1.5)
+PASS WC cut take 163.58-165.19s: MAD first vs last frame 0.208 (frozen < 1.5)
+PASS WC cut take 165.31-166.00s: MAD first vs last frame 0.009 (frozen < 1.5)
+PASS WL screencast latency re-measured HERE (lag.py on the finished footage): 19 events (>= 8 needed, else INCONCLUSIVE), median 0.790 s vs the build's 0.790 s (within 0.05 s), min 0.274 max 1.705 (inside 0..2.0 s): [(0.9, 0.36), (18.2, 0.36), (19.3, 0.35), (20.1, 0.36), (22.1, 1.22), (35.4, 0.93), (81.5, 1.71), (93.5, 1.67), (102.0, 0.81), (105.4, 0.27), (107.1, 0.78), (110.4, 0.4), (112.1, 0.79), (115.3, 0.62), (117.0, 0.82), (120.3, 0.78), (122.0, 0.83), (125.4, 0.83), (127.1, 0.89)]
+PASS W6 phone overlay (the page's own DOM log) == the last §HUD_CUE before it in the log, at 49 DOM changes (>= 10 needed, else INCONCLUSIVE): mismatches []
+PASS W6 RED control: a cue with the distance + 5 m does NOT equal the overlay text (the judge can see a wrong cue)
+PASS W6b phone overlay on screen when a cue is in effect: 29/29 frames have the overlay's green pixels (> 60), 12/12 frames without a cue have none (< 15)
+PASS W6c phone overlay text READ (OCR) from the take's pixels == the §HUD_CUE label + distance at 8/10 sampled frames (>= 75 %): f1075 want "Door 2 15 m" read "A a Door 2"; f1343 want "Door 2 15 m" read "| YY 15m Door2"; f1611 want "Door 2 14 m" read "A 14m Door2"; f1879 want "Door 2 12 m" read "A 12m Door2"
+PASS W7a the renderer's record (specs_frames.json: 3754 frames) == the cue in effect (screencast latency 0.790 s) derived HERE from the take (§HUD_CUE + the piece map) at ALL 3754 footage frames: mismatching frames []
+PASS W7b the arrow's angle READ BACK FROM THE FILM'S PIXELS (tip = the green pixel farthest from the pivot) == the cue's arrowDeg: 1274 cue frames sampled (every 2nd footage frame), max |error| 0.39 deg mean 0.21 (limit 2.5); idle frames with no arrow drawn 603/603
+PASS W7c the pane's text + arrow match the expected render of the cue in effect (pixel MAD inside the lens): 424 frames, max 1.43 mean 1.42 (limit 3.0) · RED control (distance + 7 m, reversed label) mean MAD 5.04 must be > 3x
+PASS W7d header box across the top: OCR reads '%) OF F LI N E network cut - every outside request blocked - 0 requests left this computer' (needs "OFFLINE" and "0 requests left"), red header pixels 125785 (> 20000 of 134400)
+PASS W8 arrow swing == compass turn: compass alpha 100 -> 190 (turn +90 deg) · the cue's arrowDeg -1.9 -> 88.1 (delta +90.0) and back to -1.9 (delta -90.0) · in THE FILM (specs pane pixels) the walk-pose arrow swings by 90.0 deg from its resting angle (peak at footage frame 1344)
+PASS W9 OFFLINE count of the take: requests attempted 2 (> 0: the counter was live), blocked 0 (the app TRIED to reach out: must be 0), nonlocal_responses 0 (a request LEFT the machine: must be 0), local answered 2, local failed 0 · navigator.onLine=false logged at take 0.017s, before the first Talk line (0.94s) · §FILM_OFFLINE requests=2 blocked=0
+PASS W9 RED control (the rule on a planted violation): blocked=1 or nonlocal_responses=1 -> FAIL, 0/0 -> PASS
+PASS W9 planted-request control (offline_control.js, same wiring): §FILM_OFFLINE_CONTROL requests=2 blocked=1 local=1 failed=0 nonlocal_responses=0 -> a planted outside request is counted (requests 2) and blocked (1), nothing left (0); under the film rule blocked > 0 would FAIL the film
+PASS W10a the steps text on the phone (#gothere-desc-steps, the page's own DOM) == the route's doors in order: 3 items (ddc), door guids on screen ['1$UpvI', '3XrBtx'] == the route's doors derived from A._goThereRoute.path + the graph kinds ['1$UpvI', '3XrBtx'] == the walk's own steps ['1$UpvI', '3XrBtx']; the clash is the last item; box shown True, walk mode True
+PASS W10a RED control: the doors in REVERSE order do not equal the steps on screen (the judge can see a wrong order)
+PASS W10b the steps text READ (OCR, accents folded, words matched at >= 0.8 similarity) from the film's own pixels (phone frame at film 43.39s, box [8, 108, 374, 234]): 23/23 of the steps' words found; read 'Level 2+ aroom with no name - enter by x door Drehflugel 1-flg - Stahizarge — 88.5 x 2.26 - 1 m ahead, 0.5 m to the left 1. Enter by door Turelement 1-flg - Drehfliigel - Glas 2. Go through door Drehf'; wanted 'Enter by door Türelement 1-flg - Drehflügel - Glas / Go through door Drehflügel 1-flg - Stahlzarge — 88.5 x 2.26 / Level 2 · a room with no name · enter by door Drehflügel 1-flg - Stahlzarge — 88.5 x ' · RED control: the same words against the OCR of the clash-list region of that frame: 0/23 (must be <= half of the hits)
+PASS W10c every spoken word of the person is in the narrow list (clash / next / yes / go / move / reset / thanks): 32 utterances ['Clash', 'next', 'yes', 'next', 'yes', 'yes', 'go', 'move', 'go', 'move', 'go', 'move', 'go', 'move', 'go', 'move', 'go', 'move', 'go', 'move', 'go', 'move', 'go', 'move', 'go', 'move', 'go', 'move', 'go', 'reset', 'yes', 'thanks']; "walk there" and "clear" never said
+PASS W10c RED control: "walk there", "clear" and an unknown word are NOT in the narrow list (the judge can see them)
+PASS W10d no glasses push before the ready-"yes": the take counted 0 pushes before it, 0 pushes earlier than the "yes" at take 36.288s; the first push at 44.42s (the "yes" -> first push 8.13 s, < 15 s: the page answers a word in 3-6 s while its frames take 1.4 s each); the "yes" words said: 4 (walk there, ready, ready again)
+PASS W10e after the ready-"yes" the glasses' first cue is the route's SECOND door (door:3XrBtx…, label 'Door 2') at 14.6 m == the horizontal distance entrance -> door 2 computed here from the page's route positions 14.57 m (±0.15), mode route; after "reset" + "yes" the cue is the same door at 14.6 m (step 0 again)
+PASS W10f each ready-"yes" logged a §WALK_RECAL at the route's entrance door (1$UpvIQG…) with steps=0: ['§WALK_RECAL door=1$UpvIQGr26fVMILiVqtc2 facingDeg=-98.1 offsetDeg=-1.9 steps=0 baseline=taken why=yes n=2', '§WALK_RECAL door=1$UpvIQGr26fVMILiVqtc2 facingDeg=-98.1 offsetDeg=-61.9 steps=0 baseline=taken why=yes n=3']
+PASS W10g "go"/"move" = one step each: the camera (read raw by the take after each of the first 4 words ['go', 'move', 'go', 'move']) moved [0.6, 0.6, 0.6, 0.6] m each (0.6 ± 0.03)
+PASS W10h by voice only the walker reaches the door and the target moves on: 23 words ("go"/"move") = 23 steps; the glasses' distance fell 14.6 -> 2.0 m in 21 pushes (each fall 0.6..0.6 m: 0.6 per step, two steps in one push at most), total 12.6 m vs 23 x 0.6 = 13.8 (±1.9 = three steps: the last steps are taken while the cue is still being emitted, and the steps after the target moved fall toward the clash, not the door); the camera moved 13.80 m of the 14.6 m first leg; then the cue's target changed from 'Door 2' to 'Clash' at 1.0 m (take 143.1s) — the door counts as reached inside 1.5 m + one step
+§FILM_WITNESS music-only floor rms=0.02352 (264 quarter-second windows with no voice cue)
+PASS W2 worker cue at 9.52s audible: rms 0.2234 vs floor 0.02352 (x9.5)
+PASS W2 app cue at 11.27s audible: rms 0.2598 vs floor 0.02352 (x11.0)
+PASS W2 app cue at 15.75s audible: rms 0.2280 vs floor 0.02352 (x9.7)
+PASS W2 worker cue at 17.42s audible: rms 0.1878 vs floor 0.02352 (x8.0)
+PASS W2 app cue at 18.04s audible: rms 0.1694 vs floor 0.02352 (x7.2)
+PASS W2 app cue at 20.71s audible: rms 0.2245 vs floor 0.02352 (x9.5)
+PASS W2 worker cue at 22.36s audible: rms 0.2064 vs floor 0.02352 (x8.8)
+PASS W2 app cue at 23.93s audible: rms 0.2634 vs floor 0.02352 (x11.2)
+PASS W2 worker cue at 31.02s audible: rms 0.1888 vs floor 0.02352 (x8.0)
+PASS W2 app cue at 31.62s audible: rms 0.1876 vs floor 0.02352 (x8.0)
+PASS W2 app cue at 34.31s audible: rms 0.2277 vs floor 0.02352 (x9.7)
+PASS W2 app cue at 36.98s audible: rms 0.2298 vs floor 0.02352 (x9.8)
+PASS W2 worker cue at 39.56s audible: rms 0.2071 vs floor 0.02352 (x8.8)
+PASS W2 app cue at 40.14s audible: rms 0.2203 vs floor 0.02352 (x9.4)
+PASS W2 worker cue at 45.14s audible: rms 0.2081 vs floor 0.02352 (x8.8)
+PASS W2 app cue at 46.87s audible: rms 0.2134 vs floor 0.02352 (x9.1)
+PASS W2 worker cue at 57.85s audible: rms 0.2176 vs floor 0.02352 (x9.3)
+PASS W2 worker cue at 60.58s audible: rms 0.2055 vs floor 0.02352 (x8.7)
+PASS W2 worker cue at 63.18s audible: rms 0.2168 vs floor 0.02352 (x9.2)
+PASS W2 worker cue at 66.92s audible: rms 0.2060 vs floor 0.02352 (x8.8)
+PASS W2 worker cue at 69.29s audible: rms 0.2187 vs floor 0.02352 (x9.3)
+PASS W2 worker cue at 71.58s audible: rms 0.2032 vs floor 0.02352 (x8.6)
+PASS W2 worker cue at 74.11s audible: rms 0.2170 vs floor 0.02352 (x9.2)
+PASS W2 worker cue at 76.65s audible: rms 0.2034 vs floor 0.02352 (x8.6)
+PASS W2 worker cue at 79.17s audible: rms 0.2181 vs floor 0.02352 (x9.3)
+PASS W2 worker cue at 81.68s audible: rms 0.2039 vs floor 0.02352 (x8.7)
+PASS W2 worker cue at 84.19s audible: rms 0.2172 vs floor 0.02352 (x9.2)
+PASS W2 worker cue at 86.60s audible: rms 0.2021 vs floor 0.02352 (x8.6)
+PASS W2 worker cue at 89.07s audible: rms 0.2177 vs floor 0.02352 (x9.3)
+PASS W2 worker cue at 91.56s audible: rms 0.2055 vs floor 0.02352 (x8.7)
+PASS W2 worker cue at 94.09s audible: rms 0.2172 vs floor 0.02352 (x9.2)
+PASS W2 worker cue at 96.64s audible: rms 0.2028 vs floor 0.02352 (x8.6)
+PASS W2 worker cue at 98.37s audible: rms 0.2192 vs floor 0.02352 (x9.3)
+PASS W2 worker cue at 100.68s audible: rms 0.2022 vs floor 0.02352 (x8.6)
+PASS W2 worker cue at 103.38s audible: rms 0.2182 vs floor 0.02352 (x9.3)
+PASS W2 worker cue at 105.68s audible: rms 0.2065 vs floor 0.02352 (x8.8)
+PASS W2 worker cue at 108.26s audible: rms 0.2166 vs floor 0.02352 (x9.2)
+PASS W2 worker cue at 110.85s audible: rms 0.2051 vs floor 0.02352 (x8.7)
+PASS W2 worker cue at 113.18s audible: rms 0.2177 vs floor 0.02352 (x9.3)
+PASS W2 worker cue at 118.85s audible: rms 0.2264 vs floor 0.02352 (x9.6)
+PASS W2 app cue at 120.13s audible: rms 0.2248 vs floor 0.02352 (x9.6)
+PASS W2 worker cue at 122.74s audible: rms 0.2085 vs floor 0.02352 (x8.9)
+PASS W2 app cue at 124.15s audible: rms 0.2158 vs floor 0.02352 (x9.2)
+PASS W2 worker cue at 126.75s audible: rms 0.2020 vs floor 0.02352 (x8.6)
+PASS W2 app cue at 128.50s audible: rms 0.2584 vs floor 0.02352 (x11.0)
+PASS W2 worker cue at 2.93s audible: rms 0.1909 vs floor 0.02352 (x8.1)
+PASS W3 worker caption at 9.52s: bright (caption) pixels 1032 in its row while spoken
+PASS W3 app caption at 11.27s: bright (caption) pixels 3799 in its row while spoken
+PASS W3 app caption at 15.75s: bright (caption) pixels 3272 in its row while spoken
+PASS W3 worker caption at 17.42s: bright (caption) pixels 761 in its row while spoken
+PASS W3 app caption at 18.04s: bright (caption) pixels 1628 in its row while spoken
+PASS W3 app caption at 20.71s: bright (caption) pixels 3276 in its row while spoken
+PASS W3 worker caption at 22.36s: bright (caption) pixels 598 in its row while spoken
+PASS W3 app caption at 23.93s: bright (caption) pixels 2639 in its row while spoken
+PASS W3 worker caption at 31.02s: bright (caption) pixels 762 in its row while spoken
+PASS W3 app caption at 31.62s: bright (caption) pixels 1555 in its row while spoken
+PASS W3 app caption at 34.31s: bright (caption) pixels 3278 in its row while spoken
+PASS W3 app caption at 36.98s: bright (caption) pixels 3269 in its row while spoken
+PASS W3 worker caption at 39.56s: bright (caption) pixels 598 in its row while spoken
+PASS W3 app caption at 40.14s: bright (caption) pixels 3102 in its row while spoken
+PASS W3 worker caption at 45.14s: bright (caption) pixels 598 in its row while spoken
+PASS W3 app caption at 46.87s: bright (caption) pixels 1270 in its row while spoken
+PASS W3 worker caption at 57.85s: bright (caption) pixels 538 in its row while spoken
+PASS W3 worker caption at 60.58s: bright (caption) pixels 910 in its row while spoken
+PASS W3 worker caption at 63.18s: bright (caption) pixels 537 in its row while spoken
+PASS W3 worker caption at 66.92s: bright (caption) pixels 909 in its row while spoken
+PASS W3 worker caption at 69.29s: bright (caption) pixels 538 in its row while spoken
+PASS W3 worker caption at 71.58s: bright (caption) pixels 909 in its row while spoken
+PASS W3 worker caption at 74.11s: bright (caption) pixels 538 in its row while spoken
+PASS W3 worker caption at 76.65s: bright (caption) pixels 910 in its row while spoken
+PASS W3 worker caption at 79.17s: bright (caption) pixels 538 in its row while spoken
+PASS W3 worker caption at 81.68s: bright (caption) pixels 910 in its row while spoken
+PASS W3 worker caption at 84.19s: bright (caption) pixels 538 in its row while spoken
+PASS W3 worker caption at 86.60s: bright (caption) pixels 909 in its row while spoken
+PASS W3 worker caption at 89.07s: bright (caption) pixels 538 in its row while spoken
+PASS W3 worker caption at 91.56s: bright (caption) pixels 909 in its row while spoken
+PASS W3 worker caption at 94.09s: bright (caption) pixels 538 in its row while spoken
+PASS W3 worker caption at 96.64s: bright (caption) pixels 909 in its row while spoken
+PASS W3 worker caption at 98.37s: bright (caption) pixels 538 in its row while spoken
+PASS W3 worker caption at 100.68s: bright (caption) pixels 909 in its row while spoken
+PASS W3 worker caption at 103.38s: bright (caption) pixels 538 in its row while spoken
+PASS W3 worker caption at 105.68s: bright (caption) pixels 909 in its row while spoken
+PASS W3 worker caption at 108.26s: bright (caption) pixels 538 in its row while spoken
+PASS W3 worker caption at 110.85s: bright (caption) pixels 909 in its row while spoken
+PASS W3 worker caption at 113.18s: bright (caption) pixels 538 in its row while spoken
+PASS W3 worker caption at 118.85s: bright (caption) pixels 888 in its row while spoken
+PASS W3 app caption at 120.13s: bright (caption) pixels 2410 in its row while spoken
+PASS W3 worker caption at 122.74s: bright (caption) pixels 598 in its row while spoken
+PASS W3 app caption at 124.15s: bright (caption) pixels 1272 in its row while spoken
+PASS W3 worker caption at 126.75s: bright (caption) pixels 1250 in its row while spoken
+PASS W3 app caption at 128.50s: bright (caption) pixels 2522 in its row while spoken
+PASS W3 worker caption at 2.93s: bright (caption) pixels 1599 in its row while spoken
+PASS W5 loudness -17.0 LUFS (target -16 +-1.5)
+§FILM_WITNESS film=W checks=194 fail=0 verdict=PASS
