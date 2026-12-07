@@ -414,7 +414,7 @@
     return ix;
   }
   function _spaceTypeByWords(db, label) {
-    var words = String(label).toUpperCase().split(/[^A-Z0-9]+/).filter(function (w) { return w && !/^\d+$/.test(w); });
+    var words = String(label).normalize('NFC').toUpperCase().split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w && !/^\d+$/.test(w); });
     if (!words.length) return null;
     var ix = _spaceWordIndex(db);
     for (var k = words.length; k >= 1; k--) {   // longest run first; within a length a specific name beats a generic noun, rightmost first
@@ -434,7 +434,7 @@
     var db = _schedDbFor(disc);
     _spaceTypeHow = 'none'; _spaceTypeAmbiguous = false;
     if (label) {
-      var norm = String(label).toUpperCase().replace(/[\s]+/g, '_').replace(/[_\s]*\d+$/, '').trim();
+      var norm = String(label).normalize('NFC').toUpperCase().replace(/[\s]+/g, '_').replace(/[_\s]*\d+$/, '').trim();
       if (norm) {
         if (_rows(db, "SELECT 1 FROM rule_space_type WHERE value='" + _esc(norm) + "'").length) { _spaceTypeHow = 'exact'; return norm; }
         var a = _rows(db, "SELECT space_type_id st FROM rule_space_alias WHERE alias='" + _esc(norm) + "'");
