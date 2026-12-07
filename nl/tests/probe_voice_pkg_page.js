@@ -19,7 +19,7 @@ const out = []; const S = m => { out.push(m); console.log(m); };
   const asked0 = await pg.evaluate(() => document.querySelectorAll('#log .turn, #log > *').length);
   await pg.evaluate(() => window.__nlVoice.final('[unk]')); await pg.waitForTimeout(300); const m1 = await st();
   const asked1 = await pg.evaluate(() => document.querySelectorAll('#log .turn, #log > *').length);
-  S(`§PROBE D3 first miss → status line ${JSON.stringify(m1)} · turns ${asked0} → ${asked1} (nothing ran) → ${m1.startsWith("Sorry, I didn't catch that. Say it again, or say help.") && asked0 === asked1 ? 'PASS' : 'FAIL'}`);
+  S(`§PROBE D3 first miss → status line ${JSON.stringify(m1)} · turns ${asked0} → ${asked1} (nothing ran) → ${m1.startsWith("Sorry, I didn't catch that.") && asked0 === asked1 ? 'PASS' : 'FAIL'}`);
   await pg.evaluate(() => window.__nlVoice.final('[unk]')); await pg.waitForTimeout(300); const m2 = await st();
   S(`§PROBE D3 second miss → ${JSON.stringify(m2)} → ${m2 === 'Still not clear. Try a quieter place, or type it. Say out each letter?' ? 'PASS' : 'FAIL'}`);
   await pg.evaluate(() => window.__nlVoice.final('louder')); await pg.waitForTimeout(300); const m3 = await st(); const pr = await pg.evaluate(() => window.__nlVoice.prefs.vol());

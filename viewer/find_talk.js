@@ -125,11 +125,62 @@
       { id: 'issues', key: 'talk_menu_issues', en: 'Do you want to log an issue?' },
       { id: 'share', key: 'talk_menu_share', en: 'Do you want to share?', then: 'share' }],
       MENU_OWN = { save: { key: 'talk_menu_save', en: 'Do you want to save?' }, open: { key: 'talk_menu_open', en: 'Do you want to open a file?' } },   // the second round's two lines that are not "Do you want <name>?"
-      MENU_RE = /^menu ([\w-]+)$/, menuOn = false, menuQuiet = false, menuItems = [], menuMap = {};   // menuOn: the chain is the moment · menuQuiet: a feature just ran, no offers follow · menuMap: id -> { line, name, consequence, then }
+      MENU_RE = /^menu ([\w-]+)$/, menuOn = false, menuQuiet = false, menuItems = [], menuMap = {}, menuResume = null;   // menuResume: the item a "Back to Menu?" resumes the chain AT   // menuOn: the chain is the moment · menuQuiet: a feature just ran, no offers follow · menuMap: id -> { line, name, consequence, then }
     function msg(key, repl, dflt) { var t = o.msg ? o.msg(key, repl || null, dflt) : null; if (t == null) { t = dflt; Object.keys(repl || {}).forEach(function (k) { t = t.replace('{' + k + '}', repl[k]); }); } return t; }
+    // ── LAYERS you can go back out of (prompts/NLP_GUIDED_CATEGORIES.md "Layers you can go back out of" + "Build plan — layers + wording"): ONE stack, owned here. Frames { lv, id, name, at }:
+    //   L1 Menu (at = the menu item to resume) · L2 a task (Find · Clash analysis · a plain feature; Menu is always under it) · L3 a clash framed (no name: an item of L2) · L4 Walk there.
+    //   The way out is ONE offer through the voice's own walk (offerOf(item).back, never in the recogniser): "Back to Menu?" / "Go back to <name>?" = the nearest LIVE named frame below the layer that ran out.
+    var stack = [], pend = null, nextFrom = null, offerHold = -1, bseq = 0, ctxSeq = 0;   // pend: the ONE offer a turn left (a way out, "the next one", clash analysis) · offerHold: the framing whose walk-there offer is not asked again (after a back)
+    function lineName(line) { return cap1(String(line || '').replace(/^Do you want to (do )?/i, '').replace(/^Do you want /i, '').replace(/\?$/, '').trim()); }   // the opening-round table's own task words: one table, no second wording
+    function spokenName(n) { return String(n || '').replace(/\s*\/\s*/g, ' and ').trim(); }   // "Camera / View" is read "Camera and View", never "slash"
+    function cap1(t) { t = String(t); return t.charAt(0).toUpperCase() + t.slice(1); }
+    function lc1(t) { t = String(t); return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }   // "Go back to clash analysis?" (an acronym such as "LOD400" keeps its case)
+    function taskName(id) { var m = MENU_OPEN.filter(function (x) { return x.id === id; })[0]; return m ? lineName(msg(m.key, null, m.en)) : cap1(id); }
+    function top() { return stack[stack.length - 1] || null; }
+    function logDepth(why) { log('§FIND_TALK layer ' + why + ' depth=' + stack.length + ' stack=' + JSON.stringify(stack.map(function (f) { return f.lv + ':' + f.id + (f.at != null ? '@' + f.at : ''); }))); }
+    function setLayer(f, menuAt) {   // enter layer f.lv: every frame at or above it goes; Menu is put under any L2..L4
+      stack = stack.filter(function (x) { return x.lv < f.lv; });
+      if (f.lv > 1 && !(stack[0] && stack[0].lv === 1)) stack.unshift({ lv: 1, id: 'menu', name: 'Menu', at: null });
+      if (menuAt && f.lv === 2) stack[0].at = menuAt;
+      stack.push(f); logDepth('enter ' + f.lv + ':' + f.id);
+    }
+    function live(f) { return f.id !== 'clash' || (!!o.listRows && o.listRows().length > 0); }   // a clash frame is live while its list is on screen
+    function settle0() { var t = top(); if (t && t.lv === 4 && !wtOn()) { stack.pop(); logDepth('walk-there ended'); } t = top(); if (t && t.lv >= 2 && t.id === 'clash-item' && !listActive() && !wtOn()) { stack.pop(); logDepth('list closed'); } }
+    // the way out of layer `fromLv`: the nearest live named frame below it. why = 'run-out' | 'miss' (only above L1) · 'dead' (a dead end: from the top when there is no stack)
+    function wayOut(fromLv, why) {
+      settle0(); var cand = stack.filter(function (f) { return f.lv < fromLv && f.name && live(f); }), tg = cand[cand.length - 1] || null, i = tg ? stack.indexOf(tg) : -1;
+      if (!tg && why === 'dead') { i = -2; tg = { lv: 1, id: 'menu', name: 'Menu' }; }   // a dead end with no layer under it: "Back to Menu?" from the top
+      if (!tg) return null;
+      var item = 'layer back ' + i + '#' + (++bseq), line = tg.lv === 1 ? 'Back to Menu?' : 'Go back to ' + lc1(tg.name) + '?';
+      pend = { item: item, line: line, back: true, to: i }; log('§FIND_TALK layer offer from=' + fromLv + ' why=' + why + ' -> ' + JSON.stringify(line)); return item;
+    }
+    function lvNow() { settle0(); var t = top(); return t ? t.lv : 0; }
+    // an offer a turn leaves: a unique item per offer (the voice's offer memory must never swallow the next one), its line, and what "yes" runs (the list's / the clash's own turn)
+    function offerRun(kind, line, run, from) { var item = 'offer ' + kind + ' #' + (++bseq); pend = { item: item, line: line, run: run, from: from }; log('§FIND_TALK offer ' + kind + ' ' + JSON.stringify(line) + (from != null ? ' from=' + from : '')); return item; }
+    function offerNext(n, from) { var x = n == null ? { t: 'next', list: 'next' } : { t: ORD[n - 1] + ' one', list: 'ord', n: n }; return offerRun(n == null ? 'next' : 'ord' + n, msg('talk_next_one', null, 'Do you want the next one?'), function (q) { return listTurn(q, x); }, from); }
+    // a DEAD END turn (wording review rows 9 / 10): the line, then the offer the voice's walk makes next (o.mut deadNoOffer = W-NL-LAYERS' red control)
+    function dead(q, tx, kind) { if (o.mut !== 'deadNoOffer' && !pend) wayOut(Math.max(lvNow(), 2), 'dead'); return { kind: kind || 'info', q: q, text: tx, sentence: tx }; }
+    function itemDead(q, tx, from) {   // an ITEM dead end: "Do you want the next one?" when the list has one after it, else the list (L2) ran out
+      var rows = listActive() ? o.listRows() : [], i = rows.indexOf(from);
+      if (o.mut !== 'deadNoOffer') { if (i >= 0 && i + 1 < rows.length) offerNext(null, from); else wayOut(2, 'run-out'); }
+      return { kind: 'info', q: q, text: tx, sentence: tx };
+    }
+    // "yes" to a way out: the target says its name and resumes AT its item (Menu: the chain from the item it was on · Clash analysis: the clash framed now, not re-flown · Find: its questions)
+    async function backTurn(q, to) {
+      var tg = to === -2 ? { lv: 1, id: 'menu', name: 'Menu', at: null } : stack[to]; if (!tg) { log('§FIND_TALK layer back stale ' + JSON.stringify(q)); return { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: [] }; }
+      stack = to === -2 ? [tg] : stack.slice(0, to + 1); ctxSeq++; wt = false; readyAsked = false; follow = []; menuQuiet = false; logDepth('back to ' + tg.lv + ':' + tg.id);
+      if (tg.lv === 1) { listOn = false; menuBuild(); menuOn = menuItems.length > 1; menuResume = o.mut === 'backAtFirst' ? null : tg.at; if (o.showMenu) o.showMenu(); return { kind: 'info', q: q, text: 'Menu.' }; }
+      if (tg.id === 'clash') {
+        listOn = true; offerHold = fseq; var at = o.listAt ? o.listAt() : null, rows = o.listRows ? o.listRows() : [];
+        if (o.mut === 'backAtFirst' && rows.length) { at = rows[0]; if (o.listFrame) o.listFrame(at); }   // red control: back lands on item 1, not the item it was on
+        var it = at != null && o.listText ? o.listText(at) : null, tx = tg.name + '.' + (it ? ' ' + it : ''); log('§FIND_TALK layer back clash at=' + at);
+        return { kind: 'answer', q: q, verdict: 'OK', summary: tx, text: tx, sentence: tx };
+      }
+      listOn = false; lastAsked = null; return { kind: 'info', q: q, text: tg.name + '.' };   // Find: its questions are offered again (the offer memory is reset: ctxSeq)
+    }
     function menuBuild() {
       var items = [], map = {}, offered = {}, open = MENU_OPEN.slice(); if (o.mut === 'orderBroken') open.reverse();
-      function add(id, line, f, then) { map[id] = { id: id, line: line, name: f.name || id, consequence: f.consequence || 'safe', then: then || null }; items.push('menu ' + id); }
+      function add(id, line, f, then, layer) { map[id] = { id: id, line: line, name: f.name || id, layer: layer || lineName(line), consequence: f.consequence || 'safe', then: then || null }; items.push('menu ' + id); }   // name: the gate's ("Say yes to run Export") · layer: the name said on entering it
       open.forEach(function (m) {
         offered[m.id] = 1; var f = o.menuFeature ? o.menuFeature(m.id) : null;
         if (!f || f.ok === false) { log('§FIND_TALK menu skip ' + m.id + ' reason=' + (f && f.reason || 'no-page')); return; }
@@ -137,7 +188,7 @@
       });
       var second = [], saved = items.length; (o.menuRail ? o.menuRail() : []).forEach(function (r) {
         if (!r || offered[r.id] || (r.members || []).some(function (id) { return offered[id]; })) return;
-        var own = MENU_OWN[r.id]; add(r.id, own ? msg(own.key, null, own.en) : msg('talk_menu_named', { name: r.name }, 'Do you want {name}?'), r, null); second.push(r.id);
+        var own = MENU_OWN[r.id], sn = spokenName(r.name); add(r.id, own ? msg(own.key, null, own.en) : msg('talk_menu_named_open', { name: sn }, 'Do you want to open {name}?'), r, null, own ? null : sn); second.push(r.id);   // the rail's own name, read as a sentence (RESUME NEXT (1): "Do you want LOD400 Upgrade?" read oddly)
       });
       if (o.mut === 'secondFirst') items = items.slice(saved).concat(items.slice(0, saved));   // red control: the second round ahead of the opening round
       map.last = { id: 'last', line: LAST_ONE, name: '', consequence: 'safe', then: null }; items.push('menu last');
@@ -149,19 +200,22 @@
       if (!m) { log('§FIND_TALK menu item stale ' + JSON.stringify(q)); return { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: [] }; }
       if (id === 'last') { menuQuiet = true; log('§FIND_TALK menu last'); return none; }
       if (m.consequence === 'final' && armed !== low(q) && o.mut !== 'menuNoGate') { armed = null; log('§FIND_TALK gate refused ' + JSON.stringify(q) + ' (no yes)'); return { kind: 'info', q: q, text: 'That needs a yes first: ' + m.name + '.' }; }
-      armed = null; lastAsked = { t: q, key: null }; log('§FIND_TALK menu yes ' + id + ' consequence=' + m.consequence);
+      armed = null; lastAsked = { t: q, key: null }; log('§FIND_TALK menu yes ' + id + ' consequence=' + m.consequence); if (stack[0] && stack[0].lv === 1) stack[0].at = 'menu ' + id;
       if (m.then === 'clash') return await clashTurn(q, { t: 'clash' });
       if (m.then === 'share') return await shareTurn(q, { t: 'share' });   // the Share pill's own handler (o.share = A.quickShare), behind the voice's "Say yes to run Share"
       var r; running++; try { r = o.mut === 'menuNoRun' ? { ok: true } : (o.menuRun ? await o.menuRun(id) : { ok: false }); } finally { running--; }
       if (m.then !== 'find') menuQuiet = true;   // a plain feature: it shows itself, nothing is offered after it; Find goes on with its own element questions
-      return none;
+      setLayer({ lv: 2, id: id, name: m.layer }, 'menu ' + id); var nm = m.layer + '.';   // rule 1: entering a layer, the first line names it
+      return { kind: 'info', q: q, text: nm, sentence: nm };
     }
     // the ONE offer: while a clash of the list on screen is framed (o.listAt) and no route is being walked; the item is unique per row so the voice's offer memory never swallows the next clash's offer
-    function offerItem() { if (o.mut === 'offerNotAsked' || !o.walkThere || wtOn() || !listActive() || !o.listAt) return null; var at = o.listAt(); return at == null ? null : 'walk there ' + at + '#' + fseq; }
+    function offerItem() { if (o.mut === 'offerNotAsked' || !o.walkThere || wtOn() || !listActive() || !o.listAt || offerHold === fseq) return null; var at = o.listAt(); return at == null ? null : 'walk there ' + at + '#' + fseq; }
     function offerOf(item) {
+      if (pend && pend.item === item) return { line: pend.line, spoken: o.mut === 'backSpoken' && pend.back ? true : false, back: !!pend.back, chain: true };   // a way out / "the next one" / clash analysis: one offer, never in the recogniser
       var mm = MENU_RE.exec(String(item || '')); if (mm) { var e = menuMap[mm[1]]; return e ? { line: e.line, spoken: false, chain: true, gate: e.consequence === 'final' && o.mut !== 'menuNoGate' } : null; }   // chain: no "More?" rounds; gate: "yes" raises the final "Say yes to run X"
       var m = OFFER_RE.exec(String(item || '')); return m ? { line: OFFER_LINE, spoken: false } : null; }
     function wtOn() { if (wt && o.walkThereOn && !o.walkThereOn()) { wt = false; readyAsked = false; log('§FIND_TALK walk-there moment ended'); } return wt; }
+    var LAYER_RE = /^layer back (-?\d+)#(\d+)$/;
     function wtTerms() { return wtOn() ? [{ t: 'move', wt: 'step' }, { t: 'go', wt: 'step' }, { t: 'reset', wt: 'reset' }, { t: 'restart', wt: 'reset' }] : []; }
     function listTerms() {
       var out = [], nr = listActive() ? o.listRows().length : 0; if (nr) out.push({ t: 'next', list: 'next' });
@@ -187,6 +241,10 @@
     function isCount(ans) { return !!(ans && ans.plan && ans.plan.kind === 'count' && ans.plan.carry && ans.verdict !== 'INCONCLUSIVE'); }
     async function ask(q) {
       q = String(q == null ? '' : q).trim(); if (!q) return null; var lq = low(q), kw = TC.keywordOf(q), cs; menuQuiet = false; if (menuOn && !MENU_RE.test(lq) && kw !== 'menu' && kw !== 'what') { menuOn = false; log('§FIND_TALK menu chain ended by ' + JSON.stringify(q)); }
+      var pd = pend; pend = null; nextFrom = pd && pd.item === lq && pd.from != null ? pd.from : null;   // the offer a turn left lives until the next turn
+      if (pd && pd.run && pd.item === lq) { log('§FIND_TALK offer yes ' + JSON.stringify(lq)); return lastTurn = await pd.run(q); }
+      if (/^offer \S+ #\d+$/.test(lq)) { log('§FIND_TALK offer stale ' + JSON.stringify(q)); return lastTurn = { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: [] }; }
+      var lb = LAYER_RE.exec(lq); if (lb) { if (pd && pd.back && pd.item === lq) return lastTurn = await backTurn(q, +lb[1]); log('§FIND_TALK layer back stale ' + JSON.stringify(q)); return lastTurn = { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: [] }; }
       if (wtOn()) {   // the walk-there moment is checked BEFORE the keywords: "reset" here is "Are you ready?" again, never the Reset Camera feature
         if (lq === READY_TERM && readyAsked) return lastTurn = await readyTurn(q);
         if (wtTerm(lq) === 'step' && o.mut !== 'goAsYes') return lastTurn = await stepTurn(q);
@@ -196,12 +254,12 @@
       var om = OFFER_RE.exec(lq); if (om) { if (offerItem() === lq) return lastTurn = await walkThereTurn(q); log('§FIND_TALK walk-there offer stale ' + JSON.stringify(q)); return lastTurn = { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: [] }; }
       cs = CLOSER.step(kw === 'close');
       if (cs === 'disarmed') log('§FIND_TALK close disarmed');
-      if (cs === 'armed') { log('§FIND_TALK close armed'); return lastTurn = { kind: 'info', q: q, text: TC.CLOSE_ARMED_TEXT }; }
+      if (cs === 'armed') { log('§FIND_TALK close armed'); return lastTurn = o.mut === 'closeOneWord' ? { kind: 'info', q: q, text: TC.CLOSE_ARMED_TEXT } : TC.closeArmedTurn(q); }   // "Close everything?" answered by the voice's yes/no gate (wording review row 7)
       if (cs === 'go') { log('§FIND_TALK close go'); if (o.close) o.close(); return lastTurn = { kind: 'close', q: q, text: TC.CLOSE_GO_TEXT }; }
       var mi = MENU_RE.exec(lq); if (mi) return lastTurn = await menuTurn(q, mi[1]);
-      if (kw === 'menu') { wt = false; readyAsked = false; follow = []; listOn = false; menuBuild(); menuOn = menuItems.length > 1; if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
-      if (kw === 'reset') { menuOn = false; lastAsked = null; lastTurn = null; follow = []; listOn = false; wt = false; readyAsked = false; if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
-      if (kw === 'what') { var cn = choicesNow(), ch = cn.length ? cn : termList().map(function (x) { return x.t; }); return lastTurn = { kind: 'info', q: q, choices: ch, text: 'You can say a question about this building.' }; }
+      if (kw === 'menu' || kw === 'what') {   // wording review rows 2 + 3: "Menu." then the opening round; spoken "help" / typed "what can I say" are the same one way in (no list of things to say)
+        wt = false; readyAsked = false; follow = []; listOn = false; menuResume = null; setLayer({ lv: 1, id: 'menu', name: 'Menu', at: null }); menuBuild(); menuOn = menuItems.length > 1; if (o.showMenu) o.showMenu(); log('§FIND_TALK menu' + (kw === 'what' ? ' (help)' : '')); return lastTurn = { kind: 'info', q: q, text: 'Menu.' }; }
+      if (kw === 'reset') { menuOn = false; lastAsked = null; lastTurn = null; follow = []; listOn = false; wt = false; readyAsked = false; stack = []; menuResume = null; logDepth('reset'); if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
       if (low(q) === WALK_TERM && walkAsked) { walkAsked = false; log('§FIND_TALK walk leave yes'); if (o.walkAnswer) o.walkAnswer(o.mut !== 'walkNeverLeaves'); return lastTurn = { kind: 'info', q: q, text: 'Left walk mode.' }; }   // Augmented Display finding 1: the voice's yes to the app's own gate
       var x = termOf(q), prevFollow = follow, prevAsked = lastAsked;
       if (o.mut !== 'followStays') follow = [];   // D-A: the follow-up moment ends with the next turn (a count answer re-opens it below)
@@ -216,11 +274,12 @@
       if (x.list) return lastTurn = await listTurn(q, x);
       if (x.clash) return lastTurn = await clashTurn(q, x);
       listOn = false;   // any other term ends the list moment (the walk's offers come back)
+      if (stack.length && top().id !== 'find') setLayer({ lv: 2, id: 'find', name: taskName('find') }, 'menu find');   // a question in a layer = the Find task (no name said: the answer is the line)
       if (x.cat) {   // a category = the tap on its row: the page's OWN group select runs, then the sentence is the cost bar's own words
         var cat = o.mut === 'catWrong' ? (termList().filter(function (y) { return y.cat; })[0] || x).cat : x.cat, bar; running++; try { bar = await o.runCategory(cat); } finally { running--; }
         var sent = barSentence(bar); lastAsked = { t: x.t, key: null };
         log('§FIND_TALK category ' + JSON.stringify(x.t) + ' mode=' + cat.mode + ' value=' + JSON.stringify(cat.value) + ' -> ' + JSON.stringify(sent));
-        return lastTurn = sent ? { kind: 'answer', q: q, verdict: 'OK', summary: sent, text: sent, sentence: sent } : { kind: 'info', q: q, text: 'Nothing is selected.' };
+        return lastTurn = sent ? { kind: 'answer', q: q, verdict: 'OK', summary: sent, text: sent, sentence: sent } : dead(q, 'Nothing is selected.');
       }
       var ans; running++; try { ans = await o.run(x.t); } finally { running--; }
       var t = turnOf(q, ans, x.follow && prevFollow.length && prevAsked && !prevAsked.follow ? prevAsked.t : null); lastAsked = { t: x.t, key: o.keyOf ? o.keyOf(x.t) : null, follow: !!x.follow };
@@ -233,20 +292,24 @@
     // §G18 (8) "Clash": the viewer's OWN matrix is opened, the first cell with clashes is tapped (its own handler lists the pair), the FIRST row is framed with the row tap's own call — all in o.listOpen (the page)
     async function clashTurn(q, x) {
       listOn = false; lastAsked = { t: x.t, key: null }; var r; running++; try { r = o.listOpen ? await o.listOpen() : null; } finally { running--; }
-      if (!r || !r.ok) { var tx = (r && r.text) || 'The clash matrix is not available here.'; log('§FIND_TALK clash refused ' + JSON.stringify(tx)); return { kind: 'info', q: q, text: tx, sentence: tx }; }
-      listOn = true; fseq++; log('§FIND_TALK clash open rows=' + r.rows + ' framed=' + r.id + ' ' + JSON.stringify(r.text)); return { kind: 'answer', q: q, verdict: 'OK', summary: r.text, text: r.text, sentence: r.text };
+      var nm = taskName('clash');
+      if (r && !r.ok && r.listable) { listOn = true; setLayer({ lv: 2, id: 'clash', name: nm }, 'menu clash'); log('§FIND_TALK clash first not framed id=' + r.id); return itemDead(q, r.text, r.id); }   // the list is up, its first row could not be framed: "the next one?"
+      if (!r || !r.ok) { var tx = (r && r.text) || 'The clash matrix is not available here.'; log('§FIND_TALK clash refused ' + JSON.stringify(tx)); return dead(q, tx); }
+      listOn = true; fseq++; setLayer({ lv: 2, id: 'clash', name: nm }, 'menu clash'); setLayer({ lv: 3, id: 'clash-item', name: null, at: r.id });
+      var tx1 = o.mut === 'noLayerName' ? r.text : nm + '. ' + r.text;   // wording review row 13: the layer's name once, on entry only
+      log('§FIND_TALK clash open rows=' + r.rows + ' framed=' + r.id + ' ' + JSON.stringify(tx1)); return { kind: 'answer', q: q, verdict: 'OK', summary: tx1, text: tx1, sentence: tx1 };
     }
     // "next" = the row after the one framed now in the list on screen NOW (a finger tap moves it too: o.listAt is the viewer's own); "first one" … = that row of the list on screen
     async function listTurn(q, x) {
       var rows = listActive() ? o.listRows() : null, pick = null, tx;
       if (x.list === 'next') {
-        if (!rows) { tx = 'There is no list on screen. Say clash.'; log('§FIND_TALK list next none'); return { kind: 'info', q: q, text: tx, sentence: tx }; }
-        var at = o.listAt ? o.listAt() : null, i = at == null ? -1 : rows.indexOf(at);
+        if (!rows) { log('§FIND_TALK list next none'); return noClashTurn(q); }
+        var at = nextFrom != null ? nextFrom : o.listAt ? o.listAt() : null, i = at == null ? -1 : rows.indexOf(at); nextFrom = null;   // after an item dead end, "next" goes on from the clash that failed
         if (o.mut === 'repeatRow') pick = i >= 0 ? rows[i] : rows[0];
         else if (o.mut === 'skipRow') pick = i >= 0 ? rows[i + 2] : rows[1];
         else if (i >= 0) pick = rows[i + 1];
         else pick = at == null ? rows[0] : rows.filter(function (id) { return id > at; })[0];
-        if (pick == null) { log('§FIND_TALK list next end at=' + at + ' rows=' + rows.length); if (o.mut === 'noLast') return { kind: 'info', q: q, text: '', sentence: null }; return { kind: 'info', q: q, text: LAST_ONE, sentence: LAST_ONE }; }
+        if (pick == null) { log('§FIND_TALK list next end at=' + at + ' rows=' + rows.length); if (o.mut === 'noLast') return { kind: 'info', q: q, text: '', sentence: null }; if (o.mut !== 'noRunOut') wayOut(2, 'run-out'); return { kind: 'info', q: q, text: LAST_ONE, sentence: LAST_ONE }; }   // the list (L2) ran out: "Back to Menu?"
         return listFrameTurn(q, pick, 'next');
       }
       if (rows) {   // the n-th row of the clash list on screen
@@ -255,18 +318,23 @@
       }
       var fr = o.rowsOnScreen ? o.rowsOnScreen() : [], r = fr[x.n - 1];   // else Find's own question rows (what a finger taps)
       if (!r) { tx = 'There are only ' + fr.length + ' on the list.'; return { kind: 'info', q: q, text: tx, sentence: tx }; }
-      if (!r.ok) { tx = 'That one is not available.'; return { kind: 'info', q: q, text: tx, sentence: tx }; }
+      if (!r.ok) { tx = 'That one is not available.'; if (o.mut !== 'deadNoOffer') { if (x.n < Math.min(fr.length, ORD.length)) offerNext(x.n + 1, null); else wayOut(Math.max(lvNow(), 2), 'dead'); } return { kind: 'info', q: q, text: tx, sentence: tx }; }   // wording review row 9
       log('§FIND_TALK list ord ' + x.n + ' -> ' + JSON.stringify(r.t)); return await ask(r.t);
     }
     function listFrameTurn(q, id, why) {
-      var f = o.listFrame ? o.listFrame(id) : null; if (!f) { var tx = 'That clash is no longer on the list.'; return { kind: 'info', q: q, text: tx, sentence: tx }; }
-      fseq++; log('§FIND_TALK list frame ' + why + ' id=' + id + ' pos=' + f.pos + ' of ' + f.of); return { kind: 'answer', q: q, verdict: 'OK', summary: f.text, text: f.text, sentence: f.text };
+      var f = o.listFrame ? o.listFrame(id) : null; if (!f) return itemDead(q, 'That clash is no longer on the list.', id);
+      fseq++; setLayer({ lv: 3, id: 'clash-item', name: null, at: id }); log('§FIND_TALK list frame ' + why + ' id=' + id + ' pos=' + f.pos + ' of ' + f.of); return { kind: 'answer', q: q, verdict: 'OK', summary: f.text, text: f.text, sentence: f.text };
     }
+    // wording review row 1: no "Say clash." — the line, then the opening round's own clash question (yes = the term "clash": the same act)
+    function noClashTurn(q) { var tx = 'There is no clash on screen.'; if (o.mut === 'sayClash') tx += ' Say clash.'; else if (o.mut !== 'deadNoOffer') offerRun('clash', msg('talk_menu_clash', null, 'Do you want to do clash analysis?'), function (q2) { return clashTurn(q2, { t: 'clash' }); }); return { kind: 'info', q: q, text: tx, sentence: tx }; }
     // HUD Step 1d "walk there": the SAME route the Go there sheet shows (the page: A.goThereWalk), its steps in text beside the map; then (glasses connected) "Are you ready?" as a closed yes/no
     async function walkThereTurn(q) {
       var r; running++; try { r = o.walkThere ? await o.walkThere() : null; } finally { running--; }
-      if (!r || !r.ok) { var tx0 = r && r.why === 'no-route' || r && r.why === 'no-room' ? 'There is no route to that clash.' : (r && r.text) || 'There is no route to that clash.'; log('§FIND_TALK walk-there refused why=' + (r && r.why)); return { kind: 'info', q: q, text: tx0, sentence: tx0 }; }
-      wt = true; listOn = false; lastAsked = { t: 'walk there', key: null }; var dev = o.glasses ? !!o.glasses() : false; if (o.mut === 'offerNoDevice') dev = true;
+      if (!r || !r.ok) { log('§FIND_TALK walk-there refused why=' + (r && r.why));
+        if (r && r.why === 'no-clash') return noClashTurn(q);
+        if (r && r.text && r.why === 'load') return dead(q, r.text);   // "The route is not available here.": a layer dead end
+        return itemDead(q, 'There is no route to that clash.', o.listAt ? o.listAt() : null); }   // an item dead end: "Do you want the next one?"
+      wt = true; listOn = false; setLayer({ lv: 4, id: 'wt', name: 'Walk there' }); lastAsked = { t: 'walk there', key: null }; var dev = o.glasses ? !!o.glasses() : false; if (o.mut === 'offerNoDevice') dev = true;
       log('§FIND_TALK walk-there shown steps=' + r.steps + ' glasses=' + dev);
       if (dev) { readyAsked = true; return { kind: 'answer', q: q, verdict: 'OK', summary: MAP_LINE, text: MAP_LINE, sentence: MAP_LINE + ' ' + READY_LINE, confirm: READY_TERM }; }
       return { kind: 'answer', q: q, verdict: 'OK', summary: MAP_LINE, text: MAP_LINE, sentence: MAP_LINE };
@@ -283,20 +351,23 @@
     // the wearer's "yes": the walk is re-calibrated at the route's entrance door (the page: A.walkRecalibrate), the glasses start from step 0
     async function readyTurn(q) {
       readyAsked = false; var r; running++; try { r = o.recalibrate ? await o.recalibrate() : null; } finally { running--; }
-      log('§FIND_TALK walk-there recalibrated ok=' + !!(r && r.ok)); var tx = r && r.ok ? 'Ready.' : 'The walk could not start from the door.'; return { kind: 'info', q: q, text: tx, sentence: tx };
+      log('§FIND_TALK walk-there recalibrated ok=' + !!(r && r.ok)); if (!(r && r.ok)) return dead(q, 'The walk could not start from the door.'); return { kind: 'info', q: q, text: 'Ready.', sentence: 'Ready.' };
     }
     // "Send" = "Share" (owner 2026-12-05): the Share button's own handler, after the voice's "Say yes to run Share" gate
     async function shareTurn(q, x) {
       var r; running++; try { r = o.share ? await o.share() : null; } finally { running--; }
       log('§FIND_TALK share ' + JSON.stringify(x.t) + ' -> ' + (r && r.ok ? 'started' : 'unavailable')); var tx = r && r.text || 'Share is not available here.';
-      return { kind: r && r.ok ? 'answer' : 'info', q: q, verdict: 'OK', summary: tx, text: tx, sentence: tx };
+      if (!(r && r.ok)) return dead(q, tx);
+      return { kind: 'answer', q: q, verdict: 'OK', summary: tx, text: tx, sentence: tx };
     }
     // the push (the › ERP button's OWN handler runs in o.push / o.pushAnswer; they return what the page reported): { state: 'again' | 'pushed' | 'rejected' | 'timeout', text }
     async function pushTurn(q, x) {
       var r; running++; try { r = x.erp === 'again' ? await o.pushAnswer(true) : await o.push(); } finally { running--; }
       log('§FIND_TALK push ' + JSON.stringify(x.t) + ' -> ' + (r ? r.state : 'none') + ' ' + JSON.stringify(r && r.text));
-      if (!r || r.state === 'timeout') return { kind: 'info', q: q, text: 'The push has not reported yet.' };
-      if (r.state === 'again') { armed = 'push again'; return { kind: 'answer', q: q, verdict: 'OK', summary: r.text, text: r.text, sentence: r.text + ' Say yes or no.', confirm: 'push again' }; }
+      if (!r || r.state === 'timeout') {   // wording review row 8: "Please wait." — the page keeps watching, the late result is said when it comes (o.sayLater)
+        if (r && r.later && r.later.then) r.later.then(function (x) { log('§FIND_TALK push late ' + (x ? x.state + ' ' + JSON.stringify(x.text) : 'none')); if (x && x.text && o.sayLater) o.sayLater(x.text); });
+        return { kind: 'info', q: q, text: msg('talk_please_wait', null, 'Please wait.') }; }
+      if (r.state === 'again') { armed = 'push again'; return { kind: 'answer', q: q, verdict: 'OK', summary: r.text, text: r.text, sentence: r.text, confirm: 'push again' }; }   // row 6: the question alone ("Push again?")
       if (r.state === 'rejected') return { kind: 'info', q: q, text: r.text, sentence: r.text };   // said in full: the offline line is two clauses
       return { kind: 'answer', q: q, verdict: 'OK', summary: r.text, text: r.text, sentence: r.text };
     }
@@ -304,6 +375,7 @@
     async function cancelOf(term) {
       if (low(term) === WALK_TERM) { walkAsked = false; log('§FIND_TALK walk stays'); if (o.walkAnswer) o.walkAnswer(o.mut === 'walkNoLeaves'); return 'Staying in walk mode.'; }   // anything but yes = stay
       if (low(term) === READY_TERM) { readyAsked = false; log('§FIND_TALK walk-there ready cancelled (not a yes)'); return null; }   // anything but yes: no recalibration
+      if (TC.closeCancel(CLOSER, term)) { log('§FIND_TALK close cancelled (not a yes)'); return null; }   // anything but yes to "Close everything?" disarms: no single word ever closes
       armed = null; if (low(term) !== 'push again') return null; var r; running++; try { r = await o.pushAnswer(false); } finally { running--; }
       log('§FIND_TALK push cancelled'); return 'Not pushed.';
     }
@@ -314,8 +386,9 @@
       var x = termOf(t); return x && x.share ? 'Share' : t; }   // "send" asks "Say yes to run Share" (nl/voice.js core.gateName)
     // the walk's list: the refusal's alternatives, else Find's own questions minus the one just answered and minus any that selects the SAME element set (W-NL-SAY Y6's rule)
     function choicesNow(n) {
+      if (pend) return [pend.item];   // the ONE offer the last turn left (a way out, "the next one", clash analysis)
       if (wtOn()) return [];
-      if (menuOn && o.mut !== 'elementsFirst') return menuItems.slice();   // the Menu chain: ALL remaining items (the voice's offer memory skips those already offered); "no" / "next" = the next one
+      if (menuOn && o.mut !== 'elementsFirst') { var k0 = menuResume ? menuItems.indexOf(menuResume) : 0; return menuItems.slice(Math.max(0, k0)); }   // after "Back to Menu?": the chain AT the item it was on   // the Menu chain: ALL remaining items (the voice's offer memory skips those already offered); "no" / "next" = the next one
       if (menuQuiet) return [];
       var oi = offerItem(); if (oi) return [oi];   // the leading question: "Do you want to walk there?" (the clash moment's only offer)
       if (listActive() && o.mut !== 'walkNotSuppressed') return [];   // §G18 (8): while the clash list is the moment, "next" is a LIST word (not the walk's "no"): the walk's offers wait
@@ -330,8 +403,9 @@
       log('§FIND_TALK typed spoken=' + (why === 'listening' ? 'yes' : 'no') + ' reason=' + why); if (why !== 'listening') return { spoken: false, reason: why };
       return { spoken: true, reason: why, text: TC.sayOf(turnOf(q, ans)) };
     }
-    function contextKey() { return o.contextKey ? o.contextKey() : null; }   // nl/voice.js: the offers made are forgotten when this changes (Talk film finding 3)
-    return { S: S, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, gateName: gateName, listNow: listNow, momentNow: momentNow, offerOf: offerOf, offerNow: function () { return offerItem() !== null; }, walkStopped: function () { if (menuOn) { menuOn = false; log('§FIND_TALK menu chain stopped'); } }, menuNow: function () { return menuOn; }, framed: function () { fseq++; }, OFFER_LINE: OFFER_LINE, cancelOf: cancelOf, READY_LINE: READY_LINE, MAP_LINE: MAP_LINE,  KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
+    function contextKey() { var k = o.contextKey ? o.contextKey() : null; return ctxSeq ? JSON.stringify([k, ctxSeq]) : k; }   // a way back is a new context: its offers may be made again   // nl/voice.js: the offers made are forgotten when this changes (Talk film finding 3)
+    // framed(): a finger tap frames a NEW clash, so the offer a dead end left is stale and is dropped (P-WALK-THERE found it swallowing the walk-there offer, 2026-12-08)
+    return { S: S, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, gateName: gateName, listNow: listNow, momentNow: momentNow, offerOf: offerOf, offerNow: function () { return offerItem() !== null; }, walkDone: function () { if (menuOn || pend) return null; var lv = lvNow(); return lv >= 2 ? wayOut(lv, 'run-out') : null; }, wayOut: function (why) { if (menuOn) return null; var lv = lvNow(); return lv >= 2 ? wayOut(lv, why || 'miss') : null; }, layers: function () { settle0(); return stack.map(function (f) { return Object.assign({}, f); }); }, walkStopped: function () { if (menuOn) { menuOn = false; log('§FIND_TALK menu chain stopped'); } }, menuNow: function () { return menuOn; }, framed: function () { fseq++; if (pend && o.mut !== 'pendSticks') { log('§FIND_TALK offer dropped by a new framing ' + JSON.stringify(pend.item)); pend = null; } if (listActive() && o.listAt) setLayer({ lv: 3, id: 'clash-item', name: null, at: o.listAt() }); }, OFFER_LINE: OFFER_LINE, cancelOf: cancelOf, READY_LINE: READY_LINE, MAP_LINE: MAP_LINE,  KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
   }
 
   // ── the page part: the Talk pill, the sizes, the bands (browser only) ──
@@ -444,19 +518,21 @@
     // run the button's / the prompt's own handler by clicking it; resolve with what the PAGE then reports: the prompt (again), its status line (pushed | rejected), or a timeout
     function settle(act) {
       return new Promise(function (res) {
-        var st = A.status, done = false, mo = null, iv = 0, tm = 0;
-        function fin(r) { if (done) return; done = true; if (mo) mo.disconnect(); clearInterval(iv); clearTimeout(tm); res(r); }
+        var st = A.status, done = false, mo = null, iv = 0, tm = 0, late = null, cap = 0;   // late: after the 40 s answer "Please wait.", the page is still watched (≤ 5 min) and the result is reported LATE (wording review row 8)
+        function stopAll() { if (mo) mo.disconnect(); clearInterval(iv); clearTimeout(tm); clearTimeout(cap); }
+        function fin(r) { if (late) { var l = late; late = null; stopAll(); l(r); return; } if (done) return; done = true; stopAll(); res(r); }
         function dlg() { var d = $('find-erp-again'); if (!d) return null; var box = d.firstChild, t = box && box.firstChild; return { state: 'again', text: t ? t.textContent : 'Push again?' }; }   // the prompt's own title line
         function ended() { var t = st ? st.textContent : ''; if (!PUSH_END.test(t)) return; var ok = /^Project Order: /.test(t);
           wait(ok ? 400 : 0).then(function () { var t2 = st.textContent, lk = $('find-erp-open'), link = ok && lk && visibleNow(lk) ? String(lk.textContent).replace(/\s*\u2197\s*$/, '').trim() : '';
             fin({ state: ok ? 'pushed' : 'rejected', text: String(t2).replace(/\.$/, '').replace(/\s+·\s+/g, ', ') + (link ? '. Linked as ' + link + '.' : '.') }); }); }
         if (st && W.MutationObserver) { mo = new W.MutationObserver(ended); mo.observe(st, { childList: true, characterData: true, subtree: true }); }
-        iv = setInterval(function () { var r = dlg(); if (r) fin(r); }, 150); tm = setTimeout(function () { fin({ state: 'timeout', text: '' }); }, 40000);
+        iv = setInterval(function () { var r = dlg(); if (r) fin(r); }, 150);
+        tm = setTimeout(function () { if (done) return; done = true; res({ state: 'timeout', text: '', later: new Promise(function (lr) { late = lr; }) }); cap = setTimeout(function () { if (late) { var l = late; late = null; stopAll(); l(null); } }, 300000); }, 40000);
         act();
       });
     }
     function push() { return settle(function () { $('find-erp-btn').click(); }); }   // the button's own onclick → _pushToErp
-    function pushAnswer(yes) { var b = $(yes ? 'find-erp-again-push' : 'find-erp-again-cancel'); if (!b) return Promise.resolve({ state: 'rejected', text: 'The prompt is gone.' }); return yes ? settle(function () { b.click(); }) : Promise.resolve(b.click()).then(function () { return { state: 'cancelled', text: '' }; }); }
+    function pushAnswer(yes) { var b = $(yes ? 'find-erp-again-push' : 'find-erp-again-cancel'); if (!b) return Promise.resolve({ state: 'rejected', text: 'That question has closed.' }); return yes ? settle(function () { b.click(); }) : Promise.resolve(b.click()).then(function () { return { state: 'cancelled', text: '' }; }); }
     function refreshGrammar() { return A.askSuggest('').then(function (list) { gram = (list || []).filter(function (sg) { return !sg.dq; }); return list; }).catch(function () { return []; }); }
     function keyOfTerm(t) { try { var c = ctx(); return c && BD ? TC.setKey(BD.decode(t, c)) : null; } catch (e) { return null; } }
     // ── the bands on Find's rows: n = the elements the row's OWN decoded answer covers (talk_core.elementsOf, the NL map's rule), N = the building's total ──
@@ -497,15 +573,16 @@
       var c = (A._currentClashes || [])[id]; if (!c || !A._flyToClash) return null;
       clashSeen = A._currentClashes; voiceFly++; try { A._flyToClash(id); } finally { voiceFly--; }
       var rows = clashRows(), pos = rows.indexOf(id) + 1;
-      return { id: id, pos: pos, of: rows.length, text: 'Clash ' + pos + ' of ' + rows.length + ': ' + clsWord(c[2]) + ' and ' + clsWord(c[3]) + '.' };
+      return { id: id, pos: pos, of: rows.length, text: clashText(id) };
     }
+    function clashText(id) { var c = (A._currentClashes || [])[id], rows = clashRows(), pos = rows.indexOf(id) + 1; return c && pos ? 'Clash ' + pos + ' of ' + rows.length + ': ' + clsWord(c[2]) + ' and ' + clsWord(c[3]) + '.' : null; }   // the row's line WITHOUT flying to it (a "Go back to clash analysis?" says where it is, the camera stays)
     async function clashOpen() {
       if (!A._loadClashRules || !A._showClashMatrix || !W._shortcuts || !W._shortcuts.c || !A._clashRuleFor || !A._countClashesRtree) return { ok: false, text: 'The clash matrix is not available here.' };
       if (!A._clashMatrixDiv) W._shortcuts.c();   // the Clash Matrix button's own fn (panels.js): loads the rules, opens the matrix
       for (var i = 0; i < 50 && !A._clashMatrixDiv; i++) await wait(100);
       if (!A._clashMatrixDiv) return { ok: false, text: String((A.status && A.status.textContent) || 'The clash matrix did not open.') };   // the viewer's own reason (2D mode, fewer than two disciplines)
       var rules = A._currentClashRules || A._clashRules, storey = A._currentClashStorey;
-      try { await Promise.race([A._whenClashIndexReady('count', '*'), wait(180000).then(function () { throw new Error('The clash index is still being built.'); })]); } catch (e) { return { ok: false, text: e.message }; }
+      try { await A._whenClashIndexReady('count', '*'); } catch (e) { return { ok: false, text: e.message }; }   // wording review row 11: no 180 s cap — the voice says "Please wait." (§TALK_WAIT), then the answer when the index is built (the wait always ends: built, or the builder's own error)
       var cells = [].slice.call(A._clashMatrixDiv.querySelectorAll('[data-pair]')), pick = null, scanned = 0;   // the matrix's cells in ITS order; the first whose pair has clashes (its own count)
       for (var k = 0; k < cells.length && !pick; k++) { var pr = String(cells[k].getAttribute('data-pair')).split('|'); if (!A._clashRuleFor(rules, pr[0], pr[1])) continue; scanned++;
         var n = A._countClashesRtree(storey, rules, pr[0], pr[1]); if (n > 0) pick = { cell: cells[k], a: pr[0], b: pr[1], n: n }; }
@@ -517,7 +594,7 @@
       }
       var rows = clashRows(); if (!rows.length) return { ok: false, text: 'The clash list did not open.' };
       var f = clashFrame(rows[0]); console.log('§FIND_TALK clash pair ' + label + ' count=' + pick.n + ' rows=' + rows.length + ' first=' + rows[0]);
-      return f ? { ok: true, rows: rows.length, id: rows[0], pair: label, text: cap1(discWord(pick.a)) + ' and ' + discWord(pick.b) + '. ' + f.text } : { ok: false, text: 'The first clash could not be framed.' };
+      return f ? { ok: true, rows: rows.length, id: rows[0], pair: label, text: cap1(discWord(pick.a)) + ' and ' + discWord(pick.b) + '. ' + f.text } : { ok: false, listable: true, id: rows[0], text: 'The first clash could not be framed.' };   // the list IS up: the facade offers the next one
     }
     function cap1(t) { return String(t).charAt(0).toUpperCase() + String(t).slice(1); }
     function rowsOnScreen() { return (T.suggestions() || []).map(function (sg) { return { t: sg.text, ok: !!sg.available }; }); }   // Find's own question rows, in the order on screen (what a finger taps)
@@ -527,7 +604,7 @@
     // ── HUD Step 1d "walk there" (page part; the facade holds the moments). The SAME route as the Go there sheet (viewer/go_there.js A.goThereWalk: entranceRoute + route_line + #gothere-desc, now with its steps in text); walk
     //   mode started for it when it is not on (the route's entrance door, same baseline code); move / go = the Drive-Thru step; the wearer's yes = A.walkRecalibrate at the route's entrance. The glasses seam = A.hudDevice (viewer/hud_cue.js). ──
     async function walkThere() {
-      var idx = clashAt(), c = idx != null ? (A._currentClashes || [])[idx] : null; if (!c) return { ok: false, why: 'no-clash', text: 'There is no clash on screen. Say clash.' };
+      var idx = clashAt(), c = idx != null ? (A._currentClashes || [])[idx] : null; if (!c) return { ok: false, why: 'no-clash' };   // the facade says it (wording review row 1)
       try { await A.lazy('gothere'); } catch (e) { return { ok: false, why: 'load', text: 'The route is not available here.' }; }
       var r = await A.goThereWalk(c); if (!r || !r.ok) return { ok: false, why: r && r.why };
       if (!A.walkModeActive && typeof A.setWalkAnchor === 'function') { A.setWalkAnchor(); var e = r.entrance; if (A.walkModeActive && A.walkRecalibrate) A.walkRecalibrate({ x: e.x, y: e.y, z: e.z, facingDeg: e.facingDeg, door: e.guid, why: 'start' }); }
@@ -546,7 +623,7 @@
     function menuRail() { return (A.railOnScreen ? A.railOnScreen() : []).map(function (a) { return { id: a.id, name: a.name || a.id, consequence: a.consequence || 'safe', members: A.railMembers ? A.railMembers(a.id) : [] }; }); }
     function menuRun(id) { if (id === 'find') { showMenu(); return { ok: true }; } if (A._pillRun) A._pillRun(id); return { ok: !!A._pillRun }; }   // Find is already the Menu's own panel: kept open in Ask mode
     var walkCb = null;   // the walk module's answer callback while its "Leave walk mode?" gate is up
-    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, listOpen: clashOpen, listRows: clashRows, listAt: clashAt, listFrame: clashFrame, rowsOnScreen: rowsOnScreen, share: share, walkThere: walkThere, walkStep: walkStep, menuFeature: menuFeature, menuRail: menuRail, menuRun: menuRun, msg: function (k, repl, d) { return typeof W._trl === 'function' ? W._trl(k, repl, d) : null; }, recalibrate: recalibrate, glasses: function () { return !!A.hudDevice; }, walkThereOn: function () { return !!(A._walkThere && A.walkModeActive); }, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
+    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, listOpen: clashOpen, listRows: clashRows, listAt: clashAt, listFrame: clashFrame, listText: clashText, sayLater: function (t) { return A.talkSay ? A.talkSay(t) : false; }, rowsOnScreen: rowsOnScreen, share: share, walkThere: walkThere, walkStep: walkStep, menuFeature: menuFeature, menuRail: menuRail, menuRun: menuRun, msg: function (k, repl, d) { return typeof W._trl === 'function' ? W._trl(k, repl, d) : null; }, recalibrate: recalibrate, glasses: function () { return !!A.hudDevice; }, walkThereOn: function () { return !!(A._walkThere && A.walkModeActive); }, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
       clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
       close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line, no "Tap Talk" hint (NL_VOICE D8)
     W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive(), paused()); }, bands: function () { return bandCache; }, total: total };

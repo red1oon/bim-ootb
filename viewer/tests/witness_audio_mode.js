@@ -5,7 +5,7 @@
 // RUN: node viewer/tests/witness_audio_mode.js   (node: the real viewer/find_talk.js + nl/voice.js + talk_core.js + decoder.js over the REAL Duplex DB via sql.js)
 //   A1 visible() over all 24 cases (3 sizes × listening × panelShown × askActive) == the table written from the spec (below, NOT derived from the function): audio = no panel, no pill, dot iff listening ·
 //      pill = pill always, no panel, no dot · open = panel iff shown, pill iff shown and Ask on, dot iff listening and no pill; and in EVERY case listening ⇒ (a pill or the dot is visible)
-//   A2 for each size, with the panel folded or not: voice "how many doors" → the sentence is spoken, the walk's first offer is spoken, "Menu" runs showMenu and says "Here is the menu."; speaker off → nothing spoken
+//   A2 for each size, with the panel folded or not: voice "how many doors" → the sentence is spoken, the walk's first offer is spoken, "Menu" runs showMenu and says "Menu."; speaker off → nothing spoken
 //   A3 the size is remembered per device: write → read round-trips for all 3 sizes; an unknown stored value, no store, and a throwing store (private mode) all read `open`
 //   A4 the mic state feeds the dot: a stub engine started through voice.js → state listening → the dot is ON in `audio` and OFF after stop; an engine that refuses (voice off) → no mic → no dot
 //   RED CONTROLS (source mutants of find_talk.js; each must make its check FAIL, else INCONCLUSIVE): MUT1 the dot never shown (`var dot = false`) → A1 · MUT2 the dot shown when NOT listening → A1 ·
@@ -43,7 +43,7 @@ const A1 = M => { const bad = [], blind = [];
       const F = FTx.facade({ terms: () => tx, run: async t => { const d = D.decode(t, ctx), f = D.formatResult(d, exec, {}); return { verdict: 'OK', summary: f.summary, plan: d }; }, keyOf: t => TC.setKey(D.decode(t, ctx)), showMenu: () => calls.menu++, clear: () => {}, close: () => {}, log: () => {} });
       const vc = V.create({ core: F, ask: t => F.ask(t), say: t => { said.push(t); return Promise.resolve(); }, log: () => {}, canSpeak: () => speaker, walkWhen: () => FTx.walkWhen(size, speaker), walkWait: 5000 });
       await vc.final('how many doors'); await sleep(25); const afterAnswer = said.slice(); vc.walk([]); await vc.final('Menu'); await sleep(15); vc.walk([]);
-      rows.push({ size, said: afterAnswer, menu: calls.menu, menuSaid: said.includes('Here is the menu.'), ok: speaker ? /^There (are|is) \d/.test(afterAnswer[0] || '') && /^Do you want to /.test(afterAnswer[1] || '') && calls.menu === 1 && said.includes('Here is the menu.') : said.length === 0 && calls.menu === 1 });
+      rows.push({ size, said: afterAnswer, menu: calls.menu, menuSaid: said.includes('Menu.'), ok: speaker ? /^There (are|is) \d/.test(afterAnswer[0] || '') && /^Do you want to /.test(afterAnswer[1] || '') && calls.menu === 1 && said.includes('Menu.') : said.length === 0 && calls.menu === 1 });
     } return rows; };
   { const on = await A2(FT, true), off = await A2(FT, false); res.A2 = on.every(x => x.ok) && off.every(x => x.ok);
     S((res.A2 ? 'PASS' : 'FAIL') + ' A2 speaker on: ' + on.map(x => x.size + ' ' + JSON.stringify(x.said.slice(0, 2)) + ' menu=' + x.menu).join(' · ') + ' · speaker off: ' + off.map(x => x.size + ' spoken ' + x.said.length + ' menu=' + x.menu).join(' · ')); }

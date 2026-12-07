@@ -63,7 +63,7 @@ const tick = () => new Promise(r => setTimeout(r, 30));
     return { ok: want.indexOf('Clash') >= 0 && got.length === want.length && dups.length === 0 && !!t && t.kind === 'action' && /Clash Matrix/.test(t.text || t.name || ''), want: want.length, got: got.length, dups, ask: t && { kind: t.kind, name: t.name } }; };
   { const o = await k8(null); res.K8 = o.ok; S((o.ok ? 'PASS' : 'FAIL') + ' K8 first-word terms: expected ' + o.want + ' (independent rule over ' + FEAT.length + ' features), in list 2 ' + o.got + ', duplicated words in list 2 ' + JSON.stringify(o.dups) + ' · "Clash" → ' + JSON.stringify(o.ask)); }
   { const o = await k8('firstWordAny'), det = !o.ok; if (det) red++; S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT firstWordAny (no uniqueness test): K8 ' + (det ? 'FAILS as it must — duplicates in list 2 ' + JSON.stringify(o.dups) : 'did not notice')); }
-  const judgeK3 = (t, n) => t && t.kind === 'info' && /again/.test(t.text) && n === 0;
+  const judgeK3 = (t, n) => t && t.kind === 'info' && t.text === 'Close everything?' && t.confirm === 'shutdown' && n === 0;   // wording review row 7: asked, the voice's yes/no gate answers it
   { const r = await rig(Core, b); const t = await r.core.ask('shutdown', 'voice'); await tick(); res.K3 = judgeK3(t, r.closes());
     S((res.K3 ? 'PASS' : 'FAIL') + ' K3 one "shutdown": ' + JSON.stringify(t && t.text) + ' · close posted ' + r.closes());
     const t2 = await r.core.ask('close all', 'voice'); await tick(); res.K4 = t2 && t2.kind === 'close' && r.closes() === 1;

@@ -22,7 +22,7 @@
   var ANYTIME_ASK = { help: 'what can I say', menu: 'Menu', clear: 'reset', shutdown: 'shutdown' };   // the typed keyword each spoken any-time word asks the core (talk_core.js keywordOf)
   // D3 + D8 + D4 + D6: the lines. Spoken AND shown, the same words on every surface.
   var LINES = {
-    miss1: "Sorry, I didn't catch that. Say it again, or say help.", miss2: 'Still not clear. Try a quieter place, or type it.', letterOffer: 'Say out each letter?', letterGo: 'Say each letter, use alpha bravo charlie.',
+    miss1: "Sorry, I didn't catch that.", miss2: 'Still not clear. Try a quieter place, or type it.', letterOffer: 'Say out each letter?', letterGo: 'Say each letter, use alpha bravo charlie.',
     silence: "I didn't hear anything.", mic: 'The microphone is not available. You can type instead.',
     welcome: "You're welcome. Tap Talk when you want to speak again.", tapOff: 'Listening off. Tap Talk to speak again.', timeout: "I've stopped listening. Tap Talk to speak again.",
     sound_louder: 'Louder.', sound_louder_max: "That's as loud as I can go. Turn up your device volume.", sound_softer: 'Softer.', sound_softer_max: "That's as soft as I can go.",
@@ -157,7 +157,7 @@
       if (A.letters) return VOCAB.letters.concat(VOCAB.letterCtl);                              // letter mode → the NATO words + back + done + stop
       if (A.number) return numberWords().concat(['stop']);                                      // after "number" → digits + stop only, until the number is done
       var any = VOCAB.anytime.concat(soundPhrases()), mn = momentNow();
-      if (mn) return mn.concat(any.filter(function (w) { return MOMENT_DEAF.indexOf(w) < 0; }));                                                            // a closed moment → its own words + the any-time words only
+      if (mn) return mn.concat(A.walk ? WALK_WORDS : [], any.filter(function (w) { return MOMENT_DEAF.indexOf(w) < 0; }));   // + the walk words while the core offers its way out inside the moment                                                            // a closed moment → its own words + the any-time words only
       if (A.walk) { var f = offered(), fo = f != null ? offerOf(f) : null; return WALK_WORDS.concat(f != null && !(fo && fo.spoken === false) ? [f] : [], follow(), listNow(), any); }   // walking → the walk words + the offered choice + the any-time words (changing topic = "stop" first)
       return speechTerms().concat(any, extra(), A.letterOffer ? ['yes', 'no'] : []);
     }
@@ -182,7 +182,9 @@
       refresh().catch(function () {}); armSilence(); }
     async function walkSay() {
       var W = A.walk; if (!W) return; clearTimeout(W.timer);
-      if (W.i >= W.list.length) { walkEnd('list done'); return; }
+      if (W.i >= W.list.length) {   // the list ran out: a core with layers offers its way out (prompts/NLP_GUIDED_CATEGORIES.md "Layers you can go back out of"), never after a way-out offer itself; an optional hook
+        var ob = offerOf(W.list[W.list.length - 1]) || {}; walkEnd('list done'); var wo = !ob.back && core.walkDone && o.mut !== 'noRunOut' ? core.walkDone() : null;
+        if (wo) { log('§NL_VOICE walk way-out ' + JSON.stringify(wo)); await walk([wo], true); } return; }
       if (W.rounds !== false && W.i > 0 && W.i % WALK_ROUND === 0 && !W.moreAsked) { W.moreAsked = true; await speak(W.list.length > W.i ? (o.mut === 'longOffers' ? 'Or say more.' : 'More?') : ''); if (A.held) return; W.timer = setTimeout(function () { walkEnd('no reply'); }, WALK_WAIT * 2); return; }   // compact: "Or say more." → "More?" (§G18 (4b) follow-up rule 1)
       W.moreAsked = false; var item = W.list[W.i];
       await speak(offerLine(item, W.last, !W.spoken)); W.spoken = true; W.last = item; if (A.offered) A.offered[item] = 1; log('§NL_VOICE walk ask ' + (W.i + 1) + '/' + W.list.length + ' ' + JSON.stringify(item));
@@ -269,12 +271,13 @@
     }
     // ── Part D D3: a miss is spoken AND shown, nothing runs. Second miss in a row also offers letter mode (D6). ──
     async function miss(why, heard) {
-      A.misses++; var two = A.misses >= 2, offer = two && !A.letterDeclined && !A.letters && !A.pending; if (o.mut === 'lettersNever') offer = false;
+      A.misses++; var two = A.misses >= 2, out2 = two && !A.letters && !A.pending && core.wayOut && o.mut !== 'noRunOut' ? core.wayOut('miss') : null, offer = two && !out2 && !A.letterDeclined && !A.letters && !A.pending; if (o.mut === 'lettersNever') offer = false;   // out2: a core with layers offers its way out INSTEAD of the letters
       var id = two ? 'miss2' : 'miss1', txt = LINES[id] + (offer ? ' ' + LINES.letterOffer : ''); if (offer) A.letterOffer = true;
       log('§NL_VOICE miss n=' + A.misses + ' why=' + why + ' heard=' + JSON.stringify(heard || ''));
       onState({ kind: 'refused', heard: heard || '(words outside the list)', why: why });
       await lineSay(id, txt);
-      if (A.walk && !A.held) walkSay();   // the walk offers the same choice again
+      if (out2 && !A.held) { log('§NL_VOICE miss way-out ' + JSON.stringify(out2)); await walk([out2], true); return { kind: 'refused', why: why }; }
+      if (A.walk && !A.held) walkSay();   // the walk offers the same choice again (miss 1: "Sorry, I didn't catch that." + the present question)
       return { kind: 'refused', why: why };
     }
     function ok() { A.misses = 0; A.letterDeclined = false; }

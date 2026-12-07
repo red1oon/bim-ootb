@@ -113,9 +113,13 @@
     for (var i = 1; i < w.length; i++) { var t = w[i]; if (/^\d+$/.test(t)) d += t; else if (Object.prototype.hasOwnProperty.call(DIGIT_WORDS, t)) d += DIGIT_WORDS[t]; else return null; }
     return d.length >= 1 && d.length <= MAX_DIGITS ? '#' + d : null;
   }
-  // NL_VOICE Part D D8: the two lines of the twice-close, spoken AND shown on every surface (typed or spoken); ONE definition
-  var CLOSE_ARMED_TEXT = 'Say shutdown again to close everything.', CLOSE_GO_TEXT = 'Closing everything.';
-  var api = { CLOSE_ARMED_TEXT: CLOSE_ARMED_TEXT, CLOSE_GO_TEXT: CLOSE_GO_TEXT, setKey: setKey, keyOf: keyOf, sentenceOf: sentenceOf, followOf: followOf, sayOf: sayOf, firstClause: firstClause, capWords: capWords, elementsOf: elementsOf, narrowTerms: narrowTerms, bandHue: bandHue, KEYS: KEYS, CLOSE_MS: CLOSE_MS, keywordOf: keywordOf, closer: closer, choicesLine: choicesLine, SAY_MAX: SAY_MAX, numberTerm: numberTerm, NUMBER_GRAMMAR: NUMBER_GRAMMAR };
+  // NL_VOICE Part D D8: the two lines of the twice-close, spoken AND shown on every surface (typed or spoken); ONE definition.
+  //   Wording review row 7 (prompts/NLP_GUIDED_CATEGORIES.md, 2026-12-07): the first "shutdown" ASKS "Close everything?" — the armed turn carries confirm: CLOSE_TERM, so the voice's own yes/no gate
+  //   (nl/voice.js A.pending) answers it: "yes" asks CLOSE_TERM again (the closer's second step = go), anything else cancels and the core's cancelOf disarms (closeCancel). Typed text keeps the twice-close.
+  var CLOSE_ARMED_TEXT = 'Close everything?', CLOSE_GO_TEXT = 'Closing everything.', CLOSE_TERM = 'shutdown';
+  function closeArmedTurn(q) { return { kind: 'info', q: q, text: CLOSE_ARMED_TEXT, sentence: CLOSE_ARMED_TEXT, confirm: CLOSE_TERM }; }   // sentence: said as asked (sayOf's first clause would end a question with a full stop)
+  function closeCancel(closer, term) { if (String(term == null ? '' : term).trim().toLowerCase() !== CLOSE_TERM) return false; closer.step(false); return true; }   // true = it was the close gate: disarmed
+  var api = { CLOSE_ARMED_TEXT: CLOSE_ARMED_TEXT, CLOSE_GO_TEXT: CLOSE_GO_TEXT, CLOSE_TERM: CLOSE_TERM, closeArmedTurn: closeArmedTurn, closeCancel: closeCancel, setKey: setKey, keyOf: keyOf, sentenceOf: sentenceOf, followOf: followOf, sayOf: sayOf, firstClause: firstClause, capWords: capWords, elementsOf: elementsOf, narrowTerms: narrowTerms, bandHue: bandHue, KEYS: KEYS, CLOSE_MS: CLOSE_MS, keywordOf: keywordOf, closer: closer, choicesLine: choicesLine, SAY_MAX: SAY_MAX, numberTerm: numberTerm, NUMBER_GRAMMAR: NUMBER_GRAMMAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.TalkCore = api;
 })(typeof window !== 'undefined' ? window : null);
