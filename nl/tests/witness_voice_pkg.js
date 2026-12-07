@@ -232,6 +232,23 @@ const lines = r => r.states.filter(s => s.kind === 'line').map(s => s.text);
     if (!/mic-off/.test(fnd)) bad.push('Find does not fold audio-only back on mic-off');
     ok('P9', !bad.length, `wiring: three surfaces show 'line', attach holdToTalk, pass cancelSpeech, stop('closing'); Find folds audio-only back on 'mic-off' ${bad.length ? '· ' + bad.join(' | ') : ''}`); }
 
+  // ── P13 owner 2026-12-07 ("Number speak only during Find element give number part", NL_VOICE.md Part D "number only in Find"): "number" (and the digit mode it opens) is heard ONLY in the idle Find moment
+  //    where a record is given by its number (ERP How To: core.grammarExtra + core.openTerm, erp/howto_talk.js; the viewer's Find has NO number moment, so it has no grammarExtra and never hears it). In a walk / offer / closed
+  //    moment (clash list, walk-there, Menu rounds are all walks or closed moments) the word is a MISS and runs nothing. ──
+  const p13 = async V => { const bad = [], n = {};
+    { const r = rig(V); await r.vc.start(); n.idle = r.vc.phrases().length; n.idleHasNumber = r.vc.phrases().indexOf('number') >= 0; await r.hear('number'); const st = r.vc.state(); await r.hear('nine nine');
+      if (!st.number) bad.push('idle Find moment: "number" did not open the digit mode'); if (r.asked.indexOf('#99') < 0) bad.push('idle Find moment: "number nine nine" did not ask #99 ' + JSON.stringify(r.asked)); }
+    { const r = rig(V); await r.vc.start(); await r.hear('number nine nine'); if (r.asked.indexOf('#99') < 0) bad.push('idle Find moment: the whole utterance "number nine nine" did not ask #99'); }
+    { const r = rig(V); await r.vc.start(); await r.vc.walk(NAMES); await sleep(10); n.walk = r.vc.phrases().length; n.walkHasNumber = r.vc.phrases().some(w => w === 'number' || D1.digits.indexOf(w) >= 0); await r.hear('number'); const st = r.vc.state(); await r.hear('number nine nine');
+      if (st.number) bad.push('walking: "number" opened the digit mode'); if (r.asked.length) bad.push('walking: number ran ' + JSON.stringify(r.asked)); if (n.walkHasNumber) bad.push('walking list holds a number word'); }
+    { const r = rig(V); r.core.momentNow = () => ['move', 'go', 'reset', 'restart']; await r.vc.start(); n.moment = r.vc.phrases().length; await r.hear('number'); const st = r.vc.state(); await r.hear('number nine nine');
+      if (st.number) bad.push('closed moment: "number" opened the digit mode'); if (r.asked.length) bad.push('closed moment: number ran ' + JSON.stringify(r.asked)); }
+    { const r = rig(V, { create: {} }); r.core.grammarExtra = () => []; await r.vc.start(); n.viewerIdle = r.vc.phrases().length; await r.hear('number'); if (r.vc.state().number || r.vc.phrases().some(w => w === 'number')) bad.push('a core with no number moment (the viewer Find) heard "number"'); }
+    return { bad, n }; };
+  { const r = await p13(V0); L('§W-VOICE-PKG NUMBER idle(ERP find moment, with number+digits)=' + r.n.idle + ' idle(viewer Find: no number moment)=' + r.n.viewerIdle + ' walking=' + r.n.walk + ' closed-moment=' + r.n.moment + ' (the idle list is unchanged by the gate: it was already the only list that held number; the gate stops the word being ACTED ON in the other moments)');
+    ok('P13', !r.bad.length, `"number" opens the digit mode ONLY in the idle Find moment (ERP record-by-number); in a walk / closed moment it is a miss and runs nothing; a core with no number moment never hears it ${r.bad.length ? '· ' + r.bad.join(' | ') : ''}`); }
+  await mut('MUT number-anywhere', "&& !A.walk && !momentNow() && o.mut !== 'numberAnywhere') {", ") {", 'P13', async V => !(await p13(V)).bad.length);
+
   const verdict = fail ? 'FAIL' : (vac || red < redN) ? 'INCONCLUSIVE' : 'PASS';
   L(`§W-VOICE-PKG checks=${Object.keys(R).length} fail=${fail} red=${red}/${redN} vacuous=${vac} conf_min=${SHIPPED == null ? 'NOT-MEASURED' : SHIPPED} verdict=${verdict}`);
   LOG.end(() => process.exit(fail ? 1 : verdict === 'PASS' ? 0 : 2));

@@ -358,8 +358,16 @@
     _build();
     console.log('§PILL_BUILDER ready actions=' + _actions.length + ' layout=' + (_rail ? 'rail' : 'flow'));
 
+    // the actions the rail shows NOW, in the order it shows them — the SAME filters _build applies (pill:false, hidden, wrong platform), without building anything
+    function _onScreen() {
+      var cfg = _getConfig(), order = cfg.order, hidden = cfg.hidden || [], onMobile = !!window._isMobile;
+      return _actions.slice().sort(function(a, b) { return order.indexOf(a.id) - order.indexOf(b.id); }).filter(function(act) {
+        return act.pill !== false && hidden.indexOf(act.id) < 0 && !((act.platform === 'mobile' && !onMobile) || (act.platform === 'desktop' && onMobile)); });
+    }
+
     return {
       build:   _build,
+      onScreen: _onScreen,
       sync:    _sync,
       actions: _actions,
       isOpen:  function() { return _pillOpen; },
