@@ -64,7 +64,7 @@ No usable NL / FR / Scandinavian catalogue was found.
 
 **Owner answers 2026-12-07:** (1) horizontal = yes, in this order; (2) Archon = leave until obtainable.
 
-**▶ NEXT, stated by the owner's own question 2026-12-07** (*"Are such material helping in our overall 2D conversion?"*): **only indirectly so far.** The catalogue gives the conversion a scale route for plan-only inputs, a measuring test on drawings the reader was not built on, defaults with sources (pitch, roof form, knee wall) and roof-template counts. But the catalogue reader only MEASURES (`hartl_rosetta.py` writes JSON, no DXF), and no catalogue plan has reached the Modeller. **So stop widening; prove the material in the conversion:** (a) **R5**: one Hartl + one Bien-Zenker plan → DXF → Modeller → Viewer DB, every non-drawn value a yellow default row, page witness passes (first find out whether `scan2dxf.py` can take a single marketing plan, or what the shortest emit path is: not tried); (b) the room-tracing fault Bien-Zenker exposed (§65 RESULT: rooms off both ways in 11 of 24 plans, 18 labels in no room) is a reader defect that R5 will hit too; (c) the two-maker defaults (pitch, knee wall) into the registry with sources. A third drawing office only if R5 shows a gap more styles would close. **Owner 2026-12-07: "Yes and MEP walker test too"** → §66: MEP walker test DONE on DE-1 (walker bug fixed, bim-ootb #3794); **M1 DONE 2026-12-07 (§67 RESULT), M2 DONE (bim-ootb DXF2BIM §L52: a named ring on `A-AREA` is a room; the walker places into it)**; **T1 built, band NOT met (§68 RESULT)**; R5a slice (a) built; **§71: German closing rules tried, the strip fix puts Hartl at W2 90.6 % (Bien-Zenker 75.5 %)**; ▶ NEXT = **the combined opening set of §71 RESULT (judge on printed areas), then R5a slice (b) (§69) → R5b** (German room words, rooms → IfcSpace in the importer, BZ room tracing, catalogue wall tracer + emitter adapter, walk the converted catalogue houses).
+**▶ NEXT, stated by the owner's own question 2026-12-07** (*"Are such material helping in our overall 2D conversion?"*): **only indirectly so far.** The catalogue gives the conversion a scale route for plan-only inputs, a measuring test on drawings the reader was not built on, defaults with sources (pitch, roof form, knee wall) and roof-template counts. But the catalogue reader only MEASURES (`hartl_rosetta.py` writes JSON, no DXF), and no catalogue plan has reached the Modeller. **So stop widening; prove the material in the conversion:** (a) **R5**: one Hartl + one Bien-Zenker plan → DXF → Modeller → Viewer DB, every non-drawn value a yellow default row, page witness passes (first find out whether `scan2dxf.py` can take a single marketing plan, or what the shortest emit path is: not tried); (b) the room-tracing fault Bien-Zenker exposed (§65 RESULT: rooms off both ways in 11 of 24 plans, 18 labels in no room) is a reader defect that R5 will hit too; (c) the two-maker defaults (pitch, knee wall) into the registry with sources. A third drawing office only if R5 shows a gap more styles would close. **Owner 2026-12-07: "Yes and MEP walker test too"** → §66: MEP walker test DONE on DE-1 (walker bug fixed, bim-ootb #3794); **M1 DONE 2026-12-07 (§67 RESULT), M2 DONE (bim-ootb DXF2BIM §L52: a named ring on `A-AREA` is a room; the walker places into it)**; **T1 built, band NOT met (§68 RESULT)**; R5a slice (a) built; **§71: German closing rules tried, the strip fix puts Hartl at W2 90.6 % (Bien-Zenker 75.5 %)**; **§72: the combined opening set built (Bien-Zenker W3 PASS, Hartl FAIL 66 vs 69)**; ▶ NEXT = **R5a slice (b) (§69), reading `<plan>.s72.json` → R5b** (German room words, rooms → IfcSpace in the importer, BZ room tracing, catalogue wall tracer + emitter adapter, walk the converted catalogue houses).
 
 **Catalogue status (R1-R7, the earlier plan; still the depth items for H4):**
 | # | Goal | Status |
@@ -102,7 +102,7 @@ No usable NL / FR / Scandinavian catalogue was found.
 9. **An instrument witness runs before the count.** R3's synthetic shapes failed three times before any plan was classed (§64.2a); a count from an untested instrument is not data.
 
 ### Where to read in the evidence trail (archive file above)
-Catalogue boost R1 / R3: **§64**; horizontal (style template, Bien-Zenker): **§65**; R5 design + MEP walker test: **§66**; German room words: **§67**; Bien-Zenker room tracing: **§68**; what R5a must emit: **§69**; wall tracer: **§70**; German closing rules on it: **§71**, all in THIS file. Vector lane §1-§42 · scanned path §43-§56 (one command §44, Modeller §46, stair §50, stacked walls §51, owner's walks §52-§53, defaults §54, chimney §55) · catalogue + conventions §57, §57.2, §60-§62 · void / roof / gable / eave §58-§59.5, §63.
+Catalogue boost R1 / R3: **§64**; horizontal (style template, Bien-Zenker): **§65**; R5 design + MEP walker test: **§66**; German room words: **§67**; Bien-Zenker room tracing: **§68**; what R5a must emit: **§69**; wall tracer: **§70**; German closing rules on it: **§71**; combined opening set: **§72**, all in THIS file. Vector lane §1-§42 · scanned path §43-§56 (one command §44, Modeller §46, stair §50, stacked walls §51, owner's walks §52-§53, defaults §54, chimney §55) · catalogue + conventions §57, §57.2, §60-§62 · void / roof / gable / eave §58-§59.5, §63.
 
 ---
 
@@ -326,3 +326,33 @@ Hartl plans, OCR: a bare "Zimmer" on 70 of 102 plans; 56 of those 70 also print 
 - **What it misses:** a door hard against a junction has no wall piece on one side; openings wider than the widest outer one are skipped (23 Hartl, 56 Bien-Zenker); pass-through cut only 5 + 2 times.
 - **Diagnostic, not a witness (`§UNION`, both opening sets together):** Hartl W2 89.6 %, 64 labels within 5 % (reader 69); Bien-Zenker 76.4 %, **48 within 5 % (reader 47), median 2.4 % (reader 4.8 %)**.
 - **Next:** specify the combined set properly (collinear closures first, a hairline only where two labels would otherwise share a room, each opening carrying which rule made it), judged on W3 (the printed areas), not W2: W2 treats the reader's own mistakes as the truth.
+
+## §72 SPEC — THE COMBINED OPENING SET (§71 RESULT "Next"; 2026-12-08; rules, order and bars written BEFORE code)
+**Issue:** neither closing set alone gives rooms that match the PRINTED areas: the pixel bridge (§70) draws false walls and needs hairlines it cannot name; the German rules (§71) miss doors hard against a junction and wide openings. The emitter (slice b) needs one opening list in which each entry says what it is.
+**Rule (`plan_walls.py --s72`), applied in this order, on the §70 / §71.1 rectangles; every entry carries `kind` = the rule that made it:**
+1. `collinear`: §71 rules 2 + 3.
+2. `bridge`: the §70 openings (≥ 0.1 m across, ≥ 0.5 m along), except one already ≥ 50 % covered by a `collinear` closure (the same opening, listed once).
+3. `separator-hairline`: only inside a region that still holds ≥ 2 area labels. The dropped (thin or short) bridges of that region are added together; if they then separate the labels, they are removed again one at a time, longest first, while the labels stay separated. Otherwise none is added.
+4. `separator-pass`: §71 rule 4, only on regions still shared.
+A `separator-*` entry is a ROOM BOUNDARY, never a door or window: slice (b) must not draw it as one. Selection reads label POSITIONS only, never a printed area.
+**Witness W-S72 (every JUDGED plan, both offices, masks of runs r10 / b3; each step reported cumulatively; the verdict is on the full set):**
+- **W3 (verdict):** labels alone in a region: the number within 5 % of the printed area ≥ the reader's, AND median error ≤ the reader's.
+- **W-F no closures:** within-5 % count with walls only ≤ half the full set's.
+- **W-F2 wrong answers:** each plan's printed areas rotated by one among its own labels: within-5 % count ≤ 1/4 of the real one.
+- W2 (rooms reproduced) is printed for information only (§71: it treats the reader's own mistakes as truth).
+- **Guard:** the `--s71` log is byte-identical before and after the change. No label alone = VACUOUS. A miss is reported as a miss; no bar or constant moves after the run.
+
+### §72 RESULT (2026-12-08; `plan_walls.py --s72 <run r10> <run b3>`; per plan `<run>/walls/<plan>.s72.json`, private)
+| labels alone: within 5 % of printed / median error | Hartl (21 plans) | Bien-Zenker (28 plans) |
+|---|---|---|
+| the reader (to beat) | 69 / 2.17 % | 47 / 4.78 % |
+| `collinear` only | 58 / 2.14 % | 40 / 2.01 % |
+| + `bridge` | 64 / 2.17 % | 48 / 2.42 % |
+| + `separator-hairline` | 64 / 2.17 % | 51 / 2.42 % |
+| + `separator-pass` (full set) | **66 / 2.82 %** | **57 / 3.48 %** |
+| **W3** | **FAIL** | **PASS** |
+| W-F no closures / W-F2 wrong areas | 0, 8 PASS | 1, 12 PASS |
+| entries collinear / bridge / hairline / pass | 411 / 36 / 0 / 7 | 489 / 112 / 3 / 7 |
+- **Guard:** `--s71` log identical before and after (the label-separation test now has one owner, `separates`).
+- **Why Hartl misses (diagnostic, label by label against the reader; no rule or bar changed):** 6 labels lost, 3 gained. Four of the six are 2-3.5 m2 rooms at +5.9 .. +7.9 % (just over the band); two are larger misses (13.71 at -40 %, 13.13 at -17 %). The median rise comes from `separator-pass` exposing 10 open-plan labels one by one that the reader only summed, and missing them: 4 on Classic 173W EG, 4 on Classic 192W EG (whose overall scale is already known wrong, §64.0), 2 on Trend 146 W. One printed area there reads 0.28 m2, an OCR error.
+- **For slice (b):** the opening list is `<plan>.s72.json`; `separator-*` entries are room boundaries, never doors or windows. `collinear` and `bridge` entries are not yet split into door / window / open passage: that is slice (b)'s first question.
