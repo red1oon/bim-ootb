@@ -64,7 +64,7 @@ No usable NL / FR / Scandinavian catalogue was found.
 
 **Owner answers 2026-12-07:** (1) horizontal = yes, in this order; (2) Archon = leave until obtainable.
 
-**▶ NEXT, stated by the owner's own question 2026-12-07** (*"Are such material helping in our overall 2D conversion?"*): **only indirectly so far.** The catalogue gives the conversion a scale route for plan-only inputs, a measuring test on drawings the reader was not built on, defaults with sources (pitch, roof form, knee wall) and roof-template counts. But the catalogue reader only MEASURES (`hartl_rosetta.py` writes JSON, no DXF), and no catalogue plan has reached the Modeller. **So stop widening; prove the material in the conversion:** (a) **R5**: one Hartl + one Bien-Zenker plan → DXF → Modeller → Viewer DB, every non-drawn value a yellow default row, page witness passes (first find out whether `scan2dxf.py` can take a single marketing plan, or what the shortest emit path is: not tried); (b) the room-tracing fault Bien-Zenker exposed (§65 RESULT: rooms off both ways in 11 of 24 plans, 18 labels in no room) is a reader defect that R5 will hit too; (c) the two-maker defaults (pitch, knee wall) into the registry with sources. A third drawing office only if R5 shows a gap more styles would close. ⛔ The owner was asked "R5 next?" on 2026-12-07 and has not answered yet: confirm before starting.
+**▶ NEXT, stated by the owner's own question 2026-12-07** (*"Are such material helping in our overall 2D conversion?"*): **only indirectly so far.** The catalogue gives the conversion a scale route for plan-only inputs, a measuring test on drawings the reader was not built on, defaults with sources (pitch, roof form, knee wall) and roof-template counts. But the catalogue reader only MEASURES (`hartl_rosetta.py` writes JSON, no DXF), and no catalogue plan has reached the Modeller. **So stop widening; prove the material in the conversion:** (a) **R5**: one Hartl + one Bien-Zenker plan → DXF → Modeller → Viewer DB, every non-drawn value a yellow default row, page witness passes (first find out whether `scan2dxf.py` can take a single marketing plan, or what the shortest emit path is: not tried); (b) the room-tracing fault Bien-Zenker exposed (§65 RESULT: rooms off both ways in 11 of 24 plans, 18 labels in no room) is a reader defect that R5 will hit too; (c) the two-maker defaults (pitch, knee wall) into the registry with sources. A third drawing office only if R5 shows a gap more styles would close. **Owner 2026-12-07: "Yes and MEP walker test too"** → §66: MEP walker test DONE on DE-1 (walker bug fixed, bim-ootb #3794); **M1 DONE 2026-12-07 (§67 RESULT)**; ▶ NEXT = the rest of the §66.3 order **M2 → T1 → R5a → R5b** (German room words, rooms → IfcSpace in the importer, BZ room tracing, catalogue wall tracer + emitter adapter, walk the converted catalogue houses).
 
 **Catalogue status (R1-R7, the earlier plan; still the depth items for H4):**
 | # | Goal | Status |
@@ -102,7 +102,7 @@ No usable NL / FR / Scandinavian catalogue was found.
 9. **An instrument witness runs before the count.** R3's synthetic shapes failed three times before any plan was classed (§64.2a); a count from an untested instrument is not data.
 
 ### Where to read in the evidence trail (archive file above)
-Catalogue boost R1 / R3 + the horizontal plan: **§64** in THIS file. Vector lane §1-§42 · scanned path §43-§56 (one command §44, Modeller §46, stair §50, stacked walls §51, owner's walks §52-§53, defaults §54, chimney §55) · catalogue + conventions §57, §57.2, §60-§62 · void / roof / gable / eave §58-§59.5, §63.
+Catalogue boost R1 / R3: **§64**; horizontal (style template, Bien-Zenker): **§65**; R5 design + MEP walker test: **§66**; German room words: **§67**, all in THIS file. Vector lane §1-§42 · scanned path §43-§56 (one command §44, Modeller §46, stair §50, stacked walls §51, owner's walks §52-§53, defaults §54, chimney §55) · catalogue + conventions §57, §57.2, §60-§62 · void / roof / gable / eave §58-§59.5, §63.
 
 ---
 
@@ -192,3 +192,56 @@ Synthetic set now 8 shapes (RECT, L, U, T, Z, RECT+bump, U wide, RECT glazed) x 
 - **W-S65d:** footprints 33 plans: 15 classed (RECT 11, L 3, U 1), 7 UNSTABLE, 11 INCONCLUSIVE, **0 rotation mismatches**.
 - **W-S65e, the abstraction score (stated, see §65.1 point 4):** H1 = reader code **+48 / −19 lines** (`hartl_rosetta.py` +30 / −16, `hartl_common.py` +15, `hartl_footprint.py` +3 / −3), written knowing both styles; adding Bien-Zenker AFTER H1 = **1 template entry (8 lines of `plan_styles.json`), 0 reader code lines**. Witness code (batch) +23 / −3 and the source's harvester (87 lines) are plumbing, not the reader. The real zero-code test is a third office.
 - **What it means for the conversion:** a second office's NOTATION is now data (DIN 1356 opening units, point decimals, attached `m`), and its scale route works; its ROOM tracing does not yet, and that is a reader defect any plan-only input will hit. Next = the ▶ NEXT box in RESUME (R5 end to end; the tracing fault on the way).
+
+## §66 SPEC + RESULT — R5 (A CATALOGUE PLAN THROUGH THE CONVERSION) + THE MEP WALKER TEST (owner 2026-12-07: *"Yes and MEP walker test too"*)
+
+### §66.1 MEP walker test on the converted German house (DONE 2026-12-07)
+- **Path (measured):** `modeller/tests/witness_dxf_scan_set_page.js` on `samples/german_house_scan` (12 / 12 PASS, Convert 94 / 33 / 33, `SCAN_DB_OUT` keeps the Viewer DB) → headless walk through `modeller/tools/walk_node.js` (`loadStack`, `openBuildingRules`, `walkLive`, `summarize`, the page's own order). **Rules:** a single-family house walks `duplex_rules.db` (WalkerDoctrine; routed by name in `common/walk_rules.js` `RESIDENTIAL_RE`: the probe names it `GermanHouse_SH`); FP is borrowed from `terminal_rules.db` (`§WALKNODE rules=duplex_rules.db … borrowFP=terminal_rules.db`). No CLI takes a DB path (`walk_cli.js` takes manifest keys only): the witness is the driver.
+- **FINDING 1, a walker bug, FIXED (bim-ootb PR #3794, cache v341):** PLB / ELEC / ACMV threw `no such column: center_x`. The Modeller's Viewer-DB export writes `spatial_structure` WITHOUT room boxes (`modeller/dxf2bim/ifc_extract_core.js:1021`: guid, type, name, parent_guid, object_type, predefined_type, elevation); the walker's third room source (`disc_walker.js` `spacesOf`) queried `center_x … size_z` there. §SS-COLS probes the columns as the table is probed, logs `§DW-SPACE-SOURCE spatial_structure has no room boxes`, and reaches the measured-band walk. **W-DW-SSCOLS** (`modeller/tests/witness_dw_scan_house_walk.js`, `WALK_DB=<db>`): 6 / 6 PASS; fix reverted: 5 / 6 FAIL. Regression: `witness_space_record` 13 / 13, `witness_modeller_walk` 27 / 27, logs identical before / after.
+- **Result on DE-1 (residential rules):** PLB 8 provisional (6 IfcFlowTerminal, 2 IfcFlowController, float band), ELEC 42 provisional (39 terminals, 3 controllers, bound), **ACMV refused honestly** ("4 duct or pipe pieces with no main"), FP 5 provisional IfcAlarm. **Placed 0 everywhere: every item is provisional**, because the converted house has NO ROOMS.
+- **FINDING 2, why there are no rooms (measured):** the DXF importer has **no room / space layer type** (`dxf2marks.js` PLAN layer types: wall, wallline, slab, component, opening, glazing, ignore), so a converted house carries no IfcSpace; `ifc_open_db.js:14` also drops IfcSpace. The walker's schedule path (rooms → fixtures per room type) cannot start.
+- **FINDING 3, German room words (read in `duplex_rules.db`, not yet run):** `rule_space_alias` holds Malay + English aliases, **no German** (BAD, KÜCHE, WOHNEN, SCHLAFEN, DIELE, WC …); the room-word split `/[^A-Z0-9]+/` (`disc_walker.js:411`) cuts "KÜCHE" into "K" / "CHE". Fix = a `modeller/patches/duplex_rules.db.sql` patch (self-heal loader exists) + an umlaut-safe split; spec first; the German words come from the plans' own printed room names (Hartl + Bien-Zenker, 2 offices), never invented.
+- **Open, to check:** the house already HAS 9 drawn sanitary fixtures (IfcSanitaryTerminal from the plan marks, P8); whether the PLB walk uses them as its terminals or places its own 6 beside them is not yet judged.
+
+### §66.2 R5 design (measured, before code)
+- **What the Modeller needs (read in `dxf2qualify.js:221-235`):** ≥ 1 `@VIEW=PLAN` sheet, exactly one `@VIEW=ROOF` sheet (`QF:set_no_roof` blocks), and an `@VIEW=ELEV` sheet for EVERY building face (`QF:face_no_elev` blocks). A plan-only house must therefore still emit 4 elevations + a roof, heights `@DEFAULT` from the registry (the yellow rows).
+- **The emitter that already writes them:** `raster_emit.py` (DE-1). It reads ~15 work files in DE-1's own schemas: `chains.json` (GREEN dimension chains, `scale_px_per_m`, `overall`), `walls.json` / `walls_all.json` (wall axes, `faces_mm`, `thk_chain_m`, runs), `openings.json`, `doors.json`, `fixtures.json`, `stair.json`, `voids.json`, `notch.json`, `brh.json`, … The catalogue reader measures rooms and a scale; it does **not** yet trace walls as axes with thicknesses.
+- **Recommended route (one owner per responsibility: the emitter owns the STD sheets):** (1) a catalogue **wall tracer** (axes + thickness from the same wall mask, scale from the §64 / §65 routes); (2) an **adapter** writing the emitter's work files where every field carries its source (`READ` overall label / opening labels, `MEASURED` mask, `DEFAULT` registry): **no fake chain ticks**: if `raster_emit.py` cannot run without a printed chain, the emitter gets an explicit `scale source` input instead (a small emitter change, spec'd, not a forged file); (3) **rooms → IfcSpace**: the catalogue rooms carry printed names + areas, exactly what the walker lacks (FINDING 2): a PLAN layer type `space` in the importer (bim-ootb DXF2BIM lane, spec first) — this is where catalogue material and the MEP walker meet.
+- **Upstream defect first:** Bien-Zenker's room tracing (§65 RESULT: rooms off both ways in 11 / 24 plans, 18 labels in no room) feeds (1) and (3).
+
+### §66.3 Order (each: spec → witness + falsifier → code → § log)
+| # | Step | Witness |
+|---|---|---|
+| **M1** | German room aliases (from the plans' printed names) + umlaut-safe room-word split, as a `duplex_rules.db.sql` patch | a German-named space resolves to its type; a non-room word does not; Malay / English aliases unchanged |
+| **M2** | Importer PLAN layer `space` → IfcSpace (bim-ootb DXF2BIM lane) | the walker logs `§DW-SPACE-SOURCE` with rooms > 0 on a converted house; placed > 0 |
+| **T1** | Room tracing on Bien-Zenker (thin interior walls after normalisation; rotated room labels) | W-S65c band on BZ without moving Hartl (r-run byte-identical) |
+| **R5a** | Catalogue wall tracer + emitter adapter (sources per field) | one Hartl + one BZ plan: gate qualifies, Convert > 0, every non-drawn value a yellow default row, page witness passes |
+| **R5b** | Walk the converted catalogue houses (W-DW-SSCOLS driver) | placed > 0 once M1 + M2 are in |
+
+## §67 SPEC — M1: GERMAN ROOM WORDS FOR THE WALKER (§66.3; 2026-12-07)
+**Issue:** `rule_space_alias` has no German, and the word split `/[^A-Z0-9]+/` cuts "Küche" into "K" / "CHE", so a German-named room gets no type and the schedule walk places nothing in it.
+**Source of the words (two offices):** Bien-Zenker house pages' room lists (20 houses, 41 distinct names, page text); Hartl plan images (102 read by OCR, `~/Projects/HartlHaus/runs/words1/words.log`, private; "Windfang" confirmed on the image). A row exists only for a word one of the two prints.
+**Mapping rule:** a row only where an existing space type names the same room.
+| Type | Printed words |
+|---|---|
+| KITCHEN | KÜCHE, KOCHEN, KOCHEN_ESSEN (the run "Kochen/Essen": the kitchen keeps its sink and exhaust) |
+| OPEN_PLAN | WOHNEN_ESSEN |
+| LIVING / DINING | WOHNEN, WOHNZIMMER / ESSEN, ESSZIMMER |
+| BEDROOM | SCHLAFZIMMER, KINDERZIMMER |
+| BATHROOM | BAD, DUSCHE (WC is already an alias) |
+| CORRIDOR / LOBBY / STAIR | DIELE, FLUR / WINDFANG / TREPPE |
+| OFFICE | ARBEITSZIMMER |
+| STORAGE | ABSTELLRAUM, ABSTELL, SPEIS, SPK |
+| MECHANICAL | TECHNIKRAUM, TECHNIK, HZG |
+**Printed but NOT mapped** (stay untyped, listed by `§DW-SPACE-TYPE left=`): Zimmer (generic; Hartl's most frequent room word), Ankleide, Schrankraum, Garderobe, Empore, Galerie, Sauna, Bibliothek, Kaminzimmer, WIFA, Balkon, Dachterrasse, Terrasse, Atrium, Luftraum.
+**Code:** the word split becomes letter-aware (`\p{L}`) after NFC; the exact step normalises NFC too. No German word enters code: rows only.
+**Data:** a marked block `§DE-ROOM-WORDS` in `modeller/patches/duplex_rules.db.sql`, idempotent (delete by provenance, insert). The patch generator (bim-compiler `build/project_rule_placement_mix.py`) keeps marked blocks when it rewrites the file.
+**Witness `modeller/tests/witness_dw_german_room_words.js`:** G1 printed names type as the table says; G2 unmapped / non-room words stay untyped; G3 every type value and every earlier alias resolves the same with and without the patch; G4 red control: without the patch German names are untyped; G5 patch twice = same row count; G6 decomposed umlaut input types; G7 `placeSchedule` on a synthetic German-named house places PLB with the patch and none without.
+
+### §67 RESULT (2026-12-07)
+- **W-DW-DEWORDS PASS 53 / 0.** Red control: the old `disc_walker.js` against the same rows fails 3 (a longer name with an umlaut, and both decomposed-umlaut inputs). `§DEWORDS_WALK` on a synthetic four-room German-named house: PLB 3 → 6 placed, ELEC 3 → 22, untyped 3 → 0.
+- **Nothing else moved:** every earlier type value and alias resolves the same with and without the block (G3); `witness_space_type_words` 34 / 0 (census 910 labels, 0 changed), `witness_disc_room_type_weight` 7 / 0, `witness_space_record` 13 / 13, `witness_modeller_walk` 27 / 0, `witness_walk_rules_mesh` PASS. `witness_dw_livewire` 10 / 12 (L3, L4), the same two on untouched `origin/main`.
+- **Generator:** regenerating over the shipped patch is byte-identical (`§PLACEMENT-MIX kept block §DE-ROOM-WORDS`).
+- **Not proven:** no converted house has rooms yet, so no German name has reached a real walk (= M2).
+- **Open for the owner:** "Zimmer" (Hartl's most frequent room word) stays untyped. Typing it BEDROOM would be a guess about the room's use.
+

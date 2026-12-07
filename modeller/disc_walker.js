@@ -355,7 +355,13 @@
     // §LIVEWIRE hardening (2026-07-10, caught by W-DW-LIVEWIRE L4 on real SampleCastle_ARC.db): the
     // shipped ARC residents mostly carry NO spatial_structure table at all — probe sqlite_master first
     // (same idiom as placeMeasured's rule_placement probe) instead of throwing out of the whole walk.
-    if (!out.length && _rows(bdb, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='spatial_structure'").length) {
+    // §SS-COLS (bim-compiler prompts/PDF2BIM_VECTOR_PROBE.md §66, 2026-12-07): the IFC / Modeller export writes spatial_structure WITHOUT room boxes
+    // (modeller/dxf2bim/ifc_extract_core.js:1021: guid, type, name, parent_guid, object_type, predefined_type, elevation); querying center_x there threw
+    // 'no such column' out of the whole walk (DE-1 Viewer DB: PLB / ELEC / ACMV ERROR) instead of reaching §NOSPACES. Probe the columns, as the table is probed.
+    var ssCols = _rows(bdb, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='spatial_structure'").length ? _rows(bdb, "PRAGMA table_info(spatial_structure)").map(function (r) { return r.name; }) : [];
+    if (!out.length && ssCols.length && ['center_x', 'center_y', 'center_z', 'size_x', 'size_y', 'size_z'].some(function (c) { return ssCols.indexOf(c) < 0; }))
+      console.log('§DW-SPACE-SOURCE spatial_structure has no room boxes (columns: ' + ssCols.join(',') + '): not a room source');
+    else if (!out.length && ssCols.length) {
       out = _rows(bdb, "SELECT guid, COALESCE(NULLIF(object_type,''), name) label, name room_no, " +
         "parent_guid, center_x cx, center_y cy, center_z cz, COALESCE(size_x,0) bx, " +
         "COALESCE(size_y,0) by_, COALESCE(size_z,0) bz FROM spatial_structure WHERE type='IfcSpace' " +
@@ -408,7 +414,7 @@
     return ix;
   }
   function _spaceTypeByWords(db, label) {
-    var words = String(label).toUpperCase().split(/[^A-Z0-9]+/).filter(function (w) { return w && !/^\d+$/.test(w); });
+    var words = String(label).normalize('NFC').toUpperCase().split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w && !/^\d+$/.test(w); });
     if (!words.length) return null;
     var ix = _spaceWordIndex(db);
     for (var k = words.length; k >= 1; k--) {   // longest run first; within a length a specific name beats a generic noun, rightmost first
@@ -428,7 +434,7 @@
     var db = _schedDbFor(disc);
     _spaceTypeHow = 'none'; _spaceTypeAmbiguous = false;
     if (label) {
-      var norm = String(label).toUpperCase().replace(/[\s]+/g, '_').replace(/[_\s]*\d+$/, '').trim();
+      var norm = String(label).normalize('NFC').toUpperCase().replace(/[\s]+/g, '_').replace(/[_\s]*\d+$/, '').trim();
       if (norm) {
         if (_rows(db, "SELECT 1 FROM rule_space_type WHERE value='" + _esc(norm) + "'").length) { _spaceTypeHow = 'exact'; return norm; }
         var a = _rows(db, "SELECT space_type_id st FROM rule_space_alias WHERE alias='" + _esc(norm) + "'");

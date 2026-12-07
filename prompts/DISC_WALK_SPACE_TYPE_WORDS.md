@@ -36,3 +36,5 @@ A trial on a private Revit-exported set with long names stamped on a copy, rules
 **The clinic is a complex-class building: it walks measured bands, not the schedule, so its gain is a census number, not a change in its walk.** Only a building on a rule set with schedules can change, and only spaces with no type today.
 **Next details, one at a time, the owner decides:** rows for names still untyped; keeping the long name at extraction; which rule set a non-residential building takes.
 
+## §9 Non-ASCII words (2026-12-07)
+Step 3 splits on anything not a letter (`\p{L}`) or digit, after NFC, so "Küche" stays one word. German rows and their sources: `PDF2BIM_VECTOR_PROBE.md` §67.

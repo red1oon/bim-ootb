@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><body><script>
+window.step = async function (k) {
+  if (k === 'lib') { await new Promise((res, rej) => { const s = document.createElement('script'); s.src = '/vosk.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); return 'lib'; }
+  if (k === 'model') { const t0 = performance.now(); window.M = await Vosk.createModel('/m.tar.gz'); return 'model ms=' + Math.round(performance.now() - t0); }
+  if (k === 'listen') {
+    const g = ['yes','no','next','stop','more','repeat','back','help','menu','clear','shutdown','thanks','louder','softer','slower','faster','clash','share','send','move','go','reset','restart','[unk]'];
+    window.R = new M.KaldiRecognizer(16000, JSON.stringify(g)); let res = 0; R.on('result', () => res++); R.on('partialresult', () => {});
+    const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+    const ctx = new AudioContext({ sampleRate: 16000 }); const src = ctx.createMediaStreamSource(st); const node = ctx.createScriptProcessor(4096, 1, 1);
+    node.onaudioprocess = e => { try { R.acceptWaveform(e.inputBuffer); } catch (x) {} }; src.connect(node); node.connect(ctx.destination);
+    window.CTX = ctx; return 'listening sr=' + ctx.sampleRate;
+  }
+};
+</script></body></html>
