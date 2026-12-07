@@ -96,7 +96,7 @@ async function scenario(o, br, mut, known) {
   // P5: the cue walks the route door by door: restart (reset -> yes), then the camera is placed AT each door in turn
   await pg.evaluate(() => { window.__phr = null; }); await say('reset'); await waitSaid(/^Are you ready\?$/, 200); await say('yes'); await sleep(1200);
   R.sweep = []; const doorPos = R.p1.pos, nd = doorPos.length;
-  for (let k = 0; k < nd; k++) { const r = await pg.evaluate(p => { const A = APP, t = A.ifc2three(p[0], p[1], p[2] - p[2] + (A._walkThere.entrance.z)), idx0 = A._walkThere.idx; A.camera.position.set(t.x, t.y + A.WALK_EYE_HEIGHT, t.z); A.hudCueTick(); const c = A.hudCue(), d = new THREE.Vector3(); A.camera.getWorldDirection(d); const q = A.three2ifc(A.camera.position.x, A.camera.position.y, A.camera.position.z);
+  for (let k = 0; k < nd; k++) { const r = await pg.evaluate(p => { const A = APP, t = A.ifc2three(p[0], p[1], p[2] - p[2] + (A._walkThere.entrance.z)), idx0 = A._walkThere.idx; A.camera.position.set(t.x, t.y + A.WALK_EYE_HEIGHT, t.z); A.hudCueReset(); A.hudCueTick();   /* reset: the 0.5 m / 2 deg hysteresis must not show a cue emitted at the previous place */ const c = A.hudCue(), d = new THREE.Vector3(); A.camera.getWorldDirection(d); const q = A.three2ifc(A.camera.position.x, A.camera.position.y, A.camera.position.z);
       return { cue: c, idx0, idx1: A._walkThere.idx, pose: [q.ix, q.iy, q.iz], head: Math.atan2(d.x, -d.z) * 180 / Math.PI }; }, doorPos[k]); await sleep(250); R.sweep.push(r); }
   R.pushesAll = await pg.evaluate(() => window.__pushes.slice());
   // P6: anything but yes -> no recalibration
@@ -135,7 +135,7 @@ async function scenario(o, br, mut, known) {
     const clashId = p1.clash.join('|'), sw = R.sweep; let swOk = sw.length === p1.doors.length, det = [];
     sw.forEach((s, k) => { const wantId = k < p1.doors.length - 1 ? p1.doors[k + 1] : clashId, tg = s.cue && s.cue.target, tpos = k < p1.doors.length - 1 ? p1.pos[k + 1] : null;
       let good = !!tg && tg.id === wantId; if (good && tpos) { const arr = wrap(bearing(s.pose[0], s.pose[1], tpos[0], tpos[1]) - s.head), dist = Math.hypot(tpos[0] - s.pose[0], tpos[1] - s.pose[1]); good = Math.abs(wrap(s.cue.arrowDeg - arr)) <= 0.6 && Math.abs(s.cue.distanceM - dist) <= 0.15; }
-      if (!good) swOk = false; det.push(k + ':' + (tg && tg.id === clashId ? 'clash' : tg && p1.doors.indexOf(tg.id) >= 0 ? 'door' + (p1.doors.indexOf(tg.id) + 1) : String(tg && tg.id).slice(0, 8)) + (good ? '' : '!')); });
+      if (!good) { swOk = false; S('  P5 detail door ' + (k + 1) + ': target ' + (tg && tg.id) + ' want ' + wantId + ' arrow ' + (s.cue && s.cue.arrowDeg) + ' dist ' + (s.cue && s.cue.distanceM) + ' head ' + s.head.toFixed(2) + ' pose ' + s.pose.map(v => v.toFixed(2)).join(',') + ' tpos ' + JSON.stringify(tpos) + ' exp_arrow ' + (tpos ? wrap(bearing(s.pose[0], s.pose[1], tpos[0], tpos[1]) - s.head).toFixed(1) : '-')); } det.push(k + ':' + (tg && tg.id === clashId ? 'clash' : tg && p1.doors.indexOf(tg.id) >= 0 ? 'door' + (p1.doors.indexOf(tg.id) + 1) : String(tg && tg.id).slice(0, 8)) + (good ? '' : '!')); });
     const push1 = R.pushesAll.filter(p => p.mode === 'route').length;
     ok('P5', swOk && p1.doors.length >= 3 && R.pushesAll.length >= 1 && push1 === R.pushesAll.length && R.pushesAll.some(p => p.target.id === clashId), 'the camera placed AT door 1..' + p1.doors.length + ' in turn: the cue target was ' + det.join(' ') + ' (door k -> door k+1, the last door -> the clash pair ' + clashId.slice(0, 8) + '…), arrowDeg / distance == the independent bearing/distance to that target; the fake glasses received ' + R.pushesAll.length + ' cues, all target=route, none before the first yes (' + R.pushesBefore + ' / ' + p1.pushes + ')');
     ok('P6', R.p6.a1 === R.p6.n6 && R.p6.a2 === R.p6.n6, 'anything but yes: "reset" -> "no" and "reset" -> "go" recalibrated nothing (§WALK_RECAL count ' + R.p6.n6 + ' -> ' + R.p6.a1 + ' -> ' + R.p6.a2 + ')');
@@ -147,6 +147,7 @@ async function scenario(o, br, mut, known) {
   if (R.noCandidate) { S('§P-WALK-THERE checks=0 fail=0 red=0/3 verdict=INCONCLUSIVE (no clash with a route of >= 3 doors on this building: nothing was judged)'); fs.writeFileSync(LOG, out.join('\n') + '\n'); await br.close(); srv.close(); process.exit(1); }
   evalAll(R, false); S('§PROBE lines: ' + R.lines.join(' | ').slice(0, 2400));
   // RED CONTROLS on the served source
+  if (process.env.PWT_QUICK) { S('§P-WALK-THERE QUICK checks=' + checks + ' fail=' + fail); await br.close(); srv.close(); process.exit(fail ? 1 : 0); }
   let red = 0; const want = { baseline: ['P4.1', 'P4.2', 'P4.3'], ownDoor: ['P4.1', 'P4.2'], straight: ['P5'] };
   for (const m of ['baseline', 'ownDoor', 'straight']) { const M = await scenario(o, br, m, R.cands); S('--- MUT ' + m + ' (served ' + MUTS[m].file + ', applied=' + MUTAPPLIED + ') ---'); const r = M.noCandidate ? {} : evalAll(M, true); const det = MUTAPPLIED && want[m].some(id => r[id] === false); if (det) red++;
     S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT ' + m + ': ' + want[m].join('/') + (det ? ' FAILS as it must' : ' did not notice')); }
