@@ -31,8 +31,8 @@ const D1 = { anytime: ['help', 'menu', 'clear', 'shutdown', 'thanks', 'thank you
   digits: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'], dropped: ['go', 'reset', 'start over', 'what can i say', 'close all', 'help me'],   // the owner's five + "help me" (found by the confusable measurement, voice.js DROPPED)
   nato: ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima', 'mike', 'november', 'oscar', 'papa', 'quebec', 'romeo', 'sierra', 'tango', 'uniform', 'victor', 'whiskey', 'xray', 'yankee', 'zulu'] };
 // wording review 2026-12-07 (prompts/NLP_GUIDED_CATEGORIES.md): miss1 has no "say help" (row 4); armed is ASKED and answered by yes (row 7)
-const LINE = { miss1: "Sorry, I didn't catch that.", miss2: 'Still not clear. Try a quieter place, or type it.', offer: 'Say out each letter?', letterGo: 'Say each letter, use alpha bravo charlie.', silence: "I didn't hear anything.",
-  mic: 'The microphone is not available. You can type instead.', welcome: "You're welcome. Tap Talk when you want to speak again.", tapOff: 'Listening off. Tap Talk to speak again.', timeout: "I've stopped listening. Tap Talk to speak again.",
+const LINE = { miss1: "Sorry, I didn't catch that.", miss2: 'Still not clear. Try a quieter place, or touch the screen.', offer: 'Say out each letter?', letterGo: 'Say each letter, use alpha bravo charlie.', silence: "I didn't hear anything.",
+  mic: 'The microphone is not available. You can touch the screen instead.', welcome: "You're welcome. Tap Talk when you want to speak again.", tapOff: 'Listening off. Tap Talk to speak again.', timeout: "I've stopped listening. Tap Talk to speak again.",
   loudMax: "That's as loud as I can go. Turn up your device volume.", armed: 'Close everything?', closing: 'Closing everything.' };
 const NAMES = ['how many doors', 'how many walls', 'show slabs', 'show stairs', 'show windows', 'sales order'];
 function rig(V, o) {
@@ -45,7 +45,7 @@ function rig(V, o) {
   const say = o.hangSpeech ? () => new Promise(r => { release = r; }) : t => { said.push(t); ev.push('say:' + t); return Promise.resolve(); };
   const vc = V.create(Object.assign({ core, engine: eng, say, prefs, cancelSpeech: () => { cancelled++; if (release) { const r = release; release = null; r(); } },
     ask: async q => { asked.push(q); const kw = TC.keywordOf(q), cs = closer.step(kw === 'close'); if (cs === 'armed') return Object.assign(TC.closeArmedTurn(q), { say: TC.CLOSE_ARMED_TEXT }); if (cs === 'go') { closed++; return { kind: 'close', q, say: TC.CLOSE_GO_TEXT }; } return { kind: 'info', q, say: 'reply to ' + q }; },
-    log: s => logs.push(s), onState: e => { states.push(e); ev.push('state:' + e.kind + (e.line ? ':' + e.line : '')); }, walkWait: 5000, canSpeak: () => true, walkWhen: () => false, silenceMs: 25, idleStopMs: 40, holdResume: 5 }, o.create || {}));
+    log: s => logs.push(s), onState: e => { states.push(e); ev.push('state:' + e.kind + (e.line ? ':' + e.line : '')); }, walkWait: 5000, missQuietMs: 0, canSpeak: () => true, walkWhen: () => false, silenceMs: 25, idleStopMs: 40, holdResume: 5 }, o.create || {}));
   return { vc, eng, said, asked, states, logs, ev, hear: async (t, w) => { await H.final(t, w); await sleep(2); }, interim: t => H.interim(t), cancelled: () => cancelled, closed: () => closed, prefs, H: () => H, core };
 }
 const lines = r => r.states.filter(s => s.kind === 'line').map(s => s.text);
@@ -183,7 +183,7 @@ const lines = r => r.states.filter(s => s.kind === 'line').map(s => s.text);
     return { bad, R10 }; };
   { const r = await p10(V0); ok('P10', !r.bad.length, `film finding 1: while an app turn is pending ${r.R10.dur} ms (16x silenceMs, 10x idleStopMs) the voice says NO silence / time-out line, the mic stays on, \`timer paused reason=busy\` x${r.R10.pausedBusy} and \`reason=speaking\` x${r.R10.pausedSpeaking}; after the answer the clock restarts fresh (silence lines ${r.R10.early} at +8 ms, ${r.R10.late} at +78 ms) ${r.bad.length ? '· ' + r.bad.join(' | ') : ''}`, r.R10.dur !== 400 || r.R10.pausedBusy == null); }
   await mut('MUT busy-not-held', "A.busy++; pauseSil('busy'); var turn, say1 = null;", "var turn, say1 = null;", 'P10', async V => !(await p10(V)).bad.length);
-  await mut('MUT speech-not-paused', "A.muted = true; pauseSil('speaking'); try { await say(text); }", "A.muted = true; try { await say(text); }", 'P10', async V => !(await p10(V)).bad.length);
+  await mut('MUT speech-not-paused', "A.muted = true; pauseSil('speaking'); onState({ kind: 'speaking', on: true }); try { await say(text); }", "A.muted = true; onState({ kind: 'speaking', on: true }); try { await say(text); }", 'P10', async V => !(await p10(V)).bad.length);
 
   // ── P11 Talk film finding 3: an offer already made since the context last changed is not made again; the full long line is said once ──
   //    ISSUE: "Do you want to ask: what is the most common element?" was said 4 times in one film, once per turn.

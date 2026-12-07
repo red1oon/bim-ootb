@@ -51,7 +51,7 @@ function rig(FT, mut, o2) {
     walkThereOn: () => page.on, walkStep: async () => { page.steps++; return { steps: page.steps }; }, recalibrate: async () => { page.recal.push(ENT.guid); return { ok: true }; }, glasses: () => page.device });
   let phr = [];
   const eng = { prepare: async () => true, start: async o => { phr = o.phrases; }, setPhrases: async p => { phr = p; }, stop() {} };
-  const v = V.create({ core: F, engine: eng, mut, say: async t => { page.said.push(t); }, canSpeak: () => true, walkWhen: () => true, walkWait: 600000, ask: t => F.ask(t), log() {}, silenceMs: 1e9, idleStopMs: 1e9 });
+  const v = V.create({ core: F, engine: eng, mut, missQuietMs: 0, say: async t => { page.said.push(t); }, canSpeak: () => true, walkWhen: () => true, walkWait: 600000, ask: t => F.ask(t), log() {}, silenceMs: 1e9, idleStopMs: 1e9 });
   return { page, F, v, phrases: () => phr.slice() };
 }
 const QS = ['how many doors', 'show doors', 'how many walls', 'show walls', 'how many slabs', 'how many storeys', 'what is the most common element', 'show slabs', 'how many windows', 'show windows'];   // the same 13-term rig the BEFORE numbers were measured with (origin/main f93d7978)
@@ -110,7 +110,7 @@ async function W4(FT, mut) {
   const a = rig(FT, mut, { device: false }); await a.F.ask('clash'); await goThere(a);
   await a.F.ask('move'); await a.F.ask('move'); await a.F.ask('move'); const s3 = a.page.steps; await a.F.ask('go'); await a.F.ask('go'); const s5 = a.page.steps;
   // by VOICE: a spoken "go" is heard only in this moment (it is a DROPPED word elsewhere)
-  const b = rig(FT, mut); await b.v.start(); await b.v.final('go'); const outside = b.page.steps; await b.v.final('clash'); await b.v.final('yes'); const g0 = b.page.steps; await b.v.final('go'); const g1 = b.page.steps; await b.v.final('move'); const g2 = b.page.steps;
+  const b = rig(FT, mut); await b.v.start(); await b.v.final('go'); const outside = b.page.steps; await b.v.final('stop'); await b.v.final('clash'); await b.v.final('yes'); const g0 = b.page.steps; await b.v.final('go'); const g1 = b.page.steps; await b.v.final('move'); const g2 = b.page.steps;
   const ph = b.phrases(); b.v.stop(); nPoses++;
   return { ok: s3 === 3 && s5 === 5 && a.page.recal.length === 0 && outside === 0 && g0 === 0 && g1 === 1 && g2 === 2 && b.page.recal.length === 0 && ph.indexOf('go') >= 0 && ph.indexOf('move') >= 0 && ph.indexOf('how many doors') < 0, s3, s5, recal: a.page.recal.length, outside, g: [g0, g1, g2], phrases: ph.slice(0, 8) };
 }

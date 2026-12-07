@@ -1023,3 +1023,5 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001166,talk_paused_hint,Paused: another window is listening. Touch this window to talk.,I
 1001167,talk_menu_named_open,Do you want to open {name}?,I
 1001168,talk_next_one,Do you want the next one?,I
+1001169,talk_start_again,Do you want to start again?,I
+1001170,talk_hold,Hold to talk,I

@@ -48,7 +48,7 @@ function rig(FT, mut, o2) {
     rowsOnScreen: () => QS.map(t => ({ t, ok: true })), walkThere: async () => { page.wtCalls++; return { ok: true, steps: 3 }; }, walkThereOn: () => false, glasses: () => false,
     share: async () => { page.shares++; return { ok: true, text: 'Sharing this view.' }; }, keyOf: t => t });
   let phr = [], eng = { prepare: async () => true, start: async o => { phr = o.phrases; }, setPhrases: async p => { phr = p; }, stop() {} };
-  const v = V.create({ core: F, engine: eng, mut, say: async t => { page.said.push(t); }, canSpeak: () => true, walkWhen: () => true, walkWait: 600000, ask: t => F.ask(t), log: s => logs.push(s), silenceMs: 1e9, idleStopMs: 1e9 });
+  const v = V.create({ core: F, engine: eng, mut, missQuietMs: 0, say: async t => { page.said.push(t); }, canSpeak: () => true, walkWhen: () => true, walkWait: 600000, ask: t => F.ask(t), log: s => logs.push(s), silenceMs: 1e9, idleStopMs: 1e9 });
   return { page, F, v, phrases: () => phr.slice() };
 }
 const fin = async (v, w) => { const x = await v.final(w); await new Promise(res => setTimeout(res, 5)); return x; };   // the walk's offer is spoken a few microtasks after the answer returns
@@ -78,7 +78,7 @@ async function M8(FT, mut) { const r = rig(FT, mut); const at = await toLine(r, 
 async function M9(FT, mut) { const r = rig(FT, mut); const at = await toLine(r, SECOND_LINES[0]); await fin(r.v, 'yes'); const g = r.page.said.includes('Say yes to run Export'), s0 = r.page.runs.slice(); await fin(r.v, 'yes'); r.v.stop();
   return { ok: at && g && s0.length === 0 && eq(r.page.runs, ['save']), g, s0, runs: r.page.runs }; }
 async function M10(FT, mut) { const r = rig(FT, mut); await toLine(r, OPEN_LINES[3]); await fin(r.v, 'stop'); const w = r.v.state().walking, menuNow = r.F.menuNow(), n = offers(r).length; await fin(r.v, 'yes'); r.v.stop();
-  return { ok: !w && !menuNow && r.page.runs.length === 0 && r.page.opens === 0 && offers(r).length === n, w, menuNow }; }
+  return { ok: !w && !menuNow && r.page.runs.length === 0 && r.page.opens === 0 && r.page.said.indexOf("Sorry, I didn't catch that.") >= 0, w, menuNow }; }
 async function M11(FT, mut) { const r = rig(FT, mut, { absent: { walk: 'platform=mobile', fly: 'not-registered' } }); await r.v.start(); await fin(r.v, 'menu'); await walkAll(r); const o = offers(r);
   const want = OPEN_LINES.filter(l => !/walk the site|fly tour/.test(l)).concat(SECOND_LINES, [LAST]), skips = r.page.logs.filter(l => /§FIND_TALK menu skip /.test(l)); linesJudged += o.length;
   return { ok: eq(o, want) && skips.length === 2 && /walk reason=platform=mobile/.test(skips.join('|')) && /fly reason=not-registered/.test(skips.join('|')), n: o.length, skips }; }

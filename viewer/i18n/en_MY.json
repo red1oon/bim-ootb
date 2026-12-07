@@ -7,7 +7,7 @@
    "ad_message_base.csv",
    "bim_element_base.csv"
   ],
-  "rows": 1168,
+  "rows": 1170,
   "translated": 0,
   "untranslated": 0
  },
@@ -1179,10 +1179,12 @@
   "talk_paused": "Paused",
   "talk_paused_hint": "Paused: another window is listening. Touch this window to talk.",
   "talk_menu_named_open": "Do you want to open {name}?",
-  "talk_next_one": "Do you want the next one?"
+  "talk_next_one": "Do you want the next one?",
+  "talk_start_again": "Do you want to start again?",
+  "talk_hold": "Hold to talk"
  },
  "tables": {
-  "AD_Message": 1015,
+  "AD_Message": 1017,
   "BIM_Element": 153
  },
  "terms": [
