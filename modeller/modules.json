@@ -1,5 +1,5 @@
 {
- "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v340", "depsDeclared": true,
+ "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v342", "depsDeclared": true,
  "depsReview": {"by":"owner (B1-Q3, confirmed in one message)","on":"2026-11-18","tool":"5be36e5764e21887f547786edfcd6adb918d1b06f9e10c0a96924911c074ef2c"},
  "modules": {
   "common/comm/op_versions.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
@@ -75,7 +75,7 @@
   "modeller/modeller_history.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":["common/history_bar.js","modeller/bonsai_oplog.js"],"uses":["modeller/bonsai_library.js"],"notDeps":[],"owner":"prompts/MODELLER_GIT_FAITHFUL_HISTORY.md"},
   "modeller/native_props.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/DISC_WALK_DRAWN_INTEGRATION.md"},
   "modeller/open_building_db.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
-  "modeller/proj_order_ui.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_oplog.js","modeller/edit_delta_ui.js","modeller/open_building_db.js","modeller/str_walker_outliner.js","viewer/edit_delta.js","viewer/proj_control.js","viewer/proj_fold.js","viewer/proj_order_state.js","viewer/rates.js","viewer/vo_fold.js"],"notDeps":[],"owner":"prompts/TM_4D5D_VARIANCE_LANE.md"},
+  "modeller/proj_order_ui.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_oplog.js","modeller/edit_delta_ui.js","modeller/open_building_db.js","modeller/sdg_gate.js","modeller/str_walker_outliner.js","viewer/change_ledger.js","viewer/edit_delta.js","viewer/proj_control.js","viewer/proj_fold.js","viewer/proj_order_state.js","viewer/rates.js","viewer/vo_fold.js","viewer/vo_seal.js"],"notDeps":[],"owner":"prompts/TM_4D5D_VARIANCE_LANE.md"},
   "modeller/props_panel.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
   "modeller/real_geometry.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/real_placement_resolver.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
