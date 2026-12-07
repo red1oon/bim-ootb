@@ -12,8 +12,8 @@ const typeOf = l => DW._spaceTypeFor('ACMV', { label: l });
 const NAMES = [['Küche', 'KITCHEN'], ['Kochen', 'KITCHEN'], ['Kochen/Essen', 'KITCHEN'], ['Wohnen/Essen', 'OPEN_PLAN'], ['Wohnen', 'LIVING'], ['Wohnzimmer', 'LIVING'], ['Essen', 'DINING'], ['Esszimmer', 'DINING'],
   ['Schlafzimmer 1', 'BEDROOM'], ['Kinderzimmer 2', 'BEDROOM'], ['Bad', 'BATHROOM'], ['Bad / Dusche / WC 1', 'BATHROOM'], ['Dusche/WC', 'BATHROOM'], ['WC', 'BATHROOM'], ['Diele', 'CORRIDOR'], ['Flur', 'CORRIDOR'],
   ['Windfang', 'LOBBY'], ['Treppe 1', 'STAIR'], ['Arbeitszimmer', 'OFFICE'], ['Abstellraum 2', 'STORAGE'], ['Speis', 'STORAGE'], ['SPK', 'STORAGE'], ['Technikraum', 'MECHANICAL'], ['Technik', 'MECHANICAL'], ['HZG', 'MECHANICAL'],
-  ['Offene Küche', 'KITCHEN'], ['KÜCHE', 'KITCHEN']];
-const NOT = ['Zimmer 1', 'Ankleide', 'Schrankraum', 'Garderobe', 'Empore', 'Galerie', 'Sauna', 'Bibliothek', 'Kaminzimmer', 'WIFA', 'Balkon', 'Dachterrasse', 'Terrasse', 'Atrium', 'Luftraum', 'Wohnfläche', 'K', 'Che'];
+  ['Offene Küche', 'KITCHEN'], ['KÜCHE', 'KITCHEN'], ['Zimmer', 'BEDROOM'], ['Zimmer 1', 'BEDROOM'], ['Zimmer 2', 'BEDROOM']];
+const NOT = ['Arbeits-Zimmer', 'Wohn Zimmer', 'Gäste Zimmer', 'Ankleide', 'Schrankraum', 'Garderobe', 'Empore', 'Galerie', 'Sauna', 'Bibliothek', 'Kaminzimmer', 'WIFA', 'Balkon', 'Dachterrasse', 'Terrasse', 'Atrium', 'Luftraum', 'Wohnfläche', 'K', 'Che'];
 (async () => {
   const SQL = await initSqlJs();
   const bin = fs.readFileSync(path.join(ROOT, 'modeller', 'duplex_rules.db'));
