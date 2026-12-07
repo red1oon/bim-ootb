@@ -70,6 +70,18 @@
     console.log(TAG + ' §DRAWN-TABLES lines=' + lines.length + ' markers=' + marks.length + ' byBasis=' + JSON.stringify(byBasis) + ' offsetRows=' + off);
     return { lines: lines.length, markers: marks.length, offsetRows: off };
   }
+  // §ROOM-TABLE (prompts/DXF2BIM_MODELLER_LANE.md §L52): the rooms a converted drawing states travel as invisible anchors (the IFC build skips them) and are written as the walker's room record,
+  // the extractor's own columns. spatial_structure is the Find panel's and is not touched. Written only when there are rooms.
+  function writeRooms(sdb) {
+    var rows = window.Bonsai.oplog._geomOps().filter(function (o) { return o.parameters && o.parameters.anchorOnly && o.parameters._room; });
+    if (!rows.length) return 0;
+    sdb.run('CREATE TABLE IF NOT EXISTS ifc_spaces (guid TEXT PRIMARY KEY, name TEXT, long_name TEXT, storey TEXT, object_type TEXT, predefined_type TEXT, center_x REAL, center_y REAL, center_z REAL, size_x REAL, size_y REAL, size_z REAL)');
+    var st = sdb.prepare('INSERT OR REPLACE INTO ifc_spaces VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+    rows.forEach(function (o, i) { var P = o.parameters, b = P.bbox, c = P.placement, h = b[5] - b[4]; st.run(['dxf-room-' + o.id, String(i + 1), P._room.name, P.storey || null, null, null, c.x, c.y, c.z + h / 2, b[1] - b[0], b[3] - b[2], h]); });
+    st.free();
+    console.log(TAG + ' §ROOM-TABLE rooms=' + rows.length);
+    return rows.length;
+  }
   window.Bonsai = window.Bonsai || {};
   window.Bonsai.exportViewerDb = async function (opts) {
     var O = window.Bonsai.oplog;
@@ -85,6 +97,7 @@
       log: function (m) { exLog.push(String(m)); }, progress: function () { } });
     var one = function (sql) { try { var r = sdb.exec(sql); return r.length ? r[0].values[0][0] : null; } catch (e) { return null; } };
     var drawnInfo = (opts && opts.drawn === false) ? null : writeDrawn(sdb);   // opts.drawn === false = the witness's falsifier (mechanism off)
+    var rooms = writeRooms(sdb);
     var tables = sdb.exec("select name from sqlite_master where type='table'")[0].values.map(function (v) { return v[0]; }), counts = {};
     tables.forEach(function (t) { counts[t] = one('select count(*) from "' + t + '"'); });
     var bytes = sdb.export(), elements = one('select count(*) from elements_meta');
@@ -94,6 +107,6 @@
       catch (e) { console.warn(TAG + ' download failed ' + e); }
     }
     sdb.close();
-    return { bytes: bytes, elements: elements, tables: tables, counts: counts, name: name, drawn: drawnInfo, exLog: exLog, ifcBytes: built.bytes };
+    return { bytes: bytes, elements: elements, tables: tables, counts: counts, name: name, drawn: drawnInfo, rooms: rooms, exLog: exLog, ifcBytes: built.bytes };
   };
 })();
