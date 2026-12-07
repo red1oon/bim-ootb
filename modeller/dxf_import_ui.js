@@ -959,7 +959,8 @@
     var ops = T.inserts.map(function (o) { return { op_type: o.op_type, params: o.params, outputGuid: o.outputGuid }; })
       .concat(T.cuts.map(function (c) { var sl = c.params.slide, P = Object.assign({}, c.params, { parent: nextId + c.params.parent });
         if (sl && typeof sl.fillingIdx === 'number') { P.slide = Object.assign({}, sl, { fillingFid: nextId + sl.fillingIdx }); delete P.slide.fillingIdx; }   // §D59 (b) the cut names its fill's feature id
-        return { op_type: c.op_type, params: P, outputGuid: c.outputGuid }; }));
+        return { op_type: c.op_type, params: P, outputGuid: c.outputGuid }; }))
+      .concat(T.rooms || []);   // §L52 after the cuts: the insert / cut counts and the parent ids are unchanged
     console.log(TAGC + ' commit nextId=' + nextId + ' ops=' + ops.length + ' (inserts ' + T.inserts.length + ', cuts ' + T.cuts.length + ') oplog=' + O.length);
     var res = await O.commitGesture(ops);
     var okIds = res.ids.length === ops.length && res.ids.every(function (id, i) { return id === nextId + i; });

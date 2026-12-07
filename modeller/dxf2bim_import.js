@@ -846,7 +846,26 @@
     });
     if (nFx || fxMiss.length) console.log('§DXF-FIXTURE placed=' + nFx + (fxMiss.length ? ' not_placed=' + fxMiss.length + ' [' + fxMiss.join('; ') + ']' : '') + ' (catalog bodies, §L46)');
     if (GL && typeof console !== 'undefined') console.log('§DXF-GLASS bodies=' + nGlass + ' classes=' + GL.classes.join(',') + ' transparency=' + GL.transparency + ' (synthetic_ref.json glass, copied from a real IFC, §L45)');
-    return { assets: assets, inserts: inserts, cuts: cuts, groups: groups, skipped: skipped, fills: fills, lines: lineReport };
+    // §L52 rooms: one invisible anchor per named ring (never rendered, picked, counted or written to the IFC); Export ▸ Viewer database turns them into ifc_spaces.
+    var rooms = [];
+    R.ST.forEach(function (st) {
+      if (!L.STR || !L.STR.rooms || !st.sh || !st.sh.dxf) return;
+      var typed = ((st.sh.desc && st.sh.desc.layers) || []).filter(function (l) { return l.type === 'space'; }).map(function (l) { return l.layer; });
+      var got = L.STR.rooms(st.sh.dxf.entities, st.sh.factor, typed); if (!got.rings) return;
+      // the room's height = the median top of the storey's wall bodies: measured from this model, never assumed
+      var tops = inserts.filter(function (o) { return o.params.storey === st.name && /Wall/.test(o.params.ifc_class) && o.params.bbox; }).map(function (o) { return o.params.placement.z + (o.params.bbox[5] - o.params.bbox[4]); }).sort(function (a, b) { return a - b; });
+      var z0 = typeof level[st.name] === 'number' ? level[st.name] : null, z1 = tops.length ? tops[Math.floor((tops.length - 1) / 2)] : null, noHeight = 0, n = 0;
+      got.rooms.forEach(function (rm) {
+        if (z0 === null || z1 === null || z1 <= z0) { noHeight++; return; }
+        var q = rm.ring.map(function (p) { return fpt(p[0], p[1]); }), xs = q.map(function (p) { return p[0]; }), ys = q.map(function (p) { return p[1]; }), x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), hx = (x1 - x0) / 2, hy = (y1 - y0) / 2;
+        var guid = 'dxf-' + hashHex('room|' + st.name + '|' + rm.name + '|' + r6(x0) + '|' + r6(y0)).slice(0, 32);
+        rooms.push({ op_type: 'GEOM_INSERT', outputGuid: guid, params: { bbox: [r6(-hx), r6(hx), r6(-hy), r6(hy), 0, r6(z1 - z0)], anchorOnly: true, lod: '200', placement: { x: r6(x0 + hx), y: r6(y0 + hy), z: r6(z0), rot: 0 }, ifc_class: 'IfcSpace', storey: st.name, storey_elev: z0,
+          _room: { name: rm.name, area_m2: rm.area }, provenance: { kind: 'room', sheet: st.sheet, run_id: R.run_id } } });
+        n++;
+      });
+      if (typeof console !== 'undefined') console.log('§DXF-ROOMS storey=' + st.name + ' rings=' + got.rings + ' rooms=' + n + ' unnamed=' + got.unnamed + ' nonRect=' + got.nonRect + ' noHeight=' + noHeight + ' z=' + z0 + '..' + z1 + ' (§L52)');
+    });
+    return { assets: assets, inserts: inserts, cuts: cuts, groups: groups, skipped: skipped, fills: fills, rooms: rooms, lines: lineReport };
   }
 
   // §L3.2: the locally generated library subset (BIMCompiler scripts/export_library_subset.js) → the `library` convert takes.
