@@ -22,8 +22,8 @@
   var ANYTIME_ASK = { help: 'what can I say', menu: 'Menu', clear: 'reset', shutdown: 'shutdown' };   // the typed keyword each spoken any-time word asks the core (talk_core.js keywordOf)
   // D3 + D8 + D4 + D6: the lines. Spoken AND shown, the same words on every surface.
   var LINES = {
-    miss1: "Sorry, I didn't catch that.", miss2: 'Still not clear. Try a quieter place, or type it.', letterOffer: 'Say out each letter?', letterGo: 'Say each letter, use alpha bravo charlie.',
-    silence: "I didn't hear anything.", mic: 'The microphone is not available. You can type instead.',
+    miss1: "Sorry, I didn't catch that.", miss2: 'Still not clear. Try a quieter place, or touch the screen.', letterOffer: 'Say out each letter?', letterGo: 'Say each letter, use alpha bravo charlie.',
+    silence: "I didn't hear anything.", mic: 'The microphone is not available. You can touch the screen instead.',
     welcome: "You're welcome. Tap Talk when you want to speak again.", tapOff: 'Listening off. Tap Talk to speak again.', timeout: "I've stopped listening. Tap Talk to speak again.",
     sound_louder: 'Louder.', sound_louder_max: "That's as loud as I can go. Turn up your device volume.", sound_softer: 'Softer.', sound_softer_max: "That's as soft as I can go.",
     sound_slower: 'Slower.', sound_slower_max: "That's as slow as I can go.", sound_faster: 'Faster.', sound_faster_max: "That's as fast as I can go.", numberGo: 'Say the number.', wait: 'Please wait.'
@@ -172,9 +172,17 @@
     // Talk film finding 1 (prompts/NLP_GUIDED_CATEGORIES.md "Talk film findings"): the silence / idle clocks count the PERSON's silence, not the app's work or speech. A running clock is stopped, and logged once, when the app
     //   starts a turn (`busy`: ask() pending) or speaks; armSilence() starts it afresh when the turn is answered / the speech ends.
     function pauseSil(reason) { if (A.silOn) { clearTimeout(A.sil); A.silOn = false; log('§NL_VOICE timer paused reason=' + reason); } }
-    async function onSilence() { if (A.phase !== 'listening' || A.walk || A.muted || A.held || A.busy) return; A.silenced = true; await lineSay('silence'); }
+    async function onSilence() { if (A.phase !== 'listening' || A.walk || A.muted || A.held || A.busy) return; A.silenced = true; await lineSay('silence'); await offerMain('silence'); }   // M1: the silence line is followed by the main phrases too
+    // M1 + M2 (prompts/NLP_GUIDED_CATEGORIES.md "Mobile test findings 2026-12-08"): after a miss / the silence line, with no question being asked, a core with main phrases (core.mainOffers) offers them TWO at a time
+    //   (the next two on the next miss) and every such walk ends with the core's escape (core.escape: "Back to Menu?" / "Do you want to start again?"). In a closed moment only the escape. Returns true when a walk was started.
+    async function offerMain(why) {
+      if (!core.mainOffers || A.walk || A.letters || A.pending || A.held) return false;
+      var pool = momentNow() || o.mut === 'noPairs' ? [] : core.mainOffers() || [], k = A.mainAt || 0, pair = pool.slice(k, k + 2), esc = core.escape && o.mut !== 'noEscape' ? core.escape() : null;
+      A.mainAt = k + 2; var list = pair.concat(esc ? [esc] : []); if (!list.length) return false;
+      log('§NL_VOICE miss offers why=' + why + ' from=' + k + ' pair=' + JSON.stringify(pair) + ' escape=' + JSON.stringify(esc) + ' waitX=' + Math.min(4, 1 + A.misses)); await walk(list, true, { waitX: Math.min(4, 1 + A.misses) }); return true;
+    }
     function interim(text) { if (A.muted) return; A.silenced = false; armSilence(); if (unfold) unfold(text); onState({ kind: 'interim', text: text }); }
-    async function speak(text) { if (!text || !canSpeak()) return; log('§NL_VOICE say ' + JSON.stringify(text)); A.muted = true; pauseSil('speaking'); try { await say(text); } finally { A.muted = false; armSilence(); } }
+    async function speak(text) { if (!text || !canSpeak()) return; log('§NL_VOICE say ' + JSON.stringify(text)); A.muted = true; pauseSil('speaking'); onState({ kind: 'speaking', on: true }); try { await say(text); } finally { A.muted = false; onState({ kind: 'speaking', on: false }); armSilence(); } }   // M7: the pill says "Hold to talk" while the app speaks
     function cancelSpeech() { try { if (o.cancelSpeech) o.cancelSpeech(); else if (say && say.cancel) say.cancel(); } catch (e) { /* none */ } }
     // ── G18 (5) rule 5: the walk — "Do you wish to <choice>?" one at a time, a listening pause after each; "no" = next, "yes" = run it, an exact term = run that,
     //    "stop" = end, "more" = the next 3, "repeat" / "back" = this / the previous one. Half-duplex: the recogniser hears only in the pauses (A.muted while speaking). ──
@@ -191,7 +199,7 @@
       if (A.walk !== W) return;
       refresh().catch(function () {});   // D2: the list of this moment holds the choice just offered
       if (A.held) return;   // D7: a hold cut the speech; the release decides (holdEnd resumes the walk when nothing was said)
-      W.timer = setTimeout(function () { if (A.walk === W) { W.i++; walkSay(); } }, WALK_WAIT);
+      W.timer = setTimeout(function () { if (A.walk === W) { W.i++; walkSay(); } }, WALK_WAIT * (W.waitX || 1));
     }
     // COMPACT OFFERS (owner 2026-12-05: "more compact sentencing. Even mere keywords during repeats", NLP_GUIDED_CATEGORIES.md §G18 (4b) follow-up rules 1-2).
     //   The FIRST offer of a walk (and a "repeat" of the same item) is the full sentence: a doing word → "Do you want to open Sales Order?", "new X" → "Do you want to create a new X?",
@@ -213,13 +221,14 @@
     // Talk film finding 3: an offer already made since the CONTEXT last changed is not made again (the film heard "Do you want to ask: what is the most common element?" four times, one per turn).
     //   The context changes when the mic starts again, when the page's own core.contextKey() changes (Find: building + scope), or on Menu. `fresh` (letter mode's own short list) is never filtered.
     function contextNow() { var k = core.contextKey ? core.contextKey() : null; if (A.offered == null) { A.offered = {}; A.ctxKey = k; return; } if (k !== A.ctxKey) { if (Object.keys(A.offered).length) log('§NL_VOICE offers reset context=' + JSON.stringify(k)); A.offered = {}; A.ctxKey = k; } }
-    function walk(list, fresh) { return walk1(list, fresh); }
+    function walk(list, fresh, opts) { return walk1(list, fresh, opts); }
     // (o.mut 'noOfferMemory' = W-ERP-TALK's red control: the facade's own re-offer rule must stay visible)
     // a CHAIN (core.offerOf(item).chain: Find's Menu, one leading question after another) has no "More?" rounds: "no" / "next" / "more" all go to the next item, so "yes" can never run an item that was not offered
-    async function walk1(list, fresh) {
+    // waitX (M6): a miss walk waits longer per offer (opts.waitX x WALK_WAIT)
+    async function walk1(list, fresh, opts) {
       list = (list || []).filter(Boolean); walkEnd('restart'); if (!list.length || !canSpeak()) return false;
       if (!fresh) { contextNow(); var n0 = list.length; list = list.filter(function (t) { return o.mut === 'noOfferMemory' || !A.offered[t]; }); if (list.length < n0) log('§NL_VOICE walk skip already-offered=' + (n0 - list.length) + ' of ' + n0); if (!list.length) return false; }
-      A.walk = { list: list, i: 0, timer: 0, rounds: !(offerOf(list[0]) || {}).chain }; log('§NL_VOICE walk start n=' + list.length); await refresh().catch(function () {}); walkSay(); return true;
+      A.walk = { list: list, i: 0, timer: 0, rounds: !(offerOf(list[0]) || {}).chain && !(opts && opts.waitX), waitX: opts && opts.waitX || 1 }; log('§NL_VOICE walk start n=' + list.length); await refresh().catch(function () {}); walkSay(); return true;
     }
     async function walkHeard(w) {   // a walk word, heard while walking; returns true when handled
       var W = A.walk; if (!W) return false; clearTimeout(W.timer);
@@ -271,16 +280,18 @@
     }
     // ── Part D D3: a miss is spoken AND shown, nothing runs. Second miss in a row also offers letter mode (D6). ──
     async function miss(why, heard) {
-      A.misses++; var two = A.misses >= 2, out2 = two && !A.letters && !A.pending && core.wayOut && o.mut !== 'noRunOut' ? core.wayOut('miss') : null, offer = two && !out2 && !A.letterDeclined && !A.letters && !A.pending; if (o.mut === 'lettersNever') offer = false;   // out2: a core with layers offers its way out INSTEAD of the letters
+      if (A.missAt && Date.now() - A.missAt < (o.missQuietMs != null ? o.missQuietMs : 3000) && o.mut !== 'noQuiet') { A.misses++; log('§NL_VOICE miss quiet n=' + A.misses + ' why=' + why + ' heard=' + JSON.stringify(heard || '')); onState({ kind: 'refused', heard: heard || '(words outside the list)', why: why }); return { kind: 'refused', why: why, quiet: true }; }   // M6: a miss right after a miss line is counted, not spoken again
+      var walking0 = !!A.walk; A.misses++; var two = A.misses >= 2, out2 = two && !A.letters && !A.pending && core.wayOut && o.mut !== 'noRunOut' ? core.wayOut('miss') : null, offer = two && !out2 && !core.mainOffers && !A.letterDeclined && !A.letters && !A.pending; if (o.mut === 'lettersNever') offer = false;   // out2: a core with layers offers its way out INSTEAD of the letters
       var id = two ? 'miss2' : 'miss1', txt = LINES[id] + (offer ? ' ' + LINES.letterOffer : ''); if (offer) A.letterOffer = true;
       log('§NL_VOICE miss n=' + A.misses + ' why=' + why + ' heard=' + JSON.stringify(heard || ''));
       onState({ kind: 'refused', heard: heard || '(words outside the list)', why: why });
-      await lineSay(id, txt);
+      await lineSay(id, txt); A.missAt = Date.now();
+      if (!walking0 && await offerMain('miss')) return { kind: 'refused', why: why };
       if (out2 && !A.held) { log('§NL_VOICE miss way-out ' + JSON.stringify(out2)); await walk([out2], true); return { kind: 'refused', why: why }; }
       if (A.walk && !A.held) walkSay();   // the walk offers the same choice again (miss 1: "Sorry, I didn't catch that." + the present question)
       return { kind: 'refused', why: why };
     }
-    function ok() { A.misses = 0; A.letterDeclined = false; }
+    function ok() { A.misses = 0; A.letterDeclined = false; A.mainAt = 0; A.missAt = 0; }
     // ── Part D D6: letter mode (the NATO alphabet). The letters go into the box like typing and narrow the list; when FEW_LEFT names are left, the walk offers them. ──
     function narrow(buf) { var terms = speechTerms(); if (talkCore && talkCore.narrowTerms) return talkCore.narrowTerms(buf, terms, 9) || []; return terms.filter(function (t) { return norm(t).split(' ').some(function (x) { return x.indexOf(buf) === 0; }); }).slice(0, 9); }
     async function lettersStart() { A.letterOffer = false; A.letters = { buf: '' }; ok(); log('§NL_VOICE letters start'); onState({ kind: 'letters', buf: '' }); await lineSay('letterGo'); }

@@ -37,7 +37,7 @@ let linesJudged = 0, layersEntered = 0; const ALL_SAID = [], TABLE = [];
 // ── independent truth (the owner's words / the review's table, 2026-12-07) ──
 const ROWS = [3, 4, 7, 9, 12], PAIR = 'MEP and architecture. ', SENT = id => 'Clash ' + (ROWS.indexOf(id) + 1) + ' of ' + ROWS.length + ': wall and beam.';
 const L = { menu: 'Menu.', find: 'Find something.', fly: 'Take a fly tour.', clashIn: 'Clash analysis. ', map: 'Map to walk there is displayed.', last: 'That was the last one.', toMenu: 'Back to Menu?', toClash: 'Go back to clash analysis?',
-  walkThere: 'Do you want to walk there?', clashQ: 'Do you want to do clash analysis?', findQ: 'Do you want to find something?', next1: 'Do you want the next one?', miss1: "Sorry, I didn't catch that.", miss2: 'Still not clear. Try a quieter place, or type it.',
+  walkThere: 'Do you want to walk there?', clashQ: 'Do you want to do clash analysis?', findQ: 'Do you want to find something?', next1: 'Do you want the next one?', miss1: "Sorry, I didn't catch that.", miss2: 'Still not clear. Try a quieter place, or touch the screen.',
   letters: 'Say out each letter?', noClash: 'There is no clash on screen.', noRoute: 'There is no route to that clash.', gone: 'That clash is no longer on the list.', na: 'That one is not available.', notFramed: 'The first clash could not be framed.',
   noMatrix: 'The clash matrix is not available here.', noClashes: 'No clashes in this building.', noShare: 'Share is not available here.', noSel: 'Nothing is selected.', noDoor: 'The walk could not start from the door.',
   close: 'Close everything?', closing: 'Closing everything.', again: 'Push again?', wait: 'Please wait.', closed: 'That question has closed.' };
@@ -65,7 +65,7 @@ function rig(FT, mut, o2) {
     push: async () => { page.pushes++; return o2.push ? o2.push() : { state: 'pushed', text: 'Project Order: PO-1.' }; }, pushAnswer: async () => ({ state: 'cancelled', text: '' }),
     sayLater: t => { page.later.push(t); return true; }, close: () => { page.closes++; }, keyOf: t => t });
   let phr = [], eng = { prepare: async () => true, start: async o => { phr = o.phrases; }, setPhrases: async p => { phr = p; }, stop() {} };
-  const v = V.create({ core: F, engine: eng, mut, say: async t => { page.said.push(t); ALL_SAID.push(t); }, canSpeak: () => true, walkWhen: () => true, walkWait: 600000, ask: t => F.ask(t), log: s => logs.push(s), silenceMs: 1e9, idleStopMs: 1e9 });
+  const v = V.create({ core: F, engine: eng, mut, missQuietMs: 0, say: async t => { page.said.push(t); ALL_SAID.push(t); }, canSpeak: () => true, walkWhen: () => true, walkWait: 600000, ask: t => F.ask(t), log: s => logs.push(s), silenceMs: 1e9, idleStopMs: 1e9 });
   return { page, F, v, phrases: () => phr.slice(), depths: () => logs.filter(l => /§FIND_TALK layer .*depth=/.test(l)).map(l => +(/depth=(\d+)/.exec(l) || [0, -1])[1]) };
 }
 const fin = async (r, w) => { const x = await r.v.final(w); await sleep(5); return x; };
@@ -94,9 +94,9 @@ async function N3(FT, mut) { const r = rig(FT, mut); await r.v.start(); await fi
   const n1 = r.page.said.length; await fin(r, 'yes'); const s2 = said(r, n1), f1 = r.page.frames.slice(), w1 = r.v.state().walking, d1 = r.F.layers().length; await fin(r, 'next'); const f2 = r.page.frames.slice(), s3 = lastSaid(r); r.v.stop();
   note('L3 a clash', 'run-out offer', s[0]); note('L2 Clash analysis', 'back (resumes at the clash)', s2[0]); linesJudged += 3;
   return { ok: s[0] === L.toClash && s2[0] === L.clashIn + SENT(at0) && s2.length === 1 && eq(f1, f0) && r.page.at === ROWS[2] && !w1 && d1 === 2 && eq(f2, f0.concat([ROWS[2]])) && s3 === L.walkThere, s, s2, f0, f1, f2, d1, w1 }; }
-async function N4(FT, mut) { const r = rig(FT, mut); await r.v.start(); await fin(r, 'clash'); await fin(r, 'yes'); const d0 = r.F.layers().length, f0 = r.page.frames.slice(); const n0 = r.page.said.length; await fin(r, '[unk]'); await fin(r, '[unk]'); const s = said(r, n0), ph = r.phrases();
-  const n1 = r.page.said.length; await fin(r, 'yes'); const s2 = said(r, n1), m = r.F.momentNow(), d1 = r.F.layers().length; r.v.stop(); note('any layer', 'miss 1', s[0]); note('any layer', 'miss 2', s[1]); note('L4 Walk there', 'two misses -> offer', s[2]); linesJudged += 4;
-  return { ok: d0 === 4 && s[0] === L.miss1 && s[1] === L.miss2 && s[2] === L.toClash && ph.indexOf('yes') >= 0 && ph.indexOf('no') >= 0 && s2[0] === L.clashIn + SENT(3) && m === null && d1 === 2 && eq(r.page.frames, f0), s, s2, d0, d1, m }; }
+async function N4(FT, mut) { const r = rig(FT, mut); await r.v.start(); await fin(r, 'clash'); await fin(r, 'yes'); const d0 = r.F.layers().length, f0 = r.page.frames.slice(); const n0 = r.page.said.length; await fin(r, '[unk]'); const s = said(r, n0), ph = r.phrases();
+  const n1 = r.page.said.length; await fin(r, 'yes'); const s2 = said(r, n1), m = r.F.momentNow(), d1 = r.F.layers().length; r.v.stop(); note('any layer', 'miss 1', s[0]); note('L4 Walk there', 'a miss in a closed moment -> the way out (M1/M2)', s[1]); linesJudged += 4;
+  return { ok: d0 === 4 && s[0] === L.miss1 && s[1] === L.toClash && ph.indexOf('yes') >= 0 && ph.indexOf('no') >= 0 && s2[0] === L.clashIn + SENT(3) && m === null && d1 === 2 && eq(r.page.frames, f0), s, s2, d0, d1, m }; }
 async function N5(FT, mut) { const R = {};
   for (const w of ['no', 'stop']) { const r = rig(FT, mut); await r.v.start(); await fin(r, 'clash'); await fin(r, 'next'); await fin(r, 'no'); const off = lastSaid(r), st0 = JSON.stringify(r.F.layers()), n0 = r.page.said.length, fr0 = r.page.frames.length;
     await fin(r, w); R[w] = { off, after: said(r, n0), same: JSON.stringify(r.F.layers()) === st0, frames: r.page.frames.length - fr0, runs: r.page.runs.length, walking: r.v.state().walking }; r.v.stop(); }
@@ -111,8 +111,8 @@ async function N8(FT, mut) { const R = {}; let ok = true; const chk = (k, c, d) 
   { const r = rig(FT, mut, { wt: { ok: false, why: 'no-clash' } }); await r.v.start(); await fin(r, 'clash'); const n0 = r.page.said.length; await fin(r, 'yes'); const s = said(r, n0); await fin(r, 'yes'); note('L3 a clash', 'dead end (row 1)', s[0]); note('L3 a clash', 'dead-end offer (row 1)', s[1]);
     chk('r1', s[0] === L.noClash && s[1] === L.clashQ && r.page.opens === 2, s); r.v.stop(); }
   { const r = rig(FT, mut); await r.v.start(); await fin(r, 'help'); const s = said(r); const t = await r.F.ask('what can I say'); chk('r3', s[0] === L.menu && s[1] === L.findQ && t.text === L.menu, [s.slice(0, 2), t.text]); r.v.stop(); }
-  { const r = rig(FT, mut); await r.v.start(); await fin(r, 'menu'); const n0 = r.page.said.length; await fin(r, '[unk]'); const s = said(r, n0); chk('r4', s[0] === L.miss1 && s[1] === L.findQ, s); await fin(r, '[unk]'); const s2 = said(r, n0 + 2); note('L1 Menu', 'miss 2 (no layer under it: letters, as before)', s2[0]);
-    chk('r5-L1', s2[0] === L.miss2 + ' ' + L.letters, s2); r.v.stop(); }
+  { const r = rig(FT, mut); await r.v.start(); await fin(r, 'menu'); const n0 = r.page.said.length; await fin(r, '[unk]'); const s = said(r, n0); chk('r4', s[0] === L.miss1 && s[1] === L.findQ, s); await fin(r, '[unk]'); const s2 = said(r, n0 + 2); note('L1 Menu', 'miss 2 in a walk (the present question again)', s2[0]);
+    chk('r5-L1', s2[0] === L.miss2 && s2[1] === L.findQ, s2); r.v.stop(); }
   { const r = rig(FT, mut, { erp: true, push: () => ({ state: 'again', text: L.again }) }); r.F.consequenceOf('send to ERP'); const t = await r.F.ask('send to ERP'); note('L2 Find', 'push asks', t.sentence); chk('r6', t.sentence === L.again && t.confirm === 'push again', t.sentence); }
   { const r = rig(FT, mut); await r.v.start(); await fin(r, 'shutdown'); const s = said(r); await fin(r, 'no'); await fin(r, 'shutdown'); const c1 = r.page.closes, n1 = r.page.said.filter(x => x === L.close).length; await fin(r, 'yes'); note('any layer', 'shutdown (row 7)', s[0]);
     chk('r7', s[0] === L.close && c1 === 0 && n1 === 2 && r.page.closes === 1, { s: s.slice(0, 2), c1, n1, closes: r.page.closes }); r.v.stop(); }
