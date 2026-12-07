@@ -1,0 +1,33 @@
+§FILM_FACTCHECK film=W take app_say_lines=10 person_words=7 walk_items=4 gates=1 quoted_sentences=0 captions=46
+§FILM_FACTCHECK exempt as the cartoon intro line (the clip's own audio, heard by the ASR check, never an app command): 'Help me!'
+§FILM_FACTCHECK F1 provenance: 45/45 caption texts are a take line
+§FILM_FACTCHECK F2 numbers in the captions: ['1', '20', '2', '20', '1', '20'] — each is in a fact line of the take
+§FILM_FACTCHECK F3 clash framing in 'MEP and architecture. Clash 1 of 20: flow segment and wall.' a `§FIND_TALK clash open "<text>"` / `list frame ... pos=K of N` line of the take
+§FILM_FACTCHECK F3 offer in 'Do you want to walk there?' the app's own OFFER_LINE (a string literal of find_talk.js) and a `walk ask "walk there <row>"` item of the take
+§FILM_FACTCHECK F3 clash framing in 'Clash 2 of 20: flow segment and wall.' a `§FIND_TALK clash open "<text>"` / `list frame ... pos=K of N` line of the take
+§FILM_FACTCHECK F3 offer in 'Do you want to walk there?' the app's own OFFER_LINE (a string literal of find_talk.js) and a `walk ask "walk there <row>"` item of the take
+§FILM_FACTCHECK F3 fixed line in 'There is no route to that clash.' a string literal of nl/voice.js / find_talk.js / talk_core.js
+§FILM_FACTCHECK F3 clash framing in 'Clash 1 of 20: member and flow segment.' a `§FIND_TALK clash open "<text>"` / `list frame ... pos=K of N` line of the take
+§FILM_FACTCHECK F3 offer in 'Do you want to walk there?' the app's own OFFER_LINE (a string literal of find_talk.js) and a `walk ask "walk there <row>"` item of the take
+§FILM_FACTCHECK F3 offer in 'Do you want to walk there?' the app's own OFFER_LINE (a string literal of find_talk.js) and a `walk ask "walk there <row>"` item of the take
+§FILM_FACTCHECK F3 route line in 'Map to walk there is displayed. Are you ready?' two string literals of find_talk.js + `§FIND_TALK walk-there shown` in the take
+§FILM_FACTCHECK F3 fixed line in 'Ready.' a string literal of nl/voice.js / find_talk.js / talk_core.js
+§FILM_FACTCHECK F3 fixed line in 'Are you ready?' a string literal of nl/voice.js / find_talk.js / talk_core.js
+§FILM_FACTCHECK F3 fixed line in 'Ready.' a string literal of nl/voice.js / find_talk.js / talk_core.js
+§FILM_FACTCHECK F3 fixed line in "You're welcome. Tap Talk when you want to speak again." a string literal of nl/voice.js / find_talk.js / talk_core.js
+§FILM_FACTCHECK F3 person says 'Clash': understood by the app (snap)
+§FILM_FACTCHECK F3 person says 'go': understood by the app (snap)
+§FILM_FACTCHECK F3 person says 'move': understood by the app (snap)
+§FILM_FACTCHECK F3 person says 'next': a keyword
+§FILM_FACTCHECK F3 person says 'reset': understood by the app (snap)
+§FILM_FACTCHECK F3 person says 'thanks': a keyword
+§FILM_FACTCHECK F3 person says 'yes': a keyword
+§FILM_FACTCHECK F3 judged=20 not_in_take=0
+§FILM_FACTCHECK F4 banned words in 49 texts: none
+§FILM_FACTCHECK F5 closing card == the given strings: True · guide link https://red1oon.github.io/BIMCompiler/NLGuide/ -> HTTP 200
+§FILM_FACTCHECK RED control planted answer "There are 134 doors.": FAILS as it must
+§FILM_FACTCHECK RED control planted offer "how many gizmos": FAILS as it must
+§FILM_FACTCHECK RED control planted person word "banana": FAILS as it must
+§FILM_FACTCHECK RED control planted banned words: FAILS as it must
+§FILM_FACTCHECK RED control planted number 9999999: FAILS as it must
+§FILM_FACTCHECK verdict=PASS

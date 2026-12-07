@@ -1,0 +1,4 @@
+§FILM_OFFLINE BLOCKED (would have left the machine): https://example.com/planted
+§FILM_OFFLINE_CONTROL planted outside request -> refused: Failed to fetch · local request -> RESPONSE 200 pong
+§FILM_OFFLINE_CONTROL requests=2 blocked=1 local=1 failed=0 nonlocal_responses=0 ["https://example.com/planted"]
+§FILM_OFFLINE_CONTROL verdict=PASS (the planted request was counted and blocked, nothing left, the local one was answered; the film rule blocked>0 -> FAIL would catch an app that tried)

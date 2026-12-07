@@ -1,0 +1,47 @@
+§FILM_ASR worker t=9.52s want='Clash' heard='Clash.' OK
+§FILM_ASR app t=11.27s want='MEP and architecture. Clash 1 of 20: flow segment and wall.' heard='MEP and Architecture, Clash 1 of 20, Flow Segment and Wall.' OK
+§FILM_ASR app t=15.75s want='Do you want to walk there?' heard='Do you want to walk there?' OK
+§FILM_ASR worker t=17.42s want='next' heard='next.' OK
+§FILM_ASR app t=18.04s want='Clash 2 of 20: flow segment and wall.' heard='Clash 2 of 20, flow segment and wall.' OK
+§FILM_ASR app t=20.71s want='Do you want to walk there?' heard='Do you want to walk there?' OK
+§FILM_ASR worker t=22.36s want='yes' heard='Yes.' OK
+§FILM_ASR app t=23.93s want='There is no route to that clash.' heard='There is no route to that clash.' OK
+§FILM_ASR worker t=31.02s want='next' heard='next.' OK
+§FILM_ASR app t=31.62s want='Clash 1 of 20: member and flow segment.' heard='Clash 1 of 20, member and flow segment.' OK
+§FILM_ASR app t=34.31s want='Do you want to walk there?' heard='Do you want to walk there?' OK
+§FILM_ASR app t=36.98s want='Do you want to walk there?' heard='Do you want to walk there?' OK
+§FILM_ASR worker t=39.56s want='yes' heard='Yes.' OK
+§FILM_ASR app t=40.14s want='Map to walk there is displayed. Are you ready?' heard='Map to walk there is displayed. Are you ready?' OK
+§FILM_ASR worker t=45.14s want='yes' heard='Yes.' OK
+§FILM_ASR app t=46.87s want='Ready.' heard='Ready.' OK
+§FILM_ASR worker t=57.85s want='go' heard='Go!' OK
+§FILM_ASR worker t=60.58s want='move' heard='Move.' OK
+§FILM_ASR worker t=63.18s want='go' heard='Go!' OK
+§FILM_ASR worker t=66.92s want='move' heard='Move.' OK
+§FILM_ASR worker t=69.29s want='go' heard='Go!' OK
+§FILM_ASR worker t=71.58s want='move' heard='Move.' OK
+§FILM_ASR worker t=74.11s want='go' heard='Go!' OK
+§FILM_ASR worker t=76.65s want='move' heard='Move.' OK
+§FILM_ASR worker t=79.17s want='go' heard='Go!' OK
+§FILM_ASR worker t=81.68s want='move' heard='Move.' OK
+§FILM_ASR worker t=84.19s want='go' heard='Go!' OK
+§FILM_ASR worker t=86.60s want='move' heard='Move.' OK
+§FILM_ASR worker t=89.07s want='go' heard='Go!' OK
+§FILM_ASR worker t=91.56s want='move' heard='Move.' OK
+§FILM_ASR worker t=94.09s want='go' heard='Go!' OK
+§FILM_ASR worker t=96.64s want='move' heard='Move.' OK
+§FILM_ASR worker t=98.37s want='go' heard='Go!' OK
+§FILM_ASR worker t=100.68s want='move' heard='Move.' OK
+§FILM_ASR worker t=103.38s want='go' heard='Go!' OK
+§FILM_ASR worker t=105.68s want='move' heard='Move.' OK
+§FILM_ASR worker t=108.26s want='go' heard='Go!' OK
+§FILM_ASR worker t=110.85s want='move' heard='Move.' OK
+§FILM_ASR worker t=113.18s want='go' heard='Go!' OK
+§FILM_ASR worker t=118.85s want='reset' heard='Reset.' OK
+§FILM_ASR app t=120.13s want='Are you ready?' heard='Are you ready?' OK
+§FILM_ASR worker t=122.74s want='yes' heard='Yes.' OK
+§FILM_ASR app t=124.15s want='Ready.' heard='Ready.' OK
+§FILM_ASR worker t=126.75s want='thanks' heard='Thanks.' OK
+§FILM_ASR app t=128.50s want="You're welcome. Tap Talk when you want to speak again." heard="You're welcome. Tap talk when you want to speak again." OK
+§FILM_ASR worker t=2.93s want='Help me!' heard='Help me.' OK
+§FILM_ASR windows=46 mismatch=0 verdict=PASS

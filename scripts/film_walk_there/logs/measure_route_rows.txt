@@ -1,0 +1,92 @@
+§MEASURE after voice Clash: matrixDiv=false [data-pair] cells in DOM=0 visible= list rect=0,327,390,518 viewport=390x844
+§MEASURE voice_pair_at_once row_in_list=0 clash_idx=0 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=1 clash_idx=1 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=2 clash_idx=2 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=3 clash_idx=3 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=4 clash_idx=4 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=5 clash_idx=5 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=6 clash_idx=6 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=7 clash_idx=7 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=8 clash_idx=8 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=9 clash_idx=9 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=10 clash_idx=10 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=11 clash_idx=11 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=12 clash_idx=12 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=13 clash_idx=13 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=14 clash_idx=14 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=15 clash_idx=15 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=16 clash_idx=16 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=17 clash_idx=17 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=18 clash_idx=18 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once row_in_list=19 clash_idx=19 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair_at_once pair="MEP vs ARC" page_rows=200 visible_rows=20 visible_with_route=0 first_route_row_in_list=-1 => NO visible row has a route
+§MEASURE narrow phase settled after 11 s: mesh-true 159/185|20|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19
+§MEASURE narrow lines: []
+§MEASURE voice_pair row_in_list=0 clash_idx=0 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=1 clash_idx=1 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=2 clash_idx=2 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=3 clash_idx=3 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=4 clash_idx=4 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=5 clash_idx=5 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=6 clash_idx=6 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=7 clash_idx=7 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=8 clash_idx=8 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=9 clash_idx=9 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=10 clash_idx=10 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=11 clash_idx=11 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=12 clash_idx=12 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=13 clash_idx=13 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=14 clash_idx=14 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=15 clash_idx=15 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=16 clash_idx=16 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=17 clash_idx=17 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=18 clash_idx=18 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair row_in_list=19 clash_idx=19 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE voice_pair pair="MEP vs ARC" page_rows=200 visible_rows=20 visible_with_route=0 first_route_row_in_list=-1 => NO visible row has a route
+§MEASURE pairs with clashes (matrix order): [{"a":"MEP","b":"ARC","n":697},{"a":"STR","b":"ARC","n":4350},{"a":"STR","b":"MEP","n":32}] max_visible=20 page=200 the voice's "Clash" opened: MEP vs ARC
+§MEASURE tap cell STR vs ARC: clicked
+§MEASURE pair STR vs ARC row_in_list=0 clash_idx=1 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=1 clash_idx=2 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=2 clash_idx=4 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=3 clash_idx=5 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=4 clash_idx=6 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=5 clash_idx=7 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=6 clash_idx=9 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=7 clash_idx=10 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=8 clash_idx=12 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=9 clash_idx=13 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=10 clash_idx=15 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=11 clash_idx=16 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=12 clash_idx=18 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=13 clash_idx=19 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=14 clash_idx=21 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=15 clash_idx=22 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=16 clash_idx=24 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=17 clash_idx=25 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=18 clash_idx=27 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC row_in_list=19 clash_idx=28 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs ARC pair="STR vs ARC" page_rows=200 visible_rows=20 visible_with_route=0 first_route_row_in_list=-1 => NO visible row has a route
+§MEASURE tap cell STR vs MEP: clicked
+§MEASURE pair STR vs MEP row_in_list=0 clash_idx=0 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs MEP row_in_list=1 clash_idx=1 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs MEP row_in_list=2 clash_idx=2 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs MEP row_in_list=3 clash_idx=3 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs MEP row_in_list=4 clash_idx=4 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs MEP row_in_list=5 clash_idx=5 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs MEP row_in_list=6 clash_idx=6 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs MEP row_in_list=7 clash_idx=7 route=true doors=7 legs_m=[37.5,10.7,3.7,6.2,21.3,13.5] level=room why=null
+§MEASURE pair STR vs MEP row_in_list=8 clash_idx=8 route=true doors=5 legs_m=[37.5,10.7,9.9,27] level=room why=null
+§MEASURE pair STR vs MEP row_in_list=9 clash_idx=9 route=true doors=9 legs_m=[37.5,10.7,9.9,1.9,13.2,12.4,9.6,10.4] level=room why=null
+§MEASURE pair STR vs MEP row_in_list=10 clash_idx=10 route=true doors=9 legs_m=[37.5,10.7,9.9,1.9,13.2,12.4,9.6,19.9] level=room why=null
+§MEASURE pair STR vs MEP row_in_list=11 clash_idx=11 route=false doors=0 legs_m=[] level=near why=no-room
+§MEASURE pair STR vs MEP row_in_list=12 clash_idx=12 route=true doors=6 legs_m=[37.5,10.7,3.7,6.2,21.3] level=room why=null
+§MEASURE pair STR vs MEP row_in_list=13 clash_idx=13 route=true doors=7 legs_m=[37.5,10.7,3.7,6.2,21.3,13.5] level=room why=null
+§MEASURE pair STR vs MEP row_in_list=14 clash_idx=14 route=true doors=7 legs_m=[37.5,10.7,3.7,6.2,21.3,13.5] level=room why=null
+§MEASURE pair STR vs MEP row_in_list=15 clash_idx=15 route=true doors=5 legs_m=[37.5,10.7,9.9,27] level=room why=null
+§MEASURE pair STR vs MEP row_in_list=16 clash_idx=16 route=true doors=2 legs_m=[14.2] level=room why=null
+§MEASURE pair STR vs MEP row_in_list=17 clash_idx=17 route=true doors=9 legs_m=[37.5,10.7,9.9,1.9,13.2,12.4,9.6,10.4] level=room why=null
+§MEASURE pair STR vs MEP row_in_list=18 clash_idx=18 route=true doors=9 legs_m=[37.5,10.7,9.9,1.9,13.2,12.4,9.6,19.9] level=room why=null
+§MEASURE pair STR vs MEP row_in_list=19 clash_idx=19 route=true doors=8 legs_m=[37.5,10.7,3.7,6.2,6.2,13.4,8.8] level=room why=null
+§MEASURE pair STR vs MEP pair="STR vs MEP" page_rows=32 visible_rows=20 visible_with_route=12 first_route_row_in_list=7 => "next" count from the first framed clash = 7 (doors 7)
+§MEASURE voice pair: after "Clash" the framed clash is row 0; the voice then says "next" and the framed row follows the list order (checked for 3 "next")
+§MEASURE verdict=NO route row in the voice pair; a route row in pair "STR vs MEP" at list position 7 (finger tap on that pair's cell, then "next" x7 or a tap on the row) INFO

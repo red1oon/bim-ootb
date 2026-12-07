@@ -8,11 +8,13 @@ INTRO_AD = os.path.expanduser('~/Videos/film_assets/Talk_intro_worker_to_specs_7
 GUIDE_URL = 'https://red1oon.github.io/BIMCompiler/NLGuide/'
 VOICES_NOTE = "Voices: Kokoro, generated on this computer. The app's voice here is a stand-in for the device's own voice."
 STANDIN_AD = "Stand-ins: the device voice is Kokoro af_heart; the compass and the walking are simulated; the specs display is a mockup, there is no glasses device yet."
+STANDIN_WT = "Stand-ins: the device voice is Kokoro af_heart; the compass and the walking are simulated; the glasses are a stand-in adapter registered through the app's own seam, and the specs display is a mockup: there is no glasses device yet."
 CFG = {
+  'W': {'theme': 'Walk There', 'demo': 'Demo: HHS Office, the public sample building. Recorded with the network cut.'},
   'D': {'theme': 'Augmented Display', 'demo': 'Demo: HHS Office, the public sample building. Recorded with the network cut.'},
   'A': {'theme': 'Ask your building out loud', 'demo': 'Demo: HHS Office, the public sample building.'},
   'M': {'theme': 'From building to Project Order, by voice', 'demo': 'Demo: HHS Office (the public sample building) and GardenWorld (the ERP demo tenant).'},
   'B': {'theme': 'From building to Project Order, by voice', 'demo': 'Demo: HHS Office (the public sample building) and GardenWorld (the ERP demo tenant).'},
 }
 def closing(film):
-    c = CFG[film]; return [c['theme'], 'User guide: ' + GUIDE_URL, c['demo'], STANDIN_AD if film == 'D' else VOICES_NOTE]
+    c = CFG[film]; return [c['theme'], 'User guide: ' + GUIDE_URL, c['demo'], STANDIN_AD if film == 'D' else STANDIN_WT if film == 'W' else VOICES_NOTE]
