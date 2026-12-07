@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_de_DE.xml"
   ],
-  "rows": 1153,
+  "rows": 1155,
   "translated": 1066,
-  "untranslated": 87
+  "untranslated": 89
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1165,10 +1165,12 @@
   "pillc_missions_1": "Die von der Zentrale gesendeten Einsätze abrufen",
   "pillc_missions_2": "Einen öffnen, um die Aufgaben zu beginnen",
   "talk_please_wait": "Please wait.",
-  "talk_tap_to_start": "Tap to start"
+  "talk_tap_to_start": "Tap to start",
+  "talk_paused": "Paused",
+  "talk_paused_hint": "Paused: another window is listening. Touch this window to talk."
  },
  "tables": {
-  "AD_Message": 1000,
+  "AD_Message": 1002,
   "BIM_Element": 153
  },
  "terms": [

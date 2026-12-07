@@ -31,8 +31,9 @@
   // THE visibility rule — what is on screen for a size (§G18 (9)(c) "the three sizes"). The DOM follows this; W-AUDIO-MODE judges it over the whole table.
   //   panel: the Find panel is shown only in `open` · pill: the Talk pill is visible in `pill`, or in `open` while the panel is shown AND Ask mode is on ·
   //   dot: the minimal listening indicator — shown iff the microphone is on and no pill is visible (a live mic is never invisible).
-  function visible(size, listening, panelShown, askActive) {
-    var panel = size === 'open' && !!panelShown, pill = size === 'pill' || (size === 'open' && !!panelShown && !!askActive), dot = !!listening && !pill;
+  //   paused (owner 2026-12-07, only the touched window listens): this window's recogniser is released because ANOTHER window was touched — it is shown (the dot when no pill), never invisible: a silent window says why.
+  function visible(size, listening, panelShown, askActive, paused) {
+    var panel = size === 'open' && !!panelShown, pill = size === 'pill' || (size === 'open' && !!panelShown && !!askActive), dot = (!!listening || !!paused) && !pill;
     return { panel: panel, pill: pill, dot: dot };
   }
   // the walk (the voice offering the choices one by one) runs whenever the speaker is on, in every size (the ERP's rule; the speaker toggle is the user's control)
@@ -294,7 +295,7 @@
     '#find-talk-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid rgba(79,195,247,.4);border-radius:999px;background:rgba(10,10,30,.55);color:#4fc3f7;font:12px system-ui,sans-serif;cursor:pointer}' +
     '#find-talk-pill svg{width:14px;height:14px}#find-talk-pill .wave{display:inline-flex;align-items:center;gap:2px;height:16px}' +
     '#find-talk-pill .wave i{display:block;width:3px;height:16px;border-radius:2px;background:#8a949e;transform:scaleY(.2);will-change:transform}' +
-    '#find-talk-pill.listening{border-color:#4fc3f7}#find-talk-pill.listening .wave i{background:#4fc3f7}#find-talk-spk{background:none;border:0;padding:0 0 0 4px;color:inherit;cursor:pointer;display:inline-flex}' +
+    '#find-talk-pill.paused{opacity:.65;border-style:dashed}#find-talk-dot.paused{background:#ffb74d;border-style:dashed}#find-talk-pill.listening{border-color:#4fc3f7}#find-talk-pill.listening .wave i{background:#4fc3f7}#find-talk-spk{background:none;border:0;padding:0 0 0 4px;color:inherit;cursor:pointer;display:inline-flex}' +
     '#find-talk-spk .off{display:none}#find-talk-spk.mute .on{display:none}#find-talk-spk.mute .off{display:inline}' +
     '#find-talk-row .ft-size{background:none;border:1px solid rgba(255,255,255,.2);border-radius:6px;color:#ccc;cursor:pointer;padding:2px 5px;display:inline-flex}#find-talk-row .ft-size[hidden]{display:none}' +
     '#find-talk-float{position:fixed;top:54px;right:70px;z-index:210;display:none;border-radius:999px;background:rgba(10,10,30,.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.15)}' +
@@ -328,19 +329,21 @@
     function paintSpk() { spkEl.classList.toggle('mute', !spk()); } paintSpk();
     function listening() { var s = vc && vc.state ? vc.state() : null; return !!(s && s.phase === 'listening'); }
     function audioSuspended() { return !!(eng && eng.audioState && eng.audioState() === 'suspended'); }   // a live mic stream whose AudioContext the browser keeps suspended until a gesture: the pill says so, never a fake "Listening"
+    function paused() { var s = vc && vc.state ? vc.state() : null; return !!(s && s.phase === 'paused'); }   // another window of this origin is the listener (nl/voice.js §TALK_LISTENER)
+    function justResumed() { var s = vc && vc.state ? vc.state() : null; return !!(s && s.justResumed); }   // the touch that resumed this window is the same touch whose click lands on the pill / dot: it must not toggle
     function panelShown() { return panel.style.display === 'block'; }
     // ── render: the ONE rule (visible) → the DOM ──
     var lastSig = '', mine = false;
     function ensureOpen() { if (!panelShown() && typeof A.openFindPanel === 'function') A.openFindPanel(''); }
     function render(why) {
-      var V = visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive());
+      var V = visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive(), paused());
       panel.classList.toggle('ft-folded', size !== 'open'); if (size !== 'open' && panelShown()) { mine = true; panel.style.display = 'none'; mine = false; }   // folded = hidden by us (closeFindPanel is NOT called: Find's state is kept), so the toolbar's Find button opens it again in ONE click
       var inFloat = size === 'pill'; if (inFloat && row.parentNode !== flt) flt.appendChild(row); else if (!inFloat && row.parentNode !== pane) pane.insertBefore(row, pane.firstChild);
       flt.style.display = size === 'pill' ? 'block' : 'none'; row.hidden = size === 'audio';
       $('find-talk-s-pill').hidden = size !== 'open'; $('find-talk-s-open').hidden = size === 'open'; $('find-talk-s-audio').hidden = size === 'audio';
       dot.style.display = V.dot ? 'block' : 'none';
       var sig = size + '|' + V.panel + V.pill + V.dot; if (sig !== lastSig) { lastSig = sig; console.log('§FIND_TALK size ' + size + ' panel=' + (V.panel ? 1 : 0) + ' pill=' + (V.pill ? 1 : 0) + ' dot=' + (V.dot ? 1 : 0) + (why ? ' (' + why + ')' : '')); }
-      pill.classList.toggle('listening', listening()); $('find-talk-txt').textContent = listening() ? (audioSuspended() ? tr('talk_tap_to_start', 'Tap to start') : 'Listening') : 'Talk';
+      pill.classList.toggle('listening', listening()); $('find-talk-txt').textContent = listening() ? (audioSuspended() ? tr('talk_tap_to_start', 'Tap to start') : 'Listening') : paused() ? tr('talk_paused', 'Paused') : 'Talk'; pill.classList.toggle('paused', paused()); pill.title = paused() ? tr('talk_paused_hint', 'Paused: another window is listening. Touch this window to talk.') : 'Talk: ask Find by voice'; dot.classList.toggle('paused', paused()); dot.setAttribute('aria-label', paused() ? tr('talk_paused_hint', 'Paused: another window is listening. Touch this window to talk.') : 'Microphone on — tap to stop'); dot.title = dot.getAttribute('aria-label');
       if (listening() && !raf) raf = W.requestAnimationFrame(wave);
     }
     function setSize(to, why) { if (SIZES.indexOf(to) < 0 || to === size) { render(why); return; } var from = size; size = to; writeSize(store, to); console.log('§FIND_TALK size ' + from + '→' + to + ' (' + (why || 'user') + ')'); lastSig = ''; render(why); }
@@ -486,7 +489,7 @@
     var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, listOpen: clashOpen, listRows: clashRows, listAt: clashAt, listFrame: clashFrame, rowsOnScreen: rowsOnScreen, share: share, walkThere: walkThere, walkStep: walkStep, recalibrate: recalibrate, glasses: function () { return !!A.hudDevice; }, walkThereOn: function () { return !!(A._walkThere && A.walkModeActive); }, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
       clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
       close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line, no "Tap Talk" hint (NL_VOICE D8)
-    W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive()); }, bands: function () { return bandCache; }, total: total };
+    W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive(), paused()); }, bands: function () { return bandCache; }, total: total };
     function ensure() {
       if (vc) return Promise.resolve(vc);
       var test = W.__findTalkTest || null;   // the documented test seam: a stub engine + a recording speaker (a headless browser has no recogniser) — never set in production
@@ -509,8 +512,8 @@
     A.talkSay = function (text) { if (vc && listening() && spk() && !F.running()) { vc.speak(text); return true; } return false; };
     function attachHold() { if (!pill.__hold && W.NLVoice && W.NLVoice.holdToTalk) pill.__hold = W.NLVoice.holdToTalk(pill, { get: function () { return vc; }, ensure: ensure }); }   // NL_VOICE Part D D7: press cuts the speech, hold listens, release sends
     spkEl.addEventListener('click', function (e) { e.stopPropagation(); try { W.localStorage.setItem('bim_nl_speaker_v1', spk() ? 'off' : 'on'); } catch (x) { /* private mode */ } paintSpk(); if (vc && !spk()) vc.walk([]); });
-    pill.addEventListener('click', function () { if (autoBusy) { autoCancel = true; writeOn(store, false); console.log('§TALK_DEFAULT tap while the automatic start runs -> off (remembered)'); return; } ensure().then(function (v) { var on = listening(); console.log('§FIND_TALK pill tap -> ' + (on ? 'stop' : 'start')); writeOn(store, !on); console.log('§TALK_DEFAULT remembered ' + (on ? 'off' : 'on')); return Promise.resolve(on ? v.stop() : v.start()).then(function () { render('tap'); }, function () { render('tap'); }); }).catch(function (e) { console.log('§FIND_TALK voice_err ' + e.message); }); });
-    dot.addEventListener('click', function () { console.log('§FIND_TALK dot tap -> stop'); writeOn(store, false); console.log('§TALK_DEFAULT remembered off'); if (vc) vc.stop(); render('dot'); });
+    pill.addEventListener('click', function () { if (justResumed()) { console.log('§TALK_LISTENER pill touch resumed this window: no toggle'); return; } if (autoBusy) { autoCancel = true; writeOn(store, false); console.log('§TALK_DEFAULT tap while the automatic start runs -> off (remembered)'); return; } ensure().then(function (v) { var on = listening(); console.log('§FIND_TALK pill tap -> ' + (on ? 'stop' : 'start')); writeOn(store, !on); console.log('§TALK_DEFAULT remembered ' + (on ? 'off' : 'on')); return Promise.resolve(on ? v.stop() : v.start()).then(function () { render('tap'); }, function () { render('tap'); }); }).catch(function (e) { console.log('§FIND_TALK voice_err ' + e.message); }); });
+    dot.addEventListener('click', function () { if (paused() || justResumed()) { console.log('§TALK_LISTENER dot touch resumed this window: no stop'); return; } console.log('§FIND_TALK dot tap -> stop'); writeOn(store, false); console.log('§TALK_DEFAULT remembered off'); if (vc) vc.stop(); render('dot'); });
     $('find-talk-s-pill').addEventListener('click', function () { setSize('pill', 'user'); });
     $('find-talk-s-open').addEventListener('click', function () { setSize('open', 'user'); ensureOpen(); });
     $('find-talk-s-audio').addEventListener('click', function () { setSize('audio', 'user'); });
