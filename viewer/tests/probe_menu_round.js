@@ -1,5 +1,5 @@
 // ⚠ DO NOT REMOVE — PROBE P-MENU-ROUND (the REAL page, not a unit witness) for prompts/NLP_GUIDED_CATEGORIES.md "Menu opening round — build spec (2026-12-07, written BEFORE code)". READ ITS OUTPUT (and viewer/tests/probe_menu_round.log); the exit code is not evidence.
-// ISSUE THIS PROVES OR DISPROVES: W-MENU-ROUND judges the facade over a stub; this judges that the REAL viewer (HHS Office) follows it. Saying "Menu" must make the page say "Here is the menu." and then offer, one at a time,
+// ISSUE THIS PROVES OR DISPROVES: W-MENU-ROUND judges the facade over a stub; this judges that the REAL viewer (HHS Office) follows it. Saying "Menu" must make the page say "Menu." and then offer, one at a time,
 //   "Do you want to find something?" (NOT an element question), the opening table in the owner's order (an item whose pill is absent on this platform is skipped and logged — the walk pill is phone-only, so on this desktop
 //   page it is skipped), then the rest of the rail in the rail's OWN on-screen order (read here from the DOM buttons' order, independent of the page's code), then "That was the last one."; "yes" runs the pill's own handler
 //   (fly -> A.flyActive, measure -> A.measureActive, find -> Find open in Ask mode with its element questions offered, clash analysis -> the Clash Matrix on its first clash then "Do you want to walk there?", share -> "Say yes to run Share" and
@@ -13,7 +13,7 @@ const { chromium } = require(os.homedir() + '/bim-ootb/tests/node_modules/playwr
 const ROOT = path.join(__dirname, '..', '..'), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.db': 'application/octet-stream' };
 const DB = 'buildings/HHS_Office_Federated_extracted.db', LOG = path.join(__dirname, 'probe_menu_round.log'), out = [];
 let MUT = null, MUTAPPLIED = false; const MUTS = {
-  elementsFirst: [["if (menuOn && o.mut !== 'elementsFirst') return menuItems.slice();", "if (false) return menuItems.slice();"]],
+  elementsFirst: [["if (menuOn && o.mut !== 'elementsFirst') {", "if (false) {"]],
   orderBroken: [["open = MENU_OPEN.slice(); if (o.mut === 'orderBroken') open.reverse();", "open = MENU_OPEN.slice(); open.reverse();"]],
   menuNoRun: [["(o.menuRun ? await o.menuRun(id) : { ok: false })", "{ ok: true }"]],
   menuNoGate: [["if (m.consequence === 'final' && armed !== low(q) && o.mut !== 'menuNoGate')", "if (false)"], ["gate: e.consequence === 'final' && o.mut !== 'menuNoGate'", "gate: false"]] };
@@ -61,13 +61,13 @@ async function open(srv, br, o, mut) {
   const wantOpen = OPEN.filter(([id], i) => F.open[i][1]).map(x => x[1]), skipped = OPEN.filter(([id], i) => !F.open[i][1]).map(x => x[0]);
   const COVER = ['navigate', 'inspect'];   // the drawers whose items the opening round offered (panels.js _drawerIds: navigate holds find/walk/fly, inspect holds measure/clash/xray/issues)
   const second = F.rail.filter(r => COVER.indexOf(r.id) < 0 && !OPEN.some(x => x[0] === r.id));
-  const wantSecond = second.map(r => r.id === 'save' ? 'Do you want to save?' : r.id === 'open' ? 'Do you want to open a file?' : 'Do you want ' + r.title + '?');
+  const wantSecond = second.map(r => r.id === 'save' ? 'Do you want to save?' : r.id === 'open' ? 'Do you want to open a file?' : 'Do you want to open ' + r.title.replace(/\s*\/\s*/g, ' and ') + '?');   // layers build 2026-12-07: the pill by its own name, a slash read "and"
   S('§PROBE page mobile=' + F.mobile + ' opening-present=' + JSON.stringify(F.open.filter(x => x[1]).map(x => x[0])) + ' skipped=' + JSON.stringify(skipped) + ' rail(DOM order)=' + JSON.stringify(F.rail.map(r => r.id)) + ' second-round ids=' + JSON.stringify(second.map(r => r.id)));
   // baseline vocabulary: an ordinary walk (after an element question)
   await A.clear(); await A.hear('how many doors'); await A.waitOffers(1); await sleep(300); const base = await A.phr();
   // 1: "Menu"
   await A.clear(); await A.hear('menu'); await A.waitOffers(1); await sleep(300); const s1 = await A.said(), menuPhr = await A.phr(), o1 = await A.offers();
-  ck('P1', s1[0] === 'Here is the menu.' && o1[0] === 'Do you want to find something?' && !s1.some(l => /^Do you want to ask/.test(l)), '"Menu" -> said ' + JSON.stringify(s1.slice(0, 3)) + ' (first offer is the find line, no element question)');
+  ck('P1', s1[0] === 'Menu.' && o1[0] === 'Do you want to find something?' && !s1.some(l => /^Do you want to ask/.test(l)), '"Menu" -> said ' + JSON.stringify(s1.slice(0, 3)) + ' (first offer is the find line, no element question)');
   // 2: the whole chain with "next"
   for (let i = 0; i < 40; i++) { const o2 = await A.offers(); if (/last one/.test(o2[o2.length - 1] || '')) break; await A.hear('next'); await A.waitOffers(o2.length + 1); }
   const all = await A.offers(), want = wantOpen.concat(wantSecond, ['That was the last one.']);

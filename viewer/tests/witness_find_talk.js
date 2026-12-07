@@ -229,7 +229,7 @@ const OLD = (function () {
       const t = await r.F.ask('send to ERP'); R.directRefused = t.kind === 'info' && /needs a yes/.test(t.text) && r.clicks.push === R.afterYes;
       r.vc.walk(['send to ERP']); await r.vc.final('yes'); await sleep(5); r.vc.walk([]); R.walkYes = r.clicks.push; }
     { const r = rig2(B, { cats, bar: true, pushState: 'again', mut }); await r.vc.final('send to ERP'); await r.vc.final('yes'); await sleep(5);
-      R.againAsked = r.said[r.said.length - 1] === 'Push again? Say yes or no.' && r.vc.state().pending === 'push again' && r.F.flat().includes('push again') && !r.F.flat().includes('send to ERP');
+      R.againAsked = r.said[r.said.length - 1] === 'Push again?' && r.vc.state().pending === 'push again' && r.F.flat().includes('push again') && !r.F.flat().includes('send to ERP');
       await r.vc.final('yes'); await sleep(5); R.againYes = [r.clicks.push, r.clicks.again, r.clicks.cancel]; R.againReported = /^Project Order: /.test(r.said[r.said.length - 1] || '');
       const q = rig2(B, { cats, bar: true, pushState: 'again', mut }); await q.vc.final('send to ERP'); await q.vc.final('yes'); await sleep(5); await q.vc.final('no'); await sleep(5); R.againNo = [q.clicks.push, q.clicks.again, q.clicks.cancel]; R.againNoSaid = q.said[q.said.length - 1]; }
     { const r = rig2(B, { cats, bar: true, pushState: 'rejected', mut }); await r.vc.final('ERP'); await r.vc.final('yes'); await sleep(5); R.rejectedSaid = r.said[r.said.length - 1]; }

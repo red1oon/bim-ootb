@@ -71,7 +71,7 @@
       q = String(q == null ? '' : q).trim(); if (!q) return null; var nt = o.mut === 'noNumber' ? null : TC.numberTerm(q); if (nt) { log('§ERP_TALK number ' + JSON.stringify(q) + ' -> ' + nt); q = nt; }   // follow-up 2 rule 2: "number nine nine …" is asked as #99…, the call a typed # makes
       var l = low(q), kw = TC.keywordOf(q), cs = CLOSER.step(kw === 'close');   // §G18 (9)(b): talk_core.js keywords + twice-close
       if (cs === 'disarmed') log('§ERP_TALK close disarmed');
-      if (cs === 'armed') { log('§ERP_TALK close armed'); return { kind: 'info', q: q, text: TC.CLOSE_ARMED_TEXT }; }
+      if (cs === 'armed') { log('§ERP_TALK close armed'); return TC.closeArmedTurn(q); }   // "Close everything?" answered by the voice's yes/no gate (wording review row 7)
       if (cs === 'go') { log('§ERP_TALK close go'); if (o.close) o.close(); return { kind: 'close', q: q, text: TC.CLOSE_GO_TEXT }; }
       if (kw === 'menu') { if (o.showMenu) o.showMenu(); log('§ERP_TALK menu'); return { kind: 'info', q: q, text: 'Here is the menu.' }; }
       if (kw === 'reset') { last = null; done = {}; if (o.clear) o.clear(); log('§ERP_TALK reset'); return { kind: 'reset', q: q }; }
@@ -101,7 +101,8 @@
     // a card the person TYPED (or tapped) becomes the walk's card too, when its actions differ from the current ones (§G18 (9)(a) rule 5)
     function adopt(actions) { var a = (actions || []).map(function (x) { return low(x.p); }).join('|'), b = phrases().map(low).join('|'); if (a === b) return false; last = { card: null, actions: actions || [] }; done = {}; return true; }
     function grammarExtra() { return o.mut === 'digitsInList' ? [] : TC.NUMBER_GRAMMAR.slice(); }
-    return { S: S, flat: o.mut === 'digitsInList' ? function () { return flat().concat(TC.NUMBER_GRAMMAR); } : flat, grammarExtra: grammarExtra, openTerm: o.mut === 'noOpen' ? null : function (heard) { return TC.numberTerm(heard); }, ask: ask, adopt: adopt, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: function () { return 'safe'; }, sentenceOf: sentenceOf, KEYS: KEYS, last: function () { return last; } };
+    function cancelOf(t) { if (TC.closeCancel(CLOSER, t)) log('§ERP_TALK close cancelled (not a yes)'); return null; }   // anything but yes to "Close everything?" disarms: no single word ever closes
+    return { S: S, cancelOf: cancelOf, flat: o.mut === 'digitsInList' ? function () { return flat().concat(TC.NUMBER_GRAMMAR); } : flat, grammarExtra: grammarExtra, openTerm: o.mut === 'noOpen' ? null : function (heard) { return TC.numberTerm(heard); }, ask: ask, adopt: adopt, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: function () { return 'safe'; }, sentenceOf: sentenceOf, KEYS: KEYS, last: function () { return last; } };
   }
 
   // ── the page part: the Talk pill in the How To widget (browser only) ──

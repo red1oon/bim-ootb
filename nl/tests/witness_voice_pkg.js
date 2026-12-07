@@ -30,20 +30,21 @@ const memStore = () => { const m = new Map(); return { getItem: k => (m.has(k) ?
 const D1 = { anytime: ['help', 'menu', 'clear', 'shutdown', 'thanks', 'thank you'], sound: ['louder', 'softer', 'slower', 'faster'], walk: ['yes', 'no', 'next', 'more', 'repeat', 'back', 'stop'],
   digits: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'], dropped: ['go', 'reset', 'start over', 'what can i say', 'close all', 'help me'],   // the owner's five + "help me" (found by the confusable measurement, voice.js DROPPED)
   nato: ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima', 'mike', 'november', 'oscar', 'papa', 'quebec', 'romeo', 'sierra', 'tango', 'uniform', 'victor', 'whiskey', 'xray', 'yankee', 'zulu'] };
-const LINE = { miss1: "Sorry, I didn't catch that. Say it again, or say help.", miss2: 'Still not clear. Try a quieter place, or type it.', offer: 'Say out each letter?', letterGo: 'Say each letter, use alpha bravo charlie.', silence: "I didn't hear anything.",
+// wording review 2026-12-07 (prompts/NLP_GUIDED_CATEGORIES.md): miss1 has no "say help" (row 4); armed is ASKED and answered by yes (row 7)
+const LINE = { miss1: "Sorry, I didn't catch that.", miss2: 'Still not clear. Try a quieter place, or type it.', offer: 'Say out each letter?', letterGo: 'Say each letter, use alpha bravo charlie.', silence: "I didn't hear anything.",
   mic: 'The microphone is not available. You can type instead.', welcome: "You're welcome. Tap Talk when you want to speak again.", tapOff: 'Listening off. Tap Talk to speak again.', timeout: "I've stopped listening. Tap Talk to speak again.",
-  loudMax: "That's as loud as I can go. Turn up your device volume.", armed: 'Say shutdown again to close everything.', closing: 'Closing everything.' };
+  loudMax: "That's as loud as I can go. Turn up your device volume.", armed: 'Close everything?', closing: 'Closing everything.' };
 const NAMES = ['how many doors', 'how many walls', 'show slabs', 'show stairs', 'show windows', 'sales order'];
 function rig(V, o) {
   o = o || {}; const said = [], asked = [], states = [], logs = [], ev = []; let H = null, closed = 0;
   const eng = { name: 'fake', started: 0, stopped: 0, sets: [], flushes: 0, prepare: async () => true, start: async h => { if (o.micBlocked) throw new Error('microphone:NotAllowedError'); eng.started++; H = h; }, setPhrases: async p => { eng.sets.push(p); }, stop: () => { eng.stopped++; }, flush: () => { eng.flushes++; }, level: () => 0 };
   const closer = TC.closer({});
-  const core = { S: { base: {} }, flat: () => NAMES.concat(TC.KEYS), consequenceOf: () => 'safe', choicesNow: () => NAMES.slice(0, 5), grammarExtra: () => TC.NUMBER_GRAMMAR.slice(), openTerm: h => TC.numberTerm(h), sayOf: t => t && t.say || null };
+  const core = { S: { base: {} }, cancelOf: t => { TC.closeCancel(closer, t); return null; }, flat: () => NAMES.concat(TC.KEYS), consequenceOf: () => 'safe', choicesNow: () => NAMES.slice(0, 5), grammarExtra: () => TC.NUMBER_GRAMMAR.slice(), openTerm: h => TC.numberTerm(h), sayOf: t => t && t.say || null };
   const prefs = o.prefs || V.devicePrefs(memStore());
   let cancelled = 0, release = null;
   const say = o.hangSpeech ? () => new Promise(r => { release = r; }) : t => { said.push(t); ev.push('say:' + t); return Promise.resolve(); };
   const vc = V.create(Object.assign({ core, engine: eng, say, prefs, cancelSpeech: () => { cancelled++; if (release) { const r = release; release = null; r(); } },
-    ask: async q => { asked.push(q); const kw = TC.keywordOf(q), cs = closer.step(kw === 'close'); if (cs === 'armed') return { kind: 'info', q, say: TC.CLOSE_ARMED_TEXT }; if (cs === 'go') { closed++; return { kind: 'close', q, say: TC.CLOSE_GO_TEXT }; } return { kind: 'info', q, say: 'reply to ' + q }; },
+    ask: async q => { asked.push(q); const kw = TC.keywordOf(q), cs = closer.step(kw === 'close'); if (cs === 'armed') return Object.assign(TC.closeArmedTurn(q), { say: TC.CLOSE_ARMED_TEXT }); if (cs === 'go') { closed++; return { kind: 'close', q, say: TC.CLOSE_GO_TEXT }; } return { kind: 'info', q, say: 'reply to ' + q }; },
     log: s => logs.push(s), onState: e => { states.push(e); ev.push('state:' + e.kind + (e.line ? ':' + e.line : '')); }, walkWait: 5000, canSpeak: () => true, walkWhen: () => false, silenceMs: 25, idleStopMs: 40, holdResume: 5 }, o.create || {}));
   return { vc, eng, said, asked, states, logs, ev, hear: async (t, w) => { await H.final(t, w); await sleep(2); }, interim: t => H.interim(t), cancelled: () => cancelled, closed: () => closed, prefs, H: () => H, core };
 }
@@ -158,10 +159,11 @@ const lines = r => r.states.filter(s => s.kind === 'line').map(s => s.text);
     { const r = rig(V, { create: { silenceMs: 10, idleStopMs: 20 } }); await r.vc.start(); await sleep(120); if (r.vc.state().phase === 'listening' || lines(r).slice(-1)[0] !== LINE.timeout) bad.push('time-out: phase=' + r.vc.state().phase + ' ' + JSON.stringify(lines(r))); }
     { const r = rig(V); await r.vc.start(); r.H().error('audio-capture'); await sleep(5); if (r.vc.state().phase !== 'off' || lines(r).slice(-1)[0] !== LINE.mic) bad.push('mic lost: ' + JSON.stringify(lines(r))); }
     { const r = rig(V); await r.vc.start(); await r.hear('shutdown'); if (r.vc.state().phase !== 'listening' || r.said.indexOf(LINE.armed) < 0 || lines(r).some(x => x === LINE.tapOff)) bad.push('shutdown first: ' + JSON.stringify(r.said));
-      await r.hear('shutdown'); if (r.closed() !== 1 || r.said.indexOf(LINE.closing) < 0) bad.push('shutdown second: closed=' + r.closed() + ' said=' + JSON.stringify(r.said)); await r.vc.stop('closing'); if (lines(r).indexOf(LINE.tapOff) >= 0) bad.push('a hint was given after "Closing everything."'); }
+      await r.hear('yes'); if (r.closed() !== 1 || r.said.indexOf(LINE.closing) < 0) bad.push('shutdown then yes: closed=' + r.closed() + ' said=' + JSON.stringify(r.said)); await r.vc.stop('closing'); if (lines(r).indexOf(LINE.tapOff) >= 0) bad.push('a hint was given after "Closing everything."'); }
+    { const r = rig(V); await r.vc.start(); await r.hear('shutdown'); await r.hear('shutdown'); await r.hear('shutdown'); if (r.closed() !== 0) bad.push('anything but yes must keep everything open (shutdown x3 closed=' + r.closed() + ')'); }   // row 7: nothing closes on one word, a "no"-like answer disarms
     { const r = rig(V); await r.vc.start(); await r.vc.walk(NAMES); await r.hear('stop'); await r.hear('stop'); if (r.vc.state().phase !== 'listening' || r.vc.state().walking || lines(r).length) bad.push('stop: phase=' + r.vc.state().phase + ' lines=' + JSON.stringify(lines(r))); }
     return bad; };
-  { const bad = await p8(V0); ok('P8', !bad.length, `D8 every way the mic goes off has its line (thanks / thank you · tap off · time-out · mic lost · shutdown 1st "${LINE.armed}" mic stays on · 2nd "${LINE.closing}" no hint); 'mic-off' state before the speech; "stop" = no hint ${bad.length ? '· ' + bad.join(' | ') : ''}`); }
+  { const bad = await p8(V0); ok('P8', !bad.length, `D8 every way the mic goes off has its line (thanks / thank you · tap off · time-out · mic lost · shutdown 1st "${LINE.armed}" mic stays on · then yes "${LINE.closing}" no hint; shutdown ×3 without a yes closes nothing); 'mic-off' state before the speech; "stop" = no hint ${bad.length ? '· ' + bad.join(' | ') : ''}`); }
   await mut('MUT mic-off-silent', "if (was && why !== 'closing' && o.mut !== 'micOffSilent') return endMic(why);", "if (false) return endMic(why);", 'P8', async V => !(await p8(V)).length);
 
 

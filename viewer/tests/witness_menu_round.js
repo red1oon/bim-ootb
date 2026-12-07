@@ -6,7 +6,7 @@
 // SCOPE: the REAL viewer/find_talk.js facade + the REAL nl/voice.js over a page stub (the stub only COUNTS what the page would be told). The rail data (features, order, drawers) is declared HERE as
 //   independent truth; the REAL page (the rail's own registry, the Clash Matrix on HHS) is judged by viewer/tests/probe_menu_round.js.
 // RUN: node viewer/tests/witness_menu_round.js
-//   M1 "Menu" -> "Here is the menu." then the FIRST offer is "Do you want to find something?" (item 'menu find'), never an element question · M2 "next" x N walks the opening table in order, then the second round in the
+//   M1 "Menu" -> "Menu." then the FIRST offer is "Do you want to find something?" (item 'menu find'), never an element question · M2 "next" x N walks the opening table in order, then the second round in the
 //   rail's order, then "That was the last one."; no "More?" break, no offer twice · M3 the second round follows a SAVED rail order · M4 no second-round line before the opening round's last
 //   · M5 "yes" on clash analysis: the page's listOpen once, first clash framed, the NEXT offer is "Do you want to walk there?" ("yes" -> the route once) · M6 "yes" on find: the page's own Find opener, then the element questions are offered
 //   · M7 "yes" on share: "Say yes to run Share", 0 shares until the second yes; "no" 0 · M8 a plain feature ("fly"): its own handler runs once, nothing is offered after it · M9 a FINAL second-round feature (save) meets the same gate
@@ -31,7 +31,7 @@ const FEATURES = { find: ['Find / Navigate', 'safe'], walk: ['Walk', 'safe'], fl
 // the rail as the page shows it (panels.js _defaultOrder filtered to on-screen pills): name, consequence, drawer members (panels.js _drawerIds)
 const RAIL = [['save', 'Export', 'final'], ['open', 'Open Building', 'final'], ['navigate', 'Navigate', 'safe', ['find', 'walk', 'fly']], ['inspect', 'Inspect', 'safe', ['measure', 'clash', 'xray', 'issues']], ['palette', 'Palette', 'safe'], ['camview', 'Camera / View', 'safe', ['precision', 'cam-reset']], ['share', 'Share', 'final'], ['settings', 'Settings', 'changes'], ['help', 'Help', 'safe']];
 const SECOND_IDS = ['save', 'open', 'palette', 'camview', 'settings', 'help'];   // the rail minus what the opening round offered (share itself; navigate / inspect = drawers whose items were offered)
-const SECOND_LINES = ['Do you want to save?', 'Do you want to open a file?', 'Do you want Palette?', 'Do you want Camera / View?', 'Do you want Settings?', 'Do you want Help?'];
+const SECOND_LINES = ['Do you want to save?', 'Do you want to open a file?', 'Do you want to open Palette?', 'Do you want to open Camera and View?', 'Do you want to open Settings?', 'Do you want to open Help?'];   // layers build 2026-12-07: "Do you want to open {name}?", a slash read "and"
 const ROWS = [3, 4, 7, 9, 12], SENT = id => 'Clash ' + (ROWS.indexOf(id) + 1) + ' of ' + ROWS.length + ': wall and beam.', LAST = 'That was the last one.';
 const QS = ['how many doors', 'show doors', 'how many walls', 'show walls', 'how many slabs', 'how many storeys'];
 
@@ -56,16 +56,16 @@ const offers = (r, from) => r.page.said.slice(from || 0).filter(l => /^Do you wa
 async function walkAll(r) { const seen = []; for (let i = 0; i < 40 && r.v.state().walking; i++) { await fin(r.v, 'next'); } return seen; }
 
 async function M1(FT, mut) { const r = rig(FT, mut); await r.v.start(); await fin(r.v, 'menu'); const said = r.page.said.slice(), w = r.v.state().walking, first = offers(r)[0], ch = r.F.choicesNow(12);
-  linesJudged++; return { ok: w && said[0] === 'Here is the menu.' && first === OPEN_LINES[0] && ch[0] === 'menu find' && !ch.some(t => QS.indexOf(t) >= 0) && !said.some(l => /^Do you want to ask/.test(l)) && r.page.menus === 1, said: said.slice(0, 3), ch: ch.slice(0, 2) }; }
+  linesJudged++; return { ok: w && said[0] === 'Menu.' && first === OPEN_LINES[0] && ch[0] === 'menu find' && !ch.some(t => QS.indexOf(t) >= 0) && !said.some(l => /^Do you want to ask/.test(l)) && r.page.menus === 1, said: said.slice(0, 3), ch: ch.slice(0, 2) }; }
 async function M2(FT, mut) { const r = rig(FT, mut); await r.v.start(); await fin(r.v, 'menu'); await walkAll(r); const o = offers(r), want = OPEN_LINES.concat(SECOND_LINES, [LAST]); linesJudged += o.length;
   return { ok: eq(o, want) && !r.page.said.includes('More?') && !r.page.said.includes('Or say more.') && new Set(o).size === o.length && !r.v.state().walking && r.page.runs.length === 0, got: o, want: want.length }; }
 async function M3(FT, mut) { const saved = [RAIL[8], RAIL[7], RAIL[6], RAIL[5], RAIL[4], RAIL[3], RAIL[2], RAIL[1], RAIL[0]], r = rig(FT, mut, { rail: saved }); await r.v.start(); await fin(r.v, 'menu'); await walkAll(r);
-  const want = OPEN_LINES.concat(['Do you want Help?', 'Do you want Settings?', 'Do you want Camera / View?', 'Do you want Palette?', 'Do you want to open a file?', 'Do you want to save?'], [LAST]); const o = offers(r); linesJudged += o.length; return { ok: eq(o, want), got: o.slice(8) }; }
+  const want = OPEN_LINES.concat(['Do you want to open Help?', 'Do you want to open Settings?', 'Do you want to open Camera and View?', 'Do you want to open Palette?', 'Do you want to open a file?', 'Do you want to save?'], [LAST]); const o = offers(r); linesJudged += o.length; return { ok: eq(o, want), got: o.slice(8) }; }
 async function M4(FT, mut) { const r = rig(FT, mut); await r.v.start(); await fin(r.v, 'menu'); await walkAll(r); const o = offers(r), lastOpen = o.indexOf(OPEN_LINES[7]), firstSecond = Math.min(...SECOND_LINES.map(l => o.indexOf(l)));
   return { ok: lastOpen >= 0 && firstSecond > lastOpen && o[0] === OPEN_LINES[0], lastOpen, firstSecond }; }
 async function toLine(r, line) { await r.v.start(); await fin(r.v, 'menu'); for (let i = 0; i < 40 && r.v.state().walking && offers(r).slice(-1)[0] !== line; i++) await fin(r.v, 'next'); return offers(r).slice(-1)[0] === line; }
 async function M5(FT, mut) { const r = rig(FT, mut); const at = await toLine(r, OPEN_LINES[4]); const n0 = r.page.said.length; await fin(r.v, 'yes'); const mid = r.page.said.slice(n0), o1 = offers(r).slice(-1)[0], f1 = r.page.frames.slice(), op = r.page.opens; await fin(r.v, 'yes'); r.v.stop();
-  return { ok: at && op === 1 && eq(f1, [ROWS[0]]) && mid.includes(SENT(ROWS[0])) && o1 === 'Do you want to walk there?' && r.page.wtCalls === 1 && r.page.runs.length === 0, op, f1, o1, wt: r.page.wtCalls }; }
+  return { ok: at && op === 1 && eq(f1, [ROWS[0]]) && mid.includes('Clash analysis. ' + SENT(ROWS[0])) && o1 === 'Do you want to walk there?' && r.page.wtCalls === 1 && r.page.runs.length === 0, op, f1, o1, wt: r.page.wtCalls }; }
 async function M6(FT, mut) { const r = rig(FT, mut); const at = await toLine(r, OPEN_LINES[0]); const m0 = r.page.menus; await fin(r.v, 'yes'); const o = offers(r).slice(-1)[0], w = r.v.state().walking; r.v.stop();
   return { ok: at && eq(r.page.runs, ['find']) && w && /^Do you want to ask: /.test(o) && QS.some(q => o.indexOf(q) >= 0), runs: r.page.runs, o, menus: r.page.menus - m0 }; }
 async function M7(FT, mut) { const out = {}; let ok = true;
