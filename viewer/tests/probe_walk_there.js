@@ -12,7 +12,7 @@
 //   P1 route + text steps + doors in SQL · P2 no route (a roof clash) refused · P3 "go" x3 = 3 steps of WALK_STEP_DISTANCE along the heading · P4 recalibration x2 with planted biases +40 / -25 deg (and a phone turn BEFORE each yes) · P5 the cue
 //   walks the route door by door, the clash pair last, the glasses were pushed only after the yes · P6 anything but yes -> no recalibration · P7 0 page errors
 //   MUT (served source; each must make its check FAIL): baseline (the baseline is not dropped) -> P4 · ownDoor (the walk's own door instead of the route's) -> P4 · straight (the cue targets the clash) -> P5
-// VERDICT: §P-WALK-THERE checks=<n> fail=<n> red=<k>/3 verdict=PASS|FAIL|INCONCLUSIVE
+// VERDICT: §P-WALK-THERE checks=<n> fail=<n> red=<k>/7 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const { chromium } = require(os.homedir() + '/bim-ootb/tests/node_modules/playwright');
@@ -23,6 +23,10 @@ let MUT = null, MUTAPPLIED = false;
 const MUTS = {
   baseline: { file: '/viewer/walk.js', subs: [["A._walkBaselineAlpha = null; A._walkUnlocked = false; A.walkStepCount = 0;\n    if (A._walkDeviceEvent", "A._walkUnlocked = false; A.walkStepCount = 0;\n    if (A._walkDeviceEvent"]] },
   ownDoor: { file: '/viewer/find_talk.js', subs: [["var e = w.entrance, out = A.walkRecalibrate({ x: e.x, y: e.y, z: e.z,", "var e = w.entrance, out = A.walkRecalibrate({ x: A.walkAnchorIFC.x, y: A.walkAnchorIFC.y, z: e.z,"]] },
+  nextIsNo: { file: '/nl/voice.js', subs: [["plain === 'next' && listNow().indexOf('next') >= 0 && o.mut !== 'nextIsNo'", "false"]] },
+  offerNotAsked: { file: '/viewer/find_talk.js', subs: [["var oi = offerItem(); if (oi) return [oi];", ""]] },
+  walkThereHeard: { file: '/viewer/find_talk.js', subs: [["if (o.mut === 'walkThereHeard') out.push({ t: 'walk there', walkThere: true });", "out.push({ t: 'walk there', walkThere: true });"]] },
+  clearResets: { file: '/nl/voice.js', subs: [["MOMENT_DEAF.indexOf(plain) >= 0 && momentNow() && o.mut !== 'clearResets'", "false"]] },
   straight: { file: '/viewer/hud_cue.js', subs: [["var i = advanceIdx(Math.min(o.idx || 0, T.length - 1), o.pose, T), s = T[i];", "var i = T.length - 1, s = T[i];"]] } };
 const S = m => { out.push(m); console.log(m); }, sleep = ms => new Promise(r => setTimeout(r, ms));
 let fail = 0, checks = 0; const ck = (id, ok, m) => { checks++; if (!ok) fail++; S((ok ? 'PASS ' : 'FAIL ') + id + ' ' + m); return ok; };
@@ -36,7 +40,7 @@ const INIT = () => {
 };
 async function scenario(o, br, mut, known) {
   MUT = mut; MUTAPPLIED = false; const ctx = await br.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' }); await ctx.addInitScript(INIT);
-  const pg = await ctx.newPage(), errs = [], logs = []; pg.on('pageerror', e => errs.push(String(e.message))); pg.on('console', m => { const t = m.text(); if (/§FIND_TALK|§WALK_|§GO_THERE|§HUD_|§NL_VOICE (confirm|moment)/.test(t)) logs.push(t); }); pg.on('dialog', d => d.dismiss());
+  const pg = await ctx.newPage(), errs = [], logs = []; pg.on('pageerror', e => errs.push(String(e.message))); pg.on('console', m => { const t = m.text(); if (/§FIND_TALK|§WALK_|§GO_THERE|§HUD_|§NL_VOICE (confirm|moment|listening|walk|stop|timer|miss|letters|say|snap)/.test(t)) logs.push(t); }); pg.on('dialog', d => d.dismiss());
   await pg.goto(o + '/viewer/viewer.html?db=' + DB + '&hud=1', { waitUntil: 'domcontentloaded', timeout: 180000 });
   for (let i = 0; i < 4000; i++) { if (await pg.evaluate(() => !!(window.APP && APP.guidMap && Object.keys(APP.guidMap).length > 0 && APP.streaming === false && APP.hudCue)).catch(() => false)) break; await sleep(100); }
   await pg.evaluate(() => APP.openFindPanel('')); for (let i = 0; i < 150 && !(await pg.evaluate(() => !!document.getElementById('find-mode-ask'))); i++) await sleep(200);
@@ -49,17 +53,24 @@ async function scenario(o, br, mut, known) {
   await pg.evaluate(() => APP.registerHudDevice({ name: 'fake-glasses', push: c => window.__pushes.push(JSON.parse(JSON.stringify(c))) }));
   // "clash" through the voice, then pick the clashes: a route-bearing one (the most doors, from the row list; the choice is not the truth under test) and one with no route
   await say('clash'); await waitSaid(/Clash 1 of/);
+  // P0 (follow-up 2026-12-07, owner: leading statements, the user only answers yes / no / next / stop): "Clash" -> the page OFFERS "Do you want to walk there?"; "walk there" is no word (said anyway: nothing runs, the recogniser never held it);
+  //   "next" frames the NEXT row and offers again; "no" ends the offer and frames nothing; a finger tap on a row offers again (P2 / P1 below)
+  R.offer1 = await waitSaid(/^Do you want to walk there\?$/, 200); const row0 = await pg.evaluate(() => ({ idx: APP._currentClashViewIdx, rows: [...APP._clashListDiv.querySelectorAll('[data-clash-idx]')].map(e => +e.getAttribute('data-clash-idx')) })); R.row0 = row0;
+  const nW0 = logs.filter(l => /§FIND_TALK walk-there (shown|refused)/.test(l)).length; await say('walk there'); await sleep(900); R.nWalk = logs.filter(l => /§FIND_TALK walk-there (shown|refused)/.test(l)).length - nW0; R.saidHeard = await pg.evaluate(() => window.__said.slice());
+  await say('next'); R.offer2 = await waitSaid(/Do you want to walk there\?/, 300); R.said2 = await pg.evaluate(() => window.__said.slice()); R.idx2 = await pg.evaluate(() => APP._currentClashViewIdx); R.phr = await pg.evaluate(() => (window.__phr || []).slice());
+  await say('no'); await sleep(500); R.idxNo = await pg.evaluate(() => APP._currentClashViewIdx); R.saidNo = await pg.evaluate(() => window.__said.slice());
   R.cands = known || await pg.evaluate(async () => { const A = APP; await A.lazy('gothere'); const rows = [...A._clashListDiv.querySelectorAll('[data-clash-idx]')].map(e => +e.getAttribute('data-clash-idx')), out = { rows, noRoute: null, route: null, doors: 0, scanned: [] };
     for (const id of rows.concat(A._currentClashes.map((c, i) => i).filter(i => rows.indexOf(i) < 0).slice(0, 120))) { const c = A._currentClashes[id]; const r = await A.describeClashPlace(c); if (!r) continue; const g = A.getRoomGraph(), er = window.GoThere.entranceRoute(window.RoomGraph, g, r);
       if (!er.ok) { if (out.noRoute == null && rows.indexOf(id) >= 0) out.noRoute = id; continue; } const st = window.GoThere.stepsOf(er, g, r, { nameOf: x => x }); out.scanned.push([id, st.doors.length]); if (st.doors.length >= 3 && (out.route == null || st.doors.length > out.doors) && out.doors < 4) { out.route = id; out.doors = st.doors.length; } }
     return out; });
-  // P2: the first row (a roof clash: no room, no route): "yes" -> "walk there" refuses honestly
-  R.noRouteId = R.cands.noRoute; if (R.noRouteId != null) { await pg.evaluate(id => APP._flyToClash(id), R.noRouteId); await say('yes'); R.sayYes0 = await waitSaid(/Say walk there/, 100); await say('walk there'); R.said0 = await waitSaid(/no route/i, 200);
+  // P2: the first row (a roof clash: no room, no route): tapped, offered, "yes" -> refuses honestly
+  R.noRouteId = R.cands.noRoute; if (R.noRouteId != null) { await pg.evaluate(() => { window.__said.length = 0; }); R.vs0 = await pg.evaluate(() => { const v = window.__findTalk.voice(); return v && v.state ? v.state() : null; }); await pg.evaluate(id => APP._flyToClash(id), R.noRouteId); R.offerTap = await waitSaid(/^Do you want to walk there\?$/, 200); await say('yes'); R.said0 = await waitSaid(/no route/i, 200);
     R.p2 = await pg.evaluate(() => ({ wt: !!APP._walkThere, walk: !!APP.walkModeActive, meshes: (() => { let n = 0; APP.scene.traverse(o => { if (o.userData && o.userData._routeOwner === 'gothere') n++; }); return n; })() })); }
   if (R.cands.route == null) { R.noCandidate = true; await ctx.close(); return R; }
   // P1: a route-bearing clash framed by the row's own call (the finger tap), yes, walk there
-  await pg.evaluate(id => APP._flyToClash(id), R.cands.route); await say('yes'); R.sayYes = await waitSaid(/Say walk there/, 100);
-  const p0 = await pg.evaluate(() => window.__pushes.length); await say('walk there'); R.said1 = await waitSaid(/Are you ready/, 900);
+  await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(id => APP._flyToClash(id), R.cands.route); R.sayYes = await waitSaid(/^Do you want to walk there\?$/, 200);
+  const p0 = await pg.evaluate(() => window.__pushes.length); await say('yes'); R.said1 = await waitSaid(/Are you ready/, 900);
+  if (!(await pg.evaluate(() => !!(APP._goThereRoute && APP._walkThere)))) { S('§PROBE NO ROUTE after the offer: offerSaid=' + JSON.stringify(R.sayYes) + ' said1=' + JSON.stringify(R.said1) + ' lines=' + JSON.stringify(logs.filter(l => /§FIND_TALK|§NL_VOICE|§WALK_THERE|§GO_THERE/.test(l)).slice(-14))); R.noRouteAfterOffer = true; await ctx.close(); return R; }
   R.p1 = await pg.evaluate(() => { const A = APP, g = A.getRoomGraph(), nodes = g.nodesByGuid, W = A._walkThere, er = A._goThereRoute; let meshes = 0; A.scene.traverse(o => { if (o.userData && o.userData._routeOwner === 'gothere') meshes++; });
     const lis = [...document.querySelectorAll('#gothere-desc-steps li')].map(l => ({ kind: l.getAttribute('data-kind'), guid: l.getAttribute('data-guid'), text: l.textContent })), d = document.getElementById('gothere-desc');
     // the route's doors in order, derived HERE from the route's own path and the graph's node kinds (exit + its own doorwp = one door; corridor / room nodes are no doors)
@@ -99,6 +110,9 @@ async function scenario(o, br, mut, known) {
   for (let k = 0; k < nd; k++) { const r = await pg.evaluate(p => { const A = APP, t = A.ifc2three(p[0], p[1], p[2] - p[2] + (A._walkThere.entrance.z)), idx0 = A._walkThere.idx; A.camera.position.set(t.x, t.y + A.WALK_EYE_HEIGHT, t.z); A.hudCueReset(); A.hudCueTick();   /* reset: the 0.5 m / 2 deg hysteresis must not show a cue emitted at the previous place */ const c = A.hudCue(), d = new THREE.Vector3(); A.camera.getWorldDirection(d); const q = A.three2ifc(A.camera.position.x, A.camera.position.y, A.camera.position.z);
       return { cue: c, idx0, idx1: A._walkThere.idx, pose: [q.ix, q.iy, q.iz], head: Math.atan2(d.x, -d.z) * 180 / Math.PI }; }, doorPos[k]); await sleep(250); R.sweep.push(r); }
   R.pushesAll = await pg.evaluate(() => window.__pushes.slice());
+  // P8: "clear" says nothing and changes nothing inside the walk-there moment
+  { const nR = logs.filter(l => /§WALK_RECAL/.test(l)).length; await pg.evaluate(() => { window.__said.length = 0; window.__phr = null; }); await pg.evaluate(() => window.__stub.cb.setPhrases && 0); await say('clear'); await sleep(900); const sd = await pg.evaluate(() => window.__said.slice()), ph = await pg.evaluate(() => (window.__phr || []).slice());
+    R.clearEv = { recal: logs.filter(l => /§WALK_RECAL/.test(l)).length - nR, asked: sd.filter(x => /^Are you ready\?$/.test(x)).length, inList: ph.indexOf('clear') >= 0, moment: await pg.evaluate(() => !!APP._walkThere && !!APP.walkModeActive) }; }
   // P6: anything but yes -> no recalibration
   const n6 = logs.filter(l => /§WALK_RECAL/.test(l)).length; await say('reset'); await waitSaid(/^Are you ready\?$/, 200); await say('no'); await sleep(500); const a1 = logs.filter(l => /§WALK_RECAL/.test(l)).length;
   await say('reset'); await waitSaid(/^Are you ready\?$/, 200); await say('go'); await sleep(500); const a2 = logs.filter(l => /§WALK_RECAL/.test(l)).length; R.p6 = { n6, a1, a2 };
@@ -114,6 +128,12 @@ async function scenario(o, br, mut, known) {
   const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const evalAll = (R, quiet) => {
     const res = {}, p1 = R.p1, ok = (id, v, m) => { res[id] = !!v; if (!quiet) ck(id, v, m); else S((v ? '  ok ' : '  NO ') + id + ' ' + m); };
+    const p0 = () => {
+      ok('P0', R.offer1.some(x => /^Do you want to walk there\?$/.test(x)) && R.row0.idx === R.row0.rows[0] && R.idx2 === R.row0.rows[1] && R.said2.some(x => new RegExp('^Clash 2 of').test(x)) && R.said2.filter(x => /^Do you want to walk there\?$/.test(x)).length === 1 && R.idxNo === R.idx2 && R.saidNo.filter(x => /Clash \d+ of/.test(x)).length === 0 &&
+      R.nWalk === 0 && !R.phr.some(t => /walk there/i.test(t)) && R.phr.indexOf('yes') >= 0 && R.phr.indexOf('no') >= 0 && R.phr.indexOf('next') >= 0 && R.phr.indexOf('stop') >= 0 && !R.phr.some(t => /^(how many|show) /.test(t)),
+      '"Clash" -> offered "Do you want to walk there?"; "next" framed row ' + R.idx2 + ' == the list\'s own 2nd row ' + R.row0.rows[1] + ' (first was ' + R.row0.idx + ') and offered again x1; "no" framed nothing (still ' + R.idxNo + '); said "walk there" anyway -> ' + R.nWalk + ' route started; the recogniser held ' + R.phr.length + ' words, none "walk there", with yes/no/next/stop: ' + R.phr.slice(0, 12).join(' | '));
+    };
+    if (!p1) { p0(); return res; }   // no route could be walked (a mutant that stops the offer): only the offer's own check is judged
     const stepDoors = p1.lis.filter(l => l.kind === 'door').map(l => l.guid), spDoors = p1.steps.filter(s => s.kind === 'door').map(s => s.guid), posErr = p1.sql.map(r => { const k = p1.doors.indexOf(r[0]); return k < 0 ? 99 : Math.hypot(+r[2] - p1.pos[k][0], +r[3] - p1.pos[k][1]); });
     ok('P1', p1.meshes > 0 && p1.shown && JSON.stringify(stepDoors) === JSON.stringify(p1.doors) && JSON.stringify(spDoors) === JSON.stringify(p1.doors) && p1.lis.length === p1.steps.length && p1.lis[p1.lis.length - 1].kind === 'clash' && p1.doors.length >= 3 &&
       p1.sql.length === p1.doors.length && p1.sql.every(r => /^IfcDoor/.test(r[1])) && Math.max.apply(null, posErr) <= 1.5 && p1.walk && R.said1.some(x => /^Map to walk there is displayed\. Are you ready\?$/.test(x)) && R.pushesBefore === 0 && p1.pushes === 0 &&
@@ -121,7 +141,7 @@ async function scenario(o, br, mut, known) {
       'route meshes ' + p1.meshes + ', box shown ' + p1.shown + ', ' + p1.lis.length + ' text steps (' + p1.lis.map(l => l.kind[0]).join('') + '), door guids on screen == the route\'s doors in order ' + JSON.stringify(stepDoors) + ' (derived here from A._goThereRoute.path + the graph kinds: ' + p1.doors.length + ' doors); SQL: ' + p1.sql.map(r => r[1]).join(',') + ' positions within ' + Math.max.apply(null, posErr).toFixed(2) + ' m of the graph\'s; walk mode ' + p1.walk + '; said ' + JSON.stringify(R.said1.slice(-1)) + '; glasses pushed before the yes: ' + p1.pushes + '; text: ' + p1.lis.map(l => l.text).join(' | ').slice(0, 400));
     const e = p1.entrance, d0 = Math.hypot(p1.cam[0] - e.x, p1.cam[1] - e.y);
     ok('P1b', d0 < 0.05 && Math.abs(p1.cam[2] - (e.z + p1.eye)) < 0.06 && R.logs.some(l => /§WALK_RECAL door=\S+ facingDeg=\S+ offsetDeg=\S+ steps=0 baseline=\S+ why=start/.test(l)), 'walk mode started FOR the route: the camera is at the route\'s entrance door (' + p1.cam.map(v => v.toFixed(2)).join(',') + ') within ' + d0.toFixed(3) + ' m of the route\'s first point (' + e.x.toFixed(2) + ',' + e.y.toFixed(2) + '), eye height ' + p1.eye + ', §WALK_RECAL why=start logged');
-    ok('P2', R.noRouteId != null && R.sayYes0.some(x => /^Say walk there\.$/.test(x)) && R.said0.some(x => /^There is no route to that clash\.$/.test(x)) && R.p2 && !R.p2.wt && !R.p2.walk && R.p2.meshes === 0, 'a clash with no entrance route (row ' + R.noRouteId + '): "yes" -> "Say walk there.", "walk there" -> ' + JSON.stringify((R.said0 || []).slice(-1)) + ', route started ' + (R.p2 && R.p2.wt) + ', walk mode ' + (R.p2 && R.p2.walk) + ', meshes ' + (R.p2 && R.p2.meshes));
+    ok('P2', R.noRouteId != null && R.offerTap.some(x => /^Do you want to walk there\?$/.test(x)) && R.said0.some(x => /^There is no route to that clash\.$/.test(x)) && R.p2 && !R.p2.wt && !R.p2.walk && R.p2.meshes === 0, 'a clash with no entrance route (row ' + R.noRouteId + '): tapped -> offered, "yes" -> ' + JSON.stringify((R.said0 || []).slice(-1)) + ', route started ' + (R.p2 && R.p2.wt) + ', walk mode ' + (R.p2 && R.p2.walk) + ', meshes ' + (R.p2 && R.p2.meshes));
     const ds = Math.hypot(R.g1.pos[0] - R.g0.pos[0], R.g1.pos[1] - R.g0.pos[1], R.g1.pos[2] - R.g0.pos[2]), want = 3 * R.g0.step, along = (R.g1.pos[0] - R.g0.pos[0]) * R.g0.dir[0] + (R.g1.pos[1] - R.g0.pos[1]) * R.g0.dir[1] + (R.g1.pos[2] - R.g0.pos[2]) * R.g0.dir[2];
     ok('P3', R.g1.steps - R.g0.steps === 3 && Math.abs(ds - want) < 1e-6 && Math.abs(along - want) < 1e-6 && R.recalAfterNo === 0, '"no" to "Are you ready?" recalibrated nothing (' + R.recalAfterNo + '), then "go" x3: walkStepCount ' + R.g0.steps + ' -> ' + R.g1.steps + ', the camera moved ' + ds.toFixed(6) + ' m == 3 x WALK_STEP_DISTANCE ' + want.toFixed(6) + ', all of it along its heading (' + along.toFixed(6) + ')');
     R.recals.forEach((c, i) => { const exp = wrap(bearing(c.st.ifc[0], c.st.ifc[1], c.door2[0], c.door2[1]) - R.facing), dd = Math.hypot(c.st.ifc[0] - e.x, c.st.ifc[1] - e.y), push0 = c.pushes[0];
@@ -139,18 +159,22 @@ async function scenario(o, br, mut, known) {
     const push1 = R.pushesAll.filter(p => p.mode === 'route').length;
     ok('P5', swOk && p1.doors.length >= 3 && R.pushesAll.length >= 1 && push1 === R.pushesAll.length && R.pushesAll.some(p => p.target.id === clashId), 'the camera placed AT door 1..' + p1.doors.length + ' in turn: the cue target was ' + det.join(' ') + ' (door k -> door k+1, the last door -> the clash pair ' + clashId.slice(0, 8) + '…), arrowDeg / distance == the independent bearing/distance to that target; the fake glasses received ' + R.pushesAll.length + ' cues, all target=route, none before the first yes (' + R.pushesBefore + ' / ' + p1.pushes + ')');
     ok('P6', R.p6.a1 === R.p6.n6 && R.p6.a2 === R.p6.n6, 'anything but yes: "reset" -> "no" and "reset" -> "go" recalibrated nothing (§WALK_RECAL count ' + R.p6.n6 + ' -> ' + R.p6.a1 + ' -> ' + R.p6.a2 + ')');
+    p0();
+    ok('P8', R.clearEv && R.clearEv.recal === 0 && R.clearEv.asked === 0 && !R.clearEv.inList && R.clearEv.moment, '"clear" in the walk-there moment (owner: remove it): the recogniser held it ' + (R.clearEv && R.clearEv.inList) + ', said -> "Are you ready?" asked ' + (R.clearEv && R.clearEv.asked) + ' times, recalibrations ' + (R.clearEv && R.clearEv.recal) + ' (the moment still on: ' + (R.clearEv && R.clearEv.moment) + ')');
     ok('P7', R.errs.length === 0, 'page errors: ' + R.errs.length + (R.errs.length ? ' ' + JSON.stringify(R.errs.slice(0, 3)) : ''));
     return res;
   };
   const R = await scenario(o, br, null, null);
   S('§PROBE db=' + path.relative(os.homedir(), dbFile) + ' rows=' + JSON.stringify(R.cands.rows) + ' route clash id=' + R.cands.route + ' (doors ' + R.cands.doors + ') no-route id=' + R.cands.noRoute + ' scanned(id,doors)=' + JSON.stringify((R.cands.scanned || []).slice(0, 14)));
   if (R.noCandidate) { S('§P-WALK-THERE checks=0 fail=0 red=0/3 verdict=INCONCLUSIVE (no clash with a route of >= 3 doors on this building: nothing was judged)'); fs.writeFileSync(LOG, out.join('\n') + '\n'); await br.close(); srv.close(); process.exit(1); }
-  evalAll(R, false); S('§PROBE lines: ' + R.lines.join(' | ').slice(0, 2400));
+  if (R.noRouteAfterOffer) { S('§P-WALK-THERE checks=0 fail=1 red=0/7 verdict=FAIL (no route after the offer)'); fs.writeFileSync(LOG, out.join('\n') + '\n'); await br.close(); srv.close(); process.exit(1); }
+  evalAll(R, false); S('§PROBE lines: ' + R.lines.join(' | ').slice(0, 2400)); S('§PROBE voice before the P2 tap: ' + JSON.stringify(R.vs0) + ' · voice lines: ' + JSON.stringify(R.logs.filter(l => /§NL_VOICE|offer after|walk-there offer/.test(l)).slice(0, 40)).slice(0, 2500));
   // RED CONTROLS on the served source
   if (process.env.PWT_QUICK) { S('§P-WALK-THERE QUICK checks=' + checks + ' fail=' + fail); await br.close(); srv.close(); process.exit(fail ? 1 : 0); }
-  let red = 0; const want = { baseline: ['P4.1', 'P4.2', 'P4.3'], ownDoor: ['P4.1', 'P4.2'], straight: ['P5'] };
-  for (const m of ['baseline', 'ownDoor', 'straight']) { const M = await scenario(o, br, m, R.cands); S('--- MUT ' + m + ' (served ' + MUTS[m].file + ', applied=' + MUTAPPLIED + ') ---'); const r = M.noCandidate ? {} : evalAll(M, true); const det = MUTAPPLIED && want[m].some(id => r[id] === false); if (det) red++;
+  let red = 0; const want = { baseline: ['P4.1', 'P4.2', 'P4.3'], ownDoor: ['P4.1', 'P4.2'], straight: ['P5'], nextIsNo: ['P0'], offerNotAsked: ['P0'], walkThereHeard: ['P0'], clearResets: ['P8'] };
+  // PWT_ONLY=a,b re-runs only those mutants (a slow machine cut a full run)
+  for (const m of ['baseline', 'ownDoor', 'straight', 'nextIsNo', 'offerNotAsked', 'walkThereHeard', 'clearResets'].filter(x => !process.env.PWT_ONLY || process.env.PWT_ONLY.split(',').indexOf(x) >= 0)) { const M = await scenario(o, br, m, R.cands); S('--- MUT ' + m + ' (served ' + MUTS[m].file + ', applied=' + MUTAPPLIED + ') ---'); const r = M.noCandidate ? {} : evalAll(M, true); const det = MUTAPPLIED && want[m].some(id => r[id] === false); if (det) red++;
     S((det ? 'PASS' : 'NOT-DETECTED') + ' MUT ' + m + ': ' + want[m].join('/') + (det ? ' FAILS as it must' : ' did not notice')); }
-  MUT = null; const v = checks < 10 || red < 3 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
-  S('§P-WALK-THERE checks=' + checks + ' fail=' + fail + ' red=' + red + '/3 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); await br.close(); srv.close(); process.exitCode = v === 'PASS' ? 0 : 1;
+  MUT = null; const v = checks < 12 || red < 7 ? 'INCONCLUSIVE' : fail ? 'FAIL' : 'PASS';
+  S('§P-WALK-THERE checks=' + checks + ' fail=' + fail + ' red=' + red + '/7 verdict=' + v); fs.writeFileSync(LOG, out.join('\n') + '\n'); await br.close(); srv.close(); process.exitCode = v === 'PASS' ? 0 : 1;
 })().catch(e => { console.log('§P-WALK-THERE ERROR ' + (e && e.stack || e)); process.exit(2); });
