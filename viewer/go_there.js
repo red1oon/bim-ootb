@@ -107,6 +107,17 @@
     cands.forEach(function (l) { var d = Math.abs(l.floorZ - (_num(room.cz) ? room.cz : 0)); if (d < bd) { bd = d; best = l.storey; } });
     return best;
   }
+  // M8 (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "Mobile test findings 2026-12-08", owner: "just give at level and nearest room to it. Not all or nothing"): when no room holds the point, the ROUTE goes to the
+  // nearest room on the point's OWN storey (plan distance from the room centre); the words stay the 'near' / 'storey' text (the clash is not said to be IN that room). null = no storey or no room on it.
+  function nearestRoom(point, model, storey) {
+    if (!point || storey == null) return null; var cands = levelCandidates((model || {}).levels), best = null, bd = Infinity;
+    ((model || {}).rooms || []).forEach(function (r) {
+      if (!_num(r.cx) || !_num(r.cy) || levelOfRoom(r, cands) !== storey) return;
+      var d = Math.hypot(r.cx - point.x, r.cy - point.y);
+      if (d < bd || (d === bd && best && String(r.guid) < String(best.guid))) { bd = d; best = r; }
+    });
+    return best ? { guid: best.guid, m: round05(bd) } : null;
+  }
   function holds(room, x, y) {
     for (var i = 0; i < (room.rects || []).length; i++) { var r = room.rects[i]; if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true; }
     return false;
@@ -228,12 +239,13 @@
   // Returns { ok:true, points, markers, entrance_guid, entrance_door, rooms_on_route, storey_from, storey_to, length_m, path }  or  { ok:false, why:'no-room'|'no-route' }.
   function _nodePt(n) { return n && _num(n.cx) && _num(n.cy) ? { x: n.cx, y: n.cy, z: _num(n.walkZ) ? n.walkZ : (_num(n.cz) ? n.cz : 0) } : null; }
   function entranceRoute(RG, graph, r) {
-    if (!r || !r.room_guid || !r.point) return { ok: false, why: 'no-room' };
-    var nodes = graph && graph.nodesByGuid, room = nodes ? nodes[r.room_guid] : null;
+    var rg = r && (r.room_guid || r.route_room_guid), fb = r && !r.room_guid && r.route_room_guid ? 'nearest' : null;
+    if (!r || !rg || !r.point) return { ok: false, why: 'no-room' };
+    var nodes = graph && graph.nodesByGuid, room = nodes ? nodes[rg] : null;
     if (!RG || typeof RG.escapeRoute !== 'function' || !room) return { ok: false, why: 'no-route' };
-    var esc = null; try { esc = RG.escapeRoute(graph, r.room_guid, { log: function () {} }); } catch (e) { esc = null; }
+    var esc = null; try { esc = RG.escapeRoute(graph, rg, { log: function () {} }); } catch (e) { esc = null; }
     if (!esc || !esc.exitGuid || !_num(esc.distance)) return { ok: false, why: 'no-route' };
-    var sp = null; try { sp = typeof RG.shortestPath === 'function' ? RG.shortestPath(graph, r.room_guid, esc.exitGuid) : null; } catch (e2) { sp = null; }
+    var sp = null; try { sp = typeof RG.shortestPath === 'function' ? RG.shortestPath(graph, rg, esc.exitGuid) : null; } catch (e2) { sp = null; }
     var fwd = (sp && sp.path && sp.path.length) ? sp.path : (esc.path || []);
     var poly = (sp && sp.polyline && sp.polyline.length > 1) ? sp.polyline : fwd.map(function (g) { return _nodePt(nodes[g]); }).filter(Boolean);
     if (poly.length < 2) return { ok: false, why: 'no-route' };
@@ -247,11 +259,11 @@
     var ex = nodes[esc.exitGuid] || {}, path = fwd.slice().reverse();
     return { ok: true, points: pts, markers: [pts[0]].concat(door ? [door] : []).concat([clash]), entrance_guid: esc.exitGuid,
       entrance_door: _s(ex.name) || String(esc.exitGuid).replace(/^EXIT::/, ''), rooms_on_route: path.filter(function (g) { return nodes[g] && nodes[g].kind === 'room'; }).length,
-      storey_from: ex.storey == null ? null : ex.storey, storey_to: room.storey == null ? r.storey : room.storey, length_m: len, path: path };
+      storey_from: ex.storey == null ? null : ex.storey, storey_to: room.storey == null ? r.storey : room.storey, length_m: len, path: path, room_fallback: fb };
   }
   function routeLogLine(er, meshes, r) {
     if (er && er.ok) return '§GO_THERE_ROUTE from=entrance entrance_door=' + er.entrance_door + ' rooms_on_route=' + er.rooms_on_route + ' storeys=' + (er.storey_from == null ? '?' : er.storey_from) + '→' +
-      (er.storey_to == null ? '?' : er.storey_to) + ' length_m=' + er.length_m.toFixed(1) + ' meshes=' + meshes;
+      (er.storey_to == null ? '?' : er.storey_to) + ' length_m=' + er.length_m.toFixed(1) + ' meshes=' + meshes + (er.room_fallback ? ' room_fallback=' + er.room_fallback : '');
     return '§GO_THERE_ROUTE from=room-door why=' + ((er && er.why) || 'no-route') + ' door=' + (r && r.door_guid ? (r.door || ('door ' + r.door_n + ' of ' + r.door_total)) : '') + ' meshes=' + meshes;
   }
 
@@ -294,7 +306,7 @@
   }
 
   var API = { stepsOf: stepsOf, describePlace: describePlace, frameOf: frameOf, storeyAt: storeyAt, storeyHeight: storeyHeight, levelCandidates: levelCandidates, round05: round05, distToBox: distToBox,
-    roomText: roomText, logLine: logLine, entranceRoute: entranceRoute, routeLogLine: routeLogLine, DEFAULT_MSG: DEFAULT_MSG };
+    roomText: roomText, logLine: logLine, entranceRoute: entranceRoute, nearestRoom: nearestRoom, routeLogLine: routeLogLine, DEFAULT_MSG: DEFAULT_MSG };
 
   // ───────────────────────────────── the viewer side (a browser only; the pure part above never reads the page) ─────────────────────────────────
   function setupGoThere(A) {
@@ -363,8 +375,9 @@
       var pt = A._clashPoint(c);
       if (!pt) { console.log('§GO_THERE level=none storey= room= door= ahead_m= side= side_m= (the clash pair has no position)'); return null; }
       var R = await _roomsReady();
-      var r = describePlace(pt, _buildModel(R.graph, [c[0], c[1]]));
-      r.point = pt; r.rooms_note = R.note; r.clash = [c[0], c[1]];   // r.clash: which clash this place is (the Reply compares storeys only for the same pair)
+      var md = _buildModel(R.graph, [c[0], c[1]]), r = describePlace(pt, md);
+      r.point = pt; r.rooms_note = R.note; r.clash = [c[0], c[1]];
+      if (!r.room_guid) { var nr = nearestRoom(pt, md, r.storey); if (nr) { r.route_room_guid = nr.guid; r.route_room_m = nr.m; } console.log('§GO_THERE nearest-room storey=' + (r.storey == null ? '' : r.storey) + ' room=' + (nr ? nr.guid + ' m=' + nr.m : 'none')); }   // r.clash: which clash this place is (the Reply compares storeys only for the same pair)
       console.log(logLine(r) + (R.note ? ' (' + R.note + ')' : ''));
       A._goThere = r;
       return r;
