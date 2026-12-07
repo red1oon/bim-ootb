@@ -86,26 +86,29 @@
   //   ans = Find's own answer { verdict OK|INCONCLUSIVE|VACUOUS, summary, plan? (the decoder plan, a decoder question only) }
   function facade(o) {
     var TC = TCf(), KEYS = TC.KEYS, log = o.log || function () {}, now = o.now || function () { return Date.now(); }, CLOSER = TC.closer({ now: function () { return now(); }, mut: o.mut });
-    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0, armed = null, walkAsked = false, follow = [], listOn = false, wtArmed = false, wt = false, readyAsked = false;   // walkAsked: the APP raised its "Leave walk mode?" gate (the term is never in the grammar, so a heard word cannot run it);   // follow = D-A: the "and on <storey>" terms, held ONLY while the turn just answered is a COUNT   // armed = the final term whose "Say yes" gate voice.js has just raised
+    var S = { base: true }, lastAsked = null, lastTurn = null, running = 0, armed = null, walkAsked = false, follow = [], listOn = false, wt = false, readyAsked = false;   // walkAsked: the APP raised its "Leave walk mode?" gate (the term is never in the grammar, so a heard word cannot run it);   // follow = D-A: the "and on <storey>" terms, held ONLY while the turn just answered is a COUNT   // armed = the final term whose "Say yes" gate voice.js has just raised
     // §G18 (8) the LIST moment (prompts/NLP_GUIDED_CATEGORIES.md "G18 (8) build spec"): "next" exists only while the clash list the voice opened is still on screen; "first one" … "ninth one" name a row of the list on
     //   screen now — the clash list when it is the moment, else Find's own question rows (the rows a finger taps). The page serves the rows (o.listRows / o.listAt / o.listFrame, o.rowsOnScreen): no second clash engine here.
     var ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'], LAST_ONE = 'That was the last one.';
     function listActive() { return listOn && !!o.listRows && o.listRows().length > 0; }
-    // HUD Step 1d (bim-compiler prompts/HUD_GLASSES_CUES.md "Step 1d", prompts/NLP_GUIDED_CATEGORIES.md "HUD Step 1d build spec"): the WALK-THERE moments. (1) a clash item is on screen: "yes" is a list word, and ONLY after that yes does
-    //   "walk there" exist (for that item; "next" / an ordinal disarms it) — heard nowhere else. (2) once the route is shown (the page says so: o.walkThereOn): "move" / "go" = one Drive-Thru step, "reset" / "restart" = "Are you ready?"
-    //   again; a closed word list (momentNow) — "go" is NOT a yes here, "reset" is NEVER the Reset Camera feature here.
-    var READY_LINE = 'Are you ready?', MAP_LINE = 'Map to walk there is displayed.', READY_TERM = 'walk ready';
+    // HUD Step 1d (bim-compiler prompts/HUD_GLASSES_CUES.md "Step 1d", prompts/NLP_GUIDED_CATEGORIES.md "HUD Step 1d build spec" + "follow-up: the offer is a LEADING QUESTION"): (1) a clash is framed in the clash moment ->
+    //   the voice's own walk OFFERS "Do you want to walk there?" (choicesNow = one item, offerOf = its line, never in the recogniser): the user only answers yes / no / next / stop; "walk there" is in NO vocabulary.
+    //   (2) once the route is shown (the page says so: o.walkThereOn): "move" / "go" = one Drive-Thru step, "reset" / "restart" = "Are you ready?" again; a closed word list (momentNow) — "go" is NOT a yes here,
+    //   "reset" is NEVER the Reset Camera feature here, "clear" is no alias of it.
+    var READY_LINE = 'Are you ready?', MAP_LINE = 'Map to walk there is displayed.', READY_TERM = 'walk ready', OFFER_LINE = 'Do you want to walk there?', OFFER_RE = /^walk there (\d+)#(\d+)$/, fseq = 0;   // fseq: counts framings, so a clash framed AGAIN (a tap, an ordinal, "back" to it) is a NEW offer for the voice's offer memory
+    // the ONE offer: while a clash of the list on screen is framed (o.listAt) and no route is being walked; the item is unique per row so the voice's offer memory never swallows the next clash's offer
+    function offerItem() { if (o.mut === 'offerNotAsked' || !o.walkThere || wtOn() || !listActive() || !o.listAt) return null; var at = o.listAt(); return at == null ? null : 'walk there ' + at + '#' + fseq; }
+    function offerOf(item) { var m = OFFER_RE.exec(String(item || '')); return m ? { line: OFFER_LINE, spoken: false } : null; }
     function wtOn() { if (wt && o.walkThereOn && !o.walkThereOn()) { wt = false; readyAsked = false; log('§FIND_TALK walk-there moment ended'); } return wt; }
     function wtTerms() { return wtOn() ? [{ t: 'move', wt: 'step' }, { t: 'go', wt: 'step' }, { t: 'reset', wt: 'reset' }, { t: 'restart', wt: 'reset' }] : []; }
     function listTerms() {
       var out = [], nr = listActive() ? o.listRows().length : 0; if (nr) out.push({ t: 'next', list: 'next' });
-      if (nr && o.walkThere && o.listAt && o.listAt() != null && !wtOn()) { if (!wtArmed) out.push({ t: 'yes', list: 'yes' }); }
-      if ((wtArmed && nr) || o.mut === 'anywhere') out.push({ t: 'walk there', walkThere: true });
+      if (o.mut === 'walkThereHeard') out.push({ t: 'walk there', walkThere: true });
       var n = nr || (o.rowsOnScreen ? o.rowsOnScreen().length : 0); for (var i = 0; i < Math.min(n, ORD.length); i++) out.push({ t: ORD[i] + ' one', list: 'ord', n: i + 1 });
       return out;
     }
-    function listNow() { return listTerms().concat(wtTerms()).map(function (x) { return x.t; }); }
-    function momentNow() { if (wtOn()) return wtTerms().map(function (x) { return x.t; }); if (wtArmed && listActive()) return listNow(); return null; }   // the closed list of the walk-there moments (nl/voice.js core.momentNow)   // the words valid at this moment even while the walk offers (nl/voice.js core.listNow)
+    function listNow() { var sh = listActive() ? (o.terms() || []).filter(function (x) { return x && x.share; }) : []; return listTerms().concat(wtTerms(), sh).map(function (x) { return x.t; }); }   // + send / share: the clash moment's settled "Send = Share" (G18 (8)) stays valid while the walk-there offer is asked
+    function momentNow() { return wtOn() ? wtTerms().map(function (x) { return x.t; }) : null; }   // the closed list of the walk-there moments (nl/voice.js core.momentNow)   // the words valid at this moment even while the walk offers (nl/voice.js core.listNow)
     function termList() { return (o.terms() || []).concat(follow, listTerms(), wtTerms()).filter(function (x) { return x && x.t; }); }
     function followNow() { return follow.map(function (x) { return x.t; }); }
     function flat() { var seen = {}, out = []; termList().map(function (x) { return x.t; }).concat(KEYS).forEach(function (t) { var k = low(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
@@ -128,12 +131,13 @@
         if (wtTerm(lq) === 'reset' && o.mut !== 'resetIsCamera') return lastTurn = await resetTurn(q);
         if (lq === 'go' && o.mut === 'goAsYes') return lastTurn = await readyTurn(q);
       }
+      var om = OFFER_RE.exec(lq); if (om) { if (offerItem() === lq) return lastTurn = await walkThereTurn(q); log('§FIND_TALK walk-there offer stale ' + JSON.stringify(q)); return lastTurn = { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: [] }; }
       cs = CLOSER.step(kw === 'close');
       if (cs === 'disarmed') log('§FIND_TALK close disarmed');
       if (cs === 'armed') { log('§FIND_TALK close armed'); return lastTurn = { kind: 'info', q: q, text: TC.CLOSE_ARMED_TEXT }; }
       if (cs === 'go') { log('§FIND_TALK close go'); if (o.close) o.close(); return lastTurn = { kind: 'close', q: q, text: TC.CLOSE_GO_TEXT }; }
-      if (kw === 'menu') { wt = false; wtArmed = false; readyAsked = false; if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
-      if (kw === 'reset') { lastAsked = null; lastTurn = null; follow = []; listOn = false; wtArmed = false; wt = false; readyAsked = false; if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
+      if (kw === 'menu') { wt = false; readyAsked = false; if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
+      if (kw === 'reset') { lastAsked = null; lastTurn = null; follow = []; listOn = false; wt = false; readyAsked = false; if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
       if (kw === 'what') { var cn = choicesNow(), ch = cn.length ? cn : termList().map(function (x) { return x.t; }); return lastTurn = { kind: 'info', q: q, choices: ch, text: 'You can say a question about this building.' }; }
       if (low(q) === WALK_TERM && walkAsked) { walkAsked = false; log('§FIND_TALK walk leave yes'); if (o.walkAnswer) o.walkAnswer(o.mut !== 'walkNeverLeaves'); return lastTurn = { kind: 'info', q: q, text: 'Left walk mode.' }; }   // Augmented Display finding 1: the voice's yes to the app's own gate
       var x = termOf(q), prevFollow = follow, prevAsked = lastAsked;
@@ -148,7 +152,7 @@
       if (x.walkThere) return lastTurn = await walkThereTurn(q);
       if (x.list) return lastTurn = await listTurn(q, x);
       if (x.clash) return lastTurn = await clashTurn(q, x);
-      listOn = false; wtArmed = false;   // any other term ends the list moment (the walk's offers come back)
+      listOn = false;   // any other term ends the list moment (the walk's offers come back)
       if (x.cat) {   // a category = the tap on its row: the page's OWN group select runs, then the sentence is the cost bar's own words
         var cat = o.mut === 'catWrong' ? (termList().filter(function (y) { return y.cat; })[0] || x).cat : x.cat, bar; running++; try { bar = await o.runCategory(cat); } finally { running--; }
         var sent = barSentence(bar); lastAsked = { t: x.t, key: null };
@@ -167,16 +171,11 @@
     async function clashTurn(q, x) {
       listOn = false; lastAsked = { t: x.t, key: null }; var r; running++; try { r = o.listOpen ? await o.listOpen() : null; } finally { running--; }
       if (!r || !r.ok) { var tx = (r && r.text) || 'The clash matrix is not available here.'; log('§FIND_TALK clash refused ' + JSON.stringify(tx)); return { kind: 'info', q: q, text: tx, sentence: tx }; }
-      listOn = true; log('§FIND_TALK clash open rows=' + r.rows + ' framed=' + r.id + ' ' + JSON.stringify(r.text)); return { kind: 'answer', q: q, verdict: 'OK', summary: r.text, text: r.text, sentence: r.text };
+      listOn = true; fseq++; log('§FIND_TALK clash open rows=' + r.rows + ' framed=' + r.id + ' ' + JSON.stringify(r.text)); return { kind: 'answer', q: q, verdict: 'OK', summary: r.text, text: r.text, sentence: r.text };
     }
     // "next" = the row after the one framed now in the list on screen NOW (a finger tap moves it too: o.listAt is the viewer's own); "first one" … = that row of the list on screen
     async function listTurn(q, x) {
       var rows = listActive() ? o.listRows() : null, pick = null, tx;
-      if (x.list === 'yes') {   // "yes" to the clash item on screen: the narrow list now holds "walk there" (HUD Step 1d); the item itself is unchanged
-        if (!rows || !o.listAt || o.listAt() == null) { tx = 'There is no clash on screen. Say clash.'; return { kind: 'info', q: q, text: tx, sentence: tx }; }
-        wtArmed = true; tx = 'Say walk there.'; log('§FIND_TALK walk-there armed item=' + o.listAt()); return { kind: 'info', q: q, text: tx, sentence: tx };
-      }
-      wtArmed = false;   // another item / row: the yes belongs to the one before
       if (x.list === 'next') {
         if (!rows) { tx = 'There is no list on screen. Say clash.'; log('§FIND_TALK list next none'); return { kind: 'info', q: q, text: tx, sentence: tx }; }
         var at = o.listAt ? o.listAt() : null, i = at == null ? -1 : rows.indexOf(at);
@@ -198,11 +197,11 @@
     }
     function listFrameTurn(q, id, why) {
       var f = o.listFrame ? o.listFrame(id) : null; if (!f) { var tx = 'That clash is no longer on the list.'; return { kind: 'info', q: q, text: tx, sentence: tx }; }
-      log('§FIND_TALK list frame ' + why + ' id=' + id + ' pos=' + f.pos + ' of ' + f.of); return { kind: 'answer', q: q, verdict: 'OK', summary: f.text, text: f.text, sentence: f.text };
+      fseq++; log('§FIND_TALK list frame ' + why + ' id=' + id + ' pos=' + f.pos + ' of ' + f.of); return { kind: 'answer', q: q, verdict: 'OK', summary: f.text, text: f.text, sentence: f.text };
     }
     // HUD Step 1d "walk there": the SAME route the Go there sheet shows (the page: A.goThereWalk), its steps in text beside the map; then (glasses connected) "Are you ready?" as a closed yes/no
     async function walkThereTurn(q) {
-      wtArmed = false; var r; running++; try { r = o.walkThere ? await o.walkThere() : null; } finally { running--; }
+      var r; running++; try { r = o.walkThere ? await o.walkThere() : null; } finally { running--; }
       if (!r || !r.ok) { var tx0 = r && r.why === 'no-route' || r && r.why === 'no-room' ? 'There is no route to that clash.' : (r && r.text) || 'There is no route to that clash.'; log('§FIND_TALK walk-there refused why=' + (r && r.why)); return { kind: 'info', q: q, text: tx0, sentence: tx0 }; }
       wt = true; listOn = false; lastAsked = { t: 'walk there', key: null }; var dev = o.glasses ? !!o.glasses() : false; if (o.mut === 'offerNoDevice') dev = true;
       log('§FIND_TALK walk-there shown steps=' + r.steps + ' glasses=' + dev);
@@ -250,7 +249,9 @@
     function gateName(t) { var x = termOf(t); return x && x.share ? 'Share' : t; }   // "send" asks "Say yes to run Share" (nl/voice.js core.gateName)
     // the walk's list: the refusal's alternatives, else Find's own questions minus the one just answered and minus any that selects the SAME element set (W-NL-SAY Y6's rule)
     function choicesNow(n) {
-      if ((listActive() || wtOn()) && o.mut !== 'walkNotSuppressed') return [];   // §G18 (8): while the clash list is the moment, "next" is a LIST word (not the walk's "no"): the walk's offers wait
+      if (wtOn()) return [];
+      var oi = offerItem(); if (oi) return [oi];   // the leading question: "Do you want to walk there?" (the clash moment's only offer)
+      if (listActive() && o.mut !== 'walkNotSuppressed') return [];   // §G18 (8): while the clash list is the moment, "next" is a LIST word (not the walk's "no"): the walk's offers wait
       if (lastTurn && lastTurn.kind === 'refusal' && lastTurn.alts && lastTurn.alts.length) return lastTurn.alts.slice(0, n || 12);
       return termList().filter(function (x) { return (!x.erp || o.mut === 'walkPush') && !x.cat && !x.follow && !x.clash && !x.share && !x.list; }).map(function (x) { return x.t; }).filter(function (t) {
         if (!lastAsked) return true; if (low(t) === low(lastAsked.t)) return false;
@@ -263,7 +264,7 @@
       return { spoken: true, reason: why, text: TC.sayOf(turnOf(q, ans)) };
     }
     function contextKey() { return o.contextKey ? o.contextKey() : null; }   // nl/voice.js: the offers made are forgotten when this changes (Talk film finding 3)
-    return { S: S, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, gateName: gateName, listNow: listNow, momentNow: momentNow, cancelOf: cancelOf, READY_LINE: READY_LINE, MAP_LINE: MAP_LINE,  KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
+    return { S: S, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, gateName: gateName, listNow: listNow, momentNow: momentNow, offerOf: offerOf, offerNow: function () { return offerItem() !== null; }, framed: function () { fseq++; }, OFFER_LINE: OFFER_LINE, cancelOf: cancelOf, READY_LINE: READY_LINE, MAP_LINE: MAP_LINE,  KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
   }
 
   // ── the page part: the Talk pill, the sizes, the bands (browser only) ──
@@ -414,13 +415,16 @@
     // ── §G18 (8) the clash list = the viewer's OWN Clash Matrix (clash_matrix.js / measure.js); nothing here counts or judges a clash ──
     //   rows = the list's own [data-clash-idx] rows in DOM order, read NOW; framing = A._flyToClash (the row tap's own call); the current row = A._currentClashViewIdx (a finger tap sets it too)
     var clashSeen = null;   // the A._currentClashes array last framed by the voice: a DIFFERENT list (a finger opened another pair) restarts "next" at its first row
+    // a FINGER tap on a clash row inside the clash moment re-offers "Do you want to walk there?" for that row (the voice's own framings offer through runTerm, so they are skipped here)
+    var voiceFly = 0, fly0 = A._flyToClash;
+    if (typeof fly0 === 'function' && !fly0._talkWrapped) { A._flyToClash = function () { var r = fly0.apply(this, arguments); if (!voiceFly) setTimeout(function () { if (vc && listening() && F.offerNow()) { F.framed(); console.log('§FIND_TALK offer after a row tap'); vc.walk(F.choicesNow(12)); } }, 0); return r; }; A._flyToClash._talkWrapped = true; }
     function clashRows() { var d = A._clashListDiv; if (!d || !d.isConnected) return []; return [].slice.call(d.querySelectorAll('[data-clash-idx]')).map(function (e) { return +e.getAttribute('data-clash-idx'); }); }
     function clashAt() { return A._currentClashes === clashSeen && typeof A._currentClashViewIdx === 'number' ? A._currentClashViewIdx : null; }
     function clsWord(c) { var w = String(c || '?').replace('StandardCase', ''); return BD && BD.humanClass ? BD.humanClass(w) : w.replace(/^Ifc/, ''); }
     function discWord(code) { var m = BD && BD.DISC_MAP || {}, k = Object.keys(m).filter(function (w) { return m[w] === code; })[0]; return k && k.length > 4 ? k : code; }   // a long word ("architecture") reads aloud; a short key ("mep") stays the code ("MEP")
     function clashFrame(id) {
       var c = (A._currentClashes || [])[id]; if (!c || !A._flyToClash) return null;
-      clashSeen = A._currentClashes; A._flyToClash(id);
+      clashSeen = A._currentClashes; voiceFly++; try { A._flyToClash(id); } finally { voiceFly--; }
       var rows = clashRows(), pos = rows.indexOf(id) + 1;
       return { id: id, pos: pos, of: rows.length, text: 'Clash ' + pos + ' of ' + rows.length + ': ' + clsWord(c[2]) + ' and ' + clsWord(c[3]) + '.' };
     }

@@ -18,6 +18,7 @@
   };
   var DROPPED = ['go', 'reset', 'start over', 'what can i say', 'close all',   // the owner's five (D1): multi-word or sound-alike, gone from SPEECH (typing keeps them)
     'help me'];   // + one found by the D2 confusable-pair measurement (witness_voice_pkg_vosk.js Q2): the NL tab's own term "help me" was heard for "help" (2 of 8 voices); typed it still works. ⛔ the owner names a single word for it (NL_VOICE.md RESULT)
+  var MOMENT_DEAF = ['clear'];   // HUD Step 1d follow-up (owner 2026-12-07: "Remove clear"): in a CLOSED moment (core.momentNow()) the any-time word 'clear' is neither listened for nor acted on — it is no alias of "reset" there
   var ANYTIME_ASK = { help: 'what can I say', menu: 'Menu', clear: 'reset', shutdown: 'shutdown' };   // the typed keyword each spoken any-time word asks the core (talk_core.js keywordOf)
   // D3 + D8 + D4 + D6: the lines. Spoken AND shown, the same words on every surface.
   var LINES = {
@@ -144,8 +145,8 @@
       if (A.letters) return VOCAB.letters.concat(VOCAB.letterCtl);                              // letter mode → the NATO words + back + done + stop
       if (A.number) return numberWords().concat(['stop']);                                      // after "number" → digits + stop only, until the number is done
       var any = VOCAB.anytime.concat(soundPhrases()), mn = momentNow();
-      if (mn) return mn.concat(any);                                                            // a closed moment → its own words + the any-time words only
-      if (A.walk) { var f = offered(); return WALK_WORDS.concat(f != null ? [f] : [], follow(), listNow(), any); }   // walking → the walk words + the offered choice + the any-time words (changing topic = "stop" first)
+      if (mn) return mn.concat(any.filter(function (w) { return MOMENT_DEAF.indexOf(w) < 0; }));                                                            // a closed moment → its own words + the any-time words only
+      if (A.walk) { var f = offered(), fo = f != null ? offerOf(f) : null; return WALK_WORDS.concat(f != null && !(fo && fo.spoken === false) ? [f] : [], follow(), listNow(), any); }   // walking → the walk words + the offered choice + the any-time words (changing topic = "stop" first)
       return speechTerms().concat(any, extra(), A.letterOffer ? ['yes', 'no'] : []);
     }
     async function refresh() { if (o.engine && !A.native && A.phase === 'listening' && o.engine.setPhrases) { var p = phrasesNow(); await o.engine.setPhrases(p); log('§NL_VOICE phrases n=' + p.length + ' set=true turn'); } }
@@ -183,7 +184,9 @@
     var DO_WORDS = /^(open|new|run|show|select|isolate|hide|go|start|reset|close|print|export|share|turn|set)\b/i;
     function parts(item) { var m = /^(\S+)\s+([\s\S]+)$/.exec(String(item == null ? '' : item)); return m && DO_WORDS.test(item) ? { verb: m[1], name: m[2] } : null; }
     function cap(t) { t = String(t); return t.charAt(0).toUpperCase() + t.slice(1); }
+    function offerOf(item) { return core.offerOf ? core.offerOf(item) || null : null; }   // HUD Step 1d follow-up (NLP_GUIDED_CATEGORIES.md): a core may own the line of ONE offer ("Do you want to walk there?") and keep its item out of the recogniser (spoken:false) — an optional hook
     function offerLine(item, prev, first) {
+      var oo = offerOf(item); if (oo && oo.line) return oo.line;
       var s = String(item), p = parts(s); if (o.mut === 'longOffers') first = true;   // W-NL-WALK's red control only
       if (first || (prev != null && String(prev) === s)) {
         if (p && /^new$/i.test(p.verb)) return 'Do you want to create a new ' + p.name + '?';
@@ -301,11 +304,12 @@
       if (A.letterOffer) { A.letterOffer = false; if (!unk && w1 === 'yes') { await lettersStart(); return { kind: 'letters-start' }; } A.letterDeclined = true; log('§NL_VOICE letters declined heard=' + JSON.stringify(heard)); if (!unk && w1 === 'no') return { kind: 'letters-declined' }; }
       if (A.number) return unk ? miss('unk', heard) : numberHeard(w1, heard);
       if (unk) return miss('unk', heard);
-      if (A.walk && WALK_WORDS.indexOf(plain) >= 0) { var ww = plain, wm = o.mut === 'nextAsYes' && ww === 'next' ? 'yes' : (WALK_ALIAS[ww] || ww); ok(); log('§NL_VOICE walk heard ' + JSON.stringify(ww) + (wm !== ww ? ' as ' + JSON.stringify(wm) : '')); await walkHeard(wm); return { kind: 'walk', word: ww }; }
+      if (A.walk && WALK_WORDS.indexOf(plain) >= 0 && !(plain === 'next' && listNow().indexOf('next') >= 0 && o.mut !== 'nextIsNo')) {   // a LIST word wins over the walk's alias: "next" frames the next clash row, it is not the walk's "no"
+         var ww = plain, wm = o.mut === 'nextAsYes' && ww === 'next' ? 'yes' : (WALK_ALIAS[ww] || ww); ok(); log('§NL_VOICE walk heard ' + JSON.stringify(ww) + (wm !== ww ? ' as ' + JSON.stringify(wm) : '')); await walkHeard(wm); return { kind: 'walk', word: ww }; }
       if (plain === 'stop') { log('§NL_VOICE stop (no offers running)'); return { kind: 'stop-idle' }; }   // D8: "stop" ends the offers only, the mic stays on, no hint
       if (plain === 'thanks' || plain === 'thank you') { ok(); log('§NL_VOICE thanks'); walkEnd('thanks'); stop(); await endMic('thanks'); return { kind: 'thanks' }; }
       if (VOCAB.sound.indexOf(w1) >= 0) { ok(); return soundHeard(w1); }
-      if (ANYTIME_ASK[plain]) { ok(); walkEnd('any-time'); if (plain === 'menu') A.offered = null;   // Menu = a new context: every offer may be made again
+      if (ANYTIME_ASK[plain] && !(MOMENT_DEAF.indexOf(plain) >= 0 && momentNow() && o.mut !== 'clearResets')) { ok(); walkEnd('any-time'); if (plain === 'menu') A.offered = null;   // Menu = a new context: every offer may be made again
         log('§NL_VOICE anytime ' + plain + ' -> ' + JSON.stringify(ANYTIME_ASK[plain])); await runTerm(ANYTIME_ASK[plain]); return { kind: 'ran', term: ANYTIME_ASK[plain], word: plain }; }
       if (plain === 'number' && extra().indexOf('number') >= 0) { A.number = true; ok(); log('§NL_VOICE number start'); onState({ kind: 'number' }); await lineSay('numberGo'); return { kind: 'number-start' }; }
       var t = exact(heard); if (t == null) t = strict(heard);
