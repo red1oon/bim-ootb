@@ -178,11 +178,12 @@
     function cancelSpeech() { try { if (o.cancelSpeech) o.cancelSpeech(); else if (say && say.cancel) say.cancel(); } catch (e) { /* none */ } }
     // ── G18 (5) rule 5: the walk — "Do you wish to <choice>?" one at a time, a listening pause after each; "no" = next, "yes" = run it, an exact term = run that,
     //    "stop" = end, "more" = the next 3, "repeat" / "back" = this / the previous one. Half-duplex: the recogniser hears only in the pauses (A.muted while speaking). ──
-    function walkEnd(why) { if (!A.walk) return; clearTimeout(A.walk.timer); log('§NL_VOICE walk end ' + why); A.walk = null; refresh().catch(function () {}); armSilence(); }
+    function walkEnd(why) { if (!A.walk) return; clearTimeout(A.walk.timer); log('§NL_VOICE walk end ' + why); A.walk = null; if (why === 'stop' && core.walkStopped) core.walkStopped();   // the core's own chain (Find's Menu) ends with the person's "stop"
+      refresh().catch(function () {}); armSilence(); }
     async function walkSay() {
       var W = A.walk; if (!W) return; clearTimeout(W.timer);
       if (W.i >= W.list.length) { walkEnd('list done'); return; }
-      if (W.i > 0 && W.i % WALK_ROUND === 0 && !W.moreAsked) { W.moreAsked = true; await speak(W.list.length > W.i ? (o.mut === 'longOffers' ? 'Or say more.' : 'More?') : ''); if (A.held) return; W.timer = setTimeout(function () { walkEnd('no reply'); }, WALK_WAIT * 2); return; }   // compact: "Or say more." → "More?" (§G18 (4b) follow-up rule 1)
+      if (W.rounds !== false && W.i > 0 && W.i % WALK_ROUND === 0 && !W.moreAsked) { W.moreAsked = true; await speak(W.list.length > W.i ? (o.mut === 'longOffers' ? 'Or say more.' : 'More?') : ''); if (A.held) return; W.timer = setTimeout(function () { walkEnd('no reply'); }, WALK_WAIT * 2); return; }   // compact: "Or say more." → "More?" (§G18 (4b) follow-up rule 1)
       W.moreAsked = false; var item = W.list[W.i];
       await speak(offerLine(item, W.last, !W.spoken)); W.spoken = true; W.last = item; if (A.offered) A.offered[item] = 1; log('§NL_VOICE walk ask ' + (W.i + 1) + '/' + W.list.length + ' ' + JSON.stringify(item));
       if (A.walk !== W) return;
@@ -212,20 +213,24 @@
     function contextNow() { var k = core.contextKey ? core.contextKey() : null; if (A.offered == null) { A.offered = {}; A.ctxKey = k; return; } if (k !== A.ctxKey) { if (Object.keys(A.offered).length) log('§NL_VOICE offers reset context=' + JSON.stringify(k)); A.offered = {}; A.ctxKey = k; } }
     function walk(list, fresh) { return walk1(list, fresh); }
     // (o.mut 'noOfferMemory' = W-ERP-TALK's red control: the facade's own re-offer rule must stay visible)
+    // a CHAIN (core.offerOf(item).chain: Find's Menu, one leading question after another) has no "More?" rounds: "no" / "next" / "more" all go to the next item, so "yes" can never run an item that was not offered
     async function walk1(list, fresh) {
       list = (list || []).filter(Boolean); walkEnd('restart'); if (!list.length || !canSpeak()) return false;
       if (!fresh) { contextNow(); var n0 = list.length; list = list.filter(function (t) { return o.mut === 'noOfferMemory' || !A.offered[t]; }); if (list.length < n0) log('§NL_VOICE walk skip already-offered=' + (n0 - list.length) + ' of ' + n0); if (!list.length) return false; }
-      A.walk = { list: list, i: 0, timer: 0 }; log('§NL_VOICE walk start n=' + list.length); await refresh().catch(function () {}); walkSay(); return true;
+      A.walk = { list: list, i: 0, timer: 0, rounds: !(offerOf(list[0]) || {}).chain }; log('§NL_VOICE walk start n=' + list.length); await refresh().catch(function () {}); walkSay(); return true;
     }
     async function walkHeard(w) {   // a walk word, heard while walking; returns true when handled
       var W = A.walk; if (!W) return false; clearTimeout(W.timer);
+      if (w === 'more' && W.rounds === false) w = 'no';
       if (w === 'no' && o.mut === 'runOnNo') { var mi = W.list[W.i]; walkEnd('mut'); await runTerm(mi); return true; }   // W-NL-WALK's red control only
-      if (w === 'no') { W.i++; W.moreAsked = W.i % WALK_ROUND === 0 ? false : W.moreAsked; walkSay(); return true; }
+      if (w === 'no') { W.i++; W.moreAsked = W.rounds !== false && W.i % WALK_ROUND === 0 ? false : W.moreAsked; walkSay(); return true; }
       if (w === 'more') { W.i = W.moreAsked ? W.i : Math.min(W.list.length, (Math.floor(W.i / WALK_ROUND) + 1) * WALK_ROUND); W.moreAsked = true; walkSay(); return true; }   // moreAsked: the round's 'Or say more.' is answered — speak the next choice, not the prompt again (W-NL-WALK W7)
       if (w === 'repeat') { walkSay(); return true; }
       if (w === 'back') { W.i = Math.max(0, W.i - 1); W.moreAsked = false; walkSay(); return true; }
       if (w === 'stop') { walkEnd('stop'); return true; }
-      if (w === 'yes') { var item = W.list[Math.min(W.i, W.list.length - 1)]; walkEnd('yes'); log('§NL_VOICE walk yes ' + JSON.stringify(item)); await runTerm(item); return true; }
+      if (w === 'yes') { var item = W.list[Math.min(W.i, W.list.length - 1)]; walkEnd('yes'); log('§NL_VOICE walk yes ' + JSON.stringify(item));
+        var oy = offerOf(item); if (oy && oy.gate && core.consequenceOf && core.consequenceOf(item) === 'final') { A.pending = item; log('§NL_VOICE confirm pending ' + JSON.stringify(item) + ' (walk yes)'); await speak('Say yes to run ' + (core.gateName ? core.gateName(item) : item)); onState({ kind: 'confirm', term: item }); return true; }   // an offer whose feature is FINAL (Share, Export, Open) meets the same closed "Say yes to run X" gate a spoken name does
+        await runTerm(item); return true; }
       return false;
     }
     async function runTerm(t) {   // run a list term and speak its reply; in the pill state the walk goes on from the new turn
@@ -324,7 +329,8 @@
       if (VOCAB.sound.indexOf(w1) >= 0) { ok(); return soundHeard(w1); }
       if (ANYTIME_ASK[plain] && !(MOMENT_DEAF.indexOf(plain) >= 0 && momentNow() && o.mut !== 'clearResets')) { ok(); walkEnd('any-time'); if (plain === 'menu') A.offered = null;   // Menu = a new context: every offer may be made again
         log('§NL_VOICE anytime ' + plain + ' -> ' + JSON.stringify(ANYTIME_ASK[plain])); await runTerm(ANYTIME_ASK[plain]); return { kind: 'ran', term: ANYTIME_ASK[plain], word: plain }; }
-      if (plain === 'number' && extra().indexOf('number') >= 0) { A.number = true; ok(); log('§NL_VOICE number start'); onState({ kind: 'number' }); await lineSay('numberGo'); return { kind: 'number-start' }; }
+      if (plain === 'number' && extra().indexOf('number') >= 0 && !A.walk && !momentNow() && o.mut !== 'numberAnywhere') {   // owner 2026-12-07 (NL_VOICE.md Part D "number only in Find"): the word starts the digit mode ONLY in the idle Find moment, where a record is given by its number — never while a walk / offer / closed moment is the moment
+         A.number = true; ok(); log('§NL_VOICE number start'); onState({ kind: 'number' }); await lineSay('numberGo'); return { kind: 'number-start' }; }
       var t = exact(heard); if (t == null) t = strict(heard);
       if (t == null && core.openTerm) { t = core.openTerm(heard) || null; if (t != null) log('§NL_VOICE open ' + JSON.stringify(heard) + ' -> ' + JSON.stringify(t)); }   // §G18 (9)(c) follow-up 2 rule 2: the app's own open vocabulary (ERP: "number <digits>" -> #<digits>)
       if (t != null && momentNow() && momentNow().indexOf(t) < 0 && o.mut !== 'momentAnyTerm') { log('§NL_VOICE moment refuses ' + JSON.stringify(t) + ' (not a word of this moment)'); t = null; }

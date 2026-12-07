@@ -2083,9 +2083,12 @@ function setupPanels(A) {
     // §FLY_TO_NAVIGATE (2026-07-18, user ask): Fly Tour is camera navigation, not inspection — moved
     // from Inspect to Navigate. id/key/fn/isActive on the shared 'fly' entry above are unchanged;
     // this only changes which drawer lists it.
-    var _navigateDrawer = _buildMasterDrawer('navigate', 'Navigate', ['find', 'roleFilter', 'worldhist', 'docHist', 'home', 'walk', 'missions', 'fly', 'dlodnav']);
-    var _inspectDrawer  = _buildMasterDrawer('inspect',  'Inspect',  ['measure', 'roadstd', 'roadreport', 'ew', 'rw', 'clash', 'xray', 'section', 'tm', 'report', 'issues']);
-    var _camviewDrawer  = _buildMasterDrawer('camview',  'Camera / View', ['precision', 'cam-reset', 'cam-pivot', 'gi-preview']);
+    var _drawerIds = { navigate: ['find', 'roleFilter', 'worldhist', 'docHist', 'home', 'walk', 'missions', 'fly', 'dlodnav'],
+      inspect: ['measure', 'roadstd', 'roadreport', 'ew', 'rw', 'clash', 'xray', 'section', 'tm', 'report', 'issues'], camview: ['precision', 'cam-reset', 'cam-pivot', 'gi-preview'] };
+    A.railMembers = function (id) { return (_drawerIds[id] || []).slice(); };   // Talk "Menu" (prompts/NLP_GUIDED_CATEGORIES.md "Menu opening round"): the features a drawer pill holds, so the second round does not offer a drawer whose items the opening round already offered
+    var _navigateDrawer = _buildMasterDrawer('navigate', 'Navigate', _drawerIds.navigate);
+    var _inspectDrawer  = _buildMasterDrawer('inspect',  'Inspect',  _drawerIds.inspect);
+    var _camviewDrawer  = _buildMasterDrawer('camview',  'Camera / View', _drawerIds.camview);
 
     // §1 Visual FX — extend the EXISTING Palette/sunglass panel (built earlier at
     // A._buildSunglassPanel(), before _actions existed — this runs AFTER, so it can reuse the
@@ -2728,6 +2731,7 @@ function setupPanels(A) {
     window._syncPillHighlights = _mainPill.sync;
     window.toggleMobilePill = _mainPill.toggle;
     window._mainPillActions = _mainPill.actions; // §S281: exposed for Help panel dynamic merge
+    A.railOnScreen = function () { return _mainPill.onScreen(); };   // Talk "Menu": the pills the rail shows now, in the order it shows them (saved order, else _defaultOrder)
 
     // §S7-INJECT — keep the 'sched4d' pill's hover title in step with which of its two states is
     // live, without waiting on the (one-shot) gate poll below: called once right after that poll

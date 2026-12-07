@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_af_ZA.xml"
   ],
-  "rows": 1155,
+  "rows": 1166,
   "translated": 1048,
-  "untranslated": 107
+  "untranslated": 118
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1164,13 +1164,24 @@
   "pill_missions": "Missies",
   "pillc_missions_1": "Kry die missies wat die hoofkantoor gestuur het",
   "pillc_missions_2": "Maak een oop om die take te begin",
+  "talk_menu_find": "Do you want to find something?",
+  "talk_menu_walk": "Do you want to walk the site?",
+  "talk_menu_fly": "Do you want to take a fly tour?",
+  "talk_menu_measure": "Do you want to measure?",
+  "talk_menu_clash": "Do you want to do clash analysis?",
+  "talk_menu_xray": "Do you want to see through walls?",
+  "talk_menu_issues": "Do you want to log an issue?",
+  "talk_menu_share": "Do you want to share?",
+  "talk_menu_save": "Do you want to save?",
+  "talk_menu_open": "Do you want to open a file?",
+  "talk_menu_named": "Do you want {name}?",
   "talk_please_wait": "Please wait.",
   "talk_tap_to_start": "Tap to start",
   "talk_paused": "Paused",
   "talk_paused_hint": "Paused: another window is listening. Touch this window to talk."
  },
  "tables": {
-  "AD_Message": 1002,
+  "AD_Message": 1013,
   "BIM_Element": 153
  },
  "terms": [

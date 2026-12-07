@@ -14,7 +14,7 @@
 
   // bim-ootb lane spec L4.2: @LAYER=<name>,<type> - the rule types the reader of each view accepts (+ dims / grid: qualify settings, 'ignore' for the readers)
   var LAYER_TYPES = {
-    PLAN: ['wall', 'wallline', 'slab', 'component', 'opening', 'glazing', 'ignore'],   // Dxf2Bim validateMap TYPES (the plan reader's own check)
+    PLAN: ['wall', 'wallline', 'slab', 'component', 'opening', 'glazing', 'space', 'ignore'],   // 'space' = rooms (§L52, read by Dxf2Stair.rooms, ignored by the plan reader); Dxf2Bim validateMap TYPES (the plan reader's own check)
     ELEV: ['elevwall', 'elevdoor', 'glazing', 'levelline', 'ignore'],                  // Dxf2Elev.elevWallRects / elevClusters('glazing'|'elevdoor'), Dxf2Shell.levelLinesZ
     ROOF: ['roof', 'glazing', 'ignore'],                                               // Dxf2Shell.roofPlan
     SECTION: ['sectslab', 'sectwall', 'roof', 'ignore'],                               // Dxf2Shell.sectionSlabs (+ L2.8 section walls)
@@ -240,7 +240,7 @@
   // (Dxf2Bim.matchRule: first match wins), so a stated rule overrides the configured set's rule for that layer and nothing else.
   function layerMap(desc) {
     if (!desc || !desc.layers || !desc.layers.length) return null;
-    return { version: 1, rules: desc.layers.map(function (q) { return { match: 'exact', pattern: q.layer, type: LAYER_TYPES.ANY.indexOf(q.type) >= 0 || LAYER_TYPES.BODY.indexOf(q.type) >= 0 ? 'ignore' : q.type }; }) };
+    return { version: 1, rules: desc.layers.map(function (q) { return { match: 'exact', pattern: q.layer, type: LAYER_TYPES.ANY.indexOf(q.type) >= 0 || LAYER_TYPES.BODY.indexOf(q.type) >= 0 || q.type === 'space' ? 'ignore' : q.type }; }) };
   }
   function withLayers(map, desc) {
     var lm = layerMap(desc); if (!lm) return map;

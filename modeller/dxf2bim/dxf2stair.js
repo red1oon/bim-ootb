@@ -131,5 +131,31 @@
     });
     return out;
   }
-  return { build: build, outline: outline, voids: voids, LAYER: LAYER, VOID_LAYER: VOID_LAYER, facet: facet };
+  // §L52 rooms: a closed ring on A-AREA (or a layer the sheet types `space`) + the text lines inside it on that layer. The sheet names the room; nothing is named here.
+  var ROOM_LAYER = 'A-AREA', AREA_LINE = /^[\d\s.,]+(m2|m²|m\^2|qm)?$/i;
+  function textLines(e) {
+    return String(e.text || '').replace(/\\U\+([0-9A-Fa-f]{4})/g, function (m, h) { return String.fromCharCode(parseInt(h, 16)); }).replace(/\\P/g, '\n')
+      .replace(/\\[A-Za-z][^;\\]*;/g, '').replace(/[{}]/g, '').split('\n').map(function (t) { return t.trim(); }).filter(function (t) { return t && !AREA_LINE.test(t); });
+  }
+  function rooms(entities, K, layers) {
+    var on = [ROOM_LAYER].concat(layers || []), rings = [], texts = [];
+    (entities || []).forEach(function (e) {
+      if (on.indexOf(e.layer) < 0) return;
+      if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && e.shape && e.vertices && e.vertices.length >= 3) {
+        var r = facet(e.vertices.map(function (v) { return { x: v.x * K, y: v.y * K, bulge: v.bulge || 0 }; }), true, 0.005).map(function (p) { return [r6(p.x), r6(p.y)]; }), a = Math.abs(ringArea(r));
+        if (a > EPS) rings.push({ ring: r, area: a, lines: [] });
+      } else if (e.type === 'TEXT' || e.type === 'MTEXT') { var q = e.startPoint || e.position; if (q) textLines(e).forEach(function (t, i) { texts.push({ t: t, x: q.x * K, y: q.y * K, i: i }); }); }
+    });
+    var bySize = rings.slice().sort(function (a, b) { return a.area - b.area; });
+    texts.sort(function (a, b) { return b.y - a.y || a.i - b.i || a.x - b.x; }).forEach(function (t) { var g = bySize.filter(function (o) { return inRing([t.x, t.y], o.ring); })[0]; if (g) g.lines.push(t.t); });
+    var out = [], unnamed = 0, nonRect = 0;
+    rings.forEach(function (g) {
+      if (!g.lines.length) { unnamed++; return; }
+      var xs = g.ring.map(function (p) { return p[0]; }), ys = g.ring.map(function (p) { return p[1]; }), box = [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
+      if (g.area < 0.99 * (box[2] - box[0]) * (box[3] - box[1])) nonRect++;
+      out.push({ name: g.lines.join('/'), ring: g.ring, box: box, area: r6(g.area) });
+    });
+    return { rings: rings.length, rooms: out, unnamed: unnamed, nonRect: nonRect };
+  }
+  return { build: build, outline: outline, voids: voids, rooms: rooms, LAYER: LAYER, VOID_LAYER: VOID_LAYER, ROOM_LAYER: ROOM_LAYER, facet: facet };
 });

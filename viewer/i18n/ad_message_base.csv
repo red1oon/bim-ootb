@@ -1006,7 +1006,18 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001149,pill_missions,Missions,I
 1001150,pillc_missions_1,Get the missions HQ sent,I
 1001151,pillc_missions_2,Open one to start the tasks,I
-1001152,talk_please_wait,Please wait.,I
-1001153,talk_tap_to_start,Tap to start,I
-1001154,talk_paused,Paused,I
-1001155,talk_paused_hint,Paused: another window is listening. Touch this window to talk.,I
+1001152,talk_menu_find,Do you want to find something?,I
+1001153,talk_menu_walk,Do you want to walk the site?,I
+1001154,talk_menu_fly,Do you want to take a fly tour?,I
+1001155,talk_menu_measure,Do you want to measure?,I
+1001156,talk_menu_clash,Do you want to do clash analysis?,I
+1001157,talk_menu_xray,Do you want to see through walls?,I
+1001158,talk_menu_issues,Do you want to log an issue?,I
+1001159,talk_menu_share,Do you want to share?,I
+1001160,talk_menu_save,Do you want to save?,I
+1001161,talk_menu_open,Do you want to open a file?,I
+1001162,talk_menu_named,Do you want {name}?,I
+1001163,talk_please_wait,Please wait.,I
+1001164,talk_tap_to_start,Tap to start,I
+1001165,talk_paused,Paused,I
+1001166,talk_paused_hint,Paused: another window is listening. Touch this window to talk.,I
