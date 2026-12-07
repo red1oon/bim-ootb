@@ -63,6 +63,27 @@ function setupWalk(A) {
     document.getElementById('walk-anchor-prompt').style.display = 'none';
   };
 
+  // HUD Step 1d (bim-compiler prompts/HUD_GLASSES_CUES.md "Step 1d addendum" + "addendum 2"): RE-CALIBRATE a running walk at a given door. o = { x, y, z (IFC floor metres), facingDeg (IFC +Y clockwise), door (guid), why }.
+  // The walk's own baseline code, not a second calibrator: the camera goes to the door at eye height facing in, _walkQDoor = that facing, the baseline is dropped (the next compass reading = "facing in at
+  // this door", §WALK_BASELINE) and the walk is locked again (_walkUnlocked = false), the step count restarts, the walk trace restarts. Returns the log fields, or null when not walking.
+  // READ THE LOG: §WALK_RECAL door=<guid> facingDeg= offsetDeg= steps=0 why=
+  A.walkRecalibrate = function(o) {
+    if (!A.walkModeActive || !o || !isFinite(o.x) || !isFinite(o.y) || !isFinite(o.facingDeg)) return null;
+    var t = A.ifc2three(o.x, o.y, isFinite(o.z) ? o.z : 0), h = o.facingDeg * Math.PI / 180, ey = t.y + A.WALK_EYE_HEIGHT;
+    A.camera.position.set(t.x, ey, t.z);
+    A.camera.rotation.reorder('YXZ');
+    A.camera.lookAt(t.x + Math.sin(h) * 3, ey, t.z - Math.cos(h) * 3);   // IFC (dx, dy) = (sin h, cos h) -> three (x, -z)
+    A.controls.target.set(t.x + Math.sin(h) * 3, ey, t.z - Math.cos(h) * 3);
+    A._walkQDoor = A.camera.quaternion.clone();
+    A._walkBaselineAlpha = null; A._walkUnlocked = false; A.walkStepCount = 0;
+    if (A._walkDeviceEvent && typeof A.walkOrientTick === 'function') A.walkOrientTick();   // the latest compass reading IS "facing in at this door": take the baseline now (§WALK_BASELINE), the camera stays frozen on the door view
+    var off = A._walkAlphaOffset == null ? 0 : A._walkAlphaOffset * 180 / Math.PI; A._walkRecalCount = (A._walkRecalCount || 0) + 1;
+    _trace.i = 0; _trace.lastYaw = null; _walkTraceMark('recal');   // the trace restarts (as _walkTraceStart does), marked recal
+    A.status.textContent = (typeof _TRL!=='undefined'&&_TRL.ui_drivethru_status||'Drive-Thru: {n} steps ({d}m)').replace('{n}', 0).replace('{d}', '0.0');
+    console.log('§WALK_RECAL door=' + (o.door || '') + ' facingDeg=' + o.facingDeg.toFixed(1) + ' offsetDeg=' + off.toFixed(1) + ' steps=0 baseline=' + (A._walkBaselineAlpha === null ? 'pending' : 'taken') + ' why=' + (o.why || 'yes') + ' n=' + A._walkRecalCount);
+    return { door: o.door || null, facingDeg: o.facingDeg, offsetDeg: off, steps: A.walkStepCount };
+  };
+
   A.setWalkAnchor = function() {
     document.getElementById('walk-anchor-prompt').style.display = 'none';
 
