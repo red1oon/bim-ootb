@@ -112,7 +112,7 @@
       '#erp-talk-pill{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;padding:3px 10px;border:1px solid var(--idmp-border,#c9d1d9);border-radius:999px;background:transparent;color:inherit;font:12px inherit;cursor:pointer}' +
       '#erp-talk-pill svg{width:14px;height:14px}#erp-talk-pill .wave{display:inline-flex;align-items:center;gap:2px;height:16px}' +
       '#erp-talk-pill .wave i{display:block;width:3px;height:16px;border-radius:2px;background:#8a949e;transform:scaleY(.2);will-change:transform}' +
-      '#erp-talk-pill.listening{border-color:#1a73e8}#erp-talk-pill.listening .wave i{background:#1a73e8}#erp-talk-spk{background:none;border:0;padding:0 0 0 4px;color:inherit;cursor:pointer;display:inline-flex}' +
+      '#erp-talk-pill.paused{opacity:.65;border-style:dashed}#erp-talk-pill.listening{border-color:#1a73e8}#erp-talk-pill.listening .wave i{background:#1a73e8}#erp-talk-spk{background:none;border:0;padding:0 0 0 4px;color:inherit;cursor:pointer;display:inline-flex}' +
       '#erp-talk-line{margin:0 0 6px;font-size:12px;color:#5f6b76;min-height:0}#erp-talk-line:empty{display:none}#erp-talk-line.warn{color:#b26a00}' +
       '#erp-talk-list{margin:0 0 6px;border:1px solid var(--idmp-border,#c9d1d9);border-radius:4px;max-height:230px;overflow:auto}#erp-talk-list:empty{display:none}' +
       '#erp-talk-list .r{display:flex;align-items:center;gap:6px;padding:3px 6px;font-size:12px;cursor:pointer}#erp-talk-list .r.sel,#erp-talk-list .r:hover{background:var(--idmp-hover,rgba(10,10,30,.06))}' +
@@ -230,7 +230,8 @@
       close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line ("Closing everything."), no "Tap Talk" hint (NL_VOICE D8); 2.2 s so it is heard
     W.__erpTalk = { facade: F, voice: function () { return vc; } };
     function listening() { var s = vc && vc.state ? vc.state() : null; return !!(s && s.phase === 'listening'); }
-    function wave(t) { raf = 0; var on = listening(); pill.classList.toggle('listening', on); $('erp-talk-txt').textContent = on ? 'Listening' : 'Talk';
+    function pausedNow() { var s = vc && vc.state ? vc.state() : null; return !!(s && s.phase === 'paused'); }   // nl/voice.js §TALK_LISTENER: another window is the listener
+    function wave(t) { raf = 0; var on = listening(); pill.classList.toggle('listening', on); $('erp-talk-txt').textContent = on ? 'Listening' : pausedNow() ? 'Paused' : 'Talk'; pill.classList.toggle('paused', pausedNow()); pill.title = pausedNow() ? 'Paused: another window is listening. Touch this window to talk.' : pill.title;
       if (!on) { bars.forEach(function (b) { b.style.transform = 'scaleY(.2)'; }); return; }
       var lv = vc.level ? vc.level() : null;
       bars.forEach(function (b, i) { var k = calm ? 0.55 : lv != null ? 0.15 + 0.85 * Math.min(1, lv) * (0.55 + 0.45 * Math.abs(Math.sin(t / 140 + i * 0.9))) : 0.25 + 0.55 * Math.abs(Math.sin(t / 220 + i * 0.8)); b.style.transform = 'scaleY(' + k.toFixed(3) + ')'; });
@@ -249,7 +250,7 @@
     }
     function attachHold() { if (!pill.__hold && W.NLVoice && W.NLVoice.holdToTalk) pill.__hold = W.NLVoice.holdToTalk(pill, { get: function () { return vc; }, ensure: ensure }); }   // NL_VOICE Part D D7: press cuts the speech, hold listens, release sends
     spkEl.addEventListener('click', function (e) { e.stopPropagation(); try { W.localStorage.setItem('bim_nl_speaker_v1', spk() ? 'off' : 'on'); } catch (x) { /* private mode */ } paintSpk(); if (vc && !spk()) vc.walk([]); });
-    pill.addEventListener('click', function () { ensure().then(function (v) { var on = listening(); console.log('§ERP_TALK pill tap -> ' + (on ? 'stop' : 'start')); return Promise.resolve(on ? v.stop() : v.start()).then(kick, kick); }).catch(function (e) { console.log('§ERP_TALK voice_err ' + e.message); }); });
+    pill.addEventListener('click', function () { if (vc && vc.state && vc.state().justResumed) return; ensure().then(function (v) { var on = listening(); console.log('§ERP_TALK pill tap -> ' + (on ? 'stop' : 'start')); return Promise.resolve(on ? v.stop() : v.start()).then(kick, kick); }).catch(function (e) { console.log('§ERP_TALK voice_err ' + e.message); }); });
     // rule 4: a TYPED How To question is spoken while a voice session is on (the pill is Listening) and the speaker is on; with no session typing stays silent (extends NL_VOICE Part C rule 3)
     function typedSpeak(q) { var r = F.typed(q, { listening: !!vc && listening(), speaker: spk() }); if (r && r.spoken) vc.speak(r.text); }
     W.__erpTalk.typedSpeak = typedSpeak;

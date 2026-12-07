@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_bn_BD.xml"
   ],
-  "rows": 1162,
+  "rows": 1166,
   "translated": 1048,
-  "untranslated": 114
+  "untranslated": 118
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1174,10 +1174,14 @@
   "talk_menu_share": "Do you want to share?",
   "talk_menu_save": "Do you want to save?",
   "talk_menu_open": "Do you want to open a file?",
-  "talk_menu_named": "Do you want {name}?"
+  "talk_menu_named": "Do you want {name}?",
+  "talk_please_wait": "Please wait.",
+  "talk_tap_to_start": "Tap to start",
+  "talk_paused": "Paused",
+  "talk_paused_hint": "Paused: another window is listening. Touch this window to talk."
  },
  "tables": {
-  "AD_Message": 1009,
+  "AD_Message": 1013,
   "BIM_Element": 153
  },
  "terms": [
