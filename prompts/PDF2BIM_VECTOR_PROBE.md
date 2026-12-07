@@ -64,7 +64,7 @@ No usable NL / FR / Scandinavian catalogue was found.
 
 **Owner answers 2026-12-07:** (1) horizontal = yes, in this order; (2) Archon = leave until obtainable.
 
-**▶ NEXT, stated by the owner's own question 2026-12-07** (*"Are such material helping in our overall 2D conversion?"*): **only indirectly so far.** The catalogue gives the conversion a scale route for plan-only inputs, a measuring test on drawings the reader was not built on, defaults with sources (pitch, roof form, knee wall) and roof-template counts. But the catalogue reader only MEASURES (`hartl_rosetta.py` writes JSON, no DXF), and no catalogue plan has reached the Modeller. **So stop widening; prove the material in the conversion:** (a) **R5**: one Hartl + one Bien-Zenker plan → DXF → Modeller → Viewer DB, every non-drawn value a yellow default row, page witness passes (first find out whether `scan2dxf.py` can take a single marketing plan, or what the shortest emit path is: not tried); (b) the room-tracing fault Bien-Zenker exposed (§65 RESULT: rooms off both ways in 11 of 24 plans, 18 labels in no room) is a reader defect that R5 will hit too; (c) the two-maker defaults (pitch, knee wall) into the registry with sources. A third drawing office only if R5 shows a gap more styles would close. **Owner 2026-12-07: "Yes and MEP walker test too"** → §66: MEP walker test DONE on DE-1 (walker bug fixed, bim-ootb #3794); **M1 DONE 2026-12-07 (§67 RESULT), M2 DONE (bim-ootb DXF2BIM §L52: a named ring on `A-AREA` is a room; the walker places into it)**; ▶ NEXT = **T1 (§68) → R5a → R5b** (German room words, rooms → IfcSpace in the importer, BZ room tracing, catalogue wall tracer + emitter adapter, walk the converted catalogue houses).
+**▶ NEXT, stated by the owner's own question 2026-12-07** (*"Are such material helping in our overall 2D conversion?"*): **only indirectly so far.** The catalogue gives the conversion a scale route for plan-only inputs, a measuring test on drawings the reader was not built on, defaults with sources (pitch, roof form, knee wall) and roof-template counts. But the catalogue reader only MEASURES (`hartl_rosetta.py` writes JSON, no DXF), and no catalogue plan has reached the Modeller. **So stop widening; prove the material in the conversion:** (a) **R5**: one Hartl + one Bien-Zenker plan → DXF → Modeller → Viewer DB, every non-drawn value a yellow default row, page witness passes (first find out whether `scan2dxf.py` can take a single marketing plan, or what the shortest emit path is: not tried); (b) the room-tracing fault Bien-Zenker exposed (§65 RESULT: rooms off both ways in 11 of 24 plans, 18 labels in no room) is a reader defect that R5 will hit too; (c) the two-maker defaults (pitch, knee wall) into the registry with sources. A third drawing office only if R5 shows a gap more styles would close. **Owner 2026-12-07: "Yes and MEP walker test too"** → §66: MEP walker test DONE on DE-1 (walker bug fixed, bim-ootb #3794); **M1 DONE 2026-12-07 (§67 RESULT), M2 DONE (bim-ootb DXF2BIM §L52: a named ring on `A-AREA` is a room; the walker places into it)**; **T1 built, band NOT met (§68 RESULT)**; ▶ NEXT = **R5a** (read §69 first) **→ R5b** (German room words, rooms → IfcSpace in the importer, BZ room tracing, catalogue wall tracer + emitter adapter, walk the converted catalogue houses).
 
 **Catalogue status (R1-R7, the earlier plan; still the depth items for H4):**
 | # | Goal | Status |
@@ -102,7 +102,7 @@ No usable NL / FR / Scandinavian catalogue was found.
 9. **An instrument witness runs before the count.** R3's synthetic shapes failed three times before any plan was classed (§64.2a); a count from an untested instrument is not data.
 
 ### Where to read in the evidence trail (archive file above)
-Catalogue boost R1 / R3: **§64**; horizontal (style template, Bien-Zenker): **§65**; R5 design + MEP walker test: **§66**; German room words: **§67**, all in THIS file. Vector lane §1-§42 · scanned path §43-§56 (one command §44, Modeller §46, stair §50, stacked walls §51, owner's walks §52-§53, defaults §54, chimney §55) · catalogue + conventions §57, §57.2, §60-§62 · void / roof / gable / eave §58-§59.5, §63.
+Catalogue boost R1 / R3: **§64**; horizontal (style template, Bien-Zenker): **§65**; R5 design + MEP walker test: **§66**; German room words: **§67**; Bien-Zenker room tracing: **§68**; what R5a must emit: **§69**, all in THIS file. Vector lane §1-§42 · scanned path §43-§56 (one command §44, Modeller §46, stair §50, stacked walls §51, owner's walks §52-§53, defaults §54, chimney §55) · catalogue + conventions §57, §57.2, §60-§62 · void / roof / gable / eave §58-§59.5, §63.
 
 ---
 
@@ -251,3 +251,26 @@ Synthetic set now 8 shapes (RECT, L, U, T, Z, RECT+bump, U wide, RECT glazed) x 
 **Measured (`§INK`):** every one of the 33 Bien-Zenker plans draws its walls in blue (blue share of thick dark ink min 0.98); 0 of 101 Hartl plans does (0.00).
 **Rule:** wall ink colour is a STYLE constant: `plan_styles.json` entry field `wall_ink: {"blue_minus_red_min": 50}`. When a style states it, the wall mask is built from the dark ink of that colour only; OCR still reads the unfiltered page. A style without the field (Hartl) takes exactly the old path.
 **Witness (W-S65c re-run + guard):** Bien-Zenker run b3 against the band (single-label rooms median ≤ 3 %, ≥ 50 % within 5 %), judged-plan and label counts stated beside b2; the another-plan's-labels falsifier must stay far above; **Hartl run r10: 135 per-plan logs byte-identical to r9**. A band miss is reported as a miss: no threshold is tuned to it.
+
+### §68 RESULT (2026-12-07; logs `~/Projects/BienZenker/runs/b3.log` vs `b2.log`, `~/Projects/HartlHaus/runs/r10.log` vs `r9`)
+| single-label rooms, Bien-Zenker | before (b2) | after (b3) |
+|---|---|---|
+| plans judged | 27 / 33 | 28 / 33 |
+| rooms | 83 | 90 |
+| median area error | 10.1 % | **4.8 %** |
+| within 5 % | 38 (46 %) | 47 (52 %) |
+| another plan's labels (falsifier) | 50.8 % | 59.7 % |
+- **W-S65c still FAILS** (median bar ≤ 3 %; the ≥ 50 % within 5 % half is now met). Opening falsifiers still PASS.
+- **Hartl guard PASS:** 122 / 122 per-plan logs byte-identical to r9, `§HB_REGRESSION changed or lost: 0`.
+- **What is left is mostly the LABEL READ, not the tracing** (`§T1_SPLIT`, a diagnostic: the house page is a second printed copy, the measured area is never consulted): labels the page confirms n = 69, median **3.6 %**, 59 % within 5 %; labels not on the page n = 21, median 18.1 % (e.g. a printed 18.17 read as 13.37 for a room traced 17.72). Many labels are not read at all.
+- **Next for T1, untried:** OCR of the area labels (spaced capitals, labels on grey furniture fill), then re-judge. Do not filter by the page list to pass the band: that would be choosing reads by an answer key.
+
+## §69 R5a: WHAT A PLAN-ONLY HOUSE MUST EMIT (measured 2026-12-07; NOT started, no code)
+- **The gate (`dxf2qualify.js`)** blocks without: ≥ 1 `@VIEW=PLAN`, a `@VIEW=ROOF` sheet, and one `@VIEW=ELEV` sheet for EVERY face (`minX maxX minY maxY`), all with one `@SET`.
+- **Marks the public sample set carries** (`bim-ootb samples/german_house_scan`): plan `@UNITS @SET @VIEW @NAME @LEVEL @GRIDX @GRIDY` (+ `@SCHEDULE @TAG @HEADFRAME @WALLTOP`); elevation `@VIEW @FACE @HAXIS @ROOF @Z @GRIDH` with level lines and window rectangles; roof `@LEVEL @ROOF @PITCH @DEFAULT=building.type` with the outline, ridge and gable lines. Rooms = §L52 (`A-AREA` ring + name).
+- **The emitter** `raster_emit.py` (486 lines) reads DE-1's own work files (dimension-chain ticks, snapped wall traces). A catalogue plan has a mask, a scale and opening gaps, no chains.
+- **So R5a is three witnessed slices:** (a) a wall tracer: axis-aligned wall rectangles + openings from the §64 / §68 masks, witnessed against the traced room areas; (b) the emitter takes those with an explicit scale source and writes plan + roof + 4 elevations, every height a registry default row; (c) Modeller gate, Convert, page witness, then R5b = the walk.
+
+## §67 OPEN QUESTION — "Zimmer" (evidence for the owner's decision, `~/Projects/HartlHaus/runs/words1/zimmer.log`)
+Hartl plans, OCR: a bare "Zimmer" on 70 of 102 plans; 56 of those 70 also print "Bad" (4 of the 32 without "Zimmer"), 32 also "Schlafzimmer" (4 of 32), 0 print "Arbeitszimmer". So "Zimmer" sits on the sleeping floor beside the named bedroom. **Advice: type it BEDROOM** (one row; provenance names this evidence). Not added until the owner says.
+
