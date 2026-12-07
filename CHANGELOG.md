@@ -4,6 +4,13 @@ All notable, user-facing changes are batched here by [release-please](https://gi
 from our conventional-commit prefixes (`feat` → minor, `fix`/`docs` → patch, `feat!`/`BREAKING CHANGE` → major).
 The per-deploy build id (`erp/sw.js` `CACHE_VERSION` = `vNNN`) is separate — a cache-bust id, not a release.
 
+## [1.98.5](https://github.com/red1oon/bim-ootb/compare/v1.98.4...v1.98.5) (2026-12-07)
+
+
+### 📝 Documentation
+
+* licence notices (MIT + GPL-2.0 erp parts + third-party), README 2D scanned-house PoC section; public sanitised DE-1 sheets with how-to-prove guide (witness 12/12) ([#3784](https://github.com/red1oon/bim-ootb/issues/3784)) ([b7591f4](https://github.com/red1oon/bim-ootb/commit/b7591f4015b57243510d4e7f7ef93febb3ae0649))
+
 ## [1.98.4](https://github.com/red1oon/bim-ootb/compare/v1.98.3...v1.98.4) (2026-12-06)
 
 
