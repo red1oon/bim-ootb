@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_en_GB.xml"
   ],
-  "rows": 1151,
+  "rows": 1162,
   "translated": 10,
-  "untranslated": 1141
+  "untranslated": 1152
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1163,10 +1163,21 @@
   "ui_reply_gps_wait": "Getting your location…",
   "pill_missions": "Missions",
   "pillc_missions_1": "Get the missions HQ sent",
-  "pillc_missions_2": "Open one to start the tasks"
+  "pillc_missions_2": "Open one to start the tasks",
+  "talk_menu_find": "Do you want to find something?",
+  "talk_menu_walk": "Do you want to walk the site?",
+  "talk_menu_fly": "Do you want to take a fly tour?",
+  "talk_menu_measure": "Do you want to measure?",
+  "talk_menu_clash": "Do you want to do clash analysis?",
+  "talk_menu_xray": "Do you want to see through walls?",
+  "talk_menu_issues": "Do you want to log an issue?",
+  "talk_menu_share": "Do you want to share?",
+  "talk_menu_save": "Do you want to save?",
+  "talk_menu_open": "Do you want to open a file?",
+  "talk_menu_named": "Do you want {name}?"
  },
  "tables": {
-  "AD_Message": 998,
+  "AD_Message": 1009,
   "BIM_Element": 153
  },
  "terms": [

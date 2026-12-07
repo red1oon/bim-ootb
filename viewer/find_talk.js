@@ -96,9 +96,55 @@
     //   (2) once the route is shown (the page says so: o.walkThereOn): "move" / "go" = one Drive-Thru step, "reset" / "restart" = "Are you ready?" again; a closed word list (momentNow) — "go" is NOT a yes here,
     //   "reset" is NEVER the Reset Camera feature here, "clear" is no alias of it.
     var READY_LINE = 'Are you ready?', MAP_LINE = 'Map to walk there is displayed.', READY_TERM = 'walk ready', OFFER_LINE = 'Do you want to walk there?', OFFER_RE = /^walk there (\d+)#(\d+)$/, fseq = 0;   // fseq: counts framings, so a clash framed AGAIN (a tap, an ordinal, "back" to it) is a NEW offer for the voice's offer memory
+    // ── Menu opening round (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "Menu opening round — build spec (2026-12-07)"): "Menu" = a CHAIN of leading questions through the voice's OWN walk
+    //   (choicesNow = the remaining items, offerOf = each line, never in the recogniser). The opening round is THIS ONE table (no per-feature code); the second round is the rail's own on-screen order
+    //   (o.menuRail), minus what the opening round offered (a drawer is also covered when one of its items was offered). "yes" runs the feature's OWN handler (o.menuRun = the pill's fn).
+    var MENU_OPEN = [   // the owner's order and lines (2026-12-07); key = the viewer's AD_Message key (viewer/i18n), en = the in-code default
+      { id: 'find', key: 'talk_menu_find', en: 'Do you want to find something?', then: 'find' },
+      { id: 'walk', key: 'talk_menu_walk', en: 'Do you want to walk the site?' },
+      { id: 'fly', key: 'talk_menu_fly', en: 'Do you want to take a fly tour?' },
+      { id: 'measure', key: 'talk_menu_measure', en: 'Do you want to measure?' },
+      { id: 'clash', key: 'talk_menu_clash', en: 'Do you want to do clash analysis?', then: 'clash' },
+      { id: 'xray', key: 'talk_menu_xray', en: 'Do you want to see through walls?' },
+      { id: 'issues', key: 'talk_menu_issues', en: 'Do you want to log an issue?' },
+      { id: 'share', key: 'talk_menu_share', en: 'Do you want to share?', then: 'share' }],
+      MENU_OWN = { save: { key: 'talk_menu_save', en: 'Do you want to save?' }, open: { key: 'talk_menu_open', en: 'Do you want to open a file?' } },   // the second round's two lines that are not "Do you want <name>?"
+      MENU_RE = /^menu ([\w-]+)$/, menuOn = false, menuQuiet = false, menuItems = [], menuMap = {};   // menuOn: the chain is the moment · menuQuiet: a feature just ran, no offers follow · menuMap: id -> { line, name, consequence, then }
+    function msg(key, repl, dflt) { var t = o.msg ? o.msg(key, repl || null, dflt) : null; if (t == null) { t = dflt; Object.keys(repl || {}).forEach(function (k) { t = t.replace('{' + k + '}', repl[k]); }); } return t; }
+    function menuBuild() {
+      var items = [], map = {}, offered = {}, open = MENU_OPEN.slice(); if (o.mut === 'orderBroken') open.reverse();
+      function add(id, line, f, then) { map[id] = { id: id, line: line, name: f.name || id, consequence: f.consequence || 'safe', then: then || null }; items.push('menu ' + id); }
+      open.forEach(function (m) {
+        offered[m.id] = 1; var f = o.menuFeature ? o.menuFeature(m.id) : null;
+        if (!f || f.ok === false) { log('§FIND_TALK menu skip ' + m.id + ' reason=' + (f && f.reason || 'no-page')); return; }
+        add(m.id, msg(m.key, null, m.en), f, m.then);
+      });
+      var second = [], saved = items.length; (o.menuRail ? o.menuRail() : []).forEach(function (r) {
+        if (!r || offered[r.id] || (r.members || []).some(function (id) { return offered[id]; })) return;
+        var own = MENU_OWN[r.id]; add(r.id, own ? msg(own.key, null, own.en) : msg('talk_menu_named', { name: r.name }, 'Do you want {name}?'), r, null); second.push(r.id);
+      });
+      if (o.mut === 'secondFirst') items = items.slice(saved).concat(items.slice(0, saved));   // red control: the second round ahead of the opening round
+      map.last = { id: 'last', line: LAST_ONE, name: '', consequence: 'safe', then: null }; items.push('menu last');
+      menuItems = items; menuMap = map; log('§FIND_TALK menu chain opening=' + (saved) + ' second=' + second.length + ' ids=' + JSON.stringify(items.map(function (x) { return x.slice(5); })));
+    }
+    // "yes" to one item: that feature's OWN handler runs (find = Find open in Ask mode, clash = the §G18 (8) moment, share = the final gate), then the chain is over
+    async function menuTurn(q, id) {
+      var m = menuMap[id]; menuOn = false; follow = []; listOn = false; var none = { kind: 'info', q: q, text: '', sentence: null };
+      if (!m) { log('§FIND_TALK menu item stale ' + JSON.stringify(q)); return { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: [] }; }
+      if (id === 'last') { menuQuiet = true; log('§FIND_TALK menu last'); return none; }
+      if (m.consequence === 'final' && armed !== low(q) && o.mut !== 'menuNoGate') { armed = null; log('§FIND_TALK gate refused ' + JSON.stringify(q) + ' (no yes)'); return { kind: 'info', q: q, text: 'That needs a yes first: ' + m.name + '.' }; }
+      armed = null; lastAsked = { t: q, key: null }; log('§FIND_TALK menu yes ' + id + ' consequence=' + m.consequence);
+      if (m.then === 'clash') return await clashTurn(q, { t: 'clash' });
+      if (m.then === 'share') return await shareTurn(q, { t: 'share' });   // the Share pill's own handler (o.share = A.quickShare), behind the voice's "Say yes to run Share"
+      var r; running++; try { r = o.mut === 'menuNoRun' ? { ok: true } : (o.menuRun ? await o.menuRun(id) : { ok: false }); } finally { running--; }
+      if (m.then !== 'find') menuQuiet = true;   // a plain feature: it shows itself, nothing is offered after it; Find goes on with its own element questions
+      return none;
+    }
     // the ONE offer: while a clash of the list on screen is framed (o.listAt) and no route is being walked; the item is unique per row so the voice's offer memory never swallows the next clash's offer
     function offerItem() { if (o.mut === 'offerNotAsked' || !o.walkThere || wtOn() || !listActive() || !o.listAt) return null; var at = o.listAt(); return at == null ? null : 'walk there ' + at + '#' + fseq; }
-    function offerOf(item) { var m = OFFER_RE.exec(String(item || '')); return m ? { line: OFFER_LINE, spoken: false } : null; }
+    function offerOf(item) {
+      var mm = MENU_RE.exec(String(item || '')); if (mm) { var e = menuMap[mm[1]]; return e ? { line: e.line, spoken: false, chain: true, gate: e.consequence === 'final' && o.mut !== 'menuNoGate' } : null; }   // chain: no "More?" rounds; gate: "yes" raises the final "Say yes to run X"
+      var m = OFFER_RE.exec(String(item || '')); return m ? { line: OFFER_LINE, spoken: false } : null; }
     function wtOn() { if (wt && o.walkThereOn && !o.walkThereOn()) { wt = false; readyAsked = false; log('§FIND_TALK walk-there moment ended'); } return wt; }
     function wtTerms() { return wtOn() ? [{ t: 'move', wt: 'step' }, { t: 'go', wt: 'step' }, { t: 'reset', wt: 'reset' }, { t: 'restart', wt: 'reset' }] : []; }
     function listTerms() {
@@ -107,7 +153,7 @@
       var n = nr || (o.rowsOnScreen ? o.rowsOnScreen().length : 0); for (var i = 0; i < Math.min(n, ORD.length); i++) out.push({ t: ORD[i] + ' one', list: 'ord', n: i + 1 });
       return out;
     }
-    function listNow() { var sh = listActive() ? (o.terms() || []).filter(function (x) { return x && x.share; }) : []; return listTerms().concat(wtTerms(), sh).map(function (x) { return x.t; }); }   // + send / share: the clash moment's settled "Send = Share" (G18 (8)) stays valid while the walk-there offer is asked
+    function listNow() { if (menuOn) return o.mut === 'newWord' ? ['begin'] : []; var sh = listActive() ? (o.terms() || []).filter(function (x) { return x && x.share; }) : []; return listTerms().concat(wtTerms(), sh).map(function (x) { return x.t; }); }   // + send / share: the clash moment's settled "Send = Share" (G18 (8)) stays valid while the walk-there offer is asked
     function momentNow() { return wtOn() ? wtTerms().map(function (x) { return x.t; }) : null; }   // the closed list of the walk-there moments (nl/voice.js core.momentNow)   // the words valid at this moment even while the walk offers (nl/voice.js core.listNow)
     function termList() { return (o.terms() || []).concat(follow, listTerms(), wtTerms()).filter(function (x) { return x && x.t; }); }
     function followNow() { return follow.map(function (x) { return x.t; }); }
@@ -124,7 +170,7 @@
     // a COUNT answer (a plan with a carry the next question can follow up) opens the follow-up moment; nothing else does
     function isCount(ans) { return !!(ans && ans.plan && ans.plan.kind === 'count' && ans.plan.carry && ans.verdict !== 'INCONCLUSIVE'); }
     async function ask(q) {
-      q = String(q == null ? '' : q).trim(); if (!q) return null; var lq = low(q), kw = TC.keywordOf(q), cs;
+      q = String(q == null ? '' : q).trim(); if (!q) return null; var lq = low(q), kw = TC.keywordOf(q), cs; menuQuiet = false; if (menuOn && !MENU_RE.test(lq) && kw !== 'menu' && kw !== 'what') { menuOn = false; log('§FIND_TALK menu chain ended by ' + JSON.stringify(q)); }
       if (wtOn()) {   // the walk-there moment is checked BEFORE the keywords: "reset" here is "Are you ready?" again, never the Reset Camera feature
         if (lq === READY_TERM && readyAsked) return lastTurn = await readyTurn(q);
         if (wtTerm(lq) === 'step' && o.mut !== 'goAsYes') return lastTurn = await stepTurn(q);
@@ -136,8 +182,9 @@
       if (cs === 'disarmed') log('§FIND_TALK close disarmed');
       if (cs === 'armed') { log('§FIND_TALK close armed'); return lastTurn = { kind: 'info', q: q, text: TC.CLOSE_ARMED_TEXT }; }
       if (cs === 'go') { log('§FIND_TALK close go'); if (o.close) o.close(); return lastTurn = { kind: 'close', q: q, text: TC.CLOSE_GO_TEXT }; }
-      if (kw === 'menu') { wt = false; readyAsked = false; if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
-      if (kw === 'reset') { lastAsked = null; lastTurn = null; follow = []; listOn = false; wt = false; readyAsked = false; if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
+      var mi = MENU_RE.exec(lq); if (mi) return lastTurn = await menuTurn(q, mi[1]);
+      if (kw === 'menu') { wt = false; readyAsked = false; follow = []; listOn = false; menuBuild(); menuOn = menuItems.length > 1; if (o.showMenu) o.showMenu(); log('§FIND_TALK menu'); return lastTurn = { kind: 'info', q: q, text: 'Here is the menu.' }; }
+      if (kw === 'reset') { menuOn = false; lastAsked = null; lastTurn = null; follow = []; listOn = false; wt = false; readyAsked = false; if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
       if (kw === 'what') { var cn = choicesNow(), ch = cn.length ? cn : termList().map(function (x) { return x.t; }); return lastTurn = { kind: 'info', q: q, choices: ch, text: 'You can say a question about this building.' }; }
       if (low(q) === WALK_TERM && walkAsked) { walkAsked = false; log('§FIND_TALK walk leave yes'); if (o.walkAnswer) o.walkAnswer(o.mut !== 'walkNeverLeaves'); return lastTurn = { kind: 'info', q: q, text: 'Left walk mode.' }; }   // Augmented Display finding 1: the voice's yes to the app's own gate
       var x = termOf(q), prevFollow = follow, prevAsked = lastAsked;
@@ -245,11 +292,15 @@
       log('§FIND_TALK push cancelled'); return 'Not pushed.';
     }
     function sayOf(t) { return TC.sayOf(t); }
-    function consequenceOf(t) { var x = termOf(t); if (x && (x.erp || x.share) && o.mut !== 'noGate' && !(x.share && o.mut === 'sendNoGate')) { armed = low(x.t); return 'final'; } armed = null; return 'safe'; }
-    function gateName(t) { var x = termOf(t); return x && x.share ? 'Share' : t; }   // "send" asks "Say yes to run Share" (nl/voice.js core.gateName)
+    function consequenceOf(t) { var mm = MENU_RE.exec(low(t)); if (mm) { var e = menuMap[mm[1]]; if (e && e.consequence === 'final' && o.mut !== 'menuNoGate') { armed = low(t); return 'final'; } armed = null; return 'safe'; }
+      var x = termOf(t); if (x && (x.erp || x.share) && o.mut !== 'noGate' && !(x.share && o.mut === 'sendNoGate')) { armed = low(x.t); return 'final'; } armed = null; return 'safe'; }
+    function gateName(t) { var mm = MENU_RE.exec(low(t)); if (mm) { var e = menuMap[mm[1]]; return e && e.id === 'share' ? 'Share' : e ? e.name : t; }
+      var x = termOf(t); return x && x.share ? 'Share' : t; }   // "send" asks "Say yes to run Share" (nl/voice.js core.gateName)
     // the walk's list: the refusal's alternatives, else Find's own questions minus the one just answered and minus any that selects the SAME element set (W-NL-SAY Y6's rule)
     function choicesNow(n) {
       if (wtOn()) return [];
+      if (menuOn && o.mut !== 'elementsFirst') return menuItems.slice();   // the Menu chain: ALL remaining items (the voice's offer memory skips those already offered); "no" / "next" = the next one
+      if (menuQuiet) return [];
       var oi = offerItem(); if (oi) return [oi];   // the leading question: "Do you want to walk there?" (the clash moment's only offer)
       if (listActive() && o.mut !== 'walkNotSuppressed') return [];   // §G18 (8): while the clash list is the moment, "next" is a LIST word (not the walk's "no"): the walk's offers wait
       if (lastTurn && lastTurn.kind === 'refusal' && lastTurn.alts && lastTurn.alts.length) return lastTurn.alts.slice(0, n || 12);
@@ -264,7 +315,7 @@
       return { spoken: true, reason: why, text: TC.sayOf(turnOf(q, ans)) };
     }
     function contextKey() { return o.contextKey ? o.contextKey() : null; }   // nl/voice.js: the offers made are forgotten when this changes (Talk film finding 3)
-    return { S: S, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, gateName: gateName, listNow: listNow, momentNow: momentNow, offerOf: offerOf, offerNow: function () { return offerItem() !== null; }, framed: function () { fseq++; }, OFFER_LINE: OFFER_LINE, cancelOf: cancelOf, READY_LINE: READY_LINE, MAP_LINE: MAP_LINE,  KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
+    return { S: S, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, gateName: gateName, listNow: listNow, momentNow: momentNow, offerOf: offerOf, offerNow: function () { return offerItem() !== null; }, walkStopped: function () { if (menuOn) { menuOn = false; log('§FIND_TALK menu chain stopped'); } }, menuNow: function () { return menuOn; }, framed: function () { fseq++; }, OFFER_LINE: OFFER_LINE, cancelOf: cancelOf, READY_LINE: READY_LINE, MAP_LINE: MAP_LINE,  KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
   }
 
   // ── the page part: the Talk pill, the sizes, the bands (browser only) ──
@@ -465,8 +516,17 @@
     function walkStep() { if (!A.walkModeActive) return { steps: 0 }; A.walkStepCount++; A.advanceWalkStep(); return { steps: A.walkStepCount }; }
     function recalibrate() { var w = A._walkThere; if (!w || !w.entrance || !A.walkRecalibrate) return { ok: false }; var e = w.entrance, out = A.walkRecalibrate({ x: e.x, y: e.y, z: e.z, facingDeg: e.facingDeg, door: e.guid, why: 'yes' });
       w.idx = 0; A.hudDeviceLive = !!A.hudDevice; if (A.hudCueReset) A.hudCueReset(); return { ok: !!out }; }
+    // ── Menu opening round (page part; the facade holds the chain). The features are the rail's own registry (window._mainPillActions); "yes" runs the pill's OWN fn (A._pillRun), the same act as the finger tap ──
+    function pillOf(id) { var acts = W._mainPillActions || []; for (var i = 0; i < acts.length; i++) if (acts[i].id === id) return acts[i]; return null; }
+    function menuFeature(id) {
+      var a = pillOf(id); if (!a || typeof a.fn !== 'function') return { ok: false, reason: 'not-registered' };
+      if ((a.platform === 'mobile' && !W._isMobile) || (a.platform === 'desktop' && W._isMobile)) return { ok: false, reason: 'platform=' + a.platform };
+      return { ok: true, name: a.name || id, consequence: a.consequence || 'safe' };
+    }
+    function menuRail() { return (A.railOnScreen ? A.railOnScreen() : []).map(function (a) { return { id: a.id, name: a.name || a.id, consequence: a.consequence || 'safe', members: A.railMembers ? A.railMembers(a.id) : [] }; }); }
+    function menuRun(id) { if (id === 'find') { showMenu(); return { ok: true }; } if (A._pillRun) A._pillRun(id); return { ok: !!A._pillRun }; }   // Find is already the Menu's own panel: kept open in Ask mode
     var walkCb = null;   // the walk module's answer callback while its "Leave walk mode?" gate is up
-    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, listOpen: clashOpen, listRows: clashRows, listAt: clashAt, listFrame: clashFrame, rowsOnScreen: rowsOnScreen, share: share, walkThere: walkThere, walkStep: walkStep, recalibrate: recalibrate, glasses: function () { return !!A.hudDevice; }, walkThereOn: function () { return !!(A._walkThere && A.walkModeActive); }, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
+    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, listOpen: clashOpen, listRows: clashRows, listAt: clashAt, listFrame: clashFrame, rowsOnScreen: rowsOnScreen, share: share, walkThere: walkThere, walkStep: walkStep, menuFeature: menuFeature, menuRail: menuRail, menuRun: menuRun, msg: function (k, repl, d) { return typeof W._trl === 'function' ? W._trl(k, repl, d) : null; }, recalibrate: recalibrate, glasses: function () { return !!A.hudDevice; }, walkThereOn: function () { return !!(A._walkThere && A.walkModeActive); }, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
       clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
       close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line, no "Tap Talk" hint (NL_VOICE D8)
     W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive()); }, bands: function () { return bandCache; }, total: total };
