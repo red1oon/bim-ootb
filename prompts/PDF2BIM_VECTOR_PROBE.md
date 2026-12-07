@@ -64,7 +64,7 @@ No usable NL / FR / Scandinavian catalogue was found.
 
 **Owner answers 2026-12-07:** (1) horizontal = yes, in this order; (2) Archon = leave until obtainable.
 
-**▶ NEXT, stated by the owner's own question 2026-12-07** (*"Are such material helping in our overall 2D conversion?"*): **only indirectly so far.** The catalogue gives the conversion a scale route for plan-only inputs, a measuring test on drawings the reader was not built on, defaults with sources (pitch, roof form, knee wall) and roof-template counts. But the catalogue reader only MEASURES (`hartl_rosetta.py` writes JSON, no DXF), and no catalogue plan has reached the Modeller. **So stop widening; prove the material in the conversion:** (a) **R5**: one Hartl + one Bien-Zenker plan → DXF → Modeller → Viewer DB, every non-drawn value a yellow default row, page witness passes (first find out whether `scan2dxf.py` can take a single marketing plan, or what the shortest emit path is: not tried); (b) the room-tracing fault Bien-Zenker exposed (§65 RESULT: rooms off both ways in 11 of 24 plans, 18 labels in no room) is a reader defect that R5 will hit too; (c) the two-maker defaults (pitch, knee wall) into the registry with sources. A third drawing office only if R5 shows a gap more styles would close. **Owner 2026-12-07: "Yes and MEP walker test too"** → §66: MEP walker test DONE on DE-1 (walker bug fixed, bim-ootb #3794); **M1 DONE 2026-12-07 (§67 RESULT), M2 DONE (bim-ootb DXF2BIM §L52: a named ring on `A-AREA` is a room; the walker places into it)**; **T1 built, band NOT met (§68 RESULT)**; ▶ NEXT = **R5a** (read §69 first) **→ R5b** (German room words, rooms → IfcSpace in the importer, BZ room tracing, catalogue wall tracer + emitter adapter, walk the converted catalogue houses).
+**▶ NEXT, stated by the owner's own question 2026-12-07** (*"Are such material helping in our overall 2D conversion?"*): **only indirectly so far.** The catalogue gives the conversion a scale route for plan-only inputs, a measuring test on drawings the reader was not built on, defaults with sources (pitch, roof form, knee wall) and roof-template counts. But the catalogue reader only MEASURES (`hartl_rosetta.py` writes JSON, no DXF), and no catalogue plan has reached the Modeller. **So stop widening; prove the material in the conversion:** (a) **R5**: one Hartl + one Bien-Zenker plan → DXF → Modeller → Viewer DB, every non-drawn value a yellow default row, page witness passes (first find out whether `scan2dxf.py` can take a single marketing plan, or what the shortest emit path is: not tried); (b) the room-tracing fault Bien-Zenker exposed (§65 RESULT: rooms off both ways in 11 of 24 plans, 18 labels in no room) is a reader defect that R5 will hit too; (c) the two-maker defaults (pitch, knee wall) into the registry with sources. A third drawing office only if R5 shows a gap more styles would close. **Owner 2026-12-07: "Yes and MEP walker test too"** → §66: MEP walker test DONE on DE-1 (walker bug fixed, bim-ootb #3794); **M1 DONE 2026-12-07 (§67 RESULT), M2 DONE (bim-ootb DXF2BIM §L52: a named ring on `A-AREA` is a room; the walker places into it)**; **T1 built, band NOT met (§68 RESULT)**; R5a slice (a) built, **W2 FAILS (§70 RESULT)**; ▶ NEXT = **the thin separators of §70, then R5a slice (b) (§69) → R5b** (German room words, rooms → IfcSpace in the importer, BZ room tracing, catalogue wall tracer + emitter adapter, walk the converted catalogue houses).
 
 **Catalogue status (R1-R7, the earlier plan; still the depth items for H4):**
 | # | Goal | Status |
@@ -102,7 +102,7 @@ No usable NL / FR / Scandinavian catalogue was found.
 9. **An instrument witness runs before the count.** R3's synthetic shapes failed three times before any plan was classed (§64.2a); a count from an untested instrument is not data.
 
 ### Where to read in the evidence trail (archive file above)
-Catalogue boost R1 / R3: **§64**; horizontal (style template, Bien-Zenker): **§65**; R5 design + MEP walker test: **§66**; German room words: **§67**; Bien-Zenker room tracing: **§68**; what R5a must emit: **§69**, all in THIS file. Vector lane §1-§42 · scanned path §43-§56 (one command §44, Modeller §46, stair §50, stacked walls §51, owner's walks §52-§53, defaults §54, chimney §55) · catalogue + conventions §57, §57.2, §60-§62 · void / roof / gable / eave §58-§59.5, §63.
+Catalogue boost R1 / R3: **§64**; horizontal (style template, Bien-Zenker): **§65**; R5 design + MEP walker test: **§66**; German room words: **§67**; Bien-Zenker room tracing: **§68**; what R5a must emit: **§69**; wall tracer: **§70**, all in THIS file. Vector lane §1-§42 · scanned path §43-§56 (one command §44, Modeller §46, stair §50, stacked walls §51, owner's walks §52-§53, defaults §54, chimney §55) · catalogue + conventions §57, §57.2, §60-§62 · void / roof / gable / eave §58-§59.5, §63.
 
 ---
 
@@ -274,3 +274,24 @@ Synthetic set now 8 shapes (RECT, L, U, T, Z, RECT+bump, U wide, RECT glazed) x 
 ## §67 OPEN QUESTION — "Zimmer" (evidence for the owner's decision, `~/Projects/HartlHaus/runs/words1/zimmer.log`)
 Hartl plans, OCR: a bare "Zimmer" on 70 of 102 plans; 56 of those 70 also print "Bad" (4 of the 32 without "Zimmer"), 32 also "Schlafzimmer" (4 of 32), 0 print "Arbeitszimmer". So "Zimmer" sits on the sleeping floor beside the named bedroom. **Advice: type it BEDROOM**. **Owner 2026-12-07: "Yes, you may proceed."** ADDED: `ZIMMER` → BEDROOM, provenance `printed-room-words:de:whole-label` = it types the WHOLE label ("Zimmer", "Zimmer 2") and is never matched as a word inside a longer name (the evidence is about the bare word; "Arbeits-Zimmer" must not become a bedroom). W-DW-DEWORDS covers both.
 
+
+## §70 SPEC — R5a SLICE (a): THE WALL TRACER (§69; 2026-12-07; bars fixed before the first run)
+**Issue:** the catalogue reader has a wall MASK; a drawing sheet needs wall RECTANGLES and openings. Can the mask be turned into rectangles without losing the rooms?
+**Rule (`scripts/pdf2bim/plan_walls.py`, fed by `hartl_rosetta.py --masks=<file.npz>`; the flag changes no log line):**
+1. A wall pixel belongs to a HORIZONTAL wall when its horizontal run is longer than its vertical run, else to a VERTICAL one. Per direction, consecutive rows (columns) whose run ends differ by ≤ 2 px merge into one rectangle.
+2. An opening = a rectangle of bridged pixels (the reader's own bridge minus wall ink), kept when ≥ 0.1 m across the wall and ≥ 0.5 m along it; thinner bridges are artefacts, dropped and counted.
+3. Output in metres: walls `[x0,y0,x1,y1]`, openings the same plus `axis`; rooms traced by the reader pass through with their labels.
+**Witness W-S70 (over every JUDGED plan of both offices):**
+- **W1 cover:** rectangles hold ≥ 95 % of the wall ink and ≤ 10 % of their own area is not wall ink (median over plans).
+- **W2 rooms survive:** rooms re-traced from the rectangles + kept openings ONLY have the reader's own area within 3 % on ≥ 90 % of rooms (all plans pooled).
+- **W-F falsifier:** the same with the openings left out must lose rooms (reproduced share falls by half or more); a W2 that passes without openings proves nothing.
+- No judged plan or no room = VACUOUS. A miss is reported as a miss; bars are not moved.
+
+### §70 RESULT (2026-12-07; `~/Projects/HartlHaus/runs/r10/walls.log`, `~/Projects/BienZenker/runs/b3/walls.log`; per plan `walls/<plan>.json`)
+| W-S70 | Hartl (21 plans) | Bien-Zenker (28 plans) | bar |
+|---|---|---|---|
+| W1 wall ink held / excess (median) | 99.9 % / 0.1 % | 100.0 % / 0.1 % | ≥ 95 / ≤ 10 → **PASS** |
+| W2 rooms reproduced | 88.7 % of 106 | 70.8 % of 106 | ≥ 90 → **FAIL** |
+| W-F without openings | 0.0 % | 0.9 % | ≤ half → PASS |
+- **The wall rectangles lose nothing** (`§W2_DIAG`): with every bridged pixel kept, 103 / 106 and 106 / 106 rooms come back. **The miss is the opening filter:** bridges thinner than 0.1 m across the wall do separate rooms (with only the 0.5 m length test: 102 / 106 and 96 / 106).
+- **Not amended to pass:** a hairline bridge is not a door or a window; putting it on a sheet as one would be false. **Next:** name what those thin separators are on the drawing (overlay), then give them their own kind (a wall stub's continuation, or nothing) before the emitter slice (b).
