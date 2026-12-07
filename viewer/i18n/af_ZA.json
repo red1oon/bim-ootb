@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_af_ZA.xml"
   ],
-  "rows": 1151,
+  "rows": 1153,
   "translated": 1048,
-  "untranslated": 103
+  "untranslated": 105
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1163,10 +1163,12 @@
   "ui_reply_gps_wait": "Kry jou ligging…",
   "pill_missions": "Missies",
   "pillc_missions_1": "Kry die missies wat die hoofkantoor gestuur het",
-  "pillc_missions_2": "Maak een oop om die take te begin"
+  "pillc_missions_2": "Maak een oop om die take te begin",
+  "talk_please_wait": "Please wait.",
+  "talk_tap_to_start": "Tap to start"
  },
  "tables": {
-  "AD_Message": 998,
+  "AD_Message": 1000,
   "BIM_Element": 153
  },
  "terms": [

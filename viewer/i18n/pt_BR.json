@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_pt_BR.xml"
   ],
-  "rows": 1151,
+  "rows": 1153,
   "translated": 1144,
-  "untranslated": 7
+  "untranslated": 9
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1163,10 +1163,12 @@
   "ui_reply_gps_wait": "Obtendo sua localização…",
   "pill_missions": "Missões",
   "pillc_missions_1": "Receber as missões enviadas pela sede",
-  "pillc_missions_2": "Abra uma para começar as tarefas"
+  "pillc_missions_2": "Abra uma para começar as tarefas",
+  "talk_please_wait": "Please wait.",
+  "talk_tap_to_start": "Tap to start"
  },
  "tables": {
-  "AD_Message": 998,
+  "AD_Message": 1000,
   "BIM_Element": 153
  },
  "terms": [

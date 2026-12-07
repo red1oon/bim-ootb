@@ -26,10 +26,12 @@
     silence: "I didn't hear anything.", mic: 'The microphone is not available. You can type instead.',
     welcome: "You're welcome. Tap Talk when you want to speak again.", tapOff: 'Listening off. Tap Talk to speak again.', timeout: "I've stopped listening. Tap Talk to speak again.",
     sound_louder: 'Louder.', sound_louder_max: "That's as loud as I can go. Turn up your device volume.", sound_softer: 'Softer.', sound_softer_max: "That's as soft as I can go.",
-    sound_slower: 'Slower.', sound_slower_max: "That's as slow as I can go.", sound_faster: 'Faster.', sound_faster_max: "That's as fast as I can go.", numberGo: 'Say the number.'
+    sound_slower: 'Slower.', sound_slower_max: "That's as slow as I can go.", sound_faster: 'Faster.', sound_faster_max: "That's as fast as I can go.", numberGo: 'Say the number.', wait: 'Please wait.'
   };
   var FEW_LEFT = 3;                   // D6 "when a few names are left, the walk offers them": 3 (not owner-set)
   var SILENCE_MS = 8000, IDLE_STOP_MS = 30000, HOLD_MS = 250;   // D3 line 3 / D8 time-out / D7 hold: named constants, not owner-set
+  // §TALK_WAIT (prompts/NLP_GUIDED_CATEGORIES.md "Talk default ON on a phone + Please wait"): a wait the VOICE caused that is still running after WAIT_MS says "Please wait." once. Chosen from the measured turns (RESULT there).
+  var WAIT_MS = 1500;
   // D5: the confidence below which a recognised word is a miss. MEASURED 2026-12-06 on 646 correct words of Kokoro CLEAN synthetic speech (8 voices, US + UK) through the small model: the lowest was 0.541, so 0.54
   //   (nl/tests/witness_voice_pkg_vosk.js §VOICE_PKG_Q4; it fails if this constant stops matching the measurement). A FLOOR so correct words pass, not a filter of every error (under noise it refuses about a quarter of the
   //   wrong words). Synthetic speech is an upper bound: re-measure on real voices (NL_VOICE.md "Later"). null = not measured → never rejects.
@@ -59,7 +61,7 @@
     var walkWhen = o.walkWhen || function () { return false; };   // G18 (5) rule 5: walk the choices only when the panel is a pill (the screen is not there)
     var talkCore = o.talk || (root && root.TalkCore) || (typeof require === 'function' ? tryRequire() : null);
     var prefs = o.prefs || prefsFor(typeof localStorage !== 'undefined' ? localStorage : null), confMin = o.confMin != null ? o.confMin : CONF_MIN;   // Part D D4 (volume + speed, per device) · D5 (the threshold: a named constant, see its comment)
-    var timing = { silence: o.silenceMs != null ? o.silenceMs : SILENCE_MS, idleStop: o.idleStopMs != null ? o.idleStopMs : IDLE_STOP_MS, hold: o.holdMs != null ? o.holdMs : HOLD_MS };
+    var timing = { silence: o.silenceMs != null ? o.silenceMs : SILENCE_MS, idleStop: o.idleStopMs != null ? o.idleStopMs : IDLE_STOP_MS, hold: o.holdMs != null ? o.holdMs : HOLD_MS, wait: o.waitMs != null ? o.waitMs : WAIT_MS };
     var WALK_WAIT = o.walkWait != null ? o.walkWait : 2500,   /* 2.5 s: the film take found 1.6 s tight for a reply such as "show slabs" (recogniser final after the speech + silence) */ WALK_ROUND = 3, WALK_WORDS = VOCAB.answer.slice(), WALK_ALIAS = { next: 'no' };   // §G18 (9)(c) follow-up 2 rule 5: next = no for a walk choice ("go" = yes is HELD pending the owner: one consonant from "no"; a final gate stays closed: only "yes" runs it)
     var A = { phase: 'idle', reason: null, pending: null, rec: null, muted: false, walk: null, misses: 0, letterOffer: false, letters: null, number: false, held: false, holdWas: false, sil: 0, silOn: false, busy: 0, offered: null, ctxKey: null };
     // Part D D3 / D8: a line is SHOWN (onState 'line') and SPOKEN (when the speaker is on); the same words on every surface (LINES, below)
@@ -122,9 +124,17 @@
       A.phase = 'listening'; A.misses = 0; log('§NL_VOICE listening lang=' + lang + ' processLocally=' + rec.processLocally); onState({ kind: 'listening' }); armSilence();
       return true;
     }
+    // §TALK_WAIT — the ONE mechanism for "Please wait.": every wait the voice causes (a term's run through ask(), the model's load in prepare()) goes through here. After timing.wait ms, still pending, mic on (or the start
+    //   requested) -> the wait line is shown + spoken ONCE; the answer is returned only after that line ended (never interleaved). Every wrapped wait logs its ms, fast ones too (the measurement the threshold came from).
+    async function waiting(what, work, starting) {
+      var t0 = Date.now(), said = false, line = null, done = false, tm = null;
+      if (timing.wait > 0) { tm = setTimeout(function () { if (done || (!starting && A.phase !== 'listening')) return; said = true; line = lineSay('wait', o.waitLine).catch(function () {}); }, timing.wait); if (tm && tm.unref) tm.unref(); }
+      try { return await work(); }
+      finally { done = true; clearTimeout(tm); log('§TALK_WAIT ms=' + (Date.now() - t0) + ' said=' + said + ' what=' + JSON.stringify(what) + ' spoken=' + (said && !!canSpeak())); if (line) await line; }
+    }
     async function startEngine() {
       var E = o.engine, r;
-      try { r = await E.prepare({ onState: onState, log: log }); } catch (e) { return off('prepare-threw:' + (e && e.message || e)); }
+      try { r = await waiting('voice model', function () { return E.prepare({ onState: onState, log: log }); }, true); } catch (e) { return off('prepare-threw:' + (e && e.message || e)); }
       if (r !== true) return off(r || 'engine-not-ready');
       try { await E.start({ phrases: phrasesNow(), interim: function (t) { api.interim(t); }, final: function (t, words) { return api.final(t, words); }, error: function (c) { off('error:' + c); } }); }
       catch (e) { return off('start-threw:' + (e && e.message || e)); }
@@ -218,7 +228,7 @@
     }
     async function runTerm(t) {   // run a list term and speak its reply; in the pill state the walk goes on from the new turn
       A.busy++; pauseSil('busy'); var turn, say1 = null;
-      try { turn = await ask(t); say1 = turn && core.sayOf ? core.sayOf(turn) : null; } finally { A.busy--; A.silenced = false; }   // the app's own turn (a category select can take 12-60 s) is not the person's silence
+      try { turn = await waiting(t, function () { return ask(t); }); say1 = turn && core.sayOf ? core.sayOf(turn) : null; } finally { A.busy--; A.silenced = false; }   // the app's own turn (a category select can take 12-60 s) is not the person's silence
       if (say1) await speak(say1); else armSilence();
       onState({ kind: 'ran', term: t });
       if (turn && turn.confirm) { A.pending = turn.confirm; log('§NL_VOICE confirm pending ' + JSON.stringify(turn.confirm) + ' (asked by the reply)'); onState({ kind: 'confirm', term: turn.confirm }); return turn; }   // §G18 (9)(c) follow-up: a reply may itself ask for a yes (Find's "Push again?"): only yes / no until answered, the walk waits
@@ -371,7 +381,7 @@
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('click', function (e) { if (Date.now() < swallowUntil) { swallowUntil = 0; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     return { active: function () { return active; } }; }
-  var api = { create: create, detect: detect, speakWith: speakWith, pickVoice: pickVoice, spoken: spoken, heardForm: heardForm, VOCAB: VOCAB, LINES: LINES, DROPPED: DROPPED, ANYTIME_ASK: ANYTIME_ASK, LETTER_OF: LETTER_OF, CONF_MIN: CONF_MIN, FEW_LEFT: FEW_LEFT, VOL_STEPS: VOL_STEPS, RATE_STEPS: RATE_STEPS, devicePrefs: devicePrefs, prefsFor: prefsFor, holdToTalk: holdToTalk };
+  var api = { create: create, WAIT_MS: WAIT_MS, detect: detect, speakWith: speakWith, pickVoice: pickVoice, spoken: spoken, heardForm: heardForm, VOCAB: VOCAB, LINES: LINES, DROPPED: DROPPED, ANYTIME_ASK: ANYTIME_ASK, LETTER_OF: LETTER_OF, CONF_MIN: CONF_MIN, FEW_LEFT: FEW_LEFT, VOL_STEPS: VOL_STEPS, RATE_STEPS: RATE_STEPS, devicePrefs: devicePrefs, prefsFor: prefsFor, holdToTalk: holdToTalk };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.NLVoice = api;
 })(typeof window !== 'undefined' ? window : null);

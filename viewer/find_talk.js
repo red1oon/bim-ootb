@@ -13,6 +13,21 @@
   // the size is remembered per device; anything else stored reads as open
   function readSize(store) { var v = null; try { v = store && store.getItem(SIZE_KEY); } catch (e) { v = null; } return SIZES.indexOf(v) >= 0 ? v : 'open'; }
   function writeSize(store, v) { try { if (store && SIZES.indexOf(v) >= 0) store.setItem(SIZE_KEY, v); } catch (e) { /* private mode */ } }
+  // §TALK_DEFAULT (prompts/NLP_GUIDED_CATEGORIES.md "Talk default ON on a phone + Please wait", owner 2026-12-07: "default ON until user touches it's icon to toggle Off"): the choice of THIS device, same store + idiom as the size.
+  //   ON_KEY holds 'on' | 'off' (written on every tap of the Talk icon, read only on a phone); BLOCK_KEY holds the reason the last AUTOMATIC start failed (a refused download / a blocked mic is the person's answer: no asking again every load).
+  //   viewer/main.js reads ON_KEY too (the one boot-resident line: should Find's lazy bundle load at idle on a phone) — keep the two strings equal (W-TALK-DEFAULT judges it).
+  var ON_KEY = 'bim_find_talk_on_v1', BLOCK_KEY = 'bim_find_talk_autoblock_v1';
+  function readOn(store) { var v = null; try { v = store && store.getItem(ON_KEY); } catch (e) { v = null; } return v === 'on' || v === 'off' ? v : null; }
+  function writeOn(store, on) { try { if (store) { store.setItem(ON_KEY, on ? 'on' : 'off'); if (on) store.removeItem(BLOCK_KEY); } } catch (e) { /* private mode */ } }
+  function writeBlock(store, why) { try { if (store) store.setItem(BLOCK_KEY, String(why || 'failed')); } catch (e) { /* private mode */ } }
+  // THE default: a PHONE (window._caps.phone, viewer/config.js — the one capability probe) starts Talk by itself unless this device's choice is OFF or the last automatic start was refused; a desktop never does.
+  function autoPlan(caps, store) {
+    var phone = !!(caps && caps.phone), stored = readOn(store), blocked = null; try { blocked = store && store.getItem(BLOCK_KEY); } catch (e) { blocked = null; }
+    if (!phone) return { auto: false, why: 'desktop', phone: false, stored: stored };
+    if (stored === 'off') return { auto: false, why: 'remembered-off', phone: true, stored: stored };
+    if (blocked) return { auto: false, why: 'autoblock:' + blocked, phone: true, stored: stored };
+    return { auto: true, why: 'phone-default', phone: true, stored: stored };
+  }
   // THE visibility rule — what is on screen for a size (§G18 (9)(c) "the three sizes"). The DOM follows this; W-AUDIO-MODE judges it over the whole table.
   //   panel: the Find panel is shown only in `open` · pill: the Talk pill is visible in `pill`, or in `open` while the panel is shown AND Ask mode is on ·
   //   dot: the minimal listening indicator — shown iff the microphone is on and no pill is visible (a live mic is never invisible).
@@ -293,7 +308,7 @@
 
   function mount(A, panel, pane) {
     var W = root, D = W.document, TC = TCf(), T = A._askTalk; if (!T || !pane || D.getElementById('find-talk-row')) return false;
-    var lineT = 0, BD = W.BimDecoder, store = W.localStorage, size = readSize(store), vc = null, loading = null, raf = 0, bandCache = {}, totalN = null, bandMs = 0, bandCount = 0, skipFirstOpen = size !== 'open';
+    var lineT = 0, eng = null, autoBusy = false, autoCancel = false, gestureArmed = false, BD = W.BimDecoder, store = W.localStorage, size = readSize(store), vc = null, loading = null, raf = 0, bandCache = {}, totalN = null, bandMs = 0, bandCount = 0, skipFirstOpen = size !== 'open';
     var st = D.createElement('style'); st.id = 'find-talk-style'; st.textContent = CSS; D.head.appendChild(st);
     var row = D.createElement('div'); row.id = 'find-talk-row';
     row.innerHTML = '<button type="button" id="find-talk-pill" title="Talk: ask Find by voice" aria-label="Talk">' + ICON_TALK +
@@ -308,9 +323,11 @@
     function showLine(e) { lineEl.textContent = e.text; lineEl.className = /^(miss|mic|silence)/.test(e.id) ? 'warn' : ''; lineEl.style.display = 'block'; console.log('§FIND_TALK line ' + JSON.stringify(e.text)); W.clearTimeout(lineT); lineT = W.setTimeout(function () { lineEl.style.display = 'none'; }, 12000); }
     var $ = function (id) { return D.getElementById(id); }, bars = [].slice.call(row.querySelectorAll('.wave i')), pill = $('find-talk-pill'), spkEl = $('find-talk-spk');
     var calm = W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function tr(key, dflt) { return typeof W._trl === 'function' ? W._trl(key, null, dflt) : dflt; }   // the viewer's AD_Message lookup (the English literal stays the default)
     var spk = function () { try { return W.localStorage.getItem('bim_nl_speaker_v1') !== 'off'; } catch (e) { return true; } };
     function paintSpk() { spkEl.classList.toggle('mute', !spk()); } paintSpk();
     function listening() { var s = vc && vc.state ? vc.state() : null; return !!(s && s.phase === 'listening'); }
+    function audioSuspended() { return !!(eng && eng.audioState && eng.audioState() === 'suspended'); }   // a live mic stream whose AudioContext the browser keeps suspended until a gesture: the pill says so, never a fake "Listening"
     function panelShown() { return panel.style.display === 'block'; }
     // ── render: the ONE rule (visible) → the DOM ──
     var lastSig = '', mine = false;
@@ -323,7 +340,7 @@
       $('find-talk-s-pill').hidden = size !== 'open'; $('find-talk-s-open').hidden = size === 'open'; $('find-talk-s-audio').hidden = size === 'audio';
       dot.style.display = V.dot ? 'block' : 'none';
       var sig = size + '|' + V.panel + V.pill + V.dot; if (sig !== lastSig) { lastSig = sig; console.log('§FIND_TALK size ' + size + ' panel=' + (V.panel ? 1 : 0) + ' pill=' + (V.pill ? 1 : 0) + ' dot=' + (V.dot ? 1 : 0) + (why ? ' (' + why + ')' : '')); }
-      pill.classList.toggle('listening', listening()); $('find-talk-txt').textContent = listening() ? 'Listening' : 'Talk';
+      pill.classList.toggle('listening', listening()); $('find-talk-txt').textContent = listening() ? (audioSuspended() ? tr('talk_tap_to_start', 'Tap to start') : 'Listening') : 'Talk';
       if (listening() && !raf) raf = W.requestAnimationFrame(wave);
     }
     function setSize(to, why) { if (SIZES.indexOf(to) < 0 || to === size) { render(why); return; } var from = size; size = to; writeSize(store, to); console.log('§FIND_TALK size ' + from + '→' + to + ' (' + (why || 'user') + ')'); lastSig = ''; render(why); }
@@ -476,9 +493,10 @@
       return loading || (loading = (W.NLVoice ? Promise.resolve() : load('../nl/voice.js').then(function () { return load('../nl/voice_vosk.js'); })).then(function () {
         var V = W.NLVoice, VK = W.NLVoiceVosk, d = V.detect(W), useVosk = !test && VK && VK.conf(W).modelUrl;
         var engine = test && test.engine ? test.engine : useVosk ? VK.create({ window: W, spoken: V.spoken, log: function (s) { console.log(s); }, consent: function (x) { return Promise.resolve(W.confirm('Voice needs a one-time download of the English speech model (' + x.size + '). It is kept in this browser, so voice then works offline. Download now?')); } }) : null;
+        eng = engine;
         var sp = test && test.say ? test.say : V.speakWith(W, { log: function (s) { console.log(s); } });   // NL_VOICE Part D D4 (volume + speed per device) + D7 (sp.cancel cuts the speech)
         vc = V.create({ core: F, engine: engine, preferNative: !test, SR: d.SR, SRPhrase: d.SRPhrase, say: sp, cancelSpeech: sp.cancel, canSpeak: spk, walkWhen: function () { return walkWhen(size, spk()); },
-          walkWait: test && test.walkWait, log: function (s) { console.log(s); }, ask: function (t) { return F.ask(t); },
+          walkWait: test && test.walkWait, waitMs: test && test.waitMs, waitLine: tr('talk_please_wait', 'Please wait.'), log: function (s) { console.log(s); }, ask: function (t) { return F.ask(t); },
           unfold: function (t) { var nm = $('find-name'); if (nm && A.askIsActive && A.askIsActive()) { nm.value = t; nm.dispatchEvent(new W.Event('input', { bubbles: true })); } },   // Find's OWN list narrows live (one list-1 implementation)
           onState: function (e) { if (e && e.kind === 'line') showLine(e); if (e && e.kind === 'mic-off' && size === 'audio') setSize('pill', 'mic-off');   // D8: audio-only folds back to the Talk pill FIRST, so "Tap Talk" points at something visible
             render('voice'); } });
@@ -491,8 +509,8 @@
     A.talkSay = function (text) { if (vc && listening() && spk() && !F.running()) { vc.speak(text); return true; } return false; };
     function attachHold() { if (!pill.__hold && W.NLVoice && W.NLVoice.holdToTalk) pill.__hold = W.NLVoice.holdToTalk(pill, { get: function () { return vc; }, ensure: ensure }); }   // NL_VOICE Part D D7: press cuts the speech, hold listens, release sends
     spkEl.addEventListener('click', function (e) { e.stopPropagation(); try { W.localStorage.setItem('bim_nl_speaker_v1', spk() ? 'off' : 'on'); } catch (x) { /* private mode */ } paintSpk(); if (vc && !spk()) vc.walk([]); });
-    pill.addEventListener('click', function () { ensure().then(function (v) { var on = listening(); console.log('§FIND_TALK pill tap -> ' + (on ? 'stop' : 'start')); return Promise.resolve(on ? v.stop() : v.start()).then(function () { render('tap'); }, function () { render('tap'); }); }).catch(function (e) { console.log('§FIND_TALK voice_err ' + e.message); }); });
-    dot.addEventListener('click', function () { console.log('§FIND_TALK dot tap -> stop'); if (vc) vc.stop(); render('dot'); });
+    pill.addEventListener('click', function () { if (autoBusy) { autoCancel = true; writeOn(store, false); console.log('§TALK_DEFAULT tap while the automatic start runs -> off (remembered)'); return; } ensure().then(function (v) { var on = listening(); console.log('§FIND_TALK pill tap -> ' + (on ? 'stop' : 'start')); writeOn(store, !on); console.log('§TALK_DEFAULT remembered ' + (on ? 'off' : 'on')); return Promise.resolve(on ? v.stop() : v.start()).then(function () { render('tap'); }, function () { render('tap'); }); }).catch(function (e) { console.log('§FIND_TALK voice_err ' + e.message); }); });
+    dot.addEventListener('click', function () { console.log('§FIND_TALK dot tap -> stop'); writeOn(store, false); console.log('§TALK_DEFAULT remembered off'); if (vc) vc.stop(); render('dot'); });
     $('find-talk-s-pill').addEventListener('click', function () { setSize('pill', 'user'); });
     $('find-talk-s-open').addEventListener('click', function () { setSize('open', 'user'); ensureOpen(); });
     $('find-talk-s-audio').addEventListener('click', function () { setSize('audio', 'user'); });
@@ -502,10 +520,31 @@
     var wasShown = panelShown();
     if (W.MutationObserver) { var mo = new W.MutationObserver(function () { var s = panelShown(); if (mine) return; if (s && !wasShown && size !== 'open') { if (skipFirstOpen) skipFirstOpen = false; else setSize('open', 'find-opened'); } render('observe'); wasShown = panelShown(); });
       mo.observe(panel, { attributes: true, attributeFilter: ['style', 'class'] }); mo.observe(pane, { attributes: true, attributeFilter: ['style'] }); }
-    refreshGrammar().then(function () { console.log('§FIND_TALK ready terms=' + termsNow().length + ' size=' + size); render('mount'); });
+    // §TALK_DEFAULT: on a phone Talk starts by itself once Find's terms are mined (`ready`), through the SAME path as a pill tap (ensure -> start: the model's consent `W.confirm` and the mic permission are unchanged, never auto-accepted).
+    //   Browser limits: getUserMedia and the model download need the person's answer (a prompt), not a gesture; an AudioContext created with no user activation is `suspended` and speech is refused until the person has touched the page —
+    //   then ONE capture-phase listener on the first pointerdown / keydown anywhere resumes the context and primes speech (not a pill tap: it writes nothing).
+    function armGesture(why) {
+      if (gestureArmed) return; gestureArmed = true; console.log('§TALK_DEFAULT gesture=needed why=' + why);
+      var go = function () { W.removeEventListener('pointerdown', go, true); W.removeEventListener('keydown', go, true); gestureArmed = false;
+        Promise.resolve(eng && eng.resume ? eng.resume() : null).then(function () { try { var ss = W.speechSynthesis, U = W.SpeechSynthesisUtterance; if (ss && U) { var u = new U(' '); u.volume = 0; ss.speak(u); } } catch (e) { /* no speech */ }
+          console.log('§TALK_DEFAULT gesture=resume audio=' + (eng && eng.audioState ? eng.audioState() : 'n/a')); render('gesture'); }, function () { render('gesture'); }); };
+      W.addEventListener('pointerdown', go, true); W.addEventListener('keydown', go, true); }
+    function autoStart() {
+      var plan = autoPlan(W._caps, store), ua = W.navigator && W.navigator.userActivation ? W.navigator.userActivation.hasBeenActive : null;
+      console.log('§TALK_DEFAULT auto=' + plan.auto + ' why=' + plan.why + ' phone=' + plan.phone + ' stored=' + (plan.stored || 'none') + ' userActive=' + ua);
+      if (!plan.auto) return; autoBusy = true; var t0 = Date.now();
+      ensure().then(function (v) { return v.start(); }).then(function (ok) {
+        autoBusy = false; var st = vc && vc.state ? vc.state() : {};
+        console.log('§TALK_DEFAULT result=' + (ok ? 'listening' : 'off:' + (st.reason || 'unknown')) + ' ms=' + (Date.now() - t0) + ' audio=' + (eng && eng.audioState ? eng.audioState() : 'n/a'));
+        if (autoCancel) { autoCancel = false; if (ok && vc) vc.stop('tap'); render('auto-cancel'); return; }
+        if (!ok) writeBlock(store, st.reason || 'failed');
+        else { var uaNow = W.navigator && W.navigator.userActivation ? W.navigator.userActivation.hasBeenActive : null; if (audioSuspended() || uaNow === false) armGesture(audioSuspended() ? 'audio-suspended' : 'no-user-activation'); }
+        render('auto'); }).catch(function (e) { autoBusy = false; writeBlock(store, e && e.message || 'error'); console.log('§TALK_DEFAULT result=error ' + (e && e.message)); });
+    }
+    refreshGrammar().then(function () { console.log('§FIND_TALK ready terms=' + termsNow().length + ' size=' + size); render('mount'); autoStart(); });
     render('mount'); return true;
   }
-  var api = { barSentence: barSentence, countOfTerm: countOfTerm, dqTermsOf: dqTermsOf, followTermsOf: followTermsOf, termsOf: termsOf, facade: facade, mount: mount, visible: visible, walkWhen: walkWhen, bandOf: bandOf, totalOf: totalOf, swatch: swatch, readSize: readSize, writeSize: writeSize, SIZES: SIZES, SIZE_KEY: SIZE_KEY };
+  var api = { barSentence: barSentence, countOfTerm: countOfTerm, dqTermsOf: dqTermsOf, followTermsOf: followTermsOf, termsOf: termsOf, facade: facade, mount: mount, visible: visible, walkWhen: walkWhen, bandOf: bandOf, totalOf: totalOf, swatch: swatch, readSize: readSize, writeSize: writeSize, autoPlan: autoPlan, readOn: readOn, writeOn: writeOn, ON_KEY: ON_KEY, BLOCK_KEY: BLOCK_KEY, SIZES: SIZES, SIZE_KEY: SIZE_KEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.FindTalk = api;
 })(typeof window !== 'undefined' ? window : null);

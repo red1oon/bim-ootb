@@ -1369,6 +1369,24 @@ async function initViewer() {
       } else {
         console.log('§SCENE_STATE_RESTORE none (no scene_state table)');
       }
+      // §TALK_DEFAULT (prompts/NLP_GUIDED_CATEGORIES.md "Talk default ON on a phone + Please wait", owner 2026-12-07): on a PHONE (window._caps.phone, config.js) whose stored choice is not OFF, Find's lazy bundle (Talk lives in it) loads once the building
+      // has streamed and the browser is idle; find_talk.js mount then starts Talk (autoPlan). Same key as find_talk.js ON_KEY ('bim_find_talk_on_v1'). A phone with Talk remembered OFF never loads it here: the bundle stays lazy.
+      try {
+        if (window._caps && window._caps.phone && !APP._talkAutoQueued) {
+          var tdOff = false, tdBlock = null; try { tdOff = localStorage.getItem('bim_find_talk_on_v1') === 'off'; tdBlock = localStorage.getItem('bim_find_talk_autoblock_v1'); } catch (eTdL) { tdOff = false; }   // + the autoblock: the last automatic start was refused (find_talk.js BLOCK_KEY)
+          if (tdOff || tdBlock) console.log('§TALK_DEFAULT boot skip=' + (tdOff ? 'remembered-off' : 'autoblock:' + tdBlock) + ' (Find stays lazy)');
+          else {
+            APP._talkAutoQueued = true; var tdN = 0, tdT = setInterval(function() {
+              tdN++;
+              if (APP.streaming === false && APP.streamedCount > 0) {
+                clearInterval(tdT);
+                var tdGo = function() { console.log('§TALK_DEFAULT boot load-find after-stream checks=' + tdN); if (typeof APP.loadNavigate === 'function') APP.loadNavigate().catch(function(eTd) { console.warn('§TALK_DEFAULT_ERR ' + eTd.message); }); };
+                if (window.requestIdleCallback) window.requestIdleCallback(tdGo, { timeout: 8000 }); else setTimeout(tdGo, 3000);
+              } else if (tdN > 120) { clearInterval(tdT); console.warn('§TALK_DEFAULT boot gave up: stream still running after 180 s'); }
+            }, 1500);
+          }
+        }
+      } catch (eTd) { console.warn('§TALK_DEFAULT_ERR ' + eTd.message); }
       // §PARTS_VIEW (prompts/VIEWER_ELEMENT_PARTS.md): a DB whose element_parts has rows shows the PARTS instead of their host. parts_view.js is lazy: it loads only for such a DB.
       // Waits until streaming has finished (+1500 ms for consolidation); the merge step re-applies any active isolate (streaming.js §MERGE_CONTRACT). A Find isolate already set is never overridden.
       try {

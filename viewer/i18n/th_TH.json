@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_th_TH.xml"
   ],
-  "rows": 1151,
+  "rows": 1153,
   "translated": 1048,
-  "untranslated": 103
+  "untranslated": 105
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1163,10 +1163,12 @@
   "ui_reply_gps_wait": "กำลังหาตำแหน่งของคุณ…",
   "pill_missions": "ภารกิจ",
   "pillc_missions_1": "รับภารกิจที่สำนักงานใหญ่ส่งมา",
-  "pillc_missions_2": "เปิดหนึ่งรายการเพื่อเริ่มงาน"
+  "pillc_missions_2": "เปิดหนึ่งรายการเพื่อเริ่มงาน",
+  "talk_please_wait": "Please wait.",
+  "talk_tap_to_start": "Tap to start"
  },
  "tables": {
-  "AD_Message": 998,
+  "AD_Message": 1000,
   "BIM_Element": 153
  },
  "terms": [

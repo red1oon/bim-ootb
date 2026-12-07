@@ -77,6 +77,8 @@
       for (var i = 0; i < samples.length; i += 4096) E.rec.acceptWaveformFloat(samples.subarray(i, Math.min(samples.length, i + 4096)), sampleRate);
     };
     E.flush = function () { if (E.rec) E.rec.retrieveFinalResult(); };   // Part D D7: releasing the Talk pill sends what was said now (the recogniser's final result), not after the next silence
+    E.audioState = function () { return E.ctx && E.ctx.state ? E.ctx.state : null; };   // §TALK_DEFAULT: 'suspended' = the browser holds the AudioContext until a gesture (autoplay policy): the recogniser gets no audio yet
+    E.resume = function () { return E.ctx && E.ctx.resume ? E.ctx.resume() : Promise.resolve(); };
     E.level = function () { return E.lvl || 0; };   // G18 (5): 0..1, read by the Talk pill each frame
     E.stop = function () { E.lvl = 0; E.gen++; try { if (E.node) E.node.disconnect(); } catch (e) { /* already */ } if (E.stream) E.stream.getTracks().forEach(function (t) { t.stop(); }); if (E.ctx && E.ctx.close) { try { E.ctx.close(); } catch (e) { /* already */ } } if (E.rec) { try { E.rec.remove(); } catch (e) { /* gone */ } } E.rec = E.node = E.stream = null; };
     return E;

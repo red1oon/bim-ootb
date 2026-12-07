@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ko_KR.xml"
   ],
-  "rows": 1151,
+  "rows": 1153,
   "translated": 1048,
-  "untranslated": 103
+  "untranslated": 105
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1163,10 +1163,12 @@
   "ui_reply_gps_wait": "위치를 가져오는 중…",
   "pill_missions": "미션",
   "pillc_missions_1": "본사에서 보낸 미션 받기",
-  "pillc_missions_2": "하나를 열어 작업 시작"
+  "pillc_missions_2": "하나를 열어 작업 시작",
+  "talk_please_wait": "Please wait.",
+  "talk_tap_to_start": "Tap to start"
  },
  "tables": {
-  "AD_Message": 998,
+  "AD_Message": 1000,
   "BIM_Element": 153
  },
  "terms": [
