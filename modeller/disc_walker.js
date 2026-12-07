@@ -401,7 +401,9 @@
     var ix = _wordIndexOf && _wordIndexOf.get(db); if (ix) return ix;
     ix = { to: {}, tail: {} };
     _rows(db, "SELECT value v FROM rule_space_type").forEach(function (r) { ix.to[r.v] = r.v; });
-    _rows(db, "SELECT alias a, space_type_id st FROM rule_space_alias").forEach(function (r) {
+    _rows(db, "SELECT * FROM rule_space_alias").forEach(function (v) {
+      var r = { a: v.alias, st: v.space_type_id };
+      if (/:whole-label$/.test(String(v.provenance || ''))) return;   // §67: the row states its evidence covers the whole label only ("Zimmer", never the tail of a longer name)
       var tailOfTarget = String(r.st).slice(-(String(r.a).length + 1)) === '_' + r.a;   // says less than its own target
       var code = String(r.a).length < SPACE_WORD.minLen && !SPACE_WORD.shortOk[r.a];
       if (!tailOfTarget && !code && !ix.to[r.a]) ix.to[r.a] = r.st;

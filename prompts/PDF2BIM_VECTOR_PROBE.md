@@ -233,7 +233,7 @@ Synthetic set now 8 shapes (RECT, L, U, T, Z, RECT+bump, U wide, RECT glazed) x 
 | OFFICE | ARBEITSZIMMER |
 | STORAGE | ABSTELLRAUM, ABSTELL, SPEIS, SPK |
 | MECHANICAL | TECHNIKRAUM, TECHNIK, HZG |
-**Printed but NOT mapped** (stay untyped, listed by `§DW-SPACE-TYPE left=`): Zimmer (generic; Hartl's most frequent room word), Ankleide, Schrankraum, Garderobe, Empore, Galerie, Sauna, Bibliothek, Kaminzimmer, WIFA, Balkon, Dachterrasse, Terrasse, Atrium, Luftraum.
+**Printed but NOT mapped** (stay untyped, listed by `§DW-SPACE-TYPE left=`): Ankleide, Schrankraum, Garderobe, Empore, Galerie, Sauna, Bibliothek, Kaminzimmer, WIFA, Balkon, Dachterrasse, Terrasse, Atrium, Luftraum.
 **Code:** the word split becomes letter-aware (`\p{L}`) after NFC; the exact step normalises NFC too. No German word enters code: rows only.
 **Data:** a marked block `§DE-ROOM-WORDS` in `modeller/patches/duplex_rules.db.sql`, idempotent (delete by provenance, insert). The patch generator (bim-compiler `build/project_rule_placement_mix.py`) keeps marked blocks when it rewrites the file.
 **Witness `modeller/tests/witness_dw_german_room_words.js`:** G1 printed names type as the table says; G2 unmapped / non-room words stay untyped; G3 every type value and every earlier alias resolves the same with and without the patch; G4 red control: without the patch German names are untyped; G5 patch twice = same row count; G6 decomposed umlaut input types; G7 `placeSchedule` on a synthetic German-named house places PLB with the patch and none without.
@@ -272,5 +272,5 @@ Synthetic set now 8 shapes (RECT, L, U, T, Z, RECT+bump, U wide, RECT glazed) x 
 - **So R5a is three witnessed slices:** (a) a wall tracer: axis-aligned wall rectangles + openings from the §64 / §68 masks, witnessed against the traced room areas; (b) the emitter takes those with an explicit scale source and writes plan + roof + 4 elevations, every height a registry default row; (c) Modeller gate, Convert, page witness, then R5b = the walk.
 
 ## §67 OPEN QUESTION — "Zimmer" (evidence for the owner's decision, `~/Projects/HartlHaus/runs/words1/zimmer.log`)
-Hartl plans, OCR: a bare "Zimmer" on 70 of 102 plans; 56 of those 70 also print "Bad" (4 of the 32 without "Zimmer"), 32 also "Schlafzimmer" (4 of 32), 0 print "Arbeitszimmer". So "Zimmer" sits on the sleeping floor beside the named bedroom. **Advice: type it BEDROOM** (one row; provenance names this evidence). Not added until the owner says.
+Hartl plans, OCR: a bare "Zimmer" on 70 of 102 plans; 56 of those 70 also print "Bad" (4 of the 32 without "Zimmer"), 32 also "Schlafzimmer" (4 of 32), 0 print "Arbeitszimmer". So "Zimmer" sits on the sleeping floor beside the named bedroom. **Advice: type it BEDROOM**. **Owner 2026-12-07: "Yes, you may proceed."** ADDED: `ZIMMER` → BEDROOM, provenance `printed-room-words:de:whole-label` = it types the WHOLE label ("Zimmer", "Zimmer 2") and is never matched as a word inside a longer name (the evidence is about the bare word; "Arbeits-Zimmer" must not become a bedroom). W-DW-DEWORDS covers both.
 
