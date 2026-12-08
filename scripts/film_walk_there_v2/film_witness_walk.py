@@ -173,7 +173,7 @@ al = [float(re.search(r'alpha=([\d.]+)', l['text']).group(1)) for l in TL if l['
 turn_fact = re.search(r'§FILM_FACT cue_turned .*compass_turn=(-?[\d.]+)', tl); c0 = re.search(r'§FILM_FACT cue_walk_start (\{.*\})', tl); c1 = re.search(r'§FILM_FACT cue_turned (\{.*?\}) compass_turn', tl); c2 = re.search(r'§FILM_FACT cue_ahead (\{.*?\}) compass_turn', tl)
 w = lambda a: (a + 180) % 360 - 180
 if al and turn_fact and c0 and c1 and c2:
-    j0, j1, j2 = json.loads(c0.group(1)), json.loads(c1.group(1)), json.loads(c2.group(1)); _g0 = next((l['t'] for l in TL if re.match(r'§FILM_WORKER final "(go|move)"', l['text'])), 1e9); _bk = [c for t_, c in EVP if c and t_ < _g0]; j2 = dict(j2, arrowDeg=_bk[-1]['arrowDeg']) if _bk else j2;   # the arrow after the turn back = the LAST push before the first "go" (the take's own read can precede the page's last compass event: the page's frames take 1.4 s)
+    j0, j1, j2 = json.loads(c0.group(1)), json.loads(c1.group(1)), json.loads(c2.group(1)); _g0 = next((l['t'] for l in TL if re.match(r'§FILM_WORKER final "(go|move)"', l['text']) and len(EVP) > 1 and l['t'] > EVP[1][0]), 1e9); _bk = [c for t_, c in EVP if c and t_ < _g0]; j2 = dict(j2, arrowDeg=_bk[-1]['arrowDeg']) if _bk else j2;   # the arrow after the turn back = the LAST push before the first "go" (the take's own read can precede the page's last compass event: the page's frames take 1.4 s)
     dal = w(max(al, key=lambda a: abs(w(a - al[0]))) - al[0]); d_cue = w(j1['arrowDeg'] - j0['arrowDeg']); back = w(j2['arrowDeg'] - j1['arrowDeg'])
     t_a = next((float(m.group(1)) for m in re.finditer(r't=([\d.]+) §FILM_STEP compass turn 100 -> 190', tl)), 0.0); t_b = next((float(m.group(1)) for m in re.finditer(r't=([\d.]+) §FILM_FACT cue_ahead ', tl)), 1e9)
     ws = [(k, r, c) for k, r, c in series if c is not None and c['pose'] == 'walk' and r is not None and t_a <= take_t(k) <= t_b + 1.5]; base = [r for k, r, c in ws][:3]; sw = max((abs(w(r - np.mean(base))) for k, r, c in ws), default=0); pk = max(ws, key=lambda x: abs(w(x[1] - np.mean(base))), default=None)
@@ -186,6 +186,8 @@ if mo and on_t:
     rq, bk, lc, fl, nr = map(int, mo[-1]); first_footage = min(l['t'] for l in TL if l['text'].startswith('§FIND_TALK') and l['t'] >= 0)
     say(rq > 0 and offline_ok(bk, nr) and fl == 0 and on_t[0] <= 0.1 and on_t[0] < first_footage, f'W9 OFFLINE count of the take: requests attempted {rq} (> 0: the counter was live), blocked {bk} (the app TRIED to reach out: must be 0), nonlocal_responses {nr} (a request LEFT the machine: must be 0), local answered {lc}, local failed {fl} · navigator.onLine=false logged at take {on_t[0]:.3f}s, before the first Talk line ({first_footage:.2f}s) · §FILM_OFFLINE requests={rq} blocked={bk}')
 else: say(False, 'W9 INCONCLUSIVE: no §FILM_OFFLINE line')
+back_on = [l['t'] for l in TL if re.match(r'§NET_STAT(E|US) online', l['text']) and l['t'] >= 0]
+say(not back_on, f'W9 the app never saw the network return during the footage: §NET_STATE online lines {back_on[:3]}')
 say(not offline_ok(1, 0) and not offline_ok(0, 1) and offline_ok(0, 0), 'W9 RED control (the rule on a planted violation): blocked=1 or nonlocal_responses=1 -> FAIL, 0/0 -> PASS')
 ct = open(OCTL).read() if os.path.exists(OCTL) else ''; cm = re.search(r'§FILM_OFFLINE_CONTROL requests=(\d+) blocked=(\d+) local=(\d+) failed=\d+ nonlocal_responses=(\d+)', ct)
 say(bool(cm) and int(cm.group(1)) == 2 and int(cm.group(2)) == 1 and int(cm.group(4)) == 0 and 'verdict=PASS' in ct, f'W9 planted-request control (offline_control.js, same wiring): {cm.group(0) if cm else "NO LOG"} -> a planted outside request is counted (requests {cm.group(1) if cm else None}) and blocked ({cm.group(2) if cm else None}), nothing left ({cm.group(4) if cm else None}); under the film rule blocked > 0 would FAIL the film')
@@ -218,7 +220,7 @@ words_ = [json.loads(m.group(1)) for m in re.finditer(r'§FILM_WORKER say (".*")
 say(len(words_) >= 8 and all(w.lower() in NARROW for w in words_) and 'walk there' not in [w.lower() for w in words_] and 'clear' not in [w.lower() for w in words_] and not any(re.search(r'walk there|clear', w, re.I) for w in words_), f'W10c every spoken word of the person is in the narrow list (the Talk words of PART 9): {len(words_)} utterances {words_}; "walk there" and "clear" never said')
 say(not [w for w in ['walk there', 'clear', 'banana'] if w in NARROW], 'W10c RED control: "walk there", "clear" and an unknown word are NOT in the narrow list (the judge can see them)')
 # no glasses push before the ready-"yes": the first push comes after the "yes" that is followed by the app's "Ready."
-t_ready = next((l['t'] for l in TL if l['text'].startswith('§FILM_TTS start "Ready."')), None); yes_t = [l['t'] for l in TL if l['text'].startswith('§FILM_WORKER final "yes"')]; ty = max([t for t in yes_t if t_ready is not None and t <= t_ready], default=None); first_push = EVP[1][0] if len(EVP) > 1 else None
+t_ready = next((l['t'] for l in TL if l['text'].startswith('§FILM_TTS start "Ready."')), None); yes_t = [l['t'] for l in TL if l['text'].startswith('§FILM_WORKER say "yes"')]; ty = max([t for t in yes_t if t_ready is not None and t <= t_ready], default=None); first_push = EVP[1][0] if len(EVP) > 1 else None
 nbefore = len([1 for t, c in EVP if c and ty is not None and t < ty]); pb = re.search(r'§FILM_FACT glasses_pushes_before_ready (\d+)', tl)
 say(first_push is not None and ty is not None and nbefore == 0 and first_push >= ty and first_push - ty < 15.0 and pb is not None and int(pb.group(1)) == 0 and len(yes_t) >= 3, f'W10d no glasses push before the ready-"yes": the take counted {pb.group(1) if pb else None} pushes before it, {nbefore} pushes earlier than the "yes" at take {ty}s; the first push at {first_push}s (the "yes" -> first push {None if first_push is None or ty is None else round(first_push - ty, 2)} s, < 15 s: the page answers a word in 3-6 s while its frames take 1.4 s each); the "yes" words said: {len(yes_t)} (walk there, ready, ready again)')
 # the first cue after the ready-yes points at door 2 and its distance == the horizontal distance entrance -> door 2 (independent: the route's own door positions read from the page); the second recalibration returns to the same cue
@@ -231,7 +233,7 @@ rl = [json.loads(m.group(1)) for m in re.finditer(r'§FILM_FACT recal_lines2? (\
 nrl = [x for r in rl for x in r]
 say(RS is not None and len(nrl) >= 2 and all(re.search(r'door=' + re.escape(doors[0]) + r' .*steps=0 ', x) for x in nrl[:2]), f'W10f each ready-"yes" logged a §WALK_RECAL at the route\'s entrance door ({doors[0][:8]}…) with steps=0: {[x[:110] for x in nrl[:2]]}')
 steps = [(m.group(1), json.loads(m.group(2)), json.loads(m.group(3))) for m in re.finditer(r'§FILM_FACT step_(\w+) cue=(\{.*?\}) cam_moved=(\[.*?\]) steps=', tl)]
-gm = [l['t'] for l in TL if re.match(r'§FILM_WORKER final "(go|move)"', l['text'])]
+gm = [l['t'] for l in TL if re.match(r'§FILM_WORKER final "(go|move)"', l['text']) and len(EVP) > 1 and l['t'] > EVP[1][0]]
 _pre = [t for t, c in EVP if c and gm and t < gm[0]]; P_ = [(t, c) for t, c in EVP if c and c['label'] and gm and _pre and t >= _pre[-1]]   # the glasses' pushes from the last one before the first "go" on (= the ready cue)
 dd_ = [P_[0][1]['distanceM']] if P_ else []; tg_ = P_[0][1]['label'] if P_ else None; falls = []; changed = None
 for t, c in P_[1:]:
@@ -261,7 +263,7 @@ for key, start in (('open', 0), ('close', F0 + NF)):
     for j in np.linspace(5, n_ - 6, 6).astype(int):
         fr = frame_t((start + film_cfg.PRES_HOLD + j + 0.5) / FPS)[y0_ + 30:y0_ + PH_ - 30, x0_ + 30:x0_ + PW_ - 30]
         srcf = lambda q: np.asarray(Image.open(f'{WORK}/pres_{key}/{q + 1:04d}.png').convert('RGB'), dtype=np.float32)[30:PH_ - 30, 30:PW_ - 30]
-        good.append(min(float(np.abs(fr - srcf(j + d_)).mean()) for d_ in (-1, 0, 1))); ctl_.append(float(np.abs(fr - np.asarray(Image.open(f'{WORK}/pres_{"close" if key == "open" else "open"}/{j + 1:04d}.png').convert('RGB'), dtype=np.float32)[30:PH_ - 30, 30:PW_ - 30]).mean()))
+        good.append(min(float(np.abs(fr - srcf(j + d_)).mean()) for d_ in (-1, 0, 1))); ctl_.append(float(np.abs(fr - np.asarray(Image.open(f'{WORK}/pres_{"close" if key == "open" else "open"}/{j % LY["pres_n"]["close" if key == "open" else "open"] + 1:04d}.png').convert('RGB'), dtype=np.float32)[30:PH_ - 30, 30:PW_ - 30]).mean()))
     say(max(good) < 4.0 and float(np.mean(ctl_)) > 2 * float(np.mean(good)), f'P1 {key}: the {PW_}x{PH_} frame ({100 * PW_ * PH_ / (1920 * 1080):.1f} % of the picture) shows the clip: 6 samples MAD max {max(good):.2f} (limit 4.0) · RED control (the other clip) mean {np.mean(ctl_):.2f}')
 def mono(path):
     return np.frombuffer(subprocess.run(f'ffmpeg -v error -i {path} -vn -ac 1 -ar 8000 -f f32le -', shell=True, capture_output=True).stdout, np.float32)
@@ -278,6 +280,10 @@ for key in ('open', 'close'):
     c1_, c0_ = ncc(a, LY['PRES_T'][key]), ncc(other, LY['PRES_T'][key])
     say(c1_ > 0.85 and c0_ < 0.4, f'P2 {key}: the film audio at {LY["PRES_T"][key]:.2f}s is the clip\'s own voice: correlation {c1_:.3f} (> 0.85) · RED control (the other clip) {c0_:.3f}')
 # ── W11 the camera words START A MOTION that keeps going until the next word ──
+def one(name):
+    r_ = [json.loads(m_.group(1)) for m_ in re.finditer(r'§FILM_FACT ' + name + r' (\{.*\})', tl)]; return r_[-1] if r_ else None
+def vsub(a, b): return [x - y for x, y in zip(a, b)]
+def vlen(a): return math.sqrt(sum(x * x for x in a))
 MV = {k: one('mv_' + k) for k in ('zoom', 'zoomstop', 'rotate', 'higher', 'rotstop', 'move', 'no', 'movestop', 'zout', 'zoutstop', 'overzoom', 'overstop')}
 if all(MV.values()):
     off = lambda c: vsub(c['pos'], c['tgt'])
