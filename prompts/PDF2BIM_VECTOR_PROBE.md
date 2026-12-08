@@ -5,11 +5,11 @@
 
 ## ▶▶ RESUME HERE — call sign **'resume 2D'**
 
-### ▶ START HERE (session closed 2026-12-08; this box is current, the text below is the record)
-**State:** one catalogue house (Bien-Zenker Compact 56) goes from the maker's floor plan to the Viewer with named rooms and a walk (§73-§75). **The chain is NOT general: 0 of 8 unseen bungalows pass (§76).** All merged; no worktree or branch of this lane holds unmerged work.
+### ▶ START HERE (session closed 2026-12-08 late, §77-§78; this box is current, the text below is the record)
+**State:** one catalogue house (Bien-Zenker Compact 56) goes from the maker's floor plan to the Viewer with named rooms and a walk (§73-§75). **The chain is NOT general: 1 of 8 unseen bungalows passes (§76 → §78: compact 60).** All merged except bim-compiler branch `pdf2bim/s77-resolution` (the §77 rule, kept unmerged on purpose: it failed its bar).
 **Next, in order (§76 causes; spec before code, one cause at a time):**
 1. ~~Resolution rule~~ **§77: tried, FAILED its bar, not merged; it is not what blocks the houses** (0 of 8 still pass; the gates block on walls / roof / door sizes).
-2. **Openings the importer cannot host** (compact 60 is one door short with all 8 rooms right: the best next witness).
+2. **Openings the importer cannot host:** §78 DONE for the face mismatch (an opening takes its wall line's faces): **compact 60 PASSES, 1 of 8**; compact 45 now converts (rooms 4 / 6). Left: compact 42's gable wall outside the roof; ambience 77 / 209 openings with no wall piece on one side, a printed head (2.71) above the default wall height (2.63), a misread 7.21 m window (§78 RESULT, last bullet).
 3. **Inside / outside on courtyard plans** (ambience 209).
 Then re-run the 8 (no longer blind) and keep a fresh sample for the next real test (method rule 10).
 **Re-run (private, outputs never committed; make fresh `/tmp/wt-*` worktrees of both repos and symlink `node_modules` into the bim-ootb one):**
@@ -537,3 +537,24 @@ Then §76 cause 2 (openings the importer cannot host) starts from whatever W-S77
 | **W-S78b** | no wrong host | every `moved` ≤ half the opening's thickness (a bigger move means it took a wall it is not in = FAIL) |
 | **W-S78c** | it never makes a house worse | per house, gate rows of `no_host_cut` / `opening_gap_unbounded` / `fill_no_void` / `opening_outside_wall` after ≤ before, on all 8 entering houses |
 | **W-S78d** | guards | Compact 56 page `§RESULT … fails=0` and its walk (rooms placed as in §75); the reader (`hartl_*`) untouched by construction (the change is in `catalogue_emit.py` only, `scan2dxf.py` does not import it) |
+
+### §78.1 AMENDMENT (2026-12-08, after run 1; bars unchanged)
+**Run 1:** compact 60's 3 hosting rows gone, but 2 `fill_size_mismatch` rows came instead (doors D1168 / D1137, Δw −1.33 / −0.24 m). Cause, from the two `plan_eg.dxf`: the west wall's long traced pieces have the outer face at **0.0**, one short traced pier between two doors reads **42.2**; "the nearest traced piece" took that outlier for door #8, so the doors on either side of it ended on different bands. W-S78b / c held (0 wrong hosts, no house worse).
+**Rule changed to:** the host faces are each face's **length-weighted median over every traced piece of the opening's wall line** (same direction, band overlapping the opening's by ≥ half its thickness), not the nearest piece. Walls are still not moved.
+
+### §78.2 AMENDMENT (2026-12-08, after run 2; bars unchanged)
+**Run 2:** **compact 60 PASSES the §76 bars** (gate clean, converts: page 10 / 0, rooms 8 / 8 right, walk PLB 6 placed + ELEC, W-S75c 7 / 0); **compact 45 now converts** (gate clean, page 10 / 0) but rooms 4 / 6 (67 % < 75 %); Compact 56 page 10 / 0. **W-S78b FAILS: 3 wrong hosts** (ambience 209 #6, ambience 77 #2 / #13): thin interior openings (100-145 mm) whose "line" took in a thicker wall's piece (77 #13: 143 → 285 mm). New size rows: compact 42 one door 7 mm off (`fill_size_mismatch`, tol 5 mm), ambience 209 one window 0.25 m off.
+**Rule changed to:** a traced piece is in the opening's line only when EACH of its two faces lies within half the opening's thickness of the opening's face. **Honest consequence: W-S78b is now true by construction** (a median of values each within the bound stays within it), so it no longer tests anything; what tests the rule from here is W-S78a / c / d on the chain.
+
+### §78 RESULT (2026-12-08, run 3 = the §78.2 rule; private `~/Projects/BienZenker/blind/runs/` (runs 1 / 2 archived as `runs_s77`, `runs_s78r1`, `runs_s78r2`; §76 as `runs_s76`), `runs/s78/`)
+**One house now passes the §76 bars: compact 60** (0 of 8 → **1 of 8**). Code: bim-compiler `catalogue_emit.py` `band_host()` (+ the `§CE_FACE_STEPS` diagnostic).
+| House | §76 gate rows | §78 gate rows | page | rooms right | walk |
+|---|---|---|---|---|---|
+| **compact 60** | fill_no_void 1, no_host_cut 1, gap_unbounded 1 | **none** | **10 / 0** | **8 / 8** | **PLB 6, ELEC 47** → **PASS** |
+| compact 45 | fill_size_mismatch 1 | **none** | **10 / 0** | 4 / 6 (67 %) | PLB 3, ELEC 24 → rooms bar FAIL |
+| ambience 110 | none | none | 10 / 0 | 4 / 11 | PLB 9, ELEC 51 (unchanged) |
+| compact 42 | roof_gable_wall_outside 1 | the same + **fill_size_mismatch 1** (a door 7 mm off, tol 5) | blocked | 3 / 6 | — |
+| ambience 209 | no_host 3, gap 2, outside 1 | no_host 2, gap 1, outside 1 + **fill / type size 1 each** (a window 0.25 m off) | blocked | 7 / 15 | — |
+| ambience 77 | fill_no_void 8, no_host 11, gap 5, outside 5, elev 1 | fill_no_void 8, no_host 11, gap 4, **outside 6**, elev 1 | blocked | 1 / 8 | — |
+- **W-S78a PASS** (compact 60). **W-S78b** true by construction since §78.2 (see there; it FAILED in run 2). **W-S78c PASS by its letter** (the four hosting kinds per house: 209 6 → 4, 77 29 → 29, compact 42 0 → 0, 45 0 → 0, 60 3 → 0), **but stated plainly: two NEW size rows** came (compact 42 door, ambience 209 window), a kind outside the four. **W-S78d PASS:** Compact 56 page `§RESULT judged=10 fails=0 PASS`, walk PLB 6 / ELEC 47 / W-S75c 7 / 0, its 8 `§CE_ROOM` lines identical to §74; the reader untouched.
+- **Left of §76 cause 2, by house:** compact 42 = a gable wall outside the roof (wall / roof geometry) + a 7 mm door; ambience 77 / 209 = openings with NO wall piece on one side (`before: null` / `after: null`), **printed heads above the default wall height** (ambience 77: head 2710 > wall 2630 = `opening_outside_wall`), a 7.21 m window (a misread label). Then cause 3 (inside / outside on courtyard plans) and the room-naming misses (compact 45: `KOCHEN/JESSEN/WOHNEN` one merged ring; ambience 110 4 / 11).
