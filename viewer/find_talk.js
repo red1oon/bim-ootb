@@ -646,6 +646,7 @@
       try { await A.lazy('gothere'); } catch (e) { return { ok: false, why: 'load', text: 'The route is not available here.' }; }
       var r = await A.goThereWalk(c); if (!r || !r.ok) return { ok: false, why: r && r.why };
       if (A.peekClashList) A.peekClashList();   // M15: walking there, the building is what is looked at
+      if (W._caps && W._caps.phone && A.foldRail) A.foldRail('walk-there');   // Rail fold: and the rail folds (it stays open after ⋯ ▸ Inspect ▸ Clash Matrix)
       // M13 (phone): the whole path first; the walk starts at the person's "yes" / "go"
       if (W._caps && W._caps.phone && !A.walkModeActive && A.goThereFrame && A.goThereFrame()) { A._walkThere.pending = true; return { ok: true, steps: r.steps.length }; }
       dropIn();

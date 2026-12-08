@@ -333,6 +333,8 @@ function setupPanels(A) {
       var st = document.createElement('style'); st.id = 'bim-peek-style';
       st.textContent = '.bim-peek-line{display:none;touch-action:none;cursor:grab;font:13px/1.5 sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '.bim-peek-min>.bim-peek-line{display:block}.bim-peek-min [data-peek-full]{display:none!important}' +
+        // Rail fold spec (NLP_GUIDED_CATEGORIES.md): a bottom SHEET resting as one line stops short of the ⋯ (it sits in the top layer, over the ⋯); --bim-peek-gap = set() below
+        '.bim-sheet.bim-peek-min[popover]:popover-open{right:var(--bim-peek-gap,0px)!important;width:auto!important;border-top-right-radius:8px!important}' +
         '.bim-peek-handle{touch-action:none;cursor:grab;height:22px}.bim-peek-handle[data-edge=top]{position:absolute;left:0;right:0;top:0}' +
         '.bim-peek-handle[data-edge=bottom]{margin:2px -40px -8px -12px}' +
         '.bim-peek-handle[data-edge=bottom]::before{content:"";display:block;width:40px;height:4px;margin:0 auto;position:relative;top:9px;border-radius:2px;background:rgba(255,255,255,.45)}';
@@ -346,8 +348,11 @@ function setupPanels(A) {
       var h = String(o.line() || ''); if (h !== last) { last = h; line.innerHTML = h; }
     }
     var api = { min: function() { return el.classList.contains('bim-peek-min'); },
-      set: function(min) { paint(); if (api.min() === !!min) return; el.classList.toggle('bim-peek-min', !!min); grip.setAttribute('aria-expanded', min ? 'false' : 'true');
-        console.log('§PEEK id=' + o.id + ' state=' + (min ? 'min' : 'full') + ' h=' + Math.round(el.getBoundingClientRect().height) + ' vh=' + innerHeight); } };
+      set: function(min) { paint(); if (api.min() === !!min) return;
+        var t = document.getElementById('mobile-trigger'), tr = t && getComputedStyle(t).display !== 'none' ? t.getBoundingClientRect() : null, gap = tr && tr.width > 0 && tr.bottom > innerHeight - 80 ? Math.max(0, Math.round(innerWidth - tr.left + 6)) : 0;
+        if (min) document.documentElement.style.setProperty('--bim-peek-gap', gap + 'px');
+        el.classList.toggle('bim-peek-min', !!min); grip.setAttribute('aria-expanded', min ? 'false' : 'true');
+        console.log('§PEEK id=' + o.id + ' state=' + (min ? 'min' : 'full') + ' h=' + Math.round(el.getBoundingClientRect().height) + ' vh=' + innerHeight + (min ? ' gap=' + gap : '')); } };
     [line, grip].forEach(function(t) {
       t.addEventListener('pointerdown', function(e) { e.stopPropagation();   // or CommonDrag arms on the panel and steals the pointer
         from = { id: e.pointerId, y: e.clientY }; try { t.setPointerCapture(e.pointerId); } catch (x) {} });
@@ -2777,6 +2782,8 @@ function setupPanels(A) {
     window.toggleMobilePill = _mainPill.toggle;
     window._mainPillActions = _mainPill.actions; // §S281: exposed for Help panel dynamic merge
     A.railOnScreen = function () { return _mainPill.onScreen(); };   // Talk "Menu": the pills the rail shows now, in the order it shows them (saved order, else _defaultOrder)
+    // Rail fold (prompts/NLP_GUIDED_CATEGORIES.md "Rail fold build spec"): the same close the ⋯ press does, for a mode that takes the screen (phone walk there). The ⋯ stays; it opens the rail again.
+    A.foldRail = function (why) { var was = _mainPill.isOpen(); if (was) _mainPill.close(); console.log('§RAIL_FOLD why=' + (why || '') + ' was=' + (was ? 'open' : 'closed')); return was; };
 
     // §S7-INJECT — keep the 'sched4d' pill's hover title in step with which of its two states is
     // live, without waiting on the (one-shot) gate poll below: called once right after that poll
