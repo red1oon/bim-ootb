@@ -1218,3 +1218,21 @@ Nothing here is built: both are proposals, like the RESUME list. Measured on `ma
 **Why nobody saw it:** these cases only run when `SHED_RAW_DIR` is set; without it they print `§SKIP … INCONCLUSIVE`, and the runner's "ENV/SKIP set changed" line was read as "this machine's". §D114's own result says so; the PDF2BIM §78-§79 runs this week (incl. the §L54 "0 per-witness differences" claim) ran WITHOUT it too, so that claim covered 136 of 145 witnesses, not 145.
 **Rule from now:** a DXF2BIM change is not verified until `run_all_witnesses.js` ran WITH `SHED_RAW_DIR` (the command at the top of this file), and a SKIP that names a missing env is a FAIL of the verification, not of the machine.
 **Next (not done here):** A11a / E2 re-stated for the §D114 rules (spec the counts first: which `@Z` rows and tier counts §D114 makes, then the witness), then the runner with the env on main.
+
+### §D116.1 HONEST REVIEW — IS THE DEFAULT SYSTEM WORKING? (2026-12-09; owner: *"15 days? Wasted? Is the default system working. Honest review."* / *"just like to trace the cause"*; logs private `~/Projects/BienZenker/runs/s82/` incl. `bisect/`)
+**Runner on main WITH `SHED_RAW_DIR`:** `§ALLWITNESS PASS=117 FAIL=14 ENV=9 SKIP=5 of 145` (the 5 SKIP = the private scanned set, `SCAN_SET_DIR`). Each FAIL classified by running it alone, and where new, at the commits around it (`git bisect run`, probe = the witness's own verdict):
+| witness | verdict | evidence |
+|---|---|---|
+| yellow_group | **PASS 20 / 0** | Accept all on the grouped list = on the flat list, byte-identical |
+| edefaults | E1 **stale count** (expects 97, the panel lists all 102 registry settings); **E2 / E3 PASS**: a typed default builds, says *stated*, travels in the sheet text | standing before §D114 |
+| arrange | A11a **stale** since §D114 (3 `@Z` per card, not 2); 30 other claims PASS | identical at `e0042240d` and main |
+| evidence | E2 x 2 **stale** since §D114 (card counts) | identical at `e0042240d` and main |
+| **shed_columns / cli C10** | **broken by §D115 item 3** (`8bbe2b9a8`, 24 Nov): parent `b8210b43e` 0 fails, the commit 7 fails (H4 H5 H6 B1 F2 F3 D1). Accept all now also accepts the pre-filled layer meanings, so walls / netting / doors / fans join the "columns only" flows (51 bodies, not 32) and **4 are left out** with `GAP:door_closed_unknown`. Mostly the witness's columns-only world gone stale; **the 4 left out are a real defect of the pre-filled path** (not yet traced). §D115's "same first failing line on both trees" was measured WITHOUT the env: both trees judged nothing | bisect |
+| **shed_wall_edit** | **REAL regression** by `57974f972` (2026-12-02, §S10 change ledger): a typed `y1.05` no longer lengthens the wall (5.080 → 5.080, want 5.334) | bisect |
+| **impact** | **broken by `1f6e28f38`** (2026-11-25, German house dimension defaults): I1 the ranked delta of `building.type` (−315,218) ≠ its independent re-run (−262,675, the same number as `section.spacing`'s): either the ranking or the witness's re-run is wrong; not yet decided | bisect |
+| yellow_page | docs drift: the published yellow-list page lacks the 3 gable-window settings (§L50, 25 Nov) | YP1 |
+| accept_page | VACUOUS (private typed sheets absent) | — |
+| airgap, datum_pick, libtypes LT7, zdim Z1, viewer_db_export V1b | standing before §D114 (§D114 RESULT, measured identical then) | — |
+**The cause, traced:** the shed-set cases need `SHED_RAW_DIR`; without it they SKIP, the runner prints `§FAIL the ENV/SKIP set changed` on every such run, and that line was read as "this machine's" (§D114, §D115 item 3, PDF2BIM §L54). A comparison where both trees judge nothing then reads "identical". So 3 behaviour changes (24 Nov, 25 Nov, 2 Dec) landed with their witnesses red and nobody saw it.
+**Not wasted:** the default mechanism itself (yellow rows, pre-fill from the drawings, Accept all, Arrange, a typed default building and travelling) holds; 2 of the 4 shed-flow issues are stale expectations. **Real and open:** the wall edit (since 2 Dec), the 4 left-out pre-filled bodies (since 24 Nov), the impact ranking (since 25 Nov), the docs page (since 25 Nov).
+**Rule (repeats §D116, now with the cost shown):** no DXF2BIM change is verified until the runner ran WITH `SHED_RAW_DIR` and every FAIL is either fixed or named here with its cause.
