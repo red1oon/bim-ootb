@@ -246,9 +246,9 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.freezePerfCompositeOntoCanvas` | `viewer/cpe_freeze_perf.js:136` *(as `A.`)* |
 | `APP.onSectionOff` | `viewer/grid_scissors.js:525` *(as `A.`)* |
 | `APP.onSectionSliderChange` | `viewer/grid_scissors.js:524` *(as `A.`)* |
-| `APP.talkAskYesNo` | `viewer/find_talk.js:684` *(as `A.`)* |
-| `APP.talkClearYesNo` | `viewer/find_talk.js:685` *(as `A.`)* |
-| `APP.talkSay` | `viewer/find_talk.js:687` *(as `A.`)* |
+| `APP.talkAskYesNo` | `viewer/find_talk.js:686` *(as `A.`)* |
+| `APP.talkClearYesNo` | `viewer/find_talk.js:687` *(as `A.`)* |
+| `APP.talkSay` | `viewer/find_talk.js:689` *(as `A.`)* |
 
 ## All fields
 

@@ -158,7 +158,7 @@
       if (A.pending) return ['yes', 'no'];                                                      // a final step pending → yes / no only
       if (A.letters) return VOCAB.letters.concat(VOCAB.letterCtl);                              // letter mode → the NATO words + back + done + stop
       if (A.number) return numberWords().concat(['stop']);                                      // after "number" → digits + stop only, until the number is done
-      var any = VOCAB.anytime.concat(soundPhrases(), menuUp() ? MENU_OFF : []), mn = momentNow();
+      var any = VOCAB.anytime.concat(core.tierNow && core.tierNow() ? [] : soundPhrases(), menuUp() ? MENU_OFF : []), mn = momentNow();   // while a direction is being given ("up"), the sound words are not heard: "up" was taken for "louder"
       if (mn) return mn.concat(A.walk ? WALK_WORDS : [], any.filter(function (w) { return MOMENT_DEAF.indexOf(w) < 0; }));   // + the walk words while the core offers its way out inside the moment                                                            // a closed moment → its own words + the any-time words only
       if (A.walk) { var f = offered(), fo = f != null ? offerOf(f) : null; return WALK_WORDS.concat(f != null && !(fo && fo.spoken === false) ? [f] : [], follow(), listNow(), any); }   // walking → the walk words + the offered choice + the any-time words (changing topic = "stop" first)
       return speechTerms().concat(any, extra(), A.letterOffer ? ['yes', 'no'] : []);

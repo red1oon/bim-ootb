@@ -47,7 +47,7 @@ const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.leng
   const core = Core.create({ D, MV, HG, HGuid, PT, channel: h.ep(), storage: memStore(), features: FEAT, helloMs: 2000, log: () => {} });
   if ((await core.start()) !== 'linked') return inconclusive('core did not link'); await core.treeReady();
   const eng = () => { const e = { phrases: [], prepare: async () => true, start: async x => { e.phrases = x.phrases; }, setPhrases: async p => { e.phrases = p; }, stop() {} }; return e; };
-  const mkVc = (c, extra) => { const e = eng(); const vc = V.create(Object.assign({ core: c, engine: e, say: async () => {}, ask: async () => ({}), log: () => {}, onState: () => {}, walkWait: 60000, canSpeak: () => true, walkWhen: () => false, prefs: V.devicePrefs(memStore()) }, extra || {})); return { vc, e }; };
+  const mkVc = (c, extra) => { const e = eng(); const vc = V.create(Object.assign({ core: c, engine: e, say: async () => {}, ask: async () => ({}), log: () => {}, onState: () => {}, walkWait: 60000, canSpeak: () => true, walkWhen: () => false, missQuietMs: 0, prefs: V.devicePrefs(memStore()) }, extra || {})); return { vc, e }; };
   const NAMES = ['how many doors', 'how many walls', 'show slabs', 'show stairs', 'show windows', 'sales order'];
   const stub = (o) => Object.assign({ S: { base: {} }, flat: () => NAMES.concat(TC.KEYS), consequenceOf: () => 'safe', choicesNow: () => NAMES.slice(), grammarExtra: () => TC.NUMBER_GRAMMAR.slice(), openTerm: x => TC.numberTerm(x), sayOf: () => null }, o || {});
   // moments: { name, grammar (the shipped list), words (what is spoken: the command words of that moment) }
@@ -96,6 +96,7 @@ const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.leng
     const { vc } = mkVc(F, { ask: t => F.ask(t) }); await vc.start(); await vc.final('how many doors'); if (!vc.phrases().some(p => /^and on /.test(p))) throw new Error('the moment right after a count holds no follow-up phrase: the wiring is broken'); const ph = vc.phrases(), fu = ph.filter(p => /^and on /.test(p)); FU = fu;
     const bare = cats.filter(c => c.mode === 'storey').map(c => c.label), others = ph.filter(p => !/^and on /.test(p) && !V.VOCAB.anytime.includes(p) && !V.VOCAB.sound.some(x => p === x || p === x + ' please') && p !== 'number' && bare.indexOf(p) < 0);
     M.push({ name: 'find-after-count', grammar: ph, words: fu.map(t => V.spoken(t)).concat(V.VOCAB.anytime, V.VOCAB.sound, V.VOCAB.sound.map(w => w + ' please')), tv: VOICES, terms: bare.concat(others.filter((t, i) => i % 9 === 0).slice(0, 24)), follow: fu.map(t => norm0(V.spoken(t))), bare: bare.map(t => norm0(V.spoken(t))) }); }
+  if (E.VOSK_ONLY) M.splice(0, M.length, ...M.filter(m => new RegExp(E.VOSK_ONLY).test(m.name)));   // a targeted re-measure (Q2 lines only; the later checks need every moment)
   M.forEach(m => L(`§VOICE_PKG_MOMENT ${m.name} grammar=${m.grammar.length} phrases, spoken words=${m.words.length}${m.terms ? ' + ' + m.terms.length + ' app terms' : ''}`));
   coLive.forEach(([a, b]) => L(`§VOICE_PKG_COLIVE "${a}" + "${b}" in the grammar TOGETHER: ` + (M.filter(m => { const g = m.grammar.map(x => norm0(x)); return g.indexOf(a) >= 0 && g.indexOf(b) >= 0; }).map(m => m.name).join(' · ') || 'no moment')));
 
