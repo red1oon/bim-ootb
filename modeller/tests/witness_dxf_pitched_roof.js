@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ⚠ DO NOT REMOVE — W-DXF-PITCHED-ROOF (prompts/DXF2BIM_MODELLER_LANE.md §L36). Read the log after every run.
+// ⚠ DO NOT REMOVE — W-DXF-PITCHED-ROOF (prompts/DXF2BIM_MODELLER_LANE.md §L36, §L54). Read the log after every run.
 // THE ISSUE THIS PROVES OR DISPROVES: the standard path built every roof as a solid block. A sheet stating @PITCH must get real sloped planes, with valleys found by the rule "the highest plane at every point", never authored.
 'use strict';
 const path = require('path'), S = require(path.join(__dirname, '..', 'dxf2bim', 'dxf2shell.js'));
@@ -34,6 +34,11 @@ R.thickness = 0.0254; let W = S.gableWalls([wall('g', -0.05, -6.25, 0.05, 0.05)]
 ok('G1 a gable-end wall: from z0 to the underside, its peak under the ridge, closed', W.walls.length === 1 && near(top, HM - 0.0254) && closed(w0.mesh) && w0.mesh.vertices.some(v => near(v[1], 0.05) && near(v[2], under(0.05), 1e-4)), 'peak ' + (top || 0).toFixed(3) + ' at the wall end ' + under(0.05).toFixed(3));
 ok('G2 its volume = the profile area x thickness (a pentagon, measured exactly)', near(Math.abs(volume(w0.mesh)), 0.1 * (6.3 * (under(0.05) - 3.15) + 6.3 * (HM - 0.0254 - under(0.05)) / 2), 1e-3), Math.abs(volume(w0.mesh)).toFixed(4));
 ok('G3 a wall outside the roof, or under a roof lower than z0: refused', S.gableWalls([wall('g', 20, -6, 20.1, 0)], 1, R, 3.15).gaps.length === 1 && S.gableWalls([wall('g', -0.05, -6.25, 0.05, 0.05)], 1, R, 9).gaps.length === 1);
+// §L54 a gable wall on ONE slope (does not reach the ridge at y -3.1): its low end under z0 is clipped at the eave, not refused
+{ const z0 = under(0.05) + 0.05, yc = -3.1 + (HM - 0.0254 - z0) / tan, W4 = S.gableWalls([wall('h', -0.05, -2.5, 0.05, 0.05)], 1, R, z0), w4 = W4.walls[0];
+  const want = 0.1 * 0.5 * (under(-2.5) - z0) * (yc + 2.5);
+  ok('G4 (§L54) a one-slope gable wall, low end under z0: built from z0 to the underside, clipped where they cross, closed', W4.walls.length === 1 && !W4.gaps.length && closed(w4.mesh) && near(Math.abs(volume(w4.mesh)), want, 1e-4), 'gaps=' + W4.gaps.length + ' volume ' + (w4 ? Math.abs(volume(w4.mesh)).toFixed(5) : '-') + ' want ' + want.toFixed(5));
+  ok('G5 (§L54 falsifier) the same wall with z0 above its high end: still refused', S.gableWalls([wall('h', -0.05, -2.5, 0.05, 0.05)], 1, R, under(-2.5) + 0.01).gaps.length === 1); }
 // falsifiers
 const code = r => (r.gaps[0] || {}).code;
 ok('F1 no ridge: refused, not guessed', code(S.gableRoof([rect('A', 0, -3, 10, 3)], 1, 25, 0.05, 0.03)) === 'GAP:roof_gable_no_ridge');
