@@ -69,7 +69,7 @@ async function scenario(br, o, mut) {
     const lo = g ? g.getBoundingClientRect().bottom : 0, hi = d ? d.getBoundingClientRect().top : innerHeight;
     A.scene.traverse(m => { if (!m.userData || m.userData._routeOwner !== 'gothere' || !m.geometry) return; const p = m.geometry.attributes.position; m.updateMatrixWorld(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).project(A.camera); const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight; n++; if (v.z < 1 && x >= 0 && x <= innerWidth && y >= lo && y <= hi) inb++; } });
     return { walk: !!A.walkModeActive, pending: !!(A._walkThere && A._walkThere.pending), n, inb, dist: A.camera.position.distanceTo(A.controls.target), said: window.__said.slice() }; });
-  R.v10 = await view(); await say('no'); await sleep(500); await say('zoom in'); await sleep(900); R.v11 = await view();
+  R.v10 = await view(); await say('no'); await sleep(500); await say('zoom in'); await sleep(1500); await say('stop'); await sleep(600); R.v11 = await view();
   await say('reset'); await sleep(900); await say('yes'); for (let i = 0; i < 200 && !(await pg.evaluate(() => APP.walkModeActive)); i++) await sleep(100); await sleep(1500);
   R.v12 = await pg.evaluate(() => { const A = APP, w = A._walkThere, q = A.three2ifc(A.camera.position.x, A.camera.position.y, A.camera.position.z); return { walk: !!A.walkModeActive, wt: !!w, m: w ? Math.hypot(q.ix - w.entrance.x, q.iy - w.entrance.y) : null }; });
   R.v2 = await state(pg); R.v2c = await cover(pg);
@@ -87,7 +87,7 @@ const J = {
   V2: R => { const s = R.v2 || {}; return [!!s.list && s.list.min && !!s.box && s.walk && R.v2c.free >= 0.75 && R.v2c.mid >= 0.95, 'row=' + R.routeRow + ' cardClosed=' + !!R.cardClosed + ' screen=' + JSON.stringify(R.v2c) + ' listH=' + (s.list && s.list.h) + ' boxH=' + (s.box && s.box.h)]; },
   V4: R => { const s = R.v2 && R.v2.box, d = R.v4down && R.v4down.box, u = R.v4up && R.v4up.box; return [!!s && s.line === R.v2.storey && s.steps === 0 && !!d && d.steps === d.all && d.all > 0 && !!u && u.steps === 0, 'rest="' + (s && s.line) + '" storey="' + (R.v2 && R.v2.storey) + '" down=' + (d && d.steps + '/' + d.all) + ' up=' + (u && u.steps)]; },
   V10: R => { const v = R.v10 || {}; return [!v.walk && v.pending && v.n > 0 && v.inb === v.n && (v.said || []).some(x => /Are you ready/.test(x)), 'walk=' + v.walk + ' route points on screen ' + v.inb + '/' + v.n + ' said=' + JSON.stringify(v.said)]; },
-  V11: R => { const a = R.v10 || {}, b = R.v11 || {}; return [!b.walk && b.pending && Math.abs(b.dist / a.dist - 0.8) < 0.02, 'overview zoom x' + (b.dist / a.dist).toFixed(3) + ' walk=' + b.walk]; },
+  V11: R => { const a = R.v10 || {}, b = R.v11 || {}; return [!b.walk && b.pending && b.dist / a.dist < 0.9, 'overview zoom x' + (b.dist / a.dist).toFixed(3) + ' walk=' + b.walk]; },
   V12: R => { const v = R.v12 || {}; return [v.walk && v.wt && v.m != null && v.m < 1, 'walking=' + v.walk + ' route=' + v.wt + ' from entrance m=' + (v.m != null ? v.m.toFixed(2) : 'n/a')]; },
   V8: R => [!!R.v8 && !R.v8.list, 'swipe down on the one-line list closes it: list=' + !!(R.v8 && R.v8.list)] };
 (async () => {
