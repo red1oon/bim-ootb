@@ -6,17 +6,21 @@
 //   P5 the DB carries the house ground slab (an IfcSlab whose bbox is z -0.275..0)     P11 (§L48) every wall body is a line, none a block     E 0 page errors
 // Inputs: SCAN_SET_DIR (scan2dxf.py std/; the public, sanitised copy of the DE-1 sheets is samples/german_house_scan/, its source scan stays private); SCAN_LIB_DIR = a local library export served in place of the bucket (else the PUBLISHED library is used, and
 // the log says which answered). SCAN_DB_OUT = where to keep the exported DB. Absent sheets -> §SKIP, INCONCLUSIVE.
+// SCAN_CATALOGUE=1 (BIMCompiler §73, W-S73d): a one-storey catalogue plan, 6 sheets, no @ACCEPT written by the emitter: the rows seen BEFORE acceptance are printed and must all be
+// acceptable codes (§L37). Accept all is NOT pressed: it confirms the editor's PROPOSALS, and one (read A-DOOR as bare swing bodies) once turned a blocked set into a
+// 'qualifies' with no walls; a proposal offered here is a failure. A blocked set stops the run (nothing after it is judged). P5c: walls, doors, windows, a slab and a roof.
 // usage: NODE_PATH=~/bim-compiler/node_modules SCAN_SET_DIR=<dir> [SCAN_LIB_DIR=<lib/>] [SCAN_DB_OUT=<file.db>] node modeller/tests/witness_dxf_scan_set_page.js
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer')), Database = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'better-sqlite3'));
+const CAT = !!process.env.SCAN_CATALOGUE, NSHEETS = CAT ? 6 : 7;
 const ROOT = path.join(__dirname, '..', '..'), DIR = process.env.SCAN_SET_DIR || '', LIBD = process.env.SCAN_LIB_DIR || '';
 let fails = 0, judged = 0; const ok = (id, c, m) => { judged++; console.log((c ? '§PASS ' : '§FAIL ') + id + (m ? '  ' + m : '')); if (!c) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.db': 'application/octet-stream' };
 (async () => {
   const names = DIR && fs.existsSync(DIR) ? fs.readdirSync(DIR).filter(f => /\.dxf$/i.test(f)).sort() : [];
-  if (names.length !== 7) { console.log('§SKIP W-L41-PAGE the 7 scan sheets are absent (INCONCLUSIVE: nothing judged): ' + DIR); process.exit(0); }
+  if (names.length !== NSHEETS) { console.log('§SKIP W-L41-PAGE the ' + NSHEETS + ' scan sheets are absent (INCONCLUSIVE: nothing judged): ' + DIR); process.exit(0); }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'scanpage-'));
   const srv = http.createServer((q, s) => { const p = decodeURIComponent(q.url.split('?')[0]); fs.readFile(p.startsWith('/__lib/') ? path.join(LIBD, p.slice(7)) : path.join(ROOT, p), (e, b) => { if (e) { s.writeHead(404); s.end(); return; } s.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(b); }); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + srv.address().port;
@@ -30,13 +34,23 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
   await pg.waitForFunction('window.DxfImportUI.state.gate && window.DxfImportUI.state.gate.verdict && window.DxfMetaEditor && !window.DxfMetaEditor.state.busy', { timeout: 300000 }); await sleep(2500);
   const g = await pg.evaluate(() => { const v = window.DxfImportUI.state.gate.verdict; return { ok: window.DxfImportUI.state.gate.ok, verdict: v.verdict, blocking: v.blocking.length, accepted: (v.accepted || []).length, adv: v.advisory.map(a => a.code), status: (document.getElementById('stat') || {}).textContent }; });
   console.log('§GATE ' + JSON.stringify(g).slice(0, 400)); console.log((logs.find(l => /§DXF-LIB/.test(l)) || '§DXF-LIB (none logged)').slice(0, 160));
-  ok('P1 the scan sheets open and the gate qualifies', g.ok === true && g.verdict === 'qualifies' && g.blocking === 0 && g.accepted > 0, 'blocking=' + g.blocking + ' accepted=' + g.accepted + ' advisory has superseded=' + g.adv.includes('GAP:slab_derivation_superseded'));
+  if (CAT) {
+    const rows = await pg.evaluate(() => window.DxfImportUI.state.gate.verdict.blocking.map(b => ({ code: b.code, msg: b.message, h: (b.handles || []).join('+'), pos: b.pos, detail: b.detail })));
+    const acceptable = JSON.parse(/var ACCEPTABLE = (\[[^\]]*\])/.exec(fs.readFileSync(path.join(ROOT, 'modeller', 'dxf2bim', 'dxf2qualify.js'), 'utf8'))[1].replace(/'/g, '"'));
+    const defects = rows.filter(r => !acceptable.includes(r.code)), n = {}; rows.forEach(r => { n[r.code] = (n[r.code] || 0) + 1; });
+    console.log('§GATE-ROWS before acceptance ' + JSON.stringify(n)); defects.slice(0, 40).forEach(r => console.log('§GATE-DEFECT ' + r.msg.slice(0, 220) + ' | h=' + r.h + ' pos=' + JSON.stringify(r.pos) + ' ' + JSON.stringify(r.detail || {}).slice(0, 260)));
+    ok('P1c every blocking row before acceptance is one a person may accept (§L37)', g.accepted === 0 && !defects.length, 'blocking=' + rows.length + ' not acceptable=' + defects.length);
+  } else ok('P1 the scan sheets open and the gate qualifies', g.ok === true && g.verdict === 'qualifies' && g.blocking === 0 && g.accepted > 0, 'blocking=' + g.blocking + ' accepted=' + g.accepted + ' advisory has superseded=' + g.adv.includes('GAP:slab_derivation_superseded'));
   // §L41 FINDING fix (BIMCompiler PDF2BIM §53.1) THE ISSUE: the owner pressed Accept all and the set went blocked (a width tag re-bound bound windows to the wrong height;
   // the mark rewrite moved the garage walls that @WALLTOP=handle: names). Accept all (when offered) must leave the set qualified, Convert enabled.
   const acc = await pg.evaluate(() => !!document.querySelector('[data-act="acceptall"]'));
-  if (acc) { await pg.click('[data-act="acceptall"]'); await sleep(1500); await pg.waitForFunction('window.DxfMetaEditor && !window.DxfMetaEditor.state.busy', { timeout: 300000 }); await sleep(4000); }
+  if (CAT) {
+    ok('P10c the page offers no proposal that would re-read the sheets', !acc, 'accept-all offered=' + acc);
+    if (!g.ok) { console.log('§RESULT judged=' + judged + ' fails=' + fails + ' FAIL (the gate is blocked: nothing converted, nothing further judged)'); await br.close(); srv.close(); process.exit(1); }
+  }
+  if (acc && !CAT) { await pg.click('[data-act="acceptall"]'); await sleep(1500); await pg.waitForFunction('window.DxfMetaEditor && !window.DxfMetaEditor.state.busy', { timeout: 300000 }); await sleep(4000); }
   const g2 = await pg.evaluate(() => { const v = window.DxfImportUI.state.gate.verdict; return { ok: window.DxfImportUI.state.gate.ok, verdict: v.verdict, blocking: v.blocking.map(b => b.code + ' ' + (b.sheet || '') + ' ' + (b.handles || []).join('+')), convertDisabled: !!(document.getElementById('dxf-convert') || {}).disabled }; });
-  ok('P10 §L41 Accept all (offered=' + acc + ') leaves the set qualified and Convert enabled', g2.ok === true && g2.verdict === 'qualifies' && !g2.convertDisabled, JSON.stringify(g2).slice(0, 300));
+  if (!CAT) ok('P10 §L41 Accept all (offered=' + acc + ') leaves the set qualified and Convert enabled', g2.ok === true && g2.verdict === 'qualifies' && !g2.convertDisabled, JSON.stringify(g2).slice(0, 300));
   await pg.click('#dxf-convert'); await pg.waitForFunction('window.DxfImportUI.state.last && window.DxfImportUI.state.last.nInserts > 0', { timeout: 300000 }).catch(() => {}); await sleep(1500);
   const L = await pg.evaluate(() => { const l = window.DxfImportUI.state.last; return l ? { ins: l.nInserts, cuts: l.nCuts, fills: l.fills.length } : null; }); console.log('§CONVERTED ' + JSON.stringify(L));
   ok('P2 Convert builds, no hard fail and no refusal', !!(L && L.ins > 0) && !logs.some(l => /LOD400 HARD FAIL|Convert refused|REFUSED/.test(l)), JSON.stringify(L));
@@ -60,7 +74,8 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
   const nOpen = cls.IfcOpeningElement || 0, nAll = Object.values(cls).reduce((a, b) => a + b, 0);
   console.log('§VDB classes ' + JSON.stringify(cls) + ' slabs z ' + JSON.stringify(slabs.map(s => [+s.minz.toFixed(3), +s.maxz.toFixed(3)])));
   ok('P3 Export ▸ Viewer database is on the menu; its DB = the inserts + one IfcOpeningElement per cut', menu && L && nAll === L.ins + nOpen && nOpen === L.cuts, 'menu=' + menu + ' elements_meta=' + nAll + ' inserts=' + (L && L.ins) + ' openings=' + nOpen + ' cuts=' + (L && L.cuts));
-  ok('P5 the DB carries the house ground slab, z -0.275..0', slabs.some(s => Math.abs(s.minz + 0.275) < 0.001 && Math.abs(s.maxz) < 0.001), slabs.length + ' slabs');
+  if (CAT) ok('P5c the DB holds walls, doors, windows, a slab and a roof', ['IfcWall', 'IfcDoor', 'IfcWindow', 'IfcSlab', 'IfcRoof'].every(c => cls[c] > 0), JSON.stringify(cls));
+  else ok('P5 the DB carries the house ground slab, z -0.275..0', slabs.some(s => Math.abs(s.minz + 0.275) < 0.001 && Math.abs(s.maxz) < 0.001), slabs.length + ' slabs');
   // §L48 (BIMCompiler PDF2BIM §56) THE ISSUE: the owner saw a wall across the ground floor behind the stair, drawn nowhere ("It is ifcwall2"): the line merge chained the N and E
   // exterior lines through the NE corner post and built their bbox, a 12.49 x 9.02 m block. A wall body is a LINE: every IfcWall / IfcCurtainWall row's bbox min(dx, dy) <= 0.6 m.
   const blocks = fat.filter(r => Math.min(r.dx, r.dy) > 0.6);
