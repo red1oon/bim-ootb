@@ -115,8 +115,8 @@
     <div class="n" data-b="bign2"></div>
   </div>
   <div class="kpis">
-    <div class="tile" data-go="d-roi"><div class="k">Example 5-year return</div><div class="v" data-b="k-roi"></div><div class="n" data-b="k-roin"></div></div>
-    <div class="tile" data-go="d-tco"><div class="k">Licence upside, 5 years</div><div class="v" data-b="k-save"></div><div class="n" data-b="k-saven"></div></div>
+    <div class="tile" data-go="d-roi"><div class="k">Efficiency value: example return</div><div class="v" data-b="k-roi"></div><div class="n" data-b="k-roin"></div></div>
+    <div class="tile" data-go="d-tco"><div class="k">Software cost saving, 5 years</div><div class="v" data-b="k-save"></div><div class="n" data-b="k-saven"></div></div>
     <div class="tile" data-go="d-assume"><div class="k">Hosting, per year</div><div class="v" data-b="k-host"></div><div class="n">dedicated web service, flat, not per user; no database or app server</div></div>
     <div class="tile" data-go="d-assume"><div class="k">Our cost <u>PACKAGE</u></div><div class="v">RM247k</div><div class="n" data-b="k-ours"></div></div>
   </div>
@@ -124,7 +124,7 @@
 
 <div class="main">
   <div class="chartbox">
-    <h2 class="s">Licence upside, largest case: cumulative all-in cost</h2>
+    <h2 class="s">Software and licence costs only, no efficiency value (largest case)</h2>
     <div id="chart"><div id="tip"></div></div>
     <div class="legend">
       <span><i style="background:var(--commercial)"></i>Commercial route, no change</span>
@@ -175,6 +175,7 @@
 </div>
 
 <div class="drill" id="drill">
+  <p style="font-size:12px;margin:0 0 8px"><b>Two separate sums, not added:</b> efficiency value (Example return) has no licence saving in it; software and licence costs have no efficiency value in them. Each already carries the same fee.</p>
   <div class="dbar"><h2>Drill in</h2><button id="toggleAll" type="button">Expand all</button></div>
 
   <details id="d-roi">
@@ -470,9 +471,7 @@
         '<td class="r">' + n0(o) + '</td><td><span class="hb" style="width:' + (o / maxv * 110) + 'px;background:#257de0"></span></td>' +
         '<td class="r">' + sgn(c - o) + '</td><td class="r">' + n0(c / 5) + '</td><td class="r">' + n0(o / 5) + '</td></tr>';
     });
-    rows += '<tr class="tot"><td>All-in cost</td><td class="r">' + n0(R.totC) + '</td><td></td><td class="r">' + n0(R.totO) + '</td><td></td><td class="r">' + sgn(R.totC - R.totO) + '</td><td class="r">' + n0(R.totC / 5) + '</td><td class="r">' + n0(R.totO / 5) + '</td></tr>' +
-      '<tr class="hl"><td>Saving: time recovered (what-if, <a href="#d-time">Time saved</a>)</td><td></td><td></td><td></td><td></td><td class="r">' + sgn(R.timeVal) + '</td><td></td><td class="r">' + n0(R.timeVal / 5) + '</td></tr>' +
-      '<tr class="tot"><td>Net benefit incl. time</td><td></td><td></td><td></td><td></td><td class="r">' + sgn(R.save5 + R.timeVal) + '</td><td></td><td></td></tr>';
+    rows += '<tr class="tot"><td>All-in cost</td><td class="r">' + n0(R.totC) + '</td><td></td><td class="r">' + n0(R.totO) + '</td><td></td><td class="r">' + sgn(R.totC - R.totO) + '</td><td class="r">' + n0(R.totC / 5) + '</td><td class="r">' + n0(R.totO / 5) + '</td></tr>';
     var pa = P.siteUsers; // unused
     var h = '<table><tr><th>Item</th><th class="r">Commercial, 5 yrs</th><th></th><th class="r">BIM-OOTB, 5 yrs</th><th></th><th class="r">Saved, 5 yrs</th><th class="r">Per year, commercial</th><th class="r">Per year, BIM-OOTB</th></tr>' + rows + '</table>' +
       '<p>Saved = commercial minus BIM-OOTB (positive: BIM-OOTB is cheaper). Per year = the 5-year total spread evenly (amortised), so phase 1 is carried across all five years. Seat licences are one item among eight; the rest are costs a seat price never shows. Averaged over the five years: <b>' + M(R.totC / 5) + ' a year</b> commercial against <b>' + M(R.totO / 5) + ' a year</b> BIM-OOTB.</p>' +
@@ -509,8 +508,7 @@
       '<h3>Head to head</h3><table><tr><th></th><th class="r">Y1</th><th class="r">Y2</th><th class="r">Y3</th><th class="r">Y4</th><th class="r">Y5</th><th class="r">5 years</th></tr>' +
       '<tr class="tot"><td>All-in saving</td>' + row1 + '<td class="r">' + sgn(R.save5) + '</td></tr>' +
       '<tr><td>Running position</td>' + row2 + '<td></td></tr>' +
-      '<tr><td>Time recovered (<a href="#d-time">Time saved</a>)</td>' + row3 + '<td class="r">' + sgn(tt) + '</td></tr>' +
-      '<tr class="tot"><td>Saving incl. time</td>' + row4 + '<td class="r">' + sgn(R.save5 + tt) + '</td></tr></table>' +
+      '</table>' +
       '<ul><li>Months 1–6 cost more than doing nothing (the phase 1 fee); from month 7 the saving per month is the licences and overheads that stop, less our flat support fee. Payback: <b>' + payTxt(R) + '</b>.</li>' +
       '<li>Support is 30% of the phase 1 fee: ' + n0(P.fee * P.supportPct) + ' a year.</li></ul>';
     document.getElementById('schedBody').innerHTML = h;
@@ -551,7 +549,7 @@
       row('Seat prices only (no overheads, no price rises)', S.licOnly) + row('Overheads at half', S.halfOv) + row('Assumptions as set (front page)', R, true) + row('Overheads at 1.5×', S.oneHalfOv) + '</table>' +
       '<p>The overhead rates are estimates; this block shows what the answer is if they are wrong in either direction, down to none at all (first row).</p>' +
       '<h3>Seat mix (fee and support unchanged)</h3><table>' + hd + row('Half the seats', S.halfSeats) + row('Estimate (front page)', R, true) + row('Twice the seats', S.dblSeats) + '</table>' +
-      '<p>The support fee is fixed, so it weighs more on a smaller seat mix. Time saved is not in these tables; it scales with users and would add to every row.</p>' +
+      '<p>The support fee is fixed, so it weighs more on a smaller seat mix. Efficiency value is a separate sum and is not in these tables.</p>' +
       '<h3>Which commercial site tool they would otherwise run (same swap, same fee and support)</h3><table>' + hd + row('Autodesk Build (front page)', R, true) + row('Fieldwire Business', S.fwBus) + row('Fieldwire Pro', S.fwPro) + '</table>' +
       '<h3>If our tools need retraining like theirs (training assumed free inside phase 1 and the support fee)</h3><table>' + hd + row('Training on our tools at the same rate as the vendors\' tools', S.trainAll) + '</table>' +
       '<h3>If the Build line is retained</h3><table>' + hd + row('Build retained (all other lines swap)', S.buildRet) + '</table>' +
@@ -618,8 +616,8 @@
     set('h-be', M(be)); set('big', M(be));
     set('bign', 'fee, maintenance and hosting over 5 years, divided by 5.');
     set('bign2', M(beH) + ' a year with the hands-off option.');
-    set('k-roi', pc(C[1].roi)); set('k-roin', 'hypothetical middle case; low ' + pc(C[0].roi) + ', high ' + pc(C[2].roi));
-    set('k-save', M(R.save5)); set('k-saven', 'if every non-design seat goes; ' + payTxt(R) + ' payback <u>ESTIMATE</u>');
+    set('k-roi', pc(C[1].roi)); set('k-roin', 'no licence saving in it; hypothetical; low ' + pc(C[0].roi) + ', high ' + pc(C[2].roi));
+    set('k-save', M(R.save5)); set('k-saven', 'not efficiency; if every non-design seat goes; ' + payTxt(R) + ' <u>ESTIMATE</u>');
     set('k-host', M(P.ownHost));
     set('k-ours', 'once (USD60k), then ' + M(P.fee * P.supportPct) + ' a year (' + Math.round(P.supportPct * 100) + '%) maintenance');
     set('nodev', 'Drop SYNCHRO and view-only seats, use Fieldwire Pro: ' + M(nd.lic5) + ' in licences over 5 years, less than the platform route\'s ' + M(R.Lk * 5 + (R.Lc - R.Lk) * 0.5 + cost.fee + cost.support) + ' of licences, fee and maintenance. All-in: ' + M(nd.allIn) + ' against ' + M(R.totO) + '. Licences alone do not justify it.');
@@ -631,7 +629,7 @@
     var S = SENS;
     function sv(r) { return sgn(r.save5 / 1000).replace(/^([+−])(.*)$/, '$1RM$2k'); }
     set('b1h', 'Overheads at half: ' + payTxt(S.halfOv)); set('b1t', sv(S.halfOv) + ' at year 5');
-    set('b2h', 'Half the seats: ' + payTxt(S.halfSeats)); set('b2t', sv(S.halfSeats) + ' at year 5; time saved extra');
+    set('b2h', 'Half the seats: ' + payTxt(S.halfSeats)); set('b2t', sv(S.halfSeats) + ' at year 5');
     set('b3h', 'Cheaper site tool: ' + payTxt(S.fwPro)); set('b3t', 'Fieldwire Pro instead of Build: ' + sv(S.fwPro) + ' at year 5');
     drawChart(); tcoBody(); schedBody(); timeBody(); sensBody();
     if (!keepInputs) assumeBody();

@@ -64,6 +64,8 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>), i
 
 <h2 id="summary">2. Summary</h2>
 <div class="kpis" id="kpis"></div>
+<h3 id="twosums">Software cost or efficiency value? Two separate sums</h3>
+<div id="sumsTbl"></div>
 <ul>
   <li><b>The test to pass:</b> over five years the platform has to save about <span data-b="be"></span> a year to cover its fee, maintenance and hosting, <b>even if no licence is saved</b> (about <span data-b="beH"></span> with the hands-off option).</li>
   <li><b>A hypothetical use case</b> (RM100m of work a year) gives a five-year return of <span data-b="roiMid"></span> in the middle case, from <span data-b="roiLo"></span> to <span data-b="roiHi"></span>. The low case loses money. These are not measurements.</li>
@@ -93,7 +95,7 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>), i
   <li><b>Still to do and prove in phase 1:</b> the file service exists for use inside an office network; secure access over the internet has to be added, sharing site records from the model viewer has to be built, and load has not been measured.</li>
 </ul>
 
-<h2 id="roi">5. A hypothetical use case</h2>
+<h2 id="roi">5. Value from efficiency: a hypothetical use case</h2>
 <p>A contractor carrying <b>RM100m of construction work a year</b> over <b>five active projects</b>. Not any particular company. Benefits start in month 7. <span class="tag pub">SOURCED</span> marks a published range; <span class="tag est">HYPOTHETICAL</span> marks our own what-if.</p>
 <div id="roiTbl"></div>
 <p data-b="roiRead"></p>
@@ -110,7 +112,7 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>), i
 </table>
 <p>The pilot then becomes the first case study, with the company's own figures.</p>
 
-<h2 id="licence">7. Possible upside: licences</h2>
+<h2 id="licence">7. Software and licence costs: possible upside</h2>
 <p>Where the company uses tools such as Autodesk Build, BIM Collaborate Pro or SYNCHRO, the platform <b>may</b> reduce the seats needed by non-design staff. Design authoring licences stay. The figures below show the <b>largest case</b>, with every non-design seat replaced; seat counts are estimates. Users who co-author models in the cloud would keep their licence.</p>
 <div id="itemsTbl"></div>
 <div class="fig"><div id="chart"></div><div class="figcap">Largest licence case: cumulative all-in cash, both routes.</div></div>
@@ -298,6 +300,19 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>), i
     sum('Return on cost', function (c) { return pc(c.roi); }, 'hl') + sum('Paid back', function (c) { return mon(c.pay); }, '') + '</table>';
   set('roiRead', '<b>Reading it:</b> the answer depends on figures the company holds and we do not. Without the variation line, the middle case returns ' + pc(V.roi) + ' (' + mon(V.pay) + '). No licence saving is counted here. The back-test in section 6 replaces the hypothetical lines.');
   set('nodev', ' Dropping SYNCHRO and view-only seats and using Fieldwire Pro for site work costs ' + M(nd.lic5) + ' in licences over five years. The largest case above costs ' + M(R.Lk * 5 + (R.Lc - R.Lk) * 0.5 + T.roiCost(P, false).fee + T.roiCost(P, false).support) + ' in licences, fee and maintenance, which is more. With overheads, training and price rises counted, the two are ' + M(nd.allIn) + ' and ' + M(R.totO) + '. So licences alone do not justify the platform; the records in section 3 have to.');
+
+  (function () {
+    var gross = R.save5 + R.to.ours, c = C[1];
+    function r(l, a, b, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + l + '</td><td>' + a + '</td><td>' + b + '</td></tr>'; }
+    document.getElementById('sumsTbl').innerHTML = '<table><tr><th style="width:24%">Five years</th><th>Efficiency value (section 5)</th><th>Software and licence costs (section 7)</th></tr>' +
+      r('What is counted', 'Rework, search time, claim preparation, cash received sooner, variations kept. <b>No licence saving.</b>', 'Seat licences, integration, hosting, vendor support, training, administration, price rises. <b>No efficiency value.</b>') +
+      r('Gross gain, RM', n0(c.five) + ' (middle case)', n0(gross) + ', of which seat licences ' + n0(R.tc.lic - R.to.lic)) +
+      r('Less our cost, RM', n0(c.cost) + ' (fee, maintenance, hosting, assigned team)', n0(R.to.ours) + ' (fee and maintenance)') +
+      r('Net, RM', sgn(c.net) + ' (low ' + sgn(C[0].net) + ', high ' + sgn(C[2].net) + ')', sgn(R.save5) + ' (largest case)', 'hl') +
+      r('How firm', 'Hypothetical until the back-test and pilot', 'Estimated seat counts; every non-design seat replaced') +
+      r('Does the case rest on it?', '<b>Yes</b>', '<b>No</b>') + '</table>' +
+      '<p><b>Do not add the two columns:</b> each already carries the same fee.</p>';
+  })();
 
   var rows = '';
   T.CATS.forEach(function (k) {
