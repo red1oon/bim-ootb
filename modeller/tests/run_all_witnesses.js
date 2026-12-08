@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 // ⚠ DO NOT REMOVE — the ALLWITNESS runner (prompts/DXF2BIM_FOUNDATION_LANE.md §3 (d)). Issue it proves or disproves: "green means everything ran". A witness that cannot run on this machine (missing generated inputs, no real sheets, no python module) is neither a pass nor invisible: it is listed, and the LIST is pinned in tests/witness_status_baseline.json, so a witness that STOPS running (or one that starts) changes the output and fails the run until a person looks.
 // Runs every modeller/tests/witness_dxf_*.js plus witness_ifc_valid / witness_ifc_open_one (P-X) / witness_viewer_db_export (U8) / witness_walked_export (M-3) / witness_format / witness_standards_pack / witness_reg_report(_ui) (RR.5/RR.6) and viewer/tests/witness_info_dxf2bim.js. Each is PASS (rc 0, no FAIL line, no SKIP), SKIP (it printed §SKIP), ENV (it died on a missing input of this machine: ENOENT / MISSING input / a module under a bim-compiler checkout that is not here / an unopenable database) or FAIL (anything else). Exit 1 on any FAIL, and on any difference between the ENV + SKIP sets and the baseline (use --update after a person has read the difference).
-// usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/run_all_witnesses.js [--update] [--only <substring>]
+// usage: SHED_RAW_DIR=<raw shed set> NODE_PATH=~/bim-compiler/node_modules node modeller/tests/run_all_witnesses.js [--update] [--only <substring>] [--without-shed]
+//   §D117 R4: a full run without SHED_RAW_DIR is REFUSED (exit 2); --without-shed runs it and the verdict line says INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const RESULTS = require(path.join(__dirname, '..', '..', 'witness_kit', 'results.js'));   // E-2 (bim-compiler CODE_ARCHITECTURE_DESIGN.md Part E, E1)
 const T = __dirname, V = path.join(T, '..', '..', 'viewer', 'tests'), BASE = path.join(T, 'witness_status_baseline.json');
 const upd = process.argv.includes('--update'), only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+// §D117 R4 green means everything ran: a full run needs the raw shed set (its cases SKIP without it, and for 15 days that SKIP was read as "this machine's", §D116)
+const noShed = process.argv.includes('--without-shed');
+if (!only && !upd && !process.env.SHED_RAW_DIR && !noShed) { console.log('§ALLWITNESS REFUSED SHED_RAW_DIR is not set: the shed-set cases would SKIP and the run would judge less than it says. Set it (see prompts/DXF2BIM_ARCHITECT_REVIEW.md, the runner line) or pass --without-shed for an INCONCLUSIVE run (§D117 R4).'); process.exit(2); }
 const files = fs.readdirSync(T).filter(f => /^witness_(dxf_.*|ifc_valid|ifc_open_one|viewer_db_export|walked_export|format|standards_pack|ids|reg_report|reg_report_ui)\.js$/.test(f)).sort().map(f => path.join(T, f)).concat([path.join(V, 'witness_info_dxf2bim.js')]).filter(f => !only || f.includes(only));
 const ENVSIG = /ENOENT|MISSING input|Cannot find module '\/home\/[^']*\/(Projects\/)?bim-compiler|cannot be readonly|Received undefined|file is not a database|no such file or directory/;
 // Inputs the db-argument witnesses take (Node model dbs from scripts/extractIFC2DB.js, regenerate them: see the RESUME block of prompts/DXF2BIM_ARCHITECT_REVIEW.md). A witness whose files all exist RUNS with them and is PASS or FAIL;
@@ -29,7 +33,7 @@ files.forEach(f => {
   res[name] = st; console.log((st + '    ').slice(0, 5) + ' ' + name + '  (' + ((Date.now() - t0) / 1000).toFixed(1) + 's' + (st !== 'PASS' ? ', ' + (out.split('\n').filter(l => /§SKIP|MISSING|Error|ENOENT|FAIL/.test(l))[0] || '').replace(/\s+/g, ' ').slice(0, 110) : '') + ')');
 });
 const counts = {}; Object.values(res).forEach(s => { counts[s] = (counts[s] || 0) + 1; });
-console.log('§ALLWITNESS ' + Object.entries(counts).map(([k, v]) => k + '=' + v).join(' ') + ' of ' + files.length);
+console.log('§ALLWITNESS ' + (noShed && !process.env.SHED_RAW_DIR ? 'INCONCLUSIVE (run --without-shed: the shed-set cases did not run, §D117 R4) ' : '') + Object.entries(counts).map(([k, v]) => k + '=' + v).join(' ') + ' of ' + files.length);
 const pinned = Object.keys(res).filter(n => res[n] === 'ENV' || res[n] === 'SKIP').sort().map(n => n + ':' + res[n]);
 if (upd) { fs.writeFileSync(BASE, JSON.stringify({ note: 'witnesses that cannot run on the build machine and why; a change here fails the runner until a person reads it', env_or_skip: pinned }, null, 1) + '\n'); console.log('§NOTE baseline written: ' + pinned.length + ' witnesses'); process.exit(counts.FAIL ? 1 : 0); }
 const base = fs.existsSync(BASE) ? JSON.parse(fs.readFileSync(BASE, 'utf8')).env_or_skip : null, diff = base ? pinned.filter(x => !base.includes(x)).map(x => '+' + x).concat(base.filter(x => !pinned.includes(x) && (!only || x.includes(only))).map(x => '-' + x)) : ['(no baseline)'];
