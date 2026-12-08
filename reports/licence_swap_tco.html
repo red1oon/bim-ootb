@@ -598,7 +598,7 @@
     function row(l, how, f, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + l + '</td><td class="tg">' + how + '</td>' + C.map(function (c) { return '<td class="r">' + f(c) + '</td>'; }).join('') + '</tr>'; }
     var k = function (n) { return function (c) { return n0(c[n]); }; };
     document.getElementById('roiBody').innerHTML = '<table><tr><th>RM per year</th><th>Basis (low / middle / high)</th><th class="r">Low</th><th class="r">Middle</th><th class="r">High</th></tr>' +
-      row('Rework avoided', 'SOURCED RM0.4m / 0.8m / 1.2m communication-caused rework; HYPOTHETICAL 5 / 10 / 15% prevented', k('rework')) +
+      row('Rework avoided', 'SOURCED rework 0.8% to 2.4% of work, about half from poor information: RM0.4m / 0.8m / 1.2m; HYPOTHETICAL 5 / 10 / 15% prevented', k('rework')) +
       row('Search time recovered', 'SOURCED 23 users × 5.5 h a week; HYPOTHETICAL 5 / 10 / 20% recovered', k('search')) +
       row('Claim preparation', 'HYPOTHETICAL 1 / 3 / 5 days per monthly claim, 5 projects', k('claim')) +
       row('Cash received sooner', 'HYPOTHETICAL 2 / 5 / 10% held a month, 25 / 50 / 75% avoided, money at 6%', k('cash')) +
