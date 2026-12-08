@@ -444,10 +444,10 @@
       var xs = e.vertices.map(function (v) { return v.x * K; }), ys = e.vertices.map(function (v) { return v.y * K; }), r = [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
       var ax = (r[2] - r[0]) >= (r[3] - r[1]) ? 0 : 1, cr = 1 - ax, mid = (r[cr] + r[cr + 2]) / 2, under = function (s) { var p = []; p[ax] = s; p[cr] = mid; return form.heightAt(p) - form.thickness; };
       var br = [r[ax], r[ax + 2]]; form.planes.forEach(function (q) { var c = q.box[q.s < 0 ? (q.axis === 0 ? 2 : 3) : q.axis]; if (q.axis === ax && c > r[ax] && c < r[ax + 2]) br.push(c); }); br = uniq(br.map(r6));
-      // §L50 the roof's underside at a wall END may lie just under z0 (the eave top = the wall top, the sheet's thickness below it): clip the profile where the underside crosses z0 (a straight slope to its neighbour point); anything else under z0 is still refused
+      // §L50 the roof's underside at a wall END may lie just under z0 (the eave top = the wall top, the sheet's thickness below it): clip the profile where the underside crosses z0 (a straight slope to its neighbour point); anything else under z0 is still refused; §L54: also a wall on ONE slope (two break points, no ridge crossed)
       var zsb = br.map(under);
-      if (br.length >= 3 && zsb[0] <= z0 && zsb[1] > z0) br[0] = r6(br[0] + (br[1] - br[0]) * (z0 - zsb[0]) / (zsb[1] - zsb[0]));
-      if (br.length >= 3 && zsb[br.length - 1] <= z0 && zsb[br.length - 2] > z0) br[br.length - 1] = r6(br[br.length - 1] + (br[br.length - 2] - br[br.length - 1]) * (z0 - zsb[br.length - 1]) / (zsb[br.length - 2] - zsb[br.length - 1]));
+      if (br.length >= 2 && zsb[0] <= z0 && zsb[1] > z0) br[0] = r6(br[0] + (br[1] - br[0]) * (z0 - zsb[0]) / (zsb[1] - zsb[0]));
+      if (br.length >= 2 && zsb[br.length - 1] <= z0 && zsb[br.length - 2] > z0) br[br.length - 1] = r6(br[br.length - 1] + (br[br.length - 2] - br[br.length - 1]) * (z0 - zsb[br.length - 1]) / (zsb[br.length - 2] - zsb[br.length - 1]));
       var clipped = br[0] !== r6(r[ax]) || br[br.length - 1] !== r6(r[ax + 2]);
       if (br.some(function (s, i) { var u = under(s); return !(u > z0 || (clipped && (i === 0 || i === br.length - 1) && Math.abs(u - z0) < 1e-6)); })) { gaps.push({ code: 'GAP:roof_gable_wall_outside', handle: e.handle, rect: r.map(r6) }); return; }
       var P = [[r6(br[0]), z0], [r6(br[br.length - 1]), z0]].concat(br.slice().reverse().map(function (s) { return [s, r6(under(s))]; }).filter(function (q, k, A) { return !((k === 0 && q[0] === r6(br[br.length - 1]) && Math.abs(q[1] - z0) < 1e-6) || (k === A.length - 1 && q[0] === r6(br[0]) && Math.abs(q[1] - z0) < 1e-6)); })), n = P.length, V = [], F = [];   // the profile in (along, z), counter-clockwise
