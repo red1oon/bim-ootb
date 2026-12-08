@@ -680,6 +680,7 @@
     if (W.idx >= W.steps.length) { complete(); return; }
     renderStrip();
     focusStep(currentStep());
+    if (window.WHWalk.onStep) { try { window.WHWalk.onStep(currentStep()); } catch (e) { log('onStep err ' + e.message); } }   // PICK (NLP_GUIDED_CATEGORIES.md "PICK build spec"): Talk says the step
   }
   function skipPrompt() {
     var reason = window.prompt('Skip step ' + currentStep().step + ' — reason?', '');
@@ -782,6 +783,8 @@
     _sfx('confirm');                                          // §C-6 bin-confirm earcon (MATCH path only)
     return true;
   };
+  // PICK: a quantity said yes to (Talk counts down from the line's qty) — the SAME bounds as the +/- buttons: short pick allowed, never over-pick
+  window.WHWalk.setQty = function (q) { var s = currentStep(); if (!s) return; _pendingQty = Math.min(Number(s.line.qty), Math.max(1, Math.round(Number(q) || 0))); if (ui.qtyVal) ui.qtyVal.textContent = _pendingQty; log('qty set=' + _pendingQty + ' via=voice'); };
   function stepQty(d) {
     var s = currentStep();
     _pendingQty = Math.min(Number(s.line.qty), Math.max(1, _pendingQty + d));   // short-pick allowed, never over-pick
