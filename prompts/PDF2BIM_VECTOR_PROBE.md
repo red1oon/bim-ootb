@@ -8,7 +8,7 @@
 ### ▶ START HERE (session closed 2026-12-08; this box is current, the text below is the record)
 **State:** one catalogue house (Bien-Zenker Compact 56) goes from the maker's floor plan to the Viewer with named rooms and a walk (§73-§75). **The chain is NOT general: 0 of 8 unseen bungalows pass (§76).** All merged; no worktree or branch of this lane holds unmerged work.
 **Next, in order (§76 causes; spec before code, one cause at a time):**
-1. **Resolution rule** (`hartl_common.normalize`, `band=(3, 31)`): a 38-40 px wall gets the page shrunk from 1600 to ~650 px; Compact 56 / 60 escaped at exactly 31 px. Guard: Hartl's runs must stay byte-identical or every changed line be explained (§65.1 W-S65a).
+1. ~~Resolution rule~~ **§77: tried, FAILED its bar, not merged; it is not what blocks the houses** (0 of 8 still pass; the gates block on walls / roof / door sizes).
 2. **Openings the importer cannot host** (compact 60 is one door short with all 8 rooms right: the best next witness).
 3. **Inside / outside on courtyard plans** (ambience 209).
 Then re-run the 8 (no longer blind) and keep a fresh sample for the next real test (method rule 10).
@@ -491,3 +491,37 @@ A lengthened host piece (§73.3 rule 4) stops at the neighbouring opening (measu
   3. **Inside / outside** by flood fill fails on courtyard (U) plans, and rooms that leak outdoors take their doors and floor area with them (ambience 209: slab 140 m² against a page net area of 205 m²).
 - **What held:** the scale routes where a scale was read (overall vs openings within 1 % on compact 42 / 45 / 60); room naming where walls close (compact 60 all 8); the library-part and acceptance route; the walker into whatever rooms exist (ambience 110).
 - **Method lesson:** rule 8 again, one level up: one HOUSE makes constants look universal as surely as one office does. A blind sample goes in before "done" is said.
+
+## §77 SPEC — §76 CAUSE 1: THE RESOLUTION RULE SHRINKS TO THE BAND'S EDGE, NOT TO ITS MIDDLE (2026-12-08; written before code)
+**Issue (§76 cause 1):** `hartl_common.normalize` resamples a plan whose wall lies outside `band=(3, 31)` px so its wall is **16 px** (Hartl's median). Above the band, that is a shrink to about half the band's top, and thin interior walls go with it.
+**Measured first (`§R77_PROBE`, scratch probe over the §76 plans + Compact 56, the frozen code):**
+| plan | source px | after the cap | wall px | out width now |
+|---|---|---|---|---|
+| compact 56 | 7959 | 1600 | 31.0 | 1600 (on the edge: not resampled) |
+| compact 60 | 7969 | 1600 | 31.0 | 1600 (on the edge) |
+| compact 42 | 6540 | 1600 | 38.0 | **674** |
+| compact 45 | 6133 | 1600 | 40.0 | **640** |
+| ambience 100 / 209 / 77 | 927 / 1062 / 1090 | — | 15 | unchanged |
+| ambience 110 / 88 | 1255 / 1312 | — | 23 / 22 | unchanged |
+The Bien-Zenker pilot (run b3, 33 plans) has 9 plans shrunk the same way (walls 36-64 px → 16; `§HR_RESAMPLE` in `b3.log`). **Hartl: 0 plans resampled** (no `§HR_RESAMPLE` line in r9 / r10). `scan2dxf.py` (the German house) does not call `normalize`.
+**Rule (one generic change, no style entry):** a plan whose wall is **above** the band is resampled so its wall equals the band's **top (31 px)**, not 16: the smallest change that brings it into the range measured to work (Compact 56 / 60 converted at exactly 31 px). Below the band nothing changes (resample to 16). The cost cap (3300 → 1600 px wide) is unchanged.
+Not chosen: no shrink at all. That puts walls of 38-64 px into rules that were never run on them (the `opening3` 3 px stroke removal and the 9 px silhouette close are fixed in px).
+**Witnesses (bars fixed now; a miss is reported, nothing is tuned to it):**
+| # | Claim | Pass / falsifier |
+|---|---|---|
+| **W-S77a** | the rule is the only change | probe re-run: compact 42 / 45 out at 1600·31/38 ≈ 1305 / 1600·31/40 = 1240 px wide, wall 31 ± 1 px; every plan now within the band is unchanged |
+| **W-S77b** | the guards are untouched | Hartl batch: per-plan logs byte-identical to r10 (0 plans in its resample branch); Compact 56 emit log byte-identical to `runs/s74/emit.log`; the five Ambience emit logs byte-identical to §76 |
+| **W-S77c** | the larger sample moves the right way | Bien-Zenker batch b4 vs b3 (same flags): single-label room median and within-5 % stated for the 9 resampled plans and for all 33; the other-plan falsifier must stay > 40 %. A worse median on the 9 is a FAIL of the rule |
+| **W-S77d** | the §76 chain on the two affected houses | compact 42 / 45 re-emitted and run through stages 3-6 with the §76 bars; their causes now stated afresh (rooms right, gate rows by code, arc falsifier W-S73b) |
+Then §76 cause 2 (openings the importer cannot host) starts from whatever W-S77d leaves.
+
+### §77 RESULT (2026-12-08; private: `~/Projects/BienZenker/runs/b4.log` vs `b3`, `~/Projects/HartlHaus/runs/r11.log` vs `r10`, `runs/s77/`, `blind/runs/` vs the archived `blind/runs_s76/`)
+**The rule FAILS its own bar (W-S77c) and is NOT merged** (code: bim-compiler branch `pdf2bim/s77-resolution`, `hartl_common.py` +4 / −3). The bigger finding: **resolution is not what blocks the §76 houses.**
+| # | Result |
+|---|---|
+| **W-S77a PASS** | compact 42: 1600 → 1305 px wide, compact 45: 1600 → 1240 px, wall 31.0 px on both; the other 7 plans unchanged (`§R77_PROBE`) |
+| **W-S77b PASS** | Hartl r11: 122 / 122 per-plan logs byte-identical to r10, 0 plans resampled, `§HB_REGRESSION 0 changed`; Compact 56 emit log byte-identical to §74, page `§RESULT judged=10 fails=0 PASS`; ambience 100 / 110 / 209 / 77 / 88 + compact 60 emit logs byte-identical to §76 |
+| **W-S77c FAIL** | the 9 plans the old rule shrank: single-label median **2.53 % → 2.78 %** (the stated FAIL), but n 21 → 26 and within 5 % 13 → 19 (62 → 73 %); 1 plan lost (Celebration 139 DG → INCONCLUSIVE), EVO 154 EG / OG went from gross misses (431 % / 35 %) to 3.5 % / 0.9 %. All 33: median **4.78 % → 3.73 %**, within 5 % 47 / 90 → 53 / 95, judged 28 → 27; falsifier 59.7 % → 54.1 % (still far above) |
+| **W-S77d** | compact 42: rooms right **3 → 4 of 6**, gate still blocked by the same row (`GAP:roof_gable_wall_outside`, the gable wall at x 8.48-8.81 m); compact 45: rooms **4 → 3 of 6** (a ring named `BED`, a misread), arc falsifier W-S73b now PASS (0 / 14), gate 2 `fill_size_mismatch` door rows a person may accept, which the acceptance file does not list. **0 of 8 still pass** |
+- **What it means:** a shrink to the band's top reads MORE rooms and removes two gross misses, but the bar was the median of the 9 and it got worse; per method, the rule is not changed after the run to pass. The §76 gates block on wall / roof geometry and on door-size rows, not on the pixel scale: **cause 1 is not the blocker; cause 2 is next** (compact 60 is one door short with all 8 rooms right, and compact 42's gable wall sits outside the roof).
+- **If resolution is ever reopened:** compare per room (the same printed label in b3 and b4), not the median of two different populations. Write that bar before a new run; it was not tried here.
