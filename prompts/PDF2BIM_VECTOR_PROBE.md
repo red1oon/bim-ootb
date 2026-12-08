@@ -5,12 +5,12 @@
 
 ## ▶▶ RESUME HERE — call sign **'resume 2D'**
 
-### ▶ START HERE (session closed 2026-12-08 late, §77-§79; this box is current, the text below is the record)
-**State:** one catalogue house (Bien-Zenker Compact 56) goes from the maker's floor plan to the Viewer with named rooms and a walk (§73-§75). **The chain is NOT general: 1 of 8 unseen bungalows passes all bars, 4 of 8 convert end to end (§76 → §79).** All merged except bim-compiler branch `pdf2bim/s77-resolution` (the §77 rule, kept unmerged on purpose: it failed its bar).
+### ▶ START HERE (session closed 2026-12-08 late, §77-§80; this box is current, the text below is the record)
+**State:** one catalogue house (Bien-Zenker Compact 56) goes from the maker's floor plan to the Viewer with named rooms and a walk (§73-§75). **The chain is NOT general: 1 of 8 unseen bungalows passes all bars, 4 of 8 convert end to end (§76 → §79).** All merged except bim-compiler branches `pdf2bim/s77-resolution` and `pdf2bim/s80-pier-NOT-MERGED` (rules kept unmerged on purpose: each failed its bar).
 **Next, in order (§76 causes; spec before code, one cause at a time):**
 1. ~~Resolution rule~~ **§77: tried, FAILED its bar, not merged; it is not what blocks the houses** (0 of 8 still pass; the gates block on walls / roof / door sizes).
 2. **Openings the importer cannot host:** §78 (an opening takes its wall line's faces) + §79 (one-slope gable wall §L54, jamb trim): **4 of 8 convert end to end (compact 42 / 45 / 60, ambience 110), compact 60 passes all bars.** Left: ambience 77 / 209 (openings with no wall on one side, printed head 2.71 above the default wall 2.63, a misread 7.21 m window).
-2b. **Room naming** is now what keeps the three converting houses below the bars (compact 42 3 / 6, 45 4 / 6, ambience 110 4 / 11: merged open-plan rings, rings named off by area).
+2b. **Room naming** keeps the three converting houses below the bars (compact 42 3 / 6, 45 4 / 6, ambience 110 4 / 11). §80 tried "a pier continues its wall both ways" for the open-plan split: FAILED its bar, not merged (branch `pdf2bim/s80-pier-NOT-MERGED`). Next = §80 RESULT's list: stray tokens make wrong names first, then the leading-1 OCR loss (`11.99` → `1.99`), `TECHNIK` unread, ~1 m² of open plan in no ring.
 3. **Inside / outside on courtyard plans** (ambience 209).
 Then re-run the 8 (no longer blind) and keep a fresh sample for the next real test (method rule 10).
 **Re-run (private, outputs never committed; make fresh `/tmp/wt-*` worktrees of both repos and symlink `node_modules` into the bim-ootb one):**
@@ -570,3 +570,21 @@ Then §76 cause 2 (openings the importer cannot host) starts from whatever W-S77
 - (a) importer §L54 PASS (see there; 0 per-witness differences vs main, DE-1 12 / 0, Convert 94 / 33 / 33). (b) `§CE_JAMB_TRIM` n = 8-25 per house; compact 42's 7 mm door row gone.
 - **Bars:** gate rows per house, every kind, ≤ §78 run 3 on all 8 (ambience 209 / 77 identical, the compacts and 110 all 0). Compact 45 / 60 / ambience 110 page 10 / 0 + walk PASS; Compact 56 page 10 / 0, walk PLB 6 / ELEC 47, W-S75c 7 / 0.
 - **Left:** ambience 77 / 209 = openings with no wall piece on one side, printed heads above the default wall height (77: 2710 > 2630), a misread 7.21 m window; then cause 3 (courtyard inside / outside); and now the biggest single blocker of the bars: **room naming** (merged open-plan rings `KOCHEN/ESSEN`, `KOCHEN/JESSEN/WOHNEN`, rings named off by area).
+
+## §80 SPEC — ROOM NAMING, PART 1: A PIER CONTINUES ITS WALL IN BOTH DIRECTIONS (2026-12-08; written before code)
+**Issue (§79 RESULT: three houses convert but miss the rooms bar):** in open-plan living spaces the room boundary is in the wrong place. Compact 42: page Kochen/Essen 11.99 + Wohnzimmer 8.26 = 20.25 m²; the emitter makes 15.10 + 4.39 = 19.49 (the sum holds, the split line is 1.5 m too low: the 3.1 m² strip between them).
+**Measured first (`§PW_PASS_CANDIDATES` / `§PW_PASS_PIECES`, diagnostic lines in `plan_walls.pass_through`, env `PW_PASS_DIAG=1`, no behaviour):** the §71 rule 4 pass-through ("from each wall end, a strip of that wall's band along its axis to the first wall; the shortest that separates the labels") had ONE separating candidate on compact 42, the 102 px strip at the bedroom's top-wall line. The architect's boundary is the line of the kitchen's south wall stub, piece (449, 233, 463, 254) px: 14 x 21 px, so it is classed **V** and its strip is only tried up / down; along H it would run 92 px to the next wall and be the shortest. Also measured, NOT this section: the area labels `11.99` / `11.07` are read as `1.99` / `1.07` (compact 42 / 45: a leading 1 lost), and compact 42's `TECHNIK` name is not read.
+**Rule:** a wall piece whose long side is less than twice its short side is a PIER: its pass-through strips are tried along BOTH axes (with its band across each). Every other piece unchanged; the shortest separating strip still wins; selection still reads label positions only.
+**Witnesses (bars fixed now):**
+| # | Claim | Pass / falsifier |
+|---|---|---|
+| **W-S80a** | compact 42's split moves to the stub line | its two open-plan rooms within 5 % of 11.99 / 8.26 (judge.js), rooms right 3 → ≥ 4 of 6 |
+| **W-S80b** | it does not make another house worse | judge.js rooms right per house ≥ §79 on all 6 houses with rooms (110, 209, 77, 42, 45, 60); Compact 56: its named rings within 5 % of its key ≥ §75 (6 of 8) |
+| **W-S80c** | the wider sample | `plan_walls.py --s72` on r10 (Hartl) + b3 (Bien-Zenker): W3 within-5 % count and median not worse than before the change, W-F2 (rotated areas) still ≤ 1 / 4 |
+| **W-S80d** | the chain still converts | the 4 converting houses page `fails=0`, walk PASS |
+
+### §80 RESULT (2026-12-08; private scratch emits of compact 42, logs read; no chain run)
+**W-S80a FAILS; the rule is NOT merged** (bim-compiler branch `pdf2bim/s80-pier-NOT-MERGED`, `plan_walls.py` +9 / −1). Only the env-gated diagnostic lines are merged (`PW_PASS_DIAG=1`: `§PW_PASS_PIECES`, `§PW_PASS_CANDIDATES`); without the env the compact 42 emit log is byte-identical to §79.
+- **What the rule did:** compact 42's split moved to the kitchen stub line, as measured: the pier's H strip (93 px) is now the shortest separating candidate (before: 102 px at the bedroom wall line). **Kitchen 11.50 m² (page 11.99, −4.1 %, inside the bar), living 7.65 (page 8.26, −7.4 %, outside)**; the kitchen ring's name became `KOCHEN/ESSEN/BAD`: a stray `BAD` token now falls inside the smaller ring, which judge.js counts as a wrong name. The bar asked for both rooms within 5 %: FAIL. W-S80b-d not run (the rule failed its first bar; nothing to protect).
+- **Measured on the way (each its own next item, none started):** (1) area labels `11.99` / `11.07` read as `1.99` / `1.07` (a leading 1 lost, compact 42 / 45); (2) a stray vocabulary token (`BAD`) inside a ring makes a wrong name: names need a rule for which tokens belong to a room (position near the area label?); (3) compact 42's `TECHNIK` is not read; (4) open-plan sums: page 20.25 m², traced 19.15-19.49, so ~1 m² of the open space is not in either ring.
+- **Next for room naming:** (2) first: it turns an inside-the-bar room into a wrong name; then retry the split with the name fault gone (the §80 branch exists).
