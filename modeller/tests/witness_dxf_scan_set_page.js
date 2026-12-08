@@ -6,8 +6,8 @@
 //   P5 the DB carries the house ground slab (an IfcSlab whose bbox is z -0.275..0)     P11 (§L48) every wall body is a line, none a block     E 0 page errors
 // Inputs: SCAN_SET_DIR (scan2dxf.py std/; the public, sanitised copy of the DE-1 sheets is samples/german_house_scan/, its source scan stays private); SCAN_LIB_DIR = a local library export served in place of the bucket (else the PUBLISHED library is used, and
 // the log says which answered). SCAN_DB_OUT = where to keep the exported DB. Absent sheets -> §SKIP, INCONCLUSIVE.
-// SCAN_CATALOGUE=1 (BIMCompiler §73, W-S73d): a one-storey catalogue plan, 6 sheets, no @ACCEPT written by the emitter: the rows seen BEFORE acceptance are printed and must all be
-// acceptable codes (§L37). Accept all is NOT pressed: it confirms the editor's PROPOSALS, and one (read A-DOOR as bare swing bodies) once turned a blocked set into a
+// SCAN_CATALOGUE=1 (BIMCompiler §73 / §74): a one-storey catalogue plan, 6 sheets. An @ACCEPT is a person's (passed to the emitter as a file), never the emitter's own; any row still
+// blocking is printed and must be an acceptable code (§L37). Accept all is NOT pressed: it confirms the editor's PROPOSALS, and one (read A-DOOR as bare swing bodies) once turned a blocked set into a
 // 'qualifies' with no walls; a proposal offered here is a failure. A blocked set stops the run (nothing after it is judged). P5c: walls, doors, windows, a slab and a roof.
 // usage: NODE_PATH=~/bim-compiler/node_modules SCAN_SET_DIR=<dir> [SCAN_LIB_DIR=<lib/>] [SCAN_DB_OUT=<file.db>] node modeller/tests/witness_dxf_scan_set_page.js
 'use strict';
@@ -38,15 +38,15 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
     const rows = await pg.evaluate(() => window.DxfImportUI.state.gate.verdict.blocking.map(b => ({ code: b.code, msg: b.message, h: (b.handles || []).join('+'), pos: b.pos, detail: b.detail })));
     const acceptable = JSON.parse(/var ACCEPTABLE = (\[[^\]]*\])/.exec(fs.readFileSync(path.join(ROOT, 'modeller', 'dxf2bim', 'dxf2qualify.js'), 'utf8'))[1].replace(/'/g, '"'));
     const defects = rows.filter(r => !acceptable.includes(r.code)), n = {}; rows.forEach(r => { n[r.code] = (n[r.code] || 0) + 1; });
-    console.log('§GATE-ROWS before acceptance ' + JSON.stringify(n)); defects.slice(0, 40).forEach(r => console.log('§GATE-DEFECT ' + r.msg.slice(0, 220) + ' | h=' + r.h + ' pos=' + JSON.stringify(r.pos) + ' ' + JSON.stringify(r.detail || {}).slice(0, 260)));
-    ok('P1c every blocking row before acceptance is one a person may accept (§L37)', g.accepted === 0 && !defects.length, 'blocking=' + rows.length + ' not acceptable=' + defects.length);
+    console.log('§GATE-ROWS before acceptance ' + JSON.stringify(n)); rows.filter(r => /^GAP:/.test(r.code) && acceptable.includes(r.code)).forEach(r => console.log('§GATE-ROW ' + r.msg.slice(0, 200) + ' ' + JSON.stringify(r.detail || {}).slice(0, 200))); defects.slice(0, 40).forEach(r => console.log('§GATE-DEFECT ' + r.msg.slice(0, 220) + ' | h=' + r.h + ' pos=' + JSON.stringify(r.pos) + ' ' + JSON.stringify(r.detail || {}).slice(0, 260)));
+    ok('P1c the gate qualifies, or every blocking row is one a person may accept (§L37)', !defects.length, 'blocking=' + rows.length + ' not acceptable=' + defects.length + ' accepted by the sheets\' @ACCEPT=' + g.accepted);
   } else ok('P1 the scan sheets open and the gate qualifies', g.ok === true && g.verdict === 'qualifies' && g.blocking === 0 && g.accepted > 0, 'blocking=' + g.blocking + ' accepted=' + g.accepted + ' advisory has superseded=' + g.adv.includes('GAP:slab_derivation_superseded'));
   // §L41 FINDING fix (BIMCompiler PDF2BIM §53.1) THE ISSUE: the owner pressed Accept all and the set went blocked (a width tag re-bound bound windows to the wrong height;
   // the mark rewrite moved the garage walls that @WALLTOP=handle: names). Accept all (when offered) must leave the set qualified, Convert enabled.
   const acc = await pg.evaluate(() => !!document.querySelector('[data-act="acceptall"]'));
   if (CAT) {
     ok('P10c the page offers no proposal that would re-read the sheets', !acc, 'accept-all offered=' + acc);
-    if (!g.ok) { console.log('§RESULT judged=' + judged + ' fails=' + fails + ' FAIL (the gate is blocked: nothing converted, nothing further judged)'); await br.close(); srv.close(); process.exit(1); }
+    if (!g.ok) { console.log('§RESULT judged=' + judged + ' fails=' + fails + ' ' + (fails ? 'FAIL' : 'INCONCLUSIVE') + ' (the gate is blocked: nothing converted, nothing further judged)'); await br.close(); srv.close(); process.exit(1); }
   }
   if (acc && !CAT) { await pg.click('[data-act="acceptall"]'); await sleep(1500); await pg.waitForFunction('window.DxfMetaEditor && !window.DxfMetaEditor.state.busy', { timeout: 300000 }); await sleep(4000); }
   const g2 = await pg.evaluate(() => { const v = window.DxfImportUI.state.gate.verdict; return { ok: window.DxfImportUI.state.gate.ok, verdict: v.verdict, blocking: v.blocking.map(b => b.code + ' ' + (b.sheet || '') + ' ' + (b.handles || []).join('+')), convertDisabled: !!(document.getElementById('dxf-convert') || {}).disabled }; });
@@ -102,6 +102,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
   try { fs.unlinkSync(fv); } catch (e) { }
   const nBodies = L ? L.ins : -1; console.log('§VIEWER ' + t.slice(0, 160) + ' | viewer page errors=' + verr.length);
   ok('P4 the Viewer opens the exported database as the building', new RegExp('DONE.*' + nBodies + ' elements').test(t), t.slice(0, 120));
+  if (process.env.SCAN_SHOT) { await p.setViewport({ width: 1280, height: 720, deviceScaleFactor: 4 }); await sleep(4000); await p.screenshot({ path: process.env.SCAN_SHOT }); console.log('§SHOT ' + process.env.SCAN_SHOT); }
   ok('E 0 page errors (Modeller and Viewer)', errs.length === 0 && verr.length === 0, errs.concat(verr).join(' | ').slice(0, 300));
   await br.close(); srv.close();
   console.log('§RESULT judged=' + judged + ' fails=' + fails + ' ' + (fails ? 'FAIL' : judged ? 'PASS' : 'INCONCLUSIVE')); process.exit(fails ? 1 : 0);

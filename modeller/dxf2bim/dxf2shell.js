@@ -363,9 +363,11 @@
     });
     return out.sort(function (a, b) { return hnum(a.handle) - hnum(b.handle); });
   }
-  function roofPlan(entities, layerMap, K, topEnvelope, outline, cfg) {
+  function roofPlan(entities, layerMap, K, topEnvelope, outline, cfg, pitched) {
     var tol = cfg.snap_tol, gaps = [], roofs = closedRects(entities, layerMap, 'roof', K);
-    if (!outline || !topEnvelope) return { ok: false, holes: [], gaps: [{ code: 'GAP:roof_no_outline', reason: 'top storey has no inner-face ring' }] };
+    // §L53: a roof the sheet states (@PITCH) is built from its own gable rectangles; the inner-face ring is needed only to place holes and for the flat prism
+    var noRing = { ok: false, holes: [], gaps: [{ code: 'GAP:roof_no_outline', reason: 'top storey has no inner-face ring' }] };
+    if (!topEnvelope || (!outline && (!pitched || closedRects(entities, layerMap, 'glazing', K).length))) return noRing;
     if (roofs.length !== 1) return { ok: false, holes: [], gaps: [{ code: 'GAP:roof_outline_mismatch', reason: 'roof plan must hold exactly one closed roof outline', found: roofs.length }] };
     var R = roofs[0].rect, E = topEnvelope;
     var mg = [E[0] - R[0], E[1] - R[1], R[2] - E[2], R[3] - E[3]], equal = !R.some(function (v, i) { return Math.abs(v - E[i]) > tol; }), uniform = mg.every(function (v) { return Math.abs(v - mg[0]) <= tol; }) && mg[0] > tol;   // §L51 the envelope + one margin on all four sides = an overhang
@@ -505,7 +507,14 @@
         var E = [Hh[0] + q.width * Math.cos(a * Math.PI / 180), Hh[1] + q.width * Math.sin(a * Math.PI / 180)];
         var ai = Math.abs(E[1] - Hh[1]) <= tol ? 0 : Math.abs(E[0] - Hh[0]) <= tol ? 1 : -1; if (ai < 0) return;
         var ci = 1 - ai, strip = ws.filter(function (w) { var r = w.params.rect, hz = (r[2] - r[0]) > (r[3] - r[1]) + tol; return (ai === 0 ? hz : !hz && (r[3] - r[1]) > (r[2] - r[0]) + tol) && onLine(r, ci); });
-        if (strip.length) hits.push({ ai: ai, ci: ci, J: [r6(E[0]), r6(E[1])], cr: [strip[0].params.rect[ci], strip[0].params.rect[ci + 2]], strip: strip });
+        if (!strip.length) return;
+        // §L53: two walls can share the hinge face (an outer and an inner one): the door's wall is the first band with a piece ending before the leaf and one starting after it
+        var lo = Math.min(Hh[ai], E[ai]), hi = Math.max(Hh[ai], E[ai]), bounds = function (b) {
+          var same = ws.filter(function (w) { var r = w.params.rect; return Math.abs(r[ci] - b[0]) <= tol && Math.abs(r[ci + 2] - b[1]) <= tol; });
+          return same.some(function (w) { return w.params.rect[ai + 2] <= lo + tol; }) && same.some(function (w) { return w.params.rect[ai] >= hi - tol; });
+        };
+        var pick = strip.filter(function (w) { return bounds([w.params.rect[ci], w.params.rect[ci + 2]]); })[0] || strip[0];
+        hits.push({ ai: ai, ci: ci, J: [r6(E[0]), r6(E[1])], cr: [pick.params.rect[ci], pick.params.rect[ci + 2]], strip: strip });
       });
       return hits;
     }
