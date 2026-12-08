@@ -815,6 +815,14 @@ function setupMeasure(A) {
     document.body.appendChild(listDiv);
     A._clashListDiv = listDiv;
     A._makeDraggable(listDiv);
+    // §PEEK (M15): the list's one line is the framed row's own text
+    A.peekClashList = function() {
+      var d = A._clashListDiv; if (!d || !A.peekPanel) return;
+      var p = A.peekPanel(d, { id: 'clash-list', edge: 'top', hide: ['#clash-list-header', '#clash-list-body'], line: function() {
+        var i = A._currentClashViewIdx, row = d.querySelector(typeof i === 'number' ? '#clash-list-body [data-clash-idx="' + i + '"]' : '#clash-list-body [data-clash-idx]');
+        return row ? row.innerHTML : (typeof i === 'number' ? 'Clash ' + (i + 1) : ''); } });   // a row past the shown page: its number, never another row's text
+      if (p) p.set(true);
+    };
     A.measureLabels.push({ div: listDiv, mid: null });
 
     // §CLASH_TOL_SOURCING — delegated on listDiv (survives _refreshClashList's header innerHTML

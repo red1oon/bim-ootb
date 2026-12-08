@@ -598,7 +598,7 @@
         for (var j = 0; j < 1200 && !(A._currentClashPairLabel === label && A._clashListDiv && !A._clashListPending && clashRows().length); j++) await wait(100);
       }
       var rows = clashRows(); if (!rows.length) return { ok: false, text: 'The clash list did not open.' };
-      var f = clashFrame(rows[0]); console.log('§FIND_TALK clash pair ' + label + ' count=' + pick.n + ' rows=' + rows.length + ' first=' + rows[0]);
+      var f = clashFrame(rows[0]); if (A.peekClashList) A.peekClashList(); console.log('§FIND_TALK clash pair ' + label + ' count=' + pick.n + ' rows=' + rows.length + ' first=' + rows[0]);
       return f ? { ok: true, rows: rows.length, id: rows[0], pair: label, text: cap1(discWord(pick.a)) + ' and ' + discWord(pick.b) + '. ' + f.text } : { ok: false, listable: true, id: rows[0], text: 'The first clash could not be framed.' };   // the list IS up: the facade offers the next one
     }
     function cap1(t) { return String(t).charAt(0).toUpperCase() + String(t).slice(1); }
@@ -612,6 +612,7 @@
       var idx = clashAt(), c = idx != null ? (A._currentClashes || [])[idx] : null; if (!c) return { ok: false, why: 'no-clash' };   // the facade says it (wording review row 1)
       try { await A.lazy('gothere'); } catch (e) { return { ok: false, why: 'load', text: 'The route is not available here.' }; }
       var r = await A.goThereWalk(c); if (!r || !r.ok) return { ok: false, why: r && r.why };
+      if (A.peekClashList) A.peekClashList();   // M15: walking there, the building is what is looked at
       if (!A.walkModeActive && typeof A.setWalkAnchor === 'function') { A.setWalkAnchor(); var e = r.entrance; if (A.walkModeActive && A.walkRecalibrate) A.walkRecalibrate({ x: e.x, y: e.y, z: e.z, facingDeg: e.facingDeg, door: e.guid, why: 'start' }); }
       return { ok: A.walkModeActive === true, why: A.walkModeActive ? null : 'no-walk', steps: r.steps.length };
     }
