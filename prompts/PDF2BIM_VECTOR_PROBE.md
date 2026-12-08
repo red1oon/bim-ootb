@@ -5,8 +5,14 @@
 
 ## ▶▶ RESUME HERE — call sign **'resume 2D'**
 
-### ▶ START HERE (session closed 2026-12-08 late, §77-§80; this box is current, the text below is the record)
-**State:** one catalogue house (Bien-Zenker Compact 56) goes from the maker's floor plan to the Viewer with named rooms and a walk (§73-§75). **The chain is NOT general: 1 of 8 unseen bungalows passes all bars, 4 of 8 convert end to end (§76 → §79).** All merged except bim-compiler branches `pdf2bim/s77-resolution` and `pdf2bim/s80-pier-NOT-MERGED` (rules kept unmerged on purpose: each failed its bar).
+### ▶ START HERE (session closed 2026-12-09, §77-§82.0b + DXF2BIM §D116-§D118; this box is current, the text below is the record)
+**▶ NEXT SESSION, in this order (each spec-first, witnesses before code):**
+1. **DXF2BIM §D118 phase 1** (bim-ootb `prompts/DXF2BIM_ARCHITECT_REVIEW.md` §D118): defaults by layer (base, country, use, construction, builder style); schema + resolver in `dxf2defaults.js` + migration of the 10 overrides with values UNCHANGED; guard W-LAYERS-SAME (all 102 keys resolve as on main for every preset; library / typology / bay rule / IFC `OccupancyType` unchanged), W-LAYERS-RULES, W-LAYERS-PICK; DE-1 page 12 / 0, Compact 56 page 10 / 0; runner WITH `SHED_RAW_DIR` (it now refuses without it, §D117 R4).
+2. **PDF2BIM §82.1**: both 2D writers stop laundering registry defaults (`catalogue_emit.py`, `raster_emit.py`); W-NO-LAUNDER (bim-compiler `scripts/pdf2bim/witness_no_launder.py`, RED today) turns green; the gate's 4 elevations get yellow heights (measure first how).
+3. **§D118 phase 3 evidence** from this lane (Bien-Zenker knee wall + 2.21 m door heads, pitch basis citing both makers, §82.0b).
+4. **§82**: open-plan room boundary from the plan's printed areas, ring on `A-AREA-DFLT`, yellow on import (owner 2026-12-09: *"Go for best guess and let user edit to their confidence"*).
+5. Open regressions found by DXF2BIM §D116.1 (not this lane's, listed so they are not lost): shed wall edit (since `57974f972`), 4 left-out pre-filled shed bodies (since §D115 item 3), impact ranking (since `1f6e28f38`), yellow-list docs page, stale A11a / E2 / edefaults E1 counts.
+**State:** 1 of 8 unseen bungalows passes all bars, 4 of 8 convert end to end (compact 42 / 45 / 60, ambience 110). The rules are hardened (DXF2BIM §D117: types thin, building facts only, one resolver, no laundering, runner needs the shed set). Unmerged on purpose: bim-compiler `pdf2bim/s77-resolution`, `pdf2bim/s80-pier-NOT-MERGED` (each failed its bar).
 **Next, in order (§76 causes; spec before code, one cause at a time):**
 1. ~~Resolution rule~~ **§77: tried, FAILED its bar, not merged; it is not what blocks the houses** (0 of 8 still pass; the gates block on walls / roof / door sizes).
 2. **Openings the importer cannot host:** §78 (an opening takes its wall line's faces) + §79 (one-slope gable wall §L54, jamb trim): **4 of 8 convert end to end (compact 42 / 45 / 60, ambience 110), compact 60 passes all bars.** Left: ambience 77 / 209 (openings with no wall on one side, printed head 2.71 above the default wall 2.63, a misread 7.21 m window).
