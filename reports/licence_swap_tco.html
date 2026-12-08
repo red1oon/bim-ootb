@@ -144,8 +144,7 @@
     <div>
       <h2 class="s">How our cost runs</h2>
       <div class="steps">
-        <div class="step"><b>First: free trial, then a 2-month side-by-side run</b> (USD20k).</div>
-        <div class="step"><b>Phase 1 (months 1–6): USD10k a month.</b> Build, deploy and transfer of technology to your team.</div>
+        <div class="step"><b>Free trial, then USD10k a month:</b> months 1–2 side by side; months 3–6 roll-out only on go-ahead.</div>
         <div class="step"><b>Maintenance: 30% of phase 1 a year</b> (USD18k). Or hands-off at USD12k a year from the end of year 1.</div>
         <div class="step later"><b>New modules, third-party licences, hardware, travel:</b> priced separately.</div>
       </div>
@@ -295,7 +294,7 @@
     prices: { aec: 10335, collab: 3000, build: 4350, sync: 20518 },   // RM / seat / yr (IMAGE)
     seats:  { aec: 14, collab: 21, build: 23, sync: 3 },              // ESTIMATE
     keptAec: 11, scale: 1, siteToolPrice: null, buildRetained: false,
-    trialFee: 82400, fee: 247200, buildMonths: 6, supportPct: 0.30,                    // PACKAGE
+    fee: 247200, buildMonths: 6, supportPct: 0.30,                    // PACKAGE
     esc: 0.05, ovInt: 0.10, ovHost: 0.05, ovSup: 0.05,                // ESTIMATE
     trainCourse: 3000, trainTurn: 0.15, adminFte: 0.5, wage: 57000, ownHost: 1000,
     trainOotbAll: false, recover: 0.10, siteUsers: 23, searchH: 5.5, weeks: 48, rate: 30
@@ -321,7 +320,6 @@
         o = { lic: Lk / 12, int: Lk * p.ovInt / 12, host: Lk * p.ovHost / 12 + p.ownHost / 12, sup: Lk * p.ovSup / 12, esc: (f - 1) * Lk * (1 + ov) / 12,
               train: (p.trainOotbAll ? seatsAll : keptSeats) * p.trainTurn * p.trainCourse / 12, admin: p.adminFte * p.wage / 12, ours: p.supportPct * p.fee / 12 };
       }
-      if (m === 1) o.ours += p.trialFee;   // step 2 parallel run, counted at the start
       mC.push(c); mO.push(o);
       var sc = 0, so = 0; CATS.forEach(function (k) { sc += c[k]; so += o[k]; });
       cumC.push(cumC[m - 1] + sc); cumO.push(cumO[m - 1] + so);
@@ -352,12 +350,12 @@
     teamPeople: 2, teamTime: 0.5, handsOffFee: 49440
   };
   function roiCost(p, handsOff) {
-    var cum = [0], team = ROI.teamPeople * ROI.teamTime * p.wage / 12, c = { trial: p.trialFee, fee: 0, support: 0, host: 0, team: 0 };
+    var cum = [0], team = ROI.teamPeople * ROI.teamTime * p.wage / 12, c = { fee: 0, support: 0, host: 0, team: 0 };
     for (var m = 1; m <= 60; m++) {
       var f = m <= p.buildMonths ? p.fee / p.buildMonths : 0, t = m <= p.buildMonths ? team : 0;
       var s = m <= p.buildMonths ? 0 : ((handsOff && m > 12) ? ROI.handsOffFee : p.fee * p.supportPct) / 12;
       var h = m <= p.buildMonths ? 0 : p.ownHost / 12;
-      c.fee += f; c.support += s; c.host += h; c.team += t; cum.push(cum[m - 1] + f + s + h + t + (m === 1 ? p.trialFee : 0));
+      c.fee += f; c.support += s; c.host += h; c.team += t; cum.push(cum[m - 1] + f + s + h + t);
     }
     c.total = cum[60]; c.cum = cum; return c;
   }
@@ -424,7 +422,7 @@
       s += '<path d="' + a + 'Z" fill="#257de0" opacity=".10"/>';
     }
     s += '<line x1="' + x(6) + '" x2="' + x(6) + '" y1="' + Tt + '" y2="' + (H - B) + '" stroke="#999" stroke-dasharray="3 3"/>';
-    s += '<text class="small" x="' + (x(6) + 4) + '" y="' + (Tt + 10) + '">Month-6 gate: stop here and you are out ' + M(P.trialFee + P.fee) + ' plus the build-period overheads</text>';
+    s += '<text class="small" x="' + (x(6) + 4) + '" y="' + (Tt + 10) + '">Stop at month 2: ' + M(P.fee / 3) + ' paid. Month 6: ' + M(P.fee) + ' plus overheads</text>';
     var pc = '', po = '';
     for (var k = 0; k <= N; k++) { pc += (k ? 'L' : 'M') + x(k) + ',' + y(cumC[k]); po += (k ? 'L' : 'M') + x(k) + ',' + y(cumO[k]); }
     s += '<path d="' + pc + '" fill="none" stroke="#f47230" stroke-width="2.5" stroke-linecap="round"/>';
@@ -621,8 +619,8 @@
     set('k-roi', pc(C[1].roi)); set('k-roin', 'no licence saving in it; hypothetical; low ' + pc(C[0].roi) + ', high ' + pc(C[2].roi));
     set('k-save', M(R.save5)); set('k-saven', 'not efficiency; if every non-design seat goes; ' + payTxt(R) + ' <u>ESTIMATE</u>');
     set('k-host', M(P.ownHost));
-    set('k-ours', 'after a USD20k side-by-side run; USD60k once, then ' + M(P.fee * P.supportPct) + ' a year (' + Math.round(P.supportPct * 100) + '%) maintenance');
-    set('nodev', 'Drop SYNCHRO and view-only seats, use Fieldwire Pro: ' + M(nd.lic5) + ' in licences over 5 years, less than the platform route\'s ' + M(R.Lk * 5 + (R.Lc - R.Lk) * 0.5 + cost.trial + cost.fee + cost.support) + ' of licences, fee and maintenance. All-in: ' + M(nd.allIn) + ' against ' + M(R.totO) + '. Licences alone do not justify it.');
+    set('k-ours', 'once (USD60k), then ' + M(P.fee * P.supportPct) + ' a year (' + Math.round(P.supportPct * 100) + '%) maintenance');
+    set('nodev', 'Drop SYNCHRO and view-only seats, use Fieldwire Pro: ' + M(nd.lic5) + ' in licences over 5 years, less than the platform route\'s ' + M(R.Lk * 5 + (R.Lc - R.Lk) * 0.5 + cost.fee + cost.support) + ' of licences, fee and maintenance. All-in: ' + M(nd.allIn) + ' against ' + M(R.totO) + '. Licences alone do not justify it.');
     roiBody(C, T.roiCase(P, 1, true));
     set('s-com', M(R.totC)); set('s-oot', M(R.totO));
     var max = R.totC; stack(document.getElementById('barC'), R.tc, R.totC, max); stack(document.getElementById('barO'), R.to, R.totO, max);
