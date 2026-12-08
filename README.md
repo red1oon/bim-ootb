@@ -171,6 +171,16 @@ python3 -m http.server 8000
 cd tests && npm install && npx playwright test
 ```
 
+## Writing standard for reports
+
+Anything written for management or a client holds to the standard of the [discussion paper](https://red1oon.github.io/bim-ootb/reports/software_tco_cfo_paper.html) ([source](reports/software_tco_cfo_paper.html)):
+
+- **Answer first.** The decision and the key figures fit on the first screen; detail follows.
+- **Plain words.** Short sentences, no unexplained jargon, readable by someone outside IT.
+- **Every figure says what it is:** sourced, estimated or assumed. Different kinds of money are never added together.
+- **State the limits** beside the claim: what is not built, not proven or not audited, and the evidence that cuts against us.
+- **Check before publishing:** claims against the code and the sources, links opened, the whole page read once through.
+
 ## Built with
 
 | Library | Version | Purpose |
