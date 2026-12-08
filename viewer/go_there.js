@@ -398,7 +398,7 @@
       A._goThereRoute = er;
       console.log(routeLogLine(er, n, r));
       if (er.ok) { st = stepsOf(er, g, r, { msg: _msg, nameOf: _friendly }); A._goThereSteps = st; console.log('§GO_THERE_STEPS steps=' + st.steps.length + ' doors=' + st.doors.length + ' entrance=' + (st.entrance ? st.entrance.guid : '') + ' facingDeg=' + (st.entrance ? st.entrance.facingDeg.toFixed(1) : '')); }
-      if (n > 0) _showDesc(r.text, st && st.ok ? st.steps : null);
+      if (n > 0) _showDesc(r.text, st && st.ok ? st.steps : null, r);
       if (A.markDirty) A.markDirty();
       return n;
     }
@@ -418,7 +418,7 @@
 
     // WO-51: while the route is shown, the place in words stays on screen in a small box (#gothere-desc) under the clash buttons; the sheet steps aside so the route is seen. The box closes with the route
     //   (its own close, the sheet's close, a new Go there) and when the clash view is dismissed (viewer/measure.js A._dismissClashes calls A.closeGoThereRoute).
-    function _showDesc(text, steps) {
+    function _showDesc(text, steps, r) {
       var d = document.getElementById('gothere-desc');
       if (!d) {
         d = document.createElement('div'); d.id = 'gothere-desc';
@@ -438,6 +438,10 @@
       (steps || []).forEach(function (s0) { var li = document.createElement('li'); li.textContent = s0.text; li.setAttribute('data-kind', s0.kind); li.setAttribute('data-guid', s0.guid); ol.appendChild(li); });
       ol.style.display = steps && steps.length ? '' : 'none';
       d.style.display = 'block';
+      // §PEEK (M15): on a phone the box rests as the level, plus the room only when the model names it
+      d._peekText = r && r.storey ? r.storey + (r.room_named && r.room ? ' · ' + r.room : '') : String(text);
+      var pk = A.peekPanel && A.peekPanel(d, { id: 'gothere', edge: 'bottom', hide: ['#gothere-desc-text', '#gothere-desc-steps'], line: function () { var s = document.createElement('span'); s.textContent = d._peekText; return s.innerHTML; } });
+      if (pk) pk.set(true);
       var p = document.getElementById('gothere-panel'); if (p) p.style.display = 'none';   // the sheet steps aside (not closed: its close would clear the route)
       console.log('§GO_THERE_DESC shown=1 chars=' + String(text).length);
     }

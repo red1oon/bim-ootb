@@ -322,6 +322,47 @@ function setupPanels(A) {
     console.log('§PANEL_FIT id=' + el.id + ' from=' + from + ' to=' + Math.round(left) + ',' + Math.round(top) + ' w' + Math.round(el.getBoundingClientRect().width) + ' vw=' + vw);
   };
 
+  // §PEEK (bim-ootb NLP_GUIDED_CATEGORIES.md "M15 build spec"; owner: panels rest minimal so the building is seen in AR): the ONE
+  // way a phone panel rests as a single line with a grab handle. o = { id, edge: 'top'|'bottom' (the side the handle is on),
+  // hide: [selectors of the full content], line: () => html }. Tap the handle or line = the other state; a drag away from the
+  // content's side = full. Returns el._peek { set(min), min() }. Phone only; a caller on desktop gets null.
+  A.peekPanel = function(el, o) {
+    if (!el || !(A.sheets && A.sheets.active)) return null;
+    if (el._peek) return el._peek;
+    if (!document.getElementById('bim-peek-style')) {
+      var st = document.createElement('style'); st.id = 'bim-peek-style';
+      st.textContent = '.bim-peek-line{display:none;touch-action:none;cursor:grab;font:13px/1.5 sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '.bim-peek-min>.bim-peek-line{display:block}.bim-peek-min [data-peek-full]{display:none!important}' +
+        '.bim-peek-handle{touch-action:none;cursor:grab;height:22px}.bim-peek-handle[data-edge=top]{position:absolute;left:0;right:0;top:0}' +
+        '.bim-peek-handle[data-edge=bottom]{margin:2px -40px -8px -12px}' +
+        '.bim-peek-handle[data-edge=bottom]::before{content:"";display:block;width:40px;height:4px;margin:0 auto;position:relative;top:9px;border-radius:2px;background:rgba(255,255,255,.45)}';
+      document.head.appendChild(st);
+    }
+    var line = document.createElement('div'); line.className = 'bim-peek-line'; line.style.padding = o.edge === 'top' ? '4px 12px 8px' : '0';
+    var grip = document.createElement('div'); grip.className = 'bim-peek-handle'; grip.setAttribute('data-edge', o.edge); grip.setAttribute('role', 'button'); grip.setAttribute('aria-label', 'Show more or less');
+    var last = null, from = null;
+    function paint() {
+      (o.hide || []).forEach(function(s) { var n = el.querySelector(s); if (n && !n.hasAttribute('data-peek-full')) n.setAttribute('data-peek-full', ''); });
+      var h = String(o.line() || ''); if (h !== last) { last = h; line.innerHTML = h; }
+    }
+    var api = { min: function() { return el.classList.contains('bim-peek-min'); },
+      set: function(min) { paint(); if (api.min() === !!min) return; el.classList.toggle('bim-peek-min', !!min); grip.setAttribute('aria-expanded', min ? 'false' : 'true');
+        console.log('§PEEK id=' + o.id + ' state=' + (min ? 'min' : 'full') + ' h=' + Math.round(el.getBoundingClientRect().height) + ' vh=' + innerHeight); } };
+    [line, grip].forEach(function(t) {
+      t.addEventListener('pointerdown', function(e) { e.stopPropagation();   // or CommonDrag arms on the panel and steals the pointer
+        from = { id: e.pointerId, y: e.clientY }; try { t.setPointerCapture(e.pointerId); } catch (x) {} });
+      t.addEventListener('pointerup', function(e) {
+        if (!from || from.id !== e.pointerId) return;
+        var dy = e.clientY - from.y; from = null;
+        if (Math.abs(dy) < 8) api.set(!api.min());
+        else if (Math.abs(dy) >= 20) api.set((o.edge === 'top') === (dy > 0));   // top handle: down = less; bottom handle: up = less
+      });
+    });
+    if (o.edge === 'top') { el.insertBefore(line, el.firstChild); el.appendChild(grip); } else { el.appendChild(line); el.appendChild(grip); }
+    new MutationObserver(paint).observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+    return (el._peek = api);
+  };
+
   // §SHEET (bim-compiler MOBILE_PERF §P2 SPEC): on a phone, ONE way to close any panel — Android Back, a tap on
   // the model, a swipe down, or its own ✕ — and only one panel open at a time. A "sheet" is every shown .bim-panel
   // (whoever made it) plus the panel systems that are not .bim-panels (ADAPTERS below). Selection card and
@@ -474,7 +515,9 @@ function setupPanels(A) {
     document.addEventListener('pointermove', function(e) {
       if (!_swipe) return;
       var dy = e.clientY - _swipe.y, dx = Math.abs(e.clientX - _swipe.x);
-      if (dy >= 60 && dy > dx) { var s = _swipe.s; _swipe = null; _close(s, 'swipe'); _sync(); }
+      if (dy >= 60 && dy > dx) { var s = _swipe.s; _swipe = null;
+        if (s.el._peek && !s.el._peek.min()) { s.el._peek.set(true); return; }   // §PEEK: down on a full peek panel = its one line, not closed
+        _close(s, 'swipe'); _sync(); }
     }, true);
     document.addEventListener('pointerup', function(e) {
       if (e.isTrusted && _swallow !== null && e.pointerId === _swallow) {
@@ -488,6 +531,8 @@ function setupPanels(A) {
       if (!_tap || api._off || !api.open.length) { _tap = null; return; }
       var d = Math.hypot(e.clientX - _tap.x, e.clientY - _tap.y); _tap = null;
       if (d > 8) return;   // a drag orbits, it does not close
+      var top = api.open[api.open.length - 1];
+      if (top && top.el._peek && top.el._peek.min()) return;   // §PEEK: a resting one-line panel is not in the way; a tap on the model is for the model
       A._canvasPointerDown = false;
       api.closeTop('canvas');
     }, true);
