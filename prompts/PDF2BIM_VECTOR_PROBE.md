@@ -5,12 +5,12 @@
 
 ## ▶▶ RESUME HERE — call sign **'resume 2D'**
 
-### ▶ START HERE (session closed 2026-12-08 late, §77-§80; this box is current, the text below is the record)
+### ▶ START HERE (session closed 2026-12-09, §77-§81; this box is current, the text below is the record)
 **State:** one catalogue house (Bien-Zenker Compact 56) goes from the maker's floor plan to the Viewer with named rooms and a walk (§73-§75). **The chain is NOT general: 1 of 8 unseen bungalows passes all bars, 4 of 8 convert end to end (§76 → §79).** All merged except bim-compiler branches `pdf2bim/s77-resolution` and `pdf2bim/s80-pier-NOT-MERGED` (rules kept unmerged on purpose: each failed its bar).
 **Next, in order (§76 causes; spec before code, one cause at a time):**
 1. ~~Resolution rule~~ **§77: tried, FAILED its bar, not merged; it is not what blocks the houses** (0 of 8 still pass; the gates block on walls / roof / door sizes).
 2. **Openings the importer cannot host:** §78 (an opening takes its wall line's faces) + §79 (one-slope gable wall §L54, jamb trim): **4 of 8 convert end to end (compact 42 / 45 / 60, ambience 110), compact 60 passes all bars.** Left: ambience 77 / 209 (openings with no wall on one side, printed head 2.71 above the default wall 2.63, a misread 7.21 m window).
-2b. **Room naming** keeps the three converting houses below the bars (compact 42 3 / 6, 45 4 / 6, ambience 110 4 / 11). §80 tried "a pier continues its wall both ways" for the open-plan split: FAILED its bar, not merged (branch `pdf2bim/s80-pier-NOT-MERGED`). Next = §80 RESULT's list: stray tokens make wrong names first, then the leading-1 OCR loss (`11.99` → `1.99`), `TECHNIK` unread, ~1 m² of open plan in no ring.
+2b. **Room naming** keeps the three converting houses below the bars. **§81 measured: the misses are the SPLIT of open-plan spaces (no line is drawn), not stray words (1 room).** ⛔ **Owner decision pending (§81):** may the open-plan boundary be placed by the plan's own printed areas? §80's geometric try failed (branch `pdf2bim/s80-pier-NOT-MERGED`).
 3. **Inside / outside on courtyard plans** (ambience 209).
 Then re-run the 8 (no longer blind) and keep a fresh sample for the next real test (method rule 10).
 **Re-run (private, outputs never committed; make fresh `/tmp/wt-*` worktrees of both repos and symlink `node_modules` into the bim-ootb one):**
@@ -588,3 +588,15 @@ Then §76 cause 2 (openings the importer cannot host) starts from whatever W-S77
 - **What the rule did:** compact 42's split moved to the kitchen stub line, as measured: the pier's H strip (93 px) is now the shortest separating candidate (before: 102 px at the bedroom wall line). **Kitchen 11.50 m² (page 11.99, −4.1 %, inside the bar), living 7.65 (page 8.26, −7.4 %, outside)**; the kitchen ring's name became `KOCHEN/ESSEN/BAD`: a stray `BAD` token now falls inside the smaller ring, which judge.js counts as a wrong name. The bar asked for both rooms within 5 %: FAIL. W-S80b-d not run (the rule failed its first bar; nothing to protect).
 - **Measured on the way (each its own next item, none started):** (1) area labels `11.99` / `11.07` read as `1.99` / `1.07` (a leading 1 lost, compact 42 / 45); (2) a stray vocabulary token (`BAD`) inside a ring makes a wrong name: names need a rule for which tokens belong to a room (position near the area label?); (3) compact 42's `TECHNIK` is not read; (4) open-plan sums: page 20.25 m², traced 19.15-19.49, so ~1 m² of the open space is not in either ring.
 - **Next for room naming:** (2) first: it turns an inside-the-bar room into a wrong name; then retry the split with the name fault gone (the §80 branch exists).
+
+## §81 MEASURED — WHY THE CONVERTING HOUSES MISS THE ROOMS BAR (2026-12-09; diagnostic `§CE_NAME_DIAG`, env `CE_NAME_DIAG=1`, no behaviour; 6 blind houses + Compact 56, private scratch)
+**Question (§80 RESULT next item 2):** do stray words make the wrong names? **Measured: rarely.** Kept name words lie 14-77 px from their own area label (scale-dependent); strays (`BED` 60 / 164 px, `BAD` 37 px) cost exactly ONE judged room: ambience 209's bathroom (traced 11.58 m², page 11.51: area right, name `BED/BAD/OU/WC`, i.e. a stray plus `OU` read for `DU`). Every other miss in judge.js is an AREA miss, and each is the SPLIT of a shared open space:
+| house | region | what it is |
+|---|---|---|
+| ambience 110 | 18.57 m² holding labels 14.26 + 4.23 | bedroom + walk-in closet never split (sum 18.49) |
+| ambience 110 | 20.41 holding 26.63; 12.90 holding 6.67 | living / kitchen split wrong |
+| ambience 77 | 44.87 holding one label, names DIELE / KOCHEN / WOHNEN-ESSEN | hall, kitchen and living never split |
+| compact 42 | 15.10 + 4.39 (page 11.99 + 8.26) | split at the wrong wall line (§80) |
+| compact 45 | 18.57 + 4.81 unnamed (page 12.47 + 11.07) | cut in the wrong direction |
+**What this means:** an open-plan boundary is not drawn (no wall, no line); the architect's printed area is the only statement of where it is. The §72 rule *"selection reads label POSITIONS only, never a printed area"* keeps the room bar an independent measurement, and that is why §80's geometric guess cannot be checked except by luck.
+**⛔ OWNER DECISION (the one question):** may the reader place an open-plan boundary using the plan's OWN printed area (choose, among the wall-aligned candidate strips that separate the labels, the one whose two areas best match the two printed areas)? It is extraction from the drawing, not invention, but the rooms bar can then no longer test those rooms' areas; their check would become a falsifier instead (the same choice with the printed areas shuffled must NOT find a match within 5 %). Until the owner answers, room naming waits and the next item is §76 cause 2 on ambience 77 / 209.
