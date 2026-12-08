@@ -91,7 +91,7 @@ The pilot costs USD10k a month for six months (USD60k, <span data-b="fee"></span
 <h3 id="hosting">Hosting is small</h3>
 <ul>
   <li>One small web service that shows the pages and passes files between devices. No database server, no application server.</li>
-  <li><span data-b="host"></span> a year, a flat price for any number of users (estimated from a <a href="https://www.digitalocean.com/pricing/droplets">USD12 a month server</a> and <a href="https://digitalocean.com/pricing/spaces-object-storage">USD5 backup storage</a>). It can run on your own server instead.</li>
+  <li><span data-b="host"></span> a year, a flat price for any number of users (estimated from a <a href="https://www.digitalocean.com/pricing/droplets">USD12 a month server</a> and <a href="https://digitalocean.com/pricing/spaces-object-storage">USD5 backup storage</a>). It can run on your own server or a Malaysian provider instead.</li>
   <li>Still to be done in the pilot: secure access over the internet, sharing of site records from the model viewer, and a load test.</li>
 </ul>
 
@@ -161,7 +161,30 @@ The pilot costs USD10k a month for six months (USD60k, <span data-b="fee"></span
 </table>
 <p>We have no measurement that this design lowers that chance, so <b>this is not counted</b> in the break-even, the example return or the software figures.</p>
 
-<h2 id="risk">10. Risks and how they are handled</h2>
+<h2 id="continuity">10. Continuity and control</h2>
+<p><b>In short:</b> during the pilot we set up recovery, protection of sensitive information and access by role, with a standby ERP beside whatever you run now.</p>
+<table>
+  <tr><th style="width:36%">What we put in place</th><th>What exists today</th><th style="width:30%">Limit</th></tr>
+  <tr><td><b>Disaster recovery procedure:</b> written steps and named owners; copies on devices, on your server and off site; restore drills on a set schedule.</td><td>Saved ERP entries are written to the device at once. In our test, a hub device was rebuilt from its keys and the relay copy alone, with the same result.</td><td>The separate office copy is not yet built. Work not yet sent from a device exists only on that device.</td></tr>
+  <tr><td><b>Sensitive information:</b> what is sensitive, who holds the keys, device rules (screen lock, disk encryption), and removal of leavers.</td><td>Records are sealed on the way between devices (section 9).</td><td>A person removed keeps what had already reached their device.</td></tr>
+  <tr><td><b>Access by role,</b> enforced by the built-in ERP: who may open and change each screen and run each process.</td><td>The ERP follows the role and access model of iDempiere, on the same engine.</td><td>It is enforced by the application, not on the stored file, so device protection matters. It covers records held in the ERP.</td></tr>
+  <tr><td><b>Standby ERP in the browser,</b> beside your present ERP.</td><td>It runs today, with no server of its own to install.</td><td>It does not hold your present ERP's data until a link is built; such a link has been proven only with iDempiere.</td></tr>
+</table>
+
+<h3 id="sovereignty">No single foreign supplier can switch off your records</h3>
+<p>Foreign software can be withdrawn because of its home government's sanctions, and US sanctions can reach firms outside the US that deal with a listed party. In 2019 Adobe <a href="https://finance.yahoo.com/news/venezuela-designers-turn-piracy-adobe-182203470.html">announced it would cut off users in Venezuela</a>; it <a href="https://blog.adobe.com/en/publish/2019/10/28/adobe-continues-digital-media-access-in-venezuela">reversed three weeks later</a> after obtaining a US licence. In 2025 the International Criminal Court's prosecutor reportedly lost his email after US sanctions (Microsoft denies cutting services), and the court <a href="https://www.techradar.com/pro/the-international-criminal-court-is-ditching-microsoft-software-for-an-open-source-alternative">planned a move to open-source software</a>.</p>
+<p>Here your claims, variations and site records can sit on your own or a Malaysian server, with your own copy of the code. <b>Limit:</b> design tools such as Revit and Civil 3D, and the devices and browsers you use, remain foreign.</p>
+
+<h3 id="knowhow">Know-how stays with your people</h3>
+<p>Your team learns the system during the pilot, so day-to-day support does not depend on a foreign vendor. The hands-off option after year 1 saves RM24,720 a year (RM74,160 down to RM49,440). It is a saving only if existing staff can absorb the work: beyond about 0.4 of one person's time at RM57,000 a year, their cost is more than the saving.</p>
+<ul>
+  <li><b>Easy exit:</b> you keep the code and your records if you stop paying us.</li>
+  <li><b>No per-user lever:</b> more sites and users do not raise our fee or the hosting.</li>
+  <li><b>Poor connections:</b> a saved building opens with no internet.</li>
+  <li><b>Disputes:</b> your own dated records support claims and delay notices.</li>
+</ul>
+
+<h2 id="risk">11. Risks and how they are handled</h2>
 <table>
   <tr><th style="width:30%">What could go wrong</th><th>Why it matters</th><th style="width:36%">What we do about it</th></tr>
   <tr><td>The savings fall short</td><td>In the low example you lose money.</td><td>Count today's gaps first; stop at month 6 if the figures do not support it.</td></tr>
@@ -171,7 +194,7 @@ The pilot costs USD10k a month for six months (USD60k, <span data-b="fee"></span
   <tr><td>Scope keeps growing</td><td>Each added module costs more.</td><td>Anything new is priced and approved on its own.</td></tr>
 </table>
 
-<h2 id="next">11. The month-6 decision</h2>
+<h2 id="next">12. The month-6 decision</h2>
 <p>Agree these measures before starting, and record today's value of each:</p>
 <ul>
   <li>time to prepare a progress claim;</li>
