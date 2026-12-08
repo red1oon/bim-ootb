@@ -1254,3 +1254,52 @@ Nothing here is built: both are proposals, like the RESUME list. Measured on `ma
 - **W-TYPE-RULES PASS 7 / 0** (`witness_dxf_type_rules.js`): T0 not vacuous (3 types, 10 overrides); T1 R1 + R2 hold on the live registry (`§TYPE_RULES General=0 German Einfamilienhaus=7 Farming Shed=3 reader_keys=19 of 102`); falsifiers F1 a `suggest.*` override, F2 no basis, F3 an invented key, F4 no source, F5 a text value for a numeric key: each CAUGHT. (First draft wrongly treated the `options` of a numeric key as a closed list; `dxf2defaults.js` reads every non-`text` key as a number and its options as suggestions, so the check follows the resolver.)
 - **W-RUNNER-ENV PASS:** `env -u SHED_RAW_DIR node run_all_witnesses.js` → exit 2, `§ALLWITNESS REFUSED …`; `--without-shed` → `§ALLWITNESS INCONCLUSIVE (run --without-shed …)`; with `SHED_RAW_DIR` the verdict line is unchanged. No CI job runs the full runner (grep of `.github/`, `scripts/`, `package.json`). Tests only: no browser file changed, `gen_manifest --check` PASS.
 - **W-NO-LAUNDER RED, as expected** (BIMCompiler `scripts/pdf2bim/witness_no_launder.py`, 4 / 2): `catalogue_emit.py` takes `door.height synth.roof.overhang synth.slab.thickness wall.height window.height window.sill` from the registry; **`raster_emit.py` (the German house's own writer) takes `synth.slab.thickness wall.height window.height window.sill`** — so R3 is broken by BOTH 2D writers, not only the catalogue one; `scan2dxf.py` clean; falsifiers F1 / F2 PASS. It turns green when PDF2BIM §82.1 lands.
+
+## §D118 SPEC — DEFAULTS BY LAYER: BASE, COUNTRY, USE, CONSTRUCTION, BUILDER STYLE (2026-12-09; owner: *"Yes, spec it with the layers"*, on the proposal *"split building types into layers … starting by turning German Einfamilienhaus into Germany + dwelling + prefab timber"*; owner earlier: *"our 2D scanning is to provide more deterministic reference. But your general learning should tell u how to categorise or design the 2D arrangement system"*; written before code)
+**Principle.** A default changes because something real about the building changes. A value is filed under the cause that makes it vary, and carries the evidence that pins it. General building knowledge gives the STRUCTURE (which causes exist, which value belongs to which); the scans, catalogues and standards give the VALUES and their counts. Today's `building_types` mixes causes in one name: `German Einfamilienhaus` = a country (DIN doors, stair rules) + a use (dwelling: room heights, loads) + a way of building (prefab timber); `Farming Shed` = a use, its values from one source (TNAU).
+
+### §D118.1 The layers (general → specific)
+| rank | layer | what varies with it (examples) | evidence it takes |
+|---|---|---|---|
+| 0 | **base** (today's `defaults`) | common sense for any building | practice |
+| 1 | **country** (code) | door / window sizes, stair rise and going, minimum room heights | the standard, clause cited |
+| 2 | **use** (occupancy; = IFC `Pset_BuildingCommon.OccupancyType`, which `dxf2ifc.js` already writes) | storey height, floor loads, sill height, door width, plausibility ranges (`typical`, `expect`), edit rules (`edits`) | codes + measured samples |
+| 3 | **construction** | wall / slab / roof build-up, eave overhang, knee wall | measured samples |
+| 4 | **style** (a builder or catalogue) | a maker's habits | that maker's own drawings |
+Above all layers, unchanged (§L18, `dxf2defaults.js`): a value the drawing sheet states (`sheetVals`) > the editor's choice > the drawing's `@DEFAULT`. A drawing-READING setting (`suggest`, `Set`, `analytical`, §D117 R2) belongs to no layer: how a sheet is read is the drawing office's (`plan_styles.json`), never the building's.
+
+### §D118.2 Registry shape (`modeller/element_defaults.json`)
+- `facets`: the vocabulary per layer, each value with an `about`; ONLY values with at least one evidence-backed override, or a preset that names them, are listed (no empty invented catalogue): `country: [Germany]`, `use: [dwelling, agricultural_shed]`, `construction: [prefab_timber]`, `style: []`.
+- `layered`: ONE flat list of overrides `{ key, value, when: { <layer>: <value>, … }, basis, kind: standard | measured | convention, n, sources: [label …] }`. `n` = independent sources behind the value (a house, a catalogue, a standard); `kind: measured` needs `n ≥ 1`.
+- `presets`: today's type names stay (they are written in sheets as `@DEFAULT=building.type,…`, filter the library `dxf2library_types.js`, feed `dxf2typology.js` / `bay_add.js`, go on the IfcBuilding): `General = {}`, `German Einfamilienhaus = { country: Germany, use: dwelling, construction: prefab_timber }`, `Farming Shed = { use: agricultural_shed }`. A preset may carry the type's non-default fields (`typical`, `expect`, `edits`) unchanged until they move to their layer in a later step.
+- New base keys `building.country`, `building.use`, `building.construction`, `building.style` (kind `guess`, unit `text`, options = the facet list, value empty). The facets in force: each key's own statement (drawing `@DEFAULT` > editor) else the preset's.
+
+### §D118.3 Resolution (one owner: `dxf2defaults.js`)
+1. Facets in force (above). 2. Candidates for a key = the `layered` overrides whose every `when` entry matches. 3. **Specificity = Σ 2^(rank−1)** over the `when` layers (country 1, use 2, construction 4, style 8): unique per combination; the highest wins (a builder's habit beats a country standard; construction beats use + country). 4. Two applicable overrides of the same key with EQUAL specificity = a registry error, refused by the witness, never resolved by file order. 5. None → the base value. 6. Then sheet / editor / `@DEFAULT` as today.
+**Yellow row text** names the layer and the evidence: `2.63 m · Germany · dwelling · measured on 1 house (DE-1)`; `kind` and `n` travel into the row so a one-source guess reads as one.
+
+### §D118.4 Migration of today's 10 overrides (values unchanged; each filed by the cause it varies with AND the scope its evidence covers)
+| key | value | when | kind / n | why this layer |
+|---|---|---|---|---|
+| `roof.slope_deg` | 22 | country Germany, use dwelling | measured / 2 (Hartl 34 of 72 pages; Bien-Zenker 8 of 20 Satteldach pages, PDF2BIM §82.0b) | regional house style, two makers agree |
+| `synth.roof.overhang` | 0.5 | country Germany, use dwelling | convention / 1 (forum practice; DE-1 section) | practice, not a norm |
+| `wall.height` | 2.63 | country Germany, use dwelling | measured / 1 (DE-1) | one house: NOT filed under construction (DE-1's way of building is not stated) |
+| `synth.slab.thickness` | 0.225 | country Germany, use dwelling | measured / 1 (DE-1) | same |
+| `synth.gable.window.width` / `.height` / `.below_ridge` | 0.47 / 0.56 / 0.45 | country Germany, use dwelling | measured / 1 (DE-1) | same |
+| `door.height` | 1.83 | use agricultural_shed | convention / 1 (TNAU) | a use guide, no country |
+| `door.width` | 0.762 | use agricultural_shed | convention / 1 (TNAU) | same |
+| `synth.roof.overhang` | 1.0668 | use agricultural_shed | convention / 1 (TNAU) | same |
+The construction layer `prefab_timber` starts EMPTY: no value today is evidenced as prefab-specific. Bien-Zenker's knee wall and 2.21 m door heads (PDF2BIM §82.0b) enter LATER, each with its own spec (style `Bien-Zenker` or construction `prefab_timber`, by what the evidence covers).
+
+### §D118.5 Phases (each its own PR, witnesses first)
+1. **Schema + resolver + migration**, no UI change except the yellow row text. Guard = the resolved tables are unchanged.
+2. **Editor:** the Element defaults panel shows the facets in force under the building type; each facet is a select (a `@DEFAULT` when changed), the preset select stays.
+3. **Evidence entries** from the 2D lane (Bien-Zenker knee wall, door heads; Hartl), one spec each.
+
+### §D118.6 Witnesses (claim first)
+| # | Claim | Falsifier |
+|---|---|---|
+| **W-LAYERS-SAME** (phase 1 guard) | for each preset (General, German Einfamilienhaus, Farming Shed) and for no type at all, the resolved value AND source class of all 102 keys = today's (`dxf2defaults` on `origin/main` before the change, captured as a fixture); `typology`, `bay_add`, `library_types`, IFC `OccupancyType` outputs unchanged | change one migrated value by 0.01: the witness names that key |
+| **W-LAYERS-RULES** (extends W-TYPE-RULES) | every `when` uses a known layer and facet value; no two overrides of one key with equal specificity; §D117 R1 / R2 hold for `layered`; `kind: measured` has `n ≥ 1` and a source | a duplicate-specificity pair, an unknown facet, a reader key, `n = 0` measured: each caught |
+| **W-LAYERS-PICK** | specificity order on a synthetic registry: style > construction > use + country > use > country > base; a drawing `@DEFAULT` beats every layer; an editor choice beats every layer; an unknown facet value in a sheet → a gap row, base used | swap two ranks: a case fails |
+| **Guards** | W-DE-TYPE, W-TYPE-RULES, edefaults E2 / E3, yellow_group, yellow_rules, the runner WITH `SHED_RAW_DIR` (no new FAIL vs main), DE-1 page 12 / 0 Convert 94 / 33 / 33, Compact 56 page 10 / 0; the published yellow list regenerated (W-YELLOW-PAGE) | — |
