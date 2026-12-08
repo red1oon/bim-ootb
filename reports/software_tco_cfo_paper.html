@@ -110,6 +110,19 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>), i
   <tr><td><b>Working software, now</b></td><td><a href="https://red1oon.github.io/bim-ootb/">Load an IFC model in the browser</a> and follow it downstream. A demonstration on the company's own model can come before approval.</td><td>The five records in section 3, which are developed in phase 1.</td></tr>
   <tr><td><b>Open code</b></td><td>The code and its change history can be inspected by any independent auditor the company appoints.</td><td>Business results.</td></tr>
 </table>
+<h3 id="chain">Productivity results for the same kind of work, along the IFC handoff</h3>
+<p>The thesis is one record carried from the design model (IFC) through quantities, payment, variations, site records and programme to handover. <b>We found no study that measures that whole chain, and no measured productivity study on a JKR project.</b> These are the nearest results, one link at a time.</p>
+<table>
+  <tr><th style="width:16%">Link</th><th>Published result</th><th style="width:24%">Limit</th><th style="width:17%">Same as ours?</th></tr>
+  <tr><td><b>1. Quantities from the model</b></td><td>Take-off time up to 80% less (2,085 minutes by hand against 340), <a href="https://www.bscesjournal.org/wp-content/uploads/BSCES-Civil-Engineering-Practice-Summer-2021-04.pdf">as reproduced in a 2021 US journal</a>. In a <a href="https://jestec.taylors.edu.my/Special%20Issue%20THINK%20SPACE%202022/STAAUH%202022_04.pdf">Kuala Lumpur tower</a>, model and manual quantities differed by 6% for beams and 9% for brick walls.</td><td>One project each; time to build the model not counted.</td><td>Partly: bill quantities are linked.</td></tr>
+  <tr><td><b>2. Interim payment</b></td><td>With 4D BIM, payment processing took 4 to 5 minutes a cycle in <a href="https://arxiv.org/pdf/2010.15232">two Stanford tests (2020)</a>.</td><td>Excludes collecting and preparing the data; no timed manual comparison.</td><td>No: automatic payment is not in phase 1.</td></tr>
+  <tr><td><b>3. Variations</b></td><td>29% and 76% fewer change orders on <a href="https://ufdcimages.uflib.ufl.edu/UF/E0/02/49/53/00001/giel_b.pdf">two matched US project pairs (2009 thesis)</a>. A <a href="https://www.fhwa.dot.gov/construction/econstruction/do_pilot_final.pdf">US highway tablet pilot</a> estimated 44 hours saved approving change orders.</td><td>Small and uncontrolled; the first comes from design coordination; the second is users' own estimate.</td><td>Partly: variation records, not design coordination.</td></tr>
+  <tr><td><b>4. Site records</b></td><td><b>Report preparation fell from 135 to 50 minutes and errors from 25 to 4</b> with mobile reporting on <a href="https://www.itcon.org/papers/2025_31-ITcon-SI-Radman.pdf">two similar healthcare buildings (2025)</a>. <a href="https://www.fhwa.dot.gov/construction/econstruction/hif20046.pdf">A US transport department</a> reported 4.4 hours a week saved on data entry.</td><td>One trade, different buildings, the authors' own method; the second gives no method and names a commercial product.</td><td><b>Closest to our phase 1.</b></td></tr>
+  <tr><td><b>5. Progress against programme</b></td><td>Monitoring time about 70% less with drone images and BIM on <a href="https://www.mdpi.com/2075-5309/15/19/3487">one Helsinki building (2025)</a>.</td><td>Estimated against usual inspection times; the same paper also says 60 to 80%; precast structure.</td><td>No: drone detection is not in phase 1.</td></tr>
+  <tr><td><b>6. Asset handover</b></td><td><b>No saving found:</b> <a href="https://knowledgelibrary.ifma.org/quantifying-the-effect-of-bim-and-cobie-for-fm/">Texas campus work orders (2015)</a> were not processed faster with BIM, and some trades took longer.</td><td>Recording practice differed between campuses.</td><td>Same stage: do not count a handover saving yet.</td></tr>
+</table>
+<p><b>Malaysian public works:</b> the Works Ministry said in September 2026 that BIM <a href="https://www.bernama.com/en/general/news.php?id=2607584">saved RM157 million on the Pan Borneo Highway Sarawak</a> (<a href="https://www.sarawaktribune.com/building-information-modelling-delivers-major-savings-on-pan-borneo-highway/">reported as about RM150 million</a> two days later), with design clashes resolved. No calculation is published, and it concerns design-stage BIM, which the design tools already deliver.</p>
+<p>These percentages measure different pieces of work and should not be added together or applied to contract value. The example in section 5 does not use them.</p>
 <p>The pilot then becomes the first case study, with the company's own figures.</p>
 
 <h2 id="licence">7. Software and licence costs: possible upside</h2>
@@ -387,6 +400,7 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>), i
   ];
   var at = '<table><tr><th>Assumption</th><th>Value</th><th>Standing</th></tr>'; A.forEach(function (a) { at += '<tr><td>' + a[0] + '</td><td>' + a[1] + '</td><td>' + a[2] + '</td></tr>'; });
   document.getElementById('assumeTbl').innerHTML = at + '</table>';
+  if (location.hash.length > 1) { var h = document.getElementById(location.hash.slice(1)); if (h) h.scrollIntoView(); }
 })();
 </script>
 </body>
