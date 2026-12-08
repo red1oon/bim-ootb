@@ -117,5 +117,8 @@ INSERT INTO rule_space_alias(alias,space_type_id,building_class,provenance) VALU
 ('TECHNIKRAUM','MECHANICAL','residential','printed-room-words:de'),
 ('TECHNIK','MECHANICAL','residential','printed-room-words:de'),
 ('HZG','MECHANICAL','residential','printed-room-words:de'),
-('ZIMMER','BEDROOM','residential','printed-room-words:de:whole-label');
+('ZIMMER','BEDROOM','residential','printed-room-words:de:whole-label'),
+('SCHLAFEN','BEDROOM','residential','printed-room-words:de:whole-label'),
+('KIND','BEDROOM','residential','printed-room-words:de:whole-label'),
+('ARBEITEN','OFFICE','residential','printed-room-words:de:whole-label');
 -- END §DE-ROOM-WORDS
