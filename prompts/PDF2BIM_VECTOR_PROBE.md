@@ -5,6 +5,19 @@
 
 ## ▶▶ RESUME HERE — call sign **'resume 2D'**
 
+### ▶ START HERE (session closed 2026-12-08; this box is current, the text below is the record)
+**State:** one catalogue house (Bien-Zenker Compact 56) goes from the maker's floor plan to the Viewer with named rooms and a walk (§73-§75). **The chain is NOT general: 0 of 8 unseen bungalows pass (§76).** All merged; no worktree or branch of this lane holds unmerged work.
+**Next, in order (§76 causes; spec before code, one cause at a time):**
+1. **Resolution rule** (`hartl_common.normalize`, `band=(3, 31)`): a 38-40 px wall gets the page shrunk from 1600 to ~650 px; Compact 56 / 60 escaped at exactly 31 px. Guard: Hartl's runs must stay byte-identical or every changed line be explained (§65.1 W-S65a).
+2. **Openings the importer cannot host** (compact 60 is one door short with all 8 rooms right: the best next witness).
+3. **Inside / outside on courtyard plans** (ambience 209).
+Then re-run the 8 (no longer blind) and keep a fresh sample for the next real test (method rule 10).
+**Re-run (private, outputs never committed; make fresh `/tmp/wt-*` worktrees of both repos and symlink `node_modules` into the bim-ootb one):**
+- the eight: `~/Projects/BienZenker/blind/emit_all.sh <bc wt> <ootb wt>` → `stage36.sh <bc wt> <ootb wt> <scratch>` → `node judge.js <ootb wt> ~/Projects/BienZenker/blind`
+- Compact 56 (must stay green: page 10 / 0, rooms 6 of 8): `~/Projects/BienZenker/runs/s74/run.sh <bc wt> <ootb wt> <scratch>`, then `witness_dw_house_rooms_walk.js` with `WALK_DB`
+- German house guard: page witness on `samples/german_house_scan` (12 / 0, Convert 94 / 33 / 33)
+**Standing facts:** catalogue door / window sizes are NOT published (the live Modeller cannot convert these houses); an `@ACCEPT` comes only from a caller file (owner delegated 2026-12-08), covering grid / dimension codes; `Accept all` in the Modeller can turn a blocked house set into a door-only `qualifies` (§73, unfixed); publishing the sizes and Hartl wait until §76 passes.
+
 **The idea in one line:** a drawing prints its own answers (words, dimensions, areas, pitch). The reader **measures independently and compares** against them. A dimension nobody prints gets a **registry default with a stated source**. The Modeller (bim-ootb) turns the result into a 3D model.
 
 ### The German house: done (2026-11-25)
