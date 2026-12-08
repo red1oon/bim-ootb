@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>TCO: a discussion paper for finance</title>
+<title>Cost and break-even: a discussion paper for finance</title>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -54,87 +54,108 @@
 
 <nav><a class="btn" href="licence_swap_tco.html">Open the interactive dashboard (editable assumptions) →</a></nav>
 
-<h1>Total cost of ownership (TCO): the commercial route against BIM-OOTB</h1>
+<h1>A construction and commercial control platform: what it costs, and what it has to save</h1>
 <div class="meta">Discussion paper for finance and executive review · a mid-size design-and-build contractor · December 2026 · Illustrative, not a quote. Figures in RM unless stated; USD1 = RM4.12.</div>
 
 <h2 id="decision" style="border-top:none;margin-top:6px">1. The decision requested</h2>
-<div class="callout"><b class="big">Approve a six-month first phase on one live job, with a go / no-go gate at month 6.</b>
-Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). Nothing beyond phase 1 is committed by this decision. At the gate the company either continues on a stated support fee or stops, keeping the software.</div>
+<div class="callout"><b class="big">Approve a six-month first phase on one live project, with a go / no-go decision at month 6.</b>
+Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>), including full transfer of technology to a team the company assigns. Nothing beyond phase 1 is committed by this decision.</div>
+<p><b>This is not needed for JKR BIM tender compliance.</b> The design tools (Revit, Civil 3D and others) stay and handle that. This is an investment in project margin and cash flow: carrying information between design, site, quantity surveying and payment.</p>
 
 <h2 id="summary">2. Summary</h2>
 <div class="kpis" id="kpis"></div>
 <ul>
-  <li><b>The commercial route's TCO<a href="#counted" title="see the breakdown">*</a> is <span data-b="totC"></span> over five years</b> (<span data-b="totCy"></span> a year, amortised) for design, coordination, site capture and planning tools. Seat licences are <span data-b="licShare"></span> of that. The rest recurs every year: integration, hosting, support plans, training, administration and the vendor's yearly price rises.</li>
-  <li><b>The BIM-OOTB route's TCO is <span data-b="totO"></span> over the same five years</b> (<span data-b="totOy"></span> a year). That includes the phase 1 fee, a flat support fee of 30% of phase 1 a year (<span data-b="support"></span>), the seats that stay, and its own hosting.</li>
-  <li><b>The difference is <span data-b="save5"></span> in cash</b>, ahead from <b data-b="pay"></b>. A further <span data-b="timeVal"></span> is possible if 10% of the time spent searching for project information is recovered; that is a what-if, to be measured in the pilot.</li>
-  <li><b>The cash profile is front-loaded:</b> the extra outlay against doing nothing peaks at <span data-b="peak"></span> at month 6; year 1 costs <span data-b="y1gap"></span> more than doing nothing; years 2 to 5 cost <span data-b="y2gap"></span> to <span data-b="y5gap"></span> less each year.</li>
-  <li><b>The downside is bounded.</b> A stop at the gate costs phase 1 and nothing more, and the software stays with the company under the MIT licence.</li>
-  <li><i>* TCO = total cost of ownership: every recurring item over five years, of which seat licences are one. The <a href="#counted">breakdown</a> lists all eight.</i></li>
-  <li><b>Two inputs are estimates and carry much of the result:</b> the seat counts and the overhead rates. Section 5 shows how the answer moves if they are wrong; section 8 says how to replace them with the company's own invoices.</li>
+  <li><b>The test to pass:</b> over five years the platform has to save about <span data-b="be"></span> a year to cover its fee, maintenance and hosting, <b>even if no licence is saved</b> (about <span data-b="beH"></span> with the hands-off option).</li>
+  <li><b>A hypothetical use case</b> (RM100m of work a year) gives a five-year return of <span data-b="roiMid"></span> in the middle case, from <span data-b="roiLo"></span> to <span data-b="roiHi"></span>. The low case loses money. These are not measurements.</li>
+  <li><b>Hosting is minimal and flat:</b> one small dedicated web service that serves the pages and holds a private file repository, for any number of users. No database server, no application server.</li>
+  <li><b>Licence savings are possible upside,</b> confirmed in discovery. The case does not depend on them.</li>
+  <li><b>The downside is bounded.</b> A stop at month 6 costs phase 1 and the assigned team's time, and the software stays usable by the company.</li>
 </ul>
 
-<h2 id="counted">3. What is counted, item by item</h2>
-<p>Seat licences are one item among eight. The commercial price on a renewal invoice shows only the first; the others are real cost lines that sit in other budgets (IT, projects, HR). "Free as in freedom" is not "a free lunch": the BIM-OOTB route is open and carries no lock-in, and it still has a stated cost, shown on the last line.</p>
-<div id="itemsTbl"></div>
-<div class="fig"><div id="stacks"></div><div class="figcap">Where the five years go. Bars are drawn to the same scale.</div></div>
-<p><b>Amortisation.</b> Per year, the five-year totals are spread evenly, so the phase 1 fee is carried across all five years rather than shown as a single outlay. This is the like-for-like way to compare a one-off development cost with a stream of recurring charges.</p>
-
-<h2 id="cash">4. Cash profile</h2>
-<div class="fig"><div id="chart"></div><div class="figcap">Cumulative all-in cash, both routes. The BIM-OOTB line starts higher (the phase 1 fee, paid over months 1–6, while the old tools still renew), then rises more slowly.</div></div>
-<div id="yearTbl"></div>
-<p>The saving per month after the build is the recurring cost that stops, less the flat support fee. It is not a one-off: it grows each year, because the vendor's yearly price rises apply to a larger base on the commercial route than on the BIM-OOTB route.</p>
-
-<h2 id="firm">5. How firm are the numbers</h2>
-<h3>What is known, published or assumed</h3>
+<h2 id="scope">3. What phase 1 delivers</h2>
+<p>Not a BIM authoring tool. A downstream platform that reads standard IFC files from the design tools and links each building element to one auditable record. These records are developed and proven on the live project during phase 1.</p>
 <table>
-  <tr><th>Input</th><th>Value</th><th>Standing</th></tr>
-  <tr><td>Phase 1 fee, support fee</td><td>USD10k × 6 months; 30% of phase 1 a year</td><td><span class="tag known">STATED TERMS</span></td></tr>
-  <tr><td>Per-seat prices of the current tools</td><td>From a supplied price list, 100-user column ÷ 100; excludes tax, implementation, integration, extra training, discounts</td><td><span class="tag pub">PRICE LIST</span></td></tr>
-  <tr><td>Commercial site-tool alternatives</td><td>Published list prices (Fieldwire, Trimble Connect, PlanRadar)</td><td><span class="tag pub">PUBLISHED</span></td></tr>
-  <tr><td>Seat counts (61 seats; 23 on site; 11 drawing seats kept)</td><td>Inferred from the size and type of work; no source says what is installed</td><td><span class="tag est">ESTIMATE</span></td></tr>
-  <tr><td>Overhead rates, yearly price rise, retraining, administration, own hosting</td><td>General industry experience; listed in Appendix A</td><td><span class="tag est">ESTIMATE</span></td></tr>
-  <tr><td>Time recovered</td><td>5.5 h a week search time (US study, 2018) × 10% recovered × base pay</td><td><span class="tag est">WHAT-IF</span></td></tr>
+  <tr><th style="width:26%">Record</th><th>What it keeps together</th></tr>
+  <tr><td>Progress claims</td><td>Work done, geo-tagged photos and bill quantities, for complete and well-supported claims.</td></tr>
+  <tr><td>Variation orders</td><td>Instruction, quantity, contract rate and evidence, from the day of issue.</td></tr>
+  <tr><td>Site and delay records</td><td>Dated daily records that support notices and extension of time claims.</td></tr>
+  <tr><td>Programme tracking</td><td>Planned against actual progress.</td></tr>
+  <tr><td>Asset handover</td><td>Asset coding checked during construction, not only at closeout.</td></tr>
 </table>
-<h3>How far the five-year cash saving moves</h3>
-<div class="tor" id="tornado"></div>
-<p>Reading it: the five-year saving <span data-b="negNote"></span>. It is most exposed to the seat count, which one renewal invoice settles. The overhead rates matter less than they look: even with none at all the route is ahead, from <span data-b="payNone"></span>.</p>
 
-<h2 id="risk">6. Risks and how they are handled</h2>
+<h2 id="cost">4. The cost, and the break-even</h2>
+<div id="costTbl"></div>
+<p>The break-even is the five-year cost divided by five. Phase 1 is paid in months 1 to 6; maintenance starts in month 7. The assigned team's time is shown separately because it is the company's own payroll and a hypothetical figure.</p>
+<h3 id="hosting">Hosting: no database server, no application server</h3>
+<ul>
+  <li><b>One dedicated web service:</b> it serves the pages and stores and lists files. It reads nothing inside them and runs no business rules. Each device works on its own copy, including without signal, and passes changes through it.</li>
+  <li><b>Not priced per user:</b> <span data-b="host"></span> a year, estimated from list prices for a small server (<a href="https://www.digitalocean.com/pricing/droplets">USD12 a month</a>) and backup storage (<a href="https://digitalocean.com/pricing/spaces-object-storage">USD5 a month</a>), rounded up. The same program can run on the company's own server where records must stay in-house or in a stated location.</li>
+  <li><b>Still to do and prove in phase 1:</b> the file service exists for use inside an office network; secure access over the internet has to be added, sharing site records from the model viewer has to be built, and load has not been measured.</li>
+</ul>
+
+<h2 id="roi">5. A hypothetical use case</h2>
+<p>A contractor carrying <b>RM100m of construction work a year</b> over <b>five active projects</b>. Not any particular company. Benefits start in month 7. <span class="tag pub">SOURCED</span> marks a published range; <span class="tag est">HYPOTHETICAL</span> marks our own what-if.</p>
+<div id="roiTbl"></div>
+<p data-b="roiRead"></p>
+
+<h2 id="proof">6. In place of a case study</h2>
+<p>There is no published case study with measured results yet. This is what can be checked instead, strongest first.</p>
+<table>
+  <tr><th style="width:26%">Evidence</th><th>What it shows</th><th style="width:26%">What it does not show</th></tr>
+  <tr><td><b>A back-test on the company's own records</b> (before any build)</td><td>Take one finished or running project: the last six interim claims and the variation register. Count items queried or rejected for lack of evidence, variations missing instruction, quantity, rate or proof, and days from period end to submission. This is the company's own baseline, and it replaces the hypothetical figures above.</td><td>What the platform will recover; the pilot measures that.</td></tr>
+  <tr><td><b>The contract itself</b></td><td>PWD Form 203A and Form DB set time limits and proof duties: daywork vouchers within 7 days as a condition of payment, delay notice with supporting documents, variations valued at contract rates.</td><td>How often this company misses them.</td></tr>
+  <tr><td><b>Published Malaysian findings</b></td><td>A <a href="http://eprints.intimal.edu.my/609/1/EA%20-%2010.pdf">survey of 41 consultant quantity surveyors (2016)</a> names missing supporting documents and claim errors as constraints on payment certificates; a <a href="http://web.usm.my/jcdc/vol30_s1_2025/jcdc2025.30.s1.1.pdf">study of 257 responses (2025)</a> links final account disputes to variations and poor record keeping.</td><td>That any software fixes it. The complaints are about records and manual work.</td></tr>
+  <tr><td><b>Working software, now</b></td><td><a href="https://red1oon.github.io/bim-ootb/">Load an IFC model in the browser</a> and follow it downstream. A demonstration on the company's own model can come before approval.</td><td>The five records in section 3, which are developed in phase 1.</td></tr>
+  <tr><td><b>Open code</b></td><td>The code and its change history can be inspected by any independent auditor the company appoints.</td><td>Business results.</td></tr>
+</table>
+<p>The pilot then becomes the first case study, with the company's own figures.</p>
+
+<h2 id="licence">7. Possible upside: licences</h2>
+<p>Where the company uses tools such as Autodesk Build, BIM Collaborate Pro or SYNCHRO, the platform <b>may</b> reduce the seats needed by non-design staff. Design authoring licences stay. The figures below show the <b>largest case</b>, with every non-design seat replaced; seat counts are estimates. Users who co-author models in the cloud would keep their licence.</p>
+<div id="itemsTbl"></div>
+<div class="fig"><div id="chart"></div><div class="figcap">Largest licence case: cumulative all-in cash, both routes.</div></div>
+<div class="callout warn"><b class="big">A cheaper licence step needs no development.</b><span data-b="nodev"></span></div>
+<h3>How far the largest-case saving moves</h3>
+<div class="tor" id="tornado"></div>
+<p>The five-year licence saving <span data-b="negNote"></span>.</p>
+
+<h2 id="terms">8. Maintenance, code and assurance</h2>
+<table>
+  <tr><th style="width:26%">Item</th><th>Terms</th></tr>
+  <tr><td>Maintenance from month 7</td><td>30% of phase 1 a year (USD18k): version upgrades, server upkeep, security updates, IFC changes, support and agreed improvements. New modules, third-party licences, hardware and travel are extra.</td></tr>
+  <tr><td>Hands-off option, end of year 1</td><td>USD12k a year, replacing the 30%. The company's team runs daily work; each change is specified and signed off, and answered with a solution within seven days. The warranty on our workmanship holds while the team does not alter the code.</td></tr>
+  <tr><td>Source code</td><td>Publicly available open source: MIT, with ERP parts derived from iDempiere under GPL-2.0, and third-party components under their own licences. No licence fee. No ownership transfer.</td></tr>
+  <tr><td>Assurance</td><td>The author declares no back door, hidden access, time lock or kill switch, and indemnifies against a breach up to the fees paid (no limit for deliberate fraud).</td></tr>
+</table>
+
+<h2 id="risk">9. Risks and how they are handled</h2>
 <table>
   <tr><th style="width:28%">Risk</th><th>Why it matters</th><th style="width:36%">Handling</th></tr>
-  <tr><td>Seat counts are estimates</td><td>The saving scales with seats that are actually paid for.</td><td>One renewal invoice per tool replaces every estimate before the gate.</td></tr>
-  <tr><td>Overhead rates are estimates</td><td>They add to the commercial total and to the saving.</td><td>Replace with the company's own integration, hosting, support and training invoices; the dashboard recalculates.</td></tr>
-  <tr><td>Site-to-office loop not delivered in phase 1</td><td>The remote-site mobile saving depends on it. If the site-tool line stayed, the route would still pay back, from <span data-b="payBuild"></span> with a five-year saving of <span data-b="saveBuild"></span>.</td><td>It is a phase 1 deliverable and a gate criterion.</td></tr>
-  <tr><td>Dependence on one supplier</td><td>Support continuity.</td><td>Open source under the MIT licence, run on the company's own servers and devices, power users trained to run and extend it; support is optional after phase 1.</td></tr>
-  <tr><td>Jobs where the main contractor sets the tools</td><td>Subcontract work may not be free to switch.</td><td>Pilot on a job where the company chooses its own tools.</td></tr>
-  <tr><td>Adoption</td><td>A tool unused saves nothing.</td><td>Five pilot measures, reported as numbers (section 8).</td></tr>
-  <tr><td>Scope growth</td><td>Each added module adds cost.</td><td>Further modules, for example toward the ERP dashboard, are priced and approved on their own.</td></tr>
+  <tr><td>Benefits do not reach the break-even</td><td>The low case loses money.</td><td>Back-test first; go / no-go at month 6 on measured figures.</td></tr>
+  <tr><td>Records not delivered or not used</td><td>A tool unused saves nothing.</td><td>The five records are gate criteria, on one live project.</td></tr>
+  <tr><td>Client rules on where records are stored</td><td>Public projects carry cloud and security rules; this platform is not offered as the government-compliant common data environment.</td><td>Confirm per tender; use the company's own server where required.</td></tr>
+  <tr><td>Dependence on one supplier</td><td>Support continuity.</td><td>Open code, knowledge transferred to the assigned team during phase 1, same access to code and history as the author.</td></tr>
+  <tr><td>Seat counts are estimates</td><td>They drive the licence upside only.</td><td>One renewal invoice per tool.</td></tr>
+  <tr><td>Scope growth</td><td>Each added module adds cost.</td><td>Further modules are priced and approved on their own.</td></tr>
 </table>
 
-<h2 id="out">7. What is not in these numbers</h2>
-<ul>
-  <li><b>Further modules</b> beyond the delivered scope, toward an ERP dashboard. They will add cost as they add capability, and they replace more of what is bought today. Each is its own decision.</li>
-  <li>Tax, ERP software already owned, Primavera P6 planning, and rework avoided (industry range 0.4–2.4% of contract value, not this company's figure).</li>
-  <li>Training on the BIM-OOTB tools, assumed to sit inside phase 1 and the support fee. This must be confirmed in the agreement.</li>
-</ul>
-
-<h2 id="next">8. Proposed next steps</h2>
+<h2 id="next">10. Proposed next steps</h2>
 <ol>
-  <li><b>Provide the most recent renewal invoice for each tool,</b> and the training and partner invoices of the last two years. These replace the estimates.</li>
-  <li><b>Choose the pilot job</b> and agree five measures: issues raised per week; hours from raise to first answer; hours to close; trips from the office avoided; rework items traced to a late issue.</li>
-  <li><b>Agree the month-6 gate criteria:</b> the measures reported, the site-to-office loop live, and the company's power users able to run the system without the supplier.</li>
-  <li><b>Agree what the support fee includes,</b> in particular training and the upgrade path.</li>
-  <li><b>Treat further modules as a separate conversation</b> after the gate.</li>
+  <li><b>A live demonstration</b> on one of the company's own models.</li>
+  <li><b>Run the back-test:</b> six interim claims and the variation register of one project.</li>
+  <li><b>Choose the pilot project and name the assigned team.</b></li>
+  <li><b>Agree the month-6 gate:</b> claim preparation time; items queried or rejected; variation records completed; rework avoided; programme actuals recorded, each against the back-test baseline.</li>
+  <li><b>Provide the latest renewal invoice for each tool,</b> to settle the licence upside.</li>
 </ol>
 
 <h2 id="appx">Appendix A: assumptions behind every figure</h2>
 <div id="assumeTbl"></div>
-<p>All of these can be changed in the <a href="licence_swap_tco.html#d-assume">interactive dashboard</a>, which recalculates the chart and every table.</p>
+<p>The licence-case assumptions can be changed in the <a href="licence_swap_tco.html#d-assume">interactive dashboard</a>.</p>
 
 <h2 id="src">Appendix B: sources</h2>
-<p style="font-size:13px">Supplied licence price list (Autodesk BIM Collaborate Pro, Build, AEC Collection; Bentley SYNCHRO 4D) · <a href="https://help.fieldwire.com/hc/en-us/articles/202634054">Fieldwire pricing</a> · <a href="https://geospatial.trimble.com/en/products/software/trimble-connect/subscription-plans">Trimble Connect plans</a> · <a href="https://www.planradar.com/pricing/">PlanRadar pricing</a> · <a href="https://coursetakers.com/malaysia/bim/revit">Revit courses, Malaysia (listings)</a> · <a href="https://www.koenig-solutions.com/synchro-4d-training">SYNCHRO 4D training (reseller)</a> · <a href="https://www.autodesk.com/campaigns/premium-plan">Autodesk Business Success Plan</a> · <a href="https://pg.plangrid.com/rs/572-JSV-775/images/Construction_Disconnected.pdf">FMI/PlanGrid, Construction Disconnected (2018)</a> · <a href="https://www.payscale.com/research/MY/Job=Construction_Engineer/Salary">PayScale, construction engineer, Malaysia</a> · MIT licence: <a href="https://github.com/red1oon/bim-ootb/blob/main/LICENSE">LICENSE</a>.</p>
+<p style="font-size:13px">Supplied licence price list (Autodesk BIM Collaborate Pro, Build, AEC Collection; Bentley SYNCHRO 4D) · <a href="https://help.fieldwire.com/hc/en-us/articles/202634054">Fieldwire pricing</a> · <a href="https://www.digitalocean.com/pricing/droplets">DigitalOcean server pricing</a> · <a href="https://digitalocean.com/pricing/spaces-object-storage">storage pricing</a> · <a href="https://pg.plangrid.com/rs/572-JSV-775/images/Construction_Disconnected.pdf">FMI/PlanGrid, Construction Disconnected (2018)</a> (search time; rework caused by poor information) · rework as a share of contract value: 0.8% in one contractor's records including corrections after completion (<a href="https://www.asce.org/publications-and-news/civil-engineering-source/article/2026/01/22/how-much-does-field-rework-in-construction-actually-cost">ASCE, 2026</a>) to 2.4% for standard US industrial projects (Construction Industry Institute, as reported by <a href="https://enr.com/articles/print/2338-contractors-confront-the-growing-costs-of-rework">ENR, 2012</a>) · <a href="https://www.payscale.com/research/MY/Job=Construction_Engineer/Salary">PayScale, construction engineer, Malaysia</a> · <a href="http://kontrak.water.gov.my/division/qs/documenstd/dbt_eng_07.pdf">PWD Form DB (Rev. 2007)</a> · <a href="https://content.airselangor.com/cmi-prod-blobstorageanon-001-sea/media/zv3lutuu/pwd-form-203a-panel-works.pdf">PWD Form 203A (Rev. 1/2010)</a> · <a href="https://github.com/red1oon/bim-ootb/blob/main/LICENSE">LICENSE</a>.</p>
 
-<div class="foot">Illustrative, not a quote. Seat counts, overhead rates and time recovered are estimates and are labelled as such wherever they appear. Prepared as a discussion paper; no figure is a commitment until replaced by the company's own invoices and agreed in writing.</div>
+<div class="foot">Illustrative, not a quote. The use case is hypothetical; seat counts and overhead rates are estimates. No figure is a commitment until replaced by the company's own records and agreed in writing.</div>
 </div>
 
 <script>
@@ -146,7 +167,7 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). N
     keptAec: 11, scale: 1, siteToolPrice: null, buildRetained: false,
     fee: 247200, buildMonths: 6, supportPct: 0.30,                    // PACKAGE
     esc: 0.05, ovInt: 0.10, ovHost: 0.05, ovSup: 0.05,                // ESTIMATE
-    trainCourse: 3000, trainTurn: 0.15, adminFte: 0.5, wage: 57000, ownHost: 10000,
+    trainCourse: 3000, trainTurn: 0.15, adminFte: 0.5, wage: 57000, ownHost: 1000,
     trainOotbAll: false, recover: 0.10, siteUsers: 23, searchH: 5.5, weeks: 48, rate: 30
   };
   var CATS = ['lic', 'int', 'host', 'sup', 'esc', 'train', 'admin', 'ours'];
@@ -188,7 +209,46 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). N
   }
   function run(over) { var p = clone(DEF); Object.keys(over || {}).forEach(function (k) { p[k] = over[k]; }); return model(p); }
   var LICENCE_ONLY = { esc: 0, ovInt: 0, ovHost: 0, ovSup: 0, trainTurn: 0, adminFte: 0, ownHost: 0 };
-  root.TCO = { DEF: DEF, CATS: CATS, model: model, run: run, clone: clone, LICENCE_ONLY: LICENCE_ONLY };
+  // Hypothetical use case. Benefits start month 7. [low, mid, high]
+  var ROI = {
+    work: 100e6,                                   // construction work a year (hypothetical contractor)
+    reworkPool: [0.4e6, 0.8e6, 1.2e6],             // SOURCED: communication-caused rework per RM100m a year
+    prevent: [0.05, 0.10, 0.15],                   // HYPOTHETICAL
+    recover: [0.05, 0.10, 0.20],                   // HYPOTHETICAL share of SOURCED search time
+    projects: 5, claimDays: [1, 3, 5], dayRate: 240,
+    deferred: [0.02, 0.05, 0.10], avoided: [0.25, 0.50, 0.75], money: 0.06,
+    voShare: 0.05, voRecovered: [0.0025, 0.01, 0.02],
+    teamPeople: 2, teamTime: 0.5, handsOffFee: 49440
+  };
+  function roiCost(p, handsOff) {
+    var cum = [0], team = ROI.teamPeople * ROI.teamTime * p.wage / 12, c = { fee: 0, support: 0, host: 0, team: 0 };
+    for (var m = 1; m <= 60; m++) {
+      var f = m <= p.buildMonths ? p.fee / p.buildMonths : 0, t = m <= p.buildMonths ? team : 0;
+      var s = m <= p.buildMonths ? 0 : ((handsOff && m > 12) ? ROI.handsOffFee : p.fee * p.supportPct) / 12;
+      var h = m <= p.buildMonths ? 0 : p.ownHost / 12;
+      c.fee += f; c.support += s; c.host += h; c.team += t; cum.push(cum[m - 1] + f + s + h + t);
+    }
+    c.total = cum[60]; c.cum = cum; return c;
+  }
+  function roiCase(p, i, noVO) {
+    var b = {
+      rework: ROI.reworkPool[i] * ROI.prevent[i],
+      search: p.siteUsers * p.searchH * p.weeks * ROI.recover[i] * p.rate,
+      claim: ROI.projects * 12 * ROI.claimDays[i] * ROI.dayRate,
+      cash: ROI.work * ROI.deferred[i] * ROI.avoided[i] * ROI.money / 12,
+      vo: noVO ? 0 : ROI.work * ROI.voShare * ROI.voRecovered[i]
+    };
+    b.year = b.rework + b.search + b.claim + b.cash + b.vo;
+    var c = roiCost(p, false), pay = null, cum = 0;
+    for (var m = 1; m <= 60; m++) { if (m > p.buildMonths) cum += b.year / 12; if (pay === null && cum >= c.cum[m]) pay = m; }
+    b.five = cum; b.cost = c.total; b.net = cum - c.total; b.roi = b.net / c.total; b.pay = pay; return b;
+  }
+  // No development: drop SYNCHRO and 3 view-only seats, Fieldwire Pro instead of Build, from month 1.
+  function noDev(p) {
+    var q = clone(p); q.seats = { aec: 11, collab: p.seats.collab, build: p.seats.build, sync: 0 }; q.siteToolPrice = 1928.16;
+    var r = model(q); return { allIn: r.totC, lic5: r.Lc * 5 };
+  }
+  root.TCO = { DEF: DEF, CATS: CATS, model: model, run: run, clone: clone, LICENCE_ONLY: LICENCE_ONLY, ROI: ROI, roiCost: roiCost, roiCase: roiCase, noDev: noDev };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -196,7 +256,7 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). N
 (function () {
   var T = window.TCO, P = T.clone(T.DEF), R = T.model(P);
   var COL = { lic: '#6b7280', int: '#00b894', host: '#f2a600', sup: '#ee7fac', esc: '#92400e', train: '#6a4ce2', admin: '#008a17', ours: '#257de0' };
-  var NAME = { lic: 'Seat licences', int: 'Integration & upkeep', host: 'Hosting & storage', sup: 'Vendor support plans', esc: 'Yearly price rises', train: 'Training refreshers', admin: 'Administration', ours: 'BIM-OOTB fee + support' };
+  var NAME = { lic: 'Seat licences', int: 'Integration & upkeep', host: 'Hosting & storage', sup: 'Vendor support plans', esc: 'Yearly price rises', train: 'Training refreshers', admin: 'Administration', ours: 'Platform fee + maintenance' };
   function n0(v) { return Math.round(v).toLocaleString('en-US'); }
   function sgn(v) { return (v < 0 ? '−' : '+') + n0(Math.abs(v)); }
   function M(v) { var a = Math.abs(v), s = v < 0 ? '−' : ''; return a >= 1e6 ? s + 'RM' + (a / 1e6).toFixed(2) + 'm' : s + 'RM' + Math.round(a / 1000).toLocaleString('en-US') + 'k'; }
@@ -204,46 +264,47 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). N
   function set(id, html) { var e = document.querySelectorAll('[data-b="' + id + '"]'); for (var i = 0; i < e.length; i++) e[i].innerHTML = html; }
   function payTxt(r) { return r.pay ? 'month ' + r.pay : 'beyond ten years'; }
 
-  var gaps = R.years.map(function (y) { return R.sum(y.oot) - R.sum(y.com); });
-  var peak = 0; for (var m = 1; m <= 60; m++) peak = Math.max(peak, R.cumO[m] - R.cumC[m]);
-  var none = mk(T.LICENCE_ONLY), bld = mk({ buildRetained: true });
-  set('fee', 'RM' + n0(P.fee)); set('support', M(P.fee * P.supportPct));
-  set('totC', M(R.totC)); set('totCy', M(R.totC / 5)); set('totO', M(R.totO)); set('totOy', M(R.totO / 5));
-  set('licShare', Math.round(R.tc.lic / R.totC * 100) + '%');
-  set('save5', M(R.save5)); set('pay', payTxt(R)); set('timeVal', M(R.timeVal));
-  set('peak', M(peak)); set('y1gap', M(gaps[0])); set('y2gap', M(-gaps[1])); set('y5gap', M(-gaps[4]));
-  set('payNone', payTxt(none)); set('payBuild', payTxt(bld)); set('saveBuild', M(bld.save5));
+  var cost = T.roiCost(P, false), costH = T.roiCost(P, true);
+  var be = (cost.total - cost.team) / 5, beH = (costH.total - costH.team) / 5;
+  var C = [0, 1, 2].map(function (i) { return T.roiCase(P, i, false); }), V = T.roiCase(P, 1, true), nd = T.noDev(P);
+  function pc(v) { return (v < 0 ? '−' : '+') + Math.round(Math.abs(v) * 100) + '%'; }
+  function mon(v) { return v ? 'month ' + v : 'not within 5 years'; }
+  set('fee', 'RM' + n0(P.fee)); set('be', 'RM' + n0(Math.round(be / 1000) * 1000)); set('beH', 'RM' + n0(Math.round(beH / 1000) * 1000));
+  set('host', 'RM' + n0(P.ownHost)); set('roiMid', pc(C[1].roi)); set('roiLo', pc(C[0].roi)); set('roiHi', pc(C[2].roi));
 
   document.getElementById('kpis').innerHTML =
-    '<div class="kpi"><div class="k">Commercial, 5-year all-in</div><div class="v">' + M(R.totC) + '</div><div class="n">' + M(R.totC / 5) + ' a year</div></div>' +
-    '<div class="kpi"><div class="k">BIM-OOTB, 5-year all-in</div><div class="v">' + M(R.totO) + '</div><div class="n">' + M(R.totO / 5) + ' a year</div></div>' +
-    '<div class="kpi"><div class="k">Cash saving, 5 years</div><div class="v">' + M(R.save5) + '</div><div class="n">+' + M(R.timeVal) + ' time (what-if)</div></div>' +
-    '<div class="kpi"><div class="k">Payback</div><div class="v">' + (R.pay ? 'Month ' + R.pay : '—') + '</div><div class="n">peak extra outlay ' + M(peak) + '</div></div>';
+    '<div class="kpi"><div class="k">Must save, per year</div><div class="v">' + M(be) + '</div><div class="n">' + M(beH) + ' hands-off · no licence saved</div></div>' +
+    '<div class="kpi"><div class="k">Phase 1 fee</div><div class="v">' + M(P.fee) + '</div><div class="n">USD60k over six months</div></div>' +
+    '<div class="kpi"><div class="k">Hosting, per year</div><div class="v">' + M(P.ownHost) + '</div><div class="n">flat, not per user</div></div>' +
+    '<div class="kpi"><div class="k">Example 5-year return</div><div class="v">' + pc(C[1].roi) + '</div><div class="n">hypothetical; ' + pc(C[0].roi) + ' to ' + pc(C[2].roi) + '</div></div>';
 
-  var maxv = 0; T.CATS.forEach(function (k) { maxv = Math.max(maxv, R.tc[k], R.to[k]); });
+  function tr(l, a, b, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + l + '</td><td class="r">' + a + '</td><td class="r">' + b + '</td></tr>'; }
+  document.getElementById('costTbl').innerHTML = '<table><tr><th>Five years</th><th class="r">30% maintenance</th><th class="r">Hands-off from year 2</th></tr>' +
+    tr('Phase 1 fee', n0(cost.fee), n0(costH.fee)) + tr('Maintenance / support', n0(cost.support), n0(costH.support)) + tr('Hosting (dedicated web service, flat)', n0(cost.host), n0(costH.host)) +
+    tr('Fee, maintenance and hosting', n0(cost.total - cost.team), n0(costH.total - costH.team), 'tot') + tr('Saving needed per year to break even', n0(be), n0(beH), 'hl') +
+    tr('Assigned team, 2 people half-time for 6 months (hypothetical)', n0(cost.team), n0(costH.team)) + tr('Total including the team', n0(cost.total), n0(costH.total), 'tot') + '</table>';
+
+  var G = T.ROI, S1 = '<span class="tag pub">SOURCED</span> ', H1 = '<span class="tag est">HYPOTHETICAL</span> ';
+  function row(l, how, k) { return '<tr><td><b>' + l + '</b><br><span style="color:#5f5f5f">' + how + '</span></td>' + C.map(function (c) { return '<td class="r">' + n0(c[k]) + '</td>'; }).join('') + '</tr>'; }
+  function sum(l, f, cls) { return '<tr class="' + (cls || 'tot') + '"><td>' + l + '</td>' + C.map(function (c) { return '<td class="r">' + f(c) + '</td>'; }).join('') + '</tr>'; }
+  document.getElementById('roiTbl').innerHTML = '<table><tr><th>Saving per year, RM (low / middle / high)</th><th class="r">Low</th><th class="r">Middle</th><th class="r">High</th></tr>' +
+    row('Rework avoided', S1 + 'rework of 0.8% to 2.4% of work value, about half blamed on poor information: RM0.4m / 0.8m / 1.2m a year; ' + H1 + 'share prevented 5 / 10 / 15%', 'rework') +
+    row('Search time recovered', S1 + '23 site users × 5.5 h a week; ' + H1 + 'recovered 5 / 10 / 20%, at RM30 an hour', 'search') +
+    row('Claim preparation', H1 + '1 / 3 / 5 person-days saved per monthly claim, five projects, RM240 a day', 'claim') +
+    row('Cash received sooner', H1 + '2 / 5 / 10% of claim value held to the next month, 25 / 50 / 75% of that avoided, money at 6% a year', 'cash') +
+    row('Variations not lost', H1 + 'variations at 5% of work; 0.25 / 1 / 2% of their value kept that poor records would lose', 'vo') +
+    sum('Saving per year', function (c) { return n0(c.year); }) + sum('Five years (benefits from month 7)', function (c) { return n0(c.five); }, '') +
+    sum('Cost, five years, including the team', function (c) { return n0(c.cost); }, '') + sum('Net', function (c) { return sgn(c.net); }) +
+    sum('Return on cost', function (c) { return pc(c.roi); }, 'hl') + sum('Paid back', function (c) { return mon(c.pay); }, '') + '</table>';
+  set('roiRead', '<b>Reading it:</b> the answer depends on figures the company holds and we do not. Without the variation line, the middle case returns ' + pc(V.roi) + ' (' + mon(V.pay) + '). No licence saving is counted here. The back-test in section 6 replaces the hypothetical lines.');
+  set('nodev', ' Dropping SYNCHRO and view-only seats and using Fieldwire Pro for site work costs ' + M(nd.lic5) + ' in licences over five years. The largest case above costs ' + M(R.Lk * 5 + (R.Lc - R.Lk) * 0.5 + T.roiCost(P, false).fee + T.roiCost(P, false).support) + ' in licences, fee and maintenance, which is more. With overheads, training and price rises counted, the two are ' + M(nd.allIn) + ' and ' + M(R.totO) + '. So licences alone do not justify the platform; the records in section 3 have to.');
+
   var rows = '';
   T.CATS.forEach(function (k) {
-    rows += '<tr><td><i class="sw" style="background:' + COL[k] + '"></i>' + NAME[k] + '</td><td class="r">' + n0(R.tc[k]) + '</td><td class="r">' + n0(R.to[k]) + '</td><td class="r">' + sgn(R.tc[k] - R.to[k]) + '</td><td class="r">' + n0(R.tc[k] / 5) + '</td><td class="r">' + n0(R.to[k] / 5) + '</td></tr>';
+    rows += '<tr><td><i class="sw" style="background:' + COL[k] + '"></i>' + NAME[k] + '</td><td class="r">' + n0(R.tc[k]) + '</td><td class="r">' + n0(R.to[k]) + '</td><td class="r">' + sgn(R.tc[k] - R.to[k]) + '</td></tr>';
   });
-  rows += '<tr class="tot"><td>All-in cost</td><td class="r">' + n0(R.totC) + '</td><td class="r">' + n0(R.totO) + '</td><td class="r">' + sgn(R.totC - R.totO) + '</td><td class="r">' + n0(R.totC / 5) + '</td><td class="r">' + n0(R.totO / 5) + '</td></tr>' +
-    '<tr class="hl"><td>Time recovered (what-if)</td><td></td><td></td><td class="r">' + sgn(R.timeVal) + '</td><td></td><td class="r">' + n0(R.timeVal / 5) + '</td></tr>' +
-    '<tr class="tot"><td>Net benefit including time</td><td></td><td></td><td class="r">' + sgn(R.save5 + R.timeVal) + '</td><td></td><td></td></tr>';
-  document.getElementById('itemsTbl').innerHTML = '<table><tr><th>Item</th><th class="r">Commercial, 5 yrs</th><th class="r">BIM-OOTB, 5 yrs</th><th class="r">Saved, 5 yrs</th><th class="r">Commercial per year</th><th class="r">BIM-OOTB per year</th></tr>' + rows + '</table>';
-
-  /* stacks */
-  function bar(t, tot, max, label) {
-    var h = '<div style="display:flex;justify-content:space-between;font:12.5px system-ui;margin:8px 0 2px"><span>' + label + '</span><b>' + M(tot) + '</b></div><div style="display:flex;gap:1px;height:24px;width:100%">';
-    T.CATS.forEach(function (k) { var w = t[k] / max * 100; if (w > 0.05) h += '<span title="' + NAME[k] + ': ' + M(t[k]) + '" style="display:block;width:' + w + '%;background:' + COL[k] + ';color:#fff;font:10.5px/24px system-ui;text-align:center;overflow:hidden;white-space:nowrap">' + (w > 9 ? Math.round(t[k] / 1000) + 'k' : '') + '</span>'; });
-    return h + '</div>';
-  }
-  var key = '<div style="display:flex;flex-wrap:wrap;gap:3px 14px;font:11.5px system-ui;color:#5f5f5f;margin-top:8px">'; T.CATS.forEach(function (k) { key += '<span><i class="sw" style="background:' + COL[k] + '"></i>' + NAME[k] + '</span>'; }); key += '</div>';
-  document.getElementById('stacks').innerHTML = bar(R.tc, R.totC, R.totC, 'Commercial route') + bar(R.to, R.totO, R.totC, 'BIM-OOTB route') + key;
-
-  /* year table */
-  var yr = '<table><tr><th></th>'; for (var i = 1; i <= 5; i++) yr += '<th class="r">Year ' + i + '</th>'; yr += '<th class="r">5 years</th></tr>';
-  var rc = '<tr><td>Commercial</td>', ro = '<tr><td>BIM-OOTB</td>', rd = '<tr class="tot"><td>Difference (positive: BIM-OOTB cheaper)</td>', rr = '<tr><td>Running position</td>', run = 0;
-  R.years.forEach(function (y, i) { var c = R.sum(y.com), o = R.sum(y.oot); run += c - o; rc += '<td class="r">' + n0(c) + '</td>'; ro += '<td class="r">' + n0(o) + '</td>'; rd += '<td class="r">' + sgn(c - o) + '</td>'; rr += '<td class="r">' + sgn(run) + '</td>'; });
-  document.getElementById('yearTbl').innerHTML = yr + rc + '<td class="r">' + n0(R.totC) + '</td></tr>' + ro + '<td class="r">' + n0(R.totO) + '</td></tr>' + rd + '<td class="r">' + sgn(R.save5) + '</td></tr>' + rr + '<td></td></tr></table>';
+  rows += '<tr class="tot"><td>All-in cost</td><td class="r">' + n0(R.totC) + '</td><td class="r">' + n0(R.totO) + '</td><td class="r">' + sgn(R.totC - R.totO) + '</td></tr>';
+  document.getElementById('itemsTbl').innerHTML = '<table><tr><th>Item, five years</th><th class="r">No change</th><th class="r">Platform, largest case</th><th class="r">Saved</th></tr>' + rows + '</table>';
 
   /* chart */
   (function () {
@@ -261,20 +322,21 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). N
     s += '<path d="' + pc + '" fill="none" stroke="#f47230" stroke-width="2.5"/><path d="' + po + '" fill="none" stroke="#257de0" stroke-width="2.5"/>';
     if (cross && R.xf) { var xf = R.xf, f0 = Math.floor(xf), yv = R.cumC[f0] + (R.cumC[f0 + 1] - R.cumC[f0]) * (xf - f0); s += '<circle cx="' + x(xf) + '" cy="' + y(yv) + '" r="5" fill="#fff" stroke="#191919" stroke-width="2"/><text class="lbl" x="' + (x(xf) + 10) + '" y="' + (y(yv) + 28) + '">Payback: month ' + cross + '</text>'; }
     s += '<text class="lbl" x="' + (x(N) + 6) + '" y="' + (y(R.cumC[N]) + 4) + '" style="fill:#c4541a">' + M(R.cumC[N]) + '</text><text class="lbl" x="' + (x(N) + 6) + '" y="' + (y(R.cumO[N]) + 4) + '" style="fill:#1b5fb0">' + M(R.cumO[N]) + '</text>';
-    s += '<text class="lbl" x="' + x(30) + '" y="' + (y(R.cumC[30]) - 12) + '" text-anchor="end" style="fill:#c4541a">Commercial</text><text class="lbl" x="' + x(40) + '" y="' + (y(R.cumO[40]) + 24) + '" style="fill:#1b5fb0">BIM-OOTB</text></svg>';
+    s += '<text class="lbl" x="' + x(30) + '" y="' + (y(R.cumC[30]) - 12) + '" text-anchor="end" style="fill:#c4541a">Commercial</text><text class="lbl" x="' + x(40) + '" y="' + (y(R.cumO[40]) + 24) + '" style="fill:#1b5fb0">Platform</text></svg>';
     document.getElementById('chart').innerHTML = s;
   })();
 
   /* tornado */
+  var bld = mk({ buildRetained: true });
   function scaleOv(f) { return { esc: P.esc * f, ovInt: P.ovInt * f, ovHost: P.ovHost * f, ovSup: P.ovSup * f, trainTurn: P.trainTurn * f, adminFte: P.adminFte * f, ownHost: P.ownHost * f }; }
   var cases = [
     ['Seat counts (½× to 2×)', mk({ scale: 0.5 }), mk({ scale: 2 }), '½×', '2×'],
     ['Overhead rates (none to 1.5×)', mk(T.LICENCE_ONLY), mk(scaleOv(1.5)), 'none', '1.5×'],
     ['Yearly price rise (0% to 10%)', mk({ esc: 0 }), mk({ esc: 0.10 }), '0%', '10%'],
     ['Commercial site tool (Fieldwire Pro to Build)', mk({ siteToolPrice: 1928.16 }), R, 'Pro', 'Build'],
-    ['Support fee (40% to 20%)', mk({ supportPct: 0.40 }), mk({ supportPct: 0.20 }), '40%', '20%'],
+    ['Maintenance fee (40% to 20%)', mk({ supportPct: 0.40 }), mk({ supportPct: 0.20 }), '40%', '20%'],
     ['Training on our tools (retrained like theirs to free)', mk({ trainOotbAll: true }), R, 'retrained', 'free'],
-    ['Site-to-office loop (not delivered to delivered)', bld, R, 'not delivered', 'delivered']
+    ['Build seats (kept to replaced)', bld, R, 'kept', 'replaced']
   ];
   var lo = Infinity, hi = -Infinity; cases.forEach(function (c) { lo = Math.min(lo, c[1].save5, c[2].save5, R.save5); hi = Math.max(hi, c[1].save5, c[2].save5, R.save5); });
   lo = Math.min(lo, 0); var span = hi - lo, pos = function (v) { return (v - lo) / span * 100; };
@@ -298,14 +360,15 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>). N
     ['Seats: AEC / Collaborate / Build / SYNCHRO', '14 / 21 / 23 / 3 (11 AEC kept)', 'ESTIMATE'],
     ['Per-seat price per year (RM)', 'AEC 10,335 · Collaborate 3,000 · Build 4,350 · SYNCHRO 20,518', 'PRICE LIST'],
     ['Phase 1 fee', 'USD10k × 6 months = RM247,200', 'STATED'],
-    ['Support fee from month 7', '30% of phase 1 a year = RM74,160', 'STATED'],
+    ['Maintenance from month 7', '30% of phase 1 a year = RM74,160', 'STATED'],
+    ['Hands-off option from month 13', 'USD12k a year = RM49,440', 'STATED'],
     ['Integration & upkeep', Math.round(P.ovInt * 100) + '% of seat cost a year', 'ESTIMATE'],
-    ['Hosting & storage', Math.round(P.ovHost * 100) + '% of seat cost a year; BIM-OOTB own hosting RM' + n0(P.ownHost) + ' a year', 'ESTIMATE'],
+    ['Hosting & storage', Math.round(P.ovHost * 100) + '% of seat cost a year; platform route: dedicated web service RM' + n0(P.ownHost) + ' a year', 'ESTIMATE'],
     ['Vendor support plans', Math.round(P.ovSup * 100) + '% of seat cost a year', 'ESTIMATE'],
     ['Yearly price rise on renewal', Math.round(P.esc * 100) + '% a year', 'ESTIMATE'],
     ['Training refreshers', 'RM' + n0(P.trainCourse) + ' per person × ' + Math.round(P.trainTurn * 100) + '% of seats retrained a year (Malaysian course listings RM2,000–4,580)', 'ESTIMATE'],
     ['Administration', P.adminFte + ' person at RM' + n0(P.wage) + ' a year, on both routes', 'ESTIMATE'],
-    ['Time recovered', P.siteUsers + ' site users × ' + P.searchH + ' h a week × ' + P.weeks + ' weeks × ' + Math.round(P.recover * 100) + '% × RM' + P.rate + ' an hour, from month 7', 'WHAT-IF']
+    ['Use case', 'RM100m of work a year, five projects; benefit lines as in section 5', 'HYPOTHETICAL']
   ];
   var at = '<table><tr><th>Assumption</th><th>Value</th><th>Standing</th></tr>'; A.forEach(function (a) { at += '<tr><td>' + a[0] + '</td><td>' + a[1] + '</td><td>' + a[2] + '</td></tr>'; });
   document.getElementById('assumeTbl').innerHTML = at + '</table>';
