@@ -1,5 +1,5 @@
 {
- "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1932", "depsDeclared": true,
+ "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1934", "depsDeclared": true,
  "depsReview": {"by":"owner","on":"2026-11-20","tool":"47a05b0449f1a1c782eff24e90cd242040b8738360097b28fd4a01f128aff744"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -174,7 +174,7 @@
   "viewer/ghostglass.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/loader.js"],"notDeps":[],"owner":""},
   "viewer/gi_still.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/lib/gi/SSGINode.appbound.js","viewer/lib/gi/three.tsl.appbound.js","viewer/light_law.js","viewer/light_zones.js","viewer/loader.js","viewer/main.js","viewer/sourced_light.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"still"},
   "viewer/glass_fresnel.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/loader.js"],"notDeps":[],"owner":"prompts/PHOTOREAL_STILL_RENDER.md","phone":false,"phoneGroup":"still"},
-  "viewer/go_there.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/locale_loader.js","viewer/route_line.js"],"notDeps":[],"owner":"prompts/MOBILE_PERF.md"},
+  "viewer/go_there.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/loader.js","viewer/locale_loader.js","viewer/route_line.js"],"notDeps":[],"owner":"prompts/MOBILE_PERF.md"},
   "viewer/grid_assembler.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/grid_overlay.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"grid2d"},
   "viewer/grid_config.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"","phone":false,"phoneGroup":"grid2d"},
   "viewer/grid_contours.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/grid_config.js","viewer/grid_door_arcs.js","viewer/loader.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"grid2d"},

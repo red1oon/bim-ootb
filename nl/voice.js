@@ -18,6 +18,7 @@
   };
   var DROPPED = ['go', 'reset', 'start over', 'what can i say', 'close all',   // the owner's five (D1): multi-word or sound-alike, gone from SPEECH (typing keeps them)
     'help me'];   // + one found by the D2 confusable-pair measurement (witness_voice_pkg_vosk.js Q2): the NL tab's own term "help me" was heard for "help" (2 of 8 voices); typed it still works. ⛔ the owner names a single word for it (NL_VOICE.md RESULT)
+  var MENU_OFF = ['off', 'close'];
   var MOMENT_DEAF = ['clear'];   // HUD Step 1d follow-up (owner 2026-12-07: "Remove clear"): in a CLOSED moment (core.momentNow()) the any-time word 'clear' is neither listened for nor acted on — it is no alias of "reset" there
   var ANYTIME_ASK = { help: 'what can I say', menu: 'Menu', clear: 'reset', shutdown: 'shutdown' };   // the typed keyword each spoken any-time word asks the core (talk_core.js keywordOf)
   // D3 + D8 + D4 + D6: the lines. Spoken AND shown, the same words on every surface.
@@ -151,12 +152,13 @@
     function listNow() { return core.listNow ? core.listNow() || [] : []; }   // §G18 (8) (prompts/NLP_GUIDED_CATEGORIES.md): the core's LIST words ("next", "first one" …) — valid at every moment they exist, even while the walk offers; an optional core hook
     function momentNow() { return core.momentNow ? core.momentNow() || null : null; }   // HUD Step 1d (prompts/NLP_GUIDED_CATEGORIES.md "HUD Step 1d build spec"): a CLOSED word list for one moment (the walk-there moment: move / go / reset / restart); null = none. An optional core hook.
     function follow() { return core.followNow ? core.followNow() || [] : []; }   // D-A (NLP_GUIDED_CATEGORIES.md): the core's follow-up phrases ("and on level two"), non-empty ONLY in the moment right after a count answer — an optional core hook
+    function menuUp() { return !!(core.menuNow && core.closeMenu && core.menuNow()); }   // "off" / "close" are heard only while the core's Menu is on (an optional pair of hooks)
     function numberWords() { return extra().filter(function (w) { return w !== 'number'; }); }
     function phrasesNow() {   // D2: one list per moment
       if (A.pending) return ['yes', 'no'];                                                      // a final step pending → yes / no only
       if (A.letters) return VOCAB.letters.concat(VOCAB.letterCtl);                              // letter mode → the NATO words + back + done + stop
       if (A.number) return numberWords().concat(['stop']);                                      // after "number" → digits + stop only, until the number is done
-      var any = VOCAB.anytime.concat(soundPhrases()), mn = momentNow();
+      var any = VOCAB.anytime.concat(soundPhrases(), menuUp() ? MENU_OFF : []), mn = momentNow();
       if (mn) return mn.concat(A.walk ? WALK_WORDS : [], any.filter(function (w) { return MOMENT_DEAF.indexOf(w) < 0; }));   // + the walk words while the core offers its way out inside the moment                                                            // a closed moment → its own words + the any-time words only
       if (A.walk) { var f = offered(), fo = f != null ? offerOf(f) : null; return WALK_WORDS.concat(f != null && !(fo && fo.spoken === false) ? [f] : [], follow(), listNow(), any); }   // walking → the walk words + the offered choice + the any-time words (changing topic = "stop" first)
       return speechTerms().concat(any, extra(), A.letterOffer ? ['yes', 'no'] : []);
@@ -172,7 +174,7 @@
     // Talk film finding 1 (prompts/NLP_GUIDED_CATEGORIES.md "Talk film findings"): the silence / idle clocks count the PERSON's silence, not the app's work or speech. A running clock is stopped, and logged once, when the app
     //   starts a turn (`busy`: ask() pending) or speaks; armSilence() starts it afresh when the turn is answered / the speech ends.
     function pauseSil(reason) { if (A.silOn) { clearTimeout(A.sil); A.silOn = false; log('§NL_VOICE timer paused reason=' + reason); } }
-    async function onSilence() { if (A.phase !== 'listening' || A.walk || A.muted || A.held || A.busy) return; A.silenced = true; await lineSay('silence'); await offerMain('silence'); }   // M1: the silence line is followed by the main phrases too
+    async function onSilence() { if (A.phase !== 'listening' || A.walk || A.muted || A.held || A.busy) return; A.silenced = true; if (core.restingNow && core.restingNow()) { log('§NL_VOICE silence resting (no line)'); armSilence(); return; } await lineSay('silence'); await offerMain('silence'); }   // M1: the silence line is followed by the main phrases too
     // M1 + M2 (prompts/NLP_GUIDED_CATEGORIES.md "Mobile test findings 2026-12-08"): after a miss / the silence line, with no question being asked, a core with main phrases (core.mainOffers) offers them TWO at a time
     //   (the next two on the next miss) and every such walk ends with the core's escape (core.escape: "Back to Menu?" / "Do you want to start again?"). In a closed moment only the escape. Returns true when a walk was started.
     async function offerMain(why) {
@@ -336,9 +338,10 @@
       if (A.letterOffer) { A.letterOffer = false; if (!unk && w1 === 'yes') { await lettersStart(); return { kind: 'letters-start' }; } A.letterDeclined = true; log('§NL_VOICE letters declined heard=' + JSON.stringify(heard)); if (!unk && w1 === 'no') return { kind: 'letters-declined' }; }
       if (A.number) return unk ? miss('unk', heard) : numberHeard(w1, heard);
       if (unk) return miss('unk', heard);
+      if (MENU_OFF.indexOf(plain) >= 0 && menuUp() && o.mut !== 'offIgnored') { ok(); walkEnd('menu-off'); core.closeMenu(); log('§NL_VOICE menu ' + plain); armSilence(); return { kind: 'menu-off', word: plain }; }
       if (A.walk && WALK_WORDS.indexOf(plain) >= 0 && !(plain === 'next' && listNow().indexOf('next') >= 0 && o.mut !== 'nextIsNo')) {   // a LIST word wins over the walk's alias: "next" frames the next clash row, it is not the walk's "no"
          var ww = plain, wm = o.mut === 'nextAsYes' && ww === 'next' ? 'yes' : (WALK_ALIAS[ww] || ww); ok(); log('§NL_VOICE walk heard ' + JSON.stringify(ww) + (wm !== ww ? ' as ' + JSON.stringify(wm) : '')); await walkHeard(wm); return { kind: 'walk', word: ww }; }
-      if (plain === 'stop') { log('§NL_VOICE stop (no offers running)'); return { kind: 'stop-idle' }; }   // D8: "stop" ends the offers only, the mic stays on, no hint
+      if (plain === 'stop') { log('§NL_VOICE stop (no offers running)'); if (core.stopIdle) core.stopIdle(); return { kind: 'stop-idle' }; }   // D8: "stop" ends the offers only, the mic stays on, no hint
       if (plain === 'thanks' || plain === 'thank you') { ok(); log('§NL_VOICE thanks'); walkEnd('thanks'); stop(); await endMic('thanks'); return { kind: 'thanks' }; }
       if (VOCAB.sound.indexOf(w1) >= 0) { ok(); return soundHeard(w1); }
       if (ANYTIME_ASK[plain] && !(MOMENT_DEAF.indexOf(plain) >= 0 && momentNow() && o.mut !== 'clearResets')) { ok(); walkEnd('any-time'); if (plain === 'menu') A.offered = null;   // Menu = a new context: every offer may be made again

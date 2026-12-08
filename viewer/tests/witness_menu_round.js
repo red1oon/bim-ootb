@@ -10,7 +10,7 @@
 //   rail's order, then "That was the last one."; no "More?" break, no offer twice · M3 the second round follows a SAVED rail order · M4 no second-round line before the opening round's last
 //   · M5 "yes" on clash analysis: the page's listOpen once, first clash framed, the NEXT offer is "Do you want to walk there?" ("yes" -> the route once) · M6 "yes" on find: the page's own Find opener, then the element questions are offered
 //   · M7 "yes" on share: "Say yes to run Share", 0 shares until the second yes; "no" 0 · M8 a plain feature ("fly"): its own handler runs once, nothing is offered after it · M9 a FINAL second-round feature (save) meets the same gate
-//   · M10 "stop" ends the chain, nothing runs · M11 an absent feature (wrong platform / not registered) is skipped and logged · M12 the moment's recogniser list is a SUBSET of the ordinary walk's (printed: counts) and holds no number / digit word
+//   · M10 "stop" ends the chain, nothing runs · M11 an absent feature (wrong platform / not registered) is skipped and logged · M12 the moment's recogniser list is a SUBSET of the ordinary walk's plus 'off' / 'close' (owner 2026-12-08) (printed: counts) and holds no number / digit word
 //   · M13 a typed item without a Menu is refused; typed Find vocabulary unchanged
 //   MUT (each must FAIL its check, else INCONCLUSIVE): elementsFirst -> M1 · orderBroken -> M2 · secondFirst -> M4 · menuNoRun -> M6 · menuNoGate -> M7 · newWord -> M12
 // VERDICT: §W-MENU-ROUND checks=<n> fail=<n> red=<k>/<m> linesJudged=<n> verdict=PASS|FAIL|INCONCLUSIVE
@@ -83,9 +83,9 @@ async function M11(FT, mut) { const r = rig(FT, mut, { absent: { walk: 'platform
   const want = OPEN_LINES.filter(l => !/walk the site|fly tour/.test(l)).concat(SECOND_LINES, [LAST]), skips = r.page.logs.filter(l => /§FIND_TALK menu skip /.test(l)); linesJudged += o.length;
   return { ok: eq(o, want) && skips.length === 2 && /walk reason=platform=mobile/.test(skips.join('|')) && /fly reason=not-registered/.test(skips.join('|')), n: o.length, skips }; }
 async function M12(FT, mut) { const r = rig(FT, mut); await r.v.start(); await fin(r.v, 'menu'); const menuP = r.phrases(), r0 = rig(FT, null); await r0.v.start(); await fin(r0.v, 'how many doors'); const base = r0.phrases(), offeredQ = r0.F.choicesNow(12)[0];
-  const baseSet = new Set(base.map(x => x.toLowerCase())), extra = menuP.filter(p => !baseSet.has(p.toLowerCase())), num = menuP.filter(p => /^(number|zero|one|two|three|four|five|six|seven|eight|nine|oh)$/i.test(p));
+  const baseSet = new Set(base.map(x => x.toLowerCase())), extra = menuP.filter(p => !baseSet.has(p.toLowerCase()) && ['off', 'close'].indexOf(p.toLowerCase()) < 0), num = menuP.filter(p => /^(number|zero|one|two|three|four|five|six|seven|eight|nine|oh)$/i.test(p));
   S('§W-MENU-ROUND VOCAB menu-moment=' + menuP.length + ' ordinary-walk-moment=' + base.length + ' extra-over-walk=' + JSON.stringify(extra) + ' menu-words=' + JSON.stringify(menuP.map(x => x.toLowerCase()).sort()));
-  return { ok: menuP.length > 0 && extra.length === 0 && menuP.length <= base.length && num.length === 0 && ['yes', 'no', 'next', 'stop'].every(w => menuP.indexOf(w) >= 0) && !menuP.some(p => /^menu /.test(p) || /do you want/i.test(p)), menu: menuP.length, base: base.length, extra, offeredQ }; }
+  return { ok: menuP.length > 0 && extra.length === 0 && menuP.length <= base.length && num.length === 0 && ['yes', 'no', 'next', 'stop', 'off', 'close'].every(w => menuP.indexOf(w) >= 0) && !menuP.some(p => /^menu /.test(p) || /do you want/i.test(p)), menu: menuP.length, base: base.length, extra, offeredQ }; }
 async function M13(FT, mut) { const r = rig(FT, mut); const t = await r.F.ask('menu find'), flat = r.F.flat().map(x => x.toLowerCase()); const r2 = rig(FT, mut); await r2.F.ask('menu'); const flat2 = r2.F.flat().map(x => x.toLowerCase());
   return { ok: t.kind === 'refusal' && r.page.runs.length === 0 && eq(flat, flat2) && flat.some(x => x === 'how many doors') && !flat.some(x => /^menu /.test(x)), kind: t.kind }; }
 

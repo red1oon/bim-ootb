@@ -2475,6 +2475,27 @@ async function setupScene(A) {
     console.log('§ZOOM dir=' + dir + ' ' + (dir > 0 ? 'in' : 'out'));
   }
 
+  // §CAM_STEP (bim-ootb NLP_GUIDED_CATEGORIES.md "Talk camera words"): ONE step of the view for the spoken camera words. zoom = the +/- step above;
+  // rotate = 30° orbit round the target; move = 20 % of the view height at the target's distance. The VIEW goes the way said.
+  A.camStep = function(family, dir) {
+    if (!A.camera || !A.controls || typeof THREE === 'undefined') return false;
+    A._camFlyId = (A._camFlyId || 0) + 1;   // a spoken step wins over a clash flight still running
+    if (family === 'zoom') { _zoomStep(dir === 'in' ? 1 : -1); }
+    else if (family === 'rotate') {
+      var off = A.camera.position.clone().sub(A.controls.target).applyAxisAngle(A.camera.up.clone().normalize(), (dir === 'left' ? -1 : 1) * Math.PI / 6);
+      A.camera.position.copy(A.controls.target.clone().add(off));
+    } else {
+      A.camera.updateMatrixWorld();
+      var d = A.camera.position.distanceTo(A.controls.target), len = 0.2 * 2 * d * Math.tan((A.camera.fov || 60) * Math.PI / 360);
+      var axis = new THREE.Vector3().setFromMatrixColumn(A.camera.matrixWorld, dir === 'up' || dir === 'down' ? 1 : 0).multiplyScalar((dir === 'left' || dir === 'down' ? -1 : 1) * len);
+      A.camera.position.add(axis); A.controls.target.add(axis);
+    }
+    A.controls.update();
+    if (A.markDirty) A.markDirty();
+    console.log('§CAM_STEP ' + family + ' ' + dir);
+    return true;
+  };
+
   // ══════════════════════════════════════════════════════════════
   // ROOM_CYCLE_HOME_SHORTCUTS.md — plain R cycles to progressively smaller rooms by real area;
   // plain Home resets the cycle + fits a tight exterior view. Fully independent of Alt+C

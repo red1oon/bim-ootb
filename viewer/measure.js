@@ -639,7 +639,9 @@ function setupMeasure(A) {
       var startPos = A.camera.position.clone();
       var duration = 2000; // ms
       var t0 = performance.now();
+      var myFly = A._camFlyId = (A._camFlyId || 0) + 1;   // a newer view (another clash, a spoken step, the walk-there overview) ends this flight
       function _animFly() {
+        if (myFly !== A._camFlyId) return;
         var t = Math.min((performance.now() - t0) / duration, 1);
         // Ease-in-out cubic — smooth start and end
         var e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;

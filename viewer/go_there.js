@@ -416,6 +416,25 @@
       return { ok: true, r: r, er: er, steps: st.steps, entrance: st.entrance, meshes: n };
     };
 
+    // M13: frame the WHOLE drawn route from above, inside the middle of the screen (the steps box is above, the clash line below). false = nothing drawn.
+    A.goThereFrame = function () {
+      if (!A.scene || !A.camera || !A.controls) return false;
+      var box = new THREE.Box3(), n = 0; A.scene.traverse(function (m) { if (m.userData && m.userData._routeOwner === 'gothere') { box.expandByObject(m); n++; } });
+      if (!n || box.isEmpty()) return false;
+      A._camFlyId = (A._camFlyId || 0) + 1;   // the flight to the clash must not overwrite the overview
+      var ctr = box.getCenter(new THREE.Vector3()), dir = new THREE.Vector3(0, 0.87, 0.5).normalize(), fwd = dir.clone().negate();
+      var right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(right, fwd);
+      var tanV = Math.tan((A.camera.fov || 60) * Math.PI / 360), tanH = tanV * (A.camera.aspect || 1), dist = 8;
+      for (var i = 0; i < 8; i++) {
+        var c = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(ctr);
+        dist = Math.max(dist, Math.abs(c.dot(right)) / (tanH * 0.85) - c.dot(fwd), Math.abs(c.dot(up)) / (tanV * 0.55) - c.dot(fwd));
+      }
+      A.camera.position.copy(ctr).addScaledVector(dir, dist); A.controls.target.copy(ctr); A.controls.update();
+      if (A.markDirty) A.markDirty();
+      console.log('§GO_THERE_FRAME meshes=' + n + ' dist=' + dist.toFixed(1));
+      return true;
+    };
+
     // WO-51: while the route is shown, the place in words stays on screen in a small box (#gothere-desc) under the clash buttons; the sheet steps aside so the route is seen. The box closes with the route
     //   (its own close, the sheet's close, a new Go there) and when the clash view is dismissed (viewer/measure.js A._dismissClashes calls A.closeGoThereRoute).
     function _showDesc(text, steps, r) {

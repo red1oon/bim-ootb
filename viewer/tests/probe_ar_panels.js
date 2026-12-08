@@ -2,7 +2,8 @@
 // ISSUE THIS PROVES OR DISPROVES: on a phone, walking there in AR, the clash list and the steps box COVER the building (measured before: 0.172 of the screen free, 0.11 of the middle band).
 //   They must rest as one line each with a handle that brings the full content back. SIMULATED: the voice's final() (window.__findTalkTest), touch input (CDP). Not measured: a real phone.
 // RUN: node viewer/tests/probe_ar_panels.js   (headless Chromium, software GL, service worker blocked). MUT (served source, each must FAIL its check): noPeek -> V1 · tapCloses -> V5 · staleLine -> V6
-// VERDICT: §P-AR-PANELS checks=<n> fail=<n> red=<k>/3 verdict=PASS|FAIL|INCONCLUSIVE
+//   + M13 (V10-V12): walk there frames the whole path first, "yes" drops in. MUT walkAtOnce -> V10
+// VERDICT: §P-AR-PANELS checks=<n> fail=<n> red=<k>/4 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require(os.homedir() + '/bim-ootb/tests/node_modules/playwright');
@@ -12,6 +13,7 @@ const S = m => { out.push(m); console.log(m); }, sleep = ms => new Promise(r => 
 const MUTS = {
   noPeek: { file: '/viewer/find_talk.js', subs: [["var f = clashFrame(rows[0]); if (A.peekClashList) A.peekClashList();", "var f = clashFrame(rows[0]);"]] },
   tapCloses: { file: '/viewer/panels.js', subs: [["if (top && top.el._peek && top.el._peek.min()) return;", ""]] },
+  walkAtOnce: { file: '/viewer/find_talk.js', subs: [["A._walkThere.pending = true; return { ok: true, steps: r.steps.length };", ""]] },
   staleLine: { file: '/viewer/panels.js', subs: [["new MutationObserver(paint).observe(", "new MutationObserver(function () {}).observe("]] } };
 let MUT = null, MUTAPPLIED = false;
 const INIT = () => {
@@ -61,7 +63,15 @@ async function scenario(br, o, mut) {
   // V5's tap on the model also selects an element (its card opens, as with no panel at all): the person closes that card before walking
   if (await pg.evaluate(() => { const c = document.getElementById('info-panel-close'); return !!c && c.getBoundingClientRect().height > 0; })) { const x = await centre(pg, '#info-panel-close'); await touch(pg, ctx, x.x, x.y, 0); R.cardClosed = true; }
   R.routeRow = id; await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(i => APP._flyToClash(i), id); await waitSaid(/walk there/, 200);
-  await say('yes'); for (let i = 0; i < 600 && !(await pg.evaluate(() => !!APP._walkThere && APP.walkModeActive)); i++) await sleep(100); await sleep(1500);
+  await say('yes'); for (let i = 0; i < 600 && !(await pg.evaluate(() => !!APP._walkThere)); i++) await sleep(100); await sleep(2500);
+  // M13: the whole path first. Every drawn route point, projected by the page's camera, against the box above and the list line below
+  const view = () => pg.evaluate(() => { const A = APP, g = document.getElementById('gothere-desc'), d = A._clashListDiv, v = new THREE.Vector3(); let n = 0, inb = 0; A.camera.updateMatrixWorld();
+    const lo = g ? g.getBoundingClientRect().bottom : 0, hi = d ? d.getBoundingClientRect().top : innerHeight;
+    A.scene.traverse(m => { if (!m.userData || m.userData._routeOwner !== 'gothere' || !m.geometry) return; const p = m.geometry.attributes.position; m.updateMatrixWorld(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).project(A.camera); const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight; n++; if (v.z < 1 && x >= 0 && x <= innerWidth && y >= lo && y <= hi) inb++; } });
+    return { walk: !!A.walkModeActive, pending: !!(A._walkThere && A._walkThere.pending), n, inb, dist: A.camera.position.distanceTo(A.controls.target), said: window.__said.slice() }; });
+  R.v10 = await view(); await say('no'); await sleep(500); await say('zoom in'); await sleep(900); R.v11 = await view();
+  await say('reset'); await sleep(900); await say('yes'); for (let i = 0; i < 200 && !(await pg.evaluate(() => APP.walkModeActive)); i++) await sleep(100); await sleep(1500);
+  R.v12 = await pg.evaluate(() => { const A = APP, w = A._walkThere, q = A.three2ifc(A.camera.position.x, A.camera.position.y, A.camera.position.z); return { walk: !!A.walkModeActive, wt: !!w, m: w ? Math.hypot(q.ix - w.entrance.x, q.iy - w.entrance.y) : null }; });
   R.v2 = await state(pg); R.v2c = await cover(pg);
   if (R.v2.box) { let h = await centre(pg, '#gothere-desc .bim-peek-handle'); await touch(pg, ctx, h.x, h.y, 80); R.v4down = await state(pg);
     h = await centre(pg, '#gothere-desc .bim-peek-handle'); await touch(pg, ctx, h.x, h.y, -80); R.v4up = await state(pg); }
@@ -76,6 +86,9 @@ const J = {
   V5: R => { const a = R.v5, b = R.v5b || {}; return [!!(a && a.list && a.list.min) && !!(b.list && b.list.min) && !!b.box && b.wt && b.walk, 'after tap: list=' + !!(a && a.list) + ' | walking: list=' + !!b.list + ' box=' + !!b.box + ' route=' + b.wt]; },
   V2: R => { const s = R.v2 || {}; return [!!s.list && s.list.min && !!s.box && s.walk && R.v2c.free >= 0.75 && R.v2c.mid >= 0.95, 'row=' + R.routeRow + ' cardClosed=' + !!R.cardClosed + ' screen=' + JSON.stringify(R.v2c) + ' listH=' + (s.list && s.list.h) + ' boxH=' + (s.box && s.box.h)]; },
   V4: R => { const s = R.v2 && R.v2.box, d = R.v4down && R.v4down.box, u = R.v4up && R.v4up.box; return [!!s && s.line === R.v2.storey && s.steps === 0 && !!d && d.steps === d.all && d.all > 0 && !!u && u.steps === 0, 'rest="' + (s && s.line) + '" storey="' + (R.v2 && R.v2.storey) + '" down=' + (d && d.steps + '/' + d.all) + ' up=' + (u && u.steps)]; },
+  V10: R => { const v = R.v10 || {}; return [!v.walk && v.pending && v.n > 0 && v.inb === v.n && (v.said || []).some(x => /Are you ready/.test(x)), 'walk=' + v.walk + ' route points on screen ' + v.inb + '/' + v.n + ' said=' + JSON.stringify(v.said)]; },
+  V11: R => { const a = R.v10 || {}, b = R.v11 || {}; return [!b.walk && b.pending && Math.abs(b.dist / a.dist - 0.8) < 0.02, 'overview zoom x' + (b.dist / a.dist).toFixed(3) + ' walk=' + b.walk]; },
+  V12: R => { const v = R.v12 || {}; return [v.walk && v.wt && v.m != null && v.m < 1, 'walking=' + v.walk + ' route=' + v.wt + ' from entrance m=' + (v.m != null ? v.m.toFixed(2) : 'n/a')]; },
   V8: R => [!!R.v8 && !R.v8.list, 'swipe down on the one-line list closes it: list=' + !!(R.v8 && R.v8.list)] };
 (async () => {
   const srv = http.createServer((q, r) => { const p = decodeURIComponent(q.url.split('?')[0]); let f = path.join(ROOT, p);
@@ -94,9 +107,9 @@ const J = {
     ck('V7', !!ds.list && !ds.list.min && ds.list.rows > 5 && !D.logs.some(l => /§PEEK/.test(l)), 'desktop list=' + JSON.stringify(ds.list)); await D.ctx.close();
     ck('V9', R.errs.length === 0 && D.errs.length === 0, 'page errors ' + JSON.stringify(R.errs.concat(D.errs).slice(0, 3)));
     (R.lines || []).slice(0, 30).forEach(l => S(l));
-    for (const [mut, k] of [['noPeek', 'V1'], ['tapCloses', 'V5'], ['staleLine', 'V6']]) { const M = await scenario(br, o, mut); let v; try { v = J[k](M); } catch (e) { v = [false, 'threw ' + e.message]; }
+    for (const [mut, k] of [['noPeek', 'V1'], ['tapCloses', 'V5'], ['staleLine', 'V6'], ['walkAtOnce', 'V10']]) { const M = await scenario(br, o, mut); let v; try { v = J[k](M); } catch (e) { v = [false, 'threw ' + e.message]; }
       const caught = M.applied && !v[0]; if (caught) red++; S('RED ' + mut + ' applied=' + M.applied + ' ' + k + ' ' + (caught ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]); }
   } catch (e) { S('§PROBE_ERR ' + e.stack); fail++; }
-  S('§P-AR-PANELS checks=' + checks + ' fail=' + fail + ' red=' + red + '/3 verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 3 ? 'FAIL' : 'PASS'));
+  S('§P-AR-PANELS checks=' + checks + ' fail=' + fail + ' red=' + red + '/4 verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 4 ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); await br.close(); srv.close();
 })();
