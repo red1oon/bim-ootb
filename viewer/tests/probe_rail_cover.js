@@ -76,7 +76,7 @@ async function scenario(br, o, opts, desk) {
       // P2: the rail open + its Inspect drawer open by finger, then a voice command that acts folds both. "clash" (it acts in any state: opening a drawer by finger here closes the clash list
       //   sheet, which ends the walk there — `§WALK_THERE ended why=dismiss`, so "go" is no longer a command)
       if (!(await cover(pg)).rail) { await tap('#mobile-trigger'); await sleep(900); }   // the rail OPEN first (under noFold it was never folded, so the ⋯ tap above closed it)
-      await tap('#pill-inspect'); await sleep(600); R.s9 = await cover(pg); await pg.evaluate(() => console.log('§PROBE_MARK R7 say clash')); await say('clash'); await waitSaid(/Clash 1 of/, 1500); await sleep(1200); R.s10 = await cover(pg); }
+      await tap('#pill-inspect'); await sleep(600); R.s9 = await cover(pg); await pg.evaluate(() => console.log('§PROBE_MARK R7 say stop, clash')); await say('stop'); await sleep(600); await say('clash');   /* offers may be running (the walk-there end): a person says stop first (voice rule) */ await waitSaid(/Clash 1 of/, 1500); await sleep(1200); R.s10 = await cover(pg); }
   }
   R.errs = errs; R.applied = MUTAPPLIED; R.lines = logs.filter(l => /§RAIL_FOLD|§PILL open|§DRAWER_ROW|§DRAWER_CLOSE|§WALK_THERE|§PROBE_MARK|§FIND_TALK (clash|offer|layer|menu|walk)|§NL_VOICE (confirm|walk|miss|snap|stop|say|silence)/.test(l)); await ctx.close(); return R;
 }
