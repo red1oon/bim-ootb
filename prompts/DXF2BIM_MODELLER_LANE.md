@@ -2551,3 +2551,18 @@ The merged §L50 passed the gate and the Node witness, but the real page's Conve
 - **Regression** `run_all_witnesses.js`: `main` PASS 109 / FAIL 12, change PASS 111 / FAIL 12, the same 12 names on both; `witness_dxf_scan_set_page` on the sample set 10 / 10 behaviour as before.
 - **`W-ROOMS` (D22) unchanged:** the 2D writer labels rooms on `A-AREA-IDEN` and draws no ring on `A-AREA`, so its output is still never read back (identical result on `main` and the change).
 - **Open:** the walker places its own plumbing in a bathroom without judging the fixtures the plan draws there (§66.1); no reader emits `A-AREA` rings yet (BIMCompiler R5a).
+
+## §L53 SPEC — A STATED PITCHED ROOF ON A STEPPED PLAN, AND A DOOR'S WALL IS THE ONE THAT BOUNDS IT (BIMCompiler PDF2BIM §74; owner 2026-12-08 *"proceed as u deemed fit"*)
+**Issues, both met by a real catalogue plan (Bien-Zenker Compact 56, sheets private):**
+1. `roofPlan` refuses with `GAP:roof_no_outline` whenever the walls draw no rectangle (no inner-face ring), so a house that is stepped cannot be roofed even when the roof sheet STATES the roof (`@PITCH`, `A-ROOF-GABLE`, `A-ROOF-RIDGE`). The pitched planes never use that ring.
+2. `doorStrip` takes the wall band of the FIRST piece in the file whose face carries the hinge. Where two walls meet face to face (a 327 mm outer wall and a 190 mm inner one) it can take the one that does not enclose the door: `GAP:opening_gap_unbounded`, and no file order satisfies two doors that need different bands.
+**Rules:**
+1. When the roof sheet states `@PITCH`, a missing inner-face ring does not stop the roof: the outline is still checked against the wall envelope (equal, or envelope + one margin). Roof holes need the ring, so a hole without it stays `GAP:roof_no_outline`. Without `@PITCH` (the flat prism): unchanged.
+2. Among the bands that carry the hinge, `doorStrip` takes the first whose pieces (any shape) end before the leaf AND start after it; when none does, the first band as before.
+**Witness W-L53 (`witness_dxf_stepped_roof.js`, pure node):** roof: pitched + no ring = ok with the overhang read; falsifiers: no `@PITCH` still `roof_no_outline`, a hole without a ring refused, an outline that is not the envelope still `roof_outline_mismatch`. Door: with the non-bounding band first in the list the bounding band is chosen; falsifier: when the first band bounds, the result is unchanged. Red control: the unchanged module fails both. Then `run_all_witnesses.js` status diff and the DE-1 page run.
+
+### §L53 RESULT (2026-12-08)
+- **W-L53 PASS 6 / 6**; red control (unchanged `dxf2shell.js`) fails 3 (R1, R3-F, D1). Cache v347.
+- **Real set (BIMCompiler §74, Compact 56, local library):** `roof_no_outline` and the entrance door's `opening_gap_unbounded` gone; 2 `IfcRoof` planes over a stepped plan; page 10 / 10.
+- **Regression `run_all_witnesses.js`:** main PASS 111 / FAIL 12 / SKIP 9 / ENV 12; change PASS 112, the other three the same; the only status difference is the new witness. DE-1 page run 12 / 0, Convert 94 / 33 / 33.
+- **Open (found by §73, not changed):** `Accept all` can confirm a proposal that re-reads a door layer as bare swing bodies and turn a blocked house set into a door-only `qualifies`.

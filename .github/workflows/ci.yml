@@ -24,6 +24,9 @@ jobs:
       - name: Undefined-reference gate (no-undef)
         run: npx eslint viewer modeller
 
+      - name: Docs-only classifier (W-CI-SCOPE)
+        run: bash tests/test_ci_docs_only.sh
+
       - name: Import worker safety
         run: node tests/test_import_worker_safety.js
 
@@ -200,23 +203,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # prompts/CI_DOCS_ONLY.md: documents only = skip the slow steps; the job still passes. Unsure = full tests.
+      - name: Change scope
+        id: scope
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          files=""
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            files=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq '.files[] | .filename, (.previous_filename // empty)') || files=""
+          fi
+          printf '%s\n' "$files" | bash tests/ci_docs_only.sh >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-node@v4
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           node-version: 20
 
       - name: Install deps
+        if: steps.scope.outputs.docs_only != 'true'
         working-directory: tests
         run: npm ci && npx playwright install chromium
 
       - name: Download test data
+        if: steps.scope.outputs.docs_only != 'true'
         working-directory: tests
         run: ./setup-test-data.sh
 
       - name: DB integrity audit
+        if: steps.scope.outputs.docs_only != 'true'
         working-directory: tests
         run: node audit_db_integrity.js
 
       - name: Golden path — IFC drop → viewer (ensures import works)
+        if: steps.scope.outputs.docs_only != 'true'
         working-directory: tests
         run: npx playwright test --project=desktop s274-golden-path
 

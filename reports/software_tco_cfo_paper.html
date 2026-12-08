@@ -61,6 +61,7 @@
 <div class="callout"><b class="big">Recommendation: start with a free, tightly scoped trial. Then commit two months, and decide on the remaining four only after seeing the results.</b>
 The full engagement is USD10k a month for six months (USD60k, <span data-b="fee"></span>). You commit only the first two months (USD20k, <span data-b="part1"></span>). The other four (USD40k, <span data-b="part2"></span>) need your go-ahead.</div>
 <p><b>What it is.</b> One shared record for progress claims, variation orders, site and delay records, programme progress and asset handover, each tied to the part of the building it concerns. It reads the files your design tools already produce. It does not replace those tools.</p>
+<p id="offline"><b>Made for remote sites.</b> A building saved on a phone opens with no signal, and photos and issues are still recorded. The system can also be set up air-gapped, on your own network with no internet. (Sharing site records with the office needs only a thin connection, and is built in the engagement.)</p>
 <div class="kpis" id="kpis"></div>
 <p><b>Three things to know before deciding</b></p>
 <ol>
@@ -84,13 +85,13 @@ The full engagement is USD10k a month for six months (USD60k, <span data-b="fee"
 <p><b>You give:</b> the complete IFC set of one project, the reports you produce from it today, and the pains in producing them. <b>We do:</b> study them, agree in writing which one or two we will resolve, and close the gaps in reading your files, as we do with every new source.</p>
 <p><b>You get:</b></p>
 <ol>
-  <li>your building in the browser and on a phone, by discipline and floor;</li>
+  <li>your building in the browser, on a phone and desktop, by discipline and floor. <b>The phone keeps working at a remote site with no signal</b> (save the building, switch on flight mode and check), <b>and the office desktop can run air-gapped</b>, with no internet;</li>
   <li>quantities by type and floor in a spreadsheet, and a clash list;</li>
   <li>the chosen reports produced from your model, beside your own versions;</li>
   <li>a hand-off into the ERP, with a status view;</li>
   <li>a short written report: what is resolved, what your files lacked, and the full list of gaps and needs for step 2.</li>
 </ol>
-<p>The result depends on the quality of the files. The other pains are listed, not resolved, at this step.</p>
+<p>The result depends on the quality of the files, and a very large model may be too big for a phone. The other pains are listed, not resolved, at this step.</p>
 
 <h3 id="step2">Step 2: the two-month side-by-side run</h3>
 <table>
@@ -127,6 +128,7 @@ The full engagement is USD10k a month for six months (USD60k, <span data-b="fee"
   <tr><td>Asset handover</td><td>Asset codes checked during construction, not only at the end.</td></tr>
 </table>
 <p>They are built and compared on the near-complete project in step 2, then finished and put to work on live projects in step 3. Your assigned team learns how to run and change the system as it is built.</p>
+<p><b>On site, offline first:</b> a weak or missing signal should not stop the day's records. Photos and the issue log are already kept on the phone with no connection. Passing them to the office when a thin connection returns, and the five records above, are built in the engagement.</p>
 
 <h2 id="cost">5. What it costs over five years</h2>
 <div id="costTbl"></div>
@@ -196,6 +198,7 @@ The full engagement is USD10k a month for six months (USD60k, <span data-b="fee"
   <tr><td>Closed accounting periods carry a second, hash-based signature.</td><td>Closed periods only.</td></tr>
   <tr><td><b>No AI service inside.</b> Figures are worked out by fixed rules; the system calls no outside AI and needs no AI account. It works from the copy on the device.</td><td>A connection is needed to share changes between devices.</td></tr>
   <tr><td>No central database or application server holding every record in readable form.</td><td>Each device holds a copy, so lost or infected devices still matter. The company's other systems keep their own exposure.</td></tr>
+  <tr><td><b>Can run air-gapped:</b> pages and files served from your own network, with no internet and no outside account.</td><td>Needs setting up on your network and has not been proven on your site. Anything fetched from outside, such as our sample buildings, is not available there.</td></tr>
   <tr><td>Open code that the company's own auditor can inspect.</td><td>No outside security audit or certification yet. This is not a claim of being safer than the commercial vendors, or of being quantum-safe.</td></tr>
 </table>
 <p><b>What a breach costs.</b> IBM's 2026 study puts the <a href="https://backendnews.net/ibm-asean-data-breach-costs-hit-record-4-12-million/">average data breach in ASEAN at US$4.12 million</a> (about RM17.0 million), from <a href="https://www.crnasia.com/news/2026/cybersecurity/ibm-asean-data-breach-costs-hit-record-us-4">26 organisations</a>, not mid-size contractors in particular.</p>
@@ -258,6 +261,7 @@ The full engagement is USD10k a month for six months (USD60k, <span data-b="fee"
 <p style="font-size:13px">Supplied licence price list (Autodesk BIM Collaborate Pro, Build, AEC Collection; Bentley SYNCHRO 4D) · <a href="https://help.fieldwire.com/hc/en-us/articles/202634054">Fieldwire pricing</a> · <a href="https://www.digitalocean.com/pricing/droplets">DigitalOcean server pricing</a> · <a href="https://digitalocean.com/pricing/spaces-object-storage">storage pricing</a> · <a href="https://pg.plangrid.com/rs/572-JSV-775/images/Construction_Disconnected.pdf">FMI/PlanGrid, Construction Disconnected (2018)</a> (search time; rework caused by poor information) · rework as a share of contract value: 0.8% in one contractor's records including corrections after completion (<a href="https://www.asce.org/publications-and-news/civil-engineering-source/article/2026/01/22/how-much-does-field-rework-in-construction-actually-cost">ASCE, 2026</a>) to 2.4% for standard US industrial projects (Construction Industry Institute, as reported by <a href="https://enr.com/articles/print/2338-contractors-confront-the-growing-costs-of-rework">ENR, 2012</a>) · PayScale, construction engineer, Malaysia (page since withdrawn; treat as an estimate) · <a href="http://kontrak.water.gov.my/division/qs/documenstd/dbt_eng_07.pdf">PWD Form DB (Rev. 2007)</a> · <a href="https://content.airselangor.com/cmi-prod-blobstorageanon-001-sea/media/zv3lutuu/pwd-form-203a-panel-works.pdf">PWD Form 203A (Rev. 1/2010)</a> · <a href="https://github.com/red1oon/bim-ootb/blob/main/LICENSE">LICENSE</a>.</p>
 
 <div class="foot">Illustrative, not a quote. The use case is hypothetical; seat counts and overhead rates are estimates. No figure is a commitment until replaced by the company's own records and agreed in writing.</div>
+<div class="foot" id="licence-notice" style="margin-top:6px;border-top:none">Copyright 2026 Redhuan D. Oon. This page is licensed under <a rel="license" href="https://creativecommons.org/licenses/by-nd/4.0/">Creative Commons Attribution-NoDerivatives 4.0 International (CC BY-ND 4.0)</a>.</div>
 </div>
 
 <script>
