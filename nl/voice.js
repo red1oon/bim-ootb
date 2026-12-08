@@ -170,7 +170,10 @@
     async function endMic(why) { var id = END[why]; if (!id) return; clearTimeout(A.sil); onState({ kind: 'mic-off', why: why, line: LINES[id] }); log('§NL_VOICE mic off why=' + why); await lineSay(id); }
     // D3 line 3 / D8 time-out: silence after listening starts → "I didn't hear anything."; a longer silence → the mic stops (with its line). Never while the walk or the app's own voice runs.
     function armSilence() { clearTimeout(A.sil); A.silOn = false; if (A.phase !== 'listening' || A.walk || A.muted || A.held || A.busy) return;   // Talk film finding 1: never while the app is busy (a turn it runs has not answered) or speaking
-      A.silOn = true; var t = A.sil = setTimeout(function () { A.silOn = false; if (A.silenced) { if (A.phase !== 'listening') return; stop(); endMic('timeout'); } else onSilence(); }, A.silenced ? timing.idleStop : timing.silence); if (t && t.unref) t.unref(); }   // the silence line once; a longer silence after it stops the mic (with its line)
+      A.silOn = true; var t = A.sil = setTimeout(function () { A.silOn = false;
+        var hold = o.mut !== 'walkSilence' && core.walkingNow ? core.walkingNow() : null;   // P1: walking there / the view moving is not silence: the clock is held (the first clock again), never run down
+        if (hold) { if (A.silHeld !== hold) { A.silHeld = hold; log('§NL_VOICE silence held reason=' + hold); } A.silenced = false; armSilence(); return; } A.silHeld = null;
+        if (A.silenced) { if (A.phase !== 'listening') return; stop(); endMic('timeout'); } else onSilence(); }, A.silenced ? timing.idleStop : timing.silence); if (t && t.unref) t.unref(); }   // the silence line once; a longer silence after it stops the mic (with its line)
     // Talk film finding 1 (prompts/NLP_GUIDED_CATEGORIES.md "Talk film findings"): the silence / idle clocks count the PERSON's silence, not the app's work or speech. A running clock is stopped, and logged once, when the app
     //   starts a turn (`busy`: ask() pending) or speaks; armSilence() starts it afresh when the turn is answered / the speech ends.
     function pauseSil(reason) { if (A.silOn) { clearTimeout(A.sil); A.silOn = false; log('§NL_VOICE timer paused reason=' + reason); } }

@@ -4079,4 +4079,8 @@ CPM은 드래그로 생긴 날짜를 읽기만 하며 날짜를 바꾸지 않습
   <value column="MsgText" original="Hold to talk">Hold to talk</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001171" trl="N">
+  <value column="MsgText" original="You are at the clash. Do you want to share this clash?">You are at the clash. Do you want to share this clash?</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

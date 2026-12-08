@@ -4079,4 +4079,8 @@ CPM 只读取拖动产生的日期 — 从不更改日期。</value>
   <value column="MsgText" original="Hold to talk">Hold to talk</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001171" trl="N">
+  <value column="MsgText" original="You are at the clash. Do you want to share this clash?">You are at the clash. Do you want to share this clash?</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

@@ -4079,4 +4079,8 @@ O CPM lê as datas produzidas pelo arrastar — nunca altera nenhuma.</value>
   <value column="MsgText" original="Hold to talk">Hold to talk</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001171" trl="N">
+  <value column="MsgText" original="You are at the clash. Do you want to share this clash?">You are at the clash. Do you want to share this clash?</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>
