@@ -2475,24 +2475,58 @@ async function setupScene(A) {
     console.log('§ZOOM dir=' + dir + ' ' + (dir > 0 ? 'in' : 'out'));
   }
 
-  // §CAM_STEP (bim-ootb NLP_GUIDED_CATEGORIES.md "Talk camera words"): ONE step of the view for the spoken camera words. zoom = the +/- step above;
-  // rotate = 30° orbit round the target; move = 20 % of the view height at the target's distance. The VIEW goes the way said.
-  A.camStep = function(family, dir) {
-    if (!A.camera || !A.controls || typeof THREE === 'undefined') return false;
-    A._camFlyId = (A._camFlyId || 0) + 1;   // a spoken step wins over a clash flight still running
-    if (family === 'zoom') { _zoomStep(dir === 'in' ? 1 : -1); }
-    else if (family === 'rotate') {
-      var off = A.camera.position.clone().sub(A.controls.target).applyAxisAngle(A.camera.up.clone().normalize(), (dir === 'left' ? -1 : 1) * Math.PI / 6);
-      A.camera.position.copy(A.controls.target.clone().add(off));
-    } else {
-      A.camera.updateMatrixWorld();
-      var d = A.camera.position.distanceTo(A.controls.target), len = 0.2 * 2 * d * Math.tan((A.camera.fov || 60) * Math.PI / 360);
-      var axis = new THREE.Vector3().setFromMatrixColumn(A.camera.matrixWorld, dir === 'up' || dir === 'down' ? 1 : 0).multiplyScalar((dir === 'left' || dir === 'down' ? -1 : 1) * len);
-      A.camera.position.add(axis); A.controls.target.add(axis);
+  // §CAM_MOVE (bim-ootb NLP_GUIDED_CATEGORIES.md "Talk camera MOTION"): the spoken camera words move the view CONTINUOUSLY until stopped.
+  // zoom in / out · rotate left / right (20°/s) and up / down (15°/s) · move = 15 % of the view height per second. The VIEW goes the way said.
+  // It ends by itself (CAM_MAX_MS, a limit, a touch of the model, walking, flying) so a missed "stop" never loses the building.
+  var _cm = null, _cmTouch = false, CAM_MAX_MS = 12000;
+  function _camApply(family, dir, dt) {
+    var off = A.camera.position.clone().sub(A.controls.target), d = off.length();
+    if (family === 'zoom') {
+      var next = d * Math.pow(0.75, dir === 'in' ? dt : -dt), lim = Math.max(1, Math.min(A.controls.maxDistance || 20000, next));
+      A.camera.position.copy(A.controls.target).add(off.setLength(lim));
+      return lim === next;
     }
-    A.controls.update();
-    if (A.markDirty) A.markDirty();
-    console.log('§CAM_STEP ' + family + ' ' + dir);
+    if (family === 'rotate') {
+      if (dir === 'left' || dir === 'right') { off.applyAxisAngle(A.camera.up.clone().normalize(), (dir === 'left' ? -1 : 1) * Math.PI / 9 * dt); A.camera.position.copy(A.controls.target).add(off); return true; }
+      var s = new THREE.Spherical().setFromVector3(off), phi = s.phi + (dir === 'up' ? -1 : 1) * Math.PI / 12 * dt;   // view up = the camera climbs
+      s.phi = Math.max(0.05, Math.min(Math.PI - 0.05, phi)); A.camera.position.copy(A.controls.target).add(off.setFromSpherical(s));
+      return s.phi === phi;
+    }
+    A.camera.updateMatrixWorld();
+    var len = 0.15 * 2 * d * Math.tan((A.camera.fov || 60) * Math.PI / 360) * dt;
+    var axis = new THREE.Vector3().setFromMatrixColumn(A.camera.matrixWorld, dir === 'up' || dir === 'down' ? 1 : 0).multiplyScalar((dir === 'left' || dir === 'down' ? -1 : 1) * len);
+    A.camera.position.add(axis); A.controls.target.add(axis);
+    return true;
+  }
+  A.camMoving = function() { return _cm ? { family: _cm.family, dir: _cm.dir } : null; };
+  A.camMoveStop = function(why) {
+    if (!_cm) return false;
+    cancelAnimationFrame(_cm.raf);
+    console.log('§CAM_MOVE stop ' + _cm.family + ' ' + _cm.dir + ' why=' + (why || 'stop') + ' s=' + ((performance.now() - _cm.t0) / 1000).toFixed(1));
+    _cm = null;
+    return true;
+  };
+  A.camMove = function(family, dir) {
+    if (!A.camera || !A.controls || typeof THREE === 'undefined') return false;
+    A.camMoveStop('change');
+    A._camFlyId = (A._camFlyId || 0) + 1;   // a spoken move wins over a clash flight still running
+    if (!_cmTouch && A.canvas) { A.canvas.addEventListener('pointerdown', function() { A.camMoveStop('touch'); }, true); _cmTouch = true; }
+    var me = _cm = { family: family, dir: dir, t0: performance.now(), last: performance.now(), raf: 0 };
+    console.log('§CAM_MOVE start ' + family + ' ' + dir);
+    (function frame() {
+      me.raf = requestAnimationFrame(function() {
+        if (_cm !== me) return;
+        var now = performance.now(), dt = Math.min(0.5, (now - me.last) / 1000); me.last = now;
+        if (A.walkModeActive) return A.camMoveStop('walk');
+        if (A.flyActive) return A.camMoveStop('fly');
+        var free = _camApply(family, dir, dt);
+        A.controls.update();
+        if (A.markDirty) A.markDirty();
+        if (!free) return A.camMoveStop('limit');
+        if (now - me.t0 >= CAM_MAX_MS) return A.camMoveStop('time');
+        frame();
+      });
+    })();
     return true;
   };
 

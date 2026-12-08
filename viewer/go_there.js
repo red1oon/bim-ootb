@@ -422,6 +422,7 @@
       var box = new THREE.Box3(), n = 0; A.scene.traverse(function (m) { if (m.userData && m.userData._routeOwner === 'gothere') { box.expandByObject(m); n++; } });
       if (!n || box.isEmpty()) return false;
       A._camFlyId = (A._camFlyId || 0) + 1;   // the flight to the clash must not overwrite the overview
+      if (A.camMoveStop) A.camMoveStop('overview');
       var ctr = box.getCenter(new THREE.Vector3()), dir = new THREE.Vector3(0, 0.87, 0.5).normalize(), fwd = dir.clone().negate();
       var right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(right, fwd);
       var tanV = Math.tan((A.camera.fov || 60) * Math.PI / 360), tanH = tanV * (A.camera.aspect || 1), dist = 8;

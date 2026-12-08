@@ -1,8 +1,7 @@
 // ⚠ DO NOT REMOVE — PROBE P-TALK-CAM (the REAL page, phone context) for prompts/NLP_GUIDED_CATEGORIES.md "Talk camera words". READ ITS OUTPUT (and probe_talk_camera.log); the exit code is not evidence.
-// ISSUE THIS PROVES OR DISPROVES: on a phone the voice cannot move the view ("zoom in" was a miss). The camera words must work whenever the Menu is not on, step the real camera by the stated
-//   amounts, stay silent, and not be heard while the Menu is on. SIMULATED: the voice's final() and the recogniser's word list (window.__findTalkTest stub). Not measured: recognition of real speech.
-// RUN: node viewer/tests/probe_talk_camera.js   (headless Chromium, software GL, service worker blocked). MUT (served source): camOffers -> C5 · camInMenu -> C6 · offIgnored -> C7
-// VERDICT: §P-TALK-CAM checks=<n> fail=<n> red=<k>/3 verdict=PASS|FAIL|INCONCLUSIVE
+// ISSUE THIS PROVES OR DISPROVES: on a phone the voice cannot move the view ("zoom in" was a miss). The camera words must work whenever the Menu is not on, keep it MOVING until "stop" / reversed by "no" / "other", stay silent, and not be heard while the Menu is on. SIMULATED: the voice's final() and the recogniser's word list (window.__findTalkTest stub). Not measured: recognition of real speech.
+// RUN: node viewer/tests/probe_talk_camera.js   (headless Chromium, software GL, service worker blocked). MUT (served source): camOffers -> C5 · camInMenu -> C6 · offIgnored -> C7 · noStop -> C2
+// VERDICT: §P-TALK-CAM checks=<n> fail=<n> red=<k>/4 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require(os.homedir() + '/bim-ootb/tests/node_modules/playwright');
@@ -12,6 +11,7 @@ const S = m => { out.push(m); console.log(m); }, sleep = ms => new Promise(r => 
 const MUTS = {
   camOffers: { file: '/viewer/find_talk.js', subs: [["camQuiet = o.mut !== 'camOffers';", "camQuiet = false;"]] },
   camInMenu: { file: '/viewer/find_talk.js', subs: [["(!menuOn || o.mut === 'camInMenu') &&", ""]] },
+  noStop: { file: '/viewer/find_talk.js', subs: [["if (o.mut !== 'noStop') camStop('stop');", ""]] },
   offIgnored: { file: '/nl/voice.js', subs: [["&& o.mut !== 'offIgnored'", "&& false"]] } };
 let MUT = null, MUTAPPLIED = false;
 const INIT = () => {
@@ -37,6 +37,7 @@ async function open(br, o, opts) {
 }
 const cam = pg => pg.evaluate(() => { const A = APP, c = A.camera, t = A.controls.target; c.updateMatrixWorld(); const col = i => new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, i).toArray();
   return { p: c.position.toArray(), t: t.toArray(), right: col(0), up: col(1), wup: c.up.toArray(), fov: c.fov }; });
+const APPhome = pg => pg.evaluate(() => { APP.camMoveStop('probe'); const c = APP.camera, t = APP.controls.target; c.position.set(t.x + 40, t.y + 40, t.z + 40); APP.controls.update(); });
 const phr = pg => pg.evaluate(() => window.__phr || (window.__stub.cb && window.__stub.cb.phrases) || []);
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), len = a => Math.sqrt(dot(a, a));
 const unit = a => a.map(v => v / len(a)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -48,17 +49,25 @@ const has = (l, ws) => ws.filter(w => l.indexOf(w) >= 0);
 async function scenario(br, o, mut) {
   MUT = mut; MUTAPPLIED = false; const R = { mut }, P = await open(br, o, PHONE), { pg, say } = P;
   const step = async w => { const a = await cam(pg); await say(w); await sleep(900); const b = await cam(pg), said = await pg.evaluate(() => window.__said.slice()); return { w, a, b, said }; };
-  await sleep(1000); R.start = await phr(pg);
-  R.zin = await step('zoom in'); R.zout = await step('zoom out');
-  await say('zoom'); await sleep(600); R.askZ = await pg.evaluate(() => window.__said.slice()); R.zc = await step('closer'); R.zf = await step('further'); R.askR = await step('rotate'); R.askRph = await phr(pg); R.l1 = await step('left'); R.l2 = await step('left'); R.r1 = await step('right');
-  R.askM = await step('move'); R.up = await step('up'); R.down = await step('down'); R.left = await step('left'); R.right = await step('right'); R.higher = await step('higher'); R.lower = await step('lower');
-  await pg.evaluate(() => { window.__said.length = 0; }); await sleep(14000); R.quiet = await pg.evaluate(() => window.__said.slice());
+  const still = async () => { const a = await cam(pg); await sleep(900); return +len(sub((await cam(pg)).p, a.p)).toFixed(3) + +len(sub((await cam(pg)).t, a.t)).toFixed(3); };
+  // run(word): say it, let the view move, sample twice; the page's own moving state is read beside the numbers
+  const run = async w => { await say(w); await sleep(500); const a = await cam(pg); await sleep(1500); const b = await cam(pg), st = await pg.evaluate(() => APP.camMoving()), said = await pg.evaluate(() => window.__said.slice()); return { w, a, b, st, said }; };
+  const halt = async () => { await say('stop'); await sleep(500); return { st: await pg.evaluate(() => APP.camMoving()), moved: await still() }; };
+  await sleep(1000); R.start = await phr(pg); R.runs = {};
+  R.runs.zoom = await run('zoom'); R.movingPh = await phr(pg); R.runs.other = await run('other'); R.runs.zin = await run('in'); R.h1 = await halt();
+  await APPhome(pg); R.runs.zoomOut = await run('zoom out'); R.h2 = await halt();
+  R.runs.rotate = await run('rotate'); R.runs.no = await run('no'); R.runs.rUp = await run('up'); R.runs.rDown = await run('down'); R.runs.rHigher = await run('higher'); R.h3 = await halt();
+  await APPhome(pg); R.runs.move = await run('move'); R.runs.mUp = await run('up'); R.runs.mDown = await run('down'); R.runs.mLeft = await run('left'); R.h4 = await halt();
+  // a noise while moving is silent; the motion ends by itself
+  R.runs.again = await run('rotate'); await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(() => window.__stub.cb.final('[unk]')); await sleep(13000); R.auto = { st: await pg.evaluate(() => APP.camMoving()), said: await pg.evaluate(() => window.__said.slice()), moved: await still() };
+  R.runs.touched = await run('rotate'); await pg.mouse.click(200, 300); await sleep(600); R.touch = { st: await pg.evaluate(() => APP.camMoving()) };
   await say('stop'); await sleep(600); R.afterStop = await phr(pg);
+  await pg.evaluate(() => { const c = document.getElementById('info-panel-close'); if (c) c.click(); });
   await say('menu'); await P.waitSaid(/Do you want to find/, 200); await sleep(600); R.menu = { ph: await phr(pg), find: await findShown(pg), said: await pg.evaluate(() => window.__said.slice()) };
   R.closes = [];
   for (const word of ['off', 'close', 'stop']) {
     if (word !== 'off') { await say('menu'); await P.waitSaid(/Do you want to find/, 200); await sleep(600); }
-    const open1 = await findShown(pg); await say(word); await sleep(900); const ph = await phr(pg), shown = await findShown(pg), z = await step('zoom in');
+    const open1 = await findShown(pg); await say(word); await sleep(900); const ph = await phr(pg), shown = await findShown(pg), z = await step('zoom in'); await say('stop'); await sleep(500);
     R.closes.push({ word, open1, shown, ph, z, said: z.said });
   }
   await pg.evaluate(() => { APP.walkModeActive = true; }); await say('stop'); await sleep(600); R.walk = await phr(pg); await pg.evaluate(() => { APP.walkModeActive = false; });
@@ -66,15 +75,17 @@ async function scenario(br, o, mut) {
 }
 const near = (x, y, e) => Math.abs(x - y) <= (e || 0.02);
 const zr = s => len(sub(s.b.p, s.b.t)) / len(sub(s.a.p, s.a.t));
-const mv = (s, axis, sign) => { const dp = sub(s.b.p, s.a.p), dt = sub(s.b.t, s.a.t), want = 0.4 * len(sub(s.a.p, s.a.t)) * Math.tan(s.a.fov * Math.PI / 360); return { got: +len(dt).toFixed(3), want: +want.toFixed(3), along: +(dot(dt, s.a[axis]) / (len(dt) || 1) * sign).toFixed(3), same: +len(sub(dp, dt)).toFixed(4) }; };
+const elev = c => { const o = sub(c.p, c.t); return Math.asin(dot(o, unit(c.wup)) / len(o)) * 180 / Math.PI; };
+const along = (s, axis, sign) => { const d = sub(s.b.t, s.a.t); return len(d) > 0.05 && dot(d, s.a[axis]) / len(d) * sign > 0.99; };
+const stopped = h => !h.st && h.moved < 0.01;
 const J = {
-  C1: R => [has(R.start, WORDS).length === WORDS.length && has(R.start, ['in', 'out', 'off', 'close']).length === 0, 'at start: ' + has(R.start, WORDS).length + '/' + WORDS.length + ' words of ' + R.start.length + ' heard; bare in/out/off/close=' + JSON.stringify(has(R.start, ['in', 'out', 'off', 'close']))],
-  C2: R => [near(zr(R.zin), 0.8) && near(zr(R.zout), 1.25) && R.askZ.indexOf('Closer or further?') >= 0 && near(zr(R.zc), 0.8) && near(zr(R.zf), 1.25), 'in x' + zr(R.zin).toFixed(3) + ' out x' + zr(R.zout).toFixed(3) + ' asked=' + JSON.stringify(R.askZ) + ' closer x' + zr(R.zc).toFixed(3) + ' further x' + zr(R.zf).toFixed(3)],
-  C3: R => { const a = turn(R.l1.a, R.l1.b), b = turn(R.l2.a, R.l2.b), c = turn(R.r1.a, R.r1.b); return [R.askR.said.indexOf('Left or right?') >= 0 && has(R.askRph, ['left', 'right']).length === 2 && near(a, -30, 0.5) && near(b, -30, 0.5) && near(c, 30, 0.5), 'asked=' + JSON.stringify(R.askR.said) + ' left=' + a.toFixed(1) + ' left=' + b.toFixed(1) + ' right=' + c.toFixed(1)]; },
-  C4: R => { const r = { up: mv(R.up, 'up', 1), down: mv(R.down, 'up', -1), left: mv(R.left, 'right', -1), right: mv(R.right, 'right', 1), higher: mv(R.higher, 'up', 1), lower: mv(R.lower, 'up', -1) }; return [R.askM.said.indexOf('Higher, lower, left or right?') >= 0 && Object.values(r).every(v => near(v.got, v.want, v.want * 0.02) && v.along > 0.99 && v.same < 0.01), 'asked=' + JSON.stringify(R.askM.said) + ' ' + JSON.stringify(r)]; },
-  C5: R => { const said = [R.zin, R.zout, R.l1, R.l2, R.r1, R.up, R.down, R.left, R.right].map(s => s.said).flat(); return [said.length === 0 && R.quiet.length === 0 && has(R.afterStop, ['left', 'right', 'up', 'down']).length === 0, 'spoken after 9 steps=' + JSON.stringify(said.slice(0, 3)) + ' in 14 s of quiet=' + JSON.stringify(R.quiet.slice(0, 3)) + ' bare words after stop=' + has(R.afterStop, ['left', 'up']).length]; },
+  C1: R => [has(R.start, WORDS).length === WORDS.length && has(R.start, ['in', 'out', 'other', 'off', 'close']).length === 0, 'at start: ' + has(R.start, WORDS).length + '/' + WORDS.length + ' words of ' + R.start.length + ' heard; bare in/out/other/off/close=' + JSON.stringify(has(R.start, ['in', 'out', 'other', 'off', 'close']))],
+  C2: R => { const r = R.runs, z = [zr(r.zoom), zr(r.other), zr(r.zin), zr(r.zoomOut)]; return [z[0] < 0.9 && z[1] > 1.1 && z[2] < 0.9 && z[3] > 1.1 && stopped(R.h1) && stopped(R.h2) && has(R.movingPh, ['stop', 'no', 'other', 'in', 'out']).length === 5 && has(R.movingPh, WORDS.concat(['clash', 'no other'])).length === 0, 'zoom x' + z[0].toFixed(2) + ' other x' + z[1].toFixed(2) + ' in x' + z[2].toFixed(2) + ' "zoom out" x' + z[3].toFixed(2) + ' stop holds=' + stopped(R.h1) + ' moving list=' + R.movingPh.length]; },
+  C3: R => { const r = R.runs, a = turn(r.rotate.a, r.rotate.b), b = turn(r.no.a, r.no.b), u = elev(r.rUp.b) - elev(r.rUp.a), d = elev(r.rDown.b) - elev(r.rDown.a), h = elev(r.rHigher.b) - elev(r.rHigher.a); return [a > 5 && b < -5 && u > 3 && d < -3 && h > 3 && stopped(R.h3), 'rotate ' + a.toFixed(0) + ' deg, no ' + b.toFixed(0) + ', up ' + u.toFixed(0) + ', down ' + d.toFixed(0) + ', higher ' + h.toFixed(0) + ' stop holds=' + stopped(R.h3)]; },
+  C4: R => { const r = R.runs, v = { right: along(r.move, 'right', 1), up: along(r.mUp, 'up', 1), down: along(r.mDown, 'up', -1), left: along(r.mLeft, 'right', -1) }; return [Object.values(v).every(Boolean) && stopped(R.h4), 'move default/up/down/left=' + JSON.stringify(v) + ' stop holds=' + stopped(R.h4)]; },
+  C5: R => { const said = Object.values(R.runs).map(s => s.said).flat(); return [said.length === 0 && R.auto.said.length === 0 && !R.auto.st && R.auto.moved < 0.01 && !R.touch.st && has(R.afterStop, ['other', 'left', 'up']).length === 0, 'spoken=' + JSON.stringify(said.slice(0, 3)) + ' after a noise=' + JSON.stringify(R.auto.said.slice(0, 2)) + ' ended by itself=' + !R.auto.st + ' ended by a touch=' + !R.touch.st + ' bare words after stop=' + has(R.afterStop, ['other', 'left', 'up']).length]; },
   C6: R => [has(R.menu.ph, WORDS).length === 0 && has(R.menu.ph, ['off', 'close']).length === 2 && R.menu.find, 'menu on: camera words heard=' + JSON.stringify(has(R.menu.ph, WORDS)) + ' off/close=' + has(R.menu.ph, ['off', 'close']).length + ' find shown=' + R.menu.find],
-  C7: R => [R.closes.every(c => c.open1 && !c.shown && has(c.ph, WORDS).length === WORDS.length && has(c.ph, ['off', 'close']).length === 0 && near(zr(c.z), 0.8) && c.said.length === 0), R.closes.map(c => c.word + ': find ' + c.open1 + '->' + c.shown + ' words=' + has(c.ph, WORDS).length + ' zoom x' + zr(c.z).toFixed(2) + ' said=' + JSON.stringify(c.said.slice(0, 2))).join(' | ')],
+  C7: R => [R.closes.every(c => c.open1 && !c.shown && has(c.ph, WORDS).length === WORDS.length && has(c.ph, ['off', 'close']).length === 0 && zr(c.z) < 0.98 && c.said.length === 0), R.closes.map(c => c.word + ': find ' + c.open1 + '->' + c.shown + ' words=' + has(c.ph, WORDS).length + ' zoom x' + zr(c.z).toFixed(2) + ' said=' + JSON.stringify(c.said.slice(0, 2))).join(' | ')],
   C8: R => [has(R.walk, WORDS).length === 0, 'walk mode: camera words heard=' + JSON.stringify(has(R.walk, WORDS))] };
 (async () => {
   const srv = http.createServer((q, r) => { const p = decodeURIComponent(q.url.split('?')[0]); let f = path.join(ROOT, p);
@@ -92,9 +103,9 @@ const J = {
     ck('C9', dp.length > 0 && has(dp, WORDS).length === 0, 'desktop: ' + dp.length + ' words heard, camera words=' + JSON.stringify(has(dp, WORDS))); await D.ctx.close();
     ck('C10', R.errs.length === 0 && D.errs.length === 0, 'page errors ' + JSON.stringify(R.errs.concat(D.errs).slice(0, 3)));
     R.lines.slice(0, 30).forEach(l => S(l));
-    for (const [mut, k] of [['camOffers', 'C5'], ['camInMenu', 'C6'], ['offIgnored', 'C7']]) { const M = await scenario(br, o, mut); let v; try { v = J[k](M); } catch (e) { v = [false, 'threw ' + e.message]; }
+    for (const [mut, k] of [['camOffers', 'C5'], ['camInMenu', 'C6'], ['offIgnored', 'C7'], ['noStop', 'C2']]) { const M = await scenario(br, o, mut); let v; try { v = J[k](M); } catch (e) { v = [false, 'threw ' + e.message]; }
       const caught = M.applied && !v[0]; if (caught) red++; S('RED ' + mut + ' applied=' + M.applied + ' ' + k + ' ' + (caught ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1].slice(0, 300)); }
   } catch (e) { S('§PROBE_ERR ' + e.stack); fail++; }
-  S('§P-TALK-CAM checks=' + checks + ' fail=' + fail + ' red=' + red + '/3 verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 3 ? 'FAIL' : 'PASS'));
+  S('§P-TALK-CAM checks=' + checks + ' fail=' + fail + ' red=' + red + '/4 verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 4 ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); await br.close(); srv.close();
 })();

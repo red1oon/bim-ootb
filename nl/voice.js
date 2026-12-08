@@ -282,6 +282,7 @@
     }
     // ── Part D D3: a miss is spoken AND shown, nothing runs. Second miss in a row also offers letter mode (D6). ──
     async function miss(why, heard) {
+      if (core.movingNow && core.movingNow()) { log('§NL_VOICE miss while moving (silent) why=' + why + ' heard=' + JSON.stringify(heard || '')); return { kind: 'miss', quiet: true }; }   // a noise must not make the app talk over the person's "stop"
       if (A.missAt && Date.now() - A.missAt < (o.missQuietMs != null ? o.missQuietMs : 3000) && o.mut !== 'noQuiet') { A.misses++; log('§NL_VOICE miss quiet n=' + A.misses + ' why=' + why + ' heard=' + JSON.stringify(heard || '')); onState({ kind: 'refused', heard: heard || '(words outside the list)', why: why }); return { kind: 'refused', why: why, quiet: true }; }   // M6: a miss right after a miss line is counted, not spoken again
       var walking0 = !!A.walk; A.misses++; var two = A.misses >= 2, out2 = two && !A.letters && !A.pending && core.wayOut && o.mut !== 'noRunOut' ? core.wayOut('miss') : null, offer = two && !out2 && !core.mainOffers && !A.letterDeclined && !A.letters && !A.pending; if (o.mut === 'lettersNever') offer = false;   // out2: a core with layers offers its way out INSTEAD of the letters
       var id = two ? 'miss2' : 'miss1', txt = LINES[id] + (offer ? ' ' + LINES.letterOffer : ''); if (offer) A.letterOffer = true;
@@ -326,6 +327,7 @@
       if (A.muted) return { kind: 'muted' };
       var unk = /\[unk\]/i.test(String(text || '')), heard = heardForm(text); if (!heard && !unk) return { kind: 'empty' };   // [unk] = a word outside the list: never silent, never acted on
       A.silenced = false; armSilence();
+      if (core.movingNow && core.movingNow() && norm(heard) === 'stop') { ok(); walkEnd('stop'); core.stopIdle(); log('§NL_VOICE stop motion'); return { kind: 'stop-motion' }; }   // "stop" acts whatever its confidence
       var lc = lowConf(words); if (lc) { log('§NL_VOICE lowconf word=' + JSON.stringify(lc.word) + ' conf=' + lc.conf + ' < ' + confMin + ' heard=' + JSON.stringify(heard)); return miss('lowconf', heard); }
       var w1 = norm(heard).replace(/\s+please$/, ''), plain = norm(heard);
       if (A.pending) {   // closed reply set while a final action waits: only "yes" runs it; anything else cancels
