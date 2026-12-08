@@ -12,8 +12,9 @@ const typeOf = l => DW._spaceTypeFor('ACMV', { label: l });
 const NAMES = [['Küche', 'KITCHEN'], ['Kochen', 'KITCHEN'], ['Kochen/Essen', 'KITCHEN'], ['Wohnen/Essen', 'OPEN_PLAN'], ['Wohnen', 'LIVING'], ['Wohnzimmer', 'LIVING'], ['Essen', 'DINING'], ['Esszimmer', 'DINING'],
   ['Schlafzimmer 1', 'BEDROOM'], ['Kinderzimmer 2', 'BEDROOM'], ['Bad', 'BATHROOM'], ['Bad / Dusche / WC 1', 'BATHROOM'], ['Dusche/WC', 'BATHROOM'], ['WC', 'BATHROOM'], ['Diele', 'CORRIDOR'], ['Flur', 'CORRIDOR'],
   ['Windfang', 'LOBBY'], ['Treppe 1', 'STAIR'], ['Arbeitszimmer', 'OFFICE'], ['Abstellraum 2', 'STORAGE'], ['Speis', 'STORAGE'], ['SPK', 'STORAGE'], ['Technikraum', 'MECHANICAL'], ['Technik', 'MECHANICAL'], ['HZG', 'MECHANICAL'],
-  ['Offene Küche', 'KITCHEN'], ['KÜCHE', 'KITCHEN'], ['Zimmer', 'BEDROOM'], ['Zimmer 1', 'BEDROOM'], ['Zimmer 2', 'BEDROOM']];
-const NOT = ['Arbeits-Zimmer', 'Wohn Zimmer', 'Gäste Zimmer', 'Ankleide', 'Schrankraum', 'Garderobe', 'Empore', 'Galerie', 'Sauna', 'Bibliothek', 'Kaminzimmer', 'WIFA', 'Balkon', 'Dachterrasse', 'Terrasse', 'Atrium', 'Luftraum', 'Wohnfläche', 'K', 'Che'];
+  ['Offene Küche', 'KITCHEN'], ['KÜCHE', 'KITCHEN'], ['Zimmer', 'BEDROOM'], ['Zimmer 1', 'BEDROOM'], ['Zimmer 2', 'BEDROOM'],
+  ['Schlafen', 'BEDROOM'], ['KIND', 'BEDROOM'], ['Arbeiten', 'OFFICE'], ['DU/WC', 'BATHROOM']];   // §75: short forms printed on a catalogue plan
+const NOT = ['Arbeits-Zimmer', 'Wohn Zimmer', 'Gäste Zimmer', 'Ankleide', 'Schrankraum', 'Garderobe', 'Empore', 'Galerie', 'Sauna', 'Bibliothek', 'Kaminzimmer', 'WIFA', 'Balkon', 'Dachterrasse', 'Terrasse', 'Atrium', 'Luftraum', 'Wohnfläche', 'K', 'Che', 'Kind Ecke', 'Nicht Schlafen Ecke'];
 (async () => {
   const SQL = await initSqlJs();
   const bin = fs.readFileSync(path.join(ROOT, 'modeller', 'duplex_rules.db'));
@@ -31,7 +32,7 @@ const NOT = ['Arbeits-Zimmer', 'Wohn Zimmer', 'Gäste Zimmer', 'Ankleide', 'Schr
   DW.dwOpen(base); const before = all.map(typeOf); DW.dwOpen(de); const after = all.map(typeOf);
   const diff = all.filter((l, i) => before[i] !== after[i]); eq('changed of ' + all.length + ' labels', diff, []);
   console.log('G4 red control: without the block German names are untyped'); DW.dwOpen(base);
-  eq('typed without the block (WC is the one earlier alias)', NAMES.filter(([l]) => typeOf(l) !== null).map(x => x[0]), ['Bad / Dusche / WC 1', 'Dusche/WC', 'WC']);
+  eq('typed without the block (WC is the one earlier alias)', NAMES.filter(([l]) => typeOf(l) !== null).map(x => x[0]), ['Bad / Dusche / WC 1', 'Dusche/WC', 'WC', 'DU/WC']);
   console.log('G5 patch twice, same rows');
   const c = db => n(db, 'SELECT COUNT(*) FROM rule_space_alias'); const c1 = c(de); const log0 = console.log; console.log = () => {}; DW.applyRulesPatch(de, 'duplex_rules.db', patch); console.log = log0;
   eq('alias rows', c(de), c1); eq('the block added rows', c1 > c(base), true);
