@@ -216,6 +216,28 @@
       var m = OFFER_RE.exec(String(item || '')); return m ? { line: OFFER_LINE, spoken: false } : null; }
     function wtOn() { if (wt && o.walkThereOn && !o.walkThereOn()) { wt = false; readyAsked = false; log('§FIND_TALK walk-there moment ended'); } return wt; }
     var LAYER_RE = /^layer back (-?\d+)#(\d+)$/;
+    // ── CAMERA WORDS (prompts/NLP_GUIDED_CATEGORIES.md "Talk camera words"): on a phone, whenever the Menu is not on, the voice moves the view. Tier 1 = the move ("zoom"), tier 2 = its direction ("in"), or both in
+    //   one breath. A step is silent and nothing is offered after it (camQuiet). The page says when the view is the person's to move (o.cameraReady) and does the step (o.camera = A.camStep).
+    var CAM = { zoom: ['in', 'out'], rotate: ['left', 'right'], move: ['up', 'down', 'left', 'right'] }, CAM_ASK = { zoom: 'Closer or further?', rotate: 'Left or right?', move: 'Higher, lower, left or right?' }, camFam = null, camQuiet = false;
+    // the second tier ASKS with words the recogniser hears well and still takes the plain ones ("up" was heard by 5 of 8 voices, "higher" by 8)
+    var CAM_ALSO = { zoom: { closer: 'in', further: 'out' }, move: { higher: 'up', lower: 'down' } };
+    function overview() { return !!(o.walkPending && o.walkPending()); }   // M13: the route is shown whole and the person has not dropped in yet
+    function camOn() { return !!o.camera && !!o.cameraReady && o.cameraReady() && (!menuOn || o.mut === 'camInMenu') && (!wtOn() || overview()); }
+    function camTerms() {
+      if (!camOn()) return []; var out = [];
+      Object.keys(CAM).filter(function (f) { return f !== 'move' || !wtOn(); }).forEach(function (f) { out.push({ t: f, act: true, cam: { f: f } }); CAM[f].forEach(function (d) { out.push({ t: f + ' ' + d, act: true, cam: { f: f, d: d } }); }); });
+      if (camFam) { CAM[camFam].forEach(function (d) { out.push({ t: d, act: true, cam: { f: camFam, d: d } }); }); Object.keys(CAM_ALSO[camFam] || {}).forEach(function (w) { out.push({ t: w, act: true, cam: { f: camFam, d: CAM_ALSO[camFam][w] } }); }); }
+      return out;
+    }
+    function camTurn(q, c) {
+      camFam = c.f; camQuiet = o.mut !== 'camOffers';
+      if (!c.d) { log('§FIND_TALK camera ask ' + c.f); return { kind: 'info', q: q, text: CAM_ASK[c.f], sentence: CAM_ASK[c.f] }; }
+      var ok = o.camera(c.f, c.d); log('§FIND_TALK camera ' + c.f + ' ' + c.d + ' ok=' + !!ok); return { kind: 'info', q: q, text: '', sentence: null };
+    }
+    function closeMenu() {
+      if (!menuOn) return false; menuOn = false; menuQuiet = true; camFam = null; pend = null; if (stack.length === 1) stack = [];
+      log('§FIND_TALK menu closed'); if (o.hideMenu) o.hideMenu(); return true;
+    }
     function wtTerms() { return wtOn() ? [{ t: 'move', wt: 'step' }, { t: 'go', wt: 'step' }, { t: 'reset', wt: 'reset' }, { t: 'restart', wt: 'reset' }] : []; }
     function listTerms() {
       var out = [], nr = listActive() ? o.listRows().length : 0; if (nr) out.push({ t: 'next', list: 'next' });
@@ -223,9 +245,9 @@
       var n = nr || (o.rowsOnScreen ? o.rowsOnScreen().length : 0); for (var i = 0; i < Math.min(n, ORD.length); i++) out.push({ t: ORD[i] + ' one', list: 'ord', n: i + 1 });
       return out;
     }
-    function listNow() { if (menuOn) return o.mut === 'newWord' ? ['begin'] : []; var sh = listActive() ? (o.terms() || []).filter(function (x) { return x && x.share; }) : []; return listTerms().concat(wtTerms(), sh).map(function (x) { return x.t; }); }   // + send / share: the clash moment's settled "Send = Share" (G18 (8)) stays valid while the walk-there offer is asked
-    function momentNow() { return wtOn() ? wtTerms().map(function (x) { return x.t; }) : null; }   // the closed list of the walk-there moments (nl/voice.js core.momentNow)   // the words valid at this moment even while the walk offers (nl/voice.js core.listNow)
-    function termList() { return (o.terms() || []).concat(follow, listTerms(), wtTerms()).filter(function (x) { return x && x.t; }); }
+    function listNow() { if (menuOn) return o.mut === 'newWord' ? ['begin'] : camTerms().map(function (x) { return x.t; }); var sh = listActive() ? (o.terms() || []).filter(function (x) { return x && x.share; }) : []; return listTerms().concat(wtTerms(), sh, camTerms()).map(function (x) { return x.t; }); }   // + send / share: the clash moment's settled "Send = Share" (G18 (8)) stays valid while the walk-there offer is asked
+    function momentNow() { return wtOn() ? wtTerms().concat(camTerms()).map(function (x) { return x.t; }) : null; }   // the closed list of the walk-there moments (nl/voice.js core.momentNow)   // the words valid at this moment even while the walk offers (nl/voice.js core.listNow)
+    function termList() { return (o.terms() || []).concat(follow, listTerms(), wtTerms(), camTerms()).filter(function (x) { return x && x.t; }); }
     function followNow() { return follow.map(function (x) { return x.t; }); }
     function flat() { var seen = {}, out = []; termList().map(function (x) { return x.t; }).concat(KEYS).forEach(function (t) { var k = low(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
     function termOf(q) { var l = low(q); return termList().filter(function (x) { return low(x.t) === l; })[0] || null; }
@@ -240,7 +262,7 @@
     // a COUNT answer (a plan with a carry the next question can follow up) opens the follow-up moment; nothing else does
     function isCount(ans) { return !!(ans && ans.plan && ans.plan.kind === 'count' && ans.plan.carry && ans.verdict !== 'INCONCLUSIVE'); }
     async function ask(q) {
-      q = String(q == null ? '' : q).trim(); if (!q) return null; var lq = low(q), kw = TC.keywordOf(q), cs; menuQuiet = false; if (menuOn && !MENU_RE.test(lq) && kw !== 'menu' && kw !== 'what') { menuOn = false; log('§FIND_TALK menu chain ended by ' + JSON.stringify(q)); }
+      q = String(q == null ? '' : q).trim(); if (!q) return null; var lq = low(q), kw = TC.keywordOf(q), cs; menuQuiet = false; camQuiet = false; var camT = camTerms().filter(function (y) { return y.t === lq; })[0] || null; if (!camT) camFam = null; if (menuOn && !MENU_RE.test(lq) && kw !== 'menu' && kw !== 'what') { menuOn = false; log('§FIND_TALK menu chain ended by ' + JSON.stringify(q)); }
       var pd = pend; pend = null; nextFrom = pd && pd.item === lq && pd.from != null ? pd.from : null;   // the offer a turn left lives until the next turn
       if (pd && pd.run && pd.item === lq) { log('§FIND_TALK offer yes ' + JSON.stringify(lq)); return lastTurn = await pd.run(q); }
       if (/^offer \S+ #\d+$/.test(lq)) { log('§FIND_TALK offer stale ' + JSON.stringify(q)); return lastTurn = { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: [] }; }
@@ -261,6 +283,7 @@
         wt = false; readyAsked = false; follow = []; listOn = false; menuResume = null; setLayer({ lv: 1, id: 'menu', name: 'Menu', at: null }); menuBuild(); menuOn = menuItems.length > 1; if (o.showMenu) o.showMenu(); log('§FIND_TALK menu' + (kw === 'what' ? ' (help)' : '')); return lastTurn = { kind: 'info', q: q, text: 'Menu.' }; }
       if (kw === 'reset') { menuOn = false; lastAsked = null; lastTurn = null; follow = []; listOn = false; wt = false; readyAsked = false; stack = []; menuResume = null; logDepth('reset'); if (o.forget) o.forget(); if (o.clear) o.clear(); log('§FIND_TALK reset'); return { kind: 'reset', q: q }; }
       if (low(q) === WALK_TERM && walkAsked) { walkAsked = false; log('§FIND_TALK walk leave yes'); if (o.walkAnswer) o.walkAnswer(o.mut !== 'walkNeverLeaves'); return lastTurn = { kind: 'info', q: q, text: 'Left walk mode.' }; }   // Augmented Display finding 1: the voice's yes to the app's own gate
+      if (camT) return lastTurn = camTurn(q, camT.cam);   // before the terms: a camera step changes no list, no layer, no follow-up
       var x = termOf(q), prevFollow = follow, prevAsked = lastAsked;
       if (o.mut !== 'followStays') follow = [];   // D-A: the follow-up moment ends with the next turn (a count answer re-opens it below)
       if (!x) { var alts = TC.narrowTerms(q, termList().map(function (y) { return y.t; }), 3); log('§FIND_TALK refuse ' + JSON.stringify(q)); return lastTurn = { kind: 'refusal', q: q, text: 'Not one of the questions here: ' + q, alts: alts }; }
@@ -335,8 +358,8 @@
         if (r && r.text && r.why === 'load') return dead(q, r.text);   // "The route is not available here.": a layer dead end
         return itemDead(q, 'There is no route to that clash.', o.listAt ? o.listAt() : null); }   // an item dead end: "Do you want the next one?"
       wt = true; listOn = false; setLayer({ lv: 4, id: 'wt', name: 'Walk there' }); lastAsked = { t: 'walk there', key: null }; var dev = o.glasses ? !!o.glasses() : false; if (o.mut === 'offerNoDevice') dev = true;
-      log('§FIND_TALK walk-there shown steps=' + r.steps + ' glasses=' + dev);
-      if (dev) { readyAsked = true; return { kind: 'answer', q: q, verdict: 'OK', summary: MAP_LINE, text: MAP_LINE, sentence: MAP_LINE + ' ' + READY_LINE, confirm: READY_TERM }; }
+      var pnd = overview(); log('§FIND_TALK walk-there shown steps=' + r.steps + ' glasses=' + dev + ' overview=' + pnd);
+      if (dev || pnd) { readyAsked = true; return { kind: 'answer', q: q, verdict: 'OK', summary: MAP_LINE, text: MAP_LINE, sentence: MAP_LINE + ' ' + READY_LINE, confirm: READY_TERM }; }
       return { kind: 'answer', q: q, verdict: 'OK', summary: MAP_LINE, text: MAP_LINE, sentence: MAP_LINE };
     }
     function wtTerm(lq) { var m = wtTerms().filter(function (x) { return x.t === lq; })[0]; return m ? m.wt : null; }
@@ -345,7 +368,7 @@
     // "reset" / "restart": "Are you ready?" again (glasses connected); the recalibration waits for the yes
     async function resetTurn(q) {
       if (o.mut === 'resetNoYes' && o.recalibrate) { var rr = await o.recalibrate(); log('§FIND_TALK walk-there recalibrated (MUT no yes)'); return { kind: 'info', q: q, text: 'Ready.', sentence: 'Ready.' }; }
-      var dev = o.glasses ? !!o.glasses() : false; if (!dev) { readyAsked = false; var t0 = 'No glasses are connected.'; return { kind: 'info', q: q, text: t0, sentence: t0 }; }
+      var dev = o.glasses ? !!o.glasses() : false; if (!dev && !overview()) { readyAsked = false; var t0 = 'No glasses are connected.'; return { kind: 'info', q: q, text: t0, sentence: t0 }; }
       readyAsked = true; log('§FIND_TALK walk-there ready? asked via ' + JSON.stringify(q)); return { kind: 'answer', q: q, verdict: 'OK', summary: READY_LINE, text: READY_LINE, sentence: READY_LINE, confirm: READY_TERM };
     }
     // the wearer's "yes": the walk is re-calibrated at the route's entrance door (the page: A.walkRecalibrate), the glasses start from step 0
@@ -386,6 +409,7 @@
       var x = termOf(t); return x && x.share ? 'Share' : t; }   // "send" asks "Say yes to run Share" (nl/voice.js core.gateName)
     // the walk's list: the refusal's alternatives, else Find's own questions minus the one just answered and minus any that selects the SAME element set (W-NL-SAY Y6's rule)
     function choicesNow(n) {
+      if (camQuiet) return [];
       if (pend) return [pend.item];   // the ONE offer the last turn left (a way out, "the next one", clash analysis)
       if (wtOn()) return [];
       if (menuOn && o.mut !== 'elementsFirst') { var k0 = menuResume ? menuItems.indexOf(menuResume) : 0; return menuItems.slice(Math.max(0, k0)); }   // after "Back to Menu?": the chain AT the item it was on   // the Menu chain: ALL remaining items (the voice's offer memory skips those already offered); "no" / "next" = the next one
@@ -410,7 +434,7 @@
     function escape() { var lv = lvNow(); if (lv >= 2) return wayOut(lv, 'miss');
       return offerRun('start', msg('talk_start_again', null, 'Do you want to start again?'), async function (q) { await ask('reset'); log('§FIND_TALK start again'); return await ask('Menu'); }); }
     // framed(): a finger tap frames a NEW clash, so the offer a dead end left is stale and is dropped (P-WALK-THERE found it swallowing the walk-there offer, 2026-12-08)
-    return { S: S, mainOffers: mainOffers, escape: escape, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, gateName: gateName, listNow: listNow, momentNow: momentNow, offerOf: offerOf, offerNow: function () { return offerItem() !== null; }, walkDone: function () { if (menuOn || pend) return null; var lv = lvNow(); return lv >= 2 ? wayOut(lv, 'run-out') : null; }, wayOut: function (why) { if (menuOn) return null; var lv = lvNow(); return lv >= 2 ? wayOut(lv, why || 'miss') : null; }, layers: function () { settle0(); return stack.map(function (f) { return Object.assign({}, f); }); }, walkStopped: function () { if (menuOn) { menuOn = false; log('§FIND_TALK menu chain stopped'); } }, menuNow: function () { return menuOn; }, framed: function () { fseq++; if (pend && o.mut !== 'pendSticks') { log('§FIND_TALK offer dropped by a new framing ' + JSON.stringify(pend.item)); pend = null; } if (listActive() && o.listAt) setLayer({ lv: 3, id: 'clash-item', name: null, at: o.listAt() }); }, OFFER_LINE: OFFER_LINE, cancelOf: cancelOf, READY_LINE: READY_LINE, MAP_LINE: MAP_LINE,  KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
+    return { S: S, mainOffers: mainOffers, escape: escape, walkAsk: function () { walkAsked = true; return WALK_TERM; }, walkClear: function () { walkAsked = false; }, flat: flat, followNow: followNow, ask: ask, contextKey: contextKey, sayOf: sayOf, typed: typed, choicesNow: choicesNow, consequenceOf: consequenceOf, gateName: gateName, listNow: listNow, momentNow: momentNow, offerOf: offerOf, offerNow: function () { return offerItem() !== null; }, walkDone: function () { if (menuOn) { menuOn = false; log('§FIND_TALK menu chain done'); return null; } if (pend) return null; var lv = lvNow(); return lv >= 2 ? wayOut(lv, 'run-out') : null; }, wayOut: function (why) { if (menuOn) return null; var lv = lvNow(); return lv >= 2 ? wayOut(lv, why || 'miss') : null; }, layers: function () { settle0(); return stack.map(function (f) { return Object.assign({}, f); }); }, walkStopped: function () { closeMenu(); }, menuNow: function () { return menuOn; }, closeMenu: closeMenu, restingNow: function () { return camQuiet; }, stopIdle: function () { camFam = null; closeMenu(); }, tierNow: function () { return camOn() ? camFam : null; }, framed: function () { fseq++; if (pend && o.mut !== 'pendSticks') { log('§FIND_TALK offer dropped by a new framing ' + JSON.stringify(pend.item)); pend = null; } if (listActive() && o.listAt) setLayer({ lv: 3, id: 'clash-item', name: null, at: o.listAt() }); }, OFFER_LINE: OFFER_LINE, cancelOf: cancelOf, READY_LINE: READY_LINE, MAP_LINE: MAP_LINE,  KEYS: KEYS, running: function () { return running > 0; }, termOf: termOf };
   }
 
   // ── the page part: the Talk pill, the sizes, the bands (browser only) ──
@@ -556,6 +580,9 @@
     function load(src) { return new Promise(function (res, rej) { var s = D.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error(src + ' not loaded')); }; D.head.appendChild(s); }); }
     function runTerm(t) { var x = F.termOf(t); return x && x.sg ? A.askRun(x.sg) : A.askRun({ tpl: 'dq', text: t, slots: { q: t }, available: true, dq: (x && x.dq) || 'count' }); }
     function showMenu() { setSize('open', 'menu'); ensureOpen(); if (A.askSetMode) A.askSetMode(true); }
+    function hideMenu() { if (size === 'open') setSize('pill', 'menu-off'); }   // "off" / "close": the panel folds, the building is seen
+    // the view is the person's to move: a phone, not walking (the phone's sensors drive it), not on a fly tour, not in the 2D plan
+    function cameraReady() { return !!(W._caps && W._caps.phone && A.camStep && !A.walkModeActive && !A.flyActive && !(A._gridOverlayState && A._gridOverlayState.active)); }
     // Talk film finding 2: select + frame a spoken answer's set with the viewer's OWN path (A.findSelectSet = NF._drillSelect -> NF._zoomToGroup: the call a Type / Storey tap makes); logs the camera before and, once the fly has settled, after
     function camText() { var c = A.camera, t = A.controls && A.controls.target; return c ? [c.position.x, c.position.y, c.position.z].map(function (v) { return v.toFixed(2); }).join(',') + ' tgt=' + (t ? [t.x, t.y, t.z].map(function (v) { return v.toFixed(2); }).join(',') : '?') : 'no-camera'; }
     function frameSet(guids, label) {
@@ -613,11 +640,18 @@
       try { await A.lazy('gothere'); } catch (e) { return { ok: false, why: 'load', text: 'The route is not available here.' }; }
       var r = await A.goThereWalk(c); if (!r || !r.ok) return { ok: false, why: r && r.why };
       if (A.peekClashList) A.peekClashList();   // M15: walking there, the building is what is looked at
-      if (!A.walkModeActive && typeof A.setWalkAnchor === 'function') { A.setWalkAnchor(); var e = r.entrance; if (A.walkModeActive && A.walkRecalibrate) A.walkRecalibrate({ x: e.x, y: e.y, z: e.z, facingDeg: e.facingDeg, door: e.guid, why: 'start' }); }
+      // M13 (phone): the whole path first; the walk starts at the person's "yes" / "go"
+      if (W._caps && W._caps.phone && !A.walkModeActive && A.goThereFrame && A.goThereFrame()) { A._walkThere.pending = true; return { ok: true, steps: r.steps.length }; }
+      dropIn();
       return { ok: A.walkModeActive === true, why: A.walkModeActive ? null : 'no-walk', steps: r.steps.length };
     }
-    function walkStep() { if (!A.walkModeActive) return { steps: 0 }; A.walkStepCount++; A.advanceWalkStep(); return { steps: A.walkStepCount }; }
-    function recalibrate() { var w = A._walkThere; if (!w || !w.entrance || !A.walkRecalibrate) return { ok: false }; var e = w.entrance, out = A.walkRecalibrate({ x: e.x, y: e.y, z: e.z, facingDeg: e.facingDeg, door: e.guid, why: 'yes' });
+    function dropIn() {   // walk mode at the route's entrance door
+      var w = A._walkThere; if (!w) return false; w.pending = false;
+      if (!A.walkModeActive && typeof A.setWalkAnchor === 'function') { A.setWalkAnchor(); var e = w.entrance; if (A.walkModeActive && A.walkRecalibrate) A.walkRecalibrate({ x: e.x, y: e.y, z: e.z, facingDeg: e.facingDeg, door: e.guid, why: 'start' }); console.log('§WALK_THERE drop-in walk=' + !!A.walkModeActive); }
+      return !!A.walkModeActive;
+    }
+    function walkStep() { if (A._walkThere && A._walkThere.pending) { dropIn(); return { steps: 0 }; } if (!A.walkModeActive) return { steps: 0 }; A.walkStepCount++; A.advanceWalkStep(); return { steps: A.walkStepCount }; }
+    function recalibrate() { var w = A._walkThere; if (!w || !w.entrance || !A.walkRecalibrate) return { ok: false }; if (w.pending && !dropIn()) return { ok: false }; var e = w.entrance, out = A.walkRecalibrate({ x: e.x, y: e.y, z: e.z, facingDeg: e.facingDeg, door: e.guid, why: 'yes' });
       w.idx = 0; A.hudDeviceLive = !!A.hudDevice; if (A.hudCueReset) A.hudCueReset(); return { ok: !!out }; }
     // ── Menu opening round (page part; the facade holds the chain). The features are the rail's own registry (window._mainPillActions); "yes" runs the pill's OWN fn (A._pillRun), the same act as the finger tap ──
     function pillOf(id) { var acts = W._mainPillActions || []; for (var i = 0; i < acts.length; i++) if (acts[i].id === id) return acts[i]; return null; }
@@ -629,7 +663,7 @@
     function menuRail() { return (A.railOnScreen ? A.railOnScreen() : []).map(function (a) { return { id: a.id, name: a.name || a.id, consequence: a.consequence || 'safe', members: A.railMembers ? A.railMembers(a.id) : [] }; }); }
     function menuRun(id) { if (id === 'find') { showMenu(); return { ok: true }; } if (A._pillRun) A._pillRun(id); return { ok: !!A._pillRun }; }   // Find is already the Menu's own panel: kept open in Ask mode
     var walkCb = null;   // the walk module's answer callback while its "Leave walk mode?" gate is up
-    var F = facade({ terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, listOpen: clashOpen, listRows: clashRows, listAt: clashAt, listFrame: clashFrame, listText: clashText, sayLater: function (t) { return A.talkSay ? A.talkSay(t) : false; }, rowsOnScreen: rowsOnScreen, share: share, walkThere: walkThere, walkStep: walkStep, menuFeature: menuFeature, menuRail: menuRail, menuRun: menuRun, msg: function (k, repl, d) { return typeof W._trl === 'function' ? W._trl(k, repl, d) : null; }, recalibrate: recalibrate, glasses: function () { return !!A.hudDevice; }, walkThereOn: function () { return !!(A._walkThere && A.walkModeActive); }, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
+    var F = facade({ camera: function (f, d) { return A.camStep(f, d); }, cameraReady: cameraReady, hideMenu: hideMenu, terms: termsNow, run: runTerm, runCategory: runCategory, select: frameSet, listOpen: clashOpen, listRows: clashRows, listAt: clashAt, listFrame: clashFrame, listText: clashText, sayLater: function (t) { return A.talkSay ? A.talkSay(t) : false; }, rowsOnScreen: rowsOnScreen, share: share, walkThere: walkThere, walkStep: walkStep, menuFeature: menuFeature, menuRail: menuRail, menuRun: menuRun, msg: function (k, repl, d) { return typeof W._trl === 'function' ? W._trl(k, repl, d) : null; }, recalibrate: recalibrate, glasses: function () { return !!A.hudDevice; }, walkThereOn: function () { return !!(A._walkThere && (A.walkModeActive || A._walkThere.pending)); }, walkPending: function () { return !!(A._walkThere && A._walkThere.pending && !A.walkModeActive); }, followTerms: function (plan) { return followTermsOf(BD, ctx(), plan); }, forget: function () { if (T.forget) T.forget(); }, contextKey: function () { return JSON.stringify([A.activeBuilding, T.scope()]); }, push: push, pushAnswer: pushAnswer, walkAnswer: function (yes) { var cb = walkCb; walkCb = null; if (cb) cb(yes); }, keyOf: keyOfTerm, showMenu: showMenu, log: function (s) { console.log(s); },
       clear: function () { var c = $('find-ask-clear'); if (c) c.click(); var nm = $('find-name'); if (nm) nm.value = ''; },
       close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line, no "Tap Talk" hint (NL_VOICE D8)
     W.__findTalk = { facade: F, voice: function () { return vc; }, size: function () { return size; }, setSize: setSize, visible: function () { return visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive(), paused()); }, bands: function () { return bandCache; }, total: total };
