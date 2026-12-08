@@ -214,7 +214,7 @@ if RS:
         else: say(False, 'W10b INCONCLUSIVE: the moment after "Are you ready?" is not on the film')
     else: say(False, 'W10b INCONCLUSIVE: no steps box rect / no "Are you ready?" line in the take')
 else: say(False, 'W10a INCONCLUSIVE: no route_steps fact in the take')
-words_ = [json.loads(m.group(1)) for m in re.finditer(r'§FILM_WORKER say (".*") dur=', tl)]; NARROW = {'clash', 'next', 'yes', 'no', 'go', 'move', 'reset', 'thanks', 'stop', 'menu', 'off', 'zoom in', 'zoom out', 'rotate', 'left', 'higher'}
+words_ = [json.loads(m.group(1)) for m in re.finditer(r'§FILM_WORKER say (".*") dur=', tl)]; NARROW = {'clash', 'next', 'yes', 'no', 'go', 'move', 'reset', 'thanks', 'stop', 'menu', 'off', 'zoom', 'zoom out', 'rotate', 'higher'}
 say(len(words_) >= 8 and all(w.lower() in NARROW for w in words_) and 'walk there' not in [w.lower() for w in words_] and 'clear' not in [w.lower() for w in words_] and not any(re.search(r'walk there|clear', w, re.I) for w in words_), f'W10c every spoken word of the person is in the narrow list (the Talk words of PART 9): {len(words_)} utterances {words_}; "walk there" and "clear" never said')
 say(not [w for w in ['walk there', 'clear', 'banana'] if w in NARROW], 'W10c RED control: "walk there", "clear" and an unknown word are NOT in the narrow list (the judge can see them)')
 # no glasses push before the ready-"yes": the first push comes after the "yes" that is followed by the app's "Ready."
@@ -277,28 +277,36 @@ for key in ('open', 'close'):
     a = mono(film_cfg.PRES[key][0]); other = mono(film_cfg.PRES['close' if key == 'open' else 'open'][0])[:len(a)]
     c1_, c0_ = ncc(a, LY['PRES_T'][key]), ncc(other, LY['PRES_T'][key])
     say(c1_ > 0.85 and c0_ < 0.4, f'P2 {key}: the film audio at {LY["PRES_T"][key]:.2f}s is the clip\'s own voice: correlation {c1_:.3f} (> 0.85) · RED control (the other clip) {c0_:.3f}')
-# ── W11 the camera words moved the camera ──
-def facts_all(name): return [json.loads(m_.group(1)) for m_ in re.finditer(r'§FILM_FACT ' + name + r' (\{.*\})', tl)]
-def one(name):
-    r_ = facts_all(name); return r_[-1] if r_ else None
-def vsub(a, b): return [x - y for x, y in zip(a, b)]
-def vlen(a): return math.sqrt(sum(x * x for x in a))
-cams = {k: one('cam_' + k) for k in ('zin', 'left1', 'left2', 'higher', 'zout', 'overzoom')}
-if all(cams.values()):
-    zr = lambda c: vlen(vsub(c['b']['pos'], c['b']['tgt'])) / vlen(vsub(c['a']['pos'], c['a']['tgt']))
-    def turn(c):
-        x, y = vsub(c['a']['pos'], c['a']['tgt']), vsub(c['b']['pos'], c['b']['tgt']); return math.degrees(math.atan2(x[2] * y[0] - x[0] * y[2], x[0] * y[0] + x[2] * y[2]))
-    c = cams['higher']; shift = vsub(c['b']['tgt'], c['a']['tgt']); want = 0.4 * vlen(vsub(c['a']['pos'], c['a']['tgt'])) * math.tan(math.radians(c['a']['fov']) / 2)
-    ok = abs(zr(cams['zin']) - 0.8) < 0.02 and abs(zr(cams['zout']) - 1.25) < 0.03 and abs(zr(cams['overzoom']) - 0.8) < 0.02 and abs(turn(cams['left1']) + 30) < 1 and abs(turn(cams['left2']) + 30) < 1 and abs(vlen(shift) - want) < 0.03 * want and shift[1] > 0
-    say(ok, f'W11a camera words: "zoom in" x{zr(cams["zin"]):.3f}, "zoom out" x{zr(cams["zout"]):.3f}, on the overview x{zr(cams["overzoom"]):.3f}; "left" turned {turn(cams["left1"]):.1f} and {turn(cams["left2"]):.1f} deg; "higher" shifted {vlen(shift):.2f} m up (want {want:.2f})')
+# ── W11 the camera words START A MOTION that keeps going until the next word ──
+MV = {k: one('mv_' + k) for k in ('zoom', 'zoomstop', 'rotate', 'higher', 'rotstop', 'move', 'no', 'movestop', 'zout', 'zoutstop', 'overzoom', 'overstop')}
+if all(MV.values()):
+    off = lambda c: vsub(c['pos'], c['tgt'])
+    dist = lambda c: vlen(off(c))
+    azim = lambda a, b: math.degrees(math.atan2(off(a)[2] * off(b)[0] - off(a)[0] * off(b)[2], off(a)[0] * off(b)[0] + off(a)[2] * off(b)[2]))
+    elev = lambda c: math.degrees(math.asin(off(c)[1] / dist(c)))
+    def side(c0, c1):   # how far the target went along the camera's own right, metres
+        f_ = [-x for x in off(c0)]; r = [-f_[2], 0.0, f_[0]]; n_ = vlen(r) or 1.0; return sum(x * y / n_ for x, y in zip(vsub(c1['tgt'], c0['tgt']), r))
+    z, r_, h, m, n_, zo, ov = (MV[k] for k in ('zoom', 'rotate', 'higher', 'move', 'no', 'zout', 'overzoom'))
+    rows = {'zoom (in by default)': (z['moving'] == {'family': 'zoom', 'dir': 'in'} and dist(z['m2']) < 0.9 * dist(z['m1']) < 0.9 * dist(z['a']), f'{dist(z["a"]):.1f} -> {dist(z["m1"]):.1f} -> {dist(z["m2"]):.1f} m'),
+            'rotate (right by default)': (r_['moving'] == {'family': 'rotate', 'dir': 'right'} and azim(r_['a'], r_['m1']) > 3 and azim(r_['m1'], r_['m2']) > 3, f'+{azim(r_["a"], r_["m1"]):.0f} then +{azim(r_["m1"], r_["m2"]):.0f} deg'),
+            'higher (the view climbs)': (h['moving'] == {'family': 'rotate', 'dir': 'up'} and elev(h['m2']) > elev(h['a']) + 3, f'elevation {elev(h["a"]):.0f} -> {elev(h["m2"]):.0f} deg'),
+            'move (right by default)': (m['moving'] == {'family': 'move', 'dir': 'right'} and side(m['a'], m['m1']) > 0.5 and side(m['m1'], m['m2']) > 0.5, f'+{side(m["a"], m["m1"]):.1f} then +{side(m["m1"], m["m2"]):.1f} m to the right'),
+            'no (reverses)': (n_['moving'] == {'family': 'move', 'dir': 'left'} and side(n_['m1'], n_['m2']) < -0.5, f'{side(n_["m1"], n_["m2"]):.1f} m'),
+            'zoom out': (zo['moving'] == {'family': 'zoom', 'dir': 'out'} and dist(zo['m2']) > 1.1 * dist(zo['m1']), f'{dist(zo["a"]):.1f} -> {dist(zo["m1"]):.1f} -> {dist(zo["m2"]):.1f} m'),
+            'zoom on the path overview': (ov['moving'] == {'family': 'zoom', 'dir': 'in'} and dist(ov['m2']) < 0.95 * dist(ov['a']), f'{dist(ov["a"]):.1f} -> {dist(ov["m2"]):.1f} m')}
+    say(all(v[0] for v in rows.values()), 'W11a camera motion (camera read before and twice while moving): ' + ' · '.join(f'{k}: {v[1]}' + ('' if v[0] else ' WRONG') for k, v in rows.items()))
+    stops = {k: MV[k] for k in ('zoomstop', 'rotstop', 'movestop', 'zoutstop', 'overstop')}
+    held = {k: vlen(vsub(c['s1']['pos'], c['s2']['pos'])) for k, c in stops.items()}
+    say(all(held[k] < 0.01 and stops[k]['moving'] is None for k in stops), f'W11b "stop" holds the view: movement over 0.9 s after each stop {[(k, round(v, 4)) for k, v in held.items()]} m (< 0.01), nothing moving')
+    say(not (vlen(vsub(z['m1']['pos'], z['m2']['pos'])) < 0.01), f'W11 RED control: the same "has it held" rule on two samples taken WHILE zooming reads movement {vlen(vsub(z["m1"]["pos"], z["m2"]["pos"])):.2f} m (must not pass as stopped)')
     seen = []
-    for k, cm in cams.items():
-        tw = next((l['t'] for l in TL if l['text'].startswith('§FILM_WORKER say ' + json.dumps(cm['word']))and l['t'] > (seen[-1][3] if seen else 0)), None); tf = next((float(m_.group(1)) for m_ in re.finditer(r't=([\d.]+) §FILM_FACT cam_' + k + ' ', tl)), None)
-        if tw is None or tf is None or film_t(tw - 0.1) is None or film_t(tf - 0.1) is None: continue
-        pa_, pb_ = frame_t(film_t(tw - 0.1))[PY + 100:PY + SH - 100, PX:PX + SW], frame_t(min(film_t(tf - 0.1) + 0.6, PH0 + NF / FPS - 0.1))[PY + 100:PY + SH - 100, PX:PX + SW]
-        seen.append((k, float(np.abs(pa_ - pb_).mean()), tw, tw))
-    say(len(seen) >= 5 and all(x[1] > 3.0 for x in seen), f'W11b the step is SEEN on the film\'s phone screen (pixel change before the word vs after, limit 3.0): {[(x[0], round(x[1], 1)) for x in seen]}')
-else: say(False, f'W11 INCONCLUSIVE: camera facts missing {[k for k, v in cams.items() if not v]}')
+    for k, k_end in (('zoom', 'zoomstop'), ('rotate', 'rotstop'), ('move', 'movestop'), ('zout', 'zoutstop'), ('overzoom', 'overstop')):
+        t0_ = next((float(x.group(1)) for x in re.finditer(r't=([\d.]+) §FILM_STEP ' + k + ' says', tl)), None); t1_ = next((float(x.group(1)) for x in re.finditer(r't=([\d.]+) §FILM_FACT mv_' + k_end + ' ', tl)), None)
+        if t0_ is None or t1_ is None or film_t(t0_) is None or film_t(t1_ - 0.2) is None: continue
+        pa_, pb_ = frame_t(film_t(t0_))[PY + 100:PY + SH - 100, PX:PX + SW], frame_t(min(film_t(t1_ - 0.2) + 0.5, PH0 + NF / FPS - 0.1))[PY + 100:PY + SH - 100, PX:PX + SW]
+        seen.append((k, float(np.abs(pa_ - pb_).mean())))
+    say(len(seen) >= 4 and all(x[1] > 3.0 for x in seen), f'W11c the motion is SEEN on the film\'s phone screen (pixel change from the word to after "stop", limit 3.0): {[(x[0], round(x[1], 1)) for x in seen]}')
+else: say(False, f'W11 INCONCLUSIVE: camera facts missing {[k for k, v in MV.items() if not v]}')
 # ── W12 the one-line clash list ──
 lr, ln_, lp, lo = one('list_rest'), one('list_next'), one('list_pulled'), one('list_overview')
 if lr and ln_ and lp and lo:

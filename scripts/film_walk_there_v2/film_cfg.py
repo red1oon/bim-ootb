@@ -20,6 +20,6 @@ CFG = {
 PRES = {'open': (os.path.expanduser('~/Videos/Presenter_Opening.mp4'), 'Selamat datang! Welcome to the BIM OOTB project. Do enjoy our latest feature.'),
         'close': (os.path.expanduser('~/Videos/Presenter_Closing.mp4'), 'If you have any more suggestions to our BIM OOTB project, we welcome it. Terima kasih. Jumpa lagi.')}
 PRES_W, PRES_H = 270, 482; PRES_X, PRES_Y = 1920 - 270 - 80, 440; PRES_HOLD = 15; PRES_TAIL = {'open': 12, 'close': 30}
-OPEN_CARD = ['Walk There', 'Move the view by voice', 'The clash list rests as one line', 'See the whole path, then walk it']
+OPEN_CARD = ['Walk There', 'Move the view by voice: say stop to hold it', 'The clash list rests as one line', 'See the whole path, then walk it']
 def closing(film):
     c = CFG[film]; return [c['theme'], 'User guide: ' + GUIDE_URL, c['demo'], STANDIN_AD if film == 'D' else STANDIN_WT if film == 'W' else VOICES_NOTE]

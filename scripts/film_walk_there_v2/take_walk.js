@@ -34,8 +34,11 @@ let K = null;
   for (let i = 0; i < 100 && !(await pg.evaluate(() => typeof APP.hudCue === 'function')); i++) await sleep(100);
   await pg.evaluate(() => APP.openFindPanel('')); for (let i = 0; i < 150 && !(await pg.evaluate(() => !!document.getElementById('find-mode-ask'))); i++) await sleep(200);
   await pg.evaluate(() => document.getElementById('find-mode-ask').click()); for (let i = 0; i < 150 && !(await pg.evaluate(() => !!window.__findTalk && !!document.getElementById('find-talk-pill'))); i++) await sleep(200); await sleep(1500);
-  await pg.evaluate(() => document.getElementById('find-talk-pill').click()); for (let i = 0; i < 100 && !(await pg.evaluate(() => window.__stub.listening)); i++) await sleep(100); await sleep(800);
+  // on a phone Talk starts by itself (§TALK_DEFAULT): the film shows the person's own tap turning it on, so the pre-roll leaves it OFF (loaded once, then off, remembered on this device)
+  for (let i = 0; i < 150 && !(await pg.evaluate(() => window.__stub.listening)); i++) await sleep(100); await sleep(1200);
+  if (!(await pg.evaluate(() => window.__stub.listening))) { await pg.evaluate(() => document.getElementById('find-talk-pill').click()); for (let i = 0; i < 100 && !(await pg.evaluate(() => window.__stub.listening)); i++) await sleep(100); await sleep(800); }
   await pg.evaluate(() => document.getElementById('find-talk-pill').click()); for (let i = 0; i < 100 && (await pg.evaluate(() => window.__stub.listening)); i++) await sleep(100);
+  S('§FILM_FACT preroll_talk ' + JSON.stringify(await pg.evaluate(() => ({ stub: window.__stub.listening, phase: window.__findTalk.voice().state().phase }))));
   { let n = -1, quiet = 0; for (let i = 0; i < 400 && quiet < 4000; i++) { const c = lines.filter(l => /§FIND_TALK band /.test(l.text)).length; if (c === n) quiet += 100; else { n = c; quiet = 0; } await sleep(100); } S('§FILM_FACT preroll_bands ' + n); }
   await pg.evaluate(() => window.__findTalk.setSize('pill', 'preroll')); await sleep(1500);
   // the GLASSES are paired (pre-roll, online): a stand-in adapter registered through the app's own seam; it logs every cue the phone pushes to it (the specs mockup is drawn from these lines, never from the phone's own cue)
@@ -67,18 +70,20 @@ let K = null;
   const listState = () => pg.evaluate(() => { const A = APP, d = A._clashListDiv; if (!d || !d.isConnected) return null; const shown = e => !!e && e.getBoundingClientRect().height > 0, tx = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
     return { min: d.classList.contains('bim-peek-min'), h: Math.round(d.getBoundingClientRect().height), rows: [...d.querySelectorAll('[data-clash-idx]')].filter(shown).length, line: shown(d.querySelector('.bim-peek-line')) ? tx(d.querySelector('.bim-peek-line')) : null, row: tx(d.querySelector('[data-clash-idx="' + A._currentClashViewIdx + '"]')), idx: A._currentClashViewIdx }; });
   const boxState = () => pg.evaluate(() => { const g = document.getElementById('gothere-desc'); if (!g || g.style.display === 'none') return null; const shown = e => !!e && e.getBoundingClientRect().height > 0; return { h: Math.round(g.getBoundingClientRect().height), line: shown(g.querySelector('.bim-peek-line')) ? g.querySelector('.bim-peek-line').textContent : null, steps: [...g.querySelectorAll('li')].filter(shown).length, all: g.querySelectorAll('li').length }; });
-  const heard = async (name, word, wait) => { const a = await camOf(); S('§FILM_STEP ' + name + ' says ' + JSON.stringify(word)); const j = await say(pg, word); await sleep(wait || 2200); const b2 = await camOf(); S('§FILM_FACT cam_' + name + ' ' + JSON.stringify({ word, a, b: b2 })); return j; };
+  // a camera MOTION beat: say the word, let the view move, read it twice while moving (it must keep going); `still` reads it twice after "stop" (it must hold)
+  const moveWord = async (name, word, ms) => { const a = await camOf(); S('§FILM_STEP ' + name + ' says ' + JSON.stringify(word)); await say(pg, word); await sleep(500); const m1 = await camOf(); await sleep(ms || 900); const m2 = await camOf(); S('§FILM_FACT mv_' + name + ' ' + JSON.stringify({ word, a, m1, m2, moving: await pg.evaluate(() => APP.camMoving()) })); };
+  const stopWord = async name => { S('§FILM_STEP ' + name + ' says "stop"'); await say(pg, 'stop'); await sleep(600); const s1 = await camOf(); await sleep(900); const s2 = await camOf(); S('§FILM_FACT mv_' + name + ' ' + JSON.stringify({ word: 'stop', s1, s2, moving: await pg.evaluate(() => APP.camMoving()) })); };
   const asked = async (name, word, re) => { S('§FILM_STEP ' + name + ' says ' + JSON.stringify(word)); const j = await say(pg, word); const k = await ttsEnd(re, j, 40000); if (k < 0) K.BAD.push('the app did not ask after ' + word + ' -> TAKE REJECTED'); await sleep(300); };
-  // ── beat 1: one finger tap on Talk; the voice moves the view (the Menu is not on): zoom, rotate, move ──
-  await ttap('#find-talk-pill', '1 tap Talk (the pill)'); await waitLine(/§FIND_TALK pill tap -> start/, 0, 20000); await sleep(900);
-  await heard('zin', 'zoom in');
-  await asked('rotate', 'rotate', /^Left or right\?$/); await heard('left1', 'left'); await heard('left2', 'left');
-  await asked('move', 'move', /^Higher, lower, left or right\?$/); await heard('higher', 'higher');
-  S('§FILM_STEP stop says "stop"'); await say(pg, 'stop'); await sleep(900);
+  // ── beat 1: one finger tap on Talk; the voice moves the view (the Menu is not on): each word starts a motion that runs until "stop" ──
+  await ttap('#find-talk-pill', '1 tap Talk (the pill)'); if ((await waitLine(/§FIND_TALK pill tap -> start/, 0, 20000)) < 0) K.BAD.push('the Talk tap did not start the mic -> TAKE REJECTED'); await sleep(900);
+  { const ph = await pg.evaluate(() => window.__findTalk.voice().state().phase); S('§FILM_FACT talk_phase ' + JSON.stringify({ phase: ph })); if (ph !== 'listening') K.BAD.push('Talk is not listening after the tap (' + ph + ') -> TAKE REJECTED'); }
+  await moveWord('zoom', 'zoom'); await stopWord('zoomstop');
+  await moveWord('rotate', 'rotate'); await moveWord('higher', 'higher', 500); await stopWord('rotstop');
+  await moveWord('move', 'move', 800); await moveWord('no', 'no', 800); await stopWord('movestop');
   // ── beat 2: "Menu" and "off": the Menu opens, then goes away; the view moves again ──
   await turn('menu', 'Menu', { walkMs: 60000 }); await fact('menu_on', () => ({ find: window.__findTalk.size(), menu: window.__findTalk.visible() }));
   S('§FILM_STEP off says "off"'); await say(pg, 'off'); await sleep(1800); await fact('menu_off', () => ({ find: window.__findTalk.size(), menu: window.__findTalk.visible() }));
-  await heard('zout', 'zoom out');
+  await moveWord('zout', 'zoom out'); await stopWord('zoutstop');
   // ── beat 3: "Clash": the list rests as ONE line; "next" moves it; "stop"; the handle pulls all rows up ──
   await turn('clash', 'Clash', { walkMs: 400000 }); await sleep(900); S('§FILM_FACT list_rest ' + JSON.stringify(await listState()));
   await turn('next0', 'next'); await sleep(1500); S('§FILM_FACT list_next ' + JSON.stringify(await listState()));
@@ -94,7 +99,8 @@ let K = null;
   const ROW = 16, rowSel = '[data-clash-idx="' + ROW + '"]';
   { const cdp = await K.ctx.newCDPSession(pg); const lb = await pg.evaluate(() => { const b = document.getElementById('clash-list-body') || APP._clashListDiv; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * 0.8, r.y + r.height * 0.25, r.height]; });
     for (let k = 0; k < 6; k++) { const hp0 = await hitPoint(rowSel); if (hp0 && hp0[1] > 360 && hp0[1] < 780) break; S('§FILM_SHOT swipe the list up (finger)'); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: lb[0], y: lb[1] }] }); for (let i = 1; i <= 12; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: lb[0], y: lb[1] + (lb[2] - lb[1]) * i / 12 }] }); await sleep(30); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(500); } }
-  { const j0 = lines.length; await ttap(rowSel, '4e tap clash row ' + ROW + ' (a route row of STR vs MEP)'); const a = await waitLine(/§NL_VOICE walk ask \d+\//, j0, 20000); S('§FILM_SHOT ' + (a >= 0 ? 'the app offers: ' + lines[a].text : 'NO OFFER after the row tap')); if (a < 0) K.BAD.push('no offer after the row tap -> TAKE REJECTED'); await fact('after_rowtap', ctxLog); await sleep(300); }
+  { const j0 = lines.length; await ttap(rowSel, '4e tap clash row ' + ROW + ' (a route row of STR vs MEP)'); const a = await waitLine(/§NL_VOICE walk ask \d+\//, j0, 20000); S('§FILM_SHOT ' + (a >= 0 ? 'the app offers: ' + lines[a].text : 'NO OFFER after the row tap')); if (a < 0) K.BAD.push('no offer after the row tap -> TAKE REJECTED'); await fact('after_rowtap', ctxLog); await fact('rowtap_state', () => ({ offerNow: window.__findTalk.facade.offerNow(), wrapped: !!APP._flyToClash._talkWrapped, layers: window.__findTalk.facade.layers(), choices: window.__findTalk.facade.choicesNow(3), at: APP._currentClashViewIdx, voice: window.__findTalk.voice().state() })); await sleep(300); }
+  if (process.env.FILM_STOP_AT === 'row') { K.dump(); process.exit(0); }
   // ── beat 5: "yes" → the whole path from above (not walking yet), the box = the level; "Map to walk there is displayed. Are you ready?" ──
   const overview = () => pg.evaluate(() => { const A = APP, g = document.getElementById('gothere-desc'), d = A._clashListDiv, v = new THREE.Vector3(); let n = 0, inb = 0; A.camera.updateMatrixWorld(); const lo = g ? g.getBoundingClientRect().bottom : 0, hi = d && d.isConnected ? d.getBoundingClientRect().top : innerHeight;
     A.scene.traverse(m => { if (!m.userData || m.userData._routeOwner !== 'gothere' || !m.geometry) return; const p = m.geometry.attributes.position; m.updateMatrixWorld(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).project(A.camera); const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight; n++; if (v.z < 1 && x >= 0 && x <= innerWidth && y >= lo && y <= hi) inb++; } });
@@ -102,7 +108,7 @@ let K = null;
   { const j0 = lines.length; S('§FILM_STEP yes (walk there) says "yes"'); await say(pg, 'yes'); await ttsEnd(/Are you ready\?$/, j0, 120000); await sleep(1500); }
   S('§FILM_FACT overview ' + JSON.stringify(await overview())); S('§FILM_FACT list_overview ' + JSON.stringify(await listState())); S('§FILM_FACT box_rest ' + JSON.stringify(await boxState()));
   S('§FILM_STEP no says "no"'); await say(pg, 'no'); await sleep(900);
-  await heard('overzoom', 'zoom in', 2600);
+  await moveWord('overzoom', 'zoom', 1000); await stopWord('overstop');
   await drag('#gothere-desc .bim-peek-handle', 100, '5a pull the Level box down'); S('§FILM_FACT box_pulled ' + JSON.stringify(await boxState())); S('§FILM_SHOT steps shown');
   await fact('route_steps', () => { const A = APP, g = A.getRoomGraph(), nodes = g.nodesByGuid, er = A._goThereRoute, W = A._walkThere; const lis = [...document.querySelectorAll('#gothere-desc-steps li')].map(l => ({ kind: l.getAttribute('data-kind'), guid: l.getAttribute('data-guid'), text: l.textContent })), d = document.getElementById('gothere-desc'), r = d && d.getBoundingClientRect();
     const doors = []; (er ? er.path : []).forEach((gd, i) => { const n = nodes[gd]; if (!n) return; if (n.kind === 'exit') { const dg = String(gd).replace(/^EXIT::/, ''); if (er.path[i + 1] !== dg) doors.push(dg); } else if (n.kind === 'doorwp' && doors[doors.length - 1] !== gd) doors.push(gd); });
