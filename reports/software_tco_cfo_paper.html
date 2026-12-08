@@ -143,6 +143,23 @@ Phase 1 is USD10k a month for six months (USD60k, <span data-b="fee"></span>), i
   <tr><td>Assurance</td><td>The author declares no back door, hidden access, time lock or kill switch, and indemnifies against a breach up to the fees paid (no limit for deliberate fraud).</td></tr>
 </table>
 
+<h3 id="security">Security of the records</h3>
+<p>The relay's own sealing uses no RSA. The recognised long-term threat to RSA, and also to elliptic curves, is a large <b>quantum</b> computer; none able to do it exists today. The risk now is that data copied today is stored and opened later. <a href="https://red1oon.github.io/BIMCompiler/PostQuantumSecurity/">What was done and tested</a>.</p>
+<table>
+  <tr><th style="width:55%">In place (checked by our own tests)</th><th>Limit</th></tr>
+  <tr><td>Records passing through the team relay are sealed with AES-256. The store holds sealed data and locked keys; private keys are made and kept on the user's device.</td><td>Built for the ERP side. Sharing site records from the model viewer is phase 1 work, as are HTTPS and access control on the web service.</td></tr>
+  <tr><td><b>Keys are locked twice:</b> an elliptic curve (ECDH P-256) plus ML-KEM-1024, a post-quantum standard. Opening a key needs both broken.</td><td>Keys granted after the upgrade only. Everyday entries are still signed with an elliptic curve. The post-quantum library has not been independently audited.</td></tr>
+  <tr><td>Closed accounting periods carry a second, hash-based signature.</td><td>Closed periods only.</td></tr>
+  <tr><td>No central database or application server holding every record in readable form.</td><td>Each device holds a copy, so lost or infected devices still matter. The company's other systems keep their own exposure.</td></tr>
+  <tr><td>Open code that the company's own auditor can inspect.</td><td>No outside security audit or certification yet. This is not a claim of being safer than the commercial vendors, or of being quantum-safe.</td></tr>
+</table>
+<p><b>What a breach costs.</b> IBM's 2026 study puts the <a href="https://backendnews.net/ibm-asean-data-breach-costs-hit-record-4-12-million/">average data breach in ASEAN at US$4.12 million</a> (about RM17.0 million), from <a href="https://www.crnasia.com/news/2026/cybersecurity/ibm-asean-data-breach-costs-hit-record-us-4">26 organisations</a>, not mid-size contractors in particular.</p>
+<table>
+  <tr><th>What-if: yearly chance of such a breach lowered by</th><th class="r">0.1 point</th><th class="r">0.5 point</th><th class="r">1 point</th></tr>
+  <tr><td>Expected cost avoided, RM a year <span class="tag est">HYPOTHETICAL</span></td><td class="r">17,000</td><td class="r">85,000</td><td class="r">170,000</td></tr>
+</table>
+<p>We have no measurement that this design lowers that chance, so <b>this is not counted</b> in the break-even, the example return or the software figures.</p>
+
 <h2 id="risk">9. Risks and how they are handled</h2>
 <table>
   <tr><th style="width:28%">Risk</th><th>Why it matters</th><th style="width:36%">Handling</th></tr>
