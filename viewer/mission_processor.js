@@ -522,14 +522,14 @@
     }
     function mlTrx(C) { return new C.ML.Trx(function (s, p) { return _RL.rows(s, p || []); }, C.env); }   // the model reads the ERP as the ERP shows it: base + signed tip
     var _rowLogged = false;
-    function logRowBytes() {   // PERF BUDGET (CLAUDE.md): what the `pickmodel` lazy row added to this tab - the files' decoded bytes (resource timing) and the JS heap now; once per page
-      if (_rowLogged) return; var row = A.lazy && A.lazy.rows && A.lazy.rows.pickmodel; if (!row || !window.performance || !performance.getEntriesByType) return; _rowLogged = true;
-      var res = performance.getEntriesByType('resource'), n = 0, b = 0;
-      row.src.forEach(function (src) { var f = src.split('?')[0].split('/').pop(); res.forEach(function (e) { if (e.name.indexOf('/erp/') > 0 && e.name.split('?')[0].split('/').pop() === f) { n++; b += e.decodedBodySize || 0; } }); });
+    async function logRowBytes() {   // PERF BUDGET (CLAUDE.md): what the `pickmodel` lazy row added to this tab - the files' bytes (read back from the HTTP cache the loader just filled) and the JS heap now; once per page
+      if (_rowLogged) return; var row = A.lazy && A.lazy.rows && A.lazy.rows.pickmodel; if (!row || typeof fetch !== 'function') return; _rowLogged = true;
+      var n = 0, b = 0;
+      await Promise.all(row.src.map(function (src) { return fetch(src, { cache: 'force-cache' }).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (ab) { if (ab) { n++; b += ab.byteLength; } }, function () { /* not measured */ }); }));
       log('§PICK_MODEL_ROW files=' + row.src.length + ' measured=' + n + ' bytes=' + b + ' heap_mb=' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 'n/a') + ' (the ERP model chain + posting chain, HQ only, loaded on the first pick draft / report)');
     }
     async function pickCtx(what) {
-      logRowBytes();
+      await logRowBytes();
       var db = await kernelDb(); await ledger();
       var G = await _RL.guard(); if (!G.ok) { log('§PICK_' + what + ' REFUSED ' + G.why); return { refused: G.why }; }
       var ST = await siteTask(db), type = tr('SELECT r_requesttype_id AS id FROM r_requesttype WHERE r_requesttype_uu = ?', [PICK_TYPE_UU])[0];
@@ -583,7 +583,7 @@
       var lines = tr('SELECT * FROM m_movementline WHERE m_movement_id = ? AND isactive = \'Y\' ORDER BY line, m_movementline_id', [movementId]).map(function (l) { return { m_movementline_id: l.m_movementline_id, line: l.line, m_product_id: l.m_product_id, qty: Number(l.movementqty), m_locator_id: l.m_locator_id, m_locatorto_id: l.m_locatorto_id }; });
       if (!lines.length) return fail('Inventory Move ' + mv.documentno + ' has no lines');
       var tree = window.WHRoute.treeFromBom(A.dbQuery('SELECT bom_id, child_product_id, role, ordinal, element_ref FROM m_bom_line').map(function (r) { return { bom_id: r[0], child_product_id: r[1], role: r[2], ordinal: r[3], element_ref: r[4] }; }));
-      var steps = window.WHRoute.route(lines, tree), tasks = [], cursor = null, existing = tr('SELECT * FROM r_request WHERE ad_table_id = ? AND record_id = ? AND r_requesttype_id = ? AND isactive = \'Y\' ORDER BY r_request_id', [AD_TABLE_MOVEMENT, movementId, C.type.id])[0];
+      var steps = window.WHRoute.route(lines, tree, { lineKey: function (l) { return l.line; } }), tasks = [], cursor = null, existing = tr('SELECT * FROM r_request WHERE ad_table_id = ? AND record_id = ? AND r_requesttype_id = ? AND isactive = \'Y\' ORDER BY r_request_id', [AD_TABLE_MOVEMENT, movementId, C.type.id])[0];
       var reqUU = existing ? existing.r_request_uu : crypto.randomUUID(), reqNo = existing ? existing.documentno : null, nameOf = {}, binOf = {};
       steps.forEach(function (s) {
         var l = s.line, el = A.dbQuery(ELSQL + 'WHERE m.guid = ?', [String(s.m_locator_id)]).map(elObj)[0];
