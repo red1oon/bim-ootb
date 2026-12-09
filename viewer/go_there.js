@@ -73,7 +73,10 @@
     ui_gothere_cue_entrance: 'Entrance door',
     ui_gothere_cue_door: 'Door {n}',
     ui_gothere_cue_stairs: 'Stairs',
-    ui_gothere_cue_clash: 'Clash'
+    ui_gothere_cue_clash: 'Clash',
+    walk_at_place: 'You are at {place}.',
+    pick_still_out: 'You are still {n} metres out.',
+    pick_label_unknown: 'That label is not in this model.'
   };
 
   function _num(v) { return typeof v === 'number' && isFinite(v); }
@@ -305,7 +308,31 @@
     return { ok: !!(ent && steps.length), why: ent ? null : 'no-entrance', steps: steps, doors: doors, entrance: ent };
   }
 
-  var API = { stepsOf: stepsOf, describePlace: describePlace, frameOf: frameOf, storeyAt: storeyAt, storeyHeight: storeyHeight, levelCandidates: levelCandidates, round05: round05, distToBox: distToBox,
+  // SITE STREAM item 3a (prompts/NLP_GUIDED_CATEGORIES.md): a label read on the walk-there route. steps = A._walkThere.steps (stepsOf, in order); idx = the current TARGET index (the non-room steps,
+  //   hud_cue.js routeTarget's indexing); known(id) -> { x, y, z, storey, name } of a positioned element of this model, or null. A scan is proof: the caller fixes the point there.
+  //   'on'      id is a door / stairs / room of the route -> idx = the target after it (a room: the next target after the room); place = the step's cue, a room's name
+  //   'off'     id is another positioned element of the model -> idx unchanged; n_m = whole metres from the SCANNED point to the current target
+  //   'refused' anything else (the clash's own guids are never a signpost: it is the destination, not a place on the way)
+  function signpostAnchor(steps, idx, id, known) {
+    var S = steps || [], T = S.filter(function (x) { return x.kind !== 'room'; }), key = _s(id), cur = Math.max(0, Math.min(idx | 0, T.length - 1));
+    if (!key || !T.length) return { kind: 'refused', idx: cur };
+    var kn = typeof known === 'function' ? known(key) : null;
+    for (var k = 0; k < S.length; k++) {
+      var st = S[k]; if (st.kind === 'clash' || String(st.guid) !== key) continue;
+      var after = -1;
+      if (st.kind === 'room') { for (var m = k + 1; m < S.length; m++) if (S[m].kind !== 'room') { after = T.indexOf(S[m]); break; } }
+      else after = T.indexOf(st) + 1;
+      if (after < 0 || after > T.length - 1) after = T.length - 1;
+      var pt = kn && _num(kn.x) ? kn : { x: st.x, y: st.y, z: st.z, storey: null, name: null };
+      return { kind: 'on', idx: after, from: cur, step: st, point: pt, place: st.kind === 'room' ? (_s(kn && kn.name) || _s(st.guid)) : (_s(st.cue) || st.kind) };
+    }
+    var clash = T[T.length - 1] && T[T.length - 1].kind === 'clash' ? String(T[T.length - 1].guid).split('|') : [];
+    if (!kn || !_num(kn.x) || !_num(kn.y) || clash.indexOf(key) >= 0) return { kind: 'refused', idx: cur };
+    var tg = T[cur];
+    return { kind: 'off', idx: cur, from: cur, point: kn, place: _s(kn.name) || key, n_m: Math.round(Math.hypot(tg.x - kn.x, tg.y - kn.y)) };
+  }
+
+  var API = { signpostAnchor: signpostAnchor, stepsOf: stepsOf, describePlace: describePlace, frameOf: frameOf, storeyAt: storeyAt, storeyHeight: storeyHeight, levelCandidates: levelCandidates, round05: round05, distToBox: distToBox,
     roomText: roomText, logLine: logLine, entranceRoute: entranceRoute, nearestRoom: nearestRoom, routeLogLine: routeLogLine, DEFAULT_MSG: DEFAULT_MSG };
 
   // ───────────────────────────────── the viewer side (a browser only; the pure part above never reads the page) ─────────────────────────────────
@@ -411,7 +438,9 @@
       if (!er.ok) { console.log('§WALK_THERE route=0 why=' + er.why); return { ok: false, why: er.why, r: r }; }
       var n = _routeLine(r, er), st = A._goThereSteps;
       if (!(n > 0) || !st || !st.ok) { console.log('§WALK_THERE route=0 why=' + (n > 0 ? 'no-steps' : 'not-drawn')); return { ok: false, why: n > 0 ? 'no-steps' : 'not-drawn', r: r }; }
-      A._walkThere = { clash: c, r: r, er: er, steps: st.steps, doors: st.doors, entrance: st.entrance, idx: 0 };
+      A._walkThere = { clash: c, r: r, er: er, steps: st.steps, doors: st.doors, entrance: st.entrance, idx: 0, nfc: null };
+      var wtNow = A._walkThere;   // item 3a: NFC listens while walking there (hands free; the ONE reader, viewer/anchor_read.js); the camera stays off unless asked
+      if (A.lazy) A.lazy('anchor').then(function () { if (A._walkThere === wtNow && window.AnchorRead) wtNow.nfc = window.AnchorRead.nfc(function (id, via) { A.anchorInput(id, via); return false; /* false = keep listening: a route has many signposts */ }); }).catch(function () { /* NFC is optional */ });
       console.log('§WALK_THERE route=1 steps=' + st.steps.length + ' doors=' + st.doors.length + ' entrance=' + st.entrance.guid + ' facingDeg=' + st.entrance.facingDeg.toFixed(1) + ' length_m=' + er.length_m.toFixed(1));
       return { ok: true, r: r, er: er, steps: st.steps, entrance: st.entrance, meshes: n };
     };
@@ -469,7 +498,7 @@
     A.closeGoThereRoute = function (why) {
       var d = document.getElementById('gothere-desc'), had = !!(d && d.style.display !== 'none'), n = A.clearRoutePoints ? A.clearRoutePoints('gothere') : 0;
       if (d) d.style.display = 'none';
-      if (A._walkThere) { A._walkThere = null; console.log('§WALK_THERE ended why=' + (why || '')); }   // the guidance ends with its route
+      if (A._walkThere) { if (A._walkThere.nfc) A._walkThere.nfc.stop(); A._walkThere = null; console.log('§WALK_THERE ended why=' + (why || '')); }   // the guidance ends with its route (and its NFC listening)
       if (had || n) console.log('§GO_THERE_DESC shown=0 why=' + (why || '') + ' meshes_cleared=' + n);
       if (A.markDirty) A.markDirty();
     };
@@ -496,6 +525,36 @@
       }
       return r;
     };
+    // SITE STREAM item 3a: a label read while walking there (the entry viewer/anchor_read.js A.anchorInput hands it here when no pick walk / mission task is open).
+    //   The scan FIXES the point (the walk camera at the scanned element, eye height on its storey: NL rule 6), nothing is posted; the voice says where (QR SIGNPOST rule 5).
+    function _known(id) {
+      var r = A.dbQuery("SELECT m.element_name, m.storey, t.center_x, t.center_y, t.center_z FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.guid = ?", [id]);
+      if (!r || !r.length || !_num(r[0][2]) || !_num(r[0][3])) return null;
+      return { name: _s(r[0][0]).replace(/\s*\[.*\]\s*$/, '').replace(/:\d+$/, ''), storey: r[0][1], x: r[0][2], y: r[0][3], z: _num(r[0][4]) ? r[0][4] : 0 };
+    }
+    function _fixPoint(pt) {
+      if (!pt || !A.camera || !A.ifc2three) return false;
+      if (A.cacheStoreyLevels && !(A.walkStoreyLevels && A.walkStoreyLevels.length)) A.cacheStoreyLevels();
+      var lv = (A.walkStoreyLevels || []).filter(function (l) { return pt.storey != null && l.storey === pt.storey; })[0], z = lv ? lv.floorZ : pt.z;
+      var p3 = A.ifc2three(pt.x, pt.y, z); A.camera.position.set(p3.x, p3.y + (A.WALK_EYE_HEIGHT || 1.6), p3.z);
+      if (A.markDirty) A.markDirty(); return true;
+    }
+    A.walkThereAnchor = function (id, via) {
+      var wt = A._walkThere; if (!wt) return false;
+      var r = signpostAnchor(wt.steps, wt.idx, id, _known), T = wt.steps.filter(function (x) { return x.kind !== 'room'; }), lines = [], moved = false;
+      if (r.kind === 'refused') lines.push(_msg('pick_label_unknown'));
+      else {
+        moved = _fixPoint(r.point);
+        lines.push(fill(_msg('walk_at_place'), { place: r.place }));
+        wt.idx = r.idx;   // ONE owner of the cue index: the pure signpostAnchor (unchanged when off the route)
+        if (r.kind === 'on') { var nx = T[r.idx]; if (nx && nx.kind !== 'clash' && nx.text) lines.push(nx.text); }
+        else lines.push(fill(_msg('pick_still_out'), { n: r.n_m }));
+      }
+      console.log('§WALK_THERE_ANCHOR kind=' + r.kind + ' via=' + via + ' idx=' + r.from + '->' + r.idx + (r.kind === 'off' ? ' n_m=' + r.n_m : '') + ' moved=' + moved + ' said=' + JSON.stringify(lines));
+      if (A.talkSay) A.talkSay(lines.join(' '));
+      return r.kind !== 'refused';
+    };
+    A.walkThereAnchor.active = function () { return !!A._walkThere; };
     console.log('§GO_THERE_READY');
   }
 
