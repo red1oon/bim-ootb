@@ -10,8 +10,9 @@
   var LAYER = 'DXF2BIM-MARK';
   var K = { mm: 0.001, cm: 0.01, m: 1, 'in': 0.0254, ft: 0.3048 };
   // §L56 falsifier switch: DXF_NO_SCHED_SILL_ONLY=1 (env / page global) = a window schedule entry without a height is malformed, as before
+  function noKind() { return (typeof process === 'object' && process.env && process.env.DXF_NO_KIND === '1') || (typeof self !== 'undefined' && !!self.DXF_NO_KIND); }   // §L58 falsifier switch
   function noSillOnly() { return (typeof process === 'object' && process.env && process.env.DXF_NO_SCHED_SILL_ONLY === '1') || (typeof self !== 'undefined' && !!self.DXF_NO_SCHED_SILL_ONLY); }
-  var SINGLE = ['SET', 'VIEW', 'NAME', 'UNITS', 'LEVEL', 'FACE', 'HAXIS', 'REGION', 'ROOF', 'PITCH', 'HEADFRAME', 'CUT', 'SCOPE', 'FRAME', 'WALLMIN', 'PLANE', 'SHEETNO', 'STAIR', 'GABLEWINDOW'], MULTI = ['GRIDX', 'GRIDY', 'GRIDH', 'GRIDA', 'Z', 'EXCLUDE', 'OPENING', 'LABEL', 'SCHEDULE', 'TAG', 'ALLOWANCE', 'WALLTOP', 'LAYER', 'BODYZ', 'SIZE', 'DEFAULT', 'ACCEPT', 'FIXTURE'];
+  var SINGLE = ['SET', 'VIEW', 'NAME', 'UNITS', 'LEVEL', 'FACE', 'HAXIS', 'REGION', 'ROOF', 'PITCH', 'HEADFRAME', 'CUT', 'SCOPE', 'FRAME', 'WALLMIN', 'PLANE', 'SHEETNO', 'STAIR', 'GABLEWINDOW'], MULTI = ['GRIDX', 'GRIDY', 'GRIDH', 'GRIDA', 'Z', 'EXCLUDE', 'OPENING', 'LABEL', 'SCHEDULE', 'TAG', 'ALLOWANCE', 'WALLTOP', 'LAYER', 'BODYZ', 'SIZE', 'DEFAULT', 'ACCEPT', 'FIXTURE', 'KIND'];
   var NEED = { DRAWING: ['SET', 'VIEW', 'UNITS'], PLAN: ['SET', 'VIEW', 'LEVEL', 'UNITS'], ELEV: ['SET', 'VIEW', 'FACE', 'HAXIS', 'UNITS'], ROOF: ['SET', 'VIEW', 'LEVEL', 'UNITS', 'ROOF'], SECTION: ['SET', 'VIEW', 'UNITS', 'HAXIS', 'CUT'] };   // ROOF view: lane spec L2.3 D1; SECTION: L1.4 F5
 
   // bim-ootb lane spec L4.2: @LAYER=<name>,<type> - the rule types the reader of each view accepts (+ dims / grid: qualify settings, 'ignore' for the readers)
@@ -38,7 +39,7 @@
   }
 
   function describe(marks) {
-    var d = { gridsX: {}, gridsY: {}, gridsH: {}, gridsA: {}, zs: [], excludes: [], openings: [], labels: [], schedule: [], bodyz: [], tags: [], allowance: {}, walltop: [], walltop_walls: [], sizes: [], defaults: [], fixtures: [], by: {} }, errors = [];
+    var d = { gridsX: {}, gridsY: {}, gridsH: {}, gridsA: {}, zs: [], excludes: [], openings: [], labels: [], schedule: [], bodyz: [], tags: [], allowance: {}, walltop: [], walltop_walls: [], sizes: [], defaults: [], fixtures: [], kinds: [], by: {} }, errors = [];
     marks.forEach(function (m) {
       // lane spec L2.7 (5): @BY=model|user is a SUFFIX in the same TEXT and qualifies only that TEXT's marking; none -> 'file'
       var raw = m.raw, by = 'file', nBy = (raw.match(/@BY=/g) || []).length;
@@ -165,6 +166,12 @@
         var L0 = d.layers || (d.layers = []), ld = L0.find(function (q) { return q.layer === ln; });
         if (ld && ld.type !== lt) { errors.push(err('MARK:conflict', '@LAYER ' + ln + ' has two types: ' + ld.type + ' / ' + lt, { handle: m.handle })); return; }
         if (!ld) L0.push({ layer: ln, type: lt, by: by, handle: m.handle });
+      } else if (key === 'KIND') {                                                          // §L58: @KIND=handle:<h>,<door|window> = the user states an opening's kind
+        var kp = val.split(','), kh = (kp[0] || '').trim(), kk = (kp[1] || '').trim();
+        if (noKind() || kp.length !== 2 || !/^handle:[0-9A-Fa-f]+$/.test(kh) || (kk !== 'door' && kk !== 'window')) { errors.push(err('MARK:malformed', '@KIND needs handle:<h>,door|window: ' + val, { handle: m.handle })); return; }
+        kh = kh.slice(7).toUpperCase(); var kd = d.kinds.find(function (q) { return q.handle === kh; });
+        if (kd && kd.kind !== kk) { errors.push(err('MARK:conflict', '@KIND handle:' + kh + ' has two kinds', { handle: m.handle })); return; }
+        if (!kd) d.kinds.push({ handle: kh, kind: kk, by: by });
       } else if (key === 'WALLTOP') {                                                      // L2.3 D3: user-stated convention, never a default
         var wp = val.split(','), wl = Number(wp[0]);
         if (/^handle:/.test(wp[0])) {                                                       // L2.6 A: per-wall top, @WALLTOP=handle:<h>,<z_top_m>
