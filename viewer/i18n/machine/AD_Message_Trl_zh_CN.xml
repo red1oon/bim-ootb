@@ -4119,4 +4119,8 @@ CPM 只读取拖动产生的日期 — 从不更改日期。</value>
   <value column="MsgText" original="{task} held back by {by}">{task} held back by {by}</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001256" trl="N">
+  <value column="MsgText" original="⇄ Swap places with">⇄ Swap places with</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

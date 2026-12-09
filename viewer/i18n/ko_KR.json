@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ko_KR.xml"
   ],
-  "rows": 1180,
+  "rows": 1181,
   "translated": 1051,
-  "untranslated": 129
+  "untranslated": 130
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1192,10 +1192,11 @@
   "tm_swap_blocked": "Cannot swap — {task} must still follow {by}",
   "tm_swap_overlap": "Cannot swap — these two bars run at the same time",
   "tm_swapped": "Swapped: {first} now before {second}",
-  "tm_swap_clamped": "{task} held back by {by}"
+  "tm_swap_clamped": "{task} held back by {by}",
+  "tm_swap_with": "⇄ Swap places with"
  },
  "tables": {
-  "AD_Message": 1027,
+  "AD_Message": 1028,
   "BIM_Element": 153
  },
  "terms": [

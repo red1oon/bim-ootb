@@ -4119,4 +4119,8 @@ CPM은 드래그로 생긴 날짜를 읽기만 하며 날짜를 바꾸지 않습
   <value column="MsgText" original="{task} held back by {by}">{task} held back by {by}</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001256" trl="N">
+  <value column="MsgText" original="⇄ Swap places with">⇄ Swap places with</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

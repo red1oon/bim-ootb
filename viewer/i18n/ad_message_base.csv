@@ -1035,3 +1035,4 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001253,tm_swap_overlap,Cannot swap — these two bars run at the same time,I
 1001254,tm_swapped,Swapped: {first} now before {second},I
 1001255,tm_swap_clamped,{task} held back by {by},I
+1001256,tm_swap_with,⇄ Swap places with,I

@@ -4119,4 +4119,8 @@ CPM membaca tanggal hasil seretan — tidak pernah mengubahnya.</value>
   <value column="MsgText" original="{task} held back by {by}">{task} held back by {by}</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001256" trl="N">
+  <value column="MsgText" original="⇄ Swap places with">⇄ Swap places with</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>
