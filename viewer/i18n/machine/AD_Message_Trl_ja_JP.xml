@@ -4171,4 +4171,8 @@ CPM はドラッグで生じた日付を読むだけで、日付を変更する�
   <value column="MsgText" original="You are at {place}.">You are at {place}.</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001258" trl="N">
+  <value column="MsgText" original="Scan a label">Scan a label</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

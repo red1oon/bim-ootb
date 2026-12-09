@@ -1048,3 +1048,4 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001184,pick_abl,Aisle {a} · {r} · {b},I
 1001185,pick_abl_level,Aisle {a} · {r} · {b} · Level {l},I
 1001257,walk_at_place,You are at {place}.,I
+1001258,ui_walk_scan,Scan a label,I
