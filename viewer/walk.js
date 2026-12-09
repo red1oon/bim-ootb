@@ -118,6 +118,8 @@ function setupWalk(A) {
     // Lock walk mode IMMEDIATELY — prevents render loop controls.update() from
     // overwriting the door-facing camera quaternion before device orientation kicks in
     A.walkModeActive = true;
+    // item 3b (prompts/NLP_GUIDED_CATEGORIES.md): the model's tag elements light up when near and in view — the module is loaded only when this model HAS tags (tools/tag_elements_patch.js)
+    if (A.lazy && !A.tagLitTick) { try { var _tg = A.dbQuery("SELECT 1 FROM elements_meta WHERE guid GLOB 'BIMTAG_*' LIMIT 1"); if (_tg && _tg.length) A.lazy('taglit').catch(function(e) { console.log('§TAG_LIT load failed ' + (e && e.message)); }); } catch (e) { /* no tags */ } }
     // §WALK_XRAY_AUTO (bim-compiler MOBILE_PERF §P5 F1): walking = seeing through walls. Turn X-Ray on if nothing is on;
     // the user turns it off from the menu (Inspect → X-Ray / Bbox). Restored at stop unless the user chose during the walk.
     var _ghostOn = typeof window.ghostXrayOn === 'function' && window.ghostXrayOn();

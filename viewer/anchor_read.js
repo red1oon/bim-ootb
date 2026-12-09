@@ -10,6 +10,7 @@
 //   AnchorRead.reader(name, adapter) an external reader (UHF RFID); adapter.start(feed) calls feed(id). adapter.simulated = true marks a POC stand-in in every line it causes.
 //   AnchorRead.stop()               stops every reader this module started.
 //   setupAnchorRead(A) -> A.anchorInput(raw, via): hand the id to the walk that is open — a pick walk first, then a site mission's current task, then walk there (a signpost), else none.
+//     A tag element's own id (BIMTAG_*, item 3b) is first resolved to the element it marks (its BIMOOTB_Tag.Marks row).
 (function () {
   'use strict';
   var log = function (m) { console.log(m); };
@@ -87,11 +88,13 @@
   // THE entry. Order = which walk is open: a pick walk (its gate decides: target / another bin / refused), else a site mission's current task (its arrival rule), else none.
   window.setupAnchorRead = function (A) {
     A.anchorInput = function (raw, via, simulated) {
-      var id = typeof raw === 'string' ? raw : String(raw == null ? '' : raw), to = 'none', ok = false;
+      var id = typeof raw === 'string' ? raw : String(raw == null ? '' : raw), to = 'none', ok = false, tag = false;
+      // item 3b: a tag element of the model (tools/tag_elements_patch.js, guid BIMTAG_*) is resolved to the element it MARKS, so every walk sees an id it already knows (a bound query: the payload is data, never SQL)
+      if (/^BIMTAG_/.test(id) && typeof A.dbQuery === 'function') { try { var mk = A.dbQuery("SELECT value FROM element_pset_common WHERE guid = ? AND pset = 'BIMOOTB_Tag' AND name = 'Marks'", [id]); if (mk && mk.length && mk[0][0]) { id = String(mk[0][0]); tag = true; } } catch (e) { /* no tag table in this model */ } }
       if (window.WHWalk && typeof window.WHWalk.isOpen === 'function' && window.WHWalk.isOpen() && window.WHWalk.scanInput) { to = 'pick'; ok = window.WHWalk.scanInput(id, via) === true; }
       else if (typeof A.missionAnchor === 'function' && A.missionAnchor.active && A.missionAnchor.active()) { to = 'mission'; ok = A.missionAnchor(id, via) === true; }
       else if (typeof A.walkThereAnchor === 'function' && A.walkThereAnchor.active && A.walkThereAnchor.active()) { to = 'walk'; ok = A.walkThereAnchor(id, via) === true; }   // item 3a: a signpost on the walk-there route
-      log('§ANCHOR_IN via=' + via + ' to=' + to + ' ok=' + ok + ' len=' + id.length + (simulated ? ' simulated=true' : ''));
+      log('§ANCHOR_IN via=' + via + ' to=' + to + ' ok=' + ok + ' len=' + id.length + (tag ? ' tag=1' : '') + (simulated ? ' simulated=true' : ''));
       return ok;
     };
     window.AnchorRead._feed = function (id, via, sim) { return A.anchorInput(id, via, sim); };

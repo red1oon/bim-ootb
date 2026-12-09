@@ -386,9 +386,10 @@
         var kind = _s(r[1]); if (/^COMPILED$/i.test(kind)) return null;
         return { number: _s(r[0]) || null, kind: kind || null };
       }
+      // a tag element (BIMTAG_*, item 3b) is never a landmark: it MARKS an element, and that element is the landmark
       function namedNear(p, radius) {
         var rows = _q('SELECT m.guid, m.element_name, m.ifc_class, t.center_x, t.center_y, t.center_z, t.bbox_x, t.bbox_y, t.bbox_z FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid ' +
-          "WHERE m.element_name IS NOT NULL AND m.element_name <> '' AND ABS(t.center_x - ?) <= ? + t.bbox_x / 2 AND ABS(t.center_y - ?) <= ? + t.bbox_y / 2 AND ABS(t.center_z - ?) <= ? + t.bbox_z / 2",
+          "WHERE m.element_name IS NOT NULL AND m.element_name <> '' AND m.guid NOT GLOB 'BIMTAG_*' AND ABS(t.center_x - ?) <= ? + t.bbox_x / 2 AND ABS(t.center_y - ?) <= ? + t.bbox_y / 2 AND ABS(t.center_z - ?) <= ? + t.bbox_z / 2",
           [p.x, radius, p.y, radius, p.z, radius]);
         return rows.filter(function (r) { return exclude.indexOf(r[0]) < 0; }).map(function (r) {
           return { guid: r[0], name: (typeof A.friendlyName === 'function') ? A.friendlyName(r[1], r[2]) : r[1],
