@@ -1513,11 +1513,18 @@ async function initViewer() {
   // Next moves ADD ROWS here, never a second loader.
   var _LAZY = {
     cpe: { src: ['cinema_path_editor.js?v=84efc4be'], ready: function() { return !!(APP.cinemaPathEditor && APP.cinemaPathEditor.open); } },
-    tasks: { src: ['route_line.js?v=f5a22eca', 'task_arrival.js?v=c730e031', 'task_form.js?v=b96f6ead', 'task_mission.js?v=216c7329'],
+    // SHARD (prompts/NLP_GUIDED_CATEGORIES.md "SHARD", owner 2026-12-09): `tasks` = the shared mission loader (any walk); the site mission's own arrival rule + task card (`sitetasks`) load only for a site
+    // mission (viewer/task_mission.js loadMission), never for a pick mission
+    tasks: { src: ['route_line.js?v=f5a22eca', 'task_mission.js?v=39598bcd'],
       init: function() { window.setupRouteLine(APP); window.setupTaskMission(APP); }, ready: function() { return !!(APP.loadMission && APP.drawRoutePoints); } },
+    sitetasks: { src: ['task_arrival.js?v=c730e031', 'task_form.js?v=b96f6ead'], ready: function() { return !!(window.TaskArrival && window.TaskForm); } },
+    // SHARD: the WAREHOUSE shard - the pick walk (route verb + lens). Boot keeps only its data gate (viewer/panels.js §WH_GATE, one query); loaded through APP.shard('warehouse', why) on the pill's tap,
+    // a pick mission (task_mission.js / HQ's prepare, mission_processor.js) or the Menu's "Do you want to start picking?" yes. A model without bins never requests it.
+    warehouse: { src: ['wh_route.js?v=b5380206', 'wh_walk.js?v=f2ac9f23'],
+      init: function() { window.WHWalk.init(APP); if (APP._pickOnStep) window.WHWalk.onStep = APP._pickOnStep; }, ready: function() { return !!(window.WHRoute && window.WHWalk && window.WHWalk.toggle); } },
     // WO-25: the desktop processor (Find › ERP › "Prepare site mission"); desktop only (phoneGroup hq), never requested at boot
     // WO-28: the same row also carries the site-progress fold (erp/site_progress.js) and its view (the Find "Show site progress" toggle)
-    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=0986eb94', '../erp/ledger_core.js?v=b7e05be4', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=f27fafab', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=545b5fad', 'site_progress_view.js?v=138aacdf'],
+    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=0986eb94', '../erp/ledger_core.js?v=b7e05be4', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=f27fafab', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=c26be2c5', 'site_progress_view.js?v=138aacdf'],
       init: function() { window.setupRequestLedger(APP); window.setupMissionProcessor(APP); window.setupSiteProgressView(APP); }, ready: function() { return !!(APP.prepareMission && APP.requestLedger && window.RequestChanged && window.AdSiteTaskOverlay && window.SiteProgress && APP.siteProgressToggle); } },
     // PICK AS A MISSION (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION"): the ERP's own model layer (Inventory Move save + Complete = erp/model_movement.js) for HQ's pick draft / report apply; desktop only (phoneGroup hq),
     // + the posting chain (model_post/doc_poster/model_cost/post_resolver): the Complete posts immediately where AD_SysConfig CLIENT_ACCOUNTING = 'I' (DocumentEngine.java:349), as the ERP page's Complete does.
@@ -1560,4 +1567,20 @@ async function initViewer() {
     return _lazyP[name];
   };
   APP.lazy.rows = _LAZY;   // the table itself (W-LAZY-ROWS adds a fixture row; new modules add rows in _LAZY above)
+  // SHARD (prompts/NLP_GUIDED_CATEGORIES.md "SHARD"): a walk's shard is a lazy row loaded through the SAME loader; this only says which shard, why, and what it cost the tab (the files' decoded bytes as the
+  // browser reports them to a PerformanceObserver - it sees entries even when the resource-timing buffer is full - and the heap after). Once per shard per page: `§SHARD load=<row> why=<pill|mission|menu> bytes=`.
+  var _shardLogged = {};
+  APP.shard = function(name, why) {
+    var row = _LAZY[name]; if (!row) return Promise.reject(new Error('§SHARD unknown ' + name));
+    if (row.ready() && (!row.init || row._inited)) return Promise.resolve(true);
+    var seen = {}, obs = null, names = row.src.map(function(s) { return s.split('?')[0].split('/').pop(); });
+    try { obs = new PerformanceObserver(function(l) { l.getEntries().forEach(function(e) { var f = String(e.name).split('?')[0].split('/').pop(); if (names.indexOf(f) >= 0) seen[f] = e.decodedBodySize || e.encodedBodySize || 0; }); }); obs.observe({ type: 'resource', buffered: false }); } catch (e) { obs = null; }
+    return APP.lazy(name).then(function(v) {
+      return new Promise(function(res) { var n = 0; (function wait() { if (!obs || Object.keys(seen).length >= names.length || ++n > 40) return res(); setTimeout(wait, 25); })(); }).then(function() {   // the observer's entries arrive as a task after the load
+        if (obs) obs.disconnect();
+        if (!_shardLogged[name]) { _shardLogged[name] = true; var b = 0; Object.keys(seen).forEach(function(k) { b += seen[k]; });
+          console.log('§SHARD load=' + name + ' why=' + (why || 'call') + ' bytes=' + b + ' files=' + Object.keys(seen).length + '/' + names.length + ' heapMB=' + (performance.memory ? (performance.memory.usedJSHeapSize / 1048576).toFixed(1) : 'n/a')); }
+        return v; }); },
+      function(e) { if (obs) obs.disconnect(); throw e; });
+  };
 }

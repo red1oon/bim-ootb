@@ -1062,7 +1062,7 @@ function _desk(i) {
 <script src="../common/help/help_grammar.js?v=1f6eeb69" onerror="console.warn('§LOAD_FAIL help_grammar.js')"></script>
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§LOAD_FAIL help_panel.js')"></script>
-<script src="scene.js?v=f18e0e8e" onerror="console.warn('§LOAD_FAIL scene.js')"></script>
+<script src="scene.js?v=7d57fe1a" onerror="console.warn('§LOAD_FAIL scene.js')"></script>
 <script src="panel_nav.js?v=4d42aec1" onerror="console.warn('§LOAD_FAIL panel_nav.js')"></script>
 <script src="helpers.js?v=c7b8e932" onerror="console.warn('§LOAD_FAIL helpers.js')"></script>
 <script src="silhouette_refine.js?v=a2cf39cf" onerror="console.warn('§LOAD_FAIL silhouette_refine.js')"></script>
@@ -1072,7 +1072,7 @@ function _desk(i) {
 <script src="streaming.js?v=443c6f6b" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
 <script src="dlod.js?v=55a1c81e" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
 <script src="lod400_upgrade.js?v=6f9d8745" onerror="console.warn('§LOAD_FAIL lod400_upgrade.js')"></script>
-<script src="panels.js?v=73c61e70" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
+<script src="panels.js?v=2039a8e6" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
 <script src="tools.js?v=822bd85e" onerror="console.warn('§LOAD_FAIL tools.js')"></script>
 <script src="picking.js?v=5d4ad557" onerror="console.warn('§LOAD_FAIL picking.js')"></script>
 <script src="hover_name.js?v=9e09462a" onerror="console.warn('§LOAD_FAIL hover_name.js — hover-name disabled')"></script>
@@ -1119,11 +1119,8 @@ function _desk(i) {
 <!-- IFC export (prompts/VIEWER_IFC_EXPORT_BY_DISCIPLINE.md (b)): the Modeller's proven writer + reader (modeller/lod, UMD, no DOM) and the adapter that feeds them the open building -->
 <script>_desk(15)</script>
 <script src="walk.js?v=bb5d3e83" onerror="console.warn('§LOAD_FAIL walk.js')"></script>
-<!-- SPATIAL_PICKING_SPEC §S-2..§S-5 — the warehouse pick-walk addon: wh_route.js (UMD of bim-compiler
-     build/erp/wh_route.js, the pure §S-2 route verb) + wh_walk.js (the data-gated lens; lazy-loads
-     ../erp/erp_engine.js + ../erp/ad_docfsm.js + ../erp/ad_seed.db only when opened). -->
-<script src="wh_route.js?v=b5380206" onerror="console.warn('§LOAD_FAIL wh_route.js — pick walk disabled')"></script>
-<script src="wh_walk.js?v=02211cef" onerror="console.warn('§LOAD_FAIL wh_walk.js — pick walk disabled')"></script>
+<!-- SPATIAL_PICKING_SPEC §S-2..§S-5 — the warehouse pick walk (wh_route.js + wh_walk.js) is the lazy row `warehouse` of main.js (prompts/NLP_GUIDED_CATEGORIES.md "SHARD"):
+     loaded on the pill's tap, a pick mission or the Menu's yes; boot keeps only its data gate (viewer/panels.js §WH_GATE). -->
 <!-- navigate.js lazy-loaded on demand by main.js A.loadNavigate() -->
 <script src="city.js?v=e9d25054"></script>
 <script src="rates.js?v=edfb8f13"></script>

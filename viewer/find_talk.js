@@ -721,7 +721,7 @@
       return { ok: true, name: a.name || id, consequence: a.consequence || 'safe' };
     }
     function menuRail() { return (A.railOnScreen ? A.railOnScreen() : []).map(function (a) { return { id: a.id, name: a.name || a.id, consequence: a.consequence || 'safe', members: A.railMembers ? A.railMembers(a.id) : [] }; }); }
-    function menuRun(id) { if (id === 'find') { showMenu(); return { ok: true }; } if (A._pillRun) A._pillRun(id); return { ok: !!A._pillRun }; }   // Find is already the Menu's own panel: kept open in Ask mode
+    function menuRun(id) { if (id === 'find') { showMenu(); return { ok: true }; } if (A._pillRun) A._pillRun(id, 'menu'); return { ok: !!A._pillRun }; }   // via 'menu': a pill that loads a shard says why (SHARD)   // Find is already the Menu's own panel: kept open in Ask mode
     // ── PICK (page part): the pick walk's OWN state (viewer/wh_walk.js W = WHWalk._state); nothing about stock is decided here ──
     function pickW() { var WH = W.WHWalk; return WH && WH.isOpen && WH.isOpen() && WH._state && WH._state.steps && WH._state.steps.length ? WH : null; }
     var binMemo = null;
@@ -780,7 +780,8 @@
     // P3 (prompts/NLP_GUIDED_CATEGORIES.md "P3 build spec"): the cue (viewer/hud_cue.js) reports the steps passed and the arrival; the voice says them while it listens with the speaker on
     A._walkThereStep = function (lines) { var ok = A.talkSay ? A.talkSay(lines.join(' ')) : false; console.log('§WALK_THERE_SAY spoken=' + ok + ' ' + JSON.stringify(lines)); };
     A._walkThereArrived = function () { var t = F.arrived(); if (!t) return; var ok = !!(vc && listening() && spk() && vc.confirmAsk(t.confirm, t.text)); console.log('§WALK_THERE_ARRIVED spoken=' + ok + ' ' + JSON.stringify(t.text)); };
-    if (W.WHWalk) W.WHWalk.onStep = function () { var t = F.stepLine(); if (t) { var ok = A.talkSay ? A.talkSay(t) : false; console.log('§PICK_TALK step spoken=' + ok + ' ' + JSON.stringify(t)); } };   // PICK: the step line when the walk moves on by itself (start, a finger confirm); quiet when a Talk turn moved it (F.stepLine)
+    A._pickOnStep = function () { var t = F.stepLine(); if (t) { var ok = A.talkSay ? A.talkSay(t) : false; console.log('§PICK_TALK step spoken=' + ok + ' ' + JSON.stringify(t)); } };   // PICK: the step line when the walk moves on by itself (start, a finger confirm); quiet when a Talk turn moved it (F.stepLine)
+    if (W.WHWalk) W.WHWalk.onStep = A._pickOnStep;   // SHARD: the walk is a lazy row; when it loads after this mount, its row's init hands it A._pickOnStep (viewer/main.js `warehouse`)
     A.talkSay = function (text) { if (vc && listening() && spk() && !F.running()) { vc.speak(text); return true; } return false; };
     function attachHold() { if (!pill.__hold && W.NLVoice && W.NLVoice.holdToTalk) pill.__hold = W.NLVoice.holdToTalk(pill, { get: function () { return vc; }, ensure: ensure }); }   // NL_VOICE Part D D7: press cuts the speech, hold listens, release sends
     spkEl.addEventListener('click', function (e) { e.stopPropagation(); try { W.localStorage.setItem('bim_nl_speaker_v1', spk() ? 'off' : 'on'); } catch (x) { /* private mode */ } paintSpk(); if (vc && !spk()) vc.walk([]); });

@@ -37,7 +37,7 @@ const URLV = (base) => base + '/viewer/viewer.html?db=../buildings/warehouse_gar
 async function viewer(ctx, base) {
   const pg = await ctx.newPage(), logs = [], reqs = []; pg.on('request', r => reqs.push(r.url())); pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => logs.push('PAGEERR ' + e.message)); pg.on('dialog', d => d.dismiss().catch(() => {}));
   await pg.goto(URLV(base), { waitUntil: 'domcontentloaded', timeout: 180000 });
-  let ready = false; for (let i = 0; i < 400 && !ready; i++) { await sleep(300); ready = await pg.evaluate(() => !!(window.APP && APP.db && APP.dbQuery && APP._SQL && window.ProjOrderState && APP.lazy && window.WHWalk && window.WHRoute && WHWalk._state.gate)).catch(() => false); }
+  let ready = false; for (let i = 0; i < 400 && !ready; i++) { await sleep(300); ready = await pg.evaluate(() => !!(window.APP && APP.db && APP.dbQuery && APP._SQL && window.ProjOrderState && APP.lazy && APP._whGate === true)).catch(() => false); }
   return { pg, logs, ready, reqs };
 }
 
