@@ -238,7 +238,7 @@ async function initViewer() {
         'find_ask_grammar.js?v=435e6745',
         'find_ask.js?v=ab39000a',
         '../common/talk/talk_core.js?v=35cf8270',
-        'find_talk.js?v=4874b36c',
+        'find_talk.js?v=33271d6d',
         'nf_ui_history.js?v=cdb3cfaa',
         'nf_tree_lens.js?v=adc7e21d',
         'route_line.js?v=f5a22eca',
@@ -1520,8 +1520,8 @@ async function initViewer() {
     sitetasks: { src: ['task_arrival.js?v=c730e031', 'task_form.js?v=b96f6ead'], ready: function() { return !!(window.TaskArrival && window.TaskForm); } },
     // SHARD: the WAREHOUSE shard - the pick walk (route verb + lens). Boot keeps only its data gate (viewer/panels.js §WH_GATE, one query); loaded through APP.shard('warehouse', why) on the pill's tap,
     // a pick mission (task_mission.js / HQ's prepare, mission_processor.js) or the Menu's "Do you want to start picking?" yes. A model without bins never requests it.
-    warehouse: { src: ['wh_route.js?v=b5380206', 'wh_walk.js?v=f2ac9f23'],
-      init: function() { window.WHWalk.init(APP); if (APP._pickOnStep) window.WHWalk.onStep = APP._pickOnStep; }, ready: function() { return !!(window.WHRoute && window.WHWalk && window.WHWalk.toggle); } },
+    warehouse: { src: ['wh_route.js?v=b282415c', 'wh_walk.js?v=ab3be75b'],
+      init: function() { window.WHWalk.init(APP); if (APP._pickOnStep) window.WHWalk.onStep = APP._pickOnStep; if (APP._pickOnScan) window.WHWalk.onScan = APP._pickOnScan; }, ready: function() { return !!(window.WHRoute && window.WHWalk && window.WHWalk.toggle); } },
     // WO-25: the desktop processor (Find › ERP › "Prepare site mission"); desktop only (phoneGroup hq), never requested at boot
     // WO-28: the same row also carries the site-progress fold (erp/site_progress.js) and its view (the Find "Show site progress" toggle)
     missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=0986eb94', '../erp/ledger_core.js?v=b7e05be4', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=f27fafab', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=c26be2c5', 'site_progress_view.js?v=138aacdf'],

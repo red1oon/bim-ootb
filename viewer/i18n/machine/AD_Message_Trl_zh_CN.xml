@@ -4103,4 +4103,20 @@ CPM 只读取拖动产生的日期 — 从不更改日期。</value>
   <value column="MsgText" original="Pick report sent to HQ: {n} of {of} picked.">Pick report sent to HQ: {n} of {of} picked.</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001180" trl="N">
+  <value column="MsgText" original="Scan the bin, or say yes.">Scan the bin, or say yes.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001181" trl="N">
+  <value column="MsgText" original="You are at bin {bin}.">You are at bin {bin}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001182" trl="N">
+  <value column="MsgText" original="You are still {n} metres out.">You are still {n} metres out.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001183" trl="N">
+  <value column="MsgText" original="That label is not in this model.">That label is not in this model.</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_en_AU.xml"
   ],
-  "rows": 1176,
+  "rows": 1180,
   "translated": 10,
-  "untranslated": 1166
+  "untranslated": 1170
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1188,10 +1188,14 @@
   "pick_prep_done": "Pick mission: {n} stop(s) for Inventory Move {doc}.",
   "pick_prep_err": "Pick mission not made: {why}",
   "pick_none_here": "No pick mission on this device. Open one from Missions.",
-  "pick_sent": "Pick report sent to HQ: {n} of {of} picked."
+  "pick_sent": "Pick report sent to HQ: {n} of {of} picked.",
+  "pick_scan_or_yes": "Scan the bin, or say yes.",
+  "pick_at_bin": "You are at bin {bin}.",
+  "pick_still_out": "You are still {n} metres out.",
+  "pick_label_unknown": "That label is not in this model."
  },
  "tables": {
-  "AD_Message": 1023,
+  "AD_Message": 1027,
   "BIM_Element": 153
  },
  "terms": [
