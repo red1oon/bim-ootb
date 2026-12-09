@@ -2351,6 +2351,34 @@ DXF2BIM-MARK
 1
 @ACCEPT=QF:grid_missing,the first-release rule of this building type (owner),2026-11-23,a scanned Werkplan: dimensioned per room not per wall or opening and with no grid @BY=user
 0
+TEXT
+8
+DXF2BIM-MARK
+10
+182.5
+20
+-1593.2
+30
+0
+40
+150
+1
+@TAG=window,W1010_OGW1088 @BY=user
+0
+TEXT
+8
+DXF2BIM-MARK
+10
+-6000.0
+20
+-1000.0
+30
+0
+40
+150
+1
+@SCHEDULE=W1010_OGW1088,window,1010,,1020 @BY=user
+0
 ENDSEC
 0
 EOF

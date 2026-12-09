@@ -9,7 +9,7 @@ public reference for checking the result yourself.
 |---|---|
 | `plan_eg.dxf` | ground floor (EG): walls, doors, windows, stair, terrace glazing, dimensions |
 | `plan_og.dxf` | upper floor (OG): walls, doors, windows, sanitary fixtures, the open void over the hall (*Luftraum*) and its guard wall |
-| `elev_N/E/S/W.dxf` | the four elevations: wall heights, glazing, levels. Window heights are measured on the scanned elevations (upper-floor windows 1.26 m, sill 1.02 m printed); the two ground-floor corner windows, not visible on any elevation, keep a default 1.20 m |
+| `elev_N/E/S/W.dxf` | the four elevations: wall heights, glazing, levels. Window heights are measured on the scanned elevations (upper-floor windows 1.26 m, sill 1.02 m printed). Three windows whose height could not be measured (the two ground-floor corner windows, not visible on any elevation, and one upper-floor west window) are not drawn there: the plan states their printed sill and no height, so the Modeller fills the height from the house type's default (1.20 m) as a yellow row |
 | `roof.dxf` | roof plan: outline with the measured eave overhang, ridge, pitch 22° |
 
 ## Check it in your browser (about 2 minutes, nothing to install)

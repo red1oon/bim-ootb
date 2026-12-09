@@ -52,7 +52,7 @@ ok('PO2 the top storey runs to its @LEVEL + wall.height (German type ' + WH + ',
 const ops = r => [].concat(...(r.ST || []).map(st => st.after.filter(o => o.op_type === 'DXF_OPENING').map(o => Object.assign({ storey: st.name }, o.params))));
 const op = ops(A), wins = op.filter(o => o.kind === 'window'), wd = wins.filter(o => o.height_source === 'default'), ws = wins.filter(o => o.height_source === 'schedule');
 const S0 = reg.num('window.sill'), H0 = reg.num('window.height');
-ok('PO3 every window has a height: unscheduled ones window.sill ' + S0 + ' / window.height ' + H0 + ' (default), scheduled ones their schedule', wins.length > 0 && wins.every(o => !o.pending_elevation) && wd.every(o => r6(o.sill) === S0 && r6(o.height) === H0) && wd.length + ws.length + wins.filter(o => o.height_source === 'elevation').length === wins.length,
+ok('PO3 every window has a height: unscheduled ones window.sill ' + S0 + ' / window.height ' + H0 + ' (default; §L56 a sill-only entry keeps its stated sill 1.02), scheduled ones their schedule', wins.length > 0 && wins.every(o => !o.pending_elevation) && wd.every(o => r6(o.sill) === (o.sill_source === 'schedule' ? 1.02 : S0) && r6(o.height) === H0) && wd.length + ws.length + wins.filter(o => o.height_source === 'elevation').length === wins.length,
   'windows=' + wins.length + ' default=' + wd.length + ' schedule=' + ws.length + ' sources=' + JSON.stringify(wins.reduce((o, w) => { o[w.height_source] = (o[w.height_source] || 0) + 1; return o; }, {})));
 
 const doors = op.filter(o => o.kind === 'door'), dsrc = doors.reduce((o, d) => { o[d.height_source] = (o[d.height_source] || 0) + 1; return o; }, {});
