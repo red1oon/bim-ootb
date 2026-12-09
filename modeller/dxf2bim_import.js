@@ -143,6 +143,42 @@
   }
 
   // §L55 falsifier switch: DXF_NO_PLANONLY=1 (env / page global) = the refusals as before the plan-only path
+  // §L58 the user states an opening's kind (@KIND=handle:<h>,<door|window>): the op is rebuilt as the other kind ON ITS HOST WALL; heights stay pending (then
+  // elevation / schedule, else the resolver's yellow defaults). Returns { ops, switched: [{handle, from, to}], unmatched: [handles], same: [handles] }.
+  function switchKinds(ops, kinds) {
+    var out = ops.slice(), rep = { switched: [], unmatched: [], same: [] };
+    if (!kinds || !kinds.length) return Object.assign({ ops: out }, rep);
+    var walls = {}, cx = 0, cy = 0, nw = 0;
+    out.forEach(function (o) { if (o.op_type === 'DXF_WALL' && o.params.rect) { walls[o.output_guid] = o; var r = o.params.rect; cx += (r[0] + r[2]) / 2; cy += (r[1] + r[3]) / 2; nw++; } });
+    if (nw) { cx /= nw; cy /= nw; }
+    var near = function (a, b) { var d = ((a - b) % 360 + 360) % 360; return Math.min(d, 360 - d) < 1; };
+    kinds.forEach(function (k) {
+      var i = out.findIndex(function (o) { return o.op_type === 'DXF_OPENING' && String(o.params.handle).toUpperCase() === k.handle; });
+      if (i < 0) { rep.unmatched.push(k.handle); return; }
+      var o = out[i], P = o.params, hw = walls[P.host_wall];
+      if (P.kind === k.kind) { rep.same.push(k.handle); return; }
+      if (!hw) { rep.unmatched.push(k.handle); return; }
+      var r = hw.params.rect, xAxis = (r[2] - r[0]) >= (r[3] - r[1]), q = {};
+      Object.keys(P).forEach(function (key) { q[key] = P[key]; });
+      if (k.kind === 'window') {   // door -> window: the gap runs from the hinge along the arc end that lies along the wall
+        var along = [P.swing_start_deg, P.swing_end_deg].filter(function (a) { return xAxis ? (near(a, 0) || near(a, 180)) : (near(a, 90) || near(a, 270)); })[0];
+        var sg = along === undefined ? 1 : Math.round(xAxis ? Math.cos(along * Math.PI / 180) : Math.sin(along * Math.PI / 180)) || 1;
+        var a0 = xAxis ? P.hinge[0] : P.hinge[1], a1 = a0 + sg * P.width, lo = Math.min(a0, a1), hi = Math.max(a0, a1);
+        var bb = xAxis ? [lo, r[1], hi, r[3]] : [r[0], lo, r[2], hi];
+        ['hinge', 'swing_start_deg', 'swing_end_deg', 'parts', 'height_fallback'].forEach(function (key) { delete q[key]; });
+        Object.assign(q, { kind: 'window', centre: [r6((bb[0] + bb[2]) / 2), r6((bb[1] + bb[3]) / 2)], width: r6(P.width), depth: r6(hw.params.thickness), angle_deg: xAxis ? 0 : 90,
+          sill: null, height: null, pending_elevation: true, bbox: bb.map(r6), axis_aligned_bbox: true, members: [{ handle: P.handle, part: P.part || 0 }], kind_source: 'switch', kind_from: 'door' });
+      } else {   // window -> door: hinge at the gap's start on the inside face, the leaf along the wall, swinging inside
+        var b = P.bbox, s0 = xAxis ? b[0] : b[1], f0 = xAxis ? b[1] : b[0], f1 = xAxis ? b[3] : b[2], c = xAxis ? cy : cx, inPlus = c > (f0 + f1) / 2, face = inPlus ? f1 : f0;
+        ['centre', 'depth', 'angle_deg', 'sill', 'bbox', 'axis_aligned_bbox', 'members', 'from_elevation', 'face', 'elev_members'].forEach(function (key) { delete q[key]; });
+        Object.assign(q, { kind: 'door', hinge: xAxis ? [r6(s0), r6(face)] : [r6(face), r6(s0)], width: r6(P.width), height: null, pending_elevation: true, height_fallback: null,
+          swing_start_deg: xAxis ? (inPlus ? 0 : 270) : (inPlus ? 0 : 90), swing_end_deg: xAxis ? (inPlus ? 90 : 360) : (inPlus ? 90 : 180), parts: [], kind_source: 'switch', kind_from: 'window' });
+      }
+      out[i] = { op_type: o.op_type, params: q, input_guids: o.input_guids, output_guid: o.output_guid };
+      rep.switched.push({ handle: k.handle, from: P.kind, to: k.kind });
+    });
+    return Object.assign({ ops: out }, rep);
+  }
   function noPlanOnly() { return (typeof process === 'object' && process.env && process.env.DXF_NO_PLANONLY === '1') || (typeof self !== 'undefined' && self.DXF_NO_PLANONLY); }
   // ---- R1-R4 sheet roles from DXF2BIM-MARK markings only ----
   function readSheet(name, text, hashHex, opts) {
@@ -376,11 +412,11 @@
     var refuse = function (sheet, reason) { R.refused = (R.refused || []).concat([{ sheet: sheet, reason: reason }]); return R; };
     // §L56 a window schedule entry that states its sill and NO height: window.height from the same ONE resolver, yellow (a set with elevations too)
     var SO = null;
-    if (plans.some(function (p) { return (p.desc.schedule || []).some(function (e) { return e.class === 'window' && typeof e.sill === 'number' && typeof e.h !== 'number'; }); })) {
+    if (plans.some(function (p) { return (p.desc.kinds || []).length || (p.desc.schedule || []).some(function (e) { return e.class === 'window' && typeof e.sill === 'number' && typeof e.h !== 'number'; }); })) {   // §L58: a switched kind takes its heights from the same resolver
       var DFs = L.DF || (typeof self !== 'undefined' ? self.Dxf2Defaults : null);
       if (!DFs) return refuse('(set)', 'a window schedule entry without a height needs dxf2defaults.js (not loaded)');
       var sdf = PO ? PO.df : DFs.create(opts.defaultsRef || L.REF, sheets, opts.choices || {});
-      SO = { df: sdf, win: sdf.num('window.height'), n: 0, sheets: {} };
+      SO = { df: sdf, win: sdf.num('window.height'), sill: sdf.num('window.sill'), door: sdf.num('door.height'), n: 0, sheets: {}, used: {}, usedAt: {} };
     }
     var base = plans[0].desc;
     var elevs = [];
@@ -411,19 +447,23 @@
         nxt = Math.min.apply(null, above);
       }
       st.top = nxt;
-      var run = B.run(st.sh.text, MK.withLayers(SET.MAP_PLAN, st.sh.desc), cfgFor(st.sh.desc), exOf(st.sh.desc) ? Object.assign({ exclude: exOf(st.sh.desc) }, deps) : deps); st.exRep = run.report.exclude; st.before = run.ops; st.planGaps = run.report.gaps; st.run_id = run.run_id;
+      var run = B.run(st.sh.text, MK.withLayers(SET.MAP_PLAN, st.sh.desc), cfgFor(st.sh.desc), exOf(st.sh.desc) ? Object.assign({ exclude: exOf(st.sh.desc) }, deps) : deps); st.exRep = run.report.exclude; st.planGaps = run.report.gaps; st.run_id = run.run_id;
+      st.kinds = switchKinds(run.ops, st.sh.desc.kinds); run.ops = st.kinds.ops; st.before = run.ops;   // §L58 the user's @KIND before tags and heights
+      if (st.kinds.switched.length || st.kinds.unmatched.length || st.kinds.same.length) console.log('§DXF-KIND ' + st.sheet + ' switched=' + J(st.kinds.switched) + ' unmatched=' + J(st.kinds.unmatched) + ' same=' + J(st.kinds.same));
       // L2.6 C: the plan's tags label the doors (and, §F8 D24, the windows) before their heights; a door or window no elevation shows takes the scheduled height
       var pd = st.sh.desc, sch = T.scheduleFromDesc(pd, MK.UNITS), ops = run.ops;
       if ((pd.tags || []).length) { var tg = T.applyTags(ops, [{ desc: pd }], MK.UNITS, { snap_tol: CFG.snap_tol, level: st.level }); ops = tg.ops; st.tagged = tg.labelled; }
-      ops = E.applyElevations(ops, elevs.map(function (e) { return { face: e.face, clusters: e.clusters }; }), Object.assign({}, CFG, { wall: Object.assign({ height: r6(nxt - st.level) }, CFG.wall) }), { level: st.level, hashHex: hashHex, schedule: Object.keys(sch).length ? sch : null, defaultWindow: PO ? { sill: PO.sill, height: PO.win } : null, defaultWindowHeight: SO ? SO.win : null }).ops;
+      ops = E.applyElevations(ops, elevs.map(function (e) { return { face: e.face, clusters: e.clusters }; }), Object.assign({}, CFG, { wall: Object.assign({ height: r6(nxt - st.level) }, CFG.wall) }), { level: st.level, hashHex: hashHex, schedule: Object.keys(sch).length ? sch : null, defaultWindow: PO ? { sill: PO.sill, height: PO.win } : null, defaultWindowHeight: SO ? SO.win : null, defaultWindowSwitch: SO ? { sill: SO.sill, height: SO.win } : null }).ops;
       var dWin = ops.filter(function (o) { return o.op_type === 'DXF_OPENING' && o.params.height_source === 'default' && o.params.kind === 'window'; });
       if (PO && dWin.length) { PO.used['window.height'] = 1; if (dWin.some(function (o) { return o.params.sill_source !== 'schedule'; })) PO.used['window.sill'] = 1; }
+      if (SO) dWin.filter(function (o) { return o.params.kind_source === 'switch'; }).forEach(function () { SO.used['window.sill'] = SO.used['window.height'] = 1; SO.usedAt['window.sill'] = SO.usedAt['window.height'] = st.sheet; });   // §L58
       if (SO) { var nso = dWin.filter(function (o) { return o.params.sill_source === 'schedule'; }).length; if (nso) { SO.n += nso; SO.sheets[st.sheet] = nso; console.log('§DXF-SCHED-SILL ' + st.sheet + ' windows=' + nso + ' sill=schedule height=window.height ' + SO.win + ' (' + SO.df.source('window.height') + ')'); } }
       // §L55 item 5: a lower storey's walls stop synth.slab.thickness under the next @LEVEL (the slab above sits on them); the top storey's run wall.height
       if (PO && ST[si + 1]) PO.used['synth.slab.thickness'] = 1;
       ops = E.applyWallHeights(ops, elevs.map(function (e) { return { face: e.face, walls: e.walls }; }), CFG, { level: st.level, defaultWall: PO ? r6(nxt - st.level - (ST[si + 1] ? PO.slab : 0)) : null }).ops;
-      var dh = E.applyDoorHeights(ops, elevs.map(function (e) { return { face: e.face, doors: e.doors }; }), CFG, { level: st.level, walls0: st.before, schedule: Object.keys(sch).length ? sch : null, schedule_head_frame: typeof pd.headframe === 'number' ? r6(pd.headframe * MK.UNITS[pd.units]) : C.CASING, defaultDoor: PO ? PO.door : null });   // L38: a set may state its own head frame; §L55 plan-only door.height
+      var dh = E.applyDoorHeights(ops, elevs.map(function (e) { return { face: e.face, doors: e.doors }; }), CFG, { level: st.level, walls0: st.before, schedule: Object.keys(sch).length ? sch : null, schedule_head_frame: typeof pd.headframe === 'number' ? r6(pd.headframe * MK.UNITS[pd.units]) : C.CASING, defaultDoor: PO ? PO.door : null, defaultDoorSwitch: SO ? SO.door : null });   // L38: a set may state its own head frame; §L55 plan-only door.height
       ops = dh.ops; st.doorRep = dh.report; if (PO && dh.report.dflt) PO.used['door.height'] = 1;
+      if (SO && dh.report.switched_dflt) { SO.used['door.height'] = 1; SO.usedAt['door.height'] = st.sheet; }   // §L58 a switched door: door.height yellow
       st.after = ops;
     }
     R.ST = ST;
@@ -676,10 +716,17 @@
       qg.push({ sheet: Object.keys(SO.sheets).sort()[0], shape: 'openings', code: 'GAP:heights_defaulted', setting: 'window.height', value: SO.win, source: SO.df.source('window.height'), building_type: SO.df.type(), count: SO.n,
         reason: SO.n + ' window(s) no elevation shows: the schedule states the sill (read), no height: window.height = ' + SO.win + ' m (' + SO.df.source('window.height') + ', ' + SO.df.type() + ': ' + (srow ? srow.basis_in_force : '') + ')' });
     }
+    if (SO) Object.keys(SO.used).sort().forEach(function (k) {   // §L58 one yellow advisory per height default a switched kind used (not already listed)
+      if ((PO && PO.used[k]) || (k === 'window.height' && SO.n && !(PO && PO.used['window.height']))) return;
+      var krow = SO.df.table().filter(function (t) { return t.key === k; })[0], v = SO.df.num(k);
+      qg.push({ sheet: SO.usedAt[k], shape: 'openings', code: 'GAP:heights_defaulted', setting: k, value: v, source: SO.df.source(k), building_type: SO.df.type(),
+        reason: 'an opening whose kind you switched (@KIND) and that no elevation or schedule sizes: ' + k + ' = ' + v + ' m (' + SO.df.source(k) + ', ' + SO.df.type() + ': ' + (krow ? krow.basis_in_force : '') + ')' });
+    });
+    ST.forEach(function (st) { (st.kinds && st.kinds.unmatched || []).forEach(function (h) { qg.push({ sheet: st.sheet, shape: 'openings', code: 'GAP:kind_unmatched', handles: [h], reason: '@KIND=handle:' + h + ' reads no opening with a host wall on this sheet: nothing switched' }); }); });   // §L58
     R.yellowWindows = SO ? SO.n : 0;
     if (R.roofForm) { R.roofForm.gaps.forEach(function (x) { qg.push(Object.assign({ sheet: roofSh.name, shape: 'roof' }, pick(x))); }); if (typeof gwWin !== 'undefined' && gwWin && gwWin.src !== 'stated' && R.roofForm.gableWindows) qg.push({ sheet: roofSh.name, shape: 'roof', code: 'GAP:gable_window_defaulted', setting: 'synth.gable.window.width,synth.gable.window.height,synth.gable.window.below_ridge', reason: 'the drawing states no gable window size: ' + gwWin.w + ' x ' + gwWin.h + ' m, top ' + gwWin.top + ' m below the apex (' + gwWin.src + (gwWin.type ? ', ' + gwWin.type : '') + ')' }); if (R.roofForm.planes.length) qg.push({ sheet: roofSh.name, shape: 'roof', code: 'GAP:roof_sheet_defaulted', setting: 'synth.roof.sheet_thickness', reason: 'no sheet states the roof sheet thickness: ' + R.roofForm.thickness + ' m is a default' }); }
     ST.forEach(function (st) {   // §L57 (§F7 D18 "listed, never a model fact"): one yellow advisory per plan sheet that holds doors read from A-DOOR-DFLT
-      var dd = (st.before || []).filter(function (o) { return o.op_type === 'DXF_OPENING' && o.params && o.params.layer === 'A-DOOR-DFLT'; });
+      var dd = (st.before || []).filter(function (o) { return o.op_type === 'DXF_OPENING' && o.params && o.params.layer === 'A-DOOR-DFLT' && o.params.kind === 'door' && o.params.kind_source !== 'switch'; });   // §L58 a kind the user stated is not a default
       if (!dd.length) return;
       qg.push({ sheet: st.sheet, shape: 'openings', code: 'GAP:door_defaulted', count: dd.length, handles: dd.map(function (o) { return o.params.handle; }),
         reason: dd.length + ' door(s) drawn as a default (A-DOOR-DFLT): kind and swing are not stated by the drawing; confirm or change' });
@@ -691,7 +738,7 @@
       plan_ops: planOps, gaps: qg, resolved: resolved, plan_only: !!PO };
     R.verdict = Q.qualify(R.qualifyInput, SET.QUALIFY);
     // §F7 D18: doors read from A-DOOR-DFLT were drawn from the building's standard, not stated by the model: a YELLOW default, listed, never a model fact
-    R.defaultDoors = Object.keys(planOps).reduce(function (n, k) { return n + (planOps[k] || []).filter(function (o) { return o.op_type === 'DXF_OPENING' && o.params && o.params.layer === 'A-DOOR-DFLT'; }).length; }, 0);
+    R.defaultDoors = Object.keys(planOps).reduce(function (n, k) { return n + (planOps[k] || []).filter(function (o) { return o.op_type === 'DXF_OPENING' && o.params && o.params.layer === 'A-DOOR-DFLT' && o.params.kind === 'door' && o.params.kind_source !== 'switch'; }).length; }, 0);   // §L58
     R.frame = frameOfSheets(sheets);   // §L1.16
     return R;
   }

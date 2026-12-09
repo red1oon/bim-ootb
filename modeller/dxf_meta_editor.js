@@ -1051,7 +1051,8 @@
     var L = S.vtab === 'blocking' ? v.blocking : v.advisory;
     L.forEach(function (x, i) {
       var c = x.sheet ? canvasOf(x.sheet) : null, can = !!(c && ((x.pos && typeof x.pos.x === 'number' && typeof x.pos.y === 'number') || (x.handles || []).some(function (hh) { return c.segOf && c.segOf[hh]; })));
-      h += '<div class="dm-it' + (S.vtab === 'advisory' ? ' adv' : '') + (can ? '' : ' nopos') + '" data-act="item" data-i="' + i + '" title="' + esc(x.message) + '"><span class="c">' + esc(x.code.replace(/^(QF|GAP):/, '')) + '</span><span class="m">' + esc(x.message) + '</span></div>';
+      var kb = S.vtab === 'advisory' && x.code === 'GAP:door_defaulted' ? ((x.detail && x.detail.handles) || []).map(function (hh) { return '<button class="dm-btn" data-act="kindsw" data-sheet="' + esc(x.sheet) + '" data-h="' + esc(String(hh)) + '" title="State that this opening is a window (@KIND=handle:' + esc(String(hh)) + ',window); delete that marking to undo">Make it a window</button>'; }).join('') : '';   // §L58
+      h += '<div class="dm-it' + (S.vtab === 'advisory' ? ' adv' : '') + (can ? '' : ' nopos') + '" data-act="item" data-i="' + i + '" title="' + esc(x.message) + '"><span class="c">' + esc(x.code.replace(/^(QF|GAP):/, '')) + '</span><span class="m">' + esc(x.message) + '</span>' + kb + '</div>';
     });
     return secHead('verdict', IC.verdict, 'Verdict', v.blocking.length + ' / ' + v.advisory.length, v.blocking.length) + (S.sec.verdict ? '<div class="dm-sb">' + h + '</div>' : '');
   }
@@ -1222,6 +1223,9 @@
       else if (a === 'dtag') el.onclick = function () { var pk = S.dpick; if (!pk) return; var nw = document.getElementById('dm-dt-new').value.trim(), mk = nw || document.getElementById('dm-dt-sel').value; if (!mk) { S.dmsg = 'Pick a schedule mark or type a new one.'; render(); return; } writeTag(pk.sheet, pk.handle, mk); };
       else if (a === 'dzoom') el.onclick = function () { highlight({ code: 'door', sheet: el.getAttribute('data-sheet'), handles: [el.getAttribute('data-h')], pos: null }); };
       else if (a === 'vtab') el.onclick = function () { S.vtab = el.getAttribute('data-tab'); render(); };
+      else if (a === 'kindsw') el.onclick = function (e) { e.stopPropagation(); var nm = el.getAttribute('data-sheet'), hh = String(el.getAttribute('data-h')).toUpperCase(), sh = S.sheets.filter(function (q) { return q.name === nm; })[0];   // §L58 the user switches a default door to a window
+        if (!sh) return; var val = 'handle:' + hh + ',window'; if (!sh.marks.some(function (m) { return m.key === 'KIND' && String(m.value).toUpperCase() === val.toUpperCase(); })) sh.marks.push({ key: 'KIND', value: val, x: 0, y: 0, source: 'user' });
+        console.log(TAG + ' kind switch sheet=' + nm + ' @KIND=' + val + ' (the user states the kind, §L58)'); changed(); };
       else if (a === 'ggtint') el.onclick = function () { setTint(!S.tintOn); render(); };
       else if (a === 'ggrow') el.onclick = function () { var r = S.guide.missing_list[Number(el.getAttribute('data-i'))], si = S.sheets.findIndex(function (q) { return q.name === r.sheet; }), hh = r.h || 0, shown = si >= 0 && window.DxfSheetFrame ? window.DxfSheetFrame.open(si, { evidence: { x0: r.x - hh / 2, y0: r.y - hh * 0.45, x1: r.x + hh * 30, y1: r.y + hh * 0.45 } }) : null; console.log(TAG + ' §GAPGUIDE evidence sheet=' + r.sheet + ' handle=' + r.handle + ' no=' + r.no + ' says=' + r.says + ' shown=' + !!shown); };   // §D110 G6b the row, on the sheet that says so
       else if (a === 'item') el.onclick = function () { var x = (S.vtab === 'blocking' ? S.verdict.blocking : S.verdict.advisory)[Number(el.getAttribute('data-i'))]; highlight(x); };
