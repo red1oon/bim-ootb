@@ -1,5 +1,5 @@
 {
- "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1952", "depsDeclared": true,
+ "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1954", "depsDeclared": true,
  "depsReview": {"by":"owner","on":"2026-11-20","tool":"47a05b0449f1a1c782eff24e90cd242040b8738360097b28fd4a01f128aff744"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -61,6 +61,8 @@
   "erp/model_movement.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":false,"deps":["erp/model_asi.js","erp/model_layer.js","erp/model_order.js","erp/model_trade.js"],"uses":[],"notDeps":[],"owner":["prompts/mfg/LIBERO_DD_SPEC.md","prompts/ERP_FRIENDLY_OPS_LENS.md"],"phone":false,"phoneGroup":"hq"},
   "erp/model_order.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":false,"deps":["erp/bigdecimal.js","erp/model_layer.js","erp/model_trade.js"],"uses":["erp/erp_engine.js","erp/model_asi.js","erp/model_ctor.js","erp/model_match.js"],"notDeps":[],"owner":"prompts/ERP_MODEL_LAYER.md","phone":false,"phoneGroup":"hq"},
   "erp/model_post.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":false,"deps":["erp/bigdecimal.js","erp/model_layer.js","erp/model_trade.js"],"uses":["erp/doc_poster.js","erp/model_cost.js"],"notDeps":[],"owner":"prompts/ERP_MODEL_LAYER.md","phone":false,"phoneGroup":"hq"},
+  "erp/model_project.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":false,"deps":["erp/model_layer.js"],"uses":["erp/ad_callout.js"],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md","phone":false,"phoneGroup":"hq"},
+  "erp/model_projectissue.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":false,"deps":["erp/model_layer.js","erp/model_trade.js"],"uses":[],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md","phone":false,"phoneGroup":"hq"},
   "erp/model_trade.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":false,"deps":["erp/bigdecimal.js","erp/model_layer.js"],"uses":["erp/ad_callout.js"],"notDeps":[],"owner":"prompts/ERP_MODEL_LAYER.md","phone":false,"phoneGroup":"hq"},
   "erp/op_upcaster.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/D2_REMEDY_VERSIONING.md","phone":false,"phoneGroup":"hq"},
   "erp/pos_core.js": {"load":"lazy","lazyGroup":"viewer/wh_walk.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/POS_PLUGIN_LOCAL_FIRST.md","prompts/WH_POS_PICK_LANE.md"]},
@@ -508,6 +510,8 @@
    {"kind":"lazy","as":"../erp/model_asi.js"},
    {"kind":"lazy","as":"../erp/model_order.js"},
    {"kind":"lazy","as":"../erp/model_movement.js"},
+   {"kind":"lazy","as":"../erp/model_project.js"},
+   {"kind":"lazy","as":"../erp/model_projectissue.js"},
    {"kind":"lazy","as":"../erp/post_resolver.js"},
    {"kind":"lazy","as":"../erp/doc_poster.js"},
    {"kind":"lazy","as":"../erp/model_cost.js"},

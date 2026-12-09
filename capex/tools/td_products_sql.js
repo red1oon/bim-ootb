@@ -18,7 +18,36 @@ const q = s => "'" + String(s).replace(/'/g, "''") + "'";
 const CLS = { IfcFooting: 'footing', IfcColumn: 'column', IfcBeam: 'beam', IfcSlab: 'slab' };
 const ACCT = ['p_revenue', 'p_expense', 'p_asset', 'p_cogs', 'p_purchasepricevariance', 'p_invoicepricevariance', 'p_tradediscountrec', 'p_tradediscountgrant', 'p_inventoryclearing', 'p_costadjustment', 'p_floorstock', 'p_wip', 'p_methodchangevariance', 'p_usagevariance', 'p_ratevariance', 'p_mixvariance', 'p_costofproduction', 'p_labor', 'p_burden', 'p_outsideprocessing', 'p_overhead', 'p_scrap', 'p_averagecostvariance', 'p_landedcostclearing'].map(c => c + '_acct');
 
+const SCHEMA_UU = '9db0c692-f2ac-4f97-8f7a-94230ced44db';        // C_AcctSchema 101 GardenWorld US/A/US Dollar (AD_ClientInfo.C_AcctSchema1_ID of client 11)
+const PLV_UU = '5389417d-523c-4893-9749-e3900075ba20';           // M_PriceList_Version 103 "Purchase 2003"
+const TAXCAT_UU = '90aaa4de-67dd-4d5b-9142-efb6b783053d';        // C_TaxCategory 107 Standard (the client's default)
+const UOM_UU = { M3: 'bim-uom-m3', M2: 'bim-uom-m2', KG: 'c0776c7c-f653-4663-89ed-cb2bf92b6998' };   // C_UOM 990002 Cubic Meter, 990001 Square Meter (the Kernel seed's), 50001 kilogram
+const CLIENT = { id: 11, value: 'GardenWorld', name: 'GardenWorld', uu: '3268b9a8-10d8-466d-96e5-aa01166408fa' };
+const md5uu = k => { const h = require('crypto').createHash('md5').update(k).digest('hex'); return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20); };   // = md5(k)::uuid
+const xe = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const rec = (table, cols) => '    <' + table + ' type="table">\n' + cols.map(([n, v, ref]) => {
+  if (ref) return '        <' + n + ' reference="uuid" reference-key="' + ref + '">' + xe(v) + '</' + n + '>';
+  return v === '' ? '        <' + n + '/>' : '        <' + n + '>' + xe(v) + '</' + n + '>'; }).join('\n') + '\n    </' + table + '>';
+const sqlst = st => '    <SQLStatement type="custom">\n        <DBType>ALL</DBType>\n        <statement><![CDATA[' + st + ']]></statement>\n    </SQLStatement>';
+// the Construction category + Standard costing, the SAME three records in every pack of this tool (a second pack finds them Same)
+const CAT_UU = md5uu('capex-td-products:category');
+function categoryRecs() {
+  return [rec('M_Product_Category', [['AD_Org_ID', 0], ['IsActive', 'Y'], ['Name', 'Construction'], ['Description', 'Building and construction materials at standard cost (PWD Schedule of Rates)'], ['Value', 'Construction'], ['IsDefault', 'N'], ['PlannedMargin', 0], ['IsSelfService', 'N'], ['M_Product_Category_UU', CAT_UU]]),
+    sqlst("UPDATE M_Product_Category_Acct SET CostingMethod='S' WHERE M_Product_Category_ID=(SELECT M_Product_Category_ID FROM M_Product_Category WHERE AD_Client_ID=11 AND Value='Construction')"),
+    rec('C_AcctSchema', [['CostingMethod', 'S'], ['C_AcctSchema_UU', SCHEMA_UU]])];
+}
+// the Kernel 2Pack zip writer (IU2), shared by the PWD and the CIDB reader: Node 18's CompressionStream lacks 'deflate-raw' (the zip writer runs in the browser, where it exists): the SAME writer
+// (erp/pipo_packout.js zip) gets it from zlib here, nothing else changes (as capex/tools/td_pack.js)
+function writeZip(zipPath, pkName, packXml, docXml, what) {
+  try { new CompressionStream('deflate-raw'); } catch (e) { const zlib = require('zlib'), Native = globalThis.CompressionStream; globalThis.CompressionStream = function (fmt) { if (fmt !== 'deflate-raw') return new Native(fmt); const parts = []; return new TransformStream({ transform(c) { parts.push(Buffer.from(c)); }, flush(ctl) { ctl.enqueue(new Uint8Array(zlib.deflateRawSync(Buffer.concat(parts)))); } }); }; }
+  return require(path.join(REPO, 'erp/pipo_packout.js')).zip([{ path: pkName + '/dict/PackOut.xml', data: packXml }, { path: pkName + '/doc/' + pkName + 'Doc.xml', data: docXml }]).then(bytes => {
+    fs.mkdirSync(path.dirname(zipPath), { recursive: true }); fs.writeFileSync(zipPath, Buffer.from(bytes));
+    console.error(`§TDP zip file=${path.relative(REPO, zipPath)} bytes=${bytes.length} ${what} (Kernel 2Pack, applied by Pack In)`);
+  }).catch(e => { console.error('§TDP FAIL zip ' + (e && e.stack || e)); process.exit(4); });
+}
+const docXmlOf = pk => '<?xml version="1.0" encoding="UTF-8"?><idempiereDocument><header>' + pk + ' Package Description</header><H3>Package Name:</H3><packagename>' + pk + '</packagename><file>File: PackOut.xml</file><filedirectory>Directory: \\dict\\</filedirectory></idempiereDocument>';
 const d = JSON.parse(fs.readFileSync(RATES, 'utf8')), FX = d.meta.exchange_rate;
+if (d.materials && !d.material_rates) return cidb(d);   // CONSTRUCTION CHAIN: the CIDB Malaysia reader (materials keyed BY IFC CLASS, RM), below
 if (!(FX > 0)) { console.error('§TDP INCONCLUSIVE no exchange_rate in the pack file'); process.exit(2); }
 const rows = []; // {item, rate, unit, desc, classes:[], mix, material, page}
 for (const [cls, list] of Object.entries(d.material_rates)) for (const r of list) rows.push({ cls, ...r, item: r.source.item, page: r.source.page, doc: r.source.doc });
@@ -86,24 +115,11 @@ console.error(`§TDP products=${items.length} fx=${FX} bytes=${sql.length}`);
 // :180), MProduct.afterSave the M_Product_Acct rows and the Standard Material M_Cost row of every schema with cost 0 (:197-199, mcostCreate :101). Those two tables have no single key column and the auto-created rows carry a
 // random UUID, so a pack RECORD for them (found only by <Table>_UU / <Table>_ID, pipo_packin.js :178-181) would be a second, account-less row (measured 2026-11-23: "null value in column p_revenue_acct"). They are
 // therefore carried as <SQLStatement> elements (SQLStatementElementHandler, the 2Pack's own element, run by Pack In in its savepoint), which say what the PostgreSQL script says in the same words.
-const SCHEMA_UU = '9db0c692-f2ac-4f97-8f7a-94230ced44db';        // C_AcctSchema 101 GardenWorld US/A/US Dollar (AD_ClientInfo.C_AcctSchema1_ID of client 11)
-const PLV_UU = '5389417d-523c-4893-9749-e3900075ba20';           // M_PriceList_Version 103 "Purchase 2003"
-const TAXCAT_UU = '90aaa4de-67dd-4d5b-9142-efb6b783053d';        // C_TaxCategory 107 Standard (the client's default)
-const UOM_UU = { M3: 'bim-uom-m3', M2: 'bim-uom-m2', KG: 'c0776c7c-f653-4663-89ed-cb2bf92b6998' };   // C_UOM 990002 Cubic Meter, 990001 Square Meter (the Kernel seed's), 50001 kilogram
-const CLIENT = { id: 11, value: 'GardenWorld', name: 'GardenWorld', uu: '3268b9a8-10d8-466d-96e5-aa01166408fa' };
-const md5uu = k => { const h = require('crypto').createHash('md5').update(k).digest('hex'); return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20); };   // = md5(k)::uuid
-const xe = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const rec = (table, cols) => '    <' + table + ' type="table">\n' + cols.map(([n, v, ref]) => {
-  if (ref) return '        <' + n + ' reference="uuid" reference-key="' + ref + '">' + xe(v) + '</' + n + '>';
-  return v === '' ? '        <' + n + '/>' : '        <' + n + '>' + xe(v) + '</' + n + '>'; }).join('\n') + '\n    </' + table + '>';
-const sqlst = st => '    <SQLStatement type="custom">\n        <DBType>ALL</DBType>\n        <statement><![CDATA[' + st + ']]></statement>\n    </SQLStatement>';
 // a numeric column is written the way Pack Out writes it (no trailing zeros: 115.525, not 115.5250), because Pack In decides Same / Update by comparing the column's text with the pack's
 const num = p => String(Number(cost(p)));
 const recs = [];
-const catUU = md5uu('capex-td-products:category');
-recs.push(rec('M_Product_Category', [['AD_Org_ID', 0], ['IsActive', 'Y'], ['Name', 'Construction'], ['Description', 'Building and construction materials at standard cost (PWD Schedule of Rates)'], ['Value', 'Construction'], ['IsDefault', 'N'], ['PlannedMargin', 0], ['IsSelfService', 'N'], ['M_Product_Category_UU', catUU]]));
-recs.push(sqlst("UPDATE M_Product_Category_Acct SET CostingMethod='S' WHERE M_Product_Category_ID=(SELECT M_Product_Category_ID FROM M_Product_Category WHERE AD_Client_ID=11 AND Value='Construction')"));
-recs.push(rec('C_AcctSchema', [['CostingMethod', 'S'], ['C_AcctSchema_UU', SCHEMA_UU]]));
+const catUU = CAT_UU;
+recs.push(...categoryRecs());
 for (const p of items) {
   const val = 'PWD-' + p.item, nm = baseName(p), tag = `PWD SoR 2022 item ${p.item} p${p.page}: ${p.rate} BDT/${p.unit} = ${cost(p)} USD at ${FX}. `, desc = tag + (p.desc.length > 255 - tag.length ? p.desc.slice(0, 255 - tag.length - 3) + '...' : p.desc);
   const pu = md5uu('capex-td-products:product:' + val);
@@ -115,13 +131,49 @@ for (const p of items) {
 const PKNAME = 'CAPEXTDConstructionProducts', STAMP = '2026-11-14 15:00:00';
 const packXml = '<?xml version="1.0" encoding="UTF-8"?><idempiere Name="' + PKNAME + '" Version="1.0.0" idempiereVersion="13" DataBaseVersion="2026-11-14" Description="' + xe(`CAPEX test data: ${items.length} construction products at STANDARD cost (PWD Schedule of Rates 2022, ${FX} BDT per USD), their Construction category, and the primary accounting schema costed by Standard. Kernel twin of ${NAME}`).replace(/"/g, '&quot;') +
   '" Author="bim-ootb" AuthorEmail="" CreatedDate="' + STAMP + '.0" UpdatedDate="' + STAMP + '.0" PackOutVersion="100" UpdateDictionary="false" Client="' + CLIENT.id + '-' + CLIENT.value + '-' + CLIENT.name + '" AD_Client_UU="' + CLIENT.uu + '">\n' + recs.join('\n') + '\n</idempiere>\n';
-const docXml = '<?xml version="1.0" encoding="UTF-8"?><idempiereDocument><header>' + PKNAME + ' Package Description</header><H3>Package Name:</H3><packagename>' + PKNAME + '</packagename><file>File: PackOut.xml</file><filedirectory>Directory: \\dict\\</filedirectory></idempiereDocument>';
+const docXml = docXmlOf(PKNAME);
 const zipPath = arg('--zip') || (arg('--out') ? path.join(path.dirname(arg('--out')), NAME.replace(/\.sql$/, '_kernel.zip')) : null);
-if (zipPath) {
-  // Node 18's CompressionStream lacks 'deflate-raw' (the zip writer runs in the browser, where it exists): the SAME writer (erp/pipo_packout.js zip) gets it from zlib here, nothing else changes (as capex/tools/td_pack.js)
-  try { new CompressionStream('deflate-raw'); } catch (e) { const zlib = require('zlib'), Native = globalThis.CompressionStream; globalThis.CompressionStream = function (fmt) { if (fmt !== 'deflate-raw') return new Native(fmt); const parts = []; return new TransformStream({ transform(c) { parts.push(Buffer.from(c)); }, flush(ctl) { ctl.enqueue(new Uint8Array(zlib.deflateRawSync(Buffer.concat(parts)))); } }); }; }
-  require(path.join(REPO, 'erp/pipo_packout.js')).zip([{ path: PKNAME + '/dict/PackOut.xml', data: packXml }, { path: PKNAME + '/doc/' + PKNAME + 'Doc.xml', data: docXml }]).then(bytes => {
-    fs.mkdirSync(path.dirname(zipPath), { recursive: true }); fs.writeFileSync(zipPath, Buffer.from(bytes));
-    console.error(`§TDP zip file=${path.relative(REPO, zipPath)} bytes=${bytes.length} products=${items.length} records=${recs.length} (Kernel 2Pack, applied by Pack In)`);
-  }).catch(e => { console.error('§TDP FAIL zip ' + (e && e.stack || e)); process.exit(4); });
+if (zipPath) writeZip(zipPath, PKNAME, packXml, docXml, `products=${items.length} records=${recs.length}`);
+
+// ── CONSTRUCTION CHAIN (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "CONSTRUCTION CHAIN", owner 2026-12-09 "Use RM Malaysian ringgit and Rates JSON") — the CIDB Malaysia reader ──────────────────────────────
+// node capex/tools/td_products_sql.js --rates viewer/rates/cidb2024_my.json --takeoff buildings/HHS_Office_Federated_extracted.db --storey "Level 1" [--zip <file>] [--seed erp/ad_seed.db]
+// ONE product per `materials` class the chosen storey's takeoff (qto_cache, rate_template = this file) uses: Value CIDB-<IfcClass>, Name = the class's desc, UOM = its unit - the file's own key, no translation table.
+// Prices on a MYR price list in RM straight from the file; the Standard cost in the books' currency (GardenWorld = USD, schema 101) = RM x the SEED's own MYR->USD rate (C_Conversion_Rate 301->100, read here, logged
+// beside 1 / meta.exchange_rate). Kernel 2Pack zip only (the legacy PostgreSQL script is not written for this pack: an open TWIN item, said in the RESULT).
+function cidb(d) {
+  const tk = arg('--takeoff'), storey = arg('--storey'), seed = arg('--seed') || path.join(REPO, 'erp/ad_seed.db'), tpl = path.basename(RATES).replace(/\.json$/, '');
+  if (!tk || !storey) { console.error('§TDP CIDB needs --takeoff <building.db> --storey <name>'); process.exit(1); }
+  const UOM = { EA: '43e9ced9-60f4-4e15-adaa-2844637f4e1e', M: 'bim-uom-m', M2: 'bim-uom-m2', M3: 'bim-uom-m3', KG: 'c0776c7c-f653-4663-89ed-cb2bf92b6998' };   // C_UOM 100 Each, 990000 Meter, 990001 Square Meter, 990002 Cubic Meter (the Kernel seed's), 50001 kilogram
+  const MYR_UU = 'df16a3ed-677f-4a9c-9cb5-7a2ba1653918', PURCHASE_DS_UU = '627bb99f-c9cf-4cc3-8f23-b943599f5756';   // C_Currency 301 MYR; M_DiscountSchema 101 "Purchase 2001" (the seed's purchase versions use it)
+  const initSqlJs = require(process.env.SQLJS || '/home/red1/bim-ootb/node_modules/sql.js');
+  return initSqlJs().then(SQL => {
+    const open = f => new SQL.Database(fs.readFileSync(f)), all = (db, q, p) => { const st = db.prepare(q); if (p) st.bind(p); const r = []; while (st.step()) r.push(st.getAsObject()); st.free(); return r; };
+    const bdb = open(tk), sdb = open(seed);
+    const fxRow = all(sdb, "SELECT multiplyrate AS r FROM c_conversion_rate WHERE ad_client_id=11 AND c_currency_id=(SELECT c_currency_id FROM c_currency WHERE iso_code='MYR') AND c_currency_id_to=(SELECT c_currency_id FROM c_currency WHERE iso_code='USD') ORDER BY validfrom DESC")[0];
+    if (!fxRow) { console.error('§TDP FAIL the seed has no MYR->USD rate'); process.exit(3); }
+    const FXS = Number(fxRow.r), FXF = 1 / Number(d.meta.exchange_rate);
+    const take = all(bdb, 'SELECT ifc_class, qty, uom FROM qto_cache WHERE storey=? AND rate_template=? ORDER BY ifc_class', [storey, tpl]);
+    if (!take.length) { console.error('§TDP INCONCLUSIVE no takeoff rows for storey ' + storey + ' priced with ' + tpl); process.exit(2); }
+    const items = [], skipped = [];
+    take.forEach(t => { const m = d.materials[t.ifc_class]; if (!m) { skipped.push(t.ifc_class); return; } if (!UOM[m.unit]) { console.error('§TDP FAIL unit ' + m.unit + ' of ' + t.ifc_class + ' has no C_UOM'); process.exit(3); }
+      items.push({ cls: t.ifc_class, value: 'CIDB-' + t.ifc_class, name: m.desc, unit: m.unit, rm: m.rate, usd: Math.round(m.rate * FXS * 10000) / 10000 }); });
+    const PL_UU = md5uu('capex-td-cidb:pricelist'), PLV_MYR_UU = md5uu('capex-td-cidb:pricelistversion'), PK = 'CAPEXTDCidbProducts', ST2 = '2026-12-09 18:00:00';
+    const out = categoryRecs();
+    out.push(rec('M_PriceList', [['AD_Org_ID', 0], ['IsActive', 'Y'], ['Name', 'CIDB 2024 Purchase (RM)'], ['Description', d.meta.source + ' - ' + d.meta.name + ', ' + d.meta.currency], ['IsTaxIncluded', 'N'], ['IsSOPriceList', 'N'], ['IsDefault', 'N'],
+      ['C_Currency_ID', MYR_UU, 'C_Currency'], ['EnforcePriceLimit', 'N'], ['PricePrecision', 2], ['IsMandatory', 'N'], ['M_PriceList_UU', PL_UU]]));
+    out.push(rec('M_PriceList_Version', [['AD_Org_ID', 0], ['IsActive', 'Y'], ['Name', 'CIDB 2024'], ['M_PriceList_ID', PL_UU, 'M_PriceList'], ['M_DiscountSchema_ID', PURCHASE_DS_UU, 'M_DiscountSchema'], ['ValidFrom', '2024-01-01 00:00:00'], ['M_PriceList_Version_UU', PLV_MYR_UU]]));
+    items.forEach(p => {
+      const pu = md5uu('capex-td-cidb:product:' + p.value), desc = 'CIDB Malaysia 2024 (N3C) ' + p.cls + ': RM ' + p.rm + '/' + p.unit + ' = ' + p.usd.toFixed(4) + ' USD at the seed\'s MYR->USD ' + FXS;
+      out.push(rec('M_Product', [['AD_Org_ID', 0], ['IsActive', 'Y'], ['Name', p.name], ['Description', desc], ['IsSummary', 'N'], ['C_UOM_ID', UOM[p.unit], 'C_UOM'], ['IsStocked', 'Y'], ['IsPurchased', 'Y'], ['IsSold', 'N'], ['Value', p.value],
+        ['M_Product_Category_ID', CAT_UU, 'M_Product_Category'], ['C_TaxCategory_ID', TAXCAT_UU, 'C_TaxCategory'], ['Discontinued', 'N'], ['IsBOM', 'N'], ['IsVerified', 'N'], ['ProductType', 'I'], ['M_Product_UU', pu]]));
+      out.push(rec('M_ProductPrice', [['AD_Org_ID', 0], ['IsActive', 'Y'], ['M_PriceList_Version_ID', PLV_MYR_UU, 'M_PriceList_Version'], ['M_Product_ID', pu, 'M_Product'], ['PriceList', String(Number(p.rm))], ['PriceStd', String(Number(p.rm))], ['PriceLimit', String(Number(p.rm))], ['M_ProductPrice_UU', md5uu('capex-td-cidb:price:' + p.value)]]));
+      out.push(sqlst(`UPDATE M_Cost SET CurrentCostPrice=${p.usd.toFixed(4)} WHERE AD_Client_ID=11 AND AD_Org_ID=0 AND M_AttributeSetInstance_ID=0 AND M_Product_ID=(SELECT M_Product_ID FROM M_Product WHERE AD_Client_ID=11 AND Value='${p.value}') AND M_CostElement_ID=(SELECT M_CostElement_ID FROM M_CostElement WHERE AD_Client_ID=11 AND CostElementType='M' AND CostingMethod='S') AND C_AcctSchema_ID=(SELECT C_AcctSchema1_ID FROM AD_ClientInfo WHERE AD_Client_ID=11)`));
+      console.error(`§TDP product ${p.value} ${JSON.stringify(p.name)} ${p.unit} RM ${p.rm} -> standard cost ${p.usd.toFixed(4)} USD`);
+    });
+    console.error(`§TDP cidb storey=${JSON.stringify(storey)} takeoff=${path.relative(REPO, path.resolve(tk))} classes=${take.length} products=${items.length} skipped=[${skipped.join(',')}] fx_seed=${FXS} fx_file=1/${d.meta.exchange_rate}=${FXF} equal=${Math.abs(FXS - FXF) < 1e-9}`);
+    const packXml = '<?xml version="1.0" encoding="UTF-8"?><idempiere Name="' + PK + '" Version="1.0.0" idempiereVersion="13" DataBaseVersion="2026-12-09" Description="' + xe(`CONSTRUCTION CHAIN: ${items.length} CIDB Malaysia 2024 products of ${storey}'s takeoff at STANDARD cost (RM x ${FXS} USD), their RM price list`).replace(/"/g, '&quot;') +
+      '" Author="bim-ootb" AuthorEmail="" CreatedDate="' + ST2 + '.0" UpdatedDate="' + ST2 + '.0" PackOutVersion="100" UpdateDictionary="false" Client="' + CLIENT.id + '-' + CLIENT.value + '-' + CLIENT.name + '" AD_Client_UU="' + CLIENT.uu + '">\n' + out.join('\n') + '\n</idempiere>\n';
+    const zp = arg('--zip') || path.join(REPO, 'capex/plugin/testdata_2pack/202612091800_CAPEX-TD-CIDB-PRODUCTS_kernel.zip');
+    return writeZip(zp, PK, packXml, docXmlOf(PK), `products=${items.length} records=${out.length}`);
+  });
 }

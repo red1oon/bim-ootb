@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_es_ES.xml"
   ],
-  "rows": 1190,
+  "rows": 1192,
   "translated": 1113,
-  "untranslated": 77
+  "untranslated": 79
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1196,6 +1196,8 @@
   "pick_at_bin": "You are at bin {bin}.",
   "pick_still_out": "You are still {n} metres out.",
   "pick_label_unknown": "That label is not in this model.",
+  "pick_abl": "Aisle {a} · {r} · {b}",
+  "pick_abl_level": "Aisle {a} · {r} · {b} · Level {l}",
   "tm_group_blocked": "Cannot move earlier — {task} must still follow {by}",
   "tm_group_clamped": "Moved {d}d, not {r}d — {task} must still follow {by}",
   "tm_swap_blocked": "Cannot swap — {task} must still follow {by}",
@@ -1205,7 +1207,7 @@
   "tm_swap_with": "⇄ Swap places with"
  },
  "tables": {
-  "AD_Message": 1037,
+  "AD_Message": 1039,
   "BIM_Element": 153
  },
  "terms": [

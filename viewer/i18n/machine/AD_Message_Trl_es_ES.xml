@@ -4159,4 +4159,12 @@ El CPM lee las fechas que produjo el arrastre — nunca cambia ninguna.</value>
   <value column="MsgText" original="That label is not in this model.">That label is not in this model.</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001184" trl="N">
+  <value column="MsgText" original="Aisle {a} · {r} · {b}">Aisle {a} · {r} · {b}</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001185" trl="N">
+  <value column="MsgText" original="Aisle {a} · {r} · {b} · Level {l}">Aisle {a} · {r} · {b} · Level {l}</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

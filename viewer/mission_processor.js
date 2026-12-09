@@ -571,20 +571,33 @@
     A.prepareMovementMission = async function (movementId, o) {
       o = o || {}; var skipped = [];
       var fail = function (msg) { log('§PICK_PREPARE movement=' + movementId + ' ERROR ' + msg); return { mission: null, skipped: skipped, error: msg }; };
-      var rad = A.missionRadius(o.radius_m); if (!rad.ok) return fail(rad.why);
+      var C = await pickReady(fail, skipped); if (!C.type) return C;
+      var mv = tr('SELECT * FROM m_movement WHERE m_movement_id = ?', [movementId])[0];
+      if (!mv) return fail('no Inventory Move ' + movementId);
+      if (mv.docstatus !== 'DR') return fail('Inventory Move ' + mv.documentno + ' is ' + mv.docstatus + ', only a Drafted move can be picked');
+      var lines = tr('SELECT * FROM m_movementline WHERE m_movement_id = ? AND isactive = \'Y\' ORDER BY line, m_movementline_id', [movementId]).map(function (l) { return { m_movementline_id: l.m_movementline_id, line: l.line, m_product_id: l.m_product_id, qty: Number(l.movementqty), m_locator_id: l.m_locator_id, m_locatorto_id: l.m_locatorto_id }; });
+      if (!lines.length) return fail('Inventory Move ' + mv.documentno + ' has no lines');
+      var existing = tr('SELECT * FROM r_request WHERE ad_table_id = ? AND record_id = ? AND r_requesttype_id = ? AND isactive = \'Y\' ORDER BY r_request_id', [AD_TABLE_MOVEMENT, movementId, C.type.id])[0];
+      var res = await buildPickMission(C, { tag: 'movement=' + movementId, id: 'M-PICK-' + (mv.m_movement_uu || mv.m_movement_id), documentno: mv.documentno, what: 'Inventory Move', lines: lines, existing: existing,
+        missionFields: { movement: { id: mv.m_movement_id, documentno: mv.documentno } }, link: { ad_table_id: AD_TABLE_MOVEMENT, record_id: movementId } }, o, skipped, fail);
+      if (res.mission) res.movement = { id: movementId, documentno: mv.documentno };
+      return res;
+    };
+    async function pickReady(fail, skipped) {   // the warehouse model + the route verb + the ERP context a pick mission needs
       if (!A.db || !A.dbQuery) return fail('no model is open');
       if (!window.TaskMission || !window.TaskMission.validate) await A.lazy('tasks');
       if (!window.WHRoute && A.shard) { try { await A.shard('warehouse', 'mission'); } catch (e) { /* said below */ } }   // SHARD: the route verb rides the warehouse lazy row
       if (!window.WHRoute) return fail('viewer/wh_route.js is not loaded');
       if (!(A.walkStoreyLevels && A.walkStoreyLevels.length) && typeof A.cacheStoreyLevels === 'function') A.cacheStoreyLevels();
       var C = await pickCtx('PREPARE'); if (C.refused) return { mission: null, skipped: skipped, error: C.refused, refused_login: true };
-      var mv = tr('SELECT * FROM m_movement WHERE m_movement_id = ?', [movementId])[0];
-      if (!mv) return fail('no Inventory Move ' + movementId);
-      if (mv.docstatus !== 'DR') return fail('Inventory Move ' + mv.documentno + ' is ' + mv.docstatus + ', only a Drafted move can be picked');
-      var lines = tr('SELECT * FROM m_movementline WHERE m_movement_id = ? AND isactive = \'Y\' ORDER BY line, m_movementline_id', [movementId]).map(function (l) { return { m_movementline_id: l.m_movementline_id, line: l.line, m_product_id: l.m_product_id, qty: Number(l.movementqty), m_locator_id: l.m_locator_id, m_locatorto_id: l.m_locatorto_id }; });
-      if (!lines.length) return fail('Inventory Move ' + mv.documentno + ' has no lines');
-      var tree = window.WHRoute.treeFromBom(A.dbQuery('SELECT bom_id, child_product_id, role, ordinal, element_ref FROM m_bom_line').map(function (r) { return { bom_id: r[0], child_product_id: r[1], role: r[2], ordinal: r[3], element_ref: r[4] }; }));
-      var steps = window.WHRoute.route(lines, tree, { lineKey: function (l) { return l.line; } }), tasks = [], cursor = null, existing = tr('SELECT * FROM r_request WHERE ad_table_id = ? AND record_id = ? AND r_requesttype_id = ? AND isactive = \'Y\' ORDER BY r_request_id', [AD_TABLE_MOVEMENT, movementId, C.type.id])[0];
+      return C;
+    }
+    function walkTree() { return window.WHRoute.treeFromBom(A.dbQuery('SELECT bom_id, child_product_id, role, ordinal, element_ref FROM m_bom_line').map(function (r) { return { bom_id: r[0], child_product_id: r[1], role: r[2], ordinal: r[3], element_ref: r[4] }; })); }
+    // ONE builder of a pick mission for any business record (an Inventory Move's lines, a Project's issue lines): the route order, the WO-24 file, ONE Pick Task Request (found again, never a second)
+    //   src = { tag, id, documentno, what, lines:[{ m_movementline_id (the line's own id), line, m_product_id, qty, m_locator_id, m_locatorto_id }], existing, missionFields, link (the Request's link columns) }
+    async function buildPickMission(C, src, o, skipped, fail) {
+      var rad = A.missionRadius(o.radius_m); if (!rad.ok) return fail(rad.why);
+      var tree = walkTree(), steps = window.WHRoute.route(src.lines, tree, { lineKey: function (l) { return l.line; } }), tasks = [], cursor = null, existing = src.existing;
       var reqUU = existing ? existing.r_request_uu : crypto.randomUUID(), reqNo = existing ? existing.documentno : null, nameOf = {}, binOf = {}, ablOf = {};
       steps.forEach(function (s) {
         var l = s.line, el = A.dbQuery(ELSQL + 'WHERE m.guid = ?', [String(s.m_locator_id)]).map(elObj)[0];
@@ -592,28 +605,27 @@
         if (!(l.m_product_id in nameOf)) nameOf[l.m_product_id] = (tr('SELECT name FROM m_product WHERE m_product_id = ?', [l.m_product_id])[0] || {}).name || ('#' + l.m_product_id);
         if (!(l.m_locator_id in binOf)) { var lr = tr('SELECT value, x, y, z FROM m_locator WHERE m_locator_id = ?', [l.m_locator_id])[0] || {}; binOf[l.m_locator_id] = lr.value || String(l.m_locator_id); ablOf[l.m_locator_id] = window.WHRoute.ablOf(tree, l.m_locator_id, window.WHRoute.realLevel(lr)); }   // LOCATOR OVERLAY: the ABL label rides in the file (PHONE MEMORY GUARD 2)
         var here = [el.x, el.y, String(el.storey)], from = cursor || here;
-        tasks.push({ id: reqUU + '#' + l.m_movementline_id, documentno: reqNo || mv.documentno, type: PICK_TYPE_UU, summary: 'Pick ' + l.qty + ' ' + nameOf[l.m_product_id] + ' at ' + binOf[l.m_locator_id], guid: String(s.m_locator_id), storey: String(el.storey), x: el.x, y: el.y, seq: tasks.length + 1,
-          path: [from, here], path_kind: 'straight', pick: { line: l.m_movementline_id, line_no: l.line, product: l.m_product_id, product_name: nameOf[l.m_product_id], qty: l.qty, bin: String(l.m_locator_id), bin_name: binOf[l.m_locator_id], abl: ablOf[l.m_locator_id] || null, to: l.m_locatorto_id } });
+        tasks.push({ id: reqUU + '#' + l.m_movementline_id, documentno: reqNo || src.documentno, type: PICK_TYPE_UU, summary: 'Pick ' + l.qty + ' ' + nameOf[l.m_product_id] + ' at ' + binOf[l.m_locator_id], guid: String(s.m_locator_id), storey: String(el.storey), x: el.x, y: el.y, seq: tasks.length + 1,
+          path: [from, here], path_kind: 'straight', pick: { line: l.m_movementline_id, line_no: l.line, product: l.m_product_id, product_name: nameOf[l.m_product_id], qty: l.qty, bin: String(l.m_locator_id), bin_name: binOf[l.m_locator_id], abl: ablOf[l.m_locator_id] || null, to: l.m_locatorto_id || null } });
         cursor = here;
       });
-      if (!tasks.length) return fail('no line of Inventory Move ' + mv.documentno + ' has a bin in this model');
+      if (!tasks.length) return fail('no line of ' + src.what + ' ' + src.documentno + ' has a bin in this model');
       var dbPath = String(A.DB_URL || '').split('?')[0].split('/').pop();
-      var file = { v: 1, mission: { id: 'M-PICK-' + (mv.m_movement_uu || mv.m_movement_id), name: 'Pick — ' + mv.documentno, kind: 'pick', project: String(mv.documentno), model: { db: dbPath, version: null }, movement: { id: mv.m_movement_id, documentno: mv.documentno }, request: reqUU },
-        types: {}, tasks: tasks };
+      var file = { v: 1, mission: Object.assign({ id: src.id, name: 'Pick — ' + src.documentno, kind: 'pick', project: String(src.documentno), model: { db: dbPath, version: null }, request: reqUU }, src.missionFields), types: {}, tasks: tasks };
       file.types[PICK_TYPE_UU] = { name: 'Pick Task', radius_m: rad.value, form: null, resolutions: [] };
       var V = window.TaskMission.validate(file, A.walkStoreyLevels);
       if (!V.ok || V.refused.length) return fail(!V.ok ? 'the file is not valid (' + V.why + ')' : 'the file has ' + V.refused.length + ' refused task(s): ' + V.refused.map(function (x) { return x.id + ':' + x.why; }).join(','));
       var made = false;
-      if (!existing) {   // ONE Request for the movement (a second prepare of the same move finds it again, never a second): Prepared, linked by AD_Table_ID + Record_ID
-        var ML = C.ML, trx = mlTrx(C), r = ML.save(trx, 'r_request', null, ML.newPO(trx, 'r_request', { r_request_uu: reqUU, r_requesttype_id: C.type.id, r_status_id: C.ST.next.r_status_id, summary: 'Pick ' + mv.documentno + ' (' + tasks.length + ' stop' + (tasks.length === 1 ? '' : 's') + ')',
-          ad_table_id: AD_TABLE_MOVEMENT, record_id: movementId, confidentialtype: 'C', confidentialtypeentry: 'C', priority: '5', priorityuser: '5', duetype: '7', isescalated: 'N', isselfservice: 'N', isinvoiced: 'N', processed: 'N', salesrep_id: C.env.user }));
+      if (!existing) {   // ONE Request for the record (a second prepare of the same record finds it again, never a second): Prepared, linked by the record's own link (JOB = REQUEST RULE)
+        var ML = C.ML, trx = mlTrx(C), r = ML.save(trx, 'r_request', null, ML.newPO(trx, 'r_request', Object.assign({ r_request_uu: reqUU, r_requesttype_id: C.type.id, r_status_id: C.ST.next.r_status_id, summary: 'Pick ' + src.documentno + ' (' + tasks.length + ' stop' + (tasks.length === 1 ? '' : 's') + ')',
+          confidentialtype: 'C', confidentialtypeentry: 'C', priority: '5', priorityuser: '5', duetype: '7', isescalated: 'N', isselfservice: 'N', isinvoiced: 'N', processed: 'N', salesrep_id: C.env.user }, src.link)));
         if (!r.ok) return fail('the Request was refused: ' + r.error);
         await commitModel(trx.groupOps(), 'the Pick Task Request'); made = true;
         reqNo = r.row.documentno; tasks.forEach(function (t) { t.documentno = reqNo; });
       }
-      log('§PICK_PREPARE movement=' + movementId + ' documentno=' + mv.documentno + ' request=' + reqUU + (made ? ' created' : ' found') + ' tasks=' + tasks.length + ' skipped=' + skipped.length + ' order=[' + tasks.map(function (t) { return t.guid; }).join(',') + '] link=' + AD_TABLE_MOVEMENT + '/' + movementId);
-      return { mission: file, request: reqUU, movement: { id: movementId, documentno: mv.documentno }, tasks: tasks.length, skipped: skipped, created: made };
-    };
+      log('§PICK_PREPARE ' + src.tag + ' documentno=' + src.documentno + ' request=' + reqUU + (made ? ' created' : ' found') + ' tasks=' + tasks.length + ' skipped=' + skipped.length + ' order=[' + tasks.map(function (t) { return t.guid; }).join(',') + '] link=' + JSON.stringify(src.link));
+      return { mission: file, request: reqUU, tasks: tasks.length, skipped: skipped, created: made };
+    }
     // the pick lens at HQ: the Drafted Inventory Move to pick (the first one that has lines), else the walk's own draft written into the ERP; then its mission
     A.preparePickMission = async function (o) {
       o = o || {};
@@ -636,6 +648,7 @@
       var C = await pickCtx('REPORT'); if (C.refused) return refuse(C.refused);
       var q = tr('SELECT * FROM r_request WHERE r_request_uu = ?', [rep.request])[0];
       if (!q) return refuse('no Request ' + rep.request);
+      if (Number(q.r_requesttype_id) === Number(C.type.id) && q.c_project_id && !Number(q.ad_table_id || 0)) return applyProjectPicks(rep, o, C, q, out, refuse);   // CONSTRUCTION CHAIN: the pick served a Project = Issue to Project
       if (Number(q.r_requesttype_id) !== Number(C.type.id) || Number(q.ad_table_id) !== AD_TABLE_MOVEMENT || q.record_id == null) return refuse('Request ' + q.documentno + ' is not a Pick Task of an Inventory Move');
       var mv = tr('SELECT * FROM m_movement WHERE m_movement_id = ?', [q.record_id])[0];
       if (!mv) return refuse('the Inventory Move of Request ' + q.documentno + ' is gone');
@@ -646,21 +659,11 @@
       }
       out.picks = rep.picks.length; out.movement = mv.m_movement_id; out.documentno = mv.documentno;
       // 1) one Update per pick (Result = "<qty> <product> picked at <bin>" [+ " (short, <rest> open)"]); the Update's UU is the report's own key = the de-duplication
-      var texts = [], todo = [];
-      for (var j = 0; j < rep.picks.length; j++) {
-        var p = rep.picks[j], l = byLine[p.line], qty = Number(p.qty), asked = Number(l.movementqty);
+      await pickUpdates(rep, q, o, out, function (p) {
+        var l = byLine[p.line], qty = Number(p.qty), asked = Number(l.movementqty);
         var pn = (tr('SELECT name FROM m_product WHERE m_product_id = ?', [l.m_product_id])[0] || {}).name || ('#' + l.m_product_id), bn = (tr('SELECT value FROM m_locator WHERE m_locator_id = ?', [l.m_locator_id])[0] || {}).value || String(l.m_locator_id);
-        var text = qty + ' ' + pn + ' picked at ' + bn + (qty < asked ? ' (short, ' + (asked - qty) + ' open)' : ''), upUU = await reportUU(o.kid || '', { mission: rep.mission, task: p.task, at: rep.at });
-        texts.push(text);
-        if (tr('SELECT 1 AS x FROM r_requestupdate WHERE r_requestupdate_uu = ?', [upUU]).length) { out.dup++; log('§REPORT_DUP request=' + q.r_request_id + ' task=' + p.task); continue; }
-        todo.push({ p: p, text: text, upUU: upUU });
-      }
-      for (var k = 0; k < todo.length; k++) {
-        var d = opsFor(q.r_request_id, { result: todo[k].text }, { update_uu: todo[k].upUU });
-        if (!d.ok) throw new Error('request ' + q.r_request_id + ': ' + d.error);
-        await commitModel(d.ops, 'the pick Update'); out.applied++;
-      }
-      out.results = texts;
+        return qty + ' ' + pn + ' picked at ' + bn + (qty < asked ? ' (short, ' + (asked - qty) + ' open)' : '');
+      });
       // 2) the lines' MovementQty = the picked qty, then the ERP's own Complete (MMovement.completeIt) - ONE group; a line picked at 0 is dropped from the move (a move line may not be 0)
       if (mv.docstatus === 'DR' && out.applied > 0) {
         var ML = C.ML, trx = mlTrx(C), keep = 0, bad = null;
@@ -684,6 +687,142 @@
       log('§PICK_APPLY request=' + q.r_request_id + ' movement=' + mv.documentno + ' picks=' + out.picks + ' updates=' + out.applied + ' dup=' + out.dup + ' completed=' + out.completed + ' docstatus=' + now.docstatus + ' status=' + out.status);
       return out;
     };
+
+    // ══ CONSTRUCTION CHAIN, the warehouse half (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "CONSTRUCTION CHAIN", owner 2026-12-09: "From the model", "Use RM Malaysian ringgit and Rates JSON"; witness
+    //    viewer/tests/witness_construction_chain.js W-CONSTRUCTION-CHAIN C1-C3) ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+    // 1 NEED: one storey's takeoff (qto_cache) through the SAME rate file that made the products (viewer/rates/cidb2024_my.json, `materials` keyed BY IFC CLASS: the file's own key, no hand table) = the Project's
+    //   lines (C_ProjectLine: product CIDB-<IfcClass>, PlannedQty = the takeoff's qty in the file's unit). 2 STOCK: a Material Receipt of those quantities into the warehouse model's bins (one product per bin in
+    //   the route's order; legacy refuses a locator of another warehouse on a receipt line, MInOutLine.java:658-667, so ONE receipt per warehouse), completed by the ERP's own Complete. 3 THE PICK SERVES THE
+    //   PROJECT: a pick mission whose record is the Project (the ONE Pick Task Request links C_Project_ID, the JOB = REQUEST RULE's typed link); HQ applies the report as Issue to Project - ONE C_ProjectIssue per
+    //   picked line (the bin's locator, the product, the picked qty) completed through MProjectIssue (erp/model_projectissue.js: storage out, M_Transaction W+, the project's balance += the cost).
+    A.constructionNeed = function (takeoff, rates) {   // PURE: takeoff = [{ ifc_class, qty, uom }] of one storey; -> { need:[{ cls, value, qty, unit, rm, desc }], skipped:[class] }
+      var M = (rates && rates.materials) || {}, need = [], skipped = [];
+      (takeoff || []).forEach(function (t) { var m = M[t.ifc_class]; if (!m) { skipped.push(t.ifc_class); return; } need.push({ cls: t.ifc_class, value: 'CIDB-' + t.ifc_class, qty: Number(t.qty), unit: m.unit, rm: m.rate, desc: m.desc }); });
+      return { need: need, skipped: skipped };
+    };
+    A.storeyTakeoff = function (storey, tpl, q) {   // the open model's own takeoff of one storey, priced with `tpl` (qto_cache.rate_template)
+      return (q || A.dbQuery)('SELECT ifc_class, qty, uom FROM qto_cache WHERE storey = ? AND rate_template = ? ORDER BY ifc_class', [storey, tpl]).map(function (r) { return { ifc_class: r[0], qty: Number(r[1]), uom: r[2] }; });
+    };
+    // draftConstructionProject({ storey, takeoff, rates, model }) -> { ok, project:{ id, value }, lines } | { ok:false, error|refused }   ONE signed group: the Work Order project + one line per product
+    A.draftConstructionProject = async function (o) {
+      o = o || {}; var N = A.constructionNeed(o.takeoff, o.rates);
+      if (!N.need.length) return { ok: false, error: 'the takeoff of ' + o.storey + ' has no class of the rate file' };
+      var C = await pickCtx('PROJECT'); if (C.refused) return { ok: false, refused: C.refused };
+      var missing = [], prod = {};
+      N.need.forEach(function (n) { var r = tr('SELECT m_product_id AS id FROM m_product WHERE ad_client_id = ? AND value = ? AND isactive = \'Y\'', [C.env.client, n.value])[0]; if (r) prod[n.value] = r.id; else missing.push(n.value); });
+      if (missing.length) { log('§CHAIN_PROJECT REFUSED products not Packed In: ' + missing.join(',')); return { ok: false, error: 'Pack In the CIDB products first (capex/tools/td_products_sql.js --rates viewer/rates/cidb2024_my.json): ' + missing.join(', ') }; }
+      var cur = tr('SELECT s.c_currency_id AS c FROM c_acctschema s JOIN ad_clientinfo i ON i.c_acctschema1_id = s.c_acctschema_id WHERE i.ad_client_id = ?', [C.env.client])[0];   // the books' currency: an issue adds the schema's cost to the balance
+      var ML = C.ML, trx = mlTrx(C), uu = crypto.randomUUID(), label = String(o.model || 'model') + ' ' + o.storey;
+      var h = ML.save(trx, 'c_project', null, ML.newPO(trx, 'c_project', { c_project_uu: uu, value: ('BIM ' + label).slice(0, 40), name: 'BIM: ' + label, projectcategory: 'W', issummary: 'N', c_currency_id: cur ? cur.c : null, description: 'Takeoff of ' + label + ' x ' + ((o.rates && o.rates.meta && o.rates.meta.name) || 'the rate file') }));
+      if (!h.ok) { log('§CHAIN_PROJECT REFUSED ' + h.error); return { ok: false, error: h.error }; }
+      for (var i = 0; i < N.need.length; i++) {
+        var n = N.need[i], r = ML.save(trx, 'c_projectline', null, ML.newPO(trx, 'c_projectline', { c_project_id: h.row.c_project_id, line: (i + 1) * 10, m_product_id: prod[n.value], plannedqty: n.qty, description: n.cls + ' (' + n.unit + ')' }));
+        if (!r.ok) { log('§CHAIN_PROJECT line ' + n.value + ' REFUSED ' + r.error); return { ok: false, error: r.error }; }
+      }
+      var cr = await commitModel(trx.groupOps(), 'the construction project'), pj = tr('SELECT c_project_id AS id, value FROM c_project WHERE c_project_uu = ?', [uu])[0];
+      log('§CHAIN_PROJECT project=' + (pj && pj.id) + ' value=' + JSON.stringify(pj && pj.value) + ' lines=' + N.need.length + ' skipped=[' + N.skipped.join(',') + '] gid=' + cr.gid + ' need=' + JSON.stringify(N.need.map(function (x) { return x.value + ':' + x.qty + ' ' + x.unit; })));
+      return { ok: true, project: pj, lines: N.need.length, skipped: N.skipped };
+    };
+    // receiveConstruction(projectId, { vendor }) -> { ok, receipts:[{ id, documentno, warehouse, lines }], placed:[{ product, bin, qty }] }   needs the warehouse model open (its bins, in route order)
+    A.receiveConstruction = async function (projectId, o) {
+      o = o || {}; var C = await pickCtx('RECEIPT'); if (C.refused) return { ok: false, refused: C.refused };
+      if (!window.WHRoute && A.shard) { try { await A.shard('warehouse', 'mission'); } catch (e) { /* said below */ } }
+      if (!window.WHRoute || !A.dbQuery) return { ok: false, error: 'the warehouse model is not open' };
+      var lines = tr('SELECT l.line, l.m_product_id, l.plannedqty, p.c_uom_id FROM c_projectline l JOIN m_product p ON p.m_product_id = l.m_product_id WHERE l.c_project_id = ? AND l.isactive = \'Y\' AND l.c_projectissue_id IS NULL ORDER BY l.line', [projectId]);
+      var bins = walkTree().order.filter(function (id) { var el = A.dbQuery(ELSQL + 'WHERE m.guid = ?', [String(id)]).map(elObj)[0]; return el && positioned(el); });
+      if (!lines.length) return { ok: false, error: 'project ' + projectId + ' has no lines to receive' };
+      if (lines.length > bins.length) return { ok: false, error: lines.length + ' products for ' + bins.length + ' bins: one product per bin' };
+      var vend = tr('SELECT b.c_bpartner_id AS id, (SELECT MIN(c_bpartner_location_id) FROM c_bpartner_location x WHERE x.c_bpartner_id = b.c_bpartner_id) AS loc FROM c_bpartner b WHERE b.ad_client_id = ? AND b.value = ? AND b.isvendor = \'Y\'', [C.env.client, o.vendor || 'SeedFarm'])[0];
+      var dt = tr('SELECT c_doctype_id AS id FROM c_doctype WHERE ad_client_id = ? AND docbasetype = \'MMR\' AND issotrx = \'N\' AND isactive = \'Y\' ORDER BY isdefault DESC, c_doctype_id', [C.env.client])[0];
+      if (!vend || !vend.loc || !dt) return { ok: false, error: 'no vendor / receipt document type' };
+      var placed = lines.map(function (l, i) { return { line: l.line, product: l.m_product_id, uom: l.c_uom_id, qty: Number(l.plannedqty), bin: String(bins[i]), wh: (tr('SELECT m_warehouse_id AS w FROM m_locator WHERE m_locator_id = ?', [Number(bins[i])])[0] || {}).w }; });
+      var whs = []; placed.forEach(function (x) { if (whs.indexOf(x.wh) < 0) whs.push(x.wh); });
+      var out = { ok: true, receipts: [], placed: placed };
+      for (var w = 0; w < whs.length; w++) {
+        var ML = C.ML, trx = mlTrx(C), uu = crypto.randomUUID(), mine = placed.filter(function (x) { return x.wh === whs[w]; });
+        var h = ML.save(trx, 'm_inout', null, ML.newPO(trx, 'm_inout', { m_inout_uu: uu, c_doctype_id: dt.id, movementtype: 'V+', issotrx: 'N', m_warehouse_id: whs[w], c_bpartner_id: vend.id, c_bpartner_location_id: vend.loc, c_project_id: projectId,
+          movementdate: C.env.date.slice(0, 10), dateacct: C.env.date.slice(0, 10), description: 'Construction materials for project ' + projectId }));
+        if (!h.ok) { log('§CHAIN_RECEIPT REFUSED ' + h.error); return { ok: false, error: h.error }; }
+        for (var k = 0; k < mine.length; k++) {
+          var x = mine[k], r = ML.save(trx, 'm_inoutline', null, ML.newPO(trx, 'm_inoutline', { m_inout_id: h.row.m_inout_id, line: (k + 1) * 10, m_product_id: x.product, c_uom_id: x.uom, m_locator_id: Number(x.bin), movementqty: x.qty, qtyentered: x.qty, c_project_id: projectId }));
+          if (!r.ok) { log('§CHAIN_RECEIPT line REFUSED ' + r.error); return { ok: false, error: r.error }; }
+        }
+        var wf = ML.runWorkflow(trx, 'm_inout', h.row.m_inout_id, 'CO');
+        if (!wf || wf.ok === false) { log('§CHAIN_RECEIPT complete REFUSED ' + JSON.stringify(wf && (wf.msg || wf.error))); return { ok: false, error: 'the receipt was not completed: ' + (wf && (wf.msg || wf.error)) }; }
+        await commitModel(trx.groupOps(), 'the receipt');
+        var io = tr('SELECT m_inout_id AS id, documentno, docstatus FROM m_inout WHERE m_inout_uu = ?', [uu])[0];
+        out.receipts.push({ id: io && io.id, documentno: io && io.documentno, docstatus: io && io.docstatus, warehouse: whs[w], lines: mine.length });
+      }
+      log('§CHAIN_RECEIPT project=' + projectId + ' receipts=' + out.receipts.length + ' lines=' + placed.length + ' placed=' + JSON.stringify(placed.map(function (x) { return x.product + '@' + x.bin + ':' + x.qty; })));
+      return out;
+    };
+    // prepareProjectPickMission(projectId, { products, qty }) -> the pick mission of the project's open need (PlannedQty - issued) at the bins that hold it; record = the Project (Request.C_Project_ID)
+    A.prepareProjectPickMission = async function (projectId, o) {
+      o = o || {}; var skipped = [];
+      var fail = function (msg) { log('§PICK_PREPARE project=' + projectId + ' ERROR ' + msg); return { mission: null, skipped: skipped, error: msg }; };
+      var C = await pickReady(fail, skipped); if (!C.type) return C;
+      var pj = tr('SELECT * FROM c_project WHERE c_project_id = ?', [projectId])[0]; if (!pj) return fail('no project ' + projectId);
+      var inModel = {}; walkTree().order.forEach(function (id) { inModel[String(id)] = 1; });
+      var lines = [];
+      tr('SELECT l.c_projectline_id, l.line, l.m_product_id, l.plannedqty FROM c_projectline l WHERE l.c_project_id = ? AND l.isactive = \'Y\' AND l.c_projectissue_id IS NULL ORDER BY l.line', [projectId]).forEach(function (l) {
+        if (o.products && o.products.indexOf(Number(l.m_product_id)) < 0) return;
+        var issued = Number((tr('SELECT COALESCE(SUM(movementqty), 0) AS q FROM c_projectissue WHERE c_project_id = ? AND m_product_id = ? AND docstatus = \'CO\'', [projectId, l.m_product_id])[0] || {}).q || 0), open = Number(l.plannedqty) - issued;
+        var at = tr('SELECT m_locator_id AS loc, qtyonhand AS q FROM m_storageonhand WHERE m_product_id = ? AND qtyonhand > 0 ORDER BY m_locator_id', [l.m_product_id]).filter(function (s) { return inModel[String(s.loc)]; })[0];
+        if (!(open > 0) || !at) { skipped.push({ line: l.c_projectline_id, why: !(open > 0) ? 'issued' : 'no stock in a bin of this model' }); return; }
+        lines.push({ m_movementline_id: l.c_projectline_id, line: l.line, m_product_id: l.m_product_id, qty: Math.min(open, Number(at.q), o.qty != null ? Number(o.qty) : Infinity), m_locator_id: at.loc, m_locatorto_id: null });
+      });
+      if (!lines.length) return fail('project ' + pj.value + ' has nothing open to pick here');
+      var existing = tr('SELECT r.* FROM r_request r JOIN r_status s ON s.r_status_id = r.r_status_id WHERE r.c_project_id = ? AND r.r_requesttype_id = ? AND r.isactive = \'Y\' AND COALESCE(r.ad_table_id, 0) = 0 AND s.isclosed <> \'Y\' AND s.r_status_id <> ? ORDER BY r.r_request_id', [projectId, C.type.id, C.ST.reported ? C.ST.reported.r_status_id : -1])[0];
+      var res = await buildPickMission(C, { tag: 'project=' + projectId, id: 'M-PICK-PRJ-' + (pj.c_project_uu || pj.c_project_id) + (existing ? '' : '-' + Date.now().toString(36)), documentno: pj.value, what: 'project', lines: lines, existing: existing,
+        missionFields: { c_project_id: Number(projectId) }, link: { c_project_id: Number(projectId) } }, o, skipped, fail);
+      if (res.mission) res.project = { id: Number(projectId), value: pj.value };
+      return res;
+    };
+    // the pick report of a PROJECT mission: ONE Update per pick (as the movement's), then Issue to Project - ONE C_ProjectIssue per picked line, completed through MProjectIssue; the Request to Reported
+    // ONE Update per pick (Result = textOf(pick)); the Update's UU is the report's own key = the de-duplication (a second "Get from team" adds nothing). -> the picks not seen before [{ p, text, upUU }]
+    async function pickUpdates(rep, q, o, out, textOf) {
+      var texts = [], todo = [];
+      for (var j = 0; j < rep.picks.length; j++) {
+        var p = rep.picks[j], text = textOf(p), upUU = await reportUU(o.kid || '', { mission: rep.mission, task: p.task, at: rep.at });
+        texts.push(text);
+        if (tr('SELECT 1 AS x FROM r_requestupdate WHERE r_requestupdate_uu = ?', [upUU]).length) { out.dup++; log('§REPORT_DUP request=' + q.r_request_id + ' task=' + p.task); continue; }
+        todo.push({ p: p, text: text, upUU: upUU });
+      }
+      for (var k = 0; k < todo.length; k++) {
+        var d = opsFor(q.r_request_id, { result: todo[k].text }, { update_uu: todo[k].upUU });
+        if (!d.ok) throw new Error('request ' + q.r_request_id + ': ' + d.error);
+        await commitModel(d.ops, 'the pick Update'); out.applied++;
+      }
+      out.results = texts;
+      return todo;
+    }
+    async function applyProjectPicks(rep, o, C, q, out, refuse) {
+      var pj = tr('SELECT * FROM c_project WHERE c_project_id = ?', [q.c_project_id])[0]; if (!pj) return refuse('the project of Request ' + q.documentno + ' is gone');
+      var byLine = {}; tr('SELECT * FROM c_projectline WHERE c_project_id = ?', [pj.c_project_id]).forEach(function (l) { byLine[l.c_projectline_id] = l; });
+      for (var i = 0; i < rep.picks.length; i++) { var pk = rep.picks[i];
+        if (!pk || typeof pk.task !== 'string' || !byLine[pk.line] || !(Number(pk.qty) >= 0) || Number(pk.qty) > Number(byLine[pk.line].plannedqty) || pk.bin == null) return refuse('pick ' + i + ' is not a line of project ' + pj.value + ' or its quantity is more than planned'); }   // never over-pick
+      out.picks = rep.picks.length; out.project = pj.c_project_id; out.documentno = pj.value;
+      var todo = await pickUpdates(rep, q, o, out, function (p) {
+        var l = byLine[p.line], pn = (tr('SELECT name FROM m_product WHERE m_product_id = ?', [l.m_product_id])[0] || {}).name || ('#' + l.m_product_id), bn = (tr('SELECT value FROM m_locator WHERE m_locator_id = ?', [Number(p.bin)])[0] || {}).value || String(p.bin);
+        return Number(p.qty) + ' ' + pn + ' picked at ' + bn + ' for ' + pj.value;
+      });
+      todo.forEach(function (t) { t.l = byLine[t.p.line]; });
+      var ML = C.ML, trx = mlTrx(C), issued = 0, bad = null;
+      todo.forEach(function (t) {   // Issue to Project, the plain issue (org.compiere.process.ProjectIssue.issueInventory :320-348 -> MProjectIssue saved + DocAction CO; erp/processes/ProjectIssue.js newIssue)
+        if (bad || !(Number(t.p.qty) > 0)) return;
+        var r = ML.save(trx, 'c_projectissue', null, ML.newPO(trx, 'c_projectissue', { c_project_id: pj.c_project_id, m_locator_id: Number(t.p.bin), m_product_id: t.l.m_product_id, movementqty: Number(t.p.qty), movementdate: C.env.date.slice(0, 10), description: t.text }));
+        if (!r.ok) { bad = r.error; return; }
+        var wf = ML.runWorkflow(trx, 'c_projectissue', r.row.c_projectissue_id, 'CO'); if (!wf || wf.ok === false) { bad = (wf && (wf.msg || wf.error)) || 'not completed'; return; }
+        issued++;
+      });
+      if (bad) { out.complete_refused = bad; log('§PICK_APPLY request=' + q.r_request_id + ' project=' + pj.value + ' issue=REFUSED ' + JSON.stringify(bad)); }
+      else if (issued) { var cr = await commitModel(trx.groupOps(), 'the Issue to Project'); out.completed = true; out.issued = issued; out.gid = cr.gid; }
+      var open = (tr('SELECT isclosed FROM r_status WHERE r_status_id = ?', [q.r_status_id])[0] || {}).isclosed !== 'Y';
+      if (out.completed && open && C.ST.reported && Number(q.r_status_id) !== Number(C.ST.reported.r_status_id)) { var d2 = opsFor(q.r_request_id, { r_status_id: C.ST.reported.r_status_id }); if (!d2.ok) throw new Error('request ' + q.r_request_id + ': ' + d2.error); await commitModel(d2.ops, 'the Reported status'); }
+      var st = tr('SELECT s.name AS sname FROM r_request r JOIN r_status s ON s.r_status_id = r.r_status_id WHERE r.r_request_id = ?', [q.r_request_id])[0] || {}; out.status = st.sname; out.ok = !out.refused; out.documentno_request = q.documentno;
+      log('§PICK_APPLY request=' + q.r_request_id + ' project=' + pj.value + ' picks=' + out.picks + ' updates=' + out.applied + ' dup=' + out.dup + ' issued=' + (out.issued || 0) + ' status=' + out.status);
+      return out;
+    }
 
     // the pick lens's control at HQ (the pill of viewer/wh_walk.js): prepare, download the file, offer it to the site
     A.preparePickMissionUi = async function () {
