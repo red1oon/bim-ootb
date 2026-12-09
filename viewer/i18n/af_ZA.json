@@ -9,8 +9,8 @@
    "BIM_Element_Trl_af_ZA.xml"
   ],
   "rows": 1173,
-  "translated": 1048,
-  "untranslated": 125
+  "translated": 1050,
+  "untranslated": 123
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1184,8 +1184,8 @@
   "talk_start_again": "Do you want to start again?",
   "talk_hold": "Hold to talk",
   "talk_at_clash": "You are at the clash. Do you want to share this clash?",
-  "talk_pill": "Talk",
-  "talk_listening": "Listening"
+  "talk_pill": "Praat",
+  "talk_listening": "Luister"
  },
  "tables": {
   "AD_Message": 1020,

@@ -161,7 +161,7 @@ function judge(lang, pageId, strings) {
       if (rows.some(row => row.trl === 'Y' && row.text === t)) return;                 // affirmed same (acronym / same word)
       if (/^en_/.test(lang) && rows.every(row => row.text === t)) return;              // an English variant (en_US/en_GB/en_AU): the base English IS its text; trl="N" there is not a gap
       if (rows.every(row => row.trl === 'N')) r.gap.push(t + ' [' + enRows.map(b => b.value).join('|') + ']');
-      else r.wiring.push(t + ' [' + enRows.map(b => b.value).join('|') + '] → ' + rows.find(row => row.trl === 'Y').text);
+      else r.wiring.push(t + ' [' + enRows.map(b => b.value).join('|') + '] → ' + rows.find(row => row.trl === 'Y').text + ' <' + s.kind + (s.sel ? ' ' + s.sel : '') + '>');   // the element named, so a wiring leak can be traced to its code
       return;
     }
     if (lang !== T.BASE && x.textSet.has(t)) { r.slots++; r.translated++; return; }

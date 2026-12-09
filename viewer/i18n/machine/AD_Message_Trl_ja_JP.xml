@@ -4083,12 +4083,12 @@ CPM はドラッグで生じた日付を読むだけで、日付を変更する�
   <value column="MsgText" original="You are at the clash. Do you want to share this clash?">You are at the clash. Do you want to share this clash?</value>
   <value column="MsgTip" original=""/>
  </row>
- <row id="1001177" trl="N">
-  <value column="MsgText" original="Talk">Talk</value>
+ <row id="1001177" trl="Y">
+  <value column="MsgText" original="Talk">話す</value>
   <value column="MsgTip" original=""/>
  </row>
- <row id="1001178" trl="N">
-  <value column="MsgText" original="Listening">Listening</value>
+ <row id="1001178" trl="Y">
+  <value column="MsgText" original="Listening">聞いています</value>
   <value column="MsgTip" original=""/>
  </row>
 </idempiereTrl>
