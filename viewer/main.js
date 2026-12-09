@@ -1536,7 +1536,7 @@ async function initViewer() {
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],
       init: function() { window.setupMissionInbox(APP); }, ready: function() { return !!APP.listMissions; } },
     // WO-41: "Go there" on the clash view (viewer/measure.js A._goThereButton) - the place of a clash in words; loaded when the button is pressed, never at boot
-    gothere: { src: ['go_there.js?v=a41fb092'],
+    gothere: { src: ['go_there.js?v=ca19d9b0'],
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
     // the ONE reader (camera QR / Web NFC / an external reader) + the ONE entry APP.anchorInput (prompts/NLP_GUIDED_CATEGORIES.md "SITE STREAM build" item 2): core, loaded by whichever walk opens a scan
     anchor: { src: ['anchor_read.js?v=bff2fad2'], init: function() { window.setupAnchorRead(APP); }, ready: function() { return !!(window.AnchorRead && APP.anchorInput); } },

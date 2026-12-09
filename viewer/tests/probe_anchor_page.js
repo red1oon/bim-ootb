@@ -8,10 +8,15 @@
 //   P2 same walk, the next STEP (two steps may share a bin): an NFC text record with its target -> §ANCHOR_IN via=nfc to=pick ok=true + MATCH via=nfc
 //   P3 HHS phone, a site mission (the W-SHARD S4 fixture): Scan QR -> the camera stub returns the current task's code -> §ANCHOR_IN via=qr to=mission ok=true, the card opens (§MISSION_ARRIVE by=qr)
 //   P4 at the end every camera track the page opened is stopped
-//   MUT noEntry (served anchor_read.js: the entry hands nothing on) -> P1 and P3 must FAIL
-// RUN: node viewer/tests/probe_anchor_page.js   (headless Chromium, software GL, service worker blocked; ~10 min)   VERDICT: §P-ANCHOR-PAGE checks=<n> fail=<n> red=<k>/1 verdict=PASS|FAIL|INCONCLUSIVE
+//   P5 (item 3a-F) HHS phone, a walk there started by the page's own APP.goThereWalk over a real pair in a room whose route has >= 2 doors: the route box's Scan button (a real tap) opens the camera -> the stub returns the route's
+//      SECOND door -> §ANCHOR_IN via=qr to=walk ok=true -> §WALK_THERE_ANCHOR kind=on via=qr idx=0->k, k = that door's index among the route's non-room steps + 1 (read raw from APP._walkThere.steps); the camera at that door's
+//      x/y (sqlite3 in THIS process, within 0.5 m); the video hidden; the track ended (one tap = one read)
+//   P6 a second tap opens the camera again; the route closes -> every track ended, the Scan button hidden; "Show the way" alone (no walk) -> no Scan button
+//   MUT noEntry (served anchor_read.js: the entry hands nothing on) -> P1 and P3 must FAIL · scanBypass (the button calls walkThereAnchor, not the entry) -> P5 · scanLeftOn (the route's end leaves the camera on) -> P6
+// RUN: node viewer/tests/probe_anchor_page.js   (headless Chromium, software GL, service worker blocked; ~20 min)   ONLY=walk runs P5/P6 + their mutants alone (the rest INCONCLUSIVE)
+//   VERDICT: §P-ANCHOR-PAGE checks=<n> fail=<n> red=<k>/3 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
-const os = require('os'), http = require('http'), fs = require('fs'), path = require('path');
+const os = require('os'), http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const { chromium } = require(process.env.PW || (os.homedir() + '/bim-ootb/tests/node_modules/playwright'));
 const ROOT = path.join(__dirname, '..', '..'), LOG = path.join(__dirname, 'probe_anchor_page.log'), out = [];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.db': 'application/octet-stream', '.png': 'image/png', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.csv': 'text/csv', '.xml': 'text/xml', '.mjs': 'text/javascript' };
@@ -19,6 +24,8 @@ const S = m => { out.push(m); console.log(m); }, sleep = ms => new Promise(r => 
 let MUT = null;
 const server = http.createServer((req, res) => { const p = decodeURIComponent(req.url.split('?')[0]); fs.readFile(path.join(ROOT, p === '/' ? '/viewer/viewer.html' : p), (e, buf) => { if (e) { res.writeHead(404); res.end('404 ' + p); return; }
   let body = buf;
+  const GT = { scanBypass: ['if (A.anchorInput) A.anchorInput(id, via);', 'A.walkThereAnchor(id, via);'], scanLeftOn: ["_scanStop('route-' + (why || 'end')); ", ''] }[MUT];
+  if (GT && p === '/viewer/go_there.js') { const t = buf.toString('utf8'); if (t.indexOf(GT[0]) < 0) throw new Error('mutant go_there ' + MUT + ' not found'); body = Buffer.from(t.replace(GT[0], GT[1])); }
   if (MUT === 'noEntry' && p === '/viewer/anchor_read.js') { const t = buf.toString('utf8'), a = 'A.anchorInput = function (raw, via, simulated) {'; if (t.indexOf(a) < 0) throw new Error('mutant anchor noEntry not found'); body = Buffer.from(t.replace(a, a + " console.log('§ANCHOR_IN via=' + via + ' to=none ok=false (mutant noEntry)'); return false;")); }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(body); }); });
 const PHONE = { viewport: { width: 412, height: 860 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' };
@@ -94,6 +101,47 @@ async function site(br, base) {   // P3
   R.tracks = await V.pg.evaluate(() => window.__tracks.map(t => t.readyState));
   R.errs = V.logs.filter(l => /^PAGEERR/.test(l)); await ctx.close(); S('§P_ANCHOR_SITE ' + JSON.stringify(R)); return R;
 }
+const HHS = (() => { const a = path.join(ROOT, 'buildings/HHS_Office_Federated_extracted.db'); return fs.existsSync(a) && fs.statSync(a).size > 4096 ? a : path.join(os.homedir(), 'bim-ootb/buildings/HHS_Office_Federated_extracted.db'); })();
+const sqlXY = g => { const o = cp.execFileSync('sqlite3', ['-readonly', '-separator', '|', HHS, "SELECT center_x, center_y FROM element_transforms WHERE guid = '" + String(g).replace(/'/g, "''") + "'"], { encoding: 'utf8' }).trim().split('|').map(Number); return o.length === 2 ? o : null; };
+async function walk(br, base) {   // P5 + P6
+  const ctx = await br.newContext(PHONE), V = await page(ctx, base, 'HHS_Office_Federated_extracted.db'); const R = { ready: V.ready }; if (!V.ready) { await ctx.close(); return R; }
+  const vis = () => V.pg.evaluate(() => { const b = document.getElementById('gothere-scan'), d = document.getElementById('gothere-desc'); return !!(b && d && getComputedStyle(d).display !== 'none' && getComputedStyle(b).display !== 'none'); });
+  // a real pair inside a room whose walk-there route has >= 2 doors: candidates = furnishing / terminal elements with their nearest neighbour (the pair is the probe's choice, not the truth under test)
+  R.route = await V.pg.evaluate(async () => {
+    const A = APP; await A.lazy('gothere'); A.cacheStoreyLevels();
+    const xs = A.dbQuery("SELECT m.guid, t.center_x, t.center_y, t.center_z FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.ifc_class IN ('IfcFurnishingElement','IfcFurniture','IfcFlowTerminal','IfcSanitaryTerminal') AND m.storey IS NOT NULL AND t.center_x IS NOT NULL ORDER BY m.guid LIMIT 400");
+    let tried = 0, first = null;   // prefer a pair whose place is IN a room with a door (level=room + door_guid): only such a place offers "Show the way" (go_there.js openGoThere), which P6 also judges
+    for (const x of xs) {
+      const nb = A.dbQuery("SELECT t.guid FROM element_transforms t WHERE t.guid <> ? AND abs(t.center_x - ?) < 1.5 AND abs(t.center_y - ?) < 1.5 AND abs(t.center_z - ?) < 2 ORDER BY (t.center_x - ?) * (t.center_x - ?) + (t.center_y - ?) * (t.center_y - ?) LIMIT 1", [x[0], x[1], x[2], x[3], x[1], x[1], x[2], x[2]]);
+      if (!nb.length) continue; if (++tried > 60) break;
+      const c = [x[0], nb[0][0]], r = await A.goThereWalk(c);
+      if (r && r.ok) { const T = A._walkThere.steps.filter(s => s.kind !== 'room'), doors = T.map((s, i) => [s.kind, i, s.guid]).filter(z => z[0] === 'door'); if (doors.length >= 2) { const got = { c, tried, nT: T.length, door: doors[1][2], k: doors[1][1] + 1, idx0: A._walkThere.idx, kinds: T.map(s => s.kind), level: r.r && r.r.level, door_guid: r.r && r.r.door_guid || null }; if (got.level === 'room' && got.door_guid) return got; if (!first) first = got; } }
+      A.closeGoThereRoute('probe-next');
+    }
+    if (first) { await A.goThereWalk(first.c); return first; }
+    return { err: 'no pair with a 2-door route in ' + tried + ' tries' };
+  });
+  if (R.route.err) { R.err = R.route.err; await ctx.close(); S('§P_ANCHOR_WALK ' + JSON.stringify(R)); return R; }
+  R.btn0 = await vis(); let n = V.logs.length;
+  try { await V.pg.tap('#gothere-scan', { timeout: 5000 }); R.tapped = true; } catch (e) { R.tapped = false; R.tapErr = e.message.split('\n')[0]; await V.pg.evaluate(() => document.getElementById('gothere-scan').click()); }
+  R.on1 = await waitLog(V, /^§WALK_THERE_SCAN on/, n);
+  await V.pg.evaluate(g => { window.__qrNext = g; }, R.route.door);
+  R.anchor = await waitLog(V, /^§WALK_THERE_ANCHOR /, n); R.in5 = V.logs.slice(n).find(l => /^§ANCHOR_IN via=qr/.test(l)) || null; R.read = V.logs.slice(n).find(l => /^§WALK_THERE_SCAN read/.test(l)) || null;
+  await sleep(500);
+  R.after = await V.pg.evaluate(() => { const q = APP.three2ifc(APP.camera.position.x, APP.camera.position.y, APP.camera.position.z), v = document.getElementById('gothere-scan-video'); return { idx: APP._walkThere ? APP._walkThere.idx : null, cam: [q.ix, q.iy], video: v ? getComputedStyle(v).display : null, tracks: window.__tracks.map(t => t.readyState) }; });
+  R.doorXY = sqlXY(R.route.door); R.dXY = R.doorXY ? Math.hypot(R.after.cam[0] - R.doorXY[0], R.after.cam[1] - R.doorXY[1]) : null;
+  // P6: a second tap opens the camera again; the route closes -> released
+  n = V.logs.length; await V.pg.evaluate(() => document.getElementById('gothere-scan').click()); R.on2 = await waitLog(V, /^§WALK_THERE_SCAN on/, n);
+  R.live2 = await V.pg.evaluate(() => window.__tracks.filter(t => t.readyState === 'live').length);
+  await V.pg.evaluate(() => APP.closeGoThereRoute('close')); await sleep(600);
+  R.end = await V.pg.evaluate(() => ({ tracks: window.__tracks.map(t => t.readyState), wt: !!APP._walkThere })); R.btnEnd = await vis(); R.off = V.logs.slice(n).find(l => /^§WALK_THERE_SCAN off/.test(l)) || null;
+  // "Show the way" alone: the route box without a walk carries no Scan button
+  R.routeBtn = R.route.level === 'room' && R.route.door_guid ? await V.pg.evaluate(async c => { await APP.openGoThere(c); const b = document.getElementById('gothere-route'); if (b) b.click(); return !!b; }, R.route.c) : null; await sleep(800);
+  R.showWay = await V.pg.evaluate(() => { const d = document.getElementById('gothere-desc'); return { desc: !!(d && getComputedStyle(d).display !== 'none'), wt: !!APP._walkThere }; }); R.btnShow = await vis();
+  R.errs = V.logs.filter(l => /^PAGEERR/.test(l)); await ctx.close(); S('§P_ANCHOR_WALK ' + JSON.stringify(R)); return R;
+}
+const j5 = R => !!(R.ready && !R.err && R.btn0 && R.tapped && /to=walk ok=true/.test(R.in5 || '') && new RegExp('^§WALK_THERE_ANCHOR kind=on via=qr idx=0->' + R.route.k + ' ').test(R.anchor || '') && R.after.idx === R.route.k && R.dXY != null && R.dXY <= 0.5 && R.after.video === 'none' && R.after.tracks.length === 1 && R.after.tracks[0] === 'ended');
+const j6 = R => !!(R.ready && !R.err && R.on2 && R.live2 === 1 && R.end.tracks.length === 2 && R.end.tracks.every(t => t === 'ended') && !R.end.wt && !R.btnEnd && (R.routeBtn === null || (R.routeBtn && R.showWay.desc && !R.showWay.wt && !R.btnShow)));
 const j1 = R => !!(R.ready && R.open && /to=pick ok=true/.test(R.in1 || '') && R.match1);
 const j3 = R => !!(R.ready && !R.err && /to=mission ok=true/.test(R.in3 || '') && /by=qr/.test(R.arrive || '') && R.view === 'card');
 
@@ -101,8 +149,16 @@ const j3 = R => !!(R.ready && !R.err && /to=mission ok=true/.test(R.in3 || '') &
   let checks = 0, fail = 0, red = 0, inc = []; const ck = (id, ok, m) => { checks++; if (!ok) fail++; S((ok ? 'PASS ' : 'FAIL ') + id + ' ' + m); };
   const srv = await new Promise(r => server.listen(0, '127.0.0.1', () => r(server))), base = 'http://127.0.0.1:' + srv.address().port;
   const br = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'] });
-  let P = {}, T = {};
+  let P = {}, T = {}, W = {}; const ONLY = process.env.ONLY || '';
   try {
+    W = await walk(br, base);
+    if (W.err || !W.ready) { inc.push('P5', 'P6'); S('INCONCLUSIVE P5/P6 ' + (W.err || 'phone page not ready')); }
+    else {
+      ck('P5', j5(W), 'walk there route ' + JSON.stringify(W.route.kinds) + ' scan button shown=' + W.btn0 + ' tapped=' + W.tapped + (W.tapErr ? ' (' + W.tapErr + ')' : '') + ' · ' + W.on1 + ' · ' + W.read + ' · ' + W.in5 + ' · ' + W.anchor + ' · want idx 0->' + W.route.k + ' got ' + W.after.idx + ' · camera ' + (W.dXY == null ? 'n/a' : W.dXY.toFixed(2)) + ' m from the door (sqlite3) · video ' + W.after.video + ' · tracks ' + JSON.stringify(W.after.tracks));
+      ck('P6', j6(W), 'second tap ' + W.on2 + ' live=' + W.live2 + ' · route closed -> tracks ' + JSON.stringify(W.end.tracks) + ' ' + W.off + ' · button after the route ' + W.btnEnd + ' · "Show the way" alone ' + (W.routeBtn === null ? 'NOT JUDGED (no pair in a room with a door found, level=' + W.route.level + ' door=' + W.route.door_guid + ')' : 'route button=' + W.routeBtn) + ' desc=' + W.showWay.desc + ' walk=' + W.showWay.wt + ' button=' + W.btnShow);
+      for (const m of [['scanBypass', j5, 'P5'], ['scanLeftOn', j6, 'P6']]) { MUT = m[0]; const MW = await walk(br, base); MUT = null; const c = !!(MW.ready && !MW.err && !m[1](MW)); if (c) red++; S('RED ' + m[0] + ' ' + m[2] + ' ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + (m[2] === 'P5' ? MW.in5 + ' · ' + MW.anchor : 'tracks ' + JSON.stringify(MW.end && MW.end.tracks))); }
+    }
+    if (ONLY === 'walk') { inc.push('P1', 'P2', 'P3', 'P4'); throw { skip: true }; }
     P = await pick(br, base);
     if (P.err || !P.ready) { inc.push('P1', 'P2'); S('INCONCLUSIVE P1/P2 ' + (P.err || 'phone page not ready')); }
     else {
@@ -119,8 +175,8 @@ const j3 = R => !!(R.ready && !R.err && /to=mission ok=true/.test(R.in3 || '') &
     MUT = 'noEntry'; const MP = await pick(br, base), MT = await site(br, base); MUT = null;
     const caught = (MP.ready && !j1(MP)) && (MT.ready && !j3(MT)); if (caught) red++;
     S('RED noEntry P1+P3 ' + (caught ? 'caught' : 'NOT CAUGHT') + ' :: pick ' + MP.in1 + ' · site ' + MT.in3 + ' view=' + MT.view);
-  } catch (e) { S('§WITNESS_ERR ' + e.stack.split('\n').slice(0, 4).join(' | ')); fail++; }
+  } catch (e) { if (e && e.skip) { S('ONLY=walk: P1-P4 not run'); } else { S('§WITNESS_ERR ' + String(e && e.stack || e).split('\n').slice(0, 4).join(' | ')); fail++; } }
   await br.close(); srv.close();
-  S('§P-ANCHOR-PAGE checks=' + checks + ' fail=' + fail + ' red=' + red + '/1 verdict=' + (!checks || inc.length ? 'INCONCLUSIVE' + (inc.length ? ' inconclusive=' + inc.join(',') : '') : fail || red < 1 ? 'FAIL' : 'PASS'));
+  S('§P-ANCHOR-PAGE checks=' + checks + ' fail=' + fail + ' red=' + red + '/3 verdict=' + (fail ? 'FAIL' : !checks || inc.length ? 'INCONCLUSIVE' + (inc.length ? ' inconclusive=' + inc.join(',') : '') : red < 3 ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(0);
 })();

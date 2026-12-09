@@ -76,7 +76,8 @@
     ui_gothere_cue_clash: 'Clash',
     walk_at_place: 'You are at {place}.',
     pick_still_out: 'You are still {n} metres out.',
-    pick_label_unknown: 'That label is not in this model.'
+    pick_label_unknown: 'That label is not in this model.',
+    ui_walk_scan: 'Scan a label'
   };
 
   function _num(v) { return typeof v === 'number' && isFinite(v); }
@@ -438,9 +439,10 @@
       if (!er.ok) { console.log('§WALK_THERE route=0 why=' + er.why); return { ok: false, why: er.why, r: r }; }
       var n = _routeLine(r, er), st = A._goThereSteps;
       if (!(n > 0) || !st || !st.ok) { console.log('§WALK_THERE route=0 why=' + (n > 0 ? 'no-steps' : 'not-drawn')); return { ok: false, why: n > 0 ? 'no-steps' : 'not-drawn', r: r }; }
-      A._walkThere = { clash: c, r: r, er: er, steps: st.steps, doors: st.doors, entrance: st.entrance, idx: 0, nfc: null };
+      A._walkThere = { clash: c, r: r, er: er, steps: st.steps, doors: st.doors, entrance: st.entrance, idx: 0, nfc: null, cam: null };
       var wtNow = A._walkThere;   // item 3a: NFC listens while walking there (hands free; the ONE reader, viewer/anchor_read.js); the camera stays off unless asked
       if (A.lazy) A.lazy('anchor').then(function () { if (A._walkThere === wtNow && window.AnchorRead) wtNow.nfc = window.AnchorRead.nfc(function (id, via) { A.anchorInput(id, via); return false; /* false = keep listening: a route has many signposts */ }); }).catch(function () { /* NFC is optional */ });
+      _scanUi(true);
       console.log('§WALK_THERE route=1 steps=' + st.steps.length + ' doors=' + st.doors.length + ' entrance=' + st.entrance.guid + ' facingDeg=' + st.entrance.facingDeg.toFixed(1) + ' length_m=' + er.length_m.toFixed(1));
       return { ok: true, r: r, er: er, steps: st.steps, entrance: st.entrance, meshes: n };
     };
@@ -486,6 +488,7 @@
       var ol = d.querySelector('#gothere-desc-steps'); ol.innerHTML = '';   // the route IN TEXT, door to door / room to room (HUD Step 1d); empty when there is no entrance route
       (steps || []).forEach(function (s0) { var li = document.createElement('li'); li.textContent = s0.text; li.setAttribute('data-kind', s0.kind); li.setAttribute('data-guid', s0.guid); ol.appendChild(li); });
       ol.style.display = steps && steps.length ? '' : 'none';
+      _scanUi(false);   // item 3a-F: the Scan control belongs to walk there only (goThereWalk turns it on); "Show the way" alone has none
       d.style.display = 'block';
       // §PEEK (M15): on a phone the box rests as the level, plus the room only when the model names it
       d._peekText = r && r.storey ? r.storey + (r.room_named && r.room ? ' · ' + r.room : '') : String(text);
@@ -498,7 +501,8 @@
     A.closeGoThereRoute = function (why) {
       var d = document.getElementById('gothere-desc'), had = !!(d && d.style.display !== 'none'), n = A.clearRoutePoints ? A.clearRoutePoints('gothere') : 0;
       if (d) d.style.display = 'none';
-      if (A._walkThere) { if (A._walkThere.nfc) A._walkThere.nfc.stop(); A._walkThere = null; console.log('§WALK_THERE ended why=' + (why || '')); }   // the guidance ends with its route (and its NFC listening)
+      if (A._walkThere) { if (A._walkThere.nfc) A._walkThere.nfc.stop(); _scanStop('route-' + (why || 'end')); A._walkThere = null; console.log('§WALK_THERE ended why=' + (why || '')); }   // the guidance ends with its route (and its NFC listening + the Scan camera)
+      _scanUi(false);
       if (had || n) console.log('§GO_THERE_DESC shown=0 why=' + (why || '') + ' meshes_cleared=' + n);
       if (A.markDirty) A.markDirty();
     };
@@ -525,6 +529,47 @@
       }
       return r;
     };
+    // SITE STREAM item 3a-F: the camera Scan control on walk there (prompts/NLP_GUIDED_CATEGORIES.md "Item 3a-F"). The ONE reader (AnchorRead.camera) -> the ONE entry (A.anchorInput, never walkThereAnchor
+    //   directly: a pick walk / a mission keeps its priority). One tap = one read: the camera stops after the first code whatever the walk decides (a refused label must not repeat every frame).
+    //   READ THE LOG: §WALK_THERE_SCAN on | read via= len= | off why=   (the payload is never logged or written into the page)
+    function _camOk() { return typeof window !== 'undefined' && 'BarcodeDetector' in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+    function _scanUi(on) {
+      var d = document.getElementById('gothere-desc'); if (!d) return null;
+      var b = d.querySelector('#gothere-scan'), v = d.querySelector('#gothere-scan-video');
+      if (!b) {
+        b = document.createElement('button'); b.type = 'button'; b.id = 'gothere-scan'; b.setAttribute('data-trl', 'ui_walk_scan'); b.textContent = _msg('ui_walk_scan');
+        b.style.cssText = 'display:none;margin-top:6px;min-height:40px;padding:6px 14px;border:0;border-radius:20px;background:#ff9100;color:#000;font:600 15px sans-serif;cursor:pointer;touch-action:manipulation';
+        b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        b.addEventListener('click', function (e) { e.stopPropagation(); if (A._walkThere && A._walkThere.cam) _scanStop('tap'); else _scanStart(); });
+        v = document.createElement('video'); v.id = 'gothere-scan-video'; v.setAttribute('playsinline', ''); v.muted = true;
+        v.style.cssText = 'display:none;width:100%;max-height:25vh;margin-top:6px;background:#000;border-radius:8px';
+        d.appendChild(b); d.appendChild(v);
+      }
+      if (!on) { v.style.display = 'none'; b.style.display = 'none'; return b; }
+      b.style.display = _camOk() ? 'block' : 'none';
+      if (!_camOk()) console.log('§WALK_THERE_SCAN hidden why=no-camera-scan (NFC still listens)');
+      return b;
+    }
+    function _scanStop(why) {
+      var wt = A._walkThere, v = document.getElementById('gothere-scan-video');
+      if (v) v.style.display = 'none';
+      if (!wt || !wt.cam) return false;
+      wt.cam.stop(); wt.cam = null; console.log('§WALK_THERE_SCAN off why=' + why); return true;
+    }
+    function _scanStart() {
+      var wt = A._walkThere, v = document.getElementById('gothere-scan-video'); if (!wt || !v) return;
+      var go = function () {
+        if (A._walkThere !== wt || wt.cam || !window.AnchorRead) return;
+        wt.cam = window.AnchorRead.camera(v, function (id, via) {
+          console.log('§WALK_THERE_SCAN read via=' + via + ' len=' + String(id).length);
+          if (A.anchorInput) A.anchorInput(id, via);
+          v.style.display = 'none'; wt.cam = null;   // the reader stops itself on true (one tap = one read)
+          return true;
+        });
+        if (wt.cam) { v.style.display = 'block'; console.log('§WALK_THERE_SCAN on'); }
+      };
+      if (window.AnchorRead && A.anchorInput) go(); else if (A.lazy) A.lazy('anchor').then(go).catch(function (e) { console.log('§WALK_THERE_SCAN off why=reader-load ' + e.message); });
+    }
     // SITE STREAM item 3a: a label read while walking there (the entry viewer/anchor_read.js A.anchorInput hands it here when no pick walk / mission task is open).
     //   The scan FIXES the point (the walk camera at the scanned element, eye height on its storey: NL rule 6), nothing is posted; the voice says where (QR SIGNPOST rule 5).
     function _known(id) {
