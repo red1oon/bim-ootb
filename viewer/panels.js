@@ -2783,7 +2783,9 @@ function setupPanels(A) {
     window._mainPillActions = _mainPill.actions; // §S281: exposed for Help panel dynamic merge
     A.railOnScreen = function () { return _mainPill.onScreen(); };   // Talk "Menu": the pills the rail shows now, in the order it shows them (saved order, else _defaultOrder)
     // Rail fold (prompts/NLP_GUIDED_CATEGORIES.md "Rail fold build spec"): the same close the ⋯ press does, for a mode that takes the screen (phone walk there). The ⋯ stays; it opens the rail again.
-    A.foldRail = function (why) { var was = _mainPill.isOpen(); if (was) _mainPill.close(); console.log('§RAIL_FOLD why=' + (why || '') + ' was=' + (was ? 'open' : 'closed')); return was; };
+    A.foldRail = function (why) { var was = _mainPill.isOpen(), n = 0; if (was) _mainPill.close();
+      [_navigateDrawer, _inspectDrawer, _camviewDrawer].forEach(function (d) { if (d && d.isOpen()) { d.toggle(); n++; } });   // P2: the rail's own drawers fold with it
+      console.log('§RAIL_FOLD why=' + (why || '') + ' was=' + (was ? 'open' : 'closed') + ' drawers=' + n); return was || n > 0; };
 
     // §S7-INJECT — keep the 'sched4d' pill's hover title in step with which of its two states is
     // live, without waiting on the (one-shot) gate poll below: called once right after that poll

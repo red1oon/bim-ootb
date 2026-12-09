@@ -4079,4 +4079,48 @@
   <value column="MsgText" original="Hold to talk">Hold to talk</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001171" trl="N">
+  <value column="MsgText" original="You are at the clash. Do you want to share this clash?">You are at the clash. Do you want to share this clash?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001177" trl="Y">
+  <value column="MsgText" original="Talk">تحدّث</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001178" trl="Y">
+  <value column="MsgText" original="Listening">جارٍ الاستماع</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001179" trl="Y">
+  <value column="MsgText" original="Talk">تحدّث</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001250" trl="N">
+  <value column="MsgText" original="Cannot move earlier — {task} must still follow {by}">Cannot move earlier — {task} must still follow {by}</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001251" trl="N">
+  <value column="MsgText" original="Moved {d}d, not {r}d — {task} must still follow {by}">Moved {d}d, not {r}d — {task} must still follow {by}</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001252" trl="N">
+  <value column="MsgText" original="Cannot swap — {task} must still follow {by}">Cannot swap — {task} must still follow {by}</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001253" trl="N">
+  <value column="MsgText" original="Cannot swap — these two bars run at the same time">Cannot swap — these two bars run at the same time</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001254" trl="N">
+  <value column="MsgText" original="Swapped: {first} now before {second}">Swapped: {first} now before {second}</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001255" trl="N">
+  <value column="MsgText" original="{task} held back by {by}">{task} held back by {by}</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001256" trl="N">
+  <value column="MsgText" original="⇄ Swap places with">⇄ Swap places with</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

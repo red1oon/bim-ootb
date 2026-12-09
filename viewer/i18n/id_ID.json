@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_id_ID.xml"
   ],
-  "rows": 1170,
-  "translated": 1048,
-  "untranslated": 122
+  "rows": 1181,
+  "translated": 1051,
+  "untranslated": 130
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1182,10 +1182,21 @@
   "talk_menu_named_open": "Do you want to open {name}?",
   "talk_next_one": "Do you want the next one?",
   "talk_start_again": "Do you want to start again?",
-  "talk_hold": "Hold to talk"
+  "talk_hold": "Hold to talk",
+  "talk_at_clash": "You are at the clash. Do you want to share this clash?",
+  "talk_pill": "Bicara",
+  "talk_listening": "Mendengarkan",
+  "pill_talk": "Bicara",
+  "tm_group_blocked": "Cannot move earlier — {task} must still follow {by}",
+  "tm_group_clamped": "Moved {d}d, not {r}d — {task} must still follow {by}",
+  "tm_swap_blocked": "Cannot swap — {task} must still follow {by}",
+  "tm_swap_overlap": "Cannot swap — these two bars run at the same time",
+  "tm_swapped": "Swapped: {first} now before {second}",
+  "tm_swap_clamped": "{task} held back by {by}",
+  "tm_swap_with": "⇄ Swap places with"
  },
  "tables": {
-  "AD_Message": 1017,
+  "AD_Message": 1028,
   "BIM_Element": 153
  },
  "terms": [

@@ -62,8 +62,8 @@ async function scenario(br, o, mut) {
   const id = await pg.evaluate(async () => { await APP.lazy('gothere'); for (let i = 0; i < APP._currentClashes.length; i++) { const w = await APP.goThereWalk(APP._currentClashes[i]); APP.closeGoThereRoute('probe'); if (w.ok) return i; } return -1; });
   // V5's tap on the model also selects an element (its card opens, as with no panel at all): the person closes that card before walking
   if (await pg.evaluate(() => { const c = document.getElementById('info-panel-close'); return !!c && c.getBoundingClientRect().height > 0; })) { const x = await centre(pg, '#info-panel-close'); await touch(pg, ctx, x.x, x.y, 0); R.cardClosed = true; }
-  R.routeRow = id; await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(i => APP._flyToClash(i), id); await waitSaid(/walk there/, 200);
-  await say('yes'); for (let i = 0; i < 600 && !(await pg.evaluate(() => !!APP._walkThere)); i++) await sleep(100); await sleep(2500);
+  R.routeRow = id; await pg.evaluate(() => { window.__said.length = 0; console.log('§PROBE_MARK V10 fly to the routable clash'); }); await pg.evaluate(i => APP._flyToClash(i), id); await waitSaid(/walk there/, 200);
+  await pg.evaluate(() => console.log('§PROBE_MARK V10 say yes')); await say('yes'); for (let i = 0; i < 600 && !(await pg.evaluate(() => !!APP._walkThere)); i++) await sleep(100); await sleep(2500);
   // M13: the whole path first. Every drawn route point, projected by the page's camera, against the box above and the list line below
   const view = () => pg.evaluate(() => { const A = APP, g = document.getElementById('gothere-desc'), d = A._clashListDiv, v = new THREE.Vector3(); let n = 0, inb = 0; A.camera.updateMatrixWorld();
     const lo = g ? g.getBoundingClientRect().bottom : 0, hi = d ? d.getBoundingClientRect().top : innerHeight;
@@ -77,7 +77,7 @@ async function scenario(br, o, mut) {
     h = await centre(pg, '#gothere-desc .bim-peek-handle'); await touch(pg, ctx, h.x, h.y, -80); R.v4up = await state(pg); }
   await touch(pg, ctx, 200, 430, 0); R.v5b = await state(pg);
   if (!mut && R.v5b.list) { g = await centre(pg, 'list-grip'); await touch(pg, ctx, g.x, g.y + 14, 90); R.v8 = await state(pg); }
-  R.errs = P.errs; R.applied = MUTAPPLIED; R.lines = P.logs.filter(l => /§PEEK|§SHEET_CLOSE/.test(l)); await ctx.close(); return R;
+  R.errs = P.errs; R.applied = MUTAPPLIED; R.lines = P.logs.filter(l => /§PEEK|§SHEET_CLOSE/.test(l)); R.talk = P.logs.filter(l => /§PROBE_MARK|§FIND_TALK|§NL_VOICE (say|walk|snap|miss|moment|confirm)|§WALK_THERE|§RAIL_FOLD/.test(l)); await ctx.close(); return R;
 }
 const J = {
   V1: R => { const l = R.v1.list; return [!!l && l.min && l.line === l.row && l.rows === 0 && l.h <= 80 && R.v1c.mid >= 0.99, 'list=' + JSON.stringify(l) + ' screen=' + JSON.stringify(R.v1c)]; },
@@ -107,6 +107,7 @@ const J = {
     ck('V7', !!ds.list && !ds.list.min && ds.list.rows > 5 && !D.logs.some(l => /§PEEK/.test(l)), 'desktop list=' + JSON.stringify(ds.list)); await D.ctx.close();
     ck('V9', R.errs.length === 0 && D.errs.length === 0, 'page errors ' + JSON.stringify(R.errs.concat(D.errs).slice(0, 3)));
     (R.lines || []).slice(0, 30).forEach(l => S(l));
+    (R.talk || []).slice(-90).forEach(l => S('  TALK ' + l.slice(0, 240)));   // the page's own Talk / voice lines, read when V5 / V10 fail (marks: §PROBE_MARK)
     for (const [mut, k] of [['noPeek', 'V1'], ['tapCloses', 'V5'], ['staleLine', 'V6'], ['walkAtOnce', 'V10']]) { const M = await scenario(br, o, mut); let v; try { v = J[k](M); } catch (e) { v = [false, 'threw ' + e.message]; }
       const caught = M.applied && !v[0]; if (caught) red++; S('RED ' + mut + ' applied=' + M.applied + ' ' + k + ' ' + (caught ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]); }
   } catch (e) { S('§PROBE_ERR ' + e.stack); fail++; }

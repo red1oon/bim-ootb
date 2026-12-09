@@ -13,6 +13,7 @@
 (function (root) {
   'use strict';
   var EMIT_DEG = 2, EMIT_M = 0.5, TICK_MS = 200, CHUNK = 400, REACH_M = 1.5, REACH_DZ = 2.2;
+  var ARRIVE_M = 2.0;   // P3 (prompts/NLP_GUIDED_CATEGORIES.md "P3 build spec"): AT the clash within 2.0 m horizontally (a clash sits in a wall or a ceiling, not on the floor), dz < REACH_DZ
   function r1(v) { return Math.round(v * 10) / 10; }
   // an angle in degrees -> (-180, 180]
   function wrap180(a) { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; }
@@ -56,6 +57,19 @@
     var i = advanceIdx(Math.min(o.idx || 0, T.length - 1), o.pose, T), s = T[i];
     return { idx: i, target: { x: s.x, y: s.y, z: s.z, kind: s.kind, id: s.guid, label: s.cue || s.kind, mode: 'route' } };
   }
+  // P3: the step TEXTS said when the cue moves from route target `from` to a later `to` (indexes into the non-room targets, as routeTarget's idx): the steps in between, in order, the box's own
+  //   texts (go_there.js stepsOf); the first advance (from the entrance) includes the entrance step; the clash's place text is never said (the arrival line is). [] when nothing moved.
+  function stepWords(steps, from, to) {
+    var S = steps || [], T = S.filter(function (s) { return s.kind !== 'room'; }); from = from | 0; to = Math.min(to | 0, T.length - 1); if (!T.length || to <= from) return [];
+    var a = S.indexOf(T[from]), b = S.indexOf(T[to]), out = [];
+    for (var k = from === 0 ? a : a + 1; k <= b; k++) if (S[k] && S[k].kind !== 'clash' && S[k].text) out.push(S[k].text);
+    return out;
+  }
+  // P3: the walker is AT the clash: the cue is on the LAST target, which is the clash, within ARRIVE_M horizontally and REACH_DZ vertically
+  function arrivedAt(pose, steps, idx) {
+    var T = (steps || []).filter(function (s) { return s.kind !== 'room'; }), last = T.length - 1; if (last < 0 || idx !== last || T[last].kind !== 'clash' || !pose) return false;
+    var c = T[last]; return Math.hypot(c.x - pose.x, c.y - pose.y) < ARRIVE_M && Math.abs((c.z || 0) - (pose.z || 0)) < REACH_DZ;
+  }
   // circular difference of two arrow angles, degrees
   function angDiff(a, b) { return Math.abs(wrap180(a - b)); }
   // the change rule: a first cue, another target / label / pose source, an arrow moved >= EMIT_DEG, a distance moved >= EMIT_M; and ONCE more when the pose has stopped (settled = the inputs
@@ -71,7 +85,7 @@
     return m ? { kind: m[1].toLowerCase(), text: m[2].trim() } : { kind: 'selection', text: String(raw == null ? '' : raw).trim() };
   }
   function distText(m) { return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : (m < 10 ? m.toFixed(1) : String(Math.round(m))) + ' m'; }
-  var api = { routeTarget: routeTarget, advanceIdx: advanceIdx, REACH_M: REACH_M, REACH_DZ: REACH_DZ, cueOf: cueOf, nearestIndex: nearestIndex, classLabel: classLabel, chooseTarget: chooseTarget, wrap180: wrap180, bearingDeg: bearingDeg, shouldEmit: shouldEmit, splitLabel: splitLabel, distText: distText, EMIT_DEG: EMIT_DEG, EMIT_M: EMIT_M, TICK_MS: TICK_MS };
+  var api = { routeTarget: routeTarget, advanceIdx: advanceIdx, stepWords: stepWords, arrivedAt: arrivedAt, ARRIVE_M: ARRIVE_M, REACH_M: REACH_M, REACH_DZ: REACH_DZ, cueOf: cueOf, nearestIndex: nearestIndex, classLabel: classLabel, chooseTarget: chooseTarget, wrap180: wrap180, bearingDeg: bearingDeg, shouldEmit: shouldEmit, splitLabel: splitLabel, distText: distText, EMIT_DEG: EMIT_DEG, EMIT_M: EMIT_M, TICK_MS: TICK_MS };
 
   function setupHudCue(A) {
     if (A.hudCue) return;
@@ -117,7 +131,10 @@
     }
     function target(p) {
       var wt = A._walkThere;   // Step 1d: a route is being walked -> the next door of the route (then the clash pair), whatever is selected
-      if (wt && wt.steps && p.src === 'walk') { var rt = routeTarget({ pose: p, steps: wt.steps, idx: wt.idx }); if (rt) { wt.idx = rt.idx; return rt.target; } }
+      if (wt && wt.steps && p.src === 'walk') { var prev = wt.idx | 0, rt = routeTarget({ pose: p, steps: wt.steps, idx: wt.idx }); if (rt) { wt.idx = rt.idx;
+        if (rt.idx > prev) { var said = stepWords(wt.steps, prev, rt.idx); console.log('§WALK_THERE_SAY from=' + prev + ' to=' + rt.idx + ' lines=' + said.length); if (said.length && A._walkThereStep) A._walkThereStep(said); }   // P3: the steps in between, spoken
+        if (!wt.arrived && arrivedAt(p, wt.steps, rt.idx)) { wt.arrived = true; console.log('§WALK_THERE_ARRIVED m=' + Math.hypot(rt.target.x - p.x, rt.target.y - p.y).toFixed(2) + ' dz=' + Math.abs((rt.target.z || 0) - (p.z || 0)).toFixed(2)); if (A._walkThereArrived) A._walkThereArrived(); }   // P3: once per route
+        return rt.target; } }
       var s = A.findSelection ? A.findSelection() : null; if (!s || !s.set || !s.set.size) return null;
       return chooseTarget({ walk: p.src === 'walk', pose: p, label: s.label, centroid: function () { return centroid(s.set); }, centres: function () { return centres(s.set); }, classOf: classOf });
     }

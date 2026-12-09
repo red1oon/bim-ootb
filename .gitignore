@@ -104,3 +104,6 @@ devtools/hover/erp_index.json
 
 # node scripts/setup.js: the throwaway VS Code folders and cache (§F.39)
 .setup/
+
+# the owner's presenter clips (bim-compiler prompts/FILM_NARRATION.md §PRESENTER-OVERLAY): kept here for film builds, NEVER committed
+assets/presenter/

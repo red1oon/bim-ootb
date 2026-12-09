@@ -46,7 +46,7 @@ async function scenario(o, br, mut, known) {
   await pg.evaluate(() => APP.openFindPanel('')); for (let i = 0; i < 150 && !(await pg.evaluate(() => !!document.getElementById('find-mode-ask'))); i++) await sleep(200);
   await pg.click('#find-mode-ask'); for (let i = 0; i < 150 && !logs.some(l => /§FIND_TALK ready/.test(l)); i++) await sleep(200);
   await pg.click('#find-talk-pill'); for (let i = 0; i < 100 && !(await pg.evaluate(() => !!(window.__stub && window.__stub.cb))); i++) await sleep(100);
-  const say = async t => { await pg.evaluate(() => { window.__said.length = 0; }); await pg.evaluate(t2 => window.__stub.cb.final(t2), t); };
+  const say = async t => { await pg.evaluate(() => { window.__said.length = 0; }); await Promise.race([pg.evaluate(t2 => window.__stub.cb.final(t2), t), sleep(20000).then(() => logs.push('§PROBE say ' + JSON.stringify(t) + ' turn still running after 20 s (harness moves on; the checks judge the state)'))]); };   // a mutant that STARTS a walk keeps final() pending on the walk's timers: never block the harness on it (the run hung twice in walkThereHeard)
   const waitSaid = async (re, n) => { for (let i = 0; i < (n || 600); i++) { const s = await pg.evaluate(() => window.__said.slice()); if (s.some(x => re.test(x))) return s; await sleep(100); } return await pg.evaluate(() => window.__said.slice()); };
   const R = { errs, logs, mut };
   // the glasses seam: a FAKE adapter registered through the page's own seam (simulated: no device exists)
