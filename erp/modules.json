@@ -1,5 +1,5 @@
 {
- "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1226", "depsDeclared": true,
+ "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1227", "depsDeclared": true,
  "depsReview": {"by":"owner","on":"2026-11-29","tool":"44d4c8d9c81f57205cec12ba6f619f83d5c7b5334845eca0bd6770af26068299"},
  "modules": {
   "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
@@ -63,7 +63,7 @@
   "erp/ad_process.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/ad_callout.js","erp/clog.js","erp/crud_core.js","erp/genesis.js","erp/layered_registry.js","erp/model_layer.js"],"notDeps":[],"owner":""},
   "erp/ad_recent.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/ERP_DEPTH_FILM.md"},
   "erp/ad_rule.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_modelval.js"],"uses":["erp/ad_process.js"],"notDeps":[],"owner":"prompts/TEAM_REPLICATION_PLUGIN_STUDY.md"},
-  "erp/ad_site_task_overlay.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MOBILE_PERF.md"},
+  "erp/ad_site_task_overlay.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/MOBILE_PERF.md","prompts/NLP_GUIDED_CATEGORIES.md"]},
   "erp/ad_statusline.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
   "erp/ad_tables_overlay.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/ad_ddl_notnull.js"],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md"},
   "erp/ad_taxcat_overlay.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
