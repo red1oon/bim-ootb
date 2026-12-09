@@ -14,8 +14,10 @@
 //   K8 picking quiet: 6 silence clocks pass, no silence line, the mic on, "silence held reason=picking" once
 //   K9 the arrow (viewer/hud_cue.js pickTarget + cuePose + cueOf): target = the step's bin, label = its name (3 words), distance = anchor -> bin over the model's own centres, the camera (flown to the bin)
 //     never the pose; no anchor yet -> no arrow
-//   MUTS targetAlone -> K2 · stopKeepsRound (a stopped round leaves "check" unheard) -> K2 · postOffTarget -> K4 · overPick -> K5 · pickSilence -> K8 · camPose (the camera taken as the person) -> K9 (each must FAIL)
-// VERDICT: §W-PICK-TALK checks=<n> fail=<n> red=<k>/6 steps=<n> bins=<n> verdict=PASS|FAIL|INCONCLUSIVE
+//   K10 the Menu: a rail holding the pick pill (its data gate: a model with locator bins) offers "Do you want to start picking?"; "yes" (+ the final gate's yes) runs the pill's own handler once; a rail
+//     without it never says the line
+//   MUTS targetAlone -> K2 · stopKeepsRound (a stopped round leaves "check" unheard) -> K2 · postOffTarget -> K4 · overPick -> K5 · pickSilence -> K8 · camPose (the camera taken as the person) -> K9 · noPickLine (the line removed from the source) -> K10 (each must FAIL)
+// VERDICT: §W-PICK-TALK checks=<n> fail=<n> red=<k>/7 steps=<n> bins=<n> verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os');
 const ROOT = path.resolve(__dirname, '../..');
@@ -116,6 +118,18 @@ function arrow(D, mut) {   // the cue the phone / glasses would show at step 2 (
   const a = D.bins['102'], b = D.bins[step.bin], want = Math.round(Math.hypot(b.x - a.x, b.y - a.y) * 10) / 10;
   return { c, want, none: HC.pickTarget({ step, bins: D.bins, anchor: null, headingDeg: 0 }), name: step.binName };
 }
+async function menu(FT, withPick) {   // the Menu chain over a rail of the warehouse model (the opening round's features are not on this stub page)
+  const runs = [], said = [], logs = [];
+  const rail = [{ id: 'save', name: 'Save', consequence: 'safe', members: [] }].concat(withPick ? [{ id: 'whwalk', name: 'Pick Walk', consequence: 'final', members: [] }] : []);
+  const F = FT.facade({ log: m => logs.push(m), terms: () => [], run: async t => ({ verdict: 'OK', summary: t, plan: null }), listRows: () => [], listAt: () => null, rowsOnScreen: () => [], clear() {}, forget() {},
+    menuFeature: () => ({ ok: false, reason: 'not on this page' }), menuRail: () => rail, menuRun: id => { runs.push(id); return { ok: true }; }, showMenu() {}, hideMenu() {} });
+  const eng = { prepare: async () => true, start: async () => {}, setPhrases: async () => {}, stop() {} };
+  const v = V.create({ core: F, engine: eng, missQuietMs: 0, say: async t => { said.push(t); }, canSpeak: () => true, walkWhen: () => true, walkWait: 60000, ask: t => F.ask(t), log: m => logs.push(m), onState: () => {}, silenceMs: 60000, idleStopMs: 60000 });
+  const r = { v, page: { said, logs } }; await v.start(); await heard(r, 'menu');
+  const line = 'Do you want to start picking?'; let k = 0; while (said[said.length - 1] !== line && k++ < 4 && withPick) await heard(r, 'no');
+  const offered = said.indexOf(line) >= 0; if (offered) { await heard(r, 'yes'); if (!runs.length) await heard(r, 'yes'); }
+  v.stop(); return { offered, runs, said: said.slice() };
+}
 function judges(D) {
   const st = D.steps, lineOf = i => 'Bin ' + D.locVal[String(st[i].m_locator_id)] + '. ' + st[i].line.qty + ' ' + D.names[st[i].line.m_product_id] + '.';
   return {
@@ -129,6 +143,7 @@ function judges(D) {
     K6: (R, Rdr) => { const a = 'All ' + R.k6.n + ' picked. Shipment completed.', b = 'All ' + Rdr.k6.n + ' picked.'; return [R.k6.status === 'CO' && R.k6.last === a && Rdr.k6.status === 'DR' && Rdr.k6.last === b, 'CO: ' + JSON.stringify(R.k6.last) + ' · DR: ' + JSON.stringify(Rdr.k6.last)]; },
     K7: R => { const bad = hasBinWord(D, R.walkPhr); return [R.walkPhr.indexOf('check') >= 0 && !bad.length, 'walking list n=' + R.walkPhr.length + ' check=' + (R.walkPhr.indexOf('check') >= 0) + ' bin words ' + JSON.stringify(bad)]; },
     K9: X => { const w3 = String(X.name).split(/\s+/).slice(0, 3).join(' '); return [!!X.c && X.c.distanceM === X.want && X.want > 0 && X.c.label === w3 && X.c.pose === 'anchor' && X.c.target.kind === 'bin' && X.none === null, 'cue ' + JSON.stringify(X.c && { d: X.c.distanceM, label: X.c.label, pose: X.c.pose, id: X.c.target.id }) + ' want d=' + X.want + ' label=' + JSON.stringify(w3) + ' · no anchor -> ' + JSON.stringify(X.none)]; },
+    K10: (M, M0) => [M.offered && JSON.stringify(M.runs) === '["whwalk"]' && !M0.offered && !M0.runs.length, 'with the pick pill: said ' + JSON.stringify(M.said) + ' ran ' + JSON.stringify(M.runs) + ' · without: said ' + JSON.stringify(M0.said)],
     K8: Q => [Q.silences === 0 && !Q.off && Q.phase === 'listening' && Q.held === 1, JSON.stringify(Q)] };
 }
 (async () => {
@@ -139,12 +154,12 @@ function judges(D) {
     if (D.steps.length < 3 || Object.keys(D.bins).length < 3 || D.steps.some(s => s.unroutable)) { vac = true; S('§W-PICK-TALK VACUOUS the route has too few steps / bins to judge'); }
     const R = await scenario(FT, D, null, 'CO'), Rdr = await scenario(FT, D, null, 'DR'), Q = await quiet(FT, D, null);
     R.logs.slice(0, 12).forEach(l => S('  ' + l));
-    for (const k of Object.keys(J)) { let v; try { v = k === 'K6' ? J[k](R, Rdr) : k === 'K8' ? J[k](Q) : k === 'K9' ? J[k](arrow(D, null)) : J[k](R); } catch (e) { v = [false, 'not judged: ' + e.message]; } ck(k, v[0], v[1]); }
-    for (const [mut, k] of [['targetAlone', 'K2'], ['stopKeepsRound', 'K2'], ['postOffTarget', 'K4'], ['overPick', 'K5'], ['pickSilence', 'K8'], ['camPose', 'K9']]) {
-      let v; try { if (k === 'K9') { v = J.K9(arrow(D, mut)); if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]); continue; } const M = k === 'K8' ? await quiet(loadFT(FTsrc), D, mut) : await scenario(loadFT(FTsrc), D, mut, 'CO'); v = J[k](M); } catch (e) { v = [false, 'threw ' + e.message]; }
+    for (const k of Object.keys(J)) { let v; try { v = k === 'K6' ? J[k](R, Rdr) : k === 'K8' ? J[k](Q) : k === 'K9' ? J[k](arrow(D, null)) : k === 'K10' ? J[k](await menu(FT, true), await menu(FT, false)) : J[k](R); } catch (e) { v = [false, 'not judged: ' + e.message]; } ck(k, v[0], v[1]); }
+    for (const [mut, k] of [['targetAlone', 'K2'], ['stopKeepsRound', 'K2'], ['postOffTarget', 'K4'], ['overPick', 'K5'], ['pickSilence', 'K8'], ['camPose', 'K9'], ['noPickLine', 'K10']]) {
+      let v; try { if (k === 'K10') { const FTm = loadFT(FTsrc.replace(", whwalk: { key: 'talk_menu_pick', en: 'Do you want to start picking?' }", '')); v = J.K10(await menu(FTm, true), await menu(FTm, false)); if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]); continue; } if (k === 'K9') { v = J.K9(arrow(D, mut)); if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]); continue; } const M = k === 'K8' ? await quiet(loadFT(FTsrc), D, mut) : await scenario(loadFT(FTsrc), D, mut, 'CO'); v = J[k](M); } catch (e) { v = [false, 'threw ' + e.message]; }
       if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]);
     }
   } catch (e) { S('§WITNESS_ERR ' + e.stack); fail++; }
-  S('§W-PICK-TALK checks=' + checks + ' fail=' + fail + ' red=' + red + '/6 steps=' + (D ? D.steps.length : 0) + ' bins=' + (D ? Object.keys(D.bins).length : 0) + ' verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 6 ? 'FAIL' : 'PASS'));
+  S('§W-PICK-TALK checks=' + checks + ' fail=' + fail + ' red=' + red + '/7 steps=' + (D ? D.steps.length : 0) + ' bins=' + (D ? Object.keys(D.bins).length : 0) + ' verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 7 ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(0);
 })();

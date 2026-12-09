@@ -134,7 +134,7 @@
       { id: 'xray', key: 'talk_menu_xray', en: 'Do you want to see through walls?' },
       { id: 'issues', key: 'talk_menu_issues', en: 'Do you want to log an issue?' },
       { id: 'share', key: 'talk_menu_share', en: 'Do you want to share?', then: 'share' }],
-      MENU_OWN = { save: { key: 'talk_menu_save', en: 'Do you want to save?' }, open: { key: 'talk_menu_open', en: 'Do you want to open a file?' } },   // the second round's two lines that are not "Do you want <name>?"
+      MENU_OWN = { save: { key: 'talk_menu_save', en: 'Do you want to save?' }, open: { key: 'talk_menu_open', en: 'Do you want to open a file?' }, whwalk: { key: 'talk_menu_pick', en: 'Do you want to start picking?' } },   // whwalk: the pick pill, on the rail only when the model has locator bins (its own data gate, wh_walk.js)   // the second round's two lines that are not "Do you want <name>?"
       MENU_RE = /^menu ([\w-]+)$/, menuOn = false, menuQuiet = false, menuItems = [], menuMap = {}, menuResume = null;   // menuResume: the item a "Back to Menu?" resumes the chain AT   // menuOn: the chain is the moment · menuQuiet: a feature just ran, no offers follow · menuMap: id -> { line, name, consequence, then }
     function msg(key, repl, dflt) { var t = o.msg ? o.msg(key, repl || null, dflt) : null; if (t == null) { t = dflt; Object.keys(repl || {}).forEach(function (k) { t = t.replace('{' + k + '}', repl[k]); }); } return t; }
     // ── LAYERS you can go back out of (prompts/NLP_GUIDED_CATEGORIES.md "Layers you can go back out of" + "Build plan — layers + wording"): ONE stack, owned here. Frames { lv, id, name, at }:

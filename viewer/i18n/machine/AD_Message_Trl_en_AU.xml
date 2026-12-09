@@ -4123,4 +4123,8 @@ CPM reads the dates the drag produced — it never changes one.</value>
   <value column="MsgText" original="⇄ Swap places with">⇄ Swap places with</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001172" trl="N">
+  <value column="MsgText" original="Do you want to start picking?">Do you want to start picking?</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>
