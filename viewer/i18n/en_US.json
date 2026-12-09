@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_en_US.xml"
   ],
-  "rows": 1180,
+  "rows": 1182,
   "translated": 13,
-  "untranslated": 1167
+  "untranslated": 1169
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1192,10 +1192,12 @@
   "pick_scan_or_yes": "Scan the bin, or say yes.",
   "pick_at_bin": "You are at bin {bin}.",
   "pick_still_out": "You are still {n} metres out.",
-  "pick_label_unknown": "That label is not in this model."
+  "pick_label_unknown": "That label is not in this model.",
+  "pick_abl": "Aisle {a} · {r} · {b}",
+  "pick_abl_level": "Aisle {a} · {r} · {b} · Level {l}"
  },
  "tables": {
-  "AD_Message": 1027,
+  "AD_Message": 1029,
   "BIM_Element": 153
  },
  "terms": [

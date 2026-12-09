@@ -150,7 +150,7 @@
   }
   function pickReport(file, steps, done, o) {
     o = o || {};
-    return { v: 1, kind: 'pick-report', mission: file.mission.id, request: file.mission.request, movement: file.mission.movement.id, by: o.by || null, at: o.at,
+    return { v: 1, kind: 'pick-report', mission: file.mission.id, request: file.mission.request, movement: file.mission.movement ? file.mission.movement.id : null, c_project_id: file.mission.c_project_id || null, by: o.by || null, at: o.at,   /* the record the pick serves: an Inventory Move or a Project (Issue to Project) */
       picks: steps.map(function (s, i) { var d = done[i]; return { task: s.task, line: s.line.m_movementline_id, qty: d && !d.skipped ? Number(d.qty) : 0, bin: s.m_locator_id, product: s.line.m_product_id }; }) };
   }
 

@@ -253,8 +253,9 @@
   function draftFromMission(file) {
     var MS = window.WHRoute.missionSteps(file);
     W.ms = MS; W.lines = MS.steps.map(function (st) { return st.line; });
-    W.doc = { kind: 'pick-mission', id: file.mission.movement.id, docStatus: 'DR', mission: file.mission.id, request: file.mission.request };
-    log('DRAFT pick-mission ' + file.mission.id + ' m_movement=' + file.mission.movement.id + ' (' + file.mission.movement.documentno + ') lines=' + W.lines.length +
+    var rec = file.mission.movement ? 'm_movement=' + file.mission.movement.id + ' (' + file.mission.movement.documentno + ')' : 'c_project=' + file.mission.c_project_id + ' (' + file.mission.project + ')';   // the record the pick serves
+    W.doc = { kind: 'pick-mission', id: file.mission.movement ? file.mission.movement.id : file.mission.c_project_id, docStatus: 'DR', mission: file.mission.id, request: file.mission.request };
+    log('DRAFT pick-mission ' + file.mission.id + ' ' + rec + ' lines=' + W.lines.length +
       ' qty=[' + W.lines.map(function (l) { return l.qty; }).join(',') + '] bins=[' + W.lines.map(function (l) { return l.m_locator_id; }).join(',') + ']');
   }
   async function draftPick() {
@@ -353,7 +354,8 @@
     [['before', '#78909c', '✓ '], ['now', '#4fc3f7', ''], ['after', '#e3f2fd', '']].forEach(function (k) {
       var st = ov[k[0]]; if (!st) return; var e = document.createElement('span');
       e.style.cssText = 'padding:3px 8px;border-radius:8px;background:rgba(16,24,40,.88);color:' + k[1] + ';border:1px ' + (k[0] === 'after' ? 'dashed' : 'solid') + ' ' + k[1];
-      e.textContent = k[2] + (st.abl ? st.abl.label : String(st.m_locator_id)); ui.loc.appendChild(e);
+      var a = st.abl, t = !a ? String(st.m_locator_id) : a.level != null ? tl('pick_abl_level', { a: a.aisle, r: a.rack, b: a.bin, l: a.level }, 'Aisle {a} · {r} · {b} · Level {l}') : tl('pick_abl', { a: a.aisle, r: a.rack, b: a.bin }, 'Aisle {a} · {r} · {b}');   // the words through AD_Message, the values the BOM's
+      e.textContent = k[2] + t; ui.loc.appendChild(e);
     });
     ui.loc.style.display = W.open ? 'flex' : 'none';
   }

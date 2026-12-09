@@ -15,9 +15,9 @@ async function boot(opts) {
   opts = opts || {};
   var initSqlJs; try { initSqlJs = require('sql.js'); } catch (e) { initSqlJs = require('/home/red1/bim-ootb/node_modules/sql.js'); }
   var TODAY = process.env.TODAY || new Date().toISOString().slice(0, 10), DAY = TODAY + ' 00:00:00';
-  var SQL = await initSqlJs(), db = new SQL.Database(new Uint8Array(fs.readFileSync(path.join(ERP, 'ad_seed.db'))));
+  var SQL = await initSqlJs(), db = new SQL.Database(opts.bytes ? new Uint8Array(opts.bytes) : new Uint8Array(fs.readFileSync(path.join(ERP, 'ad_seed.db'))));   // opts.bytes: a store exported from the ERP page (patches already in it)
   var ok = 0, bad = 0;
-  ['ad_seed.db.sql', 'mfg.sql'].forEach(function (pf) { fs.readFileSync(path.join(ERP, 'patches', pf), 'utf8').split(/;\s*\n/).forEach(function (st) { st = st.replace(/^\s*--[^\n]*\n?/gm, '').trim(); if (!st) return; try { db.run(st); ok++; } catch (e) { bad++; } }); });
+  (opts.bytes ? [] : ['ad_seed.db.sql', 'mfg.sql']).forEach(function (pf) { fs.readFileSync(path.join(ERP, 'patches', pf), 'utf8').split(/;\s*\n/).forEach(function (st) { st = st.replace(/^\s*--[^\n]*\n?/gm, '').trim(); if (!st) return; try { db.run(st); ok++; } catch (e) { bad++; } }); });
   var H = { db: db, ERP: ERP, TODAY: TODAY, DAY: DAY, oracle: oracle, lc: lc, patchOk: ok, patchBad: bad };
   var A = require(path.join(ERP, 'ad_callout.js'));
   if (!A.Env.hasEdge()) A.Env.setEdge({ nowMs: () => Date.now(), uuid: () => require('crypto').randomUUID(), perfMs: () => require('perf_hooks').performance.now() });   // A-6 / A3-CLOCK-2: this Node shell installs the one edge the ERP core reads
