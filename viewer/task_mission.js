@@ -82,7 +82,7 @@
     if (A.loadMission) return;
     var M = null;            // the loaded mission (see _load)
     var CAM = null;          // photo-capture watcher
-    var QR = null;           // running camera scan { stream, raf }
+    var QR = null;           // the running readers { cam, nfc } (viewer/anchor_read.js)
 
     // the walk reports an arrival by calling A.onTaskArrive(show) (viewer/walk.js _walkTaskArrive, WO-13/WO-34); the mission registers it here and opens the card
     A.onTaskArrive = function (show) { if (M) _onArrive(show); };
@@ -307,33 +307,37 @@
         var vid = _h(el, 'video', 'width:100%;max-height:30vh;background:#000;border-radius:8px;display:none;'); vid.id = 'mission-scan-video'; vid.setAttribute('playsinline', '');
         var inp = _h(el, 'input', 'width:100%;box-sizing:border-box;min-height:44px;padding:8px;margin-top:8px;border-radius:8px;border:1px solid #666;background:#111;color:#eee;font-size:15px;'); inp.id = 'mission-scan-code'; inp.type = 'text';
         var sm = _h(el, 'div', 'color:#ef9a9a;font-size:13px;min-height:16px;margin-top:6px;'); sm.id = 'mission-scan-msg';
-        var check = function (code) {
-          if (_arriveBy('qr', String(code || '').trim())) return true;
+        var check = function (code, via) {
+          if (via && A.anchorInput ? A.anchorInput(code, via) : _arriveBy('qr', String(code || '').trim())) return true;   // a reader's id goes through the ONE entry; the typed code is judged here (same rule)
           sm.textContent = 'Not this task\'s code.'; log('§MISSION_QR_REFUSED task=' + M.cur.id); return false;
         };
         _btn(acts, 'mission-scan-check', 'Check', function () { check(inp.value); });
         _btn(acts, 'mission-scan-back', 'Back', function () { A.missionSheetClosed(); }, 'background:#555;color:#fff;');
         el.appendChild(acts);
-        _startQr(vid, function (code) { return check(code); });
+        _startQr(vid, function (code, via) { return check(code, via); });
       }
       el.style.display = 'block';
       log('§MISSION_VIEW task=' + t.id + ' view=' + name);
     }
 
-    // camera QR: BarcodeDetector + getUserMedia when the browser has both; otherwise only the typed code (the honest fallback)
+    // the camera + NFC readers are the ONE reader (viewer/anchor_read.js); an id reaches the current task through the ONE entry A.anchorInput -> A.missionAnchor (below)
     function _startQr(video, onCode) {
-      if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { log('§MISSION_QR camera=unsupported (typed code only)'); return; }
-      var det; try { det = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { return; }
-      var me = QR = { stream: null, raf: 0, on: true };
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (s) {
-        if (QR !== me) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
-        me.stream = s; video.srcObject = s; video.style.display = 'block'; if (video.play) video.play();
-        (function tick() { if (!me.on) return;
-          det.detect(video).then(function (codes) { if (codes && codes.length && onCode(codes[0].rawValue || '')) return; if (me.on) me.raf = requestAnimationFrame(tick); })
-            .catch(function () { if (me.on) me.raf = requestAnimationFrame(tick); }); })();
-      }).catch(function () { log('§MISSION_QR camera=denied (typed code only)'); });
+      _stopQr();
+      var me = QR = { cam: null, nfc: null };
+      var go = function () {
+        if (QR !== me) return;
+        me.cam = window.AnchorRead.camera(video, function (id, via) { return onCode(id, via) === true; });
+        if (me.cam) video.style.display = 'block';
+        me.nfc = window.AnchorRead.nfc(function (id, via) { return onCode(id, via) === true; });
+        log('§MISSION_QR reader=' + (me.cam ? 'camera' : 'none') + ' nfc=' + (me.nfc ? 'on' : 'none') + ' (typed code always)');
+      };
+      if (window.AnchorRead && A.anchorInput) go();
+      else if (A.lazy) A.lazy('anchor').then(go).catch(function (e) { log('§MISSION_QR reader load failed ' + e.message + ' (typed code only)'); });
     }
-    function _stopQr() { if (!QR) return; QR.on = false; if (QR.raf) cancelAnimationFrame(QR.raf); try { if (QR.stream) QR.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} QR = null; }
+    function _stopQr() { if (!QR) return; if (QR.cam) QR.cam.stop(); if (QR.nfc) QR.nfc.stop(); QR = null; }
+    // the mission's side of the ONE entry (viewer/anchor_read.js A.anchorInput): a read id is the current task's arrival when it is that task's code (the QR rule: task.qr == the id)
+    A.missionAnchor = function (id) { return _arriveBy('qr', String(id == null ? '' : id).trim()); };
+    A.missionAnchor.active = function () { return !!(M && M.cur); };
 
     // ── photo: the Site Camera path (viewer/sitecam.js). For the one photo the form asked for, the camera's Share and Save buttons hand the photo to the
     //    form instead of the Issue Log (the same hand-over shape as the clash snag); both are restored when the camera closes, however it closes. ──
