@@ -743,6 +743,7 @@
     async function pickConfirm(q) { var WH = pickW(); if (!WH) return false; if (WH.setQty) WH.setQty(q); await WH.confirmQty(); var S = WH._state;
       if (S.idx >= S.steps.length) for (var i = 0; i < 30 && !(S.doc && S.doc.docStatus === 'CO'); i++) await wait(100);   // the last pick: the walk completes the shipment by itself (async)
       return true; }
+    A._pickCue = function () { var P = pickNow(); return P && P.step ? { step: P.step, bins: bins(), anchor: A._pickAnchor || null } : null; };   // the arrow's pick rule (viewer/hud_cue.js pickTarget): the bin, from the last confirmed bin
     function pickDistance() { var P = pickNow(), B = bins(), a = A._pickAnchorPos, t = P && P.step ? B[P.step.bin] : null; return a && t ? Math.round(Math.hypot(t.x - a.x, t.y - a.y)) : null; }
     var walkCb = null;   // the walk module's answer callback while its "Leave walk mode?" gate is up
     // P2 (prompts/NLP_GUIDED_CATEGORIES.md "P2 build spec"): on a phone, a voice command that ACTS folds the rail and its open drawers first (A.foldRail), then runs. One wrapper over the page hooks the facade calls.
