@@ -75,10 +75,12 @@
     var recessedOn = !(typeof process === 'object' && process.env && process.env.DXF_RECESSED_WIN === '0');
     var seer = recessedOn ? planSeer(ops, tol) : null;
     function planSees(f, bb) { return seer(f, bb); }
-    function schedOf(o) {   // §F8 D24: a window no elevation shows takes sill + height from its schedule entry (via its plan tag), when the entry states a sill
+    function schedOf(o, sillOnlyOnly) {   // §F8 D24: a window no elevation shows takes sill + height from its schedule entry (via its plan tag), when the entry states a sill
       var se = opts.schedule && o.params.label !== undefined ? opts.schedule[o.params.label] : null;
-      if (!(se && se.class === 'window' && typeof se.sill === 'number' && typeof se.height === 'number')) return null;
-      return { op_type: 'DXF_OPENING', params: Object.assign({}, o.params, { sill: se.sill, height: se.height, pending_elevation: false, height_source: 'schedule', schedule_label: o.params.label }), input_guids: [], output_guid: opts.hashHex(o.output_guid + '|sched').slice(0, 32) };
+      if (!(se && se.class === 'window' && typeof se.sill === 'number')) return null;
+      if (typeof se.height === 'number') return sillOnlyOnly ? null : { op_type: 'DXF_OPENING', params: Object.assign({}, o.params, { sill: se.sill, height: se.height, pending_elevation: false, height_source: 'schedule', schedule_label: o.params.label }), input_guids: [], output_guid: opts.hashHex(o.output_guid + '|sched').slice(0, 32) };
+      if (typeof opts.defaultWindowHeight !== 'number') return null;   // §L56 an entry with a READ sill and no height: window.height from the resolver, yellow
+      return { op_type: 'DXF_OPENING', params: Object.assign({}, o.params, { sill: se.sill, height: opts.defaultWindowHeight, pending_elevation: false, height_source: 'default', sill_source: 'schedule', schedule_label: o.params.label }), input_guids: [], output_guid: opts.hashHex(o.output_guid + '|schedsill').slice(0, 32) };
     }
     ops.forEach(function (o) {
       if (!(o.op_type === 'DXF_OPENING' && o.params.kind === 'window' && o.params.pending_elevation)) { out.push(o); return; }
@@ -117,7 +119,7 @@
         var so2 = schedOf(o); if (so2) { out.push(so2); return; }
         out.push(gapOp(o, 'GAP:no_elevation_for_face', { faces: faces })); return;
       }
-      if (!found.length) { out.push(gapOp(o, 'GAP:no_elevation_match', { faces: have })); return; }
+      if (!found.length) { var so3 = schedOf(o, true); if (so3) { out.push(so3); return; } out.push(gapOp(o, 'GAP:no_elevation_match', { faces: have })); return; }   // §L56 only an entry that states its sill and NO height
       found.forEach(function (x, i) {
         used[x.id] = true;
         var xp = { sill: r6(x.c.z0 - level), height: r6(x.c.z1 - x.c.z0), pending_elevation: false, from_elevation: true, face: x.f, elev_members: x.c.handles.slice() };

@@ -374,6 +374,14 @@
       PO = { df: pdf, used: {}, wall: pdf.num('wall.height'), sill: pdf.num('window.sill'), win: pdf.num('window.height'), door: pdf.num('door.height'), slab: pdf.num('synth.slab.thickness') };
     }
     var refuse = function (sheet, reason) { R.refused = (R.refused || []).concat([{ sheet: sheet, reason: reason }]); return R; };
+    // §L56 a window schedule entry that states its sill and NO height: window.height from the same ONE resolver, yellow (a set with elevations too)
+    var SO = null;
+    if (plans.some(function (p) { return (p.desc.schedule || []).some(function (e) { return e.class === 'window' && typeof e.sill === 'number' && typeof e.h !== 'number'; }); })) {
+      var DFs = L.DF || (typeof self !== 'undefined' ? self.Dxf2Defaults : null);
+      if (!DFs) return refuse('(set)', 'a window schedule entry without a height needs dxf2defaults.js (not loaded)');
+      var sdf = PO ? PO.df : DFs.create(opts.defaultsRef || L.REF, sheets, opts.choices || {});
+      SO = { df: sdf, win: sdf.num('window.height'), n: 0, sheets: {} };
+    }
     var base = plans[0].desc;
     var elevs = [];
     for (var ei = 0; ei < elevSh.length; ei++) {
@@ -407,8 +415,10 @@
       // L2.6 C: the plan's tags label the doors (and, §F8 D24, the windows) before their heights; a door or window no elevation shows takes the scheduled height
       var pd = st.sh.desc, sch = T.scheduleFromDesc(pd, MK.UNITS), ops = run.ops;
       if ((pd.tags || []).length) { var tg = T.applyTags(ops, [{ desc: pd }], MK.UNITS, { snap_tol: CFG.snap_tol, level: st.level }); ops = tg.ops; st.tagged = tg.labelled; }
-      ops = E.applyElevations(ops, elevs.map(function (e) { return { face: e.face, clusters: e.clusters }; }), Object.assign({}, CFG, { wall: Object.assign({ height: r6(nxt - st.level) }, CFG.wall) }), { level: st.level, hashHex: hashHex, schedule: Object.keys(sch).length ? sch : null, defaultWindow: PO ? { sill: PO.sill, height: PO.win } : null }).ops;
-      if (PO && ops.some(function (o) { return o.op_type === 'DXF_OPENING' && o.params.height_source === 'default' && o.params.kind === 'window'; })) { PO.used['window.sill'] = 1; PO.used['window.height'] = 1; }
+      ops = E.applyElevations(ops, elevs.map(function (e) { return { face: e.face, clusters: e.clusters }; }), Object.assign({}, CFG, { wall: Object.assign({ height: r6(nxt - st.level) }, CFG.wall) }), { level: st.level, hashHex: hashHex, schedule: Object.keys(sch).length ? sch : null, defaultWindow: PO ? { sill: PO.sill, height: PO.win } : null, defaultWindowHeight: SO ? SO.win : null }).ops;
+      var dWin = ops.filter(function (o) { return o.op_type === 'DXF_OPENING' && o.params.height_source === 'default' && o.params.kind === 'window'; });
+      if (PO && dWin.length) { PO.used['window.height'] = 1; if (dWin.some(function (o) { return o.params.sill_source !== 'schedule'; })) PO.used['window.sill'] = 1; }
+      if (SO) { var nso = dWin.filter(function (o) { return o.params.sill_source === 'schedule'; }).length; if (nso) { SO.n += nso; SO.sheets[st.sheet] = nso; console.log('§DXF-SCHED-SILL ' + st.sheet + ' windows=' + nso + ' sill=schedule height=window.height ' + SO.win + ' (' + SO.df.source('window.height') + ')'); } }
       // §L55 item 5: a lower storey's walls stop synth.slab.thickness under the next @LEVEL (the slab above sits on them); the top storey's run wall.height
       if (PO && ST[si + 1]) PO.used['synth.slab.thickness'] = 1;
       ops = E.applyWallHeights(ops, elevs.map(function (e) { return { face: e.face, walls: e.walls }; }), CFG, { level: st.level, defaultWall: PO ? r6(nxt - st.level - (ST[si + 1] ? PO.slab : 0)) : null }).ops;
@@ -661,6 +671,12 @@
         reason: 'no sheet states it (a plan-only set): ' + k + ' = ' + v + ' m (' + PO.df.source(k) + ', ' + PO.df.type() + ': ' + (row ? row.basis_in_force : '') + ')' + (k === 'wall.height' && PO.ridge ? '; the ridge ' + PO.ridge.z + ' m is derived from it' : '') });
       console.log('§DXF-PLANONLY default ' + k + '=' + v + ' source=' + PO.df.source(k) + ' type=' + PO.df.type());
     });
+    if (SO && SO.n && !(PO && PO.used['window.height'])) {   // §L56 one yellow advisory: the schedule states the sill (READ), window.height is the resolver's
+      var srow = SO.df.table().filter(function (t) { return t.key === 'window.height'; })[0];
+      qg.push({ sheet: Object.keys(SO.sheets).sort()[0], shape: 'openings', code: 'GAP:heights_defaulted', setting: 'window.height', value: SO.win, source: SO.df.source('window.height'), building_type: SO.df.type(), count: SO.n,
+        reason: SO.n + ' window(s) no elevation shows: the schedule states the sill (read), no height: window.height = ' + SO.win + ' m (' + SO.df.source('window.height') + ', ' + SO.df.type() + ': ' + (srow ? srow.basis_in_force : '') + ')' });
+    }
+    R.yellowWindows = SO ? SO.n : 0;
     if (R.roofForm) { R.roofForm.gaps.forEach(function (x) { qg.push(Object.assign({ sheet: roofSh.name, shape: 'roof' }, pick(x))); }); if (typeof gwWin !== 'undefined' && gwWin && gwWin.src !== 'stated' && R.roofForm.gableWindows) qg.push({ sheet: roofSh.name, shape: 'roof', code: 'GAP:gable_window_defaulted', setting: 'synth.gable.window.width,synth.gable.window.height,synth.gable.window.below_ridge', reason: 'the drawing states no gable window size: ' + gwWin.w + ' x ' + gwWin.h + ' m, top ' + gwWin.top + ' m below the apex (' + gwWin.src + (gwWin.type ? ', ' + gwWin.type : '') + ')' }); if (R.roofForm.planes.length) qg.push({ sheet: roofSh.name, shape: 'roof', code: 'GAP:roof_sheet_defaulted', setting: 'synth.roof.sheet_thickness', reason: 'no sheet states the roof sheet thickness: ' + R.roofForm.thickness + ' m is a default' }); }
     var mapsOf = function (sh) { return sh.role === 'plan' ? [SET.MAP_PLAN] : sh.role === 'roof' ? [SET.MAP_ROOF] : sh.role === 'section' ? [SET.MAP_SECT] : [SET.MAP_ELEV, SET.MAP_LEVL].concat(SET.EXCL_ELEV ? [SET.EXCL_ELEV] : []); };
     var planOps = {}; ST.forEach(function (st) { planOps[st.sheet] = st.before; });
