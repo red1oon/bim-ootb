@@ -4175,4 +4175,8 @@ CPM tanar fole toiri tarikh-gulo pore — kokhono kono-ta bodlay na.</value>
   <value column="MsgText" original="Scan a label">Scan a label</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001259" trl="N">
+  <value column="MsgText" original="Print labels">Print labels</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

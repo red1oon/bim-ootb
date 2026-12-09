@@ -9,9 +9,9 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4067 |
-| distinct fields | 2051 |
-| written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1726 |
+| files scanned | 4070 |
+| distinct fields | 2052 |
+| written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1727 |
 | read but never written (phantom) | 210 |
 | — of those, read from production code | 134 |
 | — of those, with an untied write: NOT proven dead (R11) | 21 |
@@ -182,10 +182,10 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.order` | `erp/tests/gen_idempiere_identity.js:58` | no |
 | `APP.page` | `viewer/tests/probe_nl_layers.js:50` | no |
 | `APP.pageErrors` | `viewer/tests/witness_colour_truth_gpu.js:151` | no |
-| `APP.paramsToParas` | `erp/idempiere.html:5345` | **yes** |
-| `APP.parasToParams` | `erp/idempiere.html:5364` | **yes** |
+| `APP.paramsToParas` | `erp/idempiere.html:5354` | **yes** |
+| `APP.parasToParams` | `erp/idempiere.html:5373` | **yes** |
 | `APP.pg` | `pdf/pdf_write.js:544` | **yes** |
-| `APP.pinstanceList` | `erp/idempiere.html:5329` | **yes** |
+| `APP.pinstanceList` | `erp/idempiere.html:5338` | **yes** |
 | `APP.poses` | `viewer/tests/witness_colour_truth_gpu.js:141` | no |
 | `APP.probeGradeHdr` | `scripts/probe_grade_hdr.js:20` | no |
 | `APP.probes` | `capex/tests/witness_td_pack_dash.js:142` | no |
@@ -219,7 +219,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.t` | `modeller/dxf2analytical.js:25` | **yes** |
 | `APP.talkAskYesNo` | `viewer/walk.js:48` | **yes** |
 | `APP.talkClearYesNo` | `viewer/walk.js:40` | **yes** |
-| `APP.talkSay` | `viewer/go_there.js:600` | **yes** |
+| `APP.talkSay` | `viewer/go_there.js:640` | **yes** |
 | `APP.toast` | `viewer/dlod_nav.js:2005` | **yes** |
 | `APP.v` | `viewer/tests/witness_colour_truth_gpu.js:151` | no |
 | `APP.vacuous` | `viewer/tests/witness_speed_zones.js:370` | no |
@@ -395,7 +395,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._cachedPairCounts` | `viewer/clash_report.js:10` *(as `A.`)* | 3 | 8 |
 | `APP._calcGroundY` | `viewer/tools.js:8` *(as `A.`)* | 1 | 12 |
 | `APP._camBimSnapshot` | `viewer/sitecam.js:33` *(as `A.`)* | 2 | 4 |
-| `APP._camFlyId` | `viewer/go_there.js:456` *(as `A.`)* | 3 | 7 |
+| `APP._camFlyId` | `viewer/go_there.js:468` *(as `A.`)* | 3 | 7 |
 | `APP._camGpsPos` | `viewer/clash_snag.js:19` *(as `A.`)* | 5 | 32 |
 | `APP._camHeading` | `viewer/sitecam.js:34` *(as `A.`)* | 3 | 15 |
 | `APP._camLight` | `viewer/fx_photo_staging.js:491` *(as `A.`)* | 1 | 26 |
@@ -575,8 +575,8 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._cpeRevealSavedHidden` | `viewer/fx_cpe_reveal_bands.js:482` *(as `A.`)* | 3 | 6 |
 | `APP._cpeRevealVisualKey` | `viewer/fx_cpe_reveal_bands.js:483` *(as `A.`)* | 2 | 7 |
 | `APP._cpeViewfinderRender` | — *phantom* | 0 | 6 |
-| `APP._createIsSOTrx` | `erp/idempiere.html:5921` | 1 | 1 |
-| `APP._createMovementType` | `erp/idempiere.html:5929` | 1 | 1 |
+| `APP._createIsSOTrx` | `erp/idempiere.html:5930` | 1 | 1 |
+| `APP._createMovementType` | `erp/idempiere.html:5938` | 1 | 1 |
 | `APP._csmLastFit` | `viewer/fx_sun_shadow.js:1044` *(as `A.`)* | 1 | 1 |
 | `APP._csmNearFix` | — *phantom* | 0 | 1 |
 | `APP._csmUncovered` | `viewer/fx_sun_shadow.js:974` *(as `A.`)* | 2 | 4 |
@@ -729,10 +729,10 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._giN8aoPass` | `viewer/effects_gi_poc.js:86` *(as `A.`)* | 1 | 22 |
 | `APP._glowSpriteCount` | — *phantom* | 0 | 6 |
 | `APP._glowSpriteEnabled` | `scripts/probe_glow_sprite.js:112` | 1 | 1 |
-| `APP._goThere` | `viewer/go_there.js:411` *(as `A.`)* | 1 | 14 |
+| `APP._goThere` | `viewer/go_there.js:423` *(as `A.`)* | 1 | 14 |
 | `APP._goThereButton` | `viewer/measure.js:486` *(as `A.`)* | 1 | 3 |
-| `APP._goThereRoute` | `viewer/go_there.js:427` *(as `A.`)* | 1 | 8 |
-| `APP._goThereSteps` | `viewer/go_there.js:429` *(as `A.`)* | 1 | 2 |
+| `APP._goThereRoute` | `viewer/go_there.js:439` *(as `A.`)* | 1 | 8 |
+| `APP._goThereSteps` | `viewer/go_there.js:441` *(as `A.`)* | 1 | 2 |
 | `APP._goldenHue` | `viewer/tools.js:727` *(as `A.`)* | 1 | 2 |
 | `APP._grMemo` | `viewer/tour.js:284` *(as `A.`)* | 3 | 7 |
 | `APP._gradeOff` | `scripts/probe_grade_hdr.js:37` | 2 | 2 |
@@ -1427,7 +1427,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._walkScreenOrientation` | `viewer/walk.js:156` *(as `A.`)* | 2 | 6 |
 | `APP._walkSiteRef` | `viewer/walk.js:530` *(as `A.`)* | 2 | 4 |
 | `APP._walkSmoothedAlpha` | `viewer/walk.js:158` *(as `A.`)* | 1 | 1 |
-| `APP._walkThere` | `viewer/go_there.js:443` *(as `A.`)* | 2 | 47 |
+| `APP._walkThere` | `viewer/go_there.js:455` *(as `A.`)* | 2 | 51 |
 | `APP._walkThereArrived` | — *phantom* | 0 | 2 |
 | `APP._walkThereStep` | — *phantom* | 0 | 2 |
 | `APP._walkTrace` | `viewer/walk.js:563` *(as `A.`)* | 1 | 1 |
@@ -1438,7 +1438,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._whGate` | `viewer/panels.js:2848` *(as `A.`)* | 1 | 12 |
 | `APP._whenClashIndexReady` | `viewer/measure.js:71` *(as `A.`)* | 1 | 9 |
 | `APP._whiteBg` | `viewer/tools.js:1206` *(as `A.`)* | 2 | 11 |
-| `APP._winCtx` | `erp/idempiere.html:6222` | 1 | 1 |
+| `APP._winCtx` | `erp/idempiere.html:6231` | 1 | 1 |
 | `APP._windBuckets` | `viewer/streaming.js:1501` *(as `A.`)* | 1 | 4 |
 | `APP._windFlip` | `viewer/still_fault.js:186` | 1 | 2 |
 | `APP._windFlipAny` | `viewer/streaming.js:1501` *(as `A.`)* | 1 | 4 |
@@ -1517,7 +1517,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.buildupTopoutU` | `viewer/maxq_start.js:2717` | 1 | 9 |
 | `APP.bytes` | — *phantom* | 0 | 1 |
 | `APP.cacheHas` | `viewer/scene.js:1755` *(as `A.`)* | 1 | 2 |
-| `APP.cacheStoreyLevels` | `viewer/walk.js:301` *(as `A.`)* | 1 | 28 |
+| `APP.cacheStoreyLevels` | `viewer/walk.js:301` *(as `A.`)* | 1 | 29 |
 | `APP.cachedFetch` | `viewer/scene.js:1761` *(as `A.`)* | 1 | 36 |
 | `APP.camMove` | `viewer/scene.js:2509` *(as `A.`)* | 1 | 1 |
 | `APP.camMoveStop` | `viewer/scene.js:2502` *(as `A.`)* | 1 | 10 |
@@ -1591,7 +1591,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.clientId` | `erp/idempiere.html:1637` | 1 | 67 |
 | `APP.clientName` | — *phantom* | 0 | 2 |
 | `APP.closeFindPanel` | `viewer/nf_panel_search.js:159` *(as `A.`)* | 2 | 12 |
-| `APP.closeGoThereRoute` | `viewer/go_there.js:502` *(as `A.`)* | 1 | 10 |
+| `APP.closeGoThereRoute` | `viewer/go_there.js:514` *(as `A.`)* | 1 | 11 |
 | `APP.closeNlTalk` | `viewer/nlp.js:1050` *(as `A.`)* | 1 | 1 |
 | `APP.closeSiteCamera` | `viewer/sitecam.js:179` *(as `A.`)* | 1 | 13 |
 | `APP.closeSitePreview` | `viewer/sitecam.js:450` *(as `A.`)* | 1 | 10 |
@@ -1635,11 +1635,11 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.dayCounterLiveStart` | `viewer/cpe_day_counter.js:147` *(as `A.`)* | 1 | 1 |
 | `APP.dayCounterLiveStop` | `viewer/cpe_day_counter.js:171` *(as `A.`)* | 1 | 1 |
 | `APP.dayCounterLiveTick` | `viewer/cpe_day_counter.js:156` *(as `A.`)* | 1 | 1 |
-| `APP.db` | `viewer/city.js:717` *(as `A.`)* | 14 | 938 |
-| `APP.dbQuery` | `viewer/helpers.js:116` *(as `A.`)* | 2 | 763 |
+| `APP.db` | `viewer/city.js:717` *(as `A.`)* | 14 | 939 |
+| `APP.dbQuery` | `viewer/helpers.js:116` *(as `A.`)* | 2 | 766 |
 | `APP.dbQueryFirst` | `viewer/helpers.js:130` *(as `A.`)* | 1 | 10 |
 | `APP.deleteImported` | `viewer/import.js:599` *(as `A.`)* | 1 | 4 |
-| `APP.describeClashPlace` | `viewer/go_there.js:403` *(as `A.`)* | 1 | 8 |
+| `APP.describeClashPlace` | `viewer/go_there.js:415` *(as `A.`)* | 1 | 8 |
 | `APP.diffDb` | `viewer/main.js:1123` | 1 | 18 |
 | `APP.diffResult` | `viewer/diff.js:47` *(as `A.`)* | 1 | 32 |
 | `APP.discCounts` | `viewer/scene.js:477` *(as `A.`)* | 3 | 12 |
@@ -1822,8 +1822,8 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.glassMs` | — *phantom* | 0 | 1 |
 | `APP.glassReflDark` | — *phantom* | 0 | 1 |
 | `APP.goBackStep` | `viewer/navigate_engine.js:475` *(as `A.`)* | 1 | 1 |
-| `APP.goThereFrame` | `viewer/go_there.js:452` *(as `A.`)* | 1 | 1 |
-| `APP.goThereWalk` | `viewer/go_there.js:436` *(as `A.`)* | 1 | 5 |
+| `APP.goThereFrame` | `viewer/go_there.js:464` *(as `A.`)* | 1 | 1 |
+| `APP.goThereWalk` | `viewer/go_there.js:448` *(as `A.`)* | 1 | 7 |
 | `APP.graphAStar` | `viewer/navigate_grid.js:537` *(as `A.`)* | 1 | 2 |
 | `APP.graphPathToWaypoints` | `viewer/navigate_grid.js:539` *(as `A.`)* | 1 | 2 |
 | `APP.ground` | `viewer/scene.js:465` *(as `A.`)* | 1 | 175 |
@@ -1876,7 +1876,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.isolateRoom` | `viewer/panels.js:1203` *(as `A.`)* | 1 | 2 |
 | `APP.kernelOps` | — *phantom* | 0 | 4 |
 | `APP.key` | — *phantom* | 0 | 1 |
-| `APP.lazy` | `viewer/main.js:1555` | 2 | 114 |
+| `APP.lazy` | `viewer/main.js:1555` | 2 | 116 |
 | `APP.leaveWalkMode` | `viewer/walk.js:27` *(as `A.`)* | 1 | 5 |
 | `APP.ledgerTickerApplyVisual` | `viewer/cpe_ledger_ticker.js:202` *(as `A.`)* | 1 | 3 |
 | `APP.ledgerTickerBuild` | `viewer/cpe_ledger_ticker.js:57` *(as `A.`)* | 1 | 3 |
@@ -1954,7 +1954,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.openClashReply` | `viewer/clash_reply.js:228` *(as `A.`)* | 1 | 6 |
 | `APP.openExportMenu` | `viewer/export_menu.js:109` *(as `A.`)* | 1 | 7 |
 | `APP.openFindPanel` | `viewer/main.js:297` | 2 | 110 |
-| `APP.openGoThere` | `viewer/go_there.js:511` *(as `A.`)* | 1 | 5 |
+| `APP.openGoThere` | `viewer/go_there.js:523` *(as `A.`)* | 1 | 5 |
 | `APP.openImported` | `viewer/import.js:539` *(as `A.`)* | 1 | 13 |
 | `APP.openMissionInbox` | `viewer/mission_inbox.js:43` *(as `A.`)* | 1 | 5 |
 | `APP.openMissionRow` | `viewer/mission_inbox.js:98` *(as `A.`)* | 1 | 2 |
@@ -2038,7 +2038,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.roadworksPanelOpen` | `viewer/earthworks_overlay.js:191` *(as `A.`)* | 1 | 4 |
 | `APP.role` | — *phantom* | 0 | 4 |
 | `APP.roleId` | `erp/idempiere.html:1639` | 5 | 67 |
-| `APP.roleOrgWhere` | `erp/idempiere.html:2926` | 1 | 2 |
+| `APP.roleOrgWhere` | `erp/idempiere.html:2934` | 1 | 2 |
 | `APP.roomTitleApplyHold` | `viewer/cpe_room_title.js:799` *(as `A.`)* | 1 | 10 |
 | `APP.roomTitleApplyLead` | `viewer/cpe_room_title.js:747` *(as `A.`)* | 1 | 12 |
 | `APP.roomTitleBandSize` | `viewer/cpe_room_title.js:859` *(as `A.`)* | 1 | 1 |
@@ -2117,6 +2117,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.showRuleChecklist` | `viewer/rule_checklist.js:510` *(as `A.`)* | 1 | 3 |
 | `APP.showRuleModeTint` | `viewer/rule_checklist.js:532` *(as `A.`)* | 1 | 6 |
 | `APP.showStructuralSanity` | `viewer/rule_checklist.js:812` *(as `A.`)* | 1 | 5 |
+| `APP.signpostSheet` | `viewer/go_there.js:593` *(as `A.`)* | 1 | 2 |
 | `APP.siteProgressCompute` | — *phantom* | 0 | 1 |
 | `APP.siteProgressLast` | `viewer/site_progress_view.js:116` *(as `A.`)* | 1 | 3 |
 | `APP.siteProgressOn` | `viewer/site_progress_view.js:117` *(as `A.`)* | 1 | 1 |
@@ -2180,7 +2181,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.streamQueue` | `viewer/city.js:782` *(as `A.`)* | 12 | 89 |
 | `APP.streamTick` | `viewer/streaming.js:2378` *(as `A.`)* | 1 | 2 |
 | `APP.streamedCount` | `viewer/city.js:825` *(as `A.`)* | 5 | 46 |
-| `APP.streaming` | `viewer/city.js:792` *(as `A.`)* | 15 | 255 |
+| `APP.streaming` | `viewer/city.js:792` *(as `A.`)* | 15 | 256 |
 | `APP.sun` | `viewer/scene.js:220` *(as `A.`)* | 1 | 332 |
 | `APP.sunClockBoxSize` | `viewer/cpe_sun_compass.js:740` *(as `A.`)* | 1 | 2 |
 | `APP.sunClockCompositeOntoCanvas` | `viewer/cpe_sun_compass.js:746` *(as `A.`)* | 1 | 5 |
@@ -2295,7 +2296,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.walkStepHandler` | `viewer/walk.js:20` *(as `A.`)* | 3 | 7 |
 | `APP.walkStoreyLevels` | `viewer/picking.js:52` *(as `A.`)* | 3 | 53 |
 | `APP.walkT` | `viewer/picking.js:57` *(as `A.`)* | 1 | 1 |
-| `APP.walkThereAnchor` | `viewer/go_there.js:588` *(as `A.`)* | 1 | 7 |
+| `APP.walkThereAnchor` | `viewer/go_there.js:628` *(as `A.`)* | 1 | 7 |
 | `APP.walkTick` | `viewer/tour.js:1658` *(as `A.`)* | 1 | 6 |
 | `APP.walkTotalLen` | `viewer/picking.js:58` *(as `A.`)* | 1 | 1 |
 | `APP.wallFaceNormalsThree` | `viewer/sun_path.js:242` *(as `A.`)* | 1 | 2 |

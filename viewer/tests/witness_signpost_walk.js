@@ -3,7 +3,7 @@
 //   the target after it, an id of the model off the route says how far the current target is FROM THE SCANNED POINT, and anything else (the clash itself included) is refused — said in the app's own words.
 // SCOPE: the REAL viewer/go_there.js — stepsOf (the route's steps) + signpostAnchor (pure) + setupGoThere's A.walkThereAnchor on a page STUB that records the camera move and the spoken line.
 //   The route is HAND-BUILT here (independent truth, the witness_walk_there.js way): entrance door d0 (0,0) -> room RMX "Office 201" -> door d1 (0,10) -> d2 (10,10) -> d3 (10,20) -> the clash's room RM1, clash point (12,22).
-//   G1 a door of the route (d1, at target 0) -> 'on', idx = d1's target + 1 (= d2), said "You are at <d1's cue>." + d2's step text · G2 the room RMX -> 'on', idx = the next target after the room (= d1)
+//   G1 a door of the route (d1, at target 0) -> 'on', idx = d1's target + 1 (= d2), said "You are at <d1's cue>." + d2's step text · G2 the room RMX -> 'on', idx = the next target after the room (= d1), said "You are at room Office 201." (the step's own words)
 //   G3 a door OFF the route (dOFF at (30,0), cue on d1 (0,10)) -> 'off', idx unchanged, said "You are at Store. You are still 32 metres out." (round(hypot(30,10)) = 32, hand-computed)
 //   G4 an unknown id -> refused, idx unchanged, the camera NOT moved, said "That label is not in this model." · G5 the clash's own guid -> never 'on' (refused) · G6 'on' / 'off' move the camera to the scanned element
 //   (ifc2three of its x, y and its storey's floor, + eye height), never left where it was.
@@ -57,7 +57,7 @@ function run(mut) {
     R.G1.pass = ok && R.G1.idx === R.G1.want && R.G1.said === R.G1.wantSaid; }
   // G2
   { const P = fresh(0), ok = P.A.walkThereAnchor('RMX', 'nfc');
-    R.G2 = { ok, idx: P.A._walkThere.idx, want: tIdx('d1'), said: P.said[0] }; R.G2.pass = ok && R.G2.idx === R.G2.want && /^You are at Office 201\./.test(R.G2.said || ''); }
+    R.G2 = { ok, idx: P.A._walkThere.idx, want: tIdx('d1'), said: P.said[0] }; R.G2.pass = ok && R.G2.idx === R.G2.want && /^You are at room Office 201\./.test(R.G2.said || ''); }   // Item 3c: a room says its step's own words (stepsOf place = 'room {name}'), not a lookup the real HHS rooms fail (their rows are in spatial_structure)
   // G3 (cue on d1 = target index of d1)
   { const i1 = tIdx('d1'), P = fresh(i1), ok = P.A.walkThereAnchor('dOFF', 'qr');
     R.G3 = { ok, idx: P.A._walkThere.idx, want: i1, said: P.said[0], wantSaid: 'You are at Store. You are still 32 metres out.', cam: P.cam[0], camWant: camWant(30, 0) };

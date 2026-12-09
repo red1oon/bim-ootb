@@ -435,7 +435,8 @@
     var fields = items.filter(function (i) { return i.isprinted === 'Y' && i.printformattype !== 'P'; })
       .map(function (i) { return { name: i.name, printName: (i.printname != null && i.printname !== '') ? i.printname : i.name,
                                    column: col(i), type: i.printformattype, align: i.fieldalignmenttype || null,
-                                   pageBreak: i.ispagebreak === 'Y' }; });
+                                   pageBreak: i.ispagebreak === 'Y',
+                                   barcode: i.barcodetype ? String(i.barcodetype) : null, barcodeText: i.isprintbarcodetext === 'Y' }; });   // Item 3c: LayoutEngine.createBarcodeElement / BarcodeElement
     var pItems = items.filter(function (i) { return i.printformattype === 'P' && i.isprinted === 'Y'; });
 
     var outRows = rows.map(function (r) {
@@ -594,7 +595,55 @@
         (b.caption ? '<div style="opacity:.75;font-size:12px">' + e(b.caption) + '</div>' : '') + '</div></div>';
     }).join('');
   }
-  var CORE = { REPORT_MAP: REPORT_MAP, contribHtml: contribHtml, scopeClient: scopeClient, foldReceipt: foldReceipt, foldVoucher: foldVoucher, foldTrialBalance: foldTrialBalance, foldPnL: foldPnL,
+  // ════════════════════════════════════════════════════════════════════════
+  // REPORT ON A TAB — legacy's btnReport (AbstractADWindowContent.onReport; Print falls through to it when the tab has no document process, :3366-3372): the tab's rows printed
+  //   through the table's AD_PrintFormat, by the ONE foldPrint (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "Item 3c"). Witness: viewer/tests/witness_qr_print.js (W-QR-PRINT).
+  // tabFormats(tableName, q) -> the table's active formats, IsDefault first then lowest id (legacy's chooser for >1 is not ported: the first is used). q(sql, params) -> rows of objects.
+  // foldTab(tableName, rows, q, qrImg) -> { format, manifest, html, qr, barcodes } | null (no format). The items' columnname comes from AD_Column (the twin's items carry AD_Column_ID only).
+  // printFormatHtml(m, qrImg) -> html. A form format (IsForm) = ONE block per row (a label); otherwise one table. A printed field with BarcodeType 'QRC' = a QR of the field's value
+  //   (an ID column = its number, as legacy's PrintDataElement.getValueDisplay :234-236) with data-qr = the value; the value as text under it only when IsPrintBarcodeText.
+  //   Another barcode type (NW7 / E28 / USP / …) = the value as text marked data-barcode=<type>: the twin has no 1-D encoder, never a fake image (counted in m.barcodes).
+  // ════════════════════════════════════════════════════════════════════════
+  function _lcRows(rs) { return (rs || []).map(function (r) { var o = {}; Object.keys(r || {}).forEach(function (k) { o[k.toLowerCase()] = r[k]; }); return o; }); }   // the dictionary declares mixed-case columns (AD_Table_ID)
+  function tabFormats(tableName, q) {
+    var t = _lcRows(q("SELECT ad_table_id FROM ad_table WHERE lower(tablename) = ?", [String(tableName || '').toLowerCase()]))[0];
+    if (!t || t.ad_table_id == null) return [];
+    return _lcRows(q("SELECT ad_printformat_id, name, isform, istablebased, isdefault, isactive, ad_table_id FROM ad_printformat WHERE ad_table_id = ? AND isactive = 'Y'", [t.ad_table_id]))
+      .map(function (f) { f.tablename = tableName; return f; })
+      .sort(function (a, b) { return ((b.isdefault === 'Y') - (a.isdefault === 'Y')) || (Number(a.ad_printformat_id) - Number(b.ad_printformat_id)); });
+  }
+  function printFormatHtml(m, qrImg, form) {
+    var e = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    var fs = m.fields.filter(function (f) { return f.type === 'F' && f.column; }), qr = 0, bars = 0;
+    function cell(f, v) {
+      if (v == null || v === '') return '';
+      var sv = String(v);
+      if (f.barcode === 'QRC') { var img = qrImg ? qrImg(sv) : null; if (!img) return e(sv); qr++;
+        return '<img alt="QR" data-qr="' + e(sv) + '" data-item="' + e(f.name) + '" src="' + e(img) + '" style="width:120px;height:120px;image-rendering:pixelated">' + (f.barcodeText ? '<div>' + e(sv) + '</div>' : ''); }
+      if (f.barcode) { bars++; return '<span data-barcode="' + e(f.barcode) + '" data-item="' + e(f.name) + '">' + e(sv) + '</span>'; }
+      return e(sv);
+    }
+    var h = '';
+    if (form) h = m.rows.map(function (r) {
+      return '<div class=rplabel style="display:inline-block;vertical-align:top;margin:6px;padding:10px;border:1px solid currentColor;border-radius:6px;min-width:150px;text-align:center;break-inside:avoid">' +
+        fs.map(function (f) { var c = cell(f, r.cells[f.column]); return c ? '<div data-col="' + e(f.column) + '">' + (f.barcode ? '' : '<b>' + e(f.printName) + '</b> ') + c + '</div>' : ''; }).join('') + '</div>';
+    }).join('');
+    else h = '<table class=rptbl><thead><tr>' + fs.map(function (f) { return '<th>' + e(f.printName) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      m.rows.map(function (r) { return '<tr>' + fs.map(function (f) { return '<td data-col="' + e(f.column) + '">' + cell(f, r.cells[f.column]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    m.qr = qr; m.barcodes = bars;
+    return h;
+  }
+  function foldTab(tableName, rows, q, qrImg) {
+    var fmts = tabFormats(tableName, q); if (!fmts.length) return null;
+    var f = fmts[0], formatsById = {}, itemsByFormat = {};
+    formatsById[f.ad_printformat_id] = f;
+    itemsByFormat[f.ad_printformat_id] = _lcRows(q("SELECT i.*, c.columnname AS columnname FROM ad_printformatitem i LEFT JOIN ad_column c ON c.ad_column_id = i.ad_column_id WHERE i.ad_printformat_id = ? AND i.isactive = 'Y'", [f.ad_printformat_id]));
+    var low = _lcRows(rows);
+    var m = foldPrint(f, formatsById, itemsByFormat, function () { return low; }, null);
+    var html = printFormatHtml(m, qrImg, f.isform === 'Y');
+    return { format: f, formats: fmts.length, manifest: m, html: html, qr: m.qr, barcodes: m.barcodes };
+  }
+  var CORE = { REPORT_MAP: REPORT_MAP, contribHtml: contribHtml, tabFormats: tabFormats, foldTab: foldTab, printFormatHtml: printFormatHtml, scopeClient: scopeClient, foldReceipt: foldReceipt, foldVoucher: foldVoucher, foldTrialBalance: foldTrialBalance, foldPnL: foldPnL,
                foldStatement: foldStatement, foldPrint: foldPrint, resolveScope: resolveScope,
                amtExpr: amtExpr, signedBalance: signedBalance, round2: round2 };
   if (typeof module !== 'undefined' && module.exports) { module.exports = CORE; return; }
@@ -1155,7 +1204,20 @@
     });
     return out;
   }
-  global.__report = { show: show, statement: statement,fold: foldFor,  menu: openMenu, print: printDoc, printRecord: printRecord, trialBalance: trialBalance,
+  // Item 3c: the Report button's host — the panel shows the folded tab; the panel's own ⎙ prints it (window.print). READ THE LOG: §REPORT_TAB table= format= rows= qr= barcodes=
+  function printTab(tableName, rows, q) {
+    var r = foldTab(tableName, rows, q, qrImg);
+    if (!r) { console.log('§REPORT_TAB none table=' + tableName + ' (no active AD_PrintFormat; legacy creates a default format — not ported)'); return false; }
+    var h = '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>⎙</span> ' + esc(r.format.name) +
+      ' <button class=rptab id=rp-tab-print style="margin-left:8px">⎙</button></div>' + r.html +
+      '<div class=rpfoot>folded via AD_PrintFormat "' + esc(r.format.name) + '" over the tab\'s ' + rows.length + ' rows' + (r.formats > 1 ? ' (' + r.formats + ' formats; the chooser is not ported, the default is used)' : '') + '</div>';
+    panel.innerHTML = h; panel.className = 'open'; wirePicker();
+    var pb = panel.querySelector('#rp-tab-print'); if (pb) pb.addEventListener('click', function () { try { window.print(); } catch (e) {} });
+    if (r.barcodes) console.log('§REPORT_BARCODE table=' + tableName + ' n=' + r.barcodes + ' not drawn (a 1-D barcode type: no encoder in the twin, written as text)');
+    console.log('§REPORT_TAB table=' + tableName + ' format=' + r.format.ad_printformat_id + ' "' + r.format.name + '" form=' + r.format.isform + ' rows=' + rows.length + ' qr=' + r.qr + ' barcodes=' + r.barcodes);
+    return true;
+  }
+  global.__report = { show: show, statement: statement,fold: foldFor,  menu: openMenu, print: printDoc, printRecord: printRecord, printTab: printTab, tabFormats: tabFormats, trialBalance: trialBalance,
                       core: CORE, panel: function () { return panel; }, close: close };
   console.log('§REPORT layer mounted (read face — ▤ Report)');
 })(typeof window !== 'undefined' ? window : this);

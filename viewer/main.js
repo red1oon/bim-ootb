@@ -1524,7 +1524,7 @@ async function initViewer() {
       init: function() { window.WHWalk.init(APP); if (APP._pickOnStep) window.WHWalk.onStep = APP._pickOnStep; if (APP._pickOnScan) window.WHWalk.onScan = APP._pickOnScan; }, ready: function() { return !!(window.WHRoute && window.WHWalk && window.WHWalk.toggle); } },
     // WO-25: the desktop processor (Find › ERP › "Prepare site mission"); desktop only (phoneGroup hq), never requested at boot
     // WO-28: the same row also carries the site-progress fold (erp/site_progress.js) and its view (the Find "Show site progress" toggle)
-    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=0986eb94', '../erp/ledger_core.js?v=b7e05be4', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=f27fafab', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=e3bae27c', 'site_progress_view.js?v=138aacdf'],
+    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=0986eb94', '../erp/ledger_core.js?v=b7e05be4', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=4460bbf6', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=e3bae27c', 'site_progress_view.js?v=138aacdf'],
       init: function() { window.setupRequestLedger(APP); window.setupMissionProcessor(APP); window.setupSiteProgressView(APP); }, ready: function() { return !!(APP.prepareMission && APP.requestLedger && window.RequestChanged && window.AdSiteTaskOverlay && window.SiteProgress && APP.siteProgressToggle); } },
     // PICK AS A MISSION (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION"): the ERP's own model layer (Inventory Move save + Complete = erp/model_movement.js) for HQ's pick draft / report apply; desktop only (phoneGroup hq),
     // + the posting chain (model_post/doc_poster/model_cost/post_resolver): the Complete posts immediately where AD_SysConfig CLIENT_ACCOUNTING = 'I' (DocumentEngine.java:349), as the ERP page's Complete does.
@@ -1536,7 +1536,7 @@ async function initViewer() {
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],
       init: function() { window.setupMissionInbox(APP); }, ready: function() { return !!APP.listMissions; } },
     // WO-41: "Go there" on the clash view (viewer/measure.js A._goThereButton) - the place of a clash in words; loaded when the button is pressed, never at boot
-    gothere: { src: ['go_there.js?v=343ea23a'],
+    gothere: { src: ['go_there.js?v=5c96725e'],
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
     // the ONE reader (camera QR / Web NFC / an external reader) + the ONE entry APP.anchorInput (prompts/NLP_GUIDED_CATEGORIES.md "SITE STREAM build" item 2): core, loaded by whichever walk opens a scan
     anchor: { src: ['anchor_read.js?v=0c16e893'], init: function() { window.setupAnchorRead(APP); }, ready: function() { return !!(window.AnchorRead && APP.anchorInput); } },

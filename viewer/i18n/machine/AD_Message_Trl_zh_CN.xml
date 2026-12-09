@@ -4175,4 +4175,8 @@ CPM 只读取拖动产生的日期 — 从不更改日期。</value>
   <value column="MsgText" original="Scan a label">Scan a label</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001259" trl="N">
+  <value column="MsgText" original="Print labels">Print labels</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>
