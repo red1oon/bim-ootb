@@ -140,6 +140,12 @@
       if (!(A.walkStoreyLevels && A.walkStoreyLevels.length) && typeof A.cacheStoreyLevels === 'function') A.cacheStoreyLevels();
       var v = _validate(obj);
       if (!v.ok) { log('§MISSION_LOAD tasks=0 refused=-1 model_match=false invalid=' + v.why); _status('Mission file is not valid (' + v.why + ').'); return null; }
+      if (v.meta.kind === 'pick') {   // PICK AS A MISSION (viewer/mission_processor.js A.prepareMovementMission): a pick file is walked by the warehouse walk, over ITS tasks; no task cards, its report is the walk's pick report
+        var wk = window.WHWalk && window.WHWalk.openMission ? await window.WHWalk.openMission(obj) : false;
+        log('§MISSION_LOAD kind=pick tasks=' + v.tasks.length + ' refused=' + v.refused.length + ' mission=' + v.meta.id + ' walk=' + !!wk);
+        if (!wk) _status('The pick mission could not be opened (the warehouse walk is not available for this model).');
+        return wk ? { id: v.meta.id, kind: 'pick', tasks: v.tasks } : null;
+      }
       var saved = await _get(v.meta.id);
       var want = String(v.meta.model.db || '').split('/').pop().replace(/\.db$/i, '');
       var match = want !== '' && want === _modelName();

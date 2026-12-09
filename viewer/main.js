@@ -1513,12 +1513,16 @@ async function initViewer() {
   // Next moves ADD ROWS here, never a second loader.
   var _LAZY = {
     cpe: { src: ['cinema_path_editor.js?v=84efc4be'], ready: function() { return !!(APP.cinemaPathEditor && APP.cinemaPathEditor.open); } },
-    tasks: { src: ['route_line.js?v=f5a22eca', 'task_arrival.js?v=c730e031', 'task_form.js?v=b96f6ead', 'task_mission.js?v=61224832'],
+    tasks: { src: ['route_line.js?v=f5a22eca', 'task_arrival.js?v=c730e031', 'task_form.js?v=b96f6ead', 'task_mission.js?v=216c7329'],
       init: function() { window.setupRouteLine(APP); window.setupTaskMission(APP); }, ready: function() { return !!(APP.loadMission && APP.drawRoutePoints); } },
     // WO-25: the desktop processor (Find › ERP › "Prepare site mission"); desktop only (phoneGroup hq), never requested at boot
     // WO-28: the same row also carries the site-progress fold (erp/site_progress.js) and its view (the Find "Show site progress" toggle)
-    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=0986eb94', '../erp/ledger_core.js?v=b7e05be4', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=178c8e39', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=0f6426aa', 'site_progress_view.js?v=138aacdf'],
+    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=0986eb94', '../erp/ledger_core.js?v=b7e05be4', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=f27fafab', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=c3a794bb', 'site_progress_view.js?v=138aacdf'],
       init: function() { window.setupRequestLedger(APP); window.setupMissionProcessor(APP); window.setupSiteProgressView(APP); }, ready: function() { return !!(APP.prepareMission && APP.requestLedger && window.RequestChanged && window.AdSiteTaskOverlay && window.SiteProgress && APP.siteProgressToggle); } },
+    // PICK AS A MISSION (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION"): the ERP's own model layer (Inventory Move save + Complete = erp/model_movement.js) for HQ's pick draft / report apply; desktop only (phoneGroup hq),
+    // loaded after `missionproc` the first time a pick mission is prepared or a pick report is applied, never at boot
+    pickmodel: { src: ['../erp/layered_registry.js?v=f7c99fea', '../erp/ad_evaluator.js?v=8929f41d', '../erp/ad_modelval.js?v=ed5acd16', '../erp/ad_workflow.js?v=833e0f7c', '../erp/fk_rules.js?v=1884583b', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/model_layer.js?v=f281ccb9', '../erp/model_initial_defaults.js?v=a37abb38', '../erp/ad_callout.js?v=029d6d90', '../erp/model_trade.js?v=6ff95ea1', '../erp/model_asi.js?v=b7cc9c4c', '../erp/model_order.js?v=6f217cde', '../erp/model_movement.js?v=6e669378'],
+      ready: function() { return !!(window.ModelLayer && window.ModelMovement); } },
     // WO-26: the phone's "Missions" drawer row (viewer/panels.js) — the missions HQ sent, opened with the 'tasks' loader; never requested at boot
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],
       init: function() { window.setupMissionInbox(APP); }, ready: function() { return !!APP.listMissions; } },
@@ -1526,7 +1530,7 @@ async function initViewer() {
     gothere: { src: ['go_there.js?v=22fe804f'],
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
     // HUD cue on the phone (bim-compiler prompts/HUD_GLASSES_CUES.md Step 1): loaded only with ?hud=1, never at boot
-    hudcue: { src: ['hud_cue.js?v=54698c67'], init: function() { window.setupHudCue(APP); }, ready: function() { return !!APP.hudCue; } },
+    hudcue: { src: ['hud_cue.js?v=aa7a5140'], init: function() { window.setupHudCue(APP); }, ready: function() { return !!APP.hudCue; } },
     // WO-44: "Reply" on the clash view (viewer/measure.js A._replyButton) - a note / photo / voice written as an Update on the Request thread of the link, into this device's own ERP ledger
     // (A.requestLedger(), loaded by APP.lazy('missionproc') when a reply is SENT); the Request attachment module keeps the files; loaded when the button is pressed, never at boot
     // WO-50: the same row carries the open-trigger (viewer/clash_open_request.js, after clash_reply.js whose clashLine it uses): loaded by the landing of a clash link when the switch is on, never at boot
