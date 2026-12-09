@@ -4083,4 +4083,12 @@ El CPM lee las fechas que produjo el arrastre — nunca cambia ninguna.</value>
   <value column="MsgText" original="You are at the clash. Do you want to share this clash?">You are at the clash. Do you want to share this clash?</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001177" trl="N">
+  <value column="MsgText" original="Talk">Talk</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001178" trl="N">
+  <value column="MsgText" original="Listening">Listening</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>
