@@ -4091,4 +4091,8 @@ CPM টেনে আনার ফলে তৈরি তারিখগুলো
   <value column="MsgText" original="Listening">শুনছি</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001179" trl="Y">
+  <value column="MsgText" original="Talk">কথা বলুন</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

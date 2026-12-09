@@ -4091,4 +4091,8 @@ CPM tanar fole toiri tarikh-gulo pore — kokhono kono-ta bodlay na.</value>
   <value column="MsgText" original="Listening">Shunchhi</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001179" trl="Y">
+  <value column="MsgText" original="Talk">Kotha bolun</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

@@ -4091,4 +4091,8 @@ Le CPM lit les dates produites par le glisser — il n’en change aucune.</valu
   <value column="MsgText" original="Listening">À l’écoute</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001179" trl="Y">
+  <value column="MsgText" original="Talk">Parler</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

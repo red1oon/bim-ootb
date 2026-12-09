@@ -4091,4 +4091,8 @@ CPM liest die Termine, die das Ziehen erzeugt hat — es ändert keinen.</value>
   <value column="MsgText" original="Listening">Hört zu</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001179" trl="Y">
+  <value column="MsgText" original="Talk">Sprechen</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

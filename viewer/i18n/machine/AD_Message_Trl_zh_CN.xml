@@ -4091,4 +4091,8 @@ CPM 只读取拖动产生的日期 — 从不更改日期。</value>
   <value column="MsgText" original="Listening">正在聆听</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001179" trl="Y">
+  <value column="MsgText" original="Talk">说话</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

@@ -4091,4 +4091,8 @@ CPM lees die datums wat die sleep opgelewer het — dit verander nooit een nie.<
   <value column="MsgText" original="Listening">Luister</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001179" trl="Y">
+  <value column="MsgText" original="Talk">Praat</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

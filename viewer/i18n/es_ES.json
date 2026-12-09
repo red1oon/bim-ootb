@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_es_ES.xml"
   ],
-  "rows": 1173,
-  "translated": 1112,
+  "rows": 1174,
+  "translated": 1113,
   "untranslated": 61
  },
  "labels": {
@@ -1185,10 +1185,11 @@
   "talk_hold": "Hold to talk",
   "talk_at_clash": "You are at the clash. Do you want to share this clash?",
   "talk_pill": "Hablar",
-  "talk_listening": "Escuchando"
+  "talk_listening": "Escuchando",
+  "pill_talk": "Hablar"
  },
  "tables": {
-  "AD_Message": 1020,
+  "AD_Message": 1021,
   "BIM_Element": 153
  },
  "terms": [

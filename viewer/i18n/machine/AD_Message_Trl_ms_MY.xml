@@ -4091,4 +4091,8 @@ CPM membaca tarikh yang dihasilkan seretan — ia tidak pernah mengubahnya.</val
   <value column="MsgText" original="Listening">Mendengar</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001179" trl="Y">
+  <value column="MsgText" original="Talk">Cakap</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

@@ -4091,4 +4091,8 @@ CPM อ่านวันที่ที่เกิดจากการลา�
   <value column="MsgText" original="Listening">กำลังฟัง</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001179" trl="Y">
+  <value column="MsgText" original="Talk">พูด</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

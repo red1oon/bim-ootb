@@ -4091,4 +4091,8 @@
   <value column="MsgText" original="Listening">جارٍ الاستماع</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001179" trl="Y">
+  <value column="MsgText" original="Talk">تحدّث</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

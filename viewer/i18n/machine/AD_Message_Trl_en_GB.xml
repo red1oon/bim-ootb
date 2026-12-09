@@ -4091,4 +4091,8 @@ CPM reads the dates the drag produced — it never changes one.</value>
   <value column="MsgText" original="Listening">Listening</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001179" trl="N">
+  <value column="MsgText" original="Talk">Talk</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>
