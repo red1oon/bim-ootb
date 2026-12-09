@@ -677,7 +677,7 @@
     ui.qtyRow.style.display = 'none';
     ui.scan.querySelector('#wh-scan-title').textContent =
       'Scan bin ' + (W.locVal[s.m_locator_id] || s.m_locator_id) + ' — ' + (W.names[s.line.m_product_id] || '') + ' × ' + s.line.qty;
-    ui.scanStatus.textContent = '';
+    _status('');
     startQr();
   }
   function qrSupported() { return ('BarcodeDetector' in window) && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
@@ -715,23 +715,38 @@
   var _pendingQty = 0;
   // THE gate (camera + typed land here — §FALSIFIER: same refuse/commit path). Payload = the bin's
   // printed m_locator_id (optionally 'WH:<id>'); anything else vs the expected locator REFUSES.
+  // QR SIGNPOST (prompts/NLP_GUIDED_CATEGORIES.md "QR SIGNPOST" rules 2-5, item 3 of the WAREHOUSE STREAM): the gate's DECISION is WHRoute.scanClass (pure): the target bin = MATCH (the confirm),
+  // another bin of this model = the ANCHOR moves (the ONE pick anchor, viewer/find_talk.js pickAnchor, through onScan; nothing is posted, the target is unchanged), anything else = refused once. The payload is NEVER written into the page, followed or fetched
+  // (W-QR-ANCHOR Q8, hostile labels): the status shows only fixed text + names the model already holds. WHWalk.onScan(ev) tells Talk (viewer/find_talk.js A._pickOnScan) - the pick walk's own seam.
+  var _binIds = null;
+  function binIds() {   // the model's bins: the SAME predicate as the boot gate (viewer/panels.js §WH_GATE) - locator-GUID proxies
+    if (_binIds) return _binIds; _binIds = {};
+    try { (A.dbQuery("SELECT guid, element_name FROM elements_meta WHERE ifc_class='IfcBuildingElementProxy' AND guid GLOB '[0-9]*'") || []).forEach(function (r) { _binIds[String(r[0])] = String(r[1] || r[0]).replace(/\s*\[.*\]\s*$/, ''); }); } catch (e) { /* no bins: every scan is refused */ }   // id -> its spoken name (the element's own name before " [warehouse]", as find_talk.js bins())
+    return _binIds;
+  }
+  function _status(text, key) { if (!ui.scanStatus) return; ui.scanStatus.textContent = text; if (key) ui.scanStatus.setAttribute('data-trl', key); else ui.scanStatus.removeAttribute('data-trl'); }   // data-trl only when the line IS one message (a language switch re-translates it); a line with names in it has none
+  function _onScan(ev) { if (window.WHWalk.onScan) { try { window.WHWalk.onScan(ev); } catch (e) { log('onScan err ' + e.message); } } }
   window.WHWalk.scanInput = function (raw, via) {
     if (!W.open || W.idx >= W.steps.length) return false;
-    var s = currentStep();
-    var code = String(raw == null ? '' : raw).trim().replace(/^WH:/i, '');
-    if (code !== String(s.m_locator_id)) {
-      ui.scanStatus.innerHTML = '<span style="color:#ef9a9a">✗ wrong bin — scanned ' + code + ', expected ' +
-        s.m_locator_id + ' (' + (W.locVal[s.m_locator_id] || '') + ')</span>';
-      log('scan=' + code + ' expected=' + s.m_locator_id + ' via=' + via + ' REFUSED');
-      return false;
+    var s = currentStep(), c = window.WHRoute.scanClass(raw, s.m_locator_id, binIds());
+    if (c.kind === 'refused') {
+      _status(tl('pick_label_unknown', null, 'That label is not in this model.'), 'pick_label_unknown');
+      log('scan refused why=' + c.why + ' len=' + String(raw == null ? '' : raw).length + ' via=' + via + ' (the payload is not used: nothing followed, fetched or shown)');
+      _onScan({ kind: 'refused', why: c.why, via: via }); return false;
+    }
+    if (c.kind === 'anchor') {
+      _status('✗ ' + tl('pick_at_bin', { bin: W.locVal[c.code] || binIds()[c.code] || c.code }, 'You are at bin {bin}.') + ' → ' + (W.locVal[s.m_locator_id] || s.m_locator_id));
+      log('scan=' + c.code + ' expected=' + s.m_locator_id + ' via=' + via + ' ANCHOR (another bin of this model: the anchor moved, nothing posted, the target unchanged)');
+      _onScan({ kind: 'anchor', bin: c.code, target: String(s.m_locator_id), via: via }); return false;
     }
     stopQr();
     _pendingQty = Number(s.line.qty);
     ui.qtyVal.textContent = _pendingQty;
     ui.qtyRow.style.display = 'flex';
-    ui.scanStatus.innerHTML = '<span style="color:#a5d6a7">✓ bin ' + code + ' confirmed (' + via + ') — confirm qty</span>';
-    log('scan=' + code + ' expected=' + s.m_locator_id + ' via=' + via + ' MATCH qtyDefault=' + _pendingQty);
+    _status('✓ bin ' + c.code + ' confirmed (' + via + ') — confirm qty');
+    log('scan=' + c.code + ' expected=' + s.m_locator_id + ' via=' + via + ' MATCH qtyDefault=' + _pendingQty);
     _sfx('confirm');                                          // §C-6 bin-confirm earcon (MATCH path only)
+    if (via !== 'voice-check') _onScan({ kind: 'target', bin: c.code, via: via });   // a voice "yes" already IS the Talk turn (find_talk pickMatch); a scan / typed code / finger tells Talk
     return true;
   };
   // PICK: a quantity said yes to (Talk counts down from the line's qty) — the SAME bounds as the +/- buttons: short pick allowed, never over-pick

@@ -154,6 +154,21 @@
       picks: steps.map(function (s, i) { var d = done[i]; return { task: s.task, line: s.line.m_movementline_id, qty: d && !d.skipped ? Number(d.qty) : 0, bin: s.m_locator_id, product: s.line.m_product_id }; }) };
   }
 
-  return { treeFromBom: treeFromBom, route: route, missionSteps: missionSteps, pickReport: pickReport,
+  // ── scanClass(raw, targetId, knownBins) — QR SIGNPOST rules 2-3 + W-QR-ANCHOR Q8 (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "QR SIGNPOST"), the pick walk's scan gate decision, PURE ──
+  // A label's payload is an id the model already knows: a bin's printed m_locator_id (optionally 'WH:<id>'; guid == m_locator_id, the walk's data gate). Anything else - a URL, a script, junk,
+  // a 10 kB string, a known id with a suffix - is REFUSED before it is used for anything: the caller never follows, fetches or writes it. knownBins = {id: ...} (the model's bins).
+  //   -> { kind: 'target', code } the current step's bin (= the confirm) · { kind: 'anchor', code } another known bin (the anchor moves, nothing is posted) · { kind: 'refused', why } (too-long | not-an-id | unknown)
+  var SCAN_MAX = 64;
+  function scanClass(raw, targetId, knownBins) {
+    var s = raw == null ? '' : String(raw);
+    if (s.length > SCAN_MAX) return { kind: 'refused', why: 'too-long' };
+    var code = s.trim().replace(/^WH:/i, '');
+    if (!/^[0-9]{1,12}$/.test(code)) return { kind: 'refused', why: 'not-an-id' };
+    if (code === String(targetId)) return { kind: 'target', code: code };
+    if (knownBins && Object.prototype.hasOwnProperty.call(knownBins, code)) return { kind: 'anchor', code: code };
+    return { kind: 'refused', why: 'unknown' };
+  }
+
+  return { treeFromBom: treeFromBom, route: route, missionSteps: missionSteps, pickReport: pickReport, scanClass: scanClass,
            openPosDocsFromOps: openPosDocsFromOps };
 });

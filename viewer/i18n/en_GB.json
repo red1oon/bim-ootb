@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_en_GB.xml"
   ],
-  "rows": 1186,
+  "rows": 1190,
   "translated": 10,
-  "untranslated": 1176
+  "untranslated": 1180
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1192,6 +1192,10 @@
   "talk_pill": "Talk",
   "talk_listening": "Listening",
   "pill_talk": "Talk",
+  "pick_scan_or_yes": "Scan the bin, or say yes.",
+  "pick_at_bin": "You are at bin {bin}.",
+  "pick_still_out": "You are still {n} metres out.",
+  "pick_label_unknown": "That label is not in this model.",
   "tm_group_blocked": "Cannot move earlier — {task} must still follow {by}",
   "tm_group_clamped": "Moved {d}d, not {r}d — {task} must still follow {by}",
   "tm_swap_blocked": "Cannot swap — {task} must still follow {by}",
@@ -1201,7 +1205,7 @@
   "tm_swap_with": "⇄ Swap places with"
  },
  "tables": {
-  "AD_Message": 1033,
+  "AD_Message": 1037,
   "BIM_Element": 153
  },
  "terms": [
