@@ -7,7 +7,7 @@
    "ad_message_base.csv",
    "bim_element_base.csv"
   ],
-  "rows": 1193,
+  "rows": 1194,
   "translated": 0,
   "untranslated": 0
  },
@@ -1204,10 +1204,11 @@
   "tm_swapped": "Swapped: {first} now before {second}",
   "tm_swap_clamped": "{task} held back by {by}",
   "tm_swap_with": "⇄ Swap places with",
-  "walk_at_place": "You are at {place}."
+  "walk_at_place": "You are at {place}.",
+  "ui_walk_scan": "Scan a label"
  },
  "tables": {
-  "AD_Message": 1040,
+  "AD_Message": 1041,
   "BIM_Element": 153
  },
  "terms": [
