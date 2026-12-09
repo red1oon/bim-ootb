@@ -12,10 +12,11 @@
 //   M2 ONE Pick Task Request (type 990002, status Prepared) linked by AD_Table_ID 323 + Record_ID = the movement; a second prepare of the same move finds it, never a second
 //   M3 the mission file: tasks == the route's bins in order (the independent sort), x,y = the bin's centre in the model, seq 1..n, the file validates (refused=0), every task carries its line's qty / product / bin
 //   M4 a report of n picks (one short): n Updates with the EXACT Results, MovementQty == picked, DocStatus CO, on-hand moved by exactly the picked qty (from -, to +), M_Transaction M-/M+ per line, the Request Reported,
-//      and NO walk-own op (ENACT_MOVE / SET_STATUS) anywhere in the ledger
+//      and NO walk-own op (ENACT_MOVE / SET_STATUS) anywhere in the ledger, and the Complete POSTED as the ERP's own Complete does (AD_SysConfig CLIENT_ACCOUNTING = 'I', DocumentEngine.java:349-370): Posted=Y and the Fact_Acct rows of the
+//      movement (count, DR == CR, the same rows) equal the same Complete run through the ERP's own path (header + lines saved by the model layer, DocAction through ML.run) in a fresh world
 //   M5 the same report applied again changes nothing (no group, no Update, no transaction, no stock)
-//   MUTS reqPerPick (a Request per pick) -> M2 · stockOnPhone (the walk's own ENACT_MOVE + SET_STATUS kept) -> M4 · completeTwice (the report applied again: no de-duplication, no DR guard) -> M5
-// VERDICT: §W-PICK-MISSION checks=<n> fail=<n> red=<k>/3 verdict=PASS|FAIL|INCONCLUSIVE
+//   MUTS reqPerPick (a Request per pick) -> M2 · stockOnPhone (the walk's own ENACT_MOVE + SET_STATUS kept) -> M4 · completeTwice (the report applied again: no de-duplication, no DR guard) -> M5 · noPost (the HQ Complete does not post: CLIENT_ACCOUNTING read as Q) -> M4
+// VERDICT: §W-PICK-MISSION checks=<n> fail=<n> red=<k>/4 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '../..');
@@ -65,6 +66,14 @@ function truth(W) {
   return { lines, order, ctr, pn, ln, seedQ, to };
 }
 const onhand = H => { const m = {}; H.q('SELECT m_locator_id l, m_product_id p, SUM(qtyonhand) q FROM m_storageonhand GROUP BY 1,2').forEach(r => { m[r.l + ':' + r.p] = Number(r.q); }); return m; };
+const factsOf = (H, id) => { const rows = H.q('SELECT c_acctschema_id s, account_id a, amtsourcedr sd, amtsourcecr sc, amtacctdr d, amtacctcr c FROM fact_acct WHERE ad_table_id=323 AND record_id=?', [id]);
+  return { n: rows.length, dr: rows.reduce((x, r) => x + Number(r.d || 0), 0), cr: rows.reduce((x, r) => x + Number(r.c || 0), 0), set: rows.map(r => [r.s, r.a, r.sd, r.sc, r.d, r.c].join('|')).sort(), posted: (H.q('SELECT posted FROM m_movement WHERE m_movement_id=?', [id])[0] || {}).posted }; };
+// the SAME Complete through the ERP's own path (the window: header + lines saved by the model layer, then the DocAction through ML.run) in a fresh world - what the viewer's HQ must equal
+async function refFacts(picks) {
+  const W = await world(null), H = W.H; let r = H.save('m_movement', { AD_Org_ID: 11, C_DocType_ID: 143, MovementDate: H.TODAY, DocAction: 'CO' }); const mid = H.lastId('m_movement');
+  picks.forEach((p, i) => { if (p.qty > 0) H.save('m_movementline', { m_movement_id: mid, ad_org_id: 11, line: (i + 1) * 10, m_product_id: p.p, m_locator_id: p.from, m_locatorto_id: p.to, movementqty: p.qty }); });
+  const co = H.docAction('m_movement', mid, 'CO'); return Object.assign({ ok: co.ok && r.ok }, factsOf(H, mid));
+}
 const counts = H => ({ upd: H.q('SELECT COUNT(*) n FROM r_requestupdate')[0].n, trx: H.q('SELECT COUNT(*) n FROM m_transaction')[0].n, req: H.q('SELECT COUNT(*) n FROM r_request')[0].n, act: H.q('SELECT COUNT(*) n FROM r_requestaction')[0].n, mv: H.q('SELECT COUNT(*) n FROM m_movement')[0].n, st: JSON.stringify(onhand(H)) });
 
 // the phone's half: the steps of the mission file in its order, a pick per step (the third pick short), the report the phone would queue
@@ -95,6 +104,7 @@ async function scenario(mutSrc, mutName) {
     R.c2 = counts(H); R.oh2 = onhand(H); R.led2 = W.LED.length;
     R.apply2 = await W.A.applyPickReport(ph.rep, { kid: KID }); R.led3 = W.LED.length; R.c3 = counts(H); R.oh3 = onhand(H);
     R.updates = H.q('SELECT result FROM r_requestupdate WHERE r_request_id=? ORDER BY r_requestupdate_id', [R.reqs[0] && R.reqs[0].r_request_id]).map(r => r.result);
+    R.facts = factsOf(H, res.movement.id); R.ref = await refFacts(R.rep.picks.map((p, i) => ({ qty: p.qty, p: R.T.order[i].p, from: R.T.order[i].from, to: R.T.order[i].to })));
     R.mlines2 = H.q('SELECT * FROM m_movementline WHERE m_movement_id=? ORDER BY line', [res.movement.id]);
     R.mv2 = H.q('SELECT * FROM m_movement WHERE m_movement_id=?', [res.movement.id])[0];
     R.trx = H.q('SELECT movementtype, m_locator_id, m_product_id, movementqty FROM m_transaction WHERE m_movementline_id IN (SELECT m_movementline_id FROM m_movementline WHERE m_movement_id=?) ORDER BY m_transaction_id', [res.movement.id]);
@@ -125,9 +135,10 @@ function judges() {
       const d = {}; ord.forEach((l, i) => { d[l.from + ':' + l.p] = (d[l.from + ':' + l.p] || 0) - pk[i].qty; d[l.to + ':' + l.p] = (d[l.to + ':' + l.p] || 0) + pk[i].qty; });
       const keys = Object.keys(d), stockOk = keys.every(k => (R.oh2[k] || 0) - (R.oh1[k] || 0) === d[k]) && Object.keys(R.oh2).filter(k => keys.indexOf(k) < 0).every(k => R.oh2[k] === R.oh1[k]);
       const trxOk = ord.every((l, i) => R.trx.filter(t => t.movementtype === 'M-' && String(t.m_locator_id) === String(l.from) && t.m_product_id === l.p && Number(t.movementqty) === -pk[i].qty).length >= 1 && R.trx.filter(t => t.movementtype === 'M+' && String(t.m_locator_id) === String(l.to) && t.m_product_id === l.p && Number(t.movementqty) === pk[i].qty).length >= 1);
-      const shortN = pk.filter((p, i) => p.qty < ord[i].qty).length;
-      return [!!a && a.ok === true && JSON.stringify(R.updates) === JSON.stringify(results) && qtyOk && R.mv2.docstatus === 'CO' && stockOk && trxOk && shortN === 1 && R.req2.sname === 'Reported' && R.walkOps === 0 && a.completed === true,
-        'updates ' + JSON.stringify(R.updates) + ' want ' + JSON.stringify(results) + ' · movementqty ' + qtyOk + ' · docstatus ' + R.mv2.docstatus + ' · stock delta exact ' + stockOk + ' (' + keys.map(k => k + '=' + d[k]).join(' ') + ') · M-/M+ ' + trxOk + ' · request ' + (R.req2 && R.req2.sname) + ' · walk-own ops in the ledger ' + R.walkOps]; },
+      const shortN = pk.filter((p, i) => p.qty < ord[i].qty).length, F = R.facts, RF = R.ref;
+      const postOk = !!F && !!RF && RF.n > 0 && F.posted === 'Y' && RF.posted === 'Y' && F.n === RF.n && Math.abs(F.dr - F.cr) < 1e-6 && Math.abs(F.dr - RF.dr) < 1e-6 && Math.abs(F.cr - RF.cr) < 1e-6 && JSON.stringify(F.set) === JSON.stringify(RF.set);
+      return [!!a && a.ok === true && JSON.stringify(R.updates) === JSON.stringify(results) && qtyOk && R.mv2.docstatus === 'CO' && stockOk && trxOk && shortN === 1 && R.req2.sname === 'Reported' && R.walkOps === 0 && a.completed === true && postOk,
+        'updates ' + JSON.stringify(R.updates) + ' want ' + JSON.stringify(results) + ' · movementqty ' + qtyOk + ' · docstatus ' + R.mv2.docstatus + ' · stock delta exact ' + stockOk + ' (' + keys.map(k => k + '=' + d[k]).join(' ') + ') · M-/M+ ' + trxOk + ' · request ' + (R.req2 && R.req2.sname) + ' · walk-own ops in the ledger ' + R.walkOps + ' · POSTED ' + (F && F.posted) + ' facts ' + (F && F.n) + ' (DR ' + (F && F.dr) + ' CR ' + (F && F.cr) + ') vs the ERP path ' + (RF && RF.n) + ' facts (DR ' + (RF && RF.dr) + ' CR ' + (RF && RF.cr) + ') same set ' + (!!F && !!RF && JSON.stringify(F.set) === JSON.stringify(RF.set))]; },
     M5: R => { const a = R.apply2, same = JSON.stringify(R.c2) === JSON.stringify(R.c3) && R.led2 === R.led3 && JSON.stringify(R.oh2) === JSON.stringify(R.oh3);
       return [!!a && same && a.applied === 0 && a.dup === R.rep.picks.length && a.completed === false, 'second apply: groups ' + R.led2 + '->' + R.led3 + ' · updates ' + R.c2.upd + '->' + R.c3.upd + ' · transactions ' + R.c2.trx + '->' + R.c3.trx + ' · stock same ' + (JSON.stringify(R.oh2) === JSON.stringify(R.oh3)) + ' · applied=' + (a && a.applied) + ' dup=' + (a && a.dup) + ' completed=' + (a && a.completed)]; } };
 }
@@ -137,6 +148,7 @@ const MUTS = [
   ['reqPerPick', 'M2', [{ from: "if (!existing) {   // ONE Request for the movement", to: 'for (var rq = 0; rq < tasks.length; rq++) if (!existing) {   // MUTANT: a Request per pick' }, { from: 'r_request_uu: reqUU, r_requesttype_id', to: 'r_request_uu: (rq ? crypto.randomUUID() : reqUU), r_requesttype_id' }]],
   ['stockOnPhone', 'M4', [{ from: "else { var cr = await commitModel(trx.groupOps(), 'the Complete'); out.completed = true; out.gid = cr.gid; }",
     to: "else { var cr = await commitModel(trx.groupOps(), 'the Complete'); out.completed = true; out.gid = cr.gid; rep.picks.forEach(function (p) { [{ op_type: 'ENACT_MOVE', table: 'M_MovementLine', movementtype: 'M-', movementqty: p.qty, m_locator_id: p.bin }, { op_type: 'ENACT_MOVE', table: 'M_MovementLine', movementtype: 'M+', movementqty: p.qty, m_locator_id: byLine[p.line].m_locatorto_id }].forEach(function (e) { _RL.commit([e]); }); _RL.commit([{ op_type: 'SET_STATUS', table: 'M_Movement', id: mv.m_movement_id, doc_status: 'CO' }]); }); }" }]],
+  ['noPost', 'M4', [{ from: "std: { actor: l.actor, clientId: l.clientId, orgId: l.orgId }, uuid:", to: "std: { actor: l.actor, clientId: l.clientId, orgId: l.orgId }, clientAccounting: 'Q', uuid:" }]],
   ['completeTwice', 'M5', [{ from: "[upUU]).length) { out.dup++;", to: "[upUU]).length && false) { out.dup++;" }, { from: "if (mv.docstatus === 'DR' && out.applied > 0) {", to: 'if (out.applied > 0) {' }]]
 ];
 
@@ -154,6 +166,6 @@ const MUTS = [
       if (!v[0]) red++; S('RED ' + name + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]);
     }
   } catch (e) { S('§WITNESS_ERR ' + e.stack); fail++; }
-  S('§W-PICK-MISSION checks=' + checks + ' fail=' + fail + ' red=' + red + '/3 verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 3 ? 'FAIL' : 'PASS'));
+  S('§W-PICK-MISSION checks=' + checks + ' fail=' + fail + ' red=' + red + '/4 verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 4 ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(0);
 })();

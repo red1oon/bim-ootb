@@ -521,7 +521,15 @@
         std: { actor: l.actor, clientId: l.clientId, orgId: l.orgId }, uuid: function () { return crypto.randomUUID(); } };
     }
     function mlTrx(C) { return new C.ML.Trx(function (s, p) { return _RL.rows(s, p || []); }, C.env); }   // the model reads the ERP as the ERP shows it: base + signed tip
+    var _rowLogged = false;
+    function logRowBytes() {   // PERF BUDGET (CLAUDE.md): what the `pickmodel` lazy row added to this tab - the files' decoded bytes (resource timing) and the JS heap now; once per page
+      if (_rowLogged) return; var row = A.lazy && A.lazy.rows && A.lazy.rows.pickmodel; if (!row || !window.performance || !performance.getEntriesByType) return; _rowLogged = true;
+      var res = performance.getEntriesByType('resource'), n = 0, b = 0;
+      row.src.forEach(function (src) { var f = src.split('?')[0].split('/').pop(); res.forEach(function (e) { if (e.name.indexOf('/erp/') > 0 && e.name.split('?')[0].split('/').pop() === f) { n++; b += e.decodedBodySize || 0; } }); });
+      log('§PICK_MODEL_ROW files=' + row.src.length + ' measured=' + n + ' bytes=' + b + ' heap_mb=' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 'n/a') + ' (the ERP model chain + posting chain, HQ only, loaded on the first pick draft / report)');
+    }
     async function pickCtx(what) {
+      logRowBytes();
       var db = await kernelDb(); await ledger();
       var G = await _RL.guard(); if (!G.ok) { log('§PICK_' + what + ' REFUSED ' + G.why); return { refused: G.why }; }
       var ST = await siteTask(db), type = tr('SELECT r_requesttype_id AS id FROM r_requesttype WHERE r_requesttype_uu = ?', [PICK_TYPE_UU])[0];
