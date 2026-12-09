@@ -1,0 +1,665 @@
+{
+ "_doc": "Installation tolerances (IFC4.3 Pset_Tolerance field names) and clearance zones per IFC class, for the two POC models. Every value carries the _source of a clause the transcriber read. Spec: prompts/RATES_SOURCE_OF_TRUTH.md section 7.",
+ "_note": "DRAFT for owner review; every value cited; empty = not found in a readable source",
+ "_conventions": {
+  "value units": "as printed in the source; imperial values are kept with unit 'in' and 1 in = 25.4 mm exactly (no other conversion applied)",
+  "status": "primary = text of the issuing body itself; secondary = third party reproduction or restatement of the clause (URL of the secondary given, clause it restates named)",
+  "height_mm_min / width_mm_min / *_max": "a limit, not an exact zone size",
+  "_same_as": "class shares the entries of the named class",
+  "Pset field mapping": "tolerance field choice is the transcriber's from the IFC4.3 field definitions; each such value carries _map_note"
+ },
+ "classes": {
+  "IfcDoor": {
+   "tolerance": {},
+   "clearance": [
+    {
+     "face": "pull side (front approach), measured perpendicular to the door",
+     "depth_mm": 1525,
+     "width_mm": 455,
+     "height_mm": null,
+     "purpose": "door maneuvering clearance, manual swinging door, approached from the front on the pull side; width = extension beyond latch side",
+     "_source": {
+      "doc": "2010 ADA Standards for Accessible Design, Table 404.2.4.1 (as reproduced by Corada pocket guide)",
+      "edition": "2010 Standards",
+      "clause": "Table 404.2.4.1 (From front, Pull)",
+      "url": "https://www.corada.com/documents/2010ADAStandards/404-2-4-1",
+      "status": "secondary",
+      "quote": "From front | Pull | 60 inches (1525 mm) | 18 inches (455 mm)",
+      "wayback": "http://web.archive.org/web/20260809185427/https://www.corada.com/documents/2010ADAStandards/404-2-4-1",
+      "note": "Access Board page (primary) returned the same 60/18 and 48/0 pairs but with garbled row labels; the row labels here come from the Corada reproduction. Values in mm are printed in the table itself."
+     }
+    },
+    {
+     "face": "push side (front approach), measured perpendicular to the door",
+     "depth_mm": 1220,
+     "width_mm": 0,
+     "height_mm": null,
+     "purpose": "door maneuvering clearance, front approach on the push side; footnote: add 12 inches (305 mm) to the latch-side extension if closer and latch are provided",
+     "_source": {
+      "doc": "2010 ADA Standards for Accessible Design, Table 404.2.4.1 (as reproduced by Corada pocket guide)",
+      "edition": "2010 Standards",
+      "clause": "Table 404.2.4.1 (From front, Push)",
+      "url": "https://www.corada.com/documents/2010ADAStandards/404-2-4-1",
+      "status": "secondary",
+      "quote": "From front | Push | 48 inches (1220 mm) | 0 inches (0 mm)1 ; footnote 1: Add 12 inches (305 mm) if closer and latch are provided.",
+      "wayback": "http://web.archive.org/web/20260809185427/https://www.corada.com/documents/2010ADAStandards/404-2-4-1",
+      "note": "Access Board page (primary) returned the same 60/18 and 48/0 pairs but with garbled row labels; the row labels here come from the Corada reproduction. Values in mm are printed in the table itself."
+     }
+    },
+    {
+     "face": "door opening (clear width through the leaf opening)",
+     "depth_mm": null,
+     "width_mm": 815,
+     "height_mm": null,
+     "purpose": "minimum clear width of an accessible door opening (US)",
+     "_source": {
+      "doc": "2010 ADA Standards for Accessible Design (US DOJ), ch.4 Entrances, Doors and Gates",
+      "edition": "2010 Standards",
+      "clause": "404.2.3 Clear Width",
+      "url": "https://www.access-board.gov/ada/chapter/ch04/",
+      "status": "primary",
+      "quote": "Door openings shall provide a clear width of 32 inches (815 mm) minimum.",
+      "wayback": "http://web.archive.org/web/20260729110720/https://www.access-board.gov/ada/chapter/ch04/"
+     }
+    },
+    {
+     "face": "access to an exit (egress path)",
+     "depth_mm": null,
+     "width_mm_min": 700,
+     "height_mm": null,
+     "purpose": "Malaysian: minimum width of an individual access to an exit (not strictly a door leaf width)",
+     "_source": {
+      "doc": "Uniform Building By-Laws 1984 (G.N. 5178/1985), Malaysia - third-party OCR copy of the by-law text",
+      "edition": "1984 text; amendment level of the copy not stated (copy mentions by-laws up to 2006)",
+      "clause": "By-law 181 Width of means of egress",
+      "url": "https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "status": "secondary",
+      "quote": "no individual access to exit shall be less than 700 millimetres",
+      "wayback": "http://web.archive.org/web/20261126212514/https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "note": " Text read through a page-reader over OCR; quote may carry OCR errors. Primary (Legal Research Board / JKR copy exam.jkr.gov.my/document/get/1345) could not be opened (timeout)."
+     }
+    }
+   ],
+   "_not_found": [
+    "Pset_Tolerance values for installed doors/frames (searched: ISO 4463/BS 5606 via web, JKR spec, QLASSIC CIS 7): no readable clause",
+    "MS 1184:2014 door clear opening and maneuvering space: standard paywalled (JSM mysol), Scribd copy not readable; only unverified secondary summary (800 mm / 900 mm) seen in a search snippet - NOT used",
+    "UBBL general minimum door width: not in the by-law excerpts read (By-law 163 gives a MAXIMUM 900 x 2100 for half-hour fire doors only)"
+   ]
+  },
+  "IfcWall": {
+   "tolerance": {
+    "VerticalOrthogonality": {
+     "value": 25,
+     "unit": "mm",
+     "applies_to": "cast-in-place concrete, element height <= 25.4 m",
+     "basis": "cap of 25 mm; the governing value is the lesser of 0.003 x height (height above foundation / lowest support) and 25 mm; applies to cast-in-place concrete elements up to 25.4 m high",
+     "_map_note": "IFC4.3 Pset_Tolerance field chosen by the transcriber from the schema definitions (read via IfcOpenShell 0.8.4 IFC4X3 templates); owner to confirm the mapping. Plumb = orientation in Z, mapped to VerticalOrthogonality.",
+     "_source": {
+      "doc": "The Constructor, 'Construction Tolerances for Cast-in-Place Concrete Members in a Building' (tables derived from ACI 117M-10, SI edition)",
+      "edition": "ACI 117M-10 (as named by the page)",
+      "clause": "ACI 117M-10 Table-1 (= ACI 117-10 4.1 Deviation from plumb)",
+      "url": "https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "status": "secondary",
+      "quote": "Lines, surfaces, corners, arrises, and elements <=25.4 m: Lesser of 0.003 times the height above the top of foundations or lowest support level ... or ±25 mm",
+      "wayback": "http://web.archive.org/web/20231001222034/https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "note": "Secondary website restating ACI 117M-10 tables; page prints table numbers, not ACI clause numbers. ACI clause numbers here come from the ACI 117-10 table of contents read in ACI's preview PDF (https://www.concrete.org/portals/0/files/pdf/previews/117-10web.pdf: 4.1 plumb, 4.2 location, 4.4 elevation, 4.5 cross-section, 4.7 stairs)."
+     }
+    },
+    "HorizontalTolerance": {
+     "value": 25,
+     "unit": "mm",
+     "applies_to": "cast-in-place concrete vertical elements",
+     "_map_note": "IFC4.3 Pset_Tolerance field chosen by the transcriber from the schema definitions (read via IfcOpenShell 0.8.4 IFC4X3 templates); owner to confirm the mapping. Table gives one horizontal value; not split X/Y.",
+     "_source": {
+      "doc": "The Constructor, 'Construction Tolerances for Cast-in-Place Concrete Members in a Building' (tables derived from ACI 117M-10, SI edition)",
+      "edition": "ACI 117M-10 (as named by the page)",
+      "clause": "ACI 117M-10 Table-2 (= ACI 117-10 4.2 Deviation from location)",
+      "url": "https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "status": "secondary",
+      "quote": "Vertical elements ±25 | Vertical elements such as columns and walls, measured at the top of the element foundation or lowest support level",
+      "wayback": "http://web.archive.org/web/20231001222034/https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "note": "Secondary website restating ACI 117M-10 tables; page prints table numbers, not ACI clause numbers. ACI clause numbers here come from the ACI 117-10 table of contents read in ACI's preview PDF (https://www.concrete.org/portals/0/files/pdf/previews/117-10web.pdf: 4.1 plumb, 4.2 location, 4.4 elevation, 4.5 cross-section, 4.7 stairs)."
+     }
+    },
+    "VerticalTolerance": {
+     "value": 20,
+     "unit": "mm",
+     "applies_to": "top of cast-in-place concrete wall",
+     "_map_note": "IFC4.3 Pset_Tolerance field chosen by the transcriber from the schema definitions (read via IfcOpenShell 0.8.4 IFC4X3 templates); owner to confirm the mapping.",
+     "_source": {
+      "doc": "The Constructor, 'Construction Tolerances for Cast-in-Place Concrete Members in a Building' (tables derived from ACI 117M-10, SI edition)",
+      "edition": "ACI 117M-10 (as named by the page)",
+      "clause": "ACI 117M-10 Table-4 (= ACI 117-10 4.4 Deviation from elevation)",
+      "url": "https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "status": "secondary",
+      "quote": "Top of walls ±20",
+      "wayback": "http://web.archive.org/web/20231001222034/https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "note": "Secondary website restating ACI 117M-10 tables; page prints table numbers, not ACI clause numbers. ACI clause numbers here come from the ACI 117-10 table of contents read in ACI's preview PDF (https://www.concrete.org/portals/0/files/pdf/previews/117-10web.pdf: 4.1 plumb, 4.2 location, 4.4 elevation, 4.5 cross-section, 4.7 stairs)."
+     }
+    },
+    "ToleranceDescription": {
+     "value": "Wall thickness (non-slab element) <=300 mm: +10/-6 mm; 300-900 mm: +13/-10 mm; >900 mm: +25/-20 mm (cast-in-place concrete)",
+     "unit": "text",
+     "_source": {
+      "doc": "The Constructor, 'Construction Tolerances for Cast-in-Place Concrete Members in a Building' (tables derived from ACI 117M-10, SI edition)",
+      "edition": "ACI 117M-10 (as named by the page)",
+      "clause": "ACI 117M-10 Table-5 (= ACI 117-10 4.5 Deviation from cross-sectional dimensions)",
+      "url": "https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "status": "secondary",
+      "quote": "Thickness of elements except for slabs | ≤300 | +10-6 ; 300-900 | +13-10 ; >900 | +25-20",
+      "wayback": "http://web.archive.org/web/20231001222034/https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "note": "Secondary website restating ACI 117M-10 tables; page prints table numbers, not ACI clause numbers. ACI clause numbers here come from the ACI 117-10 table of contents read in ACI's preview PDF (https://www.concrete.org/portals/0/files/pdf/previews/117-10web.pdf: 4.1 plumb, 4.2 location, 4.4 elevation, 4.5 cross-section, 4.7 stairs)."
+     }
+    }
+   },
+   "clearance": [],
+   "_not_found": [
+    "Masonry / drywall / precast wall tolerances (JKR spec, CIS 7 QLASSIC, MS 76): no readable clause",
+    "Clearance zones for walls: none applicable"
+   ],
+   "_note": "Values are for cast-in-place concrete only; model material per element not checked."
+  },
+  "IfcWallStandardCase": {
+   "_same_as": "IfcWall"
+  },
+  "IfcSlab": {
+   "tolerance": {
+    "VerticalTolerance": {
+     "value": 0.75,
+     "unit": "in",
+     "applies_to": "suspended slab top surface elevation (also formed surface per 4.4.2: ±3/4 in)",
+     "basis": "3/4 in = 19.05 mm (1 in = 25.4 mm exactly). SI edition value read separately: ±20 mm for 'Top surface of slabs-on-ground, and formed suspended slabs before and after removal of supporting shores' (ACI 117M-10 Table-4, via theconstructor.org).",
+     "_map_note": "IFC4.3 Pset_Tolerance field chosen by the transcriber from the schema definitions (read via IfcOpenShell 0.8.4 IFC4X3 templates); owner to confirm the mapping. Elevation = position in Z.",
+     "_source": {
+      "doc": "ACI 117-10(15) Specification for Tolerances for Concrete Construction and Materials - as quoted in ACI webinar slides 'Tolerances and Tools' (ws_S23_Ahern)",
+      "edition": "ACI 117-10(15)",
+      "clause": "4.4.1 Deviation from elevation, top of slab",
+      "url": "https://www.concrete.org/portals/0/files/pdf/webinars/ws_S23_Ahern.pdf",
+      "status": "secondary",
+      "quote": "Top of Slab Elevation ±3/4 in. ACI 117, 4.4.1",
+      "note": "Slides on concrete.org quoting the clause; the standard itself is paywalled. Imperial values; 1 in = 25.4 mm exactly."
+     }
+    },
+    "ToleranceDescription": {
+     "value": "Suspended slab thickness: -1/4 in, no plus tolerance (ACI 117-10 4.5.3)",
+     "unit": "text",
+     "_source": {
+      "doc": "ACI 117-10(15) Specification for Tolerances for Concrete Construction and Materials - as quoted in ACI webinar slides 'Tolerances and Tools' (ws_S23_Ahern)",
+      "edition": "ACI 117-10(15)",
+      "clause": "4.5.3 Deviation from cross-sectional dimensions, thickness of suspended slab",
+      "url": "https://www.concrete.org/portals/0/files/pdf/webinars/ws_S23_Ahern.pdf",
+      "status": "secondary",
+      "quote": "Thickness of suspended slab (ACI 117-10, Section 4.5.3): -1/4 in., no plus tolerance",
+      "note": "Slides on concrete.org quoting the clause; the standard itself is paywalled. Imperial values; 1 in = 25.4 mm exactly."
+     }
+    }
+   },
+   "clearance": [],
+   "_not_found": [
+    "Floor flatness FF/FL values: ACI 117 gives method and 'specified overall values' chosen per project; no single default number read -> PlanarFlatness left empty",
+    "Malaysian slab tolerances (JKR Standard Specification for Building Works 2005/2020 Section D): only a secondary search snippet (+-10 mm level, BS 5606 Table 1) seen, text not opened - NOT used"
+   ]
+  },
+  "IfcColumn": {
+   "tolerance": {
+    "VerticalOrthogonality": {
+     "value": 25,
+     "unit": "mm",
+     "applies_to": "cast-in-place concrete, element height <= 25.4 m",
+     "basis": "cap of 25 mm; the governing value is the lesser of 0.003 x height (height above foundation / lowest support) and 25 mm; applies to cast-in-place concrete elements up to 25.4 m high",
+     "_map_note": "IFC4.3 Pset_Tolerance field chosen by the transcriber from the schema definitions (read via IfcOpenShell 0.8.4 IFC4X3 templates); owner to confirm the mapping. Plumb = orientation in Z, mapped to VerticalOrthogonality.",
+     "_source": {
+      "doc": "The Constructor, 'Construction Tolerances for Cast-in-Place Concrete Members in a Building' (tables derived from ACI 117M-10, SI edition)",
+      "edition": "ACI 117M-10 (as named by the page)",
+      "clause": "ACI 117M-10 Table-1 (= ACI 117-10 4.1 Deviation from plumb)",
+      "url": "https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "status": "secondary",
+      "quote": "Lines, surfaces, corners, arrises, and elements <=25.4 m: Lesser of 0.003 times the height above the top of foundations or lowest support level ... or ±25 mm",
+      "wayback": "http://web.archive.org/web/20231001222034/https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "note": "Secondary website restating ACI 117M-10 tables; page prints table numbers, not ACI clause numbers. ACI clause numbers here come from the ACI 117-10 table of contents read in ACI's preview PDF (https://www.concrete.org/portals/0/files/pdf/previews/117-10web.pdf: 4.1 plumb, 4.2 location, 4.4 elevation, 4.5 cross-section, 4.7 stairs)."
+     }
+    },
+    "HorizontalTolerance": {
+     "value": 25,
+     "unit": "mm",
+     "applies_to": "cast-in-place concrete vertical elements",
+     "_map_note": "IFC4.3 Pset_Tolerance field chosen by the transcriber from the schema definitions (read via IfcOpenShell 0.8.4 IFC4X3 templates); owner to confirm the mapping. Table gives one horizontal value; not split X/Y.",
+     "_source": {
+      "doc": "The Constructor, 'Construction Tolerances for Cast-in-Place Concrete Members in a Building' (tables derived from ACI 117M-10, SI edition)",
+      "edition": "ACI 117M-10 (as named by the page)",
+      "clause": "ACI 117M-10 Table-2 (= ACI 117-10 4.2 Deviation from location)",
+      "url": "https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "status": "secondary",
+      "quote": "Vertical elements ±25 | Vertical elements such as columns and walls, measured at the top of the element foundation or lowest support level",
+      "wayback": "http://web.archive.org/web/20231001222034/https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "note": "Secondary website restating ACI 117M-10 tables; page prints table numbers, not ACI clause numbers. ACI clause numbers here come from the ACI 117-10 table of contents read in ACI's preview PDF (https://www.concrete.org/portals/0/files/pdf/previews/117-10web.pdf: 4.1 plumb, 4.2 location, 4.4 elevation, 4.5 cross-section, 4.7 stairs)."
+     }
+    }
+   },
+   "clearance": [],
+   "_not_found": [
+    "Structural steel column plumbness (AISC 303, 1:500): only a study-guide summary and search snippets, no clause text read (AISC site returned 403) - NOT used",
+    "Column cross-section tolerance: ACI 117 4.5 row for columns not read in the readable text"
+   ],
+   "_note": "Concrete values; same ACI source as IfcWall."
+  },
+  "IfcMember": {
+   "tolerance": {},
+   "clearance": [],
+   "_not_found": [
+    "No class-specific clause read. ACI 117M-10 Table-2 'Other elements ±25 mm' (horizontal location, concrete) exists but a member's material (steel vs concrete vs aluminium mullion) is unknown, so not attached.",
+    "Steel member straightness/plumb (AISC 303 section 7.13, AISC 360): AISC site 403; not read"
+   ]
+  },
+  "IfcPlate": {
+   "tolerance": {},
+   "clearance": [],
+   "_not_found": [
+    "Plate / glazing panel installation tolerance: no readable clause found"
+   ]
+  },
+  "IfcCurtainWall": {
+   "tolerance": {},
+   "clearance": [],
+   "_not_found": [
+    "Curtain wall plumb/level/line (AAMA CWM-19, CWCT, NHBC 6.9.10): NHBC page returned 403; only a search snippet (3 mm/m) seen, not opened - NOT used"
+   ]
+  },
+  "IfcRailing": {
+   "tolerance": {},
+   "clearance": [
+    {
+     "face": "handrail position on staircase",
+     "depth_mm": null,
+     "width_mm": null,
+     "height_mm_min": 825,
+     "height_mm_max": 900,
+     "_kind": "dimension limit (not a keep-clear zone)",
+     "purpose": "handrail height range (by-law gives it relative to stair nosings per page-reader summary; the quote below is the clause fragment read)",
+     "_source": {
+      "doc": "Uniform Building By-Laws 1984 (G.N. 5178/1985), Malaysia - third-party OCR copy of the by-law text",
+      "edition": "1984 text; amendment level of the copy not stated (copy mentions by-laws up to 2006)",
+      "clause": "By-law 107(4) Handrails",
+      "url": "https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "status": "secondary",
+      "quote": "shall be located not less than 825 millimetres and not more than 900 millimetres",
+      "wayback": "http://web.archive.org/web/20261126212514/https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "note": " Text read through a page-reader over OCR; quote may carry OCR errors. Primary (Legal Research Board / JKR copy exam.jkr.gov.my/document/get/1345) could not be opened (timeout)."
+     }
+    },
+    {
+     "face": "handrail projection from wall",
+     "depth_mm_max": 100,
+     "width_mm": null,
+     "height_mm": null,
+     "_kind": "dimension limit (not a keep-clear zone)",
+     "purpose": "handrail may not project more than 100 mm from finished wall face",
+     "_source": {
+      "doc": "Uniform Building By-Laws 1984 (G.N. 5178/1985), Malaysia - third-party OCR copy of the by-law text",
+      "edition": "1984 text; amendment level of the copy not stated (copy mentions by-laws up to 2006)",
+      "clause": "By-law 107(4) Handrails",
+      "url": "https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "status": "secondary",
+      "quote": "All handrails shall project not more than 100 millimetres from the face of the finished wall surface.",
+      "wayback": "http://web.archive.org/web/20261126212514/https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "note": " Text read through a page-reader over OCR; quote may carry OCR errors. Primary (Legal Research Board / JKR copy exam.jkr.gov.my/document/get/1345) could not be opened (timeout)."
+     }
+    },
+    {
+     "face": "edge of flat roof / balcony / elevated area",
+     "depth_mm": null,
+     "width_mm": null,
+     "height_mm_min": 1000,
+     "_kind": "dimension limit (not a keep-clear zone)",
+     "purpose": "minimum height of guard railing or parapet",
+     "_source": {
+      "doc": "Uniform Building By-Laws 1984 (G.N. 5178/1985), Malaysia - third-party OCR copy of the by-law text",
+      "edition": "1984 text; amendment level of the copy not stated (copy mentions by-laws up to 2006)",
+      "clause": "By-law 116 (heading illegible in OCR; titled 'Accessible flat roofs, balconies' in an index seen in a search)",
+      "url": "https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "status": "secondary",
+      "quote": "not less than 1 metre in height or other suitable means",
+      "wayback": "http://web.archive.org/web/20261126212514/https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "note": " Text read through a page-reader over OCR; quote may carry OCR errors. Primary (Legal Research Board / JKR copy exam.jkr.gov.my/document/get/1345) could not be opened (timeout)."
+     }
+    }
+   ],
+   "_not_found": [
+    "Railing installation tolerances; MS 1184 handrail clauses (paywalled)"
+   ]
+  },
+  "IfcStair": {
+   "tolerance": {
+    "VerticalTolerance": {
+     "value": 5,
+     "unit": "mm",
+     "basis": "difference between adjacent risers",
+     "_map_note": "IFC4.3 Pset_Tolerance field chosen by the transcriber from the schema definitions (read via IfcOpenShell 0.8.4 IFC4X3 templates); owner to confirm the mapping.",
+     "_source": {
+      "doc": "The Constructor, 'Construction Tolerances for Cast-in-Place Concrete Members in a Building' (tables derived from ACI 117M-10, SI edition)",
+      "edition": "ACI 117M-10 (as named by the page)",
+      "clause": "ACI 117M-10 section 'Deviation from Relative Elevations or Widths for Stairs' (= ACI 117-10 4.7)",
+      "url": "https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "status": "secondary",
+      "quote": "The difference in the height of adjacent risers measured at the nose shall not exceed 5 mm.",
+      "wayback": "http://web.archive.org/web/20231001222034/https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "note": "Secondary website restating ACI 117M-10 tables; page prints table numbers, not ACI clause numbers. ACI clause numbers here come from the ACI 117-10 table of contents read in ACI's preview PDF (https://www.concrete.org/portals/0/files/pdf/previews/117-10web.pdf: 4.1 plumb, 4.2 location, 4.4 elevation, 4.5 cross-section, 4.7 stairs)."
+     }
+    },
+    "HorizontalTolerance": {
+     "value": 5,
+     "unit": "mm",
+     "basis": "difference between adjacent treads (depth)",
+     "_map_note": "IFC4.3 Pset_Tolerance field chosen by the transcriber from the schema definitions (read via IfcOpenShell 0.8.4 IFC4X3 templates); owner to confirm the mapping.",
+     "_source": {
+      "doc": "The Constructor, 'Construction Tolerances for Cast-in-Place Concrete Members in a Building' (tables derived from ACI 117M-10, SI edition)",
+      "edition": "ACI 117M-10 (as named by the page)",
+      "clause": "ACI 117M-10 same section (= ACI 117-10 4.7)",
+      "url": "https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "status": "secondary",
+      "quote": "The difference in depth of adjacent treads shall not exceed 5 mm.",
+      "wayback": "http://web.archive.org/web/20231001222034/https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "note": "Secondary website restating ACI 117M-10 tables; page prints table numbers, not ACI clause numbers. ACI clause numbers here come from the ACI 117-10 table of contents read in ACI's preview PDF (https://www.concrete.org/portals/0/files/pdf/previews/117-10web.pdf: 4.1 plumb, 4.2 location, 4.4 elevation, 4.5 cross-section, 4.7 stairs)."
+     }
+    },
+    "ToleranceDescription": {
+     "value": "Difference between the largest and smallest tread or riser in any flight shall not exceed 10 mm (concrete stairs)",
+     "unit": "text",
+     "_source": {
+      "doc": "The Constructor, 'Construction Tolerances for Cast-in-Place Concrete Members in a Building' (tables derived from ACI 117M-10, SI edition)",
+      "edition": "ACI 117M-10 (as named by the page)",
+      "clause": "ACI 117M-10 same section (= ACI 117-10 4.7)",
+      "url": "https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "status": "secondary",
+      "quote": "The difference between the largest and smallest tread or riser in any flight shall not exceed 10 mm.",
+      "wayback": "http://web.archive.org/web/20231001222034/https://theconstructor.org/building/construction-tolerances-concrete-members-building/565216/",
+      "note": "Secondary website restating ACI 117M-10 tables; page prints table numbers, not ACI clause numbers. ACI clause numbers here come from the ACI 117-10 table of contents read in ACI's preview PDF (https://www.concrete.org/portals/0/files/pdf/previews/117-10web.pdf: 4.1 plumb, 4.2 location, 4.4 elevation, 4.5 cross-section, 4.7 stairs)."
+     }
+    }
+   },
+   "clearance": [
+    {
+     "face": "above the stair / in the staircase passage (headroom)",
+     "depth_mm": null,
+     "width_mm": null,
+     "height_mm_min": 2000,
+     "purpose": "no projection (other than handrails) lower than 2 metres above floor or above any stair",
+     "_source": {
+      "doc": "Uniform Building By-Laws 1984 (G.N. 5178/1985), Malaysia - third-party OCR copy of the by-law text",
+      "edition": "1984 text; amendment level of the copy not stated (copy mentions by-laws up to 2006)",
+      "clause": "By-law 110(2) No obstruction in staircases",
+      "url": "https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "status": "secondary",
+      "quote": "at a level lower than 2 metres above the floor or above any stair.",
+      "wayback": "http://web.archive.org/web/20261126212514/https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "note": " Text read through a page-reader over OCR; quote may carry OCR errors. Primary (Legal Research Board / JKR copy exam.jkr.gov.my/document/get/1345) could not be opened (timeout)."
+     }
+    },
+    {
+     "face": "staircase geometry",
+     "depth_mm": null,
+     "width_mm": null,
+     "height_mm": null,
+     "riser_mm_max": 180,
+     "going_mm_min": 255,
+     "_kind": "dimension limit (not a keep-clear zone)",
+     "purpose": "maximum riser 180 mm and minimum tread 255 mm",
+     "_source": {
+      "doc": "Uniform Building By-Laws 1984 (G.N. 5178/1985), Malaysia - third-party OCR copy of the by-law text",
+      "edition": "1984 text; amendment level of the copy not stated (copy mentions by-laws up to 2006)",
+      "clause": "By-law 106(1) Dimensions of staircases",
+      "url": "https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "status": "secondary",
+      "quote": "the rise of any staircase shall be not more than 180 millimetres ... the tread shall be not less than 255 millimetres",
+      "wayback": "http://web.archive.org/web/20261126212514/https://www.slideshare.net/slideshow/ubbl-1984-pdf/62919452",
+      "note": " Text read through a page-reader over OCR; quote may carry OCR errors. Primary (Legal Research Board / JKR copy exam.jkr.gov.my/document/get/1345) could not be opened (timeout)."
+     }
+    }
+   ],
+   "_not_found": [
+    "MS 1184 stair headroom / riser / going (paywalled)"
+   ]
+  },
+  "IfcStairFlight": {
+   "_same_as": "IfcStair"
+  },
+  "IfcFlowSegment": {
+   "tolerance": {},
+   "clearance": [],
+   "_not_found": [
+    "Duct/pipe installation tolerances (SMACNA, MS 1525, JKR mechanical spec): none read",
+    "Maintenance clearance around ducts/pipes: none read. Cross-class rule applying TO flow segments: NFPA 70 110.26(E)(1)(a) keeps ducts and piping out of the dedicated space above a panel - see IfcElectricDistributionBoard"
+   ]
+  },
+  "IfcFlowFitting": {
+   "tolerance": {},
+   "clearance": [],
+   "_not_found": [
+    "none read"
+   ]
+  },
+  "IfcFlowTerminal": {
+   "tolerance": {},
+   "clearance": [
+    {
+     "face": "in front of the control side of the appliance",
+     "depth_mm": 762,
+     "width_mm": 762,
+     "height_mm": null,
+     "purpose": "level working space to service an appliance (mechanical equipment); NOT established for air terminals/diffusers",
+     "_source": {
+      "doc": "Indiana DHS Written Interpretation CEB-2020-32-2014 IMC-306.1, quoting 2014 Indiana Mechanical Code (based on International Mechanical Code) Section 306.1",
+      "edition": "2014 Indiana Mechanical Code (IMC-based)",
+      "clause": "306.1 Access for maintenance and replacement",
+      "url": "https://secure.in.gov/dhs/files/Section-306.1-Location-of-working-space.pdf",
+      "status": "secondary",
+      "quote": "A level working space at least 30 inches deep and 30 inches wide (762 mm by 762 mm) shall be provided in front of the control side",
+      "note": "Applies to 'appliances'; whether an air terminal / flow terminal is an appliance under IMC is NOT established by this source - owner to decide mapping."
+     }
+    }
+   ],
+   "_not_found": [
+    "Maintenance access to air terminals / sanitary terminals / luminaires: no clause read",
+    "Malaysian MS 1525 / UBBL by-law 41 numeric access space: not read"
+   ]
+  },
+  "IfcCovering": {
+   "tolerance": {},
+   "clearance": [],
+   "_not_found": [
+    "Ceiling/floor finish flatness (BS 8204, ASTM C636, CIS 7): only a search snippet on ASTM C636 cross-runner spacing 1/32 in seen, not opened - NOT used"
+   ]
+  },
+  "IfcBuildingElementProxy": {
+   "tolerance": {},
+   "clearance": [
+    {
+     "face": "aisle between racks, sprinklered building",
+     "depth_mm": null,
+     "width_mm_min": 1118,
+     "height_mm": null,
+     "purpose": "minimum aisle width (IFC 3206.10.1.1)",
+     "_source": {
+      "doc": "Seattle Fire Code 2021 Chapter 32 High-Piled Combustible Storage (IFC 2021-based jurisdictional adoption)",
+      "edition": "2021",
+      "clause": "3206.10.1.1 Sprinklered buildings",
+      "url": "https://seattle.gov/documents/Departments/SDCI/Codes/SeattleFireCode/2021SFCChapter32.pdf",
+      "status": "secondary",
+      "quote": "Aisles in sprinklered buildings shall be not less than 44 inches (1118 mm) wide.",
+      "wayback": "http://web.archive.org/web/20250618094129/https://seattle.gov/documents/Departments/SDCI/Codes/SeattleFireCode/2021SFCChapter32.pdf",
+      "note": "Jurisdictional adoption of the International Fire Code; Seattle amendments may differ from base IFC. International where Malaysia silent/unread (UBBL Part VIII fire requirements not located for rack aisles)."
+     }
+    },
+    {
+     "face": "aisle crossing rack structures, employee access only",
+     "depth_mm": null,
+     "width_mm_min": 610,
+     "height_mm": null,
+     "purpose": "exception to aisle width",
+     "_source": {
+      "doc": "Seattle Fire Code 2021 Chapter 32 High-Piled Combustible Storage (IFC 2021-based jurisdictional adoption)",
+      "edition": "2021",
+      "clause": "3206.10.1 Exception 1",
+      "url": "https://seattle.gov/documents/Departments/SDCI/Codes/SeattleFireCode/2021SFCChapter32.pdf",
+      "status": "secondary",
+      "quote": "Aisles crossing rack structures or storage piles, that are used only for employee access, shall be not less than 24 inches (610 mm) wide.",
+      "wayback": "http://web.archive.org/web/20250618094129/https://seattle.gov/documents/Departments/SDCI/Codes/SeattleFireCode/2021SFCChapter32.pdf",
+      "note": "Jurisdictional adoption of the International Fire Code; Seattle amendments may differ from base IFC. International where Malaysia silent/unread (UBBL Part VIII fire requirements not located for rack aisles)."
+     }
+    },
+    {
+     "face": "aisle separating shelf storage",
+     "depth_mm": null,
+     "width_mm_min": 762,
+     "height_mm": null,
+     "purpose": "exception to aisle width",
+     "_source": {
+      "doc": "Seattle Fire Code 2021 Chapter 32 High-Piled Combustible Storage (IFC 2021-based jurisdictional adoption)",
+      "edition": "2021",
+      "clause": "3206.10.1 Exception 2",
+      "url": "https://seattle.gov/documents/Departments/SDCI/Codes/SeattleFireCode/2021SFCChapter32.pdf",
+      "status": "secondary",
+      "quote": "Aisles separating shelves classified as shelf storage shall be not less than 30 inches (762 mm) wide.",
+      "wayback": "http://web.archive.org/web/20250618094129/https://seattle.gov/documents/Departments/SDCI/Codes/SeattleFireCode/2021SFCChapter32.pdf",
+      "note": "Jurisdictional adoption of the International Fire Code; Seattle amendments may differ from base IFC. International where Malaysia silent/unread (UBBL Part VIII fire requirements not located for rack aisles)."
+     }
+    },
+    {
+     "face": "aisle, non-sprinklered building",
+     "depth_mm": null,
+     "width_mm_min": 2438,
+     "height_mm": null,
+     "purpose": "minimum aisle width",
+     "_source": {
+      "doc": "Seattle Fire Code 2021 Chapter 32 High-Piled Combustible Storage (IFC 2021-based jurisdictional adoption)",
+      "edition": "2021",
+      "clause": "3206.10.1.2 Nonsprinklered buildings",
+      "url": "https://seattle.gov/documents/Departments/SDCI/Codes/SeattleFireCode/2021SFCChapter32.pdf",
+      "status": "secondary",
+      "quote": "Aisles in nonsprinklered buildings shall be not less than 96 inches (2438 mm) wide.",
+      "wayback": "http://web.archive.org/web/20250618094129/https://seattle.gov/documents/Departments/SDCI/Codes/SeattleFireCode/2021SFCChapter32.pdf",
+      "note": "Jurisdictional adoption of the International Fire Code; Seattle amendments may differ from base IFC. International where Malaysia silent/unread (UBBL Part VIII fire requirements not located for rack aisles)."
+     }
+    },
+    {
+     "face": "aisle, floor to ceiling",
+     "depth_mm": null,
+     "width_mm": null,
+     "height_mm": null,
+     "crossing_height_mm_min": 2032,
+     "purpose": "required aisle width extends floor to ceiling; rack supports/catwalks may cross aisles only at >= 2032 mm above floor",
+     "_source": {
+      "doc": "Seattle Fire Code 2021 Chapter 32 High-Piled Combustible Storage (IFC 2021-based jurisdictional adoption)",
+      "edition": "2021",
+      "clause": "3206.10.2 Clear height",
+      "url": "https://seattle.gov/documents/Departments/SDCI/Codes/SeattleFireCode/2021SFCChapter32.pdf",
+      "status": "secondary",
+      "quote": "Rack structural supports and catwalks are allowed to cross aisles at a minimum height of 6 feet 8 inches (2032 mm) above the finished floor level",
+      "wayback": "http://web.archive.org/web/20250618094129/https://seattle.gov/documents/Departments/SDCI/Codes/SeattleFireCode/2021SFCChapter32.pdf",
+      "note": "Jurisdictional adoption of the International Fire Code; Seattle amendments may differ from base IFC. International where Malaysia silent/unread (UBBL Part VIII fire requirements not located for rack aisles)."
+     }
+    }
+   ],
+   "_note": "Racks are modelled as IfcBuildingElementProxy / IfcFurnishingElement: the clearance belongs to the AISLE between them, not the element; attach by a verb on the aisle.",
+   "_not_found": [
+    "Rack installation tolerances (EN 15620, ANSI MH16.1): EN 15620 paywalled; Damotech blog summary (1/240 out-of-plumb of a LOADED rack, 'Section 4.10 ANSI MH16.1-2023') did not quote the clause and is an inspection limit - NOT used",
+    "Malaysian rack aisle rule (UBBL Part VII/VIII, BOMBA): not located"
+   ]
+  },
+  "IfcFurnishingElement": {
+   "_same_as": "IfcBuildingElementProxy"
+  },
+  "IfcElectricDistributionBoard": {
+   "_extra_class": "Not in the requested scope list; included because the brief names panel working space.",
+   "tolerance": {},
+   "clearance": [
+    {
+     "face": "in front of the panel",
+     "depth_mm": 900,
+     "width_mm": 762,
+     "height_mm": 2000,
+     "depth_note": "900 mm = Table 110.26(A)(1) 0-150 V to ground (all conditions) and 151-600 V Condition 1; 1.0 m / 1.2 m for Conditions 2 / 3 at 151-600 V; width = equipment width or 762 mm, whichever greater; height = 2.0 m or equipment height, whichever greater",
+     "purpose": "electrical working space, equipment <=1000 V to ground, likely to need servicing while energized",
+     "_source": {
+      "doc": "NFPA 70 National Electrical Code 110.26 Spaces About Electrical Equipment (reproduced text on InspectApedia)",
+      "edition": "NFPA 70-2020 (links in the PDF point to up.codes NFPA 70-2020)",
+      "clause": "110.26(A)(1) Table 110.26(A)(1) Working Spaces",
+      "url": "https://inspectapedia.com/electric/US-NEC-110.26-Electrical-Panel_Working-Space.pdf",
+      "status": "secondary",
+      "quote": "0—150 | 900 mm (3 ft) | 900 mm (3 ft) | 900 mm (3 ft)",
+      "wayback": "http://web.archive.org/web/20261013215406/https://inspectapedia.com/electric/US-NEC-110.26-Electrical-Panel_Working-Space.pdf",
+      "note": "International (US) code used because no numeric Malaysian equivalent was found: Sarawak Electricity Supply Regulations 2024 reg. 38 gives no dimensions."
+     }
+    },
+    {
+     "face": "in front of the panel (width)",
+     "depth_mm": null,
+     "width_mm": 762,
+     "height_mm": null,
+     "purpose": "width of working space: equipment width or 762 mm, whichever is greater; doors must open >= 90 degrees",
+     "_source": {
+      "doc": "NFPA 70 National Electrical Code 110.26 Spaces About Electrical Equipment (reproduced text on InspectApedia)",
+      "edition": "NFPA 70-2020 (links in the PDF point to up.codes NFPA 70-2020)",
+      "clause": "110.26(A)(2) Width of Working Space",
+      "url": "https://inspectapedia.com/electric/US-NEC-110.26-Electrical-Panel_Working-Space.pdf",
+      "status": "secondary",
+      "quote": "The width of the working space in front of the electrical equipment shall be the width of the equipment or 762 mm (30 in.), whichever is greater.",
+      "wayback": "http://web.archive.org/web/20261013215406/https://inspectapedia.com/electric/US-NEC-110.26-Electrical-Panel_Working-Space.pdf",
+      "note": "International (US) code used because no numeric Malaysian equivalent was found: Sarawak Electricity Supply Regulations 2024 reg. 38 gives no dimensions."
+     }
+    },
+    {
+     "face": "in front of the panel (height)",
+     "depth_mm": null,
+     "width_mm": null,
+     "height_mm": 2000,
+     "purpose": "working space height from floor/platform: 2.0 m or equipment height, whichever greater",
+     "_source": {
+      "doc": "NFPA 70 National Electrical Code 110.26 Spaces About Electrical Equipment (reproduced text on InspectApedia)",
+      "edition": "NFPA 70-2020 (links in the PDF point to up.codes NFPA 70-2020)",
+      "clause": "110.26(A)(3) Height of Working Space",
+      "url": "https://inspectapedia.com/electric/US-NEC-110.26-Electrical-Panel_Working-Space.pdf",
+      "status": "secondary",
+      "quote": "extend from the grade, floor, or platform to a height of 2.0 m (61/2 ft) or the height of the equipment, whichever is greater.",
+      "wayback": "http://web.archive.org/web/20261013215406/https://inspectapedia.com/electric/US-NEC-110.26-Electrical-Panel_Working-Space.pdf",
+      "note": "International (US) code used because no numeric Malaysian equivalent was found: Sarawak Electricity Supply Regulations 2024 reg. 38 gives no dimensions."
+     }
+    },
+    {
+     "face": "above the panel (dedicated electrical space; no ducts/pipes foreign to the installation)",
+     "depth_mm": null,
+     "width_mm": null,
+     "height_mm": 1800,
+     "purpose": "dedicated space = equipment width and depth, floor to 1.8 m above equipment or structural ceiling, whichever lower; no piping, ducts or foreign equipment inside (a soft-clash set for IfcFlowSegment/IfcFlowFitting)",
+     "_source": {
+      "doc": "NFPA 70 National Electrical Code 110.26 Spaces About Electrical Equipment (reproduced text on InspectApedia)",
+      "edition": "NFPA 70-2020 (links in the PDF point to up.codes NFPA 70-2020)",
+      "clause": "110.26(E)(1)(a) Dedicated Electrical Space",
+      "url": "https://inspectapedia.com/electric/US-NEC-110.26-Electrical-Panel_Working-Space.pdf",
+      "status": "secondary",
+      "quote": "extending from the floor to a height of 1.8 m (6 ft) above the equipment or to the structural ceiling, whichever is lower, shall be dedicated to the electrical installation.",
+      "wayback": "http://web.archive.org/web/20261013215406/https://inspectapedia.com/electric/US-NEC-110.26-Electrical-Panel_Working-Space.pdf",
+      "note": "International (US) code used because no numeric Malaysian equivalent was found: Sarawak Electricity Supply Regulations 2024 reg. 38 gives no dimensions."
+     }
+    }
+   ],
+   "_malaysia": {
+    "finding": "Malaysian primary text found (Sarawak) but with no number",
+    "_source": {
+     "doc": "Electricity Supply Regulations 2024 (Sarawak), Part: General Requirements of Installation",
+     "edition": "2024",
+     "clause": "Regulation 38 Room for switchboard or equipment",
+     "url": "https://ecos.gov.my/sites/default/files/uploads/para/attachments/2024-01/1.%20ELECTRICITY%20SUPPLY%20REGULATIONS%202024.pdf",
+     "status": "primary",
+     "quote": "shall be of ample dimension to facilitate ample space for safe operation or maintenance",
+     "wayback": "http://web.archive.org/web/20240105071638/https://ecos.gov.my/sites/default/files/uploads/para/attachments/2024-01/1.%20ELECTRICITY%20SUPPLY%20REGULATIONS%202024.pdf",
+     "note": "Malaysian primary text (Sarawak; Energy Commission of Sarawak). It states NO number: that is the finding. Peninsular Electricity Regulations 1994 reg. 37 not read."
+    }
+   },
+   "_not_found": [
+    "Peninsular Malaysia Electricity Regulations 1994 reg. 37 text / Suruhanjaya Tenaga guideline numeric clearance: st.gov.my / e-aset PDF returned 400; MS IEC 60364 / MS 1936 paywalled"
+   ]
+  }
+ },
+ "_status": "POC DEFAULTS, reviewed by the coordinator 2026-12-09 (owner: \"Leave review to u and we still at poc stage\"). Every value is a DEFAULT shown as such; secondary sources marked; replace with Malaysian primaries after the POC (bim-compiler prompts/RATES_SOURCE_OF_TRUTH.md §7)."
+}
