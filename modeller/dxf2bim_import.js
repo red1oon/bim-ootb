@@ -678,6 +678,13 @@
     }
     R.yellowWindows = SO ? SO.n : 0;
     if (R.roofForm) { R.roofForm.gaps.forEach(function (x) { qg.push(Object.assign({ sheet: roofSh.name, shape: 'roof' }, pick(x))); }); if (typeof gwWin !== 'undefined' && gwWin && gwWin.src !== 'stated' && R.roofForm.gableWindows) qg.push({ sheet: roofSh.name, shape: 'roof', code: 'GAP:gable_window_defaulted', setting: 'synth.gable.window.width,synth.gable.window.height,synth.gable.window.below_ridge', reason: 'the drawing states no gable window size: ' + gwWin.w + ' x ' + gwWin.h + ' m, top ' + gwWin.top + ' m below the apex (' + gwWin.src + (gwWin.type ? ', ' + gwWin.type : '') + ')' }); if (R.roofForm.planes.length) qg.push({ sheet: roofSh.name, shape: 'roof', code: 'GAP:roof_sheet_defaulted', setting: 'synth.roof.sheet_thickness', reason: 'no sheet states the roof sheet thickness: ' + R.roofForm.thickness + ' m is a default' }); }
+    ST.forEach(function (st) {   // §L57 (§F7 D18 "listed, never a model fact"): one yellow advisory per plan sheet that holds doors read from A-DOOR-DFLT
+      var dd = (st.before || []).filter(function (o) { return o.op_type === 'DXF_OPENING' && o.params && o.params.layer === 'A-DOOR-DFLT'; });
+      if (!dd.length) return;
+      qg.push({ sheet: st.sheet, shape: 'openings', code: 'GAP:door_defaulted', count: dd.length, handles: dd.map(function (o) { return o.params.handle; }),
+        reason: dd.length + ' door(s) drawn as a default (A-DOOR-DFLT): kind and swing are not stated by the drawing; confirm or change' });
+      console.log('§DXF-DOOR-DFLT ' + st.sheet + ' doors=' + dd.length + ' handles=' + dd.map(function (o) { return o.params.handle; }).join(','));
+    });
     var mapsOf = function (sh) { return sh.role === 'plan' ? [SET.MAP_PLAN] : sh.role === 'roof' ? [SET.MAP_ROOF] : sh.role === 'section' ? [SET.MAP_SECT] : [SET.MAP_ELEV, SET.MAP_LEVL].concat(SET.EXCL_ELEV ? [SET.EXCL_ELEV] : []); };
     var planOps = {}; ST.forEach(function (st) { planOps[st.sheet] = st.before; });
     R.qualifyInput = { files: sheets.slice().sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; }).map(function (sh) { return { name: sh.name, dxf: sh.dxf, layer_maps: mapsOf(sh) }; }),
