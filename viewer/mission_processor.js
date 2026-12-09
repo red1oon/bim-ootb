@@ -585,15 +585,15 @@
       if (!lines.length) return fail('Inventory Move ' + mv.documentno + ' has no lines');
       var tree = window.WHRoute.treeFromBom(A.dbQuery('SELECT bom_id, child_product_id, role, ordinal, element_ref FROM m_bom_line').map(function (r) { return { bom_id: r[0], child_product_id: r[1], role: r[2], ordinal: r[3], element_ref: r[4] }; }));
       var steps = window.WHRoute.route(lines, tree, { lineKey: function (l) { return l.line; } }), tasks = [], cursor = null, existing = tr('SELECT * FROM r_request WHERE ad_table_id = ? AND record_id = ? AND r_requesttype_id = ? AND isactive = \'Y\' ORDER BY r_request_id', [AD_TABLE_MOVEMENT, movementId, C.type.id])[0];
-      var reqUU = existing ? existing.r_request_uu : crypto.randomUUID(), reqNo = existing ? existing.documentno : null, nameOf = {}, binOf = {};
+      var reqUU = existing ? existing.r_request_uu : crypto.randomUUID(), reqNo = existing ? existing.documentno : null, nameOf = {}, binOf = {}, ablOf = {};
       steps.forEach(function (s) {
         var l = s.line, el = A.dbQuery(ELSQL + 'WHERE m.guid = ?', [String(s.m_locator_id)]).map(elObj)[0];
         if (s.unroutable || !el || !positioned(el)) { skipped.push({ line: l.m_movementline_id, why: 'bin ' + s.m_locator_id + ' is not in this model' }); log('§PICK_PREPARE_SKIP line=' + l.m_movementline_id + ' bin=' + s.m_locator_id + ' why=not-in-model'); return; }
         if (!(l.m_product_id in nameOf)) nameOf[l.m_product_id] = (tr('SELECT name FROM m_product WHERE m_product_id = ?', [l.m_product_id])[0] || {}).name || ('#' + l.m_product_id);
-        if (!(l.m_locator_id in binOf)) binOf[l.m_locator_id] = (tr('SELECT value FROM m_locator WHERE m_locator_id = ?', [l.m_locator_id])[0] || {}).value || String(l.m_locator_id);
+        if (!(l.m_locator_id in binOf)) { var lr = tr('SELECT value, x, y, z FROM m_locator WHERE m_locator_id = ?', [l.m_locator_id])[0] || {}; binOf[l.m_locator_id] = lr.value || String(l.m_locator_id); ablOf[l.m_locator_id] = window.WHRoute.ablOf(tree, l.m_locator_id, window.WHRoute.realLevel(lr)); }   // LOCATOR OVERLAY: the ABL label rides in the file (PHONE MEMORY GUARD 2)
         var here = [el.x, el.y, String(el.storey)], from = cursor || here;
         tasks.push({ id: reqUU + '#' + l.m_movementline_id, documentno: reqNo || mv.documentno, type: PICK_TYPE_UU, summary: 'Pick ' + l.qty + ' ' + nameOf[l.m_product_id] + ' at ' + binOf[l.m_locator_id], guid: String(s.m_locator_id), storey: String(el.storey), x: el.x, y: el.y, seq: tasks.length + 1,
-          path: [from, here], path_kind: 'straight', pick: { line: l.m_movementline_id, line_no: l.line, product: l.m_product_id, product_name: nameOf[l.m_product_id], qty: l.qty, bin: String(l.m_locator_id), bin_name: binOf[l.m_locator_id], to: l.m_locatorto_id } });
+          path: [from, here], path_kind: 'straight', pick: { line: l.m_movementline_id, line_no: l.line, product: l.m_product_id, product_name: nameOf[l.m_product_id], qty: l.qty, bin: String(l.m_locator_id), bin_name: binOf[l.m_locator_id], abl: ablOf[l.m_locator_id] || null, to: l.m_locatorto_id } });
         cursor = here;
       });
       if (!tasks.length) return fail('no line of Inventory Move ' + mv.documentno + ' has a bin in this model');

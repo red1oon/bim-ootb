@@ -8,7 +8,7 @@
 //        number-for-number identical to the recording made on origin/main before this move; viewer/tests/fixtures/room_path_baseline.json).
 // WHAT:  setupRouteLine(A) publishes  A.drawRoutePoints(points, markers, opts)  and  A.clearRoutePoints(owner).
 //          points  = [{x,y,z}] IFC coordinates, the line's vertices        markers = [{x,y,z}] IFC coordinates, one halo + one sphere each
-//          opts    = { owner: string }   tags the meshes so one caller's clear never removes another's (default 'route')
+//          opts    = { owner: string, lineOnly?: bool }   owner tags the meshes so one caller's clear never removes another's (default 'route'); lineOnly = no marker meshes
 //        Returns the number of meshes added (0 when markers < 2 or the scene is not ready). Lift, colour, renderOrder and the §DOT_DROP rule are the
 //        room path's own, moved here unchanged (the block below is nf_highlight_cost.js's, de-indented two spaces, the polyline/marker points
 //        arriving as arguments instead of being read from the room graph). Reads no NF, no room graph, no room boxes, no zoom.
@@ -74,6 +74,7 @@ function setupRouteLine(A) {
       if (pts.length > 1 && pts[pts.length - 1].distanceTo(pts[pts.length - 2]) < DOT_DROP_DIST) skip[pts.length - 1] = true;
       var dotsDropped = 0;
       pts.forEach(function(p, pi) {
+        if (opts && opts.lineOnly) return;   // the caller marks its points itself (the pick overlay's bin boxes): the line alone, no halo / sphere meshes
         if (skip[pi]) { dotsDropped++; return; }
         var halo = new THREE.Mesh(haloGeo, haloMat);
         halo.position.copy(p); halo.renderOrder = 1004;

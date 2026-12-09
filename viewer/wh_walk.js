@@ -30,7 +30,7 @@
   var W = {                     // lens state
     gate: false, open: false, steps: [], idx: 0, doc: null, lines: [],
     erpDb: null, opDb: null, tree: null, names: {}, locVal: {}, done: [], flyAnim: null, mission: null, ms: null,
-    binOverlay: null, rackOverlay: null, xrayWasOff: false, qr: { stream: null, raf: 0, scanning: false }
+    locBoxes: [], xrayWasOff: false, qr: { stream: null, raf: 0, scanning: false }
   };
   window.WHWalk = { _state: W };
 
@@ -269,15 +269,20 @@
     if (pick) { draftFromPosDoc(pick); return; }
     W.lines = []; W.doc = null;                               // nothing to walk: no mission loaded, no open shipment
   }
+  function _tree() {   // the compiled warehouse BOM's walk tree (aisle > rack > bin), once per open
+    if (W.tree) return W.tree;
+    var rows = A.dbQuery('SELECT bom_id, child_product_id, role, ordinal, element_ref FROM m_bom_line');
+    W.tree = WHRoute.treeFromBom(rows.map(function (r) { return { bom_id: r[0], child_product_id: r[1], role: r[2], ordinal: r[3], element_ref: r[4] }; }));
+    return W.tree;
+  }
   function buildRoute() {
     if (W.mission) {   // HQ's order, the same step shape route() returns
       W.steps = W.ms.steps; W.done = W.steps.map(function () { return null; }); W.names = W.ms.names; W.locVal = W.ms.locVal;
+      var mt = _tree(); W.steps.forEach(function (st) { if (!st.abl) st.abl = window.WHRoute.ablOf(mt, st.m_locator_id, null); });   // HQ's ABL rides in the file; an older file: the model's own BOM, no level (the phone has no ERP)
       log('ROUTE steps=' + W.steps.length + ' order=[' + W.steps.map(function (s) { return s.m_locator_id; }).join(',') + '] unroutable=0 (the mission\'s own order)');
       return;
     }
-    var rows = A.dbQuery('SELECT bom_id, child_product_id, role, ordinal, element_ref FROM m_bom_line');
-    var bomLines = rows.map(function (r) { return { bom_id: r[0], child_product_id: r[1], role: r[2], ordinal: r[3], element_ref: r[4] }; });
-    W.tree = WHRoute.treeFromBom(bomLines);
+    W.tree = _tree();
     W.steps = WHRoute.route(W.lines, W.tree);
     W.done = W.steps.map(function () { return null; });
     var q = b3(W.erpDb);
@@ -286,10 +291,9 @@
         var p = q.prepare('SELECT name AS n FROM m_product WHERE m_product_id=' + Number(s.line.m_product_id)).get();
         W.names[s.line.m_product_id] = p ? p.n : ('#' + s.line.m_product_id);
       }
-      if (!W.locVal[s.m_locator_id]) {
-        var l = q.prepare('SELECT value AS v FROM m_locator WHERE m_locator_id=' + Number(s.m_locator_id)).get();
-        W.locVal[s.m_locator_id] = l ? l.v : s.m_locator_id;
-      }
+      var l = q.prepare('SELECT value AS v, x, y, z FROM m_locator WHERE m_locator_id=' + Number(s.m_locator_id)).get();
+      if (!W.locVal[s.m_locator_id]) W.locVal[s.m_locator_id] = l ? l.v : s.m_locator_id;
+      s.abl = WHRoute.ablOf(W.tree, s.m_locator_id, l ? WHRoute.realLevel({ value: l.v, x: l.x, y: l.y, z: l.z }) : null);   // LOCATOR OVERLAY: the BOM's aisle + rack + bin, a Level only when the ERP's Z is real
     });
     log('ROUTE steps=' + W.steps.length + ' order=[' + W.steps.map(function (s) { return s.m_locator_id; }).join(',') + ']' +
       ' unroutable=' + W.steps.filter(function (s) { return s.unroutable; }).length);
@@ -311,11 +315,47 @@
     A.scene.add(mesh);
     return mesh;
   }
+  function _wire(guid, color) {   // the AFTER bin: an outline (box edges), the same aabb as _box
+    var b = _aabb(guid);
+    if (!b || typeof THREE === 'undefined') return null;
+    var g = new THREE.BoxGeometry(1, 1, 1), mesh = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.9, depthTest: false }));
+    g.dispose(); mesh.position.set(b.c.x, b.c.y, b.c.z); mesh.scale.set(b.sx, b.sy, b.sz); mesh.renderOrder = 999; mesh.userData._hlOverlay = true;
+    A.scene.add(mesh);
+    return mesh;
+  }
   function _clearDepth() {
-    [W.binOverlay, W.rackOverlay].forEach(function (m) {
+    (W.locBoxes || []).forEach(function (m) {
       if (m) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); }
     });
-    W.binOverlay = W.rackOverlay = null;
+    W.locBoxes = [];
+    if (A.clearRoutePoints) A.clearRoutePoints('pick-overlay');
+  }
+  // ── LOCATOR OVERLAY (prompts/NLP_GUIDED_CATEGORIES.md "QR SIGNPOST" (d), WAREHOUSE STREAM item 4): THREE bins of the route at once - BEFORE (done: dim, ticked), NOW (bright), AFTER (outline) - joined
+  //   by the route line (viewer/route_line.js, the shared drawer, line only), each with its ABL label (WHRoute.ablOf: the BOM's aisle + rack + bin, a level only when real). PHONE MEMORY GUARD 3: at most 3 bin
+  //   boxes + 1 line, disposed on every step (_clearDepth). The glasses get a flat 2D strip [before ✓] — [NOW] — [after] (short ABL labels) through the glasses seam A.hudDevice.push({ strip }), never 3D.
+  function overlay(idx) {
+    var ov = WHRoute.overlayAt(W.steps, idx), strip = WHRoute.stripOf(ov);
+    W.locBoxes = [ov.before && _box(ov.before.m_locator_id, 0x607d8b, 0.18), ov.now && _box(ov.now.m_locator_id, 0x4fc3f7, 0.55), ov.after && _wire(ov.after.m_locator_id, 0xffffff)].filter(Boolean);
+    var pts = [ov.before, ov.now, ov.after].filter(Boolean).map(function (st) { var b = _aabb(st.m_locator_id); return b && { x: b.raw[0], y: b.raw[1], z: b.raw[2] }; }).filter(Boolean), lines = 0;
+    function draw() { if (!W.open || W.idx !== idx || !A.drawRoutePoints || pts.length < 2) return 0; A.clearRoutePoints('pick-overlay'); return A.drawRoutePoints(pts, pts, { owner: 'pick-overlay', lineOnly: true }); }
+    if (A.drawRoutePoints) lines = draw(); else if (A.lazy && pts.length > 1) A.lazy('tasks').then(draw).catch(function () { /* the line is a hint: the boxes stay */ });   // route_line.js rides the shared core row
+    renderLoc(ov);
+    var dv = A.hudDevice, pushed = false;
+    if (dv && A.hudDeviceLive && typeof dv.push === 'function') { try { dv.push({ mode: 'pick', strip: strip }); pushed = true; } catch (e) { log('LOC strip push_err ' + e.message); } }
+    console.log('§LOC_OVERLAY before=' + (ov.before ? ov.before.m_locator_id : '-') + ' now=' + (ov.now ? ov.now.m_locator_id : '-') + ' after=' + (ov.after ? ov.after.m_locator_id : '-') +
+      ' abl=' + JSON.stringify([ov.before, ov.now, ov.after].map(function (st) { return st && st.abl ? st.abl.label : null; })) + ' boxes=' + W.locBoxes.length + ' line=' + (lines ? 1 : 0) + ' strip=' + JSON.stringify(strip.map(function (x) { return x.label; })) + ' pushed=' + pushed);
+    return { ov: ov, strip: strip };
+  }
+  function renderLoc(ov) {   // the phone: the same three ABL labels in the walk's strip, as text (no 3D text: no texture on the phone)
+    if (!ui.strip) return;
+    if (!ui.loc) { ui.loc = document.createElement('div'); ui.loc.id = 'wh-loc'; ui.loc.style.cssText = 'position:fixed;left:8px;right:8px;bottom:118px;z-index:1200;display:flex;gap:6px;justify-content:center;font:12px system-ui;pointer-events:none'; document.body.appendChild(ui.loc); }
+    ui.loc.textContent = '';
+    [['before', '#78909c', '✓ '], ['now', '#4fc3f7', ''], ['after', '#e3f2fd', '']].forEach(function (k) {
+      var st = ov[k[0]]; if (!st) return; var e = document.createElement('span');
+      e.style.cssText = 'padding:3px 8px;border-radius:8px;background:rgba(16,24,40,.88);color:' + k[1] + ';border:1px ' + (k[0] === 'after' ? 'dashed' : 'solid') + ' ' + k[1];
+      e.textContent = k[2] + (st.abl ? st.abl.label : String(st.m_locator_id)); ui.loc.appendChild(e);
+    });
+    ui.loc.style.display = W.open ? 'flex' : 'none';
   }
   function _dimAll(op) {       // navigate_find _dimXrayTo idiom (scene branch — warehouse is small)
     var n = 0;
@@ -331,10 +371,9 @@
     _clearDepth();
     if (!A.xrayOn && A.toggleXray) { A.toggleXray(); W.xrayWasOff = true; }
     _dimAll(0.1);                                            // rest = 0.1 ghost (depth model)
-    if (s.rack) W.rackOverlay = _box(s.rack, 0x90a4ae, 0.25);   // current rack = solid-ish group
-    W.binOverlay = _box(s.m_locator_id, 0x4fc3f7, 0.55);        // target bin = bright (the _highlightGuids material)
+    overlay(Math.max(0, W.steps.indexOf(s)));                // LOCATOR OVERLAY: before / now / after (replaces the rack box + the one bin box)
     var b = _aabb(s.m_locator_id);
-    if (!b) { log('step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' fly=skip lit=0 (no transform)'); if (onDone) onDone(); return; }
+    if (!b) { log('step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' fly=skip lit=' + (W.locBoxes || []).length + ' (no transform)'); if (onDone) onDone(); return; }
     // §C-fix-2: frame the UNION AABB of all route bins so the picker sees the whole layout
     var allBins = W.steps.map(function (st) { return _aabb(st.m_locator_id); }).filter(Boolean);
     var center, dist;
@@ -368,7 +407,7 @@
       if (t < 1) { W.flyAnim = requestAnimationFrame(fly); }
       else {
         W.flyAnim = null;
-        log('step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' fly=done lit=' + (W.binOverlay ? 1 : 0));
+        log('step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' fly=done lit=' + (W.locBoxes || []).length);
         if (onDone) onDone();
       }
     })();
@@ -996,6 +1035,7 @@
     if (ui.strip) ui.strip.style.display = 'none';
     if (ui.counter) ui.counter.style.display = 'none';  // §C-R2-2 hide counter
     if (ui.routeDrawer) ui.routeDrawer.style.display = 'none';
+    if (ui.loc) ui.loc.style.display = 'none';
     // restore the BIM chrome exactly as it was (walk mode OFF → back to BIM view)
     var bar = document.getElementById('mobile-pill');
     var trg = document.getElementById('mobile-trigger');

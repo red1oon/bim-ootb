@@ -241,7 +241,7 @@ async function initViewer() {
         'find_talk.js?v=33271d6d',
         'nf_ui_history.js?v=cdb3cfaa',
         'nf_tree_lens.js?v=adc7e21d',
-        'route_line.js?v=f5a22eca',
+        'route_line.js?v=451335d6',
         'nf_highlight_cost.js?v=06f2939e',
         'nf_room.js?v=321daf12',
         'nf_trees.js?v=353e9f5e',
@@ -1515,16 +1515,16 @@ async function initViewer() {
     cpe: { src: ['cinema_path_editor.js?v=84efc4be'], ready: function() { return !!(APP.cinemaPathEditor && APP.cinemaPathEditor.open); } },
     // SHARD (prompts/NLP_GUIDED_CATEGORIES.md "SHARD", owner 2026-12-09): `tasks` = the shared mission loader (any walk); the site mission's own arrival rule + task card (`sitetasks`) load only for a site
     // mission (viewer/task_mission.js loadMission), never for a pick mission
-    tasks: { src: ['route_line.js?v=f5a22eca', 'task_mission.js?v=39598bcd'],
+    tasks: { src: ['route_line.js?v=451335d6', 'task_mission.js?v=39598bcd'],
       init: function() { window.setupRouteLine(APP); window.setupTaskMission(APP); }, ready: function() { return !!(APP.loadMission && APP.drawRoutePoints); } },
     sitetasks: { src: ['task_arrival.js?v=c730e031', 'task_form.js?v=b96f6ead'], ready: function() { return !!(window.TaskArrival && window.TaskForm); } },
     // SHARD: the WAREHOUSE shard - the pick walk (route verb + lens). Boot keeps only its data gate (viewer/panels.js §WH_GATE, one query); loaded through APP.shard('warehouse', why) on the pill's tap,
     // a pick mission (task_mission.js / HQ's prepare, mission_processor.js) or the Menu's "Do you want to start picking?" yes. A model without bins never requests it.
-    warehouse: { src: ['wh_route.js?v=b282415c', 'wh_walk.js?v=ab3be75b'],
+    warehouse: { src: ['wh_route.js?v=8840d085', 'wh_walk.js?v=76cf8929'],
       init: function() { window.WHWalk.init(APP); if (APP._pickOnStep) window.WHWalk.onStep = APP._pickOnStep; if (APP._pickOnScan) window.WHWalk.onScan = APP._pickOnScan; }, ready: function() { return !!(window.WHRoute && window.WHWalk && window.WHWalk.toggle); } },
     // WO-25: the desktop processor (Find › ERP › "Prepare site mission"); desktop only (phoneGroup hq), never requested at boot
     // WO-28: the same row also carries the site-progress fold (erp/site_progress.js) and its view (the Find "Show site progress" toggle)
-    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=0986eb94', '../erp/ledger_core.js?v=b7e05be4', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=f27fafab', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=c26be2c5', 'site_progress_view.js?v=138aacdf'],
+    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=0986eb94', '../erp/ledger_core.js?v=b7e05be4', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=f27fafab', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=edf02625', 'site_progress_view.js?v=138aacdf'],
       init: function() { window.setupRequestLedger(APP); window.setupMissionProcessor(APP); window.setupSiteProgressView(APP); }, ready: function() { return !!(APP.prepareMission && APP.requestLedger && window.RequestChanged && window.AdSiteTaskOverlay && window.SiteProgress && APP.siteProgressToggle); } },
     // PICK AS A MISSION (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION"): the ERP's own model layer (Inventory Move save + Complete = erp/model_movement.js) for HQ's pick draft / report apply; desktop only (phoneGroup hq),
     // + the posting chain (model_post/doc_poster/model_cost/post_resolver): the Complete posts immediately where AD_SysConfig CLIENT_ACCOUNTING = 'I' (DocumentEngine.java:349), as the ERP page's Complete does.
