@@ -1,6 +1,6 @@
 {
  "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1948", "depsDeclared": true,
- "depsReview": {"by":"owner; pickmodel edges re-read by the pick-mission builder 2026-12-09 (each = the owner-reviewed edge of erp/modules.json)","on":"2026-12-09","tool":"88c39fda21f69ef79a0c8d434cab4f53e2ab74bea9da15538ef213401417eb4c"},
+ "depsReview": {"by":"owner","on":"2026-11-20","tool":"47a05b0449f1a1c782eff24e90cd242040b8738360097b28fd4a01f128aff744"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "common/about_diy.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/ABOUT_BOX_CONSOLIDATE.md"},
