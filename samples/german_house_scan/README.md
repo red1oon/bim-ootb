@@ -9,7 +9,7 @@ public reference for checking the result yourself.
 |---|---|
 | `plan_eg.dxf` | ground floor (EG): walls, doors, windows, stair, terrace glazing, dimensions |
 | `plan_og.dxf` | upper floor (OG): walls, doors, windows, sanitary fixtures, the open void over the hall (*Luftraum*) and its guard wall |
-| `elev_N/E/S/W.dxf` | the four elevations: wall heights, glazing, levels. Window heights are measured on the scanned elevations (upper-floor windows 1.26 m, sill 1.02 m printed). Three windows whose height could not be measured (the two ground-floor corner windows, not visible on any elevation, and one upper-floor west window) are not drawn there: the plan states their printed sill and no height, so the Modeller fills the height from the house type's default (1.20 m) as a yellow row |
+| `elev_N/E/S/W.dxf` | the four elevations: wall heights, glazing, levels. Window heights are measured on the scanned elevations (upper-floor windows 1.26 m, sill 1.02 m printed). Three windows whose height could not be measured (the two ground-floor corner windows, not visible on any elevation, and one upper-floor west window) are not drawn there: the plan states their printed sill and no height, so the Modeller fills the height from the house type's default (1.20 m) as a yellow row. The garage's south opening is drawn to its floor on the elevation: it is a back door (1.01 x 2.275 m), drawn as a default (yellow layer `A-DOOR-DFLT`) because the drawing does not state its kind or swing |
 | `roof.dxf` | roof plan: outline with the measured eave overhang, ridge, pitch 22° |
 
 ## Check it in your browser (about 2 minutes, nothing to install)
@@ -20,7 +20,7 @@ public reference for checking the result yourself.
 5. Pill ▸ **Export** ▸ **Viewer database (.db)**, then open that file in the Viewer: <https://red1oon.github.io/bim-ootb/>
 
 **Expected:** Convert = **94 inserted elements, 33 openings cut, 33 filled**; the Viewer reports **"DONE — STD 94 elements"**.
-The exported database holds 41 walls, 23 windows, 12 doors, 2 curtain walls, 9 sanitary fixtures, 1 stair flight, 4 slabs
+The exported database holds 41 walls, 22 windows, 13 doors, 2 curtain walls, 9 sanitary fixtures, 1 stair flight, 4 slabs
 (incl. the opened upper-floor slab) and 2 roof planes, plus 33 opening elements (127 rows).
 Every yellow row in the 2D panel is a value the drawing does not state, filled from a default whose source is shown. Nothing
 defaulted passes as measured.
