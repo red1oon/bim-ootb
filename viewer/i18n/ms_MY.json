@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ms_MY.xml"
   ],
-  "rows": 1171,
+  "rows": 1172,
   "translated": 1048,
-  "untranslated": 123
+  "untranslated": 124
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1183,10 +1183,11 @@
   "talk_next_one": "Do you want the next one?",
   "talk_start_again": "Do you want to start again?",
   "talk_hold": "Hold to talk",
-  "talk_at_clash": "You are at the clash. Do you want to share this clash?"
+  "talk_at_clash": "You are at the clash. Do you want to share this clash?",
+  "talk_menu_pick": "Do you want to start picking?"
  },
  "tables": {
-  "AD_Message": 1018,
+  "AD_Message": 1019,
   "BIM_Element": 153
  },
  "terms": [

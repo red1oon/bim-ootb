@@ -4083,4 +4083,8 @@ CPM টেনে আনার ফলে তৈরি তারিখগুলো
   <value column="MsgText" original="You are at the clash. Do you want to share this clash?">You are at the clash. Do you want to share this clash?</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001172" trl="N">
+  <value column="MsgText" original="Do you want to start picking?">Do you want to start picking?</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>
