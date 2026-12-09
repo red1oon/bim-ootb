@@ -5,9 +5,9 @@
 
 ## ▶▶ RESUME HERE — call sign **'resume 2D'**
 
-### ▶ START HERE (session closed 2026-12-09, §77-§82.0b + DXF2BIM §D116-§D118; this box is current, the text below is the record)
+### ▶ START HERE (session closed 2026-12-09, §77-§82.0b + DXF2BIM §D116-§D118 + §D118 phase 1; this box is current, the text below is the record)
 **▶ NEXT SESSION, in this order (each spec-first, witnesses before code):**
-1. **DXF2BIM §D118 phase 1** (bim-ootb `prompts/DXF2BIM_ARCHITECT_REVIEW.md` §D118): defaults by layer (base, country, use, construction, builder style); schema + resolver in `dxf2defaults.js` + migration of the 10 overrides with values UNCHANGED; guard W-LAYERS-SAME (all 102 keys resolve as on main for every preset; library / typology / bay rule / IFC `OccupancyType` unchanged), W-LAYERS-RULES, W-LAYERS-PICK; DE-1 page 12 / 0, Compact 56 page 10 / 0; runner WITH `SHED_RAW_DIR` (it now refuses without it, §D117 R4).
+1. ~~DXF2BIM §D118 phase 1~~ **DONE 2026-12-09** (DXF2BIM_ARCHITECT_REVIEW.md §D118 RESULT: W-LAYERS-SAME / PICK / RULES PASS, runner no new FAIL vs main, DE-1 12 / 0, Compact 56 10 / 0 + walk 7 / 0). `catalogue_emit.py` now takes its values from `dxf2defaults.js`; W-NO-LAUNDER also catches that and stays RED until §82.1. Phase 2 (the editor) is DXF2BIM's, not this lane's.
 2. **PDF2BIM §82.1**: both 2D writers stop laundering registry defaults (`catalogue_emit.py`, `raster_emit.py`); W-NO-LAUNDER (bim-compiler `scripts/pdf2bim/witness_no_launder.py`, RED today) turns green; the gate's 4 elevations get yellow heights (measure first how).
 3. **§D118 phase 3 evidence** from this lane (Bien-Zenker knee wall + 2.21 m door heads, pitch basis citing both makers, §82.0b).
 4. **§82**: open-plan room boundary from the plan's printed areas, ring on `A-AREA-DFLT`, yellow on import (owner 2026-12-09: *"Go for best guess and let user edit to their confidence"*).
@@ -24,7 +24,7 @@ Then re-run the 8 (no longer blind) and keep a fresh sample for the next real te
 **Re-run (private, outputs never committed; make fresh `/tmp/wt-*` worktrees of both repos and symlink `node_modules` into the bim-ootb one):**
 - the eight: `~/Projects/BienZenker/blind/emit_all.sh <bc wt> <ootb wt>` → `stage36.sh <bc wt> <ootb wt> <scratch>` → `node judge.js <ootb wt> ~/Projects/BienZenker/blind`
 - Compact 56 (must stay green: page 10 / 0, rooms 6 of 8): `~/Projects/BienZenker/runs/s74/run.sh <bc wt> <ootb wt> <scratch>`, then `witness_dw_house_rooms_walk.js` with `WALK_DB`
-- German house guard: page witness on `samples/german_house_scan` (12 / 0, Convert 94 / 33 / 33)
+- German house guard: page witness on `samples/german_house_scan` WITH `SCAN_EXPECT_FIXTURES=9 SCAN_EXPECT_STAIR=1` (12 / 0, Convert 94 / 33 / 33; without them it judges 10)
 **Standing facts:** catalogue door / window sizes are NOT published (the live Modeller cannot convert these houses); an `@ACCEPT` comes only from a caller file (owner delegated 2026-12-08), covering grid / dimension codes; `Accept all` in the Modeller can turn a blocked house set into a door-only `qualifies` (§73, unfixed); publishing the sizes and Hartl wait until §76 passes.
 
 **The idea in one line:** a drawing prints its own answers (words, dimensions, areas, pitch). The reader **measures independently and compares** against them. A dimension nobody prints gets a **registry default with a stated source**. The Modeller (bim-ootb) turns the result into a 3D model.
