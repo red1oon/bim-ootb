@@ -641,7 +641,7 @@ function setupNlp(A) {
   const closeBtn = document.createElement('button');
   closeBtn.textContent = '\u00d7';
   closeBtn.id = 'nlp-close';
-  closeBtn.className = 'nlp-x'; closeBtn.title = 'Close';
+  closeBtn.className = 'nlp-x'; closeBtn.title = 'Close'; closeBtn.setAttribute('data-trl-title', 'ui_close');   // re-translated on a language switch (viewer/locale_loader.js data-trl-title)
   closeBtn.onclick = function(e) { e.stopPropagation(); toggleBar(); };
   bar.appendChild(closeBtn);
 
