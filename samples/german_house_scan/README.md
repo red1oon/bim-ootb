@@ -9,7 +9,7 @@ public reference for checking the result yourself.
 |---|---|
 | `plan_eg.dxf` | ground floor (EG): walls, doors, windows, stair, terrace glazing, dimensions |
 | `plan_og.dxf` | upper floor (OG): walls, doors, windows, sanitary fixtures, the open void over the hall (*Luftraum*) and its guard wall |
-| `elev_N/E/S/W.dxf` | the four elevations: wall heights, glazing, levels |
+| `elev_N/E/S/W.dxf` | the four elevations: wall heights, glazing, levels. Window heights are measured on the scanned elevations (upper-floor windows 1.26 m, sill 1.02 m printed); the two ground-floor corner windows, not visible on any elevation, keep a default 1.20 m |
 | `roof.dxf` | roof plan: outline with the measured eave overhang, ridge, pitch 22° |
 
 ## Check it in your browser (about 2 minutes, nothing to install)
@@ -35,7 +35,7 @@ SCAN_SET_DIR=samples/german_house_scan SCAN_EXPECT_FIXTURES=9 SCAN_EXPECT_STAIR=
   node modeller/tests/witness_dxf_scan_set_page.js
 ```
 It drives the real Modeller and Viewer pages headless (software rendering) on the published component library and prints one
-`§PASS`/`§FAIL` line per claim. Run on 2026-12-07 against these exact files:
+`§PASS`/`§FAIL` line per claim. Run on 2026-12-09 against these exact files (library `5db3829800d9`):
 `§RESULT judged=12 fails=0 PASS` (gate qualifies with 0 blocking; Convert 94 / 33 / 33; Viewer "DONE — STD 94 elements";
 9 fixtures on their marks within 0.000 m; 1 stair flight; glass see-through 25/25; 0 page errors).
 
