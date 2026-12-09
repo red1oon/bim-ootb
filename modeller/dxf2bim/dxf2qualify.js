@@ -13,7 +13,7 @@
   var FACES = ['minX', 'maxX', 'minY', 'maxY'];
   var SHAPES = ['walls', 'slabs', 'roof', 'openings'];
   var ACCEPTABLE = ['GAP:fill_size_mismatch', 'GAP:type_size_mismatch', 'QF:dim_missing', 'QF:dim_point_missing', 'QF:elev_height_dim_missing', 'QF:grid_label_series', 'QF:grid_missing'];   // lane spec L37; L41a grid_missing = a drawing's lack (a dimensioned set with no grid)
-  var ADVISORY_GAP = /^GAP:(roof_sheet_defaulted$|gable_window_defaulted$|gable_window_outside$|type_unbound|type_defaulted|profile_not_bound|fan_detail_defaulted|schedule_conflict|label_|wall_base_from_plan_level$|slab_outline_not_rectangular$|slab_outline_estimated$|slab_derivation_superseded$|slab_edge_open$|slab_edge_bulge$|slab_edge_degenerate$|wall_top_defaulted$|section_underside_defaulted$|excluded_by_user$)/;   // §D44: a slab the walls do not outline is left out and listed   // wall_base_from_plan_level: lane spec L2.8 (1)
+  var ADVISORY_GAP = /^GAP:(heights_defaulted$|roof_sheet_defaulted$|gable_window_defaulted$|gable_window_outside$|type_unbound|type_defaulted|profile_not_bound|fan_detail_defaulted|schedule_conflict|label_|wall_base_from_plan_level$|slab_outline_not_rectangular$|slab_outline_estimated$|slab_derivation_superseded$|slab_edge_open$|slab_edge_bulge$|slab_edge_degenerate$|wall_top_defaulted$|section_underside_defaulted$|excluded_by_user$)/;   // §D44: a slab the walls do not outline is left out and listed   // wall_base_from_plan_level: lane spec L2.8 (1)
   var SHAPE_TABLE = [                                                                 // §L2.1 stated table for gaps without shape/kind
     [/^GAP:slab_/, 'slabs'], [/^GAP:roof_/, 'roof'],
     [/^GAP:(wall_|no_elevation_height$|elevation_height_conflict$|no_elevation_for_face$|no_height$|duplicate_footprint$|zero_length$|bad_outline$|layers_sum_mismatch$)/, 'walls'],
@@ -207,6 +207,8 @@
         if (e.code === 'MARK:missing') {
           var keys = (e.keys || []).filter(function (x) { return x !== 'UNITS'; });
           if (keys.indexOf('VIEW') >= 0) { block('QF:sheet_no_role', s.id, [], null, s.id + ': no @VIEW (PLAN|ELEV) marking: the sheet has no role', { keys: keys }); return; }
+          if (input.plan_only && d.view === 'ROOF') keys = keys.filter(function (x) { return x !== 'LEVEL' && x !== 'ROOF'; });   // §L55 a plan-only roof sheet states its pitch only: its heights are the GAP:heights_defaulted rows
+          if (!keys.length) return;
           if (keys.indexOf('LEVEL') >= 0) block('QF:plan_no_level', s.id, [], null, s.id + ': PLAN without @LEVEL (storey level in metres)');
           keys = keys.filter(function (x) { return x !== 'LEVEL'; });
           if (keys.length) block('QF:mark_missing', s.id, [], null, s.id + ': missing markings ' + keys.map(function (x) { return '@' + x; }).join(' '), { keys: keys });
@@ -229,6 +231,7 @@
     var refWalls = null, refEnv = null;
     if (ref && input.plan_ops && input.plan_ops[ref.id]) { refWalls = wallRects(input.plan_ops[ref.id]); refEnv = envelopeOf(refWalls); }
     FACES.forEach(function (f) {
+      if (input.plan_only) return;   // §L55 a plan-only set: no face has an elevation by design; its heights are the GAP:heights_defaulted rows
       if (elevs.some(function (s) { return s.desc.face === f; })) return;
       var pos = null;
       if (refEnv && ref.k) { var E = refEnv, c = f === 'minX' ? [E[0], (E[1] + E[3]) / 2] : f === 'maxX' ? [E[2], (E[1] + E[3]) / 2] : f === 'minY' ? [(E[0] + E[2]) / 2, E[1]] : [(E[0] + E[2]) / 2, E[3]]; pos = { x: r6(c[0] / ref.k), y: r6(c[1] / ref.k) }; }

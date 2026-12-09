@@ -95,6 +95,7 @@
       }
       if (!have.length && !rec.length) {
         var so = schedOf(o); if (so) { out.push(so); return; }
+        if (opts.defaultWindow) { out.push({ op_type: 'DXF_OPENING', params: Object.assign({}, o.params, { sill: opts.defaultWindow.sill, height: opts.defaultWindow.height, pending_elevation: false, height_source: 'default' }), input_guids: [], output_guid: opts.hashHex(o.output_guid + '|default').slice(0, 32) }); return; }   // §L55 a plan-only set: window.sill / window.height, yellow
         out.push(gapOp(o, 'GAP:no_elevation_for_face', { faces: faces })); return;
       }
       var onlyRec = !have.length; have = have.concat(rec);
@@ -173,6 +174,8 @@
         rep.elevation++; out.push(Object.assign({}, o, { params: Object.assign({}, P, { base: r6(distinct[0].z0 - level), height: r6(distinct[0].z1 - distinct[0].z0), pending_elevation: false, height_source: 'elevation', elev_members: cands.map(function (c) { return c.handle; }) }) }));
       } else if (distinct.length > 1) {
         rep.conflict++; out.push(gapOp(o, 'GAP:elevation_height_conflict', { candidates: distinct.map(function (d) { return [d.z0, d.z1, d.face]; }) }));
+      } else if (opts.defaultWall) {   // §L55 a plan-only set: no elevation draws any wall; the storey's walls run its default height (wall.height on the top storey, the next @LEVEL below), yellow
+        rep.dflt = (rep.dflt || 0) + 1; out.push(Object.assign({}, o, { params: Object.assign({}, P, { base: 0, height: opts.defaultWall, pending_elevation: false, height_source: 'default' }) }));
       } else if (P.height_fallback) {
         rep.config++; out.push(Object.assign({}, o, { params: Object.assign({}, P, { base: P.height_fallback.base, height: P.height_fallback.height, pending_elevation: false, height_source: 'config' }) }));
       } else { rep.none++; out.push(gapOp(o, 'GAP:no_elevation_height')); }
@@ -216,6 +219,7 @@
         if (hits.length === 1) found = hits[0]; else if (hits.length > 1) { rep.none++; out.push(gapOp(o, 'GAP:elevation_height_conflict', { candidates: hits.map(function (h) { return [h.z0, h.z1, h.face]; }) })); return; }
       }
       if (found) { rep.elevation++; var hfE = typeof opts.schedule_head_frame === 'number' ? opts.schedule_head_frame : 0; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: r6(found.z1 - found.z0), leaf_height: r6(found.z1 - found.z0 - hfE), head_frame: hfE, pending_elevation: false, height_source: 'elevation', face: found.face, elev_members: found.handles.slice() }, found.recessed ? { face_recessed: true } : {}) })); }
+      else if (opts.defaultDoor && !(sched && P.label !== undefined && sched[P.label] && sched[P.label].class === 'door' && typeof sched[P.label].height === 'number')) { rep.dflt = (rep.dflt || 0) + 1; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: opts.defaultDoor, pending_elevation: false, height_source: 'default' }) })); }   // §L55 a plan-only set: door.height, yellow
       else if (P.height_fallback !== null && P.height_fallback !== undefined) { rep.config++; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: P.height_fallback, pending_elevation: false, height_source: 'config' }) })); }
       else if (sched && P.label !== undefined && sched[P.label] && sched[P.label].class === 'door' && typeof sched[P.label].height === 'number') {   // L2.6 C: the door schedule via the door's tag/label
         rep.schedule = (rep.schedule || 0) + 1; var hf = typeof opts.schedule_head_frame === 'number' ? opts.schedule_head_frame : 0;   // L2.7 (2): opening = schedule leaf + the head frame the drawings do not draw (caller's CASING)

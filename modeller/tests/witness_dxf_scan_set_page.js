@@ -13,7 +13,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer')), Database = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'better-sqlite3'));
-const CAT = !!process.env.SCAN_CATALOGUE, NSHEETS = CAT ? 6 : 7;
+const CAT = !!process.env.SCAN_CATALOGUE, NSHEETS = CAT ? (Number(process.env.SCAN_NSHEETS) || 2) : 7;   // BIMCompiler PDF2BIM §82.1: a catalogue set is plan + roof only (DXF2BIM §L55); SCAN_NSHEETS=6 for an older set
 const ROOT = path.join(__dirname, '..', '..'), DIR = process.env.SCAN_SET_DIR || '', LIBD = process.env.SCAN_LIB_DIR || '';
 let fails = 0, judged = 0; const ok = (id, c, m) => { judged++; console.log((c ? '§PASS ' : '§FAIL ') + id + (m ? '  ' + m : '')); if (!c) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -39,6 +39,9 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
     const acceptable = JSON.parse(/var ACCEPTABLE = (\[[^\]]*\])/.exec(fs.readFileSync(path.join(ROOT, 'modeller', 'dxf2bim', 'dxf2qualify.js'), 'utf8'))[1].replace(/'/g, '"'));
     const defects = rows.filter(r => !acceptable.includes(r.code)), n = {}; rows.forEach(r => { n[r.code] = (n[r.code] || 0) + 1; });
     console.log('§GATE-ROWS before acceptance ' + JSON.stringify(n)); rows.filter(r => /^GAP:/.test(r.code) && acceptable.includes(r.code)).forEach(r => console.log('§GATE-ROW ' + r.msg.slice(0, 200) + ' ' + JSON.stringify(r.detail || {}).slice(0, 200))); defects.slice(0, 40).forEach(r => console.log('§GATE-DEFECT ' + r.msg.slice(0, 220) + ' | h=' + r.h + ' pos=' + JSON.stringify(r.pos) + ' ' + JSON.stringify(r.detail || {}).slice(0, 260)));
+    const hd = await pg.evaluate(() => window.DxfImportUI.state.gate.verdict.advisory.filter(a => a.code === 'GAP:heights_defaulted').map(a => (a.detail || {}).setting + '=' + (a.detail || {}).value + ' (' + (a.detail || {}).source + ')'));
+    console.log('§GATE-YELLOW heights ' + JSON.stringify(hd));
+    if (NSHEETS === 2) ok('P12 (§82.1 / §L55) a plan-only catalogue set: every height it does not print is a yellow GAP:heights_defaulted row (wall.height among them)', hd.length >= 1 && hd.some(x => /^wall\.height=/.test(x)), hd.join(' | '));
     ok('P1c the gate qualifies, or every blocking row is one a person may accept (§L37)', !defects.length, 'blocking=' + rows.length + ' not acceptable=' + defects.length + ' accepted by the sheets\' @ACCEPT=' + g.accepted);
   } else ok('P1 the scan sheets open and the gate qualifies', g.ok === true && g.verdict === 'qualifies' && g.blocking === 0 && g.accepted > 0, 'blocking=' + g.blocking + ' accepted=' + g.accepted + ' advisory has superseded=' + g.adv.includes('GAP:slab_derivation_superseded'));
   // §L41 FINDING fix (BIMCompiler PDF2BIM §53.1) THE ISSUE: the owner pressed Accept all and the set went blocked (a width tag re-bound bound windows to the wrong height;
