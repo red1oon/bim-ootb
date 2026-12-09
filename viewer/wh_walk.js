@@ -20,8 +20,8 @@
  * RACK solid overlay · TARGET BIN bright (the _highlightGuids InstancedMesh material) + camera flown
  * to it (the §NAV_FIND_SELECT animFly easing).
  *
- * Scan (§S-4) reuses the W-QR-INPUT pattern (scripts/system_explorer.js:910-930): BarcodeDetector +
- * getUserMedia({facingMode:environment}) + rAF loop + HONEST typed-locator fallback. Wrong bin
+ * Scan (§S-4): the ONE reader viewer/anchor_read.js (camera QR + Web NFC; was its own BarcodeDetector +
+ * getUserMedia loop, deleted 2026-12-09 SITE STREAM item 2) + HONEST typed-locator fallback. Wrong bin
  * REFUSES through ONE gate shared by camera and keyboard.
  */
 'use strict';
@@ -30,7 +30,7 @@
   var W = {                     // lens state
     gate: false, open: false, steps: [], idx: 0, doc: null, lines: [],
     erpDb: null, opDb: null, tree: null, names: {}, locVal: {}, done: [], flyAnim: null, mission: null, ms: null,
-    locBoxes: [], xrayWasOff: false, qr: { stream: null, raf: 0, scanning: false }
+    locBoxes: [], xrayWasOff: false, qr: { cam: null, nfc: null, scanning: false }
   };
   window.WHWalk = { _state: W };
 
@@ -721,35 +721,25 @@
     _status('');
     startQr();
   }
-  function qrSupported() { return ('BarcodeDetector' in window) && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+  // the camera + NFC readers are the ONE reader (viewer/anchor_read.js); each id goes through the ONE entry A.anchorInput, which hands it to this walk's gate (scanInput) while the walk is open
   function startQr() {
-    if (!qrSupported()) {
-      ui.scanStatus.innerHTML = 'QR scan not supported on this browser — <b>type the locator code instead</b> (same gate, lower tech).';
-      log('QR supported=N (honest fallback shown)');
-      return;
-    }
-    var det; try { det = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (stream) {
-      W.qr.stream = stream; ui.vid.srcObject = stream; ui.vid.play && ui.vid.play();
-      W.qr.scanning = true;
-      log('QR supported=Y scanning=Y');
-      (function tick() {
-        if (!W.qr.scanning || !det) return;
-        det.detect(ui.vid).then(function (codes) {
-          if (codes && codes.length) window.WHWalk.scanInput(codes[0].rawValue || '', 'qr');
-          if (W.qr.scanning) W.qr.raf = requestAnimationFrame(tick);
-        }).catch(function () { if (W.qr.scanning) W.qr.raf = requestAnimationFrame(tick); });
-      })();
-    }).catch(function (err) {
-      ui.scanStatus.innerHTML = 'camera unavailable (' + (err && err.name || 'denied') + ') — type the locator code instead.';
-      log('QR supported=Y camera=denied (typed fallback live)');
-    });
+    stopQr();
+    var go = function () {
+      if (!W.open) return;
+      W.qr.cam = window.AnchorRead.camera(ui.vid, function (id, via) { return A.anchorInput(id, via) === true; });
+      W.qr.nfc = window.AnchorRead.nfc(function (id, via) { return A.anchorInput(id, via) === true; });
+      W.qr.scanning = !!(W.qr.cam || W.qr.nfc);
+      if (!W.qr.cam) ui.scanStatus.innerHTML = 'QR scan not supported on this browser — <b>type the locator code instead</b> (same gate, lower tech).';
+      log('QR reader=' + (W.qr.cam ? 'camera' : 'none') + ' nfc=' + (W.qr.nfc ? 'on' : 'none') + ' (viewer/anchor_read.js; typed code is the same gate)');
+    };
+    if (window.AnchorRead && A.anchorInput) go();
+    else if (A.lazy) A.lazy('anchor').then(go).catch(function (e) { log('QR reader load failed ' + e.message + ' (typed code still works)'); });
   }
   function stopQr() {
     W.qr.scanning = false;
-    if (W.qr.raf) { cancelAnimationFrame(W.qr.raf); W.qr.raf = 0; }
-    try { if (W.qr.stream) W.qr.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-    W.qr.stream = null; if (ui.vid) ui.vid.srcObject = null;
+    if (W.qr.cam) { W.qr.cam.stop(); W.qr.cam = null; }
+    if (W.qr.nfc) { W.qr.nfc.stop(); W.qr.nfc = null; }
+    if (ui.vid) ui.vid.srcObject = null;
   }
   function closeScan() { stopQr(); ui.scan.style.display = 'none'; }
 
