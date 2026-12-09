@@ -16,8 +16,9 @@
 //     never the pose; no anchor yet -> no arrow
 //   K10 the Menu: a rail holding the pick pill (its data gate: a model with locator bins) offers "Do you want to start picking?"; "yes" (+ the final gate's yes) runs the pill's own handler once; a rail
 //     without it never says the line
-//   MUTS targetAlone -> K2 · stopKeepsRound (a stopped round leaves "check" unheard) -> K2 · postOffTarget -> K4 · overPick -> K5 · pickSilence -> K8 · camPose (the camera taken as the person) -> K9 · noPickLine (the line removed from the source) -> K10 (each must FAIL)
-// VERDICT: §W-PICK-TALK checks=<n> fail=<n> red=<k>/7 steps=<n> bins=<n> verdict=PASS|FAIL|INCONCLUSIVE
+//   MUTS targetAlone -> K2 · stopKeepsRound (a stopped round leaves "check" unheard) -> K2 · postOffTarget -> K4 · overPick -> K5 · pickSilence -> K8 · camPose (the camera taken as the person) -> K9 · noPickLine (the line removed from the source) -> K10 · stepTwice (onStep speaks inside a Talk turn too) -> K11 · stepMute (onStep never speaks: the source's line removed) -> K11 (each must FAIL)
+//   K11 after a pick the next step line is spoken ONCE: a Talk "yes" moves the walk inside the turn -> the turn says it, onStep quiet; a finger confirm -> onStep says it (WAREHOUSE STREAM item 1)
+// VERDICT: §W-PICK-TALK checks=<n> fail=<n> red=<k>/9 steps=<n> bins=<n> verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os');
 const ROOT = path.resolve(__dirname, '../..');
@@ -61,20 +62,22 @@ function rig(FT, D, mut, opts) {
   opts = opts || {};
   const page = { idx: 0, done: [], status: 'DR', anchor: null, scans: [], commits: [], said: [], logs: [], states: [], completeTo: opts.completeTo || 'CO' };
   const nameOf = id => D.locVal[id] || id;
+  let F = null, v = null; const onStep = () => { const t = F.stepLine(); if (t) { page.stepSaid.push(t); v.speak(t); } };   // the page's WHWalk.onStep (viewer/find_talk.js mount): F.stepLine -> A.talkSay -> the voice's speak
+  page.stepSaid = []; page.finger = () => { const s = D.steps[page.idx]; page.commits.push({ step: page.idx, bin: String(s.m_locator_id), q: Number(s.line.qty), of: Number(s.line.qty), via: 'finger' }); page.done.push({ qty: Number(s.line.qty) }); page.idx++; if (page.idx < D.steps.length) onStep(); };   // a finger confirm: the walk moves on by itself
   const pickNow = () => {
     const s = D.steps[page.idx];
     if (!s) return { done: true, picked: page.done.filter(d => d.qty > 0).length, of: D.steps.length, status: page.status };
     const tgt = String(s.m_locator_id);
     return { step: { i: page.idx, of: D.steps.length, bin: tgt, binName: nameOf(tgt), qty: Number(s.line.qty), product: D.names[s.line.m_product_id] }, along: FT.pickAlong(D.steps, page.idx, D.bins, page.anchor, nameOf) };
   };
-  const F = FT.facade({ mut, log: m => page.logs.push(m), terms: () => [], run: async t => ({ verdict: 'OK', summary: '1 — ' + t, plan: null }),
+  F = FT.facade({ mut, log: m => page.logs.push(m), terms: () => [], run: async t => ({ verdict: 'OK', summary: '1 — ' + t, plan: null }),
     listRows: () => [], listAt: () => null, rowsOnScreen: () => [], clear() {}, forget() {}, glasses: () => false, cameraReady: () => true,
     pickNow, pickAnchor: id => { page.anchor = String(id); },
     pickMatch: () => { const s = D.steps[page.idx]; page.scans.push({ code: String(s.m_locator_id), via: 'voice-check' }); return true; },   // the page's pickMatch = scanInput(<current target>, 'voice-check'); MATCH by construction
-    pickConfirm: async q => { const s = D.steps[page.idx]; page.commits.push({ step: page.idx, bin: String(s.m_locator_id), q, of: Number(s.line.qty) }); page.done.push({ qty: q }); page.idx++; if (page.idx >= D.steps.length) page.status = page.completeTo; return true; },
+    pickConfirm: async q => { const s = D.steps[page.idx]; page.commits.push({ step: page.idx, bin: String(s.m_locator_id), q, of: Number(s.line.qty) }); page.done.push({ qty: q }); page.idx++; if (page.idx >= D.steps.length) page.status = page.completeTo; else onStep(); return true; },   // the real confirmQty -> advance() -> WHWalk.onStep, INSIDE the Talk turn
     pickDistance: () => { const s = D.steps[page.idx], a = D.bins[page.anchor], t = s && D.bins[String(s.m_locator_id)]; return a && t ? Math.round(Math.hypot(t.x - a.x, t.y - a.y)) : null; } });
   const eng = { prepare: async () => true, start: async () => {}, setPhrases: async () => {}, stop() {} };
-  const v = V.create({ core: F, engine: eng, mut, missQuietMs: 0, say: async t => { page.said.push(t); }, canSpeak: () => true, walkWhen: () => true, walkWait: opts.walkWait || 60000, ask: t => F.ask(t),
+  v = V.create({ core: F, engine: eng, mut, missQuietMs: 0, say: async t => { page.said.push(t); }, canSpeak: () => true, walkWhen: () => true, walkWait: opts.walkWait || 60000, ask: t => F.ask(t),
     log: m => page.logs.push(m), onState: e => page.states.push(e), silenceMs: opts.sil || 60000, idleStopMs: opts.idle || 60000 });
   return { page, F, v, pickNow };
 }
@@ -106,6 +109,15 @@ async function scenario(FT, D, mut, completeTo) {
   // step 3: through to the end
   await heard(r, 'check'); await heard(r, 'yes'); s = await heard(r, 'yes'); R.k6 = { last: s.slice(-1)[0], status: r.page.status, n: D.steps.length };
   R.commits = r.page.commits.slice(); R.logs = r.page.logs.filter(l => /§PICK_/.test(l)); r.v.stop(); return R;
+}
+// K11 (WAREHOUSE STREAM item 1, owner-decided): after a pick the next step line is spoken ONCE. A Talk "yes" to "<qty> picked?" moves the walk INSIDE the turn (confirmQty -> advance -> onStep): the turn's
+//   answer says the line, onStep stays quiet. A finger confirm moves the walk with no turn: onStep says it, once.
+async function once(FT, D, mut) {
+  const r = rig(FT, D, mut); await r.v.start(); await sleep(20); const line = i => 'Bin ' + D.locVal[String(D.steps[i].m_locator_id)] + '. ' + D.steps[i].line.qty + ' ' + D.names[D.steps[i].line.m_product_id] + '.';
+  await heard(r, 'check'); await heard(r, 'yes'); const n0 = r.page.said.length; await heard(r, 'yes'); await sleep(30);
+  const talk = r.page.said.slice(n0).filter(x => x === line(1)).length, talkOn = r.page.stepSaid.length;
+  const n1 = r.page.said.length; r.page.finger(); await sleep(60); const finger = r.page.said.slice(n1).filter(x => x === line(2)).length;
+  r.v.stop(); return { talk, talkOnStep: talkOn, finger, fingerOnStep: r.page.stepSaid.length - talkOn, want1: line(1), want2: line(2) };
 }
 async function quiet(FT, D, mut) {
   const r = rig(FT, D, mut, { sil: 120, idle: 240, walkWait: 1 }); await r.v.start(); await sleep(50); r.page.said.length = 0; const s0 = r.page.states.length; await sleep(6 * 360);
@@ -144,7 +156,8 @@ function judges(D) {
     K7: R => { const bad = hasBinWord(D, R.walkPhr); return [R.walkPhr.indexOf('check') >= 0 && !bad.length, 'walking list n=' + R.walkPhr.length + ' check=' + (R.walkPhr.indexOf('check') >= 0) + ' bin words ' + JSON.stringify(bad)]; },
     K9: X => { const w3 = String(X.name).split(/\s+/).slice(0, 3).join(' '); return [!!X.c && X.c.distanceM === X.want && X.want > 0 && X.c.label === w3 && X.c.pose === 'anchor' && X.c.target.kind === 'bin' && X.none === null, 'cue ' + JSON.stringify(X.c && { d: X.c.distanceM, label: X.c.label, pose: X.c.pose, id: X.c.target.id }) + ' want d=' + X.want + ' label=' + JSON.stringify(w3) + ' · no anchor -> ' + JSON.stringify(X.none)]; },
     K10: (M, M0) => [M.offered && JSON.stringify(M.runs) === '["whwalk"]' && !M0.offered && !M0.runs.length, 'with the pick pill: said ' + JSON.stringify(M.said) + ' ran ' + JSON.stringify(M.runs) + ' · without: said ' + JSON.stringify(M0.said)],
-    K8: Q => [Q.silences === 0 && !Q.off && Q.phase === 'listening' && Q.held === 1, JSON.stringify(Q)] };
+    K8: Q => [Q.silences === 0 && !Q.off && Q.phase === 'listening' && Q.held === 1, JSON.stringify(Q)],
+    K11: O => [O.talk === 1 && O.talkOnStep === 0 && O.finger === 1 && O.fingerOnStep === 1, 'after a Talk yes the next line said ' + O.talk + 'x (onStep spoke ' + O.talkOnStep + ') ' + JSON.stringify(O.want1) + ' · after a finger confirm said ' + O.finger + 'x (onStep spoke ' + O.fingerOnStep + ') ' + JSON.stringify(O.want2) + ' · want 1x each, onStep 0 then 1'] };
 }
 (async () => {
   let checks = 0, fail = 0, red = 0, vac = false, D = null; const ck = (id, ok, m) => { checks++; if (!ok) fail++; S((ok ? 'PASS ' : 'FAIL ') + id + ' ' + m); };
@@ -154,12 +167,12 @@ function judges(D) {
     if (D.steps.length < 3 || Object.keys(D.bins).length < 3 || D.steps.some(s => s.unroutable)) { vac = true; S('§W-PICK-TALK VACUOUS the route has too few steps / bins to judge'); }
     const R = await scenario(FT, D, null, 'CO'), Rdr = await scenario(FT, D, null, 'DR'), Q = await quiet(FT, D, null);
     R.logs.slice(0, 12).forEach(l => S('  ' + l));
-    for (const k of Object.keys(J)) { let v; try { v = k === 'K6' ? J[k](R, Rdr) : k === 'K8' ? J[k](Q) : k === 'K9' ? J[k](arrow(D, null)) : k === 'K10' ? J[k](await menu(FT, true), await menu(FT, false)) : J[k](R); } catch (e) { v = [false, 'not judged: ' + e.message]; } ck(k, v[0], v[1]); }
-    for (const [mut, k] of [['targetAlone', 'K2'], ['stopKeepsRound', 'K2'], ['postOffTarget', 'K4'], ['overPick', 'K5'], ['pickSilence', 'K8'], ['camPose', 'K9'], ['noPickLine', 'K10']]) {
-      let v; try { if (k === 'K10') { const FTm = loadFT(FTsrc.replace(", whwalk: { key: 'talk_menu_pick', en: 'Do you want to start picking?' }", '')); v = J.K10(await menu(FTm, true), await menu(FTm, false)); if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]); continue; } if (k === 'K9') { v = J.K9(arrow(D, mut)); if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]); continue; } const M = k === 'K8' ? await quiet(loadFT(FTsrc), D, mut) : await scenario(loadFT(FTsrc), D, mut, 'CO'); v = J[k](M); } catch (e) { v = [false, 'threw ' + e.message]; }
+    for (const k of Object.keys(J)) { let v; try { v = k === 'K6' ? J[k](R, Rdr) : k === 'K8' ? J[k](Q) : k === 'K9' ? J[k](arrow(D, null)) : k === 'K10' ? J[k](await menu(FT, true), await menu(FT, false)) : k === 'K11' ? J[k](await once(FT, D, null)) : J[k](R); } catch (e) { v = [false, 'not judged: ' + e.message]; } ck(k, v[0], v[1]); }
+    for (const [mut, k] of [['targetAlone', 'K2'], ['stopKeepsRound', 'K2'], ['postOffTarget', 'K4'], ['overPick', 'K5'], ['pickSilence', 'K8'], ['camPose', 'K9'], ['noPickLine', 'K10'], ['stepTwice', 'K11'], ['stepMute', 'K11']]) {
+      let v; try { if (k === 'K10') { const FTm = loadFT(FTsrc.replace(", whwalk: { key: 'talk_menu_pick', en: 'Do you want to start picking?' }", '')); v = J.K10(await menu(FTm, true), await menu(FTm, false)); if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]); continue; } if (k === 'K9') { v = J.K9(arrow(D, mut)); if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]); continue; } if (k === 'K11') { v = J.K11(await once(mut === 'stepMute' ? loadFT(FTsrc.replace("return t && pk.phase === 'walk' ? t : null;", 'return null;')) : loadFT(FTsrc), D, mut === 'stepMute' ? null : mut)); if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]); continue; } const M = k === 'K8' ? await quiet(loadFT(FTsrc), D, mut) : await scenario(loadFT(FTsrc), D, mut, 'CO'); v = J[k](M); } catch (e) { v = [false, 'threw ' + e.message]; }
       if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]);
     }
   } catch (e) { S('§WITNESS_ERR ' + e.stack); fail++; }
-  S('§W-PICK-TALK checks=' + checks + ' fail=' + fail + ' red=' + red + '/7 steps=' + (D ? D.steps.length : 0) + ' bins=' + (D ? Object.keys(D.bins).length : 0) + ' verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 7 ? 'FAIL' : 'PASS'));
+  S('§W-PICK-TALK checks=' + checks + ' fail=' + fail + ' red=' + red + '/9 steps=' + (D ? D.steps.length : 0) + ' bins=' + (D ? Object.keys(D.bins).length : 0) + ' verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 9 ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(0);
 })();
