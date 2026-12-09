@@ -259,6 +259,28 @@
     }
     return s;
   };
+  // A FILLED template written once (a status line: {name} {n} …) can never match a whole label, so the in-place switch could not
+  // re-translate it (prompts/NLP_GUIDED_CATEGORIES.md "LANDING feat/pick-talk" L2). _trlSet writes it AND remembers how; on a switch
+  // _refmt re-renders each one whose text is still what was written (another writer's text is left alone and forgotten).
+  var _fmtRecs = [];
+  window._trlSet = function(el, key, replacements, dflt) {
+    if (!el) return '';
+    var text = window._trl(key, replacements, dflt);
+    el.textContent = text;
+    _fmtRecs = _fmtRecs.filter(function(r) { return r.el !== el; });
+    _fmtRecs.push({ el: el, key: key, rep: replacements, dflt: dflt, text: text });
+    return text;
+  };
+  function _refmt() {
+    var n = 0;
+    _fmtRecs = _fmtRecs.filter(function(r) {
+      if (!r.el.isConnected || r.el.textContent !== r.text) return false;
+      var t = window._trl(r.key, r.rep, r.dflt);
+      if (t !== r.text) { r.el.textContent = t; r.text = t; n++; }
+      return true;
+    });
+    return n;
+  }
 
   // ── Flag picker popup ──
   // S226 §R3a (found by the Modeller trailer recorder, 2026-10-04): the popup opens at the flag button's left edge — with the
@@ -539,6 +561,7 @@
         applyTrlToDOM();
         var mapped = window.__TRL_SWITCH_NO_RETRANSLATE ? 0 : (window.__TRL_DICT_PAGE ? -1 : _retranslate(oldLabels, labels || {}));   // the flag exists ONLY for W-VIEWER-I18N's (6) negative control; S226 §R3: a dictionary page maps from its English instead
         if (window.__TRL_DICT_PAGE && !window.__TRL_SWITCH_NO_RETRANSLATE) _dictPage(code, labels || {});
+        var refmt = window.__TRL_SWITCH_NO_RETRANSLATE ? 0 : _refmt();
         _curCode = code; _curLabels = labels || {};
         try {
           _saveLocale(code);
@@ -548,7 +571,7 @@
         updateHeaderFlag();
         window._TRL_READY = true;
         window.dispatchEvent(new CustomEvent('trl-ready', { detail: { locale: code, labels: Object.keys(_curLabels).length, inplace: true, costErr: costErr ? String(costErr.message || costErr) : null } }));
-        console.log('§TRL_SWITCH from=' + from + ' to=' + code + ' ms=' + (Date.now() - t0) + ' tagged=' + tagged + ' retranslated=' + mapped + ' cur=' + (_TRL.cur || '-'));
+        console.log('§TRL_SWITCH from=' + from + ' to=' + code + ' ms=' + (Date.now() - t0) + ' tagged=' + tagged + ' retranslated=' + mapped + ' refmt=' + refmt + ' cur=' + (_TRL.cur || '-'));
         resolve({ from: from, to: code, ms: Date.now() - t0, tagged: tagged, retranslated: mapped });
       }
       fetchLabels(code, function(l) { labels = l; part(); });
@@ -601,6 +624,7 @@
     }
 
     if (window.__TRL_DICT_PAGE) _dictPage(localeCode, labels || {});   // S226 §R3
+    _refmt();   // a template written in the English default before this pack landed
 
     // Dispatch event for other scripts to know locale is ready
     window._TRL_READY = true;

@@ -469,6 +469,17 @@ function setupIssues(A) {
           catch (e) { console.log('§MISSION_ONSITE_ERR mission=' + (rep && rep.mission) + ' ' + (e && e.message)); res.pickup_err = (res.pickup_err || 0) + 1; continue; }   // not marked seen: the next Get tries it again
           seen[x.d.kid + '/' + x.d.id] = 1; res.fresh++; continue;
         }
+        if (rep && rep.kind === 'pick-report') {   // PICK AS A MISSION: a phone's pick report -> an Update per pick, the Inventory Move Completed by the ERP's own document action (A.applyPickReport)
+          if (window._caps && window._caps.phone) { res.deferred = (res.deferred || 0) + 1; continue; }
+          try {
+            await A.lazy('missionproc'); await A.lazy('pickmodel');
+            var pa = await A.applyPickReport(rep, { kid: x.d.kid });
+            if (pa.refused) { res.refused.push({ kid: x.d.kid, id: x.d.id, reason: 'pick report: ' + pa.refused }); }
+            else if (pa.applied === 0 && pa.dup) res.report_dup = (res.report_dup || 0) + 1;
+            else res.reports = (res.reports || 0) + 1;
+          } catch (e) { console.log('§PICK_REPORT_APPLY_ERR request=' + (rep && rep.request) + ' ' + (e && e.message)); res.pickup_err = (res.pickup_err || 0) + 1; continue; }
+          seen[x.d.kid + '/' + x.d.id] = 1; res.fresh++; continue;
+        }
         if (rep && (rep.kind === 'task-report' || (rep.v === 1 && rep.kind == null && rep.task && rep.mission && (rep.outcome === 'done' || rep.outcome === 'cannot')))) {   // WO-15: a step report from a phone's mission
           if (window._caps && window._caps.phone) { res.deferred = (res.deferred || 0) + 1; continue; }
           try {

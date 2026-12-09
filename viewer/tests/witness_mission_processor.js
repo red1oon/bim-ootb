@@ -231,7 +231,7 @@ const parsePrep = l => { const m = /requests=(\d+) prepared=(\d+) skipped=(\d+) 
   if (t1) {
     const n4 = P.cons.length;
     q4 = await P.page.evaluate(async (t) => {
-      await APP.lazy('tasks'); APP.cacheStoreyLevels();
+      await APP.lazy('tasks'); await APP.lazy('sitetasks'); APP.cacheStoreyLevels();   // SHARD (W-SHARD): arrival + card are the 'sitetasks' row, which loadMission loads; Q4 sets APP._tasks by hand, so it loads that row itself
       const lv = APP.walkStoreyLevels.find(l => l.storey === t.storey); if (!lv) return { err: 'no-storey' };
       APP._tasks = [{ id: t.id, radius_m: 0.5, qr: null, elements: [{ guid: t.guid, storey: t.storey, x: t.x, y: t.y }] }]; APP._taskArrivalState = {};
       const p = APP.ifc2three(t.x, t.y, lv.floorZ); APP.camera.position.set(p.x, p.y + APP.WALK_EYE_HEIGHT, p.z);

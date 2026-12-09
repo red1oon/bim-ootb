@@ -5,10 +5,12 @@
  *   Spec: docs/SPATIAL_PICKING_SPEC.md (bim-compiler) — Witnesses: W-WH-WALK / W-WH-SCAN / W-WH-COMPLETE.
  *
  * DUMB TERMINAL by construction (the pos_lens.js anti-fat-client rule): this file renders a strip,
- * flies the camera, and SENDS — the route is WHRoute.route (the §S-2 pure verb, wh_route.js == the
- * bim-compiler build/erp source of truth), the draft is ERPEngine.buildDoc from REAL seed rows, every
- * confirmed scan is ONE group through KernelOps.commitGroup, completion is AdDocFsm.dispatchFor, and
- * on-hand truth is the ERPEngine.qtyOnHand fold OF THE OP LOG. No inventory logic lives here.
+ * flies the camera, and SENDS. TWO sources: a PICK MISSION (the Inventory Move HQ drafted in the ERP; the
+ * route is HQ's, WHRoute.missionSteps; the phone writes no stock and no ledger op, it ends in ONE pick
+ * report that HQ applies through the ERP's own Complete: viewer/mission_processor.js A.applyPickReport)
+ * and a POS shipment (§S-2b: every confirmed scan is ONE annotate group through KernelOps.commitGroup,
+ * completion is POSCore.completeShipmentOps, on-hand truth is the ERPEngine.qtyOnHand fold OF THE OP LOG).
+ * No inventory logic lives here.
  *
  * DATA-GATED (the pos-pill showWhen precedent): the pill lights ONLY when the loaded model carries
  * locator-GUID bins (m_bom_line BIN rows + IfcBuildingElementProxy bins whose guid == m_locator_id —
@@ -27,12 +29,14 @@
   var A = null;                 // window.APP, resolved at init poll
   var W = {                     // lens state
     gate: false, open: false, steps: [], idx: 0, doc: null, lines: [],
-    erpDb: null, opDb: null, tree: null, names: {}, locVal: {}, done: [], flyAnim: null,
-    binOverlay: null, rackOverlay: null, xrayWasOff: false, qr: { stream: null, raf: 0, scanning: false }
+    erpDb: null, opDb: null, tree: null, names: {}, locVal: {}, done: [], flyAnim: null, mission: null, ms: null,
+    locBoxes: [], xrayWasOff: false, qr: { stream: null, raf: 0, scanning: false }
   };
   window.WHWalk = { _state: W };
 
   function log(s) { console.log('§WH ' + s); }
+  function tl(key, repl, dflt) { return typeof window._trl === 'function' ? window._trl(key, repl, dflt) : Object.keys(repl || {}).reduce(function (x, k) { return x.replace('{' + k + '}', repl[k]); }, dflt); }
+  function say(t) { if (A && A.status) A.status.textContent = t; }
 
   // §C-6 audio feedback — affirmative warehouse actions only (bin confirm / qty confirm / skip). The ids
   // resolve from sfx.json ui_sounds (PRE-PINNED FACT 2: rows added there, NOT hardcoded synth here); an
@@ -46,48 +50,13 @@
     console.log('§WH_AUDIO event=' + event + ' sfx=' + (ok ? 'played' : 'absent'));
   }
 
-  // ── data gate: locator-GUID bins present in the LOADED db (poll, the ghost-auto-trigger idiom) ──
-  function gateNow() {
-    if (!A || !A.db) return false;
-    try {
-      var b = A.dbQuery("SELECT COUNT(*) FROM m_bom_line WHERE role='BIN'");
-      var e = A.dbQuery("SELECT COUNT(*) FROM elements_meta WHERE ifc_class='IfcBuildingElementProxy' AND guid GLOB '[0-9]*'");
-      return b.length && Number(b[0][0]) > 0 && e.length && Number(e[0][0]) > 0;
-    } catch (err) { return false; }
-  }
-  var _tries = 0, _poll = setInterval(function () {
-    _tries++;
-    A = window.APP || window.A;
-    if (!A || !A.db) { if (_tries > 240) clearInterval(_poll); return; }
-    clearInterval(_poll);
-    W.gate = gateNow();
-    var acts = window._mainPillActions || [];
-    for (var i = 0; i < acts.length; i++) {
-      if (acts[i].id === 'whwalk') acts[i].pill = W.gate ? undefined : false;
-    }
-    if (W.gate && A._buildPill) A._buildPill();
-    log('PILL gate=' + (W.gate ? 'on' : 'off') + ' (locator-GUID bins ' + (W.gate ? 'present' : 'absent') + ')');
-    if (W.gate) _autoEngage();
-  }, 500);
-
-  // §C-1 auto-engage: on a WH building load, start the walk without hunting for the pill. The pill stays
-  // for manual close/reopen. Timing trap (PRE-PINNED FACT C-1): A.db exists before geometry streams, so the
-  // first fly-to would be into an empty scene — DEFER until the bbox placeholders are cleared (A._bboxCleared,
-  // the same render-gate signal poc_wh_walk_live waits on as §BBOX_CLEARED). When POS docs exist the auto-open
-  // pops the source chooser — intended.
-  function _autoEngage() {
-    if (W._autoEngaged) return;
-    var t = 0, p = setInterval(function () {
-      t++;
-      var ready = !!(A && (A._bboxCleared || (A.scene && A.scene.children && A.scene.children.length > 2)));
-      if (!ready) { if (t > 120) { clearInterval(p); console.log('§WH_AUTOSTART gate=true open=skip (scene never readied in 60s)'); } return; }
-      clearInterval(p);
-      if (W.open || W._autoEngaged) return;
-      W._autoEngaged = true;
-      console.log('§WH_AUTOSTART gate=true open=auto');
-      open();
-    }, 500);
-  }
+  // ── SHARD (prompts/NLP_GUIDED_CATEGORIES.md "SHARD", owner 2026-12-09): this file is the lazy row `warehouse` (viewer/main.js), loaded only when its walk can happen (the pill's tap, a pick
+  //   mission, the Menu's yes). The data gate that shows the pill is boot's (viewer/panels.js §WH_GATE, ONE query); the row's init hands over the app and that gate. The §C-1 auto-engage at load is gone:
+  //   it would load the shard on every warehouse page before anyone asked (SHARD S2: "page ready -> the pill shown, the shard NOT yet requested").
+  window.WHWalk.init = function (app) {
+    A = app; W.gate = !!(app && app._whGate);
+    log('INIT gate=' + (W.gate ? 'on' : 'off') + ' (the boot gate\'s answer, no second query)');
+  };
 
   // ── lazy deps: engine UMDs + the ERP seed (never on the viewer's critical path) ──
   function loadScript(src) {
@@ -98,6 +67,7 @@
     });
   }
   async function ensureDeps() {
+    if (W.mission) return;   // PICK AS A MISSION: the phone only walks and reports - no engine, no seed, no op log of its own
     if (!window.ERPEngine) await loadScript('../erp/erp_engine.js?v=d0e42b82');
     if (!window.AdDocFsm) await loadScript('../erp/ad_docfsm.js?v=1cb0f9df');
     // §S-2b POS-shipment route deps: BigDecimal BEFORE pos_core (its UMD factory reads root.BigDecimal)
@@ -175,8 +145,7 @@
         return d;
       });
   }
-  // minimal route-source chooser — shown ONLY when both sources are non-empty (the replenish draft
-  // is always draftable + open POS docs exist); one source → walked directly, no decision trees.
+  // minimal route-source chooser — the open POS shipments (the movement route is a pick mission now: viewer/mission_processor.js).
   function chooseSource(posDocs) {
     return new Promise(function (resolve) {
       var ov = document.createElement('div');
@@ -196,7 +165,6 @@
         btn('POS shipment ' + d.m_inout_id + ' — ' + d.lines.length + ' line(s) · ' +
             (d.src === 'oplog' ? 'live sale (op log)' : 'tenant seed') + ' · ' + d.docstatus, d);
       });
-      btn('Replenish pick — draft from stock', null);
       document.body.appendChild(ov);
     });
   }
@@ -279,54 +247,43 @@
       ' qty=[' + W.lines.map(function (l) { return l.qty; }).join(',') + '] bins=[' + W.lines.map(function (l) { return l.m_locator_id; }).join(',') + ']');
   }
 
-  // ── §S-2 in the lens: drafted movement (seed first; else buildDoc from REAL rows) + route ──
+  // ── the pick list the walk follows: a PICK MISSION (the Inventory Move HQ drafted in the ERP, viewer/mission_processor.js A.prepareMovementMission) or an open POS shipment ──
+  // PICK AS A MISSION (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION", owner 2026-12-09): the walk no longer drafts a movement of its own in its own op log - it walks the mission's tasks
+  // (WHRoute.missionSteps, HQ's route order) and reports the picked quantities; the ERP completes the Inventory Move and owns the stock (erp/model_movement.js MMovement.completeIt).
+  function draftFromMission(file) {
+    var MS = window.WHRoute.missionSteps(file);
+    W.ms = MS; W.lines = MS.steps.map(function (st) { return st.line; });
+    var rec = file.mission.movement ? 'm_movement=' + file.mission.movement.id + ' (' + file.mission.movement.documentno + ')' : 'c_project=' + file.mission.c_project_id + ' (' + file.mission.project + ')';   // the record the pick serves
+    W.doc = { kind: 'pick-mission', id: file.mission.movement ? file.mission.movement.id : file.mission.c_project_id, docStatus: 'DR', mission: file.mission.id, request: file.mission.request };
+    log('DRAFT pick-mission ' + file.mission.id + ' ' + rec + ' lines=' + W.lines.length +
+      ' qty=[' + W.lines.map(function (l) { return l.qty; }).join(',') + '] bins=[' + W.lines.map(function (l) { return l.m_locator_id; }).join(',') + ']');
+  }
   async function draftPick() {
-    // §S-2b source merge first: open POS-generated shipments (seed SQL + sidecar op-log fold)
+    if (W.mission) { draftFromMission(W.mission); return; }
+    // §S-2b source: open POS-generated shipments (seed SQL + sidecar op-log fold)
     var posDocs = seedPosDocs().concat(await readPosSidecarDocs());
     W._posDocs = posDocs;                                     // §C-5 remembered for the switch-source button data-gate
     if (ui.switchBtn) ui.switchBtn.style.display = posDocs.length ? '' : 'none';
     log('SRC pos-docs=' + posDocs.length +
       (posDocs.length ? ' [' + posDocs.map(function (d) { return d.m_inout_id + '(' + d.src + ')'; }).join(',') + ']' : ''));
-    if (posDocs.length) {
-      var pick = await chooseSource(posDocs);
-      if (pick) { draftFromPosDoc(pick); return; }
-    }
-    var q = b3(W.erpDb);
-    var dr = q.prepare("SELECT m_movement_id AS id FROM m_movement WHERE docstatus='DR' LIMIT 1").get();
-    var seedLine = q.prepare('SELECT movementqty AS q FROM m_movementline WHERE m_movementline_id=100').get();
-    var doctype = q.prepare("SELECT c_doctype_id AS id FROM c_doctype WHERE docbasetype='MMM'").get();
-    var toLoc = q.prepare("SELECT m_locator_id AS id FROM m_locator WHERE value='HQ Transit'").get();
-    if (dr) {
-      // a drafted movement EXISTS in the tenant → walk it verbatim (no draft needed)
-      W.lines = q.prepare('SELECT m_movementline_id, line, m_product_id, movementqty AS qty, m_locator_id, m_locatorto_id FROM m_movementline WHERE m_movement_id=' + dr.id + ' ORDER BY line').all();
-      W.doc = { id: dr.id, docStatus: 'DR', doctypeId: doctype && doctype.id, drafted: false };
-      log('DRAFT existing m_movement=' + dr.id + ' lines=' + W.lines.length);
-      return Promise.resolve();
-    }
-    // §S-1 handoff: no drafted movement in GardenWorld → DRAFT via buildDoc from REAL rows.
-    // qty rule (EXTRACTED): min(m_movementline 100 qty, qtyonhand) — never more than the bin holds.
-    var rows = q.prepare(
-      'SELECT m_product_id, m_locator_id, qtyonhand FROM m_storageonhand ' +
-      'WHERE (m_locator_id=101 AND m_product_id IN (123,127)) OR (m_locator_id=102 AND m_product_id=123) ' +
-      'ORDER BY m_locator_id, m_product_id').all();
-    W.lines = rows.map(function (r, i) {
-      return { line: (i + 1) * 10, m_product_id: r.m_product_id,
-               qty: Math.min(seedLine.q, r.qtyonhand),
-               m_locator_id: r.m_locator_id, m_locatorto_id: toLoc.id };
-    });
-    var parent = { m_warehouse_id: 103, c_doctype_id: doctype.id };
-    var ops = WHRoute.decoratePickOps(ERPEngine.buildDoc(WHRoute.PICK_DOC_SPEC, parent, W.lines), W.lines)
-      .map(function (o) { return { op_type: o.op_type, params: o }; });
-    W.doc = { id: 'wh-pick-1', docStatus: 'DR', doctypeId: doctype.id, drafted: true };
-    return KernelOps.commitGroup(W.opDb, ops, { gid: 'wh-pick-1-draft' }).then(function (g) {
-      log('DRAFT doc=M_Movement DR doctype=' + doctype.id + ' lines=' + W.lines.length +
-        ' qty=[' + W.lines.map(function (l) { return l.qty; }).join(',') + '] gid=' + g.gid + ' committed=' + g.committed);
-    });
+    var pick = posDocs.length ? await chooseSource(posDocs) : null;
+    if (pick) { draftFromPosDoc(pick); return; }
+    W.lines = []; W.doc = null;                               // nothing to walk: no mission loaded, no open shipment
+  }
+  function _tree() {   // the compiled warehouse BOM's walk tree (aisle > rack > bin), once per open
+    if (W.tree) return W.tree;
+    var rows = A.dbQuery('SELECT bom_id, child_product_id, role, ordinal, element_ref FROM m_bom_line');
+    W.tree = WHRoute.treeFromBom(rows.map(function (r) { return { bom_id: r[0], child_product_id: r[1], role: r[2], ordinal: r[3], element_ref: r[4] }; }));
+    return W.tree;
   }
   function buildRoute() {
-    var rows = A.dbQuery('SELECT bom_id, child_product_id, role, ordinal, element_ref FROM m_bom_line');
-    var bomLines = rows.map(function (r) { return { bom_id: r[0], child_product_id: r[1], role: r[2], ordinal: r[3], element_ref: r[4] }; });
-    W.tree = WHRoute.treeFromBom(bomLines);
+    if (W.mission) {   // HQ's order, the same step shape route() returns
+      W.steps = W.ms.steps; W.done = W.steps.map(function () { return null; }); W.names = W.ms.names; W.locVal = W.ms.locVal;
+      var mt = _tree(); W.steps.forEach(function (st) { if (!st.abl) st.abl = window.WHRoute.ablOf(mt, st.m_locator_id, null); });   // HQ's ABL rides in the file; an older file: the model's own BOM, no level (the phone has no ERP)
+      log('ROUTE steps=' + W.steps.length + ' order=[' + W.steps.map(function (s) { return s.m_locator_id; }).join(',') + '] unroutable=0 (the mission\'s own order)');
+      return;
+    }
+    W.tree = _tree();
     W.steps = WHRoute.route(W.lines, W.tree);
     W.done = W.steps.map(function () { return null; });
     var q = b3(W.erpDb);
@@ -335,10 +292,9 @@
         var p = q.prepare('SELECT name AS n FROM m_product WHERE m_product_id=' + Number(s.line.m_product_id)).get();
         W.names[s.line.m_product_id] = p ? p.n : ('#' + s.line.m_product_id);
       }
-      if (!W.locVal[s.m_locator_id]) {
-        var l = q.prepare('SELECT value AS v FROM m_locator WHERE m_locator_id=' + Number(s.m_locator_id)).get();
-        W.locVal[s.m_locator_id] = l ? l.v : s.m_locator_id;
-      }
+      var l = q.prepare('SELECT value AS v, x, y, z FROM m_locator WHERE m_locator_id=' + Number(s.m_locator_id)).get();
+      if (!W.locVal[s.m_locator_id]) W.locVal[s.m_locator_id] = l ? l.v : s.m_locator_id;
+      s.abl = WHRoute.ablOf(W.tree, s.m_locator_id, l ? WHRoute.realLevel({ value: l.v, x: l.x, y: l.y, z: l.z }) : null);   // LOCATOR OVERLAY: the BOM's aisle + rack + bin, a Level only when the ERP's Z is real
     });
     log('ROUTE steps=' + W.steps.length + ' order=[' + W.steps.map(function (s) { return s.m_locator_id; }).join(',') + ']' +
       ' unroutable=' + W.steps.filter(function (s) { return s.unroutable; }).length);
@@ -360,11 +316,48 @@
     A.scene.add(mesh);
     return mesh;
   }
+  function _wire(guid, color) {   // the AFTER bin: an outline (box edges), the same aabb as _box
+    var b = _aabb(guid);
+    if (!b || typeof THREE === 'undefined') return null;
+    var g = new THREE.BoxGeometry(1, 1, 1), mesh = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.9, depthTest: false }));
+    g.dispose(); mesh.position.set(b.c.x, b.c.y, b.c.z); mesh.scale.set(b.sx, b.sy, b.sz); mesh.renderOrder = 999; mesh.userData._hlOverlay = true;
+    A.scene.add(mesh);
+    return mesh;
+  }
   function _clearDepth() {
-    [W.binOverlay, W.rackOverlay].forEach(function (m) {
+    (W.locBoxes || []).forEach(function (m) {
       if (m) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); }
     });
-    W.binOverlay = W.rackOverlay = null;
+    W.locBoxes = [];
+    if (A.clearRoutePoints) A.clearRoutePoints('pick-overlay');
+  }
+  // ── LOCATOR OVERLAY (prompts/NLP_GUIDED_CATEGORIES.md "QR SIGNPOST" (d), WAREHOUSE STREAM item 4): THREE bins of the route at once - BEFORE (done: dim, ticked), NOW (bright), AFTER (outline) - joined
+  //   by the route line (viewer/route_line.js, the shared drawer, line only), each with its ABL label (WHRoute.ablOf: the BOM's aisle + rack + bin, a level only when real). PHONE MEMORY GUARD 3: at most 3 bin
+  //   boxes + 1 line, disposed on every step (_clearDepth). The glasses get a flat 2D strip [before ✓] — [NOW] — [after] (short ABL labels) through the glasses seam A.hudDevice.push({ strip }), never 3D.
+  function overlay(idx) {
+    var ov = WHRoute.overlayAt(W.steps, idx), strip = WHRoute.stripOf(ov);
+    W.locBoxes = [ov.before && _box(ov.before.m_locator_id, 0x607d8b, 0.18), ov.now && _box(ov.now.m_locator_id, 0x4fc3f7, 0.55), ov.after && _wire(ov.after.m_locator_id, 0xffffff)].filter(Boolean);
+    var pts = [ov.before, ov.now, ov.after].filter(Boolean).map(function (st) { var b = _aabb(st.m_locator_id); return b && { x: b.raw[0], y: b.raw[1], z: b.raw[2] }; }).filter(Boolean), lines = 0;
+    function draw() { if (!W.open || W.idx !== idx || !A.drawRoutePoints || pts.length < 2) return 0; A.clearRoutePoints('pick-overlay'); return A.drawRoutePoints(pts, pts, { owner: 'pick-overlay', lineOnly: true }); }
+    if (A.drawRoutePoints) lines = draw(); else if (A.lazy && pts.length > 1) A.lazy('tasks').then(draw).catch(function () { /* the line is a hint: the boxes stay */ });   // route_line.js rides the shared core row
+    renderLoc(ov);
+    var dv = A.hudDevice, pushed = false;
+    if (dv && A.hudDeviceLive && typeof dv.push === 'function') { try { dv.push({ mode: 'pick', strip: strip }); pushed = true; } catch (e) { log('LOC strip push_err ' + e.message); } }
+    console.log('§LOC_OVERLAY before=' + (ov.before ? ov.before.m_locator_id : '-') + ' now=' + (ov.now ? ov.now.m_locator_id : '-') + ' after=' + (ov.after ? ov.after.m_locator_id : '-') +
+      ' abl=' + JSON.stringify([ov.before, ov.now, ov.after].map(function (st) { return st && st.abl ? st.abl.label : null; })) + ' boxes=' + W.locBoxes.length + ' line=' + (lines ? 1 : 0) + ' strip=' + JSON.stringify(strip.map(function (x) { return x.label; })) + ' pushed=' + pushed);
+    return { ov: ov, strip: strip };
+  }
+  function renderLoc(ov) {   // the phone: the same three ABL labels in the walk's strip, as text (no 3D text: no texture on the phone)
+    if (!ui.strip) return;
+    if (!ui.loc) { ui.loc = document.createElement('div'); ui.loc.id = 'wh-loc'; ui.loc.style.cssText = 'position:fixed;left:8px;right:8px;bottom:118px;z-index:1200;display:flex;gap:6px;justify-content:center;font:12px system-ui;pointer-events:none'; document.body.appendChild(ui.loc); }
+    ui.loc.textContent = '';
+    [['before', '#78909c', '✓ '], ['now', '#4fc3f7', ''], ['after', '#e3f2fd', '']].forEach(function (k) {
+      var st = ov[k[0]]; if (!st) return; var e = document.createElement('span');
+      e.style.cssText = 'padding:3px 8px;border-radius:8px;background:rgba(16,24,40,.88);color:' + k[1] + ';border:1px ' + (k[0] === 'after' ? 'dashed' : 'solid') + ' ' + k[1];
+      var a = st.abl, t = !a ? String(st.m_locator_id) : a.level != null ? tl('pick_abl_level', { a: a.aisle, r: a.rack, b: a.bin, l: a.level }, 'Aisle {a} · {r} · {b} · Level {l}') : tl('pick_abl', { a: a.aisle, r: a.rack, b: a.bin }, 'Aisle {a} · {r} · {b}');   // the words through AD_Message, the values the BOM's
+      e.textContent = k[2] + t; ui.loc.appendChild(e);
+    });
+    ui.loc.style.display = W.open ? 'flex' : 'none';
   }
   function _dimAll(op) {       // navigate_find _dimXrayTo idiom (scene branch — warehouse is small)
     var n = 0;
@@ -380,10 +373,9 @@
     _clearDepth();
     if (!A.xrayOn && A.toggleXray) { A.toggleXray(); W.xrayWasOff = true; }
     _dimAll(0.1);                                            // rest = 0.1 ghost (depth model)
-    if (s.rack) W.rackOverlay = _box(s.rack, 0x90a4ae, 0.25);   // current rack = solid-ish group
-    W.binOverlay = _box(s.m_locator_id, 0x4fc3f7, 0.55);        // target bin = bright (the _highlightGuids material)
+    overlay(Math.max(0, W.steps.indexOf(s)));                // LOCATOR OVERLAY: before / now / after (replaces the rack box + the one bin box)
     var b = _aabb(s.m_locator_id);
-    if (!b) { log('step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' fly=skip lit=0 (no transform)'); if (onDone) onDone(); return; }
+    if (!b) { log('step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' fly=skip lit=' + (W.locBoxes || []).length + ' (no transform)'); if (onDone) onDone(); return; }
     // §C-fix-2: frame the UNION AABB of all route bins so the picker sees the whole layout
     var allBins = W.steps.map(function (st) { return _aabb(st.m_locator_id); }).filter(Boolean);
     var center, dist;
@@ -417,7 +409,7 @@
       if (t < 1) { W.flyAnim = requestAnimationFrame(fly); }
       else {
         W.flyAnim = null;
-        log('step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' fly=done lit=' + (W.binOverlay ? 1 : 0));
+        log('step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' fly=done lit=' + (W.locBoxes || []).length);
         if (onDone) onDone();
       }
     })();
@@ -680,6 +672,7 @@
     if (W.idx >= W.steps.length) { complete(); return; }
     renderStrip();
     focusStep(currentStep());
+    if (window.WHWalk.onStep) { try { window.WHWalk.onStep(currentStep()); } catch (e) { log('onStep err ' + e.message); } }   // PICK (NLP_GUIDED_CATEGORIES.md "PICK build spec"): Talk says the step
   }
   function skipPrompt() {
     var reason = window.prompt('Skip step ' + currentStep().step + ' — reason?', '');
@@ -725,7 +718,7 @@
     ui.qtyRow.style.display = 'none';
     ui.scan.querySelector('#wh-scan-title').textContent =
       'Scan bin ' + (W.locVal[s.m_locator_id] || s.m_locator_id) + ' — ' + (W.names[s.line.m_product_id] || '') + ' × ' + s.line.qty;
-    ui.scanStatus.textContent = '';
+    _status('');
     startQr();
   }
   function qrSupported() { return ('BarcodeDetector' in window) && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
@@ -763,50 +756,65 @@
   var _pendingQty = 0;
   // THE gate (camera + typed land here — §FALSIFIER: same refuse/commit path). Payload = the bin's
   // printed m_locator_id (optionally 'WH:<id>'); anything else vs the expected locator REFUSES.
+  // QR SIGNPOST (prompts/NLP_GUIDED_CATEGORIES.md "QR SIGNPOST" rules 2-5, item 3 of the WAREHOUSE STREAM): the gate's DECISION is WHRoute.scanClass (pure): the target bin = MATCH (the confirm),
+  // another bin of this model = the ANCHOR moves (the ONE pick anchor, viewer/find_talk.js pickAnchor, through onScan; nothing is posted, the target is unchanged), anything else = refused once. The payload is NEVER written into the page, followed or fetched
+  // (W-QR-ANCHOR Q8, hostile labels): the status shows only fixed text + names the model already holds. WHWalk.onScan(ev) tells Talk (viewer/find_talk.js A._pickOnScan) - the pick walk's own seam.
+  var _binIds = null;
+  function binIds() {   // the model's bins: the SAME predicate as the boot gate (viewer/panels.js §WH_GATE) - locator-GUID proxies
+    if (_binIds) return _binIds; _binIds = {};
+    try { (A.dbQuery("SELECT guid, element_name FROM elements_meta WHERE ifc_class='IfcBuildingElementProxy' AND guid GLOB '[0-9]*'") || []).forEach(function (r) { _binIds[String(r[0])] = String(r[1] || r[0]).replace(/\s*\[.*\]\s*$/, ''); }); } catch (e) { /* no bins: every scan is refused */ }   // id -> its spoken name (the element's own name before " [warehouse]", as find_talk.js bins())
+    return _binIds;
+  }
+  function _status(text, key) { if (!ui.scanStatus) return; ui.scanStatus.textContent = text; if (key) ui.scanStatus.setAttribute('data-trl', key); else ui.scanStatus.removeAttribute('data-trl'); }   // data-trl only when the line IS one message (a language switch re-translates it); a line with names in it has none
+  function _onScan(ev) { if (window.WHWalk.onScan) { try { window.WHWalk.onScan(ev); } catch (e) { log('onScan err ' + e.message); } } }
   window.WHWalk.scanInput = function (raw, via) {
     if (!W.open || W.idx >= W.steps.length) return false;
-    var s = currentStep();
-    var code = String(raw == null ? '' : raw).trim().replace(/^WH:/i, '');
-    if (code !== String(s.m_locator_id)) {
-      ui.scanStatus.innerHTML = '<span style="color:#ef9a9a">✗ wrong bin — scanned ' + code + ', expected ' +
-        s.m_locator_id + ' (' + (W.locVal[s.m_locator_id] || '') + ')</span>';
-      log('scan=' + code + ' expected=' + s.m_locator_id + ' via=' + via + ' REFUSED');
-      return false;
+    var s = currentStep(), c = window.WHRoute.scanClass(raw, s.m_locator_id, binIds());
+    if (c.kind === 'refused') {
+      _status(tl('pick_label_unknown', null, 'That label is not in this model.'), 'pick_label_unknown');
+      log('scan refused why=' + c.why + ' len=' + String(raw == null ? '' : raw).length + ' via=' + via + ' (the payload is not used: nothing followed, fetched or shown)');
+      _onScan({ kind: 'refused', why: c.why, via: via }); return false;
+    }
+    if (c.kind === 'anchor') {
+      _status('✗ ' + tl('pick_at_bin', { bin: W.locVal[c.code] || binIds()[c.code] || c.code }, 'You are at bin {bin}.') + ' → ' + (W.locVal[s.m_locator_id] || s.m_locator_id));
+      log('scan=' + c.code + ' expected=' + s.m_locator_id + ' via=' + via + ' ANCHOR (another bin of this model: the anchor moved, nothing posted, the target unchanged)');
+      _onScan({ kind: 'anchor', bin: c.code, target: String(s.m_locator_id), via: via }); return false;
     }
     stopQr();
     _pendingQty = Number(s.line.qty);
     ui.qtyVal.textContent = _pendingQty;
     ui.qtyRow.style.display = 'flex';
-    ui.scanStatus.innerHTML = '<span style="color:#a5d6a7">✓ bin ' + code + ' confirmed (' + via + ') — confirm qty</span>';
-    log('scan=' + code + ' expected=' + s.m_locator_id + ' via=' + via + ' MATCH qtyDefault=' + _pendingQty);
+    _status('✓ bin ' + c.code + ' confirmed (' + via + ') — confirm qty');
+    log('scan=' + c.code + ' expected=' + s.m_locator_id + ' via=' + via + ' MATCH qtyDefault=' + _pendingQty);
     _sfx('confirm');                                          // §C-6 bin-confirm earcon (MATCH path only)
+    if (via !== 'voice-check') _onScan({ kind: 'target', bin: c.code, via: via });   // a voice "yes" already IS the Talk turn (find_talk pickMatch); a scan / typed code / finger tells Talk
     return true;
   };
+  // PICK: a quantity said yes to (Talk counts down from the line's qty) — the SAME bounds as the +/- buttons: short pick allowed, never over-pick
+  window.WHWalk.setQty = function (q) { var s = currentStep(); if (!s) return; _pendingQty = Math.min(Number(s.line.qty), Math.max(1, Math.round(Number(q) || 0))); if (ui.qtyVal) ui.qtyVal.textContent = _pendingQty; log('qty set=' + _pendingQty + ' via=voice'); };
   function stepQty(d) {
     var s = currentStep();
     _pendingQty = Math.min(Number(s.line.qty), Math.max(1, _pendingQty + d));   // short-pick allowed, never over-pick
     ui.qtyVal.textContent = _pendingQty;
   }
 
-  // confirmed qty → ONE signed op group enacting the line on the qty spine (kernel commitGroup)
+  // confirmed qty → a POS shipment's ONE signed annotate group; a pick mission keeps it for the report
   window.WHWalk.confirmQty = async function () {
     var s = currentStep();
     var qty = _pendingQty;
-    // §S-2b: on a POS-shipment route the per-step act is an ANNOTATE trail only — the oracle puts
-    // the storage update AT completion (MInOut.completeIt below the gate; on-hand moves at the
-    // pick-COMPLETE, W-POS-DELIVERLATER). M± per-step enact stays the M_Movement route's shape.
-    var ops = (W.doc.kind === 'pos-inout')
-      ? [{ op_type: 'ANNOTATE', params: { op_type: 'ANNOTATE', table: 'M_InOutLine', note: 'PICK_CONFIRM', m_inoutline_id: s.line.m_inoutline_id, m_product_id: s.line.m_product_id, m_locator_id: s.m_locator_id, qty: qty } }]
-      : WHRoute.enactOps(s, qty).map(function (o) { return { op_type: o.op_type, params: o }; });
-    var gidBase = (W.doc.kind === 'pos-inout') ? 'wh-pos-' + W.doc.id : 'wh-pick-1';
-    var gid = gidBase + '-step' + s.step + '-loc' + s.m_locator_id;              // deterministic, idempotent
-    var g = await KernelOps.commitGroup(W.opDb, ops, { gid: gid });
-    var chain = await KernelOps.verifyChain(W.opDb);
-    var short = qty < Number(s.line.qty);
-    W.done[W.idx] = { qty: qty, gid: g.gid, short: short };
+    // PICK AS A MISSION: the phone writes NO stock and no ledger op - the picked quantity is kept for the report HQ applies (the ERP's Complete moves the stock).
+    // §S-2b: on a POS-shipment route the per-step act is an ANNOTATE trail only — the oracle puts the storage update AT completion
+    // (MInOut.completeIt below the gate; on-hand moves at the pick-COMPLETE, W-POS-DELIVERLATER).
+    var g = null, chain = null, short = qty < Number(s.line.qty);
+    if (W.doc.kind === 'pos-inout') {
+      var ops = [{ op_type: 'ANNOTATE', params: { op_type: 'ANNOTATE', table: 'M_InOutLine', note: 'PICK_CONFIRM', m_inoutline_id: s.line.m_inoutline_id, m_product_id: s.line.m_product_id, m_locator_id: s.m_locator_id, qty: qty } }];
+      g = await KernelOps.commitGroup(W.opDb, ops, { gid: 'wh-pos-' + W.doc.id + '-step' + s.step + '-loc' + s.m_locator_id });   // deterministic, idempotent
+      chain = await KernelOps.verifyChain(W.opDb);
+    }
+    W.done[W.idx] = { qty: qty, gid: g ? g.gid : null, short: short };
     log('PICK step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' qty=' + qty +
       (short ? ' SHORT (remainder ' + (Number(s.line.qty) - qty) + ' stays open on the doc)' : '') +
-      ' gid=' + g.gid + ' ops=' + g.ids.length + ' committed=' + g.committed + ' chainOk=' + (chain.ok ? 'Y' : 'N'));
+      (g ? ' gid=' + g.gid + ' ops=' + g.ids.length + ' committed=' + g.committed + ' chainOk=' + (chain.ok ? 'Y' : 'N') : ' kept for the report (no ledger op on the phone)'));
     _sfx('qty');                                              // §C-6 qty confirm earcon (affirmative action)
     closeScan();
     W.idx++;
@@ -816,12 +824,12 @@
 
   // skip-with-reason = op ANNOTATION on the log (the exception trail), step closed as skipped
   window.WHWalk.skip = async function (reason) {
-    var s = currentStep();
-    var g = await KernelOps.commitGroup(W.opDb,
-      [{ op_type: 'ANNOTATE', params: { op_type: 'ANNOTATE', table: 'M_MovementLine', note: 'SKIP', reason: reason, step: s.step, m_locator_id: s.m_locator_id, m_product_id: s.line.m_product_id } }],
-      { gid: 'wh-pick-1-skip' + s.step });
-    W.done[W.idx] = { qty: 0, gid: g.gid, skipped: true, reason: reason };
-    log('SKIP step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' reason="' + reason + '" gid=' + g.gid + ' (annotation op)');
+    var s = currentStep(), g = null;
+    if (W.doc.kind === 'pos-inout') g = await KernelOps.commitGroup(W.opDb,
+      [{ op_type: 'ANNOTATE', params: { op_type: 'ANNOTATE', table: 'M_InOutLine', note: 'SKIP', reason: reason, step: s.step, m_locator_id: s.m_locator_id, m_product_id: s.line.m_product_id } }],
+      { gid: 'wh-pos-' + W.doc.id + '-skip' + s.step });
+    W.done[W.idx] = { qty: 0, gid: g ? g.gid : null, skipped: true, reason: reason };
+    log('SKIP step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' reason="' + reason + '"' + (g ? ' gid=' + g.gid + ' (annotation op)' : ' (a 0 pick in the report)'));
     _sfx('skip');                                             // §C-6 skip earcon
     W.idx++;
     await _persistWalkProgress();                             // §C-R2-8 persist skip state for cross-reload resume
@@ -967,51 +975,35 @@
     } catch (e) { log('SIDECAR-WRITEBACK fail: ' + e.message); }
   }
 
-  // ── §S-5 completion: ad_docfsm.dispatchFor CO + the qtyOnHand fold of the op log ──
+  // ── PICK AS A MISSION completion: the phone's report, nothing else ──
+  // Every step done -> ONE pick-report (WHRoute.pickReport) handed to the Send-to-HQ outbox (A.queueHqFiles, viewer/task_mission.js). HQ's "Get from team" applies it (A.applyPickReport): an Update per pick on the
+  // Pick Task Request, then the ERP's own Complete of the Inventory Move. The move is still Drafted here (W.doc.docStatus stays DR): it is completed at HQ, never on the phone.
+  async function completeMission() {
+    renderStrip();
+    if (W.doc.reported) return;
+    var rep = WHRoute.pickReport(W.mission, W.steps, W.done, { by: null, at: new Date().toISOString() }), picked = rep.picks.filter(function (p) { return p.qty > 0; }).length, q = null;
+    if (typeof A.queueHqFiles === 'function') {
+      var base = 'pick_' + String(W.mission.mission.id).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40);
+      try { q = await A.queueHqFiles([new File([JSON.stringify(rep, null, 1)], base + '_report.json', { type: 'application/json' })]); } catch (e) { log('PICK-REPORT err ' + (e && e.message)); }
+    }
+    log('PICK-REPORT mission=' + W.mission.mission.id + ' request=' + rep.request + ' picks=' + rep.picks.length + ' picked=' + picked + ' qty=[' + rep.picks.map(function (p) { return p.qty; }).join(',') + '] queued=' + !!(q && q.id) + ' (no stock, no ledger op on the phone)');
+    if (q && q.id) { W.doc.reported = true; ui.step.innerHTML = '<b>' + tl('pick_sent', { n: picked, of: rep.picks.length }, 'Pick report sent to HQ: {n} of {of} picked.') + '</b>'; say(ui.step.textContent); }
+    else ui.step.innerHTML = '<b>Could not keep the pick report on this phone.</b>';
+  }
+
+  // ── §S-5 completion: a POS shipment (completePos) or the pick mission's report; the movement route's own SET_STATUS + ENACT_MOVE fold is gone (the ERP's Complete replaces it) ──
   async function complete() {
     if (W.doc && W.doc.kind === 'pos-inout') return completePos();
-    renderStrip();
-    var fsm = AdDocFsm.dispatchFor(b3(W.erpDb), 323, { docStatus: W.doc.docStatus, processing: 'N', doctypeId: W.doc.doctypeId }, 'CO');
-    if (!fsm.ok) { log('COMPLETE REFUSED reason=' + fsm.reason); return; }
-    W.doc.docStatus = fsm.to;
-    // commit the status transition as the closing op of the SAME log
-    var g = await KernelOps.commitGroup(W.opDb,
-      [{ op_type: 'SET_STATUS', params: { op_type: 'SET_STATUS', table: 'M_Movement', id: W.doc.id, doc_status: fsm.to, via: 'AdDocFsm.dispatchFor(323)' } }],
-      { gid: 'wh-pick-1-complete' });
-    // the fold: reconstruct per-(product,locator) deltas from the LOG (truth = the log, never lens memory)
-    var ev = [];
-    var r = W.opDb.exec("SELECT parameters FROM kernel_ops WHERE op_type='ENACT_MOVE' ORDER BY id");
-    (r[0] ? r[0].values : []).forEach(function (row) {
-      var p = JSON.parse(row[0]); p = p && p.params ? p.params : p;
-      ev.push(p);
-    });
-    var fold = ERPEngine.qtyOnHand(ev, {
-      keyOf: function (e) { return e.m_product_id + '@' + e.m_locator_id; },
-      typeOf: function (e) { return e.movementtype; },
-      absQtyOf: function (e) { return e.movementqty; }
-    });
-    // expected deltas from the CONFIRMED steps (qty actually picked, not the draft)
-    var exp = {};
-    W.steps.forEach(function (s, i) {
-      var d = W.done[i];
-      if (!d || d.skipped || !d.qty) return;
-      var l = s.line;
-      exp[l.m_product_id + '@' + l.m_locator_id] = (exp[l.m_product_id + '@' + l.m_locator_id] || 0) - d.qty;
-      exp[l.m_product_id + '@' + l.m_locatorto_id] = (exp[l.m_product_id + '@' + l.m_locatorto_id] || 0) + d.qty;
-    });
-    var keys = Object.keys(exp).sort(), diffs = 0;
-    keys.forEach(function (k) { if ((fold[k] || 0) !== exp[k]) { diffs++; log('FOLD MISMATCH ' + k + ' fold=' + fold[k] + ' expected=' + exp[k]); } });
-    var chain = await KernelOps.verifyChain(W.opDb);
-    log('COMPLETE doc=' + W.doc.id + ' status=' + W.doc.docStatus + ' via=dispatchFor(323) gid=' + g.gid +
-      ' foldKeys=' + keys.length + ' diffs=' + diffs + ' chainOk=' + (chain.ok ? 'Y' : 'N'));
-    log('FOLD ' + keys.map(function (k) { return k + ':' + fold[k]; }).join(' '));
-    ui.step.innerHTML = '<b>Walk complete ✓</b> — M_Movement ' + W.doc.docStatus +
-      ', on-hand folded (' + keys.length + ' bins, ' + (diffs === 0 ? 'all match' : diffs + ' MISMATCH') + ')';
+    if (W.doc && W.doc.kind === 'pick-mission') return completeMission();
   }
 
   // ── open/close/toggle ──
-  async function open() {
+  async function hasPosDocs() { try { await ensureDeps(); return (seedPosDocs().concat(await readPosSidecarDocs())).length > 0; } catch (e) { return false; } }
+  async function open(o) {
     if (!W.gate) { if (A && A.status) A.status.textContent = 'No locator-GUID bins in this model'; return; }
+    if (!W.mission && !(window._caps && window._caps.phone) && A.lazy && !(await hasPosDocs())) {   // HQ, nothing loaded to walk: the pill PREPARES the pick mission (the ERP record + its file)
+      log('OPEN hq -> prepare the pick mission'); try { await A.lazy('missionproc'); await A.lazy('pickmodel'); await A.preparePickMissionUi(); } catch (e) { log('PREPARE fail: ' + e.message); say('Pick mission: ' + e.message); } return;
+    }
     ensureUI();
     try { await ensureDeps(); } catch (e) { log('OPEN fail deps: ' + e.message); if (A.status) A.status.textContent = 'Walk: ' + e.message; return; }
     if (!window.WHRoute) { log('OPEN fail wh_route.js not loaded'); return; }
@@ -1027,7 +1019,9 @@
     if (trg) { W._trgDisplay = trg.style.display; trg.style.display = 'none'; }
     log('MODE walk-on (BIM pill+trigger hidden §C-R2-5 nopill)');
     if (!W.steps.length) {
-      await draftPick(); buildRoute(); W.idx = 0;
+      await draftPick();
+      if (!W.lines.length) { log('OPEN none (no pick mission loaded, no open shipment)'); say(tl('pick_none_here', null, 'No pick mission on this device. Open one from Missions.')); close(); return; }
+      buildRoute(); W.idx = 0;
       await restoreWalkProgress();   // §C-R2-8 cross-reload: re-pick the same sale → restore W.done from IDB
     } else {
       // §C-R2-8 resume same walk state within the same session (W.steps + W.done preserved across close/open)
@@ -1043,6 +1037,7 @@
     if (ui.strip) ui.strip.style.display = 'none';
     if (ui.counter) ui.counter.style.display = 'none';  // §C-R2-2 hide counter
     if (ui.routeDrawer) ui.routeDrawer.style.display = 'none';
+    if (ui.loc) ui.loc.style.display = 'none';
     // restore the BIM chrome exactly as it was (walk mode OFF → back to BIM view)
     var bar = document.getElementById('mobile-pill');
     var trg = document.getElementById('mobile-trigger');
@@ -1054,6 +1049,15 @@
     if (A.markDirty) A.markDirty();
     log('CLOSE');
   }
+  // the phone loads a pick mission (viewer/task_mission.js loadMission hands a `kind:'pick'` file here): the walk follows ITS tasks, in HQ's order, and ends in the report
+  window.WHWalk.openMission = async function (file) {
+    if (!file || !file.mission || file.mission.kind !== 'pick' || !(file.tasks || []).some(function (t) { return t && t.pick; })) { log('MISSION refused (not a pick mission file)'); return false; }
+    if (W.open) close();
+    W.mission = file; W.steps = []; W.done = []; W.idx = 0; W.lines = []; W.doc = null;
+    log('MISSION pick ' + file.mission.id + ' tasks=' + file.tasks.length);
+    await open({ mission: true });
+    return W.open;
+  };
   window.WHWalk.toggle = function () { if (W.open) close(); else open(); };
   window.WHWalk.isOpen = function () { return !!W.open; };
 

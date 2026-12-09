@@ -1062,17 +1062,17 @@ function _desk(i) {
 <script src="../common/help/help_grammar.js?v=1f6eeb69" onerror="console.warn('§LOAD_FAIL help_grammar.js')"></script>
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§LOAD_FAIL help_panel.js')"></script>
-<script src="scene.js?v=f18e0e8e" onerror="console.warn('§LOAD_FAIL scene.js')"></script>
+<script src="scene.js?v=7d57fe1a" onerror="console.warn('§LOAD_FAIL scene.js')"></script>
 <script src="panel_nav.js?v=4d42aec1" onerror="console.warn('§LOAD_FAIL panel_nav.js')"></script>
 <script src="helpers.js?v=c7b8e932" onerror="console.warn('§LOAD_FAIL helpers.js')"></script>
 <script src="silhouette_refine.js?v=a2cf39cf" onerror="console.warn('§LOAD_FAIL silhouette_refine.js')"></script>
 <script>_desk(4)</script>
 <script src="surface_r10.js?v=0dced81c" onerror="console.warn('§LOAD_FAIL surface_r10.js — §SURFACE_R10 opening split disabled')"></script>
 <script src="dup_shell.js?v=d97e4e98" onerror="console.warn('§LOAD_FAIL dup_shell.js')"></script>
-<script src="streaming.js?v=443c6f6b" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
+<script src="streaming.js?v=f43b5363" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
 <script src="dlod.js?v=55a1c81e" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
 <script src="lod400_upgrade.js?v=6f9d8745" onerror="console.warn('§LOAD_FAIL lod400_upgrade.js')"></script>
-<script src="panels.js?v=73c61e70" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
+<script src="panels.js?v=2039a8e6" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
 <script src="tools.js?v=822bd85e" onerror="console.warn('§LOAD_FAIL tools.js')"></script>
 <script src="picking.js?v=5d4ad557" onerror="console.warn('§LOAD_FAIL picking.js')"></script>
 <script src="hover_name.js?v=9e09462a" onerror="console.warn('§LOAD_FAIL hover_name.js — hover-name disabled')"></script>
@@ -1114,16 +1114,13 @@ function _desk(i) {
 <script src="measure.js?v=ea8c3ef6" onerror="console.warn('§LOAD_FAIL measure.js')"></script>
 <script src="sitecam.js?v=b79da4cd" onerror="console.warn('§LOAD_FAIL sitecam.js')"></script>
 <script src="share.js?v=49f59838" onerror="console.warn('§LOAD_FAIL share.js')"></script>
-<script src="issues.js?v=166fc630" onerror="console.warn('§LOAD_FAIL issues.js')"></script>
+<script src="issues.js?v=e8afb189" onerror="console.warn('§LOAD_FAIL issues.js')"></script>
 <script>_desk(14)</script>
 <!-- IFC export (prompts/VIEWER_IFC_EXPORT_BY_DISCIPLINE.md (b)): the Modeller's proven writer + reader (modeller/lod, UMD, no DOM) and the adapter that feeds them the open building -->
 <script>_desk(15)</script>
 <script src="walk.js?v=bb5d3e83" onerror="console.warn('§LOAD_FAIL walk.js')"></script>
-<!-- SPATIAL_PICKING_SPEC §S-2..§S-5 — the warehouse pick-walk addon: wh_route.js (UMD of bim-compiler
-     build/erp/wh_route.js, the pure §S-2 route verb) + wh_walk.js (the data-gated lens; lazy-loads
-     ../erp/erp_engine.js + ../erp/ad_docfsm.js + ../erp/ad_seed.db only when opened). -->
-<script src="wh_route.js?v=4c24b5d9" onerror="console.warn('§LOAD_FAIL wh_route.js — pick walk disabled')"></script>
-<script src="wh_walk.js?v=2b163fad" onerror="console.warn('§LOAD_FAIL wh_walk.js — pick walk disabled')"></script>
+<!-- SPATIAL_PICKING_SPEC §S-2..§S-5 — the warehouse pick walk (wh_route.js + wh_walk.js) is the lazy row `warehouse` of main.js (prompts/NLP_GUIDED_CATEGORIES.md "SHARD"):
+     loaded on the pill's tap, a pick mission or the Menu's yes; boot keeps only its data gate (viewer/panels.js §WH_GATE). -->
 <!-- navigate.js lazy-loaded on demand by main.js A.loadNavigate() -->
 <script src="city.js?v=e9d25054"></script>
 <script src="rates.js?v=edfb8f13"></script>
@@ -1146,7 +1143,7 @@ function _desk(i) {
 <script src="proj_period.js?v=413e1634"></script>
 <script src="proj_claim.js?v=951e2cbb"></script>
 <script>window.__TRL_INPLACE = true; /* S226 §R2c — flag picker switches language in place */</script>
-<script src="../common/i18n/lang_choice.js?v=593c6e40"></script><script src="locale_loader.js?v=5572a747"></script>
+<script src="../common/i18n/lang_choice.js?v=593c6e40"></script><script src="locale_loader.js?v=aa9e070a"></script>
 <script>/* bim-compiler prompts/RATES_SOURCE_OF_TRUTH.md §6: the Viewer prices from the rate pack from the start (one load per page; the Time Machine awaits it) */ if (typeof initRateTemplate === 'function') initRateTemplate();</script>
 <script src="decoder.js?v=761d1d34"></script>
 <script src="mesh_volume.js?v=0dfd1d0b"></script>
@@ -1290,7 +1287,7 @@ function _desk(i) {
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): the viewer joins the shared cross-surface context
      as surface 'viewer' — selection/timeline/identity over the one signed op-log. Opt-in (toggle / ?connect=1). -->
 <script src="connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
-<script src="main.js?v=0f54a4b4"></script>
+<script src="main.js?v=58547250"></script>
 <!-- §S8 EDIT→Δ (TM_4D5D_VARIANCE_LANE §S8): ONE pure Δ function + the Viewer's Connect 'identity' subscriber (P3). -->
 <script src="edit_delta.js?v=f11b4da1" onerror="console.warn('§LOAD_FAIL edit_delta.js')"></script>
 <script src="edit_delta_viewer.js?v=0fb6e19f" onerror="console.warn('§LOAD_FAIL edit_delta_viewer.js')"></script>

@@ -31,9 +31,9 @@
   // RACK lines recover each rack's aisle (bom_id of the line whose child is the rack).
   // Returns { order:[locatorId…], byLocator:{ locId:{walk_seq, rack, aisle} } }.
   function treeFromBom(bomLines) {
-    var aisleOfRack = {};
+    var aisleOfRack = {}, rackRef = {};
     bomLines.forEach(function (l) {
-      if (l.role === 'RACK') aisleOfRack[l.child_product_id] = l.bom_id;
+      if (l.role === 'RACK') { aisleOfRack[l.child_product_id] = l.bom_id; rackRef[l.child_product_id] = l.element_ref || null; }   // a RACK line's element_ref = the rack's own short name ('HQ'), compile_warehouse.js
     });
     var bins = [];
     bomLines.forEach(function (l) {
@@ -53,7 +53,7 @@
     var byLocator = {}, order = [];
     bins.forEach(function (b, i) {
       if (byLocator[b.locator]) return;           // a locator appears once (W-WH-COMPILE bijection)
-      byLocator[b.locator] = { walk_seq: b.walk_seq, walkIndex: i, rack: b.rack, aisle: b.aisle };
+      byLocator[b.locator] = { walk_seq: b.walk_seq, walkIndex: i, rack: b.rack, aisle: b.aisle, rackRef: rackRef[b.rack] || null };
       order.push(b.locator);
     });
     return { order: order, byLocator: byLocator };
@@ -96,48 +96,6 @@
     return steps;
   }
 
-  // ── PICK_DOC_SPEC — the drafted pick movement, expressed as a buildDoc spec ──
-  // §S-2 source docs: the GardenWorld seed carries NO drafted M_Movement (m_movement 100 is CO),
-  // so the walk DRAFTS one via the existing engine archetype verb (ERPEngine.buildDoc — the SAME
-  // recursion createShipment/createInvoice ride; no new engine verb, newVerbs=[]). Every id is a
-  // REAL seed row: c_doctype 143 'Material Movement' (MMM), warehouse/locator/product ids from
-  // m_locator / m_storageonhand. The buildDoc CREATE_LINE spine is then DECORATED with the line's
-  // real locator pair (decoratePickOps) — buildDoc is table-parameterised, locators are movement
-  // line columns it does not know about.
-  var PICK_DOC_SPEC = {
-    docTable: 'M_Movement', lineTable: 'M_MovementLine',
-    parentId: 'm_warehouse_id', lineParentId: 'm_locator_id',
-    qtyTo: 'movementqty', qtyFrom: 'qty',
-    header: function (p) { return { c_doctype_id: p.c_doctype_id, docstatus: 'DR', m_warehouse_id: p.m_warehouse_id }; }
-  };
-  // decoratePickOps(ops, lines): stamp each CREATE_LINE with its line's from/to locator (EXTRACTed
-  // from the pick rows; buildDoc emitted them in the same order). Returns the same ops array.
-  function decoratePickOps(ops, lines) {
-    var li = 0;
-    ops.forEach(function (op) {
-      if (op.op_type !== 'CREATE_LINE') return;
-      var src = lines[li++];
-      op.m_locator_id = src.m_locator_id;
-      op.m_locatorto_id = src.m_locatorto_id;
-    });
-    return ops;
-  }
-
-  // ── enactOps(step, qtyConfirmed) — §S-4: the confirmed scan as ONE op group ──
-  // The movement line enacted on the qty spine = the SAME M-out/M-in event pair the proven
-  // qtyOnHand fold reconstructs (W-FOLD-QTYONHAND: polarity rides the movementtype trailing
-  // char, never a pre-signed column). Two ops, ONE group: kernel commitGroup makes them
-  // all-or-none. Short-pick = qtyConfirmed < line qty; the remainder stays open on the doc.
-  function enactOps(step, qtyConfirmed) {
-    var l = step.line;
-    return [
-      { op_type: 'ENACT_MOVE', table: 'M_MovementLine', movementtype: 'M-', m_product_id: l.m_product_id,
-        movementqty: qtyConfirmed, m_locator_id: l.m_locator_id, source_line: step.m_locator_id },
-      { op_type: 'ENACT_MOVE', table: 'M_MovementLine', movementtype: 'M+', m_product_id: l.m_product_id,
-        movementqty: qtyConfirmed, m_locator_id: l.m_locatorto_id, source_line: step.m_locator_id }
-    ];
-  }
-
   // ── openPosDocsFromOps(rows) — §S-2b: the SIDECAR fold of the selector ──
   // Implementing docs/SPATIAL_PICKING_SPEC.md §S-2b — Witness: W-WH-POS-PICK.
   // rows = kernel_ops rows [{gid, parameters}] (parameters = the committed op, JSON string or object —
@@ -177,7 +135,61 @@
     }).map(function (s) { s.docstatus = status[s.m_inout_id] || 'DR'; return s; });
   }
 
-  return { treeFromBom: treeFromBom, route: route,
-           PICK_DOC_SPEC: PICK_DOC_SPEC, decoratePickOps: decoratePickOps, enactOps: enactOps,
+  // ── missionSteps(file) / pickReport(file, steps, done, o) — PICK AS A MISSION (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION", 2026-12-09) ──
+  // The phone walks the tasks of a pick mission file (viewer/mission_processor.js A.prepareMovementMission): the ORDER is HQ's (task.seq = WHRoute.route order over the movement's lines), the steps have the
+  // SAME shape route() returns, so the walk, the talk hooks and the cue read them unchanged. missionSteps -> { steps, names:{productId:name}, locVal:{binId:name} }; pickReport builds what the phone sends back:
+  // { v:1, kind:'pick-report', mission, request (R_Request_UU), movement, picks:[{ task, line (M_MovementLine_ID), qty, bin, product }], by, at } - every step once, a step not picked = qty 0. No stock, no ledger op.
+  function missionSteps(file) {
+    var tasks = ((file && file.tasks) || []).filter(function (t) { return t && t.pick; }).slice().sort(function (a, b) { return a.seq - b.seq; }), names = {}, locVal = {};
+    var steps = tasks.map(function (t, i) {
+      var p = t.pick; names[p.product] = p.product_name; locVal[p.bin] = p.bin_name;
+      return { step: i + 1, of: tasks.length, m_locator_id: String(p.bin), rack: null, aisle: null, walk_seq: null, unroutable: false, task: t.id, abl: p.abl || null,   // abl: HQ's ABL label rides in the file (PHONE MEMORY GUARD 2)
+               line: { line: p.line_no, m_movementline_id: p.line, m_product_id: p.product, qty: p.qty, m_locator_id: p.bin, m_locatorto_id: p.to } };
+    });
+    return { steps: steps, names: names, locVal: locVal };
+  }
+  function pickReport(file, steps, done, o) {
+    o = o || {};
+    return { v: 1, kind: 'pick-report', mission: file.mission.id, request: file.mission.request, movement: file.mission.movement ? file.mission.movement.id : null, c_project_id: file.mission.c_project_id || null, by: o.by || null, at: o.at,   /* the record the pick serves: an Inventory Move or a Project (Issue to Project) */
+      picks: steps.map(function (s, i) { var d = done[i]; return { task: s.task, line: s.line.m_movementline_id, qty: d && !d.skipped ? Number(d.qty) : 0, bin: s.m_locator_id, product: s.line.m_product_id }; }) };
+  }
+
+  // ── LOCATOR OVERLAY (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "QR SIGNPOST" (d), WAREHOUSE STREAM item 4) — PURE ──
+  // realLevel(locatorRow) -> the Level a locator REALLY carries, else null. iDempiere M_Locator X/Y/Z = Aisle/Bin/Level (org.adempiere.base I_M_Locator.java L200-235); the GardenWorld seed fills them
+  //   with the locator's own name or '0','0','0' (measured 2026-12-09) - neither is a level (NL rule 4: never invented).
+  function realLevel(loc) {
+    if (!loc) return null; var x = String(loc.x == null ? '' : loc.x).trim(), y = String(loc.y == null ? '' : loc.y).trim(), z = String(loc.z == null ? '' : loc.z).trim();
+    if (!z || z === String(loc.value == null ? '' : loc.value).trim() || (x === '0' && y === '0' && z === '0')) return null;
+    return z;
+  }
+  // ablOf(tree, locId, level) -> { aisle, rack, bin, level, label, short } from the compiled warehouse BOM (AISLE_A > RACK_HQ > the bin): label "Aisle A · HQ · 101" (+ " · Level <z>" only when real),
+  //   short "A 101" = Aisle-Bin(-Level), the glasses' 1-3 word strip label (NL rule 11; the rack stays in the phone's label). null for a bin outside the BOM (never guessed).
+  function ablOf(tree, locId, level) {
+    var b = tree && tree.byLocator && tree.byLocator[String(locId)]; if (!b) return null;
+    var aisle = String(b.aisle || '').replace(/^AISLE_/, ''), rack = b.rackRef || String(b.rack || '').replace(/^RACK_/, ''), bin = String(locId), lv = level == null || level === '' ? null : String(level);
+    return { aisle: aisle, rack: rack, bin: bin, level: lv, label: 'Aisle ' + aisle + ' · ' + rack + ' · ' + bin + (lv != null ? ' · Level ' + lv : ''), short: aisle + ' ' + bin + (lv != null ? ' L' + lv : '') };
+  }
+  // overlayAt(steps, idx) -> { before, now, after } = steps[idx-1], steps[idx], steps[idx+1] of the route (null past an end); strip(ov) -> the glasses' flat row [before ✓] — [NOW] — [after]
+  function overlayAt(steps, idx) { var S = steps || []; return { before: idx > 0 ? S[idx - 1] || null : null, now: S[idx] || null, after: S[idx + 1] || null }; }
+  function stripOf(ov) {
+    return ['before', 'now', 'after'].map(function (k) { var st = ov && ov[k]; return st ? { at: k, bin: String(st.m_locator_id), label: (st.abl && st.abl.short) || String(st.m_locator_id), done: k === 'before' } : null; }).filter(Boolean);
+  }
+
+  // ── scanClass(raw, targetId, knownBins) — QR SIGNPOST rules 2-3 + W-QR-ANCHOR Q8 (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "QR SIGNPOST"), the pick walk's scan gate decision, PURE ──
+  // A label's payload is an id the model already knows: a bin's printed m_locator_id (optionally 'WH:<id>'; guid == m_locator_id, the walk's data gate). Anything else - a URL, a script, junk,
+  // a 10 kB string, a known id with a suffix - is REFUSED before it is used for anything: the caller never follows, fetches or writes it. knownBins = {id: ...} (the model's bins).
+  //   -> { kind: 'target', code } the current step's bin (= the confirm) · { kind: 'anchor', code } another known bin (the anchor moves, nothing is posted) · { kind: 'refused', why } (too-long | not-an-id | unknown)
+  var SCAN_MAX = 64;
+  function scanClass(raw, targetId, knownBins) {
+    var s = raw == null ? '' : String(raw);
+    if (s.length > SCAN_MAX) return { kind: 'refused', why: 'too-long' };
+    var code = s.trim().replace(/^WH:/i, '');
+    if (!/^[0-9]{1,12}$/.test(code)) return { kind: 'refused', why: 'not-an-id' };
+    if (code === String(targetId)) return { kind: 'target', code: code };
+    if (knownBins && Object.prototype.hasOwnProperty.call(knownBins, code)) return { kind: 'anchor', code: code };
+    return { kind: 'refused', why: 'unknown' };
+  }
+
+  return { treeFromBom: treeFromBom, route: route, missionSteps: missionSteps, pickReport: pickReport, scanClass: scanClass, realLevel: realLevel, ablOf: ablOf, overlayAt: overlayAt, stripOf: stripOf,
            openPosDocsFromOps: openPosDocsFromOps };
 });

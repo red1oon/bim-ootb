@@ -1036,3 +1036,14 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001254,tm_swapped,Swapped: {first} now before {second},I
 1001255,tm_swap_clamped,{task} held back by {by},I
 1001256,tm_swap_with,⇄ Swap places with,I
+1001172,talk_menu_pick,Do you want to start picking?,I
+1001173,pick_prep_done,Pick mission: {n} stop(s) for Inventory Move {doc}.,I
+1001174,pick_prep_err,Pick mission not made: {why},I
+1001175,pick_none_here,No pick mission on this device. Open one from Missions.,I
+1001176,pick_sent,Pick report sent to HQ: {n} of {of} picked.,I
+1001180,pick_scan_or_yes,"Scan the bin, or say yes.",I
+1001181,pick_at_bin,You are at bin {bin}.,I
+1001182,pick_still_out,You are still {n} metres out.,I
+1001183,pick_label_unknown,That label is not in this model.,I
+1001184,pick_abl,Aisle {a} · {r} · {b},I
+1001185,pick_abl_level,Aisle {a} · {r} · {b} · Level {l},I

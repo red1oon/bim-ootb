@@ -4123,4 +4123,48 @@ CPM은 드래그로 생긴 날짜를 읽기만 하며 날짜를 바꾸지 않습
   <value column="MsgText" original="⇄ Swap places with">⇄ Swap places with</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001172" trl="N">
+  <value column="MsgText" original="Do you want to start picking?">Do you want to start picking?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001173" trl="N">
+  <value column="MsgText" original="Pick mission: {n} stop(s) for Inventory Move {doc}.">Pick mission: {n} stop(s) for Inventory Move {doc}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001174" trl="N">
+  <value column="MsgText" original="Pick mission not made: {why}">Pick mission not made: {why}</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001175" trl="N">
+  <value column="MsgText" original="No pick mission on this device. Open one from Missions.">No pick mission on this device. Open one from Missions.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001176" trl="N">
+  <value column="MsgText" original="Pick report sent to HQ: {n} of {of} picked.">Pick report sent to HQ: {n} of {of} picked.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001180" trl="N">
+  <value column="MsgText" original="Scan the bin, or say yes.">Scan the bin, or say yes.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001181" trl="N">
+  <value column="MsgText" original="You are at bin {bin}.">You are at bin {bin}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001182" trl="N">
+  <value column="MsgText" original="You are still {n} metres out.">You are still {n} metres out.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001183" trl="N">
+  <value column="MsgText" original="That label is not in this model.">That label is not in this model.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001184" trl="N">
+  <value column="MsgText" original="Aisle {a} · {r} · {b}">Aisle {a} · {r} · {b}</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001185" trl="N">
+  <value column="MsgText" original="Aisle {a} · {r} · {b} · Level {l}">Aisle {a} · {r} · {b} · Level {l}</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

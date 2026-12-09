@@ -1680,9 +1680,10 @@ function setupPanels(A) {
       // (the Navigate drawer row-builder re-applies the same platform gate).
       { id: 'walk', consequence: 'safe',       name: 'Walk',            platform: 'mobile', pill: false, icon: '<ellipse cx="15" cy="5" rx="3" ry="4"/><ellipse cx="15" cy="11" rx="2" ry="1.5"/><ellipse cx="9" cy="13" rx="3" ry="4"/><ellipse cx="9" cy="19" rx="2" ry="1.5"/>', fn: function() { if (typeof toggleWalkMode === 'function') toggleWalkMode(); }, isActive: function() { return !!A._walkMode; } },
       // SPATIAL_PICKING_SPEC §S-3 — DATA-GATED (the pos-pill showWhen precedent): starts pill:false;
-      // wh_walk.js flips it on + rebuilds ONLY when the loaded model carries locator-GUID bins (§S-1).
+      // the boot gate below (§WH_GATE) flips it on + rebuilds ONLY when the loaded model carries locator-GUID bins (§S-1).
+      // SHARD (prompts/NLP_GUIDED_CATEGORIES.md "SHARD"): the walk's code is the lazy row `warehouse`, loaded by this tap (or the Menu's yes: via='menu', scene.js A._pillRun)
       { id: 'whwalk', consequence: 'final',     name: 'Pick Walk',       pill: false, icon: I.route.svg,
-        fn: function() { if (window.WHWalk) WHWalk.toggle(); },
+        fn: function(via) { A.shard('warehouse', typeof via === 'string' ? via : 'pill').then(function() { WHWalk.toggle(); }).catch(function(e) { console.warn('§SHARD_ERR warehouse ' + e.message); }); },
         isActive: function() { return !!(window.WHWalk && WHWalk.isOpen && WHWalk.isOpen()); },
         children: [ { name: 'Route over locators (walk order)' }, { name: 'Fly-to next bin, FIND-lens depth' }, { name: 'Scan bin QR / type code' }, { name: 'Signed pick group per bin' } ] },
       { id: 'share', consequence: 'final',      name: 'Share',           key: '/', icon: I.share.svg, fn: function() { if (A.quickShare) A.quickShare(); } },
@@ -2831,6 +2832,24 @@ function setupPanels(A) {
         for (var i = 0; i < acts.length; i++) { if (acts[i].id === 'sched4d') acts[i].pill = capable ? undefined : false; }
         _syncSched4dTitle(has);
         console.log('§4D_PILL_GATE capable=' + capable + ' has_schedule=' + has);
+      }, 500);
+    })();
+
+    // SHARD (prompts/NLP_GUIDED_CATEGORIES.md "SHARD", owner 2026-12-09): the warehouse walk's BOOT part is only this data gate — ONE query: the model carries BIN lines in its walk
+    // BOM AND locator-GUID bin elements (the rule wh_walk.js's own gate held, unchanged; SPATIAL_PICKING_SPEC §S-1). It shows the Pick Walk pill; the walk's code (`warehouse` lazy row) loads only on
+    // its tap / a pick mission / the Menu's yes. A._whGate = the answer the shard's init reads (no second query). Same one-shot limitation as the 4D gate above.
+    (function () {
+      var _tries = 0, _poll = setInterval(function () {
+        _tries++;
+        if (!A || !A.db) { if (_tries > 240) clearInterval(_poll); return; }
+        clearInterval(_poll);
+        var bins = 0;
+        try { var r = A.dbQuery("SELECT (SELECT COUNT(*) FROM m_bom_line WHERE role='BIN') * (SELECT COUNT(*) FROM elements_meta WHERE ifc_class='IfcBuildingElementProxy' AND guid GLOB '[0-9]*')"); bins = r.length ? Number(r[0][0]) || 0 : 0; } catch (e) { bins = 0; }   // no m_bom_line table (any non-warehouse model) = 0
+        A._whGate = bins > 0;
+        var acts = window._mainPillActions || [];
+        for (var i = 0; i < acts.length; i++) { if (acts[i].id === 'whwalk') acts[i].pill = A._whGate ? undefined : false; }
+        if (A._whGate && A._buildPill) A._buildPill();
+        console.log('§WH_GATE pill=' + (A._whGate ? 'on' : 'off') + ' (locator-GUID bins ' + (A._whGate ? 'present' : 'absent') + '; the warehouse shard is not loaded until it is asked for)');
       }, 500);
     })();
 
