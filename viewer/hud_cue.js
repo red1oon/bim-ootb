@@ -71,6 +71,15 @@
     var c = T[last]; return Math.hypot(c.x - pose.x, c.y - pose.y) < ARRIVE_M && Math.abs((c.z || 0) - (pose.z || 0)) < REACH_DZ;
   }
   // circular difference of two arrow angles, degrees
+  // PICK (prompts/NLP_GUIDED_CATEGORIES.md "PICK build spec", the arrow): target = the current step's bin (its model centre, guid == m_locator_id), label = the bin name (3 words), pose = the LAST CONFIRMED bin
+  //   (the anchor "check" + "yes" fixed) with the heading given — never the flown camera (wh_walk.js focusStep flies the VIEW to the bin; the view is not the person). o = { step: {bin, binName}, bins: {id: {x,y,z}},
+  //   anchor: id|null, headingDeg } -> { pose, target } | null (no anchor yet, or a bin without a position: no arrow, never a guess)
+  function pickTarget(o) {
+    var B = (o && o.bins) || {}, st = o && o.step, t = st && B[String(st.bin)], a = o && o.anchor != null ? B[String(o.anchor)] : null; if (!t || !a) return null;
+    return { pose: { x: a.x, y: a.y, z: a.z || 0, headingDeg: o.headingDeg || 0, src: 'anchor' }, target: { x: t.x, y: t.y, z: t.z || 0, kind: 'bin', id: String(st.bin), label: words(st.binName || st.bin, 3), mode: 'pick' } };
+  }
+  // the pose a cue is computed from: a target that carries its own pose (the pick anchor) wins over the camera's
+  function cuePose(p, t, mut) { return t && t.pose && mut !== 'camPose' ? t.pose : p; }
   function angDiff(a, b) { return Math.abs(wrap180(a - b)); }
   // the change rule: a first cue, another target / label / pose source, an arrow moved >= EMIT_DEG, a distance moved >= EMIT_M; and ONCE more when the pose has stopped (settled = the inputs
   //   did not change since the previous tick) and the cue still differs from the last emitted one at all, so the hysteresis band never leaves a stale cue on screen
@@ -85,7 +94,7 @@
     return m ? { kind: m[1].toLowerCase(), text: m[2].trim() } : { kind: 'selection', text: String(raw == null ? '' : raw).trim() };
   }
   function distText(m) { return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : (m < 10 ? m.toFixed(1) : String(Math.round(m))) + ' m'; }
-  var api = { routeTarget: routeTarget, advanceIdx: advanceIdx, stepWords: stepWords, arrivedAt: arrivedAt, ARRIVE_M: ARRIVE_M, REACH_M: REACH_M, REACH_DZ: REACH_DZ, cueOf: cueOf, nearestIndex: nearestIndex, classLabel: classLabel, chooseTarget: chooseTarget, wrap180: wrap180, bearingDeg: bearingDeg, shouldEmit: shouldEmit, splitLabel: splitLabel, distText: distText, EMIT_DEG: EMIT_DEG, EMIT_M: EMIT_M, TICK_MS: TICK_MS };
+  var api = { pickTarget: pickTarget, cuePose: cuePose, routeTarget: routeTarget, advanceIdx: advanceIdx, stepWords: stepWords, arrivedAt: arrivedAt, ARRIVE_M: ARRIVE_M, REACH_M: REACH_M, REACH_DZ: REACH_DZ, cueOf: cueOf, nearestIndex: nearestIndex, classLabel: classLabel, chooseTarget: chooseTarget, wrap180: wrap180, bearingDeg: bearingDeg, shouldEmit: shouldEmit, splitLabel: splitLabel, distText: distText, EMIT_DEG: EMIT_DEG, EMIT_M: EMIT_M, TICK_MS: TICK_MS };
 
   function setupHudCue(A) {
     if (A.hudCue) return;
@@ -130,6 +139,7 @@
       return clsMemo[id];
     }
     function target(p) {
+      var pk = A._pickCue ? A._pickCue() : null; if (pk) return pickTarget({ step: pk.step, bins: pk.bins, anchor: pk.anchor, headingDeg: p.headingDeg });   // PICK: the bin from the last confirmed bin (null = no anchor yet: no arrow)
       var wt = A._walkThere;   // Step 1d: a route is being walked -> the next door of the route (then the clash pair), whatever is selected
       if (wt && wt.steps && p.src === 'walk') { var prev = wt.idx | 0, rt = routeTarget({ pose: p, steps: wt.steps, idx: wt.idx }); if (rt) { wt.idx = rt.idx;
         if (rt.idx > prev) { var said = stepWords(wt.steps, prev, rt.idx); console.log('§WALK_THERE_SAY from=' + prev + ' to=' + rt.idx + ' lines=' + said.length); if (said.length && A._walkThereStep) A._walkThereStep(said); }   // P3: the steps in between, spoken
@@ -154,7 +164,7 @@
     // one pass: read pose + selection, compute, emit only on change
     function tick() {
       ticks++;
-      var p = pose(), t = p && target(p), c = t ? cueOf({ pose: p, target: t }) : null, key = t ? [p.x, p.y, p.z, p.headingDeg, t.x, t.y, t.z].map(function (v) { return v.toFixed(3); }).join() : '', settled = !!key && key === lastKey; lastKey = key;
+      var p0 = pose(), t0 = p0 && target(p0), p = cuePose(p0, t0), t = t0 && t0.pose ? t0.target : t0, c = t ? cueOf({ pose: p, target: t }) : null, key = t ? [p.x, p.y, p.z, p.headingDeg, t.x, t.y, t.z].map(function (v) { return v.toFixed(3); }).join() : '', settled = !!key && key === lastKey; lastKey = key;
       if (!c) { if (last) { last = null; paint(null); console.log('§HUD_CUE none (no selection)'); } return last; }
       if (!shouldEmit(last, c, settled)) return last;
       last = c; emits++; paint(c);

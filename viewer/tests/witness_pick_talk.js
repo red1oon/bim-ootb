@@ -12,13 +12,16 @@
 //   K3 yes at the target -> scanInput ONCE via=voice-check with the target, then "<qty> picked?" · K4 yes at another bin -> 0 gate calls, 0 commits, the anchor moved, the target unchanged
 //   K5 qty no x2 -> committed == qty-2, never > qty · K6 all done -> "All <n> picked." + "Shipment completed." only when docStatus == CO (both branches run) · K7 the walking list holds no bin word
 //   K8 picking quiet: 6 silence clocks pass, no silence line, the mic on, "silence held reason=picking" once
-//   MUTS targetAlone -> K2 · stopKeepsRound (a stopped round leaves "check" unheard) -> K2 · postOffTarget -> K4 · overPick -> K5 · pickSilence -> K8 (each must FAIL)
-// VERDICT: §W-PICK-TALK checks=<n> fail=<n> red=<k>/5 steps=<n> bins=<n> verdict=PASS|FAIL|INCONCLUSIVE
+//   K9 the arrow (viewer/hud_cue.js pickTarget + cuePose + cueOf): target = the step's bin, label = its name (3 words), distance = anchor -> bin over the model's own centres, the camera (flown to the bin)
+//     never the pose; no anchor yet -> no arrow
+//   MUTS targetAlone -> K2 · stopKeepsRound (a stopped round leaves "check" unheard) -> K2 · postOffTarget -> K4 · overPick -> K5 · pickSilence -> K8 · camPose (the camera taken as the person) -> K9 (each must FAIL)
+// VERDICT: §W-PICK-TALK checks=<n> fail=<n> red=<k>/6 steps=<n> bins=<n> verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os');
 const ROOT = path.resolve(__dirname, '../..');
 const V = require(path.join(ROOT, 'nl/voice.js'));
 const WHRoute = require(path.join(ROOT, 'viewer/wh_route.js'));
+const HC = require(path.join(ROOT, 'viewer/hud_cue.js'));
 const FTsrc = fs.readFileSync(path.join(ROOT, 'viewer/find_talk.js'), 'utf8');
 const loadFT = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, exports: m.exports, require: p => require(path.resolve(ROOT, 'viewer', p)), console, Math, String, Date, JSON, Object, Array, Number, RegExp, Promise }); return m.exports; };
 const LOG = path.join(__dirname, 'witness_pick_talk.log'), out = []; const S = m => { out.push(m); console.log(m); };
@@ -107,6 +110,12 @@ async function quiet(FT, D, mut) {
   const R = { silences: r.page.said.filter(x => x === SILENCE).length, off: r.page.states.slice(s0).some(e => e.kind === 'mic-off'), phase: r.v.state().phase, held: r.page.logs.filter(l => /§NL_VOICE silence held reason=picking/.test(l)).length };
   r.v.stop(); return R;
 }
+function arrow(D, mut) {   // the cue the phone / glasses would show at step 2 (target 101) after "yes" at bin 102, while the view has been FLOWN to the target bin (focusStep)
+  const step = { bin: String(D.steps[1].m_locator_id), binName: D.locVal[String(D.steps[1].m_locator_id)] }, cam = Object.assign({ headingDeg: 0, src: 'walk' }, D.bins[step.bin]);
+  const t0 = HC.pickTarget({ step, bins: D.bins, anchor: '102', headingDeg: 0 }), p = HC.cuePose(cam, t0, mut), c = t0 ? HC.cueOf({ pose: p, target: t0.target }) : null;
+  const a = D.bins['102'], b = D.bins[step.bin], want = Math.round(Math.hypot(b.x - a.x, b.y - a.y) * 10) / 10;
+  return { c, want, none: HC.pickTarget({ step, bins: D.bins, anchor: null, headingDeg: 0 }), name: step.binName };
+}
 function judges(D) {
   const st = D.steps, lineOf = i => 'Bin ' + D.locVal[String(st[i].m_locator_id)] + '. ' + st[i].line.qty + ' ' + D.names[st[i].line.m_product_id] + '.';
   return {
@@ -119,6 +128,7 @@ function judges(D) {
     K5: R => { const q = Number(st[1].line.qty), want = [q, q - 1, q - 2].map(n => n + ' picked?'); return [JSON.stringify(R.k5.asked) === JSON.stringify(want) && R.k5.commit && R.k5.commit.q === q - 2 && R.commits.every(c => c.q <= c.of && c.q >= 1), 'asked ' + JSON.stringify(R.k5.asked) + ' committed ' + JSON.stringify(R.k5.commit) + ' all ' + JSON.stringify(R.commits.map(c => c.q + '/' + c.of))]; },
     K6: (R, Rdr) => { const a = 'All ' + R.k6.n + ' picked. Shipment completed.', b = 'All ' + Rdr.k6.n + ' picked.'; return [R.k6.status === 'CO' && R.k6.last === a && Rdr.k6.status === 'DR' && Rdr.k6.last === b, 'CO: ' + JSON.stringify(R.k6.last) + ' · DR: ' + JSON.stringify(Rdr.k6.last)]; },
     K7: R => { const bad = hasBinWord(D, R.walkPhr); return [R.walkPhr.indexOf('check') >= 0 && !bad.length, 'walking list n=' + R.walkPhr.length + ' check=' + (R.walkPhr.indexOf('check') >= 0) + ' bin words ' + JSON.stringify(bad)]; },
+    K9: X => { const w3 = String(X.name).split(/\s+/).slice(0, 3).join(' '); return [!!X.c && X.c.distanceM === X.want && X.want > 0 && X.c.label === w3 && X.c.pose === 'anchor' && X.c.target.kind === 'bin' && X.none === null, 'cue ' + JSON.stringify(X.c && { d: X.c.distanceM, label: X.c.label, pose: X.c.pose, id: X.c.target.id }) + ' want d=' + X.want + ' label=' + JSON.stringify(w3) + ' · no anchor -> ' + JSON.stringify(X.none)]; },
     K8: Q => [Q.silences === 0 && !Q.off && Q.phase === 'listening' && Q.held === 1, JSON.stringify(Q)] };
 }
 (async () => {
@@ -129,12 +139,12 @@ function judges(D) {
     if (D.steps.length < 3 || Object.keys(D.bins).length < 3 || D.steps.some(s => s.unroutable)) { vac = true; S('§W-PICK-TALK VACUOUS the route has too few steps / bins to judge'); }
     const R = await scenario(FT, D, null, 'CO'), Rdr = await scenario(FT, D, null, 'DR'), Q = await quiet(FT, D, null);
     R.logs.slice(0, 12).forEach(l => S('  ' + l));
-    for (const k of Object.keys(J)) { let v; try { v = k === 'K6' ? J[k](R, Rdr) : k === 'K8' ? J[k](Q) : J[k](R); } catch (e) { v = [false, 'not judged: ' + e.message]; } ck(k, v[0], v[1]); }
-    for (const [mut, k] of [['targetAlone', 'K2'], ['stopKeepsRound', 'K2'], ['postOffTarget', 'K4'], ['overPick', 'K5'], ['pickSilence', 'K8']]) {
-      let v; try { const M = k === 'K8' ? await quiet(loadFT(FTsrc), D, mut) : await scenario(loadFT(FTsrc), D, mut, 'CO'); v = J[k](M); } catch (e) { v = [false, 'threw ' + e.message]; }
+    for (const k of Object.keys(J)) { let v; try { v = k === 'K6' ? J[k](R, Rdr) : k === 'K8' ? J[k](Q) : k === 'K9' ? J[k](arrow(D, null)) : J[k](R); } catch (e) { v = [false, 'not judged: ' + e.message]; } ck(k, v[0], v[1]); }
+    for (const [mut, k] of [['targetAlone', 'K2'], ['stopKeepsRound', 'K2'], ['postOffTarget', 'K4'], ['overPick', 'K5'], ['pickSilence', 'K8'], ['camPose', 'K9']]) {
+      let v; try { if (k === 'K9') { v = J.K9(arrow(D, mut)); if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]); continue; } const M = k === 'K8' ? await quiet(loadFT(FTsrc), D, mut) : await scenario(loadFT(FTsrc), D, mut, 'CO'); v = J[k](M); } catch (e) { v = [false, 'threw ' + e.message]; }
       if (!v[0]) red++; S('RED ' + mut + ' ' + k + ' ' + (!v[0] ? 'caught' : 'NOT CAUGHT') + ' :: ' + v[1]);
     }
   } catch (e) { S('§WITNESS_ERR ' + e.stack); fail++; }
-  S('§W-PICK-TALK checks=' + checks + ' fail=' + fail + ' red=' + red + '/5 steps=' + (D ? D.steps.length : 0) + ' bins=' + (D ? Object.keys(D.bins).length : 0) + ' verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 5 ? 'FAIL' : 'PASS'));
+  S('§W-PICK-TALK checks=' + checks + ' fail=' + fail + ' red=' + red + '/6 steps=' + (D ? D.steps.length : 0) + ' bins=' + (D ? Object.keys(D.bins).length : 0) + ' verdict=' + (vac || !checks ? 'INCONCLUSIVE' : fail || red < 6 ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(0);
 })();
