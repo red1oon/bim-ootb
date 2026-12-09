@@ -612,6 +612,49 @@
    ],
    "used_by": "dxf2defaults (selects the building-type overrides)"
   },
+  "building.country": {
+   "element": "Building",
+   "value": "",
+   "unit": "text",
+   "kind": "guess",
+   "basis": "the country whose codes and practice the building follows; empty = the building type's (a person states it: @DEFAULT=building.country,Germany)",
+   "options": [
+    "Germany"
+   ],
+   "used_by": "dxf2defaults (selects the layered defaults, §D118)"
+  },
+  "building.use": {
+   "element": "Building",
+   "value": "",
+   "unit": "text",
+   "kind": "guess",
+   "basis": "what the building is used for (= IFC Pset_BuildingCommon.OccupancyType); empty = the building type's (@DEFAULT=building.use,dwelling)",
+   "options": [
+    "dwelling",
+    "agricultural_shed"
+   ],
+   "used_by": "dxf2defaults (selects the layered defaults, §D118)"
+  },
+  "building.construction": {
+   "element": "Building",
+   "value": "",
+   "unit": "text",
+   "kind": "guess",
+   "basis": "the way of building (e.g. prefab timber); empty = the building type's (@DEFAULT=building.construction,prefab_timber)",
+   "options": [
+    "prefab_timber"
+   ],
+   "used_by": "dxf2defaults (selects the layered defaults, §D118)"
+  },
+  "building.style": {
+   "element": "Building",
+   "value": "",
+   "unit": "text",
+   "kind": "guess",
+   "basis": "a builder or catalogue whose habits fill what its drawings leave out; empty = none (@DEFAULT=building.style,<maker>)",
+   "options": [],
+   "used_by": "dxf2defaults (selects the layered defaults, §D118)"
+  },
   "synth.column.belowgrade.size": {
    "element": "IfcColumn",
    "value": 0,
@@ -1291,14 +1334,212 @@
     ]
   }
  },
+ "facets": {
+  "country": [
+   {
+    "value": "Germany",
+    "about": "German building codes and practice (DIN doors / windows / stairs, Landesbauordnung room heights)"
+   }
+  ],
+  "use": [
+   {
+    "value": "dwelling",
+    "about": "a home (IFC OccupancyType of a house): room heights, loads, sills, door widths of dwellings"
+   },
+   {
+    "value": "agricultural_shed",
+    "about": "a poultry / livestock shed: open-sided or tunnel-ventilated, its door and overhang guides"
+   }
+  ],
+  "construction": [
+   {
+    "value": "prefab_timber",
+    "about": "prefabricated timber frame (Fertighaus): no value is evidenced as prefab-specific yet (§D118.4), so it carries none"
+   }
+  ],
+  "style": []
+ },
+ "layered": [
+  {
+   "key": "roof.slope_deg",
+   "value": 22,
+   "when": {
+    "country": "Germany",
+    "use": "dwelling"
+   },
+   "basis": "German single-family house: the pitch the maker's own catalogue prints most often - Hartl Haus house pages, 63 of 72 houses print it: 22 deg x34, 24 x7, 25 x5, 38 x5, 35 x4, 20 x3, 30 x2 (flat roofs 2 deg x3). One maker, so a convention of that catalogue, not a norm; used only when no gable or section gives the slope",
+   "kind": "measured",
+   "n": 2,
+   "sources": [
+    "Hartl Haus catalogue",
+    "Bien-Zenker catalogue"
+   ]
+  },
+  {
+   "key": "synth.roof.overhang",
+   "value": 0.5,
+   "when": {
+    "country": "Germany",
+    "use": "dwelling"
+   },
+   "basis": "German single-family house: eave overhang usually 40-50 cm (forum practice, no norm found); the DE-1 section A-A: the printed -30 is the eave end 30 cm below the roof line (22 deg) = a run of 0.74 m, measured 0.77 m to the rafter end; that drawing states its own run in the roof outline (section L51)",
+   "kind": "convention",
+   "n": 1,
+   "sources": [
+    "bau.de forum",
+    "DE-1"
+   ]
+  },
+  {
+   "key": "wall.height",
+   "value": 2.63,
+   "when": {
+    "country": "Germany",
+    "use": "dwelling"
+   },
+   "basis": "nearest occurrence: DE-1, the German scanned Werkplan: its ground-floor walls run 0 to 2.63 m under the slab (section A-A, measured). Used only when no elevation or section states the wall; the drawing's own value wins. Norm check: clear room height >= 2.40 m in most Landesbauordnungen",
+   "kind": "measured",
+   "n": 1,
+   "sources": [
+    "DE-1"
+   ]
+  },
+  {
+   "key": "synth.slab.thickness",
+   "value": 0.225,
+   "when": {
+    "country": "Germany",
+    "use": "dwelling"
+   },
+   "basis": "nearest occurrence: DE-1 section A-A, slab 225 mm (raster_section: slab line pair with hatch between, measured)",
+   "kind": "measured",
+   "n": 1,
+   "sources": [
+    "DE-1"
+   ]
+  },
+  {
+   "key": "synth.gable.window.width",
+   "value": 0.47,
+   "when": {
+    "country": "Germany",
+    "use": "dwelling"
+   },
+   "basis": "nearest occurrence: DE-1 east and west elevations each show one small box in the gable, 0.47 m wide (measured 0.47 / 0.47), centred on the gable axis",
+   "kind": "measured",
+   "n": 1,
+   "sources": [
+    "DE-1"
+   ]
+  },
+  {
+   "key": "synth.gable.window.height",
+   "value": 0.56,
+   "when": {
+    "country": "Germany",
+    "use": "dwelling"
+   },
+   "basis": "nearest occurrence: DE-1 east and west elevations: 0.57 / 0.55 m high (measured)",
+   "kind": "measured",
+   "n": 1,
+   "sources": [
+    "DE-1"
+   ]
+  },
+  {
+   "key": "synth.gable.window.below_ridge",
+   "value": 0.45,
+   "when": {
+    "country": "Germany",
+    "use": "dwelling"
+   },
+   "basis": "nearest occurrence: DE-1 east and west elevations: the box's top edge hangs 0.47 / 0.37 m below the ridge (measured; the chimney top taken as ridge + 0.40 m)",
+   "kind": "measured",
+   "n": 1,
+   "sources": [
+    "DE-1"
+   ]
+  },
+  {
+   "key": "door.height",
+   "value": 1.83,
+   "when": {
+    "use": "agricultural_shed"
+   },
+   "basis": "Farming Shed: preferred door 6 x 2.5 ft opening outward (TNAU)",
+   "kind": "convention",
+   "n": 1,
+   "sources": [
+    "TNAU poultry house construction"
+   ]
+  },
+  {
+   "key": "door.width",
+   "value": 0.762,
+   "when": {
+    "use": "agricultural_shed"
+   },
+   "basis": "Farming Shed: preferred door 6 x 2.5 ft (TNAU)",
+   "kind": "convention",
+   "n": 1,
+   "sources": [
+    "TNAU poultry house construction"
+   ]
+  },
+  {
+   "key": "synth.roof.overhang",
+   "value": 1.0668,
+   "when": {
+    "use": "agricultural_shed"
+   },
+   "basis": "Farming Shed: roof overhang at least 3.5 ft to keep rain out (TNAU)",
+   "kind": "convention",
+   "n": 1,
+   "sources": [
+    "TNAU poultry house construction"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "label": "DE-1",
+   "url": "https://github.com/red1oon/bim-ootb/tree/main/samples/german_house_scan",
+   "confidence": "one house (a scanned German Werkplan, 200 dpi; the sanitised sheets are public, the scan is private): measured, n = 1"
+  },
+  {
+   "label": "Hartl Haus catalogue",
+   "url": "https://www.hartlhaus.de/alle-hauser.html",
+   "confidence": "medium for that catalogue (printed values, 63 of 72 houses), one maker only"
+  },
+  {
+   "label": "Bien-Zenker catalogue",
+   "url": "https://www.bien-zenker.de/haeuser/",
+   "confidence": "medium for that catalogue: Dachneigung printed on the house pages, 22 deg is the mode on 8 of 20 Satteldach pages (PDF2BIM_VECTOR_PROBE.md §82.0b), one maker"
+  },
+  {
+   "label": "bau.de forum",
+   "url": "https://bau.de/forum/dach/11067.php",
+   "confidence": "low (forum practice: Traufe ca. 40-50 cm; no DIN or Landesbauordnung minimum was found)"
+  },
+  {
+   "label": "TNAU poultry house construction",
+   "url": "https://agritech.tnau.ac.in/expert_system/poultry/Poultry%20House%20Construction.html",
+   "confidence": "medium (India, general tropical)"
+  }
+ ],
  "building_types": {
   "General": {
    "about": "no type-specific overrides: the base defaults apply",
-   "sources": [],
-   "overrides": {}
+   "facets": {},
+   "sources": []
   },
   "German Einfamilienhaus": {
    "about": "German single-family house, timber frame / prefab, gable or hip roof: CONVENTION defaults for the dimensions a floor plan, a section sheet or a catalogue page does not state (DE-1 and the 72 Hartl Haus pages measured: form + pitch are printed, eave height, ridge height and overhang are not). Every value is a guess the editor or an @DEFAULT in the drawing set overrides; the drawing's own stated value always wins.",
+   "facets": {
+    "country": "Germany",
+    "use": "dwelling",
+    "construction": "prefab_timber"
+   },
    "sources": [
     {
      "label": "bau.de forum, Dachueberstand optimal planen (practice: Ortgang ca. 25-30 cm, Traufe ca. 40-50 cm)",
@@ -1315,40 +1556,13 @@
      "url": "https://www.hartlhaus.de/alle-hauser.html",
      "confidence": "medium for that catalogue (printed values, 63 of 72 houses), one maker only"
     }
-   ],
-   "overrides": {
-    "wall.height": {
-     "value": 2.63,
-     "basis": "nearest occurrence: DE-1, the German scanned Werkplan: its ground-floor walls run 0 to 2.63 m under the slab (section A-A, measured). Used only when no elevation or section states the wall; the drawing's own value wins. Norm check: clear room height >= 2.40 m in most Landesbauordnungen"
-    },
-    "synth.slab.thickness": {
-     "value": 0.225,
-     "basis": "nearest occurrence: DE-1 section A-A, slab 225 mm (raster_section: slab line pair with hatch between, measured)"
-    },
-    "synth.gable.window.width": {
-     "value": 0.47,
-     "basis": "nearest occurrence: DE-1 east and west elevations each show one small box in the gable, 0.47 m wide (measured 0.47 / 0.47), centred on the gable axis"
-    },
-    "synth.gable.window.height": {
-     "value": 0.56,
-     "basis": "nearest occurrence: DE-1 east and west elevations: 0.57 / 0.55 m high (measured)"
-    },
-    "synth.gable.window.below_ridge": {
-     "value": 0.45,
-     "basis": "nearest occurrence: DE-1 east and west elevations: the box's top edge hangs 0.47 / 0.37 m below the ridge (measured; the chimney top taken as ridge + 0.40 m)"
-    },
-    "roof.slope_deg": {
-     "value": 22,
-     "basis": "German single-family house: the pitch the maker's own catalogue prints most often - Hartl Haus house pages, 63 of 72 houses print it: 22 deg x34, 24 x7, 25 x5, 38 x5, 35 x4, 20 x3, 30 x2 (flat roofs 2 deg x3). One maker, so a convention of that catalogue, not a norm; used only when no gable or section gives the slope"
-    },
-    "synth.roof.overhang": {
-     "value": 0.5,
-     "basis": "German single-family house: eave overhang usually 40-50 cm (forum practice, no norm found); the DE-1 section A-A: the printed -30 is the eave end 30 cm below the roof line (22 deg) = a run of 0.74 m, measured 0.77 m to the rafter end; that drawing states its own run in the roof outline (section L51)"
-    }
-   }
+   ]
   },
   "Farming Shed": {
    "about": "poultry / livestock sheds: open-sided or tunnel-ventilated houses with brick low walls, wire net above, gable-end fans, evaporative pads, outward-opening doors. Bangladesh broiler houses are 'open sided natural house' with cross-ventilation through wire net (SAU lecture); wide tunnel houses add end fans and pads.",
+   "facets": {
+    "use": "agricultural_shed"
+   },
    "sources": [
     {
      "label": "TNAU poultry house construction",
@@ -1361,20 +1575,6 @@
      "confidence": "medium (Bangladesh, no dimensions)"
     }
    ],
-   "overrides": {
-    "door.height": {
-     "value": 1.83,
-     "basis": "Farming Shed: preferred door 6 x 2.5 ft opening outward (TNAU)"
-    },
-    "door.width": {
-     "value": 0.762,
-     "basis": "Farming Shed: preferred door 6 x 2.5 ft (TNAU)"
-    },
-    "synth.roof.overhang": {
-     "value": 1.0668,
-     "basis": "Farming Shed: roof overhang at least 3.5 ft to keep rain out (TNAU)"
-    }
-   },
    "edits": {
     "bay_repeat": {
      "axis": "grid-long",

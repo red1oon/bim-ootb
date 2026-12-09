@@ -142,6 +142,8 @@
     return { files: out, report: rep };
   }
 
+  // §L55 falsifier switch: DXF_NO_PLANONLY=1 (env / page global) = the refusals as before the plan-only path
+  function noPlanOnly() { return (typeof process === 'object' && process.env && process.env.DXF_NO_PLANONLY === '1') || (typeof self !== 'undefined' && self.DXF_NO_PLANONLY); }
   // ---- R1-R4 sheet roles from DXF2BIM-MARK markings only ----
   function readSheet(name, text, hashHex, opts) {
     var dxf = parse(text), marks = MK.readMarks(dxf.entities), de = MK.describe(marks), d = de.desc, synth = null, shaIn = text;
@@ -164,7 +166,8 @@
     else if (other.length) sh.why = other.join('; ');
     else if (d.view === 'PLAN' && typeof d.level === 'number' && !missing.length) { sh.role = 'plan'; sh.level = d.level; }
     else if (d.view === 'ELEV' && (d.face || d.plane !== undefined) && !missing.length) { sh.role = 'elev'; sh.face = d.face; }
-    else if (d.view === 'ROOF' && typeof d.roof === 'number' && !missing.length) { sh.role = 'roof'; sh.roofZ = d.roof; }   // BIMCompiler #182 (lane L2.3 D1): @VIEW=ROOF + @LEVEL + @ROOF
+    else if (d.view === 'ROOF' && typeof d.roof === 'number' && !missing.length) { sh.role = 'roof'; sh.roofZ = d.roof; }
+    else if (d.view === 'ROOF' && typeof d.pitch === 'number' && missing.length && missing.every(function (k) { return k === 'LEVEL' || k === 'ROOF'; }) && !noPlanOnly()) { sh.role = 'roof'; sh.roofZ = null; sh.heightsUnstated = missing.slice(); }   // §L55 a roof sheet stating only its pitch: heights derived (plan-only set)   // BIMCompiler #182 (lane L2.3 D1): @VIEW=ROOF + @LEVEL + @ROOF
     else if (d.view === 'SECTION' && d.cut && !missing.length) { sh.role = 'section'; sh.cut = d.cut; }
     else if (d.view === 'DRAWING' && !missing.length) { sh.role = 'drawing'; }   // §F7: a drawing issued for reading (the view at the plane): listed, never converted   // §L3.3 R5: @VIEW=SECTION (NEED SET,VIEW,UNITS,HAXIS,CUT + GRIDH, Z)
     else sh.why = 'markings name no role (view=' + d.view + (missing.length ? ', missing ' + missing.join(',') : '') + ')';
@@ -264,13 +267,17 @@
     ((sheets.scopeReport && sheets.scopeReport.blocking) || []).forEach(function (b) { refused.push({ sheet: b.sheet, reason: b.code + ': ' + b.message }); });   // §L6
     var n = function (r) { return sheets.filter(function (s) { return s.role === r; }).length; };
     if (!n('plan')) refused.push({ sheet: '(set)', reason: 'no storey plan (@VIEW=PLAN + @LEVEL)' });
-    if (!n('elev')) refused.push({ sheet: '(set)', reason: 'no elevation (@VIEW=ELEV + @FACE)' });
-    if (n('roof') !== 1) refused.push({ sheet: '(set)', reason: 'roof plans=' + n('roof') + ' (need exactly 1: @VIEW=ROOF + @LEVEL + @ROOF)' });
+    // §L55 a PLAN-ONLY set: plans + one roof sheet stating its pitch, no elevation at all: every height is a yellow default (wall.height, window / door defaults, a derived ridge)
+    var roofs = sheets.filter(function (s) { return s.role === 'roof'; }), planOnly = !noPlanOnly() && !n('elev') && n('plan') > 0 && roofs.length === 1 && typeof roofs[0].desc.pitch === 'number';
+    if (!n('elev') && !planOnly) refused.push({ sheet: '(set)', reason: 'no elevation (@VIEW=ELEV + @FACE)' });
+    roofs.forEach(function (s) { if (s.roofZ === null && !planOnly) refused.push({ sheet: s.name, reason: 'markings name no role (view=ROOF, missing ' + s.heightsUnstated.join(',') + ')' }); });
+    if (roofs.filter(function (s) { return s.roofZ !== null || planOnly; }).length !== 1) refused.push({ sheet: '(set)', reason: 'roof plans=' + roofs.filter(function (s) { return s.roofZ !== null; }).length + ' (need exactly 1: @VIEW=ROOF + @LEVEL + @ROOF)' });
     var lv = {}; sheets.filter(function (s) { return s.role === 'plan'; }).forEach(function (s) { if (lv[s.level]) refused.push({ sheet: s.name, reason: 'two plans at @LEVEL=' + s.level }); lv[s.level] = 1; });
     var fc = {}; sheets.filter(function (s) { return s.role === 'elev'; }).forEach(function (s) { if (!s.face) return; if (fc[s.face]) refused.push({ sheet: s.name, reason: 'two elevations on @FACE=' + s.face }); fc[s.face] = 1; });
     if (n('section') > 1) refused.push({ sheet: '(set)', reason: 'sections=' + n('section') + ' (at most 1: @VIEW=SECTION)' });
     var so = n('elev') ? setOf(sheets) : null;
-    if (userSet) return { ok: refused.length === 0, refused: refused, set: userSet, setFrom: 'user', evidence: so ? so.name : null };
+    if (userSet) return { ok: refused.length === 0, refused: refused, set: userSet, setFrom: 'user', evidence: so ? so.name : null, planOnly: planOnly };
+    if (planOnly) return { ok: refused.length === 0, refused: refused, set: 'STD', setFrom: 'plan-only', planOnly: true };   // §L55 item 0: no elevation to weigh, the STD layer set
     if (so && !so.name) refused.push({ sheet: '(set)', reason: 'layer set ambiguous: elevation-wall layers ' + so.layers.join(', ') + ' fit ' + (so.fits.join('+') || 'none') + ' on every elevation' });
     return { ok: refused.length === 0, refused: refused, set: so ? so.name : null, setFrom: 'evidence' };
   }
@@ -357,7 +364,15 @@
     var plans = sheets.filter(function (s) { return s.role === 'plan'; }).sort(function (a, b) { return a.level - b.level; });
     var roofSh = sheets.filter(function (s) { return s.role === 'roof'; })[0], sectSh = sheets.filter(function (s) { return s.role === 'section'; })[0] || null;
     var elevSh = sheets.filter(function (s) { return s.role === 'elev'; }).sort(function (a, b) { return FACE_ORDER.indexOf(a.face) - FACE_ORDER.indexOf(b.face); });
-    var R = { gaps: [], refused: null, set: g.set, setFrom: g.setFrom };
+    var R = { gaps: [], refused: null, set: g.set, setFrom: g.setFrom, planOnly: !!g.planOnly };
+    // §L55 a plan-only set: the heights nothing states, from the ONE resolver (drawing @DEFAULT > editor > building type layer > base), each listed yellow
+    var PO = null;
+    if (g.planOnly) {
+      var DFp = L.DF || (typeof self !== 'undefined' ? self.Dxf2Defaults : null);
+      if (!DFp) return refuse('(set)', 'a plan-only set needs dxf2defaults.js (not loaded)');
+      var pdf = DFp.create(opts.defaultsRef || L.REF, sheets, opts.choices || {});
+      PO = { df: pdf, used: {}, wall: pdf.num('wall.height'), sill: pdf.num('window.sill'), win: pdf.num('window.height'), door: pdf.num('door.height'), slab: pdf.num('synth.slab.thickness') };
+    }
     var refuse = function (sheet, reason) { R.refused = (R.refused || []).concat([{ sheet: sheet, reason: reason }]); return R; };
     var base = plans[0].desc;
     var elevs = [];
@@ -377,9 +392,10 @@
       st.levelDrawn = allRects.filter(function (r) { return Math.abs(r.z0 - st.level) <= CFG.elev_tol; }).map(function (r) { return r.handle; });
       // §L1.27: a level is also drawn by a level datum line of an elevation (it states nothing about wall bases: heights still come from rectangles that start at the level, or @WALLTOP)
       st.levelDatum = allDatum.filter(function (l) { return Math.abs(l.z - st.level) <= CFG.elev_tol; }).map(function (l) { return l.handle; });
-      if (!st.levelDrawn.length && !st.levelDatum.length) return refuse(st.sheet, '@LEVEL=' + st.level + ' is not a drawn elevation boundary (BASIC_SHAPES_SPEC §2.3 LV)');
+      if (!PO && !st.levelDrawn.length && !st.levelDatum.length) return refuse(st.sheet, '@LEVEL=' + st.level + ' is not a drawn elevation boundary (BASIC_SHAPES_SPEC §2.3 LV)');
       var nxt;
       if (ST[si + 1]) nxt = ST[si + 1].level;
+      else if (PO) { nxt = r6(st.level + PO.wall); PO.used['wall.height'] = 1; }   // §L55 the top storey rises wall.height (yellow)
       else if (st.levelDrawn.length) nxt = Math.max.apply(null, allRects.filter(function (r) { return Math.abs(r.z0 - st.level) <= CFG.elev_tol; }).map(function (r) { return r.z1; }));
       else {   // no rectangle starts at the top storey's level: the lowest drawn datum above it
         var above = allDatum.filter(function (l) { return l.z > st.level + CFG.elev_tol; }).map(function (l) { return l.z; });
@@ -391,10 +407,13 @@
       // L2.6 C: the plan's tags label the doors (and, §F8 D24, the windows) before their heights; a door or window no elevation shows takes the scheduled height
       var pd = st.sh.desc, sch = T.scheduleFromDesc(pd, MK.UNITS), ops = run.ops;
       if ((pd.tags || []).length) { var tg = T.applyTags(ops, [{ desc: pd }], MK.UNITS, { snap_tol: CFG.snap_tol, level: st.level }); ops = tg.ops; st.tagged = tg.labelled; }
-      ops = E.applyElevations(ops, elevs.map(function (e) { return { face: e.face, clusters: e.clusters }; }), Object.assign({}, CFG, { wall: Object.assign({ height: r6(nxt - st.level) }, CFG.wall) }), { level: st.level, hashHex: hashHex, schedule: Object.keys(sch).length ? sch : null }).ops;
-      ops = E.applyWallHeights(ops, elevs.map(function (e) { return { face: e.face, walls: e.walls }; }), CFG, { level: st.level }).ops;
-      var dh = E.applyDoorHeights(ops, elevs.map(function (e) { return { face: e.face, doors: e.doors }; }), CFG, { level: st.level, walls0: st.before, schedule: Object.keys(sch).length ? sch : null, schedule_head_frame: typeof pd.headframe === 'number' ? r6(pd.headframe * MK.UNITS[pd.units]) : C.CASING });   // L38: a set may state its own head frame
-      ops = dh.ops; st.doorRep = dh.report;
+      ops = E.applyElevations(ops, elevs.map(function (e) { return { face: e.face, clusters: e.clusters }; }), Object.assign({}, CFG, { wall: Object.assign({ height: r6(nxt - st.level) }, CFG.wall) }), { level: st.level, hashHex: hashHex, schedule: Object.keys(sch).length ? sch : null, defaultWindow: PO ? { sill: PO.sill, height: PO.win } : null }).ops;
+      if (PO && ops.some(function (o) { return o.op_type === 'DXF_OPENING' && o.params.height_source === 'default' && o.params.kind === 'window'; })) { PO.used['window.sill'] = 1; PO.used['window.height'] = 1; }
+      // §L55 item 5: a lower storey's walls stop synth.slab.thickness under the next @LEVEL (the slab above sits on them); the top storey's run wall.height
+      if (PO && ST[si + 1]) PO.used['synth.slab.thickness'] = 1;
+      ops = E.applyWallHeights(ops, elevs.map(function (e) { return { face: e.face, walls: e.walls }; }), CFG, { level: st.level, defaultWall: PO ? r6(nxt - st.level - (ST[si + 1] ? PO.slab : 0)) : null }).ops;
+      var dh = E.applyDoorHeights(ops, elevs.map(function (e) { return { face: e.face, doors: e.doors }; }), CFG, { level: st.level, walls0: st.before, schedule: Object.keys(sch).length ? sch : null, schedule_head_frame: typeof pd.headframe === 'number' ? r6(pd.headframe * MK.UNITS[pd.units]) : C.CASING, defaultDoor: PO ? PO.door : null });   // L38: a set may state its own head frame; §L55 plan-only door.height
+      ops = dh.ops; st.doorRep = dh.report; if (PO && dh.report.dflt) PO.used['door.height'] = 1;
       st.after = ops;
     }
     R.ST = ST;
@@ -429,6 +448,7 @@
     // §D70.1 the plan's drawn slab edge (A-FLOR-OTLN) is READ: it supersedes the §D44 rectangle and the §D51 estimate on that storey; a plan without it behaves as before
     ST.forEach(function (st) {
       st.edge = S.slabEdges(st.sh.dxf && st.sh.dxf.entities, MK.withLayers(SET.MAP_PLAN, st.sh.desc), st.sh.factor, { sagitta: Number(settingOf(sheets, opts, 'slab.edge_arc_sagitta', 0.005)) });
+      if (PO) st.edge.pieces.forEach(function (pc) { if (typeof pc.top === 'number' && typeof pc.thickness !== 'number') { pc.thickness = PO.slab; PO.used['synth.slab.thickness'] = 1; } });   // §L55 item 5: a drawn slab piece with no thickness
       if (st.edge.pieces.length) st.ring = Object.assign({}, st.ring, { gaps: (st.ring.gaps || []).filter(function (x) { return !/^GAP:slab_outline_/.test(x.code); }) });
       // §L41b every drawn piece states its own top AND thickness: the storey's slabs are read, not derived, so the derivation gaps leave the verdict (conflicts stay)
       if (st.edge.pieces.length && st.edge.pieces.every(function (pc) { return typeof pc.top === 'number' && typeof pc.thickness === 'number'; })) {
@@ -444,7 +464,27 @@
         }
       }
     });
-    R.roofPlan = S.roofPlan(roofSh.dxf.entities, MK.withLayers(SET.MAP_ROOF, roofSh.desc), roofSh.factor, TOP.ring.envelope, TOP.ring.outline, CFG, typeof roofSh.desc.pitch === 'number');
+    // §L55 a plan-only roof sheet: (4b) an outline drawn ON the wall envelope grows by synth.roof.overhang; (4) a ridge line stating no height is set at the wall top +
+    // tan(pitch) x the distance across to the wall envelope. Both DERIVED from yellow values; the sheet's own entities are not changed (a copy is read).
+    var roofEnts = roofSh.dxf.entities;
+    if (PO && TOP.ring.envelope && isFinite(TOP.ring.envelope[0])) {
+      var EV = TOP.ring.envelope, K = roofSh.factor, tp = Math.tan(roofSh.desc.pitch * Math.PI / 180), ovh = PO.df.num('synth.roof.overhang'), etol = CFG.snap_tol;
+      roofEnts = roofEnts.map(function (e) {
+        if ((e.layer === 'A-ROOF' || e.layer === 'A-ROOF-GABLE') && (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && e.shape && e.vertices.length === 4) {
+          var xs = e.vertices.map(function (v) { return v.x * K; }), ys = e.vertices.map(function (v) { return v.y * K; }), bb = [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
+          if (!(ovh > 0) || [0, 1, 2, 3].some(function (k) { return Math.abs(bb[k] - EV[k]) > etol; })) return e;   // the sheet draws its own overhang: kept
+          PO.used['synth.roof.overhang'] = 1;
+          return Object.assign({}, e, { vertices: e.vertices.map(function (v) { return Object.assign({}, v, { x: (v.x * K <= (bb[0] + bb[2]) / 2 ? bb[0] - ovh : bb[2] + ovh) / K, y: (v.y * K <= (bb[1] + bb[3]) / 2 ? bb[1] - ovh : bb[3] + ovh) / K }); }) });
+        }
+        if (!(e.layer === 'A-ROOF-RIDGE' && e.type === 'LINE' && e.vertices && e.vertices.length === 2 && !(e.vertices[0].z || 0) && !(e.vertices[1].z || 0)) || typeof R.roofZ.bottom !== 'number') return e;
+        var a = e.vertices[0], b = e.vertices[1], alongX = Math.abs(a.y - b.y) * K <= etol, c = alongX ? a.y * K : a.x * K, d = alongX ? Math.min(c - EV[1], EV[3] - c) : Math.min(c - EV[0], EV[2] - c);
+        var z = r6(R.roofZ.bottom + tp * d); PO.ridge = { z: z, across: r6(d), handle: e.handle }; PO.used['wall.height'] = 1;
+        console.log('§DXF-PLANONLY ridge handle=' + e.handle + ' z=' + z + ' = wall top ' + R.roofZ.bottom + ' + tan(' + roofSh.desc.pitch + ') x ' + r6(d) + ' m across (DERIVED from wall.height, §L55)');
+        return Object.assign({}, e, { vertices: [Object.assign({}, a, { z: z / K }), Object.assign({}, b, { z: z / K })] });
+      });
+      if (PO.used['synth.roof.overhang']) console.log('§DXF-PLANONLY roof outline on the wall envelope grown by synth.roof.overhang=' + ovh + ' m (' + PO.df.source('synth.roof.overhang') + ', §L55 4b)');
+    }
+    R.roofPlan = S.roofPlan(roofEnts, MK.withLayers(SET.MAP_ROOF, roofSh.desc), roofSh.factor, TOP.ring.envelope, TOP.ring.outline, CFG, typeof roofSh.desc.pitch === 'number');
     R.roofSheet = roofSh.name;
     R.run_id = C.runId(B.canon, hashHex, ST.map(function (st) { return st.run_id; }), sheets.map(function (s) { return s.sha; }), SET.maps);
     // type binding + labels: only with library rows (the rosetta_dx_types chain)
@@ -553,7 +593,7 @@
     R.roofForm = null;
     if (typeof roofSh.desc.pitch === 'number' && R.roofPlan.ok) {   // §L36 the sheet states a pitched roof: the highest plane at every point; no @PITCH = the prism below, exactly as before
       var rT = Number(settingOf(sheets, opts, 'synth.roof.sheet_thickness', 0.05));
-      R.roofForm = S.gableRoof(roofSh.dxf.entities, roofSh.factor, roofSh.desc.pitch, rT, 0.03); R.roofForm.thickness = rT;
+      R.roofForm = S.gableRoof(roofEnts, roofSh.factor, roofSh.desc.pitch, rT, 0.03); R.roofForm.thickness = rT;
       R.roofForm.planes.forEach(function (p) { els.push(_trace('dxf2bim_import:roofplane', { guid: hashHex('roofplane|' + J(p.box) + '|' + p.s).slice(0, 32), class: 'IfcRoof', handle: p.handle, layer: 'A-ROOF-GABLE', piece: 0, vertices: p.mesh.vertices, faces: p.mesh.faces, storey: 'Roof', sheet: roofSh.name })); });
       // §L50 @GABLEWINDOW on the roof sheet: the gable walls carry a window; `default` = the registry (building-type aware), explicit = the drawing states it
       var gwWin = null, gwRows = [], gwDF = null; var gm_ = roofSh.desc.gablewindow;
@@ -614,12 +654,18 @@
       resolved[sheet] = Object.keys(rs).sort(function (a, b) { return parseInt(a, 16) - parseInt(b, 16); });
     });
     ((R.section && R.section.gaps) || []).forEach(function (x) { qg.push(Object.assign({ sheet: R.sectionSheet, shape: 'slabs' }, pick(x))); });
-    R.roofPlan.gaps.concat(R.roofZ.gaps || []).forEach(function (x) { qg.push(Object.assign({ sheet: roofSh.name, shape: 'roof' }, pick(x))); });
+    R.roofPlan.gaps.concat((R.roofZ.gaps || []).filter(function (x) { return !(PO && x.code === 'GAP:roof_no_top' && PO.ridge); })).forEach(function (x) { qg.push(Object.assign({ sheet: roofSh.name, shape: 'roof' }, pick(x))); });   // §L55 the ridge is derived, not read from an elevation
+    if (PO) Object.keys(PO.used).sort().forEach(function (k) {   // §L55 one yellow advisory per height default used: value, source, building type, basis
+      var row = PO.df.table().filter(function (t) { return t.key === k; })[0], v = PO.df.num(k);
+      qg.push({ sheet: k === 'wall.height' ? ST[ST.length - 1].sheet : roofSh.name, shape: k === 'wall.height' ? 'walls' : 'openings', code: 'GAP:heights_defaulted', setting: k, value: v, source: PO.df.source(k), building_type: PO.df.type(),
+        reason: 'no sheet states it (a plan-only set): ' + k + ' = ' + v + ' m (' + PO.df.source(k) + ', ' + PO.df.type() + ': ' + (row ? row.basis_in_force : '') + ')' + (k === 'wall.height' && PO.ridge ? '; the ridge ' + PO.ridge.z + ' m is derived from it' : '') });
+      console.log('§DXF-PLANONLY default ' + k + '=' + v + ' source=' + PO.df.source(k) + ' type=' + PO.df.type());
+    });
     if (R.roofForm) { R.roofForm.gaps.forEach(function (x) { qg.push(Object.assign({ sheet: roofSh.name, shape: 'roof' }, pick(x))); }); if (typeof gwWin !== 'undefined' && gwWin && gwWin.src !== 'stated' && R.roofForm.gableWindows) qg.push({ sheet: roofSh.name, shape: 'roof', code: 'GAP:gable_window_defaulted', setting: 'synth.gable.window.width,synth.gable.window.height,synth.gable.window.below_ridge', reason: 'the drawing states no gable window size: ' + gwWin.w + ' x ' + gwWin.h + ' m, top ' + gwWin.top + ' m below the apex (' + gwWin.src + (gwWin.type ? ', ' + gwWin.type : '') + ')' }); if (R.roofForm.planes.length) qg.push({ sheet: roofSh.name, shape: 'roof', code: 'GAP:roof_sheet_defaulted', setting: 'synth.roof.sheet_thickness', reason: 'no sheet states the roof sheet thickness: ' + R.roofForm.thickness + ' m is a default' }); }
     var mapsOf = function (sh) { return sh.role === 'plan' ? [SET.MAP_PLAN] : sh.role === 'roof' ? [SET.MAP_ROOF] : sh.role === 'section' ? [SET.MAP_SECT] : [SET.MAP_ELEV, SET.MAP_LEVL].concat(SET.EXCL_ELEV ? [SET.EXCL_ELEV] : []); };
     var planOps = {}; ST.forEach(function (st) { planOps[st.sheet] = st.before; });
     R.qualifyInput = { files: sheets.slice().sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; }).map(function (sh) { return { name: sh.name, dxf: sh.dxf, layer_maps: mapsOf(sh) }; }),
-      plan_ops: planOps, gaps: qg, resolved: resolved };
+      plan_ops: planOps, gaps: qg, resolved: resolved, plan_only: !!PO };
     R.verdict = Q.qualify(R.qualifyInput, SET.QUALIFY);
     // §F7 D18: doors read from A-DOOR-DFLT were drawn from the building's standard, not stated by the model: a YELLOW default, listed, never a model fact
     R.defaultDoors = Object.keys(planOps).reduce(function (n, k) { return n + (planOps[k] || []).filter(function (o) { return o.op_type === 'DXF_OPENING' && o.params && o.params.layer === 'A-DOOR-DFLT'; }).length; }, 0);

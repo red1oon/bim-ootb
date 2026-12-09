@@ -215,7 +215,7 @@
   // ---- §4.2 S-Z top / underside from elevation-derived wall heights ----
   function exteriorElev(ops, cfg) {
     var tol = cfg.snap_tol, ws = walls(ops).filter(function (o) { return o.params.rect && !o.params.infill; }), E = envelope(ws);
-    return ws.filter(function (o) { var r = o.params.rect; return o.params.height_source === 'elevation' && (Math.abs(r[0] - E[0]) <= tol || Math.abs(r[1] - E[1]) <= tol || Math.abs(r[2] - E[2]) <= tol || Math.abs(r[3] - E[3]) <= tol); });
+    return ws.filter(function (o) { var r = o.params.rect; return (o.params.height_source === 'elevation' || o.params.height_source === 'default') && (Math.abs(r[0] - E[0]) <= tol || Math.abs(r[1] - E[1]) <= tol || Math.abs(r[2] - E[2]) <= tol || Math.abs(r[3] - E[3]) <= tol); });
   }
   function agree(list, tol) { var d = uniq(list.map(function (x) { return r6(x.z); })); return { ok: d.length && d[d.length - 1] - d[0] <= tol, values: d, z: d[0] }; }
   function slabZ(upper, lower, cfg, opts) {
@@ -233,7 +233,7 @@
     if (!lower) { gaps.push({ code: 'GAP:slab_no_underside', reason: 'no storey below in the set' }); return res; }
     var UE = envelope(walls(upper.ops).filter(function (o) { return o.params.rect && !o.params.infill; }));   // §L40 R1 a slab rests on the walls under it
     if (!isFinite(UE[0])) UE = null; var under = function (o) { var r = o.params.rect; return !UE || !r || (r[0] < UE[2] - tol && r[2] > UE[0] + tol && r[1] < UE[3] - tol && r[3] > UE[1] + tol); };
-    var unders = walls(lower.ops).filter(function (o) { return o.params.height_source === 'elevation' && !o.params.infill && under(o); })
+    var unders = walls(lower.ops).filter(function (o) { return (o.params.height_source === 'elevation' || o.params.height_source === 'default') && !o.params.infill && under(o); })   // §L55 a plan-only storey's default walls carry the slab too
       .map(function (o) { return { z: lower.level + o.params.base + o.params.height, h: o.params.handle }; })
       .filter(function (x) { return x.z < top - tol; });
     if (!unders.length) { gaps.push({ code: 'GAP:slab_no_underside', reason: 'no lower elevation-seen wall ends below the top' }); return res; }
