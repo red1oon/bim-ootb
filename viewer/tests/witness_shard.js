@@ -8,12 +8,13 @@
 //   S2 GardenWorld (11 bins) page ready -> the gate on + the pill #pill-whwalk shown, the shard NOT yet requested; a tap on the pill -> each shard file requested ONCE, the walk opens, §SHARD load=warehouse why=pill
 //   S3 a pick mission on a phone (prepared at HQ through the real ledger, the probe_pick_talk_mission.js way) -> the warehouse shard + the shared core only: 0 site-shard files (go_there.js, task_arrival.js,
 //      task_form.js), 0 erp/ requests after page ready, §SHARD ... why=mission
-//   (S4, a site mission -> 0 warehouse files, belongs to the SITE stream's builder: not judged here, said so.)
+//   S4 a SITE mission on a phone (HHS, built from 3 positioned IfcDoor rows the witness_task_mission.js way) -> task_arrival.js + task_form.js once each, 0 warehouse-shard files, 0 HQ-only erp/
+//      (site stream, prompts/NLP_GUIDED_CATEGORIES.md "SITE STREAM build" item 1). MUT siteLoadsWarehouse (served task_mission.js: the site branch also loads the warehouse shard) -> S4 must FAIL.
 //   §PHONE_MEM step=<name> heapMB=<after a forced GC> deltaMB=<vs that page's ready> erpModules=<requests of erp/ files flagged "phone": false in viewer/modules.json> at every step.
 //   MUT bootWarehouse (served viewer.html with the two boot tags restored) -> S1 must FAIL.
 // NOT JUDGED: a real phone (heap is the desktop engine's with a phone UA), the service worker's precache (blocked here; wh_walk.js / wh_route.js stay in PRECACHE_ASSETS for offline).
 // RUN: node viewer/tests/witness_shard.js   (~10-20 min: two HHS loads + three GardenWorld loads)
-// VERDICT: §W-SHARD checks=<n> fail=<n> red=<k>/1 verdict=PASS|FAIL|INCONCLUSIVE
+// VERDICT: §W-SHARD checks=<n> fail=<n> red=<k>/2 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PW || (os.homedir() + '/bim-ootb/tests/node_modules/playwright'));
@@ -25,7 +26,9 @@ const SHARD = ['wh_route.js', 'wh_walk.js'], SITE = ['go_there.js', 'task_arriva
 const BOOT_TAGS = '<script src="wh_route.js" onerror="console.warn(\'§LOAD_FAIL wh_route.js — pick walk disabled\')"></script>\n<script src="wh_walk.js" onerror="console.warn(\'§LOAD_FAIL wh_walk.js — pick walk disabled\')"></script>\n';
 let MUT = null;
 const server = http.createServer((req, res) => { const p = decodeURIComponent(req.url.split('?')[0]); fs.readFile(path.join(ROOT, p === '/' ? '/viewer/viewer.html' : p), (e, buf) => { if (e) { res.writeHead(404); res.end('404 ' + p); return; }
-  let body = buf; if (MUT === 'bootWarehouse' && p === '/viewer/viewer.html') { const t = buf.toString('utf8'), at = t.indexOf('<script src="city.js'); if (at < 0) throw new Error('mutant anchor not found'); body = Buffer.from(t.slice(0, at) + BOOT_TAGS + t.slice(at)); }
+  let body = buf;
+  if (MUT === 'siteLoadsWarehouse' && p === '/viewer/task_mission.js') { const t = buf.toString('utf8'), anchor = "if (!(window.TaskArrival && window.TaskForm) && A.lazy) await A.lazy('sitetasks');"; if (t.indexOf(anchor) < 0) throw new Error('mutant anchor siteLoadsWarehouse not found'); body = Buffer.from(t.replace(anchor, "await A.shard('warehouse', 'mission'); " + anchor)); }
+  if (MUT === 'bootWarehouse' && p === '/viewer/viewer.html') { const t = buf.toString('utf8'), at = t.indexOf('<script src="city.js'); if (at < 0) throw new Error('mutant anchor not found'); body = Buffer.from(t.slice(0, at) + BOOT_TAGS + t.slice(at)); }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(body); }); });
 const HQONLY = new Set(Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer/modules.json'), 'utf8')).modules).filter(([k, v]) => /^erp\//.test(k) && v.phone === false).map(([k]) => k));
 const isHq = u => { const m = /\/(erp\/[^?#]+)/.exec(u); return !!m && HQONLY.has(m[1]); };
@@ -82,6 +85,29 @@ async function s3(br, base) {   // a pick mission on the phone: HQ prepares it t
   R.shardLine = V.logs.filter(l => /^§SHARD load=warehouse/.test(l)); R.errs = V.logs.filter(l => /^PAGEERR/.test(l)); await ctx.close(); S('§SHARD_S3 ' + JSON.stringify(R)); return R;
 }
 
+// S4: a SITE mission on a phone (HHS, no bins) pulls the site shard + core only — never the warehouse shard. The file is built from the model's OWN rows the witness_task_mission.js way.
+async function s4(br, base, tag) {
+  const ctx = await br.newContext(PHONE), V = await page(ctx, base, 'HHS_Office_Federated_extracted.db'); V.tag = tag;
+  const R = { ready: V.ready }; if (!V.ready) { await ctx.close(); return R; }
+  await mem(V, 'ready'); const n0 = V.reqs.length, l0 = V.logs.length;
+  R.opened = await V.pg.evaluate(async () => {
+    APP.cacheStoreyLevels();
+    const rows = APP.dbQuery("SELECT m.guid, m.storey, t.center_x, t.center_y FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.ifc_class = 'IfcDoor' AND m.storey IS NOT NULL AND t.center_x IS NOT NULL ORDER BY m.guid");
+    const picks = []; rows.forEach(r => { if (picks.length < 3 && picks.every(p => Math.hypot(p[2] - r[2], p[3] - r[3]) >= 8)) picks.push(r); });
+    const entrance = rows.find(r => picks.indexOf(r) < 0);   // the path's start, as witness_task_mission.js (a path is from -> to)
+    if (picks.length < 3 || !entrance) return { err: 'population: positioned IfcDoor rows ' + rows.length + ', picked ' + picks.length };
+    const tasks = picks.map((p, i) => { const f = i ? picks[i - 1] : entrance; return { id: 'ws4-task-' + (i + 1), documentno: 'REQ-WS4-' + (i + 1), type: 'ws4-type', summary: 'Check door ' + (i + 1), guid: p[0], storey: p[1], x: p[2], y: p[3], seq: (i + 1) * 10, path: [[f[2], f[3], f[1]], [p[2], p[3], p[1]]] }; });
+    const M = { v: 1, mission: { id: 'ws4-mission', name: 'W-SHARD S4 site mission', project: 'ws4-project', model: { db: 'HHS_Office_Federated_extracted.db', version: 'ws4-v1' } }, types: { 'ws4-type': { name: 'Door check', radius_m: 3, form: null } }, tasks };
+    await APP.lazy('tasks'); const got = await APP.loadMission(M);
+    return { tasks: got && got.tasks ? got.tasks.length : 0, kind: got && got.kind || 'site', guids: picks.map(p => p[0]) };
+  });
+  await sleep(1500); await mem(V, 'site-mission');
+  const after = V.reqs.slice(n0); R.shard = SHARD.map(f => named(after, f)); R.site = ['task_arrival.js', 'task_form.js'].map(f => named(after, f)); R.erpHq = V.reqs.filter(isHq).length;
+  R.loadLine = V.logs.slice(l0).find(l => /^§MISSION_LOAD /.test(l)) || null; R.whLines = V.logs.slice(l0).filter(l => /^§SHARD load=warehouse/.test(l));
+  R.errs = V.logs.filter(l => /^PAGEERR/.test(l)); await ctx.close(); S('§SHARD_S4 ' + tag + ' ' + JSON.stringify(R)); return R;
+}
+const j4 = r => !!(r.ready && r.opened && !r.opened.err && r.opened.tasks === 3 && /tasks=3 refused=0/.test(r.loadLine || '') && r.site.every(n => n === 1) && r.shard.every(n => n === 0) && r.whLines.length === 0 && r.erpHq === 0);
+
 (async () => {
   let checks = 0, fail = 0, red = 0, inconclusive = []; const ck = (id, ok, m) => { checks++; if (!ok) fail++; S((ok ? 'PASS ' : 'FAIL ') + id + ' ' + m); };
   const srv = await new Promise(r => server.listen(0, '127.0.0.1', () => r(server))), base = 'http://127.0.0.1:' + srv.address().port;
@@ -101,9 +127,14 @@ async function s3(br, base) {   // a pick mission on the phone: HQ prepares it t
     if (R3.err || !R3.ready) { inconclusive.push('S3'); S('INCONCLUSIVE S3 ' + (R3.err || 'phone page not ready')); }
     else ck('S3', R3.opened && R3.opened.kind === 'pick' && R3.opened.open && R3.opened.steps > 0 && R3.shard.every(n => n === 1) && R3.site.every(n => n === 0) && R3.erpAfter.length === 0 && R3.erpHq === 0 && R3.shardLine.length === 1 && /why=mission/.test(R3.shardLine[0]),
       'pick mission on the phone: walk open=' + (R3.opened && R3.opened.open) + ' steps=' + (R3.opened && R3.opened.steps) + ' · shard files ' + JSON.stringify(R3.shard) + ' · site-shard files (go_there, task_arrival, task_form) ' + JSON.stringify(R3.site) + ' · erp/ requests after ready ' + R3.erpAfter.length + ' HQ-only ' + R3.erpHq + ' · js loaded for it ' + JSON.stringify(R3.files) + ' · ' + JSON.stringify(R3.shardLine));
-    S('NOT JUDGED S4 (a site mission requests no warehouse file): the SITE stream builder owns it (SHARD spec "Work split")');
+    const R4 = await s4(br, base, 'S4');
+    if (!R4.ready || (R4.opened && R4.opened.err)) { inconclusive.push('S4'); S('INCONCLUSIVE S4 ' + (R4.opened && R4.opened.err || 'phone page not ready')); }
+    else ck('S4', j4(R4), 'site mission on the phone (HHS doors ' + JSON.stringify(R4.opened && R4.opened.guids) + '): ' + R4.loadLine + ' · site-shard files (task_arrival, task_form) ' + JSON.stringify(R4.site) + ' (want 1 each) · warehouse shard files ' + JSON.stringify(R4.shard) + ' (want 0) · §SHARD load=warehouse lines ' + R4.whLines.length + ' · HQ-only erp/ ' + R4.erpHq + ' · page errors ' + R4.errs.length);
+    MUT = 'siteLoadsWarehouse'; const M4 = await s4(br, base, 'mutant siteLoadsWarehouse'); MUT = null;
+    const caught4 = M4.ready && !j4(M4); if (caught4) red++;
+    S('RED siteLoadsWarehouse S4 ' + (caught4 ? 'caught' : 'NOT CAUGHT') + ' :: warehouse shard files ' + JSON.stringify(M4.shard) + ' lines ' + (M4.whLines || []).length);
   } catch (e) { S('§WITNESS_ERR ' + e.stack.split('\n').slice(0, 4).join(' | ')); fail++; }
   await br.close(); srv.close();
-  S('§W-SHARD checks=' + checks + ' fail=' + fail + ' red=' + red + '/1 verdict=' + (!checks || inconclusive.length ? 'INCONCLUSIVE' + (inconclusive.length ? ' inconclusive=' + inconclusive.join(',') : '') : fail || red < 1 ? 'FAIL' : 'PASS'));
+  S('§W-SHARD checks=' + checks + ' fail=' + fail + ' red=' + red + '/2 verdict=' + (!checks || inconclusive.length ? 'INCONCLUSIVE' + (inconclusive.length ? ' inconclusive=' + inconclusive.join(',') : '') : fail || red < 2 ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(0);
 })();
