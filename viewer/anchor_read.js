@@ -9,7 +9,7 @@
 //   AnchorRead.nfcWrite(id)         program a tag with an id the model knows (a bin's locator id, a signpost's GUID).
 //   AnchorRead.reader(name, adapter) an external reader (UHF RFID); adapter.start(feed) calls feed(id). adapter.simulated = true marks a POC stand-in in every line it causes.
 //   AnchorRead.stop()               stops every reader this module started.
-//   setupAnchorRead(A) -> A.anchorInput(raw, via): hand the id to the walk that is open — a pick walk first, then a site mission's current task, else none.
+//   setupAnchorRead(A) -> A.anchorInput(raw, via): hand the id to the walk that is open — a pick walk first, then a site mission's current task, then walk there (a signpost), else none.
 (function () {
   'use strict';
   var log = function (m) { console.log(m); };
@@ -90,6 +90,7 @@
       var id = typeof raw === 'string' ? raw : String(raw == null ? '' : raw), to = 'none', ok = false;
       if (window.WHWalk && typeof window.WHWalk.isOpen === 'function' && window.WHWalk.isOpen() && window.WHWalk.scanInput) { to = 'pick'; ok = window.WHWalk.scanInput(id, via) === true; }
       else if (typeof A.missionAnchor === 'function' && A.missionAnchor.active && A.missionAnchor.active()) { to = 'mission'; ok = A.missionAnchor(id, via) === true; }
+      else if (typeof A.walkThereAnchor === 'function' && A.walkThereAnchor.active && A.walkThereAnchor.active()) { to = 'walk'; ok = A.walkThereAnchor(id, via) === true; }   // item 3a: a signpost on the walk-there route
       log('§ANCHOR_IN via=' + via + ' to=' + to + ' ok=' + ok + ' len=' + id.length + (simulated ? ' simulated=true' : ''));
       return ok;
     };

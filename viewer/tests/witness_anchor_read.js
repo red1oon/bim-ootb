@@ -6,6 +6,7 @@
 //   the same way whatever read them, and never act on what a label says beyond its id.
 // SCOPE: the REAL viewer/anchor_read.js in a node vm; the browser APIs (BarcodeDetector, getUserMedia, NDEFReader, rAF) are recording stubs; the consumers (WHWalk.scanInput, A.missionAnchor) are recorders —
 //   what THEY do with an id is judged by W-QR-ANCHOR-PICK / W-PICK-TALK / W-TASK-MISSION, not here.
+//   (A2 also: walk there is the third consumer, after pick and mission — item 3a)
 //   A1 one id fed via qr (camera), nfc, rfid -> the consumer got the SAME id three times, via as read · A2 the order: pick walk open -> scanInput only; pick closed + a mission task -> missionAnchor only; neither -> none
 //   A3 no NDEFReader -> nfc() == null and the unsupported line logged ONCE over three calls · A4 an NDEF message [url, text] -> onId(text,'nfc') once; the URL record is not passed on and nothing navigates
 //   A5 the camera loop: onId returning true stops the loop and every track is stopped · A6 a simulated reader's read carries simulated=true in the §ANCHOR_IN line · A7 hostile payloads at the entry
@@ -32,7 +33,7 @@ function mutate(src, mut) {
 // a fresh browser-ish world per case: every stub records what it was asked to do
 function world(mut, opts) {
   opts = opts || {};
-  const rec = { logs: [], nav: [], dom: [], tracks: [], scanCalls: [], missionCalls: [], detects: 0, rafs: 0, ndef: null };
+  const rec = { logs: [], nav: [], dom: [], tracks: [], scanCalls: [], missionCalls: [], walkCalls: [], detects: 0, rafs: 0, ndef: null };
   const window = {};
   const loc = { set href(v) { rec.nav.push(String(v)); }, get href() { return 'http://local/viewer/viewer.html'; }, assign: v => rec.nav.push(String(v)), replace: v => rec.nav.push(String(v)) };
   window.location = loc; window.open = u => { rec.nav.push('open:' + u); return null; };
@@ -55,6 +56,7 @@ function world(mut, opts) {
   window.WHWalk = { open: !!opts.pickOpen, isOpen() { return this.open; }, scanInput: (id, via) => { rec.scanCalls.push([id, via]); return true; } };
   const A = { missionAnchor: (id, via) => { rec.missionCalls.push([id, via]); return true; } };
   A.missionAnchor.active = () => !!opts.missionTask;
+  A.walkThereAnchor = (id, via) => { rec.walkCalls.push([id, via]); return true; }; A.walkThereAnchor.active = () => !!opts.walk;
   window.setupAnchorRead(A);
   return { rec, window, A, AR: window.AnchorRead };
 }
@@ -72,10 +74,13 @@ async function run(mut) {
   // A2: the order
   { const both = world(mut, { pickOpen: true, missionTask: true }); both.A.anchorInput('T1', 'scan');
     const mOnly = world(mut, { pickOpen: false, missionTask: true }); mOnly.A.anchorInput('T1', 'scan');
+    const walk = world(mut, { walk: true }); walk.A.anchorInput('d1', 'nfc');   // item 3a: walk there is the third consumer
+    const mw = world(mut, { missionTask: true, walk: true }); mw.A.anchorInput('T1', 'qr');
     const none = world(mut, {}); const okNone = none.A.anchorInput('T1', 'scan');
     R.A2 = { both: [both.rec.scanCalls.length, both.rec.missionCalls.length], mission: [mOnly.rec.scanCalls.length, mOnly.rec.missionCalls.length], none: [none.rec.scanCalls.length, none.rec.missionCalls.length, okNone],
       lines: [both.rec.logs.find(l => /§ANCHOR_IN/.test(l)), mOnly.rec.logs.find(l => /§ANCHOR_IN/.test(l)), none.rec.logs.find(l => /§ANCHOR_IN/.test(l))] };
-    R.A2.ok = R.A2.both.join() === '1,0' && R.A2.mission.join() === '0,1' && R.A2.none.join() === '0,0,false' && /to=pick/.test(R.A2.lines[0]) && /to=mission/.test(R.A2.lines[1]) && /to=none/.test(R.A2.lines[2]); }
+    R.A2.walk = [walk.rec.walkCalls.length, mw.rec.walkCalls.length, mw.rec.missionCalls.length];
+    R.A2.ok = R.A2.both.join() === '1,0' && R.A2.mission.join() === '0,1' && R.A2.none.join() === '0,0,false' && R.A2.walk.join() === '1,0,1' && /to=pick/.test(R.A2.lines[0]) && /to=mission/.test(R.A2.lines[1]) && /to=none/.test(R.A2.lines[2]); }
   // A3: no Web NFC
   { const W = world(mut, {}); const r = [W.AR.nfc(() => {}), W.AR.nfc(() => {}), W.AR.nfc(() => {})];
     const said = W.rec.logs.filter(l => /§ANCHOR_READ nfc=unsupported/.test(l)).length;
@@ -106,7 +111,7 @@ async function run(mut) {
   try {
     const R = await run(null);
     ck('A1', R.A1.ok, 'one id via qr/nfc/rfid -> scanInput calls ' + JSON.stringify(R.A1.calls));
-    ck('A2', R.A2.ok, 'order: pick+mission -> [scan,mission]=' + JSON.stringify(R.A2.both) + ' · mission only -> ' + JSON.stringify(R.A2.mission) + ' · neither -> ' + JSON.stringify(R.A2.none) + ' · ' + JSON.stringify(R.A2.lines));
+    ck('A2', R.A2.ok, 'order: pick+mission -> [scan,mission]=' + JSON.stringify(R.A2.both) + ' · mission only -> ' + JSON.stringify(R.A2.mission) + ' · neither -> ' + JSON.stringify(R.A2.none) + ' · walk there only -> walk calls ' + R.A2.walk[0] + ', mission+walk -> walk ' + R.A2.walk[1] + ' mission ' + R.A2.walk[2] + ' · ' + JSON.stringify(R.A2.lines));
     ck('A3', R.A3.ok, 'no NDEFReader: three nfc() calls null=' + R.A3.nulls + ' unsupported lines=' + R.A3.said + ' (want 1)');
     ck('A4', R.A4.ok, 'tag [url, text] -> onId ' + JSON.stringify(R.A4.got) + ' navigation ' + JSON.stringify(R.A4.nav));
     ck('A5', R.A5.ok, 'camera codes [none, wrong, T1, …] -> onId ' + JSON.stringify(R.A5.seen) + ' then stopped: tracks stopped ' + JSON.stringify(R.A5.tracksStopped) + ' detects ' + R.A5.detects);
