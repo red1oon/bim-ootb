@@ -96,48 +96,6 @@
     return steps;
   }
 
-  // ── PICK_DOC_SPEC — the drafted pick movement, expressed as a buildDoc spec ──
-  // §S-2 source docs: the GardenWorld seed carries NO drafted M_Movement (m_movement 100 is CO),
-  // so the walk DRAFTS one via the existing engine archetype verb (ERPEngine.buildDoc — the SAME
-  // recursion createShipment/createInvoice ride; no new engine verb, newVerbs=[]). Every id is a
-  // REAL seed row: c_doctype 143 'Material Movement' (MMM), warehouse/locator/product ids from
-  // m_locator / m_storageonhand. The buildDoc CREATE_LINE spine is then DECORATED with the line's
-  // real locator pair (decoratePickOps) — buildDoc is table-parameterised, locators are movement
-  // line columns it does not know about.
-  var PICK_DOC_SPEC = {
-    docTable: 'M_Movement', lineTable: 'M_MovementLine',
-    parentId: 'm_warehouse_id', lineParentId: 'm_locator_id',
-    qtyTo: 'movementqty', qtyFrom: 'qty',
-    header: function (p) { return { c_doctype_id: p.c_doctype_id, docstatus: 'DR', m_warehouse_id: p.m_warehouse_id }; }
-  };
-  // decoratePickOps(ops, lines): stamp each CREATE_LINE with its line's from/to locator (EXTRACTed
-  // from the pick rows; buildDoc emitted them in the same order). Returns the same ops array.
-  function decoratePickOps(ops, lines) {
-    var li = 0;
-    ops.forEach(function (op) {
-      if (op.op_type !== 'CREATE_LINE') return;
-      var src = lines[li++];
-      op.m_locator_id = src.m_locator_id;
-      op.m_locatorto_id = src.m_locatorto_id;
-    });
-    return ops;
-  }
-
-  // ── enactOps(step, qtyConfirmed) — §S-4: the confirmed scan as ONE op group ──
-  // The movement line enacted on the qty spine = the SAME M-out/M-in event pair the proven
-  // qtyOnHand fold reconstructs (W-FOLD-QTYONHAND: polarity rides the movementtype trailing
-  // char, never a pre-signed column). Two ops, ONE group: kernel commitGroup makes them
-  // all-or-none. Short-pick = qtyConfirmed < line qty; the remainder stays open on the doc.
-  function enactOps(step, qtyConfirmed) {
-    var l = step.line;
-    return [
-      { op_type: 'ENACT_MOVE', table: 'M_MovementLine', movementtype: 'M-', m_product_id: l.m_product_id,
-        movementqty: qtyConfirmed, m_locator_id: l.m_locator_id, source_line: step.m_locator_id },
-      { op_type: 'ENACT_MOVE', table: 'M_MovementLine', movementtype: 'M+', m_product_id: l.m_product_id,
-        movementqty: qtyConfirmed, m_locator_id: l.m_locatorto_id, source_line: step.m_locator_id }
-    ];
-  }
-
   // ── openPosDocsFromOps(rows) — §S-2b: the SIDECAR fold of the selector ──
   // Implementing docs/SPATIAL_PICKING_SPEC.md §S-2b — Witness: W-WH-POS-PICK.
   // rows = kernel_ops rows [{gid, parameters}] (parameters = the committed op, JSON string or object —
@@ -197,6 +155,5 @@
   }
 
   return { treeFromBom: treeFromBom, route: route, missionSteps: missionSteps, pickReport: pickReport,
-           PICK_DOC_SPEC: PICK_DOC_SPEC, decoratePickOps: decoratePickOps, enactOps: enactOps,
            openPosDocsFromOps: openPosDocsFromOps };
 });

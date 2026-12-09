@@ -5,10 +5,12 @@
  *   Spec: docs/SPATIAL_PICKING_SPEC.md (bim-compiler) — Witnesses: W-WH-WALK / W-WH-SCAN / W-WH-COMPLETE.
  *
  * DUMB TERMINAL by construction (the pos_lens.js anti-fat-client rule): this file renders a strip,
- * flies the camera, and SENDS — the route is WHRoute.route (the §S-2 pure verb, wh_route.js == the
- * bim-compiler build/erp source of truth), the draft is ERPEngine.buildDoc from REAL seed rows, every
- * confirmed scan is ONE group through KernelOps.commitGroup, completion is AdDocFsm.dispatchFor, and
- * on-hand truth is the ERPEngine.qtyOnHand fold OF THE OP LOG. No inventory logic lives here.
+ * flies the camera, and SENDS. TWO sources: a PICK MISSION (the Inventory Move HQ drafted in the ERP; the
+ * route is HQ's, WHRoute.missionSteps; the phone writes no stock and no ledger op, it ends in ONE pick
+ * report that HQ applies through the ERP's own Complete: viewer/mission_processor.js A.applyPickReport)
+ * and a POS shipment (§S-2b: every confirmed scan is ONE annotate group through KernelOps.commitGroup,
+ * completion is POSCore.completeShipmentOps, on-hand truth is the ERPEngine.qtyOnHand fold OF THE OP LOG).
+ * No inventory logic lives here.
  *
  * DATA-GATED (the pos-pill showWhen precedent): the pill lights ONLY when the loaded model carries
  * locator-GUID bins (m_bom_line BIN rows + IfcBuildingElementProxy bins whose guid == m_locator_id —
@@ -27,12 +29,14 @@
   var A = null;                 // window.APP, resolved at init poll
   var W = {                     // lens state
     gate: false, open: false, steps: [], idx: 0, doc: null, lines: [],
-    erpDb: null, opDb: null, tree: null, names: {}, locVal: {}, done: [], flyAnim: null,
+    erpDb: null, opDb: null, tree: null, names: {}, locVal: {}, done: [], flyAnim: null, mission: null, ms: null,
     binOverlay: null, rackOverlay: null, xrayWasOff: false, qr: { stream: null, raf: 0, scanning: false }
   };
   window.WHWalk = { _state: W };
 
   function log(s) { console.log('§WH ' + s); }
+  function tl(key, repl, dflt) { return typeof window._trl === 'function' ? window._trl(key, repl, dflt) : Object.keys(repl || {}).reduce(function (x, k) { return x.replace('{' + k + '}', repl[k]); }, dflt); }
+  function say(t) { if (A && A.status) A.status.textContent = t; }
 
   // §C-6 audio feedback — affirmative warehouse actions only (bin confirm / qty confirm / skip). The ids
   // resolve from sfx.json ui_sounds (PRE-PINNED FACT 2: rows added there, NOT hardcoded synth here); an
@@ -85,7 +89,7 @@
       if (W.open || W._autoEngaged) return;
       W._autoEngaged = true;
       console.log('§WH_AUTOSTART gate=true open=auto');
-      open();
+      open({ auto: true });
     }, 500);
   }
 
@@ -98,6 +102,7 @@
     });
   }
   async function ensureDeps() {
+    if (W.mission) return;   // PICK AS A MISSION: the phone only walks and reports - no engine, no seed, no op log of its own
     if (!window.ERPEngine) await loadScript('../erp/erp_engine.js?v=d0e42b82');
     if (!window.AdDocFsm) await loadScript('../erp/ad_docfsm.js?v=1cb0f9df');
     // §S-2b POS-shipment route deps: BigDecimal BEFORE pos_core (its UMD factory reads root.BigDecimal)
@@ -175,8 +180,7 @@
         return d;
       });
   }
-  // minimal route-source chooser — shown ONLY when both sources are non-empty (the replenish draft
-  // is always draftable + open POS docs exist); one source → walked directly, no decision trees.
+  // minimal route-source chooser — the open POS shipments (the movement route is a pick mission now: viewer/mission_processor.js).
   function chooseSource(posDocs) {
     return new Promise(function (resolve) {
       var ov = document.createElement('div');
@@ -196,7 +200,6 @@
         btn('POS shipment ' + d.m_inout_id + ' — ' + d.lines.length + ' line(s) · ' +
             (d.src === 'oplog' ? 'live sale (op log)' : 'tenant seed') + ' · ' + d.docstatus, d);
       });
-      btn('Replenish pick — draft from stock', null);
       document.body.appendChild(ov);
     });
   }
@@ -279,51 +282,34 @@
       ' qty=[' + W.lines.map(function (l) { return l.qty; }).join(',') + '] bins=[' + W.lines.map(function (l) { return l.m_locator_id; }).join(',') + ']');
   }
 
-  // ── §S-2 in the lens: drafted movement (seed first; else buildDoc from REAL rows) + route ──
+  // ── the pick list the walk follows: a PICK MISSION (the Inventory Move HQ drafted in the ERP, viewer/mission_processor.js A.prepareMovementMission) or an open POS shipment ──
+  // PICK AS A MISSION (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION", owner 2026-12-09): the walk no longer drafts a movement of its own in its own op log - it walks the mission's tasks
+  // (WHRoute.missionSteps, HQ's route order) and reports the picked quantities; the ERP completes the Inventory Move and owns the stock (erp/model_movement.js MMovement.completeIt).
+  function draftFromMission(file) {
+    var MS = window.WHRoute.missionSteps(file);
+    W.ms = MS; W.lines = MS.steps.map(function (st) { return st.line; });
+    W.doc = { kind: 'pick-mission', id: file.mission.movement.id, docStatus: 'DR', mission: file.mission.id, request: file.mission.request };
+    log('DRAFT pick-mission ' + file.mission.id + ' m_movement=' + file.mission.movement.id + ' (' + file.mission.movement.documentno + ') lines=' + W.lines.length +
+      ' qty=[' + W.lines.map(function (l) { return l.qty; }).join(',') + '] bins=[' + W.lines.map(function (l) { return l.m_locator_id; }).join(',') + ']');
+  }
   async function draftPick() {
-    // §S-2b source merge first: open POS-generated shipments (seed SQL + sidecar op-log fold)
+    if (W.mission) { draftFromMission(W.mission); return; }
+    // §S-2b source: open POS-generated shipments (seed SQL + sidecar op-log fold)
     var posDocs = seedPosDocs().concat(await readPosSidecarDocs());
     W._posDocs = posDocs;                                     // §C-5 remembered for the switch-source button data-gate
     if (ui.switchBtn) ui.switchBtn.style.display = posDocs.length ? '' : 'none';
     log('SRC pos-docs=' + posDocs.length +
       (posDocs.length ? ' [' + posDocs.map(function (d) { return d.m_inout_id + '(' + d.src + ')'; }).join(',') + ']' : ''));
-    if (posDocs.length) {
-      var pick = await chooseSource(posDocs);
-      if (pick) { draftFromPosDoc(pick); return; }
-    }
-    var q = b3(W.erpDb);
-    var dr = q.prepare("SELECT m_movement_id AS id FROM m_movement WHERE docstatus='DR' LIMIT 1").get();
-    var seedLine = q.prepare('SELECT movementqty AS q FROM m_movementline WHERE m_movementline_id=100').get();
-    var doctype = q.prepare("SELECT c_doctype_id AS id FROM c_doctype WHERE docbasetype='MMM'").get();
-    var toLoc = q.prepare("SELECT m_locator_id AS id FROM m_locator WHERE value='HQ Transit'").get();
-    if (dr) {
-      // a drafted movement EXISTS in the tenant → walk it verbatim (no draft needed)
-      W.lines = q.prepare('SELECT m_movementline_id, line, m_product_id, movementqty AS qty, m_locator_id, m_locatorto_id FROM m_movementline WHERE m_movement_id=' + dr.id + ' ORDER BY line').all();
-      W.doc = { id: dr.id, docStatus: 'DR', doctypeId: doctype && doctype.id, drafted: false };
-      log('DRAFT existing m_movement=' + dr.id + ' lines=' + W.lines.length);
-      return Promise.resolve();
-    }
-    // §S-1 handoff: no drafted movement in GardenWorld → DRAFT via buildDoc from REAL rows.
-    // qty rule (EXTRACTED): min(m_movementline 100 qty, qtyonhand) — never more than the bin holds.
-    var rows = q.prepare(
-      'SELECT m_product_id, m_locator_id, qtyonhand FROM m_storageonhand ' +
-      'WHERE (m_locator_id=101 AND m_product_id IN (123,127)) OR (m_locator_id=102 AND m_product_id=123) ' +
-      'ORDER BY m_locator_id, m_product_id').all();
-    W.lines = rows.map(function (r, i) {
-      return { line: (i + 1) * 10, m_product_id: r.m_product_id,
-               qty: Math.min(seedLine.q, r.qtyonhand),
-               m_locator_id: r.m_locator_id, m_locatorto_id: toLoc.id };
-    });
-    var parent = { m_warehouse_id: 103, c_doctype_id: doctype.id };
-    var ops = WHRoute.decoratePickOps(ERPEngine.buildDoc(WHRoute.PICK_DOC_SPEC, parent, W.lines), W.lines)
-      .map(function (o) { return { op_type: o.op_type, params: o }; });
-    W.doc = { id: 'wh-pick-1', docStatus: 'DR', doctypeId: doctype.id, drafted: true };
-    return KernelOps.commitGroup(W.opDb, ops, { gid: 'wh-pick-1-draft' }).then(function (g) {
-      log('DRAFT doc=M_Movement DR doctype=' + doctype.id + ' lines=' + W.lines.length +
-        ' qty=[' + W.lines.map(function (l) { return l.qty; }).join(',') + '] gid=' + g.gid + ' committed=' + g.committed);
-    });
+    var pick = posDocs.length ? await chooseSource(posDocs) : null;
+    if (pick) { draftFromPosDoc(pick); return; }
+    W.lines = []; W.doc = null;                               // nothing to walk: no mission loaded, no open shipment
   }
   function buildRoute() {
+    if (W.mission) {   // HQ's order, the same step shape route() returns
+      W.steps = W.ms.steps; W.done = W.steps.map(function () { return null; }); W.names = W.ms.names; W.locVal = W.ms.locVal;
+      log('ROUTE steps=' + W.steps.length + ' order=[' + W.steps.map(function (s) { return s.m_locator_id; }).join(',') + '] unroutable=0 (the mission\'s own order)');
+      return;
+    }
     var rows = A.dbQuery('SELECT bom_id, child_product_id, role, ordinal, element_ref FROM m_bom_line');
     var bomLines = rows.map(function (r) { return { bom_id: r[0], child_product_id: r[1], role: r[2], ordinal: r[3], element_ref: r[4] }; });
     W.tree = WHRoute.treeFromBom(bomLines);
@@ -791,25 +777,23 @@
     ui.qtyVal.textContent = _pendingQty;
   }
 
-  // confirmed qty → ONE signed op group enacting the line on the qty spine (kernel commitGroup)
+  // confirmed qty → a POS shipment's ONE signed annotate group; a pick mission keeps it for the report
   window.WHWalk.confirmQty = async function () {
     var s = currentStep();
     var qty = _pendingQty;
-    // §S-2b: on a POS-shipment route the per-step act is an ANNOTATE trail only — the oracle puts
-    // the storage update AT completion (MInOut.completeIt below the gate; on-hand moves at the
-    // pick-COMPLETE, W-POS-DELIVERLATER). M± per-step enact stays the M_Movement route's shape.
-    var ops = (W.doc.kind === 'pos-inout')
-      ? [{ op_type: 'ANNOTATE', params: { op_type: 'ANNOTATE', table: 'M_InOutLine', note: 'PICK_CONFIRM', m_inoutline_id: s.line.m_inoutline_id, m_product_id: s.line.m_product_id, m_locator_id: s.m_locator_id, qty: qty } }]
-      : WHRoute.enactOps(s, qty).map(function (o) { return { op_type: o.op_type, params: o }; });
-    var gidBase = (W.doc.kind === 'pos-inout') ? 'wh-pos-' + W.doc.id : 'wh-pick-1';
-    var gid = gidBase + '-step' + s.step + '-loc' + s.m_locator_id;              // deterministic, idempotent
-    var g = await KernelOps.commitGroup(W.opDb, ops, { gid: gid });
-    var chain = await KernelOps.verifyChain(W.opDb);
-    var short = qty < Number(s.line.qty);
-    W.done[W.idx] = { qty: qty, gid: g.gid, short: short };
+    // PICK AS A MISSION: the phone writes NO stock and no ledger op - the picked quantity is kept for the report HQ applies (the ERP's Complete moves the stock).
+    // §S-2b: on a POS-shipment route the per-step act is an ANNOTATE trail only — the oracle puts the storage update AT completion
+    // (MInOut.completeIt below the gate; on-hand moves at the pick-COMPLETE, W-POS-DELIVERLATER).
+    var g = null, chain = null, short = qty < Number(s.line.qty);
+    if (W.doc.kind === 'pos-inout') {
+      var ops = [{ op_type: 'ANNOTATE', params: { op_type: 'ANNOTATE', table: 'M_InOutLine', note: 'PICK_CONFIRM', m_inoutline_id: s.line.m_inoutline_id, m_product_id: s.line.m_product_id, m_locator_id: s.m_locator_id, qty: qty } }];
+      g = await KernelOps.commitGroup(W.opDb, ops, { gid: 'wh-pos-' + W.doc.id + '-step' + s.step + '-loc' + s.m_locator_id });   // deterministic, idempotent
+      chain = await KernelOps.verifyChain(W.opDb);
+    }
+    W.done[W.idx] = { qty: qty, gid: g ? g.gid : null, short: short };
     log('PICK step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' qty=' + qty +
       (short ? ' SHORT (remainder ' + (Number(s.line.qty) - qty) + ' stays open on the doc)' : '') +
-      ' gid=' + g.gid + ' ops=' + g.ids.length + ' committed=' + g.committed + ' chainOk=' + (chain.ok ? 'Y' : 'N'));
+      (g ? ' gid=' + g.gid + ' ops=' + g.ids.length + ' committed=' + g.committed + ' chainOk=' + (chain.ok ? 'Y' : 'N') : ' kept for the report (no ledger op on the phone)'));
     _sfx('qty');                                              // §C-6 qty confirm earcon (affirmative action)
     closeScan();
     W.idx++;
@@ -819,12 +803,12 @@
 
   // skip-with-reason = op ANNOTATION on the log (the exception trail), step closed as skipped
   window.WHWalk.skip = async function (reason) {
-    var s = currentStep();
-    var g = await KernelOps.commitGroup(W.opDb,
-      [{ op_type: 'ANNOTATE', params: { op_type: 'ANNOTATE', table: 'M_MovementLine', note: 'SKIP', reason: reason, step: s.step, m_locator_id: s.m_locator_id, m_product_id: s.line.m_product_id } }],
-      { gid: 'wh-pick-1-skip' + s.step });
-    W.done[W.idx] = { qty: 0, gid: g.gid, skipped: true, reason: reason };
-    log('SKIP step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' reason="' + reason + '" gid=' + g.gid + ' (annotation op)');
+    var s = currentStep(), g = null;
+    if (W.doc.kind === 'pos-inout') g = await KernelOps.commitGroup(W.opDb,
+      [{ op_type: 'ANNOTATE', params: { op_type: 'ANNOTATE', table: 'M_InOutLine', note: 'SKIP', reason: reason, step: s.step, m_locator_id: s.m_locator_id, m_product_id: s.line.m_product_id } }],
+      { gid: 'wh-pos-' + W.doc.id + '-skip' + s.step });
+    W.done[W.idx] = { qty: 0, gid: g ? g.gid : null, skipped: true, reason: reason };
+    log('SKIP step=' + s.step + '/' + s.of + ' locator=' + s.m_locator_id + ' reason="' + reason + '"' + (g ? ' gid=' + g.gid + ' (annotation op)' : ' (a 0 pick in the report)'));
     _sfx('skip');                                             // §C-6 skip earcon
     W.idx++;
     await _persistWalkProgress();                             // §C-R2-8 persist skip state for cross-reload resume
@@ -970,51 +954,35 @@
     } catch (e) { log('SIDECAR-WRITEBACK fail: ' + e.message); }
   }
 
-  // ── §S-5 completion: ad_docfsm.dispatchFor CO + the qtyOnHand fold of the op log ──
+  // ── PICK AS A MISSION completion: the phone's report, nothing else ──
+  // Every step done -> ONE pick-report (WHRoute.pickReport) handed to the Send-to-HQ outbox (A.queueHqFiles, viewer/task_mission.js). HQ's "Get from team" applies it (A.applyPickReport): an Update per pick on the
+  // Pick Task Request, then the ERP's own Complete of the Inventory Move. The move is still Drafted here (W.doc.docStatus stays DR): it is completed at HQ, never on the phone.
+  async function completeMission() {
+    renderStrip();
+    if (W.doc.reported) return;
+    var rep = WHRoute.pickReport(W.mission, W.steps, W.done, { by: null, at: new Date().toISOString() }), picked = rep.picks.filter(function (p) { return p.qty > 0; }).length, q = null;
+    if (typeof A.queueHqFiles === 'function') {
+      var base = 'pick_' + String(W.mission.mission.id).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40);
+      try { q = await A.queueHqFiles([new File([JSON.stringify(rep, null, 1)], base + '_report.json', { type: 'application/json' })]); } catch (e) { log('PICK-REPORT err ' + (e && e.message)); }
+    }
+    log('PICK-REPORT mission=' + W.mission.mission.id + ' request=' + rep.request + ' picks=' + rep.picks.length + ' picked=' + picked + ' qty=[' + rep.picks.map(function (p) { return p.qty; }).join(',') + '] queued=' + !!(q && q.id) + ' (no stock, no ledger op on the phone)');
+    if (q && q.id) { W.doc.reported = true; ui.step.innerHTML = '<b>' + tl('pick_sent', { n: picked, of: rep.picks.length }, 'Pick report sent to HQ: {n} of {of} picked.') + '</b>'; say(ui.step.textContent); }
+    else ui.step.innerHTML = '<b>Could not keep the pick report on this phone.</b>';
+  }
+
+  // ── §S-5 completion: a POS shipment (completePos) or the pick mission's report; the movement route's own SET_STATUS + ENACT_MOVE fold is gone (the ERP's Complete replaces it) ──
   async function complete() {
     if (W.doc && W.doc.kind === 'pos-inout') return completePos();
-    renderStrip();
-    var fsm = AdDocFsm.dispatchFor(b3(W.erpDb), 323, { docStatus: W.doc.docStatus, processing: 'N', doctypeId: W.doc.doctypeId }, 'CO');
-    if (!fsm.ok) { log('COMPLETE REFUSED reason=' + fsm.reason); return; }
-    W.doc.docStatus = fsm.to;
-    // commit the status transition as the closing op of the SAME log
-    var g = await KernelOps.commitGroup(W.opDb,
-      [{ op_type: 'SET_STATUS', params: { op_type: 'SET_STATUS', table: 'M_Movement', id: W.doc.id, doc_status: fsm.to, via: 'AdDocFsm.dispatchFor(323)' } }],
-      { gid: 'wh-pick-1-complete' });
-    // the fold: reconstruct per-(product,locator) deltas from the LOG (truth = the log, never lens memory)
-    var ev = [];
-    var r = W.opDb.exec("SELECT parameters FROM kernel_ops WHERE op_type='ENACT_MOVE' ORDER BY id");
-    (r[0] ? r[0].values : []).forEach(function (row) {
-      var p = JSON.parse(row[0]); p = p && p.params ? p.params : p;
-      ev.push(p);
-    });
-    var fold = ERPEngine.qtyOnHand(ev, {
-      keyOf: function (e) { return e.m_product_id + '@' + e.m_locator_id; },
-      typeOf: function (e) { return e.movementtype; },
-      absQtyOf: function (e) { return e.movementqty; }
-    });
-    // expected deltas from the CONFIRMED steps (qty actually picked, not the draft)
-    var exp = {};
-    W.steps.forEach(function (s, i) {
-      var d = W.done[i];
-      if (!d || d.skipped || !d.qty) return;
-      var l = s.line;
-      exp[l.m_product_id + '@' + l.m_locator_id] = (exp[l.m_product_id + '@' + l.m_locator_id] || 0) - d.qty;
-      exp[l.m_product_id + '@' + l.m_locatorto_id] = (exp[l.m_product_id + '@' + l.m_locatorto_id] || 0) + d.qty;
-    });
-    var keys = Object.keys(exp).sort(), diffs = 0;
-    keys.forEach(function (k) { if ((fold[k] || 0) !== exp[k]) { diffs++; log('FOLD MISMATCH ' + k + ' fold=' + fold[k] + ' expected=' + exp[k]); } });
-    var chain = await KernelOps.verifyChain(W.opDb);
-    log('COMPLETE doc=' + W.doc.id + ' status=' + W.doc.docStatus + ' via=dispatchFor(323) gid=' + g.gid +
-      ' foldKeys=' + keys.length + ' diffs=' + diffs + ' chainOk=' + (chain.ok ? 'Y' : 'N'));
-    log('FOLD ' + keys.map(function (k) { return k + ':' + fold[k]; }).join(' '));
-    ui.step.innerHTML = '<b>Walk complete ✓</b> — M_Movement ' + W.doc.docStatus +
-      ', on-hand folded (' + keys.length + ' bins, ' + (diffs === 0 ? 'all match' : diffs + ' MISMATCH') + ')';
+    if (W.doc && W.doc.kind === 'pick-mission') return completeMission();
   }
 
   // ── open/close/toggle ──
-  async function open() {
+  async function hasPosDocs() { try { await ensureDeps(); return (seedPosDocs().concat(await readPosSidecarDocs())).length > 0; } catch (e) { return false; } }
+  async function open(o) {
     if (!W.gate) { if (A && A.status) A.status.textContent = 'No locator-GUID bins in this model'; return; }
+    if (!W.mission && !(o && o.auto) && !(window._caps && window._caps.phone) && A.lazy && !(await hasPosDocs())) {   // HQ, nothing loaded to walk: the pill PREPARES the pick mission (the ERP record + its file)
+      log('OPEN hq -> prepare the pick mission'); try { await A.lazy('missionproc'); await A.lazy('pickmodel'); await A.preparePickMissionUi(); } catch (e) { log('PREPARE fail: ' + e.message); say('Pick mission: ' + e.message); } return;
+    }
     ensureUI();
     try { await ensureDeps(); } catch (e) { log('OPEN fail deps: ' + e.message); if (A.status) A.status.textContent = 'Walk: ' + e.message; return; }
     if (!window.WHRoute) { log('OPEN fail wh_route.js not loaded'); return; }
@@ -1030,7 +998,9 @@
     if (trg) { W._trgDisplay = trg.style.display; trg.style.display = 'none'; }
     log('MODE walk-on (BIM pill+trigger hidden §C-R2-5 nopill)');
     if (!W.steps.length) {
-      await draftPick(); buildRoute(); W.idx = 0;
+      await draftPick();
+      if (!W.lines.length) { log('OPEN none (no pick mission loaded, no open shipment)'); say(tl('pick_none_here', null, 'No pick mission on this device. Open one from Missions.')); close(); return; }
+      buildRoute(); W.idx = 0;
       await restoreWalkProgress();   // §C-R2-8 cross-reload: re-pick the same sale → restore W.done from IDB
     } else {
       // §C-R2-8 resume same walk state within the same session (W.steps + W.done preserved across close/open)
@@ -1057,6 +1027,15 @@
     if (A.markDirty) A.markDirty();
     log('CLOSE');
   }
+  // the phone loads a pick mission (viewer/task_mission.js loadMission hands a `kind:'pick'` file here): the walk follows ITS tasks, in HQ's order, and ends in the report
+  window.WHWalk.openMission = async function (file) {
+    if (!file || !file.mission || file.mission.kind !== 'pick' || !(file.tasks || []).some(function (t) { return t && t.pick; })) { log('MISSION refused (not a pick mission file)'); return false; }
+    if (W.open) close();
+    W.mission = file; W.steps = []; W.done = []; W.idx = 0; W.lines = []; W.doc = null;
+    log('MISSION pick ' + file.mission.id + ' tasks=' + file.tasks.length);
+    await open({ mission: true });
+    return W.open;
+  };
   window.WHWalk.toggle = function () { if (W.open) close(); else open(); };
   window.WHWalk.isOpen = function () { return !!W.open; };
 

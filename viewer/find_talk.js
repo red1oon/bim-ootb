@@ -740,7 +740,7 @@
     function pickAnchor(id) { A._pickAnchor = String(id); var b = bins()[String(id)]; A._pickAnchorPos = b ? { x: b.x, y: b.y, z: b.z } : null; console.log('§PICK_ANCHOR set bin=' + id + ' pos=' + JSON.stringify(A._pickAnchorPos)); }
     function pickMatch() { var WH = pickW(); if (!WH) return false; var S = WH._state, s = S.steps[S.idx]; return !!(s && WH.scanInput(String(s.m_locator_id), 'voice-check')); }   // the walk's ONE gate
     async function pickConfirm(q) { var WH = pickW(); if (!WH) return false; if (WH.setQty) WH.setQty(q); await WH.confirmQty(); var S = WH._state;
-      if (S.idx >= S.steps.length) for (var i = 0; i < 30 && !(S.doc && S.doc.docStatus === 'CO'); i++) await wait(100);   // the last pick: the walk completes the shipment by itself (async)
+      if (S.idx >= S.steps.length) for (var i = 0; i < 30 && !(S.doc && (S.doc.docStatus === 'CO' || S.doc.reported)); i++) await wait(100);   // the last pick: the walk completes the shipment (POS: CO) or queues the pick report (mission: reported) by itself (async)
       return true; }
     A._pickCue = function () { var P = pickNow(); return P && P.step ? { step: P.step, bins: bins(), anchor: A._pickAnchor || null } : null; };   // the arrow's pick rule (viewer/hud_cue.js pickTarget): the bin, from the last confirmed bin
     function pickDistance() { var P = pickNow(), B = bins(), a = A._pickAnchorPos, t = P && P.step ? B[P.step.bin] : null; return a && t ? Math.round(Math.hypot(t.x - a.x, t.y - a.y)) : null; }

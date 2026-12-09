@@ -1027,3 +1027,7 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001170,talk_hold,Hold to talk,I
 1001171,talk_at_clash,You are at the clash. Do you want to share this clash?,I
 1001172,talk_menu_pick,Do you want to start picking?,I
+1001173,pick_prep_done,Pick mission: {n} stop(s) for Inventory Move {doc}.,I
+1001174,pick_prep_err,Pick mission not made: {why},I
+1001175,pick_none_here,No pick mission on this device. Open one from Missions.,I
+1001176,pick_sent,Pick report sent to HQ: {n} of {of} picked.,I

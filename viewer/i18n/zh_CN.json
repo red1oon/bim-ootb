@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_zh_CN.xml"
   ],
-  "rows": 1172,
+  "rows": 1176,
   "translated": 1048,
-  "untranslated": 124
+  "untranslated": 128
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1184,10 +1184,14 @@
   "talk_start_again": "Do you want to start again?",
   "talk_hold": "Hold to talk",
   "talk_at_clash": "You are at the clash. Do you want to share this clash?",
-  "talk_menu_pick": "Do you want to start picking?"
+  "talk_menu_pick": "Do you want to start picking?",
+  "pick_prep_done": "Pick mission: {n} stop(s) for Inventory Move {doc}.",
+  "pick_prep_err": "Pick mission not made: {why}",
+  "pick_none_here": "No pick mission on this device. Open one from Missions.",
+  "pick_sent": "Pick report sent to HQ: {n} of {of} picked."
  },
  "tables": {
-  "AD_Message": 1019,
+  "AD_Message": 1023,
   "BIM_Element": 153
  },
  "terms": [

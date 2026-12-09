@@ -136,7 +136,7 @@ function mutate(src, edits) { return edits.reduce((s, e) => { if (s.split(e.from
 const MUTS = [
   ['reqPerPick', 'M2', [{ from: "if (!existing) {   // ONE Request for the movement", to: 'for (var rq = 0; rq < tasks.length; rq++) if (!existing) {   // MUTANT: a Request per pick' }, { from: 'r_request_uu: reqUU, r_requesttype_id', to: 'r_request_uu: (rq ? crypto.randomUUID() : reqUU), r_requesttype_id' }]],
   ['stockOnPhone', 'M4', [{ from: "else { var cr = await commitModel(trx.groupOps(), 'the Complete'); out.completed = true; out.gid = cr.gid; }",
-    to: "else { var cr = await commitModel(trx.groupOps(), 'the Complete'); out.completed = true; out.gid = cr.gid; rep.picks.forEach(function (p) { window.WHRoute.enactOps({ m_locator_id: p.bin, line: byLine[p.line] }, p.qty).forEach(function (e) { _RL.commit([e]); }); _RL.commit([{ op_type: 'SET_STATUS', table: 'M_Movement', id: mv.m_movement_id, doc_status: 'CO' }]); }); }" }]],
+    to: "else { var cr = await commitModel(trx.groupOps(), 'the Complete'); out.completed = true; out.gid = cr.gid; rep.picks.forEach(function (p) { [{ op_type: 'ENACT_MOVE', table: 'M_MovementLine', movementtype: 'M-', movementqty: p.qty, m_locator_id: p.bin }, { op_type: 'ENACT_MOVE', table: 'M_MovementLine', movementtype: 'M+', movementqty: p.qty, m_locator_id: byLine[p.line].m_locatorto_id }].forEach(function (e) { _RL.commit([e]); }); _RL.commit([{ op_type: 'SET_STATUS', table: 'M_Movement', id: mv.m_movement_id, doc_status: 'CO' }]); }); }" }]],
   ['completeTwice', 'M5', [{ from: "[upUU]).length) { out.dup++;", to: "[upUU]).length && false) { out.dup++;" }, { from: "if (mv.docstatus === 'DR' && out.applied > 0) {", to: 'if (out.applied > 0) {' }]]
 ];
 
