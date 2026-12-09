@@ -77,7 +77,8 @@
     walk_at_place: 'You are at {place}.',
     pick_still_out: 'You are still {n} metres out.',
     pick_label_unknown: 'That label is not in this model.',
-    ui_walk_scan: 'Scan a label'
+    ui_walk_scan: 'Scan a label',
+    ui_walk_labels: 'Print labels'
   };
 
   function _num(v) { return typeof v === 'number' && isFinite(v); }
@@ -297,7 +298,7 @@
         dn++; doors.push(x.guid); var nm = names[j] && cnt[names[j]] === 1 ? names[j] : null, dw = nm ? fill(msg('ui_gothere_step_dname'), { name: nm }) : fill(msg('ui_gothere_step_dnum'), { n: dn });
         st.text = fill(msg(dn === 1 ? 'ui_gothere_step_enter' : 'ui_gothere_step_door'), { door: dw }); st.cue = dn === 1 ? msg('ui_gothere_cue_entrance') : fill(msg('ui_gothere_cue_door'), { n: dn }); st.n = dn;
       } else if (x.kind === 'stairs') { st.text = msg('ui_gothere_step_stairs'); st.cue = msg('ui_gothere_cue_stairs'); }
-      else { st.text = fill(msg('ui_gothere_step_room'), { room: fill(msg('ui_gothere_room'), { name: _cleanRoom(x.n.name) || x.guid }) }); st.cue = ''; }
+      else { st.place = fill(msg('ui_gothere_room'), { name: _cleanRoom(x.n.name) || x.guid }); st.text = fill(msg('ui_gothere_step_room'), { room: st.place }); st.cue = ''; }   // place: the room's own words, what a scan of it says (Item 3c)
       return st;
     });
     var P = r && r.point;
@@ -325,7 +326,7 @@
       else after = T.indexOf(st) + 1;
       if (after < 0 || after > T.length - 1) after = T.length - 1;
       var pt = kn && _num(kn.x) ? kn : { x: st.x, y: st.y, z: st.z, storey: null, name: null };
-      return { kind: 'on', idx: after, from: cur, step: st, point: pt, place: st.kind === 'room' ? (_s(kn && kn.name) || _s(st.guid)) : (_s(st.cue) || st.kind) };
+      return { kind: 'on', idx: after, from: cur, step: st, point: pt, place: st.kind === 'room' ? (_s(st.place) || _s(kn && kn.name) || _s(st.guid)) : (_s(st.cue) || st.kind) };
     }
     var clash = T[T.length - 1] && T[T.length - 1].kind === 'clash' ? String(T[T.length - 1].guid).split('|') : [];
     if (!kn || !_num(kn.x) || !_num(kn.y) || clash.indexOf(key) >= 0) return { kind: 'refused', idx: cur };
@@ -333,7 +334,18 @@
     return { kind: 'off', idx: cur, from: cur, point: kn, place: _s(kn.name) || key, n_m: Math.round(Math.hypot(tg.x - kn.x, tg.y - kn.y)) };
   }
 
-  var API = { signpostAnchor: signpostAnchor, stepsOf: stepsOf, describePlace: describePlace, frameOf: frameOf, storeyAt: storeyAt, storeyHeight: storeyHeight, levelCandidates: levelCandidates, round05: round05, distToBox: distToBox,
+  // Item 3c (prompts/NLP_GUIDED_CATEGORIES.md): the route's signposts as LABELS, in route order — a door / stairs / room step once each (the clash is never a signpost), named as the voice names
+  //   the place on a scan (signpostAnchor's place: a room = its model name, a door / stairs = its cue), payload = the element's GUID (the id signpostAnchor matches). PURE.
+  function signpostLabels(steps, known) {
+    var out = [], seen = {};
+    (steps || []).forEach(function (st) {
+      if (!st || st.kind === 'clash' || seen[st.guid]) return; seen[st.guid] = 1;
+      var kn = st.kind === 'room' && !st.place && typeof known === 'function' ? known(_s(st.guid)) : null;
+      out.push({ guid: _s(st.guid), kind: st.kind, name: st.kind === 'room' ? (_s(st.place) || _s(kn && kn.name) || _s(st.guid)) : (_s(st.cue) || st.kind) });
+    });
+    return out;
+  }
+  var API = { signpostAnchor: signpostAnchor, signpostLabels: signpostLabels, stepsOf: stepsOf, describePlace: describePlace, frameOf: frameOf, storeyAt: storeyAt, storeyHeight: storeyHeight, levelCandidates: levelCandidates, round05: round05, distToBox: distToBox,
     roomText: roomText, logLine: logLine, entranceRoute: entranceRoute, nearestRoom: nearestRoom, routeLogLine: routeLogLine, DEFAULT_MSG: DEFAULT_MSG };
 
   // ───────────────────────────────── the viewer side (a browser only; the pure part above never reads the page) ─────────────────────────────────
@@ -544,10 +556,15 @@
         b.addEventListener('click', function (e) { e.stopPropagation(); if (A._walkThere && A._walkThere.cam) _scanStop('tap'); else _scanStart(); });
         v = document.createElement('video'); v.id = 'gothere-scan-video'; v.setAttribute('playsinline', ''); v.muted = true;
         v.style.cssText = 'display:none;width:100%;max-height:25vh;margin-top:6px;background:#000;border-radius:8px';
-        d.appendChild(b); d.appendChild(v);
+        var lb = document.createElement('button'); lb.type = 'button'; lb.id = 'gothere-labels'; lb.setAttribute('data-trl', 'ui_walk_labels'); lb.textContent = _msg('ui_walk_labels');
+        lb.style.cssText = 'display:none;margin:6px 0 0 6px;min-height:40px;padding:6px 14px;border:0;border-radius:20px;background:#455a64;color:#fff;font:600 15px sans-serif;cursor:pointer;touch-action:manipulation';
+        lb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        lb.addEventListener('click', function (e) { e.stopPropagation(); A.signpostSheet(); });
+        d.appendChild(b); d.appendChild(lb); d.appendChild(v);
       }
+      var lb2 = d.querySelector('#gothere-labels'); if (lb2) lb2.style.display = on ? 'inline-block' : 'none';   // Item 3c: the sheet belongs to walk there (its route), whatever the camera
       if (!on) { v.style.display = 'none'; b.style.display = 'none'; return b; }
-      b.style.display = _camOk() ? 'block' : 'none';
+      b.style.display = _camOk() ? 'inline-block' : 'none';
       if (!_camOk()) console.log('§WALK_THERE_SCAN hidden why=no-camera-scan (NFC still listens)');
       return b;
     }
@@ -571,6 +588,29 @@
       };
       if (window.AnchorRead && A.anchorInput) go(); else if (A.lazy) A.lazy('anchor').then(go).catch(function (e) { console.log('§WALK_THERE_SCAN off why=reader-load ' + e.message); });
     }
+    // Item 3c: the signpost label sheet of the open walk-there route — name + a QR of the GUID per signpost (GoThere.signpostLabels), drawn by viewer/qrcode.min.js; its own Print (window.print) and close.
+    //   READ THE LOG: §SIGNPOST_SHEET labels= route_steps= qr=
+    A.signpostSheet = function () {
+      var wt = A._walkThere; if (!wt) { console.log('§SIGNPOST_SHEET none (no walk-there route)'); return 0; }
+      var L = signpostLabels(wt.steps, _known), Q = typeof qrcode === 'function' ? qrcode : null, n = 0;
+      var old = document.getElementById('signpost-sheet'); if (old) old.remove();
+      var sh = document.createElement('div'); sh.id = 'signpost-sheet';
+      sh.style.cssText = 'position:fixed;inset:0;z-index:100000;overflow:auto;background:#fff;color:#000;padding:12px;font:15px sans-serif';
+      var bar = document.createElement('div'); bar.style.cssText = 'margin-bottom:10px';
+      [['signpost-sheet-print', '⎙', function () { try { window.print(); } catch (e) {} }], ['signpost-sheet-close', '×', function () { sh.remove(); }]].forEach(function (x) {
+        var bt = document.createElement('button'); bt.type = 'button'; bt.id = x[0]; bt.textContent = x[1]; bt.style.cssText = 'min-width:44px;min-height:40px;margin-right:8px;font:600 18px sans-serif'; bt.addEventListener('click', x[2]); bar.appendChild(bt); });
+      sh.appendChild(bar);
+      L.forEach(function (l) {
+        var c = document.createElement('div'); c.className = 'signpost-label'; c.setAttribute('data-guid', l.guid); c.setAttribute('data-kind', l.kind);
+        c.style.cssText = 'display:inline-block;vertical-align:top;margin:6px;padding:10px;border:1px solid #000;border-radius:6px;text-align:center;min-width:150px;break-inside:avoid';
+        var t = document.createElement('div'); t.textContent = l.name; t.style.cssText = 'font-weight:600;margin-bottom:6px'; c.appendChild(t);
+        if (Q) { var q = Q(0, 'M'); q.addData(l.guid); q.make(); var im = document.createElement('img'); im.alt = 'QR'; im.setAttribute('data-qr', l.guid); im.src = q.createDataURL(4, 8); im.style.cssText = 'width:120px;height:120px;image-rendering:pixelated'; c.appendChild(im); n++; }
+        sh.appendChild(c);
+      });
+      document.body.appendChild(sh);
+      console.log('§SIGNPOST_SHEET labels=' + L.length + ' route_steps=' + wt.steps.length + ' qr=' + n + (Q ? '' : ' (no qrcode lib: names only)'));
+      return L.length;
+    };
     // SITE STREAM item 3a: a label read while walking there (the entry viewer/anchor_read.js A.anchorInput hands it here when no pick walk / mission task is open).
     //   The scan FIXES the point (the walk camera at the scanned element, eye height on its storey: NL rule 6), nothing is posted; the voice says where (QR SIGNPOST rule 5).
     function _known(id) {

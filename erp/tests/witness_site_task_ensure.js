@@ -69,7 +69,8 @@ function dump(db, exp) {   // the rows of the seven fixed ids, every column, as 
   var oldUus = {}; exp.uus.forEach(function (p) { oldUus[p[1]] = 1; });
   var EXTRA = OV.ROWS.filter(function (r) { return !oldUus[r[2]]; });
   say('§SITE-TASK-EXTRA overlay-only rows=' + EXTRA.length + ' ' + JSON.stringify(EXTRA.map(function (r) { return r[0] + ':' + r[4] + ':' + r[2]; })));
-  function extraOk(db) { return EXTRA.length === 1 && EXTRA.every(function (r) { return rowsOf(db, 'SELECT count(*) FROM ' + r[0] + ' WHERE ' + r[3] + ' = ' + r[4] + ' AND ' + r[1] + " = '" + r[2] + "'")[0][0] === 1; }); }
+  // overlay-only rows (never in the old patch): R_RequestType 990002 Pick Task + AD_PrintFormat 990001-990002 and AD_PrintFormatItem 990001-990004 (prompts/NLP_GUIDED_CATEGORIES.md "Item 3c") = 7
+  function extraOk(db) { return EXTRA.length === 7 && EXTRA.every(function (r) { return rowsOf(db, 'SELECT count(*) FROM ' + r[0] + ' WHERE ' + r[3] + ' = ' + r[4] + ' AND ' + r[1] + " = '" + r[2] + "'")[0][0] === 1; }); }
   var logs = [], _log = console.log; console.log = function () { logs.push(Array.prototype.join.call(arguments, ' ')); };
   var db2 = fresh(), before = TABLES.map(function (t) { return rowsOf(db2, 'SELECT count(*) FROM ' + t[0] + ' WHERE ' + t[1] + ' IN (' + exp.ids[t[0]].join(',') + ')')[0][0]; }).reduce(function (a, b) { return a + b; }, 0);
   var r1 = OV.ensure(db2), after = TABLES.map(function (t) { return rowsOf(db2, 'SELECT count(*) FROM ' + t[0] + ' WHERE ' + t[1] + ' IN (' + exp.ids[t[0]].join(',') + ')')[0][0]; });

@@ -593,7 +593,7 @@
 <script src="ad_lens.js?v=c0361623"></script>
 <script src="ad_modelval.js?v=ed5acd16"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
-<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=13431325"></script><script src="ad_site_task_overlay.js?v=f27fafab"></script><script src="ad_dashboard_overlay.js?v=f63ef96a"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
+<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=13431325"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_dashboard_overlay.js?v=f63ef96a"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
@@ -703,7 +703,7 @@
 <script src="bigdecimal.js?v=5a328efd"></script>
 <script src="bim_orders_overlay.js?v=320422ef"></script>
 <!-- report folds for the AD_Process registered handlers (foldReceipt/foldTrialBalance) — needs BigDecimal above. -->
-<script src="report_overlay.js?v=e008789d"></script>
+<script src="report_overlay.js?v=7c4f5cf6"></script>
 <script src="rule_fold.js?v=6e33022d"></script>
 <!-- POS_ADDON_SPEC §P-1..§P-4 — the POS addon: engine verbs (UMD of bim-compiler scripts/erp_engine.js),
      the fold glue (pos_core.js, == bim-compiler build/erp source of truth), the dumb-terminal lens.
@@ -968,7 +968,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   var _openWins = {};        // windowId -> { win, name }
   var _activeWin = null;     // windowId
   var _activeTabIdx = 0;
-  var _records = [];
+  var _records = [], _reportRows = [];
   var _recIdx = 0;
   var _viewMode = 'grid';    // 'grid' | 'form'
   // §OPEN-MODE the presentation a tab opens in (ADTabpanel.init :1017 + GridTab.isSingleRow :1617-1622, AdGridTab.singleRow): the user's
@@ -2163,6 +2163,14 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         var ok = window.__report.printRecord(tn, recVal(rec, _keyCol(tab)));
         console.log('§TOOLBAR print table=' + tn + ' rec=' + recVal(rec, _keyCol(tab)) + ' printable=' + ok);
       }, 'tb.print', 'Print');
+      // Report — legacy's btnReport (AbstractADWindowContent.onReport; bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "Item 3c"): the tab's rows through the table's AD_PrintFormat (window.__report.printTab, the ONE
+      //   foldPrint). Data-gated: enabled when the table HAS an active format; legacy would create a default one when there is none — not ported (logged by printTab). No per-window code.
+      var _qp = function (sql, p) { var k = 0; return _sqlRows(String(sql).replace(/\?/g, function () { var v = (p || [])[k++]; return typeof v === 'number' ? String(v) : "'" + String(v == null ? '' : v).replace(/'/g, "''") + "'"; })); };
+      var rfm = (tn && window.__report && window.__report.tabFormats) ? window.__report.tabFormats(tn, _qp) : [];
+      nbtn('Report', rfm.length > 0, function () {
+        var ok = window.__report.printTab(tn, _reportRows.length ? _reportRows : (_records || []), _qp);
+        console.log('§TOOLBAR report table=' + tn + ' formats=' + rfm.length + ' rows=' + (_reportRows.length || (_records || []).length) + ' printed=' + ok);
+      }, 'tb.report', 'Report');
       // §ATT Attachment - ADWindowToolbar btnAttachment: enabled per GridTab.canHaveAttachment on a saved record (AbstractADWindowContent.onAttachment :1259 returns on "No Key"),
       //   pressed while GridTab.hasAttachment. ad_attachment.js is the one owner; it loads on first use, the button is drawn disabled until it has.
       var AT = _attMod(), acx = (AT && hasRec && !_newMode && AT.canHave(tab)) ? _attCtx(AT, tab, rec) : null;
@@ -3112,6 +3120,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var _so = AdGridTab.sortRows(_records, orderBy, window.AdFind ? AdFind.collate : null);
       _records = _so.rows; console.log('§UDP-ORDER table=' + tab.tableName + ' orderBy=' + orderBy + ' applied=' + _so.applied + (_so.reason ? ' (' + _so.reason + ': SQLite order kept)' : ''));
     }
+    _reportRows = _records;   // Item 3c: legacy's Report prints the tab's QUERY, not the display cap below
     if (_records.length > 200) _records = _records.slice(0, 200); // cap display in I1
     _fillVirtual(tab, _records);     // §BIMDOC-ADPASS: (ColumnSQL) AS ColumnName, as GridTable.createSelectSql
     // §FB3 (ERP_IDEMPIERE_UX_PARITY.md) initQueryOnNew (:721-740) judges curTab.getRowCount(): the rows of the query, session rows included -> decided once the fold has landed
