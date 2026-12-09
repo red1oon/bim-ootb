@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_pt_BR.xml"
   ],
-  "rows": 1174,
+  "rows": 1180,
   "translated": 1147,
-  "untranslated": 27
+  "untranslated": 33
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1186,10 +1186,16 @@
   "talk_at_clash": "You are at the clash. Do you want to share this clash?",
   "talk_pill": "Falar",
   "talk_listening": "Ouvindo",
-  "pill_talk": "Falar"
+  "pill_talk": "Falar",
+  "tm_group_blocked": "Cannot move earlier — {task} must still follow {by}",
+  "tm_group_clamped": "Moved {d}d, not {r}d — {task} must still follow {by}",
+  "tm_swap_blocked": "Cannot swap — {task} must still follow {by}",
+  "tm_swap_overlap": "Cannot swap — these two bars run at the same time",
+  "tm_swapped": "Swapped: {first} now before {second}",
+  "tm_swap_clamped": "{task} held back by {by}"
  },
  "tables": {
-  "AD_Message": 1021,
+  "AD_Message": 1027,
   "BIM_Element": 153
  },
  "terms": [
