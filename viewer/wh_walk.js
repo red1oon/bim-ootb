@@ -50,48 +50,13 @@
     console.log('§WH_AUDIO event=' + event + ' sfx=' + (ok ? 'played' : 'absent'));
   }
 
-  // ── data gate: locator-GUID bins present in the LOADED db (poll, the ghost-auto-trigger idiom) ──
-  function gateNow() {
-    if (!A || !A.db) return false;
-    try {
-      var b = A.dbQuery("SELECT COUNT(*) FROM m_bom_line WHERE role='BIN'");
-      var e = A.dbQuery("SELECT COUNT(*) FROM elements_meta WHERE ifc_class='IfcBuildingElementProxy' AND guid GLOB '[0-9]*'");
-      return b.length && Number(b[0][0]) > 0 && e.length && Number(e[0][0]) > 0;
-    } catch (err) { return false; }
-  }
-  var _tries = 0, _poll = setInterval(function () {
-    _tries++;
-    A = window.APP || window.A;
-    if (!A || !A.db) { if (_tries > 240) clearInterval(_poll); return; }
-    clearInterval(_poll);
-    W.gate = gateNow();
-    var acts = window._mainPillActions || [];
-    for (var i = 0; i < acts.length; i++) {
-      if (acts[i].id === 'whwalk') acts[i].pill = W.gate ? undefined : false;
-    }
-    if (W.gate && A._buildPill) A._buildPill();
-    log('PILL gate=' + (W.gate ? 'on' : 'off') + ' (locator-GUID bins ' + (W.gate ? 'present' : 'absent') + ')');
-    if (W.gate) _autoEngage();
-  }, 500);
-
-  // §C-1 auto-engage: on a WH building load, start the walk without hunting for the pill. The pill stays
-  // for manual close/reopen. Timing trap (PRE-PINNED FACT C-1): A.db exists before geometry streams, so the
-  // first fly-to would be into an empty scene — DEFER until the bbox placeholders are cleared (A._bboxCleared,
-  // the same render-gate signal poc_wh_walk_live waits on as §BBOX_CLEARED). When POS docs exist the auto-open
-  // pops the source chooser — intended.
-  function _autoEngage() {
-    if (W._autoEngaged) return;
-    var t = 0, p = setInterval(function () {
-      t++;
-      var ready = !!(A && (A._bboxCleared || (A.scene && A.scene.children && A.scene.children.length > 2)));
-      if (!ready) { if (t > 120) { clearInterval(p); console.log('§WH_AUTOSTART gate=true open=skip (scene never readied in 60s)'); } return; }
-      clearInterval(p);
-      if (W.open || W._autoEngaged) return;
-      W._autoEngaged = true;
-      console.log('§WH_AUTOSTART gate=true open=auto');
-      open({ auto: true });
-    }, 500);
-  }
+  // ── SHARD (prompts/NLP_GUIDED_CATEGORIES.md "SHARD", owner 2026-12-09): this file is the lazy row `warehouse` (viewer/main.js), loaded only when its walk can happen (the pill's tap, a pick
+  //   mission, the Menu's yes). The data gate that shows the pill is boot's (viewer/panels.js §WH_GATE, ONE query); the row's init hands over the app and that gate. The §C-1 auto-engage at load is gone:
+  //   it would load the shard on every warehouse page before anyone asked (SHARD S2: "page ready -> the pill shown, the shard NOT yet requested").
+  window.WHWalk.init = function (app) {
+    A = app; W.gate = !!(app && app._whGate);
+    log('INIT gate=' + (W.gate ? 'on' : 'off') + ' (the boot gate\'s answer, no second query)');
+  };
 
   // ── lazy deps: engine UMDs + the ERP seed (never on the viewer's critical path) ──
   function loadScript(src) {
@@ -980,7 +945,7 @@
   async function hasPosDocs() { try { await ensureDeps(); return (seedPosDocs().concat(await readPosSidecarDocs())).length > 0; } catch (e) { return false; } }
   async function open(o) {
     if (!W.gate) { if (A && A.status) A.status.textContent = 'No locator-GUID bins in this model'; return; }
-    if (!W.mission && !(o && o.auto) && !(window._caps && window._caps.phone) && A.lazy && !(await hasPosDocs())) {   // HQ, nothing loaded to walk: the pill PREPARES the pick mission (the ERP record + its file)
+    if (!W.mission && !(window._caps && window._caps.phone) && A.lazy && !(await hasPosDocs())) {   // HQ, nothing loaded to walk: the pill PREPARES the pick mission (the ERP record + its file)
       log('OPEN hq -> prepare the pick mission'); try { await A.lazy('missionproc'); await A.lazy('pickmodel'); await A.preparePickMissionUi(); } catch (e) { log('PREPARE fail: ' + e.message); say('Pick mission: ' + e.message); } return;
     }
     ensureUI();

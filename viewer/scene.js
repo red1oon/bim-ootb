@@ -2700,7 +2700,7 @@ async function setupScene(A) {
 
   // §14.7 (bim-compiler prompts/VOCAB_MESSAGE_CATALOG.md): a key that opens a pill's tool runs THE PILL'S OWN fn, read from the live pill list at press time, so the key,
   // the pill and the F1 chip cannot diverge (Sanity's printed key was once the screenshot's). On A so InputReg.checkShortcuts resolves it; the audits read `A._pillRun('<id>')` in the handler's source.
-  A._pillRun = function(id) { var acts = window._mainPillActions || []; for (var i = 0; i < acts.length; i++) { if (acts[i].id === id) { if (typeof acts[i].fn === 'function') acts[i].fn(); return; } } console.warn('§PILLKEY_RUN no pill id=' + id); };
+  A._pillRun = function(id, via) { var acts = window._mainPillActions || []; for (var i = 0; i < acts.length; i++) { if (acts[i].id === id) { if (typeof acts[i].fn === 'function') acts[i].fn(via); return; } } console.warn('§PILLKEY_RUN no pill id=' + id); };
 
   var _shortcuts = {
     '+':  function() { _zoomStep(1); },             // zoom in

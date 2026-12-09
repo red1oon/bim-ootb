@@ -574,6 +574,7 @@
       var rad = A.missionRadius(o.radius_m); if (!rad.ok) return fail(rad.why);
       if (!A.db || !A.dbQuery) return fail('no model is open');
       if (!window.TaskMission || !window.TaskMission.validate) await A.lazy('tasks');
+      if (!window.WHRoute && A.shard) { try { await A.shard('warehouse', 'mission'); } catch (e) { /* said below */ } }   // SHARD: the route verb rides the warehouse lazy row
       if (!window.WHRoute) return fail('viewer/wh_route.js is not loaded');
       if (!(A.walkStoreyLevels && A.walkStoreyLevels.length) && typeof A.cacheStoreyLevels === 'function') A.cacheStoreyLevels();
       var C = await pickCtx('PREPARE'); if (C.refused) return { mission: null, skipped: skipped, error: C.refused, refused_login: true };
