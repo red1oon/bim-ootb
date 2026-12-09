@@ -7,6 +7,7 @@
 //   device (so a team member needs no synced op to hold them).
 // ONE SOURCE: the statements below. erp/idempiere.html, erp/ws_kernel.js, erp/ws_server.js, erp/ws_kernel_web.js (boot) and viewer/mission_processor.js (a store made by the viewer) all call ensure(db) - nothing else
 //   holds the rows. The SAME rows, with the SAME UUs, exist on the legacy pilot (bim-compiler scripts/bridge/pilot/site_task_status.sql). Ids sit in the high band the seed keeps for its own rows (990000+).
+// + R_RequestType 990002 "Pick Task" (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION spec", 2026-12-09): ONE Request per Inventory Move picked as a mission, on the SAME Status Category (no new status).
 // Statuses in SeqNo order: New (default, open) -> Prepared (open) -> On site (open) -> Reported (open) -> Verified (closed, final close). Next_Status_ID follows that order. LEGACY NOTE (MStatus.java:268-282
 //   beforeSave; RequestProcessor.java:431-437): legacy keeps Next_Status_ID only for a timeout (TimeoutDays > 0) and clears it on a save otherwise; the Request Processor moves a request on only when TimeoutDays > 0.
 //   These rows set no timeout, so nothing moves by itself; the processor reads the order from SeqNo when Next_Status_ID is cleared.
@@ -29,7 +30,9 @@
     ["r_status", "r_status_uu", "7019139b-3407-4efd-a42a-a5e012eb0c54", "r_status_id", 990005,
       "INSERT OR IGNORE INTO r_status (r_status_id, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, name, description, help, isdefault, isopen, isclosed, value, next_status_id, update_status_id, timeoutdays, iswebcanupdate, isfinalclose, seqno, r_statuscategory_id, r_status_uu) VALUES (990005, 11, 0, 'Y', '2026-11-28 00:00:00', 100, '2026-11-28 00:00:00', 100, 'Verified', 'The office checked the report', NULL, 'N', 'N', 'Y', 'Verified', NULL, NULL, NULL, 'Y', 'Y', 50, 990001, '7019139b-3407-4efd-a42a-a5e012eb0c54');"],
     ["r_requesttype", "r_requesttype_uu", "be7c0c0c-4b1e-4fbb-ac29-3ad08c1d13a9", "r_requesttype_id", 990001,
-      "INSERT OR IGNORE INTO r_requesttype (r_requesttype_id, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, name, description, isdefault, isselfservice, duedatetolerance, isemailwhenoverdue, isemailwhendue, isinvoiced, autoduedatedays, confidentialtype, isautochangerequest, isconfidentialinfo, r_statuscategory_id, isindexed, r_requesttype_uu, headercolor, contentcolor) VALUES (990001, 11, 0, 'Y', '2026-11-28 00:00:00', 100, '2026-11-28 00:00:00', 100, 'Site Task', 'A task done on site on one element of the model (BIM mission)', 'N', 'N', 7, 'N', 'N', 'N', NULL, 'C', 'N', 'N', 990001, 'Y', 'be7c0c0c-4b1e-4fbb-ac29-3ad08c1d13a9', NULL, NULL);"]
+      "INSERT OR IGNORE INTO r_requesttype (r_requesttype_id, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, name, description, isdefault, isselfservice, duedatetolerance, isemailwhenoverdue, isemailwhendue, isinvoiced, autoduedatedays, confidentialtype, isautochangerequest, isconfidentialinfo, r_statuscategory_id, isindexed, r_requesttype_uu, headercolor, contentcolor) VALUES (990001, 11, 0, 'Y', '2026-11-28 00:00:00', 100, '2026-11-28 00:00:00', 100, 'Site Task', 'A task done on site on one element of the model (BIM mission)', 'N', 'N', 7, 'N', 'N', 'N', NULL, 'C', 'N', 'N', 990001, 'Y', 'be7c0c0c-4b1e-4fbb-ac29-3ad08c1d13a9', NULL, NULL);"],
+    ["r_requesttype", "r_requesttype_uu", "12d66fa5-aeca-478f-9327-b2a9bd50c5b0", "r_requesttype_id", 990002,
+      "INSERT OR IGNORE INTO r_requesttype (r_requesttype_id, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, name, description, isdefault, isselfservice, duedatetolerance, isemailwhenoverdue, isemailwhendue, isinvoiced, autoduedatedays, confidentialtype, isautochangerequest, isconfidentialinfo, r_statuscategory_id, isindexed, r_requesttype_uu, headercolor, contentcolor) VALUES (990002, 11, 0, 'Y', '2026-11-28 00:00:00', 100, '2026-11-28 00:00:00', 100, 'Pick Task', 'A warehouse pick walk over the bins of one Inventory Move (BIM pick mission)', 'N', 'N', 7, 'N', 'N', 'N', NULL, 'C', 'N', 'N', 990001, 'Y', '12d66fa5-aeca-478f-9327-b2a9bd50c5b0', NULL, NULL);"]
   ];
   // ensure(db) - a sql.js Database. Returns { added, present, skipped }; a host without the Request tables skips (counted). Idempotent.
   function ensure(db) {
@@ -42,7 +45,7 @@
         db.run(r[5]); added++;
       } catch (e) { skipped++; log('§SITE_TASK_ENSURE ' + r[0] + ' ' + r[4] + ' skipped: ' + (e && e.message)); }
     });
-    log('§SITE_TASK_ENSURE added=' + added + ' present=' + present + ' skipped=' + skipped + ' (Request Type "Site Task" + its Status Category; boot overlay, outside the team base hash)');
+    log('§SITE_TASK_ENSURE added=' + added + ' present=' + present + ' skipped=' + skipped + ' (Request Types "Site Task" + "Pick Task" + their Status Category; boot overlay, outside the team base hash)');
     return { added: added, present: present, skipped: skipped };
   }
   var API = { ensure: ensure, ROWS: ROWS };
