@@ -643,7 +643,7 @@ function setupNlp(A) {
   closeBtn.id = 'nlp-close';
   closeBtn.className = 'nlp-x'; closeBtn.setAttribute('data-trl-title', 'ui_close');
   const closeTitle = function () { closeBtn.title = typeof window._trl === 'function' ? window._trl('ui_close', null, 'Close') : 'Close'; };   // built by code AFTER the loader's one data-trl pass (the viewer page does not run the late-node dictionary): take the text now, and again on every 'trl-ready' (W-VIEWER-I18N wiring leak)
-  closeTitle(); window.addEventListener('trl-ready', closeTitle);
+  closeTitle(); if (typeof window.addEventListener === 'function') window.addEventListener('trl-ready', closeTitle);
   closeBtn.onclick = function(e) { e.stopPropagation(); toggleBar(); };
   bar.appendChild(closeBtn);
 
