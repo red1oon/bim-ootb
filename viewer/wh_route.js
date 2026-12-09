@@ -31,9 +31,9 @@
   // RACK lines recover each rack's aisle (bom_id of the line whose child is the rack).
   // Returns { order:[locatorId…], byLocator:{ locId:{walk_seq, rack, aisle} } }.
   function treeFromBom(bomLines) {
-    var aisleOfRack = {};
+    var aisleOfRack = {}, rackRef = {};
     bomLines.forEach(function (l) {
-      if (l.role === 'RACK') aisleOfRack[l.child_product_id] = l.bom_id;
+      if (l.role === 'RACK') { aisleOfRack[l.child_product_id] = l.bom_id; rackRef[l.child_product_id] = l.element_ref || null; }   // a RACK line's element_ref = the rack's own short name ('HQ'), compile_warehouse.js
     });
     var bins = [];
     bomLines.forEach(function (l) {
@@ -53,7 +53,7 @@
     var byLocator = {}, order = [];
     bins.forEach(function (b, i) {
       if (byLocator[b.locator]) return;           // a locator appears once (W-WH-COMPILE bijection)
-      byLocator[b.locator] = { walk_seq: b.walk_seq, walkIndex: i, rack: b.rack, aisle: b.aisle };
+      byLocator[b.locator] = { walk_seq: b.walk_seq, walkIndex: i, rack: b.rack, aisle: b.aisle, rackRef: rackRef[b.rack] || null };
       order.push(b.locator);
     });
     return { order: order, byLocator: byLocator };
@@ -143,7 +143,7 @@
     var tasks = ((file && file.tasks) || []).filter(function (t) { return t && t.pick; }).slice().sort(function (a, b) { return a.seq - b.seq; }), names = {}, locVal = {};
     var steps = tasks.map(function (t, i) {
       var p = t.pick; names[p.product] = p.product_name; locVal[p.bin] = p.bin_name;
-      return { step: i + 1, of: tasks.length, m_locator_id: String(p.bin), rack: null, aisle: null, walk_seq: null, unroutable: false, task: t.id,
+      return { step: i + 1, of: tasks.length, m_locator_id: String(p.bin), rack: null, aisle: null, walk_seq: null, unroutable: false, task: t.id, abl: p.abl || null,   // abl: HQ's ABL label rides in the file (PHONE MEMORY GUARD 2)
                line: { line: p.line_no, m_movementline_id: p.line, m_product_id: p.product, qty: p.qty, m_locator_id: p.bin, m_locatorto_id: p.to } };
     });
     return { steps: steps, names: names, locVal: locVal };
@@ -152,6 +152,27 @@
     o = o || {};
     return { v: 1, kind: 'pick-report', mission: file.mission.id, request: file.mission.request, movement: file.mission.movement.id, by: o.by || null, at: o.at,
       picks: steps.map(function (s, i) { var d = done[i]; return { task: s.task, line: s.line.m_movementline_id, qty: d && !d.skipped ? Number(d.qty) : 0, bin: s.m_locator_id, product: s.line.m_product_id }; }) };
+  }
+
+  // ── LOCATOR OVERLAY (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "QR SIGNPOST" (d), WAREHOUSE STREAM item 4) — PURE ──
+  // realLevel(locatorRow) -> the Level a locator REALLY carries, else null. iDempiere M_Locator X/Y/Z = Aisle/Bin/Level (org.adempiere.base I_M_Locator.java L200-235); the GardenWorld seed fills them
+  //   with the locator's own name or '0','0','0' (measured 2026-12-09) - neither is a level (NL rule 4: never invented).
+  function realLevel(loc) {
+    if (!loc) return null; var x = String(loc.x == null ? '' : loc.x).trim(), y = String(loc.y == null ? '' : loc.y).trim(), z = String(loc.z == null ? '' : loc.z).trim();
+    if (!z || z === String(loc.value == null ? '' : loc.value).trim() || (x === '0' && y === '0' && z === '0')) return null;
+    return z;
+  }
+  // ablOf(tree, locId, level) -> { aisle, rack, bin, level, label, short } from the compiled warehouse BOM (AISLE_A > RACK_HQ > the bin): label "Aisle A · HQ · 101" (+ " · Level <z>" only when real),
+  //   short "A 101" = Aisle-Bin(-Level), the glasses' 1-3 word strip label (NL rule 11; the rack stays in the phone's label). null for a bin outside the BOM (never guessed).
+  function ablOf(tree, locId, level) {
+    var b = tree && tree.byLocator && tree.byLocator[String(locId)]; if (!b) return null;
+    var aisle = String(b.aisle || '').replace(/^AISLE_/, ''), rack = b.rackRef || String(b.rack || '').replace(/^RACK_/, ''), bin = String(locId), lv = level == null || level === '' ? null : String(level);
+    return { aisle: aisle, rack: rack, bin: bin, level: lv, label: 'Aisle ' + aisle + ' · ' + rack + ' · ' + bin + (lv != null ? ' · Level ' + lv : ''), short: aisle + ' ' + bin + (lv != null ? ' L' + lv : '') };
+  }
+  // overlayAt(steps, idx) -> { before, now, after } = steps[idx-1], steps[idx], steps[idx+1] of the route (null past an end); strip(ov) -> the glasses' flat row [before ✓] — [NOW] — [after]
+  function overlayAt(steps, idx) { var S = steps || []; return { before: idx > 0 ? S[idx - 1] || null : null, now: S[idx] || null, after: S[idx + 1] || null }; }
+  function stripOf(ov) {
+    return ['before', 'now', 'after'].map(function (k) { var st = ov && ov[k]; return st ? { at: k, bin: String(st.m_locator_id), label: (st.abl && st.abl.short) || String(st.m_locator_id), done: k === 'before' } : null; }).filter(Boolean);
   }
 
   // ── scanClass(raw, targetId, knownBins) — QR SIGNPOST rules 2-3 + W-QR-ANCHOR Q8 (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "QR SIGNPOST"), the pick walk's scan gate decision, PURE ──
@@ -169,6 +190,6 @@
     return { kind: 'refused', why: 'unknown' };
   }
 
-  return { treeFromBom: treeFromBom, route: route, missionSteps: missionSteps, pickReport: pickReport, scanClass: scanClass,
+  return { treeFromBom: treeFromBom, route: route, missionSteps: missionSteps, pickReport: pickReport, scanClass: scanClass, realLevel: realLevel, ablOf: ablOf, overlayAt: overlayAt, stripOf: stripOf,
            openPosDocsFromOps: openPosDocsFromOps };
 });
