@@ -505,6 +505,193 @@
       A._renderIssueList(); return r;
     };
 
+    // ══ PICK AS A MISSION (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION", owner 2026-12-09; witness viewer/tests/witness_pick_mission.js W-PICK-MISSION) ══════════════════════════════════
+    // The pick walk's movement is an ordinary ERP Inventory Move (M_Movement + M_MovementLine, AD_Table 323), drafted and completed in the ERP's own ledger by the ERP's own model layer (erp/model_layer.js Trx,
+    // erp/model_movement.js MMovement.completeIt). ONE "Pick Task" Request points at it (R_Request.AD_Table_ID + Record_ID, the JOB = REQUEST RULE's generic link); each pick is ONE Update of it. The mission file is the
+    // WO-24 file (the same prepare path as the Project Order's, a second source): one task per movement line in WHRoute order, spot = the bin's centre in the open warehouse model (guid == m_locator_id), `pick` = the line.
+    // The phone walks it by voice or finger (viewer/wh_walk.js) and reports; it writes NO stock and no ledger op. HQ applies the report: an Update per pick, the lines' MovementQty = the picked qty, then Complete
+    // through MMovement.completeIt (stock + M_Transaction are the ERP's, never the walk's fold), then the Request moves to Reported. Applying the same report twice changes nothing (the Update UU is the report's own key).
+    var PICK_TYPE_UU = '12d66fa5-aeca-478f-9327-b2a9bd50c5b0';   // R_RequestType "Pick Task" (erp/ad_site_task_overlay.js)
+    var AD_TABLE_MOVEMENT = 323;                                  // AD_Table M_Movement
+    function tl(key, repl, dflt) { return typeof window._trl === 'function' ? window._trl(key, repl, dflt) : Object.keys(repl || {}).reduce(function (s, k) { return s.replace('{' + k + '}', repl[k]); }, dflt); }
+    function mlOf() { var ML = window.ModelLayer; if (!ML || !ML.Trx || !ML.save || !ML.runWorkflow) throw new Error('the ERP model layer is not loaded (erp/model_layer.js, erp/model_movement.js)'); return ML; }
+    function mlEnv(l) {   // the Trx env of the signed-in ERP user (the host's _modelEnv, erp/crud_overlay.js): client/org/user/role, today, the clock, the std defaults of a created row
+      var d = new Date(), day = d.getFullYear() + '-' + _two(d.getMonth() + 1) + '-' + _two(d.getDate());
+      return { client: l.clientId, org: l.orgId, user: l.actor, role: l.roleId || 0, date: day + ' 00:00:00', now: day + ' ' + _two(d.getHours()) + ':' + _two(d.getMinutes()) + ':' + _two(d.getSeconds()), nowMillis: d.getTime(),
+        std: { actor: l.actor, clientId: l.clientId, orgId: l.orgId }, uuid: function () { return crypto.randomUUID(); } };
+    }
+    function mlTrx(C) { return new C.ML.Trx(function (s, p) { return _RL.rows(s, p || []); }, C.env); }   // the model reads the ERP as the ERP shows it: base + signed tip
+    async function pickCtx(what) {
+      var db = await kernelDb(); await ledger();
+      var G = await _RL.guard(); if (!G.ok) { log('§PICK_' + what + ' REFUSED ' + G.why); return { refused: G.why }; }
+      var ST = await siteTask(db), type = tr('SELECT r_requesttype_id AS id FROM r_requesttype WHERE r_requesttype_uu = ?', [PICK_TYPE_UU])[0];
+      if (!type) throw new Error('the Request Type "Pick Task" is not in the ERP store');
+      return { db: db, ST: ST, type: type, who: G.who, ML: mlOf(), env: mlEnv(G.who) };
+    }
+    async function commitModel(ops, what) {   // the model layer's op group through the ONE ledger funnel
+      var cr = await _RL.commit(ops); if (!cr || !cr.committed) throw new Error(what + ' was not committed: ' + ((cr && cr.reason) || '?'));
+      return cr;
+    }
+
+    // the walk's own draft rule (EXTRACTED, viewer/wh_walk.js draftPick before this order): GardenWorld holds no drafted movement, so the lines are min(m_movementline 100's qty, qtyonhand) of the three
+    // stocked bins; the ERP document is written HERE, in the ERP's ledger, not in the walk's own op log.
+    A.pickDraftLines = async function () {
+      var db = await kernelDb(); await ledger();
+      var seedQ = tr('SELECT movementqty AS q FROM m_movementline WHERE m_movementline_id = 100')[0], to = tr("SELECT m_locator_id AS id FROM m_locator WHERE value = 'HQ Transit'")[0];
+      if (!seedQ || !to) return [];
+      return tr('SELECT m_product_id, m_locator_id, qtyonhand FROM m_storageonhand WHERE (m_locator_id = 101 AND m_product_id IN (123, 127)) OR (m_locator_id = 102 AND m_product_id = 123) ORDER BY m_locator_id, m_product_id')
+        .map(function (r, i) { return { line: (i + 1) * 10, m_product_id: r.m_product_id, qty: Math.min(Number(seedQ.q), Number(r.qtyonhand)), m_locator_id: r.m_locator_id, m_locatorto_id: to.id }; });
+    };
+    // draftPickMovement(lines) -> { ok, movement:{id, documentno}, lines } | { ok:false, error|refused }   ONE signed group: the header (DocumentNo from the sequence, the doc type from MMovement.beforeSave) + its lines
+    A.draftPickMovement = async function (lines, o) {
+      o = o || {};
+      if (!lines || !lines.length) return { ok: false, error: 'no lines to move' };
+      var C = await pickCtx('DRAFT'); if (C.refused) return { ok: false, refused: C.refused };
+      var ML = C.ML, trx = mlTrx(C), h = ML.save(trx, 'm_movement', null, ML.newPO(trx, 'm_movement', { movementdate: C.env.date.slice(0, 10), description: o.description || 'Pick walk' }));
+      if (!h.ok) { log('§PICK_DRAFT movement REFUSED ' + h.error); return { ok: false, error: h.error }; }
+      for (var i = 0; i < lines.length; i++) {
+        var l = lines[i], r = ML.save(trx, 'm_movementline', null, ML.newPO(trx, 'm_movementline', { m_movement_id: h.row.m_movement_id, line: l.line, m_product_id: l.m_product_id, m_locator_id: l.m_locator_id, m_locatorto_id: l.m_locatorto_id, movementqty: l.qty }));
+        if (!r.ok) { log('§PICK_DRAFT line ' + l.line + ' REFUSED ' + r.error); return { ok: false, error: r.error }; }
+      }
+      var ops = trx.groupOps(), cr = await commitModel(ops, 'the pick draft');
+      var mv = tr('SELECT m_movement_id AS id, documentno FROM m_movement WHERE documentno = ? AND ad_client_id = ? ORDER BY m_movement_id DESC', [h.row.documentno, C.env.client])[0];
+      log('§PICK_DRAFT movement=' + (mv && mv.id) + ' documentno=' + h.row.documentno + ' lines=' + lines.length + ' ops=' + ops.length + ' gid=' + cr.gid + ' (ONE signed group)');
+      return { ok: true, movement: mv, lines: lines.length, gid: cr.gid };
+    };
+
+    // prepareMovementMission(movementId, { radius_m }) -> { mission, request, movement, tasks, skipped, created } | { error }   needs the warehouse model open (the bins' centres + the walk tree)
+    A.prepareMovementMission = async function (movementId, o) {
+      o = o || {}; var skipped = [];
+      var fail = function (msg) { log('§PICK_PREPARE movement=' + movementId + ' ERROR ' + msg); return { mission: null, skipped: skipped, error: msg }; };
+      var rad = A.missionRadius(o.radius_m); if (!rad.ok) return fail(rad.why);
+      if (!A.db || !A.dbQuery) return fail('no model is open');
+      if (!window.TaskMission || !window.TaskMission.validate) await A.lazy('tasks');
+      if (!window.WHRoute) return fail('viewer/wh_route.js is not loaded');
+      if (!(A.walkStoreyLevels && A.walkStoreyLevels.length) && typeof A.cacheStoreyLevels === 'function') A.cacheStoreyLevels();
+      var C = await pickCtx('PREPARE'); if (C.refused) return { mission: null, skipped: skipped, error: C.refused, refused_login: true };
+      var mv = tr('SELECT * FROM m_movement WHERE m_movement_id = ?', [movementId])[0];
+      if (!mv) return fail('no Inventory Move ' + movementId);
+      if (mv.docstatus !== 'DR') return fail('Inventory Move ' + mv.documentno + ' is ' + mv.docstatus + ', only a Drafted move can be picked');
+      var lines = tr('SELECT * FROM m_movementline WHERE m_movement_id = ? AND isactive = \'Y\' ORDER BY line, m_movementline_id', [movementId]).map(function (l) { return { m_movementline_id: l.m_movementline_id, line: l.line, m_product_id: l.m_product_id, qty: Number(l.movementqty), m_locator_id: l.m_locator_id, m_locatorto_id: l.m_locatorto_id }; });
+      if (!lines.length) return fail('Inventory Move ' + mv.documentno + ' has no lines');
+      var tree = window.WHRoute.treeFromBom(A.dbQuery('SELECT bom_id, child_product_id, role, ordinal, element_ref FROM m_bom_line').map(function (r) { return { bom_id: r[0], child_product_id: r[1], role: r[2], ordinal: r[3], element_ref: r[4] }; }));
+      var steps = window.WHRoute.route(lines, tree), tasks = [], cursor = null, existing = tr('SELECT * FROM r_request WHERE ad_table_id = ? AND record_id = ? AND r_requesttype_id = ? AND isactive = \'Y\' ORDER BY r_request_id', [AD_TABLE_MOVEMENT, movementId, C.type.id])[0];
+      var reqUU = existing ? existing.r_request_uu : crypto.randomUUID(), reqNo = existing ? existing.documentno : null, nameOf = {}, binOf = {};
+      steps.forEach(function (s) {
+        var l = s.line, el = A.dbQuery(ELSQL + 'WHERE m.guid = ?', [String(s.m_locator_id)]).map(elObj)[0];
+        if (s.unroutable || !el || !positioned(el)) { skipped.push({ line: l.m_movementline_id, why: 'bin ' + s.m_locator_id + ' is not in this model' }); log('§PICK_PREPARE_SKIP line=' + l.m_movementline_id + ' bin=' + s.m_locator_id + ' why=not-in-model'); return; }
+        if (!(l.m_product_id in nameOf)) nameOf[l.m_product_id] = (tr('SELECT name FROM m_product WHERE m_product_id = ?', [l.m_product_id])[0] || {}).name || ('#' + l.m_product_id);
+        if (!(l.m_locator_id in binOf)) binOf[l.m_locator_id] = (tr('SELECT value FROM m_locator WHERE m_locator_id = ?', [l.m_locator_id])[0] || {}).value || String(l.m_locator_id);
+        var here = [el.x, el.y, String(el.storey)], from = cursor || here;
+        tasks.push({ id: reqUU + '#' + l.m_movementline_id, documentno: reqNo || mv.documentno, type: PICK_TYPE_UU, summary: 'Pick ' + l.qty + ' ' + nameOf[l.m_product_id] + ' at ' + binOf[l.m_locator_id], guid: String(s.m_locator_id), storey: String(el.storey), x: el.x, y: el.y, seq: tasks.length + 1,
+          path: [from, here], path_kind: 'straight', pick: { line: l.m_movementline_id, line_no: l.line, product: l.m_product_id, product_name: nameOf[l.m_product_id], qty: l.qty, bin: String(l.m_locator_id), bin_name: binOf[l.m_locator_id], to: l.m_locatorto_id } });
+        cursor = here;
+      });
+      if (!tasks.length) return fail('no line of Inventory Move ' + mv.documentno + ' has a bin in this model');
+      var dbPath = String(A.DB_URL || '').split('?')[0].split('/').pop();
+      var file = { v: 1, mission: { id: 'M-PICK-' + (mv.m_movement_uu || mv.m_movement_id), name: 'Pick — ' + mv.documentno, kind: 'pick', project: String(mv.documentno), model: { db: dbPath, version: null }, movement: { id: mv.m_movement_id, documentno: mv.documentno }, request: reqUU },
+        types: {}, tasks: tasks };
+      file.types[PICK_TYPE_UU] = { name: 'Pick Task', radius_m: rad.value, form: null, resolutions: [] };
+      var V = window.TaskMission.validate(file, A.walkStoreyLevels);
+      if (!V.ok || V.refused.length) return fail(!V.ok ? 'the file is not valid (' + V.why + ')' : 'the file has ' + V.refused.length + ' refused task(s): ' + V.refused.map(function (x) { return x.id + ':' + x.why; }).join(','));
+      var made = false;
+      if (!existing) {   // ONE Request for the movement (a second prepare of the same move finds it again, never a second): Prepared, linked by AD_Table_ID + Record_ID
+        var ML = C.ML, trx = mlTrx(C), r = ML.save(trx, 'r_request', null, ML.newPO(trx, 'r_request', { r_request_uu: reqUU, r_requesttype_id: C.type.id, r_status_id: C.ST.next.r_status_id, summary: 'Pick ' + mv.documentno + ' (' + tasks.length + ' stop' + (tasks.length === 1 ? '' : 's') + ')',
+          ad_table_id: AD_TABLE_MOVEMENT, record_id: movementId, confidentialtype: 'C', confidentialtypeentry: 'C', priority: '5', priorityuser: '5', duetype: '7', isescalated: 'N', isselfservice: 'N', isinvoiced: 'N', processed: 'N', salesrep_id: C.env.user }));
+        if (!r.ok) return fail('the Request was refused: ' + r.error);
+        await commitModel(trx.groupOps(), 'the Pick Task Request'); made = true;
+        reqNo = r.row.documentno; tasks.forEach(function (t) { t.documentno = reqNo; });
+      }
+      log('§PICK_PREPARE movement=' + movementId + ' documentno=' + mv.documentno + ' request=' + reqUU + (made ? ' created' : ' found') + ' tasks=' + tasks.length + ' skipped=' + skipped.length + ' order=[' + tasks.map(function (t) { return t.guid; }).join(',') + '] link=' + AD_TABLE_MOVEMENT + '/' + movementId);
+      return { mission: file, request: reqUU, movement: { id: movementId, documentno: mv.documentno }, tasks: tasks.length, skipped: skipped, created: made };
+    };
+    // the pick lens at HQ: the Drafted Inventory Move to pick (the first one that has lines), else the walk's own draft written into the ERP; then its mission
+    A.preparePickMission = async function (o) {
+      o = o || {};
+      var C = await pickCtx('PREPARE'); if (C.refused) return { mission: null, skipped: [], error: C.refused, refused_login: true };
+      var mv = o.movementId ? { id: o.movementId } : tr("SELECT m_movement_id AS id FROM m_movement WHERE docstatus = 'DR' AND isactive = 'Y' AND EXISTS (SELECT 1 FROM m_movementline l WHERE l.m_movement_id = m_movement.m_movement_id) ORDER BY m_movement_id")[0], drafted = null;
+      if (!mv) {
+        var lines = await A.pickDraftLines(); drafted = await A.draftPickMovement(lines);
+        if (!drafted.ok) return { mission: null, skipped: [], error: drafted.refused || drafted.error };
+        mv = drafted.movement;
+      }
+      var res = await A.prepareMovementMission(mv.id, o); res.drafted = !!drafted; return res;
+    };
+
+    // applyPickReport(report, { kid }) -> { ok, picks, applied, dup, completed, status, ... }   report = { v:1, kind:'pick-report', mission, request (R_Request_UU), picks:[{ task, line (M_MovementLine_ID), qty }], at, by }
+    A.applyPickReport = async function (rep, o) {
+      o = o || {};
+      var out = { request: rep && rep.request, picks: 0, applied: 0, dup: 0, completed: false, refused: null };
+      function refuse(why) { out.refused = why; log('§PICK_REPORT_REFUSED request=' + (rep && rep.request) + ' why=' + why); return out; }
+      if (!rep || !Array.isArray(rep.picks) || !rep.picks.length || typeof rep.request !== 'string' || !rep.mission || !rep.at) return refuse('not a pick report');
+      var C = await pickCtx('REPORT'); if (C.refused) return refuse(C.refused);
+      var q = tr('SELECT * FROM r_request WHERE r_request_uu = ?', [rep.request])[0];
+      if (!q) return refuse('no Request ' + rep.request);
+      if (Number(q.r_requesttype_id) !== Number(C.type.id) || Number(q.ad_table_id) !== AD_TABLE_MOVEMENT || q.record_id == null) return refuse('Request ' + q.documentno + ' is not a Pick Task of an Inventory Move');
+      var mv = tr('SELECT * FROM m_movement WHERE m_movement_id = ?', [q.record_id])[0];
+      if (!mv) return refuse('the Inventory Move of Request ' + q.documentno + ' is gone');
+      var byLine = {}; tr('SELECT * FROM m_movementline WHERE m_movement_id = ?', [mv.m_movement_id]).forEach(function (l) { byLine[l.m_movementline_id] = l; });
+      for (var i = 0; i < rep.picks.length; i++) {
+        var pk = rep.picks[i];
+        if (!pk || typeof pk.task !== 'string' || !byLine[pk.line] || !(Number(pk.qty) >= 0) || Number(pk.qty) > Number(byLine[pk.line].movementqty)) return refuse('pick ' + i + ' is not a line of ' + mv.documentno + ' or its quantity is more than asked');   // never over-pick
+      }
+      out.picks = rep.picks.length; out.movement = mv.m_movement_id; out.documentno = mv.documentno;
+      // 1) one Update per pick (Result = "<qty> <product> picked at <bin>" [+ " (short, <rest> open)"]); the Update's UU is the report's own key = the de-duplication
+      var texts = [], todo = [];
+      for (var j = 0; j < rep.picks.length; j++) {
+        var p = rep.picks[j], l = byLine[p.line], qty = Number(p.qty), asked = Number(l.movementqty);
+        var pn = (tr('SELECT name FROM m_product WHERE m_product_id = ?', [l.m_product_id])[0] || {}).name || ('#' + l.m_product_id), bn = (tr('SELECT value FROM m_locator WHERE m_locator_id = ?', [l.m_locator_id])[0] || {}).value || String(l.m_locator_id);
+        var text = qty + ' ' + pn + ' picked at ' + bn + (qty < asked ? ' (short, ' + (asked - qty) + ' open)' : ''), upUU = await reportUU(o.kid || '', { mission: rep.mission, task: p.task, at: rep.at });
+        texts.push(text);
+        if (tr('SELECT 1 AS x FROM r_requestupdate WHERE r_requestupdate_uu = ?', [upUU]).length) { out.dup++; log('§REPORT_DUP request=' + q.r_request_id + ' task=' + p.task); continue; }
+        todo.push({ p: p, text: text, upUU: upUU });
+      }
+      for (var k = 0; k < todo.length; k++) {
+        var d = opsFor(q.r_request_id, { result: todo[k].text }, { update_uu: todo[k].upUU });
+        if (!d.ok) throw new Error('request ' + q.r_request_id + ': ' + d.error);
+        await commitModel(d.ops, 'the pick Update'); out.applied++;
+      }
+      out.results = texts;
+      // 2) the lines' MovementQty = the picked qty, then the ERP's own Complete (MMovement.completeIt) - ONE group; a line picked at 0 is dropped from the move (a move line may not be 0)
+      if (mv.docstatus === 'DR' && out.applied > 0) {
+        var ML = C.ML, trx = mlTrx(C), keep = 0, bad = null;
+        rep.picks.forEach(function (p) {
+          if (bad) return; var l = byLine[p.line], qty = Number(p.qty);
+          if (qty === 0) { ML.remove(trx, 'm_movementline', trx.get('m_movementline', l.m_movementline_id), { fk: true }); return; }
+          keep++; if (qty !== Number(l.movementqty)) { var s = ML.save(trx, 'm_movementline', trx.get('m_movementline', l.m_movementline_id), { movementqty: qty }); if (!s.ok) bad = s.error; }
+        });
+        var wf = !bad && keep ? ML.runWorkflow(trx, 'm_movement', mv.m_movement_id, 'CO') : null;
+        if (bad || !keep || !wf || wf.ok === false) { out.complete_refused = bad || (keep ? (wf && (wf.msg || wf.error)) : 'nothing was picked') || 'refused'; log('§PICK_APPLY request=' + q.r_request_id + ' movement=' + mv.documentno + ' complete=REFUSED ' + JSON.stringify(out.complete_refused)); }
+        else { var cr = await commitModel(trx.groupOps(), 'the Complete'); out.completed = true; out.gid = cr.gid; }
+      }
+      // 3) the Request to Reported once the move is Complete (a refused Complete stays with the office, Prepared)
+      var now = tr('SELECT docstatus FROM m_movement WHERE m_movement_id = ?', [mv.m_movement_id])[0] || {}; out.docstatus = now.docstatus;
+      var open = (tr('SELECT isclosed FROM r_status WHERE r_status_id = ?', [q.r_status_id])[0] || {}).isclosed !== 'Y';
+      if (now.docstatus === 'CO' && open && C.ST.reported && Number(q.r_status_id) !== Number(C.ST.reported.r_status_id)) {
+        var d2 = opsFor(q.r_request_id, { r_status_id: C.ST.reported.r_status_id }); if (!d2.ok) throw new Error('request ' + q.r_request_id + ': ' + d2.error);
+        await commitModel(d2.ops, 'the Reported status');
+      }
+      var st = tr('SELECT s.name AS sname FROM r_request r JOIN r_status s ON s.r_status_id = r.r_status_id WHERE r.r_request_id = ?', [q.r_request_id])[0] || {}; out.status = st.sname; out.ok = !out.refused; out.documentno_request = q.documentno;
+      log('§PICK_APPLY request=' + q.r_request_id + ' movement=' + mv.documentno + ' picks=' + out.picks + ' updates=' + out.applied + ' dup=' + out.dup + ' completed=' + out.completed + ' docstatus=' + now.docstatus + ' status=' + out.status);
+      return out;
+    };
+
+    // the pick lens's control at HQ (the pill of viewer/wh_walk.js): prepare, download the file, offer it to the site
+    A.preparePickMissionUi = async function () {
+      var say = function (t) { if (A.status) A.status.textContent = t; };
+      var res = await A.preparePickMission({ radius_m: null });
+      if (res.error || !res.mission) { say(tl('pick_prep_err', { why: res.error || '?' }, 'Pick mission not made: {why}')); return res; }
+      say(tl('pick_prep_done', { n: res.tasks, doc: res.movement.documentno }, 'Pick mission: {n} stop(s) for Inventory Move {doc}.'));
+      offerFile(res.mission, 'mission_pick_' + String(res.movement.documentno).replace(/[^A-Za-z0-9_-]+/g, '_') + '_' + res.tasks + '.json');
+      log('§PICK_PREPARE_UI movement=' + res.movement.documentno + ' tasks=' + res.tasks + ' created=' + res.created + ' drafted=' + res.drafted);
+      return res;
+    };
+
+    function offerFile(file, name, id) {   // a mission file as a download (the control's own click)
+      var a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }));
+      a.href = url; a.download = name; a.id = id || 'find-mission-download'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    }
+
     // the Find panel's control: prepare the pushed project of this model, offer the file, show the counts
     A.prepareMissionUi = async function () {
       var out = document.getElementById('find-mission-result'), say = function (t) { if (A.status) A.status.textContent = t; if (out) { out.style.display = ''; out.textContent = t; } };
@@ -524,8 +711,7 @@
       if (made.length && !res.invalid) {
         made.forEach(function (m, i) {   // one file per role (WO-26); a batch with one role is one file named as before
           var name = 'mission_' + String(res.documentno).replace(/[^A-Za-z0-9_-]+/g, '_') + (made.length > 1 ? '_' + String(m.role || 'norole').replace(/[^A-Za-z0-9_-]+/g, '_') : '') + '_' + m.mission.tasks.length + '.json';
-          var a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(m.mission, null, 1)], { type: 'application/json' }));
-          a.href = url; a.download = name; a.id = 'find-mission-download' + (i ? '-' + i : ''); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          offerFile(m.mission, name, 'find-mission-download' + (i ? '-' + i : ''));
           log('§MISSION_PREPARE_DOWNLOAD file=' + name + ' tasks=' + m.mission.tasks.length);
         });
         // WO-26: "Send to site" sits under the result, after a successful prepare

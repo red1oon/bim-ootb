@@ -177,7 +177,26 @@
     }).map(function (s) { s.docstatus = status[s.m_inout_id] || 'DR'; return s; });
   }
 
-  return { treeFromBom: treeFromBom, route: route,
+  // ── missionSteps(file) / pickReport(file, steps, done, o) — PICK AS A MISSION (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION", 2026-12-09) ──
+  // The phone walks the tasks of a pick mission file (viewer/mission_processor.js A.prepareMovementMission): the ORDER is HQ's (task.seq = WHRoute.route order over the movement's lines), the steps have the
+  // SAME shape route() returns, so the walk, the talk hooks and the cue read them unchanged. missionSteps -> { steps, names:{productId:name}, locVal:{binId:name} }; pickReport builds what the phone sends back:
+  // { v:1, kind:'pick-report', mission, request (R_Request_UU), movement, picks:[{ task, line (M_MovementLine_ID), qty, bin, product }], by, at } - every step once, a step not picked = qty 0. No stock, no ledger op.
+  function missionSteps(file) {
+    var tasks = ((file && file.tasks) || []).filter(function (t) { return t && t.pick; }).slice().sort(function (a, b) { return a.seq - b.seq; }), names = {}, locVal = {};
+    var steps = tasks.map(function (t, i) {
+      var p = t.pick; names[p.product] = p.product_name; locVal[p.bin] = p.bin_name;
+      return { step: i + 1, of: tasks.length, m_locator_id: String(p.bin), rack: null, aisle: null, walk_seq: null, unroutable: false, task: t.id,
+               line: { line: p.line_no, m_movementline_id: p.line, m_product_id: p.product, qty: p.qty, m_locator_id: p.bin, m_locatorto_id: p.to } };
+    });
+    return { steps: steps, names: names, locVal: locVal };
+  }
+  function pickReport(file, steps, done, o) {
+    o = o || {};
+    return { v: 1, kind: 'pick-report', mission: file.mission.id, request: file.mission.request, movement: file.mission.movement.id, by: o.by || null, at: o.at,
+      picks: steps.map(function (s, i) { var d = done[i]; return { task: s.task, line: s.line.m_movementline_id, qty: d && !d.skipped ? Number(d.qty) : 0, bin: s.m_locator_id, product: s.line.m_product_id }; }) };
+  }
+
+  return { treeFromBom: treeFromBom, route: route, missionSteps: missionSteps, pickReport: pickReport,
            PICK_DOC_SPEC: PICK_DOC_SPEC, decoratePickOps: decoratePickOps, enactOps: enactOps,
            openPosDocsFromOps: openPosDocsFromOps };
 });
