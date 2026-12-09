@@ -65,14 +65,19 @@ function dump(db, exp) {   // the rows of the seven fixed ids, every column, as 
     return db;
   }
   var OV = require(path.join(ERP, 'ad_site_task_overlay.js'));
+  // rows added to the overlay AFTER the old patch (never in the hashed base): R_RequestType 990002 "Pick Task" (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION spec", 2026-12-09)
+  var oldUus = {}; exp.uus.forEach(function (p) { oldUus[p[1]] = 1; });
+  var EXTRA = OV.ROWS.filter(function (r) { return !oldUus[r[2]]; });
+  say('§SITE-TASK-EXTRA overlay-only rows=' + EXTRA.length + ' ' + JSON.stringify(EXTRA.map(function (r) { return r[0] + ':' + r[4] + ':' + r[2]; })));
+  function extraOk(db) { return EXTRA.length === 1 && EXTRA.every(function (r) { return rowsOf(db, 'SELECT count(*) FROM ' + r[0] + ' WHERE ' + r[3] + ' = ' + r[4] + ' AND ' + r[1] + " = '" + r[2] + "'")[0][0] === 1; }); }
   var logs = [], _log = console.log; console.log = function () { logs.push(Array.prototype.join.call(arguments, ' ')); };
   var db2 = fresh(), before = TABLES.map(function (t) { return rowsOf(db2, 'SELECT count(*) FROM ' + t[0] + ' WHERE ' + t[1] + ' IN (' + exp.ids[t[0]].join(',') + ')')[0][0]; }).reduce(function (a, b) { return a + b; }, 0);
   var r1 = OV.ensure(db2), after = TABLES.map(function (t) { return rowsOf(db2, 'SELECT count(*) FROM ' + t[0] + ' WHERE ' + t[1] + ' IN (' + exp.ids[t[0]].join(',') + ')')[0][0]; });
   var uuOk = exp.uus.every(function (p) { var t = TABLES.filter(function (x) { return x[0] === p[0]; })[0]; return rowsOf(db2, 'SELECT count(*) FROM ' + t[0] + ' WHERE ' + t[2] + " = '" + p[1] + "'")[0][0] === 1; });
   var dump2 = dump(db2, exp), r2 = OV.ensure(db2);
   console.log = _log; logs.filter(function (l) { return /SITE_TASK_ENSURE/.test(l); }).forEach(function (l) { say('  ' + l); });
-  check('E2', before === 0 && r1.added === 7 && uuOk && after.join() === '1,5,1' && r2.added === 0 && dump(db2, exp) === dump2,
-    'fresh base has none of the seven rows; ensure adds 7 (1 category, 5 statuses, 1 type) each with its fixed id and UU; a second ensure adds 0 and changes nothing', { before: before, added1: r1.added, perTable: after, uuOk: uuOk, added2: r2.added });
+  check('E2', before === 0 && r1.added === 7 + EXTRA.length && extraOk(db2) && uuOk && after.join() === '1,5,1' && r2.added === 0 && dump(db2, exp) === dump2,
+    'fresh base has none of the seven rows; ensure adds 7 (1 category, 5 statuses, 1 type) + the overlay-only Pick Task type, each with its fixed id and UU; a second ensure adds 0 and changes nothing', { before: before, added1: r1.added, perTable: after, uuOk: uuOk, added2: r2.added });
 
   // ── E3 ──
   var db3 = fresh(); runStatements(db3, oldSql);
@@ -80,8 +85,9 @@ function dump(db, exp) {   // the rows of the seven fixed ids, every column, as 
   var d3 = dump(db3, exp), tot3 = TABLES.map(function (t) { return rowsOf(db3, 'SELECT count(*) FROM ' + t[0])[0][0]; }).join();
   console.log = function () {}; var r3 = OV.ensure(db3); console.log = _log;
   var tot3b = TABLES.map(function (t) { return rowsOf(db3, 'SELECT count(*) FROM ' + t[0])[0][0]; }).join();
-  check('E3', have3.join() === '1,5,1' && r3.added === 0 && dump(db3, exp) === d3 && tot3 === tot3b && d3 === dump2,
-    'a store that has the rows from the old patch route: ensure adds 0, changes nothing (row counts of the three tables too), and the rows ensure made on a fresh store are byte-identical to the old patch\'s', { old_route: have3, added: r3.added, totals_before: tot3, totals_after: tot3b, same_as_old_patch: d3 === dump2 });
+  var tot3x = tot3.split(',').map(function (n, i) { return Number(n) + EXTRA.filter(function (r) { return r[0] === TABLES[i][0]; }).length; }).join();
+  check('E3', have3.join() === '1,5,1' && r3.added === EXTRA.length && extraOk(db3) && dump(db3, exp) === d3 && tot3x === tot3b && d3 === dump2,
+    'a store that has the rows from the old patch route: ensure adds ONLY the overlay-only Pick Task row, changes nothing else (row counts of the three tables move by exactly that row), and the rows ensure made on a fresh store are byte-identical to the old patch\'s', { old_route: have3, added: r3.added, totals_before: tot3, totals_after: tot3b, same_as_old_patch: d3 === dump2 });
 
   // ── E4 / E5 ──
   function run(args, tmo) { var r = cp.spawnSync('node', args, { cwd: ROOT, encoding: 'utf8', timeout: tmo, maxBuffer: 1 << 28 }); return { code: r.status, out: (r.stdout || '') + (r.stderr || '') }; }
