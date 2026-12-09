@@ -2509,14 +2509,17 @@ function setupStreaming(A) {
           }
         });
         document.getElementById('s-buildings-done').textContent = A.buildingsRendered.size;
-        document.getElementById('s-active').textContent = (typeof _TRL!=='undefined'&&_TRL.ui_active_done||'{name} — DONE').replace('{name}',A.activeBuilding);
+        if (window._trlSet) window._trlSet(document.getElementById('s-active'), 'ui_active_done', { name: A.activeBuilding }, '{name} — DONE');   // re-rendered on a language switch (locale_loader _refmt)
+        else document.getElementById('s-active').textContent = (typeof _TRL!=='undefined'&&_TRL.ui_active_done||'{name} — DONE').replace('{name}',A.activeBuilding);
         document.getElementById('s-active').style.color = '#44cc44';
         document.getElementById('s-current-element').textContent = '';
         document.getElementById('s-progress').style.width = '100%';
         document.getElementById('s-progress').style.background = '#44cc44';
         A.updateHash();
         const iCount = Object.keys(A._instanceMeta).length;
-        A.status.textContent = (typeof _TRL!=='undefined'&&_TRL.ui_status_done||'DONE — {name} {n} elements ({g} instanced groups). {b} building(s) rendered.').replace('{name}',A.activeBuilding).replace('{n}',A.streamedCount.toLocaleString()).replace('{g}',iCount).replace('{b}',A.buildingsRendered.size);
+        const doneRep = { name: A.activeBuilding, n: A.streamedCount.toLocaleString(), g: iCount, b: A.buildingsRendered.size };
+        if (window._trlSet) window._trlSet(A.status, 'ui_status_done', doneRep, 'DONE — {name} {n} elements ({g} instanced groups). {b} building(s) rendered.');   // re-rendered on a language switch (locale_loader _refmt)
+        else A.status.textContent = (typeof _TRL!=='undefined'&&_TRL.ui_status_done||'DONE — {name} {n} elements ({g} instanced groups). {b} building(s) rendered.').replace('{name}',A.activeBuilding).replace('{n}',doneRep.n).replace('{g}',iCount).replace('{b}',doneRep.b);
         // §S276: Pre-compile WebGPU pipelines after all materials in scene
         if (A._onStreamDone) A._onStreamDone();
         // §HSF-7: record "building opened" ONCE per building (the first time its geometry finishes)
