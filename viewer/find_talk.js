@@ -495,6 +495,7 @@
     // ── render: the ONE rule (visible) → the DOM ──
     var lastSig = '', mine = false, speakingNow = false;   // M7: the app is speaking -> the pill says "Hold to talk"
     function ensureOpen() { if (!panelShown() && typeof A.openFindPanel === 'function') A.openFindPanel(''); }
+    W.addEventListener('trl-ready', function () { render('locale'); });   // the pill's word is built by code: re-render it when the locale is (re)loaded (W-VIEWER-I18N wiring leak)
     function render(why) {
       var V = visible(size, listening(), panelShown(), A.askIsActive && A.askIsActive(), paused());
       panel.classList.toggle('ft-folded', size !== 'open'); if (size !== 'open' && panelShown()) { mine = true; panel.style.display = 'none'; mine = false; }   // folded = hidden by us (closeFindPanel is NOT called: Find's state is kept), so the toolbar's Find button opens it again in ONE click
