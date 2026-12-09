@@ -547,14 +547,14 @@
       o = o || {};
       if (!lines || !lines.length) return { ok: false, error: 'no lines to move' };
       var C = await pickCtx('DRAFT'); if (C.refused) return { ok: false, refused: C.refused };
-      var ML = C.ML, trx = mlTrx(C), h = ML.save(trx, 'm_movement', null, ML.newPO(trx, 'm_movement', { movementdate: C.env.date.slice(0, 10), description: o.description || 'Pick walk' }));
+      var ML = C.ML, trx = mlTrx(C), h = ML.save(trx, 'm_movement', null, ML.newPO(trx, 'm_movement', { m_movement_uu: crypto.randomUUID(), movementdate: C.env.date.slice(0, 10), description: o.description || 'Pick walk' }));
       if (!h.ok) { log('§PICK_DRAFT movement REFUSED ' + h.error); return { ok: false, error: h.error }; }
       for (var i = 0; i < lines.length; i++) {
         var l = lines[i], r = ML.save(trx, 'm_movementline', null, ML.newPO(trx, 'm_movementline', { m_movement_id: h.row.m_movement_id, line: l.line, m_product_id: l.m_product_id, m_locator_id: l.m_locator_id, m_locatorto_id: l.m_locatorto_id, movementqty: l.qty }));
         if (!r.ok) { log('§PICK_DRAFT line ' + l.line + ' REFUSED ' + r.error); return { ok: false, error: r.error }; }
       }
       var ops = trx.groupOps(), cr = await commitModel(ops, 'the pick draft');
-      var mv = tr('SELECT m_movement_id AS id, documentno FROM m_movement WHERE documentno = ? AND ad_client_id = ? ORDER BY m_movement_id DESC', [h.row.documentno, C.env.client])[0];
+      var mv = tr('SELECT m_movement_id AS id, documentno FROM m_movement WHERE m_movement_uu = ?', [h.row.m_movement_uu])[0];   // the ledger mints the id: read it back by the row's own UU
       log('§PICK_DRAFT movement=' + (mv && mv.id) + ' documentno=' + h.row.documentno + ' lines=' + lines.length + ' ops=' + ops.length + ' gid=' + cr.gid + ' (ONE signed group)');
       return { ok: true, movement: mv, lines: lines.length, gid: cr.gid };
     };
