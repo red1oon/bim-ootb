@@ -1,0 +1,180 @@
+{
+  "_spec": "bim-compiler prompts/EU_COMPLIANCE_STATEMENTS.md §5.2-§5.3. OUR file (MIT): material category -> ÖKOBAUDAT dataset UUID. Holds NO carbon values: those come only from the user's unmodified ÖKOBAUDAT pack at run time.",
+  "_rungs": "material = a keyword below is found in elements_meta.material_name (evidence + match table). class_default = no keyword hit, the IFC class has a default below (YELLOW: a type convention, not evidence; edit this file to switch). unmapped = neither; the element is listed and left out of the totals.",
+  "pack": {
+    "name": "ÖKOBAUDAT",
+    "release": "2024-III",
+    "sha256": "5620b15d2450a3b156c40548fd655ec2c6f841ee47173a620828d3982725f0c4",
+    "bytes": 52188879,
+    "rows": 45087,
+    "columns": 103,
+    "encoding": "windows-1252",
+    "download_page": "https://oekobaudat.de/en/service/downloads.html",
+    "csv_url": "https://www.oekobaudat.de/OEKOBAU.DAT/resource/datastocks/bca3670a-8dcf-44d0-be1f-0633d9ba1a75/exportCSV",
+    "attribution": "Carbon factors: ÖKOBAUDAT, release 2024-III, Federal Ministry for Housing, Urban Development and Building (BMWSB) / BBSR, https://www.oekobaudat.de, used unmodified. BMWSB/BBSR accept no liability for the data."
+  },
+  "gwp_column": "GWPtotal (A2)",
+  "out_of_scope_classes": [
+    "IfcSpace",
+    "IfcOpeningElement",
+    "IfcVirtualElement",
+    "IfcAnnotation",
+    "IfcGrid",
+    "IfcSite",
+    "IfcBuilding",
+    "IfcBuildingStorey",
+    "IfcZone",
+    "IfcSpatialZone",
+    "IfcProject"
+  ],
+  "_body_classes": "Fabric classes whose mesh body IS the material (walls, slabs, beams ...). Every other in-scope class (doors, windows, furniture, fixtures, MEP, proxies) is an ASSEMBLY: its enclosed mesh volume is not its material volume, so it is listed as 'assembly' and not computed (needs a per-piece dataset, later). NOTE: elements_meta.material_name is the FIRST recorded material of a layer set / list (bim-compiler DAGCompiler/python/extractIFCtoDB.py get_material_for_element :533-547), so a layered wall or slab is counted as that one material over its whole volume until layers are extracted.",
+  "body_classes": [
+    "IfcWall",
+    "IfcWallStandardCase",
+    "IfcSlab",
+    "IfcRoof",
+    "IfcBeam",
+    "IfcColumn",
+    "IfcFooting",
+    "IfcPile",
+    "IfcStair",
+    "IfcStairFlight",
+    "IfcRamp",
+    "IfcRampFlight",
+    "IfcPlate",
+    "IfcMember",
+    "IfcCovering",
+    "IfcChimney"
+  ],
+  "materials": [
+    {
+      "category": "stainless_steel",
+      "dataset_uuid": "deae7522-47b9-47a8-b9a3-176db7c250ae",
+      "dataset_name": "Edelstahlblech",
+      "keywords": [
+        "rostfritt",
+        "stainless",
+        "edelstahl",
+        "chrome plated"
+      ]
+    },
+    {
+      "category": "lightweight_concrete",
+      "dataset_uuid": "a1deced7-6fa9-4266-bc86-da75b3653b06",
+      "dataset_name": "Leichtbetonstein aus 100% Naturbims",
+      "keywords": [
+        "leichtbeton",
+        "lightweight concrete"
+      ]
+    },
+    {
+      "category": "concrete",
+      "dataset_uuid": "d6f982e3-beda-49f0-a298-694fcbf3ba38",
+      "dataset_name": "Transportbeton C30/37",
+      "note": "reinforcement steel is not included",
+      "keywords": [
+        "stahlbeton",
+        "beton",
+        "concrete",
+        "slab on grade",
+        "betong"
+      ]
+    },
+    {
+      "category": "sand_lime_brick",
+      "dataset_uuid": "c916ceb3-a44d-40b7-8984-861afa589956",
+      "dataset_name": "Kalksandstein",
+      "keywords": [
+        "kalksandstein",
+        "sand-lime",
+        "calcium silicate"
+      ]
+    },
+    {
+      "category": "clay_brick",
+      "dataset_uuid": "30514538-fcb4-483b-b5d5-c108d2037536",
+      "dataset_name": "Mauerziegel (ungefüllt)",
+      "keywords": [
+        "ziegel",
+        "brick",
+        "tegel"
+      ]
+    },
+    {
+      "category": "structural_steel",
+      "dataset_uuid": "20c29cbd-f9a2-4518-a1ce-c681246c29c8",
+      "dataset_name": "Baustahl: Profile und Stabstahl",
+      "keywords": [
+        "stahl",
+        "steel",
+        "stål",
+        "plåt"
+      ]
+    },
+    {
+      "category": "aluminium",
+      "dataset_uuid": "3feca796-791b-46d3-8160-95ef243ffb9d",
+      "dataset_name": "Aluminium Profil",
+      "keywords": [
+        "aluminium",
+        "aluminum"
+      ]
+    },
+    {
+      "category": "glass",
+      "dataset_uuid": "036793bc-4027-4299-8f63-e2565bde9858",
+      "dataset_name": "Floatglas im Bauwesen: EUROFLOAT",
+      "keywords": [
+        "glass",
+        "glas"
+      ]
+    },
+    {
+      "category": "gypsum_board",
+      "dataset_uuid": "0773f90c-78ef-4727-a966-3b005c1a1469",
+      "dataset_name": "GIPSPLATTE NACH DIN EN 520 UND DIN 18180",
+      "keywords": [
+        "gypsum",
+        "gips",
+        "plasterboard"
+      ]
+    },
+    {
+      "category": "timber",
+      "dataset_uuid": "6b363ddc-f127-4d44-9f4b-54daada07465",
+      "dataset_name": "Konstruktionsvollholz (generisch, 15% Feuchte)",
+      "keywords": [
+        "holz",
+        "wood",
+        "timber",
+        "snickeri",
+        "trä"
+      ]
+    },
+    {
+      "category": "stone_wool",
+      "dataset_uuid": "5ad90c89-55b4-495f-9879-9b19356a2d1a",
+      "dataset_name": "Steinwolle Flachdämmplatte",
+      "keywords": [
+        "paroc",
+        "stone wool",
+        "steinwolle",
+        "mineral wool",
+        "rock wool"
+      ]
+    }
+  ],
+  "class_defaults": {
+    "IfcSlab": "concrete",
+    "IfcFooting": "concrete",
+    "IfcPile": "concrete",
+    "IfcColumn": "concrete",
+    "IfcBeam": "concrete",
+    "IfcWall": "concrete",
+    "IfcWallStandardCase": "concrete",
+    "IfcStair": "concrete",
+    "IfcStairFlight": "concrete",
+    "IfcRamp": "concrete",
+    "IfcRampFlight": "concrete"
+  }
+}

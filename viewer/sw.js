@@ -305,7 +305,8 @@
 // v1932 (2026-12-08) §PEEK (NLP_GUIDED_CATEGORIES M15): on a phone the clash list (Talk) and the walk-there steps box rest as one line with a drag handle; panels.js measure.js find_talk.js go_there.js.
 // v1933 (2026-12-08) §TALK_CAM (NLP_GUIDED_CATEGORIES): on a phone the voice moves the view (zoom / rotate / move) when the Menu is not on; off / close shut the Menu; find_talk.js scene.js ../nl/voice.js.
 // v1936 (2026-12-08) §CAM_MOVE (NLP_GUIDED_CATEGORIES): zoom / rotate / move keep moving until stop / no / other; scene.js find_talk.js ../nl/voice.js.
-const CACHE_VERSION = 'v1974';
+// v1976 (2026-12-10) §6D_WLC (bim-compiler prompts/EU_COMPLIANCE_STATEMENTS.md §5.3): boq_charts.html gains the 6D whole-life carbon tab — carbon_pack.js (ÖKOBAUDAT pack, hash-pinned) carbon_6d.js carbon_report.js carbon_map.json; mesh_volume.js gains fromBlobs (derive uses it).
+const CACHE_VERSION = 'v1976';
 // v1637 (rebase of PR #1191/#1196) §CLASS_UNMATCHED_INHERITED + §EXACT_LOOKUP_BLINDSPOT: rates/ifc_schema_hierarchy.json added to PRECACHE_ASSETS; schedule_author.js/proj_fold.js/boq_charts.html/schedule_read_4d.js/tm_sched_xray.js classify via the schema hierarchy.
 // v1636 (rebase of PR #1317) §ARCH_AREA_WEIGHT/§VOL_WEIGHT/§FOOTING_M3: schedule_author.js, time_machine parts, rates.js and rates/*.json changed install DURATIONS (area/volume weighting, IfcFooting priced M3); all precached cache-first, so a client holding the old cache would keep the flat times forever.
 // v1635 (rebase of PR #676, BCF half only) §BCF_EXPORT: bcf_export.js added to PRECACHE_ASSETS; viewer.html loads it + Export BCF button in the Issues toolbar; main.js wires setupBcfExport/exportIssuesBcf. The Open-button IFC half of #676 was superseded by main's A._openIfcFiles.
