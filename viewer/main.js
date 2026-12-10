@@ -238,7 +238,7 @@ async function initViewer() {
         'find_ask_grammar.js?v=435e6745',
         'find_ask.js?v=ab39000a',
         '../common/talk/talk_core.js?v=35cf8270',
-        'find_talk.js?v=c224e6bf',
+        'find_talk.js?v=ec274ca8',
         'nf_ui_history.js?v=cdb3cfaa',
         'nf_tree_lens.js?v=adc7e21d',
         'route_line.js?v=451335d6',
@@ -1536,14 +1536,16 @@ async function initViewer() {
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],
       init: function() { window.setupMissionInbox(APP); }, ready: function() { return !!APP.listMissions; } },
     // WO-41: "Go there" on the clash view (viewer/measure.js A._goThereButton) - the place of a clash in words; loaded when the button is pressed, never at boot
-    gothere: { src: ['go_there.js?v=5c96725e'],
+    gothere: { src: ['go_there.js?v=186c3d3a'],
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
     // the ONE reader (camera QR / Web NFC / an external reader) + the ONE entry APP.anchorInput (prompts/NLP_GUIDED_CATEGORIES.md "SITE STREAM build" item 2): core, loaded by whichever walk opens a scan
-    anchor: { src: ['anchor_read.js?v=0c16e893'], init: function() { window.setupAnchorRead(APP); }, ready: function() { return !!(window.AnchorRead && APP.anchorInput); } },
+    anchor: { src: ['anchor_read.js?v=9d856b01'], init: function() { window.setupAnchorRead(APP); }, ready: function() { return !!(window.AnchorRead && APP.anchorInput); } },
     // item 3b (prompts/NLP_GUIDED_CATEGORIES.md): a tag element near the walker and in view lights up with the usual yellow box; loaded by walk.js when walk mode starts AND the model has tags
     taglit: { src: ['tag_lit.js?v=4995ef2d'], init: function() { window.setupTagLit(APP); }, ready: function() { return !!(window.TagLit && APP.tagLitTick); } },
+    // item 4a (prompts/NLP_GUIDED_CATEGORIES.md): WHAT'S HERE at a scanned spot — the clashes + issues AT the anchored point, one Talk turn; loaded by go_there.js on an anchor
+    whatshere: { src: ['hud_cue.js?v=68de7baa', 'whats_here.js?v=ac4495d6'], init: function() { window.setupWhatsHere(APP); }, ready: function() { return !!APP.whatsHere; } },
     // HUD cue on the phone (bim-compiler prompts/HUD_GLASSES_CUES.md Step 1): loaded only with ?hud=1, never at boot
-    hudcue: { src: ['hud_cue.js?v=aa7a5140'], init: function() { window.setupHudCue(APP); }, ready: function() { return !!APP.hudCue; } },
+    hudcue: { src: ['hud_cue.js?v=68de7baa'], init: function() { window.setupHudCue(APP); }, ready: function() { return !!APP.hudCue; } },
     // WO-44: "Reply" on the clash view (viewer/measure.js A._replyButton) - a note / photo / voice written as an Update on the Request thread of the link, into this device's own ERP ledger
     // (A.requestLedger(), loaded by APP.lazy('missionproc') when a reply is SENT); the Request attachment module keeps the files; loaded when the button is pressed, never at boot
     // WO-50: the same row carries the open-trigger (viewer/clash_open_request.js, after clash_reply.js whose clashLine it uses): loaded by the landing of a clash link when the switch is on, never at boot

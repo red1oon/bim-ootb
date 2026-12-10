@@ -615,6 +615,8 @@
     //   The scan FIXES the point (the walk camera at the scanned element, eye height on its storey: NL rule 6), nothing is posted; the voice says where (QR SIGNPOST rule 5).
     function _known(id) {
       var r = A.dbQuery("SELECT m.element_name, m.storey, t.center_x, t.center_y, t.center_z FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.guid = ?", [id]);
+      if (!r || !r.length) { try { r = A.dbQuery("SELECT s.name, (SELECT p.name FROM spatial_structure p WHERE p.guid = s.parent_guid), s.center_x, s.center_y, s.center_z FROM spatial_structure s WHERE s.guid = ? AND s.type = 'IfcSpace'", [id]); } catch (e) { r = null; }   // Item 4a: a ROOM (HHS keeps its rooms in spatial_structure, not elements_meta)
+        if (r && r.length) r[0][0] = fill(_msg('ui_gothere_room'), { name: _cleanRoom(r[0][0]) || id }); }
       if (!r || !r.length || !_num(r[0][2]) || !_num(r[0][3])) return null;
       return { name: _s(r[0][0]).replace(/\s*\[.*\]\s*$/, '').replace(/:\d+$/, ''), storey: r[0][1], x: r[0][2], y: r[0][3], z: _num(r[0][4]) ? r[0][4] : 0 };
     }
@@ -637,10 +639,27 @@
         else lines.push(fill(_msg('pick_still_out'), { n: r.n_m }));
       }
       console.log('§WALK_THERE_ANCHOR kind=' + r.kind + ' via=' + via + ' idx=' + r.from + '->' + r.idx + (r.kind === 'off' ? ' n_m=' + r.n_m : '') + ' moved=' + moved + ' said=' + JSON.stringify(lines));
-      if (A.talkSay) A.talkSay(lines.join(' '));
+      if (r.kind !== 'refused') _here(r.point, lines);   // Item 4a: what is AT the scanned point joins the same turn
+      else if (A.talkSay) A.talkSay(lines.join(' '));
       return r.kind !== 'refused';
     };
     A.walkThereAnchor.active = function () { return !!A._walkThere; };
+    // Item 4a: WHAT'S HERE (viewer/whats_here.js, its own lazy row) with the anchor's lines as the lead; the module not loadable -> the lines alone
+    function _here(pt, lines) {
+      var say = function () { if (A.talkSay) A.talkSay(lines.join(' ')); };
+      if (typeof A.whatsHere === 'function') { A.whatsHere(pt, lines); return; }
+      if (A.lazy) A.lazy('whatshere').then(function () { if (typeof A.whatsHere === 'function') A.whatsHere(pt, lines); else say(); }).catch(say); else say();
+    }
+    // Item 4a: a label read with NO walk open (the entry viewer/anchor_read.js A.anchorInput, its 4th consumer): a known element -> "You are at <name>." + what is here; while walking the point is FIXED
+    //   there (NL rule 6, the same _fixPoint as walk there); unknown -> refused once. Nothing is posted. READ THE LOG: §HERE_ANCHOR known= via= moved=
+    A.hereAnchor = function (id, via) {
+      var kn = _known(_s(id));
+      if (!kn) { console.log('§HERE_ANCHOR known=0 via=' + via); if (A.talkSay) A.talkSay(_msg('pick_label_unknown')); return false; }
+      var moved = A.walkModeActive ? _fixPoint(kn) : false, lines = [fill(_msg('walk_at_place'), { place: kn.name || _s(id) })];
+      console.log('§HERE_ANCHOR known=1 via=' + via + ' moved=' + moved + ' name=' + JSON.stringify(kn.name));
+      _here(kn, lines);
+      return true;
+    };
     console.log('§GO_THERE_READY');
   }
 

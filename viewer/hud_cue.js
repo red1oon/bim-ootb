@@ -65,6 +65,15 @@
     for (var k = from === 0 ? a : a + 1; k <= b; k++) if (S[k] && S[k].kind !== 'clash' && S[k].text) out.push(S[k].text);
     return out;
   }
+  // Item 4a WHAT'S HERE (prompts/NLP_GUIDED_CATEGORIES.md): the items AT a point — the arrival rule, applied to any item: within ARRIVE_M horizontally AND |dz| < REACH_DZ, nearest first (ties: id). PURE.
+  //   items = [{ id, x, y, z, … }] IFC metres -> [{ item, d }]
+  function nearHere(point, items) {
+    if (!point || !items) return [];
+    var out = [];
+    items.forEach(function (it) { if (!it || !isFinite(it.x) || !isFinite(it.y)) return; var d = Math.hypot(it.x - point.x, it.y - point.y);
+      if (d < ARRIVE_M && Math.abs((it.z || 0) - (point.z || 0)) < REACH_DZ) out.push({ item: it, d: d }); });
+    return out.sort(function (a, b) { return a.d - b.d || (String(a.item.id) < String(b.item.id) ? -1 : String(a.item.id) > String(b.item.id) ? 1 : 0); });
+  }
   // P3: the walker is AT the clash: the cue is on the LAST target, which is the clash, within ARRIVE_M horizontally and REACH_DZ vertically
   function arrivedAt(pose, steps, idx) {
     var T = (steps || []).filter(function (s) { return s.kind !== 'room'; }), last = T.length - 1; if (last < 0 || idx !== last || T[last].kind !== 'clash' || !pose) return false;
@@ -94,7 +103,7 @@
     return m ? { kind: m[1].toLowerCase(), text: m[2].trim() } : { kind: 'selection', text: String(raw == null ? '' : raw).trim() };
   }
   function distText(m) { return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : (m < 10 ? m.toFixed(1) : String(Math.round(m))) + ' m'; }
-  var api = { pickTarget: pickTarget, cuePose: cuePose, routeTarget: routeTarget, advanceIdx: advanceIdx, stepWords: stepWords, arrivedAt: arrivedAt, ARRIVE_M: ARRIVE_M, REACH_M: REACH_M, REACH_DZ: REACH_DZ, cueOf: cueOf, nearestIndex: nearestIndex, classLabel: classLabel, chooseTarget: chooseTarget, wrap180: wrap180, bearingDeg: bearingDeg, shouldEmit: shouldEmit, splitLabel: splitLabel, distText: distText, EMIT_DEG: EMIT_DEG, EMIT_M: EMIT_M, TICK_MS: TICK_MS };
+  var api = { nearHere: nearHere, pickTarget: pickTarget, cuePose: cuePose, routeTarget: routeTarget, advanceIdx: advanceIdx, stepWords: stepWords, arrivedAt: arrivedAt, ARRIVE_M: ARRIVE_M, REACH_M: REACH_M, REACH_DZ: REACH_DZ, cueOf: cueOf, nearestIndex: nearestIndex, classLabel: classLabel, chooseTarget: chooseTarget, wrap180: wrap180, bearingDeg: bearingDeg, shouldEmit: shouldEmit, splitLabel: splitLabel, distText: distText, EMIT_DEG: EMIT_DEG, EMIT_M: EMIT_M, TICK_MS: TICK_MS };
 
   function setupHudCue(A) {
     if (A.hudCue) return;
