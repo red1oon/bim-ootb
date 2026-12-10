@@ -16,7 +16,7 @@
   else root.ModelPost = factory(root.ModelLayer, root.ModelTrade, root.BigDecimal);
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function (ML, T, BigDecimal) {
   var D = T.D, N = T.N, Y = T.Y, nz = T.nz, HU = T.HU, Z = T.Z;
-  var TABLE_ID = { c_order: 259, m_inout: 319, c_invoice: 318, c_payment: 335, c_allocationhdr: 735, m_matchinv: 472, m_movement: 323, m_inventory: 321, gl_journal: 224, c_bankstatement: 392, c_projectissue: 623 };
+  var TABLE_ID = { c_order: 259, m_inout: 319, c_invoice: 318, c_payment: 335, c_allocationhdr: 735, m_matchinv: 472, m_movement: 323, m_inventory: 321, gl_journal: 224, c_bankstatement: 392, c_projectissue: 623, m_requisition: 702 };
 
   function schemas(trx) {                                                                 // MAcctSchema.getClientAcctSchema — primary first
     var ci = trx.q('SELECT c_acctschema1_id AS a FROM ad_clientinfo WHERE ad_client_id=?', [trx.env.client])[0];
@@ -37,7 +37,8 @@
     revenue: function (t, p, s) { return vc(t, 'm_product_acct', 'p_revenue_acct', 'm_product_id', p, s); },
     // ProductCost.getAccount(P_Revenue) with NO product -> getAccountDefault :250-290: the P_Revenue_Acct of the DEFAULT product category's accounting row (IsDefault DESC, Created) for the schema - not
     //   C_AcctSchema_Default. MEASURED on :8108 (W-PROJ-PROCS-LEGACY SG3): a product-less invoice line posts its revenue there (41000).
-    revenueNoProduct: function (t, s) { var r = t.q('SELECT pca.p_revenue_acct AS a FROM m_product_category pc, m_product_category_acct pca WHERE pc.m_product_category_id=pca.m_product_category_id AND pca.c_acctschema_id=? ORDER BY pc.isdefault DESC, pc.created', [s])[0];
+    revenueNoProduct: function (t, s) { return ACCT.defaultCategory(t, 'p_revenue_acct', s); },
+    defaultCategory: function (t, col, s) { var r = t.q('SELECT pca.' + col + ' AS a FROM m_product_category pc, m_product_category_acct pca WHERE pc.m_product_category_id=pca.m_product_category_id AND pca.c_acctschema_id=? ORDER BY pc.isdefault DESC, pc.created', [s])[0];   // ProductCost.getAccountDefault :250-290
       if (!r || r.a == null) return null; var v = t.q('SELECT account_id AS e FROM c_validcombination WHERE c_validcombination_id=?', [r.a])[0]; return v ? v.e : null; },
     expense: function (t, p, s) { return vc(t, 'm_product_acct', 'p_expense_acct', 'm_product_id', p, s); },
     cogs: function (t, p, s) { return vc(t, 'm_product_acct', 'p_cogs_acct', 'm_product_id', p, s); },
@@ -780,6 +781,29 @@
     return true;
   }
 
+  // Doc_Requisition (acct/Doc_Requisition.java :40-150) - FINANCIALS_GROUNDING §REQPOST-SPEC, Witness: W-REQPOST (erp/tests/witness_reqpost.js).
+  //   loadDocumentDetails :61-72: DateDoc = DateAcct = DateDoc, no document currency. loadLines :80-96: one DocLine per line, qty = Qty, amount = LineNetAmt.
+  //   createFacts :121-155: ONE Fact(POST_Reservation = PostingType 'R'); only when MAcctSchema.isCreateReservation() (CommitmentType B = PO Commitment & Reservation or A = PO/SO Commitment & Reservation,
+  //   MAcctSchema.java:662-669) DR the line's P_Expense (DocLine.getAccount :445-458: a charge-only line posts to its charge) for LineNetAmt in the schema currency + ONE CR CommitmentOffset_Acct
+  //   (C_AcctSchema_GL, Doc.getValidCombination_ID :1536-1540) for the total (none: "@NotFound@ @CommitmentOffset_Acct@", status E). Otherwise the facts list is EMPTY: Posted='Y', no Fact_Acct.
+  function Doc_Requisition(trx, req, as, F) {
+    if (as.commitmenttype !== 'A' && as.commitmenttype !== 'B') return true;                                              // :134 isCreateReservation false -> no fact is added
+    var ctx = Doc(trx, 'm_requisition', req, { dateDoc: req.datedoc, dateAcct: req.datedoc, c_currency_id: as.c_currency_id }), total = Z, made = [];
+    var lines = trx.find('m_requisitionline', { m_requisition_id: req.m_requisition_id }, ['line', 'm_requisitionline_id']);   // MRequisition.getLines (ORDER BY Line)
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i], dl = DocLine(trx, 'm_requisitionline', l); dl.qty = D(l.qty == null ? 0 : l.qty);                  // :86-87 setQty(Qty, false)
+      var cost = D(l.linenetamt == null ? 0 : l.linenetamt); total = total.add(cost);                                     // :88-89 setAmount(LineNetAmt)
+      var acct = !nz(l.m_product_id) && nz(l.c_charge_id) ? ACCT.chargeExpense(trx, l.c_charge_id, as.c_acctschema_id)     // DocLine.getAccount: no product + charge -> the charge's account (PO side = expense)
+        : nz(l.m_product_id) ? productAcct(trx, l.m_product_id, 'p_expense_acct', as) : ACCT.defaultCategory(trx, 'p_expense_acct', as.c_acctschema_id);   // ProductCost.getAccount(P_Expense) / getAccountDefault
+      var fl = createLine(F, ctx, dl, acct, as.c_currency_id, cost, null); if (fl) made.push(fl);                           // :141 Fact.createLine(line, expense, cur, cost, null)
+    }
+    var offset = acctOf(trx, 'c_acctschema_gl', 'commitmentoffset_acct', 'c_acctschema_id', as.c_acctschema_id, as.c_acctschema_id);
+    if (offset == null) { F.err = '@NotFound@ @CommitmentOffset_Acct@'; return false; }                                   // :144-148 p_Error, return null -> status E
+    var off = createLine(F, ctx, null, offset, as.c_currency_id, null, total); if (off) made.push(off);                    // :149 Fact.createLine(null, offset, cur, null, total)
+    made.forEach(function (f) { f.postingtype = 'R'; });                                                                   // Fact.POST_Reservation
+    return !F.err;
+  }
+
   // Doc_GLJournal (acct/Doc_GLJournal.java :61-177) - loadLines :79-107, createFacts :140-177. Lines post DIRECTLY (account = the line's C_ValidCombination, source amounts, own currency);
   //   the inter-org Due-To/Due-From legs are NOT written here: Doc.postLogic's Fact.balanceSegments (Fact.java:405-499) books them for every Doc - the one helper post() already runs (spec GLJ_RESULT).
   function Doc_GLJournal(trx, j, as, F) {
@@ -848,6 +872,7 @@
     m_matchpo: function (trx, mp, as, F) { return Doc_MatchPO(trx, mp, as, F); },
     m_movement: function (trx, mv, as, F) { return Doc_Movement(trx, mv, as, F); },
     m_inventory: function (trx, inv, as, F) { return Doc_Inventory(trx, inv, as, F); },
+    m_requisition: function (trx, r, as, F) { return Doc_Requisition(trx, r, as, F); },                                       // W-REQPOST (FINANCIALS_GROUNDING §REQPOST-SPEC)
     c_projectissue: function (trx, pi, as, F) { return Doc_ProjectIssue(trx, pi, as, F); },                                 // IU5 (W-PROJECT-ISSUE-POST)
     gl_journal: function (trx, j, as, F) { return Doc_GLJournal(trx, j, as, F); },
     c_bankstatement: function (trx, bs, as, F) { return Doc_BankStatement(trx, bs, as, F); },
@@ -1059,7 +1084,7 @@
     if (!repost && (doc.posted === 'Y')) { trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' AlreadyPosted'); return false; }
     var dtId = docTypeIdOf(trx, table, doc), dt = dtId ? T.dt(trx, dtId) : null, glcat = dt ? dt.gl_category_id : null;
     if (!glcat && dt == null && BASETYPE[table] == null) { var g0 = trx.q("SELECT gl_category_id AS g FROM gl_category WHERE ad_client_id=? AND isdefault='Y'", [trx.env.client])[0]; glcat = g0 ? g0.g : null; }
-    var tid = TABLE_ID[table] || ML.tableIdOf(trx, table), per = periodId(trx, doc.dateacct || doc.movementdate), why = null, deferred = false, out = [], exc = null, excAs = null;
+    var tid = TABLE_ID[table] || ML.tableIdOf(trx, table), per = periodId(trx, doc.dateacct || doc.movementdate || doc.datedoc), why = null, deferred = false, out = [], exc = null, excAs = null;
     var sp = trx.setSavepoint();                                                              // DocManager.postDocument :390 - one savepoint around every schema
     schemas(trx).forEach(function (as) {
       if (why || deferred) return;
