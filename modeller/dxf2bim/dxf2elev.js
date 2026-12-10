@@ -96,7 +96,7 @@
         if (!twin) rec = Object.keys(FACES).filter(function (f) { return have.indexOf(f) < 0 && (AXIS[f] === 'X') === runsX && elevs.some(function (e) { return e.face === f; }) && planSees(f, bb); });
       }
       var swd = function () {   // §L58 a window the user switched to (@KIND) that no elevation / schedule sizes: window.sill / window.height, yellow
-        if (!(o.params.kind_source === 'switch' && opts.defaultWindowSwitch)) return null;
+        if (!(o.params.kind_rebuilt && opts.defaultWindowSwitch)) return null;
         return { op_type: 'DXF_OPENING', params: Object.assign({}, o.params, { sill: opts.defaultWindowSwitch.sill, height: opts.defaultWindowSwitch.height, pending_elevation: false, height_source: 'default' }), input_guids: [], output_guid: opts.hashHex(o.output_guid + '|kind').slice(0, 32) };
       };
       if (!have.length && !rec.length) {
@@ -225,7 +225,7 @@
         if (hits.length === 1) found = hits[0]; else if (hits.length > 1) { rep.none++; out.push(gapOp(o, 'GAP:elevation_height_conflict', { candidates: hits.map(function (h) { return [h.z0, h.z1, h.face]; }) })); return; }
       }
       if (found) { rep.elevation++; var hfE = typeof opts.schedule_head_frame === 'number' ? opts.schedule_head_frame : 0; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: r6(found.z1 - found.z0), leaf_height: r6(found.z1 - found.z0 - hfE), head_frame: hfE, pending_elevation: false, height_source: 'elevation', face: found.face, elev_members: found.handles.slice() }, found.recessed ? { face_recessed: true } : {}) })); }
-      else if (opts.defaultDoorSwitch && P.kind_source === 'switch' && !(sched && P.label !== undefined && sched[P.label] && sched[P.label].class === 'door' && typeof sched[P.label].height === 'number')) { rep.switched_dflt = (rep.switched_dflt || 0) + 1; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: opts.defaultDoorSwitch, pending_elevation: false, height_source: 'default' }) })); }   // §L58 a switched door: door.height, yellow
+      else if (opts.defaultDoorSwitch && P.kind_rebuilt && !(sched && P.label !== undefined && sched[P.label] && sched[P.label].class === 'door' && typeof sched[P.label].height === 'number')) { rep.switched_dflt = (rep.switched_dflt || 0) + 1; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: opts.defaultDoorSwitch, pending_elevation: false, height_source: 'default' }) })); }   // §L58 a switched door: door.height, yellow
       else if (opts.defaultDoor && !(sched && P.label !== undefined && sched[P.label] && sched[P.label].class === 'door' && typeof sched[P.label].height === 'number')) { rep.dflt = (rep.dflt || 0) + 1; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: opts.defaultDoor, pending_elevation: false, height_source: 'default' }) })); }   // §L55 a plan-only set: door.height, yellow
       else if (P.height_fallback !== null && P.height_fallback !== undefined) { rep.config++; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: P.height_fallback, pending_elevation: false, height_source: 'config' }) })); }
       else if (sched && P.label !== undefined && sched[P.label] && sched[P.label].class === 'door' && typeof sched[P.label].height === 'number') {   // L2.6 C: the door schedule via the door's tag/label

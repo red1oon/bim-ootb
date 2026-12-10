@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// ⚠ DO NOT REMOVE — W-L58-PAGE (prompts/DXF2BIM_MODELLER_LANE.md §L58; BIMCompiler PDF2BIM_VECTOR_PROBE.md §82.2 (b)). Read the § lines after EVERY run; exit code alone is not evidence.
-// THE ISSUE THIS PROVES OR DISPROVES: the user must be able to switch a DEFAULT door (inferred, yellow, A-DOOR-DFLT) to a window in the yellow-marker stage and get a window in
-// the model. On the REAL page (CPU GL, real clicks): open the public DE-1 sample, Verdict ▸ Advisory ▸ "Make it a window" on the door_defaulted row, Convert, export the
-// Viewer DB: one IfcDoor fewer, one IfcWindow more, the new window at the door's x range. F (falsifier): the same run without the click = today's DB.
+// ⚠ DO NOT REMOVE — W-L59-PAGE (prompts/DXF2BIM_MODELLER_LANE.md §L59, was §L58; BIMCompiler PDF2BIM_VECTOR_PROBE.md §82.2 (b)). Read the § lines after EVERY run; exit code alone is not evidence.
+// THE ISSUE THIS PROVES OR DISPROVES: the user must be able to keep or switch an INFERRED kind (@KIND=door,inferred, yellow) in the yellow-marker stage and get that kind in
+// the model. On the REAL page (CPU GL, real clicks): open the public DE-1 sample, Verdict ▸ Advisory ▸ the kind_inferred row: "Make it a window" -> Convert -> DB: one IfcDoor
+// fewer, one IfcWindow more at the door's x range; "Keep door" -> the row clears and the DB is today's. F (falsifier): no click = today's DB.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_dxf_kind_switch_page.js
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
@@ -18,7 +18,7 @@ if (!fs.existsSync(SAMPLE)) { console.log('§SKIP W-L58-PAGE no sample (INCONCLU
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + srv.address().port;
   const br = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], userDataDir: tmp + '/udd', protocolTimeout: 600000 });
   const names = fs.readdirSync(SAMPLE).filter(f => /\.dxf$/i.test(f)).sort(), errs = [];
-  async function run(label, click) {
+  async function run(label, click) {   // click: null | 'window' | 'door' (the data-k of the kind_inferred row button)
     const ctx = await br.createBrowserContext(), pg = await ctx.newPage(); await pg.setViewport({ width: 1440, height: 810 }); const logs = [];
     pg.on('pageerror', e => errs.push(label + ': ' + String(e).slice(0, 200))); pg.on('console', m => logs.push(m.text()));
     await pg.goto(base + '/modeller/modeller.html', { waitUntil: 'load', timeout: 120000 });
@@ -26,41 +26,43 @@ if (!fs.existsSync(SAMPLE)) { console.log('§SKIP W-L58-PAGE no sample (INCONCLU
     await pg.click('#b-open'); await pg.waitForSelector('#m-open-panel .mo-row[data-key="__dxf"]', { visible: true });
     const [ch] = await Promise.all([pg.waitForFileChooser(), pg.click('#m-open-panel .mo-row[data-key="__dxf"]')]); await ch.accept(names.map(n => path.join(SAMPLE, n)));
     await pg.waitForFunction('window.DxfImportUI.state.gate && window.DxfImportUI.state.gate.verdict && window.DxfMetaEditor && !window.DxfMetaEditor.state.busy', { timeout: 120000 }); await sleep(2500);
-    const before = await pg.evaluate(() => { const v = window.DxfImportUI.state.gate.verdict; return { verdict: v.verdict, blocking: v.blocking.length, door_defaulted: v.advisory.filter(x => x.code === 'GAP:door_defaulted').length }; });
+    const before = await pg.evaluate(() => { const v = window.DxfImportUI.state.gate.verdict; return { verdict: v.verdict, blocking: v.blocking.length, kind_inferred: v.advisory.filter(x => x.code === 'GAP:kind_inferred').length }; });
     let clicked = null;
     if (click) {
       await pg.evaluate(() => { const S = window.DxfMetaEditor.state; if (window.DxfMetaEditor.show) window.DxfMetaEditor.show(); });
       await sleep(500);
       if (!(await pg.$('[data-act="vtab"][data-tab="advisory"]'))) { const sec = await pg.$('[data-act="sec"][data-sec="verdict"]'); if (sec) { await sec.click(); await sleep(400); } }
       const tab = await pg.$('[data-act="vtab"][data-tab="advisory"]'); if (tab) { await tab.click(); await sleep(400); }
-      const btn = await pg.$('[data-act="kindsw"]');
-      clicked = { tab: !!tab, button: !!btn, label: btn ? await pg.evaluate(b => b.textContent + ' h=' + b.getAttribute('data-h'), btn) : null };
+      const btn = await pg.$('[data-act="kindsw"][data-k="' + click + '"]');
+      clicked = { tab: !!tab, button: !!btn, label: btn ? await pg.evaluate(b => b.textContent + ' k=' + b.getAttribute('data-k'), btn) : null };
       if (btn) { await btn.click(); await sleep(600); await pg.evaluate(() => window.DxfMetaEditor.whenIdle()); await pg.waitForFunction('window.DxfImportUI.state.gate && window.DxfImportUI.state.gate.verdict && !window.DxfMetaEditor.state.busy', { timeout: 120000 }); await sleep(2000); }
-      clicked.marks = await pg.evaluate(() => window.DxfMetaEditor.state.sheets.map(s => s.marks.filter(m => m.key === 'KIND').map(m => s.name + ':@KIND=' + m.value + '(' + m.source + ')')).flat());
+      clicked.marks = await pg.evaluate(() => window.DxfMetaEditor.state.sheets.map(s => s.marks.filter(m => m.key === 'KIND' && m.source === 'user').map(m => s.name + ':@KIND=' + m.value + '@' + m.x + ',' + m.y + '(' + m.source + ')')).flat());
     }
-    const gate = await pg.evaluate(() => { const v = window.DxfImportUI.state.gate.verdict; return { verdict: v.verdict, blocking: v.blocking.length, door_defaulted: v.advisory.filter(x => x.code === 'GAP:door_defaulted').length, heights: v.advisory.filter(x => x.code === 'GAP:heights_defaulted').map(x => x.detail && x.detail.setting).sort() }; });
+    const gate = await pg.evaluate(() => { const v = window.DxfImportUI.state.gate.verdict; return { verdict: v.verdict, blocking: v.blocking.length, kind_inferred: v.advisory.filter(x => x.code === 'GAP:kind_inferred').length, door_defaulted: v.advisory.filter(x => x.code === 'GAP:door_defaulted').length, heights: v.advisory.filter(x => x.code === 'GAP:heights_defaulted').map(x => x.detail && x.detail.setting).sort() }; });
     await pg.click('#dxf-convert'); await pg.waitForFunction('window.DxfImportUI.state.last && window.DxfImportUI.state.last.nInserts > 0', { timeout: 120000 }); await sleep(2000);
     const last = await pg.evaluate(() => ({ ins: window.DxfImportUI.state.last.nInserts, cuts: window.DxfImportUI.state.last.nCuts }));
     const R = await pg.evaluate(async () => { const r = await window.Bonsai.exportViewerDb({ download: false }); let s = ''; const u = r.bytes; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return { elements: r.elements, b64: btoa(s) }; });
     await ctx.close();
-    logs.filter(l => /§DXF-KIND|kind switch|§DXF-DOOR-DFLT/.test(l)).slice(-6).forEach(l => console.log(label + ' ' + l.slice(0, 220)));
+    logs.filter(l => /§DXF-KIND|kind sheet=|§DXF-DOOR-DFLT/.test(l)).slice(-6).forEach(l => console.log(label + ' ' + l.slice(0, 220)));
     console.log('§KINDSW_RUN ' + label + ' before=' + JSON.stringify(before) + ' clicked=' + JSON.stringify(clicked) + ' gate=' + JSON.stringify(gate) + ' ' + JSON.stringify(last) + ' elements=' + R.elements);
     return { before, clicked, gate, last, buf: new Uint8Array(Buffer.from(R.b64, 'base64')) };
   }
-  const F = await run('without', false), A = await run('with', true);
+  const F = await run('without', null), A = await run('make-window', 'window'), K = await run('keep-door', 'door');
   await br.close(); srv.close();
   const SQL = await require(path.join(ROOT, 'common/lib/sql-wasm.js'))({ wasmBinary: fs.readFileSync(path.join(ROOT, 'common/lib/sql-wasm.wasm')) });
   const q = (buf, s) => { const d = new SQL.Database(buf), r = d.exec(s); d.close(); return r.length ? r[0].values : []; };
   const cnt = (buf, c) => q(buf, "select count(*) from elements_meta where ifc_class='" + c + "'")[0][0];
   const at = (buf, c) => q(buf, "select round(b.minX,3), round(b.maxX,3), round(b.minZ,3), round(b.maxZ,3) from elements_meta m join element_world_bbox b on b.guid=m.guid where m.ifc_class='" + c + "' and b.maxX < -0.9 and b.minX > -2.1 and b.minY < -11.6");
-  ok('P0 not vacuous: the sample opens, qualifies and lists one default door (door_defaulted)', F.gate.verdict === 'qualifies' && F.gate.door_defaulted === 1, JSON.stringify(F.gate));
-  ok('P1 the Advisory row offers "Make it a window"; the click writes @KIND=handle:<h>,window as the user\'s marking', A.clicked && A.clicked.button && /window/.test(A.clicked.label) && A.clicked.marks.length === 1 && /@KIND=handle:[0-9A-F]+,window\(user\)/i.test(A.clicked.marks[0]), JSON.stringify(A.clicked));
-  ok('P2 after the switch the gate re-ran: qualifies, no door_defaulted row, window.sill + window.height listed yellow', A.gate.verdict === 'qualifies' && A.gate.blocking === 0 && A.gate.door_defaulted === 0 && A.gate.heights.includes('window.sill') && A.gate.heights.includes('window.height'), JSON.stringify(A.gate));
-  const dF = cnt(F.buf, 'IfcDoor'), wF = cnt(F.buf, 'IfcWindow'), dA = cnt(A.buf, 'IfcDoor'), wA = cnt(A.buf, 'IfcWindow');
-  ok('P3 the exported DB: one IfcDoor fewer, one IfcWindow more than without the click', dA === dF - 1 && wA === wF + 1, 'without: doors ' + dF + ' windows ' + wF + ' | with: doors ' + dA + ' windows ' + wA);
+  ok('P0 not vacuous: the sample opens, qualifies and lists one inferred kind (kind_inferred) and the door\'s default swing (door_defaulted)', F.gate.verdict === 'qualifies' && F.gate.kind_inferred === 1 && F.gate.door_defaulted === 1, JSON.stringify(F.gate));
+  ok('P1 the kind_inferred row offers "Make it a window"; the click writes @KIND=window as the user\'s marking at the inferred point', A.clicked && A.clicked.button && /Make it a window/.test(A.clicked.label) && A.clicked.marks.length === 1 && /@KIND=window@-1664\.9,-11413\.3\(user\)/.test(A.clicked.marks[0]), JSON.stringify(A.clicked));
+  ok('P2 after the switch the gate re-ran: qualifies, no kind_inferred and no door_defaulted row, window.sill + window.height listed yellow', A.gate.verdict === 'qualifies' && A.gate.blocking === 0 && A.gate.kind_inferred === 0 && A.gate.door_defaulted === 0 && A.gate.heights.includes('window.sill') && A.gate.heights.includes('window.height'), JSON.stringify(A.gate));
+  const dF = cnt(F.buf, 'IfcDoor'), wF = cnt(F.buf, 'IfcWindow'), dA = cnt(A.buf, 'IfcDoor'), wA = cnt(A.buf, 'IfcWindow'), dK = cnt(K.buf, 'IfcDoor'), wK = cnt(K.buf, 'IfcWindow');
+  ok('P3 the exported DB: one IfcDoor fewer, one IfcWindow more than without the click', dA === dF - 1 && wA === wF + 1, 'without: doors ' + dF + ' windows ' + wF + ' | make-window: doors ' + dA + ' windows ' + wA);
   const wAt = at(A.buf, 'IfcWindow'), dAt = at(F.buf, 'IfcDoor');
   ok('P4 the new window sits at the door\'s x range (-2.0015..-0.9915), sill 0.9 / height 1.2 (yellow defaults); without the click a door is there', wAt.length === 1 && dAt.length === 1 && Math.abs(wAt[0][0] + 2.002) < 0.01 && Math.abs(wAt[0][1] + 0.992) < 0.08 && Math.abs(wAt[0][2] - 0.9) < 0.01 && Math.abs(wAt[0][3] - 2.1) < 0.01,
     'window ' + JSON.stringify(wAt) + ' | door without click ' + JSON.stringify(dAt));
+  ok('P5 "Keep door" writes @KIND=door (user) at the point: the kind_inferred row clears (door_defaulted stays: the swing is still a default) and the DB is today\'s', K.clicked && /Keep door/.test(K.clicked.label) && K.gate.kind_inferred === 0 && K.gate.door_defaulted === 1 && dK === dF && wK === wF,
+    JSON.stringify({ clicked: K.clicked, gate: K.gate, doors: dK, windows: wK }));
   ok('F without the click the DB is today\'s (IfcDoor 13, IfcWindow 22)', dF === 13 && wF === 22, 'doors ' + dF + ' windows ' + wF);
   ok('E 0 page errors', errs.length === 0, errs.join(' | ').slice(0, 300));
   console.log('§RESULT judged=' + judged + ' fails=' + fails + ' ' + (fails ? 'FAIL' : 'PASS'));

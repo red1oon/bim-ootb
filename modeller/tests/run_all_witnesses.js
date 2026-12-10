@@ -11,6 +11,13 @@ const upd = process.argv.includes('--update'), only = process.argv.includes('--o
 // §D117 R4 green means everything ran: a full run needs the raw shed set (its cases SKIP without it, and for 15 days that SKIP was read as "this machine's", §D116)
 const noShed = process.argv.includes('--without-shed');
 if (!only && !upd && !process.env.SHED_RAW_DIR && !noShed) { console.log('§ALLWITNESS REFUSED SHED_RAW_DIR is not set: the shed-set cases would SKIP and the run would judge less than it says. Set it (see prompts/DXF2BIM_ARCHITECT_REVIEW.md, the runner line) or pass --without-shed for an INCONCLUSIVE run (§D117 R4).'); process.exit(2); }
+// §L59 item 7 (§L58 REVIEW gap 8): SET is not enough. A moved folder turned ~30 shed witnesses into ENV / SKIP while the run still read as a full one; the material must be THERE.
+if (!only && !upd && !noShed) {
+  const os_ = require('os'), dxfs = d => { try { return fs.readdirSync(d).filter(f => /\.dxf$/i.test(f)).length; } catch (e) { return 0; } };
+  const raw = process.env.SHED_RAW_DIR, mk = process.env.SHED_MARKED_DIR || process.env.SHED_MARKED || path.join(os_.homedir(), 'Videos/dxf2bim_film_work/why/cli/marked');
+  const bad = [[raw, 'SHED_RAW_DIR (the 9 raw shed sheets)'], [mk, 'SHED_MARKED_DIR / SHED_MARKED (the 9 CLI-marked shed sheets)']].filter(([d]) => dxfs(d) < 9);
+  if (bad.length) { console.log('§ALLWITNESS REFUSED the shed material is not there: ' + bad.map(([d, w]) => w + ' = ' + d + ' holds ' + dxfs(d) + ' .dxf').join('; ') + ' (a moved folder makes the shed cases ENV / SKIP; point the variables at it, or run --without-shed for an INCONCLUSIVE run)'); process.exit(2); }
+}
 const files = fs.readdirSync(T).filter(f => /^witness_(dxf_.*|ifc_valid|ifc_open_one|viewer_db_export|walked_export|format|standards_pack|ids|reg_report|reg_report_ui)\.js$/.test(f)).sort().map(f => path.join(T, f)).concat([path.join(V, 'witness_info_dxf2bim.js')]).filter(f => !only || f.includes(only));
 const ENVSIG = /ENOENT|MISSING input|Cannot find module '\/home\/[^']*\/(Projects\/)?bim-compiler|cannot be readonly|Received undefined|file is not a database|no such file or directory/;
 // Inputs the db-argument witnesses take (Node model dbs from scripts/extractIFC2DB.js, regenerate them: see the RESUME block of prompts/DXF2BIM_ARCHITECT_REVIEW.md). A witness whose files all exist RUNS with them and is PASS or FAIL;
