@@ -404,6 +404,58 @@
 
   // ---- the pipeline: rosetta_dx_shell.js pipeline({convention:false}), same calls, same order ----
   // library (optional): { families:[{id, ot, ifc_class, w, h, d}], wallTypes:[{id, t}], geoms:[{element_ref, ifc_class, geometry_hash, vertices, faces, bbox}], labels:{<storey>:[...]} }
+  // §L63 (prompts/DXF2BIM_MODELLER_LANE.md) a wall junction is counted once. Two axis-aligned IfcWall pieces of one storey that overlap in plan and z:
+  // T (axes differ, exactly one ENDS in the other) -> that one is cut back to the other's face; L (both end in each other) -> the y piece is cut, the x piece
+  // keeps the corner (the §L62 tie-break). A cut is made only when it removes exactly the overlap (the overlap spans the cut piece's whole thickness and height,
+  // a positive length is left); infill pieces (R.infillGuid) are never cut; everything else is left as drawn and logged as the residual. DXF_WALL_JOIN=0: off (falsifier)
+  function wallJoin(els, infill) {
+    if (typeof process === 'object' && process.env && process.env.DXF_WALL_JOIN === '0') return null;
+    var TOL = 0.005, MIN = 1e-4;
+    var boxOf = function (e) {
+      if (e.class !== 'IfcWall' || !e.vertices || e.vertices.length !== 8) return null;
+      var u = function (k) { var s = {}; e.vertices.forEach(function (v) { s[v[k]] = 1; }); return Object.keys(s).map(Number).sort(function (p, q) { return p - q; }); };
+      var X = u(0), Y = u(1), Z = u(2); if (X.length !== 2 || Y.length !== 2 || Z.length !== 2) return null;   // not an axis-aligned box: never judged
+      var b = { e: e, x0: X[0], x1: X[1], y0: Y[0], y1: Y[1], z0: Z[0], z1: Z[1] }, dx = b.x1 - b.x0, dy = b.y1 - b.y0;
+      b.ax = dx > dy + TOL ? 'x' : dy > dx + TOL ? 'y' : null; return b; };
+    var overlaps = function (W) { var out = [];
+      for (var a = 0; a < W.length; a++) for (var b = a + 1; b < W.length; b++) { var A = W[a], B = W[b]; if (A.e.storey !== B.e.storey) continue;
+        var o = { x0: Math.max(A.x0, B.x0), x1: Math.min(A.x1, B.x1), y0: Math.max(A.y0, B.y0), y1: Math.min(A.y1, B.y1), z0: Math.max(A.z0, B.z0), z1: Math.min(A.z1, B.z1) };
+        if (o.x1 - o.x0 > MIN && o.y1 - o.y0 > MIN && o.z1 - o.z0 > MIN) out.push({ A: A, B: B, o: o, vol: (o.x1 - o.x0) * (o.y1 - o.y0) * (o.z1 - o.z0) }); }
+      return out; };
+    // a piece ENDS in the overlap only at a FREE end: an end where the next piece of its own line (same axis, same band, same z, touching) carries on is not an end
+    var cont = function (Q, side, W) { var k = Q.ax, c = k === 'x' ? 'y' : 'x', at = Q[k + side];
+      return W.some(function (R2) { return R2 !== Q && R2.ax === k && R2.e.storey === Q.e.storey && Math.abs(R2[c + '0'] - Q[c + '0']) < TOL && Math.abs(R2[c + '1'] - Q[c + '1']) < TOL &&
+        Math.min(R2.z1, Q.z1) - Math.max(R2.z0, Q.z0) > MIN && (side === '1' ? R2[k + '0'] <= at + TOL && R2[k + '1'] > at + TOL : R2[k + '1'] >= at - TOL && R2[k + '0'] < at - TOL); }); };
+    var ends = function (Q, o, W) { var k = Q.ax; return !!k && ((Math.abs(o[k + '0'] - Q[k + '0']) < TOL && !cont(Q, '0', W)) || (Math.abs(o[k + '1'] - Q[k + '1']) < TOL && !cont(Q, '1', W))); };
+    var whole = function (Q, o) { var c = Q.ax === 'x' ? 'y' : 'x'; return o[c + '0'] - Q[c + '0'] < TOL && Q[c + '1'] - o[c + '1'] < TOL && o.z0 - Q.z0 < TOL && Q.z1 - o.z1 < TOL; };
+    var walls = function () { return els.map(boxOf).filter(Boolean).sort(function (p, q) { return p.e.storey < q.e.storey ? -1 : p.e.storey > q.e.storey ? 1 : p.x0 - q.x0 || p.y0 - q.y0 || p.z0 - q.z0 || (p.e.guid < q.e.guid ? -1 : 1); }); };
+    var before = overlaps(walls()), rep = {}, cutN = { L: 0, T: 0 }, vol0 = {}, st = function (s) { return rep[s] = rep[s] || { pairs: 0, m3: 0, cut: 0, L: 0, T: 0, removed: 0 }; };
+    before.forEach(function (p) { var r = st(p.A.e.storey); r.pairs++; r.m3 += p.vol; });
+    els.forEach(function (e) { if (e.class === 'IfcWall') vol0[e.guid] = e.volume; });
+    for (var pass = 0; pass < 3; pass++) {
+      var want = {};   // guid|end -> { b, k, end, to, kind }: the deeper cut on one end wins
+      var WW = walls();
+      overlaps(WW).forEach(function (p) {
+        var A = p.A, B = p.B, o = p.o; if (!A.ax || !B.ax || A.ax === B.ax) return;
+        var ea = ends(A, o, WW), eb = ends(B, o, WW), C = ea && eb ? (A.ax === 'y' ? A : B) : ea ? A : eb ? B : null, kind = ea && eb ? 'L' : 'T';
+        if (!C || infill[C.e.guid] || !whole(C, o)) return;
+        var k = C.ax, lo = Math.abs(o[k + '0'] - C[k + '0']) < TOL && !cont(C, '0', WW), hi = Math.abs(o[k + '1'] - C[k + '1']) < TOL && !cont(C, '1', WW); if (lo === hi) return;   // both ends (wholly inside) or none: not a junction, left   // wholly inside the other: not a junction, left
+        var end = lo ? k + '0' : k + '1', to = lo ? o[k + '1'] : o[k + '0'], key = C.e.guid + '|' + end, cur = want[key];
+        if ((lo ? C[k + '1'] - to : to - C[k + '0']) <= MIN) return;
+        if (!cur || (lo ? to > cur.to : to < cur.to)) want[key] = { b: C, k: k, end: end, to: to, kind: kind };
+      });
+      var keys = Object.keys(want).sort(); if (!keys.length) break;
+      keys.forEach(function (key) { var w = want[key], ix = w.k === 'x' ? 0 : 1, old = w.b[w.end];
+        w.b.e.vertices.forEach(function (v) { if (Math.abs(v[ix] - old) < 1e-9) v[ix] = r6(w.to); });
+        w.b.e.volume = r6(M.volume(w.b.e)); cutN[w.kind]++; var r = st(w.b.e.storey); r.cut++; r[w.kind]++; });
+    }
+    els.forEach(function (e) { if (e.class === 'IfcWall' && vol0[e.guid] !== e.volume) st(e.storey).removed += vol0[e.guid] - e.volume; });
+    var after = overlaps(walls()), res = {}; after.forEach(function (p) { var s = p.A.e.storey; res[s] = res[s] || { n: 0, m3: 0 }; res[s].n++; res[s].m3 += p.vol; });
+    Object.keys(rep).sort().forEach(function (s) { var r = rep[s], x = res[s] || { n: 0, m3: 0 };
+      console.log('§DXF-WALL-JOIN storey=' + s + ' pairs=' + r.pairs + ' overlap_m3=' + r6(r.m3) + ' cut=' + r.cut + ' (L ' + r.L + ' T ' + r.T + ') removed_m3=' + r6(r.removed) + ' residual_pairs=' + x.n + ' residual_m3=' + r6(x.m3) + ' (§L63 a junction is counted once; the residual is left as drawn)'); });
+    return { before: before.length, cut: cutN, after: after.length };
+  }
+
   function convert(sheets, opts) {
     opts = opts || {};
     var hashHex = opts.hashHex || sha256Hex, library = opts.library || null;
@@ -718,6 +770,7 @@
     ST.forEach(function (st) {
       st.infill.forEach(function (o) { var me = M.meshFromOps([o], { level: st.level, hashHex: hashHex, snapTol: CFG.snap_tol }).elements; if (me.length === 1) R.infillGuid[me[0].guid] = { storey: st.name, op: o }; });
     });
+    wallJoin(els, R.infillGuid);
     // §L3.3 qualify input, exactly as rosetta_dx_shell.js writes dx_shell_gaps.json (variant A) + rosetta_qualify.js builds the files / plan_ops
     var qg = [], resolved = {}, pick = function (x) { var o = Object.assign({}, x); delete o.run_id; return o; };
     ST.forEach(function (st) {
