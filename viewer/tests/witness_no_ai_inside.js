@@ -177,7 +177,7 @@ async function runImport(chromium, origin, ifcPath, tag, settleMs) {
   const page = await context.newPage();
   await page.goto(origin + '/index.html', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.evaluate(() => { try { localStorage.setItem('mx_entered', '1'); } catch (e) {} });
-  await page.evaluate(() => { if (typeof openHub === 'function') openHub(); });
+  await page.evaluate(() => { if (typeof window.openHub === 'function') window.openHub(); });
   await sleep(500);
   const input = await page.$('#m-import-file');
   let done = '', err = '';
