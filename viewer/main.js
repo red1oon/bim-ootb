@@ -1177,6 +1177,7 @@ async function initViewer() {
     // S246: Deep-link clash auto-fly — #clash=guidA~guidB&cam=x,y,z&tgt=tx,ty,tz&tol=mm
     const hashParams = {};
     location.hash.slice(1).split('&').forEach(function(p) { const kv = p.split('='); if (kv[0]) hashParams[kv[0]] = decodeURIComponent(kv[1] || ''); });
+    if (APP.db && /[?&]simreaders=1/.test(location.search)) APP.lazy('simreaders').catch(function(e) { console.warn('§SIM_READER_LOAD_ERR ' + e.message); });   // Item 3d: the NFC / RFID MOCKUP, only on request (POC / film)
     if (APP.db && /[?&]hud=1/.test(location.search)) APP.lazy('hudcue').catch(function(e) { console.warn('§HUD_CUE_LOAD_ERR ' + e.message); });   // HUD_GLASSES_CUES Step 1: the phone cue, off unless ?hud=1
     if (hashParams.mission && APP.db) APP.lazy('tasks').then(function() { return APP.loadMissionFromUrl(hashParams.mission); }).catch(function(e) { console.warn('§MISSION_LOAD_ERR ' + e.message); });   // WO-24 #mission=
     console.log('§HASH_PARSE keys=' + Object.keys(hashParams).join(',') + ' clash=' + (hashParams.clash || 'none') + ' db=' + !!APP.db);
@@ -1545,6 +1546,8 @@ async function initViewer() {
     // item 4a (prompts/NLP_GUIDED_CATEGORIES.md): WHAT'S HERE at a scanned spot — the clashes + issues AT the anchored point, one Talk turn; loaded by go_there.js on an anchor
     whatshere: { src: ['hud_cue.js?v=68de7baa', 'here_offers.js?v=8d6862c7', 'whats_here.js?v=b066eeb8'], init: function() { window.setupWhatsHere(APP); }, ready: function() { return !!APP.whatsHere; } },
     // HUD cue on the phone (bim-compiler prompts/HUD_GLASSES_CUES.md Step 1): loaded only with ?hud=1, never at boot
+    // Item 3d (prompts/NLP_GUIDED_CATEGORIES.md): the simulated NFC / RFID readers, loaded only with ?simreaders=1
+    simreaders: { src: ['sim_readers.js?v=74c03789'], init: function() { window.setupSimReaders(APP); }, ready: function() { return !!APP.simReaders; } },
     hudcue: { src: ['hud_cue.js?v=68de7baa'], init: function() { window.setupHudCue(APP); }, ready: function() { return !!APP.hudCue; } },
     // WO-44: "Reply" on the clash view (viewer/measure.js A._replyButton) - a note / photo / voice written as an Update on the Request thread of the link, into this device's own ERP ledger
     // (A.requestLedger(), loaded by APP.lazy('missionproc') when a reply is SENT); the Request attachment module keeps the files; loaded when the button is pressed, never at boot

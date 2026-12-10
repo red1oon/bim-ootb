@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ms_MY.xml"
   ],
-  "rows": 1235,
+  "rows": 1237,
   "translated": 1051,
-  "untranslated": 184
+  "untranslated": 186
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1247,10 +1247,12 @@
   "disc_word_acmv": "air-conditioning",
   "disc_word_plb": "plumbing",
   "disc_word_elec": "electrical",
-  "disc_word_fp": "fire protection"
+  "disc_word_fp": "fire protection",
+  "sim_nfc_tap": "NFC tap · simulated",
+  "sim_rfid_gate": "RFID gate reader · simulated"
  },
  "tables": {
-  "AD_Message": 1082,
+  "AD_Message": 1084,
   "BIM_Element": 153
  },
  "terms": [

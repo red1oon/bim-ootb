@@ -1090,3 +1090,5 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001297,disc_word_plb,plumbing,I
 1001298,disc_word_elec,electrical,I
 1001299,disc_word_fp,fire protection,I
+1001300,sim_nfc_tap,NFC tap · simulated,I
+1001301,sim_rfid_gate,RFID gate reader · simulated,I
