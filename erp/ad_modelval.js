@@ -751,7 +751,7 @@
     var d = String(date).slice(0, 10), cal = 0;                                   // MPeriod.getC_Calendar_ID :981-997 — org's own calendar wins, else the client's
     if (Number(org) > 0) { var oi = db.prepare('SELECT c_calendar_id AS c FROM ad_orginfo WHERE ad_org_id=?').get(Number(org)); cal = oi && oi.c ? Number(oi.c) : 0; }
     if (!cal && Number(client) > 0) { var ci = db.prepare('SELECT c_calendar_id AS c FROM ad_clientinfo WHERE ad_client_id=?').get(Number(client)); cal = ci && ci.c ? Number(ci.c) : 0; }
-    if (!cal) return db.prepare("SELECT c_period_id FROM c_period WHERE periodtype='S' AND date(?)>=date(startdate) AND date(?)<=date(enddate) ORDER BY c_period_id").get(d, d);   // no calendar known: the old unscoped lookup (named)
+    if (!cal) return null;   // MPeriod.getC_Period_ID :232-237 → get() null → 0: no calendar, no period (FINANCIALS_GROUNDING §PERIODSCOPE; the old all-tenant date lookup is gone)
     return db.prepare("SELECT p.c_period_id FROM c_period p JOIN c_year y ON y.c_year_id=p.c_year_id WHERE y.c_calendar_id=? AND p.isactive='Y' AND p.periodtype='S' AND date(?)>=date(p.startdate) AND date(?)<=date(p.enddate) ORDER BY p.c_period_id").get(cal, d, d);
   }
 

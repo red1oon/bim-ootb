@@ -591,7 +591,7 @@
 <script src="layered_registry.js?v=f7c99fea"></script>   <!-- Host work H1: the ONE layering/undo primitive; must load before ad_process / doc_poster / model_layer / ad_callout (they register at load time) -->
 <script src="ad_form_generic.js?v=be0d8ce8"></script>
 <script src="ad_lens.js?v=c0361623"></script>
-<script src="ad_modelval.js?v=ed5acd16"></script>
+<script src="ad_modelval.js?v=67e60f8c"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
 <script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=13431325"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_dashboard_overlay.js?v=f63ef96a"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
@@ -614,7 +614,7 @@
      build/erp/ad_access.js. Loaded BEFORE idmp_session.js, which now delegates its access
      decisions to window.AdAccess instead of computing them independently. -->
 <script src="ad_access.js?v=03a25a69"></script>
-<script src="doc_actions.js?v=bde35c43"></script><!-- the ONE getValidActions + checkActionAccess join (page, seam, door) -->
+<script src="doc_actions.js?v=b37b1812"></script><!-- the ONE getValidActions + checkActionAccess join (page, seam, door) -->
 <script src="idmp_session.js?v=809754b7"></script>
 <!-- DESCRIPTOR SEAM (IDEMPIERE_2.md §pivot, renderer #2) — one chrome, N dictionaries. AD = first descriptor
      (facets ARE ADParser/ADData/IdmpSession above, verbatim). MUST load after those three. -->
@@ -4726,7 +4726,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var matched = modeSel.value === 'M';
       // headers: DocStatus IN ('CO','CL') AND the direction's DocBaseType filter — both from the Java's own
       // INNER JOIN C_DocType (…) clause, applied after the tip fold so a freshly-Completed doc qualifies.
-      var hdrBase = _baseRows('SELECT * FROM ' + dir.doc);
+      // Match.java:371-372 tableLoad: the list SQL goes through MRole.addAccessSQL(…, "hdr", …) — the header's client + the role's org access. The page's ONE
+      //   addAccessSQL (_tabAccessClauses, the grid's own) applies; lines are reached only through a kept header. FINANCIALS_GROUNDING §MATCHSCOPE-SPEC, W-MATCHSCOPE.
+      var hdrAcc = (window.MATCHSCOPE_BREAK ? [] : _tabAccessClauses(dir.doc));
+      var hdrBase = _baseRows('SELECT * FROM ' + dir.doc + (hdrAcc.length ? ' WHERE ' + hdrAcc.join(' AND ') : ''));
+      console.log('§MATCHSCOPE dir=' + key + ' table=' + dir.doc + ' access=' + JSON.stringify(hdrAcc.join(' AND ') || 'none') + ' baseHeaders=' + hdrBase.length);
       _foldTable(dir.doc, dir.docPk, hdrBase, true, function (hdrs) {
         var dtBase = {};
         _sqlRows('SELECT c_doctype_id, docbasetype FROM c_doctype').forEach(function (d) { dtBase[String(d.c_doctype_id)] = d.docbasetype; });

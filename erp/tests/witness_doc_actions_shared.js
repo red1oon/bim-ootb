@@ -23,11 +23,21 @@ const k = kit('W-DOC-ACTIONS-SHARED');
 
   // ── the ORACLE: the page's retired code (idempiere.html _periodOpen :3379-3391, _fsmCtx :3423-3441, _docActionAccess :3405-3416 at origin/main bf7cfe6d), line for line, host calls replaced by arguments ──
   const rv = (rec, c) => { for (const kk in rec) if (kk.toLowerCase() === c.toLowerCase()) return rec[kk]; };
-  function oldPeriodOpen(dateacct, doctypeId) {
+  // 2026-12-11 (bim-compiler prompts/FINANCIALS_GROUNDING.md §PERIODSCOPE-SPEC): the retired page probe found the period by date over EVERY tenant; legacy resolves it through the
+  //   record's org calendar, else its client's (MPeriod.get :106-115 → getC_Calendar_ID :981-997 → findByCalendar), and no calendar = no period. The oracle now carries that legacy
+  //   resolution, written here independently of doc_actions.js, so S1a still judges every record (measured: the 8 invoices of client 13, which owns no calendar, were the only diffs).
+  function legacyPeriod(d, org, client) {
+    let cal = 0;
+    if (Number(org) > 0) { const oi = b.prepare('SELECT c_calendar_id AS c FROM ad_orginfo WHERE ad_org_id=?').get(Number(org)); cal = oi && oi.c ? Number(oi.c) : 0; }
+    if (!cal && Number(client) > 0) { const ci = b.prepare('SELECT c_calendar_id AS c FROM ad_clientinfo WHERE ad_client_id=?').get(Number(client)); cal = ci && ci.c ? Number(ci.c) : 0; }
+    if (!cal) return null;
+    return b.prepare("SELECT p.c_period_id FROM c_year y JOIN c_period p ON p.c_year_id=y.c_year_id WHERE y.c_calendar_id=? AND p.isactive='Y' AND p.periodtype='S' AND date(?) BETWEEN date(p.startdate) AND date(p.enddate) ORDER BY p.c_period_id").get(cal, d, d) || null;
+  }
+  function oldPeriodOpen(dateacct, doctypeId, org, client) {
     try {
       const d = String(dateacct || '').slice(0, 10);
       if (!d) return { open: true, why: 'no-dateacct→assume-open' };
-      const p = b.prepare("SELECT c_period_id FROM c_period WHERE periodtype='S' AND date(?)>=date(startdate) AND date(?)<=date(enddate) ORDER BY c_period_id").get(d, d);
+      const p = legacyPeriod(d, org, client);
       if (!p) return { open: false, why: 'no-period(' + d + ')' };
       const dbt = doctypeId ? b.prepare('SELECT docbasetype FROM c_doctype WHERE c_doctype_id=?').get(Number(doctypeId)) : null;
       if (!dbt) return { open: true, why: 'no-doctype→assume-open' };
@@ -38,7 +48,7 @@ const k = kit('W-DOC-ACTIONS-SHARED');
   function oldPage(tid, rec, roleId) {
     if (tid !== 259 && !FSM.DOC_FAMILY[tid]) return null;
     const ds = rv(rec, 'DocStatus'); if (ds == null || ds === '') return null;
-    const doctypeId = Number(rv(rec, 'C_DocType_ID')) || Number(rv(rec, 'C_DocTypeTarget_ID')) || null, po = oldPeriodOpen(rv(rec, 'DateAcct'), doctypeId);
+    const doctypeId = Number(rv(rec, 'C_DocType_ID')) || Number(rv(rec, 'C_DocTypeTarget_ID')) || null, po = oldPeriodOpen(rv(rec, 'DateAcct'), doctypeId, rv(rec, 'AD_Org_ID'), rv(rec, 'AD_Client_ID'));
     const fsmRec = { docStatus: ds, doctypeId, processing: rv(rec, 'Processing') === 'Y' ? 'Y' : 'N', periodOpen: po.open, isBackDateTrxAllowed: true, isSOTrx: rv(rec, 'IsSOTrx') || 'N' };
     let legal = tid === 259 ? FSM.legalActionsOrder(b, fsmRec) : FSM.legalActionsFor(b, tid, fsmRec);
     const accDt = Number(rv(rec, 'C_DocTypeTarget_ID')) || Number(rv(rec, 'C_DocType_ID')) || null;
