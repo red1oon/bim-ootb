@@ -763,17 +763,19 @@
         return st.after.some(function (o) { return o.op_type === 'DXF_OPENING' && String(o.params.handle) === String(v.handle) && o.params.height_source === 'kind_evidence'; }); }) : [];
       if (kev.length) qg.push({ sheet: st.sheet, shape: 'openings', code: 'GAP:kind_evidence', handles: kev.map(function (v) { return v.handle; }), items: kev,   // §L60
         reason: kev.map(function (v) { return 'switched to ' + v.to + '; the drawing measured this opening as a ' + v.from + ' (' + v.source + ') from ' + v.z0 + ' to ' + v.z1 + ' m above the floor: the ' + v.to + ' keeps that extent; change the kind back or edit its size if it is smaller'; }).join('; ') });
-      if ((K.inferred || []).length) qg.push({ sheet: st.sheet, shape: 'openings', code: 'GAP:kind_inferred', handles: K.inferred.map(function (m) { return m.handle; }), items: K.inferred,
+      if ((K.inferred || []).length) qg.push({ sheet: st.sheet, shape: 'openings', code: 'GAP:kind_inferred', handles: K.inferred.map(function (m) { return m.handle; }), items: K.inferred, pos: { x: K.inferred[0].x, y: K.inferred[0].y },   // §L62 the row's point = its first opening's marking
         reason: K.inferred.length + ' opening(s) whose kind is inferred (evidence, method, convention: @KIND=..,inferred), not stated by the drawing: ' + K.inferred.map(function (m) { return m.kind; }).join(', ') + '; keep or change' });
     });
     R.yellowWindows = SO ? SO.n : 0;
     if (R.roofForm) { R.roofForm.gaps.forEach(function (x) { qg.push(Object.assign({ sheet: roofSh.name, shape: 'roof' }, pick(x))); }); if (typeof gwWin !== 'undefined' && gwWin && gwWin.src !== 'stated' && R.roofForm.gableWindows) qg.push({ sheet: roofSh.name, shape: 'roof', code: 'GAP:gable_window_defaulted', setting: 'synth.gable.window.width,synth.gable.window.height,synth.gable.window.below_ridge', reason: 'the drawing states no gable window size: ' + gwWin.w + ' x ' + gwWin.h + ' m, top ' + gwWin.top + ' m below the apex (' + gwWin.src + (gwWin.type ? ', ' + gwWin.type : '') + ')' }); if (R.roofForm.planes.length) qg.push({ sheet: roofSh.name, shape: 'roof', code: 'GAP:roof_sheet_defaulted', setting: 'synth.roof.sheet_thickness', reason: 'no sheet states the roof sheet thickness: ' + R.roofForm.thickness + ' m is a default' }); }
     ST.forEach(function (st) {   // §L57 (§F7 D18 "listed, never a model fact"): one yellow advisory per plan sheet that holds doors read from A-DOOR-DFLT
       var dd = (st.before || []).filter(function (o) { return o.op_type === 'DXF_OPENING' && o.params && o.params.layer === 'A-DOOR-DFLT' && o.params.kind === 'door'; });   // §L59 a door made a window is no longer a door
-      if (!dd.length) return;
-      qg.push({ sheet: st.sheet, shape: 'openings', code: 'GAP:door_defaulted', count: dd.length, handles: dd.map(function (o) { return o.params.handle; }),
-        reason: dd.length + ' door(s) drawn with a default swing (A-DOOR-DFLT): the operation is not stated by the drawing; confirm or change' });   // §L59: true for a std2d export (§F7 D18) and a scan alike
-      console.log('§DXF-DOOR-DFLT ' + st.sheet + ' doors=' + dd.length + ' handles=' + dd.map(function (o) { return o.params.handle; }).join(','));
+      var sw = (st.before || []).filter(function (o) { return o.op_type === 'DXF_OPENING' && o.params && o.params.kind === 'door' && o.params.kind_rebuilt && o.params.kind_from === 'window' && o.params.layer !== 'A-DOOR-DFLT'; });   // §L62 (gap 6) a window switched to a door: hinge at the gap's start, swinging inside = defaults
+      if (!dd.length && !sw.length) return;
+      dd = dd.concat(sw);
+      qg.push({ sheet: st.sheet, shape: 'openings', code: 'GAP:door_defaulted', count: dd.length, handles: dd.map(function (o) { return o.params.handle; }), switched: sw.map(function (o) { return o.params.handle; }),
+        reason: dd.length + ' door(s) with a default swing (' + [dd.length - sw.length ? 'drawn on A-DOOR-DFLT' : '', sw.length ? sw.length + ' a window you made a door: hinge at its start, swinging inside' : ''].filter(Boolean).join('; ') + '): the operation is not stated by the drawing; confirm or change' });   // §L59: true for a std2d export (§F7 D18) and a scan alike
+      console.log('§DXF-DOOR-DFLT ' + st.sheet + ' doors=' + dd.length + ' handles=' + dd.map(function (o) { return o.params.handle; }).join(',') + ' switched=' + sw.length);
     });
     var mapsOf = function (sh) { return sh.role === 'plan' ? [SET.MAP_PLAN] : sh.role === 'roof' ? [SET.MAP_ROOF] : sh.role === 'section' ? [SET.MAP_SECT] : [SET.MAP_ELEV, SET.MAP_LEVL].concat(SET.EXCL_ELEV ? [SET.EXCL_ELEV] : []); };
     var planOps = {}; ST.forEach(function (st) { planOps[st.sheet] = st.before; });
@@ -894,13 +896,16 @@
       // two lines; union-find would chain them into an L and the line body below, the group's bbox prism, would be a solid block over the storey: BIMCompiler §56)
       var gax = {}, axisRefused = 0, join = function (a, b, ax) { var ra = find(a), rb = find(b); if (ra === rb) return true;
         if ((gax[ra] && gax[ra] !== ax) || (gax[rb] && gax[rb] !== ax)) { axisRefused++; return false; } par[ra] = rb; gax[rb] = ax; return true; };
-      for (var a = 0; a < n; a++) { if (!box[a]) continue; for (var b = a + 1; b < n; b++) { if (!box[b]) continue;
+      // §L62 (§L58 REVIEW gap 9): the lines along x take their pieces first, then the lines along y: a square corner piece collinear with both goes with its x line, by geometry
+      // alone (before, the first pair met in insert order won, and an unrelated entity earlier in the sheet could hand the post to the other line). DXF_LINE_ORDER=insert: the old order (falsifier)
+      var axOrder = typeof process === 'object' && process.env && process.env.DXF_LINE_ORDER === 'insert' ? [null] : ['x', 'y'];
+      axOrder.forEach(function (only) { for (var a = 0; a < n; a++) { if (!box[a]) continue; for (var b = a + 1; b < n; b++) { if (!box[b]) continue;
         var A = box[a], B = box[b], Pa = inserts[a].params, Pb = inserts[b].params;
         if (Pa.storey !== Pb.storey || Pa.ifc_class !== Pb.ifc_class || (Pa.provenance && Pa.provenance.layer) !== (Pb.provenance && Pb.provenance.layer) || kind(Pa) !== kind(Pb)) continue;
         if (typ(Pa) && typ(Pb) && typ(Pa) !== typ(Pb)) continue;
         if (!near(A[2], B[2]) || !near(A[5], B[5])) continue;
         var xLine = near(A[1], B[1]) && near(A[4], B[4]) && (near(A[3], B[0]) || near(B[3], A[0])), yLine = near(A[0], B[0]) && near(A[3], B[3]) && (near(A[4], B[1]) || near(B[4], A[1]));
-        if (xLine || yLine) join(a, b, xLine ? 'x' : 'y'); } }
+        var ax = xLine ? 'x' : yLine ? 'y' : null; if (ax && (!only || ax === only)) join(a, b, ax); } } });
       // §D88 B (DXF2BIM_FOUNDATION_LANE.md, W-DOOR-GAP) a door gap: two bodies of one line whose facing ends stand apart, the gap filled by door leaves (contiguous to snap_tol, each wall end
       // uncovered by at most host_tol = the door-to-wall rule's own reach, dxf2bim.js hostFor), join into one body; each leaf gets its own cut below (one filling per opening, as the export writes)
       var htol = C.CFG.host_tol, etol = C.CFG.elev_tol, gapJoin = [], usedDoor = {};
