@@ -208,5 +208,5 @@
     });
     return out;
   }
-  return { bindTypes: bindTypes, request: request, applyLabels: applyLabels, applyTags: applyTags, scheduleFromDesc: scheduleFromDesc, allowanceFromDesc: allowanceFromDesc };
+  return { hits: hits, bindTypes: bindTypes, request: request, applyLabels: applyLabels, applyTags: applyTags, scheduleFromDesc: scheduleFromDesc, allowanceFromDesc: allowanceFromDesc };
 });

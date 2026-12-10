@@ -166,12 +166,12 @@
         var L0 = d.layers || (d.layers = []), ld = L0.find(function (q) { return q.layer === ln; });
         if (ld && ld.type !== lt) { errors.push(err('MARK:conflict', '@LAYER ' + ln + ' has two types: ' + ld.type + ' / ' + lt, { handle: m.handle })); return; }
         if (!ld) L0.push({ layer: ln, type: lt, by: by, handle: m.handle });
-      } else if (key === 'KIND') {                                                          // §L58: @KIND=handle:<h>,<door|window> = the user states an opening's kind
-        var kp = val.split(','), kh = (kp[0] || '').trim(), kk = (kp[1] || '').trim();
-        if (noKind() || kp.length !== 2 || !/^handle:[0-9A-Fa-f]+$/.test(kh) || (kk !== 'door' && kk !== 'window')) { errors.push(err('MARK:malformed', '@KIND needs handle:<h>,door|window: ' + val, { handle: m.handle })); return; }
-        kh = kh.slice(7).toUpperCase(); var kd = d.kinds.find(function (q) { return q.handle === kh; });
-        if (kd && kd.kind !== kk) { errors.push(err('MARK:conflict', '@KIND handle:' + kh + ' has two kinds', { handle: m.handle })); return; }
-        if (!kd) d.kinds.push({ handle: kh, kind: kk, by: by });
+      } else if (key === 'KIND') {                                                          // §L59: @KIND=door|window[,inferred] AT the opening (positional, like @TAG); ',inferred' = a writer's inference (yellow)
+        var kp = val.split(',').map(function (t) { return t.trim(); }), kk = kp[0], kinf = kp[1] === 'inferred';
+        if (noKind() || (kk !== 'door' && kk !== 'window') || kp.length > 2 || (kp.length === 2 && !kinf)) { errors.push(err('MARK:malformed', '@KIND needs door|window[,inferred] at the opening: ' + val, { handle: m.handle })); return; }
+        var kd = d.kinds.find(function (q) { return q.x === m.x && q.y === m.y && q.inferred === kinf; });
+        if (kd && kd.kind !== kk) { errors.push(err('MARK:conflict', '@KIND at (' + m.x + ',' + m.y + ') has two kinds', { handle: m.handle })); return; }
+        if (!kd) d.kinds.push({ kind: kk, inferred: kinf, x: m.x, y: m.y, by: by });
       } else if (key === 'WALLTOP') {                                                      // L2.3 D3: user-stated convention, never a default
         var wp = val.split(','), wl = Number(wp[0]);
         if (/^handle:/.test(wp[0])) {                                                       // L2.6 A: per-wall top, @WALLTOP=handle:<h>,<z_top_m>
