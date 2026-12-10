@@ -175,6 +175,36 @@
     };
   }
 
+  // ── bim-compiler prompts/CLI_ERP_IVR.md §38b — a board whose columns are the values of ONE list / table field (legacy KDB_ColumnList_ID / KDB_ColumnTable_ID, MKanbanBoard.java:134-153) ──
+  // buildFieldBoard({field, columns:[{value,label}], records:[{table,id,value}]}) — PURE. A card sits in the column of its record's value; a record whose value is no column is not on the board
+  //   (legacy fetches the cards of each configured status only) and is counted in `hidden`. Every column takes the drop (legacy: the move is decided by the save, not by the board).
+  var KDB_COMPLETED_CARD = "This card can't be moved to that status because it was already Completed.";   // AD_Message KDB_CompletedCard (org.red1.ninja 2Pack_2.0.0)
+  function buildFieldBoard(spec) {
+    var cols = (spec.columns || []).map(function (c) { return { status: String(c.value), label: c.label != null && c.label !== '' ? String(c.label) : String(c.value), count: 0 }; });
+    var by = {}; cols.forEach(function (c) { by[c.status] = c; });
+    var cards = [], hidden = 0;
+    (spec.records || []).forEach(function (r) {
+      var v = r.value == null ? '' : String(r.value), col = by[v];
+      if (!col) { hidden++; return; }
+      col.count++;
+      cards.push({ key: r.table + '#' + r.id, table: r.table, id: r.id, status: v, label: col.label, real: true });
+    });
+    return { kind: 'field', field: spec.field, columns: cols, cards: cards, dropZones: {}, totalCards: cards.length, hidden: hidden, sparse: false, source: 'field:' + spec.field, handAuthored: 0 };
+  }
+  // resolveFieldDrag(board, cardKey, toValue) — PURE: a drop on a field board is "set the field to that column's value". No wfmc, no action map: legality is the save's.
+  function resolveFieldDrag(board, cardKey, toValue) {
+    var card = (board.cards || []).filter(function (c) { return c.key === cardKey; })[0];
+    if (!card) return { legal: false, reason: 'no-card', from: null, to: toValue, action: null };
+    if (card.status === toValue) return { legal: false, reason: 'same-column', from: card.status, to: toValue, action: null };
+    return { legal: true, reason: 'ok', from: card.status, to: toValue, action: 'SET:' + board.field, field: board.field, table: card.table, id: card.id, key: card.key };
+  }
+  // completedRefusal(hasDocAction, docStatus) — PURE. MKanbanCard.changeStatus :159-171: a table with a DocAction column whose record is CO / VO / RE / CL refuses a move on a non-DocStatus board.
+  //   KANBAN_BREAK=completed (W-KANBAN-FIELD KF3 falsifier): the check is skipped.
+  function completedRefusal(hasDocAction, docStatus) {
+    if (_break() === 'completed') return null;
+    return (hasDocAction && /^(CO|VO|RE|CL)$/.test(String(docStatus == null ? '' : docStatus))) ? KDB_COMPLETED_CARD : null;
+  }
+
   // ── intent builder — the ENGINE_CONTRACT.md §1 dispatch payload a drag emits ─────────────────────
   // This is BYTE-IDENTICAL to the intent a chat SEND builds for the same record+action: the lens only
   // fills {docType, action, status, table, id, uuid}; the engine owns verb, identity-stamp, write.
@@ -182,6 +212,7 @@
   function dragIntent(res) {
     if (!res.legal) return null;
     var uuid = 'DOC:' + res.table + '#' + res.id;
+    if (res.field) return { kind: 'field', docType: res.table, table: res.table, id: res.id, uuid: uuid, status: res.from, action: res.action, field: res.field, value: res.to };   // §38b: set the field to the target column's value
     return { docType: res.table, table: res.table, id: res.id, uuid: uuid,
              status: res.from, action: res.action };
   }
@@ -217,6 +248,8 @@
       root.appendChild(note);
     }
 
+    var isField = board.kind === 'field', labelOf = {};   // §38b: a board of one list / table field's values
+    if (isField) board.columns.forEach(function (c) { labelOf[c.status] = c.label; });
     var colEls = {};   // status -> { body, cardEls:{key:el} }
     var _recolorOnMove = null;   // set by the card loop → _moveCardDom recolours a card to its new status
     board.columns.forEach(function (col) {
@@ -227,7 +260,7 @@
       var head = document.createElement('div');
       head.className = 'kanban-col-head';
       head.style.cssText = 'font-weight:600;color:#cdd6e4;margin-bottom:8px;font-size:13px;';
-      head.textContent = col.label + ' (' + col.status + ') · ' + col.count;
+      head.textContent = isField ? col.label + ' · ' + col.count : col.label + ' (' + col.status + ') · ' + col.count;   // §38b: a field value is not a status code to print in brackets
       colEl.appendChild(head);
       var body = document.createElement('div');
       body.className = 'kanban-col-body';
@@ -253,7 +286,7 @@
     function _applyStatusColor(cardEl, status) {              // left rail + chip recolour (also on drag-move)
       var c = statusColor(status);
       cardEl.style.borderLeft = '3px solid ' + c;
-      var chip = cardEl.querySelector('.kanban-chip'); if (chip) { chip.style.background = c; chip.textContent = status; }
+      var chip = cardEl.querySelector('.kanban-chip'); if (chip) { chip.style.background = c; chip.textContent = isField ? (labelOf[status] || status) : status; }
     }
     board.cards.forEach(function (card) {
       var m = meta[card.key];
@@ -303,7 +336,7 @@
     root.appendChild(wrap);
 
     function _onDrop(cardKey, toStatus) {
-      var res = resolveDrag(board, cardKey, toStatus, wfmc);
+      var res = isField ? resolveFieldDrag(board, cardKey, toStatus) : resolveDrag(board, cardKey, toStatus, wfmc);
       console.log('§KANBAN-CHROME drop key=' + cardKey + ' to=' + toStatus +
         ' legal=' + res.legal + ' action=' + (res.action || 'null') + ' reason=' + res.reason);
       if (!res.legal) { _snapBack(cardKey); if (opts.onResult) opts.onResult(res, null); return; }
@@ -320,11 +353,13 @@
       var done = false;
       function settle(v) {
         if (done) return; done = true;
-        var ok = _break() === 'optimistic' ? !!(dr0 && dr0.ok) : (!!(v && v.ok) && (v.to == null || v.to === toStatus));   // KANBAN_BREAK=optimistic: the old move-on-the-state-machine's-word (W-KANBAN-LEGACY KL3 must FAIL)
+        var ok = _break() === (isField ? 'fieldoptimistic' : 'optimistic') ? !!(dr0 && dr0.ok) : (!!(v && v.ok) && (v.to == null || String(v.to) === String(toStatus)));   // KANBAN_BREAK=optimistic|fieldoptimistic: the old move-on-the-sync-answer (W-KANBAN-LEGACY KL3 / W-KANBAN-FIELD KF5 must FAIL)
+        // §38b: a DocStatus move is refused with KDB_InvalidTransition + the engine's reason; a field move with the save's own reason (KDB_CompletedCard, an AD / model refusal)
+        var why = isField ? String((v && (v.reason || v.error)) || 'not saved') : KDB_INVALID_TRANSITION + ((v && (v.reason || v.error)) ? ' ' + (v.reason || v.error) : '');
         if (ok) _moveCardDom(cardKey, res.from, toStatus, res.to);
-        else { _snapBack(cardKey); console.log('§KANBAN-LEGACY refused key=' + cardKey + ' action=' + intent.action + ' to=' + toStatus + ' engine_to=' + (v && v.to) + ' why=' + JSON.stringify(KDB_INVALID_TRANSITION + ((v && (v.reason || v.error)) ? ' ' + (v.reason || v.error) : ''))); }
+        else { _snapBack(cardKey); console.log((isField ? '§KANBAN-FIELD refused key=' : '§KANBAN-LEGACY refused key=') + cardKey + ' action=' + intent.action + ' to=' + toStatus + ' engine_to=' + (v && v.to) + ' why=' + JSON.stringify(why)); }
         console.log('§KANBAN-CHROME settled verb=' + intent.action + ' ok=' + ok);
-        if (opts.onResult) opts.onResult(res, ok ? v : { ok: false, reason: KDB_INVALID_TRANSITION + ((v && (v.reason || v.error)) ? ' ' + (v.reason || v.error) : ''), to: v && v.to });
+        if (opts.onResult) opts.onResult(res, ok ? v : { ok: false, reason: why, to: v && v.to });
       }
       var dr, dr0 = null;
       try { dr = dr0 = opts.dispatch(intent, opts.ctx || {}, settle); } catch (e) { dr = { ok: false, error: e.message }; }
@@ -357,6 +392,7 @@
   // ── exports — pure builders are node-requireable; mount is DOM-only ──────────────────────────────
   var KanbanLens = {
     buildBoard: buildBoard,
+    buildFieldBoard: buildFieldBoard, resolveFieldDrag: resolveFieldDrag, completedRefusal: completedRefusal, KDB_COMPLETED_CARD: KDB_COMPLETED_CARD,   // §38b
     resolveDrag: resolveDrag,
     LEGACY_TARGET_ACTION: LEGACY_TARGET_ACTION,
     dragIntent: dragIntent,

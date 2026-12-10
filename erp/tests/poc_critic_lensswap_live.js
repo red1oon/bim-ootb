@@ -22,11 +22,11 @@
 'use strict';
 const { chromium } = require(process.env.PW || (require('os').homedir() + '/bim-ootb/tests/node_modules/playwright'));
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..');
-const MIME = { '.html':'text/html', '.js':'text/javascript', '.json':'application/json',
+const ROOT = path.join(__dirname, '..', '..');   // §38b re-point: the page loads ../common/* (plugin_registry needs common/comm/semver_strict.js), so serve the REPO root
+const MIME = { '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.sql':'text/plain', '.json':'application/json',
   '.db':'application/octet-stream', '.png':'image/png', '.css':'text/css', '.wasm':'application/wasm' };
 const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/idempiere.html';
+  let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/erp/idempiere.html';
   fs.readFile(path.join(ROOT, p), (e, buf) => {
     if (e) { res.writeHead(404); res.end('404 ' + p); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); res.end(buf);
@@ -34,21 +34,20 @@ const server = http.createServer((req, res) => {
 });
 
 async function gotoOrderWindow(page, port) {
-  await page.goto(`http://localhost:${port}/idempiere.html?client=garden&window=143`, { waitUntil: 'networkidle' });
-  await page.waitForSelector('#idmp-login-users .idmp-login-user:not(.disabled)', { timeout: 15000 });
-  await page.click('#idmp-login-users .idmp-login-user:not(.disabled)');
-  await page.waitForSelector('#idmp-login-ok', { timeout: 5000 });
-  await page.click('#idmp-login-ok');
+  await page.goto(`http://localhost:${port}/erp/idempiere.html?client=garden&window=143`, { waitUntil: 'networkidle' });
+  // §38b re-point: a reload (ACT C) resumes the remembered session, so the login card is only clicked when it is there
+  if (await page.waitForSelector('#idmp-login-users .idmp-login-user:not(.disabled)', { timeout: 15000 }).then(() => true, () => false)) {
+    await page.click('#idmp-login-users .idmp-login-user:not(.disabled)');
+    await page.waitForSelector('#idmp-login-ok', { timeout: 5000 });
+    await page.click('#idmp-login-ok');
+  }
   await page.waitForSelector('[data-ad-table]', { timeout: 20000 });
   await page.waitForTimeout(1200);
 }
 async function openKanban(page) {
-  await page.waitForSelector('#pill-kanban', { timeout: 8000, state: 'attached' });
-  // the kanban pill lives in the ⋯ overflow (hidden) — PillBuilder binds on 'pointerup', so dispatch the
-  //   pointer sequence directly (a programmatic tap, works regardless of visibility).
-  await page.evaluate(() => { const b = document.getElementById('pill-kanban'); if (!b) return;
-    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });
+  // the rail pill is gone (bim-compiler prompts/CLI_ERP_IVR.md §38b re-point): IdmpPillActions.kanban is the path W-KANBAN-LEGACY uses
+  await page.waitForFunction(() => window.IdmpPillActions && typeof window.IdmpPillActions.kanban === 'function', { timeout: 20000 });
+  await page.evaluate(() => { window.IdmpPillActions.kanban(); });
   await page.waitForFunction(() => window.__idmpKanban && window.__idmpKanban.board, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(500);
 }
@@ -135,6 +134,9 @@ const closeOverlay = (page) => page.evaluate(() => {
   // ── ACT B — the GRID sees the drag (close the overlay → the grid row reads the new status) ───────
   const closedVia = await closeOverlay(page);
   await page.waitForTimeout(500);   // overlay:committed → _overlayDocTip refold has the grid show the new status
+  // §38b re-point: a window with one record opens as the FORM (§OPEN-MODE isSingleRow); the grid chip is read after the toolbar's Grid Toggle
+  await page.evaluate(() => { if (!document.querySelector('tr[data-ad-record]')) { const t = document.querySelector('button[data-tb="toggle"]'); if (t) t.click(); } });
+  await page.waitForTimeout(500);
   const gridB = drag.ok ? await gridStatusOf(page, drag.id) : null;
   console.log('§S6-ACTB overlay-closed=' + closedVia);
   console.log('§S6-ACTB grid-status(' + drag.id + ')=' + JSON.stringify(gridB) + ' expect~=' + drag.to);
