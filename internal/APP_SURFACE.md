@@ -9,9 +9,9 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4078 |
-| distinct fields | 2056 |
-| written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1730 |
+| files scanned | 4081 |
+| distinct fields | 2059 |
+| written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1733 |
 | read but never written (phantom) | 211 |
 | — of those, read from production code | 135 |
 | — of those, with an untied write: NOT proven dead (R11) | 22 |
@@ -58,7 +58,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._gridGroup` | `tests/specs/20-s250-polish.spec.js:250` | no |
 | `APP._hbaClassFilter` | `viewer/hba_lens.js:472` | **yes** |
 | `APP._hbaPeriod` | `viewer/hba_avatars.js:63` | **yes** |
-| `APP._hereTalk` | `viewer/whats_here.js:70` | **yes** |
+| `APP._hereTalk` | `viewer/whats_here.js:110` | **yes** |
 | `APP._lpContext` | `viewer/lp_apply_restore.js:259` | **yes** |
 | `APP._lpTwins` | `viewer/lp_build.js:467` | **yes** |
 | `APP._mainPillActions` | `hr_bim_asset/tests/live/action_regression.js:19` | no |
@@ -336,7 +336,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._alphaOf` | `viewer/streaming.js:940` *(as `A.`)* | 1 | 9 |
 | `APP._ambienceTick` | `viewer/tools.js:798` *(as `A.`)* | 1 | 5 |
 | `APP._aoExcludeWrap` | `viewer/fx_composer.js:81` *(as `A.`)* | 1 | 3 |
-| `APP._applyDiscVisibility` | `viewer/panels.js:1137` *(as `A.`)* | 1 | 13 |
+| `APP._applyDiscVisibility` | `viewer/panels.js:1137` *(as `A.`)* | 1 | 15 |
 | `APP._applyGroundTexture` | `viewer/tools.js:294` *(as `A.`)* | 1 | 7 |
 | `APP._applyNightGlowToMatCache` | `viewer/tools.js:1731` *(as `A.`)* | 1 | 4 |
 | `APP._applyPendingPatch` | `viewer/scene.js:2133` *(as `A.`)* | 1 | 6 |
@@ -1341,6 +1341,9 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._stillWindowGlowOff` | `viewer/fx_photo_staging.js:332` *(as `A.`)* | 5 | 10 |
 | `APP._stillWindowPull` | `viewer/gi_still.js:1093` | 1 | 2 |
 | `APP._stillZoneEye` | `viewer/sourced_light.js:1418` | 1 | 2 |
+| `APP._stopSpot` | `viewer/whats_here.js:85` *(as `A.`)* | 1 | 2 |
+| `APP._stopWorkRelease` | `viewer/whats_here.js:69` *(as `A.`)* | 1 | 1 |
+| `APP._stopWorkShow` | `viewer/whats_here.js:70` *(as `A.`)* | 1 | 1 |
 | `APP._storeyCutCeilY` | `viewer/cpe_storey_reveal.js:2263` *(as `A.`)* | 2 | 5 |
 | `APP._storeyOrdinalKeys` | `viewer/tools.js:783` *(as `A.`)* | 1 | 4 |
 | `APP._storeyRevealArmed` | `viewer/cpe_storey_reveal.js:2321` *(as `A.`)* | 5 | 6 |
@@ -1376,7 +1379,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._tagLitPool` | `viewer/tag_lit.js:48` *(as `A.`)* | 1 | 2 |
 | `APP._talkAutoQueued` | `viewer/main.js:1379` | 1 | 2 |
 | `APP._taskArrivalState` | `viewer/task_mission.js:200` *(as `A.`)* | 4 | 6 |
-| `APP._tasks` | `viewer/task_mission.js:202` *(as `A.`)* | 3 | 10 |
+| `APP._tasks` | `viewer/task_mission.js:202` *(as `A.`)* | 3 | 11 |
 | `APP._teardownStillRefine` | — *phantom* | 0 | 2 |
 | `APP._tmComposeSnapshot` | `viewer/share.js:370` *(as `A.`)* | 1 | 2 |
 | `APP._tmIsVisible` | `viewer/fx_props_staffage.js:1991` *(as `A.`)* | 2 | 10 |
@@ -1470,7 +1473,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.allBuildingCards` | `viewer/panels.js:1216` *(as `A.`)* | 2 | 5 |
 | `APP.allRoomVolumes` | `viewer/nf_room.js:532` *(as `A.`)* | 3 | 16 |
 | `APP.ambient` | `viewer/scene.js:214` *(as `A.`)* | 1 | 52 |
-| `APP.anchorInput` | `viewer/anchor_read.js:90` *(as `A.`)* | 2 | 15 |
+| `APP.anchorInput` | `viewer/anchor_read.js:90` *(as `A.`)* | 2 | 16 |
 | `APP.applicable` | — *phantom* | 0 | 2 |
 | `APP.applyDefaultGroundTexture` | `viewer/tools.js:361` *(as `A.`)* | 1 | 1 |
 | `APP.applyDiffOverlay` | `viewer/diff.js:56` *(as `A.`)* | 1 | 4 |
@@ -1526,7 +1529,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.camMove` | `viewer/scene.js:2509` *(as `A.`)* | 1 | 1 |
 | `APP.camMoveStop` | `viewer/scene.js:2502` *(as `A.`)* | 1 | 10 |
 | `APP.camMoving` | `viewer/scene.js:2501` *(as `A.`)* | 1 | 7 |
-| `APP.camera` | `viewer/grid_views.js:83` *(as `A.`)* | 4 | 1343 |
+| `APP.camera` | `viewer/grid_views.js:83` *(as `A.`)* | 4 | 1346 |
 | `APP.cancelMaxQualityOrbit` | `viewer/maxq_start.js:2708` | 1 | 4 |
 | `APP.cancelWalkAnchor` | `viewer/walk.js:62` *(as `A.`)* | 1 | 2 |
 | `APP.canvas` | `viewer/scene.js:10` *(as `A.`)* | 1 | 83 |
@@ -1640,7 +1643,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.dayCounterLiveStop` | `viewer/cpe_day_counter.js:171` *(as `A.`)* | 1 | 1 |
 | `APP.dayCounterLiveTick` | `viewer/cpe_day_counter.js:156` *(as `A.`)* | 1 | 1 |
 | `APP.db` | `viewer/city.js:717` *(as `A.`)* | 14 | 940 |
-| `APP.dbQuery` | `viewer/helpers.js:116` *(as `A.`)* | 2 | 773 |
+| `APP.dbQuery` | `viewer/helpers.js:116` *(as `A.`)* | 2 | 776 |
 | `APP.dbQueryFirst` | `viewer/helpers.js:130` *(as `A.`)* | 1 | 10 |
 | `APP.deleteImported` | `viewer/import.js:599` *(as `A.`)* | 1 | 4 |
 | `APP.describeClashPlace` | `viewer/go_there.js:415` *(as `A.`)* | 1 | 8 |
@@ -1727,7 +1730,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.filterBatchedMesh` | `viewer/helpers.js:62` *(as `A.`)* | 1 | 4 |
 | `APP.filterByGuids` | `viewer/panels.js:1162` *(as `A.`)* | 2 | 62 |
 | `APP.filterDisc` | `viewer/panels.js:1065` *(as `A.`)* | 1 | 19 |
-| `APP.filterDiscs` | `viewer/panels.js:1070` *(as `A.`)* | 1 | 7 |
+| `APP.filterDiscs` | `viewer/panels.js:1070` *(as `A.`)* | 1 | 9 |
 | `APP.filterInstancedMesh` | `viewer/helpers.js:36` *(as `A.`)* | 1 | 5 |
 | `APP.filterMergedMesh` | `viewer/helpers.js:85` *(as `A.`)* | 1 | 2 |
 | `APP.filterStorey` | `viewer/panels.js:1030` *(as `A.`)* | 1 | 24 |
@@ -1833,7 +1836,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.ground` | `viewer/scene.js:465` *(as `A.`)* | 1 | 175 |
 | `APP.groundIfcZ` | `viewer/tools.js:156` *(as `A.`)* | 1 | 12 |
 | `APP.guidForHit` | `viewer/hover_name.js:72` *(as `A.`)* | 1 | 4 |
-| `APP.guidMap` | `viewer/city.js:827` *(as `A.`)* | 4 | 453 |
+| `APP.guidMap` | `viewer/city.js:827` *(as `A.`)* | 4 | 455 |
 | `APP.handleMeasureClick` | `viewer/measure.js:1163` *(as `A.`)* | 1 | 2 |
 | `APP.handleMeasureDblClick` | `viewer/measure.js:1428` *(as `A.`)* | 1 | 4 |
 | `APP.handleMeasureRightClick` | `viewer/measure.js:1451` *(as `A.`)* | 1 | 4 |
@@ -1841,7 +1844,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.hear` | — *phantom* | 0 | 7 |
 | `APP.hemi` | `viewer/scene.js:224` *(as `A.`)* | 1 | 79 |
 | `APP.hereAnchor` | `viewer/go_there.js:655` *(as `A.`)* | 1 | 5 |
-| `APP.hiddenDiscs` | `viewer/panels.js:1051` *(as `A.`)* | 1 | 53 |
+| `APP.hiddenDiscs` | `viewer/panels.js:1051` *(as `A.`)* | 1 | 62 |
 | `APP.hideEarthworksPanel` | `viewer/earthworks_overlay.js:182` *(as `A.`)* | 1 | 2 |
 | `APP.hideRoadReport` | `viewer/road_report.js:152` *(as `A.`)* | 1 | 4 |
 | `APP.hideRoadStandards` | `viewer/road_standards.js:126` *(as `A.`)* | 1 | 5 |
@@ -1881,7 +1884,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.isolateRoom` | `viewer/panels.js:1203` *(as `A.`)* | 1 | 2 |
 | `APP.kernelOps` | — *phantom* | 0 | 4 |
 | `APP.key` | — *phantom* | 0 | 1 |
-| `APP.lazy` | `viewer/main.js:1557` | 2 | 123 |
+| `APP.lazy` | `viewer/main.js:1557` | 2 | 124 |
 | `APP.leaveWalkMode` | `viewer/walk.js:27` *(as `A.`)* | 1 | 5 |
 | `APP.ledgerTickerApplyVisual` | `viewer/cpe_ledger_ticker.js:202` *(as `A.`)* | 1 | 3 |
 | `APP.ledgerTickerBuild` | `viewer/cpe_ledger_ticker.js:57` *(as `A.`)* | 1 | 3 |
@@ -1935,7 +1938,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.missionAnchor` | `viewer/task_mission.js:339` *(as `A.`)* | 1 | 6 |
 | `APP.missionRadius` | `viewer/mission_processor.js:129` *(as `A.`)* | 1 | 4 |
 | `APP.missionSheetClosed` | `viewer/task_mission.js:267` *(as `A.`)* | 1 | 12 |
-| `APP.missionState` | `viewer/task_mission.js:380` *(as `A.`)* | 1 | 17 |
+| `APP.missionState` | `viewer/task_mission.js:380` *(as `A.`)* | 1 | 19 |
 | `APP.missionsSheetClosed` | `viewer/mission_inbox.js:40` *(as `A.`)* | 1 | 4 |
 | `APP.modelOffset` | `viewer/scene.js:482` *(as `A.`)* | 1 | 113 |
 | `APP.mouse` | `viewer/scene.js:520` *(as `A.`)* | 1 | 13 |
@@ -1958,7 +1961,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.openCacheDB` | `viewer/scene.js:615` *(as `A.`)* | 1 | 28 |
 | `APP.openClashReply` | `viewer/clash_reply.js:228` *(as `A.`)* | 1 | 6 |
 | `APP.openExportMenu` | `viewer/export_menu.js:109` *(as `A.`)* | 1 | 7 |
-| `APP.openFindPanel` | `viewer/main.js:297` | 2 | 112 |
+| `APP.openFindPanel` | `viewer/main.js:297` | 2 | 113 |
 | `APP.openGoThere` | `viewer/go_there.js:523` *(as `A.`)* | 1 | 5 |
 | `APP.openImported` | `viewer/import.js:539` *(as `A.`)* | 1 | 13 |
 | `APP.openMissionInbox` | `viewer/mission_inbox.js:43` *(as `A.`)* | 1 | 5 |
@@ -2102,7 +2105,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.setMarkupTool` | `viewer/sitecam.js:337` *(as `A.`)* | 1 | 2 |
 | `APP.setOutline` | `viewer/fx_composer.js:111` *(as `A.`)* | 3 | 32 |
 | `APP.setSectionAxis` | `viewer/tools.js:532` *(as `A.`)* | 1 | 5 |
-| `APP.setWalkAnchor` | `viewer/walk.js:87` *(as `A.`)* | 1 | 16 |
+| `APP.setWalkAnchor` | `viewer/walk.js:87` *(as `A.`)* | 1 | 17 |
 | `APP.shard` | `viewer/main.js:1580` | 1 | 8 |
 | `APP.shareProject` | `viewer/scene.js:3504` *(as `A.`)* | 1 | 1 |
 | `APP.shareSitePhoto` | `viewer/sitecam.js:483` *(as `A.`)* | 3 | 7 |
@@ -2186,7 +2189,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.streamQueue` | `viewer/city.js:782` *(as `A.`)* | 12 | 89 |
 | `APP.streamTick` | `viewer/streaming.js:2378` *(as `A.`)* | 1 | 2 |
 | `APP.streamedCount` | `viewer/city.js:825` *(as `A.`)* | 5 | 46 |
-| `APP.streaming` | `viewer/city.js:792` *(as `A.`)* | 15 | 257 |
+| `APP.streaming` | `viewer/city.js:792` *(as `A.`)* | 15 | 258 |
 | `APP.sun` | `viewer/scene.js:220` *(as `A.`)* | 1 | 332 |
 | `APP.sunClockBoxSize` | `viewer/cpe_sun_compass.js:740` *(as `A.`)* | 1 | 2 |
 | `APP.sunClockCompositeOntoCanvas` | `viewer/cpe_sun_compass.js:746` *(as `A.`)* | 1 | 5 |
@@ -2215,7 +2218,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.talkAskYesNo` | — *phantom* | 0 | 2 |
 | `APP.talkClearYesNo` | — *phantom* | 0 | 2 |
 | `APP.talkSay` | — *phantom* | 0 | 17 |
-| `APP.three2ifc` | `viewer/scene.js:530` *(as `A.`)* | 1 | 46 |
+| `APP.three2ifc` | `viewer/scene.js:530` *(as `A.`)* | 1 | 48 |
 | `APP.three2ifcDir` | `viewer/scene.js:535` *(as `A.`)* | 1 | 7 |
 | `APP.tmCopySnapshotImage` | `viewer/share.js:415` *(as `A.`)* | 1 | 3 |
 | `APP.tmCopySnapshotLink` | `viewer/share.js:446` *(as `A.`)* | 1 | 2 |
@@ -2286,7 +2289,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.walkLiveTilt` | `viewer/walk.js:13` *(as `A.`)* | 1 | 1 |
 | `APP.walkLockedHeading` | `viewer/walk.js:12` *(as `A.`)* | 2 | 2 |
 | `APP.walkMode` | `viewer/picking.js:46` *(as `A.`)* | 13 | 39 |
-| `APP.walkModeActive` | `viewer/navigate_engine.js:145` *(as `A.`)* | 8 | 98 |
+| `APP.walkModeActive` | `viewer/navigate_engine.js:145` *(as `A.`)* | 8 | 100 |
 | `APP.walkModeGpsTick` | `viewer/walk.js:369` *(as `A.`)* | 1 | 2 |
 | `APP.walkOrbitAngle` | `viewer/picking.js:85` *(as `A.`)* | 3 | 3 |
 | `APP.walkOrientTick` | `viewer/walk.js:17` *(as `A.`)* | 2 | 6 |
@@ -2308,7 +2311,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.wallXrayActive` | `viewer/picking.js:54` *(as `A.`)* | 3 | 4 |
 | `APP.wallXrayMepHighlights` | `viewer/picking.js:62` *(as `A.`)* | 2 | 4 |
 | `APP.wallXrayOriginals` | `viewer/picking.js:55` *(as `A.`)* | 2 | 5 |
-| `APP.whatsHere` | `viewer/whats_here.js:62` *(as `A.`)* | 1 | 6 |
+| `APP.whatsHere` | `viewer/whats_here.js:101` *(as `A.`)* | 1 | 6 |
 | `APP.win` | — *phantom* | 0 | 3 |
 | `APP.wing2dClose` | `viewer/wing_2d.js:326` *(as `A.`)* | 1 | 1 |
 | `APP.wing2dExport` | `viewer/wing_2d.js:231` *(as `A.`)* | 1 | 5 |

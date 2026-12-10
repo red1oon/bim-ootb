@@ -4299,4 +4299,44 @@ CPM 只读取拖动产生的日期 — 从不更改日期。</value>
   <value column="MsgText" original="Do you want the next product?">Do you want the next product?</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001290" trl="N">
+  <value column="MsgText" original="Are you stopping to work here?">Are you stopping to work here?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001291" trl="N">
+  <value column="MsgText" original="Showing the {v} here.">Showing the {v} here.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001292" trl="N">
+  <value column="MsgText" original="Do you want to see the {v} here?">Do you want to see the {v} here?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001293" trl="N">
+  <value column="MsgText" original="architecture">architecture</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001294" trl="N">
+  <value column="MsgText" original="structure">structure</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001295" trl="N">
+  <value column="MsgText" original="services">services</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001296" trl="N">
+  <value column="MsgText" original="air-conditioning">air-conditioning</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001297" trl="N">
+  <value column="MsgText" original="plumbing">plumbing</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001298" trl="N">
+  <value column="MsgText" original="electrical">electrical</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001299" trl="N">
+  <value column="MsgText" original="fire protection">fire protection</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>
