@@ -4339,4 +4339,12 @@ Le CPM lit les dates produites par le glisser — il n’en change aucune.</valu
   <value column="MsgText" original="fire protection">fire protection</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001300" trl="N">
+  <value column="MsgText" original="NFC tap · simulated">NFC tap · simulated</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001301" trl="N">
+  <value column="MsgText" original="RFID gate reader · simulated">RFID gate reader · simulated</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

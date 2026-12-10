@@ -44,9 +44,11 @@ function judgeT1(hhs, gw, patchHhs, patchGw) {
   bins.forEach(b => { const t = tg[b[0]] || []; if (t.length !== 1) { bad.push('bin ' + b[0] + ' tags=' + t.length); return; } const r = t[0], s = strips[b[1]], cx = +b[2], cy = +b[3], dx = s[0] - cx, dy = s[1] - cy;
     const ax = Math.abs(dx) >= Math.abs(dy), off = (ax ? +b[5] : +b[6]) / 2 + MK / 2, ex = ax ? cx + Math.sign(dx || 1) * off : cx, ey = ax ? cy : cy + Math.sign(dy || 1) * off;
     if (!near(+r[2], ex) || !near(+r[3], ey) || !near(+r[4], +b[4]) || r[1] !== b[1] || r[6] !== 'QR_TAG') bad.push('bin ' + b[0] + ' tag at ' + [r[2], r[3]].join(',') + ' want ' + [ex, ey].join(',')); });
-  const nT = db => +sql(db, "SELECT count(*) FROM elements_meta WHERE guid GLOB 'BIMTAG_*'")[0][0], rfid = db => +sql(db, "SELECT count(*) FROM element_pset_common WHERE pset = 'BIMOOTB_Tag' AND name = 'ObjectType' AND value = 'RFID_TAG'")[0][0];
-  const extra = nT(hhs) - doors.length + nT(gw) - bins.length, nUntagged = untagged.length, why = /RFID 0 \(the warehouse model has no gate or door element\)/.test(patchGw);
-  return { ok: !bad.length && !extra && rfid(hhs) + rfid(gw) === 0 && why && doors.length > 0 && bins.length > 0, allDoors: allDoors.length, untagged: nUntagged, doors: doors.length, bins: bins.length, nfc: nT(hhs), qr: nT(gw), extra, rfid: rfid(hhs) + rfid(gw), why, bad: bad.slice(0, 4), nbad: bad.length };
+  const nT = db => +sql(db, "SELECT count(*) FROM elements_meta WHERE guid GLOB 'BIMTAG_*'")[0][0], rfid = db => +sql(db, "SELECT count(*) FROM element_pset_common WHERE pset = 'BIMOOTB_Tag' AND name = 'ObjectType' AND value = 'RFID_READER'")[0][0];
+  // Item 3d (spec change, stated): a warehouse with no door gets ONE default gate + ONE RFID_READER marking it; a model with doors (HHS) gets none
+  const gateMark = sql(gw, "SELECT value FROM element_pset_common WHERE pset = 'BIMOOTB_Tag' AND name = 'Marks' AND guid GLOB 'BIMTAG_RFID_*'").map(r => r[0]);
+  const extra = nT(hhs) - doors.length + nT(gw) - bins.length - rfid(gw), nUntagged = untagged.length, why = /RFID 1 \(a reader on the DEFAULT gate/.test(patchGw);
+  return { ok: !bad.length && !extra && rfid(hhs) === 0 && rfid(gw) === 1 && gateMark.length === 1 && /^BIMGATE_DEFAULT_/.test(gateMark[0]) && why && doors.length > 0 && bins.length > 0, allDoors: allDoors.length, untagged: nUntagged, doors: doors.length, bins: bins.length, nfc: nT(hhs), qr: nT(gw), extra, rfid: rfid(hhs) + rfid(gw), why, bad: bad.slice(0, 4), nbad: bad.length };
 }
 
 // T2: the REAL entry in a vm, dbQuery over the patched temp DB
@@ -66,7 +68,7 @@ function judgeT2(hhs, gw, mut) {
   const tagLine = H.rec.logs.filter(l => /§ANCHOR_IN .*tag=1/.test(l)).length;
   H.rec.calls.length = 0; H.A.anchorInput('BIMTAG_NFC_NOT_IN_MODEL', 'nfc'); const unknown = H.rec.calls[0];
   const G = entry(gw, mut); const picks = []; G.window.WHWalk = { isOpen: () => true, scanInput: (id, via) => { picks.push([id, via]); return true; } };
-  const qr = sql(gw, "SELECT value FROM element_pset_common WHERE pset = 'BIMOOTB_Tag' AND name = 'Payload' ORDER BY guid").map(r => r[0]); qr.forEach(p => G.A.anchorInput(p, 'qr'));
+  const qr = sql(gw, "SELECT v.value FROM element_pset_common v JOIN element_pset_common o ON o.guid = v.guid AND o.pset = 'BIMOOTB_Tag' AND o.name = 'ObjectType' AND o.value = 'QR_TAG' WHERE v.pset = 'BIMOOTB_Tag' AND v.name = 'Payload' ORDER BY v.guid").map(r => r[0]); qr.forEach(p => G.A.anchorInput(p, 'qr'));
   const qrOk = qr.length > 0 && picks.length === qr.length && picks.every((p, i) => p[0] === qr[i] && p[1] === 'qr') && !G.rec.logs.some(l => /tag=1/.test(l));
   return { ok: tags.length > 0 && !bad.length && tagLine === tags.length && unknown && unknown[1] === 'BIMTAG_NFC_NOT_IN_MODEL' && qrOk, n: tags.length, bad: bad.slice(0, 3), nbad: bad.length, tagLine, unknown, qr: qr.length, picks: picks.slice(0, 3) };
 }
