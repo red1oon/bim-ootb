@@ -35,7 +35,12 @@ const vol = b => (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]);
   const ex = plain.map(F => F.name !== L2.name ? F : { name: F.name, text: N.MK.writeMarks(N.SG.stripMarks(F.text), N.MK.readMarks(P.parseSync(F.text).entities).map(m => ({ text: m.raw, x: m.x, y: m.y })).concat(boxes.map(b => ({ text: '@EXCLUDE=' + b.join(',') + ' @BY=user', x: 0, y: 0 })))) });
   let lib = null; try { lib = (await N.I.loadOci(N.I.readSheets(ex), { fetchJson: async u => (await fetch(u)).json(), base: LIBURL })).library; } catch (e) { say('INFO library fetch failed: ' + e.message); }
   if (!lib) { say('INCONCLUSIVE L1-L6 | no library reachable: nothing judged'); say('SUMMARY fail=0 judged=0'); process.exit(0); }
-  const R = N.I.convert(N.I.readSheets(ex), { library: lib }), T = N.I.toOps(R, {});
+  // §L64: L1 judges the line merge alone (DXF_WALL_JOIN=0); the corner / T joins that follow it are checked here only as volume: with them on, the wall volume
+  // falls by exactly what §DXF-WALL-JOIN reports and no wall body is lost (W-L64 judges the joins themselves)
+  const R = N.I.convert(N.I.readSheets(ex), { library: lib }); let T; process.env.DXF_WALL_JOIN = '0'; try { T = N.I.toOps(R, {}); } finally { delete process.env.DXF_WALL_JOIN; }
+  const WCJ = { IfcWall: 1, IfcCurtainWall: 1 };
+  const TJ = N.I.toOps(R, {}), wv = X => X.inserts.filter(o => WCJ[o.params.ifc_class]).reduce((n, o) => n + vol(wbox(o.params)), 0), jv = Object.keys(TJ.joins || {}).reduce((n, k) => n + TJ.joins[k].vol, 0);
+  const joinOk = Math.abs(wv(T) - wv(TJ) - jv) <= 1e-6 && TJ.inserts.filter(o => WCJ[o.params.ifc_class]).length === T.inserts.filter(o => WCJ[o.params.ifc_class]).length;
   const WC = { IfcWall: 1, IfcCurtainWall: 1 }, walls = T.inserts.filter(o => WC[o.params.ifc_class]);
   const inside = c => { const b = wbox(T.inserts[c.params.parent].params), V = c.params.void, t = 1e-6; return [0, 1, 2].every(k => Math.min(V.c1[k], V.c2[k]) >= b[k] - t && Math.max(V.c1[k], V.c2[k]) <= b[k + 3] + t); };
   // the members' volume: the bodies BEFORE the merge, by member guid (a run of toOps with the merge off is not available; members are listed in provenance.members and the BASE toOps holds them)
@@ -45,8 +50,8 @@ const vol = b => (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]);
     const bad = walls.filter(o => o.params.provenance.members).filter(o => Math.abs(vol(wbox(o.params)) - o.params.provenance.members.reduce((n, g) => n + vol(wbox(byG[g].params)), 0)) > 1e-6);
     volOk = bad.length === 0; cutsSame = T0.cuts.length === T.cuts.length && T0.fills.length === T.fills.length;
     say('INFO before (' + (SELF ? 'the merge off, DXF_WALL_LINE=0' : 'BASE') + '): wall bodies ' + T0.inserts.filter(o => WC[o.params.ifc_class]).length + ', cuts ' + T0.cuts.length + ', fills ' + T0.fills.length); }
-  check('L1', 'a drawn line is ONE wall body; every void inside its parent; volume conserved; cuts and fills unchanged', T.lines && T.lines.bodies_after < T.lines.bodies_before && T.cuts.every(inside) && volOk === true && cutsSame === true,
-    `lines=${JSON.stringify(T.lines)} walls=${walls.length} voids_inside=${T.cuts.filter(inside).length}/${T.cuts.length} volume_conserved=${volOk} cuts_fills_same=${cutsSame}`);
+  check('L1', 'a drawn line is ONE wall body; every void inside its parent; volume conserved; cuts and fills unchanged', T.lines && T.lines.bodies_after < T.lines.bodies_before && T.cuts.every(inside) && volOk === true && cutsSame === true && joinOk,
+    `lines=${JSON.stringify(T.lines)} walls=${walls.length} voids_inside=${T.cuts.filter(inside).length}/${T.cuts.length} volume_conserved=${volOk} cuts_fills_same=${cutsSame} joins(§L64) removed=${jv.toFixed(6)} m3, volume falls by it=${joinOk}`);
   { const R2 = N.I.convert(N.I.readSheets(ex), { library: lib }), drawn = new Set(R2.els.map(e => 'dxf-' + e.guid));
     const multi = walls.find(o => (o.params.provenance.members || []).some(g => drawn.has(g))), mg = multi.params.provenance.members, raised = mg.find(g => drawn.has(g));
     R2.els = R2.els.map(e => { if (('dxf-' + e.guid) !== raised) return e; const top = Math.max(...e.vertices.map(w => w[2])); return Object.assign({}, e, { vertices: e.vertices.map(v => [v[0], v[1], v[2] === top ? v[2] + 0.1 : v[2]]) }); });

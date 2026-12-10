@@ -237,8 +237,10 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
     // §D96: the shed's elevations / section now read their second height from the drawing's own dimension, so after Accept all no card asks; the question itself
     // (the ground y it quotes, the red outlines, the placeholders) is witnessed on sheets that still ask: W-DATUM-PICK P8 (rule off)
     const zNow = await pg.evaluate(ix => ix.map(si => { const S = window.DxfMetaEditor.state; return { n: S.sheets[si].name, z: S.sheets[si].marks.filter(m => m.key === 'Z').map(m => m.rule || m.source) }; }), eIdx);
-    ok('A11a[shed raw] (§D96) after Accept all none of the ' + eIdx.length + ' elevation / section cards asks for a second height: each holds 2 @Z, one read from the drawing\'s dimension (PR-Z-DIM)',
-      eIdx.length === 5 && asks.every(a => a === null || !a.ask) && zNow.every(q => q.z.length === 2 && q.z.indexOf('PR-Z-DIM') >= 0), zNow.map(q => q.n.replace(/\.dxf$/, '') + ':' + q.z.join('+')).join(' '));
+    // §L63 (§D114 added PR-Z-LABEL, the PL datum): each card holds the 3 @Z of the rules, ground + the dimension's second height + the level label; DXF_NO_PREFILL in the page -> 2 (FAIL)
+    const Z3 = ['PR-Z-DIM', 'PR-Z-GROUND', 'PR-Z-LABEL'];
+    ok('A11a[shed raw] (§D96, §D114) after Accept all none of the ' + eIdx.length + ' elevation / section cards asks for a second height: each holds 3 @Z, the ground (PR-Z-GROUND), one read from the drawing\'s dimension (PR-Z-DIM) and the level label\'s datum (PR-Z-LABEL)',
+      eIdx.length === 5 && asks.every(a => a === null || !a.ask) && zNow.every(q => q.z.slice().sort().join('+') === Z3.join('+')), zNow.map(q => q.n.replace(/\.dxf$/, '') + ':' + q.z.join('+')).join(' '));
     await typeField(0, 'SET', 'SHED'); await idle(); await sleep(1500);
     // A8: a typed value moves the sheet live: @LEVEL=0 typed on the plans gives the reference plan, so HAXIS is suggested (yellow) and the other plans align: the view tweens them from where they stand
     const snap8 = () => pg.evaluate(() => { const U = window.DxfImportUI.state, F = U.arr ? U.arrLast.final : Object.fromEntries(Object.keys(U.canvas || {}).map(n => [n, U.canvas[n].segOf])), o = {}; Object.keys(F).forEach(n => { const h = Object.keys(F[n])[0]; o[n] = h ? F[n][h].slice(0, 3) : null; }); return o; });   // the live view, else (handed over) the canvas

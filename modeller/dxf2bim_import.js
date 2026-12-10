@@ -814,7 +814,7 @@
       P.opacity = Math.round((1 - GL.transparency) * 1e6) / 1e6; P.glass = true; nGlass++;
     }
     var level = {}; R.ST.forEach(function (st) { level[st.name] = st.level; });
-    var assets = [], inserts = [], cuts = [], groups = [], skipped = [], lineReport = null, gapReport = [];
+    var assets = [], inserts = [], cuts = [], groups = [], skipped = [], lineReport = null, gapReport = [], joinReport = null;
     // §L1.16: a wing set was drawn rotated by -angle about (ox,oy); the model is turned back by +angle. Bodies are rotated as world vertices (so the baked mesh is already in
     // place, placement.rot 0); a library fill keeps its mesh and gets the rotated centre + placement.rot. Openings of a framed wall are BAKED (no GEOM_CUT: the worker only cuts
     // axis-aligned boxes and a GEOM_ROTATE on an insert is a no-op there, L1.16 slice 2).
@@ -963,6 +963,47 @@
         }); });
       if (gapJoin.length) gapReport = gapJoin.map(function (J) { return { leaves: J.leaves.length, gap: r6(J.g1 - J.g0) }; });
       inserts.length = 0; Array.prototype.push.apply(inserts, newIns); assets.length = 0; Array.prototype.push.apply(assets, newAs);
+      // §L64 (DXF2BIM_MODELLER_LANE.md) wall bodies that overlap at a corner or a T: the wall that ends in another butts against its face (an L: the x line keeps the corner,
+      // the §L62 tie); cut back only when the other wall stands over the whole overlap at every height of the trimmed one, the trimmed one is a plain box, and none of its
+      // opening cuts lies in the part removed; parallel / crossing overlaps are listed, not changed. DXF_WALL_JOIN=0: today's bodies (the falsifier)
+      if (!(typeof process === 'object' && process.env && process.env.DXF_WALL_JOIN === '0')) (function () {
+        var wb = function (i) { var P = inserts[i].params; if (!WC[P.ifc_class] || P.anchorOnly) return null; var b = P.bbox, c = P.placement, h = (b[5] - b[4]) / 2;
+          return [c.x + b[0], c.y + b[2], c.z + h + b[4], c.x + b[1], c.y + b[3], c.z + h + b[5]]; };
+        var isBox = function (i) { var a = assets[i], v = a && a.v, b = a && a.bbox; if (!v || v.length / 3 !== 8) return false;
+          for (var j = 0; j < 8; j++) for (var k = 0; k < 3; k++) { var x = v[3 * j + k]; if (Math.abs(x - b[2 * k]) > tol && Math.abs(x - b[2 * k + 1]) > tol) return false; } return true; };
+        var axOf = function (b) { return (b[3] - b[0]) >= (b[4] - b[1]) ? 0 : 1; }, tol2 = tol * tol, m = inserts.length, rep = {};
+        var cutsOf = function (i) { return cuts.filter(function (c) { return c.params.parent === i; }); };
+        var stat = function (st) { return rep[st] = rep[st] || { trimmed: 0, L: 0, T: 0, kept: [], vol: 0 }; };
+        for (var pass = 0; pass < 2; pass++) for (var a = 0; a < m; a++) for (var b = a + 1; b < m; b++) {   // two passes: a body trimmed in the first can still meet another
+          var A = wb(a), B = wb(b); if (!A || !B || inserts[a].params.storey !== inserts[b].params.storey) continue;
+          var ox = Math.min(A[3], B[3]) - Math.max(A[0], B[0]), oy = Math.min(A[4], B[4]) - Math.max(A[1], B[1]), oz = Math.min(A[5], B[5]) - Math.max(A[2], B[2]);
+          if (ox <= tol || oy <= tol || oz <= tol || ox * oy <= tol2) continue;
+          var o = [Math.max(A[0], B[0]), Math.max(A[1], B[1]), Math.min(A[3], B[3]), Math.min(A[4], B[4])], kA = axOf(A), kB = axOf(B), R0 = stat(inserts[a].params.storey);
+          var endIn = function (X, k) { return Math.abs(o[k] - X[k]) <= tol ? 0 : Math.abs(o[k + 2] - X[k + 3]) <= tol ? 1 : -1; };   // which end of X (along its axis k) the overlap touches
+          var tag = '#' + inserts[a].params.provenance.dxf_handle + '/#' + inserts[b].params.provenance.dxf_handle;
+          if (kA === kB) { if (pass) R0.kept.push(tag + ' parallel'); continue; }
+          var eA = endIn(A, kA), eB = endIn(B, kB), cut = -1, kind;
+          if (eA >= 0 && eB >= 0) { cut = kA === 1 ? a : b; kind = 'L'; } else if (eB >= 0) { cut = b; kind = 'T'; } else if (eA >= 0) { cut = a; kind = 'T'; }
+          if (cut < 0) { if (pass) R0.kept.push(tag + ' crossing'); continue; }
+          var keep = cut === a ? B : A, X = cut === a ? A : B, k = cut === a ? kA : kB, e = cut === a ? eA : eB;
+          if (X[2] < keep[2] - tol || X[5] > keep[5] + tol) { if (pass) R0.kept.push(tag + ' ' + kind + ' the through wall does not stand over every height'); continue; }
+          if (!isBox(cut)) { if (pass) R0.kept.push(tag + ' ' + kind + ' not a plain box'); continue; }
+          var N = X.slice(); if (e === 0) N[k] = keep[k + 3]; else N[k + 3] = keep[k];   // the near end moves to the through wall's face
+          if (N[k + 3] - N[k] <= tol) { if (pass) R0.kept.push(tag + ' ' + kind + ' the trimmed wall would vanish'); continue; }
+          var gone = e === 0 ? [X[k], keep[k + 3]] : [keep[k], X[k + 3]];
+          if (cutsOf(cut).some(function (c) { var lo = Math.min(c.params.void.c1[k], c.params.void.c2[k]), hi = Math.max(c.params.void.c1[k], c.params.void.c2[k]); return hi > gone[0] + tol && lo < gone[1] - tol; })) { if (pass) R0.kept.push(tag + ' ' + kind + ' an opening in the part removed'); continue; }
+          var pm = S.prismRect([[N[0], N[1]], [N[3], N[1]], [N[3], N[4]], [N[0], N[4]]], [], r6(N[2]), r6(N[5])), I0 = inserts[cut], gj = hashHex(I0.outputGuid + '|join|' + N.map(r6).join(',')).slice(0, 32);
+          var as = asset(gj, pm.vertices, pm.faces, assets[cut].uncut);
+          R0.vol += (X[3] - X[0]) * (X[4] - X[1]) * (X[5] - X[2]) - (N[3] - N[0]) * (N[4] - N[1]) * (N[5] - N[2]);
+          I0.params = Object.assign({}, I0.params, { realGeomHash: as.hash, bbox: as.bbox, placement: { x: r6(as.centre[0]), y: r6(as.centre[1]), z: r6(as.centre[2] - as.halfZ), rot: 0 },
+            provenance: Object.assign({}, I0.params.provenance, { joined: (I0.params.provenance.joined || []).concat([{ kind: kind, at: String(inserts[cut === a ? b : a].params.provenance.dxf_handle) }]) }) });
+          assets[cut] = as; R0.trimmed++; R0[kind]++;
+        }
+        joinReport = rep;
+        Object.keys(rep).forEach(function (st) { var R1 = rep[st]; R1.kept = R1.kept.filter(function (q, i, s) { return s.indexOf(q) === i; });
+          console.log('§DXF-WALL-JOIN storey=' + st + ' trimmed=' + R1.trimmed + ' (L ' + R1.L + ', T ' + R1.T + ') kept=' + R1.kept.length + ' vol_removed_m3=' + R1.vol.toFixed(6));
+          R1.kept.forEach(function (q) { console.log('§DXF-WALL-JOIN kept storey=' + st + ' ' + q); }); });
+      })();
       lineReport = { bodies_before: n, bodies_after: newIns.length, merged_members: merged, axis_refused: axisRefused, door_gaps: gapReport.length, door_gap_cuts: gapReport.reduce(function (t, g) { return t + g.leaves; }, 0) };
       if (axisRefused) console.log('§DXF-WALL-LINE axis_refused=' + axisRefused + ' bodies ' + n + ' -> ' + newIns.length + ' (§L48 a square piece joins one line, not two)');
     })();
@@ -1029,7 +1070,7 @@
       });
       if (typeof console !== 'undefined') console.log('§DXF-ROOMS storey=' + st.name + ' rings=' + got.rings + ' rooms=' + n + ' unnamed=' + got.unnamed + ' nonRect=' + got.nonRect + ' noHeight=' + noHeight + ' z=' + z0 + '..' + z1 + ' (§L52)');
     });
-    return { assets: assets, inserts: inserts, cuts: cuts, groups: groups, skipped: skipped, fills: fills, rooms: rooms, lines: lineReport };
+    return { assets: assets, inserts: inserts, cuts: cuts, groups: groups, skipped: skipped, fills: fills, rooms: rooms, lines: lineReport, joins: joinReport };
   }
 
   // §L3.2: the locally generated library subset (BIMCompiler scripts/export_library_subset.js) → the `library` convert takes.

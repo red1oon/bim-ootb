@@ -508,7 +508,12 @@
       var ts = !real.length && (!own || own.value === SET_PLACEHOLDER) && !noPrefill() ? setFromTitles() : {}, tsk = Object.keys(ts);   // §D114 PR-SET-TITLE
       if (tsk.length > 1) refused.push({ rule: 'PR-SET-TITLE', why: tsk.length + ' floor-plan titles name different buildings: ' + tsk.map(function (q) { return ts[q][0]; }).join(', ') });
       if (tsk.length === 1 && !/^[A-Z][A-Z0-9_-]{0,31}$/.test(tsk[0])) { refused.push({ rule: 'PR-SET-TITLE', why: 'the title ' + ts[tsk[0]][0] + ' names "' + tsk[0] + '", not one word' }); tsk = []; }
-      if (real.length === 1) out.push({ rule: 'PR-SET', key: 'SET', value: real[0], x: 0, y: 0, why: 'the other sheets state it' });
+      // §L63 a copy keeps its source's tier: when every other sheet's @SET of that value is an accepted suggestion (it carries a rule: not the drawing's own, not typed), the copy
+      // takes that rule (PR-SET-TITLE stays inferred); before, the CLI's sheet-by-sheet Accept all made the next sheets' copies "stated" (PR-SET), the page's preview kept all inferred
+      var srcM = real.length === 1 ? ctx.sheets().filter(function (o) { return o !== sh; }).map(function (o) { return get1(o, 'SET'); }).filter(function (m) { return m && m.value === real[0]; }) : [],
+        srcRule = srcM.length && srcM.every(function (m) { return m.rule && m.rule !== 'PR-SET'; }) && !(typeof process === 'object' && process.env && process.env.DXF_SET_COPY_STATED) ? srcM[0].rule : null;   // DXF_SET_COPY_STATED=1: the old copy (falsifier)
+      if (real.length === 1 && srcRule) out.push({ rule: srcRule, key: 'SET', value: real[0], x: 0, y: 0, why: 'the other sheets hold it by ' + srcRule + ' (no sheet states a set name)' });
+      else if (real.length === 1) out.push({ rule: 'PR-SET', key: 'SET', value: real[0], x: 0, y: 0, why: 'the other sheets state it' });
       else if (tsk.length === 1) out.push({ rule: 'PR-SET-TITLE', key: 'SET', value: tsk[0], x: 0, y: 0, why: 'the floor plan title ' + ts[tsk[0]].join(', ') + ' names the building (no sheet states a set name)' });
       else if (!real.length && !own) out.push({ rule: 'PR-SET-PLACEHOLDER', key: 'SET', value: SET_PLACEHOLDER, x: 0, y: 0, why: 'no sheet names the set: a placeholder, rename it' });
       var nm = (sh.name + ' ' + tl.join(' ')).toUpperCase(), faces = [['FRONT', 'minY'], ['REAR', 'maxY'], ['LEFT', 'minX'], ['RIGHT', 'maxX'], ['SOUTH', 'minY'], ['NORTH', 'maxY'], ['WEST', 'minX'], ['EAST', 'maxX']].filter(function (f) { return nm.indexOf(f[0]) >= 0; });
