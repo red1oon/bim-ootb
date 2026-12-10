@@ -56,7 +56,12 @@ if (process.argv.includes('--capture')) {
 const FX = JSON.parse(fs.readFileSync(FIX, 'utf8')), now = snapAll(REG, FX.keys);
 const nType = Object.keys(FX.snap).reduce((n, p) => n + Object.values(FX.snap[p].keys).filter(r => r[1] === 'type').length, 0);
 ok('S0 not vacuous: the fixture holds every base key of main under each preset, and type-sourced values to compare', FX.keys.length >= 100 && nType >= 10, 'keys=' + FX.keys.length + ' snapshots=' + Object.keys(FX.snap).length + ' type_sourced=' + nType);
-ok('S1 every base key of main resolves to the same value, source class and basis under no type / General / German Einfamilienhaus / Farming Shed (choice and @DEFAULT)', diff(FX.snap, now).length === 0, diff(FX.snap, now).slice(0, 6).join(' | ') || Object.keys(now).length + ' snapshots x ' + FX.keys.length + ' keys identical');
+// §D118 PHASE 3 (a): the ONE declared change since the fixture: roof.slope_deg's basis under German Einfamilienhaus (value, source class unchanged). The fixture is not regenerated
+const DECLARED = ['German Einfamilienhaus', 'German Einfamilienhaus@file'].map(p => p + ' roof.slope_deg');
+const D1 = diff(FX.snap, now), undeclared = D1.filter(x => !DECLARED.some(d => x.startsWith(d + ':'))), decl = D1.filter(x => DECLARED.some(d => x.startsWith(d + ':')));
+const declOk = decl.length === DECLARED.length && decl.every(x => { const m = /: (\[.*\]) -> (\[.*\])$/.exec(x); if (!m) return false; const a = JSON.parse(m[1]), b = JSON.parse(m[2]); return a[0] === b[0] && a[1] === b[1] && /Bien-Zenker/.test(b[2]) && !/One maker/.test(b[2]); });
+ok('S1 every base key of main resolves to the same value, source class and basis under no type / General / German Einfamilienhaus / Farming Shed (choice and @DEFAULT), except the declared phase-3 change (a): roof.slope_deg basis cites both makers, value and source unchanged',
+  undeclared.length === 0 && declOk, (undeclared.slice(0, 6).join(' | ') || 'no undeclared difference') + ' ; declared ' + decl.length + '/' + DECLARED.length + ' ok=' + declOk);
 ok('S2 typology advisories, bay rule, library filter and IFC OccupancyType name unchanged for every preset', Object.keys(FX.snap).every(p => ['typology', 'bay_rule', 'library', 'occupancy'].every(f => FX.snap[p][f] === now[p][f])), Object.keys(now).map(p => p + '=' + now[p].occupancy + '/' + now[p].library).join(' '));
 const added = Object.keys(REG.defaults).filter(k => FX.keys.indexOf(k) < 0).sort();
 console.log('§LAYERS_SAME keys_main=' + FX.keys.length + ' keys_now=' + Object.keys(REG.defaults).length + ' added=[' + added.join(', ') + '] type_sourced=' + nType);
@@ -95,6 +100,16 @@ else {
   ok('P6 two overrides of one key with equal specificity -> refused (gap row, base), never by file order', Dt.get('k') === 1 && Dt.invalid().some(b => b.key === 'k'), 'k=' + Dt.get('k') + ' invalid=' + JSON.stringify(Dt.invalid()));
   const Df = DF.create(reg(order), [{ desc: { defaults: [{ key: 'building.style', value: 'S1', by: 'w' }] } }], { 'building.type': 'General' });
   ok('P7 a facet stated on its own (no preset) puts its layer in force', Df.get('k') === 6 && Df.facets().style === 'S1', 'k=' + Df.get('k') + ' facets=' + JSON.stringify(Df.facets()));
+  // §D118 PHASE 3 (b) on the REAL registry: style Bien-Zenker -> door.height 2.21 from that maker's plans; without the style the base 2.1 (DE-1 and every preset unchanged)
+  const real = (sh, ch) => DF.create(REG, sh || [], Object.assign({ 'building.type': 'German Einfamilienhaus' }, ch || {}));
+  const Dbz = real([{ desc: { defaults: [{ key: 'building.style', value: 'Bien-Zenker', by: 'w' }] } }]), Dde = real(), rowBz = Dbz.table().find(x => x.key === 'door.height');
+  ok('P8 style Bien-Zenker (a drawing @DEFAULT) puts door.height 2.21 in force, measured on that maker\'s plans; German Einfamilienhaus without a style keeps the base 2.1',
+    Dbz.get('door.height') === 2.21 && rowBz && rowBz.layer && rowBz.layer.when && rowBz.layer.when.style === 'Bien-Zenker' && (rowBz.layer.sources || []).includes('Bien-Zenker catalogue') && Dde.get('door.height') === 2.1 && !Dbz.invalid().length,
+    'Bien-Zenker ' + Dbz.get('door.height') + ' layer=' + JSON.stringify(rowBz && rowBz.layer) + ' | no style ' + Dde.get('door.height') + ' invalid=' + JSON.stringify(Dbz.invalid()));
+  { const r = JSON.parse(JSON.stringify(REG)), e = (r.layered || []).find(q => q.key === 'door.height' && q.when && q.when.style === 'Bien-Zenker');
+    if (e) { e.when = { country: 'Germany' }; }
+    const got = DF.create(r, [], { 'building.type': 'German Einfamilienhaus' }).get('door.height');
+    ok('F3 the same entry filed under country Germany would reach DE-1 / every German house: caught (door.height moves off the base)', !!e && got === 2.21, e ? 'filed by country -> German house door.height ' + got : 'no style entry to move'); }
   // falsifier: swap two ranks in a copy of the resolver's rank table -> P1 must fail
   const RK = DF.RANK, save = Object.assign({}, RK); RK.style = save.construction; RK.construction = save.style;
   const sw = pick(reg(['style', 'construction'])); Object.assign(RK, save);

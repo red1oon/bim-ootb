@@ -652,7 +652,9 @@
    "unit": "text",
    "kind": "guess",
    "basis": "a builder or catalogue whose habits fill what its drawings leave out; empty = none (@DEFAULT=building.style,<maker>)",
-   "options": [],
+   "options": [
+    "Bien-Zenker"
+   ],
    "used_by": "dxf2defaults (selects the layered defaults, §D118)"
   },
   "synth.column.belowgrade.size": {
@@ -1357,7 +1359,12 @@
     "about": "prefabricated timber frame (Fertighaus): no value is evidenced as prefab-specific yet (§D118.4), so it carries none"
    }
   ],
-  "style": []
+  "style": [
+   {
+    "value": "Bien-Zenker",
+    "about": "the maker's own catalogue drawings (Bien-Zenker house pages and plans): habits measured on that maker's plans only"
+   }
+  ]
  },
  "layered": [
   {
@@ -1367,7 +1374,7 @@
     "country": "Germany",
     "use": "dwelling"
    },
-   "basis": "German single-family house: the pitch the maker's own catalogue prints most often - Hartl Haus house pages, 63 of 72 houses print it: 22 deg x34, 24 x7, 25 x5, 38 x5, 35 x4, 20 x3, 30 x2 (flat roofs 2 deg x3). One maker, so a convention of that catalogue, not a norm; used only when no gable or section gives the slope",
+   "basis": "German single-family house: the pitch two makers' own catalogues print most often - Hartl Haus house pages, 63 of 72 houses print it: 22 deg x34, 24 x7, 25 x5, 38 x5, 35 x4, 20 x3, 30 x2 (flat roofs 2 deg x3); Bien-Zenker Satteldach pages: 22 deg is the mode on 8 of 20 (5 and 25 deg x5 each). Two makers agree; each a convention of its catalogue, not a norm; used only when no gable or section gives the slope",
    "kind": "measured",
    "n": 2,
    "sources": [
@@ -1471,6 +1478,19 @@
    "n": 1,
    "sources": [
     "TNAU poultry house construction"
+   ]
+  },
+  {
+   "key": "door.height",
+   "value": 2.21,
+   "when": {
+    "style": "Bien-Zenker"
+   },
+   "basis": "Bien-Zenker plans: the door head printed 2210 on 80 of 93 doors of the emitted plans (PDF2BIM_VECTOR_PROBE.md section 82.0b). One maker, so filed under its style, not under construction or country; used only for a door whose head the plan does not print",
+   "kind": "measured",
+   "n": 1,
+   "sources": [
+    "Bien-Zenker catalogue"
    ]
   },
   {
