@@ -874,7 +874,7 @@ try{if(window.WholeHistory){WholeHistory.mount({page:"glassbowl",rootPrefix:"../
 <!-- AD logic-expression evaluator (W-LOGIC-EVAL / W-AD-LOGIC-LIVE) — window.AdEvaluator; crud_overlay.applyAdLogic reads it so form fields show/hide/enable/require off the AD's Display/ReadOnly/Mandatory logic. MUST load before crud_overlay. -->
 <script src="ad_evaluator.js?v=8929f41d"></script>
 <!-- model-validator beforeSave hooks (W-*-SAVE, faithful M*.beforeSave ports) — window.AdModelVal; crud_overlay.saveForm fires BEFORE_SAVE: reject blocks, derived fills (§AD-MODELVAL-LIVE, UI_UNPARK B-3). MUST load before crud_overlay. -->
-<script src="ad_modelval.js?v=ed5acd16"></script>
+<script src="ad_modelval.js?v=67e60f8c"></script>
 <!-- T1 (SO_FULL_CRUD_GAP.md, W-SO-COMPLETE-UI): the PROVEN engine (UMD of bim-compiler scripts/erp_engine.js — window.ERPEngine, same file idempiere.html loads). crud_overlay.completeFanout extracts the completeIt consequence set (ship+invoice creates) from it. MUST load before crud_overlay. -->
 <script src="erp_engine.js?v=d0e42b82"></script>
 <!-- CRUD ring-of-fire + Process/DocAction overlay — peer behavior layer, keyed to bubbles. GP3: Process ▶ = REAL signed write (sidecar log, read-the-tip). T1: Complete a c_order = the WHOLE document process committed as ONE group. T2: renderDataTab unions CRUD_CREATE rows + hides DELETE tombstones (CORE.listTip). -->
