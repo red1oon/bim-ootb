@@ -471,7 +471,8 @@
       }
       if (!shape) { var t = SHAPE_TABLE.find(function (x) { return x[0].test(g.code); }); shape = t ? t[1] : 'set'; }
       var hs = typeof g.handle === 'string' || typeof g.handle === 'number' ? [String(g.handle)] : [];
-      var e = s && hs.length ? s.all.find(function (x) { return x.handle === hs[0]; }) : null;
+      var hsAll = hs.length || (typeof process === 'object' && process.env && process.env.DXF_QUALIFY_HANDLES === '1') ? hs : Array.isArray(g.handles) ? g.handles.filter(function (h) { return typeof h === 'string' || typeof h === 'number'; }).map(String) : [];   // §L62 (§L58 REVIEW gap 7): a row that lists several openings is placed on the canvas by them (the message text is unchanged); DXF_QUALIFY_HANDLES=1 = the old mapping (falsifier)
+      var e = s && hsAll.length ? s.all.find(function (x) { return x.handle === hsAll[0]; }) : null;
       var why = g.reason || (g.need ? 'need ' + g.need : '') || (g.layer ? 'layer ' + g.layer : '');
       var extra = {}; Object.keys(g).sort().forEach(function (k) { if (['code', 'shape', 'sheet', 'handle', 'run_id'].indexOf(k) < 0) extra[k] = g[k]; });
       if (g.code === 'GAP:no_elevation_height' && s && hs.length && (s.desc.walltop_walls || []).some(function (w) { return w.wall === hs[0].toUpperCase(); })) {   // L2.6 A: a per-wall top is stated
@@ -482,7 +483,7 @@
         var cv = conventions.find(function (c) { return c.level === s.desc.level && c.rule === 'slab_above'; });
         if (cv) { item(advisory, 'QF:convention_applied', shape, g.sheet, hs, posOf(e), g.sheet + ': ' + g.code + ' ' + hs[0] + ' covered by @WALLTOP=' + cv.level + ',slab_above (convention ' + cv.source + ')', { gap: g.code, convention: cv.source, walltop: cv.level }); return; }
       }
-      item(ADVISORY_GAP.test(g.code) ? advisory : blocking, g.code, shape, g.sheet === undefined ? null : g.sheet, hs, posOf(e), (g.sheet ? g.sheet + ': ' : '') + g.code + (hs.length ? ' ' + hs[0] : '') + (why ? ' (' + why + ')' : ''), { detail: extra });
+      item(ADVISORY_GAP.test(g.code) ? advisory : blocking, g.code, shape, g.sheet === undefined ? null : g.sheet, hsAll, posOf(e) || (g.pos && typeof g.pos.x === 'number' && typeof g.pos.y === 'number' && !(typeof process === 'object' && process.env && process.env.DXF_QUALIFY_HANDLES === '1') ? { x: g.pos.x, y: g.pos.y } : null) /* §L62 a row that states its own point */, (g.sheet ? g.sheet + ': ' : '') + g.code + (hs.length ? ' ' + hs[0] : '') + (why ? ' (' + why + ')' : ''), { detail: extra });
     });
 
     // ---------- lane spec L37: a person's recorded acceptance moves a row out of blocking; only a drawing's lack or convention, or a size delta on a placed mesh, can be accepted ----------

@@ -14,20 +14,34 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
 if (!fs.existsSync(SAMPLE)) { console.log('§SKIP W-L58-PAGE no sample (INCONCLUSIVE)'); process.exit(2); }
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kindsw-'));
-  const srv = http.createServer((q, s) => { const p = decodeURIComponent(q.url.split('?')[0]); fs.readFile(path.join(ROOT, p), (e, b) => { if (e) { s.writeHead(404); s.end(); return; } s.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(b); }); });
+  const LIBD = process.env.SCAN_LIB_DIR || '', P6 = !!LIBD || process.env.KIND_P6 === '1';   // §L62 P6 needs a library with DEWP_D1510_1510x2275 (PDF2BIM §82.2 e): a local export, or the live one after the flip
+  const srv = http.createServer((q, s) => { const p = decodeURIComponent(q.url.split('?')[0]); fs.readFile(p.startsWith('/__lib/') ? path.join(LIBD, p.slice(7)) : path.join(ROOT, p), (e, b) => { if (e) { s.writeHead(404); s.end(); return; } s.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(b); }); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + srv.address().port;
   const br = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], userDataDir: tmp + '/udd', protocolTimeout: 600000 });
   const names = fs.readdirSync(SAMPLE).filter(f => /\.dxf$/i.test(f)).sort(), errs = [];
   async function run(label, click) {   // click: null | { k: 'window' | 'door', x, y } (the kind_inferred row button of the item at that point; §L61: one row, several items)
     const ctx = await br.createBrowserContext(), pg = await ctx.newPage(); await pg.setViewport({ width: 1440, height: 810 }); const logs = [];
     pg.on('pageerror', e => errs.push(label + ': ' + String(e).slice(0, 200))); pg.on('console', m => logs.push(m.text()));
+    if (LIBD) { await pg.setBypassServiceWorker(true); await pg.evaluateOnNewDocument(() => { const f0 = window.fetch, LP = '/dxf2bim/library/'; window.fetch = function (u, o) { const t = typeof u === 'string' ? u : (u && u.url) || '', k = t.indexOf(LP); return k >= 0 ? f0.call(this, '/__lib/' + t.slice(k + LP.length), o) : f0.call(this, u, o); }; }); }   // as witness_dxf_scan_set_page.js
     await pg.goto(base + '/modeller/modeller.html', { waitUntil: 'load', timeout: 120000 });
     await pg.waitForFunction('window.__sceneReady===true && window.DxfImportUI && window.Bonsai && window.Bonsai.exportViewerDb && window.__restoreDone===true', { timeout: 180000 });
     await pg.click('#b-open'); await pg.waitForSelector('#m-open-panel .mo-row[data-key="__dxf"]', { visible: true });
     const [ch] = await Promise.all([pg.waitForFileChooser(), pg.click('#m-open-panel .mo-row[data-key="__dxf"]')]); await ch.accept(names.map(n => path.join(SAMPLE, n)));
     await pg.waitForFunction('window.DxfImportUI.state.gate && window.DxfImportUI.state.gate.verdict && window.DxfMetaEditor && !window.DxfMetaEditor.state.busy', { timeout: 120000 }); await sleep(2500);
     const before = await pg.evaluate(() => { const v = window.DxfImportUI.state.gate.verdict; return { verdict: v.verdict, blocking: v.blocking.length, kind_inferred: v.advisory.filter(x => x.code === 'GAP:kind_inferred').length }; });
-    let clicked = null;
+    let clicked = null, go = null;
+    if (label === 'without') {   // §L62 P7 (gap 7): one opening of the kind row located by its own button; the door_defaulted row (handles only) located by a click
+      await pg.evaluate(() => { if (window.DxfMetaEditor.show) window.DxfMetaEditor.show(); }); await sleep(500);
+      if (!(await pg.$('[data-act="vtab"][data-tab="advisory"]'))) { const sec = await pg.$('[data-act="sec"][data-sec="verdict"]'); if (sec) { await sec.click(); await sleep(400); } }
+      const tab = await pg.$('[data-act="vtab"][data-tab="advisory"]'); if (tab) { await tab.click(); await sleep(400); }
+      const g36 = await pg.$('[data-act="kindgo"][data-h="36"]'); if (g36) { await g36.click(); await sleep(400); }
+      const z36 = await pg.evaluate(() => window.DxfMetaEditor.state.lastZoom || null);
+      const di = await pg.evaluate(() => { const v = window.DxfImportUI.state.gate.verdict; return v.advisory.findIndex(x => x.code === 'GAP:door_defaulted'); });
+      await pg.evaluate(() => { window.DxfMetaEditor.state.lastZoom = null; });
+      const row = di >= 0 ? await pg.$('[data-act="item"][data-i="' + di + '"]') : null; if (row) { await row.click(); await sleep(400); }
+      const zd = await pg.evaluate(() => window.DxfMetaEditor.state.lastZoom || null);
+      go = { button36: !!g36, zoom36: z36, rowDoor: !!row, zoomDoor: zd };
+    }
     if (click) {
       await pg.evaluate(() => { const S = window.DxfMetaEditor.state; if (window.DxfMetaEditor.show) window.DxfMetaEditor.show(); });
       await sleep(500);
@@ -45,10 +59,10 @@ if (!fs.existsSync(SAMPLE)) { console.log('§SKIP W-L58-PAGE no sample (INCONCLU
     await ctx.close();
     logs.filter(l => /§DXF-KIND|kind sheet=|§DXF-DOOR-DFLT/.test(l)).slice(-6).forEach(l => console.log(label + ' ' + l.slice(0, 220)));
     console.log('§KINDSW_RUN ' + label + ' before=' + JSON.stringify(before) + ' clicked=' + JSON.stringify(clicked) + ' gate=' + JSON.stringify(gate) + ' ' + JSON.stringify(last) + ' elements=' + R.elements);
-    return { before, clicked, gate, last, buf: new Uint8Array(Buffer.from(R.b64, 'base64')) };
+    return { before, clicked, go, gate, last, buf: new Uint8Array(Buffer.from(R.b64, 'base64')) };
   }
   const F = await run('without', null), pt = h => { const m = (F.gate.kind_items || []).find(i => i.startsWith(h + ':')); const xy = m ? m.split('@')[1].split(',') : ['NaN', 'NaN']; return { x: xy[0], y: xy[1] }; };
-  const A = await run('make-window', Object.assign({ k: 'window' }, pt(70))), K = await run('keep-door', Object.assign({ k: 'door' }, pt(70)));   // §L61: 'Make it a door' on an inferred window is gap 5's (no door family of that size in the library: GAP:fill_unbound), see §L61 RESULT
+  const A = await run('make-window', Object.assign({ k: 'window' }, pt(70))), K = await run('keep-door', Object.assign({ k: 'door' }, pt(70))), M = P6 ? await run('make-door-36', Object.assign({ k: 'door' }, pt(36))) : null;   // §L62 P6 (gap 5)
   await br.close(); srv.close();
   const SQL = await require(path.join(ROOT, 'common/lib/sql-wasm.js'))({ wasmBinary: fs.readFileSync(path.join(ROOT, 'common/lib/sql-wasm.wasm')) });
   const q = (buf, s) => { const d = new SQL.Database(buf), r = d.exec(s); d.close(); return r.length ? r[0].values : []; };
@@ -64,6 +78,12 @@ if (!fs.existsSync(SAMPLE)) { console.log('§SKIP W-L58-PAGE no sample (INCONCLU
     'window ' + JSON.stringify(wAt) + ' | door without click ' + JSON.stringify(dAt));
   ok('P5 "Keep door" writes @KIND=door (user) at the point: the door leaves the kind_inferred row (door_defaulted stays: the swing is still a default) and the DB is today\'s', K.clicked && /Keep door/.test(K.clicked.label) && K.gate.kind_items.length === 4 && !K.gate.kind_items.some(i => i.startsWith('70:')) && K.gate.door_defaulted === 1 && dK === dF && wK === wF,
     JSON.stringify({ clicked: K.clicked, gate: K.gate, doors: dK, windows: wK }));
+  if (M) { const dM = cnt(M.buf, 'IfcDoor'), wM = cnt(M.buf, 'IfcWindow'), at36 = q(M.buf, "select round(b.minX,3), round(b.maxX,3), round(b.minY,3), round(b.maxY,3), round(b.minZ,3), round(b.maxZ,3) from elements_meta m join element_world_bbox b on b.guid=m.guid where m.ifc_class='IfcDoor' and b.minX > 11.9 and b.minY > -6.9 and b.maxY < -5.1");
+    ok('P6 (§L62, PDF2BIM §82.2 e) "Make it a door" on window 36: the gate qualifies (the double-leaf DEWP_D1510_1510x2275 binds), one IfcWindow fewer, one IfcDoor more at its y range (-6.766..-5.256) reaching 2.275', M.clicked && M.clicked.button && /Make it a door/.test(M.clicked.label) && M.gate.verdict === 'qualifies' && dM === dF + 1 && wM === wF - 1 && at36.length === 1 && Math.abs(at36[0][5] - 2.275) < 0.01,
+      JSON.stringify({ lib: LIBD || 'live', clicked: M.clicked && M.clicked.label, gate: M.gate.verdict, blocking: M.gate.blocking, doors: dM, windows: wM, door36: at36 })); }
+  else console.log('§INCONCLUSIVE P6 needs a library with DEWP_D1510_1510x2275: set SCAN_LIB_DIR=<export/> (or KIND_P6=1 once the live library holds it); nothing judged for P6');
+  ok('P7 (§L62 gap 7) the kind row\'s "#36 window" button locates that opening (a zoom on plan_eg.dxf), and the door_defaulted row (handles only) now locates its door (highlighted segments > 0)',
+    F.go && F.go.button36 && F.go.zoom36 && F.go.zoom36.sheet === 'plan_eg.dxf' && F.go.rowDoor && F.go.zoomDoor && F.go.zoomDoor.code === 'GAP:door_defaulted' && F.go.zoomDoor.segs > 0, JSON.stringify(F.go));
   ok('F without the click the DB is today\'s (IfcDoor 13, IfcWindow 22)', dF === 13 && wF === 22, 'doors ' + dF + ' windows ' + wF);
   ok('E 0 page errors', errs.length === 0, errs.join(' | ').slice(0, 300));
   console.log('§RESULT judged=' + judged + ' fails=' + fails + ' ' + (fails ? 'FAIL' : 'PASS'));
