@@ -7766,11 +7766,52 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     show('graph');
     console.log('§DASHBOARD-OPEN table=' + tab.tableName + ' tabs=' + TABS.length + ' amountCol=' + (amtCol || 'none'));
   }
+  // ── bim-compiler prompts/CLI_ERP_IVR.md §38b: a Kanban board of any LIST / TABLE field, as legacy's (MKanbanBoard.java:134-153 KDB_ColumnList_ID / KDB_ColumnTable_ID; MKanbanCard.changeStatus :159-171) ──
+  //   ONE generic path for every table (AD-LAYER LAW): the dictionary says which fields can be a board (AD_Reference 17 List, 18 Table, 19 TableDir, 30 Search) and which tables carry a DocAction column.
+  var KB_FIELD_REFS = { 17: 1, 18: 1, 19: 1, 30: 1 };
+  function _kbBoardable(f) { return !!f && !f.isKey && !/docstatus/i.test(f.columnName || '') && !!KB_FIELD_REFS[Number(f.referenceId)]; }
+  // a board needs a column to drop on: a list shows every active value (even when all records share one), a table field only the values present (two or more)
+  function _kbUsable(f) { var c = _distinctCount(f.columnName); return Number(f.referenceId) === 17 ? c >= 1 : c >= 2; }
+  function _kbBoardableFields(tab) { return (_displayFields(tab) || []).filter(function (f) { return _kbBoardable(f) && _kbUsable(f); }); }
+  function _kbRefValueId(tab, f) {   // the field's AD_Reference_Value_ID (AD_Field override already applied by the reader), else its AD_Column's
+    if (f.referenceValueId != null && f.referenceValueId !== '') return Number(f.referenceValueId);
+    var r = _sqlRows("SELECT c.ad_reference_value_id AS v FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)=lower(" + _lit(tab.tableName) + ") AND lower(c.columnname)=lower(" + _lit(f.columnName) + ") LIMIT 1");
+    return r.length && r[0].v != null ? Number(r[0].v) : null;
+  }
+  function _kbTableHasCol(tab, col) {   // legacy `m_po.get_ColumnIndex("DocAction") >= 0`: the TABLE has the column, whether or not a tab shows it
+    return _sqlRows("SELECT 1 AS x FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)=lower(" + _lit(tab.tableName) + ") AND lower(c.columnname)=lower(" + _lit(col) + ") AND c.isactive='Y' LIMIT 1").length > 0;
+  }
+  function _kbFieldValues(tab, col) {   // id -> the field's value READ THROUGH THE TIP (signed edits included), else the loaded row's
+    var kc = _keyCol(tab), ids = _records.map(function (r) { return recVal(r, kc); }).filter(function (k) { return k != null && k !== ''; }), by = {};
+    if (ids.length) _sqlRows('SELECT ' + kc + ' AS k, ' + col + ' AS v FROM ' + tab.tableName + ' WHERE ' + kc + ' IN (' + ids.map(_lit).join(',') + ')').forEach(function (r) { by[String(r.k)] = r.v; });
+    return function (rec) { var k = String(recVal(rec, kc)); return Object.prototype.hasOwnProperty.call(by, k) ? by[k] : recVal(rec, col); };
+  }
+  function _kbFieldBoard(tab, f) {   // F2: a list = every ACTIVE AD_Ref_List value of its reference, in MRefList.getList's order, empty ones shown; a table field = the values present (the twin has no KDB_KanbanStatus rows)
+    var KL = window.KanbanLens, T = tab.tableName, kc = _keyCol(tab), valOf = _kbFieldValues(tab, f.columnName), cols = [], extra = '';
+    if (Number(f.referenceId) === 17) {
+      var vid = _kbRefValueId(tab, f), byVal = false;
+      if (vid != null) {
+        try { var ob = _sqlRows('SELECT isorderbyvalue AS o FROM ad_reference WHERE ad_reference_id=' + Number(vid)); byVal = !!(ob.length && ob[0].o === 'Y'); } catch (e) {}   // MRefList.getList:268-325 ORDER BY Value when the reference says IsOrderByValue, else Name
+        _sqlRows('SELECT value AS v, name AS n FROM ad_ref_list WHERE ad_reference_id=' + Number(vid) + " AND upper(isactive)='Y' ORDER BY " + (byVal ? 'value' : 'name')).forEach(function (r) { cols.push({ value: String(r.v), label: fmt(f, r.v) || r.n }); });
+      }
+      extra = ' list=' + vid + ' orderBy=' + (byVal ? 'Value' : 'Name');
+    } else {
+      var seen = {};
+      _records.forEach(function (r) { var v = valOf(r); if (v == null || v === '' || seen[String(v)]) return; seen[String(v)] = 1; cols.push({ value: String(v), label: fmt(f, v) || String(v) }); });
+      cols.sort(function (a, b) { return a.label < b.label ? -1 : a.label > b.label ? 1 : 0; });
+      extra = ' source=values-present';
+    }
+    var bd = KL.buildFieldBoard({ field: f.columnName, columns: cols, records: _records.map(function (r) { return { table: T, id: recVal(r, kc), value: valOf(r) }; }) });
+    console.log('§KANBAN-FIELD board table=' + T + ' field=' + f.columnName + ' ref=' + f.referenceId + ' columns=' + bd.columns.length + ' cards=' + bd.cards.length + ' hidden=' + bd.hidden + extra);
+    return bd;
+  }
+
   async function openKanbanFor(mount) {
     mount = _asMount(mount);
     if (!_session) { status('Log in first'); return; }
     var gr = _groupRecs(); if (!gr) { status('Open a window with records first'); return; }
-    if (!gr.hasStatus) {                          // no wfmc lifecycle → heat map (a drop-zone board would be empty)
+    var _fb0 = gr.hasStatus ? null : (_kbBoardableFields(gr.tab)[0] || null);   // §38b F4: no DocStatus -> the first boardable field is the board
+    if (!gr.hasStatus && !_fb0) {                 // no lifecycle and no list / table field to board -> heat map (a drop-zone board would be empty)
       var hc = el('div'); if (!mount) hc.appendChild(_viewSwitch('📊 View as Graph', openGraphFor));
       var hroot = el('div'); hroot.style.cssText = 'overflow:auto;max-height:72vh'; hc.appendChild(hroot);
       _renderHeatMap(gr, hroot);
@@ -7778,9 +7819,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       console.log('§KANBAN-PILL heatmap by=' + gr.col.columnName + ' table=' + gr.tab.tableName);
       return;
     }
-    var ok = await _ensureKanbanERP();
+    var ok = gr.hasStatus ? await _ensureKanbanERP() : true;   // a field board writes through __crud.setField: no document engine to boot
     var tab = gr.tab, T = tab.tableName, kc = _keyCol(tab), statusCol = gr.col.columnName;
-    if (!ok || !window.KanbanLens) {   // engine/lens absent → honest fall back to the read-only board
+    if ((gr.hasStatus && !ok) || !window.KanbanLens) {   // engine/lens absent → honest fall back to the read-only board
       var rbc = el('div'); if (!mount) rbc.appendChild(_viewSwitch('📊 View as Graph', openGraphFor));
       var rb = el('div', 'kb-board'); rbc.appendChild(rb);
       // richer card here too (no bare PK) — pick identity/amount by AD naming convention, NON-INVENT, no per-table code.
@@ -7809,16 +7850,18 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       else resolve();
     });
     var _cr = window.__crud, _readTip = (_cr && typeof _cr.readTip === 'function') ? _cr.readTip : null;
-    var _Tlc = String(T).toLowerCase(), _tipN = 0, byS = {};
-    _records.forEach(function (r) {
-      var id = recVal(r, kc), s = String(recVal(r, statusCol) || '');
-      var t = _readTip ? _readTip(_Tlc, id) : null;
-      if (t != null && t !== '' && String(t) !== s) { s = String(t); r[_recKey(r, 'DocStatus')] = s; _tipN++; }   // SHARED sidecar tip
-      (byS[s] = byS[s] || []).push(id);
-    });
-    if (_tipN) console.log('§KANBAN-TIP source=__crud.readTip(shared) table=' + _Tlc + ' advanced=' + _tipN + ' (grid⇆kanban one store)');
-    var folds = Object.keys(byS).map(function (s) { return { table: T, doc_status: s, count: byS[s].length, ids: byS[s].slice(0, 30) }; });
-    var board = window.KanbanLens.buildBoard(folds, _kanbanWfmc, { showEmptyStates: true });
+    var _Tlc = String(T).toLowerCase(), _tipN = 0, byS = {}, board;
+    if (gr.hasStatus) {
+      _records.forEach(function (r) {
+        var id = recVal(r, kc), s = String(recVal(r, statusCol) || '');
+        var t = _readTip ? _readTip(_Tlc, id) : null;
+        if (t != null && t !== '' && String(t) !== s) { s = String(t); r[_recKey(r, 'DocStatus')] = s; _tipN++; }   // SHARED sidecar tip
+        (byS[s] = byS[s] || []).push(id);
+      });
+      if (_tipN) console.log('§KANBAN-TIP source=__crud.readTip(shared) table=' + _Tlc + ' advanced=' + _tipN + ' (grid⇆kanban one store)');
+      var folds = Object.keys(byS).map(function (s) { return { table: T, doc_status: s, count: byS[s].length, ids: byS[s].slice(0, 30) }; });
+      board = window.KanbanLens.buildBoard(folds, _kanbanWfmc, { showEmptyStates: true });
+    } else board = _kbFieldBoard(tab, _fb0);   // §38b F4
     // ── "Odoo-marvel" card meta — DICTIONARY-DRIVEN, NON-INVENT, ZERO per-model code (KANBAN_MARVEL_SPEC).
     //    Detect identifier/amount/date by AD naming convention so ANY absorbed model renders rich cards. ──
     var _cols = _records.length ? Object.keys(_records[0]) : [];
@@ -7859,9 +7902,28 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       if (!(res && res.ok)) console.log('§KANBAN-WRITE rejected ' + T + '#' + intent.id + ' action=' + intent.action + ' why=' + (res && res.reason));
       return { ok: !!(res && res.ok), async: !!(res && res.async), to: res && res.to, reason: res && res.reason };
     };
+    // §38b F3 — a card dropped on a column of a LIST / TABLE field: legacy MKanbanCard.changeStatus :159-171. A table with a DocAction column whose record is CO/VO/RE/CL refuses (KDB_CompletedCard);
+    //   else the field is set through __crud.setField - the SAME checks and signed write as a grid cell edit (model save rules included) - and the card is kept only on that verdict (as §38 K2).
+    var _kbFieldDispatch = function (intent, _ctx, settled) {
+      var rec = _records.filter(function (r) { return String(recVal(r, kc)) === String(intent.id); })[0];
+      if (!rec) { console.log('§KANBAN-FIELD no-rec id=' + intent.id); return { ok: false, reason: 'no-rec' }; }
+      var tip = _readTip ? _readTip(_Tlc, intent.id) : null, ds = (tip != null && tip !== '') ? String(tip) : String(recVal(rec, 'DocStatus') || ''), hasDA = _kbTableHasCol(tab, 'DocAction');
+      var why = window.KanbanLens.completedRefusal(hasDA, ds);
+      console.log('§KANBAN-FIELD drop table=' + T + ' id=' + intent.id + ' field=' + intent.field + ' to=' + intent.value + ' hasDocAction=' + hasDA + ' docStatus=' + (ds || '-') + ' completedRefusal=' + (why ? 'Y' : 'N'));
+      if (why) return { ok: false, reason: why };
+      if (!window.__crud || typeof window.__crud.setField !== 'function') { console.log('§KANBAN-FIELD no write path (__crud.setField absent)'); return { ok: false, reason: 'no write path' }; }
+      _withFoldedEntry(_Tlc, 'update', function () {
+        window.__crud.setField(_Tlc, intent.id, intent.field, intent.value, function (v) {
+          var back = (v && v.ok) ? _kbFieldValues(tab, intent.field)(rec) : null, out = (v && v.ok) ? { ok: true, to: back == null ? null : String(back) } : { ok: false, reason: (v && v.error) || 'not saved' };
+          console.log('§KANBAN-FIELD ' + (out.ok ? 'saved' : 'refused') + ' ' + T + '#' + intent.id + ' ' + intent.field + '=' + intent.value + (out.ok ? ' tip=' + out.to : ' why=' + JSON.stringify(String(out.reason).slice(0, 160))));
+          if (typeof settled === 'function') settled(out);
+        });
+      });
+      return { ok: true, async: true };
+    };
     var _kbOnResult = function (res, dr) {
-      if (dr && dr.ok === false && dr.reason) status(dr.reason);   // §38: legacy's KDB_InvalidTransition text + the engine's reason; the card is back where it was
-      if (dr && dr.ok && window.__crud && typeof window.__crud.withSidecar === 'function') {
+      if (dr && dr.ok === false && dr.reason) status(dr.reason);   // §38: legacy's KDB_InvalidTransition text + the engine's reason; §38b: the save's own reason; the card is back where it was
+      if (dr && dr.ok && !res.field && window.__crud && typeof window.__crud.withSidecar === 'function') {
         setTimeout(function () { window.__crud.withSidecar(function () {
           try { console.log('§KANBAN-WRITE settled ' + res.table + '#' + res.id +
             ' shared-tip=' + (window.__crud.readTip(String(res.table).toLowerCase(), res.id) || '?') + ' (kernel sidecar = the one store)'); } catch (e) {}
@@ -7870,7 +7932,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     };
     var _kbMountBoard = function (r, bd) {
       // S6 LENS-SWAP: a kanban drag reuses the SHARED _fsmCtx dispatch (same signed lane as the grid DocAction bar)
-      window.__idmpKanban = window.KanbanLens.mount({ root: r, board: bd, wfmc: _kanbanWfmc, meta: kmeta, dispatch: _kbDispatch, ctx: {}, onResult: _kbOnResult });
+      window.__idmpKanban = window.KanbanLens.mount({ root: r, board: bd, wfmc: _kanbanWfmc, meta: kmeta, dispatch: bd.kind === 'field' ? _kbFieldDispatch : _kbDispatch, ctx: {}, onResult: _kbOnResult });
       // DASH_DRILL — long-press a card → its record (the move-guard leaves the status-change DRAG intact)
       [].slice.call(r.querySelectorAll('.kanban-card')).forEach(function (cardEl) {
         var key = cardEl.dataset && cardEl.dataset.key; if (!key) return;
@@ -7884,6 +7946,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // §KANBAN-GROUPBY selector — lists all AD fields with usable cardinality (≥2, < rows), driven by field
     // metadata (no per-model code). DocStatus is first and marked ✦ (draggable); any other field → heat-map.
     var _kbFields = (_displayFields(tab) || []).filter(function (f) {
+      if (_kbBoardable(f)) return _kbUsable(f);   // §38b F1: a list / table field is a board (draggable), whatever its cardinality against the rows
       var c = _distinctCount(f.columnName); return c >= 2 && c < Math.max(_records.length, 2);
     }).sort(function (a, b) { return /docstatus/i.test(a.columnName) ? -1 : /docstatus/i.test(b.columnName) ? 1 : 0; });
     var root = el('div'); root.style.cssText = 'overflow:auto;max-height:72vh';
@@ -7892,15 +7955,15 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       gbRow.appendChild(el('span', null, 'Group by'));
       var gbSel = el('select'); gbSel.style.cssText = 'border:1px solid #ddd;border-radius:5px;padding:3px 8px;font-size:13px;cursor:pointer;';
       _kbFields.forEach(function (f) {
-        var opt = el('option', null, f.name + (/docstatus/i.test(f.columnName) ? ' ✦' : ''));
-        opt.value = f.columnName; if (f.columnName === gr.col.columnName) opt.selected = true;
+        var opt = el('option', null, f.name + (/docstatus/i.test(f.columnName) || _kbBoardable(f) ? ' ✦' : ''));
+        opt.value = f.columnName; if (f.columnName === (_fb0 ? _fb0.columnName : gr.col.columnName)) opt.selected = true;
         gbSel.appendChild(opt);
       });
       gbRow.appendChild(gbSel); container.appendChild(gbRow);
       gbSel.addEventListener('change', function () {
         var newF = _kbFields.filter(function (f) { return f.columnName === gbSel.value; })[0]; if (!newF) return;
         root.innerHTML = '';
-        var isDs = /docstatus/i.test(newF.columnName), gbS = {};
+        var isDs = /docstatus/i.test(newF.columnName), isFb = !isDs && _kbBoardable(newF), gbS = {};
         // DocStatus board needs RAW status codes (+ op-log tip) to map onto the wfmc columns — the formatted
         //   LABEL ("Completed") matches no column code (CO) → an empty board. Heat-map fields keep the label.
         if (isDs) {
@@ -7911,6 +7974,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
           });
           var gbFolds = Object.keys(gbS).map(function (s) { return { table: T, doc_status: s, count: gbS[s].length, ids: gbS[s].slice(0, 30) }; });
           _kbMountBoard(root, window.KanbanLens.buildBoard(gbFolds, _kanbanWfmc, { showEmptyStates: true }));
+        } else if (isFb) {   // §38b F1: a list / table field -> a draggable board of its values
+          var fbd = _kbFieldBoard(tab, newF); fbd.columns.forEach(function (c) { gbS[c.status] = 1; });
+          _kbMountBoard(root, fbd);
         } else {
           _records.forEach(function (r) { var v = String(fmt(newF, recVal(r, newF.columnName)) || '(blank)'); (gbS[v] = gbS[v] || []).push(recVal(r, kc)); });
           var gbks = Object.keys(gbS).map(function (k) { return { k: k, n: gbS[k].length }; }).sort(function (a, b) { return b.n - a.n; });
@@ -7919,13 +7985,13 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
           gbks.forEach(function (e) { var t = e.n / gbmax, cell = el('div', 'hm-cell'); cell.style.background = 'rgba(108,159,255,' + (0.14 + 0.78 * t).toFixed(3) + ')'; cell.appendChild(el('div', 'hm-k', e.k)); cell.appendChild(el('div', 'hm-n', String(e.n))); cell.title = e.k + ' · ' + e.n + ' records'; gbgrid.appendChild(cell); });
           root.appendChild(gbgrid);
         }
-        console.log('§KANBAN-GROUPBY field=' + newF.columnName + ' groups=' + Object.keys(gbS).length + ' draggable=' + isDs);
+        console.log('§KANBAN-GROUPBY field=' + newF.columnName + ' groups=' + Object.keys(gbS).length + ' draggable=' + (isDs || isFb));
       });
     }
     container.appendChild(root);
     _lensOut(mount, 'Kanban — ' + tab.name, container);
     _kbMountBoard(root, board);
-    console.log('§KANBAN-PILL live cols=' + board.columns.length + ' cards=' + board.cards.length + ' table=' + T + ' groupby=' + gr.col.columnName + ' axis-choices=' + _kbFields.length);
+    console.log('§KANBAN-PILL live cols=' + board.columns.length + ' cards=' + board.cards.length + ' table=' + T + ' groupby=' + (_fb0 ? _fb0.columnName : gr.col.columnName) + ' axis-choices=' + _kbFields.length);
   }
   // ⚖ Rule — THE ONE GESTURE: edit one rule → K records re-fold live, signed + reversible (RuleFold).
   function openRuleFor() {

@@ -1709,6 +1709,41 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       }, fromId == null ? null : fromId);
     });
   }
+  // _writeFieldOp — the ONE write of a single-column edit: the full row with ONE column overridden -> buildOp('update') -> splitStatusChange (a docstatus cell rides the DOC_ACTION lane) -> applyOp
+  //   (signed CRUD_UPDATE: gate, model save rules, seal). editCell (the grid cell) and setField (a Kanban card drop) both end here. onDone (optional) gets {ok, error?} once, from the commit's own verdict.
+  //   noStatus: a docstatus column is NOT written (-> 'status'): only its document action moves it. -> true when an op was sent, false when the value changed nothing (nothing sent, onDone not called).
+  function _writeFieldOp(e, f, orig, nv, id, onDone, logLine, noStatus) {
+    var vals = {}; for (var c in orig) vals[c] = orig[c]; vals[f.col] = nv;   // full row, one col overridden
+    var op = CORE.buildOp('update', e, vals, orig, { id: id });
+    var sp = CORE.splitStatusChange(e, op, vals);      // docstatus cell → DOC_ACTION lane, never a column write
+    if (noStatus && sp.statusOp) return 'status';
+    if (!sp.statusOp && (!sp.fieldOp || !Object.keys(sp.fieldOp.changes).length)) return false;
+    if (logLine) console.log(logLine);
+    if (sp.statusOp) applyOp(sp.statusOp, e);
+    if (sp.fieldOp) { if (typeof onDone === 'function') sp.fieldOp._onDone = onDone; applyOp(sp.fieldOp, e); }
+    return true;
+  }
+  // setField(table, id, col, value, cb) — a field edit with no editor on screen (bim-compiler prompts/CLI_ERP_IVR.md §38b F3: a Kanban card dropped on a LIST / TABLE column; legacy MKanbanCard.changeStatus
+  //   :159-171 set_ValueOfColumn + saveEx). The SAME checks and the SAME write as a grid cell commit (editCell): AD field validation, then _writeFieldOp. cb({ok:true}) once the signed group is committed,
+  //   cb({ok:false, error}) on any refusal (not permitted / read-only / AD validation / owner-CAS gate / the model's save rules / not committed); a status column is refused (its document action is the way).
+  function setField(table, id, col, value, cb) {
+    var fin = function (v) { if (typeof cb === 'function') { var c = cb; cb = null; c(v); } };
+    _ensureStore(function () {
+      var key = String(table || '').toLowerCase(), e = entryFor(key);
+      if (!e || !CORE.verbEnabled(e, 'update')) { console.log('§SETFIELD table=' + key + ' col=' + col + ' refused (update not permitted)'); fin({ ok: false, error: 'update not permitted' }); return; }
+      var lc = String(col).toLowerCase();
+      var f = (e.fields || []).filter(function (ff) { return String(ff.col).toLowerCase() === lc; })[0];
+      if (!f || f.readonly || f.type === 'id' || f.type === 'button') { console.log('§SETFIELD table=' + key + ' col=' + col + ' refused (read-only / not a field)'); fin({ ok: false, error: 'read-only / not a field' }); return; }
+      getRecord(key, function (rec) {
+        var orig = assignVals(e, rec || {}), nv = value == null ? '' : String(value);
+        var why = CORE.validateField(STORE, f, nv, orig[f.col], rec || {}, {});
+        if (why) { console.log('§SETFIELD table=' + key + ' id=' + id + ' col=' + f.col + ' REJECT why="' + why + '"'); fin({ ok: false, error: why }); return; }
+        var sent = _writeFieldOp(e, f, orig, nv, id, fin, '§SETFIELD table=' + key + ' id=' + (id == null ? 'null' : id) + ' col=' + f.col + ' "' + orig[f.col] + '"→"' + nv + '" commit=signed-CRUD_UPDATE (same write as the grid cell)', true);
+        if (sent === 'status') { fin({ ok: false, error: 'a status column moves by its document action' }); return; }
+        if (!sent) fin({ ok: true, noop: true });
+      }, id == null ? null : id);
+    });
+  }
   // editCell — P4 (T5) GRID INLINE EDIT, the SINGLE-COLUMN peer of editInline. iDempiere GridView/GridTabRowRenderer
   //   parity: a grid cell is a per-cell WEditor — click → an inline input → commit ONE signed CRUD_UPDATE for {that
   //   col} on that row's pk, the SAME signed write the form uses (buildOp('update')→applyOp→commitCrud→overlay:
@@ -1751,13 +1786,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
             return;
           }
           done = true;
-          var vals = {}; for (var c in orig) vals[c] = orig[c]; vals[f.col] = nv;   // full row, one col overridden
-          var op = CORE.buildOp('update', e, vals, orig, { id: id });
-          var sp = CORE.splitStatusChange(e, op, vals);      // docstatus cell → DOC_ACTION lane, never a column write
-          if (!sp.statusOp && (!sp.fieldOp || !Object.keys(sp.fieldOp.changes).length)) { console.log('§INPLACE-CELL table=' + key + ' col=' + f.col + ' no-op'); done = false; cancel(); return; }
-          console.log('§INPLACE-CELL table=' + key + ' id=' + (id == null ? 'null' : id) + ' col=' + f.col + ' "' + baseline + '"→"' + nv + '" commit=signed-CRUD_UPDATE (row-wise, no modal)');
-          if (sp.statusOp) applyOp(sp.statusOp, e);
-          if (sp.fieldOp) applyOp(sp.fieldOp, e);
+          var sent = _writeFieldOp(e, f, orig, nv, id, null, '§INPLACE-CELL table=' + key + ' id=' + (id == null ? 'null' : id) + ' col=' + f.col + ' "' + baseline + '"→"' + nv + '" commit=signed-CRUD_UPDATE (row-wise, no modal)');
+          if (!sent) { console.log('§INPLACE-CELL table=' + key + ' col=' + f.col + ' no-op'); done = false; cancel(); return; }
           if (typeof opts.onCommit === 'function') opts.onCommit();   // overlay:committed already refolds the grid; this is a host hook
         };
         input.addEventListener('keydown', function (ev) {
@@ -2434,6 +2464,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // dryCrud — the E2 fallback for a CRUD verb (kernel/sql.js absent): log the op, drop a Z dot. The
   // change is NOT persisted (honest dry-run) — getRecord then shows the stale bundle row.
   function dryCrud(op) {
+    _opDone(op, { ok: false, error: 'not committed' });
     _settleSave({ ok: false, reason: 'dry-not-committed' });
     if (op.op_type === 'CRUD_CREATE')      console.log('§CRUD create key=' + op.key + ' (dry) op=CRUD_CREATE fields=' + JSON.stringify(op.fields) + ' ownerGated=' + (op.ownerGated ? 'Y' : 'N') + ' cas=' + (op.cas || '-'));
     else if (op.op_type === 'CRUD_UPDATE') console.log('§CRUD update key=' + op.key + ' field=' + Object.keys(op.changes).join(',') + ' (dry) op=CRUD_UPDATE changes=' + JSON.stringify(op.changes));
@@ -2586,7 +2617,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   }
   // _gateReject — surface a REJECT in the UI: a toast + NO history dot (the write never happened), and the
   // §-log line the witness asserts. Replaces the old silent dry fallback for an ownerGated denial.
+  function _opDone(op, v) { if (op && typeof op._onDone === 'function') { var f = op._onDone; op._onDone = null; try { f(v); } catch (er) { console.log('§CRUD op-done callback error ' + (er && er.message)); } } }   // the caller's verdict, once
   function _gateReject(op, gate) {
+    _opDone(op, { ok: false, error: 'refused: ' + gate.reason });
     _settleSave({ ok: false, reason: 'gate', error: gate.reason });
     console.log('§CRUD-GATE key=' + op.key + ' ownerGated=' + (op.ownerGated ? 'Y' : 'N') + ' verdict=REJECT reason=' + gate.reason);
     var msg = gate.reason === 'owner' ? 'not the owner'
@@ -2786,7 +2819,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   }
   function _commitCrudSealed(op, K, db, done) {
     _modelAfterSave(op, db, function (modelOps, refusal) {
-      if (refusal) { console.log('§MODEL-SAVE-ROLLBACK table=' + op.table + ' op=' + op.op_type + ' nothing sealed: ' + refusal); toast((op.op_type === 'CRUD_DELETE' ? '' : 'Save refused: ') + String(refusal).slice(0, 140)); if (op._onDone) op._onDone({ ok: false, error: refusal }); done(); return; }
+      if (refusal) { console.log('§MODEL-SAVE-ROLLBACK table=' + op.table + ' op=' + op.op_type + ' nothing sealed: ' + refusal); toast((op.op_type === 'CRUD_DELETE' ? '' : 'Save refused: ') + String(refusal).slice(0, 140)); _opDone(op, { ok: false, error: refusal }); done(); return; }
       try {
         var params = { table: op.table, id: op.id == null ? null : op.id };
         if (op.op_type === 'CRUD_UPDATE')      { params.changes = op.changes; if (op.actor != null) params.actor = op.actor; }
@@ -2811,7 +2844,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
           try { global.dispatchEvent(new CustomEvent('overlay:committed',
             { detail: { table: op.table, op_type: op.op_type, id: op.id == null ? null : op.id, createdId: createdId } })); } catch (ev) {}
           _settleSave({ ok: true, op_type: op.op_type, createdId: createdId });
-          if (op._onDone) op._onDone({ ok: true });
+          _opDone(op, { ok: true });
           done();
         }).catch(function (er) { console.warn('§CRUD ' + op.op_type + ' commit error', er && er.message); dryCrud(op); done(); });
       } catch (er) { console.warn('§CRUD ' + op.op_type + ' commit error', er && er.message); dryCrud(op); done(); }
@@ -3121,6 +3154,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
                     create: hostCreate,     // S2/J4: host-callable New — opens the create form directly (ring not fanned) → signed CRUD_CREATE
                     update: hostUpdate, remove: hostDelete, deleteNow: deleteNow,   // S2/J4 full-CRUD: host-callable Edit/Delete on a specific id (ring not fanned) → signed CRUD_UPDATE/DELETE
                     editInline: editInline, createInline: createInline, copyInline: copyInline,   // P2/P3 (W-INPLACE-*): in-place editable form view (no modal, no ✎ Edit) — edit/new/copy
+                    setField: setField,   // bim-compiler prompts/CLI_ERP_IVR.md §38b F3: a field edit with no editor on screen (Kanban card drop), cb(verdict) = editCell's write
                     editCell: editCell,   // P4 (W-INPLACE-GRID-LIVE): row-wise grid cell edit → ONE signed CRUD_UPDATE (GridView parity)
                     previewInline: previewInline,   // §SAVE-PREVIEW (ERP_FRIENDLY_OPS_LENS.md §16): the Save chain up to the commit, nothing committed
                     saveInline: saveInline,   // §GT (W-GRIDTAB-LIVE): onSave0 seam — Save the inline form, report ok/REJECT to the navigating host
