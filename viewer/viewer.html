@@ -134,7 +134,6 @@
 <link rel="preload" as="script" href="schedule_inject.js?v=dc14d395" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="schedule_sync.js?v=cdc8090c" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="schedule_author_ui.js?v=fd0e2d74" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="sfx.js?v=81795eeb" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="gi_still.js?v=f693e7a0" media="(min-device-width: 1024px)">
 <!-- §MANIFEST:END viewer hints -->
 <style>
@@ -1025,7 +1024,6 @@ var _DESK = [
   ['schedule_read_4d.js?v=f8359849'],
   ['info_4d_panel.js?v=ce5e49f4'],
   ['schedule_inject.js?v=dc14d395', 'schedule_sync.js?v=cdc8090c', 'schedule_author_ui.js?v=fd0e2d74'],
-  ['sfx.js?v=81795eeb'],
   ['gi_still.js?v=f693e7a0']
 ];
 var _deskWritten = 0;
@@ -1072,7 +1070,7 @@ function _desk(i) {
 <script src="streaming.js?v=f43b5363" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
 <script src="dlod.js?v=55a1c81e" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
 <script src="lod400_upgrade.js?v=6f9d8745" onerror="console.warn('§LOAD_FAIL lod400_upgrade.js')"></script>
-<script src="panels.js?v=2039a8e6" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
+<script src="panels.js?v=895e17e9" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
 <script src="tools.js?v=822bd85e" onerror="console.warn('§LOAD_FAIL tools.js')"></script>
 <script src="picking.js?v=5d4ad557" onerror="console.warn('§LOAD_FAIL picking.js')"></script>
 <script src="hover_name.js?v=9e09462a" onerror="console.warn('§LOAD_FAIL hover_name.js — hover-name disabled')"></script>
@@ -1242,7 +1240,7 @@ function _desk(i) {
      matter (lazy global lookups, never load-time). -->
 <script>_desk(30)</script>
 <script src="error_reporter.js?v=db166b3b" onerror="console.warn('§LOAD_FAIL error_reporter.js')"></script>
-<script>_desk(31)</script>
+<script src="sfx.js?v=81795eeb" onerror="console.warn('§LOAD_FAIL sfx.js')"></script>
 <!-- HR_BIM_Asset spatial lenses (prompts/RESUME_HR_BIM_ASSET.md §RESUME NEXT#2). ADDITIVE peer module: the
      witnessed engine (hr_bim_asset/*) loads first → self.Hba* globals; hba_lens.js binds it to the scene via
      a MeshPort over A.guidMap and data-gates the two pill icons. Inert (skipped) if any file is absent. -->
@@ -1287,7 +1285,7 @@ function _desk(i) {
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): the viewer joins the shared cross-surface context
      as surface 'viewer' — selection/timeline/identity over the one signed op-log. Opt-in (toggle / ?connect=1). -->
 <script src="connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
-<script src="main.js?v=3c03e621"></script>
+<script src="main.js?v=925e389b"></script>
 <!-- §S8 EDIT→Δ (TM_4D5D_VARIANCE_LANE §S8): ONE pure Δ function + the Viewer's Connect 'identity' subscriber (P3). -->
 <script src="edit_delta.js?v=f11b4da1" onerror="console.warn('§LOAD_FAIL edit_delta.js')"></script>
 <script src="edit_delta_viewer.js?v=0fb6e19f" onerror="console.warn('§LOAD_FAIL edit_delta_viewer.js')"></script>
@@ -1399,6 +1397,6 @@ window.addEventListener('beforeinstallprompt', function(e) {
 </script>
 <!-- §GI_LIVE (2026-09-23): Alt+S bounce still — desktop + WebGPU + three r186 only; elsewhere it logs §GI_STILL_OFF and Alt+S is unchanged -->
 <!-- the last run of the phone gate (no tag of the generator is left in this place: gi_still.js is a desk site; _desk(i) calls are hand-kept) -->
-<script>_desk(32)</script>
+<script>_desk(31)</script>
 </body>
 </html>
