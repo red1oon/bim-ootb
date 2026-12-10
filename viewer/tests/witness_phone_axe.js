@@ -44,6 +44,14 @@
 //   other button equal), (b) the SAVE PILL probe (the phone's Export pill: the baseline phone opens the menu and its Building (.db) row saves; the gated phone has no menu and the pill saves directly: the two saved files hold the same tables and rows),
 //   (c) the LINK probes (`?open=store:<hash>` answers at once on a gated phone instead of waiting for import.js; `?wizard=1&db=<url>` prints §WIZARD_SKIP and starts nothing; no page error either way). The SheetJS wait of the Issue Log step is skipped when excel.js
 //   is not loaded. R2: a bare setup call, the Issue Log button sync, the Export pill's direct save, the link fast-fail.
+// §OWNER-2026-12-11 (KEEP mode, the REVERSE of the gate: section cut + Sound FX / V come BACK on phones, bim-compiler prompts/MOBILE_PERF.md §OWNER-2026-12-11): `node viewer/tests/witness_phone_axe.js --keep`
+//   judges the BRANCH tree (GREEN) and the same tree with the changed files taken from BASE_REF (RED control: origin/main, where both are gated off), on the phone profile, Duplex, service workers blocked, headless:
+//   K1 sfx.js requested + window.__sfx / toggleSfx defined + no §LOAD_FAIL + no page error   K2 the drawer rows `Section Cut` and `Sound FX` are in the phone's Inspect drawer
+//   K3 section: row tap -> A.sectionOn + slider panel shown + clipped materials > 0; slider moved twice -> A.sectionPlane.constant CHANGES each time (values logged as §KEEP_SECTION); axis X button -> normal changes; row tap -> off, 0 clipped
+//   K4 audio: the V key's own route (A._pillRun('audio') = scene.js `'v'` shortcut) and the drawer row each toggle __sfx.isOn() on and off (§SFX_TOGGLE read from the page log)
+//   K5 section_cut.js / grid_scissors.js / civil_sections.js NOT requested (the 2D plan engine and the civil modes stay off a phone)   K6 the added phone weight: bytes of every JS file the phone fetched, branch minus base, == the size of sfx.js
+//   (a real `keydown` v on a phone is dead by scene.js's §5 mobile guard - printed as §KEEP_KEYBOARD, not judged)   RED: K1, K2, K3, K4 must all FAIL on BASE_REF, else the witness cannot fail.
+//   §BOOT_WEIGHT eager_MB before/after = scripts/boot_weight.js on a `git archive` of BASE_REF and on this tree.   VERDICT: §W-PHONE-AXE-KEEP checks=<n> fail=<n> inconclusive=<n> red=<detected|NOT-DETECTED> verdict=PASS|FAIL|INCONCLUSIVE
 // VERDICT: §W-PHONE-AXE group=<g> checks=<n> fail=<n> inconclusive=<n> verdict=PASS|FAIL|INCONCLUSIVE   (PASS allows ONLY the R3 "no deps edge in the group" inconclusive; any other inconclusive = INCONCLUSIVE)
 // Run:  node viewer/tests/witness_phone_axe.js --group rules   (env: GROUP=rules  BASE_REF=<default: the merge-base of HEAD and origin/main, i.e. origin/main once it is merged in>  PW=<playwright path>  PHONE_AXE_LOG=<file>  TIMING_RUNS=5)
 'use strict';
@@ -72,7 +80,7 @@ const median = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; r
 const MAN = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer', 'modules.json'), 'utf8'));
 const GROUP_FILES = Object.entries(MAN.modules).filter(([, v]) => v.phone === false && GROUPS.includes(v.phoneGroup)).map(([f]) => f).sort();
 // the Help-list rows (command palette) that belong to a group: listed by the baseline phone, NOT by the gated phone (a row whose code a phone does not load is not listed), still listed by a desktop
-const GROUP_ROWS = { rules: ['Sanity', 'Egress'], film: ['MaxQ Movie'], filmsound: ['Sound FX'], fourd: ['Time Machine', '4D Window'], still: ['Populate'], section: ['Section Cut'], civil: ['Road standards', 'Road report', 'Earthworks', 'Roadworks'] };
+const GROUP_ROWS = { rules: ['Sanity', 'Egress'], film: ['MaxQ Movie'], filmsound: [], fourd: ['Time Machine', '4D Window'], still: ['Populate'], section: [], civil: ['Road standards', 'Road report', 'Earthworks', 'Roadworks'] };
 // a group with no `setup*` function (fourd): D1 reads the globals KEPT code calls when they exist (the census's §PHONE_BARE names defined in the group's files) — all must be defined when initViewer starts on a desktop
 const GROUP_ENTRIES = { fourd: ['toggleTimeMachine', 'tmGetState', 'tmJumpToElement', 'tmJumpToPhase', 'tmGenerateTimeline', 'tmRefoldSchedule', 'tmResweep', 'ScheduleRead4D', 'ScheduleSync', 'Info4DPanel', 'ScheduleInject'], still: ['SkyOcc', 'SourcedLight', 'ShadowCascade', 'LightZones'],
   import: ['buildImportDBs', 'WizardClassify', 'WizardStoreys', 'WizardOrientation'], export: ['PrintSheet', 'LodIfc', 'LodReader'],
@@ -81,7 +89,7 @@ const ROWS = [].concat(...GROUPS.map(g => GROUP_ROWS[g] || []));
 // ONE mutation per group for the red control R2 (a guard of the group's own step removed): `must` = which phone check has to catch it
 const RED2 = { rules: { file: 'viewer/main.js', from: "if (typeof setupRuleChecklist === 'function') setupRuleChecklist(APP);", to: 'setupRuleChecklist(APP);', must: 'P2', re: /setupRuleChecklist/ },
   film: { file: 'viewer/main.js', from: 'setupHoverName, window.setupCpeRoomTitle,', to: 'setupHoverName, setupCpeRoomTitle,', must: 'P2', re: /setupCpeRoomTitle/ },
-  filmsound: { file: 'viewer/panels.js', from: "key: 'v', pill: false, platform: 'desktop',", to: "key: 'v', pill: false,", must: 'P4', re: /Sound FX/ },
+  filmsound: [],   // §OWNER-2026-12-11: sfx.js is a phone file again (see --keep)
   // fourd: one mutation per hidden control / kept-feature guarantee of WO-5; `must` = the check that has to catch it
   fourd: [{ file: 'viewer/panels.js', from: "key: 't', pill: false, platform: 'desktop',", to: "key: 't', pill: false,", must: 'P4', re: /Time Machine/ },
     { file: 'viewer/find_ask_grammar.js', from: 'var NO_PHONE = window._isMobile ? { schedule_4d: 1 } : {};', to: 'var NO_PHONE = {};', must: 'P4ui', re: /ask/ },
@@ -109,8 +117,7 @@ RED2.civil = [{ file: 'viewer/main.js', from: "if (typeof window.setupRoadStanda
   { file: 'viewer/panels.js', edit: tx => { const n = (tx.match(/platform: 'desktop', civilOnly: true,/g) || []).length; if (n !== 4) throw new Error('R2: expected 4 civil rows with platform desktop, found ' + n); return tx.replace(/platform: 'desktop', civilOnly: true,/g, 'platform: null, civilOnly: true,'); }, must: 'P4civil', re: /road/i },
   { file: 'viewer/panels.js', edit: tx => tx.replace(/platform: 'desktop', civilOnly: true,/g, 'platform: null, civilOnly: true,'), must: 'P4', re: /Road/ }];
 RED2.civil.push({ file: 'viewer/scene.js', from: "'j':  function() { A._pillRun('roadstd'); },", to: "'j':  function() { if (typeof A.toggleRoadStandards === 'function') A.toggleRoadStandards(); },", must: 'P3', re: /SHORTCUT/ });
-RED2.section = [{ file: 'viewer/panels.js', from: "key: 'x', pill: false, platform: 'desktop', icon: I.scissors.svg,", to: "key: 'x', pill: false, icon: I.scissors.svg,", must: 'P4', re: /Section Cut/ },
-  { file: 'viewer/panels.js', from: "key: 'x', pill: false, platform: 'desktop', icon: I.scissors.svg,", to: "key: 'x', pill: false, icon: I.scissors.svg,", must: 'P4ui', re: /section/ }];
+RED2.section = [];   // §OWNER-2026-12-11: the Section Cut / Sound FX rows are KEPT on a phone (panels.js no longer says platform: 'desktop' on them): no hidden control is left to mutate; --keep judges them
 const GROUP_BASE = GROUP_FILES.map(f => path.posix.basename(f));
 const LAZY_BASE = new Set(GROUP_FILES.filter(f => MAN.modules[f].load === 'lazy').map(f => path.posix.basename(f)));   // flagged files an on-demand loader fetches (e.g. cinema_path_editor.js): requested 0 times at boot on every device, nothing to gate
 const isGroupUrl = u => GROUP_BASE.some(b => new RegExp('/' + b.replace(/\./g, '\\.') + '(\\?|$)').test(u));
@@ -662,14 +669,115 @@ function saveSame(b, a) {
   return { state: 'PASS', why: d + nd + (staleSame ? '' : ' | the stale-row case differs: the baseline phone drops a row whose key is not the current light_zones.js hash, the gated phone cannot judge that and carries it (derived cache data, reported)') };
 }
 
+
+// ---- §OWNER-2026-12-11 KEEP mode: section cut + Sound FX (V) on the phone profile
+const KEEP = process.argv.includes('--keep');
+async function keepProbe(browser, port) {
+  const ctx = await browser.newContext(PHONE), page = await ctx.newPage(), cons = [], reqs = [], errs = [], jsBytes = new Map();
+  page.on('console', m => cons.push(m.text())); page.on('request', q => reqs.push(q.url())); page.on('pageerror', e => errs.push(String(e.message).slice(0, 240)));
+  page.on('response', r => { const u = r.url().split('?')[0]; if (/\.js$/.test(u)) r.body().then(b => jsBytes.set(u, b.length)).catch(() => {}); });
+  await page.goto('http://127.0.0.1:' + port + URL_PATH, { waitUntil: 'domcontentloaded' });
+  const r = { cons, reqs, errs, ready: await waitReady(page) };
+  if (!r.ready) { await ctx.close(); return r; }
+  await page.waitForTimeout(1500);
+  const railUp = await page.evaluate(() => { const p = document.getElementById('pill-inspect'); return !!(p && p.offsetWidth); });
+  if (!railUp) { await tapEl(page, '#mobile-trigger'); await page.waitForTimeout(500); }
+  r.inspectTapped = await tapEl(page, '#pill-inspect'); await page.waitForTimeout(1200);   // the Inspect drawer builds its rows when it opens (panels.js _ensure): the REAL taps a phone user makes
+  const reads = () => page.evaluate(() => { const A = window.APP, o = {};
+    const clipped = () => { let n = 0; A.scene.traverse(m => { if (!m.isMesh || !m.material) return; (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => { if (x.clippingPlanes && x.clippingPlanes.length) n++; }); }); return n; };
+    const p = document.getElementById('section-slider-panel'), sl = document.getElementById('section-slider');
+    return { on: A.sectionOn === true, panel: !!(p && p.offsetWidth > 0 && getComputedStyle(p).display !== 'none'), clipped: clipped(), axis: A.sectionAxis, c: A.sectionPlane.constant, min: +sl.min, max: +sl.max,
+      val: document.getElementById('section-val').textContent, normal: A.sectionPlane.normal.toArray().join(','), localClipping: A.renderer.localClippingEnabled === true }; });
+  const setSlider = async frac => { await page.evaluate(f => { const sl = document.getElementById('section-slider'); sl.value = String(+sl.min + (+sl.max - +sl.min) * f); sl.dispatchEvent(new Event('input', { bubbles: true })); }, frac); await page.waitForTimeout(300); return reads(); };
+  r.o = await page.evaluate(() => { const A = window.APP, o = {};
+    o.sfx = { obj: typeof window.__sfx, toggleFn: typeof window.toggleSfx };
+    const dp = document.getElementById('inspect-drawer-panel'), srow = dp && dp.querySelector('#drawer-row-section'), arow = document.getElementById('drawer-row-audio');
+    o.rows = { section: !!srow, sectionVisible: !!(srow && srow.offsetWidth > 0), audio: !!arow, inspectDrawer: !!dp };
+    return o; }).catch(e => ({ err: String(e && e.message).slice(0, 200) }));
+  if (r.o && !r.o.err) {
+    const sec = r.o.section = { tapped: false };
+    if (r.o.rows.sectionVisible) {
+      sec.s0 = await reads(); sec.tapped = await tapEl(page, '#inspect-drawer-panel #drawer-row-section'); await page.waitForTimeout(1000);   // a real touch on the Section Cut row
+      sec.on = await reads(); sec.mid = await setSlider(0.5); sec.quarter = await setSlider(0.25);
+      const bx = await page.evaluate(() => { const b = document.getElementById('sec-axis-x'); if (b) b.click(); return !!b; }); await page.waitForTimeout(500); sec.axisX = await reads(); sec.axisBtn = bx;
+      sec.closeTapped = await tapEl(page, '#section-slider-panel .panel-toggle'); await page.waitForTimeout(800);   // the panel's own × (the phone's way off)
+      sec.off = await reads(); }
+    // the V key's own route (scene.js 'v' -> A._pillRun('audio')), then the drawer row (a real tap on the Palette drawer's row when it is on screen, else its click)
+    r.o.audio = await page.evaluate(async () => { const A = window.APP, sleep = ms => new Promise(x => setTimeout(x, ms)), arow = document.getElementById('drawer-row-audio'), au = { row: !!arow, pillRun: typeof A._pillRun };
+      if (window.__sfx && typeof A._pillRun === 'function') {
+        au.s0 = window.__sfx.isOn(); A._pillRun('audio'); await sleep(250); au.vOn = window.__sfx.isOn(); A._pillRun('audio'); await sleep(250); au.vOff = window.__sfx.isOn();
+        if (arow) { arow.click(); await sleep(250); au.rowOn = window.__sfx.isOn(); arow.click(); await sleep(250); au.rowOff = window.__sfx.isOn(); } }
+      return au; }).catch(e => ({ err: String(e && e.message).slice(0, 120) }));
+  }
+  // a real key on a phone: scene.js §5 guard returns before any shortcut (informational, not judged)
+  r.keyboard = await page.evaluate(async () => { if (!window.__sfx) return { sfx: false }; const b = window.__sfx.isOn(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true })); await new Promise(x => setTimeout(x, 300)); const a = window.__sfx.isOn(); if (a !== b) window.toggleSfx(); return { before: b, after: a, isMobile: window._isMobile === true }; }).catch(e => ({ err: String(e.message).slice(0, 80) }));
+  await sleep(300);
+  r.jsMap = new Map(jsBytes); r.jsBytes = [...jsBytes.values()].reduce((a, b) => a + b, 0); r.jsFiles = jsBytes.size;
+  await ctx.close();
+  return r;
+}
+/** the claims, read from one probe: [{id, state, why}] */
+function keepJudge(r) {
+  const L = [], add = (id, ok, why) => L.push({ id, state: ok === null ? 'INCONCLUSIVE' : ok ? 'PASS' : 'FAIL', why });
+  const asked = re => r.reqs.filter(u => re.test(u.split('?')[0]));
+  if (!r.ready || !r.o || r.o.err) { for (const id of ['K1', 'K2', 'K3', 'K4']) add(id, null, 'the page did not become ready / the probe threw: ' + JSON.stringify(r.o && r.o.err)); }
+  else {
+    const o = r.o, sf = asked(/\/sfx\.js$/).length, lf = r.cons.filter(t => /§LOAD_FAIL/.test(t));
+    add('K1', sf >= 1 && o.sfx.obj === 'object' && o.sfx.toggleFn === 'function' && !lf.length && !r.errs.length, `sfx.js requests=${sf} __sfx=${o.sfx.obj} toggleSfx=${o.sfx.toggleFn} load_fail=${lf.length} page_errors=${r.errs.length}${r.errs.length ? ' ' + r.errs[0] : ''}`);
+    add('K2', o.rows.section && o.rows.sectionVisible && o.rows.audio, `phone drawers: Inspect drawer open=${o.rows.inspectDrawer} Section Cut row=${o.rows.section}; Palette drawer Sound FX row=${o.rows.audio}`);
+    const s = o.section;
+    if (!s.tapped) add('K3', false, 'no Section Cut row to tap on the phone (nothing could be switched on)');
+    else {
+      const on = s.on, c0 = on.c, c1 = s.mid.c, c2 = s.quarter.c;
+      const ok = !s.s0.on && on.on && on.panel && on.clipped > 0 && c1 !== c0 && c2 !== c1 && c2 !== c0 && s.axisX.axis === 'X' && s.axisX.normal !== s.quarter.normal && s.closeTapped && !s.off.on && !s.off.panel && s.off.clipped === 0 && !s.off.localClipping;
+      add('K3', ok, `before: on=${s.s0.on}; tap row -> on=${on.on} panel=${on.panel} clipped=${on.clipped} axis=${on.axis} range=[${on.min},${on.max}] constant ${c0} -> ${c1} (${s.mid.val}) -> ${c2} (${s.quarter.val}) | axis X: normal ${s.quarter.normal} -> ${s.axisX.normal} constant ${s.axisX.c} | x tap -> on=${s.off.on} panel=${s.off.panel} clipped=${s.off.clipped} localClipping=${s.off.localClipping}`);
+      L.push({ id: 'K3-log', state: 'INFO', why: `§KEEP_SECTION constant_on=${c0} constant_mid=${c1} constant_quarter=${c2} min=${on.min} max=${on.max} clipped_on=${on.clipped} clipped_off=${s.off.clipped}` }); }
+    const a = o.audio, tog = r.cons.filter(t => /^§SFX_TOGGLE/.test(t)).map(t => (/on=(\w+)/.exec(t) || [])[1]);
+    if (a.pillRun !== 'function' || a.s0 === undefined) add('K4', false, `no audio to toggle: __sfx=${o.sfx.obj} _pillRun=${a.pillRun} row=${a.row}`);
+    else add('K4', a.s0 === false && a.vOn === true && a.vOff === false && a.row && a.rowOn === true && a.rowOff === false && tog.join(',') === 'true,false,true,false', `isOn start=${a.s0}; V route -> ${a.vOn} -> ${a.vOff}; drawer row -> ${a.rowOn} -> ${a.rowOff}; §SFX_TOGGLE on= ${tog.join(',')}`);
+    L.push({ id: 'K4-log', state: 'INFO', why: `§KEEP_AUDIO ${r.cons.filter(t => /^§SFX_TOGGLE/.test(t)).join(' | ')}` });
+    L.push({ id: 'KBD', state: 'INFO', why: `§KEEP_KEYBOARD a real keydown 'v' on the phone profile: ${JSON.stringify(r.keyboard)} (scene.js §5 mobile guard; the V route is the drawer row / A._pillRun('audio'))` });
+  }
+  const off = asked(/\/(section_cut|grid_scissors|civil_sections)\.js$/);
+  add('K5', off.length === 0, `requests for section_cut.js / grid_scissors.js / civil_sections.js: ${off.length}`);
+  return L;
+}
+function bootWeightOf(root) { const o = cp.execFileSync('node', [path.join(ROOT, 'scripts', 'boot_weight.js')].concat(root ? ['--root', root] : []), { cwd: ROOT, maxBuffer: 1 << 26 }).toString(); return o.split('\n').find(l => l.indexOf('§BOOT_WEIGHT eager_bytes=') === 0) || ''; }
+async function runKeep() {
+  const bw = l => ({ eager: +(/eager_bytes=(\d+)/.exec(l) || [])[1], mb: +(/eager_MB=([\d.]+)/.exec(l) || [])[1], fetch: +(/boot_fetch_bytes=(\d+)/.exec(l) || [])[1], fmb: +(/boot_fetch_MB=([\d.]+)/.exec(l) || [])[1] });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'keep_base_')); cp.execSync(`git archive ${BASE_REF} viewer common erp modeller scripts hr_bim_asset | tar -x -C ${tmp}`, { cwd: ROOT, maxBuffer: 1 << 28 });
+  const before = bootWeightOf(tmp), after = bootWeightOf(null); fs.rmSync(tmp, { recursive: true, force: true });
+  const B = bw(before), Z = bw(after), sfxB = fs.statSync(path.join(ROOT, 'viewer/sfx.js')).size, bref = git(['rev-parse', '--short', BASE_REF]).toString().trim();
+  S(`§BOOT_WEIGHT before(${bref}) eager_bytes=${B.eager} eager_MB=${B.mb} boot_fetch_MB=${B.fmb}`);
+  S(`§BOOT_WEIGHT after(branch) eager_bytes=${Z.eager} eager_MB=${Z.mb} boot_fetch_MB=${Z.fmb}`);
+  S(`§BOOT_WEIGHT_DELTA eager_bytes=${Z.eager - B.eager} eager_MB ${B.mb} -> ${Z.mb} boot_fetch_MB ${B.fmb} -> ${Z.fmb} sfx.js_bytes=${sfxB}`);
+  const br = await serve(null), bs = await serve(overlayBase), browser = await chromium.launch(LAUNCH);
+  let G, R;
+  try { G = await keepProbe(browser, br.port); R = await keepProbe(browser, bs.port); } finally { await browser.close(); br.srv.close(); bs.srv.close(); }
+  const gl = keepJudge(G), rl = keepJudge(R);
+  gl.forEach(c => S(`§W-PHONE-AXE-KEEP GREEN ${c.id} ${c.state} ${c.why}`)); rl.forEach(c => S(`§W-PHONE-AXE-KEEP RED(${bref}) ${c.id} ${c.state} ${c.why}`));
+  const norm = X => new Map([...X.jsMap].map(([u, n]) => [u.replace(/^https?:\/\/[^/]+\//, ''), n])), GM = norm(G), RM = norm(R);
+  const only = (X, Y) => [...X.keys()].filter(u => !Y.has(u)), added = only(GM, RM), gone = only(RM, GM);
+  S(`§KEEP_PHONE_JS branch_files=${G.jsFiles} base_files=${R.jsFiles} only_on_branch=[${added.join(',')}] only_on_base=[${gone.join(',')}] (a file that only one run fetched at all = a lazy load that raced the probe, not the gate) sfx.js_bytes=${sfxB}`);
+  const judged = gl.filter(c => c.state !== 'INFO');
+  judged.push({ id: 'K6', state: added.includes('viewer/sfx.js') && Math.abs(Z.eager - B.eager - sfxB) < 1024 ? 'PASS' : 'FAIL', why: `the JS files the phone fetched on the branch and not on the base include viewer/sfx.js (${sfxB} bytes); boot_weight eager delta=${Z.eager - B.eager} bytes = ${((Z.eager - B.eager) / 1048576).toFixed(3)} MB (within 1 KB of sfx.js: the rest is the changed panels.js / viewer.html); only_on_branch=${added.length} only_on_base=${gone.length} file(s) listed above` });
+  S(`§W-PHONE-AXE-KEEP GREEN K6 ${judged[judged.length - 1].state} ${judged[judged.length - 1].why}`);
+  const fail = judged.filter(c => c.state === 'FAIL').length, inc = judged.filter(c => c.state === 'INCONCLUSIVE').length;
+  const redIds = ['K1', 'K2', 'K3', 'K4'], redFail = redIds.filter(id => (rl.find(c => c.id === id) || {}).state === 'FAIL'), red = redFail.length === redIds.length ? 'detected' : redFail.length ? 'PARTIAL(' + redFail.join(',') + ')' : 'NOT-DETECTED';
+  const verdict = fail ? 'FAIL' : inc || red !== 'detected' ? 'INCONCLUSIVE' : 'PASS';
+  S(`§W-PHONE-AXE-KEEP checks=${judged.length} fail=${fail} inconclusive=${inc} red=${red} red_failed_on_base=${redFail.join(',') || '-'} verdict=${verdict}`);
+  fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(verdict === 'PASS' ? 0 : 1);
+}
+
 (async () => {
+  if (KEEP) return runKeep();
   S(`§PHONE_AXE_GROUP group=${GROUP} files=${GROUP_FILES.length} ${GROUP_FILES.join(',')} base_ref=${BASE_REF} base=${git(['rev-parse', '--short', BASE_REF]).toString().trim()} changed_vs_base=${changed.length}`);
   if (!GROUP_FILES.length) { S(`§W-PHONE-AXE group=${GROUP} checks=0 fail=0 inconclusive=1 verdict=INCONCLUSIVE (no module flagged for this group)`); fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(1); }
   const br = await serve(null), bs = await serve(overlayBase), bd = await serve(overlayBase, 15), bd3 = await serve(overlayBase, 3), bd40 = await serve(overlayBase, 40), bj2 = await serve(overlayBase, 2, true), bj6 = await serve(overlayBase, 6, true), browser = await chromium.launch(LAUNCH);
   const FOURD = GROUPS.includes('fourd'), STILL = GROUPS.includes('still'), GRID2D = GROUPS.includes('grid2d'), SECTION = GROUPS.includes('section'), CIVIL = GROUPS.includes('civil'), IMPORT = GROUPS.includes('import'), EXPORT = GROUPS.includes('export'), RENDERLEG = STILL || GRID2D || SECTION || CIVIL || IMPORT || EXPORT, XRAY = GRID2D || SECTION || CIVIL || IMPORT || EXPORT, TWOD = GRID2D || SECTION;
   const PUSH = GROUPS.some(g => !['rules', 'film', 'filmsound'].includes(g));   // the Find "› ERP" push (a kept phone feature) is judged for every group after WO-4
   if (FOURD) { UIGONE.rail.push('pill-sched4d'); UIGONE.drawer.push('drawer-row-tm'); UIGONE.exportRows.push('schedule'); UIGONE.ask0.push('schedule_4d'); UIGONE.askSched.push('schedule_4d'); UIGONE.settings.push('Time Machine', '4D Window'); }
-  if (SECTION) { UIGONE.drawer.push('drawer-row-section'); UIGONE.settings.push('Section Cut'); }
+  // §OWNER-2026-12-11: the Section Cut drawer row is KEPT on a phone (judged by --keep K2/K3); the `section` group (section_cut.js, grid_scissors.js: the 2D plan engine) hides no control any more
   const UIPROBE = FOURD || SECTION; let saveA = null; const saveBase = async () => saveA || (saveA = await runSaveLeg(browser, bs.port, null)); let fourdA = null; const fourdBase = async () => fourdA || (fourdA = await runFourdUi(browser, bs.port));
   let issueA = null, pillA = null, linkA = {}; const issueBase = async () => issueA || (issueA = await runIssueUi(browser, bs.port)), pillBase = async () => pillA || (pillA = await runPillSave(browser, bs.port)), linkBase = async k => linkA[k] || (linkA[k] = await runLinkProbe(browser, bs.port, k));
   let civilA = null; const civilBase = async () => civilA || (civilA = await runCivilUi(browser, bs.port)); let basePhone = null; const rowsBaseline = async () => basePhone || (basePhone = await run(browser, bs.port, { phone: true, palette: true, effects: true, render: RENDERLEG, xray: XRAY, civilCall: CIVIL }));
