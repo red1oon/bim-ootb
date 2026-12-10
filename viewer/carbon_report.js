@@ -1,4 +1,4 @@
-// carbon_report.js — the 6D whole-life carbon section of boq_charts.html (bim-compiler prompts/EU_COMPLIANCE_STATEMENTS.md §5.3 step 4
+// carbon_report.js — the 6D embodied carbon section of boq_charts.html (bim-compiler prompts/EU_COMPLIANCE_STATEMENTS.md §5.3 step 4
 // — Witness: W-6D-WLC). The user loads the ÖKOBAUDAT pack (the official CSV, unmodified) -> carbon_pack.js checks it -> this file
 // opens the building's meshes (the extracted DB, else its _library.db / _geo.db), runs carbon_6d.js and shows: totals per EN 15978
 // module group, what is not computed, by material (with the conversion and the ÖKOBAUDAT dataset), by discipline / storey,
@@ -21,7 +21,7 @@
   function mount(el) {
     el.innerHTML =
       '<div class="chart-box full" style="max-width:1400px;margin-top:16px">' +
-      '<h2>' + esc(T('c6d_title', null, '6D — Whole-life carbon (EN 15978 modules), indicative')) + '</h2>' +
+      '<h2>' + esc(T('c6d_title', null, '6D — Embodied carbon (EN 15978 stages), indicative')) + '</h2>' +
       '<div style="font-size:12px;color:#aaa;line-height:1.5">' +
       esc(T('c6d_intro', null, 'Carbon factors come from ÖKOBAUDAT, the German federal database, loaded by you as a separate pack (the official CSV file, unmodified). Download it free, then load it here. It stays on this device.')) +
       ' <a href="https://oekobaudat.de/en/service/downloads.html" target="_blank" rel="noopener" style="color:#4fc3f7">' + esc(T('c6d_get_pack', null, 'Get the pack (ÖKOBAUDAT 2024-III, CSV with a period as decimal separator)')) + '</a></div>' +
@@ -104,7 +104,7 @@
       [esc(T('c6d_cv_nogeo', null, 'No mesh: not computed')), C.no_geometry],
       [esc(T('c6d_cv_inc', null, 'Computed')), '<b>' + C.included + '</b>']]);
     h += '<p style="font-size:11px;color:#aaa;margin-top:6px">' + esc(T('c6d_caveat', null,
-      'Indicative, not a certified LCA. Volume is the element\'s closed mesh. The model records ONE material per element — for a layered wall or slab that is its first layer, counted over the whole volume until layers are extracted. Reinforcement steel is not included in concrete.')) + '</p>';
+      'Indicative, not a certified LCA. Volume is the element\'s closed mesh. The model records ONE material per element — for a layered wall or slab that is its first layer, counted over the whole volume until layers are extracted. Reinforcement steel is not included in concrete. Operational energy and water (B6, B7) need an energy model and are not computed: this is the embodied part of whole-life carbon.')) + '</p>';
     var byEl = {}; res.lines.forEach(function (l) { if (l.module.charAt(0) === 'D') return; byEl[l.guid] = (byEl[l.guid] || 0) + l.kgco2e; });
     h += '<h2>' + esc(T('c6d_drill', null, 'Element drill-down')) + '</h2>' + Object.keys(Tt.byCategory).map(function (c) {
       var rows = res.elements.filter(function (e) { return e.status === 'included' && e.category === c; }).map(function (e) {

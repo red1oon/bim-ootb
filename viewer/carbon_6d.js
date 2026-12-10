@@ -1,4 +1,4 @@
-// carbon_6d.js — 6D whole-life carbon per EN 15978 module (bim-compiler prompts/EU_COMPLIANCE_STATEMENTS.md §5.3 — Witness: W-6D-WLC).
+// carbon_6d.js — 6D embodied carbon per EN 15978 stage (the embodied part of whole-life carbon; B6/B7 operational are not computed) (bim-compiler prompts/EU_COMPLIANCE_STATEMENTS.md §5.3 — Witness: W-6D-WLC).
 // Replaces bim-compiler scripts/nD_engine.py run_6d_carbon (one factor per IFC class with an assumed spec, ICE v3) for this purpose.
 // Per element: material (carbon_map.json rung) -> REAL volume from the mesh (mesh_volume.js fromBlobs, never a bounding box)
 // -> × the pack's kgCO2e per m3 for every module the dataset declares (carbon_pack.js). Pure: no DOM / THREE / sql.js.

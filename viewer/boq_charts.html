@@ -45,7 +45,7 @@
 <div class="toolbar">
   <button onclick="save5D()" data-trl-title="ui_tt_export_5d" title="5D — Cost Excel">&#128202; 5D</button>
   <button onclick="save4D()" data-trl-title="ui_tt_export_4d" title="4D — Schedule Excel">&#128197; 4D</button>
-  <button onclick="document.getElementById('carbon6d').scrollIntoView({behavior:'smooth'})" data-trl-title="ui_tt_6d" title="6D — Whole-life carbon">&#127757; 6D</button>
+  <button onclick="document.getElementById('carbon6d').scrollIntoView({behavior:'smooth'})" data-trl-title="ui_tt_6d" title="6D — Embodied carbon">&#127757; 6D</button>
   <button id="mep-btn" onclick="openMepReport()" data-trl-title="ui_tt_mep_boq" title="MEP Bill of Quantities">&#128295; MEP</button>
   <button onclick="toggleTheme()" data-trl-title="ui_tt_theme" title="Light/Dark">&#9788;</button>
   <button onclick="copyPageUrl(this)" data-trl-title="ui_tt_copy_link" title="Copy shareable link">&#128203;</button>
@@ -54,7 +54,7 @@
 </div>
 <div class="charts" id="charts"></div>
 <div id="status"></div>
-<!-- 6D whole-life carbon (bim-compiler prompts/EU_COMPLIANCE_STATEMENTS.md §5.3): carbon_report.js mounts here -->
+<!-- 6D embodied carbon (bim-compiler prompts/EU_COMPLIANCE_STATEMENTS.md §5.3): carbon_report.js mounts here -->
 <div id="carbon6d"></div>
 
 <!-- §MANIFEST:BEGIN viewer tags (script tags here are written by scripts/gen_manifest.js from viewer/modules.json; comments are yours) -->
@@ -77,8 +77,8 @@
 <script src="export_4d.js?v=297d2694"></script>
 <script src="mesh_volume.js?v=e60f9378"></script>
 <script src="carbon_pack.js?v=0d4e777c"></script>
-<script src="carbon_6d.js?v=310f3dbb"></script>
-<script src="carbon_report.js?v=7cdec42b"></script>
+<script src="carbon_6d.js?v=f2f0d48f"></script>
+<script src="carbon_report.js?v=ee45ade9"></script>
 <!-- §MANIFEST:END viewer tags -->
 
 <script>
