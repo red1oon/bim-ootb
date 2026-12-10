@@ -4,6 +4,7 @@
 // module group, what is not computed, by material (with the conversion and the ÖKOBAUDAT dataset), by discipline / storey,
 // the coverage, a per-element drill-down, the source line, and a 6D Excel export. Nothing leaves the device.
 // Self-mounts on window 'load' into #carbon6d, reading the page globals DB_URL / fetchDbBuffer / initSqlJs (boq_charts.html).
+/* global fetchDbBuffer, BLD */   // boq_charts.html's own page globals (its inline script), read at run time only
 (function () {
   var MAP_URL = 'carbon_map.json?v=cbc90787';
   var state = { map: null, pack: null, res: null, facts: null };
