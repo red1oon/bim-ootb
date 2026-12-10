@@ -2,6 +2,7 @@
 // volumeOf(verticesF32, facesU32) -> {vol, closed}   vol = |sum a.(b x c)| / 6 (signed-tetrahedron sum, Float64), raw blob coordinates.
 //   closed = after welding xyz rounded to 5 decimals, every non-degenerate edge is used by exactly 2 triangles, in opposite directions
 //   (consistently oriented: the condition under which the signed sum IS the enclosed volume). Never a bounding box.
+// fromBlobs(vBlob, fBlob) -> {vol, closed} | null   one element's sql.js blobs -> volumeOf (null = no usable geometry).
 // derive(exec, guidSql, guidParams) -> {vol, n, closed, open, missing}   exec(sql, params) returns the sql.js shape [{columns, values}].
 //   Blob layout (viewer/vertex_weld.js): component_geometries.vertices Float32 xyz, faces Uint32 index triples; element_instances(guid, geometry_hash).
 //   vol sums the CLOSED meshes only; the caller (BimDecoder.formatDerived) refuses when any mesh is open and states the missing ones.
@@ -39,6 +40,12 @@
     if (!x || !x.byteLength) return null;
     return x.byteOffset % 4 ? new Uint8Array(x) : x;
   }
+  // fromBlobs(verticesBlob, facesBlob) -> {vol, closed} | null (null = no usable geometry). The ONE blob->volume path: derive()
+  // and the 6D carbon step (carbon_6d.js, bim-compiler prompts/EU_COMPLIANCE_STATEMENTS.md §5.3) both go through it.
+  function fromBlobs(vBlob, fBlob) {
+    var vb = _f32(_blob(vBlob)), fb = _u32(_blob(fBlob));
+    return vb && fb ? volumeOf(vb, fb) : null;
+  }
   function derive(exec, guidSql, guidParams) {
     var r = exec('SELECT m.guid, i.geometry_hash, g.vertices, g.faces FROM (' + guidSql + ') m ' +
       'LEFT JOIN element_instances i ON i.guid = m.guid LEFT JOIN component_geometries g ON g.geometry_hash = i.geometry_hash', guidParams || []);
@@ -46,8 +53,7 @@
     for (var j = 0; j < rows.length; j++) {
       var h = rows[j][1], res = h != null ? memo.get(h) : undefined;
       if (res === undefined) {
-        var vb = _f32(_blob(rows[j][2])), fb = _u32(_blob(rows[j][3]));
-        res = vb && fb ? volumeOf(vb, fb) : null;
+        res = fromBlobs(rows[j][2], rows[j][3]);
         if (h != null) memo.set(h, res);
       }
       if (!res) out.missing++;
@@ -56,7 +62,7 @@
     }
     return out;
   }
-  var api = { volumeOf: volumeOf, derive: derive };
+  var api = { volumeOf: volumeOf, fromBlobs: fromBlobs, derive: derive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.BimMeshVolume = api;
 })(typeof window !== 'undefined' ? window : null);

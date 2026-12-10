@@ -1,5 +1,5 @@
 {
- "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1974", "depsDeclared": true,
+ "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1978", "depsDeclared": true,
  "depsReview": {"by":"coordinator, delegated by the owner 2026-12-09 (\"Rest you advice\"): the 39 erp/ modules' deps == erp/modules.json's reviewed deps (checked one by one); inout_confirm.js + site_progress.js unchanged since the owner's 2026-11-20 review","on":"2026-12-09","tool":"05c9c674bf41cc8a7541512aa36401f1158c1bc96bc7781394b545567286bab9"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -112,6 +112,10 @@
   "viewer/bom_walker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/bonsai_kernel.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/build_fresh.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/ALTC_FOUNDATION.md","phone":false,"phoneGroup":"film"},
+  "viewer/carbon_6d.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/EU_COMPLIANCE_STATEMENTS.md"},
+  "viewer/carbon_map.json": {"load":"lazy","lazyGroup":"viewer/carbon_report.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
+  "viewer/carbon_pack.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/EU_COMPLIANCE_STATEMENTS.md"},
+  "viewer/carbon_report.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["viewer/carbon_6d.js","viewer/carbon_pack.js","viewer/locale_loader.js","viewer/mesh_volume.js"],"notDeps":[],"owner":"prompts/EU_COMPLIANCE_STATEMENTS.md"},
   "viewer/chainage_grid.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/settings_editor.js","viewer/loader.js","viewer/speed_zones.js"],"notDeps":[],"owner":"prompts/CIVIL_HIGHWAY_JELAPANG.md","phone":false,"phoneGroup":"civil"},
   "viewer/cinema_maxq.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/PHOTOREAL_STILL_RENDER.md","phone":false,"phoneGroup":"film"},
   "viewer/cinema_path_editor.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/cpe_walk.js","viewer/cpe_xr.js","viewer/loader.js","viewer/main.js","viewer/panels.js","viewer/tm_lifecycle_api.js","viewer/universal_history.js"],"notDeps":[],"owner":"prompts/CINEMA_PATH_EDITOR.md","phone":false,"phoneGroup":"film"},
@@ -338,7 +342,7 @@
   "viewer/sun_path.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/GEOREF_SUNPATH_COMPASS.md"},
   "viewer/support_sweep.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/schedule_gate.js"],"notDeps":[],"owner":"prompts/SCRIPT_LENGTH_REFACTOR_SEAMS.md","phone":false,"phoneGroup":"fourd"},
   "viewer/surface_r10.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/PHOTOREAL_STILL_RENDER.md"},
-  "viewer/sw.js": {"load":"lazy","lazyGroup":"viewer/viewer.html","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/MODELLER_ONE_FRAME.md","prompts/BIMDOC_OPEN_FILE_STORE.md","prompts/CLI_ERP_IVR.md","prompts/VIEWER_ELEMENT_PARTS.md","prompts/NLP_DECODER_GUARD.md","prompts/NLP_GUIDED_CATEGORIES.md"]},
+  "viewer/sw.js": {"load":"lazy","lazyGroup":"viewer/viewer.html","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/MODELLER_ONE_FRAME.md","prompts/BIMDOC_OPEN_FILE_STORE.md","prompts/CLI_ERP_IVR.md","prompts/VIEWER_ELEMENT_PARTS.md","prompts/NLP_DECODER_GUARD.md","prompts/NLP_GUIDED_CATEGORIES.md","prompts/EU_COMPLIANCE_STATEMENTS.md"]},
   "viewer/tag_lit.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/loader.js"],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
   "viewer/task_arrival.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MOBILE_PERF.md"},
   "viewer/task_form.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MOBILE_PERF.md"},
@@ -423,9 +427,16 @@
    {"kind":"tag","as":"schedule_read_4d.js"},
    {"kind":"tag","as":"export_5d.js"},
    {"kind":"tag","as":"export_4d.js"},
+   {"kind":"tag","as":"mesh_volume.js"},
+   {"kind":"tag","as":"carbon_pack.js"},
+   {"kind":"tag","as":"carbon_6d.js"},
+   {"kind":"tag","as":"carbon_report.js"},
    {"kind":"tag","as":"../common/i18n/lang_choice.js"},
    {"kind":"tag","as":"locale_loader.js"},
    {"kind":"inline","as":"sw.js","pin":true}
+  ],
+  "viewer/carbon_report.js": [
+   {"kind":"lazy","as":"carbon_map.json"}
   ],
   "viewer/chainage_grid.js": [
    {"kind":"lazy","as":"std_values.json"},
