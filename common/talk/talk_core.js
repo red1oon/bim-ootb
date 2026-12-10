@@ -84,6 +84,7 @@
       function capWords(t) { var w = String(t).split(/\s+/); return w.length <= SAY_MAX ? t : w.slice(0, SAY_MAX).join(' ').replace(/[,;:]$/, '') + '.'; }
   function sayOf(t) {   // ONE short sentence for a reply turn, from the turn's own fields (no new fact, no new number); null = nothing to say
     if (!t) return null; var s = null; if (t.kind === 'reset') return 'Starting over.';
+    if (t.kind === 'here') return t.sentence || null;   // Item 4b (NLP_GUIDED_CATEGORIES.md): a WHAT'S HERE offer turn = the data's own lines + the next question, said WHOLE (a 20-word cap would cut the question off)
     if (t.kind === 'answer') s = t.sentence || firstClause(t.text);
     else if (t.kind === 'refusal') s = "I can't answer that." + (t.alts && t.alts.length ? ' Try ' + t.alts.slice(0, 2).join(', or ') + '.' : '');
     else if (t.kind === 'action' || t.kind === 'branch' || t.kind === 'close') s = firstClause(t.text);
