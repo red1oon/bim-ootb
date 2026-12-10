@@ -4726,7 +4726,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var matched = modeSel.value === 'M';
       // headers: DocStatus IN ('CO','CL') AND the direction's DocBaseType filter — both from the Java's own
       // INNER JOIN C_DocType (…) clause, applied after the tip fold so a freshly-Completed doc qualifies.
-      var hdrBase = _baseRows('SELECT * FROM ' + dir.doc);
+      // Match.java:371-372 tableLoad: the list SQL goes through MRole.addAccessSQL(…, "hdr", …) — the header's client + the role's org access. The page's ONE
+      //   addAccessSQL (_tabAccessClauses, the grid's own) applies; lines are reached only through a kept header. FINANCIALS_GROUNDING §MATCHSCOPE-SPEC, W-MATCHSCOPE.
+      var hdrAcc = (window.MATCHSCOPE_BREAK ? [] : _tabAccessClauses(dir.doc));
+      var hdrBase = _baseRows('SELECT * FROM ' + dir.doc + (hdrAcc.length ? ' WHERE ' + hdrAcc.join(' AND ') : ''));
+      console.log('§MATCHSCOPE dir=' + key + ' table=' + dir.doc + ' access=' + JSON.stringify(hdrAcc.join(' AND ') || 'none') + ' baseHeaders=' + hdrBase.length);
       _foldTable(dir.doc, dir.docPk, hdrBase, true, function (hdrs) {
         var dtBase = {};
         _sqlRows('SELECT c_doctype_id, docbasetype FROM c_doctype').forEach(function (d) { dtBase[String(d.c_doctype_id)] = d.docbasetype; });
