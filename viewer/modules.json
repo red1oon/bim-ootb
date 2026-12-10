@@ -1,5 +1,5 @@
 {
- "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1967", "depsDeclared": true,
+ "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1970", "depsDeclared": true,
  "depsReview": {"by":"coordinator, delegated by the owner 2026-12-09 (\"Rest you advice\"): the 39 erp/ modules' deps == erp/modules.json's reviewed deps (checked one by one); inout_confirm.js + site_progress.js unchanged since the owner's 2026-11-20 review","on":"2026-12-09","tool":"05c9c674bf41cc8a7541512aa36401f1158c1bc96bc7781394b545567286bab9"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -221,6 +221,7 @@
   "viewer/hba_payslip.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/hba_tenancy.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/helpers.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/loader.js"],"notDeps":[],"owner":""},
+  "viewer/here_offers.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
   "viewer/hover_name.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/config.js","viewer/edit_delta_viewer.js","viewer/loader.js","viewer/schedule_read_4d.js"],"notDeps":[],"owner":"prompts/Viewer/HOVER_NAME.md"},
   "viewer/hud_cue.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/loader.js"],"notDeps":[],"owner":"prompts/HUD_GLASSES_CUES.md"},
   "viewer/ifc_export_shared.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/lod/lod_ifc.js","modeller/lod/lod_reader.js","viewer/locale_loader.js"],"notDeps":[],"owner":"prompts/VIEWER_IFC_EXPORT_BY_DISCIPLINE.md","phone":false,"phoneGroup":"export"},
@@ -363,7 +364,7 @@
   "viewer/wh_walk.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["erp/ad_docfsm.js","erp/bigdecimal.js","erp/erp_engine.js","erp/inout_confirm.js","erp/kernel_ops.js","erp/pos_core.js","viewer/anchor_read.js","viewer/config.js","viewer/loader.js","viewer/locale_loader.js","viewer/main.js","viewer/panels.js","viewer/sfx.js","viewer/wh_route.js"],"notDeps":[],"owner":""},
   "viewer/whatif.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/bigdecimal.js"],"uses":["erp/kernel_ops.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"fourd"},
   "viewer/whatif_panel.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/locale_loader.js","viewer/main.js","viewer/proj_order_state.js","viewer/whatif.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"fourd"},
-  "viewer/whats_here.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/hud_cue.js"],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
+  "viewer/whats_here.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/here_offers.js","viewer/hud_cue.js","viewer/locale_loader.js","viewer/proj_order_state.js"],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
   "viewer/wind_flip.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/PHOTOREAL_STILL_RENDER.md"},
   "viewer/wing_2d.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/kernel_ops.js","modeller/dxf_export_ui.js","viewer/dxf_sheet_view.js","viewer/loader.js","viewer/universal_history.js"],"notDeps":[],"owner":"prompts/DXF2BIM_FOUNDATION_LANE.md","phone":false,"phoneGroup":"grid2d"},
   "viewer/wizard.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/main.js","viewer/provisional_totals.js","viewer/wizard_classify.js","viewer/wizard_orientation.js","viewer/wizard_storeys.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"import"},
@@ -382,6 +383,7 @@
   "viewer/viewer.html#inline2": {"deps":[],"uses":["viewer/config.js"],"notDeps":[]},
   "viewer/viewer.html#inline21": {"deps":["viewer/rates.js"],"uses":[],"notDeps":[]},
   "viewer/viewer.html#inline38": {"deps":[],"uses":["viewer/locale_loader.js"],"notDeps":[]},
+  "viewer/viewer.html#inline39": {"deps":[],"uses":["viewer/locale_loader.js"],"notDeps":[]},
   "viewer/viewer.html#inline40": {"deps":[],"uses":["viewer/locale_loader.js"],"notDeps":[]}
  },
  "order": {
@@ -524,6 +526,7 @@
    {"kind":"lazy","as":"anchor_read.js"},
    {"kind":"lazy","as":"tag_lit.js"},
    {"kind":"lazy","as":"hud_cue.js"},
+   {"kind":"lazy","as":"here_offers.js"},
    {"kind":"lazy","as":"whats_here.js"},
    {"kind":"lazy","as":"hud_cue.js"},
    {"kind":"lazy","as":"clash_reply.js"},
@@ -1033,6 +1036,7 @@
   "go_there.js",
   "anchor_read.js",
   "tag_lit.js",
+  "here_offers.js",
   "whats_here.js",
   "hud_cue.js",
   "panel_controls_port.js",
