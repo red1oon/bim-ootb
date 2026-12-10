@@ -9,7 +9,7 @@
 //   AnchorRead.nfcWrite(id)         program a tag with an id the model knows (a bin's locator id, a signpost's GUID).
 //   AnchorRead.reader(name, adapter) an external reader (UHF RFID); adapter.start(feed) calls feed(id). adapter.simulated = true marks a POC stand-in in every line it causes.
 //   AnchorRead.stop()               stops every reader this module started.
-//   setupAnchorRead(A) -> A.anchorInput(raw, via): hand the id to the walk that is open — a pick walk first, then a site mission's current task, then walk there (a signpost), else none.
+//   setupAnchorRead(A) -> A.anchorInput(raw, via): hand the id to the walk that is open — a pick walk first, then a site mission's current task, then walk there (a signpost), else WHAT'S HERE (go_there.js hereAnchor, item 4a), else none.
 //     A tag element's own id (BIMTAG_*, item 3b) is first resolved to the element it marks (its BIMOOTB_Tag.Marks row).
 (function () {
   'use strict';
@@ -94,6 +94,8 @@
       if (window.WHWalk && typeof window.WHWalk.isOpen === 'function' && window.WHWalk.isOpen() && window.WHWalk.scanInput) { to = 'pick'; ok = window.WHWalk.scanInput(id, via) === true; }
       else if (typeof A.missionAnchor === 'function' && A.missionAnchor.active && A.missionAnchor.active()) { to = 'mission'; ok = A.missionAnchor(id, via) === true; }
       else if (typeof A.walkThereAnchor === 'function' && A.walkThereAnchor.active && A.walkThereAnchor.active()) { to = 'walk'; ok = A.walkThereAnchor(id, via) === true; }   // item 3a: a signpost on the walk-there route
+      else if (typeof A.hereAnchor === 'function') { to = 'here'; ok = A.hereAnchor(id, via) === true; }   // item 4a: no walk open — where am I + what is here (viewer/go_there.js)
+      else if (typeof A.lazy === 'function') { to = 'here'; ok = null; A.lazy('gothere').then(function () { if (typeof A.hereAnchor === 'function') A.hereAnchor(id, via); }).catch(function (e) { log('§ANCHOR_IN here load failed ' + (e && e.message)); }); }   // the site shard loads on that first scan
       log('§ANCHOR_IN via=' + via + ' to=' + to + ' ok=' + ok + ' len=' + id.length + (tag ? ' tag=1' : '') + (simulated ? ' simulated=true' : ''));
       return ok;
     };
