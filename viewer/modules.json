@@ -1,5 +1,5 @@
 {
- "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1978", "depsDeclared": true,
+ "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1979", "depsDeclared": true,
  "depsReview": {"by":"coordinator, delegated by the owner 2026-12-09 (\"Rest you advice\"): the 39 erp/ modules' deps == erp/modules.json's reviewed deps (checked one by one); inout_confirm.js + site_progress.js unchanged since the owner's 2026-11-20 review","on":"2026-12-09","tool":"05c9c674bf41cc8a7541512aa36401f1158c1bc96bc7781394b545567286bab9"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -323,7 +323,7 @@
   "viewer/schedule_sync.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/schedule_author.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"fourd"},
   "viewer/section_cut.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/kernel_ops.js","viewer/main.js","viewer/universal_history.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"section"},
   "viewer/semantic_enrichment.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
-  "viewer/sfx.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/settings_editor.js","viewer/loader.js","viewer/main.js"],"notDeps":[],"owner":"prompts/VIEWER_SFX_AUDIO.md","phone":false,"phoneGroup":"filmsound"},
+  "viewer/sfx.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/settings_editor.js","viewer/loader.js","viewer/main.js"],"notDeps":[],"owner":"prompts/VIEWER_SFX_AUDIO.md"},
   "viewer/shadow_cascade.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/PHOTOREAL_STILL_RENDER.md","phone":false,"phoneGroup":"still"},
   "viewer/share.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/tm_lifecycle_api.js"],"notDeps":[],"owner":""},
   "viewer/shim_bonds.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/schedule_gate.js"],"notDeps":[],"owner":"prompts/4D_MODEL_INTEGRITY.md","phone":false,"phoneGroup":"fourd"},
@@ -387,6 +387,7 @@
   "viewer/viewer.html#inline0": {"deps":[],"uses":["viewer/main.js"],"notDeps":[]},
   "viewer/viewer.html#inline2": {"deps":[],"uses":["viewer/config.js"],"notDeps":[]},
   "viewer/viewer.html#inline21": {"deps":["viewer/rates.js"],"uses":[],"notDeps":[]},
+  "viewer/viewer.html#inline37": {"deps":[],"uses":["viewer/locale_loader.js"],"notDeps":[]},
   "viewer/viewer.html#inline38": {"deps":[],"uses":["viewer/locale_loader.js"],"notDeps":[]},
   "viewer/viewer.html#inline39": {"deps":[],"uses":["viewer/locale_loader.js"],"notDeps":[]},
   "viewer/viewer.html#inline40": {"deps":[],"uses":["viewer/locale_loader.js"],"notDeps":[]}
@@ -707,7 +708,6 @@
    {"kind":"hint","as":"schedule_inject.js"},
    {"kind":"hint","as":"schedule_sync.js"},
    {"kind":"hint","as":"schedule_author_ui.js"},
-   {"kind":"hint","as":"sfx.js"},
    {"kind":"hint","as":"gi_still.js"},
    {"kind":"tag","as":"config.js","onerror":"console.warn('§LOAD_FAIL config.js')"},
    {"kind":"desk","as":"sky_occlusion.js"},
@@ -826,7 +826,6 @@
    {"kind":"desk","as":"schedule_inject.js"},
    {"kind":"desk","as":"schedule_sync.js"},
    {"kind":"desk","as":"schedule_author_ui.js"},
-   {"kind":"desk","as":"sfx.js"},
    {"kind":"desk","as":"gi_still.js"},
    {"kind":"tag","as":"light_law.js","onerror":"console.warn('§LOAD_FAIL light_law.js — §LIGHT_LAW_MODULE values missing')"},
    {"kind":"tag","as":"loader.js"},
@@ -938,6 +937,7 @@
    {"kind":"tag","as":"info_class_help.js","onerror":"console.warn('§LOAD_FAIL info_class_help.js')"},
    {"kind":"tag","as":"schedule_author.js","onerror":"console.warn('§LOAD_FAIL schedule_author.js')"},
    {"kind":"tag","as":"error_reporter.js","onerror":"console.warn('§LOAD_FAIL error_reporter.js')"},
+   {"kind":"tag","as":"sfx.js","onerror":"console.warn('§LOAD_FAIL sfx.js')"},
    {"kind":"tag","as":"../hr_bim_asset/watermark.js","onerror":"console.warn('§LOAD_FAIL hr watermark.js')"},
    {"kind":"tag","as":"../hr_bim_asset/models.js","onerror":"console.warn('§LOAD_FAIL hr models.js')"},
    {"kind":"tag","as":"../hr_bim_asset/binding.js","onerror":"console.warn('§LOAD_FAIL hr binding.js')"},

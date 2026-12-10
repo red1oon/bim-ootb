@@ -1796,7 +1796,7 @@ function setupPanels(A) {
           });
         },
         children: [ { name: 'Task name + start→finish beside the picked element' }, { name: 'Trade + float, critical-path marker' }, { name: 'One extra line on hover' }, { name: 'No schedule yet? Tap to generate one on the fly' } ] },
-      { id: 'section', consequence: 'safe',    name: 'Section Cut',     key: 'x', pill: false, platform: 'desktop', icon: I.scissors.svg,   // MOBILE_PERF WO-7: the section cut + scissors are office tools (owner 2026-11-28) and section_cut.js / grid_scissors.js are not loaded on a phone — the drawer / rail / Help list / Pill Icons skip a platform:'desktop' row (the same rule as 'tm' above)
+      { id: 'section', consequence: 'safe',    name: 'Section Cut',     key: 'x', pill: false, icon: I.scissors.svg,   // MOBILE_PERF §OWNER-2026-12-11: the 3D cut (tools.js toggleSection + #section-slider-panel) is back on a phone — owner: "not heavy". section_cut.js / grid_scissors.js are the 2D plan engine and stay off a phone (grid2d)
         fn: function() { if (A.toggleSection) A.toggleSection(); }, isActive: function() { return !!A.sectionOn; },
         children: [ { name: 'Y axis (vertical)' }, { name: 'X axis (lateral)' }, { name: 'Z axis (depth)' }, { name: 'Slider 0–100%' }, { name: 'Bookmarks' } ] },
       // PILL_DRAWER_REORGANIZATION.md §1 Visual FX — absorbed into the Palette (sunglass) panel.
@@ -1866,7 +1866,7 @@ function setupPanels(A) {
             location.href = '../index.html';
           }
         } },
-      { id: 'audio', consequence: 'safe',      name: 'Sound FX',        key: 'v', pill: false, platform: 'desktop',   // MOBILE_PERF WO-4: sfx.js is not loaded on a phone — same gate as Sanity / Egress / gi-preview
+      { id: 'audio', consequence: 'safe',      name: 'Sound FX',        key: 'v', pill: false,   // MOBILE_PERF §OWNER-2026-12-11: sfx.js loads on a phone again (owner: "not heavy")
         icon: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
         fn: function() { if (typeof window.toggleSfx === 'function') window.toggleSfx(); },
         isActive: function() { return !!(window.__sfx && window.__sfx.isOn()); },

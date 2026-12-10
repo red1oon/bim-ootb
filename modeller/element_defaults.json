@@ -652,7 +652,9 @@
    "unit": "text",
    "kind": "guess",
    "basis": "a builder or catalogue whose habits fill what its drawings leave out; empty = none (@DEFAULT=building.style,<maker>)",
-   "options": [],
+   "options": [
+    "Bien-Zenker"
+   ],
    "used_by": "dxf2defaults (selects the layered defaults, §D118)"
   },
   "synth.column.belowgrade.size": {
@@ -1357,7 +1359,12 @@
     "about": "prefabricated timber frame (Fertighaus): no value is evidenced as prefab-specific yet (§D118.4), so it carries none"
    }
   ],
-  "style": []
+  "style": [
+   {
+    "value": "Bien-Zenker",
+    "about": "the Bien-Zenker catalogue (a German prefab house maker): its own plans print the opening sizes it builds"
+   }
+  ]
  },
  "layered": [
   {
@@ -1367,7 +1374,7 @@
     "country": "Germany",
     "use": "dwelling"
    },
-   "basis": "German single-family house: the pitch the maker's own catalogue prints most often - Hartl Haus house pages, 63 of 72 houses print it: 22 deg x34, 24 x7, 25 x5, 38 x5, 35 x4, 20 x3, 30 x2 (flat roofs 2 deg x3). One maker, so a convention of that catalogue, not a norm; used only when no gable or section gives the slope",
+   "basis": "German single-family house: the pitch two makers' own catalogues print most often - Hartl Haus house pages, 63 of 72 houses print it: 22 deg x34, 24 x7, 25 x5, 38 x5, 35 x4, 20 x3, 30 x2 (flat roofs 2 deg x3); Bien-Zenker house pages, 20 of 31 houses have a Satteldach: 22 deg x8, 25 x5, 5 x5, 14 x2. Two makers agree on the mode, a regional convention, not a norm; used only when no gable or section gives the slope",
    "kind": "measured",
    "n": 2,
    "sources": [
@@ -1498,6 +1505,19 @@
    "sources": [
     "TNAU poultry house construction"
    ]
+  },
+  {
+   "key": "door.height",
+   "value": 2.21,
+   "when": {
+    "style": "Bien-Zenker"
+   },
+   "basis": "Bien-Zenker: every door size its plans print is 221 or 222 cm high - 17 of 60 doors on 7 catalogue plans print one (221 x15, 222 x2), and its full-height openings print 220-222 cm on 32 of 35 labels. One maker's habit, used only when the plan gives the door no height",
+   "kind": "measured",
+   "n": 1,
+   "sources": [
+    "Bien-Zenker catalogue"
+   ]
   }
  ],
  "sources": [
@@ -1514,7 +1534,7 @@
   {
    "label": "Bien-Zenker catalogue",
    "url": "https://www.bien-zenker.de/haeuser/",
-   "confidence": "medium for that catalogue: Dachneigung printed on the house pages, 22 deg is the mode on 8 of 20 Satteldach pages (PDF2BIM_VECTOR_PROBE.md §82.0b), one maker"
+   "confidence": "medium for that catalogue: Dachneigung printed on the house pages, 22 deg is the mode on 8 of 20 Satteldach pages (PDF2BIM_VECTOR_PROBE.md §82.0b); its plans print door sizes 221 / 222 cm high (17 of 60 doors on 7 plans, DXF2BIM_ARCHITECT_REVIEW.md §D118 phase 3); one maker"
   },
   {
    "label": "bau.de forum",
