@@ -7,7 +7,7 @@ public reference for checking the result yourself.
 
 | Sheet | Content |
 |---|---|
-| `plan_eg.dxf` | ground floor (EG): walls, doors, windows, stair, terrace glazing, dimensions |
+| `plan_eg.dxf` | ground floor (EG): walls, doors, windows, stair, terrace glazing, dimensions. Five openings carry `@KIND=..,inferred`: their door / window kind is the reader's inference, not printed on the drawing (the garage back door; the two 3.01 m south and the 1.51 m east full-height windows, by the German ground-floor window-door convention; the 0.50 m side light beside the entrance door). The 2D panel lists them in one yellow row, each with **Keep** and **Make it a door / window** |
 | `plan_og.dxf` | upper floor (OG): walls, doors, windows, sanitary fixtures, the open void over the hall (*Luftraum*) and its guard wall |
 | `elev_N/E/S/W.dxf` | the four elevations: wall heights, glazing, levels. Window heights are measured on the scanned elevations (upper-floor windows 1.26 m, sill 1.02 m printed). Three windows whose height could not be measured (the two ground-floor corner windows, not visible on any elevation, and one upper-floor west window) are not drawn there: the plan states their printed sill and no height, so the Modeller fills the height from the house type's default (1.20 m) as a yellow row. The garage's south opening is drawn to its floor on the elevation: it is a back door (1.01 x 2.275 m), drawn as a default (yellow layer `A-DOOR-DFLT`) because the drawing does not state its kind or swing |
 | `roof.dxf` | roof plan: outline with the measured eave overhang, ridge, pitch 22° |

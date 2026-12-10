@@ -55,7 +55,7 @@ const vol = b => (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]);
     check('L2', 'a member made 0.1 m taller is not merged into its line (never a stretched body)', !still && alone, `line=${mg.length} members, raised=${raised} in_a_line_after=${still} its_own_body=${alone}`); }
   const named = T.cuts.filter(c => c.params.slide.filling), fillIx = new Set(named.map(c => c.params.slide.fillingIdx));
   check('L3', 'every cut whose void holds one fill names it (distinct fills)', named.length > 0 && fillIx.size === named.length, `cuts=${T.cuts.length} naming_a_fill=${named.length} distinct_fills=${fillIx.size} fills=${T.fills.length}`);
-  if (BASE) { const sh = path.join(process.env.HOME, 'Videos/dxf2bim_film_work/why/cli/marked');
+  if (BASE) { const sh = process.env.SHED_MARKED_DIR || process.env.SHED_MARKED || path.join(process.env.HOME, 'Videos/dxf2bim_film_work/why/cli/marked');   // §L61 A
     if (fs.existsSync(sh)) { const F = fs.readdirSync(sh).filter(x => /\.dxf$/i.test(x)).map(n => ({ name: n, text: fs.readFileSync(path.join(sh, n), 'utf8') })), a = N.I.gate(N.I.readSheets(F), {}), b = BASE.I.gate(BASE.I.readSheets(F), {});
       check('L6', 'the shed (structure path) gates the same as BASE', JSON.stringify(a.refused) === JSON.stringify(b.refused) && a.set === b.set, `set=${a.set} refused=${a.refused.length}`); }
     else say('INCONCLUSIVE L6 | the marked shed set is absent'); }
