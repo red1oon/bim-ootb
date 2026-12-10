@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ⚠ DO NOT REMOVE — W-L59 (prompts/DXF2BIM_MODELLER_LANE.md §L59, superseding §L58's handle form; BIMCompiler PDF2BIM_VECTOR_PROBE.md §82.2 (b)/(c)). Read the log after every run; exit code is not evidence.
+// ⚠ DO NOT REMOVE — W-L59 (prompts/DXF2BIM_MODELLER_LANE.md §L59, superseding §L58's handle form; K1 / K2 heights under §L60's falsifier; BIMCompiler PDF2BIM_VECTOR_PROBE.md §82.2 (b)/(c)). Read the log after every run; exit code is not evidence.
 // THE ISSUES THIS PROVES OR DISPROVES (§L58 REVIEW): (1) A-DOOR-DFLT meant both "kind inferred" (a scan) and "operation not stated" (a std2d export, the IFC states the kind),
 // so an IFC door was offered "Make it a window"; (2) the switch keyed on an entity number a re-emitted sheet renumbers. Now the kind is a POSITIONAL marking at the
 // opening, @KIND=door|window[,inferred]: only an inferred one is a yellow row, a stated one wins, and it survives renumbering.
@@ -34,7 +34,9 @@ ok('K0 not vacuous: the sample garage door carries @KIND=door,inferred inside it
   'mark=' + (km ? km[1] + ',' + km[2] : 'none') + ' door=' + (dA ? dA.params.handle + ' ' + dA.params.kind + ' ' + dA.params.kind_source : 'none') + ' rows=' + rowA.length + ' items=' + JSON.stringify(rowA[0] && rowA[0].detail.items));
 const base = blk(A);
 // K1 the user states window at the same point
-const B = run(t => addAt(t, '@KIND=window', KX, KY)), wB = ops(B, 'after').find(o => near(o, GX));
+// §L60: K1 / K2 judge the §L58 DEFAULT path, so they run with DXF_NO_KIND_EVIDENCE=1 (W-L60 judges the evidence path)
+const NOEV = { DXF_NO_KIND_EVIDENCE: '1' };
+const B = run(t => addAt(t, '@KIND=window', KX, KY), NOEV), wB = ops(B, 'after').find(o => near(o, GX));
 const hdB = adv(B, 'GAP:heights_defaulted').map(x => x.detail.setting);
 ok('K1 @KIND=window (stated) at the inferred point: a window in the same gap (x ' + GX + '..' + r6(GX + 1.01) + '), sill ' + WS + ' / height ' + WH + ' default, no kind_inferred row, blocking as before',
   !!wB && wB.params.kind === 'window' && wB.params.kind_source === 'stated' && r6(wB.params.bbox[2]) === r6(GX + 1.01) && r6(wB.params.sill) === WS && r6(wB.params.height) === WH && !adv(B, 'GAP:kind_inferred').length && hdB.includes('window.sill') && hdB.includes('window.height') && blk(B) === base,
@@ -43,7 +45,7 @@ const F = run(t => addAt(t, '@KIND=window', KX, KY), { DXF_NO_KIND: '1' });
 ok('K1-F DXF_NO_KIND=1: @KIND is MARK:malformed', /MARK:malformed/.test(JSON.stringify(F.refused || [])), JSON.stringify(F.refused || null).slice(0, 140));
 // K2 window -> door at a garage window's centre
 const win = ops(A, 'before').find(o => o.params.kind === 'window' && o.params.bbox && o.params.bbox[2] < -4 && o.params.bbox[1] < -11.5), Wb = win.params.bbox;
-const C = run(t => addAt(t, '@KIND=door', r6((Wb[0] + Wb[2]) / 2 * 1000), r6((Wb[1] + Wb[3]) / 2 * 1000))), dC = ops(C, 'after').find(o => o.params.handle === win.params.handle);
+const C = run(t => addAt(t, '@KIND=door', r6((Wb[0] + Wb[2]) / 2 * 1000), r6((Wb[1] + Wb[3]) / 2 * 1000)), NOEV), dC = ops(C, 'after').find(o => o.params.handle === win.params.handle);
 ok('K2 @KIND=door at the garage window: a door ' + win.params.width + ' wide, hinge at the gap start on the inside face, door.height ' + DH + ' default',
   !!dC && dC.params.kind === 'door' && r6(dC.params.hinge[0]) === r6(Wb[0]) && r6(dC.params.hinge[1]) === r6(Wb[3]) && r6(dC.params.height) === DH && dC.params.height_source === 'default',
   dC ? 'hinge=' + dC.params.hinge + ' swing=' + dC.params.swing_start_deg + '..' + dC.params.swing_end_deg + ' h=' + dC.params.height : 'missing');
