@@ -100,7 +100,29 @@
     } };
   }
 
-  var API = { stopWork: stopWork, SHELL: SHELL, connect: connect, connectOffer: connectOffer, issueOffers: issueOffers, binOffers: binOffers, glassesOf: glassesOf, dateWords: dateWords, stated: stated };
+  // ── Item 6 (CONSTRUCTION CHAIN C4 / C5). el = the scanned element { guid, cls, storey, name }; file = the loaded mission file (its materials = HQ's A.projectFigures lines). The figure is the mission's own:
+  //   a material whose cls == el.cls, and only on a storey of the mission's own tasks (its scope). -> { m, text } | null. Nothing is computed here beyond planned - issued.
+  function materialFigure(el, file, msg, mut) {
+    if (!el || !el.cls || !file || !file.mission) return null; var T = mk(msg), mats = file.mission.materials || [], tasks = file.tasks || [];
+    var inScope = mut === 'figureAnyStorey' || tasks.some(function (t) { return String(t.storey) === String(el.storey); }); if (!inScope) return null;
+    var m = mats.filter(function (x) { return x && x.cls === el.cls && isFinite(+x.planned); })[0]; if (!m) return null;
+    var u = String(m.uom || '').toLowerCase();
+    return { m: m, text: T('here_figure', { n: clip(m.name, 50), p: qtyWords(m.planned), i: qtyWords(m.issued), u: u }, '{n}: {p} {u} planned, {i} issued.').replace(/\s+/g, ' ') };
+  }
+  // "Is a part missing here?" — only where materialFigure found a figure. yes -> the report (pick:false) + the pick offer ONLY when planned - issued > 0; its yes -> the same ref, pick:true.
+  //   report(o) is the page's outbox hand-off; the offer only builds the payload (pure).
+  function missingOffer(fig, el, file, msg, at) {
+    if (!fig || !fig.m || !el || !el.guid) return null; var T = mk(msg), m = fig.m, open = +(+m.planned - +m.issued).toFixed(4), u = String(m.uom || '').toLowerCase(), ref = at || '';
+    var base = { v: 1, kind: 'missing-part', mission: file.mission.id, ref: ref, guid: el.guid, element: stated(el.name) ? nameWords(el.name) : el.guid, project: file.mission.project, product: m.id, name: m.name, uom: m.uom || '',
+      planned: +m.planned, issued: +m.issued, as_of: file.mission.figures_as_of || null };
+    function rep(pick) { var r = {}; Object.keys(base).forEach(function (k) { r[k] = base[k]; }); r.pick = pick; return r; }
+    return { key: 'missing', ask: T('here_offer_missing', null, 'Is a part missing here?'), yes: function () {
+      var kids = open > 0 ? [{ key: 'missing-pick', ask: T('here_offer_missing_pick', { q: qtyWords(open), u: u, n: clip(m.name, 50) }, 'Do you want to request the missing part? {q} {u} of {n} not yet issued.').replace(/\s+/g, ' '),
+        yes: function () { return { say: T('here_requested', null, 'Requested.'), offers: [], report: rep(true) }; } }] : [];
+      return { say: T('here_noted', null, 'Noted for the office.'), offers: kids, report: rep(false) }; } };
+  }
+
+  var API = { materialFigure: materialFigure, missingOffer: missingOffer, stopWork: stopWork, SHELL: SHELL, connect: connect, connectOffer: connectOffer, issueOffers: issueOffers, binOffers: binOffers, glassesOf: glassesOf, dateWords: dateWords, stated: stated };
   if (root) root.HereOffers = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : null);

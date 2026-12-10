@@ -480,6 +480,15 @@ function setupIssues(A) {
           } catch (e) { console.log('§PICK_REPORT_APPLY_ERR request=' + (rep && rep.request) + ' ' + (e && e.message)); res.pickup_err = (res.pickup_err || 0) + 1; continue; }
           seen[x.d.kid + '/' + x.d.id] = 1; res.fresh++; continue;
         }
+        if (rep && rep.kind === 'missing-part') {   // CONSTRUCTION CHAIN C5 (prompts/NLP_GUIDED_CATEGORIES.md "Item 6"): "Is a part missing here?" -> ONE Site Task Request on the project (+ the pick of the shortfall on pick:true)
+          if (window._caps && window._caps.phone) { res.deferred = (res.deferred || 0) + 1; continue; }
+          try {
+            await A.lazy('missionproc'); await A.lazy('pickmodel');
+            var mp = await A.applyMissingPart(rep, { kid: x.d.kid });
+            if (mp.refused) res.refused.push({ kid: x.d.kid, id: x.d.id, reason: 'missing part: ' + mp.refused }); else res.reports = (res.reports || 0) + 1;
+          } catch (e) { console.log('§MISSING_PART_APPLY_ERR ref=' + (rep && rep.ref) + ' ' + (e && e.message)); res.pickup_err = (res.pickup_err || 0) + 1; continue; }
+          seen[x.d.kid + '/' + x.d.id] = 1; res.fresh++; continue;
+        }
         if (rep && (rep.kind === 'task-report' || (rep.v === 1 && rep.kind == null && rep.task && rep.mission && (rep.outcome === 'done' || rep.outcome === 'cannot')))) {   // WO-15: a step report from a phone's mission
           if (window._caps && window._caps.phone) { res.deferred = (res.deferred || 0) + 1; continue; }
           try {

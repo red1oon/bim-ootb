@@ -4347,4 +4347,24 @@ CPM은 드래그로 생긴 날짜를 읽기만 하며 날짜를 바꾸지 않습
   <value column="MsgText" original="RFID gate reader · simulated">RFID gate reader · simulated</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001302" trl="N">
+  <value column="MsgText" original="{n}: {p} {u} planned, {i} issued.">{n}: {p} {u} planned, {i} issued.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001303" trl="N">
+  <value column="MsgText" original="Is a part missing here?">Is a part missing here?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001304" trl="N">
+  <value column="MsgText" original="Do you want to request the missing part? {q} {u} of {n} not yet issued.">Do you want to request the missing part? {q} {u} of {n} not yet issued.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001305" trl="N">
+  <value column="MsgText" original="Noted for the office.">Noted for the office.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001306" trl="N">
+  <value column="MsgText" original="Requested.">Requested.</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

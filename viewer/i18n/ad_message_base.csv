@@ -1092,3 +1092,8 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001299,disc_word_fp,fire protection,I
 1001300,sim_nfc_tap,NFC tap · simulated,I
 1001301,sim_rfid_gate,RFID gate reader · simulated,I
+1001302,here_figure,"{n}: {p} {u} planned, {i} issued.",I
+1001303,here_offer_missing,Is a part missing here?,I
+1001304,here_offer_missing_pick,Do you want to request the missing part? {q} {u} of {n} not yet issued.,I
+1001305,here_noted,Noted for the office.,I
+1001306,here_requested,Requested.,I

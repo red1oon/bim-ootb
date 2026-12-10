@@ -272,15 +272,14 @@
 
       // the file
       var dbPath = String(A.DB_URL || '').split('?')[0].split('/').pop(), vTag = String(proj.description || '').indexOf(VPFX) === 0 ? String(proj.description).slice(VPFX.length) : null;
-      var materials = rows(db, "SELECT DISTINCT p.m_product_uu AS uu, p.m_product_id AS id, p.name AS name, u.uomsymbol AS sym, u.name AS uname FROM c_projectline l JOIN m_product p ON p.m_product_id = l.m_product_id LEFT JOIN c_uom u ON u.c_uom_id = p.c_uom_id " +
-        "WHERE l.c_project_id = ? AND l.isactive = 'Y' AND l.m_product_id IS NOT NULL ORDER BY p.name, p.m_product_id", [projectId]).map(function (x) { return { id: x.uu || ('P' + x.id), name: x.name, uom: x.sym || x.uname || '' }; });
+      var FIG = await A.projectFigures(projectId), materials = FIG.lines;   // Item 6 (C4): the "Material used" list IS the project's figures (one owner, A.projectFigures)
       log('§MISSION_PREPARE_LISTS resolutions=' + resolutions.length + ' materials=' + materials.length + ' checklists=' + work.filter(function (w) { return w.checklist.length; }).length + ' of ' + work.length + ' prepared-candidate requests');
       // one file per group (role). id: M-<project uu> when the batch is ONE group (as before), else M-<project uu>-role<AD_Role_ID> (a Request with no role: -norole). `role` = the AD_Role's name, absent for no role.
       var baseId = 'M-' + (proj.c_project_uu || ('P' + proj.c_project_id)), missions = [];
       groups.forEach(function (g) {
         var role = g.role_id == null ? null : (rows(db, 'SELECT name FROM ad_role WHERE ad_role_id=?', [g.role_id])[0] || {}).name || null;
         var meta = { id: groups.length === 1 ? baseId : baseId + '-' + (g.role_id == null ? 'norole' : 'role' + g.role_id), name: 'Site mission — ' + (proj.value || proj.name || proj.c_project_id),
-          project: String(proj.value || proj.c_project_id), model: { db: dbPath, version: vTag }, materials: materials };
+          project: String(proj.value || proj.c_project_id), model: { db: dbPath, version: vTag }, materials: materials, figures_as_of: FIG.as_of };
         if (role) meta.role = role;
         var file = { v: 1, mission: meta, types: g.types, tasks: g.tasks };
         var ids = g.prepared.slice(), uus = ids.map(function (id) { var q = tr('SELECT r_request_uu AS uu FROM r_request WHERE r_request_id=?', [id])[0]; return q && q.uu ? q.uu : ('R' + id); });
@@ -823,6 +822,61 @@
       log('§PICK_APPLY request=' + q.r_request_id + ' project=' + pj.value + ' picks=' + out.picks + ' updates=' + out.applied + ' dup=' + out.dup + ' issued=' + (out.issued || 0) + ' status=' + out.status);
       return out;
     }
+
+    // ══ CONSTRUCTION CHAIN C4 / C5 (prompts/NLP_GUIDED_CATEGORIES.md "Item 6"; witness viewer/tests/witness_construction_chain.js C4 / C5) ═══════════════════════════════════════════════════════════════
+    // projectFigures(projectId) -> { as_of, lines:[{ id, name, uom, cls?, planned, issued }] } — the ONE owner of a project's material figures: planned = SUM(C_ProjectLine.PlannedQty) per product, issued = SUM of
+    //   the COMPLETED C_ProjectIssue rows per product (the records, never the plan), cls = the IfcClass of a rate-file product (Value CIDB-<IfcClass>: the file's own key). Ordered by name (the form's list order).
+    A.projectFigures = async function (projectId) {
+      await kernelDb(); await ledger();
+      var lines = tr("SELECT p.m_product_uu AS uu, p.m_product_id AS id, p.value AS value, p.name AS name, u.uomsymbol AS sym, u.name AS uname, SUM(l.plannedqty) AS planned FROM c_projectline l JOIN m_product p ON p.m_product_id = l.m_product_id LEFT JOIN c_uom u ON u.c_uom_id = p.c_uom_id " +
+        "WHERE l.c_project_id = ? AND l.isactive = 'Y' AND l.m_product_id IS NOT NULL GROUP BY p.m_product_id ORDER BY p.name, p.m_product_id", [projectId]).map(function (x) {
+        var iss = Number((tr("SELECT COALESCE(SUM(movementqty), 0) AS q FROM c_projectissue WHERE c_project_id = ? AND m_product_id = ? AND docstatus = 'CO' AND isactive = 'Y'", [projectId, x.id])[0] || {}).q || 0);
+        var o = { id: x.uu || ('P' + x.id), name: x.name, uom: x.sym || x.uname || '', planned: Number(x.planned || 0), issued: iss }, m = /^CIDB-(Ifc\w+)$/.exec(String(x.value || ''));
+        if (m) o.cls = m[1]; return o; });
+      var d = new Date(), asOf = d.getFullYear() + '-' + _two(d.getMonth() + 1) + '-' + _two(d.getDate());
+      log('§PROJECT_FIGURES project=' + projectId + ' lines=' + lines.length + ' with_class=' + lines.filter(function (l) { return l.cls; }).length + ' issued_any=' + lines.filter(function (l) { return l.issued > 0; }).length + ' as_of=' + asOf);
+      return { as_of: asOf, lines: lines };
+    };
+    // applyMissingPart(report, { kid }) -> { ok, request, created, pick:<mission id|'deferred'|null>, qty, dup } | { refused }   report = { v:1, kind:'missing-part', mission, ref, guid, element, project, product,
+    //   name, uom, planned, issued, as_of, pick:boolean, at }. ONE Site Task Request per ref (Reported; C_Project_ID + M_Product_ID; its UU from the report key, so a second Get finds it), ONE Update naming the
+    //   element GUID + the phone's figures. pick:true -> the project's pick of that product (prepareProjectPickMission: qty = the records' planned - issued) + ONE Update "Pick requested: …".
+    A.applyMissingPart = async function (rep, o) {
+      o = o || {}; var out = { ok: false, request: null, created: false, pick: null, qty: null, dup: 0 };
+      function refuse(why) { out.refused = why; log('§MISSING_PART_REFUSED ref=' + (rep && rep.ref) + ' why=' + why); return out; }
+      if (!rep || rep.kind !== 'missing-part' || typeof rep.ref !== 'string' || !GUID_LINE.test(String(rep.guid || ''))) return refuse('not a missing-part report');
+      var db = await kernelDb(); await ledger(); var G = await _RL.guard(); if (!G.ok) return refuse(G.why);
+      var ST = await siteTask(db), pj = tr('SELECT c_project_id AS id, value FROM c_project WHERE value = ? OR c_project_id = ? ORDER BY c_project_id', [String(rep.project), Number(rep.project) || -1])[0];
+      if (!pj) return refuse('no project ' + rep.project);
+      var pr = tr('SELECT m_product_id AS id FROM m_product WHERE m_product_uu = ?', [String(rep.product)])[0], pm = /^P(\d+)$/.exec(String(rep.product)), pid = pr ? pr.id : (pm ? Number(pm[1]) : null); if (pid == null) return refuse('no product ' + rep.product);   // base + signed tip (a Packed-In product may live in the tip)
+      var type = tr('SELECT r_requesttype_id AS id FROM r_requesttype WHERE r_statuscategory_id = ? AND isactive = \'Y\' ORDER BY r_requesttype_id', [ST.cat])[0];   // Site Task: the clash-open Request's type (clash_open_request.js)
+      if (!type || !ST.reported) return refuse('the Site Task type / Reported status is not in the store');
+      var reqUU = await reportUU(o.kid || '', { mission: rep.mission, task: 'missing-request:' + rep.guid, at: rep.ref });   // the Request's own key: a second Get finds it
+      var q = tr('SELECT * FROM r_request WHERE r_request_uu = ?', [reqUU])[0];
+      if (!q) {
+        var C = await pickCtx('MISSING'); if (C.refused) return refuse(C.refused);
+        var ML = C.ML, trx = mlTrx(C), r = ML.save(trx, 'r_request', null, ML.newPO(trx, 'r_request', { r_requesttype_id: type.id, r_request_uu: reqUU, r_status_id: ST.reported.r_status_id, c_project_id: pj.id, m_product_id: pid,
+          summary: ('Missing part: ' + rep.name + ' at ' + (rep.element || rep.guid)).slice(0, 255), confidentialtype: 'C', confidentialtypeentry: 'C', priority: '5', priorityuser: '5', duetype: '7', isescalated: 'N', isselfservice: 'N', isinvoiced: 'N', processed: 'N', salesrep_id: C.env.user }));
+        if (!r.ok) return refuse('the Request was refused: ' + r.error);
+        await commitModel(trx.groupOps(), 'the missing-part Request'); out.created = true;
+        q = tr('SELECT * FROM r_request WHERE r_request_uu = ?', [reqUU])[0];
+      }
+      async function update(task, text) {
+        var u = await reportUU(o.kid || '', { mission: rep.mission, task: task, at: rep.ref });
+        if (tr('SELECT 1 AS x FROM r_requestupdate WHERE r_requestupdate_uu = ?', [u]).length) { out.dup++; return false; }
+        var d = opsFor(q.r_request_id, { result: text }, { update_uu: u }); if (!d.ok) throw new Error('request ' + q.r_request_id + ': ' + d.error);
+        await commitModel(d.ops, 'the missing-part Update'); return true;
+      }
+      await update('missing:' + rep.guid, rep.guid + '\nMissing part: ' + rep.name + '. Planned ' + Number(rep.planned) + ' ' + (rep.uom || '') + ', issued ' + Number(rep.issued) + ' (phone, as of ' + (rep.as_of || '?') + ').');
+      if (rep.pick === true) {
+        var pk = null, bins = false; try { bins = !!(window.WHRoute && A.dbQuery && A.dbQuery('SELECT COUNT(*) FROM m_bom_line')[0][0] > 0); } catch (e) { bins = false; }
+        if (bins) pk = await A.prepareProjectPickMission(pj.id, { products: [Number(pid)] });
+        if (pk && pk.mission) { var t0 = pk.mission.tasks[0]; out.pick = pk.mission.mission.id; out.qty = t0 ? t0.pick.qty : null; out.mission = pk.mission; await update('missing-pick:' + rep.guid, 'Pick requested: ' + out.pick + ', ' + out.qty + ' ' + (rep.uom || '') + '.'); }
+        else { out.pick = 'deferred'; out.why = pk ? pk.error : 'the open model has no bins'; await update('missing-pick:' + rep.guid, 'Pick requested; prepare it with the warehouse model open.'); }
+      }
+      out.ok = true; out.request = q.r_request_id; out.documentno = q.documentno; out.project = pj.value;
+      log('§MISSING_PART ref=' + rep.ref + ' request=' + q.r_request_id + ' ' + (out.created ? 'created' : 'found') + ' project=' + pj.value + ' product=' + pid + ' pick=' + (out.pick || 'none') + ' qty=' + (out.qty == null ? '' : out.qty) + ' dup=' + out.dup + (out.why ? ' why=' + JSON.stringify(out.why) : ''));
+      return out;
+    };
 
     // the pick lens's control at HQ (the pill of viewer/wh_walk.js): prepare, download the file, offer it to the site
     A.preparePickMissionUi = async function () {

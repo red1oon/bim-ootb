@@ -383,6 +383,7 @@
       return { id: M.id, step: M.cur ? M.tasks.indexOf(M.cur) + 1 : null, of: M.tasks.length, task: M.cur ? M.cur.id : null, done: c.done, cannot: c.cannot,
         finished: Object.keys(M.finished), complete: !M.cur, model_match: M.model_match };
     };
+    A.missionFile = function () { return M ? M.obj : null; };   // Item 6 (C4): the loaded file as plain data (its materials carry the project's figures; whats_here.js reads them)
     log('§MISSION_READY');
   }
 

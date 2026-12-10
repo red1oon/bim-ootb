@@ -98,6 +98,20 @@
       C.forEach(function (c, i) { var p = A._clashPoint(c); if (p && _num(p.x) && _num(p.y)) out.push({ id: i, x: p.x, y: p.y, z: _num(p.z) ? p.z : 0, kind: 'clash', a: c[2], b: c[3], row: c }); });
       return out;
     }
+    // ── Item 6 (CONSTRUCTION CHAIN C4 / C5): the loaded mission's figure for the scanned element's material + "Is a part missing here?" (here_offers.js, pure). A "yes" hands its report to the Send-to-HQ
+    //   outbox (A._hereReport -> A.queueHqFiles, the task report's way); HQ's "Get from team" applies it (mission_processor.js A.applyMissingPart). READ: §HERE_FIGURE · §HERE_REPORT
+    function figureOf(point) {
+      var HO = window.HereOffers, file = typeof A.missionFile === 'function' ? A.missionFile() : null, g = point && (point.guid || point.id);
+      if (!HO || !HO.materialFigure || !file || !g || /^\d+$/.test(String(g))) return {};
+      var e = fieldsOf(String(g), null, null, null); e.guid = String(g); if (!e.cls) return {};
+      var fig = HO.materialFigure(e, file, msg); console.log('§HERE_FIGURE el=' + e.guid + ' cls=' + e.cls + ' storey=' + JSON.stringify(e.storey) + (fig ? ' planned=' + fig.m.planned + ' issued=' + fig.m.issued + ' said=' + JSON.stringify(fig.text) : ' none'));
+      return fig ? { fig: fig, miss: HO.missingOffer(fig, e, file, msg, new Date().toISOString()) } : {};
+    }
+    A._hereReport = async function (rep) {
+      if (!rep) return null; var q = null, base = 'missing_' + String(rep.mission || '').replace(/[^\w-]/g, '_').slice(0, 24) + '_' + String(rep.guid).replace(/[^\w-]/g, '_') + (rep.pick ? '_pick' : '');
+      try { if (typeof A.queueHqFiles === 'function') q = await A.queueHqFiles([new File([JSON.stringify(rep, null, 1)], base + '_report.json', { type: 'application/json' })]); } catch (e) { console.log('§HERE_REPORT_ERR ' + (e && e.message)); }
+      console.log('§HERE_REPORT kind=' + rep.kind + ' pick=' + rep.pick + ' guid=' + rep.guid + ' product=' + rep.product + ' queued=' + !!(q && q.id)); return q;
+    };
     A.whatsHere = async function (point, lead) {
       lead = (lead || []).filter(Boolean);
       if (!point || !_num(point.x) || !_num(point.y)) { console.log('§WHATS_HERE none (no point)'); if (lead.length && A.talkSay) A.talkSay(lead.join(' ')); return null; }
@@ -105,7 +119,8 @@
       var cl = window.HudCue.nearHere(point, clashItems()), is = window.HudCue.nearHere(point, await issueItems());
       var HO = window.HereOffers, R = function (o) { var c = o.item.row || []; return HO ? HO.connectOffer(fieldsOf(c[0], c[2], c[4], c[6]), fieldsOf(c[1], c[3], c[5], c[7]), msg) : null; };   // Item 4b
       stopRelease('anchor');   // Item 5: a new anchor = a new spot
-      var offers = HO ? HO.issueOffers(is.map(function (o) { return { notes: o.item.notes, name: o.item.name }; }), msg).concat(await binOffers(point.id)) : [], sw = stopWorkOffer(point); if (sw) offers.push(sw);
+      var fo = figureOf(point), offers = HO ? HO.issueOffers(is.map(function (o) { return { notes: o.item.notes, name: o.item.name }; }), msg).concat(fo.miss ? [fo.miss] : [], await binOffers(point.id)) : [], sw = stopWorkOffer(point); if (sw) offers.push(sw);
+      if (fo.fig) lead = lead.concat([fo.fig.text]);   // Item 6 (C4): the project's figure for this element's material, said with the anchor's lines (no question)
       var h = { lead: lead, clashes: cl.map(function (o) { return { id: o.item.id, d: +o.d.toFixed(2), text: null, connect: R(o) }; }), issues: is.length, offers: offers };
       var t = typeof A._hereTalk === 'function' ? A._hereTalk(h) : null;
       if (!t && lead.length && A.talkSay) A.talkSay(lead.join(' '));   // Talk not mounted: the anchor's own lines still go out

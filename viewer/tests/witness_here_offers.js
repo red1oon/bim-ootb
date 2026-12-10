@@ -12,8 +12,12 @@
 //   offer -> nothing more; "stop" -> nothing more; a 22-char GUID scan never opens the store, an integer id does · O7 two clashes here, each with its connection offer: share? "no" -> "how are they connected?"
 //   "yes" -> the line + the NEXT clash framed + its share question; "no" -> its connection offer; "no" -> nothing more, Share never ran
 //   O8 (2026-12-10) a DISMISSED clash list (measure.js keeps _currentClashes, clears _clashRevealActive) puts no clash in the turn; the same row with the list open puts one
+//   O9 (NL "Item 6", CONSTRUCTION CHAIN C4/C5) the REAL whats_here.js with a site mission loaded whose materials carry the project's figures: a REAL HHS curtain wall on Level 1 scanned -> the turn says
+//      "<lead> Curtain Wall: 22 m2 planned, 21 issued." and asks "Is a part missing here?"; yes -> ONE report (pick:false) + the pick offer naming "1 m2"; yes -> a second report, same ref, pick:true; the
+//      page's A._hereReport puts it in the Send-to-HQ outbox as ONE json file that parses back to the report; the same class on another storey -> no figure, no offer; no mission loaded -> the lead alone
 // MUTANTS (each must FAIL its check): bomAlways -> O3 · traceOtherBin -> O4 · glassesFullText -> O5 · stopIgnored -> O6 · noRequeue (a "no" to share ends it) -> O7 · closedRunCounts (whats_here: no open-run guard) -> O8
-// RUN: node viewer/tests/witness_here_offers.js   VERDICT: §W-HERE-OFFERS checks=<n> fail=<n> red=<k>/6 verdict=PASS|FAIL|INCONCLUSIVE
+//   · figureAnyStorey (here_offers: the mission's storey scope dropped) -> O9
+// RUN: node viewer/tests/witness_here_offers.js   VERDICT: §W-HERE-OFFERS checks=<n> fail=<n> red=<k>/7 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os');
 const ROOT = path.resolve(__dirname, '../..');
@@ -24,6 +28,7 @@ const loadFT = src => { const m = { exports: {} }; vm.runInNewContext(src, { mod
 const loadHO = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, console, Math, String, JSON, Object, Array, Number, RegExp }, { filename: 'here_offers.js' }); return m.exports; };
 const loadHC = src => { const m = { exports: {} }; vm.runInNewContext(src, { module: m, console, Math, String, JSON, Object, Array, Number, RegExp, Float64Array, isFinite, performance: { now: () => 0 } }, { filename: 'hud_cue.js' }); return m.exports; };
 const HO_MUT = { glassesFullText: ['function glassesOf(doc) { return { doc: doc.label }; }', 'function glassesOf(doc) { return { doc: doc.label, text: (doc.lines || []).join(\' \') }; }'] };
+const File = globalThis.File || require('buffer').File;   // Node 18: File lives in 'buffer'
 const LOG = path.join(__dirname, 'witness_here_offers.log'), out = []; const S = m => { out.push(m); console.log(m); };
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), sleep = ms => new Promise(r => setTimeout(r, ms));
 const LEAD = 'You are at Default HQ Locator.', BIN = 101, MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -40,11 +45,11 @@ const dw = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)); return (
 
     // ── the facade + voice rig (W-WHATS-HERE's), with the page's hereAsk(t, term) and hereDoc -> the card + the glasses (HereOffers.glassesOf)
     function rig(mut, HOx) {
-      const page = { framed: [], said: [], shares: 0, docs: [], glasses: [], logs: [] }; let v = null;
+      const page = { framed: [], said: [], shares: 0, docs: [], glasses: [], logs: [], reports: [] }; let v = null;
       const F = FT.facade({ mut, log: m => page.logs.push(m), terms: () => [{ t: 'clash', act: true, clash: true }, { t: 'share', act: true, share: true }],
         run: async t => ({ verdict: 'OK', summary: t, plan: null }), listRows: () => [], listAt: () => null, listFrame: id => { page.framed.push(id); return { id, text: 'Clash ' + id + ': wall and duct.' }; },
         rowsOnScreen: () => [], clear() {}, forget() {}, share: async () => { page.shares++; return { ok: true, text: 'Sharing this clash.' }; }, glasses: () => true,
-        hereAsk: (t, term) => setTimeout(() => v.confirmAsk(term || 'share', t), 0), hereDoc: d => { page.docs.push(d.label); page.glasses.push((HOx || HO).glassesOf(d)); } });
+        hereAsk: (t, term) => setTimeout(() => v.confirmAsk(term || 'share', t), 0), hereDoc: d => { page.docs.push(d.label); page.glasses.push((HOx || HO).glassesOf(d)); }, hereReport: r => { page.reports.push(r); } });
       const eng = { prepare: async () => true, start: async () => {}, setPhrases: async () => {}, stop() {} };
       v = V.create({ core: F, engine: eng, mut, missQuietMs: 0, say: async t => { page.said.push(t); }, canSpeak: () => true, walkWhen: () => false, walkWait: 1, ask: t => F.ask(t), log: m => page.logs.push(m), silenceMs: 1e9, idleStopMs: 1e9 });
       return { page, F, v };
@@ -139,6 +144,30 @@ const dw = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)); return (
     const judgeO8 = async src => { const shut = await connectLine(dB, wA, false, src), open1 = await connectLine(dB, wA, true, src) ? 1 : 0; return [shut === 0 && open1 === 1, 'list dismissed -> clashes in the turn ' + shut + ' (want 0) · list open -> ' + open1 + ' (want 1: the population is not empty)']; };
     ck('O8', await judgeO8(null));
 
+    // ── O9 (Item 6): the figure + "Is a part missing here?" through the REAL whats_here.js, the REAL facade and voice
+    const CW = rowsOf(hhs, "SELECT m.guid, m.storey FROM elements_meta m WHERE m.ifc_class = 'IfcCurtainWall' AND m.storey = 'Level 1' ORDER BY m.guid LIMIT 1")[0];   // no transform join: WHAT'S HERE gets the point from the anchor
+    const CW3 = rowsOf(hhs, "SELECT m.guid, m.storey FROM elements_meta m WHERE m.ifc_class = 'IfcCurtainWall' AND m.storey <> 'Level 1' ORDER BY m.guid LIMIT 1")[0];
+    const FILE = { v: 1, mission: { id: 'M-SITE-O9', project: 'BIM HHS_Office_Federated Level 1', figures_as_of: '2026-12-10', materials: [{ id: 'uu-door', name: 'Door Set', uom: 'EA', cls: 'IfcDoor', planned: 43, issued: 0 }, { id: 'uu-cw', name: 'Curtain Wall', uom: 'M2', cls: 'IfcCurtainWall', planned: 22, issued: 21 }] }, tasks: [{ storey: 'Level 1' }] };
+    async function judgeO9(HOx) {
+      async function scan(guid, file) {
+        let got = null; const queued = []; const win = { HereOffers: HOx, HudCue: HC, _trl: null };
+        const A = { dbQuery: (sql, p) => { const r = hhs.exec(sql, p || []); return r.length ? r[0].values : []; }, _currentClashes: [], _clashRevealActive: false, _clashPoint: () => null, missionFile: () => file,
+          _hereTalk: h => { got = h; return { text: '' }; }, talkSay: () => true, queueHqFiles: async files => { for (const f of files) queued.push({ name: f.name, json: JSON.parse(await f.text()) }); return { id: 'q' + queued.length }; } };
+        vm.runInNewContext(WHsrc, { window: win, console: { log() {} }, document: null, Math, String, JSON, Object, Array, Number, RegExp, Promise, isFinite, File, Date }); win.setupWhatsHere(A);
+        await A.whatsHere({ x: 0, y: 0, z: 0, id: guid }, [LEAD]); return { h: got, A, queued };
+      }
+      const s1 = await scan(CW.guid, FILE), r = rig(null, HOx); await start(r, s1.h); const t0 = r.page.said[0];
+      await say(r, 'yes'); const t1 = r.page.said.slice(-1)[0]; await say(r, 'yes'); const t2 = r.page.said.slice(-1)[0]; await sleep(20); const pend = r.v.state().pending; r.v.stop();
+      const R = r.page.reports; if (R[0]) await s1.A._hereReport(R[0]);
+      const s3 = await scan(CW3.guid, FILE), s0 = await scan(CW.guid, null);
+      const want0 = LEAD + ' Curtain Wall: 22 m2 planned, 21 issued. Is a part missing here?', want1 = 'Noted for the office. Do you want to request the missing part? 1 m2 of Curtain Wall not yet issued.';
+      const ok = t0 === want0 && t1 === want1 && t2 === 'Requested.' && !pend && R.length === 2 && R[0].pick === false && R[1].pick === true && R[0].ref === R[1].ref && R[0].guid === CW.guid && R[0].product === 'uu-cw' && R[0].planned === 22 && R[0].issued === 21 && R[0].kind === 'missing-part' &&
+        s1.queued.length === 1 && eq(s1.queued[0].json, R[0]) && s3.h && eq(s3.h.lead, [LEAD]) && !s3.h.offers.some(o => o.key === 'missing') && s0.h && eq(s0.h.lead, [LEAD]) && !s0.h.offers.some(o => o.key === 'missing');
+      return [ok, 'said ' + JSON.stringify(t0) + (t0 === want0 ? '' : ' WANT ' + JSON.stringify(want0)) + ' · yes -> ' + JSON.stringify(t1) + ' · yes -> ' + JSON.stringify(t2) + ' · reports ' + JSON.stringify(R.map(x => ({ guid: x.guid, product: x.product, planned: x.planned, issued: x.issued, pick: x.pick, ref: x.ref }))) +
+        ' · outbox ' + JSON.stringify(s1.queued.map(q => q.name)) + ' · same class on ' + CW3.storey + ' -> lead ' + JSON.stringify(s3.h && s3.h.lead) + ' offers ' + JSON.stringify(s3.h && s3.h.offers.map(o => o.key)) + ' · no mission -> lead ' + JSON.stringify(s0.h && s0.h.lead) + ' offers ' + JSON.stringify(s0.h && s0.h.offers.map(o => o.key))];
+    }
+    if (!CW || !CW3) ck('O9', [false, 'INCONCLUSIVE no curtain wall on Level 1 and on another storey in HHS']); else ck('O9', await judgeO9(HO));
+
     // ── mutants
     { const W = walkBin('bomAlways'), r = judgeO3(W), c = !r[0]; if (c) red++; S('RED bomAlways O3 ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + r[1]); }
     { const W = walkBin('traceOtherBin'), r = judgeO4(W), c = !r[0]; if (c) red++; S('RED traceOtherBin O4 ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + r[1]); }
@@ -146,7 +175,8 @@ const dw = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)); return (
     { const r = await judgeO6('stopIgnored'), c = !r[0]; if (c) red++; S('RED stopIgnored O6 ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + r[1]); }
     { const r = await judgeO7('noRequeue'), c = !r[0]; if (c) red++; S('RED noRequeue O7 ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + r[1]); }
     { const src = WHsrc.replace('if (!A._clashRevealActive || !C.length', 'if (!C.length'), applied = src !== WHsrc, r = await judgeO8(src), c = applied && !r[0]; if (c) red++; S('RED closedRunCounts applied=' + applied + ' O8 ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + r[1]); }
+    if (CW && CW3) { const a = "var inScope = mut === 'figureAnyStorey' || tasks.some(", src = HOsrc.replace(a, "var inScope = true || tasks.some("), applied = src !== HOsrc, r = await judgeO9(loadHO(src)), c = applied && !r[0]; if (c) red++; S('RED figureAnyStorey applied=' + applied + ' O9 ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + r[1]); }
   } catch (e) { S('§WITNESS_ERR ' + e.stack); fail++; }
-  S('§W-HERE-OFFERS checks=' + checks + ' fail=' + fail + ' red=' + red + '/6 verdict=' + (!checks ? 'INCONCLUSIVE' : fail || red < 6 ? 'FAIL' : 'PASS'));
+  S('§W-HERE-OFFERS checks=' + checks + ' fail=' + fail + ' red=' + red + '/7 verdict=' + (!checks ? 'INCONCLUSIVE' : fail || red < 7 ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(0);
 })();
