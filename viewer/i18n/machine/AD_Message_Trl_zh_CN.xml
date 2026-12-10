@@ -4179,4 +4179,24 @@ CPM 只读取拖动产生的日期 — 从不更改日期。</value>
   <value column="MsgText" original="Print labels">Print labels</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001260" trl="N">
+  <value column="MsgText" original="There is a clash here.">There is a clash here.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001261" trl="N">
+  <value column="MsgText" original="There are {n} clashes here.">There are {n} clashes here.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001262" trl="N">
+  <value column="MsgText" original="There is an issue here.">There is an issue here.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001263" trl="N">
+  <value column="MsgText" original="There are {n} issues here.">There are {n} issues here.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001264" trl="N">
+  <value column="MsgText" original="Do you want to share this clash?">Do you want to share this clash?</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>

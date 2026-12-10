@@ -1050,3 +1050,8 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001257,walk_at_place,You are at {place}.,I
 1001258,ui_walk_scan,Scan a label,I
 1001259,ui_walk_labels,Print labels,I
+1001260,here_clash_1,There is a clash here.,I
+1001261,here_clash_n,There are {n} clashes here.,I
+1001262,here_issue_1,There is an issue here.,I
+1001263,here_issue_n,There are {n} issues here.,I
+1001264,talk_share_clash,Do you want to share this clash?,I

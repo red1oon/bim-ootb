@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_pt_BR.xml"
   ],
-  "rows": 1195,
+  "rows": 1200,
   "translated": 1147,
-  "untranslated": 48
+  "untranslated": 53
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1207,10 +1207,15 @@
   "tm_swap_with": "⇄ Swap places with",
   "walk_at_place": "You are at {place}.",
   "ui_walk_scan": "Scan a label",
-  "ui_walk_labels": "Print labels"
+  "ui_walk_labels": "Print labels",
+  "here_clash_1": "There is a clash here.",
+  "here_clash_n": "There are {n} clashes here.",
+  "here_issue_1": "There is an issue here.",
+  "here_issue_n": "There are {n} issues here.",
+  "talk_share_clash": "Do you want to share this clash?"
  },
  "tables": {
-  "AD_Message": 1042,
+  "AD_Message": 1047,
   "BIM_Element": 153
  },
  "terms": [
