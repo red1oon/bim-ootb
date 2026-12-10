@@ -6,7 +6,7 @@
 // Needs private local material: SHED_RAW_DIR (the raw shed sheets) and the marked shed (~/Videos/dxf2bim_film_work/why/cli/marked); a missing set prints SKIP / INCONCLUSIVE, never PASS.
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..', '..'), CLI = require(path.join(ROOT, 'modeller', 'dxf2bim_cli.js'));
-const RAW = process.env.SHED_RAW_DIR || '', MARKED = path.join(process.env.HOME, 'Videos/dxf2bim_film_work/why/cli/marked');
+const RAW = process.env.SHED_RAW_DIR || '', MARKED = process.env.SHED_MARKED_DIR || process.env.SHED_MARKED || path.join(process.env.HOME, 'Videos/dxf2bim_film_work/why/cli/marked');   // §L61 A
 let fails = 0, judged = 0; const ok = (id, c, m) => { judged++; console.log((c ? '§PASS ' : '§FAIL ') + id + (m ? '  ' + m : '')); if (!c) fails++; };
 const files = d => fs.readdirSync(d).filter(f => /\.dxf$/i.test(f)).sort().map(f => path.join(d, f));
 const run = fl => { const L = []; CLI.run(CLI.parseArgs(['--sheets'].concat(fl, ['--out', fs.mkdtempSync(path.join(os.tmpdir(), 'lvl-')), '--accept-suggestions'])), s => L.push(s)); return L; };

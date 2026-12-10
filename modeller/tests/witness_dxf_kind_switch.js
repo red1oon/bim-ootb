@@ -25,12 +25,13 @@ const near = (o, x) => { const p = o.params; const a = p.hinge ? p.hinge[0] : p.
 const adv = (r, c) => ((r.verdict || {}).advisory || []).filter(x => x.code === c);
 const blk = r => JSON.stringify(((r.verdict || {}).blocking || []).reduce((o, x) => { o[x.code] = (o[x.code] || 0) + 1; return o; }, {}));
 const r6 = v => Math.round(v * 1e6) / 1e6;
+const doorIt = r => ((adv(r, 'GAP:kind_inferred')[0] || { detail: {} }).detail.items || []).filter(i => i.read_as === 'door');   // §L61: the row also lists the inferred WINDOWS; these claims are about the garage door's item
 const reg = DF.create(null, [{ desc: { defaults: [{ key: 'building.type', value: 'German Einfamilienhaus', by: 'w' }] } }], {});
 const WS = reg.num('window.sill'), WH = reg.num('window.height'), DH = reg.num('door.height');
 const GX = -2.0015, KX = km ? Number(km[1]) : NaN, KY = km ? Number(km[2]) : NaN;
 
 const A = run(), dA = ops(A, 'after').find(o => near(o, GX)), rowA = adv(A, 'GAP:kind_inferred');
-ok('K0 not vacuous: the sample garage door carries @KIND=door,inferred inside its swing box -> a door, one kind_inferred row naming it', !!km && !!dA && dA.params.kind === 'door' && dA.params.kind_source === 'inferred' && rowA.length === 1 && (rowA[0].detail.items || []).length === 1 && rowA[0].detail.items[0].x === KX,
+ok('K0 not vacuous: the sample garage door carries @KIND=door,inferred inside its swing box -> a door, one kind_inferred row naming it', !!km && !!dA && dA.params.kind === 'door' && dA.params.kind_source === 'inferred' && rowA.length === 1 && doorIt(A).length === 1 && doorIt(A)[0].x === KX,
   'mark=' + (km ? km[1] + ',' + km[2] : 'none') + ' door=' + (dA ? dA.params.handle + ' ' + dA.params.kind + ' ' + dA.params.kind_source : 'none') + ' rows=' + rowA.length + ' items=' + JSON.stringify(rowA[0] && rowA[0].detail.items));
 const base = blk(A);
 // K1 the user states window at the same point
@@ -38,8 +39,8 @@ const base = blk(A);
 const NOEV = { DXF_NO_KIND_EVIDENCE: '1' };
 const B = run(t => addAt(t, '@KIND=window', KX, KY), NOEV), wB = ops(B, 'after').find(o => near(o, GX));
 const hdB = adv(B, 'GAP:heights_defaulted').map(x => x.detail.setting);
-ok('K1 @KIND=window (stated) at the inferred point: a window in the same gap (x ' + GX + '..' + r6(GX + 1.01) + '), sill ' + WS + ' / height ' + WH + ' default, no kind_inferred row, blocking as before',
-  !!wB && wB.params.kind === 'window' && wB.params.kind_source === 'stated' && r6(wB.params.bbox[2]) === r6(GX + 1.01) && r6(wB.params.sill) === WS && r6(wB.params.height) === WH && !adv(B, 'GAP:kind_inferred').length && hdB.includes('window.sill') && hdB.includes('window.height') && blk(B) === base,
+ok('K1 @KIND=window (stated) at the inferred point: a window in the same gap (x ' + GX + '..' + r6(GX + 1.01) + '), sill ' + WS + ' / height ' + WH + ' default, the door left the kind_inferred row, blocking as before',
+  !!wB && wB.params.kind === 'window' && wB.params.kind_source === 'stated' && r6(wB.params.bbox[2]) === r6(GX + 1.01) && r6(wB.params.sill) === WS && r6(wB.params.height) === WH && !doorIt(B).length && hdB.includes('window.sill') && hdB.includes('window.height') && blk(B) === base,
   wB ? 'kind=' + wB.params.kind + '/' + wB.params.kind_source + ' bbox=' + wB.params.bbox + ' sill=' + wB.params.sill + ' h=' + wB.params.height + ' rows=' + hdB + ' blocking=' + blk(B) : 'missing');
 const F = run(t => addAt(t, '@KIND=window', KX, KY), { DXF_NO_KIND: '1' });
 ok('K1-F DXF_NO_KIND=1: @KIND is MARK:malformed', /MARK:malformed/.test(JSON.stringify(F.refused || [])), JSON.stringify(F.refused || null).slice(0, 140));
@@ -51,8 +52,8 @@ ok('K2 @KIND=door at the garage window: a door ' + win.params.width + ' wide, hi
   dC ? 'hinge=' + dC.params.hinge + ' swing=' + dC.params.swing_start_deg + '..' + dC.params.swing_end_deg + ' h=' + dC.params.height : 'missing');
 // K3 gap 1: no inferred marking = a std2d-export-like default door (operation not stated, kind stated) -> door_defaulted row, NO kind_inferred row (no switch offered)
 const D = run(t => t.replace(KIND_RE, '\n'));
-ok('K3 (gap 1) without the inferred marking the A-DOOR-DFLT door is listed for its SWING only: door_defaulted 1, kind_inferred 0', adv(D, 'GAP:door_defaulted').length === 1 && !adv(D, 'GAP:kind_inferred').length && /operation is not stated/.test(adv(D, 'GAP:door_defaulted')[0].detail.reason),
-  'door_defaulted=' + adv(D, 'GAP:door_defaulted').length + ' kind_inferred=' + adv(D, 'GAP:kind_inferred').length + ' "' + (adv(D, 'GAP:door_defaulted')[0] || { detail: {} }).detail.reason + '"');
+ok('K3 (gap 1) without the inferred marking the A-DOOR-DFLT door is listed for its SWING only: door_defaulted 1, no kind_inferred item for the door', adv(D, 'GAP:door_defaulted').length === 1 && !doorIt(D).length && /operation is not stated/.test(adv(D, 'GAP:door_defaulted')[0].detail.reason),
+  'door_defaulted=' + adv(D, 'GAP:door_defaulted').length + ' door items=' + doorIt(D).length + ' "' + (adv(D, 'GAP:door_defaulted')[0] || { detail: {} }).detail.reason + '"');
 // K4 gap 2: 5 entities before the door renumber every handle; the positional @KIND still switches the same opening
 const E = run(t => addAt(prepend(t, [].concat(...[1, 2, 3, 4, 5].map(() => txt('@UNITS=mm', -9000, -9000)))), '@KIND=window', KX, KY)), wE = ops(E, 'after').find(o => near(o, GX));
 ok('K4 (gap 2) every handle shifted by 5 entities: @KIND=window at the point still makes the SAME gap a window', !!wE && wE.params.kind === 'window' && String(wE.params.handle) !== String(dA.params.handle),
@@ -63,6 +64,6 @@ ok('K5 a point on no opening -> GAP:kind_unmatched (advisory), blocking unchange
   'unmatched=' + adv(G, 'GAP:kind_unmatched').length + ' roof=' + JSON.stringify(H.refused || null).slice(0, 100));
 // K6 stated door + inferred door at one point -> stated, no row
 const K = run(t => addAt(t, '@KIND=door', KX, KY)), dK = ops(K, 'after').find(o => near(o, GX));
-ok('K6 a stated @KIND=door beside the inferred one: the door is stated (kept), no kind_inferred row', !!dK && dK.params.kind === 'door' && dK.params.kind_source === 'stated' && !adv(K, 'GAP:kind_inferred').length, dK ? dK.params.kind_source : 'missing');
+ok('K6 a stated @KIND=door beside the inferred one: the door is stated (kept), no kind_inferred item for it', !!dK && dK.params.kind === 'door' && dK.params.kind_source === 'stated' && !doorIt(K).length, dK ? dK.params.kind_source : 'missing');
 console.log('§RESULT judged=' + judged + ' fails=' + fails + ' ' + (fails ? 'FAIL' : 'PASS'));
 process.exit(fails ? 1 : 0);
