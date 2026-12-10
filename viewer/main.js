@@ -238,7 +238,7 @@ async function initViewer() {
         'find_ask_grammar.js?v=435e6745',
         'find_ask.js?v=ab39000a',
         '../common/talk/talk_core.js?v=8abce25e',
-        'find_talk.js?v=2c9f8929',
+        'find_talk.js?v=5bbcba18',
         'nf_ui_history.js?v=cdb3cfaa',
         'nf_tree_lens.js?v=adc7e21d',
         'route_line.js?v=451335d6',
@@ -1543,7 +1543,7 @@ async function initViewer() {
     // item 3b (prompts/NLP_GUIDED_CATEGORIES.md): a tag element near the walker and in view lights up with the usual yellow box; loaded by walk.js when walk mode starts AND the model has tags
     taglit: { src: ['tag_lit.js?v=4995ef2d'], init: function() { window.setupTagLit(APP); }, ready: function() { return !!(window.TagLit && APP.tagLitTick); } },
     // item 4a (prompts/NLP_GUIDED_CATEGORIES.md): WHAT'S HERE at a scanned spot — the clashes + issues AT the anchored point, one Talk turn; loaded by go_there.js on an anchor
-    whatshere: { src: ['hud_cue.js?v=68de7baa', 'here_offers.js?v=e4bcb5e4', 'whats_here.js?v=5d696f86'], init: function() { window.setupWhatsHere(APP); }, ready: function() { return !!APP.whatsHere; } },
+    whatshere: { src: ['hud_cue.js?v=68de7baa', 'here_offers.js?v=8d6862c7', 'whats_here.js?v=b066eeb8'], init: function() { window.setupWhatsHere(APP); }, ready: function() { return !!APP.whatsHere; } },
     // HUD cue on the phone (bim-compiler prompts/HUD_GLASSES_CUES.md Step 1): loaded only with ?hud=1, never at boot
     hudcue: { src: ['hud_cue.js?v=68de7baa'], init: function() { window.setupHudCue(APP); }, ready: function() { return !!APP.hudCue; } },
     // WO-44: "Reply" on the clash view (viewer/measure.js A._replyButton) - a note / photo / voice written as an Update on the Request thread of the link, into this device's own ERP ledger

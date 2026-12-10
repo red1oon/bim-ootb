@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_ar_SA.xml"
   ],
-  "rows": 1225,
+  "rows": 1235,
   "translated": 1051,
-  "untranslated": 174
+  "untranslated": 184
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1237,10 +1237,20 @@
   "here_as_of": "As of {v}.",
   "here_in": "in",
   "here_out": "out",
-  "here_offer_next_product": "Do you want the next product?"
+  "here_offer_next_product": "Do you want the next product?",
+  "here_offer_stop_work": "Are you stopping to work here?",
+  "here_showing_disc": "Showing the {v} here.",
+  "here_offer_disc": "Do you want to see the {v} here?",
+  "disc_word_arc": "architecture",
+  "disc_word_str": "structure",
+  "disc_word_mep": "services",
+  "disc_word_acmv": "air-conditioning",
+  "disc_word_plb": "plumbing",
+  "disc_word_elec": "electrical",
+  "disc_word_fp": "fire protection"
  },
  "tables": {
-  "AD_Message": 1072,
+  "AD_Message": 1082,
   "BIM_Element": 153
  },
  "terms": [

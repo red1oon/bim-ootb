@@ -1080,3 +1080,13 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001287,here_in,in,I
 1001288,here_out,out,I
 1001289,here_offer_next_product,Do you want the next product?,I
+1001290,here_offer_stop_work,Are you stopping to work here?,I
+1001291,here_showing_disc,Showing the {v} here.,I
+1001292,here_offer_disc,Do you want to see the {v} here?,I
+1001293,disc_word_arc,architecture,I
+1001294,disc_word_str,structure,I
+1001295,disc_word_mep,services,I
+1001296,disc_word_acmv,air-conditioning,I
+1001297,disc_word_plb,plumbing,I
+1001298,disc_word_elec,electrical,I
+1001299,disc_word_fp,fire protection,I

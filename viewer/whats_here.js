@@ -46,6 +46,45 @@
       console.log('§HERE_DOC shown=' + JSON.stringify(d.label));
       var dv = A.hudDevice; if (dv && A.hudDeviceLive && typeof dv.push === 'function' && window.HereOffers) { var g = window.HereOffers.glassesOf(d); try { dv.push(g); console.log('§HUD_DEVICE doc=' + JSON.stringify(g)); } catch (e) { console.log('§HUD_DEVICE push_err ' + (e && e.message)); } }
     };
+    // ── Item 5 (spec (h)) "Are you stopping to work here?" — on a SITE walk only (walk mode or a site mission; never with a pick walk open), once per spot per walk, only when the data has a
+    //   discipline to show. "yes" narrows the view to the shell + that discipline through the ONE filter (A.filterDiscs); leaving the spot / the next anchor / the walk's end puts the filter back.
+    //   HHS loads whole, so this NARROWS; when the shard loader lands, A._stopWorkShow loads the discipline's tiles instead (bim-compiler prompts/MOBILE_PERF.md shard theory). READ: §STOP_WORK
+    var WORK_M = 5, _asked = {}, _held = null, _poll = null;
+    function pickOpen() { var WH = window.WHWalk; return !!(WH && WH.isOpen && WH.isOpen()); }
+    function siteWalkOn() { var on = A.walkModeActive === true || !!(typeof A.missionState === 'function' && A.missionState()); return on && !pickOpen(); }
+    function spotOf(point) {
+      var HC = window.HudCue, dz = HC && HC.REACH_DZ || 2.2, x = point.x, y = point.y, z = _num(point.z) ? point.z : 0, present = [], taskDisc = null;
+      try { (A.dbQuery('SELECT m.discipline, COUNT(*) FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.discipline IS NOT NULL AND m.discipline <> \'\' AND t.center_x BETWEEN ? AND ? AND t.center_y BETWEEN ? AND ? AND ABS(COALESCE(t.center_z, 0) - ?) < ? AND (t.center_x - ?) * (t.center_x - ?) + (t.center_y - ?) * (t.center_y - ?) < ? GROUP BY m.discipline ORDER BY COUNT(*) DESC, m.discipline',
+        [x - WORK_M, x + WORK_M, y - WORK_M, y + WORK_M, z, dz, x, x, y, y, WORK_M * WORK_M]) || []).forEach(function (r) { present.push({ disc: r[0], n: r[1] }); }); } catch (e) { /* no meta */ }
+      var tk = (A._tasks || [])[0];   // the site mission's CURRENT task (task_mission.js R1 marker): its elements, its radius
+      if (tk) (tk.elements || []).some(function (e) { if (!_num(e.x) || !_num(e.y) || Math.hypot(e.x - x, e.y - y) > (+tk.radius_m || WORK_M)) return false;
+        try { var d = A.dbQuery('SELECT discipline FROM elements_meta WHERE guid = ?', [e.guid]); if (d && d.length && d[0][0]) { taskDisc = d[0][0]; return true; } } catch (x2) { /* none */ } return false; });
+      return { id: point.id || point.guid || [x, y].map(function (v) { return Math.round(v); }).join(','), taskDisc: taskDisc, present: present };
+    }
+    function stopRelease(why) {
+      if (!_held) return false; clearInterval(_poll); _poll = null; var prev = _held.prev; _held = null;
+      A.hiddenDiscs.clear(); prev.forEach(function (d) { A.hiddenDiscs.add(d); }); if (A._applyDiscVisibility) A._applyDiscVisibility();
+      console.log('§STOP_WORK release why=' + why + ' hidden=' + JSON.stringify(Array.from(A.hiddenDiscs))); return true;
+    }
+    A._stopWorkRelease = stopRelease;
+    A._stopWorkShow = function (s) {
+      if (!s || !s.disc || !A.filterDiscs || !A.hiddenDiscs) return false; var pt = _held && _held.point || A._stopSpot;
+      if (!_held) _held = { prev: new Set(A.hiddenDiscs), point: pt };
+      var HO = window.HereOffers; A.filterDiscs([(HO && HO.SHELL) || 'ARC', s.disc]);
+      console.log('§STOP_WORK show disc=' + s.disc + ' why=' + s.why + ' spot=' + (pt ? pt.id : '') + ' hidden=' + JSON.stringify(Array.from(A.hiddenDiscs)));
+      clearInterval(_poll); _poll = setInterval(function () {   // leaving the spot releases it (checked once a second while a stop is held)
+        if (!siteWalkOn()) { stopRelease('walk-end'); return; }
+        var c = A.camera && A.camera.position, p = _held && _held.point; if (!c || !p || !A.three2ifc) return; var q = A.three2ifc(c.x, c.y, c.z);
+        if (Math.hypot(q.ix - p.x, q.iy - p.y) > WORK_M) stopRelease('away'); }, 1000);
+      return true;
+    };
+    function stopWorkOffer(point) {
+      var HO = window.HereOffers; if (!HO || !HO.stopWork) return null;
+      if (!siteWalkOn()) { _asked = {}; return null; }   // no site walk: nothing asked, and a new walk asks every spot again
+      var sp = spotOf(point); if (_asked[sp.id]) { console.log('§STOP_WORK skip spot=' + sp.id + ' (asked in this walk)'); return null; }
+      var off = HO.stopWork(sp, msg); if (!off) return null; _asked[sp.id] = 1; A._stopSpot = { id: sp.id, x: point.x, y: point.y };
+      console.log('§STOP_WORK ask spot=' + sp.id + ' task=' + (sp.taskDisc || '') + ' discs=' + JSON.stringify(sp.present.map(function (p) { return p.disc + ':' + p.n; }))); return off;
+    }
     async function issueItems() {
       var out = [];
       try { (A.dbQuery('SELECT id, ifc_x, ifc_y, ifc_z, label FROM issue_snags') || []).forEach(function (r) { if (_num(r[1]) && _num(r[2])) out.push({ id: 'snag:' + r[0], x: r[1], y: r[2], z: _num(r[3]) ? r[3] : 0, kind: 'issue', notes: r[4] }); }); } catch (e) { /* no snag table */ }
@@ -65,7 +104,8 @@
       if (!window.HudCue || !window.HudCue.nearHere) { console.log('§WHATS_HERE none (hud_cue not loaded)'); if (lead.length && A.talkSay) A.talkSay(lead.join(' ')); return null; }
       var cl = window.HudCue.nearHere(point, clashItems()), is = window.HudCue.nearHere(point, await issueItems());
       var HO = window.HereOffers, R = function (o) { var c = o.item.row || []; return HO ? HO.connectOffer(fieldsOf(c[0], c[2], c[4], c[6]), fieldsOf(c[1], c[3], c[5], c[7]), msg) : null; };   // Item 4b
-      var offers = HO ? HO.issueOffers(is.map(function (o) { return { notes: o.item.notes, name: o.item.name }; }), msg).concat(await binOffers(point.id)) : [];
+      stopRelease('anchor');   // Item 5: a new anchor = a new spot
+      var offers = HO ? HO.issueOffers(is.map(function (o) { return { notes: o.item.notes, name: o.item.name }; }), msg).concat(await binOffers(point.id)) : [], sw = stopWorkOffer(point); if (sw) offers.push(sw);
       var h = { lead: lead, clashes: cl.map(function (o) { return { id: o.item.id, d: +o.d.toFixed(2), text: null, connect: R(o) }; }), issues: is.length, offers: offers };
       var t = typeof A._hereTalk === 'function' ? A._hereTalk(h) : null;
       if (!t && lead.length && A.talkSay) A.talkSay(lead.join(' '));   // Talk not mounted: the anchor's own lines still go out

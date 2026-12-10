@@ -84,7 +84,23 @@
       return { say: (oh.length === 1 ? T('here_bin_count_1', null, '1 product here.') : T('here_bin_count', { n: oh.length }, '{n} products here.')) + ' ' + oh[0].name + ', ' + qtyWords(oh[0].qty) + '.', offers: productOffers(0) }; } }];
   }
 
-  var API = { connect: connect, connectOffer: connectOffer, issueOffers: issueOffers, binOffers: binOffers, glassesOf: glassesOf, dateWords: dateWords, stated: stated };
+  // ── Item 5 (spec (h)) "Are you stopping to work here?": spot = { id, taskDisc: <the mission task's element discipline, here> | null, present: [{ disc, n }] most elements first }. The shell (ARC) is
+  //   what the walk carries, so it is never offered. yes -> the task's discipline (the data decides), else the present disciplines one at a time (a yes ends that group). null = nothing to offer.
+  var SHELL = 'ARC', DISC_WORDS = { ARC: 'architecture', STR: 'structure', MEP: 'services', ACMV: 'air-conditioning', PLB: 'plumbing', ELEC: 'electrical', FP: 'fire protection' };
+  function discWord(d, T) { return T('disc_word_' + String(d).toLowerCase(), null, DISC_WORDS[d] || String(d)); }
+  function stopWork(spot, msg, mut) {
+    var T = mk(msg); if (!spot) return null;
+    var present = (spot.present || []).filter(function (p) { return p && p.disc && p.disc !== SHELL && p.n > 0; });
+    if (!spot.taskDisc && !present.length) return null;
+    function shown(d, why) { return { say: T('here_showing_disc', { v: discWord(d, T) }, 'Showing the {v} here.'), show: { disc: d, why: why }, offers: [] }; }
+    return { key: 'stop-work', ask: T('here_offer_stop_work', null, 'Are you stopping to work here?'), yes: function () {
+      if (spot.taskDisc) return shown(mut === 'fixedServices' ? 'MEP' : spot.taskDisc, 'task');
+      var g = 'stop:' + (spot.id || '');
+      return { say: '', offers: present.map(function (p) { return { key: 'disc', group: g, ask: T('here_offer_disc', { v: discWord(p.disc, T) }, 'Do you want to see the {v} here?'), yes: function () { var r = shown(p.disc, 'offer'); r.endGroup = true; return r; } }; }) };
+    } };
+  }
+
+  var API = { stopWork: stopWork, SHELL: SHELL, connect: connect, connectOffer: connectOffer, issueOffers: issueOffers, binOffers: binOffers, glassesOf: glassesOf, dateWords: dateWords, stated: stated };
   if (root) root.HereOffers = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : null);

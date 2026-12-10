@@ -1,5 +1,5 @@
 {
- "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1970", "depsDeclared": true,
+ "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v1971", "depsDeclared": true,
  "depsReview": {"by":"coordinator, delegated by the owner 2026-12-09 (\"Rest you advice\"): the 39 erp/ modules' deps == erp/modules.json's reviewed deps (checked one by one); inout_confirm.js + site_progress.js unchanged since the owner's 2026-11-20 review","on":"2026-12-09","tool":"05c9c674bf41cc8a7541512aa36401f1158c1bc96bc7781394b545567286bab9"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -364,7 +364,7 @@
   "viewer/wh_walk.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["erp/ad_docfsm.js","erp/bigdecimal.js","erp/erp_engine.js","erp/inout_confirm.js","erp/kernel_ops.js","erp/pos_core.js","viewer/anchor_read.js","viewer/config.js","viewer/loader.js","viewer/locale_loader.js","viewer/main.js","viewer/panels.js","viewer/sfx.js","viewer/wh_route.js"],"notDeps":[],"owner":""},
   "viewer/whatif.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/bigdecimal.js"],"uses":["erp/kernel_ops.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"fourd"},
   "viewer/whatif_panel.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/locale_loader.js","viewer/main.js","viewer/proj_order_state.js","viewer/whatif.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"fourd"},
-  "viewer/whats_here.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/here_offers.js","viewer/hud_cue.js","viewer/locale_loader.js","viewer/proj_order_state.js"],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
+  "viewer/whats_here.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/here_offers.js","viewer/hud_cue.js","viewer/locale_loader.js","viewer/proj_order_state.js","viewer/wh_walk.js"],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
   "viewer/wind_flip.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/PHOTOREAL_STILL_RENDER.md"},
   "viewer/wing_2d.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/kernel_ops.js","modeller/dxf_export_ui.js","viewer/dxf_sheet_view.js","viewer/loader.js","viewer/universal_history.js"],"notDeps":[],"owner":"prompts/DXF2BIM_FOUNDATION_LANE.md","phone":false,"phoneGroup":"grid2d"},
   "viewer/wizard.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":true,"deps":[],"uses":["viewer/main.js","viewer/provisional_totals.js","viewer/wizard_classify.js","viewer/wizard_orientation.js","viewer/wizard_storeys.js"],"notDeps":[],"owner":"","phone":false,"phoneGroup":"import"},
