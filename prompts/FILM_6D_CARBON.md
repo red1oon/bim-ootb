@@ -72,3 +72,10 @@ Recorded from the frozen feature worktree `feat/6d-wlc-carbon-pack` @ `1297a95f1
 - **Open:** no user guide section for 6D yet (the card says so; a gap to close before posting) · the film shows an unmerged feature (PR #3895 held on
   the first-layer material finding) · English only.
 - Rebuild: `OOTB=<frozen feature worktree> SERVE=… OEBD_CSV=… BAD_CSV=… bash scripts/film_6d_carbon/make_film_6d.sh <runDir> <out.mp4>` (REBUILD=1 reuses the take).
+
+## ⚠ CORRECTION 2026-12-10 (found after v1, while building the layer fix; bim-compiler EU_COMPLIANCE_STATEMENTS.md §5.6)
+Cards 17–18 are wrong about AC11's CAUSE. Row L1 said the 261.9 m³ of "aluminium" comes from the first-layer limit. Measured in the source IFC:
+AC11's 21 roof slabs "Dach-001" (≈ 0.4 m thick) carry ONE `IfcMaterial` "Aluminium" — the model's own material, no layer set; the tab reports what
+the model says. The first-layer limit is real elsewhere (BimWhale roof: metal 20 · tar paper 5 · timber 13 mm counted as metal; Duplex walls).
+The owner said "need not update the film" before this was found: v1 stands until the owner decides. A fix would replace card 18's line with
+e.g. "And it reports what the model says: one model gives its roof solid aluminium." (rows: §5.6).
