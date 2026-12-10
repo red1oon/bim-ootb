@@ -12,10 +12,10 @@
 'use strict';
 const { chromium } = require(process.env.PW || (require('os').homedir() + '/bim-ootb/tests/node_modules/playwright'));
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..');
-const MIME = { '.html':'text/html', '.js':'text/javascript', '.json':'application/json', '.db':'application/octet-stream', '.wasm':'application/wasm', '.css':'text/css', '.png':'image/png' };
+const ROOT = path.join(__dirname, '..', '..');   // §38b re-point: the page loads ../common/* (plugin_registry needs common/comm/semver_strict.js), so serve the REPO root
+const MIME = { '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.sql':'text/plain', '.json':'application/json', '.db':'application/octet-stream', '.wasm':'application/wasm', '.css':'text/css', '.png':'image/png' };
 const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/idempiere.html';
+  let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/erp/idempiere.html';
   fs.readFile(path.join(ROOT, p), (e, buf) => {
     if (e) { res.writeHead(404); res.end('404 ' + p); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); res.end(buf);
@@ -31,8 +31,8 @@ const server = http.createServer((req, res) => {
   page.on('console', m => logs.push(m.text()));
   page.on('pageerror', e => errs.push(e.message));
 
-  // Invoice window (8 CO docs in ad_seed.db); ?window opens AFTER login.
-  await page.goto(`http://localhost:${port}/idempiere.html?client=garden&window=167`, { waitUntil: 'networkidle' });
+  // Sales Order window (143: the Invoice window opens empty now, UDP4-AUTONEW rows=0; the board lists the open window's records); ?window opens AFTER login.
+  await page.goto(`http://localhost:${port}/erp/idempiere.html?client=garden&window=143`, { waitUntil: 'networkidle' });
 
   // ── login: pick the first enabled user → submit (defaults) ──
   await page.waitForSelector('#idmp-login-users .idmp-login-user:not(.disabled)', { timeout: 15000 });
@@ -44,12 +44,10 @@ const server = http.createServer((req, res) => {
   await page.waitForSelector('[data-ad-table]', { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(1200);
 
-  // ── open the Kanban pill (it lives in the ⋯ overflow = hidden; PillBuilder binds on 'pointerup', so
-  //    dispatch the pointer sequence directly — a programmatic tap works regardless of visibility) ──
-  await page.waitForSelector('#pill-kanban', { timeout: 8000, state: 'attached' });
-  await page.evaluate(() => { const b = document.getElementById('pill-kanban'); if (!b) return;
-    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });
+  // ── open the Kanban board: the rail pill is gone (bim-compiler prompts/CLI_ERP_IVR.md §38b re-point) — IdmpPillActions.kanban is the path
+  //    W-KANBAN-LEGACY uses (the Dashboard's Cards tab fans into the same openKanbanFor) ──
+  await page.waitForFunction(() => window.IdmpPillActions && typeof window.IdmpPillActions.kanban === 'function', { timeout: 20000 });
+  await page.evaluate(() => { window.IdmpPillActions.kanban(); });
   await page.waitForFunction(() => window.__idmpKanban && window.ERP && window.ERP.dispatch, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(600);
 

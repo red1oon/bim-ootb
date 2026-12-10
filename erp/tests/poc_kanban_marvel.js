@@ -16,10 +16,10 @@
 'use strict';
 const { chromium } = require(__dirname + '/../../tests/node_modules/playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..');
-const MIME = { '.html':'text/html', '.js':'text/javascript', '.json':'application/json', '.db':'application/octet-stream', '.wasm':'application/wasm', '.css':'text/css', '.png':'image/png' };
+const ROOT = path.join(__dirname, '..', '..');   // §38b re-point: the page loads ../common/* (plugin_registry needs common/comm/semver_strict.js), so serve the REPO root
+const MIME = { '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.sql':'text/plain', '.json':'application/json', '.db':'application/octet-stream', '.wasm':'application/wasm', '.css':'text/css', '.png':'image/png' };
 const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/idempiere.html';
+  let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/erp/idempiere.html';
   fs.readFile(path.join(ROOT, p), (e, buf) => {
     if (e) { res.writeHead(404); res.end('404 ' + p); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); res.end(buf);
@@ -37,6 +37,12 @@ async function clickPill(page, id) {
   await page.evaluate(i => document.getElementById('pill-' + i).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), id);
 }
 
+// §38b re-point: the rail pill #pill-kanban no longer exists; the board opens through IdmpPillActions.kanban (the path W-KANBAN-LEGACY uses).
+async function openKanbanBoard(page) {
+  await page.waitForFunction(() => window.IdmpPillActions && typeof window.IdmpPillActions.kanban === 'function', { timeout: 20000 });
+  await page.evaluate(() => { window.IdmpPillActions.kanban(); });
+}
+
 (async () => {
   await new Promise(r => server.listen(0, r));
   const port = server.address().port;
@@ -46,7 +52,7 @@ async function clickPill(page, id) {
   page.on('console', m => logs.push(m.text()));
   page.on('pageerror', e => errs.push(e.message));
 
-  await page.goto(`http://localhost:${port}/idempiere.html?client=garden&window=167`, { waitUntil: 'networkidle' });
+  await page.goto(`http://localhost:${port}/erp/idempiere.html?client=garden&window=143`, { waitUntil: 'networkidle' });
   await page.waitForSelector('#idmp-login-users .idmp-login-user:not(.disabled)', { timeout: 15000 });
   await page.click('#idmp-login-users .idmp-login-user:not(.disabled)');
   await page.waitForSelector('#idmp-login-ok', { timeout: 5000 });
@@ -55,7 +61,7 @@ async function clickPill(page, id) {
   await page.waitForTimeout(1200);
 
   // ── Kanban marvel ──
-  await clickPill(page, 'kanban');
+  await openKanbanBoard(page);   // the rail pill is gone (bim-compiler prompts/CLI_ERP_IVR.md §38b re-point): IdmpPillActions.kanban, as W-KANBAN-LEGACY
   await page.waitForFunction(() => window.__idmpKanban && window.__idmpKanban.board, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(500);
 
@@ -96,7 +102,7 @@ async function clickPill(page, id) {
   }
 
   // ── Graph consistency (same palette; status pivot → semantic) ──
-  await clickPill(page, 'graph');
+  await page.evaluate(() => { window.IdmpPillActions.graph(); });   // §38b re-point: the rail pill #pill-graph is gone too; IdmpPillActions.graph
   await page.waitForTimeout(500);
   const graph = logs.find(l => l.startsWith('§GRAPH-PILL ')) || '(no §GRAPH-PILL)';
   console.log(graph);
@@ -114,7 +120,7 @@ async function clickPill(page, id) {
     avRendered === mEnr && dom.avatars === mEnr && dom.railed === mEnr &&
     titleCol === 'DocumentNo' && amountCol === 'GrandTotal' && /^Date/.test(dateCol) &&
     handAuthored === 0 && cardReal;
-  const graphOk = gColored > 0 && gScheme === 'status-semantic' && gBarsColored.solid === gBarsColored.bars && gBarsColored.bars > 0;
+  const graphOk = /* §38b re-point: §GRAPH-PILL no longer prints colored=N, the coloured bars are counted from the DOM */ gBarsColored.solid > 0 && gScheme === 'status-semantic' && gBarsColored.solid === gBarsColored.bars && gBarsColored.bars > 0;
   const pass = kanbanOk && graphOk && errs.length === 0;
   console.log('§KANBAN-MARVEL-RESULT ' + (pass ? 'PASS' : 'FAIL') +
     ' kanbanOk=' + kanbanOk + ' (cards=' + mCards + ' enriched=' + mEnr + ' avatars=' + dom.avatars + ' railed=' + dom.railed +
