@@ -155,7 +155,7 @@
     function menuUp() { return !!(core.menuNow && core.closeMenu && core.menuNow()); }   // "off" / "close" are heard only while the core's Menu is on (an optional pair of hooks)
     function numberWords() { return extra().filter(function (w) { return w !== 'number'; }); }
     function phrasesNow() {   // D2: one list per moment
-      if (A.pending) return ['yes', 'no'];                                                      // a final step pending → yes / no only
+      if (A.pending) return core.pendingWords ? core.pendingWords(A.pending) : ['yes', 'no'];                                                      // a final step pending → yes / no only
       if (A.letters) return VOCAB.letters.concat(VOCAB.letterCtl);                              // letter mode → the NATO words + back + done + stop
       if (A.number) return numberWords().concat(['stop']);                                      // after "number" → digits + stop only, until the number is done
       var any = VOCAB.anytime.concat(core.tierNow && core.tierNow() ? [] : soundPhrases(), menuUp() ? MENU_OFF : []), mn = momentNow();   // while a direction is being given ("up"), the sound words are not heard: "up" was taken for "louder"
@@ -338,7 +338,7 @@
       if (A.pending) {   // closed reply set while a final action waits: only "yes" runs it; anything else cancels
         var p = A.pending; A.pending = null;
         if (!unk && norm(heard) === 'yes') { log('§NL_VOICE confirm yes ' + JSON.stringify(p)); ok(); await runTerm(p); return { kind: 'ran', term: p }; }
-        log('§NL_VOICE confirm cancel heard=' + JSON.stringify(heard)); if (core.cancelOf) { var ct = await core.cancelOf(p); if (ct) await speak(ct); }   // the app's own Cancel (Find's "Push again?" prompt)
+        log('§NL_VOICE confirm cancel heard=' + JSON.stringify(heard)); if (core.cancelOf) { var ct = await core.cancelOf(p, heard); if (ct) await speak(ct); }   // the app's own Cancel (Find's "Push again?" prompt)
         onState({ kind: 'cancelled', heard: heard }); return { kind: 'cancelled' };
       }
       if (A.letters) return unk ? miss('unk', heard) : lettersHeard(w1, heard);

@@ -1055,3 +1055,28 @@ CPM reads the dates the drag produced — it never changes one.",I
 1001262,here_issue_1,There is an issue here.,I
 1001263,here_issue_n,There are {n} issues here.,I
 1001264,talk_share_clash,Do you want to share this clash?,I
+1001265,here_offer_connect,Do you want to see how they are connected?,I
+1001266,here_both_on,Both are on {v}.,I
+1001267,here_both_in,Both are in {v}.,I
+1001268,here_both_disc,Both are {v}.,I
+1001269,here_both_mat,Both are {v}.,I
+1001270,here_one_is,One is a {v}.,I
+1001271,here_other_is,The other is a {v}.,I
+1001272,here_offer_issue_1,Do you want to hear it?,I
+1001273,here_offer_issue_first,Do you want to hear the first one?,I
+1001274,here_offer_issue_next,Do you want to hear the next one?,I
+1001275,here_issue_on,On {v}.,I
+1001276,here_is_that_one,Is that the one?,I
+1001277,here_showing,Showing {v}.,I
+1001278,here_offer_bin,Do you want to see what is in this bin?,I
+1001279,here_bin_empty,Nothing is on hand here.,I
+1001280,here_bin_count_1,1 product here.,I
+1001281,here_bin_count,{n} products here.,I
+1001282,here_offer_order,Do you want to see its order?,I
+1001283,here_offer_bom,Do you want its BOM?,I
+1001284,here_bom_parts,{n} parts.,I
+1001285,here_offer_trace,Do you want its trace?,I
+1001286,here_as_of,As of {v}.,I
+1001287,here_in,in,I
+1001288,here_out,out,I
+1001289,here_offer_next_product,Do you want the next product?,I

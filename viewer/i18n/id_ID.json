@@ -8,9 +8,9 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_id_ID.xml"
   ],
-  "rows": 1200,
+  "rows": 1225,
   "translated": 1051,
-  "untranslated": 149
+  "untranslated": 174
  },
  "labels": {
   "source_app": "BIM OOTB — Frictionless BIM",
@@ -1212,10 +1212,35 @@
   "here_clash_n": "There are {n} clashes here.",
   "here_issue_1": "There is an issue here.",
   "here_issue_n": "There are {n} issues here.",
-  "talk_share_clash": "Do you want to share this clash?"
+  "talk_share_clash": "Do you want to share this clash?",
+  "here_offer_connect": "Do you want to see how they are connected?",
+  "here_both_on": "Both are on {v}.",
+  "here_both_in": "Both are in {v}.",
+  "here_both_disc": "Both are {v}.",
+  "here_both_mat": "Both are {v}.",
+  "here_one_is": "One is a {v}.",
+  "here_other_is": "The other is a {v}.",
+  "here_offer_issue_1": "Do you want to hear it?",
+  "here_offer_issue_first": "Do you want to hear the first one?",
+  "here_offer_issue_next": "Do you want to hear the next one?",
+  "here_issue_on": "On {v}.",
+  "here_is_that_one": "Is that the one?",
+  "here_showing": "Showing {v}.",
+  "here_offer_bin": "Do you want to see what is in this bin?",
+  "here_bin_empty": "Nothing is on hand here.",
+  "here_bin_count_1": "1 product here.",
+  "here_bin_count": "{n} products here.",
+  "here_offer_order": "Do you want to see its order?",
+  "here_offer_bom": "Do you want its BOM?",
+  "here_bom_parts": "{n} parts.",
+  "here_offer_trace": "Do you want its trace?",
+  "here_as_of": "As of {v}.",
+  "here_in": "in",
+  "here_out": "out",
+  "here_offer_next_product": "Do you want the next product?"
  },
  "tables": {
-  "AD_Message": 1047,
+  "AD_Message": 1072,
   "BIM_Element": 153
  },
  "terms": [

@@ -173,7 +173,7 @@ async function checks(V, core, ctl) {   // V = the module under test (voice.js)
   await mut('MUT2', "core.consequenceOf(t) === 'final'", "core.consequenceOf(t) === 'never'", 'V3');
   await mut('MUT5', "var t = exact(heard); if (t == null) t = strict(heard);", "var t = core.snap(heard);", 'V8');
   await mut('MUT7', "if (t == null) t = strict(heard);", "if (t == null) t = core.snap(heard);", 'V9');
-  await mut('MUT6', "if (A.pending) return ['yes', 'no'];", "if (A.pending) return core.flat();", 'V7');   // §G18 (9)(c) follow-up 2: the line gained the app's grammarExtra()
+  await mut('MUT6', "if (A.pending) return core.pendingWords ? core.pendingWords(A.pending) : ['yes', 'no'];", "if (A.pending) return core.flat();", 'V7');   // Item 4b: the pending words come from the core (an app offer adds "stop")   // §G18 (9)(c) follow-up 2: the line gained the app's grammarExtra()
   await mut('MUT3', "rec.processLocally = true;\n      if (rec.processLocally !== true) return off('processLocally-unsupported');", "rec.processLocally = false;", 'V4');
   await mut('MUT4', "else if (av !== 'available') return off('on-device-' + av);", "else if (false) return off('on-device-' + av);", 'V4');
   // P0: the page's inline scripts compile and carry the hook (a node witness never loads the page)

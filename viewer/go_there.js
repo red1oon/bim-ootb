@@ -657,6 +657,7 @@
       if (!kn) { console.log('§HERE_ANCHOR known=0 via=' + via); if (A.talkSay) A.talkSay(_msg('pick_label_unknown')); return false; }
       var moved = A.walkModeActive ? _fixPoint(kn) : false, lines = [fill(_msg('walk_at_place'), { place: kn.name || _s(id) })];
       console.log('§HERE_ANCHOR known=1 via=' + via + ' moved=' + moved + ' name=' + JSON.stringify(kn.name));
+      kn.id = _s(id);   // Item 4b: the anchored id (a bin's id = its M_Locator_ID: whats_here.js offers the bin's contents)
       _here(kn, lines);
       return true;
     };

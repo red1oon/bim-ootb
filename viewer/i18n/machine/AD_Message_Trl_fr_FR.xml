@@ -4199,4 +4199,104 @@ Le CPM lit les dates produites par le glisser — il n’en change aucune.</valu
   <value column="MsgText" original="Do you want to share this clash?">Do you want to share this clash?</value>
   <value column="MsgTip" original=""/>
  </row>
+ <row id="1001265" trl="N">
+  <value column="MsgText" original="Do you want to see how they are connected?">Do you want to see how they are connected?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001266" trl="N">
+  <value column="MsgText" original="Both are on {v}.">Both are on {v}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001267" trl="N">
+  <value column="MsgText" original="Both are in {v}.">Both are in {v}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001268" trl="N">
+  <value column="MsgText" original="Both are {v}.">Both are {v}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001269" trl="N">
+  <value column="MsgText" original="Both are {v}.">Both are {v}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001270" trl="N">
+  <value column="MsgText" original="One is a {v}.">One is a {v}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001271" trl="N">
+  <value column="MsgText" original="The other is a {v}.">The other is a {v}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001272" trl="N">
+  <value column="MsgText" original="Do you want to hear it?">Do you want to hear it?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001273" trl="N">
+  <value column="MsgText" original="Do you want to hear the first one?">Do you want to hear the first one?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001274" trl="N">
+  <value column="MsgText" original="Do you want to hear the next one?">Do you want to hear the next one?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001275" trl="N">
+  <value column="MsgText" original="On {v}.">On {v}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001276" trl="N">
+  <value column="MsgText" original="Is that the one?">Is that the one?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001277" trl="N">
+  <value column="MsgText" original="Showing {v}.">Showing {v}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001278" trl="N">
+  <value column="MsgText" original="Do you want to see what is in this bin?">Do you want to see what is in this bin?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001279" trl="N">
+  <value column="MsgText" original="Nothing is on hand here.">Nothing is on hand here.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001280" trl="N">
+  <value column="MsgText" original="1 product here.">1 product here.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001281" trl="N">
+  <value column="MsgText" original="{n} products here.">{n} products here.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001282" trl="N">
+  <value column="MsgText" original="Do you want to see its order?">Do you want to see its order?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001283" trl="N">
+  <value column="MsgText" original="Do you want its BOM?">Do you want its BOM?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001284" trl="N">
+  <value column="MsgText" original="{n} parts.">{n} parts.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001285" trl="N">
+  <value column="MsgText" original="Do you want its trace?">Do you want its trace?</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001286" trl="N">
+  <value column="MsgText" original="As of {v}.">As of {v}.</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001287" trl="N">
+  <value column="MsgText" original="in">in</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001288" trl="N">
+  <value column="MsgText" original="out">out</value>
+  <value column="MsgTip" original=""/>
+ </row>
+ <row id="1001289" trl="N">
+  <value column="MsgText" original="Do you want the next product?">Do you want the next product?</value>
+  <value column="MsgTip" original=""/>
+ </row>
 </idempiereTrl>
