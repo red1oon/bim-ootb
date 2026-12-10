@@ -23,8 +23,12 @@ async function open(outDir, durFile) {
     if (/\.db$/.test(p) && (!fs.existsSync(f) || fs.statSync(f).size < 4096)) f = path.join(os.homedir(), 'bim-ootb', p);   // DBs are never in git: a pointer stub / missing file falls back to the main checkout's copy
     fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream', ...(process.env.FILM_CACHE ? { 'Cache-Control': 'max-age=3600' } : {}) }); r.end(b); }); }).listen(0, '127.0.0.1');
   await new Promise(r => srv.on('listening', r)); const origin = 'http://127.0.0.1:' + srv.address().port;
-  const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });   // software GL: no GPU flags
-  const ctx = await br.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, serviceWorkers: 'block', ...(process.env.FILM_MOBILE ? { isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36' } : {}), ...(process.env.FILM_NOREC ? {} : { recordVideo: { dir: path.join(OUT, 'raw'), size: { width: W, height: H } } }) });
+  const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'].concat(process.env.FILM_MEMINFO ? ['--enable-precise-memory-info'] : []) });   // PART 10: the phone heap measured after a forced GC (the last card's cost line)   // software GL: no GPU flags
+  const CTX_OPTS = { viewport: { width: W, height: H }, deviceScaleFactor: 1, serviceWorkers: 'block', ...(process.env.FILM_MOBILE ? { isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36' } : {}), ...(process.env.FILM_NOREC ? {} : { recordVideo: { dir: path.join(OUT, 'raw'), size: { width: W, height: H } } }) };
+  const ctx = await br.newContext(CTX_OPTS);
+  // PART 10 (two phones = two devices): every init script given to this context is kept, so newContext() can make a SECOND context with the same options and the same scripts (its own storage: a second device)
+  const INITS = [], _ais = ctx.addInitScript.bind(ctx); ctx.addInitScript = (s, a) => { INITS.push([s, a]); return _ais(s, a); };
+  async function newContext() { const c = await br.newContext(CTX_OPTS); for (const [s, a] of INITS) await c.addInitScript(s, a); return c; }
   await ctx.addInitScript('window.__FILM_DUR=' + JSON.stringify(DUR || {}) + ';window.__FILM_EST=' + est.toString() + ';');
   // SLOW-MACHINE TIMERS (disclosed on the closing card note + PART 6): the voice's own constructor options silenceMs (8 s: "I didn't hear anything.") and idleStopMs (30 s: "I've stopped listening.") are stretched, because a category selection on this
   //   software-GL machine takes 12-60 s where a device takes ~1-3 s; without it the app speaks its time-out lines in the middle of the app's own computing. Nothing else of the voice is touched.
@@ -105,6 +109,6 @@ async function open(outDir, durFile) {
     fs.writeFileSync(path.join(OUT, 'video_path.json'), JSON.stringify(vids)); fs.writeFileSync(path.join(OUT, 'segments.json'), JSON.stringify(extra.segments));
     console.log('video ' + JSON.stringify(vids)); if (BAD.length || errs.length) process.exit(3);
   }
-  return { dump, OUT, origin, br, ctx, T, S, lines, LOG, BAD, errs, watch, waitLine, marker, glide, centre, rectOf, tap, say, lastTtsEnd, durOf, finish, sleep };
+  return { dump, OUT, origin, br, ctx, newContext, T, S, lines, LOG, BAD, errs, watch, waitLine, marker, glide, centre, rectOf, tap, say, lastTtsEnd, durOf, finish, sleep };
 }
 module.exports = { open, sleep, GAP, PAUSE, W, H };
