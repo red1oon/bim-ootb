@@ -238,7 +238,7 @@ async function initViewer() {
         'find_ask_grammar.js?v=435e6745',
         'find_ask.js?v=ab39000a',
         '../common/talk/talk_core.js?v=8abce25e',
-        'find_talk.js?v=5bbcba18',
+        'find_talk.js?v=991b7aaf',
         'nf_ui_history.js?v=cdb3cfaa',
         'nf_tree_lens.js?v=adc7e21d',
         'route_line.js?v=451335d6',
@@ -1521,7 +1521,7 @@ async function initViewer() {
     sitetasks: { src: ['task_arrival.js?v=c730e031', 'task_form.js?v=b96f6ead'], ready: function() { return !!(window.TaskArrival && window.TaskForm); } },
     // SHARD: the WAREHOUSE shard - the pick walk (route verb + lens). Boot keeps only its data gate (viewer/panels.js §WH_GATE, one query); loaded through APP.shard('warehouse', why) on the pill's tap,
     // a pick mission (task_mission.js / HQ's prepare, mission_processor.js) or the Menu's "Do you want to start picking?" yes. A model without bins never requests it.
-    warehouse: { src: ['wh_route.js?v=2fea4f02', 'wh_walk.js?v=4a94ba99'],
+    warehouse: { src: ['wh_route.js?v=2fea4f02', 'wh_walk.js?v=54655a0a'],
       init: function() { window.WHWalk.init(APP); if (APP._pickOnStep) window.WHWalk.onStep = APP._pickOnStep; if (APP._pickOnScan) window.WHWalk.onScan = APP._pickOnScan; }, ready: function() { return !!(window.WHRoute && window.WHWalk && window.WHWalk.toggle); } },
     // WO-25: the desktop processor (Find › ERP › "Prepare site mission"); desktop only (phoneGroup hq), never requested at boot
     // WO-28: the same row also carries the site-progress fold (erp/site_progress.js) and its view (the Find "Show site progress" toggle)
@@ -1540,15 +1540,15 @@ async function initViewer() {
     gothere: { src: ['go_there.js?v=4c288a36'],
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
     // the ONE reader (camera QR / Web NFC / an external reader) + the ONE entry APP.anchorInput (prompts/NLP_GUIDED_CATEGORIES.md "SITE STREAM build" item 2): core, loaded by whichever walk opens a scan
-    anchor: { src: ['anchor_read.js?v=9d856b01'], init: function() { window.setupAnchorRead(APP); }, ready: function() { return !!(window.AnchorRead && APP.anchorInput); } },
+    anchor: { src: ['anchor_read.js?v=f87029f9'], init: function() { window.setupAnchorRead(APP); }, ready: function() { return !!(window.AnchorRead && APP.anchorInput); } },
     // item 3b (prompts/NLP_GUIDED_CATEGORIES.md): a tag element near the walker and in view lights up with the usual yellow box; loaded by walk.js when walk mode starts AND the model has tags
     taglit: { src: ['tag_lit.js?v=4995ef2d'], init: function() { window.setupTagLit(APP); }, ready: function() { return !!(window.TagLit && APP.tagLitTick); } },
     // item 4a (prompts/NLP_GUIDED_CATEGORIES.md): WHAT'S HERE at a scanned spot — the clashes + issues AT the anchored point, one Talk turn; loaded by go_there.js on an anchor
-    whatshere: { src: ['hud_cue.js?v=68de7baa', 'here_offers.js?v=8d6862c7', 'whats_here.js?v=b066eeb8'], init: function() { window.setupWhatsHere(APP); }, ready: function() { return !!APP.whatsHere; } },
+    whatshere: { src: ['hud_cue.js?v=b381c11b', 'here_offers.js?v=8d6862c7', 'whats_here.js?v=d1c2f995'], init: function() { window.setupWhatsHere(APP); }, ready: function() { return !!APP.whatsHere; } },
     // HUD cue on the phone (bim-compiler prompts/HUD_GLASSES_CUES.md Step 1): loaded only with ?hud=1, never at boot
     // Item 3d (prompts/NLP_GUIDED_CATEGORIES.md): the simulated NFC / RFID readers, loaded only with ?simreaders=1
     simreaders: { src: ['sim_readers.js?v=74c03789'], init: function() { window.setupSimReaders(APP); }, ready: function() { return !!APP.simReaders; } },
-    hudcue: { src: ['hud_cue.js?v=68de7baa'], init: function() { window.setupHudCue(APP); }, ready: function() { return !!APP.hudCue; } },
+    hudcue: { src: ['hud_cue.js?v=b381c11b'], init: function() { window.setupHudCue(APP); }, ready: function() { return !!APP.hudCue; } },
     // WO-44: "Reply" on the clash view (viewer/measure.js A._replyButton) - a note / photo / voice written as an Update on the Request thread of the link, into this device's own ERP ledger
     // (A.requestLedger(), loaded by APP.lazy('missionproc') when a reply is SENT); the Request attachment module keeps the files; loaded when the button is pressed, never at boot
     // WO-50: the same row carries the open-trigger (viewer/clash_open_request.js, after clash_reply.js whose clashLine it uses): loaded by the landing of a clash link when the switch is on, never at boot

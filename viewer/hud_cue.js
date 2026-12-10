@@ -6,7 +6,7 @@
 //   centroid (label = the selection). `§HUD_CUE ... target=nearest|centroid`. chooseTarget() is the pure rule.
 // Step 1d (2026-12-07, "walk there"): while a route is being walked (A._walkThere, made by viewer/go_there.js A.goThereWalk) the target is the NEXT door of the route (stairs likewise), then the clash pair at the end — never
 //   a straight line at the clash. routeTarget()/advanceIdx() are the pure rule. The glasses SEAM: A.hudDevice (null until a device adapter calls A.registerHudDevice(dev)); the "Are you ready?" offer depends on nothing else;
-//   emitted cues are pushed to dev.push(cue) once A.hudDeviceLive (the wearer's "yes" recalibration). `§HUD_DEVICE registered name=`, target=route in `§HUD_CUE`.
+//   emitted cues are pushed to dev.push(cue) once A.hudDeviceLive (A.hudGoLive: the first confirmed point — the wearer's "yes" recalibration, a pick bin confirmed, or a known label read). `§HUD_DEVICE registered name=`, target=route in `§HUD_CUE`.
 // One pure function cueOf(pose, target) -> { arrowDeg, distanceM, label, target } (UMD, no DOM) + setupHudCue(A): the pose (walk camera or orbit camera), the target (Find's own selection centroid),
 //   the small overlay and the A.hudCue() / `hudcue` event exports. Axes: IFC X east, Y north (model north, true-north angle NOT applied); heading/bearing = degrees CLOCKWISE from +Y;
 //   arrowDeg = bearing - heading in (-180, 180]: 0 ahead, +90 right, 180 behind. The cue is COMPUTED from the model's own positions, never drawn.
@@ -103,7 +103,9 @@
     return m ? { kind: m[1].toLowerCase(), text: m[2].trim() } : { kind: 'selection', text: String(raw == null ? '' : raw).trim() };
   }
   function distText(m) { return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : (m < 10 ? m.toFixed(1) : String(Math.round(m))) + ' m'; }
-  var api = { nearHere: nearHere, pickTarget: pickTarget, cuePose: cuePose, routeTarget: routeTarget, advanceIdx: advanceIdx, stepWords: stepWords, arrivedAt: arrivedAt, ARRIVE_M: ARRIVE_M, REACH_M: REACH_M, REACH_DZ: REACH_DZ, cueOf: cueOf, nearestIndex: nearestIndex, classLabel: classLabel, chooseTarget: chooseTarget, wrap180: wrap180, bearingDeg: bearingDeg, shouldEmit: shouldEmit, splitLabel: splitLabel, distText: distText, EMIT_DEG: EMIT_DEG, EMIT_M: EMIT_M, TICK_MS: TICK_MS };
+  // GLASSES GO LIVE AT THE FIRST CONFIRMED POINT (prompts/NLP_GUIDED_CATEGORIES.md, 2026-12-10): a "yes" that fixes the point or a label the model knows makes a registered device live ONCE; true only on the change.
+  function goLive(A, why, log) { if (!A || !A.hudDevice || A.hudDeviceLive) return false; A.hudDeviceLive = true; (log || console.log)('§HUD_DEVICE live why=' + why); return true; }
+  var api = { goLive: goLive, nearHere: nearHere, pickTarget: pickTarget, cuePose: cuePose, routeTarget: routeTarget, advanceIdx: advanceIdx, stepWords: stepWords, arrivedAt: arrivedAt, ARRIVE_M: ARRIVE_M, REACH_M: REACH_M, REACH_DZ: REACH_DZ, cueOf: cueOf, nearestIndex: nearestIndex, classLabel: classLabel, chooseTarget: chooseTarget, wrap180: wrap180, bearingDeg: bearingDeg, shouldEmit: shouldEmit, splitLabel: splitLabel, distText: distText, EMIT_DEG: EMIT_DEG, EMIT_M: EMIT_M, TICK_MS: TICK_MS };
 
   function setupHudCue(A) {
     if (A.hudCue) return;
@@ -184,6 +186,7 @@
     }
     A.hudCue = function () { return last; };
     A.hudCueReset = function () { last = null; lastKey = ''; };   // Step 1d: after a recalibration the next tick always emits (the eyepiece starts at step 0)
+    A.hudGoLive = function (why) { var ch = goLive(A, why); if (ch) { last = null; lastKey = ''; } return ch; };   // on the change the next tick re-emits: the glasses get the cue the phone shows NOW (as the ready-yes's hudCueReset)
     A.hudDevice = null; A.hudDeviceLive = false;   // the glasses seam: no transport exists yet (no device is chosen); an adapter registers here
     A.registerHudDevice = function (dev) {
       A.hudDevice = dev || null; A.hudDeviceLive = false; console.log('§HUD_DEVICE registered name=' + (dev && dev.name || ''));

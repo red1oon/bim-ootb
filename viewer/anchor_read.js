@@ -95,7 +95,8 @@
       else if (typeof A.missionAnchor === 'function' && A.missionAnchor.active && A.missionAnchor.active()) { to = 'mission'; ok = A.missionAnchor(id, via) === true; }
       else if (typeof A.walkThereAnchor === 'function' && A.walkThereAnchor.active && A.walkThereAnchor.active()) { to = 'walk'; ok = A.walkThereAnchor(id, via) === true; }   // item 3a: a signpost on the walk-there route
       else if (typeof A.hereAnchor === 'function') { to = 'here'; ok = A.hereAnchor(id, via) === true; }   // item 4a: no walk open — where am I + what is here (viewer/go_there.js)
-      else if (typeof A.lazy === 'function') { to = 'here'; ok = null; A.lazy('gothere').then(function () { if (typeof A.hereAnchor === 'function') A.hereAnchor(id, via); }).catch(function (e) { log('§ANCHOR_IN here load failed ' + (e && e.message)); }); }   // the site shard loads on that first scan
+      else if (typeof A.lazy === 'function') { to = 'here'; ok = null; A.lazy('gothere').then(function () { if (typeof A.hereAnchor === 'function' && A.hereAnchor(id, via) === true && A.hudGoLive) A.hudGoLive('label-' + via); }).catch(function (e) { log('§ANCHOR_IN here load failed ' + (e && e.message)); }); }   // the site shard loads on that first scan
+      if (ok === true && A.hudGoLive) A.hudGoLive('label-' + via);   // the glasses go live at the first confirmed point: a label the consumer took (prompts/NLP_GUIDED_CATEGORIES.md GLASSES GO LIVE)
       log('§ANCHOR_IN via=' + via + ' to=' + to + ' ok=' + ok + ' len=' + id.length + (tag ? ' tag=1' : '') + (simulated ? ' simulated=true' : ''));
       return ok;
     };

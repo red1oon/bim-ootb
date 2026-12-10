@@ -11,8 +11,10 @@
 //   A3 no NDEFReader -> nfc() == null and the unsupported line logged ONCE over three calls · A4 an NDEF message [url, text] -> onId(text,'nfc') once; the URL record is not passed on and nothing navigates
 //   A5 the camera loop: onId returning true stops the loop and every track is stopped · A6 a simulated reader's read carries simulated=true in the §ANCHOR_IN line · A7 hostile payloads at the entry
 //   (https URL, javascript:, <script>, 10 kB) -> handed to the consumer as an opaque string only: 0 navigation, 0 DOM writes by the reader.
-// MUTANTS (each must FAIL its check): nfcAsUrl -> A4 · orderSwap -> A2 · rfidReal -> A6 · camNoStop -> A5.
-// RUN: node viewer/tests/witness_anchor_read.js   VERDICT: §W-ANCHOR-READ checks=<n> fail=<n> red=<k>/4 verdict=PASS|FAIL|INCONCLUSIVE
+//   A8 (GLASSES GO LIVE, 2026-12-10) glasses registered NOT live + the REAL viewer/hud_cue.js goLive: a label the consumer (WHAT'S HERE) takes -> live ONCE, `§HUD_DEVICE live why=label-qr`; a label it refuses -> still not live
+//      (before the fix only walk there's ready-yes made the glasses live: a label read never did).
+// MUTANTS (each must FAIL its check): nfcAsUrl -> A4 · orderSwap -> A2 · rfidReal -> A6 · camNoStop -> A5 · liveOnAnyRead (live before the consumer decides) -> A8.
+// RUN: node viewer/tests/witness_anchor_read.js   VERDICT: §W-ANCHOR-READ checks=<n> fail=<n> red=<k>/5 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'anchor_read.js'), 'utf8'), LOG = path.join(__dirname, 'witness_anchor_read.log'), out = [];
@@ -25,6 +27,7 @@ function mutate(src, mut) {
   if (mut === 'nfcAsUrl') return swap("if (!rec || rec.recordType !== 'text' || !rec.data) return null;", "if (!rec || !rec.data) return null;");
   if (mut === 'orderSwap') return swap("if (window.WHWalk && typeof window.WHWalk.isOpen === 'function' && window.WHWalk.isOpen() && window.WHWalk.scanInput) { to = 'pick'; ok = window.WHWalk.scanInput(id, via) === true; }\n      else if (typeof A.missionAnchor === 'function' && A.missionAnchor.active && A.missionAnchor.active()) { to = 'mission'; ok = A.missionAnchor(id, via) === true; }",
     "if (typeof A.missionAnchor === 'function' && A.missionAnchor.active && A.missionAnchor.active()) { to = 'mission'; ok = A.missionAnchor(id, via) === true; }\n      else if (window.WHWalk && typeof window.WHWalk.isOpen === 'function' && window.WHWalk.isOpen() && window.WHWalk.scanInput) { to = 'pick'; ok = window.WHWalk.scanInput(id, via) === true; }");
+  if (mut === 'liveOnAnyRead') return swap("if (ok === true && A.hudGoLive) A.hudGoLive('label-' + via);", "if (A.hudGoLive) A.hudGoLive('label-' + via);");
   if (mut === 'rfidReal') return swap("var sim = adapter.simulated === true;", "var sim = false;");
   if (mut === 'camNoStop') return swap("if (codes && codes.length && onId(String(codes[0].rawValue || ''), 'qr') === true) { me.stop(); return; }", "if (codes && codes.length) onId(String(codes[0].rawValue || ''), 'qr');");
   return src;
@@ -57,6 +60,7 @@ function world(mut, opts) {
   const A = { missionAnchor: (id, via) => { rec.missionCalls.push([id, via]); return true; } };
   A.missionAnchor.active = () => !!opts.missionTask;
   A.walkThereAnchor = (id, via) => { rec.walkCalls.push([id, via]); return true; }; A.walkThereAnchor.active = () => !!opts.walk;
+  if (opts.known) { A.hereAnchor = id => opts.known.indexOf(id) >= 0; A.hudDevice = { name: 'stub glasses', push() {} }; A.hudDeviceLive = false; const HC = require(path.join(__dirname, '..', 'hud_cue.js')); A.hudGoLive = why => HC.goLive(A, why, m => rec.logs.push(String(m))); }
   window.setupAnchorRead(A);
   return { rec, window, A, AR: window.AnchorRead };
 }
@@ -103,6 +107,11 @@ async function run(mut) {
     bad.forEach(b => W.A.anchorInput(b, 'scan'));
     R.A7 = { passed: W.rec.scanCalls.map(c => c[0] === bad[W.rec.scanCalls.indexOf(c)]), nav: W.rec.nav, dom: W.rec.dom, logsHoldPayload: W.rec.logs.some(l => bad.some(b => l.indexOf(b) >= 0)),
       ok: W.rec.scanCalls.length === 4 && W.rec.nav.length === 0 && W.rec.dom.length === 0 && !W.rec.logs.some(l => bad.some(b => l.indexOf(b) >= 0)) }; }
+  // A8: the glasses go live at a label the consumer took, never at one it refused
+  { const K = world(mut, { known: ['0LmR_Oafz6LvpHnBLJOGi$'] }); K.A.anchorInput('0LmR_Oafz6LvpHnBLJOGi$', 'qr'); K.A.anchorInput('0LmR_Oafz6LvpHnBLJOGi$', 'qr');
+    const U = world(mut, { known: ['0LmR_Oafz6LvpHnBLJOGi$'] }); U.A.anchorInput('NOT-IN-MODEL', 'qr');
+    const kl = K.rec.logs.filter(l => /^§HUD_DEVICE live /.test(l)), ul = U.rec.logs.filter(l => /^§HUD_DEVICE live /.test(l));
+    R.A8 = { known: { live: K.A.hudDeviceLive, lines: kl }, refused: { live: U.A.hudDeviceLive, lines: ul }, ok: K.A.hudDeviceLive === true && kl.length === 1 && /why=label-qr$/.test(kl[0]) && U.A.hudDeviceLive === false && ul.length === 0 }; }
   return R;
 }
 
@@ -116,12 +125,13 @@ async function run(mut) {
     ck('A4', R.A4.ok, 'tag [url, text] -> onId ' + JSON.stringify(R.A4.got) + ' navigation ' + JSON.stringify(R.A4.nav));
     ck('A5', R.A5.ok, 'camera codes [none, wrong, T1, …] -> onId ' + JSON.stringify(R.A5.seen) + ' then stopped: tracks stopped ' + JSON.stringify(R.A5.tracksStopped) + ' detects ' + R.A5.detects);
     ck('A6', R.A6.ok, 'simulated reader -> ' + R.A6.readerLine + ' · ' + R.A6.line);
+    ck('A8', R.A8.ok, 'known label -> live=' + R.A8.known.live + ' ' + JSON.stringify(R.A8.known.lines) + ' (two reads, one line) · refused label -> live=' + R.A8.refused.live + ' ' + JSON.stringify(R.A8.refused.lines));
     ck('A7', R.A7.ok, 'hostile payloads -> consumer got each as an opaque string ' + R.A7.passed.length + '/4, navigation ' + R.A7.nav.length + ', reader DOM writes ' + R.A7.dom.length + ', payload echoed into a log line ' + R.A7.logsHoldPayload);
-    for (const [mut, id] of [['nfcAsUrl', 'A4'], ['orderSwap', 'A2'], ['rfidReal', 'A6'], ['camNoStop', 'A5']]) {
+    for (const [mut, id] of [['nfcAsUrl', 'A4'], ['orderSwap', 'A2'], ['rfidReal', 'A6'], ['camNoStop', 'A5'], ['liveOnAnyRead', 'A8']]) {
       const M = await run(mut), caught = !M[id].ok; if (caught) red++;
       S('RED ' + mut + ' ' + id + ' ' + (caught ? 'caught' : 'NOT CAUGHT') + ' :: ' + JSON.stringify(M[id]).slice(0, 260));
     }
   } catch (e) { S('§WITNESS_ERR ' + e.stack.split('\n').slice(0, 4).join(' | ')); fail++; }
-  S('§W-ANCHOR-READ checks=' + checks + ' fail=' + fail + ' red=' + red + '/4 verdict=' + (!checks ? 'INCONCLUSIVE' : fail || red < 4 ? 'FAIL' : 'PASS'));
+  S('§W-ANCHOR-READ checks=' + checks + ' fail=' + fail + ' red=' + red + '/5 verdict=' + (!checks ? 'INCONCLUSIVE' : fail || red < 5 ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(0);
 })();

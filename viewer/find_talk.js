@@ -759,7 +759,7 @@
     }
     function walkStep() { if (A._walkThere && A._walkThere.pending) { dropIn(); return { steps: 0 }; } if (!A.walkModeActive) return { steps: 0 }; A.walkStepCount++; A.advanceWalkStep(); return { steps: A.walkStepCount }; }
     function recalibrate() { var w = A._walkThere; if (!w || !w.entrance || !A.walkRecalibrate) return { ok: false }; if (w.pending && !dropIn()) return { ok: false }; var e = w.entrance, out = A.walkRecalibrate({ x: e.x, y: e.y, z: e.z, facingDeg: e.facingDeg, door: e.guid, why: 'yes' });
-      w.idx = 0; A.hudDeviceLive = !!A.hudDevice; if (A.hudCueReset) A.hudCueReset(); return { ok: !!out }; }
+      w.idx = 0; if (A.hudGoLive) A.hudGoLive('ready-yes'); if (A.hudCueReset) A.hudCueReset(); return { ok: !!out }; }
     // ── Menu opening round (page part; the facade holds the chain). The features are the rail's own registry (window._mainPillActions); "yes" runs the pill's OWN fn (A._pillRun), the same act as the finger tap ──
     function pillOf(id) { var acts = W._mainPillActions || []; for (var i = 0; i < acts.length; i++) if (acts[i].id === id) return acts[i]; return null; }
     function menuFeature(id) {

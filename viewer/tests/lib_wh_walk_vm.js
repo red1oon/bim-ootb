@@ -86,7 +86,7 @@ async function world(D, o) {
   ctx.THREE = new Proxy({}, { get: () => function () { return document.createElement('three'); } });   // the 3D page is not judged: every THREE object is a recording stub
   ctx.window = ctx; ctx.A = APP; vm.createContext(ctx);
   vm.runInContext(src.route, ctx, { filename: 'wh_route.js' }); vm.runInContext(src.line, ctx, { filename: 'route_line.js' }); vm.runInContext(src.walk, ctx, { filename: 'wh_walk.js' });
-  ctx.setupRouteLine(APP); if (o.hud) { APP.hudDevice = o.hud; APP.hudDeviceLive = true; }
+  ctx.setupRouteLine(APP); if (o.hud) { APP.hudDevice = o.hud; APP.hudDeviceLive = false; const HC = require(path.join(ROOT, 'viewer/hud_cue.js')); APP.hudGoLive = why => HC.goLive(APP, why, m => rec.logs.push(m)); }   // registered NOT live, as the page (hud_cue.js registerHudDevice); the REAL goLive (GLASSES GO LIVE, 2026-12-10)
   const WH = ctx.WHWalk; WH.init(APP);
   // the Talk facade + the page's pick hooks (viewer/find_talk.js mount, mirrored one-to-one: pickNow / pickAnchor / pickDistance / pickMatch / pickConfirm / A._pickOnScan)
   const FT = (() => { const m = { exports: {} }; vm.runInNewContext(src.talk, { module: m, exports: m.exports, require: p => require(path.resolve(ROOT, 'viewer', p)), console, Math, String, Date, JSON, Object, Array, Number, RegExp, Promise }); return m.exports; })();
