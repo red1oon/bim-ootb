@@ -56,7 +56,13 @@ if (process.argv.includes('--capture')) {
 const FX = JSON.parse(fs.readFileSync(FIX, 'utf8')), now = snapAll(REG, FX.keys);
 const nType = Object.keys(FX.snap).reduce((n, p) => n + Object.values(FX.snap[p].keys).filter(r => r[1] === 'type').length, 0);
 ok('S0 not vacuous: the fixture holds every base key of main under each preset, and type-sourced values to compare', FX.keys.length >= 100 && nType >= 10, 'keys=' + FX.keys.length + ' snapshots=' + Object.keys(FX.snap).length + ' type_sourced=' + nType);
-ok('S1 every base key of main resolves to the same value, source class and basis under no type / General / German Einfamilienhaus / Farming Shed (choice and @DEFAULT)', diff(FX.snap, now).length === 0, diff(FX.snap, now).slice(0, 6).join(' | ') || Object.keys(now).length + ' snapshots x ' + FX.keys.length + ' keys identical');
+// §D118 PHASE 3 (DXF2BIM_ARCHITECT_REVIEW.md): the one intended difference since the capture: the pitch basis under German Einfamilienhaus cites both makers; its value and
+// source must still be the fixture's. Any other difference, or this one with a changed value / source, fails S1.
+const INTENDED = /^German Einfamilienhaus(@file)? roof\.slope_deg: /;
+const dS1 = diff(FX.snap, now), dInt = dS1.filter(d => INTENDED.test(d)), dOther = dS1.filter(d => !INTENDED.test(d));
+const intOk = dInt.every(d => { const m = /: (\[.*\]) -> (\[.*\])$/.exec(d); if (!m) return false; const a = JSON.parse(m[1]), b = JSON.parse(m[2]); return a[0] === b[0] && a[1] === b[1] && /Bien-Zenker/.test(b[2]); });
+ok('S1 every base key of main resolves to the same value, source class and basis under no type / General / German Einfamilienhaus / Farming Shed (choice and @DEFAULT); the one intended difference (phase 3: the pitch basis cites both makers) keeps value and source',
+  dOther.length === 0 && intOk, dOther.slice(0, 6).join(' | ') || (Object.keys(now).length + ' snapshots x ' + FX.keys.length + ' keys identical but the intended ' + dInt.length + ' (pitch basis, value + source equal: ' + intOk + ')'));
 ok('S2 typology advisories, bay rule, library filter and IFC OccupancyType name unchanged for every preset', Object.keys(FX.snap).every(p => ['typology', 'bay_rule', 'library', 'occupancy'].every(f => FX.snap[p][f] === now[p][f])), Object.keys(now).map(p => p + '=' + now[p].occupancy + '/' + now[p].library).join(' '));
 const added = Object.keys(REG.defaults).filter(k => FX.keys.indexOf(k) < 0).sort();
 console.log('§LAYERS_SAME keys_main=' + FX.keys.length + ' keys_now=' + Object.keys(REG.defaults).length + ' added=[' + added.join(', ') + '] type_sourced=' + nType);
@@ -101,5 +107,23 @@ else {
   ok('F2 swapping two ranks (style <-> construction) changes the pick, so P1 judges the rank table', sw === VAL.construction, 'swapped -> ' + sw);
 }
 
+// ---------- §D118 PHASE 3: Bien-Zenker door heads under style (DXF2BIM_ARCHITECT_REVIEW.md §D118 PHASE 3 SPEC) ----------
+{ const G = 'German Einfamilienhaus', row = (D, k) => D.table().find(x => x.key === k);
+  const viaFile = (ref, kv) => DF.create(ref, [{ desc: { defaults: Object.keys(kv).map(k => ({ key: k, value: kv[k], by: 'witness' })) } }], {});
+  const viaChoice = (ref, kv) => DF.create(ref, [], kv);
+  const keysAll = Object.keys(REG.defaults), others = D0 => D1 => keysAll.filter(k => k !== 'door.height' && k !== 'building.style' && JSON.stringify([D0.get(k), D0.source(k)]) !== JSON.stringify([D1.get(k), D1.source(k)]));
+  const base = viaChoice(REG, { 'building.type': G });
+  const e1 = [viaFile(REG, { 'building.type': G, 'building.style': 'Bien-Zenker' }), viaChoice(REG, { 'building.type': G, 'building.style': 'Bien-Zenker' })];
+  const b1 = [viaFile(REG, { 'building.type': G }), base];   // each variant against the preset made the same way (a sheet @DEFAULT reads source 'file', a choice 'choice')
+  const e1ok = e1.every((D, i) => D.get('door.height') === 2.21 && D.source('door.height') === 'type' && /Bien-Zenker/.test(row(D, 'door.height').basis_in_force) && /17/.test(row(D, 'door.height').basis_in_force) && others(b1[i])(D).length === 0);
+  ok('E1 German Einfamilienhaus + building.style=Bien-Zenker (sheet @DEFAULT and editor choice): door.height 2.21 from the type layer, its basis names the maker and the 17 printed sizes; every other key = the preset without style',
+    e1ok, e1.map((D, i) => D.get('door.height') + ' ' + D.source('door.height') + ' others changed=' + JSON.stringify(others(b1[i])(D).slice(0, 3))).join(' | ') + ' basis="' + String(row(e1[0], 'door.height').basis_in_force).slice(0, 90) + '"');
+  ok('E2 German Einfamilienhaus, no style: door.height = the base 2.1', base.get('door.height') === 2.1 && base.source('door.height') === 'default', 'door.height=' + base.get('door.height') + ' ' + base.source('door.height'));
+  const e3 = viaChoice(REG, { 'building.style': 'Bien-Zenker' });
+  ok('E3 building.style=Bien-Zenker with no preset: door.height 2.21; roof.slope_deg the base 15 (the pitch needs country + use)', e3.get('door.height') === 2.21 && e3.get('roof.slope_deg') === 15, 'door.height=' + e3.get('door.height') + ' roof.slope_deg=' + e3.get('roof.slope_deg') + ' facets=' + JSON.stringify(e3.facets()));
+  const noE = JSON.parse(JSON.stringify(REG)); noE.layered = noE.layered.filter(e => !(e.key === 'door.height' && e.when && e.when.style === 'Bien-Zenker'));
+  const ef = viaChoice(noE, { 'building.type': G, 'building.style': 'Bien-Zenker' });
+  ok('E-F the Bien-Zenker door.height entry removed: E1 would fail (door.height back to 2.1)', ef.get('door.height') === 2.1 && noE.layered.length === REG.layered.length - 1, 'door.height=' + ef.get('door.height') + ' entries ' + REG.layered.length + ' -> ' + noE.layered.length);
+}
 console.log(`§RESULT judged=${judged} fails=${fails} ${fails ? 'FAIL' : 'PASS'}`);
 process.exit(fails ? 1 : 0);
