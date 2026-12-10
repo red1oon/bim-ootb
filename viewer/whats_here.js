@@ -94,7 +94,7 @@
     }
     function clashItems() {
       var C = A._currentClashes || [], out = [];
-      if (!C.length || typeof A._clashPoint !== 'function') return out;
+      if (!A._clashRevealActive || !C.length || typeof A._clashPoint !== 'function') return out;   // the OPEN run only: measure.js _dismissClashes keeps _currentClashes but clears _clashRevealActive (found by film PART 10's dry run: a closed list's clash was offered for sharing)
       C.forEach(function (c, i) { var p = A._clashPoint(c); if (p && _num(p.x) && _num(p.y)) out.push({ id: i, x: p.x, y: p.y, z: _num(p.z) ? p.z : 0, kind: 'clash', a: c[2], b: c[3], row: c }); });
       return out;
     }

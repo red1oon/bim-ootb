@@ -335,7 +335,7 @@
   //   by the route line (viewer/route_line.js, the shared drawer, line only), each with its ABL label (WHRoute.ablOf: the BOM's aisle + rack + bin, a level only when real). PHONE MEMORY GUARD 3: at most 3 bin
   //   boxes + 1 line, disposed on every step (_clearDepth). The glasses get a flat 2D strip [before ✓] — [NOW] — [after] (short ABL labels) through the glasses seam A.hudDevice.push({ strip }), never 3D.
   function overlay(idx) {
-    var ov = WHRoute.overlayAt(W.steps, idx), strip = WHRoute.stripOf(ov);
+    var ov = WHRoute.overlayAt(W.steps, idx), strip = WHRoute.stripOf(ov); W.strip = strip;
     W.locBoxes = [ov.before && _box(ov.before.m_locator_id, 0x607d8b, 0.18), ov.now && _box(ov.now.m_locator_id, 0x4fc3f7, 0.55), ov.after && _wire(ov.after.m_locator_id, 0xffffff)].filter(Boolean);
     var pts = [ov.before, ov.now, ov.after].filter(Boolean).map(function (st) { var b = _aabb(st.m_locator_id); return b && { x: b.raw[0], y: b.raw[1], z: b.raw[2] }; }).filter(Boolean), lines = 0;
     function draw() { if (!W.open || W.idx !== idx || !A.drawRoutePoints || pts.length < 2) return 0; A.clearRoutePoints('pick-overlay'); return A.drawRoutePoints(pts, pts, { owner: 'pick-overlay', lineOnly: true }); }
@@ -757,6 +757,11 @@
   }
   function _status(text, key) { if (!ui.scanStatus) return; ui.scanStatus.textContent = text; if (key) ui.scanStatus.setAttribute('data-trl', key); else ui.scanStatus.removeAttribute('data-trl'); }   // data-trl only when the line IS one message (a language switch re-translates it); a line with names in it has none
   function _onScan(ev) { if (window.WHWalk.onScan) { try { window.WHWalk.onScan(ev); } catch (e) { log('onScan err ' + e.message); } } }
+  // GLASSES GO LIVE (prompts/NLP_GUIDED_CATEGORIES.md, 2026-12-10): a bin of this model confirmed (target or another bin) fixes the point; on the change the glasses get the strip the phone shows NOW
+  function _liveAt(via) {
+    if (!(A.hudGoLive && A.hudGoLive('bin-' + via))) return;
+    var dv = A.hudDevice; if (dv && W.strip && typeof dv.push === 'function') { try { dv.push({ mode: 'pick', strip: W.strip }); log('LOC strip pushed why=live'); } catch (e) { log('LOC strip push_err ' + e.message); } }
+  }
   window.WHWalk.scanInput = function (raw, via) {
     if (!W.open || W.idx >= W.steps.length) return false;
     var s = currentStep(), c = window.WHRoute.scanClass(raw, s.m_locator_id, binIds());
@@ -767,10 +772,12 @@
     }
     if (c.kind === 'anchor') {
       _status('✗ ' + tl('pick_at_bin', { bin: W.locVal[c.code] || binIds()[c.code] || c.code }, 'You are at bin {bin}.') + ' → ' + (W.locVal[s.m_locator_id] || s.m_locator_id));
+      _liveAt(via);
       log('scan=' + c.code + ' expected=' + s.m_locator_id + ' via=' + via + ' ANCHOR (another bin of this model: the anchor moved, nothing posted, the target unchanged)');
       _onScan({ kind: 'anchor', bin: c.code, target: String(s.m_locator_id), via: via }); return false;
     }
     stopQr();
+    _liveAt(via);
     _pendingQty = Number(s.line.qty);
     ui.qtyVal.textContent = _pendingQty;
     ui.qtyRow.style.display = 'flex';

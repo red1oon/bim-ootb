@@ -10,7 +10,7 @@ nothing. This index is the missing "go to definition".
 | | |
 |---|---:|
 | files scanned | 4085 |
-| distinct fields | 2070 |
+| distinct fields | 2071 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1734 |
 | read but never written (phantom) | 221 |
 | — of those, read from production code | 135 |
@@ -67,7 +67,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._photoDuskMood` | `viewer/fx_photo_staging.js:176` | **yes** |
 | `APP._photoFacadeLightsDbg` | `scripts/probe_facade_warm_cool.js:56` | no |
 | `APP._pickAnchor` | `viewer/tests/probe_pick_talk_mission.js:75` | no |
-| `APP._pickCue` | `viewer/hud_cue.js:151` | **yes** |
+| `APP._pickCue` | `viewer/hud_cue.js:153` | **yes** |
 | `APP._pickOnScan` | `viewer/main.js:1525` | **yes** |
 | `APP._pickOnStep` | `viewer/main.js:1525` | **yes** |
 | `APP._placeholderOff` | `viewer/streaming.js:1443` | **yes** |
@@ -125,8 +125,8 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._updateFacadeFacing` | `scripts/probe_facade_warm_cool.js:88` | no |
 | `APP._useRangeStream` | `viewer/clash_narrow.js:401` | **yes** |
 | `APP._walkMode` | `viewer/panels.js:1681` | **yes** |
-| `APP._walkThereArrived` | `viewer/hud_cue.js:155` | **yes** |
-| `APP._walkThereStep` | `viewer/hud_cue.js:154` | **yes** |
+| `APP._walkThereArrived` | `viewer/hud_cue.js:157` | **yes** |
+| `APP._walkThereStep` | `viewer/hud_cue.js:156` | **yes** |
 | `APP.a` | `modeller/dxf2analytical.js:25` | **yes** |
 | `APP.added` | `pdf/pdf_write.js:550` | **yes** |
 | `APP.applicable` | `viewer/tests/witness_speed_zones.js:379` | no |
@@ -539,7 +539,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._clashPoint` | `viewer/measure.js:477` *(as `A.`)* | 1 | 7 |
 | `APP._clashProxMeshes` | `viewer/measure.js:1688` *(as `A.`)* | 4 | 8 |
 | `APP._clashProxSet` | `viewer/measure.js:1687` *(as `A.`)* | 3 | 7 |
-| `APP._clashRevealActive` | `viewer/measure.js:399` *(as `A.`)* | 4 | 11 |
+| `APP._clashRevealActive` | `viewer/measure.js:399` *(as `A.`)* | 4 | 12 |
 | `APP._clashRtreeBuilding` | `viewer/measure.js:47` *(as `A.`)* | 3 | 4 |
 | `APP._clashRtreeError` | `viewer/measure.js:52` *(as `A.`)* | 2 | 6 |
 | `APP._clashRtreeReady` | `viewer/measure.js:46` *(as `A.`)* | 4 | 14 |
@@ -1866,13 +1866,14 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.host` | — *phantom* | 0 | 1 |
 | `APP.hoverGuidAt` | `viewer/hover_name.js:124` *(as `A.`)* | 1 | 3 |
 | `APP.hoverHighlight` | `viewer/tools.js:3010` *(as `A.`)* | 3 | 8 |
-| `APP.hudCue` | `viewer/hud_cue.js:185` *(as `A.`)* | 1 | 30 |
-| `APP.hudCueOff` | `viewer/hud_cue.js:193` *(as `A.`)* | 1 | 1 |
-| `APP.hudCueReset` | `viewer/hud_cue.js:186` *(as `A.`)* | 1 | 2 |
-| `APP.hudCueStats` | `viewer/hud_cue.js:194` *(as `A.`)* | 1 | 5 |
-| `APP.hudCueTick` | `viewer/hud_cue.js:192` *(as `A.`)* | 1 | 7 |
-| `APP.hudDevice` | `viewer/hud_cue.js:187` *(as `A.`)* | 3 | 9 |
-| `APP.hudDeviceLive` | `viewer/hud_cue.js:187` *(as `A.`)* | 3 | 9 |
+| `APP.hudCue` | `viewer/hud_cue.js:187` *(as `A.`)* | 1 | 30 |
+| `APP.hudCueOff` | `viewer/hud_cue.js:196` *(as `A.`)* | 1 | 1 |
+| `APP.hudCueReset` | `viewer/hud_cue.js:188` *(as `A.`)* | 1 | 2 |
+| `APP.hudCueStats` | `viewer/hud_cue.js:197` *(as `A.`)* | 1 | 5 |
+| `APP.hudCueTick` | `viewer/hud_cue.js:195` *(as `A.`)* | 1 | 7 |
+| `APP.hudDevice` | `viewer/hud_cue.js:190` *(as `A.`)* | 3 | 10 |
+| `APP.hudDeviceLive` | `viewer/hud_cue.js:107` *(as `A.`)* | 4 | 11 |
+| `APP.hudGoLive` | `viewer/hud_cue.js:189` *(as `A.`)* | 2 | 6 |
 | `APP.icon` | `viewer/panels.js:196` *(as `A.`)* | 1 | 15 |
 | `APP.ifc2three` | `viewer/scene.js:523` *(as `A.`)* | 4 | 407 |
 | `APP.ifc2threeDir` | `viewer/scene.js:536` *(as `A.`)* | 1 | 9 |
@@ -2035,7 +2036,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.realAt` | `viewer/chainage_grid.js:209` *(as `A.`)* | 1 | 1 |
 | `APP.receiveConstruction` | `viewer/mission_processor.js:727` *(as `A.`)* | 1 | 1 |
 | `APP.refreshSectionModes` | `viewer/tools.js:493` *(as `A.`)* | 1 | 8 |
-| `APP.registerHudDevice` | `viewer/hud_cue.js:188` *(as `A.`)* | 1 | 4 |
+| `APP.registerHudDevice` | `viewer/hud_cue.js:191` *(as `A.`)* | 1 | 4 |
 | `APP.renderImportCards` | `viewer/import.js:623` *(as `A.`)* | 1 | 10 |
 | `APP.renderer` | `viewer/scene.js:141` *(as `A.`)* | 1 | 648 |
 | `APP.replayTeamWalk` | `viewer/issues.js:517` *(as `A.`)* | 1 | 2 |

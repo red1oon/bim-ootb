@@ -11,8 +11,9 @@
 //   numbers exact · O5 yes to "Is that the one?" -> the glasses push == { doc } ONLY, the card shows it, the spoken question named it · O6 the chain: phrases yes/no/stop while an offer waits; "no" to the last
 //   offer -> nothing more; "stop" -> nothing more; a 22-char GUID scan never opens the store, an integer id does · O7 two clashes here, each with its connection offer: share? "no" -> "how are they connected?"
 //   "yes" -> the line + the NEXT clash framed + its share question; "no" -> its connection offer; "no" -> nothing more, Share never ran
-// MUTANTS (each must FAIL its check): bomAlways -> O3 · traceOtherBin -> O4 · glassesFullText -> O5 · stopIgnored -> O6 · noRequeue (a "no" to share ends it) -> O7
-// RUN: node viewer/tests/witness_here_offers.js   VERDICT: §W-HERE-OFFERS checks=<n> fail=<n> red=<k>/5 verdict=PASS|FAIL|INCONCLUSIVE
+//   O8 (2026-12-10) a DISMISSED clash list (measure.js keeps _currentClashes, clears _clashRevealActive) puts no clash in the turn; the same row with the list open puts one
+// MUTANTS (each must FAIL its check): bomAlways -> O3 · traceOtherBin -> O4 · glassesFullText -> O5 · stopIgnored -> O6 · noRequeue (a "no" to share ends it) -> O7 · closedRunCounts (whats_here: no open-run guard) -> O8
+// RUN: node viewer/tests/witness_here_offers.js   VERDICT: §W-HERE-OFFERS checks=<n> fail=<n> red=<k>/6 verdict=PASS|FAIL|INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os');
 const ROOT = path.resolve(__dirname, '../..');
@@ -54,12 +55,13 @@ const dw = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)); return (
     // ── O1: the REAL whats_here.js (fieldsOf over the REAL HHS DB) builds the connection offer of a clash row; the line is judged against the elements' own fields read here independently
     const pick = (cls) => rowsOf(hhs, "SELECT m.guid, m.ifc_class, m.element_name, m.storey, m.discipline, m.material_name FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.storey = 'Level 1' AND m.ifc_class = ? ORDER BY m.guid LIMIT 1", [cls])[0];
     const wA = pick('IfcWall'), dB = pick('IfcFlowSegment'), wC = pick('IfcWallStandardCase');
-    async function connectLine(a, b) {
+    async function connectLine(a, b, open, src) {
       let got = null; const win = { HereOffers: HO, HudCue: HC, _trl: null };
-      const A = { dbQuery: (sql, p) => { const r = hhs.exec(sql, p || []); return r.length ? r[0].values : []; }, _currentClashes: [[a.guid, b.guid, a.ifc_class, b.ifc_class, a.discipline, b.discipline, a.element_name, b.element_name, 0]],
+      const A = { dbQuery: (sql, p) => { const r = hhs.exec(sql, p || []); return r.length ? r[0].values : []; }, _currentClashes: [[a.guid, b.guid, a.ifc_class, b.ifc_class, a.discipline, b.discipline, a.element_name, b.element_name, 0]], _clashRevealActive: open !== false,
         _clashPoint: () => ({ x: 0, y: 0, z: 0 }), _hereTalk: h => { got = h; return { text: '' }; }, talkSay: () => true };
-      vm.runInNewContext(WHsrc, { window: win, console: { log() {} }, document: null, Math, String, JSON, Object, Array, Number, RegExp, Promise, isFinite });
+      vm.runInNewContext(src || WHsrc, { window: win, console: { log() {} }, document: null, Math, String, JSON, Object, Array, Number, RegExp, Promise, isFinite });
       win.setupWhatsHere(A); await A.whatsHere({ x: 0, y: 0, z: 0 }, ['You are here.']);
+      if (open === false) return got ? got.clashes.length : 0;   // O8: the list dismissed -> how many clashes the turn carries
       const c = got && got.clashes[0] && got.clashes[0].connect; return c ? c.yes().say : null;
     }
     const nm = e => String(e.element_name).replace(/:\d+$/, ''), cw = c => c.replace(/^Ifc/, '').replace('StandardCase', '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(), DN = { ARC: 'architecture', STR: 'structure', MEP: 'MEP' };
@@ -133,6 +135,9 @@ const dw = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)); return (
       return [s1 === 'Do you want to see how they are connected?' && s2 === 'Both are on Level 4. Clash 5: wall and duct. Do you want to share this clash?' && s3 === 'Do you want to see how they are connected?' && n === 4 && !pend && r.page.shares === 0 && eq(r.page.framed, [4, 5]),
         'no -> ' + JSON.stringify(s1) + ' · yes -> ' + JSON.stringify(s2) + ' · no -> ' + JSON.stringify(s3) + ' · no -> said count ' + n + ' pending ' + JSON.stringify(pend) + ' · framed ' + JSON.stringify(r.page.framed) + ' shares ' + r.page.shares]; }
     ck('O7', await judgeO7(null));
+    // ── O8 (2026-12-10, film PART 10 dry run): a DISMISSED list (measure.js keeps _currentClashes, clears _clashRevealActive) is not "here": the turn carries 0 clashes; the same row with the list open carries 1
+    const judgeO8 = async src => { const shut = await connectLine(dB, wA, false, src), open1 = await connectLine(dB, wA, true, src) ? 1 : 0; return [shut === 0 && open1 === 1, 'list dismissed -> clashes in the turn ' + shut + ' (want 0) · list open -> ' + open1 + ' (want 1: the population is not empty)']; };
+    ck('O8', await judgeO8(null));
 
     // ── mutants
     { const W = walkBin('bomAlways'), r = judgeO3(W), c = !r[0]; if (c) red++; S('RED bomAlways O3 ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + r[1]); }
@@ -140,7 +145,8 @@ const dw = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)); return (
     { const src = HOsrc.replace(HO_MUT.glassesFullText[0], () => HO_MUT.glassesFullText[1]), applied = src !== HOsrc, r = await judgeO5(loadHO(src)), c = applied && !r[0]; if (c) red++; S('RED glassesFullText applied=' + applied + ' O5 ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + r[1]); }
     { const r = await judgeO6('stopIgnored'), c = !r[0]; if (c) red++; S('RED stopIgnored O6 ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + r[1]); }
     { const r = await judgeO7('noRequeue'), c = !r[0]; if (c) red++; S('RED noRequeue O7 ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + r[1]); }
+    { const src = WHsrc.replace('if (!A._clashRevealActive || !C.length', 'if (!C.length'), applied = src !== WHsrc, r = await judgeO8(src), c = applied && !r[0]; if (c) red++; S('RED closedRunCounts applied=' + applied + ' O8 ' + (c ? 'caught' : 'NOT CAUGHT') + ' :: ' + r[1]); }
   } catch (e) { S('§WITNESS_ERR ' + e.stack); fail++; }
-  S('§W-HERE-OFFERS checks=' + checks + ' fail=' + fail + ' red=' + red + '/5 verdict=' + (!checks ? 'INCONCLUSIVE' : fail || red < 5 ? 'FAIL' : 'PASS'));
+  S('§W-HERE-OFFERS checks=' + checks + ' fail=' + fail + ' red=' + red + '/6 verdict=' + (!checks ? 'INCONCLUSIVE' : fail || red < 6 ? 'FAIL' : 'PASS'));
   fs.writeFileSync(LOG, out.join('\n') + '\n'); process.exit(0);
 })();
