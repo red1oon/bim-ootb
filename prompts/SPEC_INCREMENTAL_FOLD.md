@@ -424,3 +424,39 @@ slide). `SdgCascade.ridersFor` becomes a reader of it, not a second source.
   could not run here: they `require('playwright')`, which is installed in no node_modules on this machine (pre-existing, not touched).
 - Measured on main for §5.6 step 2 (W-LINK-RIDE recording run, Duplex): **18 hosts carry the 36 fillings; one nudge per host writes
   54 rows in all (1+k per host: 2…6)**. Logs: `~/.cache/author_feas/links/s1_*.log`, `s2_MAIN_record.log`.
+
+### §5.6 step 2 RESULT 2026-12-12 — derived ride BUILT: a host move writes ONE row, its fillings ride on screen (W-LINK-RIDE L1/L2/L3)
+- **Commit side** (`modeller.html`): `Bonsai.relations.rideClosure(fid)` (SdgCascade.rideClosure over the index: children, then theirs,
+  breadth-first, each once, a cycle stops) and `planRides(hosts, claimed, mk, riderOp)`. `commitMove` and `_healOps` give a host ONE
+  `GEOM_MOVE {…, ride:'derived'}` when every one of its riders is free (not selected / healed, not already riding another host of the same
+  gesture); any other host keeps today's shape (own row + one `induced` rider row per free filling), so a co-selected door is never moved
+  twice. Logs `§LINK-RIDE derived host=… children=[…]`. `commitRotate` logs `§LINK-RIDE-SKIP kind=rotate host=… children=n` (translation
+  only, §5.4). The slide, grid stretch, room move, bay add and paste keep their rows (not host moves in the §5.6-2 scope).
+- **Fold side** (`bonsai_kernel.js`): `_rideExpand(ops)` = the ONE expansion: after each row whose `ride` is `derived`, one virtual
+  `GEOM_MOVE {parent: rider, induced:'derived-ride'}` per rider (the exact row main wrote), carrying the host row's id/op_hash. `_netMaps`
+  sums it (host-side inserts) and `_kernelOps` sends it to the worker (a rider that is a worker solid; its cache key = op_hash + rider id).
+  A row without the flag rides nothing, so an old log folds as before. `_touchHost` of a derived row = host + its riders; the projection
+  remembers the relation index and a changed index with derived rows active → `§FOLD-INCR-FALLBACK reason=relations-changed`.
+  Logs `§LINK-RIDE fold derivedRows=n rides=m`, `§LINK-RIDE-NOINDEX` when a derived row meets a page with no relation index.
+- **W-LINK-RIDE** (`modeller/tests/witness_link_ride.js`, Duplex, every host that carries fillings nudged by the Move tool's arrow key =
+  commitMove, the gizmo's keyboard twin; baseline RECORDED ON MAIN f09e0ea9 with the same witness):
+  | | main (record run) | this change |
+  |---|---|---|
+  | rows per host move (18 hosts, 36 fillings) | 1+k: 2…6, **54 in all** (`L1-rows` asserts 1 → would FAIL) | **1 each, 18 in all** (`ride=derived`) |
+  | L1 parity: elements moved + their boxes vs main (≤1e-6 m) | — | **0 of 18 host moves differ**; after all 18 kept: 0 of 196 fids differ |
+  | L2 main's log (36 rider rows) imported here | — | **0 of 196 fids differ** |
+  | L2 **RED control** (`LINK_RIDE_RED=1` → `__rideGateIgnore`: every host row rides, flag or not) | — | **FAIL: 36 of 196 fids differ** (every filling moved twice) |
+  | L3 one Ctrl+Z restores every element / Ctrl+Y re-applies / Ctrl+Z again | 18 of 18 / ✓ | 18 of 18 / ✓ |
+  GREEN 8/0 (`s2_link_ride.log`), RED 7/1 (`s2_link_ride_RED.log`), main record 5/0 (`s2_MAIN_record.log`).
+- **W-FOLD-INCR-PARITY** gained 4 link steps (derived host move, id-targeted undo, redo, and the old rider-row shape of the same move;
+  `O.redo()` re-applies the lowest-id undone row, which by then is an earlier step's, so the redo is `setUndone([id], false)`): Duplex
+  **47/0**, the derived move incremental (`touched=6 rebuilt=5` for host 104 + 5 riders, 82–93 ms); SampleCastle **47/0** (host 735 + 5).
+  **RED control 3** (`LINK_TOUCH_RED=1`, riders dropped from the derived row's touch set): **P19 + P20 FAIL** (5 of 196 fids differ), 45/2.
+- Unchanged / re-run: W-E2E-GESTURE-UNDO 6/0 — its G1 now accepts the derived shape (a REAL gizmo drag on wall 110 lands **1 row**
+  `ride=derived`, wall + 2 riders moved by the same delta, res 9e-8; one Ctrl+Z/Ctrl+Y/Ctrl+Z exact; Save not blocked). W-LINKS-INDEX 8/0,
+  W-E2E-INSERT-OPENING 7/0, W-SDG-CASCADE-MODELLER 7/0, W-SDG-GATE 18/0, W-CLIPBOARD 6/0.
+- **Said, not hidden:** (a) deleting a HOST soft-deletes its own rows, now including its derived moves, so its fillings go back to where
+  they were before those moves (main: the fillings' own rider rows survive and they stay moved). Neither is "delete the hosted door with
+  its wall"; no witness covers it. (b) A pasted copy of a derived-moved host carries the `ride:'derived'` row; the copy's filling rides it
+  through the in-memory pasted edges (`_publishCopies`) until step 3's link rows make that data.
+- Logs: `~/.cache/author_feas/links/s2_*.log`, baseline `main_link_ride.json`.
