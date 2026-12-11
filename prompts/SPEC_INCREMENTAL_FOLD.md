@@ -236,3 +236,19 @@ slide). `SdgCascade.ridersFor` becomes a reader of it, not a second source.
 1. `Bonsai.relations` index over the extracted set only + `SdgCascade.ridersFor` reading it (no behaviour change; L7 green).
 2. `ride:'derived'` on host moves + the fold rule + L1/L2/L3.  3. `GEOM_LINK`/`GEOM_UNLINK` + copy-into-wall/paste + L4/L5/L6.
 4. Then the same shape for types (`GEOM_TYPE_OVERRIDE`, §4 B): a separate spec section before any code.
+
+### §3.5 RESULT 2026-12-11 — F0a + F0b BUILT (W-FOLD-GPU)
+- `bonsai_kernel.js` foldChainToScene: the clear removes children from the back and frees each removed mesh (`_disposeMesh`: geometry
+  always; a material only when flagged `bonsaiOwned` at build, so a borrowed shared material is left alone). Logs
+  `§BONSAI §FOLD-CLEAR removed=<n> ms=<t>`. Materials made by `_buildMesh` (incl. anchors) and `author()` carry the flag; an x-ray clone
+  copies it.
+- **W-FOLD-GPU** (`modeller/tests/witness_fold_gpu.js`), RED on main 827332c1 then GREEN:
+  | | main | this change |
+  |---|---|---|
+  | Duplex GPU geometries before → after 3 re-folds | 199 → 983 (G2 ❌ +784; G3 ❌ no line) | 199 → 199 (G1–G3 5/0) |
+  | Terminal clear of 35,552 children | 504 ms front-first (pre-spec probe) | 41–44 ms (G4 ✅; G1/G2 INCONCLUSIVE: Terminal's group is not drawn in the open view, GPU count 3) |
+- Re-run, unchanged: W-PATTERN-DECOR-REFOLD 8/0, W-E2E-INSERT-OPENING 7/0. W-E2E-SEL-TINT-REFOLD 7/2 on this change AND on main 3a2e284f
+  (T3/T4: the scrub leaves the same mesh uuid, so "rebuilt mesh" is not observed) — pre-existing, not caused here; left for its owner.
+- Found: one `_foldUpto()` on Duplex can be followed by a second fold started by a page listener (4 clears for 3 calls), so G3 asserts
+  "every clear frees the whole group", not an exact count. Terminal twice seeded nothing within 5 min while the OCI geo download
+  (55 MB, ~30 s) was slow; the witness prints INCONCLUSIVE with the last §-lines in that case.

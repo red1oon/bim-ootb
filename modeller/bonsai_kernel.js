@@ -267,7 +267,8 @@
       // userData.anchor=true (the unmistakable tag for every count/audit exclusion), minimal
       // MeshBasicMaterial (no lighting cost — it never rasterizes anyway).
       if (d.anchor) {
-        const amesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x000000 }));
+        const amat = new THREE.MeshBasicMaterial({ color: 0x000000 }); amat.userData.bonsaiOwned = true;   // §FOLD-DISPOSE: freed with its mesh
+        const amesh = new THREE.Mesh(geo, amat);
         amesh.name = 'anchor:' + d.featureId;
         amesh.visible = false;
         amesh.userData.featureId = d.featureId;
@@ -281,6 +282,7 @@
       // (arc_editable.js → bonsai_library.js foldInsert → here). opts.opacity absent/>=1 ⇒ unchanged opaque path.
       if (opts.opacity != null && opts.opacity < 1.0) { matOpts.transparent = true; matOpts.opacity = opts.opacity; }
       const mat = new THREE.MeshStandardMaterial(matOpts);
+      mat.userData.bonsaiOwned = true;   // §FOLD-DISPOSE: this mesh's own material (an x-ray clone copies the flag); a borrowed shared one is never flagged
       const mesh = new THREE.Mesh(geo, mat);
       mesh.name = opts.name || ('bonsai:' + d.featureId);
       mesh.userData.featureId = d.featureId;
@@ -352,7 +354,15 @@
       }
       const d = (kernelOps.length || hasSeed) ? await this._foldChain(kernelOps, hasSeed ? seedBoxes : undefined, hasLayerSeed ? seedLayers : undefined) : { meshes: [] };
       const meshes = (d.meshes || []).slice();
-      if (g) { while (g.children.length) g.remove(g.children[0]); }   // replay = clear then re-fold
+      // replay = clear then re-fold. §FOLD-CLEAR (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §3.5 F0b — Witness: W-FOLD-GPU): remove from the BACK
+      // (front-first removal shifts the whole children array each time: Terminal 35,552 children 504 ms vs 37 ms). §FOLD-DISPOSE (F0a): free each
+      // removed mesh's GPU buffers + its own material — before, a re-fold dropped the meshes but kept their GPU geometry (Duplex +784 after 3 re-folds).
+      if (g) {
+        const tc = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0; let disposed = 0;
+        for (let i = g.children.length - 1; i >= 0; i--) { const o = g.children[i]; g.remove(o); disposed += this._disposeMesh(o); }
+        const cms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - tc;
+        console.log(TAG + ' §FOLD-CLEAR removed=' + disposed + ' ms=' + Math.round(cms));
+      }
       this._byFid = new Map();   // §B1-ROW6: the fid→mesh index is rebuilt with the group
       let totalTris = 0, anchorN = 0;   // §ANCHOR: anchors are counted SEPARATELY, never in solids/tris
       // PER-MESH colour wins over the fold-level colour: a folded insert (RouteWalker fixture) carries md.color
@@ -401,6 +411,16 @@
       // deliberately never _emit()s — the existing bonsai:oplog → _paintSel hook cannot fire on those paths.
       try { window.dispatchEvent(new CustomEvent('bonsai:refold', { detail: { solids: solidsN } })); } catch (e) { }
       return { solids: solidsN, triangleCount: totalTris, meshes };
+    },
+
+    // §FOLD-DISPOSE (SPEC_INCREMENTAL_FOLD.md §3.5 F0a): free a mesh the fold removed — its geometry (GPU buffers) and every material it owns
+    // (flagged bonsaiOwned at build; a borrowed shared material, e.g. a temporary tint, is left alone). Returns 1 when a mesh was freed.
+    _disposeMesh(o) {
+      if (!o || !o.isMesh) return 0;
+      if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach(m => { if (m && m.userData && m.userData.bonsaiOwned && m.dispose) m.dispose(); });
+      return 1;
     },
 
     // INCREMENTAL REGEN CACHE control: drop the worker's op_hash-keyed shape/mesh cache (a new/cleared model).
@@ -459,6 +479,7 @@
       geo.computeBoundingBox();
       const bb = geo.boundingBox;
       const mat = new THREE.MeshStandardMaterial({ color: opts.color != null ? opts.color : 0x9fb4c8, metalness: 0.1, roughness: 0.85, side: THREE.DoubleSide });
+      mat.userData.bonsaiOwned = true;   // §FOLD-DISPOSE
       const mesh = new THREE.Mesh(geo, mat);
       mesh.name = opts.name || ('bonsai:' + (opts.featureId != null ? opts.featureId : op.op_type));
       mesh.userData.bonsaiOp = op;
