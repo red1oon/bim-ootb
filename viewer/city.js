@@ -824,7 +824,7 @@ function setupCity(A) {
     });
     A.streamedCount = 0;
     if (A.buildingsRendered) A.buildingsRendered.clear();
-    A.guidMap = {};
+    if (A._resetMeshRegistries) A._resetMeshRegistries('city_clear'); else A.guidMap = {};   // §RESTREAM_CLEAN
     A._cityBuildingBytes = {};   // §S285: reset eviction tally — fresh working set
     A._cityResidentOrder = [];
     A._citySneak = {};
