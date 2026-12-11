@@ -863,7 +863,7 @@ function setupRuleChecklist(A) {
         // doorRealXY input. Graceful: null (module/geometry unavailable) = today's coarse behaviour.
         var doorRealXY = null;
         if (window.DoorRealPosition && A.db) {
-          try { doorRealXY = window.DoorRealPosition.resolveDoorRealXY(A.db, A.libDb || A.db); }
+          try { doorRealXY = A.doorRealXY ? A.doorRealXY() : window.DoorRealPosition.resolveDoorRealXY(A.db, A.libDb || A.db); }   // §GEO_DB one accessor
           catch (e) { console.warn('§DOOR_REAL_AABB_ERR ' + (e && e.message)); doorRealXY = null; }
         }
         var cov = {}, btype = _rcBuildingType();
@@ -903,7 +903,7 @@ function setupRuleChecklist(A) {
         });
         _rcShowLongestExitStatus(A, rows);
       };
-      if (window.RoomGraph) { go(); return; }
+      if (window.RoomGraph) { (A.doorRealXYReady ? A.doorRealXYReady() : Promise.resolve()).then(go); return; }   // §GEO_DB: door XY needs the geometry DB or its captured copy
       if (A.loadNavigate) A.loadNavigate().then(go).catch(function (e) { console.warn('§EGRESS_ROOMGRAPH_LOAD_FAIL ' + (e && e.message)); go(); });
       else go(); // defensive — evaluator itself logs §EGRESS_NO_ROOMGRAPH and skips rules 2/3
     }

@@ -2595,6 +2595,7 @@ function setupStreaming(A) {
                   });
                   console.log('[S260b] §BATCHED_BVH ms=' + (performance.now() - _bmT0).toFixed(0));
                 }
+                setTimeout(function() { try { A._geoDbDrop('bvh_done'); } catch (e) { console.warn('§GEO_DB_DROP_ERR ' + (e && e.message || e)); } }, 2000);   // WI-4 W-GEO-DROP
                 try { A.memLedger('bvh_done'); } catch (e) { console.warn('§MEM_LEDGER_ERR ' + (e && e.message || e)); }  // WI-0: BVH bytes exist only now
               }
             })();
@@ -2894,7 +2895,7 @@ function setupStreaming(A) {
     if (g) { st.hit++; return g; }
     var lru = A._geoLru, e = lru.get(hash);
     if (e) { lru.delete(hash); lru.set(hash, e); st.lruHit++; return e; }
-    g = A._decodeHash(hash);
+    g = A._geoFromBatch(hash) || A._decodeHash(hash);   // §GEO_DB: the batch first — works with the geometry DB closed
     if (!g) { st.miss++; console.warn('§MC_REFETCH_MISS hash=' + hash); return null; }
     st.decoded++; g.userData._lruBytes = _geoBytesOf(g); lru.set(hash, g); A._geoLruBytes += g.userData._lruBytes;
     while (A._geoLruBytes > A._geoLruMax && lru.size > 1) {
@@ -2945,6 +2946,106 @@ function setupStreaming(A) {
   A._silRecord = function(hash, geo) {
     (A._silSeen || (A._silSeen = new Set())).add(hash);
     if (geo && geo.userData.silRefined) (A._silRefined || (A._silRefined = new Set())).add(hash);
+  };
+
+  // §GEO_DB — bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-4 drop-after-stream (W-GEO-DROP). ONE owner for the
+  // geometry DB's life after load. MEASURED: closing it frees exactly its page image (Hospital −228.6 MB, sql.js keeps the
+  // file in MEMFS as a JS typed array and close() unlinks it). What still needs it is enumerated in the spec; each reader
+  // either awaits A.ensureLibDb (user actions), uses A.needGeoDb(retry) (idempotent renders), or reads a fact captured
+  // by A._geoDbDrop BEFORE closing (door real XY, geometry table names, civil earthworks).
+  A._geoDbDropped = false;
+  A._geoKeep = /[?&]geoKeep=1/.test(location.search);
+  A.ensureLibDb = function(reason) {
+    if (!A._geoDbDropped) return Promise.resolve(A.libDb || A.db);
+    if (A._geoReopen) return A._geoReopen;
+    var t0 = performance.now(), url = A._geoDbUrl;
+    A._geoReopen = (async function() {
+      var buf = await A._checkCache(url), src = 'idb';
+      if (!buf) { buf = await A.cachedFetch(url); src = 'network'; }
+      A.libDb = new A._SQL.Database(new Uint8Array(buf));
+      A._geoDbDropped = false;
+      console.log('§GEO_DB_REOPEN reason=' + (reason || '?') + ' source=' + src + ' bytes=' + buf.byteLength + ' ms=' + Math.round(performance.now() - t0));
+      return A.libDb;
+    })();
+    A._geoReopen.then(function() { A._geoReopen = null; }, function(e) { A._geoReopen = null; console.warn('§GEO_DB_REOPEN_FAIL reason=' + reason + ' ' + (e && e.message || e)); });
+    return A._geoReopen;
+  };
+  // Sync readers that can simply run again: returns the DB, or starts the re-open, schedules retry() and returns null
+  // (the caller returns without computing anything — never a partial or coarse answer).
+  A.needGeoDb = function(reason, retry) {
+    if (!A._geoDbDropped) return A.libDb || A.db;
+    console.log('§GEO_DB_WAIT reason=' + reason);
+    A.ensureLibDb(reason).then(function() { if (retry) retry(); });
+    return null;
+  };
+  // Door real XY (common/door_real_position.js) — ONE accessor for nf_tree_lens + rule_checklist (they each called
+  // resolveDoorRealXY). Cached per building + metadata generation; captured before the drop when the module is loaded.
+  A.doorRealXY = function() {
+    var c = A._doorXYCache; if (c && c.db === A.db && c.gen === A._metaGen) return c.v;
+    if (!window.DoorRealPosition || !A.db) return null;
+    if (A._geoDbDropped) { console.warn('§DOOR_XY_WHILE_DROPPED — caller did not await A.ensureLibDb; coarse fallback refused'); return null; }
+    var v = null;
+    try { v = window.DoorRealPosition.resolveDoorRealXY(A.db, A.libDb || A.db); } catch (e) { console.warn('§DOOR_REAL_AABB_ERR ' + (e && e.message)); v = null; }
+    A._doorXYCache = { db: A.db, gen: A._metaGen, v: v };
+    return v;
+  };
+  // Resolves once door XY can be served: cached, or the DB is open (lazy compute as before), or after a re-open.
+  A.doorRealXYReady = function() {
+    var c = A._doorXYCache;
+    if (!A._geoDbDropped || (c && c.db === A.db && c.gen === A._metaGen)) return Promise.resolve();
+    return A.ensureLibDb('door_xy');
+  };
+  A._geoDbDrop = function(reason) {
+    if (A._geoKeep) { console.log('§GEO_DB_DROP reason=' + reason + ' SKIPPED geoKeep=1'); return null; }
+    var lib = A.libDb;
+    if (!lib || lib === A.db || A._geoDbDropped || !A._geoDbUrl || A.CITY_URL || A._mergePending || A._useRangeStream ||
+        Object.keys(A.cityBuildingDbs || {}).length > 1 || A.streaming) {
+      console.log('§GEO_DB_DROP reason=' + reason + ' SKIPPED (not a single split pair at rest: split=' + !!(lib && lib !== A.db) +
+        ' url=' + !!A._geoDbUrl + ' city=' + !!A.CITY_URL + ' streaming=' + !!A.streaming + ')');
+      return null;
+    }
+    // A re-open must be LOCAL: a geometry DB the browser could not cache (Chrome IndexedDB refuses one value > ~127 MB —
+    // §CACHE_WRITE_UNFIXABLE, Hospital 228.6 MB) would be downloaded again by the next section cut / save / door lookup.
+    if (!(A._cachedOk && A._cachedOk[A._geoDbUrl])) {
+      console.log('§GEO_DB_DROP reason=' + reason + ' SKIPPED not-cached url=' + String(A._geoDbUrl).split('/').pop() +
+        ' (a re-open would download it again; see §CACHE_WRITE_UNFIXABLE)');
+      return null;
+    }
+    var t0 = performance.now(), bytes = 0;
+    try { bytes = lib.exec('PRAGMA page_count')[0].values[0][0] * lib.exec('PRAGMA page_size')[0].values[0][0]; } catch (e) {}
+    // facts captured BEFORE closing, for sync readers that must not change their answer while it is closed
+    try { A._geoTables = (lib.exec("SELECT name FROM sqlite_master WHERE type='table'")[0] || { values: [] }).values.map(function(r) { return r[0]; }); } catch (e) { A._geoTables = null; }
+    var doorMs = -1; if (window.DoorRealPosition) { var td = performance.now(); A.doorRealXY(); doorMs = Math.round(performance.now() - td); }
+    if (A.isCivilModel && A.isCivilModel() && A.earthworksVolume) { try { A.earthworksVolume(); } catch (e) {} }
+    var hb = performance.memory ? (performance.memory.usedJSHeapSize / 1048576).toFixed(1) : 'n/a';
+    try { lib.close(); } catch (e) { console.warn('§GEO_DB_DROP close failed ' + e.message); return null; }
+    A.libDb = null; A._geoDbDropped = true;
+    console.log('§GEO_DB_DROP reason=' + reason + ' bytes=' + bytes + ' tables=' + (A._geoTables ? A._geoTables.length : 'n/a') +
+      ' doorXY=' + (doorMs >= 0 ? 'captured ms=' + doorMs : 'module-not-loaded (loadNavigate re-opens)') + ' heapBeforeMB=' + hb + ' ms=' + Math.round(performance.now() - t0));
+    return { bytes: bytes };
+  };
+  // geoFor fallback once the DB is closed: copy the slot range out of a BatchedMesh holding this hash (exact — W-MC-SLOT
+  // proved batch == decode for every slot). Index hash → {bm, slot} built from slotHash on first need, rebuilt if stale.
+  A._geoFromBatch = function(hash) {
+    var ix = A._batchHashIx, e = ix && ix.get(hash);
+    if (!e || !e.bm.parent || A.slotHash(e.bm, e.slot) !== hash) {
+      ix = A._batchHashIx = new Map();
+      A.scene.traverse(function(o) { var sh = o.isBatchedMesh && o.userData.slotHash; if (sh) for (var s in sh) if (!ix.has(sh[s])) ix.set(sh[s], { bm: o, slot: +s }); });
+      e = ix.get(hash);
+    }
+    var v = e && A.slotView(e.bm, e.slot); if (!v) return null;
+    var g = new THREE.BufferGeometry(), src = e.bm.geometry;
+    for (var k in src.attributes) {
+      var at = src.attributes[k], isz = at.itemSize;
+      g.setAttribute(k, new THREE.BufferAttribute(at.array.slice(v.vertexStart * isz, (v.vertexStart + v.vertexCount) * isz), isz, at.normalized));
+    }
+    if (v.index) {
+      var n = v.indexCount, out = v.vertexCount < 65536 ? new Uint16Array(n) : new Uint32Array(n), ia = v.index.array;
+      for (var i = 0; i < n; i++) out[i] = ia[v.indexStart + i] - v.vertexStart;
+      g.setIndex(new THREE.BufferAttribute(out, 1));
+    }
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    return g;
   };
 
   A._geoForReport = function(tag) {
@@ -4131,6 +4232,7 @@ function setupStreaming(A) {
         // separate prior geo instance in A.libDb. Never closes the meta DB through its alias.
         if (A.libDb && A.libDb !== A.db && typeof A.libDb.close === 'function') { try { A.libDb.close(); } catch (e) {} }
         A.libDb = new SQL.Database(new Uint8Array(geoBuf));
+        A._geoDbUrl = geoUrl; A._geoDbDropped = false;   // §GEO_DB: re-open source after a drop
         A._splitHasMeta = false;  // use sync streaming path (libDb has geometry)
         var _geoMs = (performance.now() - _geoT0).toFixed(0);
         var _geoMB = (geoBuf.byteLength / 1024 / 1024).toFixed(0);
@@ -4564,7 +4666,8 @@ function setupStreaming(A) {
       if (geo && geo.dispose) geo.dispose();
     }
     A.meshCache = {};
-    if (A._geoLru) { A._geoLru.clear(); A._geoLruBytes = 0; }   // §MC_SLOT transient decodes die with the scene
+    if (A._geoLru) { A._geoLru.clear(); A._geoLruBytes = 0; }
+    A._batchHashIx = null; A._geoDbDropped = false;   // §GEO_DB: streamBuilding's split path re-opens the geometry DB   // §MC_SLOT transient decodes die with the scene
     A._r10GeoCache = {}; A._r10State = null; A._r10Guids = new Set(); A._r10MatCache = {};   // §SURFACE_R10 per-load state
     A.streamedCount = 0;
     A.streaming = false;
