@@ -82,6 +82,19 @@
     console.log(TAG + ' §ROOM-TABLE rooms=' + rows.length);
     return rows.length;
   }
+  // BIMCompiler ROOM_INJECTION_HYBRID §R1: the room evidence a converted drawing states (printed labels / areas, drawn separators) travels as invisible anchors
+  // and is written as room_evidence (model metres; a separator's first two points in x0..y1, all of them in pts). Written only when there is evidence.
+  function writeEvidence(sdb) {
+    var rows = window.Bonsai.oplog._geomOps().filter(function (o) { return o.parameters && o.parameters.anchorOnly && o.parameters._evidence; });
+    if (!rows.length) return 0;
+    sdb.run('CREATE TABLE IF NOT EXISTS room_evidence (id INTEGER PRIMARY KEY, storey TEXT, kind TEXT, text TEXT, area_m2 REAL, x0 REAL, y0 REAL, x1 REAL, y1 REAL, pts TEXT, inferred INTEGER, sheet TEXT)');
+    var st = sdb.prepare('INSERT INTO room_evidence (storey,kind,text,area_m2,x0,y0,x1,y1,pts,inferred,sheet) VALUES (?,?,?,?,?,?,?,?,?,?,?)'), by = {};
+    rows.forEach(function (o) { var P = o.parameters, E = P._evidence, a = E.pts[0], b = E.pts[1] || E.pts[0]; by[E.kind] = (by[E.kind] || 0) + 1;
+      st.run([P.storey || null, E.kind, E.text || null, E.area_m2 == null ? null : E.area_m2, a[0], a[1], b[0], b[1], JSON.stringify(E.pts), E.inferred ? 1 : 0, E.sheet || null]); });
+    st.free();
+    console.log(TAG + ' §ROOM-EVIDENCE rows=' + rows.length + ' byKind=' + JSON.stringify(by));
+    return rows.length;
+  }
   window.Bonsai = window.Bonsai || {};
   window.Bonsai.exportViewerDb = async function (opts) {
     var O = window.Bonsai.oplog;
@@ -98,6 +111,7 @@
     var one = function (sql) { try { var r = sdb.exec(sql); return r.length ? r[0].values[0][0] : null; } catch (e) { return null; } };
     var drawnInfo = (opts && opts.drawn === false) ? null : writeDrawn(sdb);   // opts.drawn === false = the witness's falsifier (mechanism off)
     var rooms = writeRooms(sdb);
+    var evidence = writeEvidence(sdb);
     var tables = sdb.exec("select name from sqlite_master where type='table'")[0].values.map(function (v) { return v[0]; }), counts = {};
     tables.forEach(function (t) { counts[t] = one('select count(*) from "' + t + '"'); });
     var bytes = sdb.export(), elements = one('select count(*) from elements_meta');
@@ -107,6 +121,6 @@
       catch (e) { console.warn(TAG + ' download failed ' + e); }
     }
     sdb.close();
-    return { bytes: bytes, elements: elements, tables: tables, counts: counts, name: name, drawn: drawnInfo, rooms: rooms, exLog: exLog, ifcBytes: built.bytes };
+    return { bytes: bytes, elements: elements, tables: tables, counts: counts, name: name, drawn: drawnInfo, rooms: rooms, evidence: evidence, exLog: exLog, ifcBytes: built.bytes };
   };
 })();
