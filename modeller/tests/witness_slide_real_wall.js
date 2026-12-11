@@ -106,6 +106,17 @@ function applyPatch(db, sql) {   // the loader's own statement-aware apply (str_
   return n;
 }
 function _hasT(db, name) { return db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + name + "'").length > 0; }
+function crossings(pos, idx, o, k) {   // count triangles a line through o along world axis k crosses (projected point-in-triangle)
+  var a = (k + 1) % 3, b = (k + 2) % 3, n = 0;
+  for (var t = 0; t < idx.length; t += 3) {
+    var P0 = idx[t] * 3, P1 = idx[t + 1] * 3, P2 = idx[t + 2] * 3;
+    var x0 = pos[P0 + a], y0 = pos[P0 + b], x1 = pos[P1 + a], y1 = pos[P1 + b], x2 = pos[P2 + a], y2 = pos[P2 + b];
+    var den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2); if (Math.abs(den) < 1e-12) continue;
+    var l0 = ((y1 - y2) * (o[a] - x2) + (x2 - x1) * (o[b] - y2)) / den, l1 = ((y2 - y0) * (o[a] - x2) + (x0 - x2) * (o[b] - y2)) / den, l2 = 1 - l0 - l1;
+    if (l0 >= 0 && l1 >= 0 && l2 >= 0) n++;
+  }
+  return n;
+}
 function count(db, sql) { var r = db.exec(sql); return r.length ? r[0].values[0][0] : 0; }
 
 initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
@@ -156,6 +167,16 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
     }
     return { seed: seed, oplog: oplog, commitGroup: commitGroup, fbg: fbg, gbf: gbf, opByFid: opByFid, fills: fills, boxByFid: boxByFid, classByFid: classByFid, cutRows: cutRows, ctxFor: ctxFor, tag: tag };
   }
+  // §7b (2026-12-11, SampleCastle): the honest-refusal population is a wall filling whose host is VISIBLE (not a §ANCHOR void-consumed
+  // host — nothing is drawn there, so nothing can be left behind) and whose SHIPPED host body has a BAKED HOLE at the filling centre
+  // (0 crossings on a thickness-axis line). SampleHouse/Duplex: every wall filling; SampleCastle: 51 sit on anchors, 4 on unbaked hosts.
+  function bakedHole(S, x) {
+    var P = S.opByFid[x.h] && S.opByFid[x.h].params; if (!P || P.anchorOnly) return false;
+    if (kernelLoaded) { try { if (Bonsai._insertCutBox({ id: +x.h, op_type: 'GEOM_INSERT', parameters: P })) return false; } catch (e) { } }   // a plain box carries no baked hole
+    var f = Library.foldInsert({ id: +x.h, op_type: 'GEOM_INSERT', parameters: P }, null), hb = bboxOf(f.positions), k = (hb[1] - hb[0]) < (hb[3] - hb[2]) ? 0 : 1;
+    var fb = S.boxByFid[x.f], c = centreOf(fb), probes = [c, [c[0], c[1], fb[4] + 0.25 * (fb[5] - fb[4])], [c[0], c[1], fb[4] + 0.75 * (fb[5] - fb[4])]];
+    return probes.some(function (o) { return crossings(f.positions, f.indices, o, k) === 0; });   // a hole at the filling (centre, lower or upper quarter)
+  }
   function wallFills(S) {   // the WALL-hosted fillings whose host + filling both seeded (the slide's population)
     return S.fills.map(function (e) { return { e: e, h: S.fbg[e.host_guid], f: S.fbg[e.filling_guid] }; })
       .filter(function (x) { return x.h != null && x.f != null && S.boxByFid[x.h] && S.boxByFid[x.f] && ItemDrag.HOST_CLASSES.WALL.indexOf(S.classByFid[x.h]) >= 0 && withinXY(S.boxByFid[x.h], centreOf(S.boxByFid[x.f]), 0.05); });
@@ -165,9 +186,10 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
   var plain = new SQL.Database(new Uint8Array(bytes));
   applyPatch(plain, mainPatchSql);
   var C = await seedFrom(plain, 'control');
-  var cf = wallFills(C), cRefused = 0, cFormed = 0;
+  var cfAll = wallFills(C), cf = cfAll.filter(function (x) { return bakedHole(C, x); }), cRefused = 0, cFormed = 0;
+  console.log('  §SLIDE control population: wall fillings=' + cfAll.length + ' with a baked hole in a visible host=' + cf.length + ' (anchor / unbaked hosts outside: ' + (cfAll.length - cf.length) + ')');
   cf.forEach(function (x) { var s = ItemDrag.beginItemDragSession(C.ctxFor(x.f)); if (s && s.slide) cFormed++; else cRefused++; });
-  chk('W0 CONTROL-MAIN: without slide_hosts/slide_openings every WALL-hosted filling REFUSES the slide (today\'s honest S0)',
+  chk('W0 CONTROL-MAIN: without slide_hosts/slide_openings every WALL-hosted filling whose visible host has a BAKED hole there REFUSES the slide (today\'s honest S0)',
     cf.length > 0 && cFormed === 0 && cRefused === cf.length && !(C.seed.slide && C.seed.slide.hosts),
     'fillings=' + cf.length + ' refused=' + cRefused + ' formed=' + cFormed + ' slideCuts=' + (C.seed.slideCutIds || []).length);
   plain.close();
@@ -186,14 +208,18 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
     var cop = C.fbg[v[0]] != null ? C.opByFid[C.fbg[v[0]]] : null;   // the control's (baked) op for the same guid
     var a = P ? bboxOf(Library.foldInsert({ id: +fid, op_type: 'GEOM_INSERT', parameters: P }, null).positions) : null;
     var b = cop ? bboxOf(Library.foldInsert({ id: +C.fbg[v[0]], op_type: 'GEOM_INSERT', parameters: cop.params }, null).positions) : null;
-    var d = (a && b) ? Math.max.apply(null, a.map(function (x, i) { return Math.abs(x - b[i]); })) : Infinity;
+    // §7b M7: the bake may shrink a face only where one of THIS host's own opening boxes reaches that uncut face (SampleCastle's end windows)
+    var myVoids = (pdb.exec("SELECT x0,x1,y0,y1,z0,z1 FROM slide_openings WHERE host_guid='" + v[0] + "'")[0] || { values: [] }).values;
+    var endFace = function (i) { return myVoids.some(function (o) { return Math.abs(o[i] - a[i]) <= 1e-3; }); };
+    var d = (a && b) ? Math.max.apply(null, a.map(function (x, i) { return endFace(i) ? 0 : Math.abs(x - b[i]); })) : Infinity;
+    var dEnd = (a && b) ? a.map(function (x, i) { return endFace(i) && Math.abs(x - b[i]) > 1e-3 ? 'xXyYzZ'[i] : ''; }).join('') : '';
     var et = pdb.exec("SELECT bbox_x, bbox_y, bbox_z FROM element_transforms WHERE guid='" + v[0] + "'");   // DB truth: the extent
-    var dExt = (a && et.length) ? Math.max(Math.abs((a[1] - a[0]) - et[0].values[0][0]), Math.abs((a[3] - a[2]) - et[0].values[0][1]), Math.abs((a[5] - a[4]) - et[0].values[0][2])) : Infinity;
+    var dExt = (a && b && et.length) ? Math.max(Math.abs((b[1] - b[0]) - et[0].values[0][0]), Math.abs((b[3] - b[2]) - et[0].values[0][1]), Math.abs((b[5] - b[4]) - et[0].values[0][2])) : Infinity;   // the SHIPPED fold's extent == DB truth (the uncut one may be longer at an end opening)
     return { guid: v[0], fid: fid, uncut: P && P.realGeomHash === v[1], slideHost: !!(P && P.slideHost), reg: Library.isUncutBody(v[1]), notBaked: !!(P && P.realGeomHash !== v[2]),
-      dAABB: +d.toFixed(4), dExt: +dExt.toFixed(4), uncutWorld: a && a.map(function (x) { return +x.toFixed(4); }) };
+      dAABB: +d.toFixed(4), dExt: +dExt.toFixed(4), endOpeningFaces: dEnd, uncutWorld: a && a.map(function (x) { return +x.toFixed(4); }) };
   });
   console.log('  §SLIDE-SEED hosts ' + j(w2));
-  chk('W2 SEED-UNCUT: ' + NH + ' of ' + NH + ' hosts seed with realGeomHash = the uncut hash (≠ shipped), params.slideHost, registered uncut; uncut fold WORLD AABB == served baked fold (≤1 mm), extent == element_transforms bbox (≤1 mm)',
+  chk('W2 SEED-UNCUT: ' + NH + ' of ' + NH + ' hosts seed with realGeomHash = the uncut hash (≠ shipped), params.slideHost, registered uncut; uncut fold WORLD AABB == served baked fold (≤1 mm; a face one of its OWN openings reaches may differ — §7b M7), served fold extent == element_transforms bbox (≤1 mm)',
     w2.length === NH && w2.every(function (x) { return x.fid != null && x.uncut && x.slideHost && x.reg && x.notBaked && x.dAABB <= 1e-3 && x.dExt <= 1e-3; }) && S.seed.slide.hosts === NH,
     'seedUncutHosts=' + S.seed.slide.hosts + ' maxΔAABB=' + Math.max.apply(null, w2.map(function (x) { return x.dAABB; })) + ' maxΔext=' + Math.max.apply(null, w2.map(function (x) { return x.dExt; })));
 
@@ -205,7 +231,8 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
     var boxOk = vd && Math.abs(vd.c1[0] - v[3]) < 1e-9 && Math.abs(vd.c1[1] - v[4]) < 1e-9 && Math.abs(vd.c1[2] - v[5]) < 1e-9 && Math.abs(vd.c2[0] - v[6]) < 1e-9 && Math.abs(vd.c2[1] - v[7]) < 1e-9 && Math.abs(vd.c2[2] - v[8]) < 1e-9;
     var k = hb ? ((hb[1] - hb[0]) < (hb[3] - hb[2]) ? 0 : 1) : null;   // thickness axis = the host's shorter XY extent
     var through = hb && vd ? (vd.c1[k] <= hb[2 * k] + 1e-3 && vd.c2[k] >= hb[2 * k + 1] - 1e-3) : false;
-    var inside = hb && vd ? (vd.c1[0] >= hb[0] - 1e-3 && vd.c2[0] <= hb[1] + 1e-3 && vd.c1[1] >= hb[2] - 1e-3 && vd.c2[1] <= hb[3] + 1e-3) : false;
+    var al = k === 0 ? 1 : 0;   // inside = along the wall + in height; the thickness axis is judged by `through` (a void may overhang the faces: SampleCastle)
+    var inside = hb && vd ? (vd.c1[al] >= hb[2 * al] - 1e-3 && vd.c2[al] <= hb[2 * al + 1] + 1e-3 && vd.c1[2] >= hb[4] - 1e-3 && vd.c2[2] <= hb[5] + 1e-3) : false;
     return { opening: v[0], cutId: cut && cut.id, parentOk: !!cut && String(P.parent) === String(hf), boxOk: !!boxOk, inside: inside, through: through, fillingFid: P && P.slide.fillingFid };
   });
   var canCut = hostRows.map(function (v) { var fid = S.fbg[v[0]]; var op = S.opByFid[fid]; return kernelLoaded ? !!Bonsai.canCut({ id: +fid, op_type: 'GEOM_INSERT', parameters: op.params }) : null; });
@@ -217,7 +244,7 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
 
   // ── W4 SESSION + W5 OP ──
   var slideFill = {}; oRows.forEach(function (v) { slideFill[v[2]] = 1; });
-  var allWall = wallFills(S), pf = allWall.filter(function (x) { return slideFill[x.e.filling_guid]; }), refusedPop = allWall.filter(function (x) { return !slideFill[x.e.filling_guid]; }), sess = [], w5 = [];
+  var allWall = wallFills(S), pf = allWall.filter(function (x) { return slideFill[x.e.filling_guid]; }), refusedPop = allWall.filter(function (x) { return !slideFill[x.e.filling_guid] && bakedHole(S, x); }), sess = [], w5 = [];
   pf.forEach(function (x) {
     var s = ItemDrag.beginItemDragSession(S.ctxFor(x.f));
     var myCut = S.cutRows.filter(function (c) { return c.parameters.slide && c.parameters.slide.filling === x.e.filling_guid; })[0];
@@ -252,17 +279,6 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
     after === before && again.slideCutIds.length === NO, 'rows ' + before + '→' + after + ' cutIds=' + again.slideCutIds.length);
 
   // ── W7 UNCUT-SOLID — line crossings on the FOLDED positions (the exact buffer the kernel seeds from) ──
-  function crossings(pos, idx, o, k) {   // count triangles a line through o along world axis k crosses (projected point-in-triangle)
-    var a = (k + 1) % 3, b = (k + 2) % 3, n = 0;
-    for (var t = 0; t < idx.length; t += 3) {
-      var P0 = idx[t] * 3, P1 = idx[t + 1] * 3, P2 = idx[t + 2] * 3;
-      var x0 = pos[P0 + a], y0 = pos[P0 + b], x1 = pos[P1 + a], y1 = pos[P1 + b], x2 = pos[P2 + a], y2 = pos[P2 + b];
-      var den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2); if (Math.abs(den) < 1e-12) continue;
-      var l0 = ((y1 - y2) * (o[a] - x2) + (x2 - x1) * (o[b] - y2)) / den, l1 = ((y2 - y0) * (o[a] - x2) + (x0 - x2) * (o[b] - y2)) / den, l2 = 1 - l0 - l1;
-      if (l0 >= 0 && l1 >= 0 && l2 >= 0) n++;
-    }
-    return n;
-  }
   var w7 = S.cutRows.map(function (c) {
     var P = S.opByFid[c.parameters.parent].params, f = Library.foldInsert({ id: +c.parameters.parent, op_type: 'GEOM_INSERT', parameters: P }, null), hb = bboxOf(f.positions);
     var k = (hb[1] - hb[0]) < (hb[3] - hb[2]) ? 0 : 1, vd = c.parameters.void, o = [(vd.c1[0] + vd.c2[0]) / 2, (vd.c1[1] + vd.c2[1]) / 2, (vd.c1[2] + vd.c2[2]) / 2];

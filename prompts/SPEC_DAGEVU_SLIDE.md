@@ -166,6 +166,44 @@ it would not even see it). So the Duplex build carries the layers too:
 - **Not verified here:** that the 18 hole riders of a grid stretch land each hole on its anchored door (W-E2E-GRIDMOVE-REAL judges the
   wall and the door, not the holes).
 
+## §7b SLIDE-REAL-WALLS Phase B — SampleCastle (SPEC 2026-12-11, written before the witness runs; queue item (a), second building)
+**Measured first (generator re-run, served `SampleCastle_geo.db` v3):** the template generator (M1-M5) emitted **0 of 74** — the 5 fills
+Phase M counted slideable (host `0uG931DjD31hhRwgBkGmit`, an `IfcWallStandardCase` window strip, 5 windows) were refused
+`bake-changes-aabb, frame-mismatch:0.9400m`. Cause, measured: the two END windows are full-height and reach the wall's ends, so the
+authored bake (uncut 12 tris → cut 48 tris = 4 piers) is 0.94 m shorter than the uncut body. The generator also crashed on SampleCastle's
+65 void-consumed hosts (`min()` of an empty cut body). **Generator rules added (bim-compiler side, handed over):** M7 §END-OPENING — the
+bake may shrink the AABB only on a face one of the host's OWN openings reaches; the frame is then proven with the CUT twin (the
+tessellator's cut body through the same transform must land on the shipped mesh's AABB ≤1 mm); a consumed host is refused without
+the crash. Result: `§SLIDE-PATCH-SUMMARY bldg=SampleCastle fills=74 slideable=5 refused={'host-fully-consumed': 65, 'no-shipped-mesh': 65,
+'no-bake': 4, 'opening-not-box': 4, 'uncut-body-carries-opening': 4} hosts=1 openings=5`, `§SLIDE-FRAME-VIA-CUT host=0uG931DjD31hhRwgBkGmit
+shippedΔ=0.000000m`. Not layered (SampleCastle's layer tables do not ship) → W9 INCONCLUSIVE by design. Duplex output under M7: identical rows.
+**Build:** append that section to `modeller/patches/SampleCastle_ARC.db.sql`; no code change expected (the §7 seed/slide path is generic).
+**Claims (`SLIDE_BLDG=SampleCastle`, N from the patch):** node W0 the wall fillings refuse on main's substrate · W1 1 host / 5 openings ·
+W2 1 of 1 uncut, frame ≤1 mm vs the served baked fold · W3 5 cuts inside + through, canCut 1 · W4/W5 5 of 5 sessions with their own cut, each
+drop = GEOM_MOVE + one GEOM_CUT_MOVE · W6 replay 0 · W7 uncut solid at 5 of 5 void centres, baked 0 · W8 the other wall fillings still refuse.
+e2e: E0 `uncutHosts=1/1 openings=5 cuts=5` · E1-E3 (5 open, 1 solid control) · E4-E6 a real drag + one Ctrl+Z · E7 the refused population.
+A window strip whose piers are ~0.13 m wide may admit no hole-clearing slide (E4 needs a shift ≥ w/2 + 5 cm): if the gate refuses every such
+shift, E4 prints INCONCLUSIVE — that is a property of the authored strip, reported, not loosened.
+
+### §7b RESULT 2026-12-11 (SampleCastle) — numbers copied from the saved run logs
+- **Patch:** `modeller/patches/SampleCastle_ARC.db.sql` + 1 uncut host (`0uG931DjD31hhRwgBkGmit`, 12 tris; baked 48) + 5 opening boxes (3.6 KB text).
+- **W-SLIDE-REAL-WALL `SLIDE_BLDG=SampleCastle`: 8 PASS / 0 FAIL / 2 INCONCLUSIVE** — W0 3 of 3 refuse on main's substrate (population: wall
+  fillings whose VISIBLE, non-plain-box host shows a baked hole at the filling; 51 sit on §ANCHOR hosts, nothing drawn to leave behind) · W1 1/5 ·
+  W2 1 of 1 (the two end faces differ by 0.94 m, each reached by an own end opening — the M7 exception, judged per face) · W3 5 cuts, canCut 1 ·
+  W4 5/5 · W5 5/5 · W6 3295→3295 · W7 2 crossings at 5 of 5 void centres, baked 0 at 5 of 5 · W8 + W9 INCONCLUSIVE (population 0 / not layered).
+  **Red:** the first run with the SampleHouse-shaped claims read 4/5 — W0/W8 counted 51 anchor-hosted fillings that legitimately slide on main,
+  W2 compared the whole AABB, W3's `inside` judged the thickness axis (SampleCastle's voids overhang the 0.114 m wall faces) — all three
+  claims re-stated from the data, not loosened: anchors and plain-box hosts carry no baked hole; an end face counts only where an own opening
+  reaches it; `inside` = along + height, `through` keeps the thickness. Re-run on this branch: Duplex 9/0/1, SampleHouse 9/0/1 (unchanged).
+- **W-E2E-SLIDE-REAL `SLIDE_BLDG=SampleCastle` (real Open + real drag): 8 PASS / 0 FAIL** (E7 INCONCLUSIVE, population 0) —
+  `§SLIDE-SEED building=SampleCastle uncutHosts=1/1 openings=5 cuts=5` · E2 Δ=0 · E3 open 5/5, solid 1/1 · E4 window 2915: `GEOM_MOVE dx=0.1` +
+  `GEOM_CUT_MOVE cutId=3291 dx=0.1`, one `gesture-grp-3291` · E5 trailing strip open→solid, leading strip solid→open · E6 one Ctrl+Z 3295→3295,
+  residual 3.6e-7 m. **Witness changes it needed (no app change):** the strip's piers are 0.131 m wide, so (a) the clear-point scan now steps
+  1 cm with a 2 cm margin (5 % steps found no pier); (b) no hole-CLEARING slide exists (a neighbour window sits 0.131 m away — the gate refuses),
+  so a second pass takes a 5-10 cm slide and judges two strips that swap state (trailing: open→solid, leading: solid→open). The first pass still
+  wins wherever a clearing slide exists (Duplex: window 44 by 0.675 m, 8/0; SampleHouse 9/0). With the first draft (one pass) Duplex took the
+  4.8 m window 42 at 0.1 m and the real drag committed 0 rows — kept as the reason for two passes.
+
 ## §8 INSERT-WITH-OPENING — SPEC 2026-12-11 (MODELLER_MASTER §STRATEGY-ASSEMBLE-HANDOFF queue item (d); owner's pick 2026-12-11). Written before code.
 **What:** place a COPY of an existing authored door/window (any IfcDoor/IfcWindow of the open building that owns an opening box) into a
 wall at a picked point, cutting its opening — ONE gesture, ONE signed group, ONE Ctrl+Z. No new object is made: the copy is the
