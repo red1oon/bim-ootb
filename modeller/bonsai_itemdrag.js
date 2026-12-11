@@ -309,6 +309,18 @@
       if (legacyCutId != null) return refuse('a REAL carved void (GEOM_CUT #' + legacyCutId + ', parent=host) coincides with this filling and cut_move.js is unavailable — no honest way to carry the hole; refusing rather than leaving it behind');
     }
     var cutRows = CM ? CM.cutsOver(ctx.cutOps, fe.hostFid, fb) : [];
+    // §SLIDE-OWN-CUT (SPEC_DAGEVU_SLIDE.md §7, found on Duplex 2026-12-11): a seeded slide cut NAMES the filling it was authored
+    // for (IfcRelFillsElement → params.slide.fillingFid). On Duplex 7 of 36 windows' AABBs overlap a NEIGHBOUR's opening box,
+    // so cutsOver alone would carry the neighbour's hole along with this window. A cut tied to ANOTHER filling never rides;
+    // an untied cut (a user Cut, no `slide`) keeps the overlap rule.
+    var foreign = [];
+    cutRows = cutRows.filter(function (c) {
+      var P = typeof c.parameters === 'string' ? JSON.parse(c.parameters) : (c.parameters || {});
+      var own = !(P.slide && P.slide.fillingFid != null && String(P.slide.fillingFid) !== String(fid));
+      if (!own) foreign.push(c.id);
+      return own;
+    });
+    if (foreign.length) console.log(TAG + ' §SLIDE-OWN-CUT fid=' + fid + ' host=' + fe.hostFid + ' neighbour cuts not carried: #' + foreign.join(',#') + ' (each is tied to another filling)');
     if (cutRows.length && !Array.isArray(ctx.geomOps)) return refuse('a REAL carved void (GEOM_CUT #' + cutRows[0].id + ', parent=host) coincides with this filling but no geomOps (full active op list) was supplied — cannot derive the cut\'s frame (post-cut host transforms); refusing rather than assuming F=1');
     var gate = _dep(ctx.gate, 'SdgGate', './sdg_gate.js');
     if (!gate || !gate.evaluate) return refuse('SdgGate unavailable — cannot gate the slide honestly');

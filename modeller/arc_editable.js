@@ -81,6 +81,15 @@
         var rc = recenter(raw);
         out.hosts[v[0]] = { hash: v[1], positions: rc.positions, faces: faces, bbox: rc.bbox, anchorOffset: rc.anchorOffset };
       });
+      // §SLIDE-SEED-LAYERS (SPEC_DAGEVU_SLIDE.md §7, generator rule M6): a multi-layer host's uncut blob is its envelope sliced
+      // into the SAME slabs as its shipped layered mesh; slide_host_layers is their (face_start, face_count) index, keyed like
+      // component_geometry_layers. Absent ⇒ no ranges (SampleHouse: plain hosts) — the guard in buildSeedOps decides.
+      if (_hasTable(db, 'slide_host_layers')) {
+        var byHash = {};
+        Object.keys(out.hosts).forEach(function (g) { byHash[out.hosts[g].hash] = out.hosts[g]; });
+        var lr = db.exec('SELECT geometry_hash, face_start, face_count FROM slide_host_layers WHERE face_count > 0 ORDER BY geometry_hash, layer_seq');
+        if (lr.length) lr[0].values.forEach(function (v) { var h = byHash[v[0]]; if (h) (h.layers || (h.layers = [])).push({ start: v[1], count: v[2] }); });
+      }
       var o = db.exec('SELECT opening_guid, host_guid, filling_guid, x0, y0, z0, x1, y1, z1 FROM slide_openings');
       if (o.length) o[0].values.forEach(function (v) { out.openings.push({ opening: v[0], host: v[1], filling: v[2], c1: [v[3], v[4], v[5]], c2: [v[6], v[7], v[8]] }); });
     } catch (e) { _log(TAG + ' §SLIDE-SEED tables unreadable — ' + (e && e.message)); return { hosts: {}, openings: [] }; }
@@ -293,7 +302,7 @@
     var layerGate = geomIdx.table ? _layerGate(db, geoDb || db) : { armed: false, multiLayer: {}, layeredHashes: {}, nMulti: 0, nHashes: 0 };
     var layerRefused = 0;
     var anchorOps = [];   // §ANCHOR — collected SEPARATELY, appended AFTER the normal ops (see below)
-    var slide = (geomIdx.table && !rest) ? _slideTables(db) : { hosts: {}, openings: [] }, slideSeeded = {}, slideHostN = 0;   // §SLIDE-SEED (ARC walls only)
+    var slide = (geomIdx.table && !rest) ? _slideTables(db) : { hosts: {}, openings: [] }, slideSeeded = {}, slideHostN = 0, slideLayerRefused = 0;   // §SLIDE-SEED (ARC walls only)
     if (r.length) r[0].values.forEach(function (v) {
       var guid = v[0], cls = v[1], cx = v[2], cy = v[3], cz = v[4], bx = v[5], by = v[6], bz = v[7], rx = v[8] || 0, ry = v[9] || 0, rz = v[10] || 0, rgba = v[11], isAnchor = v[12] === 1;
       // §ANCHOR branch — BEFORE every count/audit/hardfail below (the user's binding condition: anchors are
@@ -413,6 +422,15 @@
         // shipped baked mesh — only when the baked mesh resolved too (the element is real either way); its authored
         // openings become GEOM_CUT rows in seedArc, so the door can slide and the hole rides (§CUT-MOVE).
         var sh = real && slide.hosts[guid];
+        // §SLIDE-SEED-LAYER-REFUSE (SPEC_DAGEVU_SLIDE.md §7): the layer gate above judged the BAKED hash. An authored
+        // multi-layer host whose uncut entry carries no slab index would fold an envelope (§LOD400-ENVELOPE) — keep its baked
+        // layered mesh instead; its fillings keep today's honest slide refusal (its openings get no GEOM_CUT rows below).
+        if (sh && layerGate.armed && layerGate.multiLayer[guid] && !(sh.layers && sh.layers.length)) {
+          slideLayerRefused++;
+          console.error(TAG + ' §SLIDE-SEED-LAYER-REFUSE guid=' + guid + ' layers=' + layerGate.multiLayer[guid].n +
+            ' — the uncut body carries no slide_host_layers slabs; seeding the baked layered mesh, slide stays refused (§LOD400-ENVELOPE)');
+          sh = null;
+        }
         if (sh) { rHash = sh.hash; real = sh; params.slideHost = true; slideSeeded[guid] = true; slideHostN++; }
         if (real) {
           params.realGeomHash = rHash;
@@ -423,7 +441,7 @@
           // §LAYER-SOLID-SEED: carry this hash's real per-layer face ranges (if any) alongside the mesh —
           // bonsai_library.js registerRealGeometry stores it; bonsai_kernel.js._insertCutLayerSeed reads it
           // at cut-seed time. null for every hash without authored layers (unchanged behaviour).
-          if (!geomSeen[rHash]) { geomSeen[rHash] = true; geomAssets.push({ hash: rHash, ifc_class: cls, bbox: real.bbox, v: real.positions, f: real.faces, anchorOffset: real.anchorOffset, layers: layerGate.layerRanges[rHash] || null, uncut: !!sh }); }
+          if (!geomSeen[rHash]) { geomSeen[rHash] = true; geomAssets.push({ hash: rHash, ifc_class: cls, bbox: real.bbox, v: real.positions, f: real.faces, anchorOffset: real.anchorOffset, layers: (sh ? sh.layers : layerGate.layerRanges[rHash]) || null, uncut: !!sh }); }
         }
       }
       if (rx || ry) {
@@ -492,7 +510,8 @@
       geomAssets: geomAssets, realResolved: realResolved, hardfail: hardfail, noSubstrate: noSubstrate, geomTable: geomIdx.table, geomap: gmAudit,
       partsView: partsView, anchorN: anchorOps.length, layerGate: layerGate.armed ? { multiLayer: layerGate.nMulti, layeredHashes: layerGate.nHashes } : null,
       layerRefused: layerRefused,
-      slide: { hosts: slideHostN, hostGuids: slideSeeded, openings: slide.openings, tableHosts: Object.keys(slide.hosts).length } };   // §SLIDE-SEED
+      slide: { hosts: slideHostN, hostGuids: slideSeeded, openings: slide.openings, tableHosts: Object.keys(slide.hosts).length, layerRefused: slideLayerRefused,
+        layeredHosts: Object.keys(slideSeeded).filter(function (g) { return !!(slide.hosts[g].layers && slide.hosts[g].layers.length); }).length } };   // §SLIDE-SEED
   }
 
   // buildBridge(ops, ids) — ops[i] committed as kernel_ops row ids[i] (== its featureId). Build both directions
@@ -560,7 +579,8 @@
         catch (e) { _log(TAG + ' §SLIDE-SEED cut commit failed — ' + (e && e.message)); }
       }
       _log(TAG + ' §SLIDE-SEED building=' + name + ' uncutHosts=' + built.slide.hosts + '/' + built.slide.tableHosts + ' openings=' + built.slide.openings.length +
-        ' cuts=' + cutIds.length + ' (uncut body + one GEOM_CUT per authored opening; the hole rides the door via §CUT-MOVE)');
+        ' cuts=' + cutIds.length + ' layeredHosts=' + built.slide.layeredHosts + ' layerRefused=' + built.slide.layerRefused +
+        ' (uncut body + one GEOM_CUT per authored opening; the hole rides the door via §CUT-MOVE)');
     }
     if (io.fold) { try { await io.fold(); } catch (e) { _log(TAG + ' fold after seed failed ' + (e && e.message)); } }
     built.skipped.forEach(function (s) { _log(TAG + ' §ARC-SEED skip guid=' + s.guid + ' class=' + s.ifc_class + ' reason=' + s.reason); });

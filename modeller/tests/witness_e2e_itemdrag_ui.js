@@ -55,6 +55,12 @@ async function grabAny(t, productHint) {
   const cands = await t.pg.evaluate(() => window.__e2e.candidates());
   for (const c of cands) {
     const ok = await t.pg.evaluate((fid, hint) => window.__armItemDrag(fid, { productHint: hint }), c.fid, productHint);
+    // §7 (SPEC_DAGEVU_SLIDE.md, 2026-12-11): since the Duplex slide patch, an authored door/window ALSO arms — as an along-host
+    // SLIDE session (its own witnesses: W-SLIDE-REAL-WALL / W-E2E-SLIDE-REAL). This witness judges the FREE item path, so a
+    // slide session is not its population: drop it (the button toggles the armed mode off) and try the next candidate.
+    if (ok && await t.pg.evaluate(() => !!(window.Bonsai.itemdrag._session && window.Bonsai.itemdrag._session.slide))) {
+      await t.pg.evaluate(() => document.getElementById('b-itemdrag').click()); continue;
+    }
     if (ok) return c.fid;   // __armItemDrag leaves itemDragging mode armed on a per-fid refusal — just try the next candidate
   }
   return null;
