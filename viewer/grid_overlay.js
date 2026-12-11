@@ -587,6 +587,8 @@ function setupGridOverlay(APP) {
     if (typeof GridConfig === 'undefined') return;
     var contourMode = GridConfig.contourModeFor(mode);
     if (!contourMode) return; // null = no contours (e.g. roof)
+    if ((contourMode === 'section' || contourMode === 'elevation') && A.needGeoDb &&
+        !A.needGeoDb('grid_' + contourMode, function() { renderContoursForView(mode, cutZOverride); })) return;   // §GEO_DB
 
     if (contourMode === 'section' && typeof SectionCut !== 'undefined' && typeof GridContours !== 'undefined') {
       // Floor plan: section cut → contours + door arcs

@@ -155,6 +155,10 @@ async function initViewer() {
   // navigate.js lazy-loaded on demand (78KB saved on first paint)
   APP._navigateLoaded = false;
   APP.loadNavigate = function() {
+    var _lnRaw = APP._loadNavigateRaw();   // §GEO_DB (WI-4): callers get RoomGraph AND door real XY servable
+    return _lnRaw.then(function() { return APP.doorRealXYReady ? APP.doorRealXYReady() : undefined; });
+  };
+  APP._loadNavigateRaw = function() {
     if (APP._navigatePromise) return APP._navigatePromise;
     APP._navigatePromise = new Promise(function(resolve, reject) {
       if (typeof setupNavigate === 'function') {
@@ -240,7 +244,7 @@ async function initViewer() {
         '../common/talk/talk_core.js?v=8abce25e',
         'find_talk.js?v=991b7aaf',
         'nf_ui_history.js?v=cdb3cfaa',
-        'nf_tree_lens.js?v=adc7e21d',
+        'nf_tree_lens.js?v=11fd1c2e',
         'route_line.js?v=451335d6',
         'nf_highlight_cost.js?v=06f2939e',
         'nf_room.js?v=c6887043',
