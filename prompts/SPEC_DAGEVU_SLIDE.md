@@ -165,3 +165,73 @@ it would not even see it). So the Duplex build carries the layers too:
   cut — the existing §CUT-MOVE cache design), the undo in 1217–1362 ms (`hits=36`). Not changed here; named for the next session.
 - **Not verified here:** that the 18 hole riders of a grid stretch land each hole on its anchored door (W-E2E-GRIDMOVE-REAL judges the
   wall and the door, not the holes).
+
+## §8 INSERT-WITH-OPENING — SPEC 2026-12-11 (MODELLER_MASTER §STRATEGY-ASSEMBLE-HANDOFF queue item (d); owner's pick 2026-12-11). Written before code.
+**What:** place a COPY of an existing authored door/window (any IfcDoor/IfcWindow of the open building that owns an opening box) into a
+wall at a picked point, cutting its opening — ONE gesture, ONE signed group, ONE Ctrl+Z. No new object is made: the copy is the
+source's own real mesh (same `realGeomHash`), the opening is the source's own authored opening box (§STRATEGY "no original object making").
+**User gesture:** select a door/window → toolbar **Copy into wall** (`#b-insopen`, enabled only when the selection is an IfcDoor/IfcWindow)
+→ the status reads "click a wall to place a copy of #f with its opening (Esc cancels)" → click a point on a wall face. A refusal keeps
+the mode armed and says why (toast + status, `§INSOPEN REFUSED kind=…`). Esc / the button again cancels. Not built here: a hover ghost.
+**Where the numbers come from (extract, never invent):**
+- the opening box = the source's ONE active GEOM_CUT whose `params.slide.fillingFid` names it (§SLIDE-SEED / §SLIDE-OWN-CUT), at its
+  CURRENT void (cut_move.js net overrides — a slid door copies where it is now). No tied cut ⇒ REFUSED `source-no-opening` (e.g. the 5
+  SampleHouse fills on brep hosts, every building without a slide patch). No `realGeomHash` ⇒ REFUSED (LOD400 or refuse).
+- placement relative to the source's OWN host, carried verbatim: the opening box relative to the filling centre (along + height), the
+  filling's offset from its host's centre-plane, heights above the host base. Along the target wall = the picked point. **The opening's
+  thickness extent = the TARGET wall's** (an IfcOpeningElement goes through its host; §CUT-THROUGH then pushes flush faces 1 cm out).
+- orientation: same as the source when both walls run the same way; **+90° when they run across each other** (decided default — no
+  data says which way a door should swing in a new wall; a later R/flip is the user's switch, not built here).
+**Refusals (named, never clamped):** source not an IfcDoor/IfcWindow GEOM_INSERT · source tilted (rotX/rotY) · target not an IfcWall /
+IfcWallStandardCase · target obliquely yawed or tilted (§ROTATION-GUARD) · `Bonsai.canCut(target)` false · the box runs past the wall's
+ends or height · the box overlaps an active GEOM_CUT of the target (`cutsOver`) · the box overlaps any door/window's box.
+**Ops written (one `commitGesture`, gid `gesture-grp-N`):**
+1. `GEOM_INSERT` = the source's params deep-copied, `placement` = {x, y, z, rot} recomputed (pivot = new centre − R(Δrot)·(source centre −
+   source pivot), the fold's own yaw-about-pivot rule), `provenance: 'copy-of:<sourceFid>'`, no `outputGuid` (it is not an authored element).
+2. `GEOM_CUT {parent: target, void: {c1, c2}, slide: {opening: null, filling: null, fillingFid: <the copy's id>}, provenance:
+   'copy-of-opening:<sourceCutId>'}`. The copy's id is known before commit: kernel_ops ids are contiguous (`max(id)+1`, kernel_ops.js
+   commitGroup). So the cut names its filling exactly like a seeded cut does.
+**IFC export (read bonsai_ifc.js, not assumed):** the copy leaves as a product of the source's class (IFCDOOR/IFCWINDOW) with an
+IfcTriangulatedFaceSet body (it has no source row). The cut leaves as an IfcOpeningElement (extruded rectangle = the void) + an
+IfcRelVoidsElement to the wall's product + an IfcRelFillsElement opening→copy (`pendingFills`, keyed on `slide.fillingFid`). In an
+opened IFC (`_src` present) the target wall becomes "edited" (any op whose parent is the wall, bonsai_ifc.js `_edited`) ⇒ it leaves as
+triangles instead of its source shape (`§IFC-SRC-SHAPE … edited=+1`) — correct: the wall changed. Residents carry no source rows, so
+everything there is triangles before and after.
+**Out of scope (next):** sliding the COPY afterwards (the slide needs a rel_fills_host edge, which a copy does not have) · REPLACE.
+**Witnesses (claims X of N, N from the data; each run on untouched main first):**
+- W-INSERT-OPENING (node, real Duplex seed + patch, `bonsai_itemdrag.planInsertWithOpening`): **I1** for every Duplex wall that can take a
+  centred copy of the source window (target walls = IfcWall* with `canCut`, no overlap at the wall's middle; N from the data) the plan is
+  ok · **I2** op shape: 2 ops, the insert's params == the source's except placement/provenance, cut parent = target, fillingFid = nextId ·
+  **I3** void inside the target along the wall and in height, through its thickness · **I4** the folded copy's AABB centre == the planned
+  centre (≤1e-6 m) and its thin axis == the target's thin axis (rotation right) · **I5** refusals: a slab target, a pick at an existing
+  opening, a pick past a wall end, a source with no tied cut — each refused with its named kind, 0 ops. Red control: I5 itself + on main
+  the planner does not exist (INCONCLUSIVE/RED).
+- W-E2E-INSERT-OPENING (real Open Duplex, real clicks): **E1** selecting a window enables `#b-insopen`; **E2** a real click on a target
+  wall commits exactly 2 rows in ONE gesture gid; **E3** after the fold a thickness ray at the new opening centre passes the target (it hit
+  before) and the copy is drawn with the source's triangle count; **E4** ONE Ctrl+Z → length back, the point is solid again, the copy gone;
+  **E5** red control: armed, a click on a slab commits 0 rows and logs `§INSOPEN REFUSED kind=target-not-wall`; **E6** export after the
+  insert (redo): IfcOpeningElement +1, IfcRelVoidsElement +1, IfcRelFillsElement +1 and one more IFCWINDOW than the export before it.
+
+### §8 RESULT 2026-12-11 — numbers copied from the saved run logs
+- **Built:** `bonsai_itemdrag.js` `planInsertWithOpening` (pure planner, exported) + `ID.planInsertWithOpeningAt` (the live ctx: the slide's
+  own reads); `modeller.html` toolbar **Copy into wall** (`#b-insopen`) + the mode (arm / click a wall / Esc), `§INSOPEN armed|commit|REFUSED`
+  log lines, the two rows through `commitGesture` with the predicted-id check (a mismatch undoes and refuses — the Clipboard's own guard).
+  The help index (18 locales) gains its one `pill/b-insopen` record (build_help_index.js; diff = +1 record per locale, nothing else).
+- **W-INSERT-OPENING (node, real Duplex): 5 PASS / 0 FAIL** — source = the narrowest tied opening, window fid 46 (0.750 × 2.200 m, sill
+  0.100) · I1 57 cuttable walls → 22 ok, 21 `off-height`, 14 `overlaps-opening` · I2 22 of 22 op shapes · I3 22 of 22 boxes inside + through,
+  width/height/sill kept · I4 22 of 22 folds on the planned centre (max Δ 4.8e-7 m), thin axis right, 10 of them turned +90° · I5 5 of 5
+  refusals named (slab / own opening / wall end / wall as source / **main's substrate → `source-no-opening`**, the red control).
+  On main: INCONCLUSIVE (`planInsertWithOpening does not exist`).
+- **W-E2E-INSERT-OPENING (real Open Duplex, real clicks, headless swiftshader): 7 PASS / 0 FAIL** — E1 `#b-insopen` disabled → enabled on
+  the real selection of window 46 · E2 one real click on wall #6: `§INSOPEN commit gid=gesture-grp-197 source=46 copy=#233 cut=#234 target=#6
+  rot=90`, exactly 2 rows in one gid · E3 the opening centre ray: solid before, open after; copy drawn with 108 = 108 source triangles · E6 export:
+  IfcOpeningElement 36→37, IfcRelVoidsElement 36→37, IfcRelFillsElement 36→37, IFCWINDOW 24→25 · E4 one Ctrl+Z 234→232, point solid again,
+  copy gone · E5 red control: a real click on slab #32 → `§INSOPEN REFUSED kind=target-not-wall`, 232→232. Re-fold after the insert 1601 ms
+  (`rebuilt=1 hits=36`). First run found a witness defect, not an app one: the selection's camera fly moved the view after the pick was
+  verified (the click landed on the source) — the witness now settles the fly and re-checks the pixel before clicking.
+- **Regression on this branch:** W-ITEM-DRAG-GATE 9/0 · W-DAGEVU-SLIDE 11/0 · W-DAGEVU-ENGINE 13/0 · W-GESTURE-UNDO 9/0 · W-SLIDE-REAL-WALL
+  Duplex 9/0/1 · W-H-SUPERSET 23/0 (was H4 46 of 47 — "no record for b-insopen" — before the index rebuild) · W-ITEMDRAG-UI 8/0 · W-E2E-CUT 6/0 ·
+  W-E2E-GESTURE-UNDO 6/0 · W-E2E-SLIDE-REAL Duplex 8/0 · W-HELP-DOCK-M all PASS but M1d INCONCLUSIVE (no selection — same on main) ·
+  CI audits input_registry / script_tags / sw_precache / spec_paths PASS. `witness_modeller_pill_verbs.js` needs `playwright` (not installed) — not run.
+- **Not built (named in the spec):** sliding the copy afterwards (no rel_fills_host edge for a copy), a hover ghost, a flip/R for the
+  +90° default, REPLACE. Not verified: the copy after a page reload (re-fold from the persisted op-log).
