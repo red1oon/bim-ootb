@@ -3742,6 +3742,12 @@ function setupStreaming(A) {
     // §TM_STREAM_RESWEEP: newly-flushed geometry defaults to visible — if Time Machine is
     // active, sweep it against the current cursor (no-op when TM isn't active).
     if (window.tmResweep) window.tmResweep();
+    // §STREAM_END_ONCE (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D1, W-STREAM-END-ONCE): this function is ALSO the
+    // progressive flush (every 5,000 elements), so the stream-end work below ran on every flush: two LIKE scans per flush for a
+    // building with no billboard, and §PHOTO_PREWARM armed at 500 elements — its idle timeout then fired MID-STREAM, froze one
+    // frame for seconds and smoothed only the MEP streamed so far (Hospital geoms=1573 vs 1979 on two runs). Final flush only.
+    if (A.streamIdx < A.streamQueue.length) return;
+    console.log('§STREAM_END_ONCE at=' + A.streamIdx + '/' + A.streamQueue.length + ' streamed=' + A.streamedCount);
     // §BILLBOARD_ALWAYS: the model is fully streamed here, so any billboard element in the DB can
     // now be read and given its face. Idempotent and a no-op for buildings that have no billboard.
     if (A._billboardAutoBuild) A._billboardAutoBuild();
