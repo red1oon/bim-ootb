@@ -27,7 +27,7 @@ const LOG = fs.createWriteStream(path.join(__dirname, 'witness_voice_pkg.log'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const memStore = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
 // the owner's table (Part D D1), written out here independently of voice.js
-const D1 = { anytime: ['help', 'menu', 'clear', 'shutdown', 'thanks', 'thank you'], sound: ['louder', 'softer', 'slower', 'faster'], walk: ['yes', 'no', 'next', 'more', 'repeat', 'back', 'stop'],
+const D1 = { anytime: ['help', 'menu', 'clear', 'shutdown', 'thanks', 'thank you', 'off'], sound: ['louder', 'softer', 'slower', 'faster'], walk: ['yes', 'no', 'next', 'more', 'repeat', 'back', 'stop'],
   digits: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'], dropped: ['go', 'reset', 'start over', 'what can i say', 'close all', 'help me'],   // the owner's five + "help me" (found by the confusable measurement, voice.js DROPPED)
   nato: ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima', 'mike', 'november', 'oscar', 'papa', 'quebec', 'romeo', 'sierra', 'tango', 'uniform', 'victor', 'whiskey', 'xray', 'yankee', 'zulu'] };
 // wording review 2026-12-07 (prompts/NLP_GUIDED_CATEGORIES.md): miss1 has no "say help" (row 4); armed is ASKED and answered by yes (row 7)
@@ -155,6 +155,9 @@ const lines = r => r.states.filter(s => s.kind === 'line').map(s => s.text);
     { const r = rig(V); await r.vc.start(); await r.hear('thanks'); if (r.vc.state().phase === 'listening' || lines(r).slice(-1)[0] !== LINE.welcome || r.said.indexOf(LINE.welcome) < 0) bad.push('thanks: ' + JSON.stringify(lines(r)));
       const iOff = r.ev.findIndex(x => x.startsWith('state:mic-off')), iSay = r.ev.findIndex(x => x === 'say:' + LINE.welcome); if (!(iOff >= 0 && iSay > iOff)) bad.push('"mic-off" must come BEFORE the line is spoken (audio-only folds back first): ' + iOff + ' / ' + iSay); }
     { const r = rig(V); await r.vc.start(); await r.hear('thank you'); if (lines(r).slice(-1)[0] !== LINE.welcome) bad.push('"thank you": ' + JSON.stringify(lines(r))); }
+    // "off" (owner 2026-12-12: "Should be 'Off' one word for ease") = a tap on the Talk icon, any time
+    { const r = rig(V); await r.vc.start(); await r.hear('off'); if (r.vc.state().phase === 'listening' || lines(r).slice(-1)[0] !== LINE.tapOff || r.said.indexOf(LINE.tapOff) < 0) bad.push('off: phase=' + r.vc.state().phase + ' ' + JSON.stringify(lines(r))); }
+    { const r = rig(V); await r.vc.start(); await r.vc.walk(NAMES); await sleep(400); await r.hear('off');   /* after the offer is said (half-duplex: words during the app's own speech are muted) */ if (r.vc.state().phase === 'listening' || lines(r).slice(-1)[0] !== LINE.tapOff) bad.push('off while walking: phase=' + r.vc.state().phase + ' ' + JSON.stringify(lines(r))); }
     { const r = rig(V); await r.vc.start(); await r.vc.stop(); if (lines(r).slice(-1)[0] !== LINE.tapOff || r.said.indexOf(LINE.tapOff) < 0) bad.push('tap off: ' + JSON.stringify(lines(r))); }
     { const r = rig(V, { create: { silenceMs: 10, idleStopMs: 20 } }); await r.vc.start(); await sleep(120); if (r.vc.state().phase === 'listening' || lines(r).slice(-1)[0] !== LINE.timeout) bad.push('time-out: phase=' + r.vc.state().phase + ' ' + JSON.stringify(lines(r))); }
     { const r = rig(V); await r.vc.start(); r.H().error('audio-capture'); await sleep(5); if (r.vc.state().phase !== 'off' || lines(r).slice(-1)[0] !== LINE.mic) bad.push('mic lost: ' + JSON.stringify(lines(r))); }
@@ -163,7 +166,7 @@ const lines = r => r.states.filter(s => s.kind === 'line').map(s => s.text);
     { const r = rig(V); await r.vc.start(); await r.hear('shutdown'); await r.hear('shutdown'); await r.hear('shutdown'); if (r.closed() !== 0) bad.push('anything but yes must keep everything open (shutdown x3 closed=' + r.closed() + ')'); }   // row 7: nothing closes on one word, a "no"-like answer disarms
     { const r = rig(V); await r.vc.start(); await r.vc.walk(NAMES); await r.hear('stop'); await r.hear('stop'); if (r.vc.state().phase !== 'listening' || r.vc.state().walking || lines(r).length) bad.push('stop: phase=' + r.vc.state().phase + ' lines=' + JSON.stringify(lines(r))); }
     return bad; };
-  { const bad = await p8(V0); ok('P8', !bad.length, `D8 every way the mic goes off has its line (thanks / thank you · tap off · time-out · mic lost · shutdown 1st "${LINE.armed}" mic stays on · then yes "${LINE.closing}" no hint; shutdown ×3 without a yes closes nothing); 'mic-off' state before the speech; "stop" = no hint ${bad.length ? '· ' + bad.join(' | ') : ''}`); }
+  { const bad = await p8(V0); ok('P8', !bad.length, `D8 every way the mic goes off has its line (thanks / thank you · tap off · time-out · mic lost · shutdown 1st "${LINE.armed}" mic stays on · then yes "${LINE.closing}" no hint; shutdown ×3 without a yes closes nothing; "off" any time incl. walking = tap off); 'mic-off' state before the speech; "stop" = no hint ${bad.length ? '· ' + bad.join(' | ') : ''}`); }
   await mut('MUT mic-off-silent', "if (was && why !== 'closing' && o.mut !== 'micOffSilent') return endMic(why);", "if (false) return endMic(why);", 'P8', async V => !(await p8(V)).length);
 
 
