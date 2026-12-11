@@ -38,9 +38,12 @@ ok('G7-F DXF_QUALIFY_HANDLES=1 (the old mapping): the same row has no handles an
 // G9 the NE corner post keeps its wall line when an unrelated entity is added earlier in the sheet
 const post = r => r._ops.inserts.filter(o => o.params.ifc_class === 'IfcWall' && o.params.storey === 'Level 1').map(o => { const p = o.params, b = p.bbox, c = p.placement; return [+(c.x + b[0]).toFixed(3), +(c.x + b[1]).toFixed(3), +(c.y + b[2]).toFixed(3), +(c.y + b[3]).toFixed(3)]; })
   .filter(b => b[1] >= 12.48 && b[3] >= -0.01).map(b => 'x' + b[0] + '..' + b[1] + ' y' + b[2] + '..' + b[3]).sort();
-const extra = t => prepend(t, txt('@UNITS=mm', -9000, -9000));
-const C0 = post(run(null, null, true)), C1 = post(run(extra, null, true)), F0 = post(run(null, { DXF_LINE_ORDER: 'insert' }, true)), F1 = post(run(extra, { DXF_LINE_ORDER: 'insert' }, true));
-ok('G9 the EG NE corner post stays on the N wall line (x 0..12.49) with and without an unrelated TEXT first in the sheet', C0.length === 1 && JSON.stringify(C0) === JSON.stringify(C1) && /^x0\.\.12\.49 /.test(C0[0]), 'as is ' + JSON.stringify(C0) + ' | +TEXT ' + JSON.stringify(C1));
-ok('G9-F DXF_LINE_ORDER=insert (the old union order): the same TEXT moves the post to another line', JSON.stringify(F0) !== JSON.stringify(F1), 'as is ' + JSON.stringify(F0) + ' | +TEXT ' + JSON.stringify(F1));
+// §L65: the old union order follows the insert order, which follows the guids, which hash the run id (the sheets AND the layer maps): one fixed TEXT shows the defect only
+// by luck of that hash (a layer-map edit flipped it). So: six unrelated TEXTs at different points; the fixed order keeps the post on its line for every one, the old order moves it for at least one
+const extras = [[-9000, -9000], [-9100, -9000], [-9000, -9100], [-9200, -9200], [-9300, -9000], [-9000, -9300]].map(([x, y]) => t => prepend(t, txt('@UNITS=mm', x, y)));
+const C0 = post(run(null, null, true)), CX = extras.map(e => post(run(e, null, true))), F0 = post(run(null, { DXF_LINE_ORDER: 'insert' }, true)), FX = extras.map(e => post(run(e, { DXF_LINE_ORDER: 'insert' }, true)));
+const C1 = CX[0], F1 = FX.find(f => JSON.stringify(f) !== JSON.stringify(F0)) || FX[0];
+ok('G9 the EG NE corner post stays on the N wall line (x 0..12.49) with and without an unrelated TEXT first in the sheet (6 positions)', C0.length === 1 && CX.every(c => JSON.stringify(c) === JSON.stringify(C0)) && /^x0\.\.12\.49 /.test(C0[0]), 'as is ' + JSON.stringify(C0) + ' | +TEXT x6 ' + JSON.stringify(Array.from(new Set(CX.map(c => JSON.stringify(c))))));
+ok('G9-F DXF_LINE_ORDER=insert (the old union order): an unrelated TEXT moves the post to another line (for at least one of the 6 positions)', FX.some(f => JSON.stringify(f) !== JSON.stringify(F0)), 'as is ' + JSON.stringify(F0) + ' | +TEXT ' + JSON.stringify(F1) + ' (moved for ' + FX.filter(f => JSON.stringify(f) !== JSON.stringify(F0)).length + ' of 6)');
 console.log('§RESULT judged=' + judged + ' fails=' + fails + ' ' + (fails ? 'FAIL' : 'PASS'));
 process.exit(fails ? 1 : 0);
