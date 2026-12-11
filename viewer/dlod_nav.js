@@ -57,6 +57,12 @@
   function A() { return window.APP || window.A; }
 
   var NAV_MIN_ELEMENTS = 50000;    // LARGE_BUILDING, time_machine.js:471 — same proven gate
+  // §PHONE_AUTO_CULL (bim-compiler prompts/MOBILE_PERF.md, owner 2026-12-11/12): on a phone the gate is 2,000 and 'o' arms itself
+  // at stream end; desktop unchanged. Draws, not memory (this layer only hides).
+  var PHONE_NAV_MIN = 2000;
+  function _isPhone() { return !!(window._caps && window._caps.phone); }
+  function _navMin() { return _isPhone() ? PHONE_NAV_MIN : NAV_MIN_ELEMENTS; }
+  var _phoneOptOut = false;        // the user pressed 'o' off on a phone: stay off for the session
   // §19 (2026-07-23, user: "tightening distances OK as long as in-room remain solid" — §18
   // measured ~4.5→~8.4fps mean at the §8 band, full-ghost ceiling ~13.4fps): tightened from
   // 50/80 now that _wantedReal has a same-room-as-camera bypass (below) protecting whatever room
@@ -391,7 +397,7 @@
 
   function _gateBlockReason(app) {
     if (!app || !app.scene || !app.camera || typeof THREE === 'undefined') return 'no-app';
-    if (!(app.activeBuildingTotal > NAV_MIN_ELEMENTS)) return 'small-building';
+    if (!(app.activeBuildingTotal > _navMin())) return 'small-building';
     if (app.streaming) return 'streaming';
     if (app._tmOn) return 'tm-open';                          // TM owns visibility when open
     if (app.activeGuidFilter) return 'find-isolation';        // §3 scope decision: full disengage
@@ -1999,9 +2005,9 @@
   window.toggleDlodNav = function () {
     var app = A();
     if (!_pillOn) {
-      if (!app || !(app.activeBuildingTotal > NAV_MIN_ELEMENTS)) {
-        console.log('§DLOD_NAV_GATE elements=' + (app ? app.activeBuildingTotal : 0) + ' threshold=' + NAV_MIN_ELEMENTS + ' verdict=too-small');
-        if (app && app.toast) app.toast('Nav LOD needs a large building (>50k elements)');
+      if (!app || !(app.activeBuildingTotal > _navMin())) {
+        console.log('§DLOD_NAV_GATE elements=' + (app ? app.activeBuildingTotal : 0) + ' threshold=' + _navMin() + ' verdict=too-small');
+        if (app && app.toast) app.toast('Nav LOD needs a larger building (>' + _navMin().toLocaleString() + ' elements)');
         return;
       }
       _pillOn = true; window._dlodNavOn = true;
@@ -2043,6 +2049,7 @@
       _pillOn = false; window._dlodNavOn = false;
       if (_rafId) { cancelAnimationFrame(_rafId); _rafId = null; }
       console.log('§DLOD_NAV_TOGGLE on=false');
+      if (_isPhone() && !_phoneOptOut) { _phoneOptOut = true; console.log('§PHONE_AUTO_CULL optOut — off for this session'); }
       _statusMsg(app, 'Nav LOD OFF — full detail restored');
       if (_engaged) {
         _engaged = false; window._dlodNavEngaged = false;
@@ -2052,6 +2059,20 @@
       }
     }
     if (app && app.markDirty) app.markDirty();
+  };
+
+  // §PHONE_AUTO_CULL — called at stream end (streaming.js). Arms 'o' exactly as the key does; _tick engages it once the gate
+  // clears (streaming, Time Machine, filters…). Never on a desktop, never after the user turned it off.
+  window.dlodNavPhoneAuto = function () {
+    var app = A();
+    if (!app || !_isPhone()) return;
+    var n = app.activeBuildingTotal || 0;
+    if (_phoneOptOut) { console.log('§PHONE_AUTO_CULL skip=optOut elements=' + n); return; }
+    if (/[?&]autoCull=0/.test(location.search)) { console.log('§PHONE_AUTO_CULL skip=url elements=' + n); return; }   // witness baseline only
+    if (_pillOn) return;
+    if (!(n > PHONE_NAV_MIN)) { console.log('§PHONE_AUTO_CULL skip=small elements=' + n + ' threshold=' + PHONE_NAV_MIN); return; }
+    console.log('§PHONE_AUTO_CULL armed elements=' + n + ' threshold=' + PHONE_NAV_MIN);
+    window.toggleDlodNav();
   };
 
   // W-DLOD-NAV-PROXY: recompute the wanted partition from scratch, compare to applied state.

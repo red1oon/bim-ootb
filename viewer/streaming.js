@@ -2584,6 +2584,7 @@ function setupStreaming(A) {
           A.dlodEnable();
           if (A.dlodTick) A.dlodTick();
         }
+        if (window.dlodNavPhoneAuto) { try { window.dlodNavPhoneAuto(); } catch (e) { console.warn('§PHONE_AUTO_CULL_ERR ' + e.message); } }   // §PHONE_AUTO_CULL (MOBILE_PERF.md)
         // §S258/§S285: Deferred BVH — build ONLY newly-added geometries (drain A._bvhPending) in a
         // SINGLE background chain. WAS Object.keys(meshCache) re-walked every stream-complete, with
         // overlapping chains → §BVH_DEFERRED built=141878 re-scanned 8× at ~50s each = frozen tab.
