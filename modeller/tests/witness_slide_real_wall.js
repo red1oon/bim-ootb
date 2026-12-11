@@ -38,6 +38,17 @@
  *                     line through EVERY GEOM_CUT void centre (the hole is the op's, not the body's); the 5 openings of the
  *                     2 refused brep hosts have 0 crossings on their SHIPPED fold (the control that makes W7 falsifiable).
  *   W8 REFUSED-HONEST — the 5 fillings of the refused hosts still REFUSE the slide (baked body, today's honest S0).
+ *
+ * §7 (prompts/SPEC_DAGEVU_SLIDE.md, 2026-12-11) — ANY resident with a slide patch: `SLIDE_BLDG=Duplex` (default SampleHouse).
+ * Every N above is now READ FROM THE DATA (slide_hosts / slide_openings rows of the patch, rel_fills_host fills whose host +
+ * filling seeded), never typed. The SampleHouse numbers in the claim text above are that building's values (1 host / 2 openings
+ * / 5 refused). New:
+ *   W7 control is also the BAKED fold of the SAME host at the SAME void centre (0 crossings) — works where no host is refused.
+ *   W9 LAYERS — every slide host the armed layer gate marks multi-layer seeds an uncut body carrying its slab index
+ *               (Library.layersFor): slab count == the shipped baked slab rows, ranges tile the faces, each slab's fold extent
+ *               along the thickness axis == the shipped slab's (≤1 mm); 0 §SLIDE-SEED-LAYER-REFUSE. Never an envelope.
+ *   Red control: SLIDE_STRIP_LAYERS=1 drops the slide_host_layers rows ⇒ the guard keeps every layered host baked (W2-W5, W9 RED).
+ * A claim whose population is empty prints INCONCLUSIVE and counts neither way.
  */
 'use strict';
 var fs = require('fs'), path = require('path');
@@ -61,7 +72,8 @@ require(path.join(ROOT, 'bonsai_library.js'));
 var KernelOps = global.window.KernelOps, Library = global.window.Bonsai.library, Bonsai = global.window.Bonsai;
 var initSqlJs = require(path.join(ROOT, 'lib', 'sql-wasm.js'));
 var wasmBinary = fs.readFileSync(path.join(ROOT, 'lib', 'sql-wasm.wasm'));
-var DBPATH = path.join(ROOT, 'SampleHouse_ARC.db');
+var BLDG = process.env.SLIDE_BLDG || 'SampleHouse';
+var DBPATH = path.join(ROOT, BLDG + '_ARC.db');
 var _SWO = fs.readFileSync(path.join(ROOT, 'str_walker_outliner.js'), 'utf8');
 var _GEO_BASE = (_SWO.match(/var GEO_BASE = '([^']+)'/) || [])[1];
 async function geoFileFor(key) {   // the SAME object the live page fetches (witness_residents_anchor_sweep.js pattern)
@@ -78,9 +90,10 @@ async function geoFileFor(key) {   // the SAME object the live page fetches (wit
   console.log('  §SLIDE geo ' + key + ' ← ' + _GEO_BASE + m[1] + '?v=' + m[2] + ' (' + fs.statSync(fp).size + ' B)');
   return fp;
 }
-var PATCH = process.env.SLIDE_PATCH || path.join(ROOT, 'patches', 'SampleHouse_ARC.db.sql');   // SLIDE_PATCH=<file>: falsify with another patch (e.g. the pre-M5 WIP one)
+var PATCH = process.env.SLIDE_PATCH || path.join(ROOT, 'patches', BLDG + '_ARC.db.sql');   // SLIDE_PATCH=<file>: falsify with another patch (e.g. the pre-M5 WIP one)
 
-var pass = 0, fail = 0;
+var pass = 0, fail = 0, inconclusive = 0;
+function inc(n, e) { inconclusive++; console.log('  ⚪ INCONCLUSIVE ' + n + (e ? '  ' + e : '')); }
 function chk(n, c, e) { if (c) { pass++; console.log('  ✅ ' + n + (e ? '  ' + e : '')); } else { fail++; console.log('  ❌ ' + n + (e ? '  ' + e : '')); } }
 function j(x) { return JSON.stringify(x); }
 function bboxOf(p) { var mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (var i = 0; i < p.length; i += 3) for (var k = 0; k < 3; k++) { if (p[i + k] < mn[k]) mn[k] = p[i + k]; if (p[i + k] > mx[k]) mx[k] = p[i + k]; } return [mn[0], mx[0], mn[1], mx[1], mn[2], mx[2]]; }
@@ -92,26 +105,35 @@ function applyPatch(db, sql) {   // the loader's own statement-aware apply (str_
   var n = 0; st.forEach(function (s) { try { db.run(s); n++; } catch (e) { console.log('  §PATCH_STMT_FAIL ' + (e && e.message) + ' stmt=' + s.slice(0, 60)); } });
   return n;
 }
+function _hasT(db, name) { return db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + name + "'").length > 0; }
 function count(db, sql) { var r = db.exec(sql); return r.length ? r[0].values[0][0] : 0; }
 
 initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
-  console.log('═══ W-SLIDE-REAL-WALL — slide an authored opening along its REAL wall (node, SampleHouse, §SLIDE-REAL-WALLS Phase B) ═══');
+  console.log('═══ W-SLIDE-REAL-WALL — slide an authored opening along its REAL wall (node, ' + BLDG + ', §SLIDE-REAL-WALLS Phase B) ═══');
   // each Database gets its OWN copy: sql.js MEMFS may own (not copy) the array it is given, so a patched db would write through into the shared buffer
   var bytes = fs.readFileSync(DBPATH), patchSql = fs.readFileSync(PATCH, 'utf8');
-  var geoPath = await geoFileFor('SampleHouse');
-  if (!geoPath) { console.log('W-SLIDE-REAL-WALL: INCONCLUSIVE — the served SampleHouse_geo.db could not be fetched; nothing judged'); process.exit(2); }
+  if (process.env.SLIDE_STRIP_LAYERS === '1') {   // red control for W9: the uncut layered bodies lose their slab index
+    var nStrip = 0; patchSql = patchSql.split('\n').filter(function (l) { if (/^INSERT OR IGNORE INTO slide_host_layers /.test(l)) { nStrip++; return false; } return true; }).join('\n');
+    console.log('  §SLIDE RED-CONTROL SLIDE_STRIP_LAYERS=1 — dropped ' + nStrip + ' slide_host_layers rows');
+  }
+  var geoPath = await geoFileFor(BLDG);
+  if (!geoPath) { console.log('W-SLIDE-REAL-WALL: INCONCLUSIVE — the served ' + BLDG + '_geo.db could not be fetched; nothing judged'); process.exit(2); }
   var geoDb = new SQL.Database(fs.readFileSync(geoPath));
   // main's substrate = the SAME patch file up to (not including) the §SLIDE-REAL-WALLS section — i.e. rel_fills_host + rel_aggregates, no slide tables
-  var SLIDE_MARK = patchSql.indexOf('-- SampleHouse_ARC.db §SLIDE-REAL-WALLS Phase B');
+  var SLIDE_MARK = patchSql.indexOf('-- ' + BLDG + '_ARC.db §SLIDE-REAL-WALLS Phase B');
   if (SLIDE_MARK < 0) { console.log('W-SLIDE-REAL-WALL: INCONCLUSIVE — the patch carries no §SLIDE-REAL-WALLS section'); process.exit(2); }
   var mainPatchSql = patchSql.slice(0, SLIDE_MARK);
+  // N from the data: the patch's own slide rows (the generator emits one slide_hosts row per host, one slide_openings row per opening)
+  var NH = (patchSql.match(/^INSERT OR IGNORE INTO slide_hosts /mg) || []).length, NO = (patchSql.match(/^INSERT OR IGNORE INTO slide_openings /mg) || []).length;
+  console.log('  §SLIDE population (from the patch) hosts=' + NH + ' openings=' + NO);
+  if (!NH || !NO) { console.log('W-SLIDE-REAL-WALL: INCONCLUSIVE — the patch carries no slide rows; nothing judged'); process.exit(2); }
   console.log('  §SLIDE plainBoxOf/canCut oracle = ' + (kernelLoaded ? 'PRODUCTION Bonsai._insertCutBox/canCut' : 'bonsai_kernel.js did not load under node'));
 
   // ── seed helper (the REAL seedArc + REAL KernelOps.commitGroup on a fresh op-log) ──
   async function seedFrom(db, tag) {
     var oplog = new SQL.Database();
     var commitGroup = function (opsArray, gid) { return KernelOps.commitGroup(oplog, opsArray, { gid: gid, baseTs: 1700000000000 }); };
-    var seed = await ArcEditable.seedArc(db, { geoDb: geoDb, registerGeometry: function (a) { Library.registerRealGeometry(a); }, commitGroup: commitGroup, building: 'SampleHouse' });
+    var seed = await ArcEditable.seedArc(db, { geoDb: geoDb, registerGeometry: function (a) { Library.registerRealGeometry(a); }, commitGroup: commitGroup, building: BLDG });
     var fbg = seed.bridge.fidByGuid, gbf = seed.bridge.guidByFid, opByFid = {};
     seed.ops.forEach(function (o) { opByFid[fbg[o.outputGuid]] = o; });
     var fills = CrossEdges.deriveAll(db).fills;
@@ -154,7 +176,7 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
   var pdb = new SQL.Database(new Uint8Array(bytes));
   var applied = applyPatch(pdb, patchSql);
   var nHosts = count(pdb, 'SELECT count(*) FROM slide_hosts'), nOpen = count(pdb, 'SELECT count(*) FROM slide_openings');
-  chk('W1 PATCH: modeller/patches/SampleHouse_ARC.db.sql applies — slide_hosts=1, slide_openings=2 (M5)', nHosts === 1 && nOpen === 2, 'statements=' + applied + ' hosts=' + nHosts + ' openings=' + nOpen);
+  chk('W1 PATCH: modeller/patches/' + BLDG + '_ARC.db.sql applies — slide_hosts=' + NH + ', slide_openings=' + NO + ' (the patch\'s own rows)', nHosts === NH && nOpen === NO, 'statements=' + applied + ' hosts=' + nHosts + ' openings=' + nOpen);
 
   // ── W2 SEED-UNCUT ──
   var S = await seedFrom(pdb, 'patched');
@@ -171,8 +193,8 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
       dAABB: +d.toFixed(4), dExt: +dExt.toFixed(4), uncutWorld: a && a.map(function (x) { return +x.toFixed(4); }) };
   });
   console.log('  §SLIDE-SEED hosts ' + j(w2));
-  chk('W2 SEED-UNCUT: the 1 host seeds with realGeomHash = the uncut hash (≠ shipped), params.slideHost, registered uncut; uncut fold WORLD AABB == served baked fold (≤1 mm), extent == element_transforms bbox (≤1 mm)',
-    w2.length === 1 && w2.every(function (x) { return x.fid != null && x.uncut && x.slideHost && x.reg && x.notBaked && x.dAABB <= 1e-3 && x.dExt <= 1e-3; }) && S.seed.slide.hosts === 1,
+  chk('W2 SEED-UNCUT: ' + NH + ' of ' + NH + ' hosts seed with realGeomHash = the uncut hash (≠ shipped), params.slideHost, registered uncut; uncut fold WORLD AABB == served baked fold (≤1 mm), extent == element_transforms bbox (≤1 mm)',
+    w2.length === NH && w2.every(function (x) { return x.fid != null && x.uncut && x.slideHost && x.reg && x.notBaked && x.dAABB <= 1e-3 && x.dExt <= 1e-3; }) && S.seed.slide.hosts === NH,
     'seedUncutHosts=' + S.seed.slide.hosts + ' maxΔAABB=' + Math.max.apply(null, w2.map(function (x) { return x.dAABB; })) + ' maxΔext=' + Math.max.apply(null, w2.map(function (x) { return x.dExt; })));
 
   // ── W3 CUTS ──
@@ -188,8 +210,8 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
   });
   var canCut = hostRows.map(function (v) { var fid = S.fbg[v[0]]; var op = S.opByFid[fid]; return kernelLoaded ? !!Bonsai.canCut({ id: +fid, op_type: 'GEOM_INSERT', parameters: op.params }) : null; });
   console.log('  §SLIDE-SEED cuts ' + j(w3) + ' canCut=' + j(canCut));
-  chk('W3 CUTS: 2 GEOM_CUT rows (arcseed-cuts-SampleHouse) — parent = host fid, void = the patch box, inside the host, through its thickness; Bonsai.canCut(host) true',
-    w3.length === 2 && S.seed.slideCutIds.length === 2 && w3.every(function (x) { return x.cutId != null && x.parentOk && x.boxOk && x.inside && x.through && x.fillingFid != null; }) &&
+  chk('W3 CUTS: ' + NO + ' GEOM_CUT rows (arcseed-cuts-' + BLDG + ') — parent = host fid, void = the patch box, inside the host, through its thickness; Bonsai.canCut(host) true for ' + NH,
+    w3.length === NO && S.seed.slideCutIds.length === NO && w3.every(function (x) { return x.cutId != null && x.parentOk && x.boxOk && x.inside && x.through && x.fillingFid != null; }) &&
     (kernelLoaded ? canCut.every(Boolean) : false),
     'cuts=' + S.seed.slideCutIds.length + (kernelLoaded ? '' : ' (canCut INCONCLUSIVE: kernel not loaded)'));
 
@@ -216,18 +238,18 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
     }
   });
   console.log('  §SLIDE sessions ' + j(sess));
-  chk('W4 SESSION: each of the 2 slideable fillings forms a slide session carrying exactly its own GEOM_CUT (F=1) — no refusal',
-    pf.length === 2 && sess.every(function (r) { return r.ok; }), 'formed=' + sess.filter(function (r) { return r.formed; }).length + '/' + pf.length);
+  chk('W4 SESSION: each of the ' + NO + ' slideable fillings forms a slide session carrying exactly its own GEOM_CUT (F=1) — no refusal',
+    pf.length === NO && sess.every(function (r) { return r.ok; }), 'formed=' + sess.filter(function (r) { return r.formed; }).length + '/' + pf.length);
   console.log('  §SLIDE drops ' + j(w5));
-  chk('W5 OP: resolveDrop ⇒ GEOM_MOVE {parent: filling, along-axis delta only} + ONE GEOM_CUT_MOVE {cutId, parent: host} rider with the SAME delta (the hole rides the door) ×2',
-    w5.length === 2 && w5.every(function (r) { return r.ok; }), 'ok=' + w5.filter(function (r) { return r.ok; }).length + '/' + w5.length);
+  chk('W5 OP: resolveDrop ⇒ GEOM_MOVE {parent: filling, along-axis delta only} + ONE GEOM_CUT_MOVE {cutId, parent: host} rider with the SAME delta (the hole rides the door) ×' + NO,
+    w5.length === NO && w5.every(function (r) { return r.ok; }), 'ok=' + w5.filter(function (r) { return r.ok; }).length + '/' + w5.length);
 
   // ── W6 REPLAY ──
   var before = count(S.oplog, 'SELECT count(*) FROM kernel_ops');
-  var again = await ArcEditable.seedArc(pdb, { geoDb: geoDb, registerGeometry: function (a) { Library.registerRealGeometry(a); }, commitGroup: S.commitGroup, building: 'SampleHouse' });
+  var again = await ArcEditable.seedArc(pdb, { geoDb: geoDb, registerGeometry: function (a) { Library.registerRealGeometry(a); }, commitGroup: S.commitGroup, building: BLDG });
   var after = count(S.oplog, 'SELECT count(*) FROM kernel_ops');
-  chk('W6 REPLAY: a second seedArc commits 0 new rows (arcseed-SampleHouse + arcseed-cuts-SampleHouse both idempotent)',
-    after === before && again.slideCutIds.length === 2, 'rows ' + before + '→' + after + ' cutIds=' + again.slideCutIds.length);
+  chk('W6 REPLAY: a second seedArc commits 0 new rows (arcseed-' + BLDG + ' + arcseed-cuts-' + BLDG + ' both idempotent)',
+    after === before && again.slideCutIds.length === NO, 'rows ' + before + '→' + after + ' cutIds=' + again.slideCutIds.length);
 
   // ── W7 UNCUT-SOLID — line crossings on the FOLDED positions (the exact buffer the kernel seeds from) ──
   function crossings(pos, idx, o, k) {   // count triangles a line through o along world axis k crosses (projected point-in-triangle)
@@ -246,22 +268,56 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
     var k = (hb[1] - hb[0]) < (hb[3] - hb[2]) ? 0 : 1, vd = c.parameters.void, o = [(vd.c1[0] + vd.c2[0]) / 2, (vd.c1[1] + vd.c2[1]) / 2, (vd.c1[2] + vd.c2[2]) / 2];
     return { cut: c.id, host: c.parameters.parent, crossings: crossings(f.positions, f.indices, o, k) };
   });
-  var refusedOpen = (pdb.exec("SELECT opening_guid, host_guid FROM rel_fills_host WHERE opening_guid NOT IN (SELECT opening_guid FROM slide_openings)")[0] || { values: [] }).values;
-  var ctl7 = refusedOpen.map(function (v) {   // the refused hosts' SHIPPED fold at their openings — the control: 0 crossings (the body is holed)
-    var hf = S.fbg[v[1]], P = S.opByFid[hf].params, f = Library.foldInsert({ id: +hf, op_type: 'GEOM_INSERT', parameters: P }, null), hb = bboxOf(f.positions), k = (hb[1] - hb[0]) < (hb[3] - hb[2]) ? 0 : 1;
-    var fb = S.boxByFid[S.fbg[pdb.exec("SELECT filling_guid FROM rel_fills_host WHERE opening_guid='" + v[0] + "'")[0].values[0][0]]], o = centreOf(fb);
-    return { opening: v[0], host: hf, crossings: crossings(f.positions, f.indices, o, k) };
+  // control A — the BAKED (shipped) fold of the SAME host at the SAME void centre: 0 crossings (the line test sees a hole)
+  var ctlBaked = S.cutRows.map(function (c) {
+    var g = S.gbf[c.parameters.parent], cf = C.fbg[g], P = cf != null && C.opByFid[cf] ? C.opByFid[cf].params : null;
+    if (!P) return { cut: c.id, host: g, crossings: null };
+    var f = Library.foldInsert({ id: +cf, op_type: 'GEOM_INSERT', parameters: P }, null), hb = bboxOf(f.positions);
+    var k = (hb[1] - hb[0]) < (hb[3] - hb[2]) ? 0 : 1, vd = c.parameters.void, o = [(vd.c1[0] + vd.c2[0]) / 2, (vd.c1[1] + vd.c2[1]) / 2, (vd.c1[2] + vd.c2[2]) / 2];
+    return { cut: c.id, host: g, crossings: crossings(f.positions, f.indices, o, k) };
   });
-  console.log('  §SLIDE uncut-solid cuts=' + j(w7) + ' refused-host control=' + j(ctl7));
-  chk('W7 UNCUT-SOLID: the seeded uncut body is SOLID (≥2 crossings) at every GEOM_CUT void centre; the 5 refused openings read 0 crossings on their shipped brep (control)',
-    w7.length === 2 && w7.every(function (r) { return r.crossings >= 2; }) && ctl7.length === 5 && ctl7.every(function (r) { return r.crossings === 0; }), 'cuts=' + j(w7.map(function (r) { return r.crossings; })) + ' control=' + j(ctl7.map(function (r) { return r.crossings; })));
+  // control B — the refused hosts' SHIPPED fold at their openings (SampleHouse: 2 IfcFacetedBrep hosts, 5 openings): 0 crossings
+  var ctl7 = refusedPop.map(function (x) {
+    var P = S.opByFid[x.h].params, f = Library.foldInsert({ id: +x.h, op_type: 'GEOM_INSERT', parameters: P }, null), hb = bboxOf(f.positions), k = (hb[1] - hb[0]) < (hb[3] - hb[2]) ? 0 : 1;
+    return { opening: x.e.opening_guid, host: x.h, crossings: crossings(f.positions, f.indices, centreOf(S.boxByFid[x.f]), k) };
+  });
+  console.log('  §SLIDE uncut-solid cuts=' + j(w7) + ' baked-same-host control=' + j(ctlBaked.map(function (r) { return r.crossings; })) + ' refused-host control=' + j(ctl7));
+  chk('W7 UNCUT-SOLID: the seeded uncut body is SOLID (≥2 crossings) at ' + NO + ' of ' + NO + ' GEOM_CUT void centres; the BAKED fold of the same host reads 0 there (' + NO + ' controls)' + (ctl7.length ? '; the ' + ctl7.length + ' refused openings read 0 on their shipped body' : ''),
+    w7.length === NO && w7.every(function (r) { return r.crossings >= 2; }) && ctlBaked.length === NO && ctlBaked.every(function (r) { return r.crossings === 0; }) && ctl7.every(function (r) { return r.crossings === 0; }),
+    'cuts=' + j(w7.map(function (r) { return r.crossings; })) + ' baked=' + j(ctlBaked.map(function (r) { return r.crossings; })) + ' refused=' + j(ctl7.map(function (r) { return r.crossings; })));
 
   // ── W8 REFUSED-HONEST ──
   var w8 = refusedPop.map(function (x) { var s8 = ItemDrag.beginItemDragSession(S.ctxFor(x.f)); return { f: x.f, h: x.h, formed: !!(s8 && s8.slide) }; });
   console.log('  §SLIDE refused-population ' + j(w8));
-  chk('W8 REFUSED-HONEST: the 5 fillings of the 2 brep hosts (no uncut body in the source) still REFUSE the slide — never a hole left behind',
-    w8.length === 5 && w8.every(function (r) { return !r.formed; }), 'refused=' + w8.filter(function (r) { return !r.formed; }).length + '/' + w8.length);
+  if (!w8.length) inc('W8 REFUSED-HONEST: no seeded wall filling is outside the slide patch on ' + BLDG + ' — nothing to judge');
+  else chk('W8 REFUSED-HONEST: the ' + w8.length + ' wall fillings outside the slide patch (no uncut body in the source) still REFUSE the slide — never a hole left behind',
+    w8.every(function (r) { return !r.formed; }), 'refused=' + w8.filter(function (r) { return !r.formed; }).length + '/' + w8.length);
 
-  console.log('W-SLIDE-REAL-WALL: ' + pass + ' PASS / ' + fail + ' FAIL');
-  process.exit(fail ? 1 : 0);
+  // ── W9 LAYERS — a multi-layer slide host never folds an envelope ──
+  var mlr = _hasT(pdb, 'rel_material_layer_set') ? pdb.exec('SELECT element_guid, layer_count FROM rel_material_layer_set WHERE layer_count > 1') : [];
+  var multi = {}; if (mlr.length) mlr[0].values.forEach(function (v) { multi[v[0]] = v[1]; });
+  var layeredHosts = hostRows.filter(function (v) { return multi[v[0]]; });
+  var w9 = layeredHosts.map(function (v) {
+    var fid = S.fbg[v[0]], P = fid != null && S.opByFid[fid] ? S.opByFid[fid].params : null;
+    var shipped = geoDb.exec("SELECT face_start, face_count FROM component_geometry_layers WHERE geometry_hash='" + v[2] + "' AND face_count > 0 ORDER BY layer_seq");
+    shipped = shipped.length ? shipped[0].values : [];
+    var L = P && P.realGeomHash === v[1] ? Library.layersFor(v[1]) : null;
+    var row = { guid: v[0], authored: multi[v[0]], shippedSlabs: shipped.length, uncutSlabs: L ? L.length : 0, tile: false, dSlab: null };
+    if (!L || !L.length) return row;
+    var fu = Library.foldInsert({ id: +fid, op_type: 'GEOM_INSERT', parameters: P }, null);
+    var cf = C.fbg[v[0]], fb = Library.foldInsert({ id: +cf, op_type: 'GEOM_INSERT', parameters: C.opByFid[cf].params }, null);
+    var cur = 0; row.tile = L.every(function (r) { var ok = r.start === cur && r.count > 0; cur += r.count; return ok; }) && cur === fu.indices.length / 3;
+    var hb = bboxOf(fu.positions), k = (hb[1] - hb[0]) < (hb[3] - hb[2]) ? 0 : 1;
+    function slabSpan(f, st, n) { var lo = 1e9, hi = -1e9; for (var t = st * 3; t < (st + n) * 3; t++) { var x = f.positions[f.indices[t] * 3 + k]; if (x < lo) lo = x; if (x > hi) hi = x; } return [lo, hi]; }
+    var d = 0; L.forEach(function (r, i) { var a = slabSpan(fu, r.start, r.count), s2 = shipped[i] ? slabSpan(fb, shipped[i][0], shipped[i][1]) : [Infinity, Infinity]; d = Math.max(d, Math.abs(a[0] - s2[0]), Math.abs(a[1] - s2[1])); });
+    row.dSlab = +d.toFixed(5); return row;
+  });
+  console.log('  §SLIDE layers ' + j(w9) + ' seedLayerRefused=' + S.seed.slide.layerRefused + ' seedLayeredHosts=' + S.seed.slide.layeredHosts);
+  if (!layeredHosts.length) inc('W9 LAYERS: no slide host on ' + BLDG + ' is an authored multi-layer wall — nothing to judge');
+  else chk('W9 LAYERS: ' + layeredHosts.length + ' of ' + layeredHosts.length + ' multi-layer slide hosts seed an uncut body WITH its slab index — slabs == shipped slabs, ranges tile the faces, slab extent along the thickness axis == shipped (≤1 mm); 0 §SLIDE-SEED-LAYER-REFUSE',
+    w9.every(function (r) { return r.uncutSlabs > 0 && r.uncutSlabs === r.shippedSlabs && r.tile && r.dSlab != null && r.dSlab <= 1e-3; }) && S.seed.slide.layerRefused === 0 && S.seed.slide.layeredHosts === layeredHosts.length,
+    'ok=' + w9.filter(function (r) { return r.uncutSlabs > 0 && r.uncutSlabs === r.shippedSlabs && r.tile && r.dSlab <= 1e-3; }).length + '/' + w9.length + ' layerRefused=' + S.seed.slide.layerRefused + ' maxΔslab=' + Math.max.apply(null, w9.map(function (r) { return r.dSlab == null ? Infinity : r.dSlab; })));
+
+  console.log('W-SLIDE-REAL-WALL (' + BLDG + '): ' + pass + ' PASS / ' + fail + ' FAIL / ' + inconclusive + ' INCONCLUSIVE' + (pass === 0 ? ' — INCONCLUSIVE: nothing judged' : ''));
+  process.exit(fail ? 1 : (pass === 0 ? 2 : 0));
 }).catch(function (e) { console.error('WITNESS ERROR', e && e.stack || e); process.exit(1); });

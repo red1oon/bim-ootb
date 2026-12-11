@@ -414,6 +414,18 @@ async function runE2E(NAME, body, opts) {
     lastOp() { return pg.evaluate(() => { const ops = window.Bonsai.oplog._geomOps(); const o = ops[ops.length - 1] || null; return o ? { op_type: o.op_type, parameters: o.parameters, id: o.id } : null; }); },
     census(predSrc) { return pg.evaluate(src => { const f = eval('(' + src + ')'); const g = window.Bonsai.group(); const root = g.children.find(o => o.userData && o.userData.dwRoot); const all = g.children.concat(root ? root.children : []); let n = 0, inst = 0; for (const o of all) { if (f(o.userData || {}, o)) { n++; inst += (o.isInstancedMesh ? (o.count || 0) : 1); } } return { n, inst }; }, predSrc.toString()); },
     verifyChain() { return pg.evaluate(async () => { try { const db = await window.Bonsai.oplog._ensureDb(); const v = await window.KernelOps.verifyChain(db); return !!v.ok; } catch (e) { return 'ERR:' + e.message; } }); },
+    // foldSettled(mark, ms): wait on the CONDITION "a `§BONSAI chain` fold line arrived after slog index `mark` AND the kernel has no job
+    // in flight" — never a fixed sleep (SPEC_DAGEVU_SLIDE.md §7, 2026-12-11: a Duplex re-fold re-seeds 18 layered walls with 36 authored
+    // cuts, ~1-5 s under swiftshader, so the old fixed sleeps read the pre-edit mesh). Returns {ok, waitedMs, line}.
+    async foldSettled(mark, ms) {
+      const t0 = Date.now(), lim = ms || 180000;
+      while (Date.now() - t0 < lim) {
+        const ls = slog.slice(mark).filter(l => /^§BONSAI chain ops=/.test(l));
+        if (ls.length && await pg.evaluate(() => !!(window.Bonsai && window.Bonsai._pending && window.Bonsai._pending.size === 0))) return { ok: true, waitedMs: Date.now() - t0, line: ls[ls.length - 1] };
+        await sleep(250);
+      }
+      return { ok: false, waitedMs: Date.now() - t0, line: null };
+    },
     undoToCursor(c) { return pg.evaluate(cur => { const s = document.getElementById('hist-slider'); s.value = cur; s.dispatchEvent(new Event('input', { bubbles: true })); }, c).then(() => sleep(700)); },
   };
 
