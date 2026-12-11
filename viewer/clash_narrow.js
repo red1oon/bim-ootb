@@ -384,7 +384,8 @@ function setupClashNarrow(A) {
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i], gh = r[0], v = r[1], f = r[2], n = A._libHasNormals ? (r[3] || null) : null;
         if (v && f && !ctx.transient[gh] && !A.meshCache[gh]) {
-          var g = A.blobToGeometry(v, f, n);
+          var _wt = A._windTableGet && A._windTableGet();   // §MC_SLOT: decode exactly as the stream did (wind flip, replayed refine decision)
+          var g = A.blobToGeometry(v, f, n, _wt ? (_wt.get(gh) || 0) : null, A._silModeFor ? (A._silModeFor(gh) || 'skip') : undefined);
           if (g) { ctx.transient[gh] = g; built++; }
         }
       }

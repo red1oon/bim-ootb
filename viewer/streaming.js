@@ -2504,6 +2504,7 @@ function setupStreaming(A) {
         if (A._r10Report) A._r10Report();       // §SURFACE_R10 rollup (§SURFACE_OPENING_SINGLE_STYLE / _SPLIT / _PATHS / _SHADOW)
         if (A._mepHueRollup) A._mepHueRollup();  // §MEP_COLOR_SURVIVES_PHOTOREAL rollup — same reason
         if (A._colourTruthRollup) A._colourTruthRollup();  // §PLACEHOLDER_COLOUR (Z21) + §PORCELAIN (Z20) rollup
+        try { A._mcRelease('stream_end'); } catch (e) { console.warn('§MC_RELEASE_ERR ' + (e && e.message || e)); }  // WI-1 P2 W-MC-FREE
         try { A.memLedger('stream_end'); } catch (e) { console.warn('§MEM_LEDGER_ERR ' + (e && e.message || e)); }  // WI-0 W-LEDGER
         // §RED_GREY_MYSTERY: DISABLED for now — the repair itself is verified correct (patches the
         // broken normal data, confirmed by direct readback) but does NOT change the rendered
@@ -2684,8 +2685,8 @@ function setupStreaming(A) {
                     var ghash = row[0], vBlob = row[1], fBlob = row[2];
                     var nBlob = A._libHasNormals ? (row[3] || null) : null;
                     if (vBlob && fBlob) {
-                      var _wt = A._windTableGet && A._windTableGet(), geo = A.blobToGeometry(vBlob, fBlob, nBlob, _wt ? (_wt.get(ghash) || 0) : null);   // §WIND_FLIP baked
-                      if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; if (geo.userData.silRefined) (A._silRefined || (A._silRefined = new Set())).add(ghash); }
+                      var _wt = A._windTableGet && A._windTableGet(), geo = A.blobToGeometry(vBlob, fBlob, nBlob, _wt ? (_wt.get(ghash) || 0) : null, A._silModeFor(ghash));   // §WIND_FLIP baked · §MC_SLOT replay
+                      if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; A._silRecord(ghash, geo); }
                     }
                   }
                 }
@@ -2738,8 +2739,8 @@ function setupStreaming(A) {
               const ghash = row[0], vBlob = row[1], fBlob = row[2];
               const nBlob = _useN ? (row[3] || null) : null;
               if (vBlob && fBlob) {
-                const _wt = A._windTableGet && A._windTableGet(), geo = A.blobToGeometry(vBlob, fBlob, nBlob, _wt ? (_wt.get(ghash) || 0) : null);   // §WIND_FLIP baked
-                if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; if (geo.userData.silRefined) (A._silRefined || (A._silRefined = new Set())).add(ghash); }
+                const _wt = A._windTableGet && A._windTableGet(), geo = A.blobToGeometry(vBlob, fBlob, nBlob, _wt ? (_wt.get(ghash) || 0) : null, A._silModeFor(ghash));   // §WIND_FLIP baked · §MC_SLOT replay
+                if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; A._silRecord(ghash, geo); }
               }
             }
             stmt.free();
@@ -2871,7 +2872,7 @@ function setupStreaming(A) {
           if (row && row[0] && row[1]) {
             var wt = A._windTableGet && A._windTableGet();
             return A.blobToGeometry(row[0], row[1], row.length > 2 ? (row[2] || null) : null, wt ? (wt.get(hash) || 0) : null,
-              (A._silRefined && A._silRefined.has(hash)) ? 'replay' : 'skip');   // same refine decision the stream made
+              A._silModeFor(hash) || 'skip');   // same refine decision the stream made (never seen = never refined by it)
           }
         } catch (e) { /* table absent in this DB — try the next */ }
       }
@@ -2903,6 +2904,49 @@ function setupStreaming(A) {
     }
     return g;
   };
+  // §MC_RELEASE — WI-1 P2 (W-MC-FREE). A meshCache geometry no scene mesh holds was COPIED into a BatchedMesh; keeping it
+  // doubles those bytes (Hospital 349.5 MB + its BVH 50.5 MB, WI-0 ledger). Drop it, and every slotGeo reference, so
+  // readers go through slotView (zero-copy) or geoFor (decode on demand). Runs at stream end BEFORE the deferred BVH chain,
+  // so no BVH is ever built for a geometry about to be dropped. ?mcKeep=1 keeps the old behaviour (A/B for the witness).
+  A._mcKeep = /[?&]mcKeep=1/.test(location.search);
+  A._mcRelease = function(reason) {
+    if (A._mcKeep) { console.log('§MC_RELEASE reason=' + reason + ' SKIPPED mcKeep=1'); return null; }
+    var t0 = performance.now(), sceneG = new Set(), out = { entries: 0, bytes: 0, bvhBytes: 0, kept: 0, slotRefs: 0 };
+    A.scene.traverse(function(o) { if (o.isMesh && o.geometry) sceneG.add(o.geometry); });
+    var mc = A.meshCache || {};
+    for (var h in mc) {
+      var g = mc[h];
+      if (!g || sceneG.has(g)) { out.kept++; continue; }
+      for (var k in g.attributes) out.bytes += g.attributes[k].array.byteLength;
+      if (g.index) out.bytes += g.index.array.byteLength;
+      if (g.boundsTree) {
+        var rt = g.boundsTree._roots || []; for (var i = 0; i < rt.length; i++) out.bvhBytes += rt[i] ? rt[i].byteLength : 0;
+        if (g.disposeBoundsTree) g.disposeBoundsTree();
+      }
+      delete mc[h]; out.entries++;
+    }
+    A.scene.traverse(function(o) {
+      if (!o.isBatchedMesh || !o.userData.slotGeo) return;
+      out.slotRefs += Object.keys(o.userData.slotGeo).length; delete o.userData.slotGeo;   // the hash per slot stays (slotHash)
+    });
+    console.log('§MC_RELEASE reason=' + reason + ' entries=' + out.entries + ' freedMB=' + (out.bytes / 1048576).toFixed(1) +
+      ' bvhFreedMB=' + (out.bvhBytes / 1048576).toFixed(1) + ' kept=' + out.kept + ' slotRefs=' + out.slotRefs +
+      ' silSeen=' + (A._silSeen ? A._silSeen.size : 0) + ' ms=' + Math.round(performance.now() - t0) +
+      (out.entries === 0 ? '  NO-OP — no cache-only entry (all held by a scene mesh)' : ''));
+    return out;
+  };
+  // The refine decision for a hash, made ONCE (first decode, under the stream's budget) and replayed on every later decode:
+  // the refiner's budget is global and never reset, so a re-stream or a geoFor re-decode must not re-ask it (§MC_SLOT P1 finding).
+  A._silModeFor = function(hash) {
+    if (A._silRefined && A._silRefined.has(hash)) return 'replay';
+    if (A._silSeen && A._silSeen.has(hash)) return 'skip';
+    return undefined;
+  };
+  A._silRecord = function(hash, geo) {
+    (A._silSeen || (A._silSeen = new Set())).add(hash);
+    if (geo && geo.userData.silRefined) (A._silRefined || (A._silRefined = new Set())).add(hash);
+  };
+
   A._geoForReport = function(tag) {
     var s = A._geoForStats;
     console.log('§MC_GEOFOR ' + (tag || '') + ' hit=' + s.hit + ' lruHit=' + s.lruHit + ' decoded=' + s.decoded + ' miss=' + s.miss +
@@ -4520,6 +4564,7 @@ function setupStreaming(A) {
       if (geo && geo.dispose) geo.dispose();
     }
     A.meshCache = {};
+    if (A._geoLru) { A._geoLru.clear(); A._geoLruBytes = 0; }   // §MC_SLOT transient decodes die with the scene
     A._r10GeoCache = {}; A._r10State = null; A._r10Guids = new Set(); A._r10MatCache = {};   // §SURFACE_R10 per-load state
     A.streamedCount = 0;
     A.streaming = false;
