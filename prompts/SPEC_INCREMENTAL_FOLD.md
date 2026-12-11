@@ -1,0 +1,170 @@
+# ⚠ DO NOT REMOVE — SPEC_INCREMENTAL_FOLD: an edit re-derives only what it touches (event-sourced fold)
+
+```
+SCOPE: the Modeller's edit path — chain check (kernel_ops.js / bonsai_oplog.js) and scene fold (bonsai_kernel.js,
+bonsai_kernel_worker.js). Levers 1 and 2 of BIMCompiler prompts/MODELLER_MASTER.md §AUTHOR-FEASIBILITY RESULT,
+plus the §4 exploration the owner asked for. SPEC ONLY: nothing here is built yet. Read the log after every run.
+Owner, 2026-12-11: "Why must it recall its whole history during an edit? Why can't it fold as we understand
+event sourcing?" … "yes, spec both levers and explore ways to manage ops on canvas - how objects are linked or
+positioned perhaps dynamically or separation between what is in data and on screen."
+```
+
+## §0 Measured baseline (bim-ootb main `8ba2d4ca` / `827332c1`, real Open path, headless swiftshader)
+Source: MODELLER_MASTER §AUTHOR-FEASIBILITY RESULT (`§AF-*` lines) + the pre-spec probe below (`§IF-*` lines).
+Probes: BIMCompiler `scripts/modeller_probe/`; logs `~/.cache/author_feas/`.
+| | Duplex (233 ops) | SampleCastle (3,296) | Terminal (35,553) |
+|---|---|---|---|
+| one GEOM_MOVE, wall time | 1.46–1.63 s | 1.9–2.0 s | 4.7–7.1 s |
+| of which full chain verify | 12–16 ms | 1.18–1.20 s | 1.75–2.09 s |
+| of which scene re-fold | 1.37–1.53 s (worker seeds) | 142–188 ms | 2.4–4.1 s |
+| worker shapes rebuilt / tessellated on a warm fold | 0 / 0 | 0 / 0 | 0 / 0 |
+| clear the group, front-first (today) vs back-first | 0 ms | — | **504 ms vs 37 ms** |
+| materials in the scene | 196 (one per mesh) | — | **35,552 (one per mesh)** |
+| GPU geometries after 3 re-folds | **199 → 983 (+784, never disposed)** | — | VACUOUS (3: the group was not drawn in that view) |
+| view-state re-apply (`decor.reapply`) | 3 ms | — | 9 ms |
+
+Two of these are plain defects, not design: removed meshes are never disposed (GPU geometry grows on every re-fold, Duplex
++784 after 3), and `while (g.children.length) g.remove(g.children[0])` (`bonsai_kernel.js` foldChainToScene) removes from
+the front, so each removal shifts the whole array (504 ms on Terminal).
+
+## §1 The model in event-sourcing terms (what we already have, what we do not use)
+| event sourcing | ours | file |
+|---|---|---|
+| event | a signed `kernel_ops` row | `kernel_ops.js` commitGroup |
+| event store | `kernel_ops`, append-only, hash-chained; undo flips `undone` (not hashed) | `kernel_ops.js` `_canonical` |
+| aggregate | a **feature**: featureId = id of the row that created it (an INSERT or a leaf solid) | `bonsai_oplog.js` `_geomOps` |
+| projection | the scene group (host side) + the worker's solids | `bonsai_kernel.js`, `bonsai_kernel_worker.js` |
+| snapshot | the worker's `shapeCache`/`meshCache` keyed by op_hash (prefix-immutable) | worker `buildSolids` |
+| apply(event) | **missing** on the host: every non-leaf change clears the group and replays every row | `foldChainToScene` "replay = clear then re-fold" |
+
+**The rule this spec adds:** every row names, from its own fields, the features it touches (its *touch set*). A change
+re-derives only the touched features, each from ITS OWN rows. The whole-log replay stays as the oracle (§3.6) and as the
+path for open / reload / import.
+
+## §2 Lever 1 — V-INCR: check only the rows added since the last check
+**Today:** `commit`, `commitGesture` and (unless opted out) `commitSeedGroup` call `KernelOps.verifyChain(db)`, which
+re-hashes every row from genesis and yields a frame every 1,500 rows. Rows that already passed cannot change through the
+commit path: each row's hash covers its predecessor's hash, and commitGroup only appends.
+**Change:**
+1. `KernelOps.verifyFrom(db, trusted)` with `trusted = {id, hash}`: (a) anchor check, cheap: the row `id = trusted.id`
+   still carries `op_hash = trusted.hash`, and `COUNT(*) WHERE id <= trusted.id` equals the count recorded with it;
+   (b) hash-check only rows `id > trusted.id`, chaining from `trusted.hash`, with the same group-torn rule and signature
+   check as `verifyChain`. Returns the same shape plus `{from, rows}`. Logs `§KRN_CHAIN verifyFrom fromId=<id> rows=<n> ok=<bool>`.
+2. `oplog._verified = {db, id, hash, count}`: set only by a passing full `verifyChain` or `verifyFrom`; dropped whenever
+   `this.db` is replaced (`_ensureDb` load, `setModelKey`, `reload`, `importBytes`, `clear`) or after `sealChain`/compact.
+3. commit / commitGesture / commitSeedGroup call `verifyFrom` when `_verified.db === this.db`, else the full check.
+4. **Full check stays on:** open/restore, reload (another surface wrote the shared store), importBytes, export, the
+   explicit `oplog.verify()`, and an **idle full check**: after a commit, a debounced (2 s) `requestIdleCallback` runs
+   `verifyChain`; pass → `§KRN_CHAIN idle verify OK len=…`; fail → `§KRN_CHAIN_IDLE_FAIL brokeAt=…`, a toast, and every
+   later commit is refused until reopen (the same refusal a failed commit verify gives today).
+**Scope, stated so it is never hidden:** a payload change to an OLD row, made outside commitGroup inside the same tab,
+is caught by the next idle check or the next open, not by the commit itself. The in-tab writers of `kernel_ops` must be
+listed at implementation by grep (known today: commitGroup INSERT, `_setUndone` UPDATE of `undone`, sealChain); any
+other writer found must drop `_verified`.
+**Witness W-VERIFY-INCR** (issue: "every commit re-hashes the whole chain: 1.2 s on SampleCastle, ~2 s on Terminal"):
+- V1 RED on main: a GEOM_MOVE commit on Terminal logs a full verify, `len=35553`. GREEN: logs `verifyFrom rows=1`, verify
+  part ≤ 50 ms (timed by the same wrapper as the §AF probe).
+- V2 tamper an old row (`oplog.tamperFirstGeom()`, `bonsai_oplog.js`; no witness calls it today) then commit: the commit passes (the stated scope), the idle check fails within
+  its debounce + 5 s, and the next commit is REFUSED. Asserts the scope rather than hiding it.
+- V3 the existing signed/tamper witnesses (W-BONSAI-SIGNED, W-CHAIN) run unchanged and stay green (they use the full check).
+- V4 after `reload()`/`importBytes()`, the first commit logs a FULL verify (`_verified` was dropped).
+
+## §3 Lever 2 — F-INCR: update only the touched features
+### §3.1 Touch sets (read from the row alone)
+| op_type | touches | from |
+|---|---|---|
+| GEOM_INSERT | itself | `id` |
+| GEOM_EXTRUDE, _EXTRUDE_POLY, _SWEEP, _LOFT, _REVOLVE, _OPENING | itself | `id` |
+| GEOM_MOVE, _ROTATE, _SCALE | its parent | `P.parent` |
+| GEOM_CUT, _FILLET, _SHELL, _OFFSET, _FILLET_VARIABLE, _CHAMFER_DIST_ANGLE, _DRAFT | its parent, **and the parent changes render path** (a cut insert is promoted to a worker solid, `_computeSeeds`) | `P.parent` |
+| GEOM_CUT_MOVE, _CUT_RESIZE | the parent of the cut it names | `P.cutId` → that row's `P.parent` |
+| GEOM_ARRAY | its parent, which is replaced by `arr:<id>:<i>` features | `P.parent` |
+| GEOM_GRID_MOVE | every `P.commands[].featureId` | `P.commands` |
+| GEOM_ROOM_MOVE | every `P.members[].featureId` | `P.members` (`bonsai_roommove.js` accumulate) |
+| delete (history entry, not a row) | the feature + the rows it undoes | `deleteFeature` → `_setUndone(ids)` |
+**Fallback rule:** an op_type not in this table, or a row whose touch set cannot be read, makes that change take the full
+re-fold and logs `§FOLD-INCR-FALLBACK op=<type> reason=<…>`. Never a guess.
+
+### §3.2 What changed
+- commit / commitGesture: the new rows.
+- undo / redo / delete / `setUndone`: the rows whose `undone` flipped.
+- scrub from cursor a to b: the rows between a and b.
+`touched = ∪ touch(row)` over the changed rows; for a promotion change (a first cut on an insert) the feature moves from
+the host path to the worker path, and is in `touched` like any other.
+
+### §3.3 Re-derive one feature from its own rows
+The projection keeps `fid → {mesh, key}`, where `key` = the ordered list of (id, op_hash) of the ACTIVE rows touching that
+fid, plus the cut-move overrides that reach it. For each fid in `touched`:
+- host path (an un-promoted INSERT): `foldInsert(op, net moveBy for fid, gridBy for fid)`: the same accumulation code,
+  run over this fid's rows only.
+- worker path (a leaf solid or a promoted insert): send the worker this fid's creating row + the rows touching it + its
+  seed only; the worker answers with that fid's mesh only.
+- the new key equals the old → keep the mesh object (identity preserved); else replace it in the group, **dispose the
+  old geometry and material**, update `_byFid`.
+- the fid is no longer active (undone insert, deleted) → remove + dispose.
+
+### §3.4 View state
+`bonsai:refold` gains `detail.fids` (the replaced/added features; absent = full fold). `decor.reapply(src, fids)` passes
+the list to each registered function; one that cannot scope itself re-applies to all (they are cheap: 9 ms on Terminal).
+
+### §3.5 Rides along (measured defects, smallest first, also fix the full path)
+- F0a dispose geometry + material of every removed mesh (Duplex +784 GPU geometries after 3 re-folds).
+- F0b clear the group back-first (Terminal 504 → 37 ms).
+- F0c worker: cache layered seeds by content (Duplex ~1.4 s per fold, lever 3), and key the cut-move suffix per PARENT,
+  not per fold (`buildSolids`: today any cut-move re-keys every cut in the building; the Duplex slide's 5.5 s).
+- F0d worker: post back only meshes whose hash changed since its last post (today every worker mesh is cloned and sent
+  on every fold).
+
+### §3.6 Witnesses
+- **W-FOLD-INCR-PARITY** (issue: "an incremental fold may silently diverge from the replayed truth"). On Duplex,
+  SampleCastle and Terminal, a script of REAL gestures: move, rotate, grid stretch with riders, room move, cut, slide a
+  door with its hole (cut-move), insert-with-opening, delete, undo, redo, scrub back and forward. After every step,
+  compare the incremental scene against a full re-fold (`?fold=full` switch, same build): same fid set; per fid the same
+  vertex count, position-buffer hash, world AABB (≤1e-6), visible flag, colour. RED control: a build whose GRID_MOVE
+  touch set drops `commands` riders must FAIL (proves the witness can see a wrong touch set). A step with `touched=0`
+  prints INCONCLUSIVE, never PASS.
+- **W-FOLD-INCR-COST:** each step logs `§FOLD-INCR touched=<n> rebuilt=<n> kept=<m> ms=<t>`; claim: one GEOM_MOVE on
+  Terminal ≤ 0.3 s end to end with lever 1 in (measured by the §AF probe wrappers), and `kept` = scene size − touched.
+- **W-FOLD-GPU** (F0a): `renderer.info.memory.geometries` is flat across 3 re-folds of Duplex (today +784). VACUOUS if
+  the group was not drawn (Terminal read 3 in that view).
+
+### §3.7 Build order (each step lands green on its own)
+1. V-INCR (lever 1) — independent, smallest.  2. F0a + F0b.  3. F-INCR host path (all-insert buildings: SampleCastle,
+Terminal).  4. F-INCR worker path + F0c + F0d (Duplex, cut/slide).  Every step ships with its witness; parity before speed.
+
+## §4 Exploration — managing ops on the canvas (owner asked). Proposals only; the owner picks.
+**What the code does today, read from it:**
+- **Data vs screen is separated in principle:** the signed log is the only truth and a mesh carries only its featureId.
+  In practice, VIEW state (selection tint, hidden, dim, x-ray, shadows) is written onto each mesh's own material and
+  visibility, so a rebuild wipes it and a registry re-paints it (`modeller.html` §B1-ROW1 `decor`). One material per mesh
+  (35,552 on Terminal) is what makes per-mesh tinting possible.
+- **Links are resolved at edit time and written as rows:** a door slid along a wall writes its own GEOM_MOVE + the hole's
+  GEOM_CUT_MOVE; a moved host writes `induced:'hosted-by'` rider moves; a grid stretch writes rider commands
+  (`modeller.html` ~3384, ~3467; `bonsai_itemdrag.js` ~485). The fold never recomputes a relation: good for touch sets,
+  but the relation itself is not in the data, only its consequences, and each new gesture re-derives it from geometry.
+- **Position is already per-feature:** the INSERT placement is immutable; MOVE/ROTATE/SCALE/ROOM_MOVE sum into a net
+  per-fid delta, GRID_MOVE adds commands, CUT_MOVE shifts a void. Position = f(the feature's own rows), which is
+  exactly what §3 exploits.
+
+**A. Per-feature projection** (= §3). The base for B and C. Recommended now.
+
+**B. Relations as data: link rows, positions derived dynamically.** A `GEOM_LINK {child, host, kind, offset}` row
+(kinds: `fills-opening` door↔wall, `hosted-by`, `on-grid`) written once; the fold derives the child's position from the
+host's CURRENT position + offset. Moving a wall then writes ONE row and its doors follow on screen (Revit's hosting
+behaviour), instead of writing a rider row per door. The projection keeps a reverse index host → children, so the touch
+set of a host edit = host + its linked children. The same shape gives the missing "type": a `GEOM_TYPE_OVERRIDE
+{typeKey, param, value}` row plus instances keyed to the type, so "edit the type" is 1 row instead of K
+(§AUTHOR-FEASIBILITY: 1,000 rows today at K=1,000). Costs: a dependency order (a child depends on its host's state) with
+a cycle guard; old logs keep folding as they are (rider rows stay valid). Suggested first kind: `fills-opening`, which
+insert-with-opening and the slide already compute.
+
+**C. View state off the meshes.** Keep view state in a per-fid table and render it through shared materials keyed by
+(base colour, state), or through BatchedMesh per-instance colour/visibility (the Viewer's perf lane already moved there:
+BIMCompiler `BROWSER_SCALE_GROWTH.md` WI-1). Effects: thousands of materials become a handful; selecting is a colour
+change, not a material edit; a fold no longer needs the decor re-paint. Costs: picking/raycast and per-mesh tint code
+change; memory and render structure are the perf lane's (`BROWSER_SCALE_GROWTH.md` owns them), so C goes there as a
+proposal, not built here.
+
+**Recommendation:** A now; B with `fills-opening` first, after A's parity witness is green; C handed to the perf lane.
+**⛔ Owner question (B):** should relations be stored as link rows (host moves, its doors follow, computed on screen)
+instead of rider rows written at each edit?
