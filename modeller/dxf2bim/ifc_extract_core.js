@@ -828,6 +828,9 @@ async function extractToDb(ctx) {
     if (GR) gridRes = GR.read(ifcApi, modelID, WebIFC, { lengthScale, scaleOut: autoScale, offset: [georefOffset[0], georefOffset[1]], storeyName: sid => storeyMap[sid] });
     else log('§IFC-GRID unavailable route=open (reader not loaded)');
     log(`§DOOR_OPERATION rows=${doorOps.length} style=${doorOpCount.style} type=${doorOpCount.type} occurrence=${doorOpCount.occurrence} none=${doorOpCount.none} noPlacement=${doorOpCount.noPlacement} lengthScale=${lengthScale}`);
+    // §EXPORT-SHAPE (bim-ootb prompts/MODELLER_EXPORT_ROUNDTRIP.md "C10 BUILD SPEC"): the Modeller's open route (ifc_open_db.js) passes ctx.onModel to keep each element's SOURCE Body for export.
+    // It is handed this block's own placement() and length rule (the storeys' uScale) + the frame offset, so nothing is re-derived. No other caller passes it: their DBs are unchanged.
+    if (ctx.onModel) { try { ctx.onModel({ api: ifcApi, modelID, WebIFC, elements, placement, uScale: (lengthScale === 1 && autoScale !== 1) ? autoScale : lengthScale, georefOffset, log }); } catch (eS) { log(`§SRC-SHAPE FAIL ${eS.message}`); } }
   } catch (e) {
     log(`§DOOR_OP_FAIL ${e.message}`);
   }
