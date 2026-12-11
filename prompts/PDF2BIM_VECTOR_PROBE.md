@@ -862,3 +862,27 @@ Calibration of the sheet hatch on the chain walls: EG median 0.84 (min 0.00: the
 - **RoomWalker (JS, cross-check only, ifc_spaces cleared):** EG 2 → **4** pockets (83, 9, 6, 4 m², 3 ⚠), OG 7 unchanged.
 - **Residual, measured, not fixed here:** (1) built inside the stair outline: one READ 0.44 m piece across the spine's neck (mm x 6147…6589, y 6287…6466); the chimney box's 3 hatched sides are built as walls (the chimney has no importer body yet, §55.2). (2) the spine (traced whole, treads on both faces) gives 0.599 in the §48 side-light null of the W windows: their check is now VACUOUS, their verdict (window) unchanged. (3) two pre-existing READ false pieces (the prewall strip H y 1174…1182, the utility fixture H x 800…815) stay. Clearing stair clutter needs the stair record before the tracer (step 30 → before step 10): its own spec if wanted.
 **Next ('resume walker'):** the room walker lane R1 (`ROOM_INJECTION_HYBRID.md` §ONE-ROOM-WALKER): the EG now divides, so R2's DE-1 parity bar (EG = the WC + the rooms the scan floods) is measurable.
+
+## §88 SPEC — AN UNLABELLED CATALOGUE DOOR TAKES THE REGISTRY'S HEIGHT FOR ITS MAKER, YELLOW (START HERE item 3 "Open, own spec"; DXF2BIM §D118 RESULT PHASE 3 "Next"; 2026-12-11; measured before code, written before code)
+**Measured (the latest emit logs: `blind/runs/*/emit.log` 2026-12-09, `runs/s74/emit.log` = Compact 56; `§CE_VALUES head=` and `§CE_OPENING` lines; private):** `catalogue_emit.py` gives every door with no printed size the plan's most common printed full height (`head`) and writes it as a STATED `@SCHEDULE` row + `@TAG`, so the Modeller shows no yellow for a value nobody printed.
+| house | head (source: most common printed full height) | doors unlabelled / labelled |
+|---|---|---|
+| Compact 56 | 2210 | 6 / 5 |
+| compact 42 | 2210 | 4 / 2 |
+| compact 45 | **2225** | 4 / 2 |
+| compact 60 | 2210 | 6 / 5 |
+| ambience 110 | 2210 | 7 / 0 |
+| ambience 209 | 2210 | 9 / 2 |
+| ambience 77 | **2710** (one 271 label: a full-height glazing, §76) | 7 / 1 |
+| ambience 88 / 100 | no emit log (blocked earlier) | |
+So 43 doors on 7 plans carry an unprinted height as stated; on ambience 77 they stand 2.71 m high under a 2.63 default wall (§76 "printed head 2.71 above the default wall"). Since §D118 phase 3 the registry holds `door.height` **2.21 under `building.style` = `Bien-Zenker`** (17 printed door sizes on 7 plans: 221 ×15, 222 ×2).
+**Rules:**
+1. **`catalogue_emit.py`:** a door with no printed size gets `height = None`, as an unlabelled window already does (§82.1): no `@TAG`, no `@SCHEDULE` row; its `A-DOOR` arc is drawn as before. `head` stays (it still gives a LABELLED window's sill = head − its printed height: printed data, unchanged). The log names the change: `§CE_VALUES … head=<h> (windows' sills only) | doors unlabelled=<n>: door.height from the Modeller (yellow)`.
+2. **The writer names the maker, never a value:** `types/plan_styles.json` entry `bienzenker` gains `"building_style": "Bien-Zenker"` (the §D118 facet value; Hartl has no style entry in the registry, so no key); the roof sheet writes `@DEFAULT=building.style,<it>` beside `@DEFAULT=building.type,…` when the entry has one. W-NO-LAUNDER stays green: the writer reads no registry.
+3. **The library still needs a family for those doors (§74.1, generated per height):** the writer puts them in `work/parts_doors_default.json` with `stated` = the exact `@DEFAULT` pairs it wrote and no height. A new helper `scripts/pdf2bim/registry_value.js <bim-ootb> <parts file> <key>` asks the ONE resolver (`dxf2defaults.js create(...)`, the `stated` pairs as a sheet's `@DEFAULT`s) and prints the value; the staging scripts (private `runs/s74/run.sh`, `blind/stage36.sh`) pass that file to `gen_werkplan_door_families.py` as `parts_doors_default.json:<value in mm>`. The generator names the height's source in the family description when the file states `height_source` (as the window generator does, §82.1 (b1 apply)). The helper is a library-staging tool, not a sheet writer (W-NO-LAUNDER scope: sheet writers).
+**Bars (claim first):**
+- **W-S88a** (Compact 56, `run.sh`): `§CE_OPENING` shows the 6 unlabelled doors `height=None`; plan sheet: those 6 `@TAG` / `@SCHEDULE` rows gone, every other entity byte-identical; roof sheet: + the one `@DEFAULT=building.style,Bien-Zenker` line; `parts_doors_default.json` holds 6 doors; the helper prints **2210**.
+- **W-S88b** (Compact 56 page): `qualifies`, 0 blocking; the 6 doors stand **2.21**, source `type`, on the yellow list (door.height); Convert counts equal to the baseline run of master; walk 7 / 0; rooms 8 of 8 unchanged.
+- **W-S88c** (the eight, `emit_all.sh` → `stage36.sh` → `judge.js`, baseline = the same on master, same day): no house converts that did not before … and no house stops converting (4 of 8 or better); every changed door height listed per house (expected: compact 45 2225 → 2210, ambience 77 2710 → 2210); rooms right unchanged.
+- **W-S88d falsifier:** the roof sheet's style line removed by hand → the resolver gives `door.height` 2.1 (base) → the 2210 families do not bind (`GAP:fill_unbound` on those doors) or the doors stand 2.1: the style line, not the old `head`, carries the value.
+- **Guards:** W-NO-LAUNDER PASS; W-LAYERS 16 / 0 (registry untouched); DE-1 page 12 / 0 (`raster_emit.py` untouched, re-run as a guard only).
