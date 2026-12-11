@@ -309,7 +309,7 @@
 // v1977 (2026-12-10) §6D_EMBODIED (bim-compiler prompts/EU_COMPLIANCE_STATEMENTS.md, owner): the 6D tab is named "Embodied carbon (EN 15978 stages)" (B6/B7 operational never computed); carbon_report.js carbon_6d.js boq_charts.html.
 // v1978 (2026-12-10) §6D_LINT: carbon_report.js declares boq_charts.html's page globals (fetchDbBuffer, BLD) for the no-undef gate.
 // v1979 (2026-12-11) §OWNER-2026-12-11 (owner ruling, MOBILE_PERF lane): the 3D section cut and the Sound FX (V) are back on phones - panels.js drops platform:'desktop' on both rows; sfx.js is a static tag again (no longer a _DESK run).
-const CACHE_VERSION = 'v1991';
+const CACHE_VERSION = 'v1992';
 // v1637 (rebase of PR #1191/#1196) §CLASS_UNMATCHED_INHERITED + §EXACT_LOOKUP_BLINDSPOT: rates/ifc_schema_hierarchy.json added to PRECACHE_ASSETS; schedule_author.js/proj_fold.js/boq_charts.html/schedule_read_4d.js/tm_sched_xray.js classify via the schema hierarchy.
 // v1636 (rebase of PR #1317) §ARCH_AREA_WEIGHT/§VOL_WEIGHT/§FOOTING_M3: schedule_author.js, time_machine parts, rates.js and rates/*.json changed install DURATIONS (area/volume weighting, IfcFooting priced M3); all precached cache-first, so a client holding the old cache would keep the flat times forever.
 // v1635 (rebase of PR #676, BCF half only) §BCF_EXPORT: bcf_export.js added to PRECACHE_ASSETS; viewer.html loads it + Export BCF button in the Issues toolbar; main.js wires setupBcfExport/exportIssuesBcf. The Open-button IFC half of #676 was superseded by main's A._openIfcFiles.
