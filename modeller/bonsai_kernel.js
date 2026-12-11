@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=288c8aa5', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=dd0b00ef', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -184,7 +184,9 @@
       const id = ++this._seq;
       return new Promise((resolve, reject) => {
         this._pending.set(id, { resolve, reject });
-        w.postMessage({ id, ops, seedBoxes, seedLayers });
+        // cmKeyDrop: W-FOLD-INCR-PARITY RED control only (window.__cmKeyDrop = a feature id whose §CUT-MOVE-KEY suffix the worker ignores)
+        const cmKeyDrop = (typeof window !== 'undefined' && window.__cmKeyDrop != null) ? window.__cmKeyDrop : undefined;
+        w.postMessage({ id, ops, seedBoxes, seedLayers, cmKeyDrop });
       });
     },
 
@@ -320,7 +322,7 @@
       // §FOLD-INCR (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §3 — Witness: W-FOLD-INCR-PARITY): when only host-path inserts are touched,
       // re-derive just those and keep every other mesh. Returns null when the change is not provably host-only → the full replay below.
       if (!opts.full && !this._foldFullForced()) {
-        const inc = this._foldIncremental(ops, promoted, opts);
+        const inc = await this._foldIncremental(ops, promoted, opts, { seedBoxes, seedLayers, hasSeed, hasLayerSeed });
         if (inc) return inc;
       }
       const insertOps = ops.filter(o => o.op_type === 'GEOM_INSERT' && !promoted.has(o.id));
@@ -383,7 +385,7 @@
       let totalTris = 0, anchorN = 0;   // §ANCHOR: anchors are counted SEPARATELY, never in solids/tris
       // PER-MESH colour wins over the fold-level colour: a folded insert (RouteWalker fixture) carries md.color
       // (its discipline hex from parameters.color); B-rep solids have none → fall back to the fold-level opts.color.
-      meshes.forEach(md => { const m = this._buildMesh(md, { color: md.color != null ? md.color : opts.color, opacity: md.opacity }); m.userData.tris = md.triangleCount; totalTris += md.triangleCount; if (g) { g.add(m); this._fidNote(m); } });
+      meshes.forEach(md => { const m = this._workerMesh(md, opts); totalTris += md.triangleCount; if (g) { g.add(m); this._fidNote(m); } });
 
       // §LOD400-STALL: GEOM_INSERT folds HOST-side (bonsai.library) — CHUNKED + YIELDED above CHUNK ops so a
       // Terminal-scale open (tens of thousands of raw-bbox ARC inserts) actually PAINTS PROGRESSIVELY between
@@ -396,8 +398,7 @@
         const buildOne = (op) => {
           const md = window.Bonsai.library.foldInsert(op, moveBy.get(op.id), gridBy.get(op.id));
           meshes.push(md);
-          const m = this._buildMesh(md, { color: md.color != null ? md.color : opts.color, opacity: md.opacity });
-          m.userData.tris = md.anchor ? 0 : md.triangleCount;   // §FOLD-INCR: the incremental path re-sums these
+          const m = this._hostMesh(md, opts);
           if (md.anchor) anchorN++; else totalTris += md.triangleCount;   // §ANCHOR: excluded from every count
           if (g) { g.add(m); this._fidNote(m); }
         };
@@ -415,7 +416,7 @@
       }
       this._lastRegenStats = d.stats || null;   // {rebuilt, hits, tess, tessHits} — incremental-regen cache witness hook
       const ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - t0;
-      const st = d.stats ? ' regen[rebuilt=' + d.stats.rebuilt + ' hits=' + d.stats.hits + ' tess=' + d.stats.tess + ' tessHits=' + d.stats.tessHits + ']' : '';
+      const st = this._regenStr(d.stats);
       // §ANCHOR: solids/tris count RENDERED geometry only; anchors get their own separate tally.
       const solidsN = meshes.length - anchorN;
       console.log(TAG + ' chain ops=' + ops.length + ' solids=' + solidsN + ' tris=' + totalTris + ' ms=' + Math.round(ms) + ' inScene=' + !!g + st +
@@ -439,9 +440,30 @@
       try { return window.__foldFull === true || /[?&]fold=full\b/.test(String(window.location && window.location.search)); } catch (e) { return false; }
     },
     _projRemember(ops, promoted, g) {
-      this._proj = g ? { byId: new Map(ops.map(o => [o.id, o])), promoted: new Set(promoted), group: g, n: g.children.length } : null;
+      this._proj = g ? { byId: new Map(ops.map(o => [o.id, o])), promoted: new Set(promoted), group: g, n: this._foldMadeCount(g) } : null;
     },
-    // touch set of ONE row (spec §3.1), host-path op types only; null = not provably host-only (caller falls back to the full replay).
+    // §FOLD-INCR-WORKER: every mesh the fold builds is marked with the path that made it — 'host' (an un-promoted insert, foldInsert)
+    // or 'worker' (a leaf solid / promoted insert / array clone, the occt fold; wHash = the worker's cache key of its shape). Anything
+    // in the group WITHOUT the mark was added outside the fold (the optimistic leaf append): the full replay clears it, so does the
+    // incremental one.
+    _foldMadeCount(g) { let n = 0; for (const o of g.children) if (o.userData && o.userData.foldMade) n++; return n; },
+    _hostMesh(md, opts) {
+      const m = this._buildMesh(md, { color: md.color != null ? md.color : opts.color, opacity: md.opacity });
+      m.userData.tris = md.anchor ? 0 : md.triangleCount;   // §FOLD-INCR: the incremental path re-sums these
+      m.userData.foldMade = 'host';
+      return m;
+    },
+    _workerMesh(md, opts) {
+      const color = md.color != null ? md.color : opts.color;
+      const m = this._buildMesh(md, { color, opacity: md.opacity });
+      m.userData.tris = md.triangleCount; m.userData.foldMade = 'worker'; m.userData.wHash = md.hash; m.userData.wColor = color;
+      return m;
+    },
+    _regenStr(st) {
+      return st ? ' regen[rebuilt=' + st.rebuilt + ' hits=' + st.hits + ' tess=' + st.tess + ' tessHits=' + st.tessHits +
+        (st.seedBuilt != null ? ' seedBuilt=' + st.seedBuilt + ' seedHits=' + st.seedHits : '') + ']' : '';
+    },
+    // touch set of ONE row (spec §3.1), host-path op types only; null = not a host-path row (the worker path below, or the full replay).
     _touchHost(o) {
       const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {});
       const drop = (typeof window !== 'undefined' && window.__foldIncrDrop) || null;   // W-FOLD-INCR-PARITY red control only
@@ -454,53 +476,92 @@
         default: return null;
       }
     },
-    _foldIncremental(ops, promoted, opts) {
-      const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
+    // §FOLD-INCR-WORKER (SPEC_INCREMENTAL_FOLD.md §3.7 step 4): the row types the occt worker folds (bonsai_kernel_worker.js buildSolids
+    // branches + applyFeature leaves). A changed row of one of these re-runs the worker fold (op_hash-cached: only what changed is rebuilt)
+    // and replaces only the worker meshes whose shape key changed; host insert meshes stay. Any other type → the full replay.
+    _WORKER_OPS: new Set(['GEOM_CUT', 'GEOM_CUT_MOVE', 'GEOM_CUT_RESIZE', 'GEOM_FILLET', 'GEOM_SHELL', 'GEOM_OFFSET', 'GEOM_FILLET_VARIABLE',
+      'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_ARRAY', 'GEOM_EXTRUDE', 'GEOM_EXTRUDE_POLY', 'GEOM_SWEEP', 'GEOM_LOFT', 'GEOM_REVOLVE', 'GEOM_OPENING']),
+    async _foldIncremental(ops, promoted, opts, seeds) {
+      const now = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0);
+      const t0 = now();
       const P0 = this._proj, g = this.group();
       const fallback = (why) => { console.log(TAG + ' §FOLD-INCR-FALLBACK reason=' + why); return null; };
       if (!P0 || !g || P0.group !== g) return null;                                   // first fold of this group: full (not a fallback)
-      if (g.children.length !== P0.n) return fallback('scene-changed-outside-fold n=' + g.children.length + ' expected=' + P0.n);
-      if (promoted.size !== P0.promoted.size || [...promoted].some(f => !P0.promoted.has(f))) return fallback('promotion-changed');
+      const made = this._foldMadeCount(g);
+      if (made !== P0.n) return fallback('scene-changed-outside-fold made=' + made + ' expected=' + P0.n);   // a fold-made mesh went missing
       const byId = new Map(ops.map(o => [o.id, o]));
       const changed = [];
       for (const o of ops) if (!P0.byId.has(o.id)) changed.push(o);
       for (const [id, o] of P0.byId) if (!byId.has(id)) changed.push(o);
       if (changed.length > Math.max(256, ops.length >> 2)) return fallback('large-change n=' + changed.length);   // a new building / big scrub: the full replay is cheaper
-      const touched = new Set();
+      const touched = new Set(); let worker = false;
       for (const o of changed) {
         const fs = this._touchHost(o);
-        if (fs == null) return fallback('op=' + o.op_type + ' id=' + o.id);
-        fs.forEach(f => touched.add(f));
+        if (fs != null) { fs.forEach(f => touched.add(f)); continue; }
+        if (this._WORKER_OPS.has(o.op_type)) { worker = true; continue; }
+        return fallback('op=' + o.op_type + ' id=' + o.id);
       }
+      // a promotion flip (first cut on an insert / its undo) moves the feature between the paths: re-derive it on both sides
+      const flips = [...promoted].filter(f => !P0.promoted.has(f)).concat([...P0.promoted].filter(f => !promoted.has(f)));
+      if (flips.length) { worker = true; flips.forEach(f => touched.add(f)); }
+      const hostFids = [];
       for (const f of touched) {
         const op = byId.get(f) || P0.byId.get(f);
-        if (!op || op.op_type !== 'GEOM_INSERT' || promoted.has(f)) return fallback('fid=' + f + ' not-a-host-insert');
+        if (op && op.op_type === 'GEOM_INSERT') { hostFids.push(f); if (promoted.has(f) || P0.promoted.has(f)) worker = true; }
+        else worker = true;                                                           // a leaf solid / array clone / unknown fid: the worker owns it
       }
-      const { moveBy, gridBy } = this._netMaps(ops);
-      let rebuilt = 0, removed = 0;
-      for (const f of touched) {
+      // everything async happens BEFORE the scene is touched; if another fold applied meanwhile, this diff is stale → full replay
+      let d = null;
+      if (worker) {
+        const kernelOps = ops.filter(o => o.op_type !== 'GEOM_INSERT');
+        d = (kernelOps.length || seeds.hasSeed) ? await this._foldChain(kernelOps, seeds.hasSeed ? seeds.seedBoxes : undefined, seeds.hasLayerSeed ? seeds.seedLayers : undefined) : { meshes: [] };
+        if (this._proj !== P0 || this.group() !== g) return fallback('another-fold-applied-during-worker-fold');
+      }
+      // ── apply (synchronous from here) ──
+      let removed = 0, foreign = 0;
+      for (let i = g.children.length - 1; i >= 0; i--) {                              // outside-fold children (optimistic leaf append): the full replay clears them
+        const o = g.children[i]; if (o.userData && o.userData.foldMade) continue;
+        g.remove(o); this._disposeMesh(o); foreign++;
+        const f = o.userData && o.userData.featureId; if (f != null && this._byFid && this._byFid.get(f) === o) this._byFid.delete(f);
+      }
+      const replaced = new Set();
+      let wKept = 0, wNew = 0, wGone = 0;
+      if (d) {
+        const next = new Map(); for (const md of (d.meshes || [])) next.set(md.featureId, md);
+        for (let i = g.children.length - 1; i >= 0; i--) {
+          const o = g.children[i]; if (!o.userData || o.userData.foldMade !== 'worker') continue;
+          const f = o.userData.featureId, md = next.get(f);
+          if (md && md.hash != null && md.hash === o.userData.wHash && o.userData.wColor === (md.color != null ? md.color : opts.color)) { next.delete(f); wKept++; continue; }
+          g.remove(o); removed += this._disposeMesh(o); replaced.add(f); if (!md) wGone++;
+          if (this._byFid && this._byFid.get(f) === o) this._byFid.delete(f);
+        }
+        for (const md of next.values()) { const m = this._workerMesh(md, opts); g.add(m); this._fidNote(m); replaced.add(md.featureId); wNew++; }
+      }
+      let rebuilt = 0;
+      const { moveBy, gridBy } = hostFids.length ? this._netMaps(ops) : { moveBy: null, gridBy: null };
+      for (const f of hostFids) {
         const old = this.meshFor(f);
-        if (old) { g.remove(old); removed += this._disposeMesh(old); }
-        if (this._byFid) this._byFid.delete(f);
+        if (old && old.userData.foldMade === 'host') { g.remove(old); removed += this._disposeMesh(old); if (this._byFid) this._byFid.delete(f); }
         const op = byId.get(f);
-        if (!op || !window.Bonsai.library) continue;                                      // the insert is no longer active (undone / deleted)
+        if (!op || promoted.has(f) || !window.Bonsai.library) continue;                 // no longer active (undone / deleted), or now the worker's
         try {
           const md = window.Bonsai.library.foldInsert(op, moveBy.get(f), gridBy.get(f));
-          const m = this._buildMesh(md, { color: md.color != null ? md.color : opts.color, opacity: md.opacity });
-          m.userData.tris = md.anchor ? 0 : md.triangleCount;
-          g.add(m); this._fidNote(m); rebuilt++;
+          const m = this._hostMesh(md, opts);
+          g.add(m); if (this._byFid) this._byFid.delete(f); this._fidNote(m); rebuilt++; replaced.add(f);
         } catch (e) { console.warn(TAG + ' insert fold fail ' + e); }
       }
       let solidsN = 0, totalTris = 0, anchorN = 0;
       for (const m of g.children) { if (!m.isMesh) continue; if (m.userData.anchor) { anchorN++; continue; } solidsN++; totalTris += m.userData.tris || 0; }
-      this._proj = { byId, promoted: new Set(promoted), group: g, n: g.children.length };
-      const ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - t0;
+      this._proj = { byId, promoted: new Set(promoted), group: g, n: this._foldMadeCount(g) };
+      if (d) this._lastRegenStats = d.stats || null;
+      const ms = now() - t0;
       console.log(TAG + ' §FOLD-INCR changed=' + changed.length + ' touched=' + touched.size + ' rebuilt=' + rebuilt + ' removed=' + removed +
-        ' kept=' + (solidsN + anchorN - rebuilt) + ' ms=' + Math.round(ms));
+        ' kept=' + (solidsN + anchorN - rebuilt - wNew) + ' ms=' + Math.round(ms) +
+        (d ? ' worker=1 wNew=' + wNew + ' wKept=' + wKept + ' wGone=' + wGone + (flips.length ? ' flips=' + flips.length : '') + (foreign ? ' outsideFold=' + foreign : '') + this._regenStr(d.stats) : ''));
       console.log(TAG + ' chain ops=' + ops.length + ' solids=' + solidsN + ' tris=' + totalTris + ' ms=' + Math.round(ms) + ' inScene=true incremental=1' +
         (anchorN ? ' §ANCHOR invisible-anchors=' + anchorN + ' (excluded from solids/tris)' : ''));
       if (window.A && typeof A.requestRender === 'function') A.requestRender();
-      try { window.dispatchEvent(new CustomEvent('bonsai:refold', { detail: { solids: solidsN, fids: [...touched] } })); } catch (e) { }
+      try { window.dispatchEvent(new CustomEvent('bonsai:refold', { detail: { solids: solidsN, fids: [...new Set([...touched, ...replaced])] } })); } catch (e) { }
       return { solids: solidsN, triangleCount: totalTris, meshes: [], incremental: true, touched: [...touched] };
     },
 
