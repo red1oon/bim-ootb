@@ -9,7 +9,7 @@
 // A stub bridge (BUMP_PARITY_BRIDGE) prints chosen `§TAG_VERDICT WORD` lines and appends to a marker file, so "not run" is
 // provable (marker empty), not assumed. Rows: P1 new FAIL blocks · P2 only known FAILs pass · P3 warn · P4 off · P5 non-ERP
 // target never runs it · P6 --no-parity needs a reason / OVERRIDE · P7 0 verdicts = INCONCLUSIVE, blocked · P8 same tree =
-// cached, changed tree = not · P9 the bridge judges the bumped tree · P10/P11 (§F.32) only the witnesses that read the tree run · T1-T6 (§F.33) the changed file's own witnesses, new failures only · C1-C3 (§F.34) --check then --write, --changed. R (opt-in BUMP_PARITY_REAL=1): the REAL bridge (BUMP_PARITY_BRIDGE, default /tmp/wt-bridge/...)
+// cached, changed tree = not · P9 the bridge judges the bumped tree · P10/P11 (§F.32) only the witnesses that read the tree run · P12 (§G6-h) a selected witness with no verdict = INCONCLUSIVE · P13/P14 (§G6-h) a relative bridge runs from origin/master's own tree, one per commit · T1-T6 (§F.33) the changed file's own witnesses, new failures only · C1-C3 (§F.34) --check then --write, --changed. R (opt-in BUMP_PARITY_REAL=1): the REAL bridge (BUMP_PARITY_BRIDGE, default /tmp/wt-bridge/...)
 // with the repo's real config gives verdict=PASS. Prints §BUMP_PARITY_W <row> PASS|FAIL and §BUMP_PARITY_W_VERDICT;
 // INCONCLUSIVE (never PASS) when nothing was judged.
 // B4-HASH (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC"; bim-ootb #3397): a `?v=` is the first 8 hex of the SHA-256 of the file it names. MOVED, none deleted: every row
@@ -164,6 +164,49 @@ try {
   const r11 = run([ERP, '--write'], { BUMP_PARITY_BRIDGE: WRA, SA_LINE: '§SA_VERDICT PASS x=1', SB_LINE: '§SB_VERDICT FAIL y=1' });
   check('P11-a-witness-that-cannot-judge-the-tree-never-blocks', r11.code === 0 && field(r11.out, 'verdict') === 'PASS' && ran().join(',') === 'sa' && pageHas(V1),
     `exit=${r11.code} ran=[${ran().join(',')}] written=${pageHas(V1)} ${par(r11.out).replace('§BUMP_PARITY ', '')}`);
+
+  // P12 (§G6-h) — a SELECTED witness that judged nothing (no verdict line: a timeout, a crash, a pilot it could not reach) beside one that PASSes: INCONCLUSIVE,
+  //   exit 3, nothing written. Main read PASS here (the 2026-12-11 press: M3 ETIMEDOUT verdicts=0, then "verdicts=1 … verdict=PASS"): the red control.
+  fs.writeFileSync(path.join(wdir, 'run_all12.sh'), '#!/bin/sh\ncd "$(dirname "$0")"\nfor w in witness_sa witness_sc; do echo "=== $w"; node "$w.js"; done\n');
+  fs.writeFileSync(path.join(wdir, 'witness_sc.js'), "require('fs').appendFileSync(" + JSON.stringify(WMARK) + ", 'sc\\n'); require('./tree_cfg')(); process.exit(1);\n");
+  restore(); fs.rmSync(WMARK, { force: true });
+  const s12 = snap(), r12 = run([ERP, '--write'], { BUMP_PARITY_BRIDGE: path.join(wdir, 'run_all12.sh'), SA_LINE: '§SA_VERDICT PASS x=1' });
+  check('P12-a-selected-witness-with-no-verdict-is-inconclusive', r12.code === 3 && field(r12.out, 'verdict') === 'INCONCLUSIVE' && /silent=\[witness_sc:NO-VERDICT\]/.test(par(r12.out)) && field(r12.out, 'verdicts') === '1' && snap() === s12 && ran().join(',') === 'sa,sc',
+    `exit=${r12.code} unchanged=${snap() === s12} ran=[${ran().join(',')}] ${par(r12.out).replace('§BUMP_PARITY ', '')}`);
+
+  // P13/P14 (§G6-h) — a RELATIVE bridge runs from the tree of bridge_repo's origin/master commit, never the repo's working tree. A temp git repo: origin/master's
+  //   witness_m PASSes and marks "master"; the working tree is on another branch with an UNCOMMITTED version that FAILs and marks "lane". Main ran the
+  //   working tree's bridge (it had no relative bridge: bridge_missing): the red control.
+  const crepo = path.join(tmp, 'crepo'), corigin = path.join(tmp, 'corigin.git'), ccache = path.join(tmp, 'ccache'), CMARK = path.join(tmp, 'cmark.txt');
+  const cgit = (a, cwd) => cp.execFileSync('git', ['-c', 'user.email=w@x', '-c', 'user.name=w', ...a], { cwd: cwd || crepo, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' }).trim();
+  const cbr = path.join(crepo, 'scripts', 'bridge'); fs.mkdirSync(cbr, { recursive: true });
+  const wm = (tag, word) => "require('fs').appendFileSync(" + JSON.stringify(CMARK) + ", '" + tag + "\\n'); require('./tree_cfg')(); console.log('§M_VERDICT " + word + "');\n";
+  fs.writeFileSync(path.join(cbr, 'run_all.sh'), '#!/bin/sh\ncd "$(dirname "$0")"\nfor w in witness_m; do echo "=== $w"; node "$w.js"; done\n');
+  fs.writeFileSync(path.join(cbr, 'tree_cfg.js'), "module.exports = () => process.env.BRIDGE_OOTB || '';\n");
+  fs.writeFileSync(path.join(cbr, 'witness_m.js'), wm('master', 'PASS'));
+  cp.execFileSync('git', ['init', '-q', '--bare', corigin]); cgit(['init', '-q'], crepo); cgit(['checkout', '-q', '-b', 'master']); cgit(['add', '-A']); cgit(['commit', '-qm', 'm1']);
+  cgit(['remote', 'add', 'origin', corigin]); cgit(['push', '-q', 'origin', 'master']); cgit(['checkout', '-q', '-b', 'lane']);
+  fs.writeFileSync(path.join(cbr, 'witness_m.js'), wm('lane', 'FAIL'));   // uncommitted, on another branch: what the shared checkout looked like on 2026-12-11
+  const CREL = { ...CFG, bridge: 'scripts/bridge/run_all.sh', bridge_repo: crepo };
+  const cmark = () => fs.existsSync(CMARK) ? fs.readFileSync(CMARK, 'utf8').split('\n').filter(Boolean) : [];
+  const tline = (out, k) => { const l = out.split('\n').find(x => x.startsWith('§COMPILER_MASTER ')) || ''; return (new RegExp(k + '=(\\S+)').exec(l) || [])[1]; };
+  const sha1 = cgit(['rev-parse', 'origin/master']).slice(0, 12);
+  restore(); writeCfg(CREL); fs.rmSync(CMARK, { force: true });
+  const r13 = run([ERP, '--write'], { BUMP_PARITY_BRIDGE: '', COMPILER_MASTER_CACHE: ccache });
+  check('P13-relative-bridge-runs-master-not-the-working-tree', r13.code === 0 && field(r13.out, 'verdict') === 'PASS' && cmark().join(',') === 'master' && tline(r13.out, 'sha') === sha1 && tline(r13.out, 'made') === 'Y'
+    && tline(r13.out, 'tree') === path.join(ccache, sha1) && /§BUMP_PARITY_TREE repo=/.test(r13.out) && pageHas(V1),
+    `exit=${r13.code} ran=[${cmark().join(',')}] (want master) tree=${tline(r13.out, 'tree')} sha=${tline(r13.out, 'sha')} (origin/master ${sha1}) made=${tline(r13.out, 'made')} ${par(r13.out).replace('§BUMP_PARITY ', '')}`);
+  // P14 — the same commit reuses its tree (made=N); a NEW master commit gets a new tree and the old one stays (a press still running on it keeps its files)
+  restore(); writeCfg(CREL); fs.rmSync(CMARK, { force: true });
+  const r14a = run([ERP, '--write'], { BUMP_PARITY_BRIDGE: '', COMPILER_MASTER_CACHE: ccache });
+  const g2 = path.join(tmp, 'cpush'); cgit(['clone', '-q', corigin, g2], tmp); fs.writeFileSync(path.join(g2, 'scripts', 'bridge', 'witness_m.js'), wm('master2', 'PASS'));
+  cgit(['commit', '-qam', 'm2'], g2); cgit(['push', '-q', 'origin', 'HEAD:master'], g2);
+  restore(); writeCfg(CREL); fs.rmSync(CMARK, { force: true });
+  const r14b = run([ERP, '--write'], { BUMP_PARITY_BRIDGE: '', COMPILER_MASTER_CACHE: ccache }), sha2 = cgit(['rev-parse', 'origin/master']).slice(0, 12);
+  check('P14-one-tree-per-commit-reused-then-a-new-one', r14a.code === 0 && tline(r14a.out, 'made') === 'N' && tline(r14a.out, 'sha') === sha1 && r14b.code === 0 && tline(r14b.out, 'made') === 'Y'
+    && tline(r14b.out, 'sha') === sha2 && sha2 !== sha1 && cmark().join(',') === 'master2' && fs.existsSync(path.join(ccache, sha1, '.ready')) && fs.existsSync(path.join(ccache, sha2, '.ready')),
+    `same commit made=${tline(r14a.out, 'made')} (want N) · new commit ${sha2} made=${tline(r14b.out, 'made')} (want Y) ran=[${cmark().join(',')}] old tree kept=${fs.existsSync(path.join(ccache, sha1, '.ready'))}`);
+  for (const d of [sha1, sha2]) { try { cgit(['worktree', 'remove', '--force', path.join(ccache, d)]); } catch (e) { /* the tmp dir goes anyway */ } }
 
   // T1-T4 (§F.33, decision F-23) — the CHANGED file's own witnesses: stub witnesses in the bumped tree's erp/tests/ (each spells a require of the changed
   //   file, never executed) and a stub BASE tree (BUMP_TOUCH_BASE). Main's bump.js prints no §BUMP_TOUCH line at all: the red control.

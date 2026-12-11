@@ -21,7 +21,8 @@
 // PARITY GATE (W-BUMP-PARITY, F-16; bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md "F-16 BUILD SPEC"):
 //        with --write and a target under `applies_to` (scripts/bump_parity.json, default erp/), the legacy-parity bridge
 //        (run_all.sh) runs FIRST; every `§<TAG>_VERDICT <WORD>` is parsed; NEW = a FAIL/HARNESS-FAIL not in `known`.
-//        mode block (config; BUMP_PARITY=block|warn|off overrides one run): NEW or 0 verdicts (INCONCLUSIVE) -> nothing written, exit 3.
+//        mode block (config; BUMP_PARITY=block|warn|off overrides one run): NEW, 0 verdicts, or a selected witness that judged nothing (INCONCLUSIVE, §G6-h) -> nothing written, exit 3.
+//        §G6-h: a RELATIVE `bridge` runs inside the tree of `bridge_repo`'s origin/master commit (common/door/compiler_master.js), never the shared working tree.
 //        warn: written, line says WARN. off: not run. `--no-parity "<reason>"` writes and logs OVERRIDE (reason required).
 //        A PASS is cached per tree (HEAD + git diff) under ~/.cache/bim_bridge/bump_parity/. Dry runs and non-ERP bumps never run it.
 //        Env for tests: BUMP_PARITY_BRIDGE (script path), BUMP_PARITY_HOME (cache + log dir).
@@ -137,7 +138,7 @@ function treeKey() {
 
 function parityGate() {
   const cfgPath = [path.join(ROOT, 'scripts', 'bump_parity.json'), path.join(__dirname, 'bump_parity.json')].find(p => fs.existsSync(p));
-  let cfg = { mode: 'block', applies_to: ['erp/'], bridge: '~/bim-compiler/scripts/bridge/run_all.sh', known: [] };
+  let cfg = { mode: 'block', applies_to: ['erp/'], bridge: 'scripts/bridge/run_all.sh', bridge_repo: '~/bim-compiler', known: [] };
   if (cfgPath) { try { cfg = Object.assign(cfg, JSON.parse(fs.readFileSync(cfgPath, 'utf8'))); }
     catch (e) { console.log(`§BUMP_ERR bump_parity.json unreadable (${e.message}) written=0`); process.exit(1); } }
   if (![...want].some(w => (cfg.applies_to || []).some(a => w.startsWith(a)))) return;   // not an ERP bump: never runs
@@ -148,14 +149,23 @@ function parityGate() {
   const home = process.env.BUMP_PARITY_HOME || path.join(os.homedir(), '.cache', 'bim_bridge');
   const known = new Set(cfg.known || []);
   const key = treeKey(), cacheFile = path.join(home, 'bump_parity', key + '.json');
-  const say = (verdict, o) => console.log(`§BUMP_PARITY mode=${mode} verdicts=${o.verdicts.length} new=[${o.nw.join(',')}] known=[${o.kn.join(',')}] log=${o.log} cached=${o.cached ? 'Y' : 'N'} tree=${ROOT} scoped=${o.scope || scope} verdict=${verdict}${o.why ? ' why=' + o.why : ''}`);
+  const say = (verdict, o) => console.log(`§BUMP_PARITY mode=${mode} verdicts=${o.verdicts.length} new=[${o.nw.join(',')}] known=[${o.kn.join(',')}] silent=[${(o.noverdict || []).join(',')}] log=${o.log} cached=${o.cached ? 'Y' : 'N'} tree=${ROOT} scoped=${o.scope || scope} verdict=${verdict}${o.why ? ' why=' + o.why : ''}`);
   try {
     const c = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
     if (c.key === key && c.verdict === 'PASS') { say('PASS', { verdicts: c.verdicts, nw: [], kn: c.kn, log: c.log, cached: true, scope: c.scope }); return; }
   } catch (e) { /* no cache */ }
-  const bridge = (process.env.BUMP_PARITY_BRIDGE || cfg.bridge || '').replace(/^~(?=\/|$)/, os.homedir());
-  let out = '', why = '', scope = 'none';
-  if (!bridge || !fs.existsSync(bridge)) why = `bridge_missing(${bridge}) set BUMP_PARITY_BRIDGE or bridge in bump_parity.json`;
+  const tilde = p => String(p || '').replace(/^~(?=\/|$)/, os.homedir());
+  let bridge = tilde(process.env.BUMP_PARITY_BRIDGE || cfg.bridge), out = '', why = '', scope = 'none';
+  const noverdict = [];   // §G6-h: SELECTED witnesses that judged nothing (0 verdict lines, or an error such as the 600 s timeout) - the press may not read PASS over them
+  // §G6-h (bim-compiler prompts/SQLiteIDEMPIERE.md): a RELATIVE bridge is master's, never the shared working tree's - it runs inside the tree of bridge_repo's origin/master commit
+  //   (common/door/compiler_master.js, the one owner of that question). An absolute bridge / BUMP_PARITY_BRIDGE is used as given (the witness stubs, a lane testing its own bridge).
+  if (bridge && !process.env.BUMP_PARITY_BRIDGE && !path.isAbsolute(bridge)) {
+    const repo = tilde(cfg.bridge_repo || '~/bim-compiler'), t = require('../common/door/compiler_master.js').compilerTree({ repo, log: l => console.log(l) });
+    console.log(`§BUMP_PARITY_TREE repo=${repo} dir=${t || 'NONE'} bridge=${bridge}`);
+    bridge = t ? path.join(t, bridge) : '';
+    if (!t) why = `bridge_tree_missing(${repo} has no usable origin/master, see §COMPILER_MASTER_ERR)`;
+  }
+  if (why || !bridge || !fs.existsSync(bridge)) why = why || `bridge_missing(${bridge}) set BUMP_PARITY_BRIDGE or bridge in bump_parity.json`;
   else {
     // §F.30 (#3111): the bridge judges the tree being BUMPED, not the shared ~/bim-ootb. These are the settings its witnesses read; the ones that
     // read only ~/bim-ootb are the parity lane's (bim-compiler prompts/SQLiteIDEMPIERE.md note), hence scoped=partial on the § line.
@@ -176,7 +186,9 @@ function parityGate() {
         const t0 = Date.now(), r = cp.spawnSync('node', [w + '.js'], { cwd: path.dirname(bridge), env, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 10 * 60 * 1000 });
         const o1 = `=== ${w}\n` + (r.stdout || '') + (r.stderr || '');
         out += o1;
-        console.log(`§BUMP_PARITY_RUN w=${w} secs=${Math.round((Date.now() - t0) / 1000)} verdicts=${(o1.match(/^\s*§\w+?_VERDICT\s/mg) || []).length}${r.error ? ' error=' + r.error.message : ''}`);
+        const nv = (o1.match(/^\s*§\w+?_VERDICT\s/mg) || []).length;
+        if (!nv || r.error) noverdict.push(`${w}:NO-VERDICT`);
+        console.log(`§BUMP_PARITY_RUN w=${w} secs=${Math.round((Date.now() - t0) / 1000)} verdicts=${nv}${r.error ? ' error=' + r.error.message : ''}`);
         if (r.error) why = why || `bridge_error(${w}: ${r.error.message})`;
       }
     }
@@ -193,9 +205,10 @@ function parityGate() {
   }
   const bad = verdicts.filter(v => /:(FAIL|HARNESS-FAIL)$/.test(v));
   const nw = [...new Set(bad.filter(v => !known.has(v)))], kn = [...new Set(bad.filter(v => known.has(v)))];
-  const o = { verdicts, nw, kn, log, cached: false, scope };
-  if (!verdicts.length) {
-    why = why || 'bridge printed 0 verdicts (is the legacy pilot up? docker postgres :5432 idempiere_pilot + pilot :8088; see ' + log + ')';
+  const o = { verdicts, nw, kn, log, cached: false, scope, noverdict };
+  if (!verdicts.length || noverdict.length) {   // WITNESS LAW 4: a selected witness that judged nothing makes the whole verdict INCONCLUSIVE, never PASS (§G6-h)
+    why = why || (verdicts.length ? `selected witness judged nothing: ${noverdict.join(',')} (timed out or printed no §…_VERDICT; see ${log})`
+      : 'bridge printed 0 verdicts (is the legacy pilot up? docker postgres :5432 idempiere_pilot + pilot :8088; see ' + log + ')');
     o.why = why;
     if (mode === 'block') { say('INCONCLUSIVE', o); console.log('§BUMP_BLOCKED nothing written (exit 3). Fix the cause, or: --no-parity "<reason>", or BUMP_PARITY=warn'); process.exit(3); }
     say('WARN', o); return;
