@@ -2496,6 +2496,7 @@ function setupStreaming(A) {
         // ── Flush: build InstancedMesh for hashes with 2+ elements ──
         // §S261: _flushInstanced defers single-instance buckets when _useDlodPath
         A._flushInstanced();
+        try { A._batchShrinkToFit(); } catch (e) { console.warn('§BATCH_SHRINK_ERR ' + (e && e.message || e)); }
         // §S261: Bbox DLOD flush — one BatchedMesh per bucket, all bbox, reserved ranges
         if (A._useDlodPath && A._pendingBboxBuckets) {
           A._flushBboxBatched(A._pendingBboxBuckets);
@@ -2872,6 +2873,18 @@ function setupStreaming(A) {
   A._batchAppendOn = function() {
     if (A._batchAppendQ === undefined) A._batchAppendQ = new URLSearchParams(location.search).get('batchAppend');
     return A._batchAppendQ !== '0';
+  };
+  // §BATCH_APPEND growth leaves ×1.5 slack; at stream end every grown mesh is cut to what it uses (phone Hospital +138 MB otherwise).
+  A._batchShrinkToFit = function() {
+    var n = 0, freedV = 0, freedI = 0, t0 = performance.now();
+    A.scene.children.forEach(function(bm) {
+      if (!bm.isBatchedMesh || !bm.userData.grown) return;
+      var v = bm._nextVertexStart, i = bm._nextIndexStart;
+      freedV += bm._maxVertexCount - v; freedI += bm._maxIndexCount - i;
+      bm.setGeometrySize(v, i); bm.setInstanceCount(bm._instanceInfo.length);
+      bm.userData.grown = false; n++;
+    });
+    console.log('§BATCH_SHRINK meshes=' + n + ' freedVerts=' + freedV + ' freedIdx=' + freedI + ' ms=' + (performance.now() - t0).toFixed(0));
   };
   // three r186 _validateGeometry, checked BEFORE appending (a throw there would drop the element).
   A._batchLayoutMatches = function(bm, items) {
@@ -3526,13 +3539,15 @@ function setupStreaming(A) {
         // §BATCH_APPEND (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D4a, W-BATCH-APPEND): join the bucket's earlier
         // BatchedMesh — only with the SAME material object and attribute layout, so no look or slot changes.
         var _bmPrev = A._batchAppendOn() && A._bmByKey ? A._bmByKey[key] : null;
-        if (_bmPrev && _bmPrev.parent && _bmPrev.material === mat && A._batchLayoutMatches(_bmPrev, items)) {
+        // a 16-bit-index mesh stays ≤ 65,535 vertices: past that three re-types its index to 32-bit (Hospital: +35.5 MB index)
+        var _idx16 = _bmPrev && _bmPrev.geometry.index && _bmPrev.geometry.index.array instanceof Uint16Array;
+        var _needV = _bmPrev ? _bmPrev._nextVertexStart + totalVerts : 0, _needI = _bmPrev ? _bmPrev._nextIndexStart + totalIdx : 0;
+        if (_bmPrev && _bmPrev.parent && _bmPrev.material === mat && !(_idx16 && _needV > 65535) && A._batchLayoutMatches(_bmPrev, items)) {
           try {
-            var _needV = _bmPrev._nextVertexStart + totalVerts, _needI = _bmPrev._nextIndexStart + totalIdx;
-            var _needN = _bmPrev._instanceInfo.length + items.length;
+            var _needN = _bmPrev._instanceInfo.length + items.length, _capV = _idx16 ? 65535 : Infinity;
             if (_needV > _bmPrev._maxVertexCount || _needI > _bmPrev._maxIndexCount)
-              _bmPrev.setGeometrySize(Math.max(_needV, Math.ceil(_bmPrev._maxVertexCount * 1.5)), Math.max(_needI, Math.ceil(_bmPrev._maxIndexCount * 1.5)));
-            if (_needN > _bmPrev.maxInstanceCount) _bmPrev.setInstanceCount(Math.max(_needN, Math.ceil(_bmPrev.maxInstanceCount * 1.5)));
+              { _bmPrev.setGeometrySize(Math.min(_capV, Math.max(_needV, Math.ceil(_bmPrev._maxVertexCount * 1.5))), Math.max(_needI, Math.ceil(_bmPrev._maxIndexCount * 1.5))); _bmPrev.userData.grown = true; }
+            if (_needN > _bmPrev.maxInstanceCount) { _bmPrev.setInstanceCount(Math.max(_needN, Math.ceil(_bmPrev.maxInstanceCount * 1.5))); _bmPrev.userData.grown = true; }
             bm = _bmPrev; _bmAppend = true;
           } catch (e) { console.warn('§BATCH_APPEND_FAIL bucket=' + key + ' err=' + e.message + ' — new mesh instead'); bm = null; }
         }

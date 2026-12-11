@@ -8,6 +8,7 @@
 //   InstancedMesh, guidMap for a single Mesh — §SURFACE_R10 split openings, 48 on Hospital): guid · world matrix (1e-5) · visible · geometry vertex count · material type/colour/opacity/roughness/
 //   metalness/transparent/side/vertexColors/map — sorted by guid, hashed; and the real draw calls of one full paint.
 //   WRONG   §CONTRACT_CHECK differs · signature hash differs · any §BATCHED_ADDGEO_FAIL or §BATCH_APPEND_FAIL · draws not lower ·
+//           §MEM_LEDGER sceneMB more than 1 % over the OFF load (growth slack kept) · GC-settled heap more than 2 % over OFF ·
 //           rows ≠ streamed · a §PAGEERROR.
 //   INCONCLUSIVE  a load lacks §CONTRACT_CHECK / §BATCH_APPEND, or the default load made 0 appends.
 // Red control (in page, real rows): one row's material colour changed must change the hash.
@@ -16,7 +17,7 @@
 const fs = require('fs'), path = require('path'), os = require('os');
 const argv = process.argv.slice(2), runAt = argv.indexOf('--run'), logAt = argv.indexOf('--log');
 const RUNS = [['OFF', '&batchAppend=0'], ['ON', '']];
-const TAGS = /§CONTRACT_CHECK|§BATCH_APPEND|§BATCHED_ADDGEO_FAIL|§PAGEERROR|§W_BA_SIG/;
+const TAGS = /§CONTRACT_CHECK|§BATCH_APPEND|§BATCH_SHRINK|§BATCHED_ADDGEO_FAIL|§PAGEERROR|§W_BA_SIG|§MEM_LEDGER reason=stream_end/;
 const num = (l, k) => { const m = (l || '').match(new RegExp('\\b' + k + '=(-?[0-9.]+)')); return m ? Number(m[1]) : null; };
 const str = (l, k) => ((l || '').match(new RegExp('\\b' + k + '=(\\S+)')) || [])[1];
 
@@ -34,11 +35,16 @@ function judge(logFile) {
     if (!(num(sOn, 'draws') < num(sOff, 'draws'))) bad.push('draws not lower ' + num(sOff, 'draws') + ' -> ' + num(sOn, 'draws'));
     if (str(sOn, 'redHash') === str(sOn, 'hash')) bad.push('red control not detected');
   }
+  // memory: appending must not keep growth slack (2026-12-12: ×1.5 slack cost phone Hospital +138 MB before §BATCH_SHRINK)
+  const mOff = num(g(off, /§MEM_LEDGER reason=stream_end/), 'sceneMB'), mOn = num(g(on, /§MEM_LEDGER reason=stream_end/), 'sceneMB');
+  if (mOff == null || mOn == null) inc.push('no §MEM_LEDGER sceneMB'); else if (mOn > mOff * 1.01) bad.push('scene bytes ' + mOff + ' -> ' + mOn + ' MB (> +1 %)');
+  const hOff = num(sOff, 'heapGcMB'), hOn = num(sOn, 'heapGcMB');   // GC-settled heap after the signature pass
+  if (hOff == null || hOn == null) inc.push('no heapGcMB'); else if (hOn > hOff * 1.02) bad.push('GC-settled heap ' + hOff + ' -> ' + hOn + ' MB (> +2 %)');
   if (!aOn) inc.push('no §BATCH_APPEND on the default load'); else if (!(num(aOn, 'appends') > 0)) inc.push('0 appends');
   if (all.some(l => /§BATCHED_ADDGEO_FAIL|§BATCH_APPEND_FAIL|§PAGEERROR/.test(l))) bad.push('ADDGEO/APPEND fail or pageerror');
   [['OFF', off], ['ON', on]].forEach(([t, L]) => console.log('§W_BA_LOAD tag=' + t + ' ' + g(L, /§W_BA_SIG/).replace(/^.*§W_BA_SIG /, '') + ' | ' + g(L, /§BATCH_APPEND on=/).replace(/^.*§BATCH_APPEND /, '')));
   const v = bad.length ? 'WRONG' : inc.length ? 'INCONCLUSIVE' : 'PASS';
-  console.log(`§W_BATCH_APPEND_VERDICT ${v} draws OFF=${num(sOff, 'draws')} ON=${num(sOn, 'draws')}` + (bad.length ? ' failed=' + bad.join(' | ') : '') + (inc.length ? ' inconclusive=' + inc.join(' | ') : ''));
+  console.log(`§W_BATCH_APPEND_VERDICT ${v} draws OFF=${num(sOff, 'draws')} ON=${num(sOn, 'draws')} sceneMB OFF=${mOff} ON=${mOn} heapGcMB OFF=${num(sOff, 'heapGcMB')} ON=${num(sOn, 'heapGcMB')}` + (bad.length ? ' failed=' + bad.join(' | ') : '') + (inc.length ? ' inconclusive=' + inc.join(' | ') : ''));
   return v;
 }
 
@@ -88,7 +94,10 @@ async function run(logFile) {
       await p.goto(`http://localhost:${PORT}/viewer/viewer.html?db=/buildings/${BLD}_extracted.db${q}`, { waitUntil: 'domcontentloaded', timeout: 300000 });
       await p.waitForFunction(() => window.APP && window.APP.activeBuilding && window.APP.buildingsRendered && window.APP.buildingsRendered.has(window.APP.activeBuilding) && !window.APP.streaming, { timeout: 2400000, polling: 500 });
       await p.evaluate(() => { window.APP.THREE_Matrix4 = window.THREE.Matrix4; });
-      out.write('[' + tag + '] §W_BA_SIG ' + await p.evaluate(pageSignature) + '\n');
+      const sig = await p.evaluate(pageSignature);
+      const cdp = await p.target().createCDPSession(); await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage');
+      const heapGc = await p.evaluate(() => (performance.memory.usedJSHeapSize / 1048576).toFixed(1));
+      out.write('[' + tag + '] §W_BA_SIG ' + sig + ' heapGcMB=' + heapGc + '\n');
     } finally { await b.close(); }
   }
   await new Promise(r => out.end(r));
