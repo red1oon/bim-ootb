@@ -2487,7 +2487,7 @@ function setupStreaming(A) {
     return out;
   };
 
-  A.streamTick = function() {
+  A._streamStep = function(stepSize) {
     // §S260: Range mode uses async _rangeDb — libDb may be null, that's OK
     // _streamPaused = async geometry fetch in progress, skip this tick
     if (A._streamPaused) return;
@@ -2522,6 +2522,7 @@ function setupStreaming(A) {
         if (A._mepHueRollup) A._mepHueRollup();  // §MEP_COLOR_SURVIVES_PHOTOREAL rollup — same reason
         if (A._colourTruthRollup) A._colourTruthRollup();  // §PLACEHOLDER_COLOUR (Z21) + §PORCELAIN (Z20) rollup
         try { A._mcRelease('stream_end'); } catch (e) { console.warn('§MC_RELEASE_ERR ' + (e && e.message || e)); }  // WI-1 P2 W-MC-FREE
+        try { A._streamBudgetLog(); } catch (e) { console.warn('§STREAM_BUDGET_ERR ' + (e && e.message || e)); }  // WI-8 D2 W-STREAM-BUDGET
         try { A.memLedger('stream_end'); } catch (e) { console.warn('§MEM_LEDGER_ERR ' + (e && e.message || e)); }  // WI-0 W-LEDGER
         // §RED_GREY_MYSTERY: DISABLED for now — the repair itself is verified correct (patches the
         // broken normal data, confirmed by direct readback) but does NOT change the rendered
@@ -2656,7 +2657,13 @@ function setupStreaming(A) {
 
     // ── Phase 1: collect elements, fetch geometry ──
     // §S260b: First batch smaller (500) for fast first paint, then ramp up to 2000
-    var _batchSize = A._bboxCleared ? 2000 : 500;
+    // §STREAM_BUDGET (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D2, W-STREAM-BUDGET): after the first flush the batch
+    // is sized to a time budget, not a fixed 2,000 (Hospital measured ~230 ms of work per streaming frame at 2,000).
+    var _batchSize = A._bboxCleared ? (stepSize || 2000) : 500;
+    // §STREAM_BUDGET: a step never crosses the next flush point, so WHICH elements share a flush (= instanced vs batched
+    // routing) is fixed by the queue alone, never by step size or frame timing. Points = 500, then every STREAM_FLUSH_EVERY.
+    var _nextFlush = (A._lastFlushIdx || 0) + (A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500);
+    if (_nextFlush > A.streamIdx) _batchSize = Math.min(_batchSize, _nextFlush - A.streamIdx);
     const batch = Math.min(_batchSize, A.streamQueue.length - A.streamIdx);
     const hashesNeeded = new Set();
 
@@ -2770,11 +2777,13 @@ function setupStreaming(A) {
       if (fetched > 0) {
         if (!A._normalsPrecomputed) A._normalsPrecomputed = 0;
         if (!A._normalsComputed) A._normalsComputed = 0;
-        const bvhCount = window._bvhReady ? Object.values(A.meshCache).filter(g => g && g.boundsTree).length : 0;
         // §S276: log first, every 50K, and final only — suppress intermediate spam
         var _cacheSize = Object.keys(A.meshCache).length;
-        if (_cacheSize <= fetched || _cacheSize % 50000 < fetched || A.streamIdx >= A.streamQueue.length - 1)
+        if (_cacheSize <= fetched || _cacheSize % 50000 < fetched || A.streamIdx >= A.streamQueue.length - 1) {
+          // §STREAM_BUDGET: counted only when logged (was an O(cache) pass on every step)
+          const bvhCount = window._bvhReady ? Object.values(A.meshCache).filter(g => g && g.boundsTree).length : 0;
           console.log(`[S231] §BLOB_FETCH new=${fetched} total_cached=${_cacheSize} normals_pre=${A._normalsPrecomputed} normals_cpu=${A._normalsComputed} bvh=${bvhCount}`);
+        }
       }
       if (fetched === 0 && hashesNeeded.size > 0) {
         console.warn(`[S231] §BLOB_MISS hashes=${hashesNeeded.size} — no geometry found in library`);
@@ -2810,14 +2819,10 @@ function setupStreaming(A) {
     // §S262: Progressive flush runs on ALL paths (incl. DLOD) — instanced meshes appear
     // while streaming. DLOD bbox BatchedMesh is still flushed once at end.
     if (A._lastFlushIdx === undefined) A._lastFlushIdx = 0;
-    var _flushAt = A._bboxCleared ? 5000 : 500;
+    var _flushAt = A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500;
     if (A.streamIdx - A._lastFlushIdx >= _flushAt && A.streamIdx < A.streamQueue.length) {
-      A._flushInstanced();
-      if (!A._bboxCleared) A._bboxCleared = true;  // §S260c: switch to 5000 after first flush
-      A._lastFlushIdx = A.streamIdx;
-      // §S276: log first flush + every 50K only — suppress intermediate spam
-      if (A.streamIdx <= _flushAt + 1 || A.streamIdx % 50000 < _flushAt)
-        console.log(`[S260] §PROGRESSIVE_FLUSH at=${A.streamIdx}/${A.streamQueue.length} drawCalls=${A.scene.children.length}`);
+      // §FLUSH_OWN_FRAME (WI-8 D3): with a budget the flush waits for the next frame and runs there alone
+      if (A._sb && A._sb.budget) A._flushDue = true; else A._progressiveFlush();
     }
 
     // §S280: Streaming progress in status bar (HUD hidden)
@@ -2826,6 +2831,68 @@ function setupStreaming(A) {
     // Legacy HUD writes (hidden but referenced by tests)
     var _sStr = document.getElementById('s-streamed');
     if (_sStr) _sStr.textContent = A.streamedCount.toLocaleString();
+  };
+
+  // §STREAM_BUDGET (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D2, W-STREAM-BUDGET). One animation frame of streaming:
+  // small fixed steps until the frame's budget of work is spent (Hospital measured ~230 ms of work per frame at a fixed 2,000).
+  // A flush ends the frame (it is its own spike). ?streamBudget=0 = the old one step of 2,000 a frame.
+  // STREAM_FLUSH_EVERY = 6,000: the old rule (flush when ≥ 5,000 since the last, in 2,000 steps after a first flush at 500) ALWAYS
+  // landed every 6,000 — kept exactly, so routing is identical to before at any budget.
+  A.STREAM_FLUSH_EVERY = 6000;
+  A.STREAM_STEP = 250;
+  // The progressive flush (moved out of _streamStep unchanged). Its own cost goes to §STREAM_BUDGET flushMs.
+  A._progressiveFlush = function() {
+    var _flushAt = A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500, _f0 = performance.now();
+    A._flushInstanced();
+    A._sbLastFlushMs = performance.now() - _f0;
+    if (A._sb) A._sb.flushOwn.push(A._sbLastFlushMs);
+    if (!A._bboxCleared) A._bboxCleared = true;  // §S260c: switch to STREAM_FLUSH_EVERY after first flush
+    A._lastFlushIdx = A.streamIdx;
+    // §S276: log first flush + every 50K only — suppress intermediate spam
+    if (A.streamIdx <= _flushAt + 1 || A.streamIdx % 50000 < _flushAt)
+      console.log(`[S260] §PROGRESSIVE_FLUSH at=${A.streamIdx}/${A.streamQueue.length} drawCalls=${A.scene.children.length}`);
+  };
+  A.streamTick = function() {
+    if (!A.streaming || A._streamPaused) return A._streamStep(2000);
+    if (A.streamIdx === 0 || !A._sb) { A._sb = { t0: performance.now(), budget: A._streamBudgetMs(), work: [], batches: [], flush: [], flushOwn: [] }; A._flushDue = false; }
+    var sb = A._sb, t0 = performance.now(), n0 = A.streamIdx, steps = 0;
+    A._sbLastFlushMs = 0;
+    // §FLUSH_OWN_FRAME (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D3): a due flush is this frame's only work
+    // (Hospital: the flush 63–108 ms, but the frame that flushed was up to 328 ms with the steps before it).
+    if (A._flushDue) { A._flushDue = false; A._progressiveFlush(); sb.flush.push(performance.now() - t0); return; }
+    if (!sb.budget) A._streamStep(2000);
+    else {
+      // at least one step; then another only if the last step's cost says it still fits in the budget
+      var s0, last = 0;
+      do { s0 = performance.now(); A._streamStep(A.STREAM_STEP); steps++; last = performance.now() - s0; }
+      while (A.streaming && !A._streamPaused && A.streamIdx < A.streamQueue.length && !A._sbLastFlushMs && !A._flushDue && performance.now() - t0 + last <= sb.budget);
+    }
+    A._streamBudgetRecord(A.streamIdx - n0, performance.now() - t0, A._sbLastFlushMs);
+  };
+
+  // §STREAM_BUDGET — budget in ms of stream work per frame (paint excluded). ?streamBudget=0 = the old fixed 2,000 batch.
+  A._streamBudgetMs = function() {
+    var q = new URLSearchParams(location.search).get('streamBudget');
+    var v = q == null || q === '' ? 50 : Number(q);
+    return isFinite(v) && v >= 0 ? v : 50;
+  };
+  // One frame done. A frame that flushed is reported apart (its spike is the flush's, WI-8 D3).
+  A._streamBudgetRecord = function(n, tickMs, flushMs) {
+    var sb = A._sb; if (!sb || !n) return;
+    if (flushMs) sb.flush.push(tickMs); else { sb.work.push(tickMs); sb.batches.push(n); }
+  };
+  // Stream end: the shipped witness line. tickMs = work ticks without a flush (flush frames are reported apart).
+  A._streamBudgetLog = function() {
+    var sb = A._sb; if (!sb) return;
+    var q = function(a, f) { if (!a.length) return 0; var s = a.slice().sort(function(x, y) { return x - y; }); return s[Math.min(s.length - 1, Math.floor(f * s.length))]; };
+    var sum = function(a) { return a.reduce(function(x, y) { return x + y; }, 0); };
+    console.log('§STREAM_BUDGET budgetMs=' + sb.budget + ' frames=' + (sb.work.length + sb.flush.length) + ' workFrames=' + sb.work.length +
+      ' elements=' + A.streamedCount + ' batch p50=' + q(sb.batches, 0.5) +
+      ' step=' + A.STREAM_STEP + ' tickMs p50=' + q(sb.work, 0.5).toFixed(1) + ' p90=' + q(sb.work, 0.9).toFixed(1) + ' max=' + Math.max.apply(null, sb.work.concat([0])).toFixed(1) +
+      ' flushFrameMs sum=' + sum(sb.flush).toFixed(0) + ' max=' + Math.max.apply(null, sb.flush.concat([0])).toFixed(1) + ' n=' + sb.flush.length +
+      ' flushMs max=' + Math.max.apply(null, sb.flushOwn.concat([0])).toFixed(1) +
+      ' streamMs=' + (performance.now() - sb.t0).toFixed(0) + (sb.work.length < 10 ? ' INCONCLUSIVE(<10 work frames)' : ''));
+    A._sb = null;
   };
 
   // ── S231+S232+S260: Flush pending → BatchedMesh (desktop single) or InstancedMesh (2+) or MergedMesh (mobile) ──
