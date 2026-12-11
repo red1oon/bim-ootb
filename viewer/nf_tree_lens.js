@@ -747,7 +747,7 @@
       // center_x/y behaviour, unchanged. See common/door_real_position.js for the fallback contract.
       var doorRealXY = null;
       if (window.DoorRealPosition && A.db) {
-        try { doorRealXY = window.DoorRealPosition.resolveDoorRealXY(A.db, A.libDb || A.db); }
+        try { doorRealXY = A.doorRealXY ? A.doorRealXY() : window.DoorRealPosition.resolveDoorRealXY(A.db, A.libDb || A.db); }   // §GEO_DB one accessor
         catch (e) { console.warn('[RP-PATH] §DOOR_REAL_AABB_ERR ' + (e && e.message)); doorRealXY = null; }
       }
       var g = RG.buildGraph(A.dbQuery, { log: function(m) { console.log('[RP-PATH] ' + m); }, doorRealXY: doorRealXY });

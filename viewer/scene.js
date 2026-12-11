@@ -777,8 +777,10 @@ async function setupScene(A) {
         });
       };
       const cached = await get(key);
-      if (cached) return cached;
-      return (key !== url) ? await get(url) : null;   // legacy raw-url entry, pre-fix profiles
+      if (cached) { (A._cachedOk || (A._cachedOk = {}))[url] = true; return cached; }   // §GEO_DB: re-open can be local
+      var legacy = (key !== url) ? await get(url) : null;   // legacy raw-url entry, pre-fix profiles
+      if (legacy) (A._cachedOk || (A._cachedOk = {}))[url] = true;
+      return legacy;
     } catch(e) { return null; }
   };
 
@@ -1051,6 +1053,7 @@ async function setupScene(A) {
     }
     // §LIGHT_FIELD_DB S5: pack + gzip the light field first (async, ~1-2 s on Hospital); _exportBuildingDb writes it synchronously
     if (window.LightZones && window.LightZones.dbPack) { try { await window.LightZones.dbPack(A); } catch (eLF) { console.warn('§LIGHT_FIELD_DB pack failed: ' + eLF.message); } }
+    if (A.ensureLibDb) await A.ensureLibDb('save');   // §GEO_DB: the save folds the geometry tables in
     try { bytes = A._exportBuildingDb(); }
     catch (e) { if (A.status) A.status.textContent = 'Save failed: ' + e.message; console.log('§SAVE_ERR ' + e.message); return; }
     if (!bytes) { console.log('§SAVE_SKIP export null'); return; }
@@ -1288,6 +1291,7 @@ async function setupScene(A) {
   };
 
   A._mergeDbIntoScene = async function(fileName, bytes) {
+    if (A.ensureLibDb) await A.ensureLibDb('merge');   // §GEO_DB
     var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
     var SQL = A._SQL || A.citySQL || A._citySQL;
     if (!SQL) { console.log('§MERGE_FAIL reason=no_sql_factory'); if (A.status) A.status.textContent = 'Merge failed — sql.js not ready'; return false; }
@@ -1411,6 +1415,7 @@ async function setupScene(A) {
   // logic as _mergeDbIntoScene line-for-line, just META_TABLES read from srcMeta and GEO_TABLES from
   // srcGeo instead of one shared src — _mergeTable/_georefPin are already source-agnostic, reused as-is.
   A._mergeSplitDbIntoScene = async function(fileName, metaBytes, geoBytes) {
+    if (A.ensureLibDb) await A.ensureLibDb('merge');   // §GEO_DB
     var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
     var SQL = A._SQL || A.citySQL || A._citySQL;
     if (!SQL) { console.log('§MERGE_SPLIT_FAIL reason=no_sql_factory'); if (A.status) A.status.textContent = 'Merge failed — sql.js not ready'; return false; }
@@ -1927,7 +1932,7 @@ async function setupScene(A) {
               tx.objectStore('revalidation').put({ etag: resp.headers.get('ETag') || null, contentLength: resp.headers.get('Content-Length') || null }, key);
             }
             const req = tx.objectStore(A.CACHE_STORE).put(buf, key);
-            req.onsuccess = function() { _writeOk = true; console.log(`[S203] §CACHE_WRITE_OK url=${url.split('/').pop()} size=${(buf.byteLength/1024/1024).toFixed(1)}MB`); };
+            req.onsuccess = function() { _writeOk = true; (A._cachedOk || (A._cachedOk = {}))[url] = true; console.log(`[S203] §CACHE_WRITE_OK url=${url.split('/').pop()} size=${(buf.byteLength/1024/1024).toFixed(1)}MB`); };
             req.onerror = function() {
               console.warn(`[S203] §CACHE_WRITE_ERR url=${url.split('/').pop()} err=${req.error}`);
             };

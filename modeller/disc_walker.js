@@ -612,6 +612,19 @@
     if (keep.length < all.length) console.log(TAG + ' §DW-SPACE-ONE-ROOM disc=' + disc + ' rows=' + all.length + ' rooms=' + keep.length + ' (the same room in several federated models is served once)');
     return keep;
   }
+  // §L66 (prompts/DXF2BIM_MODELLER_LANE.md): a device the drawing already shows is not placed again. The pairs (device_id -> drawn IFC class + PredefinedType)
+  // are rules data (rule_device_drawn, patches/<rules>.sql); the drawn elements are the building DB's own rows (elements_meta + element_predefined_type, the
+  // extractor's §ELEMENT_PREDEFINED). -> { map: {device: {'Class|TYPE': 1}}, rows: [{g, k, x, y, z, used}] } or { none: why }
+  function _drawnCounts(disc, schedDb, bdb) {
+    var prim = _dbFor(disc), rdb = _hasTable(schedDb, 'rule_device_drawn') ? schedDb : (prim && _hasTable(prim, 'rule_device_drawn') ? prim : null);
+    if (!rdb) return { none: 'no rule_device_drawn in the rules DB' };
+    if (!_hasTable(bdb, 'element_predefined_type')) return { none: 'the building DB states no PredefinedType (no element_predefined_type)' };
+    var map = {}; _rows(rdb, 'SELECT device_id d, ifc_class c, predefined_type p FROM rule_device_drawn').forEach(function (r) { (map[r.d] = map[r.d] || {})[r.c + '|' + String(r.p).toUpperCase()] = 1; });
+    var pos = _hasTable(bdb, 'element_world_bbox') ? 'b.minZ z, (b.minX + b.maxX) / 2 x, (b.minY + b.maxY) / 2 y FROM element_predefined_type t JOIN elements_meta m ON m.guid = t.guid JOIN element_world_bbox b ON b.guid = t.guid'
+      : 't2.center_z z, t2.center_x x, t2.center_y y FROM element_predefined_type t JOIN elements_meta m ON m.guid = t.guid JOIN element_transforms t2 ON t2.guid = t.guid';
+    var rows = _rows(bdb, 'SELECT t.guid g, m.ifc_class c, t.predefined_type p, ' + pos).map(function (r) { return { g: r.g, k: r.c + '|' + String(r.p).toUpperCase(), x: r.x, y: r.y, z: r.z, used: false }; });
+    return { map: map, rows: rows };
+  }
   function placeSchedule(disc, bdb, opts) {
     opts = opts || {};
     var schedDb = _schedDbFor(disc), fromSource = schedDb !== _dbFor(disc);
@@ -628,6 +641,8 @@
     // real cross-space overlaps.
     var avoidAll = opts.avoid || [];
     var out = [], refused = {}, skipped = [], used = 0, typed = { exact: 0, alias: 0, word: 0, geometry: 0, none: 0, ambiguous: 0, typedNoSchedule: 0 }, served = [];
+    var DR = _drawnCounts(disc, schedDb, bdb), drawnN = 0;   // §L66
+    if (DR.none) console.log(TAG + ' §SCHED-DRAWN none disc=' + disc + ' (' + DR.none + ')');
     var schedYawN = 0, schedYawMeshN = 0;             // §SCHED-YAW: wall-anchored devices given a mesh-frame yaw (of which: frame measured off the mesh)
     all.forEach(function (sp) {
       var stype = _spaceTypeFor(disc, sp);
@@ -643,6 +658,12 @@
       var spaceStart = out.length;                    // §W7-COLLISION: this space's own placements
       sched.forEach(function (e) {
         var qty = _resolveQty(orderQty, e, area);
+        if (qty > 0 && DR.map && DR.map[e.device_id]) {   // §L66 the drawn ones in this room count as placed, each once
+          var want = DR.map[e.device_id], got = DR.rows.filter(function (r) { return !r.used && want[r.k] && r.x >= sp.x0 && r.x <= sp.x1 && r.y >= sp.y0 && r.y <= sp.y1 && r.z >= sp.z0 - 0.1 && r.z < sp.z1; }).slice(0, qty);
+          if (got.length) { got.forEach(function (r) { r.used = true; }); drawnN += got.length;
+            console.log(TAG + ' §SCHED-DRAWN disc=' + disc + ' device=' + e.device_id + ' space=' + sp.label + ' drawn=' + got.length + ' qty ' + qty + '->' + (qty - got.length) + ' [' + got.map(function (r) { return r.k; }).join(',') + ']');
+            qty -= got.length; }
+        }
         if (qty <= 0) return;
         if (!e.geometry_hash) {                       // LOD400 LAW: no real mesh → REFUSE
           refused[e.device_id] = (refused[e.device_id] || 0) + qty;
@@ -746,6 +767,7 @@
         }
       });
     });
+    if (DR.map) console.log(TAG + ' §SCHED-DRAWN-TOTAL disc=' + disc + ' counted=' + drawnN + ' of drawn mapped rows=' + DR.rows.filter(function (r) { return Object.keys(DR.map).some(function (d) { return DR.map[d][r.k]; }); }).length + ' (a device the drawing shows is not placed again)');
     if (schedYawN) console.log(TAG + ' §SCHED-YAW disc=' + disc + ' wallAnchored=' + schedYawN + ' meshFrameMeasured=' + schedYawMeshN +
       ' ruleDims=' + (schedYawN - schedYawMeshN) + ' (facing → mesh-frame yaw; every consumer reads placement.yaw)');
     console.log(TAG + ' §DW-SPACE-TYPE disc=' + disc + ' spaces=' + all.length + ' exact=' + typed.exact + ' alias=' + typed.alias + ' word=' + typed.word + ' geometry=' + typed.geometry +
