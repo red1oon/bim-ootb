@@ -1324,9 +1324,21 @@ function _desk(i) {
 </script>
 <script>
 if('serviceWorker' in navigator){
+  var _swReg=null,_swLastCheck=0;
   navigator.serviceWorker.register('sw.js?v=538')
-    .then(function(r){console.log('§SW_REG scope='+r.scope)})
+    .then(function(r){_swReg=r;console.log('§SW_REG scope='+r.scope)})
     .catch(function(e){console.warn('§SW_REG_FAIL',e)});
+  // §SW_RESUME_CHECK (bim-compiler prompts/GLASSBOWL_SWUPDATE.md): the browser checks sw.js only on a navigation; a phone mostly
+  // RESUMES a tab, so it never saw a new build. Check on visible / online / every 30 min; the toast below does the rest.
+  function _swCheck(why){
+    if(!_swReg||Date.now()-_swLastCheck<60000)return;
+    _swLastCheck=Date.now();
+    _swReg.update().then(function(){console.log('§SW_UPDATE_CHECK why='+why+' waiting='+!!_swReg.waiting+' installing='+!!_swReg.installing)})
+      .catch(function(e){console.log('§SW_UPDATE_CHECK_FAIL why='+why+' '+(e&&e.message||e))});
+  }
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')_swCheck('visible')});
+  window.addEventListener('online',function(){_swCheck('online')});
+  setInterval(function(){if(document.visibilityState==='visible')_swCheck('timer')},1800000);
   // §BUILD_VERSION_STAMP: log the ACTIVE (controlling) service worker's CACHE_VERSION at page
   // onset — a one-line answer to "is this tab running the latest deploy" without hunting for a
   // later feature-specific log line. No controller yet = this load isn't SW-controlled (first
