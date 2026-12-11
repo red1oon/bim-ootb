@@ -20,8 +20,34 @@ let _wasmBytes = null;   // pre-fetched bytes handed in by the host (preload) �
 // art (Pro/E, SolidWorks); the patent-sensitive surface is cloud branch&merge, NOT this (card §6 — build freely).
 const shapeCache = new Map();   // op_hash -> occt shape (persists across folds; cache owns it → never released mid-fold)
 const meshCache = new Map();    // op_hash -> tessellated mesh payload (skip re-tessellation of unchanged features)
-let _stats = { rebuilt: 0, hits: 0, tess: 0, tessHits: 0 };
-function clearCache(kernel) { for (const s of shapeCache.values()) { try { kernel.release(s); } catch (e) { } } shapeCache.clear(); meshCache.clear(); }
+// §SEED-CACHE (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §3.5 F0c-a — Witness: W-FOLD-INCR-PARITY / §AF-REFOLD-FULL-WARM): a promoted
+// insert's seed solid (box or per-layer sewn) keyed by its CONTENT (fid + the corners / the positions, indices and ranges actually sent),
+// so an unchanged seed is built once, not re-sewn on every fold (Duplex: 18 layered hosts, ~1.4 s per warm fold). Before this, each
+// fold built every seed again and never released it (not in shapeCache, dropped when a cached cut replaced it: a per-fold leak). The
+// cache owns the seeds exactly like shapeCache owns shapes: never released mid-fold, released only by clearCache.
+const seedCache = new Map();    // content key -> occt seed solid
+const gtrsfKeep = [];           // §GTRSF-COPY: deep copies a cached GTrsf result aliases (released with the cache)
+let _stats = { rebuilt: 0, hits: 0, tess: 0, tessHits: 0, seedBuilt: 0, seedHits: 0 };
+function clearCache(kernel) {
+  for (const s of shapeCache.values()) { try { kernel.release(s); } catch (e) { } }
+  for (const s of seedCache.values()) { try { kernel.release(s); } catch (e) { } }
+  for (const s of gtrsfKeep) { try { kernel.release(s); } catch (e) { } }
+  shapeCache.clear(); meshCache.clear(); seedCache.clear(); gtrsfKeep.length = 0;
+}
+// content hash of a typed array (or plain number array) — two independent 32-bit mixes over its bytes + its length; deterministic, no I/O
+function _contentHash(a) {
+  if (!a) return '0';
+  const v = ArrayBuffer.isView(a) ? a : Float64Array.from(a);
+  const aligned = (v.byteOffset & 3) === 0 && (v.byteLength & 3) === 0;
+  const u = aligned ? new Uint32Array(v.buffer, v.byteOffset, v.byteLength >> 2) : new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  let h1 = 0x811c9dc5, h2 = 0x9747b28c;
+  for (let i = 0; i < u.length; i++) {
+    const x = u[i];
+    h1 ^= x; h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ x, 0x5bd1e995) >>> 0; h2 ^= h2 >>> 15;
+  }
+  return u.length + '.' + h1.toString(36) + '.' + h2.toString(36);
+}
 function getKernel() {
   // With host-supplied bytes, init from them; else OcctKernel.init() auto-locates the co-located wasm.
   if (!kernelPromise) kernelPromise = OcctKernel.init(_wasmBytes ? { wasm: _wasmBytes } : undefined);
@@ -339,7 +365,28 @@ function faceMidpoints(kernel, solid) {
 // `hash` (op_hash that produced the current shape) keys the mesh cache. Cached shapes/inputs are NEVER released
 // here — the cache owns them (released only by clearCache). Only LOCAL intermediates (void box, edge subshapes)
 // are released. A cache MISS rebuilds via occt (and counts); a HIT skips occt entirely.
-function buildSolids(kernel, ops, seedBoxes, seedLayers) {
+// §CUT-MOVE-KEY: feature → key suffix, from the ACTIVE cut-move/resize overrides of THIS fold. The per-feature signature is
+// cut_move.js netOverrides over that feature's own cuts (+ every override row), so the ONE definition of an override and of
+// its signature format is reused verbatim. `drop` (RED control only, W-FOLD-INCR-PARITY): a feature id whose suffix is
+// ignored, making its moved cuts hit stale keys — the witness must then FAIL parity.
+function _cutMoveSuffixes(ops, drop) {
+  const net = CutMove.netOverrides(ops), out = new Map(); out.net = net;
+  if (!net.sig) return out;                                     // no override in play → no suffix anywhere (keys as before)
+  const parentOfCut = new Map(), overrides = [];
+  for (const o of ops) {
+    if (o.op_type === 'GEOM_CUT') { const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {}); parentOfCut.set(String(o.id), o.parent != null ? o.parent : P.parent); }
+    else if (o.op_type === 'GEOM_CUT_MOVE' || o.op_type === 'GEOM_CUT_RESIZE') overrides.push(o);
+  }
+  const parents = new Set();
+  for (const cid of Object.keys(net.byCut)) { const p = parentOfCut.get(cid); if (p != null) parents.add(String(p)); }
+  for (const p of parents) {
+    const mine = ops.filter(o => o.op_type === 'GEOM_CUT' && String(parentOfCut.get(String(o.id))) === p).concat(overrides);
+    const sig = CutMove.netOverrides(mine).sig;
+    if (sig && !(drop != null && String(drop) === p)) out.set(p, CutMove.keySuffix(sig));
+  }
+  return out;
+}
+function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop) {
   const solids = new Map();
   // §CUT-ON-ARC (W-E2E-CUT): a seeded ARC wall is a baked GEOM_INSERT mesh, not a worker B-rep — so a GEOM_CUT/
   // GEOM_FILLET on it had no parent solid to subtract from (threw "parent not found"). The host PROMOTES a box-like
@@ -351,8 +398,11 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers) {
   if (seedBoxes) {
     for (const fid in seedBoxes) {
       const b = seedBoxes[fid]; const v = (a) => ({ x: a[0], y: a[1], z: a[2] });
-      const box = kernel.makeBoxFromCorners(v(b.c1), v(b.c2));
-      solids.set(+fid, { shape: box, hash: 'seedbox:' + fid + ':' + b.c1.join(',') + ':' + b.c2.join(',') });
+      const skey = 'seedbox:' + fid + ':' + b.c1.join(',') + ':' + b.c2.join(',');   // §SEED-CACHE: the corners ARE the content
+      let box = seedCache.get(skey);
+      if (box) _stats.seedHits++;
+      else { box = kernel.makeBoxFromCorners(v(b.c1), v(b.c2)); seedCache.set(skey, box); _stats.seedBuilt++; }
+      solids.set(+fid, { shape: box, hash: skey });
     }
   }
   // §LAYER-SOLID-SEED — Implementing CUT_GATE_CSG_SPEC.md §THE CALL — Witness: W-LAYER-SOLID-SEED /
@@ -369,6 +419,11 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers) {
     for (const fid in seedLayers) {
       const sl = seedLayers[fid];
       const pos = sl.positions, idx = sl.indices, ranges = sl.layers || [];
+      // §SEED-CACHE: keyed by what was actually sent — fid, range count, and a content hash of positions / indices / ranges
+      const skey = 'seedlayers:' + fid + ':' + ranges.length + ':' + _contentHash(pos) + ':' + _contentHash(idx) + ':' +
+        _contentHash(Float64Array.from(ranges.flatMap(r => [r.start, r.count])));
+      const hit = seedCache.get(skey);
+      if (hit) { _stats.seedHits++; solids.set(+fid, { shape: hit, hash: skey }); continue; }
       const layerSolids = [];
       let ok = true;
       for (const lr of ranges) {
@@ -398,20 +453,27 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers) {
         combined = kernel.fuseAll(layerSolids);
         layerSolids.forEach(s => { try { kernel.release(s); } catch (e) { } });
       }
-      solids.set(+fid, { shape: combined, hash: 'seedlayers:' + fid + ':' + ranges.length });
+      seedCache.set(skey, combined); _stats.seedBuilt++;   // §SEED-CACHE: the cache owns it from here (released only by clearCache)
+      solids.set(+fid, { shape: combined, hash: skey });
     }
   }
   // §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md §2 — Witness: W-CUT-MOVE): a GEOM_CUT_MOVE {cutId, dx,dy,dz} is a pure
   // FOLD OVERRIDE of an EARLIER GEOM_CUT's void (the signed row is never rewritten). Pre-scan THIS fold's rows → net
   // shift per cutId (cut_move.js netShifts — rows naming a cut that is not active here are ignored, tolerant like
   // GEOM_MOVE on a missing parent); the GEOM_CUT branch below subtracts `void + shift` at the cut's own position.
-  // CACHE: op_hash keys assume output = f(prefix); a cut-move is retroactive, so when any shift is non-zero EVERY key
-  // in this fold carries the fold's cut-move signature — one rebuild per distinct shift set, and a scrub/undo back to
-  // a prefix without the move hits the original (unsuffixed) keys. Zero cut-moves ⇒ keys byte-identical to before.
-  const cutMoves = CutMove.netOverrides(ops), cmKey = CutMove.keySuffix(cutMoves.sig);
+  // CACHE: op_hash keys assume output = f(prefix); a cut-move is retroactive, so a key whose output contains a moved cut
+  // carries that cut's override signature — one rebuild per distinct shift set, and a scrub/undo back to a prefix without
+  // the move hits the original (unsuffixed) keys. Zero cut-moves ⇒ keys byte-identical to before.
+  // §CUT-MOVE-KEY (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §3.5 F0c-b — Witness: W-FOLD-INCR-PARITY RED control): the suffix is
+  // per FEATURE, not per fold. A moved void changes only the solid of its cut's parent (and what is derived from that solid:
+  // later ops on the same feature, GEOM_ARRAY clones of it), so only keys writing THAT feature carry the overrides of the
+  // cuts on it. Before, one cut-move anywhere re-keyed every cut in the building (Duplex slide ~5.5 s, every wall re-cut).
+  const cmSuf = _cutMoveSuffixes(ops, cmKeyDrop), sufOf = (fid) => cmSuf.get(String(fid)) || '';
+  const cutMoves = cmSuf.net;
   for (const op of ops) {
     const P = typeof op.parameters === 'string' ? JSON.parse(op.parameters) : op.parameters;
-    const key = (op.op_hash || ('nohash:' + op.id)) + cmKey;    // op_hash = unique per immutable prefix → the cache key (+ §CUT-MOVE suffix)
+    const key0 = op.op_hash || ('nohash:' + op.id);              // op_hash = unique per immutable prefix → the cache key
+    const key = key0 + sufOf(op.parent);                          // (+ §CUT-MOVE-KEY suffix of the feature this row writes)
     if (op.op_type === 'GEOM_CUT') {
       const pe = solids.get(op.parent); if (!pe) throw new Error('GEOM_CUT parent ' + op.parent + ' not found');
       if (shapeCache.has(key)) { _stats.hits++; solids.set(op.parent, { shape: shapeCache.get(key), hash: key }); continue; }
@@ -555,7 +617,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers) {
     } else if (op.op_type === 'GEOM_GRID_MOVE') {     // one op recomposes N features → cache per (op_hash, featureId)
       for (const c of (P.commands || [])) {
         const pe = solids.get(c.featureId); if (!pe) continue;
-        const ckey = key + ':' + c.featureId;
+        const ckey = key0 + sufOf(c.featureId) + ':' + c.featureId;   // §CUT-MOVE-KEY: the suffix of the feature this command writes
         if (shapeCache.has(ckey)) { _stats.hits++; solids.set(c.featureId, { shape: shapeCache.get(ckey), hash: ckey }); continue; }
         _stats.rebuilt++;
         let out;
@@ -610,7 +672,14 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers) {
               : c.axis === 'y' ? [1, 0, 0, 0, 0, f, 0, tx, 0, 0, 1, 0]
               :                  [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, f, tx];
           }
-          if (!tilted) out = kernel.generalTransform(pe.shape, M);  // gp_GTrsf supports non-uniform scale (input cached → NOT released)
+          // §GTRSF-COPY (found by W-E2E-CUT-MOVE M5 on this change, reproduced in node): generalTransform is Copy=false, so a non-uniform
+          // GTrsf of a shape whose faces already carry a triangulation (any cached shape that was tessellated in an earlier fold, or that
+          // shares faces with one — a cut shares its parent's untouched faces) tessellates to the STALE pre-scale triangulation (a 4 m
+          // wall cut at x∈[1.2,2.8], scaled ×1.25: hole read x∈[0,5] instead of [1.5,3.5]). A deep copy first (BRepBuilderAPI_Copy: fresh
+          // geometry, no triangulation) gives the right result. On main this was masked whenever a cut-move re-keyed (rebuilt) the whole
+          // fold; a scale of a previously-tessellated solid without one was already exposed. The copy is kept alive (the GTrsf result
+          // aliases it) and released with the cache.
+          if (!tilted) { const cp = kernel.copy(pe.shape); gtrsfKeep.push(cp); out = kernel.generalTransform(cp, M); }   // gp_GTrsf supports non-uniform scale (input cached → NOT released)
         }
         shapeCache.set(ckey, out); solids.set(c.featureId, { shape: out, hash: ckey });
       }
@@ -626,7 +695,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers) {
       for (const m of (P.members || [])) {
         if (!m || m.featureId == null) continue;
         const pe = solids.get(m.featureId); if (!pe) continue;
-        const ckey = key + ':' + m.featureId;
+        const ckey = key0 + sufOf(m.featureId) + ':' + m.featureId;   // §CUT-MOVE-KEY: per member
         if (shapeCache.has(ckey)) { _stats.hits++; solids.set(m.featureId, { shape: shapeCache.get(ckey), hash: ckey }); continue; }
         _stats.rebuilt++;
         const out = kernel.translate(pe.shape, dx, dy, dz);   // SAME primitive as GEOM_MOVE / GRID_MOVE TRANSLATE
@@ -652,6 +721,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers) {
       for (let i = 0; i < count; i++) {
         const ikey = key + ':a' + i;              // op_hash-derived → same free incremental-regen-cache discipline
         const fid = 'arr:' + op.id + ':' + i;
+        if (sufOf(op.parent)) cmSuf.set(fid, sufOf(op.parent) + sufOf(fid));   // §CUT-MOVE-KEY: a clone carries its template's moved cuts
         if (shapeCache.has(ikey)) { _stats.hits++; solids.set(fid, { shape: shapeCache.get(ikey), hash: ikey }); continue; }
         _stats.rebuilt++;
         let base;
@@ -696,22 +766,24 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers) {
       // GTransform / bake primitive in lib/kernel — a separate effort, not a polish leg. So GEOM_SCALE on a worker
       // solid is a TOLERANT NO-OP here until that lands (the gizmo never emits it for solids). RESUME_MODELLER_POLISH.md #3b.
     } else {                                           // LEAF feature (extrude/poly/sweep/opening)
-      if (shapeCache.has(key)) { _stats.hits++; solids.set(op.id, { shape: shapeCache.get(key), hash: key }); continue; }
+      // §CUT-MOVE-KEY: a leaf is built from its own row alone (no parent, no cut can precede it) → no suffix
+      if (shapeCache.has(key0)) { _stats.hits++; solids.set(op.id, { shape: shapeCache.get(key0), hash: key0 }); continue; }
       _stats.rebuilt++;
       const shape = applyFeature(kernel, op);
-      shapeCache.set(key, shape); solids.set(op.id, { shape, hash: key });
+      shapeCache.set(key0, shape); solids.set(op.id, { shape, hash: key0 });
     }
   }
   return solids;
 }
-function foldChain(kernel, ops, seedBoxes, seedLayers) {
-  const solids = buildSolids(kernel, ops, seedBoxes, seedLayers);
+function foldChain(kernel, ops, seedBoxes, seedLayers, cmKeyDrop) {
+  const solids = buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop);
   const meshes = [];
   for (const [fid, ent] of solids) {
     let m = meshCache.get(ent.hash);
     if (!m) { m = meshOf(kernel, ent.shape, fid); meshCache.set(ent.hash, m); _stats.tess++; } else { _stats.tessHits++; }
     // Return CLONES — the host transfers (detaches) buffers; the cached copy must stay intact for the next fold.
-    meshes.push({ featureId: fid, triangleCount: m.triangleCount,
+    // hash = the cache key of the shape this mesh shows (§FOLD-INCR-WORKER: the host keeps its mesh object when the hash is unchanged)
+    meshes.push({ featureId: fid, hash: ent.hash, triangleCount: m.triangleCount,
       positions: m.positions.slice(), normals: m.normals ? m.normals.slice() : null, indices: m.indices ? m.indices.slice() : null });
   }
   return meshes;
@@ -727,7 +799,7 @@ self.onmessage = async (e) => {
       return;
     }
     if (e.data.clearCache) {                          // host signalled a new/cleared model → drop the regen cache
-      if (kernelPromise) { const k = await getKernel(); clearCache(k); } else { shapeCache.clear(); meshCache.clear(); }
+      if (kernelPromise) { const k = await getKernel(); clearCache(k); } else { shapeCache.clear(); meshCache.clear(); seedCache.clear(); gtrsfKeep.length = 0; }
       self.postMessage({ id, ok: true, cleared: true });
       return;
     }
@@ -753,8 +825,8 @@ self.onmessage = async (e) => {
       return;
     }
     if (ops) {                                       // CHAIN fold (feature tree) -> array of meshes
-      _stats = { rebuilt: 0, hits: 0, tess: 0, tessHits: 0 };
-      const meshes = foldChain(kernel, ops, e.data.seedBoxes, e.data.seedLayers);
+      _stats = { rebuilt: 0, hits: 0, tess: 0, tessHits: 0, seedBuilt: 0, seedHits: 0 };
+      const meshes = foldChain(kernel, ops, e.data.seedBoxes, e.data.seedLayers, e.data.cmKeyDrop);
       const transfer = [];
       meshes.forEach(m => { transfer.push(m.positions.buffer); if (m.normals) transfer.push(m.normals.buffer); if (m.indices) transfer.push(m.indices.buffer); });
       self.postMessage({ id, ok: true, meshes, stats: _stats }, transfer);
