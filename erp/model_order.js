@@ -54,7 +54,7 @@
   var ORDER_DEFAULTS = { docstatus: 'DR', docaction: 'PR', deliveryrule: 'A', freightcostrule: 'I', invoicerule: 'I', paymentrule: 'P', priorityrule: '5', deliveryviarule: 'P', isdiscountprinted: 'N', isselected: 'N',
     istaxincluded: 'N', issotrx: 'Y', isdropship: 'N', sendemail: 'N', isapproved: 'N', isprinted: 'N', iscreditapproved: 'N', isdelivered: 'N', isinvoiced: 'N', istransferred: 'N', isselfservice: 'N', processed: 'N', processing: 'N', posted: 'N',
     freightamt: 0, chargeamt: 0, totallines: 0, grandtotal: 0 };
-  ML.registerModel('c_order', { initialDefaults: ORDER_DEFAULTS, initialClock: ['dateacct', 'datepromised', 'dateordered'], beforeSave: function (trx, o) {
+  ML.registerModel('c_order', { initialDefaults: ORDER_DEFAULTS, initialClock: ['dateacct', 'datepromised', 'dateordered'], beforeSave: function (trx, o, isNew) {
     if (!nz(o.c_doctype_id)) o.c_doctype_id = 0;
     if (!nz(o.m_pricelist_id)) {
       var EE = engineMod(); if (!EE || typeof EE.orderPriceListDefault !== 'function') { if (trx.say) trx.say('§MODEL-UNPORTED-DEP MOrder.beforeSave:1282-1291 needs erp_engine.orderPriceListDefault, not loaded on this host'); return null; }
@@ -63,6 +63,14 @@
       if (!r.ok) return r.msg;
       var pl = trx.get('m_pricelist', r.m_pricelist_id);
       o.m_pricelist_id = r.m_pricelist_id; if (pl) { o.c_currency_id = pl.c_currency_id; o.istaxincluded = pl.istaxincluded; }
+    }
+    // §G6-a (bim-compiler prompts/SQLiteIDEMPIERE.md): MOrder.beforeSave(new) :1183-1328 runs on EVERY save of a new order, as legacy's PO.save does — not only in the processes that called the helper.
+    //   One implementation (S.MOrder_beforeSaveNew); context = the session's, the source model_pa.js ctxFor uses. A rule it throws refuses the save.
+    if (isNew && typeof PXO !== 'undefined' && PXO && typeof PXO.MOrder_beforeSaveNew === 'function') {
+      var AC = (typeof module !== 'undefined' && module.exports) ? require('./ad_callout.js') : (typeof window !== 'undefined' ? window : globalThis).AdCallout, ctx = null;
+      try { ctx = AC && AC.sessionContext && trx.env && trx.env.client != null ? AC.sessionContext(trx.env) : null; } catch (x) { ctx = null; }
+      var view = { get: function (k) { return o[k]; }, set: function (k, v) { o[k] = v; return view; }, setID: function (k, v) { if (v != null && Number(v) > 0) o[k] = v; return view; } };
+      try { PXO.MOrder_beforeSaveNew(trx, view, ctx); } catch (e) { return String(e && e.message || e); }
     }
     return null;
   } });
