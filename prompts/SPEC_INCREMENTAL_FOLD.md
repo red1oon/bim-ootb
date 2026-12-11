@@ -166,5 +166,73 @@ change; memory and render structure are the perf lane's (`BROWSER_SCALE_GROWTH.m
 proposal, not built here.
 
 **Recommendation:** A now; B with `fills-opening` first, after A's parity witness is green; C handed to the perf lane.
-**⛔ Owner question (B):** should relations be stored as link rows (host moves, its doors follow, computed on screen)
-instead of rider rows written at each edit?
+**✅ Owner ruled (B), 2026-12-11: "should be".** Relations are stored as links; positions of linked elements are derived on
+screen. Spec: §5.
+
+## §5 B — Relations as data, rides derived by the fold (owner ruled 2026-12-11: "should be"). SPEC, not built.
+### §5.1 What exists today (read from bim-ootb main)
+- **The relations are already data, but outside the op log.** `rel_fills_host` in the building DB (opening, host,
+  filling; extracted from the IFC) is read by `cross_edges.js` (`deriveAll`, ~L347) into `window.swXEdges.fills`
+  (`str_walker_outliner.js` ~L583), keyed by GUID and bridged to featureIds by `__arcFidByGuid`.
+- **At each edit, a rule turns relations into rider rows:**
+  | gesture | rider rows written | code |
+  |---|---|---|
+  | move a host (gizmo, nudge) | one `GEOM_MOVE induced:'hosted-by'` per filling (`SdgCascade.ridersFor`, one hop) | `modeller.html` commitMove |
+  | orange auto-heal of a host | one `GEOM_MOVE induced:'sdg-autoheal-ride'` per filling | `modeller.html` `_healOps` |
+  | slide a door/window along its wall | `GEOM_MOVE induced:'fills-opening'` for its opening element + one `GEOM_CUT_MOVE` per tied cut | `bonsai_itemdrag.js` resolveDrop |
+  | grid stretch / block shift | rider featureIds inside the GRID_MOVE `commands` | `modeller.html` commitGridMove |
+  | paste / copy-into-wall | copies' fills edges appended to `swXEdges.fills` **in memory only** | `modeller.html` `_publishCopies` |
+- Consequences: a host edit writes 1 + k rows; the relation that caused them is not in the log; a relation the USER made
+  (a pasted door in a pasted wall, a copy-into-wall) lives only in page memory. Whether a reload restores it is not
+  proven by any witness today: §5.5 L5 measures it.
+
+### §5.2 The relation index (one owner)
+`Bonsai.relations`: one deterministic index built from two sources, in this order of trust:
+1. **Extracted** relations: `rel_fills_host` (read-only; the IFC's own words, non-invent).
+2. **Link rows** in the signed log (§5.3), applied in id order over (1); the latest active row for a child wins.
+It answers `hostOf(fid)`, `childrenOf(fid)`, `kind(child)`. It is rebuilt only when a link row or the extracted set
+changes, and it is the ONE place every consumer asks (the cascade, the gate's `_gateRel`, the touch sets of §3.1, the
+slide). `SdgCascade.ridersFor` becomes a reader of it, not a second source.
+
+### §5.3 New rows
+- `GEOM_LINK {child, host, kind, via?}`: kind `fills-opening` first (door/window ↔ wall; `via` = the opening's cut
+  id when the hole is a GEOM_CUT). Written by: copy-into-wall, paste of a hosted pair, and a re-host (a door dragged into
+  a different wall, when that gesture exists). Never written for relations the extraction already states.
+- `GEOM_UNLINK {child}`: ends a link (e.g. a door deleted from its wall keeps no stale link). Undo of either row
+  restores the previous index state (the row is simply inactive).
+- Refused at commit, logged `§LINK-REFUSE reason=…`: a link that closes a cycle (host chain revisits the child), a host
+  that is not an active feature, a kind not in the data row set of kinds.
+
+### §5.4 The derived ride (fold rule)
+- A host's transform row (GEOM_MOVE / GEOM_ROOM_MOVE member / GEOM_GRID_MOVE command) committed with `ride:'derived'`
+  propagates its delta to `childrenOf(host)` at fold time: same translation, as the rider rows do today (rigid, one hop,
+  then down the chain in host order). A cut tied to a filling (`P.slide.fillingFid`, or a link's `via`) receives the
+  filling's along-wall delta through the existing `CutMove.slideShiftM` (byte-identical to today's GEOM_CUT_MOVE rider).
+- **Backward compatibility, no migration:** a host row WITHOUT `ride:'derived'` propagates nothing. Every log written
+  before this change already carries its rider rows, so it folds exactly as today (no double move). New gestures write
+  `ride:'derived'` and no rider rows.
+- Rotation: today's rotate gesture writes no hosted-by riders; the derived ride keeps that (translation only) and logs
+  `§LINK-RIDE-SKIP kind=rotate host=<fid>` when a linked host is rotated, so the gap is visible. Rotating children about
+  the host's pivot is a named follow-up, not part of this step.
+- Touch sets (§3.1) gain: a `ride:'derived'` host row touches host + `childrenOf(host)` (transitively), read from the
+  index; a link/unlink row touches the child (and its `via` cut).
+- The planner's gate (§GATE-1) is unchanged: it checks the scene after the fold, whatever produced the positions.
+
+### §5.5 Witnesses (each names its issue; RED-first where a control exists)
+- **L1 W-LINK-RIDE-PARITY** (issue: "a derived ride may land doors where rider rows did not"): Duplex, all 18 hosts of its
+  36 openings, each moved by a real gizmo gesture: door/window/opening positions and the hole (ray through old/new
+  centre, as W-E2E-SLIDE-REAL E5) equal main's rider-row result to ≤1e-6 m. Rows written per host move: main 1 + k (+ cuts),
+  derived 1 (asserted, counted from the log).
+- **L2 W-LINK-OLD-LOG** (issue: "old logs double-move"): a log recorded on main with rider rows folds to the same scene
+  (per-fid position-buffer hash). RED control: a build that ignores the `ride:'derived'` gate must FAIL this.
+- **L3 undo/redo:** one Ctrl+Z of a derived host move restores host + every child (≤1e-6); Ctrl+Y re-applies.
+- **L4 copy-into-wall:** writes exactly one `GEOM_LINK`; moving the target wall carries the copy and its hole.
+- **L5 reload:** after a reload, L4's wall still carries its copy (today's in-memory `_publishCopies` edges: measured
+  first on main, reported as found; the link row must make it pass).
+- **L6 cycle:** a link closing a loop is refused (`§LINK-REFUSE reason=cycle`), nothing committed.
+- **L7 gate unchanged:** W-SDG-GATE / W-E2E-GESTURE-UNDO stay green.
+
+### §5.6 Build order (after §3's parity witness is green)
+1. `Bonsai.relations` index over the extracted set only + `SdgCascade.ridersFor` reading it (no behaviour change; L7 green).
+2. `ride:'derived'` on host moves + the fold rule + L1/L2/L3.  3. `GEOM_LINK`/`GEOM_UNLINK` + copy-into-wall/paste + L4/L5/L6.
+4. Then the same shape for types (`GEOM_TYPE_OVERRIDE`, §4 B): a separate spec section before any code.
