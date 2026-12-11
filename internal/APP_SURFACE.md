@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4125 |
+| files scanned | 4136 |
 | distinct fields | 2126 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1787 |
 | read but never written (phantom) | 221 |
@@ -252,14 +252,14 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | field | untied write site |
 |---|---|
 | `APP._askTalk` | `viewer/find_ask.js:549` *(as `A.`)* |
-| `APP._hereTalk` | `viewer/find_talk.js:832` *(as `A.`)* |
-| `APP._pickAnchor` | `viewer/find_talk.js:788` *(as `A.`)* |
-| `APP._pickCue` | `viewer/find_talk.js:793` *(as `A.`)* |
-| `APP._pickOnScan` | `viewer/find_talk.js:837` *(as `A.`)* |
-| `APP._pickOnStep` | `viewer/find_talk.js:835` *(as `A.`)* |
+| `APP._hereTalk` | `viewer/find_talk.js:860` *(as `A.`)* |
+| `APP._pickAnchor` | `viewer/find_talk.js:800` *(as `A.`)* |
+| `APP._pickCue` | `viewer/find_talk.js:805` *(as `A.`)* |
+| `APP._pickOnScan` | `viewer/find_talk.js:865` *(as `A.`)* |
+| `APP._pickOnStep` | `viewer/find_talk.js:863` *(as `A.`)* |
 | `APP._sunCycleActive` | `viewer/tm_panel.js:453` *(as `app.`)* |
-| `APP._walkThereArrived` | `viewer/find_talk.js:834` *(as `A.`)* |
-| `APP._walkThereStep` | `viewer/find_talk.js:830` *(as `A.`)* |
+| `APP._walkThereArrived` | `viewer/find_talk.js:862` *(as `A.`)* |
+| `APP._walkThereStep` | `viewer/find_talk.js:858` *(as `A.`)* |
 | `APP.askAnswers` | `viewer/find_ask.js:459` *(as `A.`)* |
 | `APP.askBuildWorkbook` | `viewer/find_ask.js:461` *(as `A.`)* |
 | `APP.askInput` | `viewer/find_ask.js:539` *(as `A.`)* |
@@ -271,9 +271,9 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.onSectionOff` | `viewer/grid_scissors.js:525` *(as `A.`)* |
 | `APP.onSectionSliderChange` | `viewer/grid_scissors.js:524` *(as `A.`)* |
 | `APP.start` | `viewer/schedule_author.js:3169` *(as `A.`)* |
-| `APP.talkAskYesNo` | `viewer/find_talk.js:826` *(as `A.`)* |
-| `APP.talkClearYesNo` | `viewer/find_talk.js:827` *(as `A.`)* |
-| `APP.talkSay` | `viewer/find_talk.js:840` *(as `A.`)* |
+| `APP.talkAskYesNo` | `viewer/find_talk.js:854` *(as `A.`)* |
+| `APP.talkClearYesNo` | `viewer/find_talk.js:855` *(as `A.`)* |
+| `APP.talkSay` | `viewer/find_talk.js:868` *(as `A.`)* |
 
 ## All fields
 
@@ -1895,7 +1895,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.ground` | `viewer/scene.js:465` *(as `A.`)* | 1 | 175 |
 | `APP.groundIfcZ` | `viewer/tools.js:156` *(as `A.`)* | 1 | 12 |
 | `APP.guidForHit` | `viewer/hover_name.js:72` *(as `A.`)* | 1 | 4 |
-| `APP.guidMap` | `viewer/city.js:827` *(as `A.`)* | 5 | 467 |
+| `APP.guidMap` | `viewer/city.js:827` *(as `A.`)* | 5 | 469 |
 | `APP.handleMeasureClick` | `viewer/measure.js:1163` *(as `A.`)* | 1 | 2 |
 | `APP.handleMeasureDblClick` | `viewer/measure.js:1428` *(as `A.`)* | 1 | 4 |
 | `APP.handleMeasureRightClick` | `viewer/measure.js:1451` *(as `A.`)* | 1 | 4 |
@@ -2030,7 +2030,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.openCacheDB` | `viewer/scene.js:615` *(as `A.`)* | 1 | 28 |
 | `APP.openClashReply` | `viewer/clash_reply.js:228` *(as `A.`)* | 1 | 6 |
 | `APP.openExportMenu` | `viewer/export_menu.js:110` *(as `A.`)* | 1 | 7 |
-| `APP.openFindPanel` | `viewer/main.js:301` | 2 | 115 |
+| `APP.openFindPanel` | `viewer/main.js:301` | 2 | 116 |
 | `APP.openGoThere` | `viewer/go_there.js:523` *(as `A.`)* | 1 | 5 |
 | `APP.openImported` | `viewer/import.js:539` *(as `A.`)* | 1 | 13 |
 | `APP.openMissionInbox` | `viewer/mission_inbox.js:43` *(as `A.`)* | 1 | 5 |
@@ -2267,7 +2267,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.streamQueue` | `viewer/city.js:782` *(as `A.`)* | 12 | 92 |
 | `APP.streamTick` | `viewer/streaming.js:2853` *(as `A.`)* | 1 | 2 |
 | `APP.streamedCount` | `viewer/city.js:825` *(as `A.`)* | 5 | 54 |
-| `APP.streaming` | `viewer/city.js:792` *(as `A.`)* | 15 | 280 |
+| `APP.streaming` | `viewer/city.js:792` *(as `A.`)* | 15 | 281 |
 | `APP.sun` | `viewer/scene.js:220` *(as `A.`)* | 1 | 332 |
 | `APP.sunClockBoxSize` | `viewer/cpe_sun_compass.js:740` *(as `A.`)* | 1 | 2 |
 | `APP.sunClockCompositeOntoCanvas` | `viewer/cpe_sun_compass.js:746` *(as `A.`)* | 1 | 5 |
