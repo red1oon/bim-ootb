@@ -593,7 +593,7 @@
 <script src="ad_lens.js?v=c0361623"></script>
 <script src="ad_modelval.js?v=67e60f8c"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
-<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=13431325"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_dashboard_overlay.js?v=f63ef96a"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
+<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=13431325"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_dashboard_overlay.js?v=f63ef96a"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
@@ -605,7 +605,7 @@
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=0b82cc88"></script>
-<script src="ad_process.js?v=48169566"></script>
+<script src="ad_process.js?v=fb970a29"></script>
 <script src="ad_find.js?v=3926552f"></script>
 <script src="ad_recent.js?v=3e00ab6f"></script>
 <script src="ad_toolbar.js?v=d05a638a"></script>
@@ -702,8 +702,8 @@
 <!-- The ONE gesture — edit one rule → K records re-fold live, signed + reversible (docs/RULE_EDIT_SPEC.md). -->
 <script src="bigdecimal.js?v=5a328efd"></script>
 <script src="bim_orders_overlay.js?v=320422ef"></script>
-<!-- report folds for the AD_Process registered handlers (foldReceipt/foldTrialBalance) — needs BigDecimal above. -->
-<script src="report_overlay.js?v=7c4f5cf6"></script>
+<!-- report folds for the AD_Process registered handlers (foldReceipt) — needs BigDecimal above. -->
+<script src="report_overlay.js?v=4f6df81e"></script>
 <script src="rule_fold.js?v=6e33022d"></script>
 <!-- POS_ADDON_SPEC §P-1..§P-4 — the POS addon: engine verbs (UMD of bim-compiler scripts/erp_engine.js),
      the fold glue (pos_core.js, == bim-compiler build/erp source of truth), the dumb-terminal lens.
@@ -1291,6 +1291,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (window.AdMessageOverlay) { try { AdMessageOverlay.ensure(db); } catch (e) { console.log('§AD-MESSAGE ensure ERR ' + e.message); } }   // SQL_DOCTOR.md §D12.2/§D12.3: the AD_Message rows the ported screens show (outside the team base)
     if (window.AdDashboardOverlay) { try { AdDashboardOverlay.ensure(db); } catch (e) { console.log('§DASH_OVERLAY_ERR ' + e.message); } }   // W-DONATE-OUT (SHEET_FRONT_DOOR §32): the seed's Donate Home gadget made inactive by data, after the seed patch inserted it; outside the hashed patches
     if (window.AdTaxCatOverlay) { try { AdTaxCatOverlay.ensure(db); } catch (e) { console.log('§TAXCAT_OVERLAY_ERR ' + e.message); } }   // W-TAXCAT-OVERLAY (CAPEX_DASHBOARD.md §12.4)
+    if (window.AdFactDateOverlay) { try { AdFactDateOverlay.ensure(db); } catch (e) { console.log('§FACT_DATE_OVERLAY_ERR ' + e.message); } }   // W-TB1 T8 (bim-compiler SQLiteIDEMPIERE.md §G4): GardenWorld Fact_Acct DateAcct from legacy, outside the hashed patches
     if (window.AdHbaSeedOverlay) { try { AdHbaSeedOverlay.ensure(db); } catch (e) { console.log('§HBA_SEED_OVERLAY_ERR ' + e.message); } }   // W-HBA-SEED-PLUGIN (MIGRATE_INSTALL_TENANT §HBA-SEED-SPEC): the HBA demo party rows are plugin org.kernel.hba.demo, not base seed
     if (window.AdCtxHelpOverlay) { try { AdCtxHelpOverlay.ensure(db); } catch (e) { console.log('§CTXHELP_OVERLAY_ERR ' + e.message); } }   // W-CTXHELP-OVERLAY (VOCAB_MESSAGE_CATALOG §19.16 C1): legacy's context help tables
     if (window.AdDocValueOverlay) { try { AdDocValueOverlay.ensure(db); } catch (e) { console.log('§DOCVALUE_OVERLAY_ERR ' + e.message); } }   // W-DOCVALUE-WF (CAPEX_DASHBOARD.md §11.1)
@@ -1785,6 +1786,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     return { dom: wrap, groups: groups, leaves: leaves };
   }
   // the ONE menu-leaf dispatch: a row click and the NL port's `run` (erp/nl_port.js, G17 (5)) take THIS branch. Returns what it opened ('window' | 'process' | 'form'), or null when only the status line moves.
+  window.__idmpMenuOpen = function (node) { return _menuOpen(node); };   // §G4: the Reports panel's leaves open through THIS dispatch (one menu, one Trial Balance)
   function _menuOpen(node) {
     if (node.action === 'W' && node.windowId) { _dirtyGuard(function () { openWindow(Number(node.windowId), node.name); }); return 'window'; }
     if ((node.action === 'P' || node.action === 'R') && node.processId) { openProcess(Number(node.processId), node.name); return 'process'; }   // §AD-PROC-LIVE (B-5/C-5)
@@ -4142,8 +4144,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   // ── §AD-PROC-LIVE (UI_UNPARK_RESUME.md B-5 / MULTI_LANE_LAUNCH Lane A) — menu P/R leaf → AdProcess.dispatch
   //    Implementing UI_UNPARK_RESUME.md B-5 — Witness: W-AD-PROC-LIVE (scripts/poc_ad_process_live.js).
   //    The PROVEN dispatch spine (ad_process.js, W-PROC) runs over the live ad_seed.db via the SAME _b3 shim
-  //    as B-2. Registered classname runs (report handlers resolve to report_overlay CORE folds — foldReceipt/
-  //    foldTrialBalance, never reinvented); UNREGISTERED classname → the spine's explicit absent-handler result
+  //    as B-2. Registered classname runs (report handlers resolve to report_overlay CORE folds — foldReceipt;
+  //    TrialBalance is its own port in ad_process.js, §G4); UNREGISTERED classname → the spine's explicit absent-handler result
   //    rendered as an honest "not available" card — NEVER a silent no-op (ProcessUtil:166-170 parity).
   //    Param dialog = AD_Process_Para rows via the AdEvaluator path (B-1); the mandatory gate is the spine's
   //    validateParams (the prepare() step) — §PROC_PARAM_VALIDATE.
@@ -4295,20 +4297,6 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         var bp = (hdr && hdr.c_bpartner_id != null) ? _sqlRows('SELECT name FROM c_bpartner WHERE c_bpartner_id=' + Number(hdr.c_bpartner_id))[0] : null;
         return { partner: bp ? bp.name : null, products: prods };
       },
-      // TrialBalance / FactAcctReset: the posted journal. fact_acct is NOT carried in ad_seed.db → the fold is an
-      // honest empty statement (§-named seed scope, not engine scope).
-      // FS2 FIX-B (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2b — Witness: W-ERP-FIRST-SETUP S24): the facts
-      // a report folds are THIS tenant's, in the CHOSEN schema — TrialBalance.java:400 `FROM Fact_Acct WHERE
-      // AD_Client_ID=<client>` + :161 `C_AcctSchema_ID=<param>` (mandatory). Unscoped, it added USD to EUR facts and
-      // folded every resident tenant's ledger into one (42 lines vs the 20 of GardenWorld/101), still balanced=true.
-      fetchFacts: function (info) {
-        var w = [], p = (info && info.params) || {};
-        if (_session && _session.client && _session.client.id != null) w.push('ad_client_id=' + Number(_session.client.id));
-        var as = p.C_AcctSchema_ID != null ? p.C_AcctSchema_ID : p.c_acctschema_id;
-        if (as != null && String(as).trim() !== '' && !isNaN(Number(as))) w.push('c_acctschema_id=' + Number(as));
-        console.log('§TB-SCOPE where=' + (w.join(' AND ') || '(none)'));
-        return _sqlRows('SELECT account_id, amtacctdr, amtacctcr FROM fact_acct' + (w.length ? ' WHERE ' + w.join(' AND ') : ''));   // tip-shadowed: includes the books posted this session
-      },
       // FS-14 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2l): Aging reads RV_OpenItem's sources through this
       // accessor; `today` = the browser's local day (statement_timestamp()), `clientId` = MRole.addAccessSQL's clause.
       query: function (sql) { return _sqlRows(sql); },   // tip-shadowed (bundle + this session's signed ops): Aging must see the invoice completed a moment ago
@@ -4321,13 +4309,6 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       finReport: function (rid, opts) { return (window.__report && window.__report.fold) ? window.__report.fold(rid, opts) : null; },
       today: CrudCore.localDay(Date.now()),   // §LOCAL-TIME the one local-day implementation
       clientId: (_session && _session.client) ? Number(_session.client.id) : null,
-      fetchAccounts: function () {
-        var m = {};
-        _sqlRows('SELECT c_elementvalue_id, value, name, accounttype FROM c_elementvalue').forEach(function (r) {
-          m[r.c_elementvalue_id] = { value: r.value, name: r.name, accounttype: r.accounttype };
-        });
-        return m;
-      },
       countFacts: function () { var r = _sqlRows('SELECT count(*) n FROM fact_acct'); return r.length ? Number(r[0].n) : 0; },
       countDocTypes: function () { var r = _sqlRows('SELECT count(*) n FROM c_doctype'); return r.length ? Number(r[0].n) : 0; },
       // §GENPO-LIVE — ProjectGenOrder accessors. fetchProject resolves the version→pricelist (getM_PriceList_ID)
@@ -5663,20 +5644,16 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (!absent && r && r.logs && r.logs.length) pane.appendChild(_procLogs(r.logs, proc, r.object));   // §D10.16: the run's process-log lines, ONE generic render (no per-process branch)
     if (!absent && r && r.lines) {
       var tbl = document.createElement('table'), tr;
-      var isTB = r.totalDr !== undefined;
-      var head = isTB ? ['Account', 'Name', 'Dr', 'Cr', 'Balance'] : ['#', 'Item', 'Qty', 'Price', 'Amount'];
+      var head = ['#', 'Item', 'Qty', 'Price', 'Amount'];
       tr = el('tr'); head.forEach(function (h, i) { tr.appendChild(el('th', i >= 2 ? 'r' : null, h)); }); tbl.appendChild(tr);
       r.lines.forEach(function (l) {
         tr = el('tr');
-        var cells = isTB ? [l.value, l.name, l.dr, l.cr, l.balance] : [l.line, l.name, l.qty, l.price, l.amount];
+        var cells = [l.line, l.name, l.qty, l.price, l.amount];
         cells.forEach(function (cv, i) { tr.appendChild(el('td', i >= 2 ? 'r' : null, cv == null ? '' : String(cv))); });
         tbl.appendChild(tr);
       });
       pane.appendChild(tbl);
-      if (isTB) pane.appendChild(el('div', 'msg', 'Total Dr ' + r.totalDr + ' · Total Cr ' + r.totalCr + ' · balanced=' + r.balanced));
-      else if (r.total != null) pane.appendChild(el('div', 'msg', 'Subtotal ' + r.subtotal + ' · Tax ' + r.tax + ' · Total ' + r.total));
-      if (r.foldsFrom === 'fact_acct' && res.rows === 0)
-        pane.appendChild(el('div', 'gap', 'fact_acct is not carried in ad_seed.db — the journal folds to an honest empty statement (seed scope, not engine scope).'));
+      if (r.total != null) pane.appendChild(el('div', 'msg', 'Subtotal ' + r.subtotal + ' · Tax ' + r.tax + ' · Total ' + r.total));
     }
     // FS-14 (§FS2l) — the RV_T_Aging face: one row per (BPartner, Currency[, Invoice]) + a totals row.
     if (!absent && r && r.aging) {

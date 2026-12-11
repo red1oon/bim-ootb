@@ -2,11 +2,11 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
 // ⚠ DO NOT REMOVE — W-REPSCOPE (bim-compiler prompts/FINANCIALS_GROUNDING.md §REPSCOPE-SPEC). READ THE LOG after every run: every verdict is a §REPSCOPE line.
-// THE ISSUE it proves/disproves: the Reports-menu Trial Balance and the financial statements (report_overlay.js) read Fact_Acct / C_ElementValue / C_Period / PA_* of EVERY client, so a tenant's user sees other
+// THE ISSUE it proves/disproves: the Trial Balance (since §G4 = AD_Process 310 only, bim-compiler prompts/SQLiteIDEMPIERE.md §G4-SPEC; the panel's own fold is deleted) and the financial statements (report_overlay.js) read Fact_Acct / C_ElementValue / C_Period / PA_* of EVERY client, so a tenant's user sees other
 //   tenants' accounts and amounts (legacy: TrialBalance.java:400,454 `WHERE AD_Client_ID=getAD_Client_ID()`; dictionary rows under MRole.addAccessSQL). One DB holds GardenWorld (11), seed client 13, a BORN tenant
 //   (genesis) and a MIGRATED tenant (Odoo fixture). For each tenant X the REAL report_overlay.js browser code (vm-loaded, window.APP.clientId=X) renders its Trial Balance; expected values are independent SQL over X's
 //   own rows. R1 account set, R2 totals (cents), R3 names/chart size, R4 another tenant's facts moved -> X unchanged, R5 GardenWorld == its own seed sum (46 574.97), R6 statement for GW unmoved by a
-//   foreign fact on a GW account + a tenant with no PA_Report gets none, R7 opts.factRows seam. MUTANT: REPSCOPE_MUT=unscoped (clientPred returns '') must FAIL R1/R2/R4. REPSCOPE_SRC=<file> runs another source
+//   foreign fact on a GW account + a tenant with no PA_Report gets none, R7 opts.factRows seam. MUTANT: REPSCOPE_MUT=unscoped (clientPred returns '') must FAIL R6 (the TB no longer reads clientPred; its scope mutants live in W-TB1). REPSCOPE_SRC=<file> runs another source
 //   (RED run = origin/main's report_overlay.js). INCONCLUSIVE when fewer than 3 tenants hold facts. Command: node erp/tests/witness_repscope.js 2>&1 | tee /tmp/count_logs/mig_repscope.log
 'use strict';
 process.env.WS_ID_LAW = process.env.WS_ID_LAW || 'synthetic';
@@ -65,10 +65,10 @@ var GOLD = { tbDr: 4657497, tbCr: 4657497 };
   var bacc = q('SELECT c_elementvalue_id AS id FROM c_elementvalue WHERE ad_client_id=? AND issummary=? ORDER BY c_elementvalue_id', [BORN.clientId, 'N']).slice(0, 2).map(function (r) { return r.id; });
   var bas = q('SELECT c_acctschema_id AS id FROM c_acctschema WHERE ad_client_id=?', [BORN.clientId])[0];
   var fid = q('SELECT MAX(fact_acct_id) AS m FROM fact_acct')[0].m || 0;
-  function addFact(cl, acc, dr, cr, sch, per) { fid++; db.run('INSERT INTO fact_acct(fact_acct_id,ad_client_id,ad_org_id,c_acctschema_id,account_id,c_period_id,ad_table_id,record_id,line_id,postingtype,amtsourcedr,amtsourcecr,amtacctdr,amtacctcr,qty) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [fid, cl, 0, sch, acc, per, 318, 900000 + fid, 0, 'A', dr, cr, dr, cr, 0]); return fid; }
+  function addFact(cl, acc, dr, cr, sch, per) { fid++; db.run('INSERT INTO fact_acct(fact_acct_id,ad_client_id,ad_org_id,c_acctschema_id,account_id,c_period_id,ad_table_id,record_id,line_id,postingtype,amtsourcedr,amtsourcecr,amtacctdr,amtacctcr,qty,dateacct) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [fid, cl, 0, sch, acc, per, 318, 900000 + fid, 0, 'A', dr, cr, dr, cr, 0, '2026-11-10 00:00:00']); return fid; }
   if (bacc.length === 2 && bas) { addFact(BORN.clientId, bacc[0], 1234.56, 0, bas.id, null); addFact(BORN.clientId, bacc[1], 0, 1234.56, bas.id, null); }
   var TEN = { GW: 11, SEED13: 13, BORN: BORN.clientId, MIG: MIGT.clientId };
-  var withFacts = Object.keys(TEN).filter(function (t) { return q('SELECT count(*) AS n FROM fact_acct WHERE ad_client_id=?', [TEN[t]])[0].n > 0; });
+  var withFacts = Object.keys(TEN).filter(function (t) { return q("SELECT count(*) AS n FROM fact_acct f WHERE f.ad_client_id=? AND f.postingtype='A' AND f.dateacct IS NOT NULL AND f.c_acctschema_id IN (SELECT c_acctschema_id FROM c_acctschema WHERE ad_client_id=f.ad_client_id)", [TEN[t]])[0].n > 0; });   // §G4: only facts a legacy Trial Balance can show (own schema, a DateAcct) — client 13 owns no schema (G10), judging it would be vacuous
   say('§REPSCOPE-TENANTS ' + J(TEN) + ' withFacts=' + withFacts.join(','));
 
   // ── the real report_overlay.js, vm-loaded with a DOM stub ────────────────────────────────────────────
@@ -87,26 +87,35 @@ var GOLD = { tbDr: 4657497, tbCr: 4657497 };
   if (MUTN === 'unscoped') { var before = SRC; SRC = SRC.replace(/(function clientPred\(db, table, alias\) \{)/, '$1 return \'\';'); if (SRC === before) { say('§REPSCOPE-VERDICT INCONCLUSIVE judged=0 failed=0 (mutant did not apply)'); process.exit(2); } }
   var OV = loadOverlay(SRC);
   say('§REPSCOPE-CONFIG src=' + SRCF + ' mutant=' + (MUTN || 'none') + ' hasScopeSeam=' + /function clientPred/.test(SRC));
-  function tbFor(cid) {   // the real Trial Balance panel for session client cid
-    OV.ctx.APP.clientId = cid; OV.logs.length = 0; OV.R.trialBalance();
-    var html = OV.R.panel().innerHTML, rows = [], m, re = /<tr><td>([^<]*)<\/td><td>([^<]*)<\/td><td class=rpr>([^<]*)<\/td><td class=rpr>([^<]*)<\/td><\/tr>/g;
-    while ((m = re.exec(html))) rows.push({ value: m[1], name: m[2], dr: cents(m[3]), cr: cents(m[4]) });
-    var g = /Σ Dr \/ Σ Cr<\/span><span>([\d.,-]+) \/ ([\d.,-]+)</.exec(html), lg = OV.logs.filter(function (l) { return /^§REPSCOPE tb/.test(l); })[0] || '';
-    return { rows: rows, totDr: g ? cents(g[1]) : null, totCr: g ? cents(g[2]) : null, accounts: (/accounts=(\d+)/.exec(lg) || [])[1] != null ? Number(/ accounts=(\d+)/.exec(lg)[1]) : null, log: lg };
+  // §G4 (bim-compiler prompts/SQLiteIDEMPIERE.md §G4-SPEC): the panel's own Trial Balance is DELETED — THE Trial Balance is AD_Process 310 (ad_process.js, TrialBalance.java
+  //   ported; W-TB1 judges it against legacy). Here: its client scope. One run per accounting schema of the session client, DateAcct over all time (no opening line), PostingType A.
+  if (!AP.REGISTRY['org.compiere.report.TrialBalance']) AP.installDefaultHandlers(null);
+  var TBH = AP.REGISTRY['org.compiere.report.TrialBalance'];
+  function tbFor(cid) {
+    var rows = [], log = [];
+    q('SELECT c_acctschema_id AS id FROM c_acctschema WHERE ad_client_id=? ORDER BY c_acctschema_id', [cid]).forEach(function (sc) {
+      var r = TBH.fn({ query: k.q, clientId: cid, today: '2026-12-11' }, { params: { C_AcctSchema_ID: sc.id, PostingType: 'A', DateAcct: { v: '1900-01-01', vTo: '2999-12-31' } } });
+      log.push(sc.id + ':' + (r.ok ? r.rows : 'refused ' + r.message)); if (r.ok) rows = rows.concat(r.result.view.rows);
+    });
+    var by = {}; rows.forEach(function (r) { var a = by[r.account_id] = by[r.account_id] || { id: Number(r.account_id), value: r.accountvalue, dr: 0, cr: 0 }; a.dr += cents(r.amtacctdr); a.cr += cents(r.amtacctcr); });
+    var list = Object.keys(by).map(function (a) { return by[a]; }).sort(function (x, y) { return String(x.value).localeCompare(String(y.value)); });
+    return { rows: list.map(function (a) { return { value: a.value, dr: a.dr, cr: a.cr }; }), ids: list.map(function (a) { return a.id; }), totDr: list.reduce(function (t, a) { return t + a.dr; }, 0), totCr: list.reduce(function (t, a) { return t + a.cr; }, 0), log: 'schemas ' + log.join(',') };
   }
-  function expected(cid) {   // independent SQL over X's own rows
-    var r = q('SELECT ev.value AS v, ev.name AS nm, SUM(f.amtacctdr) AS dr, SUM(f.amtacctcr) AS cr FROM fact_acct f JOIN c_elementvalue ev ON ev.c_elementvalue_id=f.account_id WHERE f.ad_client_id=? GROUP BY ev.c_elementvalue_id ORDER BY ev.value', [cid]);
-    return { accts: r.map(function (x) { return x.v; }).sort(), names: r.map(function (x) { return x.v + '|' + x.nm; }).sort(), dr: cents(q('SELECT SUM(amtacctdr) AS s FROM fact_acct WHERE ad_client_id=?', [cid])[0].s), cr: cents(q('SELECT SUM(amtacctcr) AS s FROM fact_acct WHERE ad_client_id=?', [cid])[0].s),
-      chart: q('SELECT count(*) AS n FROM c_elementvalue WHERE ad_client_id IN (0,?)', [cid])[0].n };
+  // independent SQL over X's own rows, under TrialBalance.java's rule for this run: X's own schemas, PostingType A, a DateAcct (:463-466)
+  var FX = "FROM fact_acct f WHERE f.ad_client_id=? AND f.postingtype='A' AND f.dateacct IS NOT NULL AND f.c_acctschema_id IN (SELECT c_acctschema_id FROM c_acctschema WHERE ad_client_id=f.ad_client_id)";
+  function expected(cid) {
+    var r = q('SELECT ev.value AS v, ev.c_elementvalue_id AS id FROM c_elementvalue ev WHERE ev.c_elementvalue_id IN (SELECT f.account_id ' + FX + ') ORDER BY ev.value', [cid]);
+    return { accts: r.map(function (x) { return x.v; }).sort(), ids: r.map(function (x) { return Number(x.id); }).sort(function (x, y) { return x - y; }), dr: cents(q('SELECT SUM(f.amtacctdr) AS s ' + FX, [cid])[0].s), cr: cents(q('SELECT SUM(f.amtacctcr) AS s ' + FX, [cid])[0].s) };
   }
   if (withFacts.length < 3) { say('§REPSCOPE-VERDICT INCONCLUSIVE judged=0 failed=0 (fewer than 3 tenants hold Fact_Acct: ' + withFacts.join(',') + ')'); process.exit(2); }
   var PRE = {};
   withFacts.forEach(function (t) {
     var c = TEN[t], E = expected(c), T = tbFor(c); PRE[t] = T;
-    say('§REPSCOPE-TB tenant=' + t + '(' + c + ') shownAccts=' + T.rows.length + ' expAccts=' + E.accts.length + ' shownDr=' + money(T.totDr) + ' expDr=' + money(E.dr) + ' shownCr=' + money(T.totCr) + ' expCr=' + money(E.cr) + ' chart=' + T.accounts + '/' + E.chart);
+    say('§REPSCOPE-TB tenant=' + t + '(' + c + ') shownAccts=' + T.rows.length + ' expAccts=' + E.accts.length + ' shownDr=' + money(T.totDr) + ' expDr=' + money(E.dr) + ' shownCr=' + money(T.totCr) + ' expCr=' + money(E.cr) + ' ' + T.log);
     check(t + '.R1', 'TB account set == accounts of ' + t + ' fact rows (independent SQL)', J(T.rows.map(function (r) { return r.value; }).sort()) === J(E.accts), { shown: T.rows.map(function (r) { return r.value; }).sort().slice(0, 12), exp: E.accts.slice(0, 12) });
     check(t + '.R2', 'TB total Dr and Cr (cents) == SUM of ' + t + ' fact rows', T.totDr === E.dr && T.totCr === E.cr, { shown: [T.totDr, T.totCr], exp: [E.dr, E.cr] });
-    check(t + '.R3', 'TB account names are ' + t + "'s chart rows; accounts map holds only client 0/" + c + ' rows', J(T.rows.map(function (r) { return r.value + '|' + r.name; }).sort()) === J(E.names) && T.accounts === E.chart, { chart: [T.accounts, E.chart] });
+    var foreign = T.ids.filter(function (id) { var e = q('SELECT ad_client_id AS c FROM c_elementvalue WHERE c_elementvalue_id=?', [id])[0]; return !e || (Number(e.c) !== 0 && Number(e.c) !== c); });
+    check(t + '.R3', 'TB accounts are ' + t + "'s own chart rows (client 0/" + c + ') and the same ids as its facts', foreign.length === 0 && J(T.ids.slice().sort(function (x, y) { return x - y; })) === J(E.ids), { foreign: foreign.slice(0, 8), ids: [T.ids.length, E.ids.length] });
   });
   // R4: tenant B's books move (a big foreign row) -> A's TB byte-equal
   var A = 'BORN', Bt = 'GW';
@@ -117,7 +126,7 @@ var GOLD = { tbDr: 4657497, tbCr: 4657497 };
   // R5: GardenWorld's own TB == golden measured before the fix
   var gw = after.GW;
   say('§REPSCOPE-GOLDEN gw tbDr=' + gw.totDr + ' tbCr=' + gw.totCr + ' accts=' + gw.rows.length);
-  check('GW.R5', 'GardenWorld TB unchanged vs before the fix (golden = GW own seed sum, cents)', gw.totDr === GOLD.tbDr && gw.totCr === GOLD.tbCr, { got: [gw.totDr, gw.totCr], gold: [GOLD.tbDr, GOLD.tbCr] });
+  check('GW.R5', 'GardenWorld TB over both schemas, all dates == its own seed sum 46 574.97 (each schema a separate run since §G4)', gw.totDr === GOLD.tbDr && gw.totCr === GOLD.tbCr, { got: [gw.totDr, gw.totCr], gold: [GOLD.tbDr, GOLD.tbCr] });
   // R6: statements — GW's PA_Report folds; the foreign row is on a GW account id so an unscoped statement moves
   OV.ctx.APP.clientId = TEN.GW;
   var reps = q('SELECT pa_report_id AS id FROM pa_report WHERE ad_client_id=? ORDER BY pa_report_id', [TEN.GW]);

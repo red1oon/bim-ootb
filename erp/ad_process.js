@@ -11,7 +11,7 @@
 //   AD_Process / AD_Process_Para come from build/erp/ad_full.db (lowercase: ad_process, ad_process_para).
 //   We DO NOT port the 476 Java SvrProcess classes (54k LOC) — we build the *mechanism* (AD-row →
 //   classname → registered JS handler → result), and the report handlers RESOLVE TO report_overlay.js's
-//   existing folds (foldReceipt/foldTrialBalance/foldPnL) rather than reinventing them. Unported classnames
+//   existing folds (foldReceipt/foldPnL) rather than reinventing them. Unported classnames
 //   return an explicit "absent handler" result (NOT a silent no-op) — the matrix counts dispatched vs total.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════
 // Java home — iDempiere dispatch semantics, ported faithfully (cited by line range):
@@ -88,7 +88,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // These keys are the REAL classnames / report-keys found in ad_full.db (see scripts/poc_proc.js audit):
   //   110 Rpt C_Order  (classname '' , report)  -> report:c_order  (foldReceipt)
   //   116 Rpt C_Invoice(classname '' , report)  -> report:c_invoice(foldReceipt)
-  //   310 FinTrialBalance  classname org.compiere.report.TrialBalance -> foldTrialBalance
+  //   310 FinTrialBalance  classname org.compiere.report.TrialBalance -> registerTrialBalance (TrialBalance.java ported, §G4)
   //   175 Fact_Acct_Reset  classname org.compiere.process.FactAcctReset  -> doc-action (resubmit posting)
   //   233 DocumentTypeVerify classname org.compiere.process.DocumentTypeVerify -> doc-action (verify)
   // A report proc with a blank classname is dispatched by a synthesized "report:<headerTable>" key
@@ -165,14 +165,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     registerOpenItemsView();                                           // §OPENITEMS-SPEC: AD_Process 145 (report view RV_OpenItem)
     registerImportBPartner();                                          // FS-16 (§FS2n)
 
-    // org.compiere.report.TrialBalance -> report_overlay.foldTrialBalance over the posted journal.
-    registerHandler('org.compiere.report.TrialBalance', function (ctx, info) {
-      if (!RC || typeof RC.foldTrialBalance !== 'function') return { ok: false, message: 'report core unavailable', rows: 0 };
-      var facts = ctx.fetchFacts ? ctx.fetchFacts(info) : [];
-      var accts = ctx.fetchAccounts ? ctx.fetchAccounts() : {};
-      var tb = RC.foldTrialBalance(facts, accts);
-      return { ok: true, message: 'trial balance: balanced=' + tb.balanced, rows: tb.lines.length, result: tb };
-    }, { kind: 'report' });
+    registerTrialBalance();                                            // §G4: org.compiere.report.TrialBalance, ported (one Trial Balance)
 
     // doc-action: FactAcctReset (Resubmit Posting) — mirrors DocumentEngine ACTION_Post re-queue. The spine
     // proves the dispatch + param validate; the actual GL re-derivation is the named-deferred Doc_* corpus.
@@ -623,6 +616,123 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       }).map(function (oi) { var o = {}; OPENITEM_COLS.forEach(function (c) { o[c] = oi[c]; }); return o; });
       if (typeof console !== 'undefined') console.log('§OPENITEMS-VIEW today=' + today + ' bp=' + (has(bp) ? bp : '-') + ' isSOTrx=' + (has(so) ? so : '-') + ' collection=' + (has(ict) ? ict : '-') + ' daysDue=' + (has(dd.v) ? dd.v : '') + '..' + (has(dd.vTo) ? dd.vTo : '') + ' rows=' + rows.length + ' (RV_OpenItem view over openItems())');
       return { ok: true, message: 'RV_OpenItem: ' + rows.length + ' open item(s)', rows: rows.length, result: { view: { table: 'RV_OpenItem', cols: OPENITEM_COLS, rows: rows } } };
+    }, { kind: 'report' });
+  }
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // org.compiere.report.TrialBalance (AD_Process 310, AD_Menu 502) — bim-compiler prompts/SQLiteIDEMPIERE.md §G4-SPEC, Witness W-TB1.
+  //   THE one Trial Balance of the twin (the Reports panel opens this same process). Port of TrialBalance.java over ctx.query (the page's
+  //   tip-shadowed reader): prepare :112-217 (where), setDateAcct :224-274, createBalanceLine :299-420, createDetailLines :425-470, doIt's delete
+  //   :280-296. Rows = T_TrialBalance (AD_ReportView 153), ordered as print format 200014 (AD_Org_ID, DateAcct, Account_ID).
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // MReportTree element type -> fact column, tree type, node table, summary source (MAcctSchemaElement.getColumnName; MTree.getNodeTableName)
+  var RT = { AC: { col: 'account_id', tree: 'EV', node: 'ad_treenode', src: 'c_elementvalue', h: 'ad_tree_account_id' },
+             OO: { col: 'ad_org_id', tree: 'OO', node: 'ad_treenode', src: 'ad_org', h: 'ad_tree_org_id' },
+             BP: { col: 'c_bpartner_id', tree: 'BP', node: 'ad_treenodebp', src: 'c_bpartner', h: 'ad_tree_bpartner_id' },
+             PR: { col: 'm_product_id', tree: 'PR', node: 'ad_treenodepr', src: 'm_product', h: 'ad_tree_product_id' },
+             PJ: { col: 'c_project_id', tree: 'PJ', node: 'ad_treenode', src: 'c_project', h: 'ad_tree_project_id' },
+             AY: { col: 'c_activity_id', tree: 'AY', node: 'ad_treenode', src: 'c_activity', h: 'ad_tree_activity_id' },
+             SR: { col: 'c_salesregion_id', tree: 'SR', node: 'ad_treenode', src: 'c_salesregion', h: 'ad_tree_salesregion_id' } };
+  // MReportTree.getWhereClause :238-275 — a summary node (one that keeps a child after trimTree) -> (col=leaf OR ...) over its non-summary
+  //   descendants; not found / not summary -> col=ID. Tree = PA_Hierarchy's for the type (MHierarchy.getAD_Tree_ID), else the client's default
+  //   (getDefaultAD_Tree_ID :170-200: AD_Client_ID, TreeType, IsActive, IsAllNodes ORDER BY IsDefault DESC, AD_Tree_ID).
+  function reportTreeWhere(q, clientId, hierarchyId, type, id) {
+    var t = RT[type], treeId = 0;
+    if (idSet(hierarchyId)) {
+      var h; try { h = q('SELECT ' + t.h + ' AS t FROM pa_hierarchy WHERE pa_hierarchy_id=' + Number(hierarchyId))[0]; } catch (e) { throw new Error('PA_Hierarchy is not in this dictionary (MHierarchy.get) — run without a Reporting Hierarchy'); }
+      treeId = h && idSet(h.t) ? Number(h.t) : 0;
+    }
+    if (!treeId) { var d = q("SELECT ad_tree_id FROM ad_tree WHERE ad_client_id=" + Number(clientId) + " AND treetype='" + t.tree + "' AND isactive='Y' AND isallnodes='Y' ORDER BY isdefault DESC, ad_tree_id")[0]; treeId = d ? Number(d.ad_tree_id) : 0; }
+    if (!treeId) throw new Error('No AD_Tree_ID for TreeType=' + t.tree + ', PA_Hierarchy_ID=' + (Number(hierarchyId) || 0));   // MReportTree ctor :135-137
+    var kids = {}, summ = {};
+    q('SELECT node_id, parent_id FROM ' + t.node + ' WHERE ad_tree_id=' + treeId).forEach(function (n) { (kids[Number(n.parent_id)] = kids[Number(n.parent_id)] || []).push(Number(n.node_id)); });
+    q('SELECT ' + t.src + '_id AS id, issummary FROM ' + t.src + " WHERE issummary='Y'").forEach(function (r) { summ[Number(r.id)] = 1; });
+    var keep = function (n) { return !summ[n] || (kids[n] || []).some(keep); };   // trimTree: a summary node with no (kept) child is dropped
+    var leaves = [];
+    if (summ[Number(id)] && keep(Number(id)) && (Number(id) === 0 || Object.keys(kids).some(function (p) { return kids[p].indexOf(Number(id)) >= 0; }))) {
+      (function walk(n) { (kids[n] || []).forEach(function (c) { if (!keep(c)) return; if (summ[c]) walk(c); else leaves.push(c); }); })(Number(id));
+    }
+    return leaves.length ? '(' + leaves.map(function (l) { return t.col + '=' + l; }).join(' OR ') + ')' : t.col + '=' + Number(id);
+  }
+  function _tbDay(v) { return v == null ? null : String(v).slice(0, 10); }
+  function _tbLastOfMonth(day) { var y = +day.slice(0, 4), m = +day.slice(5, 7), d = new Date(Date.UTC(y, m, 0)); return d.toISOString().slice(0, 10); }
+  function _tbStr(v) { return "'" + String(v).replace(/'/g, "''") + "'"; }
+  var TB_COLS = ['ad_org_id', 'description', 'dateacct', 'account_id', 'accountvalue', 'c_bpartner_id', 'amtacctbalance', 'amtacctcr', 'amtacctdr', 'c_currency_id', 'datetrx', 'c_period_id',
+    'm_product_id', 'c_project_id', 'qty', 'c_uom_id', 'amtsourcebalance', 'amtsourcecr', 'amtsourcedr', 'ad_table_id', 'record_id', 'c_tax_id', 'ad_orgtrx_id', 'user1_id', 'user2_id',
+    'fact_acct_id', 'levelno', 'c_acctschema_id', 'postingtype', 'c_activity_id', 'c_salesregion_id', 'c_campaign_id'];   // print format 200014's 25 items in SeqNo order, then the row's identity
+  function trialBalance(q, ctx, p) {
+    var num = function (k) { var v = p[k]; if (v && typeof v === 'object') v = v.v; return idSet(v) ? Number(v) : 0; };
+    var client = Number(ctx.clientId), as = num('C_AcctSchema_ID');
+    if (!as) return { ok: false, message: 'C_AcctSchema_ID is mandatory', rows: 0 };
+    var hier = num('PA_Hierarchy_ID'), acct = num('Account_ID'), org = num('AD_Org_ID'), groupByOrg = String(p.IsGroupByOrg || 'N') === 'Y';
+    var pt = p.PostingType == null || p.PostingType === '' ? 'A' : String(p.PostingType);
+    var av = (p.AccountValue && typeof p.AccountValue === 'object') ? p.AccountValue : { v: p.AccountValue, vTo: p.AccountValue_To };
+    var avFrom = av.v == null || av.v === '' ? null : String(av.v), avTo = av.vTo == null || av.vTo === '' ? null : String(av.vTo);
+    // prepare :160-213
+    var w = ['c_acctschema_id=' + as];
+    if (acct) w.push(reportTreeWhere(q, client, hier, 'AC', acct));
+    if (avFrom != null && avTo != null) w.push('(account_id IS NULL OR EXISTS (SELECT 1 FROM c_elementvalue ev WHERE account_id=ev.c_elementvalue_id AND ev.value >= ' + _tbStr(avFrom) + ' AND ev.value <= ' + _tbStr(avTo) + '))');
+    else if (avFrom != null) w.push('(account_id IS NULL OR EXISTS (SELECT 1 FROM c_elementvalue ev WHERE account_id=ev.c_elementvalue_id AND ev.value >= ' + _tbStr(avFrom) + '))');
+    else if (avTo != null) w.push('(account_id IS NULL OR EXISTS (SELECT 1 FROM c_elementvalue ev WHERE account_id=ev.c_elementvalue_id AND ev.value <= ' + _tbStr(avTo) + '))');
+    [['AD_Org_ID', 'OO'], ['C_BPartner_ID', 'BP'], ['M_Product_ID', 'PR'], ['C_Project_ID', 'PJ'], ['C_Activity_ID', 'AY']].forEach(function (e) { if (num(e[0])) w.push(reportTreeWhere(q, client, hier, e[1], num(e[0]))); });
+    if (num('C_Campaign_ID')) w.push('c_campaign_id=' + num('C_Campaign_ID'));
+    if (num('C_SalesRegion_ID')) w.push(reportTreeWhere(q, client, hier, 'SR', num('C_SalesRegion_ID')));
+    w.push('postingtype=' + _tbStr(pt));
+    // setDateAcct :224-274
+    var per = num('C_Period_ID'), da = (p.DateAcct && typeof p.DateAcct === 'object') ? p.DateAcct : { v: p.DateAcct, vTo: p.DateAcct_To };
+    var from = _tbDay(da.v), to = _tbDay(da.vTo), today = _tbDay(ctx.today);
+    if (from) { if (!to) to = today; }
+    else if (!per) { if (!today) return { ok: false, message: '§ENV_NO_DATE no ctx.today (the host passes the session day; core never reads a wall clock)', rows: 0 }; from = today.slice(0, 8) + '01'; to = _tbLastOfMonth(today); }
+    else { var pr = q('SELECT startdate, enddate FROM c_period WHERE c_period_id=' + per)[0]; from = pr ? _tbDay(pr.startdate) : null; to = pr ? _tbDay(pr.enddate) : null; }
+    var where = 'ad_client_id=' + client + ' AND ' + w.join(' AND ');
+    // createBalanceLine :299-420
+    var balWhere = where + ' AND substr(dateacct,1,10) < ' + _tbStr(from);
+    if (acct) {
+      var ev = q('SELECT accounttype FROM c_elementvalue WHERE c_elementvalue_id=' + acct)[0];
+      if (!ev || ['A', 'L', 'O'].indexOf(String(ev.accounttype)) < 0) {   // MElementValue.isBalanceSheet: A, L, O
+        var cal = 0; if (org) { var oi = q('SELECT c_calendar_id FROM ad_orginfo WHERE ad_org_id=' + org)[0]; cal = oi && idSet(oi.c_calendar_id) ? Number(oi.c_calendar_id) : 0; }
+        if (!cal) { var ci = q('SELECT c_calendar_id FROM ad_clientinfo WHERE ad_client_id=' + client)[0]; cal = ci ? Number(ci.c_calendar_id) : 0; }   // MPeriod.getC_Calendar_ID :981-996
+        var first = q("SELECT p.startdate FROM c_period p WHERE p.c_year_id IN (SELECT p2.c_year_id FROM c_year y JOIN c_period p2 ON y.c_year_id=p2.c_year_id WHERE y.c_calendar_id=" + cal +
+          " AND " + _tbStr(from) + " BETWEEN substr(p2.startdate,1,10) AND substr(p2.enddate,1,10)) AND p.isactive='Y' AND p.periodtype='S' ORDER BY p.startdate")[0];   // MPeriod.getFirstInYear :463-500
+        if (first) balWhere += ' AND substr(dateacct,1,10) >= ' + _tbStr(_tbDay(first.startdate));
+        else if (typeof console !== 'undefined') console.log('§TB1 first period not found (TrialBalance.java :413 logs SEVERE and goes on)');
+      }
+    }
+    var openMsg = (q("SELECT msgtext FROM ad_message WHERE value='opening.balance'")[0] || {}).msgtext || 'opening.balance';
+    var echo = function (k) { return num(k) || null; };
+    var rows = q('SELECT account_id, ' + (groupByOrg ? 'ad_org_id' : (org || 0) + ' AS ad_org_id') + ', SUM(amtacctdr) AS dr, SUM(amtacctcr) AS cr, SUM(qty) AS qty FROM fact_acct WHERE ' + balWhere +
+      ' GROUP BY account_id' + (groupByOrg ? ', ad_org_id' : '')).map(function (r) {
+      var dr = Number(r.dr) || 0, cr = Number(r.cr) || 0;
+      return { fact_acct_id: 0, levelno: 0, ad_org_id: Number(r.ad_org_id), c_acctschema_id: as, account_id: r.account_id, accountvalue: avFrom != null ? avFrom : (avTo != null ? ' ' : null),
+        datetrx: null, dateacct: from, c_period_id: per || null, ad_table_id: null, record_id: null, postingtype: pt, c_currency_id: null, amtsourcedr: null, amtsourcecr: null, amtsourcebalance: null,
+        amtacctdr: dr, amtacctcr: cr, amtacctbalance: Math.round((dr - cr) * 1e6) / 1e6, c_uom_id: null, qty: Number(r.qty) || 0,
+        m_product_id: echo('M_Product_ID'), c_bpartner_id: echo('C_BPartner_ID'), ad_orgtrx_id: null, c_salesregion_id: echo('C_SalesRegion_ID'), c_project_id: echo('C_Project_ID'),
+        c_campaign_id: echo('C_Campaign_ID'), c_activity_id: echo('C_Activity_ID'), user1_id: null, user2_id: null, c_tax_id: null, description: openMsg };
+    });
+    var nOpen = rows.length;
+    // createDetailLines :425-470
+    var det = q('SELECT * FROM fact_acct WHERE ' + where + ' AND substr(dateacct,1,10) >= ' + _tbStr(from) + ' AND substr(dateacct,1,10) <= ' + _tbStr(to));
+    det.forEach(function (f) {
+      var r = { levelno: 10 }; Object.keys(f).forEach(function (k) { r[String(k).toLowerCase()] = f[k]; });
+      r.amtsourcebalance = (Number(r.amtsourcedr) || 0) - (Number(r.amtsourcecr) || 0); r.amtacctbalance = (Number(r.amtacctdr) || 0) - (Number(r.amtacctcr) || 0);
+      rows.push(r);
+    });
+    var evv = {}; q('SELECT c_elementvalue_id AS id, value FROM c_elementvalue WHERE ad_client_id IN (0,' + client + ')').forEach(function (e) { evv[Number(e.id)] = e.value; });
+    rows.forEach(function (r) { if (r.account_id != null && evv[Number(r.account_id)] !== undefined) r.accountvalue = evv[Number(r.account_id)]; });   // :472-476 AccountValue = C_ElementValue.Value
+    // doIt :284-290 — drop the account (every row of it) whose opening balance is 0 and that has no detail line
+    var hasDet = {}, zeroOpen = {}; rows.forEach(function (r) { if (r.levelno > 0) hasDet[r.account_id] = 1; else if (Math.round(r.amtacctbalance * 100) === 0) zeroOpen[r.account_id] = 1; });
+    var before = rows.length; rows = rows.filter(function (r) { return !(zeroOpen[r.account_id] && !hasDet[r.account_id]); });
+    rows.sort(function (a, b) { return (Number(a.ad_org_id) - Number(b.ad_org_id)) || String(a.dateacct || '').localeCompare(String(b.dateacct || '')) || (Number(a.account_id) - Number(b.account_id)) || (a.levelno - b.levelno) || (Number(a.fact_acct_id) - Number(b.fact_acct_id)); });
+    var out = rows.map(function (r) { var o = {}; TB_COLS.forEach(function (c) { o[c] = r[c] === undefined ? null : r[c]; }); return o; });
+    var cents = function (k) { return rows.reduce(function (a, r) { return a + Math.round((Number(r[k]) || 0) * 100); }, 0); };
+    if (typeof console !== 'undefined') console.log('§TB1 client=' + client + ' schema=' + as + ' postingType=' + pt + ' from=' + from + ' to=' + to + ' where="' + w.join(' AND ') + '" opening=' + nOpen +
+      ' detail=' + det.length + ' deleted=' + (before - rows.length) + ' rows=' + out.length + ' drCents=' + cents('amtacctdr') + ' crCents=' + cents('amtacctcr') + ' (TrialBalance.java prepare/setDateAcct/createBalanceLine/createDetailLines/doIt)');
+    return { ok: true, message: '', rows: out.length, result: { view: { table: 'T_TrialBalance', cols: TB_COLS, rows: out }, from: from, to: to } };
+  }
+  function registerTrialBalance() {
+    registerHandler('org.compiere.report.TrialBalance', function (ctx, info) {
+      if (typeof ctx.query !== 'function') return { ok: false, message: 'TrialBalance: no data accessor', rows: 0 };
+      try { return trialBalance(ctx.query, ctx, (info && info.params) || {}); }
+      catch (e) { return { ok: false, message: String(e && e.message || e), rows: 0 }; }
     }, { kind: 'report' });
   }
   function registerAging() {
