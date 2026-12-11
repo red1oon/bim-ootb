@@ -374,9 +374,9 @@ slide). `SdgCascade.ridersFor` becomes a reader of it, not a second source.
   is now COLD for every step (`clearKernelCache()` before the full replay). New claim K: the slide re-cuts only its host.
   | building | result | worker steps |
   |---|---|---|
-  | Duplex (232) | **39/0**, all 18 steps incremental | K: slide rebuilt=2 (its host's 2 cuts) of 36, seedBuilt=0 |
+  | Duplex (232) | **39/0** (3 runs: before the GTrsf fix, after it, after merging main), all 18 steps incremental | K: slide rebuilt=2 (its host's 2 cuts) of 36, seedBuilt=0 |
   | SampleCastle (3,295) | **39/0**, 18 of 18 incremental | slide fold 95 ms, K rebuilt=5 (all 5 cuts are on that host) |
-  | Terminal (35,552) | TERMINAL_TALLY | cut a wall 126 ms, leaf+cut 41 ms; C1 move 21 ms |
+  | Terminal (35,552) | **33/0**, 15 of 15 incremental; slide + K INCONCLUSIVE (no cut tied to a filling). One run read INCONCLUSIVE ("the open seeded no op-log", the slow geo download §3.5 RESULT names); re-run 33/0 | cut a wall 126–139 ms, leaf+cut 41–521 ms; C1 move 17–21 ms |
   | **RED control** `CMKEY_RED=1` (Duplex: the worker ignores host 112's suffix) | **36/3: P14 slide, P15 undo, P16 redo FAIL** (1 of 195 fids: the host) — the cold oracle sees a wrong cache key | — |
 - **Cost** (probe = BIMCompiler `scripts/modeller_probe/author_feasibility_probe.js` + `§AF-REFOLD-FULL-WARM` / `§AF-SLIDE` lines; Duplex):
   | | main 34f2327c | this change (2 probe runs) |
@@ -391,10 +391,11 @@ slide). `SdgCascade.ridersFor` becomes a reader of it, not a second source.
   0.27–1.35 s between runs on swiftshader (the parity witness's slide/undo/redo folds read 267 / 175 / 1,149 ms). Not reduced further here.
 - **F0d not built:** after F0c the worker round trip of a warm full fold is 2–4 ms for all 19 Duplex worker meshes — cloning/transfer is not a
   real share. The host already keeps a worker mesh whose hash is unchanged (`wKept`).
-- Re-run (before → after the GTrsf fix where both ran): W-FOLD-GPU 5/0, W-E2E-INSERT-OPENING 7/0, W-E2E-SLIDE-REAL SampleHouse SLIDE_SH and
-  Duplex SLIDE_DX (+E7 INCONCLUSIVE as before), W-SLIDE-REAL-WALL 9/0/1 INCONCLUSIVE (W9, as before), W-E2E-CUT E2E_CUT, W-E2E-FILLET 8/0,
-  W-CUT-MOVE (node) 26/0, W-E2E-CUT-MOVE 12/0 (main 12/0), W-E2E-GRIDSTRETCH 7/0, -MULTI 21/0, W-E2E-DM-GRIDUNDO 8/0, W-E2E-GRIDMOVE-REAL 8/0,
-  W-E2E-STRETCH-RIDE STRETCH_RIDE, W-VERIFY-INCR VERIFY_INCR. **W-E2E-SEL-TINT-REFOLD 9/0** (was 7/2 on main: undo/redo of the cut now replaces
+- Re-run (before → after the GTrsf fix where both ran): W-FOLD-GPU 5/0, W-E2E-INSERT-OPENING 7/0, W-E2E-SLIDE-REAL SampleHouse 9/0 and
+  Duplex 8/0 (+E7 INCONCLUSIVE as before), W-SLIDE-REAL-WALL 9/0/1 INCONCLUSIVE (W9, as before), W-E2E-CUT 6/0 (one run 1/1: C1 SELECT's click found no element, before any fold; re-run 6/0), W-E2E-FILLET 8/0,
+  W-CUT-MOVE (node) 26/0, W-E2E-CUT-MOVE 12/0 (main 12/0; 11/1 on this change before §GTRSF-COPY), W-E2E-GRIDSTRETCH 7/0, -MULTI 21/0, W-E2E-DM-GRIDUNDO 8/0, W-E2E-GRIDMOVE-REAL 8/0,
+  W-E2E-STRETCH-RIDE 11/0 (one run 1/1: E1 DISCOVER read null before any edit; re-run 11/0; main 11/0), W-VERIFY-INCR (Terminal) 17/0,
+  W-LINKS-INDEX 8/0 (after merging main #3945). **W-E2E-SEL-TINT-REFOLD 9/0** (was 7/2 on main: undo/redo of the cut now replaces
   only the cut wall's mesh, so T3/T4 see a genuinely rebuilt mesh and judge it). W-PATTERN-DECOR-REFOLD went 6/2: its scrub's last row is a
   GEOM_CUT, now incremental, so T/C keep their mesh objects and H1/D1 ("the NEW mesh is still hidden/dimmed") judged nothing; the witness
   now forces the full replay for its re-fold (as W-FOLD-GPU does) → 8/0. `bonsai_regen_live.js` not runnable (serves `/tmp/wt-bonsai/viewer`,
