@@ -584,7 +584,12 @@
   ML.registerModel('c_invoice', { initialDefaults: { docstatus: 'DR', docaction: 'CO', paymentrule: 'P', chargeamt: 0, totallines: 0, grandtotal: 0, issotrx: 'Y', istaxincluded: 'N', isapproved: 'N',
     isdiscountprinted: 'N', ispaid: 'N', sendemail: 'N', isprinted: 'N', istransferred: 'N', isselfservice: 'N', ispayschedulevalid: 'N', isindispute: 'N' } });
   // MInvoice.beforeSave :1190-1192 `if (getC_DocType_ID() == 0) setC_DocType_ID(0)` — stored as 0, not NULL (was masked by the AD-default stamping newPO no longer does)
-  ML.registerModel('c_invoice', { beforeSave: function (trx, inv) { if (!nz(inv.c_doctype_id)) inv.c_doctype_id = 0; return null; } });
+  // §G6-b (bim-compiler prompts/SQLiteIDEMPIERE.md): MInvoice.beforeSave(new) :1144-1209 runs on EVERY save of a new invoice (one implementation: S.MInvoice_beforeSaveNew), as legacy's PO.save does.
+  ML.registerModel('c_invoice', { beforeSave: function (trx, inv, isNew) {
+    if (isNew && typeof PXI !== 'undefined' && PXI && typeof PXI.MInvoice_beforeSaveNew === 'function') {
+      try { PXI.MInvoice_beforeSaveNew(trx, ML.rowView(inv), ML.legacyCtx(trx)); } catch (e) { return String(e && e.message || e); }
+    }
+    if (!nz(inv.c_doctype_id)) inv.c_doctype_id = 0; return null; } });
   ML.registerModel('c_invoiceline', { initialDefaults: { isdescription: 'N', isprinted: 'Y', linenetamt: 0, priceentered: 0, priceactual: 0, pricelimit: 0, pricelist: 0, m_attributesetinstance_id: 0, taxamt: 0, qtyentered: 0, qtyinvoiced: 0 } });
   // MPayment.beforeSave :670-790 — the derivations (gates on processed edits / IBAN / FX override named in the log when hit)
   ML.registerModel('c_payment', { beforeSave: function (trx, p, isNew) {

@@ -54,7 +54,7 @@
   var ORDER_DEFAULTS = { docstatus: 'DR', docaction: 'PR', deliveryrule: 'A', freightcostrule: 'I', invoicerule: 'I', paymentrule: 'P', priorityrule: '5', deliveryviarule: 'P', isdiscountprinted: 'N', isselected: 'N',
     istaxincluded: 'N', issotrx: 'Y', isdropship: 'N', sendemail: 'N', isapproved: 'N', isprinted: 'N', iscreditapproved: 'N', isdelivered: 'N', isinvoiced: 'N', istransferred: 'N', isselfservice: 'N', processed: 'N', processing: 'N', posted: 'N',
     freightamt: 0, chargeamt: 0, totallines: 0, grandtotal: 0 };
-  ML.registerModel('c_order', { initialDefaults: ORDER_DEFAULTS, initialClock: ['dateacct', 'datepromised', 'dateordered'], beforeSave: function (trx, o) {
+  ML.registerModel('c_order', { initialDefaults: ORDER_DEFAULTS, initialClock: ['dateacct', 'datepromised', 'dateordered'], beforeSave: function (trx, o, isNew) {
     if (!nz(o.c_doctype_id)) o.c_doctype_id = 0;
     if (!nz(o.m_pricelist_id)) {
       var EE = engineMod(); if (!EE || typeof EE.orderPriceListDefault !== 'function') { if (trx.say) trx.say('§MODEL-UNPORTED-DEP MOrder.beforeSave:1282-1291 needs erp_engine.orderPriceListDefault, not loaded on this host'); return null; }
@@ -63,6 +63,11 @@
       if (!r.ok) return r.msg;
       var pl = trx.get('m_pricelist', r.m_pricelist_id);
       o.m_pricelist_id = r.m_pricelist_id; if (pl) { o.c_currency_id = pl.c_currency_id; o.istaxincluded = pl.istaxincluded; }
+    }
+    // §G6-a (bim-compiler prompts/SQLiteIDEMPIERE.md): MOrder.beforeSave(new) :1183-1328 runs on EVERY save of a new order, as legacy's PO.save does — not only in the processes that called the helper.
+    //   One implementation (S.MOrder_beforeSaveNew); context = the session's, the source model_pa.js ctxFor uses. A rule it throws refuses the save.
+    if (isNew && typeof PXO !== 'undefined' && PXO && typeof PXO.MOrder_beforeSaveNew === 'function') {
+      try { PXO.MOrder_beforeSaveNew(trx, ML.rowView(o), ML.legacyCtx(trx)); } catch (e) { return String(e && e.message || e); }
     }
     return null;
   } });
@@ -989,6 +994,7 @@
     if (Number(o.get('ad_user_id') || 0) >= 0 && sqlInt(trx, bpFromUser, [o.get('ad_user_id') || 0]) !== Number(o.get('c_bpartner_id'))) o.set('ad_user_id', null);                           // :1246-1251
     if (Number(o.get('bill_location_id')) > 0 && sqlInt(trx, bpFromLoc, [o.get('bill_location_id')]) !== Number(o.get('bill_bpartner_id'))) o.set('bill_location_id', null);               // :1254-1260
     if (Number(o.get('bill_user_id') || 0) >= 0 && sqlInt(trx, bpFromUser, [o.get('bill_user_id') || 0]) !== Number(o.get('bill_bpartner_id'))) o.set('bill_user_id', null);                // :1261-1266
+    if (!nz(o.get('c_bpartner_location_id'))) { var bpL = trx.get('c_bpartner', o.get('c_bpartner_id')); if (bpL) S.MOrder_setBPartner(trx, o, bpL); }   // :1268-1269 setBPartner(new MBPartner(...)): a blanked / absent ship-to is refilled from the partner (§G6-a, found by W-LIBERO-COREHOOKS CH3)
     if (!nz(o.get('bill_bpartner_id'))) { o.set('bill_bpartner_id', o.get('c_bpartner_id')); o.set('bill_location_id', o.get('c_bpartner_location_id')); }   // :1272-1276
     if (!nz(o.get('bill_location_id'))) o.set('bill_location_id', o.get('c_bpartner_location_id'));           // :1279-1280
     if (!nz(o.get('c_currency_id'))) {                                                                          // :1295-1305
