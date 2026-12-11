@@ -122,3 +122,14 @@ INSERT INTO rule_space_alias(alias,space_type_id,building_class,provenance) VALU
 ('KIND','BEDROOM','residential','printed-room-words:de:whole-label'),
 ('ARBEITEN','OFFICE','residential','printed-room-words:de:whole-label');
 -- END §DE-ROOM-WORDS
+-- BEGIN §L66 DRAWN-COUNTS (bim-ootb prompts/DXF2BIM_MODELLER_LANE.md §L66): a schedule device and the drawn IFC (class, PredefinedType) that IS that device.
+-- The walker counts a drawn element of a mapped pair, inside the room, as already placed (disc_walker placeSchedule §SCHED-DRAWN). The pairs are the IFC4
+-- IfcSanitaryTerminalTypeEnum meanings of the schedule's own device words; FLOOR_TRAP (an IfcWasteTerminal) has no drawn kind here and stays placed. Idempotent.
+CREATE TABLE IF NOT EXISTS rule_device_drawn(device_id TEXT, ifc_class TEXT, predefined_type TEXT, provenance TEXT, PRIMARY KEY (device_id, ifc_class, predefined_type));
+DELETE FROM rule_device_drawn;
+INSERT INTO rule_device_drawn VALUES
+('TOILET','IfcSanitaryTerminal','TOILETPAN','ifc4-enum:IfcSanitaryTerminalTypeEnum'),
+('TOILET','IfcSanitaryTerminal','WCSEAT','ifc4-enum:IfcSanitaryTerminalTypeEnum'),
+('SINK','IfcSanitaryTerminal','WASHHANDBASIN','ifc4-enum:IfcSanitaryTerminalTypeEnum'),
+('SINK','IfcSanitaryTerminal','SINK','ifc4-enum:IfcSanitaryTerminalTypeEnum');
+-- END §L66 DRAWN-COUNTS
