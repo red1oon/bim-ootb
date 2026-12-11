@@ -35,6 +35,7 @@ runE2E('W-FOLD-GPU', async (t) => {
     const meshes = g.children.filter(o => o.isMesh).length;
     R.render(window.A.scene, window.A.camera);
     const g0 = R.info.memory.geometries;
+    window.__foldFull = true;   // §FOLD-INCR: an unchanged re-fold is now incremental (no clear) — this witness measures the FULL replay's clear
     const clears = [], before = [];
     const orig = console.log; console.log = function (...a) { const m = String(a[0]).match(/§FOLD-CLEAR removed=(\d+) ms=(\d+)/); if (m) clears.push([+m[1], +m[2]]); return orig.apply(console, a); };
     try { for (let k = 0; k < 3; k++) { before.push(g.children.filter(o => o.isMesh).length); await B.oplog._foldUpto(); R.render(window.A.scene, window.A.camera); } }
