@@ -344,51 +344,64 @@ slide). `SdgCascade.ridersFor` becomes a reader of it, not a second source.
   "same uuid" on main, i.e. its slider drive produced no re-fold there — its tint claim judges nothing; left for its owner, not greened here.
 - Not covered by the witness (said): GEOM_GRID_MOVE (needs a real grid gesture; its touch set is in §3.1).
 
-### §3.7 step 4 RESULT 2026-12-11 — worker path + F0c BUILT (F0d measured, not needed)
+### §3.7 step 4 RESULT 2026-12-11 — worker path + F0c BUILT; F0d measured, not needed; a GTrsf kernel defect found and fixed
 - **F0c-a seed cache** (`bonsai_kernel_worker.js`, `§SEED-CACHE`): box and layered seeds are cached by CONTENT (box: fid + corners; layers:
   fid + range count + a two-mix hash of the positions / indices / ranges actually sent). Read before building: on main every fold built every
   seed again and never released it (seeds were not in `shapeCache`; a cached cut replaced them in the solids map) — a per-fold occt leak.
   The cache now owns them (`seedCache`, released only by `clearCache`). Worker stats gain `seedBuilt` / `seedHits` (host `regen[…]` line).
 - **F0c-b cut-move key per feature** (`§CUT-MOVE-KEY`, `_cutMoveSuffixes`): the suffix is computed per cut PARENT with `CutMove.netOverrides`
-  over that parent's own cuts (the one definition, same signature format), and only keys that WRITE that feature carry it: CUT / FILLET /
-  SHELL / OFFSET / FILLET_VARIABLE / CHAMFER_DIST_ANGLE / DRAFT / MOVE / ROTATE by `op.parent`, GRID_MOVE per command, ROOM_MOVE per
-  member, ARRAY by its template, and each `arr:<id>:<i>` clone inherits the template's suffix. A leaf (built from its own row) has none.
-  No cut-move in play → keys byte-identical to before.
-- **Worker-path incremental** (`bonsai_kernel.js` `_foldIncremental`, `§FOLD-INCR-WORKER`): a changed row of a worker type (cut, cut-move/
-  resize, fillet family, array, leaf solids) or a touched promoted insert / leaf, or a promotion flip, runs the worker fold (cached) and then
-  replaces ONLY worker meshes whose shape key (`hash`, now returned per mesh) changed; host inserts touched (incl. flips both ways) are
+  over that parent's own cuts (the one definition, same signature format); only keys that WRITE that feature carry it: CUT / FILLET / SHELL /
+  OFFSET / FILLET_VARIABLE / CHAMFER_DIST_ANGLE / DRAFT / MOVE / ROTATE by `op.parent`, GRID_MOVE per command, ROOM_MOVE per member, ARRAY
+  by its template, and each `arr:<id>:<i>` clone inherits the template's suffix. A leaf (built from its own row) has none. No cut-move in play
+  → keys byte-identical to before.
+- **Worker-path incremental** (`bonsai_kernel.js` `_foldIncremental`, `§FOLD-INCR-WORKER`): a changed row of a worker type (cut, cut-move /
+  resize, fillet family, array, leaf solids), a touched promoted insert / leaf, or a promotion flip runs the worker fold (cached) and then
+  replaces ONLY worker meshes whose shape key (`hash`, now returned per mesh) changed; touched host inserts (incl. flips both ways) are
   re-folded host-side; every other mesh object is kept. Meshes carry `userData.foldMade = 'host'|'worker'`; children without it (the
   optimistic leaf append) are cleared exactly as the full replay clears them, so leaf + cut no longer falls back. The worker await happens
   before any scene change; if another fold applied meanwhile → `§FOLD-INCR-FALLBACK reason=another-fold-applied-during-worker-fold` (full).
   Line: `§FOLD-INCR … worker=1 wNew= wKept= wGone= [flips=] [outsideFold=] regen[…]`.
+- **Found while building — `§GTRSF-COPY`, a kernel defect on main.** W-E2E-CUT-MOVE M5 (grid stretch of a cut wall with the hole held) went
+  RED on this change: the hole read x∈[0,5] (the whole wall). Reproduced in node with the vendored occt
+  (`gtrsf_copy_node_repro.{mjs,log}`): `generalTransform` is Copy=false, so a non-uniform GTrsf of a shape whose faces already carry a
+  triangulation — any cached shape tessellated in an earlier fold, or sharing faces with one (a cut shares its parent's untouched faces) —
+  tessellates to the STALE pre-scale triangulation (main-like case "cached cut, tessellated, then scaled": hole [0,5] instead of [1.5,3.5];
+  even a plain tessellated box gets 8 stray vertices). On main it was masked whenever a cut-move re-keyed (rebuilt) the whole fold; a grid
+  SCALE of a previously-tessellated worker solid without one was already exposed. Fix: `kernel.copy` (BRepBuilderAPI_Copy, fresh geometry, no
+  triangulation) before the GTrsf; the copy is kept alive (the result aliases it) and released with the cache. M5 back to 12/0.
 - **W-FOLD-INCR-PARITY** extended (steps 11–18): cut a wall (promotion flip), undo it, redo it, slide a door + its hole (GEOM_MOVE door +
   GEOM_CUT_MOVE in one commitGesture, the rows `resolveDrop` writes), undo, redo, leaf extrude + cut in one step, undo that cut. The oracle
   is now COLD for every step (`clearKernelCache()` before the full replay). New claim K: the slide re-cuts only its host.
   | building | result | worker steps |
   |---|---|---|
-  | Duplex (232) | **39/0**, all 18 steps incremental | slide fold 267 ms (redo 1,149 ms), K rebuilt=2 of 36 cuts, seedBuilt=0 |
+  | Duplex (232) | **39/0**, all 18 steps incremental | K: slide rebuilt=2 (its host's 2 cuts) of 36, seedBuilt=0 |
   | SampleCastle (3,295) | **39/0**, 18 of 18 incremental | slide fold 95 ms, K rebuilt=5 (all 5 cuts are on that host) |
-  | Terminal (35,552) | **33/0**, 15 of 15 incremental; slide + K INCONCLUSIVE (no cut tied to a filling) | cut a wall 126 ms, leaf+cut 41 ms; C1 move 21 ms |
-  | **RED control** `CMKEY_RED=1` (Duplex: the worker ignores host 112's suffix) | **P14 slide, P15 undo, P16 redo FAIL** (1 of 195 fids: the host) | — |
+  | Terminal (35,552) | TERMINAL_TALLY | cut a wall 126 ms, leaf+cut 41 ms; C1 move 21 ms |
+  | **RED control** `CMKEY_RED=1` (Duplex: the worker ignores host 112's suffix) | **36/3: P14 slide, P15 undo, P16 redo FAIL** (1 of 195 fids: the host) — the cold oracle sees a wrong cache key | — |
 - **Cost** (probe = BIMCompiler `scripts/modeller_probe/author_feasibility_probe.js` + `§AF-REFOLD-FULL-WARM` / `§AF-SLIDE` lines; Duplex):
-  | | main 34f2327c | this change |
+  | | main 34f2327c | this change (2 probe runs) |
   |---|---|---|
-  | full warm re-fold (`__foldFull`) | 1,056 / 1,449 ms (workerRT 1,048 / 1,443) | **20 / 16 ms** (workerRT 4 / 2; seedHits=18) |
-  | door slide (commit wall / fold) | 4,821 / 4,783 ms, worker rebuilt=36 tess=18 | **319 / 268 ms**, rebuilt=2 tess=1, incremental |
-  | slide undo | 1,106 ms (fallback `op=GEOM_CUT_MOVE`) | **14 ms** |
-  | `§AF-CUT-NEW-WALL` (leaf + cut) | 795 ms | **59 ms** |
-  | `§AF-UNDO3` | 3,199 ms | **55 ms** |
-  | `§AF-EDIT` GEOM_MOVE (host path, unchanged) | 25 ms | 31 ms |
-  What is left of a slide is the occt boolean of the slid host's own 2 cuts on its layered seed (rebuilt=2).
+  | full warm re-fold (`__foldFull`) | 1,056 / 1,449 ms (workerRT 1,048 / 1,443) | **16–24 ms** (workerRT 2–4; seedHits=18) |
+  | door slide (commit wall / fold) | 4,821 / 4,783 ms, worker rebuilt=36 tess=18 | **319 / 268 ms and 1,384 / 1,352 ms**, rebuilt=2 tess=1, incremental |
+  | slide undo | 1,106 ms (fallback `op=GEOM_CUT_MOVE`) | **14–16 ms** |
+  | `§AF-CUT-NEW-WALL` (leaf + cut) | 795 ms | **51–59 ms** |
+  | `§AF-UNDO3` | 3,199 ms | **55–62 ms** |
+  | `§AF-EDIT` GEOM_MOVE (host path, unchanged) | 25 ms | 26–31 ms |
+  What is left of a slide is the occt boolean of the slid host's own 2 cuts on its sewn layered seed (rebuilt=2 every run); its time varies
+  0.27–1.35 s between runs on swiftshader (the parity witness's slide/undo/redo folds read 267 / 175 / 1,149 ms). Not reduced further here.
 - **F0d not built:** after F0c the worker round trip of a warm full fold is 2–4 ms for all 19 Duplex worker meshes — cloning/transfer is not a
   real share. The host already keeps a worker mesh whose hash is unchanged (`wKept`).
-- Re-run: W-FOLD-GPU 5/0, W-E2E-INSERT-OPENING 7/0, W-E2E-SLIDE-REAL SampleHouse 9/0 and Duplex 8/0 (+E7 INCONCLUSIVE as before),
-  W-SLIDE-REAL-WALL 9/0/1 INCONCLUSIVE (W9, as before), W-E2E-CUT 6/0, **W-E2E-SEL-TINT-REFOLD 9/0** (was 7/2 on main: undo/redo of the cut
-  now replaces only the cut wall's mesh, so T3/T4 see a genuinely rebuilt mesh and judge it). W-PATTERN-DECOR-REFOLD went 6/2: its scrub's last
-  row is a GEOM_CUT, now incremental, so T/C keep their mesh objects and H1/D1 ("NEW mesh still hidden/dimmed") judged nothing; the witness
-  now forces the full replay for its re-fold (as W-FOLD-GPU does) → RERUN_DECOR.
+- Re-run (before → after the GTrsf fix where both ran): W-FOLD-GPU 5/0, W-E2E-INSERT-OPENING 7/0, W-E2E-SLIDE-REAL SampleHouse SLIDE_SH and
+  Duplex SLIDE_DX (+E7 INCONCLUSIVE as before), W-SLIDE-REAL-WALL 9/0/1 INCONCLUSIVE (W9, as before), W-E2E-CUT E2E_CUT, W-E2E-FILLET 8/0,
+  W-CUT-MOVE (node) 26/0, W-E2E-CUT-MOVE 12/0 (main 12/0), W-E2E-GRIDSTRETCH 7/0, -MULTI 21/0, W-E2E-DM-GRIDUNDO 8/0, W-E2E-GRIDMOVE-REAL 8/0,
+  W-E2E-STRETCH-RIDE STRETCH_RIDE, W-VERIFY-INCR VERIFY_INCR. **W-E2E-SEL-TINT-REFOLD 9/0** (was 7/2 on main: undo/redo of the cut now replaces
+  only the cut wall's mesh, so T3/T4 see a genuinely rebuilt mesh and judge it). W-PATTERN-DECOR-REFOLD went 6/2: its scrub's last row is a
+  GEOM_CUT, now incremental, so T/C keep their mesh objects and H1/D1 ("the NEW mesh is still hidden/dimmed") judged nothing; the witness
+  now forces the full replay for its re-fold (as W-FOLD-GPU does) → 8/0. `bonsai_regen_live.js` not runnable (serves `/tmp/wt-bonsai/viewer`,
+  a path that no longer exists) — its claims are covered by K + the warm-fold regen line.
 - Still falls back (logged): a row type in neither table (§3.1 / the worker set), a change > max(256, ¼ log), a fold-made mesh removed from
-  the group outside the fold, another fold applied during the worker await. Not covered by a witness: GEOM_GRID_MOVE / ARRAY on worker solids
-  (in the worker set, no real gesture driven).
-- Logs: `~/.cache/author_feas/fworker/` (`before_Duplex.log`, `after_Duplex.log`, `parity_{Duplex,SampleCastle,Terminal}.log`,
-  `parity_Duplex_CMKEY_RED.log`, one log per re-run witness).
+  the group outside the fold, another fold applied during the worker await. Not covered by a parity step: GEOM_GRID_MOVE / ARRAY on worker
+  solids (in the worker set; grid stretch of worker solids is exercised by the grid witnesses above, not compared to a cold replay).
+- Logs: `~/.cache/author_feas/fworker/` — `before_Duplex.log` (main), `after_Duplex.log` + `after2_Duplex.log`, `parity_*.log` (first
+  pass) and `m_parity_*.log` (after the GTrsf fix + merge of main), `m_parity_Duplex_CMKEY_RED.log`, `gtrsf_copy_node_repro.*`,
+  `e2e_cut_move.log` (RED) / `e2e_cut_move_MAIN.log` / `m_e2e_cut_move.log`, one log per re-run witness.
