@@ -2998,10 +2998,12 @@ function setupStreaming(A) {
   A._geoDbDrop = function(reason) {
     if (A._geoKeep) { console.log('§GEO_DB_DROP reason=' + reason + ' SKIPPED geoKeep=1'); return null; }
     var lib = A.libDb;
-    if (!lib || lib === A.db || A._geoDbDropped || !A._geoDbUrl || A.CITY_URL || A._mergePending || A._useRangeStream ||
+    // _mergeActive = the phone/no-multi_draw MERGED path: its buckets hold world-space copies, so geoFor cannot copy a released
+    // geometry back out of them (_geoFromBatch reads BatchedMesh slots only) — the DB must stay open there.
+    if (!lib || lib === A.db || A._geoDbDropped || !A._geoDbUrl || A.CITY_URL || A._mergePending || A._useRangeStream || A._mergeActive ||
         Object.keys(A.cityBuildingDbs || {}).length > 1 || A.streaming) {
       console.log('§GEO_DB_DROP reason=' + reason + ' SKIPPED (not a single split pair at rest: split=' + !!(lib && lib !== A.db) +
-        ' url=' + !!A._geoDbUrl + ' city=' + !!A.CITY_URL + ' streaming=' + !!A.streaming + ')');
+        ' url=' + !!A._geoDbUrl + ' city=' + !!A.CITY_URL + ' merged=' + !!A._mergeActive + ' streaming=' + !!A.streaming + ')');
       return null;
     }
     // A re-open must be LOCAL: a geometry DB the browser could not cache (Chrome IndexedDB refuses one value > ~127 MB —
