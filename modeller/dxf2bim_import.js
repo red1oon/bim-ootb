@@ -1052,7 +1052,8 @@
         var rot = ((f.facing - a0 + (fr ? fr.angle : 0)) % 360 + 360) % 360, rr = (f.facing - a0) * Math.PI / 180, ox = (b[0] + b[1]) / 2, oy = (b[2] + b[3]) / 2;   // the mesh origin: its bbox centre lands on the wanted centre
         var bx = f.x * K, by = f.y * K, cx = bx + Math.cos(fa) * depth / 2 - (Math.cos(rr) * ox - Math.sin(rr) * oy), cy = by + Math.sin(fa) * depth / 2 - (Math.sin(rr) * ox + Math.cos(rr) * oy), q = fpt(cx, cy);
         var P = { hash: c.hash, placement: { x: r6(q[0]), y: r6(q[1]), z: r6(typeof level[st.name] === 'number' ? level[st.name] : 0), rot: r6(rot) }, ifc_class: FXR.ifc_class || 'IfcSanitaryTerminal', storey: st.name, lod: '300',
-          provenance: { kind: 'fixture', fixture: f.kind, catalog: row.catalog, sheet: st.sheet, mark_xy: [f.x, f.y], facing: f.facing, run_id: R.run_id } };
+          provenance: { kind: 'fixture', fixture: f.kind, catalog: row.catalog, sheet: st.sheet, mark_xy: [f.x, f.y], facing: f.facing, run_id: R.run_id,
+            ifc: { ifc_class: FXR.ifc_class || 'IfcSanitaryTerminal', type_name: f.kind, PredefinedType: row.predefined || null } } };   // §L66 the §L7.4 typing: the IFC states the kind (ObjectType) + its PredefinedType
         if (typeof level[st.name] === 'number') P.storey_elev = level[st.name];
         inserts.push({ op_type: 'GEOM_INSERT', params: P, outputGuid: 'dxf-' + hashHex('fixture|' + st.name + '|' + f.kind + '|' + f.x + '|' + f.y).slice(0, 32) }); nFx++;
       });

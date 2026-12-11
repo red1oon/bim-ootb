@@ -378,6 +378,8 @@ async function extractToDb(ctx) {
           material: '',
           _bboxX: null, _bboxY: null, _bboxZ: null,
           // §IMPORT_SPACES part 2 (prompts/IMPORT_KEEPS_IFCSPACE.md): what `name` above merges, kept apart for the room record.
+          // §L66 (prompts/DXF2BIM_MODELLER_LANE.md): the occurrence's own PredefinedType when it states one (not NOTDEFINED / USERDEFINED) -> element_predefined_type, an extracted fact.
+          _pdt: (el.PredefinedType && el.PredefinedType.value && !/^(NOTDEFINED|USERDEFINED)$/.test(String(el.PredefinedType.value))) ? String(el.PredefinedType.value) : null,
           _room: ifcClass === 'IfcSpace' ? { name: el.Name ? el.Name.value : null, longName: el.LongName ? el.LongName.value : null, objectType: el.ObjectType ? el.ObjectType.value : null, predefinedType: el.PredefinedType ? el.PredefinedType.value : null } : null,
         });
       } catch(e) {}
@@ -1129,6 +1131,13 @@ async function extractToDb(ctx) {
   db.exec(`CREATE TABLE element_type (guid TEXT PRIMARY KEY, type_name TEXT, source TEXT)`);
   const etStmt = db.prepare('INSERT OR IGNORE INTO element_type VALUES (?,?,?)');
   for (const r of typeRows) etStmt.run(r.guid, r.name, r.source);
+  const pdtEls = elements.filter(e => e._pdt);   // §L66: the table viewer/shim_bonds.js + tools/ifc_predefined_type_patch.py already read; only when the file states some
+  if (pdtEls.length) {
+    db.exec(`CREATE TABLE IF NOT EXISTS element_predefined_type (guid TEXT PRIMARY KEY, predefined_type TEXT NOT NULL)`);
+    const pdStmt = db.prepare('INSERT OR REPLACE INTO element_predefined_type VALUES (?,?)'), byT = {};
+    for (const e of pdtEls) { pdStmt.run(e.guid, e._pdt); const k = e.ifcClass + ':' + e._pdt; byT[k] = (byT[k] || 0) + 1; }
+    log(`§ELEMENT_PREDEFINED rows=${pdtEls.length} byType=${JSON.stringify(byT)}`);
+  } else log('§ELEMENT_PREDEFINED rows=0 (no occurrence states a PredefinedType; no table)');
   if (dxf2bimRows.length) {   // §L26: only for files that carry the evidence set (Dxf2Bim_Evidence, or the older Pset_Dxf2Bim) (the table does not exist otherwise: other DBs are unchanged)
     db.exec(`CREATE TABLE element_dxf2bim (guid TEXT, name TEXT, value TEXT, PRIMARY KEY (guid, name))`);
     const dxStmt = db.prepare('INSERT OR IGNORE INTO element_dxf2bim VALUES (?,?,?)'), gOf = new Map(elements.map(e => [e.expressID, e.guid]));
