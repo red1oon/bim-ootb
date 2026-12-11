@@ -340,7 +340,8 @@
     // nothing: every log written before this change already carries its rider rows and folds exactly as before (no double move).
     // window.__rideGateIgnore = W-LINK-RIDE's L2 RED control only (every non-induced GEOM_MOVE rides, flag or not).
     _rideGateOpen(P) { return !!P && (P.ride === 'derived' || (typeof window !== 'undefined' && window.__rideGateIgnore === true && !P.induced)); },
-    _rideIndex() { const R = (typeof window !== 'undefined' && window.Bonsai) ? window.Bonsai.relations : null; return R && R.index ? R.index() : null; },
+    // the EXTRACTED relation index (Bonsai.relations.ext); link rows (§5.3) are applied by the fold itself, in op order, below
+    _rideIndex() { const R = (typeof window !== 'undefined' && window.Bonsai) ? window.Bonsai.relations : null; return R ? (R.ext ? R.ext() : (R.index ? R.index() : null)) : null; },
     _rideExpand(ops) {
       const idx = this._rideIndex(), M = this._rideMemo;
       if (M && M.ops === ops && M.idx === idx && M.ignore === !!window.__rideGateIgnore) return M.out;
@@ -348,14 +349,20 @@
       let out = ops, rows = 0, kids = 0;
       if (ops.some(o => o.op_type === 'GEOM_MOVE' && this._rideGateOpen(par(o)))) {
         out = [];
+        // §LINK-ROWS (§5.3): GEOM_LINK / GEOM_UNLINK rows apply IN OP ORDER over the extracted index — a derived row moves the riders the
+        // relations had at ITS place in the log (a door linked to a wall later does not take the wall's earlier moves)
+        const links = new Map(); let here = idx, dirty = false;
         for (const o of ops) {
           out.push(o);
+          const L = SC && SC.linkRow ? SC.linkRow(o) : null;
+          if (L) { links.set(L.child, L); dirty = true; continue; }
           if (o.op_type !== 'GEOM_MOVE') continue;
           const P = par(o);
           if (!this._rideGateOpen(P)) continue;
           rows++;
-          if (!idx) { console.warn(TAG + ' §LINK-RIDE-NOINDEX row=' + o.id + ' host=' + P.parent + ' (no relation index on this page: its riders are NOT moved)'); continue; }
-          for (const k of (SC && SC.rideClosure ? SC.rideClosure(idx, P.parent) : [])) {
+          if (dirty) { here = SC.withLinks(idx, new Map(links)); dirty = false; }
+          if (!here) { console.warn(TAG + ' §LINK-RIDE-NOINDEX row=' + o.id + ' host=' + P.parent + ' (no relation index on this page: its riders are NOT moved)'); continue; }
+          for (const k of (SC && SC.rideClosure ? SC.rideClosure(here, P.parent) : [])) {
             kids++;
             out.push({ id: o.id, op_type: 'GEOM_MOVE', op_hash: o.op_hash, parent: k, rideOf: P.parent, parameters: { parent: k, dx: P.dx || 0, dy: P.dy || 0, dz: P.dz || 0, induced: 'derived-ride' } });
           }
@@ -366,7 +373,7 @@
       return out;
     },
     // the worker batch: every non-insert row, derived rides expanded (§LINK-RIDE). ONE filter for the fold, the incremental fold and the pickers.
-    _kernelOps(ops) { return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT'); },
+    _kernelOps(ops) { return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK'); },
 
     // §FOLD-INCR: the net per-feature transforms of a chain — ONE definition shared by the full and the incremental fold.
     _netMaps(ops) {
@@ -509,9 +516,14 @@
         case 'GEOM_INSERT': return [o.id];
         case 'GEOM_MOVE':   // §LINK-RIDE (§5.4): a ride:'derived' host row also touches everything that rides the host
           if (P.parent == null) return null;
-          if (this._rideGateOpen(P) && window.__linkTouchDrop !== true) { const idx = this._rideIndex(); return [P.parent].concat(idx && window.SdgCascade ? window.SdgCascade.rideClosure(idx, P.parent) : []); }
+          if (this._rideGateOpen(P) && window.__linkTouchDrop !== true) { const R = window.Bonsai && window.Bonsai.relations, idx = R && R.index ? R.index() : this._rideIndex(); return [P.parent].concat(idx && window.SdgCascade ? window.SdgCascade.rideClosure(idx, P.parent) : []); }
           return [P.parent];
         case 'GEOM_ROTATE': case 'GEOM_SCALE': return P.parent != null ? [P.parent] : null;
+        case 'GEOM_LINK': case 'GEOM_UNLINK': {   // §LINK-ROWS (§5.4): a link row touches its child (and what rides the child)
+          if (P.child == null) return null;
+          const R = window.Bonsai && window.Bonsai.relations, idx = R && R.index ? R.index() : null;
+          return [P.child].concat(idx && window.SdgCascade ? window.SdgCascade.rideClosure(idx, P.child) : []);
+        }
         case 'GEOM_ROOM_MOVE': return (P.members || []).map(m => m && m.featureId).filter(f => f != null);
         case 'GEOM_GRID_MOVE': return (P.commands || []).map(c => c && c.featureId).filter(f => f != null);
         default: return null;

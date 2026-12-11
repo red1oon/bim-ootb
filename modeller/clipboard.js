@@ -31,10 +31,27 @@
     if (C) C.ridersFor(order.slice(), C.guidByFid, C.fidByGuid, C.fills, new Set(order)).forEach(function (f) { if (ins[f] && !set[f] && !P_(ins[f]).anchorOnly) { set[f] = 1; order.push(f); out.riders.push(f); } });
     // pass 1: which source ops the copy carries, in op order (the fold is order-sensitive on the worker), and the id each will get
     var plan = [], refuse = null;
+    // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): the source's GEOM_LINK/GEOM_UNLINK rows are relations, not edits — never carried; with
+    // opts.links, each copied (host, filling) pair (cascade.pairs: the relation index incl. link rows, else the fills edges) gets ONE new
+    // GEOM_LINK right after the later of its two inserts, i.e. BEFORE any copied move — so a copied ride:'derived' host move carries the copy.
+    var pairs = [];
+    if (opts.links && C) {
+      if (Array.isArray(C.pairs)) pairs = C.pairs.map(function (p) { return { host: p.host, child: p.child }; });
+      else C.fills.forEach(function (e) { var h = C.fidByGuid[e.host_guid], f = C.fidByGuid[e.filling_guid]; if (h != null && f != null) pairs.push({ host: h, child: f }); });
+      pairs = pairs.filter(function (q) { return set[q.host] && set[q.child]; });
+    }
+    var inserted = {}, linked = {};
     ops.forEach(function (o) {
       if (refuse) return;
       var p = P_(o);
-      if (o.op_type === 'GEOM_INSERT') { if (set[o.id]) plan.push({ src: o, kind: 'insert', el: o.id }); return; }
+      if (o.op_type === 'GEOM_LINK' || o.op_type === 'GEOM_UNLINK') return;
+      if (o.op_type === 'GEOM_INSERT') {
+        if (set[o.id]) {
+          plan.push({ src: o, kind: 'insert', el: o.id }); inserted[o.id] = 1;
+          pairs.forEach(function (q) { if (!linked[q.child] && inserted[q.host] && inserted[q.child]) { linked[q.child] = 1; plan.push({ kind: 'link', host: q.host, child: q.child }); } });
+        }
+        return;
+      }
       if (o.op_type === 'GEOM_ROOM_MOVE') { (p.members || []).forEach(function (m) { if (m && set[m.featureId]) plan.push({ src: o, kind: 'room', el: m.featureId }); }); return; }
       if (o.op_type === 'GEOM_GRID_MOVE') { var cm = (p.commands || []).filter(function (c) { return c && set[c.featureId]; }); if (cm.length) plan.push({ src: o, kind: 'grid', cmds: cm }); return; }
       if (p.parent != null && set[p.parent]) { if (!PER_PARENT[o.op_type]) { refuse = 'element #' + p.parent + ' carries a ' + o.op_type + ' (op #' + o.id + ') the copy does not know how to carry'; return; } plan.push({ src: o, kind: 'parent', el: p.parent }); }
@@ -45,6 +62,13 @@
     var gOf = function (f) { return C && C.guidByFid[f] != null ? C.guidByFid[f] : null; }, guidOf = {};
     // pass 2: the ops
     plan.forEach(function (x, i) {
+      if (x.kind === 'link') {   // §LINK-ROWS: the copied pair's relation, as a signed row (via = the copy of the cut tied to the filling)
+        var vc = ops.filter(function (o) { return o.op_type === 'GEOM_CUT' && String(P_(o).parent) === String(x.host) && P_(o).slide && String(P_(o).slide.fillingFid) === String(x.child); })[0];
+        var lp = { parent: copyOf[x.child], child: copyOf[x.child], host: copyOf[x.host], kind: 'fills-opening', provenance: 'copy-of-link' };
+        if (vc && newId[vc.id] != null) lp.via = newId[vc.id];
+        out.ops.push({ op_type: 'GEOM_LINK', params: lp }); out.links = (out.links || 0) + 1;
+        return;
+      }
       var p = clone(P_(x.src));
       if (x.kind === 'insert') {
         DROP.forEach(function (k) { delete p[k]; });

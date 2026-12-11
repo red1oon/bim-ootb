@@ -25,7 +25,8 @@
  * RED control 2: CMKEY_RED=1 makes the worker ignore the slid host's cut-move key suffix (window.__cmKeyDrop) → the slide step's P MUST
  *   fail (stale hole served from cache); if it passes, the cold-cache oracle cannot see a wrong cache key.
  * §5.6 step 2 (links, kind 'l'): a ride:'derived' host move, its undo, its redo, and the old rider-row shape of the same move — each
- *   compared with the replay like every other step. RED control 3: LINK_TOUCH_RED=1 drops the riders from the derived row's touch set
+ *   compared with the replay like every other step. §5.6 step 3: GEOM_LINK of a host-path pick under that host, a derived move of the host
+ *   (the linked element rides), GEOM_UNLINK, and the unlink undone. RED control 3: LINK_TOUCH_RED=1 drops the riders from the derived row's touch set
  *   (window.__linkTouchDrop) → the derived step's P MUST fail (only judged when that step folds incrementally).
  * Not covered (said, not hidden): GEOM_GRID_MOVE (its commands need a real grid gesture).
  * Run: BLDG=SampleCastle|Terminal|Duplex node modeller/tests/witness_fold_incr_parity.js
@@ -128,6 +129,11 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     steps.push(['undo the derived move', `await O.setUndone([window.__lnkId], true)`, 'l']);
     steps.push(['redo the derived move', `await O.setUndone([window.__lnkId], false)`, 'l']);
     steps.push(['old-shape host move (rider rows)', `await O.commitGesture([{ op_type: 'GEOM_MOVE', params: { parent: ${L.host}, dx: 0, dy: 0.15, dz: 0 } }].concat(${JSON.stringify(L.riders)}.map(r => ({ op_type: 'GEOM_MOVE', params: { parent: r, dx: 0, dy: 0.15, dz: 0, induced: 'hosted-by' } }))))`, 'l']);
+    // §5.6 step 3: link rows — element c (one of the host-path picks) linked under the host, the host moved (c rides), c unlinked, the unlink undone
+    steps.push(['link ' + c + ' under host ' + L.host, `const r = await window.Bonsai.relations.link(${c}, ${L.host}, 'fills-opening'); if (!r.ok) throw new Error('link refused ' + r.why)`, 'l']);
+    steps.push(['derived host move with the linked element', `await O.commit({ op_type: 'GEOM_MOVE', parameters: { parent: ${L.host}, dx: 0, dy: -0.2, dz: 0, ride: 'derived' } }, {})`, 'l']);
+    steps.push(['unlink ' + c, `const r = await window.Bonsai.relations.unlink(${c}); if (!r.ok) throw new Error('unlink refused ' + r.why); window.__unlId = O._geomOps().slice(-1)[0].id`, 'l']);
+    steps.push(['undo the unlink', `await O.setUndone([window.__unlId], true)`, 'l']);
   } else console.log('  ⚠ INCONCLUSIVE link-ride steps: no host with riders in the relation index on ' + BLDG);
   if (LINK_RED) await pg.evaluate(() => { window.__linkTouchDrop = true; });
   if (CMKEY_RED && pick.slide) await pg.evaluate((h) => { window.__cmKeyDrop = h; }, pick.slide.host);

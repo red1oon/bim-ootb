@@ -112,6 +112,70 @@
     return idx;
   }
 
+  // ── link rows (SPEC_INCREMENTAL_FOLD.md §5.3) ────────────────────────────────────────────────────────────────────────────────────────
+  // LINK_KINDS: the kinds a GEOM_LINK row may carry (§5.3: fills-opening first). A row of another kind is refused at commit.
+  var LINK_KINDS = ['fills-opening'];
+  // linkRow(o) → {child, host|null, kind, via, id} for a GEOM_LINK / GEOM_UNLINK row, else null
+  function linkRow(o) {
+    if (!o || (o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK')) return null;
+    var P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || o.params || {});
+    if (P.child == null) return null;
+    return o.op_type === 'GEOM_LINK' ? { child: P.child, host: P.host, kind: P.kind || null, via: P.via != null ? P.via : null, id: o.id }
+      : { child: P.child, host: null, kind: null, via: null, id: o.id };
+  }
+  // linksFrom(ops) → Map child → link state, the rows applied in op order (the latest row for a child wins; an UNLINK leaves host null)
+  function linksFrom(ops) {
+    var m = new Map();
+    for (var i = 0; i < (ops || []).length; i++) { var L = linkRow(ops[i]); if (L) m.set(L.child, L); }
+    return m;
+  }
+  // withLinks(ext, links) → the index with the link rows applied over the extracted one (§5.2: extracted first, link rows over it).
+  // Same reader API as relationIndex (childrenOf, hostOf, kindOf, pairs). A child named by a link row takes its host from that row only
+  // (re-hosted or unlinked); every other child keeps its extracted host. ext may be null (no building edges on this page): links alone.
+  function withLinks(ext, links) {
+    if (!links || !links.size) return ext;
+    var kids = {}, hostOf = {}, kindOf = {}, viaOf = {}, pairs = [];
+    if (ext) {
+      Object.keys(ext.hostOf).forEach(function (c) { if (!links.has(+c)) { hostOf[c] = ext.hostOf[c]; kindOf[c] = ext.kindOf[c]; } });
+      ext.pairs.forEach(function (p) { if (!links.has(p.child)) pairs.push(p); });
+    }
+    links.forEach(function (L) {
+      if (L.host == null) return;
+      hostOf[L.child] = L.host; kindOf[L.child] = L.kind; viaOf[L.child] = L.via;
+      (kids[L.host] = kids[L.host] || []).push(L.child);
+      pairs.push({ host: L.host, child: L.child, opening: null, via: L.via, link: L.id });
+    });
+    return {
+      source: ext ? 'extracted+links' : 'links', rows: ext ? ext.rows : 0, byHostGuid: ext ? ext.byHostGuid : {}, pairs: pairs, hostOf: hostOf, kindOf: kindOf,
+      viaOf: viaOf, links: links, ext: ext,
+      childrenOf: function (fid) {
+        var out = [], seen = {};
+        var a = ext ? ext.childrenOf(fid) : [];
+        for (var i = 0; i < a.length; i++) if (!links.has(a[i]) && !seen[a[i]]) { seen[a[i]] = 1; out.push(a[i]); }
+        var b = kids[fid] || [];
+        for (var j = 0; j < b.length; j++) if (!seen[b[j]]) { seen[b[j]] = 1; out.push(b[j]); }
+        return out;
+      }
+    };
+  }
+  // linkRefusal(idx, child, host, kind, isActive) → null (ok) | reason. §5.3: refused at commit — a kind not in LINK_KINDS, a host that is
+  // not an active feature, a child linked to itself, a link that closes a cycle (the host's own host chain reaches the child).
+  function linkRefusal(idx, child, host, kind, isActive) {
+    if (LINK_KINDS.indexOf(kind) < 0) return 'kind';
+    if (child == null || host == null) return 'missing';
+    if (String(child) === String(host)) return 'self';
+    if (isActive && !isActive(host)) return 'host-not-active';
+    var h = host, seen = {};
+    while (h != null && !seen[h]) {
+      seen[h] = 1;
+      if (String(h) === String(child)) return 'cycle';
+      h = idx && idx.hostOf[h] != null ? idx.hostOf[h] : null;
+    }
+    // a child whose own riders include the host also closes a loop (the host rides the child)
+    if (idx && rideClosure(idx, child).some(function (k) { return String(k) === String(host); })) return 'cycle';
+    return null;
+  }
+
   // rideClosure(idx, hostFid) → [fid…]: everything that rides the host (SPEC_INCREMENTAL_FOLD.md §5.4 derived ride): its children, then
   // THEIR children, breadth-first in host order (one hop, then down the chain), each once; the host itself never (a cycle stops here).
   // The ONE definition used by the commit (which host rows may carry ride:'derived') and by the fold (which features the row moves).
@@ -148,5 +212,6 @@
     return out;
   }
 
-  return { ridersFor: ridersFor, stretchRide: stretchRide, relationIndex: relationIndex, rideClosure: rideClosure };
+  return { ridersFor: ridersFor, stretchRide: stretchRide, relationIndex: relationIndex, rideClosure: rideClosure,
+    LINK_KINDS: LINK_KINDS, linkRow: linkRow, linksFrom: linksFrom, withLinks: withLinks, linkRefusal: linkRefusal };
 });
