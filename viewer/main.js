@@ -242,7 +242,7 @@ async function initViewer() {
         'find_ask_grammar.js?v=435e6745',
         'find_ask.js?v=ab39000a',
         '../common/talk/talk_core.js?v=8abce25e',
-        'find_talk.js?v=991b7aaf',
+        'find_talk.js?v=d35a23ce',
         'nf_ui_history.js?v=cdb3cfaa',
         'nf_tree_lens.js?v=11fd1c2e',
         'route_line.js?v=451335d6',
