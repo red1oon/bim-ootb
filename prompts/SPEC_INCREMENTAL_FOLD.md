@@ -69,6 +69,75 @@ other writer found must drop `_verified`.
 - V3 the existing signed/tamper witnesses (W-BONSAI-SIGNED, W-CHAIN) run unchanged and stay green (they use the full check).
 - V4 after `reload()`/`importBytes()`, the first commit logs a FULL verify (`_verified` was dropped).
 
+### §2 RESULT 2026-12-11 (bim-ootb, branch feat/verify-incr; V-INCR built, witnessed, nothing else of the spec started)
+**Built.** `KernelOps.verifyFrom(db, trusted)` (`kernel_ops.js`, exported next to `verifyChain`): anchor check (row `id` still
+carries `op_hash`, `COUNT(id<=id)` unchanged) then hash + signature check of rows `id > trusted.id` only; logs
+`§KRN_CHAIN verifyFrom fromId=<id> rows=<n> ok=<bool>`. `verifyChain` behaviour is unchanged: it gained one additive field
+(`lastId`, the anchor to resume from) and its group-torn verdict moved into `_failVerdict`, which `verifyFrom` shares (same text,
+same logs: one rule, not two copies). `bonsai_oplog.js`: `_verified {db,id,hash,count}` set only by a passing full verify or
+verifyFrom; `commit` / `commitGesture` / `commitSeedGroup` go through `_verifyAfterCommit` (verifyFrom when `_verified.db === this.db`,
+else the full check; a verifyFrom that does not pass falls back to the full check so the verdict a caller sees is the one it saw
+before); a debounced (2 s) idle FULL check (`requestIdleCallback`, `setTimeout` fallback) logs `§KRN_CHAIN idle verify OK len=…` or
+`§KRN_CHAIN_IDLE_FAIL brokeAt=… why=…`, shows a toast and sets `_broken`; the three commit paths then THROW
+(`commit refused: … reopen the model`) before writing anything. Dropped (`_dropVerified`, logs `§KRN_CHAIN verified-point dropped`):
+`_ensureDb` load, `setModelKey`, `reload`, `importBytes`, `clear`, and `Bonsai.exportDb` before its `sealChain`.
+Spec ambiguity resolved, stated: §2 item 4 says a refusal "the same as a failed commit verify gives today"; today a failed commit
+verify does NOT refuse (the row is appended and the caller gets `verify:false`). The idle-fail refusal is therefore a throw before
+`commitGroup`, the same shape as the existing `commitGroup rejected` throw.
+
+**Writers of `kernel_ops` found by grep over `modeller/` + `common/`** (2026-12-11):
+`kernel_ops.js` `commitGroup` INSERT (callers: `bonsai_oplog` commit/commitGesture/commitSeedGroup, `bom_tree_outliner.js:71` on the
+oplog db, `team_sync.js:221/228` on its OWN scratch db that `importBytes` then replaces) = append only, covered by verifyFrom
+(it checks every row after the anchor, whoever wrote it); `sealFrom`/`sealChain`'s `UPDATE prev_hash/op_hash/sig` (`sealFrom` inside
+commitGroup = append; `sealChain` only from `Bonsai.exportDb` `modeller.html:3837` and kernel_ops' own `_persistToIdb` = whole-log
+re-seal, now drops `_verified`); `_setUndone` `UPDATE undone` (`bonsai_oplog.js`; `undone` is not hashed, keeps `_verified`);
+`team_sync.js:230/233` `UPDATE user_tag/undone` on the scratch db only; `kernel_ops.js` `commitOp` INSERT, `undoOp`/`redoOp`
+UPDATE undone, `compact` DELETE/UPDATE = no caller on the oplog db in `modeller/` or `common/` (tests only);
+`tamperFirstGeom` UPDATE parameters = the V2 test tamper, deliberately NOT dropping (it plays "a writer behind the chain's back").
+`common/door/ledger_sign.js:184`, `common/door/object_cli.js:220` write other databases. No writer other than the ones above.
+
+**Witness W-VERIFY-INCR** (`modeller/tests/witness_verify_incr.js`, real Open path, headless swiftshader, `BLDG=Terminal|SampleCastle`).
+- RED on origin/main `4ea50bbbe` (the same witness file run in a detached worktree of that commit, before the change):
+  Terminal V1a/V1b/V1c FAIL (`§KRN_CHAIN verify OK len=35554`, full verify 1532.5 ms inside the commit, no `verifyFrom`),
+  9 PASS / 3 FAIL; SampleCastle V1a/V1b/V1c FAIL (`verify OK len=3297`, 827.9 ms), 9 PASS / 3 FAIL. The V1-idle/V4d/V2a-c claims
+  print INCONCLUSIVE on main because that build has no `verifyFrom`/idle check (a claim about a feature the build lacks judges
+  nothing).
+- GREEN with the change: SampleCastle 17 PASS / 0 FAIL; Terminal 17 PASS / 0 FAIL (V1: `verifyFrom fromId=35553 rows=1 ok=true`,
+  verify part 7.4 ms, tip equals a fresh full verify's tip; V4b/c: first commit after `reload()` and `importBytes()` = one FULL verify;
+  V4d: next commit incremental again; V2: tamper -> commit passes (stated scope), idle check fails 3.0 s later with
+  `§KRN_CHAIN_IDLE_FAIL brokeAt=1`, the next commit throws, no row appended).
+- One correction the witness made to the spec text: V4a. The Open path's own seed commit (`commitSeedGroup`, verify on by default)
+  runs a full verify, and with this change that arms `_verified`, so the first edit after Open is incremental on SampleCastle and
+  Terminal (`record-at-open id=35552` on Terminal; main has no record and pays one full verify there, 1.5-2.0 s on Terminal);
+  a full verify is the first commit only when no record exists (restored model, after reload/import). V4a asserts both cases
+  from the record, it does not assume one.
+- V3 (existing witnesses, unchanged): W-BONSAI-SIGNED PASS (`?signed=demo`, tamper caught); W-GESTURE-UNDO 9/0 (commitGesture path);
+  W-E2E-OPLOG-CLEAR-IDB 10/0; W-E2E-OPLOG-LOAD-NO-AUTOSAVE 11/0; W-E2E-ANCHOR-SAVE-ROUNDTRIP 6/0 (exportDb/sealChain + importBytes);
+  W-PUBLISH-MODELLER (importBytes + tamper) P0..P7 all green, its 600 s-per-arm mutation arms stopped by me (not run to the end).
+  `bonsai_signed_live.js` hardcodes a worktree that no longer exists; run from a copy pointed at this tree.
+  No node-level witness loads `modeller/kernel_ops.js` (the `W-CHAIN` hits are `erp/kernel_ops.js`, a separate file).
+- Flake found, not mine: on a loaded machine (load average 12-18, a concurrent film encode) the Terminal open (`t.open`) intermittently
+  seeded 0 ops for 90-900 s on UNCHANGED main as well (probe `ops=0` twice, witness `ops=0` once, all before the first edit of
+  this change) and the same stall hit `witness_e2e_terminal_open` once on this branch (2 PASS / 5 FAIL, ops=0 at 90 s); its rerun passed 7/0
+  (open 22 s, seed verify 1.3 s), and W-E2E-ANCHOR-SAVE-ROUNDTRIP's first run hit the same 0-op seed (`nothing authored`) and passed 6/0 on rerun.
+  Probes that poll `oplog.length` during the seed make it worse (`_geomOps()` memo rebuilt per poll): witnesses here settle on the
+  scene mesh count instead.
+
+**Numbers** (same probe, `author_feasibility_probe.js`, `K=`, copied with its harness require pointed at this tree; logs in
+`~/.cache/author_feas/vincr/`). Before = unchanged `4ea50bbbe`; after = this branch. The before/after fold and wall times move with
+machine load (load average 11-18 on both sides), the verify column is the change:
+| line | SampleCastle before | SampleCastle after | Terminal before | Terminal after |
+|---|---|---|---|---|
+| `§AF-EDIT` GEOM_MOVE wallMs / verify | 2578 / 1658 ms (full) | 886 / verifyFrom (not wrapped in that copy, 1.7 ms in the witness) | 6223 / 1970 ms (full) | 2349 / verifyFrom 8 ms |
+| `§AF-DRAW-WALL#1` wallMs / verify | 1765 / 1496 ms | 224 / n/a | 2230 / 1760 ms | 521 / verifyFrom 7 ms |
+| `§AF-DRAW-WALL#2` wallMs / verify | 1480 / 1293 ms | 179 / n/a | 1666 / 1255 ms | 476 / verifyFrom 7 ms |
+| `§AF-CUT-NEW-WALL` wallMs / verify | 1760 / 1344 ms | 394 / n/a | 4342 / 1281 ms | 2249 / verifyFrom 6 ms |
+`n/a` = no full `verifyChain` ran inside the edit (the probe copy used for SampleCastle wrapped only `verifyChain`; the Terminal run
+also wraps `verifyFrom`). What is left of an edit is the scene re-fold (SampleCastle 187 ms, Terminal 1.7-3.5 s): lever 2.
+
+**Left open / not done:** the idle check hashes the whole log on the main thread in 1,500-row slices (Terminal ~2 s of slices after
+each edit burst, debounced; not measured for frame drops). Nothing of F-INCR, F0a-d or links was started.
+
 ## §3 Lever 2 — F-INCR: update only the touched features
 ### §3.1 Touch sets (read from the row alone)
 | op_type | touches | from |
