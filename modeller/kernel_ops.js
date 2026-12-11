@@ -411,6 +411,23 @@
              sealed: sealRes.sealed, committed: true, group_hash: groupHash };
   }
 
+  // _failVerdict — the verdict for a failing row, shared by verifyChain and verifyFrom (one rule, not two copies).
+  // Implementing ENGINE_FULL_ERP_ISSUES.md §I-K — Witness: W-OPGROUP
+  // Group-torn rule (mirrors poc_showstopper groupIntact): if a failing op belongs to a gid, the
+  // WHOLE group is broken — report brokeAt = the FIRST op of that gid, why='group torn'. A
+  // group-aware fold MUST skip every op of a torn gid (never apply a surviving sibling — that is
+  // the half-state naiveFold UNBALANCES). For an op with no gid, keep the per-op verdict.
+  function _failVerdict(db, op, gid, fail) {
+    if (gid != null) {
+      var gFirst = db.exec('SELECT MIN(id) FROM kernel_ops WHERE gid = ' + JSON.stringify(gid));
+      var brokeAt = (gFirst.length && gFirst[0].values.length) ? gFirst[0].values[0][0] : op.id;
+      console.log('§KRN_CHAIN group-torn gid=' + gid + ' failAt id=' + op.id + ' why=' + fail + ' brokeAt(group)=' + brokeAt);
+      return { ok: false, brokeAt: brokeAt, why: 'group torn', gid: gid, opFail: fail, failAt: op.id };
+    }
+    console.log('§KRN_CHAIN verify ' + fail + ' at id=' + op.id);
+    return { ok: false, brokeAt: op.id, why: fail };
+  }
+
   // verifyChain — walk the ordered log, recompute each op_hash, check the prev_hash link, and (if a
   // signer is set) the signature. Returns {ok, len, tip} or {ok:false, brokeAt, why} — proving
   // "tamper at op N" exactly as scripts/poc_chain.js does.
@@ -431,21 +448,7 @@
         if (h !== storedHash) { fail = 'payload altered'; }
         else if (_signer && !(await _signer.verify(storedHash, sig))) { fail = 'signature'; }
       }
-      if (fail) {
-        // Implementing ENGINE_FULL_ERP_ISSUES.md §I-K — Witness: W-OPGROUP
-        // Group-torn rule (mirrors poc_showstopper groupIntact): if a failing op belongs to a gid, the
-        // WHOLE group is broken — report brokeAt = the FIRST op of that gid, why='group torn'. A
-        // group-aware fold MUST skip every op of a torn gid (never apply a surviving sibling — that is
-        // the half-state naiveFold UNBALANCES). For an op with no gid, keep the per-op verdict.
-        if (gid != null) {
-          var gFirst = db.exec('SELECT MIN(id) FROM kernel_ops WHERE gid = ' + JSON.stringify(gid));
-          var brokeAt = (gFirst.length && gFirst[0].values.length) ? gFirst[0].values[0][0] : op.id;
-          console.log('§KRN_CHAIN group-torn gid=' + gid + ' failAt id=' + op.id + ' why=' + fail + ' brokeAt(group)=' + brokeAt);
-          return { ok: false, brokeAt: brokeAt, why: 'group torn', gid: gid, opFail: fail, failAt: op.id };
-        }
-        console.log('§KRN_CHAIN verify ' + fail + ' at id=' + op.id);
-        return { ok: false, brokeAt: op.id, why: fail };
-      }
+      if (fail) return _failVerdict(db, op, gid, fail);
       prev = storedHash;
       // §LOD400-STALL: same defensive yield as commitGroup's staging loop — a full-log verify is normally tiny
       // (single-op commit() calls it every time), but if some future caller ever verifies a large log, this
@@ -456,7 +459,61 @@
       }
     }
     console.log('§KRN_CHAIN verify OK len=' + rows.length + ' tip=' + prev.slice(0, 12) + '…');
-    return { ok: true, len: rows.length, tip: prev };
+    return { ok: true, len: rows.length, tip: prev, lastId: rows[rows.length - 1][0] };   // lastId: additive, the anchor verifyFrom resumes from
+  }
+
+  // Implementing prompts/SPEC_INCREMENTAL_FOLD.md §2 (V-INCR) — Witness: W-VERIFY-INCR
+  // verifyFrom — check only the rows added after a previously verified point. ADDITIVE: verifyChain is unchanged.
+  // trusted = { id, hash, count } from a PASSING full verify (verifyChain's {lastId, tip, len}) or a previous verifyFrom.
+  // (a) ANCHOR, cheap: the row id=trusted.id still carries op_hash=trusted.hash and COUNT(id<=trusted.id) is still
+  //     trusted.count (a row deleted or replaced behind the anchor fails here, not silently);
+  // (b) every row id>trusted.id is hash-checked, chained from trusted.hash, with verifyChain's group-torn rule
+  //     (_failVerdict) and signature check.
+  // Rows at or before the anchor are NOT re-read: a payload change to one of them is caught by the next full check
+  // (idle verify / open / export), not here — the stated scope of the spec.
+  // Returns verifyChain's shape + {from, rows}; an anchor failure is {ok:false, why:'anchor', from}.
+  async function verifyFrom(db, trusted) {
+    ensureTable(db);
+    if (!trusted || !(Number(trusted.id) >= 0) || trusted.hash == null) throw new Error('verifyFrom: trusted {id,hash,count} required');
+    var from = Number(trusted.id), prev = trusted.hash, count = Number(trusted.count);
+    if (from > 0) {
+      var a = db.exec('SELECT op_hash FROM kernel_ops WHERE id = ' + from);
+      var n = db.exec('SELECT COUNT(*) FROM kernel_ops WHERE id <= ' + from);
+      var gotHash = (a.length && a[0].values.length) ? a[0].values[0][0] : null;
+      var gotCount = n.length ? Number(n[0].values[0][0]) : 0;
+      if (gotHash !== prev || gotCount !== count) {
+        console.log('§KRN_CHAIN verifyFrom fromId=' + from + ' rows=0 ok=false why=anchor (hash ' + (gotHash === prev ? 'same' : 'differs') + ' count ' + gotCount + ' vs ' + count + ')');
+        return { ok: false, why: 'anchor', brokeAt: from, from: from, rows: 0 };
+      }
+    }
+    var r = db.exec('SELECT id,timestamp,op_type,parameters,input_guids,output_guid,prev_hash,op_hash,sig,gid FROM kernel_ops WHERE id > ' + from + ' ORDER BY id');
+    var rows = r.length ? r[0].values : [];
+    for (var i = 0; i < rows.length; i++) {
+      var op = { id: rows[i][0], timestamp: rows[i][1], op_type: rows[i][2],
+                 parameters: rows[i][3], input_guids: rows[i][4], output_guid: rows[i][5] };
+      var storedPrev = rows[i][6], storedHash = rows[i][7], sig = rows[i][8], gid = rows[i][9];
+      var fail = null;
+      if (storedHash == null) { fail = 'unsealed'; }
+      else if (storedPrev !== prev) { fail = 'prev_hash link'; }
+      else {
+        var h = await _sha256(prev + '|' + _canonical(op));
+        if (h !== storedHash) { fail = 'payload altered'; }
+        else if (_signer && !(await _signer.verify(storedHash, sig))) { fail = 'signature'; }
+      }
+      if (fail) {
+        var v = _failVerdict(db, op, gid, fail);
+        console.log('§KRN_CHAIN verifyFrom fromId=' + from + ' rows=' + (i + 1) + ' ok=false');
+        v.from = from; v.rows = i + 1; return v;
+      }
+      prev = storedHash;
+      if ((i + 1) % YIELD_EVERY === 0 && i + 1 < rows.length) {
+        _reportProgress('verifying ' + (i + 1) + '/' + rows.length + ' new elements…');
+        await _yieldFrame();
+      }
+    }
+    var lastId = rows.length ? rows[rows.length - 1][0] : from;
+    console.log('§KRN_CHAIN verifyFrom fromId=' + from + ' rows=' + rows.length + ' ok=true');
+    return { ok: true, len: count + rows.length, tip: prev, lastId: lastId, from: from, rows: rows.length };
   }
 
   /**
@@ -602,6 +659,7 @@
     sealFrom:     sealFrom,      // §I-K (W-OPGROUP): incremental seal-from-tip (the I-D flattening)
     commitGroup:  commitGroup,   // §I-K (W-OPGROUP): N ops, ONE group hash, all-or-none, sealed once (async)
     verifyChain:  verifyChain,   // W-CHAIN/W-SIGN: prove tamper-evidence (async)
+    verifyFrom:   verifyFrom,    // §2 V-INCR (W-VERIFY-INCR): verify only the rows after a trusted {id,hash,count} (async)
     setSigner:    setSigner,     // W-SIGN: install an edge signer (opt-in)
     assertRateAsInput: assertRateAsInput  // §I-J (W-RATE-INPUT): currency-determinism guard (pure, rate-as-op-input)
   };
