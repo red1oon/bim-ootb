@@ -3542,7 +3542,8 @@ function setupStreaming(A) {
         // a 16-bit-index mesh stays ≤ 65,535 vertices: past that three re-types its index to 32-bit (Hospital: +35.5 MB index)
         var _idx16 = _bmPrev && _bmPrev.geometry.index && _bmPrev.geometry.index.array instanceof Uint16Array;
         var _needV = _bmPrev ? _bmPrev._nextVertexStart + totalVerts : 0, _needI = _bmPrev ? _bmPrev._nextIndexStart + totalIdx : 0;
-        if (_bmPrev && _bmPrev.parent && _bmPrev.material === mat && !(_idx16 && _needV > 65535) && A._batchLayoutMatches(_bmPrev, items)) {
+        // append only while the index stays 16-bit: into a 32-bit mesh, items that would get their own 16-bit mesh cost 2 bytes more per index (+9 MB Hospital)
+        if (_bmPrev && _bmPrev.parent && _bmPrev.material === mat && _idx16 && _needV <= 65535 && A._batchLayoutMatches(_bmPrev, items)) {
           try {
             var _needN = _bmPrev._instanceInfo.length + items.length, _capV = _idx16 ? 65535 : Infinity;
             if (_needV > _bmPrev._maxVertexCount || _needI > _bmPrev._maxIndexCount)
