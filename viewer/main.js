@@ -374,6 +374,12 @@ async function initViewer() {
   window.toggleIssues = APP.toggleIssues;
   window.exportIssuesExcel = APP.exportIssuesExcel;
   window.exportIssuesBcf = APP.exportBcf;
+  window.importIssuesBcf = function (input) {   // prompts/BCF_IMPORT.md: the Issues toolbar's file input -> the lazy BCF import (never at boot)
+    var files = input && input.files ? Array.prototype.slice.call(input.files) : [];
+    if (input) input.value = '';   // the same file can be picked again
+    if (!files.length) return Promise.resolve(null);
+    return APP.lazy('bcfimport').then(function () { return APP.importBcfFiles(files); }).catch(function (e) { console.warn('§BCF_IMPORT_ERR ' + e.message); if (APP.status) APP.status.textContent = 'BCF import failed: ' + e.message; });
+  };
   window.sendToHq = APP.sendToHq;   // MOBILE_PERF §P5 F3 steps 1-2 (issues.js)
   window.clearAllIssues = APP.clearAllIssues;
   window._issueBackToList = APP._issueBackToList;
@@ -1559,6 +1565,9 @@ async function initViewer() {
     reply: { src: ['clash_reply.js?v=07dbae5b', 'clash_open_request.js?v=3ceba238', '../erp/ad_attachment.js?v=cd62a79b'],
       init: function() { window.setupClashReply(APP); window.setupClashOpenRequest(APP); }, ready: function() { return !!APP.openClashReply && !!APP.clashOpenRequest && !!window.AdAttachment; } }
   };
+  // prompts/BCF_IMPORT.md: BCF IMPORT into the Issue Log - the zip reader (erp/ad_attachment.js, shared with `reply`), the one XML reader (pdf/invoice_xml.js), the BCF reader, the glue; loaded when a file is picked or an imported issue is clicked
+  _LAZY.bcfimport = { src: ['../erp/ad_attachment.js?v=cd62a79b', '../pdf/invoice_xml.js?v=59ef5e59', '../common/bcf_read.js?v=b397e26a', 'bcf_import.js?v=139be5c0'],
+    init: function() { window.setupBcfImport(APP); }, ready: function() { return !!(APP.importBcfBytes && window.BcfRead && window.InvoiceXml && window.AdAttachment); } };
   _LAZY.nlcontrols = { src: ['panel_controls_port.js?v=b416ea3e'], ready: function() { return !!window.NlControls; } };   // G17 (B)
   var _lazyP = {};
   APP.lazy = function(name) {
