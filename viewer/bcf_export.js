@@ -1,4 +1,4 @@
-// bcf_export.js — real BCF 2.1 EXPORT-ONLY (bcf.version + {topicGuid}/markup.bcf + viewpoint.bcfv +
+// bcf_export.js — real BCF 2.1 EXPORT (its import is viewer/bcf_import.js + common/bcf_read.js, prompts/BCF_IMPORT.md) (bcf.version + {topicGuid}/markup.bcf + viewpoint.bcfv +
 // snapshot.png per topic), openable by Navisworks/Solibri/BIMcollab. One BCF Topic per saved Issue
 // (A._getAllIssues(), viewer/issues.js) — clashes AND freeform notes both export, not just clashes.
 //
@@ -158,13 +158,19 @@ function setupBcfExport(A) {
       var pos = typeof issue.camera_pos === 'string' ? JSON.parse(issue.camera_pos) : issue.camera_pos;
       var tgt = typeof issue.camera_target === 'string' ? JSON.parse(issue.camera_target) : issue.camera_target;
       if (pos && tgt) {
+        // BCF coordinates are the model's world (IFC, Z up); camera_pos/camera_target are three.js scene numbers (clash_snag.js) -> A.three2ifc
+        // (scene.js; prompts/BCF_IMPORT.md "Frame": this used to write the scene numbers with an up of (0,0,1), wrong in every other tool).
+        if (A.three2ifc) {
+          var pI = A.three2ifc(pos.x, pos.y, pos.z), tI = A.three2ifc(tgt.x, tgt.y, tgt.z);
+          pos = { x: pI.ix, y: pI.iy, z: pI.iz }; tgt = { x: tI.ix, y: tI.iy, z: tI.iz };
+        }
         var d = [tgt.x - pos.x, tgt.y - pos.y, tgt.z - pos.z], dl = Math.hypot(d[0], d[1], d[2]) || 1;
         camera = { pos: [pos.x, pos.y, pos.z], dir: [d[0] / dl, d[1] / dl, d[2] / dl], up: [0, 0, 1], fov: 60 };
       }
     } catch (e) {}
     if (!camera) {
       // No stored viewpoint — fall back to the Federation module's isometric-from-position math.
-      var c0 = refGuids.length && A.dbQuery ? A.dbQuery('SELECT cx, cy, cz FROM element_transforms WHERE guid = ?', [refGuids[0]]) : [];
+      var c0 = refGuids.length && A.dbQuery ? A.dbQuery('SELECT center_x, center_y, center_z FROM element_transforms WHERE guid = ?', [refGuids[0]]) : [];   // IFC (the columns are center_*, prompts/BCF_IMPORT.md)
       var center = c0.length ? [c0[0][0], c0[0][1], c0[0][2]] : [0, 0, 0];
       var iso = _isometricViewpoint(center, 5);
       camera = { pos: iso.pos, dir: iso.dir, up: iso.up, fov: 60 };
