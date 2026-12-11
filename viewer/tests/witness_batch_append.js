@@ -17,7 +17,7 @@
 const fs = require('fs'), path = require('path'), os = require('os');
 const argv = process.argv.slice(2), runAt = argv.indexOf('--run'), logAt = argv.indexOf('--log');
 const RUNS = [['OFF', '&batchAppend=0'], ['ON', '']];
-const TAGS = /§CONTRACT_CHECK|§BATCH_APPEND|§BATCH_SHRINK|§BATCHED_ADDGEO_FAIL|§PAGEERROR|§W_BA_SIG|§MEM_LEDGER reason=stream_end/;
+const TAGS = /§CONTRACT_CHECK|§BATCH_APPEND|§BATCHED_ADDGEO_FAIL|§PAGEERROR|§W_BA_SIG|§MEM_LEDGER reason=stream_end/;
 const num = (l, k) => { const m = (l || '').match(new RegExp('\\b' + k + '=(-?[0-9.]+)')); return m ? Number(m[1]) : null; };
 const str = (l, k) => ((l || '').match(new RegExp('\\b' + k + '=(\\S+)')) || [])[1];
 
