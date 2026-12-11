@@ -7,7 +7,7 @@
 //   (model_order.js: MRequisition.beforeSave :198-204, MRequisitionLine.beforeSave/afterSave/afterDelete :279-336), so a Purchase Requisition could not be Completed, Closed or Voided.
 //   Ported from org.adempiere.base/src/org/compiere/model/MRequisition.java: prepareIt :260-306, approveIt :318, rejectIt :330, completeIt :342-378, setDefiniteDocumentNo :380-395, voidIt :401-424, closeIt :426-470,
 //   reverseCorrectIt :480-496, reverseAccrualIt :501-517, reActivateIt :522-542, getSummary :544-562.
-//   NOT PORTED (named): unlockIt :237 / invalidateIt :249 (the twin engine has no UnLock/Invalidate entry), createPDF :190-208 (Java answers null), getDoc_User_ID / getApprovalAmt / getC_Currency_ID / isComplete (no caller in the twin).
+//   NOT PORTED (named): unlockIt :237 / invalidateIt :249 (the twin engine has no UnLock/Invalidate entry), createPDF :190-208 (Java answers null), isComplete (no caller in the twin). getDoc_User_ID / getC_Currency_ID / getApprovalAmt are ported for the workflow's approval node (§G1-SPEC).
 //   Twin decisions: the DocAction validators (fireDocValidate) go through ML.fire like model_bankstatement.js; the period message comes from T.testPeriodOpen (the ONE copy, model_trade.js); a thrown AdempiereException
 //   (@NoLines@) / PeriodClosedException is an Error the engine does not catch (the Trx is rolled back, the document keeps its status), as in legacy where the WebService / window answers the exception text.
 //   Closing an unordered line: Java prints the old Qty with BigDecimal.toString into the description (" [3]"); the twin prints the number as stored.
@@ -73,6 +73,10 @@
       trx._justPrepared = TBL + ':' + r.m_requisition_id;                                                                                   // m_justPrepared
       return 'IP';
     },
+    // the facts the workflow's approval node reads (MWFActivity :1311-1318; bim-compiler prompts/SQLiteIDEMPIERE.md §G1-SPEC, W-WF-USERCHOICE)
+    getDoc_User_ID: function (trx, r) { return r.ad_user_id; },                                                                                  // :577-580
+    getC_Currency_ID: function (trx, r) { var pl = r.m_pricelist_id != null ? trx.get('m_pricelist', r.m_pricelist_id) : null; return pl ? pl.c_currency_id : null; },   // :587-591
+    getApprovalAmt: function (trx, r) { return r.totallines; },                                                                                   // :598-601 TotalLines
     approveIt: function (trx, r) { trx.update(TBL, cur(trx, r.m_requisition_id), { isapproved: 'Y' }); return true; },                      // :318
     rejectIt: function (trx, r) { trx.update(TBL, cur(trx, r.m_requisition_id), { isapproved: 'N' }); return true; },                       // :330
     completeIt: function (trx, r) {   // :342-378
