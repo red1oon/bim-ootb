@@ -75,6 +75,18 @@ function projectionHash(db) {
   return (acc >>> 0).toString(16);
 }
 
+// per-table companion of projectionHash (same djb2 recipe, one hash per table) — verify() uses it to say WHERE a
+// live projection and a log-fold disagree (§VERIFY_IMAGE, prompts/KERNEL_TIMEBOMB_AUDIT §T0-FIX SPEC).
+function projectionTableHashes(db) {
+  var out = {};
+  PROJECTION_TABLES.forEach(function (t) {
+    var rows = query(db, 'SELECT * FROM ' + t + ' ORDER BY id'), s = t + '=' + JSON.stringify(rows), acc = 5381;
+    for (var i = 0; i < s.length; i++) { acc = ((acc << 5) + acc + s.charCodeAt(i)) | 0; }
+    out[t] = { hash: (acc >>> 0).toString(16), rows: rows.length };
+  });
+  return out;
+}
+
 // ── edge-mint: identity is SUPPLIED to the kernel as an INPUT (§0.21 / DistributedERP §7) ────
 // Runs at most ONCE, at first apply, ONLY when an op arrives without op.uuid — modelling the edge
 // minting a doc's id before it enters the kernel. The result is recorded into the op payload; the
@@ -317,7 +329,7 @@ function dispatch(db, cellCtx, doc) {
 }
 
 var _api = {
-  initProjection: initProjection, query: query, projectionHash: projectionHash,
+  initProjection: initProjection, query: query, projectionHash: projectionHash, projectionTableHashes: projectionTableHashes,
   apply: apply, replay: replay, legalTransition: legalTransition,
   register: register, getHandler: getHandler, handlers: handlers, dispatch: dispatch,
   PROJECTION_TABLES: PROJECTION_TABLES, _stats: _stats
