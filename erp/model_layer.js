@@ -1048,9 +1048,18 @@
   //   {observe:true} subscriptions of every save/delete in the group, once. resolve(finalOpIndex, table) -> the committed key of a row created in the group (omit: placeholders stay, info.unresolved).
   function deliverObserved(res, ctx, resolve) { return MV.deliverObserved(res && res.observed !== undefined ? res.observed : res, ctx || {}, resolve); }
 
+  // §G6-a/b (bim-compiler prompts/SQLiteIDEMPIERE.md): what a registered beforeSave needs to call an M*.beforeSave(new) port written against a PO + Env ctx.
+  //   legacyCtx(trx): the session's context (AdCallout.sessionContext, the source model_pa.js ctxFor uses); without a session (a headless save) an EMPTY Ctx,
+  //   as a legacy server thread's Env.getCtx() without a login (every getContextAsInt reads 0). rowView(row): get/set/setID over the plain row being saved.
+  function legacyCtx(trx) {
+    var AC = (typeof module !== 'undefined' && module.exports) ? require('./ad_callout.js') : (typeof window !== 'undefined' ? window : globalThis).AdCallout, ctx = null;
+    try { ctx = AC && AC.sessionContext && trx && trx.env && trx.env.client != null ? AC.sessionContext(trx.env) : null; } catch (x) { ctx = null; }
+    return ctx || (AC && typeof AC.Ctx === 'function' ? AC.Ctx({}) : null);
+  }
+  function rowView(o) { var v = { get: function (k) { return o[k]; }, set: function (k, x) { o[k] = x; return v; }, setID: function (k, x) { if (x != null && Number(x) > 0) o[k] = x; return v; } }; return v; }
   return { idSet: idSet, setGeneratedDefaults: setGeneratedDefaults, initialDefaultsOf: initialDefaultsOf, generatedDefaults: function () { return GEN_DEFAULTS; }, PO: PO, po: po, newRecord: newRecord, setDocNoAllocator: setDocNoAllocator, columnsOf: columnsOf, setPoster: setPoster, getPoster: function () { return _poster; }, clientAccounting: clientAccounting, MV: MV, Trx: Trx, D: D, N: N, isNewId: isNewId, keyColsOf: keyColsOf, newPO: newPO, copyValues: copyValues, saveEx: saveEx, registerModel: registerModel, unregisterModel: unregisterModel, saveReplica: saveReplica, fireReplica: fireReplica, saveReplicaEx: saveReplicaEx, removeReplica: removeReplica, deliverObserved: deliverObserved, unregisterDocAction: unregisterDocAction, removeOwner: removeOwner, describe: describe, MODEL: MODEL, fire: fire,
            save: save, remove: remove, fkPlan: fkPlan, validForeignKeys: validForeignKeys, registerDocAction: registerDocAction, docActionFor: docActionFor, DOCS: DOCS,
            notNullError: notNullError, notNullCols: notNullCols,   // G2 (§5.73): the DB's NOT NULL refusal, ONE implementation
            uniqueError: uniqueError,   // B0: the legacy unique-index refusal, ONE implementation (ws_adinterface.js no longer has its own)
-           eventSeq: function (trx) { return (trx && trx._events || []).map(function (e) { return e.event + '@' + e.table; }); }, processIt: processIt, runWorkflow: runWorkflow, workflowOf: workflowOf, tableIdOf: tableIdOf, run: run };
+           eventSeq: function (trx) { return (trx && trx._events || []).map(function (e) { return e.event + '@' + e.table; }); }, processIt: processIt, runWorkflow: runWorkflow, workflowOf: workflowOf, legacyCtx: legacyCtx, rowView: rowView, tableIdOf: tableIdOf, run: run };
 });

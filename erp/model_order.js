@@ -67,10 +67,7 @@
     // §G6-a (bim-compiler prompts/SQLiteIDEMPIERE.md): MOrder.beforeSave(new) :1183-1328 runs on EVERY save of a new order, as legacy's PO.save does — not only in the processes that called the helper.
     //   One implementation (S.MOrder_beforeSaveNew); context = the session's, the source model_pa.js ctxFor uses. A rule it throws refuses the save.
     if (isNew && typeof PXO !== 'undefined' && PXO && typeof PXO.MOrder_beforeSaveNew === 'function') {
-      var AC = (typeof module !== 'undefined' && module.exports) ? require('./ad_callout.js') : (typeof window !== 'undefined' ? window : globalThis).AdCallout, ctx = null;
-      try { ctx = AC && AC.sessionContext && trx.env && trx.env.client != null ? AC.sessionContext(trx.env) : null; } catch (x) { ctx = null; }
-      var view = { get: function (k) { return o[k]; }, set: function (k, v) { o[k] = v; return view; }, setID: function (k, v) { if (v != null && Number(v) > 0) o[k] = v; return view; } };
-      try { PXO.MOrder_beforeSaveNew(trx, view, ctx); } catch (e) { return String(e && e.message || e); }
+      try { PXO.MOrder_beforeSaveNew(trx, ML.rowView(o), ML.legacyCtx(trx)); } catch (e) { return String(e && e.message || e); }
     }
     return null;
   } });
@@ -997,6 +994,7 @@
     if (Number(o.get('ad_user_id') || 0) >= 0 && sqlInt(trx, bpFromUser, [o.get('ad_user_id') || 0]) !== Number(o.get('c_bpartner_id'))) o.set('ad_user_id', null);                           // :1246-1251
     if (Number(o.get('bill_location_id')) > 0 && sqlInt(trx, bpFromLoc, [o.get('bill_location_id')]) !== Number(o.get('bill_bpartner_id'))) o.set('bill_location_id', null);               // :1254-1260
     if (Number(o.get('bill_user_id') || 0) >= 0 && sqlInt(trx, bpFromUser, [o.get('bill_user_id') || 0]) !== Number(o.get('bill_bpartner_id'))) o.set('bill_user_id', null);                // :1261-1266
+    if (!nz(o.get('c_bpartner_location_id'))) { var bpL = trx.get('c_bpartner', o.get('c_bpartner_id')); if (bpL) S.MOrder_setBPartner(trx, o, bpL); }   // :1268-1269 setBPartner(new MBPartner(...)): a blanked / absent ship-to is refilled from the partner (§G6-a, found by W-LIBERO-COREHOOKS CH3)
     if (!nz(o.get('bill_bpartner_id'))) { o.set('bill_bpartner_id', o.get('c_bpartner_id')); o.set('bill_location_id', o.get('c_bpartner_location_id')); }   // :1272-1276
     if (!nz(o.get('bill_location_id'))) o.set('bill_location_id', o.get('c_bpartner_location_id'));           // :1279-1280
     if (!nz(o.get('c_currency_id'))) {                                                                          // :1295-1305
