@@ -24,6 +24,9 @@
  *      (main re-keyed every cut in the building: Duplex rebuilt=36 for one slide, 4.8 s).
  * RED control 2: CMKEY_RED=1 makes the worker ignore the slid host's cut-move key suffix (window.__cmKeyDrop) → the slide step's P MUST
  *   fail (stale hole served from cache); if it passes, the cold-cache oracle cannot see a wrong cache key.
+ * §5.6 step 2 (links, kind 'l'): a ride:'derived' host move, its undo, its redo, and the old rider-row shape of the same move — each
+ *   compared with the replay like every other step. RED control 3: LINK_TOUCH_RED=1 drops the riders from the derived row's touch set
+ *   (window.__linkTouchDrop) → the derived step's P MUST fail (only judged when that step folds incrementally).
  * Not covered (said, not hidden): GEOM_GRID_MOVE (its commands need a real grid gesture).
  * Run: BLDG=SampleCastle|Terminal|Duplex node modeller/tests/witness_fold_incr_parity.js
  */
@@ -32,6 +35,7 @@ const { runE2E } = require('./e2e_harness');
 const BLDG = process.env.BLDG || 'SampleCastle';
 const RED = !!process.env.FOLD_INCR_RED;
 const CMKEY_RED = !!process.env.CMKEY_RED;
+const LINK_RED = !!process.env.LINK_TOUCH_RED;
 
 runE2E('W-FOLD-INCR-PARITY', async (t) => {
   const pg = t.pg;
@@ -74,8 +78,15 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
       slide = { cut: sc.id, host: sc.parameters.parent, door: sc.parameters.slide.fillingFid, axis: (b.max.x - b.min.x) >= (b.max.y - b.min.y) ? 'x' : 'y',
         hostCuts: ops.filter(o => o.op_type === 'GEOM_CUT' && String(o.parameters.parent) === String(sc.parameters.parent)).length };
     }
-    return { n: ops.length, fids: three, pool: ins.length, cutT: cutT ? cutT.id : null, cutVoid, slide, cuts: ops.filter(o => o.op_type === 'GEOM_CUT').length };
+    // §LINK-RIDE (§5.4) target: a host whose riders are known to the relation index (Duplex: 18 such hosts), the one with the most riders
+    let link = null;
+    if (B.relations && B.relations.rideClosure && window.swXEdges && window.__arcFidByGuid) {
+      const fbg = window.__arcFidByGuid, hs = Array.from(new Set((window.swXEdges.fills || []).map(e => fbg[e.host_guid]).filter(h => h != null && B.meshFor(h))));
+      for (const h of hs) { const k = B.relations.rideClosure(h); if (k.length && (!link || k.length > link.riders.length)) link = { host: h, riders: k }; }
+    }
+    return { n: ops.length, fids: three, pool: ins.length, cutT: cutT ? cutT.id : null, cutVoid, slide, cuts: ops.filter(o => o.op_type === 'GEOM_CUT').length, link };
   }, RED);
+  console.log('§W-FOLD-INCR link-ride target=' + JSON.stringify(pick.link) + (LINK_RED ? ' RED-CONTROL-3(the riders dropped from the derived row\'s touch set)' : ''));
   console.log('§W-FOLD-INCR building=' + BLDG + ' ops=' + pick.n + ' hostInserts=' + pick.pool + ' picked=' + JSON.stringify(pick.fids) + (RED ? ' RED-CONTROL(drop GEOM_ROTATE)' : '') +
     ' | worker: cuts=' + pick.cuts + ' cutTarget=' + pick.cutT + ' slide=' + JSON.stringify(pick.slide) + (CMKEY_RED ? ' RED-CONTROL-2(cut-move key of host ' + (pick.slide && pick.slide.host) + ' ignored)' : ''));
   if (pick.fids.length < 3) { console.log('  ⚠ INCONCLUSIVE: fewer than 3 host-path inserts to edit'); return; }
@@ -108,6 +119,17 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
   W.push(['leaf extrude + cut on it', `const r = await O.commit({ op_type: 'GEOM_EXTRUDE_POLY', parameters: { profile: { points: [[0, -60], [4, -60], [4, -59.8], [0, -59.8]] }, depth: 3 } }, {}); await O.commit({ op_type: 'GEOM_CUT', parameters: { parent: r.id != null ? r.id : O._geomOps().slice(-1)[0].id, void: { c1: [1, -61, 1], c2: [2, -58, 2] } } }, {})`]);
   W.push(['undo the leaf cut', `await O.undo()`]);
   W.forEach(w => steps.push([w[0], w[1], w[2] || 'w']));
+  // §LINK-RIDE steps (kind 'l', SPEC_INCREMENTAL_FOLD.md §5.4/§5.6 step 2): a ride:'derived' host move (1 row, riders follow on screen), its
+  // undo/redo, and the OLD shape of the same move (host row + one induced rider row per rider, what main writes) — both must equal the replay.
+  if (pick.link) {
+    const L = pick.link;
+    // undo/redo id-TARGETED (setUndone): O.redo() re-applies the LOWEST-id undone row, which by now is an earlier step's (bonsai_oplog.js §MHIST-ROWS)
+    steps.push(['derived host move ' + L.host + ' (' + L.riders.length + ' riders)', `await O.commit({ op_type: 'GEOM_MOVE', parameters: { parent: ${L.host}, dx: 0.2, dy: 0, dz: 0, ride: 'derived' } }, {}); window.__lnkId = O._geomOps().slice(-1)[0].id`, 'l']);
+    steps.push(['undo the derived move', `await O.setUndone([window.__lnkId], true)`, 'l']);
+    steps.push(['redo the derived move', `await O.setUndone([window.__lnkId], false)`, 'l']);
+    steps.push(['old-shape host move (rider rows)', `await O.commitGesture([{ op_type: 'GEOM_MOVE', params: { parent: ${L.host}, dx: 0, dy: 0.15, dz: 0 } }].concat(${JSON.stringify(L.riders)}.map(r => ({ op_type: 'GEOM_MOVE', params: { parent: r, dx: 0, dy: 0.15, dz: 0, induced: 'hosted-by' } }))))`, 'l']);
+  } else console.log('  ⚠ INCONCLUSIVE link-ride steps: no host with riders in the relation index on ' + BLDG);
+  if (LINK_RED) await pg.evaluate(() => { window.__linkTouchDrop = true; });
   if (CMKEY_RED && pick.slide) await pg.evaluate((h) => { window.__cmKeyDrop = h; }, pick.slide.host);
   let i = 0;
   for (const [name, src, kind] of steps) {
@@ -128,7 +150,7 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     const incLine = r.lines.find(l => /§FOLD-INCR changed=/.test(l)), fb = r.lines.find(l => /FALLBACK/.test(l));
     console.log('§W-FOLD-INCR step=' + i + ' "' + name + '" wallMs=' + Math.round(r.wall) + ' fids=' + r.fids + ' differ=' + r.ndiff + (r.ndiff ? ' e.g. ' + JSON.stringify(r.diff) : '') + ' | ' + (incLine || fb || 'no §FOLD-INCR line'));
     t.assert('P' + i + ' PARITY ' + name, r.ndiff === 0 && r.fids > 0, r.ndiff + ' of ' + r.fids + ' fids differ from the full replay');
-    if (incLine) t.assert('I' + i + ' INCR ' + name, kind ? / worker=1 /.test(incLine) : true, incLine.replace(/^.*§FOLD-INCR /, ''));
+    if (incLine) t.assert('I' + i + ' INCR ' + name, (kind && kind !== 'l') ? / worker=1 /.test(incLine) : true, incLine.replace(/^.*§FOLD-INCR /, ''));
     else console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': no incremental fold (' + (fb ? fb.replace(/^.*REASON=|^.*reason=/, 'reason=') : 'no line') + ') — P' + i + ' compared full vs full');
     if (kind === 'slide') {
       const rg = incLine && incLine.match(/regen\[rebuilt=(\d+) hits=(\d+) tess=(\d+) tessHits=(\d+) seedBuilt=(\d+) seedHits=(\d+)\]/);

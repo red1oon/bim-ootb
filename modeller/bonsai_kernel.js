@@ -148,7 +148,7 @@
       if (!w) return Promise.reject(new Error('bonsai unsupported'));
       const ops = (window.Bonsai.oplog && window.Bonsai.oplog._geomOps) ? window.Bonsai.oplog._geomOps() : [];
       const s = this._computeSeeds(ops);
-      const kernelOps = ops.filter(o => o.op_type !== 'GEOM_INSERT');
+      const kernelOps = this._kernelOps(ops);
       const id = ++this._seq;
       return new Promise((resolve, reject) => {
         this._pending.set(id, { resolve, reject });
@@ -164,7 +164,7 @@
       if (!w) return Promise.reject(new Error('bonsai unsupported'));
       const ops = (window.Bonsai.oplog && window.Bonsai.oplog._geomOps) ? window.Bonsai.oplog._geomOps() : [];
       const s = this._computeSeeds(ops);
-      const kernelOps = ops.filter(o => o.op_type !== 'GEOM_INSERT');
+      const kernelOps = this._kernelOps(ops);
       const id = ++this._seq;
       return new Promise((resolve, reject) => {
         this._pending.set(id, { resolve, reject });
@@ -326,14 +326,51 @@
         if (inc) return inc;
       }
       const insertOps = ops.filter(o => o.op_type === 'GEOM_INSERT' && !promoted.has(o.id));
-      const kernelOps = ops.filter(o => o.op_type !== 'GEOM_INSERT');   // KEEPS GEOM_MOVE → PATH A translates moved walls
+      const kernelOps = this._kernelOps(ops);   // KEEPS GEOM_MOVE → PATH A translates moved walls (+ §LINK-RIDE derived rides)
       const { moveBy, gridBy } = this._netMaps(ops);
       const d = (kernelOps.length || hasSeed) ? await this._foldChain(kernelOps, hasSeed ? seedBoxes : undefined, hasLayerSeed ? seedLayers : undefined) : { meshes: [] };
       return this._foldFullBuild(ops, opts, t0, g, promoted, insertOps, moveBy, gridBy, d);
     },
 
+    // §LINK-RIDE (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §5.4 — Witness: W-LINK-RIDE): a host GEOM_MOVE committed with ride:'derived'
+    // moves everything that rides that host (Bonsai.relations → SdgCascade.rideClosure: one hop, then down the chain) by the SAME
+    // translation, at fold time. ONE expansion feeds both paths: each derived row is followed by one virtual GEOM_MOVE per rider — the
+    // exact row main wrote as `induced:'hosted-by'` — so _netMaps sums it for host-side inserts and the worker batch translates a rider
+    // that is a worker solid (its cache key = the host row's op_hash + the rider's id, unique per rider). A row WITHOUT the flag rides
+    // nothing: every log written before this change already carries its rider rows and folds exactly as before (no double move).
+    // window.__rideGateIgnore = W-LINK-RIDE's L2 RED control only (every non-induced GEOM_MOVE rides, flag or not).
+    _rideGateOpen(P) { return !!P && (P.ride === 'derived' || (typeof window !== 'undefined' && window.__rideGateIgnore === true && !P.induced)); },
+    _rideIndex() { const R = (typeof window !== 'undefined' && window.Bonsai) ? window.Bonsai.relations : null; return R && R.index ? R.index() : null; },
+    _rideExpand(ops) {
+      const idx = this._rideIndex(), M = this._rideMemo;
+      if (M && M.ops === ops && M.idx === idx && M.ignore === !!window.__rideGateIgnore) return M.out;
+      const SC = window.SdgCascade, par = (o) => (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters);
+      let out = ops, rows = 0, kids = 0;
+      if (ops.some(o => o.op_type === 'GEOM_MOVE' && this._rideGateOpen(par(o)))) {
+        out = [];
+        for (const o of ops) {
+          out.push(o);
+          if (o.op_type !== 'GEOM_MOVE') continue;
+          const P = par(o);
+          if (!this._rideGateOpen(P)) continue;
+          rows++;
+          if (!idx) { console.warn(TAG + ' §LINK-RIDE-NOINDEX row=' + o.id + ' host=' + P.parent + ' (no relation index on this page: its riders are NOT moved)'); continue; }
+          for (const k of (SC && SC.rideClosure ? SC.rideClosure(idx, P.parent) : [])) {
+            kids++;
+            out.push({ id: o.id, op_type: 'GEOM_MOVE', op_hash: o.op_hash, parent: k, rideOf: P.parent, parameters: { parent: k, dx: P.dx || 0, dy: P.dy || 0, dz: P.dz || 0, induced: 'derived-ride' } });
+          }
+        }
+        console.log(TAG + ' §LINK-RIDE fold derivedRows=' + rows + ' rides=' + kids + ' (riders moved on screen, no rider rows)');
+      }
+      this._rideMemo = { ops, idx, ignore: !!window.__rideGateIgnore, out };
+      return out;
+    },
+    // the worker batch: every non-insert row, derived rides expanded (§LINK-RIDE). ONE filter for the fold, the incremental fold and the pickers.
+    _kernelOps(ops) { return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT'); },
+
     // §FOLD-INCR: the net per-feature transforms of a chain — ONE definition shared by the full and the incremental fold.
     _netMaps(ops) {
+      ops = this._rideExpand(ops);                                       // §LINK-RIDE: derived rides become per-rider moves here
       const moveBy = new Map();                                          // targetFeatureId -> {dx,dy,dz,drot} (net, summed)
       for (const op of ops) {
         if (op.op_type !== 'GEOM_MOVE' && op.op_type !== 'GEOM_ROTATE' && op.op_type !== 'GEOM_SCALE') continue;
@@ -440,7 +477,7 @@
       try { return window.__foldFull === true || /[?&]fold=full\b/.test(String(window.location && window.location.search)); } catch (e) { return false; }
     },
     _projRemember(ops, promoted, g) {
-      this._proj = g ? { byId: new Map(ops.map(o => [o.id, o])), promoted: new Set(promoted), group: g, n: this._foldMadeCount(g) } : null;
+      this._proj = g ? { byId: new Map(ops.map(o => [o.id, o])), promoted: new Set(promoted), group: g, n: this._foldMadeCount(g), rel: this._rideIndex() } : null;
     },
     // §FOLD-INCR-WORKER: every mesh the fold builds is marked with the path that made it — 'host' (an un-promoted insert, foldInsert)
     // or 'worker' (a leaf solid / promoted insert / array clone, the occt fold; wHash = the worker's cache key of its shape). Anything
@@ -470,7 +507,11 @@
       if (drop && o.op_type === drop) return [];
       switch (o.op_type) {
         case 'GEOM_INSERT': return [o.id];
-        case 'GEOM_MOVE': case 'GEOM_ROTATE': case 'GEOM_SCALE': return P.parent != null ? [P.parent] : null;
+        case 'GEOM_MOVE':   // §LINK-RIDE (§5.4): a ride:'derived' host row also touches everything that rides the host
+          if (P.parent == null) return null;
+          if (this._rideGateOpen(P) && window.__linkTouchDrop !== true) { const idx = this._rideIndex(); return [P.parent].concat(idx && window.SdgCascade ? window.SdgCascade.rideClosure(idx, P.parent) : []); }
+          return [P.parent];
+        case 'GEOM_ROTATE': case 'GEOM_SCALE': return P.parent != null ? [P.parent] : null;
         case 'GEOM_ROOM_MOVE': return (P.members || []).map(m => m && m.featureId).filter(f => f != null);
         case 'GEOM_GRID_MOVE': return (P.commands || []).map(c => c && c.featureId).filter(f => f != null);
         default: return null;
@@ -489,6 +530,9 @@
       if (!P0 || !g || P0.group !== g) return null;                                   // first fold of this group: full (not a fallback)
       const made = this._foldMadeCount(g);
       if (made !== P0.n) return fallback('scene-changed-outside-fold made=' + made + ' expected=' + P0.n);   // a fold-made mesh went missing
+      // §LINK-RIDE: the riders of a derived row come from the relation index; if the index changed since the remembered fold (Open's edge
+      // derive, a paste), an UNCHANGED derived row may now move different features → the full replay (rare: open / paste only)
+      if (P0.rel !== this._rideIndex() && ops.some(o => o.op_type === 'GEOM_MOVE' && this._rideGateOpen(typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters))) return fallback('relations-changed');
       const byId = new Map(ops.map(o => [o.id, o]));
       const changed = [];
       for (const o of ops) if (!P0.byId.has(o.id)) changed.push(o);
@@ -513,7 +557,7 @@
       // everything async happens BEFORE the scene is touched; if another fold applied meanwhile, this diff is stale → full replay
       let d = null;
       if (worker) {
-        const kernelOps = ops.filter(o => o.op_type !== 'GEOM_INSERT');
+        const kernelOps = this._kernelOps(ops);
         d = (kernelOps.length || seeds.hasSeed) ? await this._foldChain(kernelOps, seeds.hasSeed ? seeds.seedBoxes : undefined, seeds.hasLayerSeed ? seeds.seedLayers : undefined) : { meshes: [] };
         if (this._proj !== P0 || this.group() !== g) return fallback('another-fold-applied-during-worker-fold');
       }
@@ -552,7 +596,7 @@
       }
       let solidsN = 0, totalTris = 0, anchorN = 0;
       for (const m of g.children) { if (!m.isMesh) continue; if (m.userData.anchor) { anchorN++; continue; } solidsN++; totalTris += m.userData.tris || 0; }
-      this._proj = { byId, promoted: new Set(promoted), group: g, n: this._foldMadeCount(g) };
+      this._proj = { byId, promoted: new Set(promoted), group: g, n: this._foldMadeCount(g), rel: this._rideIndex() };
       if (d) this._lastRegenStats = d.stats || null;
       const ms = now() - t0;
       console.log(TAG + ' §FOLD-INCR changed=' + changed.length + ' touched=' + touched.size + ' rebuilt=' + rebuilt + ' removed=' + removed +
