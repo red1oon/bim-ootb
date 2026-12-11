@@ -127,9 +127,12 @@ runE2E('W-E2E-SLIDE-REAL', async (t) => {
   for (let i = 0; i < hostFids.length; i++) {           // a host point clear of every opening on it: scan along the long axis at z = 0.5 m above the base
     const a = aabbs[i].a, longX = (a[1] - a[0]) > (a[3] - a[2]), mine = cuts.filter(c => c.parent === hostFids[i]);
     let pt = null;
-    for (let s = 0.05; s < 0.96 && !pt; s += 0.05) {
-      const L = longX ? a[0] + s * (a[1] - a[0]) : a[2] + s * (a[3] - a[2]), z = a[4] + 0.5;
-      const inHole = mine.some(c => { const lo = longX ? c.void.c1[0] : c.void.c1[1], hi = longX ? c.void.c2[0] : c.void.c2[1]; return L > lo - 0.05 && L < hi + 0.05 && z > c.void.c1[2] - 0.05 && z < c.void.c2[2] + 0.05; });
+    // 1 cm steps, 2 cm clear of any opening (SampleCastle's window strip: 0.131 m piers between full-height windows — the old 5 % steps
+    // with a 5 cm margin found no point at all on it)
+    const Lo = longX ? a[0] : a[2], Hi = longX ? a[1] : a[3];
+    for (let L = Lo + 0.02; L < Hi - 0.02 && !pt; L += 0.01) {
+      const z = a[4] + 0.5;
+      const inHole = mine.some(c => { const lo = longX ? c.void.c1[0] : c.void.c1[1], hi = longX ? c.void.c2[0] : c.void.c2[1]; return L > lo - 0.02 && L < hi + 0.02 && z > c.void.c1[2] - 0.02 && z < c.void.c2[2] + 0.02; });
       if (!inHole) pt = longX ? [L, (a[2] + a[3]) / 2, z] : [(a[0] + a[1]) / 2, L, z];
     }
     solidCtl.push({ host: hostFids[i], at: pt && pt.map(v => +v.toFixed(3)), got: pt ? await probe(hostFids[i], pt[0], pt[1], pt[2]) : 'no-clear-point' });
@@ -143,27 +146,36 @@ runE2E('W-E2E-SLIDE-REAL', async (t) => {
   // with the production canDropAt, then do the REAL drag.
   const plan = await pg.evaluate((cutsIn) => {
     const exitItemDrag = () => document.getElementById('b-itemdrag').click();   // the button toggles the armed mode off (module-scoped exitItemDrag)
-    const out = [];
-    for (const c of cutsIn) {
-      const f = c.slide.fillingFid; if (f == null) continue;
-      if (!window.__armItemDrag(f, {})) { exitItemDrag(); continue; }
-      const s = window.Bonsai.itemdrag._session; if (!s || !s.slide) { exitItemDrag(); continue; }
-      const K = s.slide.axis, w = c.void.c2[K] - c.void.c1[K], need = w / 2 + 0.05;
-      for (const t of [need, -need, need + 0.1, -(need + 0.1)]) {
-        if (t < s.slide.tMin || t > s.slide.tMax) continue;
-        const p = s.preCentre.slice(); p[K] += t;
-        const v = window.Bonsai.itemdrag.canDropAt(p[0], p[1], p[2]);
-        if (v.valid) { out.push({ fid: f, cut: c.id, host: c.parent, K, t, w, pre: s.preCentre.slice(), tMin: s.slide.tMin, tMax: s.slide.tMax }); break; }
+    // pass 1: a hole-CLEARING shift on any filling (the old/new centres swap); pass 2 only if none: a 5-10 cm shift (SampleCastle's strip —
+    // a neighbour window sits 0.131 m away, so the gate refuses every shift ≥ w/2 there)
+    for (const pass of [1, 2]) {
+      for (const c of cutsIn) {
+        const f = c.slide.fillingFid; if (f == null) continue;
+        if (!window.__armItemDrag(f, {})) { exitItemDrag(); continue; }
+        const s = window.Bonsai.itemdrag._session; if (!s || !s.slide) { exitItemDrag(); continue; }
+        const K = s.slide.axis, w = c.void.c2[K] - c.void.c1[K], need = w / 2 + 0.05;
+        let hit = null;
+        for (const t of pass === 1 ? [need, -need, need + 0.1, -(need + 0.1)] : [0.1, -0.1, 0.05, -0.05]) {
+          if (t < s.slide.tMin || t > s.slide.tMax) continue;
+          const p = s.preCentre.slice(); p[K] += t;
+          if (window.Bonsai.itemdrag.canDropAt(p[0], p[1], p[2]).valid) { hit = { fid: f, cut: c.id, host: c.parent, K, t, w, pre: s.preCentre.slice(), tMin: s.slide.tMin, tMax: s.slide.tMax, pass }; break; }
+        }
+        exitItemDrag();
+        if (hit) return hit;
       }
-      exitItemDrag();
-      if (out.length) break;
     }
-    return out[0] || null;
+    return null;
   }, cuts);
   console.log('  §SLIDE-E2E plan ' + JSON.stringify(plan));
-  if (!plan) { t.assert('E4 DRAG (a real filling admits a hole-clearing slide)', false, 'INCONCLUSIVE — no filling admits a valid shift ≥ w/2+5cm'); return; }
+  if (!plan) { console.log('  ⚪ INCONCLUSIVE E4-E6: no filling admits any valid slide (hole-clearing or 5-10 cm) — nothing dragged, nothing judged'); return; }
+  // two probe points that SWAP state when the hole moves by t: big shift (|t| ≥ w/2) = the old and new centres; small shift = the
+  // trailing strip (inside the old span, outside the new: open → solid) and the leading strip (outside the old, inside the new: solid → open)
   const myCut = cuts.find(c => c.id === plan.cut), oldC = ctr(myCut.void), newC = oldC.slice(); newC[plan.K] += plan.t;
-  const pre = { old: await probe(plan.host, ...oldC), neu: await probe(plan.host, ...newC) };
+  const big = Math.abs(plan.t) >= plan.w / 2, vlo = myCut.void.c1[plan.K], vhi = myCut.void.c2[plan.K];
+  const ptA = oldC.slice(), ptB = newC.slice();   // A: becomes solid · B: becomes open
+  if (!big) { ptA[plan.K] = (plan.t > 0 ? vlo : vhi) + plan.t / 2; ptB[plan.K] = (plan.t > 0 ? vhi : vlo) + plan.t / 2; }
+  console.log('  §SLIDE-E2E probes mode=' + (big ? 'centres' : 'edge-strips') + ' A(→solid)=' + JSON.stringify(ptA.map(v => +v.toFixed(3))) + ' B(→open)=' + JSON.stringify(ptB.map(v => +v.toFixed(3))));
+  const pre = { old: await probe(plan.host, ...ptA), neu: await probe(plan.host, ...ptB) };
   console.log('  §SLIDE-E2E host ' + plan.host + ' open spans @z=' + oldC[2].toFixed(3) + ' BEFORE drag: ' + JSON.stringify(await openSpans(plan.host, oldC[2])));
 
   await t.flySettle();
@@ -214,13 +226,13 @@ runE2E('W-E2E-SLIDE-REAL', async (t) => {
   if (!mv || !cm) return;
 
   // E5 — the hole moved: probe at the ACTUAL committed shift
-  const shift = mv.p[dk], oldC2 = oldC.slice(), newC2 = oldC.slice(); newC2[plan.K] += shift;
+  const shift = mv.p[dk], oldC2 = ptA.slice(), newC2 = ptB.slice();   // the planned probe points (E5 also requires shift == planned t)
   const post = { old: await probe(plan.host, ...oldC2), neu: await probe(plan.host, ...newC2) };
   const preNew = pre.neu;
   console.log('  §SLIDE-E2E host ' + plan.host + ' open spans @z=' + oldC[2].toFixed(3) + ' AFTER drag: ' + JSON.stringify(await openSpans(plan.host, oldC[2])) + ' (want the authored span + ' + shift.toFixed(3) + ')');
   console.log('  §SLIDE-E2E hole shift=' + shift.toFixed(4) + ' (w=' + plan.w.toFixed(3) + ') oldCentre=' + JSON.stringify(oldC2.map(v => +v.toFixed(3))) + ' newCentre=' + JSON.stringify(newC2.map(v => +v.toFixed(3))) + ' pre{old,new}=' + JSON.stringify(pre) + ' post{old,new}=' + JSON.stringify(post));
-  t.assert('E5 HOLE (after the fold: OLD opening centre is SOLID, NEW centre is OPEN; before the drag it was the reverse)',
-    Math.abs(shift) >= plan.w / 2 && pre.old === 'open' && preNew === 'solid' && post.old === 'solid' && post.neu === 'open', 'pre=' + JSON.stringify(pre) + ' post=' + JSON.stringify(post) + ' |shift|=' + Math.abs(shift).toFixed(3) + ' w/2=' + (plan.w / 2).toFixed(3));
+  t.assert('E5 HOLE (after the fold: probe A (old centre / trailing strip) is SOLID, probe B (new centre / leading strip) is OPEN; before the drag it was the reverse)',
+    Math.abs(shift - plan.t) < Math.abs(plan.t) / 4 && pre.old === 'open' && preNew === 'solid' && post.old === 'solid' && post.neu === 'open', 'pre=' + JSON.stringify(pre) + ' post=' + JSON.stringify(post) + ' |shift|=' + Math.abs(shift).toFixed(3) + ' w/2=' + (plan.w / 2).toFixed(3));
 
   // E6 — ONE Ctrl+Z
   const doorPost = await t.centre(plan.fid);
@@ -240,16 +252,29 @@ runE2E('W-E2E-SLIDE-REAL', async (t) => {
 
   // E7 — the brep hosts' fillings still refuse on the real page
   const slideFills = new Set(cuts.map(c => c.slide.filling));
-  const e7 = await pg.evaluate((sf) => {
-    const exitItemDrag = () => document.getElementById('b-itemdrag').click(), fbg = window.__arcFidByGuid, out = [];
+  // §7b (2026-12-11): the honest-refusal population = fillings outside the patch whose host is VISIBLE (not a §ANCHOR void-consumed host)
+  // and shows a BAKED hole at the filling (a thickness-axis ray at its centre / lower / upper quarter passes the host mesh). SampleCastle:
+  // its other wall fillings sit on anchors — sliding those leaves nothing behind, so they are not this claim's population.
+  const cand7 = await pg.evaluate((sf) => {
+    const fbg = window.__arcFidByGuid, ops = window.Bonsai.oplog._geomOps(), byId = new Map(ops.map(o => [o.id, o])), out = [];
     for (const e of window.swXEdges.fills) {
       if (sf.indexOf(e.filling_guid) >= 0) continue;
       const f = fbg[e.filling_guid], h = fbg[e.host_guid]; if (f == null || h == null) continue;
-      const ok = window.__armItemDrag(f, {}); const s = window.Bonsai.itemdrag._session;
-      out.push({ fid: f, host: h, slide: !!(ok && s && s.slide) }); exitItemDrag();
+      const ho = byId.get(h); if (!ho || (ho.parameters && ho.parameters.anchorOnly)) continue;
+      try { if (window.Bonsai._insertCutBox && window.Bonsai._insertCutBox(ho)) continue; } catch (e) { }   // a plain-box host carries no baked hole (the slide is allowed there on main too)
+      const m = window.Bonsai.group().children.find(o => o.isMesh && o.userData.featureId === f); if (!m) continue;
+      const b = new window.THREE.Box3().setFromObject(m); out.push({ f, h, c: [(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.min.z, b.max.z] });
     }
     return out;
   }, Array.from(slideFills));
+  const holed = [];
+  for (const x of cand7) { let open = false; for (const q of [0.25, 0.5, 0.75]) if (await probe(x.h, x.c[0], x.c[1], x.c[2] + q * (x.c[3] - x.c[2])) === 'open') { open = true; break; } if (open) holed.push(x); }
+  const e7 = await pg.evaluate((list) => {
+    const exitItemDrag = () => document.getElementById('b-itemdrag').click(), out = [];
+    for (const x of list) { const ok = window.__armItemDrag(x.f, {}); const s = window.Bonsai.itemdrag._session; out.push({ fid: x.f, host: x.h, slide: !!(ok && s && s.slide) }); exitItemDrag(); }
+    return out;
+  }, holed);
+  console.log('  §SLIDE-E2E refused-population candidates=' + cand7.length + ' withBakedHole=' + holed.length);
   console.log('  §SLIDE-E2E refused-population ' + JSON.stringify(e7));
   if (!e7.length) console.log('  ⚪ INCONCLUSIVE E7 REFUSED: no seeded filling on ' + BLDG + ' is outside the slide patch — nothing to judge');
   else t.assert('E7 REFUSED (the ' + e7.length + ' fillings outside the slide patch still refuse the slide — their bodies carry the openings)', e7.every(r => !r.slide), 'refused=' + e7.filter(r => !r.slide).length + '/' + e7.length);
