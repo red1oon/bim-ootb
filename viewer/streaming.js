@@ -1304,6 +1304,101 @@ function setupStreaming(A) {
     if (c) return { mat: c, src: 'class' };
     return { mat: null, src: 'none' };
   };
+  // §MEM_LEDGER — bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-0 (W-LEDGER). Where the heap goes,
+  // by owner, with every vertex count tied to a named basis (bufVerts / bmUsedVerts / bmReservedVerts /
+  // cacheVerts / drawnVerts — the spec defines each). Reads existing arrays only: no copies.
+  // Fired at stream end and when the deferred BVH chain finishes; callable from a witness at any time.
+  A.memLedger = function(reason) {
+    var t0 = performance.now(), MB = 1048576;
+    var r = { reason: reason || 'manual', heapB: null, limitB: null,
+      scene: { pos: 0, norm: 0, idx: 0, other: 0, geoms: 0 },
+      cache: { entries: 0, only: 0, onlyB: 0, sharedB: 0 },
+      bvh: { cache: 0, scene: 0, batched: 0 },
+      sqlite: [], verts: { buf: 0, bmUsed: 0, bmReserved: 0, cache: 0, drawn: 0 } };
+    var pm = (typeof performance !== 'undefined' && performance.memory) ? performance.memory : null;
+    if (pm) { r.heapB = pm.usedJSHeapSize; r.limitB = pm.jsHeapSizeLimit; }
+    function geoBytes(g) {
+      var b = 0;
+      for (var k in g.attributes) { var a = g.attributes[k]; if (a && a.array) b += a.array.byteLength; }
+      if (g.index && g.index.array) b += g.index.array.byteLength;
+      return b;
+    }
+    function bvhBytes(t) {
+      if (!t) return 0;
+      var b = 0, roots = t._roots || [];
+      for (var i = 0; i < roots.length; i++) if (roots[i]) b += roots[i].byteLength || 0;
+      if (t._indirectBuffer) b += t._indirectBuffer.byteLength || 0;
+      return b;
+    }
+    var sceneG = new Set(), bvhSeen = new Set();
+    if (A.scene) A.scene.traverse(function(o) {
+      if (!o.isMesh || !o.geometry) return;
+      var g = o.geometry;
+      if (o.isInstancedMesh && g.attributes.position) r.verts.drawn += g.attributes.position.count * (o.count || 0);
+      if (o.isBatchedMesh) {
+        var gi = o._geometryInfo || [], ii = o._instanceInfo || [];
+        for (var j = 0; j < gi.length; j++) {
+          var e = gi[j]; if (!e || e.active === false) continue;
+          r.verts.bmUsed += e.vertexCount || 0; r.verts.bmReserved += e.reservedVertexCount || 0;
+        }
+        for (var m = 0; m < ii.length; m++) {
+          var ins = ii[m]; if (!ins || ins.active === false) continue;
+          var ge = gi[ins.geometryIndex]; if (ge) r.verts.drawn += ge.vertexCount || 0;
+        }
+        var bts = o.boundsTrees || [];
+        for (var q = 0; q < bts.length; q++) r.bvh.batched += bvhBytes(bts[q]);
+      } else if (!o.isInstancedMesh && g.attributes.position) {
+        r.verts.drawn += g.attributes.position.count;
+      }
+      if (sceneG.has(g)) return;
+      sceneG.add(g); r.scene.geoms++;
+      for (var k in g.attributes) {
+        var a = g.attributes[k], bl = a && a.array ? a.array.byteLength : 0;
+        if (k === 'position') { r.scene.pos += bl; r.verts.buf += a.count; }
+        else if (k === 'normal') r.scene.norm += bl;
+        else r.scene.other += bl;
+      }
+      if (g.index && g.index.array) r.scene.idx += g.index.array.byteLength;
+      if (g.boundsTree && !bvhSeen.has(g)) { bvhSeen.add(g); r.bvh.scene += bvhBytes(g.boundsTree); }
+    });
+    var mc = A.meshCache || {};
+    for (var h in mc) {
+      var cg = mc[h]; if (!cg || !cg.attributes) continue;
+      r.cache.entries++;
+      if (cg.attributes.position) r.verts.cache += cg.attributes.position.count;
+      if (sceneG.has(cg)) r.cache.sharedB += geoBytes(cg);
+      else { r.cache.only++; r.cache.onlyB += geoBytes(cg); }
+      if (cg.boundsTree && !bvhSeen.has(cg)) { bvhSeen.add(cg); r.bvh.cache += bvhBytes(cg.boundsTree); }
+    }
+    var dbs = [['meta', A.db], ['geo', A.libDb]], dbSeen = new Set();
+    for (var d = 0; d < dbs.length; d++) {
+      var h2 = dbs[d][1]; if (!h2 || dbSeen.has(h2) || !h2.exec) continue;
+      dbSeen.add(h2);
+      try {
+        var pc = h2.exec('PRAGMA page_count')[0].values[0][0], ps = h2.exec('PRAGMA page_size')[0].values[0][0];
+        r.sqlite.push({ name: (d === 0 && A.libDb === A.db) ? 'meta+geo' : dbs[d][0], bytes: pc * ps });
+      } catch (e) { r.sqlite.push({ name: dbs[d][0], bytes: 0, err: String(e && e.message || e) }); }
+    }
+    var sceneB = r.scene.pos + r.scene.norm + r.scene.idx + r.scene.other;
+    var bvhB = r.bvh.cache + r.bvh.scene + r.bvh.batched;
+    var sqlB = r.sqlite.reduce(function(s, x) { return s + x.bytes; }, 0);
+    r.sumB = sceneB + r.cache.onlyB + bvhB + sqlB;
+    r.residualB = r.heapB != null ? r.heapB - r.sumB : null;
+    r.residualPct = r.heapB ? 100 * r.residualB / r.heapB : null;
+    r.ms = Math.round(performance.now() - t0);
+    var f = function(b) { return (b / MB).toFixed(1); };
+    console.log('§MEM_LEDGER reason=' + r.reason + ' heapMB=' + (r.heapB != null ? f(r.heapB) : 'n/a') +
+      ' limitMB=' + (r.limitB != null ? f(r.limitB) : 'n/a') +
+      ' | sceneMB=' + f(sceneB) + ' (pos=' + f(r.scene.pos) + ' norm=' + f(r.scene.norm) + ' idx=' + f(r.scene.idx) + ' other=' + f(r.scene.other) + ') sceneGeoms=' + r.scene.geoms +
+      ' | cacheEntries=' + r.cache.entries + ' cacheOnly=' + r.cache.only + ' cacheOnlyMB=' + f(r.cache.onlyB) + ' cacheSharedMB=' + f(r.cache.sharedB) +
+      ' | bvhMB=' + f(bvhB) + ' (cache=' + f(r.bvh.cache) + ' scene=' + f(r.bvh.scene) + ' batched=' + f(r.bvh.batched) + ')' +
+      ' | sqliteMB=' + f(sqlB) + ' (' + r.sqlite.map(function(x) { return x.name + '=' + f(x.bytes) + (x.err ? '!ERR' : ''); }).join(' ') + ')' +
+      ' | sumMB=' + f(r.sumB) + ' residualMB=' + (r.residualB != null ? f(r.residualB) : 'n/a') + ' residualPct=' + (r.residualPct != null ? r.residualPct.toFixed(1) : 'n/a') +
+      ' | VERTS bufVerts=' + r.verts.buf + ' bmUsedVerts=' + r.verts.bmUsed + ' bmReservedVerts=' + r.verts.bmReserved +
+      ' cacheVerts=' + r.verts.cache + ' drawnVerts=' + r.verts.drawn + ' ms=' + r.ms);
+    return r;
+  };
+
   // Shipped §-log rollup, fired once at stream-complete. PRIMAL LAW 3: the log is the primary
   // evidence, so the numbers a witness asserts are emitted by the running app, not re-derived.
   // Reports NO-OP (no element resolved by name — the change did nothing on this building) and
@@ -2409,6 +2504,7 @@ function setupStreaming(A) {
         if (A._r10Report) A._r10Report();       // §SURFACE_R10 rollup (§SURFACE_OPENING_SINGLE_STYLE / _SPLIT / _PATHS / _SHADOW)
         if (A._mepHueRollup) A._mepHueRollup();  // §MEP_COLOR_SURVIVES_PHOTOREAL rollup — same reason
         if (A._colourTruthRollup) A._colourTruthRollup();  // §PLACEHOLDER_COLOUR (Z21) + §PORCELAIN (Z20) rollup
+        try { A.memLedger('stream_end'); } catch (e) { console.warn('§MEM_LEDGER_ERR ' + (e && e.message || e)); }  // WI-0 W-LEDGER
         // §RED_GREY_MYSTERY: DISABLED for now — the repair itself is verified correct (patches the
         // broken normal data, confirmed by direct readback) but does NOT change the rendered
         // black-pixel output at all, and costs ~12s per building load for zero visible benefit.
@@ -2498,6 +2594,7 @@ function setupStreaming(A) {
                   });
                   console.log('[S260b] §BATCHED_BVH ms=' + (performance.now() - _bmT0).toFixed(0));
                 }
+                try { A.memLedger('bvh_done'); } catch (e) { console.warn('§MEM_LEDGER_ERR ' + (e && e.message || e)); }  // WI-0: BVH bytes exist only now
               }
             })();
           }
