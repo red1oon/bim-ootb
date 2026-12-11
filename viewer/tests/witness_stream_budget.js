@@ -4,6 +4,7 @@
 // streamTick p50 222 ms on main @ 8ba2d4caf) — and that sizing the batch to a time budget changes NOTHING that is drawn.
 // Two cold Hospital loads, fresh normal profile each: ?streamBudget=0 (the old fixed 2,000) and the default budget.
 //   WRONG   §CONTRACT_CHECK differs · budget load's tickMs p90 > 1.5 × budgetMs · no §STREAM_BUDGET line on the budget load ·
+//           its flush frame max exceeds its flush max by > 10 ms (§FLUSH_OWN_FRAME, WI-8 D3) ·
 //           a §PAGEERROR.
 //   INCONCLUSIVE  either load lacks §CONTRACT_CHECK, or the budget load judged < 10 work frames.
 // Reports both loads' streamMs (wall, first tick → stream end; paint skipped while streaming on the CPU renderer, so real-GPU
@@ -29,6 +30,10 @@ function judgeLoads(off, on) {   // off/on = arrays of lines of one load each
     if (!(wf >= 10)) inc.push('workFrames=' + wf);
     if (!(budget > 0)) bad.push('budget load has budgetMs=' + budget);
     else if (p90 > 1.5 * budget) bad.push('tickMs p90=' + p90 + ' > 1.5 x ' + budget);
+    // §FLUSH_OWN_FRAME (WI-8 D3): a flush frame is the flush alone — steps sharing it show as frame − flush > 10 ms
+    const ffMax = num(sb.replace(/^.*flushFrameMs/, ''), 'max'), fMax = num(sb.replace(/^.*flushMs max/, 'flushMs max'), 'flushMs max');
+    if (ffMax == null || fMax == null) bad.push('§STREAM_BUDGET lacks flushFrameMs/flushMs');
+    else if (ffMax - fMax > 10) bad.push('flush frame ' + ffMax + ' ms vs flush ' + fMax + ' ms (steps share the flush frame)');
   }
   if (off.concat(on).some(l => /§PAGEERROR/.test(l))) bad.push('pageerror');
   return { bad, inc };
