@@ -3526,13 +3526,15 @@ function setupStreaming(A) {
         // §BATCH_APPEND (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D4a, W-BATCH-APPEND): join the bucket's earlier
         // BatchedMesh — only with the SAME material object and attribute layout, so no look or slot changes.
         var _bmPrev = A._batchAppendOn() && A._bmByKey ? A._bmByKey[key] : null;
-        if (_bmPrev && _bmPrev.parent && _bmPrev.material === mat && A._batchLayoutMatches(_bmPrev, items)) {
+        var _idx16 = _bmPrev && _bmPrev.geometry.index && _bmPrev.geometry.index.array instanceof Uint16Array;
+        var _needV = _bmPrev ? _bmPrev._nextVertexStart + totalVerts : 0, _needI = _bmPrev ? _bmPrev._nextIndexStart + totalIdx : 0;
+        // only while the index stays 16-bit (WI-8 D4a memory)
+        if (_bmPrev && _bmPrev.parent && _bmPrev.material === mat && _idx16 && _needV <= 65535 && A._batchLayoutMatches(_bmPrev, items)) {
           try {
-            var _needV = _bmPrev._nextVertexStart + totalVerts, _needI = _bmPrev._nextIndexStart + totalIdx;
             var _needN = _bmPrev._instanceInfo.length + items.length;
             if (_needV > _bmPrev._maxVertexCount || _needI > _bmPrev._maxIndexCount)
-              _bmPrev.setGeometrySize(Math.max(_needV, Math.ceil(_bmPrev._maxVertexCount * 1.5)), Math.max(_needI, Math.ceil(_bmPrev._maxIndexCount * 1.5)));
-            if (_needN > _bmPrev.maxInstanceCount) _bmPrev.setInstanceCount(Math.max(_needN, Math.ceil(_bmPrev.maxInstanceCount * 1.5)));
+              _bmPrev.setGeometrySize(_needV, _needI);   // exact: no slack (meshes ≤ 65,535 verts, the copy is small)
+            if (_needN > _bmPrev.maxInstanceCount) _bmPrev.setInstanceCount(_needN);
             bm = _bmPrev; _bmAppend = true;
           } catch (e) { console.warn('§BATCH_APPEND_FAIL bucket=' + key + ' err=' + e.message + ' — new mesh instead'); bm = null; }
         }
