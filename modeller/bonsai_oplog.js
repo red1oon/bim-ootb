@@ -18,9 +18,14 @@
 
   const OpLog = {
     db: null, _n: 0, _cursor: 0, _signed: false,
+    // §2 V-INCR (prompts/SPEC_INCREMENTAL_FOLD.md — Witness: W-VERIFY-INCR): the last point of the chain a FULL check
+    // (or a verifyFrom that resumed from one) passed: {db, id, hash, count}. commit* resume from it instead of re-hashing
+    // every row from genesis. Dropped by _dropVerified() whenever this.db is replaced or a row is rewritten behind it.
+    _verified: null, _broken: null, _idleTimer: null, _idleMs: 2000,
 
     async _ensureDb() {
       if (this.db) return this.db;
+      this._dropVerified('_ensureDb load');
       const SQL = await window.initSqlJs({ locateFile: f => new URL((f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f, _base).href });
       // PERSISTENCE: restore the saved signed op-log — localStorage first, IndexedDB fallback (§AUTOSAVE_FIX,
       // SCALE_CHECK_TERMINAL_FINDINGS_2026-07-05.md Finding 4) if a Terminal-scale save overflowed localStorage's
@@ -47,6 +52,59 @@
       try { const r = this.db.exec("SELECT gid FROM kernel_ops WHERE gid LIKE 'geom-grp-%' OR gid LIKE 'gesture-grp-%'"); if (r.length) this._n = r[0].values.reduce((m, v) => Math.max(m, parseInt(String(v[0]).replace(/^(geom|gesture)-grp-/, '')) || 0), 0); } catch (e) { }
       console.log(TAG + ' signed DB ready (kernel_ops chain + edge signer) groups=' + this._n);
       return this.db;
+    },
+
+    // ---- §2 V-INCR: the verified-point record + the idle full check ------------------------------------------------
+    // WRITERS of kernel_ops rows found by grep over modeller/ + common/ (2026-12-11), and what each does to _verified:
+    //   commitGroup INSERT (oplog.commit/commitGesture/commitSeedGroup, bom_tree_outliner, team_sync on its OWN scratch db) -> appends only, verifyFrom covers it
+    //   _setUndone UPDATE undone (undo/redo/delete/setUndone) -> `undone` is not hashed, keeps _verified
+    //   sealChain (Bonsai.exportDb, modeller.html) -> re-seals the WHOLE log: _dropVerified there
+    //   KernelOps.compact / commitOp / undoOp / redoOp -> no caller on oplog.db in modeller/ or common/ (tests only)
+    //   tamperFirstGeom -> the TEST tamper, deliberately NOT dropping (it plays "a writer behind the chain's back", W-VERIFY-INCR V2)
+    //   db replaced: _ensureDb load, setModelKey, reload, importBytes, clear -> all call _dropVerified
+    _dropVerified(why) {
+      if (this._verified) console.log(TAG + ' §KRN_CHAIN verified-point dropped (' + why + ') id=' + this._verified.id);
+      this._verified = null; this._broken = null;
+      if (this._idleTimer) { clearTimeout(this._idleTimer); this._idleTimer = null; }
+    },
+    // The post-commit check: resume from _verified when it belongs to THIS db; any failure of the shortcut (anchor, torn row)
+    // falls back to the full check so the verdict a caller sees is exactly what it saw before. A passing result re-arms _verified.
+    async _verifyAfterCommit(db) {
+      const KO = window.KernelOps, V = this._verified;
+      let v = null;
+      if (V && V.db === db && typeof KO.verifyFrom === 'function') {
+        v = await KO.verifyFrom(db, { id: V.id, hash: V.hash, count: V.count });
+        if (!v.ok) v = null;                       // anchor moved / row failed → the full check gives the real verdict
+      }
+      if (!v) v = await KO.verifyChain(db);
+      if (v.ok && this.db === db) this._verified = { db, id: v.lastId || 0, hash: v.tip, count: v.len };
+      return v;
+    },
+    _refuseIfBroken() {
+      if (this._broken) throw new Error('commit refused: the signed chain failed its idle check (brokeAt=' + this._broken.brokeAt + ' ' + this._broken.why + ') — reopen the model');
+    },
+    // debounced idle FULL check after a commit: a payload change to an OLD row made inside this tab, outside commitGroup, is
+    // not the commit's to catch (verifyFrom does not re-read old rows) — this is where it is caught.
+    _scheduleIdleVerify() {
+      if (this._idleTimer) clearTimeout(this._idleTimer);
+      const db = this.db;
+      this._idleTimer = setTimeout(() => {
+        this._idleTimer = null;
+        const run = async () => {
+          if (this.db !== db) return;
+          let v; try { v = await window.KernelOps.verifyChain(db); } catch (e) { console.warn(TAG + ' idle verify threw ' + e); return; }
+          if (this.db !== db) return;              // the model was replaced while we hashed: that verdict is about a db nobody uses
+          if (v.ok) {
+            console.log('§KRN_CHAIN idle verify OK len=' + v.len + ' tip=' + String(v.tip).slice(0, 12) + '…');
+            if (!this._verified || this._verified.db !== db || (v.lastId || 0) >= this._verified.id) this._verified = { db, id: v.lastId || 0, hash: v.tip, count: v.len };
+          } else {
+            this._broken = { brokeAt: v.brokeAt, why: v.why };
+            console.log('§KRN_CHAIN_IDLE_FAIL brokeAt=' + v.brokeAt + ' why=' + v.why + ' — later commits are refused until the model is reopened');
+            if (window.toast) window.toast('The signed history failed its integrity check (row ' + v.brokeAt + '). Editing is blocked — reopen the model.', 'error');
+          }
+        };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(() => { run(); }, { timeout: 5000 }); else setTimeout(run, 0);
+      }, this._idleMs);
     },
 
     // ---- PERSISTENCE: autosave the whole signed op-log to localStorage on every change; restore on boot.
@@ -218,6 +276,7 @@
       if (window.Bonsai && window.Bonsai.clearKernelCache) window.Bonsai.clearKernelCache();
       if (this.db) { try { this.db.close(); } catch (e) { } }
       this.db = null;                      // force _ensureDb to re-load the saved bytes from the shared store
+      this._dropVerified('reload');
       await this._ensureDb();
       this._cursor = wasAtTip ? this.length : Math.min(prevCursor, this.length);
       await this._foldUpto(this._cursor);
@@ -237,6 +296,7 @@
       const SQL = await window.initSqlJs({ locateFile: f => new URL((f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f, _base).href });   // cached module
       if (this.db) { try { this.db.close(); } catch (e) { } }
       this.db = new SQL.Database(u8);
+      this._dropVerified('importBytes');
       window.KernelOps.ensureTable(this.db);
       // restore the group counter — the exact _ensureDb idiom (both minted gid prefixes, §P8)
       this._n = 0;
@@ -262,7 +322,7 @@
       this._save();                                       // flush the current instance under its OLD key
       if (window.Bonsai && window.Bonsai.clearKernelCache) window.Bonsai.clearKernelCache();
       if (this.db) { try { this.db.close(); } catch (e) { } }
-      this.db = null; this._n = 0; this._cursor = 0;
+      this.db = null; this._n = 0; this._cursor = 0; this._dropVerified('setModelKey');
       this._KEY = key;                                    // the editable instance is now mo_<building>
       await this._ensureDb();                             // load THIS building's saved op-log (empty on first open)
       this._cursor = this.length;
@@ -288,7 +348,7 @@
     // RESURRECTED from the stale IDB entry on the next open of the same key). The IDB purge is fire-and-forget —
     // same style as _save()'s _idbPut — because no clear() call site awaits it; the synchronous localStorage
     // removal + in-memory reset semantics stay exactly as before. Witness: W-E2E-OPLOG-CLEAR-IDB.
-    clear() { if (this.db) { try { this.db.close(); } catch (e) { } } this.db = null; this._n = 0; this._cursor = 0; try { localStorage.removeItem(this._KEY); } catch (e) { } this._idbDelete(this._KEY); if (window.Bonsai && window.Bonsai.clearKernelCache) window.Bonsai.clearKernelCache(); this._emit(); },
+    clear() { if (this.db) { try { this.db.close(); } catch (e) { } } this.db = null; this._n = 0; this._cursor = 0; this._dropVerified('clear'); try { localStorage.removeItem(this._KEY); } catch (e) { } this._idbDelete(this._KEY); if (window.Bonsai && window.Bonsai.clearKernelCache) window.Bonsai.clearKernelCache(); this._emit(); },
 
     // Read the live GEOM ops out of the signed log, mapped to fold-op shape (parent rides in parameters).
     // §OUTLINER-STALL: memoized on db-object identity (auto-invalidates on setModelKey/reload/clear, which all
@@ -338,6 +398,7 @@
     // Commit a feature as a SIGNED op-group into the kernel_ops chain, verify, then fold the log to scene.
     async commit(op, opts) {
       const db = await this._ensureDb();
+      this._refuseIfBroken();
       const baseTs = 1700000000000 + this._n * 1000;          // deterministic ts (no Date.now → replay-stable)
       const gid = 'geom-grp-' + (++this._n);
       const res = await window.KernelOps.commitGroup(db, [{ op_type: op.op_type, params: op.parameters }], { gid, baseTs });
@@ -349,7 +410,7 @@
       // cached array keyed to this same db object.
       this._opsCache = null;
       const rowId = res.ids[res.ids.length - 1];
-      const v = await window.KernelOps.verifyChain(db);
+      const v = await this._verifyAfterCommit(db);            // §2 V-INCR: only the rows added since the last verified point
       const signed = db.exec("SELECT COUNT(*) FROM kernel_ops WHERE sig IS NOT NULL")[0].values[0][0];
       this._lastTip = v.tip;
       // OPTIMISTIC APPEND (responsiveness): a LEAF feature (extrude/sweep/poly — not a GEOM_CUT, which mutates
@@ -381,6 +442,7 @@
         r = { solids: this._cursor, triangleCount: ad.triangleCount, appended: true };
       }
       this._emit();
+      this._scheduleIdleVerify();
       console.log(TAG + ' commit rowId=' + rowId + ' op=' + op.op_type +
         (op.parameters && op.parameters.parent != null ? ' parent=' + op.parameters.parent : '') +
         ' verify=' + v.ok + ' tip=' + (v.tip || '').slice(0, 12) + ' signed=' + signed + ' tris=' + r.triangleCount);
@@ -395,15 +457,17 @@
     async commitGesture(opsArray) {
       const db = await this._ensureDb();
       if (!opsArray || !opsArray.length) return { ids: [], verify: true };
+      this._refuseIfBroken();
       const baseTs = 1700000000000 + this._n * 1000;
       const gid = 'gesture-grp-' + (++this._n);
       const res = await window.KernelOps.commitGroup(db, opsArray, { gid, baseTs });
       if (!res.committed) throw new Error('commitGroup rejected: ' + res.reason);
       this._opsCache = null;                                   // §OUTLINER-STALL: see commit()'s identical comment
-      const v = await window.KernelOps.verifyChain(db);
+      const v = await this._verifyAfterCommit(db);             // §2 V-INCR
       this._lastTip = v.tip;
       const r = await this._foldUpto();                        // a gesture mutates prior solids → authoritative re-fold
       this._emit();
+      this._scheduleIdleVerify();
       console.log(TAG + ' commitGesture gid=' + gid + ' ops=' + res.ids.length + ' verify=' + v.ok + ' tip=' + (v.tip || '').slice(0, 12));
       return { ids: res.ids, id: res.ids[res.ids.length - 1], gid, verify: v.ok, tip: v.tip, ...r };
     },
@@ -427,16 +491,18 @@
       opts = opts || {};
       const db = await this._ensureDb();
       if (!opsArray.length) return { ids: [], idempotent: false };
+      this._refuseIfBroken();
       const baseTs = 1700000000000;                           // fixed → deterministic seed-row timestamps (replay-stable)
       const res = await window.KernelOps.commitGroup(db, opsArray, { gid, baseTs });
       if (!res.committed) throw new Error('commitSeedGroup rejected: ' + res.reason);
       this._opsCache = null;   // §OUTLINER-STALL: see commit()'s identical comment — must precede _foldUpto() below
       if (!res.idempotent) this._n = Math.max(this._n, res.ids.length);   // push future geom-grp gids past the seed
       const doVerify = opts.verify !== false;
-      const v = doVerify ? await window.KernelOps.verifyChain(db) : { ok: res.committed, tip: res.tip, skipped: true };
+      const v = doVerify ? await this._verifyAfterCommit(db) : { ok: res.committed, tip: res.tip, skipped: true };   // §2 V-INCR
       this._lastTip = v.tip;
       await this._foldUpto();                                 // redraw the chain → the seeded boxes appear, gizmo-ready
       this._emit();                                           // persist mo_<building> + notify (autosave)
+      if (doVerify) this._scheduleIdleVerify();
       console.log(TAG + ' commitSeedGroup gid=' + gid + ' ops=' + res.ids.length + ' verify=' + (doVerify ? v.ok : 'SKIPPED(trusted commitGroup, tip=' + String(v.tip).slice(0, 12) + '…)') + ' idempotent=' + !!res.idempotent);
       return { ids: res.ids, idempotent: !!res.idempotent };
     },
