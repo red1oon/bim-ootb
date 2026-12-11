@@ -1,5 +1,5 @@
 {
- "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v372", "depsDeclared": true,
+ "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v373", "depsDeclared": true,
  "depsReview": {"by":"owner (B1-Q3; 2026-11-18 list, + 2026-12-11 one edge modeller/ifc_open_worker.js:8 importScripts(source_shape.js), confirmed in one message)","on":"2026-12-11","tool":"4c9ce133df796683acc367655cea3ea10d9ada87fc28a2456ed5de02dc345765"},
  "modules": {
   "common/comm/op_versions.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},

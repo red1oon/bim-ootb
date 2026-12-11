@@ -252,3 +252,25 @@ slide). `SdgCascade.ridersFor` becomes a reader of it, not a second source.
 - Found: one `_foldUpto()` on Duplex can be followed by a second fold started by a page listener (4 clears for 3 calls), so G3 asserts
   "every clear frees the whole group", not an exact count. Terminal twice seeded nothing within 5 min while the OCI geo download
   (55 MB, ~30 s) was slow; the witness prints INCONCLUSIVE with the last §-lines in that case.
+
+### §3 RESULT 2026-12-11 — F-INCR host path BUILT (W-FOLD-INCR-PARITY / -COST)
+- `bonsai_kernel.js`: `_foldIncremental` (diff of active rows vs the remembered projection → touch sets §3.1 for host-path ops →
+  re-derive only those inserts via the SAME `foldInsert` + `_netMaps`, which the full path now shares) · `_projRemember` after every full
+  fold · `_touchHost` · `?fold=full` / `window.__foldFull` force the full replay (the parity oracle). Falls back to the full replay, logged
+  `§FOLD-INCR-FALLBACK reason=…`, when: a changed row is not a host-path op (cuts, leaf solids, cut-moves, arrays…: §3.7 step 4), a touched
+  feature is worker-promoted, the promoted set changed, the scene was changed outside the fold (optimistic leaf append), or the change is
+  large (> max(256, ¼ of the log): a new building). `clearKernelCache` forgets the projection.
+- **W-FOLD-INCR-PARITY** (`modeller/tests/witness_fold_incr_parity.js`), 10 real steps (move, rotate, scale, 2-element gesture, room move,
+  undo, redo, scrub back 3, scrub forward, delete), each compared per fid (vertex count, position hash, AABB, visible, colour) with a full
+  replay of the same cursor:
+  | building | result | fold per step |
+  |---|---|---|
+  | SampleCastle (3,295 ops) | 22/0, 10 of 10 incremental | 1–10 ms (main: 142–188 ms) |
+  | Duplex (232) | 21/0, 9 incremental + step 1 INCONCLUSIVE (fallback `promotion-changed`, first fold after open) | 0–4 ms |
+  | Terminal (35,552) | 23/0, 10 of 10 incremental, **C1 one move: fold 14 ms (main 2.4–4.1 s)** | 7–17 ms |
+  | **RED control** (SampleCastle, GEOM_ROTATE dropped from the touch set) | **P2 FAILS** (1 of 3,290 fids differs) — the witness can see a wrong touch set | — |
+- What is left of a Terminal edit (commit wall ~1.8–2.0 s) is the whole-chain verify: §2 V-INCR (in build) removes it.
+- Re-run: W-FOLD-GPU 5/0 (now forces `__foldFull`: an unchanged re-fold no longer clears), W-PATTERN-DECOR-REFOLD 8/0, W-E2E-INSERT-OPENING
+  7/0, W-E2E-SLIDE-REAL (Duplex) 8/0 (+E7 INCONCLUSIVE, as before). W-E2E-SEL-TINT-REFOLD 7/2 exactly as on main: its T3/T4 also read
+  "same uuid" on main, i.e. its slider drive produced no re-fold there — its tint claim judges nothing; left for its owner, not greened here.
+- Not covered by the witness (said): GEOM_GRID_MOVE (needs a real grid gesture; its touch set is in §3.1).
