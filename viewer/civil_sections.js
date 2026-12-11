@@ -75,11 +75,11 @@ function setupCivilSections(A) {
   var BVH_MIN_TRIS = 400, _bi = {}, _bvhBuilt = 0, _bvhReused = 0;
   function _batchIndex(o) {
     var c = _bi[o.id]; if (c && c.db === A.db && c.gen === A._metaGen) return c.v;
-    var v = [], m4 = new THREE.Matrix4(), bx = new THREE.Box3(), sg = o.userData.slotGeo || {}, meta = A._batchMeta && A._batchMeta[o.id] || [];
+    var v = [], m4 = new THREE.Matrix4(), bx = new THREE.Box3(), meta = A._batchMeta && A._batchMeta[o.id] || [];
     meta.forEach(function (m) {
-      var g = sg[m.slotId]; if (!g) return; if (!g.boundingBox) g.computeBoundingBox();
+      if (!A.slotBox(o, m.slotId, bx)) return;   // §MC_SLOT: box from the batched buffers; geometry resolved only on a hit
       o.getMatrixAt(m.slotId, m4); var full = new THREE.Matrix4().multiplyMatrices(o.matrixWorld, m4);
-      bx.copy(g.boundingBox).applyMatrix4(full); v.push({ g: g, full: full, inv: full.clone().invert(), minX: bx.min.x, maxX: bx.max.x, minZ: bx.min.z, maxZ: bx.max.z });
+      bx.applyMatrix4(full); v.push({ bm: o, slot: m.slotId, full: full, inv: full.clone().invert(), minX: bx.min.x, maxX: bx.max.x, minZ: bx.min.z, maxZ: bx.max.z });
     });
     _bi[o.id] = { db: A.db, gen: A._metaGen, v: v }; return v;
   }
@@ -89,7 +89,7 @@ function setupCivilSections(A) {
     var idx = _batchIndex(o), best = null, side = o.material && o.material.side != null ? o.material.side : THREE.FrontSide;
     for (var i = 0; i < idx.length; i++) {
       var e = idx[i]; if (x < e.minX || x > e.maxX || z < e.minZ || z > e.maxZ) continue;
-      var g = e.g; _lr.origin.set(x, y0, z); _lr.direction.set(0, dir, 0); _lr.applyMatrix4(e.inv);
+      var g = A.slotGeometry(e.bm, e.slot); if (!g) continue; _lr.origin.set(x, y0, z); _lr.direction.set(0, dir, 0); _lr.applyMatrix4(e.inv);
       var py = null;
       if (!g.boundsTree && window._bvhReady && g.computeBoundsTree && ((g.index ? g.index.count : g.attributes.position.count) / 3) > BVH_MIN_TRIS) { try { g.computeBoundsTree(); _bvhBuilt++; } catch (er) {} }
       if (g.boundsTree) {
@@ -189,10 +189,9 @@ function setupCivilSections(A) {
     A.collectMeshes(function (o) { return o.isMesh; }).forEach(function (o) {
       if (A._mergedMeta && A._mergedMeta[o.id]) { A._mergedMeta[o.id].forEach(function (m) { v.push({ guid: m.guid, disc: m.disc, minX: m.minX, maxX: m.maxX, minZ: m.minZ, maxZ: m.maxZ }); }); return; }
       if (o.isBatchedMesh && A._batchMeta && A._batchMeta[o.id]) {
-        var sg = o.userData.slotGeo || {};
         A._batchMeta[o.id].forEach(function (m) {
-          var g = sg[m.slotId]; if (!g) return; if (!g.boundingBox) g.computeBoundingBox();
-          o.getMatrixAt(m.slotId, m4); bx.copy(g.boundingBox).applyMatrix4(m4).applyMatrix4(o.matrixWorld); push(m.guid, m.disc, bx);
+          if (!A.slotBox(o, m.slotId, bx)) return;   // §MC_SLOT
+          o.getMatrixAt(m.slotId, m4); bx.applyMatrix4(m4).applyMatrix4(o.matrixWorld); push(m.guid, m.disc, bx);
         });
       } else if (o.isInstancedMesh && A._instanceMeta && A._instanceMeta[o.id]) {
         var g2 = o.geometry; if (!g2.boundingBox) g2.computeBoundingBox();
@@ -248,11 +247,10 @@ function setupCivilSections(A) {
       if (A._mergedMeta && A._mergedMeta[o.id]) {
         A._mergedMeta[o.id].forEach(function (m) { if (want[m.guid] && geo.index) _triCut(geo.attributes.position, geo.index, m.idxStart, m.idxStart + m.idxCount, o.matrixWorld, T, d, put(m.guid), cnt); });
       } else if (o.isBatchedMesh && A._batchMeta && A._batchMeta[o.id]) {
-        var sg = o.userData.slotGeo || {};
         A._batchMeta[o.id].forEach(function (m) {
-          if (!want[m.guid]) return; var g = sg[m.slotId]; if (!g || !g.attributes.position) return;
+          if (!want[m.guid]) return; var sv = A.slotView(o, m.slotId); if (!sv || !sv.index) return;   // §MC_SLOT: zero-copy range
           o.getMatrixAt(m.slotId, m4); M.multiplyMatrices(o.matrixWorld, m4);
-          _triCut(g.attributes.position, g.index, 0, g.index ? g.index.count : g.attributes.position.count, M, T, d, put(m.guid), cnt);
+          _triCut(sv.position, sv.index, sv.indexStart, sv.indexStart + sv.indexCount, M, T, d, put(m.guid), cnt);
         });
       } else if (o.isInstancedMesh && A._instanceMeta && A._instanceMeta[o.id]) {
         A._instanceMeta[o.id].forEach(function (m, i) {

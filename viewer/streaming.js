@@ -1518,7 +1518,7 @@ function setupStreaming(A) {
     var col = (window.DISC_COLORS && window.DISC_COLORS.ROW) || '#d04fd0', made = 0, segs = 0;
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i]; if (A._rowOutlines[r[0]]) continue;
-      var geo = A.meshCache && A.meshCache[r[7]];
+      var geo = A.geoFor(r[7]);   // §MC_SLOT
       if (!geo) {
         var g = A.dbQuery('SELECT vertices, faces FROM component_geometries WHERE geometry_hash = ?', [r[7]]);
         if (!g.length && A.libDb && A.libDb !== A.db) { try { var lr = A.libDb.exec('SELECT vertices, faces FROM component_geometries WHERE geometry_hash = ?', [r[7]]); g = lr.length ? lr[0].values : []; } catch (e) {} }
@@ -2588,7 +2588,7 @@ function setupStreaming(A) {
                     var nBlob = A._libHasNormals ? (row[3] || null) : null;
                     if (vBlob && fBlob) {
                       var _wt = A._windTableGet && A._windTableGet(), geo = A.blobToGeometry(vBlob, fBlob, nBlob, _wt ? (_wt.get(ghash) || 0) : null);   // §WIND_FLIP baked
-                      if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; }
+                      if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; if (geo.userData.silRefined) (A._silRefined || (A._silRefined = new Set())).add(ghash); }
                     }
                   }
                 }
@@ -2642,7 +2642,7 @@ function setupStreaming(A) {
               const nBlob = _useN ? (row[3] || null) : null;
               if (vBlob && fBlob) {
                 const _wt = A._windTableGet && A._windTableGet(), geo = A.blobToGeometry(vBlob, fBlob, nBlob, _wt ? (_wt.get(ghash) || 0) : null);   // §WIND_FLIP baked
-                if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; }
+                if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; if (geo.userData.silRefined) (A._silRefined || (A._silRefined = new Set())).add(ghash); }
               }
             }
             stmt.free();
@@ -2739,6 +2739,79 @@ function setupStreaming(A) {
   // CONTRACT: every element must appear in exactly ONE of _batchMeta / _instanceMeta /
   //   _mergedMeta, AND be reachable by guid (guidMap, or _mergedIndex for merged).
   //   Violation = TM/picking/filter breakage.
+
+  // §MC_SLOT — bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-1 (W-MC-FREE). ONE owner for "the geometry of a batched
+  // slot" and "the geometry of a hash", so meshCache can later drop the source copies a BatchedMesh already holds.
+  // three r186 BatchedMesh.setGeometryAt writes the batched index as vertexStart + localIndex and keeps
+  // vertexStart/vertexCount/indexStart/indexCount per geometry: a slot's triangles are a zero-copy range of bm.geometry.
+  A.slotView = function(bm, slotId) {
+    var ii = bm && bm._instanceInfo && bm._instanceInfo[slotId]; if (!ii || ii.active === false) return null;
+    var gi = bm._geometryInfo && bm._geometryInfo[ii.geometryIndex]; if (!gi || gi.active === false) return null;
+    var g = bm.geometry;
+    return { position: g.attributes.position, normal: g.attributes.normal || null, index: g.index || null,
+      indexStart: gi.indexStart, indexCount: gi.indexCount, vertexStart: gi.vertexStart, vertexCount: gi.vertexCount,
+      geometryId: ii.geometryIndex };
+  };
+  // Local (pre-instance-matrix) box of a slot, from the batched buffers. Caller applies the instance matrix, as before.
+  A.slotBox = function(bm, slotId, target) {
+    var v = A.slotView(bm, slotId); return v ? bm.getBoundingBoxAt(v.geometryId, target || new THREE.Box3()) : null;
+  };
+  A.slotHash = function(bm, slotId) { var h = bm && bm.userData && bm.userData.slotHash; return (h && h[slotId]) || null; };
+  // Standalone BufferGeometry for a slot — only for readers that must own one (overlay mesh, re-batch, BVH ray).
+  A.slotGeometry = function(bm, slotId) {
+    var sg = bm && bm.userData && bm.userData.slotGeo; return (sg && sg[slotId]) || A.geoFor(A.slotHash(bm, slotId));
+  };
+  // Decode one geometry hash exactly as the stream does (same tables, same normals rule, same §WIND_FLIP table).
+  A._decodeHash = function(hash) {
+    var dbs = [A.libDb, A.db].filter(function(d, i, a) { return d && a.indexOf(d) === i; });
+    var useN = A._libHasNormals && !(A.isCivilModel && A.isCivilModel());
+    for (var di = 0; di < dbs.length; di++) {
+      var tables = ['component_geometries', 'base_geometries'];
+      for (var ti = 0; ti < tables.length; ti++) {
+        try {
+          var res = dbs[di].exec('SELECT vertices, faces' + (useN && dbs[di] === A.libDb ? ', normals' : '') + ' FROM ' + tables[ti] + ' WHERE geometry_hash = ?', [hash]);
+          var row = res.length && res[0].values[0];
+          if (row && row[0] && row[1]) {
+            var wt = A._windTableGet && A._windTableGet();
+            return A.blobToGeometry(row[0], row[1], row.length > 2 ? (row[2] || null) : null, wt ? (wt.get(hash) || 0) : null,
+              (A._silRefined && A._silRefined.has(hash)) ? 'replay' : 'skip');   // same refine decision the stream made
+          }
+        } catch (e) { /* table absent in this DB — try the next */ }
+      }
+    }
+    return null;
+  };
+  // meshCache first; else decode into a bounded transient LRU (never back into meshCache). Budget + traffic in §MC_GEOFOR.
+  A._geoLru = A._geoLru || new Map();
+  A._geoLruBytes = A._geoLruBytes || 0;
+  A._geoLruMax = A._geoLruMax || 64 * 1048576;
+  A._geoForStats = A._geoForStats || { hit: 0, lruHit: 0, decoded: 0, miss: 0, evicted: 0 };
+  function _geoBytesOf(g) {
+    var b = 0; for (var k in g.attributes) b += g.attributes[k].array.byteLength;
+    return b + (g.index ? g.index.array.byteLength : 0);
+  }
+  A.geoFor = function(hash) {
+    if (!hash) return null;
+    var st = A._geoForStats, g = A.meshCache && A.meshCache[hash];
+    if (g) { st.hit++; return g; }
+    var lru = A._geoLru, e = lru.get(hash);
+    if (e) { lru.delete(hash); lru.set(hash, e); st.lruHit++; return e; }
+    g = A._decodeHash(hash);
+    if (!g) { st.miss++; console.warn('§MC_REFETCH_MISS hash=' + hash); return null; }
+    st.decoded++; g.userData._lruBytes = _geoBytesOf(g); lru.set(hash, g); A._geoLruBytes += g.userData._lruBytes;
+    while (A._geoLruBytes > A._geoLruMax && lru.size > 1) {
+      var k0 = lru.keys().next().value, old = lru.get(k0); lru.delete(k0);
+      A._geoLruBytes -= old.userData._lruBytes || 0; st.evicted++;
+      if (old.boundsTree && old.disposeBoundsTree) old.disposeBoundsTree();
+    }
+    return g;
+  };
+  A._geoForReport = function(tag) {
+    var s = A._geoForStats;
+    console.log('§MC_GEOFOR ' + (tag || '') + ' hit=' + s.hit + ' lruHit=' + s.lruHit + ' decoded=' + s.decoded + ' miss=' + s.miss +
+      ' evicted=' + s.evicted + ' lruEntries=' + A._geoLru.size + ' lruMB=' + (A._geoLruBytes / 1048576).toFixed(1) + ' lruMaxMB=' + (A._geoLruMax / 1048576).toFixed(0));
+    return s;
+  };
 
   // §S280d: Shared metadata registration — used by _flushInstanced AND _flushBboxBatched.
   // Ensures both paths populate the same 4 structures (the contract surface).
@@ -3142,6 +3215,7 @@ function setupStreaming(A) {
           // cross-fade (BatchedMesh has no per-instance alpha on r185). Reference only — geo
           // already resident in A.meshCache; contract structures (_batchMeta etc.) untouched.
           (bm.userData.slotGeo = bm.userData.slotGeo || {})[slotId] = geo;
+          (bm.userData.slotHash = bm.userData.slotHash || {})[slotId] = el.hash;   // §MC_SLOT: hash per slot (WI-1)
 
           // Position via matrix
           const pos = A.ifc2three(el.cx, el.cy, el.cz);
@@ -3598,7 +3672,7 @@ function setupStreaming(A) {
       // cause of the merged-vs-unmerged luma residual from an opaque one (coplanar depth ties)
       if (A._consolidateOpaqueOnly && obj.material && obj.material.transparent) { transpKept++; return; }
       var meta = A._batchMeta[obj.id], sg = obj.userData.slotGeo;
-      for (var k = 0; k < meta.length; k++) if (!sg || !sg[meta[k].slotId]) { noGeoKept++; return; }
+      for (var k = 0; k < meta.length; k++) if (!(sg && sg[meta[k].slotId]) && !A.slotHash(obj, meta[k].slotId)) { noGeoKept++; return; }   // §MC_SLOT: a hash counts
       oldBMs.push(obj);
     });
     if (oldBMs.length <= 40) {
@@ -3615,7 +3689,7 @@ function setupStreaming(A) {
       for (var mi = 0; mi < meta.length; mi++) {
         var m = meta[mi], m4 = new THREE.Matrix4(); bm.getMatrixAt(m.slotId, m4);
         var col = null; if (bm._colorsTexture && bm.getColorAt) { col = new THREE.Color(); try { bm.getColorAt(m.slotId, col); } catch (eC) { col = null; } }
-        g.items.push({ meta: m, geo: bm.userData.slotGeo[m.slotId], matrix: m4, visible: bm.getVisibleAt(m.slotId), color: col,
+        g.items.push({ meta: m, geo: A.slotGeometry(bm, m.slotId), hash: A.slotHash(bm, m.slotId), matrix: m4, visible: bm.getVisibleAt(m.slotId), color: col,
           shadow: [bm.castShadow, bm.receiveShadow], order: bm.renderOrder, layers: bm.layers.mask });
       }
     }
@@ -3646,6 +3720,7 @@ function setupStreaming(A) {
         if (!it.visible) nb.setVisibleAt(slotId, false);
         if (it.color) nb.setColorAt(slotId, it.color);   // a per-slot colour, if the batch carried any, is copied too
         (nb.userData.slotGeo = nb.userData.slotGeo || {})[slotId] = it.geo;
+        if (it.hash) (nb.userData.slotHash = nb.userData.slotHash || {})[slotId] = it.hash;   // §MC_SLOT
         var m = it.meta;
         newMeta.push(A._registerBatchSlot(nb, { guid: m.guid, storey: m.storey, disc: m.disc, ifcClass: m.ifcClass, bx: m.bx, by: m.by, bz: m.bz }, slotId));
       });

@@ -338,7 +338,7 @@
     // Flat regions are still free of any geometric change, because a midpoint on a HARD edge is
     // never projected — see midOf below.
     var addTris = 3 * nT;
-    if (_stats.addedVerts + addTris * 3 > SIL_MAX_ADDED_VERTS) {
+    if (!opts.replay && _stats.addedVerts + addTris * 3 > SIL_MAX_ADDED_VERTS) {   // replay = re-decode of a hash the stream already refined (WI-1 §MC_SLOT)
       _stats.budgetHit = true;
       return null;
     }
@@ -435,8 +435,12 @@
     var pos = geo.attributes.position.array;
     var nor = geo.attributes.normal ? geo.attributes.normal.array : null;
     var idx = geo.index.array;
-    var r;
-    try { r = silRefine(pos, idx, nor, opts); } catch (e) { return false; }
+    var r, saved = (opts && opts.replay) ? _stats : null;
+    // opts.replay (bim-compiler BROWSER_SCALE_GROWTH.md WI-1 §MC_SLOT): repeat the decision the stream made for this hash —
+    // no budget check, and the load's §DUCT_SILHOUETTE stats are left exactly as the stream left them.
+    if (saved) _stats = Object.assign({}, saved);
+    try { r = silRefine(pos, idx, nor, opts); } catch (e) { r = null; }
+    if (saved) _stats = saved;
     if (!r) return false;
     geo.setAttribute('position', new THREE.BufferAttribute(r.position, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(r.normal, 3));

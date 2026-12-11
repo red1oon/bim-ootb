@@ -44,7 +44,7 @@
         var r = rows[i];
         if (r[2] == null || !set.has(r[0])) continue;
         var hash = r[1];
-        if (!hash || !A.meshCache[hash]) { missing++; continue; }
+        if (!hash || !A.geoFor(hash)) { missing++; continue; }   // §MC_SLOT
         var key = color != null ? hash : (hash + '|' + (r[8] || '_'));
         if (!groups[key]) groups[key] = { hash: hash, rgba: r[8], ifc: r[9], els: [] };
         groups[key].els.push(r); total++;
@@ -58,7 +58,7 @@
       var made = 0, m4 = new THREE.Matrix4(), eu = new THREE.Euler(),
           q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1);
       for (var k in groups) {
-        var g = groups[k], geo = A.meshCache[g.hash];
+        var g = groups[k], geo = A.geoFor(g.hash);
         var mat;
         if (cyan) mat = cyan;
         else {

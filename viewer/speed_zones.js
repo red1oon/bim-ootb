@@ -468,7 +468,7 @@
           var nx = cx, nz = cz; if (nx < 0 || (nx === 0 && nz < 0)) { nx = -nx; nz = -nz; } var a = Math.hypot(nx, nz); sx += nx * a; sz += nz * a;
           Tr.push({ t: t, n: [cx / A2, cy / A2, cz / A2], area: A2 / 2 }); } };
       A.collectMeshes(function (o) { return o.isMesh; }).forEach(function (o) {
-        if (o.isBatchedMesh && A._batchMeta && A._batchMeta[o.id]) A._batchMeta[o.id].forEach(function (mm) { if (mm.guid !== guid) return; var g = o.userData.slotGeo && o.userData.slotGeo[mm.slotId]; if (!g) return; o.getMatrixAt(mm.slotId, m4); add(g, m4.clone().premultiply(o.matrixWorld)); });
+        if (o.isBatchedMesh && A._batchMeta && A._batchMeta[o.id]) A._batchMeta[o.id].forEach(function (mm) { if (mm.guid !== guid) return; var g = A.slotGeometry(o, mm.slotId); if (!g) return; o.getMatrixAt(mm.slotId, m4); add(g, m4.clone().premultiply(o.matrixWorld)); });
         else if (o.isInstancedMesh && A._instanceMeta && A._instanceMeta[o.id]) A._instanceMeta[o.id].forEach(function (mm, i) { if (mm.guid !== guid) return; o.getMatrixAt(i, m4); add(o.geometry, m4.clone().premultiply(o.matrixWorld)); });
       });
       var L = Math.hypot(sx, sz); if (!Tr.length || !(L > 0)) return null;
