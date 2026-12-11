@@ -114,7 +114,16 @@
       // in the building itself, never a guessed storey. Units: SI metre / square metre / cubic metre / radian.
       const enumOf = (E, v) => (T.IFC4 && T.IFC4[E] && T.IFC4[E][v]) || { type: 3, value: v };
       const siUnit = (ut, nm) => api.CreateIfcEntity(mID, T.IFCSIUNIT, enumOf('IfcUnitEnum', ut), null, enumOf('IfcSIUnitName', nm));
-      const units = api.CreateIfcEntity(mID, T.IFCUNITASSIGNMENT, [siUnit('LENGTHUNIT', 'METRE'), siUnit('AREAUNIT', 'SQUARE_METRE'), siUnit('VOLUMEUNIT', 'CUBIC_METRE'), siUnit('PLANEANGLEUNIT', 'RADIAN')]);
+      // ── §EXPORT-SHAPE (prompts/MODELLER_EXPORT_ROUNDTRIP.md "C10 BUILD SPEC"; owner source_shape.js): an UNEDITED opened element leaves with the Body its source file stated
+      // (kept at open by the P-X route), at its own placement; its openings go with it (the source Body is the unvoided shape). Everything else keeps the triangles below.
+      // A building opened from a .db / a resident holds no source shapes: _src is null and this export is what it was.
+      const _SS = typeof window !== 'undefined' ? window.SourceShape : null, _srcT0 = Date.now();
+      const _src = (() => { if (!_SS || !window.__dwBuf || !window.SQL) return null; let d = null;
+        try { d = new window.SQL.Database(new Uint8Array(window.__dwBuf)); return _SS.load(d); } catch (e) { console.log(TAG + ' §IFC-SRC-SHAPE load failed ' + e.message); return null; } finally { try { if (d) d.close(); } catch (e) { /* closed */ } } })();
+      const _srcW = _src ? _SS.writer(api, mID, T, () => ctx, _src) : null, srcStat = { shaped: 0, edited: 0, bboxMoved: 0, forced: 0, noRow: 0, failed: 0, openings: 0, openingNoRow: 0, fills: 0 };
+      // the source's angle unit (copied verbatim) replaces RADIAN when this export carries source shapes: the export writes no angle of its own, the copied arcs/revolves are in it
+      let _srcAngle = null; if (_srcW && _src.angleUnit != null) { try { _srcAngle = _srcW.unit(_src.angleUnit); } catch (e) { _srcAngle = null; console.log(TAG + ' §IFC-SRC-SHAPE angle unit not copied: ' + e.message + ' (RADIAN stated; arcs trimmed by angle may be wrong)'); } }
+      const units = api.CreateIfcEntity(mID, T.IFCUNITASSIGNMENT, [siUnit('LENGTHUNIT', 'METRE'), siUnit('AREAUNIT', 'SQUARE_METRE'), siUnit('VOLUMEUNIT', 'CUBIC_METRE'), _srcAngle || siUnit('PLANEANGLEUNIT', 'RADIAN')]);
       const ctx = api.CreateIfcEntity(mID, T.IFCGEOMETRICREPRESENTATIONCONTEXT, null, label('Model'), api.CreateIfcType(mID, T.IFCDIMENSIONCOUNT, 3), real(1e-5), place3([0, 0, 0]), null);
       const spatialGid = (k) => api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(1000000 + k));
       const localPl = (rel, z) => api.CreateIfcEntity(mID, T.IFCLOCALPLACEMENT, rel, place3([0, 0, z || 0]));
@@ -141,10 +150,10 @@
       const contain = (e, type) => { if (type === T.IFCOPENINGELEMENT) return; const st = storeyFor(_curOp); (st ? st.products : buildingProducts).push(e); };
 
       const worldPl = api.CreateIfcEntity(mID, T.IFCLOCALPLACEMENT, null, place3([0, 0, 0]));
-      const productFromRep = (rep, type, name, gn, extra, objType) => {   // an already-built IfcShapeRepresentation -> a product
+      const productFromRep = (rep, type, name, gn, extra, objType, pl) => {   // an already-built IfcShapeRepresentation -> a product (pl: its own IfcLocalPlacement, §EXPORT-SHAPE; else the shared world placement)
         const pds = api.CreateIfcEntity(mID, T.IFCPRODUCTDEFINITIONSHAPE, null, null, [rep]);
         const g = api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, typeof gn === 'string' ? gn : guid(gn));   // a string gn = the carried row's own GlobalId
-        const args = [g, null, label(name), null, objType ? label(objType) : null, worldPl, pds, null];   // §F1: IfcProduct.WR1: a product with a Representation needs an ObjectPlacement (geometry is in world coordinates: shared identity)
+        const args = [g, null, label(name), null, objType ? label(objType) : null, pl || worldPl, pds, null];   // §F1: IfcProduct.WR1: a product with a Representation needs an ObjectPlacement (geometry is in world coordinates: shared identity)
         if (extra) args.push(...extra);                       // IfcOpeningElement adds Tag + PredefinedType
         const e = api.CreateIfcEntity(mID, type, ...args);
         api.WriteLine(mID, e);
@@ -178,6 +187,23 @@
       const _meshByFid = new Map();
       if (_scene) for (const m of _scene.children) if (m.isMesh && m.userData && m.userData.featureId != null) _meshByFid.set(m.userData.featureId, m);
       const _fidByGuid = (typeof window !== 'undefined' && window.__arcFidByGuid) || {};
+      const _edited = new Set(), _srcHosts = [], productByGuid = new Map();
+      if (_src) {   // what the person edited: the ledger's owner (EditDelta.netEdits: MOVE / SCALE / ROTATE / GRID_MOVE) + any other op's parent + room-move members; the bbox check below is the net
+        if (window.EditDelta && window.EditDelta.netEdits) window.EditDelta.netEdits(ops).forEach((n, f) => { if (n.ops) _edited.add(String(f)); });
+        ops.forEach(o => { if (o.op_type === 'GEOM_INSERT') return; const P = o.parameters || {}; [o.parent, P.parent].forEach(x => { if (x != null) _edited.add(String(x)); });
+          if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (m && m.featureId != null) _edited.add(String(m.featureId)); });
+          if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => { if (c && c.featureId != null) _edited.add(String(c.featureId)); }); });
+      }
+      const _guidByFid = (typeof window !== 'undefined' && window.__arcGuidByFid) || {};
+      const _isEd = (id, g) => _edited.has(String(id)) || (g != null && _fidByGuid[g] != null && _edited.has(String(_fidByGuid[g])));
+      const _meshBox = (mesh) => { const p = mesh.geometry.attributes.position, b = [1e300, 1e300, 1e300, -1e300, -1e300, -1e300];
+        for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)]; for (let k = 0; k < 3; k++) { if (v[k] < b[k]) b[k] = v[k]; if (v[k] > b[k + 3]) b[k + 3] = v[k]; } } return b; };
+      // why an opened element with a source row still leaves as triangles (null = it takes the source shape)
+      const _srcWhy = (op, fid, g, mesh) => {
+        if (window.__ifcForceTri != null && (String(window.__ifcForceTri) === String(op.id) || String(window.__ifcForceTri) === String(fid))) return 'forced';   // the C10 red control's switch, no UI
+        if (_isEd(op.id, g) || _isEd(fid, null) || _src.openingsOf(g).some(o => o.filling && _isEd(null, o.filling))) return 'edited';
+        if (!_SS.unchangedBox(_meshBox(mesh), _src.bbox[g])) return 'bboxMoved';
+        return null; };
       // ifc_class -> IFC4 entity. EXTRACTED from the residents, never invented; an unmapped real class
       // becomes IfcBuildingElementProxy, which is IFC's own honest answer for "a real product whose
       // specific type this exporter does not model" — counted and logged, never silently dropped.
@@ -251,8 +277,14 @@
             carriedIns++;
           }
           if (!mesh) { seedNoMesh++; continue; }   // NO SILENT BOX — counted and named in §IFC-SEED below
-          const fs = triFaceSet(mesh);
-          if (!fs) { seedNoMesh++; continue; }
+          const _sg = _src ? (op.carried ? op.carried.guid : (_guidByFid[op.id] != null ? _guidByFid[op.id] : _guidByFid[fid])) || null : null, _srow = _sg ? _src.byGuid[_sg] : null;   // the seed's GlobalId: the Modeller's own fid -> guid bridge (§ARC-1), never the op's hash
+          let srcRep = null, srcPl = null;
+          if (_srow) { const why = _srcWhy(op, fid, _sg, mesh);
+            if (why) srcStat[why]++;
+            else { try { srcRep = _srcW.rep(_srow); srcPl = _srcW.placement(_srow); srcStat.shaped++; } catch (e) { srcRep = null; srcPl = null; if (++srcStat.failed <= 3) console.log(TAG + ' §IFC-SRC-SHAPE write failed ' + _sg + ': ' + (e.stack || e.message).split('\n').slice(0, 4).join(' <- ')); } } }
+          else if (_src && !P._dw) srcStat.noRow++;
+          const fs = srcRep ? null : triFaceSet(mesh);
+          if (!srcRep && !fs) { seedNoMesh++; continue; }
           // §M3-WALKED-CLASS: an ARC-seed row carries params.ifc_class; a WALKED fixture (modeller.html _commitDiscWalk) carries its class in params._dw.ifc
           // (+ _dw.disc) and no params.ifc_class. Read what the op already carries; the discipline is the extractor's own class->discipline rule (ifc_extract_core DISC_MAP).
           // A bend fitting (_dwFitOp) or a catalog drop carries only its catalog hash: the class is the catalog entry's own (the same library.get(hash).ifc_class read the Outliner/select path uses, modeller.html ~L818).
@@ -262,7 +294,7 @@
           const ent = _CLASS_MAP[cls] || (T[String(cls).toUpperCase()] != null ? String(cls).toUpperCase() : 'IFCBUILDINGELEMENTPROXY');
           if (ent === 'IFCBUILDINGELEMENTPROXY' && cls !== 'IfcBuildingElementProxy') seedProxy++;
           seedByClass[cls] = (seedByClass[cls] || 0) + 1;
-          const rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]);
+          const rep = srcRep ? srcRep.handle : api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]);
           // §L7.4 typing for 4D/5D: the importer's per-body IFC typing (provenance.ifc) travels into the file: Name + ObjectType = the drawing's type label, PredefinedType from the IFC4 enum
           const tp = P.provenance && P.provenance.ifc && P.provenance.ifc.ifc_class === cls ? P.provenance.ifc : null, PDE = { IFCCOLUMN: 'IfcColumnTypeEnum', IFCBEAM: 'IfcBeamTypeEnum', IFCFOOTING: 'IfcFootingTypeEnum', IFCMEMBER: 'IfcMemberTypeEnum', IFCPLATE: 'IfcPlateTypeEnum', IFCROOF: 'IfcRoofTypeEnum', IFCWALL: 'IfcWallTypeEnum', IFCSLAB: 'IfcSlabTypeEnum', IFCFAN: 'IfcFanTypeEnum', IFCCOVERING: 'IfcCoveringTypeEnum', IFCSANITARYTERMINAL: 'IfcSanitaryTerminalTypeEnum' };   // §L66 a drawn fixture states its kind
           let pdx = tp && tp.PredefinedType && PDE[ent] ? [enumOf(PDE[ent], tp.PredefinedType)] : null;
@@ -270,15 +302,17 @@
             const gp = mesh.geometry.attributes.position, vv = []; for (let i = 0; i < gp.count; i++) vv.push([gp.getX(i), gp.getY(i), gp.getZ(i)]);
             pdx = window.Dxf2Ifc.openingAttrs(ent, window.Dxf2Ifc.bboxOf(vv), { api, T, mID, enumOf }, tp && tp.PredefinedType);
           }
-          const prodE = productFromRep(rep, T[ent], (tp && tp.type_name) || (op.carried ? (op.carried.name || cls) : ((P.ifc_class || (P._dw && P._dw.ifc) || (_cat && _cat.ifc_class) || 'Element') + ' ' + op.id)), op.carried ? op.carried.guid : gn++, pdx, tp && tp.type_name);
+          const prodE = productFromRep(rep, T[ent], (tp && tp.type_name) || (op.carried ? (op.carried.name || cls) : ((P.ifc_class || (P._dw && P._dw.ifc) || (_cat && _cat.ifc_class) || 'Element') + ' ' + op.id)), op.carried ? op.carried.guid : gn++, pdx, tp && tp.type_name, srcPl);
+          if (_sg) productByGuid.set(_sg, prodE);
+          if (srcRep && _src.openingsOf(_sg).length) _srcHosts.push([prodE, _sg]);
           if (tp) seedTyped++;
           if (P._dw && P._dw.ifc && !window.__ifcNoWalkSet) { const wk = [!!P._dw.provisional, String(P._dw.prov || ''), String(P._dw.hostState || ''), String(P._dw.heightBasis || '')].join('|'); (walkSets.get(wk) || walkSets.set(wk, []).get(wk)).push(prodE); }
           productByFeature.set(op.id, prodE); if (fid !== op.id) productByFeature.set(fid, prodE);
           if (tp && tp.material) (matProducts[tp.material] = matProducts[tp.material] || []).push(prodE);   // §L13.3 material dress
-          if (AP && P.glass && P.color != null && P.opacity > 0 && P.opacity < 1) {   // §L45 a glazed body of the DXF import: its glass colour + Transparency (synthetic_ref.json glass)
+          if (AP && fs && P.glass && P.color != null && P.opacity > 0 && P.opacity < 1) {   // §L45 a glazed body of the DXF import: its glass colour + Transparency (synthetic_ref.json glass)
             if (AP.style(fs, [((P.color >> 16) & 255) / 255, ((P.color >> 8) & 255) / 255, (P.color & 255) / 255], Math.round((1 - P.opacity) * 1e6) / 1e6)) { seedColoured++; seedGlass++; }
             if (tp && AP.pset(prodE, tp.props)) seedPsets++;
-          } else if (AP && tp) { if (AP.style(fs, tp.colour)) seedColoured++; if (AP.pset(prodE, tp.props)) seedPsets++; }
+          } else if (AP && fs && tp) { if (AP.style(fs, tp.colour)) seedColoured++; if (AP.pset(prodE, tp.props)) seedPsets++; }
           seeded++;
           continue;
         }
@@ -393,6 +427,19 @@
       // §IFC-SPATIAL: aggregation + containment, then one log line with the counts (read it).
       const rel = (type, a, b) => api.WriteLine(mID, api.CreateIfcEntity(mID, type, spatialGid(500000 + (gn++)), null, null, null, a, b));
       rel(T.IFCRELAGGREGATES, project, [site]);
+      if (_src) {   // §EXPORT-SHAPE: the openings of a source-shaped host, from the source (skipped where a GEOM_CUT already exports that opening)
+        const cutOpen = new Set(ops.filter(o => o.op_type === 'GEOM_CUT' && o.parameters && o.parameters.slide && o.parameters.slide.opening).map(o => o.parameters.slide.opening));
+        _srcHosts.forEach(([host, hg]) => _src.openingsOf(hg).forEach(oo => {
+          if (cutOpen.has(oo.opening)) return; const orow = _src.byGuid[oo.opening]; if (!orow) { srcStat.openingNoRow++; return; }
+          let o2 = null; try { o2 = productFromRep(_srcW.rep(orow).handle, T.IFCOPENINGELEMENT, 'Opening', oo.opening, [null, null], null, _srcW.placement(orow)); } catch (e) { if (++srcStat.failed <= 3) console.log(TAG + ' §IFC-SRC-SHAPE opening failed ' + oo.opening + ': ' + e.message); return; }
+          api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELVOIDSELEMENT, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, new T.Handle(host.expressID), new T.Handle(o2.expressID)));
+          srcStat.openings++; openings++; rels++;
+          const f = oo.filling ? productByGuid.get(oo.filling) : null;
+          if (f) { api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELFILLSELEMENT, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, new T.Handle(o2.expressID), new T.Handle(f.expressID))); srcStat.fills++; fillsRels++; }
+        }));
+        console.log(TAG + ' §IFC-SRC-SHAPE sourceShaped=' + srcStat.shaped + ' edited=' + srcStat.edited + ' bboxMoved=' + srcStat.bboxMoved + ' forced=' + srcStat.forced + ' noRow=' + srcStat.noRow + ' failed=' + srcStat.failed +
+          ' openings=' + srcStat.openings + ' openingNoRow=' + srcStat.openingNoRow + ' fills=' + srcStat.fills + ' linesCopied=' + _srcW.lines() + ' styleDropped=' + _srcW.styleFailed() + ' storedRows=' + Object.keys(_src.byGuid).length + ' heapMB=' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 'n/a') + ' angleUnit=' + (_srcAngle ? 'source#' + _src.angleUnit : 'RADIAN') + ' ms=' + (Date.now() - _srcT0));
+      }
       pendingFills.forEach(([opening, ffid]) => { const f = productByFeature.get(ffid); if (!f) return;
         api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELFILLSELEMENT, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, new T.Handle(opening.expressID), new T.Handle(f.expressID))); fillsRels++; });
       if (pendingFills.length) console.log(TAG + ' §IFC-FILLS cuts_naming_a_fill=' + pendingFills.length + ' fills_written=' + fillsRels + ' voids_of_inserted_bodies=' + voidsOfInserts);
@@ -414,7 +461,7 @@
       console.log(TAG + ' §IFC-SEED seeded=' + seeded + ' tris=' + seedTris + ' anchorsExcluded=' + seedAnchors +
         ' noMeshSkipped=' + seedNoMesh + ' proxyTyped=' + seedProxy + ' typed=' + seedTyped + ' coloured=' + seedColoured + ' glass=' + seedGlass + ' psets=' + seedPsets + ' byClass=' + JSON.stringify(seedByClass));
       return { bytes, walls, openings, rels, arrays, arrayMembers, firstWall, firstArray,
-               seeded, seedTris, seedAnchors, seedNoMesh, seedProxy, seedTyped, seedColoured, seedPsets, seedByClass, walkSets: wsN, walkFixtures, walkProvisional };
+               seeded, seedTris, seedAnchors, seedNoMesh, seedProxy, seedTyped, seedColoured, seedPsets, seedByClass, walkSets: wsN, walkFixtures, walkProvisional, srcShape: _src ? srcStat : null };
     },
 
     // Build + trigger a browser download of the .ifc file.
