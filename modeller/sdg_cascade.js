@@ -72,27 +72,67 @@
     return out;
   }
 
+  // relationIndex(fills, fidByGuid, guidByFid) → the ONE relation index (SPEC_INCREMENTAL_FOLD.md §5.2, step §5.6-1:
+  // the EXTRACTED set only — rel_fills_host rows as read by cross_edges.js, resolved through the §ARC-1 bridge).
+  // Built once per (fills array, its length, bridge objects) and memoised, so every reader of the same inputs asks the
+  // same object (window.Bonsai.relations, ridersFor, the gate's _gateRel). Read-only: it never edits the edges.
+  //   byHostGuid[g] → [fillingFid…] in fills order (the ride: a host matched by its guid, a filling that resolves to a fid)
+  //   pairs        → [{host, child, opening}] every fills row whose host AND filling resolve, in fills order
+  //   hostOf[fid]  → host fid of a filling (the LAST resolved row wins, as _gateRel's loop always did)
+  //   kindOf[fid]  → 'fills-opening' (the §5.3 kind name of a rel_fills_host relation)
+  var _relMemo = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  function relationIndex(fills, fidByGuid, guidByFid) {
+    if (!Array.isArray(fills) || !fidByGuid) return null;
+    var hit = _relMemo && _relMemo.get(fills);
+    if (hit && hit.len === fills.length && hit.fbg === fidByGuid && hit.gbf === guidByFid) return hit.idx;
+    var byHostGuid = {}, pairs = [], hostOf = {}, kindOf = {}, childrenByFid = {};
+    for (var j = 0; j < fills.length; j++) {
+      var e = fills[j];
+      if (!e) continue;
+      var rfid = e.filling_guid != null ? fidByGuid[e.filling_guid] : null;
+      if (rfid != null && e.host_guid != null) (byHostGuid[e.host_guid] = byHostGuid[e.host_guid] || []).push(rfid);
+      var hfid = fidByGuid[e.host_guid];
+      if (hfid != null && rfid != null) {
+        pairs.push({ host: hfid, child: rfid, opening: e.opening_guid != null ? e.opening_guid : null });
+        hostOf[rfid] = hfid; kindOf[rfid] = 'fills-opening';
+        (childrenByFid[hfid] = childrenByFid[hfid] || []).push(rfid);
+      }
+    }
+    var idx = {
+      source: 'extracted', rows: fills.length, byHostGuid: byHostGuid, pairs: pairs, hostOf: hostOf, kindOf: kindOf,
+      // childrenOf(fid): the fillings of the host fid, through ITS guid (the ride's own lookup), deduped, fills order
+      childrenOf: function (fid) {
+        var g = guidByFid ? guidByFid[fid] : null, out = [], seen = {};
+        var list = g != null ? (byHostGuid[g] || []) : (childrenByFid[fid] || []);
+        for (var i = 0; i < list.length; i++) if (!seen[list[i]]) { seen[list[i]] = 1; out.push(list[i]); }
+        return out;
+      }
+    };
+    if (_relMemo) _relMemo.set(fills, { len: fills.length, fbg: fidByGuid, gbf: guidByFid, idx: idx });
+    return idx;
+  }
+
   // ridersFor(movedFids, guidByFid, fidByGuid, fills, movedSet?) → [riderFid]
   //   the hosted FILLINGS of the moved HOSTS, deduped, excluding anything already in the moved set. Pure.
   //   guidByFid: featureId → guid (window.__arcGuidByFid)   fidByGuid: guid → featureId (window.__arcFidByGuid)
   //   fills: window.swXEdges.fills rows {host_guid, filling_guid, …}
+  //   A READER of relationIndex (§5.2: one source), not a second scan of the edges.
   function ridersFor(movedFids, guidByFid, fidByGuid, fills, movedSet) {
     var out = [], seen = {};
     if (!Array.isArray(movedFids) || !guidByFid || !fidByGuid || !Array.isArray(fills)) return out;
     movedSet = movedSet || new Set(movedFids);
+    var idx = relationIndex(fills, fidByGuid, guidByFid);
     for (var i = 0; i < movedFids.length; i++) {
       var g = guidByFid[movedFids[i]];
       if (g == null) continue;                                  // a moved synthetic primitive (no guid) → no ride
-      for (var j = 0; j < fills.length; j++) {
-        var e = fills[j];
-        if (e.host_guid === g && e.filling_guid != null) {      // the moved element IS the host → its filling rides
-          var rfid = fidByGuid[e.filling_guid];
-          if (rfid != null && !movedSet.has(rfid) && !seen[rfid]) { seen[rfid] = 1; out.push(rfid); }
-        }
+      var kids = idx.byHostGuid[g] || [];                       // the moved element IS the host → its fillings ride
+      for (var j = 0; j < kids.length; j++) {
+        var rfid = kids[j];
+        if (!movedSet.has(rfid) && !seen[rfid]) { seen[rfid] = 1; out.push(rfid); }
       }
     }
     return out;
   }
 
-  return { ridersFor: ridersFor, stretchRide: stretchRide };
+  return { ridersFor: ridersFor, stretchRide: stretchRide, relationIndex: relationIndex };
 });

@@ -290,7 +290,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      Loaded BEFORE arc_editable.js (its factory takes window.RealGeometry as a dependency). -->
 <script src="real_geometry.js?v=d0fc48a7" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
 <script src="arc_editable.js?v=bf17fa1b" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
-<script src="sdg_cascade.js?v=4c99b8af" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
+<script src="sdg_cascade.js?v=6ead086a" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
 <script src="clipboard.js?v=04d9e7f3" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=b928714d" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
@@ -3352,6 +3352,17 @@ function _gateBoxes() {
   if (g) g.children.forEach(m => { if (m.isMesh && m.userData && m.userData.featureId != null && !m.userData.anchor) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; out[m.userData.featureId] = [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z]; } });
   return out;
 }
+// §LINKS-INDEX (SPEC_INCREMENTAL_FOLD.md §5.2, build step §5.6-1): window.Bonsai.relations = the ONE place every consumer asks
+// "which host carries this element / which elements ride this host". Today it indexes the EXTRACTED rel_fills_host set
+// (window.swXEdges.fills through the §ARC-1 bridge, SdgCascade.relationIndex, memoised per input); link rows (§5.3) join it later.
+window.Bonsai.relations = {
+  index() { const X = window.swXEdges; return (window.SdgCascade && X && window.__arcFidByGuid) ? window.SdgCascade.relationIndex(X.fills, window.__arcFidByGuid, window.__arcGuidByFid) : null; },
+  hostOf(fid) { const R = this.index(); return R && R.hostOf[fid] != null ? R.hostOf[fid] : null; },
+  childrenOf(fid) { const R = this.index(); return R ? R.childrenOf(fid) : []; },
+  kind(fid) { const R = this.index(); return R && R.kindOf[fid] || null; },
+  // the hosted fillings of the moved hosts, deduped, minus the moved set (SdgCascade.ridersFor over the same inputs)
+  ridersFor(ids, movedSet) { const X = window.swXEdges; return (window.SdgCascade && X && window.__arcGuidByFid && window.__arcFidByGuid) ? window.SdgCascade.ridersFor(ids, window.__arcGuidByFid, window.__arcFidByGuid, X.fills, movedSet || new Set(ids)) : []; },
+};
 // rel for the gate: hosted-by (door-in-wall) + abuts (face-touch) are EXPECTED contact (never a clash); hostOf
 // drives the door-out-of-host check. Resolved guid→fid through the §ARC-1 bridge over the recovered edges.
 function _gateRel() {
@@ -3361,7 +3372,9 @@ function _gateRel() {
   // itself (deliberately) does not carry.
   const X = window.swXEdges || {}, fbg = window.__arcFidByGuid || {}, relSet = {}, hostOf = {}, abuts = [];
   const anc = window.__arcAnchorFids || null, isAnc = (fid) => !!(anc && anc.has(fid));
-  (X.fills || []).forEach(e => { const h = fbg[e.host_guid], f = fbg[e.filling_guid]; if (h != null && f != null && !isAnc(h) && !isAnc(f)) { relSet[Math.min(h, f) + '|' + Math.max(h, f)] = 1; hostOf[f] = h; } });
+  // hosted-by pairs come from the ONE relation index (§5.2), not a second scan of the fills rows
+  const R = window.Bonsai.relations.index();
+  ((R && R.pairs) || []).forEach(p => { const h = p.host, f = p.child; if (!isAnc(h) && !isAnc(f)) { relSet[Math.min(h, f) + '|' + Math.max(h, f)] = 1; hostOf[f] = h; } });
   (X.abuts || []).forEach(e => { const a = fbg[e.a], b = fbg[e.b]; if (a != null && b != null && !isAnc(a) && !isAnc(b)) { relSet[Math.min(a, b) + '|' + Math.max(a, b)] = 1; abuts.push({ a, b }); } });
   return { related: (a, b) => !!relSet[Math.min(a, b) + '|' + Math.max(a, b)], hostOf: hostOf, abuts: abuts };
 }
@@ -3377,8 +3390,8 @@ function _healOps(healable) {
   healable.forEach(function (f) {
     const op = window.SdgSave.healOp(f);
     ops.push(op);
-    if (window.SdgCascade && window.swXEdges && window.__arcGuidByFid && window.__arcFidByGuid) {
-      const riders = window.SdgCascade.ridersFor([f.a], window.__arcGuidByFid, window.__arcFidByGuid, window.swXEdges.fills, healTargets);
+    {
+      const riders = window.Bonsai.relations.ridersFor([f.a], healTargets);
       riders.forEach(function (rfid) {
         if (riderSeen.has(rfid)) return; riderSeen.add(rfid); movedFids.add(rfid);
         ops.push({ op_type: 'GEOM_MOVE', params: { parent: rfid, dx: op.params.dx, dy: op.params.dy, dz: op.params.dz, induced: 'sdg-autoheal-ride' } });
@@ -3460,9 +3473,7 @@ async function commitMove(dx, dy, dz) {
     // §SDG-CASCADE (W-SDG-CASCADE-MODELLER): a moved HOST drags its hosted FILLINGS (door/window rides the wall),
     // resolved through the §ARC-1 featureId↔guid bridge over REAL rel_fills_host edges. Same delta = rigid ride
     // (rosetta-invertible). Directional + one-hop; deduped against the moved set so a co-selected door never double-moves.
-    const riders = (window.SdgCascade && window.swXEdges && window.__arcGuidByFid && window.__arcFidByGuid)
-      ? window.SdgCascade.ridersFor(ids, window.__arcGuidByFid, window.__arcFidByGuid, window.swXEdges.fills, new Set(ids))
-      : [];
+    const riders = window.Bonsai.relations.ridersFor(ids, new Set(ids));
     // group move = N signed GEOM_MOVE by the SAME delta + the riders — ONE gesture (§ONE-GESTURE-ONE-UNDO)
     const gOps = ids.map(tid => ({ op_type: 'GEOM_MOVE', params: { parent: tid, dx, dy, dz } }))
       .concat(riders.map(rfid => ({ op_type: 'GEOM_MOVE', params: { parent: rfid, dx, dy, dz, induced: 'hosted-by' } })));
