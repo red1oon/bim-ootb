@@ -2432,10 +2432,28 @@ async function setupScene(A) {
       // §S258: BVH deferred — don't build during streaming (86K builds = ~9s lag).
       // acceleratedRaycast falls back to normal raycast when boundsTree is absent.
       // BVH built lazily in background after streaming completes (see streaming.js).
-      return geo;
+      return A._toNorm16(geo);   // §NORM16 (WI-3, phones): after every normal pass above has run in float
     } catch (e) {
       return null;
     }
+  };
+
+  // §NORM16 — bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-3, PHONES ONLY (owner 2026-12-11: "if it does not impact others";
+  // photoreal's WebGPU bounce is gated off on touch devices, gi_still.js giSupported). Normals as Int16 normalised: half the
+  // bytes on the CPU and the GPU, max error ≈ 0.0015° (step 1/32767). Every post-decode reader uses getX/setXYZ, which three
+  // de/normalises (MEP smoothing, the merged path); BatchedMesh refuses a mixed normalized flag, so every addGeometry site calls
+  // this too. ?norm32=1 keeps float on a phone, ?norm16=1 forces it on a desktop (witness only).
+  A._norm16 = (!!(window._caps && window._caps.phone) && !/[?&]norm32=1/.test(location.search)) || /[?&]norm16=1/.test(location.search);
+  A._norm16Stat = { converted: 0, bytesSaved: 0 };
+  A._toNorm16 = function(geo) {
+    if (!A._norm16 || !geo || !geo.attributes) return geo;
+    var n = geo.attributes.normal;
+    if (!n || n.isInterleavedBufferAttribute || (n.normalized && n.array instanceof Int16Array)) return geo;
+    var a = n.array, o = new Int16Array(a.length);
+    for (var i = 0; i < a.length; i++) { var v = a[i]; o[i] = Math.round((v > 1 ? 1 : v < -1 ? -1 : v) * 32767); }
+    geo.setAttribute('normal', new THREE.BufferAttribute(o, n.itemSize, true));
+    A._norm16Stat.converted++; A._norm16Stat.bytesSaved += a.byteLength - o.byteLength;
+    return geo;
   };
 
   // Resize handler

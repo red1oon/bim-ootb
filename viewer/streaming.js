@@ -2508,6 +2508,7 @@ function setupStreaming(A) {
         if (A._mepHueRollup) A._mepHueRollup();  // §MEP_COLOR_SURVIVES_PHOTOREAL rollup — same reason
         if (A._colourTruthRollup) A._colourTruthRollup();  // §PLACEHOLDER_COLOUR (Z21) + §PORCELAIN (Z20) rollup
         try { A._mcRelease('stream_end'); } catch (e) { console.warn('§MC_RELEASE_ERR ' + (e && e.message || e)); }  // WI-1 P2 W-MC-FREE
+        if (A._norm16) console.log('§NORM16 phone=' + !!(window._caps && window._caps.phone) + ' converted=' + A._norm16Stat.converted + ' savedMB=' + (A._norm16Stat.bytesSaved / 1048576).toFixed(1));
         try { A.memLedger('stream_end'); } catch (e) { console.warn('§MEM_LEDGER_ERR ' + (e && e.message || e)); }  // WI-0 W-LEDGER
         // §RED_GREY_MYSTERY: DISABLED for now — the repair itself is verified correct (patches the
         // broken normal data, confirmed by direct readback) but does NOT change the rendered
@@ -3460,7 +3461,7 @@ function setupStreaming(A) {
           var slotId;
           try {
             // §S276: r166+ requires addInstance() after addGeometry() to enable rendering
-            var geoId = bm.addGeometry(geo);
+            var geoId = bm.addGeometry(A._toNorm16(geo));   // §NORM16: one normal format per batch
             slotId = bm.addInstance(geoId);
           } catch(e) {
             console.warn('§BATCHED_ADDGEO_FAIL bucket=' + key + ' i=' + i + ' err=' + e.message);
@@ -3541,7 +3542,7 @@ function setupStreaming(A) {
         }
 
         const mergedPos = new Float32Array(totalVerts * 3);
-        const mergedNorm = items[0].geo.attributes.normal ? new Float32Array(totalVerts * 3) : null;
+        const mergedNorm = items[0].geo.attributes.normal ? (A._norm16 ? new Int16Array(totalVerts * 3) : new Float32Array(totalVerts * 3)) : null;   // §NORM16: merged buckets too
         const mergedIdx = new Uint32Array(totalIdx);
         let vOff = 0, iOff = 0, vBase = 0;
         const _v = new THREE.Vector3();
@@ -3587,9 +3588,10 @@ function setupStreaming(A) {
             for (let v = 0; v < count; v++) {
               _n.set(srcNorm.getX(v), srcNorm.getY(v), srcNorm.getZ(v));
               _n.applyMatrix3(_nm).normalize();
-              mergedNorm[(vOff + v) * 3] = _n.x;
-              mergedNorm[(vOff + v) * 3 + 1] = _n.y;
-              mergedNorm[(vOff + v) * 3 + 2] = _n.z;
+              var _q = A._norm16 ? 32767 : 1;   // §NORM16: Int16 normalised; Math.round only matters when quantising
+              mergedNorm[(vOff + v) * 3] = A._norm16 ? Math.round(Math.max(-1, Math.min(1, _n.x)) * _q) : _n.x;
+              mergedNorm[(vOff + v) * 3 + 1] = A._norm16 ? Math.round(Math.max(-1, Math.min(1, _n.y)) * _q) : _n.y;
+              mergedNorm[(vOff + v) * 3 + 2] = A._norm16 ? Math.round(Math.max(-1, Math.min(1, _n.z)) * _q) : _n.z;
             }
           }
 
@@ -3624,7 +3626,7 @@ function setupStreaming(A) {
 
         const mergedGeo = new THREE.BufferGeometry();
         mergedGeo.setAttribute('position', new THREE.BufferAttribute(mergedPos, 3));
-        if (mergedNorm) mergedGeo.setAttribute('normal', new THREE.BufferAttribute(mergedNorm, 3));
+        if (mergedNorm) mergedGeo.setAttribute('normal', new THREE.BufferAttribute(mergedNorm, 3, !!A._norm16));
         // §IDX16 (2026-08-30) — a Uint32 index addressing fewer than 65,536 vertices spends twice
         // the bytes it needs. MEASURED on Terminal (§MEM_PROBE): index = 71.8 MB of a 469 MB
         // geometry footprint, against a 1,226 MB heap. The guard is exact (totalVerts, the count
@@ -3847,7 +3849,7 @@ function setupStreaming(A) {
         // DLOD demotes far elements to bbox later as an optimization.
         try {
           // §S276: r166+ requires addInstance() after addGeometry()
-          var geoId = bm.addGeometry(realGeo, sr.rv, sr.ri);
+          var geoId = bm.addGeometry(A._toNorm16(realGeo), sr.rv, sr.ri);   // §NORM16
           slotId = bm.addInstance(geoId);
         } catch(e) {
           console.warn('§S261_ADDGEO_FAIL bucket=' + key + ' i=' + si + ' err=' + e.message);
@@ -3970,7 +3972,7 @@ function setupStreaming(A) {
       var newMeta = [];
       items.forEach(function (it) {
         var slotId;
-        try { slotId = nb.addInstance(nb.addGeometry(it.geo)); } catch (e) { return; }
+        try { slotId = nb.addInstance(nb.addGeometry(A._toNorm16(it.geo))); } catch (e) { return; }   // §NORM16
         nb.setMatrixAt(slotId, it.matrix);
         if (!it.visible) nb.setVisibleAt(slotId, false);
         if (it.color) nb.setColorAt(slotId, it.color);   // a per-slot colour, if the batch carried any, is copied too
