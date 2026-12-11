@@ -390,6 +390,13 @@
     // §M3B-CARRY: Export > Viewer database folds the opened building's authored non-ARC bodies TRANSIENTLY (no scene mesh, no op-log row). It registers their meshes, folds them to export, then releases
     // exactly the ones it added (a hash already registered by the ARC seed stays). hasRealGeometry/releaseRealGeometry are that pair.
     hasRealGeometry(hash) { return !!(hash && this._geom && this._geom['rg:' + hash]); },
+    // §RELOAD-FOLD (SPEC_INCREMENTAL_FOLD.md §6.2 item 4): a registered real mesh as the entry registerRealGeometry takes (typed arrays; layers and
+    // the uncut flag kept), for the op-log's geom_assets (§L35) — null when not registered.
+    realGeometryEntry(hash) {
+      const g = hash && this._geom && this._geom['rg:' + hash]; if (!g) return null;
+      const v = g.v instanceof Float32Array ? g.v : new Float32Array(b64ToBuf(g.v)), f = g.f instanceof Uint32Array ? g.f : new Uint32Array(b64ToBuf(g.f));
+      return { hash, v, f, bbox: g.bbox, anchorOffset: g.anchorOffset, layers: g.layers || null, uncut: !!g.uncut };
+    },
     releaseRealGeometry(hashes) { let n = 0; (hashes || []).forEach(h => { if (this._geom && this._geom['rg:' + h]) { delete this._geom['rg:' + h]; n++; } }); return n; },
     // §SLIDE-SEED: is this registered real mesh an UNCUT host body (no baked opening — its holes are GEOM_CUT rows)?
     isUncutBody(hash) {

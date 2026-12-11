@@ -321,15 +321,29 @@
       const { seedBoxes, seedLayers, hasSeed, hasLayerSeed, promoted } = this._computeSeeds(ops);
       // §FOLD-INCR (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §3 — Witness: W-FOLD-INCR-PARITY): when only host-path inserts are touched,
       // re-derive just those and keep every other mesh. Returns null when the change is not provably host-only → the full replay below.
-      if (!opts.full && !this._foldFullForced()) {
+      if (!opts.full && !opts.load && !this._foldFullForced()) {
         const inc = await this._foldIncremental(ops, promoted, opts, { seedBoxes, seedLayers, hasSeed, hasLayerSeed });
         if (inc) return inc;
       }
       const insertOps = ops.filter(o => o.op_type === 'GEOM_INSERT' && !promoted.has(o.id));
       const kernelOps = this._kernelOps(ops);   // KEEPS GEOM_MOVE → PATH A translates moved walls (+ §LINK-RIDE derived rides)
       const { moveBy, gridBy } = this._netMaps(ops);
-      const d = (kernelOps.length || hasSeed) ? await this._foldChain(kernelOps, hasSeed ? seedBoxes : undefined, hasLayerSeed ? seedLayers : undefined) : { meshes: [] };
-      return this._foldFullBuild(ops, opts, t0, g, promoted, insertOps, moveBy, gridBy, d);
+      let d, workerFail = null;
+      try {
+        d = (kernelOps.length || hasSeed) ? await this._foldChain(kernelOps, hasSeed ? seedBoxes : undefined, hasLayerSeed ? seedLayers : undefined) : { meshes: [] };
+      } catch (e) {
+        // §RELOAD-FOLD (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §6.2 item 2 — Witness: W-RELOAD-FOLD): a LOAD fold (restore / reload / import /
+        // model key) runs before the building's real meshes register, so a cut's layered / uncut wall cannot be seeded and the worker throws.
+        // Draw the host path anyway (a missing mesh stays §LOD400-REFUSEd, never a box) and remember no projection: the next fold is full.
+        // An edit's fold still throws — its caller refuses the edit.
+        if (!opts.load) throw e;
+        workerFail = String((e && e.message) || e);
+        console.warn(TAG + ' §RELOAD-FOLD worker-fail reason=' + workerFail + ' kernelOps=' + kernelOps.length + ' (host-path inserts still drawn; the worker solids wait for a fold with their seeds)');
+        d = { meshes: [] };
+      }
+      const r = await this._foldFullBuild(ops, opts, t0, g, promoted, insertOps, moveBy, gridBy, d);
+      if (workerFail) { this._proj = null; r.workerFail = workerFail; }
+      return r;
     },
 
     // §LINK-RIDE (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §5.4 — Witness: W-LINK-RIDE): a host GEOM_MOVE committed with ride:'derived'
@@ -426,6 +440,7 @@
         console.log(TAG + ' §FOLD-CLEAR removed=' + disposed + ' ms=' + Math.round(cms));
       }
       this._byFid = new Map();   // §B1-ROW6: the fid→mesh index is rebuilt with the group
+      const refused = new Map();   // §RELOAD-FOLD: fid → realGeomHash of each insert refused for a missing real mesh (§6.2 item 3)
       let totalTris = 0, anchorN = 0;   // §ANCHOR: anchors are counted SEPARATELY, never in solids/tris
       // PER-MESH colour wins over the fold-level colour: a folded insert (RouteWalker fixture) carries md.color
       // (its discipline hex from parameters.color); B-rep solids have none → fall back to the fold-level opts.color.
@@ -440,7 +455,8 @@
       const CHUNK = 5000;
       if (window.Bonsai.library) {
         const buildOne = (op) => {
-          const md = window.Bonsai.library.foldInsert(op, moveBy.get(op.id), gridBy.get(op.id));
+          refused.delete(op.id);
+          const md = this._foldInsertNoting(op, moveBy.get(op.id), gridBy.get(op.id), refused);
           meshes.push(md);
           const m = this._hostMesh(md, opts);
           if (md.anchor) anchorN++; else totalTris += md.triangleCount;   // §ANCHOR: excluded from every count
@@ -471,7 +487,8 @@
       // (modeller.html _paintSel) can re-apply the emissive tint to the NEW mesh objects (same featureIds).
       // Needed because bonsai_oplog.scrubTo (history slider undo/redo, x-ray restore, Connect timeline)
       // deliberately never _emit()s — the existing bonsai:oplog → _paintSel hook cannot fire on those paths.
-      this._projRemember(ops, promoted, g);
+      this._projRemember(ops, promoted, g, refused);
+      if (refused.size) console.log(TAG + ' §RELOAD-FOLD refused-missing-mesh fids=' + refused.size + ' (re-derived when their mesh registers)');
       try { window.dispatchEvent(new CustomEvent('bonsai:refold', { detail: { solids: solidsN } })); } catch (e) { }
       return { solids: solidsN, triangleCount: totalTris, meshes };
     },
@@ -483,8 +500,18 @@
     _foldFullForced() {
       try { return window.__foldFull === true || /[?&]fold=full\b/.test(String(window.location && window.location.search)); } catch (e) { return false; }
     },
-    _projRemember(ops, promoted, g) {
-      this._proj = g ? { byId: new Map(ops.map(o => [o.id, o])), promoted: new Set(promoted), group: g, n: this._foldMadeCount(g), rel: this._rideIndex() } : null;
+    _projRemember(ops, promoted, g, refused) {
+      this._proj = g ? { byId: new Map(ops.map(o => [o.id, o])), promoted: new Set(promoted), group: g, n: this._foldMadeCount(g), rel: this._rideIndex(), refused: refused || new Map() } : null;
+    },
+    // §RELOAD-FOLD (§6.2 item 3): foldInsert, noting an insert refused because the real mesh it names is not registered (yet) — that refusal is
+    // a fact about the PAGE, not the log, so the projection must not keep it once the mesh arrives
+    _foldInsertNoting(op, mv, grid, refused) {
+      try { return window.Bonsai.library.foldInsert(op, mv, grid); }
+      catch (e) {
+        const P = typeof op.parameters === 'string' ? JSON.parse(op.parameters) : op.parameters;
+        if (refused && P && P.realGeomHash && /§LOD400-REFUSE/.test(String(e && e.message))) refused.set(op.id, P.realGeomHash);
+        throw e;
+      }
     },
     // §FOLD-INCR-WORKER: every mesh the fold builds is marked with the path that made it — 'host' (an un-promoted insert, foldInsert)
     // or 'worker' (a leaf solid / promoted insert / array clone, the occt fold; wHash = the worker's cache key of its shape). Anything
@@ -550,6 +577,13 @@
       for (const o of ops) if (!P0.byId.has(o.id)) changed.push(o);
       for (const [id, o] of P0.byId) if (!byId.has(id)) changed.push(o);
       if (changed.length > Math.max(256, ops.length >> 2)) return fallback('large-change n=' + changed.length);   // a new building / big scrub: the full replay is cheaper
+      // §RELOAD-FOLD (§6.2 item 3): an insert refused for a missing real mesh whose mesh has registered since → the full replay (else a load fold
+      // short of geometry, followed by the Open's seed fold with an unchanged log, would keep the empty scene)
+      if (P0.refused && P0.refused.size) {
+        const L = window.Bonsai.library; let arrived = 0;
+        for (const h of P0.refused.values()) if (L && L.hasRealGeometry && L.hasRealGeometry(h)) arrived++;
+        if (arrived) return fallback('geometry-arrived n=' + arrived + ' of ' + P0.refused.size);
+      }
       const touched = new Set(); let worker = false;
       for (const o of changed) {
         const fs = this._touchHost(o);
@@ -594,6 +628,8 @@
         for (const md of next.values()) { const m = this._workerMesh(md, opts); g.add(m); this._fidNote(m); replaced.add(md.featureId); wNew++; }
       }
       let rebuilt = 0;
+      const refused = new Map(P0.refused || []);   // §RELOAD-FOLD: still refused, minus what is re-derived below
+      for (const f of refused.keys()) if (!byId.has(f)) refused.delete(f);
       const { moveBy, gridBy } = hostFids.length ? this._netMaps(ops) : { moveBy: null, gridBy: null };
       for (const f of hostFids) {
         const old = this.meshFor(f);
@@ -601,14 +637,15 @@
         const op = byId.get(f);
         if (!op || promoted.has(f) || !window.Bonsai.library) continue;                 // no longer active (undone / deleted), or now the worker's
         try {
-          const md = window.Bonsai.library.foldInsert(op, moveBy.get(f), gridBy.get(f));
+          refused.delete(f);
+          const md = this._foldInsertNoting(op, moveBy.get(f), gridBy.get(f), refused);
           const m = this._hostMesh(md, opts);
           g.add(m); if (this._byFid) this._byFid.delete(f); this._fidNote(m); rebuilt++; replaced.add(f);
         } catch (e) { console.warn(TAG + ' insert fold fail ' + e); }
       }
       let solidsN = 0, totalTris = 0, anchorN = 0;
       for (const m of g.children) { if (!m.isMesh) continue; if (m.userData.anchor) { anchorN++; continue; } solidsN++; totalTris += m.userData.tris || 0; }
-      this._proj = { byId, promoted: new Set(promoted), group: g, n: this._foldMadeCount(g), rel: this._rideIndex() };
+      this._proj = { byId, promoted: new Set(promoted), group: g, n: this._foldMadeCount(g), rel: this._rideIndex(), refused };
       if (d) this._lastRegenStats = d.stats || null;
       const ms = now() - t0;
       console.log(TAG + ' §FOLD-INCR changed=' + changed.length + ' touched=' + touched.size + ' rebuilt=' + rebuilt + ' removed=' + removed +

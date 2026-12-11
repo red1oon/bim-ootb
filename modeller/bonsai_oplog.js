@@ -260,7 +260,7 @@
     // Boot-time restore: ensure the db (loads saved bytes), then fold it to the scene if non-empty.
     async restore() {
       await this._ensureDb();
-      if (this.length) { await this._foldUpto(); this._emit(false); }   // notify-only: bytes just came FROM storage
+      if (this.length) { await this._loadFold(undefined, 'restore'); this._emit(false); }   // notify-only: bytes just came FROM storage
       console.log(TAG + ' restore active=' + this.length);
       return this.length;
     },
@@ -279,7 +279,7 @@
       this._dropVerified('reload');
       await this._ensureDb();
       this._cursor = wasAtTip ? this.length : Math.min(prevCursor, this.length);
-      await this._foldUpto(this._cursor);
+      await this._loadFold(this._cursor, 'reload');
       this._emit(false);                   // notify-only: we just re-READ the shared store another surface wrote
       console.log(TAG + ' reload active=' + this.length + ' cursor=' + this._cursor);
       return this.length;
@@ -304,7 +304,10 @@
       let v = null;
       try { v = await window.KernelOps.verifyChain(this.db); } catch (e) { console.warn(TAG + ' import verify threw ' + e); }
       this._cursor = this.length;
-      await this._foldUpto(this._cursor);
+      const lf = await this._loadFold(this._cursor, 'importBytes');
+      // §RELOAD-FOLD (SPEC_INCREMENTAL_FOLD.md §6.2 item 5): a file that names real meshes neither it nor this page carries (a .db exported
+      // before §6) draws nothing for them — say so once, never a box
+      if (lf && lf.missing && window.toast) window.toast('This file names ' + lf.missing + ' real shape(s) it does not carry: they are not drawn. Re-export it from a page with the building open.', 'error');
       this._save();                                       // the imported model persists like any authored one
       this._emit();
       console.log(TAG + ' §EXPORT-NATIVE imported ops=' + this.length + ' verify=' + !!(v && v.ok) + ' cursor=' + this._cursor);
@@ -326,7 +329,7 @@
       this._KEY = key;                                    // the editable instance is now mo_<building>
       await this._ensureDb();                             // load THIS building's saved op-log (empty on first open)
       this._cursor = this.length;
-      if (this.length) await this._foldUpto(this._cursor);
+      if (this.length) await this._loadFold(this._cursor, 'setModelKey');
       this._emit(false);                   // notify-only: NEW key's bytes just loaded FROM storage (OLD key was flushed above)
       console.log(TAG + ' model key → ' + key + ' active=' + this.length + ' (reference stays pristine)');
       return this.length;
@@ -387,12 +390,61 @@
       console.log(TAG + ' §GEOM-ASSETS restored meshes=' + r[0].values.length);
     },
 
-    async _foldUpto(upto) {
+    async _foldUpto(upto, opts) {
       this._registerStoredGeometry();   // §L35
       const ops = this._geomOps();
       const n = upto == null ? ops.length : Math.max(0, Math.min(upto, ops.length));
       this._cursor = n;
-      return window.Bonsai.foldChainToScene(ops.slice(0, n));
+      return window.Bonsai.foldChainToScene(ops.slice(0, n), opts);
+    },
+
+    // §RELOAD-FOLD (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §6 — Witness: W-RELOAD-FOLD): the real meshes the log's inserts name that this page
+    // has not registered (a resident's meshes arrive with its geo db, AFTER the saved log is loaded). {named, missing, fids}.
+    _missingGeometry(ops) {
+      const L = window.Bonsai && window.Bonsai.library, named = new Set(), miss = new Set(); let fids = 0;
+      for (const o of ops) {
+        if (o.op_type !== 'GEOM_INSERT') continue;
+        const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters;
+        if (!P || !P.realGeomHash || P.anchorOnly) continue;
+        named.add(P.realGeomHash);
+        if (!(L && L.hasRealGeometry && L.hasRealGeometry(P.realGeomHash))) { miss.add(P.realGeomHash); fids++; }
+      }
+      return { named: named.size, missing: miss.size, fids };
+    },
+    // A LOAD fold (restore / reload / importBytes / setModelKey): the bytes just came from storage or a file. It never rejects its caller —
+    // the Open chain that fetches the geometry and re-folds runs AFTER it (setModelKey(...).then), so a throw here left the building undrawn.
+    // The kernel builds what it can ({load:true}: a worker failure is logged and the host path still drawn; a missing mesh stays refused).
+    async _loadFold(upto, why) {
+      this._registerStoredGeometry();   // §L35: a log that carries its meshes registers them first
+      const ops = this._geomOps(), n = upto == null ? ops.length : Math.max(0, Math.min(upto, ops.length));
+      const m = this._missingGeometry(ops.slice(0, n));
+      console.log(TAG + ' §RELOAD-FOLD why=' + why + ' key=' + this._KEY + ' ops=' + n + ' named=' + m.named + ' missing=' + m.missing + ' fids=' + m.fids +
+        (m.missing ? ' (not drawn until their geometry registers — never a box)' : ''));
+      try { const r = await this._foldUpto(upto, { load: true }); return Object.assign({}, r, { missing: m.missing }); }
+      catch (e) {
+        console.error(TAG + ' §RELOAD-FOLD fold-fail why=' + why + ' key=' + this._KEY + ' ' + ((e && e.message) || e) + ' (the log is kept; the next fold retries)');
+        return { solids: 0, triangleCount: 0, failed: String((e && e.message) || e), missing: m.missing };
+      }
+    },
+    // §RELOAD-FOLD (§6.2 item 4, §L35 for residents): the bytes of a Native .db that carries the registered real mesh of every insert its log
+    // names (geom_assets), so the file folds in a page that never opened the building. Written into a COPY of the exported bytes: the live
+    // op-log (and so its autosave) is not grown. Returns {bytes, stored}; stored = 0 → the bytes are returned unchanged.
+    withNamedGeometry(bytes) {
+      const L = window.Bonsai && window.Bonsai.library, SQL = window.SQL;
+      if (!bytes || !L || !L.realGeometryEntry || !SQL || !SQL.Database) return { bytes, stored: 0 };
+      const db = new SQL.Database(bytes);
+      try {
+        let have = new Set();
+        try { const r = db.exec('SELECT hash FROM geom_assets'); if (r.length) have = new Set(r[0].values.map(v => v[0])); } catch (e) { }
+        const want = new Set();
+        const r = db.exec("SELECT parameters FROM kernel_ops WHERE op_type='GEOM_INSERT'");
+        if (r.length) r[0].values.forEach(v => { try { const P = JSON.parse(v[0]); if (P && P.realGeomHash && !P.anchorOnly && !have.has(P.realGeomHash)) want.add(P.realGeomHash); } catch (e) { } });
+        const entries = []; want.forEach(h => { const e = L.realGeometryEntry(h); if (e) entries.push(e); });
+        if (!entries.length) return { bytes, stored: 0 };
+        const prev = this.db; this.db = db;   // storeRealGeometry writes this.db: point it at the copy for this one call
+        let n = 0; try { n = this.storeRealGeometry(entries); } finally { this.db = prev; }
+        return { bytes: db.export(), stored: n };
+      } finally { db.close(); }
     },
 
     // Commit a feature as a SIGNED op-group into the kernel_ops chain, verify, then fold the log to scene.
