@@ -134,14 +134,27 @@
   // ── topology ─────────────────────────────────────────────────────────────────────────────────
   // Weld by quantised position (0.1 mm) — byte-for-byte the same key the shipped
   // §MEP_SMOOTH_NORMALS accumulator uses, so both passes agree on what "the same vertex" means.
+  // §SIL_FAST (2026-12-11): the same weld without one string key per vertex (2.46 s of a Hospital load, CPU profile). An
+  // open-addressing table over the three quantised integers; a slot matches only when ALL THREE are equal — exactly the
+  // string key's equality ("x|y|z"), no collision can merge two vertices. Ids are handed out in first-seen order as before.
+  // Witness: viewer/tests/witness_sil_fast.js (old vs new refine byte-identical over every geometry of a real DB).
   function _weld(pos, nV) {
-    var wid = new Int32Array(nV), map = new Map(), n = 0, i, k, id;
+    var wid = new Int32Array(nV), n = 0, i, id;
     var rep = [];    // canonical position per welded id — the FIRST copy seen, never an average
+    var cap = 16; while (cap < nV * 2) cap <<= 1;
+    var mask = cap - 1, slot = new Int32Array(cap).fill(-1), qx = new Float64Array(nV), qy = new Float64Array(nV), qz = new Float64Array(nV);
     for (i = 0; i < nV; i++) {
-      k = Math.round(pos[3 * i] * 1e4) + '|' + Math.round(pos[3 * i + 1] * 1e4) + '|' +
-          Math.round(pos[3 * i + 2] * 1e4);
-      id = map.get(k);
-      if (id === undefined) { id = n++; map.set(k, id); rep.push(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]); }
+      var x = Math.round(pos[3 * i] * 1e4), y = Math.round(pos[3 * i + 1] * 1e4), z = Math.round(pos[3 * i + 2] * 1e4);
+      if (x === 0) x = 0; if (y === 0) y = 0; if (z === 0) z = 0;   // -0 and 0 were one string key ("0"): keep them one here
+      var h = (Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) & mask;
+      id = -1;
+      for (;;) {
+        var e = slot[h];
+        if (e < 0) break;
+        if (qx[e] === x && qy[e] === y && qz[e] === z) { id = e; break; }
+        h = (h + 1) & mask;
+      }
+      if (id < 0) { id = n++; slot[h] = id; qx[id] = x; qy[id] = y; qz[id] = z; rep.push(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]); }
       wid[i] = id;
     }
     return { wid: wid, count: n, rep: rep };
@@ -246,13 +259,19 @@
     if (samples.length < SIL_MIN_SMOOTH_EDGES) return null;
 
     // area-weighted medians — robust to the handful of odd facets every real mesh carries
+    // §SIL_FAST: one plain number array per field and a stable sort of indices — the SAME order the object sort gave
+    // (Array.prototype.sort is stable; equal keys keep sample order), so the same sums and the same medians.
+    var nS = samples.length, colW = new Float64Array(nS), cols = { th: new Float64Array(nS), s: new Float64Array(nS), R: new Float64Array(nS) };
+    for (var si = 0; si < nS; si++) { var sm = samples[si]; colW[si] = sm.w; cols.th[si] = sm.th; cols.s[si] = sm.s; cols.R[si] = sm.R; }
     function wmed(key) {
-      var a = samples.slice().sort(function(p, q) { return p[key] - q[key]; });
-      var tot = 0, j;
-      for (j = 0; j < a.length; j++) tot += a[j].w;
+      var col = cols[key], ord = new Array(nS), j;
+      for (j = 0; j < nS; j++) ord[j] = j;
+      ord.sort(function(p, q) { return col[p] - col[q]; });
+      var tot = 0;
+      for (j = 0; j < nS; j++) tot += colW[ord[j]];
       var acc = 0;
-      for (j = 0; j < a.length; j++) { acc += a[j].w; if (acc >= tot / 2) return a[j][key]; }
-      return a[a.length - 1][key];
+      for (j = 0; j < nS; j++) { acc += colW[ord[j]]; if (acc >= tot / 2) return col[ord[j]]; }
+      return col[ord[nS - 1]];
     }
     var thM = wmed('th'), sM = wmed('s'), RM = wmed('R');
     return { sMedian: sM, thetaMedianDeg: thM * 180 / Math.PI, R: RM,

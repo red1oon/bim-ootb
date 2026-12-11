@@ -81,6 +81,66 @@ function setupStreaming(A) {
     }
     return n;
   }
+  // §MEP_SMOOTH_FAST: the per-geometry smoothing as ONE pure function (pos, nor, idx: BufferAttributes; spans: [[start,count]]),
+  // so a witness can run it against the previous loop outside the browser. Returns { wrote, kept }.
+  A._mepSmoothSpans = function(pos, nor, idx, spans, cosCrease) {
+      var acc = new Map(), i, a, b, c, kept = 0;
+      // §MEP_SMOOTH_PERF — was a 3-part STRING key built per vertex: on Hospital that is ~75M string
+      // concatenations and the bulk of the 18.7 s. Now a single number. Positions are quantised to
+      // 0.1 mm exactly as before (1e4), then folded into one integer; the multipliers are the
+      // standard large primes used for spatial hashing, and the value is kept inside the safe
+      // integer range so it can key a Map without allocating.
+      // A hash CAN collide, unlike the string it replaces. The consequence is bounded and local:
+      // two genuinely separate vertices would average their normals, shading one vertex slightly
+      // wrong on one element — it cannot move geometry, cross the class gate, or affect a
+      // non-curve surface. G-MEP-2 still measures the real output either way.
+      // §MEP_SMOOTH_FAST (2026-12-11; CPU profile: this pass 3.4 s of a Hospital load, mostly BufferAttribute accessor calls):
+      // positions and index read straight from their typed arrays (a plain copy first if ever interleaved/normalised — the
+      // same values getX returned), one key per vertex computed once and reused by pass 2, no per-triangle array.
+      // Same keys, same summation order, same writes (normals still through getX/setXYZ: §NORM16-safe).
+      var pa = (pos.isInterleavedBufferAttribute || pos.normalized) ? (function () { var c2 = new Float32Array(pos.count * 3);
+        for (var q = 0; q < pos.count; q++) { c2[3 * q] = pos.getX(q); c2[3 * q + 1] = pos.getY(q); c2[3 * q + 2] = pos.getZ(q); } return c2; })() : pos.array;
+      var ia = idx.array, kOf = new Float64Array(pos.count), kHas = new Uint8Array(pos.count);
+      function key(i2) {
+        if (kHas[i2]) return kOf[i2];
+        var qx = Math.round(pa[3 * i2] * 1e4);
+        var qy = Math.round(pa[3 * i2 + 1] * 1e4);
+        var qz = Math.round(pa[3 * i2 + 2] * 1e4);
+        var kv = ((qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791)) >>> 0;
+        kHas[i2] = 1; kOf[i2] = kv; return kv;
+      }
+      function accum(vk, nx, ny, nz) {
+        var e = acc.get(vk);
+        if (!e) { e = [0, 0, 0]; acc.set(vk, e); }
+        e[0] += nx; e[1] += ny; e[2] += nz;   // unnormalised = area weighted, the standard rule
+      }
+      // pass 1 — accumulate area-weighted face normals per shared POSITION
+      for (var s2 = 0; s2 < spans.length; s2++) {
+        for (i = spans[s2][0]; i + 2 < spans[s2][0] + spans[s2][1]; i += 3) {
+          a = ia[i]; b = ia[i + 1]; c = ia[i + 2];
+          var ax = pa[3 * a], ay = pa[3 * a + 1], az = pa[3 * a + 2];
+          var e1x = pa[3 * b] - ax, e1y = pa[3 * b + 1] - ay, e1z = pa[3 * b + 2] - az;
+          var e2x = pa[3 * c] - ax, e2y = pa[3 * c + 1] - ay, e2z = pa[3 * c + 2] - az;
+          var nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+          accum(key(a), nx, ny, nz); accum(key(b), nx, ny, nz); accum(key(c), nx, ny, nz);
+        }
+      }
+      // pass 2 — write back, crease-limited
+      var wrote = 0;
+      for (var s3 = 0; s3 < spans.length; s3++) {
+        for (i = spans[s3][0]; i < spans[s3][0] + spans[s3][1]; i++) {
+          var vi = ia[i];
+          var e2 = acc.get(key(vi)); if (!e2) continue;
+          var L = Math.sqrt(e2[0] * e2[0] + e2[1] * e2[1] + e2[2] * e2[2]);
+          if (!(L > 1e-12)) continue;
+          var sx = e2[0] / L, sy = e2[1] / L, sz = e2[2] / L;
+          var ox = nor.getX(vi), oy = nor.getY(vi), oz = nor.getZ(vi);
+          if (sx * ox + sy * oy + sz * oz < cosCrease) { kept++; continue; }  // hard edge
+          nor.setXYZ(vi, sx, sy, sz); wrote++;
+        }
+      }
+      return { wrote: wrote, kept: kept };
+  };
   A.mepSmoothNormals = function() {
     if (!A.scene) return null;
     var t0 = performance.now(), cosCrease = Math.cos(CREASE_DEG * Math.PI / 180);
@@ -166,53 +226,7 @@ function setupStreaming(A) {
         }
       }
       if (!spans.length) return;
-      var acc = new Map(), k, i, a, b, c;
-      // §MEP_SMOOTH_PERF — was a 3-part STRING key built per vertex: on Hospital that is ~75M string
-      // concatenations and the bulk of the 18.7 s. Now a single number. Positions are quantised to
-      // 0.1 mm exactly as before (1e4), then folded into one integer; the multipliers are the
-      // standard large primes used for spatial hashing, and the value is kept inside the safe
-      // integer range so it can key a Map without allocating.
-      // A hash CAN collide, unlike the string it replaces. The consequence is bounded and local:
-      // two genuinely separate vertices would average their normals, shading one vertex slightly
-      // wrong on one element — it cannot move geometry, cross the class gate, or affect a
-      // non-curve surface. G-MEP-2 still measures the real output either way.
-      function key(i2) {
-        var qx = Math.round(pos.getX(i2) * 1e4);
-        var qy = Math.round(pos.getY(i2) * 1e4);
-        var qz = Math.round(pos.getZ(i2) * 1e4);
-        return ((qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791)) >>> 0;
-      }
-      // pass 1 — accumulate area-weighted face normals per shared POSITION
-      for (var s2 = 0; s2 < spans.length; s2++) {
-        for (i = spans[s2][0]; i + 2 < spans[s2][0] + spans[s2][1]; i += 3) {
-          a = idx.getX(i); b = idx.getX(i + 1); c = idx.getX(i + 2);
-          var ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a);
-          var e1x = pos.getX(b) - ax, e1y = pos.getY(b) - ay, e1z = pos.getZ(b) - az;
-          var e2x = pos.getX(c) - ax, e2y = pos.getY(c) - ay, e2z = pos.getZ(c) - az;
-          var nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-          var tri = [a, b, c];
-          for (var t2 = 0; t2 < 3; t2++) {
-            k = key(tri[t2]);
-            var e = acc.get(k);
-            if (!e) { e = [0, 0, 0]; acc.set(k, e); }
-            e[0] += nx; e[1] += ny; e[2] += nz;   // unnormalised = area weighted, the standard rule
-          }
-        }
-      }
-      // pass 2 — write back, crease-limited
-      var wrote = 0;
-      for (var s3 = 0; s3 < spans.length; s3++) {
-        for (i = spans[s3][0]; i < spans[s3][0] + spans[s3][1]; i++) {
-          var vi = idx.getX(i);
-          var e2 = acc.get(key(vi)); if (!e2) continue;
-          var L = Math.sqrt(e2[0] * e2[0] + e2[1] * e2[1] + e2[2] * e2[2]);
-          if (!(L > 1e-12)) continue;
-          var sx = e2[0] / L, sy = e2[1] / L, sz = e2[2] / L;
-          var ox = nor.getX(vi), oy = nor.getY(vi), oz = nor.getZ(vi);
-          if (sx * ox + sy * oy + sz * oz < cosCrease) { vertsKeptHard++; continue; }  // hard edge
-          nor.setXYZ(vi, sx, sy, sz); wrote++;
-        }
-      }
+      var _ms = A._mepSmoothSpans(pos, nor, idx, spans, cosCrease), wrote = _ms.wrote; vertsKeptHard += _ms.kept;
       if (wrote) {
         vertsSmoothed += wrote; rangesTouched += spans.length; geomsTouched++;
         nor.needsUpdate = true;
