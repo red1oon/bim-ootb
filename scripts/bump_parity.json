@@ -1,6 +1,7 @@
 {
   "mode": "block",
   "applies_to": ["erp/"],
-  "bridge": "~/bim-compiler/scripts/bridge/run_all.sh",
+  "bridge": "scripts/bridge/run_all.sh",
+  "bridge_repo": "~/bim-compiler",
   "known": ["M3:HARNESS-FAIL"]
 }

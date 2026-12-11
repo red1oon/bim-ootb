@@ -14,7 +14,9 @@ var lc = function (o) { var x = {}; Object.keys(o).forEach(function (k) { x[k.to
 async function boot(opts) {
   opts = opts || {};
   var initSqlJs; try { initSqlJs = require('sql.js'); } catch (e) { initSqlJs = require('/home/red1/bim-ootb/node_modules/sql.js'); }
-  var TODAY = process.env.TODAY || new Date().toISOString().slice(0, 10), DAY = TODAY + ' 00:00:00';
+  // §G6-i (bim-compiler prompts/SQLiteIDEMPIERE.md): the LOCAL date, as the pilot's JVM (no -Duser.timezone: the machine's zone) and witness_m3_gap.js TODAY read it - the UTC
+  //   date (toISOString) was a day behind legacy from 00:00 to 08:00 local (+08), so legacy's MovementDate read 2026-12-12 where the twin wrote 2026-12-11
+  var TODAY = process.env.TODAY || (function () { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(), DAY = TODAY + ' 00:00:00';
   var SQL = await initSqlJs(), db = new SQL.Database(opts.bytes ? new Uint8Array(opts.bytes) : new Uint8Array(fs.readFileSync(path.join(ERP, 'ad_seed.db'))));   // opts.bytes: a store exported from the ERP page (patches already in it)
   var ok = 0, bad = 0;
   (opts.bytes ? [] : ['ad_seed.db.sql', 'mfg.sql']).forEach(function (pf) { fs.readFileSync(path.join(ERP, 'patches', pf), 'utf8').split(/;\s*\n/).forEach(function (st) { st = st.replace(/^\s*--[^\n]*\n?/gm, '').trim(); if (!st) return; try { db.run(st); ok++; } catch (e) { bad++; } }); });
