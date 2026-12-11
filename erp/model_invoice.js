@@ -48,12 +48,18 @@
   }
 
   // ══ MInvoiceLine.beforeSave :877-960 (setLineNetAmt :556-564, setTaxAmt :534-550) + afterSave → updateHeaderTax ══════
+  function g6eBreak() { try { return typeof process !== 'undefined' && process.env && process.env.G6E_BREAK === '1'; } catch (e) { return false; } }   // §G6-e falsifier: no setTax on save
   ML.registerModel('c_invoiceline', {
     beforeSave: function (trx, l, isNew) {
       var inv = trx.get('c_invoice', l.c_invoice_id); if (!inv) return null;
       if (isNew && Y(inv.processed)) return 'parent processed';
       if (Y(inv.processed) || MO.isReversal(trx, 'c_invoice', inv.c_invoice_id)) return null;   // :880-890 "Do not make changes if parent is complete or this is for reversal"
       if (nz(l.c_charge_id) && nz(l.m_product_id)) l.m_product_id = null;
+      // §G6-e (bim-compiler prompts/SQLiteIDEMPIERE.md): :892-910 setPrice + PriceLimit, then :917-919 `if (getC_Tax_ID() == 0) setTax()` on EVERY line save — the ONE ports (ilBeforeSaveChecks, ilSetTax)
+      if (typeof PXI !== 'undefined' && PXI && typeof PXI.MInvoiceLine_beforeSaveChecks === 'function') {
+        var lctx = ML.legacyCtx(trx), lv = ML.rowView(l), perr = PXI.MInvoiceLine_beforeSaveChecks(trx, lctx, lv, inv); if (perr) return perr;
+        if (!nz(l.c_tax_id) && !g6eBreak()) PXI.MInvoiceLine_setTax(trx, lctx, lv, inv);
+      }
       if (!Number(l.line)) { var mx = 0; trx.find('c_invoiceline', { c_invoice_id: inv.c_invoice_id }).forEach(function (x) { mx = Math.max(mx, Number(x.line) || 0); }); l.line = mx + 10; }
       if (!nz(l.c_uom_id)) { var p = T.product(trx, l.m_product_id); if (p) l.c_uom_id = p.c_uom_id; }
       var prec = T.precisionOf(trx, inv.c_currency_id), bd = D(l.priceentered).multiply(D(l.qtyentered));
@@ -686,7 +692,7 @@
       if (nz(line.get('c_uom_id')) === 0) line.set('c_uom_id', mpp.getC_UOM_ID());
     }
     var pl = trx.get('m_pricelist', inv.m_pricelist_id), enforce = Y(inv.issotrx) && pl && Y(pl.enforcepricelimit);       // :903-905
-    if (enforce) { var role = trx.get('ad_role', Env.getAD_Role_ID(ctx)); if (role && Y(role.isoverwritepricelimit)) enforce = false; }
+    if (enforce) { var role = trx.get('ad_role', Env.getAD_Role_ID(ctx)); if (role && Y(role.overwritepricelimit)) enforce = false; }   // X_AD_Role.isOverwritePriceLimit :1189 reads column OverwritePriceLimit (§G6-e: was isoverwritepricelimit, never set)
     if (enforce && bd(line.get('pricelimit')).compareTo(Env.ZERO) !== 0 && bd(line.get('priceactual')).compareTo(bd(line.get('pricelimit'))) < 0) {   // :906-910
       say(trx, '§MODEL-SEVERE MInvoiceLine.save UnderLimitPrice PriceEntered=' + line.get('priceentered') + ', PriceLimit=' + line.get('pricelimit')); return 'UnderLimitPrice';
     }
@@ -795,6 +801,8 @@
   };
   // MInvoiceLine.setTax(): the ONE port is ilSetTax above (:499-528); the process helper form
   S.MInvoiceLine_setTax = function (trx, ctx, line, inv) { return ilSetTax(trx, ctx, line, inv); };
+  // MInvoiceLine.beforeSave :892-910 (charge / setPrice / UnderLimitPrice): the ONE port, called by the registered c_invoiceline hook and by copyLinesFrom
+  S.MInvoiceLine_beforeSaveChecks = function (trx, ctx, line, inv) { return ilBeforeSaveChecks(trx, ctx, line, inv); };
   // MInvoiceLine.beforeSave :928-934 default UOM (MUOM.getDefault_UOM_ID :90-97) — the shared line hook only derives the UOM from a product
   S.MInvoiceLine_defaultUOM = function (trx, ctx, line) {
     if (!Number(line.get('c_uom_id') || 0)) { var du = trx.q('SELECT C_UOM_ID AS u FROM C_UOM WHERE AD_Client_ID IN (0,?) ORDER BY IsDefault DESC, AD_Client_ID DESC, C_UOM_ID', [A().Env.getAD_Client_ID(ctx)])[0]; if (du && Number(du.u) > 0) line.set('c_uom_id', Number(du.u)); }

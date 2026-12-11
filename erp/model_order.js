@@ -889,7 +889,7 @@
     }
     if (mpp == null) getProductPricing();                                                                               // :827-828
     var pl = trx.get('m_pricelist', order.m_pricelist_id), enforce = Y(order.issotrx) && pl && Y(pl.enforcepricelimit);   // :831-833
-    if (enforce) { var role = trx.get('ad_role', Env.getAD_Role_ID(ctx)); if (role && Y(role.isoverwritepricelimit)) enforce = false; }   // :834-835
+    if (enforce) { var role = trx.get('ad_role', Env.getAD_Role_ID(ctx)); if (role && Y(role.overwritepricelimit)) enforce = false; }   // :834-835
     if (enforce && bdz(line.get('pricelimit')).compareTo(Env.ZERO) !== 0 && bdz(line.get('priceactual')).compareTo(bdz(line.get('pricelimit'))) < 0) {   // :836-840
       say(trx, '§MODEL-SEVERE MOrderLine.save UnderLimitPrice PriceEntered=' + line.get('priceentered') + ', PriceLimit=' + line.get('pricelimit')); return 'UnderLimitPrice';
     }
