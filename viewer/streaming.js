@@ -2523,6 +2523,11 @@ function setupStreaming(A) {
         if (A._colourTruthRollup) A._colourTruthRollup();  // §PLACEHOLDER_COLOUR (Z21) + §PORCELAIN (Z20) rollup
         try { A._mcRelease('stream_end'); } catch (e) { console.warn('§MC_RELEASE_ERR ' + (e && e.message || e)); }  // WI-1 P2 W-MC-FREE
         try { A._streamBudgetLog(); } catch (e) { console.warn('§STREAM_BUDGET_ERR ' + (e && e.message || e)); }  // WI-8 D2 W-STREAM-BUDGET
+        try {   // WI-8 D4a W-BATCH-APPEND
+          var _bmN = 0; A.scene.children.forEach(function(o) { if (o.isBatchedMesh) _bmN++; });
+          console.log('§BATCH_APPEND on=' + (A._batchAppendOn() ? 1 : 0) + ' appends=' + (A._batchAppends || 0) + ' slots=' + (A._batchAppendSlots || 0) +
+            ' batchedMeshes=' + _bmN + ' sceneObjects=' + A.scene.children.length);
+        } catch (e) { console.warn('§BATCH_APPEND_ERR ' + (e && e.message || e)); }
         try { A.memLedger('stream_end'); } catch (e) { console.warn('§MEM_LEDGER_ERR ' + (e && e.message || e)); }  // WI-0 W-LEDGER
         // §RED_GREY_MYSTERY: DISABLED for now — the repair itself is verified correct (patches the
         // broken normal data, confirmed by direct readback) but does NOT change the rendered
@@ -2854,7 +2859,8 @@ function setupStreaming(A) {
   };
   A.streamTick = function() {
     if (!A.streaming || A._streamPaused) return A._streamStep(2000);
-    if (A.streamIdx === 0 || !A._sb) { A._sb = { t0: performance.now(), budget: A._streamBudgetMs(), work: [], batches: [], flush: [], flushOwn: [] }; A._flushDue = false; }
+    if (A.streamIdx === 0 || !A._sb) { A._sb = { t0: performance.now(), budget: A._streamBudgetMs(), work: [], batches: [], flush: [], flushOwn: [] }; A._flushDue = false;
+      A._bmByKey = {}; A._batchAppends = 0; A._batchAppendSlots = 0; }   // §BATCH_APPEND: buckets are per stream
     var sb = A._sb, t0 = performance.now(), n0 = A.streamIdx, steps = 0;
     A._sbLastFlushMs = 0;
     // §FLUSH_OWN_FRAME (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D3): a due flush is this frame's only work
@@ -2870,6 +2876,25 @@ function setupStreaming(A) {
     A._streamBudgetRecord(A.streamIdx - n0, performance.now() - t0, A._sbLastFlushMs);
   };
 
+  // §BATCH_APPEND (WI-8 D4a) — ?batchAppend=0 = one new BatchedMesh per bucket per flush, as before.
+  A._batchAppendOn = function() {
+    if (A._batchAppendQ === undefined) A._batchAppendQ = new URLSearchParams(location.search).get('batchAppend');
+    return A._batchAppendQ !== '0';
+  };
+  // three r186 BatchedMesh._validateGeometry, checked BEFORE choosing to append (a throw there would drop the element):
+  // every attribute of the batch present with the same itemSize / array type / normalized, no extra one, same index presence.
+  A._batchLayoutMatches = function(bm, items) {
+    var bg = bm.geometry; if (!bg || !bg.attributes || !bg.attributes.position) return false;
+    var names = Object.keys(bg.attributes), hasIdx = bg.index !== null;
+    for (var i = 0; i < items.length; i++) {
+      var g = items[i].geo; if (!g || (g.index !== null) !== hasIdx || Object.keys(g.attributes).length !== names.length) return false;
+      for (var k = 0; k < names.length; k++) {
+        var a = g.attributes[names[k]], b = bg.attributes[names[k]];
+        if (!a || a.itemSize !== b.itemSize || a.array.constructor !== b.array.constructor || a.normalized !== b.normalized) return false;
+      }
+    }
+    return true;
+  };
   // §STREAM_BUDGET — budget in ms of stream work per frame (paint excluded). ?streamBudget=0 = the old fixed 2,000 batch.
   A._streamBudgetMs = function() {
     var q = new URLSearchParams(location.search).get('streamBudget');
@@ -2904,7 +2929,7 @@ function setupStreaming(A) {
   // every removed BatchedMesh (and its vertex buffers) reachable. ONE reset, called by every full clear.
   A._resetMeshRegistries = function(reason) {
     var n = Object.keys(A._batchMeta || {}).length + Object.keys(A.guidMap || {}).length;
-    A._batchMeta = {}; A._batchStoreyMap = {}; A._batchDiscMap = {}; A.guidMap = {};
+    A._batchMeta = {}; A._batchStoreyMap = {}; A._batchDiscMap = {}; A.guidMap = {}; A._bmByKey = {};   // §BATCH_APPEND map dies with the meshes
     console.log('§RESTREAM_CLEAN reason=' + reason + ' droppedKeys=' + n);
   };
   if (!A._batchStoreyMap) A._batchStoreyMap = {};
@@ -3507,8 +3532,22 @@ function setupStreaming(A) {
 
         var batchCls = items.length ? (items[0].el.ifcClass || '') : '';
         const mat = A._getMaterial(rgba === '_default' ? null : rgba, batchCls, items.length ? items[0].el.matVariant : '', disc, items.length ? items[0].el.mepHint : null, items.length ? items[0].el.matName : '', undefined, A._surfRowFor(items, function(it) { return it.el; }), A._windFlipAny(items.map(function(it) { return it.geo; })));
-        var bm;
-        try {
+        var bm = null, _bmAppend = false;
+        // §BATCH_APPEND (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D4a, W-BATCH-APPEND): a later flush appends to the
+        // bucket's earlier BatchedMesh instead of building another one (Hospital: ~1,677 of 5,174 draws were such repeats).
+        // Only with the SAME material object and the same attribute layout, so neither the look nor any slot can change.
+        var _bmPrev = A._batchAppendOn() && A._bmByKey ? A._bmByKey[key] : null;
+        if (_bmPrev && _bmPrev.parent && _bmPrev.material === mat && A._batchLayoutMatches(_bmPrev, items)) {
+          try {
+            var _needV = _bmPrev._nextVertexStart + totalVerts, _needI = _bmPrev._nextIndexStart + totalIdx;
+            var _needN = _bmPrev._instanceInfo.length + items.length;
+            if (_needV > _bmPrev._maxVertexCount || _needI > _bmPrev._maxIndexCount)
+              _bmPrev.setGeometrySize(Math.max(_needV, Math.ceil(_bmPrev._maxVertexCount * 1.5)), Math.max(_needI, Math.ceil(_bmPrev._maxIndexCount * 1.5)));
+            if (_needN > _bmPrev.maxInstanceCount) _bmPrev.setInstanceCount(Math.max(_needN, Math.ceil(_bmPrev.maxInstanceCount * 1.5)));
+            bm = _bmPrev; _bmAppend = true;
+          } catch (e) { console.warn('§BATCH_APPEND_FAIL bucket=' + key + ' err=' + e.message + ' — new mesh instead'); bm = null; }
+        }
+        if (!bm) try {
           bm = new THREE.BatchedMesh(items.length, totalVerts, totalIdx, mat);
         } catch(e) {
           // §S260: If BatchedMesh creation fails, fall back to individual meshes
@@ -3529,11 +3568,14 @@ function setupStreaming(A) {
           continue;
         }
 
+        if (!_bmAppend) {
         bm.frustumCulled = true;  // §S260b: let Three.js skip off-screen batches
         bm.userData.isBatched = true;
         bm.userData.storey = storey === '_' ? '' : storey;
         bm.userData.disc = disc === '_' ? '' : disc;
-        const meta = [];
+        if (A._bmByKey) A._bmByKey[key] = bm;
+        }
+        const meta = _bmAppend ? (A._batchMeta[bm.id] || (A._batchMeta[bm.id] = [])) : [];
 
         for (let i = 0; i < items.length; i++) {
           const el = items[i].el;
@@ -3574,10 +3616,15 @@ function setupStreaming(A) {
         A._batchMeta[bm.id] = meta;
       A._metaGen = (A._metaGen | 0) + 1;   // §PERF_INCR: invalidates TM's event index
         A._metaGen = (A._metaGen | 0) + 1;   // §PERF_INCR: invalidates TM's event index
+        batchedCount += items.length;
+        if (_bmAppend) {   // §BATCH_APPEND: same mesh, more slots — bounds must cover them (frustum culling, picking)
+          bm.computeBoundingBox(); bm.computeBoundingSphere();
+          A._batchAppends = (A._batchAppends || 0) + 1; A._batchAppendSlots = (A._batchAppendSlots || 0) + items.length;
+          continue;
+        }
         bm.matrixAutoUpdate = false;  // §S260b: static scene — skip per-frame matrix recalc
         bm.updateMatrix();
         A.scene.add(bm);
-        batchedCount += items.length;
         drawCalls++;
       }
       _prevDrawCalls = batchedCount;
