@@ -3362,6 +3362,23 @@ window.Bonsai.relations = {
   kind(fid) { const R = this.index(); return R && R.kindOf[fid] || null; },
   // the hosted fillings of the moved hosts, deduped, minus the moved set (SdgCascade.ridersFor over the same inputs)
   ridersFor(ids, movedSet) { const X = window.swXEdges; return (window.SdgCascade && X && window.__arcGuidByFid && window.__arcFidByGuid) ? window.SdgCascade.ridersFor(ids, window.__arcGuidByFid, window.__arcFidByGuid, X.fills, movedSet || new Set(ids)) : []; },
+  // everything that rides the host, transitively (§5.4) — what a ride:'derived' row of this host moves at fold time
+  rideClosure(fid) { return window.SdgCascade && window.SdgCascade.rideClosure ? window.SdgCascade.rideClosure(this.index(), fid) : []; },
+  // §LINK-RIDE (§5.4): split one gesture's host moves into rows. A host whose riders are all still free (none selected, none already
+  // riding another host of this gesture) gets ONE row with ride:'derived' and NO rider rows: its riders follow on screen. Any other
+  // host keeps today's shape (its own row + one induced rider row per free filling), so a co-selected door is never moved twice.
+  // mk(host, ride) → the host's op; riderOp(rfid) → the legacy rider op. Returns { ops, riders, derived:[{host, kids}] }.
+  planRides(hosts, claimedInit, mk, riderOp) {
+    const claimed = new Set(claimedInit), ops = [], riders = [], derived = [], legacy = [];
+    for (const h of hosts) {
+      const kids = this.rideClosure(h);
+      if (kids.length && kids.every(k => !claimed.has(k))) { kids.forEach(k => { claimed.add(k); riders.push(k); }); ops.push(mk(h, 'derived')); derived.push({ host: h, kids }); }
+      else { ops.push(mk(h, null)); legacy.push(h); }
+    }
+    for (const h of legacy) this.ridersFor([h], claimed).forEach(r => { claimed.add(r); riders.push(r); ops.push(riderOp(r, h)); });
+    derived.forEach(d => console.log('§LINK-RIDE derived host=' + d.host + ' children=' + JSON.stringify(d.kids) + ' (1 row, the children ride on screen)'));
+    return { ops, riders, derived };
+  },
 };
 // rel for the gate: hosted-by (door-in-wall) + abuts (face-touch) are EXPECTED contact (never a clash); hostOf
 // drives the door-out-of-host check. Resolved guid→fid through the §ARC-1 bridge over the recovered edges.
@@ -3387,16 +3404,23 @@ window.__gateRel = _gateRel;       // test hook — read the live abuts/hostOf r
 // behind). Shared by runSave's auto-heal and the edit-time Accept (§ORANGE-ACCEPT).
 function _healOps(healable) {
   const healTargets = new Set(healable.map(f => f.a)), movedFids = new Set(healTargets), riderSeen = new Set(), ops = [];
+  const R = window.Bonsai.relations;
   healable.forEach(function (f) {
     const op = window.SdgSave.healOp(f);
     ops.push(op);
-    {
-      const riders = window.Bonsai.relations.ridersFor([f.a], healTargets);
-      riders.forEach(function (rfid) {
-        if (riderSeen.has(rfid)) return; riderSeen.add(rfid); movedFids.add(rfid);
-        ops.push({ op_type: 'GEOM_MOVE', params: { parent: rfid, dx: op.params.dx, dy: op.params.dy, dz: op.params.dz, induced: 'sdg-autoheal-ride' } });
-      });
+    // §LINK-RIDE (§5.4): the healed host's riders follow on screen (ride:'derived', no rider rows) when every one of them is free
+    // (not itself healed, not already riding an earlier heal of this gesture); otherwise today's rider rows, unchanged.
+    const kids = op.op_type === 'GEOM_MOVE' ? R.rideClosure(f.a) : [];
+    if (kids.length && kids.every(k => !healTargets.has(k) && !riderSeen.has(k))) {
+      op.params.ride = 'derived'; kids.forEach(k => { riderSeen.add(k); movedFids.add(k); });
+      console.log('§LINK-RIDE derived host=' + f.a + ' children=' + JSON.stringify(kids) + ' (heal: 1 row, the children ride on screen)');
+      return;
     }
+    const riders = R.ridersFor([f.a], healTargets);
+    riders.forEach(function (rfid) {
+      if (riderSeen.has(rfid)) return; riderSeen.add(rfid); movedFids.add(rfid);
+      ops.push({ op_type: 'GEOM_MOVE', params: { parent: rfid, dx: op.params.dx, dy: op.params.dy, dz: op.params.dz, induced: 'sdg-autoheal-ride' } });
+    });
   });
   return { ops, riderSeen, movedFids };
 }
@@ -3473,10 +3497,13 @@ async function commitMove(dx, dy, dz) {
     // §SDG-CASCADE (W-SDG-CASCADE-MODELLER): a moved HOST drags its hosted FILLINGS (door/window rides the wall),
     // resolved through the §ARC-1 featureId↔guid bridge over REAL rel_fills_host edges. Same delta = rigid ride
     // (rosetta-invertible). Directional + one-hop; deduped against the moved set so a co-selected door never double-moves.
-    const riders = window.Bonsai.relations.ridersFor(ids, new Set(ids));
-    // group move = N signed GEOM_MOVE by the SAME delta + the riders — ONE gesture (§ONE-GESTURE-ONE-UNDO)
-    const gOps = ids.map(tid => ({ op_type: 'GEOM_MOVE', params: { parent: tid, dx, dy, dz } }))
-      .concat(riders.map(rfid => ({ op_type: 'GEOM_MOVE', params: { parent: rfid, dx, dy, dz, induced: 'hosted-by' } })));
+    // §LINK-RIDE (SPEC_INCREMENTAL_FOLD.md §5.4): a host whose fillings are all free writes ONE row with ride:'derived' and they ride on
+    // screen (the fold derives them from the relation index); otherwise its own row + one induced rider row per free filling, as before.
+    // group move = N signed GEOM_MOVE by the SAME delta (+ any rider rows) — ONE gesture (§ONE-GESTURE-ONE-UNDO)
+    const plan = window.Bonsai.relations.planRides(ids, ids,
+      (tid, ride) => ({ op_type: 'GEOM_MOVE', params: ride ? { parent: tid, dx, dy, dz, ride } : { parent: tid, dx, dy, dz } }),
+      (rfid) => ({ op_type: 'GEOM_MOVE', params: { parent: rfid, dx, dy, dz, induced: 'hosted-by' } }));
+    const riders = plan.riders, gOps = plan.ops;
     const res = await _commitUserGesture(gOps);
     lastVerify = res.verify;
     for (const tid of ids) console.log('§MOVE commit dx=' + dx.toFixed(3) + ' dy=' + dy.toFixed(3) + ' dz=' + dz.toFixed(3) + ' parent=' + tid + ' verify=' + res.verify);
@@ -3662,6 +3689,8 @@ async function commitRotate(drot) {
       }
     }
     v = (await _commitUserGesture(gOps)).verify;
+    // §LINK-RIDE-SKIP (§5.4): the derived ride is translation only; a rotated host's riders stay put (as before) — said, not hidden
+    for (const tid of ids) { const k = window.Bonsai.relations.rideClosure(tid); if (k.length) console.log('§LINK-RIDE-SKIP kind=rotate host=' + tid + ' children=' + k.length + ' (riders are not rotated with their host)'); }
     for (const tid of ids) console.log('§ROTATE commit drot=' + drot.toFixed(2) + ' parent=' + tid + ' verify=' + v);
     setStat('rotated ' + (ids.length > 1 ? ids.length + ' objects about centroid' : '#' + ids[0]) + ' ' + (drot >= 0 ? '+' : '') + drot.toFixed(1) + '°  verify=' + v);
     audioCue('commit'); syncHistory(); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();

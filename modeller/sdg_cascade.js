@@ -112,6 +112,20 @@
     return idx;
   }
 
+  // rideClosure(idx, hostFid) → [fid…]: everything that rides the host (SPEC_INCREMENTAL_FOLD.md §5.4 derived ride): its children, then
+  // THEIR children, breadth-first in host order (one hop, then down the chain), each once; the host itself never (a cycle stops here).
+  // The ONE definition used by the commit (which host rows may carry ride:'derived') and by the fold (which features the row moves).
+  function rideClosure(idx, hostFid) {
+    if (!idx || hostFid == null) return [];
+    var out = [], seen = {}, q = [hostFid];
+    seen[hostFid] = 1;
+    for (var i = 0; i < q.length; i++) {
+      var kids = idx.childrenOf(q[i]);
+      for (var j = 0; j < kids.length; j++) { var k = kids[j]; if (seen[k]) continue; seen[k] = 1; out.push(k); q.push(k); }
+    }
+    return out;
+  }
+
   // ridersFor(movedFids, guidByFid, fidByGuid, fills, movedSet?) → [riderFid]
   //   the hosted FILLINGS of the moved HOSTS, deduped, excluding anything already in the moved set. Pure.
   //   guidByFid: featureId → guid (window.__arcGuidByFid)   fidByGuid: guid → featureId (window.__arcFidByGuid)
@@ -134,5 +148,5 @@
     return out;
   }
 
-  return { ridersFor: ridersFor, stretchRide: stretchRide, relationIndex: relationIndex };
+  return { ridersFor: ridersFor, stretchRide: stretchRide, relationIndex: relationIndex, rideClosure: rideClosure };
 });

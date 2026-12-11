@@ -12,7 +12,7 @@
  *   Ctrl+Z → 199→198, wall still 0.417 m off, next Save refused (§SAVE_BLOCKED RED_CLASH door-out(46,110)).
  * FALSIFIER (each claim below fails on that code): real Open Duplex → real click on a wall that HOSTS fillings (asked of the app's
  *   own SdgCascade.ridersFor, not guessed) → Move tool → real drag of the X arrow →
- *   G1 GESTURE    the release lands N = 1 + riders rows (N ≥ 2), wall AND every rider moved by the SAME committed delta
+ *   G1 GESTURE    the release lands N = 1 + riders rows (N ≥ 2) — or ONE row carrying ride:'derived' (SPEC_INCREMENTAL_FOLD §5.4) —, wall AND every rider moved by the SAME committed delta
  *   G2 UNDO       ONE Ctrl+Z → active length back to the pre-gesture length, wall + every rider centre back to pre (≤1e-6 m)
  *   G3 REDO       ONE Ctrl+Y → all N rows active again, every centre back at its post-move value (≤1e-6 m)
  *   G4 UNDO-AGAIN ONE Ctrl+Z → pre-gesture again (the redo left a clean boundary)
@@ -79,8 +79,11 @@ runE2E('W-E2E-GESTURE-UNDO', async (t) => {
   const moveRes = d ? maxRes(post, pre, fids, [-d[0], -d[1], -d[2]]) : Infinity;   // post − d == pre for every fid
   const gids = Array.from(new Set(newOps.map(o => o.gid)));
   console.log('  §GESTURE-UNDO move oplog ' + before.len + '→' + after.len + ' cursor ' + before.cur + '→' + after.cur + ' ops=' + JSON.stringify(newOps.map(o => o.op_type + '#' + o.id + '(' + (o.parameters.induced || 'primary') + ')')) + ' gids=' + JSON.stringify(gids) + ' d=' + JSON.stringify(d) + ' maxResidual(post−d−pre)=' + moveRes.toExponential(2));
-  t.assert('G1 GESTURE (one release lands 1+' + sel.riders.length + ' rows; wall + every rider moved by the SAME committed delta ≤1e-6 m)',
-    newOps.length === fids.length && !!d && Math.abs(d[0]) > 0.01 && moveRes < 1e-6, 'rows=' + newOps.length + ' want=' + fids.length + ' gids=' + gids.length + ' res=' + moveRes.toExponential(2));
+  // §LINK-RIDE (SPEC_INCREMENTAL_FOLD.md §5.4): a host whose riders are free now writes ONE row carrying ride:'derived' (the riders follow
+  // on screen); a build without it writes 1+k rows. Either way every rider must move by the SAME delta — that is what G1 judges.
+  const derived = !!(wallOp && wallOp.parameters.ride === 'derived'), wantRows = derived ? 1 : fids.length;
+  t.assert('G1 GESTURE (one release lands ' + (derived ? '1 row ride=derived' : '1+' + sel.riders.length + ' rows') + '; wall + every rider moved by the SAME committed delta ≤1e-6 m)',
+    newOps.length === wantRows && !!d && Math.abs(d[0]) > 0.01 && moveRes < 1e-6, 'rows=' + newOps.length + ' want=' + wantRows + ' gids=' + gids.length + ' res=' + moveRes.toExponential(2));
 
   // G2 — ONE Ctrl+Z
   await key('KeyZ'); await t.sleep(1500); await settle(sel.fid, pre[sel.fid]);
@@ -92,7 +95,7 @@ runE2E('W-E2E-GESTURE-UNDO', async (t) => {
   await key('KeyY'); await t.sleep(1500); await settle(sel.fid, post[sel.fid]);
   const r1 = await t.oplog(), c3 = await centres(fids), res3 = maxRes(c3, post, fids);
   console.log('  §GESTURE-UNDO redo len ' + u1.len + '→' + r1.len + ' maxResidualVsPost=' + res3.toExponential(2));
-  t.assert('G3 REDO (ONE Ctrl+Y → all ' + fids.length + ' rows active again, every centre at its post-move value ≤1e-6 m)', r1.len === after.len && res3 < 1e-6, 'len=' + r1.len + ' residual=' + res3.toExponential(2));
+  t.assert('G3 REDO (ONE Ctrl+Y → all ' + wantRows + ' rows active again, every centre at its post-move value ≤1e-6 m)', r1.len === after.len && res3 < 1e-6, 'len=' + r1.len + ' residual=' + res3.toExponential(2));
 
   // G4 — ONE Ctrl+Z again
   await key('KeyZ'); await t.sleep(1500); await settle(sel.fid, pre[sel.fid]);
