@@ -597,3 +597,90 @@ A claim that judged nothing (0 fids in S0, no copy-into-wall plan, export failed
 - Cost: the Duplex Native .db is 180 KB → 2.7 MB (138 meshes). Terminal's export size with meshes: not measured.
 - Logs: `~/.cache/author_feas/reload/` — `RED_main_160b9ac4.log`, `base_8ba2d4ca.log`, `bisect_*.log`, `RED_main_Clinic_R1.log`,
   `fix1_*.log` / `fix2_Duplex.log` / `fix_Clinic_R1.log` / `final_*.log`, `reg_*.log` (re-runs), `main_export_db.log`, `main_terminal_open.log`.
+
+## §7 DELETE-HOST — a deleted host takes its hosted fillings (owner 2026-12-12)
+### §7.1 Decision and issue
+Owner, asked "when a wall is deleted, should its doors and windows be deleted with it (as in Revit) or stay?": *"Go with the crowd,
+easier on learning curve."* Agreed shape: **no dialog.** Deleting a host deletes the doors / windows it hosts and their openings, as
+ONE undo step, and a toast names what went with an Undo action ("Deleted wall + 2 doors, 1 window · Undo"). Revit / ArchiCAD do the
+same: hosted instances go with their host; Ctrl+Z restores.
+**Issue:** `bonsai_oplog.js deleteFeature(fid)` undoes the feature + the rows whose `parent === fid` only. On main before #3948 a
+deleted wall left its doors floating (their rows are theirs, not the wall's); since #3948 a moved wall's fillings ride its
+`ride:'derived'` row, so deleting it undoes that row and the doors spring back to where they were before the wall moved (§5.6 step 2
+RESULT (a)). No witness covers either.
+### §7.2 The rule (one relation source: `Bonsai.relations`)
+`deleteFeature(fidOrFids)` undoes, for the selected feature(s) S:
+1. **Features** F = S ∪ `Bonsai.relations.rideClosure(s)` for each s in S (every filling the index says rides s, transitively), keeping
+   only features whose creating row is ACTIVE. A filling is never re-derived from geometry or from `swXEdges` directly.
+2. **Holes of every feature in F:** the active `GEOM_CUT` rows tied to it (`P.slide.fillingFid === f`), the cut a link names
+   (`index().viaOf[f]`), and the seeded opening element the index's pair names (`pairs[].opening` guid → `__arcFidByGuid`, an active
+   creating row only), with that element's own rows.
+3. **Rows:** each feature's creating row + every active row whose `parent` is that feature (moves, rotates, scales, cuts on it, its
+   link rows, its derived moves) — today's rule, applied to every feature of F; each hole cut + every active row that names it by
+   `P.cutId` (`GEOM_CUT_MOVE` / `GEOM_CUT_RESIZE`), so no active cut-move is left naming an undone cut.
+Deleting a door / window alone: F = {door}; its own hole closes (its tied cut + cut-moves), the wall stays. Deleting a feature that
+hosts nothing and has no tied hole: exactly today's rows. Multi-select: ONE call over all selected ids (one plan, one history node), so
+a wall and its own door selected together are one step, never a door restored floating ahead of its wall.
+`deletePlan(fidOrFids)` returns the plan without writing; `deleteFeature` returns `{deleted: rows, features, fillings, holes,
+openings}` and logs `§DELETE-HOST feature=<S> fillings=[…] holes=[…] openings=[…] rows=<n>` when the cascade took anything.
+### §7.3 One history entry, one Ctrl+Z
+`modeller_history.js` already wraps `deleteFeature` into ONE `GEOM_DELETE {featureId, rows}` node; `_restore` replays exactly `rows`
+through `setUndone(rows, false)` on Ctrl+Z (every row back, nothing else) and `setUndone(rows, true)` on Ctrl+Y. The cascade only
+widens `rows`. `featureId` stays the first selected id (label / thread category); `featureIds` lists all.
+### §7.4 Toast
+When the cascade took fillings or holes: `toast('Deleted <what> + <n door(s)>, <n window(s)>[, <n other>] · Undo')`, classes by
+`IfcDoor` / `IfcWindow` / other read from the library component of each filling's insert (read BEFORE the rows are undone);
+`<what>` = the selected element's class without `Ifc` / `StandardCase`, lower case ("wall"), or "<n> elements". A door alone with its
+hole: "Deleted door + its opening · Undo". The action button "Undo" runs the same `doUndo()` as Ctrl+Z. A plain delete: status line
+only, as today.
+### §7.5 Fold
+The cascade is a set of rows whose `undone` flipped — §3.2 already covers it: the incremental fold diffs active rows, removes the undone
+inserts, re-folds the host-path survivors, runs the worker for the undone cuts (a wall whose last cut went flips back to the host path),
+and falls back (logged) where §3.7 says. W-FOLD-INCR-PARITY gains "delete a host with fillings" + its undo, each per-fid identical to a
+cold-cache full replay.
+### §7.6 Witness — W-DELETE-HOST (`modeller/tests/witness_delete_host.js`; issue: "deleting a wall left its doors floating (main) /
+sprang them back to pre-move positions (after #3948)")
+Duplex, real Open, settle on the scene (mesh count + a position digest, stable 4 s; never by polling `oplog.length`). Pick a wall with
+≥ 2 fillings from `Bonsai.relations` (most fillings; tie → lowest fid). Move it once by the Move tool's arrow nudge (commitMove, a
+derived ride), select it, press the real Delete key.
+- **D1** the wall, every filling of `rideClosure(wall)` and their holes are gone: no mesh for those fids, every tied cut row is undone,
+  the wall's rows are undone, and no OTHER fid changed (per-fid hash). Counts from the relation index.
+- **D2** a toast names the counts by class (`§TOAST` line == "Deleted wall + <doors>, <windows> · Undo" computed from the index + the
+  library classes).
+- **D3** ONE Ctrl+Z restores everything: per fid identical (vertex count + position hash) to the scene before the delete; one history
+  node was pushed (the tree's GEOM_DELETE count +1).
+- **D4** delete ONE door of another host: only that door's mesh goes and its tied cut is undone (its host wall's hole closes: the host's
+  hash changes, its fid stays); the host wall stays; no other fid changes. Ctrl+Z restores it per fid.
+- **D5** a wall with no fillings (and no tied cut) deletes only itself: exactly its own rows undone, one fid gone. INCONCLUSIVE if the
+  building has none.
+A claim that judged nothing prints INCONCLUSIVE, never PASS. RED on main first (D1 must fail there; the log is kept).
+
+### §7 RESULT 2026-12-12 — DELETE-HOST BUILT: a deleted wall takes its doors / windows and their holes, one Ctrl+Z (W-DELETE-HOST 8/0)
+- **Code.** `bonsai_oplog.js`: `deletePlan(fidOrFids)` (§7.2, read-only; fillings from `Bonsai.relations.rideClosure`, holes from
+  `slide.fillingFid` / `index().viaOf` / the pair's opening guid; rows incl. `cutId` riders) and `deleteFeature` over it, logging
+  `§DELETE-HOST feature=… fillings=[…] holes=[…] openings=[…] rows=n (one undo step)`. `_allGeom` rows carry their parsed params (`p`).
+  `modeller_history.js`: the GEOM_DELETE node records `featureId` (first) + `featureIds`; its `rows` are the whole cascade.
+  `modeller.html` `deleteSelected`: ONE `deleteFeature` over the selection (one node), classes read before the delete, toast
+  `Deleted wall + 5 windows` / `Deleted door + its opening` with an **Undo** button (= `doUndo`, Ctrl+Z's path), 8 s. A plain
+  delete: status line only. Help index: the Delete record carries only the name + `Del` (no behaviour text) — nothing to update.
+- **W-DELETE-HOST** (`modeller/tests/witness_delete_host.js`, Duplex, real Open, settle on count + digest, Move-tool nudge = derived
+  ride, real Delete key). Target picked from the index: wall 102 (IfcWallStandardCase) hosting 5 windows, cuts 221–224, 230.
+  | claim | main `f27d8028` | this change |
+  |---|---|---|
+  | D1 wall + 5 fillings gone, holes + rows undone, nothing else changed | ❌ only 102 gone; **5 windows changed** (sprang back to pre-move) | ✅ 6 fids gone, 0 changed, 12 rows undone |
+  | D2 toast by class + Undo button | ❌ no toast | ✅ `§TOAST kind=info Deleted wall + 5 windows`, button "Undo" |
+  | D3 one Ctrl+Z restores per fid, one history node | ✅ (0 differ, 0→1) | ✅ (0 differ, 0→1) |
+  | D4 door 38 alone: gone + its cut 232 undone, wall 37 stays (its hole closes) | ❌ cut 232 still active | ✅ 38 gone, 37 changed only, toast `Deleted door + its opening` |
+  | D4b the toast's Undo button restores per fid | ❌ no button | ✅ 0 differ |
+  | D5 wall 1 (no fillings, no cuts): exactly its 1 row, no cascade line | ✅ | ✅ |
+  | tally | **4/4** (`RED_main_f27d8028.log`) | **8/0** (`after1.log`) |
+- **W-FOLD-INCR-PARITY** + 2 steps (delete the link-ride host with its fillings, undo exactly its rows), cold-cache replay oracle:
+  Duplex **59/0** (host 104: 22 rows, fillings incl. the linked pick 3, 5 holes; incremental, `flips=1`), SampleCastle **59/0**
+  (host 735: 24 rows, 6 fillings incl. linked pick 4). No fallback on either delete step.
+- **W-E2E-DELETE** changed with the ruling: its real click lands on wall 112 which hosts 2 fillings, so "active count −1" was the old
+  rule. D2/D6 now expect the drop counted from `Bonsai.relations` + the log (not from `deletePlan`): −5, 8/0 (on this change before
+  the update: 6/2, `reg_e2e_delete.log`).
+- **Re-run green:** W-LINK-RIDE 8/0 (vs main's record), W-LINK-ROWS 13/0, W-LINKS-INDEX 8/0, W-RELOAD-FOLD 6/0, W-E2E-GESTURE-UNDO 6/0,
+  W-E2E-INSERT-OPENING 7/0, W-E2E-SLIDE-REAL (SLIDE_BLDG=Duplex, `witness_e2e_slide_real_wall.js`) 8/0, W-UNDO-RESURRECT 5/0.
+  Duplex has no seeded opening elements (`openings=[]` on every delete): that branch of §7.2 is not exercised by a building here.
+- Logs: `~/.cache/author_feas/delhost/` — `RED_main_f27d8028.log`, `after1.log`, `reg_*.log`, `reg_summary.txt`.

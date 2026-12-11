@@ -307,10 +307,13 @@
       } catch (e) { console.warn('§MHIST_REC_ERR', e); }
       return r;
     };
+    // §DELETE-HOST (SPEC_INCREMENTAL_FOLD.md §7): one call = one node, whatever the cascade took (a host's fillings and holes ride `rows`);
+    // featureId = the first selected id (label / thread), featureIds = all of them (a multi-select delete is one node too).
     O.deleteFeature = async function (featureId) {
       var r = await origDelete.call(this, featureId);
       try { if (r && r.deleted && r.deleted.length) {
-        _push('GEOM_DELETE', { featureId: featureId, rows: r.deleted }, { opId: featureId, rows: r.deleted });
+        var ids = [].concat(featureId), fid0 = ids[0];
+        _push('GEOM_DELETE', { featureId: fid0, featureIds: ids, rows: r.deleted }, { opId: fid0, rows: r.deleted });
         var TU = this._treeUndone = this._treeUndone || new Set(); r.deleted.forEach(function (id) { TU.add(id); });   // §UNDO-RESURRECT: the delete node owns them
       } } catch (e) { console.warn('§MHIST_REC_ERR', e); }
       return r;

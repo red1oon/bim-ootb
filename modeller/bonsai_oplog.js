@@ -575,7 +575,7 @@
     _allGeom() {
       const r = this.db.exec("SELECT id, op_type, parameters, undone, gid FROM kernel_ops WHERE " + GEOM + " ORDER BY id");
       if (!r.length) return [];
-      return r[0].values.map(v => { const p = JSON.parse(v[2]); return { id: v[0], op_type: v[1], parent: p.parent, undone: v[3], gid: v[4] }; });
+      return r[0].values.map(v => { const p = JSON.parse(v[2]); return { id: v[0], op_type: v[1], parent: p.parent, undone: v[3], gid: v[4], p }; });
     },
     // §P8 (RESUME_MODELLER_POLISH_BATCH.md — Witness: W-GESTURE-UNDO): ONLY a 'gesture-grp-*' gid undoes/
     // redoes as one unit — one user gesture, one Ctrl+Z. Every other gid keeps the one-row behaviour: the
@@ -586,15 +586,55 @@
     // write, not deferred to _emit() (which runs after the callers' own _foldUpto()).
     _setUndone(ids, val) { if (ids.length) { this.db.run("UPDATE kernel_ops SET undone=" + (val ? 1 : 0) + " WHERE id IN (" + ids.join(',') + ")"); this._opsCache = null; } },
 
-    // Delete ONE feature (+ its children that reference it as parent) — soft, reversible via redo.
-    async deleteFeature(featureId) {
+    // §DELETE-HOST (prompts/SPEC_INCREMENTAL_FOLD.md §7 — Witness: W-DELETE-HOST; owner 2026-12-12 "Go with the crowd"): what deleting
+    // these features undoes, read without writing. A deleted host takes what rides it (Bonsai.relations.rideClosure — the ONE relation
+    // source, never re-derived here) and every deleted feature takes its own hole: the GEOM_CUT tied to it (P.slide.fillingFid), the cut
+    // its link row names (index().viaOf), the seeded opening element its pair names (pairs[].opening → the §ARC-1 bridge). Rows = each
+    // feature's creating row + every active row whose parent is that feature (today's rule, per feature) + each hole cut + every active
+    // row naming that cut (P.cutId: cut-move / cut-resize), so no active cut-move names an undone cut. No relation index → today's rows.
+    deletePlan(fidOrFids) {
+      const sel = [].concat(fidOrFids).filter(f => f != null);
+      const out = { selected: sel, fillings: [], holes: [], openings: [], rows: [] };
+      if (!this.db || !sel.length) return out;
+      const S = String, active = this._allGeom().filter(o => !o.undone), creating = new Set();
+      active.forEach(o => { if (o.parent == null) creating.add(S(o.id)); });
+      const R = window.Bonsai && window.Bonsai.relations, idx = R && R.index ? R.index() : null, fbg = window.__arcFidByGuid || null;
+      const feats = new Set(sel.map(S));
+      sel.forEach(s => (R && R.rideClosure ? R.rideClosure(s) : []).forEach(k => { if (creating.has(S(k)) && !feats.has(S(k))) { feats.add(S(k)); out.fillings.push(k); } }));
+      const cuts = new Set(), tied = active.filter(o => o.op_type === 'GEOM_CUT' && o.p && o.p.slide && o.p.slide.fillingFid != null);
+      const isActive = id => active.some(o => S(o.id) === S(id));
+      Array.from(feats).forEach(f => {
+        tied.forEach(c => { if (S(c.p.slide.fillingFid) === f) cuts.add(S(c.id)); });
+        const via = idx && idx.viaOf ? idx.viaOf[f] : null;
+        if (via != null && isActive(via)) cuts.add(S(via));
+        if (idx && idx.pairs && fbg) idx.pairs.forEach(p => {
+          if (S(p.child) !== f || p.opening == null) return;
+          const of = fbg[p.opening];
+          if (of != null && creating.has(S(of)) && S(of) !== S(p.host) && !feats.has(S(of))) { feats.add(S(of)); out.openings.push(of); }
+        });
+      });
+      out.holes = active.filter(o => cuts.has(S(o.id))).map(o => o.id);
+      const rows = new Set(sel);
+      active.forEach(o => {
+        if (feats.has(S(o.id)) && creating.has(S(o.id))) rows.add(o.id);
+        else if (o.parent != null && feats.has(S(o.parent))) rows.add(o.id);
+        else if (cuts.has(S(o.id)) || (o.p && o.p.cutId != null && cuts.has(S(o.p.cutId)))) rows.add(o.id);
+      });
+      out.rows = sel.concat(Array.from(rows).filter(id => sel.indexOf(id) < 0).sort((a, b) => a - b));
+      return out;
+    },
+    // Delete feature(s) — soft, reversible (one history node, modeller_history.js GEOM_DELETE). §DELETE-HOST: a host takes its fillings
+    // and their holes; a door / window takes its own hole; anything else undoes exactly the rows it did before (itself + its children).
+    async deleteFeature(fidOrFids) {
       if (!this.db) return { deleted: [] };
-      const kids = this._allGeom().filter(o => o.parent === featureId && !o.undone).map(o => o.id);
-      const ids = [featureId, ...kids];
+      const plan = this.deletePlan(fidOrFids), ids = plan.rows;
       this._setUndone(ids, 1);
       await this._foldUpto(); this._emit();
-      console.log(TAG + ' delete feature=' + featureId + (kids.length ? ' +kids[' + kids + ']' : '') + ' active=' + this.length);
-      return { deleted: ids };
+      const kids = ids.filter(id => plan.selected.indexOf(id) < 0);
+      console.log(TAG + ' delete feature=' + plan.selected.join(',') + (kids.length ? ' +kids[' + kids + ']' : '') + ' active=' + this.length);
+      if (plan.fillings.length || plan.holes.length || plan.openings.length) console.log('§DELETE-HOST feature=' + plan.selected.join(',') + ' fillings=[' + plan.fillings + '] holes=[' + plan.holes +
+        '] openings=[' + plan.openings + '] rows=' + ids.length + ' (one undo step)');
+      return { deleted: ids, fillings: plan.fillings, holes: plan.holes, openings: plan.openings };
     },
     // §MHIST-ROWS (modeller_history.js): id-TARGETED flip of EXACTLY these rows, same fold+emit tail as delete/undo/redo.
     // Required because redo() is NOT the inverse of deleteFeature(): both leave `undone=1` and redo() picks the LOWEST-id

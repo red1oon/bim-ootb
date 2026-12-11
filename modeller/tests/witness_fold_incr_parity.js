@@ -28,6 +28,8 @@
  *   compared with the replay like every other step. §5.6 step 3: GEOM_LINK of a host-path pick under that host, a derived move of the host
  *   (the linked element rides), GEOM_UNLINK, and the unlink undone. RED control 3: LINK_TOUCH_RED=1 drops the riders from the derived row's touch set
  *   (window.__linkTouchDrop) → the derived step's P MUST fail (only judged when that step folds incrementally).
+ * §7 DELETE-HOST (kind 'd'): delete that host (its fillings + holes + the linked pick go with it, one row set) and the undo of exactly
+ *   those rows — each compared with the cold replay.
  * Not covered (said, not hidden): GEOM_GRID_MOVE (its commands need a real grid gesture).
  * Run: BLDG=SampleCastle|Terminal|Duplex node modeller/tests/witness_fold_incr_parity.js
  */
@@ -134,6 +136,10 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     steps.push(['derived host move with the linked element', `await O.commit({ op_type: 'GEOM_MOVE', parameters: { parent: ${L.host}, dx: 0, dy: -0.2, dz: 0, ride: 'derived' } }, {})`, 'l']);
     steps.push(['unlink ' + c, `const r = await window.Bonsai.relations.unlink(${c}); if (!r.ok) throw new Error('unlink refused ' + r.why); window.__unlId = O._geomOps().slice(-1)[0].id`, 'l']);
     steps.push(['undo the unlink', `await O.setUndone([window.__unlId], true)`, 'l']);
+    // §7 DELETE-HOST: the host goes with every filling the index says rides it (extracted + the linked pick c) and their holes, as ONE set
+    // of rows; its undo is the history node's own replay (setUndone of exactly those rows) — both compared with the cold replay
+    steps.push(['delete host ' + L.host + ' with its fillings', `const r = await O.deleteFeature(${L.host}); window.__delRows = r.deleted; console.log('§FOLD-INCR-W delete-host rows=' + r.deleted.length + ' fillings=' + JSON.stringify(r.fillings) + ' holes=' + JSON.stringify(r.holes)); if (!r.fillings || !r.fillings.length) throw new Error('delete took no fillings')`, 'd']);
+    steps.push(['undo the host delete', `await O.setUndone(window.__delRows, false)`, 'd']);
   } else console.log('  ⚠ INCONCLUSIVE link-ride steps: no host with riders in the relation index on ' + BLDG);
   if (LINK_RED) await pg.evaluate(() => { window.__linkTouchDrop = true; });
   if (CMKEY_RED && pick.slide) await pg.evaluate((h) => { window.__cmKeyDrop = h; }, pick.slide.host);
@@ -155,8 +161,9 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     }, src);
     const incLine = r.lines.find(l => /§FOLD-INCR changed=/.test(l)), fb = r.lines.find(l => /FALLBACK/.test(l));
     console.log('§W-FOLD-INCR step=' + i + ' "' + name + '" wallMs=' + Math.round(r.wall) + ' fids=' + r.fids + ' differ=' + r.ndiff + (r.ndiff ? ' e.g. ' + JSON.stringify(r.diff) : '') + ' | ' + (incLine || fb || 'no §FOLD-INCR line'));
+    { const dl = r.lines.find(l => /§FOLD-INCR-W delete-host/.test(l)); if (dl) console.log('  ' + dl); }
     t.assert('P' + i + ' PARITY ' + name, r.ndiff === 0 && r.fids > 0, r.ndiff + ' of ' + r.fids + ' fids differ from the full replay');
-    if (incLine) t.assert('I' + i + ' INCR ' + name, (kind && kind !== 'l') ? / worker=1 /.test(incLine) : true, incLine.replace(/^.*§FOLD-INCR /, ''));
+    if (incLine) t.assert('I' + i + ' INCR ' + name, (kind && kind !== 'l' && kind !== 'd') ? / worker=1 /.test(incLine) : true, incLine.replace(/^.*§FOLD-INCR /, ''));
     else console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': no incremental fold (' + (fb ? fb.replace(/^.*REASON=|^.*reason=/, 'reason=') : 'no line') + ') — P' + i + ' compared full vs full');
     if (kind === 'slide') {
       const rg = incLine && incLine.match(/regen\[rebuilt=(\d+) hits=(\d+) tess=(\d+) tessHits=(\d+) seedBuilt=(\d+) seedHits=(\d+)\]/);
