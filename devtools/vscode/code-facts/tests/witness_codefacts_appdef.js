@@ -78,7 +78,11 @@ else {
     !/PHANTOM — read, never written/.test(ut) && new RegExp('\\.' + anUntied + '\\s*=').test(src));
 }
 check('made-up field zzNotAField__ → nothing at all', S.resolve(index, 'zzNotAField__') === null && S.formatHover(null) === null);
-const aDef = sample.find(r => r.kind === 'definition');
+// The shift-by-one red control needs a definition whose NEXT line does not mention the field: otherwise the shifted index
+// still points at a line naming it and "stale" cannot be the answer (APP._CACHE_MAX_BLOB_BYTES, scene.js:1908-1909, became
+// the first sampled definition when the field count moved to 2117 and made this control fail on a correct index).
+const _nextLineNames = (r) => (fs.readFileSync(path.join(ROOT, r.file), 'utf8').split('\n')[r.line] || '').includes('.' + r.field);
+const aDef = sample.find(r => r.kind === 'definition' && !_nextLineNames(r)) || sample.find(r => r.kind === 'definition');
 const shifted = { root: ROOT, fields: new Map([[aDef.field, Object.assign({}, index.fields.get(aDef.field), { line: aDef.line + 1 })]]) };
 const st = S.resolve(shifted, aDef.field);
 const goodHover = S.formatHover(S.resolve(index, aDef.field));
