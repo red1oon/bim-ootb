@@ -1260,10 +1260,10 @@ function setupMeasure(A) {
     var r = A.dbQuery("SELECT i.geometry_hash, t.center_x, t.center_y, t.center_z, t.rotation_x, t.rotation_y, t.rotation_z " +
       "FROM element_instances i JOIN element_transforms t ON t.guid = i.guid WHERE i.guid = ?", [guid]);
     if (!r.length || !r[0][0]) return null;
-    var hash = r[0][0], geo = A.meshCache[hash];
+    var hash = r[0][0], geo = A.geoFor(hash);   // §MC_SLOT
     if (!geo) {
       var gRows = A.dbQuery("SELECT vertices, faces FROM component_geometries WHERE geometry_hash = ?", [hash]);
-      if (gRows.length && gRows[0][0] && gRows[0][1]) { geo = A.blobToGeometry(gRows[0][0], gRows[0][1]); if (geo) A.meshCache[hash] = geo; }
+      if (gRows.length && gRows[0][0] && gRows[0][1]) geo = A.blobToGeometry(gRows[0][0], gRows[0][1]);   // §MC_SLOT: never re-grow meshCache
     }
     if (!geo) return null;
     var pos = A.ifc2three(r[0][1], r[0][2], r[0][3]);
@@ -1901,13 +1901,12 @@ function setupMeasure(A) {
       var guid = newGuids[k][0];
       var hash = hashMap[guid];
       if (!hash) continue;
-      var geo = A.meshCache[hash];
+      var geo = A.geoFor(hash);   // §MC_SLOT
       if (!geo) {
         // Load from DB — just enough nearby pieces for context
         var gRows = A.dbQuery("SELECT vertices, faces FROM component_geometries WHERE geometry_hash = ?", [hash]);
         if (gRows.length && gRows[0][0] && gRows[0][1]) {
-          geo = A.blobToGeometry(gRows[0][0], gRows[0][1]);
-          if (geo) A.meshCache[hash] = geo;
+          geo = A.blobToGeometry(gRows[0][0], gRows[0][1]);   // §MC_SLOT: never re-grow meshCache
         }
       }
       if (!geo) continue;

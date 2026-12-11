@@ -2356,7 +2356,7 @@ async function setupScene(A) {
     } catch (e) { /* no table: live count */ }
     return A._windTable;
   };
-  A.blobToGeometry = function(vBlob, fBlob, nBlob, knownFlip) {
+  A.blobToGeometry = function(vBlob, fBlob, nBlob, knownFlip, silMode) {   // silMode: undefined = stream rule · 'replay' = refine, no budget · 'skip' (WI-1 §MC_SLOT)
     try {
       const vArr = new Float32Array(vBlob.buffer, vBlob.byteOffset, vBlob.byteLength / 4);
       const fArr = new Uint32Array(fBlob.buffer, fBlob.byteOffset, fBlob.byteLength / 4);
@@ -2420,8 +2420,8 @@ async function setupScene(A) {
       // the proof that a non-curve surface is not moved.
       // §P3 SPEC 2 (bim-compiler MOBILE_PERF): not on a phone — outline-only refinement (+ vertices) cost ~0.3 s at
       // CPU 4x before the first frame, and it cannot run later (the batch slot is sized here). Shading is untouched.
-      if (window.SilhouetteRefine && !(window._caps && window._caps.phone)) {
-        try { window.SilhouetteRefine.refineGeometry(geo, THREE); } catch (e) { /* never block a load */ }
+      if (window.SilhouetteRefine && !(window._caps && window._caps.phone) && silMode !== 'skip') {
+        try { if (window.SilhouetteRefine.refineGeometry(geo, THREE, silMode === 'replay' ? { replay: true } : undefined)) geo.userData.silRefined = true; } catch (e) { /* never block a load */ }
       } else if (window.SilhouetteRefine && !window.__silSkipLogged) { window.__silSkipLogged = true; console.log('§DUCT_SILHOUETTE_SKIP phone'); }
       geo.computeBoundingSphere();
       // §S258: BVH deferred — don't build during streaming (86K builds = ~9s lag).

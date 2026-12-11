@@ -1425,16 +1425,17 @@ function setupTools(A) {
   }
   // Witness hook: the raw plan metrics behind a fixture's shape call (fill, aspect, plan w/d, height, verts).
   A._lampShapeMetrics = function(p) {
-    var gh = p && p.__ghash, g = gh && A.meshCache && A.meshCache[gh]; if (!g) return null;
+    var gh = p && p.__ghash, g = gh && A.geoFor(gh); if (!g) return null;   // §MC_SLOT
     var f = _fixtureFaceFill(g); if (!g.boundingBox) g.computeBoundingBox(); var bb = g.boundingBox;
     return f && { fill: f.fill, aspect: f.aspect, face: f.face, faces: f.faces, w: bb.max.x - bb.min.x, d: bb.max.z - bb.min.z, h: bb.max.y - bb.min.y,
       verts: g.attributes.position.count, shape: A.nightFixtureShape(p) };
   };
   // 'round' | 'rect' | 'ambiguous' | 'nomesh' — cached per geometry hash.
   A.nightFixtureShape = function(p) {
-    var gh = p && p.__ghash; if (!gh || !A.meshCache || !A.meshCache[gh]) return 'nomesh';
+    var gh = p && p.__ghash; if (!gh) return 'nomesh';
     if (_lampShapeByHash[gh]) return _lampShapeByHash[gh];
-    var f = _fixtureFaceFill(A.meshCache[gh]);
+    var _g = A.geoFor(gh); if (!_g) return 'nomesh';   // §MC_SLOT
+    var f = _fixtureFaceFill(_g);
     return (_lampShapeByHash[gh] = f ? f.shape : 'ambiguous');
   };
   // ══ §FIXTURE_FACE (Z25, 2026-09-28 — bim-compiler prompts/PHOTOREAL_STILL_RENDER.md "Z25 SPEC", audit #43) ═══════
@@ -1552,7 +1553,7 @@ function setupTools(A) {
         if (!attr || attr.count !== nVg) { attr = new THREE.BufferAttribute(new Float32Array(nVg), 1); G.setAttribute('aFixFace', attr); }
         var arr = attr.array;
         // the face from the fixture's own geometry: the instanced mesh's geometry IS the hash; batched/mesh read the hash's cache
-        var src = o.isInstancedMesh ? G : (gh && A.meshCache ? A.meshCache[gh] : null), hk = o.isInstancedMesh ? (o.userData && o.userData.hash) || gh : gh;
+        var src = o.isInstancedMesh ? G : (gh ? A.geoFor(gh) : null), hk = o.isInstancedMesh ? (o.userData && o.userData.hash) || gh : gh;
         ff = (src && hk) ? _fixtureFaceInfo(hk, src) : null;
         if (hk && !seenHash[hk]) { seenHash[hk] = 1; R.hashes++; }
         var I = IbyGuid[p.__guid], s = 1, sourced = !!(ff && I != null && I > 0 && lp > 0 && eI > 0);
