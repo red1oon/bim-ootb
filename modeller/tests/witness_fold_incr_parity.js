@@ -1,0 +1,170 @@
+#!/usr/bin/env node
+/**
+ * # ⚠ DO NOT REMOVE — W-FOLD-INCR-PARITY + W-FOLD-INCR-COST: an edit re-derives only the features it touches, and the scene it leaves
+ * is IDENTICAL to a full replay of the log. Spec: prompts/SPEC_INCREMENTAL_FOLD.md §3 (§3.6). Read the log after every run.
+ * ISSUE: every edit replayed the whole log into a cleared scene (Terminal 2.4–4.1 s per edit, §AUTHOR-FEASIBILITY RESULT). A partial
+ *   update is only worth having if it can never silently diverge from the replayed truth — this witness is that guarantee.
+ * METHOD: after every step (real oplog paths: commit / commitGesture / undo / redo / scrubTo / deleteFeature), snapshot the scene per
+ *   featureId — vertex count, FNV-1a hash of the position bytes, AABB (1e-6 m), visible, colour, anchor — then force a FULL replay of
+ *   the same cursor (window.__foldFull) and snapshot again. Any per-fid difference = WRONG.
+ * CLAIMS (per step i):
+ *   P<i> PARITY   incremental scene == full replay (0 fids differ, same fid set)
+ *   I<i> INCR     the step took the incremental path (§FOLD-INCR line). A step that fell back (§FOLD-INCR-FALLBACK) proves nothing about
+ *                 the incremental path → INCONCLUSIVE, never PASS (its parity is then full-vs-full)
+ *   C1  COST      (Terminal) one GEOM_MOVE commit: the §FOLD-INCR ms ≤ 100 (main: 2.4–4.1 s re-fold)
+ * RED control: FOLD_INCR_RED=1 drops GEOM_ROTATE from the touch set (window.__foldIncrDrop) → P2 MUST fail; if it passes, the witness
+ *   is blind and its greens mean nothing.
+ * §3.7 step 4 (worker path, F0c-a seed cache, F0c-b per-feature cut-move key) — steps 11.. (Wn), after the host steps:
+ *   W  cut a wall (first GEOM_CUT on an un-promoted cuttable insert: promotion flip), undo it (flip back), redo it, slide a door with its
+ *      hole (GEOM_MOVE door + GEOM_CUT_MOVE its cut in ONE commitGesture — the rows bonsai_itemdrag resolveDrop writes), undo the slide,
+ *      redo it, a leaf GEOM_EXTRUDE_POLY (optimistic append, no fold) + a GEOM_CUT on it in one step, undo that cut.
+ *   ORACLE for cache-key bugs: before EVERY reference fold the worker cache is dropped (Bonsai.clearKernelCache) → the full replay is
+ *   COLD, so a stale op_hash/seed/cut-move key cannot hide in both sides.
+ *   K  (slide, Duplex/SampleCastle) the worker re-cut ONLY the slid host's cuts: regen rebuilt ≤ cuts on that host, seedBuilt = 0
+ *      (main re-keyed every cut in the building: Duplex rebuilt=36 for one slide, 4.8 s).
+ * RED control 2: CMKEY_RED=1 makes the worker ignore the slid host's cut-move key suffix (window.__cmKeyDrop) → the slide step's P MUST
+ *   fail (stale hole served from cache); if it passes, the cold-cache oracle cannot see a wrong cache key.
+ * §5.6 step 2 (links, kind 'l'): a ride:'derived' host move, its undo, its redo, and the old rider-row shape of the same move — each
+ *   compared with the replay like every other step. §5.6 step 3: GEOM_LINK of a host-path pick under that host, a derived move of the host
+ *   (the linked element rides), GEOM_UNLINK, and the unlink undone. RED control 3: LINK_TOUCH_RED=1 drops the riders from the derived row's touch set
+ *   (window.__linkTouchDrop) → the derived step's P MUST fail (only judged when that step folds incrementally).
+ * Not covered (said, not hidden): GEOM_GRID_MOVE (its commands need a real grid gesture).
+ * Run: BLDG=SampleCastle|Terminal|Duplex node modeller/tests/witness_fold_incr_parity.js
+ */
+'use strict';
+const { runE2E } = require('./e2e_harness');
+const BLDG = process.env.BLDG || 'SampleCastle';
+const RED = !!process.env.FOLD_INCR_RED;
+const CMKEY_RED = !!process.env.CMKEY_RED;
+const LINK_RED = !!process.env.LINK_TOUCH_RED;
+
+runE2E('W-FOLD-INCR-PARITY', async (t) => {
+  const pg = t.pg;
+  await t.open(BLDG);
+  let last = -1, stable = 0;
+  for (let i = 0; i < 300 && stable < 4; i++) { const n = await pg.evaluate(() => (window.Bonsai && window.Bonsai.oplog && window.Bonsai.oplog.db) ? window.Bonsai.oplog.length : -1); if (n > 0 && n === last) stable++; else stable = 0; last = n; await t.sleep(1000); }
+  if (!(last > 0)) { console.log('§W-FOLD-INCR building=' + BLDG + ' INCONCLUSIVE: the open seeded no op-log'); return; }
+  const pick = await pg.evaluate((red) => {
+    window.__foldIncrDrop = red ? 'GEOM_ROTATE' : null;
+    window.__fiLines = []; const o = console.log; console.log = function (...a) { const s = String(a[0]); if (/§FOLD-INCR/.test(s)) window.__fiLines.push(s); return o.apply(console, a); };
+    const B = window.Bonsai, ops = B.oplog._geomOps(), prom = B._computeSeeds(ops).promoted;
+    const ins = ops.filter(x => x.op_type === 'GEOM_INSERT' && !prom.has(x.id) && !x.parameters.anchorOnly && B.meshFor(x.id) &&
+      !(x.parameters.placement && (x.parameters.placement.rotX || x.parameters.placement.rotY)));
+    window.__snap = () => {
+      const out = {};
+      for (const m of B.group().children) {
+        if (!m.isMesh || m.userData.featureId == null) continue;
+        const p = m.geometry.attributes.position, u = new Uint32Array(p.array.buffer, p.array.byteOffset, p.array.length);
+        let h = 0x811c9dc5; for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 0x01000193) >>> 0; }
+        m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, r = (v) => Math.round(v * 1e6);
+        const k = String(m.userData.featureId); const rec = [p.count, h, r(b.min.x), r(b.min.y), r(b.min.z), r(b.max.x), r(b.max.y), r(b.max.z), m.visible ? 1 : 0,
+          m.material && m.material.color ? m.material.color.getHex() : -1, m.userData.anchor ? 1 : 0].join(',');
+        out[k] = out[k] ? out[k] + '|' + rec : rec;
+      }
+      return out;
+    };
+    // worker-path targets: an un-promoted cuttable insert (not one of the 3 host picks), and a GEOM_CUT tied to a filling (the slide)
+    const three = ins.slice(0, 3).map(x => x.id);
+    const cutT = ins.find(x => three.indexOf(x.id) < 0 && B.canCut(x));
+    let cutVoid = null;
+    if (cutT) {
+      const b = new window.THREE.Box3().setFromObject(B.meshFor(cutT.id)), lx = b.max.x - b.min.x, ly = b.max.y - b.min.y, h = b.max.z - b.min.z;
+      const thinX = lx < ly, cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2, hl = Math.min(0.3, 0.2 * (thinX ? ly : lx));
+      cutVoid = { c1: [thinX ? b.min.x - 0.1 : cx - hl, thinX ? cy - hl : b.min.y - 0.1, b.min.z + 0.3 * h], c2: [thinX ? b.max.x + 0.1 : cx + hl, thinX ? cy + hl : b.max.y + 0.1, b.min.z + 0.6 * h] };
+    }
+    const sc = ops.find(o => o.op_type === 'GEOM_CUT' && o.parameters.slide && o.parameters.slide.fillingFid != null && B.meshFor(o.parameters.parent) && B.meshFor(o.parameters.slide.fillingFid));
+    let slide = null;
+    if (sc) {
+      const b = new window.THREE.Box3().setFromObject(B.meshFor(sc.parameters.parent));
+      slide = { cut: sc.id, host: sc.parameters.parent, door: sc.parameters.slide.fillingFid, axis: (b.max.x - b.min.x) >= (b.max.y - b.min.y) ? 'x' : 'y',
+        hostCuts: ops.filter(o => o.op_type === 'GEOM_CUT' && String(o.parameters.parent) === String(sc.parameters.parent)).length };
+    }
+    // §LINK-RIDE (§5.4) target: a host whose riders are known to the relation index (Duplex: 18 such hosts), the one with the most riders
+    let link = null;
+    if (B.relations && B.relations.rideClosure && window.swXEdges && window.__arcFidByGuid) {
+      const fbg = window.__arcFidByGuid, hs = Array.from(new Set((window.swXEdges.fills || []).map(e => fbg[e.host_guid]).filter(h => h != null && B.meshFor(h))));
+      for (const h of hs) { const k = B.relations.rideClosure(h); if (k.length && (!link || k.length > link.riders.length)) link = { host: h, riders: k }; }
+    }
+    return { n: ops.length, fids: three, pool: ins.length, cutT: cutT ? cutT.id : null, cutVoid, slide, cuts: ops.filter(o => o.op_type === 'GEOM_CUT').length, link };
+  }, RED);
+  console.log('§W-FOLD-INCR link-ride target=' + JSON.stringify(pick.link) + (LINK_RED ? ' RED-CONTROL-3(the riders dropped from the derived row\'s touch set)' : ''));
+  console.log('§W-FOLD-INCR building=' + BLDG + ' ops=' + pick.n + ' hostInserts=' + pick.pool + ' picked=' + JSON.stringify(pick.fids) + (RED ? ' RED-CONTROL(drop GEOM_ROTATE)' : '') +
+    ' | worker: cuts=' + pick.cuts + ' cutTarget=' + pick.cutT + ' slide=' + JSON.stringify(pick.slide) + (CMKEY_RED ? ' RED-CONTROL-2(cut-move key of host ' + (pick.slide && pick.slide.host) + ' ignored)' : ''));
+  if (pick.fids.length < 3) { console.log('  ⚠ INCONCLUSIVE: fewer than 3 host-path inserts to edit'); return; }
+  const [a, b, c] = pick.fids;
+  const steps = [
+    ['move a', `await O.commit({ op_type: 'GEOM_MOVE', parameters: { parent: ${a}, dx: 0.25, dy: 0, dz: 0 } }, {})`],
+    ['rotate b', `await O.commit({ op_type: 'GEOM_ROTATE', parameters: { parent: ${b}, drot: 15 } }, {})`],
+    ['scale c', `await O.commit({ op_type: 'GEOM_SCALE', parameters: { parent: ${c}, fx: 1.2, fy: 1, fz: 1 } }, {})`],
+    ['gesture a+b', `await O.commitGesture([{ op_type: 'GEOM_MOVE', params: { parent: ${a}, dx: 0, dy: 0.3, dz: 0 } }, { op_type: 'GEOM_MOVE', params: { parent: ${b}, dx: 0, dy: 0.3, dz: 0 } }])`],
+    ['room move a+c', `await O.commit({ op_type: 'GEOM_ROOM_MOVE', parameters: { members: [{ featureId: ${a} }, { featureId: ${c} }], dx: 0.1, dy: 0.1, dz: 0 } }, {})`],
+    ['undo', `await O.undo()`],
+    ['redo', `await O.redo()`],
+    ['scrub back 3', `await O.scrubTo(O.cursor - 3)`],
+    ['scrub forward', `await O.scrubTo(O.length)`],
+    ['delete b', `await O.deleteFeature(${b})`],
+  ];
+  // §3.7 step 4 worker-path steps (kind 'w'); a step whose target the building lacks is skipped with INCONCLUSIVE, never PASS
+  const W = [];
+  if (pick.cutT != null) {
+    W.push(['cut a wall (promotion flip)', `await O.commit({ op_type: 'GEOM_CUT', parameters: { parent: ${pick.cutT}, void: ${JSON.stringify(pick.cutVoid)} } }, {})`]);
+    W.push(['undo the cut (flip back)', `await O.undo()`]);
+    W.push(['redo the cut', `await O.redo()`]);
+  } else console.log('  ⚠ INCONCLUSIVE cut-a-wall steps: no un-promoted cuttable insert on ' + BLDG);
+  if (pick.slide) {
+    const s = pick.slide, dx = s.axis === 'x' ? 0.05 : 0, dy = s.axis === 'y' ? 0.05 : 0;
+    W.push(['slide door ' + s.door + ' + its hole #' + s.cut, `await O.commitGesture([{ op_type: 'GEOM_MOVE', params: { parent: ${s.door}, dx: ${dx}, dy: ${dy}, dz: 0, induced: 'fills-opening' } }, { op_type: 'GEOM_CUT_MOVE', params: { cutId: ${s.cut}, parent: ${s.host}, dx: ${dx}, dy: ${dy}, dz: 0, induced: 'fills-opening' } }])`, 'slide']);
+    W.push(['undo the slide', `await O.undo()`]);
+    W.push(['redo the slide', `await O.redo()`]);
+  } else console.log('  ⚠ INCONCLUSIVE slide steps (and K): no GEOM_CUT tied to a filling on ' + BLDG);
+  W.push(['leaf extrude + cut on it', `const r = await O.commit({ op_type: 'GEOM_EXTRUDE_POLY', parameters: { profile: { points: [[0, -60], [4, -60], [4, -59.8], [0, -59.8]] }, depth: 3 } }, {}); await O.commit({ op_type: 'GEOM_CUT', parameters: { parent: r.id != null ? r.id : O._geomOps().slice(-1)[0].id, void: { c1: [1, -61, 1], c2: [2, -58, 2] } } }, {})`]);
+  W.push(['undo the leaf cut', `await O.undo()`]);
+  W.forEach(w => steps.push([w[0], w[1], w[2] || 'w']));
+  // §LINK-RIDE steps (kind 'l', SPEC_INCREMENTAL_FOLD.md §5.4/§5.6 step 2): a ride:'derived' host move (1 row, riders follow on screen), its
+  // undo/redo, and the OLD shape of the same move (host row + one induced rider row per rider, what main writes) — both must equal the replay.
+  if (pick.link) {
+    const L = pick.link;
+    // undo/redo id-TARGETED (setUndone): O.redo() re-applies the LOWEST-id undone row, which by now is an earlier step's (bonsai_oplog.js §MHIST-ROWS)
+    steps.push(['derived host move ' + L.host + ' (' + L.riders.length + ' riders)', `await O.commit({ op_type: 'GEOM_MOVE', parameters: { parent: ${L.host}, dx: 0.2, dy: 0, dz: 0, ride: 'derived' } }, {}); window.__lnkId = O._geomOps().slice(-1)[0].id`, 'l']);
+    steps.push(['undo the derived move', `await O.setUndone([window.__lnkId], true)`, 'l']);
+    steps.push(['redo the derived move', `await O.setUndone([window.__lnkId], false)`, 'l']);
+    steps.push(['old-shape host move (rider rows)', `await O.commitGesture([{ op_type: 'GEOM_MOVE', params: { parent: ${L.host}, dx: 0, dy: 0.15, dz: 0 } }].concat(${JSON.stringify(L.riders)}.map(r => ({ op_type: 'GEOM_MOVE', params: { parent: r, dx: 0, dy: 0.15, dz: 0, induced: 'hosted-by' } }))))`, 'l']);
+    // §5.6 step 3: link rows — element c (one of the host-path picks) linked under the host, the host moved (c rides), c unlinked, the unlink undone
+    steps.push(['link ' + c + ' under host ' + L.host, `const r = await window.Bonsai.relations.link(${c}, ${L.host}, 'fills-opening'); if (!r.ok) throw new Error('link refused ' + r.why)`, 'l']);
+    steps.push(['derived host move with the linked element', `await O.commit({ op_type: 'GEOM_MOVE', parameters: { parent: ${L.host}, dx: 0, dy: -0.2, dz: 0, ride: 'derived' } }, {})`, 'l']);
+    steps.push(['unlink ' + c, `const r = await window.Bonsai.relations.unlink(${c}); if (!r.ok) throw new Error('unlink refused ' + r.why); window.__unlId = O._geomOps().slice(-1)[0].id`, 'l']);
+    steps.push(['undo the unlink', `await O.setUndone([window.__unlId], true)`, 'l']);
+  } else console.log('  ⚠ INCONCLUSIVE link-ride steps: no host with riders in the relation index on ' + BLDG);
+  if (LINK_RED) await pg.evaluate(() => { window.__linkTouchDrop = true; });
+  if (CMKEY_RED && pick.slide) await pg.evaluate((h) => { window.__cmKeyDrop = h; }, pick.slide.host);
+  let i = 0;
+  for (const [name, src, kind] of steps) {
+    i++;
+    const r = await pg.evaluate(async (src) => {
+      const O = window.Bonsai.oplog; window.__fiLines = [];
+      const t0 = performance.now();
+      await (new Function('O', 'return (async () => { ' + src + '; })()'))(O);
+      const wall = performance.now() - t0, lines = window.__fiLines.slice();
+      const inc = window.__snap();
+      await window.Bonsai.clearKernelCache();   // COLD oracle: a stale worker cache key cannot hide on both sides
+      window.__foldFull = true; try { await O._foldUpto(O.cursor); } finally { window.__foldFull = false; }
+      const full = window.__snap();
+      const keys = new Set(Object.keys(inc).concat(Object.keys(full)));
+      const diff = []; for (const k of keys) if (inc[k] !== full[k]) diff.push(k);
+      return { wall, lines, fids: keys.size, diff: diff.slice(0, 5), ndiff: diff.length };
+    }, src);
+    const incLine = r.lines.find(l => /§FOLD-INCR changed=/.test(l)), fb = r.lines.find(l => /FALLBACK/.test(l));
+    console.log('§W-FOLD-INCR step=' + i + ' "' + name + '" wallMs=' + Math.round(r.wall) + ' fids=' + r.fids + ' differ=' + r.ndiff + (r.ndiff ? ' e.g. ' + JSON.stringify(r.diff) : '') + ' | ' + (incLine || fb || 'no §FOLD-INCR line'));
+    t.assert('P' + i + ' PARITY ' + name, r.ndiff === 0 && r.fids > 0, r.ndiff + ' of ' + r.fids + ' fids differ from the full replay');
+    if (incLine) t.assert('I' + i + ' INCR ' + name, (kind && kind !== 'l') ? / worker=1 /.test(incLine) : true, incLine.replace(/^.*§FOLD-INCR /, ''));
+    else console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': no incremental fold (' + (fb ? fb.replace(/^.*REASON=|^.*reason=/, 'reason=') : 'no line') + ') — P' + i + ' compared full vs full');
+    if (kind === 'slide') {
+      const rg = incLine && incLine.match(/regen\[rebuilt=(\d+) hits=(\d+) tess=(\d+) tessHits=(\d+) seedBuilt=(\d+) seedHits=(\d+)\]/);
+      if (!rg) console.log('  ⚠ K INCONCLUSIVE: the slide took no incremental worker fold');
+      else t.assert('K COST slide re-cuts only its host (rebuilt ≤ ' + pick.slide.hostCuts + ' cuts on host ' + pick.slide.host + ' of ' + pick.cuts + ' in the building; seedBuilt = 0)',
+        +rg[1] <= pick.slide.hostCuts && +rg[5] === 0, 'rebuilt=' + rg[1] + ' hits=' + rg[2] + ' tess=' + rg[3] + ' seedBuilt=' + rg[5] + ' seedHits=' + rg[6] + ' fold ms=' + ((incLine.match(/ ms=(\d+)/) || [])[1]) + ' commit wall ' + Math.round(r.wall) + ' ms');
+    }
+    if (BLDG === 'Terminal' && i === 1 && incLine) { const ms = +((incLine.match(/ms=(\d+)/) || [])[1]); t.assert('C1 COST one move', ms <= 100, 'fold ' + ms + ' ms (main: 2.4–4.1 s); commit wall ' + Math.round(r.wall) + ' ms'); }
+  }
+  t.assert('no page errors', t.errs.length === 0, 'n=' + t.errs.length + (t.errs.length ? ' ' + t.errs[0] : ''));
+}, { protocolTimeout: 1800000 });

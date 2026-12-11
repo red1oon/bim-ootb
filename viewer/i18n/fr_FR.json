@@ -8,8 +8,8 @@
    "bim_element_base.csv",
    "BIM_Element_Trl_fr_FR.xml"
   ],
-  "rows": 1237,
-  "translated": 1051,
+  "rows": 1238,
+  "translated": 1052,
   "untranslated": 186
  },
  "labels": {
@@ -1249,10 +1249,11 @@
   "disc_word_elec": "electrical",
   "disc_word_fp": "fire protection",
   "sim_nfc_tap": "NFC tap · simulated",
-  "sim_rfid_gate": "RFID gate reader · simulated"
+  "sim_rfid_gate": "RFID gate reader · simulated",
+  "ui_import_bcf": "Importer BCF"
  },
  "tables": {
-  "AD_Message": 1084,
+  "AD_Message": 1085,
   "BIM_Element": 153
  },
  "terms": [

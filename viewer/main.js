@@ -374,6 +374,12 @@ async function initViewer() {
   window.toggleIssues = APP.toggleIssues;
   window.exportIssuesExcel = APP.exportIssuesExcel;
   window.exportIssuesBcf = APP.exportBcf;
+  window.importIssuesBcf = function (input) {   // prompts/BCF_IMPORT.md: the Issues toolbar's file input -> the lazy BCF import (never at boot)
+    var files = input && input.files ? Array.prototype.slice.call(input.files) : [];
+    if (input) input.value = '';   // the same file can be picked again
+    if (!files.length) return Promise.resolve(null);
+    return APP.lazy('bcfimport').then(function () { return APP.importBcfFiles(files); }).catch(function (e) { console.warn('§BCF_IMPORT_ERR ' + e.message); if (APP.status) APP.status.textContent = 'BCF import failed: ' + e.message; });
+  };
   window.sendToHq = APP.sendToHq;   // MOBILE_PERF §P5 F3 steps 1-2 (issues.js)
   window.clearAllIssues = APP.clearAllIssues;
   window._issueBackToList = APP._issueBackToList;
@@ -1535,7 +1541,7 @@ async function initViewer() {
     // + the posting chain (model_post/doc_poster/model_cost/post_resolver): the Complete posts immediately where AD_SysConfig CLIENT_ACCOUNTING = 'I' (DocumentEngine.java:349), as the ERP page's Complete does.
     // Loaded after `missionproc` the first time a pick mission is prepared or a pick report is applied, never at boot
     // CONSTRUCTION CHAIN (NLP_GUIDED_CATEGORIES.md): + MProject / MProjectLine / MProjectIssue (erp/model_project.js, erp/model_projectissue.js) - the project from a storey's takeoff, the receipt, the pick as Issue to Project
-    pickmodel: { src: ['../erp/layered_registry.js?v=f7c99fea', '../erp/ad_evaluator.js?v=8929f41d', '../erp/ad_modelval.js?v=67e60f8c', '../erp/ad_workflow.js?v=833e0f7c', '../erp/fk_rules.js?v=1884583b', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/model_layer.js?v=2bb125a4', '../erp/model_initial_defaults.js?v=a37abb38', '../erp/ad_callout.js?v=029d6d90', '../erp/model_trade.js?v=6ff95ea1', '../erp/model_asi.js?v=b7cc9c4c', '../erp/model_order.js?v=6f217cde', '../erp/model_movement.js?v=6e669378', '../erp/model_project.js?v=e3457624', '../erp/model_projectissue.js?v=7d97ffc0', '../erp/post_resolver.js?v=1f5ba26a', '../erp/doc_poster.js?v=0227e96f', '../erp/model_cost.js?v=de6f988e', '../erp/model_post.js?v=a8f7c4a7'],
+    pickmodel: { src: ['../erp/layered_registry.js?v=f7c99fea', '../erp/ad_evaluator.js?v=8929f41d', '../erp/ad_modelval.js?v=67e60f8c', '../erp/ad_workflow.js?v=833e0f7c', '../erp/fk_rules.js?v=1884583b', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/model_layer.js?v=8fc0627e', '../erp/model_initial_defaults.js?v=a37abb38', '../erp/ad_callout.js?v=029d6d90', '../erp/model_trade.js?v=6ff95ea1', '../erp/model_asi.js?v=b7cc9c4c', '../erp/model_order.js?v=d8bb90b6', '../erp/model_movement.js?v=6e669378', '../erp/model_project.js?v=e3457624', '../erp/model_projectissue.js?v=7d97ffc0', '../erp/post_resolver.js?v=1f5ba26a', '../erp/doc_poster.js?v=0227e96f', '../erp/model_cost.js?v=de6f988e', '../erp/model_post.js?v=a8f7c4a7'],
       ready: function() { return !!(window.ModelLayer && window.ModelMovement && window.ModelPost && window.DocPoster); } },
     // WO-26: the phone's "Missions" drawer row (viewer/panels.js) — the missions HQ sent, opened with the 'tasks' loader; never requested at boot
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],
@@ -1559,6 +1565,9 @@ async function initViewer() {
     reply: { src: ['clash_reply.js?v=07dbae5b', 'clash_open_request.js?v=3ceba238', '../erp/ad_attachment.js?v=cd62a79b'],
       init: function() { window.setupClashReply(APP); window.setupClashOpenRequest(APP); }, ready: function() { return !!APP.openClashReply && !!APP.clashOpenRequest && !!window.AdAttachment; } }
   };
+  // prompts/BCF_IMPORT.md: BCF IMPORT into the Issue Log - the zip reader (erp/ad_attachment.js, shared with `reply`), the one XML reader (pdf/invoice_xml.js), the BCF reader, the glue; loaded when a file is picked or an imported issue is clicked
+  _LAZY.bcfimport = { src: ['../erp/ad_attachment.js?v=cd62a79b', '../pdf/invoice_xml.js?v=59ef5e59', '../common/bcf_read.js?v=b397e26a', 'bcf_import.js?v=139be5c0'],
+    init: function() { window.setupBcfImport(APP); }, ready: function() { return !!(APP.importBcfBytes && window.BcfRead && window.InvoiceXml && window.AdAttachment); } };
   _LAZY.nlcontrols = { src: ['panel_controls_port.js?v=b416ea3e'], ready: function() { return !!window.NlControls; } };   // G17 (B)
   var _lazyP = {};
   APP.lazy = function(name) {

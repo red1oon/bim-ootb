@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=288c8aa5', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=dd0b00ef', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -148,7 +148,7 @@
       if (!w) return Promise.reject(new Error('bonsai unsupported'));
       const ops = (window.Bonsai.oplog && window.Bonsai.oplog._geomOps) ? window.Bonsai.oplog._geomOps() : [];
       const s = this._computeSeeds(ops);
-      const kernelOps = ops.filter(o => o.op_type !== 'GEOM_INSERT');
+      const kernelOps = this._kernelOps(ops);
       const id = ++this._seq;
       return new Promise((resolve, reject) => {
         this._pending.set(id, { resolve, reject });
@@ -164,7 +164,7 @@
       if (!w) return Promise.reject(new Error('bonsai unsupported'));
       const ops = (window.Bonsai.oplog && window.Bonsai.oplog._geomOps) ? window.Bonsai.oplog._geomOps() : [];
       const s = this._computeSeeds(ops);
-      const kernelOps = ops.filter(o => o.op_type !== 'GEOM_INSERT');
+      const kernelOps = this._kernelOps(ops);
       const id = ++this._seq;
       return new Promise((resolve, reject) => {
         this._pending.set(id, { resolve, reject });
@@ -184,7 +184,9 @@
       const id = ++this._seq;
       return new Promise((resolve, reject) => {
         this._pending.set(id, { resolve, reject });
-        w.postMessage({ id, ops, seedBoxes, seedLayers });
+        // cmKeyDrop: W-FOLD-INCR-PARITY RED control only (window.__cmKeyDrop = a feature id whose §CUT-MOVE-KEY suffix the worker ignores)
+        const cmKeyDrop = (typeof window !== 'undefined' && window.__cmKeyDrop != null) ? window.__cmKeyDrop : undefined;
+        w.postMessage({ id, ops, seedBoxes, seedLayers, cmKeyDrop });
       });
     },
 
@@ -267,7 +269,8 @@
       // userData.anchor=true (the unmistakable tag for every count/audit exclusion), minimal
       // MeshBasicMaterial (no lighting cost — it never rasterizes anyway).
       if (d.anchor) {
-        const amesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x000000 }));
+        const amat = new THREE.MeshBasicMaterial({ color: 0x000000 }); amat.userData.bonsaiOwned = true;   // §FOLD-DISPOSE: freed with its mesh
+        const amesh = new THREE.Mesh(geo, amat);
         amesh.name = 'anchor:' + d.featureId;
         amesh.visible = false;
         amesh.userData.featureId = d.featureId;
@@ -281,6 +284,7 @@
       // (arc_editable.js → bonsai_library.js foldInsert → here). opts.opacity absent/>=1 ⇒ unchanged opaque path.
       if (opts.opacity != null && opts.opacity < 1.0) { matOpts.transparent = true; matOpts.opacity = opts.opacity; }
       const mat = new THREE.MeshStandardMaterial(matOpts);
+      mat.userData.bonsaiOwned = true;   // §FOLD-DISPOSE: this mesh's own material (an x-ray clone copies the flag); a borrowed shared one is never flagged
       const mesh = new THREE.Mesh(geo, mat);
       mesh.name = opts.name || ('bonsai:' + d.featureId);
       mesh.userData.featureId = d.featureId;
@@ -315,8 +319,79 @@
       // found" refuse a rotated/non-box/non-layered insert already produced before this change).
       // Computed via _computeSeeds (shared with queryEdges/queryFaces — see that method's comment).
       const { seedBoxes, seedLayers, hasSeed, hasLayerSeed, promoted } = this._computeSeeds(ops);
+      // §FOLD-INCR (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §3 — Witness: W-FOLD-INCR-PARITY): when only host-path inserts are touched,
+      // re-derive just those and keep every other mesh. Returns null when the change is not provably host-only → the full replay below.
+      if (!opts.full && !opts.load && !this._foldFullForced()) {
+        const inc = await this._foldIncremental(ops, promoted, opts, { seedBoxes, seedLayers, hasSeed, hasLayerSeed });
+        if (inc) return inc;
+      }
       const insertOps = ops.filter(o => o.op_type === 'GEOM_INSERT' && !promoted.has(o.id));
-      const kernelOps = ops.filter(o => o.op_type !== 'GEOM_INSERT');   // KEEPS GEOM_MOVE → PATH A translates moved walls
+      const kernelOps = this._kernelOps(ops);   // KEEPS GEOM_MOVE → PATH A translates moved walls (+ §LINK-RIDE derived rides)
+      const { moveBy, gridBy } = this._netMaps(ops);
+      let d, workerFail = null;
+      try {
+        d = (kernelOps.length || hasSeed) ? await this._foldChain(kernelOps, hasSeed ? seedBoxes : undefined, hasLayerSeed ? seedLayers : undefined) : { meshes: [] };
+      } catch (e) {
+        // §RELOAD-FOLD (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §6.2 item 2 — Witness: W-RELOAD-FOLD): a LOAD fold (restore / reload / import /
+        // model key) runs before the building's real meshes register, so a cut's layered / uncut wall cannot be seeded and the worker throws.
+        // Draw the host path anyway (a missing mesh stays §LOD400-REFUSEd, never a box) and remember no projection: the next fold is full.
+        // An edit's fold still throws — its caller refuses the edit.
+        if (!opts.load) throw e;
+        workerFail = String((e && e.message) || e);
+        console.warn(TAG + ' §RELOAD-FOLD worker-fail reason=' + workerFail + ' kernelOps=' + kernelOps.length + ' (host-path inserts still drawn; the worker solids wait for a fold with their seeds)');
+        d = { meshes: [] };
+      }
+      const r = await this._foldFullBuild(ops, opts, t0, g, promoted, insertOps, moveBy, gridBy, d);
+      if (workerFail) { this._proj = null; r.workerFail = workerFail; }
+      return r;
+    },
+
+    // §LINK-RIDE (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §5.4 — Witness: W-LINK-RIDE): a host GEOM_MOVE committed with ride:'derived'
+    // moves everything that rides that host (Bonsai.relations → SdgCascade.rideClosure: one hop, then down the chain) by the SAME
+    // translation, at fold time. ONE expansion feeds both paths: each derived row is followed by one virtual GEOM_MOVE per rider — the
+    // exact row main wrote as `induced:'hosted-by'` — so _netMaps sums it for host-side inserts and the worker batch translates a rider
+    // that is a worker solid (its cache key = the host row's op_hash + the rider's id, unique per rider). A row WITHOUT the flag rides
+    // nothing: every log written before this change already carries its rider rows and folds exactly as before (no double move).
+    // window.__rideGateIgnore = W-LINK-RIDE's L2 RED control only (every non-induced GEOM_MOVE rides, flag or not).
+    _rideGateOpen(P) { return !!P && (P.ride === 'derived' || (typeof window !== 'undefined' && window.__rideGateIgnore === true && !P.induced)); },
+    // the EXTRACTED relation index (Bonsai.relations.ext); link rows (§5.3) are applied by the fold itself, in op order, below
+    _rideIndex() { const R = (typeof window !== 'undefined' && window.Bonsai) ? window.Bonsai.relations : null; return R ? (R.ext ? R.ext() : (R.index ? R.index() : null)) : null; },
+    _rideExpand(ops) {
+      const idx = this._rideIndex(), M = this._rideMemo;
+      if (M && M.ops === ops && M.idx === idx && M.ignore === !!window.__rideGateIgnore) return M.out;
+      const SC = window.SdgCascade, par = (o) => (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters);
+      let out = ops, rows = 0, kids = 0;
+      if (ops.some(o => o.op_type === 'GEOM_MOVE' && this._rideGateOpen(par(o)))) {
+        out = [];
+        // §LINK-ROWS (§5.3): GEOM_LINK / GEOM_UNLINK rows apply IN OP ORDER over the extracted index — a derived row moves the riders the
+        // relations had at ITS place in the log (a door linked to a wall later does not take the wall's earlier moves)
+        const links = new Map(); let here = idx, dirty = false;
+        for (const o of ops) {
+          out.push(o);
+          const L = SC && SC.linkRow ? SC.linkRow(o) : null;
+          if (L) { links.set(L.child, L); dirty = true; continue; }
+          if (o.op_type !== 'GEOM_MOVE') continue;
+          const P = par(o);
+          if (!this._rideGateOpen(P)) continue;
+          rows++;
+          if (dirty) { here = SC.withLinks(idx, new Map(links)); dirty = false; }
+          if (!here) { console.warn(TAG + ' §LINK-RIDE-NOINDEX row=' + o.id + ' host=' + P.parent + ' (no relation index on this page: its riders are NOT moved)'); continue; }
+          for (const k of (SC && SC.rideClosure ? SC.rideClosure(here, P.parent) : [])) {
+            kids++;
+            out.push({ id: o.id, op_type: 'GEOM_MOVE', op_hash: o.op_hash, parent: k, rideOf: P.parent, parameters: { parent: k, dx: P.dx || 0, dy: P.dy || 0, dz: P.dz || 0, induced: 'derived-ride' } });
+          }
+        }
+        console.log(TAG + ' §LINK-RIDE fold derivedRows=' + rows + ' rides=' + kids + ' (riders moved on screen, no rider rows)');
+      }
+      this._rideMemo = { ops, idx, ignore: !!window.__rideGateIgnore, out };
+      return out;
+    },
+    // the worker batch: every non-insert row, derived rides expanded (§LINK-RIDE). ONE filter for the fold, the incremental fold and the pickers.
+    _kernelOps(ops) { return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK'); },
+
+    // §FOLD-INCR: the net per-feature transforms of a chain — ONE definition shared by the full and the incremental fold.
+    _netMaps(ops) {
+      ops = this._rideExpand(ops);                                       // §LINK-RIDE: derived rides become per-rider moves here
       const moveBy = new Map();                                          // targetFeatureId -> {dx,dy,dz,drot} (net, summed)
       for (const op of ops) {
         if (op.op_type !== 'GEOM_MOVE' && op.op_type !== 'GEOM_ROTATE' && op.op_type !== 'GEOM_SCALE') continue;
@@ -350,14 +425,26 @@
         const P = typeof op.parameters === 'string' ? JSON.parse(op.parameters) : op.parameters;
         for (const cmd of (P.commands || [])) { if (cmd.featureId == null) continue; const list = gridBy.get(cmd.featureId) || []; list.push(cmd); gridBy.set(cmd.featureId, list); }
       }
-      const d = (kernelOps.length || hasSeed) ? await this._foldChain(kernelOps, hasSeed ? seedBoxes : undefined, hasLayerSeed ? seedLayers : undefined) : { meshes: [] };
+      return { moveBy, gridBy };
+    },
+
+    async _foldFullBuild(ops, opts, t0, g, promoted, insertOps, moveBy, gridBy, d) {
       const meshes = (d.meshes || []).slice();
-      if (g) { while (g.children.length) g.remove(g.children[0]); }   // replay = clear then re-fold
+      // replay = clear then re-fold. §FOLD-CLEAR (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §3.5 F0b — Witness: W-FOLD-GPU): remove from the BACK
+      // (front-first removal shifts the whole children array each time: Terminal 35,552 children 504 ms vs 37 ms). §FOLD-DISPOSE (F0a): free each
+      // removed mesh's GPU buffers + its own material — before, a re-fold dropped the meshes but kept their GPU geometry (Duplex +784 after 3 re-folds).
+      if (g) {
+        const tc = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0; let disposed = 0;
+        for (let i = g.children.length - 1; i >= 0; i--) { const o = g.children[i]; g.remove(o); disposed += this._disposeMesh(o); }
+        const cms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - tc;
+        console.log(TAG + ' §FOLD-CLEAR removed=' + disposed + ' ms=' + Math.round(cms));
+      }
       this._byFid = new Map();   // §B1-ROW6: the fid→mesh index is rebuilt with the group
+      const refused = new Map();   // §RELOAD-FOLD: fid → realGeomHash of each insert refused for a missing real mesh (§6.2 item 3)
       let totalTris = 0, anchorN = 0;   // §ANCHOR: anchors are counted SEPARATELY, never in solids/tris
       // PER-MESH colour wins over the fold-level colour: a folded insert (RouteWalker fixture) carries md.color
       // (its discipline hex from parameters.color); B-rep solids have none → fall back to the fold-level opts.color.
-      meshes.forEach(md => { const m = this._buildMesh(md, { color: md.color != null ? md.color : opts.color, opacity: md.opacity }); totalTris += md.triangleCount; if (g) { g.add(m); this._fidNote(m); } });
+      meshes.forEach(md => { const m = this._workerMesh(md, opts); totalTris += md.triangleCount; if (g) { g.add(m); this._fidNote(m); } });
 
       // §LOD400-STALL: GEOM_INSERT folds HOST-side (bonsai.library) — CHUNKED + YIELDED above CHUNK ops so a
       // Terminal-scale open (tens of thousands of raw-bbox ARC inserts) actually PAINTS PROGRESSIVELY between
@@ -368,9 +455,10 @@
       const CHUNK = 5000;
       if (window.Bonsai.library) {
         const buildOne = (op) => {
-          const md = window.Bonsai.library.foldInsert(op, moveBy.get(op.id), gridBy.get(op.id));
+          refused.delete(op.id);
+          const md = this._foldInsertNoting(op, moveBy.get(op.id), gridBy.get(op.id), refused);
           meshes.push(md);
-          const m = this._buildMesh(md, { color: md.color != null ? md.color : opts.color, opacity: md.opacity });
+          const m = this._hostMesh(md, opts);
           if (md.anchor) anchorN++; else totalTris += md.triangleCount;   // §ANCHOR: excluded from every count
           if (g) { g.add(m); this._fidNote(m); }
         };
@@ -388,7 +476,7 @@
       }
       this._lastRegenStats = d.stats || null;   // {rebuilt, hits, tess, tessHits} — incremental-regen cache witness hook
       const ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - t0;
-      const st = d.stats ? ' regen[rebuilt=' + d.stats.rebuilt + ' hits=' + d.stats.hits + ' tess=' + d.stats.tess + ' tessHits=' + d.stats.tessHits + ']' : '';
+      const st = this._regenStr(d.stats);
       // §ANCHOR: solids/tris count RENDERED geometry only; anchors get their own separate tally.
       const solidsN = meshes.length - anchorN;
       console.log(TAG + ' chain ops=' + ops.length + ' solids=' + solidsN + ' tris=' + totalTris + ' ms=' + Math.round(ms) + ' inScene=' + !!g + st +
@@ -399,12 +487,190 @@
       // (modeller.html _paintSel) can re-apply the emissive tint to the NEW mesh objects (same featureIds).
       // Needed because bonsai_oplog.scrubTo (history slider undo/redo, x-ray restore, Connect timeline)
       // deliberately never _emit()s — the existing bonsai:oplog → _paintSel hook cannot fire on those paths.
+      this._projRemember(ops, promoted, g, refused);
+      if (refused.size) console.log(TAG + ' §RELOAD-FOLD refused-missing-mesh fids=' + refused.size + ' (re-derived when their mesh registers)');
       try { window.dispatchEvent(new CustomEvent('bonsai:refold', { detail: { solids: solidsN } })); } catch (e) { }
       return { solids: solidsN, triangleCount: totalTris, meshes };
     },
 
+    // ── §FOLD-INCR (SPEC_INCREMENTAL_FOLD.md §3.1–§3.3) ─────────────────────────────────────────────────────────────────────────────────
+    // The projection remembered after each fold: which rows it shows (by id → row), which inserts are worker-promoted, and the group size
+    // it left (anything else adding/removing meshes, e.g. the optimistic leaf append, changes that count → the next fold is full).
+    _proj: null,
+    _foldFullForced() {
+      try { return window.__foldFull === true || /[?&]fold=full\b/.test(String(window.location && window.location.search)); } catch (e) { return false; }
+    },
+    _projRemember(ops, promoted, g, refused) {
+      this._proj = g ? { byId: new Map(ops.map(o => [o.id, o])), promoted: new Set(promoted), group: g, n: this._foldMadeCount(g), rel: this._rideIndex(), refused: refused || new Map() } : null;
+    },
+    // §RELOAD-FOLD (§6.2 item 3): foldInsert, noting an insert refused because the real mesh it names is not registered (yet) — that refusal is
+    // a fact about the PAGE, not the log, so the projection must not keep it once the mesh arrives
+    _foldInsertNoting(op, mv, grid, refused) {
+      try { return window.Bonsai.library.foldInsert(op, mv, grid); }
+      catch (e) {
+        const P = typeof op.parameters === 'string' ? JSON.parse(op.parameters) : op.parameters;
+        if (refused && P && P.realGeomHash && /§LOD400-REFUSE/.test(String(e && e.message))) refused.set(op.id, P.realGeomHash);
+        throw e;
+      }
+    },
+    // §FOLD-INCR-WORKER: every mesh the fold builds is marked with the path that made it — 'host' (an un-promoted insert, foldInsert)
+    // or 'worker' (a leaf solid / promoted insert / array clone, the occt fold; wHash = the worker's cache key of its shape). Anything
+    // in the group WITHOUT the mark was added outside the fold (the optimistic leaf append): the full replay clears it, so does the
+    // incremental one.
+    _foldMadeCount(g) { let n = 0; for (const o of g.children) if (o.userData && o.userData.foldMade) n++; return n; },
+    _hostMesh(md, opts) {
+      const m = this._buildMesh(md, { color: md.color != null ? md.color : opts.color, opacity: md.opacity });
+      m.userData.tris = md.anchor ? 0 : md.triangleCount;   // §FOLD-INCR: the incremental path re-sums these
+      m.userData.foldMade = 'host';
+      return m;
+    },
+    _workerMesh(md, opts) {
+      const color = md.color != null ? md.color : opts.color;
+      const m = this._buildMesh(md, { color, opacity: md.opacity });
+      m.userData.tris = md.triangleCount; m.userData.foldMade = 'worker'; m.userData.wHash = md.hash; m.userData.wColor = color;
+      return m;
+    },
+    _regenStr(st) {
+      return st ? ' regen[rebuilt=' + st.rebuilt + ' hits=' + st.hits + ' tess=' + st.tess + ' tessHits=' + st.tessHits +
+        (st.seedBuilt != null ? ' seedBuilt=' + st.seedBuilt + ' seedHits=' + st.seedHits : '') + ']' : '';
+    },
+    // touch set of ONE row (spec §3.1), host-path op types only; null = not a host-path row (the worker path below, or the full replay).
+    _touchHost(o) {
+      const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {});
+      const drop = (typeof window !== 'undefined' && window.__foldIncrDrop) || null;   // W-FOLD-INCR-PARITY red control only
+      if (drop && o.op_type === drop) return [];
+      switch (o.op_type) {
+        case 'GEOM_INSERT': return [o.id];
+        case 'GEOM_MOVE':   // §LINK-RIDE (§5.4): a ride:'derived' host row also touches everything that rides the host
+          if (P.parent == null) return null;
+          if (this._rideGateOpen(P) && window.__linkTouchDrop !== true) { const R = window.Bonsai && window.Bonsai.relations, idx = R && R.index ? R.index() : this._rideIndex(); return [P.parent].concat(idx && window.SdgCascade ? window.SdgCascade.rideClosure(idx, P.parent) : []); }
+          return [P.parent];
+        case 'GEOM_ROTATE': case 'GEOM_SCALE': return P.parent != null ? [P.parent] : null;
+        case 'GEOM_LINK': case 'GEOM_UNLINK': {   // §LINK-ROWS (§5.4): a link row touches its child (and what rides the child)
+          if (P.child == null) return null;
+          const R = window.Bonsai && window.Bonsai.relations, idx = R && R.index ? R.index() : null;
+          return [P.child].concat(idx && window.SdgCascade ? window.SdgCascade.rideClosure(idx, P.child) : []);
+        }
+        case 'GEOM_ROOM_MOVE': return (P.members || []).map(m => m && m.featureId).filter(f => f != null);
+        case 'GEOM_GRID_MOVE': return (P.commands || []).map(c => c && c.featureId).filter(f => f != null);
+        default: return null;
+      }
+    },
+    // §FOLD-INCR-WORKER (SPEC_INCREMENTAL_FOLD.md §3.7 step 4): the row types the occt worker folds (bonsai_kernel_worker.js buildSolids
+    // branches + applyFeature leaves). A changed row of one of these re-runs the worker fold (op_hash-cached: only what changed is rebuilt)
+    // and replaces only the worker meshes whose shape key changed; host insert meshes stay. Any other type → the full replay.
+    _WORKER_OPS: new Set(['GEOM_CUT', 'GEOM_CUT_MOVE', 'GEOM_CUT_RESIZE', 'GEOM_FILLET', 'GEOM_SHELL', 'GEOM_OFFSET', 'GEOM_FILLET_VARIABLE',
+      'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_ARRAY', 'GEOM_EXTRUDE', 'GEOM_EXTRUDE_POLY', 'GEOM_SWEEP', 'GEOM_LOFT', 'GEOM_REVOLVE', 'GEOM_OPENING']),
+    async _foldIncremental(ops, promoted, opts, seeds) {
+      const now = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0);
+      const t0 = now();
+      const P0 = this._proj, g = this.group();
+      const fallback = (why) => { console.log(TAG + ' §FOLD-INCR-FALLBACK reason=' + why); return null; };
+      if (!P0 || !g || P0.group !== g) return null;                                   // first fold of this group: full (not a fallback)
+      const made = this._foldMadeCount(g);
+      if (made !== P0.n) return fallback('scene-changed-outside-fold made=' + made + ' expected=' + P0.n);   // a fold-made mesh went missing
+      // §LINK-RIDE: the riders of a derived row come from the relation index; if the index changed since the remembered fold (Open's edge
+      // derive, a paste), an UNCHANGED derived row may now move different features → the full replay (rare: open / paste only)
+      if (P0.rel !== this._rideIndex() && ops.some(o => o.op_type === 'GEOM_MOVE' && this._rideGateOpen(typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters))) return fallback('relations-changed');
+      const byId = new Map(ops.map(o => [o.id, o]));
+      const changed = [];
+      for (const o of ops) if (!P0.byId.has(o.id)) changed.push(o);
+      for (const [id, o] of P0.byId) if (!byId.has(id)) changed.push(o);
+      if (changed.length > Math.max(256, ops.length >> 2)) return fallback('large-change n=' + changed.length);   // a new building / big scrub: the full replay is cheaper
+      // §RELOAD-FOLD (§6.2 item 3): an insert refused for a missing real mesh whose mesh has registered since → the full replay (else a load fold
+      // short of geometry, followed by the Open's seed fold with an unchanged log, would keep the empty scene)
+      if (P0.refused && P0.refused.size) {
+        const L = window.Bonsai.library; let arrived = 0;
+        for (const h of P0.refused.values()) if (L && L.hasRealGeometry && L.hasRealGeometry(h)) arrived++;
+        if (arrived) return fallback('geometry-arrived n=' + arrived + ' of ' + P0.refused.size);
+      }
+      const touched = new Set(); let worker = false;
+      for (const o of changed) {
+        const fs = this._touchHost(o);
+        if (fs != null) { fs.forEach(f => touched.add(f)); continue; }
+        if (this._WORKER_OPS.has(o.op_type)) { worker = true; continue; }
+        return fallback('op=' + o.op_type + ' id=' + o.id);
+      }
+      // a promotion flip (first cut on an insert / its undo) moves the feature between the paths: re-derive it on both sides
+      const flips = [...promoted].filter(f => !P0.promoted.has(f)).concat([...P0.promoted].filter(f => !promoted.has(f)));
+      if (flips.length) { worker = true; flips.forEach(f => touched.add(f)); }
+      const hostFids = [];
+      for (const f of touched) {
+        const op = byId.get(f) || P0.byId.get(f);
+        if (op && op.op_type === 'GEOM_INSERT') { hostFids.push(f); if (promoted.has(f) || P0.promoted.has(f)) worker = true; }
+        else worker = true;                                                           // a leaf solid / array clone / unknown fid: the worker owns it
+      }
+      // everything async happens BEFORE the scene is touched; if another fold applied meanwhile, this diff is stale → full replay
+      let d = null;
+      if (worker) {
+        const kernelOps = this._kernelOps(ops);
+        d = (kernelOps.length || seeds.hasSeed) ? await this._foldChain(kernelOps, seeds.hasSeed ? seeds.seedBoxes : undefined, seeds.hasLayerSeed ? seeds.seedLayers : undefined) : { meshes: [] };
+        if (this._proj !== P0 || this.group() !== g) return fallback('another-fold-applied-during-worker-fold');
+      }
+      // ── apply (synchronous from here) ──
+      let removed = 0, foreign = 0;
+      for (let i = g.children.length - 1; i >= 0; i--) {                              // outside-fold children (optimistic leaf append): the full replay clears them
+        const o = g.children[i]; if (o.userData && o.userData.foldMade) continue;
+        g.remove(o); this._disposeMesh(o); foreign++;
+        const f = o.userData && o.userData.featureId; if (f != null && this._byFid && this._byFid.get(f) === o) this._byFid.delete(f);
+      }
+      const replaced = new Set();
+      let wKept = 0, wNew = 0, wGone = 0;
+      if (d) {
+        const next = new Map(); for (const md of (d.meshes || [])) next.set(md.featureId, md);
+        for (let i = g.children.length - 1; i >= 0; i--) {
+          const o = g.children[i]; if (!o.userData || o.userData.foldMade !== 'worker') continue;
+          const f = o.userData.featureId, md = next.get(f);
+          if (md && md.hash != null && md.hash === o.userData.wHash && o.userData.wColor === (md.color != null ? md.color : opts.color)) { next.delete(f); wKept++; continue; }
+          g.remove(o); removed += this._disposeMesh(o); replaced.add(f); if (!md) wGone++;
+          if (this._byFid && this._byFid.get(f) === o) this._byFid.delete(f);
+        }
+        for (const md of next.values()) { const m = this._workerMesh(md, opts); g.add(m); this._fidNote(m); replaced.add(md.featureId); wNew++; }
+      }
+      let rebuilt = 0;
+      const refused = new Map(P0.refused || []);   // §RELOAD-FOLD: still refused, minus what is re-derived below
+      for (const f of refused.keys()) if (!byId.has(f)) refused.delete(f);
+      const { moveBy, gridBy } = hostFids.length ? this._netMaps(ops) : { moveBy: null, gridBy: null };
+      for (const f of hostFids) {
+        const old = this.meshFor(f);
+        if (old && old.userData.foldMade === 'host') { g.remove(old); removed += this._disposeMesh(old); if (this._byFid) this._byFid.delete(f); }
+        const op = byId.get(f);
+        if (!op || promoted.has(f) || !window.Bonsai.library) continue;                 // no longer active (undone / deleted), or now the worker's
+        try {
+          refused.delete(f);
+          const md = this._foldInsertNoting(op, moveBy.get(f), gridBy.get(f), refused);
+          const m = this._hostMesh(md, opts);
+          g.add(m); if (this._byFid) this._byFid.delete(f); this._fidNote(m); rebuilt++; replaced.add(f);
+        } catch (e) { console.warn(TAG + ' insert fold fail ' + e); }
+      }
+      let solidsN = 0, totalTris = 0, anchorN = 0;
+      for (const m of g.children) { if (!m.isMesh) continue; if (m.userData.anchor) { anchorN++; continue; } solidsN++; totalTris += m.userData.tris || 0; }
+      this._proj = { byId, promoted: new Set(promoted), group: g, n: this._foldMadeCount(g), rel: this._rideIndex(), refused };
+      if (d) this._lastRegenStats = d.stats || null;
+      const ms = now() - t0;
+      console.log(TAG + ' §FOLD-INCR changed=' + changed.length + ' touched=' + touched.size + ' rebuilt=' + rebuilt + ' removed=' + removed +
+        ' kept=' + (solidsN + anchorN - rebuilt - wNew) + ' ms=' + Math.round(ms) +
+        (d ? ' worker=1 wNew=' + wNew + ' wKept=' + wKept + ' wGone=' + wGone + (flips.length ? ' flips=' + flips.length : '') + (foreign ? ' outsideFold=' + foreign : '') + this._regenStr(d.stats) : ''));
+      console.log(TAG + ' chain ops=' + ops.length + ' solids=' + solidsN + ' tris=' + totalTris + ' ms=' + Math.round(ms) + ' inScene=true incremental=1' +
+        (anchorN ? ' §ANCHOR invisible-anchors=' + anchorN + ' (excluded from solids/tris)' : ''));
+      if (window.A && typeof A.requestRender === 'function') A.requestRender();
+      try { window.dispatchEvent(new CustomEvent('bonsai:refold', { detail: { solids: solidsN, fids: [...new Set([...touched, ...replaced])] } })); } catch (e) { }
+      return { solids: solidsN, triangleCount: totalTris, meshes: [], incremental: true, touched: [...touched] };
+    },
+
+    // §FOLD-DISPOSE (SPEC_INCREMENTAL_FOLD.md §3.5 F0a): free a mesh the fold removed — its geometry (GPU buffers) and every material it owns
+    // (flagged bonsaiOwned at build; a borrowed shared material, e.g. a temporary tint, is left alone). Returns 1 when a mesh was freed.
+    _disposeMesh(o) {
+      if (!o || !o.isMesh) return 0;
+      if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach(m => { if (m && m.userData && m.userData.bonsaiOwned && m.dispose) m.dispose(); });
+      return 1;
+    },
+
     // INCREMENTAL REGEN CACHE control: drop the worker's op_hash-keyed shape/mesh cache (a new/cleared model).
     clearKernelCache() {
+      this._proj = null;   // §FOLD-INCR: a new/cleared model — the next fold is a full one
       if (!this._worker) return Promise.resolve();   // no worker yet → nothing cached
       const id = ++this._seq;
       return new Promise((resolve) => { this._pending.set(id, { resolve, reject: resolve }); this._worker.postMessage({ id, clearCache: true }); });
@@ -459,6 +725,7 @@
       geo.computeBoundingBox();
       const bb = geo.boundingBox;
       const mat = new THREE.MeshStandardMaterial({ color: opts.color != null ? opts.color : 0x9fb4c8, metalness: 0.1, roughness: 0.85, side: THREE.DoubleSide });
+      mat.userData.bonsaiOwned = true;   // §FOLD-DISPOSE
       const mesh = new THREE.Mesh(geo, mat);
       mesh.name = opts.name || ('bonsai:' + (opts.featureId != null ? opts.featureId : op.op_type));
       mesh.userData.bonsaiOp = op;

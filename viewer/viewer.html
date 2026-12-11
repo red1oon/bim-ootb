@@ -85,7 +85,7 @@
 <link rel="preload" as="script" href="rule_checklist.js?v=f5bf36b2" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="rule_findings_film.js?v=a25e61cc" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="excel.js?v=5262ce12" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="bcf_export.js?v=5dac665b" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="bcf_export.js?v=083e88f5" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="../modeller/lod/lod_reader.js?v=1deebe60" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="../modeller/lod/lod_ifc.js?v=fe98c608" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="ifc_export_shared.js?v=867f3dee" media="(min-device-width: 1024px)">
@@ -687,6 +687,8 @@ html.bim-embedded, html.bim-embedded body { background: #0b0b0b; }
     <button id="issues-get-team" style="display:none">&#128229; <span data-trl="ui_get_team">Get from team</span></button>
     <button id="issues-export-excel" onclick="exportIssuesExcel();event.stopPropagation()">&#128196; <span data-trl="ui_export_excel">Export Excel</span></button>
     <button id="issues-export-bcf" onclick="exportIssuesBcf();event.stopPropagation()">&#128230; <span data-trl="ui_export_bcf">Export BCF</span></button>
+    <button id="issues-import-bcf" onclick="document.getElementById('issues-import-bcf-file').click();event.stopPropagation()">&#128229; <span data-trl="ui_import_bcf">Import BCF</span></button>
+    <input id="issues-import-bcf-file" type="file" accept=".bcf,.bcfzip" multiple style="display:none" onchange="importIssuesBcf(this)">
     <button onclick="clearAllIssues();event.stopPropagation()" style="background:#663333;border-color:#884444">&#128465; <span data-trl="ui_clear_all">Clear All</span></button>
   </div>
   <div id="issues-list"></div>
@@ -1007,7 +1009,7 @@ var _DESK = [
   ['clash_film.js?v=c5523506'],
   ['structural_sanity.js?v=9079d6ba', 'egress_sanity.js?v=f54270bd'],
   ['rule_report.js?v=a49a2d0f', 'rule_checklist.js?v=f5bf36b2', 'rule_findings_film.js?v=a25e61cc'],
-  ['excel.js?v=5262ce12', 'bcf_export.js?v=5dac665b'],
+  ['excel.js?v=5262ce12', 'bcf_export.js?v=083e88f5'],
   ['../modeller/lod/lod_reader.js?v=1deebe60', '../modeller/lod/lod_ifc.js?v=fe98c608', 'ifc_export_shared.js?v=867f3dee', 'export_menu.js?v=11f45aa3'],
   ['whatif.js?v=cc6ce268', 'whatif_panel.js?v=5f20011f'],
   ['import_db_builder.js?v=3ab79df6'],
@@ -1063,11 +1065,11 @@ function _desk(i) {
 <script src="scene.js?v=3952105d" onerror="console.warn('§LOAD_FAIL scene.js')"></script>
 <script src="panel_nav.js?v=4d42aec1" onerror="console.warn('§LOAD_FAIL panel_nav.js')"></script>
 <script src="helpers.js?v=c7b8e932" onerror="console.warn('§LOAD_FAIL helpers.js')"></script>
-<script src="silhouette_refine.js?v=aec1c5ed" onerror="console.warn('§LOAD_FAIL silhouette_refine.js')"></script>
+<script src="silhouette_refine.js?v=b2d62a5f" onerror="console.warn('§LOAD_FAIL silhouette_refine.js')"></script>
 <script>_desk(4)</script>
 <script src="surface_r10.js?v=0dced81c" onerror="console.warn('§LOAD_FAIL surface_r10.js — §SURFACE_R10 opening split disabled')"></script>
-<script src="dup_shell.js?v=d97e4e98" onerror="console.warn('§LOAD_FAIL dup_shell.js')"></script>
-<script src="streaming.js?v=619865a2" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
+<script src="dup_shell.js?v=b89ae7b9" onerror="console.warn('§LOAD_FAIL dup_shell.js')"></script>
+<script src="streaming.js?v=637ee0ec" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
 <script src="dlod.js?v=55a1c81e" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
 <script src="lod400_upgrade.js?v=6f9d8745" onerror="console.warn('§LOAD_FAIL lod400_upgrade.js')"></script>
 <script src="panels.js?v=895e17e9" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
@@ -1112,7 +1114,7 @@ function _desk(i) {
 <script src="measure.js?v=9d7700c8" onerror="console.warn('§LOAD_FAIL measure.js')"></script>
 <script src="sitecam.js?v=b79da4cd" onerror="console.warn('§LOAD_FAIL sitecam.js')"></script>
 <script src="share.js?v=49f59838" onerror="console.warn('§LOAD_FAIL share.js')"></script>
-<script src="issues.js?v=e8afb189" onerror="console.warn('§LOAD_FAIL issues.js')"></script>
+<script src="issues.js?v=8547f62d" onerror="console.warn('§LOAD_FAIL issues.js')"></script>
 <script>_desk(14)</script>
 <!-- IFC export (prompts/VIEWER_IFC_EXPORT_BY_DISCIPLINE.md (b)): the Modeller's proven writer + reader (modeller/lod, UMD, no DOM) and the adapter that feeds them the open building -->
 <script>_desk(15)</script>
@@ -1167,7 +1169,7 @@ function _desk(i) {
 <!-- ABOUT_BOX_CONSOLIDATE.md — the ONE shared About/DIY modal (the command-palette corner download triangle → AboutDIY.open; the Help pill keeps the shortcuts palette). Self-contained
      (embeds its own Lucide glyphs) — does NOT load erp/icons.js, which would clobber the viewer's own window.ICONS. -->
 <script src="../common/about_diy.js?v=8a736d7e" onerror="console.warn('[AboutDIY] about_diy.js skipped')"></script>
-<script src="universal_history.js?v=3bb58fb5" onerror="console.warn('[UniversalHistory] universal_history.js skipped')"></script>
+<script src="universal_history.js?v=d7641878" onerror="console.warn('[UniversalHistory] universal_history.js skipped')"></script>
 <script src="bom_extract.js?v=db87433f" onerror="console.warn('[BOMExtract] bom_extract.js skipped')"></script>
 <script src="verb_expand.js?v=0533cf14" onerror="console.warn('[VerbExpand] verb_expand.js skipped')"></script>
 <script src="bom_walker.js?v=5237c605" onerror="console.warn('[BOMWalker] bom_walker.js skipped')"></script>
@@ -1285,7 +1287,7 @@ function _desk(i) {
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): the viewer joins the shared cross-surface context
      as surface 'viewer' — selection/timeline/identity over the one signed op-log. Opt-in (toggle / ?connect=1). -->
 <script src="connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
-<script src="main.js?v=73227f51"></script>
+<script src="main.js?v=0e639864"></script>
 <!-- §S8 EDIT→Δ (TM_4D5D_VARIANCE_LANE §S8): ONE pure Δ function + the Viewer's Connect 'identity' subscriber (P3). -->
 <script src="edit_delta.js?v=f11b4da1" onerror="console.warn('§LOAD_FAIL edit_delta.js')"></script>
 <script src="edit_delta_viewer.js?v=0fb6e19f" onerror="console.warn('§LOAD_FAIL edit_delta_viewer.js')"></script>

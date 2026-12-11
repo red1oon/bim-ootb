@@ -81,6 +81,66 @@ function setupStreaming(A) {
     }
     return n;
   }
+  // §MEP_SMOOTH_FAST: the per-geometry smoothing as ONE pure function (pos, nor, idx: BufferAttributes; spans: [[start,count]]),
+  // so a witness can run it against the previous loop outside the browser. Returns { wrote, kept }.
+  A._mepSmoothSpans = function(pos, nor, idx, spans, cosCrease) {
+      var acc = new Map(), i, a, b, c, kept = 0;
+      // §MEP_SMOOTH_PERF — was a 3-part STRING key built per vertex: on Hospital that is ~75M string
+      // concatenations and the bulk of the 18.7 s. Now a single number. Positions are quantised to
+      // 0.1 mm exactly as before (1e4), then folded into one integer; the multipliers are the
+      // standard large primes used for spatial hashing, and the value is kept inside the safe
+      // integer range so it can key a Map without allocating.
+      // A hash CAN collide, unlike the string it replaces. The consequence is bounded and local:
+      // two genuinely separate vertices would average their normals, shading one vertex slightly
+      // wrong on one element — it cannot move geometry, cross the class gate, or affect a
+      // non-curve surface. G-MEP-2 still measures the real output either way.
+      // §MEP_SMOOTH_FAST (2026-12-11; CPU profile: this pass 3.4 s of a Hospital load, mostly BufferAttribute accessor calls):
+      // positions and index read straight from their typed arrays (a plain copy first if ever interleaved/normalised — the
+      // same values getX returned), one key per vertex computed once and reused by pass 2, no per-triangle array.
+      // Same keys, same summation order, same writes (normals still through getX/setXYZ: §NORM16-safe).
+      var pa = (pos.isInterleavedBufferAttribute || pos.normalized) ? (function () { var c2 = new Float32Array(pos.count * 3);
+        for (var q = 0; q < pos.count; q++) { c2[3 * q] = pos.getX(q); c2[3 * q + 1] = pos.getY(q); c2[3 * q + 2] = pos.getZ(q); } return c2; })() : pos.array;
+      var ia = idx.array, kOf = new Float64Array(pos.count), kHas = new Uint8Array(pos.count);
+      function key(i2) {
+        if (kHas[i2]) return kOf[i2];
+        var qx = Math.round(pa[3 * i2] * 1e4);
+        var qy = Math.round(pa[3 * i2 + 1] * 1e4);
+        var qz = Math.round(pa[3 * i2 + 2] * 1e4);
+        var kv = ((qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791)) >>> 0;
+        kHas[i2] = 1; kOf[i2] = kv; return kv;
+      }
+      function accum(vk, nx, ny, nz) {
+        var e = acc.get(vk);
+        if (!e) { e = [0, 0, 0]; acc.set(vk, e); }
+        e[0] += nx; e[1] += ny; e[2] += nz;   // unnormalised = area weighted, the standard rule
+      }
+      // pass 1 — accumulate area-weighted face normals per shared POSITION
+      for (var s2 = 0; s2 < spans.length; s2++) {
+        for (i = spans[s2][0]; i + 2 < spans[s2][0] + spans[s2][1]; i += 3) {
+          a = ia[i]; b = ia[i + 1]; c = ia[i + 2];
+          var ax = pa[3 * a], ay = pa[3 * a + 1], az = pa[3 * a + 2];
+          var e1x = pa[3 * b] - ax, e1y = pa[3 * b + 1] - ay, e1z = pa[3 * b + 2] - az;
+          var e2x = pa[3 * c] - ax, e2y = pa[3 * c + 1] - ay, e2z = pa[3 * c + 2] - az;
+          var nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+          accum(key(a), nx, ny, nz); accum(key(b), nx, ny, nz); accum(key(c), nx, ny, nz);
+        }
+      }
+      // pass 2 — write back, crease-limited
+      var wrote = 0;
+      for (var s3 = 0; s3 < spans.length; s3++) {
+        for (i = spans[s3][0]; i < spans[s3][0] + spans[s3][1]; i++) {
+          var vi = ia[i];
+          var e2 = acc.get(key(vi)); if (!e2) continue;
+          var L = Math.sqrt(e2[0] * e2[0] + e2[1] * e2[1] + e2[2] * e2[2]);
+          if (!(L > 1e-12)) continue;
+          var sx = e2[0] / L, sy = e2[1] / L, sz = e2[2] / L;
+          var ox = nor.getX(vi), oy = nor.getY(vi), oz = nor.getZ(vi);
+          if (sx * ox + sy * oy + sz * oz < cosCrease) { kept++; continue; }  // hard edge
+          nor.setXYZ(vi, sx, sy, sz); wrote++;
+        }
+      }
+      return { wrote: wrote, kept: kept };
+  };
   A.mepSmoothNormals = function() {
     if (!A.scene) return null;
     var t0 = performance.now(), cosCrease = Math.cos(CREASE_DEG * Math.PI / 180);
@@ -166,53 +226,7 @@ function setupStreaming(A) {
         }
       }
       if (!spans.length) return;
-      var acc = new Map(), k, i, a, b, c;
-      // §MEP_SMOOTH_PERF — was a 3-part STRING key built per vertex: on Hospital that is ~75M string
-      // concatenations and the bulk of the 18.7 s. Now a single number. Positions are quantised to
-      // 0.1 mm exactly as before (1e4), then folded into one integer; the multipliers are the
-      // standard large primes used for spatial hashing, and the value is kept inside the safe
-      // integer range so it can key a Map without allocating.
-      // A hash CAN collide, unlike the string it replaces. The consequence is bounded and local:
-      // two genuinely separate vertices would average their normals, shading one vertex slightly
-      // wrong on one element — it cannot move geometry, cross the class gate, or affect a
-      // non-curve surface. G-MEP-2 still measures the real output either way.
-      function key(i2) {
-        var qx = Math.round(pos.getX(i2) * 1e4);
-        var qy = Math.round(pos.getY(i2) * 1e4);
-        var qz = Math.round(pos.getZ(i2) * 1e4);
-        return ((qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791)) >>> 0;
-      }
-      // pass 1 — accumulate area-weighted face normals per shared POSITION
-      for (var s2 = 0; s2 < spans.length; s2++) {
-        for (i = spans[s2][0]; i + 2 < spans[s2][0] + spans[s2][1]; i += 3) {
-          a = idx.getX(i); b = idx.getX(i + 1); c = idx.getX(i + 2);
-          var ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a);
-          var e1x = pos.getX(b) - ax, e1y = pos.getY(b) - ay, e1z = pos.getZ(b) - az;
-          var e2x = pos.getX(c) - ax, e2y = pos.getY(c) - ay, e2z = pos.getZ(c) - az;
-          var nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-          var tri = [a, b, c];
-          for (var t2 = 0; t2 < 3; t2++) {
-            k = key(tri[t2]);
-            var e = acc.get(k);
-            if (!e) { e = [0, 0, 0]; acc.set(k, e); }
-            e[0] += nx; e[1] += ny; e[2] += nz;   // unnormalised = area weighted, the standard rule
-          }
-        }
-      }
-      // pass 2 — write back, crease-limited
-      var wrote = 0;
-      for (var s3 = 0; s3 < spans.length; s3++) {
-        for (i = spans[s3][0]; i < spans[s3][0] + spans[s3][1]; i++) {
-          var vi = idx.getX(i);
-          var e2 = acc.get(key(vi)); if (!e2) continue;
-          var L = Math.sqrt(e2[0] * e2[0] + e2[1] * e2[1] + e2[2] * e2[2]);
-          if (!(L > 1e-12)) continue;
-          var sx = e2[0] / L, sy = e2[1] / L, sz = e2[2] / L;
-          var ox = nor.getX(vi), oy = nor.getY(vi), oz = nor.getZ(vi);
-          if (sx * ox + sy * oy + sz * oz < cosCrease) { vertsKeptHard++; continue; }  // hard edge
-          nor.setXYZ(vi, sx, sy, sz); wrote++;
-        }
-      }
+      var _ms = A._mepSmoothSpans(pos, nor, idx, spans, cosCrease), wrote = _ms.wrote; vertsKeptHard += _ms.kept;
       if (wrote) {
         vertsSmoothed += wrote; rangesTouched += spans.length; geomsTouched++;
         nor.needsUpdate = true;
@@ -2473,7 +2487,7 @@ function setupStreaming(A) {
     return out;
   };
 
-  A.streamTick = function() {
+  A._streamStep = function(stepSize) {
     // §S260: Range mode uses async _rangeDb — libDb may be null, that's OK
     // _streamPaused = async geometry fetch in progress, skip this tick
     if (A._streamPaused) return;
@@ -2509,6 +2523,7 @@ function setupStreaming(A) {
         if (A._colourTruthRollup) A._colourTruthRollup();  // §PLACEHOLDER_COLOUR (Z21) + §PORCELAIN (Z20) rollup
         try { A._mcRelease('stream_end'); } catch (e) { console.warn('§MC_RELEASE_ERR ' + (e && e.message || e)); }  // WI-1 P2 W-MC-FREE
         if (A._norm16) console.log('§NORM16 phone=' + !!(window._caps && window._caps.phone) + ' converted=' + A._norm16Stat.converted + ' savedMB=' + (A._norm16Stat.bytesSaved / 1048576).toFixed(1));
+        try { A._streamBudgetLog(); } catch (e) { console.warn('§STREAM_BUDGET_ERR ' + (e && e.message || e)); }  // WI-8 D2 W-STREAM-BUDGET
         try { A.memLedger('stream_end'); } catch (e) { console.warn('§MEM_LEDGER_ERR ' + (e && e.message || e)); }  // WI-0 W-LEDGER
         // §RED_GREY_MYSTERY: DISABLED for now — the repair itself is verified correct (patches the
         // broken normal data, confirmed by direct readback) but does NOT change the rendered
@@ -2643,7 +2658,13 @@ function setupStreaming(A) {
 
     // ── Phase 1: collect elements, fetch geometry ──
     // §S260b: First batch smaller (500) for fast first paint, then ramp up to 2000
-    var _batchSize = A._bboxCleared ? 2000 : 500;
+    // §STREAM_BUDGET (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D2, W-STREAM-BUDGET): after the first flush the batch
+    // is sized to a time budget, not a fixed 2,000 (Hospital measured ~230 ms of work per streaming frame at 2,000).
+    var _batchSize = A._bboxCleared ? (stepSize || 2000) : 500;
+    // §STREAM_BUDGET: a step never crosses the next flush point, so WHICH elements share a flush (= instanced vs batched
+    // routing) is fixed by the queue alone, never by step size or frame timing. Points = 500, then every STREAM_FLUSH_EVERY.
+    var _nextFlush = (A._lastFlushIdx || 0) + (A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500);
+    if (_nextFlush > A.streamIdx) _batchSize = Math.min(_batchSize, _nextFlush - A.streamIdx);
     const batch = Math.min(_batchSize, A.streamQueue.length - A.streamIdx);
     const hashesNeeded = new Set();
 
@@ -2757,11 +2778,13 @@ function setupStreaming(A) {
       if (fetched > 0) {
         if (!A._normalsPrecomputed) A._normalsPrecomputed = 0;
         if (!A._normalsComputed) A._normalsComputed = 0;
-        const bvhCount = window._bvhReady ? Object.values(A.meshCache).filter(g => g && g.boundsTree).length : 0;
         // §S276: log first, every 50K, and final only — suppress intermediate spam
         var _cacheSize = Object.keys(A.meshCache).length;
-        if (_cacheSize <= fetched || _cacheSize % 50000 < fetched || A.streamIdx >= A.streamQueue.length - 1)
+        if (_cacheSize <= fetched || _cacheSize % 50000 < fetched || A.streamIdx >= A.streamQueue.length - 1) {
+          // §STREAM_BUDGET: counted only when logged (was an O(cache) pass on every step)
+          const bvhCount = window._bvhReady ? Object.values(A.meshCache).filter(g => g && g.boundsTree).length : 0;
           console.log(`[S231] §BLOB_FETCH new=${fetched} total_cached=${_cacheSize} normals_pre=${A._normalsPrecomputed} normals_cpu=${A._normalsComputed} bvh=${bvhCount}`);
+        }
       }
       if (fetched === 0 && hashesNeeded.size > 0) {
         console.warn(`[S231] §BLOB_MISS hashes=${hashesNeeded.size} — no geometry found in library`);
@@ -2797,14 +2820,10 @@ function setupStreaming(A) {
     // §S262: Progressive flush runs on ALL paths (incl. DLOD) — instanced meshes appear
     // while streaming. DLOD bbox BatchedMesh is still flushed once at end.
     if (A._lastFlushIdx === undefined) A._lastFlushIdx = 0;
-    var _flushAt = A._bboxCleared ? 5000 : 500;
+    var _flushAt = A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500;
     if (A.streamIdx - A._lastFlushIdx >= _flushAt && A.streamIdx < A.streamQueue.length) {
-      A._flushInstanced();
-      if (!A._bboxCleared) A._bboxCleared = true;  // §S260c: switch to 5000 after first flush
-      A._lastFlushIdx = A.streamIdx;
-      // §S276: log first flush + every 50K only — suppress intermediate spam
-      if (A.streamIdx <= _flushAt + 1 || A.streamIdx % 50000 < _flushAt)
-        console.log(`[S260] §PROGRESSIVE_FLUSH at=${A.streamIdx}/${A.streamQueue.length} drawCalls=${A.scene.children.length}`);
+      // §FLUSH_OWN_FRAME (WI-8 D3): with a budget the flush waits for the next frame and runs there alone
+      if (A._sb && A._sb.budget) A._flushDue = true; else A._progressiveFlush();
     }
 
     // §S280: Streaming progress in status bar (HUD hidden)
@@ -2813,6 +2832,68 @@ function setupStreaming(A) {
     // Legacy HUD writes (hidden but referenced by tests)
     var _sStr = document.getElementById('s-streamed');
     if (_sStr) _sStr.textContent = A.streamedCount.toLocaleString();
+  };
+
+  // §STREAM_BUDGET (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D2, W-STREAM-BUDGET). One animation frame of streaming:
+  // small fixed steps until the frame's budget of work is spent (Hospital measured ~230 ms of work per frame at a fixed 2,000).
+  // A flush ends the frame (it is its own spike). ?streamBudget=0 = the old one step of 2,000 a frame.
+  // STREAM_FLUSH_EVERY = 6,000: the old rule (flush when ≥ 5,000 since the last, in 2,000 steps after a first flush at 500) ALWAYS
+  // landed every 6,000 — kept exactly, so routing is identical to before at any budget.
+  A.STREAM_FLUSH_EVERY = 6000;
+  A.STREAM_STEP = 250;
+  // The progressive flush (moved out of _streamStep unchanged). Its own cost goes to §STREAM_BUDGET flushMs.
+  A._progressiveFlush = function() {
+    var _flushAt = A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500, _f0 = performance.now();
+    A._flushInstanced();
+    A._sbLastFlushMs = performance.now() - _f0;
+    if (A._sb) A._sb.flushOwn.push(A._sbLastFlushMs);
+    if (!A._bboxCleared) A._bboxCleared = true;  // §S260c: switch to STREAM_FLUSH_EVERY after first flush
+    A._lastFlushIdx = A.streamIdx;
+    // §S276: log first flush + every 50K only — suppress intermediate spam
+    if (A.streamIdx <= _flushAt + 1 || A.streamIdx % 50000 < _flushAt)
+      console.log(`[S260] §PROGRESSIVE_FLUSH at=${A.streamIdx}/${A.streamQueue.length} drawCalls=${A.scene.children.length}`);
+  };
+  A.streamTick = function() {
+    if (!A.streaming || A._streamPaused) return A._streamStep(2000);
+    if (A.streamIdx === 0 || !A._sb) { A._sb = { t0: performance.now(), budget: A._streamBudgetMs(), work: [], batches: [], flush: [], flushOwn: [] }; A._flushDue = false; }
+    var sb = A._sb, t0 = performance.now(), n0 = A.streamIdx, steps = 0;
+    A._sbLastFlushMs = 0;
+    // §FLUSH_OWN_FRAME (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D3): a due flush is this frame's only work
+    // (Hospital: the flush 63–108 ms, but the frame that flushed was up to 328 ms with the steps before it).
+    if (A._flushDue) { A._flushDue = false; A._progressiveFlush(); sb.flush.push(performance.now() - t0); return; }
+    if (!sb.budget) A._streamStep(2000);
+    else {
+      // at least one step; then another only if the last step's cost says it still fits in the budget
+      var s0, last = 0;
+      do { s0 = performance.now(); A._streamStep(A.STREAM_STEP); steps++; last = performance.now() - s0; }
+      while (A.streaming && !A._streamPaused && A.streamIdx < A.streamQueue.length && !A._sbLastFlushMs && !A._flushDue && performance.now() - t0 + last <= sb.budget);
+    }
+    A._streamBudgetRecord(A.streamIdx - n0, performance.now() - t0, A._sbLastFlushMs);
+  };
+
+  // §STREAM_BUDGET — budget in ms of stream work per frame (paint excluded). ?streamBudget=0 = the old fixed 2,000 batch.
+  A._streamBudgetMs = function() {
+    var q = new URLSearchParams(location.search).get('streamBudget');
+    var v = q == null || q === '' ? 50 : Number(q);
+    return isFinite(v) && v >= 0 ? v : 50;
+  };
+  // One frame done. A frame that flushed is reported apart (its spike is the flush's, WI-8 D3).
+  A._streamBudgetRecord = function(n, tickMs, flushMs) {
+    var sb = A._sb; if (!sb || !n) return;
+    if (flushMs) sb.flush.push(tickMs); else { sb.work.push(tickMs); sb.batches.push(n); }
+  };
+  // Stream end: the shipped witness line. tickMs = work ticks without a flush (flush frames are reported apart).
+  A._streamBudgetLog = function() {
+    var sb = A._sb; if (!sb) return;
+    var q = function(a, f) { if (!a.length) return 0; var s = a.slice().sort(function(x, y) { return x - y; }); return s[Math.min(s.length - 1, Math.floor(f * s.length))]; };
+    var sum = function(a) { return a.reduce(function(x, y) { return x + y; }, 0); };
+    console.log('§STREAM_BUDGET budgetMs=' + sb.budget + ' frames=' + (sb.work.length + sb.flush.length) + ' workFrames=' + sb.work.length +
+      ' elements=' + A.streamedCount + ' batch p50=' + q(sb.batches, 0.5) +
+      ' step=' + A.STREAM_STEP + ' tickMs p50=' + q(sb.work, 0.5).toFixed(1) + ' p90=' + q(sb.work, 0.9).toFixed(1) + ' max=' + Math.max.apply(null, sb.work.concat([0])).toFixed(1) +
+      ' flushFrameMs sum=' + sum(sb.flush).toFixed(0) + ' max=' + Math.max.apply(null, sb.flush.concat([0])).toFixed(1) + ' n=' + sb.flush.length +
+      ' flushMs max=' + Math.max.apply(null, sb.flushOwn.concat([0])).toFixed(1) +
+      ' streamMs=' + (performance.now() - sb.t0).toFixed(0) + (sb.work.length < 10 ? ' INCONCLUSIVE(<10 work frames)' : ''));
+    A._sb = null;
   };
 
   // ── S231+S232+S260: Flush pending → BatchedMesh (desktop single) or InstancedMesh (2+) or MergedMesh (mobile) ──
@@ -3730,6 +3811,12 @@ function setupStreaming(A) {
     // §TM_STREAM_RESWEEP: newly-flushed geometry defaults to visible — if Time Machine is
     // active, sweep it against the current cursor (no-op when TM isn't active).
     if (window.tmResweep) window.tmResweep();
+    // §STREAM_END_ONCE (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D1, W-STREAM-END-ONCE): this function is ALSO the
+    // progressive flush (every 5,000 elements), so the stream-end work below ran on every flush: two LIKE scans per flush for a
+    // building with no billboard, and §PHOTO_PREWARM armed at 500 elements — its idle timeout then fired MID-STREAM, froze one
+    // frame for seconds and smoothed only the MEP streamed so far (Hospital geoms=1573 vs 1979 on two runs). Final flush only.
+    if (A.streamIdx < A.streamQueue.length) return;
+    console.log('§STREAM_END_ONCE at=' + A.streamIdx + '/' + A.streamQueue.length + ' streamed=' + A.streamedCount);
     // §BILLBOARD_ALWAYS: the model is fully streamed here, so any billboard element in the DB can
     // now be read and given its face. Idempotent and a no-op for buildings that have no billboard.
     if (A._billboardAutoBuild) A._billboardAutoBuild();

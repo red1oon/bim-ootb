@@ -72,27 +72,146 @@
     return out;
   }
 
+  // relationIndex(fills, fidByGuid, guidByFid) → the ONE relation index (SPEC_INCREMENTAL_FOLD.md §5.2, step §5.6-1:
+  // the EXTRACTED set only — rel_fills_host rows as read by cross_edges.js, resolved through the §ARC-1 bridge).
+  // Built once per (fills array, its length, bridge objects) and memoised, so every reader of the same inputs asks the
+  // same object (window.Bonsai.relations, ridersFor, the gate's _gateRel). Read-only: it never edits the edges.
+  //   byHostGuid[g] → [fillingFid…] in fills order (the ride: a host matched by its guid, a filling that resolves to a fid)
+  //   pairs        → [{host, child, opening}] every fills row whose host AND filling resolve, in fills order
+  //   hostOf[fid]  → host fid of a filling (the LAST resolved row wins, as _gateRel's loop always did)
+  //   kindOf[fid]  → 'fills-opening' (the §5.3 kind name of a rel_fills_host relation)
+  var _relMemo = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  function relationIndex(fills, fidByGuid, guidByFid) {
+    if (!Array.isArray(fills) || !fidByGuid) return null;
+    var hit = _relMemo && _relMemo.get(fills);
+    if (hit && hit.len === fills.length && hit.fbg === fidByGuid && hit.gbf === guidByFid) return hit.idx;
+    var byHostGuid = {}, pairs = [], hostOf = {}, kindOf = {}, childrenByFid = {};
+    for (var j = 0; j < fills.length; j++) {
+      var e = fills[j];
+      if (!e) continue;
+      var rfid = e.filling_guid != null ? fidByGuid[e.filling_guid] : null;
+      if (rfid != null && e.host_guid != null) (byHostGuid[e.host_guid] = byHostGuid[e.host_guid] || []).push(rfid);
+      var hfid = fidByGuid[e.host_guid];
+      if (hfid != null && rfid != null) {
+        pairs.push({ host: hfid, child: rfid, opening: e.opening_guid != null ? e.opening_guid : null });
+        hostOf[rfid] = hfid; kindOf[rfid] = 'fills-opening';
+        (childrenByFid[hfid] = childrenByFid[hfid] || []).push(rfid);
+      }
+    }
+    var idx = {
+      source: 'extracted', rows: fills.length, byHostGuid: byHostGuid, pairs: pairs, hostOf: hostOf, kindOf: kindOf,
+      // childrenOf(fid): the fillings of the host fid, through ITS guid (the ride's own lookup), deduped, fills order
+      childrenOf: function (fid) {
+        var g = guidByFid ? guidByFid[fid] : null, out = [], seen = {};
+        var list = g != null ? (byHostGuid[g] || []) : (childrenByFid[fid] || []);
+        for (var i = 0; i < list.length; i++) if (!seen[list[i]]) { seen[list[i]] = 1; out.push(list[i]); }
+        return out;
+      }
+    };
+    if (_relMemo) _relMemo.set(fills, { len: fills.length, fbg: fidByGuid, gbf: guidByFid, idx: idx });
+    return idx;
+  }
+
+  // ── link rows (SPEC_INCREMENTAL_FOLD.md §5.3) ────────────────────────────────────────────────────────────────────────────────────────
+  // LINK_KINDS: the kinds a GEOM_LINK row may carry (§5.3: fills-opening first). A row of another kind is refused at commit.
+  var LINK_KINDS = ['fills-opening'];
+  // linkRow(o) → {child, host|null, kind, via, id} for a GEOM_LINK / GEOM_UNLINK row, else null
+  function linkRow(o) {
+    if (!o || (o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK')) return null;
+    var P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || o.params || {});
+    if (P.child == null) return null;
+    return o.op_type === 'GEOM_LINK' ? { child: P.child, host: P.host, kind: P.kind || null, via: P.via != null ? P.via : null, id: o.id }
+      : { child: P.child, host: null, kind: null, via: null, id: o.id };
+  }
+  // linksFrom(ops) → Map child → link state, the rows applied in op order (the latest row for a child wins; an UNLINK leaves host null)
+  function linksFrom(ops) {
+    var m = new Map();
+    for (var i = 0; i < (ops || []).length; i++) { var L = linkRow(ops[i]); if (L) m.set(L.child, L); }
+    return m;
+  }
+  // withLinks(ext, links) → the index with the link rows applied over the extracted one (§5.2: extracted first, link rows over it).
+  // Same reader API as relationIndex (childrenOf, hostOf, kindOf, pairs). A child named by a link row takes its host from that row only
+  // (re-hosted or unlinked); every other child keeps its extracted host. ext may be null (no building edges on this page): links alone.
+  function withLinks(ext, links) {
+    if (!links || !links.size) return ext;
+    var kids = {}, hostOf = {}, kindOf = {}, viaOf = {}, pairs = [];
+    if (ext) {
+      Object.keys(ext.hostOf).forEach(function (c) { if (!links.has(+c)) { hostOf[c] = ext.hostOf[c]; kindOf[c] = ext.kindOf[c]; } });
+      ext.pairs.forEach(function (p) { if (!links.has(p.child)) pairs.push(p); });
+    }
+    links.forEach(function (L) {
+      if (L.host == null) return;
+      hostOf[L.child] = L.host; kindOf[L.child] = L.kind; viaOf[L.child] = L.via;
+      (kids[L.host] = kids[L.host] || []).push(L.child);
+      pairs.push({ host: L.host, child: L.child, opening: null, via: L.via, link: L.id });
+    });
+    return {
+      source: ext ? 'extracted+links' : 'links', rows: ext ? ext.rows : 0, byHostGuid: ext ? ext.byHostGuid : {}, pairs: pairs, hostOf: hostOf, kindOf: kindOf,
+      viaOf: viaOf, links: links, ext: ext,
+      childrenOf: function (fid) {
+        var out = [], seen = {};
+        var a = ext ? ext.childrenOf(fid) : [];
+        for (var i = 0; i < a.length; i++) if (!links.has(a[i]) && !seen[a[i]]) { seen[a[i]] = 1; out.push(a[i]); }
+        var b = kids[fid] || [];
+        for (var j = 0; j < b.length; j++) if (!seen[b[j]]) { seen[b[j]] = 1; out.push(b[j]); }
+        return out;
+      }
+    };
+  }
+  // linkRefusal(idx, child, host, kind, isActive) → null (ok) | reason. §5.3: refused at commit — a kind not in LINK_KINDS, a host that is
+  // not an active feature, a child linked to itself, a link that closes a cycle (the host's own host chain reaches the child).
+  function linkRefusal(idx, child, host, kind, isActive) {
+    if (LINK_KINDS.indexOf(kind) < 0) return 'kind';
+    if (child == null || host == null) return 'missing';
+    if (String(child) === String(host)) return 'self';
+    if (isActive && !isActive(host)) return 'host-not-active';
+    var h = host, seen = {};
+    while (h != null && !seen[h]) {
+      seen[h] = 1;
+      if (String(h) === String(child)) return 'cycle';
+      h = idx && idx.hostOf[h] != null ? idx.hostOf[h] : null;
+    }
+    // a child whose own riders include the host also closes a loop (the host rides the child)
+    if (idx && rideClosure(idx, child).some(function (k) { return String(k) === String(host); })) return 'cycle';
+    return null;
+  }
+
+  // rideClosure(idx, hostFid) → [fid…]: everything that rides the host (SPEC_INCREMENTAL_FOLD.md §5.4 derived ride): its children, then
+  // THEIR children, breadth-first in host order (one hop, then down the chain), each once; the host itself never (a cycle stops here).
+  // The ONE definition used by the commit (which host rows may carry ride:'derived') and by the fold (which features the row moves).
+  function rideClosure(idx, hostFid) {
+    if (!idx || hostFid == null) return [];
+    var out = [], seen = {}, q = [hostFid];
+    seen[hostFid] = 1;
+    for (var i = 0; i < q.length; i++) {
+      var kids = idx.childrenOf(q[i]);
+      for (var j = 0; j < kids.length; j++) { var k = kids[j]; if (seen[k]) continue; seen[k] = 1; out.push(k); q.push(k); }
+    }
+    return out;
+  }
+
   // ridersFor(movedFids, guidByFid, fidByGuid, fills, movedSet?) → [riderFid]
   //   the hosted FILLINGS of the moved HOSTS, deduped, excluding anything already in the moved set. Pure.
   //   guidByFid: featureId → guid (window.__arcGuidByFid)   fidByGuid: guid → featureId (window.__arcFidByGuid)
   //   fills: window.swXEdges.fills rows {host_guid, filling_guid, …}
+  //   A READER of relationIndex (§5.2: one source), not a second scan of the edges.
   function ridersFor(movedFids, guidByFid, fidByGuid, fills, movedSet) {
     var out = [], seen = {};
     if (!Array.isArray(movedFids) || !guidByFid || !fidByGuid || !Array.isArray(fills)) return out;
     movedSet = movedSet || new Set(movedFids);
+    var idx = relationIndex(fills, fidByGuid, guidByFid);
     for (var i = 0; i < movedFids.length; i++) {
       var g = guidByFid[movedFids[i]];
       if (g == null) continue;                                  // a moved synthetic primitive (no guid) → no ride
-      for (var j = 0; j < fills.length; j++) {
-        var e = fills[j];
-        if (e.host_guid === g && e.filling_guid != null) {      // the moved element IS the host → its filling rides
-          var rfid = fidByGuid[e.filling_guid];
-          if (rfid != null && !movedSet.has(rfid) && !seen[rfid]) { seen[rfid] = 1; out.push(rfid); }
-        }
+      var kids = idx.byHostGuid[g] || [];                       // the moved element IS the host → its fillings ride
+      for (var j = 0; j < kids.length; j++) {
+        var rfid = kids[j];
+        if (!movedSet.has(rfid) && !seen[rfid]) { seen[rfid] = 1; out.push(rfid); }
       }
     }
     return out;
   }
 
-  return { ridersFor: ridersFor, stretchRide: stretchRide };
+  return { ridersFor: ridersFor, stretchRide: stretchRide, relationIndex: relationIndex, rideClosure: rideClosure,
+    LINK_KINDS: LINK_KINDS, linkRow: linkRow, linksFrom: linksFrom, withLinks: withLinks, linkRefusal: linkRefusal };
 });

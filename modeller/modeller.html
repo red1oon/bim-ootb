@@ -155,6 +155,7 @@
   <button id="b-extrude" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L12 2L16 6"/><path d="M12 2V22"/></svg><span>Extrude</span></button>
   <button id="b-constrain" disabled style="display:none" title="Constraint intent the solver enforces on the sketch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg><span>Axis</span></button>
   <button id="b-cut" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg><span>Cut</span></button>
+  <button id="b-insopen" disabled title="Copy into wall — place a copy of the selected door/window into a wall you click, cutting its own opening (one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><rect x="9" y="9" width="6" height="11"/><path d="M12 2v4"/></svg><span>Copy into wall</span></button>
   <button id="b-route" disabled title="Sweep a profile along a route (MEP run)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg><span>Route</span></button>
   <button id="b-run" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg><span>Sweep Run</span></button>
   <button id="b-fillet" disabled title="Round a selected solid's picked edges"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 21H7a4 4 0 0 1-4-4V3"/><path d="M21 3a14 14 0 0 0-14 14"/></svg><span>Fillet</span></button>
@@ -224,14 +225,14 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=4ab16113" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=3d2d5267" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=40cc62ca" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
 <script src="../common/lib/sql-wasm.js?v=d2cb6865" onerror="console.warn('§OPLOG LOAD_FAIL sql-wasm.js')"></script>
-<script src="kernel_ops.js?v=6baa3293" onerror="console.warn('§OPLOG LOAD_FAIL kernel_ops.js')"></script>
+<script src="kernel_ops.js?v=ca3b81b3" onerror="console.warn('§OPLOG LOAD_FAIL kernel_ops.js')"></script>
 <!-- Bonsai feature tree: the SIGNED op-log; geometry is a fold over it; history scrubber replays the recipe. -->
-<script src="bonsai_oplog.js?v=3ac2f4db" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
+<script src="bonsai_oplog.js?v=5bb95bd3" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
 <!-- §WORLD-HIST-MODELLER (RESUME_WORLD_HISTORY_DEDUP_RESTORE.md 4-step handoff): the SAME cross-page
      "W" log (common/whole_history.js) the Viewer/iDempiere/Gravity already write to. Loaded BEFORE
      history_bar.js so its internal WholeHistory.record mirror (the BUILDING_OPEN doc-type) has a live
@@ -260,7 +261,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=03ee118f" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=31b00107" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="../common/lib/web-ifc-api-iife.js?v=68415521" onerror="console.warn('§IFC LOAD_FAIL web-ifc-api-iife.js')"></script>
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
@@ -271,8 +272,8 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="bcf_export.js?v=cf4e5acf" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=e11b2b24" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
-<script src="viewer_db_export.js?v=7ee34f12" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
-<script src="dxf_import_ui.js?v=bdd3d51e" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
+<script src="viewer_db_export.js?v=683ce639" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
+<script src="dxf_import_ui.js?v=bcea4116" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
 <script src="bonsai_grid.js?v=e4d92c05" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
 <!-- Grid Kinematics engine (§S270, pure recompose math) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
@@ -288,9 +289,9 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <!-- Real per-element geometry (component_geometries/base_geometries) — read+recentre, no THREE/DOM deps.
      Loaded BEFORE arc_editable.js (its factory takes window.RealGeometry as a dependency). -->
 <script src="real_geometry.js?v=d0fc48a7" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
-<script src="arc_editable.js?v=07dc583f" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
-<script src="sdg_cascade.js?v=4c99b8af" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
-<script src="clipboard.js?v=04d9e7f3" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
+<script src="arc_editable.js?v=bf17fa1b" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
+<script src="sdg_cascade.js?v=a644f2f1" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
+<script src="clipboard.js?v=508a9601" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=b928714d" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
 <script src="dagevu_engine.js?v=7af76f04" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
@@ -313,7 +314,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../viewer/lib/room_walker.js?v=ec1b5507" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
 <script src="str_walker_outliner.js?v=3feae947" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
-<script src="bonsai_library.js?v=3c589c5c" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
+<script src="bonsai_library.js?v=695015b5" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
      identity) over the one signed op-log; surfaces stay separate, only context crosses. Opt-in toggle. -->
 <script src="../viewer/connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
@@ -336,7 +337,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      real_placement_resolver.js (loaded immediately above) as its up-front gate — both load AFTER their
      dependencies, and both are additive: neither modifies the grid, BOM or walker modules. -->
 <script src="bonsai_roommove.js?v=9e9b7753" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
-<script src="bonsai_itemdrag.js?v=8f4a6f20" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
+<script src="bonsai_itemdrag.js?v=feadc963" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
 <!-- RouteWalker (port of RouteWalker.java): routes MEP from real mep_rw.db recipes. rwRouteSegments→rwSweepOps
      bridge the routed runs to signed GEOM_SWEEP ops, so a dropped building's MEP folds into the op-log. -->
 <script src="routewalker.js?v=1ff6b592" onerror="console.warn('§RW LOAD_FAIL routewalker.js')"></script>
@@ -1255,6 +1256,7 @@ function setSelectionIds(ids, primary) {
   _paintSel();
   _propsPanel();   // U1: the Properties panel follows the selection (what the part's IFC carries)
   bCut.disabled = selectedId == null;
+  const bio = document.getElementById('b-insopen'); if (bio) bio.disabled = !_isDoorWin(selectedId);   // §INSERT-WITH-OPENING: a door/window only
   const bd = document.getElementById('b-del'); if (bd) bd.disabled = selectedId == null;   // Delete acts on the selection
   const bmv = document.getElementById('b-move'); if (bmv) bmv.disabled = selectedId == null;   // Move acts on the selection
   window.Bonsai._selId = selectedId;                       // mirror to Outliner so 3D pick highlights its row
@@ -1617,7 +1619,7 @@ window.Bonsai.selectByGuid = (guid) => {
   if (fid != null && !anchor) { const sel = window.Bonsai.select(fid); if (window.Bonsai.frameFeature) window.Bonsai.frameFeature(fid); window.__lastGuidSelect = { guid, fid, sel, via: 'feature' }; return true; }
   const ok = !!window.Bonsai.frameElementByGuid(guid); window.__lastGuidSelect = { guid, fid: null, via: ok ? 'frame' : 'none' }; return ok;
 };
-function inSelectCtx() { return !(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting); }
+function inSelectCtx() { return !(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting || insOpening); }
 // §Q2 (RESUME_MODELLER_POLISH2.md — Witness: W-E2E-INSTPICK): walked fixtures live as InstancedMesh buckets
 // under dwRoot (NOT direct children of g), so the old non-recursive intersect never even raycast them — a
 // canvas click on a walked fixture was a silent miss, instanceId or not. Include the buckets; THREE populates
@@ -1716,7 +1718,7 @@ canvas.addEventListener('pointerdown', (e) => {           // bare (no-shift) pic
 // Composes with the M3 hover-pointer: a mode that owns the cursor WINS; in plain browsing (no mode), hovering an
 // object still shows 'pointer'. One mode is active at a time, but the order is defensive. Pure CSS cursor, no deps.
 function modeCursor() {
-  if (inserting || pasting) return 'copy';      // dropping a new component / a pasted copy onto the grid
+  if (inserting || pasting || insOpening) return 'copy';   // dropping a new component / a pasted copy / a door copy into a wall
   if (sketching || routing) return 'crosshair'; // drawing sketch points / a route
   if (edgePicking) return 'crosshair';          // picking edges to fillet
   if (gridMoving) return 'grab';                // grabbing a gridline to drag
@@ -2567,7 +2569,8 @@ async function _publishCopies(copy, r) {
   const X0 = window.swXEdges || {}; if ((copy.edges || []).length) window.swXEdges = Object.assign({ abuts: [], anchored: [], datums: [], spans: [], aggregates: [] }, X0, { fills: (X0.fills || []).concat(copy.edges) });
   return { ok: true, guids: Object.keys(gbf).length, edges: (copy.edges || []).length };
 }
-const _copyCascade = () => (window.SdgCascade && window.swXEdges && window.swXEdges.fills && window.__arcGuidByFid && window.__arcFidByGuid) ? { ridersFor: window.SdgCascade.ridersFor, guidByFid: window.__arcGuidByFid, fidByGuid: window.__arcFidByGuid, fills: window.swXEdges.fills } : null;
+// pairs/childrenOf: the relation index with its link rows (§5.3), so a copy brings linked fillings too and the paste writes their links
+const _copyCascade = () => { if (!(window.SdgCascade && window.swXEdges && window.swXEdges.fills && window.__arcGuidByFid && window.__arcFidByGuid)) return null; const R = window.Bonsai.relations.index(); return { ridersFor: window.SdgCascade.ridersFor, guidByFid: window.__arcGuidByFid, fidByGuid: window.__arcFidByGuid, fills: window.swXEdges.fills, pairs: R ? R.pairs : null }; };
 const _activeOps = () => { const O = window.Bonsai.oplog, all = O._geomOps(); return all.slice(0, typeof O.cursor === 'number' ? Math.min(O.cursor, all.length) : all.length); };
 const _nextOpId = async () => { const db = await window.Bonsai.oplog._ensureDb(), mr = db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); return (mr.length ? Number(mr[0].values[0][0]) : 0) + 1; };
 window.Bonsai.copyCtx = async () => ({ build: window.Clipboard && window.Clipboard.build, ops: _activeOps(), firstId: await _nextOpId(), cascade: _copyCascade() });   // the bay planner's copier (dxf_import_ui.js addBay)
@@ -2585,6 +2588,55 @@ canvas.addEventListener('pointerdown', async (e) => {
   if (!pasting || e.button !== 0 || e.shiftKey) return;
   const sh = _pasteTarget(e.clientX, e.clientY); if (!sh) return; window.Bonsai.clipboard.cancel(true); await window.Bonsai.clipboard.paste(sh);
 });
+// ── §INSERT-WITH-OPENING (prompts/SPEC_DAGEVU_SLIDE.md §8) — Witness: W-INSERT-OPENING (node), W-E2E-INSERT-OPENING. A copy of the selected
+// authored door/window goes INTO the wall the user clicks, with the source's own opening box cut through it: the planner
+// (bonsai_itemdrag.planInsertWithOpening) returns [GEOM_INSERT, GEOM_CUT] or a named refusal; the two rows commit as ONE gesture (one undo).
+var insOpening = false, _insSrc = null;   // var: hoisted, so inSelectCtx/modeCursor never hit a TDZ before this line runs
+function _isDoorWin(fid) {
+  if (fid == null || !window.Bonsai.oplog || !window.Bonsai.oplog._geomOps) return false;
+  const o = window.Bonsai.oplog._geomOps().find(x => x.id === fid), P = o && o.parameters;
+  return !!(o && o.op_type === 'GEOM_INSERT' && P && (P.ifc_class === 'IfcDoor' || P.ifc_class === 'IfcWindow'));
+}
+const bInsOpen = document.getElementById('b-insopen');
+function enterInsOpen() {
+  if (!_isDoorWin(selectedId)) { setStat('Copy into wall: select a door or window first'); return false; }
+  insOpening = true; _insSrc = selectedId; bInsOpen.classList.add('on'); applyModeCursor();
+  console.log('§INSOPEN armed source=' + _insSrc);
+  setStat('click a wall to place a copy of #' + _insSrc + ' with its opening (Esc cancels)'); return true;
+}
+function exitInsOpen(quiet) {
+  insOpening = false; _insSrc = null; bInsOpen.classList.remove('on'); applyModeCursor();
+  if (!quiet) { console.log('§INSOPEN cancelled (nothing committed)'); setStat('Copy into wall cancelled'); }
+}
+bInsOpen.onclick = () => insOpening ? exitInsOpen() : enterInsOpen();
+async function insOpenAt(targetFid, pick) {
+  const src = _insSrc, firstId = await _nextOpId();
+  const plan = window.Bonsai.itemdrag.planInsertWithOpeningAt(src, targetFid, pick, firstId);
+  if (!plan.ok) {
+    console.log('§INSOPEN REFUSED kind=' + plan.refusal.kind + ' source=' + src + ' target=' + targetFid + ' — ' + plan.refusal.why);
+    setStat('Copy into wall refused: ' + plan.refusal.why); toast('⛔ ' + plan.refusal.why, 'error'); return plan;
+  }
+  // §LINK-ROWS (§5.3): the copy's relation to its new wall is a signed row in the SAME gesture — it rides the wall (and survives a reload)
+  const lk = window.Bonsai.relations.linkOp(firstId, targetFid, 'fills-opening', firstId + 1, { childNew: true });
+  const gops = lk.ok ? plan.ops.concat([lk.op]) : plan.ops;
+  const r = await window.Bonsai.oplog.commitGesture(gops), ids = (r && r.ids) || [];
+  if (ids.length !== gops.length || ids[0] !== firstId) {   // the cut (and the link) name the copy by its predicted id — a mismatch would point them at the wrong row
+    await window.Bonsai.oplog.undo(); console.error('§INSOPEN REFUSED ids ' + JSON.stringify(ids) + ' != [' + firstId + '..' + (firstId + gops.length - 1) + '] — undone');
+    setStat('Copy into wall refused: op ids not contiguous (undone)'); return { ok: false, refusal: { kind: 'ids-not-contiguous' } };
+  }
+  console.log('§INSOPEN commit gid=' + r.gid + ' source=' + src + ' copy=#' + ids[0] + ' cut=#' + ids[1] + (lk.ok ? ' link=#' + ids[2] : ' link=refused(' + lk.why + ')') + ' target=#' + targetFid + ' rot=' + plan.rotDeg +
+    ' centre=' + plan.centre.map(v => v.toFixed(3)).join(',') + ' void=' + JSON.stringify(plan.void) + ' sourceCut=#' + plan.detail.sourceCut + ' verify=' + r.verify);
+  exitInsOpen(true); highlight(null); syncHistory(); audioCue('cut');
+  setStat('placed a copy of #' + src + ' as #' + ids[0] + ' in wall #' + targetFid + ' with its opening (Ctrl+Z undoes both)');
+  return Object.assign({ ids, gid: r.gid }, plan);
+}
+canvas.addEventListener('pointerdown', async (e) => {
+  if (!insOpening || e.button !== 0 || e.shiftKey) return;
+  const hit = pickAt(e.clientX, e.clientY), fid = hit && hit.object && hit.object.userData ? hit.object.userData.featureId : null;
+  if (fid == null) { setStat('Copy into wall: click ON a wall'); return; }
+  await insOpenAt(fid, [hit.point.x, hit.point.y, hit.point.z]);
+});
+window.__insOpenAt = (targetFid, pick) => insOpenAt(targetFid, pick);   // test hook (the node-side twin of a click)
 window.__worldToClient = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera), r = canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, inView: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1 }; };   // test hook (W-CLIPBOARD-KEYS)
 window.Bonsai.clipboard = {
   get held() { return _clip; },
@@ -2615,14 +2667,14 @@ window.Bonsai.clipboard = {
     if (!_clip || !window.Clipboard) { setStat('paste: nothing copied'); return { ok: false, why: 'nothing copied' }; }
     if (!shift) return { ok: false, why: 'no shift: Ctrl+V places with the pointer (place())' };
     const before = _gateBoxes();
-    const firstId = await _nextOpId(), B = window.Clipboard.build(_clip.fids, shift, _activeOps(), firstId, _copyCascade(), { nonce: 'p' + firstId });
+    const firstId = await _nextOpId(), B = window.Clipboard.build(_clip.fids, shift, _activeOps(), firstId, _copyCascade(), { nonce: 'p' + firstId, links: true });
     if (!B.ok) { console.log('§CLIPBOARD paste refused: ' + B.why); setStat('paste refused: ' + B.why); return B; }
     setStat('pasting ' + B.items.length + '…');
     const r = await window.Bonsai.oplog.commitGesture(B.ops), pub = await _publishCopies(Object.assign({ firstId }, B), r);
     if (!pub.ok) { setStat('paste refused: ' + pub.why); return Object.assign(B, { ok: false, why: pub.why }); }
     const copies = {}; B.items.forEach(it => { copies[it.to] = { src: it.from, shift }; });
     const gateMsg = _runGate(before, r.ids, { copies }); window.__lastGate = gateMsg;
-    console.log('§CLIPBOARD paste n=' + B.items.length + ' riders=' + B.riders.length + ' cuts=' + B.cuts + ' edges=' + pub.edges + ' ops=' + B.ops.length + ' shift=' + shift.map(v => v.toFixed(3)).join(',') + ' gid=' + r.gid + ' verify=' + r.verify + ' gate=' + (gateMsg || 'clean'));
+    console.log('§CLIPBOARD paste n=' + B.items.length + ' riders=' + B.riders.length + ' cuts=' + B.cuts + ' edges=' + pub.edges + ' links=' + (B.links || 0) + ' ops=' + B.ops.length + ' shift=' + shift.map(v => v.toFixed(3)).join(',') + ' gid=' + r.gid + ' verify=' + r.verify + ' gate=' + (gateMsg || 'clean'));
     setStat('pasted ' + B.items.length + (B.riders.length ? ' (+' + B.riders.length + ' hosted)' : '') + ' Δ(' + shift[0].toFixed(2) + ',' + shift[1].toFixed(2) + ')  verify=' + r.verify + (gateMsg ? '  ' + gateMsg : ''));
     audioCue('commit'); syncHistory(); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();
     window.Bonsai.selectMany(B.items.map(it => it.to));
@@ -3304,6 +3356,82 @@ function _gateBoxes() {
   if (g) g.children.forEach(m => { if (m.isMesh && m.userData && m.userData.featureId != null && !m.userData.anchor) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; out[m.userData.featureId] = [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z]; } });
   return out;
 }
+// §LINKS-INDEX (SPEC_INCREMENTAL_FOLD.md §5.2, build step §5.6-1): window.Bonsai.relations = the ONE place every consumer asks
+// "which host carries this element / which elements ride this host". Today it indexes the EXTRACTED rel_fills_host set
+// (window.swXEdges.fills through the §ARC-1 bridge, SdgCascade.relationIndex, memoised per input); link rows (§5.3) join it later.
+// §LINK-ROWS (§5.3, build step §5.6-3): index() = the extracted index with the signed GEOM_LINK / GEOM_UNLINK rows of the active log applied
+// over it (SdgCascade.withLinks; latest row per child wins), so a relation the USER made (copy-into-wall, paste) is data, not page memory.
+// ext() = the extracted index alone (what the fold layers the link rows over, in op order — bonsai_kernel.js _rideExpand).
+let _relMemo = null;
+window.Bonsai.relations = {
+  ext() { const X = window.swXEdges; return (window.SdgCascade && X && window.__arcFidByGuid) ? window.SdgCascade.relationIndex(X.fills, window.__arcFidByGuid, window.__arcGuidByFid) : null; },
+  index() {
+    const ext = this.ext(), O = window.Bonsai.oplog, SC = window.SdgCascade;
+    if (!SC || !SC.withLinks || !O || !O.db) return ext;
+    const all = O._geomOps(), cur = typeof O.cursor === 'number' ? O.cursor : all.length;
+    if (_relMemo && _relMemo.all === all && _relMemo.cur === cur && _relMemo.ext === ext) return _relMemo.idx;
+    const idx = SC.withLinks(ext, SC.linksFrom(all.slice(0, Math.min(cur, all.length))));
+    _relMemo = { all, cur, ext, idx };
+    return idx;
+  },
+  hostOf(fid) { const R = this.index(); return R && R.hostOf[fid] != null ? R.hostOf[fid] : null; },
+  childrenOf(fid) { const R = this.index(); return R ? R.childrenOf(fid) : []; },
+  kind(fid) { const R = this.index(); return R && R.kindOf[fid] || null; },
+  // the hosted fillings of the moved hosts, deduped, minus the moved set (SdgCascade.ridersFor over the same inputs)
+  // the hosted fillings of the moved hosts (one hop), deduped, minus the moved set — extracted AND linked (== SdgCascade.ridersFor on the
+  // extracted set, W-LINKS-INDEX X1)
+  ridersFor(ids, movedSet) {
+    const R = this.index(), out = [], seen = new Set(); movedSet = movedSet || new Set(ids);
+    if (!R) return out;
+    for (const h of ids) for (const k of R.childrenOf(h)) if (!movedSet.has(k) && !seen.has(k)) { seen.add(k); out.push(k); }
+    return out;
+  },
+  // a feature that exists at the cursor (a creating row: no parent)
+  isActive(fid) { const O = window.Bonsai.oplog; if (!O || !O.db) return false; return _activeOps().some(o => o.id === fid && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && (o.parameters || {}).parent == null); },
+  // linkOp(child, host, kind, via, opts) → {ok, op} | {ok:false, why}: the GEOM_LINK row, checked as §5.3 says (refused, logged §LINK-REFUSE, never committed:
+  // a kind not in SdgCascade.LINK_KINDS, a host that is not an active feature, a cycle). opts.childNew: the child is committed in the same gesture.
+  linkOp(child, host, kind, via, opts) {
+    opts = opts || {};
+    const SC = window.SdgCascade, R = this.index();
+    let why = SC.linkRefusal(R, child, host, kind, f => this.isActive(f));
+    if (!why && !opts.childNew && !this.isActive(child)) why = 'child-not-active';
+    if (why) { console.log('§LINK-REFUSE reason=' + why + ' child=' + child + ' host=' + host + ' kind=' + kind); return { ok: false, why }; }
+    const params = { parent: child, child, host, kind };   // parent = the child: deleting the child also ends its link (deleteFeature sweeps rows by parent)
+    if (via != null) params.via = via;
+    return { ok: true, op: { op_type: 'GEOM_LINK', params } };
+  },
+  async link(child, host, kind, via) {
+    const L = this.linkOp(child, host, kind || 'fills-opening', via);
+    if (!L.ok) return L;
+    const r = await _commitUserGesture([L.op]); syncHistory();
+    console.log('§LINK commit child=' + child + ' host=' + host + ' kind=' + L.op.params.kind + (via != null ? ' via=' + via : '') + ' verify=' + r.verify);
+    return { ok: true, verify: r.verify };
+  },
+  async unlink(child) {
+    const R = this.index();
+    if (!R || R.hostOf[child] == null) { console.log('§LINK-REFUSE reason=not-linked child=' + child); return { ok: false, why: 'not-linked' }; }
+    const r = await _commitUserGesture([{ op_type: 'GEOM_UNLINK', params: { parent: child, child } }]); syncHistory();
+    console.log('§LINK unlink child=' + child + ' (was host=' + R.hostOf[child] + ') verify=' + r.verify);
+    return { ok: true, verify: r.verify };
+  },
+  // everything that rides the host, transitively (§5.4) — what a ride:'derived' row of this host moves at fold time
+  rideClosure(fid) { return window.SdgCascade && window.SdgCascade.rideClosure ? window.SdgCascade.rideClosure(this.index(), fid) : []; },
+  // §LINK-RIDE (§5.4): split one gesture's host moves into rows. A host whose riders are all still free (none selected, none already
+  // riding another host of this gesture) gets ONE row with ride:'derived' and NO rider rows: its riders follow on screen. Any other
+  // host keeps today's shape (its own row + one induced rider row per free filling), so a co-selected door is never moved twice.
+  // mk(host, ride) → the host's op; riderOp(rfid) → the legacy rider op. Returns { ops, riders, derived:[{host, kids}] }.
+  planRides(hosts, claimedInit, mk, riderOp) {
+    const claimed = new Set(claimedInit), ops = [], riders = [], derived = [], legacy = [];
+    for (const h of hosts) {
+      const kids = this.rideClosure(h);
+      if (kids.length && kids.every(k => !claimed.has(k))) { kids.forEach(k => { claimed.add(k); riders.push(k); }); ops.push(mk(h, 'derived')); derived.push({ host: h, kids }); }
+      else { ops.push(mk(h, null)); legacy.push(h); }
+    }
+    for (const h of legacy) this.ridersFor([h], claimed).forEach(r => { claimed.add(r); riders.push(r); ops.push(riderOp(r, h)); });
+    derived.forEach(d => console.log('§LINK-RIDE derived host=' + d.host + ' children=' + JSON.stringify(d.kids) + ' (1 row, the children ride on screen)'));
+    return { ops, riders, derived };
+  },
+};
 // rel for the gate: hosted-by (door-in-wall) + abuts (face-touch) are EXPECTED contact (never a clash); hostOf
 // drives the door-out-of-host check. Resolved guid→fid through the §ARC-1 bridge over the recovered edges.
 function _gateRel() {
@@ -3313,7 +3441,9 @@ function _gateRel() {
   // itself (deliberately) does not carry.
   const X = window.swXEdges || {}, fbg = window.__arcFidByGuid || {}, relSet = {}, hostOf = {}, abuts = [];
   const anc = window.__arcAnchorFids || null, isAnc = (fid) => !!(anc && anc.has(fid));
-  (X.fills || []).forEach(e => { const h = fbg[e.host_guid], f = fbg[e.filling_guid]; if (h != null && f != null && !isAnc(h) && !isAnc(f)) { relSet[Math.min(h, f) + '|' + Math.max(h, f)] = 1; hostOf[f] = h; } });
+  // hosted-by pairs come from the ONE relation index (§5.2), not a second scan of the fills rows
+  const R = window.Bonsai.relations.index();
+  ((R && R.pairs) || []).forEach(p => { const h = p.host, f = p.child; if (!isAnc(h) && !isAnc(f)) { relSet[Math.min(h, f) + '|' + Math.max(h, f)] = 1; hostOf[f] = h; } });
   (X.abuts || []).forEach(e => { const a = fbg[e.a], b = fbg[e.b]; if (a != null && b != null && !isAnc(a) && !isAnc(b)) { relSet[Math.min(a, b) + '|' + Math.max(a, b)] = 1; abuts.push({ a, b }); } });
   return { related: (a, b) => !!relSet[Math.min(a, b) + '|' + Math.max(a, b)], hostOf: hostOf, abuts: abuts };
 }
@@ -3326,16 +3456,23 @@ window.__gateRel = _gateRel;       // test hook — read the live abuts/hostOf r
 // behind). Shared by runSave's auto-heal and the edit-time Accept (§ORANGE-ACCEPT).
 function _healOps(healable) {
   const healTargets = new Set(healable.map(f => f.a)), movedFids = new Set(healTargets), riderSeen = new Set(), ops = [];
+  const R = window.Bonsai.relations;
   healable.forEach(function (f) {
     const op = window.SdgSave.healOp(f);
     ops.push(op);
-    if (window.SdgCascade && window.swXEdges && window.__arcGuidByFid && window.__arcFidByGuid) {
-      const riders = window.SdgCascade.ridersFor([f.a], window.__arcGuidByFid, window.__arcFidByGuid, window.swXEdges.fills, healTargets);
-      riders.forEach(function (rfid) {
-        if (riderSeen.has(rfid)) return; riderSeen.add(rfid); movedFids.add(rfid);
-        ops.push({ op_type: 'GEOM_MOVE', params: { parent: rfid, dx: op.params.dx, dy: op.params.dy, dz: op.params.dz, induced: 'sdg-autoheal-ride' } });
-      });
+    // §LINK-RIDE (§5.4): the healed host's riders follow on screen (ride:'derived', no rider rows) when every one of them is free
+    // (not itself healed, not already riding an earlier heal of this gesture); otherwise today's rider rows, unchanged.
+    const kids = op.op_type === 'GEOM_MOVE' ? R.rideClosure(f.a) : [];
+    if (kids.length && kids.every(k => !healTargets.has(k) && !riderSeen.has(k))) {
+      op.params.ride = 'derived'; kids.forEach(k => { riderSeen.add(k); movedFids.add(k); });
+      console.log('§LINK-RIDE derived host=' + f.a + ' children=' + JSON.stringify(kids) + ' (heal: 1 row, the children ride on screen)');
+      return;
     }
+    const riders = R.ridersFor([f.a], healTargets);
+    riders.forEach(function (rfid) {
+      if (riderSeen.has(rfid)) return; riderSeen.add(rfid); movedFids.add(rfid);
+      ops.push({ op_type: 'GEOM_MOVE', params: { parent: rfid, dx: op.params.dx, dy: op.params.dy, dz: op.params.dz, induced: 'sdg-autoheal-ride' } });
+    });
   });
   return { ops, riderSeen, movedFids };
 }
@@ -3412,12 +3549,13 @@ async function commitMove(dx, dy, dz) {
     // §SDG-CASCADE (W-SDG-CASCADE-MODELLER): a moved HOST drags its hosted FILLINGS (door/window rides the wall),
     // resolved through the §ARC-1 featureId↔guid bridge over REAL rel_fills_host edges. Same delta = rigid ride
     // (rosetta-invertible). Directional + one-hop; deduped against the moved set so a co-selected door never double-moves.
-    const riders = (window.SdgCascade && window.swXEdges && window.__arcGuidByFid && window.__arcFidByGuid)
-      ? window.SdgCascade.ridersFor(ids, window.__arcGuidByFid, window.__arcFidByGuid, window.swXEdges.fills, new Set(ids))
-      : [];
-    // group move = N signed GEOM_MOVE by the SAME delta + the riders — ONE gesture (§ONE-GESTURE-ONE-UNDO)
-    const gOps = ids.map(tid => ({ op_type: 'GEOM_MOVE', params: { parent: tid, dx, dy, dz } }))
-      .concat(riders.map(rfid => ({ op_type: 'GEOM_MOVE', params: { parent: rfid, dx, dy, dz, induced: 'hosted-by' } })));
+    // §LINK-RIDE (SPEC_INCREMENTAL_FOLD.md §5.4): a host whose fillings are all free writes ONE row with ride:'derived' and they ride on
+    // screen (the fold derives them from the relation index); otherwise its own row + one induced rider row per free filling, as before.
+    // group move = N signed GEOM_MOVE by the SAME delta (+ any rider rows) — ONE gesture (§ONE-GESTURE-ONE-UNDO)
+    const plan = window.Bonsai.relations.planRides(ids, ids,
+      (tid, ride) => ({ op_type: 'GEOM_MOVE', params: ride ? { parent: tid, dx, dy, dz, ride } : { parent: tid, dx, dy, dz } }),
+      (rfid) => ({ op_type: 'GEOM_MOVE', params: { parent: rfid, dx, dy, dz, induced: 'hosted-by' } }));
+    const riders = plan.riders, gOps = plan.ops;
     const res = await _commitUserGesture(gOps);
     lastVerify = res.verify;
     for (const tid of ids) console.log('§MOVE commit dx=' + dx.toFixed(3) + ' dy=' + dy.toFixed(3) + ' dz=' + dz.toFixed(3) + ' parent=' + tid + ' verify=' + res.verify);
@@ -3564,7 +3702,7 @@ async function runSave() {
   console.log('§SAVE_CLEAN result=Clean healed=' + healedLog.length + ' residualOrange=' + res.orange.length);
   toast('Clean, saving…', 'ok');
   setStat('Save: writing snapshot…');
-  const snap = await window.Bonsai.exportDb({ download: false });      // REUSED fold logic — the same signed writer Export ▸ Native .db uses
+  const snap = await window.Bonsai.exportDb({ download: false, assets: false });      // REUSED fold logic — the same signed writer Export ▸ Native .db uses (op-log only: §RELOAD-FOLD meshes are for the exported FILE)
   if (!snap) { setStat('Save: FAIL — nothing to export'); return { ok: false, reason: 'export-empty' }; }
   const pushRes = await window.SaveCatalog.pushVersion(window.__dwName || 'model', snap.bytes);
   window.__saveGateBaseline = after;     // roll the baseline forward — the NEXT Save diffs from THIS known-good state
@@ -3603,6 +3741,8 @@ async function commitRotate(drot) {
       }
     }
     v = (await _commitUserGesture(gOps)).verify;
+    // §LINK-RIDE-SKIP (§5.4): the derived ride is translation only; a rotated host's riders stay put (as before) — said, not hidden
+    for (const tid of ids) { const k = window.Bonsai.relations.rideClosure(tid); if (k.length) console.log('§LINK-RIDE-SKIP kind=rotate host=' + tid + ' children=' + k.length + ' (riders are not rotated with their host)'); }
     for (const tid of ids) console.log('§ROTATE commit drot=' + drot.toFixed(2) + ' parent=' + tid + ' verify=' + v);
     setStat('rotated ' + (ids.length > 1 ? ids.length + ' objects about centroid' : '#' + ids[0]) + ' ' + (drot >= 0 ? '+' : '') + drot.toFixed(1) + '°  verify=' + v);
     audioCue('commit'); syncHistory(); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();
@@ -3786,8 +3926,13 @@ function doBcfExport() {
 window.Bonsai.exportDb = async function (opts) {
   const O = window.Bonsai.oplog;
   if (!O || !O.db || O.length === 0) { setStat('author something first'); return null; }
+  O._dropVerified('exportDb sealChain');                 // §2 V-INCR: sealChain re-seals the whole log, the verified point is void
   const seal = await window.KernelOps.sealChain(O.db);   // the seal _persistToIdb does — never skipped
-  const bytes = O.db.export();                           // same native writer as kernel_ops _persistToIdb
+  let bytes = O.db.export();                             // same native writer as kernel_ops _persistToIdb
+  // §RELOAD-FOLD (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §6.2 item 4 — Witness: W-RELOAD-FOLD R3): the FILE carries the real meshes its inserts
+  // name (geom_assets, §L35, outside the signed chain), so it folds in a page that never opened the building. opts.assets===false (Save's
+  // catalog snapshot) keeps the op-log bytes only, as before.
+  if (!opts || opts.assets !== false) { try { bytes = O.withNamedGeometry(bytes).bytes; } catch (e) { console.warn('§EXPORT-NATIVE geom_assets not written ' + (e && e.message)); } }
   // §ANCHOR (MODELLER_MASTER row 34 — Witness: W-E2E-ANCHOR-SAVE-ROUNDTRIP): the snapshot carries the
   // void-anchor ops VERBATIM (they are links in the signed chain, and the cascade needs them after re-open);
   // they stay anchors because the re-fold keys on params.anchorOnly. Count them from the SAME db being
@@ -4336,7 +4481,7 @@ window.addEventListener('keydown', (e) => {
   if (typing) return;
   if (e.key === 'Escape') {                                       // cancel whatever mode is active
     if (pasting) window.Bonsai.clipboard.cancel(); else if (sketching) exitSketch(); else if (routing) exitRoute(); else if (edgePicking) exitFillet();
-    else if (gridMoving) exitGridMove(); else if (roomMoving) exitRoomMove(); else if (itemDragging) exitItemDrag();
+    else if (gridMoving) exitGridMove(); else if (roomMoving) exitRoomMove(); else if (itemDragging) exitItemDrag(); else if (insOpening) exitInsOpen();
     else if (moving) exitMove(); else if (inserting) exitInsert(); else { highlight(null); clearInstPick(); }
     return;
   }

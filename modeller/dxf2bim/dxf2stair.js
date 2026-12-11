@@ -157,5 +157,26 @@
     });
     return { rings: rings.length, rooms: out, unnamed: unnamed, nonRect: nonRect };
   }
-  return { build: build, outline: outline, voids: voids, rooms: rooms, LAYER: LAYER, VOID_LAYER: VOID_LAYER, ROOM_LAYER: ROOM_LAYER, ROOM_DFLT: ROOM_DFLT, facet: facet };
+  // BIMCompiler ROOM_INJECTION_HYBRID §R1: the evidence a drawing states for the room walker, as drawn (no pairing, no ring): every TEXT line on A-AREA-IDEN
+  // (-DFLT: the Modeller's compiled names, flagged inferred) is a printed label or, when it reads as a number (+ unit), a printed area; every polyline on
+  // A-AREA-LINE is a drawn separator. Points in metres (x K), the sheet's own frame.
+  var IDEN_LAYER = 'A-AREA-IDEN', IDEN_DFLT = 'A-AREA-IDEN-DFLT', SEP_LAYER = 'A-AREA-LINE';
+  function evidence(entities, K) {
+    var labels = [], areas = [], separators = [];
+    (entities || []).forEach(function (e) {
+      if ((e.type === 'TEXT' || e.type === 'MTEXT') && (e.layer === IDEN_LAYER || e.layer === IDEN_DFLT)) {
+        var q = e.startPoint || e.position; if (!q) return;
+        String(e.text || '').replace(/\\U\+([0-9A-Fa-f]{4})/g, function (m, h) { return String.fromCharCode(parseInt(h, 16)); }).replace(/\\P/g, '\n')
+          .replace(/\\[A-Za-z][^;\\]*;/g, '').replace(/[{}]/g, '').split('\n').map(function (t) { return t.trim(); }).filter(Boolean).forEach(function (t) {
+            if (AREA_LINE.test(t)) { var v = parseFloat(t.replace(/(m2|m²|m\^2|qm)$/i, '').replace(/\s/g, '').replace(',', '.')); if (isFinite(v)) areas.push({ m2: v, x: r6(q.x * K), y: r6(q.y * K), inferred: e.layer === IDEN_DFLT }); }
+            else labels.push({ text: t, x: r6(q.x * K), y: r6(q.y * K), inferred: e.layer === IDEN_DFLT });
+          });
+      } else if (e.layer === SEP_LAYER && (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && e.vertices && e.vertices.length >= 2) {
+        separators.push({ pts: e.vertices.map(function (v) { return [r6(v.x * K), r6(v.y * K)]; }), closed: !!e.shape });
+      }
+    });
+    return { labels: labels, areas: areas, separators: separators };
+  }
+  return { build: build, outline: outline, voids: voids, rooms: rooms, evidence: evidence, LAYER: LAYER, VOID_LAYER: VOID_LAYER, ROOM_LAYER: ROOM_LAYER, ROOM_DFLT: ROOM_DFLT,
+    IDEN_LAYER: IDEN_LAYER, IDEN_DFLT: IDEN_DFLT, SEP_LAYER: SEP_LAYER, facet: facet };
 });
