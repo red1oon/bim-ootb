@@ -376,6 +376,7 @@ function setupClashNarrow(A) {
   function fetchMissing(hashes, ctx) {
     var need = hashes.filter(function (h) { return h && !A.meshCache[h] && !ctx.transient[h]; });
     if (!need.length) return Promise.resolve(0);
+    if (A._geoDbDropped && A.ensureLibDb) return A.ensureLibDb('clash').then(function() { return fetchMissing(hashes, ctx); });   // §GEO_DB
     var rdb = A._rangeDb, ldb = A.libDb;
     if (!rdb && !ldb) return Promise.resolve(0);
     var cols = A._libHasNormals ? 'geometry_hash, vertices, faces, normals' : 'geometry_hash, vertices, faces';

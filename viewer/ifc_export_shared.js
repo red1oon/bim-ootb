@@ -143,7 +143,8 @@
     // opts {frame (a frame JSON object; default = the page's A.setIfcFrame choice), frameName, db, libDb, name, schema, scope ('whole' default | 'selection'), sel (a Set; default A.activeGuidFilter), download (false: return the text, for tests)}; resolves {ok, why?, bytes, name, stats, line, status}
     // scope 'selection' = what Find has isolated: a Set with size > 0 (an EMPTY set is "nothing isolated", the merged-ghost lens uses it); with none the call returns {ok:false, why:'no_isolate'} and writes nothing.
     A.exportIfcShared = async function (opts) {
-      opts = opts || {}; var db = opts.db || A.db, geo = opts.libDb !== undefined ? opts.libDb : A.libDb, schema = opts.schema === 'IFC2X3' ? 'IFC2X3' : (opts.schema === 'IFC4' ? 'IFC4' : schemaChoice()), nm = baseName(opts.name || A.activeBuilding), t0 = performance.now();
+      opts = opts || {}; if (opts.libDb === undefined && A.ensureLibDb) await A.ensureLibDb('ifc_export');   // §GEO_DB
+      var db = opts.db || A.db, geo = opts.libDb !== undefined ? opts.libDb : A.libDb, schema = opts.schema === 'IFC2X3' ? 'IFC2X3' : (opts.schema === 'IFC4' ? 'IFC4' : schemaChoice()), nm = baseName(opts.name || A.activeBuilding), t0 = performance.now();
       if (!db) { say('Open a building first'); return { ok: false, why: 'no_building' }; }
       var wantSel = opts.scope === 'selection', selSet = null;
       if (wantSel) {
