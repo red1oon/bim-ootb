@@ -14,13 +14,24 @@
  *   C1  COST      (Terminal) one GEOM_MOVE commit: the §FOLD-INCR ms ≤ 100 (main: 2.4–4.1 s re-fold)
  * RED control: FOLD_INCR_RED=1 drops GEOM_ROTATE from the touch set (window.__foldIncrDrop) → P2 MUST fail; if it passes, the witness
  *   is blind and its greens mean nothing.
- * Not covered (said, not hidden): GEOM_GRID_MOVE (its commands need a real grid gesture); worker-path ops (they fall back by design).
+ * §3.7 step 4 (worker path, F0c-a seed cache, F0c-b per-feature cut-move key) — steps 11.. (Wn), after the host steps:
+ *   W  cut a wall (first GEOM_CUT on an un-promoted cuttable insert: promotion flip), undo it (flip back), redo it, slide a door with its
+ *      hole (GEOM_MOVE door + GEOM_CUT_MOVE its cut in ONE commitGesture — the rows bonsai_itemdrag resolveDrop writes), undo the slide,
+ *      redo it, a leaf GEOM_EXTRUDE_POLY (optimistic append, no fold) + a GEOM_CUT on it in one step, undo that cut.
+ *   ORACLE for cache-key bugs: before EVERY reference fold the worker cache is dropped (Bonsai.clearKernelCache) → the full replay is
+ *   COLD, so a stale op_hash/seed/cut-move key cannot hide in both sides.
+ *   K  (slide, Duplex/SampleCastle) the worker re-cut ONLY the slid host's cuts: regen rebuilt ≤ cuts on that host, seedBuilt = 0
+ *      (main re-keyed every cut in the building: Duplex rebuilt=36 for one slide, 4.8 s).
+ * RED control 2: CMKEY_RED=1 makes the worker ignore the slid host's cut-move key suffix (window.__cmKeyDrop) → the slide step's P MUST
+ *   fail (stale hole served from cache); if it passes, the cold-cache oracle cannot see a wrong cache key.
+ * Not covered (said, not hidden): GEOM_GRID_MOVE (its commands need a real grid gesture).
  * Run: BLDG=SampleCastle|Terminal|Duplex node modeller/tests/witness_fold_incr_parity.js
  */
 'use strict';
 const { runE2E } = require('./e2e_harness');
 const BLDG = process.env.BLDG || 'SampleCastle';
 const RED = !!process.env.FOLD_INCR_RED;
+const CMKEY_RED = !!process.env.CMKEY_RED;
 
 runE2E('W-FOLD-INCR-PARITY', async (t) => {
   const pg = t.pg;
@@ -47,9 +58,26 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
       }
       return out;
     };
-    return { n: ops.length, fids: ins.slice(0, 3).map(x => x.id), pool: ins.length };
+    // worker-path targets: an un-promoted cuttable insert (not one of the 3 host picks), and a GEOM_CUT tied to a filling (the slide)
+    const three = ins.slice(0, 3).map(x => x.id);
+    const cutT = ins.find(x => three.indexOf(x.id) < 0 && B.canCut(x));
+    let cutVoid = null;
+    if (cutT) {
+      const b = new window.THREE.Box3().setFromObject(B.meshFor(cutT.id)), lx = b.max.x - b.min.x, ly = b.max.y - b.min.y, h = b.max.z - b.min.z;
+      const thinX = lx < ly, cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2, hl = Math.min(0.3, 0.2 * (thinX ? ly : lx));
+      cutVoid = { c1: [thinX ? b.min.x - 0.1 : cx - hl, thinX ? cy - hl : b.min.y - 0.1, b.min.z + 0.3 * h], c2: [thinX ? b.max.x + 0.1 : cx + hl, thinX ? cy + hl : b.max.y + 0.1, b.min.z + 0.6 * h] };
+    }
+    const sc = ops.find(o => o.op_type === 'GEOM_CUT' && o.parameters.slide && o.parameters.slide.fillingFid != null && B.meshFor(o.parameters.parent) && B.meshFor(o.parameters.slide.fillingFid));
+    let slide = null;
+    if (sc) {
+      const b = new window.THREE.Box3().setFromObject(B.meshFor(sc.parameters.parent));
+      slide = { cut: sc.id, host: sc.parameters.parent, door: sc.parameters.slide.fillingFid, axis: (b.max.x - b.min.x) >= (b.max.y - b.min.y) ? 'x' : 'y',
+        hostCuts: ops.filter(o => o.op_type === 'GEOM_CUT' && String(o.parameters.parent) === String(sc.parameters.parent)).length };
+    }
+    return { n: ops.length, fids: three, pool: ins.length, cutT: cutT ? cutT.id : null, cutVoid, slide, cuts: ops.filter(o => o.op_type === 'GEOM_CUT').length };
   }, RED);
-  console.log('§W-FOLD-INCR building=' + BLDG + ' ops=' + pick.n + ' hostInserts=' + pick.pool + ' picked=' + JSON.stringify(pick.fids) + (RED ? ' RED-CONTROL(drop GEOM_ROTATE)' : ''));
+  console.log('§W-FOLD-INCR building=' + BLDG + ' ops=' + pick.n + ' hostInserts=' + pick.pool + ' picked=' + JSON.stringify(pick.fids) + (RED ? ' RED-CONTROL(drop GEOM_ROTATE)' : '') +
+    ' | worker: cuts=' + pick.cuts + ' cutTarget=' + pick.cutT + ' slide=' + JSON.stringify(pick.slide) + (CMKEY_RED ? ' RED-CONTROL-2(cut-move key of host ' + (pick.slide && pick.slide.host) + ' ignored)' : ''));
   if (pick.fids.length < 3) { console.log('  ⚠ INCONCLUSIVE: fewer than 3 host-path inserts to edit'); return; }
   const [a, b, c] = pick.fids;
   const steps = [
@@ -64,8 +92,25 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     ['scrub forward', `await O.scrubTo(O.length)`],
     ['delete b', `await O.deleteFeature(${b})`],
   ];
+  // §3.7 step 4 worker-path steps (kind 'w'); a step whose target the building lacks is skipped with INCONCLUSIVE, never PASS
+  const W = [];
+  if (pick.cutT != null) {
+    W.push(['cut a wall (promotion flip)', `await O.commit({ op_type: 'GEOM_CUT', parameters: { parent: ${pick.cutT}, void: ${JSON.stringify(pick.cutVoid)} } }, {})`]);
+    W.push(['undo the cut (flip back)', `await O.undo()`]);
+    W.push(['redo the cut', `await O.redo()`]);
+  } else console.log('  ⚠ INCONCLUSIVE cut-a-wall steps: no un-promoted cuttable insert on ' + BLDG);
+  if (pick.slide) {
+    const s = pick.slide, dx = s.axis === 'x' ? 0.05 : 0, dy = s.axis === 'y' ? 0.05 : 0;
+    W.push(['slide door ' + s.door + ' + its hole #' + s.cut, `await O.commitGesture([{ op_type: 'GEOM_MOVE', params: { parent: ${s.door}, dx: ${dx}, dy: ${dy}, dz: 0, induced: 'fills-opening' } }, { op_type: 'GEOM_CUT_MOVE', params: { cutId: ${s.cut}, parent: ${s.host}, dx: ${dx}, dy: ${dy}, dz: 0, induced: 'fills-opening' } }])`, 'slide']);
+    W.push(['undo the slide', `await O.undo()`]);
+    W.push(['redo the slide', `await O.redo()`]);
+  } else console.log('  ⚠ INCONCLUSIVE slide steps (and K): no GEOM_CUT tied to a filling on ' + BLDG);
+  W.push(['leaf extrude + cut on it', `const r = await O.commit({ op_type: 'GEOM_EXTRUDE_POLY', parameters: { profile: { points: [[0, -60], [4, -60], [4, -59.8], [0, -59.8]] }, depth: 3 } }, {}); await O.commit({ op_type: 'GEOM_CUT', parameters: { parent: r.id != null ? r.id : O._geomOps().slice(-1)[0].id, void: { c1: [1, -61, 1], c2: [2, -58, 2] } } }, {})`]);
+  W.push(['undo the leaf cut', `await O.undo()`]);
+  W.forEach(w => steps.push([w[0], w[1], w[2] || 'w']));
+  if (CMKEY_RED && pick.slide) await pg.evaluate((h) => { window.__cmKeyDrop = h; }, pick.slide.host);
   let i = 0;
-  for (const [name, src] of steps) {
+  for (const [name, src, kind] of steps) {
     i++;
     const r = await pg.evaluate(async (src) => {
       const O = window.Bonsai.oplog; window.__fiLines = [];
@@ -73,6 +118,7 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
       await (new Function('O', 'return (async () => { ' + src + '; })()'))(O);
       const wall = performance.now() - t0, lines = window.__fiLines.slice();
       const inc = window.__snap();
+      await window.Bonsai.clearKernelCache();   // COLD oracle: a stale worker cache key cannot hide on both sides
       window.__foldFull = true; try { await O._foldUpto(O.cursor); } finally { window.__foldFull = false; }
       const full = window.__snap();
       const keys = new Set(Object.keys(inc).concat(Object.keys(full)));
@@ -82,8 +128,14 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     const incLine = r.lines.find(l => /§FOLD-INCR changed=/.test(l)), fb = r.lines.find(l => /FALLBACK/.test(l));
     console.log('§W-FOLD-INCR step=' + i + ' "' + name + '" wallMs=' + Math.round(r.wall) + ' fids=' + r.fids + ' differ=' + r.ndiff + (r.ndiff ? ' e.g. ' + JSON.stringify(r.diff) : '') + ' | ' + (incLine || fb || 'no §FOLD-INCR line'));
     t.assert('P' + i + ' PARITY ' + name, r.ndiff === 0 && r.fids > 0, r.ndiff + ' of ' + r.fids + ' fids differ from the full replay');
-    if (incLine) t.assert('I' + i + ' INCR ' + name, true, incLine.replace(/^.*§FOLD-INCR /, ''));
+    if (incLine) t.assert('I' + i + ' INCR ' + name, kind ? / worker=1 /.test(incLine) : true, incLine.replace(/^.*§FOLD-INCR /, ''));
     else console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': no incremental fold (' + (fb ? fb.replace(/^.*REASON=|^.*reason=/, 'reason=') : 'no line') + ') — P' + i + ' compared full vs full');
+    if (kind === 'slide') {
+      const rg = incLine && incLine.match(/regen\[rebuilt=(\d+) hits=(\d+) tess=(\d+) tessHits=(\d+) seedBuilt=(\d+) seedHits=(\d+)\]/);
+      if (!rg) console.log('  ⚠ K INCONCLUSIVE: the slide took no incremental worker fold');
+      else t.assert('K COST slide re-cuts only its host (rebuilt ≤ ' + pick.slide.hostCuts + ' cuts on host ' + pick.slide.host + ' of ' + pick.cuts + ' in the building; seedBuilt = 0)',
+        +rg[1] <= pick.slide.hostCuts && +rg[5] === 0, 'rebuilt=' + rg[1] + ' hits=' + rg[2] + ' tess=' + rg[3] + ' seedBuilt=' + rg[5] + ' seedHits=' + rg[6] + ' fold ms=' + ((incLine.match(/ ms=(\d+)/) || [])[1]) + ' commit wall ' + Math.round(r.wall) + ' ms');
+    }
     if (BLDG === 'Terminal' && i === 1 && incLine) { const ms = +((incLine.match(/ms=(\d+)/) || [])[1]); t.assert('C1 COST one move', ms <= 100, 'fold ' + ms + ' ms (main: 2.4–4.1 s); commit wall ' + Math.round(r.wall) + ' ms'); }
   }
   t.assert('no page errors', t.errs.length === 0, 'n=' + t.errs.length + (t.errs.length ? ' ' + t.errs[0] : ''));
