@@ -343,3 +343,22 @@ slide). `SdgCascade.ridersFor` becomes a reader of it, not a second source.
   7/0, W-E2E-SLIDE-REAL (Duplex) 8/0 (+E7 INCONCLUSIVE, as before). W-E2E-SEL-TINT-REFOLD 7/2 exactly as on main: its T3/T4 also read
   "same uuid" on main, i.e. its slider drive produced no re-fold there — its tint claim judges nothing; left for its owner, not greened here.
 - Not covered by the witness (said): GEOM_GRID_MOVE (needs a real grid gesture; its touch set is in §3.1).
+
+### §5.6 step 1 RESULT 2026-12-11 — `Bonsai.relations` index BUILT (extracted set only; no behaviour change) (W-LINKS-INDEX)
+- `sdg_cascade.js` `relationIndex(fills, fidByGuid, guidByFid)`: the ONE index over the extracted `rel_fills_host` rows (as read into
+  `window.swXEdges.fills`) through the §ARC-1 bridge, memoised per (fills array, its length, bridge objects): `byHostGuid`, `pairs`,
+  `hostOf` (last resolved row wins, as `_gateRel` always did), `kindOf` (`fills-opening`), `childrenOf(fid)`. `ridersFor` is now a reader
+  of it (same signature, same output; every caller that injects it — clipboard, bay_add, roommove, dagevu_engine — reads the index too).
+- `modeller.html`: `window.Bonsai.relations` = `{index, hostOf, childrenOf, kind, ridersFor}` over the live `swXEdges`/bridge;
+  `commitMove` and `_healOps` ask `Bonsai.relations.ridersFor`; `_gateRel` takes its hosted-by pairs from `index().pairs` (anchors still
+  excluded there). `stretchRide` (grid) and the slide still read the rows themselves — not consumers of a host→children ride, left as is.
+- **W-LINKS-INDEX** (`modeller/tests/witness_links_index.js`, real Open of Duplex, oracle = main f09e0ea9's `ridersFor` and `_gateRel`
+  loops copied verbatim): GREEN 8/0 — 50 fills rows, 36 resolve to (host, filling) fids, 29 host fids, 38 filling fids; X1 every host's
+  `childrenOf`/`ridersFor` == the scan (0 of 29 differ), X2 one `ridersFor` over all hosts == scan (36 riders), X3 `hostOf` 0 of 38 differ,
+  X4 `__gateRel()` hostOf (36) + `related` == `_gateRel`'s old loop, X5 one object on re-read, rebuilt when the fills array is replaced.
+  **RED control** (`LINKS_INDEX_RED=1`, one child removed from the live index): X1 + X2 FAIL (host 112 → [73] vs the scan's [73,42]), 6/2.
+- Unchanged (L7): W-SDG-CASCADE-MODELLER 7/0, W-SDG-GATE 18/0 (both before and after), W-E2E-GESTURE-UNDO 6/0 (real gizmo drag on a
+  hosting wall: 1+2 rows, one Ctrl+Z / Ctrl+Y / Ctrl+Z, Save not blocked). `witness_sdg_cascade_smoke.js` / `witness_sdg_gate_smoke.js`
+  could not run here: they `require('playwright')`, which is installed in no node_modules on this machine (pre-existing, not touched).
+- Measured on main for §5.6 step 2 (W-LINK-RIDE recording run, Duplex): **18 hosts carry the 36 fillings; one nudge per host writes
+  54 rows in all (1+k per host: 2…6)**. Logs: `~/.cache/author_feas/links/s1_*.log`, `s2_MAIN_record.log`.
