@@ -132,7 +132,9 @@ async function oneLoad(b, url, mode, log) {
   // save export, from the closed state
   await redrop();
   const save = await p.evaluate(async () => { const A = window.APP; await A.ensureLibDb('witness_save'); const b = A._exportBuildingDb(); return b ? b.byteLength : 0; });
-  // TM-style re-stream, then the drop again after it
+  // TM-style re-stream FROM THE CLOSED STATE (scope fix 2026-12-11: the first version re-streamed after the save had re-opened
+  // the DB, so it never saw that a re-stream after a drop queued its elements and drew none), then the drop again after it
+  await redrop();
   await p.evaluate(() => { const A = window.APP, bld = A.activeBuilding; window.__reBld = bld; A.clearStreamed(); A.streamBuilding(bld); });
   await settled();
   const re = await p.evaluate(() => ({ n: window.APP.streamedCount, dropped: window.APP._geoDbDropped ? 1 : 0 }));

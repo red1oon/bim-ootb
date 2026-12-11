@@ -346,6 +346,9 @@ function setupStreaming(A) {
 
   A.streamBuilding = function(nearest) {
     if (A.buildingsRendered.has(nearest)) { console.log('§DS_SKIP_RENDERED bld=' + nearest); return; }
+    // §GEO_DB (WI-4 follow-up): streamTick needs A.libDb; after a drop nothing else re-opens it — a re-stream queued its
+    // elements and never drew one (W-RESTREAM-CLEAN, Clinic, 2026-12-11). Re-open, then start the stream.
+    if (A._geoDbDropped && A.ensureLibDb) { A.ensureLibDb('stream').then(function() { A.streamBuilding(nearest); }); return; }
     // §MERGE_FOLD_TOPUP (CIVIL_HIGHWAY_JELAPANG.md §MERGED_DB): a merge folded new elements into a building that
     // is ALREADY drawn (scene.js _mergeQueueTopUp). Stream only those guids — never redraw what is on screen.
     var _topUp = A._mergeTopUp && A._mergeTopUp[nearest];
@@ -2815,6 +2818,14 @@ function setupStreaming(A) {
   // §S260: _batchMeta[meshId] = [{guid, storey, disc, ifcClass, slotId}, ...]
   // §S260: _batchStoreyMap[storey] = [{mesh, slotId}, ...] — reverse index for filter
   if (!A._batchMeta) A._batchMeta = {};
+  // §RESTREAM_CLEAN (W-RESTREAM-CLEAN): every full scene clear removes ALL meshes, so every per-mesh registry dies with them.
+  // These four were never reset: each re-stream added a full second set, and the storey/disc maps' {mesh, slotId} entries kept
+  // every removed BatchedMesh (and its vertex buffers) reachable. ONE reset, called by every full clear.
+  A._resetMeshRegistries = function(reason) {
+    var n = Object.keys(A._batchMeta || {}).length + Object.keys(A.guidMap || {}).length;
+    A._batchMeta = {}; A._batchStoreyMap = {}; A._batchDiscMap = {}; A.guidMap = {};
+    console.log('§RESTREAM_CLEAN reason=' + reason + ' droppedKeys=' + n);
+  };
   if (!A._batchStoreyMap) A._batchStoreyMap = {};
   if (!A._batchDiscMap) A._batchDiscMap = {};
   // §MERGED_GUID: _mergedMeta[meshId] = [{guid, storey, disc, ifcClass, idxStart, idxCount,
@@ -4669,7 +4680,8 @@ function setupStreaming(A) {
     }
     A.meshCache = {};
     if (A._geoLru) { A._geoLru.clear(); A._geoLruBytes = 0; }
-    A._batchHashIx = null; A._geoDbDropped = false;   // §GEO_DB: streamBuilding's split path re-opens the geometry DB   // §MC_SLOT transient decodes die with the scene
+    A._batchHashIx = null;   // §GEO_DB: _geoDbDropped is NOT reset here — streamBuilding re-opens a dropped DB itself
+    A._resetMeshRegistries('clearStreamed');   // §MC_SLOT transient decodes die with the scene
     A._r10GeoCache = {}; A._r10State = null; A._r10Guids = new Set(); A._r10MatCache = {};   // §SURFACE_R10 per-load state
     A.streamedCount = 0;
     A.streaming = false;
@@ -4705,6 +4717,7 @@ function setupStreaming(A) {
   A.flyTo = function(buildingName) {
     const bc = A.buildingCentres[buildingName];
     if (!bc) return;
+    if (A._geoDbDropped && A.ensureLibDb) { A.ensureLibDb('fly_to').then(function() { A.flyTo(buildingName); }); return; }   // §GEO_DB
     if (!A.libDb) {
       // Library DB still loading — reposition camera but don't stream yet
       A.status.textContent = `Loading library… click ${buildingName} again in a moment.`;
