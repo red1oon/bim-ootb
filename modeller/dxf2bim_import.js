@@ -1079,7 +1079,24 @@
       });
       if (typeof console !== 'undefined') console.log('§DXF-ROOMS storey=' + st.name + ' rings=' + got.rings + ' rooms=' + n + ' unnamed=' + got.unnamed + ' nonRect=' + got.nonRect + ' noHeight=' + noHeight + ' z=' + z0 + '..' + z1 + ' (§L52)');
     });
-    return { assets: assets, inserts: inserts, cuts: cuts, groups: groups, skipped: skipped, fills: fills, rooms: rooms, lines: lineReport, joins: joinReport };
+    // BIMCompiler ROOM_INJECTION_HYBRID §R1: the room evidence each plan states (printed labels / areas, drawn separators): one invisible anchor per item, like the
+    // rooms (never rendered, picked, counted or written to the IFC); Export ▸ Viewer database writes them as room_evidence. Model metres (fpt), the storey's level.
+    var evidence = [];
+    R.ST.forEach(function (st) {
+      if (!L.STR || !L.STR.evidence || !st.sh || !st.sh.dxf) return;
+      var ev = L.STR.evidence(st.sh.dxf.entities, st.sh.factor), z0 = typeof level[st.name] === 'number' ? level[st.name] : 0, n0 = evidence.length;
+      function anchor(kind, key, pts, extra) {
+        var q = pts.map(function (p) { return fpt(p[0], p[1]); });
+        evidence.push({ op_type: 'GEOM_INSERT', outputGuid: 'dxf-' + hashHex('evidence|' + st.name + '|' + kind + '|' + key + '|' + q.map(function (p) { return r6(p[0]) + ',' + r6(p[1]); }).join(';')).slice(0, 32),
+          params: { bbox: [-0.05, 0.05, -0.05, 0.05, 0, 0.1], anchorOnly: true, lod: '200', placement: { x: r6(q[0][0]), y: r6(q[0][1]), z: r6(z0), rot: 0 }, ifc_class: 'IfcVirtualElement', storey: st.name,
+            _evidence: Object.assign({ kind: kind, pts: q.map(function (p) { return [r6(p[0]), r6(p[1])]; }), sheet: st.sheet }, extra), provenance: { kind: 'room_evidence', sheet: st.sheet, run_id: R.run_id } } });
+      }
+      ev.labels.forEach(function (l) { anchor('label', l.text, [[l.x, l.y]], { text: l.text, inferred: l.inferred }); });
+      ev.areas.forEach(function (a) { anchor('area', String(a.m2), [[a.x, a.y]], { area_m2: a.m2, inferred: a.inferred }); });
+      ev.separators.forEach(function (sp) { anchor('separator', '', sp.pts, { closed: sp.closed }); });
+      if (typeof console !== 'undefined' && evidence.length > n0) console.log('§DXF-EVIDENCE storey=' + st.name + ' labels=' + ev.labels.length + ' areas=' + ev.areas.length + ' separators=' + ev.separators.length + ' (§R1, anchors ' + (evidence.length - n0) + ')');
+    });
+    return { assets: assets, inserts: inserts, cuts: cuts, groups: groups, skipped: skipped, fills: fills, rooms: rooms, evidence: evidence, lines: lineReport, joins: joinReport };
   }
 
   // §L3.2: the locally generated library subset (BIMCompiler scripts/export_library_subset.js) → the `library` convert takes.
