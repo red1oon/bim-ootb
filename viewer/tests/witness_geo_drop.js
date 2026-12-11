@@ -49,8 +49,11 @@ function judge(logFile) {
 }
 
 async function oneLoad(b, url, mode, log) {
-  const ctx = b.createBrowserContext ? await b.createBrowserContext() : await b.createIncognitoBrowserContext();
-  const p = await ctx.newPage();
+  // A NORMAL persistent profile per load (fresh temp userDataDir, see run()), never an incognito-style context: those cap one
+  // IndexedDB value at 133,169,152 B, so a 228.6 MB geometry DB is never cached there — a test artifact, not what users get
+  // (2026-12-11: every default-profile run logged §CACHE_WRITE_OK for Hospital_geo.db, every isolated-context run refused it).
+  const ctx = { close: async () => {} };
+  const p = await b.newPage();
   await p.setViewport({ width: 900, height: 500 });
   p.on('console', m => log(m.text()));
   p.on('pageerror', e => log('§PAGEERROR ' + (e && e.message || e)));
@@ -145,10 +148,12 @@ async function run(logFile) {
   const base = `http://localhost:${PORT}/viewer/viewer.html?db=/buildings/${BLD}_extracted.db`;
   const out = fs.createWriteStream(logFile);
   const log = (s) => out.write(s + '\n');
-  const b = await puppeteer.launch({ headless: 'new', protocolTimeout: 2400000,
+  const os = require('os');
+  const launch = () => puppeteer.launch({ headless: 'new', protocolTimeout: 2400000, userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'wgeo-')),
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox', '--enable-unsafe-swiftshader'] });
-  try { await oneLoad(b, base + '&geoKeep=1', 'KEEP', log); await oneLoad(b, base, 'DROP', log); }
-  finally { await b.close(); await new Promise(r => out.end(r)); }
+  try {
+    for (const [suffix, mode] of [['&geoKeep=1', 'KEEP'], ['', 'DROP']]) { const b = await launch(); try { await oneLoad(b, base + suffix, mode, log); } finally { await b.close(); } }
+  } finally { await new Promise(r => out.end(r)); }
 }
 
 (async () => {
