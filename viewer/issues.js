@@ -111,12 +111,20 @@ function setupIssues(A) {
       const status = iss.status || 'open';
       const statusIcon = status === 'fixed' ? '✅' : '🔴';
       const card = document.createElement('div');
-      card.className = 'issue-card' + (iss.kind === 'task' ? ' issue-task' : '');
+      card.className = 'issue-card' + (iss.kind === 'task' ? ' issue-task' : '') + (iss.kind === 'bcf' ? ' issue-bcf' : '');
       if (iss.kind === 'task') { card.setAttribute('data-request', iss.request_uu || ''); card.setAttribute('data-req-status', iss.req_status || ''); card.setAttribute('data-issue-status', status); }
+      if (iss.kind === 'bcf' && iss.bcf) card.setAttribute('data-bcf-topic', iss.bcf.guid || '');
       card.onclick = () => A._showIssueDetail(iss);
       const thumbUrl = iss.jpeg_blob ? await A._blobToThumbUrl(iss.jpeg_blob) : '';
       const ts = iss.timestamp ? new Date(iss.timestamp).toLocaleString() : '';
       const gps = A._formatIssueGps(iss.gps_lat, iss.gps_lng, iss.gps_accuracy);
+      if (iss.kind === 'bcf' && iss.bcf) {   // an imported BCF topic (viewer/bcf_import.js, prompts/BCF_IMPORT.md): its own title, author, status, comments; text set as text, never as HTML (the file is someone else's)
+        var b = iss.bcf, meta = document.createElement('div'); meta.className = 'issue-meta';
+        [statusIcon + ' ' + (b.title || '-'), (b.author || '-') + ' \u00b7 ' + (b.status || '-') + ' \u00b7 BCF', b.comments.length + ' comment(s)' + (b.resolved && b.resolved.unresolved.length ? ' \u00b7 ' + b.resolved.unresolved.length + ' not in this building' : ''), ts]
+          .forEach(function (txt, k) { var d = document.createElement('div'); if (k === 0) d.className = 'issue-class'; if (k === 3) d.className = 'issue-ts'; d.textContent = txt; meta.appendChild(d); });
+        if (thumbUrl) { var im = document.createElement('img'); im.src = thumbUrl; card.appendChild(im); }
+        card.appendChild(meta); list.appendChild(card); continue;
+      }
       card.innerHTML =
         (thumbUrl ? '<img src="' + thumbUrl + '">' : '') +
         '<div class="issue-meta">' +
@@ -157,6 +165,14 @@ function setupIssues(A) {
     document.getElementById('issue-d-compass').textContent = iss.compass_heading != null ? iss.compass_heading + '\u00b0' : '-';
     document.getElementById('issue-d-time').textContent = iss.timestamp ? new Date(iss.timestamp).toLocaleString() : '-';
     document.getElementById('issue-d-notes').textContent = iss.notes || '-';
+    if (iss.kind === 'bcf' && iss.bcf) {   // an imported BCF topic: its title / type / GUIDs / comments in the same rows, then its view restored (prompts/BCF_IMPORT.md)
+      var b = iss.bcf, sel = b.resolved ? b.resolved.selection.length + b.resolved.unresolved.length : 0;
+      document.getElementById('issue-d-class').textContent = 'BCF ' + (b.type || '') + (b.priority ? ' \u00b7 ' + b.priority : '');
+      document.getElementById('issue-d-name').textContent = b.title || '-';
+      document.getElementById('issue-d-guid').textContent = sel ? (b.resolved.selection.length + ' of ' + sel + ' in this building' + (b.resolved.selection.length ? ': ' + b.resolved.selection.join(', ') : '')) : '-';
+      document.getElementById('issue-d-notes').textContent = [(b.description || '')].concat(b.comments.map(function (c) { return (c.date || '') + ' ' + (c.author || '') + ': ' + (c.text || ''); })).filter(Boolean).join('\n') || '-';
+      A.lazy('bcfimport').then(function () { return A.bcfRestoreIssue(iss); }).catch(function (e) { console.warn('§BCF_RESTORE_ERR ' + e.message); });
+    }
 
     // Deep-link (clash snags have it, regular snags don't)
     const linkRow = document.getElementById('issue-d-link-row');
