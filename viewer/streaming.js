@@ -2524,6 +2524,11 @@ function setupStreaming(A) {
         try { A._mcRelease('stream_end'); } catch (e) { console.warn('§MC_RELEASE_ERR ' + (e && e.message || e)); }  // WI-1 P2 W-MC-FREE
         if (A._norm16) console.log('§NORM16 phone=' + !!(window._caps && window._caps.phone) + ' converted=' + A._norm16Stat.converted + ' savedMB=' + (A._norm16Stat.bytesSaved / 1048576).toFixed(1));
         try { A._streamBudgetLog(); } catch (e) { console.warn('§STREAM_BUDGET_ERR ' + (e && e.message || e)); }  // WI-8 D2 W-STREAM-BUDGET
+        try {   // WI-8 D4a W-BATCH-APPEND
+          var _bmN = 0; A.scene.children.forEach(function(o) { if (o.isBatchedMesh) _bmN++; });
+          console.log('§BATCH_APPEND on=' + (A._batchAppendOn() ? 1 : 0) + ' appends=' + (A._batchAppends || 0) + ' slots=' + (A._batchAppendSlots || 0) +
+            ' batchedMeshes=' + _bmN + ' sceneObjects=' + A.scene.children.length);
+        } catch (e) { console.warn('§BATCH_APPEND_ERR ' + (e && e.message || e)); }
         try { A.memLedger('stream_end'); } catch (e) { console.warn('§MEM_LEDGER_ERR ' + (e && e.message || e)); }  // WI-0 W-LEDGER
         // §RED_GREY_MYSTERY: DISABLED for now — the repair itself is verified correct (patches the
         // broken normal data, confirmed by direct readback) but does NOT change the rendered
@@ -2658,11 +2663,8 @@ function setupStreaming(A) {
 
     // ── Phase 1: collect elements, fetch geometry ──
     // §S260b: First batch smaller (500) for fast first paint, then ramp up to 2000
-    // §STREAM_BUDGET (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D2, W-STREAM-BUDGET): after the first flush the batch
-    // is sized to a time budget, not a fixed 2,000 (Hospital measured ~230 ms of work per streaming frame at 2,000).
     var _batchSize = A._bboxCleared ? (stepSize || 2000) : 500;
-    // §STREAM_BUDGET: a step never crosses the next flush point, so WHICH elements share a flush (= instanced vs batched
-    // routing) is fixed by the queue alone, never by step size or frame timing. Points = 500, then every STREAM_FLUSH_EVERY.
+    // §STREAM_BUDGET (BROWSER_SCALE_GROWTH WI-8 D2): never cross a flush point, so routing depends on the queue only.
     var _nextFlush = (A._lastFlushIdx || 0) + (A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500);
     if (_nextFlush > A.streamIdx) _batchSize = Math.min(_batchSize, _nextFlush - A.streamIdx);
     const batch = Math.min(_batchSize, A.streamQueue.length - A.streamIdx);
@@ -2781,7 +2783,7 @@ function setupStreaming(A) {
         // §S276: log first, every 50K, and final only — suppress intermediate spam
         var _cacheSize = Object.keys(A.meshCache).length;
         if (_cacheSize <= fetched || _cacheSize % 50000 < fetched || A.streamIdx >= A.streamQueue.length - 1) {
-          // §STREAM_BUDGET: counted only when logged (was an O(cache) pass on every step)
+          // counted only when logged (O(cache))
           const bvhCount = window._bvhReady ? Object.values(A.meshCache).filter(g => g && g.boundsTree).length : 0;
           console.log(`[S231] §BLOB_FETCH new=${fetched} total_cached=${_cacheSize} normals_pre=${A._normalsPrecomputed} normals_cpu=${A._normalsComputed} bvh=${bvhCount}`);
         }
@@ -2822,7 +2824,7 @@ function setupStreaming(A) {
     if (A._lastFlushIdx === undefined) A._lastFlushIdx = 0;
     var _flushAt = A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500;
     if (A.streamIdx - A._lastFlushIdx >= _flushAt && A.streamIdx < A.streamQueue.length) {
-      // §FLUSH_OWN_FRAME (WI-8 D3): with a budget the flush waits for the next frame and runs there alone
+      // §FLUSH_OWN_FRAME (WI-8 D3)
       if (A._sb && A._sb.budget) A._flushDue = true; else A._progressiveFlush();
     }
 
@@ -2834,14 +2836,10 @@ function setupStreaming(A) {
     if (_sStr) _sStr.textContent = A.streamedCount.toLocaleString();
   };
 
-  // §STREAM_BUDGET (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D2, W-STREAM-BUDGET). One animation frame of streaming:
-  // small fixed steps until the frame's budget of work is spent (Hospital measured ~230 ms of work per frame at a fixed 2,000).
-  // A flush ends the frame (it is its own spike). ?streamBudget=0 = the old one step of 2,000 a frame.
-  // STREAM_FLUSH_EVERY = 6,000: the old rule (flush when ≥ 5,000 since the last, in 2,000 steps after a first flush at 500) ALWAYS
-  // landed every 6,000 — kept exactly, so routing is identical to before at any budget.
+  // §STREAM_BUDGET (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D2, W-STREAM-BUDGET): one frame = STREAM_STEP steps until
+  // the budget is spent. ?streamBudget=0 = one 2,000 step a frame. FLUSH_EVERY 6,000 = where the old rule always flushed.
   A.STREAM_FLUSH_EVERY = 6000;
   A.STREAM_STEP = 250;
-  // The progressive flush (moved out of _streamStep unchanged). Its own cost goes to §STREAM_BUDGET flushMs.
   A._progressiveFlush = function() {
     var _flushAt = A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500, _f0 = performance.now();
     A._flushInstanced();
@@ -2855,15 +2853,15 @@ function setupStreaming(A) {
   };
   A.streamTick = function() {
     if (!A.streaming || A._streamPaused) return A._streamStep(2000);
-    if (A.streamIdx === 0 || !A._sb) { A._sb = { t0: performance.now(), budget: A._streamBudgetMs(), work: [], batches: [], flush: [], flushOwn: [] }; A._flushDue = false; }
+    if (A.streamIdx === 0 || !A._sb) { A._sb = { t0: performance.now(), budget: A._streamBudgetMs(), work: [], batches: [], flush: [], flushOwn: [] }; A._flushDue = false;
+      A._bmByKey = {}; A._batchAppends = 0; A._batchAppendSlots = 0; }   // §BATCH_APPEND: buckets are per stream
     var sb = A._sb, t0 = performance.now(), n0 = A.streamIdx, steps = 0;
     A._sbLastFlushMs = 0;
-    // §FLUSH_OWN_FRAME (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D3): a due flush is this frame's only work
-    // (Hospital: the flush 63–108 ms, but the frame that flushed was up to 328 ms with the steps before it).
+    // §FLUSH_OWN_FRAME (WI-8 D3): a due flush is this frame's only work.
     if (A._flushDue) { A._flushDue = false; A._progressiveFlush(); sb.flush.push(performance.now() - t0); return; }
     if (!sb.budget) A._streamStep(2000);
     else {
-      // at least one step; then another only if the last step's cost says it still fits in the budget
+      // at least one step; another only if the last step's cost still fits
       var s0, last = 0;
       do { s0 = performance.now(); A._streamStep(A.STREAM_STEP); steps++; last = performance.now() - s0; }
       while (A.streaming && !A._streamPaused && A.streamIdx < A.streamQueue.length && !A._sbLastFlushMs && !A._flushDue && performance.now() - t0 + last <= sb.budget);
@@ -2871,18 +2869,35 @@ function setupStreaming(A) {
     A._streamBudgetRecord(A.streamIdx - n0, performance.now() - t0, A._sbLastFlushMs);
   };
 
-  // §STREAM_BUDGET — budget in ms of stream work per frame (paint excluded). ?streamBudget=0 = the old fixed 2,000 batch.
+  // §BATCH_APPEND (WI-8 D4a) — ?batchAppend=0 = one new BatchedMesh per bucket per flush, as before.
+  A._batchAppendOn = function() {
+    if (A._batchAppendQ === undefined) A._batchAppendQ = new URLSearchParams(location.search).get('batchAppend');
+    return A._batchAppendQ !== '0';
+  };
+  // three r186 _validateGeometry, checked BEFORE appending (a throw there would drop the element).
+  A._batchLayoutMatches = function(bm, items) {
+    var bg = bm.geometry; if (!bg || !bg.attributes || !bg.attributes.position) return false;
+    var names = Object.keys(bg.attributes), hasIdx = bg.index !== null;
+    for (var i = 0; i < items.length; i++) {
+      var g = items[i].geo; if (!g || (g.index !== null) !== hasIdx || Object.keys(g.attributes).length !== names.length) return false;
+      for (var k = 0; k < names.length; k++) {
+        var a = g.attributes[names[k]], b = bg.attributes[names[k]];
+        if (!a || a.itemSize !== b.itemSize || a.array.constructor !== b.array.constructor || a.normalized !== b.normalized) return false;
+      }
+    }
+    return true;
+  };
+  // ms of stream work per frame (paint excluded)
   A._streamBudgetMs = function() {
     var q = new URLSearchParams(location.search).get('streamBudget');
     var v = q == null || q === '' ? 50 : Number(q);
     return isFinite(v) && v >= 0 ? v : 50;
   };
-  // One frame done. A frame that flushed is reported apart (its spike is the flush's, WI-8 D3).
   A._streamBudgetRecord = function(n, tickMs, flushMs) {
     var sb = A._sb; if (!sb || !n) return;
     if (flushMs) sb.flush.push(tickMs); else { sb.work.push(tickMs); sb.batches.push(n); }
   };
-  // Stream end: the shipped witness line. tickMs = work ticks without a flush (flush frames are reported apart).
+  // stream-end witness line; tickMs = frames without a flush
   A._streamBudgetLog = function() {
     var sb = A._sb; if (!sb) return;
     var q = function(a, f) { if (!a.length) return 0; var s = a.slice().sort(function(x, y) { return x - y; }); return s[Math.min(s.length - 1, Math.floor(f * s.length))]; };
@@ -2905,7 +2920,7 @@ function setupStreaming(A) {
   // every removed BatchedMesh (and its vertex buffers) reachable. ONE reset, called by every full clear.
   A._resetMeshRegistries = function(reason) {
     var n = Object.keys(A._batchMeta || {}).length + Object.keys(A.guidMap || {}).length;
-    A._batchMeta = {}; A._batchStoreyMap = {}; A._batchDiscMap = {}; A.guidMap = {};
+    A._batchMeta = {}; A._batchStoreyMap = {}; A._batchDiscMap = {}; A.guidMap = {}; A._bmByKey = {};   // §BATCH_APPEND map dies with the meshes
     console.log('§RESTREAM_CLEAN reason=' + reason + ' droppedKeys=' + n);
   };
   if (!A._batchStoreyMap) A._batchStoreyMap = {};
@@ -3508,8 +3523,21 @@ function setupStreaming(A) {
 
         var batchCls = items.length ? (items[0].el.ifcClass || '') : '';
         const mat = A._getMaterial(rgba === '_default' ? null : rgba, batchCls, items.length ? items[0].el.matVariant : '', disc, items.length ? items[0].el.mepHint : null, items.length ? items[0].el.matName : '', undefined, A._surfRowFor(items, function(it) { return it.el; }), A._windFlipAny(items.map(function(it) { return it.geo; })));
-        var bm;
-        try {
+        var bm = null, _bmAppend = false;
+        // §BATCH_APPEND (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D4a, W-BATCH-APPEND): join the bucket's earlier
+        // BatchedMesh — only with the SAME material object and attribute layout, so no look or slot changes.
+        var _bmPrev = A._batchAppendOn() && A._bmByKey ? A._bmByKey[key] : null;
+        if (_bmPrev && _bmPrev.parent && _bmPrev.material === mat && A._batchLayoutMatches(_bmPrev, items)) {
+          try {
+            var _needV = _bmPrev._nextVertexStart + totalVerts, _needI = _bmPrev._nextIndexStart + totalIdx;
+            var _needN = _bmPrev._instanceInfo.length + items.length;
+            if (_needV > _bmPrev._maxVertexCount || _needI > _bmPrev._maxIndexCount)
+              _bmPrev.setGeometrySize(Math.max(_needV, Math.ceil(_bmPrev._maxVertexCount * 1.5)), Math.max(_needI, Math.ceil(_bmPrev._maxIndexCount * 1.5)));
+            if (_needN > _bmPrev.maxInstanceCount) _bmPrev.setInstanceCount(Math.max(_needN, Math.ceil(_bmPrev.maxInstanceCount * 1.5)));
+            bm = _bmPrev; _bmAppend = true;
+          } catch (e) { console.warn('§BATCH_APPEND_FAIL bucket=' + key + ' err=' + e.message + ' — new mesh instead'); bm = null; }
+        }
+        if (!bm) try {
           bm = new THREE.BatchedMesh(items.length, totalVerts, totalIdx, mat);
         } catch(e) {
           // §S260: If BatchedMesh creation fails, fall back to individual meshes
@@ -3530,11 +3558,14 @@ function setupStreaming(A) {
           continue;
         }
 
+        if (!_bmAppend) {
         bm.frustumCulled = true;  // §S260b: let Three.js skip off-screen batches
         bm.userData.isBatched = true;
         bm.userData.storey = storey === '_' ? '' : storey;
         bm.userData.disc = disc === '_' ? '' : disc;
-        const meta = [];
+        if (A._bmByKey) A._bmByKey[key] = bm;
+        }
+        const meta = _bmAppend ? (A._batchMeta[bm.id] || (A._batchMeta[bm.id] = [])) : [];
 
         for (let i = 0; i < items.length; i++) {
           const el = items[i].el;
@@ -3575,10 +3606,15 @@ function setupStreaming(A) {
         A._batchMeta[bm.id] = meta;
       A._metaGen = (A._metaGen | 0) + 1;   // §PERF_INCR: invalidates TM's event index
         A._metaGen = (A._metaGen | 0) + 1;   // §PERF_INCR: invalidates TM's event index
+        batchedCount += items.length;
+        if (_bmAppend) {   // §BATCH_APPEND: same mesh, more slots — bounds must cover them (frustum culling, picking)
+          bm.computeBoundingBox(); bm.computeBoundingSphere();
+          A._batchAppends = (A._batchAppends || 0) + 1; A._batchAppendSlots = (A._batchAppendSlots || 0) + items.length;
+          continue;
+        }
         bm.matrixAutoUpdate = false;  // §S260b: static scene — skip per-frame matrix recalc
         bm.updateMatrix();
         A.scene.add(bm);
-        batchedCount += items.length;
         drawCalls++;
       }
       _prevDrawCalls = batchedCount;
@@ -3811,10 +3847,8 @@ function setupStreaming(A) {
     // §TM_STREAM_RESWEEP: newly-flushed geometry defaults to visible — if Time Machine is
     // active, sweep it against the current cursor (no-op when TM isn't active).
     if (window.tmResweep) window.tmResweep();
-    // §STREAM_END_ONCE (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D1, W-STREAM-END-ONCE): this function is ALSO the
-    // progressive flush (every 5,000 elements), so the stream-end work below ran on every flush: two LIKE scans per flush for a
-    // building with no billboard, and §PHOTO_PREWARM armed at 500 elements — its idle timeout then fired MID-STREAM, froze one
-    // frame for seconds and smoothed only the MEP streamed so far (Hospital geoms=1573 vs 1979 on two runs). Final flush only.
+    // §STREAM_END_ONCE (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D1, W-STREAM-END-ONCE): this is also the
+    // progressive flush; the stream-end work below runs on the final flush only.
     if (A.streamIdx < A.streamQueue.length) return;
     console.log('§STREAM_END_ONCE at=' + A.streamIdx + '/' + A.streamQueue.length + ' streamed=' + A.streamedCount);
     // §BILLBOARD_ALWAYS: the model is fully streamed here, so any billboard element in the DB can
