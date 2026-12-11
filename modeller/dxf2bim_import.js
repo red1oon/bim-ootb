@@ -777,6 +777,14 @@
         reason: dd.length + ' door(s) with a default swing (' + [dd.length - sw.length ? 'drawn on A-DOOR-DFLT' : '', sw.length ? sw.length + ' a window you made a door: hinge at its start, swinging inside' : ''].filter(Boolean).join('; ') + '): the operation is not stated by the drawing; confirm or change' });   // §L59: true for a std2d export (§F7 D18) and a scan alike
       console.log('§DXF-DOOR-DFLT ' + st.sheet + ' doors=' + dd.length + ' handles=' + dd.map(function (o) { return o.params.handle; }).join(',') + ' switched=' + sw.length);
     });
+    ST.forEach(function (st) {   // §L65: rooms whose boundary the writer inferred (A-AREA-DFLT): one yellow advisory per plan sheet, never blocking
+      if (!L.STR || !L.STR.rooms || !st.sh || !st.sh.dxf) return;
+      var inf = L.STR.rooms(st.sh.dxf.entities, st.sh.factor || 1, []).rooms.filter(function (rm) { return rm.inferred; }); if (!inf.length) return;
+      var f0 = st.sh.factor || 1, b0 = inf[0].box;   // the row's point (§L62): the first room's centre, in the sheet's units
+      qg.push({ sheet: st.sheet, shape: 'rooms', code: 'GAP:room_inferred', count: inf.length, pos: { x: r6((b0[0] + b0[2]) / 2 / f0), y: r6((b0[1] + b0[3]) / 2 / f0) }, items: inf.map(function (rm) { return { name: rm.name, area_m2: rm.area }; }),
+        reason: inf.length + ' room(s) whose boundary is a best guess (A-AREA-DFLT: chosen by the printed areas, or no line drawn there): ' + inf.map(function (rm) { return rm.name; }).join(', ') + '; move it or accept' });
+      console.log('§DXF-ROOM-DFLT ' + st.sheet + ' rooms=' + inf.length + ' names=' + inf.map(function (rm) { return rm.name; }).join('|'));
+    });
     var mapsOf = function (sh) { return sh.role === 'plan' ? [SET.MAP_PLAN] : sh.role === 'roof' ? [SET.MAP_ROOF] : sh.role === 'section' ? [SET.MAP_SECT] : [SET.MAP_ELEV, SET.MAP_LEVL].concat(SET.EXCL_ELEV ? [SET.EXCL_ELEV] : []); };
     var planOps = {}; ST.forEach(function (st) { planOps[st.sheet] = st.before; });
     R.qualifyInput = { files: sheets.slice().sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; }).map(function (sh) { return { name: sh.name, dxf: sh.dxf, layer_maps: mapsOf(sh) }; }),
@@ -1065,7 +1073,7 @@
         var q = rm.ring.map(function (p) { return fpt(p[0], p[1]); }), xs = q.map(function (p) { return p[0]; }), ys = q.map(function (p) { return p[1]; }), x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), hx = (x1 - x0) / 2, hy = (y1 - y0) / 2;
         var guid = 'dxf-' + hashHex('room|' + st.name + '|' + rm.name + '|' + r6(x0) + '|' + r6(y0)).slice(0, 32);
         rooms.push({ op_type: 'GEOM_INSERT', outputGuid: guid, params: { bbox: [r6(-hx), r6(hx), r6(-hy), r6(hy), 0, r6(z1 - z0)], anchorOnly: true, lod: '200', placement: { x: r6(x0 + hx), y: r6(y0 + hy), z: r6(z0), rot: 0 }, ifc_class: 'IfcSpace', storey: st.name, storey_elev: z0,
-          _room: { name: rm.name, area_m2: rm.area }, provenance: { kind: 'room', sheet: st.sheet, run_id: R.run_id } } });
+          _room: rm.inferred ? { name: rm.name, area_m2: rm.area, inferred: true } : { name: rm.name, area_m2: rm.area }, provenance: { kind: 'room', sheet: st.sheet, run_id: R.run_id } } });   // §L65
         n++;
       });
       if (typeof console !== 'undefined') console.log('§DXF-ROOMS storey=' + st.name + ' rings=' + got.rings + ' rooms=' + n + ' unnamed=' + got.unnamed + ' nonRect=' + got.nonRect + ' noHeight=' + noHeight + ' z=' + z0 + '..' + z1 + ' (§L52)');
