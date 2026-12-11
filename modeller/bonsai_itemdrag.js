@@ -501,11 +501,85 @@
     return { committed: true, verdict: v, op: op, riders: riders };
   }
 
+  // ── §INSERT-WITH-OPENING (prompts/SPEC_DAGEVU_SLIDE.md §8) — place a COPY of an existing authored door/window into a wall at a
+  // picked point, cutting its opening, as ONE gesture. Pure planner (node-testable); the browser mode in modeller.html calls it and
+  // commits the two rows through bonsai_oplog.commitGesture (one signed gid = one Ctrl+Z). Reuses the slide's substrate: the source's
+  // own opening is the GEOM_CUT tied to it (params.slide.fillingFid — §SLIDE-SEED / §SLIDE-OWN-CUT), its CURRENT void (cut_move.js
+  // net overrides) is the box that is copied, and the new cut names the copy as its filling so it rides like any seeded cut.
+  // ctx: { sourceFid, insertOps: {fid: GEOM_INSERT params}, classByFid, boxByFid, cutOps (active GEOM_CUT rows), geomOps (active rows,
+  //        for the net cut overrides), targetFid, pick: [x,y,z], placementByFid, canCut(fid) → bool, nextId (the id the copy row will
+  //        get: kernel_ops ids are contiguous, max(id)+1 — kernel_ops.js commitGroup), cutMove (optional CutMove), kinematics (optional GK) }
+  // → { ok:true, ops:[GEOM_INSERT, GEOM_CUT], centre, void:{c1,c2}, rotDeg, detail } | { ok:false, refusal:{kind, why} }. Never a clamp.
+  function planInsertWithOpening(ctx) {
+    function refuse(kind, why) { return { ok: false, refusal: { kind: kind, why: why } }; }
+    var sf = ctx.sourceFid, tf = ctx.targetFid, cls = ctx.classByFid || {}, bx = ctx.boxByFid || {};
+    var sp = (ctx.insertOps || {})[sf];
+    if (!sp || ['IfcDoor', 'IfcWindow'].indexOf(cls[sf]) < 0) return refuse('source-not-door-window', 'source #' + sf + ' is ' + (cls[sf] || 'not a GEOM_INSERT') + ' — only an authored IfcDoor/IfcWindow is copied');
+    if (sp.placement && (sp.placement.rotX || sp.placement.rotY)) return refuse('source-tilted', 'source #' + sf + ' is tilted (rotX/rotY) — its copy cannot be placed by a yaw (§ROTATION-GUARD)');
+    if (!sp.realGeomHash) return refuse('source-no-real-mesh', 'source #' + sf + ' has no real mesh (realGeomHash) — a copy would be a box (LOD400 or refuse)');
+    var CM = _dep(ctx.cutMove, 'CutMove', './cut_move.js');
+    var own = (ctx.cutOps || []).filter(function (c) { var P = typeof c.parameters === 'string' ? JSON.parse(c.parameters) : (c.parameters || {}); return P.slide && P.slide.fillingFid != null && String(P.slide.fillingFid) === String(sf); });
+    if (own.length !== 1) return refuse('source-no-opening', 'source #' + sf + ' has ' + own.length + ' GEOM_CUT tied to it (need exactly 1: its authored opening box) — nothing honest to copy as the opening');
+    var sc = own[0], scP = typeof sc.parameters === 'string' ? JSON.parse(sc.parameters) : sc.parameters, sh = scP.parent;
+    var net = CM ? CM.netOverrides(ctx.geomOps || ctx.cutOps || []) : { byCut: {} };
+    var sv = CM && net.byCut[String(sc.id)] ? CM.applyOverrides(scP.void, net.byCut[String(sc.id)]) : scP.void;
+    var sb = bx[sh], fb = bx[sf], tb = bx[tf];
+    if (!sb || !fb) return refuse('source-unmeasured', 'source host #' + sh + ' or filling #' + sf + ' has no rendered box');
+    if (tf == null || !tb) return refuse('no-target', 'no target element under the pick');
+    if (String(tf) === String(sf)) return refuse('target-is-source', 'the pick hit the source itself');
+    if (HOST_CLASSES.WALL.indexOf(cls[tf]) < 0) return refuse('target-not-wall', 'target #' + tf + ' is ' + (cls[tf] || 'an unclassed element') + ' — a door/window goes into an IfcWall');
+    var GK = _dep(ctx.kinematics, 'GridKinematics', './grid_kinematics.js');
+    var tpose = hostPose((ctx.placementByFid || {})[tf]);
+    if (GK && (GK._isObliqueYaw(tpose.yawRad) || GK._hasTilt(tpose.tiltX, tpose.tiltY))) return refuse('target-oblique', 'target #' + tf + ' is obliquely yawed / tilted (§ROTATION-GUARD) — its AABB is not its plane');
+    if (typeof ctx.canCut !== 'function' || !ctx.canCut(tf)) return refuse('target-not-cuttable', 'target #' + tf + ' cannot take a GEOM_CUT (Bonsai.canCut: not a box, layered or uncut real wall)');
+    var vs = [Math.min(sv.c1[0], sv.c2[0]), Math.max(sv.c1[0], sv.c2[0]), Math.min(sv.c1[1], sv.c2[1]), Math.max(sv.c1[1], sv.c2[1]), Math.min(sv.c1[2], sv.c2[2]), Math.max(sv.c1[2], sv.c2[2])];
+    var kS = (sb[1] - sb[0]) < (sb[3] - sb[2]) ? 0 : 1, aS = 1 - kS;       // source host thin / along axis (the resolveHost wall rule)
+    var kT = (tb[1] - tb[0]) < (tb[3] - tb[2]) ? 0 : 1, aT = 1 - kT;
+    var rot = kS === kT ? 0 : 90;                                          // decided default: +90° when the walls run across each other
+    // rotate a plan vector by rot (0 | +90°): (x,y) → (−y,x)
+    function R(v) { return rot ? [-v[1], v[0]] : [v[0], v[1]]; }
+    var fc = [(fb[0] + fb[1]) / 2, (fb[2] + fb[3]) / 2, (fb[4] + fb[5]) / 2];
+    var hsC = [(sb[0] + sb[1]) / 2, (sb[2] + sb[3]) / 2];
+    // the source's relations to ITS host, carried verbatim: filling offset from the host centre-plane, opening box relative to the filling
+    // centre, heights above the host base. The thickness extent of the new box is the TARGET's (an IfcOpeningElement goes through its host).
+    var offPlan = [fc[0] - hsC[0], fc[1] - hsC[1]], offThick = [0, 0]; offThick[kS] = offPlan[kS];
+    var thickR = R(offThick);
+    var tC = [(tb[0] + tb[1]) / 2, (tb[2] + tb[3]) / 2];
+    var nc = [0, 0, 0];
+    nc[aT] = ctx.pick[aT];
+    nc[kT] = tC[kT] + thickR[kT];
+    nc[2] = tb[4] + (fc[2] - sb[4]);
+    // opening box: plan corners relative to the filling centre, rotated, re-anchored at the new centre
+    var p1 = R([vs[0] - fc[0], vs[2] - fc[1]]), p2 = R([vs[1] - fc[0], vs[3] - fc[1]]);
+    var nv = [Math.min(p1[0], p2[0]) + nc[0], Math.max(p1[0], p2[0]) + nc[0], Math.min(p1[1], p2[1]) + nc[1], Math.max(p1[1], p2[1]) + nc[1],
+      tb[4] + (vs[4] - sb[4]), tb[4] + (vs[5] - sb[4])];
+    nv[2 * kT] = tb[2 * kT]; nv[2 * kT + 1] = tb[2 * kT + 1];             // through the target's own thickness
+    var TOL = 1e-6;
+    if (nv[2 * aT] < tb[2 * aT] - TOL || nv[2 * aT + 1] > tb[2 * aT + 1] + TOL) return refuse('off-wall', 'the opening [' + nv[2 * aT].toFixed(3) + ',' + nv[2 * aT + 1].toFixed(3) + '] runs past target #' + tf + ' ends [' + tb[2 * aT].toFixed(3) + ',' + tb[2 * aT + 1].toFixed(3) + '] — pick further in (no clamp)');
+    if (nv[4] < tb[4] - TOL || nv[5] > tb[5] + 1e-3) return refuse('off-height', 'the opening z [' + nv[4].toFixed(3) + ',' + nv[5].toFixed(3) + '] does not fit target #' + tf + ' z [' + tb[4].toFixed(3) + ',' + tb[5].toFixed(3) + ']');
+    var hit = CM ? CM.cutsOver(ctx.cutOps || [], tf, nv) : [];
+    if (hit.length) return refuse('overlaps-opening', 'the new opening overlaps GEOM_CUT #' + hit.map(function (c) { return c.id; }).join(',#') + ' already in target #' + tf);
+    var fillHit = Object.keys(bx).filter(function (f) { return ['IfcDoor', 'IfcWindow'].indexOf(cls[f]) >= 0 && overlaps(bx[f], nv); });
+    if (fillHit.length) return refuse('overlaps-filling', 'the new opening overlaps door/window #' + fillHit.join(',#') + ' (an authored opening the cut list may not carry)');
+    // the copy: the source's own params (same real mesh, class, colour, measured bbox), new placement only. placement.x/y is the yaw
+    // pivot (bonsai_library foldInsert): new pivot = new centre − R(rot)·(source centre − source pivot), z shifted by the centre's dz.
+    var P = JSON.parse(JSON.stringify(sp)), spl = sp.placement || {};
+    var piv = R([fc[0] - spl.x, fc[1] - spl.y]);
+    P.placement = { x: nc[0] - piv[0], y: nc[1] - piv[1], z: spl.z + (nc[2] - fc[2]), rot: ((spl.rot || 0) + rot) % 360 };
+    delete P.slideHost; P.provenance = 'copy-of:' + sf;
+    var ins = { op_type: 'GEOM_INSERT', parameters: P };
+    var cut = { op_type: 'GEOM_CUT', parameters: { parent: tf, void: { c1: [nv[0], nv[2], nv[4]], c2: [nv[1], nv[3], nv[5]] },
+      slide: { opening: null, filling: null, fillingFid: ctx.nextId }, provenance: 'copy-of-opening:' + sc.id } };
+    return { ok: true, ops: [ins, cut], centre: nc, void: cut.parameters.void, rotDeg: rot,
+      detail: { sourceCut: sc.id, sourceHost: sh, axisSource: 'xy'[aS], axisTarget: 'xy'[aT] } };
+  }
+
   var API = {
     STRUCTURAL_CLASSES: STRUCTURAL_CLASSES, HOST_CLASSES: HOST_CLASSES, HOST_TOL: HOST_TOL,
     eligibility: eligibility, beginItemDragSession: beginItemDragSession,
     canDropAt: canDropAt, resolveHost: resolveHost, resolveDrop: resolveDrop,
-    fillingEdge: fillingEdge, bakedVoidFor: bakedVoidFor, canSlideTo: canSlideTo, plainExtrudeProfile: plainExtrudeProfile
+    fillingEdge: fillingEdge, bakedVoidFor: bakedVoidFor, canSlideTo: canSlideTo, plainExtrudeProfile: plainExtrudeProfile,
+    planInsertWithOpening: planInsertWithOpening
   };
 
   // ── BROWSER lifecycle — mirrors bonsai_gridmove.js in STRUCTURE (session cache at grab, one shared
@@ -551,6 +625,17 @@
       _geomOps: function () {
         var O = window.Bonsai && window.Bonsai.oplog;
         try { return (O && O._geomOps) ? O._geomOps() : []; } catch (e) { return []; }
+      },
+      // §INSERT-WITH-OPENING (SPEC_DAGEVU_SLIDE.md §8): the planner's ctx from the LIVE op-log + scene — the same reads the slide uses
+      // (_buildBoxByFid, _buildInsertMaps, _cutOps, _geomOps) and the production cut gate (Bonsai.canCut). nextId = the id the copy row
+      // will get (kernel_ops ids are contiguous; the caller re-checks after commit and undoes on a mismatch).
+      planInsertWithOpeningAt: function (sourceFid, targetFid, pick, nextId) {
+        var ops = this._geomOps(), ins = {}, byId = {};
+        ops.forEach(function (o) { byId[o.id] = o; if (o.op_type === 'GEOM_INSERT') ins[o.id] = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters; });
+        var maps = this._buildInsertMaps();
+        return planInsertWithOpening({ sourceFid: sourceFid, insertOps: ins, classByFid: maps.classByFid, boxByFid: this._buildBoxByFid(), cutOps: this._cutOps(),
+          geomOps: ops, targetFid: targetFid, pick: pick, placementByFid: maps.placementByFid, nextId: nextId,
+          canCut: function (f) { var o = byId[f]; try { return !!(o && o.op_type === 'GEOM_INSERT' && window.Bonsai.canCut(o)); } catch (e) { return false; } } });
       },
       _plainBoxOf: function (fid) {
         var O = window.Bonsai && window.Bonsai.oplog, K = window.Bonsai;
