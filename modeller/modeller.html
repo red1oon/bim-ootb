@@ -2440,7 +2440,7 @@ function _ensureEditReport() {
 // §20.2.10 the real-shape check loads with the report, on the first committed grid move (never at open): edit_shapes.js, then clash_narrow.js + the vendored BVH. Resolves true/false, never throws.
 let _erShapeP = null;
 function _ensureEditShapes() {
-  if (!_erShapeP) _erShapeP = new Promise((res) => { const s = document.createElement('script'); s.src = 'edit_shapes.js?v=a59bc27f'; s.onload = res; s.onerror = () => res(); document.head.appendChild(s); })
+  if (!_erShapeP) _erShapeP = new Promise((res) => { const s = document.createElement('script'); s.src = 'edit_shapes.js?v=bf707631'; s.onload = res; s.onerror = () => res(); document.head.appendChild(s); })
     .then(() => window.EditShapes ? window.EditShapes.load() : (window.__editShapesLoadError = 'edit_shapes.js did not load', false)).catch(() => false);
   return _erShapeP;
 }
