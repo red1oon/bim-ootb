@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4107 |
+| files scanned | 4110 |
 | distinct fields | 2104 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1766 |
 | read but never written (phantom) | 221 |
@@ -189,11 +189,11 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.order` | `erp/tests/gen_idempiere_identity.js:58` | no |
 | `APP.page` | `viewer/tests/probe_nl_layers.js:50` | no |
 | `APP.pageErrors` | `viewer/tests/witness_colour_truth_gpu.js:151` | no |
-| `APP.paramsToParas` | `erp/idempiere.html:5358` | **yes** |
-| `APP.parasToParams` | `erp/idempiere.html:5377` | **yes** |
+| `APP.paramsToParas` | `erp/idempiere.html:5339` | **yes** |
+| `APP.parasToParams` | `erp/idempiere.html:5358` | **yes** |
 | `APP.patch` | `viewer/tests/probe_sim_readers.js:103` | no |
 | `APP.pg` | `pdf/pdf_write.js:544` | **yes** |
-| `APP.pinstanceList` | `erp/idempiere.html:5342` | **yes** |
+| `APP.pinstanceList` | `erp/idempiere.html:5323` | **yes** |
 | `APP.poses` | `viewer/tests/witness_colour_truth_gpu.js:141` | no |
 | `APP.probeGradeHdr` | `scripts/probe_grade_hdr.js:20` | no |
 | `APP.probes` | `capex/tests/witness_td_pack_dash.js:142` | no |
@@ -590,8 +590,8 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._cpeRevealSavedHidden` | `viewer/fx_cpe_reveal_bands.js:482` *(as `A.`)* | 3 | 6 |
 | `APP._cpeRevealVisualKey` | `viewer/fx_cpe_reveal_bands.js:483` *(as `A.`)* | 2 | 7 |
 | `APP._cpeViewfinderRender` | — *phantom* | 0 | 6 |
-| `APP._createIsSOTrx` | `erp/idempiere.html:5934` | 1 | 1 |
-| `APP._createMovementType` | `erp/idempiere.html:5942` | 1 | 1 |
+| `APP._createIsSOTrx` | `erp/idempiere.html:5911` | 1 | 1 |
+| `APP._createMovementType` | `erp/idempiere.html:5919` | 1 | 1 |
 | `APP._csmLastFit` | `viewer/fx_sun_shadow.js:1044` *(as `A.`)* | 1 | 1 |
 | `APP._csmNearFix` | — *phantom* | 0 | 1 |
 | `APP._csmUncovered` | `viewer/fx_sun_shadow.js:974` *(as `A.`)* | 2 | 4 |
@@ -1479,7 +1479,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._whGate` | `viewer/panels.js:2848` *(as `A.`)* | 1 | 13 |
 | `APP._whenClashIndexReady` | `viewer/measure.js:71` *(as `A.`)* | 1 | 9 |
 | `APP._whiteBg` | `viewer/tools.js:1206` *(as `A.`)* | 2 | 11 |
-| `APP._winCtx` | `erp/idempiere.html:6235` | 1 | 1 |
+| `APP._winCtx` | `erp/idempiere.html:6212` | 1 | 1 |
 | `APP._windBuckets` | `viewer/streaming.js:1596` *(as `A.`)* | 1 | 4 |
 | `APP._windFlip` | `viewer/still_fault.js:186` | 1 | 2 |
 | `APP._windFlipAny` | `viewer/streaming.js:1596` *(as `A.`)* | 1 | 4 |
@@ -1498,7 +1498,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.activeBuildingTotal` | `viewer/city.js:794` *(as `A.`)* | 9 | 20 |
 | `APP.activeGuidFilter` | `viewer/panels.js:1163` *(as `A.`)* | 1 | 25 |
 | `APP.activeStoreyFilter` | `viewer/main.js:1270` | 4 | 30 |
-| `APP.actor` | `erp/idempiere.html:1636` | 3 | 66 |
+| `APP.actor` | `erp/idempiere.html:1637` | 3 | 66 |
 | `APP.addClashReplyFile` | `viewer/clash_reply.js:114` *(as `A.`)* | 1 | 2 |
 | `APP.addQRBorder` | `viewer/helpers.js:412` *(as `A.`)* | 1 | 2 |
 | `APP.added` | — *phantom* | 0 | 4 |
@@ -1629,7 +1629,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.clearRouteCache` | `viewer/navigate_grid.js:252` *(as `A.`)* | 1 | 3 |
 | `APP.clearRoutePoints` | `viewer/route_line.js:22` *(as `A.`)* | 1 | 9 |
 | `APP.clearStreamed` | `viewer/streaming.js:4641` *(as `A.`)* | 1 | 5 |
-| `APP.clientId` | `erp/idempiere.html:1637` | 1 | 67 |
+| `APP.clientId` | `erp/idempiere.html:1638` | 1 | 67 |
 | `APP.clientName` | — *phantom* | 0 | 2 |
 | `APP.closeFindPanel` | `viewer/nf_panel_search.js:159` *(as `A.`)* | 2 | 12 |
 | `APP.closeGoThereRoute` | `viewer/go_there.js:514` *(as `A.`)* | 1 | 15 |
@@ -1850,7 +1850,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.friendlyName` | `viewer/nf_panel_search.js:869` *(as `A.`)* | 1 | 23 |
 | `APP.fromCell` | `viewer/navigate_grid.js:531` *(as `A.`)* | 1 | 2 |
 | `APP.gate` | — *phantom* | 0 | 6 |
-| `APP.gateRecordFor` | `erp/idempiere.html:1648` | 1 | 1 |
+| `APP.gateRecordFor` | `erp/idempiere.html:1649` | 1 | 1 |
 | `APP.gazeAcquireCap` | `viewer/fx_cpe_reveal_bands.js:1122` *(as `A.`)* | 1 | 6 |
 | `APP.gazeAcquireStep` | `viewer/fx_cpe_reveal_bands.js:1123` *(as `A.`)* | 1 | 3 |
 | `APP.generateQR` | `viewer/helpers.js:391` *(as `A.`)* | 1 | 4 |
@@ -2019,7 +2019,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.openSiteCamera` | `viewer/sitecam.js:73` *(as `A.`)* | 1 | 10 |
 | `APP.openTab` | — *phantom* | 0 | 2 |
 | `APP.order` | — *phantom* | 0 | 2 |
-| `APP.orgId` | `erp/idempiere.html:1638` | 1 | 32 |
+| `APP.orgId` | `erp/idempiere.html:1639` | 1 | 32 |
 | `APP.page` | — *phantom* | 0 | 6 |
 | `APP.pageErrors` | — *phantom* | 0 | 1 |
 | `APP.paramsToParas` | — *phantom* | 0 | 1 |
@@ -2094,8 +2094,8 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.roadStandardsOpen` | `viewer/road_standards.js:125` *(as `A.`)* | 1 | 4 |
 | `APP.roadworksPanelOpen` | `viewer/earthworks_overlay.js:191` *(as `A.`)* | 1 | 4 |
 | `APP.role` | — *phantom* | 0 | 4 |
-| `APP.roleId` | `erp/idempiere.html:1639` | 5 | 67 |
-| `APP.roleOrgWhere` | `erp/idempiere.html:2934` | 1 | 2 |
+| `APP.roleId` | `erp/idempiere.html:1640` | 5 | 67 |
+| `APP.roleOrgWhere` | `erp/idempiere.html:2936` | 1 | 2 |
 | `APP.roomTitleApplyHold` | `viewer/cpe_room_title.js:799` *(as `A.`)* | 1 | 10 |
 | `APP.roomTitleApplyLead` | `viewer/cpe_room_title.js:747` *(as `A.`)* | 1 | 12 |
 | `APP.roomTitleBandSize` | `viewer/cpe_room_title.js:859` *(as `A.`)* | 1 | 1 |
@@ -2161,7 +2161,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.shareUrl` | `viewer/share.js:294` *(as `A.`)* | 1 | 5 |
 | `APP.sheets` | `viewer/panels.js:375` *(as `A.`)* | 1 | 42 |
 | `APP.shellPassMs` | — *phantom* | 0 | 1 |
-| `APP.showAdvanced` | `erp/idempiere.html:1641` | 2 | 4 |
+| `APP.showAdvanced` | `erp/idempiere.html:1642` | 2 | 4 |
 | `APP.showCommandPalette` | `viewer/scene.js:3106` *(as `A.`)* | 1 | 1 |
 | `APP.showDiffSummary` | `viewer/diff.js:293` *(as `A.`)* | 1 | 2 |
 | `APP.showEarthworksPanel` | `viewer/earthworks_overlay.js:170` *(as `A.`)* | 1 | 3 |
