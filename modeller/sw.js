@@ -44,7 +44,7 @@
 // v303 (2026-11-18) LOD Upgrade P8 (v302 was taken by a concurrent main change) (prompts/MODELLER_LOD_UPGRADE_PILL.md §P8 SPEC): lod/lod_schedule.js + lod/rules/schedule_formats.json; beambar_pack join from the format; lod_ui.js?v=7 (Formats link, Load schedule reads a .dxf), lod_registry.js?v=5
 // v304 (2026-11-18) LOD Upgrade EXPORT NAME (prompts/MODELLER_LOD_UPGRADE_PILL.md): lod_ui.js?v=8, the button is "Export (IFC)" with the tip "Exports out what was added from this upgrade"; file <model>_upgrade_<schema>.ifc
 // v316 (2026-11-23) B4-HASH (bim-compiler CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC"; bim-ootb #3397): every ?v= is now the first 8 hex of the file's SHA-256, written by scripts/bump.js from the app's modules.json.
-const CACHE_VERSION = 'v363';   // §MANIFEST cacheVersion (written by gen_manifest.js; edit modeller/modules.json)
+const CACHE_VERSION = 'v367';   // §MANIFEST cacheVersion (written by gen_manifest.js; edit modeller/modules.json)
 const CACHE_PREFIX = 'bim-modeller-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
@@ -101,6 +101,7 @@ const PRECACHE_ASSETS = [
   '../common/georef_frame.js',   // §ONE-FRAME the one rebase rule + site facts (open worker, dxf export; shared with the Viewer import)
   '../common/ifc_grid_read.js',   // §4.2a the one IFC grid reader (open worker + Viewer import)   // P-X a raw .ifc opened: the shared extractor in a worker
   'ifc_open_db.js',   // P-X the residents' rule over the extractor's DB (the one owner of IFC -> building DB)
+  'source_shape.js',
   'bonsai_ifc.js',
   'bonsai_grid.js',
   'bonsai_gridmove.js',

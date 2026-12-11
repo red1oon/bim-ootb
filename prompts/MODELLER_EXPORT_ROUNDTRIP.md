@@ -99,3 +99,55 @@ Instrument: the witness copies public `IFC/Duplex_ARC.ifc` to a temp dir and edi
 - Open route (extractor): `dxf2bim/ifc_extract_core.js:459-460` `GetVertexArray` returns web-ifc's float32 vertex buffer (element-local); `:475-482` applies `flatTransformation` in doubles (`wx = m[0]*lx + ... + m[12]`) into the JS array `allVerts` (doubles); `:490-497` the centre is the double mean; `:499-503` `new Float32Array(allVerts.length)` stores `allVerts - c` (centre-subtracted, small, so precise). The stored mesh blobs and `component_geometries` are therefore not the problem; `element_transforms.center_*` and `element_world_bbox` are doubles. `:583` is the mm autoScale on the blob.
 - So the open route is precise at large coordinates only for what it reads from a clean file. Re-open of OUR export reads the already-quantised points: the loss happens at export (`bonsai_library.js:87,100` -> `triFaceSet`), not at re-open. web-ifc `StreamAllMeshes` is not used by these files.
 - A fix is out of scope here; the shape of it (recentre per element and write an IfcLocalPlacement, or accumulate in doubles) is the design lane's call.
+
+## C10 — SPEC 2026-12-11 (parent: bim-compiler `prompts/MODELLER_MASTER.md` §EXPORT-SHAPE, owner-assigned). Written before the witness code.
+**Issue it exposes:** every OPENED element (a `GEOM_INSERT` seed) leaves the export as an `IfcTriangulatedFaceSet` (`bonsai_ifc.js` `triFaceSet`, the only path of the `GEOM_INSERT` branch), while the source file stated it as an extrusion, a mapped item, a B-rep, a clipping... Revit/ArchiCAD can see a triangle skin but cannot edit it as the shape it was.
+**Claim C10:** per opened element, the Body shape in the export = the Body shape in the source.
+- *Shape signature* (file text, both sides, the same function): the product's `Representation` → `IfcProductDefinitionShape` → the `IfcShapeRepresentation` whose identifier is `'Body'` → its items; an `IfcMappedItem` is resolved through its `IfcRepresentationMap` to the mapped representation's items (recursively). Signature = the sorted set of the resolved items' entity types, e.g. `IFCEXTRUDEDAREASOLID`, `IFCBOOLEANCLIPPINGRESULT`, `IFCFACETEDBREP`. A product with no Body is outside N (counted, logged).
+- *Pairs*: the C6 pairs (A GlobalId → B GlobalId; GlobalId first, else same class + nearest centre within 2 m). The source signature is read by the A GlobalId in the source text, the export signature by the B GlobalId in the export text.
+- *N* = opened elements (A db rows) with a source Body and NO edit op in the op-log; an unpaired one counts in N and not in X. *X* = paired with equal signatures. Edited opened elements are reported on a separate line, never in N.
+- *Self-check (instrument)*: the signature function run source-vs-source on the same GlobalIds must read N of N, else `§RT-C10-SELF BROKEN` (a parser that reads nothing would make every C10 equal or every C10 unequal).
+- *Red control*: once C10 X > 0, the same model is exported with `window.__ifcForceTri = <one op id>` (one element forced to triangles, a witness-only switch read by the writer); C10 must drop by exactly 1, else `§RT-C10-CONTROL BLIND`. With X = 0 the control prints INCONCLUSIVE (nothing to drop).
+- *Logged too*: histogram of source signatures and export signatures over N (`§RT-C10-HIST`); the first 3 unequal pairs.
+- Expected baseline (code read): 0 of N on both public files (every seed goes through `triFaceSet`).
+
+### C10 BASELINE 2026-12-11 (tree origin/main `c84634e0`, log `rt_c10_baseline2.log` outside the repo)
+`§RT-C10-SELF` 215 of 215 OK (Duplex), 58 of 58 OK (SampleHouse) — the first run read 0 of 215 BROKEN: the self-check mapped through the export GlobalIds; fixed, and the self-check is what caught it.
+| | Duplex (IFC2X3, metre) | SampleHouse (IFC4, millimetre) |
+|---|---|---|
+| C10 | **0 of 215 GAP** | **0 of 58 GAP** |
+| source Body | IfcExtrudedAreaSolid 146 · IfcFaceBasedSurfaceModel 65 · IfcBooleanClippingResult 4 | IfcExtrudedAreaSolid 31 · IfcFacetedBrep 23 · IfcBooleanClippingResult 4 |
+| export Body | IfcTriangulatedFaceSet 196 · unpaired 19 | IfcTriangulatedFaceSet 44 · unpaired 14 |
+| outside N | 3 with no Representation | 2 with no Representation |
+
+### C10 BUILD SPEC 2026-12-11 (before code)
+1. **OPEN keeps the source shape** (P-X route only: `ifc_open_db.open` passes `ctx.onModel` to the shared extractor; no other caller passes it, so every resident / Viewer import DB is byte-unchanged). The hook runs inside the extractor's placement block, before `CloseModel`, and reuses the extractor's own `placement()` (IfcLocalPlacement chain → `{o,x,y,z}` in file units) and its length rule (`uScale`, the one the storeys use: declared unit, or the span factor for an undeclared millimetre file) and `georefOffset`. No geometry is re-derived.
+   - For every element and every `IfcOpeningElement`: its `'Body'` IfcShapeRepresentation id + its world placement `o*uScale - georefOffset`, axes `x`, `z`, + `scale = uScale`.
+   - The Body's closure of raw lines (`GetRawLineData`, refs followed; a representation context is NOT copied, it is remapped to the export's own), plus every `IfcStyledItem` whose Item is in the closure (with its own closure). Each raw line is stored ONCE (`source_shape_line(id, type, args JSON)`), so a shared `IfcRepresentationMap` costs once.
+   - Tables: `source_shape_line`, `element_source_shape(guid, ifc_class, body, styled JSON, ox,oy,oz, xx,xy,xz, zx,zy,zz, scale)`. Not in `ELEMENT_TABLES`, so the resident rule keeps the openings' rows. Cost logged: `§SRC-SHAPE elements= lines= bytes= ms=` (§PERF BUDGET).
+   - An element with no Body, no resolvable placement (e.g. IfcGridPlacement), or no unit: no row, counted by reason.
+2. **EXPORT writes it** (`bonsai_ifc.js` `GEOM_INSERT` branch; module `modeller/source_shape.js`, dual export, one owner): an opened element whose GlobalId has a row AND is UNEDITED goes out with the source Body (raw lines copied with new ids, shared lines once per export), placed by an `IfcLocalPlacement` at its stored world placement. `scale != 1` wraps the Body in one `IfcMappedItem` with an `IfcCartesianTransformationOperator3D` Scale (the file is written in metres; the source numbers are never rewritten). Everything else (walked, drawn, edited, no row) = today's triangles, unchanged.
+   - **Unedited** = no op names it: `EditDelta.netEdits` (the ledger's owner: MOVE / SCALE / ROTATE / GRID_MOVE) when loaded, plus any other op's `parent`, plus `GEOM_ROOM_MOVE` members; AND its exported mesh bbox equals the stored `element_world_bbox` within max(1 mm, 4 x float32 half-step), the safety net for an edit path not listed. A host is edited too when a filling of one of its openings is edited (a slid door re-cuts its wall without changing the wall's bbox).
+   - **Openings of a source-shaped host**: the source Body is the UNVOIDED shape, so the host's stored openings (`rel_fills_host`) go out as `IfcOpeningElement` (source shape, world placement) + `IfcRelVoidsElement`, + `IfcRelFillsElement` to the filling when its product is in the file. Skipped when a `GEOM_CUT` op already exports that opening.
+   - `window.__ifcForceTri = <op id>` forces one element to triangles (C10 red control only, no UI). `§IFC-SRC-SHAPE` logs source-shaped / edited / bboxMoved / noRow / openings / fills.
+3. **Witness** (W-EXPORT-ROUNDTRIP): C10 must reach N of N on unedited elements with a Body; C10 control SEES IT; C6d positions stay exact; C9b bbox volume stays within 1%; C9g openings rise from 0. Also re-run `witness_ifc_export_seed.js`, `witness_walked_export.js` (resident exports, no row → must be unchanged).
+
+### C10 RESULT 2026-12-11 (built; log `rt_c10_build6.log` outside the repo; Open + Walk ALL, software GL)
+| | Duplex | SampleHouse |
+|---|---|---|
+| `§SRC-SHAPE` at open | 265 rows (50 openings), 22,898 lines, 1.11 MB packed (4.2 KB/element), 236 ms | 65 rows (7 openings), 44,585 lines, 1.92 MB (29.6 KB/element, B-reps), 331 ms |
+| `§IFC-SRC-SHAPE` export | sourceShaped 196, edited 0, bboxMoved 0, failed 0, openings 48, fills 36, 1.8 s | sourceShaped 58, failed 0, openings 7, fills 7, 0.7 s |
+| **C10** (unedited, source Body) | **196 of 215** (196 of 196 paired; the 19 unpaired are the STR rows the Modeller does not seed, C1) | **44 of 58** (44 of 44 paired; the 14 unpaired are IfcFurniture written as IfcFurnishingElement, C1 relabel) |
+| C10 red control (one forced to triangles) | 196 -> 195 SEES IT | 44 -> 43 SEES IT |
+| C10-EDIT (one real GEOM_MOVE dx 0.5) | moved wall = triangles, centre +0.5000 m; others 195 of 195 kept | same; 43 of 43 |
+| C6c centre difference, max | 0.0000 m (unchanged) | 0.0000 m |
+| C9b bbox volume within 1% / vertex count | 196/196 / **196/196** (was 33) | 44/44 / **42/44** (was 4) |
+| C9g IfcOpeningElement + IfcRelVoidsElement | **48 of 50** (was 0) | **7 of 7** (was 0) |
+| C4 `rel_fills_host` re-opened | **48 of 50** (was 0) | **7 of 7** (was 0) |
+| opened DB / export file / page heap | 3.56 -> 5.46 MB / 12.2 -> 9.7 MB / 156 -> 171 MB | 1.54 -> 4.94 MB / 5.3 -> 3.6 MB / 124 -> 142 MB |
+Whole run PASS 9 -> 18, GAP 54 -> 49.
+**Found on the way (each a measured cause, in the code now):**
+- The seed op's `outputGuid` is not the element GlobalId: the bridge is `window.__arcGuidByFid` (first build matched 0 rows).
+- web-ifc 0.0.77's raw wire form differs between the node build and the page's bundled build (the page throws on any `{type,value}` leaf), so stored lines go through web-ifc's own `FromRawLineData` (it takes the ARGUMENT list) and `WriteLine`; text reals/integers, and typed select values whose web-ifc class is numeric, become numbers.
+- Both public sources state DEGREE as their plane-angle unit; the export said RADIAN, so 8 SampleHouse curtain-wall members trimmed by angle came back up to 11 m wrong. The export now states the source's own angle unit, copied verbatim (an isolated node probe: 58 of 58 with it, 50 of 58 without; Duplex 215 of 215 both ways — its arcs are trimmed by points).
+**Open, not done here:** a building opened from a `.db` / a resident has no source shapes (triangles, as before). The bbox safety net never fired (0 false refusals; its positive case is not witnessed, as every listed edit path is caught first). Store cost grows with B-reps (~30 KB/element on SampleHouse): a large private IFC must be measured before it is called fine (§PERF BUDGET).
