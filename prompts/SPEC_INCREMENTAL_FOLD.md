@@ -461,3 +461,42 @@ slide). `SdgCascade.ridersFor` becomes a reader of it, not a second source.
   its wall"; no witness covers it. (b) A pasted copy of a derived-moved host carries the `ride:'derived'` row; the copy's filling rides it
   through the in-memory pasted edges (`_publishCopies`) until step 3's link rows make that data.
 - Logs: `~/.cache/author_feas/links/s2_*.log`, baseline `main_link_ride.json`.
+
+### §5.6 step 3 RESULT 2026-12-12 — GEOM_LINK / GEOM_UNLINK BUILT; copy-into-wall and paste write the link (W-LINK-ROWS L4/L5/L6)
+- **Rows.** `GEOM_LINK {parent: child, child, host, kind, via?}` / `GEOM_UNLINK {parent: child, child}` (`parent` = the child, so
+  `deleteFeature` of the child also ends its link). `SdgCascade`: `LINK_KINDS = ['fills-opening']`, `linkRow`, `linksFrom(ops)` (latest
+  row per child wins), `withLinks(ext, links)` (same reader API; a child named by a link row takes its host from that row only; works with
+  no extracted index), `linkRefusal` (kind, self, host not active, cycle: the host's own host chain reaches the child, or the host rides
+  the child). `Bonsai.relations`: `ext()` (extracted) / `index()` (ext + the active log's link rows, memoised per op array + cursor),
+  `ridersFor` and `rideClosure` read `index()`, `linkOp`, `link`, `unlink` (refusals log `§LINK-REFUSE reason=…`, nothing committed).
+- **Fold.** `_rideExpand` applies link rows IN OP ORDER over `ext()`: a derived row moves the riders the relations had at ITS place in
+  the log (a door linked later does not take the wall's earlier moves; an unlink ends rides after it only). Link rows never reach the
+  worker (`_kernelOps`). `_touchHost(GEOM_LINK|UNLINK)` = child + what rides it; a derived row's touch set now reads `index()`.
+- **Writers.** Copy-into-wall commits `GEOM_INSERT + GEOM_CUT + GEOM_LINK {child: copy, host: target, via: the cut}` as ONE gesture
+  (`§INSOPEN commit … link=#id`). Paste (`Clipboard.build(…, {links:true})`) writes one `GEOM_LINK` per copied (host, filling) pair
+  (pairs from `index()`, so linked fillings count) placed right after the later of the pair's two inserts, before any copied move — so a
+  copied `ride:'derived'` host move carries the copy. A source's own link rows are never copied as edits (they would have refused the
+  copy: not in `PER_PARENT`). `modeller_history.js`: GEOM_LINK/UNLINK are history nodes (one Ctrl+Z; found: without it the unlink was
+  `§HIST_DROP … not-significant` and Ctrl+Z undid the PREVIOUS node, the whole copy-into-wall).
+- **W-LINK-ROWS** (`modeller/tests/witness_link_rows.js`, Duplex, real `#b-insopen` mode + its click hook, real Move-tool nudges, real
+  page reload + re-Open). RED-first on main (4fb1dd43 / f09e0ea9, same witness):
+  | claim | main | this change |
+  |---|---|---|
+  | L4 copy-into-wall writes one GEOM_LINK | ❌ 2 rows, no link | ✅ 3 rows, `{child:233, host:1, via:234}` |
+  | L4 moving the target wall carries the copy (≤1e-6 m) + its hole | ❌ **copy left behind** (dc=0, wall dx=1; the hole moves) | ✅ err 1.2e-7, hole open at the moved centre |
+  | L4u unlink → wall moves alone; Ctrl+Z of the unlink → rides again | INCONCLUSIVE (no API) | ✅ |
+  | L4p paste of wall 37 + door 38 writes one GEOM_LINK | ❌ none (edges in page memory) | ✅ one |
+  | L4p pasted wall carries pasted door before reload | ✅ (memory edges) | ✅ |
+  | **L5** after page reload + re-Open: the relation index still names the copy's / pasted door's host | ❌ / ❌ (no row; bridge + edges gone) | ✅ / ✅ (2 link rows, read with NO building edges) |
+  | L5 on-screen ride after reload | INCONCLUSIVE | INCONCLUSIVE — see below |
+  | L6 link a host under its own door → refused, 0 rows | INCONCLUSIVE (no API) | ✅ `§LINK-REFUSE reason=cycle` |
+  Tally: main 2/7 (`s3_MAIN_link_rows2.log`); this change 9/2 (`s3_link_rows2.log`), the 2 FAILs = the reload defect below.
+- **Found, pre-existing, blocks L5's on-screen half (MEASURED on main, 3 ways):** after a page reload, a Duplex log does not fold AT ALL
+  — `GEOM_CUT parent 112 not found`, 0 meshes. Same with no edit at all (`probe_reload_none.log`), after a copy-into-wall
+  (`probe_reload_insopen.log`), and when the exported native .db is imported into the fresh page (`probe_reload2.log`); without a re-Open
+  nothing is restored (`probe_reload_noreopen.log`). The restored log's seeded opening cuts need promoted wall seeds that the restore-time
+  fold does not have. Not caused here, not fixed here (outside §5).
+- **Parity:** W-FOLD-INCR-PARITY + 4 link-row steps (link a host-path pick under host 104, derived move of 104 = 7 features, unlink,
+  unlink undone): Duplex **55/0**, all incremental (`s3_parity_duplex.log`). Re-run green: W-LINK-RIDE 8/0 (L1/L2/L3 vs main's record),
+  W-E2E-INSERT-OPENING 7/0 (E2 now asserts 3 rows incl. the link), W-E2E-GESTURE-UNDO 6/0, W-LINKS-INDEX 8/0, W-CLIPBOARD 6/0 (node).
+  W-CLIPBOARD-KEYS: K1 `no empty ground point in view` FAILS identically on main 4fb1dd43 (`main_clipboard_keys.log`) and here — pre-existing.

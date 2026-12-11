@@ -225,7 +225,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=4ab16113" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=d10e8b59" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=973d34b2" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -261,7 +261,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=03ee118f" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=31b00107" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="../common/lib/web-ifc-api-iife.js?v=68415521" onerror="console.warn('§IFC LOAD_FAIL web-ifc-api-iife.js')"></script>
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
@@ -290,8 +290,8 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      Loaded BEFORE arc_editable.js (its factory takes window.RealGeometry as a dependency). -->
 <script src="real_geometry.js?v=d0fc48a7" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
 <script src="arc_editable.js?v=bf17fa1b" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
-<script src="sdg_cascade.js?v=b23a5f61" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
-<script src="clipboard.js?v=04d9e7f3" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
+<script src="sdg_cascade.js?v=a644f2f1" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
+<script src="clipboard.js?v=508a9601" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=b928714d" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
 <script src="dagevu_engine.js?v=7af76f04" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
@@ -2569,7 +2569,8 @@ async function _publishCopies(copy, r) {
   const X0 = window.swXEdges || {}; if ((copy.edges || []).length) window.swXEdges = Object.assign({ abuts: [], anchored: [], datums: [], spans: [], aggregates: [] }, X0, { fills: (X0.fills || []).concat(copy.edges) });
   return { ok: true, guids: Object.keys(gbf).length, edges: (copy.edges || []).length };
 }
-const _copyCascade = () => (window.SdgCascade && window.swXEdges && window.swXEdges.fills && window.__arcGuidByFid && window.__arcFidByGuid) ? { ridersFor: window.SdgCascade.ridersFor, guidByFid: window.__arcGuidByFid, fidByGuid: window.__arcFidByGuid, fills: window.swXEdges.fills } : null;
+// pairs/childrenOf: the relation index with its link rows (§5.3), so a copy brings linked fillings too and the paste writes their links
+const _copyCascade = () => { if (!(window.SdgCascade && window.swXEdges && window.swXEdges.fills && window.__arcGuidByFid && window.__arcFidByGuid)) return null; const R = window.Bonsai.relations.index(); return { ridersFor: window.SdgCascade.ridersFor, guidByFid: window.__arcGuidByFid, fidByGuid: window.__arcFidByGuid, fills: window.swXEdges.fills, pairs: R ? R.pairs : null }; };
 const _activeOps = () => { const O = window.Bonsai.oplog, all = O._geomOps(); return all.slice(0, typeof O.cursor === 'number' ? Math.min(O.cursor, all.length) : all.length); };
 const _nextOpId = async () => { const db = await window.Bonsai.oplog._ensureDb(), mr = db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); return (mr.length ? Number(mr[0].values[0][0]) : 0) + 1; };
 window.Bonsai.copyCtx = async () => ({ build: window.Clipboard && window.Clipboard.build, ops: _activeOps(), firstId: await _nextOpId(), cascade: _copyCascade() });   // the bay planner's copier (dxf_import_ui.js addBay)
@@ -2615,12 +2616,15 @@ async function insOpenAt(targetFid, pick) {
     console.log('§INSOPEN REFUSED kind=' + plan.refusal.kind + ' source=' + src + ' target=' + targetFid + ' — ' + plan.refusal.why);
     setStat('Copy into wall refused: ' + plan.refusal.why); toast('⛔ ' + plan.refusal.why, 'error'); return plan;
   }
-  const r = await window.Bonsai.oplog.commitGesture(plan.ops), ids = (r && r.ids) || [];
-  if (ids.length !== 2 || ids[0] !== firstId) {   // the cut names the copy by its predicted id — a mismatch would point it at the wrong row
-    await window.Bonsai.oplog.undo(); console.error('§INSOPEN REFUSED ids ' + JSON.stringify(ids) + ' != [' + firstId + ',' + (firstId + 1) + '] — undone');
+  // §LINK-ROWS (§5.3): the copy's relation to its new wall is a signed row in the SAME gesture — it rides the wall (and survives a reload)
+  const lk = window.Bonsai.relations.linkOp(firstId, targetFid, 'fills-opening', firstId + 1, { childNew: true });
+  const gops = lk.ok ? plan.ops.concat([lk.op]) : plan.ops;
+  const r = await window.Bonsai.oplog.commitGesture(gops), ids = (r && r.ids) || [];
+  if (ids.length !== gops.length || ids[0] !== firstId) {   // the cut (and the link) name the copy by its predicted id — a mismatch would point them at the wrong row
+    await window.Bonsai.oplog.undo(); console.error('§INSOPEN REFUSED ids ' + JSON.stringify(ids) + ' != [' + firstId + '..' + (firstId + gops.length - 1) + '] — undone');
     setStat('Copy into wall refused: op ids not contiguous (undone)'); return { ok: false, refusal: { kind: 'ids-not-contiguous' } };
   }
-  console.log('§INSOPEN commit gid=' + r.gid + ' source=' + src + ' copy=#' + ids[0] + ' cut=#' + ids[1] + ' target=#' + targetFid + ' rot=' + plan.rotDeg +
+  console.log('§INSOPEN commit gid=' + r.gid + ' source=' + src + ' copy=#' + ids[0] + ' cut=#' + ids[1] + (lk.ok ? ' link=#' + ids[2] : ' link=refused(' + lk.why + ')') + ' target=#' + targetFid + ' rot=' + plan.rotDeg +
     ' centre=' + plan.centre.map(v => v.toFixed(3)).join(',') + ' void=' + JSON.stringify(plan.void) + ' sourceCut=#' + plan.detail.sourceCut + ' verify=' + r.verify);
   exitInsOpen(true); highlight(null); syncHistory(); audioCue('cut');
   setStat('placed a copy of #' + src + ' as #' + ids[0] + ' in wall #' + targetFid + ' with its opening (Ctrl+Z undoes both)');
@@ -2663,14 +2667,14 @@ window.Bonsai.clipboard = {
     if (!_clip || !window.Clipboard) { setStat('paste: nothing copied'); return { ok: false, why: 'nothing copied' }; }
     if (!shift) return { ok: false, why: 'no shift: Ctrl+V places with the pointer (place())' };
     const before = _gateBoxes();
-    const firstId = await _nextOpId(), B = window.Clipboard.build(_clip.fids, shift, _activeOps(), firstId, _copyCascade(), { nonce: 'p' + firstId });
+    const firstId = await _nextOpId(), B = window.Clipboard.build(_clip.fids, shift, _activeOps(), firstId, _copyCascade(), { nonce: 'p' + firstId, links: true });
     if (!B.ok) { console.log('§CLIPBOARD paste refused: ' + B.why); setStat('paste refused: ' + B.why); return B; }
     setStat('pasting ' + B.items.length + '…');
     const r = await window.Bonsai.oplog.commitGesture(B.ops), pub = await _publishCopies(Object.assign({ firstId }, B), r);
     if (!pub.ok) { setStat('paste refused: ' + pub.why); return Object.assign(B, { ok: false, why: pub.why }); }
     const copies = {}; B.items.forEach(it => { copies[it.to] = { src: it.from, shift }; });
     const gateMsg = _runGate(before, r.ids, { copies }); window.__lastGate = gateMsg;
-    console.log('§CLIPBOARD paste n=' + B.items.length + ' riders=' + B.riders.length + ' cuts=' + B.cuts + ' edges=' + pub.edges + ' ops=' + B.ops.length + ' shift=' + shift.map(v => v.toFixed(3)).join(',') + ' gid=' + r.gid + ' verify=' + r.verify + ' gate=' + (gateMsg || 'clean'));
+    console.log('§CLIPBOARD paste n=' + B.items.length + ' riders=' + B.riders.length + ' cuts=' + B.cuts + ' edges=' + pub.edges + ' links=' + (B.links || 0) + ' ops=' + B.ops.length + ' shift=' + shift.map(v => v.toFixed(3)).join(',') + ' gid=' + r.gid + ' verify=' + r.verify + ' gate=' + (gateMsg || 'clean'));
     setStat('pasted ' + B.items.length + (B.riders.length ? ' (+' + B.riders.length + ' hosted)' : '') + ' Δ(' + shift[0].toFixed(2) + ',' + shift[1].toFixed(2) + ')  verify=' + r.verify + (gateMsg ? '  ' + gateMsg : ''));
     audioCue('commit'); syncHistory(); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();
     window.Bonsai.selectMany(B.items.map(it => it.to));
@@ -3355,13 +3359,61 @@ function _gateBoxes() {
 // §LINKS-INDEX (SPEC_INCREMENTAL_FOLD.md §5.2, build step §5.6-1): window.Bonsai.relations = the ONE place every consumer asks
 // "which host carries this element / which elements ride this host". Today it indexes the EXTRACTED rel_fills_host set
 // (window.swXEdges.fills through the §ARC-1 bridge, SdgCascade.relationIndex, memoised per input); link rows (§5.3) join it later.
+// §LINK-ROWS (§5.3, build step §5.6-3): index() = the extracted index with the signed GEOM_LINK / GEOM_UNLINK rows of the active log applied
+// over it (SdgCascade.withLinks; latest row per child wins), so a relation the USER made (copy-into-wall, paste) is data, not page memory.
+// ext() = the extracted index alone (what the fold layers the link rows over, in op order — bonsai_kernel.js _rideExpand).
+let _relMemo = null;
 window.Bonsai.relations = {
-  index() { const X = window.swXEdges; return (window.SdgCascade && X && window.__arcFidByGuid) ? window.SdgCascade.relationIndex(X.fills, window.__arcFidByGuid, window.__arcGuidByFid) : null; },
+  ext() { const X = window.swXEdges; return (window.SdgCascade && X && window.__arcFidByGuid) ? window.SdgCascade.relationIndex(X.fills, window.__arcFidByGuid, window.__arcGuidByFid) : null; },
+  index() {
+    const ext = this.ext(), O = window.Bonsai.oplog, SC = window.SdgCascade;
+    if (!SC || !SC.withLinks || !O || !O.db) return ext;
+    const all = O._geomOps(), cur = typeof O.cursor === 'number' ? O.cursor : all.length;
+    if (_relMemo && _relMemo.all === all && _relMemo.cur === cur && _relMemo.ext === ext) return _relMemo.idx;
+    const idx = SC.withLinks(ext, SC.linksFrom(all.slice(0, Math.min(cur, all.length))));
+    _relMemo = { all, cur, ext, idx };
+    return idx;
+  },
   hostOf(fid) { const R = this.index(); return R && R.hostOf[fid] != null ? R.hostOf[fid] : null; },
   childrenOf(fid) { const R = this.index(); return R ? R.childrenOf(fid) : []; },
   kind(fid) { const R = this.index(); return R && R.kindOf[fid] || null; },
   // the hosted fillings of the moved hosts, deduped, minus the moved set (SdgCascade.ridersFor over the same inputs)
-  ridersFor(ids, movedSet) { const X = window.swXEdges; return (window.SdgCascade && X && window.__arcGuidByFid && window.__arcFidByGuid) ? window.SdgCascade.ridersFor(ids, window.__arcGuidByFid, window.__arcFidByGuid, X.fills, movedSet || new Set(ids)) : []; },
+  // the hosted fillings of the moved hosts (one hop), deduped, minus the moved set — extracted AND linked (== SdgCascade.ridersFor on the
+  // extracted set, W-LINKS-INDEX X1)
+  ridersFor(ids, movedSet) {
+    const R = this.index(), out = [], seen = new Set(); movedSet = movedSet || new Set(ids);
+    if (!R) return out;
+    for (const h of ids) for (const k of R.childrenOf(h)) if (!movedSet.has(k) && !seen.has(k)) { seen.add(k); out.push(k); }
+    return out;
+  },
+  // a feature that exists at the cursor (a creating row: no parent)
+  isActive(fid) { const O = window.Bonsai.oplog; if (!O || !O.db) return false; return _activeOps().some(o => o.id === fid && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && (o.parameters || {}).parent == null); },
+  // linkOp(child, host, kind, via, opts) → {ok, op} | {ok:false, why}: the GEOM_LINK row, checked as §5.3 says (refused, logged §LINK-REFUSE, never committed:
+  // a kind not in SdgCascade.LINK_KINDS, a host that is not an active feature, a cycle). opts.childNew: the child is committed in the same gesture.
+  linkOp(child, host, kind, via, opts) {
+    opts = opts || {};
+    const SC = window.SdgCascade, R = this.index();
+    let why = SC.linkRefusal(R, child, host, kind, f => this.isActive(f));
+    if (!why && !opts.childNew && !this.isActive(child)) why = 'child-not-active';
+    if (why) { console.log('§LINK-REFUSE reason=' + why + ' child=' + child + ' host=' + host + ' kind=' + kind); return { ok: false, why }; }
+    const params = { parent: child, child, host, kind };   // parent = the child: deleting the child also ends its link (deleteFeature sweeps rows by parent)
+    if (via != null) params.via = via;
+    return { ok: true, op: { op_type: 'GEOM_LINK', params } };
+  },
+  async link(child, host, kind, via) {
+    const L = this.linkOp(child, host, kind || 'fills-opening', via);
+    if (!L.ok) return L;
+    const r = await _commitUserGesture([L.op]); syncHistory();
+    console.log('§LINK commit child=' + child + ' host=' + host + ' kind=' + L.op.params.kind + (via != null ? ' via=' + via : '') + ' verify=' + r.verify);
+    return { ok: true, verify: r.verify };
+  },
+  async unlink(child) {
+    const R = this.index();
+    if (!R || R.hostOf[child] == null) { console.log('§LINK-REFUSE reason=not-linked child=' + child); return { ok: false, why: 'not-linked' }; }
+    const r = await _commitUserGesture([{ op_type: 'GEOM_UNLINK', params: { parent: child, child } }]); syncHistory();
+    console.log('§LINK unlink child=' + child + ' (was host=' + R.hostOf[child] + ') verify=' + r.verify);
+    return { ok: true, verify: r.verify };
+  },
   // everything that rides the host, transitively (§5.4) — what a ride:'derived' row of this host moves at fold time
   rideClosure(fid) { return window.SdgCascade && window.SdgCascade.rideClosure ? window.SdgCascade.rideClosure(this.index(), fid) : []; },
   // §LINK-RIDE (§5.4): split one gesture's host moves into rows. A host whose riders are all still free (none selected, none already

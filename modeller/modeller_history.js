@@ -18,7 +18,8 @@
   var OP_TYPES = { 'BUILDING_OPEN': true, 'GEOM_EXTRUDE': true, 'GEOM_EXTRUDE_POLY': true,
     'GEOM_SWEEP': true, 'GEOM_CUT': true, 'GEOM_FILLET': true, 'GEOM_GRID_MOVE': true,
     'GEOM_MOVE': true, 'GEOM_ROTATE': true, 'GEOM_SCALE': true, 'GEOM_INSERT': true,
-    'GEOM_OPENING': true, 'STR_WALK_EDIT': true, 'DISC_WALK': true, 'GEOM_DELETE': true, 'GEOM_CUT_MOVE': true, 'GEOM_CUT_RESIZE': true, 'MEP_REROUTE': true };
+    'GEOM_OPENING': true, 'STR_WALK_EDIT': true, 'DISC_WALK': true, 'GEOM_DELETE': true, 'GEOM_CUT_MOVE': true, 'GEOM_CUT_RESIZE': true, 'MEP_REROUTE': true,
+    'GEOM_LINK': true, 'GEOM_UNLINK': true };   // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): a link / unlink is a user act — its own node, one Ctrl+Z
   var PROFILES = { high: { op: OP_TYPES } };
   PROFILES.all = PROFILES.high; PROFILES.doc = PROFILES.high;   // legacy aliases HistoryBar falls back to
 
@@ -39,6 +40,8 @@
     if (opType === 'STR_WALK_EDIT') return 'STR re-walk';
     if (opType === 'MEP_REROUTE') return 'Re-route ' + (p.label || '');   // §MEP-REROUTE-SIGN (no edit node at the tip to ride)
     if (opType === 'DISC_WALK') return 'Walk ' + (p.label || '') + ' (' + (p.n || 0) + ')';   // §WALK-GESTURE
+    if (opType === 'GEOM_LINK') return 'Link #' + p.child + ' to #' + p.host;
+    if (opType === 'GEOM_UNLINK') return 'Unlink #' + p.child;
     if (opType === 'GEOM_DELETE') return 'Delete #' + p.featureId + (p.rows && p.rows.length > 1 ? ' (+' + (p.rows.length - 1) + ')' : '');
     return opType.replace(/^GEOM_/, '').replace(/_/g, ' ').toLowerCase();
   }
@@ -95,7 +98,7 @@
   function _opCat(o) {               // o = { t: op_type, p: parent, id: own row id, sp: spanSplit? }
     var t = o.t;
     if (t === 'GEOM_GRID_MOVE' || t === 'STR_WALK_EDIT') return CAT.GRID;
-    if (t === 'GEOM_OPENING' || t === 'GEOM_CUT' || t === 'GEOM_CUT_MOVE' || t === 'GEOM_CUT_RESIZE') return CAT.OPEN;
+    if (t === 'GEOM_OPENING' || t === 'GEOM_CUT' || t === 'GEOM_CUT_MOVE' || t === 'GEOM_CUT_RESIZE' || t === 'GEOM_LINK' || t === 'GEOM_UNLINK') return CAT.OPEN;
     if (t === 'DISC_WALK' || t === 'MEP_REROUTE') return CAT.MEP;
     if (t === 'GEOM_MOVE' || t === 'GEOM_ROTATE' || t === 'GEOM_SCALE' || t === 'GEOM_DELETE') return _element(o.p).cat;
     if (t === 'GEOM_INSERT') return o.id != null ? _element(o.id).cat : (o.sp ? CAT.GRID : CAT.INS);

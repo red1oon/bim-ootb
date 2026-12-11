@@ -6,8 +6,8 @@
  * ISSUE: the Modeller had no way to put a real door/window into a wall WITH its opening (queue item d of §STRATEGY-ASSEMBLE-HANDOFF).
  * CLAIMS (numbers off app state + raycasts against the TARGET wall mesh only — never pixels):
  *   E1 ARM       a real click selects the source window; `#b-insopen` is enabled for it (and was disabled before the selection)
- *   E2 COMMIT    a real click on the target wall commits exactly 2 rows — GEOM_INSERT (copy-of:<src>) + GEOM_CUT (parent = target,
- *                slide.fillingFid = the copy's id) — in ONE gesture gid
+ *   E2 COMMIT    a real click on the target wall commits exactly 3 rows — GEOM_INSERT (copy-of:<src>) + GEOM_CUT (parent = target,
+ *                slide.fillingFid = the copy's id) + GEOM_LINK (child = the copy, host = target, via = the cut; §5.3) — in ONE gesture gid
  *   E3 HOLE      after the fold, a thickness-axis ray through the new opening centre PASSES the target (it HIT before the click), and the
  *                copy is drawn with the source mesh's own triangle count
  *   E6 EXPORT    Bonsai.ifc.build() after the insert vs before it: IfcOpeningElement +1, IfcRelVoidsElement +1, IfcRelFillsElement +1, and one
@@ -119,9 +119,11 @@ runE2E('W-E2E-INSERT-OPENING', async (t) => {
   t.slog.slice(mark).filter(l => /§INSOPEN/.test(l)).forEach(l => console.log('    app: ' + l.slice(0, 260)));
   const after = await t.oplog();
   const added = await pg.evaluate(n => { const O = window.Bonsai.oplog, gidOf = new Map(O._allGeom().map(o => [o.id, o.gid])); return O._geomOps().slice(n).map(o => ({ id: o.id, op_type: o.op_type, gid: gidOf.get(o.id), p: o.parameters })); }, before.len);
-  const ins = added.find(o => o.op_type === 'GEOM_INSERT'), cut = added.find(o => o.op_type === 'GEOM_CUT');
-  t.assert('E2 COMMIT (armed=' + armed + '; one real click on wall #' + pick.target + ' → exactly GEOM_INSERT(copy-of:' + src.fid + ') + GEOM_CUT(parent=#' + pick.target + ', fillingFid=copy) in ONE gesture gid)',
-    armed && added.length === 2 && !!ins && !!cut && ins.p.provenance === 'copy-of:' + src.fid && String(cut.p.parent) === String(pick.target) && cut.p.slide && cut.p.slide.fillingFid === ins.id && ins.gid === cut.gid && /^gesture-grp-/.test(ins.gid || ''),
+  const ins = added.find(o => o.op_type === 'GEOM_INSERT'), cut = added.find(o => o.op_type === 'GEOM_CUT'), lnk = added.find(o => o.op_type === 'GEOM_LINK');
+  // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): the copy's relation to its wall is a third row of the same gesture, GEOM_LINK {child: copy, host: target, via: cut}
+  const linkOk = !!lnk && lnk.p.child === (ins && ins.id) && String(lnk.p.host) === String(pick.target) && lnk.p.via === (cut && cut.id) && lnk.gid === (ins && ins.gid);
+  t.assert('E2 COMMIT (armed=' + armed + '; one real click on wall #' + pick.target + ' → exactly GEOM_INSERT(copy-of:' + src.fid + ') + GEOM_CUT(parent=#' + pick.target + ', fillingFid=copy) + GEOM_LINK(copy→#' + pick.target + ') in ONE gesture gid)',
+    armed && added.length === 3 && linkOk && !!ins && !!cut && ins.p.provenance === 'copy-of:' + src.fid && String(cut.p.parent) === String(pick.target) && cut.p.slide && cut.p.slide.fillingFid === ins.id && ins.gid === cut.gid && /^gesture-grp-/.test(ins.gid || ''),
     'rows=' + added.length + ' ' + JSON.stringify(added.map(o => ({ id: o.id, t: o.op_type, gid: o.gid }))));
   if (!ins || !cut) return;
 
