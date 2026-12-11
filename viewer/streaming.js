@@ -2821,14 +2821,8 @@ function setupStreaming(A) {
     if (A._lastFlushIdx === undefined) A._lastFlushIdx = 0;
     var _flushAt = A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500;
     if (A.streamIdx - A._lastFlushIdx >= _flushAt && A.streamIdx < A.streamQueue.length) {
-      var _sbF0 = performance.now();
-      A._flushInstanced();
-      A._sbLastFlushMs = performance.now() - _sbF0;
-      if (!A._bboxCleared) A._bboxCleared = true;  // §S260c: switch to 5000 after first flush
-      A._lastFlushIdx = A.streamIdx;
-      // §S276: log first flush + every 50K only — suppress intermediate spam
-      if (A.streamIdx <= _flushAt + 1 || A.streamIdx % 50000 < _flushAt)
-        console.log(`[S260] §PROGRESSIVE_FLUSH at=${A.streamIdx}/${A.streamQueue.length} drawCalls=${A.scene.children.length}`);
+      // §FLUSH_OWN_FRAME (WI-8 D3): with a budget the flush waits for the next frame and runs there alone
+      if (A._sb && A._sb.budget) A._flushDue = true; else A._progressiveFlush();
     }
 
     // §S280: Streaming progress in status bar (HUD hidden)
@@ -2846,17 +2840,32 @@ function setupStreaming(A) {
   // landed every 6,000 — kept exactly, so routing is identical to before at any budget.
   A.STREAM_FLUSH_EVERY = 6000;
   A.STREAM_STEP = 250;
+  // The progressive flush (moved out of _streamStep unchanged). Its own cost goes to §STREAM_BUDGET flushMs.
+  A._progressiveFlush = function() {
+    var _flushAt = A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500, _f0 = performance.now();
+    A._flushInstanced();
+    A._sbLastFlushMs = performance.now() - _f0;
+    if (A._sb) A._sb.flushOwn.push(A._sbLastFlushMs);
+    if (!A._bboxCleared) A._bboxCleared = true;  // §S260c: switch to STREAM_FLUSH_EVERY after first flush
+    A._lastFlushIdx = A.streamIdx;
+    // §S276: log first flush + every 50K only — suppress intermediate spam
+    if (A.streamIdx <= _flushAt + 1 || A.streamIdx % 50000 < _flushAt)
+      console.log(`[S260] §PROGRESSIVE_FLUSH at=${A.streamIdx}/${A.streamQueue.length} drawCalls=${A.scene.children.length}`);
+  };
   A.streamTick = function() {
     if (!A.streaming || A._streamPaused) return A._streamStep(2000);
-    if (A.streamIdx === 0 || !A._sb) A._sb = { t0: performance.now(), budget: A._streamBudgetMs(), work: [], batches: [], flush: [] };
+    if (A.streamIdx === 0 || !A._sb) { A._sb = { t0: performance.now(), budget: A._streamBudgetMs(), work: [], batches: [], flush: [], flushOwn: [] }; A._flushDue = false; }
     var sb = A._sb, t0 = performance.now(), n0 = A.streamIdx, steps = 0;
     A._sbLastFlushMs = 0;
+    // §FLUSH_OWN_FRAME (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D3): a due flush is this frame's only work
+    // (Hospital: the flush 63–108 ms, but the frame that flushed was up to 328 ms with the steps before it).
+    if (A._flushDue) { A._flushDue = false; A._progressiveFlush(); sb.flush.push(performance.now() - t0); return; }
     if (!sb.budget) A._streamStep(2000);
     else {
       // at least one step; then another only if the last step's cost says it still fits in the budget
       var s0, last = 0;
       do { s0 = performance.now(); A._streamStep(A.STREAM_STEP); steps++; last = performance.now() - s0; }
-      while (A.streaming && !A._streamPaused && A.streamIdx < A.streamQueue.length && !A._sbLastFlushMs && performance.now() - t0 + last <= sb.budget);
+      while (A.streaming && !A._streamPaused && A.streamIdx < A.streamQueue.length && !A._sbLastFlushMs && !A._flushDue && performance.now() - t0 + last <= sb.budget);
     }
     A._streamBudgetRecord(A.streamIdx - n0, performance.now() - t0, A._sbLastFlushMs);
   };
@@ -2881,6 +2890,7 @@ function setupStreaming(A) {
       ' elements=' + A.streamedCount + ' batch p50=' + q(sb.batches, 0.5) +
       ' step=' + A.STREAM_STEP + ' tickMs p50=' + q(sb.work, 0.5).toFixed(1) + ' p90=' + q(sb.work, 0.9).toFixed(1) + ' max=' + Math.max.apply(null, sb.work.concat([0])).toFixed(1) +
       ' flushFrameMs sum=' + sum(sb.flush).toFixed(0) + ' max=' + Math.max.apply(null, sb.flush.concat([0])).toFixed(1) + ' n=' + sb.flush.length +
+      ' flushMs max=' + Math.max.apply(null, sb.flushOwn.concat([0])).toFixed(1) +
       ' streamMs=' + (performance.now() - sb.t0).toFixed(0) + (sb.work.length < 10 ? ' INCONCLUSIVE(<10 work frames)' : ''));
     A._sb = null;
   };
