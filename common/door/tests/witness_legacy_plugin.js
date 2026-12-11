@@ -10,7 +10,7 @@
  *   P2 refused: a workbook path outside the tree / not .xlsx; legacy down (OPS_PG_CONTAINER bad) = inconclusive, never "all found"
  *   P3 erp.legacy_plugin (a person): every line ok; the marker table is GONE (the database was rebuilt from base, not patched); the base seed's migration scripts are in (independent count)
  *   P4 legacy.check: each kind of workbook row found = an independent SQL count; the physical table has every non-virtual column of the workbook
- *   P5a the in-server witness verdict + counts = the §W-BIMDOC-LEGACY line in the log file the verb kept (independent read of that file); P5b the installed plugin is healthy: PASS 8/0
+ *   P5a the in-server witness verdict + counts = the §W-BIMDOC-LEGACY line in the log file the verb kept (independent read of that file); P5b the installed plugin is healthy: PASS n/0 (n = its own checks, 12 since bim-compiler #1292)
  *   P6 the pack comparison says what is true: same/different = an independent compare of the two PackOut.xml
  *   P7 the pilot is untouched: its DB row counts and http :8088 before = after
  * Falsifier: LP_BREAK=nosupersede (the refresh builds the bundle without the supersede rule) must make P5b FAIL (the in-server witness fails L2a and L3, 6/2). Run it, then run again without LP_BREAK to restore the instance.
@@ -61,7 +61,7 @@ const BOOK = 'erp/plugins/models/BIM_Document.xlsx', VER = '1.0.0', BREAK = proc
   // P5
   const wv = byVerb('legacy.witness') && byVerb('legacy.witness').envelope.answer, logTxt = wv && wv.log && fs.existsSync(wv.log) ? fs.readFileSync(wv.log, 'utf8') : '', lm = /§W-BIMDOC-LEGACY (PASS|FAIL|INCONCLUSIVE|ERROR) pass=(\d+) fail=(\d+)/.exec(logTxt);
   k.chk('P5a the in-server witness verdict and counts = the §W-BIMDOC-LEGACY line in the log the verb kept (the verb reports what the script said)', !!wv && !!lm && wv.verdict === lm[1] && wv.pass === +lm[2] && wv.fail === +lm[3], wv ? 'verb=' + wv.verdict + ' ' + wv.pass + '/' + wv.fail + ' log=' + (lm ? lm[1] + ' ' + lm[2] + '/' + lm[3] : 'none') : 'no witness answer');
-  k.chk('P5b the plugin installed is HEALTHY: the in-server witness is PASS with 8 pass, 0 fail (LP_BREAK=nosupersede must turn this red)', !!wv && wv.verdict === 'PASS' && wv.pass === 8 && wv.fail === 0, wv ? wv.verdict + ' ' + wv.pass + '/' + wv.fail + (wv.failed && wv.failed.length ? ' failing: ' + wv.failed.map(x => x.slice(0, 40)).join(' | ') : '') : 'no witness answer');
+  k.chk('P5b the plugin installed is HEALTHY: the in-server witness is PASS with 0 fail over its own checks (8 before bim-compiler #1292, 12 since; P5a ties the count to its log line; LP_BREAK=nosupersede must turn this red)', !!wv && wv.verdict === 'PASS' && wv.pass > 0 && wv.fail === 0, wv ? wv.verdict + ' ' + wv.pass + '/' + wv.fail + (wv.failed && wv.failed.length ? ' failing: ' + wv.failed.map(x => x.slice(0, 40)).join(' | ') : '') : 'no witness answer');
   // P6
   const fresh = path.join(ROOT, 'build', 'legacy_plugin', '2Pack_' + VER + '.zip'), pd = path.join(os.homedir(), 'idempiere-bimdoc', 'server', 'plugins'), inst = fs.existsSync(pd) ? fs.readdirSync(pd).filter(x => /^org\.idempiere\.bimdocument_/.test(x)).map(x => path.join(pd, x, 'META-INF', '2Pack_' + VER + '.zip')).find(f => fs.existsSync(f)) : null;
   const xml = (f) => spawnSync('unzip', ['-p', f, '*dict/PackOut.xml'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout, trueSame = !!inst && fs.existsSync(fresh) && xml(fresh) === xml(inst);
