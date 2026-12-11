@@ -13,14 +13,22 @@
 const fs = require('fs'), path = require('path'), os = require('os');
 const argv = process.argv.slice(2), runAt = argv.indexOf('--run'), logAt = argv.indexOf('--log');
 const RUNS = [['Hospital', '&norm32=1', 'H_KEEP'], ['Hospital', '', 'H_N16'], ['Clinic', '&merge=1&norm32=1', 'C_KEEP'], ['Clinic', '&merge=1', 'C_N16']];
-const num = (l, k) => { const m = (l || '').match(new RegExp('\\b' + k + '=(-?[0-9.e]+)')); return m ? Number(m[1]) : null; };
+const num = (l, k) => { const m = (l || '').match(new RegExp('\\b' + k + '=(-?[0-9.]+(?:[eE][-+]?[0-9]+)?)')); return m ? Number(m[1]) : null; };
 const str = (l, k) => ((l || '').match(new RegExp('\\b' + k + '=(\\S+)')) || [])[1];
 
 function judge(logFile) {
-  const L = fs.readFileSync(logFile, 'utf8').split('\n');
+  const L0 = fs.readFileSync(logFile, 'utf8').split('\n');
+  // red control on the REAL lines: H_N16 with maxDeg pushed to 0.5 must be judged WRONG by the same rules
+  const iN = L0.findIndex(l => l.startsWith('§W_NORM16_LOAD tag=H_N16 '));
+  let red = 'not-run';
+  if (iN >= 0) { const m = L0.slice(); m[iN] = m[iN].replace(/maxDeg=\S+/, 'maxDeg=5.000e-1'); red = judgeLines(m, true) === 1 ? 'caught' : 'MISSED'; }
+  const r = judgeLines(L0, false, red);
+  return r;
+}
+function judgeLines(L, quiet, red) {
   const row = (t) => L.find(l => l.startsWith('§W_NORM16_LOAD tag=' + t + ' ')) || '';
   const bad = [], inc = [];
-  RUNS.forEach(r => console.log(row(r[2]).slice(0, 420) || '(missing ' + r[2] + ')'));
+  if (!quiet) RUNS.forEach(r => console.log(row(r[2]).slice(0, 420) || '(missing ' + r[2] + ')'));
   for (const [k, n] of [['H_KEEP', 'H_N16'], ['C_KEEP', 'C_N16']]) {
     const a = row(k), b = row(n);
     if (!a || !b) { inc.push(n + ' load missing'); continue; }
@@ -37,9 +45,11 @@ function judge(logFile) {
     if (n === 'H_N16' && !(num(b, 'maxDeg') <= 0.01)) bad.push(n + ' maxDeg=' + num(b, 'maxDeg'));
   }
   if (L.some(l => /§PAGEERROR/.test(l))) bad.push('pageerror');
+  if (quiet) return bad.length ? 1 : inc.length ? 2 : 0;
+  if (red === 'MISSED') bad.push('red control not detected'); else if (red !== 'caught') inc.push('red control not run');
   const v = bad.length ? 'WRONG' : inc.length ? 'INCONCLUSIVE' : 'PASS', hk = row('H_KEEP'), hn = row('H_N16');
   console.log(`§W_NORM16_VERDICT ${v} hospitalHeap=${num(hk, 'heapMB')}->${num(hn, 'heapMB')} normMB=${num(hk, 'normMB')}->${num(hn, 'normMB')} ` +
-    `maxDeg=${num(hn, 'maxDeg')} slots=${num(hn, 'slots')}` + (bad.length ? ' failed=' + bad.join(' | ') : '') + (inc.length ? ' inconclusive=' + inc.join(' | ') : ''));
+    `maxDeg=${num(hn, 'maxDeg')} slots=${num(hn, 'slots')} redControl=${red}` + (bad.length ? ' failed=' + bad.join(' | ') : '') + (inc.length ? ' inconclusive=' + inc.join(' | ') : ''));
   return bad.length ? 1 : inc.length ? 2 : 0;
 }
 
