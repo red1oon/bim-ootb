@@ -495,8 +495,105 @@ slide). `SdgCascade.ridersFor` becomes a reader of it, not a second source.
   — `GEOM_CUT parent 112 not found`, 0 meshes. Same with no edit at all (`probe_reload_none.log`), after a copy-into-wall
   (`probe_reload_insopen.log`), and when the exported native .db is imported into the fresh page (`probe_reload2.log`); without a re-Open
   nothing is restored (`probe_reload_noreopen.log`). The restored log's seeded opening cuts need promoted wall seeds that the restore-time
-  fold does not have. Not caused here, not fixed here (outside §5).
+  fold does not have. Not caused here, not fixed here (outside §5). **→ fixed in §6 (L5 on screen now GREEN).**
 - **Parity:** W-FOLD-INCR-PARITY + 4 link-row steps (link a host-path pick under host 104, derived move of 104 = 7 features, unlink,
   unlink undone): Duplex **55/0**, all incremental (`s3_parity_duplex.log`). Re-run green: W-LINK-RIDE 8/0 (L1/L2/L3 vs main's record),
   W-E2E-INSERT-OPENING 7/0 (E2 now asserts 3 rows incl. the link), W-E2E-GESTURE-UNDO 6/0, W-LINKS-INDEX 8/0, W-CLIPBOARD 6/0 (node).
   W-CLIPBOARD-KEYS: K1 `no empty ground point in view` FAILS identically on main 4fb1dd43 (`main_clipboard_keys.log`) and here — pre-existing.
+
+## §6 RELOAD-FOLD — defect, cause, fix (2026-12-12; reported by the §5.6 step 3 builder, not yet confirmed by anyone else)
+### §6.1 Issue
+After a page RELOAD, a Duplex op-log does not fold at all: `GEOM_CUT parent 112 not found`, 0 meshes. Reported three ways (§5.6 step 3
+RESULT, logs `~/.cache/author_feas/links/probe_reload*.log`): reload + re-Open with no edit, reload + re-Open after a copy-into-wall,
+and an exported Native .db imported into a fresh page. Without a re-Open the boot instance is the scratch key (`restore active=0`) —
+that is the boot contract, not this defect. W-LINK-ROWS L5's on-screen half is INCONCLUSIVE because of it.
+**Suspected (to be measured, §6.2):** a LOAD fold (`setModelKey` / `reload` / `importBytes` / `restore` → `_foldUpto` →
+`foldChainToScene`) runs before `Bonsai.library.registerRealGeometry` has the building's meshes, so `_computeSeeds` cannot seed the
+layered / uncut walls the 36 `slide_openings` cuts need (`_insertCutLayerSeed` reads `layersFor` / `isUncutBody` of a REGISTERED
+mesh), the worker throws on the first cut, and the rejection aborts whatever called the load.
+### §6.2 Measured cause and the fix
+**Measured** (W-RELOAD-FOLD on main `160b9ac4`, 0/5, `RED_main_160b9ac4.log`; the same R1 FAIL on `8ba2d4ca`, `base_8ba2d4ca.log`):
+the Open path is `_forkEditable` → `oplog.setModelKey('mo_<key>')` **.then** (fetch the geo db → register the walk meshes →
+`_seedArcEditable` → `registerGeometry` + the idempotent `commitSeedGroup` → its fold). `setModelKey` folds the saved log at once —
+before the geo db is fetched, so no real mesh is registered: every insert is `§LOD400-REFUSE`d host-side, and the 18 cut parents
+(layered / `slide_hosts` uncut walls) cannot be seeded (`_insertCutLayerSeed` needs `layersFor` / `isUncutBody` of a REGISTERED mesh),
+so the worker throws `GEOM_CUT parent 112 not found`. The throw REJECTS `setModelKey`, so the `.then` never runs: no geo fetch, no
+seed, no second fold — nothing is ever drawn (R1 196→0 fids, R2 197→0). An import into a fresh page has the same throw and, besides,
+no source of the meshes at all: a resident's Native .db carries no `geom_assets` (§L35 stores them only for DXF / LOD builds).
+A worker failure does not wipe meshes (the throw comes before the clear); it leaves the previous scene and rejects the caller.
+**A second, quieter defect behind the same symptom (measured while bisecting, R1 on Clinic, no cut rows):** the `setModelKey` fold
+refuses every insert (no mesh yet) and succeeds with 0 meshes; §FOLD-INCR remembers that projection; the seed's re-fold after the geo
+arrives changes no row, so the incremental fold keeps the empty scene — reload + re-Open draws 0 of 1,950, no error at all.
+**Fix (generic, no building names):**
+1. **A load fold never aborts its caller.** `restore` / `reload` / `importBytes` / `setModelKey` fold through `_loadFold(upto, why)`:
+   it states what the log names but the page does not have (`§RELOAD-FOLD why=… ops=… named=<distinct realGeomHash> missing=<n>
+   fids=<n>`), folds with `{load:true}`, and a fold failure is a named line (`§RELOAD-FOLD fold-fail …`), never a rejection.
+2. **Kernel, load fold:** a worker failure (`{load:true}` only) is logged `§RELOAD-FOLD worker-fail reason=… kernelOps=n`; the host
+   path is still built (what can be drawn is drawn; a missing real mesh stays refused, never a box) and no projection is remembered,
+   so the next fold is full. A commit fold still throws (its caller refuses the edit) — unchanged.
+3. **Kernel, both folds:** the projection remembers the inserts refused for a missing real mesh (fid → realGeomHash); the next
+   incremental fold, finding one of those meshes now registered, takes the full replay (`§FOLD-INCR-FALLBACK reason=geometry-arrived
+   n=…`) — else the seed's fold after a load fold short of geometry would keep the empty scene (nothing changed in the log).
+4. **Native .db carries the meshes it names (§L35 completed for residents):** `Bonsai.exportDb` writes, into a COPY of the exported
+   bytes, a `geom_assets` row for every registered real mesh a GEOM_INSERT names (same table, same reader `_registerStoredGeometry`,
+   layers and the uncut flag included), so the file folds in a page that never opened the building. The live op-log and its autosave
+   are not grown (measured: the Duplex file goes 180 KB → 2.7 MB with its 138 meshes — kept out of every autosave); Save's
+   catalog snapshot passes `assets:false` and is unchanged. Logged `§GEOM-ASSETS stored meshes=n bytes=b`.
+5. An import that still misses meshes (an older file) toasts what is missing once; nothing is drawn in their place.
+### §6.3 Witness — W-RELOAD-FOLD (`modeller/tests/witness_reload_fold.js`; issue: "a reloaded Duplex log draws nothing")
+Per-fid snapshot = vertex count + FNV-1a of the position bytes + visible (the `witness_fold_incr_parity.js` snapshot), taken after the
+scene mesh count has settled (stable for 4 s; never by polling `oplog.length`, a known flake).
+- **R1 RELOAD** open Duplex → snapshot S0 → page reload → re-Open Duplex → snapshot: same fid set, 0 fids differ, no page error.
+- **R2 RELOAD AFTER COPY-INTO-WALL** a real copy-into-wall (`#b-insopen` + its click hook) → snapshot S2 → reload → re-Open → same fid
+  set and hashes as S2. **R2-L5** then a Move-tool nudge of the target wall carries the copy by the wall's delta (≤1e-6 m): the
+  on-screen half of W-LINK-ROWS L5.
+- **R3 IMPORT** Export ▸ Native .db of that state → a FRESH page (new browser context: empty storage, no building open) → the real
+  `#b-open ▸ Open local .db…` file chooser → same fid set and hashes as S2.
+- **R4 HONEST WAIT** the same log WITHOUT the meshes it names (no `geom_assets`, i.e. a .db exported before this fix) imported into a
+  fresh page: no page error, a named `§RELOAD-FOLD` line says which meshes are missing, and nothing is drawn in their place
+  (`§LOD400-REFUSE` kept: 0 meshes whose fid names an unregistered realGeomHash). Never a box.
+A claim that judged nothing (0 fids in S0, no copy-into-wall plan, export failed) prints INCONCLUSIVE, never PASS. RED on main first.
+
+### §6 RESULT 2026-12-12 — RELOAD-FOLD fixed: a reloaded / imported log draws the scene it drew (W-RELOAD-FOLD 6/0)
+- **Bisect (W-RELOAD-FOLD R1, real reload + re-Open):** the Duplex defect is **pre-existing, not today's**: R1 green on `e88a924b`
+  (parent of #3926), RED on `c5145c0a` (**#3926**, §SLIDE-REAL-WALLS Phase B: its `arcseed-cuts-<key>` GEOM_CUT rows are the first cuts in
+  a seeded log), RED on `8ba2d4ca` (the day's start) and on main `160b9ac4`. Bisecting the same claim on a building with NO cut rows
+  (Clinic) found a second defect behind the same symptom that **was introduced today by #3943** (§FOLD-INCR host path): green on
+  `8ba2d4ca` and `28994508` (#3940), RED on `34f2327c` (#3943) and on main — 1,950 → 0 meshes, no error at all.
+- **Cause, from the log.** main Duplex R1: `§RELOAD-W R1 fids 196→0 … errs=1 Error: GEOM_CUT parent 112 not found | §TOAST kind=error
+  GEOM_CUT parent 112 not found` — the `setModelKey` fold ran with 0 registered meshes, the worker threw, `setModelKey` rejected and
+  the Open chain's `.then` (geo fetch → seed → re-fold) never ran. main Clinic R1: `open chain after reload: model=1 §STRWALK-MO=1
+  §ARC-SEED-WIRE=1 commitSeedGroup=1`, `fids 1950→0 … errs=0` — the chain ran, but the seed's re-fold was incremental over a log that
+  had not changed and kept the empty (all-refused) scene. Native .db into a fresh page: `export bytes=180224 geom_assets=0`, then the
+  same throw. A worker failure never wiped host meshes (it threw before the clear); it rejected the caller.
+- **Fix (§6.2 items 1–5):** `bonsai_oplog.js` `_loadFold` (restore / reload / importBytes / setModelKey) logs
+  `§RELOAD-FOLD why=… named= missing= fids=` and never rejects; `bonsai_kernel.js`: a load fold's worker failure is
+  `§RELOAD-FOLD worker-fail reason=…`, the host path is still built, no projection kept; every fold remembers inserts refused for a
+  missing mesh and the incremental fold takes the full replay once one registers (`§FOLD-INCR-FALLBACK reason=geometry-arrived`);
+  `Bonsai.exportDb` writes `geom_assets` for the named registered meshes into a copy of the exported bytes (`bonsai_library.js`
+  `realGeometryEntry`, `bonsai_oplog.js` `withNamedGeometry`); Save's catalog snapshot passes `assets:false`. `§LOD400-REFUSE`
+  untouched: R4 shows 0 meshes drawn for 197 fids whose mesh is missing.
+- **W-RELOAD-FOLD** (`modeller/tests/witness_reload_fold.js`):
+  | | main `160b9ac4` | `8ba2d4ca` | this change |
+  |---|---|---|---|
+  | R1 reload + re-Open, no edit (Duplex) | ❌ 196→0 | ❌ 196→0 | ✅ 196→196, 0 differ |
+  | R1 on Clinic (no cuts) | ❌ 1,950→0, no error | ✅ | ✅ 1,950→1,950, 0 differ |
+  | R2 copy-into-wall, reload | ❌ 197→0 | ❌ 197→0 | ✅ 197→197, 0 differ |
+  | R2-L5 the target wall carries the copy after reload | INCONCLUSIVE (nothing drawn) | INCONCLUSIVE | ✅ err 1.2e-7 m |
+  | R3 Native .db → fresh page (new context, real file chooser) | ❌ 197→0 + page error | ❌ | ✅ 197→197, 0 differ (`geom_assets=138`) |
+  | R4 same file without geom_assets | ❌ page error, no named line | ❌ | ✅ no error, `§RELOAD-FOLD … missing=138 fids=197`, 0 drawn |
+  | tally | **0/5** | **0/5** | **6/0** |
+  Found while writing it: an Open seeds the walls and THEN commits their opening cuts, and that second fold swaps 18 host meshes for worker
+  meshes at the same mesh count — a settle on the count alone snapshotted the in-between scene (`fix1_R1_diag.log`: 18 fids 40 verts
+  host → 324–372 verts worker). The witness settles on count AND a digest of every mesh's position bytes, after `__arcSeedReady`.
+- **W-LINK-ROWS L5 on screen: judged and GREEN** — 13/0 (was 9/2 with L5 RIDE INCONCLUSIVE): after reload + re-Open, nudging the target
+  wall carries the copy (dc=[1,0,0], err 0) and the pasted wall carries its pasted door (err 0); 199 meshes drawn.
+- **Re-run on this change:** W-FOLD-INCR-PARITY Duplex 55/0 and SampleCastle 55/0 (0 INCONCLUSIVE), W-VERIFY-INCR (Terminal) 17/0,
+  W-LINK-RIDE 8/0 (vs main's record), W-E2E-INSERT-OPENING 7/0, W-E2E-SLIDE-REAL (Duplex) 8/0, W-E2E-OPLOG-LOAD-NO-AUTOSAVE 11/0,
+  W-E2E-OPLOG-CLEAR-IDB 10/0, W-E2E-ANCHOR-SAVE-ROUNDTRIP 6/0, W-FOLD-GPU 5/0. **Same on main `160b9ac4` (pre-existing, not caused here):**
+  W-E2E-TERMINAL-OPEN 2/5 on both (the status line never leaves "ready", 0 ops in 90 s — the Open did not start in this headless run),
+  W-E2E-EXPORT-DB 4/2 on both (E1: the menu now has 8 rows, the witness expects 3; E4: its `importLog` is read before the import line —
+  every other E4 term holds here, incl. a BYTE-IDENTICAL re-export of the 2.7 MB file).
+- Cost: the Duplex Native .db is 180 KB → 2.7 MB (138 meshes). Terminal's export size with meshes: not measured.
+- Logs: `~/.cache/author_feas/reload/` — `RED_main_160b9ac4.log`, `base_8ba2d4ca.log`, `bisect_*.log`, `RED_main_Clinic_R1.log`,
+  `fix1_*.log` / `fix2_Duplex.log` / `fix_Clinic_R1.log` / `final_*.log`, `reg_*.log` (re-runs), `main_export_db.log`, `main_terminal_open.log`.
