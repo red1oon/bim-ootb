@@ -597,3 +597,29 @@ A claim that judged nothing (0 fids in S0, no copy-into-wall plan, export failed
 - Cost: the Duplex Native .db is 180 KB → 2.7 MB (138 meshes). Terminal's export size with meshes: not measured.
 - Logs: `~/.cache/author_feas/reload/` — `RED_main_160b9ac4.log`, `base_8ba2d4ca.log`, `bisect_*.log`, `RED_main_Clinic_R1.log`,
   `fix1_*.log` / `fix2_Duplex.log` / `fix_Clinic_R1.log` / `final_*.log`, `reg_*.log` (re-runs), `main_export_db.log`, `main_terminal_open.log`.
+
+### §6.4 SPEC 2026-12-12 — a load fold that could not rebuild the model says so ON SCREEN (nightly regression, written before code)
+**Issue (first nightly regression run, 2026-12-12 01:29, `witness_dxf_reload_double` claim O, DXF2BIM_MODELLER_LANE §L35):** §L35 rules
+that a saved model the page cannot rebuild is stated on screen ("Your saved model could not be rebuilt: <reason>. Ctrl+Z removes its last
+step."). The boot restore wrote that line from the `catch` of `oplog.restore()`. §6.2 item 1 made every load fold resolve (never reject),
+so the `catch` never runs: a model converted before §L35 (no `geom_assets`; the private shed set) now reloads with the worker failing (`GEOM_CUT parent … not found`, logged
+`§RELOAD-FOLD worker-fail`) while the status line says **"restored N features from your last session"**. Measured: claim O PASS on
+`8ba2d4ca` (status = the failure text), FAIL on main (status = "restored"); the other 7 claims identical on both.
+**Rule (keeps §6.2 item 1: a load fold never aborts its caller):** the load fold's OUTCOME is data the caller can read, not an exception.
+1. `_loadFold` records its result on the op-log as `lastLoad = {why, ops, missing, fids, workerFail, failed}` (one owner, every load
+   path: restore / reload / importBytes / setModelKey) and logs `§RELOAD-FOLD outcome why=… ok=<bool> reason=…`.
+2. The boot restore reads `lastLoad`: a load that did not rebuild (`workerFail` or `failed`) logs `§MODELLER restore fail <reason>` and
+   sets the §L35 status line with that reason, exactly as the rejected promise did before §6. A missing real mesh alone keeps today's
+   behaviour (a named `§RELOAD-FOLD` line, never a box; the `8ba2d4ca` boot restore did not state it either).
+3. Nothing else changes: the Open chain still continues after a load fold; a commit fold still throws.
+**Witnesses:** RED-first `witness_dxf_reload_double` O (FAIL on main); kept green: W-RELOAD-FOLD, W-FOLD-INCR-PARITY, W-VERIFY-INCR,
+W-LINK-RIDE, W-LINK-ROWS, and reload_double R1 (a clean reload must NOT print `restore fail`).
+### §6.4 RESULT 2026-12-12 — the boot restore states a model it could not rebuild again (W-DXF-RELOAD-DOUBLE 8/0)
+- **Bisect** (`git bisect run`, probe = reload_double claim O, range `8ba2d4ca..51324fb2`): good `8189f97c` (#3946), `160b9ac4` (#3949);
+  bad `f829bd07`, `078d697d`; **first bad `f27d8028` (#3950, §6 RELOAD-FOLD)** — today's edit-path work, as §6.4 says.
+- **Fix:** `bonsai_oplog.js` `_loadFold` records `lastLoad = {why, ops, missing, fids, workerFail, failed, reason}` and logs
+  `§RELOAD-FOLD outcome why=… ok=…`; `restore()` clears it first; `modeller.html` boot restore states `lastLoad.reason` with the §L35 text
+  (and `§MODELLER restore fail <reason>`), the `catch` kept for a throw before the fold. No rejection reintroduced.
+- **Witnesses on this change:** reload_double **8/0** (O: "Your saved model could not be rebuilt: GEOM_CUT parent … not found. Ctrl+Z removes
+  its last step."; R1 clean reload still "restored", no `restore fail`); main `51324fb2` 7/1, `8ba2d4ca` 8/0. Kept green: W-RELOAD-FOLD 6/0,
+  W-FOLD-INCR-PARITY 55/0, W-VERIFY-INCR / W-LINK-RIDE / W-LINK-ROWS: see the PR. Logs (private set, so not here): the nightly cache, `triage/2026-12-12-modeller/`.
