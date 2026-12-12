@@ -829,6 +829,35 @@ can be drawn or placed BY TYPE"*):
   through; the realGeomHash fold = the source mesh (position hash).
 - **Q5 lazy:** the module is absent after page open and present after the first Wall click (W-BOOT-WEIGHT row).
 
+### §5a REFINED 2026-12-13 — the extractor half, as built (read before 5b)
+**One reader, three callers.** `IfcExtractCore.readTypes(ifcApi, modelID, WebIFC, scale, log)` (pure, in `ifc_extract_core.js`) reads, from the
+file only: every `IfcRelDefinesByType` → one type per distinct RelatingType (`type_guid`, `type_class` = the schema's entity name, e.g.
+`IfcWallType`, `IfcDoorStyle` in IFC2X3; `occurrence_class` = the class(es) of the objects it relates, sorted, comma-joined when mixed; `name`;
+`predefined_type` as stated, else NULL); each related object → its type; and every `IfcMaterialLayerSet` → `material_layers` rows (sequence
+from 0 in file order, `material_name`, `thickness_m` = LayerThickness × the file's length unit (NULL when the unit is unresolved, never
+assumed), `is_ventilated`). A type's `layer_set_name` = the set its OWN `IfcRelAssociatesMaterial` names (layer set or layer-set usage →
+ForLayerSet), else the ONE set every occurrence's usage names (`source` records which: `type` / `occurrences`), else NULL. A set with no
+name is keyed `#<expressID>` (an identifier, logged), so it is never merged into a namesake. Callers: `extractToDb` (the browser open, the
+Node tool, the Viewer export), and `modeller/tools/gen_type_patch.js` (residents).
+**Tables (additive, written after every existing table; absent when the file states none, as `element_dxf2bim` / `ifc_grid_axis`):**
+`element_type_def (type_guid TEXT PRIMARY KEY, type_class, occurrence_class, name, predefined_type, layer_set_name, source)` with
+`source = 'ifc:IfcRelDefinesByType'`; `element_type` gains `type_guid` and a row for EVERY typed occurrence (doors / windows keep their
+type-name-else-ObjectType rule; another class gets a row only when typed, `source='type'`); `material_layers` in the residents' patch
+schema `(layer_set_name, sequence, material_name, thickness_m, is_ventilated, PK(layer_set_name, sequence))`. `§TYPE-DEF types= byClass=
+typed= layerSets= layers= layerSetOf={type:n,occurrences:n,none:n} unnamedSets= dupSetNames=`.
+**NOT written, decided (measured reason, not a preference):** `rel_material_layer_set` (the per-OCCURRENCE usage). Its presence ARMS
+`arc_editable.js` `_layerGate` (§LAYER-GATE, the owner's NO-FALLBACK rule): every element it names with `layer_count > 1` and no
+`component_geometry_layers` rows is REFUSED, never drawn. An opened user IFC has no per-layer meshes, so writing it would make every
+layered wall of a user's file vanish on Open. The palette needs only the TYPE's layer set (above). `⛔ Should an opened IFC carry
+rel_material_layer_set (and so arm §LAYER-GATE, refusing its layered walls until per-layer meshes are cut in the browser), or stay as
+built (type layers only, occurrences drawn as today)?` — built the second way; `lod_reader.layerApi` therefore stays null on an opened
+IFC, as today.
+**Residents (DB-CHANGES rule):** `node modeller/tools/gen_type_patch.js <resident>` reads the resident's source IFC (the W-IFC-OPEN-ONE map)
+through the same `readTypes` and writes ONE generated section `-- §PALETTE-TYPES BEGIN … END` into `modeller/patches/<db>.sql`
+(regenerated in place; every statement idempotent: `CREATE TABLE IF NOT EXISTS`, `ALTER TABLE element_type ADD COLUMN type_guid` (the loader
+tolerates the duplicate), `INSERT OR IGNORE`). `element_type` rows only for guids the resident holds. `material_layers` rows ride along;
+`rel_material_layer_set` is not added (same gate: Duplex already ships its own, the others must not arm it). No binary DB moves.
+
 ## §6 Film claim list — what the film may say, and what it must NOT
 
 **The chain witness — W-DESIGNER-CHAIN** (`witness_designer_chain.js`). One real-user run, the film's own script, with no
