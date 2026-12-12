@@ -319,7 +319,7 @@ paths meaningful (§3). A floor, a ceiling and a flat roof are the same shape (a
 - **C4 refusals:** an L-shaped footprint is refused `roof-footprint-not-convex` with 0 rows.
 - **C5 parity:** the W-FOLD-INCR-PARITY steps draw-slab / draw-roof / undo.
 
-### §2 RESULT 2026-12-12 — GEOM_SLAB + GEOM_ROOF BUILT (floor, ceiling, flat roof; hip / gable / shed roof; pick walls) — bim-ootb PR (feat/designer-slab) (feat/designer-slab)
+### §2 RESULT 2026-12-12 — GEOM_SLAB + GEOM_ROOF BUILT (floor, ceiling, flat roof; hip / gable / shed roof; pick walls) — bim-ootb PR #3971 (feat/designer-slab) (feat/designer-slab)
 **What was built** (bim-ootb `feat/designer-slab`):
 - `modeller/roof_geom.js` (new, pure, triple-export; `RoofGeom`): the ONE owner of both shapes. `slab(P)` → CCW ring + z-range (floor
   `[z − t, z]`; ceiling and flat roof `[z + offset, z + offset + t]`, decided: a flat roof bears on the typed height like a ceiling);
