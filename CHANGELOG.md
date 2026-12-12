@@ -4,6 +4,14 @@ All notable, user-facing changes are batched here by [release-please](https://gi
 from our conventional-commit prefixes (`feat` → minor, `fix`/`docs` → patch, `feat!`/`BREAKING CHANGE` → major).
 The per-deploy build id (`erp/sw.js` `CACHE_VERSION` = `vNNN`) is separate — a cache-bust id, not a release.
 
+## [1.99.1](https://github.com/red1oon/bim-ootb/compare/v1.99.0...v1.99.1) (2026-12-12)
+
+
+### ⚡ Performance
+
+* §BATCH_APPEND — Hospital draws 5,174 -&gt; 3,570, same look (W-BATCH-APPEND PASS) ([#3939](https://github.com/red1oon/bim-ootb/issues/3939)) ([f829bd0](https://github.com/red1oon/bim-ootb/commit/f829bd0718f56db855ed160705354ab4f7c1938a))
+* §BATCH_APPEND memory fix — 16-bit index only, exact growth (W-BATCH-APPEND PASS incl. memory) ([#3958](https://github.com/red1oon/bim-ootb/issues/3958)) ([094b02a](https://github.com/red1oon/bim-ootb/commit/094b02a6692491bf20f0b2e541e6dd146de0ac9b))
+
 ## [1.99.0](https://github.com/red1oon/bim-ootb/compare/v1.98.6...v1.99.0) (2026-12-11)
 
 
