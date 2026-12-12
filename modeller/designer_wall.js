@@ -77,7 +77,8 @@
       const cv = this.ctx.canvas;
       cv.addEventListener('pointerdown', (e) => { if (!this.active || e.button !== 0 || e.shiftKey) return; e.stopImmediatePropagation(); e.preventDefault(); this.clickAt(e.clientX, e.clientY); }, true);
       // the shipped floating dimension (modeller.html dimLabelShow, §V7): the length of the wall / edge the next click would make
-      cv.addEventListener('pointermove', (e) => { if (!this.active || !this.pts.length || this.edges || e.buttons) return; const p = this._ground(e.clientX, e.clientY); if (!p) return; this._floatDim(p); });
+      // §1b WALL-SNAP: the hover shows where a click would land (Move's marker on a wall corner / face); the floating dimension once a point exists
+      cv.addEventListener('pointermove', (e) => { if (!this.active || this.edges || e.buttons || (this.tool !== 'wall' && this.mode === 'pick')) return; const p = this._ground(e.clientX, e.clientY); this._marker(); if (!p || !this.pts.length) return; this._floatDim(p); });
       window.addEventListener('keydown', (e) => {
         if (!this.active || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
         if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); this.finish(); }
@@ -153,6 +154,7 @@
       const B = this.ctx.btns || { wall: this.ctx.btn };
       Object.keys(B).forEach(k => { if (B[k]) B[k].classList.toggle('on', this.active && k === this.tool); });
       this.pts = []; this.edges = null; this._preview(); this._show();
+      this._lastSnap = null; if (this.active && this.WG && this.WG.planHull) this._snapIndex(); else if (this.ctx.clearSnapMarker) this.ctx.clearSnapMarker();   // §1b WALL-SNAP
       if (this.active && this.tool === 'wall' && window.Bonsai && window.Bonsai.paramLib) window.Bonsai.paramLib().then(() => this._fillTypes()).catch(e => console.warn(TAG + ' types not loaded: ' + (e && e.message || e)));
       if (this.active) { if (this.ctx.clearSelection) this.ctx.clearSelection(); this._paintMode(); this._say(this.tool + ': ' + LABEL[this.mode] + ' — ' + this._hint() + ' (type the values first)'); }
       else this._say(this.tool + ' tool off');
@@ -185,8 +187,37 @@
       const hit = new THREE.Vector3();
       if (!rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit)) return null;
       if (raw) return [hit.x, hit.y];
+      // §1b WALL-SNAP (SPEC_DESIGNER_PARITY.md — Witness: W-WALL-SNAP): a wall corner within tol, else a wall face, else the grid (unchanged)
+      const sn = this.WG && this.WG.snapPlan ? this.WG.snapPlan(this._snapIndex(), hit.x, hit.y) : null;
+      if (sn) { this._lastSnap = sn; return [sn.x, sn.y]; }
       const G = window.Bonsai && window.Bonsai.grid, s = G && G.snap ? G.snap(hit.x, hit.y) : { x: hit.x, y: hit.y };
+      this._lastSnap = { kind: 'grid', x: s.x, y: s.y, d: Math.hypot(s.x - hit.x, s.y - hit.y) };
       return [s.x, s.y];
+    },
+    // §1b WALL-SNAP index: each wall's outline in plan (wall_geom.js planHull of its mesh's world vertices). Walls = the shipped class map and wall
+    // classes (bonsai_itemdrag.js: inserts + drawn GEOM_WALL rows). Rebuilt when the op-log or the scene changed; the cost is logged.
+    _snapIndex() {
+      const B = window.Bonsai, O = B && B.oplog, g = B && B.group ? B.group() : null; if (!g || !O || !B.itemdrag) return [];
+      const key = O.length + ':' + O.cursor + ':' + g.children.length;
+      if (this._snapIdx && this._snapIdx.key === key) return this._snapIdx.index;
+      const t0 = performance.now(), ID = B.itemdrag, cls = ID._buildInsertMaps().classByFid, WALL = ID.HOST_CLASSES.WALL, v = new this.ctx.THREE.Vector3(), index = [];
+      let verts = 0, corners = 0;
+      for (const m of g.children) {
+        if (!m.isMesh || m.userData.featureId == null || !m.visible || m.userData.anchor || WALL.indexOf(cls[m.userData.featureId]) < 0) continue;
+        const pa = m.geometry && m.geometry.attributes.position; if (!pa) continue;
+        m.updateMatrixWorld(true); const pts = new Array(pa.count);
+        for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld); pts[i] = [v.x, v.y]; }
+        const hull = this.WG.planHull(pts); if (!hull.length) continue;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of hull) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
+        index.push({ fid: m.userData.featureId, hull, box: [x0, y0, x1, y1] }); verts += pa.count; corners += hull.length;
+      }
+      this._snapIdx = { key, index };
+      console.log('§WALL-SNAP index walls=' + index.length + ' verts=' + verts + ' corners=' + corners + ' ms=' + Math.round(performance.now() - t0));
+      return index;
+    },
+    _marker() {   // Move's snap marker (modeller.html showSnapMarker / clearSnapMarker, passed in ctx) on a wall corner / face
+      const C = this.ctx, s = this._lastSnap; if (!C || !C.showSnapMarker) return;
+      if (s && (s.kind === 'corner' || s.kind === 'edge')) C.showSnapMarker(new C.THREE.Vector3(s.x, s.y, 0)); else if (C.clearSnapMarker) C.clearSnapMarker();
     },
     _pickFid(cx, cy) {   // the drawn element under the click (the scene's own meshes; the first hit)
       const THREE = this.ctx.THREE, cv = this.ctx.canvas, r = cv.getBoundingClientRect(), rc = new THREE.Raycaster();
@@ -199,6 +230,7 @@
       if (this.tool !== 'wall' && this.mode === 'pick' && !this.edges) return this.pickAt(cx, cy);
       if (this.edges) { const p = this._ground(cx, cy, true); return p ? this.toggleEdge(p[0], p[1]) : null; }
       const p = this._ground(cx, cy); if (!p) { this._say(this.tool + ': click on the work plane'); return null; }
+      { const s = this._lastSnap || {}; console.log('§WALL-SNAP kind=' + (s.kind || 'none') + (s.fid != null ? ' fid=' + s.fid : '') + ' at=' + p[0].toFixed(6) + ',' + p[1].toFixed(6) + ' d=' + (s.d != null ? s.d.toFixed(4) : '-') + ' tool=' + this.tool); }
       return this.tool === 'wall' ? this.addPoint(p[0], p[1], false) : this.addCorner(p[0], p[1], false);
     },
     typedPoint(L, angDeg) {
