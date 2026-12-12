@@ -952,4 +952,5 @@ The pre-existing Shed runner reds (§D116.1: shed wall edit, the 4 left-out pre-
 | W-GUIDE-SCOPE | 34 / 0 | **36 / 0** (S17 + M3) |
 | W-NLP-THEME | 6 / 6 | **8 / 8** (T6 + MUT6) |
 | W-UAT-COMPARE-OPTIONAL | 5 / 0 | **6 / 0** with O6 / O7 (+ O5 on the real pair: PASS); `UAT_NEWER_BREAK=1` → O6 FAILS |
+**CI (W-BOOT-WEIGHT):** main already sat at +0.99 % of the boot-weight baseline (other merged work); this fix's 503 bytes crossed 1 %; the fix comments were cut to pointers and the baseline raised to 4,245,278 with that reason in the commit (the fix runs on every Ask: it cannot be lazy). Viewer sw v2000.
 **Why nobody saw it (8 days):** every witness that reads these lines needs private data, none is in CI or the Modeller runner, and the one in the UAT followed the Ask box, not the guide's Find path. → WITNESS_INTERFACE_FRAMEWORK §NIGHTLY (owner 2026-12-12): the private regression run in idle time, commit-impacted + weekly full.
