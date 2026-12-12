@@ -20,7 +20,7 @@
     'GEOM_MOVE': true, 'GEOM_ROTATE': true, 'GEOM_SCALE': true, 'GEOM_INSERT': true,
     'GEOM_OPENING': true, 'STR_WALK_EDIT': true, 'DISC_WALK': true, 'GEOM_DELETE': true, 'GEOM_CUT_MOVE': true, 'GEOM_CUT_RESIZE': true, 'MEP_REROUTE': true,
     'GEOM_LINK': true, 'GEOM_UNLINK': true,
-    'GEOM_WALL': true, 'GEOM_PARAM': true, 'GEOM_TYPE': true, 'GEOM_TYPE_OVERRIDE': true, 'GEOM_RETYPE': true };   // §TYPE (SPEC_DESIGNER_PARITY.md §4): an Edit type / Change type is one node, one Ctrl+Z   // §PARAM (SPEC_DESIGNER_PARITY.md §3): a dimension changed after placing — one node, one Ctrl+Z   // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall chain is a user act — one node (a gesture group), one Ctrl+Z   // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): a link / unlink is a user act — its own node, one Ctrl+Z
+    'GEOM_WALL': true, 'GEOM_SLAB': true, 'GEOM_ROOF': true, 'GEOM_PARAM': true, 'GEOM_TYPE': true, 'GEOM_TYPE_OVERRIDE': true, 'GEOM_RETYPE': true };   // §SLAB/§ROOF (§2): a drawn floor / ceiling / roof is one node · §TYPE (SPEC_DESIGNER_PARITY.md §4): an Edit type / Change type is one node, one Ctrl+Z   // §PARAM (SPEC_DESIGNER_PARITY.md §3): a dimension changed after placing — one node, one Ctrl+Z   // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall chain is a user act — one node (a gesture group), one Ctrl+Z   // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): a link / unlink is a user act — its own node, one Ctrl+Z
   var PROFILES = { high: { op: OP_TYPES } };
   PROFILES.all = PROFILES.high; PROFILES.doc = PROFILES.high;   // legacy aliases HistoryBar falls back to
 
@@ -43,6 +43,8 @@
     if (opType === 'GEOM_RETYPE') return 'Change type of #' + p.parent + ' to #' + p.typeRef;   // §TYPE (a gesture of N: its first row labels the node)
     if (opType === 'GEOM_TYPE') return 'New type ' + (p.name || '');   // §TYPE (written after its first walls: alone only if ever committed by itself)
     if (opType === 'GEOM_WALL') return 'Wall' + (p.axis && p.axis.arc ? ' (arc)' : '');   // §WALL (a gesture of N walls: its first row labels the node)
+    if (opType === 'GEOM_SLAB') return ({ floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof' })[p.kind] || 'Slab';   // §SLAB (SPEC_DESIGNER_PARITY.md §2)
+    if (opType === 'GEOM_ROOF') return 'Roof' + (p.predefined_type ? ' (' + String(p.predefined_type).replace(/_ROOF$/, '').toLowerCase() + ')' : '');   // §ROOF
     if (opType === 'STR_WALK_EDIT') return 'STR re-walk';
     if (opType === 'MEP_REROUTE') return 'Re-route ' + (p.label || '');   // §MEP-REROUTE-SIGN (no edit node at the tip to ride)
     if (opType === 'DISC_WALK') return 'Walk ' + (p.label || '') + ' (' + (p.n || 0) + ')';   // §WALK-GESTURE
@@ -95,6 +97,7 @@
         cat = _classCat(cls) || (P.ifc_class ? CAT.OTHER : CAT.INS); if (!cls) cls = 'Insert';
       }
     } else if (row && row.op_type === 'GEOM_WALL') { cat = CAT.WALL; cls = P.ifc_class || 'IfcWall'; }   // §WALL: a drawn wall is a wall
+    else if (row && (row.op_type === 'GEOM_SLAB' || row.op_type === 'GEOM_ROOF')) { cls = P.ifc_class || 'IfcSlab'; cat = _classCat(cls) || CAT.SHAPE; }   // §SLAB/§ROOF: by its own class (a covering: Shapes)
     else if (row && SHAPE_OPS[row.op_type]) { cat = CAT.SHAPE; cls = row.op_type.replace(/^GEOM_/, '').toLowerCase(); }
     else if (row) { cat = CAT.OTHER; cls = row.op_type; }
     var name = String(cls || 'element').replace(/^Ifc/, '').replace(/StandardCase$/, '');
@@ -111,6 +114,7 @@
     if (t === 'GEOM_TYPE' || t === 'GEOM_TYPE_OVERRIDE') return CAT.WALL;   // §TYPE: the drawn types are wall types today (slab / roof types arrive with §2's ops)
     if (t === 'GEOM_INSERT') return o.id != null ? _element(o.id).cat : (o.sp ? CAT.GRID : CAT.INS);
     if (t === 'GEOM_WALL') return CAT.WALL;
+    if (t === 'GEOM_SLAB' || t === 'GEOM_ROOF') return o.id != null ? _element(o.id).cat : CAT.GRID;   // §SLAB/§ROOF
     if (SHAPE_OPS[t]) return CAT.SHAPE;
     return CAT.OTHER;
   }

@@ -1,17 +1,27 @@
 // SPDX-License-Identifier: MIT
-// designer_wall.js — §WALL the Wall tool (prompts/SPEC_DESIGNER_PARITY.md §1 GEOM_WALL — Witness: W-WALL-DRAW). Read the log after every run.
-// Loaded on the first click of the Wall button (modeller.html, BROWSER_BOOT_WEIGHT rule 4; loader copied from bay_add.js's). The page hands it
-// its own context (camera, canvas, setStat, syncHistory, audio cue, selection clear) once, at the first toggle; nothing here runs at page open.
-// The tool: pick a mode (Line, Polyline, Rectangle, Arc), type a thickness and a height (there is no wall type yet: §5 brings the palette;
+// designer_wall.js — §WALL the Wall tool (prompts/SPEC_DESIGNER_PARITY.md §1 GEOM_WALL — Witness: W-WALL-DRAW), and on the SAME clicks, snapping,
+// typed values and preview the Slab and Roof tools (§2 GEOM_SLAB / GEOM_ROOF — Witness: W-CLASSED-OPS): one drawing module, never a second one.
+// Read the log after every run.
+// Loaded on the first click of the Wall, Slab or Roof button (modeller.html, BROWSER_BOOT_WEIGHT rule 4; loader copied from bay_add.js's). The page
+// hands it its own context (camera, canvas, setStat, syncHistory, audio cue, selection clear) once, at the first toggle; nothing here runs at page open.
+// WALL: pick a mode (Line, Polyline, Rectangle, Arc), type a thickness and a height (there is no wall type yet: §5 brings the palette;
 // with no type and no typed value the click is refused, never a guessed number), click on the work plane (z = 0, the sketch's plane;
 // the Modeller has no active-storey control, so no storey is written: bonsai_ifc.js "never a guessed storey").
 //   Line       2 clicks → 1 wall.
 //   Polyline   each click adds a wall; Enter ends the chain; a click on the first point closes it (mitred all round).
 //   Rectangle  2 opposite corners → 4 walls, mitred.
 //   Arc        centre, start, end (the sketch arc's click order) → 1 curved wall (an annular sector).
+// SLAB (kind button: Floor / Ceiling / Flat roof — one row type, the class is a field) and ROOF (pitched, convex outline): a boundary by
+//   Outline    click the corners; a click on the first corner closes it (Enter on an open outline is refused boundary-open);
+//   Rectangle  2 opposite corners;
+//   Pick walls click a wall of a closed, drawn chain: the boundary is its inner face line (floor, ceiling) or its outer face line (flat roof,
+//              roof) — read from the walls (roof_geom.js wallChainRing), nothing written to them.
+//   Floor: top at the level (z = 0). Ceiling / flat roof: underside at the typed height above the level. Roof: the typed eaves height, pitch,
+//   overhang; once the outline closes each edge is a slope — a click on an edge makes it a gable (click again: slope), Enter places the roof.
 // Typed length + angle (#dim-wall-len / #dim-wall-ang, Enter): the next point at that distance and direction (degrees from +x) from the last one.
-// One gesture = ONE commitGesture group (one Ctrl+Z). wall_geom.js owns every number; a refusal is logged §WALL-REFUSE and nothing is written.
-// §TYPE (prompts/SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT): #dim-wall-type picks what the walls are drawn WITH:
+// One gesture = ONE commitGesture group (one Ctrl+Z). wall_geom.js / roof_geom.js own every number; a refusal is logged §WALL-REFUSE /
+// §SLAB-REFUSE / §ROOF-REFUSE and nothing is written.
+// §TYPE (prompts/SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT), the Wall tool only: #dim-wall-type picks what the walls are drawn WITH:
 //   "no type"   the typed t and h go on each row (as before);
 //   a type      each row carries `typeRef` and no thickness (the type's, Σ layers when it has layers); the height is the type's default — a row
 //               states h only when the type has none — so an "Edit type" later moves every wall that follows it;
@@ -20,45 +30,59 @@
 // The type values come from designer_param.js (the one owner, Bonsai.params / Bonsai.types), loaded with the tool.
 (function () {
   'use strict';
-  const TAG = '§WALL';
-  const MODES = ['line', 'polyline', 'rect', 'arc'], LABEL = { line: 'Line', polyline: 'Polyline', rect: 'Rectangle', arc: 'Arc' };
+  const TAG = '§WALL';   // the Wall tool's own lines (§TYPE rows are wall types)
+  const TAGS = { wall: '§WALL', slab: '§SLAB', roof: '§ROOF' };
+  const MODES = { wall: ['line', 'polyline', 'rect', 'arc'], slab: ['polygon', 'rect', 'pick'], roof: ['polygon', 'rect', 'pick'] };
+  const LABEL = { line: 'Line', polyline: 'Polyline', rect: 'Rectangle', arc: 'Arc', polygon: 'Outline', pick: 'Pick walls' };
+  const KINDS = ['floor', 'ceiling', 'flatroof'], KLABEL = { floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof' };
   const W = {
-    active: false, mode: 'line', pts: [], ctx: null, _ui: null, _grp: null,
+    active: false, tool: 'wall', mode: 'line', kind: 'floor', pts: [], edges: null, ctx: null, _ui: null, _grp: null, _modeOf: { wall: 'line', slab: 'rect', roof: 'rect' },
     get WG() { return window.WallGeom; },
+    get RG() { return window.RoofGeom; },
+    get TAG() { return TAGS[this.tool]; },
 
     _mkUi() {
       if (this._ui) return this._ui;
       const bar = document.getElementById('bar'), row = document.getElementById('dim-row'), after = document.getElementById('b-wall');
       const css = 'pointer-events:auto;width:58px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none';
       const inp = (id, ph, title) => { const e = document.createElement('input'); e.id = id; e.type = 'number'; e.step = '0.05'; e.placeholder = ph; e.title = title; e.style.cssText = css; e.style.display = 'none'; row.appendChild(e); return e; };
-      const mode = document.createElement('button'); mode.id = 'b-wallmode'; mode.title = 'Wall shape: Line, Polyline, Rectangle or Arc (click to change)';
-      mode.innerHTML = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/></svg><span>Line</span>';
-      mode.style.display = 'none'; mode.onclick = () => this.cycleMode();
-      if (after && after.parentNode === bar) after.insertAdjacentElement('afterend', mode); else bar.appendChild(mode);
+      const btn = (id, title, onclick) => { const b = document.createElement('button'); b.id = id; b.title = title;
+        b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/></svg><span></span>';
+        b.style.display = 'none'; b.onclick = onclick; return b; };
+      const mode = btn('b-wallmode', 'Shape: Line, Polyline, Rectangle or Arc for a wall; Outline, Rectangle or Pick walls for a slab or roof (click to change)', () => this.cycleMode());
+      const kind = btn('b-slabkind', 'Slab kind: Floor (top at the level), Ceiling or Flat roof (underside at the typed height) — click to change', () => this.cycleKind());
+      const anchor = document.getElementById('b-roof') || after;
+      if (anchor && anchor.parentNode === bar) { anchor.insertAdjacentElement('afterend', mode); mode.insertAdjacentElement('afterend', kind); } else { bar.appendChild(mode); bar.appendChild(kind); }
       const t = inp('dim-wall-t', 't m', 'Wall thickness (m): typed, there is no wall type yet');
       const h = inp('dim-wall-h', 'h m', 'Wall height (m): typed');
-      // §TYPE: what the walls are drawn with (a type of this model, a new type, or none)
+      const st = inp('dim-slab-t', 't m', 'Slab thickness (m): typed, there is no slab type yet');
+      const so = inp('dim-slab-off', 'h↑ m', 'Ceiling / flat roof: height of its underside above the level (m)');
+      const rt = inp('dim-roof-t', 't m', 'Roof thickness (m), measured square to the slope');
+      const rp = inp('dim-roof-pitch', '∠ pitch°', 'Roof pitch (degrees, 0 < pitch ≤ 75)'); rp.step = '1';
+      const ro = inp('dim-roof-oh', 'over m', 'Roof overhang beyond the outline (m; empty = none)');
+      const rz = inp('dim-roof-z', 'eaves m', 'Height of the roof top at the outline above the level (m; empty = at the level)');
+      // §TYPE: what the walls are drawn with (a type of this model, a new type, or none) — the Wall tool only
       const ty = document.createElement('select'); ty.id = 'dim-wall-type'; ty.title = 'Draw with a wall type (every wall of a type follows an Edit type), a new type, or no type (the typed t and h)';
       ty.style.cssText = css.replace('width:58px', 'width:118px'); ty.style.display = 'none'; row.appendChild(ty);
       const txt = (id, ph, title, w) => { const e = document.createElement('input'); e.id = id; e.type = 'text'; e.placeholder = ph; e.title = title; e.style.cssText = css.replace('width:58px', 'width:' + w + 'px'); e.style.display = 'none'; row.appendChild(e); return e; };
       const tname = txt('dim-wall-tname', 'type name', 'Name of the new wall type', 90);
       const tlay = txt('dim-wall-layers', 'layers 0.1,0.05', 'Its layers, outside to inside (m): 0.1, 0.05, 0.1 or brick:0.1, insulation:0.05 — empty = one thickness (t)', 110);
       ty.addEventListener('change', () => { this._paintType(); console.log(TAG + ' type=' + (ty.value || 'none')); });
-      const len = inp('dim-wall-len', 'len m', 'Typed length (m) of the next wall from the last point (Enter, with the angle)');
-      const ang = inp('dim-wall-ang', '∠°', 'Typed direction (degrees from +x) of the next wall (Enter)');
+      const len = inp('dim-wall-len', 'len m', 'Typed length (m) of the next wall / edge from the last point (Enter, with the angle)');
+      const ang = inp('dim-wall-ang', '∠°', 'Typed direction (degrees from +x) of the next wall / edge (Enter)');
       const typedNext = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); this.typedPoint(parseFloat(len.value), parseFloat(ang.value)); };
       len.addEventListener('keydown', typedNext); ang.addEventListener('keydown', typedNext);
-      this._ui = { mode, t, h, len, ang, ty, tname, tlay };
-      // the page's canvas: capture phase, so a wall click is not also a pick-select / an orbit start (shift-drag still orbits)
+      this._ui = { mode, kind, t, h, st, so, rt, rp, ro, rz, len, ang, ty, tname, tlay };
+      // the page's canvas: capture phase, so a click is not also a pick-select / an orbit start (shift-drag still orbits)
       const cv = this.ctx.canvas;
       cv.addEventListener('pointerdown', (e) => { if (!this.active || e.button !== 0 || e.shiftKey) return; e.stopImmediatePropagation(); e.preventDefault(); this.clickAt(e.clientX, e.clientY); }, true);
-      // the shipped floating dimension (modeller.html dimLabelShow, §V7): the length of the wall the next click would make
-      cv.addEventListener('pointermove', (e) => { if (!this.active || !this.pts.length || e.buttons) return; const p = this._ground(e.clientX, e.clientY); if (!p) return; this._floatDim(p); });
+      // the shipped floating dimension (modeller.html dimLabelShow, §V7): the length of the wall / edge the next click would make
+      cv.addEventListener('pointermove', (e) => { if (!this.active || !this.pts.length || this.edges || e.buttons) return; const p = this._ground(e.clientX, e.clientY); if (!p) return; this._floatDim(p); });
       window.addEventListener('keydown', (e) => {
         if (!this.active || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
         if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); this.finish(); }
-        else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (this.pts.length) { this.pts = []; this._preview(); this._say('wall: chain cleared (nothing committed)'); } else this.toggle(false); }
-        else if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); this.pts.pop(); this._preview(); this._say('wall: ' + this.pts.length + ' point(s)'); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (this.pts.length || this.edges) { this.pts = []; this.edges = null; this._preview(); this._say(this.tool + ': cleared (nothing committed)'); } else this.toggle(false); }
+        else if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); if (!this.edges) { this.pts.pop(); this._preview(); this._say(this.tool + ': ' + this.pts.length + ' point(s)'); } }
       }, true);
       return this._ui;
     },
@@ -71,8 +95,8 @@
       else txt = Math.hypot(p[0] - last[0], p[1] - last[1]).toFixed(2) + ' m';
       C.dimLabelShow(txt, new C.THREE.Vector3(p[0], p[1], 0));
     },
-    _paintMode() { const u = this._ui; if (u) u.mode.querySelector('span').textContent = LABEL[this.mode]; },
-    // §TYPE: the type list (this model's wall types, from the one owner) and which fields the choice needs
+    _paintMode() { const u = this._ui; if (!u) return; u.mode.querySelector('span').textContent = LABEL[this.mode]; u.kind.querySelector('span').textContent = KLABEL[this.kind]; },
+    // §TYPE: the type list (this model's wall types, from the one owner) and which fields the choice needs (the Wall tool only)
     _types() { const DP = window.DesignerParam; return DP ? DP.typesFor('GEOM_WALL') : []; },
     _fillTypes() {
       const u = this._ui; if (!u) return; const cur = u.ty.value, L = this._types();
@@ -81,37 +105,62 @@
       this._paintType();
     },
     _paintType() {
-      const u = this._ui; if (!u || !this.active) return; const v = u.ty.value, T = v && v !== 'new' ? this._types().find(x => String(x.key) === v) : null;
+      const u = this._ui; if (!u || !this.active || this.tool !== 'wall') return; const v = u.ty.value, T = v && v !== 'new' ? this._types().find(x => String(x.key) === v) : null;
       u.tname.style.display = u.tlay.style.display = v === 'new' ? '' : 'none';
       u.t.style.display = T ? 'none' : '';
       u.h.style.display = T && T.height > 0 ? 'none' : '';
     },
     cycleMode(m) {
-      this.mode = m && MODES.includes(m) ? m : MODES[(MODES.indexOf(this.mode) + 1) % MODES.length];
-      this.pts = []; this._preview(); this._paintMode();
-      console.log(TAG + ' mode=' + this.mode);
-      this._say('wall: ' + LABEL[this.mode] + ' — ' + this._hint());
+      const L = MODES[this.tool];
+      this.mode = m && L.includes(m) ? m : L[(L.indexOf(this.mode) + 1) % L.length];
+      this._modeOf[this.tool] = this.mode;
+      this.pts = []; this.edges = null; this._preview(); this._paintMode();
+      console.log(this.TAG + ' mode=' + this.mode);
+      this._say(this.tool + ': ' + LABEL[this.mode] + ' — ' + this._hint());
       return this.mode;
     },
-    _hint() { return { line: 'click the start, then the end', polyline: 'click points; Enter ends, a click on the first point closes', rect: 'click two opposite corners', arc: 'click the centre, the start, then the end direction' }[this.mode]; },
+    cycleKind(k) {   // §SLAB: Floor → Ceiling → Flat roof (the class is a field of the one GEOM_SLAB row type)
+      this.kind = k && KINDS.includes(k) ? k : KINDS[(KINDS.indexOf(this.kind) + 1) % KINDS.length];
+      this.pts = []; this.edges = null; this._preview(); this._paintMode(); this._show();
+      console.log('§SLAB kind=' + this.kind);
+      this._say('slab: ' + KLABEL[this.kind] + ' — ' + this._hint());
+      return this.kind;
+    },
+    _hint() {
+      if (this.edges) return 'click an edge to make it a gable (again: slope), Enter places the roof';
+      return { line: 'click the start, then the end', polyline: 'click points; Enter ends, a click on the first point closes', rect: 'click two opposite corners',
+        arc: 'click the centre, the start, then the end direction', polygon: 'click the corners; a click on the first corner closes the outline',
+        pick: 'click a wall of a closed drawn chain' }[this.mode];
+    },
+    _show() {   // the typed fields of the active tool only
+      const u = this._ui, on = this.active, T = this.tool;
+      const vis = { mode: on, kind: on && T === 'slab', t: on && T === 'wall', h: on && T === 'wall', st: on && T === 'slab', so: on && T === 'slab' && this.kind !== 'floor',
+        rt: on && T === 'roof', rp: on && T === 'roof', ro: on && T === 'roof', rz: on && T === 'roof', len: on, ang: on, ty: on && T === 'wall', tname: false, tlay: false };
+      Object.keys(vis).forEach(k => { u[k].style.display = vis[k] ? '' : 'none'; });
+      if (on && T === 'wall') this._paintType();   // §TYPE: a chosen type hides t (and h when it has a default); "new type…" shows its name + layers
+    },
 
-    // toggle(on, ctx): ctx (first call) = { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, clearSelection, applyCursor, btn }
-    toggle(on, ctx) {
+    // toggle(on, ctx, tool): ctx (first call) = { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, clearSelection, applyCursor, btn, btns }.
+    // tool = 'wall' | 'slab' | 'roof' (default 'wall'): a click on another tool's button while active switches to it; on its own button turns it off.
+    toggle(on, ctx, tool) {
       if (ctx) this.ctx = Object.assign(this.ctx || {}, ctx);
       this._mkUi();
-      this.active = on == null ? !this.active : !!on;
-      const u = this._ui, show = this.active ? '' : 'none';
-      [u.mode, u.t, u.h, u.len, u.ang, u.ty].forEach(e => { e.style.display = show; });
-      if (!this.active) { u.tname.style.display = u.tlay.style.display = 'none'; }
-      else if (window.Bonsai && window.Bonsai.paramLib) window.Bonsai.paramLib().then(() => this._fillTypes()).catch(e => console.warn(TAG + ' types not loaded: ' + (e && e.message || e)));
-      if (this.ctx.btn) this.ctx.btn.classList.toggle('on', this.active);
-      this.pts = []; this._preview();
-      if (this.active) { if (this.ctx.clearSelection) this.ctx.clearSelection(); this._paintMode(); this._say('wall: ' + LABEL[this.mode] + ' — ' + this._hint() + ' (type t and h first)'); }
-      else this._say('wall tool off');
+      tool = TAGS[tool] ? tool : this.tool;
+      if (on == null && this.active && tool !== this.tool) on = true;
+      else on = on == null ? !this.active : !!on;
+      if (tool !== this.tool) { this._modeOf[this.tool] = this.mode; this.tool = tool; this.mode = this._modeOf[tool]; }
+      this.active = on;
+      const B = this.ctx.btns || { wall: this.ctx.btn };
+      Object.keys(B).forEach(k => { if (B[k]) B[k].classList.toggle('on', this.active && k === this.tool); });
+      this.pts = []; this.edges = null; this._preview(); this._show();
+      if (this.active && this.tool === 'wall' && window.Bonsai && window.Bonsai.paramLib) window.Bonsai.paramLib().then(() => this._fillTypes()).catch(e => console.warn(TAG + ' types not loaded: ' + (e && e.message || e)));
+      if (this.active) { if (this.ctx.clearSelection) this.ctx.clearSelection(); this._paintMode(); this._say(this.tool + ': ' + LABEL[this.mode] + ' — ' + this._hint() + ' (type the values first)'); }
+      else this._say(this.tool + ' tool off');
       if (this.ctx.applyCursor) this.ctx.applyCursor();
-      console.log(TAG + ' tool ' + (this.active ? 'on' : 'off') + ' mode=' + this.mode);
+      console.log(this.TAG + ' tool ' + (this.active ? 'on' : 'off') + ' mode=' + this.mode + (this.tool === 'slab' ? ' kind=' + this.kind : ''));
       return this.active;
     },
+    _num(e) { const v = parseFloat(e.value); return isFinite(v) ? v : undefined; },
     // the values the gesture draws with: typed (no type), a type's (+ a typed h when it has no default), or a new type's (its own row, written with the walls)
     _opts() {
       const u = this._ui, t = parseFloat(u.t.value), h = parseFloat(u.h.value), o = { thickness: t > 0 ? t : undefined, height: h > 0 ? h : undefined, justify: 'centre', baseZ: 0 };
@@ -130,24 +179,37 @@
       if (key == null) return rows;
       return rows.map(P => { const Q = Object.assign({}, P, { typeRef: key }); delete Q.thickness; if (o.newType ? o.newType.params.height > 0 : o.typeHasHeight) delete Q.height; return Q; });
     },
-    _ground(cx, cy) {
+    _ground(cx, cy, raw) {
       const THREE = this.ctx.THREE, cv = this.ctx.canvas, r = cv.getBoundingClientRect(), rc = new THREE.Raycaster();
       rc.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.ctx.camera);
       const hit = new THREE.Vector3();
       if (!rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit)) return null;
+      if (raw) return [hit.x, hit.y];
       const G = window.Bonsai && window.Bonsai.grid, s = G && G.snap ? G.snap(hit.x, hit.y) : { x: hit.x, y: hit.y };
       return [s.x, s.y];
     },
-    clickAt(cx, cy) { const p = this._ground(cx, cy); if (!p) { this._say('wall: click on the work plane'); return null; } return this.addPoint(p[0], p[1], false); },
+    _pickFid(cx, cy) {   // the drawn element under the click (the scene's own meshes; the first hit)
+      const THREE = this.ctx.THREE, cv = this.ctx.canvas, r = cv.getBoundingClientRect(), rc = new THREE.Raycaster();
+      rc.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.ctx.camera);
+      const g = window.Bonsai && window.Bonsai.group ? window.Bonsai.group() : null; if (!g) return null;
+      const h = rc.intersectObjects(g.children.filter(o => o.isMesh && o.visible && !(o.userData && o.userData.anchor)), false)[0];
+      return h && h.object.userData ? h.object.userData.featureId : null;
+    },
+    clickAt(cx, cy) {
+      if (this.tool !== 'wall' && this.mode === 'pick' && !this.edges) return this.pickAt(cx, cy);
+      if (this.edges) { const p = this._ground(cx, cy, true); return p ? this.toggleEdge(p[0], p[1]) : null; }
+      const p = this._ground(cx, cy); if (!p) { this._say(this.tool + ': click on the work plane'); return null; }
+      return this.tool === 'wall' ? this.addPoint(p[0], p[1], false) : this.addCorner(p[0], p[1], false);
+    },
     typedPoint(L, angDeg) {
-      if (!this.pts.length) { this._say('wall: click the first point, then type a length and an angle'); return null; }
+      if (!this.pts.length) { this._say(this.tool + ': click the first point, then type a length and an angle'); return null; }
       if (!(L > 0) || !isFinite(angDeg)) return this._refuse('zero-length', 'a typed length must be > 0 with an angle');
       const a = angDeg * Math.PI / 180, last = this.pts[this.pts.length - 1];
-      return this.addPoint(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true);
+      return this.tool === 'wall' ? this.addPoint(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true) : this.addCorner(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true);
     },
     _refuse(reason, why) {
-      console.log(TAG + '-REFUSE reason=' + reason + ' mode=' + this.mode + ' — ' + why + ' (nothing committed)');
-      this._say('wall refused: ' + why); if (window.toast) window.toast('⛔ ' + why, 'error');
+      console.log(this.TAG + '-REFUSE reason=' + reason + ' mode=' + this.mode + (this.tool === 'slab' ? ' kind=' + this.kind : '') + ' — ' + why + ' (nothing committed)');
+      this._say(this.tool + ' refused: ' + why); if (window.toast) window.toast('⛔ ' + why, 'error');
       return { ok: false, reason, why };
     },
     // addPoint → a commit promise when the gesture is complete, else {ok:true, pending:n}
@@ -182,6 +244,11 @@
       return { ok: true, pending: n };
     },
     finish() {
+      if (this.tool !== 'wall') {
+        if (this.edges) return this._commitRoof();
+        if (this.mode === 'polygon' && this.pts.length) { const n = this.pts.length; this.pts = []; this._preview(); return this._refuse('boundary-open', 'the outline is not closed (' + n + ' corner(s)): click its first corner to close it'); }
+        return null;
+      }
       if (this.mode !== 'polyline') return null;
       if (this.pts.length < 2) { this._say('wall: a chain needs two points'); return null; }
       return this._commitChain(this.pts.slice(), false, this._opts());
@@ -218,6 +285,103 @@
       this._say('drew ' + rows.length + ' wall' + (rows.length > 1 ? 's' : '') + ' #' + wids.join(',#') + (o.typeName || (o.newType && o.newType.name) ? ' of type ' + (o.typeName || o.newType.name) : '') + ' (Ctrl+Z undoes the gesture)');
       return Object.assign({ ok: true, rows: rows.length, ms }, r);
     },
+
+    // ── §SLAB / §ROOF (SPEC_DESIGNER_PARITY.md §2) ──
+    _slabVals() {
+      const u = this._ui;
+      if (this.tool === 'slab') return { thickness: this._num(u.st), offset: this._num(u.so) };
+      return { thickness: this._num(u.rt), pitchDeg: this._num(u.rp), overhang: this._num(u.ro), eaves: this._num(u.rz) };
+    },
+    addCorner(x, y, typed) {   // a corner of a slab / roof boundary (Outline, Rectangle)
+      const v = this._slabVals();
+      if (!(v.thickness > 0)) { this.pts = []; this._preview(); return this._refuse('no-thickness', 'type a thickness first (there is no ' + this.tool + ' type yet)'); }
+      this.pts.push([x, y]); this._preview();
+      const n = this.pts.length, TOL = this.WG.SNAP_TOL;
+      if (this.mode === 'rect' && n === 2) {
+        const [a, b] = this.pts; this.pts = []; this._preview();
+        if (!(Math.abs(b[0] - a[0]) > TOL && Math.abs(b[1] - a[1]) > TOL)) return this._refuse('zero-area', 'the rectangle is ' + Math.abs(b[0] - a[0]).toFixed(3) + ' × ' + Math.abs(b[1] - a[1]).toFixed(3) + ' m (a side within ' + TOL + ' m of nothing)');
+        return this._boundary(this.RG.ccw([[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]), 'rect', null);
+      }
+      if (this.mode === 'polygon' && n >= 2 && !typed) {
+        const f = this.pts[0], l = this.pts[n - 1];
+        if (Math.hypot(l[0] - f[0], l[1] - f[1]) <= TOL) {   // a click on the first corner closes the outline
+          const ring = this.pts.slice(0, n - 1); this.pts = []; this._preview();
+          if (ring.length < 3) return this._refuse('zero-area', 'an outline needs 3 corners (it has ' + ring.length + ')');
+          return this._boundary(ring, 'polygon', null);
+        }
+      }
+      this._say(this.tool + ': ' + n + ' corner(s) — ' + this._hint());
+      return { ok: true, pending: n };
+    },
+    async pickAt(cx, cy) {   // Pick walls: the face line of the closed drawn chain under the click (read, nothing written to the walls)
+      const fid = this._pickFid(cx, cy), O = window.Bonsai.oplog, B = window.Bonsai;
+      const side = this.tool === 'slab' && this.kind !== 'flatroof' ? 'inner' : 'outer';
+      const walls = O._geomOps().filter(o => o.op_type === 'GEOM_WALL').map(o => ({ id: o.id, P: o.parameters, xf: null }));
+      if (fid == null || !walls.some(w => String(w.id) === String(fid))) return this._refuse('pick-walls-not-closed', 'no drawn wall under the click' + (fid != null ? ' (#' + fid + ' is not a drawn wall)' : ''));
+      try { const q = await B.queryFeatures(walls.map(w => w.id), { xf: true }); walls.forEach(w => { w.xf = (q.xf || {})[String(w.id)] || null; }); }
+      catch (e) { return this._refuse('pick-walls-not-closed', 'the walls\' placements could not be read (' + e.message + ')'); }
+      const r = this.RG.wallChainRing(walls, fid, side, this.WG);
+      if (!r.ok) return this._refuse(r.reason, r.why);
+      console.log(this.TAG + ' pick walls=' + r.ids.join(',') + ' side=' + side + ' corners=' + r.ring.length + ' area=' + this.RG.area(r.ring).toFixed(6));
+      return this._boundary(r.ring, 'pick', { walls: r.ids, side });
+    },
+    _boundary(ring, how, from) {   // a closed boundary: a slab commits; a roof is checked, then waits for its edge marks
+      const v = this._slabVals();
+      if (this.tool === 'slab') {
+        const P = { boundary: { points: ring.map(p => [p[0], p[1]]) }, thickness: v.thickness, base: { z: 0 }, kind: this.kind, ifc_class: this.RG.KINDS[this.kind].ifc_class, predefined_type: this.RG.KINDS[this.kind].predefined_type };
+        if (this.kind !== 'floor') P.offset = v.offset;
+        if (from) P.boundaryFrom = from;
+        const bad = this.RG.checkSlab(P);
+        if (bad) return this._refuse(bad.reason, bad.why);
+        return this._commitDrawn('GEOM_SLAB', P, how);
+      }
+      const P = this._roofRow(this.RG.ccw(ring), [], from);
+      const bad = this.RG.checkRoof(P);
+      if (bad) return this._refuse(bad.reason, bad.why);
+      this.edges = { ring: P.footprint.points, gable: new Set(), how, from };
+      this._preview();
+      console.log('§ROOF outline corners=' + ring.length + ' how=' + how + ' — edges: click to mark gables, Enter places');
+      this._say('roof: ' + this._hint());
+      return { ok: true, pending: 'edges' };
+    },
+    _roofRow(ring, gable, from) {
+      const v = this._slabVals(), g = gable.slice().sort((a, b) => a - b);
+      const P = { footprint: { points: ring.map(p => [p[0], p[1]]) }, pitchDeg: v.pitchDeg, gable: g, overhang: v.overhang == null ? 0 : v.overhang, thickness: v.thickness,
+        base: { z: v.eaves == null ? 0 : v.eaves }, ifc_class: 'IfcRoof', predefined_type: this.RG.predefinedType(ring.length, g) };
+      if (from) P.boundaryFrom = from;
+      return P;
+    },
+    toggleEdge(x, y) {   // the edge nearest the click (plan distance ≤ the snap tolerance) flips slope ↔ gable
+      const ring = this.edges.ring, n = ring.length; let best = -1, bd = Infinity;
+      for (let i = 0; i < n; i++) {
+        const a = ring[i], b = ring[(i + 1) % n], ux = b[0] - a[0], uy = b[1] - a[1], L2 = ux * ux + uy * uy;
+        const s = Math.max(0, Math.min(1, ((x - a[0]) * ux + (y - a[1]) * uy) / L2)), d = Math.hypot(a[0] + s * ux - x, a[1] + s * uy - y);
+        if (d < bd) { bd = d; best = i; }
+      }
+      if (!(bd <= this.WG.SNAP_TOL)) { this._say('roof: click ON an edge (nearest is ' + bd.toFixed(2) + ' m away), or Enter to place'); return { ok: true, edge: null }; }
+      const G = this.edges.gable; if (G.has(best)) G.delete(best); else G.add(best);
+      this._preview();
+      console.log('§ROOF edge=' + best + ' ' + (G.has(best) ? 'gable' : 'slope') + ' gables=[' + Array.from(G).sort((a, b) => a - b) + ']');
+      this._say('roof: edge ' + (best + 1) + ' is a ' + (G.has(best) ? 'gable' : 'slope') + ' — Enter places the roof');
+      return { ok: true, edge: best, gable: G.has(best) };
+    },
+    _commitRoof() {
+      const E = this.edges; this.edges = null; this._preview();
+      const P = this._roofRow(E.ring, Array.from(E.gable), E.from), bad = this.RG.checkRoof(P);
+      if (bad) return this._refuse(bad.reason, bad.why);
+      return this._commitDrawn('GEOM_ROOF', P, E.how);
+    },
+    async _commitDrawn(opType, P, how) {
+      const O = window.Bonsai.oplog, t0 = performance.now();
+      const r = await O.commitGesture([{ op_type: opType, params: P }]);
+      const ms = performance.now() - t0;
+      const what = opType === 'GEOM_ROOF' ? 'roof ' + P.predefined_type + ' pitch=' + P.pitchDeg + ' gable=[' + P.gable + '] overhang=' + P.overhang : KLABEL[P.kind].toLowerCase();
+      console.log(this.TAG + ' commit rows=1 ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + (r.ids || []).join(',') + ' mode=' + how + ' ' + what + ' class=' + P.ifc_class + ' ' + P.predefined_type + ' verify=' + r.verify);
+      if (this.ctx.syncHistory) this.ctx.syncHistory();
+      if (this.ctx.audioCue) this.ctx.audioCue('commit');
+      this._say('placed ' + (opType === 'GEOM_ROOF' ? 'a roof' : 'a ' + KLABEL[P.kind].toLowerCase()) + ' #' + (r.ids || []).join(',#') + ' (Ctrl+Z undoes it)');
+      return Object.assign({ ok: true, rows: 1, ms }, r);
+    },
     _preview() {
       const C = this.ctx; if (!C || !C.scene) return;
       if (!this.pts.length && C.dimLabelHide) C.dimLabelHide();
@@ -227,9 +391,14 @@
       const pts = this.pts.map(p => new THREE.Vector3(p[0], p[1], 0.01));
       pts.forEach(p => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), new THREE.MeshBasicMaterial({ color: 0xf0b45a })); m.position.copy(p); this._grp.add(m); });
       if (pts.length >= 2 && this.mode !== 'arc') this._grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xf0b45a })));
+      if (this.edges) {   // §ROOF: the outline's edges — slope orange, gable blue
+        const R = this.edges.ring;
+        R.forEach((a, i) => { const b = R[(i + 1) % R.length]; this._grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], a[1], 0.02), new THREE.Vector3(b[0], b[1], 0.02)]),
+          new THREE.LineBasicMaterial({ color: this.edges.gable.has(i) ? 0x5aa0f0 : 0xf0b45a }))); });
+      }
       if (window.A && window.A.requestRender) window.A.requestRender();
     }
   };
   window.DesignerWall = W;
-  console.log(TAG + ' designer_wall.js module loaded');
+  console.log('§WALL designer_wall.js module loaded');
 })();

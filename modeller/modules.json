@@ -1,5 +1,5 @@
 {
- "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v389", "depsDeclared": true,
+ "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v390", "depsDeclared": true,
  "depsReview": {"by":"owner (B1-Q3; 2026-11-18 list, + 2026-12-11 one edge modeller/ifc_open_worker.js:8 importScripts(source_shape.js), confirmed in one message)","on":"2026-12-11","tool":"4c9ce133df796683acc367655cea3ea10d9ada87fc28a2456ed5de02dc345765"},
  "modules": {
   "common/comm/op_versions.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
@@ -33,9 +33,9 @@
   "modeller/bom_tree_outliner.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["modeller/bom_tree.js"],"uses":["modeller/bonsai_oplog.js","modeller/bonsai_outliner.js","modeller/kernel_ops.js"],"notDeps":[],"owner":""},
   "modeller/bonsai_grid.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_oplog.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
   "modeller/bonsai_gridmove.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_grid.js","modeller/bonsai_oplog.js","modeller/cut_move.js","modeller/dagevu_engine.js","modeller/grid_kinematics.js","modeller/sdg_cascade.js","modeller/sdg_gate.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
-  "modeller/bonsai_ifc.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/cut_move.js","modeller/dxf2ifc.js","modeller/dxf_import_ui.js","modeller/source_shape.js","modeller/str_walker_outliner.js","modeller/wall_geom.js","viewer/edit_delta.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
+  "modeller/bonsai_ifc.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/cut_move.js","modeller/dxf2ifc.js","modeller/dxf_import_ui.js","modeller/roof_geom.js","modeller/source_shape.js","modeller/str_walker_outliner.js","modeller/wall_geom.js","viewer/edit_delta.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
   "modeller/bonsai_itemdrag.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/arc_editable.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/designer_param.js","modeller/real_placement_resolver.js"],"notDeps":[],"owner":["prompts/Modeller/ROOM_MOVE_AND_ITEM_DRAG_SPEC.md","prompts/SPEC_GEOM_CUT_MOVE.md","prompts/SPEC_DAGEVU_SLIDE.md"]},
-  "modeller/bonsai_kernel.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_roommove.js","modeller/designer_param.js","modeller/sdg_cascade.js","modeller/wall_geom.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
+  "modeller/bonsai_kernel.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_roommove.js","modeller/designer_param.js","modeller/roof_geom.js","modeller/sdg_cascade.js","modeller/wall_geom.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
   "modeller/bonsai_kernel_worker.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":["modeller/cut_move.js"],"uses":["modeller/lib/kernel/index.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
   "modeller/bonsai_library.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
   "modeller/bonsai_oplog.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/kernel_ops.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
@@ -48,7 +48,7 @@
   "modeller/cut_move.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_GEOM_CUT_MOVE.md"},
   "modeller/dagevu_engine.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_DAGEVU_ENGINE.md"},
   "modeller/designer_param.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":["modeller/bonsai_oplog.js","modeller/cut_move.js","modeller/wall_geom.js"],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
-  "modeller/designer_wall.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/bonsai_grid.js","modeller/bonsai_oplog.js","modeller/wall_geom.js"],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
+  "modeller/designer_wall.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/bonsai_grid.js","modeller/bonsai_oplog.js","modeller/designer_param.js","modeller/roof_geom.js","modeller/wall_geom.js"],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
   "modeller/disc_walker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/RESUME_TERMINAL_RULE_MINING.md"},
   "modeller/dw_instances_outliner.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_outliner.js"],"notDeps":[],"owner":"prompts/SPEC_INSTANCE_HIDE.md"},
   "modeller/dxf2analytical.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
@@ -82,6 +82,7 @@
   "modeller/real_geometry.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/real_placement_resolver.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/reg_report_ui.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/bonsai_ifc.js","modeller/dxf2bim/ifc_extract_core.js","modeller/dxf2ifc.js","modeller/dxf_import_ui.js","modeller/load_summary.js","viewer/locale_loader.js","viewer/rates.js"],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
+  "modeller/roof_geom.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
   "modeller/routewalker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/real_placement_resolver.js"],"notDeps":[],"owner":""},
   "modeller/rules_editor.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["common/settings_editor.js","common/walk_rules.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/MODELLER_RULES_EDITOR.md"},
   "modeller/save_catalog.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -130,6 +131,7 @@
   "modeller/bonsai_kernel.js": [
    {"kind":"lazy","as":"bonsai_kernel_worker.js"},
    {"kind":"lazy","as":"wall_geom.js"},
+   {"kind":"lazy","as":"roof_geom.js"},
    {"kind":"lazy","as":"designer_param.js"}
   ],
   "modeller/bonsai_kernel_worker.js": [
@@ -419,6 +421,7 @@
   "bay_add.js",
   "designer_wall.js",
   "wall_geom.js",
+  "roof_geom.js",
   "designer_param.js",
   "clipboard.js",
   "../viewer/dxf_sheet_view.js",
