@@ -542,7 +542,7 @@ vertices, ≈ +0.15 GB estimated at 0.17 GB / M vertices).
 - **T6 cost:** `§TYPE-EDIT key=… instances=K touched=K ms=t`, for K = 4 / 40 / 400 on SampleCastle. This is a measurement:
   recorded, not asserted.
 
-### §4 RESULT 2026-12-12 — drawn-element TYPES BUILT (GEOM_TYPE, GEOM_TYPE_OVERRIDE, GEOM_RETYPE; "edit the type once, every wall follows" = ONE row, one undo) — bim-ootb PR #__PR__ (feat/designer-type)
+### §4 RESULT 2026-12-12 — drawn-element TYPES BUILT (GEOM_TYPE, GEOM_TYPE_OVERRIDE, GEOM_RETYPE; "edit the type once, every wall follows" = ONE row, one undo) — bim-ootb PR #3972 (feat/designer-type)
 **What was built** (bim-ootb `feat/designer-type`):
 - **One owner, extended, no second resolver.** `designer_param.js` (lazy, §3's file) now also holds the types' own index and resolves them:
   `Bonsai.params.effective(fid)` = type row ⊕ type overrides ⊕ instance row ⊕ instance GEOM_PARAM. **Stated precedence (lowest first): type row <
