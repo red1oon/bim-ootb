@@ -78,7 +78,8 @@ runE2E('W-TYPE-EDIT', async (t) => {
   });
   if (KEY_RED) await pg.evaluate(() => { window.__typeKeyDrop = true; });
   if (TOUCH_RED) await pg.evaluate((m) => { window.__typeTouchDrop = m; }, TOUCH_RED === '1' ? 'first' : TOUCH_RED);
-  const typeIn = async (sel, v) => { await pg.click(sel, { clickCount: 3 }); await pg.keyboard.press('Backspace'); if (v !== '') await pg.keyboard.type(String(v)); await pg.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); };
+  // a refusal's error toast (7 s) can sit over the bottom-left field row: wait it out before clicking a field
+  const typeIn = async (sel, v) => { await pg.waitForFunction(() => !document.querySelector('#toast-stack .toast'), { timeout: 12000 }).catch(() => {}); await pg.click(sel, { clickCount: 3 }); await pg.keyboard.press('Backspace'); if (v !== '') await pg.keyboard.type(String(v)); await pg.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); };
   const waitLine = async (re, mark, ms) => { const t0 = Date.now(); while (Date.now() - t0 < (ms || 30000)) { const l = t.slog.slice(mark).find(x => re.test(x)); if (l) return l; await sleep(150); } return null; };
   const blur = () => pg.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
   const click = async (x, y, z) => { const p = await pg.evaluate((a, b, c) => window.__te.px(a, b, c), x, y, z || 0); await pg.mouse.move(p[0], p[1]); await sleep(40); await pg.mouse.down(); await sleep(30); await pg.mouse.up(); await sleep(220); };
@@ -341,7 +342,7 @@ runE2E('W-TYPE-EDIT', async (t) => {
     const ex = await pg.evaluate(async () => { const r = await window.Bonsai.ifc.exportModel({ download: false }); return btoa(Array.from(r.bytes, c => String.fromCharCode(c)).join('')); });
     const bytes = Buffer.from(ex, 'base64'), f = path.join(OUT, 'T4_types' + (KEY_RED ? '_RED' : '') + '.ifc'); fs.writeFileSync(f, bytes);
     const tl = t.slog.filter(l => /§TYPE-IFC /.test(l)).pop() || '(no §TYPE-IFC line)';
-    const r = cp.spawnSync('python3', [path.join(__dirname, 'ifc_types.py'), f], { encoding: 'utf8' });
+    const r = cp.spawnSync(require('./pyenv.js'), [path.join(__dirname, 'ifc_types.py'), f], { encoding: 'utf8' });
     let j = null; try { j = JSON.parse(r.stdout.trim().split('\n').pop()); } catch (e) { j = { error: (r.stderr || '').slice(0, 300) }; }
     console.log('§TE T4 file=' + f + ' bytes=' + bytes.length + ' ' + tl + ' | ifcopenshell ' + JSON.stringify(j));
     const ty = n => (j && j.wallTypes || []).find(x => x.name === n), ext = ty('Ext 250'), int = ty('Int 120');

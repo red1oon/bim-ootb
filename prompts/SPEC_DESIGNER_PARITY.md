@@ -542,6 +542,92 @@ vertices, ≈ +0.15 GB estimated at 0.17 GB / M vertices).
 - **T6 cost:** `§TYPE-EDIT key=… instances=K touched=K ms=t`, for K = 4 / 40 / 400 on SampleCastle. This is a measurement:
   recorded, not asserted.
 
+### §4 RESULT 2026-12-12 — drawn-element TYPES BUILT (GEOM_TYPE, GEOM_TYPE_OVERRIDE, GEOM_RETYPE; "edit the type once, every wall follows" = ONE row, one undo) — bim-ootb PR #__PR__ (feat/designer-type)
+**What was built** (bim-ootb `feat/designer-type`):
+- **One owner, extended, no second resolver.** `designer_param.js` (lazy, §3's file) now also holds the types' own index and resolves them:
+  `Bonsai.params.effective(fid)` = type row ⊕ type overrides ⊕ instance row ⊕ instance GEOM_PARAM. **Stated precedence (lowest first): type row <
+  GEOM_TYPE_OVERRIDE < instance row < instance GEOM_PARAM**, with ONE exception: a type with `layers` owns `thickness` (= Σ layers), so an instance's own
+  thickness is not used while it is typed to a layered type (a GEOM_PARAM `t=` on it is refused `layered-thickness`). Inherited paths: GEOM_WALL thickness,
+  height (a DEFAULT), layers (GEOM_SLAB / GEOM_ROOF listed for §2). The digest (`_pk`, the worker key's `:p` suffix) covers inherited + overridden values,
+  so a type edit re-keys exactly its instances; the worker is unchanged (no new worker code).
+- **`Bonsai.types`** (`index`, `instancesOf`, `typeOf`, `effective`, `list`): key → instances, fid → key, built from the creating row's `typeRef` + the
+  latest `GEOM_RETYPE`; memoised per op array like `relations.index()`. Not a GEOM_LINK kind (spec: types move nothing).
+- **Rows.** `GEOM_TYPE {key, cls, kind:'drawn', name, params:{thickness | layers:[{material, thickness}], height?}, source:{typed:true}}` (key = its row id,
+  predicted before the write by the copy-into-wall planner's MAX(id)+1 rule and checked after it); `GEOM_TYPE_OVERRIDE {parent: key, path, value}` (paths
+  thickness, height, `layers[i].thickness`, name); `GEOM_RETYPE {parent: fid, typeRef}`. Type rows never reach the worker (`_kernelOps` drops them, as link rows)
+  and are not products. **Decided:** `base.z` and `justify` are instance placement — on a type they are refused `type-param-not-editable` (set them per element).
+- **Touch sets** (`_touchHost` → `designer_param.js touchOf`): GEOM_TYPE / GEOM_TYPE_OVERRIDE → every instance of the key; GEOM_RETYPE → its parent; an undone
+  type row reads the instances the remembered projection had. Row added to SPEC_INCREMENTAL_FOLD §3.1.
+- **UI.** The Wall tool's `#dim-wall-type` list: no type (typed t / h, as before) · each wall type of the model · "+ new type…" (`#dim-wall-tname` +
+  `#dim-wall-layers` "brick:0.1, insulation:0.05, block:0.1" or one t, + h = its default height). A new type is written LAST in the same gesture as its first
+  walls (the first wall labels the history node; one Ctrl+Z removes both). A typed wall's row carries `typeRef` and no thickness (and no height when the
+  type has one). `#dim-type` (shown when ONE typed element is selected): `layer1=0.15`, `t=`, `h=`, `name=` → ONE `GEOM_TYPE_OVERRIDE` (logged
+  `§TYPE-EDIT key= n= follow= ms= checkMs=`). `#dim-retype` (shown when the selection is one kind and the model has types of it): N selected → N GEOM_RETYPE
+  rows in ONE gesture (`§TYPE-RETYPE`). The Properties panel names the type ("Ext 250 · 5 elements"), its layers, and each value's source (`type Ext 250` /
+  `type override #253` / `row` / `override #id`). History labels + threads; clipboard PER_PARENT +GEOM_RETYPE. Help index rebuilt: unchanged (the index lists
+  pills; the new controls are dim-row fields, like #dim-param). Lazy: no new file — the Wall tool now loads `designer_param.js` with itself.
+- **IFC** (`bonsai_ifc.js`, after the products): one `IfcWallType` per USED type (Name = its name, PredefinedType NOTDEFINED), ONE `IfcRelDefinesByType`
+  over its instances (the array writer's pattern), and for a layered type an `IfcMaterialLayerSet` (+ `IfcMaterial` per material) associated to the type and an
+  `IfcMaterialLayerSetUsage` (AXIS2, POSITIVE, offset = the band's first face from the axis, `wall_geom.js offsets`) associated to its walls, one usage per
+  distinct offset. `§TYPE-IFC types= instances= layerSets= layers= usages= materials=`. Instances are written from their effective parameters (§3's path).
+- **Refusals** (`§TYPE-REFUSE reason=… (nothing committed)`, ONE refusing instance refuses the whole edit, named `fid=`): `type-param-not-editable`,
+  `layered-thickness` (t= on a layered type), `value-out-of-range`, `value-unchanged`, `no-target`, `retype-class-mismatch` (the API; the list only offers types of
+  the selection's class), and every §3 refusal through the type, per instance (`opening-above-top`, `filling-outside-host`, `thickness-fixed-cut`, the arc
+  wall's `WallGeom.validate`). The Wall tool adds `no-type-name`, `no-thickness` for a new type.
+
+**Witness W-TYPE-EDIT** (`modeller/tests/witness_type_edit.js` + `ifc_types.py` (IfcOpenShell), Duplex, real Wall tool / type list / type field / Change type
+list / Copy into wall / clicks and keys; logs `~/.cache/author_feas/designer/type/`): **main `67e1d74a`: 2 PASS / 12 FAIL** (BASE + no-error pass; T0…T6
+INCONCLUSIVE: no type list) → **this branch: 60 PASS / 0 FAIL** (`fleet/type_edit.log`; also 60 / 0 in the first fleet).
+| claim | main `67e1d74a` | this branch |
+|---|---|---|
+| BASE (the comparison) thickness of K = 4 walls changed one by one = K rows, K gestures | ✅ 4 rows / 4 gestures | ✅ same |
+| T0 new layered type + rectangle = ONE gesture: 4 GEOM_WALL (typeRef, no t / h) + 1 GEOM_TYPE; each wall 0.25 (Σ layers) × 3 | INCONCLUSIVE (no type list) | ✅ |
+| T0-UNDO new type + its first wall, one Ctrl+Z → no orphan type row | INCONCLUSIVE | ✅ active types 1→2→1 |
+| T0b a further wall with the type: 1 row, no type row | INCONCLUSIVE | ✅ |
+| LAYER `t=0.3` on a wall of the layered type → `layered-thickness`, 0 rows | INCONCLUSIVE | ✅ |
+| T1 `layer1=0.15` → ONE GEOM_TYPE_OVERRIDE; all 5 instances 0.30 (each mesh's thin extent, ≤ 2 float32 ulps); door hash unchanged, hole ray open; panel `type override #row` | INCONCLUSIVE | ✅ 99 ms (`follow=5`, fold 28 ms, touched=5) |
+| T1b `h=3.4` → ONE row; the 4 rectangle walls 3.4, wall E keeps its own 2.6 (instance GEOM_PARAM > type) | INCONCLUSIVE | ✅ |
+| T3 Ctrl+Z ×2 / Ctrl+Y ×2: every instance per fid = before / after (one undo = all K) | INCONCLUSIVE | ✅ |
+| RT Change type of C to Int 120 (list) → ONE GEOM_RETYPE; C 0.12 × 2.8; no other wall changed; Ctrl+Z / Ctrl+Y per fid | INCONCLUSIVE | ✅ |
+| REF type-param-not-editable (j=left), layered-thickness (t=0.3), value-out-of-range (layer2=0), value-unchanged, opening-above-top (h=1.0, names fid A), filling-outside-host (layer1=0.001: the door sticks out 0.023 m, names fid A), retype-class-mismatch (the door; the list is not offered for it) | INCONCLUSIVE | ✅ each, 0 rows |
+| T4 file: 2 IfcWallType, each IfcRelDefinesByType relating exactly its walls; Ext 250's layer set brick 0.15 / insulation 0.05 / block 0.1 + a usage at −0.15 on each of its walls — read by IfcOpenShell (`get_types`, `get_material`) | INCONCLUSIVE | ✅ |
+| T4 IfcOpenShell (EXPRESS rules on): 0 statements on what §4 writes | INCONCLUSIVE | ✅ 0 (the file's 105 others are the opened Duplex's seeded products, PredefinedType `*` — W-PARAM-EDIT P4's export (§3, no types) has the same 105) |
+| T4 a fresh page re-opens the file (Open ▸ local file): Ext walls 0.30 × 3.4, E 0.30 × 2.6, Int 0.12 × 2.8 (≤1e-4) | INCONCLUSIVE | ✅ |
+| PAR after every committing step: incremental = COLD full replay per fid, incremental on the worker path | INCONCLUSIVE | ✅ every step 0 differ, worker=1 |
+| T6 one type edit at N = 10 / 100 / 1000: 1 row, all N instances move | INCONCLUSIVE | ✅ 10/10, 100/100, 1000/1000 |
+**T6 cost** (`§TYPE-EDIT … ms=` = check of every instance + the signed row + the incremental fold, headless swiftshader, Duplex + the walls of the run;
+N = 10 drawn with the real tool, N = 100 / 1000 committed as the tool's own rows in one gesture, stated): **N=10: 43–50 ms (fold 28–35) · N=100: 132–139 ms
+(fold 101–115) · N=1000: 1,079–1,105 ms (fold 980–1,015; the per-instance §3 check 36–55 ms)**. The fold at N=1000 is the occt worker rebuilding 1,000
+B-rep solids (each instance is a different solid: `regen[rebuilt=1000]`); the check is not the cost. A measurement (spec: recorded, not asserted).
+**T5 — W-FOLD-INCR-PARITY** (+7 kind-`type` steps: draw 3 walls of a new layered type + a 2nd type in one gesture, edit a layer, its undo / redo, edit the
+default height, retype one wall, its undo): Duplex **97 / 0** (every type step 0 of 203 fids differ, worker=1, touched = the instances); SampleCastle **97 / 0** (type steps incremental, 0 of the scene's fids differ).
+RED controls (Duplex): **TYPE_KEY_RED=1** (the type's part left out of the worker key digest) **91 / 6** — P32–P37 FAIL (3 / 1 of 203 fids: stale cached
+solids); **TYPE_TOUCH_RED=all** (the type edit touches nothing) **89 / 8** — P32–P35 FAIL + I32–I35 INCONCLUSIVE (touched=0). **TYPE_TOUCH_RED=first** (the spec's
+"all instances but the first dropped") **97 / 0 — the witness is BLIND to it, measured, and why:** one touched drawn wall is enough to run the worker fold,
+and the worker re-keys EVERY leaf from its own digest, so the dropped instances are rebuilt anyway. For drawn types the load-bearing parts are the digest
+(TYPE_KEY_RED) and a non-empty touch set (TYPE_TOUCH_RED=all); a per-instance touch set becomes load-bearing for host-path COMPONENT instances (not built).
+**Re-runs** (logs `~/.cache/author_feas/designer/type/fleet/`):
+| witness | this branch (main `67e1d74a`) | note |
+|---|---|---|
+| W-TYPE-EDIT | 60 / 0 (twice) | main 2 / 12 (T0…T6 INCONCLUSIVE: no type list) |
+| W-PARAM-EDIT | 38 / 0 | +1: `layered-thickness` now JUDGES (a wall drawn with a new layered type, `t=0.3` → refused, 0 rows); was printed INCONCLUSIVE |
+| W-FOLD-INCR-PARITY Duplex / SampleCastle | 97 / 0 · 97 / 0 | + the 7 T5 type steps; RED TYPE_KEY_RED 91 / 6, TYPE_TOUCH_RED=all 89 / 8, =first 97 / 0 (blind, above) |
+| W-WALL-DRAW | 23 / 0 | |
+| W-DELETE-HOST | 8 / 0 | |
+| W-RELOAD-FOLD | 6 / 0 | |
+| W-LINK-ROWS | 13 / 0 | |
+| W-E2E-INSERT-OPENING | 7 / 0 | |
+| W-EXPORT-ROUNDTRIP (measurement) | PASS 18 GAP 49 INCONCLUSIVE 13 | identical to §1 / §3; export bytes Duplex 9,711,788, SampleHouse 3,605,425 (unchanged: no type rows, nothing re-keyed) |
+| W-IFC-VALID | all §PASS (V0–V5, EXPRESS rules on), 0 §FAIL | |
+| W-BOOT-WEIGHT | 18 / 0 | the designer group unchanged: designer_param.js now arrives with the Wall click (still fetched once, `before=[0,0,0] after=[1,1,1]`) |
+| W-VERIFY-INCR (Terminal) | 17 / 0 | |
+| W-COMMIT-TAIL (Duplex) | 25 / 0 | |
+`npx eslint viewer modeller`: 0 errors (1 warning, the same one as on main). `gen_manifest.js --check` verdict=PASS; sw `v389`.
+**Open (not built, said):** component types (`kind:'component'`: GEOM_INSERT `typeRef`, the type-level mesh swap — spec T2, `swap-class-mismatch`,
+`swap-no-real-mesh`, `swap-opening-mismatch`); `type-in-use` (no gesture deletes a type today); a type's GlobalId from an extracted type (§5); slab / roof
+types — the owner already lists their classes and inherited paths, their tools' type list arrives with §2's UI (PR #3971, not merged at this writing);
+instancing (not needed: drawn instances are different solids).
+
 ## §5 Palette filled from the user's own models · size M · order 5 (its extractor half runs in parallel from the start)
 
 **User-visible.** Open any IFC (the real Open path; residents too) → **"Add this model's types to my palette"**. The palette

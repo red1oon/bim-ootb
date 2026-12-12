@@ -146,6 +146,8 @@ each edit burst, debounced; not measured for frame drops). Nothing of F-INCR, F0
 | GEOM_EXTRUDE, _EXTRUDE_POLY, _SWEEP, _LOFT, _REVOLVE, _OPENING | itself | `id` |
 | GEOM_WALL (SPEC_DESIGNER_PARITY.md §1, 2026-12-12) | itself; a worker solid (its footprint is resolved host-side by `wall_geom.js` and sent with the row, `Bonsai._resolveWall`), so the worker re-folds, op_hash-cached | `id` (`_touchHost` + `_WORKER_OPS`) |
 | GEOM_PARAM (SPEC_DESIGNER_PARITY.md §3, 2026-12-12) | its parent (the edited leaf; it is not sent to the worker: the leaf goes RESOLVED with `_pk`, keyed `op_hash + ':p' + _pk`, and every later row writing that feature re-keys after it) | `P.parent` (`_touchHost` + `_WORKER_OPS`) |
+| GEOM_TYPE, GEOM_TYPE_OVERRIDE (SPEC_DESIGNER_PARITY.md §4, 2026-12-12) | every instance of the type (`Bonsai.types` — the types' own index, built from `typeRef` + GEOM_RETYPE rows; an undone type row reads the instances the remembered projection had). Drawn instances are worker leaves re-keyed by their `:p` digest (the type's values are in it) | `P.parent` (override) / `id` (type) → `designer_param.js touchOf` |
+| GEOM_RETYPE (§4) | its parent | `P.parent` |
 | GEOM_MOVE, _ROTATE, _SCALE | its parent | `P.parent` |
 | GEOM_CUT, _FILLET, _SHELL, _OFFSET, _FILLET_VARIABLE, _CHAMFER_DIST_ANGLE, _DRAFT | its parent, **and the parent changes render path** (a cut insert is promoted to a worker solid, `_computeSeeds`) | `P.parent` |
 | GEOM_CUT_MOVE, _CUT_RESIZE | the parent of the cut it names | `P.cutId` → that row's `P.parent` |

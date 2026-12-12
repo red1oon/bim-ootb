@@ -293,17 +293,20 @@ runE2E('W-PARAM-EDIT', async (t) => {
   // layered-thickness (reachable since §4 types): a wall drawn with a NEW layered type (the Wall tool's type list), then t=0.3 on it → refused.
   // Before §4 there is no type list: printed INCONCLUSIVE and not tallied (a claim that judges nothing is never PASS)
   {
-    await t.clickSel('#b-wall'); await waitLine(/§WALL tool on/, t.slog.length - 1, 30000); await sleep(600);
+    const wmark = t.slog.length;
+    await t.clickSel('#b-wall'); await waitLine(/§WALL tool on/, wmark, 30000); await sleep(600);
     const typeUI = await pg.evaluate(() => !!document.getElementById('dim-wall-type'));
     if (!typeUI) { await t.clickSel('#b-wall'); await sleep(200); console.log('§PE INCONCLUSIVE P5 REFUSE layered-thickness — no wall type list on this page (before §4 types): unreachable by any gesture (not counted)'); }
     else {
       await pg.select('#dim-wall-type', 'new'); await sleep(200);
+      // the refusals above leave error toasts (7 s) over the bottom-left field row: a click on a field would land on a toast (measured: the name never typed)
+      await pg.waitForFunction(() => !document.querySelector('#toast-stack .toast'), { timeout: 12000 }).catch(() => {});
       await typeIn('#dim-wall-tname', 'Layered 200'); await typeIn('#dim-wall-layers', '0.1, 0.1'); await typeIn('#dim-wall-h', '3');
       for (let i = 0; i < 5 && await pg.evaluate(() => window.DesignerWall.mode) !== 'line'; i++) { await t.clickSel('#b-wallmode'); await sleep(120); }
       await pg.evaluate((x, y) => window.__pe.plan(x + 4, y + 12, 18), gx, gy);
       const wL = await draw([gx + 1, gy + 12], [gx + 8, gy + 12]);
       await t.clickSel('#b-wall'); await sleep(200);
-      console.log('§PE P5 layered wall ' + JSON.stringify(wL && { id: wL.id, typeRef: wL.p.typeRef, t: wL.p.thickness }));
+      console.log('§PE P5 layered wall ' + JSON.stringify(wL && { id: wL.id, typeRef: wL.p.typeRef, t: wL.p.thickness }) + ' app: ' + JSON.stringify(t.slog.slice(wmark).filter(l => /^§WALL|^§TYPE/.test(l)).slice(-6)));
       if (!wL) inc(t, 'P5 REFUSE layered-thickness', 'the layered wall was not drawn');
       else await refuse('layered-thickness', wL.id, [gx + 4, gy + 12, 3], 't=0.3');
     }
