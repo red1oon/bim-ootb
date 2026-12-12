@@ -378,7 +378,7 @@ and GEOM_SCALE on a solid is a no-op"*):
   worker ignores the `:p` suffix) must FAIL (proves the oracle sees a stale cache key).
 - Cost: `§PARAM commit ms=t touched=n`.
 
-### §3 RESULT 2026-12-12 — GEOM_PARAM BUILT (height / thickness / base / justify of a drawn wall, depth of a sketched solid; doors stay in their holes) — bim-ootb PR #PRNUM (feat/designer-param)
+### §3 RESULT 2026-12-12 — GEOM_PARAM BUILT (height / thickness / base / justify of a drawn wall, depth of a sketched solid; doors stay in their holes) — bim-ootb PR #3970 (feat/designer-param)
 **What was built** (bim-ootb `feat/designer-param`):
 - `modeller/designer_param.js` (new, lazy, triple-export): the ONE owner of an element's parameters now — `Bonsai.params.effective(fid)` = the creating
   row ⊕ its active `GEOM_PARAM` rows (latest per path wins), memoised per op array / (op array, cursor). The whitelist is the spec's table (GEOM_SLAB /
