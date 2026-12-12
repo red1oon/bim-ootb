@@ -563,7 +563,7 @@
       // EXCLUDED — each references a `parent` and MUTATES that solid in place (same class as GEOM_CUT/
       // GEOM_FILLET, checked against the same file's buildSolids() parent-lookup branches for each), so they
       // must take the authoritative re-fold like GEOM_CUT/GEOM_FILLET do, not the optimistic leaf append.
-      const LEAF = op.op_type === 'GEOM_EXTRUDE' || op.op_type === 'GEOM_EXTRUDE_POLY' || op.op_type === 'GEOM_SWEEP' || op.op_type === 'GEOM_LOFT' || op.op_type === 'GEOM_REVOLVE';
+      const LEAF = op.op_type === 'GEOM_EXTRUDE' || op.op_type === 'GEOM_EXTRUDE_POLY' || op.op_type === 'GEOM_SWEEP' || op.op_type === 'GEOM_LOFT' || op.op_type === 'GEOM_REVOLVE' || op.op_type === 'GEOM_WALL';   // §WALL: a drawn wall is a self-contained leaf (no parent)
       if (!LEAF) {
         r = await this._foldUpto();                              // mutates a referenced solid → authoritative re-fold
       } else {

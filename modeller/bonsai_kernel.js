@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=dd0b00ef', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=391097ff', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -49,6 +49,27 @@
       };
       console.log(TAG + ' init worker spawned');
       return this._worker;
+    },
+
+    // §WALL (prompts/SPEC_DESIGNER_PARITY.md §1 — Witness: W-WALL-DRAW): wall_geom.js (the ONE footprint owner) loads on first use — the first
+    // fold, export or plan that meets a GEOM_WALL row, or the Wall tool. Loader copied from Bonsai.ifc.lib() (one promise, cleared on error).
+    _wgP: null,
+    wallGeom() {
+      if (window.WallGeom) return Promise.resolve(window.WallGeom);
+      if (this._wgP) return this._wgP;
+      this._wgP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('wall_geom.js?v=204d1d79', _self).href;
+        s.onload = () => { console.log(TAG + ' §WALL wall_geom.js loaded on first use'); res(window.WallGeom); };
+        s.onerror = () => { this._wgP = null; console.warn(TAG + ' LOAD_FAIL wall_geom.js'); rej(new Error('load failed wall_geom.js')); }; document.head.appendChild(s); });
+      return this._wgP;
+    },
+    _needsWallGeom(ops) { return !window.WallGeom && (ops || []).some(o => o && o.op_type === 'GEOM_WALL'); },
+    // the worker copy of a GEOM_WALL row: its parameters + the footprint wall_geom.js resolves (P._fp). Every other row passes as it is.
+    _resolveWall(o) {
+      if (!o || o.op_type !== 'GEOM_WALL') return o;
+      if (!window.WallGeom) throw new Error('GEOM_WALL ' + o.id + ': wall_geom.js is not loaded (await Bonsai.wallGeom() first)');
+      const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters;
+      const fp = window.WallGeom.footprint(P);
+      return Object.assign({}, o, { parameters: Object.assign({}, P, { _fp: { segs: fp.segs } }) });
     },
 
     _fold(op) {
@@ -143,10 +164,11 @@
     // GEOM_INSERT row, so edge/face-pick has THROWN on any scene with even one insert since day one. Never
     // surfaced before because the only fillet witness (witness_e2e_fillet.js) always `#b-clear`s first (an
     // insert-free scene). Filtering here mirrors foldChainToScene's own kernelOps filter exactly.
-    queryEdges(parentId) {
+    async queryEdges(parentId) {
       const w = this.init();
       if (!w) return Promise.reject(new Error('bonsai unsupported'));
       const ops = (window.Bonsai.oplog && window.Bonsai.oplog._geomOps) ? window.Bonsai.oplog._geomOps() : [];
+      if (this._needsWallGeom(ops)) await this.wallGeom();
       const s = this._computeSeeds(ops);
       const kernelOps = this._kernelOps(ops);
       const id = ++this._seq;
@@ -159,10 +181,11 @@
     // §FACE-PICK (Tier 1 GEOM_SHELL/GEOM_DRAFT): ask the worker for the face midpoints of a parent feature's
     // solid (canonical getSubShapes('face') order). Mirrors queryEdges() exactly — the picked indices ride a
     // GEOM_SHELL (facesToRemove) or GEOM_DRAFT (the one pulled face) op. Same §GEOM-INSERT-FILTER fix.
-    queryFaces(parentId) {
+    async queryFaces(parentId) {
       const w = this.init();
       if (!w) return Promise.reject(new Error('bonsai unsupported'));
       const ops = (window.Bonsai.oplog && window.Bonsai.oplog._geomOps) ? window.Bonsai.oplog._geomOps() : [];
+      if (this._needsWallGeom(ops)) await this.wallGeom();
       const s = this._computeSeeds(ops);
       const kernelOps = this._kernelOps(ops);
       const id = ++this._seq;
@@ -170,6 +193,25 @@
         this._pending.set(id, { resolve, reject });
         w.postMessage({ id, listFaces: { ops: kernelOps, parentId, seedBoxes: s.hasSeed ? s.seedBoxes : undefined, seedLayers: s.hasLayerSeed ? s.seedLayers : undefined } });
       });
+    },
+
+    // §WALL-Q (SPEC_DESIGNER_PARITY.md §1): exact facts of folded features, read off the SAME fold the scene shows (the worker's cache):
+    // want = {volume, union, xf}. volume = BRepGProp volume per fid (W-WALL-DRAW W1–W3); union = the volume of their fuse (W2: no overlap,
+    // no gap); xf = §WALL-XF, the rigid placement the fold applied to each feature + each cut's parent placement at the cut (the IFC writer).
+    // ops (optional) = the active rows to fold; default the live op-log up to the history cursor.
+    async queryFeatures(fids, want, ops) {
+      const w = this.init();
+      if (!w) throw new Error('bonsai unsupported');
+      const O = window.Bonsai.oplog;
+      ops = ops || (O && O._geomOps ? O._geomOps().slice(0, O.cursor) : []);
+      if (this._needsWallGeom(ops)) await this.wallGeom();
+      const s = this._computeSeeds(ops), kernelOps = this._kernelOps(ops);
+      const id = ++this._seq;
+      const d = await new Promise((resolve, reject) => {
+        this._pending.set(id, { resolve, reject });
+        w.postMessage({ id, query: Object.assign({ ops: kernelOps, fids: fids || [], seedBoxes: s.hasSeed ? s.seedBoxes : undefined, seedLayers: s.hasLayerSeed ? s.seedLayers : undefined }, want || {}) });
+      });
+      return d.query;
     },
 
     // Fold a whole op-log CHAIN -> array of mesh payloads (the feature tree, evaluated in one pass).
@@ -298,6 +340,7 @@
     async foldChainToScene(ops, opts) {
       opts = opts || {};
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
+      if (this._needsWallGeom(ops)) await this.wallGeom();   // §WALL: a log with drawn walls needs their footprint owner before the worker batch
       const g = this.group();
       // W-BONSAI-MOVE 3-way split: GEOM_INSERT folds HOST-side (baked mesh); everything else (incl. GEOM_MOVE)
       // rides the occt worker so a move can TRANSLATE a wall's B-rep in place (PATH A). GEOM_MOVE rows are ALSO
@@ -387,7 +430,7 @@
       return out;
     },
     // the worker batch: every non-insert row, derived rides expanded (§LINK-RIDE). ONE filter for the fold, the incremental fold and the pickers.
-    _kernelOps(ops) { return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK'); },
+    _kernelOps(ops) { return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK').map(o => this._resolveWall(o)); },
 
     // §FOLD-INCR: the net per-feature transforms of a chain — ONE definition shared by the full and the incremental fold.
     _netMaps(ops) {
@@ -552,6 +595,7 @@
           return [P.child].concat(idx && window.SdgCascade ? window.SdgCascade.rideClosure(idx, P.child) : []);
         }
         case 'GEOM_ROOM_MOVE': return (P.members || []).map(m => m && m.featureId).filter(f => f != null);
+        case 'GEOM_WALL': return [o.id];   // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall touches itself; it is a worker solid, so the worker re-folds (op_hash-cached)
         case 'GEOM_GRID_MOVE': return (P.commands || []).map(c => c && c.featureId).filter(f => f != null);
         default: return null;
       }
@@ -560,7 +604,7 @@
     // branches + applyFeature leaves). A changed row of one of these re-runs the worker fold (op_hash-cached: only what changed is rebuilt)
     // and replaces only the worker meshes whose shape key changed; host insert meshes stay. Any other type → the full replay.
     _WORKER_OPS: new Set(['GEOM_CUT', 'GEOM_CUT_MOVE', 'GEOM_CUT_RESIZE', 'GEOM_FILLET', 'GEOM_SHELL', 'GEOM_OFFSET', 'GEOM_FILLET_VARIABLE',
-      'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_ARRAY', 'GEOM_EXTRUDE', 'GEOM_EXTRUDE_POLY', 'GEOM_SWEEP', 'GEOM_LOFT', 'GEOM_REVOLVE', 'GEOM_OPENING']),
+      'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_ARRAY', 'GEOM_EXTRUDE', 'GEOM_EXTRUDE_POLY', 'GEOM_SWEEP', 'GEOM_LOFT', 'GEOM_REVOLVE', 'GEOM_OPENING', 'GEOM_WALL']),
     async _foldIncremental(ops, promoted, opts, seeds) {
       const now = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0);
       const t0 = now();
@@ -715,7 +759,8 @@
     async author(op, opts) {
       opts = opts || {};
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
-      const d = await this._fold(op);
+      if (this._needsWallGeom([op])) await this.wallGeom();
+      const d = await this._fold(this._resolveWall(op));
       const THREE = window.THREE;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(d.positions, 3));

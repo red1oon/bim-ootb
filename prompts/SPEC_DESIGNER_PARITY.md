@@ -1,0 +1,606 @@
+# ⚠ DO NOT REMOVE — SPEC_DESIGNER_PARITY: film gate (c), the Designer's headline gestures on OUR terms
+
+```
+SCOPE: the Modeller (modeller/*) from-scratch authoring gestures That Open Platform's Designer headlines — wall by
+line / polyline / arc, classed floor / ceiling / roof, change a dimension after placing, "edit the type, every instance
+follows" as ONE row, and a palette of types taken from the user's own IFC — so a film can declare parity honestly.
+SPEC ONLY: nothing here is built yet. Every section: behaviour, op design, IFC export, undo shape, named refusals,
+witnesses (RED-first where a control exists; numbers off app state, never pixels), size, order.
+Read the log after every run (Log Mandate). Re-read §0 before each build step.
+Parent: BIMCompiler prompts/MODELLER_MASTER.md ▶ HANDOFF 2026-12-12b, film gate item 5 (c).
+Op model this builds on: prompts/SPEC_INCREMENTAL_FOLD.md (touch sets §3.1, worker path §3.7-4, links §5, reload §6,
+delete-host §7). Clean room: TOP behaviour only from the public sources MODELLER_MASTER §TOP-STUDY RESULT already cites
+(no account, no app JS, no SDK code; AGPL Chili3D never).
+```
+
+## §0 Decision basis and what is fixed
+
+**Owner, 2026-12-12:** *"Main excitement is towards a film to declare we have great parity."* Read as the go-ahead for
+film gate (c). The earlier §AUTHOR-FEASIBILITY exploration (owner 2026-12-11: *"We are exploring the possibility and see
+if our PWA can bear"*) asked whether our PWA can bear from-scratch authoring. The incremental-fold work answers that it
+can on the measured buildings: one GEOM_MOVE commit takes 17 ms on Duplex, 125 ms on SampleCastle and 0.55–0.59 s on
+Terminal (MODELLER_MASTER ▶ START HERE 2026-12-12). A drawn wall on SampleCastle went from 3.3 s to 125 ms.
+
+**"On OUR terms" means three things, each kept by every section below:**
+1. **The truth is the signed op-log.** Rows are immutable (`kernel_ops.js`: only `undone` and the re-seal fields are ever
+   UPDATEd, L202/L244/L531/L548). A later change is a NEW row that overrides. One gesture is one undo.
+2. **The true parametry is ours** (§STRATEGY-ASSEMBLE-HANDOFF, red1 2026-09-27). The types in the palette are EXTRACTED from
+   the user's own authored models: their layers, sizes and real meshes. A drawn wall is new, but its type grammar is not.
+   We do not invent a wall type. When there is no source, the user types the value.
+3. **LOD400 or refuse, never a clamp.** A gesture that cannot be done honestly is refused with a named reason, and nothing
+   is written.
+
+**Their side, quoted from MODELLER_MASTER §TOP-STUDY RESULT (DOCS = docs.thatopen.com/platform/apps/designer/; "nav" = a
+navigation title only):**
+| row | their words |
+|---|---|
+| A1 | "Draws a wall as a line, a rectangle or an arc" (DOCS designer) |
+| A2 | "Places a door of the chosen type into a wall, at the point picked" (DOCS designer) — ours since #3929 |
+| A3 | "Sketch floors, ceilings, roofs" (DOCS designer, nav) |
+| A5 | "Place a component; edit a component TYPE" (DOCS designer, nav) |
+| A6 | "Equivalent of Revit parametric families" (AEC, a CEO claim only, not in their docs) |
+| A8 | "Every save a version, every change in the history" (DOCS designer) |
+"Change a dimension after placing" is not a TOP quote. It is the Revit authoring row of §AUTHOR-FEASIBILITY (a), included
+because "edit the type" cannot exist without it.
+
+**Measured / read on bim-ootb main `b638446e` (2026-12-12), cited where used:**
+| fact | where |
+|---|---|
+| The sketch writes every solid as `GEOM_EXTRUDE_POLY` {profile.points / .circle / .arc, depth}, extruded +Z from z=0, with no class and no level | `bonsai_sketch.js:301-357` |
+| `profile.arc` is closed as a pie SECTOR (centre→start, arc, end→centre), not a wall band | `bonsai_kernel_worker.js:79-96` |
+| Every `GEOM_EXTRUDE_POLY` exports as `IfcWall` (label 'Wall'); a circle or arc profile is skipped (`if (!pts) continue`) | `bonsai_ifc.js:334-342`, `:336` |
+| The export writes the row's raw profile at the world origin: no `GEOM_MOVE` / `GEOM_ROTATE` on that leaf is applied (read, not run: X0 below measures it) | `bonsai_ifc.js:334-342` (only cuts read `CutMove.netOverrides`, `:113`) |
+| `GEOM_SCALE` on a worker solid is a no-op; nothing can change a leaf's parameters after placing | `bonsai_kernel_worker.js:759-768` |
+| `GEOM_ARRAY` + `formula` already rebuilds a leaf from a modified copy of its parameters (`setPath(modP, paramPath, val)` → `applyFeature`) | `bonsai_kernel_worker.js:704-740` |
+| A leaf's worker cache key is its `op_hash`, plus the §CUT-MOVE-KEY suffix for rows that write a feature | `bonsai_kernel_worker.js:471-476` |
+| Copy-into-wall reads target classes from `GEOM_INSERT` rows only, so a drawn wall is refused `target-not-wall` | `bonsai_itemdrag.js:604-611`, `:530` |
+| The planner takes the target's thin axis from its AABB and refuses an oblique / tilted target | `bonsai_itemdrag.js:531-549` |
+| Clipboard copies `GEOM_INSERT` features only; `PER_PARENT` = MOVE/ROTATE/SCALE/CUT/CUT_MOVE/CUT_RESIZE/FILLET | `clipboard.js:13`, `:26` |
+| Worker-path row types for the incremental fold | `bonsai_kernel.js:562-563` (`_WORKER_OPS`) |
+| LEAF optimistic-append set = EXTRUDE / EXTRUDE_POLY / SWEEP / LOFT / REVOLVE | `bonsai_oplog.js:496` |
+| The one IFC type writer that exists: `GEOM_ARRAY` → one `IfcMemberType` + `IfcRelDefinesByType` | `bonsai_ifc.js:412-421` |
+| A class the writer can create is written as itself; `IfcRoof` / `IfcSlab` / `IfcCovering` are in `_CLASS_MAP`; tessellated bodies use the one writer `triFaceSet` | `bonsai_ifc.js:237-253` |
+| Storeys are written only when an op carries `parameters.storey` + `storey_elev`; otherwise products sit in the building, never in a guessed storey | `bonsai_ifc.js:126-165` |
+| The browser extractor's `element_type (guid, type_name, source)` covers IfcDoor / IfcWindow ONLY, with no type GUID | `dxf2bim/ifc_extract_core.js:841-861`, `:1134` |
+| Type Psets are merged into `element_pset_common` (occurrence over type, `source='type'`) | `ifc_extract_core.js:981-995` |
+| The browser extractor reads layer sets for COLOUR only and writes no layer table | `ifc_extract_core.js:91-104` |
+| Resident layer data comes from the ARC patches (`material_layers`, `rel_material_layer_set`, `slide_host_layers`), read by `lod/lod_reader.js:19-34` | `modeller/patches/Duplex_ARC.db.sql` |
+| Duplex: 14 doors on 6 mesh hashes; 24 windows on 6; the Revit `Family:Type:Id` sits in `elements_meta.element_name`; 15 layer sets / 41 layer rows | `modeller/Duplex_extracted.db` (sqlite3, read 2026-12-12) |
+| Instancing exists for walked fixtures only (InstancedMesh buckets, §TYPESET) | `modeller.html:1767-1790` |
+
+## §1 Wall by line / polyline / arc — `GEOM_WALL` · size M · order 1
+
+**User-visible (A1).** The user picks the Wall tool, a type (§5) or types a thickness, then clicks points on the work plane.
+- **Line:** two clicks give one wall.
+- **Polyline:** each further click adds a wall; Enter ends the chain, and a click on the first point closes it.
+- **Rectangle:** two opposite corners give 4 walls.
+- **Arc:** "centre, start, end" (the same click order as today's sketch arc, `bonsai_sketch.js:31-40`) gives one curved wall.
+- Snapping and floating dimensions are the shipped ones (A7: `bonsai_grid.js:118`, float dim). Typed length and angle use the
+  `#dim-row` inputs (`modeller.html:184-188`).
+
+**Op design.**
+- A new LEAF row: `GEOM_WALL {axis, thickness?, height?, justify, base:{z, storey?, storey_elev?}, ifc_class:'IfcWall', typeRef?, join?}`.
+  - `axis` is EITHER `{line:[[x0,y0],[x1,y1]]}` OR `{arc:{cx,cy,r,a0,a1}}` (radians, CCW, the worker's convention).
+  - `justify` ∈ centre | left | right. The default is centre (A1 says "centre line").
+  - `thickness` / `height` are present only when the user typed them. When absent they come from the type (§4: precedence).
+- **One row per segment**, not one per polyline. A door goes into ONE straight wall (the copy-into-wall planner needs a
+  single wall axis), and IFC writes one IfcWall per segment, as other authoring tools export them.
+- A polyline / rectangle gesture writes its N rows through `commitGesture` (`bonsai_oplog.js:517`): one gid, one Ctrl+Z.
+- **Footprint, ONE function:** `WallGeom.footprint(P)` → a closed ring (line: offset rectangle; arc: an annular sector, i.e.
+  outer arc + end line + inner arc + end line). It is pure (Node + worker + host), and the worker fold, the IFC writer and
+  the copy-into-wall planner all call it. No second derivation.
+- **Worker:** `applyFeature` gains `GEOM_WALL`. It builds edges from the footprint (`makeLineEdge` / `makeCircleArc`, the
+  primitives the arc sector already uses at `bonsai_kernel_worker.js:85-89`), then `makeWire` → `makeFace` → `extrude(0,0,height)`,
+  translated to `base.z`.
+- **Fold wiring:** add `GEOM_WALL` to `_WORKER_OPS` (`bonsai_kernel.js:562`), to the LEAF set (`bonsai_oplog.js:496`), to the
+  history's significant types (the trap §5.6 step 3 found for GEOM_LINK: a type left out is dropped as not-significant), and
+  to `_touchHost` (itself, §3.1).
+- **Level:** `base.z` = the work plane's elevation. When the model states storeys (IFC storeys / DXF `@LEVEL`, W-LEVEL), the
+  active storey is written as `storey` + `storey_elev`. Otherwise no storey is written, by the existing "never a guessed
+  storey" rule (`bonsai_ifc.js:128`).
+
+**Corner join — the minimal rule.**
+- In scope: consecutive STRAIGHT walls of ONE gesture (polyline / rectangle) are mitred at their shared vertex. Each row stores
+  `join:{start?:{dir:[dx,dy]}, end?:{dir:[dx,dy]}}`, the unit axis direction of the neighbour at that vertex at draw time.
+  The footprint intersects the two offset lines along the corner bisector. The corner closes exactly when both walls have
+  the same thickness, which is always the case inside one gesture of one type. If a later type or parameter change makes
+  them differ, the gap is logged `§WALL-JOIN notch fid=… dt=…`, never hidden.
+- **Out of scope, said:**
+  - joins between walls drawn in different gestures (they butt and may overlap);
+  - a join that survives moving one of its walls (the corner opens);
+  - T-joins;
+  - arc ↔ line joins (an arc wall has butt ends);
+  - the clean-up of layered cores.
+- The follow-up shape for all of these is a link row kind `joins` over §5 of SPEC_INCREMENTAL_FOLD, specified when needed.
+- **Measure first (J0):** do two walls of different gestures that overlap at a corner make the Save gate RED (`sdg_gate.js`)?
+  If yes, the film draws its walls as one closed chain. That is a gate rule, not a join rule.
+
+**IFC export.**
+- `IfcWall` (PredefinedType from the type, else `NOTDEFINED`) with TWO representations:
+  - `Axis` / `Curve2D`: `IfcPolyline` for a line, `IfcTrimmedCurve` on `IfcCircle` for an arc;
+  - `Body` / `SweptSolid`: `IfcExtrudedAreaSolid` of `IfcArbitraryClosedProfileDef`. The profile curve is `IfcPolyline` for a
+    straight wall, and `IfcIndexedPolyCurve` with `IfcLineIndex` + `IfcArcIndex` for an arc wall, so the arc band leaves as
+    a real curve, not triangles.
+- Placement: an `IfcLocalPlacement` at `base.z`, so the profile is in plan coordinates.
+- Every active `GEOM_MOVE` / `GEOM_ROTATE` on the wall is applied to its placement. It is read from the same net-transform
+  owner the fold uses, never re-derived. This fixes X0 for `GEOM_WALL`; whether old `GEOM_EXTRUDE_POLY` rows get the same fix
+  is decided by X0's measurement and stays in this PR's scope only if it is RED.
+- A wall with a type gets an `IfcRelDefinesByType` to its `IfcWallType` (§4).
+- Its openings use the existing GEOM_CUT → `IfcOpeningElement` + `IfcRelVoidsElement` path (`bonsai_ifc.js:343-366`).
+
+**Door into a drawn wall (A2 on a drawn wall).**
+- `_buildInsertMaps` (`bonsai_itemdrag.js:604`) also reads `GEOM_WALL` rows: their `ifc_class`, and a placement yaw computed
+  from the axis.
+- The planner takes a straight `GEOM_WALL` target's thin axis from `WallGeom` (its own axis), not from the AABB. This also lifts
+  the AABB limit for oblique DRAWN walls, because a drawn wall knows its frame exactly.
+- Opening cuts written into a `GEOM_WALL` carry `void.through:'host'`: the fold sets the void's thickness extent to the wall's
+  CURRENT footprint, so the hole stays open after a thickness change (§3, §4). An old cut without the flag keeps its box.
+
+**Undo shape.**
+- One click-chain is one gesture, one Ctrl+Z.
+- A wall drawn with a palette type used for the first time in this model writes `GEOM_TYPE` + its walls in the SAME gesture.
+  Undo removes both; no orphan type row remains.
+
+**Refusals** (logged `§WALL-REFUSE reason=…`, nothing committed, a status line):
+| reason | when |
+|---|---|
+| `zero-length` | the segment is shorter than the snap tolerance |
+| `no-thickness` / `no-height` | no type and no typed value |
+| `arc-thickness-exceeds-radius` | t/2 ≥ r |
+| `arc-sweep-full` | \|a1−a0\| ≥ 2π: a full ring is not one wall; draw two arcs |
+| `self-overlap` | a later segment of the same chain crosses an earlier one other than at its shared vertex |
+Copy-into-wall on a drawn wall adds:
+| reason | when |
+|---|---|
+| `target-curved` | an arc wall: the planner's opening box is straight |
+| `off-wall` | the opening extends past the wall ends (existing rule) |
+
+**Witnesses — W-WALL-DRAW** (`modeller/tests/witness_wall_draw.js`; issue: *"we cannot draw a wall by its centre line, and an
+arc wall leaves the file as nothing"*). Real Open of an empty model and of Duplex, and the real tool with real clicks:
+- **X0 (measure on main, RED expected):** a sketched rectangle solid is moved by the Move tool and exported. Re-read through our
+  own extractor (`ifc_extract_core.js`), its world bbox equals the on-screen bbox (≤1e-6 m)? Record the result as found.
+- **W1 line:** a 2-click wall of length L with typed t / h. Assert: 1 row; the mesh AABB = the footprint ⊕ height (≤1e-6);
+  the solid's volume (worker `getVolume` or a mesh signed volume) = L·t·h (≤1e-6 relative).
+- **W2 rectangle:** 4 rows in ONE gid. The union volume = the perimeter-band volume (mitred corners: no overlap, no gap). One
+  Ctrl+Z removes all 4; Ctrl+Y restores them, per-fid hash identical.
+- **W3 arc:** volume = ½·(r_o² − r_i²)·Δa·h. RED control: today's sketch arc at the same centre/radius gives the PIE volume,
+  which must FAIL W3's formula (proves the witness can tell a band from a sector).
+- **W4 export:** draw a line wall, an arc wall and a rectangle, export, re-open the file in a FRESH page via the real Open-local-IFC
+  path. Assert: 6 `IfcWall`; each has an `Axis` + `SweptSolid` Body; the arc wall's profile is an `IfcIndexedPolyCurve` with an
+  `IfcArcIndex`; re-extracted volumes match W1–W3 (≤1e-4 relative: the extractor tessellates). RED on main: the sketch arc →
+  0 products for it (`bonsai_ifc.js:336`).
+- **W5 door into a drawn wall:** copy-into-wall onto W1's wall. Assert: 3 rows (INSERT + CUT + LINK); the hole goes through
+  (ray test, as W-E2E-SLIDE-REAL E5); the exported file has +1 IfcOpeningElement / RelVoids / RelFills. RED on main: refused
+  `target-not-wall` (`bonsai_itemdrag.js:530`).
+- **W6 refusals:** each reason in the tables above is produced by a real gesture, with 0 rows written.
+- **W7 parity:** W-FOLD-INCR-PARITY gains draw-wall / undo / redo / move-wall-with-door steps, each per-fid identical to a
+  cold-cache full replay. A step with `touched=0` prints INCONCLUSIVE.
+- **J0** (measurement, above): log `§WALL-JOIN gate=<GREEN|RED>`.
+- Cost line per gesture: `§WALL commit rows=n ms=t` (the §AF probe wrappers).
+
+### §1 RESULT 2026-12-12 — GEOM_WALL BUILT (line, polyline, rectangle, arc; door into a drawn wall; X0 fixed) — bim-ootb PR #3968 (feat/designer-wall)
+**What was built** (bim-ootb `feat/designer-wall`):
+- `modeller/wall_geom.js` (new, pure, triple-export): the ONE footprint owner — `footprint(P)` (line: offset band, mitred ends from
+  `join.start/end.dir`; arc: annular sector), `validate(P)` (the §1 refusals), `chain(points, o)` (one row per segment, mitre joins inside
+  one gesture, `self-overlap`), `arcRow(centre, start, end, o)`, `joinNotch`, `bbox`. Lazy: `Bonsai.wallGeom()` (loader copied from
+  `Bonsai.ifc.lib()`), fetched by the first fold / export / plan that meets a `GEOM_WALL` row, or the Wall tool.
+- Worker `applyFeature` `GEOM_WALL`: edges from the host-resolved footprint (`P._fp.segs`, `Bonsai._resolveWall` in `_kernelOps`/`author`),
+  `makeLineEdge`/`makeCircleArc` → wire → face → extrude(height), lifted to `base.z`. The worker derives nothing (no new worker import, so the
+  manifest's order-forcing list is unchanged: `review_sha=same`, verdict PASS).
+- Fold wiring: `_WORKER_OPS` + `_touchHost` (itself; SPEC_INCREMENTAL_FOLD §3.1 row added), the LEAF set (`bonsai_oplog.js:496`), the
+  history's significant types + label + Walls thread (`modeller_history.js`), the Outliner's Walls category, `featLabel`, `SOLID_OPS`.
+- `modeller/designer_wall.js` (new, lazy on the first `#b-wall` click, loader copied from `bay_add.js`'s): Line / Polyline (Enter ends, a click
+  on the first point closes) / Rectangle (2 corners → 4 walls, CCW, mitred) / Arc (centre, start, end). Typed thickness and height
+  (`#dim-wall-t/h`; no wall type exists before §5, so none typed = refused, never a guessed number), typed length + angle
+  (`#dim-wall-len/ang`, Enter), grid snap (`Bonsai.grid.snap`), the shipped floating dimension (`dimLabelShow`). One gesture =
+  ONE `commitGesture` gid. Work plane z = 0: the Modeller has no active-storey control, so no storey is written (said, not guessed).
+- IFC: `IfcWall` with `Axis`/`Curve2D` (IfcPolyline; arc = IfcTrimmedCurve on IfcCircle, CARTESIAN trims) + `Body`/`SweptSolid`
+  (IfcArbitraryClosedProfileDef: IfcPolyline, or for an arc IfcIndexedPolyCurve with IfcArcIndex/IfcLineIndex). **Found:** web-ifc 0.0.77
+  (page and node builds) serialises IfcArcIndex segments as `((1.2.3.),…)`, which no reader accepts; the curve is written with Segments `$`
+  and its segment list is put into the file text after `SaveModel` (`§WALL-ARC indexed-poly-curves=n segments-written=n`).
+- **X0 measured RED on main and fixed here** (`§WALL-XF`): the export now reads, from the worker's own fold (`Bonsai.queryFeatures(fids,
+  {xf:true})` → `buildSolids(…, track)`), the rigid placement the fold applied to each worker solid (MOVE / ROOM_MOVE / GRID TRANSLATE /
+  ROTATE about the current bbox centre, in op order) and each cut's host placement at the cut. A moved `GEOM_EXTRUDE_POLY` / `GEOM_WALL` gets
+  its own IfcLocalPlacement; an opening whose host moved AFTER the cut gets that same motion; a GRID SCALE (not rigid) is written as its
+  folded triangles, logged. An unmoved solid is written byte-for-byte as before.
+- Copy-into-wall on a drawn wall: `_buildInsertMaps` reads `GEOM_WALL` classes; the planner takes a straight drawn wall's thin axis from its
+  own axis and its usable length from where BOTH long faces run (a mitred end is not wall); `canCut` accepts `GEOM_WALL`; the cut carries
+  `void.through:'host'` (honoured by GEOM_PARAM, §3). New refusals `target-curved` (arc wall) and, for a drawn wall at an oblique yaw,
+  `target-oblique` (the GEOM_CUT void is axis-aligned: a rotated void is needed first — so the spec's "lifts the AABB limit for oblique
+  DRAWN walls" is NOT done, said).
+- `queryFeatures(fids, {volume, union, xf})` (worker `query` message): exact B-rep volumes (BRepGProp), the volume of their fuse, §WALL-XF.
+
+**Witness W-WALL-DRAW** (`modeller/tests/witness_wall_draw.js`, real toolbar + real clicks; logs `~/.cache/author_feas/designer/`):
+**main `6b01af50`: 1 PASS / 7 FAIL** (W1–W6 INCONCLUSIVE: no Wall tool; X0 RED) → **this branch: 23 PASS / 0 FAIL**.
+| claim | main `6b01af50` | this branch |
+|---|---|---|
+| X0 moved sketch solid exports where the screen shows it (≤1e-6 m) | **RED** dmax = 1.000 m (the 1 m move ignored) | GREEN dmax = 1.19e-7 |
+| W1 line: 1 row, AABB = footprint ⊕ h, volume = L·t·h | INCONCLUSIVE (no tool) | ✅ dmax 1.56e-7, rel 2.5e-16 |
+| W1-DIM floating dimension = hovered length; Escape writes nothing | INCONCLUSIVE | ✅ "3.50 m", 0 rows |
+| W2 rectangle: 4 rows one gid; union = Σ = 2t(a+b)h; one Ctrl+Z / Ctrl+Y, hashes equal | INCONCLUSIVE | ✅ union 10.7999995 (band 10.8, clicks off by 2e-7) |
+| W3 arc volume = ½(ro²−ri²)Δa·h | INCONCLUSIVE | ✅ rel 2.5e-15 |
+| W3-RED the sketch arc is the PIE and fails the band formula | pie (mesh vol 14.60 vs ½r²Δa·h 14.73) | ✅ B-rep 14.7262 = pie, band 2.356 |
+| W4 6 IfcWall, Axis + SweptSolid each, arc = IfcIndexedPolyCurve + IfcArcIndex | sketch arc → 0 products | ✅ 6 / 6 / 1 |
+| W4 re-open in a fresh page (Open ▸ local file): 6 IfcWall; straight volumes ≤1e-4 | — | ✅ 6; rel ≤ 4.5e-8 |
+| W4 arc: the file holds the exact band; re-extracted volume = the extractor's own N-gon band | — | ✅ points on ro/ri 4.4e-16; N = 16; rel 1.7e-8 |
+| W5 door into a drawn wall: INSERT + CUT(through host) + LINK one gid; ray through; export +1 opening/voids/fills/door | refused `target-not-wall` (main's planner, node, a drawn wall has no class) | ✅ |
+| W6 zero-length, no-thickness, no-height, arc-thickness-exceeds-radius, arc-sweep-full, self-overlap, target-curved, off-wall | INCONCLUSIVE | ✅ each from a real gesture, 0 rows (FINAL) |
+**Measured, not met as written (said):** the spec's W4 "re-extracted arc volume ≤1e-4 of W3" — our extractor (web-ifc, `CIRCLE_SEGMENTS`)
+tessellates a quarter arc into 16 chords: rel 1.6e-3 from the exact band. The file is exact (IfcOpenShell reads the same arc wall at
+2.355967 vs exact 2.356194, rel 9.6e-5); the witness asserts the exact file and the extractor's own N-gon instead. Raising the extractor's
+segment count would add vertices to every opened IFC (PERF BUDGET) — not done here.
+**IfcOpenShell** (`ifc_validate.py`, EXPRESS WHERE rules ON) on the W4 file: IFC4, 0 statements; geometry: 6 walls with `Axis` + `Body`.
+**J0:** two walls of DIFFERENT gestures overlapping at a corner (Duplex, clear ground) → Save: `§SAVE_GATE red=1 orange=0 redKinds=clash`,
+`§SAVE_BLOCKED reason=RED_CLASH detail=clash(238,239)` → **`§WALL-JOIN gate=RED`**. So the film draws its walls as ONE closed chain (the gate rule the spec named), and cross-gesture joins stay a follow-up (`joins` link kind).
+**Cost per gesture** (`§WALL commit rows= ms=`, commitGesture → signed rows → incremental fold, headless swiftshader, two runs): empty model —
+line 313–709 ms (the first commit of the page starts the occt worker), rectangle (4 rows) 18–20 ms, arc 26–84 ms; Duplex (196 elements) —
+line 105–139 ms, arc 78–106 ms.
+**W7 (W-FOLD-INCR-PARITY, cold-cache oracle):** draw a 3-wall chain / undo / redo / a door copied into the drawn wall / move the drawn
+wall with its door (ride:'derived') / undo the move — every step 0 fids differ and incremental (worker=1, touched ≥ 1): Duplex 71/0,
+SampleCastle 71/0.
+**Re-runs** (logs `~/.cache/author_feas/designer/fleet/`):
+| witness | this branch | note |
+|---|---|---|
+| W-FOLD-INCR-PARITY Duplex / SampleCastle | 71/0 · 71/0 | + the 6 W7 wall steps |
+| W-DELETE-HOST | 8/0 | |
+| W-RELOAD-FOLD | 6/0 | |
+| W-LINK-RIDE (BASELINE = a log recorded on main `6b01af50`) | 7/1 | L2 fails identically ON MAIN (7/1): today's main already writes derived rows, so a main-recorded log has `riderRows=0` and L2 cannot judge; 0 of 196 fids differ. Not this change |
+| W-LINK-ROWS | 13/0 | |
+| W-E2E-INSERT-OPENING | 7/0 | |
+| W-E2E-SKETCH / -ARC / -CIRCLE | 7/0 · 10/0 · 9/0 | -ARC was 5/3 once in the fleet (the sector's mesh not yet drawn 800 ms after Extrude, a fixed sleep in that witness); re-run 10/0, main 10/0 |
+| W-EXPORT-ROUNDTRIP (measurement) | PASS 18 GAP 49 INCONCLUSIVE 13 | identical on main, every claim line and the export bytes (Duplex 9,711,788; SampleHouse 3,605,425) |
+| W-IFC-VALID | all §PASS (V0–V5, EXPRESS rules on) | |
+| W-BOOT-WEIGHT | 15/0 | + the `designer` group: absent at open and after Duplex, each file fetched once on the Wall click |
+| W-VERIFY-INCR (Terminal) | 17/0 | |
+**Open:** oblique drawn walls take no door (rotated void needed); arc ↔ line joins, T-joins, cross-gesture joins (spec §1 out of scope);
+`through:'host'` is written, honoured from §3; the extractor's arc tessellation (above).
+
+## §2 Floor / ceiling / roof as CLASSED ops — `GEOM_SLAB`, `GEOM_ROOF` · size M (slab S, roof M) · order 3 (parallel with §3)
+
+**User-visible (A3).** Floor / Ceiling / Roof tools: click a boundary (polygon, or a rectangle by 2 corners), or
+"pick walls": click a closed chain of drawn walls and the boundary is that chain's inner or outer face line.
+- **Floor:** its top face is at the work level.
+- **Ceiling:** its underside is at a typed height above the level.
+- **Roof:** a footprint plus one pitch (degrees). Each edge is marked "slope" (the default) or "gable" by a click on the edge.
+  An overhang can be typed.
+
+**Op design — the class is a FIELD; the op type follows the PARAMETER SHAPE.** One op type per shape keeps `GEOM_PARAM`
+paths meaningful (§3). A floor, a ceiling and a flat roof are the same shape (a boundary + thickness at a height):
+- `GEOM_SLAB {boundary:{points} | {points, arcs?}, thickness, base:{z, storey?, storey_elev?}, kind, ifc_class, predefined_type, typeRef?}`.
+  - `kind` is `floor` → `IfcSlab FLOOR` (top at z), `ceiling` → `IfcCovering CEILING` (underside at z + `offset`), or
+    `flatroof` → `IfcSlab ROOF`.
+  - A LEAF, built by the same extrude path as `GEOM_EXTRUDE_POLY`.
+- `GEOM_ROOF {footprint:{points}, pitchDeg, gable:[edgeIndex…], overhang, thickness, base:{z, …}, ifc_class:'IfcRoof', predefined_type, typeRef?}`.
+- **Pitched roof = footprint + slope, NOT `GEOM_LOFT`. Decided, because:**
+  1. Footprint + pitch are what a user states and later edits. A `GEOM_PARAM` on `pitchDeg` re-derives the roof; a loft has no
+     pitch parameter.
+  2. `GEOM_LOFT` interpolates between wires the CALLER supplies (`bonsai_kernel_worker.js:150-178`). A hip roof would make the
+     user author a ridge wire, and a ridge is a line, not the closed ring each loft section needs.
+  3. A loft gives a solid volume, not a roof of constant thickness, so 5D quantities would be wrong.
+- **The roof rule (pure, `RoofGeom`):**
+  - Top surface: z(p) = base.z + tan(pitch) · min over slope edges e of dist(p, line(e)), over the footprint offset outward
+    by `overhang`. Eaves sit at base.z − tan(pitch) · overhang.
+  - A gable edge adds no constraint: its end is a vertical face.
+  - For a CONVEX footprint this is exactly the hip roof (all edges slope), the gable roof (two opposite edges gable) or the
+    shed roof (one slope edge).
+  - The roof body is the region between the top surface and that surface lowered by thickness / cos(pitch).
+  - It is built as planar faces sewn into a solid, the same sewing the layered seeds use (`§SEED-CACHE`). `predefined_type` is
+    derived from the edge marks: HIP_ROOF / GABLE_ROOF / SHED_ROOF.
+- **Fold wiring:** as `GEOM_WALL`: `_WORKER_OPS`, the LEAF set, history significant types, `_touchHost`.
+
+**IFC export.**
+- `GEOM_SLAB` → `IfcSlab` (FLOOR / ROOF) or `IfcCovering` (CEILING), with an `IfcArbitraryClosedProfileDef` extruded (+ arcs
+  as `IfcIndexedPolyCurve`), the PredefinedType through the existing `PDE` table (`bonsai_ifc.js:314`), and type relations (§4).
+- `GEOM_ROOF` → `IfcRoof` with its own Body. The faces are planar, so the existing `triFaceSet` writer (`bonsai_ifc.js:253`)
+  is exact: one writer, no new B-rep writer. PredefinedType comes from the edge marks.
+- Decided: no IfcSlab-ROOF decomposition under the IfcRoof (IFC4 allows a roof with its own representation). Splitting into
+  one slab per plane is a follow-up if an IDS asks for it.
+
+**Undo:** one boundary = one row = one Ctrl+Z. "Pick walls" reads the walls and writes nothing to them.
+
+**Refusals** (`§SLAB-REFUSE` / `§ROOF-REFUSE reason=…`):
+| reason | when |
+|---|---|
+| `boundary-open` | the boundary does not close |
+| `boundary-self-intersecting` | the boundary crosses itself |
+| `no-thickness` | no type and no typed value |
+| `roof-footprint-not-convex` | named, not clamped. The straight-skeleton roof for L / U footprints is a follow-up; the user splits the footprint into convex parts |
+| `roof-pitch-out-of-range` | pitch is not in (0°, 75°] |
+| `roof-all-gable` | no edge slopes: that is a flat roof, use `kind:flatroof` |
+| `pick-walls-not-closed` | the picked walls do not form a closed chain |
+
+**Witnesses — W-CLASSED-OPS** (`witness_classed_ops.js`; issue: *"every drawn solid leaves the file as IfcWall"*):
+- **C1 classes:** draw one floor, one ceiling, one flat roof, one hip roof and one gable roof; export; re-open fresh. Count by
+  class + PredefinedType: IfcSlab FLOOR 1, IfcCovering CEILING 1, IfcSlab ROOF 1, IfcRoof HIP_ROOF 1 + GABLE_ROOF 1.
+  RED on main: the same five outlines drawn with the sketch export as 5 × IfcWall.
+- **C2 levels:** floor top z = level z; ceiling underside = level z + offset (≤1e-6).
+- **C3 hip maths:** on a rectangle a × b at pitch θ: ridge length = a − b (a ≥ b); ridge z = base.z + tan θ · b/2; volume = the
+  closed form for a constant-thickness hip roof, computed IN the witness from a, b, θ, t (≤1e-6 relative). Gable: ridge = a.
+- **C4 refusals:** an L-shaped footprint is refused `roof-footprint-not-convex` with 0 rows.
+- **C5 parity:** the W-FOLD-INCR-PARITY steps draw-slab / draw-roof / undo.
+
+## §3 Change a dimension after placing — `GEOM_PARAM` · size S–M · order 2
+
+**User-visible.** Select a drawn wall, slab or roof. The Properties panel shows each editable value with its SOURCE: row,
+type, or override. Type `h=3.2` (or `t=0.25`, `pitch=30`) in a `#dim-param` input in the `#dim-row` (`modeller.html:184`),
+press Enter, and the element regenerates. Its doors stay in their holes.
+
+**Op design.**
+- `GEOM_PARAM {parent: fid, path, value}`.
+  - `parent` is the target, so `deleteFeature` (§7) and the clipboard carry it like any per-parent row.
+  - `path` is one of a FIXED list per op type, the whitelist below.
+  - The latest active row per (fid, path) wins.
+- Whitelist per op type:
+  | op type | paths |
+  |---|---|
+  | GEOM_WALL | `height`, `thickness`, `base.z`, `justify` |
+  | GEOM_SLAB | `thickness`, `base.z`, `offset` |
+  | GEOM_ROOF | `pitchDeg`, `overhang`, `thickness`, `gable` |
+  | GEOM_EXTRUDE_POLY | `depth` (gives today's sketched solids a height edit for free) |
+- **ONE owner of effective parameters:** `Bonsai.params.effective(fid)` = the creating row ⊕ its type (§4: type row ⊕
+  `GEOM_TYPE_OVERRIDE` rows) ⊕ its active `GEOM_PARAM` rows, in that precedence (instance override > instance row > type).
+  It is memoised per (op array, cursor), as `relations.index()` is.
+- The host sends the worker the RESOLVED row (`parameters` = the effective params), so `applyFeature` stays pure. This is the
+  mechanism `GEOM_ARRAY formula` already uses (`setPath` on a copy, `bonsai_kernel_worker.js:727-729`).
+- **Cache key:** a leaf's key = `op_hash` + `':p' + digest(effective − row)` when they differ. This is the §CUT-MOVE-KEY
+  pattern (`:471-476`), so an unchanged leaf keeps its cache hit and a changed one rebuilds alone.
+- The IFC writer reads the same `effective(fid)`. The film's export therefore carries h = 3.2, not 3.
+- **Touch set:** `GEOM_PARAM` touches `parent`, plus the fillings whose cuts are `through:'host'` on it, because their void
+  extent changes. Add it to `_WORKER_OPS` and to `_touchHost`. Fallback, as §3.1 states, if a touch set cannot be read.
+- **Not `GEOM_SCALE`:** scale stretches a mesh (§VISION-REVIEW C3: a crafted object is never stretched). A parameter changes
+  what the solid IS. Inserted crafted components (`GEOM_INSERT`) take no `GEOM_PARAM` (refused, below). Their "type edit" is
+  a mesh swap (§4).
+
+**Undo:** one Enter = one row = one Ctrl+Z. Clipboard: add `GEOM_PARAM` to `PER_PARENT` (`clipboard.js:13`); without it a copy
+of an edited wall is refused. Copying drawn leaves at all (the clipboard copies inserts only, `:26`) is NOT in this spec; it
+is said in §6.
+
+**Refusals** (`§PARAM-REFUSE reason=…`):
+| reason | when |
+|---|---|
+| `path-not-editable` | not on the whitelist |
+| `target-crafted` | a `GEOM_INSERT`: use the type swap |
+| `value-out-of-range` | height / thickness ≤ 0; pitch outside the §2 range |
+| `opening-above-top` | the new height is below the top of an active cut or filling in the wall |
+| `thickness-fixed-cut` | a thickness change on a wall that has a cut WITHOUT `through:'host'` (a seeded or older box cut would stop going through). The user re-cuts, or the change is refused |
+| `layered-thickness` | the wall's type has layers: thickness = Σ layers, so edit a layer on the TYPE (§4) |
+
+**Witnesses — W-PARAM-EDIT** (`witness_param_edit.js`; issue: *"a placed wall's height cannot change: op rows are immutable
+and GEOM_SCALE on a solid is a no-op"*):
+- **P1:** wall h 3 → 3.2. Assert: 1 row; the mesh zmax − zmin = 3.2 (≤1e-6); its door's per-fid hash is unchanged; the hole
+  ray still passes. RED on main: the typed `z1.0667` `GEOM_SCALE` on the same wall leaves zmax unchanged
+  (`bonsai_kernel_worker.js:759`).
+- **P2:** thickness 0.2 → 0.3 on a wall with a W5 door. The hole still goes through (ray at the new faces).
+- **P3:** Ctrl+Z gives 3.0 per-fid identical to before; Ctrl+Y gives 3.2.
+- **P4:** export carries 3.2: the `IfcExtrudedAreaSolid.Depth` read back = 3.2.
+- **P5:** each refusal from a real gesture, 0 rows.
+- **P6 parity:** a param step + undo in W-FOLD-INCR-PARITY, against a cold-cache replay. RED control `PARAM_KEY_RED=1` (the
+  worker ignores the `:p` suffix) must FAIL (proves the oracle sees a stale cache key).
+- Cost: `§PARAM commit ms=t touched=n`.
+
+## §4 Types: "edit the type, every instance follows" as ONE row — `GEOM_TYPE`, `GEOM_TYPE_OVERRIDE`, `GEOM_RETYPE` · size M · order 4
+
+**User-visible (A5).** The palette (§5) lists types. Select an element: the panel names its type and the number of instances.
+- **"Edit type…"** changes a type value: a wall type's layer thickness or default height, a slab's thickness, a roof's pitch
+  default, and for a component type its mesh, chosen from another extracted type of the same class. Every instance without
+  its own override follows at once.
+- **"Change type"** on a selection moves those instances to another type.
+
+**What a type is (two kinds, one row type).**
+- `GEOM_TYPE {key, cls, kind, name, params, source}` is a DEFINITION row. It draws nothing: the fold skips it, as it skips
+  link rows (`bonsai_kernel.js:390`). `key` = the row id. `cls` = the IFC type class (IfcWallType / IfcSlabType / IfcRoofType /
+  IfcCoveringType / IfcDoorType / IfcWindowType).
+- **Drawn-element types** (`kind:'drawn'`): `params = {thickness?, layers?:[{material, thickness}], height?, pitchDeg?, …}`.
+  - When `layers` is present, thickness = Σ layers and cannot be set directly.
+  - `height` is a DEFAULT: in IFC and in Revit a wall's height belongs to the instance, so the type only proposes it.
+- **Component types** (`kind:'component'`): `params = {realGeomHash, bbox, openingBox?, ifc_class, psets?}`. Here the type IS
+  the realGeomHash family. An instance is a `GEOM_INSERT` whose `typeRef` names the type. Its mesh comes from the type unless
+  the instance row names its own `realGeomHash`, which is what the extracted seed rows do today.
+- `source` = where the type came from: `{model, type_guid, type_name}` for an extracted type (§5), or `{typed:true}` when the
+  user typed the values. A typed type is the user's own value, so it is not an invention.
+
+**Instance ↔ type link.**
+- The creating row carries `typeRef` (written once, immutable). `GEOM_RETYPE {parent: fid, typeRef}` changes it later; the
+  latest active row wins.
+- **Why not a `GEOM_LINK` kind:** links are RIDE relations (`relations.index()` feeds `rideClosure`, derived rides, delete-host).
+  A type does not move its instances, and adding a non-ride kind would make every ride reader filter by kind. Types get their
+  own index, `Bonsai.types.index()`: key → instances, fid → key. It is built from `typeRef` + `GEOM_RETYPE` rows and memoised
+  per (op array, cursor).
+- One source per question remains true: rides ask `relations`, types ask `types`.
+
+**The edit row.**
+- `GEOM_TYPE_OVERRIDE {parent: typeKey, path, value}` (`parent` = the type row, so deleting the type, refused below, would carry it).
+- Paths are the same whitelist as §3 for drawn types, plus `layers[i].thickness`. Component types allow `realGeomHash` (the
+  REPLACE verb at type level, §STRATEGY) and `name`.
+- `Bonsai.params.effective` (§3) folds type + overrides, so one owner serves both.
+- **Touch set = every instance of the type** (`types.index().instancesOf(key)`), each re-derived from its own rows. Drawn
+  instances take the worker path; their keys change through the `:p` digest. Component instances take the host path through
+  the same `foldInsert` with the new `realGeomHash`.
+- Fallback as §3.1 when the index cannot be read.
+
+**Memory.** Instances still hold their own vertex buffers today (§AUTHOR-FEASIBILITY (c): Terminal K=1000 copies = +844K
+vertices, ≈ +0.15 GB estimated at 0.17 GB / M vertices).
+- **Instancing is NOT required for the film.** Drawn walls are each a different solid (different length), so instancing
+  cannot share them, and a film model holds tens of component instances, not thousands.
+- A type swap re-folds K host-path inserts. The insert fold is measured at 0.1–0.25 s for ALL of Terminal's 35k, so K = 1,000
+  is inside budget [E].
+- Instancing / BatchedMesh for component instances is the perf lane's (`BROWSER_SCALE_GROWTH.md` §MODELLER-MEM;
+  SPEC_INCREMENTAL_FOLD §4 option C), with this spec's types index as its natural key. The walked fixtures' InstancedMesh
+  buckets (`modeller.html:1767`) are the in-house precedent.
+
+**IFC export.**
+- One `IfcWallType` / `IfcSlabType` / `IfcCoveringType` / `IfcRoofType` / `IfcDoorType` / `IfcWindowType` per USED type, with
+  Name = `name`.
+- An `IfcMaterialLayerSet` (+ `IfcMaterialLayerSetUsage` on each wall instance) when `layers` is present.
+- One `IfcRelDefinesByType` per type over its instances. This is the same relation the array writer already makes
+  (`bonsai_ifc.js:412-421`): one pattern, not a second.
+- An extracted type keeps its source `type_guid` as GlobalId when that GUID is not already in the file (the §M3B-CARRY reserve
+  rule, `bonsai_ifc.js:23-26`).
+
+**Undo:** one "Edit type" Enter = one `GEOM_TYPE_OVERRIDE` row = one Ctrl+Z, whatever K. "Change type" on N selected = N
+`GEOM_RETYPE` rows in ONE gesture.
+
+**Refusals** (`§TYPE-REFUSE reason=…`):
+| reason | when |
+|---|---|
+| `type-param-not-editable` | e.g. width / height of a crafted component type: its mesh is authored; swap the mesh instead |
+| `retype-class-mismatch` | a wall → a door type |
+| `swap-class-mismatch` | a component type's new realGeomHash is not an extracted mesh of the same IFC class |
+| `swap-no-real-mesh` | LOD400 or refuse |
+| `swap-opening-mismatch` | a door/window swap whose new opening box differs from the hole its instances' cuts carry. Refused, not silently re-cut. A re-cut-on-swap rule is a follow-up |
+| `type-in-use` | deleting a type that has instances |
+| plus every §3 refusal | on any affected instance; ONE refusing instance refuses the whole edit, named by fid |
+
+**Witnesses — W-TYPE-EDIT** (`witness_type_edit.js`; issue: *"there is no type entity: editing K instances writes K rows
+(1,000 at K=1,000), and nothing ties an instance to its type"*):
+- **T1 rows:** a type with K drawn walls (K = 4 / 40). One layer-thickness edit writes exactly 1 row. Every instance's
+  thickness = the new Σ layers (≤1e-6), from each mesh's thin extent along its own axis. Instances with their own `GEOM_PARAM`
+  on that path keep their value (precedence). RED/baseline on main: the nearest existing gesture (K inserts + one K-row move
+  gesture, §AUTHOR-FEASIBILITY (c)) writes K rows, recorded as the comparison.
+- **T2 component swap:** K doors of type D. Swap D's mesh to type D′ (same opening box). Assert: 1 row; every instance's
+  realGeomHash fold = D′ (vertex count + position hash = a fresh insert of D′ at that placement); no other fid changed.
+- **T3 undo:** one Ctrl+Z restores all K, per fid identical.
+- **T4 export:** the file has one IfcWallType with layer set, `IfcRelDefinesByType` relating exactly the K walls, and their
+  `IfcMaterialLayerSetUsage`; re-extracted thicknesses match.
+- **T5 parity:** type-edit + undo steps in W-FOLD-INCR-PARITY. RED control `TYPE_TOUCH_RED=1` (the touch set drops all
+  instances but the first) must FAIL.
+- **T6 cost:** `§TYPE-EDIT key=… instances=K touched=K ms=t`, for K = 4 / 40 / 400 on SampleCastle. This is a measurement:
+  recorded, not asserted.
+
+## §5 Palette filled from the user's own models · size M · order 5 (its extractor half runs in parallel from the start)
+
+**User-visible.** Open any IFC (the real Open path; residents too) → **"Add this model's types to my palette"**. The palette
+(a lazy panel) lists, by class: wall types (name, total thickness, layers), slab / roof / covering types, and door / window
+types (name, size, real mesh, instance count in the source).
+- Pick a wall / slab / roof type, then draw with it (§1, §2).
+- Pick a door / window type, then click a wall: insert-with-opening (#3929) with the type as the source.
+- The palette persists across models, offline.
+
+**Where the extracted type data lives today (read 2026-12-12) and what is missing:**
+| needed | today | missing |
+|---|---|---|
+| type name per occurrence | browser extractor `element_type (guid, type_name, source)`, **IfcDoor / IfcWindow only** (`ifc_extract_core.js:841-861`); Revit's `Family:Type:Id` in `elements_meta.element_name` (Duplex) | walls, slabs, roofs, coverings; the TYPE's own GlobalId and class |
+| type properties | `element_pset_common` / `element_pset_native`, type rows merged under the occurrence with `source='type'` (`:981-995`) | nothing: read per type through a representative occurrence |
+| layers + thickness | residents: `material_layers (layer_set_name, sequence, material_name, thickness_m)` + `rel_material_layer_set` in the ARC patches (`patches/*_ARC.db.sql`, read by `lod/lod_reader.js:19-34`) | **the browser extractor writes no layer table** (it reads layer sets for colour only, `:91-104`): a user's own IFC opened in the browser has no layers |
+| real meshes | `element_instances.geometry_hash` → `component_geometries` (browser) / `base_geometries` (residents) | nothing |
+| opening box for a door / window type | `rel_fills_host (opening_guid, host_guid, filling_guid, …)` + `element_world_bbox` of the opening (browser extractor `:1112-1113`) | nothing new: the type's `openingBox` = its first occurrence's opening box relative to the filling centre (extracted; occurrences whose boxes differ are counted and named in the palette entry) |
+| a wall type's default height | IFC types state none | the default = the source walls' common height when all occurrences of that type share one (bbox z, ≤1e-3 m), labelled "from N walls"; otherwise no default, and the tool asks for a typed height (never a guessed number) |
+
+**Extractor additions (additive tables; browser `ifc_extract_core.js` + residents via the patch + self-heal loader, per the
+DB-CHANGES rule):**
+1. `element_type_def (type_guid PK, type_class, occurrence_class, name, predefined_type, layer_set_name, source)` and
+   `element_type.type_guid` (a new column; old DBs: NULL), for EVERY occurrence class with an `IfcRelDefinesByType`.
+2. `material_layers` + `rel_material_layer_set` in the browser extractor, the same schema the residents' patches use, so
+   `lod_reader` and the palette read ONE shape.
+- Residents' `element_type_def` rows ship as `modeller/patches/<db>.sql`, generated by a script, applied by the existing
+  `_applyPendingPatch` loader. No binary DB commits.
+
+**Palette store and model rows.**
+- The palette is IndexedDB store `palette`, keyed by a content hash of the type (class + name + layers / realGeomHash).
+- An entry carries what a `GEOM_TYPE` row needs, plus the mesh bytes for component types (the `realGeometryEntry` shape,
+  `bonsai_library.js`, §6.2 item 4), so it works with the source model closed and offline.
+- The FIRST use of an entry in a model writes one `GEOM_TYPE` row (`source.model`, `type_guid`) and registers the mesh. The
+  model's log is then self-contained: a Native .db export carries the mesh as `geom_assets` (§6.2 item 4 of
+  SPEC_INCREMENTAL_FOLD, already built).
+
+**Door from a type (one planner, not two).** `planInsertWithOpening` takes a SOURCE record
+`{params, fillingBox, openingBox, cls}` instead of reading a source fid itself. Its existing caller builds that record from a
+scene instance and its tied cut (today's checks: `source-no-opening`, `source-no-real-mesh`, …). The palette builds it from
+the type entry. Every target rule (`target-not-wall`, `off-wall`, `overlaps-opening`, …) stays in the one function. The gesture
+writes `GEOM_TYPE` (first use) + `GEOM_INSERT {typeRef}` + `GEOM_CUT {through:'host'}` + `GEOM_LINK` in one gid.
+
+**Lazy (BROWSER_BOOT_WEIGHT rule 4).** The palette panel, `WallGeom`, `RoofGeom` and the Wall / Floor / Roof tool UI are one lazy
+module. It loads on the first click of the Wall / Floor / Ceiling / Roof / Palette button, through a copy of an existing loader
+(`dxf_import_ui.js`), stays in `sw.js` `PRECACHE_ASSETS` with `CACHE_VERSION` bumped, and logs `§DESIGNER loaded on first use`.
+- The worker's `applyFeature` branches for GEOM_WALL / SLAB / ROOF live in the worker, which already loads on first geometry use.
+- W-BOOT-WEIGHT gains the module as "absent until first use", with its falsifier (a restored tag must fail).
+
+**Refusals** (`§PALETTE-REFUSE reason=…`):
+| reason | when |
+|---|---|
+| `no-types-in-model` | none of the 3 sources states a type: says so, adds nothing |
+| `entry-no-real-mesh` | a door / window type whose mesh is not extracted |
+| `entry-no-opening` | a door / window type with no `rel_fills_host` occurrence: it can be placed free, not into a wall |
+| `layers-absent` | a wall type with no layer set and no single stated thickness: listed but greyed; drawing with it asks for a typed thickness |
+
+**Witnesses — W-PALETTE** (`witness_palette.js`; issue: *"a user's own IFC gives us its elements but not its types, so nothing
+can be drawn or placed BY TYPE"*):
+- **Q1 extract:** the browser extractor on `IFC/Duplex_ARC.ifc` and `IFC/SampleHouse_ARC.ifc` (in the repo). Assert:
+  `element_type_def` rows = the file's `IfcRelDefinesByType` relating types, counted by web-ifc in the witness;
+  `material_layers` rows = the file's `IfcMaterialLayer` count. RED on main: 0 wall-type rows, no layer table.
+- **Q2 entries:** after "Add types", the palette entry count per class equals the Q1 counts; each door / window entry has a
+  registered mesh (vertex count > 0) and an opening box.
+- **Q3 offline:** close the model, cut the network (W-DXF-AIRGAP pattern), open an empty model, draw a wall with a palette type:
+  the wall's thickness = Σ layers of the source type (≤1e-6).
+- **Q4 door from type:** place a palette door into a §1 wall. Assert: 4 rows in one gid (TYPE + INSERT + CUT + LINK); the hole goes
+  through; the realGeomHash fold = the source mesh (position hash).
+- **Q5 lazy:** the module is absent after page open and present after the first Wall click (W-BOOT-WEIGHT row).
+
+## §6 Film claim list — what the film may say, and what it must NOT
+
+**The chain witness — W-DESIGNER-CHAIN** (`witness_designer_chain.js`). One real-user run, the film's own script, with no
+step faked. Every claim below is one of its `§DP-*` lines. Numbers are filled at build time from the log; none are quoted
+before they exist.
+1. Open the user's IFC, then "Add types".
+2. New empty model; draw 4 walls (closed chain) with a palette wall type.
+3. Place a palette door into one wall.
+4. Floor by "pick walls"; hip roof on the same chain.
+5. Change one wall's height.
+6. Edit the wall type's layer thickness.
+7. Undo the type edit, then redo it.
+8. Export IFC; re-open it in a fresh page; count classes and types.
+9. Run steps 2–8 again with the network cut.
+
+**Claims the film may say (each tied to its proof):**
+| # | sentence | proved by |
+|---|---|---|
+| F1 | "Draw walls by line, by rectangle or by arc." | W-WALL-DRAW W1–W3 |
+| F2 | "Put a door of a chosen type into a wall at the point you click; the hole is cut with it." | W-PALETTE Q4, W-WALL-DRAW W5 |
+| F3 | "Floors, ceilings and roofs leave the file as what they are: IfcSlab, IfcCovering, IfcRoof." | W-CLASSED-OPS C1 |
+| F4 | "A pitched roof from its outline and one pitch." | W-CLASSED-OPS C3 |
+| F5 | "Change a wall's height after placing it; its doors stay in their holes." | W-PARAM-EDIT P1–P2 |
+| F6 | "Edit the type once and every wall of that type follows: one change in the history, one undo." | W-TYPE-EDIT T1, T3 |
+| F7 | "The types come from your own models: their layers, sizes and real door meshes." | W-PALETTE Q1–Q2 |
+| F8 | "In a browser tab, offline." | W-DESIGNER-CHAIN step 9, W-PALETTE Q3 |
+| F9 | "Each step lands in N ms." N = the chain's own `§DP-*` wall times on the named machine and building, stated with the building size. For Terminal-size models only after gate (a) is met (MODELLER_MASTER item 5) | W-DESIGNER-CHAIN, W-FOLD-INCR-COST |
+| F10 | "Every change is a signed row in a replayable history." | A8 parity; W-BONSAI-SIGNED, W-GESTURE-UNDO |
+| F11 | "The file it writes opens elsewhere as walls, slabs, roofs and types." Say "opens": the export re-opened by OUR extractor plus `ifctester` / IfcOpenShell at dev time, as W-IDS does. Never claim "editable as native walls in Revit" | W-DESIGNER-CHAIN step 8 |
+
+**The film must NOT claim:**
+- curtain walls, stairs, railings;
+- families with constraints, or "parametric families" (A6: their claim, and not ours);
+- wall joins beyond one drawn chain, T-joins, or joins that survive moving a wall;
+- non-convex roofs;
+- doors into curved walls;
+- sheets / drawing sets as a Designer feature (D1 is out of scope);
+- Revit / Rhino plug-ins or live two-way sync (A9);
+- 100k+ element models, or any speed on a model larger than the one measured;
+- AI generating components (A11: no AI inside);
+- copy / paste of drawn walls (the clipboard copies inserts only, `clipboard.js:26`);
+- "the same as Revit / Designer" for anything not in F1–F11.
+These are listed so the narration script (FILM_NARRATION.md PLAYBOOK) is checked against them line by line.
+
+## §7 Order, sizes, parallel lanes
+| step | section | size | depends on | can run in parallel with |
+|---|---|---|---|---|
+| 1 | §1 GEOM_WALL + `WallGeom` + export with Axis / arc profile + copy-into-wall on drawn walls (+ X0 / J0 measurements) | M | — | §5 extractor half |
+| 2 | §3 GEOM_PARAM + `Bonsai.params.effective` + `:p` key + `through:'host'` cuts | S–M | 1 | §2 |
+| 3 | §2 GEOM_SLAB + GEOM_ROOF + `RoofGeom` + classed export | M | 1 (shares the leaf export writer) | §3 |
+| 4 | §4 types: GEOM_TYPE / _OVERRIDE / RETYPE + `Bonsai.types` + IFC types / layer sets | M | 2 | §5 palette store / UI |
+| 5a | §5 extractor half: `element_type_def`, `type_guid`, layer tables in the browser extractor, resident patches | S–M | — | 1–4 (touches only `ifc_extract_core.js` + patches) |
+| 5b | §5 palette store + panel + door-from-type planner input | M | 4, 5a | — |
+| 6 | §6 W-DESIGNER-CHAIN + claim check | S–M | 1–5 | — |
+- **Shared conflict files:** `modeller.html`, `bonsai_kernel.js`, `bonsai_oplog.js`, `bonsai_kernel_worker.js`, `bonsai_ifc.js`,
+  `sw.js` (`CACHE_VERSION`). Two builders at once at most: one on 1→2→4, one on 5a then 3. Every PR merges `origin/main`
+  before its witnesses run. Browser witnesses run under the one browser lock.
+- **Every step lands with:** its witness, RED-first where §1–§5 name a control; W-FOLD-INCR-PARITY extended and green; and
+  re-runs of W-LINK-RIDE, W-LINK-ROWS, W-DELETE-HOST, W-RELOAD-FOLD, W-E2E-INSERT-OPENING, W-CLIPBOARD and W-BOOT-WEIGHT.
+- **Out of this spec (the film's other gates):** (a) Terminal edit ≤ ~0.2 s and (b) lazy-load moves 2–3, in MODELLER_MASTER
+  item 5.
+
+## §8 Owner questions (only what the code and conventions cannot answer)
+1. **Does gate (c) amend §STRATEGY-ASSEMBLE-HANDOFF?** Its out-of-scope line names "from-scratch wall drawing, type/family
+   editing", and it calls the Sketch tool a lifebelt whose objects are declared placeholders. This spec makes drawn walls,
+   slabs and roofs first-class elements (a real IFC class, not `placeholder:true`), with types extracted from the user's
+   models. Proposed amendment: "Drawing is in scope when it draws WITH a type taken from an authored model, or with values
+   the user typed. The lifebelt sketch (GEOM_EXTRUDE_POLY) stays a placeholder." Yes, or film-only?

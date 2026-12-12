@@ -144,6 +144,7 @@ each edit burst, debounced; not measured for frame drops). Nothing of F-INCR, F0
 |---|---|---|
 | GEOM_INSERT | itself | `id` |
 | GEOM_EXTRUDE, _EXTRUDE_POLY, _SWEEP, _LOFT, _REVOLVE, _OPENING | itself | `id` |
+| GEOM_WALL (SPEC_DESIGNER_PARITY.md §1, 2026-12-12) | itself; a worker solid (its footprint is resolved host-side by `wall_geom.js` and sent with the row, `Bonsai._resolveWall`), so the worker re-folds, op_hash-cached | `id` (`_touchHost` + `_WORKER_OPS`) |
 | GEOM_MOVE, _ROTATE, _SCALE | its parent | `P.parent` |
 | GEOM_CUT, _FILLET, _SHELL, _OFFSET, _FILLET_VARIABLE, _CHAMFER_DIST_ANGLE, _DRAFT | its parent, **and the parent changes render path** (a cut insert is promoted to a worker solid, `_computeSeeds`) | `P.parent` |
 | GEOM_CUT_MOVE, _CUT_RESIZE | the parent of the cut it names | `P.cutId` → that row's `P.parent` |

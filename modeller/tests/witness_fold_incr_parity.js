@@ -30,6 +30,10 @@
  *   (window.__linkTouchDrop) → the derived step's P MUST fail (only judged when that step folds incrementally).
  * §7 DELETE-HOST (kind 'd'): delete that host (its fillings + holes + the linked pick go with it, one row set) and the undo of exactly
  *   those rows — each compared with the cold replay.
+ * §WALL W7 (prompts/SPEC_DESIGNER_PARITY.md §1, kind 'wall'): draw a 3-wall chain (one GEOM_WALL gesture, mitred), undo it, redo it (id-targeted),
+ *   a door copied into the first drawn wall (GEOM_INSERT + GEOM_CUT {through:'host'} + GEOM_LINK, the copy-into-wall planner's own rows), the drawn
+ *   wall moved with its door (ride:'derived'), and that move undone — each compared with the cold replay. A wall step whose incremental fold says
+ *   touched=0 is INCONCLUSIVE (it judged nothing), never PASS.
  * Not covered (said, not hidden): GEOM_GRID_MOVE (its commands need a real grid gesture).
  * Run: BLDG=SampleCastle|Terminal|Duplex node modeller/tests/witness_fold_incr_parity.js
  */
@@ -122,6 +126,21 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
   W.push(['leaf extrude + cut on it', `const r = await O.commit({ op_type: 'GEOM_EXTRUDE_POLY', parameters: { profile: { points: [[0, -60], [4, -60], [4, -59.8], [0, -59.8]] }, depth: 3 } }, {}); await O.commit({ op_type: 'GEOM_CUT', parameters: { parent: r.id != null ? r.id : O._geomOps().slice(-1)[0].id, void: { c1: [1, -61, 1], c2: [2, -58, 2] } } }, {})`]);
   W.push(['undo the leaf cut', `await O.undo()`]);
   W.forEach(w => steps.push([w[0], w[1], w[2] || 'w']));
+  // §WALL W7 steps (kind 'wall'): far from the building (y = -70), so nothing else is touched; undo/redo id-targeted (setUndone)
+  {
+    const door = pick.slide ? pick.slide.door : null;
+    steps.push(['draw a 3-wall chain', `const WG = await window.Bonsai.wallGeom(); const c = WG.chain([[0, -70], [6, -70], [6, -66], [2, -66]], { thickness: 0.2, height: 3 }); if (!c.ok) throw new Error('chain refused ' + c.reason); const r = await O.commitGesture(c.rows.map(P => ({ op_type: 'GEOM_WALL', params: P }))); window.__wallIds = r.ids`, 'wall']);
+    steps.push(['undo the wall chain', `await O.setUndone(window.__wallIds, true)`, 'wall']);
+    steps.push(['redo the wall chain', `await O.setUndone(window.__wallIds, false)`, 'wall']);
+    if (door != null) {
+      steps.push(['door ' + door + ' copied into the drawn wall', `const w = window.__wallIds[0], db = await O._ensureDb(), nid = Number(db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops')[0].values[0][0]) + 1;
+        const p = window.Bonsai.itemdrag.planInsertWithOpeningAt(${door}, w, [3, -70, 1], nid); if (!p.ok) throw new Error('plan refused ' + p.refusal.kind + ' ' + p.refusal.why);
+        const lk = window.Bonsai.relations.linkOp(nid, w, 'fills-opening', nid + 1, { childNew: true }); if (!lk.ok) throw new Error('link refused ' + lk.why);
+        const r = await O.commitGesture(p.ops.concat([lk.op])); if (r.ids[0] !== nid) throw new Error('ids ' + r.ids + ' != ' + nid); window.__wallDoor = r.ids`, 'wall']);
+      steps.push(['move the drawn wall with its door', `await O.commit({ op_type: 'GEOM_MOVE', parameters: { parent: window.__wallIds[0], dx: 0, dy: -0.5, dz: 0, ride: 'derived' } }, {}); window.__wallMv = O._geomOps().slice(-1)[0].id`, 'wall']);
+      steps.push(['undo the wall move', `await O.setUndone([window.__wallMv], true)`, 'wall']);
+    } else console.log('  ⚠ INCONCLUSIVE wall door steps: no door with a tied cut on ' + BLDG);
+  }
   // §LINK-RIDE steps (kind 'l', SPEC_INCREMENTAL_FOLD.md §5.4/§5.6 step 2): a ride:'derived' host move (1 row, riders follow on screen), its
   // undo/redo, and the OLD shape of the same move (host row + one induced rider row per rider, what main writes) — both must equal the replay.
   if (pick.link) {
@@ -163,7 +182,8 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     console.log('§W-FOLD-INCR step=' + i + ' "' + name + '" wallMs=' + Math.round(r.wall) + ' fids=' + r.fids + ' differ=' + r.ndiff + (r.ndiff ? ' e.g. ' + JSON.stringify(r.diff) : '') + ' | ' + (incLine || fb || 'no §FOLD-INCR line'));
     { const dl = r.lines.find(l => /§FOLD-INCR-W delete-host/.test(l)); if (dl) console.log('  ' + dl); }
     t.assert('P' + i + ' PARITY ' + name, r.ndiff === 0 && r.fids > 0, r.ndiff + ' of ' + r.fids + ' fids differ from the full replay');
-    if (incLine) t.assert('I' + i + ' INCR ' + name, (kind && kind !== 'l' && kind !== 'd') ? / worker=1 /.test(incLine) : true, incLine.replace(/^.*§FOLD-INCR /, ''));
+    if (incLine && kind === 'wall' && / touched=0 /.test(incLine)) { console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': the incremental fold touched nothing'); t.assert('I' + i + ' INCR ' + name + ' INCONCLUSIVE (touched=0)', false, incLine.replace(/^.*§FOLD-INCR /, '')); }
+    else if (incLine) t.assert('I' + i + ' INCR ' + name, (kind && kind !== 'l' && kind !== 'd') ? / worker=1 /.test(incLine) : true, incLine.replace(/^.*§FOLD-INCR /, ''));
     else console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': no incremental fold (' + (fb ? fb.replace(/^.*REASON=|^.*reason=/, 'reason=') : 'no line') + ') — P' + i + ' compared full vs full');
     if (kind === 'slide') {
       const rg = incLine && incLine.match(/regen\[rebuilt=(\d+) hits=(\d+) tess=(\d+) tessHits=(\d+) seedBuilt=(\d+) seedHits=(\d+)\]/);
