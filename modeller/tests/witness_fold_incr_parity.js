@@ -34,6 +34,8 @@
  *   a door copied into the first drawn wall (GEOM_INSERT + GEOM_CUT {through:'host'} + GEOM_LINK, the copy-into-wall planner's own rows), the drawn
  *   wall moved with its door (ride:'derived'), and that move undone — each compared with the cold replay. A wall step whose incremental fold says
  *   touched=0 is INCONCLUSIVE (it judged nothing), never PASS.
+ * §SLAB/§ROOF C5 (prompts/SPEC_DESIGNER_PARITY.md §2, kind 'slab'): draw a floor (GEOM_SLAB), a hip roof (GEOM_ROOF), undo the roof, redo it (id-targeted),
+ *   delete the floor (deleteFeature) and undo that delete — each compared with the cold replay; touched=0 is INCONCLUSIVE, never PASS.
  * §PARAM P6 (prompts/SPEC_DESIGNER_PARITY.md §3, kind 'param'): GEOM_PARAM height 3 → 3.2 on the drawn wall that holds the door, its undo, its redo,
  *   thickness 0.2 → 0.3 (the door's through-host hole follows the new faces), then delete-host of that edited wall and its undo — each compared with the
  *   cold replay. RED control 4: PARAM_KEY_RED=1 makes the worker ignore the ':p' key suffix (window.__paramKeyDrop) → the param steps' P MUST fail.
@@ -174,6 +176,17 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     steps.push(['retype one wall to the 2nd type', `const r = await O.commitGesture([{ op_type: 'GEOM_RETYPE', params: { parent: window.__tyW[1], typeRef: window.__tyK[1] } }]); window.__tyR = r.ids`, 'type']);
     steps.push(['undo the retype', `await O.setUndone(window.__tyR, true)`, 'type']);
   }
+  // §SLAB/§ROOF C5 steps (kind 'slab'): far from the building and from §TYPE T5's walls (y = -88…-84), the rows the Slab / Roof tools write (roof_geom.js checks them first)
+  {
+    const slab = { boundary: { points: [[0, -88], [6, -88], [6, -84], [0, -84]] }, thickness: 0.2, base: { z: 0 }, kind: 'floor', ifc_class: 'IfcSlab', predefined_type: 'FLOOR' };
+    const roof = { footprint: { points: [[0, -88], [6, -88], [6, -84], [0, -84]] }, pitchDeg: 30, gable: [], overhang: 0.2, thickness: 0.2, base: { z: 3 }, ifc_class: 'IfcRoof', predefined_type: 'HIP_ROOF' };
+    steps.push(['draw a floor slab', `await window.Bonsai.wallGeom(); const b = window.RoofGeom.checkSlab(${JSON.stringify(slab)}); if (b) throw new Error('slab refused ' + b.reason); const r = await O.commitGesture([{ op_type: 'GEOM_SLAB', params: ${JSON.stringify(slab)} }]); window.__slabId = r.ids[0]`, 'slab']);
+    steps.push(['draw a hip roof', `const b = window.RoofGeom.checkRoof(${JSON.stringify(roof)}); if (b) throw new Error('roof refused ' + b.reason); const r = await O.commitGesture([{ op_type: 'GEOM_ROOF', params: ${JSON.stringify(roof)} }]); window.__roofId = r.ids[0]`, 'slab']);
+    steps.push(['undo the roof', `await O.setUndone([window.__roofId], true)`, 'slab']);
+    steps.push(['redo the roof', `await O.setUndone([window.__roofId], false)`, 'slab']);
+    steps.push(['delete the floor slab', `const r = await O.deleteFeature(window.__slabId); window.__slabDel = r.deleted`, 'slab']);
+    steps.push(['undo the slab delete', `await O.setUndone(window.__slabDel, false)`, 'slab']);
+  }
   // §LINK-RIDE steps (kind 'l', SPEC_INCREMENTAL_FOLD.md §5.4/§5.6 step 2): a ride:'derived' host move (1 row, riders follow on screen), its
   // undo/redo, and the OLD shape of the same move (host row + one induced rider row per rider, what main writes) — both must equal the replay.
   if (pick.link) {
@@ -218,7 +231,7 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     console.log('§W-FOLD-INCR step=' + i + ' "' + name + '" wallMs=' + Math.round(r.wall) + ' fids=' + r.fids + ' differ=' + r.ndiff + (r.ndiff ? ' e.g. ' + JSON.stringify(r.diff) : '') + ' | ' + (incLine || fb || 'no §FOLD-INCR line'));
     { const dl = r.lines.find(l => /§FOLD-INCR-W delete-host/.test(l)); if (dl) console.log('  ' + dl); }
     t.assert('P' + i + ' PARITY ' + name, r.ndiff === 0 && r.fids > 0, r.ndiff + ' of ' + r.fids + ' fids differ from the full replay');
-    if (incLine && (kind === 'wall' || kind === 'type') && / touched=0 /.test(incLine)) { console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': the incremental fold touched nothing'); t.assert('I' + i + ' INCR ' + name + ' INCONCLUSIVE (touched=0)', false, incLine.replace(/^.*§FOLD-INCR /, '')); }
+    if (incLine && (kind === 'wall' || kind === 'slab' || kind === 'type') && / touched=0 /.test(incLine)) { console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': the incremental fold touched nothing'); t.assert('I' + i + ' INCR ' + name + ' INCONCLUSIVE (touched=0)', false, incLine.replace(/^.*§FOLD-INCR /, '')); }
     else if (incLine) t.assert('I' + i + ' INCR ' + name, (kind && kind !== 'l' && kind !== 'd') ? / worker=1 /.test(incLine) : true, incLine.replace(/^.*§FOLD-INCR /, ''));
     else console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': no incremental fold (' + (fb ? fb.replace(/^.*REASON=|^.*reason=/, 'reason=') : 'no line') + ') — P' + i + ' compared full vs full');
     if (kind === 'slide') {

@@ -122,10 +122,12 @@
       // §WALL-XF (prompts/SPEC_DESIGNER_PARITY.md §1 IFC export, X0): the placement the fold applied to each worker solid (moves / rotations after
       // its row) and each cut's host placement at the cut, read from the worker's own fold (Bonsai.queryFeatures) — never re-derived here.
       // A solid with no entry was never moved: it is written exactly as before. A query that fails is logged and the rows are written raw (as before).
-      const _ownOps = ops, _xfFids = _ownOps.filter(o => o.op_type === 'GEOM_WALL' || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_INSERT').map(o => o.id);
+      // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2): a drawn floor / ceiling / roof is placed the same way (its ring / faces from roof_geom.js)
+      const _drawn = (t) => t === 'GEOM_WALL' || t === 'GEOM_SLAB' || t === 'GEOM_ROOF';
+      const _ownOps = ops, _xfFids = _ownOps.filter(o => _drawn(o.op_type) || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_INSERT').map(o => o.id);
       let _XF = {}, _CUTAT = {}, _xfWhy = null;
-      if (_ownOps.some(o => o.op_type === 'GEOM_WALL')) await window.Bonsai.wallGeom();
-      if (_ownOps.some(o => o.op_type === 'GEOM_WALL' || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_CUT') && window.Bonsai.queryFeatures) {
+      if (_ownOps.some(o => _drawn(o.op_type))) await window.Bonsai.wallGeom();
+      if (_ownOps.some(o => _drawn(o.op_type) || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_CUT') && window.Bonsai.queryFeatures) {
         try { const q = await window.Bonsai.queryFeatures(_xfFids.filter(f => _ownOps.some(o => o.id === f && o.op_type !== 'GEOM_INSERT')), { xf: true }, _ownOps); _XF = q.xf || {}; _CUTAT = q.cutAt || {}; }
         catch (e) { _xfWhy = String((e && e.message) || e); console.warn(TAG + ' §WALL-XF query failed (' + _xfWhy + ') — solids and openings are written at their rows\' raw coordinates'); }
       }
@@ -244,6 +246,39 @@
         if (_isMoved(x)) wallStat.moved++;
         const e = api.CreateIfcEntity(mID, T.IFCWALL, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label('Wall ' + op.id), null, null, xfPlacement(x, z0), pds, null, PDT);
         api.WriteLine(mID, e); contain(e, T.IFCWALL);
+        return e;
+      };
+
+      // §SLAB (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): GEOM_SLAB → IfcSlab FLOOR / ROOF or IfcCovering CEILING, its ring (roof_geom.js slab(), the
+      // fold's own) as an IfcArbitraryClosedProfileDef extruded by the thickness, placed at its z0 (+ the §WALL-XF placement the fold applied).
+      // §ROOF: GEOM_ROOF → IfcRoof with its own Body: roof_geom.js roof()'s planar faces, triangulated (exact: they are planar), written by the one
+      // tessellation writer (triFaceSet), PredefinedType from the edge marks. No IfcSlab-ROOF decomposition under it (spec §2, decided).
+      const slabStat = { floor: 0, ceiling: 0, flatroof: 0, roof: 0, moved: 0, tess: 0 }, slabCls = {};
+      const _PDT = { IFCSLAB: 'IfcSlabTypeEnum', IFCCOVERING: 'IfcCoveringTypeEnum', IFCROOF: 'IfcRoofTypeEnum' };
+      const drawnProduct = (op) => {
+        const P = op.parameters, RG = window.RoofGeom, x = _XF[String(op.id)], roofOp = op.op_type === 'GEOM_ROOF';
+        const cls = roofOp ? 'IfcRoof' : (P.ifc_class || (RG.KINDS[P.kind] || {}).ifc_class || 'IfcSlab'), ent = String(cls).toUpperCase();
+        const pdt = roofOp ? RG.predefinedType(P.footprint.points.length, P.gable) : (P.predefined_type || (RG.KINDS[P.kind] || {}).predefined_type || 'NOTDEFINED');
+        const PDT = enumOf(_PDT[ent], pdt), name = (roofOp ? 'Roof ' : ({ floor: 'Floor ', ceiling: 'Ceiling ', flatroof: 'Roof ' })[P.kind] || 'Slab ') + op.id;
+        let rep, pl;
+        if (x && x.nonRigid) {   // a GRID SCALE stretched it: its folded triangles, said (as §WALL-EXPORT)
+          const mesh = _meshByFid.get(op.id), fs = mesh ? triFaceSet(mesh) : null; if (!fs) return null;
+          slabStat.tess++; console.log(TAG + ' §SLAB-EXPORT fid=' + op.id + ' tessellated reason=non-rigid-edit');
+          rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]); pl = worldPl;
+        } else if (roofOp) {
+          const r = RG.roof(P), fs = triFaceSet(_arrMesh(r.tris.positions, r.tris.indices)); if (!fs) return null;
+          rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]); pl = xfPlacement(x, 0);
+        } else {
+          const sb = RG.slab(P), cp = sb.ring.map(pt2); cp.push(cp[0]);
+          const prof = api.CreateIfcEntity(mID, T.IFCARBITRARYCLOSEDPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label(name.split(' ')[0]), api.CreateIfcEntity(mID, T.IFCPOLYLINE, cp));
+          const solid = api.CreateIfcEntity(mID, T.IFCEXTRUDEDAREASOLID, prof, place3([0, 0, 0]), z3(), plm(sb.z1 - sb.z0));
+          rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [solid]); pl = xfPlacement(x, sb.z0);
+        }
+        if (_isMoved(x)) slabStat.moved++;
+        slabStat[roofOp ? 'roof' : P.kind] = (slabStat[roofOp ? 'roof' : P.kind] || 0) + 1; slabCls[cls + ' ' + pdt] = (slabCls[cls + ' ' + pdt] || 0) + 1;
+        const pds = api.CreateIfcEntity(mID, T.IFCPRODUCTDEFINITIONSHAPE, null, null, [rep]);
+        const e = api.CreateIfcEntity(mID, T[ent], api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label(name), null, null, pl, pds, null, PDT);
+        api.WriteLine(mID, e); contain(e, T[ent]);
         return e;
       };
 
@@ -398,7 +433,11 @@
           seeded++;
           continue;
         }
-        if (op.op_type === 'GEOM_WALL') {
+        if (op.op_type === 'GEOM_SLAB' || op.op_type === 'GEOM_ROOF') {   // §SLAB/§ROOF: a product a cut can void (productByFeature), not a wall
+          const pe = drawnProduct(op);
+          if (pe) productByFeature.set(op.id, pe);
+          else console.log(TAG + ' §SLAB-EXPORT fid=' + op.id + ' skipped reason=no-folded-mesh (non-rigid edit and nothing on screen to write)');
+        } else if (op.op_type === 'GEOM_WALL') {
           const wall = wallProduct(op);
           if (wall) { wallByFeature.set(op.id, wall); walls++; }
           else console.log(TAG + ' §WALL-EXPORT fid=' + op.id + ' skipped reason=no-folded-mesh (non-rigid edit and nothing on screen to write)');
@@ -603,6 +642,8 @@
         console.log(TAG + ' §WALL-ARC indexed-poly-curves=' + polyPatch.length + ' segments-written=' + patched);
       }
       if (wallStat.line || wallStat.arc || wallStat.tess) console.log(TAG + ' §WALL-EXPORT walls line=' + wallStat.line + ' arc=' + wallStat.arc + ' moved=' + wallStat.moved + ' tessellated=' + wallStat.tess + ' (Axis + SweptSolid Body each)');
+      if (slabStat.floor || slabStat.ceiling || slabStat.flatroof || slabStat.roof || slabStat.tess) console.log(TAG + ' §SLAB-EXPORT floor=' + slabStat.floor + ' ceiling=' + slabStat.ceiling +
+        ' flatroof=' + slabStat.flatroof + ' roof=' + slabStat.roof + ' moved=' + slabStat.moved + ' tessellated=' + slabStat.tess + ' classes=' + JSON.stringify(slabCls));
       console.log(TAG + ' §WALL-XF placed sketchSolidsMoved=' + xfStat.polyMoved + ' sketchSolidsTessellated=' + xfStat.polyTess + ' openingsMoved=' + xfStat.openingsMoved + ' openingsNonRigid=' + xfStat.openingsNonRigid + (_xfWhy ? ' QUERY-FAILED=' + _xfWhy : ''));
       console.log(TAG + ' build walls=' + walls + ' openings=' + openings + ' rels=' + rels + ' arrays=' + arrays + ' arrayMembers=' + arrayMembers + ' bytes=' + bytes.length);
       // §IFC-SEED — the seeded half, with its refusals NAMED. seedNoMesh > 0 means real elements were
@@ -610,7 +651,7 @@
       if (carried) console.log(TAG + ' §M3B-BUILD carriedInserts=' + carriedIns + ' carriedCuts=' + carriedCuts + ' (no host product: ' + carriedCutNoHost + ') derivedSkeletonSkipped=' + derivedSkipped + ' skipDerivedClasses=' + JSON.stringify([...(carried.skipDerivedClasses || [])]));
       console.log(TAG + ' §IFC-SEED seeded=' + seeded + ' tris=' + seedTris + ' anchorsExcluded=' + seedAnchors +
         ' noMeshSkipped=' + seedNoMesh + ' proxyTyped=' + seedProxy + ' typed=' + seedTyped + ' coloured=' + seedColoured + ' glass=' + seedGlass + ' psets=' + seedPsets + ' byClass=' + JSON.stringify(seedByClass));
-      return { bytes, walls, openings, rels, arrays, arrayMembers, firstWall, firstArray,
+      return { bytes, walls, openings, rels, arrays, arrayMembers, firstWall, firstArray, slabs: slabCls,
                seeded, seedTris, seedAnchors, seedNoMesh, seedProxy, seedTyped, seedColoured, seedPsets, seedByClass, walkSets: wsN, walkFixtures, walkProvisional, srcShape: _src ? srcStat : null };
     },
 
