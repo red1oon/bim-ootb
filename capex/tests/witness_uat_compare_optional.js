@@ -26,6 +26,11 @@ let judged = 0, fails = 0; const ck = (n, ok, i) => { judged++; if (!ok) fails++
   ck('O1 tester skipped the optional Accept all (no building_type) -> PASS', o1.verdict === 'PASS', { verdict: o1.verdict, tables: o1.tables });
   const m2 = Object.assign({}, META); delete m2.building_name; const o2 = v(make(Object.assign(m2, { building_type: 'General' }), ELS), ref);
   ck('O2 tester missing building_name (a different row) -> FAIL', o2.verdict === 'FAIL', { verdict: o2.verdict, tables: o2.tables });
+  // §91 (bim-ootb prompts/PDF2BIM_VECTOR_PROBE.md): a newer Viewer export writes a table the pack's reference does not have (element_predefined_type, DXF2BIM §L66)
+  { const plus = make(Object.assign({}, META, { building_type: 'General' }), ELS); plus.tables.element_predefined_type = 3; const o6 = v(plus, ref);
+    ck('O6 tester DB with one table the reference lacks -> PASS, the table listed as newer', o6.verdict === 'PASS' && (o6.newer || []).some(t => t.table === 'element_predefined_type'), { verdict: o6.verdict, newer: o6.newer, tables: o6.tables });
+    const minus = make(Object.assign({}, META, { building_type: 'General' }), ELS); const ref2 = JSON.parse(JSON.stringify(ref)); ref2.tables.element_predefined_type = 3; const o7 = v(minus, ref2);
+    ck('O7 tester DB missing a table the reference holds -> FAIL (no blanket skip)', o7.verdict === 'FAIL', { verdict: o7.verdict, tables: o7.tables }); }
   const e3 = ELS.map(e => e.slice()); e3[1] = ['g2', 'IfcBeam', 'Steel', [0, 6.01, 0, 0.2, 3, 3.3]]; const o3 = v(make(Object.assign({}, META), e3), ref);
   ck('O3 one element 10 mm longer -> FAIL', o3.verdict === 'FAIL', { verdict: o3.verdict, onlyYours: o3.onlyYours.length });
   const o4 = v(make(Object.assign({}, META, { building_type: 'General' }), ELS), ref);

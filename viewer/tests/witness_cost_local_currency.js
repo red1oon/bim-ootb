@@ -34,7 +34,10 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); res.end(buf);
 });
 const pack = name => JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer', 'rates', name + '.json'), 'utf8')).meta || {};
-const EXACT = '355097.97658', grp = n => Math.round(n).toLocaleString('en-US');
+const EXACT = '355097.97658', grp = n => Math.round(n).toLocaleString('en-US');   // R's INPUT amount only (the rule is tested on a fixed figure)
+// §91 (bim-ootb prompts/PDF2BIM_VECTOR_PROBE.md): K and V judge the figure the PACK's own manifest states (B3.1), not a literal: the literal 355,097.98 went stale with the
+//   2026-11-24 footing ruling (today's Shed = 361,437.82, the 2026-11-24 pack's line), so K1 failed on main and V could never pass on a current database
+const MAN_FIG = () => { try { const m = /^USD ([\d,]+\.\d\d) \(RM [\d,]+\)/.exec(JSON.parse(fs.readFileSync(MANIFEST, 'utf8')).expected['B3.1'] || ''); return m ? { str: m[1], num: Number(m[1].replace(/,/g, '')) } : null; } catch (e) { return null; } };
 
 // ── R: the rule as code vs the rule restated over the JSON files
 function partR() {
@@ -66,7 +69,8 @@ function partK() {
   vm.runInContext(src('capex/uat/uat_compare.js').toString(), ctx); const UC = ctx.module.exports && ctx.module.exports.judge ? ctx.module.exports : ctx.UatCompare;
   if (!UC || !UC.judge) { k.incon('K', 'uat_compare.js exports no judge'); return; }
   const b31 = line => { const r = UC.judge(man, { marked: null, db: null, viewerLine: null, costLine: line }).rows.find(x => x.row === 'B3.1'); return r ? r.verdict : 'none'; };
-  const bdt = 'USD 355,097.98 (BDT 42,611,757) — total building cost', rm = man.expected['B3.1'], miss = 'USD 358,943.48 (BDT ' + grp(358943.48 * 120) + ') — total building cost';
+  const F = MAN_FIG(); if (!F) { k.incon('K', 'the manifest states no USD (RM) B3.1 line: ' + man.expected['B3.1']); return; }
+  const bdt = 'USD ' + F.str + ' (BDT ' + grp(F.num * 120) + ') — total building cost', rm = man.expected['B3.1'], miss = 'USD 358,943.48 (BDT ' + grp(358943.48 * 120) + ') — total building cost';
   k.L('K expected="' + rm + '" pack built=' + man.built + ' commit=' + man.commit);
   const v1 = b31(bdt), v2 = b31(rm), v3 = b31(miss);
   k.chk('K1 the Bangladesh line "' + bdt + '" -> B3.1 PASS', v1 === 'PASS', v1);
@@ -107,7 +111,8 @@ async function viewer(chromium, tag, lang, pinned) {
   if (!SHED || !fs.existsSync(SHED)) { k.incon('V', 'SHED_DB missing: ' + SHED); out.end(); k.end(); return; }
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const { chromium } = require(PW);
-  const BDT = 'USD 355,097.98 (BDT 42,611,757) — total building cost', RM = 'USD 355,097.98 (RM 1,365,761) — total building cost';
+  const F = MAN_FIG(); if (!F) { k.incon('V', 'the manifest states no USD (RM) B3.1 line'); server.close(); out.end(); k.end(); return; }
+  const BDT = 'USD ' + F.str + ' (BDT ' + grp(F.num * 120) + ') — total building cost', RM = JSON.parse(fs.readFileSync(MANIFEST, 'utf8')).expected['B3.1'];
   const runs = [['V1', 'bn_BD', 'rsmeans2024_us', BDT], ['V2', 'bl_BD', 'rsmeans2024_us', BDT], ['V3', 'en_MY', 'rsmeans2024_us', RM], ['V4', 'en_US', null, RM]], ex = [];
   for (const [id, lang, pin, want] of runs) {
     const r = await viewer(chromium, id, lang, pin);
@@ -116,7 +121,7 @@ async function viewer(chromium, tag, lang, pinned) {
     k.chk(id + ' ' + lang + (pin ? ' on the pinned ' + pin : ' (no pin)') + ' prints "' + want + '"', r.line === want, 'got "' + r.line + '"');
   }
   if (ex.length < runs.length) k.incon('V5', 'a primary exact is missing (' + ex.length + ' of ' + runs.length + ')');
-  else k.chk('V5 the priced amount is the same in every run: ' + EXACT, ex.every(x => BD.of(x).compareTo(BD.of(EXACT)) === 0), ex.join(','));
+  else k.chk('V5 the priced amount is the same in every run and is the manifest\'s ' + F.str + ' to the cent', ex.every(x => BD.of(x).compareTo(BD.of(ex[0])) === 0) && Math.round(Number(ex[0]) * 100) === Math.round(F.num * 100), ex.join(','));
   const m = await viewer(chromium, 'M', 'bn_BD', null);   // measured, not judged
   k.L('MEASURED (not judged) bn_BD with no pack pinned -> "' + m.line + '" pack=' + (m.env && m.env.pack) + ' (owner question: which pack a Bangladesh tester prices with)');
   server.close(); out.end(); k.end();
