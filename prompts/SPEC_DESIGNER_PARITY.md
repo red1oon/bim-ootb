@@ -412,7 +412,7 @@ past the new band along the thin axis vs the old band; a thinner wall than its d
 
 **Witness W-PARAM-EDIT** (`modeller/tests/witness_param_edit.js`, Duplex, real Wall tool + real Copy into wall + real clicks and keys; logs
 `~/.cache/author_feas/designer/param/`): **main `4ed2b450`: 3 PASS / 6 FAIL** (P1–DEL INCONCLUSIVE: no `#dim-param`; P1-RED control passes on both)
-→ **this branch: 37 PASS / 0 FAIL** (`pe_run3.log`).
+→ **this branch: 37 PASS / 0 FAIL** (`pe_run3.log`; again 37 / 0 after merging main #3969 COMMIT-TAIL, `fleet/param_edit.log`).
 | claim | main `4ed2b450` | this branch |
 |---|---|---|
 | P1-RED the existing GEOM_SCALE z×1.0667 on a drawn wall leaves it 3 high | ✅ h 3 → 3 (and `#dim-scale` is not offered for a drawn wall) | ✅ same |
@@ -429,11 +429,25 @@ past the new band along the thin axis vs the old band; a thinner wall than its d
 PAR from P1 on FAILS (1 of 199 fids, the wall). The cold-replay oracle sees a wrong cache key.
 **P6 — W-FOLD-INCR-PARITY** (+6 kind-`param` steps after W7: height 3 → 3.2 on the drawn wall with its door, undo, redo, thickness 0.3, delete-host of the
 edited wall, its undo): Duplex **83 / 0** (steps 25–30 each 0 of 198–200 fids differ, incremental, worker=1, rebuilt=2 = the wall leaf + its one cut);
-**RED `PARAM_KEY_RED=1` Duplex 79 / 4: P25–P28 FAIL** (1 of 200 fids). SampleCastle: FLEET_SC.
+**RED `PARAM_KEY_RED=1` Duplex 79 / 4: P25–P28 FAIL** (1 of 200 fids). SampleCastle **83 / 0** (steps 25–30 incremental, 0 of 3,292–3,294 fids differ). Both after merging main.
 **Cost** (`§PARAM commit ms=`, check + commit + signed row + incremental fold, headless swiftshader, Duplex 196 elements): h=3.2 **96 ms**, t=0.3 **95 ms**
-(two other runs 75–95 ms); the fold itself 20–21 ms (`touched=1`, worker rebuilt=2). Undo / redo folds 14–193 ms.
+(other runs 75–95 ms; after merging main 86 / 88 ms); the fold itself 20–21 ms (`touched=1`, worker rebuilt=2). Undo / redo folds 14–193 ms.
 **Re-runs** (logs `~/.cache/author_feas/designer/param/fleet/`):
-FLEET_TABLE
+| witness | this branch (after merging main `ca5edfe4`) | note |
+|---|---|---|
+| W-PARAM-EDIT | 37 / 0 | main 3 / 6 (no field) |
+| W-FOLD-INCR-PARITY Duplex / SampleCastle | 83 / 0 · 83 / 0 | + the 6 P6 param steps; RED `PARAM_KEY_RED=1` Duplex 79 / 4 |
+| W-WALL-DRAW | 23 / 0 | |
+| W-DELETE-HOST | 8 / 0 | |
+| W-RELOAD-FOLD | 6 / 0 | |
+| W-LINK-ROWS | 13 / 0 | |
+| W-E2E-INSERT-OPENING | 7 / 0 | |
+| W-EXPORT-ROUNDTRIP (measurement) | PASS 18 GAP 49 INCONCLUSIVE 13 | identical to §1's run; export bytes Duplex 9,711,788, SampleHouse 3,605,425 (byte counts unchanged: no GEOM_PARAM row, nothing re-keyed) |
+| W-IFC-VALID | all §PASS (V0–V5, EXPRESS rules on), 0 §FAIL | |
+| W-BOOT-WEIGHT | 18 / 0 | the `designer` group gains `designer_param.js`: absent at open and after Duplex; fetched once by the first dimension edit (`before=[0,0,0] fetched=[1,1,1] paramEdits=2`) |
+| W-VERIFY-INCR (Terminal) | 17 / 0 | |
+`npx eslint viewer modeller`: 0 errors (1 warning, the same one as on main). `gen_manifest.js --check` verdict=PASS; sw `v388` (main and this
+branch were both `v387` at the merge: re-bumped above both).
 **Open:** `layered-thickness` waits for §4 types; a base.z change on a wall with openings is refused (Move carries them) rather than moving the holes with
 it; GEOM_SLAB / GEOM_ROOF paths are in the whitelist for §2 (no such rows exist yet); the incremental folds in W-PARAM-EDIT show `outsideFold=1`: the
 selection outline (a LineSegments child of the authored group, `modeller.html` `_selOutlines`, ~L1170) is cleared by each fold exactly as the full replay
