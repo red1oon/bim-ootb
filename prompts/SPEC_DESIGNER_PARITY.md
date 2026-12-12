@@ -319,6 +319,86 @@ paths meaningful (§3). A floor, a ceiling and a flat roof are the same shape (a
 - **C4 refusals:** an L-shaped footprint is refused `roof-footprint-not-convex` with 0 rows.
 - **C5 parity:** the W-FOLD-INCR-PARITY steps draw-slab / draw-roof / undo.
 
+### §2 RESULT 2026-12-12 — GEOM_SLAB + GEOM_ROOF BUILT (floor, ceiling, flat roof; hip / gable / shed roof; pick walls) — bim-ootb PR (feat/designer-slab) (feat/designer-slab)
+**What was built** (bim-ootb `feat/designer-slab`):
+- `modeller/roof_geom.js` (new, pure, triple-export; `RoofGeom`): the ONE owner of both shapes. `slab(P)` → CCW ring + z-range (floor
+  `[z − t, z]`; ceiling and flat roof `[z + offset, z + offset + t]`, decided: a flat roof bears on the typed height like a ceiling);
+  `roof(P)` → the spec's rule exactly (top `z(p) = base.z + tanθ · min over slope edges of d_e(p)` over the outline offset by the overhang,
+  body = that surface lowered by `t / cosθ`): per slope edge its region (the offset outline clipped by one half-plane per other slope edge),
+  one top + one bottom face per region, one vertical face per outline edge, corners from ONE vertex pool (shared corners are bit-identical);
+  plus the triangles of those planar faces (fans / quads). `predefinedType(n, gable)`: all slope = HIP_ROOF, one slope = SHED_ROOF, a quad with
+  its two opposite edges sloping = GABLE_ROOF, any other mix NOTDEFINED (said, not guessed). `checkSlab` / `checkRoof` / `checkRing` = the
+  refusals. `wallChainRing(walls, id, side, WallGeom)` = "pick walls": follows straight drawn walls end → start (placed by their §WALL-XF
+  placement) back to the picked one; the face line is each wall's start corner on that side; a corner that does not close (walls of
+  different gestures butt) is refused, never patched. Loaded WITH `wall_geom.js` by `Bonsai.wallGeom()` (one promise; spec §5 "one lazy
+  module").
+- Worker `applyFeature`: `GEOM_SLAB` = the `GEOM_EXTRUDE_POLY` wire → face → extrude of the host-resolved ring, lifted to z0; `GEOM_ROOF` =
+  each host-resolved planar face (`makeFace`) sewn by `sewAndSolidify` (the layered seeds' sewing) into one solid — a roof that does not
+  sew throws, no fallback body. The worker derives nothing (`Bonsai._resolveWall` resolves all three drawn types).
+- Fold wiring: `_WORKER_OPS`, `_touchHost` (itself), the LEAF set, the history's significant types + labels (Floor / Ceiling / Flat roof /
+  Roof (hip)) + thread by class, an Outliner category "Floors, ceilings & roofs" (kind, plan area, t or pitch), `featLabel`, `SOLID_OPS`.
+- Tools = the §1 drawing module (`designer_wall.js`, no second drawing tool): toolbar **Slab** (kind button Floor / Ceiling / Flat roof —
+  decided: one button per op type, the class is a field, as the op design says) and **Roof**; shapes Outline (a click on the first corner
+  closes; Enter on an open outline = `boundary-open`), Rectangle (2 corners), Pick walls (floor / ceiling: inner face line; flat roof /
+  roof: outer). Roof: once the outline closes and checks, each edge is a slope; a click on an edge flips it to gable (blue) and back; Enter
+  places. Typed fields: slab `t`, `h↑` (ceiling / flat-roof underside above the level); roof `t`, pitch°, overhang (empty = none), eaves
+  height (empty = the level). Work level z = 0 and no storey written (the §1 rule: no active-storey control). One outline = one
+  `commitGesture` row = one Ctrl+Z; pick walls writes nothing to the walls.
+- IFC (`bonsai_ifc.js drawnProduct`): `GEOM_SLAB` → `IfcSlab` FLOOR / ROOF or `IfcCovering` CEILING, Body `SweptSolid` (the ring as
+  `IfcArbitraryClosedProfileDef` / `IfcPolyline`, extruded by t, placed at z0 + the §WALL-XF placement); `GEOM_ROOF` → `IfcRoof` with its own
+  Body: the roof_geom triangles through the one tessellation writer (`triFaceSet`, exact: the faces are planar), PredefinedType from the
+  edge marks; no IfcSlab decomposition (spec, decided). A cut on a slab / roof voids it (`productByFeature`). `§SLAB-EXPORT` line.
+- Not built (said): arc segments in a slab boundary (`boundary.arcs`); a non-convex roof (refused `roof-footprint-not-convex`); types (§4).
+- **Refusals added to the spec table:** `zero-area` (< 1e-6 m², or 3 corners on one line / a repeated corner), `no-offset` (a ceiling / flat
+  roof with no typed height), `roof-overhang-out-of-range` (< 0), `roof-gable-edge` (a gable index not an edge; the tool cannot produce it).
+
+**Witness W-CLASSED-OPS** (`modeller/tests/witness_classed_ops.js`, real toolbar + real clicks; logs `~/.cache/author_feas/designer/slab/`):
+**main `ca5edfe4`: 1 PASS / 6 FAIL** (C1 RED: the five outlines drawn with the sketch export as `{IfcWall:5, IfcSlab:0, IfcCovering:0, IfcRoof:0}`;
+C2–C6 INCONCLUSIVE: no Slab / Roof tool) → **this branch: 20 PASS / 0 FAIL**.
+| claim | main `ca5edfe4` | this branch |
+|---|---|---|
+| C1 rows: 5 gestures → 1 row each (GEOM_SLAB × 3, GEOM_ROOF × 2), one gesture gid each | INCONCLUSIVE | ✅ |
+| C1 export: IfcSlab FLOOR 1, IfcCovering CEILING 1, IfcSlab ROOF 1, IfcRoof HIP_ROOF 1 + GABLE_ROOF 1, no IfcWall; slabs SweptSolid, roofs own Body | **RED** 5 × IfcWall | ✅ |
+| C1 re-open in a fresh page (Open ▸ local file): the same 5 by class + PredefinedType (`element_predefined_type`) | — | ✅ |
+| C1 re-extracted volumes = B-rep volumes (≤1e-4 rel) | — | ✅ rel ≤ 4.7e-8 |
+| C2 floor top z = 0; ceiling underside = 0 + 2.7; flat-roof underside = 0 + 3.0 (mesh ≤1e-6 m) | INCONCLUSIVE | ✅ dmax 4.8e-8 |
+| C2 slab B-rep volume = area · t (≤1e-6 rel) | INCONCLUSIVE | ✅ rel ≤ 3.5e-15 |
+| C3 hip 8 × 4, 30°, t 0.2: ridge = a − b, ridge z = base + tanθ·b/2 (mesh ≤1e-5), volume = a·b·t/cosθ (≤1e-6 rel) | INCONCLUSIVE | ✅ ridge 4.0000002, z 4.1547003, rel 1.3e-15 |
+| C3 gable 6 × 4, 35°, o 0.3: ridge = a + 2o, z = base + tanθ·b/2, volume = (a+2o)(b+2o)·t/cosθ | INCONCLUSIVE | ✅ ridge 6.6000023, rel 1.3e-15 |
+| C4 refusals from real gestures, 0 rows: roof-footprint-not-convex (L outline), roof-pitch-out-of-range (80°), roof-all-gable, zero-area, boundary-self-intersecting, boundary-open, no-thickness, no-offset, pick-walls-not-closed | INCONCLUSIVE | ✅ 9 / 9 |
+| C5 one Ctrl+Z removes the roof (1 row, mesh gone); Ctrl+Y restores it, per-fid hash identical | INCONCLUSIVE | ✅ |
+| C6 pick walls (one closed 6 × 4 chain, t 0.2): floor = inner face (a−t)(b−t), hip roof = outer face (a+t)(b+t) (≤1e-9); walls' rows + meshes unchanged | INCONCLUSIVE | ✅ |
+a, b in C3 / C6 are the drawn rows' own sides (a click lands within ~1e-7 m of the grid point; the formulas follow the row, the typed θ / t / o / base
+are asserted equal to the row's). Ridge numbers are off the drawn Float32 mesh (hence ≤1e-5 m); volumes off the B-rep (BRepGProp).
+**IfcOpenShell 0.9.0** (`ifc_validate.py`, EXPRESS WHERE rules ON, `~/.venvs/dxf2bim-dev`) on the C1 file: IFC4, 0 statements; its own geometry
+reads all 5 products with volumes = the B-rep to ≤1e-8 rel (ceiling 1.200000034 z 2.7–2.75, floor −0.2–0, hip ridge 4.1547005).
+**Cost per gesture** (`§SLAB` / `§ROOF commit rows=1 ms=`, commitGesture → signed row → incremental fold, headless swiftshader, empty model, two
+runs): floor 207–212 ms (the first commit of the page starts the occt worker), ceiling 17–20, flat roof 15–30, hip roof 33–34, gable 16–37;
+pick-walls floor 8–12, pick-walls hip roof 29–36. Not measured on a resident building (the film's chain runs on an empty model).
+**C5 parity (W-FOLD-INCR-PARITY, cold-cache oracle, kind 'slab'):** draw a floor / draw a hip roof / undo the roof / redo it / delete the floor /
+undo that delete — every step 0 fids differ, incremental (worker=1, touched=1, rebuilt ≤ 1, fold 1–10 ms): Duplex 83/0, SampleCastle 83/0.
+**Re-runs** (logs `~/.cache/author_feas/designer/slab/fleet/`):
+| witness | this branch | note |
+|---|---|---|
+| W-FOLD-INCR-PARITY Duplex / SampleCastle | 83/0 · 83/0 | + the 6 slab/roof steps (was 71/0) |
+| W-WALL-DRAW | 23/0 | the Wall tool on the shared module unchanged |
+| W-DELETE-HOST | 8/0 | |
+| W-RELOAD-FOLD | 6/0 | |
+| W-LINK-ROWS | 13/0 | |
+| W-E2E-INSERT-OPENING | 7/0 | |
+| W-EXPORT-ROUNDTRIP (measurement) | PASS 18 GAP 49 INCONCLUSIVE 13 | every `§RT [...]` claim line identical to main `ca5edfe4` (timings stripped); export bytes Duplex 9,711,788, SampleHouse 3,605,425 = main |
+| W-IFC-VALID | all §PASS (V0–V5, EXPRESS rules on) | |
+| W-BOOT-WEIGHT | 17/0 | the designer group gains `roof_geom.js`: absent at open and after Duplex; Wall click + a wall + a Slab-tool floor fetch each of the 3 files once, one first-use line each |
+| W-VERIFY-INCR (Terminal) | 17/0 | |
+| W-COMMIT-TAIL (Duplex) | 25/0 | |
+`gen_manifest --check` verdict=PASS; `npx eslint viewer modeller` 0 errors / 1 warning = main; help index: `pill/b-slab`, `pill/b-roof` in all 18 locales.
+**§3 coordination:** `feat/designer-param` (#3970) already lists GEOM_SLAB `thickness / base.z / offset` and GEOM_ROOF `pitchDeg / overhang /
+thickness / gable` in its whitelist and `_PARAM_LEAF`, and resolves the rows before `_resolveWall` and the IFC writer, so the effective values
+reach the fold and the file once both are on main. **Open for the follow-up (whichever lands second):** its `check()` validates the edited
+value with `WallGeom.validate` for walls only — add `RoofGeom.checkSlab` / `checkRoof` on the edited row (pitch range, all-gable, overhang)
+and a W-CLASSED-OPS C7 (a typed `pitch=40` on the hip roof: 1 row, ridge z = base + tan40°·b/2, the export's IfcRoof follows).
+**Open:** non-convex roofs (straight skeleton), arc segments in a slab boundary, types (§4), a storey / work level other than z = 0.
+
 ## §3 Change a dimension after placing — `GEOM_PARAM` · size S–M · order 2
 
 **User-visible.** Select a drawn wall, slab or roof. The Properties panel shows each editable value with its SOURCE: row,
