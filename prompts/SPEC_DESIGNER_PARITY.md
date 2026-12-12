@@ -873,6 +873,51 @@ before they exist.
 - "the same as Revit / Designer" for anything not in F1–F11.
 These are listed so the narration script (FILM_NARRATION.md PLAYBOOK) is checked against them line by line.
 
+## §6a W-DESIGNER-CHAIN PART I — the film's Part I claims in one real-user run (owner 2026-12-12: "Ok", after the film was split in two)
+**Issue:** *"every sentence of Part I must be tied to a witness that proves it, in ONE run the film itself follows"* — today each claim has its
+own witness, on its own fixture; nothing shows the gestures work TOGETHER (the §2/§4 seam #3973 was exactly such a gap) or offline.
+**What Part I may say (FILM_REVIT_LONG_MARCH §Parts):** F1, F3, F4, F5, F6, F8, F9, F10, F11 + "copy a door into a wall at the point you
+click, its hole cut with it" + "delete a wall and its doors go with it, one undo". NOT F7 / F2-as-typed (Part II, palette). "A moved wall
+carries its doors" and "snaps to the building's own walls" stay tied to W-LINK-RIDE and W-WALL-SNAP (their own buildings), not re-run here.
+**The run — `modeller/tests/witness_designer_chain.js` (PART=1 is the default; the palette steps of §6 join as PART=2 later):**
+Phase A, online, `BLDG` (default Duplex; Hospital for the film's numbers), real Open + toolbar + canvas clicks + typed fields:
+- `§DP-WALLS` the Wall tool, a NEW type "Ext 250" (layers 0.1, 0.05, 0.1; h 3), a closed rectangle → 4 GEOM_WALL + 1 GEOM_TYPE, ONE gid. (F1, F6)
+- `§DP-DOOR` a door of the model selected, Copy into wall, a click on the south wall → INSERT + CUT + LINK, one gid; a horizontal ray
+  through the hole centre across the wall misses the wall mesh (the hole is open).
+- `§DP-FLOOR` Slab ▸ Floor ▸ Pick walls → 1 GEOM_SLAB, area = (a − t)(b − t), t = 0.25 (the type's). (F3)
+- `§DP-ROOF` Roof ▸ Pick walls (pitch 30, eaves 3) ▸ Enter → 1 GEOM_ROOF HIP_ROOF. (F4)
+- `§DP-PARAM` the door's wall selected, `h=3.2` → 1 GEOM_PARAM; its mesh top = 3.2; the hole still open. (F5)
+- `§DP-TYPE` a wall of the type selected, `layer1=0.15` → 1 GEOM_TYPE_OVERRIDE; every one of the 4 walls is 0.30 thick (mesh, plan); the
+  hole still open. (F6)
+- `§DP-UNDO` Ctrl+Z → the 4 walls 0.25; Ctrl+Y → 0.30; one row each way. (F6 "one undo")
+- `§DP-DELETE` the door's wall selected, Delete → the wall and its door gone, the note names "1 door", ONE history entry; Ctrl+Z → both back.
+- `§DP-SIGNED` the whole op-log verifies (`oplog.verify()` ok, length = rows). (F10)
+- `§DP-EXPORT` IFC export: IfcWallType "Ext 250" with its 4 walls and layers [0.15, 0.05, 0.1] (IfcOpenShell, `ifc_types.py`, 0 schema
+  statements on what we wrote); IfcSlab FLOOR "Floor <id>" and IfcRoof HIP_ROOF "Roof <id>" in the file. A FRESH page re-opens it (real
+  Open ▸ local file): the drawn walls, floor and roof come back with their classes. (F3, F11)
+Phase B, offline (the W-DXF-AIRGAP cut: one online visit installs the service worker; the browser restarts with the server gone and every
+request behind a dead proxy; the cut itself is checked — the origin, an outside host and OCI all blocked), a NEW EMPTY model:
+- `§DP-OFFLINE` walls (new type) + floor + hip roof + `h=3.2` + an Edit type + Ctrl+Z / Ctrl+Y + IFC export, each committing, with no failed
+  request for an app file. (F8) No door here: an empty model has none to copy (said, not hidden).
+- `§DP-COST step= ms=` each commit's own wall time, read from the app's commit lines, with the building and its element count. (F9 —
+  recorded, never asserted; the film quotes these numbers only with that building named.)
+A check that judged nothing prints INCONCLUSIVE (= not passed). RED: run on main 1e35d87d^ (before #3973), §DP-FLOOR on typed walls refuses
+(the seam) — the chain catches what single-feature witnesses missed.
+**RESULT 2026-12-13 (branch feat/designer-chain-part1; headless software GL, local):**
+- **Duplex, phases A + B: 21/0.** A 12/0 (walls 4+type one gid · door INSERT+CUT+LINK, hole open · floor (a−0.25)(b−0.25) ≤1e-9 · hip roof ·
+  h=3.2 top 3.2, hole open · layer1=0.15 → 4 × 0.30 · undo 0.25 / redo 0.30 · delete "1 door" + undo back · verify ok 244 rows · export: IfcWallType
+  "Ext 250" 4 walls [0.15, 0.05, 0.1], IfcOpenShell 0 statements on ours, Floor/Roof classed · fresh-page re-open 4 IfcWall + IfcSlab + IfcRoof).
+  B 9/0 offline: the cut checked (origin, outside host, OCI blocked); every step committed; IFC export 12 KB with IfcWallType / FLOOR / HIP_ROOF;
+  0 failed app requests, 0 page errors.
+- **RED:** phase A on main 16a8e20e (before #3973): floor and roof refused `NaN m²` — the seam the single-feature witnesses missed. 2/3.
+- **Hospital (7,362 elements), phase A, EXPORT=0: 8 PASS + 1 INCONCLUSIVE** — its doors carry no authored opening (`source-no-opening`, door 55),
+  so Copy into wall / delete-host are not judged there (proven on Duplex). Two findings for the film: **Hospital's IFC export is 752 MB**
+  (11.75 M vertices as triangles — not an on-camera step), and **a zoom-to-selection fly on Hospital outlasts `__flyLive`**: a click during it
+  cancels the fly and lands from mid-flight (the witness now waits for a still camera).
+- **§DP-COST (ms, per commit, this rig):** Duplex walls 39 · floor 19 · roof 47 · h=3.2 85 · type edit 92. Hospital walls 380 · floor 55 ·
+  roof 204 · h=3.2 112 · type edit 115. F9 quotes these only with the building and the rig named; the film's own numbers come from its
+  recording machine (re-run there: `BLDG=Hospital PHASES=A EXPORT=0`).
+
 ## §7 Order, sizes, parallel lanes
 | step | section | size | depends on | can run in parallel with |
 |---|---|---|---|---|
