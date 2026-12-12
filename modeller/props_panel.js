@@ -28,9 +28,11 @@
   // ctx: { guidByFid (the bridge), R (the gate's run: els, ST), Dxf2Ifc, ifcClassOf(fid) (the op's class, for parts with no body) }
   // §PARAM (prompts/SPEC_DESIGNER_PARITY.md §3): an element with editable dimensions (a drawn wall, a sketched solid) lists each value with its
   // SOURCE — its own row, or the GEOM_PARAM override that set it (ctx.params = Bonsai.params.rows, the one owner). Added to whatever else is shown.
+  // §TYPE (SPEC_DESIGNER_PARITY.md §4): an element with a type names it and how many elements share it (ctx.typeOf = Bonsai.types.typeOf, the types' own index)
   function rowsFor(fid, ctx) {
-    var m = rowsFor0(fid, ctx), pr = ctx && ctx.params ? ctx.params(fid) : null;
+    var m = rowsFor0(fid, ctx), pr = ctx && ctx.params ? ctx.params(fid) : null, ty = ctx && ctx.typeOf ? ctx.typeOf(fid) : null;
     if (pr && pr.length) m.params = pr;
+    if (ty && !ty.missing) m.type = { key: ty.key, name: ty.name, n: ty.n, layers: ty.layers ? ty.layers.map(function (l) { return (l.material || '') + ' ' + (+l.thickness); }).join(' | ') : null };
     return m;
   }
   function rowsFor0(fid, ctx) {
@@ -76,6 +78,8 @@
     var row = function (r) { return '<div class="pp-r" data-pp-key="' + esc(r[0]) + '"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; };
     var h = '<div class="pp-h"><span>PROPERTIES' + (nSel > 1 ? ' · ' + nSel + ' selected, the last one shown' : '') + '</span><button id="pp-close" title="Close until the selection changes">×</button></div>';
     h += m.head.map(row).join('');
+    if (m.type) h += '<div class="pp-r" data-pp-type="' + esc(m.type.key) + '" data-pp-type-n="' + esc(m.type.n) + '"><span>Type</span><b>' + esc(m.type.name) + ' · ' + esc(m.type.n) + ' element' + (m.type.n === 1 ? '' : 's') + ' (edit it: layer1=…, h=… in the type field)</b></div>' +
+      (m.type.layers ? '<div class="pp-r" data-pp-key="Layers"><span>Layers</span><b>' + esc(m.type.layers) + '</b></div>' : '');
     if (m.params) h += '<div class="pp-g" data-pp-group="Dimensions">Dimensions (change one: type h=3.2 in the field, Enter)</div>' + m.params.map(function (r) {
       return '<div class="pp-r" data-pp-param="' + esc(r.path) + '" data-pp-src="' + esc(r.source) + '"><span>' + esc(r.label) + '</span><b>' + esc(r.value) + ' <i style="color:#8a93a0;font-style:normal">· ' + esc(r.source) + '</i></b></div>'; }).join('');
     if (m.source === 'other' || m.source === 'pending') return h + '<div class="pp-n" data-pp-note>' + esc(m.note) + '</div>';
@@ -85,7 +89,7 @@
     return h;
   }
   function logLine(m) { return TAG + ' fid=' + m.fid + ' guid=' + m.guid + ' source=' + m.source + ' groups=' + m.groups.length + ' rows=' + m.groups.reduce(function (n, G) { return n + G.rows.length; }, 0) +
-    (m.params ? ' params=' + m.params.map(function (r) { return r.path + '=' + r.value + '(' + r.source + ')'; }).join(',') : ''); }
+    (m.params ? ' params=' + m.params.map(function (r) { return r.path + '=' + r.value + '(' + r.source + ')'; }).join(',') : '') + (m.type ? ' type=' + m.type.key + '(' + m.type.name + ',n=' + m.type.n + ')' : ''); }
 
   // ---- browser only below ----
   var panel = null, closedFor = null;
