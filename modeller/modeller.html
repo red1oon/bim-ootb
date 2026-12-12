@@ -232,7 +232,7 @@
 <script src="../common/lib/sql-wasm.js?v=d2cb6865" onerror="console.warn('§OPLOG LOAD_FAIL sql-wasm.js')"></script>
 <script src="kernel_ops.js?v=ca3b81b3" onerror="console.warn('§OPLOG LOAD_FAIL kernel_ops.js')"></script>
 <!-- Bonsai feature tree: the SIGNED op-log; geometry is a fold over it; history scrubber replays the recipe. -->
-<script src="bonsai_oplog.js?v=5bb95bd3" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
+<script src="bonsai_oplog.js?v=7be9d065" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
 <!-- §WORLD-HIST-MODELLER (RESUME_WORLD_HISTORY_DEDUP_RESTORE.md 4-step handoff): the SAME cross-page
      "W" log (common/whole_history.js) the Viewer/iDempiere/Gravity already write to. Loaded BEFORE
      history_bar.js so its internal WholeHistory.record mirror (the BUILDING_OPEN doc-type) has a live
@@ -6829,7 +6829,10 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
 // PERSISTENCE: restore the saved signed model on boot so work survives a reload — unless a demo hook runs
 // (demos clear() and drive their own state). Folds the restored op-log to the scene + refreshes panels.
 if (![...qs.keys()].some(k => /^(author|recipe|preload|outliner|grid|ifc|signed|fastauthor|sweep|route|routewalk|fillet|constrain|gridmove|gmpreview|sketch|insert|place|edit|ux|numdim|camera|regen|bomtree|strwalk)$/.test(k))) {
-  (async () => { try { const n = await window.Bonsai.oplog.restore(); if (n) { syncHistory(); setStat('restored ' + n + ' feature' + (n === 1 ? '' : 's') + ' from your last session'); } } catch (e) { console.warn('§MODELLER restore fail ' + e); setStat('Your saved model could not be rebuilt: ' + ((e && e.message) || e) + '. Ctrl+Z removes its last step.'); } window.__restoreDone = true; })();
+  // §L35 + SPEC_INCREMENTAL_FOLD §6.4: a saved model the page could not rebuild is stated on screen. The load fold resolves (§6.2 item 1),
+  // so its outcome is read from oplog.lastLoad; a throw before the fold (the db itself) still lands in the catch.
+  const restoreFail = r => { console.warn('§MODELLER restore fail ' + r); setStat('Your saved model could not be rebuilt: ' + r + '. Ctrl+Z removes its last step.'); };
+  (async () => { try { const O = window.Bonsai.oplog, n = await O.restore(), lf = O.lastLoad; if (n) { syncHistory(); if (lf && lf.reason) restoreFail(lf.reason); else setStat('restored ' + n + ' feature' + (n === 1 ? '' : 's') + ' from your last session'); } } catch (e) { restoreFail((e && e.message) || e); } window.__restoreDone = true; })();
 }
 const q = qs.get('author');
 if (q) {
