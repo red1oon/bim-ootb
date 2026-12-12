@@ -311,9 +311,7 @@ function setupNlp(A) {
   // ── NL_GUIDED G12: Find's selection is the scope of the question — and NEVER invisibly (amber band chip; every answer also states it) ──
   let _scopeOffSig = null;   // signature of the selection the user dismissed with ✕ (clears when the selection changes)
   const _scopeSig = sc => sc ? JSON.stringify([sc.disciplines, sc.storeys, sc.type, sc.name]) : '';
-  // §91 (bim-ootb prompts/PDF2BIM_VECTOR_PROBE.md): a question's own words are never its scope. Find's name box holding the very text asked (the Find panel's example
-  //   chips write it there; so does a question typed into Find) is the QUESTION, not a name filter: since G12 "total cost" asked from Find priced elements NAMED
-  //   "total cost" -> "No results" (UAT guide B3.1's own path, bisected to #3663). Other facets (discipline, storey, type) stay the scope.
+  // §91 (PDF2BIM_VECTOR_PROBE.md): a question's own words are never its scope
   const _scopeFor = (sc, q) => { if (!sc || !q || !sc.name || sc.name.trim().toLowerCase() !== String(q).trim().toLowerCase()) return sc; const r = Object.assign({}, sc, { name: '' }); return (r.disciplines && r.disciplines.length) || (r.storeys && r.storeys.length) || r.type ? r : null; };
   function _scopeNow(q) {
     try { const sc = _scopeFor(typeof A.findScope === 'function' ? A.findScope() : null, q);
@@ -542,8 +540,7 @@ function setupNlp(A) {
     if (cut > 0) {
       let fig = text.slice(0, cut), fig2 = '';
       const m2 = /^(.*?)\s*\(([^()]+)\)\s*$/.exec(fig); if (m2) { fig = m2[1]; fig2 = m2[2]; }
-      // §91 (bim-ootb prompts/PDF2BIM_VECTOR_PROBE.md): the line a person reads is the line the UAT guide quotes (B3.1) — `BDT 15,342,507.97 (USD 127,854) — total building cost`:
-      //   the second currency keeps its brackets and the label follows ` — ` INLINE (muted); only the size / colour is G15's
+      // §91 (PDF2BIM_VECTOR_PROBE.md): one line, as the UAT guide quotes it (B3.1)
       const f = document.createElement('div'); f.className = 'nlp-fig'; f.textContent = fig;
       if (fig2) { const f2 = document.createElement('span'); f2.className = 'nlp-fig2'; f2.textContent = ' (' + fig2 + ')'; f.appendChild(f2); }
       const w = document.createElement('span'); w.className = 'nlp-what'; w.textContent = ' \u2014 ' + text.slice(cut + 3); f.appendChild(w);
