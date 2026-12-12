@@ -316,7 +316,11 @@
     async pickAt(cx, cy) {   // Pick walls: the face line of the closed drawn chain under the click (read, nothing written to the walls)
       const fid = this._pickFid(cx, cy), O = window.Bonsai.oplog, B = window.Bonsai;
       const side = this.tool === 'slab' && this.kind !== 'flatroof' ? 'inner' : 'outer';
-      const walls = O._geomOps().filter(o => o.op_type === 'GEOM_WALL').map(o => ({ id: o.id, P: o.parameters, xf: null }));
+      // §2/§4 SEAM (SPEC_DESIGNER_PARITY.md): each wall's EFFECTIVE parameters from the one owner (designer_param.js resolve, the fold's own call):
+      // a typed wall's row states no thickness, and an Edit type / GEOM_PARAM changes it — the raw row would give NaN face lines
+      const ops = O._geomOps(); try { await B._needLibs(ops); } catch (e) { return this._refuse('pick-walls-not-closed', 'the wall types could not be read (' + e.message + ')'); }
+      const DP = window.DesignerParam;
+      const walls = ops.filter(o => o.op_type === 'GEOM_WALL').map(o => ({ id: o.id, P: DP ? DP.resolve(o, ops).parameters : o.parameters, xf: null }));
       if (fid == null || !walls.some(w => String(w.id) === String(fid))) return this._refuse('pick-walls-not-closed', 'no drawn wall under the click' + (fid != null ? ' (#' + fid + ' is not a drawn wall)' : ''));
       try { const q = await B.queryFeatures(walls.map(w => w.id), { xf: true }); walls.forEach(w => { w.xf = (q.xf || {})[String(w.id)] || null; }); }
       catch (e) { return this._refuse('pick-walls-not-closed', 'the walls\' placements could not be read (' + e.message + ')'); }
