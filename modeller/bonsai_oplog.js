@@ -259,6 +259,7 @@
 
     // Boot-time restore: ensure the db (loads saved bytes), then fold it to the scene if non-empty.
     async restore() {
+      this.lastLoad = null;   // §6.4: set by _loadFold when the saved log is folded
       await this._ensureDb();
       if (this.length) { await this._loadFold(undefined, 'restore'); this._emit(false); }   // notify-only: bytes just came FROM storage
       console.log(TAG + ' restore active=' + this.length);
@@ -420,11 +421,18 @@
       const m = this._missingGeometry(ops.slice(0, n));
       console.log(TAG + ' §RELOAD-FOLD why=' + why + ' key=' + this._KEY + ' ops=' + n + ' named=' + m.named + ' missing=' + m.missing + ' fids=' + m.fids +
         (m.missing ? ' (not drawn until their geometry registers — never a box)' : ''));
-      try { const r = await this._foldUpto(upto, { load: true }); return Object.assign({}, r, { missing: m.missing }); }
+      let res;
+      try { const r = await this._foldUpto(upto, { load: true }); res = Object.assign({}, r, { missing: m.missing }); }
       catch (e) {
         console.error(TAG + ' §RELOAD-FOLD fold-fail why=' + why + ' key=' + this._KEY + ' ' + ((e && e.message) || e) + ' (the log is kept; the next fold retries)');
-        return { solids: 0, triangleCount: 0, failed: String((e && e.message) || e), missing: m.missing };
+        res = { solids: 0, triangleCount: 0, failed: String((e && e.message) || e), missing: m.missing };
       }
+      // §6.4 (SPEC_INCREMENTAL_FOLD.md — Witness: W-DXF-RELOAD-DOUBLE O): the load never rejects, so its OUTCOME is data its caller reads
+      // (the boot restore states a model it could not rebuild, §L35) — one owner for every load path
+      const reason = res.workerFail || res.failed || null;
+      this.lastLoad = { why, ops: n, missing: m.missing, fids: m.fids, workerFail: res.workerFail || null, failed: res.failed || null, reason };
+      console.log(TAG + ' §RELOAD-FOLD outcome why=' + why + ' ok=' + !reason + (reason ? ' reason=' + reason : ''));
+      return res;
     },
     // §RELOAD-FOLD (§6.2 item 4, §L35 for residents): the bytes of a Native .db that carries the registered real mesh of every insert its log
     // names (geom_assets), so the file folds in a page that never opened the building. Written into a COPY of the exported bytes: the live

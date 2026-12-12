@@ -23,6 +23,11 @@ ok('T1', /_toast\.className = 'bim-panel'/.test(SRC) && ["bar.className = 'nlp-g
 { const builders = (SRC.match(/(\w+)\.className = 'nlp-chip'/g) || []).length, own = /(chip|b)\.style\.cssText = 'background:/.test(SRC);
   ok('T4', builders >= 2 && !own, `${builders} chip builders use .nlp-chip; none sets its own colours`); }
 ok('T5', /type === 'ok' \? '#81c784' : type === 'warn' \? '#ffc107' : '#4fc3f7'/.test(SRC), 'status kept as an accent: ok green · warn amber · info sky');
+// T6 (§91, bim-ootb prompts/PDF2BIM_VECTOR_PROBE.md): the answer reads as the one line the UAT guide quotes (B3.1): the second currency in brackets, the label after ' — ', both INLINE in the figure line
+const t6 = src => { const tb = toast(src); return /f2\.textContent = ' \(' \+ fig2 \+ '\)'/.test(tb) && /const w = document\.createElement\('span'\); w\.className = 'nlp-what'; w\.textContent = ' \\u2014 ' \+ text\.slice\(cut \+ 3\); f\.appendChild\(w\)/.test(tb); };
+ok('T6', t6(SRC), "the cost answer keeps '(second currency)' and ' — label' inline: a person reads the guide's B3.1 line");
+{ const mut6 = SRC.replace("const w = document.createElement('span'); w.className = 'nlp-what'; w.textContent = ' \\u2014 ' + text.slice(cut + 3); f.appendChild(w);", "const w = document.createElement('div'); w.className = 'nlp-what'; w.textContent = text.slice(cut + 3); _toast.appendChild(w);");
+  ok('MUT6', mut6 !== SRC && !t6(mut6), 'the label back on its own block line (the #3690 shape) -> T6 fails'); }
 { const mut = SRC.replace("_toast.className = 'bim-panel';", "_toast.className = 'bim-panel'; _toast.style.background = 'rgba(20,60,20,0.92)';");
   ok('MUT', mut !== SRC && t2(mut).length > 0, 'old green slab put back → T2 fails (' + t2(mut).join(', ') + ')'); }
 console.log(`\nW-NLP-THEME ${fail ? 'FAIL' : 'PASS'} ${pass}/${pass + fail}`);

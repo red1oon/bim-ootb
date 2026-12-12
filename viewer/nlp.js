@@ -311,8 +311,10 @@ function setupNlp(A) {
   // ── NL_GUIDED G12: Find's selection is the scope of the question — and NEVER invisibly (amber band chip; every answer also states it) ──
   let _scopeOffSig = null;   // signature of the selection the user dismissed with ✕ (clears when the selection changes)
   const _scopeSig = sc => sc ? JSON.stringify([sc.disciplines, sc.storeys, sc.type, sc.name]) : '';
-  function _scopeNow() {
-    try { const sc = typeof A.findScope === 'function' ? A.findScope() : null;
+  // §91 (PDF2BIM_VECTOR_PROBE.md): a question's own words are never its scope
+  const _scopeFor = (sc, q) => { if (!sc || !q || !sc.name || sc.name.trim().toLowerCase() !== String(q).trim().toLowerCase()) return sc; const r = Object.assign({}, sc, { name: '' }); return (r.disciplines && r.disciplines.length) || (r.storeys && r.storeys.length) || r.type ? r : null; };
+  function _scopeNow(q) {
+    try { const sc = _scopeFor(typeof A.findScope === 'function' ? A.findScope() : null, q);
       if (!sc) return null; if (_scopeOffSig && _scopeOffSig === _scopeSig(sc)) return null; return sc; } catch (e) { return null; }
   }
   // ── G15 (prompts/NLP_GUIDED_CATEGORIES.md §G15): every NL surface on the app's ONE panel theme (viewer.html .bim-panel, S265) — meaning kept as an ACCENT only:
@@ -332,8 +334,8 @@ function setupNlp(A) {
       '#nlp-input:focus{border-color:#4fc3f7}' +
       '#nlp-toast.bim-panel{top:50%;left:50%;transform:translate(-50%,-50%);width:420px;max-width:88vw;padding:16px 46px 14px 18px;font-size:13px;z-index:300;text-align:left;' +
         'border-left:3px solid #4fc3f7;box-shadow:0 8px 32px rgba(0,0,0,0.5);cursor:default;animation:nlpFadeIn 0.2s ease-out}' +
-      '.nlp-fig{font-size:22px;font-weight:600;color:#fff;line-height:1.25}.nlp-fig2{font-size:13px;color:#9aa4ad;font-weight:400;margin-left:8px}' +
-      '.nlp-what{font-size:12px;color:#9aa4ad;margin-top:3px}.nlp-msg{font-size:15px;color:#e0e0e0;line-height:1.35}' +
+      '.nlp-fig{font-size:22px;font-weight:600;color:#fff;line-height:1.25}.nlp-fig2{font-size:13px;color:#9aa4ad;font-weight:400;margin-left:4px}' +
+      '.nlp-what{font-size:12px;color:#9aa4ad;font-weight:400}.nlp-msg{font-size:15px;color:#e0e0e0;line-height:1.35}' +
       '.nlp-acts{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}' +
       '.nlp-act{background:rgba(79,195,247,0.10);color:#4fc3f7;border:1px solid rgba(79,195,247,0.35);border-radius:6px;padding:3px 10px;font:12px system-ui,-apple-system,sans-serif;cursor:pointer}' +
       '.nlp-act:hover{background:rgba(79,195,247,0.22)}' +
@@ -422,7 +424,7 @@ function setupNlp(A) {
     // falls through to the legacy regex PATTERNS below. See decoder.js "HOW TO USE".
     if (typeof BimDecoder !== 'undefined') {
       try {
-        const d = BimDecoder.decode(text, Object.assign({ countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow(), last: _lastCarry() }, _nlpVocab()));
+        const d = BimDecoder.decode(text, Object.assign({ countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow(text), last: _lastCarry() }, _nlpVocab()));
         if (d && !d.refuse && d.kind !== 'none') { _nlpLast = { bld: A.activeBuilding, carry: d.carry || null }; _useBump(String(text).trim()); _linkAsked(String(text).trim(), d.desc); }   // G5 carry · G13 an ANSWERED question ranks the suggestions · G14 link: the map shows it
         if (d && d.refuse) {   // NL_DECODER_GUARD: said so honestly — the legacy regex below must NOT guess at it
           clearHighlights(); showToast(d.desc, null, 'warn');
@@ -538,10 +540,11 @@ function setupNlp(A) {
     if (cut > 0) {
       let fig = text.slice(0, cut), fig2 = '';
       const m2 = /^(.*?)\s*\(([^()]+)\)\s*$/.exec(fig); if (m2) { fig = m2[1]; fig2 = m2[2]; }
+      // §91 (PDF2BIM_VECTOR_PROBE.md): one line, as the UAT guide quotes it (B3.1)
       const f = document.createElement('div'); f.className = 'nlp-fig'; f.textContent = fig;
-      if (fig2) { const f2 = document.createElement('span'); f2.className = 'nlp-fig2'; f2.textContent = fig2; f.appendChild(f2); }
-      const w = document.createElement('div'); w.className = 'nlp-what'; w.textContent = text.slice(cut + 3);
-      _toast.appendChild(f); _toast.appendChild(w);
+      if (fig2) { const f2 = document.createElement('span'); f2.className = 'nlp-fig2'; f2.textContent = ' (' + fig2 + ')'; f.appendChild(f2); }
+      const w = document.createElement('span'); w.className = 'nlp-what'; w.textContent = ' \u2014 ' + text.slice(cut + 3); f.appendChild(w);
+      _toast.appendChild(f);
     } else { const m = document.createElement('div'); m.className = 'nlp-msg'; m.textContent = text; _toast.appendChild(m); }
     const acts = document.createElement('div'); acts.className = 'nlp-acts';
     // Show in 3D button (if guid results)
@@ -688,7 +691,7 @@ function setupNlp(A) {
   function _sgShow() {
     const gen = ++_sgGen, text = input.value;
     if (!_barVisible || !A.db || typeof BimDecoder === 'undefined' || !BimDecoder.suggest || !text.trim()) { _sgHide(); return; }
-    const ctx = Object.assign({ countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow(), usage: _useRead() }, _nlpVocab());
+    const ctx = Object.assign({ countExpr: ProvTotals.count(A.db, 'guid', 'decoder'), scope: _scopeNow(text), usage: _useRead() }, _nlpVocab());
     const list = BimDecoder.suggest(text, ctx, { max: 6 });
     sgBox.innerHTML = ''; _sgRows = []; _sgSel = -1;
     if (!list.length) { sgBox.style.display = 'none'; return; }
