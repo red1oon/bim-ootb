@@ -178,7 +178,7 @@ arc wall leaves the file as nothing"*). Real Open of an empty model and of Duple
 - **J0** (measurement, above): log `§WALL-JOIN gate=<GREEN|RED>`.
 - Cost line per gesture: `§WALL commit rows=n ms=t` (the §AF probe wrappers).
 
-### §1 RESULT 2026-12-12 — GEOM_WALL BUILT (line, polyline, rectangle, arc; door into a drawn wall; X0 fixed)
+### §1 RESULT 2026-12-12 — GEOM_WALL BUILT (line, polyline, rectangle, arc; door into a drawn wall; X0 fixed) — bim-ootb PR (feat/designer-wall)
 **What was built** (bim-ootb `feat/designer-wall`):
 - `modeller/wall_geom.js` (new, pure, triple-export): the ONE footprint owner — `footprint(P)` (line: offset band, mitred ends from
   `join.start/end.dir`; arc: annular sector), `validate(P)` (the §1 refusals), `chain(points, o)` (one row per segment, mitre joins inside
@@ -211,11 +211,12 @@ arc wall leaves the file as nothing"*). Real Open of an empty model and of Duple
 - `queryFeatures(fids, {volume, union, xf})` (worker `query` message): exact B-rep volumes (BRepGProp), the volume of their fuse, §WALL-XF.
 
 **Witness W-WALL-DRAW** (`modeller/tests/witness_wall_draw.js`, real toolbar + real clicks; logs `~/.cache/author_feas/designer/`):
+**main `6b01af50`: 1 PASS / 7 FAIL** (W1–W6 INCONCLUSIVE: no Wall tool; X0 RED) → **this branch: 23 PASS / 0 FAIL**.
 | claim | main `6b01af50` | this branch |
 |---|---|---|
 | X0 moved sketch solid exports where the screen shows it (≤1e-6 m) | **RED** dmax = 1.000 m (the 1 m move ignored) | GREEN dmax = 1.19e-7 |
 | W1 line: 1 row, AABB = footprint ⊕ h, volume = L·t·h | INCONCLUSIVE (no tool) | ✅ dmax 1.56e-7, rel 2.5e-16 |
-| W1-DIM floating dimension = hovered length; Escape writes nothing | INCONCLUSIVE | ✅ (see final run) |
+| W1-DIM floating dimension = hovered length; Escape writes nothing | INCONCLUSIVE | ✅ "3.50 m", 0 rows |
 | W2 rectangle: 4 rows one gid; union = Σ = 2t(a+b)h; one Ctrl+Z / Ctrl+Y, hashes equal | INCONCLUSIVE | ✅ union 10.7999995 (band 10.8, clicks off by 2e-7) |
 | W3 arc volume = ½(ro²−ri²)Δa·h | INCONCLUSIVE | ✅ rel 2.5e-15 |
 | W3-RED the sketch arc is the PIE and fails the band formula | pie (mesh vol 14.60 vs ½r²Δa·h 14.73) | ✅ B-rep 14.7262 = pie, band 2.356 |
@@ -223,20 +224,34 @@ arc wall leaves the file as nothing"*). Real Open of an empty model and of Duple
 | W4 re-open in a fresh page (Open ▸ local file): 6 IfcWall; straight volumes ≤1e-4 | — | ✅ 6; rel ≤ 4.5e-8 |
 | W4 arc: the file holds the exact band; re-extracted volume = the extractor's own N-gon band | — | ✅ points on ro/ri 4.4e-16; N = 16; rel 1.7e-8 |
 | W5 door into a drawn wall: INSERT + CUT(through host) + LINK one gid; ray through; export +1 opening/voids/fills/door | refused `target-not-wall` (main's planner, node, a drawn wall has no class) | ✅ |
-| W6 zero-length, no-thickness, no-height, arc-thickness-exceeds-radius, arc-sweep-full, self-overlap, target-curved, off-wall | INCONCLUSIVE | (see final run) |
+| W6 zero-length, no-thickness, no-height, arc-thickness-exceeds-radius, arc-sweep-full, self-overlap, target-curved, off-wall | INCONCLUSIVE | ✅ each from a real gesture, 0 rows (FINAL) |
 **Measured, not met as written (said):** the spec's W4 "re-extracted arc volume ≤1e-4 of W3" — our extractor (web-ifc, `CIRCLE_SEGMENTS`)
 tessellates a quarter arc into 16 chords: rel 1.6e-3 from the exact band. The file is exact (IfcOpenShell reads the same arc wall at
 2.355967 vs exact 2.356194, rel 9.6e-5); the witness asserts the exact file and the extractor's own N-gon instead. Raising the extractor's
 segment count would add vertices to every opened IFC (PERF BUDGET) — not done here.
 **IfcOpenShell** (`ifc_validate.py`, EXPRESS WHERE rules ON) on the W4 file: IFC4, 0 statements; geometry: 6 walls with `Axis` + `Body`.
-**J0:** two walls of DIFFERENT gestures overlapping at a corner → Save: `§SAVE_GATE red=1 … clash` → **`§WALL-JOIN gate=RED`** (see final
-run). So the film draws its walls as ONE closed chain (the gate rule the spec named), and cross-gesture joins stay a follow-up (`joins` link kind).
-**Cost per gesture** (`§WALL commit rows= ms=`, headless swiftshader): empty model — line 709 ms (the first commit includes the occt worker's
-start), rectangle (4 rows) 18 ms, arc 26 ms; Duplex — line 139 ms, arc 106 ms, line 105–106 ms.
+**J0:** two walls of DIFFERENT gestures overlapping at a corner (Duplex, clear ground) → Save: `§SAVE_GATE red=1 orange=0 redKinds=clash`,
+`§SAVE_BLOCKED reason=RED_CLASH detail=clash(238,239)` → **`§WALL-JOIN gate=RED`**. So the film draws its walls as ONE closed chain (the gate rule the spec named), and cross-gesture joins stay a follow-up (`joins` link kind).
+**Cost per gesture** (`§WALL commit rows= ms=`, commitGesture → signed rows → incremental fold, headless swiftshader, two runs): empty model —
+line 313–709 ms (the first commit of the page starts the occt worker), rectangle (4 rows) 18–20 ms, arc 26–84 ms; Duplex (196 elements) —
+line 105–139 ms, arc 78–106 ms.
 **W7 (W-FOLD-INCR-PARITY, cold-cache oracle):** draw a 3-wall chain / undo / redo / a door copied into the drawn wall / move the drawn
 wall with its door (ride:'derived') / undo the move — every step 0 fids differ and incremental (worker=1, touched ≥ 1): Duplex 71/0,
 SampleCastle 71/0.
-**Re-runs:** see the table below (final).
+**Re-runs** (logs `~/.cache/author_feas/designer/fleet/`):
+| witness | this branch | note |
+|---|---|---|
+| W-FOLD-INCR-PARITY Duplex / SampleCastle | 71/0 · 71/0 | + the 6 W7 wall steps |
+| W-DELETE-HOST | 8/0 | |
+| W-RELOAD-FOLD | 6/0 | |
+| W-LINK-RIDE (BASELINE = a log recorded on main `6b01af50`) | 7/1 | L2 fails identically ON MAIN (7/1): today's main already writes derived rows, so a main-recorded log has `riderRows=0` and L2 cannot judge; 0 of 196 fids differ. Not this change |
+| W-LINK-ROWS | 13/0 | |
+| W-E2E-INSERT-OPENING | 7/0 | |
+| W-E2E-SKETCH / -ARC / -CIRCLE | 7/0 · 10/0 · 9/0 | -ARC was 5/3 once in the fleet (the sector's mesh not yet drawn 800 ms after Extrude, a fixed sleep in that witness); re-run 10/0, main 10/0 |
+| W-EXPORT-ROUNDTRIP (measurement) | PASS 18 GAP 49 INCONCLUSIVE 13 | identical on main, every claim line and the export bytes (Duplex 9,711,788; SampleHouse 3,605,425) |
+| W-IFC-VALID | all §PASS (V0–V5, EXPRESS rules on) | |
+| W-BOOT-WEIGHT | 15/0 | + the `designer` group: absent at open and after Duplex, each file fetched once on the Wall click |
+| W-VERIFY-INCR (Terminal) | 17/0 | |
 **Open:** oblique drawn walls take no door (rotated void needed); arc ↔ line joins, T-joins, cross-gesture joins (spec §1 out of scope);
 `through:'host'` is written, honoured from §3; the extractor's arc tessellation (above).
 
