@@ -417,7 +417,16 @@ function _xfRot(track, fid, cx, cy, rad) {
   const c = C * x.c - S * x.s, s = S * x.c + C * x.s, px = x.tx - cx, py = x.ty - cy;
   x.c = c; x.s = s; x.tx = C * px - S * py + cx; x.ty = S * px + C * py + cy;
 }
-function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track) {
+// §PARAM-THROUGH (prompts/SPEC_DESIGNER_PARITY.md §1/§3 — Witness: W-PARAM-EDIT P2): a door's hole cut into a drawn wall goes through the wall's
+// CURRENT thickness: its extent along the wall's thin axis k (0 = x, 1 = y; sent by the host, designer_param.js resolve — only for a wall that
+// carries a GEOM_PARAM row, so every other log folds as before) is the parent solid's own extent at the cut's place in the fold. The §CUT-THROUGH
+// push in the GEOM_CUT branch then takes it 1 cm past both faces, as for any flush void.
+function _throughVoid(kernel, shape, vd, k) {
+  const hb = kernel.getBoundingBox(shape, false), lo = k ? hb.ymin : hb.xmin, hi = k ? hb.ymax : hb.xmax;
+  const a = vd.c1.slice(), b = vd.c2.slice(); if (a[k] <= b[k]) { a[k] = lo; b[k] = hi; } else { a[k] = hi; b[k] = lo; }
+  return { c1: a, c2: b };
+}
+function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyDrop) {
   const solids = new Map();
   // §CUT-ON-ARC (W-E2E-CUT): a seeded ARC wall is a baked GEOM_INSERT mesh, not a worker B-rep — so a GEOM_CUT/
   // GEOM_FILLET on it had no parent solid to subtract from (threw "parent not found"). The host PROMOTES a box-like
@@ -499,7 +508,14 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track) {
   // per FEATURE, not per fold. A moved void changes only the solid of its cut's parent (and what is derived from that solid:
   // later ops on the same feature, GEOM_ARRAY clones of it), so only keys writing THAT feature carry the overrides of the
   // cuts on it. Before, one cut-move anywhere re-keyed every cut in the building (Duplex slide ~5.5 s, every wall re-cut).
-  const cmSuf = _cutMoveSuffixes(ops, cmKeyDrop), sufOf = (fid) => cmSuf.get(String(fid)) || '';
+  const cmSuf = _cutMoveSuffixes(ops, cmKeyDrop);
+  // §PARAM (prompts/SPEC_DESIGNER_PARITY.md §3 — Witness: W-PARAM-EDIT P6): a leaf whose parameters a later GEOM_PARAM row changed arrives RESOLVED
+  // (the host sends the effective parameters + _pk, the digest of what differs from its row). Like a cut-move, that change is retroactive, so the
+  // leaf's key gains ':p' + _pk and so does every later row that writes the same feature (its cuts, moves, rotations: they read the edited solid).
+  // No GEOM_PARAM in play → no '_pk' anywhere → keys byte-identical to before. pKeyDrop = the RED control (the suffix ignored → stale cache).
+  const pSuf = new Map();
+  if (!pKeyDrop) for (const op of ops) { const P = typeof op.parameters === 'string' ? null : op.parameters; if (P && P._pk) pSuf.set(String(op.id), ':p' + P._pk); }
+  const sufOf = (fid) => (cmSuf.get(String(fid)) || '') + (pSuf.get(String(fid)) || '');
   const cutMoves = cmSuf.net;
   for (const op of ops) {
     const P = typeof op.parameters === 'string' ? JSON.parse(op.parameters) : op.parameters;
@@ -507,12 +523,17 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track) {
     const key = key0 + sufOf(op.parent);                          // (+ §CUT-MOVE-KEY suffix of the feature this row writes)
     if (op.op_type === 'GEOM_CUT') {
       const pe = solids.get(op.parent); if (!pe) throw new Error('GEOM_CUT parent ' + op.parent + ' not found');
-      if (track) track.at.set(String(op.id), Object.assign({ parent: op.parent }, _xfOf(track, op.parent)));   // §WALL-XF: the host's placement when it was cut
+      const ov = cutMoves.byCut[String(op.id)], thru = !!(P.void && P.void.through === 'host' && (P.void.k === 0 || P.void.k === 1));
+      if (track) {   // §WALL-XF: the host's placement when it was cut (+ §PARAM-THROUGH: the void this fold subtracts, for the IFC opening)
+        const rec = Object.assign({ parent: op.parent }, _xfOf(track, op.parent));
+        if (thru) rec.void = _throughVoid(kernel, pe.shape, ov ? CutMove.applyOverrides(P.void, ov) : P.void, P.void.k);
+        track.at.set(String(op.id), rec);
+      }
       if (shapeCache.has(key)) { _stats.hits++; solids.set(op.parent, { shape: shapeCache.get(key), hash: key }); continue; }
       _stats.rebuilt++;
       const v = (a) => ({ x: a[0], y: a[1], z: a[2] });
-      const ov = cutMoves.byCut[String(op.id)];
       let vd = ov ? CutMove.applyOverrides(P.void, ov) : P.void;   // §CUT-MOVE/§CUT-RESIZE: the void at its net-overridden place
+      if (thru) { vd = _throughVoid(kernel, pe.shape, vd, P.void.k); console.log('§PARAM-THROUGH cut=' + op.id + ' parent=' + op.parent + ' k=' + 'xy'[P.void.k] + ' extent=[' + vd.c1[P.void.k].toFixed(6) + ',' + vd.c2[P.void.k].toFixed(6) + ']'); }
       // §CUT-THROUGH (MODELLER_MASTER §SESSION 2026-09-30b — Witness: W-E2E-SLIDE-REAL E3): a void face FLUSH with the parent's
       // bounding face (|Δ| < 0.1 mm — an authored IFC opening is exactly as deep as its wall; a door starts at the wall base)
       // is pushed 1 cm OUTWARD before the boolean. The removed region INSIDE the parent is identical (the push is outside
@@ -802,17 +823,18 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track) {
       // GTransform / bake primitive in lib/kernel — a separate effort, not a polish leg. So GEOM_SCALE on a worker
       // solid is a TOLERANT NO-OP here until that lands (the gizmo never emits it for solids). RESUME_MODELLER_POLISH.md #3b.
     } else {                                           // LEAF feature (extrude/poly/sweep/opening)
-      // §CUT-MOVE-KEY: a leaf is built from its own row alone (no parent, no cut can precede it) → no suffix
-      if (shapeCache.has(key0)) { _stats.hits++; solids.set(op.id, { shape: shapeCache.get(key0), hash: key0 }); continue; }
+      // §CUT-MOVE-KEY: a leaf is built from its own row alone (no parent, no cut can precede it) → no cut-move suffix; §PARAM: its own ':p' suffix
+      const keyL = key0 + (pSuf.get(String(op.id)) || '');
+      if (shapeCache.has(keyL)) { _stats.hits++; solids.set(op.id, { shape: shapeCache.get(keyL), hash: keyL }); continue; }
       _stats.rebuilt++;
       const shape = applyFeature(kernel, op);
-      shapeCache.set(key0, shape); solids.set(op.id, { shape, hash: key0 });
+      shapeCache.set(keyL, shape); solids.set(op.id, { shape, hash: keyL });
     }
   }
   return solids;
 }
-function foldChain(kernel, ops, seedBoxes, seedLayers, cmKeyDrop) {
-  const solids = buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop);
+function foldChain(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, pKeyDrop) {
+  const solids = buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, undefined, pKeyDrop);
   const meshes = [];
   for (const [fid, ent] of solids) {
     let m = meshCache.get(ent.hash);
@@ -875,7 +897,7 @@ self.onmessage = async (e) => {
     }
     if (ops) {                                       // CHAIN fold (feature tree) -> array of meshes
       _stats = { rebuilt: 0, hits: 0, tess: 0, tessHits: 0, seedBuilt: 0, seedHits: 0 };
-      const meshes = foldChain(kernel, ops, e.data.seedBoxes, e.data.seedLayers, e.data.cmKeyDrop);
+      const meshes = foldChain(kernel, ops, e.data.seedBoxes, e.data.seedLayers, e.data.cmKeyDrop, e.data.pKeyDrop);
       const transfer = [];
       meshes.forEach(m => { transfer.push(m.positions.buffer); if (m.normals) transfer.push(m.normals.buffer); if (m.indices) transfer.push(m.indices.buffer); });
       self.postMessage({ id, ok: true, meshes, stats: _stats }, transfer);

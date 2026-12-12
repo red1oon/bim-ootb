@@ -56,7 +56,7 @@
         { key: 'walls', label: 'Walls', match: op => op.op_type === 'GEOM_EXTRUDE_POLY' || op.op_type === 'GEOM_WALL',
           node: op => {
             // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall — its length along the axis (an arc wall: r·sweep) and thickness, from its own row
-            if (op.op_type === 'GEOM_WALL') { const P = op.parameters, ax = P.axis || {};
+            if (op.op_type === 'GEOM_WALL') { const E = window.Bonsai && window.Bonsai.params ? window.Bonsai.params.effective(op.id) : null, P = E ? E.params : op.parameters, ax = P.axis || {};   // §PARAM: its thickness NOW
               if (ax.arc) { const sw = ((ax.arc.a1 - ax.arc.a0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); return { id: op.id, label: 'Wall (arc)', sub: (ax.arc.r * sw).toFixed(2) + 'm × ' + (+P.thickness).toFixed(2) }; }
               const l = ax.line || [[0, 0], [0, 0]]; return { id: op.id, label: 'Wall', sub: Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]).toFixed(2) + 'm × ' + (+P.thickness).toFixed(2) }; }
             const prof = op.parameters.profile;

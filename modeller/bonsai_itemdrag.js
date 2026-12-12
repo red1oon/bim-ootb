@@ -654,7 +654,9 @@
         var maps = this._buildInsertMaps();
         // §WALL: each active drawn wall's row and its net yaw (Σ GEOM_ROTATE), for the planner's own-frame rule
         var wallByFid = {};
-        ops.forEach(function (o) { if (o.op_type === 'GEOM_WALL') wallByFid[o.id] = { P: typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters, drot: 0 }; });
+        // §PARAM (SPEC_DESIGNER_PARITY.md §3): an edited wall's frame is its EFFECTIVE footprint (Bonsai.params, the one owner), not its creating row
+        var DP = window.DesignerParam;
+        ops.forEach(function (o) { if (o.op_type === 'GEOM_WALL') { var e = DP ? DP.effective(o.id, ops) : null; wallByFid[o.id] = { P: e ? e.params : (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters), drot: 0 }; } });
         ops.forEach(function (o) { var P = o.parameters || {}, w = wallByFid[P.parent]; if (w && o.op_type === 'GEOM_ROTATE') w.drot += +(P.drot != null ? P.drot : (P.deg || 0)); });
         return planInsertWithOpening({ sourceFid: sourceFid, insertOps: ins, classByFid: maps.classByFid, boxByFid: this._buildBoxByFid(), cutOps: this._cutOps(),
           geomOps: ops, targetFid: targetFid, pick: pick, placementByFid: maps.placementByFid, nextId: nextId, wallByFid: wallByFid,
