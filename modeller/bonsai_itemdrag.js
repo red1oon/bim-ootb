@@ -510,9 +510,13 @@
   //        for the net cut overrides), targetFid, pick: [x,y,z], placementByFid, canCut(fid) → bool, nextId (the id the copy row will
   //        get: kernel_ops ids are contiguous, max(id)+1 — kernel_ops.js commitGroup), cutMove (optional CutMove), kinematics (optional GK) }
   // → { ok:true, ops:[GEOM_INSERT, GEOM_CUT], centre, void:{c1,c2}, rotDeg, detail } | { ok:false, refusal:{kind, why} }. Never a clamp.
-  function planInsertWithOpening(ctx) {
+  // §PALETTE (prompts/SPEC_DESIGNER_PARITY.md §5 "Door from a type (one planner, not two)"): the SOURCE the planner copies, as ONE record —
+  // { params (the filling's GEOM_INSERT params), fillingBox, hostBox, openingBox {c1,c2} (its CURRENT void), cls, from {fid, cut, host} } — every
+  // relation the copy keeps is a difference inside this record, so it is position-free. sourceRecord(ctx) builds it from a scene instance and its
+  // tied cut (today's checks, unchanged); the palette stores it with the type (designer_palette.js) and hands it back as ctx.source.
+  function sourceRecord(ctx) {
     function refuse(kind, why) { return { ok: false, refusal: { kind: kind, why: why } }; }
-    var sf = ctx.sourceFid, tf = ctx.targetFid, cls = ctx.classByFid || {}, bx = ctx.boxByFid || {};
+    var sf = ctx.sourceFid, cls = ctx.classByFid || {}, bx = ctx.boxByFid || {};
     var sp = (ctx.insertOps || {})[sf];
     if (!sp || ['IfcDoor', 'IfcWindow'].indexOf(cls[sf]) < 0) return refuse('source-not-door-window', 'source #' + sf + ' is ' + (cls[sf] || 'not a GEOM_INSERT') + ' — only an authored IfcDoor/IfcWindow is copied');
     if (sp.placement && (sp.placement.rotX || sp.placement.rotY)) return refuse('source-tilted', 'source #' + sf + ' is tilted (rotX/rotY) — its copy cannot be placed by a yaw (§ROTATION-GUARD)');
@@ -523,10 +527,21 @@
     var sc = own[0], scP = typeof sc.parameters === 'string' ? JSON.parse(sc.parameters) : sc.parameters, sh = scP.parent;
     var net = CM ? CM.netOverrides(ctx.geomOps || ctx.cutOps || []) : { byCut: {} };
     var sv = CM && net.byCut[String(sc.id)] ? CM.applyOverrides(scP.void, net.byCut[String(sc.id)]) : scP.void;
-    var sb = bx[sh], fb = bx[sf], tb = bx[tf];
+    var sb = bx[sh], fb = bx[sf];
     if (!sb || !fb) return refuse('source-unmeasured', 'source host #' + sh + ' or filling #' + sf + ' has no rendered box');
+    return { ok: true, record: { params: sp, fillingBox: fb.slice(), hostBox: sb.slice(), openingBox: { c1: sv.c1.slice(), c2: sv.c2.slice() }, cls: cls[sf], from: { fid: sf, cut: sc.id, host: sh } } };
+  }
+  function planInsertWithOpening(ctx) {
+    function refuse(kind, why) { return { ok: false, refusal: { kind: kind, why: why } }; }
+    var tf = ctx.targetFid, cls = ctx.classByFid || {}, bx = ctx.boxByFid || {};
+    var src = ctx.source ? { ok: true, record: ctx.source } : sourceRecord(ctx);
+    if (!src.ok) return src;
+    var S = src.record, sp = S.params, sv = S.openingBox, sb = S.hostBox, fb = S.fillingBox, from = S.from || {}, sf = from.fid;
+    if (!sp || !sp.realGeomHash || ['IfcDoor', 'IfcWindow'].indexOf(S.cls) < 0 || !sv || !sb || !fb) return refuse('source-incomplete', 'the source record lacks its params / real mesh / boxes / opening (' + (from.palette ? 'palette entry ' + from.palette : 'source #' + sf) + ')');
+    var CM = _dep(ctx.cutMove, 'CutMove', './cut_move.js');
+    var tb = bx[tf];
     if (tf == null || !tb) return refuse('no-target', 'no target element under the pick');
-    if (String(tf) === String(sf)) return refuse('target-is-source', 'the pick hit the source itself');
+    if (sf != null && String(tf) === String(sf)) return refuse('target-is-source', 'the pick hit the source itself');
     if (HOST_CLASSES.WALL.indexOf(cls[tf]) < 0) return refuse('target-not-wall', 'target #' + tf + ' is ' + (cls[tf] || 'an unclassed element') + ' — a door/window goes into an IfcWall');
     // §WALL (prompts/SPEC_DESIGNER_PARITY.md §1, door into a drawn wall): a GEOM_WALL target knows its own frame (wall_geom.js), so its thin axis
     // and its usable length come from its footprint, not from the AABB. ctx.wallByFid[tf] = {P (the row), drot (Σ GEOM_ROTATE deg)}.
@@ -581,13 +596,13 @@
     var P = JSON.parse(JSON.stringify(sp)), spl = sp.placement || {};
     var piv = R([fc[0] - spl.x, fc[1] - spl.y]);
     P.placement = { x: nc[0] - piv[0], y: nc[1] - piv[1], z: spl.z + (nc[2] - fc[2]), rot: ((spl.rot || 0) + rot) % 360 };
-    delete P.slideHost; P.provenance = 'copy-of:' + sf;
+    delete P.slideHost; P.provenance = from.palette ? 'palette:' + from.palette : 'copy-of:' + sf;
     var ins = { op_type: 'GEOM_INSERT', parameters: P };
     var cut = { op_type: 'GEOM_CUT', parameters: { parent: tf, void: { c1: [nv[0], nv[2], nv[4]], c2: [nv[1], nv[3], nv[5]] },
-      slide: { opening: null, filling: null, fillingFid: ctx.nextId }, provenance: 'copy-of-opening:' + sc.id } };
+      slide: { opening: null, filling: null, fillingFid: ctx.nextId }, provenance: from.palette ? 'palette-opening:' + from.palette : 'copy-of-opening:' + from.cut } };
     if (dw) cut.parameters.void.through = 'host';   // §WALL: the hole goes through the drawn wall's CURRENT thickness (honoured by GEOM_PARAM, spec §3)
     return { ok: true, ops: [ins, cut], centre: nc, void: cut.parameters.void, rotDeg: rot,
-      detail: { sourceCut: sc.id, sourceHost: sh, axisSource: 'xy'[aS], axisTarget: 'xy'[aT] } };
+      detail: { sourceCut: from.cut, sourceHost: from.host, palette: from.palette || null, axisSource: 'xy'[aS], axisTarget: 'xy'[aT] } };
   }
 
   var API = {
@@ -595,7 +610,7 @@
     eligibility: eligibility, beginItemDragSession: beginItemDragSession,
     canDropAt: canDropAt, resolveHost: resolveHost, resolveDrop: resolveDrop,
     fillingEdge: fillingEdge, bakedVoidFor: bakedVoidFor, canSlideTo: canSlideTo, plainExtrudeProfile: plainExtrudeProfile,
-    planInsertWithOpening: planInsertWithOpening
+    planInsertWithOpening: planInsertWithOpening, sourceRecord: sourceRecord
   };
 
   // ── BROWSER lifecycle — mirrors bonsai_gridmove.js in STRUCTURE (session cache at grab, one shared
@@ -648,7 +663,12 @@
       // §INSERT-WITH-OPENING (SPEC_DAGEVU_SLIDE.md §8): the planner's ctx from the LIVE op-log + scene — the same reads the slide uses
       // (_buildBoxByFid, _buildInsertMaps, _cutOps, _geomOps) and the production cut gate (Bonsai.canCut). nextId = the id the copy row
       // will get (kernel_ops ids are contiguous; the caller re-checks after commit and undoes on a mismatch).
-      planInsertWithOpeningAt: function (sourceFid, targetFid, pick, nextId) {
+      planInsertWithOpeningAt: function (sourceFid, targetFid, pick, nextId) { return planInsertWithOpening(this._insCtx({ sourceFid: sourceFid, targetFid: targetFid, pick: pick, nextId: nextId })); },
+      // §PALETTE: the same planner with a stored SOURCE record (a palette type) instead of a scene instance
+      planInsertWithOpeningFrom: function (record, targetFid, pick, nextId) { return planInsertWithOpening(this._insCtx({ source: record, targetFid: targetFid, pick: pick, nextId: nextId })); },
+      // §PALETTE: a scene door / window as the planner's SOURCE record (the checks of Copy into wall), for the palette to keep
+      sourceRecordAt: function (sourceFid) { return sourceRecord(this._insCtx({ sourceFid: sourceFid })); },
+      _insCtx: function (o) {
         var ops = this._geomOps(), ins = {}, byId = {};
         ops.forEach(function (o) { byId[o.id] = o; if (o.op_type === 'GEOM_INSERT') ins[o.id] = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters; });
         var maps = this._buildInsertMaps();
@@ -658,9 +678,9 @@
         var DP = window.DesignerParam;
         ops.forEach(function (o) { if (o.op_type === 'GEOM_WALL') { var e = DP ? DP.effective(o.id, ops) : null; wallByFid[o.id] = { P: e ? e.params : (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters), drot: 0 }; } });
         ops.forEach(function (o) { var P = o.parameters || {}, w = wallByFid[P.parent]; if (w && o.op_type === 'GEOM_ROTATE') w.drot += +(P.drot != null ? P.drot : (P.deg || 0)); });
-        return planInsertWithOpening({ sourceFid: sourceFid, insertOps: ins, classByFid: maps.classByFid, boxByFid: this._buildBoxByFid(), cutOps: this._cutOps(),
-          geomOps: ops, targetFid: targetFid, pick: pick, placementByFid: maps.placementByFid, nextId: nextId, wallByFid: wallByFid,
-          canCut: function (f) { var o = byId[f]; try { return !!(o && (o.op_type === 'GEOM_WALL' || (o.op_type === 'GEOM_INSERT' && window.Bonsai.canCut(o)))); } catch (e) { return false; } } });
+        return Object.assign({ insertOps: ins, classByFid: maps.classByFid, boxByFid: this._buildBoxByFid(), cutOps: this._cutOps(),
+          geomOps: ops, placementByFid: maps.placementByFid, wallByFid: wallByFid,
+          canCut: function (f) { var o = byId[f]; try { return !!(o && (o.op_type === 'GEOM_WALL' || (o.op_type === 'GEOM_INSERT' && window.Bonsai.canCut(o)))); } catch (e) { return false; } } }, o);
       },
       _plainBoxOf: function (fid) {
         var O = window.Bonsai && window.Bonsai.oplog, K = window.Bonsai;

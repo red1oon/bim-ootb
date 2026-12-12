@@ -887,6 +887,46 @@ occurrences / 23 layers (apply 55 ms) · Duplex 37 / 190 / 41 (16 ms) · Garage 
 W-DELETE-HOST 8/0 · W-RELOAD-FOLD 6/0 · W-E2E-INSERT-OPENING 7/0 · W-CLIPBOARD 6/0 · W-BOOT-WEIGHT 20/0. `gen_manifest --check` PASS (cache v393),
 `npx eslint` 0 errors on the changed files.
 
+### §5b REFINED 2026-12-13 — the palette store, panel and door-from-type, as built (bim-ootb `feat/palette-store`)
+**Entries (what "a type of your model" is, decided from the data — §5a measured that Revit IFC2X3 writes NO IfcWallType):**
+- **Drawn types** (IfcWallType / IfcSlabType / IfcCoveringType / IfcRoofType): (a) every `element_type_def` row of those classes with ≥ 1
+  occurrence in the model; (b) every NAMED layer set (`element_type.layer_set_name`) that the model's UNTYPED walls / slabs / coverings /
+  roofs use, when all its users map to one class (Duplex: its 15 layer sets are named "Basic Wall:Exterior - …" — the authoring tool's type
+  name). A set used by several classes, or unnamed (`#<id>`), is skipped and counted. Layers + Σ from `material_layers`. A wall type's
+  default height = its walls' common z-extent (≤ 1e-3 m, `element_world_bbox`, else `element_transforms.bbox_z`), "from N walls"; else none.
+  No layer rows → listed greyed `layers-absent` (drawing with it asks for a typed thickness).
+- **Component types** (door / window, IFC2X3 styles included → IfcDoorType / IfcWindowType): the type's first occurrence in the SCENE that
+  Copy into wall accepts (`bonsai_itemdrag.sourceRecord`, today's checks) → the planner's SOURCE record `{params, fillingBox, hostBox,
+  openingBox, cls}` + the registered real mesh (`Library.realGeometryEntry`, copied: never a view of the geometry store). Greyed
+  `entry-no-real-mesh` (no occurrence has one) or `entry-no-opening` (no occurrence has its own tied cut: e.g. an opening baked into its
+  wall). `openingSame / openingOther` count the occurrences whose opening box differs (≤ 1e-3 m).
+- Key = a content hash of `[class, name, layers | realGeomHash]` (so the same type added twice, or from two pages, is ONE entry).
+**Store:** IndexedDB `bimootb-modeller-palette` / `palette` (keyPath `key`). Entries carry what a `GEOM_TYPE` row needs + the mesh, so a
+door places with the source model closed and offline. `§PALETTE-ADD model= entries= new= byClass= greyed= skipped= meshVerts= store= ms=`.
+**First use = one type row in the same gesture.** A wall drawn with a palette type writes `GEOM_TYPE {cls, kind:'drawn', name, params:{layers,
+height?}, source:{model, type_guid?, type_class?, type_name, layer_set?, palette: key}}` LAST in its gesture (§4's rule); a palette door =
+`GEOM_INSERT {typeRef} + GEOM_CUT {through host} + GEOM_LINK + GEOM_TYPE {kind:'component', params:{realGeomHash, ifc_class, bbox, opening}}`,
+ONE gid. Later uses reference the model's row (`modelTypeOf(key)`: the active GEOM_TYPE whose `source.palette` is the key). The door's mesh
+is registered from the entry when the page lacks it and always stored in the op-log's `geom_assets` (§L35), so the model's log is
+self-contained. `§PALETTE-USE` (walls), `§PALETTE-DOOR commit gid= ids= rows= type=new#k|#k entry= from= target= … mesh=… (registered from
+the palette | already registered) ms=`.
+**One planner:** `planInsertWithOpening` takes `ctx.source` (a record) or builds it with `sourceRecord(ctx)` from a scene instance — every
+target rule stays in the one function; the copy's provenance is `palette:<key>` / `palette-opening:<key>`.
+**UI:** toolbar **Palette** (`#b-palette`) → panel `#palette-panel`: "Add this model's types" (`#pal-add`), entries by class. A wall entry →
+the Wall tool with that type chosen; the Wall tool's type list (`#dim-wall-type`) also lists the palette's wall types not yet used in the
+model (`pal:<key>`, "◆ … · palette"). A door / window entry → "click a wall" (Esc cancels). Slab / roof / covering entries are listed; drawing
+WITH them is not built (the Slab / Roof tools have no type list yet — §4 Open), the panel says so.
+**IFC:** the type writer (§4) also writes `IfcDoorType` / `IfcWindowType` (operation / partitioning NOTDEFINED) over their instances; an
+EXTRACTED type keeps its source GlobalId when no element of the file already carries it (`§TYPE-IFC … doorWindowTypes= sourceGuids=`).
+**Lazy:** `designer_palette.js` loads on the Palette click or with the Wall tool (its type list) — the designer group of W-BOOT-WEIGHT.
+**Refusals added:** `no-model` (no opened building), `no-entry`, and every planner refusal of Copy into wall (`target-not-wall`, `off-wall`,
+`overlaps-opening`, …) named as `§PALETTE-REFUSE reason=<kind>`.
+**W-PALETTE PART=page** (`modeller/tests/witness_palette.js`): Q2 (entries per class = the DB's own count by SQL; Σ layers; door meshes =
+the source's vertex count + an opening box), Q4 (Clear → a palette-typed rectangle: 4 walls + 1 type, Σ layers thick, source named; the
+palette door: 4 rows one gid, hole open, mesh = the source's (verts, tris, area, sorted dims), in geom_assets; a 2nd door writes no type row;
+export IfcWallType + IfcDoorType named), Q3 (offline, same profile, the cut checked: the wall type offered and drawn, the door placed with
+its mesh registered from the store, the hole open, 0 failed app requests). Q5 = W-BOOT-WEIGHT designer group + `designer_palette.js`.
+
 ## §6 Film claim list — what the film may say, and what it must NOT
 
 **The chain witness — W-DESIGNER-CHAIN** (`witness_designer_chain.js`). One real-user run, the film's own script, with no

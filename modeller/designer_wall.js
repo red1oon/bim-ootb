@@ -101,15 +101,33 @@
     _types() { const DP = window.DesignerParam; return DP ? DP.typesFor('GEOM_WALL') : []; },
     _fillTypes() {
       const u = this._ui; if (!u) return; const cur = u.ty.value, L = this._types();
-      u.ty.innerHTML = '<option value="">no type (t, h)</option>' + L.map(T => '<option value="' + T.key + '">' + String(T.name).replace(/[<&"]/g, '') + ' · ' + (+T.thickness).toFixed(3) + (T.layers ? ' (' + T.layers.length + ' layers)' : '') + '</option>').join('') + '<option value="new">+ new type…</option>';
+      // §PALETTE (SPEC_DESIGNER_PARITY.md §5): the palette's wall types not yet used in this model (value 'pal:<key>'; the first wall drawn with one writes its GEOM_TYPE)
+      const PL = this._palTypes();
+      u.ty.innerHTML = '<option value="">no type (t, h)</option>' + L.map(T => '<option value="' + T.key + '">' + String(T.name).replace(/[<&"]/g, '') + ' · ' + (+T.thickness).toFixed(3) + (T.layers ? ' (' + T.layers.length + ' layers)' : '') + '</option>').join('') +
+        PL.map(e => '<option value="pal:' + e.key + '">◆ ' + String(e.name).replace(/[<&"]/g, '') + ' · ' + (e.params.thickness ? (+e.params.thickness).toFixed(3) + ' (' + e.params.layers.length + ' layers)' : 'type t') + ' · palette</option>').join('') + '<option value="new">+ new type…</option>';
       u.ty.value = Array.from(u.ty.options).some(o => o.value === cur) ? cur : '';
       this._paintType();
     },
     _paintType() {
-      const u = this._ui; if (!u || !this.active || this.tool !== 'wall') return; const v = u.ty.value, T = v && v !== 'new' ? this._types().find(x => String(x.key) === v) : null;
+      const u = this._ui; if (!u || !this.active || this.tool !== 'wall') return; const v = u.ty.value, E = this._palEntry(v), T = v && v !== 'new' && !E ? this._types().find(x => String(x.key) === v) : null;
       u.tname.style.display = u.tlay.style.display = v === 'new' ? '' : 'none';
-      u.t.style.display = T ? 'none' : '';
-      u.h.style.display = T && T.height > 0 ? 'none' : '';
+      u.t.style.display = T || (E && E.params.thickness > 0) ? 'none' : '';
+      u.h.style.display = (T && T.height > 0) || (E && E.params.height > 0) ? 'none' : '';
+    },
+    // §PALETTE: the palette's wall entries this model has not used yet (a used one is a model type above), and one entry by its option value
+    _palTypes() { const P = window.DesignerPalette; if (!P || !window.DesignerParam) return []; return P.cached('IfcWallType').filter(e => P.modelTypeOf(e.key) == null); },
+    _palEntry(v) { return v && String(v).indexOf('pal:') === 0 && window.DesignerPalette ? window.DesignerPalette.get(String(v).slice(4)) : null; },
+    // the Palette panel's "draw with this wall type": the Wall tool on, that type chosen (the model's own type row once it has been used)
+    async usePaletteType(key) {
+      const P = window.DesignerPalette; if (!P) return false;
+      if (window.Bonsai && window.Bonsai.paramLib) await window.Bonsai.paramLib();
+      await P.ready(); this._fillTypes();
+      const mk = P.modelTypeOf(key), want = mk != null ? String(mk) : 'pal:' + key;
+      if (!this._ui || !Array.from(this._ui.ty.options).some(o => o.value === want)) { console.log(TAG + ' palette type ' + key + ' not offered'); return false; }
+      this._ui.ty.value = want; this._paintType();
+      console.log(TAG + ' type=' + want + ' (from the palette)');
+      this._say('wall: drawing with ' + (P.get(key) || {}).name + ' — ' + this._hint());
+      return true;
     },
     cycleMode(m) {
       const L = MODES[this.tool];
@@ -155,7 +173,9 @@
       Object.keys(B).forEach(k => { if (B[k]) B[k].classList.toggle('on', this.active && k === this.tool); });
       this.pts = []; this.edges = null; this._preview(); this._show();
       this._lastSnap = null; if (this.active && this.WG && this.WG.planHull) this._snapIndex(); else if (this.ctx.clearSnapMarker) this.ctx.clearSnapMarker();   // §1b WALL-SNAP
-      if (this.active && this.tool === 'wall' && window.Bonsai && window.Bonsai.paramLib) window.Bonsai.paramLib().then(() => this._fillTypes()).catch(e => console.warn(TAG + ' types not loaded: ' + (e && e.message || e)));
+      // §PALETTE: the type list also shows the palette's wall types (designer_palette.js comes with the tool: one designer group, first use)
+      if (this.active && this.tool === 'wall' && window.Bonsai && window.Bonsai.paramLib) Promise.all([window.Bonsai.paramLib(), window.Bonsai.paletteLib ? window.Bonsai.paletteLib().then(P => P.ready()) : null])
+        .then(() => this._fillTypes()).catch(e => console.warn(TAG + ' types not loaded: ' + (e && e.message || e)));
       if (this.active) { if (this.ctx.clearSelection) this.ctx.clearSelection(); this._paintMode(); this._say(this.tool + ': ' + LABEL[this.mode] + ' — ' + this._hint() + ' (type the values first)'); }
       else this._say(this.tool + ' tool off');
       if (this.ctx.applyCursor) this.ctx.applyCursor();
@@ -168,6 +188,14 @@
       const u = this._ui, t = parseFloat(u.t.value), h = parseFloat(u.h.value), o = { thickness: t > 0 ? t : undefined, height: h > 0 ? h : undefined, justify: 'centre', baseZ: 0 };
       const v = u.ty ? u.ty.value : '', DP = window.DesignerParam;
       if (!v || !DP) return o;
+      const E = this._palEntry(v);
+      if (E) {   // §PALETTE: a palette wall type, first use in this model → its GEOM_TYPE row, written with these walls (one gesture)
+        const mk = window.DesignerPalette.modelTypeOf(E.key);
+        if (mk != null) { const T = DP.typeEffective(mk); return Object.assign(o, { thickness: T.params.thickness, height: T.params.height > 0 ? T.params.height : o.height, typeKey: T.key, typeHasHeight: T.params.height > 0, typeName: T.name }); }
+        const n = window.DesignerPalette.typeRow(E, { thickness: o.thickness, height: o.height });
+        if (!n.ok) return Object.assign(o, { typeErr: n });
+        return Object.assign(o, { thickness: n.row.params.layers ? DP.sumLayers(n.row.params.layers) : n.row.params.thickness, height: n.row.params.height > 0 ? n.row.params.height : o.height, newType: n.row });
+      }
       if (v === 'new') {
         const L = DP.parseLayers(u.tlay.value), n = DP.newTypeRow({ cls: 'IfcWallType', name: u.tname.value, layers: L, thickness: o.thickness, height: o.height });
         if (!n.ok) return Object.assign(o, { typeErr: n });
@@ -305,6 +333,7 @@
       if (o.newType) {
         const got = r.ids[r.ids.length - 1];
         console.log('§TYPE new key=' + got + ' name=' + JSON.stringify(o.newType.name) + ' cls=' + o.newType.cls + ' params=' + JSON.stringify(o.newType.params) + ' walls=' + rows.length + ' (written with its walls, one gesture)' + (got !== typeAt ? ' §TYPE-ID-MISMATCH expected=' + typeAt : ''));
+        if (o.newType.source && o.newType.source.palette) console.log('§PALETTE-USE entry=' + o.newType.source.palette + ' name=' + JSON.stringify(o.newType.name) + ' from=' + o.newType.source.model + ' type=#' + got + ' thickness=' + (o.newType.params.layers ? window.DesignerParam.sumLayers(o.newType.params.layers) : o.newType.params.thickness) + ' height=' + (o.newType.params.height || 'typed') + ' walls=' + rows.length + ' (first use: the type row written with its walls)');
         if (this._ui) { this._fillTypes(); this._ui.ty.value = String(got); this._ui.tname.value = ''; this._ui.tlay.value = ''; this._paintType(); }
       } else if (key != null) console.log('§TYPE walls key=' + key + ' n=' + rows.length + ' (typeRef, no thickness on the row' + (o.typeHasHeight ? ', no height' : '') + ')');
       rows = wrows.map((P, i) => Object.assign({}, P, { thickness: rows[i].thickness, height: rows[i].height }));   // the joins below read the drawn values
