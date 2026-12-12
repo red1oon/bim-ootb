@@ -828,3 +828,5 @@ W-E2E-SELOUTLINE 5/0 · W-E2E-SEL-TINT-REFOLD 9/0 · W-GATE-SCALE 5/0 · W-SDG-G
 W-HISTORY-THREADS: 1/1 H0 INCONCLUSIVE ("could not land the two wall gestures by real input", 5 select-misses) — **identical on main**
 (`main_history_threads.log`), so a pre-existing pick problem of that run, not this change. `npx eslint viewer modeller`: 0 errors on
 both. `gen_manifest --check` PASS. Logs: `~/.cache/author_feas/ctail/` (`reg_summary.txt`, `follow_summary.txt`, `RED_main_summary.txt`).
+After merging origin/main `4ed2b450` (GEOM_WALL, a new LEAF op — it commits through `commit()`, so the kept read covers it): W-COMMIT-TAIL
+Duplex 25/0, W-DELETE-HOST 8/0, W-SDG-GATE 19/0 (`post_*.log`).
