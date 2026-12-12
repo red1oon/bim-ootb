@@ -178,7 +178,7 @@ arc wall leaves the file as nothing"*). Real Open of an empty model and of Duple
 - **J0** (measurement, above): log `§WALL-JOIN gate=<GREEN|RED>`.
 - Cost line per gesture: `§WALL commit rows=n ms=t` (the §AF probe wrappers).
 
-### §1 RESULT 2026-12-12 — GEOM_WALL BUILT (line, polyline, rectangle, arc; door into a drawn wall; X0 fixed) — bim-ootb PR (feat/designer-wall)
+### §1 RESULT 2026-12-12 — GEOM_WALL BUILT (line, polyline, rectangle, arc; door into a drawn wall; X0 fixed) — bim-ootb PR #3968 (feat/designer-wall)
 **What was built** (bim-ootb `feat/designer-wall`):
 - `modeller/wall_geom.js` (new, pure, triple-export): the ONE footprint owner — `footprint(P)` (line: offset band, mitred ends from
   `join.start/end.dir`; arc: annular sector), `validate(P)` (the §1 refusals), `chain(points, o)` (one row per segment, mitre joins inside
