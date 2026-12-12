@@ -255,6 +255,42 @@ SampleCastle 71/0.
 **Open:** oblique drawn walls take no door (rotated void needed); arc ↔ line joins, T-joins, cross-gesture joins (spec §1 out of scope);
 `through:'host'` is written, honoured from §3; the extractor's arc tessellation (above).
 
+## §1b WALL-SNAP — the Wall / Slab / Roof clicks snap to the building's own walls (owner 2026-12-12: "Yes", to building it for the film's Part I teaser)
+**Issue (measured on main 1e35d87d):** the drawing tools snap to the GRID only (`designer_wall.js` `_ground` → `Bonsai.grid.snap`). The teaser
+(`FILM_REVIT_LONG_MARCH.md` §Opening 5) draws "a wall line that SNAPS along the building's own outline" on Hospital. Move already snaps to other
+elements (`modeller.html` §H2 SNAP-TO-GEOMETRY, `geomSnapCandidates`), but from each element's axis-aligned BOUNDING BOX: Hospital's
+outline walls are diagonal (`Hospital_ARC.db`: 750 of 1,440 IfcWall are not axis-thin; an exterior limestone wall's AABB is 41.6 × 9.6 m),
+so a box corner is empty space, not a wall corner. Reusing it would snap the teaser line off the building.
+**Rule:**
+1. **The outline of a wall in plan = the convex hull of its mesh's vertices (x, y)** — exact for a straight wall (its 4 corners, 4 faces) at
+   any angle; read from the scene's own meshes (world coordinates), never from a box. Walls = `Bonsai.itemdrag.HOST_CLASSES.WALL` by the
+   class map `Bonsai.itemdrag._buildInsertMaps()` (inserts + drawn GEOM_WALL rows) — no third class lookup.
+2. **Snap order, plan distance:** a hull CORNER within tol → that corner; else the nearest point on a hull EDGE within tol → that point; else
+   the grid (today's behaviour, unchanged). tol = 0.3 m, the value Move's snap uses (`GEOM_SNAP_TOL`).
+3. **One owner of the numbers:** `wall_geom.js` gains `planHull(points)` and `snapPlan(index, x, y, tol)` (pure, node-testable). No new
+   file and no new load: it already loads on the first Wall / Slab / Roof click. `designer_wall.js` builds the index from the scene and
+   rebuilds it when the op-log changed; the hover shows Move's marker (`showSnapMarker`, passed in the tool's ctx).
+4. **Logs:** `§WALL-SNAP index walls= verts= corners= ms=` (cost, §PERF BUDGET: no geometry added, the hulls only) and, per click,
+   `§WALL-SNAP kind=corner|edge|grid fid= at=x,y d=`.
+**Known limit (said, not hidden):** a curved wall's hull closes with a chord, so a face snap there can land on the chord.
+**Witness — W-WALL-SNAP** (`modeller/tests/witness_wall_snap.js`, Hospital, real Open and real clicks; issue: *"the drawing tools cannot
+start a wall on the building's own corner or face — the teaser's snap is not built"*):
+- **S1 corner:** a click 0.15 m off a true corner of a DIAGONAL exterior wall (a mesh vertex) → the drawn wall's start = that vertex
+  (distance to the nearest vertex of that mesh ≤ 1e-6). RED on main: the start is the clicked (grid) point, 0.15 m off.
+- **S2 face:** a click 0.15 m outside the middle of that wall's long face → the start lies ON the outline, checked independently of the
+  hull: a vertical ray 1 mm inside the point (toward the wall) hits the wall mesh, 1 mm outside misses (RED on main: both miss).
+- **S3 grid unchanged:** a click > 1 m from every wall → the same start as main (grid / raw).
+- **S4 marker:** hovering within tol shows the marker (`__snapMarkerShown`), outside hides it.
+- cost: the `§WALL-SNAP index` line (recorded, not asserted).
+**RESULT 2026-12-12 (branch feat/wall-snap-geometry), Hospital, same target on both runs (fid 2855, an 80 m straight diagonal wall):**
+RED on main 1e35d87d: **2/3** — S1 start 0.100 m from any wall vertex, S2 both rays miss, S4 no marker; S3 passes (unchanged).
+With the snap: **W-WALL-SNAP 5/0** — S1 `kind=corner` d 0 (a wall-mesh vertex), S2 `kind=edge` 1 mm inside hits / outside misses,
+S3 identical to main (≤1e-13), S4 marker near=true far=false. Index: `walls=1442 verts=126739 corners=5982 ms=66`. The witness picks its
+target with its OWN hull (selection only) and finds the face with a horizontal ray, so no check reads the code under test. Two target
+picks withdrawn on the way: Hospital's longest "diagonal" walls are bent / curved facades (vertex band 0.75 m), whose face is not one line.
+Regression on the branch: W-WALL-DRAW 23/0 (one corner snap fired), W-CLASSED-OPS 21/0, W-PARAM-EDIT 38/0, W-TYPE-EDIT 60/0,
+W-BOOT-WEIGHT 20/0. Modeller cache v392.
+
 ## §2 Floor / ceiling / roof as CLASSED ops — `GEOM_SLAB`, `GEOM_ROOF` · size M (slab S, roof M) · order 3 (parallel with §3)
 
 **User-visible (A3).** Floor / Ceiling / Roof tools: click a boundary (polygon, or a rectangle by 2 corners), or

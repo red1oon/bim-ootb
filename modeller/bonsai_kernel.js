@@ -61,7 +61,7 @@
       const one = (f, g) => window[g] ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL(f, _self).href;
         s.onload = () => { console.log(TAG + ' §WALL ' + f.replace(/\?.*$/, '') + ' loaded on first use'); res(); };
         s.onerror = () => { console.warn(TAG + ' LOAD_FAIL ' + f.replace(/\?.*$/, '')); rej(new Error('load failed ' + f.replace(/\?.*$/, ''))); }; document.head.appendChild(s); });
-      this._wgP = Promise.all([one('wall_geom.js?v=204d1d79', 'WallGeom'), one('roof_geom.js?v=70f45ecb', 'RoofGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
+      this._wgP = Promise.all([one('wall_geom.js?v=6203f125', 'WallGeom'), one('roof_geom.js?v=70f45ecb', 'RoofGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
       return this._wgP;
     },
     _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
