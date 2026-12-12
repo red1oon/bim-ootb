@@ -19,7 +19,8 @@
     'GEOM_SWEEP': true, 'GEOM_CUT': true, 'GEOM_FILLET': true, 'GEOM_GRID_MOVE': true,
     'GEOM_MOVE': true, 'GEOM_ROTATE': true, 'GEOM_SCALE': true, 'GEOM_INSERT': true,
     'GEOM_OPENING': true, 'STR_WALK_EDIT': true, 'DISC_WALK': true, 'GEOM_DELETE': true, 'GEOM_CUT_MOVE': true, 'GEOM_CUT_RESIZE': true, 'MEP_REROUTE': true,
-    'GEOM_LINK': true, 'GEOM_UNLINK': true };   // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): a link / unlink is a user act — its own node, one Ctrl+Z
+    'GEOM_LINK': true, 'GEOM_UNLINK': true,
+    'GEOM_WALL': true };   // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall chain is a user act — one node (a gesture group), one Ctrl+Z   // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): a link / unlink is a user act — its own node, one Ctrl+Z
   var PROFILES = { high: { op: OP_TYPES } };
   PROFILES.all = PROFILES.high; PROFILES.doc = PROFILES.high;   // legacy aliases HistoryBar falls back to
 
@@ -37,6 +38,7 @@
     if (opType === 'GEOM_INSERT') return 'Insert';
     if (opType === 'GEOM_OPENING') return 'Opening';
     if (opType === 'GEOM_SWEEP') return 'Sweep';
+    if (opType === 'GEOM_WALL') return 'Wall' + (p.axis && p.axis.arc ? ' (arc)' : '');   // §WALL (a gesture of N walls: its first row labels the node)
     if (opType === 'STR_WALK_EDIT') return 'STR re-walk';
     if (opType === 'MEP_REROUTE') return 'Re-route ' + (p.label || '');   // §MEP-REROUTE-SIGN (no edit node at the tip to ride)
     if (opType === 'DISC_WALK') return 'Walk ' + (p.label || '') + ' (' + (p.n || 0) + ')';   // §WALK-GESTURE
@@ -88,7 +90,8 @@
         cls = P.ifc_class || (lib && lib.ifc_class) || '';
         cat = _classCat(cls) || (P.ifc_class ? CAT.OTHER : CAT.INS); if (!cls) cls = 'Insert';
       }
-    } else if (row && SHAPE_OPS[row.op_type]) { cat = CAT.SHAPE; cls = row.op_type.replace(/^GEOM_/, '').toLowerCase(); }
+    } else if (row && row.op_type === 'GEOM_WALL') { cat = CAT.WALL; cls = P.ifc_class || 'IfcWall'; }   // §WALL: a drawn wall is a wall
+    else if (row && SHAPE_OPS[row.op_type]) { cat = CAT.SHAPE; cls = row.op_type.replace(/^GEOM_/, '').toLowerCase(); }
     else if (row) { cat = CAT.OTHER; cls = row.op_type; }
     var name = String(cls || 'element').replace(/^Ifc/, '').replace(/StandardCase$/, '');
     var info = { cat: cat || CAT.OTHER, label: name + ' #' + fid };
@@ -102,6 +105,7 @@
     if (t === 'DISC_WALK' || t === 'MEP_REROUTE') return CAT.MEP;
     if (t === 'GEOM_MOVE' || t === 'GEOM_ROTATE' || t === 'GEOM_SCALE' || t === 'GEOM_DELETE') return _element(o.p).cat;
     if (t === 'GEOM_INSERT') return o.id != null ? _element(o.id).cat : (o.sp ? CAT.GRID : CAT.INS);
+    if (t === 'GEOM_WALL') return CAT.WALL;
     if (SHAPE_OPS[t]) return CAT.SHAPE;
     return CAT.OTHER;
   }

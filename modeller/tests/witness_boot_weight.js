@@ -15,7 +15,8 @@
  *                         ISO-10303-21 file whose re-import counts the same walls/products > 0. A group with no action run = INCONCLUSIVE.
  *   B3 WEIGHT-NUMBERS   — §BOOT_WEIGHT line at the bare open: js files, jsKB (decoded), moved KB, heapMB after GC. Heap must be a
  *                         number and jsKB > 0, else INCONCLUSIVE (a weight claim with no number).
- * Groups (BW_GROUPS, default all): webifc. INCONCLUSIVE counts as not passed (exit 1), never PASS.
+ * Groups (BW_GROUPS, default all): webifc; designer (designer_wall.js + wall_geom.js, first use = a real click on #b-wall, then a 2-click wall:
+ * both fetched exactly once, the tool turns on, the wall commits, one "loaded on first use" line each). INCONCLUSIVE counts as not passed (exit 1), never PASS.
  * usage: flock <lock> timeout 1500 node modeller/tests/witness_boot_weight.js > log 2>&1
  */
 'use strict';
@@ -23,6 +24,8 @@ const path = require('path');
 const { runE2E } = require('./e2e_harness.js');
 const GROUPS = {
   webifc: { files: ['common/lib/web-ifc-api-iife.js'] },
+  // §WALL (prompts/SPEC_DESIGNER_PARITY.md §1 / §5 "Lazy"): the Wall tool and the wall footprint owner load on the first Wall click
+  designer: { files: ['modeller/designer_wall.js', 'modeller/wall_geom.js'] },
 };
 const want = (process.env.BW_GROUPS || Object.keys(GROUPS).join(',')).split(',').filter(g => GROUPS[g]);
 const BLDG = process.env.BLDG || 'Duplex';
@@ -80,6 +83,25 @@ runE2E('W-BOOT-WEIGHT', async (t) => {
       t.assert('B2 FIRST-USE webifc the bytes are an IFC file that re-imports with elements', !two.err && two.head === 'ISO-10303-21;' && two.back && (two.back.walls > 0 || two.back.contained > 0),
         two.err || ('head=' + two.head + ' back=' + JSON.stringify(two.back).slice(0, 160)));
       t.assert('B2 FIRST-USE webifc says it loaded on first use (one §-line)', loadLine === 1, 'lines=' + loadLine);
+    }
+  }
+  // B2 designer: the user's Wall click (then a second toggle and a drawn wall: nothing is fetched again)
+  if (want.includes('designer')) {
+    const F = GROUPS.designer.files, before = await res();
+    const pre = F.map(f => hits(before, f));
+    await pg.evaluate(() => document.getElementById('b-wall').click());
+    await pg.waitForFunction(() => !!(window.DesignerWall && window.DesignerWall.active), { timeout: 60000 }).catch(() => {});
+    const on1 = await pg.evaluate(() => !!(window.DesignerWall && window.DesignerWall.active));
+    await pg.evaluate(() => { document.getElementById('b-wall').click(); document.getElementById('b-wall').click(); });   // off, on again: no second fetch
+    const drew = await pg.evaluate(async () => { const W = window.DesignerWall; W._ui.t.value = '0.2'; W._ui.h.value = '3'; W.cycleMode('line'); W.addPoint(0, -40, true); const r = await W.addPoint(6, -40, true); W.toggle(false); return r && r.ok ? r.rows : (r && r.reason); });
+    const after = await res(), fetched = F.map(f => hits(after, f));
+    const lines = ['designer_wall.js loaded on first use', 'wall_geom.js loaded on first use'].map(x => t.slog.filter(l => l.indexOf(x) >= 0).length);
+    console.log('§BOOT_WEIGHT B2 designer before=' + JSON.stringify(pre) + ' fetched=' + JSON.stringify(fetched) + ' toolOn=' + on1 + ' drew=' + drew + ' firstUseLines=' + JSON.stringify(lines));
+    if (!on1) inconclusive('B2 FIRST-USE designer', 'the Wall click did not turn the tool on');
+    else {
+      t.assert('B2 FIRST-USE designer the user\'s Wall click turns the tool on and a drawn wall commits', drew === 1, 'drew=' + drew);
+      t.assert('B2 FIRST-USE designer each file fetched exactly once (Wall click, toggle, a wall)', pre.every(n => n === 0) && fetched.every(n => n === 1), 'before=' + JSON.stringify(pre) + ' after=' + JSON.stringify(fetched));
+      t.assert('B2 FIRST-USE designer says it loaded on first use (one §-line per file)', lines.every(n => n === 1), JSON.stringify(lines));
     }
   }
 }, { protocolTimeout: 1800000 });
