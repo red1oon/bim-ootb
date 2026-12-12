@@ -53,8 +53,13 @@
     // Default categories — extensible. A category = { key, label, match(op)->bool, node(op)->{id,label,sub} }.
     _defaults() {
       return [
-        { key: 'walls', label: 'Walls', match: op => op.op_type === 'GEOM_EXTRUDE_POLY',
-          node: op => { const prof = op.parameters.profile;
+        { key: 'walls', label: 'Walls', match: op => op.op_type === 'GEOM_EXTRUDE_POLY' || op.op_type === 'GEOM_WALL',
+          node: op => {
+            // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall — its length along the axis (an arc wall: r·sweep) and thickness, from its own row
+            if (op.op_type === 'GEOM_WALL') { const P = op.parameters, ax = P.axis || {};
+              if (ax.arc) { const sw = ((ax.arc.a1 - ax.arc.a0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); return { id: op.id, label: 'Wall (arc)', sub: (ax.arc.r * sw).toFixed(2) + 'm × ' + (+P.thickness).toFixed(2) }; }
+              const l = ax.line || [[0, 0], [0, 0]]; return { id: op.id, label: 'Wall', sub: Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]).toFixed(2) + 'm × ' + (+P.thickness).toFixed(2) }; }
+            const prof = op.parameters.profile;
             // circle profile (W-E2E-SKETCH-CIRCLE): profile.circle {cx,cy,r} sibling key — no point ring to gridRef
             if (prof.circle) return { id: op.id, label: 'Column', sub: '⌀' + (2 * prof.circle.r).toFixed(2) + 'm' };
             // arc profile (W-E2E-SKETCH-ARC): profile.arc {cx,cy,r,startAngle,endAngle} sibling key — the

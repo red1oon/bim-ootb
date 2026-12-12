@@ -109,6 +109,16 @@
       const api = await this._init();
       const T = window.WebIFC;
       let ops = window.Bonsai.oplog._geomOps();            // [{id, op_type, parameters, parent}]
+      // §WALL-XF (prompts/SPEC_DESIGNER_PARITY.md §1 IFC export, X0): the placement the fold applied to each worker solid (moves / rotations after
+      // its row) and each cut's host placement at the cut, read from the worker's own fold (Bonsai.queryFeatures) — never re-derived here.
+      // A solid with no entry was never moved: it is written exactly as before. A query that fails is logged and the rows are written raw (as before).
+      const _ownOps = ops, _xfFids = _ownOps.filter(o => o.op_type === 'GEOM_WALL' || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_INSERT').map(o => o.id);
+      let _XF = {}, _CUTAT = {}, _xfWhy = null;
+      if (_ownOps.some(o => o.op_type === 'GEOM_WALL')) await window.Bonsai.wallGeom();
+      if (_ownOps.some(o => o.op_type === 'GEOM_WALL' || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_CUT') && window.Bonsai.queryFeatures) {
+        try { const q = await window.Bonsai.queryFeatures(_xfFids.filter(f => _ownOps.some(o => o.id === f && o.op_type !== 'GEOM_INSERT')), { xf: true }, _ownOps); _XF = q.xf || {}; _CUTAT = q.cutAt || {}; }
+        catch (e) { _xfWhy = String((e && e.message) || e); console.warn(TAG + ' §WALL-XF query failed (' + _xfWhy + ') — solids and openings are written at their rows\' raw coordinates'); }
+      }
       if (carried && carried.ops.length) ops = ops.concat(carried.ops);   // after every ARC/walked insert, so a carried cut finds its host + filling products
       const _cutMoves = window.CutMove ? window.CutMove.netOverrides(ops) : null;   // §CUT-MOVE/§CUT-RESIZE: net void overrides (cut_move.js, one definition)
       if (!ops.length) throw new Error('nothing authored to export');
@@ -178,6 +188,53 @@
       const product = (solid, type, name, gn, extra) => {     // shape shell -> IfcWall / IfcOpeningElement
         const rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [solid]);
         return productFromRep(rep, type, name, gn, extra);
+      };
+
+      // §WALL-XF: a rigid plan placement {c, s, tx, ty, tz} as an IfcLocalPlacement (z0 = the row's own base height, added to tz)
+      const _isMoved = (x) => !!x && (Math.abs(x.c - 1) > 1e-12 || Math.abs(x.s) > 1e-12 || Math.abs(x.tx) > 1e-12 || Math.abs(x.ty) > 1e-12 || Math.abs(x.tz) > 1e-12);
+      const xfPlacement = (x, z0) => api.CreateIfcEntity(mID, T.IFCLOCALPLACEMENT, null, api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT3D,
+        api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(x ? x.tx : 0), len(x ? x.ty : 0), len((x ? x.tz : 0) + (z0 || 0))]), z3(),
+        api.CreateIfcEntity(mID, T.IFCDIRECTION, [real(x ? x.c : 1), real(x ? x.s : 0), real(0)])));
+      const xfCompose = (F, A) => {   // F ∘ A⁻¹: where a void cut at the host placement A stands once the host is at F
+        const c = F.c * A.c + F.s * A.s, s = F.s * A.c - F.c * A.s;
+        return { c, s, tx: F.tx - (c * A.tx - s * A.ty), ty: F.ty - (s * A.tx + c * A.ty), tz: F.tz - A.tz };
+      };
+      const pt2 = (p) => api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(p[0]), len(p[1])]);
+      const polyPatch = [];   // §WALL-ARC: IfcIndexedPolyCurve segments web-ifc cannot serialise (IfcArcIndex / IfcLineIndex), written into the file text after SaveModel
+      let wallStat = { line: 0, arc: 0, moved: 0, tess: 0, typed: 0 }, xfStat = { polyMoved: 0, polyTess: 0, openingsMoved: 0, openingsNonRigid: 0 };
+      const wallProduct = (op) => {   // §WALL (SPEC_DESIGNER_PARITY.md §1): IfcWall with Axis (Curve2D) + Body (SweptSolid), the footprint from wall_geom.js
+        const P = op.parameters, WG = window.WallGeom, fp = WG.footprint(P), x = _XF[String(op.id)], z0 = (P.base && +P.base.z) || 0;
+        const PDT = enumOf('IfcWallTypeEnum', P.predefined_type || 'NOTDEFINED');
+        if (x && x.nonRigid) {   // a GRID SCALE stretched it: not a placement — its folded triangles, said
+          const mesh = _meshByFid.get(op.id), fs = mesh ? triFaceSet(mesh) : null; if (!fs) return null;
+          wallStat.tess++; console.log(TAG + ' §WALL-EXPORT fid=' + op.id + ' tessellated reason=non-rigid-edit (a grid scale stretched it: written as its folded triangles, no Axis)');
+          const rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]);
+          return productFromRep(rep, T.IFCWALL, 'Wall ' + op.id, gn++, [PDT]);
+        }
+        let axisCurve, profCurve;
+        if (fp.kind === 'line') {
+          axisCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, [pt2(fp.frame.A), pt2(fp.frame.B)]);
+          const cp = fp.ring.map(pt2); cp.push(cp[0]); profCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, cp); wallStat.line++;
+        } else {
+          const f = fp.frame, at = (r, a) => [f.c[0] + r * Math.cos(a), f.c[1] + r * Math.sin(a)], am = (f.a0 + f.a1) / 2;
+          const circ = api.CreateIfcEntity(mID, T.IFCCIRCLE, api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT2D, pt2(f.c), null), plm(f.r));
+          axisCurve = api.CreateIfcEntity(mID, T.IFCTRIMMEDCURVE, circ, [pt2(at(f.r, f.a0))], [pt2(at(f.r, f.a1))], api.CreateIfcType(mID, T.IFCBOOLEAN, true), enumOf('IfcTrimmingPreference', 'CARTESIAN'));
+          // the band as a real curve: outer arc (start, mid, end) → line → inner arc back → line (IfcArcIndex takes 3 points ON the arc)
+          const pts = [at(f.ro, f.a0), at(f.ro, am), at(f.ro, f.a1), at(f.ri, f.a1), at(f.ri, am), at(f.ri, f.a0)];
+          const pl = api.CreateIfcEntity(mID, T.IFCCARTESIANPOINTLIST2D, pts.map(p => [len(p[0]), len(p[1])]), null);
+          profCurve = api.CreateIfcEntity(mID, T.IFCINDEXEDPOLYCURVE, pl, null, api.CreateIfcType(mID, T.IFCBOOLEAN, false));
+          polyPatch.push({ curve: profCurve, segs: '(IFCARCINDEX((1,2,3)),IFCLINEINDEX((3,4)),IFCARCINDEX((4,5,6)),IFCLINEINDEX((6,1)))' });
+          wallStat.arc++;
+        }
+        const axisRep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Axis'), label('Curve2D'), [axisCurve]);
+        const prof = api.CreateIfcEntity(mID, T.IFCARBITRARYCLOSEDPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label('Wall'), profCurve);
+        const solid = api.CreateIfcEntity(mID, T.IFCEXTRUDEDAREASOLID, prof, place3([0, 0, 0]), z3(), plm(+P.height));
+        const bodyRep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [solid]);
+        const pds = api.CreateIfcEntity(mID, T.IFCPRODUCTDEFINITIONSHAPE, null, null, [axisRep, bodyRep]);
+        if (_isMoved(x)) wallStat.moved++;
+        const e = api.CreateIfcEntity(mID, T.IFCWALL, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label('Wall ' + op.id), null, null, xfPlacement(x, z0), pds, null, PDT);
+        api.WriteLine(mID, e); contain(e, T.IFCWALL);
+        return e;
       };
 
       const wallByFeature = new Map(), productByFeature = new Map(), pendingFills = [];   // §D59 (d) an inserted body is a product a cut can void and fill
@@ -331,15 +388,31 @@
           seeded++;
           continue;
         }
-        if (op.op_type === 'GEOM_EXTRUDE_POLY') {
+        if (op.op_type === 'GEOM_WALL') {
+          const wall = wallProduct(op);
+          if (wall) { wallByFeature.set(op.id, wall); walls++; }
+          else console.log(TAG + ' §WALL-EXPORT fid=' + op.id + ' skipped reason=no-folded-mesh (non-rigid edit and nothing on screen to write)');
+        } else if (op.op_type === 'GEOM_EXTRUDE_POLY') {
           const pts = op.parameters.profile.points, depth = op.parameters.depth;
           if (!pts) continue;   // HONEST SCOPE: circle profile (profile.circle) → IfcCircleProfileDef export is a scoped follow-up; arc/sector profile (profile.arc) IFC export likewise a follow-up (compound arc+line profile); skip, don't crash the export
+          const x = _XF[String(op.id)];
+          if (x && x.nonRigid) {   // §WALL-XF (X0): a grid scale stretched it — its folded triangles, never the raw row at the origin
+            const mesh = _meshByFid.get(op.id), fs = mesh ? triFaceSet(mesh) : null;
+            if (!fs) continue;
+            const wall = productFromRep(api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]), T.IFCWALL, 'Wall ' + op.id, gn++);
+            wallByFeature.set(op.id, wall); walls++; xfStat.polyTess++;
+            if (!firstWall) firstWall = { points: pts, depth };
+            continue;
+          }
           const cpts = pts.map(pt => api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(pt[0]), len(pt[1])]));
           cpts.push(cpts[0]);                                 // close the ring
           const poly = api.CreateIfcEntity(mID, T.IFCPOLYLINE, cpts);
           const prof = api.CreateIfcEntity(mID, T.IFCARBITRARYCLOSEDPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label('Wall'), poly);
           const solid = api.CreateIfcEntity(mID, T.IFCEXTRUDEDAREASOLID, prof, place3([0, 0, 0]), z3(), plm(depth));
-          const wall = product(solid, T.IFCWALL, 'Wall ' + op.id, gn++);
+          // §WALL-XF (X0): a moved / rotated sketch solid stands where the fold put it (its own placement); an unmoved one is written as before
+          const wall = _isMoved(x) ? productFromRep(api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [solid]), T.IFCWALL, 'Wall ' + op.id, gn++, null, null, xfPlacement(x, 0))
+            : product(solid, T.IFCWALL, 'Wall ' + op.id, gn++);
+          if (_isMoved(x)) xfStat.polyMoved++;
           wallByFeature.set(op.id, wall); walls++;
           if (!firstWall) firstWall = { points: pts, depth };
         } else if (op.op_type === 'GEOM_CUT') {
@@ -353,7 +426,12 @@
           const rectPlace = api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT2D, api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(0), len(0)]), null);
           const rect = api.CreateIfcEntity(mID, T.IFCRECTANGLEPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label('Void'), rectPlace, plm(dx || 1e-3), plm(dy || 1e-3));
           const voidSolid = api.CreateIfcEntity(mID, T.IFCEXTRUDEDAREASOLID, rect, place3([cx, cy, z0]), z3(), plm(dz || 1e-3));
-          const opening = product(voidSolid, T.IFCOPENINGELEMENT, op.carried ? (op.carried.name || 'Opening') : 'Opening ' + op.id, op.carried ? op.carried.guid : gn++, [null, null]);
+          // §WALL-XF: a host moved / rotated AFTER its cut carries the hole with it in the fold; the opening's placement is that same motion
+          const _at = op.carried ? null : _CUTAT[String(op.id)], _hx = _at ? _XF[String(_at.parent)] : null;
+          let _opl = null;
+          if (_at && _hx) { if (_hx.nonRigid || _at.nonRigid) xfStat.openingsNonRigid++; else { const M = xfCompose(_hx, _at); if (_isMoved(M)) { _opl = xfPlacement(M, 0); xfStat.openingsMoved++; } } }
+          const opening = _opl ? productFromRep(api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [voidSolid]), T.IFCOPENINGELEMENT, 'Opening ' + op.id, gn++, [null, null], null, _opl)
+            : product(voidSolid, T.IFCOPENINGELEMENT, op.carried ? (op.carried.name || 'Opening') : 'Opening ' + op.id, op.carried ? op.carried.guid : gn++, [null, null]);
           if (op.carried) { carriedCuts++; if (!(wallByFeature.get(op.parent) || productByFeature.get(op.parent))) carriedCutNoHost++; }
           openings++;
           const wall = wallByFeature.get(op.parent) || productByFeature.get(op.parent);
@@ -467,8 +545,19 @@
       if (Object.keys(matProducts).length) console.log(TAG + ' §IFC-MATERIAL ' + JSON.stringify(Object.keys(matProducts).sort().map(n => [n, matProducts[n].length])));
       console.log(TAG + ' §IFC-SPATIAL storeys=' + stList.length + ' ' + JSON.stringify(stList.map(s => [s.e.Name && s.e.Name.value, s.elev, s.products.length])) +
         ' inBuilding=' + buildingProducts.length + ' contexts=1');
-      const bytes = window.Dxf2Ifc ? window.Dxf2Ifc.fixHeader(api.SaveModel(mID)) : api.SaveModel(mID);
+      let bytes = window.Dxf2Ifc ? window.Dxf2Ifc.fixHeader(api.SaveModel(mID)) : api.SaveModel(mID);
       api.CloseModel(mID);
+      // §WALL-ARC: web-ifc 0.0.77 writes an IfcIndexedPolyCurve's IfcArcIndex / IfcLineIndex segments as "((1.2.3.),…)" (measured 2026-12-12, page + node
+      // builds), which no reader accepts. The curve is written with Segments = $ and its own segment list is put in the text here, one line per curve.
+      if (polyPatch.length) {
+        let txt = ''; for (let i = 0; i < bytes.length; i += 0x8000) txt += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        let patched = 0;
+        polyPatch.forEach(pp => { const re = new RegExp('(#' + pp.curve.expressID + '=IFCINDEXEDPOLYCURVE\\(#\\d+,)\\$(,)'); if (re.test(txt)) { txt = txt.replace(re, '$1' + pp.segs + '$2'); patched++; } });
+        bytes = Uint8Array.from(txt, ch => ch.charCodeAt(0));
+        console.log(TAG + ' §WALL-ARC indexed-poly-curves=' + polyPatch.length + ' segments-written=' + patched);
+      }
+      if (wallStat.line || wallStat.arc || wallStat.tess) console.log(TAG + ' §WALL-EXPORT walls line=' + wallStat.line + ' arc=' + wallStat.arc + ' moved=' + wallStat.moved + ' tessellated=' + wallStat.tess + ' (Axis + SweptSolid Body each)');
+      console.log(TAG + ' §WALL-XF placed sketchSolidsMoved=' + xfStat.polyMoved + ' sketchSolidsTessellated=' + xfStat.polyTess + ' openingsMoved=' + xfStat.openingsMoved + ' openingsNonRigid=' + xfStat.openingsNonRigid + (_xfWhy ? ' QUERY-FAILED=' + _xfWhy : ''));
       console.log(TAG + ' build walls=' + walls + ' openings=' + openings + ' rels=' + rels + ' arrays=' + arrays + ' arrayMembers=' + arrayMembers + ' bytes=' + bytes.length);
       // §IFC-SEED — the seeded half, with its refusals NAMED. seedNoMesh > 0 means real elements were
       // left out rather than exported as a fake box; that is deliberate (§PRIME LESSON) and must stay loud.

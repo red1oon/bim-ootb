@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: MIT
+// designer_wall.js — §WALL the Wall tool (prompts/SPEC_DESIGNER_PARITY.md §1 GEOM_WALL — Witness: W-WALL-DRAW). Read the log after every run.
+// Loaded on the first click of the Wall button (modeller.html, BROWSER_BOOT_WEIGHT rule 4; loader copied from bay_add.js's). The page hands it
+// its own context (camera, canvas, setStat, syncHistory, audio cue, selection clear) once, at the first toggle; nothing here runs at page open.
+// The tool: pick a mode (Line, Polyline, Rectangle, Arc), type a thickness and a height (there is no wall type yet: §5 brings the palette;
+// with no type and no typed value the click is refused, never a guessed number), click on the work plane (z = 0, the sketch's plane;
+// the Modeller has no active-storey control, so no storey is written: bonsai_ifc.js "never a guessed storey").
+//   Line       2 clicks → 1 wall.
+//   Polyline   each click adds a wall; Enter ends the chain; a click on the first point closes it (mitred all round).
+//   Rectangle  2 opposite corners → 4 walls, mitred.
+//   Arc        centre, start, end (the sketch arc's click order) → 1 curved wall (an annular sector).
+// Typed length + angle (#dim-wall-len / #dim-wall-ang, Enter): the next point at that distance and direction (degrees from +x) from the last one.
+// One gesture = ONE commitGesture group (one Ctrl+Z). wall_geom.js owns every number; a refusal is logged §WALL-REFUSE and nothing is written.
+(function () {
+  'use strict';
+  const TAG = '§WALL';
+  const MODES = ['line', 'polyline', 'rect', 'arc'], LABEL = { line: 'Line', polyline: 'Polyline', rect: 'Rectangle', arc: 'Arc' };
+  const W = {
+    active: false, mode: 'line', pts: [], ctx: null, _ui: null, _grp: null,
+    get WG() { return window.WallGeom; },
+
+    _mkUi() {
+      if (this._ui) return this._ui;
+      const bar = document.getElementById('bar'), row = document.getElementById('dim-row'), after = document.getElementById('b-wall');
+      const css = 'pointer-events:auto;width:58px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none';
+      const inp = (id, ph, title) => { const e = document.createElement('input'); e.id = id; e.type = 'number'; e.step = '0.05'; e.placeholder = ph; e.title = title; e.style.cssText = css; e.style.display = 'none'; row.appendChild(e); return e; };
+      const mode = document.createElement('button'); mode.id = 'b-wallmode'; mode.title = 'Wall shape: Line, Polyline, Rectangle or Arc (click to change)';
+      mode.innerHTML = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/></svg><span>Line</span>';
+      mode.style.display = 'none'; mode.onclick = () => this.cycleMode();
+      if (after && after.parentNode === bar) after.insertAdjacentElement('afterend', mode); else bar.appendChild(mode);
+      const t = inp('dim-wall-t', 't m', 'Wall thickness (m): typed, there is no wall type yet');
+      const h = inp('dim-wall-h', 'h m', 'Wall height (m): typed');
+      const len = inp('dim-wall-len', 'len m', 'Typed length (m) of the next wall from the last point (Enter, with the angle)');
+      const ang = inp('dim-wall-ang', '∠°', 'Typed direction (degrees from +x) of the next wall (Enter)');
+      const typedNext = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); this.typedPoint(parseFloat(len.value), parseFloat(ang.value)); };
+      len.addEventListener('keydown', typedNext); ang.addEventListener('keydown', typedNext);
+      this._ui = { mode, t, h, len, ang };
+      // the page's canvas: capture phase, so a wall click is not also a pick-select / an orbit start (shift-drag still orbits)
+      const cv = this.ctx.canvas;
+      cv.addEventListener('pointerdown', (e) => { if (!this.active || e.button !== 0 || e.shiftKey) return; e.stopImmediatePropagation(); e.preventDefault(); this.clickAt(e.clientX, e.clientY); }, true);
+      window.addEventListener('keydown', (e) => {
+        if (!this.active || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
+        if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); this.finish(); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (this.pts.length) { this.pts = []; this._preview(); this._say('wall: chain cleared (nothing committed)'); } else this.toggle(false); }
+        else if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); this.pts.pop(); this._preview(); this._say('wall: ' + this.pts.length + ' point(s)'); }
+      }, true);
+      return this._ui;
+    },
+    _say(s) { if (this.ctx && this.ctx.setStat) this.ctx.setStat(s); },
+    _paintMode() { const u = this._ui; if (u) u.mode.querySelector('span').textContent = LABEL[this.mode]; },
+    cycleMode(m) {
+      this.mode = m && MODES.includes(m) ? m : MODES[(MODES.indexOf(this.mode) + 1) % MODES.length];
+      this.pts = []; this._preview(); this._paintMode();
+      console.log(TAG + ' mode=' + this.mode);
+      this._say('wall: ' + LABEL[this.mode] + ' — ' + this._hint());
+      return this.mode;
+    },
+    _hint() { return { line: 'click the start, then the end', polyline: 'click points; Enter ends, a click on the first point closes', rect: 'click two opposite corners', arc: 'click the centre, the start, then the end direction' }[this.mode]; },
+
+    // toggle(on, ctx): ctx (first call) = { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, clearSelection, applyCursor, btn }
+    toggle(on, ctx) {
+      if (ctx) this.ctx = Object.assign(this.ctx || {}, ctx);
+      this._mkUi();
+      this.active = on == null ? !this.active : !!on;
+      const u = this._ui, show = this.active ? '' : 'none';
+      [u.mode, u.t, u.h, u.len, u.ang].forEach(e => { e.style.display = show; });
+      if (this.ctx.btn) this.ctx.btn.classList.toggle('on', this.active);
+      this.pts = []; this._preview();
+      if (this.active) { if (this.ctx.clearSelection) this.ctx.clearSelection(); this._paintMode(); this._say('wall: ' + LABEL[this.mode] + ' — ' + this._hint() + ' (type t and h first)'); }
+      else this._say('wall tool off');
+      if (this.ctx.applyCursor) this.ctx.applyCursor();
+      console.log(TAG + ' tool ' + (this.active ? 'on' : 'off') + ' mode=' + this.mode);
+      return this.active;
+    },
+    _opts() {
+      const u = this._ui, t = parseFloat(u.t.value), h = parseFloat(u.h.value);
+      return { thickness: t > 0 ? t : undefined, height: h > 0 ? h : undefined, justify: 'centre', baseZ: 0 };
+    },
+    _ground(cx, cy) {
+      const THREE = this.ctx.THREE, cv = this.ctx.canvas, r = cv.getBoundingClientRect(), rc = new THREE.Raycaster();
+      rc.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.ctx.camera);
+      const hit = new THREE.Vector3();
+      if (!rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit)) return null;
+      const G = window.Bonsai && window.Bonsai.grid, s = G && G.snap ? G.snap(hit.x, hit.y) : { x: hit.x, y: hit.y };
+      return [s.x, s.y];
+    },
+    clickAt(cx, cy) { const p = this._ground(cx, cy); if (!p) { this._say('wall: click on the work plane'); return null; } return this.addPoint(p[0], p[1], false); },
+    typedPoint(L, angDeg) {
+      if (!this.pts.length) { this._say('wall: click the first point, then type a length and an angle'); return null; }
+      if (!(L > 0) || !isFinite(angDeg)) return this._refuse('zero-length', 'a typed length must be > 0 with an angle');
+      const a = angDeg * Math.PI / 180, last = this.pts[this.pts.length - 1];
+      return this.addPoint(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true);
+    },
+    _refuse(reason, why) {
+      console.log(TAG + '-REFUSE reason=' + reason + ' mode=' + this.mode + ' — ' + why + ' (nothing committed)');
+      this._say('wall refused: ' + why); if (window.toast) window.toast('⛔ ' + why, 'error');
+      return { ok: false, reason, why };
+    },
+    // addPoint → a commit promise when the gesture is complete, else {ok:true, pending:n}
+    addPoint(x, y, typed) {
+      const WG = this.WG, o = this._opts(); o.typed = !!typed;
+      if (!(o.thickness > 0)) { this.pts = []; this._preview(); return this._refuse('no-thickness', 'type a wall thickness first (there is no wall type yet)'); }
+      if (!(o.height > 0)) { this.pts = []; this._preview(); return this._refuse('no-height', 'type a wall height first (there is no wall type yet)'); }
+      this.pts.push([x, y]); this._preview();
+      const n = this.pts.length;
+      if (this.mode === 'line' && n === 2) return this._commitChain(this.pts.slice(), false, o);
+      if (this.mode === 'rect' && n === 2) {
+        const [a, b] = this.pts; let ring = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]];
+        if (WG.polyArea(ring) < 0) ring = ring.reverse();   // CCW, so every wall's left is the inside
+        if (!(Math.abs(b[0] - a[0]) > WG.SNAP_TOL && Math.abs(b[1] - a[1]) > WG.SNAP_TOL)) { this.pts = []; this._preview(); return this._refuse('zero-length', 'the rectangle is ' + Math.abs(b[0] - a[0]).toFixed(3) + ' × ' + Math.abs(b[1] - a[1]).toFixed(3) + ' m (a side within ' + WG.SNAP_TOL + ' m is a zero-length wall)'); }
+        return this._commitChain(ring, true, o);
+      }
+      if (this.mode === 'polyline' && n >= 4 && !typed) {
+        const f = this.pts[0], l = this.pts[n - 1];
+        if (Math.hypot(l[0] - f[0], l[1] - f[1]) <= WG.SNAP_TOL) return this._commitChain(this.pts.slice(0, n - 1), true, o);   // a click on the first point closes the chain
+      }
+      if (this.mode === 'arc' && n === 3) {
+        const r = WG.arcRow(this.pts[0], this.pts[1], this.pts[2], o); this.pts = []; this._preview();
+        if (!r.ok) return this._refuse(r.reason, r.why);
+        return this._commit([r.row], 'arc');
+      }
+      if (this.mode === 'polyline' && n >= 2) {   // refuse a bad segment at the click that makes it (nothing is committed until Enter)
+        const c = WG.chain(this.pts, Object.assign({}, o, { closed: false }));
+        if (!c.ok) { this.pts.pop(); this._preview(); return this._refuse(c.reason, c.why); }
+      }
+      this._say('wall: ' + n + ' point(s) — ' + this._hint());
+      return { ok: true, pending: n };
+    },
+    finish() {
+      if (this.mode !== 'polyline') return null;
+      if (this.pts.length < 2) { this._say('wall: a chain needs two points'); return null; }
+      return this._commitChain(this.pts.slice(), false, this._opts());
+    },
+    _commitChain(points, closed, o) {
+      this.pts = []; this._preview();
+      const c = this.WG.chain(points, Object.assign({}, o, { closed }));
+      if (!c.ok) return this._refuse(c.reason, c.why);
+      return this._commit(c.rows, closed ? 'closed' : 'open');
+    },
+    async _commit(rows, kind) {
+      const O = window.Bonsai.oplog, t0 = performance.now();
+      const r = await O.commitGesture(rows.map(P => ({ op_type: 'GEOM_WALL', params: P })));
+      const ms = performance.now() - t0;
+      // §WALL-JOIN: a chain's corners close exactly only at one thickness (wall_geom.js joinNotch) — a notch is said, never hidden
+      for (let i = 0; i + 1 < rows.length; i++) { const j = this.WG.joinNotch(rows[i], rows[i + 1]); if (!j.closes) console.log(TAG + '-JOIN notch fid=' + r.ids[i] + ',' + r.ids[i + 1] + ' dt=' + j.dt.toFixed(4)); }
+      console.log(TAG + ' commit rows=' + rows.length + ' ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + (r.ids || []).join(',') + ' mode=' + this.mode + ' chain=' + kind + ' verify=' + r.verify);
+      if (this.ctx.syncHistory) this.ctx.syncHistory();
+      if (this.ctx.audioCue) this.ctx.audioCue('commit');
+      this._say('drew ' + rows.length + ' wall' + (rows.length > 1 ? 's' : '') + ' #' + (r.ids || []).join(',#') + ' (Ctrl+Z undoes the gesture)');
+      return Object.assign({ ok: true, rows: rows.length, ms }, r);
+    },
+    _preview() {
+      const C = this.ctx; if (!C || !C.scene) return;
+      const THREE = C.THREE;
+      if (!this._grp) { this._grp = new THREE.Group(); this._grp.name = 'WallPreview'; C.scene.add(this._grp); }
+      while (this._grp.children.length) { const o = this._grp.children.pop(); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }
+      const pts = this.pts.map(p => new THREE.Vector3(p[0], p[1], 0.01));
+      pts.forEach(p => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), new THREE.MeshBasicMaterial({ color: 0xf0b45a })); m.position.copy(p); this._grp.add(m); });
+      if (pts.length >= 2 && this.mode !== 'arc') this._grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xf0b45a })));
+      if (window.A && window.A.requestRender) window.A.requestRender();
+    }
+  };
+  window.DesignerWall = W;
+  console.log(TAG + ' designer_wall.js module loaded');
+})();

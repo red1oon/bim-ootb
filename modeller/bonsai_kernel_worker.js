@@ -198,6 +198,25 @@ function applyFeature(kernel, op) {
     edges.forEach(e => kernel.release(e)); kernel.release(wire); kernel.release(face);
     return solid;
   }
+  if (op.op_type === 'GEOM_WALL') {               // §WALL (prompts/SPEC_DESIGNER_PARITY.md §1 — Witness: W-WALL-DRAW): a drawn wall
+    // The footprint is NOT derived here: the host resolves it with wall_geom.js (the ONE owner, also read by the IFC writer and the
+    // copy-into-wall planner) and sends it as P._fp.segs in ring order — l = a line [x0,y0,x1,y1], a = an arc [cx,cy,r,a0,a1] (a1 > a0,
+    // CCW; rev = traversed backwards in the ring). The edges are the primitives the sketch arc already uses (makeLineEdge / makeCircleArc),
+    // then the same wire → face → extrude as GEOM_EXTRUDE_POLY, by the wall's height, lifted to base.z.
+    const fp = P._fp;
+    if (!fp || !fp.segs || !fp.segs.length) throw new Error('GEOM_WALL ' + op.id + ' reached the worker without its resolved footprint (wall_geom.js not loaded on the host)');
+    const v = (x, y) => ({ x, y, z: 0 });
+    const edges = fp.segs.map(sg => sg.l ? kernel.makeLineEdge(v(sg.l[0], sg.l[1]), v(sg.l[2], sg.l[3]))
+      : kernel.makeCircleArc(v(sg.a[0], sg.a[1]), { x: 0, y: 0, z: 1 }, sg.a[2], sg.a[3], sg.a[4]));
+    const wire = kernel.makeWire(edges);
+    const face = kernel.makeFace(wire);
+    const body = kernel.extrude(face, 0, 0, +P.height);
+    edges.forEach(e => kernel.release(e)); kernel.release(wire); kernel.release(face);
+    const z = (P.base && +P.base.z) || 0;
+    if (!z) return body;
+    const out = kernel.translate(body, 0, 0, z); kernel.release(body);
+    return out;
+  }
   if (op.op_type === 'GEOM_OPENING') {            // IfcRelVoidsElement: base solid CUT by a void box
     const baseRect = kernel.makeRectangle(P.profile.w, P.profile.h);
     const wall = kernel.extrude(baseRect, P.dir[0], P.dir[1], P.dir[2]); kernel.release(baseRect);
@@ -386,7 +405,19 @@ function _cutMoveSuffixes(ops, drop) {
   }
   return out;
 }
-function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop) {
+// §WALL-XF (SPEC_DESIGNER_PARITY.md §1 IFC export, X0): `track` (query path only) records, per feature, the rigid plan placement the fold
+// applied to its built solid — {c, s, tx, ty, tz} composed IN OP ORDER from the same rows and the same rotation centre this function uses
+// (GEOM_MOVE / GEOM_ROOM_MOVE / GRID TRANSLATE translate; GEOM_ROTATE spins about the current shape's bbox centre) — and, per GEOM_CUT, the
+// placement its parent had when the cut was made. A GRID SCALE is not rigid: the feature is marked nonRigid. The IFC writer reads this,
+// so an exported solid stands where the fold put it, never at its row's raw coordinates.
+function _xfOf(track, fid) { let x = track.xf.get(String(fid)); if (!x) { x = { c: 1, s: 0, tx: 0, ty: 0, tz: 0 }; track.xf.set(String(fid), x); } return x; }
+function _xfMove(track, fid, dx, dy, dz) { const x = _xfOf(track, fid); x.tx += dx || 0; x.ty += dy || 0; x.tz += dz || 0; }
+function _xfRot(track, fid, cx, cy, rad) {
+  const x = _xfOf(track, fid), C = Math.cos(rad), S = Math.sin(rad);
+  const c = C * x.c - S * x.s, s = S * x.c + C * x.s, px = x.tx - cx, py = x.ty - cy;
+  x.c = c; x.s = s; x.tx = C * px - S * py + cx; x.ty = S * px + C * py + cy;
+}
+function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track) {
   const solids = new Map();
   // §CUT-ON-ARC (W-E2E-CUT): a seeded ARC wall is a baked GEOM_INSERT mesh, not a worker B-rep — so a GEOM_CUT/
   // GEOM_FILLET on it had no parent solid to subtract from (threw "parent not found"). The host PROMOTES a box-like
@@ -476,6 +507,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop) {
     const key = key0 + sufOf(op.parent);                          // (+ §CUT-MOVE-KEY suffix of the feature this row writes)
     if (op.op_type === 'GEOM_CUT') {
       const pe = solids.get(op.parent); if (!pe) throw new Error('GEOM_CUT parent ' + op.parent + ' not found');
+      if (track) track.at.set(String(op.id), Object.assign({ parent: op.parent }, _xfOf(track, op.parent)));   // §WALL-XF: the host's placement when it was cut
       if (shapeCache.has(key)) { _stats.hits++; solids.set(op.parent, { shape: shapeCache.get(key), hash: key }); continue; }
       _stats.rebuilt++;
       const v = (a) => ({ x: a[0], y: a[1], z: a[2] });
@@ -605,6 +637,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop) {
       // whose parent is a HOST-folded GEOM_INSERT (not in this worker's solids map) is a silent NO-OP — the host
       // re-places inserts via library.foldInsert (PATH B), and every GEOM_MOVE rides the kernel batch regardless.
       const pe = solids.get(op.parent);
+      if (pe && track) _xfMove(track, op.parent, P.dx, P.dy, P.dz);
       if (pe) {
         const ckey = key + ':' + op.parent;            // op_hash = immutable prefix → content-addressed per move
         if (shapeCache.has(ckey)) { _stats.hits++; solids.set(op.parent, { shape: shapeCache.get(ckey), hash: ckey }); }
@@ -617,6 +650,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop) {
     } else if (op.op_type === 'GEOM_GRID_MOVE') {     // one op recomposes N features → cache per (op_hash, featureId)
       for (const c of (P.commands || [])) {
         const pe = solids.get(c.featureId); if (!pe) continue;
+        if (track) { if (c.action === 'TRANSLATE') { const d = c.delta || 0; _xfMove(track, c.featureId, c.axis === 'x' ? d : 0, c.axis === 'y' ? d : 0, c.axis === 'z' ? d : 0); } else _xfOf(track, c.featureId).nonRigid = true; }
         const ckey = key0 + sufOf(c.featureId) + ':' + c.featureId;   // §CUT-MOVE-KEY: the suffix of the feature this command writes
         if (shapeCache.has(ckey)) { _stats.hits++; solids.set(c.featureId, { shape: shapeCache.get(ckey), hash: ckey }); continue; }
         _stats.rebuilt++;
@@ -695,6 +729,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop) {
       for (const m of (P.members || [])) {
         if (!m || m.featureId == null) continue;
         const pe = solids.get(m.featureId); if (!pe) continue;
+        if (track) _xfMove(track, m.featureId, dx, dy, dz);
         const ckey = key0 + sufOf(m.featureId) + ':' + m.featureId;   // §CUT-MOVE-KEY: per member
         if (shapeCache.has(ckey)) { _stats.hits++; solids.set(m.featureId, { shape: shapeCache.get(ckey), hash: ckey }); continue; }
         _stats.rebuilt++;
@@ -744,6 +779,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop) {
       // op_hash = immutable prefix → distinct cache key), and it stays TOLERANT — an INSERT parent isn't in this
       // worker's solids map (the host folds insert yaw via PATH B/library.foldInsert) → silent NO-OP.
       const pe = solids.get(op.parent);
+      if (pe && track) { const deg = (P.drot != null ? P.drot : (P.deg || 0)), b = kernel.getBoundingBox(pe.shape, false); _xfRot(track, op.parent, (b.xmin + b.xmax) / 2, (b.ymin + b.ymax) / 2, deg * Math.PI / 180); }
       if (pe) {
         const ckey = key + ':' + op.parent;
         if (shapeCache.has(ckey)) { _stats.hits++; solids.set(op.parent, { shape: shapeCache.get(ckey), hash: ckey }); }
@@ -822,6 +858,19 @@ self.onmessage = async (e) => {
       const pe = solids.get(parentId);
       const faces = pe ? faceMidpoints(kernel, pe.shape) : [];   // solids are cached shapes — do NOT release
       self.postMessage({ id, ok: true, faces });
+      return;
+    }
+    if (e.data.query) {                              // §WALL-Q (SPEC_DESIGNER_PARITY.md §1): exact B-rep facts of folded features, read off the
+      // same fold the scene shows (cache hits): volume (BRepGProp, not the tessellated mesh), the volume of their union (fuseAll — the
+      // W-WALL-DRAW W2 "no overlap, no gap" oracle), and the §WALL-XF placements the fold applied (the IFC writer's input).
+      const q = e.data.query, track = q.xf ? { xf: new Map(), at: new Map() } : null;
+      const solids = buildSolids(kernel, q.ops, q.seedBoxes, q.seedLayers, undefined, track);
+      const out = { volumes: {}, missing: [] };
+      const shapes = [];
+      for (const f of (q.fids || [])) { const pe = solids.get(f); if (!pe) { out.missing.push(f); continue; } shapes.push(pe.shape); if (q.volume) out.volumes[f] = kernel.getVolume(pe.shape); }
+      if (q.union && shapes.length) { const u = shapes.length > 1 ? kernel.fuseAll(shapes) : null; out.union = kernel.getVolume(u || shapes[0]); if (u) kernel.release(u); }
+      if (track) { out.xf = Object.fromEntries(track.xf); out.cutAt = Object.fromEntries(track.at); }
+      self.postMessage({ id, ok: true, query: out });
       return;
     }
     if (ops) {                                       // CHAIN fold (feature tree) -> array of meshes

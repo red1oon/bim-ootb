@@ -528,13 +528,28 @@
     if (tf == null || !tb) return refuse('no-target', 'no target element under the pick');
     if (String(tf) === String(sf)) return refuse('target-is-source', 'the pick hit the source itself');
     if (HOST_CLASSES.WALL.indexOf(cls[tf]) < 0) return refuse('target-not-wall', 'target #' + tf + ' is ' + (cls[tf] || 'an unclassed element') + ' — a door/window goes into an IfcWall');
+    // §WALL (prompts/SPEC_DESIGNER_PARITY.md §1, door into a drawn wall): a GEOM_WALL target knows its own frame (wall_geom.js), so its thin axis
+    // and its usable length come from its footprint, not from the AABB. ctx.wallByFid[tf] = {P (the row), drot (Σ GEOM_ROTATE deg)}.
+    var dw = (ctx.wallByFid || {})[tf] || null, WG = dw ? _dep(ctx.wallGeom, 'WallGeom', './wall_geom.js') : null;
+    if (dw && dw.P.axis && dw.P.axis.arc) return refuse('target-curved', 'target #' + tf + ' is an arc wall — the opening box is straight (a door into a curved wall is not in scope)');
+    if (dw && !WG) return refuse('target-unmeasured', 'target #' + tf + ' is a drawn wall but wall_geom.js is not loaded');
     var GK = _dep(ctx.kinematics, 'GridKinematics', './grid_kinematics.js');
-    var tpose = hostPose((ctx.placementByFid || {})[tf]);
-    if (GK && (GK._isObliqueYaw(tpose.yawRad) || GK._hasTilt(tpose.tiltX, tpose.tiltY))) return refuse('target-oblique', 'target #' + tf + ' is obliquely yawed / tilted (§ROTATION-GUARD) — its AABB is not its plane');
+    var tpose = dw ? { yawRad: (Math.atan2(dw.P.axis.line[1][1] - dw.P.axis.line[0][1], dw.P.axis.line[1][0] - dw.P.axis.line[0][0]) + (dw.drot || 0) * Math.PI / 180) } : hostPose((ctx.placementByFid || {})[tf]);
+    if (GK && (GK._isObliqueYaw(tpose.yawRad) || GK._hasTilt(tpose.tiltX, tpose.tiltY))) return refuse('target-oblique', 'target #' + tf + (dw ? ' is a drawn wall at ' + (tpose.yawRad * 180 / Math.PI).toFixed(1) + '° — the opening box (GEOM_CUT void) is axis-aligned, so an oblique wall would get a skewed hole' : ' is obliquely yawed / tilted (§ROTATION-GUARD) — its AABB is not its plane'));
     if (typeof ctx.canCut !== 'function' || !ctx.canCut(tf)) return refuse('target-not-cuttable', 'target #' + tf + ' cannot take a GEOM_CUT (Bonsai.canCut: not a box, layered or uncut real wall)');
     var vs = [Math.min(sv.c1[0], sv.c2[0]), Math.max(sv.c1[0], sv.c2[0]), Math.min(sv.c1[1], sv.c2[1]), Math.max(sv.c1[1], sv.c2[1]), Math.min(sv.c1[2], sv.c2[2]), Math.max(sv.c1[2], sv.c2[2])];
     var kS = (sb[1] - sb[0]) < (sb[3] - sb[2]) ? 0 : 1, aS = 1 - kS;       // source host thin / along axis (the resolveHost wall rule)
     var kT = (tb[1] - tb[0]) < (tb[3] - tb[2]) ? 0 : 1, aT = 1 - kT;
+    var ends = [tb[2 * aT], tb[2 * aT + 1]];
+    if (dw) {   // §WALL: the thin axis is across the wall's own axis; the usable length is where BOTH long faces run (a mitred end is not wall to cut)
+      var yq = Math.round(tpose.yawRad / (Math.PI / 2)), along = ((yq % 2) + 2) % 2;   // 0 = the axis runs along x
+      aT = along; kT = 1 - along;
+      if (Math.abs(((dw.drot || 0) % 360 + 360) % 360) < 1e-9) {
+        var fpw = WG.footprint(dw.P), fr = fpw.ring, bbw = WG.bbox(fpw), sh = [tb[0] - bbw[0], tb[2] - bbw[1]];   // the fold's own translation: the mesh AABB vs the row's footprint
+        var f1 = [fr[0][aT], fr[1][aT]], f2 = [fr[3][aT], fr[2][aT]];
+        ends = [Math.max(Math.min(f1[0], f1[1]), Math.min(f2[0], f2[1])) + sh[aT], Math.min(Math.max(f1[0], f1[1]), Math.max(f2[0], f2[1])) + sh[aT]];
+      }
+    }
     var rot = kS === kT ? 0 : 90;                                          // decided default: +90° when the walls run across each other
     // rotate a plan vector by rot (0 | +90°): (x,y) → (−y,x)
     function R(v) { return rot ? [-v[1], v[0]] : [v[0], v[1]]; }
@@ -555,7 +570,7 @@
       tb[4] + (vs[4] - sb[4]), tb[4] + (vs[5] - sb[4])];
     nv[2 * kT] = tb[2 * kT]; nv[2 * kT + 1] = tb[2 * kT + 1];             // through the target's own thickness
     var TOL = 1e-6;
-    if (nv[2 * aT] < tb[2 * aT] - TOL || nv[2 * aT + 1] > tb[2 * aT + 1] + TOL) return refuse('off-wall', 'the opening [' + nv[2 * aT].toFixed(3) + ',' + nv[2 * aT + 1].toFixed(3) + '] runs past target #' + tf + ' ends [' + tb[2 * aT].toFixed(3) + ',' + tb[2 * aT + 1].toFixed(3) + '] — pick further in (no clamp)');
+    if (nv[2 * aT] < ends[0] - TOL || nv[2 * aT + 1] > ends[1] + TOL) return refuse('off-wall', 'the opening [' + nv[2 * aT].toFixed(3) + ',' + nv[2 * aT + 1].toFixed(3) + '] runs past target #' + tf + ' ends [' + ends[0].toFixed(3) + ',' + ends[1].toFixed(3) + '] — pick further in (no clamp)');
     if (nv[4] < tb[4] - TOL || nv[5] > tb[5] + 1e-3) return refuse('off-height', 'the opening z [' + nv[4].toFixed(3) + ',' + nv[5].toFixed(3) + '] does not fit target #' + tf + ' z [' + tb[4].toFixed(3) + ',' + tb[5].toFixed(3) + ']');
     var hit = CM ? CM.cutsOver(ctx.cutOps || [], tf, nv) : [];
     if (hit.length) return refuse('overlaps-opening', 'the new opening overlaps GEOM_CUT #' + hit.map(function (c) { return c.id; }).join(',#') + ' already in target #' + tf);
@@ -570,6 +585,7 @@
     var ins = { op_type: 'GEOM_INSERT', parameters: P };
     var cut = { op_type: 'GEOM_CUT', parameters: { parent: tf, void: { c1: [nv[0], nv[2], nv[4]], c2: [nv[1], nv[3], nv[5]] },
       slide: { opening: null, filling: null, fillingFid: ctx.nextId }, provenance: 'copy-of-opening:' + sc.id } };
+    if (dw) cut.parameters.void.through = 'host';   // §WALL: the hole goes through the drawn wall's CURRENT thickness (honoured by GEOM_PARAM, spec §3)
     return { ok: true, ops: [ins, cut], centre: nc, void: cut.parameters.void, rotDeg: rot,
       detail: { sourceCut: sc.id, sourceHost: sh, axisSource: 'xy'[aS], axisTarget: 'xy'[aT] } };
   }
@@ -609,6 +625,9 @@
           if (r.length) r[0].values.forEach(function (v) {
             try { var p = JSON.parse(v[1]); if (p && p.ifc_class) out.classByFid[v[0]] = p.ifc_class; if (p && p.placement) out.placementByFid[v[0]] = p.placement; } catch (e) { }
           });
+          // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall is a wall — its class from its own row, its frame from wall_geom.js (wallMaps)
+          var w = O.db.exec("SELECT id, parameters FROM kernel_ops WHERE op_type='GEOM_WALL'");
+          if (w.length) w[0].values.forEach(function (v) { try { var p = JSON.parse(v[1]); out.classByFid[v[0]] = (p && p.ifc_class) || 'IfcWall'; } catch (e) { } });
         } catch (e) { }
         return out;
       },
@@ -633,9 +652,13 @@
         var ops = this._geomOps(), ins = {}, byId = {};
         ops.forEach(function (o) { byId[o.id] = o; if (o.op_type === 'GEOM_INSERT') ins[o.id] = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters; });
         var maps = this._buildInsertMaps();
+        // §WALL: each active drawn wall's row and its net yaw (Σ GEOM_ROTATE), for the planner's own-frame rule
+        var wallByFid = {};
+        ops.forEach(function (o) { if (o.op_type === 'GEOM_WALL') wallByFid[o.id] = { P: typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters, drot: 0 }; });
+        ops.forEach(function (o) { var P = o.parameters || {}, w = wallByFid[P.parent]; if (w && o.op_type === 'GEOM_ROTATE') w.drot += +(P.drot != null ? P.drot : (P.deg || 0)); });
         return planInsertWithOpening({ sourceFid: sourceFid, insertOps: ins, classByFid: maps.classByFid, boxByFid: this._buildBoxByFid(), cutOps: this._cutOps(),
-          geomOps: ops, targetFid: targetFid, pick: pick, placementByFid: maps.placementByFid, nextId: nextId,
-          canCut: function (f) { var o = byId[f]; try { return !!(o && o.op_type === 'GEOM_INSERT' && window.Bonsai.canCut(o)); } catch (e) { return false; } } });
+          geomOps: ops, targetFid: targetFid, pick: pick, placementByFid: maps.placementByFid, nextId: nextId, wallByFid: wallByFid,
+          canCut: function (f) { var o = byId[f]; try { return !!(o && (o.op_type === 'GEOM_WALL' || (o.op_type === 'GEOM_INSERT' && window.Bonsai.canCut(o)))); } catch (e) { return false; } } });
       },
       _plainBoxOf: function (fid) {
         var O = window.Bonsai && window.Bonsai.oplog, K = window.Bonsai;
