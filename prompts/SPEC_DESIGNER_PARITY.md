@@ -841,8 +841,11 @@ name is keyed `#<expressID>` (an identifier, logged), so it is never merged into
 Node tool, the Viewer export), and `modeller/tools/gen_type_patch.js` (residents).
 **Tables (additive, written after every existing table; absent when the file states none, as `element_dxf2bim` / `ifc_grid_axis`):**
 `element_type_def (type_guid TEXT PRIMARY KEY, type_class, occurrence_class, name, predefined_type, layer_set_name, source)` with
-`source = 'ifc:IfcRelDefinesByType'`; `element_type` gains `type_guid` and a row for EVERY typed occurrence (doors / windows keep their
-type-name-else-ObjectType rule; another class gets a row only when typed, `source='type'`); `material_layers` in the residents' patch
+`source = 'ifc:IfcRelDefinesByType'`; `element_type` gains `type_guid` + `layer_set_name` and a row for EVERY occurrence that has a type or
+names a layer set (doors / windows keep their type-name-else-ObjectType rule; another class gets a row when typed, `source='type'`, or when
+only its own material association names a layer set, `source='layer_set'`, type_name NULL — **measured: Duplex_ARC.ifc (Revit IFC2X3)
+states NO IfcWallType** (its 37 types are 6 window styles, 6 door styles, 25 furniture types); its walls are typed only by the layer set
+their usage names ("Basic Wall:Exterior - …", 91 occurrences), so without this column the palette could not tell a wall type there); `material_layers` in the residents' patch
 schema `(layer_set_name, sequence, material_name, thickness_m, is_ventilated, PK(layer_set_name, sequence))`. `§TYPE-DEF types= byClass=
 typed= layerSets= layers= layerSetOf={type:n,occurrences:n,none:n} unnamedSets= dupSetNames=`.
 **NOT written, decided (measured reason, not a preference):** `rel_material_layer_set` (the per-OCCURRENCE usage). Its presence ARMS
@@ -854,9 +857,35 @@ built (type layers only, occurrences drawn as today)?` — built the second way;
 IFC, as today.
 **Residents (DB-CHANGES rule):** `node modeller/tools/gen_type_patch.js <resident>` reads the resident's source IFC (the W-IFC-OPEN-ONE map)
 through the same `readTypes` and writes ONE generated section `-- §PALETTE-TYPES BEGIN … END` into `modeller/patches/<db>.sql`
-(regenerated in place; every statement idempotent: `CREATE TABLE IF NOT EXISTS`, `ALTER TABLE element_type ADD COLUMN type_guid` (the loader
-tolerates the duplicate), `INSERT OR IGNORE`). `element_type` rows only for guids the resident holds. `material_layers` rows ride along;
-`rel_material_layer_set` is not added (same gate: Duplex already ships its own, the others must not arm it). No binary DB moves.
+(regenerated in place; every statement idempotent: `CREATE TABLE IF NOT EXISTS`, `ALTER TABLE element_type ADD COLUMN type_guid / layer_set_name`
+(the loader tolerates the duplicate), multi-row `INSERT OR IGNORE`, 200 rows a statement). `element_type` rows only for guids the resident holds. `material_layers` rows ride along;
+the section is NOT written when the source states no type and no layer set (Terminal: `TerminalMerged.ifc` has 0 IfcRelDefinesByType, 0
+IfcMaterialLayerSet — nothing to carry); `rel_material_layer_set` is not added (same gate: Duplex already ships its own, the others must not arm it). No binary DB moves.
+
+### §5a RESULT 2026-12-13 — the extractor half BUILT (feat/palette-extract)
+**Built:** `ifc_extract_core.js` `readTypes` + `fileLengthScale` (the unit rule moved verbatim out of `extractToDb`, one owner) → `element_type_def`,
+`element_type.type_guid` / `layer_set_name`, `material_layers`; `mergeElements` carries the merged elements' types and sets;
+`modeller/tools/gen_type_patch.js` → a generated `§PALETTE-TYPES` section in 7 resident patches (Terminal: none, its source states no type).
+**W-PALETTE PART=extract** (`modeller/tests/witness_palette.js`, node, web-ifc counted IN the witness): **main `f20f2c23`: 2 PASS / 10 FAIL / 1
+INCONCLUSIVE** (element_type_def / material_layers absent; Q1e PASS on main too: it carries no rel_material_layer_set) → **branch: 21 PASS / 0 FAIL /
+1 INCONCLUSIVE** (Q1c Duplex: the file states no IfcWallType — nothing to judge, said).
+| claim | Duplex_ARC.ifc | SampleHouse_ARC.ifc |
+|---|---|---|
+| Q1a element_type_def = distinct RelatingType, per entity | 37 = 37 (6 IfcWindowStyle, 6 IfcDoorStyle, 25 IfcFurnitureType) | 20 = 20 (2 IfcWallType, 4 Plate, 1 CurtainWall, 3 Door, 1 Window, 9 Furniture) |
+| Q1b material_layers = IfcMaterialLayer | 41 = 41; all 41 = IfcOpenShell's rows (the resident's §LOD400-LAYERS-REAL), max Δt 0 | 19 = 19 |
+| Q1c IfcWallType layer set + Σ (unit read in the witness) | INCONCLUSIVE (none stated) | 2/2 (one states a set: 0.095 m; one states none) |
+| Q1d element_type.type_guid = the file's relation, no dangling | 99/99 | 34/34 |
+| Q1d-LS untyped occurrences' layer set | 91/91 | 7/7 |
+| Q1e no rel_material_layer_set (§LAYER-GATE disarmed) | absent | absent |
+| Q1f resident + patch = the open's rows, twice-applied stable | 37 defs, 99 typed, 91 set, 41 layers | 20 / 34 / 7 / 19 |
+**Q1g every resident patch** (applied as the loader does, twice; 0 failed statements; no stray element / type / layer set): Clinic 481 types / 2,556
+occurrences / 23 layers (apply 55 ms) · Duplex 37 / 190 / 41 (16 ms) · Garage 203 / 635 / 42 (27 ms) · HHS 480 / 2,384 / 20 (94 ms) · Hospital
+1,129 / 6,949 / 58 (371 ms, the patch grows 1.31 → 2.12 MB of SQL text; resident patches are fetched on open, not precached) · SampleCastle
+187 / 3,056 / 34 · SampleHouse 20 / 39 / 19. In the page, the Duplex patch's rows reach the palette (§5b Q2a: 27 entries from the resident).
+**Re-run set** (logs `~/.cache/…` not kept; scratch fleet, this branch): W-IFC-OPEN-ONE 30/0 (O1 same DB as the patched resident, O5 the raw Duplex
+.ifc in the page) · W-FOLD-INCR-PARITY Duplex 109/0, SampleCastle 109/0 · W-LINK-RIDE 8/0 (BASELINE the old-shape log) · W-LINK-ROWS 13/0 ·
+W-DELETE-HOST 8/0 · W-RELOAD-FOLD 6/0 · W-E2E-INSERT-OPENING 7/0 · W-CLIPBOARD 6/0 · W-BOOT-WEIGHT 20/0. `gen_manifest --check` PASS (cache v393),
+`npx eslint` 0 errors on the changed files.
 
 ## §6 Film claim list — what the film may say, and what it must NOT
 
