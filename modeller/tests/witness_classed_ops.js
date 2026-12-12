@@ -93,10 +93,13 @@ runE2E('W-CLASSED-OPS', async (t) => {
     for (const [a, b, d] of outlines) {
       await t.clickSel('#b-sketch'); await sleep(300);
       for (let i = 0; i < 6 && await pg.evaluate(() => window.Bonsai.sketch.mode) !== 'axis'; i++) { await t.clickSel('#b-constrain'); await sleep(120); }
+      await pg.evaluate(() => window.__wd.plan(8, 5, 30));   // the sketch sets its own camera on entry
       for (const p of [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]) await click(p[0], p[1]);
       await typeIn('#dim-depth', String(d));
       const mk = t.slog.length; await t.clickSel('#b-extrude'); await waitLine(/§OPLOG commit rowId=/, mk, 30000); await settle(mk);
     }
+    const nSk = await pg.evaluate(() => window.Bonsai.oplog._geomOps().filter(o => o.op_type === 'GEOM_EXTRUDE_POLY').length);
+    console.log('§CO C1-RED sketched solids=' + nSk + ' (want 5)');
     const ex = await pg.evaluate(async () => { const r = await window.Bonsai.ifc.build(), api = await window.Bonsai.ifc._init(), T = window.WebIFC, id = api.OpenModel(r.bytes);
       const n = ty => { try { return api.GetLineIDsWithType(id, T[ty]).size(); } catch (e) { return -1; } }; const o = { IfcWall: n('IFCWALL'), IfcSlab: n('IFCSLAB'), IfcCovering: n('IFCCOVERING'), IfcRoof: n('IFCROOF') }; api.CloseModel(id); return o; });
     console.log('§CO C1-RED the five outlines drawn with the sketch export as ' + JSON.stringify(ex));
