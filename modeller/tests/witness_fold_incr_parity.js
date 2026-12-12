@@ -37,6 +37,10 @@
  * §PARAM P6 (prompts/SPEC_DESIGNER_PARITY.md §3, kind 'param'): GEOM_PARAM height 3 → 3.2 on the drawn wall that holds the door, its undo, its redo,
  *   thickness 0.2 → 0.3 (the door's through-host hole follows the new faces), then delete-host of that edited wall and its undo — each compared with the
  *   cold replay. RED control 4: PARAM_KEY_RED=1 makes the worker ignore the ':p' key suffix (window.__paramKeyDrop) → the param steps' P MUST fail.
+ * §TYPE T5 (prompts/SPEC_DESIGNER_PARITY.md §4, kind 'type'): 3 walls of a new layered type + a 2nd type in one gesture, an Edit type on a layer, its undo /
+ *   redo, an Edit type on the default height, a retype of one wall and its undo — each compared with the cold replay. RED control 5: TYPE_KEY_RED=1 (the type's
+ *   part left out of the worker key digest, window.__typeKeyDrop) → the type-edit steps' P MUST fail. RED control 6: TYPE_TOUCH_RED=first|all (the type edit's
+ *   touch set keeps the first instance / none, window.__typeTouchDrop) — recorded: a drawn wall is a worker solid re-keyed by its digest on every worker fold.
  * Not covered (said, not hidden): GEOM_GRID_MOVE (its commands need a real grid gesture).
  * Run: BLDG=SampleCastle|Terminal|Duplex node modeller/tests/witness_fold_incr_parity.js
  */
@@ -47,6 +51,7 @@ const RED = !!process.env.FOLD_INCR_RED;
 const CMKEY_RED = !!process.env.CMKEY_RED;
 const LINK_RED = !!process.env.LINK_TOUCH_RED;
 const PARAM_RED = !!process.env.PARAM_KEY_RED;
+const TYPE_KEY_RED = !!process.env.TYPE_KEY_RED, TYPE_TOUCH_RED = process.env.TYPE_TOUCH_RED ? (process.env.TYPE_TOUCH_RED === '1' ? 'first' : process.env.TYPE_TOUCH_RED) : '';
 
 runE2E('W-FOLD-INCR-PARITY', async (t) => {
   const pg = t.pg;
@@ -152,6 +157,22 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
       steps.push(['delete-host the edited wall (its door, hole and GEOM_PARAM rows go too)', `const r = await O.deleteFeature(window.__wallIds[0]); window.__pDel = r.deleted; console.log('§FOLD-INCR-W delete-host rows=' + r.deleted.length + ' fillings=' + JSON.stringify(r.fillings) + ' holes=' + JSON.stringify(r.holes))`, 'd']);
       steps.push(['undo the edited-wall delete', `await O.setUndone(window.__pDel, false)`, 'd']);
     } else console.log('  ⚠ INCONCLUSIVE wall door steps: no door with a tied cut on ' + BLDG);
+    // §TYPE T5 (prompts/SPEC_DESIGNER_PARITY.md §4, kind 'type'): 3 walls of a NEW layered type + a second type in ONE gesture (the Wall tool's rows:
+    // wall_geom.js chain + typeRef, the type rows last, keys = their row ids), an Edit type on a layer (every instance re-derives), its undo / redo, an
+    // Edit type on the default height, a retype of one wall to the second type and its undo — each compared with the cold replay.
+    // RED controls 5/6: TYPE_KEY_RED=1 (the type's part left out of the worker key digest) and TYPE_TOUCH_RED=first|all (the type edit's touch set).
+    steps.push(['draw 3 walls of a new layered type (+ a 2nd type), one gesture', `await window.Bonsai.paramLib(); const WG = await window.Bonsai.wallGeom(), db = await O._ensureDb(), nx = Number(db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops')[0].values[0][0]) + 1;
+      const c = WG.chain([[0, -76], [6, -76], [6, -72], [2, -72]], { thickness: 0.25, height: 3 }); if (!c.ok) throw new Error('chain refused ' + c.reason);
+      const k1 = nx + c.rows.length, k2 = k1 + 1, rows = c.rows.map(P => { const Q = Object.assign({}, P, { typeRef: k1 }); delete Q.thickness; delete Q.height; return { op_type: 'GEOM_WALL', params: Q }; });
+      rows.push({ op_type: 'GEOM_TYPE', params: { key: k1, cls: 'IfcWallType', kind: 'drawn', name: 'Par Ext', params: { layers: [{ material: 'a', thickness: 0.1 }, { material: 'b', thickness: 0.05 }, { material: 'c', thickness: 0.1 }], height: 3 }, source: { typed: true } } });
+      rows.push({ op_type: 'GEOM_TYPE', params: { key: k2, cls: 'IfcWallType', kind: 'drawn', name: 'Par Int', params: { thickness: 0.12, height: 2.8 }, source: { typed: true } } });
+      const r = await O.commitGesture(rows); if (r.ids[c.rows.length] !== k1) throw new Error('type key ' + r.ids[c.rows.length] + ' != ' + k1); window.__tyW = r.ids.slice(0, c.rows.length); window.__tyK = [k1, k2]`, 'type']);
+    steps.push(['type edit layer1 0.1 → 0.15 (every instance)', `const r = await O.commit({ op_type: 'GEOM_TYPE_OVERRIDE', parameters: { parent: window.__tyK[0], path: 'layers[0].thickness', value: 0.15 } }, {}); window.__tyO = r.id`, 'type']);
+    steps.push(['undo the type edit', `await O.setUndone([window.__tyO], true)`, 'type']);
+    steps.push(['redo the type edit', `await O.setUndone([window.__tyO], false)`, 'type']);
+    steps.push(['type edit default height 3 → 3.4', `await O.commit({ op_type: 'GEOM_TYPE_OVERRIDE', parameters: { parent: window.__tyK[0], path: 'height', value: 3.4 } }, {})`, 'type']);
+    steps.push(['retype one wall to the 2nd type', `const r = await O.commitGesture([{ op_type: 'GEOM_RETYPE', params: { parent: window.__tyW[1], typeRef: window.__tyK[1] } }]); window.__tyR = r.ids`, 'type']);
+    steps.push(['undo the retype', `await O.setUndone(window.__tyR, true)`, 'type']);
   }
   // §LINK-RIDE steps (kind 'l', SPEC_INCREMENTAL_FOLD.md §5.4/§5.6 step 2): a ride:'derived' host move (1 row, riders follow on screen), its
   // undo/redo, and the OLD shape of the same move (host row + one induced rider row per rider, what main writes) — both must equal the replay.
@@ -173,6 +194,8 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     steps.push(['undo the host delete', `await O.setUndone(window.__delRows, false)`, 'd']);
   } else console.log('  ⚠ INCONCLUSIVE link-ride steps: no host with riders in the relation index on ' + BLDG);
   if (LINK_RED) await pg.evaluate(() => { window.__linkTouchDrop = true; });
+  if (TYPE_KEY_RED) { await pg.evaluate(() => { window.__typeKeyDrop = true; }); console.log('§W-FOLD-INCR RED-CONTROL-5(TYPE_KEY_RED: the type part left out of the worker key digest) — the type steps\' P MUST fail'); }
+  if (TYPE_TOUCH_RED) { await pg.evaluate((m) => { window.__typeTouchDrop = m; }, TYPE_TOUCH_RED); console.log('§W-FOLD-INCR RED-CONTROL-6(TYPE_TOUCH_RED=' + TYPE_TOUCH_RED + ': the type edit\'s touch set ' + (TYPE_TOUCH_RED === 'all' ? 'empty' : 'keeps only the first instance') + ')'); }
   if (PARAM_RED) { await pg.evaluate(() => { window.__paramKeyDrop = true; }); console.log('§W-FOLD-INCR RED-CONTROL-4(PARAM_KEY_RED: the worker ignores the §PARAM :p key suffix) — the param steps\' P MUST fail'); }
   if (CMKEY_RED && pick.slide) await pg.evaluate((h) => { window.__cmKeyDrop = h; }, pick.slide.host);
   let i = 0;
@@ -195,7 +218,7 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     console.log('§W-FOLD-INCR step=' + i + ' "' + name + '" wallMs=' + Math.round(r.wall) + ' fids=' + r.fids + ' differ=' + r.ndiff + (r.ndiff ? ' e.g. ' + JSON.stringify(r.diff) : '') + ' | ' + (incLine || fb || 'no §FOLD-INCR line'));
     { const dl = r.lines.find(l => /§FOLD-INCR-W delete-host/.test(l)); if (dl) console.log('  ' + dl); }
     t.assert('P' + i + ' PARITY ' + name, r.ndiff === 0 && r.fids > 0, r.ndiff + ' of ' + r.fids + ' fids differ from the full replay');
-    if (incLine && kind === 'wall' && / touched=0 /.test(incLine)) { console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': the incremental fold touched nothing'); t.assert('I' + i + ' INCR ' + name + ' INCONCLUSIVE (touched=0)', false, incLine.replace(/^.*§FOLD-INCR /, '')); }
+    if (incLine && (kind === 'wall' || kind === 'type') && / touched=0 /.test(incLine)) { console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': the incremental fold touched nothing'); t.assert('I' + i + ' INCR ' + name + ' INCONCLUSIVE (touched=0)', false, incLine.replace(/^.*§FOLD-INCR /, '')); }
     else if (incLine) t.assert('I' + i + ' INCR ' + name, (kind && kind !== 'l' && kind !== 'd') ? / worker=1 /.test(incLine) : true, incLine.replace(/^.*§FOLD-INCR /, ''));
     else console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': no incremental fold (' + (fb ? fb.replace(/^.*REASON=|^.*reason=/, 'reason=') : 'no line') + ') — P' + i + ' compared full vs full');
     if (kind === 'slide') {

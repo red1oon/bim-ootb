@@ -17,9 +17,9 @@
  *   P4   export: the file's IfcWall "Wall <A>" has IfcExtrudedAreaSolid Depth 3.2 and a 0.3 profile; its opening spans ≥ 0.3; re-opened in a FRESH
  *        page through the real Open ▸ local file, the re-extracted wall bbox is 3.2 high and 0.3 thick (≤1e-4)
  *   P5   every §3 refusal from a real gesture, 0 rows written: path-not-editable, target-crafted, value-out-of-range (h=0, t=-0.1),
- *        opening-above-top, thickness-fixed-cut (wall B cut with the Cut tool: a fixed box), layered-thickness (INCONCLUSIVE until §4 types),
- *        and the refusals this build names besides: base-z-with-openings, filling-outside-host, value-unchanged. layered-thickness is printed
- *        INCONCLUSIVE and not tallied: no gesture can reach it before §4 (types with layers)
+ *        opening-above-top, thickness-fixed-cut (wall B cut with the Cut tool: a fixed box), layered-thickness (a wall drawn with a NEW layered
+ *        type from the Wall tool's type list, §4; before §4 no gesture reaches it: printed INCONCLUSIVE, not tallied),
+ *        and the refusals this build names besides: base-z-with-openings, filling-outside-host, value-unchanged
  *   PAR  after every committing step above, the incremental scene equals a COLD full replay (worker cache dropped) per fid — and the step
  *        folded incrementally (§FOLD-INCR … worker=1). RED control PARAM_KEY_RED=1 (the worker ignores the ':p' key suffix) MUST fail P1's PAR.
  *   DEL  Delete A (the real button): A, its door, its hole and its GEOM_PARAM rows go as ONE history step (§DELETE-HOST); parity; Ctrl+Z restores
@@ -290,8 +290,27 @@ runE2E('W-PARAM-EDIT', async (t) => {
     console.log('§PE P5 wall B selected=' + okB + ' cut rows=' + JSON.stringify(added.map(o => [o.op_type, o.p && o.p.void && o.p.void.through || null])));
     await refuse('thickness-fixed-cut', B, [gx + 1.5, gy + 7, 3], 't=0.3');
   }
-  // printed, not tallied: the refusal exists in check() but no gesture can reach it until §4 brings types with layers (a claim that judges nothing is never PASS)
-  console.log('§PE INCONCLUSIVE P5 REFUSE layered-thickness — no wall type with layers exists before §4 (types): unreachable by any gesture today (not counted)');
+  // layered-thickness (reachable since §4 types): a wall drawn with a NEW layered type (the Wall tool's type list), then t=0.3 on it → refused.
+  // Before §4 there is no type list: printed INCONCLUSIVE and not tallied (a claim that judges nothing is never PASS)
+  {
+    const wmark = t.slog.length;
+    await t.clickSel('#b-wall'); await waitLine(/§WALL tool on/, wmark, 30000); await sleep(600);
+    const typeUI = await pg.evaluate(() => !!document.getElementById('dim-wall-type'));
+    if (!typeUI) { await t.clickSel('#b-wall'); await sleep(200); console.log('§PE INCONCLUSIVE P5 REFUSE layered-thickness — no wall type list on this page (before §4 types): unreachable by any gesture (not counted)'); }
+    else {
+      await pg.select('#dim-wall-type', 'new'); await sleep(200);
+      // the refusals above leave error toasts (7 s) over the bottom-left field row: a click on a field would land on a toast (measured: the name never typed)
+      await pg.waitForFunction(() => !document.querySelector('#toast-stack .toast'), { timeout: 12000 }).catch(() => {});
+      await typeIn('#dim-wall-tname', 'Layered 200'); await typeIn('#dim-wall-layers', '0.1, 0.1'); await typeIn('#dim-wall-h', '3');
+      for (let i = 0; i < 5 && await pg.evaluate(() => window.DesignerWall.mode) !== 'line'; i++) { await t.clickSel('#b-wallmode'); await sleep(120); }
+      await pg.evaluate((x, y) => window.__pe.plan(x + 4, y + 12, 18), gx, gy);
+      const wL = await draw([gx + 1, gy + 12], [gx + 8, gy + 12]);
+      await t.clickSel('#b-wall'); await sleep(200);
+      console.log('§PE P5 layered wall ' + JSON.stringify(wL && { id: wL.id, typeRef: wL.p.typeRef, t: wL.p.thickness }) + ' app: ' + JSON.stringify(t.slog.slice(wmark).filter(l => /^§WALL|^§TYPE/.test(l)).slice(-6)));
+      if (!wL) inc(t, 'P5 REFUSE layered-thickness', 'the layered wall was not drawn');
+      else await refuse('layered-thickness', wL.id, [gx + 4, gy + 12, 3], 't=0.3');
+    }
+  }
 
   // ═════ DEL: delete A (the real Delete button), then Ctrl+Z ═════
   {

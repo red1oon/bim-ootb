@@ -11,6 +11,13 @@
 //   Arc        centre, start, end (the sketch arc's click order) → 1 curved wall (an annular sector).
 // Typed length + angle (#dim-wall-len / #dim-wall-ang, Enter): the next point at that distance and direction (degrees from +x) from the last one.
 // One gesture = ONE commitGesture group (one Ctrl+Z). wall_geom.js owns every number; a refusal is logged §WALL-REFUSE and nothing is written.
+// §TYPE (prompts/SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT): #dim-wall-type picks what the walls are drawn WITH:
+//   "no type"   the typed t and h go on each row (as before);
+//   a type      each row carries `typeRef` and no thickness (the type's, Σ layers when it has layers); the height is the type's default — a row
+//               states h only when the type has none — so an "Edit type" later moves every wall that follows it;
+//   "new type…" the typed name + t (or layers "0.1, 0.05, 0.1" / "brick:0.1, …") + h (its default height) make a GEOM_TYPE row
+//               {source:{typed:true}} written in the SAME gesture as its first walls (one Ctrl+Z removes both: no orphan type row). Its key = its row id.
+// The type values come from designer_param.js (the one owner, Bonsai.params / Bonsai.types), loaded with the tool.
 (function () {
   'use strict';
   const TAG = '§WALL';
@@ -30,11 +37,18 @@
       if (after && after.parentNode === bar) after.insertAdjacentElement('afterend', mode); else bar.appendChild(mode);
       const t = inp('dim-wall-t', 't m', 'Wall thickness (m): typed, there is no wall type yet');
       const h = inp('dim-wall-h', 'h m', 'Wall height (m): typed');
+      // §TYPE: what the walls are drawn with (a type of this model, a new type, or none)
+      const ty = document.createElement('select'); ty.id = 'dim-wall-type'; ty.title = 'Draw with a wall type (every wall of a type follows an Edit type), a new type, or no type (the typed t and h)';
+      ty.style.cssText = css.replace('width:58px', 'width:118px'); ty.style.display = 'none'; row.appendChild(ty);
+      const txt = (id, ph, title, w) => { const e = document.createElement('input'); e.id = id; e.type = 'text'; e.placeholder = ph; e.title = title; e.style.cssText = css.replace('width:58px', 'width:' + w + 'px'); e.style.display = 'none'; row.appendChild(e); return e; };
+      const tname = txt('dim-wall-tname', 'type name', 'Name of the new wall type', 90);
+      const tlay = txt('dim-wall-layers', 'layers 0.1,0.05', 'Its layers, outside to inside (m): 0.1, 0.05, 0.1 or brick:0.1, insulation:0.05 — empty = one thickness (t)', 110);
+      ty.addEventListener('change', () => { this._paintType(); console.log(TAG + ' type=' + (ty.value || 'none')); });
       const len = inp('dim-wall-len', 'len m', 'Typed length (m) of the next wall from the last point (Enter, with the angle)');
       const ang = inp('dim-wall-ang', '∠°', 'Typed direction (degrees from +x) of the next wall (Enter)');
       const typedNext = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); this.typedPoint(parseFloat(len.value), parseFloat(ang.value)); };
       len.addEventListener('keydown', typedNext); ang.addEventListener('keydown', typedNext);
-      this._ui = { mode, t, h, len, ang };
+      this._ui = { mode, t, h, len, ang, ty, tname, tlay };
       // the page's canvas: capture phase, so a wall click is not also a pick-select / an orbit start (shift-drag still orbits)
       const cv = this.ctx.canvas;
       cv.addEventListener('pointerdown', (e) => { if (!this.active || e.button !== 0 || e.shiftKey) return; e.stopImmediatePropagation(); e.preventDefault(); this.clickAt(e.clientX, e.clientY); }, true);
@@ -58,6 +72,20 @@
       C.dimLabelShow(txt, new C.THREE.Vector3(p[0], p[1], 0));
     },
     _paintMode() { const u = this._ui; if (u) u.mode.querySelector('span').textContent = LABEL[this.mode]; },
+    // §TYPE: the type list (this model's wall types, from the one owner) and which fields the choice needs
+    _types() { const DP = window.DesignerParam; return DP ? DP.typesFor('GEOM_WALL') : []; },
+    _fillTypes() {
+      const u = this._ui; if (!u) return; const cur = u.ty.value, L = this._types();
+      u.ty.innerHTML = '<option value="">no type (t, h)</option>' + L.map(T => '<option value="' + T.key + '">' + String(T.name).replace(/[<&"]/g, '') + ' · ' + (+T.thickness).toFixed(3) + (T.layers ? ' (' + T.layers.length + ' layers)' : '') + '</option>').join('') + '<option value="new">+ new type…</option>';
+      u.ty.value = Array.from(u.ty.options).some(o => o.value === cur) ? cur : '';
+      this._paintType();
+    },
+    _paintType() {
+      const u = this._ui; if (!u || !this.active) return; const v = u.ty.value, T = v && v !== 'new' ? this._types().find(x => String(x.key) === v) : null;
+      u.tname.style.display = u.tlay.style.display = v === 'new' ? '' : 'none';
+      u.t.style.display = T ? 'none' : '';
+      u.h.style.display = T && T.height > 0 ? 'none' : '';
+    },
     cycleMode(m) {
       this.mode = m && MODES.includes(m) ? m : MODES[(MODES.indexOf(this.mode) + 1) % MODES.length];
       this.pts = []; this._preview(); this._paintMode();
@@ -73,7 +101,9 @@
       this._mkUi();
       this.active = on == null ? !this.active : !!on;
       const u = this._ui, show = this.active ? '' : 'none';
-      [u.mode, u.t, u.h, u.len, u.ang].forEach(e => { e.style.display = show; });
+      [u.mode, u.t, u.h, u.len, u.ang, u.ty].forEach(e => { e.style.display = show; });
+      if (!this.active) { u.tname.style.display = u.tlay.style.display = 'none'; }
+      else if (window.Bonsai && window.Bonsai.paramLib) window.Bonsai.paramLib().then(() => this._fillTypes()).catch(e => console.warn(TAG + ' types not loaded: ' + (e && e.message || e)));
       if (this.ctx.btn) this.ctx.btn.classList.toggle('on', this.active);
       this.pts = []; this._preview();
       if (this.active) { if (this.ctx.clearSelection) this.ctx.clearSelection(); this._paintMode(); this._say('wall: ' + LABEL[this.mode] + ' — ' + this._hint() + ' (type t and h first)'); }
@@ -82,9 +112,23 @@
       console.log(TAG + ' tool ' + (this.active ? 'on' : 'off') + ' mode=' + this.mode);
       return this.active;
     },
+    // the values the gesture draws with: typed (no type), a type's (+ a typed h when it has no default), or a new type's (its own row, written with the walls)
     _opts() {
-      const u = this._ui, t = parseFloat(u.t.value), h = parseFloat(u.h.value);
-      return { thickness: t > 0 ? t : undefined, height: h > 0 ? h : undefined, justify: 'centre', baseZ: 0 };
+      const u = this._ui, t = parseFloat(u.t.value), h = parseFloat(u.h.value), o = { thickness: t > 0 ? t : undefined, height: h > 0 ? h : undefined, justify: 'centre', baseZ: 0 };
+      const v = u.ty ? u.ty.value : '', DP = window.DesignerParam;
+      if (!v || !DP) return o;
+      if (v === 'new') {
+        const L = DP.parseLayers(u.tlay.value), n = DP.newTypeRow({ cls: 'IfcWallType', name: u.tname.value, layers: L, thickness: o.thickness, height: o.height });
+        if (!n.ok) return Object.assign(o, { typeErr: n });
+        return Object.assign(o, { thickness: n.row.params.layers ? DP.sumLayers(n.row.params.layers) : n.row.params.thickness, newType: n.row });
+      }
+      const T = DP.typeEffective(v); if (!T) return Object.assign(o, { typeErr: { reason: 'no-target', why: 'type #' + v + ' is no longer in this model' } });
+      return Object.assign(o, { thickness: T.params.thickness, height: T.params.height > 0 ? T.params.height : o.height, typeKey: T.key, typeHasHeight: T.params.height > 0, typeName: T.name });
+    },
+    // the rows as written: a typed wall names its type and leaves out what the type gives it (thickness; the height when the type has a default)
+    _typed(rows, o, key) {
+      if (key == null) return rows;
+      return rows.map(P => { const Q = Object.assign({}, P, { typeRef: key }); delete Q.thickness; if (o.newType ? o.newType.params.height > 0 : o.typeHasHeight) delete Q.height; return Q; });
     },
     _ground(cx, cy) {
       const THREE = this.ctx.THREE, cv = this.ctx.canvas, r = cv.getBoundingClientRect(), rc = new THREE.Raycaster();
@@ -109,8 +153,9 @@
     // addPoint → a commit promise when the gesture is complete, else {ok:true, pending:n}
     addPoint(x, y, typed) {
       const WG = this.WG, o = this._opts(); o.typed = !!typed;
-      if (!(o.thickness > 0)) { this.pts = []; this._preview(); return this._refuse('no-thickness', 'type a wall thickness first (there is no wall type yet)'); }
-      if (!(o.height > 0)) { this.pts = []; this._preview(); return this._refuse('no-height', 'type a wall height first (there is no wall type yet)'); }
+      if (o.typeErr) { this.pts = []; this._preview(); return this._refuse(o.typeErr.reason, o.typeErr.why); }
+      if (!(o.thickness > 0)) { this.pts = []; this._preview(); return this._refuse('no-thickness', 'type a wall thickness first, or pick a wall type'); }
+      if (!(o.height > 0)) { this.pts = []; this._preview(); return this._refuse('no-height', 'type a wall height first' + (o.typeKey ? ' (the type ' + o.typeName + ' has no default height)' : ', or pick a wall type')); }
       this.pts.push([x, y]); this._preview();
       const n = this.pts.length;
       if (this.mode === 'line' && n === 2) return this._commitChain(this.pts.slice(), false, o);
@@ -127,7 +172,7 @@
       if (this.mode === 'arc' && n === 3) {
         const r = WG.arcRow(this.pts[0], this.pts[1], this.pts[2], o); this.pts = []; this._preview();
         if (!r.ok) return this._refuse(r.reason, r.why);
-        return this._commit([r.row], 'arc');
+        return this._commit([r.row], 'arc', o);
       }
       if (this.mode === 'polyline' && n >= 2) {   // refuse a bad segment at the click that makes it (nothing is committed until Enter)
         const c = WG.chain(this.pts, Object.assign({}, o, { closed: false }));
@@ -145,18 +190,32 @@
       this.pts = []; this._preview();
       const c = this.WG.chain(points, Object.assign({}, o, { closed }));
       if (!c.ok) return this._refuse(c.reason, c.why);
-      return this._commit(c.rows, closed ? 'closed' : 'open');
+      return this._commit(c.rows, closed ? 'closed' : 'open', o);
     },
-    async _commit(rows, kind) {
+    async _commit(rows, kind, o) {
       const O = window.Bonsai.oplog, t0 = performance.now();
-      const r = await O.commitGesture(rows.map(P => ({ op_type: 'GEOM_WALL', params: P })));
+      o = o || {};
+      // §TYPE: a new type is written LAST in the same gesture (its first wall labels the history node); its key = its row id, known before the write
+      // (commitGroup appends ids MAX(id)+1…, the copy-into-wall planner's nextId rule) and checked after it
+      let key = o.typeKey != null ? (isNaN(+o.typeKey) ? o.typeKey : +o.typeKey) : null, typeAt = null;
+      if (o.newType) { const db = await O._ensureDb(), mr = db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); typeAt = (mr.length ? Number(mr[0].values[0][0]) : 0) + 1 + rows.length; key = typeAt; }
+      const wrows = this._typed(rows, o, key), ops = wrows.map(P => ({ op_type: 'GEOM_WALL', params: P }));
+      if (o.newType) ops.push({ op_type: 'GEOM_TYPE', params: Object.assign({ key: typeAt }, o.newType) });
+      const r = await O.commitGesture(ops);
       const ms = performance.now() - t0;
+      if (o.newType) {
+        const got = r.ids[r.ids.length - 1];
+        console.log('§TYPE new key=' + got + ' name=' + JSON.stringify(o.newType.name) + ' cls=' + o.newType.cls + ' params=' + JSON.stringify(o.newType.params) + ' walls=' + rows.length + ' (written with its walls, one gesture)' + (got !== typeAt ? ' §TYPE-ID-MISMATCH expected=' + typeAt : ''));
+        if (this._ui) { this._fillTypes(); this._ui.ty.value = String(got); this._ui.tname.value = ''; this._ui.tlay.value = ''; this._paintType(); }
+      } else if (key != null) console.log('§TYPE walls key=' + key + ' n=' + rows.length + ' (typeRef, no thickness on the row' + (o.typeHasHeight ? ', no height' : '') + ')');
+      rows = wrows.map((P, i) => Object.assign({}, P, { thickness: rows[i].thickness, height: rows[i].height }));   // the joins below read the drawn values
       // §WALL-JOIN: a chain's corners close exactly only at one thickness (wall_geom.js joinNotch) — a notch is said, never hidden
       for (let i = 0; i + 1 < rows.length; i++) { const j = this.WG.joinNotch(rows[i], rows[i + 1]); if (!j.closes) console.log(TAG + '-JOIN notch fid=' + r.ids[i] + ',' + r.ids[i + 1] + ' dt=' + j.dt.toFixed(4)); }
-      console.log(TAG + ' commit rows=' + rows.length + ' ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + (r.ids || []).join(',') + ' mode=' + this.mode + ' chain=' + kind + ' verify=' + r.verify);
+      const wids = (r.ids || []).slice(0, rows.length);
+      console.log(TAG + ' commit rows=' + rows.length + ' ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + wids.join(',') + (o.newType ? ' +type' : '') + (key != null ? ' typeRef=' + key : '') + ' mode=' + this.mode + ' chain=' + kind + ' verify=' + r.verify);
       if (this.ctx.syncHistory) this.ctx.syncHistory();
       if (this.ctx.audioCue) this.ctx.audioCue('commit');
-      this._say('drew ' + rows.length + ' wall' + (rows.length > 1 ? 's' : '') + ' #' + (r.ids || []).join(',#') + ' (Ctrl+Z undoes the gesture)');
+      this._say('drew ' + rows.length + ' wall' + (rows.length > 1 ? 's' : '') + ' #' + wids.join(',#') + (o.typeName || (o.newType && o.newType.name) ? ' of type ' + (o.typeName || o.newType.name) : '') + ' (Ctrl+Z undoes the gesture)');
       return Object.assign({ ok: true, rows: rows.length, ms }, r);
     },
     _preview() {

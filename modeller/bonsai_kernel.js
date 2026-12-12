@@ -69,12 +69,13 @@
     paramLib() {
       if (window.DesignerParam) return Promise.resolve(window.DesignerParam);
       if (this._dpP) return this._dpP;
-      this._dpP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=c043c846', _self).href;
+      this._dpP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=f55268e2', _self).href;
         s.onload = () => res(window.DesignerParam);
         s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); });
       return this._dpP;
     },
-    _needsParams(ops) { return !window.DesignerParam && (ops || []).some(o => o && o.op_type === 'GEOM_PARAM'); },
+    // §TYPE (SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT): type rows (GEOM_TYPE / _OVERRIDE / GEOM_RETYPE) resolve through the same owner
+    _needsParams(ops) { return !window.DesignerParam && (ops || []).some(o => o && (o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE')); },
     // the first-use loads a fold / query needs before it builds the worker batch (wall footprints, effective parameters)
     async _needLibs(ops) { if (this._needsParams(ops)) await this.paramLib(); if (this._needsWallGeom(ops)) await this.wallGeom(); },
     // the worker copy of a GEOM_WALL row: its parameters + the footprint wall_geom.js resolves (P._fp). Every other row passes as it is.
@@ -447,11 +448,13 @@
     },
     // the worker batch: every non-insert row, derived rides expanded (§LINK-RIDE). ONE filter for the fold, the incremental fold and the pickers.
     // §PARAM: a GEOM_PARAM row is folded INTO its leaf (designer_param.js resolve: the effective parameters + their digest _pk), never sent as a row
+    // §TYPE: type rows are definitions (they draw nothing, like link rows); a TYPED leaf goes resolved too (its type's values + _pk)
     _kernelOps(ops) {
       const DP = window.DesignerParam, pi = DP ? DP.index(ops) : null;
-      if (!pi && ops.some(o => o.op_type === 'GEOM_PARAM')) throw new Error('GEOM_PARAM rows reached the fold before designer_param.js loaded (await Bonsai.paramLib() first)');
-      return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && o.op_type !== 'GEOM_PARAM')
-        .map(o => this._resolveWall(pi && pi.size ? DP.resolve(o, ops) : o));
+      if (!pi && this._needsParams(ops)) throw new Error('GEOM_PARAM / type rows reached the fold before designer_param.js loaded (await Bonsai.paramLib() first)');
+      const TY = { GEOM_PARAM: 1, GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1 };
+      return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && !TY[o.op_type])
+        .map(o => this._resolveWall(pi && (pi.size || pi.typed) ? DP.resolve(o, ops) : o));
     },
 
     // §FOLD-INCR: the net per-feature transforms of a chain — ONE definition shared by the full and the incremental fold.
@@ -600,7 +603,7 @@
         (st.seedBuilt != null ? ' seedBuilt=' + st.seedBuilt + ' seedHits=' + st.seedHits : '') + ']' : '';
     },
     // touch set of ONE row (spec §3.1), host-path op types only; null = not a host-path row (the worker path below, or the full replay).
-    _touchHost(o) {
+    _touchHost(o, ops) {
       const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {});
       const drop = (typeof window !== 'undefined' && window.__foldIncrDrop) || null;   // W-FOLD-INCR-PARITY red control only
       if (drop && o.op_type === drop) return [];
@@ -618,6 +621,9 @@
         }
         case 'GEOM_ROOM_MOVE': return (P.members || []).map(m => m && m.featureId).filter(f => f != null);
         case 'GEOM_PARAM': return P.parent != null ? [P.parent] : null;   // §PARAM (SPEC_DESIGNER_PARITY.md §3): the edited element (a worker leaf: its key gains ':p'+digest; its through-host cuts re-key with it)
+        // §TYPE (SPEC_DESIGNER_PARITY.md §4): a type row touches every instance of its type (Bonsai.types — the types' own index, never a ride);
+        // a retype touches its element. Read by designer_param.js touchOf; not loaded → null → the full replay (§3.1 fallback rule)
+        case 'GEOM_TYPE': case 'GEOM_TYPE_OVERRIDE': case 'GEOM_RETYPE': return window.DesignerParam && ops ? window.DesignerParam.touchOf(o, ops) : null;
         case 'GEOM_WALL': return [o.id];   // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall touches itself; it is a worker solid, so the worker re-folds (op_hash-cached)
         case 'GEOM_GRID_MOVE': return (P.commands || []).map(c => c && c.featureId).filter(f => f != null);
         default: return null;
@@ -651,9 +657,10 @@
         for (const h of P0.refused.values()) if (L && L.hasRealGeometry && L.hasRealGeometry(h)) arrived++;
         if (arrived) return fallback('geometry-arrived n=' + arrived + ' of ' + P0.refused.size);
       }
-      const touched = new Set(); let worker = false;
+      const touched = new Set(); let worker = false, prevOps = null;
       for (const o of changed) {
-        const fs = this._touchHost(o);
+        // §TYPE: an undone type row reads the instances it had (the remembered projection's rows, built once)
+        const fs = this._touchHost(o, !byId.has(o.id) && /^GEOM_(TYPE|TYPE_OVERRIDE|RETYPE)$/.test(o.op_type) ? (prevOps = prevOps || [...P0.byId.values()]) : ops);
         if (fs != null) { fs.forEach(f => touched.add(f)); continue; }
         if (this._WORKER_OPS.has(o.op_type)) { worker = true; continue; }
         return fallback('op=' + o.op_type + ' id=' + o.id);

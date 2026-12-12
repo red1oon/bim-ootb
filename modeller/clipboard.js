@@ -10,7 +10,7 @@
   'use strict';
   var TAG = '§CLIPBOARD';
   // per-parent ops the copy carries (re-pointed); any OTHER op type naming a copied element refuses the copy (never a guess at what it means)
-  var PER_PARENT = { GEOM_MOVE: 1, GEOM_ROTATE: 1, GEOM_SCALE: 1, GEOM_CUT: 1, GEOM_CUT_MOVE: 1, GEOM_CUT_RESIZE: 1, GEOM_FILLET: 1, GEOM_PARAM: 1 };   // §PARAM (SPEC_DESIGNER_PARITY.md §3): an edited element's GEOM_PARAM rows travel with it
+  var PER_PARENT = { GEOM_MOVE: 1, GEOM_ROTATE: 1, GEOM_SCALE: 1, GEOM_CUT: 1, GEOM_CUT_MOVE: 1, GEOM_CUT_RESIZE: 1, GEOM_FILLET: 1, GEOM_PARAM: 1, GEOM_RETYPE: 1 };   // §PARAM (SPEC_DESIGNER_PARITY.md §3): an edited element's GEOM_PARAM rows travel with it
   var DROP = ['bayCopy', 'spanSplit', '_gsg', 'copyOf'];   // grid-line tags of the source: a copy never re-inserts its source's grid line
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
