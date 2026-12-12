@@ -1069,7 +1069,7 @@ function _desk(i) {
 <script>_desk(4)</script>
 <script src="surface_r10.js?v=0dced81c" onerror="console.warn('§LOAD_FAIL surface_r10.js — §SURFACE_R10 opening split disabled')"></script>
 <script src="dup_shell.js?v=b89ae7b9" onerror="console.warn('§LOAD_FAIL dup_shell.js')"></script>
-<script src="streaming.js?v=108b0bfb" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
+<script src="streaming.js?v=ecec8b80" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
 <script src="dlod.js?v=55a1c81e" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
 <script src="lod400_upgrade.js?v=6f9d8745" onerror="console.warn('§LOAD_FAIL lod400_upgrade.js')"></script>
 <script src="panels.js?v=895e17e9" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
@@ -1287,7 +1287,7 @@ function _desk(i) {
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): the viewer joins the shared cross-surface context
      as surface 'viewer' — selection/timeline/identity over the one signed op-log. Opt-in (toggle / ?connect=1). -->
 <script src="connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
-<script src="main.js?v=0e639864"></script>
+<script src="main.js?v=0bfe9751"></script>
 <!-- §S8 EDIT→Δ (TM_4D5D_VARIANCE_LANE §S8): ONE pure Δ function + the Viewer's Connect 'identity' subscriber (P3). -->
 <script src="edit_delta.js?v=f11b4da1" onerror="console.warn('§LOAD_FAIL edit_delta.js')"></script>
 <script src="edit_delta_viewer.js?v=0fb6e19f" onerror="console.warn('§LOAD_FAIL edit_delta_viewer.js')"></script>
@@ -1324,9 +1324,21 @@ function _desk(i) {
 </script>
 <script>
 if('serviceWorker' in navigator){
+  var _swReg=null,_swLastCheck=0;
   navigator.serviceWorker.register('sw.js?v=538')
-    .then(function(r){console.log('§SW_REG scope='+r.scope)})
+    .then(function(r){_swReg=r;console.log('§SW_REG scope='+r.scope)})
     .catch(function(e){console.warn('§SW_REG_FAIL',e)});
+  // §SW_RESUME_CHECK (bim-compiler prompts/GLASSBOWL_SWUPDATE.md): the browser checks sw.js only on a navigation; a phone mostly
+  // RESUMES a tab, so it never saw a new build. Check on visible / online / every 30 min; the toast below does the rest.
+  function _swCheck(why){
+    if(!_swReg||Date.now()-_swLastCheck<60000)return;
+    _swLastCheck=Date.now();
+    _swReg.update().then(function(){console.log('§SW_UPDATE_CHECK why='+why+' waiting='+!!_swReg.waiting+' installing='+!!_swReg.installing)})
+      .catch(function(e){console.log('§SW_UPDATE_CHECK_FAIL why='+why+' '+(e&&e.message||e))});
+  }
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')_swCheck('visible')});
+  window.addEventListener('online',function(){_swCheck('online')});
+  setInterval(function(){if(document.visibilityState==='visible')_swCheck('timer')},1800000);
   // §BUILD_VERSION_STAMP: log the ACTIVE (controlling) service worker's CACHE_VERSION at page
   // onset — a one-line answer to "is this tab running the latest deploy" without hunting for a
   // later feature-specific log line. No controller yet = this load isn't SW-controlled (first

@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4125 |
+| files scanned | 4136 |
 | distinct fields | 2126 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1787 |
 | read but never written (phantom) | 221 |
@@ -252,14 +252,14 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | field | untied write site |
 |---|---|
 | `APP._askTalk` | `viewer/find_ask.js:549` *(as `A.`)* |
-| `APP._hereTalk` | `viewer/find_talk.js:832` *(as `A.`)* |
-| `APP._pickAnchor` | `viewer/find_talk.js:788` *(as `A.`)* |
-| `APP._pickCue` | `viewer/find_talk.js:793` *(as `A.`)* |
-| `APP._pickOnScan` | `viewer/find_talk.js:837` *(as `A.`)* |
-| `APP._pickOnStep` | `viewer/find_talk.js:835` *(as `A.`)* |
+| `APP._hereTalk` | `viewer/find_talk.js:860` *(as `A.`)* |
+| `APP._pickAnchor` | `viewer/find_talk.js:800` *(as `A.`)* |
+| `APP._pickCue` | `viewer/find_talk.js:805` *(as `A.`)* |
+| `APP._pickOnScan` | `viewer/find_talk.js:865` *(as `A.`)* |
+| `APP._pickOnStep` | `viewer/find_talk.js:863` *(as `A.`)* |
 | `APP._sunCycleActive` | `viewer/tm_panel.js:453` *(as `app.`)* |
-| `APP._walkThereArrived` | `viewer/find_talk.js:834` *(as `A.`)* |
-| `APP._walkThereStep` | `viewer/find_talk.js:830` *(as `A.`)* |
+| `APP._walkThereArrived` | `viewer/find_talk.js:862` *(as `A.`)* |
+| `APP._walkThereStep` | `viewer/find_talk.js:858` *(as `A.`)* |
 | `APP.askAnswers` | `viewer/find_ask.js:459` *(as `A.`)* |
 | `APP.askBuildWorkbook` | `viewer/find_ask.js:461` *(as `A.`)* |
 | `APP.askInput` | `viewer/find_ask.js:539` *(as `A.`)* |
@@ -271,9 +271,9 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.onSectionOff` | `viewer/grid_scissors.js:525` *(as `A.`)* |
 | `APP.onSectionSliderChange` | `viewer/grid_scissors.js:524` *(as `A.`)* |
 | `APP.start` | `viewer/schedule_author.js:3169` *(as `A.`)* |
-| `APP.talkAskYesNo` | `viewer/find_talk.js:826` *(as `A.`)* |
-| `APP.talkClearYesNo` | `viewer/find_talk.js:827` *(as `A.`)* |
-| `APP.talkSay` | `viewer/find_talk.js:840` *(as `A.`)* |
+| `APP.talkAskYesNo` | `viewer/find_talk.js:854` *(as `A.`)* |
+| `APP.talkClearYesNo` | `viewer/find_talk.js:855` *(as `A.`)* |
+| `APP.talkSay` | `viewer/find_talk.js:868` *(as `A.`)* |
 
 ## All fields
 
@@ -323,7 +323,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.RUNTIME` | — *phantom* | 0 | 4 |
 | `APP.STREAM_FLUSH_EVERY` | `viewer/streaming.js:2840` *(as `A.`)* | 1 | 4 |
 | `APP.STREAM_STEP` | `viewer/streaming.js:2841` *(as `A.`)* | 1 | 3 |
-| `APP.THREE_Matrix4` | `viewer/tests/witness_batch_append.js:90` | 1 | 2 |
+| `APP.THREE_Matrix4` | `viewer/tests/witness_batch_append.js:96` | 1 | 2 |
 | `APP.UserName` | — *phantom* | 0 | 1 |
 | `APP.WALK_EYE_HEIGHT` | `viewer/config.js:105` *(as `A.`)* | 1 | 26 |
 | `APP.WALK_SPEED` | `viewer/config.js:106` *(as `A.`)* | 1 | 5 |
@@ -337,7 +337,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._MERGE_GEO_TABLES` | `viewer/scene.js:1131` *(as `A.`)* | 1 | 7 |
 | `APP._MERGE_GUID_ROW_TABLES` | `viewer/scene.js:1134` *(as `A.`)* | 1 | 3 |
 | `APP._MERGE_META_TABLES` | `viewer/scene.js:1128` *(as `A.`)* | 1 | 5 |
-| `APP._SQL` | `viewer/streaming.js:4128` *(as `A.`)* | 1 | 61 |
+| `APP._SQL` | `viewer/streaming.js:4130` *(as `A.`)* | 1 | 61 |
 | `APP._TRIPLANAR_BY_NAME` | `viewer/streaming.js:1910` *(as `A.`)* | 1 | 5 |
 | `APP._TRIPLANAR_MAT` | `viewer/streaming.js:1909` *(as `A.`)* | 1 | 5 |
 | `APP._TRI_BIG_CLASSES` | `viewer/streaming.js:971` *(as `A.`)* | 1 | 3 |
@@ -367,7 +367,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._batchAppendSlots` | `viewer/streaming.js:2856` *(as `A.`)* | 2 | 4 |
 | `APP._batchAppends` | `viewer/streaming.js:2856` *(as `A.`)* | 2 | 4 |
 | `APP._batchDiscMap` | `viewer/streaming.js:2922` *(as `A.`)* | 2 | 11 |
-| `APP._batchFlushCount` | `viewer/streaming.js:3792` *(as `A.`)* | 1 | 4 |
+| `APP._batchFlushCount` | `viewer/streaming.js:3794` *(as `A.`)* | 1 | 4 |
 | `APP._batchHashIx` | `viewer/streaming.js:3141` *(as `A.`)* | 2 | 3 |
 | `APP._batchLayoutMatches` | `viewer/streaming.js:2877` *(as `A.`)* | 1 | 2 |
 | `APP._batchMeta` | `viewer/streaming.js:2916` *(as `A.`)* | 2 | 208 |
@@ -484,7 +484,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._cityResidentOrder` | `viewer/city.js:85` *(as `A.`)* | 2 | 16 |
 | `APP._cityRestoreBboxes` | `viewer/city.js:43` *(as `A.`)* | 1 | 2 |
 | `APP._cityRestoreBuildingBboxes` | `viewer/city.js:65` *(as `A.`)* | 1 | 1 |
-| `APP._citySQL` | `viewer/streaming.js:4144` *(as `A.`)* | 1 | 5 |
+| `APP._citySQL` | `viewer/streaming.js:4146` *(as `A.`)* | 1 | 5 |
 | `APP._citySmallFirst` | `viewer/city.js:867` *(as `A.`)* | 1 | 3 |
 | `APP._citySmallThreshold` | `viewer/city.js:584` *(as `A.`)* | 1 | 3 |
 | `APP._citySneak` | `viewer/city.js:582` *(as `A.`)* | 3 | 19 |
@@ -580,7 +580,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._concreteTile` | `viewer/streaming.js:1817` *(as `A.`)* | 1 | 3 |
 | `APP._concreteTileM` | — *phantom* | 0 | 2 |
 | `APP._connectApplying` | `viewer/main.js:89` | 2 | 3 |
-| `APP._consolidateBatched` | `viewer/streaming.js:4040` *(as `A.`)* | 1 | 3 |
+| `APP._consolidateBatched` | `viewer/streaming.js:4042` *(as `A.`)* | 1 | 3 |
 | `APP._consolidateOpaqueOnly` | `viewer/maxq_start.js:147` *(as `A.`)* | 1 | 2 |
 | `APP._costOdometerFinalFired` | `viewer/cpe_resource_panel.js:233` *(as `A.`)* | 2 | 3 |
 | `APP._costOdometerOn` | `viewer/maxq_start.js:981` *(as `A.`)* | 1 | 3 |
@@ -610,7 +610,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._currentClashStorey` | `viewer/measure.js:1577` *(as `A.`)* | 2 | 8 |
 | `APP._currentClashViewIdx` | `viewer/measure.js:533` *(as `A.`)* | 1 | 32 |
 | `APP._currentClashes` | `viewer/clash_matrix.js:317` *(as `A.`)* | 10 | 64 |
-| `APP._dbPersistUrl` | `viewer/streaming.js:4298` *(as `A.`)* | 2 | 14 |
+| `APP._dbPersistUrl` | `viewer/streaming.js:4300` *(as `A.`)* | 2 | 14 |
 | `APP._debugForceGhostLensOwned` | `viewer/nf_highlight_cost.js:390` *(as `A.`)* | 1 | 7 |
 | `APP._debugGhostLensOwned` | `viewer/nf_highlight_cost.js:395` *(as `A.`)* | 1 | 4 |
 | `APP._decodeHash` | `viewer/streaming.js:2971` *(as `A.`)* | 1 | 6 |
@@ -709,7 +709,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._fixtureFaceApply` | `viewer/tools.js:1525` *(as `A.`)* | 1 | 3 |
 | `APP._fixtureFaceLast` | `viewer/tools.js:1645` *(as `A.`)* | 1 | 1 |
 | `APP._fixtureFaceRestore` | `viewer/tools.js:1648` *(as `A.`)* | 1 | 3 |
-| `APP._flushBboxBatched` | `viewer/streaming.js:3866` *(as `A.`)* | 1 | 2 |
+| `APP._flushBboxBatched` | `viewer/streaming.js:3868` *(as `A.`)* | 1 | 2 |
 | `APP._flushDue` | `viewer/streaming.js:2827` *(as `A.`)* | 3 | 5 |
 | `APP._flushInstanced` | `viewer/streaming.js:3253` *(as `A.`)* | 1 | 3 |
 | `APP._flyPreparing` | `viewer/tour.js:70` *(as `A.`)* | 3 | 6 |
@@ -738,7 +738,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._frontSideClasses` | `viewer/streaming.js:1610` *(as `A.`)* | 1 | 3 |
 | `APP._geoDbDrop` | `viewer/streaming.js:3105` *(as `A.`)* | 1 | 3 |
 | `APP._geoDbDropped` | `viewer/streaming.js:3063` *(as `A.`)* | 4 | 16 |
-| `APP._geoDbUrl` | `viewer/streaming.js:4369` *(as `A.`)* | 1 | 6 |
+| `APP._geoDbUrl` | `viewer/streaming.js:4371` *(as `A.`)* | 1 | 6 |
 | `APP._geoForReport` | `viewer/streaming.js:3160` *(as `A.`)* | 1 | 3 |
 | `APP._geoForStats` | `viewer/streaming.js:2994` *(as `A.`)* | 1 | 4 |
 | `APP._geoFromBatch` | `viewer/streaming.js:3138` *(as `A.`)* | 1 | 2 |
@@ -1024,7 +1024,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._mepSmoothSpans` | `viewer/streaming.js:86` *(as `A.`)* | 1 | 2 |
 | `APP._mepSpecificTrade` | `viewer/streaming.js:848` *(as `A.`)* | 1 | 1 |
 | `APP._mepTradeHue` | `viewer/streaming.js:850` *(as `A.`)* | 1 | 2 |
-| `APP._mergeActive` | `viewer/streaming.js:3775` *(as `A.`)* | 2 | 5 |
+| `APP._mergeActive` | `viewer/streaming.js:3777` *(as `A.`)* | 2 | 5 |
 | `APP._mergeDbIntoScene` | `viewer/scene.js:1293` *(as `A.`)* | 1 | 5 |
 | `APP._mergeLogged` | `viewer/streaming.js:3291` *(as `A.`)* | 2 | 3 |
 | `APP._mergeNewGuids` | `viewer/scene.js:1266` *(as `A.`)* | 1 | 3 |
@@ -1134,7 +1134,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._populatePitchHooked` | `viewer/fx_props_staffage.js:1671` *(as `A.`)* | 1 | 2 |
 | `APP._porcelainKey` | `viewer/streaming.js:773` *(as `A.`)* | 1 | 7 |
 | `APP._porcelainVariant` | `viewer/streaming.js:779` *(as `A.`)* | 1 | 2 |
-| `APP._positionRows` | `viewer/streaming.js:4232` *(as `A.`)* | 2 | 8 |
+| `APP._positionRows` | `viewer/streaming.js:4234` *(as `A.`)* | 2 | 8 |
 | `APP._prebake` | `viewer/scene.js:2086` *(as `A.`)* | 3 | 12 |
 | `APP._prebakeFnv` | `viewer/scene.js:2085` *(as `A.`)* | 1 | 7 |
 | `APP._prebakeOut` | `viewer/scene.js:2086` *(as `A.`)* | 1 | 7 |
@@ -1289,7 +1289,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._sourcedZoneAt` | `viewer/tests/witness_sourced_stack.js:56` *(as `A.`)* | 1 | 1 |
 | `APP._speedZones` | `viewer/speed_zones.js:576` *(as `A.`)* | 2 | 19 |
 | `APP._speedZonesTint` | `viewer/speed_zones.js:376` *(as `A.`)* | 2 | 3 |
-| `APP._splitHasMeta` | `viewer/streaming.js:4292` *(as `A.`)* | 4 | 7 |
+| `APP._splitHasMeta` | `viewer/streaming.js:4294` *(as `A.`)* | 4 | 7 |
 | `APP._ssaoPass` | `viewer/fx_composer.js:66` *(as `A.`)* | 2 | 21 |
 | `APP._ssgiActive` | `viewer/effects_gi_poc.js:140` *(as `A.`)* | 4 | 17 |
 | `APP._ssgiEffect` | `viewer/effects_gi_poc.js:315` *(as `A.`)* | 1 | 13 |
@@ -1648,7 +1648,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.clearMeasures` | `viewer/measure.js:1124` *(as `A.`)* | 1 | 5 |
 | `APP.clearRouteCache` | `viewer/navigate_grid.js:252` *(as `A.`)* | 1 | 3 |
 | `APP.clearRoutePoints` | `viewer/route_line.js:22` *(as `A.`)* | 1 | 9 |
-| `APP.clearStreamed` | `viewer/streaming.js:4773` *(as `A.`)* | 1 | 6 |
+| `APP.clearStreamed` | `viewer/streaming.js:4775` *(as `A.`)* | 1 | 6 |
 | `APP.clientId` | `erp/idempiere.html:1638` | 1 | 67 |
 | `APP.clientName` | — *phantom* | 0 | 2 |
 | `APP.closeFindPanel` | `viewer/nf_panel_search.js:159` *(as `A.`)* | 2 | 12 |
@@ -1895,7 +1895,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.ground` | `viewer/scene.js:465` *(as `A.`)* | 1 | 175 |
 | `APP.groundIfcZ` | `viewer/tools.js:156` *(as `A.`)* | 1 | 12 |
 | `APP.guidForHit` | `viewer/hover_name.js:72` *(as `A.`)* | 1 | 4 |
-| `APP.guidMap` | `viewer/city.js:827` *(as `A.`)* | 5 | 467 |
+| `APP.guidMap` | `viewer/city.js:827` *(as `A.`)* | 5 | 469 |
 | `APP.handleMeasureClick` | `viewer/measure.js:1163` *(as `A.`)* | 1 | 2 |
 | `APP.handleMeasureDblClick` | `viewer/measure.js:1428` *(as `A.`)* | 1 | 4 |
 | `APP.handleMeasureRightClick` | `viewer/measure.js:1451` *(as `A.`)* | 1 | 4 |
@@ -1937,7 +1937,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.indoorBeatsCompositeOntoCanvas` | `viewer/cpe_indoor_beats.js:264` *(as `A.`)* | 1 | 4 |
 | `APP.indoorBeatsDispose` | `viewer/cpe_indoor_beats.js:319` *(as `A.`)* | 1 | 5 |
 | `APP.indoorBeatsReport` | `viewer/cpe_indoor_beats.js:318` *(as `A.`)* | 1 | 5 |
-| `APP.init` | `viewer/streaming.js:4119` *(as `A.`)* | 1 | 2 |
+| `APP.init` | `viewer/streaming.js:4121` *(as `A.`)* | 1 | 2 |
 | `APP.initCity` | `viewer/city.js:314` *(as `A.`)* | 1 | 3 |
 | `APP.inl` | — *phantom* | 0 | 1 |
 | `APP.inputWasVoice` | `viewer/nf_isolate_drill.js:433` *(as `A.`)* | 7 | 9 |
@@ -1968,7 +1968,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.listening` | — *phantom* | 0 | 1 |
 | `APP.load` | — *phantom* | 0 | 2 |
 | `APP.loadCityManual` | `viewer/city.js:306` *(as `A.`)* | 1 | 1 |
-| `APP.loadFromHash` | `viewer/streaming.js:4764` *(as `A.`)* | 1 | 2 |
+| `APP.loadFromHash` | `viewer/streaming.js:4766` *(as `A.`)* | 1 | 2 |
 | `APP.loadMission` | `viewer/task_mission.js:138` *(as `A.`)* | 1 | 21 |
 | `APP.loadMissionFromUrl` | `viewer/task_mission.js:168` *(as `A.`)* | 1 | 2 |
 | `APP.loadNavigate` | `viewer/main.js:157` | 1 | 159 |
@@ -2030,7 +2030,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.openCacheDB` | `viewer/scene.js:615` *(as `A.`)* | 1 | 28 |
 | `APP.openClashReply` | `viewer/clash_reply.js:228` *(as `A.`)* | 1 | 6 |
 | `APP.openExportMenu` | `viewer/export_menu.js:110` *(as `A.`)* | 1 | 7 |
-| `APP.openFindPanel` | `viewer/main.js:301` | 2 | 115 |
+| `APP.openFindPanel` | `viewer/main.js:301` | 2 | 116 |
 | `APP.openGoThere` | `viewer/go_there.js:523` *(as `A.`)* | 1 | 5 |
 | `APP.openImported` | `viewer/import.js:539` *(as `A.`)* | 1 | 13 |
 | `APP.openMissionInbox` | `viewer/mission_inbox.js:43` *(as `A.`)* | 1 | 5 |
@@ -2267,7 +2267,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.streamQueue` | `viewer/city.js:782` *(as `A.`)* | 12 | 92 |
 | `APP.streamTick` | `viewer/streaming.js:2853` *(as `A.`)* | 1 | 2 |
 | `APP.streamedCount` | `viewer/city.js:825` *(as `A.`)* | 5 | 54 |
-| `APP.streaming` | `viewer/city.js:792` *(as `A.`)* | 15 | 280 |
+| `APP.streaming` | `viewer/city.js:792` *(as `A.`)* | 15 | 281 |
 | `APP.sun` | `viewer/scene.js:220` *(as `A.`)* | 1 | 332 |
 | `APP.sunClockBoxSize` | `viewer/cpe_sun_compass.js:740` *(as `A.`)* | 1 | 2 |
 | `APP.sunClockCompositeOntoCanvas` | `viewer/cpe_sun_compass.js:746` *(as `A.`)* | 1 | 5 |
@@ -2342,7 +2342,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP.undoMarkup` | `viewer/sitecam.js:354` *(as `A.`)* | 1 | 2 |
 | `APP.updateAmbience` | `viewer/tools.js:796` *(as `A.`)* | 1 | 8 |
 | `APP.updateHUD` | `viewer/panels.js:1255` *(as `A.`)* | 1 | 7 |
-| `APP.updateHash` | `viewer/streaming.js:4755` *(as `A.`)* | 1 | 2 |
+| `APP.updateHash` | `viewer/streaming.js:4757` *(as `A.`)* | 1 | 2 |
 | `APP.updateLighting` | `viewer/tools.js:1016` *(as `A.`)* | 1 | 2 |
 | `APP.updateMeasureLabels` | `viewer/measure.js:1651` *(as `A.`)* | 1 | 2 |
 | `APP.updateSectionPlane` | `viewer/tools.js:595` *(as `A.`)* | 1 | 5 |
