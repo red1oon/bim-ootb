@@ -39,6 +39,7 @@
  * §PARAM P6 (prompts/SPEC_DESIGNER_PARITY.md §3, kind 'param'): GEOM_PARAM height 3 → 3.2 on the drawn wall that holds the door, its undo, its redo,
  *   thickness 0.2 → 0.3 (the door's through-host hole follows the new faces), then delete-host of that edited wall and its undo — each compared with the
  *   cold replay. RED control 4: PARAM_KEY_RED=1 makes the worker ignore the ':p' key suffix (window.__paramKeyDrop) → the param steps' P MUST fail.
+ * §PALETTE (SPEC_DESIGNER_PARITY.md §5b, kind 'palette'): a palette door type into a typed wall (TYPE + INSERT + CUT + LINK, one gesture), its undo / redo.
  * §TYPE T5 (prompts/SPEC_DESIGNER_PARITY.md §4, kind 'type'): 3 walls of a new layered type + a 2nd type in one gesture, an Edit type on a layer, its undo /
  *   redo, an Edit type on the default height, a retype of one wall and its undo — each compared with the cold replay. RED control 5: TYPE_KEY_RED=1 (the type's
  *   part left out of the worker key digest, window.__typeKeyDrop) → the type-edit steps' P MUST fail. RED control 6: TYPE_TOUCH_RED=first|all (the type edit's
@@ -175,6 +176,20 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     steps.push(['type edit default height 3 → 3.4', `await O.commit({ op_type: 'GEOM_TYPE_OVERRIDE', parameters: { parent: window.__tyK[0], path: 'height', value: 3.4 } }, {})`, 'type']);
     steps.push(['retype one wall to the 2nd type', `const r = await O.commitGesture([{ op_type: 'GEOM_RETYPE', params: { parent: window.__tyW[1], typeRef: window.__tyK[1] } }]); window.__tyR = r.ids`, 'type']);
     steps.push(['undo the retype', `await O.setUndone(window.__tyR, true)`, 'type']);
+    // §PALETTE (prompts/SPEC_DESIGNER_PARITY.md §5b, kind 'palette'): the rows a palette door writes (designer_palette.js placeAt): a door type kept as
+    // the planner's SOURCE record, placed into the typed wall = GEOM_INSERT {typeRef} + GEOM_CUT + GEOM_LINK + GEOM_TYPE {kind:'component'} in ONE
+    // gesture; its undo and redo — each compared with the cold replay
+    if (door != null) {
+      steps.push(['palette door type into the typed wall (INSERT + CUT + LINK + TYPE, one gesture)', `await window.Bonsai.paramLib(); const sr = window.Bonsai.itemdrag.sourceRecordAt(${door}); if (!sr.ok) throw new Error('source refused ' + sr.refusal.kind);
+        const rec = JSON.parse(JSON.stringify(sr.record)); rec.from = { palette: 'parity' }; const w = window.__tyW[0], db = await O._ensureDb(), nid = Number(db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops')[0].values[0][0]) + 1;
+        const p = window.Bonsai.itemdrag.planInsertWithOpeningFrom(rec, w, [3, -76, 1], nid); if (!p.ok) throw new Error('plan refused ' + p.refusal.kind + ' ' + p.refusal.why);
+        const lk = window.Bonsai.relations.linkOp(nid, w, 'fills-opening', nid + 1, { childNew: true }); if (!lk.ok) throw new Error('link refused ' + lk.why);
+        const k = nid + 3; p.ops[0].parameters.typeRef = k;
+        const ops = p.ops.concat([lk.op, { op_type: 'GEOM_TYPE', params: { key: k, cls: 'IfcDoorType', kind: 'component', name: 'Par Door', params: { realGeomHash: rec.params.realGeomHash, ifc_class: 'IfcDoor' }, source: { model: 'parity', palette: 'parity' } } }]);
+        const r = await O.commitGesture(ops); if (r.ids[0] !== nid || r.ids[3] !== k) throw new Error('ids ' + r.ids + ' != ' + nid + '..' + k); window.__palD = r.ids`, 'palette']);
+      steps.push(['undo the palette door', `await O.setUndone(window.__palD, true)`, 'palette']);
+      steps.push(['redo the palette door', `await O.setUndone(window.__palD, false)`, 'palette']);
+    } else console.log('  ⚠ INCONCLUSIVE palette door steps: no door with a tied cut on ' + BLDG);
   }
   // §SLAB/§ROOF C5 steps (kind 'slab'): far from the building and from §TYPE T5's walls (y = -88…-84), the rows the Slab / Roof tools write (roof_geom.js checks them first)
   {
@@ -231,7 +246,7 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     console.log('§W-FOLD-INCR step=' + i + ' "' + name + '" wallMs=' + Math.round(r.wall) + ' fids=' + r.fids + ' differ=' + r.ndiff + (r.ndiff ? ' e.g. ' + JSON.stringify(r.diff) : '') + ' | ' + (incLine || fb || 'no §FOLD-INCR line'));
     { const dl = r.lines.find(l => /§FOLD-INCR-W delete-host/.test(l)); if (dl) console.log('  ' + dl); }
     t.assert('P' + i + ' PARITY ' + name, r.ndiff === 0 && r.fids > 0, r.ndiff + ' of ' + r.fids + ' fids differ from the full replay');
-    if (incLine && (kind === 'wall' || kind === 'slab' || kind === 'type') && / touched=0 /.test(incLine)) { console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': the incremental fold touched nothing'); t.assert('I' + i + ' INCR ' + name + ' INCONCLUSIVE (touched=0)', false, incLine.replace(/^.*§FOLD-INCR /, '')); }
+    if (incLine && (kind === 'wall' || kind === 'slab' || kind === 'type' || kind === 'palette') && / touched=0 /.test(incLine)) { console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': the incremental fold touched nothing'); t.assert('I' + i + ' INCR ' + name + ' INCONCLUSIVE (touched=0)', false, incLine.replace(/^.*§FOLD-INCR /, '')); }
     else if (incLine) t.assert('I' + i + ' INCR ' + name, (kind && kind !== 'l' && kind !== 'd') ? / worker=1 /.test(incLine) : true, incLine.replace(/^.*§FOLD-INCR /, ''));
     else console.log('  ⚠ I' + i + ' INCONCLUSIVE ' + name + ': no incremental fold (' + (fb ? fb.replace(/^.*REASON=|^.*reason=/, 'reason=') : 'no line') + ') — P' + i + ' compared full vs full');
     if (kind === 'slide') {

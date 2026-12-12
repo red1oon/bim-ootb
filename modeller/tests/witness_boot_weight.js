@@ -29,7 +29,8 @@ const GROUPS = {
   // §WALL (prompts/SPEC_DESIGNER_PARITY.md §1 / §5 "Lazy"): the Wall tool and the wall footprint owner load on the first Wall click
   // §SLAB/§ROOF (§2, §5 "WallGeom, RoofGeom … one lazy module"): roof_geom.js comes with wall_geom.js; the Slab / Roof tools are the same module
   // + §PARAM (SPEC_DESIGNER_PARITY.md §3): designer_param.js, the dimension edit, on the first edit
-  designer: { files: ['modeller/designer_wall.js', 'modeller/wall_geom.js', 'modeller/roof_geom.js', 'modeller/designer_param.js'] },
+  // + §PALETTE (SPEC_DESIGNER_PARITY.md §5): designer_palette.js, the palette store + panel, comes with the Wall tool (its type list shows the palette's wall types)
+  designer: { files: ['modeller/designer_wall.js', 'modeller/wall_geom.js', 'modeller/roof_geom.js', 'modeller/designer_param.js', 'modeller/designer_palette.js'] },
 };
 const want = (process.env.BW_GROUPS || Object.keys(GROUPS).join(',')).split(',').filter(g => GROUPS[g]);
 const BLDG = process.env.BLDG || 'Duplex';

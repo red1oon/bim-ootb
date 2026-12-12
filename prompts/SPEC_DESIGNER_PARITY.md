@@ -887,6 +887,46 @@ occurrences / 23 layers (apply 55 ms) · Duplex 37 / 190 / 41 (16 ms) · Garage 
 W-DELETE-HOST 8/0 · W-RELOAD-FOLD 6/0 · W-E2E-INSERT-OPENING 7/0 · W-CLIPBOARD 6/0 · W-BOOT-WEIGHT 20/0. `gen_manifest --check` PASS (cache v393),
 `npx eslint` 0 errors on the changed files.
 
+### §5b REFINED 2026-12-13 — the palette store, panel and door-from-type, as built (bim-ootb `feat/palette-store`)
+**Entries (what "a type of your model" is, decided from the data — §5a measured that Revit IFC2X3 writes NO IfcWallType):**
+- **Drawn types** (IfcWallType / IfcSlabType / IfcCoveringType / IfcRoofType): (a) every `element_type_def` row of those classes with ≥ 1
+  occurrence in the model; (b) every NAMED layer set (`element_type.layer_set_name`) that the model's UNTYPED walls / slabs / coverings /
+  roofs use, when all its users map to one class (Duplex: its 15 layer sets are named "Basic Wall:Exterior - …" — the authoring tool's type
+  name). A set used by several classes, or unnamed (`#<id>`), is skipped and counted. Layers + Σ from `material_layers`. A wall type's
+  default height = its walls' common z-extent (≤ 1e-3 m, `element_world_bbox`, else `element_transforms.bbox_z`), "from N walls"; else none.
+  No layer rows → listed greyed `layers-absent` (drawing with it asks for a typed thickness).
+- **Component types** (door / window, IFC2X3 styles included → IfcDoorType / IfcWindowType): the type's first occurrence in the SCENE that
+  Copy into wall accepts (`bonsai_itemdrag.sourceRecord`, today's checks) → the planner's SOURCE record `{params, fillingBox, hostBox,
+  openingBox, cls}` + the registered real mesh (`Library.realGeometryEntry`, copied: never a view of the geometry store). Greyed
+  `entry-no-real-mesh` (no occurrence has one) or `entry-no-opening` (no occurrence has its own tied cut: e.g. an opening baked into its
+  wall). `openingSame / openingOther` count the occurrences whose opening box differs (≤ 1e-3 m).
+- Key = a content hash of `[class, name, layers | realGeomHash]` (so the same type added twice, or from two pages, is ONE entry).
+**Store:** IndexedDB `bimootb-modeller-palette` / `palette` (keyPath `key`). Entries carry what a `GEOM_TYPE` row needs + the mesh, so a
+door places with the source model closed and offline. `§PALETTE-ADD model= entries= new= byClass= greyed= skipped= meshVerts= store= ms=`.
+**First use = one type row in the same gesture.** A wall drawn with a palette type writes `GEOM_TYPE {cls, kind:'drawn', name, params:{layers,
+height?}, source:{model, type_guid?, type_class?, type_name, layer_set?, palette: key}}` LAST in its gesture (§4's rule); a palette door =
+`GEOM_INSERT {typeRef} + GEOM_CUT {through host} + GEOM_LINK + GEOM_TYPE {kind:'component', params:{realGeomHash, ifc_class, bbox, opening}}`,
+ONE gid. Later uses reference the model's row (`modelTypeOf(key)`: the active GEOM_TYPE whose `source.palette` is the key). The door's mesh
+is registered from the entry when the page lacks it and always stored in the op-log's `geom_assets` (§L35), so the model's log is
+self-contained. `§PALETTE-USE` (walls), `§PALETTE-DOOR commit gid= ids= rows= type=new#k|#k entry= from= target= … mesh=… (registered from
+the palette | already registered) ms=`.
+**One planner:** `planInsertWithOpening` takes `ctx.source` (a record) or builds it with `sourceRecord(ctx)` from a scene instance — every
+target rule stays in the one function; the copy's provenance is `palette:<key>` / `palette-opening:<key>`.
+**UI:** toolbar **Palette** (`#b-palette`) → panel `#palette-panel`: "Add this model's types" (`#pal-add`), entries by class. A wall entry →
+the Wall tool with that type chosen; the Wall tool's type list (`#dim-wall-type`) also lists the palette's wall types not yet used in the
+model (`pal:<key>`, "◆ … · palette"). A door / window entry → "click a wall" (Esc cancels). Slab / roof / covering entries are listed; drawing
+WITH them is not built (the Slab / Roof tools have no type list yet — §4 Open), the panel says so.
+**IFC:** the type writer (§4) also writes `IfcDoorType` / `IfcWindowType` (operation / partitioning NOTDEFINED) over their instances; an
+EXTRACTED type keeps its source GlobalId when no element of the file already carries it (`§TYPE-IFC … doorWindowTypes= sourceGuids=`).
+**Lazy:** `designer_palette.js` loads on the Palette click or with the Wall tool (its type list) — the designer group of W-BOOT-WEIGHT.
+**Refusals added:** `no-model` (no opened building), `no-entry`, and every planner refusal of Copy into wall (`target-not-wall`, `off-wall`,
+`overlaps-opening`, …) named as `§PALETTE-REFUSE reason=<kind>`.
+**W-PALETTE PART=page** (`modeller/tests/witness_palette.js`): Q2 (entries per class = the DB's own count by SQL; Σ layers; door meshes =
+the source's vertex count + an opening box), Q4 (Clear → a palette-typed rectangle: 4 walls + 1 type, Σ layers thick, source named; the
+palette door: 4 rows one gid, hole open, mesh = the source's (verts, tris, area, sorted dims), in geom_assets; a 2nd door writes no type row;
+export IfcWallType + IfcDoorType named), Q3 (offline, same profile, the cut checked: the wall type offered and drawn, the door placed with
+its mesh registered from the store, the hole open, 0 failed app requests). Q5 = W-BOOT-WEIGHT designer group + `designer_palette.js`.
+
 ## §6 Film claim list — what the film may say, and what it must NOT
 
 **The chain witness — W-DESIGNER-CHAIN** (`witness_designer_chain.js`). One real-user run, the film's own script, with no
@@ -975,6 +1015,61 @@ A check that judged nothing prints INCONCLUSIVE (= not passed). RED: run on main
 - **§DP-COST (ms, per commit, this rig):** Duplex walls 39 · floor 19 · roof 47 · h=3.2 85 · type edit 92. Hospital walls 380 · floor 55 ·
   roof 204 · h=3.2 112 · type edit 115. F9 quotes these only with the building and the rig named; the film's own numbers come from its
   recording machine (re-run there: `BLDG=Hospital PHASES=A EXPORT=0`).
+
+### §5b RESULT 2026-12-13 — the palette BUILT (feat/palette-store)
+**W-PALETTE PART=page** (Duplex resident; real Open / Palette / Wall / panel / canvas clicks): **main `fa2b37dc`: 0 PASS / 1 FAIL / 1 INCONCLUSIVE**
+(no Palette button; Q3 judged nothing) → **branch: 11 PASS / 0 FAIL**.
+| claim | branch |
+|---|---|
+| Q2a entries per class = the DB's own count (SQL in the witness) | 8 wall types (Duplex's 8 named wall layer sets: Revit IFC2X3 writes no IfcWallType), 5 slab, 1 covering, 1 roof, 6 door, 6 window = the DB |
+| Q2b every layered wall entry's Σ = its material_layers rows | 8 / 8 (e.g. Interior - Plumbing (152mm Stud) 0.184 m, 3 layers, default height 2.9 from 2 walls) |
+| Q2c every placeable door / window entry: the source's vertex count + an opening box | 11 / 11; 1 window greyed `entry-no-opening` (none of its occurrences carries its own opening) |
+| Q4a Clear → a palette-typed rectangle: 4 GEOM_WALL + 1 GEOM_TYPE one gid, each 0.184 m thick, the type names Duplex + the entry | ✅ (§WALL commit 82–93 ms) |
+| Q4b the palette door into a drawn wall: INSERT {typeRef} + CUT + LINK + TYPE, one gid; the hole open | ✅ rot 90 |
+| Q4c the placed door's mesh = the source's (166 verts, 68 tris, area 5.40047 vs 5.400462, dims 0.174 × 0.914 × 2.108), in geom_assets | ✅ |
+| Q4d a 2nd door of that type: INSERT + CUT + LINK, no 2nd type row, same typeRef | ✅ |
+| Q4e export: IfcWallType + IfcDoorType named as the palette types, 2 IfcRelDefinesByType, 2 IfcDoor | ✅ |
+| Q3a–c OFFLINE (same profile, cut checked: origin / outside host / OCI blocked): the type offered and drawn 0.184 thick; the door placed with its mesh "registered from the palette"; 0 failed app requests, 0 page errors | ✅ ✅ ✅ |
+**Defect found and fixed on the way (measured, not guessed):** the first panel position (`right:12px`) lay over the toolbar's right-edge pill column
+(`layoutRail`: 18 pills up the right edge at 1280 × 860), so a click meant for the Wall tool's mode pill landed on a palette row (it picked
+"Foundation - Concrete (417mm)" and turned the Wall tool on) and chain phase B threw "Node is not clickable" on `#b-wallmode`. The panel now sits
+at `right:70px` (the Open / Export menus' rule); the same witness with REAL clicks: 11 / 0. A second fix in the same pass: arming a palette door
+turns the Wall tool off (one mode at a time: its capture-phase pointerdown took the wall click).
+**W-FOLD-INCR-PARITY** + 3 `palette` steps (a palette door type into the typed wall: TYPE + INSERT + CUT + LINK one gesture, its undo, its redo):
+Duplex **115 / 0** (was 109), SampleCastle **115 / 0** — each step 0 fids differ from the cold replay, incremental on the worker path (touched=1).
+**Cost** (`§DP-COST`, headless swiftshader): a palette door 23 ms on Duplex (196 elements), 37 ms offline in an empty model; a palette-typed wall
+rectangle 107 ms / 238 ms (the first commit of an offline page starts the occt worker). `§PALETTE-ADD` on Duplex: 27 entries, 2,534 mesh vertices
+stored, 169–175 ms.
+**Re-run set (this branch, scratch fleet):** W-BOOT-WEIGHT **22 / 0** (the designer group + `designer_palette.js`: absent at open and after Duplex,
+each of the 5 files fetched once on the Wall click, one "loaded on first use" line each) · W-FOLD-INCR-PARITY 115 / 0 · 115 / 0 · W-LINK-RIDE 8 / 0 ·
+W-LINK-ROWS 13 / 0 · W-DELETE-HOST 8 / 0 · W-RELOAD-FOLD 6 / 0 · W-E2E-INSERT-OPENING 7 / 0 · W-CLIPBOARD 6 / 0 · W-INSERT-OPENING (node, the
+planner refactor) 5 / 0 · W-WALL-DRAW 23 / 0 · W-TYPE-EDIT 60 / 0 · W-CLASSED-OPS 21 / 0. `gen_manifest --check` PASS (cache v396); `npx eslint viewer
+modeller` 0 errors; help index rebuilt (`pill/b-palette`, 18 locales).
+**Not built (said):** drawing a slab / roof / covering WITH a palette type (the Slab / Roof tools have no type list, §4 Open — the panel says so);
+placing a door / window type FREE (not into a wall); a door from a raw-IFC-opened model whose openings are baked into its walls (`entry-no-opening`).
+
+### §6a PART II — W-DESIGNER-CHAIN PART=2: the palette joins the chain (spec 2026-12-13, before the run)
+**Issue:** *"Part II's sentences — F7 'the types come from your own models' and F2 'a door of a chosen type' — must be proven in the same ONE run
+as the rest, on a model the palette was filled from, and offline"*. W-PALETTE proves each gesture alone; the chain proves them together.
+**The run (`PART=2`, the same file as Part I, `designerSteps(…, pal)`):** Phase A, online, Duplex: `§DP-PALETTE` Palette ▸ Add types → the wall type
+W (rule: a non-greyed layered wall type, one with a common height first, then most layers, then by name) and the door type D (the first placeable
+door type by name) — chosen by rule, never by name; `§DP-NEW` Clear (a new empty model); then §6 steps 2–8: `§DP-WALLS` a rectangle WITH W
+(4 GEOM_WALL + 1 GEOM_TYPE naming the source model, each wall Σ layers thick; F1, F7), `§DP-DOOR` D into the south wall (TYPE + INSERT + CUT +
+LINK one gid, the hole open; F2), `§DP-FLOOR` (a − t)(b − t) with t = W's Σ, `§DP-ROOF`, `§DP-PARAM` h = 3.2, `§DP-TYPE` layer1 + 0.05 (all 4 walls
+t + 0.05), `§DP-UNDO`, `§DP-DELETE` (the wall and its palette door, one undo), `§DP-SIGNED`, `§DP-EXPORT` (IfcWallType W with its 4 walls and
+layers, IfcDoorType D with its 1 door — IfcOpenShell `ifc_types.py`, 0 statements on ours; a fresh page re-opens the file: walls, floor, roof,
+the door and its IfcDoorType back). Phase B: the online visit opens Duplex and adds its types; OFFLINE (the W-DXF-AIRGAP cut, checked) the
+palette is still there and the same steps run in an empty model, door included (F8). RED: main has no Palette button → §DP-PALETTE fails.
+**RESULT 2026-12-13 (branch feat/palette-store; headless software GL, local): Duplex, phases A + B: 27 PASS / 0 FAIL** (A 15 / 0, B 12 / 0).
+W = "Basic Wall:Interior - Plumbing (152mm Stud)" (3 layers, Σ 0.184 m, default height 2.9 m from 2 walls), D = "0762 x 2032mm" (IfcDoorStyle in the
+source, 166-vertex mesh). A: Add types 27 entries · walls 4 + type one gid, 0.184 thick, source Duplex · palette door TYPE + INSERT + CUT + LINK, hole
+open · floor (a − 0.184)(b − 0.184) ≤1e-9 · hip roof · h = 3.2 top 3.2, hole open · layer1 = 0.066 → 4 × 0.234 · undo 0.184 / redo 0.234 · delete
+"wall + 1 door" + undo · verify ok · export: IfcWallType W with 4 walls, layers [0.066, 0.152, 0.016], IfcDoorType D over its 1 door with the
+SOURCE type's GlobalId (IfcOpenShell, 0 statements on ours) · a fresh page re-opens it: 4 walls, floor, roof, 1 door of IfcDoorType D (our own
+extractor's element_type_def). B offline: the palette still in IndexedDB; every step again, door included; IFC export with IfcDoorType; 0 failed
+app requests, 0 page errors. **RED on main `fa2b37dc`: 0 / 1** (no `#b-palette`). §DP-COST (ms): Duplex walls 107 · palette door 23 · floor 12 ·
+roof 29 · h=3.2 80 · type edit 74; offline empty model 238 · 37 · 15 · 40 · 78 · 71.
+**F7 / F2 now provable as typed:** F7 = W-PALETTE Q1–Q2 + this run's §DP-PALETTE / WALLS / EXPORT; F2 = W-PALETTE Q4 + this run's §DP-DOOR.
 
 ## §7 Order, sizes, parallel lanes
 | step | section | size | depends on | can run in parallel with |

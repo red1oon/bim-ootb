@@ -19,8 +19,14 @@
  * Phase B, OFFLINE (the W-DXF-AIRGAP cut, checked), an empty model: walls + floor + roof + h=3.2 + Edit type + undo/redo + IFC export
  *   §DP-OFFLINE  each commits, no failed request for an app file
  *   §DP-COST     each commit's wall time from the app's own commit line (recorded, never asserted)
+ * PART=2 (prompts/SPEC_DESIGNER_PARITY.md §6 steps 1–9 with F7 + F2-as-typed, §6a PART II): the palette joins the chain —
+ *   §DP-PALETTE  Duplex opened, Palette ▸ "Add this model's types": its wall types (layer sets) and door types (real meshes) are entries (F7)
+ *   then Clear (a NEW EMPTY model) and the same steps, but the walls are drawn WITH a palette wall type (its GEOM_TYPE names the source model,
+ *   each wall Σ layers thick) and the door is a palette door type placed into a wall (TYPE + INSERT + CUT + LINK, one gid; F2 "a door of a
+ *   chosen type"); the type edit is layer1 + 0.05 on that type; the export carries the palette IfcWallType (its layers) + IfcDoorType (its door).
+ *   Phase B: the online visit opens Duplex and adds its types; offline, an empty model, the same palette steps (door included).
  * EXPORT=0 skips the export + re-open (logged, not judged): Hospital's IFC is 752 MB (11.75 M vertices as triangles), so F11 is proven on Duplex.
- * usage: [BLDG=Duplex|Hospital] [PHASES=A,B] [EXPORT=0] flock <lock> timeout 2400 node modeller/tests/witness_designer_chain.js > log 2>&1
+ * usage: [PART=1|2] [BLDG=Duplex|Hospital] [PHASES=A,B] [EXPORT=0] flock <lock> timeout 2400 node modeller/tests/witness_designer_chain.js > log 2>&1
  */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), cp = require('child_process');
@@ -28,10 +34,11 @@ const { runE2E } = require('./e2e_harness');
 const puppeteer = require(path.join(os.homedir(), 'bim-compiler', 'node_modules', 'puppeteer'));
 const initSqlJs = require(path.join(os.homedir(), 'bim-compiler', 'node_modules', 'sql.js'));
 const ROOT = path.join(__dirname, '..', '..'), OUT = path.join(os.homedir(), '.cache', 'author_feas', 'designer', 'chain');
-const BLDG = process.env.BLDG || 'Duplex', PHASES = (process.env.PHASES || 'A,B').split(',');
+const BLDG = process.env.BLDG || 'Duplex', PHASES = (process.env.PHASES || 'A,B').split(','), PART = process.env.PART || '1';
 const T6 = 1e-6, sleep = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(OUT, { recursive: true });
 const COST = [];
+let A_PAL = null;   // PART=2: the palette types phase A chose
 
 // ── the chain's gestures, on any page (online harness page or the offline page): c = {pg, slog, assert, inc, tag} ──
 function chainOps(c) {
@@ -43,7 +50,9 @@ function chainOps(c) {
   const click = async (x, y, z) => { const p = await pg.evaluate((a, b, d) => window.__dc.px(a, b, d), x, y, z || 0); await pg.mouse.move(p[0], p[1]); await sleep(50); await pg.mouse.down(); await sleep(30); await pg.mouse.up(); await sleep(250); };
   const clickSel = async (sel) => { await pg.click(sel); await sleep(200); };
   const DW = () => pg.evaluate(() => window.DesignerWall ? { active: window.DesignerWall.active, tool: window.DesignerWall.tool, mode: window.DesignerWall.mode, kind: window.DesignerWall.kind } : null);
-  const toolOn = async (tool) => { const s = await DW(); if (!(s && s.active && s.tool === tool)) { const m = c.slog.length; await clickSel('#b-' + tool); await waitLine(/§(WALL|SLAB|ROOF) tool on/, m, 60000); } };
+  const toolOn = async (tool) => { const s = await DW(); if (!(s && s.active && s.tool === tool)) { const m = c.slog.length; await clickSel('#b-' + tool); const l = await waitLine(/§(WALL|SLAB|ROOF) tool on/, m, 60000);
+    const s2 = await DW(); if (!(s2 && s2.active && s2.tool === tool)) console.log('§DP-DIAG toolOn ' + tool + ' line=' + JSON.stringify(l) + ' state=' + JSON.stringify(s2) + ' at=' + await pg.evaluate(t => { const b = document.getElementById('b-' + t), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return JSON.stringify({ btn: [Math.round(r.left), Math.round(r.top), Math.round(r.width)], hit: e ? (e.id || e.className || e.tagName) : null, palette: !!(window.DesignerPalette && window.DesignerPalette.open), placing: !!(window.DesignerPalette && window.DesignerPalette.placing) }); }, tool) + ' lines=' + JSON.stringify(c.slog.slice(m).slice(-5).map(x => x.slice(0, 100)))); } };
   const toolOff = async () => { const s = await DW(); if (s && s.active) { await clickSel('#b-' + s.tool); await sleep(200); } };
   const setMode = async (m) => { for (let i = 0; i < 6 && (await DW()).mode !== m; i++) { await clickSel('#b-wallmode'); await sleep(120); } };
   const setKind = async (k) => { for (let i = 0; i < 4 && (await DW()).kind !== k; i++) { await clickSel('#b-slabkind'); await sleep(120); } };
@@ -63,9 +72,9 @@ async function installHelpers(pg) {
     window.__dc = {
       plan(cx, cy, h) { const cam = window.A.camera, ctl = window.A.controls; cam.up.set(0, 1, 0); cam.position.set(cx, cy, h); ctl.target.set(cx, cy, 0); ctl.update(); cam.updateMatrixWorld(true); if (window.A.requestRender) window.A.requestRender(); },
       px(x, y, z) { const v = new window.THREE.Vector3(x, y, z || 0).project(window.A.camera), r = window.A.renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
-      len() { return window.Bonsai.oplog._allGeom().length; },
-      active() { return window.Bonsai.oplog._geomOps().length; },
-      rows(n) { const O = window.Bonsai.oplog, gidOf = new Map(O._allGeom().map(o => [o.id, o.gid])); return O._allGeom().slice(n).map(o => ({ id: o.id, op_type: o.op_type, gid: gidOf.get(o.id), undone: !!o.undone, p: o.p || o.parameters })); },
+      len() { const O = window.Bonsai.oplog; return O.db ? O._allGeom().length : 0; },   // after Clear (PART=2) the op-log has no DB until the next commit
+      active() { const O = window.Bonsai.oplog; return O.db ? O._geomOps().length : 0; },
+      rows(n) { const O = window.Bonsai.oplog; if (!O.db) return []; const gidOf = new Map(O._allGeom().map(o => [o.id, o.gid])); return O._allGeom().slice(n).map(o => ({ id: o.id, op_type: o.op_type, gid: gidOf.get(o.id), undone: !!o.undone, p: o.p || o.parameters })); },
       mesh(f) { return window.Bonsai.group().children.find(o => o.isMesh && o.userData.featureId === f) || null; },
       box(f) { const m = this.mesh(f); if (!m) return null; const b = new window.THREE.Box3().setFromObject(m); return [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z]; },
       thin(f) { const b = this.box(f); return b ? Math.min(b[3] - b[0], b[4] - b[1]) : null; },
@@ -80,13 +89,18 @@ async function installHelpers(pg) {
 }
 
 // the Designer steps (walls, door?, floor, roof, param, type, undo/redo, delete?) at plan rectangle [X0,Y0]–[X1,Y1]; door = a model door fid or null
-async function designerSteps(c, X0, Y0, X1, Y1, door) {
+async function designerSteps(c, X0, Y0, X1, Y1, door, pal) {
   const pg = c.pg, H = chainOps(c), CX = (X0 + X1) / 2, CY = (Y0 + Y1) / 2, P = c.tag, R = {};
+  // PART=2: the palette wall type W (its Σ layers = T0) and door type D; PART=1: a new typed type "Ext 250" (0.1, 0.05, 0.1)
+  const T0 = pal ? pal.W.t : 0.25, L0 = pal ? pal.W.layers.map(l => l.thickness) : [0.1, 0.05, 0.1], T1 = +(T0 + 0.05).toFixed(9), L1 = [+(L0[0] + 0.05).toFixed(9)].concat(L0.slice(1));
+  R.T0 = T0; R.T1 = T1; R.L1 = L1;
   // §DP-WALLS
   await H.toolOn('wall'); await H.setMode('rect');
-  await pg.waitForFunction(() => { const e = document.getElementById('dim-wall-type'); return e && Array.from(e.options).some(o => o.value === 'new'); }, { timeout: 60000 }).catch(() => {});
-  await pg.select('#dim-wall-type', 'new'); await sleep(150);
-  await H.typeIn('#dim-wall-tname', 'Ext 250'); await H.typeIn('#dim-wall-layers', '0.1, 0.05, 0.1'); await H.typeIn('#dim-wall-h', '3');
+  const opt = pal ? 'pal:' + pal.W.key : 'new';
+  await pg.waitForFunction(v => { const e = document.getElementById('dim-wall-type'); return e && Array.from(e.options).some(o => o.value === v); }, { timeout: 60000 }, opt).catch(() => {});
+  await pg.select('#dim-wall-type', opt); await sleep(150);
+  if (!pal) { await H.typeIn('#dim-wall-tname', 'Ext 250'); await H.typeIn('#dim-wall-layers', '0.1, 0.05, 0.1'); await H.typeIn('#dim-wall-h', '3'); }
+  else if (!(pal.W.h > 0)) await H.typeIn('#dim-wall-h', '3');   // the palette type states no common height: the tool asks for one (typed, never guessed)
   await pg.evaluate((x, y) => window.__dc.plan(x, y, 22), CX, CY);
   let n0 = await pg.evaluate(() => window.__dc.len()), m = c.slog.length;
   await H.click(X0, Y0); await H.click(X1, Y1);
@@ -94,16 +108,39 @@ async function designerSteps(c, X0, Y0, X1, Y1, door) {
   await pg.select('#dim-wall-type', ''); await H.toolOff();
   let rows = await pg.evaluate(n => window.__dc.rows(n), n0);
   const walls = rows.filter(r => r.op_type === 'GEOM_WALL'), ty = rows.find(r => r.op_type === 'GEOM_TYPE');
-  console.log('§DP-WALLS ' + P + ' ' + (wl || '(no line)').slice(0, 170) + ' rows=' + JSON.stringify(rows.map(r => r.op_type)) + ' gids=' + new Set(rows.map(r => r.gid)).size);
-  c.assert(P + ' WALLS a new type + a closed rectangle = 4 GEOM_WALL + 1 GEOM_TYPE in ONE gesture (F1, F6)', walls.length === 4 && !!ty && new Set(rows.map(r => r.gid)).size === 1, rows.length + ' rows');
+  console.log('§DP-WALLS ' + P + ' ' + (wl || '(no line)').slice(0, 170) + ' rows=' + JSON.stringify(rows.map(r => r.op_type)) + ' gids=' + new Set(rows.map(r => r.gid)).size + (pal ? ' ' + (c.slog.slice(m).find(l => /^§PALETTE-USE /.test(l)) || '(no §PALETTE-USE line)') : ''));
+  if (!pal) c.assert(P + ' WALLS a new type + a closed rectangle = 4 GEOM_WALL + 1 GEOM_TYPE in ONE gesture (F1, F6)', walls.length === 4 && !!ty && new Set(rows.map(r => r.gid)).size === 1, rows.length + ' rows');
+  else { const t0 = walls.length === 4 ? await pg.evaluate(ids => ids.map(f => window.__dc.thin(f)), walls.map(w => w.id)) : [];
+    c.assert(P + ' WALLS the palette wall type "' + pal.W.name + '" + a closed rectangle = 4 GEOM_WALL + 1 GEOM_TYPE in ONE gesture; the type row names the source model; each wall Σ layers = ' + T0 + ' m thick (≤1e-5) (F1, F7)',
+      walls.length === 4 && !!ty && new Set(rows.map(r => r.gid)).size === 1 && ty.p.source && ty.p.source.model === pal.model && ty.p.source.palette === pal.W.key && t0.every(v => Math.abs(v - T0) <= 1e-5),
+      rows.length + ' rows; source=' + JSON.stringify(ty && ty.p.source) + ' thin=' + JSON.stringify(t0.map(v => v && +v.toFixed(6)))); }
   H.cost('walls', wl);
   if (walls.length !== 4 || !ty) { c.inc(P + ' REST', 'the walls did not commit'); return R; }
   // the south wall = the one whose axis runs along y = Y0
   const south = walls.find(w => w.p.axis.line.every(q => Math.abs(q[1] - Y0) < 0.5)) || walls[0];
   R.walls = walls.map(w => w.id); R.south = south.id; R.type = ty.id;
   let hole = null;
+  // §DP-DOOR (PART=2): the palette door type, a click on the south wall (F2 "a door of a chosen type")
+  if (pal && pal.D) {
+    const open = await pg.evaluate(() => !!(window.DesignerPalette && window.DesignerPalette.open));
+    if (!open) { m = c.slog.length; await H.clickSel('#b-palette'); await H.waitLine(/^§PALETTE panel open/, m, 60000); }
+    m = c.slog.length; await pg.evaluate(k => document.querySelector('#palette-panel .pal-row[data-key="' + k + '"]').scrollIntoView({ block: 'center' }), pal.D.key); await sleep(150); await H.clickSel('#palette-panel .pal-row[data-key="' + pal.D.key + '"]'); await H.waitLine(/^§PALETTE placing armed/, m, 10000);
+    await pg.evaluate((x, y) => window.__dc.plan(x, y, 14), CX, Y0);
+    n0 = await pg.evaluate(() => window.__dc.len()); m = c.slog.length; await H.click(CX, Y0, 3);
+    const dl = await H.waitLine(/^§PALETTE-DOOR commit |^§PALETTE-REFUSE /, m, 30000); if (dl && / commit /.test(dl)) await H.settle(m);
+    await H.clickSel('#b-palette'); await sleep(200);   // the panel closed: the canvas is the user's again
+    rows = await pg.evaluate(n => window.__dc.rows(n), n0);
+    const cut = rows.find(r => r.op_type === 'GEOM_CUT'), ins = rows.find(r => r.op_type === 'GEOM_INSERT'), dty = rows.find(r => r.op_type === 'GEOM_TYPE');
+    if (cut) { const v = cut.p.void; hole = [(v.c1[0] + v.c2[0]) / 2, (v.c1[1] + v.c2[1]) / 2, (v.c1[2] + v.c2[2]) / 2]; R.door = ins && ins.id; }
+    const open2 = hole ? await pg.evaluate((f, h) => window.__dc.solidAt(f, h[0], h[1], h[2]), south.id, hole) : null;
+    console.log('§DP-DOOR ' + P + ' palette entry=' + pal.D.key + ' "' + pal.D.name + '" ' + (dl || '(no line)').slice(0, 200) + ' rows=' + JSON.stringify(rows.map(r => r.op_type)) + ' holeSolid=' + open2);
+    c.assert(P + ' DOOR the palette door type "' + pal.D.name + '" into the south wall = GEOM_TYPE + GEOM_INSERT {typeRef} + GEOM_CUT + GEOM_LINK in ONE gesture; a ray through the hole misses the wall (F2, F7)',
+      JSON.stringify(rows.map(r => r.op_type).sort()) === JSON.stringify(['GEOM_CUT', 'GEOM_INSERT', 'GEOM_LINK', 'GEOM_TYPE']) && new Set(rows.map(r => r.gid)).size === 1 && !!ins && !!dty && String(ins.p.typeRef) === String(dty.id) && dty.p.source && dty.p.source.model === pal.model && open2 === false,
+      'rows=' + rows.length + ' holeSolid=' + open2);
+    H.cost('palette-door', dl);
+  }
   // §DP-DOOR
-  if (door != null) {
+  if (door != null && !pal) {
     await H.select(door);
     const en = await pg.evaluate(() => !(document.getElementById('b-insopen') || {}).disabled);
     await H.clickSel('#b-insopen'); await sleep(300);
@@ -134,10 +171,10 @@ async function designerSteps(c, X0, Y0, X1, Y1, door) {
   rows = await pg.evaluate(n => window.__dc.rows(n), n0);
   // a × b from the walls' own rows (a click lands ~1e-7 m off the grid; the face lines follow the rows exactly — W-CLASSED-OPS C6's rule)
   const ax = walls.flatMap(w => w.p.axis.line), A = Math.max(...ax.map(q => q[0])) - Math.min(...ax.map(q => q[0])), B = Math.max(...ax.map(q => q[1])) - Math.min(...ax.map(q => q[1]));
-  const fr = rows.find(r => r.op_type === 'GEOM_SLAB'), want = (A - 0.25) * (B - 0.25);
+  const fr = rows.find(r => r.op_type === 'GEOM_SLAB'), want = (A - T0) * (B - T0);
   const fa = fr ? await pg.evaluate(p => window.__dc.area(p), fr.p.boundary.points) : null;
   console.log('§DP-FLOOR ' + P + ' ' + (fl || '(no line)').slice(0, 160) + ' area=' + fa + ' want (a−t)(b−t)=' + want);
-  c.assert(P + ' FLOOR Pick walls on the typed walls = 1 GEOM_SLAB FLOOR, area (a−0.25)(b−0.25), a × b from the rows (≤1e-9) (F3)', !!fr && rows.length === 1 && fr.p.ifc_class === 'IfcSlab' && fr.p.kind === 'floor' && Math.abs(fa - want) <= 1e-9, 'area=' + fa + ' (' + (fl || '').slice(0, 80) + ')');
+  c.assert(P + ' FLOOR Pick walls on the typed walls = 1 GEOM_SLAB FLOOR, area (a−' + T0 + ')(b−' + T0 + '), a × b from the rows (≤1e-9) (F3)', !!fr && rows.length === 1 && fr.p.ifc_class === 'IfcSlab' && fr.p.kind === 'floor' && Math.abs(fa - want) <= 1e-9, 'area=' + fa + ' (' + (fl || '').slice(0, 80) + ')');
   H.cost('floor', fl); R.floor = fr && fr.id;
   // §DP-ROOF
   await H.toolOn('roof'); await H.setMode('pick'); await H.typeIn('#dim-roof-t', '0.2'); await H.typeIn('#dim-roof-pitch', '30'); await H.typeIn('#dim-roof-oh', '0.3'); await H.typeIn('#dim-roof-z', '3');
@@ -164,20 +201,20 @@ async function designerSteps(c, X0, Y0, X1, Y1, door) {
   // §DP-TYPE
   await H.select(walls[1].id);
   n0 = await pg.evaluate(() => window.__dc.len()); m = c.slog.length;
-  await H.typeIn('#dim-type', ''); await pg.click('#dim-type'); await pg.keyboard.type('layer1=0.15'); await pg.keyboard.press('Enter');
+  await H.typeIn('#dim-type', ''); await pg.click('#dim-type'); await pg.keyboard.type('layer1=' + L1[0]); await pg.keyboard.press('Enter');
   const tl = await H.waitLine(/^§TYPE-EDIT |^§TYPE-REFUSE /, m, 60000); if (tl && /^§TYPE-EDIT /.test(tl)) await H.settle(m); await H.blur(); await pg.keyboard.press('Escape');
   rows = await pg.evaluate(n => window.__dc.rows(n), n0);
   const th = async () => pg.evaluate(ids => ids.map(f => window.__dc.thin(f)), walls.map(w => w.id));
   const t1 = await th(), ho2 = await holeOpen();
   console.log('§DP-TYPE ' + P + ' ' + (tl || '(no line)').slice(0, 150) + ' thickness=' + JSON.stringify(t1.map(v => v && +v.toFixed(6))) + ' holeOpen=' + ho2);
-  c.assert(P + ' TYPE layer1=0.15 = 1 GEOM_TYPE_OVERRIDE and all 4 walls 0.30 thick (≤1e-5)' + (hole ? ', the hole still open' : '') + ' (F6)', rows.length === 1 && rows[0].op_type === 'GEOM_TYPE_OVERRIDE' && t1.every(v => Math.abs(v - 0.30) <= 1e-5) && ho2 !== false, JSON.stringify(t1));
+  c.assert(P + ' TYPE layer1=' + L1[0] + ' = 1 GEOM_TYPE_OVERRIDE and all 4 walls ' + T1 + ' thick (≤1e-5)' + (hole ? ', the hole still open' : '') + ' (F6)', rows.length === 1 && rows[0].op_type === 'GEOM_TYPE_OVERRIDE' && t1.every(v => Math.abs(v - T1) <= 1e-5) && ho2 !== false, JSON.stringify(t1));
   H.cost('type', tl);
   // §DP-UNDO
   await H.key('KeyZ'); const t2 = await th(); await H.key('KeyY'); const t3 = await th();
   console.log('§DP-UNDO ' + P + ' undo ' + JSON.stringify(t2.map(v => v && +v.toFixed(6))) + ' redo ' + JSON.stringify(t3.map(v => v && +v.toFixed(6))));
-  c.assert(P + ' UNDO Ctrl+Z → the 4 walls back to 0.25; Ctrl+Y → 0.30 (≤1e-5) (F6 "one undo")', t2.every(v => Math.abs(v - 0.25) <= 1e-5) && t3.every(v => Math.abs(v - 0.30) <= 1e-5), JSON.stringify([t2, t3]));
+  c.assert(P + ' UNDO Ctrl+Z → the 4 walls back to ' + T0 + '; Ctrl+Y → ' + T1 + ' (≤1e-5) (F6 "one undo")', t2.every(v => Math.abs(v - T0) <= 1e-5) && t3.every(v => Math.abs(v - T1) <= 1e-5), JSON.stringify([t2, t3]));
   // §DP-DELETE (needs the door)
-  if (door != null && R.door != null) {
+  if ((door != null || (pal && pal.D)) && R.door != null) {
     await H.select(south.id);
     const a0 = await pg.evaluate(() => window.__dc.active()); m = c.slog.length;
     await H.clickSel('#b-del'); await H.settle(m, 60000);
@@ -193,6 +230,22 @@ async function designerSteps(c, X0, Y0, X1, Y1, door) {
   console.log('§DP-SIGNED ' + P + ' verify=' + v.r + ' rows=' + v.len);
   c.assert(P + ' SIGNED the whole op-log verifies after the chain (F10)', v.ok, v.r);
   return R;
+}
+
+// PART=2: Palette ▸ "Add this model's types" on the open model, then the wall type W (layered; with a common height first, most layers) and the door type D
+// the chain draws with — chosen by rule from the entries, never by name
+async function addTypes(pg, slog, tag) {
+  const wl = async (re, mark, ms) => { const t0 = Date.now(); while (Date.now() - t0 < (ms || 30000)) { const l = slog.slice(mark).find(x => re.test(x)); if (l) return l; await sleep(150); } return null; };
+  let m = slog.length; await pg.click('#b-palette'); await wl(/^§PALETTE panel open/, m, 60000);
+  m = slog.length; await pg.click('#pal-add'); const al = await wl(/^§PALETTE-ADD |^§PALETTE-REFUSE/, m, 60000);
+  await pg.click('#b-palette'); await sleep(200);
+  const E = await pg.evaluate(() => { const model = window.__dwName; return { model, all: window.DesignerPalette.cached().filter(e => e.source && e.source.model === model).map(e => ({ key: e.key, cls: e.cls, name: e.name, greyed: e.greyed || null,
+    t: e.params && e.params.thickness, layers: e.params && e.params.layers, h: e.params && e.params.height, verts: e.mesh ? e.mesh.v.length / 3 : 0, opening: e.params && e.params.opening })) }; });
+  const by = {}; E.all.forEach(e => { by[e.cls] = (by[e.cls] || 0) + 1; });
+  const W = E.all.filter(e => e.cls === 'IfcWallType' && e.layers && !e.greyed).sort((a, b) => ((b.h > 0) - (a.h > 0)) || b.layers.length - a.layers.length || (a.name < b.name ? -1 : 1))[0] || null;
+  const D = E.all.filter(e => e.cls === 'IfcDoorType' && !e.greyed).sort((a, b) => (a.name < b.name ? -1 : 1))[0] || null;
+  console.log('§DP-PALETTE ' + tag + ' ' + (al || '(no add line)').slice(0, 220) + ' byClass=' + JSON.stringify(by) + ' W=' + (W && JSON.stringify({ name: W.name, t: W.t, layers: W.layers.length, h: W.h })) + ' D=' + (D && JSON.stringify({ name: D.name, opening: D.opening, verts: D.verts })));
+  return { model: E.model, by, W, D, line: al };
 }
 
 async function exportIfc(pg, name) {
@@ -222,8 +275,22 @@ async function exportIfc(pg, name) {
         const c = ops.find(o => o.op_type === 'GEOM_CUT' && o.parameters && o.parameters.slide && cls[o.parameters.slide.fillingFid] === 'IfcDoor'); return c ? c.parameters.slide.fillingFid : null; });
       console.log('§DP-SETUP A bldg=' + BLDG + ' elements=' + elements + ' clear ground ' + gx + ',' + gy + ' model door=' + door);
       const c = { pg, slog: t.slog, assert: t.assert.bind(t), inc: (n, w) => { console.log('§DP INCONCLUSIVE ' + n + ' — ' + w); t.assert(n + ' INCONCLUSIVE', false, w); }, tag: 'A', bldg: BLDG, elements };
-      if (door == null) c.inc('A DOOR', 'no door with its own authored opening in ' + BLDG + ' (Copy into wall needs one; the door, delete and hole steps are proven on Duplex)');
-      const R = await designerSteps(c, gx + 1, gy + 1, gx + 9, gy + 7, door);
+      let R, pal = null;
+      if (PART === '2') {
+        // §6 step 1: "Open the user's IFC, then Add types" (F7)
+        pal = await addTypes(pg, t.slog, 'A');
+        t.assert('A PALETTE Add types: the model\'s wall types (layer sets, Σ layers) and door types (real mesh + opening) are palette entries (F7)', !!pal.W && !!pal.D && pal.D.verts > 0 && pal.D.opening && pal.D.opening[0] > 0,
+          'byClass=' + JSON.stringify(pal.by) + ' W=' + (pal.W && pal.W.name) + ' D=' + (pal.D && pal.D.name));
+        A_PAL = pal;
+        if (!pal.W || !pal.D) { c.inc('A PART=2', 'no layered wall type or no placeable door type in ' + BLDG); return; }
+        // §6 step 2: a new empty model (Clear)
+        const m0 = t.slog.length; await pg.click('#b-clear'); await sleep(1500);
+        console.log('§DP-NEW A Clear → meshes=' + await pg.evaluate(() => window.Bonsai.group().children.filter(o => o.isMesh).length) + ' rows=' + await pg.evaluate(() => window.__dc.active()) + ' (' + (t.slog.slice(m0).find(l => /cleared|§/.test(l)) || '').slice(0, 60) + ')');
+        R = await designerSteps(c, 0, 0, 8, 6, null, pal);
+      } else {
+        if (door == null) c.inc('A DOOR', 'no door with its own authored opening in ' + BLDG + ' (Copy into wall needs one; the door, delete and hole steps are proven on Duplex)');
+        R = await designerSteps(c, gx + 1, gy + 1, gx + 9, gy + 7, door);
+      }
       // §DP-EXPORT (EXPORT=0 skips it, said in the log: Hospital's IFC is 752 MB — the export claim is proven on Duplex)
       if (process.env.EXPORT === '0') { console.log('§DP-EXPORT A skipped (EXPORT=0) on ' + BLDG + ' — not judged here'); return; }
       const { f, bytes } = await exportIfc(pg, 'chain_A_' + BLDG + '.ifc');
@@ -232,11 +299,14 @@ async function exportIfc(pg, name) {
       const flo = R.floor != null ? has(new RegExp("IFCSLAB\\([^;]*'Floor " + R.floor + "'[^;]*\\.FLOOR\\.", 'g')) : 0, rof = R.roof != null ? has(new RegExp("IFCROOF\\([^;]*'Roof " + R.roof + "'[^;]*\\.HIP_ROOF\\.", 'g')) : 0;
       const py = cp.spawnSync(require('./pyenv.js'), [path.join(__dirname, 'ifc_types.py'), f], { encoding: 'utf8' });
       let j = null; try { j = JSON.parse((py.stdout || '').trim().split('\n').pop()); } catch (e) { j = { error: (py.stderr || '').slice(0, 200) }; }
-      const T = j && j.wallTypes ? j.wallTypes.find(x => x.name === 'Ext 250') : null;
+      const TN = PART === '2' ? pal.W.name : 'Ext 250', T = j && j.wallTypes ? j.wallTypes.find(x => x.name === TN) : null;
+      const DT = PART === '2' && j && j.doorTypes ? j.doorTypes.find(x => x.name === pal.D.name) : null;
       console.log('§DP-EXPORT A file=' + f + ' bytes=' + bytes.length + ' floor=' + flo + ' roof=' + rof + ' ifcopenshell type=' + JSON.stringify(T) + ' statementsOurs=' + (j && j.statementsOurs) + (j && j.error ? ' error=' + j.error : ''));
-      const lay = T && T.layers ? T.layers.map(l => +(+l[1]).toFixed(6)) : null;
-      t.assert('A EXPORT IfcWallType "Ext 250" with its 4 walls and layers [0.15, 0.05, 0.1] (IfcOpenShell, 0 statements on what we wrote); the floor IfcSlab FLOOR and the roof IfcRoof HIP_ROOF in the file (F3, F11)',
-        !!T && (T.walls || []).length === 4 && JSON.stringify(lay) === JSON.stringify([0.15, 0.05, 0.1]) && j.statementsOurs === 0 && flo === 1 && rof === 1, 'type=' + JSON.stringify(T && { walls: (T.walls || []).length, lay }) + ' floor=' + flo + ' roof=' + rof + ' stmts=' + (j && j.statementsOurs));
+      const lay = T && T.layers ? T.layers.map(l => +(+l[1]).toFixed(6)) : null, wantLay = R.L1.map(v => +v.toFixed(6));
+      if (PART === '2') { console.log('§DP-EXPORT A doorType=' + JSON.stringify(DT));
+        t.assert('A EXPORT the palette door type leaves as IfcDoorType "' + pal.D.name + '" related to its 1 door (IfcOpenShell) (F2, F7, F11)', !!DT && DT.cls === 'IfcDoorType' && DT.n === 1 && JSON.stringify(DT.occClasses) === '["IfcDoor"]', JSON.stringify(DT)); }
+      t.assert('A EXPORT IfcWallType "' + TN + '" with its 4 walls and layers ' + JSON.stringify(wantLay) + ' (IfcOpenShell, 0 statements on what we wrote); the floor IfcSlab FLOOR and the roof IfcRoof HIP_ROOF in the file (F3, F11)',
+        !!T && (T.walls || []).length === 4 && JSON.stringify(lay) === JSON.stringify(wantLay) && j.statementsOurs === 0 && flo === 1 && rof === 1, 'type=' + JSON.stringify(T && { walls: (T.walls || []).length, lay }) + ' floor=' + flo + ' roof=' + rof + ' stmts=' + (j && j.statementsOurs));
       // a FRESH page re-opens the file
       const p2 = await pg.browser().newPage(); await p2.setViewport({ width: 1280, height: 860 });
       await p2.goto(pg.url().replace(/\?.*$/, ''), { waitUntil: 'load', timeout: 60000 }); await p2.waitForFunction('window.__sceneReady===true && !!window.Bonsai', { timeout: 60000 }).catch(() => {});
@@ -247,8 +317,10 @@ async function exportIfc(pg, name) {
       if (!dbb) c.inc('A RE-OPEN', 'the fresh page did not open the file');
       else { const SQL = await initSqlJs(), db = new SQL.Database(Buffer.from(dbb, 'base64'));
         const q = s => { try { const r = db.exec(s); return r.length ? r[0].values : []; } catch (e) { return []; } };
-        const names = new Map(q("SELECT m.element_name, m.ifc_class FROM elements_meta m").map(r => [r[0], r[1]])); db.close();
-        const got = { walls: R.walls.filter(w => /^IfcWall/.test(names.get('Wall ' + w) || '')).length, floor: names.get('Floor ' + R.floor) || null, roof: names.get('Roof ' + R.roof) || null };
+        const names = new Map(q("SELECT m.element_name, m.ifc_class FROM elements_meta m").map(r => [r[0], r[1]])), nDoor = q("SELECT count(*) FROM elements_meta WHERE ifc_class='IfcDoor'")[0];
+        const dtype = PART === '2' ? q("SELECT t.type_class, t.name, count(e.guid) FROM element_type_def t JOIN element_type e ON e.type_guid = t.type_guid WHERE t.type_class='IfcDoorType' GROUP BY t.type_guid") : []; db.close();
+        const got = { walls: R.walls.filter(w => /^IfcWall/.test(names.get('Wall ' + w) || '')).length, floor: names.get('Floor ' + R.floor) || null, roof: names.get('Roof ' + R.roof) || null, doors: nDoor ? nDoor[0] : 0, doorTypes: dtype };
+        if (PART === '2') t.assert('A RE-OPEN the fresh page also gets the palette door back as an IfcDoor of its IfcDoorType (read by our own extractor: element_type_def) (F11)', got.doors === 1 && dtype.length === 1 && dtype[0][1] === pal.D.name && dtype[0][2] === 1, JSON.stringify({ doors: got.doors, dtype }));
         console.log('§DP-EXPORT A re-opened ' + JSON.stringify(got));
         t.assert('A RE-OPEN a fresh page (real Open ▸ local file) gets the 4 drawn walls (IfcWall), the floor (IfcSlab) and the roof (IfcRoof) back (F11)', got.walls === 4 && got.floor === 'IfcSlab' && got.roof === 'IfcRoof', JSON.stringify(got)); }
     }, { protocolTimeout: 2400000, noExit: true });
@@ -268,6 +340,15 @@ async function exportIfc(pg, name) {
     let br = await launch(), pg = await br.newPage(); await pg.setViewport({ width: 1280, height: 860 });
     await pg.goto(U, { waitUntil: 'load', timeout: 120000 }); await pg.waitForFunction('window.__sceneReady===true && !!window.Bonsai', { timeout: 120000 });
     await pg.evaluate(async () => { await navigator.serviceWorker.ready; for (let i = 0; i < 240 && !navigator.serviceWorker.controller; i++) await new Promise(z => setTimeout(z, 500)); }); await sleep(4000);
+    let bPal = null;
+    if (PART === '2') {   // the online visit opens the user's model and adds its types (the palette is the browser's own store: it stays for the offline run)
+      const vlog = []; pg.on('console', mm => { const x = mm.text(); if (/^§/.test(x)) vlog.push(x); });
+      await pg.click('#b-open'); await sleep(300); await pg.click('#m-open-panel .mo-row[data-key="' + BLDG + '"]');
+      await pg.waitForFunction(() => !!window.__dwBuf, { timeout: 120000 }).catch(() => {});
+      { const t1 = Date.now(); while (Date.now() - t1 < 120000 && !vlog.some(l => /§SLIDE-SEED building=/.test(l))) await sleep(300); } await sleep(4000);
+      bPal = await addTypes(pg, vlog, 'B-online');
+      if (A_PAL && bPal.W && bPal.D && (A_PAL.W.key !== bPal.W.key || A_PAL.D.key !== bPal.D.key)) console.log('§DP-PALETTE B the visit chose other entries than A (keys differ) — B uses its own');
+    }
     const cached = await pg.evaluate(async () => { let n = 0; for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).length; return n; });
     console.log('§DP-OFFLINE online visit done, cached entries=' + cached);
     await br.close(); await new Promise(z => { srv.close(z); socks.forEach(k => k.destroy()); });
@@ -282,18 +363,22 @@ async function exportIfc(pg, name) {
     else {
       await installHelpers(pg);
       const c = { pg, slog, assert, inc: (n, w) => { console.log('§DP INCONCLUSIVE ' + n + ' — ' + w); assert(n + ' INCONCLUSIVE', false, w); }, tag: 'B', bldg: 'empty', elements: 0 };
-      await designerSteps(c, 0, 0, 8, 6, null);
-      const { bytes } = await exportIfc(pg, 'chain_B_offline.ifc'); const txt = bytes.toString('latin1');
-      const ok = bytes.length > 0 && /IFCWALLTYPE\(/.test(txt) && /IFCSLAB\([^;]*\.FLOOR\./.test(txt) && /IFCROOF\([^;]*\.HIP_ROOF\./.test(txt);
+      if (PART === '2' && !(bPal && bPal.W && bPal.D)) c.inc('B PART=2', 'the online visit gave no palette wall / door type');
+      else {
+      if (PART === '2') { const off = await pg.evaluate(k => window.Bonsai.paletteLib().then(P => P.ready()).then(L => L.some(e => e.key === k)), bPal.W.key); console.log('§DP-PALETTE B offline store has W=' + off); assert('B PALETTE the palette is still in the browser with the network cut (IndexedDB)', off, 'W=' + bPal.W.key); }
+      await designerSteps(c, 0, 0, 8, 6, null, PART === '2' ? bPal : null);
+      const { bytes } = await exportIfc(pg, 'chain_B_offline' + (PART === '2' ? '_part2' : '') + '.ifc'); const txt = bytes.toString('latin1');
+      const ok = bytes.length > 0 && /IFCWALLTYPE\(/.test(txt) && /IFCSLAB\([^;]*\.FLOOR\./.test(txt) && /IFCROOF\([^;]*\.HIP_ROOF\./.test(txt) && (PART !== '2' || /IFCDOORTYPE\(/.test(txt));
       console.log('§DP-OFFLINE export bytes=' + bytes.length + ' wallType=' + /IFCWALLTYPE\(/.test(txt) + ' failedAppRequests=' + JSON.stringify(bad.slice(0, 5)) + ' pageErrors=' + JSON.stringify(errs.slice(0, 2)));
-      assert('B OFFLINE the IFC export works with the network cut (IfcWallType, IfcSlab FLOOR, IfcRoof HIP_ROOF in the file) (F8)', ok, 'bytes=' + bytes.length);
+      assert('B OFFLINE the IFC export works with the network cut (IfcWallType, IfcSlab FLOOR, IfcRoof HIP_ROOF' + (PART === '2' ? ', IfcDoorType' : '') + ' in the file) (F8)', ok, 'bytes=' + bytes.length);
       assert('B OFFLINE no failed request for an app file, no page error, during the whole offline run (F8)', bad.length === 0 && errs.length === 0, JSON.stringify(bad.slice(0, 3)) + ' ' + JSON.stringify(errs.slice(0, 2)));
+      }
     }
     await br.close(); fs.rmSync(UDD, { recursive: true, force: true });
     console.log('W-DESIGNER-CHAIN-B: ' + pass + ' PASS / ' + fail + ' FAIL');
     total.pass += pass; total.fail += fail;
   }
   console.log('§DP-COST-TABLE ' + JSON.stringify(COST));
-  console.log('W-DESIGNER-CHAIN (Part I, ' + BLDG + '): ' + total.pass + ' PASS / ' + total.fail + ' FAIL');
+  console.log('W-DESIGNER-CHAIN (Part ' + (PART === '2' ? 'II' : 'I') + ', ' + BLDG + '): ' + total.pass + ' PASS / ' + total.fail + ' FAIL');
   process.exit(total.fail ? 1 : 0);
 })().catch(e => { console.log('§DP FATAL ' + (e && e.stack || e)); process.exit(1); });

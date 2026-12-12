@@ -557,16 +557,20 @@
       // instance through an IfcMaterialLayerSetUsage at that wall's own offset), and ONE IfcRelDefinesByType over its instances — the same relation
       // the array writer makes above (IfcMemberType), one pattern. A typed GlobalId would come from an extracted type (§5); a typed-by-hand type gets a new one.
       if (_types) {
-        const TENT = { IfcWallType: 'IFCWALLTYPE', IfcSlabType: 'IFCSLABTYPE', IfcCoveringType: 'IFCCOVERINGTYPE', IfcRoofType: 'IFCROOFTYPE' }, TENUM = { IfcWallType: 'IfcWallTypeEnum', IfcSlabType: 'IfcSlabTypeEnum', IfcCoveringType: 'IfcCoveringTypeEnum', IfcRoofType: 'IfcRoofTypeEnum' };
-        const tst = { types: 0, instances: 0, layerSets: 0, layers: 0, usages: 0, skipped: 0 }, matByName = new Map();
+        const TENT = { IfcWallType: 'IFCWALLTYPE', IfcSlabType: 'IFCSLABTYPE', IfcCoveringType: 'IFCCOVERINGTYPE', IfcRoofType: 'IFCROOFTYPE', IfcDoorType: 'IFCDOORTYPE', IfcWindowType: 'IFCWINDOWTYPE' }, TENUM = { IfcWallType: 'IfcWallTypeEnum', IfcSlabType: 'IfcSlabTypeEnum', IfcCoveringType: 'IfcCoveringTypeEnum', IfcRoofType: 'IfcRoofTypeEnum', IfcDoorType: 'IfcDoorTypeEnum', IfcWindowType: 'IfcWindowTypeEnum' };
+        // §PALETTE (SPEC_DESIGNER_PARITY.md §5): a door / window type (a palette component type) adds its operation / partitioning enum (IFC4: NOTDEFINED, the
+        // file states nothing more here); an EXTRACTED type keeps its source GlobalId when no element of this file already carries it (the §M3B-CARRY reserve rule)
+        const TEXTRA = { IfcDoorType: () => [enumOf('IfcDoorTypeOperationEnum', 'NOTDEFINED'), null, null], IfcWindowType: () => [enumOf('IfcWindowTypePartitioningEnum', 'NOTDEFINED'), null, null] }, usedTypeGuid = new Set();
+        const typeGuid = (TE) => { const g = TE.source && TE.source.type_guid; if (g && /^[0-9A-Za-z_$]{22}$/.test(g) && !(_reserved && _reserved.has(g)) && !usedTypeGuid.has(g)) { usedTypeGuid.add(g); tst.sourceGuids++; return g; } return guid(gn++); };
+        const tst = { types: 0, instances: 0, layerSets: 0, layers: 0, usages: 0, skipped: 0, sourceGuids: 0, components: 0 }, matByName = new Map();
         const material = (nm) => { if (!matByName.has(nm)) { const m = api.CreateIfcEntity(mID, T.IFCMATERIAL, label(nm), null, null); api.WriteLine(mID, m); matByName.set(nm, m); } return matByName.get(nm); };
         const WG = window.WallGeom, opById = new Map(ops.map(r => [r.id, r]));
         _types.I.inst.forEach((fids, key) => {
           const TE = _types.DP.typeEffective(key, _types.ops); if (!TE || !TENT[TE.cls] || T[TENT[TE.cls]] == null) { tst.skipped++; return; }
           const prods = fids.map(f => ({ f, p: wallByFeature.get(+f) || wallByFeature.get(f) || productByFeature.get(+f) })).filter(x => x.p);
           if (!prods.length) return;
-          const ty = api.CreateIfcEntity(mID, T[TENT[TE.cls]], api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label(String(TE.name)), null, null, null, null, null, null, enumOf(TENUM[TE.cls], 'NOTDEFINED'));
-          api.WriteLine(mID, ty); tst.types++; tst.instances += prods.length;
+          const ty = api.CreateIfcEntity(mID, T[TENT[TE.cls]], api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, typeGuid(TE)), null, label(String(TE.name)), null, null, null, null, null, null, enumOf(TENUM[TE.cls], 'NOTDEFINED'), ...(TEXTRA[TE.cls] ? TEXTRA[TE.cls]() : []));
+          api.WriteLine(mID, ty); tst.types++; tst.instances += prods.length; if (TEXTRA[TE.cls]) tst.components++;
           api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELDEFINESBYTYPE, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, prods.map(x => new T.Handle(x.p.expressID)), new T.Handle(ty.expressID)));
           const L = Array.isArray(TE.params.layers) && TE.params.layers.length ? TE.params.layers : null;
           if (!L) return;
@@ -584,7 +588,7 @@
             api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELASSOCIATESMATERIAL, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, list.map(p => new T.Handle(p.expressID)), new T.Handle(use.expressID)));
           });
         });
-        console.log(TAG + ' §TYPE-IFC types=' + tst.types + ' instances=' + tst.instances + ' layerSets=' + tst.layerSets + ' layers=' + tst.layers + ' usages=' + tst.usages + ' materials=' + matByName.size + ' skipped=' + tst.skipped + ' (IfcRelDefinesByType one per type)');
+        console.log(TAG + ' §TYPE-IFC types=' + tst.types + ' instances=' + tst.instances + ' layerSets=' + tst.layerSets + ' layers=' + tst.layers + ' usages=' + tst.usages + ' materials=' + matByName.size + ' skipped=' + tst.skipped + ' doorWindowTypes=' + tst.components + ' sourceGuids=' + tst.sourceGuids + ' (IfcRelDefinesByType one per type)');
       }
 
       // §11 the walk sets, written once each.

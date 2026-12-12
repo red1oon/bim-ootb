@@ -1,0 +1,302 @@
+// Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+// SPDX-License-Identifier: MIT
+// designer_palette.js — §PALETTE (prompts/SPEC_DESIGNER_PARITY.md §5, §5b REFINED — Witness: W-PALETTE, W-DESIGNER-CHAIN PART=2). Read the log after every run.
+// "The types come from your own models": Open a model (a resident, a .db, a raw .ifc), press Palette ▸ "Add this model's types" — the types the
+// model STATES (the extractor's element_type_def / element_type / material_layers, §5a) become palette entries kept in IndexedDB (store
+// `palette`, keyed by a content hash), so they survive a reload, another model and the network being gone. Nothing is invented:
+//   drawn types (wall / slab / covering / roof): an IfcWallType … the model states, or — Revit IFC2X3 writes no IfcWallType — a named
+//     IfcMaterialLayerSet that the model's UNTYPED walls / slabs / … use (its name is the authoring tool's type name). Layers + Σ thickness from
+//     material_layers; a wall type's default height = its walls' common height when they all share one (≤1e-3 m), "from N walls", else none
+//     (the Wall tool then asks for a typed height). No layer set and no thickness: listed GREYED (`layers-absent`), drawn with a typed thickness.
+//   component types (door / window): the type's first occurrence in the scene that Copy into wall would accept, kept as the planner's SOURCE
+//     record (bonsai_itemdrag.js sourceRecord: its params, filling / host / opening boxes) + its registered real mesh (the geom_assets shape),
+//     so it places with the source model closed. None with a real mesh: `entry-no-real-mesh`; none with its own opening: `entry-no-opening`.
+// First use in a model writes ONE GEOM_TYPE row (source {model, type_guid?, type_name, palette: key}) in the same gesture as its first
+// instances (one Ctrl+Z removes both); later uses reference that row. A palette door into a wall = GEOM_INSERT {typeRef} + GEOM_CUT
+// {through host} + GEOM_LINK + (first use) GEOM_TYPE, ONE gid, through the ONE planner (planInsertWithOpening with ctx.source).
+// Loaded on first use (BROWSER_BOOT_WEIGHT rule 4): the Palette button, or the Wall tool (its type list shows the palette's wall types).
+// Loader: Bonsai.paletteLib() in modeller.html (a copy of _wallTool's). TRIPLE-EXPORT (node: the pure entry builders, for the witness).
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
+  else root.DesignerPalette = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var TAG = '§PALETTE';
+  var WALL_OCC = { IfcWall: 1, IfcWallStandardCase: 1, IfcWallElementedCase: 1 };
+  // the class a drawn type's occurrences have → the palette (IFC4) type class; a stated type class → the palette class
+  function occToDrawn(c) { return WALL_OCC[c] ? 'IfcWallType' : c === 'IfcSlab' ? 'IfcSlabType' : c === 'IfcCovering' ? 'IfcCoveringType' : c === 'IfcRoof' ? 'IfcRoofType' : null; }
+  var TYPE_TO = { IfcWallType: 'IfcWallType', IfcSlabType: 'IfcSlabType', IfcCoveringType: 'IfcCoveringType', IfcRoofType: 'IfcRoofType',
+    IfcDoorType: 'IfcDoorType', IfcDoorStyle: 'IfcDoorType', IfcWindowType: 'IfcWindowType', IfcWindowStyle: 'IfcWindowType' };
+  var DRAWN = { IfcWallType: 1, IfcSlabType: 1, IfcCoveringType: 1, IfcRoofType: 1 }, COMP = { IfcDoorType: 'IfcDoor', IfcWindowType: 'IfcWindow' };
+  var LABEL = { IfcWallType: 'Wall types', IfcSlabType: 'Slab types', IfcCoveringType: 'Covering types', IfcRoofType: 'Roof types', IfcDoorType: 'Door types', IfcWindowType: 'Window types' };
+  var ORDER = ['IfcWallType', 'IfcSlabType', 'IfcCoveringType', 'IfcRoofType', 'IfcDoorType', 'IfcWindowType'];
+
+  function fnv(s, h) { h = h == null ? 0x811c9dc5 : h; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
+  function keyOf(parts) { var s = JSON.stringify(parts); return 'p' + ('0000000' + fnv(s).toString(16)).slice(-8) + ('0000000' + fnv(s, 0x6c62272e).toString(16)).slice(-8); }
+  function has(db, t) { try { return db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'").length > 0; } catch (e) { return false; } }
+  function q(db, sql) { try { var r = db.exec(sql); return r.length ? r[0].values : []; } catch (e) { return []; } }
+  function esc(s) { return String(s).replace(/'/g, "''"); }
+  function r6(v) { return Math.round(v * 1e9) / 1e9; }
+
+  // ── pure: what the building DB states (node-testable) ──
+  // layers of a set: [{material, thickness}] in sequence order; null when the set has no rows or a thickness the file did not resolve
+  function layersOf(db, set) {
+    if (!set || !has(db, 'material_layers')) return null;
+    var r = q(db, "SELECT sequence, material_name, thickness_m FROM material_layers WHERE layer_set_name='" + esc(set) + "' ORDER BY sequence");
+    if (!r.length || r.some(function (v) { return !(v[2] > 0); })) return null;
+    return r.map(function (v, i) { return { material: v[1] != null ? String(v[1]) : 'Layer ' + (i + 1), thickness: r6(+v[2]) }; });
+  }
+  // the occurrences' z-extents (world bbox when the DB has it, else the extractor's transform bbox) → a common height, or none
+  function commonHeight(db, guids) {
+    if (!guids.length) return null;
+    var inl = guids.map(function (g) { return "'" + esc(g) + "'"; }).join(','), hs;
+    if (has(db, 'element_world_bbox')) hs = q(db, 'SELECT maxZ - minZ FROM element_world_bbox WHERE guid IN (' + inl + ')').map(function (v) { return +v[0]; });
+    if ((!hs || !hs.length) && has(db, 'element_transforms')) hs = q(db, 'SELECT bbox_z FROM element_transforms WHERE guid IN (' + inl + ')').map(function (v) { return Math.abs(+v[0]); });
+    hs = (hs || []).filter(function (h) { return h > 0 && isFinite(h); });
+    if (!hs.length) return null;
+    var lo = Math.min.apply(null, hs), hi = Math.max.apply(null, hs);
+    return { n: hs.length, of: guids.length, h: hi - lo <= 1e-3 ? r6(hs[0]) : null, spread: r6(hi - lo) };
+  }
+  // drawnEntries(db, model) → { entries, skipped: {reason: n} }
+  function drawnEntries(db, model) {
+    var out = [], skipped = {}, skip = function (k) { skipped[k] = (skipped[k] || 0) + 1; };
+    var hasET = has(db, 'element_type'), hasDef = has(db, 'element_type_def');
+    if (!hasET) return { entries: out, skipped: skipped };
+    var clsOf = {}; q(db, 'SELECT guid, ifc_class FROM elements_meta').forEach(function (v) { clsOf[v[0]] = v[1]; });
+    function entry(cls, name, set, guids, source) {
+      var layers = layersOf(db, set), P = {}, e = { cls: cls, kind: 'drawn', name: name, n: guids.length, source: source };
+      if (layers) { P.layers = layers; P.thickness = r6(layers.reduce(function (s, l) { return s + l.thickness; }, 0)); }
+      if (cls === 'IfcWallType') { var H = commonHeight(db, guids); if (H && H.h) { P.height = H.h; e.heightFrom = H.n; } else if (H) e.heightSpread = H.spread; }
+      e.params = P;
+      if (!layers) { e.greyed = 'layers-absent'; e.why = set ? 'its layer set "' + set + '" states no layer thickness' : 'the model states no layer set for it'; }
+      e.key = keyOf([cls, name, layers]);
+      return e;
+    }
+    // (a) the types the model states
+    if (hasDef) q(db, 'SELECT type_guid, type_class, name, layer_set_name FROM element_type_def').forEach(function (d) {
+      var cls = TYPE_TO[d[1]]; if (!cls || !DRAWN[cls]) return;
+      var guids = q(db, "SELECT guid FROM element_type WHERE type_guid='" + esc(d[0]) + "'").map(function (v) { return v[0]; });
+      if (!guids.length) { skip('type-without-occurrence-here'); return; }
+      out.push(entry(cls, d[2] != null ? String(d[2]) : d[1] + ' ' + d[0], d[3], guids, { model: model, type_guid: d[0], type_class: d[1], type_name: d[2], layer_set: d[3] || null }));
+    });
+    // (b) a named layer set the model's UNTYPED elements use (Revit IFC2X3 writes no IfcWallType: the set carries the type's name)
+    var bySet = {};
+    q(db, 'SELECT guid, layer_set_name FROM element_type WHERE type_guid IS NULL AND layer_set_name IS NOT NULL').forEach(function (v) { (bySet[v[1]] = bySet[v[1]] || []).push(v[0]); });
+    Object.keys(bySet).sort().forEach(function (set) {
+      var guids = bySet[set], cs = {}; guids.forEach(function (g) { cs[occToDrawn(clsOf[g]) || '?'] = 1; });
+      var k = Object.keys(cs);
+      if (k.length !== 1 || k[0] === '?') { skip(k.length > 1 ? 'layer-set-mixed-classes' : 'layer-set-not-a-drawn-class'); return; }
+      if (/^#\d+$/.test(set)) { skip('layer-set-unnamed'); return; }
+      out.push(entry(k[0], set, set, guids, { model: model, layer_set: set, type_name: set }));
+    });
+    return { entries: out, skipped: skipped };
+  }
+  // the door / window types the model states, with their occurrence guids (the scene half builds the entries)
+  function componentTypes(db) {
+    if (!has(db, 'element_type_def') || !has(db, 'element_type')) return [];
+    return q(db, 'SELECT type_guid, type_class, name FROM element_type_def').filter(function (d) { return COMP[TYPE_TO[d[1]]]; }).map(function (d) {
+      return { cls: TYPE_TO[d[1]], type_guid: d[0], type_class: d[1], name: d[2] != null ? String(d[2]) : d[1] + ' ' + d[0],
+        guids: q(db, "SELECT guid FROM element_type WHERE type_guid='" + esc(d[0]) + "' ORDER BY guid").map(function (v) { return v[0]; }) };
+    }).filter(function (t) { return t.guids.length; });
+  }
+  function dimsOf(ob) { var dx = Math.abs(ob.c2[0] - ob.c1[0]), dy = Math.abs(ob.c2[1] - ob.c1[1]), dz = Math.abs(ob.c2[2] - ob.c1[2]); return [r6(Math.max(dx, dy)), r6(dz)]; }
+
+  // ── browser: the store (IndexedDB), the scene half, the panel, the placement ──
+  var DBN = 'bimootb-modeller-palette', ST = 'palette', _cache = null, _readyP = null;
+  function idb() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open(DBN, 1);
+      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains(ST)) r.result.createObjectStore(ST, { keyPath: 'key' }); };
+      r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
+    });
+  }
+  function tx(mode, fn) { return idb().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction(ST, mode), s = t.objectStore(ST), out = fn(s); t.oncomplete = function () { d.close(); res(out && out.result !== undefined ? out.result : out); }; t.onerror = function () { d.close(); rej(t.error); }; }); }); }
+  function readAll() { return tx('readonly', function (s) { return s.getAll(); }); }
+  function ready() {
+    if (_cache) return Promise.resolve(_cache);
+    if (!_readyP) _readyP = readAll().then(function (a) { _cache = (a || []).sort(sortE); console.log(TAG + ' store entries=' + _cache.length + ' (IndexedDB ' + DBN + '/' + ST + ')'); return _cache; }, function (e) { _readyP = null; console.warn(TAG + ' store unreadable: ' + (e && e.message || e)); _cache = []; return _cache; });
+    return _readyP;
+  }
+  function sortE(a, b) { return (ORDER.indexOf(a.cls) - ORDER.indexOf(b.cls)) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }
+  function cached(cls) { return (_cache || []).filter(function (e) { return !cls || e.cls === cls; }); }
+  function get(key) { return (_cache || []).find(function (e) { return e.key === key; }) || null; }
+
+  // the door / window entries, from the scene (the planner's own source checks) — browser only
+  function componentEntries(db, model) {
+    var out = [], skipped = {}, skip = function (k) { skipped[k] = (skipped[k] || 0) + 1; };
+    var ID = window.Bonsai && window.Bonsai.itemdrag, L = window.Bonsai && window.Bonsai.library, fbg = window.__arcFidByGuid || {};
+    componentTypes(db).forEach(function (t) {
+      var fids = t.guids.map(function (g) { return fbg[g]; }).filter(function (f) { return f != null; });
+      if (!fids.length) { skip('type-not-in-scene'); return; }
+      var rec = null, firstRefusal = null, sameBox = 0, otherBox = 0, base = null;
+      fids.forEach(function (f) {
+        var r = ID && ID.sourceRecordAt ? ID.sourceRecordAt(f) : { ok: false, refusal: { kind: 'no-planner' } };
+        if (!r.ok) { if (!firstRefusal) firstRefusal = r.refusal; return; }
+        var d = dimsOf(r.record.openingBox);
+        if (!rec) { rec = r.record; base = d; sameBox++; } else if (Math.abs(d[0] - base[0]) <= 1e-3 && Math.abs(d[1] - base[1]) <= 1e-3) sameBox++; else otherBox++;
+      });
+      var e = { cls: t.cls, kind: 'component', name: t.name, n: t.guids.length, source: { model: model, type_guid: t.type_guid, type_class: t.type_class, type_name: t.name } };
+      var anyHash = null; fids.some(function (f) { var P = ID && ID._insertParams ? ID._insertParams(f) : {}; if (P && P.realGeomHash) { anyHash = P.realGeomHash; return true; } return false; });
+      var hash = rec ? rec.params.realGeomHash : anyHash, mesh = hash && L && L.realGeometryEntry ? L.realGeometryEntry(hash) : null;
+      if (!mesh) { e.greyed = 'entry-no-real-mesh'; e.why = 'no occurrence of it has a registered real mesh (LOD400 or refuse)'; e.key = keyOf([t.cls, t.name, null]); out.push(e); return; }
+      e.mesh = { hash: mesh.hash, v: new Float32Array(mesh.v), f: new Uint32Array(mesh.f), bbox: mesh.bbox, anchorOffset: mesh.anchorOffset || [0, 0, 0], layers: mesh.layers || null, uncut: !!mesh.uncut };
+      e.params = { realGeomHash: hash, ifc_class: COMP[t.cls] };
+      if (!rec) { e.greyed = 'entry-no-opening'; e.why = 'no occurrence has its own opening (' + (firstRefusal ? firstRefusal.kind : 'none') + '): it can be placed free, not into a wall'; }
+      else { e.record = JSON.parse(JSON.stringify(rec)); delete e.record.from; e.params.bbox = rec.params.bbox || null; e.params.opening = dimsOf(rec.openingBox); e.openingSame = sameBox; e.openingOther = otherBox; }
+      e.key = keyOf([t.cls, t.name, hash]);
+      out.push(e);
+    });
+    return { entries: out, skipped: skipped };
+  }
+
+  // "Add this model's types to my palette"
+  async function addModelTypes() {
+    var t0 = performance.now(), OB = window.OpenBuildingDb, db = OB ? await OB.get() : null, model = window.__dwName || null;
+    if (!db) { console.log(TAG + '-REFUSE reason=no-model (no opened building: open a model first)'); return { ok: false, reason: 'no-model', why: 'open a model first: its types are read from its own database' }; }
+    var D = drawnEntries(db, model), C = componentEntries(db, model), all = D.entries.concat(C.entries);
+    if (!all.length) { console.log(TAG + '-REFUSE reason=no-types-in-model model=' + model + ' skipped=' + JSON.stringify(Object.assign({}, D.skipped, C.skipped)) + ' (nothing added)'); return { ok: false, reason: 'no-types-in-model', why: 'this model states no type, no layer set and no door / window type' }; }
+    await ready();
+    var had = {}; (_cache || []).forEach(function (e) { had[e.key] = 1; });
+    var now = new Date().toISOString(); all.forEach(function (e) { e.added = now; });
+    await tx('readwrite', function (s) { all.forEach(function (e) { s.put(e); }); return null; });
+    _cache = null; _readyP = null; await ready();
+    var byClass = {}, greyed = {}, fresh = 0, verts = 0;
+    all.forEach(function (e) { byClass[e.cls] = (byClass[e.cls] || 0) + 1; if (e.greyed) greyed[e.greyed] = (greyed[e.greyed] || 0) + 1; if (!had[e.key]) fresh++; if (e.mesh) verts += e.mesh.v.length / 3; });
+    var ms = Math.round(performance.now() - t0);
+    var line = TAG + '-ADD model=' + model + ' entries=' + all.length + ' new=' + fresh + ' byClass=' + JSON.stringify(byClass) + ' greyed=' + JSON.stringify(greyed) + ' skipped=' + JSON.stringify(Object.assign({}, D.skipped, C.skipped)) +
+      ' meshVerts=' + verts + ' store=' + _cache.length + ' ms=' + ms;
+    console.log(line);
+    paint(); if (window.DesignerWall && window.DesignerWall._fillTypes) window.DesignerWall._fillTypes();
+    return { ok: true, entries: all.length, fresh: fresh, byClass: byClass, greyed: greyed, ms: ms, line: line };
+  }
+
+  // the GEOM_TYPE row a first use writes (§4 shape; source names the model, the stated type and the palette entry)
+  function typeRow(e, typed) {
+    typed = typed || {};
+    var P = {};
+    if (e.kind === 'drawn') {
+      if (e.params.layers) P.layers = e.params.layers.map(function (l) { return { material: l.material, thickness: l.thickness }; });
+      else if (+typed.thickness > 0) P.thickness = +typed.thickness;
+      else return { ok: false, reason: 'no-thickness', why: e.name + ' states no layers: type a thickness first' };
+      if (e.params.height > 0) P.height = e.params.height; else if (+typed.height > 0) P.height = +typed.height;
+    } else { P.realGeomHash = e.params.realGeomHash; P.ifc_class = e.params.ifc_class; if (e.params.bbox) P.bbox = e.params.bbox; if (e.params.opening) P.opening = e.params.opening; }
+    var src = Object.assign({}, e.source || {}, { palette: e.key });
+    Object.keys(src).forEach(function (k) { if (src[k] == null) delete src[k]; });
+    return { ok: true, row: { cls: e.cls, kind: e.kind, name: e.name, params: P, source: src } };
+  }
+  // the model's type row for a palette entry (its first use already written), or null
+  function modelTypeOf(key, ops) {
+    var DP = window.DesignerParam; if (!DP) return null;
+    var I = DP.index(ops || DP.liveOps()), found = null;
+    I.defs.forEach(function (o, k) { var P = DP.par(o); if (P && P.source && P.source.palette === key) found = k; });
+    return found;
+  }
+
+  // ── the door / window from a type: a click on a wall ──
+  var _ui = null, _ctx = null, placing = null;
+  async function placeAt(key, targetFid, pick) {
+    var t0 = performance.now(), e = get(key), B = window.Bonsai, O = B.oplog, L = B.library;
+    function refuse(reason, why) { console.log(TAG + '-REFUSE reason=' + reason + ' entry=' + key + ' target=' + targetFid + ' — ' + why + ' (nothing committed)'); if (_ctx && _ctx.setStat) _ctx.setStat('Palette: ' + why); return { ok: false, reason: reason, why: why }; }
+    if (!e) return refuse('no-entry', 'palette entry ' + key + ' is not in the store');
+    if (e.greyed === 'entry-no-real-mesh' || !e.mesh) return refuse('entry-no-real-mesh', e.name + ': no real mesh was extracted for it (LOD400 or refuse)');
+    if (e.greyed === 'entry-no-opening' || !e.record) return refuse('entry-no-opening', e.name + ': no occurrence had its own opening — it can be placed free, not into a wall');
+    await B.paramLib();
+    var typeKey = modelTypeOf(key), mesh = { hash: e.mesh.hash, v: e.mesh.v instanceof Float32Array ? e.mesh.v : new Float32Array(e.mesh.v), f: e.mesh.f instanceof Uint32Array ? e.mesh.f : new Uint32Array(e.mesh.f), bbox: e.mesh.bbox, anchorOffset: e.mesh.anchorOffset, layers: e.mesh.layers, uncut: e.mesh.uncut };
+    var regNew = !L.hasRealGeometry(mesh.hash);
+    if (regNew) L.registerRealGeometry([mesh]);
+    var firstId = await _ctx.nextOpId(), rec = JSON.parse(JSON.stringify(e.record)); rec.from = { palette: key };
+    var plan = B.itemdrag.planInsertWithOpeningFrom(rec, targetFid, pick, firstId);
+    if (!plan.ok) { if (regNew) L.releaseRealGeometry([mesh.hash]); return refuse(plan.refusal.kind, plan.refusal.why); }
+    var lk = B.relations.linkOp(firstId, targetFid, 'fills-opening', firstId + 1, { childNew: true });
+    var gops = plan.ops.concat(lk.ok ? [lk.op] : []), tAt = null;
+    if (typeKey == null) { var tr = typeRow(e); tAt = firstId + gops.length; gops.push({ op_type: 'GEOM_TYPE', params: Object.assign({ key: tAt }, tr.row) }); }
+    gops[0].parameters.typeRef = typeKey != null ? +typeKey : tAt;
+    O.storeRealGeometry([mesh]);   // §L35: the model's log names this mesh, so a reload / a Native .db folds it with the source model closed
+    var r = await O.commitGesture(gops), ids = (r && r.ids) || [];
+    if (ids.length !== gops.length || ids[0] !== firstId) { await O.undo(); console.error(TAG + '-REFUSE ids ' + JSON.stringify(ids) + ' != [' + firstId + '..] — undone'); return { ok: false, reason: 'ids-not-contiguous' }; }
+    var ms = Math.round(performance.now() - t0);
+    console.log(TAG + '-DOOR commit gid=' + r.gid + ' ids=' + ids.join(',') + ' rows=' + gops.map(function (o) { return o.op_type; }).join('+') + ' type=' + (typeKey != null ? '#' + typeKey : 'new#' + tAt) + ' entry=' + key + ' "' + e.name + '" from=' + (e.source && e.source.model) +
+      ' target=#' + targetFid + ' rot=' + plan.rotDeg + ' centre=' + plan.centre.map(function (v) { return v.toFixed(3); }).join(',') + ' void=' + JSON.stringify(plan.void) + ' mesh=' + mesh.hash + (regNew ? ' (registered from the palette)' : ' (already registered)') + ' ms=' + ms + ' verify=' + r.verify);
+    if (_ctx.syncHistory) _ctx.syncHistory();
+    if (_ctx.setStat) _ctx.setStat('placed ' + e.name + ' as #' + ids[0] + ' in wall #' + targetFid + ' with its opening (Ctrl+Z undoes it)');
+    stopPlacing(true);
+    return Object.assign({ ok: true, ids: ids, gid: r.gid, typeKey: typeKey != null ? +typeKey : tAt, newType: typeKey == null, ms: ms }, plan);
+  }
+  function startPlacing(key) {
+    var e = get(key); if (!e) return false;
+    if (window.DesignerWall && window.DesignerWall.active) window.DesignerWall.toggle(false);   // one mode at a time: the Wall tool would take the wall click
+    placing = { key: key }; paint();
+    if (_ctx && _ctx.applyCursor) _ctx.applyCursor();
+    console.log(TAG + ' placing armed entry=' + key + ' "' + e.name + '"');
+    if (_ctx && _ctx.setStat) _ctx.setStat('Palette: click a wall to place ' + e.name + ' with its opening (Esc cancels)');
+    return true;
+  }
+  function stopPlacing(quiet) { if (!placing) return; placing = null; paint(); if (_ctx && _ctx.applyCursor) _ctx.applyCursor(); if (!quiet) { console.log(TAG + ' placing cancelled (nothing committed)'); if (_ctx && _ctx.setStat) _ctx.setStat('Palette: cancelled'); } }
+
+  // ── the panel ──
+  function fmt(v) { return (Math.round(v * 1000) / 1000).toString(); }
+  function describe(e) {
+    if (e.kind === 'drawn') return (e.params.layers ? fmt(e.params.thickness) + ' m · ' + e.params.layers.length + ' layer' + (e.params.layers.length > 1 ? 's' : '') : 'no layers') + (e.params.height ? ' · h ' + fmt(e.params.height) + ' (from ' + e.heightFrom + ')' : '') + ' · ' + e.n + ' in ' + (e.source && e.source.model || '?');
+    return (e.params && e.params.opening ? fmt(e.params.opening[0]) + ' × ' + fmt(e.params.opening[1]) + ' m' : '') + (e.mesh ? ' · mesh ' + (e.mesh.v.length / 3) + ' v' : '') + ' · ' + e.n + ' in ' + (e.source && e.source.model || '?') + (e.openingOther ? ' · ' + e.openingOther + ' with another opening' : '');
+  }
+  function paint() {
+    if (!_ui) return;
+    var L = cached(), h = '', cur = null;
+    if (!L.length) h = '<div class="pal-empty" style="opacity:.75;padding:6px 2px">Empty. Open a model, then add its types.</div>';
+    L.forEach(function (e) {
+      if (e.cls !== cur) { cur = e.cls; h += '<div class="pal-h" style="margin:8px 0 3px;font-weight:600;opacity:.85">' + (LABEL[cur] || cur) + '</div>'; }
+      var on = placing && placing.key === e.key;
+      h += '<div class="pal-row" data-key="' + e.key + '" data-cls="' + e.cls + '" title="' + String(e.greyed ? e.why : e.name).replace(/"/g, '&quot;') + '" style="padding:4px 6px;border-radius:5px;cursor:pointer;' + (e.greyed ? 'opacity:.45;' : '') + (on ? 'background:#2d5a8a;' : '') + '">' +
+        '<div>' + String(e.name).replace(/[<&]/g, '') + '</div><div style="font-size:11px;opacity:.7">' + describe(e).replace(/[<&]/g, '') + (e.greyed ? ' · ' + e.greyed : '') + '</div></div>';
+    });
+    _ui.list.innerHTML = h;
+  }
+  // the panel sits LEFT of the toolbar's right-edge pill column (right:70px, the Open / Export menus' own rule) and below its top row (top:64px), so it
+  // never covers a toolbar button (measured 2026-12-13: at right:12px it lay over the rail's column and took the clicks meant for the Wall tool's mode pill)
+  function mkUi() {
+    if (_ui) return _ui;
+    var p = document.createElement('div'); p.id = 'palette-panel';
+    p.style.cssText = 'position:fixed;right:70px;top:64px;width:290px;max-height:calc(100vh - 160px);overflow:auto;background:#1e2430;color:#e6e9ef;border:1px solid #3a4456;border-radius:8px;padding:8px 10px;font:12px system-ui,sans-serif;z-index:41;display:none;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+    p.innerHTML = '<div style="display:flex;align-items:center;gap:6px"><b style="flex:1">Palette</b><button id="pal-add" title="Add the types the open model states (its wall types and layer sets, door and window types with their real meshes) to your palette">Add this model\'s types</button></div><div id="pal-list"></div>';
+    document.body.appendChild(p);
+    _ui = { panel: p, add: p.querySelector('#pal-add'), list: p.querySelector('#pal-list') };
+    _ui.add.onclick = async function () { var r = await addModelTypes(); if (_ctx && _ctx.setStat) _ctx.setStat(r.ok ? 'Palette: ' + r.entries + ' type(s) from ' + (window.__dwName || 'this model') + ' (' + r.fresh + ' new)' : 'Palette: ' + r.why); };
+    _ui.list.addEventListener('click', function (ev) {
+      var row = ev.target.closest && ev.target.closest('.pal-row'); if (!row) return; var e = get(row.getAttribute('data-key')); if (!e) return;
+      console.log(TAG + ' pick entry=' + e.key + ' cls=' + e.cls + ' "' + e.name + '"' + (e.greyed ? ' greyed=' + e.greyed : ''));
+      if (e.cls === 'IfcWallType') { stopPlacing(true); if (_ctx && _ctx.useWallType) _ctx.useWallType(e.key); return; }
+      if (COMP[e.cls]) { if (placing && placing.key === e.key) stopPlacing(); else if (e.greyed) { if (_ctx && _ctx.setStat) _ctx.setStat('Palette: ' + e.name + ' — ' + e.why); } else startPlacing(e.key); return; }
+      if (_ctx && _ctx.setStat) _ctx.setStat('Palette: ' + e.name + ' — drawing a ' + (LABEL[e.cls] || e.cls).replace(/s$/, '').toLowerCase() + ' with a type is not built yet (the Slab / Roof tools take a typed thickness)');
+    });
+    return _ui;
+  }
+  // toggle(on, ctx): ctx (first call) = { canvas, pickAt(x, y) → {fid, point}, nextOpId(), setStat, syncHistory, applyCursor, useWallType(key), btn }
+  function toggle(on, ctx) {
+    if (ctx) {
+      var first = !_ctx; _ctx = Object.assign(_ctx || {}, ctx);
+      if (first && _ctx.canvas) _ctx.canvas.addEventListener('pointerdown', async function (ev) {
+        if (!placing || ev.button !== 0 || ev.shiftKey) return;
+        var h = _ctx.pickAt(ev.clientX, ev.clientY);
+        if (!h || h.fid == null) { if (_ctx.setStat) _ctx.setStat('Palette: click ON a wall'); return; }
+        await placeAt(placing.key, h.fid, h.point);
+      });
+      if (first) document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && placing) stopPlacing(); });
+    }
+    mkUi();
+    var vis = on == null ? _ui.panel.style.display === 'none' : !!on;
+    _ui.panel.style.display = vis ? '' : 'none';
+    if (_ctx && _ctx.btn) _ctx.btn.classList.toggle('on', vis);
+    if (!vis) stopPlacing(true);
+    return ready().then(function () { paint(); console.log(TAG + ' panel ' + (vis ? 'open' : 'closed') + ' entries=' + cached().length); return vis; });
+  }
+
+  var API = {
+    TAG: TAG, keyOf: keyOf, layersOf: layersOf, commonHeight: commonHeight, drawnEntries: drawnEntries, componentTypes: componentTypes, typeRow: typeRow, occToDrawn: occToDrawn, TYPE_TO: TYPE_TO,
+    ready: ready, cached: cached, get: get, addModelTypes: addModelTypes, componentEntries: componentEntries, modelTypeOf: modelTypeOf,
+    placeAt: placeAt, startPlacing: startPlacing, stopPlacing: stopPlacing, toggle: toggle,
+    get placing() { return placing; }, get open() { return !!(_ui && _ui.panel.style.display !== 'none'); },
+    _clearStore: function () { return tx('readwrite', function (s) { s.clear(); return null; }).then(function () { _cache = null; _readyP = null; return ready(); }); }
+  };
+  if (typeof window !== 'undefined' && window.Bonsai) console.log(TAG + ' designer_palette.js loaded on first use');
+  return API;
+});
