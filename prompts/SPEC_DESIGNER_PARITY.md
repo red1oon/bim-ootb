@@ -1040,6 +1040,11 @@ Duplex **115 / 0** (was 109), SampleCastle **115 / 0** — each step 0 fids diff
 **Cost** (`§DP-COST`, headless swiftshader): a palette door 23 ms on Duplex (196 elements), 37 ms offline in an empty model; a palette-typed wall
 rectangle 107 ms / 238 ms (the first commit of an offline page starts the occt worker). `§PALETTE-ADD` on Duplex: 27 entries, 2,534 mesh vertices
 stored, 169–175 ms.
+**Re-run set (this branch, scratch fleet):** W-BOOT-WEIGHT **22 / 0** (the designer group + `designer_palette.js`: absent at open and after Duplex,
+each of the 5 files fetched once on the Wall click, one "loaded on first use" line each) · W-FOLD-INCR-PARITY 115 / 0 · 115 / 0 · W-LINK-RIDE 8 / 0 ·
+W-LINK-ROWS 13 / 0 · W-DELETE-HOST 8 / 0 · W-RELOAD-FOLD 6 / 0 · W-E2E-INSERT-OPENING 7 / 0 · W-CLIPBOARD 6 / 0 · W-INSERT-OPENING (node, the
+planner refactor) 5 / 0 · W-WALL-DRAW 23 / 0 · W-TYPE-EDIT 60 / 0 · W-CLASSED-OPS 21 / 0. `gen_manifest --check` PASS (cache v396); `npx eslint viewer
+modeller` 0 errors; help index rebuilt (`pill/b-palette`, 18 locales).
 **Not built (said):** drawing a slab / roof / covering WITH a palette type (the Slab / Roof tools have no type list, §4 Open — the panel says so);
 placing a door / window type FREE (not into a wall); a door from a raw-IFC-opened model whose openings are baked into its walls (`entry-no-opening`).
 
