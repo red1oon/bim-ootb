@@ -231,9 +231,9 @@
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
 <script src="../common/lib/sql-wasm.js?v=d2cb6865" onerror="console.warn('§OPLOG LOAD_FAIL sql-wasm.js')"></script>
-<script src="kernel_ops.js?v=ca3b81b3" onerror="console.warn('§OPLOG LOAD_FAIL kernel_ops.js')"></script>
+<script src="kernel_ops.js?v=59151d2b" onerror="console.warn('§OPLOG LOAD_FAIL kernel_ops.js')"></script>
 <!-- Bonsai feature tree: the SIGNED op-log; geometry is a fold over it; history scrubber replays the recipe. -->
-<script src="bonsai_oplog.js?v=d034b0c2" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
+<script src="bonsai_oplog.js?v=4f2b0820" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
 <!-- §WORLD-HIST-MODELLER (RESUME_WORLD_HISTORY_DEDUP_RESTORE.md 4-step handoff): the SAME cross-page
      "W" log (common/whole_history.js) the Viewer/iDempiere/Gravity already write to. Loaded BEFORE
      history_bar.js so its internal WholeHistory.record mirror (the BUILDING_OPEN doc-type) has a live
@@ -283,7 +283,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="bonsai_outliner.js?v=8f46aed9" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
 <script src="bom_tree.js?v=1a2e7fb0" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree.js')"></script>
-<script src="bom_tree_outliner.js?v=bb868805" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree_outliner.js')"></script>
+<script src="bom_tree_outliner.js?v=1469245d" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree_outliner.js')"></script>
 <!-- Cross-edges: the typed SDG lateral edges (abuts/...) derived on-the-fly from the bbox substrate. -->
 <script src="cross_edges.js?v=1b92b819" onerror="console.warn('§XEDGE LOAD_FAIL cross_edges.js')"></script>
 <!-- Real per-element geometry (component_geometries/base_geometries) — read+recentre, no THREE/DOM deps.
@@ -292,7 +292,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="arc_editable.js?v=bf17fa1b" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
 <script src="sdg_cascade.js?v=a644f2f1" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
 <script src="clipboard.js?v=508a9601" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
-<script src="sdg_gate.js?v=b928714d" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
+<script src="sdg_gate.js?v=277371c5" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
 <script src="dagevu_engine.js?v=7af76f04" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
 <!-- §SAVE-1/2 (MODELLER_SAVE_COMPLETEIT.md): Save = validated snapshot promotion. sdg_save.js = pure
@@ -312,7 +312,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="str_walker_bridge.js?v=cd9cef57" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=ec1b5507" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=3feae947" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=b09a93ee" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=695015b5" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -326,7 +326,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../viewer/locale_loader.js?v=aa9e070a"></script>
 <script src="edit_delta_ui.js?v=0e04a732" onerror="console.warn('§S8 LOAD_FAIL edit_delta_ui.js')"></script>
 <!-- §S9 (TM_4D5D_VARIANCE_LANE §S9): "ERP ▸ Project Order" for the selected parts. Lazy: the Viewer-side ERP owners load only when the button is clicked. -->
-<script src="proj_order_ui.js?v=a318cef2" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
+<script src="proj_order_ui.js?v=c311ea8a" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
 <!-- Real-placement gate (WalkerDoctrine.md §10): the ONE shared resolveRealPlacement() every leaf placement
      (fixture, pipe, future component) must route through instead of inventing a bbox constant. Loaded BEFORE
      routewalker.js, whose _rwPlaceFromBOM (Path B fixture placement) is its first wired call site. -->
@@ -353,7 +353,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <!-- Building Parts Outliner category (Stairway/Lift Shaft/Plant Room) — Modeller-side port of the
      Viewer's Parts axis (viewer/navigate_find.js @ d04ddd5). Reads window.__dwBuf (the open building's
      substrate), same accessor disc_walker.js/modeller.html already use. hideWhenEmpty. -->
-<script src="building_parts_outliner.js?v=184b67f4" onerror="console.warn('§BUILDING-PARTS-OUTLINER LOAD_FAIL building_parts_outliner.js')"></script>
+<script src="building_parts_outliner.js?v=3e2925e0" onerror="console.warn('§BUILDING-PARTS-OUTLINER LOAD_FAIL building_parts_outliner.js')"></script>
 <script src="seed_trunk.js?v=9243288a" onerror="console.warn('§ST LOAD_FAIL seed_trunk.js')"></script>
 <!-- §TEAMS-EMBED — GATED Teams overlay over the live scene (teams/ROADMAP.md §S11). ONE inert guarded script:
      OFF by default (no flag) → init() returns immediately, NO pill/pane/module-fetch = pixel-identical. ON
@@ -713,7 +713,8 @@ window.Bonsai.decor = {
   names() { return _decor.map(d => d.name); },
   reapply(src) {
     const out = [];
-    _decor.forEach(d => { try { const r = d.fn(src); out.push(d.name + (r != null ? '=' + r : '')); } catch (e) { out.push(d.name + '!' + (e && e.message)); } });
+    _decor.forEach(d => { const t0 = performance.now(); try { const r = d.fn(src); out.push(d.name + (r != null ? '=' + r : '')); } catch (e) { out.push(d.name + '!' + (e && e.message)); }
+      const ms = performance.now() - t0; if (ms >= 2) out[out.length - 1] += '(' + ms.toFixed(0) + 'ms)'; });   // §COMMIT-TAIL: a slow re-apply names itself
     console.log('§DECOR-REFOLD src=' + src + ' applied=[' + out.join(' ') + ']');
     return out;
   }
@@ -810,6 +811,9 @@ const SK_CANCEL = _ico('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>') + '<span>
 let _soundOn = (localStorage.getItem('bonsai_sound') !== 'off');
 let _ac = null;
 function _actx() { try { _ac = _ac || new (window.AudioContext || window.webkitAudioContext)(); if (_ac.state === 'suspended' && _ac.resume) _ac.resume(); return _ac; } catch (e) { return null; } }
+// §COMMIT-TAIL (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): the AudioContext is made at idle after the FIRST
+// selection (the step before any edit), not inside the first edit's commit cue (40–70 ms measured there, once per page)
+window.addEventListener('dagevu:select', () => { if (!_soundOn || _ac) return; const mk = () => { if (_soundOn) _actx(); }; if (typeof requestIdleCallback === 'function') requestIdleCallback(mk, { timeout: 2000 }); else setTimeout(mk, 0); }, { once: true });
 function audioCue(kind) {
   if (!_soundOn) return;
   console.log('§AUDIO cue=' + kind + ' on=' + _soundOn);
@@ -1158,14 +1162,21 @@ function _syncSelOutlines() {
   const meshByFid = {}; g.children.forEach(o => { if (o.isMesh && o.userData.featureId != null) meshByFid[o.userData.featureId] = o; });
   Array.from(_selOutlines.keys()).forEach(fid => {        // drop stale: deselected, mesh gone, refolded geometry, or orphaned by a group clear
     const m = meshByFid[fid], o = _selOutlines.get(fid);
+    // §COMMIT-TAIL (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): every fold takes the outline lines out of the
+    // group (outside-fold children; bonsai_kernel does not dispose a line). A still-selected element whose mesh is the SAME gets its line back;
+    // only a new mesh (the moved element) rebuilds. Before, every edit rebuilt every selected outline. (Shifting a moved element's outline
+    // instead was tried and dropped: EdgesGeometry merges vertices on a 1e-4 m grid, so a shifted outline can differ from a rebuilt one.)
+    if (selectedIds.has(fid) && m && m.geometry.uuid === o.geoUuid && o.line.parent !== g && !o.line.parent) { g.add(o.line); return; }
     if (!selectedIds.has(fid) || !m || m.geometry.uuid !== o.geoUuid || o.line.parent !== g) _dropOutline(fid);
   });
   selectedIds.forEach(fid => {
     const m = meshByFid[fid]; if (!m) return;
     let o = _selOutlines.get(fid);
     if (!o) {
+      const _e0 = performance.now();
       const line = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 30), new THREE.LineBasicMaterial({ color: 0x4fc3f7 }));
       line.userData.selOutline = true; line.userData.outlineFor = fid; line.raycast = () => {};   // outline never steals a pick
+      const _ems = performance.now() - _e0; if (_ems > 20) console.log('§SEL-OUTLINE built fid=' + fid + ' verts=' + (m.geometry.attributes.position ? m.geometry.attributes.position.count : 0) + ' ms=' + _ems.toFixed(1));
       g.add(line); o = { line, geoUuid: m.geometry.uuid }; _selOutlines.set(fid, o);
     }
     o.line.material.color.setHex(fid === selectedId ? 0x4fc3f7 : 0x2b6a9c);   // primary bright, secondary dimmer
@@ -1175,8 +1186,12 @@ function _syncSelOutlines() {
 }
 function _paintSel() {                                    // emissive: primary brighter, secondaries dimmer, the rest off
   const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return;
+  const t0 = performance.now();
   g.children.forEach(o => { if (o.isMesh) _emis(o, selectedIds.has(o.userData.featureId) ? (o.userData.featureId === selectedId ? 0x2b5a8c : 0x1f3f5c) : 0x000000); });
+  const t1 = performance.now();
   _syncSelOutlines();
+  const t2 = performance.now();
+  if (t2 - t0 > 20) console.log('§SEL-TINT-SLOW tint=' + (t1 - t0).toFixed(1) + ' outlines=' + (t2 - t1).toFixed(1) + ' meshes=' + g.children.length + ' sel=' + selectedIds.size);   // §COMMIT-TAIL: a slow repaint names its half
 }
 // a re-fold rebuilds meshes (new geometry uuids) — re-sync outlines onto the fresh meshes
 window.addEventListener('bonsai:oplog', () => { try { _paintSel(); } catch (e) { } });
@@ -2039,8 +2054,19 @@ function histStamp(val) {
   const O = window.Bonsai.oplog; const n = O.length; const ops = O.db ? O._geomOps() : [];
   const at = val > 0 ? ops[val - 1] : null;
   histLabel.textContent = val + '/' + n + (at ? ' · ' + featLabel(at) : '');
-  slider.title = ops.length ? ops.map((o, i) => (i + 1) + '. ' + featLabel(o)).join('\n') : '';   // hover = full step list
+  _stepListOps = ops;   // §COMMIT-TAIL: the hover list is written when the pointer reaches the slider (see below), not on every commit
 }
+// hover = full step list. §COMMIT-TAIL (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): built when the pointer
+// enters the slider, once per op-log state — on every syncHistory it labelled every op (Terminal: 35,552 lines, 140–300 ms per edit).
+var _stepListOps = null, _stepListFor = null;   // var: hoisted — histStamp may run before this line
+function _stepListTitle() {
+  if (_stepListFor === _stepListOps) return;
+  const ops = _stepListOps || [];
+  slider.title = ops.length ? ops.map((o, i) => (i + 1) + '. ' + featLabel(o)).join('\n') : '';
+  _stepListFor = _stepListOps;
+}
+slider.addEventListener('pointerenter', _stepListTitle);
+slider.addEventListener('focus', _stepListTitle);
 function syncHistory() {
   const n = window.Bonsai.oplog.length;
   slider.max = n; slider.value = window.Bonsai.oplog.cursor; slider.disabled = n === 0;
@@ -2056,14 +2082,26 @@ function foldRecords(cursor) {
   const n = cursor == null ? window.Bonsai.oplog.cursor : Math.max(0, Math.min(cursor, ops.length));
   return ops.slice(0, n).map(o => ({ id: o.id, label: featLabel(o), op_hash: o.op_hash }));
 }
+// §COMMIT-TAIL (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): the count is all this paints (#rec-count); the
+// records themselves (a label per op — Terminal: 35,552 labels, 400–530 ms on every syncHistory) are built when window.Bonsai._records is
+// READ, for the cursor of the last paint, and kept until the op-log read or that cursor changes. Same values, built on demand.
+var _recAt = null, _recMemo = null;   // var: hoisted
 function paintRecords(cursor) {
-  const recs = foldRecords(cursor);
+  const O = window.Bonsai.oplog, ops = (O && O.db) ? O._geomOps() : [];
+  const n = !(O && O.db) ? 0 : (cursor == null ? O.cursor : Math.max(0, Math.min(cursor, ops.length)));
   let el = document.getElementById('rec-count');
   if (!el) { el = document.createElement('span'); el.id = 'rec-count'; el.style.display = 'none'; document.body.appendChild(el); }
-  el.textContent = String(recs.length);
-  window.Bonsai._records = recs;   // expose the record fold (the second projection of the one signed log)
-  return recs.length;
+  el.textContent = String(!(O && O.db) ? 0 : Math.min(n, ops.length));
+  _recAt = cursor;
+  return +el.textContent;
 }
+Object.defineProperty(window.Bonsai, '_records', { configurable: true, get() {   // expose the record fold (the second projection of the one signed log)
+  const O = window.Bonsai.oplog, ops = (O && O.db) ? O._geomOps() : null, cur = O ? O.cursor : 0;
+  if (_recMemo && _recMemo.ops === ops && _recMemo.at === _recAt && _recMemo.cur === cur) return _recMemo.recs;
+  const recs = foldRecords(_recAt);
+  _recMemo = { ops, at: _recAt, cur, recs };
+  return recs;
+} });
 // Apply a scrub cursor to BOTH folds (geometry + records). _applyingRemoteScrub guards the echo loop so a
 // cursor received over the timeline channel doesn't re-broadcast.
 let _applyingRemoteScrub = false;
@@ -3360,6 +3398,18 @@ async function commitMoveDrag() {
 }
 canvas.addEventListener('pointerup', () => { if (moving && _moveDrag) commitMoveDrag(); });
 // §GATE-1 helpers (RESUME_MODELLER_CONFORMITY_GATE.md). Snapshot every editable mesh's world AABB → {fid: box}.
+// §COMMIT-TAIL (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §8 lever iii — Witness: W-COMMIT-TAIL): the gate reads every mesh's box twice per
+// edit (before + after). computeBoundingBox() walked every vertex of every mesh each time (Terminal: 35,552 meshes); the incremental fold
+// keeps every untouched mesh's geometry, so its box is kept per geometry and its position attribute's version (a rebuilt mesh is a new
+// geometry; a position write that tells three.js — needsUpdate — bumps the version). Same box values, computed once per geometry state.
+const _gateBoxMemo = new WeakMap();
+function _gateBoxOf(geom) {
+  const P = geom.attributes && geom.attributes.position, c = _gateBoxMemo.get(geom);
+  if (c && c.P === P && c.v === (P ? P.version : -1)) return c.b;
+  geom.computeBoundingBox(); const bb = geom.boundingBox, b = [bb.min.x, bb.max.x, bb.min.y, bb.max.y, bb.min.z, bb.max.z];
+  _gateBoxMemo.set(geom, { P, v: P ? P.version : -1, b });
+  return b;
+}
 function _gateBoxes() {
   // §ANCHOR (W-E2E-VOID-ANCHOR G5): invisible ride anchors are EXCLUDED from the conformity/save gate —
   // the gate audits RENDERED geometry only; anchors' boxes live in gridmove._buildBoxByFid (which
@@ -3368,7 +3418,7 @@ function _gateBoxes() {
   // §13.6 a measuring switch, off in the app: boxes in the lattice frame, so a long member on a rotated lattice gets a tight box and not a 4 m wide one. Set only by edit_cli --lattice-boxes.
   const th = window.__gateLatticeBoxes && window.swbGateInfo && window.swbGateInfo() ? (window.swbGateInfo().theta || 0) : 0;
   if (g && th) { g.children.forEach(m => { if (m.isMesh && m.userData && m.userData.featureId != null && !m.userData.anchor) { const P = m.geometry.attributes.position, b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]; for (let i = 0; i < P.count; i++) { const f = window.swToFrame(P.getX(i), P.getY(i), th), z = P.getZ(i); if (f[0] < b[0]) b[0] = f[0]; if (f[0] > b[1]) b[1] = f[0]; if (f[1] < b[2]) b[2] = f[1]; if (f[1] > b[3]) b[3] = f[1]; if (z < b[4]) b[4] = z; if (z > b[5]) b[5] = z; } out[m.userData.featureId] = b; } }); return out; }
-  if (g) g.children.forEach(m => { if (m.isMesh && m.userData && m.userData.featureId != null && !m.userData.anchor) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; out[m.userData.featureId] = [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z]; } });
+  if (g) g.children.forEach(m => { if (m.isMesh && m.userData && m.userData.featureId != null && !m.userData.anchor) out[m.userData.featureId] = _gateBoxOf(m.geometry).slice(); });
   return out;
 }
 // §LINKS-INDEX (SPEC_INCREMENTAL_FOLD.md §5.2, build step §5.6-1): window.Bonsai.relations = the ONE place every consumer asks
@@ -3454,14 +3504,20 @@ function _gateRel() {
   // relation — pre-anchor these hosts had no fid at all (h==null skipped them), so this keeps the gate's
   // inputs byte-identical; without it, a door-out-of-host check would gate against a host box the gate
   // itself (deliberately) does not carry.
-  const X = window.swXEdges || {}, fbg = window.__arcFidByGuid || {}, relSet = {}, hostOf = {}, abuts = [];
+  const X = window.swXEdges || {}, fbg = window.__arcFidByGuid || {}, relSet = {}, hostOf = {};
   const anc = window.__arcAnchorFids || null, isAnc = (fid) => !!(anc && anc.has(fid));
   // hosted-by pairs come from the ONE relation index (§5.2), not a second scan of the fills rows
   const R = window.Bonsai.relations.index();
   ((R && R.pairs) || []).forEach(p => { const h = p.host, f = p.child; if (!isAnc(h) && !isAnc(f)) { relSet[Math.min(h, f) + '|' + Math.max(h, f)] = 1; hostOf[f] = h; } });
-  (X.abuts || []).forEach(e => { const a = fbg[e.a], b = fbg[e.b]; if (a != null && b != null && !isAnc(a) && !isAnc(b)) { relSet[Math.min(a, b) + '|' + Math.max(a, b)] = 1; abuts.push({ a, b }); } });
-  return { related: (a, b) => !!relSet[Math.min(a, b) + '|' + Math.max(a, b)], hostOf: hostOf, abuts: abuts };
+  // §COMMIT-TAIL (SPEC_INCREMENTAL_FOLD.md §8): the abuts part is a pure function of the extracted edges, the guid bridge and the anchor set —
+  // none changes on an edit — so its pair keys are kept per (abuts, bridge, anchors) instead of rebuilt per edit (Terminal: 50–70 ms a gate)
+  const AK = _gateAbutsMemo && _gateAbutsMemo.x === X.abuts && _gateAbutsMemo.xn === (X.abuts ? X.abuts.length : -1) && _gateAbutsMemo.fbg === fbg && _gateAbutsMemo.anc === anc && _gateAbutsMemo.ancN === (anc ? anc.size : -1) ? _gateAbutsMemo
+    : (_gateAbutsMemo = (() => { const keys = {}, list = [], byFid = new Map(); (X.abuts || []).forEach(e => { const a = fbg[e.a], b = fbg[e.b]; if (a != null && b != null && !isAnc(a) && !isAnc(b)) { keys[Math.min(a, b) + '|' + Math.max(a, b)] = 1; const k = list.push({ a, b }) - 1; [a, b].forEach(f => { const l = byFid.get(+f); if (l) { if (l[l.length - 1] !== k) l.push(k); } else byFid.set(+f, [k]); }); } });
+      return { x: X.abuts, xn: X.abuts ? X.abuts.length : -1, fbg, anc, ancN: anc ? anc.size : -1, keys, list, byFid }; })());
+  // the kept pair list itself (read-only in SdgGate.evaluate) + its per-fid index, so an edit visits only its own pairs
+  return { related: (a, b) => { const k = Math.min(a, b) + '|' + Math.max(a, b); return !!(relSet[k] || AK.keys[k]); }, hostOf: hostOf, abuts: AK.list, abutsIdx: AK.byFid };
 }
+var _gateAbutsMemo = null;   // var: hoisted
 // evaluate conformity on the just-committed edit; toast + emissive-highlight the offending pairs; return a status tag.
 window.__gateBoxes = _gateBoxes;   // test hook (mirrors window.__commitMove) — read live world AABBs, W-SAVE-COMPLETEIT E2E fixture engineering
 window.__gateRel = _gateRel;       // test hook — read the live abuts/hostOf relation (same)
@@ -3522,7 +3578,9 @@ async function revertRed(tok) {
 function _runGate(before, moved, gopts) {
   window.__gateOrange = [];                                   // §ORANGE-ACCEPT: suggestions belong to the edit just made only
   if (!(window.SdgGate && window.__arcFidByGuid)) return '';
-  const res = window.SdgGate.evaluate(before, _gateBoxes(), moved, _gateRel(), gopts || {});
+  const _g0 = performance.now(), _ga = _gateBoxes(), _g1 = performance.now(), _gr = _gateRel(), _g2 = performance.now();
+  const res = window.SdgGate.evaluate(before, _ga, moved, _gr, gopts || {});
+  console.log('§GATE-MS boxes=' + (_g1 - _g0).toFixed(1) + ' rel=' + (_g2 - _g1).toFixed(1) + ' eval=' + (performance.now() - _g2).toFixed(1) + ' moved=' + moved.length);   // §COMMIT-TAIL (SPEC_INCREMENTAL_FOLD.md §8)
   window.__lastGateDetail = res;   // test hook: the last gate's pairs (W-DXF-ADD-BAY B9)
   if (!res.red.length && !res.orange.length) return '';
   if (window.SdgSave) window.__gateOrange = window.SdgSave.planHeal(res.orange).healable;
@@ -3557,7 +3615,9 @@ async function _commitUserGesture(ops) {
 async function commitMove(dx, dy, dz) {
   const ids = selectedIds.size ? Array.from(selectedIds) : (selectedId != null ? [selectedId] : []);
   if (!ids.length) return;                                     // guard: never move an absent/undone feature
+  const _mt0 = performance.now();                               // §MOVE-TAIL (SPEC_INCREMENTAL_FOLD.md §8): where an edit's time goes, by stage
   const _gateBefore = _gateBoxes();                            // §GATE-1: snapshot AABBs BEFORE the edit (delta-honest)
+  const _mt1 = performance.now();
   setStat(ids.length > 1 ? ('moving ' + ids.length + ' objects…') : 'moving…');
   try {
     let lastVerify = true;
@@ -3571,7 +3631,9 @@ async function commitMove(dx, dy, dz) {
       (tid, ride) => ({ op_type: 'GEOM_MOVE', params: ride ? { parent: tid, dx, dy, dz, ride } : { parent: tid, dx, dy, dz } }),
       (rfid) => ({ op_type: 'GEOM_MOVE', params: { parent: rfid, dx, dy, dz, induced: 'hosted-by' } }));
     const riders = plan.riders, gOps = plan.ops;
+    const _mt2 = performance.now();
     const res = await _commitUserGesture(gOps);
+    const _mt3 = performance.now();
     lastVerify = res.verify;
     for (const tid of ids) console.log('§MOVE commit dx=' + dx.toFixed(3) + ' dy=' + dy.toFixed(3) + ' dz=' + dz.toFixed(3) + ' parent=' + tid + ' verify=' + res.verify);
     for (const rfid of riders) console.log('§SDG-CASCADE hosted-by rider=' + rfid + ' rides host-move dx=' + dx.toFixed(3) + ' dy=' + dy.toFixed(3) + ' dz=' + dz.toFixed(3) + ' verify=' + res.verify);
@@ -3580,11 +3642,18 @@ async function commitMove(dx, dy, dz) {
     // (wall clash / door out of its host), ORANGE = soft accept/ignore (tight clearance). REPORTS (does not revert);
     // the signed op stands, the user decides (spine: no auto-converge, user-gated).
     const gateMsg = _runGate(_gateBefore, ids.concat(riders));
+    const _mt4 = performance.now();
     window.__lastGate = gateMsg;                          // test hook (W-SDG-GATE smoke): last gate status
     setStat((ids.length > 1 ? ('moved ' + ids.length + ' objects') : ('moved #' + ids[0])) + (riders.length ? (' +' + riders.length + ' hosted') : '') + ' Δ(' + dx.toFixed(2) + ',' + dy.toFixed(2) + ',' + dz.toFixed(2) + ')  verify=' + lastVerify + (gateMsg ? '  ' + gateMsg : ''));
-    audioCue('commit'); syncHistory(); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();
+    // §COMMIT-TAIL (SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL R): no second Outliner paint here — the commit's _emit already
+    // repainted it ('bonsai:oplog' → Outliner.refresh) from the same state (Terminal: a second ~300 ms paint per move)
+    audioCue('commit'); syncHistory();
+    const _mt5 = performance.now();
     window.Bonsai.selectMany(ids); clearMoveGhost();      // re-fold replaced the meshes → always re-grab fresh refs (no stale)
     if (moving) buildMoveGizmo();                         // reposition the gizmo on the moved selection (move mode only)
+    const _mt6 = performance.now(), _f = x => x.toFixed(1);
+    console.log('§MOVE-TAIL rows=' + gOps.length + ' gateBefore=' + _f(_mt1 - _mt0) + ' plan=' + _f(_mt2 - _mt1) + ' commit=' + _f(_mt3 - _mt2) + ' gate=' + _f(_mt4 - _mt3) +
+      ' history=' + _f(_mt5 - _mt4) + ' select=' + _f(_mt6 - _mt5) + ' total=' + _f(_mt6 - _mt0) + ' ms');
   } catch (err) {
     clearMoveGhost(); if (moving && ids.length) { window.Bonsai.selectMany(ids); buildMoveGizmo(); }   // don't strand the drag ghost on a failed commit
     setStat('FAIL ' + (err && err.message || err)); console.warn('§MODELLER move fail ' + err);
@@ -3608,6 +3677,7 @@ window.__saveGateBaseline = null;
 window.__saveGateInit = function () {
   if (!(window.SdgGate && window.__arcFidByGuid)) return;
   window.__saveGateBaseline = _gateBoxes();
+  _gateRel();   // §COMMIT-TAIL (SPEC_INCREMENTAL_FOLD.md §8): build the abuts keys once here, at the end of the Open, not on the first edit
   console.log('§SAVE_BASELINE armed name=' + (window.__dwName || '?') + ' elements=' + Object.keys(window.__saveGateBaseline).length);
 };
 // _diffMoved(before, after) -> [fid,...] whose AABB actually differs since the baseline (or is new). REQUIRED
@@ -3760,7 +3830,7 @@ async function commitRotate(drot) {
     for (const tid of ids) { const k = window.Bonsai.relations.rideClosure(tid); if (k.length) console.log('§LINK-RIDE-SKIP kind=rotate host=' + tid + ' children=' + k.length + ' (riders are not rotated with their host)'); }
     for (const tid of ids) console.log('§ROTATE commit drot=' + drot.toFixed(2) + ' parent=' + tid + ' verify=' + v);
     setStat('rotated ' + (ids.length > 1 ? ids.length + ' objects about centroid' : '#' + ids[0]) + ' ' + (drot >= 0 ? '+' : '') + drot.toFixed(1) + '°  verify=' + v);
-    audioCue('commit'); syncHistory(); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();
+    audioCue('commit'); syncHistory();   // §COMMIT-TAIL: the commit's _emit repainted the Outliner (see commitMove)
     window.Bonsai.selectMany(ids); clearMoveGhost();
     if (moving) buildMoveGizmo();                              // rebuild gizmo (resets the preview spin) on the rotated selection
   } catch (err) {
@@ -3782,7 +3852,7 @@ async function commitScale(ax, f) {
     v = (await _commitUserGesture(ids.map(tid => ({ op_type: 'GEOM_SCALE', params: { parent: tid, fx: P.fx, fy: P.fy, fz: P.fz } })))).verify;   // §ONE-GESTURE-ONE-UNDO
     for (const tid of ids) console.log('§SCALE commit ' + ax + '=' + f.toFixed(3) + ' parent=' + tid + ' verify=' + v);
     setStat('scaled #' + ids[0] + ' ' + ax.toUpperCase() + ' ×' + f.toFixed(2) + '  verify=' + v);
-    audioCue('commit'); syncHistory(); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();
+    audioCue('commit'); syncHistory();   // §COMMIT-TAIL: the commit's _emit repainted the Outliner (see commitMove)
     window.Bonsai.selectMany(ids); clearMoveGhost();
     if (moving) buildMoveGizmo();
   } catch (err) {
@@ -4508,6 +4578,7 @@ async function deleteSelected() {
   if (msg) toast(msg, 'info', { ms: 8000, action: { label: 'Undo', fn: () => doUndo() } });
 }
 bDel.onclick = () => deleteSelected();
+window.__doUndo = doUndo; window.__deleteSelected = deleteSelected;   // test hooks (W-COMMIT-TAIL, SPEC_INCREMENTAL_FOLD.md §8): await the real Ctrl+Z / Delete paths end to end
 window.addEventListener('keydown', (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '');
   if (typing) return;
