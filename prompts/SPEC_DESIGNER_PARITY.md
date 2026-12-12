@@ -829,6 +829,64 @@ can be drawn or placed BY TYPE"*):
   through; the realGeomHash fold = the source mesh (position hash).
 - **Q5 lazy:** the module is absent after page open and present after the first Wall click (W-BOOT-WEIGHT row).
 
+### §5a REFINED 2026-12-13 — the extractor half, as built (read before 5b)
+**One reader, three callers.** `IfcExtractCore.readTypes(ifcApi, modelID, WebIFC, scale, log)` (pure, in `ifc_extract_core.js`) reads, from the
+file only: every `IfcRelDefinesByType` → one type per distinct RelatingType (`type_guid`, `type_class` = the schema's entity name, e.g.
+`IfcWallType`, `IfcDoorStyle` in IFC2X3; `occurrence_class` = the class(es) of the objects it relates, sorted, comma-joined when mixed; `name`;
+`predefined_type` as stated, else NULL); each related object → its type; and every `IfcMaterialLayerSet` → `material_layers` rows (sequence
+from 0 in file order, `material_name`, `thickness_m` = LayerThickness × the file's length unit (NULL when the unit is unresolved, never
+assumed), `is_ventilated`). A type's `layer_set_name` = the set its OWN `IfcRelAssociatesMaterial` names (layer set or layer-set usage →
+ForLayerSet), else the ONE set every occurrence's usage names (`source` records which: `type` / `occurrences`), else NULL. A set with no
+name is keyed `#<expressID>` (an identifier, logged), so it is never merged into a namesake. Callers: `extractToDb` (the browser open, the
+Node tool, the Viewer export), and `modeller/tools/gen_type_patch.js` (residents).
+**Tables (additive, written after every existing table; absent when the file states none, as `element_dxf2bim` / `ifc_grid_axis`):**
+`element_type_def (type_guid TEXT PRIMARY KEY, type_class, occurrence_class, name, predefined_type, layer_set_name, source)` with
+`source = 'ifc:IfcRelDefinesByType'`; `element_type` gains `type_guid` + `layer_set_name` and a row for EVERY occurrence that has a type or
+names a layer set (doors / windows keep their type-name-else-ObjectType rule; another class gets a row when typed, `source='type'`, or when
+only its own material association names a layer set, `source='layer_set'`, type_name NULL — **measured: Duplex_ARC.ifc (Revit IFC2X3)
+states NO IfcWallType** (its 37 types are 6 window styles, 6 door styles, 25 furniture types); its walls are typed only by the layer set
+their usage names ("Basic Wall:Exterior - …", 91 occurrences), so without this column the palette could not tell a wall type there); `material_layers` in the residents' patch
+schema `(layer_set_name, sequence, material_name, thickness_m, is_ventilated, PK(layer_set_name, sequence))`. `§TYPE-DEF types= byClass=
+typed= layerSets= layers= layerSetOf={type:n,occurrences:n,none:n} unnamedSets= dupSetNames=`.
+**NOT written, decided (measured reason, not a preference):** `rel_material_layer_set` (the per-OCCURRENCE usage). Its presence ARMS
+`arc_editable.js` `_layerGate` (§LAYER-GATE, the owner's NO-FALLBACK rule): every element it names with `layer_count > 1` and no
+`component_geometry_layers` rows is REFUSED, never drawn. An opened user IFC has no per-layer meshes, so writing it would make every
+layered wall of a user's file vanish on Open. The palette needs only the TYPE's layer set (above). `⛔ Should an opened IFC carry
+rel_material_layer_set (and so arm §LAYER-GATE, refusing its layered walls until per-layer meshes are cut in the browser), or stay as
+built (type layers only, occurrences drawn as today)?` — built the second way; `lod_reader.layerApi` therefore stays null on an opened
+IFC, as today.
+**Residents (DB-CHANGES rule):** `node modeller/tools/gen_type_patch.js <resident>` reads the resident's source IFC (the W-IFC-OPEN-ONE map)
+through the same `readTypes` and writes ONE generated section `-- §PALETTE-TYPES BEGIN … END` into `modeller/patches/<db>.sql`
+(regenerated in place; every statement idempotent: `CREATE TABLE IF NOT EXISTS`, `ALTER TABLE element_type ADD COLUMN type_guid / layer_set_name`
+(the loader tolerates the duplicate), multi-row `INSERT OR IGNORE`, 200 rows a statement). `element_type` rows only for guids the resident holds. `material_layers` rows ride along;
+the section is NOT written when the source states no type and no layer set (Terminal: `TerminalMerged.ifc` has 0 IfcRelDefinesByType, 0
+IfcMaterialLayerSet — nothing to carry); `rel_material_layer_set` is not added (same gate: Duplex already ships its own, the others must not arm it). No binary DB moves.
+
+### §5a RESULT 2026-12-13 — the extractor half BUILT (feat/palette-extract)
+**Built:** `ifc_extract_core.js` `readTypes` + `fileLengthScale` (the unit rule moved verbatim out of `extractToDb`, one owner) → `element_type_def`,
+`element_type.type_guid` / `layer_set_name`, `material_layers`; `mergeElements` carries the merged elements' types and sets;
+`modeller/tools/gen_type_patch.js` → a generated `§PALETTE-TYPES` section in 7 resident patches (Terminal: none, its source states no type).
+**W-PALETTE PART=extract** (`modeller/tests/witness_palette.js`, node, web-ifc counted IN the witness): **main `f20f2c23`: 2 PASS / 10 FAIL / 1
+INCONCLUSIVE** (element_type_def / material_layers absent; Q1e PASS on main too: it carries no rel_material_layer_set) → **branch: 21 PASS / 0 FAIL /
+1 INCONCLUSIVE** (Q1c Duplex: the file states no IfcWallType — nothing to judge, said).
+| claim | Duplex_ARC.ifc | SampleHouse_ARC.ifc |
+|---|---|---|
+| Q1a element_type_def = distinct RelatingType, per entity | 37 = 37 (6 IfcWindowStyle, 6 IfcDoorStyle, 25 IfcFurnitureType) | 20 = 20 (2 IfcWallType, 4 Plate, 1 CurtainWall, 3 Door, 1 Window, 9 Furniture) |
+| Q1b material_layers = IfcMaterialLayer | 41 = 41; all 41 = IfcOpenShell's rows (the resident's §LOD400-LAYERS-REAL), max Δt 0 | 19 = 19 |
+| Q1c IfcWallType layer set + Σ (unit read in the witness) | INCONCLUSIVE (none stated) | 2/2 (one states a set: 0.095 m; one states none) |
+| Q1d element_type.type_guid = the file's relation, no dangling | 99/99 | 34/34 |
+| Q1d-LS untyped occurrences' layer set | 91/91 | 7/7 |
+| Q1e no rel_material_layer_set (§LAYER-GATE disarmed) | absent | absent |
+| Q1f resident + patch = the open's rows, twice-applied stable | 37 defs, 99 typed, 91 set, 41 layers | 20 / 34 / 7 / 19 |
+**Q1g every resident patch** (applied as the loader does, twice; 0 failed statements; no stray element / type / layer set): Clinic 481 types / 2,556
+occurrences / 23 layers (apply 55 ms) · Duplex 37 / 190 / 41 (16 ms) · Garage 203 / 635 / 42 (27 ms) · HHS 480 / 2,384 / 20 (94 ms) · Hospital
+1,129 / 6,949 / 58 (371 ms, the patch grows 1.31 → 2.12 MB of SQL text; resident patches are fetched on open, not precached) · SampleCastle
+187 / 3,056 / 34 · SampleHouse 20 / 39 / 19. In the page, the Duplex patch's rows reach the palette (§5b Q2a: 27 entries from the resident).
+**Re-run set** (logs `~/.cache/…` not kept; scratch fleet, this branch): W-IFC-OPEN-ONE 30/0 (O1 same DB as the patched resident, O5 the raw Duplex
+.ifc in the page) · W-FOLD-INCR-PARITY Duplex 109/0, SampleCastle 109/0 · W-LINK-RIDE 8/0 (BASELINE the old-shape log) · W-LINK-ROWS 13/0 ·
+W-DELETE-HOST 8/0 · W-RELOAD-FOLD 6/0 · W-E2E-INSERT-OPENING 7/0 · W-CLIPBOARD 6/0 · W-BOOT-WEIGHT 20/0. `gen_manifest --check` PASS (cache v393),
+`npx eslint` 0 errors on the changed files.
+
 ## §6 Film claim list — what the film may say, and what it must NOT
 
 **The chain witness — W-DESIGNER-CHAIN** (`witness_designer_chain.js`). One real-user run, the film's own script, with no

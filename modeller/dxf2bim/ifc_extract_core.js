@@ -166,6 +166,110 @@ function extractColorFromRepresentation(ifcApi, modelID, repExpressID) {
 
 // ctx: { WebIFC, ifcApi (initialised), ifcData (Uint8Array), buildingName, sourceName, discOverride, db, Buf, log, progress }
 // Buf: { from(arrayBuffer) -> bytes, concat([bytes...]) -> bytes } (Node: Buffer; browser: Uint8Array shim)
+// the file's length unit -> metres, as its IfcProject's IfcUnitAssignment states it (null = not resolvable: never assumed). Moved verbatim out of extractToDb (§TYPE-DEF).
+function fileLengthScale(ifcApi, modelID, WebIFC) {
+  const ref = v => (v && typeof v === 'object' && 'value' in v) ? v.value : v;
+  const num = v => (v && typeof v === 'object') ? Number(v.value) : Number(v);
+  const SI_PREFIX = { EXA: 1e18, PETA: 1e15, TERA: 1e12, GIGA: 1e9, MEGA: 1e6, KILO: 1e3, HECTO: 1e2, DECA: 1e1,
+    DECI: 1e-1, CENTI: 1e-2, MILLI: 1e-3, MICRO: 1e-6, NANO: 1e-9, PICO: 1e-12, FEMTO: 1e-15, ATTO: 1e-18 };
+  // length unit -> metres (null = not resolvable; origin then written null, never assumed)
+  const siScale = u => (u.Name && ref(u.Name) === 'METRE') ? (u.Prefix ? (SI_PREFIX[ref(u.Prefix)] || null) : 1) : null;
+  let lengthScale = null;
+  const pids = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCPROJECT);
+  if (pids.size() > 0) {
+    const pr = ifcApi.GetLine(modelID, pids.get(0));
+    const ua = pr.UnitsInContext ? ifcApi.GetLine(modelID, ref(pr.UnitsInContext)) : null;
+    for (const uh of (ua && ua.Units) || []) {
+      const u = ifcApi.GetLine(modelID, ref(uh));
+      if (!u || !u.UnitType || ref(u.UnitType) !== 'LENGTHUNIT') continue;
+      if (u.type === WebIFC.IFCSIUNIT) lengthScale = siScale(u);
+      else if (u.type === WebIFC.IFCCONVERSIONBASEDUNIT && u.ConversionFactor) {
+        const mwu = ifcApi.GetLine(modelID, ref(u.ConversionFactor));
+        const base = mwu.UnitComponent ? ifcApi.GetLine(modelID, ref(mwu.UnitComponent)) : null;
+        const bs = base && base.type === WebIFC.IFCSIUNIT ? siScale(base) : null;
+        lengthScale = (bs != null && mwu.ValueComponent) ? num(mwu.ValueComponent) * bs : null;
+      }
+      break;
+    }
+  }
+  return lengthScale;
+}
+
+// §TYPE-DEF (bim-ootb prompts/SPEC_DESIGNER_PARITY.md §5a REFINED 2026-12-13): the model's TYPES, read from the file only. Every IfcRelDefinesByType ->
+// one type per distinct RelatingType + each related object's type; every IfcMaterialLayerSet -> its layers (thickness x the file's length unit, null
+// when that unit is unresolved). A type's layer set = the one its own IfcRelAssociatesMaterial names, else the ONE set all its occurrences' usages
+// name, else none. Nothing inferred. ONE reader: extractToDb and modeller/tools/gen_type_patch.js (residents) both call it.
+// -> { defs: [{ id, type_guid, type_class, occurrence_class, name, predefined_type, layer_set_name, layerFrom }], occ: Map(objectId -> typeId), setOf: Map(objectId -> layer set name),
+//      layers: [{ layer_set_name, sequence, material_name, thickness_m, is_ventilated }], stats }
+function readTypes(ifcApi, modelID, WebIFC, scale, log) {
+  log = log || function () {};
+  const ref = v => (v && typeof v === 'object' && 'value' in v) ? v.value : v;
+  const clsOf = (id, l) => { try { l = l || ifcApi.GetLine(modelID, id); return (l && l.constructor && /^Ifc[A-Z]/.test(l.constructor.name)) ? l.constructor.name : properClassName(ifcApi.GetNameFromTypeCode(l.type) || ''); } catch (e) { return null; } };
+  const typeOcc = new Map(), occ = new Map();   // typeId -> Set(object ids); object id -> typeId
+  const rels = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELDEFINESBYTYPE);
+  for (let i = 0; i < rels.size(); i++) {
+    const r = ifcApi.GetLine(modelID, rels.get(i));
+    if (!r || !r.RelatingType || !r.RelatedObjects) continue;
+    const tid = ref(r.RelatingType);
+    if (!typeOcc.has(tid)) typeOcc.set(tid, new Set());
+    for (const o of r.RelatedObjects) { const oid = ref(o); typeOcc.get(tid).add(oid); occ.set(oid, tid); }
+  }
+  // layer sets: every IfcMaterialLayerSet in the file, keyed by its name (an unnamed set by '#<expressID>', an identifier, never merged into a namesake)
+  const setName = new Map(), layers = [], seenName = new Set();
+  let unnamed = 0, dupNames = 0;
+  const sets = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCMATERIALLAYERSET);
+  for (let i = 0; i < sets.size(); i++) {
+    const sid = sets.get(i), s = ifcApi.GetLine(modelID, sid);
+    let nm = s && s.LayerSetName && s.LayerSetName.value != null && String(s.LayerSetName.value) !== '' ? String(s.LayerSetName.value) : null;
+    if (nm == null) { nm = '#' + sid; unnamed++; }
+    setName.set(sid, nm);
+    if (seenName.has(nm)) { dupNames++; continue; }   // the first set of a name keeps the key (PK layer_set_name, sequence); counted, logged
+    seenName.add(nm);
+    ((s && s.MaterialLayers) || []).forEach((lh, k) => {
+      let L = null; try { L = ifcApi.GetLine(modelID, ref(lh)); } catch (e) {}
+      if (!L) return;
+      let mat = null; try { const m = L.Material ? ifcApi.GetLine(modelID, ref(L.Material)) : null; mat = m && m.Name ? m.Name.value : null; } catch (e) {}
+      const th = L.LayerThickness != null ? Number(ref(L.LayerThickness)) : NaN;
+      const v = ref(L.IsVentilated);
+      layers.push({ layer_set_name: nm, sequence: k, material_name: mat, thickness_m: (isFinite(th) && scale != null) ? th * scale : null, is_ventilated: (v === true || v === 'T' || v === '.T.' || v === 'TRUE') ? 1 : 0 });
+    });
+  }
+  // which set each type / occurrence names (IfcRelAssociatesMaterial: a layer set, or a usage -> its ForLayerSet)
+  const setOfObj = new Map();
+  const am = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELASSOCIATESMATERIAL);
+  for (let i = 0; i < am.size(); i++) {
+    try {
+      const r = ifcApi.GetLine(modelID, am.get(i)); if (!r || !r.RelatingMaterial || !r.RelatedObjects) continue;
+      let mid = ref(r.RelatingMaterial); const m = ifcApi.GetLine(modelID, mid);
+      if (m && m.type === WebIFC.IFCMATERIALLAYERSETUSAGE && m.ForLayerSet) mid = ref(m.ForLayerSet);
+      else if (!m || m.type !== WebIFC.IFCMATERIALLAYERSET) continue;
+      if (!setName.has(mid)) continue;
+      for (const o of r.RelatedObjects) setOfObj.set(ref(o), setName.get(mid));
+    } catch (e) {}
+  }
+  const defs = [], byClass = {}, layerFrom = { type: 0, occurrences: 0, none: 0 };
+  for (const [tid, objs] of typeOcc) {
+    let t = null; try { t = ifcApi.GetLine(modelID, tid); } catch (e) {}
+    if (!t || !t.GlobalId) continue;
+    const oc = new Set(); objs.forEach(oid => { let c = null; try { c = properClassName(ifcApi.GetNameFromTypeCode(ifcApi.GetLineType(modelID, oid)) || ''); } catch (e) {} if (c) oc.add(c); });
+    let lsn = setOfObj.get(tid) || null, from = lsn ? 'type' : 'none';
+    if (!lsn) { const s = new Set(); let all = objs.size > 0; objs.forEach(oid => { const n = setOfObj.get(oid); if (n) s.add(n); else all = false; }); if (all && s.size === 1) { lsn = [...s][0]; from = 'occurrences'; } }
+    layerFrom[from]++;
+    const pdt = t.PredefinedType ? ref(t.PredefinedType) : null;
+    const d = { id: tid, type_guid: t.GlobalId.value, type_class: clsOf(tid, t), occurrence_class: [...oc].sort().join(',') || null, name: t.Name && t.Name.value != null ? String(t.Name.value) : null,
+      predefined_type: pdt != null ? String(pdt) : null, layer_set_name: lsn, layerFrom: from };
+    defs.push(d); byClass[d.type_class] = (byClass[d.type_class] || 0) + 1;
+  }
+  const stats = { types: defs.length, byClass, typed: occ.size, layerSets: seenName.size, layers: layers.length, layerFrom, unnamedSets: unnamed, dupSetNames: dupNames };
+  log(`§TYPE-DEF types=${stats.types} byClass=${JSON.stringify(byClass)} typed=${stats.typed} layerSets=${stats.layerSets} layers=${stats.layers} layerSetOf=${JSON.stringify(layerFrom)} unnamedSets=${unnamed} dupSetNames=${dupNames} scale=${scale}`);
+  const setOf = new Map(); setOfObj.forEach((nm, oid) => { if (!typeOcc.has(oid)) setOf.set(oid, nm); });   // an OCCURRENCE's own layer set (its usage -> ForLayerSet)
+  stats.occLayerSet = setOf.size;
+  return { defs, occ, setOf, layers, stats };
+}
+
+const TYPE_DEF_DDL = 'CREATE TABLE IF NOT EXISTS element_type_def (type_guid TEXT PRIMARY KEY, type_class TEXT, occurrence_class TEXT, name TEXT, predefined_type TEXT, layer_set_name TEXT, source TEXT)';
+const MATERIAL_LAYERS_DDL = 'CREATE TABLE IF NOT EXISTS material_layers (layer_set_name TEXT NOT NULL, sequence INTEGER NOT NULL, material_name TEXT, thickness_m REAL, is_ventilated INTEGER DEFAULT 0, PRIMARY KEY (layer_set_name, sequence))';
+
 async function extractToDb(ctx) {
   const WebIFC = ctx.WebIFC, Buf = ctx.Buf, log = ctx.log || function () {}, progress = ctx.progress || function () {};
   const ifcPath = ctx.sourceName;
@@ -713,31 +817,11 @@ async function extractToDb(ctx) {
   const storeyElevRows = [];   // §L1.6: { guid, name, attr, z } metres
   let gridRes = null;   // §IFC-GRID (prompts/DISC_WALK_DRAWN_MAINS.md §4.2a): the file's stated grid, read by common/ifc_grid_read.js
   const doorOpCount = { style: 0, type: 0, occurrence: 0, none: 0, noPlacement: 0 };
+  let typeScale = null;   // §TYPE-DEF: the storeys' length rule (uScale below), for layer thicknesses
   try {
     const ref = v => (v && typeof v === 'object' && 'value' in v) ? v.value : v;
     const num = v => (v && typeof v === 'object') ? Number(v.value) : Number(v);
-    const SI_PREFIX = { EXA: 1e18, PETA: 1e15, TERA: 1e12, GIGA: 1e9, MEGA: 1e6, KILO: 1e3, HECTO: 1e2, DECA: 1e1,
-      DECI: 1e-1, CENTI: 1e-2, MILLI: 1e-3, MICRO: 1e-6, NANO: 1e-9, PICO: 1e-12, FEMTO: 1e-15, ATTO: 1e-18 };
-    // length unit -> metres (null = not resolvable; origin then written null, never assumed)
-    const siScale = u => (u.Name && ref(u.Name) === 'METRE') ? (u.Prefix ? (SI_PREFIX[ref(u.Prefix)] || null) : 1) : null;
-    let lengthScale = null;
-    const pids = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCPROJECT);
-    if (pids.size() > 0) {
-      const pr = ifcApi.GetLine(modelID, pids.get(0));
-      const ua = pr.UnitsInContext ? ifcApi.GetLine(modelID, ref(pr.UnitsInContext)) : null;
-      for (const uh of (ua && ua.Units) || []) {
-        const u = ifcApi.GetLine(modelID, ref(uh));
-        if (!u || !u.UnitType || ref(u.UnitType) !== 'LENGTHUNIT') continue;
-        if (u.type === WebIFC.IFCSIUNIT) lengthScale = siScale(u);
-        else if (u.type === WebIFC.IFCCONVERSIONBASEDUNIT && u.ConversionFactor) {
-          const mwu = ifcApi.GetLine(modelID, ref(u.ConversionFactor));
-          const base = mwu.UnitComponent ? ifcApi.GetLine(modelID, ref(mwu.UnitComponent)) : null;
-          const bs = base && base.type === WebIFC.IFCSIUNIT ? siScale(base) : null;
-          lengthScale = (bs != null && mwu.ValueComponent) ? num(mwu.ValueComponent) * bs : null;
-        }
-        break;
-      }
-    }
+    const lengthScale = fileLengthScale(ifcApi, modelID, WebIFC);   // §TYPE-DEF: moved verbatim into one function (gen_type_patch.js reads the same rule)
     if (GF) georef = GF.readSite(ifcApi, modelID, WebIFC, lengthScale, log);   // §ONE-FRAME: IfcSite lat/long, TrueNorth, IfcMapConversion — read, never invented
     const norm = a => { const l = Math.hypot(a[0], a[1], a[2]); return l > 0 ? [a[0] / l, a[1] / l, a[2] / l] : null; };
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -815,6 +899,7 @@ async function extractToDb(ctx) {
     // §9 item 4 (DISC_WALK_DRAWN_INTEGRATION.md): the geometry frame is metres. A file that declares metres but whose coordinates the span heuristic had to divide by 1000 (autoScale != 1) is a millimetre file with an undeclared unit:
     // its storeys take the same factor as its geometry, so storey_elevation never holds raw millimetres. A declared unit (lengthScale != 1) is used as stated.
     const uScale = (lengthScale === 1 && autoScale !== 1) ? autoScale : lengthScale;
+    typeScale = uScale;
     if (uScale !== lengthScale) log(`§STOREY_ELEVATION_UNITS declared=${lengthScale} geometryAutoScale=${autoScale} used=${uScale} (undeclared millimetre file)`);
     for (const sid in storeyGuid) {
       if (!storeyGuid[sid]) continue;
@@ -841,24 +926,23 @@ async function extractToDb(ctx) {
   // §L5.6 S5: element type name of every door/window, for the door schedule + tags in the markings: the IfcRelDefinesByType type's Name
   // (IFC2X3 style or IFC4 type), else the occurrence's ObjectType attribute. Stated by the model, never inferred. Additive table `element_type`.
   const typeRows = [];
+  // §TYPE-DEF (SPEC_DESIGNER_PARITY §5a): the same relation, read ONCE by readTypes, now for every typed occurrence; doors / windows keep the
+  // type-name-else-ObjectType rule; another class gets a row only when typed. type_guid = the type's own GlobalId (element_type_def).
+  let types = null;
   try {
-    const refOf = v => (v && v.value !== undefined ? v.value : v), typeOfId = {};
-    const dbt2 = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELDEFINESBYTYPE);
-    for (let i = 0; i < dbt2.size(); i++) {
-      const rel = ifcApi.GetLine(modelID, dbt2.get(i));
-      if (!rel.RelatingType || !rel.RelatedObjects) continue;
-      for (const o of rel.RelatedObjects) typeOfId[refOf(o)] = refOf(rel.RelatingType);
-    }
+    types = readTypes(ifcApi, modelID, WebIFC, typeScale, log);
+    const defOf = new Map(types.defs.map(d => [d.id, d]));
     for (const el of elements) {
-      if (el.ifcClass !== 'IfcDoor' && el.ifcClass !== 'IfcWindow') continue;
+      const dw = el.ifcClass === 'IfcDoor' || el.ifcClass === 'IfcWindow', tid = types.occ.get(el.expressID), d = tid != null ? defOf.get(tid) : null, ls = types.setOf.get(el.expressID) || null;
+      if (!dw && !d && !ls) continue;
       let name = null, source = null;
-      const tid = typeOfId[el.expressID];
-      if (tid != null) { const t = ifcApi.GetLine(modelID, tid); if (t && t.Name && t.Name.value) { name = t.Name.value; source = 'type'; } }
-      if (!name) { const d = ifcApi.GetLine(modelID, el.expressID); if (d && d.ObjectType && d.ObjectType.value) { name = d.ObjectType.value; source = 'occurrence'; } }
-      if (name) typeRows.push({ guid: el.guid, name, source });
+      if (d && d.name) { name = d.name; source = 'type'; }
+      if (!name && dw) { const o = ifcApi.GetLine(modelID, el.expressID); if (o && o.ObjectType && o.ObjectType.value) { name = o.ObjectType.value; source = 'occurrence'; } }
+      if (!name && !d && !ls) continue;
+      typeRows.push({ guid: el.guid, name, source: source || (d ? 'type' : 'layer_set'), type_guid: d ? d.type_guid : null, layer_set_name: ls });
     }
   } catch (e) { log(`§ELEMENT_TYPE_FAIL ${e.message}`); }
-  log(`§ELEMENT_TYPE rows=${typeRows.length}`);
+  log(`§ELEMENT_TYPE rows=${typeRows.length} typed=${typeRows.filter(r => r.type_guid).length} layerSet=${typeRows.filter(r => r.layer_set_name).length}`);
   const partRows = [];   // §L1.14 { parent, child, parentClass, childClass }: the decomposition (IfcRelAggregates) of every IfcCurtainWall: its panels (IfcPlate), mullions (IfcMember), doors
   const aggRows = [];    // P-X2 { parent, child, parentClass }: element-level IfcRelAggregates (both ends extracted elements)
   const relFills = [];   // { opening, host, filling, hostClass, fillingClass }
@@ -1131,9 +1215,19 @@ async function extractToDb(ctx) {
   db.exec(`CREATE TABLE element_parts (parent_guid TEXT, child_guid TEXT, parent_class TEXT, child_class TEXT, PRIMARY KEY (parent_guid, child_guid))`);
   const epStmt = db.prepare('INSERT OR IGNORE INTO element_parts VALUES (?,?,?,?)');
   for (const r of partRows) epStmt.run(r.parent, r.child, r.parentClass, r.childClass);
-  db.exec(`CREATE TABLE element_type (guid TEXT PRIMARY KEY, type_name TEXT, source TEXT)`);
-  const etStmt = db.prepare('INSERT OR IGNORE INTO element_type VALUES (?,?,?)');
-  for (const r of typeRows) etStmt.run(r.guid, r.name, r.source);
+  db.exec(`CREATE TABLE element_type (guid TEXT PRIMARY KEY, type_name TEXT, source TEXT, type_guid TEXT, layer_set_name TEXT)`);
+  const etStmt = db.prepare('INSERT OR IGNORE INTO element_type VALUES (?,?,?,?,?)');
+  for (const r of typeRows) etStmt.run(r.guid, r.name, r.source, r.type_guid, r.layer_set_name);
+  if (types && types.defs.length) {   // §TYPE-DEF: additive, only when the file states types (other DBs unchanged but for element_type.type_guid)
+    db.exec(TYPE_DEF_DDL);
+    const tdStmt = db.prepare('INSERT OR IGNORE INTO element_type_def VALUES (?,?,?,?,?,?,?)');
+    for (const d of types.defs) tdStmt.run(d.type_guid, d.type_class, d.occurrence_class, d.name, d.predefined_type, d.layer_set_name, 'ifc:IfcRelDefinesByType');
+  }
+  if (types && types.layers.length) {   // §TYPE-DEF: the residents' patch schema (patches/*_ARC.db.sql), so every reader reads ONE shape
+    db.exec(MATERIAL_LAYERS_DDL);
+    const mlStmt = db.prepare('INSERT OR IGNORE INTO material_layers VALUES (?,?,?,?,?)');
+    for (const r of types.layers) mlStmt.run(r.layer_set_name, r.sequence, r.material_name, r.thickness_m, r.is_ventilated);
+  }
   const pdtEls = elements.filter(e => e._pdt);   // §L66: the table viewer/shim_bonds.js + tools/ifc_predefined_type_patch.py already read; only when the file states some
   if (pdtEls.length) {
     db.exec(`CREATE TABLE IF NOT EXISTS element_predefined_type (guid TEXT PRIMARY KEY, predefined_type TEXT NOT NULL)`);
@@ -1203,6 +1297,10 @@ function mergeElements(main, qMain, qExtra, classes, log) {
     n.types = copy('element_type', `SELECT * FROM element_type WHERE guid IN (${guidSet})`);
     n.parts = copy('element_parts', `SELECT * FROM element_parts WHERE child_guid IN (${guidSet})`);
     n.fills = copy('rel_fills_host', `SELECT * FROM rel_fills_host WHERE opening_guid IN (${guidSet})`);
+    // §TYPE-DEF: the merged elements' types and their layer sets (absent tables in the extra DB = nothing to copy)
+    const hasX = t => qExtra(`SELECT 1 x FROM sqlite_master WHERE type='table' AND name='${t}'`).length > 0;
+    if (hasX('element_type_def')) { main.exec(TYPE_DEF_DDL); n.typeDefs = copy('element_type_def', `SELECT * FROM element_type_def WHERE type_guid IN (SELECT type_guid FROM element_type WHERE guid IN (${guidSet}))`); }
+    if (hasX('material_layers')) { main.exec(MATERIAL_LAYERS_DDL); n.layers = copy('material_layers', `SELECT * FROM material_layers WHERE layer_set_name IN (SELECT layer_set_name FROM element_type WHERE guid IN (${guidSet})${hasX('element_type_def') ? ` UNION SELECT layer_set_name FROM element_type_def WHERE type_guid IN (SELECT type_guid FROM element_type WHERE guid IN (${guidSet}))` : ''})`); }
   }
   log('§MERGE classes=' + (all ? '*' : classes.join(',')) + ' merged=' + rows.length + ' ' + JSON.stringify(n));
   return rows.length;
@@ -1216,5 +1314,5 @@ const browserBuf = {
 function sqljsDb(sqlDb) {
   return { exec: sql => { sqlDb.run(sql); }, prepare: sql => { const st = sqlDb.prepare(sql); return { run: (...a) => { st.run(a); } }; }, close: () => {} };
 }
-return { extractToDb, mergeElements, classifyDisc, DISC_MAP, browserBuf, sqljsDb };
+return { extractToDb, readTypes, fileLengthScale, TYPE_DEF_DDL, MATERIAL_LAYERS_DDL, mergeElements, classifyDisc, DISC_MAP, browserBuf, sqljsDb };
 });
