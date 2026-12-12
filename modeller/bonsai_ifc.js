@@ -109,6 +109,16 @@
       const api = await this._init();
       const T = window.WebIFC;
       let ops = window.Bonsai.oplog._geomOps();            // [{id, op_type, parameters, parent}]
+      // §PARAM (prompts/SPEC_DESIGNER_PARITY.md §3 — Witness: W-PARAM-EDIT P4): the file carries what the screen shows — each edited element is written
+      // from its EFFECTIVE parameters (Bonsai.params, the one owner; a wall changed 3 → 3.2 m leaves as Depth 3.2), GEOM_PARAM rows are not products
+      // §TYPE (SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT T4): a typed element is written from the same effective parameters (its type's values),
+      // and its type leaves as one IfcWallType (+ layer set) per USED type, related to its instances by one IfcRelDefinesByType (written after the products)
+      let _types = null;
+      if (ops.some(o => o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE')) {
+        const DP = await window.Bonsai.paramLib(), n0 = ops.length, all = ops, I = DP.index(all);
+        if (I.typed) _types = { DP, ops: all, I };
+        ops = DP.resolveAll(ops); console.log(TAG + ' §PARAM export rows=' + (n0 - ops.length) + ' (written from the effective parameters; type rows ' + I.typeRows + ', typed elements ' + I.typed + ')');
+      }
       // §WALL-XF (prompts/SPEC_DESIGNER_PARITY.md §1 IFC export, X0): the placement the fold applied to each worker solid (moves / rotations after
       // its row) and each cut's host placement at the cut, read from the worker's own fold (Bonsai.queryFeatures) — never re-derived here.
       // A solid with no entry was never moved: it is written exactly as before. A query that fails is logged and the rows are written raw (as before).
@@ -459,7 +469,9 @@
           // active GEOM_CUT_MOVE/GEOM_CUT_RESIZE on this cut moves/resizes the exported void too; the signed
           // GEOM_CUT row is never rewritten.
           const _cmOv = _cutMoves ? _cutMoves.byCut[String(op.id)] : null;
-          const { c1, c2 } = _cmOv ? window.CutMove.applyOverrides(op.parameters.void, _cmOv) : op.parameters.void;
+          // §PARAM-THROUGH: a through-host hole in an edited wall is the void the fold subtracted (its extent = the wall's current thickness)
+          const _tv = op.carried ? null : (_CUTAT[String(op.id)] || {}).void;
+          const { c1, c2 } = _tv || (_cmOv ? window.CutMove.applyOverrides(op.parameters.void, _cmOv) : op.parameters.void);
           const dx = Math.abs(c2[0] - c1[0]), dy = Math.abs(c2[1] - c1[1]), dz = Math.abs(c2[2] - c1[2]);
           const cx = (c1[0] + c2[0]) / 2, cy = (c1[1] + c2[1]) / 2, z0 = Math.min(c1[2], c2[2]);
           const rectPlace = api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT2D, api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(0), len(0)]), null);
@@ -539,6 +551,40 @@
           arrays++;
           if (!firstArray) firstArray = { count, memberCount: memberHandles.length, sharedGeometry: !!repMap };
         }
+      }
+
+      // §TYPE T4: one IfcWallType per USED type (Name = its name), its IfcMaterialLayerSet when it has layers (associated to the type, and to each
+      // instance through an IfcMaterialLayerSetUsage at that wall's own offset), and ONE IfcRelDefinesByType over its instances — the same relation
+      // the array writer makes above (IfcMemberType), one pattern. A typed GlobalId would come from an extracted type (§5); a typed-by-hand type gets a new one.
+      if (_types) {
+        const TENT = { IfcWallType: 'IFCWALLTYPE', IfcSlabType: 'IFCSLABTYPE', IfcCoveringType: 'IFCCOVERINGTYPE', IfcRoofType: 'IFCROOFTYPE' }, TENUM = { IfcWallType: 'IfcWallTypeEnum', IfcSlabType: 'IfcSlabTypeEnum', IfcCoveringType: 'IfcCoveringTypeEnum', IfcRoofType: 'IfcRoofTypeEnum' };
+        const tst = { types: 0, instances: 0, layerSets: 0, layers: 0, usages: 0, skipped: 0 }, matByName = new Map();
+        const material = (nm) => { if (!matByName.has(nm)) { const m = api.CreateIfcEntity(mID, T.IFCMATERIAL, label(nm), null, null); api.WriteLine(mID, m); matByName.set(nm, m); } return matByName.get(nm); };
+        const WG = window.WallGeom, opById = new Map(ops.map(r => [r.id, r]));
+        _types.I.inst.forEach((fids, key) => {
+          const TE = _types.DP.typeEffective(key, _types.ops); if (!TE || !TENT[TE.cls] || T[TENT[TE.cls]] == null) { tst.skipped++; return; }
+          const prods = fids.map(f => ({ f, p: wallByFeature.get(+f) || wallByFeature.get(f) || productByFeature.get(+f) })).filter(x => x.p);
+          if (!prods.length) return;
+          const ty = api.CreateIfcEntity(mID, T[TENT[TE.cls]], api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label(String(TE.name)), null, null, null, null, null, null, enumOf(TENUM[TE.cls], 'NOTDEFINED'));
+          api.WriteLine(mID, ty); tst.types++; tst.instances += prods.length;
+          api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELDEFINESBYTYPE, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, prods.map(x => new T.Handle(x.p.expressID)), new T.Handle(ty.expressID)));
+          const L = Array.isArray(TE.params.layers) && TE.params.layers.length ? TE.params.layers : null;
+          if (!L) return;
+          const ml = L.map(l => api.CreateIfcEntity(mID, T.IFCMATERIALLAYER, material(String(l.material || 'Layer')), api.CreateIfcType(mID, T.IFCNONNEGATIVELENGTHMEASURE, +l.thickness), null, label(String(l.material || 'Layer')), null, null, null));
+          ml.forEach(e => api.WriteLine(mID, e));
+          const set = api.CreateIfcEntity(mID, T.IFCMATERIALLAYERSET, ml, label(String(TE.name)), null); api.WriteLine(mID, set); tst.layerSets++; tst.layers += ml.length;
+          api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELASSOCIATESMATERIAL, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, [new T.Handle(ty.expressID)], new T.Handle(set.expressID)));
+          // one usage per distinct offset (a wall's justification places its layers): the offset of the band's first face from the axis (wall_geom.js offsets)
+          const byOff = new Map();
+          prods.forEach(x => { const o = opById.get(+x.f), P = o ? o.parameters : {}; const off = WG ? WG.offsets(+TE.params.thickness, P.justify)[0] : -TE.params.thickness / 2;
+            const k = off.toFixed(9); (byOff.get(k) || byOff.set(k, { off, list: [] }).get(k)).list.push(x.p); });
+          byOff.forEach(({ off, list }) => {
+            const use = api.CreateIfcEntity(mID, T.IFCMATERIALLAYERSETUSAGE, set, enumOf('IfcLayerSetDirectionEnum', 'AXIS2'), enumOf('IfcDirectionSenseEnum', 'POSITIVE'), len(off), null);
+            api.WriteLine(mID, use); tst.usages++;
+            api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELASSOCIATESMATERIAL, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, list.map(p => new T.Handle(p.expressID)), new T.Handle(use.expressID)));
+          });
+        });
+        console.log(TAG + ' §TYPE-IFC types=' + tst.types + ' instances=' + tst.instances + ' layerSets=' + tst.layerSets + ' layers=' + tst.layers + ' usages=' + tst.usages + ' materials=' + matByName.size + ' skipped=' + tst.skipped + ' (IfcRelDefinesByType one per type)');
       }
 
       // §11 the walk sets, written once each.

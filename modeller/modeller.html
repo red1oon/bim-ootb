@@ -195,6 +195,9 @@
   <input id="dim-radius" type="number" step="0.05" min="0.05" title="Circle radius (m) — Enter sets the radius exactly (commits a pending centre, or edits the latest circle)" style="display:none;pointer-events:auto;width:56px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
   <input id="dim-prof" type="number" step="0.05" min="0.05" value="0.3" title="Sweep profile size w×h (m)" style="display:none;pointer-events:auto;width:50px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
   <input id="dim-rad" type="number" step="0.05" min="0.01" value="0.1" title="Fillet / chamfer radius (m)" style="display:none;pointer-events:auto;width:50px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
+  <input id="dim-type" placeholder="type: layer1=0.12" title="Edit the TYPE of the selected element: every element of that type follows (one signed change, one Ctrl+Z). layerN=0.12 (a layer's thickness), t=0.25 (a type without layers), h=3.2 (its default height), name=Ext 300" style="display:none;pointer-events:auto;width:112px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
+  <select id="dim-retype" title="Change type: move the selected element(s) to another type of this model (one gesture, one Ctrl+Z)" style="display:none;pointer-events:auto;width:112px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none"></select>
+  <input id="dim-param" placeholder="h=3.2" title="Change a dimension of the selected element after placing it: h=3.2 (height), t=0.25 (thickness), z=0.1 (base), j=left|centre|right (a wall's justification). Enter writes one signed change (one Ctrl+Z); doors stay in their holes" style="display:none;pointer-events:auto;width:70px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
 </div>
 <div id="hist" style="position:fixed;bottom:36px;left:252px;right:10px;display:flex;align-items:center;gap:10px;z-index:10;color:#6b7488;font-size:11px;font-family:ui-monospace,monospace">
   <span>history</span>
@@ -228,7 +231,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=4ab16113" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=d9191c93" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=d369d03c" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -264,13 +267,13 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=0bde154f" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=8dc18778" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
-<script src="props_panel.js?v=46309c80" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
+<script src="props_panel.js?v=080f4177" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=7f289538" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=fc211e4d" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=9274ea63" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="bcf_export.js?v=cf4e5acf" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=cc54bfb0" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
@@ -282,7 +285,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="grid_kinematics.js?v=06ff0665" onerror="console.warn('§GRIDMOVE LOAD_FAIL grid_kinematics.js')"></script>
 <script src="bonsai_gridmove.js?v=8e2e0b4a" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
-<script src="bonsai_outliner.js?v=e5539611" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
+<script src="bonsai_outliner.js?v=cc6d8a8d" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
 <script src="bom_tree.js?v=1a2e7fb0" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree.js')"></script>
 <script src="bom_tree_outliner.js?v=1469245d" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree_outliner.js')"></script>
@@ -293,7 +296,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="real_geometry.js?v=d0fc48a7" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
 <script src="arc_editable.js?v=bf17fa1b" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
 <script src="sdg_cascade.js?v=a644f2f1" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
-<script src="clipboard.js?v=508a9601" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
+<script src="clipboard.js?v=a95e90fe" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=277371c5" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
 <script src="dagevu_engine.js?v=7af76f04" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
@@ -339,7 +342,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      real_placement_resolver.js (loaded immediately above) as its up-front gate — both load AFTER their
      dependencies, and both are additive: neither modifies the grid, BOM or walker modules. -->
 <script src="bonsai_roommove.js?v=9e9b7753" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
-<script src="bonsai_itemdrag.js?v=8855d719" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
+<script src="bonsai_itemdrag.js?v=fa0d6e40" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
 <!-- RouteWalker (port of RouteWalker.java): routes MEP from real mep_rw.db recipes. rwRouteSegments→rwSweepOps
      bridge the routed runs to signed GEOM_SWEEP ops, so a dropped building's MEP folds into the op-log. -->
 <script src="routewalker.js?v=1ff6b592" onerror="console.warn('§RW LOAD_FAIL routewalker.js')"></script>
@@ -1058,7 +1061,7 @@ const bWall = document.getElementById('b-wall');
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=195d76f6'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=24c88067'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,
@@ -1293,6 +1296,7 @@ function setSelectionIds(ids, primary) {
   selectedMesh = (selectedId != null && g) ? window.Bonsai.meshFor(selectedId) : null;
   _paintSel();
   _propsPanel();   // U1: the Properties panel follows the selection (what the part's IFC carries)
+  _paramField();   // §PARAM: the typed-dimension field follows the selection
   bCut.disabled = selectedId == null;
   const bio = document.getElementById('b-insopen'); if (bio) bio.disabled = !_isDoorWin(selectedId);   // §INSERT-WITH-OPENING: a door/window only
   const bd = document.getElementById('b-del'); if (bd) bd.disabled = selectedId == null;   // Delete acts on the selection
@@ -1320,6 +1324,9 @@ function _propsPanel() {
     const U = window.DxfImportUI && window.DxfImportUI.state, ids = Array.from(selectedIds), sel = selectedId, tok = ++_ppTok;
     const ctx = { guidByFid: window.__arcGuidByFid || {}, R: U && U.gate && U.gate.R, Dxf2Ifc: window.Dxf2Ifc,
       ifcClassOf: fid => { const p = _connectSelPayload(fid); if (p && p.ifcClass) return p.ifcClass; const op = window.Bonsai.oplog && window.Bonsai.oplog._geomOps().find(o => o.id === fid); return (op && op.parameters && op.parameters.ifc_class) || null; } };
+    // §PARAM (SPEC_DESIGNER_PARITY.md §3): each editable value with its source (row / override), from Bonsai.params (the one owner, lazy)
+    ctx.params = fid => (window.Bonsai.params ? window.Bonsai.params.rows(fid) : null);
+    ctx.typeOf = fid => (window.Bonsai.types ? window.Bonsai.types.typeOf(fid) : null);   // §TYPE: its type and how many elements share it
     const g = sel != null ? ctx.guidByFid[sel] : null;
     // U7: a part of an OPENED building (no 'dxf-' body): its facts come from the building's DB (OpenBuildingDb, the one reader); shown "reading…" until they arrive
     if (g && !/^dxf-/.test(g) && window.OpenBuildingDb && window.__dwBuf) {
@@ -1331,6 +1338,55 @@ function _propsPanel() {
     window.PropsPanel.update(ids, sel, ctx);
   } catch (e) { console.warn('§PROPS fail ' + (e && e.message || e)); }
 }
+// §PARAM (prompts/SPEC_DESIGNER_PARITY.md §3 GEOM_PARAM — Witness: W-PARAM-EDIT): #dim-param shows for ONE selected element; Enter hands the typed
+// "name=value" to designer_param.js (loaded on first use, BROWSER_BOOT_WEIGHT rule 4), which checks the §3 refusals and writes ONE signed GEOM_PARAM
+// row. A drawn wall / sketched solid selected loads it too, so the Properties panel can list its editable values with their source.
+const dimParam = document.getElementById('dim-param');
+const _PARAM_LEAF = new Set(['GEOM_WALL', 'GEOM_EXTRUDE_POLY', 'GEOM_SLAB', 'GEOM_ROOF']);
+function _paramField() {
+  const dp = document.getElementById('dim-param'); if (!dp) return;
+  const one = selectedIds.size <= 1 && selectedId != null, op = one && window.Bonsai.oplog.db ? window.Bonsai.oplog._geomOps().find(o => o.id === selectedId) : null;
+  dp.style.display = op ? '' : 'none';
+  if (op && _PARAM_LEAF.has(op.op_type) && !window.DesignerParam) window.Bonsai.paramLib().then(() => { _propsPanel(); _typeFields(); }).catch(e => console.warn('§PARAM load fail ' + (e && e.message || e)));
+  _typeFields();
+}
+// §TYPE (prompts/SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT): #dim-type edits the TYPE of the ONE selected element (one GEOM_TYPE_OVERRIDE row, every
+// instance that follows it changes, one Ctrl+Z); #dim-retype moves the selection to another type of the model (N GEOM_RETYPE rows, one gesture). Both read
+// designer_param.js (Bonsai.types, the types' own index), already loaded by the drawn element's selection or the Wall tool — never at page open.
+const dimType = document.getElementById('dim-type'), dimRetype = document.getElementById('dim-retype');
+function _typeFields() {
+  const dimType = document.getElementById('dim-type'), dimRetype = document.getElementById('dim-retype');   // read here: _paramField may run before the consts below exist
+  if (!dimType || !dimRetype) return;
+  const DP = window.DesignerParam, ids = Array.from(selectedIds), ops = DP && window.Bonsai.oplog.db ? DP.liveOps() : null;
+  const T = DP && ops && selectedId != null && selectedIds.size <= 1 ? DP.typeOf(selectedId, ops) : null;
+  dimType.style.display = T && !T.missing ? '' : 'none';
+  if (T && !T.missing) dimType.title = 'Edit the type "' + T.name + '" (' + T.n + ' element' + (T.n === 1 ? '' : 's') + '): every element of it follows — layerN=0.12, t=0.25, h=3.2, name=… (one signed change, one Ctrl+Z)';
+  const rows = DP && ops && ids.length ? ids.map(f => DP.rowOf(f, ops)) : [], kinds = new Set(rows.map(o => o ? o.op_type : null));
+  const L = rows.length && rows.every(Boolean) && kinds.size === 1 ? DP.typesFor([...kinds][0], ops) : [];
+  dimRetype.style.display = L.length ? '' : 'none';
+  if (L.length) dimRetype.innerHTML = '<option value="">change type…</option>' + L.map(x => '<option value="' + x.key + '">' + String(x.name).replace(/[<&"]/g, '') + ' · ' + (+x.thickness).toFixed(3) + '</option>').join('');
+}
+if (dimType) dimType.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation();
+  const fid = selectedId, text = dimType.value;
+  if (fid == null) { setStat('select an element of the type first, then type e.g. layer1=0.12'); return; }
+  window.Bonsai.paramLib().then(DP => DP.commitTypeTyped(fid, text, { setStat, toast, syncHistory })).then(r => {
+    if (r && r.ok) { dimType.value = ''; _propsPanel(); _typeFields(); }
+  }).catch(err => { setStat('FAIL ' + (err && err.message || err)); console.warn('§TYPE fail ' + (err && err.message || err)); });
+});
+if (dimRetype) dimRetype.addEventListener('change', () => {
+  const key = dimRetype.value, ids = Array.from(selectedIds); if (!key) return;
+  window.Bonsai.paramLib().then(DP => DP.retype(ids, key, { setStat, toast, syncHistory })).then(r => { dimRetype.value = ''; if (r && r.ok) { _propsPanel(); _typeFields(); } })
+    .catch(err => { setStat('FAIL ' + (err && err.message || err)); console.warn('§TYPE fail ' + (err && err.message || err)); });
+});
+if (dimParam) dimParam.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation();
+  const fid = selectedId, text = dimParam.value;
+  if (fid == null) { setStat('select an element first, then type e.g. h=3.2'); return; }
+  window.Bonsai.paramLib().then(DP => DP.commitTyped(fid, text, { setStat, toast, syncHistory })).then(r => {
+    if (r && r.ok) { dimParam.value = ''; _propsPanel(); }
+  }).catch(err => { setStat('FAIL ' + (err && err.message || err)); console.warn('§PARAM fail ' + (err && err.message || err)); });
+});
 function highlight(mesh) { setSelectionIds(mesh ? [mesh.userData.featureId] : [], mesh ? mesh.userData.featureId : null); }   // REPLACE-select (single)
 function toggleSelect(mesh) {                             // shift-click: add/remove the hit object
   const fid = mesh.userData.featureId; const ids = new Set(selectedIds);

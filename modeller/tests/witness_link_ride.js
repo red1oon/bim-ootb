@@ -13,6 +13,8 @@
  * MODES: RECORD=<file> writes this build's per-host results + the final op-log bytes (run on main = the baseline, RED-first: its
  *   R-rows claim FAILS there, 1+k rows). BASELINE=<file> compares against that record (L1 parity) and imports its bytes (L2).
  * Run: RECORD=main.json node …  (on a main worktree);  BASELINE=main.json node …  (this build)
+ *   ⚠ Since #3948 merged, main IS the links build: RECORD there gives riderRows=0 and L2 judges nothing. Record the OLD shape on
+ *   4fb1dd43^ (#3948's parent) with THIS file copied in (it did not exist there); its own L1-rows red is expected (1+k rows). 2026-12-12.
  */
 'use strict';
 const fs = require('fs');

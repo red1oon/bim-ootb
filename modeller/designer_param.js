@@ -1,0 +1,517 @@
+// SPDX-License-Identifier: MIT
+// designer_param.js — §PARAM (prompts/SPEC_DESIGNER_PARITY.md §3 GEOM_PARAM — Witness: W-PARAM-EDIT) + §TYPE (§4 types — Witness: W-TYPE-EDIT).
+// Read the log after every run.
+// "Change a dimension after placing": a drawn wall's height 3 → 3.2, its thickness, its base, its justification; a sketched solid's depth.
+// The signed op-log is never rewritten: the change is ONE new row `GEOM_PARAM {parent: fid, path, value}`; the latest active row per
+// (fid, path) wins; undo flips that row. This file is the ONE owner of what an element's parameters ARE now (`Bonsai.params.effective`):
+//   effective(fid) = its type (GEOM_TYPE row ⊕ its GEOM_TYPE_OVERRIDE rows) ⊕ the creating row ⊕ its active GEOM_PARAM rows.
+//   PRECEDENCE (spec §3/§4, lowest first): type row < type override < instance row < instance GEOM_PARAM. One exception, stated: a type with
+//   `layers` OWNS thickness (= Σ layers), so an instance's own thickness is not used while it is typed to a layered type (a GEOM_PARAM
+//   thickness on it is refused `layered-thickness`; edit a layer on the TYPE).
+// §TYPE (spec §4): `GEOM_TYPE {key, cls, kind, name, params, source}` is a DEFINITION row (the fold draws nothing for it; key = its row id).
+//   An instance names its type in its creating row (`typeRef`, immutable); `GEOM_RETYPE {parent: fid, typeRef}` changes it (latest wins).
+//   `GEOM_TYPE_OVERRIDE {parent: typeKey, path, value}` edits the type: ONE row, one Ctrl+Z, whatever the number of instances; its touch set
+//   is every instance (Bonsai.types.instancesOf, read by bonsai_kernel.js _touchHost). Types have their OWN index here (key → instances,
+//   fid → key), not a GEOM_LINK kind: links are ride relations (Bonsai.relations), a type moves nothing.
+// The fold (bonsai_kernel.js _kernelOps), the IFC writer (bonsai_ifc.js) and the copy-into-wall planner (bonsai_itemdrag.js) read it, so the
+// screen, the file and the next door all see the same numbers. The worker is sent the RESOLVED row (parameters = the effective ones) plus a
+// digest `_pk` of what differs from the row: the worker keys that leaf `op_hash + ':p' + _pk` (the §CUT-MOVE-KEY pattern), so an unchanged
+// leaf keeps its cache hit and a changed one rebuilds alone, with every later row on that feature (its cuts, moves) re-keyed after it.
+// A door's hole cut with `void.through:'host'` (§1 copy-into-wall) gets its thickness extent from the wall's CURRENT solid in the worker
+// (resolve() adds the thin axis `k`; only for walls that carry a GEOM_PARAM row, so every other log folds byte-for-byte as before).
+// Loaded on first use (BROWSER_BOOT_WEIGHT rule 4): the first fold / export that meets a GEOM_PARAM row, the first selection of a drawn wall or
+// sketched solid, or Enter in #dim-param. Loader: Bonsai.paramLib() in bonsai_kernel.js (a copy of Bonsai.wallGeom()).
+// TRIPLE-EXPORT, the wall_geom.js pattern: CommonJS (node), window (the lazy <script>).
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
+  else root.DesignerParam = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var TAG = '§PARAM';
+  // the whitelist, spec §3 (GEOM_SLAB / GEOM_ROOF arrive with §2; their paths are listed so the rule is one table)
+  var WHITELIST = {
+    GEOM_WALL: ['height', 'thickness', 'base.z', 'justify'],
+    GEOM_SLAB: ['thickness', 'base.z', 'offset'],
+    GEOM_ROOF: ['pitchDeg', 'overhang', 'thickness', 'gable'],
+    GEOM_EXTRUDE_POLY: ['depth']
+  };
+  // what the user types before '=' (h=3.2, t=0.25, z=0.1, j=left; or the path itself)
+  var ALIAS = {
+    GEOM_WALL: { h: 'height', height: 'height', t: 'thickness', thickness: 'thickness', z: 'base.z', 'base.z': 'base.z', j: 'justify', justify: 'justify' },
+    GEOM_SLAB: { t: 'thickness', thickness: 'thickness', z: 'base.z', 'base.z': 'base.z', offset: 'offset' },
+    GEOM_ROOF: { pitch: 'pitchDeg', pitchdeg: 'pitchDeg', overhang: 'overhang', t: 'thickness', thickness: 'thickness', gable: 'gable' },
+    GEOM_EXTRUDE_POLY: { h: 'depth', height: 'depth', depth: 'depth' }
+  };
+  var LABEL = { height: 'Height', thickness: 'Thickness', 'base.z': 'Base z', justify: 'Justification', depth: 'Height (depth)', offset: 'Offset', pitchDeg: 'Pitch', overhang: 'Overhang', gable: 'Gable edges' };
+  var POSITIVE = { height: 1, thickness: 1, depth: 1 }, NUMERIC = { height: 1, thickness: 1, 'base.z': 1, depth: 1, offset: 1, pitchDeg: 1, overhang: 1 };
+  var JUSTIFY = { centre: 'centre', center: 'centre', left: 'left', right: 'right' };
+  // §TYPE: the rows that are type data (never sent to the worker, never a product), the type classes, what an instance takes from its type
+  // (defaults; a value the instance's own row states wins, except a layered type's thickness), and what an "Edit type" may change.
+  // base.z and justify are INSTANCE placement (set per element with GEOM_PARAM): on a type they are refused `type-param-not-editable` (decided).
+  var TYPE_OPS = { GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1 };
+  var TYPE_CLS = { IfcWallType: { ops: ['GEOM_WALL'], occ: 'IfcWall' }, IfcSlabType: { ops: ['GEOM_SLAB'], occ: 'IfcSlab' }, IfcCoveringType: { ops: ['GEOM_SLAB'], occ: 'IfcCovering' }, IfcRoofType: { ops: ['GEOM_ROOF'], occ: 'IfcRoof' } };
+  var INHERIT = { GEOM_WALL: ['thickness', 'height', 'layers'], GEOM_SLAB: ['thickness', 'layers'], GEOM_ROOF: ['thickness', 'pitchDeg', 'overhang'] };
+  var TYPE_EDIT = { IfcWallType: ['thickness', 'height', 'layers', 'name'], IfcSlabType: ['thickness', 'layers', 'name'], IfcCoveringType: ['thickness', 'layers', 'name'], IfcRoofType: ['thickness', 'pitchDeg', 'overhang', 'name'] };
+  var TYPE_ALIAS = { t: 'thickness', thickness: 'thickness', h: 'height', height: 'height', name: 'name', pitch: 'pitchDeg', pitchdeg: 'pitchDeg', overhang: 'overhang',
+    j: 'justify', justify: 'justify', z: 'base.z', 'base.z': 'base.z' };
+
+  function par(o) { var P = o && o.parameters; return typeof P === 'string' ? JSON.parse(P) : (P || {}); }
+  function keys(path) { return String(path).split(/[.[\]]+/).filter(Boolean); }   // 'base.z', 'layers[1].thickness'
+  function getPath(obj, path) { return keys(path).reduce(function (a, k) { return a == null ? undefined : a[k]; }, obj); }
+  function setPath(obj, path, val) { var ks = keys(path), o = obj; for (var i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null || typeof o[ks[i]] !== 'object') o[ks[i]] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[ks[i]]; } o[ks[ks.length - 1]] = val; }
+  function sumLayers(L) { var t = 0; for (var i = 0; i < L.length; i++) t += +L[i].thickness; return Math.round(t * 1e12) / 1e12; }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+
+  // ── the index, ONE scan per op array (the fold passes a fresh slice per fold), memoised: ──
+  //   by: fid → its active GEOM_PARAM rows in op order · byId: id → row
+  //   §TYPE defs: key → GEOM_TYPE row · tov: key → its GEOM_TYPE_OVERRIDE rows in op order · of: fid → type key (typeRef, then GEOM_RETYPE rows,
+  //   latest wins) · inst: key → fids (whether or not the type row is active: a type row undone alone still re-derives its instances)
+  var _memo = { ops: null, idx: null };
+  function index(ops) {
+    if (_memo.ops === ops && _memo.idx) return _memo.idx;
+    var by = new Map(), byId = new Map(), defs = new Map(), tov = new Map(), of = new Map(), rows = 0, typeRows = 0;
+    for (var i = 0; i < ops.length; i++) {
+      var o = ops[i]; if (!o) continue;
+      byId.set(String(o.id), o);
+      var t = o.op_type;
+      if (t === 'GEOM_PARAM') {
+        var P = par(o); if (P.parent == null || !P.path) continue;
+        var k = String(P.parent), a = by.get(k); if (!a) by.set(k, a = []);
+        a.push({ id: o.id, path: P.path, value: P.value }); rows++; continue;
+      }
+      if (t === 'GEOM_TYPE') { defs.set(String(o.id), o); typeRows++; continue; }
+      if (t === 'GEOM_TYPE_OVERRIDE') { var Q = par(o); if (Q.parent == null || !Q.path) continue; var kk = String(Q.parent), b = tov.get(kk); if (!b) tov.set(kk, b = []); b.push({ id: o.id, path: Q.path, value: Q.value }); typeRows++; continue; }
+      if (t === 'GEOM_RETYPE') { var R = par(o); typeRows++; if (R.parent != null && byId.has(String(R.parent))) { if (R.typeRef == null) of.delete(String(R.parent)); else of.set(String(R.parent), String(R.typeRef)); } continue; }
+      var C = o.parameters; if (C && typeof C === 'object' && C.typeRef != null) of.set(String(o.id), String(C.typeRef));
+    }
+    var inst = new Map(), typed = 0;
+    of.forEach(function (key, fid) { var l = inst.get(key); if (!l) inst.set(key, l = []); l.push(fid); if (defs.has(key)) typed++; });
+    var idx = { by: by, byId: byId, rows: rows, size: by.size, defs: defs, tov: tov, of: of, inst: inst, typed: typed, typeRows: typeRows };
+    _memo = { ops: ops, idx: idx };
+    return idx;
+  }
+  // the live ops up to the history cursor, memoised per (op array, cursor) — the relations.index() pattern
+  var _live = { all: null, cur: -1, ops: null };
+  function liveOps() {
+    var O = (typeof window !== 'undefined' && window.Bonsai) ? window.Bonsai.oplog : null;
+    if (!O || !O.db || !O._geomOps) return [];
+    var all = O._geomOps(), cur = O.cursor;
+    if (_live.all !== all || _live.cur !== cur) _live = { all: all, cur: cur, ops: cur >= all.length ? all : all.slice(0, cur) };
+    return _live.ops;
+  }
+  function rowOf(fid, ops) { return index(ops).byId.get(String(fid)) || null; }
+
+  // overrides of one fid: path → {value, id} (the latest active row per path wins)
+  function overridesOf(fid, ops) {
+    var a = index(ops).by.get(String(fid)), out = {};
+    if (a) a.forEach(function (r) { out[r.path] = { value: r.value, id: r.id }; });
+    return out;
+  }
+  // §TYPE: a type's effective definition = its GEOM_TYPE row ⊕ its GEOM_TYPE_OVERRIDE rows (latest per path wins); layers → thickness = Σ layers.
+  //   {key, cls, kind, name, params, src: {path: {source:'type'|'type-override', id}}, n (instances), row}
+  function typeEffective(key, ops) {
+    ops = ops || liveOps();
+    var I = index(ops), d = I.defs.get(String(key)); if (!d) return null;
+    var D = par(d), params = clone(D.params || {}), src = {}, name = D.name;
+    Object.keys(params).forEach(function (p) { src[p] = { source: 'type', id: d.id }; });
+    (I.tov.get(String(key)) || []).forEach(function (r) {
+      if (r.path === 'name') { name = r.value; src.name = { source: 'type-override', id: r.id }; return; }
+      setPath(params, r.path, r.value); src[keys(r.path)[0]] = { source: 'type-override', id: r.id }; src[r.path] = { source: 'type-override', id: r.id };
+    });
+    if (Array.isArray(params.layers) && params.layers.length) { params.thickness = sumLayers(params.layers); src.thickness = src.layers || { source: 'type', id: d.id }; }
+    return { key: String(key), id: d.id, cls: D.cls, kind: D.kind, name: name, params: params, src: src, n: (I.inst.get(String(key)) || []).length, source: D.source || null };
+  }
+
+  // ONE owner (spec §3 + §4): type ⊕ the creating row ⊕ its GEOM_PARAM rows. Returns null for a fid with no active creating row.
+  //   {fid, op_type, row (the creating row's parameters), params (effective), src: {path: {source:'row'|'override'|'type'|'type-override', id?}},
+  //    overrides: {path:value} (instance GEOM_PARAM), inherited: {path:value} (from the type), type: {key, name, cls, n} | null, digest}
+  function effective(fid, ops) {
+    ops = ops || liveOps();
+    var o = rowOf(fid, ops); if (!o || o.op_type === 'GEOM_PARAM' || TYPE_OPS[o.op_type]) return null;
+    return effectiveOf(o, ops);
+  }
+  function effectiveOf(o, ops) {
+    var I = index(ops), row = par(o), ov = overridesOf(o.id, ops), params = clone(row), src = {}, diff = {}, inh = {};
+    (WHITELIST[o.op_type] || []).forEach(function (p) { src[p] = { source: 'row' }; });
+    var key = I.of.get(String(o.id)), T = key != null && I.defs.has(key) ? typeEffective(key, ops) : null, layered = !!(T && Array.isArray(T.params.layers) && T.params.layers.length);
+    if (T) (INHERIT[o.op_type] || []).forEach(function (p) {
+      var tv = T.params[p]; if (tv === undefined) return;
+      if (getPath(row, p) !== undefined && !(layered && p === 'thickness')) return;                 // the instance row states it: the row wins
+      params[p] = clone(tv); inh[p] = tv; var ts = T.src[p] || { source: 'type', id: T.id }; src[p] = { source: ts.source, id: ts.id, key: T.key, name: T.name };
+    });
+    Object.keys(ov).sort().forEach(function (p) {
+      if (layered && p === 'thickness') return;                                                       // a layered type owns thickness (stated precedence exception)
+      setPath(params, p, ov[p].value); src[p] = { source: 'override', id: ov[p].id }; diff[p] = ov[p].value;
+    });
+    // the digest: everything that differs from the row (inherited + overridden), sorted — the worker key's ':p' suffix
+    // W-TYPE-EDIT RED control only (window.__typeKeyDrop): the type's part is left out of the digest → a type edit keeps a stale cache key
+    var dropT = typeof window !== 'undefined' && window.__typeKeyDrop === true;
+    var dk = Object.keys(diff).concat(dropT ? [] : Object.keys(inh).filter(function (p) { return !(p in diff); })).sort();
+    var typeInfo = T ? { key: T.key, name: T.name, cls: T.cls, n: T.n, layered: layered } : (key != null ? { key: key, missing: true } : null);
+    return { fid: o.id, op_type: o.op_type, row: row, params: params, src: src, overrides: diff, inherited: inh, type: typeInfo,
+      digest: dk.length ? fnv(JSON.stringify(dk.map(function (k) { return [k, params[k] !== undefined ? params[k] : getPath(params, k)]; }))) : '' };
+  }
+
+  // a straight drawn wall's thin plan axis (0 = x, 1 = y) at row `beforeId`: its axis direction + Σ GEOM_ROTATE on it before that row,
+  // quantised to 90° (the copy-into-wall planner's own rule, bonsai_itemdrag.js); null when oblique or not a straight wall
+  function thinAxis(wallOp, ops, beforeId) {
+    var P = par(wallOp), ax = P.axis && P.axis.line; if (!ax) return null;
+    var yaw = Math.atan2(ax[1][1] - ax[0][1], ax[1][0] - ax[0][0]);
+    for (var i = 0; i < ops.length; i++) {
+      var o = ops[i]; if (beforeId != null && o.id >= beforeId) break;
+      if (o.op_type !== 'GEOM_ROTATE') continue; var R = par(o); if (String(R.parent) !== String(wallOp.id)) continue;
+      yaw += (+(R.drot != null ? R.drot : (R.deg || 0))) * Math.PI / 180;
+    }
+    var q = Math.round(yaw / (Math.PI / 2)); if (Math.abs(yaw - q * Math.PI / 2) > 1e-6) return null;
+    var along = ((q % 2) + 2) % 2; return 1 - along;
+  }
+
+  // ── the fold's view of a row: resolved parameters (+ _pk) for an edited or TYPED leaf, the thin axis for a through-host cut on such a wall ──
+  function shaped(I, fid) { var k = String(fid); return I.by.has(k) || (I.of.has(k) && I.defs.has(I.of.get(k))); }
+  function resolve(o, ops) {
+    var I = index(ops); if ((!I.size && !I.typed) || !o) return o;
+    if (WHITELIST[o.op_type] && shaped(I, o.id)) {
+      var e = effectiveOf(o, ops), p = e.params; p._pk = e.digest;
+      return Object.assign({}, o, { parameters: p });
+    }
+    if (o.op_type === 'GEOM_CUT') {
+      var P = par(o);
+      if (P.void && P.void.through === 'host' && shaped(I, P.parent)) {
+        var host = rowOf(P.parent, ops); if (!host || host.op_type !== 'GEOM_WALL') return o;
+        var k = thinAxis(host, ops, o.id);
+        if (k == null) { console.warn(TAG + '-THROUGH cut=' + o.id + ' host=' + P.parent + ' oblique at the cut: its box is kept (no thin axis)'); return o; }
+        return Object.assign({}, o, { parameters: Object.assign({}, P, { void: Object.assign({}, P.void, { k: k }) }) });
+      }
+    }
+    return o;
+  }
+  // every row the fold / writer sees: GEOM_PARAM and type rows dropped (folded INTO their leaf / definitions, never a solid), the rest resolved
+  function resolveAll(ops) {
+    var I = index(ops);
+    if (!I.rows && !I.typeRows) return ops;
+    var out = []; for (var i = 0; i < ops.length; i++) { var o = ops[i]; if (o.op_type === 'GEOM_PARAM' || TYPE_OPS[o.op_type]) continue; out.push((I.size || I.typed) ? resolve(o, ops) : o); }
+    return out;
+  }
+  // §TYPE touch set (SPEC_INCREMENTAL_FOLD §3.1): the fids a type row re-derives. null = cannot read it (→ the full replay).
+  //   GEOM_TYPE / GEOM_TYPE_OVERRIDE → every instance of that key · GEOM_RETYPE → its parent. W-TYPE-EDIT RED control: window.__typeTouchDrop =
+  //   'first' (every instance but the first dropped, spec T5) | 'all' (none).
+  function touchOf(o, ops) {
+    var P = par(o);
+    if (o.op_type === 'GEOM_RETYPE') return P.parent != null ? [P.parent] : null;
+    var key = o.op_type === 'GEOM_TYPE' ? String(o.id) : (P.parent != null ? String(P.parent) : null); if (key == null) return null;
+    var l = (index(ops).inst.get(key) || []).map(function (f) { return isNaN(+f) ? f : +f; });
+    var drop = typeof window !== 'undefined' ? window.__typeTouchDrop : null;
+    if (o.op_type === 'GEOM_TYPE_OVERRIDE' && drop === 'first') l = l.slice(0, 1); else if (o.op_type === 'GEOM_TYPE_OVERRIDE' && drop === 'all') l = [];
+    return l;
+  }
+
+  // ── the Properties panel's rows: each editable value with its SOURCE (row / override #id); null = this element has none ──
+  function fmt(v) { return typeof v === 'number' ? (Math.round(v * 1e6) / 1e6).toString() : String(v); }
+  function rows(fid, ops) {
+    var e = effective(fid, ops); if (!e || !WHITELIST[e.op_type]) return null;
+    return WHITELIST[e.op_type].filter(function (p) { return getPath(e.params, p) !== undefined || p === 'justify'; }).map(function (p) {
+      var v = getPath(e.params, p); if (p === 'justify' && v == null) v = 'centre';
+      var s = e.src[p] || { source: 'row' };
+      return { path: p, label: LABEL[p] || p, value: fmt(v), source: srcText(s) };
+    });
+  }
+  // §TYPE: 'row' | 'override #id' (instance GEOM_PARAM) | 'type <name>' | 'type override #id' (an Edit type row)
+  function srcText(s) { return s.source === 'override' ? 'override #' + s.id : s.source === 'type' ? 'type ' + (s.name || '#' + s.key) : s.source === 'type-override' ? 'type override #' + s.id : 'row'; }
+  // §TYPE: what the panel says of an element's type — null when it has none
+  function typeOf(fid, ops) {
+    ops = ops || liveOps(); var I = index(ops), key = I.of.get(String(fid)); if (key == null) return null;
+    var T = typeEffective(key, ops); if (!T) return { key: key, missing: true };
+    return { key: T.key, name: T.name, cls: T.cls, n: T.n, layers: T.params.layers || null, thickness: T.params.thickness, height: T.params.height, src: T.src };
+  }
+  // §TYPE: the types of this model a creating op type can take (the Wall tool's list, the Change type list)
+  function typesFor(opType, ops) {
+    ops = ops || liveOps(); var I = index(ops), out = [];
+    I.defs.forEach(function (d, key) { var D = par(d), C = TYPE_CLS[D.cls]; if (!opType || (C && C.ops.indexOf(opType) >= 0)) { var T = typeEffective(key, ops); out.push({ key: key, name: T.name, cls: T.cls, n: T.n, thickness: T.params.thickness, height: T.params.height, layers: T.params.layers || null }); } });
+    return out;
+  }
+
+  // ── typed input → {path, value} ──
+  function parseTyped(text, opType) {
+    var m = /^\s*([A-Za-z_.]+)\s*=\s*(\S+)\s*$/.exec(String(text || ''));
+    if (!m) return { reason: 'malformed', why: 'type name=value, e.g. h=3.2, t=0.25, z=0.1, j=left' };
+    var al = ALIAS[opType] || {}, path = al[m[1].toLowerCase()] || (WHITELIST[opType] && WHITELIST[opType].indexOf(m[1]) >= 0 ? m[1] : null);
+    if (!path) return { reason: 'path-not-editable', why: '"' + m[1] + '" is not an editable dimension of a ' + String(opType).replace(/^GEOM_/, '').toLowerCase() + (WHITELIST[opType] ? ' (editable: ' + WHITELIST[opType].join(', ') + ')' : '') };
+    var raw = m[2], value;
+    if (path === 'justify') { value = JUSTIFY[raw.toLowerCase()]; if (!value) return { reason: 'value-out-of-range', why: 'justify is centre, left or right (typed ' + raw + ')', path: path }; }
+    else if (NUMERIC[path]) { value = Number(raw); if (!isFinite(value)) return { reason: 'value-out-of-range', why: path + ' must be a number (typed ' + raw + ')', path: path }; }
+    else value = raw;
+    return { path: path, value: value };
+  }
+
+  // ── browser only below: the refusals that need the scene (spec §3 table), then ONE signed row ──────────────────────────────────────
+  function refuse(reason, why, extra) { return Object.assign({ ok: false, reason: reason, why: why }, extra || {}); }
+  function aabb(m) { if (!m || !m.geometry) return null; m.geometry.computeBoundingBox(); var b = m.geometry.boundingBox; return [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z]; }
+  // check(fid, path, value) → {ok:true, cur, next, eff} | {ok:false, reason, why}. Reads the live op-log, the scene and (for heights / thickness
+  // with openings) the worker's own fold placements (Bonsai.queryFeatures xf) — never a re-derived transform.
+  // opt (§TYPE, an Edit type / Change type checked on each instance it moves): {ops, via:'type', next (the instance's new effective parameters)} —
+  // the per-instance refusals only (the instance-level path checks: whitelist, value-unchanged, layered-thickness are the type gesture's own)
+  async function check(fid, path, value, opt) {
+    opt = opt || {};
+    var B = window.Bonsai, ops = opt.ops || liveOps(), o = rowOf(fid, ops), viaType = opt.via === 'type';
+    if (!o) return refuse('no-target', 'element #' + fid + ' is not an active element of this model');
+    if (o.op_type === 'GEOM_INSERT') return refuse('target-crafted', '#' + fid + ' is an inserted component: its mesh is authored — swap its type instead (a crafted object is never stretched)');
+    if (!WHITELIST[o.op_type] || WHITELIST[o.op_type].indexOf(path) < 0)
+      return refuse('path-not-editable', '"' + path + '" is not an editable dimension of ' + o.op_type + (WHITELIST[o.op_type] ? ' (editable: ' + WHITELIST[o.op_type].join(', ') + ')' : ' (it has none)'));
+    if (path === 'justify' ? !JUSTIFY[String(value).toLowerCase()] : (NUMERIC[path] && !isFinite(value))) return refuse('value-out-of-range', path + ' = ' + value + ' is not a value it can take');
+    if (POSITIVE[path] && !(+value > 0)) return refuse('value-out-of-range', path + ' must be > 0 (typed ' + value + ')');
+    var e = effectiveOf(o, ops), cur = getPath(e.params, path); if (path === 'justify' && cur == null) cur = 'centre';
+    if (path === 'justify') value = JUSTIFY[String(value).toLowerCase()];
+    if (!viaType && (cur === value || (typeof cur === 'number' && typeof value === 'number' && Math.abs(cur - value) < 1e-12))) return refuse('value-unchanged', path + ' is already ' + fmt(cur));
+    if (!viaType && e.params.layers && path === 'thickness') return refuse('layered-thickness', 'the type of #' + fid + (e.type && e.type.name ? ' ("' + e.type.name + '")' : '') + ' has layers: thickness = Σ layers — edit a layer on the TYPE (e.g. layer1=0.12 in the type field)');
+    var next = opt.next ? clone(opt.next) : clone(e.params); if (!opt.next) setPath(next, path, value);
+    var WG = null;
+    if (o.op_type === 'GEOM_WALL') {
+      WG = await B.wallGeom();
+      var bad = WG.validate(Object.assign({}, next, { _typed: true }));
+      if (bad) return refuse('value-out-of-range', bad.reason + ': ' + bad.why);
+    }
+    // openings in this element: its active cuts, and its fillings (each cut's tied filling + what rides it in the ONE relation index)
+    var cuts = opt.cutsOf ? (opt.cutsOf.get(String(fid)) || []) : ops.filter(function (c) { return c.op_type === 'GEOM_CUT' && String(par(c).parent) === String(fid); });
+    var fills = new Set();
+    cuts.forEach(function (c) { var s = par(c).slide; if (s && s.fillingFid != null && rowOf(s.fillingFid, ops)) fills.add(String(s.fillingFid)); });
+    try { (B.relations && B.relations.rideClosure ? B.relations.rideClosure(fid) : []).forEach(function (k) { if (rowOf(k, ops)) fills.add(String(k)); }); } catch (err) { /* no relation index on this page */ }
+    var thick = path === 'thickness' || path === 'justify';
+    if (thick) {
+      var fixed = cuts.filter(function (c) { var v = par(c).void; return !(v && v.through === 'host'); });
+      if (fixed.length) return refuse('thickness-fixed-cut', '#' + fid + ' has cut #' + fixed.map(function (c) { return c.id; }).join(',#') + ' made as a fixed box (not through its host): a ' + path + ' change would stop it going through — re-cut it, or keep the ' + path);
+    }
+    if (path === 'base.z' && (cuts.length || fills.size)) return refuse('base-z-with-openings', '#' + fid + ' holds ' + cuts.length + ' opening(s) / ' + fills.size + ' filling(s): its holes would stay behind — use Move, which carries them');
+    var needXf = (path === 'height' || path === 'depth') ? (cuts.length || fills.size) : (thick && fills.size);
+    var q = null;
+    if (needXf && B.queryFeatures) { try { q = await B.queryFeatures([fid], { xf: true }); } catch (err) { q = null; } }
+    var xf = q && q.xf ? q.xf[String(fid)] : null;
+    if ((path === 'height' || path === 'depth') && (cuts.length || fills.size)) {
+      var bb = aabb(B.meshFor(fid)); if (!bb) return refuse('no-target', '#' + fid + ' has no mesh on screen to measure its base');
+      var top = bb[2] + (+value), hi = -Infinity, who = null;
+      var CM = window.CutMove, net = CM ? CM.netOverrides(ops) : null;
+      cuts.forEach(function (c) {
+        var P = par(c), v = net && net.byCut[String(c.id)] ? CM.applyOverrides(P.void, net.byCut[String(c.id)]) : P.void, at = q && q.cutAt ? q.cutAt[String(c.id)] : null;
+        var z = Math.max(v.c1[2], v.c2[2]) + ((xf && at) ? (xf.tz - at.tz) : 0); if (z > hi) { hi = z; who = 'cut #' + c.id; } });
+      fills.forEach(function (f) { var b = aabb(B.meshFor(+f) || B.meshFor(f)); if (b && b[5] > hi) { hi = b[5]; who = 'filling #' + f; } });
+      if (top < hi - 1e-6) return refuse('opening-above-top', 'the new top z = ' + top.toFixed(3) + ' is below ' + who + ' (top z = ' + hi.toFixed(3) + ')');
+    }
+    if (thick && fills.size && WG && next.axis && next.axis.line) {
+      // a filling must not stick out of its wall further than it did: its protrusion past the band along the thin axis, old band vs new
+      var k = thinAxis(o, ops, null);
+      if (k != null) {
+        var band = function (P) { var r = WG.footprint(P).ring.map(function (p) { return WG.place(xf, p); }), lo = Infinity, h2 = -Infinity; r.forEach(function (p) { lo = Math.min(lo, p[k]); h2 = Math.max(h2, p[k]); }); return [lo, h2]; };
+        var b0 = band(e.params), b1 = band(next), worst = null;
+        fills.forEach(function (f) {
+          var b = aabb(B.meshFor(+f) || B.meshFor(f)); if (!b) return;
+          var lo = b[k], h3 = b[3 + k], pr = function (bd) { return Math.max(0, bd[0] - lo) + Math.max(0, h3 - bd[1]); };
+          if (pr(b1) > pr(b0) + 1e-6 && (!worst || pr(b1) > worst.p)) worst = { f: f, p: pr(b1), was: pr(b0) };
+        });
+        if (worst) return refuse('filling-outside-host', 'filling #' + worst.f + ' would stick ' + worst.p.toFixed(3) + ' m out of the wall (was ' + worst.was.toFixed(3) + ' m): the wall is too thin for it');
+      }
+    }
+    return { ok: true, cur: cur, next: next, eff: e, path: path, value: value, cuts: cuts.length, fillings: fills.size };
+  }
+
+  // commit(fid, path, value, ui) — the ONE gesture: check, then ONE signed GEOM_PARAM row (one Ctrl+Z); ui = {setStat, toast, syncHistory}
+  async function commit(fid, path, value, ui) {
+    ui = ui || {};
+    var B = window.Bonsai, t0 = performance.now(), c = await check(fid, path, value);
+    if (!c.ok) {
+      console.log(TAG + '-REFUSE reason=' + c.reason + ' fid=' + fid + ' path=' + path + ' value=' + value + ' why=' + c.why + ' (nothing committed)');
+      if (ui.setStat) ui.setStat('⛔ ' + c.why); if (ui.toast) ui.toast('⛔ ' + c.why, 'error');
+      return c;
+    }
+    var r = await B.oplog.commit({ op_type: 'GEOM_PARAM', parameters: { parent: fid, path: c.path, value: c.value } }, {});
+    var ms = performance.now() - t0, touched = r && r.touched ? r.touched.length : (r && r.incremental ? 0 : 'full');
+    console.log(TAG + ' commit row=' + r.id + ' fid=' + fid + ' path=' + c.path + ' ' + fmt(c.cur) + '→' + fmt(c.value) + ' ms=' + Math.round(ms) + ' touched=' + touched +
+      ' incremental=' + !!(r && r.incremental) + ' openings=' + c.cuts + ' fillings=' + c.fillings);
+    if (ui.syncHistory) ui.syncHistory();
+    if (ui.setStat) ui.setStat((LABEL[c.path] || c.path) + ' of #' + fid + ': ' + fmt(c.cur) + ' → ' + fmt(c.value) + ' (one signed row, Ctrl+Z undoes it)');
+    return Object.assign({ ok: true, row: r.id, ms: ms, touched: touched }, c);
+  }
+  async function commitTyped(fid, text, ui) {
+    var o = rowOf(fid, liveOps());
+    if (o && o.op_type === 'GEOM_INSERT') return commit(fid, 'height', NaN, ui);   // the refusal names the reason (target-crafted)
+    var p = parseTyped(text, o ? o.op_type : null);
+    if (p.reason) {
+      console.log(TAG + '-REFUSE reason=' + p.reason + ' fid=' + fid + ' typed=' + JSON.stringify(String(text)) + ' why=' + p.why + ' (nothing committed)');
+      if (ui && ui.setStat) ui.setStat('⛔ ' + p.why); if (ui && ui.toast) ui.toast('⛔ ' + p.why, 'error');
+      return { ok: false, reason: p.reason, why: p.why };
+    }
+    return commit(fid, p.path, p.value, ui);
+  }
+
+  // ══ §TYPE gestures (spec §4) ══════════════════════════════════════════════════════════════════════════════════════════════════════
+  var TTAG = '§TYPE';
+  // typed "name=value" on a TYPE → {path, value}: t= / h= / name= / pitch= / overhang=, layerN= (1-based, = layers[N-1].thickness); j= / z= parse
+  // (so their refusal names the reason: instance placement, not a type value)
+  function parseTypeTyped(text) {
+    var m = /^\s*([A-Za-z_.]+?)(\d*)\s*=\s*(.+?)\s*$/.exec(String(text || ''));
+    if (!m) return { reason: 'malformed', why: 'type name=value on the type, e.g. layer1=0.12, h=3.2, t=0.25, name=Ext 300' };
+    var w = m[1].toLowerCase(), n = m[2], raw = m[3];
+    if (w === 'layer' || w === 'layers') { if (!n) return { reason: 'malformed', why: 'layerN=value: which layer (layer1 = the first)' }; var v = Number(raw); return isFinite(v) ? { path: 'layers[' + (+n - 1) + '].thickness', value: v, layer: +n - 1 } : { reason: 'value-out-of-range', why: 'a layer thickness must be a number (typed ' + raw + ')' }; }
+    var path = TYPE_ALIAS[w + n] || TYPE_ALIAS[w]; if (!path) return { reason: 'type-param-not-editable', why: '"' + m[1] + n + '" is not a value of a type' };
+    if (path === 'name') return { path: path, value: raw };
+    if (path === 'justify') return { path: path, value: raw };
+    var x = Number(raw); if (!isFinite(x)) return { reason: 'value-out-of-range', why: path + ' must be a number (typed ' + raw + ')' };
+    return { path: path, value: x };
+  }
+  // the instances' new effective parameters under a changed type definition (T2 = the type's new params), per instance; only the instances that
+  // FOLLOW the changed paths (no own value) are returned, with the instance-level path that moves and its new value
+  function followers(key, T, T2, ops) {
+    var I = index(ops), out = [];
+    (I.inst.get(String(key)) || []).forEach(function (fid) {
+      var o = I.byId.get(String(fid)); if (!o) return;
+      var e = effectiveOf(o, ops), moved = [];
+      (INHERIT[o.op_type] || []).forEach(function (p) {
+        var s = e.src[p]; if (!s || (s.source !== 'type' && s.source !== 'type-override')) return;
+        var a = JSON.stringify(T.params[p]), b = JSON.stringify(T2[p]); if (a !== b) moved.push(p);
+      });
+      if (!moved.length) return;
+      var next = clone(e.params); moved.forEach(function (p) { next[p] = clone(T2[p]); });
+      out.push({ fid: o.id, e: e, next: next, moved: moved });
+    });
+    return out;
+  }
+  // run the §3 refusals on every instance a type change moves; ONE refusing instance refuses the whole gesture, named by fid (spec §4)
+  async function checkInstances(list, ops) {
+    var cutsOf = new Map();
+    ops.forEach(function (c) { if (c.op_type !== 'GEOM_CUT') return; var k = String(par(c).parent), a = cutsOf.get(k); if (!a) cutsOf.set(k, a = []); a.push(c); });
+    var checked = 0;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i], paths = it.moved.filter(function (p) { return p !== 'layers'; });
+      for (var j = 0; j < paths.length; j++) {
+        var p = paths[j], c = await check(it.fid, p, it.next[p], { ops: ops, via: 'type', next: it.next, cutsOf: cutsOf }); checked++;
+        if (!c.ok) return Object.assign({}, c, { fid: it.fid, why: 'instance #' + it.fid + ': ' + c.why });
+      }
+    }
+    return { ok: true, checked: checked };
+  }
+  // checkType(key, path, value) → {ok, T, T2, list} | refusal. Paths: TYPE_EDIT[cls] (+ layers[i].thickness); thickness on a layered type is refused.
+  async function checkType(key, path, value) {
+    var ops = liveOps(), T = typeEffective(key, ops);
+    if (!T) return refuse('no-target', 'type #' + key + ' is not an active type of this model');
+    var allow = TYPE_EDIT[T.cls] || [], top = keys(path)[0];
+    if (allow.indexOf(top) < 0) return refuse('type-param-not-editable', '"' + path + '" is not a value of the type ' + T.name + (top === 'justify' || top === 'base' ? ' (it is where each wall stands: set it per element, h=/t=/z=/j= in the dimension field)' : '') + ' (a type carries: ' + allow.map(function (x) { return x === 'layers' ? 'layerN' : x; }).join(', ') + ')');
+    var layered = Array.isArray(T.params.layers) && T.params.layers.length;
+    if (path === 'thickness' && layered) return refuse('layered-thickness', 'the type ' + T.name + ' has ' + T.params.layers.length + ' layers: its thickness = Σ layers — edit a layer (layer1=…)');
+    if (top === 'layers') {
+      var li = +keys(path)[1];
+      if (!layered) return refuse('type-param-not-editable', 'the type ' + T.name + ' has no layers (its thickness is one value: t=…)');
+      if (!(li >= 0 && li < T.params.layers.length)) return refuse('value-out-of-range', 'the type ' + T.name + ' has ' + T.params.layers.length + ' layers (typed layer ' + (li + 1) + ')');
+    }
+    if (path === 'name') { value = String(value).trim(); if (!value) return refuse('value-out-of-range', 'a type name cannot be empty'); }
+    else if (!(isFinite(value) && +value > 0) && !(path === 'overhang' && isFinite(value) && +value >= 0)) return refuse('value-out-of-range', path + ' must be > 0 (typed ' + value + ')');
+    var cur = path === 'name' ? T.name : getPath(T.params, path);
+    if (cur === value || (typeof cur === 'number' && Math.abs(cur - value) < 1e-12)) return refuse('value-unchanged', 'the type ' + T.name + ' ' + path + ' is already ' + fmt(cur));
+    var T2 = clone(T.params); if (path !== 'name') setPath(T2, path, value);
+    if (Array.isArray(T2.layers) && T2.layers.length) T2.thickness = sumLayers(T2.layers);
+    var list = path === 'name' ? [] : followers(key, T, T2, ops);
+    var ci = await checkInstances(list, ops); if (!ci.ok) return ci;
+    return { ok: true, T: T, T2: T2, list: list, path: path, value: value, cur: cur, checked: ci.checked };
+  }
+  // commitType(key, path, value, ui) — "Edit type": ONE signed GEOM_TYPE_OVERRIDE row, one Ctrl+Z, whatever the number of instances
+  async function commitType(key, path, value, ui) {
+    ui = ui || {};
+    var B = window.Bonsai, t0 = performance.now(), c = await checkType(key, path, value);
+    if (!c.ok) {
+      console.log(TTAG + '-REFUSE reason=' + c.reason + ' key=' + key + ' path=' + path + ' value=' + value + (c.fid != null ? ' fid=' + c.fid : '') + ' why=' + c.why + ' (nothing committed)');
+      if (ui.setStat) ui.setStat('⛔ ' + c.why); if (ui.toast) ui.toast('⛔ ' + c.why, 'error');
+      return c;
+    }
+    var tc = performance.now() - t0;
+    var r = await B.oplog.commit({ op_type: 'GEOM_TYPE_OVERRIDE', parameters: { parent: isNaN(+key) ? key : +key, path: c.path, value: c.value } }, {});
+    var ms = performance.now() - t0;
+    console.log(TTAG + '-EDIT key=' + key + ' n=' + c.T.n + ' follow=' + c.list.length + ' ms=' + Math.round(ms) + ' checkMs=' + Math.round(tc) + ' row=' + r.id + ' path=' + c.path + ' ' + fmt(c.cur) + '→' + fmt(c.value) +
+      ' checked=' + c.checked + ' (one GEOM_TYPE_OVERRIDE row, one Ctrl+Z)');
+    if (ui.syncHistory) ui.syncHistory();
+    if (ui.setStat) ui.setStat('Type ' + c.T.name + ': ' + c.path + ' ' + fmt(c.cur) + ' → ' + fmt(c.value) + ' — ' + c.list.length + ' of ' + c.T.n + ' element(s) follow (one signed row, Ctrl+Z undoes it)');
+    return Object.assign({ ok: true, row: r.id, ms: ms }, c);
+  }
+  async function commitTypeTyped(fid, text, ui) {
+    var ops = liveOps(), key = index(ops).of.get(String(fid));
+    if (key == null || !index(ops).defs.has(key)) { var why = '#' + fid + ' has no type'; console.log(TTAG + '-REFUSE reason=no-type fid=' + fid + ' why=' + why + ' (nothing committed)'); if (ui && ui.setStat) ui.setStat('⛔ ' + why); return { ok: false, reason: 'no-type', why: why }; }
+    var p = parseTypeTyped(text);
+    if (p.reason) {
+      console.log(TTAG + '-REFUSE reason=' + p.reason + ' key=' + key + ' typed=' + JSON.stringify(String(text)) + ' why=' + p.why + ' (nothing committed)');
+      if (ui && ui.setStat) ui.setStat('⛔ ' + p.why); if (ui && ui.toast) ui.toast('⛔ ' + p.why, 'error');
+      return { ok: false, reason: p.reason, why: p.why };
+    }
+    return commitType(key, p.path, p.value, ui);
+  }
+  // "Change type": N selected elements → N GEOM_RETYPE rows in ONE gesture (one Ctrl+Z). Refused whole when any element refuses.
+  async function checkRetype(fids, key) {
+    var ops = liveOps(), I = index(ops), T = typeEffective(key, ops);
+    if (!T) return refuse('no-target', 'type #' + key + ' is not an active type of this model');
+    var C = TYPE_CLS[T.cls], list = [];
+    for (var i = 0; i < fids.length; i++) {
+      var o = I.byId.get(String(fids[i]));
+      if (!o) return refuse('no-target', 'element #' + fids[i] + ' is not an active element of this model');
+      if (!C || C.ops.indexOf(o.op_type) < 0) {
+        var cls = (par(o).ifc_class) || o.op_type;
+        return refuse('retype-class-mismatch', '#' + o.id + ' is ' + String(cls).replace(/^GEOM_/, '') + ': it cannot take the ' + T.cls + ' ' + T.name, { fid: o.id });
+      }
+      if (I.of.get(String(o.id)) === String(key)) return refuse('value-unchanged', '#' + o.id + ' is already of type ' + T.name, { fid: o.id });
+      // the element's effective parameters once it is of the new type: the effective owner over the ops with this retype appended (never re-derived)
+      var probe = ops.concat([{ id: Number.MAX_SAFE_INTEGER - i, op_type: 'GEOM_RETYPE', parameters: { parent: o.id, typeRef: isNaN(+key) ? key : +key } }]);
+      var e0 = effectiveOf(o, ops), e1 = effectiveOf(o, probe), moved = [];
+      ['thickness', 'height'].forEach(function (p) { if (JSON.stringify(e0.params[p]) !== JSON.stringify(e1.params[p])) moved.push(p); });
+      if (moved.length) list.push({ fid: o.id, e: e0, next: e1.params, moved: moved });
+    }
+    var ci = await checkInstances(list, ops); if (!ci.ok) return ci;
+    return { ok: true, T: T, list: list, checked: ci.checked };
+  }
+  async function retype(fids, key, ui) {
+    ui = ui || {}; fids = (fids || []).slice();
+    var B = window.Bonsai, t0 = performance.now(), c = fids.length ? await checkRetype(fids, key) : refuse('no-target', 'select the element(s) to change');
+    if (!c.ok) {
+      console.log(TTAG + '-REFUSE reason=' + c.reason + ' retype key=' + key + ' fids=' + fids.join(',') + (c.fid != null ? ' fid=' + c.fid : '') + ' why=' + c.why + ' (nothing committed)');
+      if (ui.setStat) ui.setStat('⛔ ' + c.why); if (ui.toast) ui.toast('⛔ ' + c.why, 'error');
+      return c;
+    }
+    var k = isNaN(+key) ? key : +key, r = await B.oplog.commitGesture(fids.map(function (f) { return { op_type: 'GEOM_RETYPE', params: { parent: f, typeRef: k } }; }));
+    var ms = performance.now() - t0;
+    console.log(TTAG + '-RETYPE key=' + key + ' rows=' + fids.length + ' fids=' + fids.join(',') + ' moved=' + c.list.length + ' ms=' + Math.round(ms) + ' gid=' + r.gid + ' (one gesture, one Ctrl+Z)');
+    if (ui.syncHistory) ui.syncHistory();
+    if (ui.setStat) ui.setStat(fids.length + ' element(s) → type ' + c.T.name + ' (one gesture, Ctrl+Z undoes it)');
+    return Object.assign({ ok: true, ids: r.ids, ms: ms }, c);
+  }
+  // a new drawn type the user TYPED (source {typed:true}): the GEOM_TYPE row a first-use gesture writes (spec §1 undo shape: the type and its
+  // walls in ONE gesture). layers = [{material, thickness}] or none; height = the default height. Refusals as the Wall tool's (no-thickness, …).
+  function newTypeRow(o) {
+    o = o || {};
+    var cls = o.cls || 'IfcWallType', name = String(o.name || '').trim(), params = {};
+    if (!name) return refuse('no-type-name', 'name the new type first');
+    if (Array.isArray(o.layers) && o.layers.length) {
+      for (var i = 0; i < o.layers.length; i++) if (!(+o.layers[i].thickness > 0)) return refuse('value-out-of-range', 'layer ' + (i + 1) + ' thickness must be > 0');
+      params.layers = o.layers.map(function (l, i) { return { material: String(l.material || ('Layer ' + (i + 1))), thickness: +l.thickness }; });
+    } else if (+o.thickness > 0) params.thickness = +o.thickness;
+    else return refuse('no-thickness', 'a new type needs a thickness or its layers');
+    if (+o.height > 0) params.height = +o.height;
+    return { ok: true, row: { cls: cls, kind: 'drawn', name: name, params: params, source: { typed: true } } };
+  }
+  // "0.1, 0.05, 0.1" or "brick:0.1, insulation:0.05, block:0.1" → [{material, thickness}]
+  function parseLayers(text) {
+    var s = String(text || '').trim(); if (!s) return [];
+    return s.split(/[,;+]/).map(function (x, i) { var m = /^\s*(?:([^:]+?)\s*:)?\s*([0-9.]+)\s*$/.exec(x); return m ? { material: m[1] ? m[1].trim() : 'Layer ' + (i + 1), thickness: Number(m[2]) } : { material: x, thickness: NaN }; });
+  }
+
+  var API = {
+    TAG: TAG, WHITELIST: WHITELIST, ALIAS: ALIAS, LABEL: LABEL, POSITIVE: POSITIVE, JUSTIFY: JUSTIFY,
+    par: par, getPath: getPath, setPath: setPath, index: index, liveOps: liveOps, rowOf: rowOf, overridesOf: overridesOf,
+    effective: effective, effectiveOf: effectiveOf, thinAxis: thinAxis, resolve: resolve, resolveAll: resolveAll, rows: rows, parseTyped: parseTyped,
+    check: check, commit: commit, commitTyped: commitTyped,
+    TYPE_OPS: TYPE_OPS, TYPE_CLS: TYPE_CLS, INHERIT: INHERIT, TYPE_EDIT: TYPE_EDIT, typeEffective: typeEffective, typeOf: typeOf, typesFor: typesFor, touchOf: touchOf,
+    parseTypeTyped: parseTypeTyped, checkType: checkType, commitType: commitType, commitTypeTyped: commitTypeTyped, checkRetype: checkRetype, retype: retype,
+    newTypeRow: newTypeRow, parseLayers: parseLayers, sumLayers: sumLayers
+  };
+  if (typeof window !== 'undefined' && window.Bonsai) {
+    window.Bonsai.params = { effective: effective, rows: rows, index: index, editable: function (fid) { var o = rowOf(fid, liveOps()); return !!(o && WHITELIST[o.op_type]); } };
+    // §TYPE (spec §4): the types' own index — key → instances, fid → key — one source per question (rides ask Bonsai.relations, types ask this)
+    window.Bonsai.types = { index: function (ops) { var I = index(ops || liveOps()); return { defs: I.defs, of: I.of, inst: I.inst }; },
+      instancesOf: function (key, ops) { return (index(ops || liveOps()).inst.get(String(key)) || []).slice(); }, typeOf: typeOf, effective: typeEffective, list: typesFor };
+    console.log(TAG + ' designer_param.js loaded on first use');
+  }
+  return API;
+});

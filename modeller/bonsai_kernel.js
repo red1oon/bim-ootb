@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=50c89a49', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=08ccf447', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -66,6 +66,21 @@
     },
     _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
     _needsWallGeom(ops) { return !(window.WallGeom && window.RoofGeom) && (ops || []).some(o => o && this._DRAWN[o.op_type]); },
+    // §PARAM (prompts/SPEC_DESIGNER_PARITY.md §3 GEOM_PARAM — Witness: W-PARAM-EDIT): designer_param.js (Bonsai.params.effective, the ONE owner of an
+    // element's parameters now) loads on first use — the first fold / export that meets a GEOM_PARAM row, or the first edit. Loader copied from wallGeom().
+    _dpP: null,
+    paramLib() {
+      if (window.DesignerParam) return Promise.resolve(window.DesignerParam);
+      if (this._dpP) return this._dpP;
+      this._dpP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=f55268e2', _self).href;
+        s.onload = () => res(window.DesignerParam);
+        s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); });
+      return this._dpP;
+    },
+    // §TYPE (SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT): type rows (GEOM_TYPE / _OVERRIDE / GEOM_RETYPE) resolve through the same owner
+    _needsParams(ops) { return !window.DesignerParam && (ops || []).some(o => o && (o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE')); },
+    // the first-use loads a fold / query needs before it builds the worker batch (wall / slab / roof footprints, effective parameters)
+    async _needLibs(ops) { if (this._needsParams(ops)) await this.paramLib(); if (this._needsWallGeom(ops)) await this.wallGeom(); },
     // the worker copy of a GEOM_WALL row: its parameters + the footprint wall_geom.js resolves (P._fp). §SLAB/§ROOF: a GEOM_SLAB gets its ring and
     // z-range, a GEOM_ROOF its planar faces, from roof_geom.js (SPEC_DESIGNER_PARITY.md §2). Every other row passes as it is.
     _resolveWall(o) {
@@ -175,7 +190,7 @@
       const w = this.init();
       if (!w) return Promise.reject(new Error('bonsai unsupported'));
       const ops = (window.Bonsai.oplog && window.Bonsai.oplog._geomOps) ? window.Bonsai.oplog._geomOps() : [];
-      if (this._needsWallGeom(ops)) await this.wallGeom();
+      await this._needLibs(ops);
       const s = this._computeSeeds(ops);
       const kernelOps = this._kernelOps(ops);
       const id = ++this._seq;
@@ -192,7 +207,7 @@
       const w = this.init();
       if (!w) return Promise.reject(new Error('bonsai unsupported'));
       const ops = (window.Bonsai.oplog && window.Bonsai.oplog._geomOps) ? window.Bonsai.oplog._geomOps() : [];
-      if (this._needsWallGeom(ops)) await this.wallGeom();
+      await this._needLibs(ops);
       const s = this._computeSeeds(ops);
       const kernelOps = this._kernelOps(ops);
       const id = ++this._seq;
@@ -211,7 +226,7 @@
       if (!w) throw new Error('bonsai unsupported');
       const O = window.Bonsai.oplog;
       ops = ops || (O && O._geomOps ? O._geomOps().slice(0, O.cursor) : []);
-      if (this._needsWallGeom(ops)) await this.wallGeom();
+      await this._needLibs(ops);
       const s = this._computeSeeds(ops), kernelOps = this._kernelOps(ops);
       const id = ++this._seq;
       const d = await new Promise((resolve, reject) => {
@@ -235,7 +250,9 @@
         this._pending.set(id, { resolve, reject });
         // cmKeyDrop: W-FOLD-INCR-PARITY RED control only (window.__cmKeyDrop = a feature id whose §CUT-MOVE-KEY suffix the worker ignores)
         const cmKeyDrop = (typeof window !== 'undefined' && window.__cmKeyDrop != null) ? window.__cmKeyDrop : undefined;
-        w.postMessage({ id, ops, seedBoxes, seedLayers, cmKeyDrop });
+        // pKeyDrop: W-PARAM-EDIT P6 RED control only (window.__paramKeyDrop = true: the worker ignores the §PARAM ':p' key suffix)
+        const pKeyDrop = (typeof window !== 'undefined' && window.__paramKeyDrop === true) ? true : undefined;
+        w.postMessage({ id, ops, seedBoxes, seedLayers, cmKeyDrop, pKeyDrop });
       });
     },
 
@@ -347,7 +364,7 @@
     async foldChainToScene(ops, opts) {
       opts = opts || {};
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
-      if (this._needsWallGeom(ops)) await this.wallGeom();   // §WALL: a log with drawn walls needs their footprint owner before the worker batch
+      await this._needLibs(ops);   // §WALL: a log with drawn walls needs their footprint owner before the worker batch
       const g = this.group();
       // W-BONSAI-MOVE 3-way split: GEOM_INSERT folds HOST-side (baked mesh); everything else (incl. GEOM_MOVE)
       // rides the occt worker so a move can TRANSLATE a wall's B-rep in place (PATH A). GEOM_MOVE rows are ALSO
@@ -437,7 +454,15 @@
       return out;
     },
     // the worker batch: every non-insert row, derived rides expanded (§LINK-RIDE). ONE filter for the fold, the incremental fold and the pickers.
-    _kernelOps(ops) { return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK').map(o => this._resolveWall(o)); },
+    // §PARAM: a GEOM_PARAM row is folded INTO its leaf (designer_param.js resolve: the effective parameters + their digest _pk), never sent as a row
+    // §TYPE: type rows are definitions (they draw nothing, like link rows); a TYPED leaf goes resolved too (its type's values + _pk)
+    _kernelOps(ops) {
+      const DP = window.DesignerParam, pi = DP ? DP.index(ops) : null;
+      if (!pi && this._needsParams(ops)) throw new Error('GEOM_PARAM / type rows reached the fold before designer_param.js loaded (await Bonsai.paramLib() first)');
+      const TY = { GEOM_PARAM: 1, GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1 };
+      return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && !TY[o.op_type])
+        .map(o => this._resolveWall(pi && (pi.size || pi.typed) ? DP.resolve(o, ops) : o));
+    },
 
     // §FOLD-INCR: the net per-feature transforms of a chain — ONE definition shared by the full and the incremental fold.
     _netMaps(ops) {
@@ -585,7 +610,7 @@
         (st.seedBuilt != null ? ' seedBuilt=' + st.seedBuilt + ' seedHits=' + st.seedHits : '') + ']' : '';
     },
     // touch set of ONE row (spec §3.1), host-path op types only; null = not a host-path row (the worker path below, or the full replay).
-    _touchHost(o) {
+    _touchHost(o, ops) {
       const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {});
       const drop = (typeof window !== 'undefined' && window.__foldIncrDrop) || null;   // W-FOLD-INCR-PARITY red control only
       if (drop && o.op_type === drop) return [];
@@ -602,7 +627,11 @@
           return [P.child].concat(idx && window.SdgCascade ? window.SdgCascade.rideClosure(idx, P.child) : []);
         }
         case 'GEOM_ROOM_MOVE': return (P.members || []).map(m => m && m.featureId).filter(f => f != null);
-        case 'GEOM_WALL': case 'GEOM_SLAB': case 'GEOM_ROOF': return [o.id];   // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall touches itself; it is a worker solid, so the worker re-folds (op_hash-cached)
+        case 'GEOM_PARAM': return P.parent != null ? [P.parent] : null;   // §PARAM (SPEC_DESIGNER_PARITY.md §3): the edited element (a worker leaf: its key gains ':p'+digest; its through-host cuts re-key with it)
+        // §TYPE (SPEC_DESIGNER_PARITY.md §4): a type row touches every instance of its type (Bonsai.types — the types' own index, never a ride);
+        // a retype touches its element. Read by designer_param.js touchOf; not loaded → null → the full replay (§3.1 fallback rule)
+        case 'GEOM_TYPE': case 'GEOM_TYPE_OVERRIDE': case 'GEOM_RETYPE': return window.DesignerParam && ops ? window.DesignerParam.touchOf(o, ops) : null;
+        case 'GEOM_WALL': case 'GEOM_SLAB': case 'GEOM_ROOF': return [o.id];   // §WALL (SPEC_DESIGNER_PARITY.md §1) / §SLAB/§ROOF (§2): a drawn element touches itself; it is a worker solid, so the worker re-folds (op_hash-cached)
         case 'GEOM_GRID_MOVE': return (P.commands || []).map(c => c && c.featureId).filter(f => f != null);
         default: return null;
       }
@@ -611,7 +640,7 @@
     // branches + applyFeature leaves). A changed row of one of these re-runs the worker fold (op_hash-cached: only what changed is rebuilt)
     // and replaces only the worker meshes whose shape key changed; host insert meshes stay. Any other type → the full replay.
     _WORKER_OPS: new Set(['GEOM_CUT', 'GEOM_CUT_MOVE', 'GEOM_CUT_RESIZE', 'GEOM_FILLET', 'GEOM_SHELL', 'GEOM_OFFSET', 'GEOM_FILLET_VARIABLE',
-      'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_ARRAY', 'GEOM_EXTRUDE', 'GEOM_EXTRUDE_POLY', 'GEOM_SWEEP', 'GEOM_LOFT', 'GEOM_REVOLVE', 'GEOM_OPENING', 'GEOM_WALL', 'GEOM_SLAB', 'GEOM_ROOF']),
+      'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_ARRAY', 'GEOM_EXTRUDE', 'GEOM_EXTRUDE_POLY', 'GEOM_SWEEP', 'GEOM_LOFT', 'GEOM_REVOLVE', 'GEOM_OPENING', 'GEOM_WALL', 'GEOM_SLAB', 'GEOM_ROOF', 'GEOM_PARAM']),
     async _foldIncremental(ops, promoted, opts, seeds) {
       const now = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0);
       const t0 = now();
@@ -635,9 +664,10 @@
         for (const h of P0.refused.values()) if (L && L.hasRealGeometry && L.hasRealGeometry(h)) arrived++;
         if (arrived) return fallback('geometry-arrived n=' + arrived + ' of ' + P0.refused.size);
       }
-      const touched = new Set(); let worker = false;
+      const touched = new Set(); let worker = false, prevOps = null;
       for (const o of changed) {
-        const fs = this._touchHost(o);
+        // §TYPE: an undone type row reads the instances it had (the remembered projection's rows, built once)
+        const fs = this._touchHost(o, !byId.has(o.id) && /^GEOM_(TYPE|TYPE_OVERRIDE|RETYPE)$/.test(o.op_type) ? (prevOps = prevOps || [...P0.byId.values()]) : ops);
         if (fs != null) { fs.forEach(f => touched.add(f)); continue; }
         if (this._WORKER_OPS.has(o.op_type)) { worker = true; continue; }
         return fallback('op=' + o.op_type + ' id=' + o.id);
