@@ -50,7 +50,9 @@ function chainOps(c) {
   const click = async (x, y, z) => { const p = await pg.evaluate((a, b, d) => window.__dc.px(a, b, d), x, y, z || 0); await pg.mouse.move(p[0], p[1]); await sleep(50); await pg.mouse.down(); await sleep(30); await pg.mouse.up(); await sleep(250); };
   const clickSel = async (sel) => { await pg.click(sel); await sleep(200); };
   const DW = () => pg.evaluate(() => window.DesignerWall ? { active: window.DesignerWall.active, tool: window.DesignerWall.tool, mode: window.DesignerWall.mode, kind: window.DesignerWall.kind } : null);
-  const toolOn = async (tool) => { const s = await DW(); if (!(s && s.active && s.tool === tool)) { const m = c.slog.length; await clickSel('#b-' + tool); await waitLine(/§(WALL|SLAB|ROOF) tool on/, m, 60000); } };
+  const toolOn = async (tool) => { const s = await DW(); if (!(s && s.active && s.tool === tool)) { const m = c.slog.length; await clickSel('#b-' + tool); const l = await waitLine(/§(WALL|SLAB|ROOF) tool on/, m, 60000);
+    const s2 = await DW(); if (!(s2 && s2.active && s2.tool === tool)) console.log('§DP-DIAG toolOn ' + tool + ' line=' + JSON.stringify(l) + ' state=' + JSON.stringify(s2) + ' at=' + await pg.evaluate(t => { const b = document.getElementById('b-' + t), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return JSON.stringify({ btn: [Math.round(r.left), Math.round(r.top), Math.round(r.width)], hit: e ? (e.id || e.className || e.tagName) : null, palette: !!(window.DesignerPalette && window.DesignerPalette.open), placing: !!(window.DesignerPalette && window.DesignerPalette.placing) }); }, tool) + ' lines=' + JSON.stringify(c.slog.slice(m).slice(-5).map(x => x.slice(0, 100)))); } };
   const toolOff = async () => { const s = await DW(); if (s && s.active) { await clickSel('#b-' + s.tool); await sleep(200); } };
   const setMode = async (m) => { for (let i = 0; i < 6 && (await DW()).mode !== m; i++) { await clickSel('#b-wallmode'); await sleep(120); } };
   const setKind = async (k) => { for (let i = 0; i < 4 && (await DW()).kind !== k; i++) { await clickSel('#b-slabkind'); await sleep(120); } };
@@ -283,7 +285,7 @@ async function exportIfc(pg, name) {
         if (!pal.W || !pal.D) { c.inc('A PART=2', 'no layered wall type or no placeable door type in ' + BLDG); return; }
         // §6 step 2: a new empty model (Clear)
         const m0 = t.slog.length; await pg.click('#b-clear'); await sleep(1500);
-        console.log('§DP-NEW A Clear → meshes=' + await pg.evaluate(() => window.Bonsai.group().children.filter(o => o.isMesh).length) + ' rows=' + await pg.evaluate(() => window.Bonsai.oplog._geomOps().length) + ' (' + (t.slog.slice(m0).find(l => /cleared|§/.test(l)) || '').slice(0, 60) + ')');
+        console.log('§DP-NEW A Clear → meshes=' + await pg.evaluate(() => window.Bonsai.group().children.filter(o => o.isMesh).length) + ' rows=' + await pg.evaluate(() => window.__dc.active()) + ' (' + (t.slog.slice(m0).find(l => /cleared|§/.test(l)) || '').slice(0, 60) + ')');
         R = await designerSteps(c, 0, 0, 8, 6, null, pal);
       } else {
         if (door == null) c.inc('A DOOR', 'no door with its own authored opening in ' + BLDG + ' (Copy into wall needs one; the door, delete and hole steps are proven on Duplex)');

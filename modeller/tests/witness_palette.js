@@ -272,7 +272,7 @@ async function partPage() {
     const n0c = await pg.evaluate(() => window.Bonsai.group().children.filter(o => o.isMesh).length);
     await pg.click('#b-wall'); await waitLine(t.slog, /§WALL tool on/, m, 60000);
     await pg.waitForFunction(k => { const e = document.getElementById('dim-wall-type'); return e && Array.from(e.options).some(o => o.value === 'pal:' + k); }, { timeout: 60000 }, W.key).catch(() => {});
-    for (let i = 0; i < 6 && (await pg.evaluate(() => window.DesignerWall.mode)) !== 'rect'; i++) { await pg.evaluate(() => document.getElementById('b-wallmode').click()); await sleep(150); }
+    for (let i = 0; i < 6 && (await pg.evaluate(() => window.DesignerWall.mode)) !== 'rect'; i++) { await pg.click('#b-wallmode'); await sleep(150); }
     await pg.select('#dim-wall-type', 'pal:' + W.key); await sleep(150);
     const X0 = 0, Y0 = 0, X1 = 8, Y1 = 6; await pg.evaluate(() => window.__wp.plan(4, 3, 22));
     let n0 = await pg.evaluate(() => window.__wp.len()); m = t.slog.length;
@@ -364,7 +364,7 @@ async function partPage() {
     m = slog.length; await pg.click('#b-wall'); await waitLine(slog, /§WALL tool on/, m, 60000);
     await pg.waitForFunction(k => { const e = document.getElementById('dim-wall-type'); return e && Array.from(e.options).some(o => o.value === 'pal:' + k); }, { timeout: 60000 }, keep.W.key).catch(() => {});
     const offered = await pg.evaluate(k => Array.from(document.getElementById('dim-wall-type').options).some(o => o.value === 'pal:' + k), keep.W.key);
-    for (let i = 0; i < 6 && (await pg.evaluate(() => window.DesignerWall.mode)) !== 'rect'; i++) { await pg.evaluate(() => document.getElementById('b-wallmode').click()); await sleep(150); }
+    for (let i = 0; i < 6 && (await pg.evaluate(() => window.DesignerWall.mode)) !== 'rect'; i++) { await pg.click('#b-wallmode'); await sleep(150); }
     if (offered) await pg.select('#dim-wall-type', 'pal:' + keep.W.key); await sleep(150);
     await pg.evaluate(() => window.__wp.plan(4, 3, 22));
     let n0 = await pg.evaluate(() => window.__wp.len()); m = slog.length;

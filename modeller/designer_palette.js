@@ -251,10 +251,12 @@
     });
     _ui.list.innerHTML = h;
   }
+  // the panel sits LEFT of the toolbar's right-edge pill column (right:70px, the Open / Export menus' own rule) and below its top row (top:64px), so it
+  // never covers a toolbar button (measured 2026-12-13: at right:12px it lay over the rail's column and took the clicks meant for the Wall tool's mode pill)
   function mkUi() {
     if (_ui) return _ui;
     var p = document.createElement('div'); p.id = 'palette-panel';
-    p.style.cssText = 'position:fixed;right:12px;top:64px;width:290px;max-height:70vh;overflow:auto;background:#1e2430;color:#e6e9ef;border:1px solid #3a4456;border-radius:8px;padding:8px 10px;font:12px system-ui,sans-serif;z-index:40;display:none;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+    p.style.cssText = 'position:fixed;right:70px;top:64px;width:290px;max-height:calc(100vh - 160px);overflow:auto;background:#1e2430;color:#e6e9ef;border:1px solid #3a4456;border-radius:8px;padding:8px 10px;font:12px system-ui,sans-serif;z-index:41;display:none;box-shadow:0 6px 20px rgba(0,0,0,.35)';
     p.innerHTML = '<div style="display:flex;align-items:center;gap:6px"><b style="flex:1">Palette</b><button id="pal-add" title="Add the types the open model states (its wall types and layer sets, door and window types with their real meshes) to your palette">Add this model\'s types</button></div><div id="pal-list"></div>';
     document.body.appendChild(p);
     _ui = { panel: p, add: p.querySelector('#pal-add'), list: p.querySelector('#pal-list') };
