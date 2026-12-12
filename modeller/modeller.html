@@ -1059,7 +1059,7 @@ bWall.onclick = async () => {
   setStat('loading the Wall tool…');
   let W; try { W = await _wallTool(); } catch (e) { setStat('Wall tool did not load: ' + e.message); return; }
   if (sketching) exitSketch();
-  W.toggle(null, { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, applyCursor: applyModeCursor, btn: bWall, clearSelection: () => highlight(null) });
+  W.toggle(null, { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, dimLabelShow, dimLabelHide, applyCursor: applyModeCursor, btn: bWall, clearSelection: () => highlight(null) });
 };
 canvas.addEventListener('pointerdown', async (e) => {   // async: the circle branch may run a tangent_lc solve; all other branches stay fully synchronous (no await before them)
   if (!sketching || e.button !== 0 || e.shiftKey) return;   // shift-drag still orbits

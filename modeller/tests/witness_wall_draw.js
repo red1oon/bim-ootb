@@ -123,6 +123,16 @@ runE2E('W-WALL-DRAW', async (t) => {
         'rows=' + g1.rows.length + ' dmax=' + dmax.toExponential(2) + ' vol=' + vol + ' want=' + vw + ' rel=' + rel(vol, vw).toExponential(2));
       W.lineFid = r1[0].id; W.expect[r1[0].id] = vw;
     }
+    // W1-DIM: the shipped floating dimension shows the length the next click would make (hover after the first click), then Escape: nothing written
+    {
+      const n0 = await pg.evaluate(() => window.__wd.len());
+      await click(1, -2); const q = await pg.evaluate(() => window.__wd.px(4.5, -2, 0)); await pg.mouse.move(q[0] - 3, q[1]); await pg.mouse.move(q[0], q[1]); await sleep(250);
+      const dl = await pg.evaluate(() => window.__dimLabel ? window.__dimLabel.text : null);
+      await pg.keyboard.press('Escape'); await sleep(200); const n1 = await pg.evaluate(() => window.__wd.len());
+      console.log('§WD W1-DIM label="' + dl + '" (cursor 3.50 m from the first point) rows ' + n0 + '→' + n1);
+      t.assert('W1-DIM the floating dimension reads the hovered length (3.50 m) and Escape writes nothing', dl === '3.50 m' && n1 === n0, 'label=' + dl + ' rows ' + n0 + '→' + n1);
+      if (!(await pg.evaluate(() => window.DesignerWall.active))) await wallOn();
+    }
     // ── W2 rectangle ──
     await wallMode('rect');
     const g2 = await gesture([[1, 3], [6, 7]]);
@@ -371,7 +381,7 @@ runE2E('W-WALL-DRAW', async (t) => {
         await pg.keyboard.press('Escape'); await sleep(200);
       };
       if (wa) { const f = fp(wa.p).frame, am = (f.a0 + f.a1) / 2; await tryInto('target-curved', wa.id, [f.c[0] + f.r * Math.cos(am), f.c[1] + f.r * Math.sin(am)]); } else inc(t, 'W6 REFUSE target-curved', 'no arc wall in Duplex');
-      const endAt = [ax[1][0] - 0.15 * Math.sign(ax[1][0] - ax[0][0]), ax[1][1] - 0.15 * Math.sign(ax[1][1] - ax[0][1])];
+      const Lw = Math.hypot(ax[1][0] - ax[0][0], ax[1][1] - ax[0][1]), endAt = [ax[1][0] - 0.15 * (ax[1][0] - ax[0][0]) / Lw, ax[1][1] - 0.15 * (ax[1][1] - ax[0][1]) / Lw];   // 0.15 m in from the end, ON the axis
       await tryInto('off-wall', wl.id, endAt);
     }
     // ── J0: two walls of DIFFERENT gestures overlapping at a corner, then Save ──

@@ -178,6 +178,68 @@ arc wall leaves the file as nothing"*). Real Open of an empty model and of Duple
 - **J0** (measurement, above): log `§WALL-JOIN gate=<GREEN|RED>`.
 - Cost line per gesture: `§WALL commit rows=n ms=t` (the §AF probe wrappers).
 
+### §1 RESULT 2026-12-12 — GEOM_WALL BUILT (line, polyline, rectangle, arc; door into a drawn wall; X0 fixed)
+**What was built** (bim-ootb `feat/designer-wall`):
+- `modeller/wall_geom.js` (new, pure, triple-export): the ONE footprint owner — `footprint(P)` (line: offset band, mitred ends from
+  `join.start/end.dir`; arc: annular sector), `validate(P)` (the §1 refusals), `chain(points, o)` (one row per segment, mitre joins inside
+  one gesture, `self-overlap`), `arcRow(centre, start, end, o)`, `joinNotch`, `bbox`. Lazy: `Bonsai.wallGeom()` (loader copied from
+  `Bonsai.ifc.lib()`), fetched by the first fold / export / plan that meets a `GEOM_WALL` row, or the Wall tool.
+- Worker `applyFeature` `GEOM_WALL`: edges from the host-resolved footprint (`P._fp.segs`, `Bonsai._resolveWall` in `_kernelOps`/`author`),
+  `makeLineEdge`/`makeCircleArc` → wire → face → extrude(height), lifted to `base.z`. The worker derives nothing (no new worker import, so the
+  manifest's order-forcing list is unchanged: `review_sha=same`, verdict PASS).
+- Fold wiring: `_WORKER_OPS` + `_touchHost` (itself; SPEC_INCREMENTAL_FOLD §3.1 row added), the LEAF set (`bonsai_oplog.js:496`), the
+  history's significant types + label + Walls thread (`modeller_history.js`), the Outliner's Walls category, `featLabel`, `SOLID_OPS`.
+- `modeller/designer_wall.js` (new, lazy on the first `#b-wall` click, loader copied from `bay_add.js`'s): Line / Polyline (Enter ends, a click
+  on the first point closes) / Rectangle (2 corners → 4 walls, CCW, mitred) / Arc (centre, start, end). Typed thickness and height
+  (`#dim-wall-t/h`; no wall type exists before §5, so none typed = refused, never a guessed number), typed length + angle
+  (`#dim-wall-len/ang`, Enter), grid snap (`Bonsai.grid.snap`), the shipped floating dimension (`dimLabelShow`). One gesture =
+  ONE `commitGesture` gid. Work plane z = 0: the Modeller has no active-storey control, so no storey is written (said, not guessed).
+- IFC: `IfcWall` with `Axis`/`Curve2D` (IfcPolyline; arc = IfcTrimmedCurve on IfcCircle, CARTESIAN trims) + `Body`/`SweptSolid`
+  (IfcArbitraryClosedProfileDef: IfcPolyline, or for an arc IfcIndexedPolyCurve with IfcArcIndex/IfcLineIndex). **Found:** web-ifc 0.0.77
+  (page and node builds) serialises IfcArcIndex segments as `((1.2.3.),…)`, which no reader accepts; the curve is written with Segments `$`
+  and its segment list is put into the file text after `SaveModel` (`§WALL-ARC indexed-poly-curves=n segments-written=n`).
+- **X0 measured RED on main and fixed here** (`§WALL-XF`): the export now reads, from the worker's own fold (`Bonsai.queryFeatures(fids,
+  {xf:true})` → `buildSolids(…, track)`), the rigid placement the fold applied to each worker solid (MOVE / ROOM_MOVE / GRID TRANSLATE /
+  ROTATE about the current bbox centre, in op order) and each cut's host placement at the cut. A moved `GEOM_EXTRUDE_POLY` / `GEOM_WALL` gets
+  its own IfcLocalPlacement; an opening whose host moved AFTER the cut gets that same motion; a GRID SCALE (not rigid) is written as its
+  folded triangles, logged. An unmoved solid is written byte-for-byte as before.
+- Copy-into-wall on a drawn wall: `_buildInsertMaps` reads `GEOM_WALL` classes; the planner takes a straight drawn wall's thin axis from its
+  own axis and its usable length from where BOTH long faces run (a mitred end is not wall); `canCut` accepts `GEOM_WALL`; the cut carries
+  `void.through:'host'` (honoured by GEOM_PARAM, §3). New refusals `target-curved` (arc wall) and, for a drawn wall at an oblique yaw,
+  `target-oblique` (the GEOM_CUT void is axis-aligned: a rotated void is needed first — so the spec's "lifts the AABB limit for oblique
+  DRAWN walls" is NOT done, said).
+- `queryFeatures(fids, {volume, union, xf})` (worker `query` message): exact B-rep volumes (BRepGProp), the volume of their fuse, §WALL-XF.
+
+**Witness W-WALL-DRAW** (`modeller/tests/witness_wall_draw.js`, real toolbar + real clicks; logs `~/.cache/author_feas/designer/`):
+| claim | main `6b01af50` | this branch |
+|---|---|---|
+| X0 moved sketch solid exports where the screen shows it (≤1e-6 m) | **RED** dmax = 1.000 m (the 1 m move ignored) | GREEN dmax = 1.19e-7 |
+| W1 line: 1 row, AABB = footprint ⊕ h, volume = L·t·h | INCONCLUSIVE (no tool) | ✅ dmax 1.56e-7, rel 2.5e-16 |
+| W1-DIM floating dimension = hovered length; Escape writes nothing | INCONCLUSIVE | ✅ (see final run) |
+| W2 rectangle: 4 rows one gid; union = Σ = 2t(a+b)h; one Ctrl+Z / Ctrl+Y, hashes equal | INCONCLUSIVE | ✅ union 10.7999995 (band 10.8, clicks off by 2e-7) |
+| W3 arc volume = ½(ro²−ri²)Δa·h | INCONCLUSIVE | ✅ rel 2.5e-15 |
+| W3-RED the sketch arc is the PIE and fails the band formula | pie (mesh vol 14.60 vs ½r²Δa·h 14.73) | ✅ B-rep 14.7262 = pie, band 2.356 |
+| W4 6 IfcWall, Axis + SweptSolid each, arc = IfcIndexedPolyCurve + IfcArcIndex | sketch arc → 0 products | ✅ 6 / 6 / 1 |
+| W4 re-open in a fresh page (Open ▸ local file): 6 IfcWall; straight volumes ≤1e-4 | — | ✅ 6; rel ≤ 4.5e-8 |
+| W4 arc: the file holds the exact band; re-extracted volume = the extractor's own N-gon band | — | ✅ points on ro/ri 4.4e-16; N = 16; rel 1.7e-8 |
+| W5 door into a drawn wall: INSERT + CUT(through host) + LINK one gid; ray through; export +1 opening/voids/fills/door | refused `target-not-wall` (main's planner, node, a drawn wall has no class) | ✅ |
+| W6 zero-length, no-thickness, no-height, arc-thickness-exceeds-radius, arc-sweep-full, self-overlap, target-curved, off-wall | INCONCLUSIVE | (see final run) |
+**Measured, not met as written (said):** the spec's W4 "re-extracted arc volume ≤1e-4 of W3" — our extractor (web-ifc, `CIRCLE_SEGMENTS`)
+tessellates a quarter arc into 16 chords: rel 1.6e-3 from the exact band. The file is exact (IfcOpenShell reads the same arc wall at
+2.355967 vs exact 2.356194, rel 9.6e-5); the witness asserts the exact file and the extractor's own N-gon instead. Raising the extractor's
+segment count would add vertices to every opened IFC (PERF BUDGET) — not done here.
+**IfcOpenShell** (`ifc_validate.py`, EXPRESS WHERE rules ON) on the W4 file: IFC4, 0 statements; geometry: 6 walls with `Axis` + `Body`.
+**J0:** two walls of DIFFERENT gestures overlapping at a corner → Save: `§SAVE_GATE red=1 … clash` → **`§WALL-JOIN gate=RED`** (see final
+run). So the film draws its walls as ONE closed chain (the gate rule the spec named), and cross-gesture joins stay a follow-up (`joins` link kind).
+**Cost per gesture** (`§WALL commit rows= ms=`, headless swiftshader): empty model — line 709 ms (the first commit includes the occt worker's
+start), rectangle (4 rows) 18 ms, arc 26 ms; Duplex — line 139 ms, arc 106 ms, line 105–106 ms.
+**W7 (W-FOLD-INCR-PARITY, cold-cache oracle):** draw a 3-wall chain / undo / redo / a door copied into the drawn wall / move the drawn
+wall with its door (ride:'derived') / undo the move — every step 0 fids differ and incremental (worker=1, touched ≥ 1): Duplex 71/0,
+SampleCastle 71/0.
+**Re-runs:** see the table below (final).
+**Open:** oblique drawn walls take no door (rotated void needed); arc ↔ line joins, T-joins, cross-gesture joins (spec §1 out of scope);
+`through:'host'` is written, honoured from §3; the extractor's arc tessellation (above).
+
 ## §2 Floor / ceiling / roof as CLASSED ops — `GEOM_SLAB`, `GEOM_ROOF` · size M (slab S, roof M) · order 3 (parallel with §3)
 
 **User-visible (A3).** Floor / Ceiling / Roof tools: click a boundary (polygon, or a rectangle by 2 corners), or

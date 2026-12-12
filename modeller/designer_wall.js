@@ -38,6 +38,8 @@
       // the page's canvas: capture phase, so a wall click is not also a pick-select / an orbit start (shift-drag still orbits)
       const cv = this.ctx.canvas;
       cv.addEventListener('pointerdown', (e) => { if (!this.active || e.button !== 0 || e.shiftKey) return; e.stopImmediatePropagation(); e.preventDefault(); this.clickAt(e.clientX, e.clientY); }, true);
+      // the shipped floating dimension (modeller.html dimLabelShow, §V7): the length of the wall the next click would make
+      cv.addEventListener('pointermove', (e) => { if (!this.active || !this.pts.length || e.buttons) return; const p = this._ground(e.clientX, e.clientY); if (!p) return; this._floatDim(p); });
       window.addEventListener('keydown', (e) => {
         if (!this.active || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
         if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); this.finish(); }
@@ -47,6 +49,14 @@
       return this._ui;
     },
     _say(s) { if (this.ctx && this.ctx.setStat) this.ctx.setStat(s); },
+    _floatDim(p) {
+      const C = this.ctx, last = this.pts[this.pts.length - 1]; if (!C.dimLabelShow) return;
+      let txt;
+      if (this.mode === 'arc') txt = this.pts.length === 1 ? 'r ' + Math.hypot(p[0] - last[0], p[1] - last[1]).toFixed(2) + ' m' : '∠ ' + (this.WG.sweep(Math.atan2(this.pts[1][1] - this.pts[0][1], this.pts[1][0] - this.pts[0][0]), Math.atan2(p[1] - this.pts[0][1], p[0] - this.pts[0][0])) * 180 / Math.PI).toFixed(1) + '°';
+      else if (this.mode === 'rect') txt = Math.abs(p[0] - last[0]).toFixed(2) + ' × ' + Math.abs(p[1] - last[1]).toFixed(2) + ' m';
+      else txt = Math.hypot(p[0] - last[0], p[1] - last[1]).toFixed(2) + ' m';
+      C.dimLabelShow(txt, new C.THREE.Vector3(p[0], p[1], 0));
+    },
     _paintMode() { const u = this._ui; if (u) u.mode.querySelector('span').textContent = LABEL[this.mode]; },
     cycleMode(m) {
       this.mode = m && MODES.includes(m) ? m : MODES[(MODES.indexOf(this.mode) + 1) % MODES.length];
@@ -151,6 +161,7 @@
     },
     _preview() {
       const C = this.ctx; if (!C || !C.scene) return;
+      if (!this.pts.length && C.dimLabelHide) C.dimLabelHide();
       const THREE = C.THREE;
       if (!this._grp) { this._grp = new THREE.Group(); this._grp.name = 'WallPreview'; C.scene.add(this._grp); }
       while (this._grp.children.length) { const o = this._grp.children.pop(); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }
