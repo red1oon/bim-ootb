@@ -68,6 +68,12 @@
               return { id: op.id, label: 'Wedge', sub: '⌀' + (2 * prof.arc.r).toFixed(2) + 'm ∠' + (sw * 180 / Math.PI).toFixed(0) + '°' }; }
             const p = prof.points; const a = gridRef(p[0]), b = gridRef(p[1]);
             return { id: op.id, label: 'Wall', sub: (a && b) ? a + '·' + b : '#' + op.id }; } },
+        // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2): a drawn floor / ceiling / flat roof / pitched roof — its kind and plan area, from its own row
+        { key: 'slabs', label: 'Floors, ceilings & roofs', match: op => op.op_type === 'GEOM_SLAB' || op.op_type === 'GEOM_ROOF',
+          node: op => { const P = op.parameters, pts = ((op.op_type === 'GEOM_SLAB' ? P.boundary : P.footprint) || {}).points || [];
+            let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; });
+            const lab = op.op_type === 'GEOM_ROOF' ? 'Roof' : ({ floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof' })[P.kind] || 'Slab';
+            return { id: op.id, label: lab, sub: Math.abs(a / 2).toFixed(2) + 'm²' + (op.op_type === 'GEOM_ROOF' ? ' ∠' + (+P.pitchDeg) + '°' : ' × ' + (+P.thickness).toFixed(2)) }; } },
         { key: 'openings', label: 'Openings', match: op => op.op_type === 'GEOM_CUT',
           node: op => ({ id: op.parent, label: 'Opening', sub: '⮡ Wall ' + op.parent }) }
       ];

@@ -217,6 +217,38 @@ function applyFeature(kernel, op) {
     const out = kernel.translate(body, 0, 0, z); kernel.release(body);
     return out;
   }
+  if (op.op_type === 'GEOM_SLAB') {               // §SLAB (prompts/SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): floor / ceiling / flat roof
+    // The host resolves the row with roof_geom.js (the ONE owner, also read by the IFC writer) and sends P._fp = {ring (CCW), z0, z1}: the
+    // same wire → face → extrude as GEOM_EXTRUDE_POLY, by z1 − z0, lifted to z0. The worker derives nothing.
+    const fp = P._fp;
+    if (!fp || !fp.ring || fp.ring.length < 3) throw new Error('GEOM_SLAB ' + op.id + ' reached the worker without its resolved ring (roof_geom.js not loaded on the host)');
+    const v = (x, y) => ({ x, y, z: 0 });
+    const edges = fp.ring.map((a, i) => { const b = fp.ring[(i + 1) % fp.ring.length]; return kernel.makeLineEdge(v(a[0], a[1]), v(b[0], b[1])); });
+    const wire = kernel.makeWire(edges), face = kernel.makeFace(wire);
+    const body = kernel.extrude(face, 0, 0, fp.z1 - fp.z0);
+    edges.forEach(e => kernel.release(e)); kernel.release(wire); kernel.release(face);
+    if (!fp.z0) return body;
+    const out = kernel.translate(body, 0, 0, fp.z0); kernel.release(body);
+    return out;
+  }
+  if (op.op_type === 'GEOM_ROOF') {               // §ROOF (prompts/SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): a pitched roof
+    // P._fp.faces = the roof's planar faces in 3D (roof_geom.js roof(): one top + one bottom per slope edge's region, one vertical face per
+    // outline edge; corners from one vertex pool), each made planar (makeFace), then sewn into ONE closed solid — the same sewing the
+    // layered seeds use (§SEED-CACHE). A roof that does not sew into a solid throws: no fallback body.
+    const fp = P._fp;
+    if (!fp || !fp.faces || fp.faces.length < 4) throw new Error('GEOM_ROOF ' + op.id + ' reached the worker without its resolved faces (roof_geom.js not loaded on the host)');
+    const v = (p) => ({ x: p[0], y: p[1], z: p[2] });
+    const faces = [];
+    for (const poly of fp.faces) {
+      const edges = poly.map((a, i) => kernel.makeLineEdge(v(a), v(poly[(i + 1) % poly.length])));
+      const wire = kernel.makeWire(edges); faces.push(kernel.makeFace(wire));
+      edges.forEach(e => kernel.release(e)); kernel.release(wire);
+    }
+    let solid = null;
+    try { solid = kernel.sewAndSolidify(faces, 1e-6); } finally { faces.forEach(f => kernel.release(f)); }
+    if (!solid || !kernel.isSolid(solid)) throw new Error('GEOM_ROOF ' + op.id + ' faces did not sew into a closed solid');
+    return solid;
+  }
   if (op.op_type === 'GEOM_OPENING') {            // IfcRelVoidsElement: base solid CUT by a void box
     const baseRect = kernel.makeRectangle(P.profile.w, P.profile.h);
     const wall = kernel.extrude(baseRect, P.dir[0], P.dir[1], P.dir[2]); kernel.release(baseRect);

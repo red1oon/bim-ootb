@@ -15,8 +15,8 @@
  *                         ISO-10303-21 file whose re-import counts the same walls/products > 0. A group with no action run = INCONCLUSIVE.
  *   B3 WEIGHT-NUMBERS   — §BOOT_WEIGHT line at the bare open: js files, jsKB (decoded), moved KB, heapMB after GC. Heap must be a
  *                         number and jsKB > 0, else INCONCLUSIVE (a weight claim with no number).
- * Groups (BW_GROUPS, default all): webifc; designer (designer_wall.js + wall_geom.js, first use = a real click on #b-wall, then a 2-click wall:
- * both fetched exactly once, the tool turns on, the wall commits, one "loaded on first use" line each). INCONCLUSIVE counts as not passed (exit 1), never PASS.
+ * Groups (BW_GROUPS, default all): webifc; designer (designer_wall.js + wall_geom.js + roof_geom.js, first use = a real click on #b-wall, then a 2-click wall
+ * and, through #b-slab, a floor: each fetched exactly once, the tool turns on, the wall commits, one "loaded on first use" line each). INCONCLUSIVE counts as not passed (exit 1), never PASS.
  * usage: flock <lock> timeout 1500 node modeller/tests/witness_boot_weight.js > log 2>&1
  */
 'use strict';
@@ -25,7 +25,8 @@ const { runE2E } = require('./e2e_harness.js');
 const GROUPS = {
   webifc: { files: ['common/lib/web-ifc-api-iife.js'] },
   // §WALL (prompts/SPEC_DESIGNER_PARITY.md §1 / §5 "Lazy"): the Wall tool and the wall footprint owner load on the first Wall click
-  designer: { files: ['modeller/designer_wall.js', 'modeller/wall_geom.js'] },
+  // §SLAB/§ROOF (§2, §5 "WallGeom, RoofGeom … one lazy module"): roof_geom.js comes with wall_geom.js; the Slab / Roof tools are the same module
+  designer: { files: ['modeller/designer_wall.js', 'modeller/wall_geom.js', 'modeller/roof_geom.js'] },
 };
 const want = (process.env.BW_GROUPS || Object.keys(GROUPS).join(',')).split(',').filter(g => GROUPS[g]);
 const BLDG = process.env.BLDG || 'Duplex';
@@ -94,13 +95,17 @@ runE2E('W-BOOT-WEIGHT', async (t) => {
     const on1 = await pg.evaluate(() => !!(window.DesignerWall && window.DesignerWall.active));
     await pg.evaluate(() => { document.getElementById('b-wall').click(); document.getElementById('b-wall').click(); });   // off, on again: no second fetch
     const drew = await pg.evaluate(async () => { const W = window.DesignerWall; W._ui.t.value = '0.2'; W._ui.h.value = '3'; W.cycleMode('line'); W.addPoint(0, -40, true); const r = await W.addPoint(6, -40, true); W.toggle(false); return r && r.ok ? r.rows : (r && r.reason); });
+    // the Slab tool (the same module): a floor rectangle — nothing fetched again
+    await pg.evaluate(() => document.getElementById('b-slab').click());
+    await pg.waitForFunction(() => !!(window.DesignerWall && window.DesignerWall.active && window.DesignerWall.tool === 'slab'), { timeout: 60000 }).catch(() => {});
+    const slab = await pg.evaluate(async () => { const W = window.DesignerWall; if (!(W.active && W.tool === 'slab')) return 'slab tool off'; W.cycleKind('floor'); W.cycleMode('rect'); W._ui.st.value = '0.2'; W.addCorner(0, -46, true); const r = await W.addCorner(6, -42, true); W.toggle(false); return r && r.ok ? r.rows : (r && r.reason); });
     const after = await res(), fetched = F.map(f => hits(after, f));
-    const lines = ['designer_wall.js loaded on first use', 'wall_geom.js loaded on first use'].map(x => t.slog.filter(l => l.indexOf(x) >= 0).length);
-    console.log('§BOOT_WEIGHT B2 designer before=' + JSON.stringify(pre) + ' fetched=' + JSON.stringify(fetched) + ' toolOn=' + on1 + ' drew=' + drew + ' firstUseLines=' + JSON.stringify(lines));
+    const lines = F.map(f => f.split('/').pop() + ' loaded on first use').map(x => t.slog.filter(l => l.indexOf(x) >= 0).length);
+    console.log('§BOOT_WEIGHT B2 designer before=' + JSON.stringify(pre) + ' fetched=' + JSON.stringify(fetched) + ' toolOn=' + on1 + ' drew=' + drew + ' slab=' + slab + ' firstUseLines=' + JSON.stringify(lines));
     if (!on1) inconclusive('B2 FIRST-USE designer', 'the Wall click did not turn the tool on');
     else {
-      t.assert('B2 FIRST-USE designer the user\'s Wall click turns the tool on and a drawn wall commits', drew === 1, 'drew=' + drew);
-      t.assert('B2 FIRST-USE designer each file fetched exactly once (Wall click, toggle, a wall)', pre.every(n => n === 0) && fetched.every(n => n === 1), 'before=' + JSON.stringify(pre) + ' after=' + JSON.stringify(fetched));
+      t.assert('B2 FIRST-USE designer the user\'s Wall click turns the tool on and a drawn wall commits; the Slab tool then draws a floor', drew === 1 && slab === 1, 'drew=' + drew + ' slab=' + slab);
+      t.assert('B2 FIRST-USE designer each file fetched exactly once (Wall click, toggle, a wall, a floor)', pre.every(n => n === 0) && fetched.every(n => n === 1), 'before=' + JSON.stringify(pre) + ' after=' + JSON.stringify(fetched));
       t.assert('B2 FIRST-USE designer says it loaded on first use (one §-line per file)', lines.every(n => n === 1), JSON.stringify(lines));
     }
   }

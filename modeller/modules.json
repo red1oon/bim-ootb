@@ -1,5 +1,5 @@
 {
- "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v387", "depsDeclared": true,
+ "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v388", "depsDeclared": true,
  "depsReview": {"by":"owner (B1-Q3; 2026-11-18 list, + 2026-12-11 one edge modeller/ifc_open_worker.js:8 importScripts(source_shape.js), confirmed in one message)","on":"2026-12-11","tool":"4c9ce133df796683acc367655cea3ea10d9ada87fc28a2456ed5de02dc345765"},
  "modules": {
   "common/comm/op_versions.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
@@ -81,6 +81,7 @@
   "modeller/real_geometry.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/real_placement_resolver.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/reg_report_ui.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/bonsai_ifc.js","modeller/dxf2bim/ifc_extract_core.js","modeller/dxf2ifc.js","modeller/dxf_import_ui.js","modeller/load_summary.js","viewer/locale_loader.js","viewer/rates.js"],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
+  "modeller/roof_geom.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
   "modeller/routewalker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/real_placement_resolver.js"],"notDeps":[],"owner":""},
   "modeller/rules_editor.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["common/settings_editor.js","common/walk_rules.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/MODELLER_RULES_EDITOR.md"},
   "modeller/save_catalog.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -128,7 +129,8 @@
   ],
   "modeller/bonsai_kernel.js": [
    {"kind":"lazy","as":"bonsai_kernel_worker.js"},
-   {"kind":"lazy","as":"wall_geom.js"}
+   {"kind":"lazy","as":"wall_geom.js"},
+   {"kind":"lazy","as":"roof_geom.js"}
   ],
   "modeller/bonsai_kernel_worker.js": [
    {"kind":"lazy","as":"./cut_move.js"}
@@ -417,6 +419,7 @@
   "bay_add.js",
   "designer_wall.js",
   "wall_geom.js",
+  "roof_geom.js",
   "clipboard.js",
   "../viewer/dxf_sheet_view.js",
   "lod/lod_rules.js",
