@@ -109,6 +109,9 @@
       const api = await this._init();
       const T = window.WebIFC;
       let ops = window.Bonsai.oplog._geomOps();            // [{id, op_type, parameters, parent}]
+      // §PARAM (prompts/SPEC_DESIGNER_PARITY.md §3 — Witness: W-PARAM-EDIT P4): the file carries what the screen shows — each edited element is written
+      // from its EFFECTIVE parameters (Bonsai.params, the one owner; a wall changed 3 → 3.2 m leaves as Depth 3.2), GEOM_PARAM rows are not products
+      if (ops.some(o => o.op_type === 'GEOM_PARAM')) { const DP = await window.Bonsai.paramLib(), n0 = ops.length; ops = DP.resolveAll(ops); console.log(TAG + ' §PARAM export rows=' + (n0 - ops.length) + ' (written from the effective parameters)'); }
       // §WALL-XF (prompts/SPEC_DESIGNER_PARITY.md §1 IFC export, X0): the placement the fold applied to each worker solid (moves / rotations after
       // its row) and each cut's host placement at the cut, read from the worker's own fold (Bonsai.queryFeatures) — never re-derived here.
       // A solid with no entry was never moved: it is written exactly as before. A query that fails is logged and the rows are written raw (as before).
@@ -420,7 +423,9 @@
           // active GEOM_CUT_MOVE/GEOM_CUT_RESIZE on this cut moves/resizes the exported void too; the signed
           // GEOM_CUT row is never rewritten.
           const _cmOv = _cutMoves ? _cutMoves.byCut[String(op.id)] : null;
-          const { c1, c2 } = _cmOv ? window.CutMove.applyOverrides(op.parameters.void, _cmOv) : op.parameters.void;
+          // §PARAM-THROUGH: a through-host hole in an edited wall is the void the fold subtracted (its extent = the wall's current thickness)
+          const _tv = op.carried ? null : (_CUTAT[String(op.id)] || {}).void;
+          const { c1, c2 } = _tv || (_cmOv ? window.CutMove.applyOverrides(op.parameters.void, _cmOv) : op.parameters.void);
           const dx = Math.abs(c2[0] - c1[0]), dy = Math.abs(c2[1] - c1[1]), dz = Math.abs(c2[2] - c1[2]);
           const cx = (c1[0] + c2[0]) / 2, cy = (c1[1] + c2[1]) / 2, z0 = Math.min(c1[2], c2[2]);
           const rectPlace = api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT2D, api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(0), len(0)]), null);

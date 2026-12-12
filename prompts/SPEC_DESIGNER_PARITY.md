@@ -378,6 +378,81 @@ and GEOM_SCALE on a solid is a no-op"*):
   worker ignores the `:p` suffix) must FAIL (proves the oracle sees a stale cache key).
 - Cost: `§PARAM commit ms=t touched=n`.
 
+### §3 RESULT 2026-12-12 — GEOM_PARAM BUILT (height / thickness / base / justify of a drawn wall, depth of a sketched solid; doors stay in their holes) — bim-ootb PR #3970 (feat/designer-param)
+**What was built** (bim-ootb `feat/designer-param`):
+- `modeller/designer_param.js` (new, lazy, triple-export): the ONE owner of an element's parameters now — `Bonsai.params.effective(fid)` = the creating
+  row ⊕ its active `GEOM_PARAM` rows (latest per path wins), memoised per op array / (op array, cursor). The whitelist is the spec's table (GEOM_SLAB /
+  GEOM_ROOF paths listed for §2). `resolve(o, ops)` gives the fold's view of a row: an edited leaf → its effective parameters + `_pk` (the digest of
+  what differs from its row); a `void.through:'host'` cut whose wall carries a GEOM_PARAM row → the wall's thin axis `k` at the cut (its axis + Σ
+  GEOM_ROTATE before the cut, quantised to 90°, the planner's rule). `check()` holds the refusals, `commit()` writes ONE `GEOM_PARAM {parent, path, value}`
+  through `oplog.commit` (one Ctrl+Z; a non-leaf row → the incremental fold). Loaded on first use: the first fold / export / query that meets a GEOM_PARAM
+  row (`Bonsai.paramLib()`, a copy of `wallGeom()`, awaited by `_needLibs`), the first selection of a drawn wall / sketched solid, or Enter in `#dim-param`.
+- Fold: `_kernelOps` drops GEOM_PARAM rows (folded INTO their leaf) and sends resolved rows; `_touchHost` GEOM_PARAM → its parent; `_WORKER_OPS` +GEOM_PARAM.
+  Worker (`buildSolids`): `_pk` → a per-feature `':p'+_pk` suffix, merged into the §CUT-MOVE-KEY `sufOf` (the leaf's key and every later row writing that
+  feature re-key: its cuts, moves, rotations, array clones); no `_pk` anywhere → keys byte-identical to before. `§PARAM-THROUGH`: a through-host cut with
+  `k` takes its thin-axis extent from the parent solid AT the cut (then the shipped §CUT-THROUGH push, 1 cm past both faces). `pKeyDrop` = the RED control.
+  **Touch set, stated:** the parent only. The spec text adds "the fillings whose cuts are through:'host'"; a filling's mesh does not depend on the void
+  (the hole is part of the WALL's solid), so re-deriving it changes nothing — W-PARAM-EDIT asserts the door's per-fid hash unchanged after P1/P2 and the
+  cold-replay parity holds on every step.
+- IFC (`bonsai_ifc.js`): a log with GEOM_PARAM rows is written from `resolveAll` (effective parameters; GEOM_PARAM is not a product); a through-host
+  opening is the void the worker's own fold subtracted (`queryFeatures` xf → `cutAt[id].void`, before the 1 cm push), so the IfcOpeningElement spans
+  the new thickness.
+- UI: `#dim-param` in `#dim-row` (shown for ONE selected element; `h=3.2`, `t=0.25`, `z=…`, `j=left|centre|right`, or the path; a sketched solid's `h` = its
+  depth). The Properties panel (`props_panel.js`, the existing panel) gains a "Dimensions" group: each editable value with its source (`row` /
+  `override #id`). History: GEOM_PARAM is significant ("Edit #fid path = value", the element's thread). Copy-into-wall reads a drawn wall's EFFECTIVE
+  footprint. Outliner wall label shows the effective thickness. `clipboard.js` PER_PARENT +GEOM_PARAM. `modeller_history.js` label/thread.
+- Help index: rebuilt, unchanged (the index lists pills; `#dim-param` is an input, like the other `#dim-*` fields).
+
+**Refusals** (`§PARAM-REFUSE reason=… (nothing committed)`): the spec's `path-not-editable`, `target-crafted`, `value-out-of-range` (+ `WallGeom.validate` on
+the new row, e.g. an arc wall's thickness vs radius), `opening-above-top` (new top = the mesh's zmin + h vs each cut's void top moved by the worker's
+own xf since the cut, and each filling's mesh top), `thickness-fixed-cut` (thickness OR justify, any cut without through:'host'), `layered-thickness`
+(in `check()`, unreachable until §4 types). **Added, each named:** `base-z-with-openings` (a base change would leave the holes and doors behind: use
+Move, which carries them), `filling-outside-host` (thickness / justify: a filling may not stick out of its wall further than it did — its protrusion
+past the new band along the thin axis vs the old band; a thinner wall than its door is refused), `value-unchanged`, `no-target`, `malformed`.
+
+**Witness W-PARAM-EDIT** (`modeller/tests/witness_param_edit.js`, Duplex, real Wall tool + real Copy into wall + real clicks and keys; logs
+`~/.cache/author_feas/designer/param/`): **main `4ed2b450`: 3 PASS / 6 FAIL** (P1–DEL INCONCLUSIVE: no `#dim-param`; P1-RED control passes on both)
+→ **this branch: 37 PASS / 0 FAIL** (`pe_run3.log`; again 37 / 0 after merging main #3969 COMMIT-TAIL, `fleet/param_edit.log`).
+| claim | main `4ed2b450` | this branch |
+|---|---|---|
+| P1-RED the existing GEOM_SCALE z×1.0667 on a drawn wall leaves it 3 high | ✅ h 3 → 3 (and `#dim-scale` is not offered for a drawn wall) | ✅ same |
+| P1 `h=3.2`: ONE GEOM_PARAM row; wall zmax−zmin = 3.2 (≤1e-6); door hash unchanged; hole ray open | INCONCLUSIVE (no field) | ✅ 3.200000048 (float32 mesh); 1 row; door `166:1857784081` both |
+| P1 panel: Height `3 · row` → `3.2 · override #239` | INCONCLUSIVE | ✅ |
+| P2 `t=0.3` on the wall WITH the door: 0.3 thick; ray through the hole at the new faces; door hash unchanged, protrusion 0 → 0 | INCONCLUSIVE | ✅ thin 0.29999924; `§PARAM-THROUGH cut=236 k=y extent=[-21.15,-20.85]` |
+| P3 Ctrl+Z ×2, Ctrl+Y ×2: per-fid hash = after-P1 / base (h 3) / after-P1 / after-P2 | INCONCLUSIVE | ✅ |
+| P4 file: IfcWall Depth 3.2, profile 0.3; opening spans 0.3 | INCONCLUSIVE | ✅ Depth=3.2, profile 0.3000000000, opening 0.3000000000 |
+| P4 re-open in a FRESH page (Open ▸ local file): wall 3.2 high, 0.3 thick (≤1e-4) | INCONCLUSIVE | ✅ 3.20000005 / 0.30000001 |
+| P5 refusals from real gestures, 0 rows: path-not-editable, target-crafted (the door, clicked through its hole), value-out-of-range ×2, opening-above-top, base-z-with-openings, filling-outside-host, value-unchanged, thickness-fixed-cut (wall B cut with the Cut tool) | INCONCLUSIVE | ✅ 9 / 9; layered-thickness printed INCONCLUSIVE, not counted (no type before §4) |
+| PAR after every step (P1, P2, 4 × P3, delete, its undo): incremental = COLD full replay per fid, and incremental on the worker path | INCONCLUSIVE | ✅ 8 × 0 of 197–199 fids differ, all `§FOLD-INCR … worker=1` |
+| DEL Delete on the edited wall: wall + door + hole + its GEOM_PARAM rows, one step (`§DELETE-HOST … rows=6`); Ctrl+Z restores 3.2 / 0.3, door in its hole | INCONCLUSIVE | ✅ |
+**RED control `PARAM_KEY_RED=1`** (the worker ignores the `:p` suffix): W-PARAM-EDIT **27 / 10** — P1 reads h = 3 (the stale cached solid) and every
+PAR from P1 on FAILS (1 of 199 fids, the wall). The cold-replay oracle sees a wrong cache key.
+**P6 — W-FOLD-INCR-PARITY** (+6 kind-`param` steps after W7: height 3 → 3.2 on the drawn wall with its door, undo, redo, thickness 0.3, delete-host of the
+edited wall, its undo): Duplex **83 / 0** (steps 25–30 each 0 of 198–200 fids differ, incremental, worker=1, rebuilt=2 = the wall leaf + its one cut);
+**RED `PARAM_KEY_RED=1` Duplex 79 / 4: P25–P28 FAIL** (1 of 200 fids). SampleCastle **83 / 0** (steps 25–30 incremental, 0 of 3,292–3,294 fids differ). Both after merging main.
+**Cost** (`§PARAM commit ms=`, check + commit + signed row + incremental fold, headless swiftshader, Duplex 196 elements): h=3.2 **96 ms**, t=0.3 **95 ms**
+(other runs 75–95 ms; after merging main 86 / 88 ms); the fold itself 20–21 ms (`touched=1`, worker rebuilt=2). Undo / redo folds 14–193 ms.
+**Re-runs** (logs `~/.cache/author_feas/designer/param/fleet/`):
+| witness | this branch (after merging main `ca5edfe4`) | note |
+|---|---|---|
+| W-PARAM-EDIT | 37 / 0 | main 3 / 6 (no field) |
+| W-FOLD-INCR-PARITY Duplex / SampleCastle | 83 / 0 · 83 / 0 | + the 6 P6 param steps; RED `PARAM_KEY_RED=1` Duplex 79 / 4 |
+| W-WALL-DRAW | 23 / 0 | |
+| W-DELETE-HOST | 8 / 0 | |
+| W-RELOAD-FOLD | 6 / 0 | |
+| W-LINK-ROWS | 13 / 0 | |
+| W-E2E-INSERT-OPENING | 7 / 0 | |
+| W-EXPORT-ROUNDTRIP (measurement) | PASS 18 GAP 49 INCONCLUSIVE 13 | identical to §1's run; export bytes Duplex 9,711,788, SampleHouse 3,605,425 (byte counts unchanged: no GEOM_PARAM row, nothing re-keyed) |
+| W-IFC-VALID | all §PASS (V0–V5, EXPRESS rules on), 0 §FAIL | |
+| W-BOOT-WEIGHT | 18 / 0 | the `designer` group gains `designer_param.js`: absent at open and after Duplex; fetched once by the first dimension edit (`before=[0,0,0] fetched=[1,1,1] paramEdits=2`) |
+| W-VERIFY-INCR (Terminal) | 17 / 0 | |
+`npx eslint viewer modeller`: 0 errors (1 warning, the same one as on main). `gen_manifest.js --check` verdict=PASS; sw `v388` (main and this
+branch were both `v387` at the merge: re-bumped above both).
+**Open:** `layered-thickness` waits for §4 types; a base.z change on a wall with openings is refused (Move carries them) rather than moving the holes with
+it; GEOM_SLAB / GEOM_ROOF paths are in the whitelist for §2 (no such rows exist yet); the incremental folds in W-PARAM-EDIT show `outsideFold=1`: the
+selection outline (a LineSegments child of the authored group, `modeller.html` `_selOutlines`, ~L1170) is cleared by each fold exactly as the full replay
+clears it and repainted on `bonsai:refold` — the edit keeps the wall selected, so every step has one (the DEL undo, with nothing selected, has none).
+
 ## §4 Types: "edit the type, every instance follows" as ONE row — `GEOM_TYPE`, `GEOM_TYPE_OVERRIDE`, `GEOM_RETYPE` · size M · order 4
 
 **User-visible (A5).** The palette (§5) lists types. Select an element: the panel names its type and the number of instances.

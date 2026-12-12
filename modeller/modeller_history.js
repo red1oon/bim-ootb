@@ -20,7 +20,7 @@
     'GEOM_MOVE': true, 'GEOM_ROTATE': true, 'GEOM_SCALE': true, 'GEOM_INSERT': true,
     'GEOM_OPENING': true, 'STR_WALK_EDIT': true, 'DISC_WALK': true, 'GEOM_DELETE': true, 'GEOM_CUT_MOVE': true, 'GEOM_CUT_RESIZE': true, 'MEP_REROUTE': true,
     'GEOM_LINK': true, 'GEOM_UNLINK': true,
-    'GEOM_WALL': true };   // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall chain is a user act — one node (a gesture group), one Ctrl+Z   // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): a link / unlink is a user act — its own node, one Ctrl+Z
+    'GEOM_WALL': true, 'GEOM_PARAM': true };   // §PARAM (SPEC_DESIGNER_PARITY.md §3): a dimension changed after placing — one node, one Ctrl+Z   // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall chain is a user act — one node (a gesture group), one Ctrl+Z   // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): a link / unlink is a user act — its own node, one Ctrl+Z
   var PROFILES = { high: { op: OP_TYPES } };
   PROFILES.all = PROFILES.high; PROFILES.doc = PROFILES.high;   // legacy aliases HistoryBar falls back to
 
@@ -38,6 +38,7 @@
     if (opType === 'GEOM_INSERT') return 'Insert';
     if (opType === 'GEOM_OPENING') return 'Opening';
     if (opType === 'GEOM_SWEEP') return 'Sweep';
+    if (opType === 'GEOM_PARAM') return 'Edit #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §PARAM
     if (opType === 'GEOM_WALL') return 'Wall' + (p.axis && p.axis.arc ? ' (arc)' : '');   // §WALL (a gesture of N walls: its first row labels the node)
     if (opType === 'STR_WALK_EDIT') return 'STR re-walk';
     if (opType === 'MEP_REROUTE') return 'Re-route ' + (p.label || '');   // §MEP-REROUTE-SIGN (no edit node at the tip to ride)
@@ -103,7 +104,7 @@
     if (t === 'GEOM_GRID_MOVE' || t === 'STR_WALK_EDIT') return CAT.GRID;
     if (t === 'GEOM_OPENING' || t === 'GEOM_CUT' || t === 'GEOM_CUT_MOVE' || t === 'GEOM_CUT_RESIZE' || t === 'GEOM_LINK' || t === 'GEOM_UNLINK') return CAT.OPEN;
     if (t === 'DISC_WALK' || t === 'MEP_REROUTE') return CAT.MEP;
-    if (t === 'GEOM_MOVE' || t === 'GEOM_ROTATE' || t === 'GEOM_SCALE' || t === 'GEOM_DELETE') return _element(o.p).cat;
+    if (t === 'GEOM_MOVE' || t === 'GEOM_ROTATE' || t === 'GEOM_SCALE' || t === 'GEOM_DELETE' || t === 'GEOM_PARAM') return _element(o.p).cat;
     if (t === 'GEOM_INSERT') return o.id != null ? _element(o.id).cat : (o.sp ? CAT.GRID : CAT.INS);
     if (t === 'GEOM_WALL') return CAT.WALL;
     if (SHAPE_OPS[t]) return CAT.SHAPE;

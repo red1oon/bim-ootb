@@ -16,7 +16,8 @@
  *   B3 WEIGHT-NUMBERS   — §BOOT_WEIGHT line at the bare open: js files, jsKB (decoded), moved KB, heapMB after GC. Heap must be a
  *                         number and jsKB > 0, else INCONCLUSIVE (a weight claim with no number).
  * Groups (BW_GROUPS, default all): webifc; designer (designer_wall.js + wall_geom.js, first use = a real click on #b-wall, then a 2-click wall:
- * both fetched exactly once, the tool turns on, the wall commits, one "loaded on first use" line each). INCONCLUSIVE counts as not passed (exit 1), never PASS.
+ * both fetched exactly once, the tool turns on, the wall commits, one "loaded on first use" line each; designer_param.js (§3 GEOM_PARAM), first use =
+ * that wall selected and "h=3.2" + Enter in #dim-param: fetched exactly once, the edit commits one row). INCONCLUSIVE counts as not passed (exit 1), never PASS.
  * usage: flock <lock> timeout 1500 node modeller/tests/witness_boot_weight.js > log 2>&1
  */
 'use strict';
@@ -25,7 +26,7 @@ const { runE2E } = require('./e2e_harness.js');
 const GROUPS = {
   webifc: { files: ['common/lib/web-ifc-api-iife.js'] },
   // §WALL (prompts/SPEC_DESIGNER_PARITY.md §1 / §5 "Lazy"): the Wall tool and the wall footprint owner load on the first Wall click
-  designer: { files: ['modeller/designer_wall.js', 'modeller/wall_geom.js'] },
+  designer: { files: ['modeller/designer_wall.js', 'modeller/wall_geom.js', 'modeller/designer_param.js'] },   // + §PARAM (SPEC_DESIGNER_PARITY.md §3): the dimension edit, on the first edit
 };
 const want = (process.env.BW_GROUPS || Object.keys(GROUPS).join(',')).split(',').filter(g => GROUPS[g]);
 const BLDG = process.env.BLDG || 'Duplex';
@@ -94,13 +95,22 @@ runE2E('W-BOOT-WEIGHT', async (t) => {
     const on1 = await pg.evaluate(() => !!(window.DesignerWall && window.DesignerWall.active));
     await pg.evaluate(() => { document.getElementById('b-wall').click(); document.getElementById('b-wall').click(); });   // off, on again: no second fetch
     const drew = await pg.evaluate(async () => { const W = window.DesignerWall; W._ui.t.value = '0.2'; W._ui.h.value = '3'; W.cycleMode('line'); W.addPoint(0, -40, true); const r = await W.addPoint(6, -40, true); W.toggle(false); return r && r.ok ? r.rows : (r && r.reason); });
+    // §PARAM: select the drawn wall, type h=3.2 in the dimension field, Enter (the field's own keydown) — then a second edit: nothing fetched again
+    const edited = await pg.evaluate(async () => {
+      const O = window.Bonsai.oplog, w = O._geomOps().filter(o => o.op_type === 'GEOM_WALL').pop(); if (!w) return 'no-wall';
+      window.Bonsai.select(w.id); const f = document.getElementById('dim-param'); if (!f) return 'no-field';
+      const n0 = O.length, go = async (v) => { const want = O.length + 1; f.value = v; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        for (let i = 0; i < 300 && O.length < want; i++) await new Promise(r => setTimeout(r, 100)); };
+      await go('h=3.2'); await go('h=3.4'); return O.length - n0;
+    });
     const after = await res(), fetched = F.map(f => hits(after, f));
-    const lines = ['designer_wall.js loaded on first use', 'wall_geom.js loaded on first use'].map(x => t.slog.filter(l => l.indexOf(x) >= 0).length);
-    console.log('§BOOT_WEIGHT B2 designer before=' + JSON.stringify(pre) + ' fetched=' + JSON.stringify(fetched) + ' toolOn=' + on1 + ' drew=' + drew + ' firstUseLines=' + JSON.stringify(lines));
+    const lines = ['designer_wall.js loaded on first use', 'wall_geom.js loaded on first use', 'designer_param.js loaded on first use'].map(x => t.slog.filter(l => l.indexOf(x) >= 0).length);
+    console.log('§BOOT_WEIGHT B2 designer before=' + JSON.stringify(pre) + ' fetched=' + JSON.stringify(fetched) + ' toolOn=' + on1 + ' drew=' + drew + ' paramEdits=' + edited + ' firstUseLines=' + JSON.stringify(lines));
     if (!on1) inconclusive('B2 FIRST-USE designer', 'the Wall click did not turn the tool on');
     else {
       t.assert('B2 FIRST-USE designer the user\'s Wall click turns the tool on and a drawn wall commits', drew === 1, 'drew=' + drew);
-      t.assert('B2 FIRST-USE designer each file fetched exactly once (Wall click, toggle, a wall)', pre.every(n => n === 0) && fetched.every(n => n === 1), 'before=' + JSON.stringify(pre) + ' after=' + JSON.stringify(fetched));
+      t.assert('B2 FIRST-USE designer two typed dimension edits (h=3.2, h=3.4) on that wall each commit one row', edited === 2, 'paramEdits=' + edited);
+      t.assert('B2 FIRST-USE designer each file fetched exactly once (Wall click, toggle, a wall, two dimension edits)', pre.every(n => n === 0) && fetched.every(n => n === 1), 'before=' + JSON.stringify(pre) + ' after=' + JSON.stringify(fetched));
       t.assert('B2 FIRST-USE designer says it loaded on first use (one §-line per file)', lines.every(n => n === 1), JSON.stringify(lines));
     }
   }

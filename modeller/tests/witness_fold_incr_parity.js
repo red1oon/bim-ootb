@@ -34,6 +34,9 @@
  *   a door copied into the first drawn wall (GEOM_INSERT + GEOM_CUT {through:'host'} + GEOM_LINK, the copy-into-wall planner's own rows), the drawn
  *   wall moved with its door (ride:'derived'), and that move undone — each compared with the cold replay. A wall step whose incremental fold says
  *   touched=0 is INCONCLUSIVE (it judged nothing), never PASS.
+ * §PARAM P6 (prompts/SPEC_DESIGNER_PARITY.md §3, kind 'param'): GEOM_PARAM height 3 → 3.2 on the drawn wall that holds the door, its undo, its redo,
+ *   thickness 0.2 → 0.3 (the door's through-host hole follows the new faces), then delete-host of that edited wall and its undo — each compared with the
+ *   cold replay. RED control 4: PARAM_KEY_RED=1 makes the worker ignore the ':p' key suffix (window.__paramKeyDrop) → the param steps' P MUST fail.
  * Not covered (said, not hidden): GEOM_GRID_MOVE (its commands need a real grid gesture).
  * Run: BLDG=SampleCastle|Terminal|Duplex node modeller/tests/witness_fold_incr_parity.js
  */
@@ -43,6 +46,7 @@ const BLDG = process.env.BLDG || 'SampleCastle';
 const RED = !!process.env.FOLD_INCR_RED;
 const CMKEY_RED = !!process.env.CMKEY_RED;
 const LINK_RED = !!process.env.LINK_TOUCH_RED;
+const PARAM_RED = !!process.env.PARAM_KEY_RED;
 
 runE2E('W-FOLD-INCR-PARITY', async (t) => {
   const pg = t.pg;
@@ -139,6 +143,14 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
         const r = await O.commitGesture(p.ops.concat([lk.op])); if (r.ids[0] !== nid) throw new Error('ids ' + r.ids + ' != ' + nid); window.__wallDoor = r.ids`, 'wall']);
       steps.push(['move the drawn wall with its door', `await O.commit({ op_type: 'GEOM_MOVE', parameters: { parent: window.__wallIds[0], dx: 0, dy: -0.5, dz: 0, ride: 'derived' } }, {}); window.__wallMv = O._geomOps().slice(-1)[0].id`, 'wall']);
       steps.push(['undo the wall move', `await O.setUndone([window.__wallMv], true)`, 'wall']);
+      // §PARAM P6 (SPEC_DESIGNER_PARITY.md §3, kind 'param'): a dimension changed after placing on the drawn wall that holds the door — height, its undo /
+      // redo, thickness (the door's through-host hole follows), then delete-host of the edited wall and its undo
+      steps.push(['param height 3 → 3.2 on the drawn wall with its door', `await window.Bonsai.paramLib(); await O.commit({ op_type: 'GEOM_PARAM', parameters: { parent: window.__wallIds[0], path: 'height', value: 3.2 } }, {}); window.__pH = O._geomOps().slice(-1)[0].id`, 'param']);
+      steps.push(['undo the height edit', `await O.setUndone([window.__pH], true)`, 'param']);
+      steps.push(['redo the height edit', `await O.setUndone([window.__pH], false)`, 'param']);
+      steps.push(['param thickness 0.2 → 0.3 (the through-host hole follows)', `await O.commit({ op_type: 'GEOM_PARAM', parameters: { parent: window.__wallIds[0], path: 'thickness', value: 0.3 } }, {})`, 'param']);
+      steps.push(['delete-host the edited wall (its door, hole and GEOM_PARAM rows go too)', `const r = await O.deleteFeature(window.__wallIds[0]); window.__pDel = r.deleted; console.log('§FOLD-INCR-W delete-host rows=' + r.deleted.length + ' fillings=' + JSON.stringify(r.fillings) + ' holes=' + JSON.stringify(r.holes))`, 'd']);
+      steps.push(['undo the edited-wall delete', `await O.setUndone(window.__pDel, false)`, 'd']);
     } else console.log('  ⚠ INCONCLUSIVE wall door steps: no door with a tied cut on ' + BLDG);
   }
   // §LINK-RIDE steps (kind 'l', SPEC_INCREMENTAL_FOLD.md §5.4/§5.6 step 2): a ride:'derived' host move (1 row, riders follow on screen), its
@@ -161,6 +173,7 @@ runE2E('W-FOLD-INCR-PARITY', async (t) => {
     steps.push(['undo the host delete', `await O.setUndone(window.__delRows, false)`, 'd']);
   } else console.log('  ⚠ INCONCLUSIVE link-ride steps: no host with riders in the relation index on ' + BLDG);
   if (LINK_RED) await pg.evaluate(() => { window.__linkTouchDrop = true; });
+  if (PARAM_RED) { await pg.evaluate(() => { window.__paramKeyDrop = true; }); console.log('§W-FOLD-INCR RED-CONTROL-4(PARAM_KEY_RED: the worker ignores the §PARAM :p key suffix) — the param steps\' P MUST fail'); }
   if (CMKEY_RED && pick.slide) await pg.evaluate((h) => { window.__cmKeyDrop = h; }, pick.slide.host);
   let i = 0;
   for (const [name, src, kind] of steps) {
