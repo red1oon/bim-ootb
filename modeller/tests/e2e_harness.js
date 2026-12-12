@@ -429,6 +429,9 @@ async function runE2E(NAME, body, opts) {
     undoToCursor(c) { return pg.evaluate(cur => { const s = document.getElementById('hist-slider'); s.value = cur; s.dispatchEvent(new Event('input', { bubbles: true })); }, c).then(() => sleep(700)); },
   };
 
+  // §COMMIT-TAIL additive (SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): opts.preload = a page function run before any page script
+  // (puppeteer evaluateOnNewDocument), so a witness can instrument listeners the page registers at load. Absent = byte-unchanged behaviour.
+  if (opts.preload) await pg.evaluateOnNewDocument(opts.preload);
   console.log('═══ ' + NAME + ' — real-user, maths-asserted (headless swiftshader) ═══');
   // §GUIDE-POC additive: opts.url / env E2E_URL points the SAME rig at a deployed page (the live site) instead of the local server.
   await pg.goto(opts.url || process.env.E2E_URL || `http://localhost:${port}/modeller/modeller.html`, { waitUntil: 'load', timeout: 60000 });

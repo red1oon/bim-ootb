@@ -41,7 +41,16 @@
   // `box` grown by `pad` on all three axes, ascending. Boxes spanning > BIG_CELLS cells (slabs, roofs) go to a list that
   // every query scans, so no cell holds thousands of copies. Exact: a superset filter followed by the true AABB test.
   var GRID_CELL = 4, BIG_CELLS = 256;
-  function spatialIndex(boxes, keys, pad) {
+  // §COMMIT-TAIL (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): `linear` = few queries (an edit moves a handful of
+  // elements) → no grid: near() tests every box once per query, in key order. Building the grid costs ~N cell inserts with string keys
+  // (Terminal: 35,552 boxes, ~50–90 ms per edit) to save N cheap compares per query. The SAME hit() test, the same ascending order → the
+  // same indices as the grid returns.
+  function spatialIndex(boxes, keys, pad, linear) {
+    if (linear) return { near: function (box) {
+      var g = [box[0] - pad, box[1] + pad, box[2] - pad, box[3] + pad, box[4] - pad, box[5] + pad], out = [];
+      for (var j = 0; j < keys.length; j++) { var b = boxes[keys[j]]; if (b[0] <= g[1] && b[1] >= g[0] && b[2] <= g[3] && b[3] >= g[2] && b[4] <= g[5] && b[5] >= g[4]) out.push(j); }
+      return out;
+    } };
     var cells = new Map(), big = [], stamp = new Int32Array(keys.length), q = 0;
     for (var j = 0; j < keys.length; j++) {
       var b = boxes[keys[j]];
@@ -135,7 +144,7 @@
       // A uniform XY grid over `after` finds them; candidates run in allFids order, so red[]/orange[] keep the old order.
       // Pair dedup replaces the old `seen` map (moved × all string keys: RangeError past ~300 moved on Terminal):
       // a moved–moved pair is checked only from the one that comes first in `moved`.
-      var pad = Math.max(clearance, clashTol), idx = spatialIndex(after, allFids, pad);
+      var pad = Math.max(clearance, clashTol), idx = spatialIndex(after, allFids, pad, moved.length <= 16);
       var firstPos = {}; moved.forEach(function (m, i) { if (firstPos[m] == null) firstPos[m] = i; });
       moved.forEach(function (m, i) {
         if (!after[m] || firstPos[m] !== i) return;
@@ -195,11 +204,19 @@
       for (var i = 1; i < 3; i++) if (Math.abs(ov[i]) < Math.abs(ov[k])) k = i;
       return Math.abs(ov[k]) <= tol ? k : -1;
     }
-    (rel.abuts || []).forEach(function (pr) {
+    // §COMMIT-TAIL (SPEC_INCREMENTAL_FOLD.md §8): rel.abutsIdx (optional, fid → indices into rel.abuts) lets an edit visit only the pairs of
+    // the elements it moved — the same pairs (a pair with neither side moved returns at the first test below), in the same array order.
+    var abutsList = rel.abuts || [], abutsVisit = abutsList;
+    if (rel.abutsIdx && moved.length <= 64) {
+      var pick = {}, ids = [];
+      moved.forEach(function (m) { (rel.abutsIdx.get(+m) || []).forEach(function (k) { if (!pick[k]) { pick[k] = 1; ids.push(k); } }); });
+      abutsVisit = ids.sort(function (x, y) { return x - y; }).map(function (k) { return abutsList[k]; });
+    }
+    abutsVisit.forEach(function (pr) {
       var a = pr.a, b = pr.b;
-      if (!after[a] || !after[b] || !before[a] || !before[b]) return;
       var movedA = !!movedSet[a], movedB = !!movedSet[b];
-      if (movedA === movedB) return;                                  // both or neither moved — nothing pulled away
+      if (movedA === movedB) return;                                  // both or neither moved — nothing pulled away (§COMMIT-TAIL: tested first, the cheap exit for every unmoved pair)
+      if (!after[a] || !after[b] || !before[a] || !before[b]) return;
       var nb = movedA ? b : a, mv = movedA ? a : b;                    // nb = neighbour (unmoved), mv = the moved side
       var k = touchAxis(before[a], before[b], ABUTS_TOL);
       if (k < 0) return;                                               // wasn't genuinely touching before this edit

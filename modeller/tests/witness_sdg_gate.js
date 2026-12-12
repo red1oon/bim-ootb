@@ -242,6 +242,20 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
   var g9g = SdgGate.evaluate(b9, after9([0.3, 0, 0], [0, 0, 0]), [A], rel9, { bruteForce: true });
   chk('A9g the §GATE-SCALE index and the brute-force loop agree', names9(g9g.red, 'abuts-clash') && JSON.stringify(g9g.red) === JSON.stringify(g9.red));
 
+  // A10 (§COMMIT-TAIL, SPEC_INCREMENTAL_FOLD.md §8): rel.abutsIdx (fid → indices into rel.abuts) visits only the moved elements' pairs —
+  // the result must be byte-identical to the full scan, for every real wall moved each way (the A1 lift and the A8 pull-away included)
+  var idx10 = new Map(); abutsPairs.forEach(function (p, k) { [p.a, p.b].forEach(function (f) { var l = idx10.get(+f); if (l) { if (l[l.length - 1] !== k) l.push(k); } else idx10.set(+f, [k]); }); });
+  var relIdx = { related: rel.related, hostOf: rel.hostOf, abuts: abutsPairs, abutsIdx: idx10 }, same10 = 0, diff10 = [], realigns = 0;
+  Object.keys(base).map(Number).filter(function (f) { return idx10.has(f); }).forEach(function (f) {
+    [[0, 0, 2], [-0.3, 0, 0], [0.3, 0, 0], [0, 0.3, 0]].forEach(function (d) {
+      var after = {}; Object.keys(base).forEach(function (k) { after[k] = base[k]; }); after[f] = tr(base[f], d);
+      var x = JSON.stringify(SdgGate.evaluate(base, after, [f], rel, {})), y = JSON.stringify(SdgGate.evaluate(base, after, [f], relIdx, {}));
+      if (x === y) same10++; else diff10.push(f + '@' + d.join(','));
+      realigns += (x.match(/abuts-realign/g) || []).length;
+    });
+  });
+  chk('A10 the per-fid abuts index gives the full scan\'s result (every abutting element × 4 moves)', same10 > 0 && !diff10.length && realigns > 0, 'same=' + same10 + ' realign-findings=' + realigns + (diff10.length ? ' DIFF ' + diff10.slice(0, 5).join(' ') : ''));
+
   console.log('W-SDG-GATE: ' + pass + ' PASS / ' + fail + ' FAIL');
   process.exit(fail ? 1 : 0);
 }).catch(function (e) { console.error('WITNESS ERROR', e && e.stack || e); process.exit(1); });

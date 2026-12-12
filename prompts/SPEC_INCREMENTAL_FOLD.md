@@ -710,3 +710,120 @@ A claim that judged nothing prints INCONCLUSIVE, never PASS. RED on main first (
   W-E2E-INSERT-OPENING 7/0, W-E2E-SLIDE-REAL (SLIDE_BLDG=Duplex, `witness_e2e_slide_real_wall.js`) 8/0, W-UNDO-RESURRECT 5/0.
   Duplex has no seeded opening elements (`openings=[]` on every delete): that branch of §7.2 is not exercised by a building here.
 - Logs: `~/.cache/author_feas/delhost/` — `RED_main_f27d8028.log`, `after1.log`, `reg_*.log`, `reg_summary.txt`.
+
+## §8 COMMIT-TAIL — the rest of an edit after the fold (film gate (a): one edit on Terminal lands in ≤ ~0.2 s, 2026-12-12)
+### §8.1 Issue, method
+With the fold incremental (§3: 20 ms on Terminal) one GEOM_MOVE commit still took 0.55–0.59 s on Terminal (main `f27d8028`, probe
+`~/.cache/author_feas/final/rest_probe.js` `§AF-REST`): `bonsai:oplog` listeners 227 ms, the `_geomOps()` re-read 127 ms, sign + verify
++ fold + save ≈ 50 ms, ≈ 190 ms unattributed. The owner's film declares parity with That Open's browser BIM suite; an edit must land
+like theirs. **Measure first, every listener by name:** W-COMMIT-TAIL (`modeller/tests/witness_commit_tail.js`) preloads (new additive
+`opts.preload` in `e2e_harness.js` = `evaluateOnNewDocument`) a wrapper on every `bonsai:oplog` / `bonsai:refold` listener at
+registration, named by its file:line, plus every setTimeout / rAF / idle callback page code schedules during the step (deferred work is
+attributed, never hidden). After the Open settles it wraps the commit stages (KernelOps.commitGroup / verifyFrom, `_verifyAfterCommit`,
+`_foldUpto`, `foldChainToScene`, `_geomOps`, `_allGeom`, `_emit`, `_save`, HistoryBar.push, the Outliner's `_paint` / per-category
+`tree()` / `_treeHtml` / `setActive`, `grid.foldFromOplog`, `decor.reapply`, `db.exec` by statement) and logs
+`§COMMIT-TAIL building=<b> step=<s> listener=<file:line> ms=` / `stage=` / `deferred=`.
+Each step drives the REAL UI path and is awaited to its end + one animation frame: `window.__commitMove` (the arrow-nudge / gizmo
+release), `window.__doUndo` (Ctrl+Z) and `window.__deleteSelected` (Delete) — the last two exposed by this change as test hooks, as
+`__commitMove` already was. **Draws are stubbed during the timed step** (`A.renderer.render` counted, not run): headless swiftshader
+rasterises 35k meshes on the CPU at ~0.3 s a frame and a frame lands inside every await of a commit — that is the machine, not the app
+(a real GPU: ~6 ms a pass, `docs/BrowserScaleBenchmark.md`). `RENDER=1` keeps the real draw (informational).
+**Foot quirk (pre-existing, not a staleness):** the Outliner foot reads `N features 🔒 tip` with ONE space after the live paint, where
+its only writer (`bonsai_outliner.js _paint`) writes two; a direct `_paint()` reads two. The writer of the one-space text was not found
+(grep: one writer of the text in modeller/ + common/). Count and tip agree in every read, so the foot is compared whitespace-normalized.
+The Outliner tree is compared NORMALIZED (tag + attributes + `style.cssText` + own text per element): `setActive` restores a row's style
+through the style API, which re-serializes the attribute (`color: rgb(…)` vs `color:#…`) — same content, different bytes.
+### §8.2 Witness — W-COMMIT-TAIL (Terminal + SampleCastle + Duplex)
+Steps: **move1** one GEOM_MOVE (a fid whose ride plan is its own row and who hosts nothing) · **gesture2** two such fids, one
+commitGesture · **undo** Ctrl+Z of gesture2 · **delete** the move1 fid (its row + its move row).
+- **T<step>** wall (commit path end to end + one frame) ≤ 200 ms. Headline: Terminal move1 (main: commit alone 0.55–0.59 s).
+- **C<step>** the op-log read the app keeps (`_geomOps()` / `_allGeom()`) equals a fresh read of the db after the step (ids, types,
+  parameters, hashes, undone, gid). RED control `OPS_RED=1` (`window.__opsFlipDrop`: a missed undone flip) → C undo + C delete MUST fail.
+- **R<step>** after the step settles (1.5 s), the Outliner (row count, normalized tree, foot), the history bar (`#hist-dots` text,
+  `#hist-marks` count + titles), the slider (max/value) and `#rec-count` equal the same read after a FORCED full repaint (Outliner caches
+  dropped + `_paint`, `HistoryBar.open()`, `syncHistory()`'s body from the op-log) — a scoped or deferred update cannot go stale unseen.
+- **S<step>** the step judged something: the op-log length moved by the expected rows; otherwise INCONCLUSIVE, never PASS.
+RED on main first; logs `~/.cache/author_feas/ctail/`.
+### §8.3 Levers (expected — each confirmed or dropped by the §8.4 table)
+- **(i) KEEP the op-log read across commits.** `_geomOps()` was memoized but dropped at every write (`_emit`, `commit`, `_setUndone`), and
+  ~40 readers follow each write, so the first re-read every row (SQL scan + JSON.parse of 35k rows); undo / delete read every row twice
+  more through `_allGeom()`. Keep ONE read of every GEOM row (active and undone, with gid) per db, MAINTAINED at OpLog's own writes:
+  `commitGroup` → append the rows past the last id seen; `_setUndone` → flip the flags. Any other writer on the db (a BOM re-parent, the
+  export seal, a test's tamper, an unknown future one) is caught by a token: SQLite `total_changes()` on this connection, recorded at
+  every sync — a write OpLog did not make moves it and the next read rebuilds (`§OPS-CACHE read why=foreign-write`). sql.js `export()`
+  closes and re-opens the connection (resets the counter), so `export` is watched on the db: re-arm the token when the read was current,
+  drop it when not. `_geomOps()` derives the active list from the read (a NEW array per change: a holder of the old one keeps its
+  snapshot); `_allGeom()` maps fresh records from it. A db replaced (open / reload / import / model key / clear) is a new read.
+- **(ii) listeners do only what the commit touched** — the per-listener table decides which; never drop a repaint (R claims).
+- **(iii) whatever the unattributed time turns out to be** (the table).
+
+### §8.4 RESULT 2026-12-12 — an edit on Terminal lands in 95–196 ms (was 1.2–1.7 s); the first edit after an Open does not yet (0.6 s)
+Measured headless (swiftshader, draws stubbed — §8.1) on a machine shared with other sessions' renders (load 15–25 on 20 cores): numbers move
+±20 % run to run. RED = the same witness on origin/main `b638446e` + only the harness preload and the two test hooks
+(`~/.cache/author_feas/ctail/RED_main_*.log`); after = this change (`final_*.log`).
+
+**Per-listener, Terminal (ms; main → after).** Every listener of `bonsai:oplog` / `bonsai:refold`, named by registration site. The six not
+listed (`edit_delta_ui.js:85`, `proj_order_ui.js:220/224`, `modeller.html:863/2482/6027`) are < 0.2 ms on both (they defer their work).
+| listener | move1 | move2 | gesture2 | undo | delete |
+|---|---|---|---|---|---|
+| Outliner `bonsai_outliner.js:161` | 503 → 31 | 157 → 19 | 335 → 45 | 194 → 35 | 321 → 28 |
+| grid `bonsai_grid.js:142` (paid the `_geomOps` re-read) | 214 → 2 | 126 → 0.7 | 236 → 0.8 | 246 → 0.9 | 252 → 0.7 |
+| decor `modeller.html:720` (refold; selection outline) | 132 → 146 | 5.5 → 6.6 | 8.7 → 7.7 | 19 → 20 | 13 → 7 |
+| selection repaint `modeller.html:1166` | 4.8 → 4.6 | 4.6 → 5 | 5.3 → 5 | 4.8 → 5 | 5.5 → 5 |
+
+**Where the rest went (main, Terminal move2, 1,168 ms):** the op-log re-read 312 ms (two full scans + JSON.parse of 35,552 rows,
+41 `_geomOps` calls); the Outliner painted TWICE per move (the listener + `commitMove`'s own `refresh()`), each re-opening the whole 19 MB
+substrate as a SQL.Database for the Building Parts tab (216 ms) and re-building the 35k-leaf BOM tree (76 ms); `syncHistory()` labelled
+every op twice per edit (the slider's hover title + the record fold: ~150–500 ms); the gate rebuilt every mesh's box from its vertices
+(35,552 `computeBoundingBox`) twice per edit and rebuilt the abuts relation (50–70 ms); and — deferred, 2 s later — `kernel_ops.js`
+re-sealed the WHOLE chain on a db nothing then wrote (210 ms long task) whose UPDATEs also forced the next re-read.
+**Also found (pre-existing staleness, fixed):** after an Open the Outliner was stale — the STR Walker tab's geomap-audit rows were stashed
+AFTER the last repaint, so the first edit rebuilt the whole 2.2 MB tree DOM (W-COMMIT-TAIL DIAG: `treesSame=false` at open-settle → `true`).
+
+**W-COMMIT-TAIL wall (commit path + the page's own callbacks before the frame), ms — main → after:**
+| step | Terminal | SampleCastle | Duplex |
+|---|---|---|---|
+| move1 (first edit after Open) | 2,350 → 601 ❌ | 424 → 132 ✅ | 130 → 84 ✅ |
+| move2 | 1,168 → **184** ✅ | 273 → 80 ✅ | 48 → 18 ✅ |
+| gesture2 (2 rows) | 1,577 → **174** ✅ | 322 → 88 ✅ | 56 → 19 ✅ |
+| undo | 1,237 → **95** ✅ | 244 → 78 ✅ | 24 → 12 ✅ |
+| delete | 1,710 → **196** ✅ | 231 → 77 ✅ | 30 → 11 ✅ |
+| tally | 20/5 → **24/1** | 20/5 → **25/0** | 25/0 → 25/0 |
+C (kept read == fresh db read), O (selection outline == fresh EdgesGeometry) and R (panels == forced full repaint, every memo dropped)
+are green on every step of all three buildings; on main R was green too once the comparison was normalized (§8.1) — no staleness on main.
+**RED control** `OPS_RED=1` (Duplex, a missed undone flip): C undo + C delete FAIL (and R and S with them — the Outliner reads the stale
+read): 17/8 (`reg_ctail_red.log`). The claims see a wrong cache.
+
+**Levers built (each `§COMMIT-TAIL` in the code):**
+1. (i) `bonsai_oplog.js`: ONE kept read of every GEOM row per db, maintained at OpLog's writes (`_rowsAfterInsert`, `_rowsAfterFlip`), any
+   other writer caught by the `total_changes()` token, `export()` watched (§8.3 i). `_geomOps()` derives the active list (a new array per
+   change); `_allGeom()`, `moveDeltaFor()` (per-parent sums once per list), the commit's signed count (grown per insert) read it.
+   `otherRev()` moves when a non-GEOM row may have changed — the BOM tree keys its BOM_REPARENT query on it. `deletePlan` one pass.
+2. (ii) Outliner: `commitMove` / rotate / scale no longer repaint a second time (the commit's `_emit` already did, same state). Building
+   Parts groups kept per (substrate bytes, name); BOM tree nodes kept per (seed, re-parent rows). `syncHistory`: the record fold is built
+   when `Bonsai._records` is read; the slider's step-list title when the pointer reaches it. Selection outlines the fold took out of the
+   group are put back unless their mesh changed (was: rebuilt every edit). A shifted outline for a moved mesh was tried and DROPPED:
+   EdgesGeometry merges vertices on a 1e-4 m grid, so a shifted outline differed from a rebuilt one (O gesture2: 426 vs 408 positions).
+3. (iii) gate: boxes kept per geometry + position version; abuts keys + a per-fid pair index built once per Open (`__saveGateInit`);
+   `SdgGate.evaluate` scans linearly for ≤ 16 moved (same `hit` test, same order as the grid) and visits only the moved elements' abuts
+   pairs (`rel.abutsIdx`; W-SDG-GATE A10: identical to the full scan, 120 moves). `kernel_ops.js`: no at-rest seal without a persist
+   target. The §S10 ledger reads walk rows from the kept read (was a 35k-row LIKE scan, ~80 ms, 150 ms after every edit). The
+   AudioContext is made at idle after the first selection (was 40–70 ms inside the first edit).
+   `§MOVE-TAIL` (commitMove stage split), `§GATE-MS`, `§DECOR-REFOLD` per-entry ms, `§SEL-OUTLINE built`, `§SEL-TINT-SLOW`, `§OPS-CACHE`
+   are the new `§` lines that attributed every step above.
+
+**Open (said, not hidden):** Terminal move1 — the FIRST edit after an Open, of the witness's first pick (fid 35552, 79,510 vertices):
+601 ms = its selection outline rebuilt (EdgesGeometry 128 ms — any moved selected element pays ~1.6 ms per 1k vertices, every edit) + the
+session's first incremental fold + the §S10 ledger's first refresh (192 ms, lazily loads its owners; it lands before the frame only when the
+headless frame is late). Next levers: build a moved element's outline off the edit (idle / a worker) and warm the ledger at Open.
+Not re-derived: `commitGroup`'s gid idempotency scan (~11 ms) and `verifyFrom`'s anchor COUNT (~8 ms) are full-table reads kept on purpose
+(§P8, §2). No witness named W-OUTLINER-STALL exists (the name is only a code comment, `bonsai_oplog.js`); the Outliner's own incremental
+witness `bonsai_outliner_incr_live.js` serves a hard-coded `/tmp/wt-outliner-incr` tree and cannot run as is.
+
+**Re-run, this change:** W-FOLD-INCR-PARITY Duplex 59/0, SampleCastle 59/0 · W-VERIFY-INCR 17/0 · W-DELETE-HOST 8/0 · W-RELOAD-FOLD 6/0 ·
+W-LINK-RIDE 8/0 (vs `links/main_link_ride.json`) · W-LINK-ROWS 13/0 · W-E2E-GESTURE-UNDO 6/0 · W-MODELLER-GIT-HISTORY 8/0
+(`NODE_PATH=~/bim-ootb/tests/node_modules` for playwright) · W-E2E-OPLOG-LOAD-NO-AUTOSAVE 11/0 · W-E2E-OPLOG-CLEAR-IDB 10/0 ·
+W-E2E-SELOUTLINE 5/0 · W-E2E-SEL-TINT-REFOLD 9/0 · W-GATE-SCALE 5/0 · W-SDG-GATE 19/0 (+A10) · §GATE-SMOKE 6/0.
+W-HISTORY-THREADS: 1/1 H0 INCONCLUSIVE ("could not land the two wall gestures by real input", 5 select-misses) — **identical on main**
+(`main_history_threads.log`), so a pre-existing pick problem of that run, not this change. `npx eslint viewer modeller`: 0 errors on
+both. `gen_manifest --check` PASS. Logs: `~/.cache/author_feas/ctail/` (`reg_summary.txt`, `follow_summary.txt`, `RED_main_summary.txt`).

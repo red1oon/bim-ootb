@@ -96,7 +96,7 @@
   // The at-rest copy is hash-chain SEALED first (W-CHAIN) so a persisted log is tamper-evident.
   // Sealing happens HERE (the persistence seam, business-time) — never on the hot commit path,
   // so the 0ms UI is untouched. See docs/DistributedERP.md §0 (the two-domain split).
-  var _persistTimer = null;
+  var _persistTimer = null, _persistNoTargetLogged = false;
   function _persistToIdb(db) {
     // §KRN_PERSIST_GUARD: the IDB write is keyed by APP.DB_URL, so ONLY the building db
     // (APP.db) may be persisted under it. A lens committing on its own in-memory op db
@@ -105,6 +105,14 @@
     // so a foreign-db commit can't cancel a pending legit persist either.
     if (window.APP && APP.db && db !== APP.db) {
       console.log('§KRN_PERSIST_SKIP foreign db (not APP.db) — building cache preserved');
+      return;
+    }
+    // §COMMIT-TAIL (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): no persist target (no APP.DB_URL — the
+    // Modeller, whose op-log persists through bonsai_oplog.js _save) → nothing to seal or write. Before, the timer still re-sealed the
+    // WHOLE log 2 s after every commit (Terminal: 35,552 rows rewritten, 95–193 ms, on a db that was then never written) and its
+    // UPDATEs made the next op-log read start over. The guard inside the timer (if (!dbUrl) return) stays for a target removed meanwhile.
+    if (!(window.APP && APP.DB_URL)) {
+      if (!_persistNoTargetLogged) { _persistNoTargetLogged = true; console.log('§KRN_PERSIST_SKIP no persist target (no APP.DB_URL) — at-rest seal skipped'); }
       return;
     }
     clearTimeout(_persistTimer);
