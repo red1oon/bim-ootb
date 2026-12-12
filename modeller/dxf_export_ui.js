@@ -78,6 +78,7 @@
       console.log(TAG + ' built (.db) file=' + file.name + ' sheets=' + Object.keys(Md.R.files).length + ' drawable=' + Md.report.drawable);
       return Object.assign({ prefix: prefix, extras: [], q: qd, scopes: null, exLog: [] }, Md);
     }
+    if (!window.WebIFC) await window.Bonsai.ifc.lib();   // §BOOT-WEIGHT move 1: web-ifc loads on first use (bonsai_ifc.js, the one loader; the Viewer's 2D wing loads this file but never this IFC path)
     var api = new window.WebIFC.IfcAPI(); await api.Init(function (p) { return new URL((p === 'web-ifc.wasm' ? '../common/lib/' : 'lib/') + p, _base).href; });
     var Core = window.IfcExtractCore, sdb = new window.SQL.Database(), exLog = [];
     step('Extracting the model (web-ifc)');

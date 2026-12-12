@@ -71,11 +71,26 @@
     const r = pExpr(); skip(); if (pos !== s.length) throw new Error('GEOM_ARRAY formula: trailing input'); return r;
   };
 
+  // §BOOT-WEIGHT (bim-compiler prompts/BROWSER_BOOT_WEIGHT.md move 1, W-BOOT-WEIGHT): the IFC parser (web-ifc-api-iife.js, 5.9 MB) is not a page tag;
+  // it loads here on the first action that needs it (export, the reports, DXF export, Viewer-database export: each awaits Bonsai.ifc.lib()). Offline: still in sw.js LOCAL_LIBS.
+  // Loader copied from viewer_db_export.js loadCore (one promise, cleared on error so a retry can load again).
+  let _libP = null;
+  function lib() {
+    if (window.WebIFC) return Promise.resolve(window.WebIFC);
+    if (_libP) return _libP;
+    _libP = new Promise(function (res, rej) { const s = document.createElement('script'); s.src = new URL('../common/lib/web-ifc-api-iife.js?v=68415521', _base).href;
+      s.onload = function () { console.log(TAG + ' web-ifc-api-iife.js loaded on first use'); res(window.WebIFC); };
+      s.onerror = function () { _libP = null; console.warn(TAG + ' LOAD_FAIL web-ifc-api-iife.js'); rej(new Error('load failed web-ifc-api-iife.js')); }; document.head.appendChild(s); });
+    return _libP;
+  }
+
   const Ifc = {
     _api: null,
+    lib,
 
     async _init() {
       if (this._api) return this._api;
+      const WebIFC = await lib();
       const api = new WebIFC.IfcAPI();
       await api.Init((p) => new URL((p === 'web-ifc.wasm' ? '../common/lib/' : 'lib/') + p, _base).href);   // locate web-ifc.wasm next to the api
       this._api = api;
@@ -92,7 +107,7 @@
     },
     async _build(carried) {
       const api = await this._init();
-      const T = WebIFC;
+      const T = window.WebIFC;
       let ops = window.Bonsai.oplog._geomOps();            // [{id, op_type, parameters, parent}]
       if (carried && carried.ops.length) ops = ops.concat(carried.ops);   // after every ARC/walked insert, so a carried cut finds its host + filling products
       const _cutMoves = window.CutMove ? window.CutMove.netOverrides(ops) : null;   // §CUT-MOVE/§CUT-RESIZE: net void overrides (cut_move.js, one definition)
@@ -481,7 +496,7 @@
     // Re-import exported bytes and read geometry back (used by the witness to prove the round-trip).
     async reimport(bytes) {
       const api = await this._init();
-      const T = WebIFC;
+      const T = window.WebIFC;
       const id = api.OpenModel(bytes);
       const wallIds = api.GetLineIDsWithType(id, T.IFCWALL);
       const openIds = api.GetLineIDsWithType(id, T.IFCOPENINGELEMENT);

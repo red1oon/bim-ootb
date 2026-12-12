@@ -1,5 +1,5 @@
 {
- "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v382", "depsDeclared": true,
+ "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v384", "depsDeclared": true,
  "depsReview": {"by":"owner (B1-Q3; 2026-11-18 list, + 2026-12-11 one edge modeller/ifc_open_worker.js:8 importScripts(source_shape.js), confirmed in one message)","on":"2026-12-11","tool":"4c9ce133df796683acc367655cea3ea10d9ada87fc28a2456ed5de02dc345765"},
  "modules": {
   "common/comm/op_versions.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
@@ -20,7 +20,7 @@
   "common/history_bar.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["common/whole_history.js"],"notDeps":[],"owner":""},
   "common/i18n/lang_choice.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TRL_TRILOGY_STANDARD.md"},
   "common/lib/sql-wasm.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
-  "common/lib/web-ifc-api-iife.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
+  "common/lib/web-ifc-api-iife.js": {"load":"lazy","lazyGroup":"modeller/bonsai_ifc.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "common/settings_editor.js": {"load":"lazy","lazyGroup":"modeller/rules_editor.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "common/walk_rules.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/SEAM_IDENTITY_AUDIT.md","prompts/FIND_PANEL_PLANT_ROOM_GATE_FIX.md"]},
   "common/whole_history.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["viewer/locale_loader.js"],"notDeps":[],"owner":""},
@@ -35,7 +35,7 @@
   "modeller/bonsai_gridmove.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_grid.js","modeller/bonsai_oplog.js","modeller/cut_move.js","modeller/dagevu_engine.js","modeller/grid_kinematics.js","modeller/sdg_cascade.js","modeller/sdg_gate.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
   "modeller/bonsai_ifc.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/cut_move.js","modeller/dxf2ifc.js","modeller/dxf_import_ui.js","modeller/source_shape.js","modeller/str_walker_outliner.js","viewer/edit_delta.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
   "modeller/bonsai_itemdrag.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/arc_editable.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/real_placement_resolver.js"],"notDeps":[],"owner":["prompts/Modeller/ROOM_MOVE_AND_ITEM_DRAG_SPEC.md","prompts/SPEC_GEOM_CUT_MOVE.md","prompts/SPEC_DAGEVU_SLIDE.md"]},
-  "modeller/bonsai_kernel.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_roommove.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
+  "modeller/bonsai_kernel.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_roommove.js","modeller/sdg_cascade.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
   "modeller/bonsai_kernel_worker.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":["modeller/cut_move.js"],"uses":["modeller/lib/kernel/index.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
   "modeller/bonsai_library.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
   "modeller/bonsai_oplog.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/kernel_ops.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
@@ -53,7 +53,7 @@
   "modeller/dxf2bim/ifc_extract_core.js": {"load":"lazy","lazyGroup":"modeller/viewer_db_export.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/DXF2BIM_MODELLER_LANE.md"},
   "modeller/dxf2ifc.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/dxf2impact.js": {"load":"lazy","lazyGroup":"modeller/dxf_meta_editor.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
-  "modeller/dxf_export_ui.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/dxf2bim/ifc_extract_core.js","modeller/dxf_import_ui.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/DXF2BIM_MODELLER_LANE.md"},
+  "modeller/dxf_export_ui.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_ifc.js","modeller/dxf2bim/ifc_extract_core.js","modeller/dxf_import_ui.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/DXF2BIM_MODELLER_LANE.md"},
   "modeller/dxf_import_ui.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/arc_editable.js","modeller/bay_add.js","modeller/bonsai_grid.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/edit_delta_ui.js","viewer/edit_delta.js","viewer/locale_loader.js","viewer/rates.js"],"notDeps":[],"owner":"prompts/DXF2BIM_MODELLER_LANE.md"},
   "modeller/edit_delta_ui.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_oplog.js","modeller/open_building_db.js","viewer/edit_delta.js","viewer/locale_loader.js","viewer/rates.js","viewer/schedule_author.js"],"notDeps":[],"owner":["prompts/TM_4D5D_VARIANCE_LANE.md","prompts/RATES_SOURCE_OF_TRUTH.md"]},
   "modeller/edit_report.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MODELLER_MASTER.md"},
@@ -79,7 +79,7 @@
   "modeller/props_panel.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
   "modeller/real_geometry.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/real_placement_resolver.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
-  "modeller/reg_report_ui.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/dxf2bim/ifc_extract_core.js","modeller/dxf2ifc.js","modeller/dxf_import_ui.js","modeller/load_summary.js","viewer/locale_loader.js","viewer/rates.js"],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
+  "modeller/reg_report_ui.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/bonsai_ifc.js","modeller/dxf2bim/ifc_extract_core.js","modeller/dxf2ifc.js","modeller/dxf_import_ui.js","modeller/load_summary.js","viewer/locale_loader.js","viewer/rates.js"],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
   "modeller/routewalker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/real_placement_resolver.js"],"notDeps":[],"owner":""},
   "modeller/rules_editor.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["common/settings_editor.js","common/walk_rules.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/MODELLER_RULES_EDITOR.md"},
   "modeller/save_catalog.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -121,6 +121,9 @@
   "modeller/modeller.html#inline9": {"deps":["common/drag.js","modeller/bom_tree_outliner.js","modeller/bonsai_grid.js","modeller/bonsai_gridmove.js","modeller/bonsai_ifc.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_outliner.js","modeller/bonsai_sketch.js","modeller/building_parts_outliner.js","modeller/dw_instances_outliner.js","modeller/dxf_import_ui.js","modeller/routewalker.js","modeller/str_walker_outliner.js","viewer/connect_scene.js"],"uses":["common/file_store.js","common/help/help_panel.js","common/lib/OrbitControls.module.js","common/walk_rules.js","modeller/arc_editable.js","modeller/bay_add.js","modeller/bcf_export.js","modeller/bonsai_itemdrag.js","modeller/bonsai_roommove.js","modeller/clipboard.js","modeller/dxf2analytical.js","modeller/dxf2ifc.js","modeller/dxf_export_ui.js","modeller/edit_report.js","modeller/edit_report_panel.js","modeller/edit_shapes.js","modeller/grid_kinematics.js","modeller/grid_span_gate.js","modeller/kernel_ops.js","modeller/lib/three.module.min.js","modeller/load_summary.js","modeller/lod/lod_ui.js","modeller/modeller_history.js","modeller/open_building_db.js","modeller/props_panel.js","modeller/real_geometry.js","modeller/reg_report_ui.js","modeller/rules_editor.js","modeller/save_catalog.js","modeller/sdg_cascade.js","modeller/sdg_gate.js","modeller/sdg_save.js","modeller/seed_trunk.js","modeller/str_walker.js","modeller/viewer_db_export.js","viewer/locale_loader.js"],"notDeps":[]}
  },
  "order": {
+  "modeller/bonsai_ifc.js": [
+   {"kind":"lazy","as":"../common/lib/web-ifc-api-iife.js"}
+  ],
   "modeller/bonsai_kernel.js": [
    {"kind":"lazy","as":"bonsai_kernel_worker.js"}
   ],
@@ -168,7 +171,6 @@
    {"kind":"tag","as":"../common/help/help_panel.js","onerror":"console.warn('§HELP LOAD_FAIL help_panel.js')"},
    {"kind":"tag","as":"../common/history_bar.js","onerror":"console.warn('§MHIST LOAD_FAIL history_bar.js')"},
    {"kind":"tag","as":"modeller_history.js","onerror":"console.warn('§MHIST LOAD_FAIL modeller_history.js')"},
-   {"kind":"tag","as":"../common/lib/web-ifc-api-iife.js","onerror":"console.warn('§IFC LOAD_FAIL web-ifc-api-iife.js')"},
    {"kind":"tag","as":"dxf2ifc.js","onerror":"console.warn('§IFC LOAD_FAIL dxf2ifc.js')"},
    {"kind":"tag","as":"open_building_db.js","onerror":"console.warn('§PROPS LOAD_FAIL open_building_db.js')"},
    {"kind":"tag","as":"props_panel.js","onerror":"console.warn('§PROPS LOAD_FAIL props_panel.js')"},
