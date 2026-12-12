@@ -1061,7 +1061,7 @@ const bWall = document.getElementById('b-wall');
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=24c88067'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=c629fde3'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,

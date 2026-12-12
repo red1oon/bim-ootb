@@ -22,6 +22,8 @@
  *       (Fold parity for draw slab / roof / undo / redo / delete is in witness_fold_incr_parity.js, kind 'slab'.)
  *   C6  pick walls (spec §2, §6 chain step 4): a floor by picking a closed drawn wall chain = its inner face line ((a−t)(b−t)); a hip roof on the
  *       same chain = its outer face line ((a+t)(b+t)); the walls' rows and meshes unchanged
+ *   C7  pick walls on TYPED walls (spec §2/§4 SEAM): a layered type (t 0.25) + an Edit type layer1=0.15 → the face lines follow the effective
+ *       t 0.30. RED (main 16a8e20e): both refused, zero-area NaN.
  *   cost: one §SLAB / §ROOF commit rows= ms= line per gesture (§CO-COST).
  * usage: flock <lock> timeout 1500 node modeller/tests/witness_classed_ops.js > log 2>&1
  */
@@ -86,7 +88,7 @@ runE2E('W-CLASSED-OPS', async (t) => {
   const D = {};   // the drawn rows: fid, row, expected volume
 
   if (!has.slab || !has.roof) {
-    ['C2', 'C3', 'C4', 'C5', 'C6'].forEach(k => inc(t, k, 'no #b-slab / #b-roof on this page (main before §2)'));
+    ['C2', 'C3', 'C4', 'C5', 'C6', 'C7'].forEach(k => inc(t, k, 'no #b-slab / #b-roof on this page (main before §2)'));
     // C1 RED: the same five outlines with the shipped sketch (rectangle + extrude) — what a user can make today
     const outlines = [[[0, 0], [6, 4], 0.2], [[0, 0], [6, 4], 0.05], [[8, 0], [12, 3], 0.25], [[0, 6], [8, 10], 0.2], [[10, 6], [16, 10], 0.2]];
     await pg.evaluate(() => window.__wd.plan(8, 5, 30));
@@ -243,6 +245,44 @@ runE2E('W-CLASSED-OPS', async (t) => {
       t.assert('C6 PICK a floor by picking the closed wall chain = its inner face line ((a−t)(b−t), ≤1e-9); a hip roof on it = the outer face line ((a+t)(b+t)); 1 row each; the 4 walls untouched',
         !!pf && !!pr && gPF.rows.length === 1 && gPR.rows.length === 1 && Math.abs(af - aIn) <= 1e-9 && Math.abs(ar - aOut) <= 1e-9 && wRows === 4 && JSON.stringify(wh0) === JSON.stringify(wh1),
         'floor=' + af + ' roof=' + ar + ' wallRows=' + wRows);
+    }
+
+    // ═════ C7 pick walls on TYPED walls (spec §2/§4 SEAM): a new layered type (t 0.25), an Edit type layer1=0.15 (t 0.30), then Pick walls:
+    // the face lines follow the EFFECTIVE thickness (type ⊕ its override). RED (main 16a8e20e): both refused, "encloses NaN m²". ═════
+    {
+      await toolOn('wall'); await setMode('rect');
+      await pg.waitForFunction(() => { const e = document.getElementById('dim-wall-type'); return e && Array.from(e.options).some(o => o.value === 'new'); }, { timeout: 30000 }).catch(() => {});
+      await pg.select('#dim-wall-type', 'new'); await sleep(150);
+      await typeIn('#dim-wall-tname', 'C7 Ext'); await typeIn('#dim-wall-layers', '0.1, 0.05, 0.1'); await typeIn('#dim-wall-h', '3');
+      await pg.evaluate(() => window.__wd.plan(33, 2, 22));
+      const g7 = await gesture([[30, 0], [36, 4]]);
+      const w7 = g7.rows.filter(r => r.op_type === 'GEOM_WALL'), ty7 = g7.rows.find(r => r.op_type === 'GEOM_TYPE');
+      await pg.select('#dim-wall-type', ''); await sleep(150);   // back to "no type": later arms type t and h (a chosen type hides t)
+      await toolOff();
+      if (w7.length !== 4 || !ty7) inc(t, 'C7 PICK-TYPED', 'the typed chain did not commit (' + (g7.line || '') + ')');
+      else {
+        // Edit type through the real field: select one wall of the chain by a click on its top, then layer1=0.15 + Enter
+        await pg.evaluate(() => window.__wd.plan(33, 2, 14));
+        { const p = await pg.evaluate(() => window.__wd.px(31, 0, 3)); await pg.mouse.click(p[0], p[1]); await sleep(400); if (await pg.evaluate(() => !!window.__flyLive)) await t.flySettle(); }
+        const mk = t.slog.length; await typeIn('#dim-type', ''); await pg.click('#dim-type'); await pg.keyboard.type('layer1=0.15'); await pg.keyboard.press('Enter');
+        const tl = await waitLine(/^§TYPE-EDIT |^§TYPE-REFUSE /, mk, 60000); if (tl && /^§TYPE-EDIT /.test(tl)) await settle(mk);
+        await pg.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await pg.keyboard.press('Escape'); await sleep(200);
+        const TE = 0.30;
+        await toolOn('slab'); await setKind('floor'); await setMode('pick'); await typeIn('#dim-slab-t', '0.15');
+        await pg.evaluate(() => window.__wd.plan(33, 2, 22));
+        const gF = await gesture([[33, 0, 3]]);
+        await toolOn('roof'); await setMode('pick'); await typeIn('#dim-roof-t', '0.2'); await typeIn('#dim-roof-pitch', '30'); await typeIn('#dim-roof-oh', ''); await typeIn('#dim-roof-z', '3.2');
+        const gR = await gesture([[33, 0, 3]], 'Enter');
+        await toolOff();
+        const pf = gF.rows.find(r => r.op_type === 'GEOM_SLAB'), pr = gR.rows.find(r => r.op_type === 'GEOM_ROOF');
+        const ax = w7.flatMap(r => r.p.axis.line), A = Math.max(...ax.map(p => p[0])) - Math.min(...ax.map(p => p[0])), B = Math.max(...ax.map(p => p[1])) - Math.min(...ax.map(p => p[1]));
+        const aIn = (A - TE) * (B - TE), aOut = (A + TE) * (B + TE);
+        const af = pf && RG ? Math.abs(RG.area(pf.p.boundary.points)) : null, ar = pr && RG ? Math.abs(RG.area(pr.p.footprint.points)) : null;
+        console.log('§CO C7 typed walls=' + w7.map(r => r.id) + ' type=' + ty7.id + ' rowThickness=' + JSON.stringify(w7.map(r => r.p.thickness)) + ' edit ' + (tl || '(no line)').slice(0, 140) + ' | floor ' + (gF.line || '').slice(0, 160) + ' area=' + af + ' want (a−t)(b−t)=' + aIn + ' | roof ' + (gR.line || '').slice(0, 160) + ' area=' + ar + ' want (a+t)(b+t)=' + aOut);
+        t.assert('C7 PICK-TYPED on walls of a layered type after an Edit type (effective t 0.30): floor = (a−t)(b−t), hip roof = (a+t)(b+t) (≤1e-9), 1 row each',
+          !!tl && /^§TYPE-EDIT /.test(tl) && !!pf && !!pr && gF.rows.length === 1 && gR.rows.length === 1 && Math.abs(af - aIn) <= 1e-9 && Math.abs(ar - aOut) <= 1e-9,
+          'floor=' + af + ' roof=' + ar + ' (' + (gF.line || '').slice(0, 90) + ')');
+      }
     }
 
     // ═════ C4 refusals, each from a real gesture, 0 rows ═════

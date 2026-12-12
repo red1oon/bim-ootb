@@ -708,6 +708,22 @@ and the worker re-keys EVERY leaf from its own digest, so the dropped instances 
 types — the owner already lists their classes and inherited paths, their tools' type list arrives with §2's UI (PR #3971, not merged at this writing);
 instancing (not needed: drawn instances are different solids).
 
+### §2/§4 SEAM — Pick walls on TYPED walls (defect found 2026-12-12 after #3971 + #3972 merged; spec before the fix)
+**Issue (measured on main 16a8e20e, the guide shots run, real UI):** draw a closed rectangle with a NEW layered type, then Slab ▸ Floor ▸ Pick walls
+→ `§SLAB-REFUSE reason=zero-area … encloses NaN m²`; the Roof tool's Pick walls the same. Cause: `designer_wall.js` `pickAt` hands
+`roof_geom.js` `wallChainRing` each wall's RAW row (`o.parameters`). A typed wall's row states no thickness (§4: the type gives it), so
+`WallGeom.footprint` gets `thickness: undefined`. Neither witness saw it: W-CLASSED-OPS C6 draws untyped walls, W-TYPE-EDIT never picks.
+**Rule:** Pick walls reads each wall's EFFECTIVE parameters from the one owner (`designer_param.js` `resolve`, the same call the fold makes in
+`bonsai_kernel.js` `_kernelOps`), loading it first when the log holds param/type rows (`Bonsai._needLibs`). No second reading of a wall's
+thickness anywhere.
+**Witness — W-CLASSED-OPS C7:** one Wall gesture = a closed rectangle a × b drawn with a new type (layers 0.1, 0.05, 0.1 → t 0.25), then an
+Edit type `layer1=0.15` (t 0.30), then Pick walls: floor area = (a − 0.30)(b − 0.30), hip roof footprint = (a + 0.30)(b + 0.30) (≤1e-9),
+1 row each. RED on main: both refused (NaN). Proves the EFFECTIVE value is read (type ⊕ its override), not only the type row.
+**RESULT 2026-12-12 (branch fix/pick-walls-typed):** RED on main 16a8e20e: C7 refused both (`zero-area … NaN m²`), 18/2 (the 2nd red was the
+arm's own leak — the Wall tool kept the new type selected, hiding `t` for the next arm; the arm now resets the picker). Fixed: `pickAt` resolves
+each wall through `DesignerParam.resolve` after `Bonsai._needLibs`. W-CLASSED-OPS **21/0** (C7: floor (a−0.30)(b−0.30), roof (a+0.30)(b+0.30));
+W-TYPE-EDIT 60/0 unchanged. Modeller cache v391.
+
 ## §5 Palette filled from the user's own models · size M · order 5 (its extractor half runs in parallel from the start)
 
 **User-visible.** Open any IFC (the real Open path; residents too) → **"Add this model's types to my palette"**. The palette
