@@ -764,12 +764,14 @@
         // element row only gets its eye when its guid resolves in __arcFidByGuid at paint time (bonsai_outliner.js
         // §V1 honesty). Nothing repainted after the bridge landed → 0 leaf eyes on an opened Duplex (198 after a
         // refresh). Repaint once, now that rows can act on the scene.
-        if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.refresh();
-        // §GEOMAP-WIRE: surface the audit for the Outliner (read-only; null when the bridge wasn't ready)
+        // §GEOMAP-WIRE: surface the audit for the Outliner (read-only; null when the bridge wasn't ready). §COMMIT-TAIL (bim-ootb
+        // prompts/SPEC_INCREMENTAL_FOLD.md §8): stashed BEFORE that repaint — it was stashed after, so the STR Walker tab's audit rows
+        // were missing until the next paint and the first edit after an Open rebuilt the whole tree DOM (Terminal: 2.2 MB, ~250 ms)
         if (r.geomap) {
           window.__gmSeedAudit = window.__gmSeedAudit || {};
           window.__gmSeedAudit[key] = r.geomap;
         }
+        if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.refresh();
         _seedStrWalk(O, key);   // §8E-1b — overlay the walked STR skeleton (columns + girders) onto the laid ARC
       // §LOD400-STALL: a seed failure here used to be console.warn-only — easy to miss (no pageerror, no UI
       // hint) and the exact way Terminal silently never loaded any geometry. console.error makes it a loud,

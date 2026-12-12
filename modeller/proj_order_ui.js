@@ -169,6 +169,11 @@
   function _activeEdits() { var O = window.Bonsai && window.Bonsai.oplog; if (!O || !O.db) return []; return O._geomOps().slice(0, O.cursor).filter(function (o) { return EDIT_T[o.op_type]; }); }
   function _dwRows() {   // §S12: every op-log row a Walk generated (parameters._dw), undone ones included; the LIKE filter runs inside SQLite so a 35k-part resident is not JSON-parsed row by row
     var O = window.Bonsai && window.Bonsai.oplog; if (!O || !O.db) return [];
+    // §COMMIT-TAIL (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §8): the op-log read the OpLog keeps already holds every GEOM row parsed (undone
+    // included) — read it there, not by a 35k-row LIKE scan 150 ms after every edit (Terminal: ~80 ms). A row whose text names "_dw" below
+    // the top level came back with dw:null here before and every consumer (ChangeLedger.productivity, nGen) drops dw:null rows: same result.
+    if (O._allGeom) return O._allGeom().filter(function (o) { return (o.op_type === 'GEOM_INSERT' || o.op_type === 'GEOM_SWEEP') && o.p && o.p._dw; })
+      .map(function (o) { return { id: o.id, op_type: o.op_type, undone: !!o.undone, dw: o.p._dw }; });
     var r = O.db.exec("SELECT id, op_type, undone, parameters FROM kernel_ops WHERE op_type IN ('GEOM_INSERT','GEOM_SWEEP') AND parameters LIKE '%\"_dw\"%' ORDER BY id");
     if (!r.length) return [];
     return r[0].values.map(function (v) { var P; try { P = JSON.parse(v[3]); } catch (e) { P = null; } return { id: v[0], op_type: v[1], undone: !!v[2], dw: P && P._dw ? P._dw : null }; });

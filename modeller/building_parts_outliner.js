@@ -99,7 +99,18 @@
 
   // tree() re-queries the OPEN building's substrate live (mirrors dw_instances_outliner's tree() reading
   // window.__dwWalks live each call) — cheap (3 small LIKE scans), no caching needed at Modeller scale.
+  // §COMMIT-TAIL (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): the groups are a pure function of the open
+  // building's substrate bytes (window.__dwBuf) and its name — neither changes on an edit — yet every Outliner paint (two per edit)
+  // re-opened a SQL.Database over the whole substrate (Terminal: 19 MB, 160–200 ms a paint). Kept per (bytes, name); a new Open
+  // (new __dwBuf) or a Clear (null) builds again.
+  var _memo = null;
   function tree() {
+    if (_memo && _memo.buf === window.__dwBuf && _memo.name === window.__dwName && _memo.sql === window.SQL) return _memo.roots;
+    var roots = _treeBuild();
+    if (window.__dwBuf && window.SQL) _memo = { buf: window.__dwBuf, name: window.__dwName, sql: window.SQL, roots: roots };
+    return roots;
+  }
+  function _treeBuild() {
     var roots = [];
     if (!window.__dwBuf || !window.SQL) return roots;
     var db = null, groupsShown = 0, totalRows = 0;
@@ -147,6 +158,7 @@
   }
 
   window.BuildingPartsOutliner = {
+    dropMemo: function () { _memo = null; },   // §COMMIT-TAIL: W-COMMIT-TAIL's forced full repaint builds the groups from scratch
     register: function () {
       if (window.Bonsai && window.Bonsai.outliner)
         window.Bonsai.outliner.addCategory({ key: 'buildingparts', label: 'Building Parts', tree: tree, hideWhenEmpty: true });

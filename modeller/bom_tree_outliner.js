@@ -63,6 +63,7 @@ if (typeof window !== 'undefined' && window.document) {
     } catch (e) { return []; }
   }
   function currentTree() { return State.seed ? foldReparents(State.seed, reparentOpsFromLog()) : null; }
+  var _nodesMemo = null;
 
   function commitReparent(childId, toParent) {
     var db = window.Bonsai && window.Bonsai.oplog && window.Bonsai.oplog.db;
@@ -80,7 +81,19 @@ if (typeof window !== 'undefined' && window.document) {
   function category() {
     return {
       key: 'bomtree', label: 'BOM Tree',
-      tree: function () { var t = currentTree(); return t ? treeNodes(t) : []; },
+      // §COMMIT-TAIL (SPEC_INCREMENTAL_FOLD.md §8): treeNodes is a pure function of the seed and the active BOM_REPARENT rows — keep the
+      // last nodes while both are the same (an edit that is not a re-parent changes neither; Terminal: 35k leaves, 50–110 ms a paint)
+      // The BOM_REPARENT query itself (a 35k-row scan, ~12 ms) is skipped while the op-log says no non-GEOM row changed (OpLog.otherRev()).
+      tree: function () {
+        if (!State.seed) return [];
+        var O = window.Bonsai && window.Bonsai.oplog, db = O && O.db, rev = (O && O.otherRev) ? O.otherRev() : null;
+        if (_nodesMemo && _nodesMemo.seed === State.seed && rev != null && _nodesMemo.db === db && _nodesMemo.rev === rev) return _nodesMemo.nodes;
+        var ops = reparentOpsFromLog(), key = JSON.stringify(ops);
+        if (_nodesMemo && _nodesMemo.seed === State.seed && _nodesMemo.key === key) { _nodesMemo.db = db; _nodesMemo.rev = rev; return _nodesMemo.nodes; }
+        var nodes = treeNodes(foldReparents(State.seed, ops));
+        _nodesMemo = { seed: State.seed, key: key, nodes: nodes, db: db, rev: rev };
+        return nodes;
+      },
       onReparent: function (childId, targetId) {
         var t = currentTree(); if (!t || !t.nodes[targetId]) return;
         var tgt = t.nodes[targetId];
@@ -144,6 +157,7 @@ if (typeof window !== 'undefined' && window.document) {
   }
 
   window.BOMTreeOutliner = {
+    dropMemo: function () { _nodesMemo = null; },   // §COMMIT-TAIL: W-COMMIT-TAIL's forced full repaint builds the tree from scratch
     register: function () {
       if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.addCategory(category());
       console.log('§BOMTREE registered — BOM-graph (ARC) category (signed re-parent, geometry untouched); Open re-homed to the pill rail');
