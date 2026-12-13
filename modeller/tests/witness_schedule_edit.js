@@ -134,12 +134,16 @@ runE2E('W-SCHEDULE-EDIT', async (t) => {
   console.log('§SE E6 field ' + (l6a || '(no line)').slice(0, 140) + ' RA=' + JSON.stringify(RA && RA.p) + ' | cell ' + (l6b || '(no line)').slice(0, 140) + ' RB=' + JSON.stringify(RB && RB.p) + ' rows=' + rowsB.length);
   t.assert('E6 the type cell writes the SAME GEOM_RETYPE row as #dim-retype (parameters byte-identical), one row', !!RA && !!RB && JSON.stringify(RA.p) === JSON.stringify(RB.p) && rowsB.length === 1, JSON.stringify({ RA: RA && RA.p, RB: RB && RB.p, n: rowsB.length }));
   // ═════ E7 the panel leaves the toolbar free; × closes it ═════
-  { const open = await pg.evaluate(() => { const p = document.getElementById('sched-panel'); return !!p && p.style.display !== 'none'; });
+  // judged at 1280 and 960 px: the toolbar is a top row plus a rail down the right edge; the old panel (right 14 px) lay over the rail
+  for (const W of [1280, 960]) { await pg.setViewport({ width: W, height: 860 }); await sleep(500);
+    const open = await pg.evaluate(() => { const p = document.getElementById('sched-panel'); return !!p && p.style.display !== 'none'; });
     if (!open) { m = t.slog.length; await t.clickSel('#b-schedule'); await waitLine(/^§SCHEDULE rows=/, m, 30000); }
-    const cov = await pg.evaluate(() => { const out = []; for (const b of document.querySelectorAll('#bar button')) { if (b.offsetParent === null) continue; const r = b.getBoundingClientRect(); if (!r.width) continue;
-      const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!(e && (e === b || b.contains(e)))) out.push(b.id + '→' + (e ? e.tagName + (e.id ? '#' + e.id : '') : 'none')); } return out; });
+    await pg.evaluate(() => window.dispatchEvent(new Event('resize'))); await sleep(200);
+    const covR = await pg.evaluate(() => { const out = []; let n = 0; for (const b of document.querySelectorAll('#bar button')) { const r = b.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(b).display === 'none') continue;
+      n++; const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!(e && (e === b || b.contains(e)))) out.push(b.id + '→' + (e ? e.tagName + (e.id ? '#' + e.id : '') : 'none')); } return { out, n }; }), cov = covR.out, judged = covR.n;
     const x = await pg.$('#sched-panel button[data-sch="close"]'); if (x) await x.click(); await sleep(300);
     const shut = await pg.evaluate(() => { const p = document.getElementById('sched-panel'); return !p || p.style.display === 'none'; });
-    console.log('§SE E7 covered=' + JSON.stringify(cov.slice(0, 6)) + ' (' + cov.length + ') close button=' + !!x + ' closed=' + shut);
-    t.assert('E7 the open schedule covers no toolbar button, and its × closes it', cov.length === 0 && !!x && shut, JSON.stringify({ covered: cov.slice(0, 6), x: !!x, shut })); }
+    console.log('§SE E7 width=' + W + ' buttons judged=' + judged + ' covered=' + JSON.stringify(cov.slice(0, 6)) + ' (' + cov.length + ') close button=' + !!x + ' closed=' + shut);
+    t.assert('E7 at ' + W + ' px the open schedule covers no toolbar button, and its × closes it', judged > 0 && cov.length === 0 && !!x && shut, JSON.stringify({ judged, covered: cov.slice(0, 6), x: !!x, shut })); }
+  await pg.setViewport({ width: 1280, height: 860 });
 }, { protocolTimeout: 900000 });
