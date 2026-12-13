@@ -27,7 +27,8 @@
   'use strict';
   var TAG = '§ROOF', EPS = 1e-9, AREA_TOL = 1e-6, PITCH_MAX = 75;
   var KINDS = { floor: { ifc_class: 'IfcSlab', predefined_type: 'FLOOR' }, ceiling: { ifc_class: 'IfcCovering', predefined_type: 'CEILING' },
-    flatroof: { ifc_class: 'IfcSlab', predefined_type: 'ROOF' } };
+    flatroof: { ifc_class: 'IfcSlab', predefined_type: 'ROOF' },
+    room: { ifc_class: 'IfcSpace', predefined_type: 'INTERNAL' } };   // §ROOM (SPEC_DESIGNER_PARITY.md §9b — Witness: W-ROOM-AREA): a room = an outline + a height, standing on the level
 
   function par(P) { return typeof P === 'string' ? JSON.parse(P) : (P || {}); }
   function cross(a, b) { return a[0] * b[1] - a[1] * b[0]; }
@@ -62,14 +63,15 @@
   // ── SLAB ──
   function checkSlab(P0) {
     var P = par(P0);
-    if (!KINDS[P.kind]) return { reason: 'no-kind', why: 'kind ' + P.kind + ' is not floor / ceiling / flatroof' };
-    if (!(+P.thickness > 0)) return { reason: 'no-thickness', why: 'no type and no typed thickness' };
-    if (P.kind !== 'floor' && !(isFinite(+P.offset) && P.offset !== null && P.offset !== '')) return { reason: 'no-offset', why: 'a ' + (P.kind === 'ceiling' ? 'ceiling' : 'flat roof') + ' needs its typed height above the level' };
+    if (!KINDS[P.kind]) return { reason: 'no-kind', why: 'kind ' + P.kind + ' is not floor / ceiling / flatroof / room' };
+    if (!(+P.thickness > 0)) return { reason: 'no-thickness', why: P.kind === 'room' ? 'no typed room height and no picked walls to read it from' : 'no type and no typed thickness' };
+    if (P.kind !== 'floor' && P.kind !== 'room' && !(isFinite(+P.offset) && P.offset !== null && P.offset !== '')) return { reason: 'no-offset', why: 'a ' + (P.kind === 'ceiling' ? 'ceiling' : 'flat roof') + ' needs its typed height above the level' };
     return checkRing(((P.boundary || {}).points) || []);
   }
   function slabZ(P0) {
     var P = par(P0), z = (P.base && +P.base.z) || 0, t = +P.thickness;
     if (P.kind === 'floor') return { z0: z - t, z1: z };
+    if (P.kind === 'room') return { z0: z, z1: z + t };   // §ROOM: the room stands on the level, its height up
     var b = z + (+P.offset || 0); return { z0: b, z1: b + t };
   }
   // slab(P) → {ring (CCW), z0, z1, area, volume}: the worker extrudes ring from z0 by z1 − z0; the IFC writer writes the same ring at z0
