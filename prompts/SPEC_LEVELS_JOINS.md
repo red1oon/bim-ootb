@@ -206,6 +206,19 @@ wall 3.1 → 7.2; the Level-2 wall unchanged; `§FOLD-INCR changed=1 touched=8 �
 L6 undo / redo 0 differ; L7 six refusals, 0 rows; L8 IfcOpenShell: Level 2 (z 3.1, Elevation 3.1), L-W (z 7.2, Elevation 7.2), all 9 drawn products
 in their storey, none in the building, world z = screen ≤ 1.9e-7; a fresh page's extractor reads both storeys and names the level of every element.
 **Cost:** `§LEVEL commit … bound=7 topBound=1 ms=63 checkMs=1` (Duplex; the fold 53 ms).
+**Re-runs** (logs `~/.cache/author_feas/levels/fleet/` after merging main `61d8de7e`; `fleet2/` + `fleet3/` again after merging `5b0995b5`):
+| witness | this branch | note |
+|---|---|---|
+| W-FOLD-INCR-PARITY Duplex / SampleCastle | 115/0 · 115/0 | both merges |
+| W-FOLD-INCR-COST (Terminal) | 65/0 | C1 one move: fold 19 ms, commit wall 84–95 ms (gate ≤ ~0.2 s held) |
+| W-LINK-RIDE (BASELINE = recorded on main) | 7/1 | L2 fails identically on main (`riderRows=0`, 0 of 196 fids differ): pre-existing, SPEC_DESIGNER_PARITY §1 |
+| W-LINK-ROWS · W-DELETE-HOST · W-RELOAD-FOLD | 13/0 · 8/0 · 6/0 | |
+| W-E2E-INSERT-OPENING · W-CLIPBOARD | 7/0 · 6/0 | |
+| W-BOOT-WEIGHT | 24/0 | the designer group lists `level_geom.js`: absent at open, fetched once with the Wall tool |
+| W-DESIGNER-CHAIN PART=1 / 2 / 3 | 21/0 · 27/0 · 13/0 | after the second merge PART=1 read 20/1 once (an offline page error `Cannot read properties of null (reading 'exec')`, no stack); not reproduced in two re-runs (phase B alone 9/0; full 21/0, stack capture on) — logged as an unreproduced flake |
+| W-ROOM-AREA · W-WALL-COPY · W-SCHEDULE-EDIT (Part IV, merged meanwhile) | 10/0 · 10/0 · 9/0 | |
+| W-LEVELS Duplex / Hospital (after each merge) | 35/0 · 6/0 | |
+`npx eslint viewer modeller`: 0 errors, 1 warning (= main). `gen_manifest.js --check`: PASS.
 
 ---
 
