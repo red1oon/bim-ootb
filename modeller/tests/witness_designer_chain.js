@@ -550,6 +550,15 @@ async function familySteps(c) {
   return R;
 }
 
+// §2.0 W-FAMILY-BOM-REPLAY (SPEC_PARAMETRIC_FAMILY.md §2.0): SAVE_OPLOG=<dir> saves the model as it stands (Export ▸ Native .db, the meshes it names
+// included) so a later build can re-open the SAME signed rows. Off unless set: the claims of this witness are unchanged.
+async function saveOplog(pg, label) {
+  const dir = process.env.SAVE_OPLOG; if (!dir) return;
+  const b64 = await pg.evaluate(async () => { const r = await window.Bonsai.exportDb({ download: false }); const u8 = r.bytes; let s = ''; const CH = 32766; for (let i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, Math.min(i + CH, u8.length))); return btoa(s); }).catch(e => null);
+  if (!b64) { console.log('§DP-SAVE-OPLOG ' + label + ' FAILED'); return; }
+  require('fs').mkdirSync(dir, { recursive: true }); const f = require('path').join(dir, label + '.db'); require('fs').writeFileSync(f, Buffer.from(b64, 'base64'));
+  console.log('§DP-SAVE-OPLOG ' + label + ' file=' + f + ' bytes=' + Buffer.from(b64, 'base64').length + ' rows=' + await pg.evaluate(() => window.Bonsai.oplog.length));
+}
 async function exportIfc(pg, name) {
   // out of the page in 4 MB chunks (one string for a large building overflows: "Invalid array length", Hospital)
   const n = await pg.evaluate(async () => { const r = await window.Bonsai.ifc.exportModel({ download: false }); window.__dcIfc = r.bytes; return r.bytes.length; });
@@ -578,15 +587,17 @@ async function exportIfc(pg, name) {
       console.log('§DP-SETUP A bldg=' + BLDG + ' elements=' + elements + ' clear ground ' + gx + ',' + gy + ' model door=' + door);
       const c = { pg, slog: t.slog, assert: t.assert.bind(t), inc: (n, w) => { console.log('§DP INCONCLUSIVE ' + n + ' — ' + w); t.assert(n + ' INCONCLUSIVE', false, w); }, tag: 'A', bldg: BLDG, elements };
       let R, pal = null;
-      if (PART === '4') { await part4Steps(c, gx, gy); return; }   // §6c (film Part IV): the count rule + the four fruits on the opened building
+      if (PART === '4') { await part4Steps(c, gx, gy); await saveOplog(pg, 'p4_railing'); return; }   // §6c (film Part IV): the count rule + the four fruits on the opened building
       if (PART === '3') {
         pal = await addTypes(pg, t.slog, 'A3');
         if (!pal.W) { c.inc('A PART=3', 'no layered wall type in ' + BLDG); return; }
         await otherSteps(c);   // §0.4 not only doors: on the OPENED model, before Clear
+        await saveOplog(pg, 'p3_furniture');
         const m0 = t.slog.length; await pg.click('#b-clear'); await sleep(1500);
         console.log('§DP-NEW A3 Clear → rows=' + await pg.evaluate(() => window.__dc.active()) + ' (' + (t.slog.slice(m0).find(l => /cleared|§/.test(l)) || '').slice(0, 60) + ')');
         c.pal = pal; c.model = pal.model;
         const F = await familySteps(c);
+        await saveOplog(pg, 'p3_family');
         if (process.env.EXPORT === '0' || F.d1 == null) return;
         const { f, bytes } = await exportIfc(pg, 'chain_A3_family.ifc'), lines = new Map();
         bytes.toString('latin1').split(/;\s*\n/).forEach(s => { const mm = /^\s*#(\d+)\s*=\s*([A-Z0-9_]+)\s*\((.*)\)\s*$/s.exec(s); if (mm) lines.set(+mm[1], { t: mm[2], a: mm[3] }); });

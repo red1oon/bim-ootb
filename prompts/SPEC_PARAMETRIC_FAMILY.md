@@ -309,3 +309,61 @@ holds the counted mesh's 1,800 points (16 MB file, 3.7 s); PAR 0 of 1,950 fids d
 W-CLIPBOARD (node) 6 / 0 · W-RELOAD-FOLD 6 / 0 · W-BOOT-WEIGHT 22 / 0. `gen_manifest --check` exit 0; eslint 0 on the touched files.
 **Not built (said, not hidden):** a stair rail that grows along its slope (⛔ above); runs on two axes at once (a grid of pieces: the w run wins, the
 other axis maps rigidly); "fixed number, pitch stretched" (the owner's later switch); railing types (component types are doors / windows today).
+
+## §2 THE YELLOW LADDER — (A) the family is a BOM, then (B) every rule says where it comes from
+**Owner 2026-12-14:** *"Let's take on the easier but yellow path"* (no Revit, no add-in); on the BOM: *"Yes if it's better and also it's our signature"*;
+on retrofitting: *"Can it be retrospective to the earlier done family set without breaking it?"* — step (A) IS that retrofit and changes no old model.
+
+### §2.0 The family is a BOM (step A: extraction + engine sizing, ZERO behaviour change)
+**BOM PRINCIPLE (BIMCompiler CLAUDE.md):** one parent, N children each with a quantity, recursive; WHAT / HOW / WHERE never merge. A harvested
+family is that: parent = the part; children = its connected pieces (§1 rule 1), each with a strategy per axis and a quantity.
+- **HOW = `family_flex.js` is the extractor.** `bomOf(plan, size)` reads the mesh into BOM lines `{child, qty, strategy: {w, h}, piece}`: a piece of
+  a run (§1) → `REPEAT` (qty = the count laid at `size`); a piece of the rest that the axis's stretch plane crosses → `SPAN`; a rest piece wholly on
+  one side → `FIXED` (it rides its side's outer face); an axis that is not a parameter → `—`. Identical lines are merged (qty summed), so
+  Σ qty = the mesh's piece count. Logged per part: `§FAMILY-BOM part= pieces= lines= | <child> w:<S> h:<S> qty=<n> | …` (fold and commit).
+- **Sizing CALLS the shared engine** (`viewer/bom_engine/bom_strategies.js`, not copied into `modeller/`, loaded lazily with `family_flex.js` by
+  `Bonsai.paramLib()`): the stretch band's new size = `SPAN({available: size − Σ kept, edgeOffset: 0}).size`; a run's count and its copies' offsets =
+  `REPEAT({available: span' + e + 0.1 mm, templateSize: e, buffer: P − e, edgeOffset: 0})` (n' = ⌊span'/P + 1e-4/P⌋ + 1, §1 rule 5, unchanged;
+  the + 0.1 mm is §1's own 1e-4 m tolerance). `family_flex.js` keeps no stretch / count arithmetic of its own (W-FAMILY-BOM B3 greps for it).
+- **Adapter, and the mismatches logged here (the engine's semantics are not edited):** (1) units: the engine is in mm, the families in m — ×1000 in,
+  ÷1000 out; (2) the engine returns 1-D centre positions per axis — the adapter turns REPEAT's centres into copy offsets (centre − first centre), and
+  SPAN's size into the band's growth Δ = size − gap; (3) a KEPT band is not the engine's FIXED: FIXED re-positions proportionally when the parent
+  resizes, a kept band keeps its distance to its own outer face — the face is moved by the part's growth rule (w about the centre, h from the base:
+  the WHERE), so no strategy call is made for it and the BOM line says FIXED only for "never recounted, never resized".
+- **No migration (owner's retrofit guarantee):** the BOM is DERIVED at fold time from the rows that exist (GEOM_PARAM w / h, GEOM_TYPE / _OVERRIDE /
+  RETYPE, the §1 count rows); no new row kind is written; old signed rows stay valid and verify unchanged.
+- **The quantity is real, the export unchanged:** IFC has no schema place for "pieces of a railing" (IFC4 Pset_RailingCommon and
+  Qto_RailingBaseQuantities hold no count), so nothing is written for it (no invented Pset): the export of a saved model is the same before and after.
+  **Seam (not built):** `bomOf()` is what a 5D / ERP reader would take (a parent, children, quantities); the wiring is later work.
+**Witness W-FAMILY-BOM** (`modeller/tests/witness_family_bom.js`, node; issue: *"a family's pieces and their counts are not a BOM: the same strategies
+exist twice (the BOM engine and family_flex), and the quantities are nowhere readable"*), the residents' own meshes:
+- **B1** every accepted family of Duplex and Clinic (doors, windows, furniture, railings): its BOM lines' Σ qty = its piece count; the Clinic level rail
+  at w + 0.5 → a `REPEAT` line qty 17 (the count rule's 13 → 17).
+- **B2 regression guard (byte-for-byte):** this build vs main's `family_flex.js` (`FF_OLD`) on the same inputs — every accepted axis of every family
+  mesh of Duplex and Clinic flexed to ext + 0.2 and ext − 0.1 (and 0.5 for parts with runs): the result's positions (Float32 bytes), indices and
+  counts identical, or the same refusal.
+- **B3** `family_flex.js` holds no stretch / count arithmetic of its own (no `Math.floor(span`, no `size - ax.ext` growth) and calls
+  `SPAN` and `REPEAT`.
+**Witness W-FAMILY-BOM-REPLAY** (`modeller/tests/witness_family_bom_replay.js`, page; issue: *"a retrofit that re-derives the family's sizing could
+change a model saved before it"*): `PHASE=record` on untouched main saves op-logs (Export ▸ Native .db) of: a Duplex palette door flexed (Part III's
+door), a window flexed on w and h, a furniture piece flexed, a door TYPE edited with both doors following, and Clinic's railing counted 13 → 17 plus
+its pasted copy at 15; each re-opened in a fresh page and its snapshot (per fid: vertex count + position hash), `§FAMILY-COUNT` counts, one Ctrl+Z /
+Ctrl+Y snapshot, `verify`, and the IFC export (OverallWidth / OverallHeight per door / window, vertex count per body) stored as the BASELINE.
+`PHASE=replay` (this build) re-opens the SAME files and must equal the baseline in every field. Run on main first (replay of main = baseline: RED-free).
+**§2.0 RESULT 2026-12-14 (bim-ootb `feat/yl-family-bom`, step A):** `family_flex.js` `bomOf` / `bomLine`, sizing through `SPAN` (`spanGrowth`) and `REPEAT`
+(`repeatRun`); `Bonsai.paramLib()` loads `viewer/bom_engine/bom_strategies.js` lazily before `family_flex.js` (a lazy site of bonsai_kernel.js listed in
+modules.json, precached; `gen_manifest --check` PASS with no DEPS_REVIEW_STALE line: the new load is a lazy site, not an `importScripts` / `import` edge);
+`§FAMILY-BOM` from the fold and the commit; `W-DESIGNER-CHAIN SAVE_OPLOG=<dir>` saves the chain's model (test-only). Cache v415.
+**W-FAMILY-BOM (node): main 0 / 2 / 2 INCONCLUSIVE** (no `bomOf`; the old arithmetic present) **→ branch 4 / 0**: Σ qty = pieces on 165 of 165 Duplex / Clinic
+families; Clinic's rail at w + 0.5 = a REPEAT line qty 17 (`§FAMILY-BOM … w:REPEAT h:SPAN qty=17 | … w:FIXED h:SPAN qty=2 | … w:SPAN h:FIXED qty=1`);
+**B2 byte-for-byte = main on 636 flexes** (positions, indices, counts, refusals: 0 differ); B3 no own arithmetic, SPAN + REPEAT named.
+**W-FAMILY-BOM-REPLAY (page), models saved on untouched main by W-DESIGNER-CHAIN PART=3 (13 / 0) and PART=4 (8 / 1, the known A4 SECTION red):**
+record on main 4 / 0, **replay on main 13 / 0 (the baseline is RED-free), replay on this build 13 / 0** — p3_furniture (196 fids), p3_family (7 fids: the
+flexed palette doors, the duplicated type, the window), p4_railing (1,960 fids; counts `fid=1922 w n 13→17`, `fid=1952 w n 13→15`): every fid's mesh hash,
+the counts, the Ctrl+Z and Ctrl+Y scenes, `verify=true` and the IFC export (Overall sizes, point lists, the file's normalised hash) identical. The only
+intended difference: none (no IFC place for a piece count). **Found, not chased:** on p4_railing ONE Ctrl+Y after ONE Ctrl+Z does not return the
+opened scene on main either (fids 1963–1966 differ: the last gesture's rows), recorded in both baselines.
+**Re-run (this build):** W-FAMILY-FLEX node 30 / 0 + page 24 / 0 · W-FAMILY-TYPE 26 / 0 · W-FAMILY-COUNT node 13 / 0 + page 13 / 0 · W-DESIGNER-CHAIN PART=3
+13 / 0, PART=4 8 / 1 (A4 SECTION, known). **Deletion budget (app code):** family_flex.js +48 / −8, bonsai_kernel.js +5 / −3, bonsai_library.js +1, designer_param.js +4
+(the BOM extraction is the new part; every stretch / count line it replaced is gone). Logs: `~/.cache/author_feas/designer/yellow/logs/family_bom_*`,
+`bomreplay_*`, `A_*`.
