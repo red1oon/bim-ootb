@@ -1381,3 +1381,33 @@ with the panel open, every visible toolbar button is the element at its own cent
 (The first E7 skipped every button through `offsetParent` and passed on main: a vacuous check, caught by a probe that listed the 13 covered buttons.)
 (#3991 merged the FIRST version of this fix: its placement skipped every button through `offsetParent`, the same way its first E7 did, so the panel
 stayed at top 64 px over the rail — no worse than before, not fixed. This PR is the corrected placement; the numbers above are this version's.)
+
+## §9e Found by the Part IV film take (2026-12-14; BIMCompiler FILM_REVIT_LONG_MARCH "PART IV BUILD RESULT" APP FINDINGS 1–3) — three fixes, each its own PR
+Fix order (MODELLER_MASTER): (a) then (b) then (c). Each: this spec first, its witness RED on untouched main, then the fix.
+
+### §9e.a A room is not a clash partner — the Save gate judged a door in a room's bounding wall against the room
+**Measured (take D):** `§SAVE_GATE red=1 clash(238, 241)` = a Duplex door copied into a drawn wall vs the room (`GEOM_SLAB kind:'room'`, IfcSpace)
+picked from that wall's chain. The door's frame stands proud of the wall face, so its box enters the room's volume box: 0.02 m deep is enough.
+**Cause (code):** `modeller.html` `_gateBoxes()` gives the gate EVERY mesh with a featureId (only ride anchors are left out, `userData.anchor`),
+so the room's translucent volume (`bonsai_kernel.js` `_workerMesh`: `userData.room = true`) is judged like a wall. `SdgGate.evaluate` (sdg_gate.js
+(1) CLASH) has no notion of a spatial element.
+**Rule:** a room is a SPATIAL element, not a physical one — §9b already writes it that way (aggregated into the building by IfcRelAggregates,
+"never in an IfcRelContainedInSpatialStructure"); its volume is bounded BY the walls, doors and windows around it and holds the furniture in it.
+So it is never a clash or clearance partner: `_gateBoxes()` leaves out meshes with `userData.room`, exactly as it leaves out anchors (the one
+place both the edit gate and the Save gate read boxes). Logged once per change of the count: `§GATE-SPACE rooms=N left out of the clash boxes`.
+Nothing else changes: walls, doors and every other element are judged as before.
+**Witness W-ROOM-SAVE** (`modeller/tests/witness_room_save.js`; issue: *"a room blocks Save: the gate reads a door in the room's own bounding wall
+as a clash with the room"*), take D's case by real gestures: Duplex opened; Wall ▸ Rectangle 8 × 6 (t 0.25, h 3) beside it; a Duplex door Copied
+into the south wall (`#b-insopen` + a click); Slab ▸ Room ▸ Pick walls on that chain.
+- **S1 not vacuous:** the room's box and the door's box interpenetrate deeper than the gate's 0.02 m (measured off the meshes), and
+  `SdgGate.evaluate` on the boxes WITH the room's box (in the page) names `clash(door, room)`: the pair the fix is about is a real overlap.
+- **S2** Save (`window.__runSave`, the Save button's function): no red pair holds the room. RED on main (take D's `clash(door, room)`).
+- **S3 scope:** the gate's box set = every featureId mesh minus anchors minus rooms (the door and the 4 walls are in it), and the same Save
+  still names a real clash: a wall drawn THROUGH the middle of the room's south wall (no end near it: no join, W-WALL-JOINS J5's control)
+  → Save names `clash(that wall, south wall)` (both builds).
+**§9e.a RESULT 2026-12-14 (bim-ootb `fix/yl-room-clash`):** `_gateBoxes()` leaves out `userData.room` meshes (also on the lattice-box path),
+`§GATE-SPACE rooms=N`. **W-ROOM-SAVE main: 2 / 3** (S2 `§SAVE_GATE red=1 clash(237, 240)` = the door copied into the room's wall vs the room,
+take D's case; S3a gate boxes 202 = all; S3b the room also in a pair with the crossing wall) → **branch 5 / 0**: the door enters the room's box
+0.1085 m (> 0.02) and the gate over boxes WITH the room names clash(237, 240) (S1, not vacuous); Save `red=0`; gate boxes 201 = 202 − 0 anchors
+− 1 room, the door and the 4 walls in it; a wall drawn through the south wall still blocks Save with clash(241, 233), no room in any pair.
+Re-run: W-ROOM-AREA 10 / 0 · W-WALL-JOINS 19 / 0. Logs: `~/.cache/author_feas/designer/yellow/logs/room_save_*.log`, `rerun_a_*.log`.

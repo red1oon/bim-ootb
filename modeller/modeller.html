@@ -3639,10 +3639,15 @@ function _gateBoxes() {
   const g = window.Bonsai && window.Bonsai.group && window.Bonsai.group(); const out = {};
   // §13.6 a measuring switch, off in the app: boxes in the lattice frame, so a long member on a rotated lattice gets a tight box and not a 4 m wide one. Set only by edit_cli --lattice-boxes.
   const th = window.__gateLatticeBoxes && window.swbGateInfo && window.swbGateInfo() ? (window.swbGateInfo().theta || 0) : 0;
-  if (g && th) { g.children.forEach(m => { if (m.isMesh && m.userData && m.userData.featureId != null && !m.userData.anchor) { const P = m.geometry.attributes.position, b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]; for (let i = 0; i < P.count; i++) { const f = window.swToFrame(P.getX(i), P.getY(i), th), z = P.getZ(i); if (f[0] < b[0]) b[0] = f[0]; if (f[0] > b[1]) b[1] = f[0]; if (f[1] < b[2]) b[2] = f[1]; if (f[1] > b[3]) b[3] = f[1]; if (z < b[4]) b[4] = z; if (z > b[5]) b[5] = z; } out[m.userData.featureId] = b; } }); return out; }
-  if (g) g.children.forEach(m => { if (m.isMesh && m.userData && m.userData.featureId != null && !m.userData.anchor) out[m.userData.featureId] = _gateBoxOf(m.geometry).slice(); });
+  if (g && th) { g.children.forEach(m => { if (m.isMesh && m.userData && m.userData.featureId != null && !m.userData.anchor && !m.userData.room) { const P = m.geometry.attributes.position, b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]; for (let i = 0; i < P.count; i++) { const f = window.swToFrame(P.getX(i), P.getY(i), th), z = P.getZ(i); if (f[0] < b[0]) b[0] = f[0]; if (f[0] > b[1]) b[1] = f[0]; if (f[1] < b[2]) b[2] = f[1]; if (f[1] > b[3]) b[3] = f[1]; if (z < b[4]) b[4] = z; if (z > b[5]) b[5] = z; } out[m.userData.featureId] = b; } }); return out; }
+  // §ROOM-GATE (prompts/SPEC_DESIGNER_PARITY.md §9e.a — Witness: W-ROOM-SAVE): a room (GEOM_SLAB kind room, IfcSpace) is a SPATIAL element, bounded by
+  // the walls and doors around it and holding what stands in it: never a clash or clearance partner. Left out here, as anchors are.
+  let rooms = 0;
+  if (g) g.children.forEach(m => { if (m.isMesh && m.userData && m.userData.featureId != null && !m.userData.anchor) { if (m.userData.room) { rooms++; return; } out[m.userData.featureId] = _gateBoxOf(m.geometry).slice(); } });
+  if (rooms !== _gateRoomsSaid) { _gateRoomsSaid = rooms; console.log('§GATE-SPACE rooms=' + rooms + ' left out of the clash boxes (a room is a spatial element, not a physical one)'); }
   return out;
 }
+var _gateRoomsSaid = 0;   // var: hoisted (the count last logged by §GATE-SPACE)
 // §LINKS-INDEX (SPEC_INCREMENTAL_FOLD.md §5.2, build step §5.6-1): window.Bonsai.relations = the ONE place every consumer asks
 // "which host carries this element / which elements ride this host". Today it indexes the EXTRACTED rel_fills_host set
 // (window.swXEdges.fills through the §ARC-1 bridge, SdgCascade.relationIndex, memoised per input); link rows (§5.3) join it later.
