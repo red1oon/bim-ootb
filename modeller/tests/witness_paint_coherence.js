@@ -52,11 +52,12 @@ const check = (n, ok, d) => { if (ok === null) { inc++; console.log('INCONCLUSIV
   mark('wall-tool'); await pg.click('#b-wall'); await hold(1000); for (let i = 0; i < 80; i++) { await pg.mouse.move(600 + i * 8, 450 + (i % 7) * 20); await sleep(50); } await pg.click('#b-wall'); await hold(500);
   mark('commits');
   await pg.evaluate(async () => { const WG = await window.Bonsai.wallGeom(), c = WG.chain([[20, -20], [26, -20]], { thickness: 0.2, height: 3 }); await window.Bonsai.oplog.commitGesture(c.rows.map(P => ({ op_type: 'GEOM_WALL', params: P }))); });
-  await hold(1500); await pg.mouse.move(960, 600); await pg.keyboard.down('Control'); await pg.keyboard.press('KeyZ'); await pg.keyboard.up('Control'); await hold(1500);
+  await hold(1500); await pg.mouse.move(120, 900); await hold(300); await pg.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await pg.keyboard.down('Control'); await pg.keyboard.press('KeyZ'); await pg.keyboard.up('Control'); await hold(1500);
   await pg.keyboard.down('Control'); await pg.keyboard.press('KeyY'); await pg.keyboard.up('Control'); await hold(2000);
   mark('end');
   await cdp.send('Page.stopScreencast').catch(() => { }); await sleep(500);
   const R = await pg.evaluate(() => window.__wpR);
+  console.log('§PAINT-W commits ' + JSON.stringify(slog.filter(l => /^§BONSAI (undo|redo)|§MHIST|commitGesture|§OPLOG (undo|redo)/.test(l)).slice(-6).map(l => l.slice(0, 90))));
   await br.close(); srv.close();
   // W1 the flash rule over the paints
   const th = []; for (const f of frames) th.push(new Float32Array(await sharp(f.file).greyscale().resize(64, 36, { fit: 'fill' }).raw().toBuffer()));
@@ -75,7 +76,7 @@ const check = (n, ok, d) => { if (ok === null) { inc++; console.log('INCONCLUSIV
   check('W2 SCENE every scene render draws the same triangles but at the commits (no 1-render dip)', R.length >= 300 ? dips === 0 && Object.keys(tv).length <= 3 : null, R.length + ' renders, values ' + JSON.stringify(tv));
   check('W3 AA KEPT the page paints through its anti-aliased target (samples > 0)', gl.paint ? (gl.paint.ok && gl.paint.samples > 0) : false, JSON.stringify(gl));
   check('no page errors', errs.length === 0, errs.slice(0, 2).join(' | '));
-  fs.rmSync(OUT, { recursive: true, force: true });
+  if (fl.size) { fs.writeFileSync(path.join(OUT, 'flagged.json'), JSON.stringify([...fl].sort((a, b) => a - b).map(i => frames[i].file))); console.log('§PAINT-W frames kept for the flagged paints: ' + OUT); } else fs.rmSync(OUT, { recursive: true, force: true });
   console.log('W-PAINT-COHERENCE (Duplex, GL=' + GL + '): ' + pass + ' PASS / ' + fail + ' FAIL / ' + inc + ' INCONCLUSIVE');
   process.exit(fail || inc ? 1 : 0);
 })().catch(e => { console.log('§PAINT-W FATAL ' + (e && e.stack)); process.exit(1); });

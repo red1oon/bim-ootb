@@ -1123,6 +1123,20 @@ buffers (1920 × 1080 × 4 samples, HalfFloat colour + depth ≈ 100 MB GPU vs �
 **Witness W-PAINT-COHERENCE** (`modeller/tests/witness_paint_coherence.js`, GL=gpu by default, the film rig; GL=sw allowed): the session above + Ctrl+Z /
 Ctrl+Y. W1 part-drawn paints = 0 (flash.py's rule recomputed in the witness), W2 every scene render draws the same triangles but at the commits, W3
 anti-aliasing kept (`A.paint.ok`, samples > 0). Fewer than 300 paints = INCONCLUSIVE. RED on main ≈ 28 % (W1) and W3 FAIL (no target).
+**D2 RESULT 2026-12-13 (fix/paint-coherence), film rig GPU:** W-PAINT-COHERENCE **main `bedb06d4`: 2 PASS / 2 FAIL — part-drawn 384 / 1,242 (30.9 %),
+244 / 1,242 (19.6 %), 347 / 1,222 (28.4 %) in three runs** (idle, hover, Wall tool and commit phases alike — the film builder's 31 %), W3 FAIL (no
+target) → **branch: 4 / 0, part-drawn 0 / 1,239 and 0 / 1,235** (`§PAINT mode=msaa-target samples=4`); W2 PASS on both (triangles constant, no
+1-render dip: the cause is below the scene graph, as measured). A first GREEN run flagged 3 paints: the witness's own cursor crossing the roof before
+Ctrl+Z (the hover tint, a real 3-paint change) — the cursor now leaves the canvas before the keys; the paints were kept and looked at once for that.
+GL=sw (SwiftShader): the target works there too (W3 PASS); ~195 paints only, so W1 / W2 INCONCLUSIVE by the population rule (and SwiftShader never
+showed the defect: 0 dips). Re-run set (SwiftShader): W-DESIGNER-CHAIN PART=2 27 / 0, W-PALETTE PART=page 11 / 0, W-FOLD-INCR-PARITY 115 / 0 · 115 / 0,
+W-LINK-RIDE 8 / 0, W-LINK-ROWS 13 / 0, W-DELETE-HOST 8 / 0, W-RELOAD-FOLD 6 / 0, W-E2E-INSERT-OPENING 7 / 0, W-CLIPBOARD 6 / 0, W-BOOT-WEIGHT 22 / 0,
+W-WALL-DRAW 23 / 0; render-path pixel witnesses W-E2E-SHADOWS 5 / 0, W-E2E-SELOUTLINE 5 / 0, W-E2E-CUT 6 / 0. W-DW-PIXELPROBE 4 / 2 = main (P1 / P2,
+the same two, pre-existing). **W-E2E-SEL-TINT-REFOLD 6 / 3 on the branch vs 9 / 0 on main — a witness defect, not this change (measured):** on main
+the harness's `t.open` returned before the Open's fit had moved the camera (camera still at the page default 10.33, −6.83, 10.83; target fid 112);
+on the branch the fit had landed (camera 30.78, −35.28, 36.99; target fid 110), and the re-select click `__e2e.clickPointFor(110)` = (61, 767) lies
+under the Outliner panel (x < 252), so the click selected the Outliner's row #112. `clickPointFor` has no on-canvas / UI-cover test (its sibling
+`framePickable` has one). Left as found (test harness, outside D2), said in the report.
 
 ## §7 Order, sizes, parallel lanes
 | step | section | size | depends on | can run in parallel with |
