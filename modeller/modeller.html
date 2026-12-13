@@ -456,7 +456,11 @@ window.addEventListener('unhandledrejection', (e) => {
 });
 
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+// §6b D2 (prompts/SPEC_DESIGNER_PARITY.md — Witness: W-PAINT-COHERENCE): NO multisampled DEFAULT framebuffer. Measured on the film rig (NVIDIA, ANGLE
+// gl-egl): with `antialias: true` 28 % of Duplex paints came out part-drawn (most of the model missing for 1–6 paints) while three.js issued the same
+// draws every frame; `antialias: false` → 0. Anti-aliasing is kept by rendering into an explicit MSAA render target (_paint, below) and drawing
+// it to the canvas in one quad, the same tone mapping and colour space as a direct render.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -525,10 +529,51 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// §6b D2: the frame = the scene into a multisampled render target (WebGL2 renderbuffers, resolved by three with an explicit blit), then that
+// texture onto the canvas through one full-screen triangle whose shader applies the renderer's tone mapping + output colour space (the same
+// chunks a direct render uses). Falls back to a direct (un-anti-aliased) render where no samples or no float colour buffer are available.
+const _paint = (() => {
+  const gl = renderer.getContext(), caps = renderer.capabilities, ext = renderer.extensions;
+  const samples = caps.isWebGL2 ? Math.min(4, caps.maxSamples || 0) : 0;
+  const half = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
+  const ok = samples > 0 && half;
+  const P = { ok, samples, rt: null, quad: null, qs: null, qc: null, size: new THREE.Vector2() };
+  console.log('§PAINT mode=' + (ok ? 'msaa-target samples=' + samples : 'direct (no MSAA: samples=' + samples + ' floatColor=' + half + ')') + ' gl=' + (gl.getParameter(gl.VERSION) || ''));
+  if (!ok) return P;
+  P.qs = new THREE.Scene(); P.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  // the target holds the scene in LINEAR light over a transparent clear (premultiplied by its alpha, as three's normal blending leaves it); the
+  // quad un-premultiplies, applies the renderer's tone mapping + output colour space (the chunks every material uses on a direct render), then lays
+  // it over the background colour in OUTPUT space — where a direct render writes the background (its clear is not tone-mapped)
+  P.mat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, uBg: { value: new THREE.Vector3() } }, depthTest: false, depthWrite: false, toneMapped: true,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 uBg; varying vec2 vUv; void main() { vec4 s = texture2D(tDiffuse, vUv); gl_FragColor = vec4(s.a > 0.0 ? s.rgb / s.a : vec3(0.0), 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor = vec4(mix(uBg, gl_FragColor.rgb, clamp(s.a, 0.0, 1.0)), 1.0); }' });
+  const _cc = new THREE.Color(), _rgb = {};
+  P.quad = new THREE.Mesh(geo, P.mat); P.quad.frustumCulled = false; P.qs.add(P.quad);
+  P.render = () => {
+    renderer.getDrawingBufferSize(P.size);
+    if (!P.rt || P.rt.width !== P.size.x || P.rt.height !== P.size.y) {
+      if (P.rt) P.rt.dispose();
+      P.rt = new THREE.WebGLRenderTarget(P.size.x, P.size.y, { samples: P.samples, type: THREE.HalfFloatType, depthBuffer: true });
+      P.mat.uniforms.tDiffuse.value = P.rt.texture;
+      console.log('§PAINT target ' + P.size.x + 'x' + P.size.y + ' samples=' + P.samples);
+    }
+    const bgC = scene.background && scene.background.isColor ? scene.background : null, bgKeep = scene.background, ca = renderer.getClearAlpha();
+    renderer.getClearColor(_cc);
+    (bgC || _cc).getRGB(_rgb, THREE.SRGBColorSpace); P.mat.uniforms.uBg.value.set(_rgb.r, _rgb.g, _rgb.b);
+    if (bgKeep && !bgC) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }   // a texture / cube background: direct render (none in the Modeller today)
+    scene.background = null; renderer.setClearColor(0x000000, 0);
+    try { renderer.setRenderTarget(P.rt); renderer.render(scene, camera); }
+    finally { scene.background = bgKeep; renderer.setClearColor(_cc, ca); renderer.setRenderTarget(null); }
+    renderer.render(P.qs, P.qc);
+  };
+  return P;
+})();
+window.A.paint = _paint;   // the witness reads its mode
 (function loop() {
   requestAnimationFrame(loop);
   controls.update();
-  renderer.render(scene, camera);
+  if (_paint.ok) _paint.render(); else renderer.render(scene, camera);
 })();
 
 // ── CAMERA: zoom-to-fit + view presets (operability v4) — geometry is Z-up but camera.up stays Y so the

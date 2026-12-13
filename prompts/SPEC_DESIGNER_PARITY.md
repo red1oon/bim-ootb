@@ -1093,6 +1093,37 @@ properties of null (reading 'exec')`, `verify` throws on `__kernelOpsTableCreate
 and both pass without them: W-PALETTE PART=page 11 / 0, W-DESIGNER-CHAIN PART=2 27 / 0. Re-run set: W-FOLD-INCR-PARITY 115 / 0 · 115 / 0,
 W-LINK-RIDE 8 / 0, W-LINK-ROWS 13 / 0, W-DELETE-HOST 8 / 0, W-RELOAD-FOLD 6 / 0, W-E2E-INSERT-OPENING 7 / 0, W-CLIPBOARD 6 / 0, W-BOOT-WEIGHT 22 / 0.
 
+**D2 — part-drawn paints on Duplex (the film builder: 1,206 of 3,874 paints of take D, 31 %; re-opened IFC page 87 / 442, Hospital 3 / 663, the empty
+offline model 0 / 832).** Cause found by measurement BEFORE any change (film rig: RTX 4060 Laptop, headless Chrome, ANGLE `gl-egl`; one scripted Duplex
+session of ~1,100 paints: 3 s idle, cursor moves, the Wall tool + cursor moves, a committed wall; part-drawn = the film's `flash.py` rule on the CDP
+screencast; three.js instrumented on every `render`):
+| variant (one change each, same session) | part-drawn paints | triangles per scene render |
+|---|---|---|
+| main as shipped (`antialias: true`, shadow map every frame) | **314 / 1,103 (28 %)** | constant (23,332; 23,340 after the wall) — no dip |
+| shadows off (`Bonsai.setShadows(false)`) | 14 / 1,098 | constant |
+| shadow map rendered once (`shadowMap.autoUpdate = false`) | 13 / 1,107 | constant |
+| camera near 0.05 → 0.5 | 275 / 1,099 | constant |
+| `gl.finish()` after every render | 169 / 1,105 | constant |
+| `antialias: false` | **0 / 1,109** | constant |
+| `antialias: false` + MSAA in an explicit render target (the fix) | **0 / 1,100 · 0 / 1,106** | constant |
+SwiftShader (the witnesses' GL): 144 renders, 0 triangle dips (the defect does not show there). Every flash paint is ONE ordinary render (one render
+per screencast frame, 17 ms apart) in which three.js issued the same draws as its neighbours, yet most of the model (walls, roof) is missing while
+the grid, the glass and a stair remain. **Cause: the multisampled DEFAULT framebuffer** (`new WebGLRenderer({antialias: true})`) on this GPU path
+presents incomplete renders; the per-frame shadow-map pass (a framebuffer switch every frame, before the main pass) multiplies the rate (28 % vs ~1.3 %
+without it); depth range, glFinish and material layout are not it. Not a scene-state defect: no pass clears or rebuilds the group, no visibility / LOD
+/ reveal toggle runs (triangles constant every render). Duplex shows it most because its camera is close and its shadow casters fill the frame.
+**Rule (one owner, the page's render loop):** no multisampled default framebuffer. The canvas renderer is created with `antialias: false`; the frame is
+rendered into ONE explicit multisampled render target (WebGL2, `samples = min(4, maxSamples)`, HalfFloat, resolved by three with a blit), then drawn
+to the canvas by one full-screen triangle whose shader un-premultiplies, applies the renderer's own tone mapping + output colour space chunks, and
+lays it over the background colour in output space (where a direct render writes it). Anti-aliasing kept; the picture equals the direct render (mean
+abs diff 0.53 / 255 on the measured frame, vs 1.40 for `antialias: false`). Fallback when no samples or no float colour buffer: a direct render
+(logged `§PAINT mode=direct …`). One-off probes that render the scene themselves (`__arcPixelProbe`, BCF snapshot) keep rendering directly.
+`§PAINT mode=msaa-target samples= gl=` once, `§PAINT target WxH samples=` on (re)size. Memory: the target replaces the default framebuffer's MSAA
+buffers (1920 × 1080 × 4 samples, HalfFloat colour + depth ≈ 100 MB GPU vs ≈ 66 MB before) — stated.
+**Witness W-PAINT-COHERENCE** (`modeller/tests/witness_paint_coherence.js`, GL=gpu by default, the film rig; GL=sw allowed): the session above + Ctrl+Z /
+Ctrl+Y. W1 part-drawn paints = 0 (flash.py's rule recomputed in the witness), W2 every scene render draws the same triangles but at the commits, W3
+anti-aliasing kept (`A.paint.ok`, samples > 0). Fewer than 300 paints = INCONCLUSIVE. RED on main ≈ 28 % (W1) and W3 FAIL (no target).
+
 ## §7 Order, sizes, parallel lanes
 | step | section | size | depends on | can run in parallel with |
 |---|---|---|---|---|
