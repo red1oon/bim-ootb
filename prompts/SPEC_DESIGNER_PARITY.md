@@ -1086,6 +1086,12 @@ the next commit"*): open Duplex (real Open), press Clear (real button), then in 
 each returns empty (0 rows / ok) without throwing; then one commit (a drawn wall) lands as row 1 with a valid chain, and Ctrl+Z / Ctrl+Y work.
 RED on main: the readers throw. The two witnesses' `O.db ?` guards (witness_palette.js, witness_designer_chain.js) become dead and are REMOVED, so
 those witnesses also prove the fix (decided).
+**D1 RESULT 2026-12-13 (fix/oplog-clear-empty):** W-OPLOG-CLEAR **main `9d8f21c8`: 2 PASS / 2 FAIL** (C1: `_allGeom`, `_geomOps` throw `Cannot read
+properties of null (reading 'exec')`, `verify` throws on `__kernelOpsTableCreated`; C2: the readers still throw after Ctrl+Z / Ctrl+Y) → **branch 4 / 0**
+(10 readers answer empty, keys clean, the next wall lands as row 1 with a verifying chain). Built: `_freshDb(SQL, db)` (the one fresh-DB step) in
+`bonsai_oplog.js`, called by `_ensureDb` and by `clear()` (`§OPLOG clear → empty signed DB rows=0`). The two witnesses' `O.db ?` guards are removed
+and both pass without them: W-PALETTE PART=page 11 / 0, W-DESIGNER-CHAIN PART=2 27 / 0. Re-run set: W-FOLD-INCR-PARITY 115 / 0 · 115 / 0,
+W-LINK-RIDE 8 / 0, W-LINK-ROWS 13 / 0, W-DELETE-HOST 8 / 0, W-RELOAD-FOLD 6 / 0, W-E2E-INSERT-OPENING 7 / 0, W-CLIPBOARD 6 / 0, W-BOOT-WEIGHT 22 / 0.
 
 ## §7 Order, sizes, parallel lanes
 | step | section | size | depends on | can run in parallel with |
