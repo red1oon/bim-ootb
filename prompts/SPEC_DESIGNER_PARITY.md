@@ -1325,3 +1325,8 @@ op-log's 15 doors + 24 windows + 5 drawn walls; door w 1.402 → 1.502 by the fi
 (`{parent, path:'w', value:1.502, mesh}`), the door's mesh hash equal; the cell reads the measured 1.502; a wall's h cell 3.4 → top 3.4; Ctrl+Z
 byte-identical, the cell back to 3; w = 0.1 → the field's own `family-too-small` refusal, 0 rows, the cell unchanged; the type cell = `#dim-retype`'s
 row `{parent, typeRef}` byte-identical. Logs: `~/.cache/author_feas/designer/family/logs/sched_*.log`.
+**§9d FIX 2026-12-13 (bim-ootb `fix/p4-schedule-panel`) — found by W-DESIGNER-CHAIN PART=4:** the panel (fixed at top 64 px, above the toolbar's
+z-index) covered the wrapped toolbar's second row — the Schedule and Section buttons among them — so the click meant to close it selected a table
+row, and Section could not be reached. The panel now sits below the toolbar's lowest visible button (`_place`, also on resize, `§SCHEDULE placed top=`)
+and carries its own × close. Claim **E7** added to W-SCHEDULE-EDIT: with the panel open every visible toolbar button is the element at its own centre,
+and × closes it.

@@ -40,19 +40,28 @@
         const d = document.createElement('div'); d.id = 'sched-panel';
         d.style.cssText = 'position:fixed;top:64px;right:14px;z-index:42;max-height:60vh;overflow:auto;min-width:420px;padding:8px 10px;background:rgba(20,22,30,0.95);border:1px solid #2c303a;border-radius:10px;color:#c7cdd8;font:11px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,0.5)';
         document.body.appendChild(d); this.el = d;
+        window.addEventListener('resize', () => { if (this.open) this._place(); });
         d.addEventListener('keydown', (e) => this._key(e));
         d.addEventListener('change', (e) => this._change(e));
-        d.addEventListener('click', (e) => { const tr = e.target.closest && e.target.closest('tr[data-fid]'); if (tr && e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT' && C.select) C.select(+tr.getAttribute('data-fid')); });
+        d.addEventListener('click', (e) => { if (e.target.getAttribute && e.target.getAttribute('data-sch') === 'close') { this.close(); return; } const tr = e.target.closest && e.target.closest('tr[data-fid]'); if (tr && e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT' && C.select) C.select(+tr.getAttribute('data-fid')); });
       }
-      this.open = true; this.el.style.display = ''; if (C.btn) C.btn.classList.add('on');
+      this.open = true; this.el.style.display = ''; this._place(); if (C.btn) C.btn.classList.add('on');
       this.refresh(); return { ok: true };
+    },
+    // below the toolbar, never over it: the toolbar wraps to several rows on a narrow window, and a panel over it hid the very buttons that close it
+    // (W-DESIGNER-CHAIN PART=4 found the Schedule and Section buttons under the table: the click landed on a row)
+    _place() {
+      const bar = document.getElementById('bar'); let bottom = 0;
+      if (bar) for (const b of bar.querySelectorAll('button')) { if (b.offsetParent === null) continue; const r = b.getBoundingClientRect(); if (r.bottom > bottom) bottom = r.bottom; }
+      const top = Math.round(Math.max(64, bottom + 8)); this.el.style.top = top + 'px'; this.el.style.maxHeight = 'calc(100vh - ' + (top + 90) + 'px)';
+      console.log(TAG + ' placed top=' + top + ' (toolbar bottom ' + Math.round(bottom) + ')');
     },
     close() { this.open = false; if (this.el) this.el.style.display = 'none'; if (this.ctx.btn) this.ctx.btn.classList.remove('on'); console.log(TAG + ' closed'); return { ok: true }; },
     refresh() {
       if (!this.open || !this.el || !this.DP()) return null;
       const DP = this.DP(), ops = DP.liveOps(), L = this.list(), esc = s => String(s == null ? '' : s).replace(/[<&"]/g, c => ({ '<': '&lt;', '&': '&amp;', '"': '&quot;' })[c]);
       const opts = {};   // the types a row may take: DesignerParam.typesFor (the #dim-retype list)
-      let h = '<div style="font-size:10px;letter-spacing:.14em;color:#5b6473;margin:2px 2px 6px">SCHEDULE · ' + L.length + ' ELEMENTS · a cell is the same edit as the typed field</div>';
+      let h = '<div style="display:flex;align-items:center;font-size:10px;letter-spacing:.14em;color:#5b6473;margin:2px 2px 6px"><span style="flex:1">SCHEDULE · ' + L.length + ' ELEMENTS · a cell is the same edit as the typed field</span><button data-sch="close" title="Close the schedule" style="background:none;border:0;color:#7d8696;font-size:14px;cursor:pointer">×</button></div>';
       h += '<table style="border-collapse:collapse;width:100%"><thead><tr style="color:#7d8696;text-align:left"><th>#</th><th>class</th><th>type</th><th>w / t</th><th>h</th></tr></thead><tbody>';
       for (const r of L) {
         const key = r.op_type + '|' + (r.kind === 'component' ? r.fid : ''), T = opts[key] || (opts[key] = DP.typesFor(r.op_type, ops, [r.fid]));
