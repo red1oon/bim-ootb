@@ -1318,3 +1318,10 @@ selected element at a time"*), Duplex opened, a rectangle of typed walls drawn a
 - **E5** a refused value in a cell (w = 0.1 on the door) → the same `§PARAM-REFUSE reason=family-too-small` line the field gives, 0 rows,
   the cell shows the old value.
 - **E6** the type cell: choose another wall type → ONE GEOM_RETYPE row, identical in parameters to `#dim-retype`'s (same comparison as E2).
+**§9d RESULT 2026-12-13 (bim-ootb `feat/p4-schedule`):** `modeller/schedule_panel.js` (lazy, precached) + `#b-schedule`; a size cell's Enter =
+`DesignerParam.commitTyped`, the type cell = `DesignerParam.retype` (the field's and the list's own calls); values read through `DesignerParam.rows /
+typeOf / typesFor`; the table refreshes on every refold. **W-SCHEDULE-EDIT main: 1 / 1** (no `#b-schedule`) → **branch 7 / 0** (Duplex): 44 rows = the
+op-log's 15 doors + 24 windows + 5 drawn walls; door w 1.402 → 1.502 by the field then by the cell: GEOM_PARAM parameters byte-identical
+(`{parent, path:'w', value:1.502, mesh}`), the door's mesh hash equal; the cell reads the measured 1.502; a wall's h cell 3.4 → top 3.4; Ctrl+Z
+byte-identical, the cell back to 3; w = 0.1 → the field's own `family-too-small` refusal, 0 rows, the cell unchanged; the type cell = `#dim-retype`'s
+row `{parent, typeRef}` byte-identical. Logs: `~/.cache/author_feas/designer/family/logs/sched_*.log`.

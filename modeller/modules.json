@@ -1,5 +1,5 @@
 {
- "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v407", "depsDeclared": true,
+ "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v408", "depsDeclared": true,
  "depsReview": {"by":"owner (B1-Q3; 2026-11-18 list, + 2026-12-11 one edge modeller/ifc_open_worker.js:8 importScripts(source_shape.js), confirmed in one message)","on":"2026-12-11","tool":"4c9ce133df796683acc367655cea3ea10d9ada87fc28a2456ed5de02dc345765"},
  "modules": {
   "common/comm/op_versions.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
@@ -88,6 +88,7 @@
   "modeller/routewalker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/real_placement_resolver.js"],"notDeps":[],"owner":""},
   "modeller/rules_editor.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["common/settings_editor.js","common/walk_rules.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/MODELLER_RULES_EDITOR.md"},
   "modeller/save_catalog.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
+  "modeller/schedule_panel.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/designer_param.js"],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
   "modeller/sdg_cascade.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/sdg_gate.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/sdg_save.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -125,7 +126,7 @@
   "modeller/modeller.html#inline2": {"deps":["common/whole_history.js"],"uses":[],"notDeps":[]},
   "modeller/modeller.html#inline4": {"deps":["modeller/teams_embed.js"],"uses":[],"notDeps":[]},
   "modeller/modeller.html#inline7": {"deps":[],"uses":["common/comm/team_panel.js","modeller/team_sync.js"],"notDeps":[]},
-  "modeller/modeller.html#inline9": {"deps":["common/drag.js","modeller/bom_tree_outliner.js","modeller/bonsai_grid.js","modeller/bonsai_gridmove.js","modeller/bonsai_ifc.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_outliner.js","modeller/bonsai_sketch.js","modeller/building_parts_outliner.js","modeller/dw_instances_outliner.js","modeller/dxf_import_ui.js","modeller/routewalker.js","modeller/str_walker_outliner.js","viewer/connect_scene.js"],"uses":["common/file_store.js","common/help/help_panel.js","common/lib/OrbitControls.module.js","common/walk_rules.js","modeller/arc_editable.js","modeller/bay_add.js","modeller/bcf_export.js","modeller/bonsai_itemdrag.js","modeller/bonsai_roommove.js","modeller/clipboard.js","modeller/designer_palette.js","modeller/designer_param.js","modeller/designer_wall.js","modeller/dxf2analytical.js","modeller/dxf2ifc.js","modeller/dxf_export_ui.js","modeller/edit_report.js","modeller/edit_report_panel.js","modeller/edit_shapes.js","modeller/grid_kinematics.js","modeller/grid_span_gate.js","modeller/kernel_ops.js","modeller/lib/three.module.min.js","modeller/load_summary.js","modeller/lod/lod_ui.js","modeller/modeller_history.js","modeller/open_building_db.js","modeller/props_panel.js","modeller/real_geometry.js","modeller/reg_report_ui.js","modeller/rules_editor.js","modeller/save_catalog.js","modeller/sdg_cascade.js","modeller/sdg_gate.js","modeller/sdg_save.js","modeller/section_plane.js","modeller/seed_trunk.js","modeller/str_walker.js","modeller/viewer_db_export.js","viewer/locale_loader.js"],"notDeps":[]}
+  "modeller/modeller.html#inline9": {"deps":["common/drag.js","modeller/bom_tree_outliner.js","modeller/bonsai_grid.js","modeller/bonsai_gridmove.js","modeller/bonsai_ifc.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_outliner.js","modeller/bonsai_sketch.js","modeller/building_parts_outliner.js","modeller/dw_instances_outliner.js","modeller/dxf_import_ui.js","modeller/routewalker.js","modeller/str_walker_outliner.js","viewer/connect_scene.js"],"uses":["common/file_store.js","common/help/help_panel.js","common/lib/OrbitControls.module.js","common/walk_rules.js","modeller/arc_editable.js","modeller/bay_add.js","modeller/bcf_export.js","modeller/bonsai_itemdrag.js","modeller/bonsai_roommove.js","modeller/clipboard.js","modeller/designer_palette.js","modeller/designer_param.js","modeller/designer_wall.js","modeller/dxf2analytical.js","modeller/dxf2ifc.js","modeller/dxf_export_ui.js","modeller/edit_report.js","modeller/edit_report_panel.js","modeller/edit_shapes.js","modeller/grid_kinematics.js","modeller/grid_span_gate.js","modeller/kernel_ops.js","modeller/lib/three.module.min.js","modeller/load_summary.js","modeller/lod/lod_ui.js","modeller/modeller_history.js","modeller/open_building_db.js","modeller/props_panel.js","modeller/real_geometry.js","modeller/reg_report_ui.js","modeller/rules_editor.js","modeller/save_catalog.js","modeller/schedule_panel.js","modeller/sdg_cascade.js","modeller/sdg_gate.js","modeller/sdg_save.js","modeller/section_plane.js","modeller/seed_trunk.js","modeller/str_walker.js","modeller/viewer_db_export.js","viewer/locale_loader.js"],"notDeps":[]}
  },
  "order": {
   "modeller/bonsai_ifc.js": [
@@ -244,6 +245,7 @@
    {"kind":"inline","as":"rules_editor.js"},
    {"kind":"inline","as":"designer_wall.js"},
    {"kind":"inline","as":"section_plane.js"},
+   {"kind":"inline","as":"schedule_panel.js"},
    {"kind":"inline","as":"designer_palette.js"},
    {"kind":"inline","as":"edit_report_coverage.json"},
    {"kind":"inline","as":"edit_report.js"},
@@ -431,6 +433,7 @@
   "designer_param.js",
   "family_flex.js",
   "designer_palette.js",
+  "schedule_panel.js",
   "section_plane.js",
   "clipboard.js",
   "../viewer/dxf_sheet_view.js",
