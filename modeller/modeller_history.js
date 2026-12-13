@@ -43,7 +43,7 @@
     if (opType === 'GEOM_RETYPE') return 'Change type of #' + p.parent + ' to #' + p.typeRef;   // §TYPE (a gesture of N: its first row labels the node)
     if (opType === 'GEOM_TYPE') return 'New type ' + (p.name || '');   // §TYPE (written after its first walls: alone only if ever committed by itself)
     if (opType === 'GEOM_WALL') return 'Wall' + (p.axis && p.axis.arc ? ' (arc)' : '');   // §WALL (a gesture of N walls: its first row labels the node)
-    if (opType === 'GEOM_SLAB') return ({ floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof' })[p.kind] || 'Slab';   // §SLAB (SPEC_DESIGNER_PARITY.md §2)
+    if (opType === 'GEOM_SLAB') return ({ floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof', room: 'Room' })[p.kind] || 'Slab';   // §SLAB (SPEC_DESIGNER_PARITY.md §2)
     if (opType === 'GEOM_ROOF') return 'Roof' + (p.predefined_type ? ' (' + String(p.predefined_type).replace(/_ROOF$/, '').toLowerCase() + ')' : '');   // §ROOF
     if (opType === 'STR_WALK_EDIT') return 'STR re-walk';
     if (opType === 'MEP_REROUTE') return 'Re-route ' + (p.label || '');   // §MEP-REROUTE-SIGN (no edit node at the tip to ride)
