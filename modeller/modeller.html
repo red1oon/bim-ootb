@@ -1146,7 +1146,7 @@ const bSchedule = document.getElementById('b-schedule');
 let _schP = null;
 window.Bonsai.scheduleLib = function () {
   if (window.SchedulePanel && window.SchedulePanel.ctx) return Promise.resolve(window.SchedulePanel);
-  if (!_schP) _schP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'schedule_panel.js?v=17777639'; s.onload = () => res(window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f) })); s.onerror = () => { _schP = null; rej(new Error('schedule_panel.js did not load')); }; document.head.appendChild(s); });
+  if (!_schP) _schP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'schedule_panel.js?v=563c1ad2'; s.onload = () => res(window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f) })); s.onerror = () => { _schP = null; rej(new Error('schedule_panel.js did not load')); }; document.head.appendChild(s); });
   return _schP;
 };
 if (bSchedule) bSchedule.onclick = () => window.Bonsai.scheduleLib().then(S => S.toggle()).catch(e => setStat('Schedule did not load: ' + e.message));
