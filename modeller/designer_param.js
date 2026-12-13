@@ -465,7 +465,9 @@
         if (hitF) return refuse('overlaps-filling', '#' + fid + ' would run into door/window #' + hitF + ' in #' + C.parent);
       }
     }
-    return { ok: true, family: true, cur: cur, value: value, path: path, mesh: mesh, cuts: cuts.length, fillings: 0 };
+    var counts = (ax.runs || []).map(function (R) { return { n0: R.n, n: F.countOf(ax, path, R, value).n, P: R.P }; });   // §1 the COUNT rule: what the run will hold
+    if (counts.length) mesh.count = counts.map(function (c) { return { n: c.n0, P: Math.round(c.P * 1e6) / 1e6 }; });
+    return { ok: true, family: true, cur: cur, value: value, path: path, mesh: mesh, cuts: cuts.length, fillings: 0, counts: counts };
   }
   // commit(fid, path, value, ui) — the ONE gesture: check, then ONE signed GEOM_PARAM row (one Ctrl+Z); ui = {setStat, toast, syncHistory}
   async function commit(fid, path, value, ui) {
@@ -481,9 +483,10 @@
     var ms = performance.now() - t0, touched = r && r.touched ? r.touched.length : (r && r.incremental ? 0 : 'full');
     console.log(TAG + ' commit row=' + r.id + ' fid=' + fid + ' path=' + c.path + ' ' + fmt(c.cur) + '→' + fmt(c.value) + ' ms=' + Math.round(ms) + ' touched=' + touched +
       ' incremental=' + !!(r && r.incremental) + ' openings=' + c.cuts + ' fillings=' + c.fillings);
-    if (c.family) console.log('§FAMILY commit row=' + r.id + ' fid=' + fid + ' ' + c.path + '=' + fmt(c.value) + ' (was ' + fmt(c.cur) + ', mesh ext ' + fmt(c.mesh.ext) + ' k=' + c.mesh.k + ' s=' + fmt(c.mesh.s) + ') ms=' + Math.round(ms) + ' touched=' + touched + ' openings=' + c.cuts);
+    if (c.family) console.log('§FAMILY commit row=' + r.id + ' fid=' + fid + ' ' + c.path + '=' + fmt(c.value) + ' (was ' + fmt(c.cur) + ', mesh ext ' + fmt(c.mesh.ext) + ' k=' + c.mesh.k + ' s=' + fmt(c.mesh.s) + ') ms=' + Math.round(ms) + ' touched=' + touched + ' openings=' + c.cuts +
+      (c.counts && c.counts.length ? ' count=' + c.counts.map(function (x) { return x.n0 + '→' + x.n + '@' + fmt(x.P); }).join(',') : ''));
     if (ui.syncHistory) ui.syncHistory();
-    if (ui.setStat) ui.setStat((LABEL[c.path] || c.path) + ' of #' + fid + ': ' + fmt(c.cur) + ' → ' + fmt(c.value) + ' (one signed row, Ctrl+Z undoes it)');
+    if (ui.setStat) ui.setStat((LABEL[c.path] || c.path) + ' of #' + fid + ': ' + fmt(c.cur) + ' → ' + fmt(c.value) + (c.counts && c.counts.length ? ', repeated pieces ' + c.counts.map(function (x) { return x.n0 + ' → ' + x.n; }).join(', ') + ' at the same pitch' : '') + ' (one signed row, Ctrl+Z undoes it)');
     return Object.assign({ ok: true, row: r.id, ms: ms, touched: touched }, c);
   }
   async function commitTyped(fid, text, ui) {
