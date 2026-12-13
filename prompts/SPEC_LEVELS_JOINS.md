@@ -237,6 +237,58 @@ moved wall's corner opens; no T-join.
 - **Witness W-WALL-JOINS:** separate-gesture L corner and T-junction: union volume = Σ volumes (no overlap) and no gap (the union's plan outline
   is one ring); joins hold after moving one wall (re-measured); Save GREEN where main was RED; export valid (IfcOpenShell 0 statements).
 
+### §2 REFINED 2026-12-13 — the join rule, as built (read before §2's RESULT)
+**Issue (measured on main, W-WALL-JOINS RED run):** an L of two gestures leaves the corner square open (the Wall tool's own corner snap starts the
+second wall on the first one's FACE corner, so the axes never meet: a gap); a wall drawn across the end of an earlier one overlaps it and Save
+blocks (`RED clash`); a moved wall opens its corner (stored `join.dir` points at where the neighbour WAS).
+**Rule — joins are DERIVED, never stored as geometry (`wall_geom.js deriveJoins`, the one owner; `Bonsai.wallJoins(ops)` memoised per op array):**
+- **Who joins whom = "as drawn", op order.** A wall A joins an EARLIER straight wall B when, with B where it stood when A was drawn (B's own moves
+  before A's row) and their heights overlapping: **L** an end of A and an end of B both lie within max(tA, tB) of the crossing X of the two axes
+  (not parallel, |sin| ≥ 1e-3); **T** an end of A lies in B's band (≤ tB/2 from B's axis) and projects inside B's length; **T the other way**: a
+  free end of B lies in A's band (A drawn across it). L before T; per end the nearest; an end takes one L (a three-way corner keeps the first).
+  Moving walls together afterwards makes no join (said: joins are made by drawing, as the Wall tool draws against what is there).
+- **Where = the walls as they stand now (every fold).** L → both ends capped on the bisector of the two FINAL axes through their crossing (a moved
+  neighbour's end follows: it grows or shrinks to meet); T → the end capped on B's near face. The cap is a line in the wall's row frame
+  (`P._jc = {start, end}`, `capLine`); the row is never rewritten. A join whose geometry no longer holds (parallel, a T outside B, a cap that leaves
+  no wall, heights apart) is BROKEN: butt ends, named in `§WALL-JOINS … notes=`.
+- **Byte-for-byte when nothing changed:** a wall whose derived caps equal its stored chain join (≤1e-9) is sent as before (no `_jc`, no key change),
+  so every existing drawn chain folds, exports and caches exactly as on main.
+- **Which walls:** straight drawn walls whose transforms are pure translations (their moves, derived rides, level edits — read off the same
+  `_rideExpand` the fold applies). A rotated / grid-moved / room-moved wall keeps its stored join (said); arc walls join nothing (as §1).
+- **Readers, one derivation:** the fold (`_kernelOps`: the wall goes with `_jc`, keyed `:p…j<digest>` like §PARAM), the IFC writer (Body = the
+  joined footprint; the Axis stays the row's), the copy-into-wall planner (usable length), the Save gate (`_gateRel`: two JOINED walls meet by
+  construction — expected contact, like a door in its wall; walls that merely overlap stay judged).
+- **Touch:** a moved / edited wall changes its partners' caps → their keys change → the worker re-folds them in the same incremental fold (the
+  moved wall is a worker solid, so the worker path runs; op_hash-cached, only changed keys rebuild).
+**Witness W-WALL-JOINS** (`modeller/tests/witness_wall_joins.js` + `joins_ifc.py`): J1 L of two gestures (no overlap, no gap: union = closed L
+from the axes); J2 T drawn across a stem's end (no overlap; the stem stops at the face; Save names no clash); J3 joins survive moving either wall
+(+ parity with a cold replay); J4 undo byte-exact; J5 control — a crossing (no join) still overlaps and Save still names it; J6 IfcOpenShell reads
+each joined wall at its B-rep volume, 0 statements; J7 a one-gesture rectangle keeps its stored mitres (no derived join sent).
+
+### §2 RESULT 2026-12-13 — WALL JOINS BUILT (bim-ootb `feat/wall-joins`)
+**What was built:** `wall_geom.js` `deriveJoins(list)` + `capLine` (the rule of §2 REFINED; `footprint(P)` takes `P._jc`); `bonsai_kernel.js`
+`wallJoins(ops)` (memoised per op array, `§WALL-JOINS fold walls= joined= L= T= derived= keptStored= broken= skipped= ms=`) and `_withJoin` (the
+`_pk` part `j<digest>`); the fold, the IFC writer (`§WALL-EXPORT … joined=`), the copy-into-wall planner and the Save gate's relation read it.
+**Witness W-WALL-JOINS** (`modeller/tests/witness_wall_joins.js` + `joins_ifc.py`, Duplex; logs `~/.cache/author_feas/joins/`):
+**main `da64ebe0`: 14 PASS / 5 FAIL** (`main_red.log`) → **this branch: 19 PASS / 0 FAIL** (`branch_run1.log`).
+| claim | main | this branch |
+|---|---|---|
+| J1 L of two gestures (B starts on A's end corner, the tool's own snap): no gap | **RED** union 4.2000003 < closed L 4.2600003 (the corner square open) | ✅ union = Σ = 4.2600003 (rel 1.4e-14) |
+| J2 T drawn across a stem's end: no overlap | **RED** overlap 0.06 m³ (t·t/2·h) | ✅ 0; the stem stops at the face (union = 4.1400004 = t·h·(Lc + Ls − t/2)) |
+| J2 Save: no clash between them | **RED** `clash(235,236)` | ✅ `§SAVE_GATE red=0` |
+| J3 B moved +1 m: A grows to meet it | **RED** union 4.2 (corner opened) | ✅ 4.8600003 = t·h·(LA + 1 + LB); rebuilt=2 (the moved wall + its partner) |
+| J3 the cross wall moved +0.5 m: the stem follows its face | **RED** | ✅ 4.4400004 |
+| J3/J4 parity with a cold replay; two Ctrl+Z byte-exact | ✅ (nothing joined) | ✅ 0 of 200 fids differ each step |
+| J5 control: a crossing (no join) still overlaps (t·t·h) and Save names it | ✅ | ✅ `clash(239,240)` only |
+| J6 IfcOpenShell volumes = screen (≤1e-4), 0 statements on these walls | ✅ | ✅ |
+| J7 a one-gesture rectangle keeps its stored mitres (no derived join sent) | ✅ | ✅ derivedSent=0, union = band 2t(a+b)h |
+**Re-runs on the PR branch (main `56166fdc` + this change; logs `~/.cache/author_feas/joins/fleet/`):** W-WALL-JOINS 19/0 · W-FOLD-INCR-PARITY Duplex 115/0,
+SampleCastle 115/0 · W-FOLD-INCR-COST Terminal 65/0 · W-LINK-RIDE 7/1 (L2, the same pre-existing failure as on main) · W-LINK-ROWS 13/0 · W-DELETE-HOST 8/0 ·
+W-RELOAD-FOLD 6/0 · W-E2E-INSERT-OPENING 7/0 · W-CLIPBOARD 6/0 · W-BOOT-WEIGHT 24/0 · W-DESIGNER-CHAIN PART=1/2/3 21/0 · 27/0 · 13/0 · W-LEVELS 35/0.
+**Open (said):** Pick walls (floor / roof) over walls joined from separate gestures still follows end → start of the rows and refuses an L whose second
+wall starts on the first one's face (not built); rotated / grid-moved walls keep their stored join; three-way corners keep the first L; the Axis
+written to IFC stays the row's (the Body is the joined footprint).
+
 ## §3 EDIT TOOLS ON DRAWN ELEMENTS — size S–M · order 3 (step 0 first)
 - **Step 0 (measure, log the table):** for GEOM_WALL / GEOM_SLAB / GEOM_ROOF, each of move, rotate, mirror, offset (copy at a distance),
   split, trim / extend: does the shipped UI do it, what row does it write, does the result fold, export and undo correctly. One table row each,

@@ -678,7 +678,10 @@
         var wallByFid = {};
         // §PARAM (SPEC_DESIGNER_PARITY.md §3): an edited wall's frame is its EFFECTIVE footprint (Bonsai.params, the one owner), not its creating row
         var DP = window.DesignerParam;
-        ops.forEach(function (o) { if (o.op_type === 'GEOM_WALL') { var e = DP ? DP.effective(o.id, ops) : null; wallByFid[o.id] = { P: e ? e.params : (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters), drot: 0 }; } });
+        // §WALL-JOINS (SPEC_LEVELS_JOINS.md §2): the planner reads a drawn wall's footprint WITH its derived join (the fold's own, Bonsai.wallJoins)
+        var WJ = window.Bonsai.wallJoins ? window.Bonsai.wallJoins(ops) : null;
+        ops.forEach(function (o) { if (o.op_type === 'GEOM_WALL') { var e = DP ? DP.effective(o.id, ops) : null, P0 = e ? e.params : (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters), jc = WJ && WJ.byId[String(o.id)];
+          wallByFid[o.id] = { P: jc ? Object.assign({}, P0, { _jc: jc }) : P0, drot: 0 }; } });
         ops.forEach(function (o) { var P = o.parameters || {}, w = wallByFid[P.parent]; if (w && o.op_type === 'GEOM_ROTATE') w.drot += +(P.drot != null ? P.drot : (P.deg || 0)); });
         return Object.assign({ insertOps: ins, classByFid: maps.classByFid, boxByFid: this._buildBoxByFid(), cutOps: this._cutOps(),
           geomOps: ops, placementByFid: maps.placementByFid, wallByFid: wallByFid,
