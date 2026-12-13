@@ -76,6 +76,7 @@
     if (fid !== _selFid) return;
     if (!r) { box.style.display = 'none'; return; }
     box.textContent = r.line; box.style.display = 'block';
+    if (window.__stackBottom) window.__stackBottom();   // §9e.b (SPEC_DESIGNER_PARITY.md): modeller.html places the pin above the ledger and the dimension row
   }
 
   window.addEventListener('pointermove', function (e) { _mx = e.clientX; _my = e.clientY; var b = document.getElementById('s8-delta-label'); if (b && b.style.display === 'block') { b.style.left = Math.min(_mx + 14, window.innerWidth - 480) + 'px'; b.style.top = (_my + 16) + 'px'; } });
