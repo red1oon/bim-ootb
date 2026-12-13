@@ -74,9 +74,9 @@
       if (window.DesignerParam) return Promise.resolve(window.DesignerParam);
       if (this._dpP) return this._dpP;
       // §FAMILY (SPEC_PARAMETRIC_FAMILY.md §0.1): family_flex.js (the stretch-plane rule) arrives with it — the same first use, never at page open
-      const ff = window.FamilyFlex ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('family_flex.js?v=29595863', _self).href;
+      const ff = window.FamilyFlex ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('family_flex.js?v=d29b0776', _self).href;
         s.onload = () => res(); s.onerror = () => rej(new Error('load failed family_flex.js')); document.head.appendChild(s); });
-      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=20ed967a', _self).href;
+      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=51218ca4', _self).href;
         s.onload = () => res(window.DesignerParam);
         s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); }))
         .catch(e => { this._dpP = null; throw e; });

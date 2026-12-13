@@ -6,6 +6,11 @@
 //   every triangle crossing s must run along the axis (|n·axis| ≤ 1e-3·|n|), else the region would be distorted → refused, named;
 //   w grows symmetrically about the centre (beyond s +Δ/2, before s −Δ/2), h grows from the base (beyond s +Δ), d is not offered.
 // The kept bands (frame, stiles, rails) keep their size; only the gap stretches. Topology is untouched (same vertex / index count).
+// §1 the COUNT rule kind (SPEC_PARAMETRIC_FAMILY.md §1 — Witness: W-FAMILY-COUNT), class-blind like §0: the mesh splits into connected pieces
+// (vertices welded at 1e-4); a RUN = ≥ 3 pieces that are exact translated copies of one another (every vertex, 1e-4), on one line along the axis,
+// at one pitch. A run bounded by the rest of the mesh does not stretch: it is laid again from its first piece at the SOURCE pitch, as many
+// copies of that first piece as fit before the mapped place of its last piece (start gap kept as measured, the remainder < one pitch at the
+// end). The rest (rails, posts) takes the §0 map, judged on the rest only. New pieces are copies of the source piece: no geometry is invented.
 // Pure: no THREE, no DOM. TRIPLE-EXPORT, the wall_geom.js pattern.
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) module.exports = factory();
@@ -19,15 +24,16 @@
     for (var i = 0; i < p.length; i += 3) for (var k = 0; k < 3; k++) { var v = p[i + k]; if (v < b[2 * k]) b[2 * k] = v; if (v > b[2 * k + 1]) b[2 * k + 1] = v; }
     return b;
   }
-  function planesOf(p, k) {
-    var a = []; for (var i = k; i < p.length; i += 3) a.push(p[i]);
+  function planesOf(p, k, skip) {
+    var a = []; for (var i = k, v = 0; i < p.length; i += 3, v++) if (!skip || skip[v] < 0) a.push(p[i]);
     a.sort(function (x, y) { return x - y; });
     var out = []; for (var j = 0; j < a.length; j++) if (!out.length || a[j] - out[out.length - 1] > PLANE_TOL) out.push(a[j]);
     return out;
   }
   // one axis: {k, mn, mx, ext, planes, lo, hi, s, gap, kept, ok, reason, crossing, oblique}
-  function axisPlan(p, ix, k, b) {
-    var mn = b[2 * k], mx = b[2 * k + 1], c = (mn + mx) / 2, planes = planesOf(p, k);
+  // skip (optional, §1): per vertex −1 = judged here, ≥ 0 = a piece of a run on THIS axis (laid again by the count, not stretched): left out
+  function axisPlan(p, ix, k, b, skip) {
+    var mn = b[2 * k], mx = b[2 * k + 1], c = (mn + mx) / 2, planes = planesOf(p, k, skip);
     var r = { k: k, mn: mn, mx: mx, ext: mx - mn, planes: planes.map(function (v) { return Math.round((v - mn) * 1e6) / 1e6; }) };
     var lo = -Infinity, hi = Infinity;
     for (var i = 0; i < planes.length; i++) {
@@ -37,6 +43,7 @@
     if (!(hi - lo > MIN_GAP)) return Object.assign(r, { ok: false, reason: 'family-no-plane', why: 'no vertex-free gap through the centre of axis ' + 'xyz'[k] });
     var s = (lo + hi) / 2, crossing = 0, oblique = 0;
     for (var t = 0; t < ix.length; t += 3) {
+      if (skip && skip[ix[t]] >= 0) continue;
       var a = ix[t] * 3, bb = ix[t + 1] * 3, cc = ix[t + 2] * 3;
       var za = p[a + k], zb = p[bb + k], zc = p[cc + k];
       if (!(Math.min(za, zb, zc) < s && Math.max(za, zb, zc) > s)) continue;
@@ -49,12 +56,91 @@
     if (oblique) return Object.assign(r, { ok: false, reason: 'family-oblique-band', why: oblique + ' of ' + crossing + ' faces crossing the stretch plane of axis ' + 'xyz'[k] + ' are sloped or curved: stretching would distort them' });
     return Object.assign(r, { ok: true });
   }
-  // analyse(positions, indices) → {bbox, roles:{w,h,d}: axis index, axes:{w,h,d}: axisPlan}
+  // ── §1 pieces and runs ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  var WELD = 1e-4, MIN_RUN = 3;
+  function q(v) { return Math.round(v / WELD); }
+  // the connected pieces: vertices at one welded position are one, a triangle joins its three corners
+  function piecesOf(p, ix) {
+    var nv = p.length / 3, par = new Int32Array(nv), i;
+    for (i = 0; i < nv; i++) par[i] = i;
+    function fd(a) { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; }
+    function un(a, c) { a = fd(a); c = fd(c); if (a !== c) par[c] = a; }
+    var at = new Map();
+    for (i = 0; i < nv; i++) { var key = q(p[3 * i]) + ',' + q(p[3 * i + 1]) + ',' + q(p[3 * i + 2]), j = at.get(key); if (j === undefined) at.set(key, i); else un(j, i); }
+    for (var t = 0; t < ix.length; t += 3) { un(ix[t], ix[t + 1]); un(ix[t], ix[t + 2]); }
+    var id = new Map(), pcs = [], pv = new Int32Array(nv);
+    for (i = 0; i < nv; i++) {
+      var r = fd(i), n = id.get(r);
+      if (n === undefined) { n = pcs.length; id.set(r, n); pcs.push({ verts: [], tris: 0, b: [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity] }); }
+      var P = pcs[n]; P.verts.push(i); pv[i] = n;
+      for (var k = 0; k < 3; k++) { var v = p[3 * i + k]; if (v < P.b[2 * k]) P.b[2 * k] = v; if (v > P.b[2 * k + 1]) P.b[2 * k + 1] = v; }
+    }
+    for (t = 0; t < ix.length; t += 3) pcs[pv[ix[t]]].tris++;
+    return { pcs: pcs, pv: pv };
+  }
+  // a piece's shape, translation-free: its vertices from its own min corner (welded grid), sorted — equal strings = exact copies
+  function shapeOf(p, P) {
+    if (P._shape) return P._shape;
+    var a = P.verts.map(function (v) { return q(p[3 * v] - P.b[0]) + ',' + q(p[3 * v + 1] - P.b[2]) + ',' + q(p[3 * v + 2] - P.b[4]); });
+    a.sort(); P._shape = a.join(';'); return P._shape;
+  }
+  // the runs along axis k among the pieces not yet taken: same shape, one line (the other two min coordinates equal), one pitch, ≥ MIN_RUN
+  function runsOn(p, pcs, k, taken) {
+    var o1 = (k + 1) % 3, o2 = (k + 2) % 3, lines = new Map(), runs = [];
+    pcs.forEach(function (P, n) {
+      if (taken[n] || P.verts.length < 3) return;
+      var key = P.verts.length + '|' + P.tris + '|' + [0, 1, 2].map(function (a) { return q(P.b[2 * a + 1] - P.b[2 * a]); }).join(',') + '|' + q(P.b[2 * o1]) + ',' + q(P.b[2 * o2]);
+      var L = lines.get(key); if (!L) lines.set(key, L = []); L.push(n);
+    });
+    lines.forEach(function (L) {
+      if (L.length < MIN_RUN) return;
+      L.sort(function (a, c) { return pcs[a].b[2 * k] - pcs[c].b[2 * k]; });
+      var i = 0;
+      while (i < L.length - 1) {
+        var j = i + 1, step = pcs[L[j]].b[2 * k] - pcs[L[i]].b[2 * k];
+        if (!(step > PLANE_TOL) || shapeOf(p, pcs[L[i]]) !== shapeOf(p, pcs[L[j]])) { i++; continue; }
+        while (j + 1 < L.length && Math.abs((pcs[L[j + 1]].b[2 * k] - pcs[L[j]].b[2 * k]) - step) <= PLANE_TOL && shapeOf(p, pcs[L[j + 1]]) === shapeOf(p, pcs[L[i]])) j++;
+        if (j - i + 1 >= MIN_RUN) {
+          var mem = L.slice(i, j + 1), f = pcs[mem[0]], l = pcs[mem[mem.length - 1]];
+          runs.push({ k: k, n: mem.length, members: mem, tpl: mem[0], first: f.b[2 * k], last: l.b[2 * k], P: (l.b[2 * k] - f.b[2 * k]) / (mem.length - 1),
+            e: f.b[2 * k + 1] - f.b[2 * k], piece: [0, 1, 2].map(function (a) { return Math.round((f.b[2 * a + 1] - f.b[2 * a]) * 1e6) / 1e6; }), verts: f.verts.length });
+          i = j;
+        } else i++;
+      }
+    });
+    return runs;
+  }
+  // analyse(positions, indices) → {bbox, roles:{w,h,d}: axis index, axes:{w,h,d}: axisPlan (+ .runs on that axis, §1), pieces, dropped}
   function analyse(positions, indices) {
     var b = bboxOf(positions), ex = b[1] - b[0], ey = b[3] - b[2];
     var wk = ex >= ey ? 0 : 1, roles = { w: wk, d: 1 - wk, h: 2 }, axes = {};
-    Object.keys(roles).forEach(function (r) { axes[r] = axisPlan(positions, indices, roles[r], b); });
-    return { bbox: b, roles: roles, axes: axes };
+    // §1: runs on w first, then on h among the pieces left; a run the rest of the mesh does not bound on its axis is dropped (it stays in the rest)
+    var PC = piecesOf(positions, indices), pcs = PC.pcs, taken = new Uint8Array(pcs.length), byRole = { w: [], h: [] }, dropped = [];
+    ['w', 'h'].forEach(function (r) { byRole[r] = runsOn(positions, pcs, roles[r], taken); byRole[r].forEach(function (R) { R.members.forEach(function (n) { taken[n] = 1; }); }); });
+    for (var pass = 0; pass < 3; pass++) {
+      var restB = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity], any = false;
+      pcs.forEach(function (P, n) { if (taken[n]) return; any = true; for (var k = 0; k < 6; k++) restB[k] = k % 2 ? Math.max(restB[k], P.b[k]) : Math.min(restB[k], P.b[k]); });
+      var changed = false;
+      ['w', 'h'].forEach(function (r) { byRole[r] = byRole[r].filter(function (R) {
+        var k = R.k, lp = pcs[R.members[R.n - 1]];
+        if (any && restB[2 * k] <= R.first + PLANE_TOL && restB[2 * k + 1] >= lp.b[2 * k + 1] - PLANE_TOL) return true;
+        dropped.push({ role: r, n: R.n, P: R.P, why: 'not bounded by the rest of the part on axis ' + 'xyz'[k] }); R.members.forEach(function (n) { taken[n] = 0; }); changed = true; return false; }); });
+      if (!changed) break;
+    }
+    Object.keys(roles).forEach(function (r) {
+      var runs = byRole[r] || [], skip = null;
+      if (runs.length) { skip = new Int32Array(positions.length / 3).fill(-1); runs.forEach(function (R, ri) { R.members.forEach(function (n) { pcs[n].verts.forEach(function (v) { skip[v] = ri; }); }); }); }
+      axes[r] = axisPlan(positions, indices, roles[r], b, skip);
+      if (runs.length) { axes[r].runs = runs.map(function (R) { return { n: R.n, P: R.P, first: R.first, last: R.last, e: R.e, piece: R.piece, verts: R.verts, tplVerts: pcs[R.tpl].verts, members: R.members }; }); axes[r].skip = skip; }
+    });
+    return { bbox: b, roles: roles, axes: axes, pieces: pcs.length, dropped: dropped, _ix: indices };
+  }
+  // §1: how many copies of a run's piece fit at the source pitch once its role takes `size` (null = unchanged): from the mapped first piece to the
+  // mapped place of the last; n' = ⌊span'/P⌋ + 1
+  function countOf(ax, role, R, size) {
+    var f = mapper(ax, role, size); if (!f) return { n: R.n, first: R.first, span: R.last - R.first };
+    var a = f(R.first), z = f(R.last), span = z - a;
+    return { n: Math.floor(span / R.P + PLANE_TOL / R.P) + 1, first: a, span: span };
   }
   // the 1-D map of one role: v → v' for a new overall size `size` (null = unchanged)
   function mapper(ax, role, size) {
@@ -72,17 +158,52 @@
     if (!ax.ok) return { reason: ax.reason, why: ax.why };
     if (!(size > 0) || !isFinite(size)) return { reason: 'value-out-of-range', why: role + ' must be > 0 (typed ' + size + ')' };
     if (ax.gap + (size - ax.ext) <= MIN_GAP) return { reason: 'family-too-small', why: role + ' = ' + size + ' leaves no room: its kept bands alone are ' + (Math.round(ax.kept * 1e4) / 1e4) + ' m' };
+    for (var i = 0; ax.runs && i < ax.runs.length; i++) {   // §1: a run must keep ≥ 2 pieces (a span of one pitch)
+      var R = ax.runs[i], c = countOf(ax, role, R, size);
+      if (c.n < 2) return { reason: 'family-count-too-small', why: role + ' = ' + size + ' keeps ' + Math.max(c.n, 0) + ' of the ' + R.n + ' repeated pieces (pitch ' + (Math.round(R.P * 1e4) / 1e4) + ' m): the least ' + role + ' is ' + (Math.round((ax.ext - (R.last - R.first) + R.P) * 1e4) / 1e4) + ' m' };
+    }
     return null;
   }
-  // flex(positions, plan, {w, h}) → {positions (same type), bbox} — a NEW array; the input is never mutated
-  function flex(positions, plan, size) {
-    var out = new (positions.constructor === Array ? Array : positions.constructor)(positions.length);
-    for (var i = 0; i < positions.length; i++) out[i] = positions[i];
-    ['w', 'h'].forEach(function (r) {
-      var f = mapper(plan.axes[r], r, size[r]); if (!f) return; var k = plan.roles[r];
-      for (var i = k; i < out.length; i += 3) out[i] = f(out[i]);
+  // flex(positions, plan, {w, h}) → {positions (same type), bbox, [indices, counts]} — NEW arrays; the input is never mutated.
+  // §1: when a role with runs changes size, the runs' pieces are laid again (copies of each run's first piece at its pitch) and the result
+  // carries its own `indices` (the topology changed); otherwise the indices are the caller's (same vertex count as before).
+  function flex(positions, plan, size, indices) {
+    var Ctor = positions.constructor === Array ? Array : positions.constructor, relay = [];
+    ['w', 'h'].forEach(function (r) { var ax = plan.axes[r]; if (ax && ax.runs && mapper(ax, r, size[r])) ax.runs.forEach(function (R, ri) { relay.push({ r: r, ax: ax, R: R, ri: ri, c: countOf(ax, r, R, size[r]) }); }); });
+    var maps = ['w', 'h'].map(function (r) { return { k: plan.roles[r], f: mapper(plan.axes[r], r, size[r]) }; }).filter(function (m) { return m.f; });
+    if (!relay.length) {
+      var out = new Ctor(positions.length);
+      for (var i = 0; i < positions.length; i++) out[i] = positions[i];
+      maps.forEach(function (m) { for (var i = m.k; i < out.length; i += 3) out[i] = m.f(out[i]); });
+      return { positions: out, bbox: bboxOf(out) };
+    }
+    var ix = indices || plan._ix, nv = positions.length / 3, gone = new Uint8Array(nv), keep = new Int32Array(nv).fill(-1), nk = 0, extra = 0, v;
+    relay.forEach(function (x) { var s = x.ax.skip; for (v = 0; v < nv; v++) if (s[v] === x.ri) gone[v] = 1; extra += x.c.n * x.R.tplVerts.length; });
+    for (v = 0; v < nv; v++) if (!gone[v]) keep[v] = nk++;
+    var P = new Ctor((nk + extra) * 3), o = 0;
+    for (v = 0; v < nv; v++) if (!gone[v]) { P[o++] = positions[3 * v]; P[o++] = positions[3 * v + 1]; P[o++] = positions[3 * v + 2]; }
+    maps.forEach(function (m) { for (var i = m.k; i < nk * 3; i += 3) P[i] = m.f(P[i]); });
+    // the template piece's triangles (local to its vertex list)
+    var tris = [], counts = [];
+    for (var t = 0; t < ix.length; t += 3) if (!gone[ix[t]]) tris.push(keep[ix[t]], keep[ix[t + 1]], keep[ix[t + 2]]);
+    relay.forEach(function (x) {
+      var R = x.R, k = plan.roles[x.r], loc = new Map(); R.tplVerts.forEach(function (tv, j) { loc.set(tv, j); });
+      var tt = []; for (var t = 0; t < ix.length; t += 3) if (loc.has(ix[t])) tt.push(loc.get(ix[t]), loc.get(ix[t + 1]), loc.get(ix[t + 2]));
+      for (var c = 0; c < x.c.n; c++) {
+        var base = o / 3;
+        R.tplVerts.forEach(function (tv) {
+          for (var a = 0; a < 3; a++) {
+            var val = positions[3 * tv + a];
+            if (a === k) val = val - R.first + x.c.first + c * R.P;
+            else maps.forEach(function (m) { if (m.k === a) val = m.f(val); });
+            P[o++] = val;
+          }
+        });
+        for (var j = 0; j < tt.length; j++) tris.push(base + tt[j]);
+      }
+      counts.push({ role: x.r, n0: R.n, n: x.c.n, P: R.P, first: x.c.first });
     });
-    return { positions: out, bbox: bboxOf(out) };
+    return { positions: P, indices: Uint32Array.from(tris), bbox: bboxOf(P), counts: counts };
   }
   // the world box of an opening under the same map: w's world axis kw (0|1) grows symmetrically, z grows at the top.
   // box = [xmin,xmax,ymin,ymax,zmin,zmax]; dw / dh = size − ext (0 = unchanged)
@@ -98,5 +219,5 @@
     if (hash != null && _memo.has(hash)) return _memo.get(hash);
     var p = analyse(positions, indices); if (hash != null) _memo.set(hash, p); return p;
   }
-  return { analyse: analyse, planFor: planFor, check: check, flex: flex, flexBox: flexBox, mapper: mapper, bboxOf: bboxOf, PLANE_TOL: PLANE_TOL, NORMAL_TOL: NORMAL_TOL };
+  return { analyse: analyse, planFor: planFor, check: check, flex: flex, flexBox: flexBox, mapper: mapper, bboxOf: bboxOf, countOf: countOf, piecesOf: piecesOf, PLANE_TOL: PLANE_TOL, NORMAL_TOL: NORMAL_TOL };
 });
