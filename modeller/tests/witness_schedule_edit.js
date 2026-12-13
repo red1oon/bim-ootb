@@ -14,6 +14,8 @@
  *   E4  Ctrl+Z after the cell edit → the wall's mesh byte-identical to before, its h cell back to the old value
  *   E5  w=0.1 in D's cell → §PARAM-REFUSE reason=family-too-small (the field's line), 0 rows, the cell shows the old value
  *   E6  the type cell of a wall → ONE GEOM_RETYPE row, parameters byte-identical to #dim-retype's on the same wall (#dim-retype first, Ctrl+Z, then the cell)
+ *   E7  the open panel never covers a toolbar button (each visible #bar button is the element at its own centre), and its × closes it (found by
+ *       W-DESIGNER-CHAIN PART=4: the table sat over the Schedule and Section buttons, so the click meant to close it selected a row)
  * usage: flock <lock> timeout 1500 node modeller/tests/witness_schedule_edit.js > log 2>&1
  */
 'use strict';
@@ -131,4 +133,13 @@ runE2E('W-SCHEDULE-EDIT', async (t) => {
   const rowsB = await pg.evaluate(n => window.__se.rows(n), n0), RB = rowsB.find(r => r.op_type === 'GEOM_RETYPE');
   console.log('§SE E6 field ' + (l6a || '(no line)').slice(0, 140) + ' RA=' + JSON.stringify(RA && RA.p) + ' | cell ' + (l6b || '(no line)').slice(0, 140) + ' RB=' + JSON.stringify(RB && RB.p) + ' rows=' + rowsB.length);
   t.assert('E6 the type cell writes the SAME GEOM_RETYPE row as #dim-retype (parameters byte-identical), one row', !!RA && !!RB && JSON.stringify(RA.p) === JSON.stringify(RB.p) && rowsB.length === 1, JSON.stringify({ RA: RA && RA.p, RB: RB && RB.p, n: rowsB.length }));
+  // ═════ E7 the panel leaves the toolbar free; × closes it ═════
+  { const open = await pg.evaluate(() => { const p = document.getElementById('sched-panel'); return !!p && p.style.display !== 'none'; });
+    if (!open) { m = t.slog.length; await t.clickSel('#b-schedule'); await waitLine(/^§SCHEDULE rows=/, m, 30000); }
+    const cov = await pg.evaluate(() => { const out = []; for (const b of document.querySelectorAll('#bar button')) { if (b.offsetParent === null) continue; const r = b.getBoundingClientRect(); if (!r.width) continue;
+      const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!(e && (e === b || b.contains(e)))) out.push(b.id + '→' + (e ? e.tagName + (e.id ? '#' + e.id : '') : 'none')); } return out; });
+    const x = await pg.$('#sched-panel button[data-sch="close"]'); if (x) await x.click(); await sleep(300);
+    const shut = await pg.evaluate(() => { const p = document.getElementById('sched-panel'); return !p || p.style.display === 'none'; });
+    console.log('§SE E7 covered=' + JSON.stringify(cov.slice(0, 6)) + ' (' + cov.length + ') close button=' + !!x + ' closed=' + shut);
+    t.assert('E7 the open schedule covers no toolbar button, and its × closes it', cov.length === 0 && !!x && shut, JSON.stringify({ covered: cov.slice(0, 6), x: !!x, shut })); }
 }, { protocolTimeout: 900000 });
