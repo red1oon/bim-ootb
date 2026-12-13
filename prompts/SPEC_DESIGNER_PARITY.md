@@ -963,12 +963,18 @@ before they exist.
 | F14 | (Part III) "The rule is read off the part itself; the same door at your model's other size lands on that size exactly." Name it a rule read off the mesh, never "Revit families" | §FAM-SIBLING; W-FAMILY-FLEX F6 |
 | F15 | (Part III) "Save a size as a type; edit the type and every door of it follows — one change, one undo." | §FAM-TYPE; W-FAMILY-TYPE T1–T6 |
 | F16 | (Part III) "Not only doors: a piece of furniture from your model takes a new width by the same rule." Never "everything", never structure (not proved: the opened Duplex holds no structural part with its own mesh) | §FAM-OTHER (SPEC_PARAMETRIC_FAMILY §0.4) |
+| F17 | (Part IV) "Make a railing longer: it gets more balusters at the same spacing — copies of its own baluster, never a stretched gap." Say a LEVEL railing of the opened model (Clinic's); never a stair railing (refused) | §P4-COUNT; W-FAMILY-COUNT C1–C4, C6–C8, page P1–P3 (SPEC_PARAMETRIC_FAMILY §1) |
+| F18 | (Part IV) "Copy the railing: the copy grows by the same rule." | §P4-COPYRAIL; W-FAMILY-COUNT page P4 |
+| F19 | (Part IV) "Cut the model with a plan or a section: what is beyond is not drawn, and a click never picks it." A view, never "a drawing sheet"; shown on Duplex (the chain's Clinic step is red, see §6c RESULT) | W-SECTION-CUT S1–S4 (§9a) |
+| F20 | (Part IV) "Pick a closed chain of walls and get the room with its area; it leaves the file as an IfcSpace with that area." Only rooms from a closed DRAWN wall chain (or a typed outline) | §P4-ROOM, §P4-EXPORT; W-ROOM-AREA R1–R4 (§9b) |
+| F21 | (Part IV) "Copy and paste drawn walls: they keep their type, and the doors in them come along with their holes." | §P4-WALLCOPY (type); W-WALL-COPY W1–W5 on Duplex (doors, holes, riding, one undo) (§9c) |
+| F22 | (Part IV) "A schedule of the doors, windows and walls you can edit: a cell is the very same change as typing it on the element." | §P4-SCHEDULE; W-SCHEDULE-EDIT E1–E6 (§9d) |
 
 **The film must NOT claim:**
-- curtain walls, stairs, railings;
+- curtain walls, stairs, stair railings (a railing that grows along a stair is refused, SPEC_PARAMETRIC_FAMILY §1); railings only as F17–F18 say it (amended 2026-12-13, Part IV);
 - families with constraints, or a family EDITOR; "parametric families" only as F12–F16 say it (sizes that stretch by a rule read off a real
   part, amended 2026-12-13 when SPEC_PARAMETRIC_FAMILY §0.1–§0.3 went green). Still NOT: parts whose piece count changes with size (more glazing
-  bars, balusters, treads: the array rule kind, not built), depth / any third parameter, round or sloped parts (refused by the rule), a door whose
+  bars, treads; balusters only as F17 says it: a level run at one pitch, amended 2026-12-13), depth / any third parameter, round or sloped parts (refused by the rule), a door whose
   opening is baked into a raw IFC wall, changing a door's design by retype (the REPLACE verb);
 - wall joins beyond one drawn chain, T-joins, or joins that survive moving a wall;
 - non-convex roofs;
@@ -977,8 +983,11 @@ before they exist.
 - Revit / Rhino plug-ins or live two-way sync (A9);
 - 100k+ element models, or any speed on a model larger than the one measured;
 - AI generating components (A11: no AI inside);
-- copy / paste of drawn walls (the clipboard copies inserts only, `clipboard.js:26`);
-- "the same as Revit / Designer" for anything not in F1–F16.
+- copy / paste of drawn slabs, roofs or rooms (walls are copied since §9c, F21);
+- a section box or several planes at once, cut faces filled (poché), or a section as a drawing (§9a is one plane, a view);
+- rooms bounded by anything but one closed drawn wall chain or a typed outline (no rooms from the opened model's walls, no bounding columns), room names / numbers / finishes;
+- a schedule of other classes, of quantities, or one that exports to a sheet (§9d lists doors, windows and drawn walls);
+- "the same as Revit / Designer" for anything not in F1–F22.
 These are listed so the narration script (FILM_NARRATION.md PLAYBOOK) is checked against them line by line.
 
 ## §6a W-DESIGNER-CHAIN PART I — the film's Part I claims in one real-user run (owner 2026-12-12: "Ok", after the film was split in two)
@@ -1025,6 +1034,36 @@ A check that judged nothing prints INCONCLUSIVE (= not passed). RED: run on main
 - **§DP-COST (ms, per commit, this rig):** Duplex walls 39 · floor 19 · roof 47 · h=3.2 85 · type edit 92. Hospital walls 380 · floor 55 ·
   roof 204 · h=3.2 112 · type edit 115. F9 quotes these only with the building and the rig named; the film's own numbers come from its
   recording machine (re-run there: `BLDG=Hospital PHASES=A EXPORT=0`).
+
+### §6c PART IV — W-DESIGNER-CHAIN PART=4: the count rule and the four fruits in one run (spec 2026-12-13, before the run)
+**Issue:** *"Part IV's sentences must be proven in ONE real-user run the film follows, not only feature by feature"* (the §2/§4 seam #3973 was a gap
+no single-feature witness saw). **The run (`PART=4`, default `BLDG=Clinic`: the public resident that holds a level railing, SPEC_PARAMETRIC_FAMILY §1;
+phase A only):** real Open, then on the opened building:
+- `§P4-COUNT` the railing by rule (the first IfcRailing insert whose mesh holds a measured run and whose w + 0.5 the app accepts): `w=` + 0.5 typed →
+  ONE row; the run holds ⌊(span + 0.5)/P⌋ + 1 balusters at the source pitch; Ctrl+Z byte-identical, Ctrl+Y back. (F17)
+- `§P4-COPYRAIL` Ctrl+C / Ctrl+V the counted railing + a click beside it; `w=` ext + 0.24 on the COPY → its own count; the source untouched. (F18)
+- `§P4-ROOM` a typed rectangle ("Ext 250", Σ 0.25) beside the building; Slab ▸ Room ▸ Pick walls → ONE IfcSpace row, area (a − 0.25)(b − 0.25). (F20)
+- `§P4-SCHEDULE` the north wall's `h` cell = 3.3 → the same GEOM_PARAM parameters as typing `h=3.3` on it (typed first, Ctrl+Z, then the cell);
+  its top = 3.3. (F22)
+- `§P4-WALLCOPY` the 4 typed walls selected, Ctrl+C / Ctrl+V + a click → ONE gesture of 4 walls of the SAME type. (F21; doors and holes riding the
+  copy are W-WALL-COPY's on Duplex — Clinic's doors are not claimed here)
+- `§P4-SECTION` Section ▸ Plan: one plane (0, 0, −1); a click from above at the first point of a 9 × 9 plan grid with elements on both sides of the cut selects the first element at or below the
+  cut, never the first hit above it; Off. (F19)
+- `§P4-EXPORT` the room leaves as IfcSpace "Room <id>" with NetFloorArea = §P4-ROOM's area. (F20) · `§P4-SIGNED` the op-log verifies. (F10)
+- `§DP-COST step=` count / room / schedule cell / wall copy (recorded, never asserted; quoted only with the building and the rig).
+RED: on main before §1 the count step reads the run split at one widened gap (W-FAMILY-COUNT page P1), and there is no Room kind / Section /
+Schedule — so the chain cannot pass there.
+
+**§6c RESULT 2026-12-13 (bim-ootb `feat/p4-chain`; Clinic, phase A, headless software GL, local): 8 PASS / 1 FAIL.** §P4-COUNT railing #1922
+13 → 17 balusters at 0.1200, one row, Ctrl+Z byte-identical, Ctrl+Y back · §P4-COPYRAIL the pasted copy at 1.864 holds 15, the source untouched ·
+§P4-ROOM 44.562497 = (a − 0.25)(b − 0.25) to 1e-9, height 3 from the walls · §P4-SCHEDULE the h cell's row = the typed row `{parent, path:'height',
+value:3.3}`, top 3.3 · §P4-WALLCOPY 4 walls of the same type, one gesture · §P4-EXPORT IfcSpace "Room 1960" NetFloorArea 44.562497 · §P4-SIGNED
+verify ok (1,967 rows). **Red, not chased: §P4-SECTION** — the plan cut is set (one plane (0, 0, −1) at 1.0) and the chosen pixel's oracle ray meets
+#157 above the cut and #48 at z 0.049 below it, but the page selected #1956 (a wall of the drawn rectangle beside the building); the camera was where
+it was placed at the click (logged before / after). The same check is green on Duplex (W-SECTION-CUT S3, 7 / 0), so F19 cites W-SECTION-CUT only. Next:
+log the page's own `pickAt` hit list at that pixel beside the oracle's. **Found by this run and fixed (#3991, #3993):** the schedule panel lay over
+the toolbar's right rail (13 buttons, Schedule and Section among them); W-SCHEDULE-EDIT E7. §DP-COST (ms, this rig): count 37 · room 39 ·
+schedule cell 99. Logs: `~/.cache/author_feas/designer/family/logs/chain4_final*.log`.
 
 ### §5b RESULT 2026-12-13 — the palette BUILT (feat/palette-store)
 **W-PALETTE PART=page** (Duplex resident; real Open / Palette / Wall / panel / canvas clicks): **main `fa2b37dc`: 0 PASS / 1 FAIL / 1 INCONCLUSIVE**

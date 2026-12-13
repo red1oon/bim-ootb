@@ -39,7 +39,10 @@
  *   §FAM-EXPORT  IfcDoorType = the duplicate (the palette type has no door left: USED types only), each IfcDoor / IfcWindow OverallWidth / OverallHeight = its size
  *   §DP-SIGNED   the whole op-log verifies.  Phase A only (no offline phase in Part III).
  * EXPORT=0 skips the export + re-open (logged, not judged): Hospital's IFC is 752 MB (11.75 M vertices as triangles), so F11 is proven on Duplex.
- * usage: [PART=1|2] [BLDG=Duplex|Hospital] [PHASES=A,B] [EXPORT=0] flock <lock> timeout 2400 node modeller/tests/witness_designer_chain.js > log 2>&1
+ * PART=4 (SPEC_DESIGNER_PARITY §6c, film Part IV; default BLDG=Clinic, phase A): §P4-COUNT the railing made longer gets more balusters at its pitch (F17),
+ *   §P4-COPYRAIL its pasted copy grows by its own count (F18), §P4-ROOM Room ▸ Pick walls area (F20), §P4-SCHEDULE a cell = the typed row (F22),
+ *   §P4-WALLCOPY typed walls pasted keep their type (F21), §P4-SECTION picks respect the plan cut (F19), §P4-EXPORT IfcSpace NetFloorArea (F20), §P4-SIGNED.
+ * usage: [PART=1|2|3|4] [BLDG=Duplex|Hospital] [PHASES=A,B] [EXPORT=0] flock <lock> timeout 2400 node modeller/tests/witness_designer_chain.js > log 2>&1
  */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), cp = require('child_process');
@@ -47,7 +50,7 @@ const { runE2E } = require('./e2e_harness');
 const puppeteer = require(path.join(os.homedir(), 'bim-compiler', 'node_modules', 'puppeteer'));
 const initSqlJs = require(path.join(os.homedir(), 'bim-compiler', 'node_modules', 'sql.js'));
 const ROOT = path.join(__dirname, '..', '..'), OUT = path.join(os.homedir(), '.cache', 'author_feas', 'designer', 'chain');
-const PART = process.env.PART || '1', BLDG = process.env.BLDG || 'Duplex', PHASES = (process.env.PHASES || (PART === '3' ? 'A' : 'A,B')).split(',');
+const PART = process.env.PART || '1', BLDG = process.env.BLDG || (PART === '4' ? 'Clinic' : 'Duplex'), PHASES = (process.env.PHASES || (PART === '3' || PART === '4' ? 'A' : 'A,B')).split(',');
 const T6 = 1e-6, sleep = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(OUT, { recursive: true });
 const COST = [];
@@ -297,6 +300,134 @@ async function otherSteps(c) {
   }
 }
 
+// ═════ PART=4: the count rule + the four fruits (SPEC_DESIGNER_PARITY §6c, film Part IV) — one real-user run on the opened building ═════
+async function part4Steps(c, gx, gy) {
+  const pg = c.pg, H = chainOps(c), P = 'A4', R = {}, T4 = 1e-4;
+  await pg.evaluate(() => window.Bonsai.paramLib());
+  await pg.evaluate(() => {
+    window.__dc.run = (f) => { const m = window.__dc.mesh(f); if (!m) return null; const g = m.geometry, p = g.attributes.position.array, ix = g.index ? g.index.array : null; if (!ix) return null;
+      const nv = p.length / 3, par = new Int32Array(nv); for (let i = 0; i < nv; i++) par[i] = i; const fd = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; }, un = (a, b) => { a = fd(a); b = fd(b); if (a !== b) par[b] = a; };
+      const q = v => Math.round(v / 1e-4), at = new Map(); for (let i = 0; i < nv; i++) { const k = q(p[3 * i]) + ',' + q(p[3 * i + 1]) + ',' + q(p[3 * i + 2]); if (at.has(k)) un(at.get(k), i); else at.set(k, i); }
+      for (let t = 0; t < ix.length; t += 3) { un(ix[t], ix[t + 1]); un(ix[t], ix[t + 2]); }
+      const pcs = new Map(); for (let i = 0; i < nv; i++) { const r = fd(i); if (!pcs.has(r)) pcs.set(r, { v: 0, b: [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity] }); const Q = pcs.get(r); Q.v++; for (let k = 0; k < 3; k++) { const x = p[3 * i + k]; Q.b[2 * k] = Math.min(Q.b[2 * k], x); Q.b[2 * k + 1] = Math.max(Q.b[2 * k + 1], x); } }
+      const B = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]; for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) { B[2 * k] = Math.min(B[2 * k], p[3 * i + k]); B[2 * k + 1] = Math.max(B[2 * k + 1], p[3 * i + k]); }
+      const kw = (B[1] - B[0]) >= (B[3] - B[2]) ? 0 : 1, groups = new Map();
+      for (const Q of pcs.values()) { const key = Q.v + '|' + [0, 1, 2].map(a => q(Q.b[2 * a + 1] - Q.b[2 * a])).join(',') + '|' + [0, 1, 2].filter(a => a !== kw).map(a => q(Q.b[2 * a])).join(','); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(Q.b[2 * kw]); }
+      let best = { n: 0 }; for (const xs of groups.values()) { if (xs.length < 3) continue; xs.sort((a, b) => a - b);
+        for (let i = 0; i < xs.length - 1;) { const s = xs[i + 1] - xs[i]; let j = i + 1; while (j + 1 < xs.length && Math.abs((xs[j + 1] - xs[j]) - s) <= 1e-4) j++; if (j - i + 1 > best.n) best = { n: j - i + 1, P: s, first: xs[i], last: xs[j] }; i = j; } }
+      return { w: B[2 * kw + 1] - B[2 * kw], n: best.n, P: best.P, span: best.n ? best.last - best.first : 0, verts: nv }; };
+    window.__dc.hash = (f) => { const m = window.__dc.mesh(f); if (!m) return null; const p = m.geometry.attributes.position, u = new Uint32Array(p.array.buffer, p.array.byteOffset, p.array.length); let h = 0x811c9dc5; for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16) + ':' + p.count; };
+  });
+  // §P4-COUNT (F17): the railing by rule — the first IfcRailing insert whose mesh holds a measured run and whose w + 0.5 the app accepts
+  const pick = await pg.evaluate(async () => { const DP = window.DesignerParam, ops = DP.liveOps();
+    for (const o of ops) { const Q = o.parameters || {}; if (o.op_type !== 'GEOM_INSERT' || Q.ifc_class !== 'IfcRailing' || !Q.realGeomHash || Q.anchorOnly) continue;
+      const r = window.__dc.run(o.id); if (!r || r.n < 3) continue; const W = Math.round((r.w + 0.5) * 1e4) / 1e4, ck = await DP.checkFamily(o.id, o, 'w', W, ops); if (ck.ok) return Object.assign({ fid: o.id, W }, r); }
+    return null; });
+  if (!pick) { c.inc(P + ' COUNT', 'no railing with a run the rule accepts in ' + c.bldg); return R; }
+  const want = d => Math.floor((pick.span + d) / pick.P + T4 / pick.P) + 1, h0 = await pg.evaluate(f => window.__dc.hash(f), pick.fid);
+  const e1 = await typedP4(c, H, '#dim-param', pick.fid, 'w=' + pick.W, /^§PARAM commit |^§PARAM-REFUSE /), r1 = await pg.evaluate(f => window.__dc.run(f), pick.fid), h1 = await pg.evaluate(f => window.__dc.hash(f), pick.fid);
+  H.cost('count', e1.line);
+  await H.key('KeyZ'); const hu = await pg.evaluate(f => window.__dc.hash(f), pick.fid); await H.key('KeyY'); const hy = await pg.evaluate(f => window.__dc.hash(f), pick.fid);
+  console.log('§P4-COUNT railing #' + pick.fid + ' ' + (e1.line || '(no line)').slice(0, 220) + ' run ' + pick.n + ' → ' + (r1 && r1.n) + ' at ' + (r1 && r1.P) + ' w=' + (r1 && r1.w) + ' hashes ' + [h0, h1, hu, hy].join(' '));
+  c.assert(P + ' COUNT the railing made ' + pick.W + ' long holds ' + want(0.5) + ' balusters at the source pitch ' + pick.P.toFixed(4) + ' (was ' + pick.n + '): ONE row, Ctrl+Z byte-identical, Ctrl+Y back (F17)',
+    e1.rows.length === 1 && !!r1 && r1.n === want(0.5) && Math.abs(r1.P - pick.P) <= T4 && Math.abs(r1.w - pick.W) <= T4 && hu === h0 && hy === h1, JSON.stringify({ rows: e1.rows.length, r1, hu: hu === h0, hy: hy === h1 }));
+  // §P4-COPYRAIL (F18): Ctrl+C / Ctrl+V the counted railing + a click beside it; w= on the copy → its own count, the source untouched
+  { await H.select(pick.fid); await H.blur(); const mk = c.slog.length; await pg.keyboard.down('Control'); await pg.keyboard.press('KeyC'); await pg.keyboard.press('KeyV'); await pg.keyboard.up('Control'); await H.waitLine(/^§CLIPBOARD place /, mk, 10000);
+    const at = await pg.evaluate((f) => { const m = window.__dc.mesh(f), b = new window.THREE.Box3().setFromObject(m), cc = b.getCenter(new window.THREE.Vector3()), kw = (b.max.x - b.min.x) >= (b.max.y - b.min.y) ? 0 : 1;
+      const tg = kw === 0 ? [cc.x, cc.y + 3, b.min.z] : [cc.x + 3, cc.y, b.min.z], cam = window.A.camera, ctl = window.A.controls; cam.up.set(0, 1, 0); cam.position.set((cc.x + tg[0]) / 2, (cc.y + tg[1]) / 2, b.min.z + 14); ctl.target.set((cc.x + tg[0]) / 2, (cc.y + tg[1]) / 2, b.min.z); ctl.update(); cam.updateMatrixWorld(true);
+      const p = window.__worldToClient(tg[0], tg[1], tg[2]); return [p.x, p.y]; }, pick.fid);
+    const n0 = await pg.evaluate(() => window.__dc.len()), mp = c.slog.length; await pg.mouse.move(at[0], at[1]); await sleep(150); await pg.mouse.move(at[0] + 1, at[1]); await sleep(150); await pg.mouse.click(at[0] + 1, at[1]);
+    const pl = await H.waitLine(/^§CLIPBOARD paste /, mp, 60000); if (pl) await H.settle(mp);
+    const ins = (await pg.evaluate(n => window.__dc.rows(n), n0)).find(r => r.op_type === 'GEOM_INSERT'), C = ins ? ins.id : null;
+    const W2 = Math.round((pick.w + 0.24) * 1e4) / 1e4, e2 = C != null ? await typedP4(c, H, '#dim-param', C, 'w=' + W2, /^§PARAM commit |^§PARAM-REFUSE /) : { rows: [] };
+    const rc = C != null ? await pg.evaluate(f => window.__dc.run(f), C) : null, hs = await pg.evaluate(f => window.__dc.hash(f), pick.fid);
+    console.log('§P4-COPYRAIL ' + (pl || '(no paste)').slice(0, 160) + ' copy=#' + C + ' ' + (e2.line || '').slice(0, 120) + ' run=' + JSON.stringify(rc) + ' source ' + (hs === h1 ? 'untouched' : 'CHANGED'));
+    c.assert(P + ' COPYRAIL a pasted copy of the railing made ' + W2 + ' long holds its own ' + want(0.24) + ' balusters; the source untouched (F18)', !!rc && rc.n === want(0.24) && hs === h1, JSON.stringify({ C, rc, src: hs === h1 })); }
+  // §P4-WALLS + §P4-ROOM (F20): a typed rectangle beside the building, Room ▸ Pick walls → area (a − t)(b − t)
+  await H.toolOn('wall'); await H.setMode('rect');
+  await pg.waitForFunction(() => { const e = document.getElementById('dim-wall-type'); return e && Array.from(e.options).some(o => o.value === 'new'); }, { timeout: 30000 }).catch(() => {});
+  await pg.select('#dim-wall-type', 'new'); await sleep(150); await H.typeIn('#dim-wall-tname', 'Ext 250'); await H.typeIn('#dim-wall-layers', '0.1, 0.05, 0.1'); await H.typeIn('#dim-wall-h', '3');
+  await pg.evaluate((x, y) => window.__dc.plan(x + 4, y + 3, 22), gx, gy);
+  let n0 = await pg.evaluate(() => window.__dc.len()), m = c.slog.length;
+  await H.click(gx, gy); await H.click(gx + 8, gy + 6); const wl = await H.waitLine(/^§WALL commit |^§WALL-REFUSE /, m, 30000); if (wl && / commit /.test(wl)) await H.settle(m);
+  const walls = (await pg.evaluate(n => window.__dc.rows(n), n0)).filter(r => r.op_type === 'GEOM_WALL'); R.walls = walls.map(w => w.id);
+  await H.toolOn('slab'); await H.setKind('room'); await H.setMode('pick'); await H.typeIn('#dim-slab-t', '');
+  n0 = await pg.evaluate(() => window.__dc.len()); m = c.slog.length; await H.click(gx + 4, gy, 3);
+  const rl = await H.waitLine(/^§SLAB commit |^§SLAB-REFUSE /, m, 30000); if (rl && / commit /.test(rl)) await H.settle(m); await H.toolOff();
+  const room = (await pg.evaluate(n => window.__dc.rows(n), n0)).find(r => r.op_type === 'GEOM_SLAB'), ax = walls.flatMap(w => w.p.axis.line);
+  const A = Math.max(...ax.map(p => p[0])) - Math.min(...ax.map(p => p[0])), B = Math.max(...ax.map(p => p[1])) - Math.min(...ax.map(p => p[1])), wantA = (A - 0.25) * (B - 0.25);
+  const RG = require(path.join(ROOT, 'modeller', 'roof_geom.js')), area = room ? Math.abs(RG.area(room.p.boundary.points)) : null; R.room = room ? room.id : null; R.area = area;
+  H.cost('room', rl);
+  console.log('§P4-ROOM ' + (rl || '(no line)').slice(0, 200) + ' area=' + area + ' want (a−t)(b−t)=' + wantA);
+  c.assert(P + ' ROOM Room ▸ Pick walls on the typed rectangle → ONE IfcSpace row, area (a − t)(b − t) = ' + wantA.toFixed(4) + ' (≤1e-9) (F20)', walls.length === 4 && !!room && room.p.kind === 'room' && Math.abs(area - wantA) <= 1e-9, JSON.stringify({ walls: walls.length, area, wantA }));
+  // §P4-SCHEDULE (F22): the north wall's h cell = 3.3 writes the SAME row as typing h=3.3 on it (byte-identical parameters)
+  const north = walls.find(w => w.p.axis.line.every(q => Math.abs(q[1] - gy - 6) < 0.5));
+  if (north) {
+    const r1 = await typedP4(c, H, '#dim-param', north.id, 'h=3.3', /^§PARAM commit |^§PARAM-REFUSE /), R1 = r1.rows.find(r => r.op_type === 'GEOM_PARAM'); await H.key('KeyZ');
+    m = c.slog.length; await H.clickSel('#b-schedule'); await H.waitLine(/^§SCHEDULE rows=/, m, 30000);
+    n0 = await pg.evaluate(() => window.__dc.len()); m = c.slog.length; const sel = '#sched-panel tr[data-fid="' + north.id + '"] input[data-k="h"]';
+    if (await pg.$(sel)) { await pg.click(sel, { clickCount: 3 }); await pg.keyboard.press('Backspace'); await pg.keyboard.type('3.3'); await pg.keyboard.press('Enter'); }
+    const l2 = await H.waitLine(/^§PARAM commit |^§PARAM-REFUSE /, m, 60000); if (l2 && /commit/.test(l2)) await H.settle(m);
+    const R2 = (await pg.evaluate(n => window.__dc.rows(n), n0)).find(r => r.op_type === 'GEOM_PARAM'), top = (await pg.evaluate(f => window.__dc.box(f), north.id))[5];
+    await H.clickSel('#b-schedule'); H.cost('schedule cell', l2);
+    console.log('§P4-SCHEDULE field R1=' + JSON.stringify(R1 && R1.p) + ' cell R2=' + JSON.stringify(R2 && R2.p) + ' top=' + top);
+    c.assert(P + ' SCHEDULE the wall\'s h cell = 3.3 writes the same row as typing h=3.3 on the wall (parameters byte-identical); its top = 3.3 (F22)', !!R1 && !!R2 && JSON.stringify(R1.p) === JSON.stringify(R2.p) && Math.abs(top - 3.3) <= 1e-6, JSON.stringify({ R1: R1 && R1.p, R2: R2 && R2.p, top }));
+  } else c.inc(P + ' SCHEDULE', 'no north wall');
+  // §P4-WALLCOPY (F21): the 4 typed walls copied and pasted → 4 walls of the same type, one gesture
+  { await pg.evaluate(ids => window.Bonsai.selectMany(ids), R.walls); await sleep(300); await H.blur();
+    console.log('§P4-WALLCOPY before keys: ' + JSON.stringify(await pg.evaluate(() => ({ active: document.activeElement ? document.activeElement.tagName + '#' + document.activeElement.id : null, sel: window.Bonsai._selId, many: window.Bonsai.selectMany ? null : null, placing: window.Bonsai.clipboard.placing, tool: window.DesignerWall ? window.DesignerWall.active : null, sched: (document.getElementById('sched-panel') || {}).style ? document.getElementById('sched-panel').style.display : 'none', atSection: (() => { const b = document.getElementById('b-section'), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e ? e.tagName + '#' + e.id : null; })() }))));
+    const mk = c.slog.length; await pg.keyboard.down('Control'); await pg.keyboard.press('KeyC'); await pg.keyboard.press('KeyV'); await pg.keyboard.up('Control'); const lp = await H.waitLine(/^§CLIPBOARD place /, mk, 10000);
+    await pg.evaluate((x, y) => window.__dc.plan(x + 10, y + 3, 34), gx, gy); const an = lp ? lp.match(/anchor=([-\d.]+),([-\d.]+)/) : null;
+    n0 = await pg.evaluate(() => window.__dc.len()); const mp = c.slog.length;
+    if (an) { const p = await pg.evaluate((x, y) => window.__dc.px(x, y, 0), +an[1] + 12, +an[2]); await pg.mouse.move(p[0], p[1]); await sleep(150); await pg.mouse.move(p[0] + 1, p[1]); await sleep(150); await pg.mouse.click(p[0] + 1, p[1]); }
+    const pl = await H.waitLine(/^§CLIPBOARD paste /, mp, 60000); if (pl && /paste n=/.test(pl)) await H.settle(mp);
+    const rows = await pg.evaluate(n => window.__dc.rows(n), n0), cw = rows.filter(r => r.op_type === 'GEOM_WALL'), gids = [...new Set(rows.map(r => r.gid))];
+    H.cost('wall copy', pl);
+    console.log('§P4-WALLCOPY ' + (pl || '(no line)').slice(0, 200) + ' rows=' + JSON.stringify(rows.map(r => [r.id, r.op_type])) + ' typeRefs=' + JSON.stringify(cw.map(r => r.p.typeRef)));
+    c.assert(P + ' WALLCOPY the 4 typed walls copied and pasted = ONE gesture of 4 walls of the SAME type (F21)', cw.length === 4 && gids.length === 1 && cw.every(r => JSON.stringify(r.p.typeRef) === JSON.stringify(walls[0].p.typeRef)), JSON.stringify({ n: cw.length, gids })); }
+  // §P4-SECTION (F19): Section ▸ Plan; a click at the plan centre from above selects the first element at or below the cut, never the first hit above it
+  { const cutOn = async () => { for (let i = 0; i < 5 && (await pg.evaluate(() => window.SectionPlane ? window.SectionPlane.mode : 'off')) !== 'plan'; i++) { await H.clickSel('#b-section'); await sleep(200); } };
+    await cutOn(); const pl = await pg.evaluate(() => (window.A.renderer.clippingPlanes || []).map(p => ({ n: [p.normal.x, p.normal.y, p.normal.z], c: p.constant })));
+    const B0 = await pg.evaluate(() => { const b = new window.THREE.Box3(); for (const m of window.Bonsai.group().children) if (m.isMesh && m.visible && !m.userData.anchor) b.union(new window.THREE.Box3().setFromObject(m)); return [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z]; });
+    { const t0 = Date.now(); while (Date.now() - t0 < 45000 && await pg.evaluate(() => !!window.__flyLive)) await sleep(250); }   // a selection's zoom fly (the wall copy's) would move the camera under the click
+    const cx = (B0[0] + B0[3]) / 2, cy = (B0[1] + B0[4]) / 2; await pg.evaluate((x, y, z) => { const cam = window.A.camera, ctl = window.A.controls; cam.up.set(0, 1, 0); cam.position.set(x, y + 0.01, z); ctl.target.set(x, y, 0); ctl.update(); cam.updateMatrixWorld(true); }, cx, cy, B0[5] + 25);
+    const cut = pl[0] ? pl[0].c : NaN;
+    // the pixel by rule: the first point of a 9 × 9 grid over the building's plan whose straight-down ray meets an element above the cut AND one at or below it
+    const hitsAt = (q) => pg.evaluate((a, b) => { const cv = window.A.renderer.domElement, r = cv.getBoundingClientRect(), rc = new window.THREE.Raycaster(); rc.setFromCamera(new window.THREE.Vector2((a - r.left) / r.width * 2 - 1, -((b - r.top) / r.height) * 2 + 1), window.A.camera);
+      return rc.intersectObjects(window.Bonsai.group().children.filter(o => o.isMesh && o.visible && !o.userData.anchor && o.userData.featureId != null), false).map(h => ({ fid: h.object.userData.featureId, z: h.point.z })); }, q[0], q[1]);
+    let px = null, hits = [];
+    for (let i = 1; i < 9 && !px; i++) for (let j = 1; j < 9 && !px; j++) { const x = B0[0] + (B0[3] - B0[0]) * i / 9, y = B0[1] + (B0[4] - B0[1]) * j / 9, q = await pg.evaluate((a, b) => window.__dc.px(a, b, 0), x, y);
+      const h = await hitsAt(q); if (h.length && h[0].z > cut && h.some(k => k.z <= cut + 1e-6)) { px = q; hits = h; } }
+    if (!px) px = await pg.evaluate((x, y) => window.__dc.px(x, y, 0), cx, cy);
+    const first = hits[0], firstKept = hits.find(h => h.z <= cut + 1e-6); await pg.evaluate(() => window.Bonsai.select(null));
+    const camBefore = await pg.evaluate(() => window.A.camera.position.toArray().map(v => +v.toFixed(4)));
+    await pg.mouse.click(px[0], px[1]); await sleep(500); const selF = await pg.evaluate(() => window.Bonsai._selId), camAfter = await pg.evaluate(() => window.A.camera.position.toArray().map(v => +v.toFixed(4)));
+    console.log('§P4-SECTION camera before ' + JSON.stringify(camBefore) + ' after ' + JSON.stringify(camAfter));
+    for (let i = 0; i < 5 && (await pg.evaluate(() => window.SectionPlane ? window.SectionPlane.mode : 'off')) !== 'off'; i++) { await H.clickSel('#b-section'); await sleep(200); }
+    console.log('§P4-SECTION planes=' + JSON.stringify(pl) + ' first=' + JSON.stringify(first) + ' firstKept=' + JSON.stringify(firstKept) + ' selected=' + selF);
+    if (!first || first.z <= cut || !firstKept) c.inc(P + ' SECTION', 'no straight-down ray of the 9 × 9 plan grid meets an element above the cut with one below it');
+    else c.assert(P + ' SECTION Section ▸ Plan: one plane (0,0,−1); a click at the first plan-grid point with elements on both sides of the cut selects the first element at or below it (#' + firstKept.fid + '), not the one above (#' + first.fid + ') (F19)', pl.length === 1 && pl[0].n[2] === -1 && selF === firstKept.fid, JSON.stringify({ pl, selF })); }
+  // §P4-EXPORT: the IfcSpace with its NetFloorArea, the counted railing's body
+  if (process.env.EXPORT !== '0') {
+    const { f, bytes } = await exportIfc(pg, 'chain_A4_' + c.bldg + '.ifc'), L = new Map();
+    bytes.toString('latin1').split(/;\s*\n/).forEach(s => { const mm = /^\s*#(\d+)\s*=\s*([A-Z0-9_]+)\s*\((.*)\)\s*$/s.exec(s); if (mm) L.set(+mm[1], { t: mm[2], a: mm[3] }); });
+    const sp = [...L.values()].filter(l => l.t === 'IFCSPACE' && new RegExp("'Room " + R.room + "'").test(l.a)).length, qa = [...L.values()].filter(l => l.t === 'IFCQUANTITYAREA' && /'NetFloorArea'/.test(l.a)).map(l => +l.a.split(',')[3]);
+    console.log('§P4-EXPORT file=' + f + ' bytes=' + bytes.length + ' IfcSpace "Room ' + R.room + '"=' + sp + ' NetFloorArea=' + JSON.stringify(qa));
+    c.assert(P + ' EXPORT the room leaves as IfcSpace "Room ' + R.room + '" with NetFloorArea = ' + (R.area != null ? R.area.toFixed(4) : '?') + ' (≤1e-6) (F20)', sp === 1 && qa.some(v => Math.abs(v - R.area) <= 1e-6), JSON.stringify({ sp, qa }));
+  } else console.log('§P4-EXPORT skipped (EXPORT=0): not judged');
+  // §DP-SIGNED
+  const v = await pg.evaluate(async () => { const r = await window.Bonsai.oplog.verify(); return { ok: !!(r && (r.ok === true || r === true)), r: JSON.stringify(r).slice(0, 160), n: window.Bonsai.oplog._allGeom().length }; });
+  console.log('§P4-SIGNED ' + JSON.stringify(v)); c.assert(P + ' SIGNED the whole op-log verifies (F10)', !!v.ok, JSON.stringify(v));
+  return R;
+}
+async function typedP4(c, H, sel, fid, text, re) {
+  const pg = c.pg; await H.select(fid); const n0 = await pg.evaluate(() => window.__dc.len()), mm = c.slog.length;
+  await pg.waitForFunction(s => { const e = document.querySelector(s); return e && e.style.display !== 'none'; }, { timeout: 30000 }, sel).catch(() => {});
+  await H.typeIn(sel, ''); await pg.click(sel); await pg.keyboard.type(text); await pg.keyboard.press('Enter');
+  const l = await H.waitLine(re, mm, 60000); if (l && !/REFUSE/.test(l)) await H.settle(mm); await H.blur();
+  return { line: l, rows: await pg.evaluate(n => window.__dc.rows(n), n0) };
+}
+
 // ═════ PART=3: the family chain (SPEC_PARAMETRIC_FAMILY §0.3) ═════
 async function familySteps(c) {
   const pg = c.pg, H = chainOps(c), P = 'A3', R = {}, near = (a, b, e) => Math.abs(a - b) <= (e || 1e-4);
@@ -447,6 +578,7 @@ async function exportIfc(pg, name) {
       console.log('§DP-SETUP A bldg=' + BLDG + ' elements=' + elements + ' clear ground ' + gx + ',' + gy + ' model door=' + door);
       const c = { pg, slog: t.slog, assert: t.assert.bind(t), inc: (n, w) => { console.log('§DP INCONCLUSIVE ' + n + ' — ' + w); t.assert(n + ' INCONCLUSIVE', false, w); }, tag: 'A', bldg: BLDG, elements };
       let R, pal = null;
+      if (PART === '4') { await part4Steps(c, gx, gy); return; }   // §6c (film Part IV): the count rule + the four fruits on the opened building
       if (PART === '3') {
         pal = await addTypes(pg, t.slog, 'A3');
         if (!pal.W) { c.inc('A PART=3', 'no layered wall type in ' + BLDG); return; }
@@ -572,6 +704,6 @@ async function exportIfc(pg, name) {
     total.pass += pass; total.fail += fail;
   }
   console.log('§DP-COST-TABLE ' + JSON.stringify(COST));
-  console.log('W-DESIGNER-CHAIN (Part ' + (PART === '3' ? 'III' : PART === '2' ? 'II' : 'I') + ', ' + BLDG + '): ' + total.pass + ' PASS / ' + total.fail + ' FAIL');
+  console.log('W-DESIGNER-CHAIN (Part ' + (PART === '4' ? 'IV' : PART === '3' ? 'III' : PART === '2' ? 'II' : 'I') + ', ' + BLDG + '): ' + total.pass + ' PASS / ' + total.fail + ' FAIL');
   process.exit(total.fail ? 1 : 0);
 })().catch(e => { console.log('§DP FATAL ' + (e && e.stack || e)); process.exit(1); });
