@@ -974,6 +974,7 @@ before they exist.
 | V3 | (Part V) "A wall's top can be up to a level; it follows that level." | W-LEVELS L4–L5 |
 | V4 | (Part V) "The file carries your levels as storeys, each element in its storey." | W-LEVELS L8 |
 | V5 | (Part V) "Walls you draw against each other join: corners close, a wall drawn across another's end stops at its face, and they stay joined when you move one." | W-WALL-JOINS J1–J4 (SPEC_LEVELS_JOINS §2) |
+| V6 | (Part V) "Trim or extend two walls to a corner with one key; offset a wall by a typed distance — its doors ride, its corners follow." | W-EDIT-TOOLS E1–E3 (SPEC_LEVELS_JOINS §3) |
 
 **The film must NOT claim:**
 - curtain walls, stairs, stair railings (a railing that grows along a stair is refused, SPEC_PARAMETRIC_FAMILY §1); railings only as F17–F18 say it (amended 2026-12-13, Part IV);
@@ -995,7 +996,7 @@ before they exist.
 - a section box or several planes at once, cut faces filled (poché), or a section as a drawing (§9a is one plane, a view);
 - rooms bounded by anything but one closed drawn wall chain or a typed outline (no rooms from the opened model's walls, no bounding columns), room names / numbers / finishes;
 - a schedule of other classes, of quantities, or one that exports to a sheet (§9d lists doors, windows and drawn walls);
-- "the same as Revit / Designer" for anything not in F1–F22 or the Part V rows V1–V5.
+- "the same as Revit / Designer" for anything not in F1–F22 or the Part V rows V1–V6.
 These are listed so the narration script (FILM_NARRATION.md PLAYBOOK) is checked against them line by line.
 
 ## §6a W-DESIGNER-CHAIN PART I — the film's Part I claims in one real-user run (owner 2026-12-12: "Ok", after the film was split in two)

@@ -103,7 +103,7 @@ runE2E('W-EDIT-TOOLS-CENSUS', async (t) => {
         let fb = null; try { fb = JSON.parse(r.stdout.trim().split('\n').pop()); } catch (e) { fb = null; }
         exp = fb && b1 ? Math.max(...fb.map((v, i) => Math.abs(v - b1[i]))) : null;
       }
-      await undo();
+      if (rows.length) await undo();   // a refused tool wrote nothing: there is nothing of its to undo (an undo here would take the previous gesture)
       const h2 = await pg.evaluate(f => window.__ec.hash(f), fid);
       cell(tool, el, { judged: true, commit: ok, rows: rows.map(r => r.op_type), meshAsAsked: !!asked, exportDiff: exp, undoByteExact: h2 === h0, box0: b0 && b0.map(v => +v.toFixed(4)), box1: b1 && b1.map(v => +v.toFixed(4)) });
     }
