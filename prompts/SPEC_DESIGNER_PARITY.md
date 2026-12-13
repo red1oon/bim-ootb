@@ -1071,6 +1071,28 @@ app requests, 0 page errors. **RED on main `fa2b37dc`: 0 / 1** (no `#b-palette`)
 roof 29 · h=3.2 80 · type edit 74; offline empty model 238 · 37 · 15 · 40 · 78 · 71.
 **F7 / F2 now provable as typed:** F7 = W-PALETTE Q1–Q2 + this run's §DP-PALETTE / WALLS / EXPORT; F2 = W-PALETTE Q4 + this run's §DP-DOOR.
 
+### §6b PART II FILM DEFECTS (owner 2026-12-13: "Fix if they will show in Part II") — spec before the fixes
+**D1 — the op-log has no database right after Clear** (found by W-PALETTE / W-DESIGNER-CHAIN PART=2, 2026-12-13). Part II's script opens a NEW
+EMPTY model (Clear) after "Add types", on camera. Measured cause, read: `bonsai_oplog.js` `clear()` closes the DB and sets `this.db = null`; the
+next DB comes only from `_ensureDb()` at the next commit. Every synchronous reader in between — `_allGeom()`, `_geomOps()` (through `_rowsGet()`
+→ `_tc(db)` / `_rowsRead(db)`), `verify()` (`verifyChain(null)`), any `oplog.db.exec` — throws `Cannot read properties of null (reading 'exec')`.
+**Rule (the one owner):** `clear()` leaves an EMPTY signed op-log behind, not none: the same fresh-DB step `_ensureDb()` runs (kernel_ops table,
+edge signer, group counter 0) is factored into ONE function `_freshDb(SQL)`, called by both; `clear()` calls it when the SQL runtime is already
+loaded (it always is once a model was opened or drawn; before that `db` was never set and nothing changes). Nothing is persisted by the empty DB
+(clear() already removed both saved copies; the next commit saves as before). `§OPLOG clear → empty signed DB rows=0`.
+**Witness W-OPLOG-CLEAR** (`modeller/tests/witness_oplog_clear.js`; issue: *"after Clear the history cannot be read: every reader throws until
+the next commit"*): open Duplex (real Open), press Clear (real button), then in the page: `_allGeom()`, `_geomOps()`, `length`, `cursor`,
+`otherRev()`, `verify()`, `Bonsai.outliner.refresh()`, the history sync, `Bonsai.relations.index()`, `Bonsai.types.index()` (after paramLib) —
+each returns empty (0 rows / ok) without throwing; then one commit (a drawn wall) lands as row 1 with a valid chain, and Ctrl+Z / Ctrl+Y work.
+RED on main: the readers throw. The two witnesses' `O.db ?` guards (witness_palette.js, witness_designer_chain.js) become dead and are REMOVED, so
+those witnesses also prove the fix (decided).
+**D1 RESULT 2026-12-13 (fix/oplog-clear-empty):** W-OPLOG-CLEAR **main `9d8f21c8`: 2 PASS / 2 FAIL** (C1: `_allGeom`, `_geomOps` throw `Cannot read
+properties of null (reading 'exec')`, `verify` throws on `__kernelOpsTableCreated`; C2: the readers still throw after Ctrl+Z / Ctrl+Y) → **branch 4 / 0**
+(10 readers answer empty, keys clean, the next wall lands as row 1 with a verifying chain). Built: `_freshDb(SQL, db)` (the one fresh-DB step) in
+`bonsai_oplog.js`, called by `_ensureDb` and by `clear()` (`§OPLOG clear → empty signed DB rows=0`). The two witnesses' `O.db ?` guards are removed
+and both pass without them: W-PALETTE PART=page 11 / 0, W-DESIGNER-CHAIN PART=2 27 / 0. Re-run set: W-FOLD-INCR-PARITY 115 / 0 · 115 / 0,
+W-LINK-RIDE 8 / 0, W-LINK-ROWS 13 / 0, W-DELETE-HOST 8 / 0, W-RELOAD-FOLD 6 / 0, W-E2E-INSERT-OPENING 7 / 0, W-CLIPBOARD 6 / 0, W-BOOT-WEIGHT 22 / 0.
+
 ## §7 Order, sizes, parallel lanes
 | step | section | size | depends on | can run in parallel with |
 |---|---|---|---|---|
