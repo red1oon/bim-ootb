@@ -506,3 +506,26 @@ the Duplex 900 mm handrails, Clinic's pipe guard rails).
 26 / 0 · W-FAMILY-COUNT node 13 / 0 + page 13 / 0 · **W-FAMILY-BOM-REPLAY 13 / 0 against main's saved models (the ladder changes no old model)** ·
 W-DESIGNER-CHAIN PART=3 13 / 0, PART=4 8 / 1 (A4 SECTION, known) · W-PROPS-PANEL 6 / 2 here vs 5 / 3 on main (P4 falsifier + P6 opened .db red on both:
 pre-existing). Cache v416. **Deletion budget (app code):** +≈420 / −34 — new rules, no code superseded: the old default rule stays the DEFAULT rung.
+
+### §2.9 One engine: bay and baluster (step C; owner 2026-12-14: "the reason I bring it up is concern of fragmentation")
+The shed's "Add a bay" (DXF2BIM_FOUNDATION_LANE §D88–§D90; the rule = the building type row's `edits.bay_repeat`) is the same idea as a railing that
+counts its balusters, so it is sized by the SAME engine functions (`viewer/bom_engine/bom_strategies.js`), not by its own arithmetic:
+- **The building as a BOM** (derived per plan, nothing stored; `§DXF-BAY-BOM`): the bay set = a `REPEAT` line at the measured bay pitch (qty = the bays
+  after), provenance **CONVENTION** (stated by the type row, not measured); the full-length members / coverings / slab / roofs = `SPAN` lines; frames
+  on grid lines and hosted fillings = `FIXED` (riding, as today).
+- **Sizing:** `bay_add.js` `bayRepeat(pitch, n)` = `REPEAT({available: (n + 1)·pitch, templateSize: pitch, buffer: 0})` → the new bay's step (= the copies'
+  shift and the moved side's travel, signed by the end); `spanFactor(L, step)` = `SPAN({available: L + step}).size / L` → each full-length member's
+  GEOM_SCALE. The plan's tag carries the signed step (`shift`), which `modeller.html`'s bay gate reads (it no longer multiplies dir × pitch itself).
+- **Unchanged:** the plan's classification, the copies through the clipboard, the cascade riders, the cost (§S8 owner), the gate, one gesture.
+**Witnesses:** W-DXF-ADD-BAY B0–B10 unchanged and green (needs the private marked shed sheets through `SHED_MARKED_DIR`: never committed);
+**W-BOM-ONE-ENGINE** (`modeller/tests/witness_bom_one_engine.js`, node): E1 the railing count and the bay call the same REPEAT and SPAN (an
+instrumented counter on the one module object); E2 none of the old idioms (`Math.floor(span / R.P`, `size - ax.ext`, `c * R.P`, `(Lm + pitch) / Lm`,
+`d = dir * pitch`, `bc.dir * bc.pitch`) remains in family_flex.js, bay_add.js, dxf_import_ui.js, tools/model_session.js, modeller.html; E3 FALSIFIER: a copy
+of bay_add.js with its local stretch put back is caught by E2.
+**§2.9 RESULT 2026-12-14 (bim-ootb `feat/yl-bay-bom`, step C):** `bay_add.js` `bayRepeat` (REPEAT) + `spanFactor` (SPAN) + the plan's `bom` (`§DXF-BAY-BOM`) and the
+signed step in its tag (`shift`); `dxf_import_ui.js` loads the engine before `bay_add.js` and logs the BOM; `modeller.html`'s bay gate reads the tag's `shift`.
+**W-DXF-ADD-BAY: main 18 / 0 → branch 18 / 0** (B0–B11 unchanged: counts, boxes to 1 mm, cost B4, gate B7, rider B3r, edited-wall copy B9, Complete B10, undo B5;
+the private marked sheets read through `SHED_MARKED_DIR`, not committed); its log carries `§DXF-BAY-BOM bay … REPEAT qty=14 [CONVENTION …] | full-length members
+/ coverings SPAN qty=14 | frames + hosted fillings FIXED qty=9`, then qty=15 for the second bay. **W-BOM-ONE-ENGINE: main 1 / 2 → branch 3 / 0** (REPEAT
+from railing 1 + bay 1, SPAN from railing 3 + bay 1; no old idiom in the five files; the falsifier copy caught). **Deletion budget (add-bay path):** +28 / −9 —
+NOT net negative: the engine loader (6 lines) and the BOM record (4 lines) are new; each of the two formulas became one call.
