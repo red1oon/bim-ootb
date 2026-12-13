@@ -1211,6 +1211,13 @@ building, and a click lands on whatever is in front"*), Duplex opened:
   element above again. 0 op-log rows across the whole run.
 - **S5** no regression of selection paint: the selection tint and outline still show on a kept element (W-E2E-SELOUTLINE re-run).
 
+**§9a RESULT 2026-12-13 (bim-ootb `feat/p4-section-cut`):** `modeller/section_plane.js` (lazy, precached) + `#b-section` / `#dim-section`; `pickAt`, the
+drawing tools' `_pickFid` and the marquee skip what the plane hides. **W-SECTION-CUT main: 0 / 1** (no `#b-section`) → **branch 7 / 0** (Duplex): plan
+plane (0, 0, −1) at the floor rule's z 0 + 1.0; 115 elements wholly beyond, 44 wholly below, 37 split, 0 of the beyond marquee-selectable; plan-centre
+click selects #87 (below) not #175 (above); Section X (−1, 0, 0) at the x centre 4.4 selects #87 not #110; typed 2.5 moves it; a wall drawn while cut
+(h 3) has 12 of 24 vertices beyond; Off → no plane, the click selects #175 again; 0 rows from the section gestures. Re-run: W-E2E-SELOUTLINE 5 / 0,
+W-BOOT-WEIGHT 22 / 0. Logs: `~/.cache/author_feas/designer/family/logs/section_*.log`.
+
 ### §9b Rooms from a closed drawn wall chain — `GEOM_SLAB kind:'room'` → IfcSpace with its area
 **User-visible.** The Slab tool's kind button gains **Room** (Floor → Ceiling → Flat roof → Room). Room ▸ Pick walls ▸ click a wall of a
 closed drawn chain: the room's outline is the chain's INNER face line — the same outline "floor by pick walls" uses (§2,
