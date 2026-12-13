@@ -35,6 +35,10 @@ Builds on: SPEC_DESIGNER_PARITY.md §5 (store keyed by content hash, entry = typ
    film and the guide say exactly that, never "first" or "only".
 4. **Measured (bim-ootb main 8cf4c8911, 2026-12-13; MODELLER_MASTER §PALETTE-LIBRARY):** Add on Duplex 27 types in 68 ms; on Hospital 79 types
    in **58,022 ms**, 57 of 57 door/window types greyed `entry-no-opening`, 9 wall types `layers-absent`, 76 stored after merge, 267,288 mesh bytes.
+4b. **Add on every resident (same probe, 2026-12-13):** Duplex 196 elements → 27 types, 68 ms · Clinic 1,950 → 29, 2,242 ms (20 greyed, all its
+   doors/windows) · SampleCastle 3,290 → 132, 6,510 ms (97 `layers-absent`, 25 `entry-no-opening`) · Hospital 7,362 → 79, 58,022 ms · **Terminal
+   35,552 → REFUSED `no-types-in-model`: its patch carries no `element_type_def` section** (the #3976 generator did not cover it). The time follows
+   the model's size, not its type count (SampleCastle: most types, 6.5 s). Only Duplex's doors have authored openings.
 5. **Already extracted, not yet in the Palette** (type rows in the shipped `modeller/patches/*_ARC.db.sql`, counted 2026-12-13):
    Hospital plate 598 · column 349 · proxy 92 · furniture 12 · curtain wall 7 · Garage column 131 · Clinic member 274 · plate 102 ·
    furniture 71 · sanitary terminal 13 · electric appliance 1 · SampleCastle covering 50 · beam 31 · slab 29 · wall 26 · column 5 ·
@@ -57,7 +61,7 @@ base = the snapped wall's base (≤1e-3 m).
 
 ## §2 L1 — the shipped library v1 (pre-harvested, admitted sources only)
 
-**§2.1 Sources.** Admitted by the owner: **Terminal** (own team work), **Hospital** (common developer sample, under the §0 rule). Pending one owner
+**§2.1 Sources.** Admitted by the owner: **Terminal** (own team work), **Hospital** (common developer sample, under the §0 rule). **Terminal first needs its type section** (§0.4b: Add refuses `no-types-in-model`): generate it with the #3976 resident-patch generator, then W-PALETTE Q1g covers it. Pending one owner
 word each: Duplex, SampleHouse (their licence is not recorded in `IFC/README.md`). Every other resident: not admitted until ruled.
 **§2.2 Harvest** = the same `addModelTypes()` the user's click runs, driven offline over each admitted resident by a node/puppeteer script
 (`modeller/tools/harvest_library.js`), never a second extractor. Output: `modeller/library/palette_library.json` (generated text: entries as the store
