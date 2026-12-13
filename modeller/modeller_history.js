@@ -21,7 +21,7 @@
     'GEOM_OPENING': true, 'STR_WALK_EDIT': true, 'DISC_WALK': true, 'GEOM_DELETE': true, 'GEOM_CUT_MOVE': true, 'GEOM_CUT_RESIZE': true, 'MEP_REROUTE': true,
     'GEOM_LINK': true, 'GEOM_UNLINK': true,
     'GEOM_WALL': true, 'GEOM_SLAB': true, 'GEOM_ROOF': true, 'GEOM_PARAM': true, 'GEOM_TYPE': true, 'GEOM_TYPE_OVERRIDE': true, 'GEOM_RETYPE': true,
-    'GEOM_LEVEL': true, 'GEOM_LEVEL_SET': true };   // §LEVEL (SPEC_LEVELS_JOINS.md §1): a new level / a level edit is one node, one Ctrl+Z   // §SLAB/§ROOF (§2): a drawn floor / ceiling / roof is one node · §TYPE (SPEC_DESIGNER_PARITY.md §4): an Edit type / Change type is one node, one Ctrl+Z   // §PARAM (SPEC_DESIGNER_PARITY.md §3): a dimension changed after placing — one node, one Ctrl+Z   // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall chain is a user act — one node (a gesture group), one Ctrl+Z   // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): a link / unlink is a user act — its own node, one Ctrl+Z
+    'GEOM_LEVEL': true, 'GEOM_LEVEL_SET': true, 'GEOM_JOIN': true };   // §3 (SPEC_LEVELS_JOINS.md): a Trim/Extend to corner is one node   // §LEVEL (SPEC_LEVELS_JOINS.md §1): a new level / a level edit is one node, one Ctrl+Z   // §SLAB/§ROOF (§2): a drawn floor / ceiling / roof is one node · §TYPE (SPEC_DESIGNER_PARITY.md §4): an Edit type / Change type is one node, one Ctrl+Z   // §PARAM (SPEC_DESIGNER_PARITY.md §3): a dimension changed after placing — one node, one Ctrl+Z   // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall chain is a user act — one node (a gesture group), one Ctrl+Z   // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): a link / unlink is a user act — its own node, one Ctrl+Z
   var PROFILES = { high: { op: OP_TYPES } };
   PROFILES.all = PROFILES.high; PROFILES.doc = PROFILES.high;   // legacy aliases HistoryBar falls back to
 
@@ -43,6 +43,7 @@
     if (opType === 'GEOM_TYPE_OVERRIDE') return 'Edit type #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §TYPE
     if (opType === 'GEOM_RETYPE') return 'Change type of #' + p.parent + ' to #' + p.typeRef;   // §TYPE (a gesture of N: its first row labels the node)
     if (opType === 'GEOM_LEVEL') return 'New level ' + (p.name || '') + ' (z ' + p.z + ')';   // §LEVEL (a model storey's row comes with its first element: that labels the node)
+    if (opType === 'GEOM_JOIN') return 'Corner #' + p.a + ' / #' + p.b;   // §3 Trim/Extend to corner
     if (opType === 'GEOM_LEVEL_SET') return 'Level #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §LEVEL
     if (opType === 'GEOM_TYPE') return 'New type ' + (p.name || '');   // §TYPE (written after its first walls: alone only if ever committed by itself)
     if (opType === 'GEOM_WALL') return 'Wall' + (p.axis && p.axis.arc ? ' (arc)' : '');   // §WALL (a gesture of N walls: its first row labels the node)
@@ -114,7 +115,7 @@
     if (t === 'GEOM_OPENING' || t === 'GEOM_CUT' || t === 'GEOM_CUT_MOVE' || t === 'GEOM_CUT_RESIZE' || t === 'GEOM_LINK' || t === 'GEOM_UNLINK') return CAT.OPEN;
     if (t === 'DISC_WALK' || t === 'MEP_REROUTE') return CAT.MEP;
     if (t === 'GEOM_MOVE' || t === 'GEOM_ROTATE' || t === 'GEOM_SCALE' || t === 'GEOM_DELETE' || t === 'GEOM_PARAM' || t === 'GEOM_RETYPE') return _element(o.p).cat;
-    if (t === 'GEOM_TYPE' || t === 'GEOM_TYPE_OVERRIDE' || t === 'GEOM_LEVEL' || t === 'GEOM_LEVEL_SET') return CAT.WALL;   // §LEVEL: with the drawn elements   // §TYPE: the drawn types are wall types today (slab / roof types arrive with §2's ops)
+    if (t === 'GEOM_TYPE' || t === 'GEOM_TYPE_OVERRIDE' || t === 'GEOM_LEVEL' || t === 'GEOM_LEVEL_SET' || t === 'GEOM_JOIN') return CAT.WALL;   // §LEVEL: with the drawn elements   // §TYPE: the drawn types are wall types today (slab / roof types arrive with §2's ops)
     if (t === 'GEOM_INSERT') return o.id != null ? _element(o.id).cat : (o.sp ? CAT.GRID : CAT.INS);
     if (t === 'GEOM_WALL') return CAT.WALL;
     if (t === 'GEOM_SLAB' || t === 'GEOM_ROOF') return o.id != null ? _element(o.id).cat : CAT.GRID;   // §SLAB/§ROOF

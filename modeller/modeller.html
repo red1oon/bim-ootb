@@ -235,7 +235,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=4ab16113" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=ec84ac4c" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=13629997" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -271,7 +271,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=9cd136ba" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=6cd56540" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
@@ -1497,10 +1497,45 @@ if (dimParam) dimParam.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation();
   const fid = selectedId, text = dimParam.value;
   if (fid == null) { setStat('select an element first, then type e.g. h=3.2'); return; }
+  // §3 OFFSET (prompts/SPEC_LEVELS_JOINS.md §3 — Witness: W-EDIT-TOOLS): o=0.5 moves a straight drawn wall along its own normal — the shipped Move
+  // (commitMove: one row, its doors ride, its joins follow), with the distance typed instead of dragged
+  const om = /^\s*o(?:ffset)?\s*=\s*(\S+)\s*$/i.exec(text || '');
+  if (om) { offsetWall(fid, om[1]).then(r => { if (r && r.ok) { dimParam.value = ''; _propsPanel(); } }); return; }
   window.Bonsai.paramLib().then(DP => DP.commitTyped(fid, text, { setStat, toast, syncHistory })).then(r => {
     if (r && r.ok) { dimParam.value = ''; _propsPanel(); }
   }).catch(err => { setStat('FAIL ' + (err && err.message || err)); console.warn('§PARAM fail ' + (err && err.message || err)); });
 });
+async function offsetWall(fid, raw) {
+  const refuse = (reason, why) => { console.log('§OFFSET-REFUSE reason=' + reason + ' fid=' + fid + ' — ' + why + ' (nothing committed)'); setStat('offset refused: ' + why); toast('⛔ ' + why, 'error'); return { ok: false, reason }; };
+  const d = Number(raw); if (!isFinite(d) || Math.abs(d) < 1e-6) return refuse('value-out-of-range', 'type a distance, e.g. o=0.5 (to the wall\'s left) or o=-0.5');
+  const ops = window.Bonsai.oplog._geomOps(), o = ops.find(x => x.id === fid), P = o && o.parameters;
+  if (!o || o.op_type !== 'GEOM_WALL' || !(P.axis && P.axis.line)) return refuse('not-a-straight-wall', 'offset moves a straight drawn wall along its own normal (#' + fid + ' is not one)');
+  if (ops.some(x => (x.op_type === 'GEOM_ROTATE' || x.op_type === 'GEOM_SCALE') && x.parameters && x.parameters.parent === fid)) return refuse('rotated-wall', 'wall #' + fid + ' was rotated: its normal is not its row\'s (not done here)');
+  const L = P.axis.line, ux = L[1][0] - L[0][0], uy = L[1][1] - L[0][1], len = Math.hypot(ux, uy), dx = -uy / len * d, dy = ux / len * d;
+  console.log('§OFFSET commit fid=' + fid + ' d=' + d + ' along normal=(' + (-uy / len).toFixed(6) + ',' + (ux / len).toFixed(6) + ') → move dx=' + dx.toFixed(6) + ' dy=' + dy.toFixed(6));
+  await commitMove(dx, dy, 0);
+  return { ok: true, dx, dy };
+}
+window.__offsetWall = offsetWall;
+// §3 TRIM / EXTEND TO CORNER (prompts/SPEC_LEVELS_JOINS.md §3 — Witness: W-EDIT-TOOLS): J with two straight drawn walls selected writes ONE GEOM_JOIN {a, b}:
+// the fold joins their ends nearest the crossing of their axes as an L (wall_geom.js deriveJoins: each is trimmed or extended to the corner). One Ctrl+Z.
+async function cornerJoin() {
+  const ids = Array.from(selectedIds), O = window.Bonsai.oplog;
+  const refuse = (reason, why) => { console.log('§CORNER-REFUSE reason=' + reason + ' ids=' + ids.join(',') + ' — ' + why + ' (nothing committed)'); setStat('corner refused: ' + why); toast('⛔ ' + why, 'error'); return { ok: false, reason }; };
+  if (ids.length !== 2) return refuse('not-two-walls', 'select exactly two drawn walls (shift-click the second), then J');
+  const ops = O._geomOps(), rows = ids.map(f => ops.find(o => o.id === f));
+  if (!rows.every(o => o && o.op_type === 'GEOM_WALL')) return refuse('not-two-walls', 'both must be drawn walls');
+  if (rows.some(o => !(o.parameters.axis && o.parameters.axis.line))) return refuse('arc-wall', 'an arc wall takes no corner');
+  await window.Bonsai.wallGeom(); if (window.Bonsai._needLibs) await window.Bonsai._needLibs(ops);
+  const J = window.Bonsai.wallJoins(ops.concat([{ id: Number.MAX_SAFE_INTEGER, op_type: 'GEOM_JOIN', parameters: { a: ids[0], b: ids[1] } }]));
+  const pair = J && J.pairs.some(p => (p[0] === ids[0] && p[1] === ids[1]) || (p[0] === ids[1] && p[1] === ids[0]));
+  if (!pair) { const n = J && J.notes.filter(x => x.indexOf(ids[0]) >= 0 || x.indexOf(ids[1]) >= 0).pop(); return refuse(n && /parallel/.test(n) ? 'parallel' : 'corner-leaves-no-wall', n || 'the two walls do not make a corner'); }
+  const t0 = performance.now(), r = await O.commit({ op_type: 'GEOM_JOIN', parameters: { a: ids[0], b: ids[1] } });
+  console.log('§CORNER commit a=' + ids[0] + ' b=' + ids[1] + ' row=' + r.id + ' ms=' + Math.round(performance.now() - t0) + ' verify=' + r.verify);
+  syncHistory(); audioCue('commit'); setStat('corner #' + ids[0] + ' / #' + ids[1] + ': trimmed / extended to meet (Ctrl+Z undoes it)');
+  return { ok: true, row: r.id };
+}
+window.__cornerJoin = cornerJoin;
 function highlight(mesh) { setSelectionIds(mesh ? [mesh.userData.featureId] : [], mesh ? mesh.userData.featureId : null); }   // REPLACE-select (single)
 function toggleSelect(mesh) {                             // shift-click: add/remove the hit object
   const fid = mesh.userData.featureId; const ids = new Set(selectedIds);
@@ -3851,6 +3886,7 @@ async function commitMove(dx, dy, dz) {
   }
 }
 window.__commitMove = commitMove;   // test hook (W-SDG-GATE smoke): drive a deterministic move through the real path
+window.__commitRotate = (d) => commitRotate(d); window.__commitScale = (ax, f) => commitScale(ax, f);   // test hooks (W-EDIT-TOOLS-CENSUS / W-EDIT-TOOLS, SPEC_LEVELS_JOINS.md §3): the gizmo's rotate-ring / scale-cube commits
 
 // ── SAVE (MODELLER_SAVE_COMPLETEIT.md — Witness: W-SAVE-COMPLETEIT) ─────────────────────────────
 // "Save" = a validated snapshot promotion, CompleteIt-SHAPED (mirrors erp/ad_docfsm.js's Error/Clean plain-
@@ -4036,6 +4072,11 @@ async function commitRotate(drot) {
 async function commitScale(ax, f) {
   const ids = selectedIds.size ? Array.from(selectedIds) : (selectedId != null ? [selectedId] : []);
   if (!ids.length) return;
+  // §3 (prompts/SPEC_LEVELS_JOINS.md §3 step 0, W-EDIT-TOOLS-CENSUS): a GEOM_SCALE on a drawn wall / slab / roof is a no-op in the worker (measured: a row
+  // that changes nothing). A drawn element changes by its dimensions — refused, named, nothing written
+  { const ops = window.Bonsai.oplog._geomOps(), drawn = ids.filter(f => { const o = ops.find(x => x.id === f); return o && (o.op_type === 'GEOM_WALL' || o.op_type === 'GEOM_SLAB' || o.op_type === 'GEOM_ROOF'); });
+    if (drawn.length) { console.log('§SCALE-REFUSE reason=drawn-element ids=' + drawn.join(',') + ' — a drawn element changes by its dimensions (h= / t= in the dimension field), not by a stretch (nothing committed)');
+      setStat('scale refused: a drawn element changes by its dimensions (h= / t= in the field)'); toast('⛔ a drawn wall, slab or roof changes by its dimensions (h= / t=), not by a stretch', 'error'); clearMoveGhost(); buildMoveGizmo(); return; } }
   setStat('scaling…');
   try {
     const P = { fx: 1, fy: 1, fz: 1 }; P['f' + ax] = f;
@@ -4069,6 +4110,8 @@ window.addEventListener('keydown', (e) => {
   if ((e.key === 'm' || e.key === 'M') && !sketching && !routing && !edgePicking && !gridMoving && !inserting) {
     if (selectedId != null || moving) { e.preventDefault(); bMove.onclick(); }
   }
+  // §3 (SPEC_LEVELS_JOINS.md): J = Trim / Extend the two selected drawn walls to a corner
+  if ((e.key === 'j' || e.key === 'J') && !e.ctrlKey && !e.metaKey && !e.altKey && !sketching && !routing && !edgePicking && !gridMoving && !inserting && !moving && selectedIds.size) { e.preventDefault(); cornerJoin(); }
   // §V8 (RESUME_MODELLER_POLISH3.md §V8 — Witness: W-E2E-RSARM): T arms the rotate ring ("turn"), S arms the
   // scale cubes — Move-gizmo sub-mode arming only; R stays Insert (decided 2026-07-03). Ctrl/Meta/Alt skipped
   // so Ctrl+S stays the browser's save and no chord ever arms by accident.

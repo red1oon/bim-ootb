@@ -296,6 +296,35 @@ written to IFC stays the row's (the Body is the joined footprint).
 - **Then build only the missing ones,** each as a signed op on the existing op-log, through the shipped gizmo handles (MODELLER_MASTER
   §VISION-REVIEW R1: generalise, do not add a second handle system). Copy / paste of drawn walls is the Part IV builder's.
 
+### §3 step 0 RESULT + the build, refined 2026-12-13 (read before §3's RESULT)
+**Census — W-EDIT-TOOLS-CENSUS** (`modeller/tests/witness_edit_tools_census.js`; Duplex, a drawn wall, floor and hip roof; move / rotate / scale through the
+gizmo's own commits — `window.__commitMove`, and two test hooks added beside it, `__commitRotate` / `__commitScale`, the ring and cube commits; the
+other four looked for as page controls). One `§EDIT-CENSUS cell` line each; the table:
+| tool | wall | slab (floor) | roof |
+|---|---|---|---|
+| move (gizmo / M) | ✅ GEOM_MOVE, mesh +1 m, export Δ 3.8e-7 m, undo byte-exact | ✅ same (5.8e-7) | ✅ same (5.8e-7) |
+| rotate (ring / T, `#dim-rot`) | ✅ GEOM_ROTATE, box turned about its centre, export Δ 3.8e-7, undo byte-exact | see run 2 | see run 2 |
+| scale (cubes / S) | ❌ a GEOM_SCALE row that changes NOTHING (mesh unchanged: the worker's GEOM_SCALE is a no-op on a solid), undo fine | ❌ same | ❌ same |
+| mirror | no control (no button, no gizmo handle, no command) | no control | no control |
+| offset | no control | no control | no control |
+| split | no control | no control | no control |
+| trim / extend | no control | no control | no control |
+(run 1 drew a SQUARE floor and roof, so their rotation could not show in a box: run 2 draws 4 × 2 — `census_run2.log`.)
+**Built (each a signed op on the existing log, through what is shipped; no second handle system):**
+- **Trim / Extend to corner** — key **J** with two straight drawn walls selected (shift-click) writes ONE `GEOM_JOIN {a, b}`: §2's join derivation
+  (`deriveJoins(list, explicit)`) joins, at that row, their ends nearest the crossing of their axes as an L — each wall is extended or trimmed to the
+  corner, the joined pair stays joined when either moves. A relation row (the fold drops it; its touch set = the two walls). Refusals
+  `§CORNER-REFUSE`: `not-two-walls`, `arc-wall`, `parallel`, `corner-leaves-no-wall`.
+- **Offset** — `o=0.5` (or `offset=`) in the dimension field on a straight drawn wall: the shipped Move (`commitMove`: one row, its doors ride, its
+  joins follow) by the typed distance along the wall's own left normal. Refusals `§OFFSET-REFUSE`: `value-out-of-range`, `not-a-straight-wall`,
+  `rotated-wall` (its normal is no longer its row's: not done here).
+- **Scale on a drawn element** — refused (`§SCALE-REFUSE reason=drawn-element`, nothing written): the row it wrote changed nothing; a drawn element
+  changes by its dimensions (h= / t=).
+- **Not built (said):** mirror, split; offset as a COPY (copy / paste of drawn walls is the Part IV builder's); offset of slabs / roofs.
+**Witness W-EDIT-TOOLS** (`modeller/tests/witness_edit_tools.js`): E1 corner (one row; union = Σ = the closed L from the axes' crossing), E2 offset
+(one GEOM_MOVE along the normal; the corner follows), E3 two Ctrl+Z byte-exact, E1b trim (a wall past the other is cut back), E1c refusals, E4 scale
+refused, E5 IfcOpenShell volumes = screen; parity with a cold replay after each step.
+
 ## §4 Order
 | step | section | depends on |
 |---|---|---|

@@ -196,7 +196,9 @@
   // is BROKEN: both ends butt, named in notes. Caps are returned in each wall's row frame (final translation removed). An end whose derived cap
   // equals what the row's stored join gives (≤1e-9) is left to the stored join, so an unmoved drawn chain folds byte-for-byte as before.
   // → {byId: {id: {start: cap|null, end: cap|null}}, pairs: [[a, b, 'L'|'T']], notes: [string], stats}
-  function deriveJoins(list) {
+  // explicit = [{at, a, b}] (§3 Trim/Extend to corner, GEOM_JOIN rows): at that place in the log, the ends of a and b nearest the crossing of their
+  // axes (as they stood then) are joined as an L — replacing what those two ends had. Applied after the drawn topology, in op order.
+  function deriveJoins(list, explicit) {
     var EPS = 1e-9, W = [], byId = {}, pairs = [], notes = [];
     (list || []).forEach(function (w) { var P = par(w.P), ax = P.axis && P.axis.line; if (!w.skip && ax && +P.thickness > 0) W.push({ id: w.id, at: w.at, P: P, ax: ax, t: +P.thickness, moves: w.moves || [] }); });
     W.sort(function (a, b) { return a.at - b.at; });
@@ -249,6 +251,17 @@
         }
       }
     }
+    // §3 Trim/Extend to corner: the explicit L joins, in op order
+    var Wid = {}; W.forEach(function (w) { Wid[String(w.id)] = w; });
+    var unjoin = function (id, e) { var k0 = id + ':' + e, J0 = joinOf[k0]; if (!J0) return; delete joinOf[k0]; delete takenL[k0]; if (J0.kind === 'L') { delete joinOf[J0.other + ':' + J0.oe]; delete takenL[J0.other + ':' + J0.oe]; } };
+    (explicit || []).slice().sort(function (p, q) { return p.at - q.at; }).forEach(function (x) {
+      var A = Wid[String(x.a)], B = Wid[String(x.b)]; if (!A || !B || A === B) { notes.push('corner ' + x.a + '/' + x.b + ' names a wall that takes no join'); return; }
+      var a = axis(A, pos(A, x.at)), b = axis(B, pos(B, x.at)), X = meet(a, b); if (!X) { notes.push('corner ' + x.a + '/' + x.b + ' parallel'); return; }
+      var e = dist(a[0], X) <= dist(a[1], X) ? 0 : 1, f = dist(b[0], X) <= dist(b[1], X) ? 0 : 1;
+      unjoin(A.id, e); unjoin(B.id, f);
+      joinOf[A.id + ':' + e] = { kind: 'L', other: B.id, oe: f, d: 0, explicit: true }; joinOf[B.id + ':' + f] = { kind: 'L', other: A.id, oe: e, mirror: true };
+      takenL[A.id + ':' + e] = 1; takenL[B.id + ':' + f] = 1;
+    });
     // ── geometry, final positions ──
     var W2 = {}; W.forEach(function (w) { W2[w.id] = w; });
     var fin = {}; W.forEach(function (w) { fin[w.id] = pos(w, Infinity); });
