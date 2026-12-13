@@ -211,3 +211,77 @@ no outline; the click's status line "· type "Wide door": 1 other member highlig
 right after the type edit the other door of the type is lit). Found on the way: a status line written by the repaint was overwritten by the click's own
 message → the click now owns the line. Re-run (selection paint changed): W-E2E-SELOUTLINE 5/0 · W-E2E-SEL-TINT-REFOLD 9/0 · W-FAMILY-FLEX page 24/0 ·
 W-PARAM-EDIT 38/0 · W-TYPE-EDIT 60/0 · W-BOOT-WEIGHT 22/0 · W-FOLD-INCR-PARITY Duplex 115/0 · W-DESIGNER-CHAIN PART=2 27/0.
+
+## §1 The COUNT rule kind — a part whose pieces multiply as it grows (Part IV, owner 2026-12-13: railing first, count from the pitch)
+**Owner, decided 2026-12-13:** the railing first; `w=` stretches the rails by the §0 rule and re-derives the count = the pieces that fit at the
+SOURCE pitch, end gaps as measured; new pieces are COPIES of the source piece, never invented geometry; class-blind like §0. "Fixed number,
+pitch stretched" is a later switch, not this work. Handoff: BIMCompiler `prompts/MODELLER_MASTER.md` §PART-IV HANDOFF.
+
+**Measured first (2026-12-13, this branch; probes over the shipped extracted DBs, `buildings/<B>_extracted.db`):**
+- **The Duplex "1100mm Guard Rail" is a STAIR rail, not a straight one.** Its 57 balusters are TWO runs: 29 (0.025 × 0.025 × 1.016) that step
+  (0, 0.125, **0.0969**) — up the stair — and 28 (… × 1.06) that step (0, 0.125, 0) — the level landing run; its rail is ONE connected piece
+  holding both a sloped handrail (y −2.139 → 1.62, z −1.80 → 1.10) and a level top rail (y −1.859 → 1.666). The handoff's "57 at one pitch"
+  merged the two (the census grouped by shape, not by line). Stretching that part along y would re-slope the handrail: the §0 prismatic check
+  refuses it (`family-oblique-band`), with or without a count rule. Both Duplex guard rails (2 instances, 2 meshes) are this shape.
+- **A level guard rail exists among the public residents: Clinic "Railing:1100mm Guard Rail:419500"** (mesh `568e0565501c07fa`, yaw 0,
+  in `modeller/Clinic_ARC.db`): one level top rail 1.624 m + 15 balusters 0.0196 × 0.0198 × 1.06 — 13 of them a run at **0.120 m** (12 equal
+  steps) and one more at each end off the pitch (0.0515 and 0.1075 away: end posts). This is the spike's case.
+- Census of the rule as written below (every distinct mesh): **Duplex 835 meshes, 6 hold runs** (4 guard rails / sofas — every one already
+  refused on that axis by §0, so no accepted plan changes); **Clinic 9,230 meshes, 43 hold runs; exactly ONE accepted plan changes: the
+  level guard rail's `w`** (s 0.0548 → 0.0228, the gap now through the rail once the balusters are set aside). Doors, windows and furniture:
+  no accepted plan changes, so §0's claims stand.
+- ⛔ **Owner (film, not code):** Part IV's railing on screen is Clinic's level guard rail (proved by the rule) — Duplex has no level railing.
+  A stair rail that grows ALONG ITS SLOPE (more treads' worth of balusters, the handrail extended on its own line) is a different rule
+  (the pitch is a 3-D vector; the rest must move along that vector, not along y): not built. Say which the film wants; the spike proceeds on Clinic.
+
+**The rule (one owner: `modeller/family_flex.js`, class-blind; never reads a class or a name):**
+1. **Pieces.** The local mesh splits into connected pieces: vertices at one welded position (1e-4 m) are one; a triangle joins its corners.
+2. **Run.** On an axis k: ≥ 3 pieces that are exact translated copies of one another (every vertex, from its own min corner, equal at 1e-4),
+   on ONE LINE (their min corners equal on the two other axes) at ONE PITCH P along k (consecutive steps equal ≤ 1e-4). Runs are found on `w`
+   first, then on `h` among the pieces left. A sloped run (its step has a second component) is NOT a run along any axis: it stays in the rest.
+3. **Bounded.** A run counts only when the REST of the part (every piece not in a counted run) spans it on its axis (rest min ≤ first piece's
+   min, rest max ≥ last piece's max): the rest then defines the overall size, so the typed size is the new overall size. An unbounded run
+   stays in the rest (logged in `analyse().dropped`), and the §0 rule judges it like any other piece.
+4. **The rest stretches by §0**, judged on the rest only: its planes, its vertex-free gap through the centre, its prismatic check. The run's
+   pieces are set aside on THAT axis only (on the other axis they are mapped like any vertex, e.g. `h=` makes balusters taller by §0).
+5. **The count.** With the §0 map f of the new size: the run is laid again from f(first piece's min) at the source pitch P, as many copies
+   of its FIRST piece as fit before f(last piece's min): n' = ⌊(f(last) − f(first)) / P⌋ + 1. So the start gap is kept as measured and
+   the end gap = measured + a remainder < P (Revit's "justify: beginning"). The rest's end pieces (posts) ride their side as in §0.
+   The part keeps its type and everything else; only vertex and triangle counts change (by (n' − n) × the piece's).
+6. **Refusals** (`§PARAM-REFUSE`, 0 rows): everything §0 refuses, plus `family-count-too-small` — a size whose run would keep fewer than 2
+   pieces (a span below one pitch); the message names the least size (ext − span + P).
+**Op design — none new.** `GEOM_PARAM {parent, path: 'w'|'h', value, mesh: {k, ext, s, count: [{n, P}]}}` — the §0.1 row, carrying the run it
+was made against. Ctrl+Z = one row. Types (§0.2) carry it unchanged (component types are doors / windows today; a railing is untyped).
+**Fold:** `bonsai_library.foldInsert` takes `flex()`'s own `indices` when it returns them (the topology changed), logs
+`§FAMILY-COUNT fold fid= w n N→N' pitch= verts=`. **IFC:** the flexed insert leaves as its folded mesh (triangles), as §0.1.
+**Placeable (P7 of SPEC_PALETTE_LIBRARY is "a new parametric tool each, L"; the smaller route wins):** Copy / Paste of the model's own railing
+(`clipboard.js` copies GEOM_INSERT rows and their GEOM_PARAM rows already) — the pasted copy takes `w=` by the same rule. Nothing new built.
+
+**Witness W-FAMILY-COUNT** (issue: *"a railing made longer stretches the gap between two balusters instead of adding balusters: the §0 rule has
+no notion of repeated pieces"*).
+Node part `modeller/tests/witness_family_count.js` (the residents' own railing meshes; `FF_PATH=<file>` runs it against another family_flex.js,
+e.g. main's, for the RED):
+- **C1** Clinic level rail, w = ext + 0.5: the baluster run holds ⌊(span + 0.5)/P⌋ + 1 = 17 pieces (re-analysed off the result); and
+  w = ext − 0.3 → 10; w = ext → the input unchanged (byte-identical, no new indices).
+- **C2** every piece of the new run is an exact copy of the source's first baluster (shape string equal); the end posts' shape unchanged.
+- **C3** pitch kept: every step of the new run = P (≤ 1e-4); start gap (run first − part min) as measured (≤ 1e-4); end gap (part max − run
+  last max) ≥ measured and < measured + P.
+- **C4** the rest stretched by §0: overall w = typed (≤ 1e-5); the rest's kept bands (planes before / beyond s, from their own outer face)
+  unchanged ≤ 1e-4; h and d extents unchanged.
+- **C6** w below the least size → `family-count-too-small` (names the least size); the least size itself is accepted with n' = 2.
+- **C7** the Duplex guard rail (a stair rail) is refused on w, `family-oblique-band`, naming its crossing faces; never a distorted rail.
+- **C8 class-blind on h**: the first Clinic mesh whose h holds an accepted run (a rule pick) grows by count on h too (n' as C1's formula).
+- **CENSUS** `§FAMILY-COUNT-CENSUS` per building: meshes, meshes with runs, runs per axis, accepted / refused (logged, not judged).
+- RED: with main's family_flex.js (`FF_PATH`), C1 reads 13 balusters at w + 0.5 (one gap widened by 0.5) → FAIL.
+Page part `modeller/tests/witness_family_count_page.js` (real Open Clinic, `Bonsai.select`, typed `w=` + Enter, Ctrl+Z / Ctrl+Y, Ctrl+C /
+Ctrl+V + a click, export):
+- **P1** the railing (the first IfcRailing insert whose w plan holds a run the app's own `checkFamily` accepts: a rule pick) w = ext + 0.5 →
+  ONE GEOM_PARAM; the scene mesh's run (FamilyFlex.analyse of its WORLD positions, local axes = world at yaw 0) holds 17 pieces at P; overall
+  length = typed; `§FAMILY commit … count=13→17`. RED on main: 13 pieces (the §0 stretch accepts and widens one gap).
+- **P2** Ctrl+Z → the mesh byte-identical to before (position hash + vertex count); Ctrl+Y → identical to after.
+- **P3** `w=0.2` refused `family-count-too-small`, 0 rows.
+- **P4** Copy / Paste: Ctrl+C on the railing, Ctrl+V, a click 3 m away → ONE paste gesture; the copy carries the GEOM_PARAM row (17
+  pieces); `w=` on the COPY (ext + 0.24) → its run 15 pieces, the source untouched (hash).
+- **P5** export IFC: the railing's IfcRailing body (IfcTriangulatedFaceSet) holds the folded mesh's vertex count (n' pieces).
+- **PAR** incremental scene = a cold replay after each committing step.
+- cost: `§FAMILY commit ms=`, `§FAMILY-ANALYSE` ms for the railing.
