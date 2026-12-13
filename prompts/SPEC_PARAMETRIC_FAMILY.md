@@ -350,3 +350,20 @@ door), a window flexed on w and h, a furniture piece flexed, a door TYPE edited 
 its pasted copy at 15; each re-opened in a fresh page and its snapshot (per fid: vertex count + position hash), `§FAMILY-COUNT` counts, one Ctrl+Z /
 Ctrl+Y snapshot, `verify`, and the IFC export (OverallWidth / OverallHeight per door / window, vertex count per body) stored as the BASELINE.
 `PHASE=replay` (this build) re-opens the SAME files and must equal the baseline in every field. Run on main first (replay of main = baseline: RED-free).
+**§2.0 RESULT 2026-12-14 (bim-ootb `feat/yl-family-bom`, step A):** `family_flex.js` `bomOf` / `bomLine`, sizing through `SPAN` (`spanGrowth`) and `REPEAT`
+(`repeatRun`); `Bonsai.paramLib()` loads `viewer/bom_engine/bom_strategies.js` lazily before `family_flex.js` (a lazy site of bonsai_kernel.js listed in
+modules.json, precached; `gen_manifest --check` PASS with no DEPS_REVIEW_STALE line: the new load is a lazy site, not an `importScripts` / `import` edge);
+`§FAMILY-BOM` from the fold and the commit; `W-DESIGNER-CHAIN SAVE_OPLOG=<dir>` saves the chain's model (test-only). Cache v415.
+**W-FAMILY-BOM (node): main 0 / 2 / 2 INCONCLUSIVE** (no `bomOf`; the old arithmetic present) **→ branch 4 / 0**: Σ qty = pieces on 165 of 165 Duplex / Clinic
+families; Clinic's rail at w + 0.5 = a REPEAT line qty 17 (`§FAMILY-BOM … w:REPEAT h:SPAN qty=17 | … w:FIXED h:SPAN qty=2 | … w:SPAN h:FIXED qty=1`);
+**B2 byte-for-byte = main on 636 flexes** (positions, indices, counts, refusals: 0 differ); B3 no own arithmetic, SPAN + REPEAT named.
+**W-FAMILY-BOM-REPLAY (page), models saved on untouched main by W-DESIGNER-CHAIN PART=3 (13 / 0) and PART=4 (8 / 1, the known A4 SECTION red):**
+record on main 4 / 0, **replay on main 13 / 0 (the baseline is RED-free), replay on this build 13 / 0** — p3_furniture (196 fids), p3_family (7 fids: the
+flexed palette doors, the duplicated type, the window), p4_railing (1,960 fids; counts `fid=1922 w n 13→17`, `fid=1952 w n 13→15`): every fid's mesh hash,
+the counts, the Ctrl+Z and Ctrl+Y scenes, `verify=true` and the IFC export (Overall sizes, point lists, the file's normalised hash) identical. The only
+intended difference: none (no IFC place for a piece count). **Found, not chased:** on p4_railing ONE Ctrl+Y after ONE Ctrl+Z does not return the
+opened scene on main either (fids 1963–1966 differ: the last gesture's rows), recorded in both baselines.
+**Re-run (this build):** W-FAMILY-FLEX node 30 / 0 + page 24 / 0 · W-FAMILY-TYPE 26 / 0 · W-FAMILY-COUNT node 13 / 0 + page 13 / 0 · W-DESIGNER-CHAIN PART=3
+13 / 0, PART=4 8 / 1 (A4 SECTION, known). **Deletion budget (app code):** family_flex.js +48 / −8, bonsai_kernel.js +5 / −3, bonsai_library.js +1, designer_param.js +4
+(the BOM extraction is the new part; every stretch / count line it replaced is gone). Logs: `~/.cache/author_feas/designer/yellow/logs/family_bom_*`,
+`bomreplay_*`, `A_*`.

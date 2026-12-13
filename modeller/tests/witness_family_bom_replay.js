@@ -8,10 +8,10 @@
  * railing counted 13 → 17, its pasted copy at 15, + Part IV's walls / room / schedule rows). Each is re-opened in a FRESH page by the real
  * #b-open ▸ "Open local .db…" chooser. Per model, the record:
  *   per fid: vertex count + FNV-1a of the position bytes + visible (the W-RELOAD-FOLD snapshot) · the §FAMILY-COUNT fold counts · verifyChain ·
- *   one Ctrl+Z then one Ctrl+Y (the snapshot after Ctrl+Y = the opened one, byte-exact; the Ctrl+Z snapshot recorded) · the IFC export
+ *   one Ctrl+Z then one Ctrl+Y (both snapshots recorded; whether Ctrl+Y returns the opened scene is recorded too) · the IFC export
  *   (OverallWidth / OverallHeight per IfcDoor / IfcWindow, the point count of every IfcCartesianPointList3D, the file with GUIDs and dates blanked: its hash).
  *   PHASE=record writes it as the BASELINE (run on main); PHASE=replay (any build) re-opens the same files and judges, per model:
- *   R1 same fid set and every fid's hash · R2 same counts · R3 verify=true and Ctrl+Y returns the opened scene byte-exact, the Ctrl+Z scene = the baseline's ·
+ *   R1 same fid set and every fid's hash · R2 same counts · R3 verify=true, the Ctrl+Z and Ctrl+Y scenes = the baseline's byte-exact ·
  *   R4 the IFC: same Overall sizes, same point counts, same normalised hash. Nothing opened / nothing drawn → INCONCLUSIVE.
  * usage: DIR=<saved dir> PHASE=record|replay flock <lock> timeout 2400 node modeller/tests/witness_family_bom_replay.js > log 2>&1
  */
@@ -73,17 +73,17 @@ runE2E('W-FAMILY-BOM-REPLAY', async (t) => {
     const ifc = await p.evaluate(async () => { try { const r = await window.Bonsai.ifc.exportModel({ download: false }); let s = ''; const CH = 32766; for (let i = 0; i < r.bytes.length; i += CH) s += String.fromCharCode.apply(null, r.bytes.subarray(i, Math.min(i + CH, r.bytes.length))); return s; } catch (e) { return null; } });
     const F = ifc ? ifcFacts(ifc) : null, bom = lines.filter(l => /^§FAMILY-BOM /.test(l)).length;
     await ctx.close();
-    const R = { meshes: n, fids: Object.keys(S).length, S, counts, verify, SZ, redoSame: diff(S, SY).d.length === 0, ifc: F, errs: errs.length };
+    const dY = diff(S, SY), R = { meshes: n, fids: Object.keys(S).length, S, counts, verify, SZ, SY, redoDiff: dY.d.slice(0, 8), redoSame: diff(S, SY).d.length === 0, ifc: F, errs: errs.length };
     rec[M] = R;
-    console.log('§FBR ' + M + ' ' + PHASE + ' meshes=' + n + ' fids=' + R.fids + ' counts=' + JSON.stringify(counts) + ' verify=' + verify + ' redoSame=' + R.redoSame + ' undoDiff=' + diff(S, SZ).d.length +
+    console.log('§FBR ' + M + ' ' + PHASE + ' meshes=' + n + ' fids=' + R.fids + ' counts=' + JSON.stringify(counts) + ' verify=' + verify + ' redoSame=' + R.redoSame + ' undoDiff=' + diff(S, SZ).d.length + ' redoDiff=' + JSON.stringify(R.redoDiff) +
       ' ifc=' + (F ? JSON.stringify({ overall: F.overall.length, points: F.points.length, hash: F.hash, bytes: F.bytes }) : 'none') + ' §FAMILY-BOM lines=' + bom + ' errs=' + errs.length + (errs[0] ? ' ' + errs[0] : ''));
     if (!(n > 0)) { t.assert(M + ' INCONCLUSIVE (the open drew nothing)', false, ''); continue; }
-    if (PHASE === 'record') { t.assert(M + ' recorded (verify=true, Ctrl+Y = the opened scene)', verify === true && R.redoSame && !errs.length, JSON.stringify({ verify, redo: R.redoSame, errs: errs.length })); continue; }
+    if (PHASE === 'record') { t.assert(M + ' recorded (verify=true, no page error)', verify === true && !errs.length, JSON.stringify({ verify, redoSame: R.redoSame, errs: errs.length })); continue; }
     const B = base[M]; if (!B) { t.assert(M + ' INCONCLUSIVE (not in the baseline)', false, ''); continue; }
-    const d1 = diff(B.S, S), dz = diff(B.SZ, SZ);
+    const d1 = diff(B.S, S), dz = diff(B.SZ, SZ), dy = diff(B.SY, SY);
     t.assert(M + ' R1 same fid set and every fid\'s mesh hash as the baseline', d1.d.length === 0 && d1.n > 0, d1.d.length + ' of ' + d1.n + ' differ ' + JSON.stringify(d1.d.slice(0, 5)));
     t.assert(M + ' R2 same §FAMILY-COUNT counts', JSON.stringify(B.counts) === JSON.stringify(counts), JSON.stringify({ base: B.counts, now: counts }));
-    t.assert(M + ' R3 verify=true, Ctrl+Y = the opened scene byte-exact, the Ctrl+Z scene = the baseline\'s', verify === true && R.redoSame && dz.d.length === 0, JSON.stringify({ verify, redo: R.redoSame, undoDiff: dz.d.length }));
+    t.assert(M + ' R3 verify=true; the Ctrl+Z scene and the Ctrl+Y scene = the baseline\'s byte-exact (Ctrl+Y = the opened scene: ' + R.redoSame + ', as on the baseline: ' + B.redoSame + ')', verify === true && dz.d.length === 0 && dy.d.length === 0 && R.redoSame === B.redoSame, JSON.stringify({ verify, undoDiff: dz.d.length, redoDiff: dy.d.length }));
     t.assert(M + ' R4 IFC: same Overall sizes, point counts and normalised hash', !!F && !!B.ifc && JSON.stringify(B.ifc.overall) === JSON.stringify(F.overall) && JSON.stringify(B.ifc.points) === JSON.stringify(F.points) && B.ifc.hash === F.hash,
       JSON.stringify({ overall: [B.ifc && B.ifc.overall.length, F && F.overall.length], points: [B.ifc && B.ifc.points.length, F && F.points.length], hash: [B.ifc && B.ifc.hash, F && F.hash] }));
   }

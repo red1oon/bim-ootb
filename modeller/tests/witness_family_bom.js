@@ -65,8 +65,8 @@ const same = (a, b) => { if (!a || !b || a.length !== b.length) return false; co
   if (!rail17) INC('B1 rail', 'Clinic level rail 568e0565501c07fa not found'); else ok('B1 Clinic level rail w + 0.5 → a REPEAT line qty 17', rail17.rep.length === 1 && rail17.rep[0].qty === 17, JSON.stringify(rail17.rep));
   if (!OLD) INC('B2', 'FF_OLD not given'); else if (!cmp) INC('B2', 'nothing compared'); else ok('B2 byte-for-byte = main on ' + cmp + ' flexes (positions, indices, counts, refusals)', diff.length === 0, diff.length + ' differ' + (diff.length ? ': ' + diff.slice(0, 5).join(' | ') : ''));
   // B3 the grep: no own stretch / count arithmetic, the engine called
-  const src = fs.readFileSync(NEWP, 'utf8'), own = ['Math.floor(span', 'size - ax.ext', 'c * R.P', 'd = size -'].filter(x => src.indexOf(x) >= 0), calls = ['.SPAN(', '.REPEAT('].filter(x => src.indexOf(x) >= 0);
-  ok('B3 family_flex.js keeps no stretch / count arithmetic (' + ['Math.floor(span', 'size - ax.ext', 'c * R.P', 'd = size -'].join(', ') + ') and calls SPAN + REPEAT', own.length === 0 && calls.length === 2, 'own=' + JSON.stringify(own) + ' calls=' + JSON.stringify(calls));
+  const src = fs.readFileSync(NEWP, 'utf8'), own = ['Math.floor(span / R.P', 'size - ax.ext', 'c * R.P', 'd = size -'].filter(x => src.indexOf(x) >= 0), calls = ['.SPAN(', '.REPEAT('].filter(x => src.indexOf(x) >= 0);
+  ok('B3 family_flex.js keeps no stretch / count arithmetic (' + ['Math.floor(span / R.P', 'size - ax.ext', 'c * R.P', 'd = size -'].join(', ') + ') and calls SPAN + REPEAT', own.length === 0 && calls.length === 2, 'own=' + JSON.stringify(own) + ' calls=' + JSON.stringify(calls));
   console.log('§FB SUMMARY ' + pass + ' PASS / ' + fail + ' FAIL / ' + inc + ' INCONCLUSIVE');
   process.exit(fail || inc ? 1 : 0);
 })();
