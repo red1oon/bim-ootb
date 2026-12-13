@@ -30,7 +30,8 @@ const GROUPS = {
   // §SLAB/§ROOF (§2, §5 "WallGeom, RoofGeom … one lazy module"): roof_geom.js comes with wall_geom.js; the Slab / Roof tools are the same module
   // + §PARAM (SPEC_DESIGNER_PARITY.md §3): designer_param.js, the dimension edit, on the first edit
   // + §PALETTE (SPEC_DESIGNER_PARITY.md §5): designer_palette.js, the palette store + panel, comes with the Wall tool (its type list shows the palette's wall types)
-  designer: { files: ['modeller/designer_wall.js', 'modeller/wall_geom.js', 'modeller/roof_geom.js', 'modeller/designer_param.js', 'modeller/designer_palette.js'] },
+  // + §LEVEL (SPEC_LEVELS_JOINS.md §1.3): level_geom.js comes in the same promise as wall_geom.js / roof_geom.js
+  designer: { files: ['modeller/designer_wall.js', 'modeller/wall_geom.js', 'modeller/roof_geom.js', 'modeller/level_geom.js', 'modeller/designer_param.js', 'modeller/designer_palette.js'] },
 };
 const want = (process.env.BW_GROUPS || Object.keys(GROUPS).join(',')).split(',').filter(g => GROUPS[g]);
 const BLDG = process.env.BLDG || 'Duplex';

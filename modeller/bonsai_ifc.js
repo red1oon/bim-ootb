@@ -114,7 +114,7 @@
       // §TYPE (SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT T4): a typed element is written from the same effective parameters (its type's values),
       // and its type leaves as one IfcWallType (+ layer set) per USED type, related to its instances by one IfcRelDefinesByType (written after the products)
       let _types = null;
-      if (ops.some(o => o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE')) {
+      if (ops.some(o => o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE' || o.op_type === 'GEOM_LEVEL_SET')) {   // §LEVEL: a wall up to a level is written at its effective height
         const DP = await window.Bonsai.paramLib(), n0 = ops.length, all = ops, I = DP.index(all);
         if (I.typed) _types = { DP, ops: all, I };
         ops = DP.resolveAll(ops); console.log(TAG + ' §PARAM export rows=' + (n0 - ops.length) + ' (written from the effective parameters; type rows ' + I.typeRows + ', typed elements ' + I.typed + ')');
@@ -174,8 +174,18 @@
       const storeys = new Map();                      // storey name -> { e, elev, products: [] }
       const buildingProducts = [];
       let _curOp = null;
+      // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1.6 — Witness: W-LEVELS L8): one IfcBuildingStorey per GEOM_LEVEL row (a level the user or the model
+      // declared; an unused model storey is not one): Name = its effective name, placement z = its effective z, Elevation = the stated elevation
+      // moved by the user's edits (level_geom.js, the one owner). A row that records a level is contained in that storey; others as before.
+      const LGm = window.LevelGeom, _lvT = LGm && ops.some(o => o.op_type === 'GEOM_LEVEL') ? LGm.timeline(ops) : null, _lvStat = { contained: 0, by: {} };
+      if (_lvT) LGm.levels(ops).forEach(L => {
+        const e = api.CreateIfcEntity(mID, T.IFCBUILDINGSTOREY, spatialGid(10 + storeys.size), null, label(L.name), null, null,
+          localPl(bldPl, +L.z), null, null, enumOf('IfcElementCompositionEnum', 'ELEMENT'), len(+L.elevation));
+        api.WriteLine(mID, e); storeys.set('§L:' + L.key, { e, elev: +L.z, products: [], level: L });
+      });
       const storeyFor = (op) => {
         const P = op && op.parameters;
+        if (_lvT && P && P.level != null && storeys.has('§L:' + P.level)) { const st = storeys.get('§L:' + P.level); _lvStat.contained++; _lvStat.by[st.level.name] = (_lvStat.by[st.level.name] || 0) + 1; return st; }
         if (!P || P.storey == null || P.storey_elev == null || !isFinite(+P.storey_elev)) return null;
         if (!storeys.has(P.storey)) {
           const e = api.CreateIfcEntity(mID, T.IFCBUILDINGSTOREY, spatialGid(10 + storeys.size), null, label(String(P.storey)), null, null,
@@ -632,6 +642,7 @@
       if (buildingProducts.length) rel(T.IFCRELCONTAINEDINSPATIALSTRUCTURE, buildingProducts, building);
       Object.keys(matProducts).sort().forEach(name => { const mat = api.CreateIfcEntity(mID, T.IFCMATERIAL, label(name), null, null); api.WriteLine(mID, mat); rel(T.IFCRELASSOCIATESMATERIAL, matProducts[name], mat); });
       if (Object.keys(matProducts).length) console.log(TAG + ' §IFC-MATERIAL ' + JSON.stringify(Object.keys(matProducts).sort().map(n => [n, matProducts[n].length])));
+      if (_lvT) console.log(TAG + ' §LEVEL-IFC storeys=' + LGm.levels(ops).length + ' contained=' + _lvStat.contained + ' byLevel=' + JSON.stringify(_lvStat.by) + ' ' + JSON.stringify(LGm.levels(ops).map(L => [L.name, L.z, L.elevation])));
       console.log(TAG + ' §IFC-SPATIAL storeys=' + stList.length + ' ' + JSON.stringify(stList.map(s => [s.e.Name && s.e.Name.value, s.elev, s.products.length])) +
         ' inBuilding=' + buildingProducts.length + ' contexts=1');
       let bytes = window.Dxf2Ifc ? window.Dxf2Ifc.fixHeader(api.SaveModel(mID)) : api.SaveModel(mID);

@@ -597,6 +597,8 @@
     var piv = R([fc[0] - spl.x, fc[1] - spl.y]);
     P.placement = { x: nc[0] - piv[0], y: nc[1] - piv[1], z: spl.z + (nc[2] - fc[2]), rot: ((spl.rot || 0) + rot) % 360 };
     delete P.slideHost; P.provenance = from.palette ? 'palette:' + from.palette : 'copy-of:' + sf;
+    // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1.2): the copy stands on its HOST wall's level (read from the host row, never the active level); none otherwise
+    delete P.level; if (dw && dw.P && dw.P.level != null) P.level = dw.P.level;
     var ins = { op_type: 'GEOM_INSERT', parameters: P };
     var cut = { op_type: 'GEOM_CUT', parameters: { parent: tf, void: { c1: [nv[0], nv[2], nv[4]], c2: [nv[1], nv[3], nv[5]] },
       slide: { opening: null, filling: null, fillingFid: ctx.nextId }, provenance: from.palette ? 'palette-opening:' + from.palette : 'copy-of-opening:' + from.cut } };
