@@ -98,7 +98,7 @@
         p.parent = copyOf[x.el];
         if (p.cutId != null) { if (newId[p.cutId] == null) { refuse = 'op #' + x.src.id + ' ' + x.src.op_type + ' names cut #' + p.cutId + ', which is not copied'; return; } p.cutId = newId[p.cutId]; }
         if (x.src.op_type === 'GEOM_CUT') {
-          if (p.void && p.void.c1 && p.void.c2) p.void = { c1: add3(p.void.c1, shift), c2: add3(p.void.c2, shift) };
+          if (p.void && p.void.c1 && p.void.c2) p.void = Object.assign({}, p.void, { c1: add3(p.void.c1, shift), c2: add3(p.void.c2, shift) });   // §9c: keep the void's own fields (through:'host' — W-WALL-COPY W3 found a copied hole turned into a fixed box)
           if (p.slide && p.slide.fillingFid != null) p.slide = Object.assign({}, p.slide, { fillingFid: copyOf[p.slide.fillingFid] != null ? copyOf[p.slide.fillingFid] : null });
           out.cuts++;
         }

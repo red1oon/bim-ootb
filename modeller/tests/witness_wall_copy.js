@@ -9,7 +9,7 @@
  *   W1  4 typed walls + a Duplex door Copied into the south wall; the 4 walls selected, Ctrl+C, Ctrl+V, a click ~12 m east → ONE gesture: 4 GEOM_WALL
  *       (typeRef = the source's), 1 GEOM_INSERT (the door), 1 GEOM_CUT (parent = the copied south wall, fillingFid = the copied door), 1 GEOM_LINK
  *       (RED on main: refused "nothing to copy")
- *   W2  every copied wall's / the door's mesh box = its source's + the paste shift (≤1e-6); the copied hole is open (a ray through its centre)
+ *   W2  every copied wall's / the door's mesh box = its source's + the paste shift (≤1e-5, Float32 meshes); the copied hole is open (a ray through its centre)
  *   W3  layer1=0.15 on ONE source wall (#dim-type) → all 8 walls 0.30 thick; Ctrl+Z → 0.25
  *   W4  the copied south wall nudged 1 m north (M, ArrowUp) carries the copied door; the source door does not move
  *   W5  Ctrl+Z ×2 (nudge, paste) removes the 7 pasted rows at once (none active); Ctrl+Y brings them back (boxes as W2)
@@ -83,7 +83,7 @@ runE2E('W-WALL-COPY', async (t) => {
   const box0 = {}; for (const f of srcIds) box0[f] = await pg.evaluate(x => window.__wc.box(x), f);
 
   // ═════ W1 copy / paste ═════
-  await pg.evaluate(ids => window.Bonsai.selectMany(ids), walls.map(w => w.id)); await sleep(300);
+  await pg.evaluate(ids => window.Bonsai.selectMany(ids), walls.map(w => w.id)); await sleep(400); if (await pg.evaluate(() => !!window.__flyLive)) await t.flySettle();   // a selection may start a zoom fly: let it land before placing the camera
   m = t.slog.length; await ctrl('KeyC'); const lc = await waitLine(/^§CLIPBOARD copy /, m, 10000);
   await ctrl('KeyV'); const lp = await waitLine(/^§CLIPBOARD place /, m, 10000);
   await pg.evaluate((x, y) => window.__wc.plan(x + 10, y + 3, 34), gx, gy);
@@ -94,7 +94,8 @@ runE2E('W-WALL-COPY', async (t) => {
   const P = await pg.evaluate(n => window.__wc.rows(n), n0), gids = [...new Set(P.map(r => r.gid))];
   const cw = P.filter(r => r.op_type === 'GEOM_WALL'), ci = P.filter(r => r.op_type === 'GEOM_INSERT'), cc = P.filter(r => r.op_type === 'GEOM_CUT'), cl = P.filter(r => r.op_type === 'GEOM_LINK');
   const copyOf = {}; cw.concat(ci).forEach(r => { copyOf[r.p.copyOf] = r.id; });
-  const shift = lpaste && /shift=/.test(lpaste) ? lpaste.match(/shift=([-\d.]+),([-\d.]+),([-\d.]+)/).slice(1).map(Number) : null;
+  // the paste's own shift, exact: the copied south wall's first axis point minus its source's (the log line rounds it to 1 mm)
+  const cS = cw.find(r => String(r.p.copyOf) === String(south.id)), shift = cS ? [cS.p.axis.line[0][0] - south.p.axis.line[0][0], cS.p.axis.line[0][1] - south.p.axis.line[0][1], 0] : null;
   console.log('§WC W1 ' + (lc || '(no copy line)').slice(0, 100) + ' | ' + (lpaste || '(no paste line)').slice(0, 260) + ' rows=' + JSON.stringify(P.map(r => [r.id, r.op_type, r.gid])) + ' copyOf=' + JSON.stringify(copyOf));
   const cs = copyOf[south.id], cd = copyOf[D];
   t.assert('W1 the 4 walls (+ their door) copied and pasted = ONE gesture: 4 GEOM_WALL (typeRef = the source\'s), 1 GEOM_INSERT, 1 GEOM_CUT (on the copied south wall, filled by the copied door), 1 GEOM_LINK',
@@ -105,12 +106,13 @@ runE2E('W-WALL-COPY', async (t) => {
   if (!shift || cs == null || cd == null) { inc(t, 'W2-W5', 'no paste committed: ' + (lpaste || '(no line)').slice(0, 160)); return; }
 
   // ═════ W2 geometry ═════
-  const near = (a, b) => a && b && a.every((v, k) => Math.abs(v - (b[k] + shift[k % 3])) <= 1e-6);
+  // the meshes are Float32 at |x| ~ 30 m (one ulp ≈ 2e-6 m), so a box compared off the mesh holds to 1e-5, not 1e-6; the max error is logged
+  const TOL = 1e-5, err = (a, b) => a && b ? Math.max(...a.map((v, k) => Math.abs(v - (b[k] + shift[k % 3])))) : Infinity, near = (a, b) => err(a, b) <= TOL;
   const boxes = {}; for (const f of srcIds) boxes[f] = await pg.evaluate(x => window.__wc.box(x), copyOf[f]);
   const bad = srcIds.filter(f => !near(boxes[f], box0[f]));
   const v = cc[0].p.void, vc = [(v.c1[0] + v.c2[0]) / 2, (v.c1[1] + v.c2[1]) / 2, (v.c1[2] + v.c2[2]) / 2], open = await pg.evaluate((f, c) => window.__wc.solidAt(f, c[0], c[1], c[2]), cs, vc);
-  console.log('§WC W2 shift=' + shift + ' bad=' + JSON.stringify(bad) + ' hole centre=' + vc.map(x => x.toFixed(3)) + ' solid=' + open);
-  t.assert('W2 every copy\'s mesh box = its source\'s + the paste shift (≤1e-6); the copied hole is open (a ray through its centre misses the copied wall)', bad.length === 0 && open === false, JSON.stringify({ bad, open }));
+  console.log('§WC W2 shift=' + shift + ' maxErr=' + Math.max(...srcIds.map(f => err(boxes[f], box0[f]))).toExponential(2) + ' bad=' + JSON.stringify(bad) + ' hole centre=' + vc.map(x => x.toFixed(3)) + ' solid=' + open);
+  t.assert('W2 every copy\'s mesh box = its source\'s + the paste shift (≤1e-5, Float32 meshes); the copied hole is open (a ray through its centre misses the copied wall)', bad.length === 0 && open === false, JSON.stringify({ bad, open }));
 
   // ═════ W3 type follows ═════
   await pg.evaluate(f => window.Bonsai.select(f), walls[1].id); await sleep(400);
@@ -119,8 +121,8 @@ runE2E('W-WALL-COPY', async (t) => {
   const lt = await waitLine(/^§TYPE-EDIT |^§TYPE-REFUSE /, m, 30000); await t.foldSettled(m, 90000); await blur();
   const all8 = walls.map(w => w.id).concat(cw.map(r => r.id)), th1 = []; for (const f of all8) th1.push(await pg.evaluate(x => window.__wc.thin(x), f));
   await undoRedo('KeyZ'); const th0 = []; for (const f of all8) th0.push(await pg.evaluate(x => window.__wc.thin(x), f));
-  console.log('§WC W3 ' + (lt || '(no line)').slice(0, 160) + ' thick after=' + JSON.stringify(th1.map(x => +x.toFixed(6))) + ' undo=' + JSON.stringify(th0.map(x => +x.toFixed(6))));
-  t.assert('W3 an Edit type on ONE source wall (layer1=0.15) → all 8 walls 0.30; Ctrl+Z → 0.25', th1.every(x => Math.abs(x - 0.30) <= 1e-6) && th0.every(x => Math.abs(x - 0.25) <= 1e-6), JSON.stringify({ th1, th0 }));
+  console.log('§WC W3 ' + (lt || '(no line)').slice(0, 260) + ' thick after=' + JSON.stringify(th1.map(x => x == null ? null : +x.toFixed(6))) + ' undo=' + JSON.stringify(th0.map(x => x == null ? null : +x.toFixed(6))));
+  t.assert('W3 an Edit type on ONE source wall (layer1=0.15) → all 8 walls 0.30 (≤1e-5, Float32 meshes); Ctrl+Z → 0.25', !!lt && /^§TYPE-EDIT /.test(lt) && th1.every(x => x != null && Math.abs(x - 0.30) <= 1e-5) && th0.every(x => x != null && Math.abs(x - 0.25) <= 1e-5), JSON.stringify({ th1, th0 }));
   await PAR('W3 type edit + undo');
 
   // ═════ W4 the copy rides ═════
