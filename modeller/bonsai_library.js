@@ -479,6 +479,7 @@
         // the run laid again from its first piece at the source pitch (copies, nothing invented); the bbox is the rest's, so fb stands
         const FX = FF.flex(base.positions, plan, { w: P.flex.w, h: P.flex.h }, base.indices);
         if (FX.counts) console.log('§FAMILY-COUNT fold fid=' + op.id + ' ' + FX.counts.map(c => c.role + ' n ' + c.n0 + '→' + c.n + ' pitch=' + c.P.toFixed(4)).join(' ') + ' verts=' + (FX.positions.length / 3));
+        if (FF.bomOf) console.log(FF.bomLine(FF.bomOf(plan, { w: P.flex.w, h: P.flex.h }), 'fid ' + op.id));   // §2.0 the part as a BOM (derived, nothing stored)
         base = { positions: FX.positions, indices: FX.indices || base.indices, bbox: fb };
       }
       // §REAL-GEOM RE-SEAT + §ARC-ANCHOR: P.placement.z was computed at SEED TIME assuming the box/catalog seat

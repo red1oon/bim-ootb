@@ -11,13 +11,27 @@
 // at one pitch. A run bounded by the rest of the mesh does not stretch: it is laid again from its first piece at the SOURCE pitch, as many
 // copies of that first piece as fit before the mapped place of its last piece (start gap kept as measured, the remainder < one pitch at the
 // end). The rest (rails, posts) takes the §0 map, judged on the rest only. New pieces are copies of the source piece: no geometry is invented.
+// §2.0 (SPEC_PARAMETRIC_FAMILY.md §2.0 — Witnesses: W-FAMILY-BOM, W-FAMILY-BOM-REPLAY): the family IS a BOM. This file is its EXTRACTOR (the HOW):
+// bomOf(plan, size) = parent + its pieces as lines {strategy per axis, qty}; the sizing CALLS the shared BOM engine (viewer/bom_engine/bom_strategies.js):
+// SPAN gives the stretch band its new size, REPEAT gives a run its count and its copies' offsets. No stretch / count arithmetic is kept here.
 // Pure: no THREE, no DOM. TRIPLE-EXPORT, the wall_geom.js pattern.
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) module.exports = factory();
   else root.FamilyFlex = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var PLANE_TOL = 1e-4, MIN_GAP = 1e-3, NORMAL_TOL = 1e-3;
+  var PLANE_TOL = 1e-4, MIN_GAP = 1e-3, NORMAL_TOL = 1e-3, MM = 1000;
+  // §2.0 the shared BOM engine (mm, 1-D): loaded before this file by Bonsai.paramLib() in the page; required in node
+  function BS() {
+    var g = typeof self !== 'undefined' && self.BomStrategies ? self.BomStrategies : null;
+    if (!g && typeof require === 'function') g = require('../viewer/bom_engine/bom_strategies.js');
+    if (!g) throw new Error('§FAMILY-BOM bom_strategies.js (viewer/bom_engine) not loaded');
+    return g;
+  }
+  // the stretch band's growth at a new overall size: SPAN fills what the kept bands leave (adapter: m → mm → m; growth = SPAN size − gap)
+  function spanGrowth(ax, size) { return BS().SPAN({ available: (size - ax.kept) * MM, edgeOffset: 0 }).size / MM - ax.gap; }
+  // a run laid over span' (first piece min → last slot min): REPEAT of the piece (templateSize e, buffer P − e); the 0.1 mm is §1's 1e-4 m tolerance
+  function repeatRun(R, span) { return BS().REPEAT({ available: (span + R.e) * MM + PLANE_TOL * MM, templateSize: R.e * MM, buffer: (R.P - R.e) * MM, edgeOffset: 0, minCount: 0, maxCount: null }); }
 
   function bboxOf(p) {
     var b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
@@ -133,19 +147,19 @@
       axes[r] = axisPlan(positions, indices, roles[r], b, skip);
       if (runs.length) { axes[r].runs = runs.map(function (R) { return { n: R.n, P: R.P, first: R.first, last: R.last, e: R.e, piece: R.piece, verts: R.verts, tplVerts: pcs[R.tpl].verts, members: R.members }; }); axes[r].skip = skip; }
     });
-    return { bbox: b, roles: roles, axes: axes, pieces: pcs.length, dropped: dropped, _ix: indices };
+    return { bbox: b, roles: roles, axes: axes, pieces: pcs.length, dropped: dropped, _ix: indices, _pcs: pcs };
   }
   // §1: how many copies of a run's piece fit at the source pitch once its role takes `size` (null = unchanged): from the mapped first piece to the
   // mapped place of the last; n' = ⌊span'/P⌋ + 1
   function countOf(ax, role, R, size) {
     var f = mapper(ax, role, size); if (!f) return { n: R.n, first: R.first, span: R.last - R.first };
-    var a = f(R.first), z = f(R.last), span = z - a;
-    return { n: Math.floor(span / R.P + PLANE_TOL / R.P) + 1, first: a, span: span };
+    var a = f(R.first), z = f(R.last), span = z - a, rp = repeatRun(R, span), p0 = rp.positions[0];
+    return { n: rp.count, first: a, span: span, off: rp.positions.map(function (x) { return (x - p0) / MM; }) };   // off: each copy's offset from the first (REPEAT's centres)
   }
   // the 1-D map of one role: v → v' for a new overall size `size` (null = unchanged)
   function mapper(ax, role, size) {
     if (size == null || !ax || !ax.ok) return null;
-    var d = size - ax.ext;
+    var d = spanGrowth(ax, size);
     if (Math.abs(d) < 1e-12) return null;
     if (role === 'h') return function (v) { return v > ax.s ? v + d : v; };
     return function (v) { return v > ax.s ? v + d / 2 : v - d / 2; };
@@ -157,7 +171,7 @@
     if (role === 'd') return { reason: 'target-crafted', why: 'depth is not a family parameter of this spike (w, h)' };
     if (!ax.ok) return { reason: ax.reason, why: ax.why };
     if (!(size > 0) || !isFinite(size)) return { reason: 'value-out-of-range', why: role + ' must be > 0 (typed ' + size + ')' };
-    if (ax.gap + (size - ax.ext) <= MIN_GAP) return { reason: 'family-too-small', why: role + ' = ' + size + ' leaves no room: its kept bands alone are ' + (Math.round(ax.kept * 1e4) / 1e4) + ' m' };
+    if (ax.gap + spanGrowth(ax, size) <= MIN_GAP) return { reason: 'family-too-small', why: role + ' = ' + size + ' leaves no room: its kept bands alone are ' + (Math.round(ax.kept * 1e4) / 1e4) + ' m' };
     for (var i = 0; ax.runs && i < ax.runs.length; i++) {   // §1: a run must keep ≥ 2 pieces (a span of one pitch)
       var R = ax.runs[i], c = countOf(ax, role, R, size);
       if (c.n < 2) return { reason: 'family-count-too-small', why: role + ' = ' + size + ' keeps ' + Math.max(c.n, 0) + ' of the ' + R.n + ' repeated pieces (pitch ' + (Math.round(R.P * 1e4) / 1e4) + ' m): the least ' + role + ' is ' + (Math.round((ax.ext - (R.last - R.first) + R.P) * 1e4) / 1e4) + ' m' };
@@ -194,7 +208,7 @@
         R.tplVerts.forEach(function (tv) {
           for (var a = 0; a < 3; a++) {
             var val = positions[3 * tv + a];
-            if (a === k) val = val - R.first + x.c.first + c * R.P;
+            if (a === k) val = val - R.first + x.c.first + x.c.off[c];
             else maps.forEach(function (m) { if (m.k === a) val = m.f(val); });
             P[o++] = val;
           }
@@ -204,6 +218,32 @@
       counts.push({ role: x.r, n0: R.n, n: x.c.n, P: R.P, first: x.c.first });
     });
     return { positions: P, indices: Uint32Array.from(tris), bbox: bboxOf(P), counts: counts };
+  }
+  // ── §2.0 the BOM of a part ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // bomOf(plan, size) → {parent:{ext}, pieces, lines:[{child, qty, strategy:{w, h}, piece:[dx,dy,dz], verts}]}: every connected piece is a child; a
+  // piece of a run is REPEAT on the run's axis (qty = the count laid at `size`), a rest piece the stretch plane crosses is SPAN, a rest piece wholly on
+  // one side FIXED (rides its face), an axis that is not a parameter '—'. Lines of equal strategy and piece size are merged: Σ qty = the piece count.
+  function bomOf(plan, size) {
+    size = size || {}; var pcs = plan._pcs || [], inRun = {}, lines = new Map(), out = [];
+    ['w', 'h'].forEach(function (r) { var ax = plan.axes[r]; (ax && ax.ok && ax.runs || []).forEach(function (R) { var n = countOf(ax, r, R, size[r]).n; R.members.forEach(function (m, i) { inRun[m] = { r: r, n: n, first: i === 0 }; }); }); });
+    pcs.forEach(function (P, n) {
+      var st = {}, run = inRun[n];
+      ['w', 'h'].forEach(function (r) {
+        var ax = plan.axes[r], k = plan.roles[r];
+        if (run && run.r === r) st[r] = 'REPEAT';
+        else if (!ax || !ax.ok) st[r] = '—';
+        else st[r] = (P.b[2 * k] < ax.s && P.b[2 * k + 1] > ax.s) ? 'SPAN' : 'FIXED';
+      });
+      if (run && !run.first) return;                                       // a run is ONE line: its first piece, qty = the count laid
+      var dims = [0, 1, 2].map(function (a) { return Math.round((P.b[2 * a + 1] - P.b[2 * a]) * 1e4) / 1e4; }), key = st.w + '|' + st.h + '|' + dims.join(',') + '|' + P.verts.length + (run ? '|run' + n : '');
+      var L = lines.get(key); if (!L) lines.set(key, L = { child: 'piece ' + dims.join('×') + ' m (' + P.verts.length + ' verts)', qty: 0, strategy: st, piece: dims, verts: P.verts.length });
+      L.qty += run ? run.n : 1;
+    });
+    lines.forEach(function (L) { out.push(L); });
+    return { parent: { ext: { w: plan.axes.w ? plan.axes.w.ext : null, h: plan.axes.h ? plan.axes.h.ext : null } }, pieces: pcs.length, lines: out };
+  }
+  function bomLine(bom, part) {
+    return '§FAMILY-BOM part=' + part + ' pieces=' + bom.pieces + ' lines=' + bom.lines.length + ' | ' + bom.lines.map(function (L) { return L.child + ' w:' + L.strategy.w + ' h:' + L.strategy.h + ' qty=' + L.qty; }).join(' | ');
   }
   // the world box of an opening under the same map: w's world axis kw (0|1) grows symmetrically, z grows at the top.
   // box = [xmin,xmax,ymin,ymax,zmin,zmax]; dw / dh = size − ext (0 = unchanged)
@@ -219,5 +259,5 @@
     if (hash != null && _memo.has(hash)) return _memo.get(hash);
     var p = analyse(positions, indices); if (hash != null) _memo.set(hash, p); return p;
   }
-  return { analyse: analyse, planFor: planFor, check: check, flex: flex, flexBox: flexBox, mapper: mapper, bboxOf: bboxOf, countOf: countOf, piecesOf: piecesOf, PLANE_TOL: PLANE_TOL, NORMAL_TOL: NORMAL_TOL };
+  return { analyse: analyse, planFor: planFor, check: check, flex: flex, bomOf: bomOf, bomLine: bomLine, flexBox: flexBox, mapper: mapper, bboxOf: bboxOf, countOf: countOf, piecesOf: piecesOf, PLANE_TOL: PLANE_TOL, NORMAL_TOL: NORMAL_TOL };
 });
