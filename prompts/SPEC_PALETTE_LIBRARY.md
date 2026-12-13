@@ -168,10 +168,10 @@ placeholders such as ROLE__HARDWARE / ROLE__FAN / ROLE__OUTLET).
 is not rewritten: `lod` is no longer read); where none exists the insert is refused at fold (`§LOD400-REFUSE`, counted in one `§INSERT-NO-MESH n=` line),
 never a box. `meshArrays` throws instead of returning a box; `lodFor` and `#b-lod` are removed. The uncommitted GHOST preview stays a box (a cursor, not an
 element; nothing is written or exported from it).
-**Witness W-INSERT-NO-BOX** (`modeller/tests/witness_insert_no_box.js`; issue: *"an inserted catalog component lands as a 24-vertex box and only
+**Witness W-INSERT-NO-BOX** (`modeller/tests/witness_insert_no_box.js`; issue: *"an inserted catalog component lands as a box and only
 refines on a toggle: the banned silent box fallback"*), an empty model:
 - **N1** a catalog component with a mesh, inserted by the real Insert gesture → its scene mesh has the asset's vertex count (the `dagevu_geometries.json`
-  entry's), not the 24-vertex box (RED on main: 24).
+  entry's), not the box (RED on main: the 8-vertex box).
 - **N2** a component with no mesh → refused `entry-no-real-mesh`, 0 rows (RED on main: a box is placed).
 - **N3** an old-shaped row `GEOM_INSERT {hash, placement, lod:'200'}` (the shape every saved log holds) folds with the real mesh; one naming a no-mesh
   component → no mesh drawn and `§INSERT-NO-MESH n=1` (never a box).

@@ -4747,7 +4747,9 @@ function buildInsertPanel() {
   window.Bonsai.library.ready().then(renderCatalog);   // populate once the BOM catalog JSON has loaded
   return p;
 }
-function enterInsert() { inserting = true; buildInsertPanel().style.display = 'block'; renderCatalog(); applyModeCursor(); bInsert.classList.add('on'); setStat('insert: pick from the BOM catalog, aim on the grid (R rotates), click to place'); }
+function enterInsert() { inserting = true; buildInsertPanel().style.display = 'block'; renderCatalog();
+  { const L = window.Bonsai.library; L.ready().then(() => { const c = L.catalog().find(x => x.gh); if (c) L.ensureMesh(c.hash); }).catch(() => {}); }   // §9: the real meshes are fetched as the panel opens, so a click places a real mesh at once
+  applyModeCursor(); bInsert.classList.add('on'); setStat('insert: pick from the BOM catalog, aim on the grid (R rotates), click to place'); }
 function exitInsert() { inserting = false; clearGhost(); applyModeCursor(); if (insertPanel) insertPanel.style.display = 'none'; bInsert.classList.remove('on'); setStat('ready'); }
 bInsert.onclick = () => inserting ? exitInsert() : enterInsert();
 // §9: the LOD 200 ⇄ 300 toggle (#b-lod) is retired — every catalog insert shows its real mesh
