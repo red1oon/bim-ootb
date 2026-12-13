@@ -297,7 +297,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="real_geometry.js?v=d0fc48a7" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
 <script src="arc_editable.js?v=bf17fa1b" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
 <script src="sdg_cascade.js?v=a644f2f1" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
-<script src="clipboard.js?v=a95e90fe" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
+<script src="clipboard.js?v=5529ac2e" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=277371c5" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
 <script src="dagevu_engine.js?v=7af76f04" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
@@ -2774,7 +2774,10 @@ async function _publishCopies(copy, r) {
   return { ok: true, guids: Object.keys(gbf).length, edges: (copy.edges || []).length };
 }
 // pairs/childrenOf: the relation index with its link rows (§5.3), so a copy brings linked fillings too and the paste writes their links
-const _copyCascade = () => { if (!(window.SdgCascade && window.swXEdges && window.swXEdges.fills && window.__arcGuidByFid && window.__arcFidByGuid)) return null; const R = window.Bonsai.relations.index(); return { ridersFor: window.SdgCascade.ridersFor, guidByFid: window.__arcGuidByFid, fidByGuid: window.__arcFidByGuid, fills: window.swXEdges.fills, pairs: R ? R.pairs : null }; };
+// §9c (SPEC_DESIGNER_PARITY.md — Witness: W-WALL-COPY): the riders come from the ONE relation index (extracted fills AND the signed GEOM_LINK rows), so a drawn wall's
+// copied-in doors come with it — and an empty model (no extracted set at all) still has its link rows to follow
+const _copyCascade = () => { const R = window.Bonsai.relations.index(), X = window.swXEdges; if (!R && !(window.SdgCascade && X && X.fills)) return null;
+  return { ridersFor: (ids, g, f, fills, moved) => window.Bonsai.relations.ridersFor(ids, moved), guidByFid: window.__arcGuidByFid || {}, fidByGuid: window.__arcFidByGuid || {}, fills: (X && X.fills) || [], pairs: R ? R.pairs : null }; };
 const _activeOps = () => { const O = window.Bonsai.oplog, all = O._geomOps(); return all.slice(0, typeof O.cursor === 'number' ? Math.min(O.cursor, all.length) : all.length); };
 const _nextOpId = async () => { const db = await window.Bonsai.oplog._ensureDb(), mr = db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); return (mr.length ? Number(mr[0].values[0][0]) : 0) + 1; };
 window.Bonsai.nextOpId = _nextOpId;   // §FAMILY-TYPE (SPEC_PARAMETRIC_FAMILY.md §0.2): a gesture whose later row names its first (Duplicate type: the retype names the new type)

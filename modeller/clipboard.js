@@ -12,6 +12,18 @@
   // per-parent ops the copy carries (re-pointed); any OTHER op type naming a copied element refuses the copy (never a guess at what it means)
   var PER_PARENT = { GEOM_MOVE: 1, GEOM_ROTATE: 1, GEOM_SCALE: 1, GEOM_CUT: 1, GEOM_CUT_MOVE: 1, GEOM_CUT_RESIZE: 1, GEOM_FILLET: 1, GEOM_PARAM: 1, GEOM_RETYPE: 1 };   // §PARAM (SPEC_DESIGNER_PARITY.md §3): an edited element's GEOM_PARAM rows travel with it
   var DROP = ['bayCopy', 'spanSplit', '_gsg', 'copyOf'];   // grid-line tags of the source: a copy never re-inserts its source's grid line
+  // the CREATING rows a copy carries (§9c, SPEC_DESIGNER_PARITY.md — Witness: W-WALL-COPY): a placed component (GEOM_INSERT, at its placement) and a drawn
+  // wall (GEOM_WALL, along its axis). Each is shifted rigidly; everything else about it (type, height, joins) is the source's.
+  var CREATING = { GEOM_INSERT: 1, GEOM_WALL: 1 };
+  // a drawn wall's row, shifted: its axis (line points or arc centre) by the plan shift, its base by the height shift; the mitre directions are shift-free
+  function shiftWall(p, s) {
+    var a = p.axis || {};
+    if (a.line) a.line = a.line.map(function (q) { return [+((q[0] + s[0]).toFixed(9)), +((q[1] + s[1]).toFixed(9))]; });
+    if (a.arc) a.arc = Object.assign({}, a.arc, { cx: +((a.arc.cx + s[0]).toFixed(9)), cy: +((a.arc.cy + s[1]).toFixed(9)) });
+    p.axis = a;
+    if (s[2]) p.base = Object.assign({}, p.base || {}, { z: +(((p.base && +p.base.z) || 0) + s[2]).toFixed(9) });
+    return p;
+  }
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function P_(op) { return typeof op.parameters === 'string' ? JSON.parse(op.parameters) : (op.parameters || op.params || {}); }
@@ -23,7 +35,7 @@
   function build(srcFids, shift, ops, firstId, cascade, opts) {
     opts = opts || {}; shift = shift || [0, 0, 0];
     var out = { ok: false, why: null, ops: [], items: [], riders: [], cuts: 0, edges: [] }, at = opts.at || 0, nonce = opts.nonce || 'c';
-    var ins = {}; ops.forEach(function (o) { if (o.op_type === 'GEOM_INSERT') ins[o.id] = o; });
+    var ins = {}; ops.forEach(function (o) { if (CREATING[o.op_type]) ins[o.id] = o; });
     var set = {}, order = [];
     (srcFids || []).forEach(function (f) { var o = ins[f]; if (o && !P_(o).anchorOnly && !set[f]) { set[f] = 1; order.push(f); } });
     if (!order.length) { out.why = 'nothing to copy (no live element among ' + JSON.stringify((srcFids || []).slice(0, 5)) + ')'; return out; }
@@ -45,7 +57,7 @@
       if (refuse) return;
       var p = P_(o);
       if (o.op_type === 'GEOM_LINK' || o.op_type === 'GEOM_UNLINK') return;
-      if (o.op_type === 'GEOM_INSERT') {
+      if (CREATING[o.op_type]) {
         if (set[o.id]) {
           plan.push({ src: o, kind: 'insert', el: o.id }); inserted[o.id] = 1;
           pairs.forEach(function (q) { if (!linked[q.child] && inserted[q.host] && inserted[q.child]) { linked[q.child] = 1; plan.push({ kind: 'link', host: q.host, child: q.child }); } });
@@ -72,10 +84,11 @@
       var p = clone(P_(x.src));
       if (x.kind === 'insert') {
         DROP.forEach(function (k) { delete p[k]; });
-        p.placement = Object.assign({}, p.placement); ['x', 'y', 'z'].forEach(function (a, k) { p.placement[a] = +(((p.placement[a] || 0) + shift[k]).toFixed(6)); });
+        if (x.src.op_type === 'GEOM_WALL') shiftWall(p, shift);
+        else { p.placement = Object.assign({}, p.placement); ['x', 'y', 'z'].forEach(function (a, k) { p.placement[a] = +(((p.placement[a] || 0) + shift[k]).toFixed(6)); }); }
         p.provenance = 'derived:user-edit'; p.copyOf = x.el; if (opts.tag) Object.assign(p, opts.tag(p, x.el) || {});
         var g = (gOf(x.el) || ('fid' + x.el)) + '~' + nonce + '.' + i; guidOf[copyOf[x.el]] = g;
-        out.ops.push({ op_type: 'GEOM_INSERT', params: p, outputGuid: g });
+        out.ops.push({ op_type: x.src.op_type, params: p, outputGuid: g });
         out.items.push({ from: x.el, cls: p.ifc_class || null, to: copyOf[x.el] });
       } else if (x.kind === 'room') {
         out.ops.push({ op_type: 'GEOM_MOVE', params: { parent: copyOf[x.el], dx: p.dx || 0, dy: p.dy || 0, dz: p.dz || 0, induced: 'copy-of-room-move' } });
@@ -106,5 +119,5 @@
     return out;
   }
 
-  return { build: build, TAG: TAG, PER_PARENT: PER_PARENT };
+  return { build: build, TAG: TAG, PER_PARENT: PER_PARENT, CREATING: CREATING, shiftWall: shiftWall };
 });
