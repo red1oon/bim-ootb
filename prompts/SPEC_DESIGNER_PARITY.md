@@ -1240,6 +1240,14 @@ writes an IfcSpace, so the export has no rooms and no areas"*), an empty model:
 - **R4** Ctrl+Z → the room gone (1 row undone); Ctrl+Y back. A non-closed chain → `pick-walls-not-closed`, 0 rows.
 - **PAR** incremental = cold replay after each step.
 
+**§9b RESULT 2026-12-13 (bim-ootb `feat/p4-rooms`):** `RoofGeom.KINDS.room` (IfcSpace INTERNAL, stands on the level), the Slab tool's 4th kind
+**Room** (height typed, or the lowest picked wall's, logged `§SLAB room height from walls`), a translucent green volume (`bonsai_kernel` `_wColorOf`),
+the IFC writer's IfcSpace + Qto_SpaceBaseQuantities NetFloorArea / Height aggregated into the building (`§ROOM-EXPORT`). **W-ROOM-AREA main: 1 / 2**
+(no Room kind) → **branch 10 / 0**: 6 × 4 chain → 22.040004 = (a − t)(b − t) to 1e-9, height 3 from the walls; the L chain → 18.840003 = its inner
+face polygon; export: 2 IfcSpace decomposing the IfcBuilding, none contained, NetFloorArea to 1e-6, IfcOpenShell 0 statements (express rules on);
+re-opened by `ifc_open_db.js`: `ifc_spaces` holds both rooms by name with their outline boxes; Ctrl+Z / Ctrl+Y one row; an open chain refused
+`pick-walls-not-closed`; PAR 0 differ. Re-run: W-CLASSED-OPS 21 / 0, W-FOLD-INCR-PARITY 115 / 0. Logs: `~/.cache/author_feas/designer/family/logs/room_*.log`.
+
 ### §9c Copy / paste of drawn walls — a pasted wall keeps its type, its doors and their holes
 **User-visible.** Select drawn walls (one, or a whole chain by shift-click / marquee), Ctrl+C, Ctrl+V, click where they go (the existing paste
 placement, a ghost following the pointer, snapped). The copies are walls of the SAME type (or the same typed t / h), with copies of the doors
