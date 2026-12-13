@@ -1,0 +1,154 @@
+# ⚠ DO NOT REMOVE — SPEC_PALETTE_LIBRARY: a curated type library, free-library imports, and more parts for the Palette
+
+```
+SCOPE: the Modeller's Palette grows from "the types of the model you opened" (SPEC_DESIGNER_PARITY §5, built #3976/#3977) into
+(1) a SHIPPED library pre-harvested from admitted source models, (2) types the USER brings in from free online libraries
+(NBS, BIMobject, BIM&CO, manufacturers) under their own account and licence, (3) a fitness badge and a data sheet per entry,
+and (4) more kinds of parts than walls, doors and windows. SPEC ONLY: nothing here is built. Every phase names its witness;
+numbers come from app state, never pixels. Read the log after every run (Log Mandate).
+Parent: BIMCompiler prompts/MODELLER_MASTER.md §PALETTE-LIBRARY (owner decisions + measurements, 2026-12-13).
+Builds on: SPEC_DESIGNER_PARITY.md §5 (store keyed by content hash, entry = type params + mesh + source, GEOM_TYPE on first use).
+```
+
+## §0 Decision basis (owner, 2026-12-13, verbatim) and what is fixed
+
+- *"Can we instead pre harvest good architecture and maintain a well organised library with meshes included?"*
+- *"Terminal is own team work. Hospital is a common available used by many developers as sample. We may qualify by checking that there is
+  no peculiar design other than common standards in BIM. And disclaim that we are owners and can replace if claimed so by others."*
+  Read as: a source is admitted when its types are common-standard build-ups with nothing project-peculiar; a visible notice says any entry
+  is replaced on a rights holder's claim. (If the owner meant something else by "disclaim that we are owners", only §2.4's wording changes.)
+- *"Can we then incorporate from those free libraries partly for very useful artifacts, and or work with them online as when needed by our
+  Modeller? Craft this out in our specs proper, and review the roadmap to get things progressing towards more parts."*
+
+**Fixed by what was read (2026-12-13; sources in §8):**
+1. **Free-library objects are NOT ours to redistribute.** BIMobject's Developer Terms: a developer may let *registered BIMobject users* view,
+   search and download objects, and must not download objects into its application or let users copy / upload BIMobject content. Manufacturer
+   licences seen (e.g. Pam Building, Fort) forbid republishing objects on another library. NBS objects are free to download and use in your
+   projects; their redistribution terms were not found, so they are treated as NOT redistributable. ⇒ **Nothing from a third-party library
+   enters the shipped library.** The user brings their own downloaded file; it stays in their browser (§3).
+2. **Open-licence IFC object libraries:** none curated was found (an OSArch thread asks for one; CC0 favoured there). A future CC0 source may be
+   admitted under §2 like any other.
+3. **Prior art:** taking types from another model exists (Revit *Transfer Project Standards*; Bonsai *Project Library*: any IFC as a library).
+   Organised libraries exist (NBS BIM Library, certified to the NBS BIM Object Standard and built on IFC class + Psets; BIMobject; BIM&CO).
+   Standards: **ISO 22014:2024** (library objects; level of information need; replaces BS 8541) and **ISO 23387:2025** (data templates). Ours
+   differs in HOW (harvested from real buildings, in a browser tab, offline, signed first use, the source type GlobalId kept on export) — the
+   film and the guide say exactly that, never "first" or "only".
+4. **Measured (bim-ootb main 8cf4c8911, 2026-12-13; MODELLER_MASTER §PALETTE-LIBRARY):** Add on Duplex 27 types in 68 ms; on Hospital 79 types
+   in **58,022 ms**, 57 of 57 door/window types greyed `entry-no-opening`, 9 wall types `layers-absent`, 76 stored after merge, 267,288 mesh bytes.
+5. **Already extracted, not yet in the Palette** (type rows in the shipped `modeller/patches/*_ARC.db.sql`, counted 2026-12-13):
+   Hospital plate 598 · column 349 · proxy 92 · furniture 12 · curtain wall 7 · Garage column 131 · Clinic member 274 · plate 102 ·
+   furniture 71 · sanitary terminal 13 · electric appliance 1 · SampleCastle covering 50 · beam 31 · slab 29 · wall 26 · column 5 ·
+   railing 4 · pipe segment 1 · SampleHouse furniture 9 · curtain wall 1 · HHS member 254 · plate 202. The Palette lists only
+   `DRAWN = {IfcWallType, IfcSlabType, IfcCoveringType, IfcRoofType}` and `COMP = {IfcDoorType, IfcWindowType}` (`designer_palette.js:30`).
+
+**What stays true in every phase:** LOD400 or refuse (no stand-in box); an unstated value is never invented — where a method gives a best guess
+it is shown YELLOW and the user can switch it (owner rule 2026-12-09); offline first, online is optional and never required; no binary DB in
+git (library content ships as generated text + the self-heal loader, or via OCI); the palette store stays the ONE store (no second library engine).
+
+## §1 L0 — prerequisites (before any library claim)
+
+**L0a Add on a big model is O(types), not O(model).** Hospital 58 s → target ≤ 1 s for 79 types (Duplex 68 ms for 27 is the pace).
+Step 0 = measure where the 58 s goes (a `§PALETTE-ADD-PHASE` line per phase: drawnEntries / componentTypes / commonHeight / mesh copy / store write),
+then fix the slow phase only. Witness **W-PALETTE-SCALE**: Add on Hospital, Clinic, SampleCastle, Terminal — entries and ms per building, RED on main
+(Hospital > 10 s), green ≤ 1 s each; the entries unchanged (same keys before and after the fix).
+**L0b The work plane follows the level.** Walls stand on z = 0 (`designer_wall.js` `_ground`, Plane z = 0); Hospital's Level 1 is ~165 m up. Owner
+already listed it as an order item. Needed before the library is used on Hospital-class models. Witness: W-WALL-SNAP on Hospital with the drawn wall's
+base = the snapped wall's base (≤1e-3 m).
+
+## §2 L1 — the shipped library v1 (pre-harvested, admitted sources only)
+
+**§2.1 Sources.** Admitted by the owner: **Terminal** (own team work), **Hospital** (common developer sample, under the §0 rule). Pending one owner
+word each: Duplex, SampleHouse (their licence is not recorded in `IFC/README.md`). Every other resident: not admitted until ruled.
+**§2.2 Harvest** = the same `addModelTypes()` the user's click runs, driven offline over each admitted resident by a node/puppeteer script
+(`modeller/tools/harvest_library.js`), never a second extractor. Output: `modeller/library/palette_library.json` (generated text: entries as the store
+holds them, meshes as arrays; expected size from the probe: Hospital 267 KB of mesh, Duplex 2,534 vertices) + `palette_library.sha256`.
+**§2.3 Admission checks per entry** (each a logged reason, an entry failing any is LEFT OUT and listed, never edited to pass):
+- **peculiarity:** the type name carries no firm / project / person mark (a reviewed deny-list + a regex for codes like project numbers); its build-up is
+  a common one (layer materials named, Σ layers within the source's own range); a flagged entry goes to a review list in the PR, the owner admits or drops;
+- **real:** a component entry has a real mesh (vertex count > 0) and an opening box from an authored opening (`entry-no-opening` stays out of v1);
+  a drawn entry has its layers (`layers-absent` stays out);
+- **merge:** entries with the same content hash across sources become one entry listing every source.
+**§2.4 Provenance on every entry:** source model, source type GlobalId, the source's basis (`own team work` / `common developer sample, standard
+build-up`), harvest date + commit, and the notice shown in the panel and on the data sheet: *"Harvested from sample models for reuse. If you hold rights
+in any entry and object, tell us at the contact address on the page and we replace it."*
+**§2.5 Loading:** on first Palette open the store seeds from `palette_library.json` if its sha differs from the seeded one (the self-heal loader
+pattern); library entries carry `origin:'library'` and show in their own group ("Library", then by kind); the user's own harvested entries keep
+`origin:'mine'`. Precache: the JSON is LAZY (fetched on first Palette open, then cached by the service worker) — "one visit = whole Modeller
+offline" holds after the first Palette open; the guide says so.
+**Witness W-PALETTE-LIBRARY:** (a) the harvest is reproducible: two runs give the same file sha; (b) every entry has §2.4 provenance and passes §2.3,
+the left-out list printed with reasons; (c) a fresh profile, Palette open → the library group shows N entries = the file's; (d) offline after one open:
+the library is there with the network cut; (e) one library wall type drawn + one library door placed, with the source named on the GEOM_TYPE row.
+
+## §3 L2 — bring your own from free libraries (the user's account, the user's browser)
+
+**User-visible.** Palette ▸ **Add types from a file…** (new row beside "Add this model's types"): the user picks an `.ifc` they downloaded from NBS,
+BIMobject, BIM&CO or a manufacturer. Its types are harvested into THEIR palette without replacing the open model. The entry shows
+`origin:'imported'`, the file name and *"licence: the terms you accepted where you downloaded it"*. Nothing is uploaded, shared or shipped.
+**Mechanics (one extractor):** the file goes through the same browser extractor (`ifc_open_db.js` → `ifc_extract_core.js`) into a throw-away DB
+held only for the harvest, then `addModelTypes()` reads it. Two product-file realities, both seen in the wild:
+- **Geometry on the occurrence, not the type** (BIMobject files, OSArch thread): our extractor takes the mesh from the occurrence
+  (`element_instances.geometry_hash`), so it works where Bonsai's Project Library shows "No Geometry". Witness it on a real downloaded file.
+- **A product door has no wall, so no authored opening.** Today that greys it (`entry-no-opening`). L2 adds a METHOD: the opening = the door's own
+  frame box (the mesh's box in its wall-normal frame), shown YELLOW "opening from the frame size (no authored opening)", switchable to a typed size.
+  Never silent: the GEOM_TYPE row records `opening.method:'frame-box'`.
+**The ARC-only rule:** a product file is not a building; it is never "opened" as the model. Classes outside the Palette's kinds are listed as
+"not placeable yet" with their class.
+**Witness W-PALETTE-IMPORT:** a door product IFC (a real free download, kept OUT of git; the witness reads it from a local path and is INCONCLUSIVE when
+it is absent) → 1 entry `origin:'imported'`, mesh vertex count = the file's occurrence mesh, opening YELLOW frame-box; placed into a drawn wall →
+TYPE + INSERT + CUT + LINK; the open model unchanged; nothing sent out (outside requests 0).
+
+## §4 L3 — online when needed (optional, link-out first)
+
+**L3a Link-out (no account handling by us):** Palette ▸ "Find on…" opens the provider's own search page in a new tab with the user's query (kind +
+size), e.g. NBS Source BIM Library, BIMobject, BIM&CO. The user downloads with their own account and comes back through §3. No API key, no scraping,
+nothing fetched by the Modeller. Offline: the row is hidden.
+**L3b Provider APIs (owner decision per provider, not started):** BIMobject allows an integration that lets *registered BIMobject users* view, search
+and download through the provider's API (approval needed; the objects must not be stored by the app beyond the user's own download). bimstore
+publishes an API (terms not read). Each provider = one decision record: terms read and quoted, what is stored where, a kill switch.
+**Witness W-PALETTE-LINKOUT:** the "Find on…" URLs are built from the entry kind and size only (no user data), open in a new tab, and the page makes 0
+requests to the provider itself (the user's tab does).
+
+## §5 L4 — fitness badge and data sheet per entry (compliance help)
+
+**Badge = measured, never claimed.** Per entry, computed when it enters the store and shown as chips in the panel:
+`schema` (a one-type IFC export of the entry is read back by our own writer/reader round-trip in the page; IfcOpenShell `validate` at harvest time for
+library entries) · `ids` (the entry's export checked against `standards/ids/palette-entry.ids`: type has GlobalId, Name, PredefinedType; a wall type
+has an IfcMaterialLayerSet whose Σ = its thickness; a door type relates to its occurrences) · `units` (SI after the file's own unit scale) · `mesh`
+(vertex count, real) · `opening` (authored / frame-box YELLOW / none) · `classification` (only when the SOURCE states one: Uniclass / OmniClass /
+bSDD URI; otherwise blank YELLOW "not stated by the source") · `LOIN` declared per ISO 22014 (geometry: the mesh's detail as measured; information:
+which Psets the source carried; documentation: the data sheet exists).
+**Data sheet** per entry (the /pdf light tier): name, kind, layers table (material, thickness), sizes, opening, the badge results, provenance + notice,
+where it was used (source model + count). Library-wide: a signed change log (an entry added / replaced / removed, with reason).
+**NBS BIM Object Standard:** its object naming and property rules are checked where they are public; an entry gets a `nbs-naming` chip only when
+it passes; otherwise the chip is absent (never "non-compliant" for a standard the entry never claimed).
+**Witness W-PALETTE-FITNESS:** for every library entry, each chip's value = an independent re-computation in the witness (IfcOpenShell on the
+one-type export; SQL Σ layers; vertex count); a deliberately broken fixture entry shows the failing chip (the witness can say WRONG).
+
+## §6 L5 — more parts (the Palette's kinds, ordered by what is already extracted and what the tools can take)
+
+| step | kind | already extracted (§0.5) | the tool that takes it | size [E] | witness |
+|---|---|---|---|---|---|
+| P1 | slab / roof / covering types into the Slab and Roof tools | slab 29+, covering 50+, roof (Duplex) | Slab / Roof (today: typed thickness) | S–M | W-CLASSED-OPS + a palette arm |
+| P2 | windows placed from the palette (same path as doors; witness it) | window 17 (Hospital), 4 (Garage) | palette placing | S | W-PALETTE window arm |
+| P3 | product doors / windows (frame-box opening, YELLOW) | — (from §3 files) | palette placing | M | W-PALETTE-IMPORT |
+| P4 | furniture and fixtures placed on a surface | furniture 71 (Clinic), 25 (Duplex), 12 (Hospital) | Item Drag surface rules (wall / floor / ceiling) | M | new W-PALETTE-FURNITURE |
+| P5 | columns and beams by type (click a point / two points) | column 349 (Hospital), 131 (Garage); beam 31 | a new axis tool (spec first: storey, profile from the type's mesh) | M–L | new |
+| P6 | MEP types feeding the walkers (the user's own terminals, fittings and sizes; rules stay per building class, Walker Doctrine) | sanitary 13, appliance 1, pipe segment 1 (resident ARC); a user's MEP file via §3 | disc_walker seats the palette mesh where it refuses today ("no real mesh") | M–L | W-DISC-WALK arm |
+| P7 | curtain walls, railings, stairs (parametric) | curtain wall 7 (Hospital), railing 4 | a new parametric tool each | L | new |
+Plates / members / proxies (thousands of rows) are NOT palette kinds: they are parts of assemblies; listed, not placeable.
+
+## §7 Order (proposed; owner orders)
+
+L0a (Add perf) → L1 library v1 (Terminal + Hospital, + Duplex / SampleHouse if admitted) → L4 badges on the library → P1 → P2 → L2 import + P3 →
+L3a link-out → P4 → L0b work plane (or earlier if Hospital drawing is wanted first) → P5 → P6 → P7. L3b only per provider decision.
+Each step: spec section refined → RED on main → build → witness green → guide section → PR.
+
+## §8 Sources read 2026-12-13
+
+BIMobject Developer Terms https://business.bimobject.com/developer-agreement · BIMobject terms of service https://business.bimobject.com/terms-of-service-eula ·
+NBS BIM Library https://source.thenbs.com/en/gb/bimlibrary · NBS BIM Object Standard https://www.thenbs.com/our-tools/nbs-bim-object-standard ·
+NBS and open standards https://www.thenbs.com/knowledge/nbs-and-open-standards-for-bim · Pam Building BIM licence https://www.pambuilding.com/licence-agreement ·
+OSArch open IFC repository thread https://community.osarch.org/discussion/685 · Bonsai project library / geometry on instance
+https://community.osarch.org/discussion/comment/28818/ · Revit Transfer Project Standards
+https://help.autodesk.com/cloudhelp/2024/ENU/Revit-Customize/files/GUID-2A49FE80-1B07-4C95-A0FE-42CE2001F3C2.htm · ISO 22014:2024
+https://www.iso.org/standard/84473.html · bimstore API https://www.bimstore.co/resources/bimstore-api-launched (terms not read).

@@ -762,6 +762,8 @@ W-TYPE-EDIT 60/0 unchanged. Modeller cache v391.
 
 ## §5 Palette filled from the user's own models · size M · order 5 (its extractor half runs in parallel from the start)
 
+> **Continued in `prompts/SPEC_PALETTE_LIBRARY.md` (2026-12-13):** the shipped library, imports from free libraries, fitness badges, more part kinds.
+
 **User-visible.** Open any IFC (the real Open path; residents too) → **"Add this model's types to my palette"**. The palette
 (a lazy panel) lists, by class: wall types (name, total thickness, layers), slab / roof / covering types, and door / window
 types (name, size, real mesh, instance count in the source).
