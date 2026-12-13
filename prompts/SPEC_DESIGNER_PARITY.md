@@ -1411,3 +1411,27 @@ take D's case; S3a gate boxes 202 = all; S3b the room also in a pair with the cr
 0.1085 m (> 0.02) and the gate over boxes WITH the room names clash(237, 240) (S1, not vacuous); Save `red=0`; gate boxes 201 = 202 − 0 anchors
 − 1 room, the door and the 4 walls in it; a wall drawn through the south wall still blocks Save with clash(241, 233), no room in any pair.
 Re-run: W-ROOM-AREA 10 / 0 · W-WALL-JOINS 19 / 0. Logs: `~/.cache/author_feas/designer/yellow/logs/room_save_*.log`, `rerun_a_*.log`.
+
+### §9e.b The cost ledger covers the typed dimension row — one owner of the bottom-left stack
+**Measured (take D, 1920 × 1080):** `#s10-ledger` (proj_order_ui.js, fixed `left:252px; bottom:92px`) lies over `#dim-param`, `#dim-wall-t`,
+`#dim-wall-h` once an edit the ledger counts exists (a click on the field opens the ledger). **Cause (code):** `#dim-row` is not fixed where its
+inline style says: `modeller.html` `_dimAboveHist` raises it above the history dot line as the line grows (§D87) — measured 97 px from the bottom
+after one drawn rectangle — while the ledger stays at 92 px and the Δ pin (`edit_delta_ui.js` `#s8-delta-pin`) at 122 px. Three boxes, three owners,
+no stacking rule. The witnesses ran at 1280 px; the probe below shows it at 1280 × 860 too.
+**Rule (one owner):** `modeller.html` `_stackBottom()` places the bottom-left stack bottom up: history dot line → `#dim-row` (as before) → the
+ledger, if shown → the Δ pin, if shown; each 6 px above the top of the one below, never lower than its old fixed place (ledger 92, pin 122). The
+row counts one field's height (26 px) while it is empty, so the ledger does not jump when a field shows. It runs when the dot line or the row
+resizes, on window resize, and when the ledger or the pin shows (they call `window.__stackBottom()`). `§STACK-BOTTOM <id> bottom=` when a place changes.
+**Witness W-LEDGER-CLEAR** (`modeller/tests/witness_ledger_clear.js`; issue: *"at 1920 px the cost ledger covers #dim-param, #dim-wall-t and #dim-wall-h
+once edits exist on an opened building; the witnesses ran at 1280 px only"*), Duplex opened, a typed rectangle drawn and one of its walls nudged
+(M, →: the ledger counts moves), each arm at **1920 × 1080 and 1280 × 860**:
+- **L0** not vacuous: the ledger is shown. **L1** Wall tool on: `#dim-wall-t`, `#dim-wall-h` and every other shown field of `#dim-row` (counted) are
+  each the element at their own centre (`elementFromPoint`), and so is the ledger. **L2** a drawn wall selected: `#dim-param` and the ledger likewise.
+- **L3** (1920) an OPENED element nudged and selected: the Δ pin shows as well; pin, ledger and the shown fields overlap nowhere, each clear at its centre.
+**§9e.b RESULT 2026-12-14 (bim-ootb `fix/yl-ledger-stack`):** `modeller.html` `_stackBottom` (+ `window.__stackBottom`, called by `proj_order_ui.js`
+`refreshLedger` and `edit_delta_ui.js` `showPin`; a ResizeObserver on `#dim-row`); cache v414. **W-LEDGER-CLEAR main: 3 / 5** (L1 / L2 at BOTH sizes:
+`#dim-wall-t`, `#dim-wall-h`, `#dim-param` → `DIV#s10-ledger`; the ledger at bottom 92 = rect top 963 at 1080 px over the row's fields at 957; L3 the
+ledger over `#dim-type` and `#dim-param`) → **branch 8 / 0**: the ledger at bottom 129 (row bottom 97 + 26 + 6), the pin at 160 above it; every shown field
+(2 + 5 others in the Wall tool) clear at 1920 × 1080 and 1280 × 860; pin, ledger and fields overlap nowhere. Re-run: W-S8-EDIT-DELTA 10 / 0 ·
+W-E2E-SKETCH-DIMS 20 / 0 · W-S10-LEDGER 0 / 1 on BOTH builds (its harness stops after K0 on a puppeteer click, "detached" / "not clickable": pre-existing,
+not this change). Logs: `~/.cache/author_feas/designer/yellow/logs/ledger_*.log`, `rerun_b_*.log`.

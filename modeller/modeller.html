@@ -333,9 +333,9 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      (viewer/i18n), translating by exact English text (dictionary page) incl. panels built later; flag button #header-flag-btn. -->
 <script>window.__TRL_INPLACE = true; window.__TRL_DICT_PAGE = true;</script>
 <script src="../viewer/locale_loader.js?v=aa9e070a"></script>
-<script src="edit_delta_ui.js?v=0e04a732" onerror="console.warn('§S8 LOAD_FAIL edit_delta_ui.js')"></script>
+<script src="edit_delta_ui.js?v=50bc3b5b" onerror="console.warn('§S8 LOAD_FAIL edit_delta_ui.js')"></script>
 <!-- §S9 (TM_4D5D_VARIANCE_LANE §S9): "ERP ▸ Project Order" for the selected parts. Lazy: the Viewer-side ERP owners load only when the button is clicked. -->
-<script src="proj_order_ui.js?v=c311ea8a" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
+<script src="proj_order_ui.js?v=d03744e9" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
 <!-- Real-placement gate (WalkerDoctrine.md §10): the ONE shared resolveRealPlacement() every leaf placement
      (fixture, pipe, future component) must route through instead of inventing a bbox constant. Loaded BEFORE
      routewalker.js, whose _rwPlaceFromBOM (Path B fixture placement) is its first wired call site. -->
@@ -3153,8 +3153,25 @@ const dimRot = document.getElementById('dim-rot'), dimScale = document.getElemen
 // §D87 (prompts/DXF2BIM_FOUNDATION_LANE.md, W-SHED-WALL-EDIT): the typed Move / Rotate / Scale fields stay just above the history dot line. #hist-dots (bottom 58px, z 9999)
 // grows upward as ops accumulate; at a fixed bottom:62px the fields ended under it after a Convert (measured: elementFromPoint on #dim-move = #hist-back), unclickable.
 const dimRow = document.getElementById('dim-row'), histDots = document.getElementById('hist-dots');
-function _dimAboveHist() { if (!dimRow || !histDots) return; const r = histDots.getBoundingClientRect(); dimRow.style.bottom = Math.max(62, Math.round(r.height > 0 ? window.innerHeight - r.top + 6 : 62)) + 'px'; }
+function _dimAboveHist() { if (!dimRow || !histDots) return; const r = histDots.getBoundingClientRect(); dimRow.style.bottom = Math.max(62, Math.round(r.height > 0 ? window.innerHeight - r.top + 6 : 62)) + 'px'; _stackBottom(); }
+// §9e.b (prompts/SPEC_DESIGNER_PARITY.md §9e.b — Witness: W-LEDGER-CLEAR): ONE owner of the bottom-left stack, bottom up: the history dot line → the typed
+// dimension row (#dim-row, above) → the cost ledger (#s10-ledger, proj_order_ui.js) → the Δ pin (#s8-delta-pin, edit_delta_ui.js), each shown one placed 6 px
+// above the one below. Before: the ledger sat at a fixed bottom:92px and the pin at 122px while the row rose above the dot line (at 1080 px high: to 97 px),
+// so the ledger covered #dim-param / #dim-wall-t / #dim-wall-h. The row keeps one field's height (26 px) while empty, so nothing jumps when a field shows.
+const _STACK_MIN = { 's10-ledger': 92, 's8-delta-pin': 122 };
+function _stackBottom() {
+  if (!dimRow) return;
+  const r = dimRow.getBoundingClientRect(); let floor = window.innerHeight - r.bottom + Math.max(r.height, 26) + 6;
+  for (const id of Object.keys(_STACK_MIN)) {
+    const e = document.getElementById(id); if (!e || getComputedStyle(e).display === 'none') continue;
+    const b = Math.max(_STACK_MIN[id], Math.round(floor));
+    if (e.style.bottom !== b + 'px') { e.style.bottom = b + 'px'; console.log('§STACK-BOTTOM ' + id + ' bottom=' + b + ' (row bottom ' + Math.round(window.innerHeight - r.bottom) + ', height ' + Math.round(r.height) + ')'); }
+    floor = b + e.getBoundingClientRect().height + 6;
+  }
+}
+window.__stackBottom = () => requestAnimationFrame(_stackBottom);   // the ledger / the pin call it when they show or change
 if (window.ResizeObserver && histDots) new ResizeObserver(_dimAboveHist).observe(histDots);
+if (window.ResizeObserver && dimRow) new ResizeObserver(window.__stackBottom).observe(dimRow);
 window.addEventListener('resize', _dimAboveHist);
 // ── §POLISH3 §V7 (RESUME_MODELLER_POLISH3.md — Witness: W-E2E-FLOATDIM): in-scene floating dimension
 // readout during a drag. ONE reusable canvas-texture Sprite (core build — CSS2DRenderer is not vendored),

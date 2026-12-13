@@ -184,6 +184,9 @@
   }
   async function refreshLedger() {
     var seq = ++_lseq, box = _el('s10-ledger', 'div', LEDGER_CSS);
+    try { return await _refreshLedger(seq, box); } finally { if (window.__stackBottom) window.__stackBottom(); }   // §9e.b: the bottom-left stack is placed by modeller.html (_stackBottom)
+  }
+  async function _refreshLedger(seq, box) {
     var nEdits = _activeEdits().length, dwRows = _dwRows(), nGen = dwRows.filter(function (r) { return r.dw && !r.undone; }).length;
     if (!nEdits) _snapBase();                                                  // the baseline follows every clean state (a Walk before the first edit is part of it)
     if (!nEdits && !nGen) { box.style.display = 'none'; _lastLedger = null; return null; }   // §S10 rule 1 + §S12 rule 5: nothing edited and nothing generated -> nothing shown
