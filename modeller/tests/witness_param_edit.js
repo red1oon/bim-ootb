@@ -275,7 +275,7 @@ runE2E('W-PARAM-EDIT', async (t) => {
   };
   const atA = [gx + 2, gy + 2, 3.2];
   await refuse('path-not-editable', A, atA, 'pitch=30');
-  await refuse('target-crafted', D, null, 'h=2.5');   // the door itself (a crafted GEOM_INSERT), selected by a raycast-verified click
+  await refuse('target-crafted', D, null, 'd=0.3');   // the door itself (a crafted GEOM_INSERT): depth is not a family parameter (SPEC_PARAMETRIC_FAMILY §0.1; w= / h= flex it since then)
   await refuse('value-out-of-range', A, atA, 'h=0');
   await refuse('value-out-of-range', A, atA, 't=-0.1');
   await refuse('opening-above-top', A, atA, 'h=1.5');
