@@ -1231,6 +1231,17 @@ function _dropOutline(fid) {
   o.line.geometry.dispose(); o.line.material.dispose();
   _selOutlines.delete(fid);
 }
+// §FAMILY-SET (bim-ootb prompts/SPEC_PARAMETRIC_FAMILY.md §0.5 — Witness: W-FAMILY-TYPE T9): ONE selected door / window of a component type lights
+// every OTHER member of its type (amber: tint + outline). Members from the types' own index (DesignerParam.index().inst), never a second list.
+let _famSet = new Set(), _famSig = '';
+function _familyMembers() {
+  const DP = window.DesignerParam, O = window.Bonsai.oplog;
+  if (!DP || !O || !O.db || selectedIds.size !== 1 || selectedId == null) return { list: [], T: null };
+  const ops = DP.liveOps(), T = DP.typeOf(selectedId, ops); if (!T || T.missing) return { list: [], T: null };
+  const te = DP.typeEffective(T.key, ops); if (!te || te.kind !== 'component') return { list: [], T: null };
+  const list = (DP.index(ops).inst.get(String(T.key)) || []).map(f => isNaN(+f) ? f : +f).filter(f => f !== selectedId && DP.rowOf(f, ops));
+  return { list, T };
+}
 function _syncSelOutlines() {
   const g = window.Bonsai.group && window.Bonsai.group(); if (!g) { Array.from(_selOutlines.keys()).forEach(_dropOutline); return; }
   const meshByFid = {}; g.children.forEach(o => { if (o.isMesh && o.userData.featureId != null) meshByFid[o.userData.featureId] = o; });
@@ -1240,10 +1251,11 @@ function _syncSelOutlines() {
     // group (outside-fold children; bonsai_kernel does not dispose a line). A still-selected element whose mesh is the SAME gets its line back;
     // only a new mesh (the moved element) rebuilds. Before, every edit rebuilt every selected outline. (Shifting a moved element's outline
     // instead was tried and dropped: EdgesGeometry merges vertices on a 1e-4 m grid, so a shifted outline can differ from a rebuilt one.)
-    if (selectedIds.has(fid) && m && m.geometry.uuid === o.geoUuid && o.line.parent !== g && !o.line.parent) { g.add(o.line); return; }
-    if (!selectedIds.has(fid) || !m || m.geometry.uuid !== o.geoUuid || o.line.parent !== g) _dropOutline(fid);
+    const want = selectedIds.has(fid) || _famSet.has(fid);   // §FAMILY-SET: a lit member keeps its outline like a selected element
+    if (want && m && m.geometry.uuid === o.geoUuid && o.line.parent !== g && !o.line.parent) { g.add(o.line); return; }
+    if (!want || !m || m.geometry.uuid !== o.geoUuid || o.line.parent !== g) _dropOutline(fid);
   });
-  selectedIds.forEach(fid => {
+  new Set([...selectedIds, ..._famSet]).forEach(fid => {
     const m = meshByFid[fid]; if (!m) return;
     let o = _selOutlines.get(fid);
     if (!o) {
@@ -1253,7 +1265,7 @@ function _syncSelOutlines() {
       const _ems = performance.now() - _e0; if (_ems > 20) console.log('§SEL-OUTLINE built fid=' + fid + ' verts=' + (m.geometry.attributes.position ? m.geometry.attributes.position.count : 0) + ' ms=' + _ems.toFixed(1));
       g.add(line); o = { line, geoUuid: m.geometry.uuid }; _selOutlines.set(fid, o);
     }
-    o.line.material.color.setHex(fid === selectedId ? 0x4fc3f7 : 0x2b6a9c);   // primary bright, secondary dimmer
+    o.line.material.color.setHex(fid === selectedId ? 0x4fc3f7 : selectedIds.has(fid) ? 0x2b6a9c : 0xffb74d);   // primary bright, secondary dimmer, §FAMILY-SET amber
     o.line.visible = m.visible;                            // an eye-hidden mesh hides its outline too (§V1)
   });
   window.__selOutlineCount = _selOutlines.size;            // witness oracle
@@ -1261,7 +1273,14 @@ function _syncSelOutlines() {
 function _paintSel() {                                    // emissive: primary brighter, secondaries dimmer, the rest off
   const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return;
   const t0 = performance.now();
-  g.children.forEach(o => { if (o.isMesh) _emis(o, selectedIds.has(o.userData.featureId) ? (o.userData.featureId === selectedId ? 0x2b5a8c : 0x1f3f5c) : 0x000000); });
+  const fm = _familyMembers(); _famSet = new Set(fm.list); window.__familySet = fm.T ? { sel: selectedId, key: fm.T.key, name: fm.T.name, members: fm.list.slice() } : null;
+  const sig = fm.T ? selectedId + '|' + fm.T.key + '|' + fm.list.join(',') : '';
+  if (sig !== _famSig) {
+    if (fm.T) { console.log('§FAMILY-SET sel=' + selectedId + ' type=#' + fm.T.key + ' "' + fm.T.name + '" members=' + JSON.stringify(fm.list));
+    }   // the status line is the click's own (it reads window.__familySet), so a repaint never overwrites another message
+    _famSig = sig;
+  }
+  g.children.forEach(o => { if (o.isMesh) _emis(o, selectedIds.has(o.userData.featureId) ? (o.userData.featureId === selectedId ? 0x2b5a8c : 0x1f3f5c) : _famSet.has(o.userData.featureId) ? 0x4a3200 : 0x000000); });
   const t1 = performance.now();
   _syncSelOutlines();
   const t2 = performance.now();
@@ -1411,7 +1430,7 @@ function _paramField() {
   const one = selectedIds.size <= 1 && selectedId != null, op = one && window.Bonsai.oplog.db ? window.Bonsai.oplog._geomOps().find(o => o.id === selectedId) : null;
   dp.style.display = op ? '' : 'none';
   // §FAMILY (SPEC_PARAMETRIC_FAMILY.md §0.1): a placed component with its own real mesh lists its w / h too (loaded on that selection, not at open)
-  if (op && (_PARAM_LEAF.has(op.op_type) || (op.op_type === 'GEOM_INSERT' && op.parameters && op.parameters.realGeomHash && !op.parameters.anchorOnly)) && !window.DesignerParam) window.Bonsai.paramLib().then(() => { _propsPanel(); _typeFields(); }).catch(e => console.warn('§PARAM load fail ' + (e && e.message || e)));
+  if (op && (_PARAM_LEAF.has(op.op_type) || (op.op_type === 'GEOM_INSERT' && op.parameters && op.parameters.realGeomHash && !op.parameters.anchorOnly)) && !window.DesignerParam) window.Bonsai.paramLib().then(() => { _propsPanel(); _typeFields(); _paintSel(); }).catch(e => console.warn('§PARAM load fail ' + (e && e.message || e)));
   _typeFields();
 }
 // §TYPE (prompts/SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT): #dim-type edits the TYPE of the ONE selected element (one GEOM_TYPE_OVERRIDE row, every
@@ -1868,7 +1887,7 @@ canvas.addEventListener('pointerdown', (e) => {           // bare (no-shift) pic
   if (!inSelectCtx() || e.button !== 0 || e.shiftKey) return;
   const hit = pickAt(e.clientX, e.clientY);
   if (hit && hit.object.isInstancedMesh) { pickInstance(hit.object, hit.instanceId); return; }   // §Q2: walked fixture → identify
-  if (hit) { clearInstPick(); highlight(hit.object); setStat('selected feature #' + selectedId); }
+  if (hit) { clearInstPick(); highlight(hit.object); const fs = window.__familySet; setStat('selected feature #' + selectedId + (fs && fs.sel === selectedId ? ' · type "' + fs.name + '": ' + fs.members.length + ' other member' + (fs.members.length === 1 ? '' : 's') + ' highlighted' : '')); }   // §FAMILY-SET
 });
 // ── M3 HOVER PRE-PICK (W-BONSAI-HOVER) ──────────────────────────────────────────────────────────
 // Raycast under the cursor BEFORE any click and give the feature a faint glow (dimmer than selection) + a

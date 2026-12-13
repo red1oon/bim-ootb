@@ -12,6 +12,7 @@
  *   T5  an instance w= on D2 wins over its type; the type's h= still moves D1 and D2
  *   T6  Ctrl+Z through every step: all three doors byte-identical to each earlier state; Ctrl+Y back to each
  *   T7  refusals, 0 rows: a type w= pushing a follower off its wall (names the door), new= empty, a taken name
+ *   T9  the family is SEEN (§0.5): D1 selected → D2 lit amber (tint + outline), D3 (untyped) not; D3 selected → no set
  *   T8  export: IfcDoorType "Wide door" over D1 and D2 only; each IfcDoor's OverallWidth / OverallHeight = its size
  *   PAR incremental = cold full replay after each step (note: PAR alone is blind to a wrong-in-both-paths hole: T3's ray is the check)
  * usage: flock <lock> timeout 2400 node modeller/tests/witness_family_type.js > log 2>&1
@@ -184,6 +185,18 @@ runE2E('W-FAMILY-TYPE', async (t) => {
   t.assert('T4 w=' + W4 + ' on the type → ONE row; D1 AND D2 at ' + W4 + ' (frames kept); D3 byte-identical', e4.rows.length === 1 && near(s4.d1.w, W4) && near(s4.d2.w, W4) && bandsKept(s0.d1, s4.d1) && bandsKept(s0.d2, s4.d2) && s4.d3.hash === s0.d3.hash,
     JSON.stringify({ w1: s4.d1.w, w2: s4.d2.w, d3: [s0.d3.hash, s4.d3.hash], line: (e4.line || '').slice(0, 120) }));
   await PAR('T4 type w again', e4.step);
+
+  // T9 the family is SEEN (§0.5): D1 selected → D2 (same type) lit amber (tint + outline); D3 (no type) not; D3 selected → no set
+  const lit = () => pg.evaluate((d2, d3) => { const g = window.Bonsai.group(), m = f => g.children.find(o => o.isMesh && o.userData.featureId === f), ol = f => g.children.find(o => o.userData && o.userData.selOutline && o.userData.outlineFor === f);
+    const hex = f => { const x = m(f); return x && x.material && x.material.emissive ? x.material.emissive.getHex() : null; }, oc = f => { const l = ol(f); return l && l.visible !== false ? l.material.color.getHex() : null; };
+    return { set: window.__familySet, d2: { em: hex(d2), ol: oc(d2) }, d3: { em: hex(d3), ol: oc(d3) } }; }, D2, D3);
+  const m9 = t.slog.length; await selectSide(D1); await waitLine(/^§FAMILY-SET sel=/, m9, 15000); await sleep(300);
+  const l9 = await lit(), stat9 = await pg.evaluate(() => (document.getElementById('stat') || {}).textContent || '');
+  await selectSide(D3); await sleep(500); const l9b = await lit();
+  console.log('§FFT T9 D1 selected ' + JSON.stringify(l9) + ' stat=' + JSON.stringify(stat9.slice(0, 80)) + ' | D3 selected ' + JSON.stringify(l9b));
+  t.assert('T9 D1 selected: the status line names the type and "1 other member highlighted"; D2 (its type\'s other member) is lit amber — tint 0x4a3200 + outline 0xffb74d; D3 (untyped) is not; D3 selected: no family set',
+    /type "Wide door": 1 other member highlighted/.test(stat9) && !!l9.set && JSON.stringify(l9.set.members) === JSON.stringify([D2]) && l9.d2.em === 0x4a3200 && l9.d2.ol === 0xffb74d && l9.d3.em === 0 && l9.d3.ol == null && !l9b.set && l9b.d2.em === 0 && l9b.d2.ol == null,
+    JSON.stringify({ l9, l9b }));
 
   // T5 an instance value wins over its type; a type h still moves it
   const W5 = r6(W0 + 0.1), H5 = r6(H0 + 0.1); await selectSide(D2);

@@ -192,3 +192,22 @@ Structure tried and dropped (§0.4): no structural insert with its own mesh in t
 W-E2E-INSERT-OPENING 7/0 · W-FOLD-INCR-PARITY 115/0 ×2 · W-CLIPBOARD 6/0 · W-BOOT-WEIGHT 22/0 · W-DELETE-HOST 8/0 · W-RELOAD-FOLD 6/0 · W-WALL-DRAW
 23/0 · W-CLASSED-OPS 21/0 · W-DESIGNER-CHAIN PART=2 27/0 · W-FAMILY-FLEX node 30/0 + page 24/0 · W-DESIGNER-CHAIN PART=1 20/1 → the red (B: 3 app
 files ERR_ABORTED in the offline phase) re-run PHASES=B: main 9/0, branch 9/0 (a one-off) · W-LINK-RIDE L2 red as on main (pre-existing).
+
+## §0.5 The family is SEEN — members highlighted (owner 2026-12-13: "Ok as long the set family members are highlighted to user to appreciate")
+**User-visible:** select ONE door or window that has a component type: every OTHER element of that type lights up amber (tint + outline), beside
+the blue of the selection; the click's status line adds `· type "<name>": N other member(s) highlighted` (the click owns the line; a repaint never
+writes it — measured: a repaint-written line was overwritten by the click's own message). After a type edit (`w=` in the type field, the selection
+kept) the members that just followed are the ones lit. Select an untyped door, a wall, or several elements: no family set.
+**Design (one owner of selection paint):** `_paintSel` gains a third tier. Members = `DesignerParam.index(ops).inst.get(key)` of the selected
+element's type when that type is `kind:'component'` (doors / windows; drawn wall types are not lit: a scope choice, to keep every existing
+selection witness unchanged), minus the selection, active rows only. Emissive `0x4a3200`, outline `0xffb74d` through the same
+`_syncSelOutlines` cache. `§FAMILY-SET sel= type=#key "name" members=[…]` when the set changes; `window.__familySet` (witness oracle).
+**Witness:** W-FAMILY-TYPE **T9** (after T4: D1 selected → D2 is lit: in `__familySet`, emissive amber, outline amber; D3 (untyped) is not;
+D3 selected → no set) and W-DESIGNER-CHAIN PART=3 **§FAM-SET** (the film's type beat: the doors of the type are lit when the type edit lands).
+
+### §0.5 RESULT 2026-12-13 (bim-ootb `feat/family-set-highlight`)
+**W-FAMILY-TYPE T9 ✅ → 26 / 0**: D1 selected → `__familySet` {type "Wide door", members [D2]}; D2 emissive 0x4a3200 + outline 0xffb74d; D3 (untyped) 0 /
+no outline; the click's status line "· type "Wide door": 1 other member highlighted"; D3 selected → no set. **W-DESIGNER-CHAIN PART=3 13 / 0** (+§FAM-SET:
+right after the type edit the other door of the type is lit). Found on the way: a status line written by the repaint was overwritten by the click's own
+message → the click now owns the line. Re-run (selection paint changed): W-E2E-SELOUTLINE 5/0 · W-E2E-SEL-TINT-REFOLD 9/0 · W-FAMILY-FLEX page 24/0 ·
+W-PARAM-EDIT 38/0 · W-TYPE-EDIT 60/0 · W-BOOT-WEIGHT 22/0 · W-FOLD-INCR-PARITY Duplex 115/0 · W-DESIGNER-CHAIN PART=2 27/0.

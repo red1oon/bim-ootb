@@ -34,6 +34,7 @@
  *   §FAM-REFUSE  w=0.1 → family-too-small, 0 rows (F5)
  *   §FAM-SIBLING D's mesh flexed to S's overall width = S's planes (w, h) — the source model's own other size (F6), from the palette's stored meshes
  *   §FAM-TYPE    new= on D1 (Duplicate type), w= on that type → D1 follows; D2 retyped → follows; the type again → both (T1–T4)
+ *   §FAM-SET     right after the type edit, the type's other door is lit amber (tint + outline) (§0.5)
  *   §FAM-WINDOW  a palette window type into the north wall; w= / h= on it: frame planes kept, the hole follows (P2 of SPEC_PALETTE_LIBRARY)
  *   §FAM-EXPORT  IfcDoorType = the duplicate (the palette type has no door left: USED types only), each IfcDoor / IfcWindow OverallWidth / OverallHeight = its size
  *   §DP-SIGNED   the whole op-log verifies.  Phase A only (no offline phase in Part III).
@@ -391,6 +392,11 @@ async function familySteps(c) {
     t1.rows.length >= 2 && KEY != null && t2.rows.length === 1 && near(g2.w, W2) && near(h2.w, f0.w) && near(g3.w, W2) && t4.rows.length === 1 && near(g4a.w, W4) && near(g4b.w, W4) && kept(f0.pw, g4a.pw) && kept(f0.pw, g4b.pw),
     JSON.stringify({ t1: t1.rows.map(r => r.op_type), d1: [g2.w, g4a.w], d2: [h2.w, g3.w, g4b.w] }));
   H.cost('family-type', t4.line); R.type = KEY;
+  // §FAM-SET (§0.5): right after the type edit (D1 still selected) its type's other member D2 is lit amber — the film's "every door of it" moment
+  const fs = await pg.evaluate((d2) => { const g = window.Bonsai.group(), m = g.children.find(o => o.isMesh && o.userData.featureId === d2), l = g.children.find(o => o.userData && o.userData.selOutline && o.userData.outlineFor === d2);
+    return { set: window.__familySet, em: m && m.material.emissive ? m.material.emissive.getHex() : null, ol: l ? l.material.color.getHex() : null }; }, d2.fid);
+  console.log('§FAM-SET ' + JSON.stringify(fs));
+  c.assert(P + ' SET right after the type edit the other door of the type is lit amber (tint + outline) — the family is seen (§0.5)', !!fs.set && fs.set.members.includes(d2.fid) && fs.em === 0x4a3200 && fs.ol === 0xffb74d, JSON.stringify(fs));
   // §FAM-WINDOW
   const wn = await place(Wn.key, 5, 6);
   if (!wn) c.inc(P + ' WINDOW', 'the palette window did not go into the north wall');
