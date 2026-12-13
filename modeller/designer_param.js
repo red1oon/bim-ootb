@@ -55,9 +55,11 @@
   // (defaults; a value the instance's own row states wins, except a layered type's thickness), and what an "Edit type" may change.
   // base.z and justify are INSTANCE placement (set per element with GEOM_PARAM): on a type they are refused `type-param-not-editable` (decided).
   var TYPE_OPS = { GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1 };
-  var TYPE_CLS = { IfcWallType: { ops: ['GEOM_WALL'], occ: 'IfcWall' }, IfcSlabType: { ops: ['GEOM_SLAB'], occ: 'IfcSlab' }, IfcCoveringType: { ops: ['GEOM_SLAB'], occ: 'IfcCovering' }, IfcRoofType: { ops: ['GEOM_ROOF'], occ: 'IfcRoof' } };
+  var TYPE_CLS = { IfcWallType: { ops: ['GEOM_WALL'], occ: 'IfcWall' }, IfcSlabType: { ops: ['GEOM_SLAB'], occ: 'IfcSlab' }, IfcCoveringType: { ops: ['GEOM_SLAB'], occ: 'IfcCovering' }, IfcRoofType: { ops: ['GEOM_ROOF'], occ: 'IfcRoof' },
+    // §FAMILY-TYPE (SPEC_PARAMETRIC_FAMILY.md §0.2): component types (palette / duplicated) over GEOM_INSERTs — retyped only among types of the SAME mesh
+    IfcDoorType: { ops: ['GEOM_INSERT'], occ: 'IfcDoor', component: true }, IfcWindowType: { ops: ['GEOM_INSERT'], occ: 'IfcWindow', component: true } };
   var INHERIT = { GEOM_WALL: ['thickness', 'height', 'layers'], GEOM_SLAB: ['thickness', 'layers'], GEOM_ROOF: ['thickness', 'pitchDeg', 'overhang'] };
-  var TYPE_EDIT = { IfcWallType: ['thickness', 'height', 'layers', 'name'], IfcSlabType: ['thickness', 'layers', 'name'], IfcCoveringType: ['thickness', 'layers', 'name'], IfcRoofType: ['thickness', 'pitchDeg', 'overhang', 'name'] };
+  var TYPE_EDIT = { IfcDoorType: ['w', 'h', 'name'], IfcWindowType: ['w', 'h', 'name'], IfcWallType: ['thickness', 'height', 'layers', 'name'], IfcSlabType: ['thickness', 'layers', 'name'], IfcCoveringType: ['thickness', 'layers', 'name'], IfcRoofType: ['thickness', 'pitchDeg', 'overhang', 'name'] };
   var TYPE_ALIAS = { t: 'thickness', thickness: 'thickness', h: 'height', height: 'height', name: 'name', pitch: 'pitchDeg', pitchdeg: 'pitchDeg', overhang: 'overhang',
     j: 'justify', justify: 'justify', z: 'base.z', 'base.z': 'base.z' };
 
@@ -87,7 +89,7 @@
         a.push({ id: o.id, path: P.path, value: P.value, mesh: P.mesh || null }); rows++; continue;
       }
       if (t === 'GEOM_TYPE') { defs.set(String(o.id), o); typeRows++; continue; }
-      if (t === 'GEOM_TYPE_OVERRIDE') { var Q = par(o); if (Q.parent == null || !Q.path) continue; var kk = String(Q.parent), b = tov.get(kk); if (!b) tov.set(kk, b = []); b.push({ id: o.id, path: Q.path, value: Q.value }); typeRows++; continue; }
+      if (t === 'GEOM_TYPE_OVERRIDE') { var Q = par(o); if (Q.parent == null || !Q.path) continue; var kk = String(Q.parent), b = tov.get(kk); if (!b) tov.set(kk, b = []); b.push({ id: o.id, path: Q.path, value: Q.value, mesh: Q.mesh || null }); typeRows++; continue; }
       if (t === 'GEOM_RETYPE') { var R = par(o); typeRows++; if (R.parent != null && byId.has(String(R.parent))) { if (R.typeRef == null) of.delete(String(R.parent)); else of.set(String(R.parent), String(R.typeRef)); } continue; }
       var C = o.parameters; if (C && typeof C === 'object' && C.typeRef != null) of.set(String(o.id), String(C.typeRef));
     }
@@ -108,9 +110,25 @@
   }
   function rowOf(fid, ops) { return index(ops).byId.get(String(fid)) || null; }
   // §FAMILY: the active w / h rows of an insert, latest per path: {w: {value, mesh, id}, h: …} | null
+  //   §FAMILY-TYPE (§0.2): its component type's w / h first (type < type override), then its own latest rows; a null row = "follow the type"
   function familyOf(fid, ops) {
-    var a = index(ops).by.get(String(fid)), out = null;
-    if (a) a.forEach(function (r) { if (FAMILY_PATHS.indexOf(r.path) >= 0 && r.mesh) { out = out || {}; out[r.path] = { value: +r.value, mesh: r.mesh, id: r.id }; } });
+    var I = index(ops), out = null, key = I.of.get(String(fid));
+    if (key != null && I.defs.has(key)) {
+      var T = typeEffective(key, ops);
+      if (T && T.kind === 'component' && T.params.flexMesh) FAMILY_PATHS.forEach(function (p) {
+        if (T.params[p] == null || !T.params.flexMesh[p]) return; out = out || {};
+        var ts = T.src[p] || { source: 'type', id: T.id }; out[p] = { value: +T.params[p], mesh: T.params.flexMesh[p], id: ts.id, from: ts.source, type: T.key, name: T.name };
+      });
+    }
+    var a = I.by.get(String(fid)), last = {};
+    if (a) a.forEach(function (r) { if (FAMILY_PATHS.indexOf(r.path) >= 0) last[r.path] = r; });
+    Object.keys(last).forEach(function (p) { var r = last[p]; if (r.value == null || !r.mesh) return; out = out || {}; out[p] = { value: +r.value, mesh: r.mesh, id: r.id, from: 'override' }; });
+    return out;
+  }
+  // the hosts of the openings tied to these fillings (a family change re-cuts them) — paramTouch / touchOf
+  function hostsOfFillings(fids, ops) {
+    var want = new Set(fids.map(String)), out = [];
+    ops.forEach(function (c) { if (c.op_type !== 'GEOM_CUT') return; var C = par(c); if (C.slide && C.slide.fillingFid != null && want.has(String(C.slide.fillingFid)) && C.parent != null && out.indexOf(C.parent) < 0) out.push(C.parent); });
     return out;
   }
   // an insert's yaw in degrees: its placement.rot + every active GEOM_ROTATE on it
@@ -155,6 +173,7 @@
     (I.tov.get(String(key)) || []).forEach(function (r) {
       if (r.path === 'name') { name = r.value; src.name = { source: 'type-override', id: r.id }; return; }
       setPath(params, r.path, r.value); src[keys(r.path)[0]] = { source: 'type-override', id: r.id }; src[r.path] = { source: 'type-override', id: r.id };
+      if (r.mesh && FAMILY_PATHS.indexOf(r.path) >= 0) { params.flexMesh = params.flexMesh || {}; params.flexMesh[r.path] = r.mesh; }   // §FAMILY-TYPE
     });
     if (Array.isArray(params.layers) && params.layers.length) { params.thickness = sumLayers(params.layers); src.thickness = src.layers || { source: 'type', id: d.id }; }
     return { key: String(key), id: d.id, cls: D.cls, kind: D.kind, name: name, params: params, src: src, n: (I.inst.get(String(key)) || []).length, source: D.source || null };
@@ -209,12 +228,12 @@
   function resolve(o, ops) {
     var I = index(ops); if ((!I.size && !I.typed) || !o) return o;
     if (o.op_type === 'GEOM_INSERT') {   // §FAMILY: the fold reads parameters.flex = {w, h} (bonsai_library.js foldInsert)
-      var fam = I.by.has(String(o.id)) ? familyOf(o.id, ops) : null; if (!fam) return o;
+      var fam = (I.by.has(String(o.id)) || I.of.has(String(o.id))) ? familyOf(o.id, ops) : null; if (!fam) return o;
       var IP = clone(par(o)); IP.flex = { w: fam.w ? fam.w.value : null, h: fam.h ? fam.h.value : null };
       IP._pk = fnv(JSON.stringify([IP.flex.w, IP.flex.h]));
       return Object.assign({}, o, { parameters: IP });
     }
-    if (o.op_type === 'GEOM_CUT' && I.size) {   // §FAMILY: an opening tied to a flexed filling follows it (the same map, world box); _pk re-keys its host
+    if (o.op_type === 'GEOM_CUT' && (I.size || I.typed)) {   // §FAMILY (+ §0.2: a door sized by its TYPE — W-FAMILY-TYPE T3 found the hole stayed when only a type row sized it): an opening tied to a flexed filling follows it (the same map, world box); _pk re-keys its host
       var CP = par(o), fv = familyVoid(CP, ops);
       if (fv) {
         var nv = Object.assign({}, CP.void, { c1: fv.c1, c2: fv.c2 }), o2 = Object.assign({}, o, { parameters: Object.assign({}, CP, { void: nv, _pk: fv.pk }) });
@@ -252,12 +271,12 @@
   //   'first' (every instance but the first dropped, spec T5) | 'all' (none).
   function touchOf(o, ops) {
     var P = par(o);
-    if (o.op_type === 'GEOM_RETYPE') return P.parent != null ? [P.parent] : null;
+    if (o.op_type === 'GEOM_RETYPE') return P.parent != null ? [P.parent].concat(hostsOfFillings([P.parent], ops)) : null;   // §FAMILY-TYPE: + the hosts of its openings
     var key = o.op_type === 'GEOM_TYPE' ? String(o.id) : (P.parent != null ? String(P.parent) : null); if (key == null) return null;
     var l = (index(ops).inst.get(key) || []).map(function (f) { return isNaN(+f) ? f : +f; });
     var drop = typeof window !== 'undefined' ? window.__typeTouchDrop : null;
     if (o.op_type === 'GEOM_TYPE_OVERRIDE' && drop === 'first') l = l.slice(0, 1); else if (o.op_type === 'GEOM_TYPE_OVERRIDE' && drop === 'all') l = [];
-    return l;
+    return l.concat(hostsOfFillings(l, ops).filter(function (h) { return l.indexOf(h) < 0; }));   // §FAMILY-TYPE: component instances re-cut their hosts
   }
 
   // ── the Properties panel's rows: each editable value with its SOURCE (row / override #id); null = this element has none ──
@@ -268,7 +287,7 @@
     if (io && io.op_type === 'GEOM_INSERT') {   // §FAMILY: an insert's w / h with their source (mesh = its own measured size)
       var pl = familyPlanOf(io); if (!pl.ok) return null;
       var fam = familyOf(fid, ops) || {}, out = FAMILY_PATHS.filter(function (p) { return pl.plan.axes[p].ok; }).map(function (p) {
-        return { path: p, label: LABEL[p], value: fmt(fam[p] ? fam[p].value : Math.round(pl.plan.axes[p].ext * 1e6) / 1e6), source: fam[p] ? 'override #' + fam[p].id : 'mesh' };
+        var f = fam[p]; return { path: p, label: LABEL[p], value: fmt(f ? f.value : Math.round(pl.plan.axes[p].ext * 1e6) / 1e6), source: !f ? 'mesh' : f.from === 'override' ? 'override #' + f.id : f.from === 'type-override' ? 'type override #' + f.id : 'type ' + f.name };
       });
       return out.length ? out : null;
     }
@@ -288,9 +307,13 @@
     return { key: T.key, name: T.name, cls: T.cls, n: T.n, layers: T.params.layers || null, thickness: T.params.thickness, height: T.params.height, src: T.src };
   }
   // §TYPE: the types of this model a creating op type can take (the Wall tool's list, the Change type list)
-  function typesFor(opType, ops) {
+  //   fids (§FAMILY-TYPE): for GEOM_INSERTs only the component types of the selection's own mesh are offered
+  function typesFor(opType, ops, fids) {
     ops = ops || liveOps(); var I = index(ops), out = [];
-    I.defs.forEach(function (d, key) { var D = par(d), C = TYPE_CLS[D.cls]; if (!opType || (C && C.ops.indexOf(opType) >= 0)) { var T = typeEffective(key, ops); out.push({ key: key, name: T.name, cls: T.cls, n: T.n, thickness: T.params.thickness, height: T.params.height, layers: T.params.layers || null }); } });
+    var meshes = opType === 'GEOM_INSERT' && fids ? new Set(fids.map(function (f) { var o = rowOf(f, ops); return o ? String(par(o).realGeomHash) : ''; })) : null;
+    I.defs.forEach(function (d, key) { var D = par(d), C = TYPE_CLS[D.cls]; if (!opType || (C && C.ops.indexOf(opType) >= 0)) {
+      if (C && C.component && (!meshes || meshes.size !== 1 || !meshes.has(String((D.params || {}).realGeomHash)))) return;
+      var T = typeEffective(key, ops); out.push({ key: key, name: T.name, cls: T.cls, n: T.n, thickness: T.params.thickness != null ? T.params.thickness : T.params.w, height: T.params.height != null ? T.params.height : T.params.h, layers: T.params.layers || null }); } });
     return out;
   }
 
@@ -320,7 +343,7 @@
     opt = opt || {};
     var B = window.Bonsai, ops = opt.ops || liveOps(), o = rowOf(fid, ops), viaType = opt.via === 'type';
     if (!o) return refuse('no-target', 'element #' + fid + ' is not an active element of this model');
-    if (o.op_type === 'GEOM_INSERT') return checkFamily(fid, o, path, value, ops);
+    if (o.op_type === 'GEOM_INSERT') return checkFamily(fid, o, path, value, ops, opt);
     if (!WHITELIST[o.op_type] || WHITELIST[o.op_type].indexOf(path) < 0)
       return refuse('path-not-editable', '"' + path + '" is not an editable dimension of ' + o.op_type + (WHITELIST[o.op_type] ? ' (editable: ' + WHITELIST[o.op_type].join(', ') + ')' : ' (it has none)'));
     if (path === 'justify' ? !JUSTIFY[String(value).toLowerCase()] : (NUMERIC[path] && !isFinite(value))) return refuse('value-out-of-range', path + ' = ' + value + ' is not a value it can take');
@@ -390,7 +413,9 @@
   function boxOverlap(a, b, e) { return a[0] < b[1] - e && b[0] < a[1] - e && a[2] < b[3] - e && b[2] < a[3] - e && a[4] < b[5] - e && b[4] < a[5] - e; }
   // §FAMILY check (spec §0.1 refusals): the rule's own (no-plane / oblique-band / too-small), then the opening's (oblique, baked, cut-edited, misfit,
   // off-wall, overlaps-opening, opening-above-top). ok → {ok, cur, value, path, mesh: {k, ext, s}, cuts, plan}
-  async function checkFamily(fid, o, path, value, ops) {
+  //   opt (§0.2, a type edit / retype checked per door): {via:'type', probe: the ops with the type row appended} — the size the door WILL have
+  async function checkFamily(fid, o, path, value, ops, opt) {
+    opt = opt || {};
     var B = window.Bonsai, F = FF();
     if (FAMILY_PATHS.indexOf(path) < 0) return refuse('target-crafted', '#' + fid + ' is an inserted component: only its overall w= and h= are parameters (a crafted object is never stretched)');
     if (!F) return refuse('target-crafted', 'family_flex.js is not loaded');
@@ -399,7 +424,7 @@
     var bad = F.check(plan, path, +value); if (bad) return refuse(bad.reason, bad.why);
     value = +value;
     var fam = familyOf(fid, ops) || {}, cur = fam[path] ? fam[path].value : ax.ext;
-    if (Math.abs(cur - value) < 1e-9) return refuse('value-unchanged', path + ' is already ' + fmt(cur));
+    if (opt.via !== 'type' && Math.abs(cur - value) < 1e-9) return refuse('value-unchanged', path + ' is already ' + fmt(cur));
     var P = par(o); if (P.placement && (P.placement.rotX || P.placement.rotY)) return refuse('family-oblique', '#' + fid + ' is tilted: its opening is a world box and cannot follow');
     var yaw = yawOf(o, ops), q = Math.round(yaw / 90); if (Math.abs(yaw - q * 90) > 1e-6) return refuse('family-oblique', '#' + fid + ' turns ' + fmt(yaw) + '°: its opening is a world box and follows only at multiples of 90°');
     var cuts = ops.filter(function (c) { if (c.op_type !== 'GEOM_CUT') return false; var C = par(c); return C.slide && String(C.slide.fillingFid) === String(fid); });
@@ -411,7 +436,7 @@
     if (cuts.length) {
       var db = aabb(B.meshFor(fid)); if (!db) return refuse('no-target', '#' + fid + ' has no mesh on screen to measure');
       var CM = window.CutMove, net = CM ? CM.netOverrides(ops) : null;
-      var probe = ops.concat([{ id: -1, op_type: 'GEOM_PARAM', parameters: { parent: fid, path: path, value: value, mesh: mesh } }]);
+      var probe = opt.probe || ops.concat([{ id: -1, op_type: 'GEOM_PARAM', parameters: { parent: fid, path: path, value: value, mesh: mesh } }]);
       for (var i = 0; i < cuts.length; i++) {
         var c = cuts[i], C = par(c), hb = aabb(B.meshFor(C.parent));
         var cv = net && net.byCut[String(c.id)] ? CM.applyOverrides(C.void, net.byCut[String(c.id)]) : C.void, oldB = boxOfVoid(cv);
@@ -512,7 +537,7 @@
     for (var i = 0; i < list.length; i++) {
       var it = list[i], paths = it.moved.filter(function (p) { return p !== 'layers'; });
       for (var j = 0; j < paths.length; j++) {
-        var p = paths[j], c = await check(it.fid, p, it.next[p], { ops: ops, via: 'type', next: it.next, cutsOf: cutsOf }); checked++;
+        var p = paths[j], c = await check(it.fid, p, it.next[p], { ops: ops, via: 'type', next: it.next, cutsOf: cutsOf, probe: it.probe }); checked++;
         if (!c.ok) return Object.assign({}, c, { fid: it.fid, why: 'instance #' + it.fid + ': ' + c.why });
       }
     }
@@ -524,6 +549,7 @@
     if (!T) return refuse('no-target', 'type #' + key + ' is not an active type of this model');
     var allow = TYPE_EDIT[T.cls] || [], top = keys(path)[0];
     if (allow.indexOf(top) < 0) return refuse('type-param-not-editable', '"' + path + '" is not a value of the type ' + T.name + (top === 'justify' || top === 'base' ? ' (it is where each wall stands: set it per element, h=/t=/z=/j= in the dimension field)' : '') + ' (a type carries: ' + allow.map(function (x) { return x === 'layers' ? 'layerN' : x; }).join(', ') + ')');
+    if (T.kind === 'component' && FAMILY_PATHS.indexOf(path) >= 0) return checkTypeFamily(key, T, path, value, ops);
     var layered = Array.isArray(T.params.layers) && T.params.layers.length;
     if (path === 'thickness' && layered) return refuse('layered-thickness', 'the type ' + T.name + ' has ' + T.params.layers.length + ' layers: its thickness = Σ layers — edit a layer (layer1=…)');
     if (top === 'layers') {
@@ -541,6 +567,51 @@
     var ci = await checkInstances(list, ops); if (!ci.ok) return ci;
     return { ok: true, T: T, T2: T2, list: list, path: path, value: value, cur: cur, checked: ci.checked };
   }
+  // §FAMILY-TYPE (§0.2): a component type's w / h — the rule on the type's own mesh, then EVERY follower (no own value) checked as it will be
+  async function checkTypeFamily(key, T, path, value, ops) {
+    var F = FF(); value = +value;
+    var e = window.Bonsai.library.realGeometryEntry(T.params.realGeomHash); if (!e) return refuse('target-crafted', 'the type ' + T.name + ': its real mesh is not loaded on this page');
+    var plan = F.planFor(T.params.realGeomHash, e.v, e.f), ax = plan.axes[path], bad = F.check(plan, path, value); if (bad) return refuse(bad.reason, 'the type ' + T.name + ': ' + bad.why);
+    var cur = T.params[path] != null ? +T.params[path] : ax.ext;
+    if (Math.abs(cur - value) < 1e-9) return refuse('value-unchanged', 'the type ' + T.name + ' ' + path + ' is already ' + fmt(cur));
+    var mesh = { k: ax.k, ext: ax.ext, s: ax.s - ax.mn }, probe = ops.concat([{ id: -1, op_type: 'GEOM_TYPE_OVERRIDE', parameters: { parent: isNaN(+key) ? key : +key, path: path, value: value, mesh: mesh } }]);
+    var list = [];
+    (index(ops).inst.get(String(key)) || []).forEach(function (fid) { var f1 = familyOf(fid, probe), f0 = familyOf(fid, ops); var v1 = f1 && f1[path] ? f1[path].value : null, v0 = f0 && f0[path] ? f0[path].value : ax.ext;
+      if (v1 != null && Math.abs(v1 - v0) > 1e-9) { var nx = {}; nx[path] = v1; list.push({ fid: isNaN(+fid) ? fid : +fid, next: nx, moved: [path], probe: probe }); } });
+    var ci = await checkInstances(list, ops); if (!ci.ok) return ci;
+    return { ok: true, T: T, list: list, path: path, value: value, cur: cur, checked: ci.checked, familyMesh: mesh };
+  }
+  // §FAMILY-TYPE "Duplicate type" (§0.2): ONE gesture = a new component type holding the door's current size + its retype (+ a null row per path the
+  // door stated itself, so its size lives on the type now). Works on a typed door (copies its type) and an untyped one (a type from the door itself).
+  async function duplicateType(fid, name, ui) {
+    ui = ui || {};
+    var B = window.Bonsai, t0 = performance.now(), ops = liveOps(), I = index(ops), o = rowOf(fid, ops);
+    var no = function (reason, why) { console.log(TTAG + '-REFUSE reason=' + reason + ' duplicate fid=' + fid + ' why=' + why + ' (nothing committed)'); if (ui.setStat) ui.setStat('⛔ ' + why); if (ui.toast) ui.toast('⛔ ' + why, 'error'); return refuse(reason, why); };
+    name = String(name == null ? '' : name).trim();
+    if (!o || o.op_type !== 'GEOM_INSERT') return no('type-param-not-editable', '#' + fid + ' is not a placed component: new= duplicates a door / window type');
+    if (!name) return no('no-type-name', 'name the new type: new=Wide door');
+    var taken = false; I.defs.forEach(function (d, k) { var Tk = typeEffective(k, ops); if (Tk && String(Tk.name).toLowerCase() === name.toLowerCase()) taken = true; });
+    if (taken) return no('type-name-taken', 'a type named "' + name + '" already exists in this model');
+    var pl = familyPlanOf(o); if (!pl.ok) return no(pl.reason, pl.why);
+    var P = par(o), key = I.of.get(String(fid)), T = key != null && I.defs.has(key) ? typeEffective(key, ops) : null;
+    if (T && T.kind !== 'component') return no('type-param-not-editable', 'the type of #' + fid + ' is not a component type');
+    var fam = familyOf(fid, ops) || {}, params = T ? clone(T.params) : { realGeomHash: P.realGeomHash, ifc_class: P.ifc_class }, own = [];
+    params.flexMesh = {};
+    FAMILY_PATHS.forEach(function (p) { var ax = pl.plan.axes[p]; if (!ax.ok) { delete params[p]; return; }
+      params[p] = fam[p] ? fam[p].value : ax.ext; /* the mesh's own size exactly: a rounded copy moves vertices ~1e-8 (another hash) */ params.flexMesh[p] = { k: ax.k, ext: ax.ext, s: ax.s - ax.mn }; if (fam[p] && fam[p].from === 'override') own.push(p); });
+    var cls = T ? T.cls : String(P.ifc_class || 'IfcBuildingElementProxy') + 'Type', first = await B.nextOpId();
+    var src = { duplicateOf: T ? (isNaN(+T.key) ? T.key : +T.key) : 'instance #' + fid }; if (T && T.source && T.source.model) src.model = T.source.model;
+    var gops = [{ op_type: 'GEOM_TYPE', params: { key: first, cls: cls, kind: 'component', name: name, params: params, source: src } },
+      { op_type: 'GEOM_RETYPE', params: { parent: fid, typeRef: first } }].concat(own.map(function (p) { return { op_type: 'GEOM_PARAM', params: { parent: fid, path: p, value: null } }; }));
+    var r = await B.oplog.commitGesture(gops), ids = (r && r.ids) || [];
+    if (ids[0] !== first) { await B.oplog.undo(); console.error(TTAG + '-REFUSE ids ' + JSON.stringify(ids) + ' != [' + first + '..] — undone'); return refuse('ids-not-contiguous', 'the op ids moved under the gesture'); }
+    var ms = performance.now() - t0;
+    console.log('§FAMILY-TYPE duplicate type=#' + first + ' name="' + name + '" cls=' + cls + ' from=' + (T ? 'type #' + T.key + ' "' + T.name + '"' : 'instance #' + fid) + ' w=' + params.w + ' h=' + params.h + ' fid=' + fid +
+      ' rows=' + gops.map(function (g) { return g.op_type; }).join('+') + ' gid=' + r.gid + ' ms=' + Math.round(ms) + ' (one gesture, one Ctrl+Z)');
+    if (ui.syncHistory) ui.syncHistory();
+    if (ui.setStat) ui.setStat('new type "' + name + '" (' + fmt(params.w) + ' × ' + fmt(params.h) + ') — #' + fid + ' moved to it (one gesture, Ctrl+Z undoes it)');
+    return { ok: true, key: first, ids: ids, gid: r.gid, ms: ms };
+  }
   // commitType(key, path, value, ui) — "Edit type": ONE signed GEOM_TYPE_OVERRIDE row, one Ctrl+Z, whatever the number of instances
   async function commitType(key, path, value, ui) {
     ui = ui || {};
@@ -551,18 +622,24 @@
       return c;
     }
     var tc = performance.now() - t0;
-    var r = await B.oplog.commit({ op_type: 'GEOM_TYPE_OVERRIDE', parameters: { parent: isNaN(+key) ? key : +key, path: c.path, value: c.value } }, {});
+    var tp = { parent: isNaN(+key) ? key : +key, path: c.path, value: c.value }; if (c.familyMesh) tp.mesh = c.familyMesh;   // §FAMILY-TYPE: the measurement, like the instance row
+    var r = await B.oplog.commit({ op_type: 'GEOM_TYPE_OVERRIDE', parameters: tp }, {});
     var ms = performance.now() - t0;
     console.log(TTAG + '-EDIT key=' + key + ' n=' + c.T.n + ' follow=' + c.list.length + ' ms=' + Math.round(ms) + ' checkMs=' + Math.round(tc) + ' row=' + r.id + ' path=' + c.path + ' ' + fmt(c.cur) + '→' + fmt(c.value) +
       ' checked=' + c.checked + ' (one GEOM_TYPE_OVERRIDE row, one Ctrl+Z)');
+    if (c.familyMesh) console.log('§FAMILY-TYPE edit type=#' + key + ' "' + c.T.name + '" ' + c.path + '=' + fmt(c.value) + ' (was ' + fmt(c.cur) + ') follow=' + c.list.map(function (x) { return x.fid; }).join(',') + ' row=' + r.id + ' ms=' + Math.round(ms));
     if (ui.syncHistory) ui.syncHistory();
     if (ui.setStat) ui.setStat('Type ' + c.T.name + ': ' + c.path + ' ' + fmt(c.cur) + ' → ' + fmt(c.value) + ' — ' + c.list.length + ' of ' + c.T.n + ' element(s) follow (one signed row, Ctrl+Z undoes it)');
     return Object.assign({ ok: true, row: r.id, ms: ms }, c);
   }
   async function commitTypeTyped(fid, text, ui) {
+    var nm = /^\s*new\s*=(.*)$/i.exec(String(text || '')); if (nm) return duplicateType(fid, nm[1], ui);   // §FAMILY-TYPE Duplicate type
     var ops = liveOps(), key = index(ops).of.get(String(fid));
     if (key == null || !index(ops).defs.has(key)) { var why = '#' + fid + ' has no type'; console.log(TTAG + '-REFUSE reason=no-type fid=' + fid + ' why=' + why + ' (nothing committed)'); if (ui && ui.setStat) ui.setStat('⛔ ' + why); return { ok: false, reason: 'no-type', why: why }; }
-    var p = parseTypeTyped(text);
+    var p = parseTypeTyped(text), TK = typeEffective(key, ops);
+    if (TK && TK.kind === 'component' && !p.reason) {   // §FAMILY-TYPE: on a door / window type, h / w are its family sizes
+      var al = { height: 'h', h: 'h', w: 'w', width: 'w', name: 'name' }; if (al[p.path]) p.path = al[p.path];
+    } else if (p.reason && TK && TK.kind === 'component') { var mm = /^\s*(w|width)\s*=\s*(\S+)\s*$/i.exec(String(text || '')); if (mm && isFinite(+mm[2])) p = { path: 'w', value: +mm[2] }; }
     if (p.reason) {
       console.log(TTAG + '-REFUSE reason=' + p.reason + ' key=' + key + ' typed=' + JSON.stringify(String(text)) + ' why=' + p.why + ' (nothing committed)');
       if (ui && ui.setStat) ui.setStat('⛔ ' + p.why); if (ui && ui.toast) ui.toast('⛔ ' + p.why, 'error');
@@ -583,6 +660,12 @@
         return refuse('retype-class-mismatch', '#' + o.id + ' is ' + String(cls).replace(/^GEOM_/, '') + ': it cannot take the ' + T.cls + ' ' + T.name, { fid: o.id });
       }
       if (I.of.get(String(o.id)) === String(key)) return refuse('value-unchanged', '#' + o.id + ' is already of type ' + T.name, { fid: o.id });
+      if (C.component) {   // §FAMILY-TYPE: the same mesh only (another design = the REPLACE verb); the door takes the type's size, checked as it will be
+        if (String(par(o).realGeomHash) !== String(T.params.realGeomHash)) return refuse('type-mesh-differs', '#' + o.id + ' is another design than the type ' + T.name + ' (changing the design is not a retype)', { fid: o.id });
+        var pr = ops.concat([{ id: Number.MAX_SAFE_INTEGER - i, op_type: 'GEOM_RETYPE', parameters: { parent: o.id, typeRef: isNaN(+key) ? key : +key } }]), g0 = familyOf(o.id, ops) || {}, g1 = familyOf(o.id, pr) || {};
+        FAMILY_PATHS.forEach(function (p) { var a = g0[p] ? g0[p].value : null, b = g1[p] ? g1[p].value : null; if (b != null && (a == null || Math.abs(a - b) > 1e-9)) { var nx = {}; nx[p] = b; list.push({ fid: o.id, next: nx, moved: [p], probe: pr }); } });
+        continue;
+      }
       // the element's effective parameters once it is of the new type: the effective owner over the ops with this retype appended (never re-derived)
       var probe = ops.concat([{ id: Number.MAX_SAFE_INTEGER - i, op_type: 'GEOM_RETYPE', parameters: { parent: o.id, typeRef: isNaN(+key) ? key : +key } }]);
       var e0 = effectiveOf(o, ops), e1 = effectiveOf(o, probe), moved = [];
@@ -631,7 +714,7 @@
     TAG: TAG, WHITELIST: WHITELIST, ALIAS: ALIAS, LABEL: LABEL, POSITIVE: POSITIVE, JUSTIFY: JUSTIFY,
     par: par, getPath: getPath, setPath: setPath, index: index, liveOps: liveOps, rowOf: rowOf, overridesOf: overridesOf,
     effective: effective, effectiveOf: effectiveOf, thinAxis: thinAxis, resolve: resolve, resolveAll: resolveAll, rows: rows, parseTyped: parseTyped,
-    check: check, commit: commit, commitTyped: commitTyped, familyOf: familyOf, familyVoid: familyVoid, paramTouch: paramTouch, checkFamily: checkFamily, FAMILY_PATHS: FAMILY_PATHS,
+    check: check, commit: commit, commitTyped: commitTyped, familyOf: familyOf, familyVoid: familyVoid, paramTouch: paramTouch, checkFamily: checkFamily, FAMILY_PATHS: FAMILY_PATHS, duplicateType: duplicateType, checkTypeFamily: checkTypeFamily, hostsOfFillings: hostsOfFillings,
     TYPE_OPS: TYPE_OPS, TYPE_CLS: TYPE_CLS, INHERIT: INHERIT, TYPE_EDIT: TYPE_EDIT, typeEffective: typeEffective, typeOf: typeOf, typesFor: typesFor, touchOf: touchOf,
     parseTypeTyped: parseTypeTyped, checkType: checkType, commitType: commitType, commitTypeTyped: commitTypeTyped, checkRetype: checkRetype, retype: retype,
     newTypeRow: newTypeRow, parseLayers: parseLayers, sumLayers: sumLayers

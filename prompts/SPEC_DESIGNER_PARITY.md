@@ -958,10 +958,18 @@ before they exist.
 | F9 | "Each step lands in N ms." N = the chain's own `§DP-*` wall times on the named machine and building, stated with the building size. For Terminal-size models only after gate (a) is met (MODELLER_MASTER item 5) | W-DESIGNER-CHAIN, W-FOLD-INCR-COST |
 | F10 | "Every change is a signed row in a replayable history." | A8 parity; W-BONSAI-SIGNED, W-GESTURE-UNDO |
 | F11 | "The file it writes opens elsewhere as walls, slabs, roofs and types." Say "opens": the export re-opened by OUR extractor plus `ifctester` / IfcOpenShell at dev time, as W-IDS does. Never claim "editable as native walls in Revit" | W-DESIGNER-CHAIN step 8 |
+| F12 | (Part III) "Type a new width or height on a door or window taken from your model: its frame keeps its size, its leaf and its hole follow." | W-DESIGNER-CHAIN PART=3 §FAM-FLEX / §FAM-WINDOW; W-FAMILY-FLEX F1–F3, page F0–F3 |
+| F13 | (Part III) "An impossible size is refused, with the reason." | §FAM-REFUSE; W-FAMILY-FLEX F5 (7 refusals, 0 rows) |
+| F14 | (Part III) "The rule is read off the part itself; the same door at your model's other size lands on that size exactly." Name it a rule read off the mesh, never "Revit families" | §FAM-SIBLING; W-FAMILY-FLEX F6 |
+| F15 | (Part III) "Save a size as a type; edit the type and every door of it follows — one change, one undo." | §FAM-TYPE; W-FAMILY-TYPE T1–T6 |
+| F16 | (Part III) "Not only doors: a piece of furniture from your model takes a new width by the same rule." Never "everything", never structure (not proved: the opened Duplex holds no structural part with its own mesh) | §FAM-OTHER (SPEC_PARAMETRIC_FAMILY §0.4) |
 
 **The film must NOT claim:**
 - curtain walls, stairs, railings;
-- families with constraints, or "parametric families" (A6: their claim, and not ours);
+- families with constraints, or a family EDITOR; "parametric families" only as F12–F16 say it (sizes that stretch by a rule read off a real
+  part, amended 2026-12-13 when SPEC_PARAMETRIC_FAMILY §0.1–§0.3 went green). Still NOT: parts whose piece count changes with size (more glazing
+  bars, balusters, treads: the array rule kind, not built), depth / any third parameter, round or sloped parts (refused by the rule), a door whose
+  opening is baked into a raw IFC wall, changing a door's design by retype (the REPLACE verb);
 - wall joins beyond one drawn chain, T-joins, or joins that survive moving a wall;
 - non-convex roofs;
 - doors into curved walls;
@@ -970,7 +978,7 @@ before they exist.
 - 100k+ element models, or any speed on a model larger than the one measured;
 - AI generating components (A11: no AI inside);
 - copy / paste of drawn walls (the clipboard copies inserts only, `clipboard.js:26`);
-- "the same as Revit / Designer" for anything not in F1–F11.
+- "the same as Revit / Designer" for anything not in F1–F16.
 These are listed so the narration script (FILM_NARRATION.md PLAYBOOK) is checked against them line by line.
 
 ## §6a W-DESIGNER-CHAIN PART I — the film's Part I claims in one real-user run (owner 2026-12-12: "Ok", after the film was split in two)
