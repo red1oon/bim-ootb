@@ -963,6 +963,10 @@ before they exist.
 | F14 | (Part III) "The rule is read off the part itself; the same door at your model's other size lands on that size exactly." Name it a rule read off the mesh, never "Revit families" | §FAM-SIBLING; W-FAMILY-FLEX F6 |
 | F15 | (Part III) "Save a size as a type; edit the type and every door of it follows — one change, one undo." | §FAM-TYPE; W-FAMILY-TYPE T1–T6 |
 | F16 | (Part III) "Not only doors: a piece of furniture from your model takes a new width by the same rule." Never "everything", never structure (not proved: the opened Duplex holds no structural part with its own mesh) | §FAM-OTHER (SPEC_PARAMETRIC_FAMILY §0.4) |
+| V1 | (Part V) "Draw on a level: the work plane is the level's height — your model's own storeys, or a level you type — and what you draw records its level." | W-LEVELS L1–L3, L9 (SPEC_LEVELS_JOINS §1) |
+| V2 | (Part V) "Change a level's height once and everything on it follows, its doors and their holes too: one change in the history, one undo." Say it for the levels the user made; a storey of the opened model is refused (⛔ SPEC_LEVELS_JOINS §5 Q1) | W-LEVELS L5–L6 |
+| V3 | (Part V) "A wall's top can be up to a level; it follows that level." | W-LEVELS L4–L5 |
+| V4 | (Part V) "The file carries your levels as storeys, each element in its storey." | W-LEVELS L8 |
 
 **The film must NOT claim:**
 - curtain walls, stairs, railings;
@@ -978,7 +982,9 @@ before they exist.
 - 100k+ element models, or any speed on a model larger than the one measured;
 - AI generating components (A11: no AI inside);
 - copy / paste of drawn walls (the clipboard copies inserts only, `clipboard.js:26`);
-- "the same as Revit / Designer" for anything not in F1–F16.
+- (Part V) that a level edit moves the OPENED model's own elements (it is refused for a model storey, ⛔ SPEC_LEVELS_JOINS §5 Q1), plan views per
+  level, or that the top binding survives in the IFC file (IFC4 has no relation for it: the wall leaves at its height);
+- "the same as Revit / Designer" for anything not in F1–F16 or the Part V rows V1–V4.
 These are listed so the narration script (FILM_NARRATION.md PLAYBOOK) is checked against them line by line.
 
 ## §6a W-DESIGNER-CHAIN PART I — the film's Part I claims in one real-user run (owner 2026-12-12: "Ok", after the film was split in two)
