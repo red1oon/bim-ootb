@@ -375,6 +375,7 @@ async function part4Steps(c, gx, gy) {
   } else c.inc(P + ' SCHEDULE', 'no north wall');
   // §P4-WALLCOPY (F21): the 4 typed walls copied and pasted → 4 walls of the same type, one gesture
   { await pg.evaluate(ids => window.Bonsai.selectMany(ids), R.walls); await sleep(300); await H.blur();
+    console.log('§P4-WALLCOPY before keys: ' + JSON.stringify(await pg.evaluate(() => ({ active: document.activeElement ? document.activeElement.tagName + '#' + document.activeElement.id : null, sel: window.Bonsai._selId, many: window.Bonsai.selectMany ? null : null, placing: window.Bonsai.clipboard.placing, tool: window.DesignerWall ? window.DesignerWall.active : null, sched: (document.getElementById('sched-panel') || {}).style ? document.getElementById('sched-panel').style.display : 'none', atSection: (() => { const b = document.getElementById('b-section'), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e ? e.tagName + '#' + e.id : null; })() }))));
     const mk = c.slog.length; await pg.keyboard.down('Control'); await pg.keyboard.press('KeyC'); await pg.keyboard.press('KeyV'); await pg.keyboard.up('Control'); const lp = await H.waitLine(/^§CLIPBOARD place /, mk, 10000);
     await pg.evaluate((x, y) => window.__dc.plan(x + 10, y + 3, 34), gx, gy); const an = lp ? lp.match(/anchor=([-\d.]+),([-\d.]+)/) : null;
     n0 = await pg.evaluate(() => window.__dc.len()); const mp = c.slog.length;
@@ -388,16 +389,24 @@ async function part4Steps(c, gx, gy) {
   { const cutOn = async () => { for (let i = 0; i < 5 && (await pg.evaluate(() => window.SectionPlane ? window.SectionPlane.mode : 'off')) !== 'plan'; i++) { await H.clickSel('#b-section'); await sleep(200); } };
     await cutOn(); const pl = await pg.evaluate(() => (window.A.renderer.clippingPlanes || []).map(p => ({ n: [p.normal.x, p.normal.y, p.normal.z], c: p.constant })));
     const B0 = await pg.evaluate(() => { const b = new window.THREE.Box3(); for (const m of window.Bonsai.group().children) if (m.isMesh && m.visible && !m.userData.anchor) b.union(new window.THREE.Box3().setFromObject(m)); return [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z]; });
+    { const t0 = Date.now(); while (Date.now() - t0 < 45000 && await pg.evaluate(() => !!window.__flyLive)) await sleep(250); }   // a selection's zoom fly (the wall copy's) would move the camera under the click
     const cx = (B0[0] + B0[3]) / 2, cy = (B0[1] + B0[4]) / 2; await pg.evaluate((x, y, z) => { const cam = window.A.camera, ctl = window.A.controls; cam.up.set(0, 1, 0); cam.position.set(x, y + 0.01, z); ctl.target.set(x, y, 0); ctl.update(); cam.updateMatrixWorld(true); }, cx, cy, B0[5] + 25);
-    const px = await pg.evaluate((x, y) => window.__dc.px(x, y, 0), cx, cy), cut = pl[0] ? pl[0].c : NaN;
-    const hits = await pg.evaluate((a, b) => { const cv = window.A.renderer.domElement, r = cv.getBoundingClientRect(), rc = new window.THREE.Raycaster(); rc.setFromCamera(new window.THREE.Vector2((a - r.left) / r.width * 2 - 1, -((b - r.top) / r.height) * 2 + 1), window.A.camera);
-      return rc.intersectObjects(window.Bonsai.group().children.filter(o => o.isMesh && o.visible && !o.userData.anchor && o.userData.featureId != null), false).map(h => ({ fid: h.object.userData.featureId, z: h.point.z })); }, px[0], px[1]);
+    const cut = pl[0] ? pl[0].c : NaN;
+    // the pixel by rule: the first point of a 9 × 9 grid over the building's plan whose straight-down ray meets an element above the cut AND one at or below it
+    const hitsAt = (q) => pg.evaluate((a, b) => { const cv = window.A.renderer.domElement, r = cv.getBoundingClientRect(), rc = new window.THREE.Raycaster(); rc.setFromCamera(new window.THREE.Vector2((a - r.left) / r.width * 2 - 1, -((b - r.top) / r.height) * 2 + 1), window.A.camera);
+      return rc.intersectObjects(window.Bonsai.group().children.filter(o => o.isMesh && o.visible && !o.userData.anchor && o.userData.featureId != null), false).map(h => ({ fid: h.object.userData.featureId, z: h.point.z })); }, q[0], q[1]);
+    let px = null, hits = [];
+    for (let i = 1; i < 9 && !px; i++) for (let j = 1; j < 9 && !px; j++) { const x = B0[0] + (B0[3] - B0[0]) * i / 9, y = B0[1] + (B0[4] - B0[1]) * j / 9, q = await pg.evaluate((a, b) => window.__dc.px(a, b, 0), x, y);
+      const h = await hitsAt(q); if (h.length && h[0].z > cut && h.some(k => k.z <= cut + 1e-6)) { px = q; hits = h; } }
+    if (!px) px = await pg.evaluate((x, y) => window.__dc.px(x, y, 0), cx, cy);
     const first = hits[0], firstKept = hits.find(h => h.z <= cut + 1e-6); await pg.evaluate(() => window.Bonsai.select(null));
-    await pg.mouse.click(px[0], px[1]); await sleep(500); const selF = await pg.evaluate(() => window.Bonsai._selId);
-    for (let i = 0; i < 5 && (await pg.evaluate(() => window.SectionPlane.mode)) !== 'off'; i++) { await H.clickSel('#b-section'); await sleep(200); }
+    const camBefore = await pg.evaluate(() => window.A.camera.position.toArray().map(v => +v.toFixed(4)));
+    await pg.mouse.click(px[0], px[1]); await sleep(500); const selF = await pg.evaluate(() => window.Bonsai._selId), camAfter = await pg.evaluate(() => window.A.camera.position.toArray().map(v => +v.toFixed(4)));
+    console.log('§P4-SECTION camera before ' + JSON.stringify(camBefore) + ' after ' + JSON.stringify(camAfter));
+    for (let i = 0; i < 5 && (await pg.evaluate(() => window.SectionPlane ? window.SectionPlane.mode : 'off')) !== 'off'; i++) { await H.clickSel('#b-section'); await sleep(200); }
     console.log('§P4-SECTION planes=' + JSON.stringify(pl) + ' first=' + JSON.stringify(first) + ' firstKept=' + JSON.stringify(firstKept) + ' selected=' + selF);
-    if (!first || first.z <= cut || !firstKept) c.inc(P + ' SECTION', 'the plan-centre ray meets no element above the cut with one below it');
-    else c.assert(P + ' SECTION Section ▸ Plan: one plane (0,0,−1); a click at the plan centre selects the first element at or below the cut (#' + firstKept.fid + '), not the one above (#' + first.fid + ') (F19)', pl.length === 1 && pl[0].n[2] === -1 && selF === firstKept.fid, JSON.stringify({ pl, selF })); }
+    if (!first || first.z <= cut || !firstKept) c.inc(P + ' SECTION', 'no straight-down ray of the 9 × 9 plan grid meets an element above the cut with one below it');
+    else c.assert(P + ' SECTION Section ▸ Plan: one plane (0,0,−1); a click at the first plan-grid point with elements on both sides of the cut selects the first element at or below it (#' + firstKept.fid + '), not the one above (#' + first.fid + ') (F19)', pl.length === 1 && pl[0].n[2] === -1 && selF === firstKept.fid, JSON.stringify({ pl, selF })); }
   // §P4-EXPORT: the IfcSpace with its NetFloorArea, the counted railing's body
   if (process.env.EXPORT !== '0') {
     const { f, bytes } = await exportIfc(pg, 'chain_A4_' + c.bldg + '.ifc'), L = new Map();

@@ -965,7 +965,7 @@ before they exist.
 | F16 | (Part III) "Not only doors: a piece of furniture from your model takes a new width by the same rule." Never "everything", never structure (not proved: the opened Duplex holds no structural part with its own mesh) | §FAM-OTHER (SPEC_PARAMETRIC_FAMILY §0.4) |
 | F17 | (Part IV) "Make a railing longer: it gets more balusters at the same spacing — copies of its own baluster, never a stretched gap." Say a LEVEL railing of the opened model (Clinic's); never a stair railing (refused) | §P4-COUNT; W-FAMILY-COUNT C1–C4, C6–C8, page P1–P3 (SPEC_PARAMETRIC_FAMILY §1) |
 | F18 | (Part IV) "Copy the railing: the copy grows by the same rule." | §P4-COPYRAIL; W-FAMILY-COUNT page P4 |
-| F19 | (Part IV) "Cut the model with a plan or a section: what is beyond is not drawn, and a click never picks it." A view, never "a drawing sheet" | §P4-SECTION; W-SECTION-CUT S1–S4 (§9a) |
+| F19 | (Part IV) "Cut the model with a plan or a section: what is beyond is not drawn, and a click never picks it." A view, never "a drawing sheet"; shown on Duplex (the chain's Clinic step is red, see §6c RESULT) | W-SECTION-CUT S1–S4 (§9a) |
 | F20 | (Part IV) "Pick a closed chain of walls and get the room with its area; it leaves the file as an IfcSpace with that area." Only rooms from a closed DRAWN wall chain (or a typed outline) | §P4-ROOM, §P4-EXPORT; W-ROOM-AREA R1–R4 (§9b) |
 | F21 | (Part IV) "Copy and paste drawn walls: they keep their type, and the doors in them come along with their holes." | §P4-WALLCOPY (type); W-WALL-COPY W1–W5 on Duplex (doors, holes, riding, one undo) (§9c) |
 | F22 | (Part IV) "A schedule of the doors, windows and walls you can edit: a cell is the very same change as typing it on the element." | §P4-SCHEDULE; W-SCHEDULE-EDIT E1–E6 (§9d) |
@@ -1047,12 +1047,23 @@ phase A only):** real Open, then on the opened building:
   its top = 3.3. (F22)
 - `§P4-WALLCOPY` the 4 typed walls selected, Ctrl+C / Ctrl+V + a click → ONE gesture of 4 walls of the SAME type. (F21; doors and holes riding the
   copy are W-WALL-COPY's on Duplex — Clinic's doors are not claimed here)
-- `§P4-SECTION` Section ▸ Plan: one plane (0, 0, −1); a click at the building's plan centre from above selects the first element at or below the
+- `§P4-SECTION` Section ▸ Plan: one plane (0, 0, −1); a click from above at the first point of a 9 × 9 plan grid with elements on both sides of the cut selects the first element at or below the
   cut, never the first hit above it; Off. (F19)
 - `§P4-EXPORT` the room leaves as IfcSpace "Room <id>" with NetFloorArea = §P4-ROOM's area. (F20) · `§P4-SIGNED` the op-log verifies. (F10)
 - `§DP-COST step=` count / room / schedule cell / wall copy (recorded, never asserted; quoted only with the building and the rig).
 RED: on main before §1 the count step reads the run split at one widened gap (W-FAMILY-COUNT page P1), and there is no Room kind / Section /
 Schedule — so the chain cannot pass there.
+
+**§6c RESULT 2026-12-13 (bim-ootb `feat/p4-chain`; Clinic, phase A, headless software GL, local): 8 PASS / 1 FAIL.** §P4-COUNT railing #1922
+13 → 17 balusters at 0.1200, one row, Ctrl+Z byte-identical, Ctrl+Y back · §P4-COPYRAIL the pasted copy at 1.864 holds 15, the source untouched ·
+§P4-ROOM 44.562497 = (a − 0.25)(b − 0.25) to 1e-9, height 3 from the walls · §P4-SCHEDULE the h cell's row = the typed row `{parent, path:'height',
+value:3.3}`, top 3.3 · §P4-WALLCOPY 4 walls of the same type, one gesture · §P4-EXPORT IfcSpace "Room 1960" NetFloorArea 44.562497 · §P4-SIGNED
+verify ok (1,967 rows). **Red, not chased: §P4-SECTION** — the plan cut is set (one plane (0, 0, −1) at 1.0) and the chosen pixel's oracle ray meets
+#157 above the cut and #48 at z 0.049 below it, but the page selected #1956 (a wall of the drawn rectangle beside the building); the camera was where
+it was placed at the click (logged before / after). The same check is green on Duplex (W-SECTION-CUT S3, 7 / 0), so F19 cites W-SECTION-CUT only. Next:
+log the page's own `pickAt` hit list at that pixel beside the oracle's. **Found by this run and fixed (#3991, #3993):** the schedule panel lay over
+the toolbar's right rail (13 buttons, Schedule and Section among them); W-SCHEDULE-EDIT E7. §DP-COST (ms, this rig): count 37 · room 39 ·
+schedule cell 99. Logs: `~/.cache/author_feas/designer/family/logs/chain4_final*.log`.
 
 ### §5b RESULT 2026-12-13 — the palette BUILT (feat/palette-store)
 **W-PALETTE PART=page** (Duplex resident; real Open / Palette / Wall / panel / canvas clicks): **main `fa2b37dc`: 0 PASS / 1 FAIL / 1 INCONCLUSIVE**
