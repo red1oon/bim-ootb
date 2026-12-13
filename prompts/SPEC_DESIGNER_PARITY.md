@@ -969,6 +969,10 @@ before they exist.
 | F20 | (Part IV) "Pick a closed chain of walls and get the room with its area; it leaves the file as an IfcSpace with that area." Only rooms from a closed DRAWN wall chain (or a typed outline) | §P4-ROOM, §P4-EXPORT; W-ROOM-AREA R1–R4 (§9b) |
 | F21 | (Part IV) "Copy and paste drawn walls: they keep their type, and the doors in them come along with their holes." | §P4-WALLCOPY (type); W-WALL-COPY W1–W5 on Duplex (doors, holes, riding, one undo) (§9c) |
 | F22 | (Part IV) "A schedule of the doors, windows and walls you can edit: a cell is the very same change as typing it on the element." | §P4-SCHEDULE; W-SCHEDULE-EDIT E1–E6 (§9d) |
+| V1 | (Part V) "Draw on a level: the work plane is the level's height — your model's own storeys, or a level you type — and what you draw records its level." | W-LEVELS L1–L3, L9 (SPEC_LEVELS_JOINS §1) |
+| V2 | (Part V) "Change a level's height once and everything on it follows, its doors and their holes too: one change in the history, one undo." Say it for the levels the user made; a storey of the opened model is refused (⛔ SPEC_LEVELS_JOINS §5 Q1) | W-LEVELS L5–L6 |
+| V3 | (Part V) "A wall's top can be up to a level; it follows that level." | W-LEVELS L4–L5 |
+| V4 | (Part V) "The file carries your levels as storeys, each element in its storey." | W-LEVELS L8 |
 
 **The film must NOT claim:**
 - curtain walls, stairs, stair railings (a railing that grows along a stair is refused, SPEC_PARAMETRIC_FAMILY §1); railings only as F17–F18 say it (amended 2026-12-13, Part IV);
@@ -983,11 +987,13 @@ before they exist.
 - Revit / Rhino plug-ins or live two-way sync (A9);
 - 100k+ element models, or any speed on a model larger than the one measured;
 - AI generating components (A11: no AI inside);
+- (Part V) that a level edit moves the OPENED model's own elements (it is refused for a model storey, ⛔ SPEC_LEVELS_JOINS §5 Q1), plan views per
+  level, or that the top binding survives in the IFC file (IFC4 has no relation for it: the wall leaves at its height);
 - copy / paste of drawn slabs, roofs or rooms (walls are copied since §9c, F21);
 - a section box or several planes at once, cut faces filled (poché), or a section as a drawing (§9a is one plane, a view);
 - rooms bounded by anything but one closed drawn wall chain or a typed outline (no rooms from the opened model's walls, no bounding columns), room names / numbers / finishes;
 - a schedule of other classes, of quantities, or one that exports to a sheet (§9d lists doors, windows and drawn walls);
-- "the same as Revit / Designer" for anything not in F1–F22.
+- "the same as Revit / Designer" for anything not in F1–F22 or the Part V rows V1–V4.
 These are listed so the narration script (FILM_NARRATION.md PLAYBOOK) is checked against them line by line.
 
 ## §6a W-DESIGNER-CHAIN PART I — the film's Part I claims in one real-user run (owner 2026-12-12: "Ok", after the film was split in two)

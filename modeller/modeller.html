@@ -235,7 +235,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=4ab16113" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=3a570b75" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=c82ee7d9" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -271,13 +271,13 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=27f136ae" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=9cd136ba" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="props_panel.js?v=080f4177" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=7f289538" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=64c70005" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=f510d9d2" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="bcf_export.js?v=cf4e5acf" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=cc54bfb0" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
@@ -346,7 +346,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      real_placement_resolver.js (loaded immediately above) as its up-front gate — both load AFTER their
      dependencies, and both are additive: neither modifies the grid, BOM or walker modules. -->
 <script src="bonsai_roommove.js?v=9e9b7753" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
-<script src="bonsai_itemdrag.js?v=87283660" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
+<script src="bonsai_itemdrag.js?v=379d4b05" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
 <!-- RouteWalker (port of RouteWalker.java): routes MEP from real mep_rw.db recipes. rwRouteSegments→rwSweepOps
      bridge the routed runs to signed GEOM_SWEEP ops, so a dropped building's MEP folds into the op-log. -->
 <script src="routewalker.js?v=1ff6b592" onerror="console.warn('§RW LOAD_FAIL routewalker.js')"></script>
@@ -1110,7 +1110,7 @@ const bWall = document.getElementById('b-wall');
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=03aacf15'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=d8632166'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,

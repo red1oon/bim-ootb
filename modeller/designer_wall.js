@@ -4,9 +4,12 @@
 // Read the log after every run.
 // Loaded on the first click of the Wall, Slab or Roof button (modeller.html, BROWSER_BOOT_WEIGHT rule 4; loader copied from bay_add.js's). The page
 // hands it its own context (camera, canvas, setStat, syncHistory, audio cue, selection clear) once, at the first toggle; nothing here runs at page open.
-// WALL: pick a mode (Line, Polyline, Rectangle, Arc), type a thickness and a height (there is no wall type yet: §5 brings the palette;
-// with no type and no typed value the click is refused, never a guessed number), click on the work plane (z = 0, the sketch's plane;
-// the Modeller has no active-storey control, so no storey is written: bonsai_ifc.js "never a guessed storey").
+// WALL: pick a mode (Line, Polyline, Rectangle, Arc), type a thickness and a height (or a wall type; with no type and no typed value the click is
+// refused, never a guessed number), click on the work plane.
+// §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS): the work plane is the ACTIVE LEVEL (#dim-level: no level = z 0, nothing recorded;
+// a level of this model; a storey of the opened model — its GEOM_LEVEL row is written with the first element drawn on it; "+ new level…" =
+// one typed row). Every drawn row records `level` and stands at its height; a wall's top can be "up to" a level (#dim-wall-top). #dim-level-set
+// edits the chosen level (z= / name=): ONE GEOM_LEVEL_SET row — what stands on it moves with it (level_geom.js, bonsai_kernel.js _rideExpand).
 //   Line       2 clicks → 1 wall.
 //   Polyline   each click adds a wall; Enter ends the chain; a click on the first point closes it (mitred all round).
 //   Rectangle  2 opposite corners → 4 walls, mitred.
@@ -68,11 +71,25 @@
       const tname = txt('dim-wall-tname', 'type name', 'Name of the new wall type', 90);
       const tlay = txt('dim-wall-layers', 'layers 0.1,0.05', 'Its layers, outside to inside (m): 0.1, 0.05, 0.1 or brick:0.1, insulation:0.05 — empty = one thickness (t)', 110);
       ty.addEventListener('change', () => { this._paintType(); console.log(TAG + ' type=' + (ty.value || 'none')); });
+      // §LEVEL: the active level (the work plane), a new level's name + height, the chosen level's edit, and a wall's top
+      const lv = document.createElement('select'); lv.id = 'dim-level'; lv.title = 'Level: the work plane every click lands on, recorded on what you draw (no level = z 0); + new level… types one';
+      lv.style.cssText = css.replace('width:58px', 'width:132px'); lv.style.display = 'none'; row.insertBefore(lv, row.firstChild);
+      const lname = txt('dim-level-name', 'level name', 'Name of the new level', 84);
+      const lz = inp('dim-level-z', 'z m', 'Height of the new level (m, the model\'s frame): Enter writes it');
+      const lset = txt('dim-level-set', 'z= / name=', 'Edit the chosen level: z=7.2 moves it and everything on it (one change, one undo); name=… renames it', 84);
+      const top = document.createElement('select'); top.id = 'dim-wall-top'; top.title = 'Wall top: its height h, or up to a level (the height follows that level)';
+      top.style.cssText = css.replace('width:58px', 'width:112px'); top.style.display = 'none'; row.appendChild(top);
+      lv.addEventListener('mousedown', () => this._fillLevels());
+      lv.addEventListener('change', () => { this._paintLevel(); const a = this._activeLevel(); console.log(TAG + ' level active=' + (lv.value || 'none') + ' z=' + (a ? a.z : 0) + (a && a.name ? ' name=' + JSON.stringify(a.name) : '')); this._preview(); });
+      top.addEventListener('change', () => { console.log(TAG + ' top=' + (top.value || 'height')); this._paintType(); });
+      const newLevel = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); this.newLevel(lname.value, lz.value); };
+      lname.addEventListener('keydown', newLevel); lz.addEventListener('keydown', newLevel);
+      lset.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); this.setLevel(lv.value, lset.value); });
       const len = inp('dim-wall-len', 'len m', 'Typed length (m) of the next wall / edge from the last point (Enter, with the angle)');
       const ang = inp('dim-wall-ang', '∠°', 'Typed direction (degrees from +x) of the next wall / edge (Enter)');
       const typedNext = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); this.typedPoint(parseFloat(len.value), parseFloat(ang.value)); };
       len.addEventListener('keydown', typedNext); ang.addEventListener('keydown', typedNext);
-      this._ui = { mode, kind, t, h, st, so, rt, rp, ro, rz, len, ang, ty, tname, tlay };
+      this._ui = { mode, kind, t, h, st, so, rt, rp, ro, rz, len, ang, ty, tname, tlay, lv, lname, lz, lset, top };
       // the page's canvas: capture phase, so a click is not also a pick-select / an orbit start (shift-drag still orbits)
       const cv = this.ctx.canvas;
       cv.addEventListener('pointerdown', (e) => { if (!this.active || e.button !== 0 || e.shiftKey) return; e.stopImmediatePropagation(); e.preventDefault(); this.clickAt(e.clientX, e.clientY); }, true);
@@ -94,7 +111,7 @@
       if (this.mode === 'arc') txt = this.pts.length === 1 ? 'r ' + Math.hypot(p[0] - last[0], p[1] - last[1]).toFixed(2) + ' m' : '∠ ' + (this.WG.sweep(Math.atan2(this.pts[1][1] - this.pts[0][1], this.pts[1][0] - this.pts[0][0]), Math.atan2(p[1] - this.pts[0][1], p[0] - this.pts[0][0])) * 180 / Math.PI).toFixed(1) + '°';
       else if (this.mode === 'rect') txt = Math.abs(p[0] - last[0]).toFixed(2) + ' × ' + Math.abs(p[1] - last[1]).toFixed(2) + ' m';
       else txt = Math.hypot(p[0] - last[0], p[1] - last[1]).toFixed(2) + ' m';
-      C.dimLabelShow(txt, new C.THREE.Vector3(p[0], p[1], 0));
+      C.dimLabelShow(txt, new C.THREE.Vector3(p[0], p[1], this._planeZ()));
     },
     _paintMode() { const u = this._ui; if (!u) return; u.mode.querySelector('span').textContent = LABEL[this.mode]; u.kind.querySelector('span').textContent = KLABEL[this.kind]; },
     // §TYPE: the type list (this model's wall types, from the one owner) and which fields the choice needs (the Wall tool only)
@@ -112,7 +129,7 @@
       const u = this._ui; if (!u || !this.active || this.tool !== 'wall') return; const v = u.ty.value, E = this._palEntry(v), T = v && v !== 'new' && !E ? this._types().find(x => String(x.key) === v) : null;
       u.tname.style.display = u.tlay.style.display = v === 'new' ? '' : 'none';
       u.t.style.display = T || (E && E.params.thickness > 0) ? 'none' : '';
-      u.h.style.display = (T && T.height > 0) || (E && E.params.height > 0) ? 'none' : '';
+      u.h.style.display = (T && T.height > 0) || (E && E.params.height > 0) || (u.top && u.top.value) ? 'none' : '';   // §LEVEL: a wall up to a level takes no h
     },
     // §PALETTE: the palette's wall entries this model has not used yet (a used one is a model type above), and one entry by its option value
     _palTypes() { const P = window.DesignerPalette; if (!P || !window.DesignerParam) return []; return P.cached('IfcWallType').filter(e => P.modelTypeOf(e.key) == null); },
@@ -155,8 +172,10 @@
     _show() {   // the typed fields of the active tool only
       const u = this._ui, on = this.active, T = this.tool;
       const vis = { mode: on, kind: on && T === 'slab', t: on && T === 'wall', h: on && T === 'wall', st: on && T === 'slab', so: on && T === 'slab' && this.kind !== 'floor' && this.kind !== 'room',
-        rt: on && T === 'roof', rp: on && T === 'roof', ro: on && T === 'roof', rz: on && T === 'roof', len: on, ang: on, ty: on && T === 'wall', tname: false, tlay: false };
+        rt: on && T === 'roof', rp: on && T === 'roof', ro: on && T === 'roof', rz: on && T === 'roof', len: on, ang: on, ty: on && T === 'wall', tname: false, tlay: false,
+        lv: on, lname: false, lz: false, lset: false, top: on && T === 'wall' };
       Object.keys(vis).forEach(k => { u[k].style.display = vis[k] ? '' : 'none'; });
+      if (on) this._paintLevel();
       if (on && T === 'wall') this._paintType();   // §TYPE: a chosen type hides t (and h when it has a default); "new type…" shows its name + layers
     },
 
@@ -177,7 +196,7 @@
       // §PALETTE: the type list also shows the palette's wall types (designer_palette.js comes with the tool: one designer group, first use)
       if (this.active && this.tool === 'wall' && window.Bonsai && window.Bonsai.paramLib) Promise.all([window.Bonsai.paramLib(), window.Bonsai.paletteLib ? window.Bonsai.paletteLib().then(P => P.ready()) : null])
         .then(() => this._fillTypes()).catch(e => console.warn(TAG + ' types not loaded: ' + (e && e.message || e)));
-      if (this.active) { if (this.ctx.clearSelection) this.ctx.clearSelection(); this._paintMode(); this._say(this.tool + ': ' + LABEL[this.mode] + ' — ' + this._hint() + ' (type the values first)'); }
+      if (this.active) { this._fillLevels(); if (this.ctx.clearSelection) this.ctx.clearSelection(); this._paintMode(); this._say(this.tool + ': ' + LABEL[this.mode] + ' — ' + this._hint() + ' (type the values first)'); }
       else this._say(this.tool + ' tool off');
       if (this.ctx.applyCursor) this.ctx.applyCursor();
       console.log(this.TAG + ' tool ' + (this.active ? 'on' : 'off') + ' mode=' + this.mode + (this.tool === 'slab' ? ' kind=' + this.kind : ''));
@@ -186,7 +205,12 @@
     _num(e) { const v = parseFloat(e.value); return isFinite(v) ? v : undefined; },
     // the values the gesture draws with: typed (no type), a type's (+ a typed h when it has no default), or a new type's (its own row, written with the walls)
     _opts() {
-      const u = this._ui, t = parseFloat(u.t.value), h = parseFloat(u.h.value), o = { thickness: t > 0 ? t : undefined, height: h > 0 ? h : undefined, justify: 'centre', baseZ: 0 };
+      const o = this._opts0();
+      const lv = this._levelOpts(o); if (lv) return Object.assign(o, { typeErr: lv });   // §LEVEL: base on the active level, top up to a level
+      return o;
+    },
+    _opts0() {
+      const u = this._ui, t = parseFloat(u.t.value), h = parseFloat(u.h.value), o = { thickness: t > 0 ? t : undefined, height: h > 0 ? h : undefined, justify: 'centre', baseZ: this._planeZ() };
       const v = u.ty ? u.ty.value : '', DP = window.DesignerParam;
       if (!v || !DP) return o;
       const E = this._palEntry(v);
@@ -208,13 +232,143 @@
     // the rows as written: a typed wall names its type and leaves out what the type gives it (thickness; the height when the type has a default)
     _typed(rows, o, key) {
       if (key == null) return rows;
-      return rows.map(P => { const Q = Object.assign({}, P, { typeRef: key }); delete Q.thickness; if (o.newType ? o.newType.params.height > 0 : o.typeHasHeight) delete Q.height; return Q; });
+      return rows.map(P => { const Q = Object.assign({}, P, { typeRef: key }); delete Q.thickness; if ((o.newType ? o.newType.params.height > 0 : o.typeHasHeight) && !o.top) delete Q.height; return Q; });   // §LEVEL: a wall up to a level keeps its drawn height
+    },
+    // ── §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS) ──
+    get LG() { return window.LevelGeom; },
+    _live() { const DP = window.DesignerParam; if (DP && DP.liveOps) return DP.liveOps(); const O = window.Bonsai.oplog, all = O._geomOps(); return O.cursor >= all.length ? all : all.slice(0, O.cursor); },
+    // the opened model's storeys (storey_elevation: the local-IFC open writes it; a resident gets it from its §LEVELS patch section), read once per buffer
+    _modelStoreys() {
+      const buf = window.__dwBuf; if (!buf || !window.SQL) return [];
+      if (this._msMemo && this._msMemo.buf === buf) return this._msMemo.list;
+      let list = [], db = null;
+      try { db = new window.SQL.Database(new Uint8Array(buf));
+        const r = db.exec("SELECT guid, name, elevation_attr_m, placement_z_m FROM storey_elevation WHERE placement_z_m IS NOT NULL ORDER BY placement_z_m");
+        if (r.length) list = r[0].values.map(v => ({ guid: v[0], name: v[1] == null ? '' : String(v[1]), elevation: v[2] == null ? v[3] : +v[2], z: +v[3] }));
+      } catch (e) { list = []; } finally { try { if (db) db.close(); } catch (e) { /* closed */ } }
+      this._msMemo = { buf, list };
+      console.log(TAG + ' §LEVEL model storeys=' + list.length + ' from=' + (window.__dwName || 'the open model') + ' ' + JSON.stringify(list.map(m => [m.name, m.z])));
+      return list;
+    },
+    // what the level list offers: the log's levels, then the model storeys not yet written as a level (by their GlobalId)
+    _levelChoices() {
+      const LG = this.LG, ops = this._live(), rows = LG ? LG.levels(ops) : [], used = new Set(rows.map(L => L.source && L.source.guid).filter(Boolean));
+      const model = this._modelStoreys().filter(m => !used.has(m.guid));
+      return { rows, model, ops };
+    },
+    _fillLevels() {
+      const u = this._ui; if (!u || !u.lv) return;
+      const C = this._levelChoices(), cur = u.lv.value, curTop = u.top.value, f = (z) => (+z).toFixed(3) + ' m', esc = (x) => String(x).replace(/[<&"]/g, '');
+      const opts = C.rows.map(L => '<option value="' + L.key + '">' + esc(L.name) + ' · ' + f(L.z) + (L.source && L.source.model ? ' · model' : '') + '</option>')
+        .concat(C.model.map(m => '<option value="m:' + esc(m.guid) + '">' + esc(m.name) + ' · ' + f(m.z) + ' · model</option>'));
+      u.lv.innerHTML = '<option value="">no level (z 0)</option>' + opts.join('') + '<option value="new">+ new level…</option>';
+      u.top.innerHTML = '<option value="">top: height h</option>' + C.rows.map(L => '<option value="' + L.key + '">up to ' + esc(L.name) + '</option>').concat(C.model.map(m => '<option value="m:' + esc(m.guid) + '">up to ' + esc(m.name) + '</option>')).join('');
+      const keep = (sel, v) => { if (Array.from(sel.options).some(o => o.value === v)) { sel.value = v; return; }
+        // a model storey written since (its row now stands for it): select the row
+        const g = /^m:/.test(v) ? v.slice(2) : null, R = g ? C.rows.find(L => L.source && L.source.guid === g) : null; sel.value = R ? R.key : ''; };
+      keep(u.lv, cur); keep(u.top, curTop);
+      this._paintLevel();
+    },
+    _paintLevel() {
+      const u = this._ui; if (!u || !u.lv || !this.active) return; const v = u.lv.value;
+      u.lname.style.display = u.lz.style.display = v === 'new' ? '' : 'none';
+      u.lset.style.display = v && v !== 'new' ? '' : 'none';
+    },
+    // a level choice → {key (its row) | null, guid (a model storey), name, z, elevation, model} | null (no level)
+    _levelDesc(v) {
+      if (!v || v === 'new') return null;
+      const C = this._levelChoices();
+      if (/^m:/.test(v)) { const m = C.model.find(x => x.guid === v.slice(2)); return m ? { key: null, guid: m.guid, name: m.name, z: m.z, elevation: m.elevation, model: true } : null; }
+      const L = C.rows.find(x => x.key === String(v)); return L ? { key: L.key, guid: L.source && L.source.guid || null, name: L.name, z: L.z, elevation: L.elevation, model: !!(L.source && L.source.model) } : null;
+    },
+    _activeLevel() { return this._ui && this._ui.lv ? this._levelDesc(this._ui.lv.value) : null; },
+    _planeZ() { const a = this._activeLevel(); return a ? a.z : 0; },
+    // o gains baseZ (the work plane), lvBase / lvTop (the level descs) and, for a wall up to a level, its height = top − base; a refusal or null
+    _levelOpts(o) {
+      const a = this._activeLevel(); o.baseZ = a ? a.z : 0; o.lvBase = a;
+      if (this.tool !== 'wall' || !this._ui.top || !this._ui.top.value) return null;
+      const t = this._levelDesc(this._ui.top.value); if (!t) return { reason: 'no-target', why: 'the top level is no longer in this model' };
+      const h = t.z - o.baseZ;
+      if (!(h > 1e-9)) return { reason: 'top-not-above-base', why: 'the top level "' + t.name + '" (z ' + t.z.toFixed(3) + ') is not above the wall\'s base (z ' + o.baseZ.toFixed(3) + ')' };
+      o.lvTop = t; o.height = h; o.top = true;
+      return null;
+    },
+    _pendingLevels(o) { const out = []; [o.lvBase, o.lvTop].forEach(d => { if (d && d.key == null && !out.some(x => x.guid === d.guid)) out.push(d); }); return out; },
+    async _nextId(n) { const db = await window.Bonsai.oplog._ensureDb(), mr = db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); return (mr.length ? Number(mr[0].values[0][0]) : 0) + 1 + n; },
+    // the keys the rows will name, and the GEOM_LEVEL rows of the model storeys first used here (written LAST in the gesture, keys predicted)
+    _levelKeys(o, nx) {
+      const out = { base: null, top: null, rows: [], at: [] }, made = new Map();
+      const keyOf = (d) => { if (!d) return null; if (d.key != null) return isNaN(+d.key) ? d.key : +d.key;
+        if (made.has(d.guid)) return made.get(d.guid);
+        const k = nx++; made.set(d.guid, k); out.at.push({ key: k, d });
+        out.rows.push({ op_type: 'GEOM_LEVEL', params: { name: d.name, z: d.z, elevation: d.elevation, source: { model: window.__dwName || 'model', guid: d.guid, placement_z_m: d.z, elevation_attr_m: d.elevation } } });
+        return k; };
+      out.base = keyOf(o.lvBase); out.top = keyOf(o.lvTop);
+      return out;
+    },
+    _leveled(rows, lk) {
+      if (lk.base == null && lk.top == null) return rows;
+      return rows.map(P => { const Q = Object.assign({}, P); if (lk.base != null) Q.level = lk.base; if (lk.top != null) Q.top = { level: lk.top, offset: 0 }; return Q; });
+    },
+    _levelWritten(lk, r) {
+      if (!lk.at.length) return;
+      const ids = r.ids || [], got = ids.slice(ids.length - lk.at.length);
+      lk.at.forEach((a, i) => console.log('§LEVEL new key=' + got[i] + ' name=' + JSON.stringify(a.d.name) + ' z=' + a.d.z + ' elevation=' + a.d.elevation + ' source=model guid=' + a.d.guid + ' (written with its first element, one gesture)' + (got[i] !== a.key ? ' §LEVEL-ID-MISMATCH expected=' + a.key : '')));
+    },
+    _levelRefuse(reason, why) {
+      console.log('§LEVEL-REFUSE reason=' + reason + ' — ' + why + ' (nothing committed)');
+      this._say('level refused: ' + why); if (window.toast) window.toast('⛔ ' + why, 'error');
+      return { ok: false, reason, why };
+    },
+    // "+ new level…": ONE typed GEOM_LEVEL row (its own gesture, one undo)
+    async newLevel(name, z) {
+      const LG = this.LG; if (!LG) return this._levelRefuse('no-target', 'level_geom.js is not loaded');
+      const ops = this._live(), bad = LG.checkNew(ops, name, z, this._levelChoices().model.map(m => m.name));
+      if (bad) return this._levelRefuse(bad.reason, bad.why);
+      const O = window.Bonsai.oplog, t0 = performance.now(), zz = +z;
+      const r = await O.commit({ op_type: 'GEOM_LEVEL', parameters: { name: String(name).trim(), z: zz, elevation: zz, source: { typed: true } } });
+      const key = r ? (r.id != null ? r.id : (r.ids ? r.ids[r.ids.length - 1] : null)) : null;
+      console.log('§LEVEL new key=' + key + ' name=' + JSON.stringify(String(name).trim()) + ' z=' + zz + ' source=typed ms=' + Math.round(performance.now() - t0));
+      if (this.ctx.syncHistory) this.ctx.syncHistory();
+      this._fillLevels(); const u = this._ui; if (u && key != null) { u.lv.value = String(key); u.lname.value = ''; u.lz.value = ''; this._paintLevel(); this._preview(); }
+      this._say('new level "' + String(name).trim() + '" at z ' + zz + ' — it is the work plane now (Ctrl+Z undoes it)');
+      return { ok: true, key };
+    },
+    // the chosen level's edit: "z=7.2" (a bare number = z) or "name=Roof 2" → ONE GEOM_LEVEL_SET row; everything on the level follows (the fold)
+    async setLevel(v, text) {
+      const LG = this.LG, DP = window.DesignerParam; if (!LG) return this._levelRefuse('no-target', 'level_geom.js is not loaded');
+      if (/^m:/.test(String(v))) { const d = this._levelDesc(v); return this._levelRefuse('level-from-model', 'level "' + (d ? d.name : v) + '" is a storey of the opened model: its own elements are not bound to it, so they would not follow — add a level of your own to move (owner question SPEC_LEVELS_JOINS §5 Q1)'); }
+      if (!v || v === 'new') return this._levelRefuse('no-target', 'choose a level in the list first');
+      const m = /^\s*(?:(z|name)\s*=\s*)?(.*?)\s*$/i.exec(String(text || '')), path = m && m[1] ? m[1].toLowerCase() : 'z', raw = m ? m[2] : '';
+      const value = path === 'z' ? (raw === '' || !isFinite(+raw) ? raw : +raw) : raw;
+      const ops = this._live(), t0 = performance.now(), c = LG.checkSet(ops, v, path, value);
+      if (!c || !c.ok) return this._levelRefuse(c.reason, c.why);
+      // every wall whose height the edit changes passes the §3 rules on its new height (opening-above-top …): ONE refusing wall refuses the edit
+      if (path === 'z' && c.walls.length && DP && DP.check) {
+        if (window.Bonsai.paramLib) await window.Bonsai.paramLib();
+        for (const f of c.walls) {
+          const h = c.heights[String(f)], e = DP.effective(f, ops); if (!e) continue;
+          const next = JSON.parse(JSON.stringify(e.params)); next.height = h;
+          const r = await DP.check(f, 'height', h, { via: 'level', ops, next });
+          if (!r.ok) return this._levelRefuse(r.reason, 'wall #' + f + ': ' + r.why);
+        }
+      }
+      const checkMs = performance.now() - t0, O = window.Bonsai.oplog;
+      const T0 = LG.timeline(ops), moved = (T0.bound.get(String(v)) || []).length, tops = (T0.topBound.get(String(v)) || []).length;
+      const r = await O.commit({ op_type: 'GEOM_LEVEL_SET', parameters: { parent: isNaN(+v) ? v : +v, path, value } });
+      const ms = performance.now() - t0, id = r ? (r.id != null ? r.id : (r.ids ? r.ids[r.ids.length - 1] : null)) : null;
+      console.log('§LEVEL commit key=' + v + ' path=' + path + ' value=' + JSON.stringify(value) + ' row=' + id + ' bound=' + moved + ' topBound=' + tops + ' ms=' + Math.round(ms) + ' checkMs=' + Math.round(checkMs) + ' verify=' + (r && r.verify));
+      if (this.ctx.syncHistory) this.ctx.syncHistory();
+      if (this.ctx.audioCue) this.ctx.audioCue('commit');
+      this._fillLevels(); if (this._ui) this._ui.lset.value = '';
+      this._say('level ' + c.level.name + ' ' + (path === 'z' ? 'moved to z ' + value + ': ' + moved + ' element(s) on it follow' + (tops ? ', ' + tops + ' wall top(s) up to it' : '') : 'renamed "' + value + '"') + ' (Ctrl+Z undoes it)');
+      return Object.assign({ ok: true, ms, path, value, bound: moved, topBound: tops }, r);
     },
     _ground(cx, cy, raw) {
       const THREE = this.ctx.THREE, cv = this.ctx.canvas, r = cv.getBoundingClientRect(), rc = new THREE.Raycaster();
       rc.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.ctx.camera);
       const hit = new THREE.Vector3();
-      if (!rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit)) return null;
+      if (!rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -this._planeZ()), hit)) return null;   // §LEVEL: the active level's plane
       if (raw) return [hit.x, hit.y];
       // §1b WALL-SNAP (SPEC_DESIGNER_PARITY.md — Witness: W-WALL-SNAP): a wall corner within tol, else a wall face, else the grid (unchanged)
       const sn = this.WG && this.WG.snapPlan ? this.WG.snapPlan(this._snapIndex(), hit.x, hit.y) : null;
@@ -246,7 +400,7 @@
     },
     _marker() {   // Move's snap marker (modeller.html showSnapMarker / clearSnapMarker, passed in ctx) on a wall corner / face
       const C = this.ctx, s = this._lastSnap; if (!C || !C.showSnapMarker) return;
-      if (s && (s.kind === 'corner' || s.kind === 'edge')) C.showSnapMarker(new C.THREE.Vector3(s.x, s.y, 0)); else if (C.clearSnapMarker) C.clearSnapMarker();
+      if (s && (s.kind === 'corner' || s.kind === 'edge')) C.showSnapMarker(new C.THREE.Vector3(s.x, s.y, this._planeZ())); else if (C.clearSnapMarker) C.clearSnapMarker();
     },
     _pickFid(cx, cy) {   // the drawn element under the click (the scene's own meshes; the first hit)
       const THREE = this.ctx.THREE, cv = this.ctx.canvas, r = cv.getBoundingClientRect(), rc = new THREE.Raycaster();
@@ -279,7 +433,7 @@
       const WG = this.WG, o = this._opts(); o.typed = !!typed;
       if (o.typeErr) { this.pts = []; this._preview(); return this._refuse(o.typeErr.reason, o.typeErr.why); }
       if (!(o.thickness > 0)) { this.pts = []; this._preview(); return this._refuse('no-thickness', 'type a wall thickness first, or pick a wall type'); }
-      if (!(o.height > 0)) { this.pts = []; this._preview(); return this._refuse('no-height', 'type a wall height first' + (o.typeKey ? ' (the type ' + o.typeName + ' has no default height)' : ', or pick a wall type')); }
+      if (!(o.height > 0)) { this.pts = []; this._preview(); return this._refuse('no-height', 'type a wall height first' + (o.typeKey ? ' (the type ' + o.typeName + ' has no default height)' : ', or pick a wall type') + ', or set its top up to a level'); }
       this.pts.push([x, y]); this._preview();
       const n = this.pts.length;
       if (this.mode === 'line' && n === 2) return this._commitChain(this.pts.slice(), false, o);
@@ -327,13 +481,17 @@
       // §TYPE: a new type is written LAST in the same gesture (its first wall labels the history node); its key = its row id, known before the write
       // (commitGroup appends ids MAX(id)+1…, the copy-into-wall planner's nextId rule) and checked after it
       let key = o.typeKey != null ? (isNaN(+o.typeKey) ? o.typeKey : +o.typeKey) : null, typeAt = null;
-      if (o.newType) { const db = await O._ensureDb(), mr = db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); typeAt = (mr.length ? Number(mr[0].values[0][0]) : 0) + 1 + rows.length; key = typeAt; }
-      const wrows = this._typed(rows, o, key), ops = wrows.map(P => ({ op_type: 'GEOM_WALL', params: P }));
+      const next = (o.newType || this._pendingLevels(o).length) ? await this._nextId(rows.length) : null; let nx = next;
+      if (o.newType) { typeAt = nx++; key = typeAt; }
+      const lk = this._levelKeys(o, nx);   // §LEVEL: the model storeys first used here are written LAST, keys predicted the same way
+      const wrows = this._leveled(this._typed(rows, o, key), lk), ops = wrows.map(P => ({ op_type: 'GEOM_WALL', params: P }));
       if (o.newType) ops.push({ op_type: 'GEOM_TYPE', params: Object.assign({ key: typeAt }, o.newType) });
+      lk.rows.forEach(R => ops.push(R));
       const r = await O.commitGesture(ops);
+      this._levelWritten(lk, r);
       const ms = performance.now() - t0;
       if (o.newType) {
-        const got = r.ids[r.ids.length - 1];
+        const got = r.ids[rows.length];   // the type row follows the walls (a model storey's level row may come after it)
         console.log('§TYPE new key=' + got + ' name=' + JSON.stringify(o.newType.name) + ' cls=' + o.newType.cls + ' params=' + JSON.stringify(o.newType.params) + ' walls=' + rows.length + ' (written with its walls, one gesture)' + (got !== typeAt ? ' §TYPE-ID-MISMATCH expected=' + typeAt : ''));
         if (o.newType.source && o.newType.source.palette) console.log('§PALETTE-USE entry=' + o.newType.source.palette + ' name=' + JSON.stringify(o.newType.name) + ' from=' + o.newType.source.model + ' type=#' + got + ' thickness=' + (o.newType.params.layers ? window.DesignerParam.sumLayers(o.newType.params.layers) : o.newType.params.thickness) + ' height=' + (o.newType.params.height || 'typed') + ' walls=' + rows.length + ' (first use: the type row written with its walls)');
         if (this._ui) { this._fillTypes(); this._ui.ty.value = String(got); this._ui.tname.value = ''; this._ui.tlay.value = ''; this._paintType(); }
@@ -342,7 +500,9 @@
       // §WALL-JOIN: a chain's corners close exactly only at one thickness (wall_geom.js joinNotch) — a notch is said, never hidden
       for (let i = 0; i + 1 < rows.length; i++) { const j = this.WG.joinNotch(rows[i], rows[i + 1]); if (!j.closes) console.log(TAG + '-JOIN notch fid=' + r.ids[i] + ',' + r.ids[i + 1] + ' dt=' + j.dt.toFixed(4)); }
       const wids = (r.ids || []).slice(0, rows.length);
-      console.log(TAG + ' commit rows=' + rows.length + ' ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + wids.join(',') + (o.newType ? ' +type' : '') + (key != null ? ' typeRef=' + key : '') + ' mode=' + this.mode + ' chain=' + kind + ' verify=' + r.verify);
+      console.log(TAG + ' commit rows=' + rows.length + ' ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + wids.join(',') + (o.newType ? ' +type' : '') + (key != null ? ' typeRef=' + key : '') + ' mode=' + this.mode + ' chain=' + kind +
+        (lk.base != null ? ' level=' + lk.base + ' z=' + o.baseZ : '') + (lk.top != null ? ' top=' + lk.top : '') + (lk.rows.length ? ' +levels=' + lk.rows.length : '') + ' verify=' + r.verify);
+      this._fillLevels();
       if (this.ctx.syncHistory) this.ctx.syncHistory();
       if (this.ctx.audioCue) this.ctx.audioCue('commit');
       this._say('drew ' + rows.length + ' wall' + (rows.length > 1 ? 's' : '') + ' #' + wids.join(',#') + (o.typeName || (o.newType && o.newType.name) ? ' of type ' + (o.typeName || o.newType.name) : '') + ' (Ctrl+Z undoes the gesture)');
@@ -399,7 +559,7 @@
       if (this.tool === 'slab') {
         let t = v.thickness;
         if (this.kind === 'room' && !(t > 0) && wallH > 0) { t = wallH; console.log('§SLAB room height from walls h=' + wallH + ' (the lowest of ' + (from && from.walls ? from.walls.length : 0) + ' picked walls)'); }
-        const P = { boundary: { points: ring.map(p => [p[0], p[1]]) }, thickness: t, base: { z: 0 }, kind: this.kind, ifc_class: this.RG.KINDS[this.kind].ifc_class, predefined_type: this.RG.KINDS[this.kind].predefined_type };
+        const P = { boundary: { points: ring.map(p => [p[0], p[1]]) }, thickness: t, base: { z: this._planeZ() }, kind: this.kind, ifc_class: this.RG.KINDS[this.kind].ifc_class, predefined_type: this.RG.KINDS[this.kind].predefined_type };
         if (this.kind !== 'floor' && this.kind !== 'room') P.offset = v.offset;
         if (from) P.boundaryFrom = from;
         const bad = this.RG.checkSlab(P);
@@ -418,7 +578,7 @@
     _roofRow(ring, gable, from) {
       const v = this._slabVals(), g = gable.slice().sort((a, b) => a - b);
       const P = { footprint: { points: ring.map(p => [p[0], p[1]]) }, pitchDeg: v.pitchDeg, gable: g, overhang: v.overhang == null ? 0 : v.overhang, thickness: v.thickness,
-        base: { z: v.eaves == null ? 0 : v.eaves }, ifc_class: 'IfcRoof', predefined_type: this.RG.predefinedType(ring.length, g) };
+        base: { z: this._planeZ() + (v.eaves == null ? 0 : v.eaves) }, ifc_class: 'IfcRoof', predefined_type: this.RG.predefinedType(ring.length, g) };
       if (from) P.boundaryFrom = from;
       return P;
     },
@@ -444,10 +604,15 @@
     },
     async _commitDrawn(opType, P, how) {
       const O = window.Bonsai.oplog, t0 = performance.now();
-      const r = await O.commitGesture([{ op_type: opType, params: P }]);
+      const o = {}, lo = this._levelOpts(o); if (lo) return this._refuse(lo.reason, lo.why);   // §LEVEL: the floor / roof records the active level
+      const lk = this._levelKeys(o, this._pendingLevels(o).length ? await this._nextId(1) : null), ops = [{ op_type: opType, params: this._leveled([P], lk)[0] }];
+      lk.rows.forEach(R => ops.push(R));
+      const r = await O.commitGesture(ops);
+      this._levelWritten(lk, r); this._fillLevels();
       const ms = performance.now() - t0;
       const what = opType === 'GEOM_ROOF' ? 'roof ' + P.predefined_type + ' pitch=' + P.pitchDeg + ' gable=[' + P.gable + '] overhang=' + P.overhang : KLABEL[P.kind].toLowerCase() + (P.kind === 'room' ? ' area=' + Math.abs(this.RG.area(P.boundary.points)).toFixed(6) + ' height=' + P.thickness : '');
-      console.log(this.TAG + ' commit rows=1 ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + (r.ids || []).join(',') + ' mode=' + how + ' ' + what + ' class=' + P.ifc_class + ' ' + P.predefined_type + ' verify=' + r.verify);
+      console.log(this.TAG + ' commit rows=1 ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + (r.ids || []).slice(0, 1).join(',') + ' mode=' + how + ' ' + what + ' class=' + P.ifc_class + ' ' + P.predefined_type +
+        (lk.base != null ? ' level=' + lk.base + ' z=' + P.base.z : '') + (lk.rows.length ? ' +levels=' + lk.rows.length : '') + ' verify=' + r.verify);
       if (this.ctx.syncHistory) this.ctx.syncHistory();
       if (this.ctx.audioCue) this.ctx.audioCue('commit');
       this._say('placed ' + (opType === 'GEOM_ROOF' ? 'a roof' : 'a ' + KLABEL[P.kind].toLowerCase()) + ' #' + (r.ids || []).join(',#') + (P.kind === 'room' ? ', area ' + Math.abs(this.RG.area(P.boundary.points)).toFixed(2) + ' m²' : '') + ' (Ctrl+Z undoes it)');
@@ -459,12 +624,12 @@
       const THREE = C.THREE;
       if (!this._grp) { this._grp = new THREE.Group(); this._grp.name = 'WallPreview'; C.scene.add(this._grp); }
       while (this._grp.children.length) { const o = this._grp.children.pop(); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }
-      const pts = this.pts.map(p => new THREE.Vector3(p[0], p[1], 0.01));
+      const z0 = this._planeZ(), pts = this.pts.map(p => new THREE.Vector3(p[0], p[1], z0 + 0.01));
       pts.forEach(p => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), new THREE.MeshBasicMaterial({ color: 0xf0b45a })); m.position.copy(p); this._grp.add(m); });
       if (pts.length >= 2 && this.mode !== 'arc') this._grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xf0b45a })));
       if (this.edges) {   // §ROOF: the outline's edges — slope orange, gable blue
         const R = this.edges.ring;
-        R.forEach((a, i) => { const b = R[(i + 1) % R.length]; this._grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], a[1], 0.02), new THREE.Vector3(b[0], b[1], 0.02)]),
+        R.forEach((a, i) => { const b = R[(i + 1) % R.length]; this._grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], a[1], z0 + 0.02), new THREE.Vector3(b[0], b[1], z0 + 0.02)]),
           new THREE.LineBasicMaterial({ color: this.edges.gable.has(i) ? 0x5aa0f0 : 0xf0b45a }))); });
       }
       if (window.A && window.A.requestRender) window.A.requestRender();

@@ -51,6 +51,8 @@
   var FAMILY_PATHS = ['w', 'h'], FAMILY_ALIAS = { w: 'w', width: 'w', h: 'h', height: 'h' };
   LABEL.w = 'Width (overall)'; LABEL.h = 'Height (overall)';
   function FF() { return (typeof window !== 'undefined' && window.FamilyFlex) || (typeof require === 'function' ? require('./family_flex.js') : null); }
+  // §LEVEL: level_geom.js (loaded with wall_geom.js; a log with a top-bound wall holds a drawn row, so it is loaded before any fold of it)
+  function LGeom() { return (typeof window !== 'undefined' && window.LevelGeom) || (typeof require === 'function' ? (function () { try { return require('./level_geom.js'); } catch (e) { return null; } })() : null); }
   // §TYPE: the rows that are type data (never sent to the worker, never a product), the type classes, what an instance takes from its type
   // (defaults; a value the instance's own row states wins, except a layered type's thickness), and what an "Edit type" may change.
   // base.z and justify are INSTANCE placement (set per element with GEOM_PARAM): on a type they are refused `type-param-not-editable` (decided).
@@ -78,7 +80,7 @@
   var _memo = { ops: null, idx: null };
   function index(ops) {
     if (_memo.ops === ops && _memo.idx) return _memo.idx;
-    var by = new Map(), byId = new Map(), defs = new Map(), tov = new Map(), of = new Map(), rows = 0, typeRows = 0;
+    var by = new Map(), byId = new Map(), defs = new Map(), tov = new Map(), of = new Map(), rows = 0, typeRows = 0, topBound = 0, topIds = new Set();
     for (var i = 0; i < ops.length; i++) {
       var o = ops[i]; if (!o) continue;
       byId.set(String(o.id), o);
@@ -92,10 +94,11 @@
       if (t === 'GEOM_TYPE_OVERRIDE') { var Q = par(o); if (Q.parent == null || !Q.path) continue; var kk = String(Q.parent), b = tov.get(kk); if (!b) tov.set(kk, b = []); b.push({ id: o.id, path: Q.path, value: Q.value, mesh: Q.mesh || null }); typeRows++; continue; }
       if (t === 'GEOM_RETYPE') { var R = par(o); typeRows++; if (R.parent != null && byId.has(String(R.parent))) { if (R.typeRef == null) of.delete(String(R.parent)); else of.set(String(R.parent), String(R.typeRef)); } continue; }
       var C = o.parameters; if (C && typeof C === 'object' && C.typeRef != null) of.set(String(o.id), String(C.typeRef));
+      if (t === 'GEOM_WALL' && C && typeof C === 'object' && C.top && C.top.level != null) { topBound++; topIds.add(String(o.id)); }   // §LEVEL: a wall whose top is up to a level
     }
     var inst = new Map(), typed = 0;
     of.forEach(function (key, fid) { var l = inst.get(key); if (!l) inst.set(key, l = []); l.push(fid); if (defs.has(key)) typed++; });
-    var idx = { by: by, byId: byId, rows: rows, size: by.size, defs: defs, tov: tov, of: of, inst: inst, typed: typed, typeRows: typeRows };
+    var idx = { by: by, byId: byId, rows: rows, size: by.size, defs: defs, tov: tov, of: of, inst: inst, typed: typed, typeRows: typeRows, topBound: topBound, topIds: topIds };
     _memo = { ops: ops, idx: idx };
     return idx;
   }
@@ -200,6 +203,15 @@
       if (layered && p === 'thickness') return;                                                       // a layered type owns thickness (stated precedence exception)
       setPath(params, p, ov[p].value); src[p] = { source: 'override', id: ov[p].id }; diff[p] = ov[p].value;
     });
+    // §LEVEL (SPEC_LEVELS_JOINS.md §1.3 — Witness: W-LEVELS): a wall whose top is up to a level takes its height from the levels (level_geom.js
+    // topHeight, the one owner of the levels over the log): it differs from the row only after a level edit, so only then is it in the digest
+    if (o.op_type === 'GEOM_WALL' && I.topIds && I.topIds.has(String(o.id))) {
+      var LG = LGeom(), th = LG ? LG.topHeight(ops, o) : null;
+      if (th != null && isFinite(th)) {
+        var tl = LG.level(ops, row.top.level); src.height = { source: 'level', key: String(row.top.level), name: tl ? tl.name : null };
+        if (Math.abs(th - (+params.height)) > 1e-12) { params.height = th; diff.height = th; }
+      }
+    }
     // the digest: everything that differs from the row (inherited + overridden), sorted — the worker key's ':p' suffix
     // W-TYPE-EDIT RED control only (window.__typeKeyDrop): the type's part is left out of the digest → a type edit keeps a stale cache key
     var dropT = typeof window !== 'undefined' && window.__typeKeyDrop === true;
@@ -224,9 +236,9 @@
   }
 
   // ── the fold's view of a row: resolved parameters (+ _pk) for an edited or TYPED leaf, the thin axis for a through-host cut on such a wall ──
-  function shaped(I, fid) { var k = String(fid); return I.by.has(k) || (I.of.has(k) && I.defs.has(I.of.get(k))); }
+  function shaped(I, fid) { var k = String(fid); return I.by.has(k) || (I.of.has(k) && I.defs.has(I.of.get(k))) || (I.topIds && I.topIds.has(k)); }
   function resolve(o, ops) {
-    var I = index(ops); if ((!I.size && !I.typed) || !o) return o;
+    var I = index(ops); if ((!I.size && !I.typed && !I.topBound) || !o) return o;
     if (o.op_type === 'GEOM_INSERT') {   // §FAMILY: the fold reads parameters.flex = {w, h} (bonsai_library.js foldInsert)
       var fam = (I.by.has(String(o.id)) || I.of.has(String(o.id))) ? familyOf(o.id, ops) : null; if (!fam) return o;
       var IP = clone(par(o)); IP.flex = { w: fam.w ? fam.w.value : null, h: fam.h ? fam.h.value : null };
@@ -262,8 +274,8 @@
   // every row the fold / writer sees: GEOM_PARAM and type rows dropped (folded INTO their leaf / definitions, never a solid), the rest resolved
   function resolveAll(ops) {
     var I = index(ops);
-    if (!I.rows && !I.typeRows) return ops;
-    var out = []; for (var i = 0; i < ops.length; i++) { var o = ops[i]; if (o.op_type === 'GEOM_PARAM' || TYPE_OPS[o.op_type]) continue; out.push((I.size || I.typed) ? resolve(o, ops) : o); }
+    if (!I.rows && !I.typeRows && !I.topBound) return ops;
+    var out = []; for (var i = 0; i < ops.length; i++) { var o = ops[i]; if (o.op_type === 'GEOM_PARAM' || TYPE_OPS[o.op_type]) continue; out.push((I.size || I.typed || I.topBound) ? resolve(o, ops) : o); }
     return out;
   }
   // §TYPE touch set (SPEC_INCREMENTAL_FOLD §3.1): the fids a type row re-derives. null = cannot read it (→ the full replay).
@@ -292,14 +304,22 @@
       return out.length ? out : null;
     }
     var e = effective(fid, ops); if (!e || !WHITELIST[e.op_type]) return null;
-    return WHITELIST[e.op_type].filter(function (p) { return getPath(e.params, p) !== undefined || p === 'justify'; }).map(function (p) {
+    var list = WHITELIST[e.op_type].filter(function (p) { return getPath(e.params, p) !== undefined || p === 'justify'; }).map(function (p) {
       var v = getPath(e.params, p); if (p === 'justify' && v == null) v = 'centre';
       var s = e.src[p] || { source: 'row' };
       return { path: p, label: LABEL[p] || p, value: fmt(v), source: srcText(s) };
     });
+    // §LEVEL (SPEC_LEVELS_JOINS.md §1.1): the level it stands on and, for a wall, what its top is up to (read-only lines: edit the level)
+    var LG = LGeom();
+    if (LG && (e.row.level != null || (e.row.top && e.row.top.level != null))) {
+      var nm = function (key) { var L = LG.level(ops, key); return L ? L.name + ' (z ' + fmt(L.z) + ')' : '#' + key + ' (not active)'; };
+      if (e.row.level != null) list.push({ path: 'level', label: 'Level', value: nm(e.row.level), source: 'row' });
+      if (e.row.top && e.row.top.level != null) list.push({ path: 'top', label: 'Top', value: 'up to ' + nm(e.row.top.level) + (e.row.top.offset ? ' + ' + fmt(e.row.top.offset) : ''), source: 'row' });
+    }
+    return list;
   }
   // §TYPE: 'row' | 'override #id' (instance GEOM_PARAM) | 'type <name>' | 'type override #id' (an Edit type row)
-  function srcText(s) { return s.source === 'override' ? 'override #' + s.id : s.source === 'type' ? 'type ' + (s.name || '#' + s.key) : s.source === 'type-override' ? 'type override #' + s.id : 'row'; }
+  function srcText(s) { return s.source === 'override' ? 'override #' + s.id : s.source === 'type' ? 'type ' + (s.name || '#' + s.key) : s.source === 'type-override' ? 'type override #' + s.id : s.source === 'level' ? 'up to level ' + (s.name || '#' + s.key) : 'row'; }
   // §TYPE: what the panel says of an element's type — null when it has none
   function typeOf(fid, ops) {
     ops = ops || liveOps(); var I = index(ops), key = I.of.get(String(fid)); if (key == null) return null;
@@ -341,12 +361,16 @@
   // the per-instance refusals only (the instance-level path checks: whitelist, value-unchanged, layered-thickness are the type gesture's own)
   async function check(fid, path, value, opt) {
     opt = opt || {};
-    var B = window.Bonsai, ops = opt.ops || liveOps(), o = rowOf(fid, ops), viaType = opt.via === 'type';
+    var B = window.Bonsai, ops = opt.ops || liveOps(), o = rowOf(fid, ops), viaType = opt.via === 'type' || opt.via === 'level';
     if (!o) return refuse('no-target', 'element #' + fid + ' is not an active element of this model');
     if (o.op_type === 'GEOM_INSERT') return checkFamily(fid, o, path, value, ops, opt);
     if (!WHITELIST[o.op_type] || WHITELIST[o.op_type].indexOf(path) < 0)
       return refuse('path-not-editable', '"' + path + '" is not an editable dimension of ' + o.op_type + (WHITELIST[o.op_type] ? ' (editable: ' + WHITELIST[o.op_type].join(', ') + ')' : ' (it has none)'));
     if (path === 'justify' ? !JUSTIFY[String(value).toLowerCase()] : (NUMERIC[path] && !isFinite(value))) return refuse('value-out-of-range', path + ' = ' + value + ' is not a value it can take');
+    // §LEVEL (SPEC_LEVELS_JOINS.md §1.4): an element on a level takes its base from the level, a wall up to a level its height
+    if (!opt.via) { var RP = par(o);
+      if (path === 'base.z' && RP.level != null) return refuse('level-bound', '#' + fid + ' stands on level #' + RP.level + ': its base follows the level — change the level\'s height (z= in the level field) instead');
+      if (path === 'height' && RP.top && RP.top.level != null) return refuse('level-bound', 'the top of #' + fid + ' is up to level #' + RP.top.level + ': its height follows the levels — change that level instead'); }
     if (POSITIVE[path] && !(+value > 0)) return refuse('value-out-of-range', path + ' must be > 0 (typed ' + value + ')');
     var e = effectiveOf(o, ops), cur = getPath(e.params, path); if (path === 'justify' && cur == null) cur = 'centre';
     if (path === 'justify') value = JUSTIFY[String(value).toLowerCase()];

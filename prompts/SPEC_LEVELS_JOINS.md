@@ -1,0 +1,260 @@
+# ⚠ DO NOT REMOVE — SPEC_LEVELS_JOINS: Part V of the Modeller's Revit roadmap — LEVELS, WALL JOINS, EDIT TOOLS ON DRAWN ELEMENTS
+
+```
+SCOPE: the Modeller (modeller/*) Revit layers BIMCompiler prompts/MODELLER_MASTER.md §ROADMAP-LAYERS 2026-12-13 assigns to "Part V":
+  §1 LEVELS — levels as data (name, height), from the opened model's storeys or typed; an active level; the work plane at its height;
+     drawn elements and inserts record their level; a wall's base and top bound to levels; a level height change moves everything on
+     it as ONE row and ONE undo (doors and holes follow); IfcBuildingStorey + containment on export.
+  §2 WALL JOINS — T-joins, L-joins between separate chains, joins that survive a move; overlapping walls of separate gestures no
+     longer block Save.
+  §3 EDIT TOOLS ON DRAWN ELEMENTS — step 0 measures move / rotate / mirror / offset / split / trim-extend on drawn walls, slabs and
+     roofs; only the missing ones are built, as signed ops, through the shipped gizmo handles (no second handle system).
+NOT in scope: copy / paste of drawn walls, section cut, rooms, the count rule, the schedule (Part IV builder, SPEC_PARAMETRIC_FAMILY §1 /
+SPEC_DESIGNER_PARITY §9). Spec before code, each item its own PR, its witness RED on untouched main first. Read the log after every run
+(Log Mandate): numbers come from §-tagged lines and app state, never pixels. A witness that judged nothing prints INCONCLUSIVE.
+Re-read §0 before each build step. Edits must stay fast: Terminal edit ≤ ~0.2 s (film gate (a), SPEC_INCREMENTAL_FOLD §8) is not regressed.
+```
+
+## §0 What is fixed, and what it rests on
+
+**Owner, 2026-12-13** (MODELLER_MASTER §ROADMAP-LAYERS): *"Can we pack the easy fruits into part IV at one go? … That can be part V if you
+see fit."* → Part V = levels, joins, edit tools on drawn elements; a second builder; designed well: spec first, one generic mechanism, no
+special cases. §STRATEGY-ASSEMBLE-HANDOFF (amended 2026-12-12): drawing is in scope with a type from an authored model or typed values.
+
+**The three rules every section keeps** (SPEC_DESIGNER_PARITY §0): the signed op-log is the truth (rows immutable; a change is a NEW row,
+one gesture = one undo); the true parametry is ours (values come from the user's models or are typed; nothing guessed); LOD400 or refuse
+(a gesture that cannot be done honestly is refused with a named reason and writes nothing).
+
+**The object layer** (BIMCompiler `NEURO_SYMBOLIC_ORDER_CONTRACT.md` §0.5 / §0.8, read before changing the edit write path): it is DEFERRED
+and changes nothing here — "save → rule hooks → op → signed op-log". Levels are written as signed op rows; a Storey is the object §0.5.4 lists
+over `spatial_structure`. Nothing in this spec bypasses `oplog.commit` / `commitGesture`.
+
+**Reference semantics (cited, not invented):**
+- IFC4 `IfcBuildingStorey.Elevation`: *"Elevation of the base of this storey, relative to the 0,00 internal reference height of the building"*;
+  its `ObjectPlacement` places it in the model's frame. Products are contained by ONE `IfcRelContainedInSpatialStructure`
+  (IFC4 §5.4.3: an element is contained in one spatial structure element only).
+- Revit wall instance parameters: Base Constraint (a level), Base Offset, Top Constraint ("Unconnected" with an Unconnected Height, or "Up to
+  level: X") and Top Offset. Moving a level moves the elements based on it; a wall whose top is "up to" a level follows that level's height.
+  IFC4 has NO relation for a top constraint: the exported wall carries its geometry only (said, not hidden).
+
+**Measured / read on bim-ootb main `da64ebe0` (2026-12-13), cited where used:**
+| fact | where |
+|---|---|
+| The drawing plane is `Plane(z = 0)`; "the Modeller has no active-storey control, so no storey is written" | `designer_wall.js:9`, `_ground` (`intersectPlane(new Plane((0,0,1), 0))`) |
+| Drawn rows already carry `base:{z}` and the worker honours it (wall extrude lifted to base.z; slab z-range; roof base) | `wall_geom.js:135,166`, `roof_geom.js:71,134` |
+| A `GEOM_PARAM base.z` on a wall with openings is refused `base-z-with-openings` ("use Move, which carries them") | `designer_param.js` check |
+| A host `GEOM_MOVE {ride:'derived'}` is expanded at fold time into one virtual GEOM_MOVE per rider (Bonsai.relations → SdgCascade.rideClosure); the SAME expansion feeds the host path (`_netMaps`) and the worker batch (`_kernelOps`); the worker keys a virtual row by `op_hash` + rider id | `bonsai_kernel.js` `_rideExpand` (~L428–458) |
+| A cut is part of its host's worker solid: a later move of the host moves the hole | `bonsai_kernel_worker.js` buildSolids (GEOM_CUT mutates the parent) |
+| Export writes a storey ONLY for an op carrying `parameters.storey` + `storey_elev`; otherwise the product sits in the building (never a guessed storey) | `bonsai_ifc.js:174-187` |
+| Inserts and drawn products are written at their folded position (inserts: the scene mesh; drawn: §WALL-XF from the worker's own fold) | `bonsai_ifc.js` |
+| A local IFC opened in the Modeller gets `storey_elevation (guid, name, elevation_attr_m, placement_z_m)` from the browser extractor, in the geometry frame | `dxf2bim/ifc_extract_core.js:895-911`, `:1198` |
+| The residents' `*_ARC.db` have NO storey elevation: Duplex has `spatial_structure` names only (no z column); Hospital has no `spatial_structure` | sqlite3 on `modeller/Duplex_ARC.db`, `modeller/Hospital_ARC.db` |
+| Their source IFCs state it: Duplex storeys Level 1 0.0 / Level 2 3.1 / T/FDN −1.25 / Roof 6.0 (attribute = placement); Hospital Level 1 attr 0.0 at placement z 165.8112 … Level 7 attr 34.0 at 199.8112 (the ARC db's frame: its Level 2 elements' centres 171.0–176.8) | IfcOpenShell `get_local_placement`, `IFC/Duplex_ARC.ifc`, `internal/UNMERGED/Hospital_IFC4_ARC.ifc` |
+| Residents get DB fixes as a section of `modeller/patches/<db>.sql`, applied on every open by `_applyPendingPatch`; a generated section is fenced `-- §X BEGIN … END` and regenerated in place | `str_walker_outliner.js:811-893`; `modeller/tools/gen_type_patch.js` |
+
+---
+
+## §1 LEVELS — size M · order 1 (the foundation)
+
+### §1.1 User-visible
+- The Wall / Slab / Roof tools show a **Level** list (`#dim-level`): "no level (z 0)", then every level of the model with its height
+  ("Level 2 · 3.100 m"), then "+ new level…". A model storey not yet used is marked "· model".
+- **The active level is the work plane:** every click of the drawing tools lands on the plane z = the level's height (the preview and the
+  floating dimension sit on it too). "no level" = today's z = 0 plane, nothing recorded (unchanged behaviour).
+- **New level:** "+ new level…" shows a name and a height field; Enter writes ONE row (one undo). Typed values only.
+- **Wall top:** the Wall tool's `#dim-wall-top` list: "height h" (Revit's Unconnected; the typed / type height) or "up to <level>" — the wall's
+  height is then that level's height minus the wall's base.
+- **Edit a level:** with a level chosen in the list, `#dim-level-set` takes `z=7` (its height) or `name=Roof 2`; Enter = ONE row, one Ctrl+Z:
+  every element on that level moves by the change, the doors in its walls and their holes with them; every wall whose top is "up to" that
+  level takes the new height.
+- The Properties panel of a drawn element names its level ("Level · L2 (z 3.100)") and its top binding.
+
+### §1.2 Rows (the op design)
+- **`GEOM_LEVEL {name, z, elevation, source}`** — a DEFINITION row (draws nothing, like `GEOM_TYPE`); its key = its row id (predicted before
+  the write by the MAX(id)+1 rule and checked after, as §TYPE does). `z` = the level's height in the model's frame (the work plane).
+  `elevation` = the IfcBuildingStorey.Elevation to write: the model's stated attribute for a model storey, `z` for a typed one (datum 0).
+  `source` = `{model, guid, placement_z_m, elevation_attr_m}` (a storey of the opened model) | `{typed:true}`.
+  - A typed level is written by its own gesture ("+ new level", Enter). A MODEL storey's row is written LAST in the gesture of the first element
+    drawn on it (the palette-type pattern, `designer_wall.js` `_commit`), so opening a model and not drawing writes nothing.
+- **`GEOM_LEVEL_SET {parent: levelKey, path: 'z' | 'name', value}`** — the edit. Latest active row per (key, path) wins. One Enter = one row.
+- **Element rows record their level:** `level: key` on `GEOM_WALL` / `GEOM_SLAB` / `GEOM_ROOF` (= Revit's base constraint / a floor's level)
+  and on a `GEOM_INSERT` placed by Copy into wall / a palette door into a drawn wall (= its host wall's level, read from the host row, never
+  the active level). `base.z` stays the ABSOLUTE height at draw time (every existing reader keeps working); the base offset is
+  `base.z − z(level at the row)`, derived, never stored twice.
+- **`GEOM_WALL.top = {level: key, offset}`** (Revit's Top Constraint + Top Offset). The row's `height` = the height at draw time.
+- Old rows (no `level`) fold, export and edit exactly as before.
+
+### §1.3 The fold rule — ONE expansion, the derived-ride one
+A level height change is a TRANSLATION of what stands on the level, which the derived ride already knows how to do (doors ride, holes are part
+of the wall's solid). So `bonsai_kernel.js _rideExpand` — the one expansion both the host path and the worker batch read — gains one rule:
+- Walk the rows in op order keeping each level's height (`GEOM_LEVEL.z`, then each active `GEOM_LEVEL_SET z`).
+- At an active `GEOM_LEVEL_SET {path:'z'}`: `dz = value − z(level before this row)`; the MOVED SET = every active element row BEFORE this row
+  whose `level` is the key, plus each one's ride closure (the relation index with the GEOM_LINK rows applied up to here, exactly as a derived
+  host move uses), de-duplicated; emit one virtual `GEOM_MOVE {parent: k, dz, induced:'level'}` per member (same `id` / `op_hash` as the
+  level row: the worker keys it op_hash + member id). Not `ride:'derived'`, so nothing is expanded twice.
+- An element drawn AFTER the edit is not moved by it (it was drawn at the new height): op order is the semantics, as for moves.
+- The owner of "which rows stand on which level, and the level heights over the log" is ONE pure module, `modeller/level_geom.js`
+  (`LevelGeom`: `timeline(ops)`, `levels(ops)`, `zAt`, `zFinal`, `boundBefore`), triple-export like `wall_geom.js`, loaded in the same promise
+  as `wall_geom.js` / `roof_geom.js` (`Bonsai.wallGeom()`; first use = a log holding a drawn or level row, or the drawing tools).
+- **Top binding = an effective parameter**, owned by `designer_param.js` (`Bonsai.params.effective`, the one owner): a wall with `top.level`
+  has `height = zFinal(top.level) + top.offset − (base.z + zFinal(level) − zAt(level, row))`. It differs from the row only after a level edit,
+  so the `:p` digest re-keys exactly those walls; no edit → keys byte-identical to today.
+- `GEOM_LEVEL` / `GEOM_LEVEL_SET` never reach the worker (dropped after the expansion, as link and type rows are) and are not products.
+
+**Touch set (SPEC_INCREMENTAL_FOLD §3.1 row):** `GEOM_LEVEL` → none (a definition; a gesture's walls touch themselves);
+`GEOM_LEVEL_SET z` → the moved set ∪ the top-bound walls of the key; `GEOM_LEVEL_SET name` → none. An undone level row reads the same sets
+(the elements are still in the log). Drawn members are worker solids → the worker re-folds (op_hash-cached); inserts → the host path.
+
+### §1.4 Refusals (`§LEVEL-REFUSE reason=… (nothing committed)`)
+| reason | when |
+|---|---|
+| `no-name` / `name-taken` | a new level or a rename without a name, or with the name of another level of this model |
+| `value-out-of-range` | a height that is not a finite number |
+| `value-unchanged` | the level already has that height / name |
+| `level-from-model` | an edit of a level that came from the opened model: its opened elements are the source's and are not bound to it (⛔ Q1) |
+| `top-not-above-base` | a wall drawn "up to" a level at or below its base, or a level edit that would make a top-bound wall's height ≤ 0 (the whole edit refused, the wall named) |
+| `opening-above-top` | a level edit that would bring a top-bound wall's top below the top of a hole or door in it (the §3 rule, through the level) |
+| `level-bound` | a `GEOM_PARAM z=` (base.z) on an element that records a level, or `h=` on a top-bound wall: change the level (or its top binding) instead |
+
+### §1.5 Model storeys as levels
+- **Local IFC:** the open writes `storey_elevation` (browser extractor) — read as is.
+- **Residents:** a generated patch section `-- §LEVELS BEGIN … END` in `modeller/patches/<db>.sql` adds `storey_elevation` rows read from the
+  resident's SOURCE IFC (IfcBuildingStorey GlobalId, Name, Elevation × the file's length unit, ObjectPlacement z in the world frame), by
+  `modeller/tools/gen_level_patch.py` (IfcOpenShell — the same reader that produced the residents' `*_ARC.db`, so the same frame). The
+  generator REFUSES a resident whose frame it cannot prove equal: it places a sample of the resident's own elements with IfcOpenShell and
+  compares their world bbox centres with the `element_transforms` centres of the same GUIDs (≤ 1e-3 m); a mismatch writes nothing for it.
+  Idempotent (`CREATE TABLE IF NOT EXISTS`, `INSERT OR IGNORE`), applied by the existing loader. No binary DB is committed.
+- The level list reads `storey_elevation.placement_z_m` as `z` and `elevation_attr_m` as `elevation`. A storey whose z is NULL is not offered.
+
+### §1.6 IFC export
+- One `IfcBuildingStorey` per `GEOM_LEVEL` row (a level the user or the model declared — never a guessed one, never one for an unused model
+  storey): Name = the effective name, ObjectPlacement z = the effective `z`, Elevation = `elevation + (z − z0)` (the stated attribute moved by
+  the user's edit, z0 = the row's z). Aggregated under the building (the existing `IfcRelAggregates`).
+- Each product whose row records a level is contained in that storey (the existing `IfcRelContainedInSpatialStructure` writer, `storeyFor`).
+  Openings stay uncontained (existing rule). Rows without a level: the building, as today.
+- Positions are what the fold placed (§WALL-XF for drawn elements, the folded mesh for inserts): a level edit is in the file.
+- The top binding is not written (IFC4 has no relation for it); the wall leaves with its effective height.
+- `§LEVEL-IFC storeys= contained= byLevel=[…]` one line.
+
+### §1.7 Witness — W-LEVELS (`modeller/tests/witness_levels.js`; issue: *"the Modeller draws only on z = 0: there are no levels, a storey
+is never written, and nothing follows a level"*). Real Open, real toolbar, real clicks and keys; numbers off app state; RED on main first.
+- **L0 (both builds)** the level list exists (`#dim-level` offered by the Wall tool). RED on main: no control → every L-claim below INCONCLUSIVE.
+- **L1 model storeys:** open Duplex; the list holds Duplex's 4 storeys with z = the SOURCE IFC's IfcBuildingStorey placement z, read by the
+  witness itself with IfcOpenShell (`levels_ifc.py`), ≤ 1e-6 — independent of the code under test.
+- **L2 work plane:** active "Level 2": a 2-click wall → its row `base.z` = 3.1, `level` = the new GEOM_LEVEL row (written in the same gid,
+  source guid = Level 2's); the mesh zmin = 3.1 (≤ 1e-6); the wall's axis end points = the clicked pixels' rays ∩ plane z = 3.1, computed in
+  the witness (≤ 1e-5). RED on main: zmin = 0.
+- **L3 typed level + everything on it:** "+ new level" `L-W` at z 6.5 (1 row); on it: a closed rectangle of walls (h 3), a floor by Pick walls,
+  a hip roof by Pick walls (eaves 3), a door of the model copied into one wall. Each row records `level` = L-W; floor top = 6.5; walls zmin 6.5.
+- **L4 top binding:** on Level 2, a wall "up to L-W": height = 6.5 − 3.1 (mesh ≤ 1e-6); one drawn "up to Level 1" is refused `top-not-above-base`.
+- **L5 one-row edit:** `z=7.2` on L-W → exactly 1 new row (`GEOM_LEVEL_SET`), one history entry; every L-W element's mesh moved by +0.7 in z
+  and by 0 in x / y (walls, floor, roof, door: AABB deltas ≤ 1e-5); the door still in its hole (a ray through the hole centre at the new height
+  misses the wall); the top-bound wall's height = 7.2 − 3.1; the Level-2 wall unmoved (hash equal); §FOLD-INCR worker=1 and per-fid parity with
+  a COLD full replay (the W-FOLD-INCR-PARITY oracle).
+- **L6 undo byte-exact:** Ctrl+Z → every fid's position hash = before L5; Ctrl+Y → = after L5; parity each way.
+- **L7 refusals from real gestures, 0 rows:** `level-from-model` (z= on Level 2), `value-out-of-range` (z=abc), `value-unchanged`, `name-taken`
+  (new level "Level 1"), `top-not-above-base` (z=2 on L-W: the top-bound wall would be −1.1 high), `level-bound` (`z=` on an L-W wall).
+- **L8 export + re-open:** IFC export; IfcOpenShell reads (independently): one IfcBuildingStorey per GEOM_LEVEL row (Level 2 at 3.1 with
+  Elevation 3.1; L-W at 7.2 with Elevation 7.2), each drawn element and the copied door contained in its level's storey, none of them in the
+  building; the walls' / floor's world z = the screen's (≤ 1e-4). A FRESH page re-opens the file (Open ▸ local file): our extractor's
+  `storey_elevation` holds both levels at their z, and `elements_meta.storey` names the level for every drawn element.
+- **L9 Hospital (the teaser):** `BLDG=Hospital`: the list holds its 8 storeys at the IFC's placement z (165.8112 … 199.8112); a wall drawn on
+  Level 3 stands at zmin 176.8112 (≤ 1e-5). RED on main: zmin 0 (165 m under the building).
+- **cost:** `§LEVEL commit ms= moved= touched=` per edit, recorded (not asserted); on Terminal the W-FOLD-INCR-COST edit stays ≤ ~0.2 s.
+- Logs: `~/.cache/author_feas/levels/`.
+
+### §1.8 Out of scope, said
+- Level edits on model storeys (refused, ⛔ Q1); levels in the Viewer; plan views per level (the Modeller has one 3D view); a level datum line
+  drawn in the scene; the grid's own plane (`bonsai_grid.js` z stays its own: the clicks land on the level plane, the grid lines are only snapped
+  in plan); Revit's "Story" vs "non-story" levels; levels for inserts that are not in a drawn wall (they record none).
+
+### §1 RESULT 2026-12-13 — LEVELS BUILT (bim-ootb `feat/levels`)
+**What was built:**
+- `modeller/level_geom.js` (new, pure, triple-export; lazy with `wall_geom.js` / `roof_geom.js` in `Bonsai.wallGeom()`): `timeline(ops)` (levels,
+  heights over the log, who stands on which level, `moveAt` per edit row), `levels`, `level`, `zFinal`, `topHeight`, `touchOf`, `checkName`,
+  `checkNew`, `checkSet` — the ONE owner of what the level rows mean.
+- Rows: `GEOM_LEVEL {name, z, elevation, source}` (key = row id) and `GEOM_LEVEL_SET {parent, path: 'z'|'name', value}`; element rows record
+  `level` (walls, slabs, roofs; a copy into a drawn wall takes its host's), a wall may record `top: {level, offset}`.
+- Fold: `bonsai_kernel.js _rideExpand` (the one expansion) turns an active `GEOM_LEVEL_SET z` into one virtual `GEOM_MOVE {dz, induced:'level'}`
+  per element standing on the level before that row + each one's ride closure (doors ride; holes are part of the wall's solid). Level rows are
+  definitions (dropped after the expansion). `_touchHost`: GEOM_LEVEL → none; GEOM_LEVEL_SET → the moved set + closures + top-bound walls
+  (SPEC_INCREMENTAL_FOLD §3.1 rows added). Top binding = an effective parameter in `designer_param.js effectiveOf` (`src.height = up to level …`);
+  it re-keys a wall only after a level edit, so every log without one folds byte-for-byte as before.
+- UI (`designer_wall.js`, the drawing tools' row): `#dim-level` (no level / this model's levels / the opened model's storeys "· model" /
+  "+ new level…"), `#dim-level-name` + `#dim-level-z` (Enter = one GEOM_LEVEL row), `#dim-level-set` (`z=` / `name=`, one GEOM_LEVEL_SET row),
+  `#dim-wall-top` ("height h" / "up to <level>"). The work plane, the preview, the floating dimension and the snap marker sit at the level's
+  height. A model storey's row is written LAST in the gesture of its first element (keys predicted, checked: `§LEVEL new … (written with its first
+  element)`). Properties panel: "Level" and "Top" lines. History: "New level …", "Level #k z = …".
+- Export (`bonsai_ifc.js`): one IfcBuildingStorey per GEOM_LEVEL row (placement z = effective z, Elevation = the stated elevation moved by the
+  user's edits), each row with a level contained in its storey; `§LEVEL-IFC storeys= contained= byLevel=`.
+- Residents: `modeller/tools/gen_level_patch.py` writes `-- §LEVELS BEGIN … END` (`storey_elevation`, the browser extractor's table) into
+  `modeller/patches/<db>.sql` from each source IFC (IfcOpenShell), refusing a resident whose frame it cannot prove (median |Δ centre z| of 24 own
+  elements ≤ 1e-6 m): Duplex 4 storeys (5.6e-16), HHS 4, Clinic 4, HospitalGarage 12, SampleCastle 6, Hospital 8 (1.1e-13), Terminal 23 (1.0e-7);
+  **SampleHouse REFUSED** (sample 7, median 0.154 m: its db's centres are not the IfcOpenShell frame — no levels offered there, said).
+  Logs `~/.cache/author_feas/levels/gen_level_patch*.log`.
+- Copy into wall (`bonsai_itemdrag.js`): the copy records its host wall's level. `designer_param.js`: `level-bound` refusal (z= on a leveled
+  element, h= on a top-bound wall).
+
+**Witness W-LEVELS** (`modeller/tests/witness_levels.js` + `levels_ifc.py`; logs `~/.cache/author_feas/levels/`):
+| run | main `da64ebe0` | this branch |
+|---|---|---|
+| Duplex (L0–L8) | **2 PASS / 20 FAIL** (`main_red2.log`: no level list; the wall stands at z 0, its ends 3.15 m off the level plane; no storey in the file) | **35 PASS / 0 FAIL** (`branch_run2.log`) |
+| Hospital (L0–L2, the teaser) | **1 / 5** (zmin 0: 176.8 m under Level 3) | **6 / 0** (`branch_hospital.log`: 8 storeys = the IFC's, zmin 176.8112030) |
+Duplex numbers: L1 4 storeys = the source IFC's placement z (IfcOpenShell); L2 wall zmin 3.0999999 (float32 mesh), ends = rays ∩ z 3.1 to 3.9e-13;
+L5 one GEOM_LEVEL_SET; 7 elements (4 walls, door, floor, roof) moved exactly +0.7 in z and 0 in plan; the hole open at its new height; the top-bound
+wall 3.1 → 7.2; the Level-2 wall unchanged; `§FOLD-INCR changed=1 touched=8 … worker=1`, 0 of 205 fids differ from a cold replay (L5, undo, redo);
+L6 undo / redo 0 differ; L7 six refusals, 0 rows; L8 IfcOpenShell: Level 2 (z 3.1, Elevation 3.1), L-W (z 7.2, Elevation 7.2), all 9 drawn products
+in their storey, none in the building, world z = screen ≤ 1.9e-7; a fresh page's extractor reads both storeys and names the level of every element.
+**Cost:** `§LEVEL commit … bound=7 topBound=1 ms=63 checkMs=1` (Duplex; the fold 53 ms).
+**Re-runs** (logs `~/.cache/author_feas/levels/fleet/` after merging main `61d8de7e`; `fleet2/` + `fleet3/` again after merging `5b0995b5`):
+| witness | this branch | note |
+|---|---|---|
+| W-FOLD-INCR-PARITY Duplex / SampleCastle | 115/0 · 115/0 | both merges |
+| W-FOLD-INCR-COST (Terminal) | 65/0 | C1 one move: fold 19 ms, commit wall 84–95 ms (gate ≤ ~0.2 s held) |
+| W-LINK-RIDE (BASELINE = recorded on main) | 7/1 | L2 fails identically on main (`riderRows=0`, 0 of 196 fids differ): pre-existing, SPEC_DESIGNER_PARITY §1 |
+| W-LINK-ROWS · W-DELETE-HOST · W-RELOAD-FOLD | 13/0 · 8/0 · 6/0 | |
+| W-E2E-INSERT-OPENING · W-CLIPBOARD | 7/0 · 6/0 | |
+| W-BOOT-WEIGHT | 24/0 | the designer group lists `level_geom.js`: absent at open, fetched once with the Wall tool |
+| W-DESIGNER-CHAIN PART=1 / 2 / 3 | 21/0 · 27/0 · 13/0 | after the second merge PART=1 read 20/1 once (an offline page error `Cannot read properties of null (reading 'exec')`, no stack); not reproduced in two re-runs (phase B alone 9/0; full 21/0, stack capture on) — logged as an unreproduced flake |
+| W-ROOM-AREA · W-WALL-COPY · W-SCHEDULE-EDIT (Part IV, merged meanwhile) | 10/0 · 10/0 · 9/0 | |
+| W-LEVELS Duplex / Hospital (after each merge) | 35/0 · 6/0 | |
+`npx eslint viewer modeller`: 0 errors, 1 warning (= main). `gen_manifest.js --check`: PASS.
+
+---
+
+## §2 WALL JOINS — size M · order 2 (spec refined before the build, after §1 merges)
+**Issue (measured, SPEC_DESIGNER_PARITY §1 RESULT J0):** two walls of different gestures overlapping at a corner make Save RED
+(`§SAVE_BLOCKED reason=RED_CLASH`); joins exist only inside ONE drawn chain and only at draw time (`join.start/end.dir` stored on the row); a
+moved wall's corner opens; no T-join.
+**Direction (to refine into a full section before code):**
+- **Joins are DERIVED, never stored as geometry:** on every fold the host resolves, for each straight drawn wall, its ends against the other
+  drawn walls' EFFECTIVE axes (rows ⊕ params ⊕ the moves / rotations the fold applies before it): an end within a tolerance of another wall's
+  end = an L-join (mitre on the bisector, the shipped `capShift`); an end within tolerance of another wall's axis interior = a T-join (the end
+  is extended / trimmed to that wall's near face). `WallGeom.footprint` takes the derived join instead of the stored one; the row is unchanged.
+- **Touch set:** a moved / edited wall re-derives its own joins and its neighbours' (the walls whose ends were joined to it before or after).
+- **Save:** two drawn walls joined by the rule no longer overlap (measured), so the clash gate sees no RED; walls that still overlap without a
+  join stay RED (honest).
+- **Witness W-WALL-JOINS:** separate-gesture L corner and T-junction: union volume = Σ volumes (no overlap) and no gap (the union's plan outline
+  is one ring); joins hold after moving one wall (re-measured); Save GREEN where main was RED; export valid (IfcOpenShell 0 statements).
+
+## §3 EDIT TOOLS ON DRAWN ELEMENTS — size S–M · order 3 (step 0 first)
+- **Step 0 (measure, log the table):** for GEOM_WALL / GEOM_SLAB / GEOM_ROOF, each of move, rotate, mirror, offset (copy at a distance),
+  split, trim / extend: does the shipped UI do it, what row does it write, does the result fold, export and undo correctly. One table row each,
+  a §-line per cell.
+- **Then build only the missing ones,** each as a signed op on the existing op-log, through the shipped gizmo handles (MODELLER_MASTER
+  §VISION-REVIEW R1: generalise, do not add a second handle system). Copy / paste of drawn walls is the Part IV builder's.
+
+## §4 Order
+| step | section | depends on |
+|---|---|---|
+| 1 | §1 LEVELS (rows, LevelGeom, expansion, top binding, UI, resident patch, export, W-LEVELS) | — |
+| 2 | §2 WALL JOINS | 1 merged |
+| 3 | §3 step 0, then the missing edit tools | 1 merged |
+Every PR: its witness RED on untouched main first; SPEC_DESIGNER_PARITY §7 re-run set (W-FOLD-INCR-PARITY, W-LINK-RIDE, W-LINK-ROWS,
+W-DELETE-HOST, W-RELOAD-FOLD, W-E2E-INSERT-OPENING, W-CLIPBOARD, W-BOOT-WEIGHT) + W-DESIGNER-CHAIN PART=1/2/3 + W-FOLD-INCR-COST green;
+`npx eslint viewer modeller` clean; `gen_manifest.js --check` exit 0.
+
+## §5 Owner questions (⛔ — only what code and conventions cannot answer)
+1. ⛔ **Should a level edit on an OPENED model's storey move that storey's own opened elements?** They are meshes: they can translate but
+   cannot stretch to a top level, so a Revit-like result is only partly possible. Until answered, an edit of a model storey is refused
+   `level-from-model` (typed levels edit fully).

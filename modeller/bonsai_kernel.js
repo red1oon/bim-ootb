@@ -55,17 +55,18 @@
     // fold, export or plan that meets a GEOM_WALL row, or the Wall tool. Loader copied from Bonsai.ifc.lib() (one promise, cleared on error).
     _wgP: null,
     wallGeom() {
-      if (window.WallGeom && window.RoofGeom) return Promise.resolve(window.WallGeom);
+      if (window.WallGeom && window.RoofGeom && window.LevelGeom) return Promise.resolve(window.WallGeom);
       if (this._wgP) return this._wgP;
       // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2, §5 "WallGeom, RoofGeom … one lazy module"): roof_geom.js comes with wall_geom.js, one promise
       const one = (f, g) => window[g] ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL(f, _self).href;
         s.onload = () => { console.log(TAG + ' §WALL ' + f.replace(/\?.*$/, '') + ' loaded on first use'); res(); };
         s.onerror = () => { console.warn(TAG + ' LOAD_FAIL ' + f.replace(/\?.*$/, '')); rej(new Error('load failed ' + f.replace(/\?.*$/, ''))); }; document.head.appendChild(s); });
-      this._wgP = Promise.all([one('wall_geom.js?v=6203f125', 'WallGeom'), one('roof_geom.js?v=94f94879', 'RoofGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
+      // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS): level_geom.js (what the level rows mean over a log) comes in the same promise
+      this._wgP = Promise.all([one('wall_geom.js?v=6203f125', 'WallGeom'), one('roof_geom.js?v=94f94879', 'RoofGeom'), one('level_geom.js?v=47aa4ec8', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
       return this._wgP;
     },
     _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
-    _needsWallGeom(ops) { return !(window.WallGeom && window.RoofGeom) && (ops || []).some(o => o && this._DRAWN[o.op_type]); },
+    _needsWallGeom(ops) { return !(window.WallGeom && window.RoofGeom && window.LevelGeom) && (ops || []).some(o => o && (this._DRAWN[o.op_type] || o.op_type === 'GEOM_LEVEL' || o.op_type === 'GEOM_LEVEL_SET')); },
     // §PARAM (prompts/SPEC_DESIGNER_PARITY.md §3 GEOM_PARAM — Witness: W-PARAM-EDIT): designer_param.js (Bonsai.params.effective, the ONE owner of an
     // element's parameters now) loads on first use — the first fold / export that meets a GEOM_PARAM row, or the first edit. Loader copied from wallGeom().
     _dpP: null,
@@ -75,14 +76,15 @@
       // §FAMILY (SPEC_PARAMETRIC_FAMILY.md §0.1): family_flex.js (the stretch-plane rule) arrives with it — the same first use, never at page open
       const ff = window.FamilyFlex ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('family_flex.js?v=d29b0776', _self).href;
         s.onload = () => res(); s.onerror = () => rej(new Error('load failed family_flex.js')); document.head.appendChild(s); });
-      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=c12a4f3f', _self).href;
+      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=51218ca4', _self).href;
         s.onload = () => res(window.DesignerParam);
         s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); }))
         .catch(e => { this._dpP = null; throw e; });
       return this._dpP;
     },
     // §TYPE (SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT): type rows (GEOM_TYPE / _OVERRIDE / GEOM_RETYPE) resolve through the same owner
-    _needsParams(ops) { return !window.DesignerParam && (ops || []).some(o => o && (o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE')); },
+    // §LEVEL (SPEC_LEVELS_JOINS.md §1.3): a level edit can change a top-bound wall's height — an effective parameter, designer_param.js owns it
+    _needsParams(ops) { return !window.DesignerParam && (ops || []).some(o => o && (o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE' || o.op_type === 'GEOM_LEVEL_SET')); },
     // the first-use loads a fold / query needs before it builds the worker batch (wall / slab / roof footprints, effective parameters)
     async _needLibs(ops) { if (this._needsParams(ops)) await this.paramLib(); if (this._needsWallGeom(ops)) await this.wallGeom(); },
     // the worker copy of a GEOM_WALL row: its parameters + the footprint wall_geom.js resolves (P._fp). §SLAB/§ROOF: a GEOM_SLAB gets its ring and
@@ -429,13 +431,20 @@
     _rideGateOpen(P) { return !!P && (P.ride === 'derived' || (typeof window !== 'undefined' && window.__rideGateIgnore === true && !P.induced)); },
     // the EXTRACTED relation index (Bonsai.relations.ext); link rows (§5.3) are applied by the fold itself, in op order, below
     _rideIndex() { const R = (typeof window !== 'undefined' && window.Bonsai) ? window.Bonsai.relations : null; return R ? (R.ext ? R.ext() : (R.index ? R.index() : null)) : null; },
+    // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1.3 — Witness: W-LEVELS): the SAME expansion carries a level height change. At an active
+    // GEOM_LEVEL_SET z row, everything that stands on that level BEFORE the row (level_geom.js timeline().moveAt) + each one's ride closure (the
+    // relation index with the link rows applied up to here, as a derived host move uses), de-duplicated, gets one virtual GEOM_MOVE by dz
+    // (induced:'level', not ride:'derived': nothing is expanded twice). A wall's hole is part of its solid, so it follows; its door rides.
     _rideExpand(ops) {
       const idx = this._rideIndex(), M = this._rideMemo;
       if (M && M.ops === ops && M.idx === idx && M.ignore === !!window.__rideGateIgnore) return M.out;
       const SC = window.SdgCascade, par = (o) => (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters);
-      let out = ops, rows = 0, kids = 0;
-      if (ops.some(o => o.op_type === 'GEOM_MOVE' && this._rideGateOpen(par(o)))) {
+      const hasLevel = ops.some(o => o.op_type === 'GEOM_LEVEL_SET'), LG = window.LevelGeom;
+      if (hasLevel && !LG) throw new Error('GEOM_LEVEL_SET rows reached the fold before level_geom.js loaded (await Bonsai.wallGeom() first)');
+      let out = ops, rows = 0, kids = 0, lrows = 0, lmoved = 0;
+      if (hasLevel || ops.some(o => o.op_type === 'GEOM_MOVE' && this._rideGateOpen(par(o)))) {
         out = [];
+        const TL = hasLevel ? LG.timeline(ops) : null, nk = (f) => (f != null && !isNaN(+f) ? +f : f);
         // §LINK-ROWS (§5.3): GEOM_LINK / GEOM_UNLINK rows apply IN OP ORDER over the extracted index — a derived row moves the riders the
         // relations had at ITS place in the log (a door linked to a wall later does not take the wall's earlier moves)
         const links = new Map(); let here = idx, dirty = false;
@@ -443,6 +452,15 @@
           out.push(o);
           const L = SC && SC.linkRow ? SC.linkRow(o) : null;
           if (L) { links.set(L.child, L); dirty = true; continue; }
+          if (o.op_type === 'GEOM_LEVEL_SET') {
+            const mv = TL.moveAt.get(String(o.id)); if (!mv) continue;
+            lrows++;
+            if (dirty && SC && SC.withLinks) { here = SC.withLinks(idx, new Map(links)); dirty = false; }
+            const set = new Set();
+            for (const f of mv.bound) { set.add(nk(f)); if (here && SC && SC.rideClosure) for (const r of SC.rideClosure(here, f)) set.add(nk(r)); }
+            for (const k of set) { lmoved++; out.push({ id: o.id, op_type: 'GEOM_MOVE', op_hash: o.op_hash, parent: k, levelOf: mv.key, parameters: { parent: k, dx: 0, dy: 0, dz: mv.dz, induced: 'level' } }); }
+            continue;
+          }
           if (o.op_type !== 'GEOM_MOVE') continue;
           const P = par(o);
           if (!this._rideGateOpen(P)) continue;
@@ -454,7 +472,8 @@
             out.push({ id: o.id, op_type: 'GEOM_MOVE', op_hash: o.op_hash, parent: k, rideOf: P.parent, parameters: { parent: k, dx: P.dx || 0, dy: P.dy || 0, dz: P.dz || 0, induced: 'derived-ride' } });
           }
         }
-        console.log(TAG + ' §LINK-RIDE fold derivedRows=' + rows + ' rides=' + kids + ' (riders moved on screen, no rider rows)');
+        if (rows) console.log(TAG + ' §LINK-RIDE fold derivedRows=' + rows + ' rides=' + kids + ' (riders moved on screen, no rider rows)');
+        if (hasLevel) console.log(TAG + ' §LEVEL fold levelRows=' + lrows + ' moved=' + lmoved + ' (what stands on each edited level, its riders with it; no rider rows)');
       }
       this._rideMemo = { ops, idx, ignore: !!window.__rideGateIgnore, out };
       return out;
@@ -465,9 +484,10 @@
     _kernelOps(ops) {
       const DP = window.DesignerParam, pi = DP ? DP.index(ops) : null;
       if (!pi && this._needsParams(ops)) throw new Error('GEOM_PARAM / type rows reached the fold before designer_param.js loaded (await Bonsai.paramLib() first)');
-      const TY = { GEOM_PARAM: 1, GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1 };
+      // §LEVEL: level rows are definitions too (they draw nothing; their edits reached the batch as virtual moves above)
+      const TY = { GEOM_PARAM: 1, GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1, GEOM_LEVEL: 1, GEOM_LEVEL_SET: 1 };
       return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && !TY[o.op_type])
-        .map(o => this._resolveWall(pi && (pi.size || pi.typed) ? DP.resolve(o, ops) : o));
+        .map(o => this._resolveWall(pi && (pi.size || pi.typed || pi.topBound) ? DP.resolve(o, ops) : o));
     },
 
     // §FOLD-INCR: the net per-feature transforms of a chain — ONE definition shared by the full and the incremental fold.
@@ -644,6 +664,16 @@
         // §TYPE (SPEC_DESIGNER_PARITY.md §4): a type row touches every instance of its type (Bonsai.types — the types' own index, never a ride);
         // a retype touches its element. Read by designer_param.js touchOf; not loaded → null → the full replay (§3.1 fallback rule)
         case 'GEOM_TYPE': case 'GEOM_TYPE_OVERRIDE': case 'GEOM_RETYPE': return window.DesignerParam && ops ? window.DesignerParam.touchOf(o, ops) : null;
+        // §LEVEL (SPEC_LEVELS_JOINS.md §1.3): a level row is a definition (touches nothing); a height edit touches what stands on the level, each
+        // one's riders (the relation index, as a derived host move) and the walls whose top is up to it. level_geom.js not loaded → the full replay
+        case 'GEOM_LEVEL': return [];
+        case 'GEOM_LEVEL_SET': {
+          if (!window.LevelGeom || !ops) return null;
+          const t = window.LevelGeom.touchOf(o, ops), R = window.Bonsai && window.Bonsai.relations, idx = R && R.index ? R.index() : this._rideIndex(), out = new Set();
+          t.moved.forEach(f => { out.add(f); if (idx && window.SdgCascade) window.SdgCascade.rideClosure(idx, f).forEach(r => out.add(r)); });
+          t.top.forEach(f => out.add(f));
+          return [...out];
+        }
         case 'GEOM_WALL': case 'GEOM_SLAB': case 'GEOM_ROOF': return [o.id];   // §WALL (SPEC_DESIGNER_PARITY.md §1) / §SLAB/§ROOF (§2): a drawn element touches itself; it is a worker solid, so the worker re-folds (op_hash-cached)
         case 'GEOM_GRID_MOVE': return (P.commands || []).map(c => c && c.featureId).filter(f => f != null);
         default: return null;
@@ -664,7 +694,7 @@
       if (made !== P0.n) return fallback('scene-changed-outside-fold made=' + made + ' expected=' + P0.n);   // a fold-made mesh went missing
       // §LINK-RIDE: the riders of a derived row come from the relation index; if the index changed since the remembered fold (Open's edge
       // derive, a paste), an UNCHANGED derived row may now move different features → the full replay (rare: open / paste only)
-      if (P0.rel !== this._rideIndex() && ops.some(o => o.op_type === 'GEOM_MOVE' && this._rideGateOpen(typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters))) return fallback('relations-changed');
+      if (P0.rel !== this._rideIndex() && ops.some(o => o.op_type === 'GEOM_LEVEL_SET' || (o.op_type === 'GEOM_MOVE' && this._rideGateOpen(typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters)))) return fallback('relations-changed');
       const byId = new Map(ops.map(o => [o.id, o]));
       const changed = [];
       for (const o of ops) if (!P0.byId.has(o.id)) changed.push(o);
