@@ -32,6 +32,7 @@
   function rowsFor(fid, ctx) {
     var m = rowsFor0(fid, ctx), pr = ctx && ctx.params ? ctx.params(fid) : null, ty = ctx && ctx.typeOf ? ctx.typeOf(fid) : null;
     if (pr && pr.length) m.params = pr;
+    var fr = ctx && ctx.familyRules ? ctx.familyRules(fid) : null; if (fr && fr.rules && fr.rules.length) m.rules = fr.rules;   // §2 THE YELLOW LADDER
     if (ty && !ty.missing) m.type = { key: ty.key, name: ty.name, n: ty.n, layers: ty.layers ? ty.layers.map(function (l) { return (l.material || '') + ' ' + (+l.thickness); }).join(' | ') : null };
     return m;
   }
@@ -82,14 +83,25 @@
       (m.type.layers ? '<div class="pp-r" data-pp-key="Layers"><span>Layers</span><b>' + esc(m.type.layers) + '</b></div>' : '');
     if (m.params) h += '<div class="pp-g" data-pp-group="Dimensions">Dimensions (change one: type h=3.2 in the field, Enter)</div>' + m.params.map(function (r) {
       return '<div class="pp-r" data-pp-param="' + esc(r.path) + '" data-pp-src="' + esc(r.source) + '"><span>' + esc(r.label) + '</span><b>' + esc(r.value) + ' <i style="color:#8a93a0;font-style:normal">· ' + esc(r.source) + '</i></b></div>'; }).join('');
+    if (m.rules) h += '<div class="pp-g" data-pp-group="How it resizes">How it resizes (yellow = a guess you can switch)</div>' + m.rules.map(ruleRow).join('');
     if (m.source === 'other' || m.source === 'pending') return h + '<div class="pp-n" data-pp-note>' + esc(m.note) + '</div>';
     if (m.intro) { h += '<div class="pp-n" data-pp-source="' + esc(m.source) + '">' + esc(m.intro) + '</div>'; if (m.note) h += '<div class="pp-n" data-pp-note>' + esc(m.note) + '</div>'; }
     else h += '<div class="pp-n">What its IFC carries (property set ' + esc(m.pset) + '):</div>';
     m.groups.forEach(function (G) { h += '<div class="pp-g" data-pp-group="' + esc(G.title) + '">' + esc(G.title) + '</div>' + G.rows.map(row).join(''); });
     return h;
   }
+  // §2.2 (SPEC_PARAMETRIC_FAMILY.md §2.2): one resize rule — the 2D yellow-marker look (dxf_meta_editor.js .dm-defrow / .dm-src.default / .dm-src.user):
+  // DEFAULT and CONVENTION yellow (row tint + 'default' chip), CHOSEN blue 'you', SIBLING / IFC / SHAPE the level word in grey; hover = the basis; a switchable
+  // rule carries a select of its options (a band 'lo–hi', a count strategy)
+  var COUNT_TXT = { pitch: 'keep pitch', fixed: 'fixed number', maxgap: 'max gap (convention)' };
+  function optTxt(o) { return Array.isArray(o) ? (+o[0]).toFixed(3) + '–' + (+o[1]).toFixed(3) + ' (' + (o[1] - o[0]).toFixed(3) + ' m)' : (COUNT_TXT[o] || String(o)); }
+  function ruleRow(R) {
+    var chip = R.level === 'CHOSEN' ? '<span class="dm-src user" data-src="user">you</span>' : R.yellow ? '<span class="dm-src default" data-src="default" title="' + esc(R.level + ': ' + R.basis) + '">' + esc(R.level === 'CONVENTION' ? 'convention' : 'default') + '</span>' : '<span class="dm-src" data-src="' + esc(R.level.toLowerCase()) + '">' + esc(R.level.toLowerCase()) + '</span>';
+    var sel = R.path && R.options && R.options.length > 1 ? '<select class="pp-rsel" data-pp-rule="' + esc(R.path) + '">' + R.options.map(function (o) { var v = JSON.stringify(o); return '<option value="' + esc(v) + '"' + (v === JSON.stringify(R.value) ? ' selected' : '') + '>' + esc(optTxt(o)) + '</option>'; }).join('') + '</select>' : '';
+    return '<div class="pp-r pp-rule' + (R.yellow ? ' dm-defrow' : '') + '" data-pp-rule-key="' + esc(R.key) + '" data-pp-level="' + esc(R.level) + '" title="' + esc(R.level + ': ' + R.basis) + '"><span>' + esc(R.text) + '</span><b>' + sel + ' ' + chip + '</b></div>';
+  }
   function logLine(m) { return TAG + ' fid=' + m.fid + ' guid=' + m.guid + ' source=' + m.source + ' groups=' + m.groups.length + ' rows=' + m.groups.reduce(function (n, G) { return n + G.rows.length; }, 0) +
-    (m.params ? ' params=' + m.params.map(function (r) { return r.path + '=' + r.value + '(' + r.source + ')'; }).join(',') : '') + (m.type ? ' type=' + m.type.key + '(' + m.type.name + ',n=' + m.type.n + ')' : ''); }
+    (m.params ? ' params=' + m.params.map(function (r) { return r.path + '=' + r.value + '(' + r.source + ')'; }).join(',') : '') + (m.rules ? ' rules=' + m.rules.map(function (r) { return r.key + ':' + r.level; }).join(',') : '') + (m.type ? ' type=' + m.type.key + '(' + m.type.name + ',n=' + m.type.n + ')' : ''); }
 
   // ---- browser only below ----
   var panel = null, closedFor = null;
@@ -101,7 +113,10 @@
       '#pp-panel .pp-h{display:flex;justify-content:space-between;align-items:center;font-size:10px;letter-spacing:.14em;color:#5b6473;margin-bottom:6px}' +
       '#pp-panel .pp-h button{background:none;border:0;color:#8a93a0;font-size:16px;cursor:pointer;padding:0 2px}' +
       '#pp-panel .pp-r{display:flex;gap:8px;justify-content:space-between;padding:2px 0;border-bottom:1px solid #23262e}#pp-panel .pp-r span{color:#8a93a0;flex:0 0 auto;max-width:48%;overflow-wrap:anywhere}' +
-      '#pp-panel .pp-r b{font-weight:500;color:#e6e9ef;text-align:right;overflow-wrap:anywhere}#pp-panel .pp-g{margin:8px 0 2px;color:#9fb4c8;font-size:11px}#pp-panel .pp-n{margin:8px 0 2px;color:#8a93a0}';
+      '#pp-panel .pp-r b{font-weight:500;color:#e6e9ef;text-align:right;overflow-wrap:anywhere}#pp-panel .pp-g{margin:8px 0 2px;color:#9fb4c8;font-size:11px}#pp-panel .pp-n{margin:8px 0 2px;color:#8a93a0}' +
+      // §2.2 the 2D yellow-marker look, the same classes and colours as dxf_meta_editor.js (.dm-defrow, .dm-src.default, .dm-src.user)
+      '#pp-panel .dm-defrow{background:rgba(245,217,10,.16);border-radius:6px}#pp-panel .dm-src{font-size:9px;color:#5b6473;white-space:nowrap;margin-left:4px}#pp-panel .dm-src.user{color:#8ec5ff}' +
+      '#pp-panel .dm-src.default{background:#f5d90a;color:#1a1a1a;border-radius:3px;padding:0 4px}#pp-panel .pp-rsel{background:#13151a;border:1px solid #2c303a;border-radius:4px;color:#c7cdd8;font-size:10px;max-width:130px}';
     document.head.appendChild(st);
     panel = document.createElement('div'); panel.id = 'pp-panel'; document.body.appendChild(panel); return panel;
   }
@@ -129,6 +144,7 @@
     var m = rowsFor(primary, ctx);
     P.innerHTML = render(m, (ids || []).length); P.style.display = 'block'; place(P);
     P.querySelector('#pp-close').onclick = function () { closedFor = key; P.style.display = 'none'; console.log(TAG + ' closed fid=' + primary); };
+    Array.prototype.forEach.call(P.querySelectorAll('select[data-pp-rule]'), function (sel) { sel.onchange = function () { if (ctx && ctx.switchRule) ctx.switchRule(primary, sel.getAttribute('data-pp-rule'), JSON.parse(sel.value)); }; });   // §2.2 a switch = one row
     console.log(logLine(m));
     return m;
   }

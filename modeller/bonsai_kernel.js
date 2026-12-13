@@ -77,8 +77,8 @@
       // §2.0 (SPEC_PARAMETRIC_FAMILY.md §2.0): the shared BOM engine's strategies (viewer/bom_engine, not copied) come first: family_flex sizes through them
       const lib = (have, src, name) => have ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL(src, _self).href;
         s.onload = () => res(); s.onerror = () => rej(new Error('load failed ' + name)); document.head.appendChild(s); });
-      const ff = lib(window.BomStrategies, '../viewer/bom_engine/bom_strategies.js?v=b50e5862', 'bom_strategies.js').then(() => lib(window.FamilyFlex, 'family_flex.js?v=b86c03f9', 'family_flex.js'));
-      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=c0312ce9', _self).href;
+      const ff = lib(window.BomStrategies, '../viewer/bom_engine/bom_strategies.js?v=b50e5862', 'bom_strategies.js').then(() => lib(window.FamilyFlex, 'family_flex.js?v=475a0c7b', 'family_flex.js'));
+      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=8577217d', _self).href;
         s.onload = () => res(window.DesignerParam);
         s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); }))
         .catch(e => { this._dpP = null; throw e; });

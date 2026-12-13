@@ -26,7 +26,7 @@ const same = (a, b) => { if (!a || !b || a.length !== b.length) return false; co
 (async () => {
   const SQL = await initSqlJs();
   console.log('§FB rule new=' + NEWP + ' old=' + (process.env.FF_OLD || '(none: B2 INCONCLUSIVE)'));
-  let fam = 0, sumOk = 0, sumBad = [], cmp = 0, diff = [], rail17 = null;
+  let fam = 0, sumOk = 0, sumBad = [], cmp = 0, diff = [], rail17 = null, slopeNew = [];
   for (const B of ['Duplex', 'Clinic']) {
     const f = find(B); if (!f) { console.log('§FB db ' + B + ' missing'); continue; }
     const db = new SQL.Database(fs.readFileSync(f));
@@ -51,6 +51,7 @@ const same = (a, b) => { if (!a || !b || a.length !== b.length) return false; co
         for (const d of ds) {
           const size = {}; size[r] = A.axes[r].ext + d; cmp++; cB++;
           const bN = NEW.check(A, r, size[r]), bO = OLD.check(AO, r, size[r]);
+          if (!bN && bO && bO.reason === 'family-oblique-band' && A.axes[r].slope) { slopeNew.push(B + ' ' + h + ' ' + r); continue; }   // §2.4 the intended coverage: main refused, the slope rule accepts (judged by W-FAMILY-YELLOW)
           if (bN || bO) { if (!bN || !bO || bN.reason !== bO.reason) diff.push(B + ' ' + h + ' ' + r + (d > 0 ? '+' : '') + d + ' refusal new=' + (bN && bN.reason) + ' old=' + (bO && bO.reason)); continue; }
           const FN = NEW.flex(p, A, size, ix), FO = OLD.flex(p, AO, size, ix);
           const pos = same(FN.positions, FO.positions), ind = (FN.indices == null && FO.indices == null) || same(FN.indices, FO.indices), cnt = JSON.stringify((FN.counts || []).map(c => c.n)) === JSON.stringify((FO.counts || []).map(c => c.n));
@@ -63,7 +64,7 @@ const same = (a, b) => { if (!a || !b || a.length !== b.length) return false; co
   }
   if (!fam) INC('B1', 'no accepted family judged'); else ok('B1 Σ qty = pieces on every accepted family', sumBad.length === 0, sumOk + ' of ' + fam + (sumBad.length ? '; ' + sumBad.slice(0, 3).join('; ') : ''));
   if (!rail17) INC('B1 rail', 'Clinic level rail 568e0565501c07fa not found'); else ok('B1 Clinic level rail w + 0.5 → a REPEAT line qty 17', rail17.rep.length === 1 && rail17.rep[0].qty === 17, JSON.stringify(rail17.rep));
-  if (!OLD) INC('B2', 'FF_OLD not given'); else if (!cmp) INC('B2', 'nothing compared'); else ok('B2 byte-for-byte = main on ' + cmp + ' flexes (positions, indices, counts, refusals)', diff.length === 0, diff.length + ' differ' + (diff.length ? ': ' + diff.slice(0, 5).join(' | ') : ''));
+  if (!OLD) INC('B2', 'FF_OLD not given'); else if (!cmp) INC('B2', 'nothing compared'); else ok('B2 byte-for-byte = main on ' + (cmp - slopeNew.length) + ' flexes (positions, indices, counts, refusals); ' + slopeNew.length + ' newly accepted by the §2.4 slope rule (main refused them oblique)', diff.length === 0, diff.length + ' differ; slope-new: ' + [...new Set(slopeNew)].join(', ') + (diff.length ? ': ' + diff.slice(0, 5).join(' | ') : ''));
   // B3 the grep: no own stretch / count arithmetic, the engine called
   const src = fs.readFileSync(NEWP, 'utf8'), own = ['Math.floor(span / R.P', 'size - ax.ext', 'c * R.P', 'd = size -'].filter(x => src.indexOf(x) >= 0), calls = ['.SPAN(', '.REPEAT('].filter(x => src.indexOf(x) >= 0);
   ok('B3 family_flex.js keeps no stretch / count arithmetic (' + ['Math.floor(span / R.P', 'size - ax.ext', 'c * R.P', 'd = size -'].join(', ') + ') and calls SPAN + REPEAT', own.length === 0 && calls.length === 2, 'own=' + JSON.stringify(own) + ' calls=' + JSON.stringify(calls));
