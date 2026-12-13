@@ -62,7 +62,7 @@
         s.onload = () => { console.log(TAG + ' §WALL ' + f.replace(/\?.*$/, '') + ' loaded on first use'); res(); };
         s.onerror = () => { console.warn(TAG + ' LOAD_FAIL ' + f.replace(/\?.*$/, '')); rej(new Error('load failed ' + f.replace(/\?.*$/, ''))); }; document.head.appendChild(s); });
       // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS): level_geom.js (what the level rows mean over a log) comes in the same promise
-      this._wgP = Promise.all([one('wall_geom.js?v=6203f125', 'WallGeom'), one('roof_geom.js?v=70f45ecb', 'RoofGeom'), one('level_geom.js?v=47aa4ec8', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
+      this._wgP = Promise.all([one('wall_geom.js?v=6203f125', 'WallGeom'), one('roof_geom.js?v=94f94879', 'RoofGeom'), one('level_geom.js?v=47aa4ec8', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
       return this._wgP;
     },
     _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
@@ -372,6 +372,8 @@
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
       await this._needLibs(ops);   // §WALL: a log with drawn walls needs their footprint owner before the worker batch
       const g = this.group();
+      // §ROOM (SPEC_DESIGNER_PARITY.md §9b): a room (GEOM_SLAB kind room) is drawn as a light translucent volume, so it never hides its walls
+      this._roomFids = new Set(); for (const o of ops) if (o.op_type === 'GEOM_SLAB') { const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {}); if (P.kind === 'room') this._roomFids.add(o.id); }
       // W-BONSAI-MOVE 3-way split: GEOM_INSERT folds HOST-side (baked mesh); everything else (incl. GEOM_MOVE)
       // rides the occt worker so a move can TRANSLATE a wall's B-rep in place (PATH A). GEOM_MOVE rows are ALSO
       // summed here into a net per-parent delta — applied host-side to inserts via foldInsert (PATH B). A move
@@ -627,9 +629,12 @@
       m.userData.foldMade = 'host';
       return m;
     },
+    _wColorOf(md, opts) { return this._roomFids && this._roomFids.has(md.featureId) ? 0x7fd1a0 : md.color != null ? md.color : opts.color; },
     _workerMesh(md, opts) {
-      const color = md.color != null ? md.color : opts.color;
-      const m = this._buildMesh(md, { color, opacity: md.opacity });
+      const room = this._roomFids && this._roomFids.has(md.featureId);   // §ROOM: translucent green, so the walls show through
+      const color = this._wColorOf(md, opts);
+      const m = this._buildMesh(md, { color, opacity: room ? 0.22 : md.opacity });
+      if (room) { m.material.depthWrite = false; m.userData.room = true; }
       m.userData.tris = md.triangleCount; m.userData.foldMade = 'worker'; m.userData.wHash = md.hash; m.userData.wColor = color;
       return m;
     },
@@ -740,7 +745,7 @@
         for (let i = g.children.length - 1; i >= 0; i--) {
           const o = g.children[i]; if (!o.userData || o.userData.foldMade !== 'worker') continue;
           const f = o.userData.featureId, md = next.get(f);
-          if (md && md.hash != null && md.hash === o.userData.wHash && o.userData.wColor === (md.color != null ? md.color : opts.color)) { next.delete(f); wKept++; continue; }
+          if (md && md.hash != null && md.hash === o.userData.wHash && o.userData.wColor === this._wColorOf(md, opts)) { next.delete(f); wKept++; continue; }
           g.remove(o); removed += this._disposeMesh(o); replaced.add(f); if (!md) wGone++;
           if (this._byFid && this._byFid.get(f) === o) this._byFid.delete(f);
         }

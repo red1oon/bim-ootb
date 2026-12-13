@@ -37,7 +37,7 @@
   const TAGS = { wall: '§WALL', slab: '§SLAB', roof: '§ROOF' };
   const MODES = { wall: ['line', 'polyline', 'rect', 'arc'], slab: ['polygon', 'rect', 'pick'], roof: ['polygon', 'rect', 'pick'] };
   const LABEL = { line: 'Line', polyline: 'Polyline', rect: 'Rectangle', arc: 'Arc', polygon: 'Outline', pick: 'Pick walls' };
-  const KINDS = ['floor', 'ceiling', 'flatroof'], KLABEL = { floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof' };
+  const KINDS = ['floor', 'ceiling', 'flatroof', 'room'], KLABEL = { floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof', room: 'Room' };   // §ROOM (§9b): a room is the 4th kind
   const W = {
     active: false, tool: 'wall', mode: 'line', kind: 'floor', pts: [], edges: null, ctx: null, _ui: null, _grp: null, _modeOf: { wall: 'line', slab: 'rect', roof: 'rect' },
     get WG() { return window.WallGeom; },
@@ -155,8 +155,9 @@
       this._say(this.tool + ': ' + LABEL[this.mode] + ' — ' + this._hint());
       return this.mode;
     },
-    cycleKind(k) {   // §SLAB: Floor → Ceiling → Flat roof (the class is a field of the one GEOM_SLAB row type)
+    cycleKind(k) {   // §SLAB: Floor → Ceiling → Flat roof → Room (the class is a field of the one GEOM_SLAB row type)
       this.kind = k && KINDS.includes(k) ? k : KINDS[(KINDS.indexOf(this.kind) + 1) % KINDS.length];
+      if (this._ui && this._ui.st) { const room = this.kind === 'room'; this._ui.st.placeholder = room ? 'h m' : 't m'; this._ui.st.title = room ? 'Room height (m): typed, or with Pick walls the lowest picked wall\'s height' : 'Slab thickness (m): typed, there is no slab type yet'; }
       this.pts = []; this.edges = null; this._preview(); this._paintMode(); this._show();
       console.log('§SLAB kind=' + this.kind);
       this._say('slab: ' + KLABEL[this.kind] + ' — ' + this._hint());
@@ -170,7 +171,7 @@
     },
     _show() {   // the typed fields of the active tool only
       const u = this._ui, on = this.active, T = this.tool;
-      const vis = { mode: on, kind: on && T === 'slab', t: on && T === 'wall', h: on && T === 'wall', st: on && T === 'slab', so: on && T === 'slab' && this.kind !== 'floor',
+      const vis = { mode: on, kind: on && T === 'slab', t: on && T === 'wall', h: on && T === 'wall', st: on && T === 'slab', so: on && T === 'slab' && this.kind !== 'floor' && this.kind !== 'room',
         rt: on && T === 'roof', rp: on && T === 'roof', ro: on && T === 'roof', rz: on && T === 'roof', len: on, ang: on, ty: on && T === 'wall', tname: false, tlay: false,
         lv: on, lname: false, lz: false, lset: false, top: on && T === 'wall' };
       Object.keys(vis).forEach(k => { u[k].style.display = vis[k] ? '' : 'none'; });
@@ -516,7 +517,7 @@
     },
     addCorner(x, y, typed) {   // a corner of a slab / roof boundary (Outline, Rectangle)
       const v = this._slabVals();
-      if (!(v.thickness > 0)) { this.pts = []; this._preview(); return this._refuse('no-thickness', 'type a thickness first (there is no ' + this.tool + ' type yet)'); }
+      if (!(v.thickness > 0)) { this.pts = []; this._preview(); return this._refuse('no-thickness', this.tool === 'slab' && this.kind === 'room' ? 'type the room height first (or use Pick walls: the walls give it)' : 'type a thickness first (there is no ' + this.tool + ' type yet)'); }
       this.pts.push([x, y]); this._preview();
       const n = this.pts.length, TOL = this.WG.SNAP_TOL;
       if (this.mode === 'rect' && n === 2) {
@@ -549,13 +550,17 @@
       const r = this.RG.wallChainRing(walls, fid, side, this.WG);
       if (!r.ok) return this._refuse(r.reason, r.why);
       console.log(this.TAG + ' pick walls=' + r.ids.join(',') + ' side=' + side + ' corners=' + r.ring.length + ' area=' + this.RG.area(r.ring).toFixed(6));
-      return this._boundary(r.ring, 'pick', { walls: r.ids, side });
+      // §ROOM (§9b): a room's height, when none is typed, is read from the walls it is picked from (the lowest of them): evidence, never a guess
+      const hs = r.ids.map(id => { const w = walls.find(x => String(x.id) === String(id)); return w && w.P ? +w.P.height : NaN; }).filter(h => h > 0);
+      return this._boundary(r.ring, 'pick', { walls: r.ids, side }, hs.length === r.ids.length ? Math.min.apply(null, hs) : null);
     },
-    _boundary(ring, how, from) {   // a closed boundary: a slab commits; a roof is checked, then waits for its edge marks
+    _boundary(ring, how, from, wallH) {   // a closed boundary: a slab commits; a roof is checked, then waits for its edge marks
       const v = this._slabVals();
       if (this.tool === 'slab') {
-        const P = { boundary: { points: ring.map(p => [p[0], p[1]]) }, thickness: v.thickness, base: { z: this._planeZ() }, kind: this.kind, ifc_class: this.RG.KINDS[this.kind].ifc_class, predefined_type: this.RG.KINDS[this.kind].predefined_type };
-        if (this.kind !== 'floor') P.offset = v.offset;
+        let t = v.thickness;
+        if (this.kind === 'room' && !(t > 0) && wallH > 0) { t = wallH; console.log('§SLAB room height from walls h=' + wallH + ' (the lowest of ' + (from && from.walls ? from.walls.length : 0) + ' picked walls)'); }
+        const P = { boundary: { points: ring.map(p => [p[0], p[1]]) }, thickness: t, base: { z: this._planeZ() }, kind: this.kind, ifc_class: this.RG.KINDS[this.kind].ifc_class, predefined_type: this.RG.KINDS[this.kind].predefined_type };
+        if (this.kind !== 'floor' && this.kind !== 'room') P.offset = v.offset;
         if (from) P.boundaryFrom = from;
         const bad = this.RG.checkSlab(P);
         if (bad) return this._refuse(bad.reason, bad.why);
@@ -605,12 +610,12 @@
       const r = await O.commitGesture(ops);
       this._levelWritten(lk, r); this._fillLevels();
       const ms = performance.now() - t0;
-      const what = opType === 'GEOM_ROOF' ? 'roof ' + P.predefined_type + ' pitch=' + P.pitchDeg + ' gable=[' + P.gable + '] overhang=' + P.overhang : KLABEL[P.kind].toLowerCase();
+      const what = opType === 'GEOM_ROOF' ? 'roof ' + P.predefined_type + ' pitch=' + P.pitchDeg + ' gable=[' + P.gable + '] overhang=' + P.overhang : KLABEL[P.kind].toLowerCase() + (P.kind === 'room' ? ' area=' + Math.abs(this.RG.area(P.boundary.points)).toFixed(6) + ' height=' + P.thickness : '');
       console.log(this.TAG + ' commit rows=1 ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + (r.ids || []).slice(0, 1).join(',') + ' mode=' + how + ' ' + what + ' class=' + P.ifc_class + ' ' + P.predefined_type +
         (lk.base != null ? ' level=' + lk.base + ' z=' + P.base.z : '') + (lk.rows.length ? ' +levels=' + lk.rows.length : '') + ' verify=' + r.verify);
       if (this.ctx.syncHistory) this.ctx.syncHistory();
       if (this.ctx.audioCue) this.ctx.audioCue('commit');
-      this._say('placed ' + (opType === 'GEOM_ROOF' ? 'a roof' : 'a ' + KLABEL[P.kind].toLowerCase()) + ' #' + (r.ids || []).join(',#') + ' (Ctrl+Z undoes it)');
+      this._say('placed ' + (opType === 'GEOM_ROOF' ? 'a roof' : 'a ' + KLABEL[P.kind].toLowerCase()) + ' #' + (r.ids || []).join(',#') + (P.kind === 'room' ? ', area ' + Math.abs(this.RG.area(P.boundary.points)).toFixed(2) + ' m²' : '') + ' (Ctrl+Z undoes it)');
       return Object.assign({ ok: true, rows: 1, ms }, r);
     },
     _preview() {

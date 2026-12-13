@@ -1253,6 +1253,14 @@ writes an IfcSpace, so the export has no rooms and no areas"*), an empty model:
 - **R4** Ctrl+Z → the room gone (1 row undone); Ctrl+Y back. A non-closed chain → `pick-walls-not-closed`, 0 rows.
 - **PAR** incremental = cold replay after each step.
 
+**§9b RESULT 2026-12-13 (bim-ootb `feat/p4-rooms`):** `RoofGeom.KINDS.room` (IfcSpace INTERNAL, stands on the level), the Slab tool's 4th kind
+**Room** (height typed, or the lowest picked wall's, logged `§SLAB room height from walls`), a translucent green volume (`bonsai_kernel` `_wColorOf`),
+the IFC writer's IfcSpace + Qto_SpaceBaseQuantities NetFloorArea / Height aggregated into the building (`§ROOM-EXPORT`). **W-ROOM-AREA main: 1 / 2**
+(no Room kind) → **branch 10 / 0**: 6 × 4 chain → 22.040004 = (a − t)(b − t) to 1e-9, height 3 from the walls; the L chain → 18.840003 = its inner
+face polygon; export: 2 IfcSpace decomposing the IfcBuilding, none contained, NetFloorArea to 1e-6, IfcOpenShell 0 statements (express rules on);
+re-opened by `ifc_open_db.js`: `ifc_spaces` holds both rooms by name with their outline boxes; Ctrl+Z / Ctrl+Y one row; an open chain refused
+`pick-walls-not-closed`; PAR 0 differ. Re-run: W-CLASSED-OPS 21 / 0, W-FOLD-INCR-PARITY 115 / 0. Logs: `~/.cache/author_feas/designer/family/logs/room_*.log`.
+
 ### §9c Copy / paste of drawn walls — a pasted wall keeps its type, its doors and their holes
 **User-visible.** Select drawn walls (one, or a whole chain by shift-click / marquee), Ctrl+C, Ctrl+V, click where they go (the existing paste
 placement, a ghost following the pointer, snapped). The copies are walls of the SAME type (or the same typed t / h), with copies of the doors
@@ -1282,6 +1290,17 @@ wall, its type and its doors must be drawn again"*), an empty model + Duplex's p
 - **W5** one undo: Ctrl+Z after the paste removes the 7 rows (walls, door, hole, link) at once; Ctrl+Y brings them back.
 - **PAR** incremental = cold replay after each step.
 
+**§9c RESULT 2026-12-13 (bim-ootb `feat/p4-wall-copy`):** `clipboard.js` copies `GEOM_WALL` creating rows (axis + base shifted, type, height and
+mitres kept); the page's cascade reads the ONE relation index (`Bonsai.relations`: extracted fills AND GEOM_LINK rows), so a drawn wall's copied-in
+door comes along, and an empty model's link rows count too. **Found by W3, fixed:** a copied cut lost its void's own fields (`through:'host'`), so the
+copied hole became a fixed box and a later type thickness edit was refused `thickness-fixed-cut` on the copy — `build` now keeps the void's fields.
+**W-WALL-COPY main: 2 / 2** (paste refused "nothing to copy") → **branch 10 / 0** (Duplex): one paste gesture = 4 GEOM_WALL (the source's typeRef) +
+the door + its hole (parent = the copied south wall, fillingFid = the copied door) + 1 GEOM_LINK; every box = source + shift (max error 1.9e-6:
+Float32 meshes at ~30 m, judged to 1e-5); the copied hole open; one Edit type → 8 walls 0.30, Ctrl+Z 0.25; the copied wall nudged 1 m carries the
+copied door (`§LINK-RIDE derived`), the source door stays; one Ctrl+Z removes the 7 rows, Ctrl+Y restores; PAR 0 differ. Re-run: W-CLIPBOARD (node)
+6 / 0; W-LINK-ROWS 13 / 0; W-CLIPBOARD-KEYS 1 / 1 with K1 ("no empty ground point in view") the same red as on main (MODELLER_MASTER's carried list). Logs:
+`~/.cache/author_feas/designer/family/logs/copy_*.log`.
+
 ### §9d Editable schedule — a table of doors, windows and walls whose cells ARE the one edit path
 **User-visible.** A toolbar button **Schedule** (`#b-schedule`) opens a panel: one row per door, window (a placed component with its own
 mesh, i.e. a family) and drawn wall of the model, sorted by class then id. Columns: id, class, type (name), w, h (doors / windows: the family
@@ -1305,3 +1324,18 @@ selected element at a time"*), Duplex opened, a rectangle of typed walls drawn a
 - **E5** a refused value in a cell (w = 0.1 on the door) → the same `§PARAM-REFUSE reason=family-too-small` line the field gives, 0 rows,
   the cell shows the old value.
 - **E6** the type cell: choose another wall type → ONE GEOM_RETYPE row, identical in parameters to `#dim-retype`'s (same comparison as E2).
+**§9d RESULT 2026-12-13 (bim-ootb `feat/p4-schedule`):** `modeller/schedule_panel.js` (lazy, precached) + `#b-schedule`; a size cell's Enter =
+`DesignerParam.commitTyped`, the type cell = `DesignerParam.retype` (the field's and the list's own calls); values read through `DesignerParam.rows /
+typeOf / typesFor`; the table refreshes on every refold. **W-SCHEDULE-EDIT main: 1 / 1** (no `#b-schedule`) → **branch 7 / 0** (Duplex): 44 rows = the
+op-log's 15 doors + 24 windows + 5 drawn walls; door w 1.402 → 1.502 by the field then by the cell: GEOM_PARAM parameters byte-identical
+(`{parent, path:'w', value:1.502, mesh}`), the door's mesh hash equal; the cell reads the measured 1.502; a wall's h cell 3.4 → top 3.4; Ctrl+Z
+byte-identical, the cell back to 3; w = 0.1 → the field's own `family-too-small` refusal, 0 rows, the cell unchanged; the type cell = `#dim-retype`'s
+row `{parent, typeRef}` byte-identical. Logs: `~/.cache/author_feas/designer/family/logs/sched_*.log`.
+**§9d FIX 2026-12-13 (bim-ootb `fix/p4-schedule-panel`; W-SCHEDULE-EDIT main 7 / 2 → 9 / 0) — found by W-DESIGNER-CHAIN PART=4:** the panel (fixed at top 64 px, right 14 px, above the
+toolbar) covered the toolbar's right rail — 13 buttons on Duplex at 1280 px, the Schedule and Section buttons among them — so the click meant to close
+it selected a table row and Section could not be reached. The panel now sits below the top row of buttons and to the left of the right rail
+(`_place`, also on resize, `§SCHEDULE placed top= right=`) and carries its own × close. Claim **E7** added to W-SCHEDULE-EDIT: at 1280 and 960 px,
+with the panel open, every visible toolbar button is the element at its own centre (the count judged is printed and must be > 0), and × closes it.
+(The first E7 skipped every button through `offsetParent` and passed on main: a vacuous check, caught by a probe that listed the 13 covered buttons.)
+(#3991 merged the FIRST version of this fix: its placement skipped every button through `offsetParent`, the same way its first E7 did, so the panel
+stayed at top 64 px over the rail — no worse than before, not fixed. This PR is the corrected placement; the numbers above are this version's.)

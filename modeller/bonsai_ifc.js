@@ -263,13 +263,13 @@
       // fold's own) as an IfcArbitraryClosedProfileDef extruded by the thickness, placed at its z0 (+ the §WALL-XF placement the fold applied).
       // §ROOF: GEOM_ROOF → IfcRoof with its own Body: roof_geom.js roof()'s planar faces, triangulated (exact: they are planar), written by the one
       // tessellation writer (triFaceSet), PredefinedType from the edge marks. No IfcSlab-ROOF decomposition under it (spec §2, decided).
-      const slabStat = { floor: 0, ceiling: 0, flatroof: 0, roof: 0, moved: 0, tess: 0 }, slabCls = {};
+      const slabStat = { floor: 0, ceiling: 0, flatroof: 0, room: 0, roof: 0, moved: 0, tess: 0 }, slabCls = {};
       const _PDT = { IFCSLAB: 'IfcSlabTypeEnum', IFCCOVERING: 'IfcCoveringTypeEnum', IFCROOF: 'IfcRoofTypeEnum' };
       const drawnProduct = (op) => {
         const P = op.parameters, RG = window.RoofGeom, x = _XF[String(op.id)], roofOp = op.op_type === 'GEOM_ROOF';
         const cls = roofOp ? 'IfcRoof' : (P.ifc_class || (RG.KINDS[P.kind] || {}).ifc_class || 'IfcSlab'), ent = String(cls).toUpperCase();
         const pdt = roofOp ? RG.predefinedType(P.footprint.points.length, P.gable) : (P.predefined_type || (RG.KINDS[P.kind] || {}).predefined_type || 'NOTDEFINED');
-        const PDT = enumOf(_PDT[ent], pdt), name = (roofOp ? 'Roof ' : ({ floor: 'Floor ', ceiling: 'Ceiling ', flatroof: 'Roof ' })[P.kind] || 'Slab ') + op.id;
+        const PDT = ent === 'IFCSPACE' ? null : enumOf(_PDT[ent], pdt), name = (roofOp ? 'Roof ' : ({ floor: 'Floor ', ceiling: 'Ceiling ', flatroof: 'Roof ', room: 'Room ' })[P.kind] || 'Slab ') + op.id;
         let rep, pl;
         if (x && x.nonRigid) {   // a GRID SCALE stretched it: its folded triangles, said (as §WALL-EXPORT)
           const mesh = _meshByFid.get(op.id), fs = mesh ? triFaceSet(mesh) : null; if (!fs) return null;
@@ -287,10 +287,23 @@
         if (_isMoved(x)) slabStat.moved++;
         slabStat[roofOp ? 'roof' : P.kind] = (slabStat[roofOp ? 'roof' : P.kind] || 0) + 1; slabCls[cls + ' ' + pdt] = (slabCls[cls + ' ' + pdt] || 0) + 1;
         const pds = api.CreateIfcEntity(mID, T.IFCPRODUCTDEFINITIONSHAPE, null, null, [rep]);
+        if (ent === 'IFCSPACE') {   // §ROOM (SPEC_DESIGNER_PARITY.md §9b — Witness: W-ROOM-AREA): a space is a SPATIAL element: aggregated (never contained), its area stated
+          const sb = RG.slab(P), area = Math.abs(sb.area), height = sb.z1 - sb.z0;
+          const e = api.CreateIfcEntity(mID, T.IFCSPACE, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label(name), null, null, pl, pds, null,
+            enumOf('IfcElementCompositionEnum', 'ELEMENT'), enumOf('IfcSpaceTypeEnum', pdt), null);
+          api.WriteLine(mID, e); spaces.push(e);
+          const q = [api.CreateIfcEntity(mID, T.IFCQUANTITYAREA, label('NetFloorArea'), null, null, api.CreateIfcType(mID, T.IFCAREAMEASURE, area), null),
+            api.CreateIfcEntity(mID, T.IFCQUANTITYLENGTH, label('Height'), null, null, len(height), null)];
+          const eq = api.CreateIfcEntity(mID, T.IFCELEMENTQUANTITY, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label('Qto_SpaceBaseQuantities'), null, null, q); api.WriteLine(mID, eq);
+          api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELDEFINESBYPROPERTIES, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, [e], eq));
+          console.log(TAG + ' §ROOM-EXPORT fid=' + op.id + ' "' + name + '" NetFloorArea=' + area.toFixed(6) + ' Height=' + height.toFixed(6) + ' corners=' + sb.ring.length);
+          return e;
+        }
         const e = api.CreateIfcEntity(mID, T[ent], api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label(name), null, null, pl, pds, null, PDT);
         api.WriteLine(mID, e); contain(e, T[ent]);
         return e;
       };
+      const spaces = [];   // §ROOM: aggregated under the building after the loop
 
       const wallByFeature = new Map(), productByFeature = new Map(), pendingFills = [];   // §D59 (d) an inserted body is a product a cut can void and fill
       let walls = 0, openings = 0, rels = 0, gn = 0, arrays = 0, arrayMembers = 0, fillsRels = 0, voidsOfInserts = 0;
@@ -637,7 +650,7 @@
       if (pendingFills.length) console.log(TAG + ' §IFC-FILLS cuts_naming_a_fill=' + pendingFills.length + ' fills_written=' + fillsRels + ' voids_of_inserted_bodies=' + voidsOfInserts);
       rel(T.IFCRELAGGREGATES, site, [building]);
       const stList = [...storeys.values()].sort((a, b) => a.elev - b.elev);
-      if (stList.length) rel(T.IFCRELAGGREGATES, building, stList.map(s => s.e));
+      if (stList.length || spaces.length) rel(T.IFCRELAGGREGATES, building, stList.map(s => s.e).concat(spaces));   // §ROOM: rooms decompose the building with its storeys (one relation)
       for (const st of stList) if (st.products.length) rel(T.IFCRELCONTAINEDINSPATIALSTRUCTURE, st.products, st.e);
       if (buildingProducts.length) rel(T.IFCRELCONTAINEDINSPATIALSTRUCTURE, buildingProducts, building);
       Object.keys(matProducts).sort().forEach(name => { const mat = api.CreateIfcEntity(mID, T.IFCMATERIAL, label(name), null, null); api.WriteLine(mID, mat); rel(T.IFCRELASSOCIATESMATERIAL, matProducts[name], mat); });
@@ -657,8 +670,8 @@
         console.log(TAG + ' §WALL-ARC indexed-poly-curves=' + polyPatch.length + ' segments-written=' + patched);
       }
       if (wallStat.line || wallStat.arc || wallStat.tess) console.log(TAG + ' §WALL-EXPORT walls line=' + wallStat.line + ' arc=' + wallStat.arc + ' moved=' + wallStat.moved + ' tessellated=' + wallStat.tess + ' (Axis + SweptSolid Body each)');
-      if (slabStat.floor || slabStat.ceiling || slabStat.flatroof || slabStat.roof || slabStat.tess) console.log(TAG + ' §SLAB-EXPORT floor=' + slabStat.floor + ' ceiling=' + slabStat.ceiling +
-        ' flatroof=' + slabStat.flatroof + ' roof=' + slabStat.roof + ' moved=' + slabStat.moved + ' tessellated=' + slabStat.tess + ' classes=' + JSON.stringify(slabCls));
+      if (slabStat.floor || slabStat.ceiling || slabStat.flatroof || slabStat.room || slabStat.roof || slabStat.tess) console.log(TAG + ' §SLAB-EXPORT floor=' + slabStat.floor + ' ceiling=' + slabStat.ceiling +
+        ' flatroof=' + slabStat.flatroof + ' room=' + slabStat.room + ' roof=' + slabStat.roof + ' moved=' + slabStat.moved + ' tessellated=' + slabStat.tess + ' classes=' + JSON.stringify(slabCls));
       console.log(TAG + ' §WALL-XF placed sketchSolidsMoved=' + xfStat.polyMoved + ' sketchSolidsTessellated=' + xfStat.polyTess + ' openingsMoved=' + xfStat.openingsMoved + ' openingsNonRigid=' + xfStat.openingsNonRigid + (_xfWhy ? ' QUERY-FAILED=' + _xfWhy : ''));
       console.log(TAG + ' build walls=' + walls + ' openings=' + openings + ' rels=' + rels + ' arrays=' + arrays + ' arrayMembers=' + arrayMembers + ' bytes=' + bytes.length);
       // §IFC-SEED — the seeded half, with its refusals NAMED. seedNoMesh > 0 means real elements were
