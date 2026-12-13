@@ -232,7 +232,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=4ab16113" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=1964a6ac" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=4c234018" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -1423,10 +1423,13 @@ function _typeFields() {
   if (!dimType || !dimRetype) return;
   const DP = window.DesignerParam, ids = Array.from(selectedIds), ops = DP && window.Bonsai.oplog.db ? DP.liveOps() : null;
   const T = DP && ops && selectedId != null && selectedIds.size <= 1 ? DP.typeOf(selectedId, ops) : null;
-  dimType.style.display = T && !T.missing ? '' : 'none';
-  if (T && !T.missing) dimType.title = 'Edit the type "' + T.name + '" (' + T.n + ' element' + (T.n === 1 ? '' : 's') + '): every element of it follows — layerN=0.12, t=0.25, h=3.2, name=… (one signed change, one Ctrl+Z)';
+  // §FAMILY-TYPE (SPEC_PARAMETRIC_FAMILY.md §0.2): a placed component with its own mesh takes new=<name> (Duplicate type) even before it has a type
+  const selOp = DP && ops && selectedId != null && selectedIds.size <= 1 ? DP.rowOf(selectedId, ops) : null, comp = !!(selOp && selOp.op_type === 'GEOM_INSERT' && selOp.parameters && selOp.parameters.realGeomHash && !selOp.parameters.anchorOnly);
+  dimType.style.display = (T && !T.missing) || comp ? '' : 'none';
+  if (comp) dimType.title = (T && !T.missing ? 'Edit the type "' + T.name + '" (' + T.n + ' element' + (T.n === 1 ? '' : 's') + '): w=1.0 / h=2.2 — every door of it follows; ' : '') + 'new=<name> makes a new type of this size and moves this element to it (one signed change, one Ctrl+Z)';
+  else if (T && !T.missing) dimType.title = 'Edit the type "' + T.name + '" (' + T.n + ' element' + (T.n === 1 ? '' : 's') + '): every element of it follows — layerN=0.12, t=0.25, h=3.2, name=… (one signed change, one Ctrl+Z)';
   const rows = DP && ops && ids.length ? ids.map(f => DP.rowOf(f, ops)) : [], kinds = new Set(rows.map(o => o ? o.op_type : null));
-  const L = rows.length && rows.every(Boolean) && kinds.size === 1 ? DP.typesFor([...kinds][0], ops) : [];
+  const L = rows.length && rows.every(Boolean) && kinds.size === 1 ? DP.typesFor([...kinds][0], ops, ids) : [];
   dimRetype.style.display = L.length ? '' : 'none';
   if (L.length) dimRetype.innerHTML = '<option value="">change type…</option>' + L.map(x => '<option value="' + x.key + '">' + String(x.name).replace(/[<&"]/g, '') + ' · ' + (+x.thickness).toFixed(3) + '</option>').join('');
 }
@@ -2755,6 +2758,7 @@ async function _publishCopies(copy, r) {
 const _copyCascade = () => { if (!(window.SdgCascade && window.swXEdges && window.swXEdges.fills && window.__arcGuidByFid && window.__arcFidByGuid)) return null; const R = window.Bonsai.relations.index(); return { ridersFor: window.SdgCascade.ridersFor, guidByFid: window.__arcGuidByFid, fidByGuid: window.__arcFidByGuid, fills: window.swXEdges.fills, pairs: R ? R.pairs : null }; };
 const _activeOps = () => { const O = window.Bonsai.oplog, all = O._geomOps(); return all.slice(0, typeof O.cursor === 'number' ? Math.min(O.cursor, all.length) : all.length); };
 const _nextOpId = async () => { const db = await window.Bonsai.oplog._ensureDb(), mr = db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); return (mr.length ? Number(mr[0].values[0][0]) : 0) + 1; };
+window.Bonsai.nextOpId = _nextOpId;   // §FAMILY-TYPE (SPEC_PARAMETRIC_FAMILY.md §0.2): a gesture whose later row names its first (Duplicate type: the retype names the new type)
 window.Bonsai.copyCtx = async () => ({ build: window.Clipboard && window.Clipboard.build, ops: _activeOps(), firstId: await _nextOpId(), cascade: _copyCascade() });   // the bay planner's copier (dxf_import_ui.js addBay)
 // Ctrl+C holds the selection (memory only, nothing written). Ctrl+V enters PASTE PLACEMENT (spec §PLACE): a ghost of the held boxes follows the pointer on the plane at their base z,
 // anchored at their box centre and snapped by the grid (the Insert tool's snap); a click commits paste(shift) = ONE gesture (one undo) built from the CURRENT op log; Esc cancels.

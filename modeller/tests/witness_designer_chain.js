@@ -25,6 +25,18 @@
  *   each wall Σ layers thick) and the door is a palette door type placed into a wall (TYPE + INSERT + CUT + LINK, one gid; F2 "a door of a
  *   chosen type"); the type edit is layer1 + 0.05 on that type; the export carries the palette IfcWallType (its layers) + IfcDoorType (its door).
  *   Phase B: the online visit opens Duplex and adds its types; offline, an empty model, the same palette steps (door included).
+ * PART=3 (prompts/SPEC_PARAMETRIC_FAMILY.md §0.3, film Part III "The Great Wall"): Duplex opened, Palette ▸ Add types, Clear, then in the NEW model:
+ *   §FAM-OTHER   (before Clear, on the OPENED model) a piece of furniture takes w= by the same rule (§0.4, F16)
+ *   §FAM-WALLS   the palette wall type, a closed rectangle (0,0)–(10,6)
+ *   §FAM-DOORS   two doors of ONE palette door type into the south wall (D1, D2) — the narrower of a design the model holds in two widths (S = the wider)
+ *   §FAM-FLEX    w = +0.2 on D1: ONE GEOM_PARAM; its frame planes kept; w = typed; a ray at the new hole edge solid → open (F1–F3)
+ *   §FAM-UNDO    Ctrl+Z → D1 byte-identical, Ctrl+Y → flexed again (F4)
+ *   §FAM-REFUSE  w=0.1 → family-too-small, 0 rows (F5)
+ *   §FAM-SIBLING D's mesh flexed to S's overall width = S's planes (w, h) — the source model's own other size (F6), from the palette's stored meshes
+ *   §FAM-TYPE    new= on D1 (Duplicate type), w= on that type → D1 follows; D2 retyped → follows; the type again → both (T1–T4)
+ *   §FAM-WINDOW  a palette window type into the north wall; w= / h= on it: frame planes kept, the hole follows (P2 of SPEC_PALETTE_LIBRARY)
+ *   §FAM-EXPORT  IfcDoorType = the duplicate (the palette type has no door left: USED types only), each IfcDoor / IfcWindow OverallWidth / OverallHeight = its size
+ *   §DP-SIGNED   the whole op-log verifies.  Phase A only (no offline phase in Part III).
  * EXPORT=0 skips the export + re-open (logged, not judged): Hospital's IFC is 752 MB (11.75 M vertices as triangles), so F11 is proven on Duplex.
  * usage: [PART=1|2] [BLDG=Duplex|Hospital] [PHASES=A,B] [EXPORT=0] flock <lock> timeout 2400 node modeller/tests/witness_designer_chain.js > log 2>&1
  */
@@ -34,7 +46,7 @@ const { runE2E } = require('./e2e_harness');
 const puppeteer = require(path.join(os.homedir(), 'bim-compiler', 'node_modules', 'puppeteer'));
 const initSqlJs = require(path.join(os.homedir(), 'bim-compiler', 'node_modules', 'sql.js'));
 const ROOT = path.join(__dirname, '..', '..'), OUT = path.join(os.homedir(), '.cache', 'author_feas', 'designer', 'chain');
-const BLDG = process.env.BLDG || 'Duplex', PHASES = (process.env.PHASES || 'A,B').split(','), PART = process.env.PART || '1';
+const PART = process.env.PART || '1', BLDG = process.env.BLDG || 'Duplex', PHASES = (process.env.PHASES || (PART === '3' ? 'A' : 'A,B')).split(',');
 const T6 = 1e-6, sleep = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(OUT, { recursive: true });
 const COST = [];
@@ -248,6 +260,159 @@ async function addTypes(pg, slog, tag) {
   return { model: E.model, by, W, D, line: al };
 }
 
+// §0.4 (SPEC_PARAMETRIC_FAMILY): a piece of furniture and a beam of the OPENED model take w= by the same rule (the first by id the app's own
+// checkFamily accepts: a rule pick, never a name); then Ctrl+Z (the chain clears the model next)
+async function otherSteps(c) {
+  const pg = c.pg, H = chainOps(c), P = 'A3', near = (a, b) => Math.abs(a - b) <= 1e-4;
+  await pg.evaluate(() => window.Bonsai.paramLib());
+  // furniture only: Duplex as the Modeller opens it holds NO structural insert with its own registered mesh (IfcBeam / IfcColumn / IfcMember /
+  // IfcFooting tried 2026-12-13: zero candidates) — a structural part is not claimed (SPEC_PARAMETRIC_FAMILY §0.4)
+  for (const group of [['IfcFurnishingElement']]) {
+    let cls = group[0], pick = { fid: null, tried: [] };
+    for (const g of group) { cls = g; pick = await pg.evaluate(async (k) => { const DP = window.DesignerParam, ops = DP.liveOps(), L = window.Bonsai.library, tried = [];
+      for (const o of ops) { const P = o.parameters || {}; if (o.op_type !== 'GEOM_INSERT' || P.ifc_class !== k || !P.realGeomHash || P.anchorOnly) continue;
+        const e = L.realGeometryEntry(P.realGeomHash); if (!e) continue; const A = window.FamilyFlex.planFor(P.realGeomHash, e.v, e.f); if (!A.axes.w.ok) { tried.push(o.id + ':' + A.axes.w.reason); continue; }
+        const w = Math.round((A.axes.w.ext + 0.2) * 1e4) / 1e4, r = await DP.checkFamily(o.id, o, 'w', w, ops); if (!r.ok) { tried.push(o.id + ':' + r.reason); continue; }
+        return { fid: o.id, w, ext: A.axes.w.ext, k: A.axes.w.k, s: A.axes.w.s - A.axes.w.mn, tried }; }
+      return { fid: null, tried }; }, g); if (pick.fid != null) break; }
+    if (pick.fid == null) { c.inc(P + ' OTHER ' + group.join('/'), 'no part of these classes the rule accepts: ' + JSON.stringify(pick.tried.slice(0, 6))); continue; }
+    const facts = () => pg.evaluate((f) => { const m = window.__dc.mesh(f); if (!m) return null; const p = m.geometry.attributes.position, b = window.__dc.box(f), kw = (b[3] - b[0]) >= (b[4] - b[1]) ? 0 : 1;
+      const a = []; for (let i = 0; i < p.count; i++) a.push(kw === 0 ? p.getX(i) : p.getY(i)); a.sort((x, y) => x - y); const o = []; for (const v of a) if (!o.length || v - o[o.length - 1] > 1e-4) o.push(v);
+      const u = new Uint32Array(p.array.buffer, p.array.byteOffset, p.array.length); let h = 0x811c9dc5; for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 0x01000193) >>> 0; }
+      return { w: b[3 + kw] - b[kw], pw: o.map(v => Math.round((v - o[0]) * 1e5) / 1e5), hash: h.toString(16) + ':' + p.count }; }, pick.fid);
+    // the kept bands, orientation-free: plane by plane (from the min), each either stays or moves by exactly Δ, in ONE step (0…0, Δ…Δ)
+    const oneStep = (a, b, d) => { if (a.length !== b.length) return false; let moved = false; for (let i = 0; i < a.length; i++) { const x = b[i] - a[i];
+      if (Math.abs(x) <= 1e-4) { if (moved) return false; } else if (Math.abs(x - d) <= 1e-4) moved = true; else return false; } return moved; };
+    const f0 = await facts(); await H.select(pick.fid);
+    const k0 = await pg.evaluate(() => window.__dc.len()), mm = c.slog.length;
+    await H.typeIn('#dim-param', ''); await pg.click('#dim-param'); await pg.keyboard.type('w=' + pick.w); await pg.keyboard.press('Enter');
+    const l = await H.waitLine(/^§PARAM commit |^§PARAM-REFUSE /, mm, 60000); if (l && /commit/.test(l)) await H.settle(mm); await H.blur();
+    const rows = await pg.evaluate(n => window.__dc.rows(n), k0), f1 = await facts();
+    await H.key('KeyZ'); const fu = await facts();
+    console.log('§FAM-OTHER ' + cls + ' #' + pick.fid + ' ' + (l || '(no line)').slice(0, 160) + ' before=' + JSON.stringify(f0) + ' after=' + JSON.stringify(f1) + ' undo=' + (fu && fu.hash) + ' skipped=' + JSON.stringify(pick.tried.slice(0, 4)));
+    c.assert(P + ' OTHER a ' + cls + ' of the opened model: w=' + pick.w + ' = ONE GEOM_PARAM; kept bands unchanged; overall w = typed; vertex count same; Ctrl+Z byte-identical (F16)',
+      rows.length === 1 && rows[0].op_type === 'GEOM_PARAM' && !!f0 && !!f1 && oneStep(f0.pw, f1.pw, pick.w - pick.ext) && near(f1.w, pick.w) && f0.hash.split(':')[1] === f1.hash.split(':')[1] && fu && fu.hash === f0.hash,
+      JSON.stringify({ rows: rows.length, planes: [f0 && f0.pw, f1 && f1.pw], w: f1 && f1.w, undo: [f0.hash, fu && fu.hash] }));
+  }
+}
+
+// ═════ PART=3: the family chain (SPEC_PARAMETRIC_FAMILY §0.3) ═════
+async function familySteps(c) {
+  const pg = c.pg, H = chainOps(c), P = 'A3', R = {}, near = (a, b, e) => Math.abs(a - b) <= (e || 1e-4);
+  await pg.evaluate(() => window.Bonsai.paramLib());
+  // the palette entries of the opened model, with each door / window mesh's family plan (FamilyFlex, the rule itself)
+  const E = await pg.evaluate((model) => window.DesignerPalette.cached().filter(e => e.source && e.source.model === model && !e.greyed && e.mesh).map(e => {
+    const v = e.mesh.v instanceof Float32Array ? e.mesh.v : new Float32Array(e.mesh.v), f = e.mesh.f instanceof Uint32Array ? e.mesh.f : new Uint32Array(e.mesh.f), A = window.FamilyFlex.analyse(v, f);
+    return { key: e.key, cls: e.cls, name: e.name, ok: A.axes.w.ok && A.axes.h.ok, w: A.axes.w.ext, h: A.axes.h.ext, pw: A.axes.w.planes, ph: A.axes.h.planes, kw: A.axes.w.kept }; }), c.model);
+  console.log('§FAM-ENTRIES ' + JSON.stringify(E.filter(e => /Door|Window/.test(e.cls)).map(e => [e.cls, e.name, e.ok, +e.w.toFixed(4), +e.h.toFixed(4), e.pw, e.ph])));
+  const design = n => String(n).split(':')[0], doors = E.filter(e => e.cls === 'IfcDoorType' && e.ok), wins = E.filter(e => e.cls === 'IfcWindowType' && e.ok);
+  // D / S: a door design the model holds in two widths at one height — D the narrower, S the wider (chosen by rule, never by name)
+  let D = null, S = null;
+  // one design = the same kept bands across the width (planes before the widest gap, distances beyond it) and the same height planes — read off
+  // the meshes (the palette names types by size only, e.g. "0762 x 2032mm")
+  const bands = pl => { let g = 0, gi = 1; for (let i = 1; i < pl.length; i++) if (pl[i] - pl[i - 1] > g) { g = pl[i] - pl[i - 1]; gi = i; } const x = pl[pl.length - 1]; return JSON.stringify([pl.slice(0, gi), pl.slice(gi).map(v => Math.round((x - v) * 1e4) / 1e4)]); };
+  const sameDesign = (a, b) => bands(a.pw) === bands(b.pw) && JSON.stringify(a.ph) === JSON.stringify(b.ph);
+  for (const a of doors.slice().sort((x, y) => x.w - y.w)) { const b = doors.find(o => sameDesign(o, a) && o.w > a.w + 1e-3); if (b) { D = a; S = b; break; } }
+  const Wn = wins.slice().sort((x, y) => x.w * x.h - y.w * y.h)[0] || null;   // the smallest window type: room to grow under a 3 m wall
+  console.log('§FAM-PICK doors=' + doors.length + ' windows=' + wins.length + ' D=' + JSON.stringify(D && { name: D.name, w: D.w, pw: D.pw }) + ' S=' + JSON.stringify(S && { name: S.name, w: S.w, pw: S.pw }) + ' W=' + JSON.stringify(Wn && { name: Wn.name, w: Wn.w, h: Wn.h }));
+  if (!D || !Wn) { c.inc(P + ' FAMILY', 'no door design in two widths or no flexable window type in the palette'); return R; }
+  // walls (palette wall type, rectangle)
+  await H.toolOn('wall'); await H.setMode('rect');
+  await pg.waitForFunction(v => { const e = document.getElementById('dim-wall-type'); return e && Array.from(e.options).some(o => o.value === v); }, { timeout: 60000 }, 'pal:' + c.pal.W.key).catch(() => {});
+  await pg.select('#dim-wall-type', 'pal:' + c.pal.W.key); await sleep(150); if (!(c.pal.W.h > 0)) await H.typeIn('#dim-wall-h', '3');   // a type with its own height hides the field (PART=2's rule)
+  await pg.evaluate(() => window.__dc.plan(5, 3, 22));
+  let n0 = await pg.evaluate(() => window.__dc.len()), m = c.slog.length;
+  await H.click(0, 0); await H.click(10, 6);
+  const wl = await H.waitLine(/^§WALL commit |^§WALL-REFUSE /, m, 30000); if (wl && / commit /.test(wl)) await H.settle(m);
+  await pg.select('#dim-wall-type', ''); await H.toolOff();
+  const walls = (await pg.evaluate(n => window.__dc.rows(n), n0)).filter(r => r.op_type === 'GEOM_WALL');
+  const south = walls.find(w => w.p.axis.line.every(q => Math.abs(q[1]) < 0.5)), north = walls.find(w => w.p.axis.line.every(q => Math.abs(q[1] - 6) < 0.5));
+  c.assert(P + ' WALLS the palette wall type, a closed rectangle = 4 GEOM_WALL', walls.length === 4 && !!south && !!north, (wl || '').slice(0, 120));
+  if (!south || !north) return R;
+  // place a palette entry by clicking a wall at (x, y)
+  const place = async (key, x, y) => {
+    if (!await pg.evaluate(() => !!(window.DesignerPalette && window.DesignerPalette.open))) { const mm = c.slog.length; await H.clickSel('#b-palette'); await H.waitLine(/^§PALETTE panel open/, mm, 60000); }
+    await pg.evaluate(k => document.querySelector('#palette-panel .pal-row[data-key="' + k + '"]').scrollIntoView({ block: 'center' }), key); await sleep(150); await H.clickSel('#palette-panel .pal-row[data-key="' + key + '"]');
+    await pg.evaluate((a, b) => window.__dc.plan(a, b, 14), x, y);
+    const k0 = await pg.evaluate(() => window.__dc.len()), mm = c.slog.length; await H.click(x, y, 3);
+    const l = await H.waitLine(/^§PALETTE-DOOR commit |^§PALETTE-REFUSE /, mm, 30000); if (l && / commit /.test(l)) await H.settle(mm);
+    if (await pg.evaluate(() => !!(window.DesignerPalette && window.DesignerPalette.open))) { await H.clickSel('#b-palette'); await sleep(200); }
+    const rows = await pg.evaluate(n => window.__dc.rows(n), k0), ins = rows.find(r => r.op_type === 'GEOM_INSERT'), cut = rows.find(r => r.op_type === 'GEOM_CUT');
+    console.log('§FAM-PLACE ' + key + ' at ' + x + ',' + y + ' → ' + (l || '(no line)').slice(0, 160));
+    return ins && cut ? { fid: ins.id, cut: cut.p.void, host: cut.p.parent } : null;
+  };
+  const d1 = await place(D.key, 3, 0), d2 = await place(D.key, 7, 0);
+  c.assert(P + ' DOORS two doors of one palette door type "' + D.name + '" into the south wall', !!d1 && !!d2, JSON.stringify([d1 && d1.fid, d2 && d2.fid]));
+  if (!d1 || !d2) return R;
+  R.d1 = d1.fid; R.d2 = d2.fid;
+  const facts = (f) => pg.evaluate((fid) => { const m = window.__dc.mesh(fid); if (!m) return null; const p = m.geometry.attributes.position, b = window.__dc.box(fid), kw = (b[3] - b[0]) >= (b[4] - b[1]) ? 0 : 1;
+    const pl = (k) => { const a = []; for (let i = 0; i < p.count; i++) a.push(k === 0 ? p.getX(i) : k === 1 ? p.getY(i) : p.getZ(i)); a.sort((x, y) => x - y); const o = []; for (const v of a) if (!o.length || v - o[o.length - 1] > 1e-4) o.push(v); return o.map(v => Math.round((v - o[0]) * 1e5) / 1e5); };
+    const u = new Uint32Array(p.array.buffer, p.array.byteOffset, p.array.length); let h = 0x811c9dc5; for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 0x01000193) >>> 0; }
+    return { w: b[3 + kw] - b[kw], h: b[5] - b[2], kw, pw: pl(kw), pz: pl(2), hash: h.toString(16) + ':' + p.count }; }, f);
+  const edges = (fv) => [Math.min(fv.c1[0], fv.c2[0]), Math.max(fv.c1[0], fv.c2[0]), Math.min(fv.c1[1], fv.c2[1]), Math.max(fv.c1[1], fv.c2[1]), Math.min(fv.c1[2], fv.c2[2]), Math.max(fv.c1[2], fv.c2[2])];
+  const kept = (a, b) => JSON.stringify(a.slice(0, 2)) === JSON.stringify(b.slice(0, 2)) && near(a[a.length - 1] - a[a.length - 2], b[b.length - 1] - b[b.length - 2]);
+  const typedIn = async (sel, fid, text, re) => { await H.select(fid); const k0 = await pg.evaluate(() => window.__dc.len()), mm = c.slog.length;
+    await H.typeIn(sel, ''); await pg.click(sel); await pg.keyboard.type(text); await pg.keyboard.press('Enter');
+    const l = await H.waitLine(re, mm, 60000); if (l && !/REFUSE/.test(l)) await H.settle(mm); await H.blur();
+    return { line: l, rows: await pg.evaluate(n => window.__dc.rows(n), k0) }; };
+  const PRE = /^§PARAM commit |^§PARAM-REFUSE /, TRE = /^§FAMILY-TYPE (duplicate|edit) |^§TYPE-REFUSE |^§TYPE-EDIT /;
+  // §FAM-FLEX
+  const f0 = await facts(d1.fid), v1 = edges(d1.cut), W1 = Math.round((f0.w + 0.2) * 1e4) / 1e4, kwv = f0.kw;
+  const probe = (vb, dW, z) => { const x = vb[2 * kwv + 1] + dW / 4, ym = (vb[2 * (1 - kwv)] + vb[2 * (1 - kwv) + 1]) / 2; return kwv === 0 ? [x, ym, z] : [ym, x, z]; };
+  const pr1 = probe(v1, 0.2, (v1[4] + v1[5]) / 2), solid0 = await pg.evaluate((f, q) => window.__dc.solidAt(f, q[0], q[1], q[2]), south.id, pr1);
+  const e1 = await typedIn('#dim-param', d1.fid, 'w=' + W1, PRE), f1 = await facts(d1.fid), solid1 = await pg.evaluate((f, q) => window.__dc.solidAt(f, q[0], q[1], q[2]), south.id, pr1);
+  console.log('§FAM-FLEX ' + (e1.line || '(no line)').slice(0, 200) + ' before=' + JSON.stringify(f0) + ' after=' + JSON.stringify(f1) + ' edgeRay ' + solid0 + '→' + solid1);
+  c.assert(P + ' FLEX w=' + W1 + ' on D1 = ONE GEOM_PARAM; frame planes kept; overall w = typed; the hole follows (ray at the new edge solid → open) (F1–F3)',
+    e1.rows.length === 1 && e1.rows[0].op_type === 'GEOM_PARAM' && kept(f0.pw, f1.pw) && near(f1.w, W1) && solid0 === true && solid1 === false, JSON.stringify({ rows: e1.rows.length, pw: [f0.pw, f1.pw], w: f1.w, ray: [solid0, solid1] }));
+  H.cost('family-flex', e1.line);
+  // §FAM-UNDO
+  await H.key('KeyZ'); const fu = await facts(d1.fid); await H.key('KeyY'); const fy = await facts(d1.fid);
+  console.log('§FAM-UNDO hash before=' + f0.hash + ' after=' + f1.hash + ' undo=' + fu.hash + ' redo=' + fy.hash);
+  c.assert(P + ' UNDO Ctrl+Z → D1 byte-identical to the source door; Ctrl+Y → the flexed door (F4)', fu.hash === f0.hash && fy.hash === f1.hash, JSON.stringify([f0.hash, fu.hash, f1.hash, fy.hash]));
+  // §FAM-REFUSE
+  const e5 = await typedIn('#dim-param', d1.fid, 'w=0.1', PRE);
+  console.log('§FAM-REFUSE ' + (e5.line || '(no line)').slice(0, 220));
+  c.assert(P + ' REFUSE w=0.1 → family-too-small, named, 0 rows (F5)', /reason=family-too-small /.test(e5.line || '') && e5.rows.length === 0, (e5.line || '').slice(0, 160));
+  // §FAM-SIBLING (F6): D's own mesh flexed to S's overall width, against S's mesh (both from the palette store)
+  const sib = await pg.evaluate((dk, sk) => { const L = window.DesignerPalette.cached(), g = k => L.find(e => e.key === k), arr = e => [e.mesh.v instanceof Float32Array ? e.mesh.v : new Float32Array(e.mesh.v), e.mesh.f instanceof Uint32Array ? e.mesh.f : new Uint32Array(e.mesh.f)];
+    const [dv, df] = arr(g(dk)), [sv, sf] = arr(g(sk)), FF = window.FamilyFlex, A = FF.analyse(dv, df), Sa = FF.analyse(sv, sf), F = FF.flex(dv, A, { w: Sa.axes.w.ext }), B = FF.analyse(F.positions, df);
+    return { flexed: { w: B.axes.w.planes, h: B.axes.h.planes }, sibling: { w: Sa.axes.w.planes, h: Sa.axes.h.planes }, sw: Sa.axes.w.ext }; }, D.key, S.key);
+  const same = (a, b) => a.length === b.length && a.every((v, i) => near(v, b[i]));
+  console.log('§FAM-SIBLING "' + D.name + '" flexed to w=' + sib.sw + ': ' + JSON.stringify(sib.flexed) + ' vs "' + S.name + '" ' + JSON.stringify(sib.sibling));
+  c.assert(P + ' SIBLING "' + D.name + '" flexed to the overall width of "' + S.name + '" lands on its planes (w and h, ≤1e-4) (F6)', same(sib.flexed.w, sib.sibling.w) && same(sib.flexed.h, sib.sibling.h), JSON.stringify(sib));
+  // §FAM-TYPE: duplicate → edit → retype D2 → edit again
+  const NAME = 'Wide ' + design(D.name).replace(/^M_/, '');
+  const t1 = await typedIn('#dim-type', d1.fid, 'new=' + NAME, TRE), KEY = (t1.rows.find(r => r.op_type === 'GEOM_TYPE') || {}).id;
+  const W2 = Math.round((f0.w + 0.3) * 1e4) / 1e4, t2 = await typedIn('#dim-type', d1.fid, 'w=' + W2, TRE), g2 = await facts(d1.fid), h2 = await facts(d2.fid);
+  await H.select(d2.fid); await sleep(300); const mm3 = c.slog.length; await pg.select('#dim-retype', String(KEY)); const l3 = await H.waitLine(/^§TYPE-RETYPE |^§TYPE-REFUSE /, mm3, 60000); if (l3 && !/REFUSE/.test(l3)) await H.settle(mm3);
+  const g3 = await facts(d2.fid), W4 = Math.round((f0.w + 0.4) * 1e4) / 1e4, t4 = await typedIn('#dim-type', d1.fid, 'w=' + W4, TRE), g4a = await facts(d1.fid), g4b = await facts(d2.fid);
+  console.log('§FAM-TYPE ' + [t1.line, t2.line, l3, t4.line].map(x => (x || '(no line)').slice(0, 150)).join(' | ') + ' d1=' + [f1.w, g2.w, g4a.w] + ' d2=' + [h2.w, g3.w, g4b.w]);
+  c.assert(P + ' TYPE new=' + NAME + ' (one gesture: GEOM_TYPE + GEOM_RETYPE), w=' + W2 + ' on it → D1 follows, D2 (old type) unchanged; D2 retyped → ' + W2 + '; w=' + W4 + ' → D1 AND D2, one row each (T1–T4)',
+    t1.rows.length >= 2 && KEY != null && t2.rows.length === 1 && near(g2.w, W2) && near(h2.w, f0.w) && near(g3.w, W2) && t4.rows.length === 1 && near(g4a.w, W4) && near(g4b.w, W4) && kept(f0.pw, g4a.pw) && kept(f0.pw, g4b.pw),
+    JSON.stringify({ t1: t1.rows.map(r => r.op_type), d1: [g2.w, g4a.w], d2: [h2.w, g3.w, g4b.w] }));
+  H.cost('family-type', t4.line); R.type = KEY;
+  // §FAM-WINDOW
+  const wn = await place(Wn.key, 5, 6);
+  if (!wn) c.inc(P + ' WINDOW', 'the palette window did not go into the north wall');
+  else {
+    const w0 = await facts(wn.fid), vb = edges(wn.cut), WW = Math.round((w0.w + 0.2) * 1e4) / 1e4, WH = Math.round((w0.h + 0.1) * 1e4) / 1e4;
+    const pw = probe(vb, 0.2, (vb[4] + vb[5]) / 2), ph = (() => { const cx = (vb[2 * kwv] + vb[2 * kwv + 1]) / 2, ym = (vb[2 * (1 - kwv)] + vb[2 * (1 - kwv) + 1]) / 2, z = vb[5] + 0.05; return kwv === 0 ? [cx, ym, z] : [ym, cx, z]; })();
+    const s0 = await pg.evaluate((f, a, b) => [window.__dc.solidAt(f, a[0], a[1], a[2]), window.__dc.solidAt(f, b[0], b[1], b[2])], north.id, pw, ph);
+    const ew = await typedIn('#dim-param', wn.fid, 'w=' + WW, PRE), eh = await typedIn('#dim-param', wn.fid, 'h=' + WH, PRE), w1 = await facts(wn.fid);
+    const s1 = await pg.evaluate((f, a, b) => [window.__dc.solidAt(f, a[0], a[1], a[2]), window.__dc.solidAt(f, b[0], b[1], b[2])], north.id, pw, ph);
+    console.log('§FAM-WINDOW "' + Wn.name + '" ' + (ew.line || '').slice(0, 120) + ' | ' + (eh.line || '').slice(0, 120) + ' before=' + JSON.stringify(w0) + ' after=' + JSON.stringify(w1) + ' rays ' + JSON.stringify(s0) + '→' + JSON.stringify(s1));
+    c.assert(P + ' WINDOW the palette window "' + Wn.name + '": w=' + WW + ' and h=' + WH + ' (one row each); frame planes kept on both axes; the hole follows on both (rays solid → open)',
+      ew.rows.length === 1 && eh.rows.length === 1 && near(w1.w, WW) && near(w1.h, WH) && kept(w0.pw, w1.pw) && kept(w0.pz, w1.pz) && s0[0] === true && s0[1] === true && s1[0] === false && s1[1] === false,
+      JSON.stringify({ w: w1.w, h: w1.h, pw: [w0.pw, w1.pw], pz: [w0.pz, w1.pz], rays: [s0, s1] }));
+    R.win = wn.fid; R.WW = WW; R.WH = WH;
+  }
+  R.W4 = W4; R.H = f0.h; R.NAME = NAME; R.D = D;
+  const v = await pg.evaluate(async () => { const r = await window.Bonsai.oplog.verify(); return { ok: !!(r && (r.ok === true || r === true)), r: JSON.stringify(r).slice(0, 160) }; });
+  console.log('§DP-SIGNED ' + P + ' verify=' + v.r);
+  c.assert(P + ' SIGNED the whole op-log verifies after the family chain (F10)', v.ok, v.r);
+  return R;
+}
+
 async function exportIfc(pg, name) {
   // out of the page in 4 MB chunks (one string for a large building overflows: "Invalid array length", Hospital)
   const n = await pg.evaluate(async () => { const r = await window.Bonsai.ifc.exportModel({ download: false }); window.__dcIfc = r.bytes; return r.bytes.length; });
@@ -276,6 +441,28 @@ async function exportIfc(pg, name) {
       console.log('§DP-SETUP A bldg=' + BLDG + ' elements=' + elements + ' clear ground ' + gx + ',' + gy + ' model door=' + door);
       const c = { pg, slog: t.slog, assert: t.assert.bind(t), inc: (n, w) => { console.log('§DP INCONCLUSIVE ' + n + ' — ' + w); t.assert(n + ' INCONCLUSIVE', false, w); }, tag: 'A', bldg: BLDG, elements };
       let R, pal = null;
+      if (PART === '3') {
+        pal = await addTypes(pg, t.slog, 'A3');
+        if (!pal.W) { c.inc('A PART=3', 'no layered wall type in ' + BLDG); return; }
+        await otherSteps(c);   // §0.4 not only doors: on the OPENED model, before Clear
+        const m0 = t.slog.length; await pg.click('#b-clear'); await sleep(1500);
+        console.log('§DP-NEW A3 Clear → rows=' + await pg.evaluate(() => window.__dc.active()) + ' (' + (t.slog.slice(m0).find(l => /cleared|§/.test(l)) || '').slice(0, 60) + ')');
+        c.pal = pal; c.model = pal.model;
+        const F = await familySteps(c);
+        if (process.env.EXPORT === '0' || F.d1 == null) return;
+        const { f, bytes } = await exportIfc(pg, 'chain_A3_family.ifc'), lines = new Map();
+        bytes.toString('latin1').split(/;\s*\n/).forEach(s => { const mm = /^\s*#(\d+)\s*=\s*([A-Z0-9_]+)\s*\((.*)\)\s*$/s.exec(s); if (mm) lines.set(+mm[1], { t: mm[2], a: mm[3] }); });
+        const args = (x) => { const o = []; let d = 0, q = false, cur = ''; for (const ch of x) { if (ch === "'") q = !q; if (!q && ch === '(') d++; if (!q && ch === ')') d--; if (!q && d === 0 && ch === ',') { o.push(cur.trim()); cur = ''; } else cur += ch; } o.push(cur.trim()); return o; };
+        const prod = (T, fid) => { const e = [...lines.values()].find(l => l.t === T && new RegExp("'" + (T === 'IFCDOOR' ? 'IfcDoor' : 'IfcWindow') + ' ' + fid + "'").test(l.a)); if (!e) return null; const a = args(e.a); return { oh: +a[8], ow: +a[9] }; };
+        const types = [...lines.values()].filter(l => l.t === 'IFCDOORTYPE').map(l => args(l.a)[2]);
+        const e1 = prod('IFCDOOR', F.d1), e2 = prod('IFCDOOR', F.d2), ew = F.win != null ? prod('IFCWINDOW', F.win) : null;
+        console.log('§FAM-EXPORT file=' + f + ' doorTypes=' + JSON.stringify(types) + ' d1=' + JSON.stringify(e1) + ' d2=' + JSON.stringify(e2) + ' window=' + JSON.stringify(ew));
+        // both doors moved to the new type, so the palette type has no door left: the writer writes USED types only (bonsai_ifc §TYPE T4) — one IfcDoorType
+        t.assert('A3 EXPORT IfcDoorType "' + F.NAME + '" (the palette type, now unused, is not written); D1 / D2 OverallWidth ' + F.W4 + ' at height ' + (+F.H.toFixed(4)) + '; the window OverallWidth / OverallHeight ' + F.WW + ' / ' + F.WH,
+          types.includes("'" + F.NAME + "'") && types.length === 1 && e1 && e2 && Math.abs(e1.ow - F.W4) <= 1e-4 && Math.abs(e2.ow - F.W4) <= 1e-4 && Math.abs(e1.oh - F.H) <= 1e-4 && (F.win == null || (ew && Math.abs(ew.ow - F.WW) <= 1e-4 && Math.abs(ew.oh - F.WH) <= 1e-4)),
+          JSON.stringify({ types, e1, e2, ew }));
+        return;
+      }
       if (PART === '2') {
         // §6 step 1: "Open the user's IFC, then Add types" (F7)
         pal = await addTypes(pg, t.slog, 'A');
@@ -379,6 +566,6 @@ async function exportIfc(pg, name) {
     total.pass += pass; total.fail += fail;
   }
   console.log('§DP-COST-TABLE ' + JSON.stringify(COST));
-  console.log('W-DESIGNER-CHAIN (Part ' + (PART === '2' ? 'II' : 'I') + ', ' + BLDG + '): ' + total.pass + ' PASS / ' + total.fail + ' FAIL');
+  console.log('W-DESIGNER-CHAIN (Part ' + (PART === '3' ? 'III' : PART === '2' ? 'II' : 'I') + ', ' + BLDG + '): ' + total.pass + ' PASS / ' + total.fail + ' FAIL');
   process.exit(total.fail ? 1 : 0);
 })().catch(e => { console.log('§DP FATAL ' + (e && e.stack || e)); process.exit(1); });

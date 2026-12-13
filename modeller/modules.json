@@ -1,5 +1,5 @@
 {
- "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v401", "depsDeclared": true,
+ "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v404", "depsDeclared": true,
  "depsReview": {"by":"owner (B1-Q3; 2026-11-18 list, + 2026-12-11 one edge modeller/ifc_open_worker.js:8 importScripts(source_shape.js), confirmed in one message)","on":"2026-12-11","tool":"4c9ce133df796683acc367655cea3ea10d9ada87fc28a2456ed5de02dc345765"},
  "modules": {
   "common/comm/op_versions.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
@@ -48,7 +48,7 @@
   "modeller/cut_move.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_GEOM_CUT_MOVE.md"},
   "modeller/dagevu_engine.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_DAGEVU_ENGINE.md"},
   "modeller/designer_palette.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/bonsai_itemdrag.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/designer_param.js","modeller/designer_wall.js","modeller/open_building_db.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
-  "modeller/designer_param.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":["modeller/bonsai_oplog.js","modeller/cut_move.js","modeller/family_flex.js","modeller/wall_geom.js"],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
+  "modeller/designer_param.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/cut_move.js","modeller/family_flex.js","modeller/wall_geom.js"],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
   "modeller/designer_wall.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/bonsai_grid.js","modeller/bonsai_oplog.js","modeller/designer_palette.js","modeller/designer_param.js","modeller/roof_geom.js","modeller/wall_geom.js"],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
   "modeller/disc_walker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/RESUME_TERMINAL_RULE_MINING.md"},
   "modeller/dw_instances_outliner.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_outliner.js"],"notDeps":[],"owner":"prompts/SPEC_INSTANCE_HIDE.md"},

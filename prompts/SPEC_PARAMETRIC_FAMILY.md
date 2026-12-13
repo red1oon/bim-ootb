@@ -122,3 +122,73 @@ not this change. `gen_manifest --check` exit 0 (v399); eslint 0 errors on the to
 **Viable (spec's own bar: F1–F5 green on Duplex doors).** Next per §0.1: windows (P2 of SPEC_PALETTE_LIBRARY), then "Duplicate type" (a new size
 as a type row), then the array rule kind (counts that change with size). The film's must-NOT-claim line on parametric families
 (SPEC_DESIGNER_PARITY §6) is the owner's to change.
+
+## §0.2 Family TYPES — "Duplicate type" and "edit the type, every door follows" (owner 2026-12-13: "Proceed till done, ready for film")
+**User-visible (Revit's Edit Type → Duplicate, on our terms):** select a placed door that has a type (palette) or none (Copy into wall).
+In the type field `#dim-type` type `new=Flush 1000` + Enter: a NEW door type named so, holding the door's CURRENT size (w / h), and the door
+moves to it — one gesture, one Ctrl+Z. Then `w=1.1` in `#dim-type` (on any door of that type) = ONE `GEOM_TYPE_OVERRIDE` row: every door of
+the type that does not state its own size follows, frames kept, holes following. `#dim-retype` lists the types of the SAME mesh only.
+**Op design (no new op type):**
+- Component types (`GEOM_TYPE kind:'component'`, cls IfcDoorType / IfcWindowType) take type-level `w` / `h`. A `GEOM_TYPE_OVERRIDE {parent: key,
+  path: 'w'|'h', value, mesh}` carries the measurement like the instance row. Precedence (§3/§4's, unchanged): type < type override < instance
+  `GEOM_PARAM`. A `GEOM_PARAM {path, value: null}` = "follow the type again" (Revit's reset): the instance's own value stops counting.
+- Duplicate = ONE gesture: `GEOM_TYPE {cls, kind:'component', name, params: the source type's params (or, untyped, {realGeomHash, ifc_class})
+  + w / h = the door's current effective size + flexMesh, source: {duplicateOf: key | 'instance #fid'}}` + `GEOM_RETYPE {parent: fid, typeRef}` +
+  a `null` GEOM_PARAM per path the door stated itself (its size now lives on the type, so the next type edit moves it).
+- `familyOf(fid)` (the one owner) = type w / h (with its mesh) ⊕ the instance's latest non-null rows. The fold, the opening map and the
+  touch set read it; a type row's touch set = its instances + the hosts of their openings.
+- Retype among component types only when their `realGeomHash` is the instance's (`type-mesh-differs` otherwise: changing the design is the
+  REPLACE verb, not built). Type edit checks EVERY follower with the §0.1 checks; one refusing door refuses the whole row, named.
+- IFC: unchanged writer — the new type is one more IfcDoorType over its doors; each IfcDoor carries its flexed OverallWidth / OverallHeight.
+**Refusals added:** `type-mesh-differs`, `no-type-name` (`new=` empty), `type-name-taken` (a type of this model already has that name).
+**Witness W-FAMILY-TYPE** (`modeller/tests/witness_family_type.js`; issue: *"a door size cannot be shared: a new size is per door, and editing
+one door's type cannot move the other doors"*), Duplex, three palette doors of one type in a drawn wall (D1, D2, D3):
+- **T1** `new=Wide door` on D1 → ONE gesture: 1 GEOM_TYPE (name, w / h = D1's size, duplicateOf) + 1 GEOM_RETYPE; D1 unchanged on screen (hash).
+- **T2** `w=` on D1's NEW type → ONE GEOM_TYPE_OVERRIDE; D1 flexes (overall w = typed); D2 / D3 (old type) byte-identical.
+- **T3** retype D2 to the new type (`#dim-retype`) → D2 takes the type's size; its hole follows (ray at the new edge open).
+- **T4** `w=` again on the new type → D1 AND D2 follow (both widths = typed, frames kept), one row; D3 untouched.
+- **T5** an instance `w=` on D2 wins over its type; `h=` on the type still moves D2's height (per path precedence).
+- **T6** Ctrl+Z through T5…T1 restores every door byte-identical at each step; Ctrl+Y back.
+- **T7** refusals, 0 rows: a type `w=` that would push ONE follower off its wall (named by fid); `new=` empty; a duplicate name.
+- **T8** export: two IfcDoorType (the source + "Wide door"), IfcRelDefinesByType over the right doors, each IfcDoor's OverallWidth = its size.
+- **PAR** incremental = cold replay after every committing step. RED on main: `new=` is refused (`type-param-not-editable`).
+
+## §0.3 The film's claim check — W-DESIGNER-CHAIN PART=3 (film Part III "The Great Wall"; owner 2026-12-13 "ready for film")
+One real-user run the film follows, on the film rig: Duplex opened, Palette ▸ Add types, Clear, then in the NEW model the palette wall type
+(rectangle), two doors of ONE palette door type (chosen by rule: a design the model holds in two widths at one height, D the narrower, S the
+wider), and one palette window type. Beats ↔ claims: **F1–F3** w= on D1 (frame planes kept, w typed, hole ray solid → open) · **F4** Ctrl+Z
+byte-identical, Ctrl+Y · **F5** w=0.1 refused `family-too-small` · **F6** D's stored mesh flexed to S's width lands on S's planes (the source
+model's own other size) · **T1–T4** new= / w= on the type / retype D2 / w= again (both follow) · **window** w= and h= (frame kept on both axes,
+hole follows on both: P2 of SPEC_PALETTE_LIBRARY) · **export** IfcDoorType = the duplicate (both doors moved to it; the writer writes used types only), each IfcDoor / IfcWindow Overall size = its size · **signed**.
+Phase A only (no offline phase in Part III). The film's sentences cite these `§FAM-*` lines; nothing else of Part III is claimed.
+
+## §0.4 Not only doors — furniture of an opened model (owner 2026-12-13: "You decide what we can do cheaply before film")
+**Decided (cheap, no new code):** the rule is class-blind and accepts Duplex furniture 12/13 (node census); an insert with no host and no opening
+needs no opening map. Proved on the OPENED Duplex in W-DESIGNER-CHAIN PART=3 before Clear: **§FAM-OTHER** one IfcFurnishingElement (the first by
+id whose `w` the app's own `checkFamily` accepts — a rule pick, never a name), `w=` + 0.2 typed in `#dim-param`: ONE GEOM_PARAM; every plane either
+stays or moves by exactly Δ, in one step (orientation-free); overall w = typed; vertex count unchanged; Ctrl+Z byte-identical. Claim F16.
+**Tried and dropped (measured, not chased):** a structural part. Duplex as the Modeller opens it (its ARC seed) holds NO IfcBeam / IfcColumn /
+IfcMember / IfcFooting insert with its own registered mesh — zero candidates — so structure is not claimed in Part III.
+**Not cheap, left for after the film (named on its honest card):** the count rule (railings, curtain-wall mullions, stair treads), round parts
+(fittings: a diameter rule), palette listing of furniture / columns / beams (SPEC_PALETTE_LIBRARY P4 / P5), visibility and material parameters, nesting.
+
+### §0.2–§0.4 RESULT 2026-12-13 (bim-ootb `feat/family-types`)
+**Built:** component types take w / h (`TYPE_CLS` IfcDoorType / IfcWindowType over GEOM_INSERT, `TYPE_EDIT` w / h / name, the override row carries
+`mesh`), `familyOf` = type ⊕ instance (a `null` instance row = follow the type), `duplicateType` (`new=` in `#dim-type`, ONE gesture TYPE + RETYPE
++ null rows; `Bonsai.nextOpId` exposed for it), `checkTypeFamily` (every follower checked as it will be, one refusing door refuses the row, named),
+retype among types of the SAME mesh only (`type-mesh-differs`), `typesFor(…, fids)` filters by mesh, touch sets add the openings' hosts; the
+type field shows for any placed component with its own mesh.
+**Found by the witnesses while building:** (1) a syntax slip in the new code (a comment ate a statement) — W-FAMILY-TYPE's page load failed, the
+type field never showed; (2) a door sized only by its TYPE widened but its hole did not (the cut resolve ran only when instance rows existed) —
+found by T3's ray; **PAR (incremental = cold) passed throughout, because both paths were wrong the same way: PAR is blind to that class.**
+**W-FAMILY-TYPE** (`modeller/tests/witness_family_type.js`): main **0 / 1** (no type field on a door: T1 cannot be typed) → branch **25 / 0**.
+**W-DESIGNER-CHAIN PART=3** (the film's claim check, §0.3 + §0.4): **12 / 0** — Duplex: Add types; a piece of furniture of the opened model 1 → 1.2 m
+(every plane stays or moves by Δ, Ctrl+Z byte-identical); Clear; the 0762 palette door ×2 into a palette-typed rectangle; w 0.914 → 1.114 (planes
+[0, 0.076, 0.838, 0.914] → [0, 0.076, 1.038, 1.114], edge ray solid → open); undo byte-identical; w=0.1 refused; 0762 flexed to 1.016 = the 0864's
+planes; new= / w= / retype / w= (D1 and D2 at 1.314); the 819 × 759 palette window → 1.019 × 0.859 (frame planes kept on both axes, both rays open);
+export IfcDoorType "Wide 0762 x 2032mm" + OverallWidth 1.314 ×2 + window 1.019 / 0.859; signed. Cost `family-flex 57 ms`, `family-type 59 ms`.
+Structure tried and dropped (§0.4): no structural insert with its own mesh in the opened Duplex.
+**Re-run set (this branch):** W-INSERT-OPENING 5/0 · W-PALETTE extract 21/0 (+1 INC as before) + page 11/0 · W-PARAM-EDIT 38/0 · W-TYPE-EDIT 60/0 ·
+W-E2E-INSERT-OPENING 7/0 · W-FOLD-INCR-PARITY 115/0 ×2 · W-CLIPBOARD 6/0 · W-BOOT-WEIGHT 22/0 · W-DELETE-HOST 8/0 · W-RELOAD-FOLD 6/0 · W-WALL-DRAW
+23/0 · W-CLASSED-OPS 21/0 · W-DESIGNER-CHAIN PART=2 27/0 · W-FAMILY-FLEX node 30/0 + page 24/0 · W-DESIGNER-CHAIN PART=1 20/1 → the red (B: 3 app
+files ERR_ABORTED in the offline phase) re-run PHASES=B: main 9/0, branch 9/0 (a one-off) · W-LINK-RIDE L2 red as on main (pre-existing).
