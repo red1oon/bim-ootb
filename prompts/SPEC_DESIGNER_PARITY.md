@@ -1284,6 +1284,17 @@ wall, its type and its doors must be drawn again"*), an empty model + Duplex's p
 - **W5** one undo: Ctrl+Z after the paste removes the 7 rows (walls, door, hole, link) at once; Ctrl+Y brings them back.
 - **PAR** incremental = cold replay after each step.
 
+**§9c RESULT 2026-12-13 (bim-ootb `feat/p4-wall-copy`):** `clipboard.js` copies `GEOM_WALL` creating rows (axis + base shifted, type, height and
+mitres kept); the page's cascade reads the ONE relation index (`Bonsai.relations`: extracted fills AND GEOM_LINK rows), so a drawn wall's copied-in
+door comes along, and an empty model's link rows count too. **Found by W3, fixed:** a copied cut lost its void's own fields (`through:'host'`), so the
+copied hole became a fixed box and a later type thickness edit was refused `thickness-fixed-cut` on the copy — `build` now keeps the void's fields.
+**W-WALL-COPY main: 2 / 2** (paste refused "nothing to copy") → **branch 10 / 0** (Duplex): one paste gesture = 4 GEOM_WALL (the source's typeRef) +
+the door + its hole (parent = the copied south wall, fillingFid = the copied door) + 1 GEOM_LINK; every box = source + shift (max error 1.9e-6:
+Float32 meshes at ~30 m, judged to 1e-5); the copied hole open; one Edit type → 8 walls 0.30, Ctrl+Z 0.25; the copied wall nudged 1 m carries the
+copied door (`§LINK-RIDE derived`), the source door stays; one Ctrl+Z removes the 7 rows, Ctrl+Y restores; PAR 0 differ. Re-run: W-CLIPBOARD (node)
+6 / 0; W-LINK-ROWS 13 / 0; W-CLIPBOARD-KEYS 1 / 1 with K1 ("no empty ground point in view") the same red as on main (MODELLER_MASTER's carried list). Logs:
+`~/.cache/author_feas/designer/family/logs/copy_*.log`.
+
 ### §9d Editable schedule — a table of doors, windows and walls whose cells ARE the one edit path
 **User-visible.** A toolbar button **Schedule** (`#b-schedule`) opens a panel: one row per door, window (a placed component with its own
 mesh, i.e. a family) and drawn wall of the model, sorted by class then id. Columns: id, class, type (name), w, h (doors / windows: the family
