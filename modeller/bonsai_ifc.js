@@ -223,9 +223,12 @@
       };
       const pt2 = (p) => api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(p[0]), len(p[1])]);
       const polyPatch = [];   // §WALL-ARC: IfcIndexedPolyCurve segments web-ifc cannot serialise (IfcArcIndex / IfcLineIndex), written into the file text after SaveModel
-      let wallStat = { line: 0, arc: 0, moved: 0, tess: 0, typed: 0 }, xfStat = { polyMoved: 0, polyTess: 0, openingsMoved: 0, openingsNonRigid: 0 };
+      const _WJ = window.Bonsai.wallJoins ? window.Bonsai.wallJoins(ops) : null;
+      let wallStat = { line: 0, arc: 0, moved: 0, tess: 0, typed: 0, joined: 0 }, xfStat = { polyMoved: 0, polyTess: 0, openingsMoved: 0, openingsNonRigid: 0 };
       const wallProduct = (op) => {   // §WALL (SPEC_DESIGNER_PARITY.md §1): IfcWall with Axis (Curve2D) + Body (SweptSolid), the footprint from wall_geom.js
-        const P = op.parameters, WG = window.WallGeom, fp = WG.footprint(P), x = _XF[String(op.id)], z0 = (P.base && +P.base.z) || 0;
+        // §WALL-JOINS (SPEC_LEVELS_JOINS.md §2): the Body is the footprint WITH the wall's derived join (Bonsai.wallJoins, the fold's own); the Axis stays the row's
+        const jc = _WJ && _WJ.byId[String(op.id)], P = jc ? Object.assign({}, op.parameters, { _jc: jc }) : op.parameters, WG = window.WallGeom, fp = WG.footprint(P), x = _XF[String(op.id)], z0 = (P.base && +P.base.z) || 0;
+        if (jc) wallStat.joined++;
         const PDT = enumOf('IfcWallTypeEnum', P.predefined_type || 'NOTDEFINED');
         if (x && x.nonRigid) {   // a GRID SCALE stretched it: not a placement — its folded triangles, said
           const mesh = _meshByFid.get(op.id), fs = mesh ? triFaceSet(mesh) : null; if (!fs) return null;
@@ -669,7 +672,7 @@
         bytes = Uint8Array.from(txt, ch => ch.charCodeAt(0));
         console.log(TAG + ' §WALL-ARC indexed-poly-curves=' + polyPatch.length + ' segments-written=' + patched);
       }
-      if (wallStat.line || wallStat.arc || wallStat.tess) console.log(TAG + ' §WALL-EXPORT walls line=' + wallStat.line + ' arc=' + wallStat.arc + ' moved=' + wallStat.moved + ' tessellated=' + wallStat.tess + ' (Axis + SweptSolid Body each)');
+      if (wallStat.line || wallStat.arc || wallStat.tess) console.log(TAG + ' §WALL-EXPORT walls line=' + wallStat.line + ' arc=' + wallStat.arc + ' moved=' + wallStat.moved + ' tessellated=' + wallStat.tess + ' joined=' + wallStat.joined + ' (Axis + SweptSolid Body each)');
       if (slabStat.floor || slabStat.ceiling || slabStat.flatroof || slabStat.room || slabStat.roof || slabStat.tess) console.log(TAG + ' §SLAB-EXPORT floor=' + slabStat.floor + ' ceiling=' + slabStat.ceiling +
         ' flatroof=' + slabStat.flatroof + ' room=' + slabStat.room + ' roof=' + slabStat.roof + ' moved=' + slabStat.moved + ' tessellated=' + slabStat.tess + ' classes=' + JSON.stringify(slabCls));
       console.log(TAG + ' §WALL-XF placed sketchSolidsMoved=' + xfStat.polyMoved + ' sketchSolidsTessellated=' + xfStat.polyTess + ' openingsMoved=' + xfStat.openingsMoved + ' openingsNonRigid=' + xfStat.openingsNonRigid + (_xfWhy ? ' QUERY-FAILED=' + _xfWhy : ''));

@@ -235,7 +235,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=4ab16113" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=c82ee7d9" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=ec84ac4c" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -277,7 +277,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="props_panel.js?v=080f4177" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=7f289538" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=f510d9d2" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=95f7c77f" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="bcf_export.js?v=cf4e5acf" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=cc54bfb0" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
@@ -346,7 +346,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      real_placement_resolver.js (loaded immediately above) as its up-front gate — both load AFTER their
      dependencies, and both are additive: neither modifies the grid, BOM or walker modules. -->
 <script src="bonsai_roommove.js?v=9e9b7753" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
-<script src="bonsai_itemdrag.js?v=379d4b05" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
+<script src="bonsai_itemdrag.js?v=61585c58" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
 <!-- RouteWalker (port of RouteWalker.java): routes MEP from real mep_rw.db recipes. rwRouteSegments→rwSweepOps
      bridge the routed runs to signed GEOM_SWEEP ops, so a dropped building's MEP folds into the op-log. -->
 <script src="routewalker.js?v=1ff6b592" onerror="console.warn('§RW LOAD_FAIL routewalker.js')"></script>
@@ -3696,6 +3696,10 @@ function _gateRel() {
   // hosted-by pairs come from the ONE relation index (§5.2), not a second scan of the fills rows
   const R = window.Bonsai.relations.index();
   ((R && R.pairs) || []).forEach(p => { const h = p.host, f = p.child; if (!isAnc(h) && !isAnc(f)) { relSet[Math.min(h, f) + '|' + Math.max(h, f)] = 1; hostOf[f] = h; } });
+  // §WALL-JOINS (prompts/SPEC_LEVELS_JOINS.md §2 — Witness: W-WALL-JOINS): two drawn walls JOINED (L / T, Bonsai.wallJoins — the fold's own derivation) meet by
+  // construction, as a door sits in its wall: expected contact, never a clash. Walls that only overlap (no join) stay judged.
+  const WJ = window.Bonsai.wallJoins && window.WallGeom ? window.Bonsai.wallJoins(window.Bonsai.oplog._geomOps()) : null;
+  ((WJ && WJ.pairs) || []).forEach(p => { relSet[Math.min(p[0], p[1]) + '|' + Math.max(p[0], p[1])] = 1; });
   // §COMMIT-TAIL (SPEC_INCREMENTAL_FOLD.md §8): the abuts part is a pure function of the extracted edges, the guid bridge and the anchor set —
   // none changes on an edit — so its pair keys are kept per (abuts, bridge, anchors) instead of rebuilt per edit (Terminal: 50–70 ms a gate)
   const AK = _gateAbutsMemo && _gateAbutsMemo.x === X.abuts && _gateAbutsMemo.xn === (X.abuts ? X.abuts.length : -1) && _gateAbutsMemo.fbg === fbg && _gateAbutsMemo.anc === anc && _gateAbutsMemo.ancN === (anc ? anc.size : -1) ? _gateAbutsMemo

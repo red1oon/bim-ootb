@@ -50,6 +50,13 @@
     return -o * cross(n, m) / um;
   }
 
+  // §WALL-JOINS (prompts/SPEC_LEVELS_JOINS.md §2 — Witness: W-WALL-JOINS): an end capped by a LINE {c:[x,y], m:[mx,my]} in the row's own frame
+  // (deriveJoins below): s along u from the end vertex V where the band's offset line at o meets that line. capShift is its special case c = V.
+  function capLine(V, u, n, o, cap) {
+    var um = cross(u, cap.m); if (Math.abs(um) < 1e-12) return 0;
+    return cross([cap.c[0] - V[0] - o * n[0], cap.c[1] - V[1] - o * n[1]], cap.m) / um;
+  }
+
   // footprint(P) → {kind, segs, ring, area, len, frame} — segs in ring order, the worker's edge list (l = line [x0,y0,x1,y1],
   // a = arc [cx,cy,r,a0,a1] with a1 > a0, CCW). For an arc wall `ring` holds the 4 corners only (the arcs are in segs).
   function footprint(P0) {
@@ -57,9 +64,10 @@
     if (ax.line) {
       var A = ax.line[0], B = ax.line[1], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
       var u = L > EPS ? [(B[0] - A[0]) / L, (B[1] - A[1]) / L] : [1, 0], n = [-u[1], u[0]], o = offsets(t, P.justify);
-      var j = P.join || {}, js = j.start && j.start.dir, je = j.end && j.end.dir;
-      var sA = function (oo) { return capShift(u, n, oo, u, js); };
-      var sB = function (oo) { return capShift(u, n, oo, [-u[0], -u[1]], je); };
+      var j = P.join || {}, js = j.start && j.start.dir, je = j.end && j.end.dir, jc = P._jc || null;
+      // §WALL-JOINS: a DERIVED join (P._jc, from the walls' axes on this fold) replaces the stored one; jc.start / jc.end null = a butt end
+      var sA = jc ? function (oo) { return jc.start ? capLine(A, u, n, oo, jc.start) : 0; } : function (oo) { return capShift(u, n, oo, u, js); };
+      var sB = jc ? function (oo) { return jc.end ? capLine(B, u, n, oo, jc.end) : 0; } : function (oo) { return capShift(u, n, oo, [-u[0], -u[1]], je); };
       var pt = function (V, oo, s) { return [V[0] + oo * n[0] + s * u[0], V[1] + oo * n[1] + s * u[1]]; };
       var ring = [pt(A, o[0], sA(o[0])), pt(B, o[0], sB(o[0])), pt(B, o[1], sB(o[1])), pt(A, o[1], sA(o[1]))];
       var segs = ring.map(function (p, i) { var q = ring[(i + 1) % 4]; return { l: [p[0], p[1], q[0], q[1]] }; });
@@ -175,6 +183,133 @@
     return { dt: dt, closes: dt < 1e-9 && (a.justify || 'centre') === (b.justify || 'centre') };
   }
 
+  // ── §WALL-JOINS (prompts/SPEC_LEVELS_JOINS.md §2): joins DERIVED from the walls' axes, never stored as geometry ──
+  // deriveJoins(list) — list = [{id, at, P (effective row), moves:[{at, dx, dy, dz}], skip?}] in any order; at = the row's place in the (expanded) op
+  // list, moves = the translations the fold applies to that wall (its own GEOM_MOVE rows, derived rides, level edits). skip = not a pure translation
+  // (rotated / grid-scaled) or not straight: it keeps its stored join and takes none.
+  // TOPOLOGY (op order, "as drawn"): a wall A joins an EARLIER wall B when, with B where it stood when A was drawn and their heights overlapping:
+  //   L  an end of A and an end of B are both within max(tA, tB) of the crossing X of their axes (not parallel: |sin| ≥ 1e-3);
+  //   T  an end of A lies within B's band (≤ tB/2 of B's axis) and projects inside B's length.
+  //   L before T; per end the nearest; an end of B takes one L only (a three-way corner keeps the first, said).
+  // GEOMETRY (final positions, every fold): L → both ends capped on the bisector through the crossing of the two FINAL axes; T → A's end capped on B's
+  // near face. A join whose geometry no longer holds (parallel axes, a T outside B, a cap that would leave no wall, heights no longer overlapping)
+  // is BROKEN: both ends butt, named in notes. Caps are returned in each wall's row frame (final translation removed). An end whose derived cap
+  // equals what the row's stored join gives (≤1e-9) is left to the stored join, so an unmoved drawn chain folds byte-for-byte as before.
+  // → {byId: {id: {start: cap|null, end: cap|null}}, pairs: [[a, b, 'L'|'T']], notes: [string], stats}
+  function deriveJoins(list) {
+    var EPS = 1e-9, W = [], byId = {}, pairs = [], notes = [];
+    (list || []).forEach(function (w) { var P = par(w.P), ax = P.axis && P.axis.line; if (!w.skip && ax && +P.thickness > 0) W.push({ id: w.id, at: w.at, P: P, ax: ax, t: +P.thickness, moves: w.moves || [] }); });
+    W.sort(function (a, b) { return a.at - b.at; });
+    var pos = function (w, at) { var d = [0, 0, 0]; for (var i = 0; i < w.moves.length; i++) { var m = w.moves[i]; if (m.at < at) { d[0] += +m.dx || 0; d[1] += +m.dy || 0; d[2] += +m.dz || 0; } } return d; };
+    var axis = function (w, d) { return [[w.ax[0][0] + d[0], w.ax[0][1] + d[1]], [w.ax[1][0] + d[0], w.ax[1][1] + d[1]]]; };
+    var zr = function (w, d) { var z = (w.P.base && +w.P.base.z) || 0; return [z + d[2], z + d[2] + (+w.P.height || 0)]; };
+    var zOver = function (a, b) { return Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1e-6; };
+    var cross2 = function (p, q, r) { return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); };
+    var meet = function (a, b) {   // crossing of two infinite lines a, b ([[x,y],[x,y]]) → [x,y] | null (parallel)
+      var ua = [a[1][0] - a[0][0], a[1][1] - a[0][1]], ub = [b[1][0] - b[0][0], b[1][1] - b[0][1]], la = Math.hypot(ua[0], ua[1]), lb = Math.hypot(ub[0], ub[1]);
+      if (la < EPS || lb < EPS) return null; var den = cross(ua, ub); if (Math.abs(den) / (la * lb) < 1e-3) return null;
+      var tt = cross([b[0][0] - a[0][0], b[0][1] - a[0][1]], ub) / den; return [a[0][0] + tt * ua[0], a[0][1] + tt * ua[1]];
+    };
+    var dist = function (p, q) { return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+    // ── topology ──
+    var joinOf = {}, takenL = {};   // 'id:e' → {kind, other, oe}
+    for (var i = 0; i < W.length; i++) {
+      var A = W[i], a = A.ax, zA = zr(A, [0, 0, 0]);
+      for (var e = 0; e < 2; e++) {
+        var best = null;
+        for (var j = 0; j < i; j++) {
+          var B = W[j], dB = pos(B, A.at), b = axis(B, dB);
+          if (!zOver(zA, zr(B, dB))) continue;
+          var X = meet(a, b); if (!X) continue;
+          var tol = Math.max(A.t, B.t) + 1e-6, de = dist(a[e], X);
+          if (de <= tol) for (var f = 0; f < 2; f++) {
+            if (takenL[B.id + ':' + f]) continue;
+            var df = dist(b[f], X); if (df > tol) continue;
+            var c = { kind: 'L', other: B.id, oe: f, d: de + df };
+            if (!best || best.kind !== 'L' || c.d < best.d) best = c;
+          }
+          if (best && best.kind === 'L') continue;
+          var ub = [b[1][0] - b[0][0], b[1][1] - b[0][1]], LB = Math.hypot(ub[0], ub[1]); if (LB < EPS) continue;
+          var perp = Math.abs(cross2(b[0], b[1], a[e])) / LB, s = ((a[e][0] - b[0][0]) * ub[0] + (a[e][1] - b[0][1]) * ub[1]) / LB;
+          if (perp <= B.t / 2 + 1e-6 && s > EPS && s < LB - EPS) { var ct = { kind: 'T', other: B.id, d: perp }; if (!best || (best.kind === 'T' && ct.d < best.d)) best = ct; }
+        }
+        if (!best) continue;
+        joinOf[A.id + ':' + e] = best;
+        if (best.kind === 'L') { takenL[A.id + ':' + e] = 1; takenL[best.other + ':' + best.oe] = 1; joinOf[best.other + ':' + best.oe] = { kind: 'L', other: A.id, oe: e, mirror: true }; }
+      }
+      // T the other way: a free end of an EARLIER wall that the new wall A was drawn across (the end lies in A's band, inside A's length)
+      var uA = [a[1][0] - a[0][0], a[1][1] - a[0][1]], LA = Math.hypot(uA[0], uA[1]);
+      if (LA > EPS) for (var jj = 0; jj < i; jj++) {
+        var B2 = W[jj], dB2 = pos(B2, A.at), b2 = axis(B2, dB2);
+        if (!zOver(zA, zr(B2, dB2)) || !meet(a, b2)) continue;
+        for (var f2 = 0; f2 < 2; f2++) {
+          if (joinOf[B2.id + ':' + f2]) continue;
+          var perp2 = Math.abs(cross2(a[0], a[1], b2[f2])) / LA, s2 = ((b2[f2][0] - a[0][0]) * uA[0] + (b2[f2][1] - a[0][1]) * uA[1]) / LA;
+          if (perp2 <= A.t / 2 + 1e-6 && s2 > EPS && s2 < LA - EPS) joinOf[B2.id + ':' + f2] = { kind: 'T', other: A.id, d: perp2 };
+        }
+      }
+    }
+    // ── geometry, final positions ──
+    var W2 = {}; W.forEach(function (w) { W2[w.id] = w; });
+    var fin = {}; W.forEach(function (w) { fin[w.id] = pos(w, Infinity); });
+    var finAx = function (w) { return axis(w, fin[w.id]); };
+    var caps = {}, broken = 0, joined = 0, kept = 0;
+    var setCap = function (w, e, cap) { (caps[w.id] = caps[w.id] || {})[e === 0 ? 'start' : 'end'] = cap; };
+    var toRow = function (w, p) { return [p[0] - fin[w.id][0], p[1] - fin[w.id][1]]; };
+    var seenPair = {};
+    Object.keys(joinOf).forEach(function (k) {
+      var id = k.slice(0, k.lastIndexOf(':')), e = +k.slice(k.lastIndexOf(':') + 1), J = joinOf[k], A = W2[id], B = W2[J.other];
+      if (!A || !B) return;
+      var aF = finAx(A), bF = finAx(B), zA = zr(A, fin[A.id]), zB = zr(B, fin[B.id]);
+      var pk = [String(A.id), String(B.id)].sort().join('|');
+      var brk = function (why) { if (!seenPair[pk + ':b']) { seenPair[pk + ':b'] = 1; notes.push('broken ' + J.kind + ' ' + A.id + '/' + B.id + ' ' + why); broken++; } setCap(A, e, null); if (J.kind === 'L') setCap(B, J.oe, null); };
+      if (!zOver(zA, zB)) return brk('heights-no-longer-overlap');
+      var uA = unit([aF[1][0] - aF[0][0], aF[1][1] - aF[0][1]]), awayA = e === 0 ? uA : [-uA[0], -uA[1]];
+      if (J.kind === 'L') {
+        if (J.mirror) return;   // its partner's entry writes both ends
+        var X = meet(aF, bF); if (!X) return brk('parallel');
+        var uB = unit([bF[1][0] - bF[0][0], bF[1][1] - bF[0][1]]), awayB = J.oe === 0 ? uB : [-uB[0], -uB[1]];
+        var m = [awayA[0] + awayB[0], awayA[1] + awayB[1]]; if (Math.hypot(m[0], m[1]) < 1e-9) m = [-uA[1], uA[0]];
+        setCap(A, e, { c: toRow(A, X), m: m }); setCap(B, J.oe, { c: toRow(B, X), m: m });
+        if (!seenPair[pk]) { seenPair[pk] = 1; pairs.push([isNaN(+A.id) ? A.id : +A.id, isNaN(+B.id) ? B.id : +B.id, 'L']); joined++; }
+        return;
+      }
+      // T: A's end on B's near face (the face on the side of A's body)
+      var uBt = unit([bF[1][0] - bF[0][0], bF[1][1] - bF[0][1]]), nB = [-uBt[1], uBt[0]], oB = offsets(B.t, B.P.justify);
+      var side = (aF[1 - e][0] - bF[0][0]) * nB[0] + (aF[1 - e][1] - bF[0][1]) * nB[1], on = side > 0 ? oB[1] : oB[0];
+      var c0 = [bF[0][0] + on * nB[0], bF[0][1] + on * nB[1]], face = [c0, [c0[0] + uBt[0], c0[1] + uBt[1]]];
+      var Xt = meet(aF, face); if (!Xt) return brk('parallel');
+      var LB = dist(bF[0], bF[1]), st = (Xt[0] - c0[0]) * uBt[0] + (Xt[1] - c0[1]) * uBt[1];
+      if (st < -B.t / 2 || st > LB + B.t / 2) return brk('T-outside-host');
+      setCap(A, e, { c: toRow(A, c0), m: uBt });
+      pairs.push([isNaN(+A.id) ? A.id : +A.id, isNaN(+B.id) ? B.id : +B.id, 'T']); joined++;
+    });
+    // each wall: its derived caps (an end with no join = a butt). A cap that would leave no wall (its ends cross on a face) breaks that wall's joins.
+    // Equal to what the row's stored chain join gives (≤1e-9) → nothing is sent (the row folds byte-for-byte as before); else byId[id] = the caps.
+    W.forEach(function (w) {
+      var C = caps[w.id] || {}, st = C.start === undefined ? null : C.start, en = C.end === undefined ? null : C.end;
+      if (st || en) {
+        var fp = footprint(Object.assign({}, w.P, { _jc: { start: st, end: en } })), r = fp.ring, u = fp.frame.u;
+        var l0 = (r[1][0] - r[0][0]) * u[0] + (r[1][1] - r[0][1]) * u[1], l1 = (r[2][0] - r[3][0]) * u[0] + (r[2][1] - r[3][1]) * u[1];
+        if (!(l0 > 1e-6 && l1 > 1e-6)) { notes.push('broken caps ' + w.id + ' (the wall would be ' + Math.min(l0, l1).toFixed(4) + ' m on a face)'); broken++; st = null; en = null;
+          for (var pi2 = pairs.length - 1; pi2 >= 0; pi2--) if (String(pairs[pi2][0]) === String(w.id) || String(pairs[pi2][1]) === String(w.id)) pairs.splice(pi2, 1); }
+      }
+      var same = function (c, e2) { var sj = stored(w.P, e2); if (!c && !sj) return true; if (!c || !sj) return false;
+        return Math.abs(c.c[0] - sj.c[0]) <= 1e-9 && Math.abs(c.c[1] - sj.c[1]) <= 1e-9 && Math.abs(cross(unit(c.m), unit(sj.m))) <= 1e-9; };
+      if (same(st, 0) && same(en, 1)) { kept++; return; }
+      byId[w.id] = { start: st, end: en };
+      if ((w.P.join && (w.P.join.start || w.P.join.end)) && !st && !en) notes.push('stored join dropped ' + w.id + ' (no wall joins it now)');
+    });
+    return { byId: byId, pairs: pairs, notes: notes, stats: { walls: W.length, joined: joined, broken: broken, keptStored: kept, derived: Object.keys(byId).length } };
+    // the cap the row's stored chain join gives at end e (null = butt): the line through the vertex along u_away + dir
+    function stored(P, e) {
+      var j = P.join && (e === 0 ? P.join.start : P.join.end); if (!j || !j.dir) return null;
+      var L = P.axis.line, u = unit([L[1][0] - L[0][0], L[1][1] - L[0][1]]), d = unit(j.dir); if (!u || !d) return null;
+      var aw = e === 0 ? u : [-u[0], -u[1]], m = [aw[0] + d[0], aw[1] + d[1]]; if (Math.hypot(m[0], m[1]) < 1e-9) m = [-u[1], u[0]];
+      return { c: [L[e][0], L[e][1]], m: m };
+    }
+  }
+
   function volume(P0) { var P = par(P0); return footprint(P).area * (+P.height); }
 
   // A rigid plan placement {c, s, tx, ty, tz} (rotation about +Z by atan2(s, c), then translation) applied to a point.
@@ -220,5 +355,5 @@
   }
 
   return { TAG: TAG, SNAP_TOL: SNAP_TOL, PLAN_SNAP_TOL: PLAN_SNAP_TOL, planHull: planHull, snapPlan: snapPlan, sweep: sweep, offsets: offsets, radii: radii, footprint: footprint, bbox: bbox, polyArea: polyArea,
-    validate: validate, chain: chain, arcRow: arcRow, joinNotch: joinNotch, volume: volume, place: place, segsCross: segsCross };
+    validate: validate, chain: chain, arcRow: arcRow, joinNotch: joinNotch, volume: volume, place: place, segsCross: segsCross, capLine: capLine, deriveJoins: deriveJoins };
 });

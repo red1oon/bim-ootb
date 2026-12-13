@@ -973,6 +973,7 @@ before they exist.
 | V2 | (Part V) "Change a level's height once and everything on it follows, its doors and their holes too: one change in the history, one undo." Say it for the levels the user made; a storey of the opened model is refused (⛔ SPEC_LEVELS_JOINS §5 Q1) | W-LEVELS L5–L6 |
 | V3 | (Part V) "A wall's top can be up to a level; it follows that level." | W-LEVELS L4–L5 |
 | V4 | (Part V) "The file carries your levels as storeys, each element in its storey." | W-LEVELS L8 |
+| V5 | (Part V) "Walls you draw against each other join: corners close, a wall drawn across another's end stops at its face, and they stay joined when you move one." | W-WALL-JOINS J1–J4 (SPEC_LEVELS_JOINS §2) |
 
 **The film must NOT claim:**
 - curtain walls, stairs, stair railings (a railing that grows along a stair is refused, SPEC_PARAMETRIC_FAMILY §1); railings only as F17–F18 say it (amended 2026-12-13, Part IV);
@@ -980,7 +981,8 @@ before they exist.
   part, amended 2026-12-13 when SPEC_PARAMETRIC_FAMILY §0.1–§0.3 went green). Still NOT: parts whose piece count changes with size (more glazing
   bars, treads; balusters only as F17 says it: a level run at one pitch, amended 2026-12-13), depth / any third parameter, round or sloped parts (refused by the rule), a door whose
   opening is baked into a raw IFC wall, changing a door's design by retype (the REPLACE verb);
-- wall joins beyond one drawn chain, T-joins, or joins that survive moving a wall;
+- ~~wall joins beyond one drawn chain, T-joins, or joins that survive moving a wall~~ (Part V, V5); still NOT: joins of rotated or arc walls, three-way
+  corners, joins made by moving walls together (joins are made by drawing), Pick walls over walls joined from separate gestures;
 - non-convex roofs;
 - doors into curved walls;
 - sheets / drawing sets as a Designer feature (D1 is out of scope);
@@ -993,7 +995,7 @@ before they exist.
 - a section box or several planes at once, cut faces filled (poché), or a section as a drawing (§9a is one plane, a view);
 - rooms bounded by anything but one closed drawn wall chain or a typed outline (no rooms from the opened model's walls, no bounding columns), room names / numbers / finishes;
 - a schedule of other classes, of quantities, or one that exports to a sheet (§9d lists doors, windows and drawn walls);
-- "the same as Revit / Designer" for anything not in F1–F22 or the Part V rows V1–V4.
+- "the same as Revit / Designer" for anything not in F1–F22 or the Part V rows V1–V5.
 These are listed so the narration script (FILM_NARRATION.md PLAYBOOK) is checked against them line by line.
 
 ## §6a W-DESIGNER-CHAIN PART I — the film's Part I claims in one real-user run (owner 2026-12-12: "Ok", after the film was split in two)
