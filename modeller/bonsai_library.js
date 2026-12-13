@@ -466,10 +466,11 @@
       // §FAMILY (prompts/SPEC_PARAMETRIC_FAMILY.md §0.1 — Witness: W-FAMILY-FLEX): a resolved parameters.flex = {w, h} (designer_param.js resolve)
       // flexes the LOCAL real mesh by its stretch planes (family_flex.js, the one owner of the rule) BEFORE placement: w grows about the centre and h
       // from the base, so the bbox centre and zmin the seat / yaw / moves below read are unchanged. Never drawn unflexed: a refusal throws (per op).
-      if (realMesh && P.flex && (P.flex.w != null || P.flex.h != null)) {
+      if (realMesh && P.flex && (P.flex.w != null || P.flex.h != null || P.flex.rule)) {
         const FF = typeof window !== 'undefined' ? window.FamilyFlex : null;
         if (!FF) throw new Error('§FAMILY-REFUSE family_flex.js not loaded — a flexed insert is never drawn unflexed');
-        const plan = FF.planFor(P.realGeomHash, base.positions, base.indices), fb = (base.bbox || realMesh.bbox).slice();
+        let plan = FF.planFor(P.realGeomHash, base.positions, base.indices); const fb = (base.bbox || realMesh.bbox).slice();
+        if (P.flex.rule) { const wr = FF.withRule(plan, P.flex.rule); if (wr.error) throw new Error('§FAMILY-REFUSE ' + wr.error + ' ' + wr.why); plan = wr; }   // §2.2 a switched SPAN band / count strategy
         for (const r of ['w', 'h']) {
           if (P.flex[r] == null) continue;
           const bad = FF.check(plan, r, P.flex[r]); if (bad) throw new Error('§FAMILY-REFUSE ' + bad.reason + ' ' + bad.why);
@@ -481,7 +482,7 @@
         const FX = FF.flex(base.positions, plan, { w: P.flex.w, h: P.flex.h }, base.indices);
         if (FX.counts) console.log('§FAMILY-COUNT fold fid=' + op.id + ' ' + FX.counts.map(c => c.role + ' n ' + c.n0 + '→' + c.n + ' pitch=' + c.P.toFixed(4)).join(' ') + ' verts=' + (FX.positions.length / 3));
         if (FF.bomOf) console.log(FF.bomLine(FF.bomOf(plan, { w: P.flex.w, h: P.flex.h }), 'fid ' + op.id));   // §2.0 the part as a BOM (derived, nothing stored)
-        base = { positions: FX.positions, indices: FX.indices || base.indices, bbox: fb };
+        base = { positions: FX.positions, indices: FX.indices || base.indices, bbox: plan.axes.w && plan.axes.w.slope && P.flex.w != null ? FX.bbox : fb };   // §2.4 a slope moves the high end in z too: its bbox is the flexed mesh's
       }
       // §REAL-GEOM RE-SEAT + §ARC-ANCHOR: P.placement.z was computed at SEED TIME assuming the box/catalog seat
       // half-height (arc_editable.js buildSeedOps deliberately does NOT know whether real geometry will actually

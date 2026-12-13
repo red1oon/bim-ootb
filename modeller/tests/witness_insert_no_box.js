@@ -65,4 +65,4 @@ runE2E('W-INSERT-NO-BOX', async (t) => {
   // N4
   const lodShown = await pg.evaluate(() => { const b = document.getElementById('b-lod'); return !!b && getComputedStyle(b).display !== 'none'; });
   t.assert('N4 no visible LOD 200 control', !lodShown, 'shown=' + lodShown);
-}, { protocolTimeout: 300000 });
+}, { protocolTimeout: 300000, width: 1200, height: 850, dpr: 2 });   // W-E2E-INSERT's own viewport (its place click is proven there)

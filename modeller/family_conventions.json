@@ -1,0 +1,36 @@
+{
+ "version": 1,
+ "about": "Class conventions for the YELLOW LADDER (prompts/SPEC_PARAMETRIC_FAMILY.md §2.1 CONVENTION rung). One row per published rule a family's resize rule may use where the model's own evidence stops. EVERY row cites the standard, the clause, a public URL and the words read there (source.standard / clause / url / quote); a row without them is refused at load (family_ladder.js loadConventions) and never applies. Values in metres. Checked 2026-12-14 from the URLs below; nothing written from memory. Checked and NOT added (no rule consumes them yet): the stair rule 2R + G between 550 and 700 mm (Approved Document K 2013, Table 1.1 note); DIN 18101 door sizes (the standard itself was not read).",
+ "rows": [
+  {
+   "id": "guard-opening-uk-adk",
+   "class": "IfcRailing",
+   "applies": "count.maxgap",
+   "value": { "sphere": 0.100 },
+   "meaning": "a guard's clear gap between repeated pieces must not let a 100 mm sphere through (clear gap < 0.100 m)",
+   "scope": "England; a building that may be used by children under five (the paragraphs' own condition)",
+   "source": {
+    "standard": "The Building Regulations 2010, Approved Document K: Protection from falling, collision and impact, 2013 edition (England)",
+    "clause": "paragraph 1.39 a (guarding of stairs) and paragraph 3.3 a (protection from falling)",
+    "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf",
+    "quote": "Prevent children being held fast by the guarding: ensure that a 100mm sphere cannot pass through any openings in the guarding.",
+    "read": "2026-12-14, the PDF from the gov.uk statutory guidance page"
+   }
+  },
+  {
+   "id": "guard-opening-ibc",
+   "class": "IfcRailing",
+   "applies": "count.maxgap",
+   "value": { "sphere": 0.102 },
+   "meaning": "a required guard's openings must not pass a 4 inch (102 mm) sphere (clear gap < 0.102 m)",
+   "scope": "jurisdictions adopting the International Building Code; from the walking surface to the required guard height",
+   "source": {
+    "standard": "International Building Code 2024 (ICC)",
+    "clause": "1015.4 Opening limitations",
+    "url": "https://www.iccsafe.org/wp-content/uploads/IBC-Egress-2024.pdf",
+    "quote": "Required guards shall not have openings that allow passage of a sphere 4 inches (102 mm) in diameter from the walking surface to the required guard height.",
+    "read": "2026-12-14, the section as printed (2024 IBC text) in ICC's '2024 Group A Proposed Changes to the I-Codes, IBC - Egress'"
+   }
+  }
+ ]
+}

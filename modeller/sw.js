@@ -207,6 +207,8 @@ const PRECACHE_ASSETS = [
   'designer_param.js',
   '../viewer/bom_engine/bom_strategies.js',
   'family_flex.js',
+  'family_ladder.js',
+  'family_conventions.json',
   'designer_palette.js',   // §PALETTE (SPEC_DESIGNER_PARITY.md §5): the palette panel + store (lazy: Palette / Wall click)
   'schedule_panel.js',
   'section_plane.js',

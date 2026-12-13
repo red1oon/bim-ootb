@@ -240,9 +240,11 @@
   function resolve(o, ops) {
     var I = index(ops); if ((!I.size && !I.typed && !I.topBound) || !o) return o;
     if (o.op_type === 'GEOM_INSERT') {   // §FAMILY: the fold reads parameters.flex = {w, h} (bonsai_library.js foldInsert)
-      var fam = (I.by.has(String(o.id)) || I.of.has(String(o.id))) ? familyOf(o.id, ops) : null; if (!fam) return o;
+      var fam = (I.by.has(String(o.id)) || I.of.has(String(o.id))) ? familyOf(o.id, ops) : null, rl = (I.by.has(String(o.id)) || I.of.has(String(o.id))) ? ruleFor(o.id, ops) : null; if (!fam && !rl) return o;
+      fam = fam || {};
       var IP = clone(par(o)); IP.flex = { w: fam.w ? fam.w.value : null, h: fam.h ? fam.h.value : null };
-      IP._pk = fnv(JSON.stringify([IP.flex.w, IP.flex.h]));
+      if (rl) IP.flex.rule = rl;   // §2.2: the switched SPAN band / count strategy (the fold re-derives the plan with it)
+      IP._pk = fnv(JSON.stringify(rl ? [IP.flex.w, IP.flex.h, rl] : [IP.flex.w, IP.flex.h]));
       return Object.assign({}, o, { parameters: IP });
     }
     if (o.op_type === 'GEOM_CUT' && (I.size || I.typed)) {   // §FAMILY (+ §0.2: a door sized by its TYPE — W-FAMILY-TYPE T3 found the hole stayed when only a type row sized it): an opening tied to a flexed filling follows it (the same map, world box); _pk re-keys its host
@@ -426,12 +428,92 @@
   }
 
   // §FAMILY: the plan of an insert's registered real mesh (family_flex.js, memoised per mesh hash) | {reason, why}
-  function familyPlanOf(o) {
+  function familyPlanOf(o, ops, raw) {
     var P = par(o), B = typeof window !== 'undefined' ? window.Bonsai : null;
     if (!P.realGeomHash || P.anchorOnly) return refuse('target-crafted', '#' + o.id + ' has no real mesh of its own to take parameters from (swap its type instead)');
     var e = B && B.library && B.library.realGeometryEntry ? B.library.realGeometryEntry(P.realGeomHash) : null;
     if (!e) return refuse('target-crafted', '#' + o.id + ': its real mesh is not loaded on this page');
-    return { ok: true, plan: FF().planFor(P.realGeomHash, e.v, e.f), hash: P.realGeomHash };
+    var plan = FF().planFor(P.realGeomHash, e.v, e.f), rule = raw ? null : ruleFor(o.id, ops || liveOps());
+    if (rule) { var wr = FF().withRule(plan, rule); if (wr.error) return refuse(wr.error, wr.why); plan = wr; }
+    return { ok: true, plan: plan, hash: P.realGeomHash, rule: rule };
+  }
+  // ── §2.2 THE YELLOW LADDER's switches (SPEC_PARAMETRIC_FAMILY.md §2.2 — Witness: W-FAMILY-YELLOW): which band holds the SPAN, which strategy counts a run ──
+  //   rows: GEOM_TYPE_OVERRIDE {parent: typeKey, path: 'rule.w.band' | 'rule.w.count' | 'rule.h.…', value} on a typed component (every element of the type
+  //   follows), GEOM_PARAM {parent: fid, path, value} on an untyped one; value null = back to the default. Precedence §0.2's (type < override < instance).
+  var RULE_PATHS = ['rule.w.band', 'rule.w.count', 'rule.h.band', 'rule.h.count'], COUNT_MODES = { pitch: 1, fixed: 1, maxgap: 1 };
+  function chosenOf(fid, ops) {
+    var I = index(ops), out = {}, key = I.of.get(String(fid));
+    if (key != null && I.defs.has(key)) { var T = typeEffective(key, ops); if (T && T.kind === 'component') RULE_PATHS.forEach(function (p) { var v = getPath(T.params, p); if (v != null) out[p] = v; }); }
+    (I.by.get(String(fid)) || []).forEach(function (r) { if (RULE_PATHS.indexOf(r.path) < 0) return; if (r.value == null) delete out[r.path]; else out[r.path] = r.value; });
+    return out;
+  }
+  var _conv = null;   // the loaded conventions (family_conventions.json through FamilyLadder.loadConventions), null until the ladder is loaded
+  function ruleFor(fid, ops) {
+    var ch = chosenOf(fid, ops); if (!Object.keys(ch).length) return null;
+    var o = rowOf(fid, ops), cls = o ? par(o).ifc_class : null, FLd = typeof window !== 'undefined' ? window.FamilyLadder : (function () { try { return require('./family_ladder.js'); } catch (e) { return null; } })();
+    if (FLd) return FLd.ruleOf(ch, null, _conv, cls);
+    var out = {}; Object.keys(ch).forEach(function (p) { var k = p.split('.'); out[k[1]] = out[k[1]] || {}; out[k[1]][k[2]] = ch[p]; }); return out;   // before the ladder loads (a fold): band / count only
+  }
+  // the ladder's lazy parts (browser): family_ladder.js, the 2D register dxf2prep.js (Defaults), family_conventions.json
+  var _ladP = null;
+  function ladderLib() {
+    if (typeof window === 'undefined') { _conv = _conv || require('./family_ladder.js').loadConventions(require('./family_conventions.json')); return Promise.resolve(require('./family_ladder.js')); }
+    if (window.FamilyLadder && _conv) return Promise.resolve(window.FamilyLadder);
+    if (_ladP) return _ladP;
+    var base = (document.currentScript && document.currentScript.src) || location.href;
+    var tag = function (have, src) { return have ? Promise.resolve() : new Promise(function (res, rej) { var s = document.createElement('script'); s.src = new URL(src, base).href; s.onload = res; s.onerror = function () { rej(new Error('load failed ' + src)); }; document.head.appendChild(s); }); };
+    _ladP = tag(window.Dxf2Prep, 'dxf2prep.js').then(function () { return tag(window.FamilyLadder, 'family_ladder.js'); })
+      .then(function () { return fetch(new URL('family_conventions.json', base).href).then(function (r) { return r.json(); }); })
+      .then(function (j) { _conv = window.FamilyLadder.loadConventions(j); _conv.refused.forEach(function (x) { console.log('§FAMILY-CONVENTION refused row=' + x.id + ' why=' + x.why); });
+        console.log('§FAMILY-CONVENTION loaded rows=' + _conv.rows.length + ' refused=' + _conv.refused.length); return window.FamilyLadder; })
+      .catch(function (e) { _ladP = null; throw e; });
+    return _ladP;
+  }
+  // the page's siblings of an insert: other inserts of the opened model of the same design (class + the name's text before ':'), another mesh
+  function siblingsOf(fid, ops, nameOf) {
+    var o = rowOf(fid, ops); if (!o || !nameOf) return [];
+    var P = par(o), me = nameOf(fid); if (!me) return [];
+    var FLd = window.FamilyLadder, key = FLd.designKey(P.ifc_class, me), seen = {}, out = []; seen[P.realGeomHash] = 1;
+    ops.forEach(function (x) { if (x.op_type !== 'GEOM_INSERT') return; var X = par(x); if (!X.realGeomHash || seen[X.realGeomHash] || X.ifc_class !== P.ifc_class) return;
+      var nm = nameOf(x.id); if (!nm || FLd.designKey(X.ifc_class, nm) !== key) return; var pl = familyPlanOf(x, ops, true); if (!pl.ok) return; seen[X.realGeomHash] = 1; out.push({ hash: X.realGeomHash, plan: pl.plan }); });
+    return out;
+  }
+  // familyRules(fid, onReady, nameOf) → the ladder of a placed component ({rules, rows, log}) | null while its parts load (onReady fires once they have)
+  var _ladMemo = { ops: null, fid: null, out: null };
+  function familyRules(fid, onReady, nameOf) {
+    var ops = liveOps(), o = rowOf(fid, ops); if (!o || o.op_type !== 'GEOM_INSERT') return null;
+    if (typeof window !== 'undefined' && !(window.FamilyLadder && _conv)) { ladderLib().then(function () { if (onReady) onReady(); }, function (e) { console.warn('§FAMILY-RULE load fail ' + (e && e.message)); }); return null; }
+    if (_ladMemo.ops === ops && _ladMemo.fid === fid) return _ladMemo.out;
+    var pl = familyPlanOf(o, ops); if (!pl.ok) return null;
+    var P = par(o), L = window.FamilyLadder.ladder(pl.plan, { cls: P.ifc_class, hash: P.realGeomHash, siblings: siblingsOf(fid, ops, nameOf), conventions: _conv, chosen: chosenOf(fid, ops) });
+    L.log.forEach(function (l) { console.log(l.replace('§FAMILY-RULE hash=', '§FAMILY-RULE fid=' + fid + ' hash=')); });
+    _ladMemo = { ops: ops, fid: fid, out: L }; return L;
+  }
+  // commitRule(fid, path, value, ui): ONE row (type override on a typed component, else GEOM_PARAM) — checked: a band must be a candidate of the axis,
+  // maxgap needs a convention row for the class, the part's current size must still pass with the new rule
+  async function commitRule(fid, path, value, ui) {
+    ui = ui || {};
+    var B = window.Bonsai, ops = liveOps(), o = rowOf(fid, ops), no = function (r, w) { console.log('§PARAM-REFUSE reason=' + r + ' fid=' + fid + ' path=' + path + ' value=' + JSON.stringify(value) + ' why=' + w + ' (nothing committed)'); if (ui.setStat) ui.setStat('⛔ ' + w); if (ui.toast) ui.toast('⛔ ' + w, 'error'); return { ok: false, reason: r, why: w }; };
+    if (!o || o.op_type !== 'GEOM_INSERT' || RULE_PATHS.indexOf(path) < 0) return no('path-not-editable', path + ' is not a resize rule of #' + fid);
+    await ladderLib();
+    var cur = chosenOf(fid, ops), next = Object.assign({}, cur); if (value == null) delete next[path]; else next[path] = value;
+    if (JSON.stringify(cur[path]) === JSON.stringify(value)) return no('rule-unchanged', path + ' is already ' + JSON.stringify(value));
+    if (/count$/.test(path) && value != null && !COUNT_MODES[value]) return no('rule-not-a-candidate', 'a count is kept by pitch, fixed or maxgap');
+    var cls = par(o).ifc_class, rule = window.FamilyLadder.ruleOf(next, null, _conv, cls);
+    if (/count$/.test(path) && value === 'maxgap' && !window.FamilyLadder.conventionFor(_conv, cls, 'count.maxgap')) return no('rule-no-convention', 'no cited convention gives a max gap for ' + cls);
+    var raw = familyPlanOf(o, ops, true); if (!raw.ok) return no(raw.reason, raw.why);
+    var wr = rule ? FF().withRule(raw.plan, rule) : raw.plan; if (wr.error) return no(wr.error, wr.why);
+    var fam = familyOf(fid, ops) || {};
+    for (var r in fam) { var bad = FF().check(wr, r, fam[r].value); if (bad) return no(bad.reason, 'with this rule ' + bad.why); }
+    var I = index(ops), key = I.of.get(String(fid)), T = key != null && I.defs.has(key) ? typeEffective(key, ops) : null, row;
+    if (T && T.kind === 'component') row = { op_type: 'GEOM_TYPE_OVERRIDE', parameters: { parent: +key || key, path: path, value: value } };
+    else row = { op_type: 'GEOM_PARAM', parameters: { parent: fid, path: path, value: value } };
+    var t0 = performance.now(), res = await B.oplog.commit(row, {});
+    console.log('§FAMILY-RULE-SWITCH row=' + res.id + ' ' + row.op_type + ' ' + (T ? 'type=#' + key + ' "' + T.name + '" (' + T.n + ' element' + (T.n === 1 ? '' : 's') + ')' : 'fid=' + fid) + ' ' + path + '=' + JSON.stringify(value) + ' ms=' + Math.round(performance.now() - t0) + ' verify=' + res.verify);
+    if (FF().bomOf) { var sz = {}; Object.keys(fam).forEach(function (r) { sz[r] = fam[r].value; }); console.log(FF().bomLine(FF().bomOf(wr, sz), 'fid ' + fid)); }
+    if (ui.syncHistory) ui.syncHistory();
+    if (ui.setStat) ui.setStat('rule ' + path + ' of #' + fid + ' → ' + JSON.stringify(value) + (T ? ' (type "' + T.name + '": every element of it follows)' : '') + ' (one signed row, Ctrl+Z undoes it)');
+    return { ok: true, row: res.id, op_type: row.op_type };
   }
   function boxOfVoid(v) { var a = v.c1, b = v.c2; return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[2], b[2])]; }
   function boxOverlap(a, b, e) { return a[0] < b[1] - e && b[0] < a[1] - e && a[2] < b[3] - e && b[2] < a[3] - e && a[4] < b[5] - e && b[4] < a[5] - e; }
@@ -623,11 +705,12 @@
     if (!name) return no('no-type-name', 'name the new type: new=Wide door');
     var taken = false; I.defs.forEach(function (d, k) { var Tk = typeEffective(k, ops); if (Tk && String(Tk.name).toLowerCase() === name.toLowerCase()) taken = true; });
     if (taken) return no('type-name-taken', 'a type named "' + name + '" already exists in this model');
-    var pl = familyPlanOf(o); if (!pl.ok) return no(pl.reason, pl.why);
+    var pl = familyPlanOf(o, ops, true); if (!pl.ok) return no(pl.reason, pl.why);   // the mesh's own measurement (a switched rule travels as params.rule)
     var P = par(o), key = I.of.get(String(fid)), T = key != null && I.defs.has(key) ? typeEffective(key, ops) : null;
     if (T && T.kind !== 'component') return no('type-param-not-editable', 'the type of #' + fid + ' is not a component type');
     var fam = familyOf(fid, ops) || {}, params = T ? clone(T.params) : { realGeomHash: P.realGeomHash, ifc_class: P.ifc_class }, own = [];
     params.flexMesh = {};
+    var chR = chosenOf(fid, ops); Object.keys(chR).forEach(function (p) { setPath(params, p, chR[p]); });   // §2.2 the rule travels with the size
     FAMILY_PATHS.forEach(function (p) { var ax = pl.plan.axes[p]; if (!ax.ok) { delete params[p]; return; }
       params[p] = fam[p] ? fam[p].value : ax.ext; /* the mesh's own size exactly: a rounded copy moves vertices ~1e-8 (another hash) */ params.flexMesh[p] = { k: ax.k, ext: ax.ext, s: ax.s - ax.mn }; if (fam[p] && fam[p].from === 'override') own.push(p); });
     var cls = T ? T.cls : String(P.ifc_class || 'IfcBuildingElementProxy') + 'Type', first = await B.nextOpId();
@@ -745,13 +828,13 @@
     TAG: TAG, WHITELIST: WHITELIST, ALIAS: ALIAS, LABEL: LABEL, POSITIVE: POSITIVE, JUSTIFY: JUSTIFY,
     par: par, getPath: getPath, setPath: setPath, index: index, liveOps: liveOps, rowOf: rowOf, overridesOf: overridesOf,
     effective: effective, effectiveOf: effectiveOf, thinAxis: thinAxis, resolve: resolve, resolveAll: resolveAll, rows: rows, parseTyped: parseTyped,
-    check: check, commit: commit, commitTyped: commitTyped, familyOf: familyOf, familyVoid: familyVoid, paramTouch: paramTouch, checkFamily: checkFamily, FAMILY_PATHS: FAMILY_PATHS, duplicateType: duplicateType, checkTypeFamily: checkTypeFamily, hostsOfFillings: hostsOfFillings,
+    check: check, commit: commit, commitTyped: commitTyped, familyOf: familyOf, familyVoid: familyVoid, paramTouch: paramTouch, checkFamily: checkFamily, FAMILY_PATHS: FAMILY_PATHS, RULE_PATHS: RULE_PATHS, chosenOf: chosenOf, ruleFor: ruleFor, familyRules: familyRules, commitRule: commitRule, ladderLib: ladderLib, duplicateType: duplicateType, checkTypeFamily: checkTypeFamily, hostsOfFillings: hostsOfFillings,
     TYPE_OPS: TYPE_OPS, TYPE_CLS: TYPE_CLS, INHERIT: INHERIT, TYPE_EDIT: TYPE_EDIT, typeEffective: typeEffective, typeOf: typeOf, typesFor: typesFor, touchOf: touchOf,
     parseTypeTyped: parseTypeTyped, checkType: checkType, commitType: commitType, commitTypeTyped: commitTypeTyped, checkRetype: checkRetype, retype: retype,
     newTypeRow: newTypeRow, parseLayers: parseLayers, sumLayers: sumLayers
   };
   if (typeof window !== 'undefined' && window.Bonsai) {
-    window.Bonsai.params = { effective: effective, rows: rows, index: index, editable: function (fid) { var o = rowOf(fid, liveOps()); return !!(o && (WHITELIST[o.op_type] || (o.op_type === 'GEOM_INSERT' && rows(fid)))); } };
+    window.Bonsai.params = { effective: effective, rows: rows, index: index, familyRules: familyRules, commitRule: commitRule, editable: function (fid) { var o = rowOf(fid, liveOps()); return !!(o && (WHITELIST[o.op_type] || (o.op_type === 'GEOM_INSERT' && rows(fid)))); } };
     // §TYPE (spec §4): the types' own index — key → instances, fid → key — one source per question (rides ask Bonsai.relations, types ask this)
     window.Bonsai.types = { index: function (ops) { var I = index(ops || liveOps()); return { defs: I.defs, of: I.of, inst: I.inst }; },
       instancesOf: function (key, ops) { return (index(ops || liveOps()).inst.get(String(key)) || []).slice(); }, typeOf: typeOf, effective: typeEffective, list: typesFor };
