@@ -285,3 +285,27 @@ Ctrl+V + a click, export):
 - **P5** export IFC: the railing's IfcRailing body (IfcTriangulatedFaceSet) holds the folded mesh's vertex count (n' pieces).
 - **PAR** incremental scene = a cold replay after each committing step.
 - cost: `§FAMILY commit ms=`, `§FAMILY-ANALYSE` ms for the railing.
+
+### §1 RESULT 2026-12-13 — the COUNT rule BUILT (bim-ootb `feat/family-count`)
+**What was built:** `modeller/family_flex.js` — `piecesOf` (connected pieces, welded 1e-4), runs per axis (exact copies, one line, one pitch, ≥ 3,
+bounded by the rest), the §0 plan judged on the rest only, `countOf` (n' = ⌊span'/P⌋ + 1), `check` adds `family-count-too-small`, `flex(…, indices)`
+lays the run again from its first piece and returns its own `indices` when the topology changes. `bonsai_library.foldInsert` takes those indices
+(`§FAMILY-COUNT fold fid= w n N→N' pitch= verts=`); `designer_param` puts the run on the row's `mesh.count` and on `§FAMILY commit … count=N→N'@P`
+and the status line. Placeable: Copy / Paste of the model's own railing (nothing new built; the pasted copy carries its row and takes `w=`).
+**Measured on the way:** the Duplex guard rail is a stair rail (2 runs, one sloped) — refused, named (C7); the spike's railing is Clinic's level guard
+rail. Census: Duplex 835 meshes, 6 with runs, 0 accepted plans changed; Clinic 9,230 meshes, 43 with runs (w: 1 accepted / 41 refused; h: 1 accepted),
+exactly one accepted plan changed (the level guard rail). W-FAMILY-FLEX node unchanged (30 / 0).
+**W-FAMILY-COUNT node** (`modeller/tests/witness_family_count.js`): **main's family_flex.js (`FF_PATH`): 4 PASS / 6 FAIL** (the run split at one
+widened gap, 13 → 7 + 6 off-pitch; shrinking refused `family-too-small`; no count on h) → **branch: 13 PASS / 0 FAIL** — Clinic rail w + 0.5:
+13 → 17 balusters, every one the source's shape, steps 0.1200, start gap 0.0541 kept, end gap 0.1101 → 0.1301; w − 0.3: 13 → 10; w = ext: byte-identical;
+the least size 0.304 m accepted with 2, 0.254 refused naming it; both Duplex stair rails refused `family-oblique-band` (48 of 96 crossing faces sloped);
+class-blind on h: a Clinic switchboard's 4 stacked panels → 5 at 0.5588.
+**W-FAMILY-COUNT page** (`modeller/tests/witness_family_count_page.js`, real Open Clinic): **main: 8 PASS / 4 FAIL** (P1 the run reads 7 after w + 0.5,
+P3 refused `family-too-small`, P4 the copies 7) → **branch: 13 PASS / 0 FAIL** — railing #1922 w 1.624 → 2.124 = ONE GEOM_PARAM, 17 balusters at 0.12,
+`§FAMILY commit … count=13→17@0.12 ms=37 touched=1`; Ctrl+Z byte-identical (1440 vertices back), Ctrl+Y; w=0.2 refused `family-count-too-small` 0 rows;
+Ctrl+C / Ctrl+V + a click = one gesture (the copy + its row, 17 pieces), w=1.864 on the copy → 15, the source untouched; export: the IfcRailing body
+holds the counted mesh's 1,800 points (16 MB file, 3.7 s); PAR 0 of 1,950 fids differ at every step.
+**Re-run set (this branch, one browser witness at a time):** W-FAMILY-FLEX page 24 / 0 · W-FAMILY-TYPE 26 / 0 · W-FOLD-INCR-PARITY 115 / 0 ·
+W-CLIPBOARD (node) 6 / 0 · W-RELOAD-FOLD 6 / 0 · W-BOOT-WEIGHT 22 / 0. `gen_manifest --check` exit 0; eslint 0 on the touched files.
+**Not built (said, not hidden):** a stair rail that grows along its slope (⛔ above); runs on two axes at once (a grid of pieces: the w run wins, the
+other axis maps rigidly); "fixed number, pitch stretched" (the owner's later switch); railing types (component types are doors / windows today).
