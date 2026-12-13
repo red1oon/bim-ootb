@@ -509,6 +509,10 @@
       ' incremental=' + !!(r && r.incremental) + ' openings=' + c.cuts + ' fillings=' + c.fillings);
     if (c.family) console.log('§FAMILY commit row=' + r.id + ' fid=' + fid + ' ' + c.path + '=' + fmt(c.value) + ' (was ' + fmt(c.cur) + ', mesh ext ' + fmt(c.mesh.ext) + ' k=' + c.mesh.k + ' s=' + fmt(c.mesh.s) + ') ms=' + Math.round(ms) + ' touched=' + touched + ' openings=' + c.cuts +
       (c.counts && c.counts.length ? ' count=' + c.counts.map(function (x) { return x.n0 + '→' + x.n + '@' + fmt(x.P); }).join(',') : ''));
+    if (c.family && FF().bomOf) {   // §2.0 (SPEC_PARAMETRIC_FAMILY.md §2.0): the part as a BOM at its new size (derived from the rows, nothing stored)
+      var lo = liveOps(), pl = familyPlanOf(rowOf(fid, lo) || { parameters: {} }), fam = familyOf(fid, lo) || {};
+      if (pl.ok) console.log(FF().bomLine(FF().bomOf(pl.plan, { w: fam.w ? fam.w.value : null, h: fam.h ? fam.h.value : null }), 'fid ' + fid));
+    }
     if (ui.syncHistory) ui.syncHistory();
     if (ui.setStat) ui.setStat((LABEL[c.path] || c.path) + ' of #' + fid + ': ' + fmt(c.cur) + ' → ' + fmt(c.value) + (c.counts && c.counts.length ? ', repeated pieces ' + c.counts.map(function (x) { return x.n0 + ' → ' + x.n; }).join(', ') + ' at the same pitch' : '') + ' (one signed row, Ctrl+Z undoes it)');
     return Object.assign({ ok: true, row: r.id, ms: ms, touched: touched }, c);
