@@ -177,3 +177,13 @@ refines on a toggle: the banned silent box fallback"*), an empty model:
   component → no mesh drawn and `§INSERT-NO-MESH n=1` (never a box).
 - **N4** no `#b-lod` control.
 Re-run: W-E2E-INSERT, W-BONSAI-INSERT, W-E2E-INSERT-OPENING.
+**§9 RESULT 2026-12-14 (bim-ootb `fix/yl-insert-no-box`):** `bonsai_library.js` `meshArrays` refuses instead of boxing; `foldInsert` draws a catalog component's
+real mesh whatever its row's `lod` says (the ARC raw-bbox path, a MEASURED box of an opened element with no catalog hash, is not touched); `lodFor` / `setLod`
+answer '300' / nothing (read API of older callers); `bonsai_kernel.js` `_needCatalogMeshes` loads the mesh store before a fold that holds a catalog insert and
+logs `§INSERT-NO-MESH n=`; `modeller.html` Insert waits for the mesh (prefetched as the panel opens) and refuses `entry-no-real-mesh`, rows carry no `lod`,
+the refine pass and the `#b-lod` toggle are gone; the in-page insert demo (W-BONSAI-INSERT) expects the real mesh at once. Cache v417.
+**W-INSERT-NO-BOX: main 1 / 4 → branch 5 / 0** — N1 Door D1 drawn FIRST with 452 vertices (main: 8, the box), N2 "Hardware" (no mesh, listed by the panel's
+search) refused, 0 rows (main: placed as a box), N3 an old `lod:'200'` row → 452 vertices (main 8) and the no-mesh one counted `§INSERT-NO-MESH n=1`, nothing
+drawn (main: a box), N4 no `#b-lod` (main: shown). **Re-run:** W-E2E-INSERT 6 / 1 on BOTH builds (I5 VISIBLE: the framebuffer checksum does not change,
+pre-existing) · W-E2E-INSERT-OPENING 7 / 0 both · W-BONSAI-INSERT FAIL on BOTH (`timeout waiting for __insertDone`: the in-page demo never reports, a
+pre-existing harness red; its expectation was updated to the real mesh). Logs: `~/.cache/author_feas/designer/yellow/logs/D*`.
