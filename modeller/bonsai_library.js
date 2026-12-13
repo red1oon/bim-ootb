@@ -131,7 +131,6 @@
   }
 
   const Library = {
-    _lod: {},                                   // featureId -> render-LOD override ('200'|'300')
     ready() { return ready; },                  // resolves when the BOM catalog JSON has loaded
     catalog() { return ALL().map(c => ({ hash: c.hash, name: c.name, ifc_class: c.ifc_class, category: c.category, group: c.group, bbox: c.bbox, fc: c.fc, boxOnly: c.boxOnly })); },
     get(hash) { return ALL().find(c => c.hash === hash) || null; },
@@ -338,13 +337,15 @@
       return out;
     },
 
-    setLod(featureId, lod) { this._lod[featureId] = String(lod); return this; },
-    lodFor(featureId, fallback) { return this._lod[featureId] || fallback || '200'; },
 
     // ── LAZY real-mesh store (component_library.db geometry, extracted per curated product as `gh`). The
     // geometries JSON is fetched ON DEMAND — only when a real mesh is first needed (an insert), never at boot
     // (the box-proxy catalog already loaded). The SAME wiring scales to the full 220MB db via httpvfs later.
     _geom: null, _geomP: null,
+    // §9 NO LOD-200 BOX (SPEC_PALETTE_LIBRARY.md §9): the 200 state is retired — a catalog insert draws its real mesh (foldInsert), whatever its row's
+    // `lod` says. These two stay as the read API of older callers (walk fittings, the outliner badge): every catalog insert is LOD 300 now.
+    lodFor() { return '300'; },
+    setLod() { return this; },
     hasMesh(hash) { const c = this.get(hash); return !!(c && ((c.gh && this._geom && this._geom[c.gh]) || (c.v && c.f))); },
     ensureMesh(hash) {                          // resolves once the real mesh for `hash` is available (or null)
       const c = this.get(hash);
@@ -412,10 +413,11 @@
       return (g && g.layers) || null;
     },
 
-    meshArrays(hash) {                          // LOD-300: real extracted mesh if loaded, else box proxy (dims-only)
+    // §9 NO LOD-200 BOX (prompts/SPEC_PALETTE_LIBRARY.md §9 — Witness: W-INSERT-NO-BOX): a component's real extracted mesh, or REFUSED — never a box
+    meshArrays(hash) {
       const c = this.get(hash); if (!c) throw new Error('no component ' + hash);
       const g = (c.gh && this._geom && this._geom[c.gh]) ? this._geom[c.gh] : (c.v && c.f ? c : null);
-      if (!g) return boxArrays(c.bbox);
+      if (!g) { this._noMesh = (this._noMesh || 0) + 1; throw new Error('§LOD400-REFUSE entry-no-real-mesh component ' + hash + ' (' + (c.name || c.id || '?') + ') has no real mesh — refused, never a box'); }
       const positions = new Float32Array(b64ToBuf(g.v)), indices = new Uint32Array(b64ToBuf(g.f));
       return { positions, indices, bbox: bboxOf(positions) };   // real mesh carries its OWN bbox for correct seating
     },
@@ -456,12 +458,11 @@
       // reopened Duplex drew all 102 walked fixtures as boxes. Refuse instead: the throw is caught per op by the fold (logged
       // 'insert fold fail', not rendered) — the existing hard-fail convention. The mesh is registered on open once the geo arrives.
       if (P.realGeomHash && !realMesh && !P.anchorOnly) throw new Error('§LOD400-REFUSE realGeomHash ' + P.realGeomHash + ' not registered — refused, never a box');
-      const lod = this.lodFor(op.id, P.lod);
       let base = realMesh
         ? { positions: realMesh.v instanceof Float32Array ? realMesh.v : new Float32Array(b64ToBuf(realMesh.v)),
             indices: realMesh.f instanceof Uint32Array ? realMesh.f : new Uint32Array(b64ToBuf(realMesh.f)),
             bbox: realMesh.bbox }
-        : (c && lod === '300') ? this.meshArrays(P.hash) : boxArrays(c ? c.bbox : rawBox);
+        : c ? this.meshArrays(P.hash) : boxArrays(rawBox);   // §9: a catalog component draws its real mesh whatever lod its row says ('200' rows of old logs included); rawBox = an ARC element's MEASURED box (no catalog hash)
       // §FAMILY (prompts/SPEC_PARAMETRIC_FAMILY.md §0.1 — Witness: W-FAMILY-FLEX): a resolved parameters.flex = {w, h} (designer_param.js resolve)
       // flexes the LOCAL real mesh by its stretch planes (family_flex.js, the one owner of the rule) BEFORE placement: w grows about the centre and h
       // from the base, so the bbox centre and zmin the seat / yaw / moves below read are unchanged. Never drawn unflexed: a refusal throws (per op).

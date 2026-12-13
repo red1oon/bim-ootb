@@ -2,8 +2,8 @@
 // CLAIM: a REAL library component can be ASSEMBLED into the model (not drawn) as ONE signed GEOM_INSERT op-row,
 // rendered at a chosen LOD, landing in the Outliner. Driving the REAL UI handlers (Insert button → pick a Door in
 // the component panel → simulated ground pointerdown to place → LOD button), the placed component commits as a
-// signed GEOM_INSERT (LOD-200 = a 12-tri bbox box proxy), the chain verifies + is signed, the Outliner shows a
-// Components category, and the LOD button refines the SAME signed row to LOD-300 (the real extracted 52-tri mesh)
+// signed GEOM_INSERT drawn with its REAL extracted mesh at once (§9 SPEC_PALETTE_LIBRARY: the LOD-200 box is retired), the chain verifies + is
+// signed, the Outliner shows a Components category, and a re-fold of the SAME signed row keeps the real 52-tri mesh
 // with the chain TIP + row COUNT unchanged ("same row refined"). Scrub replays deterministically; tamper is caught.
 const http = require('http'), fs = require('fs'), path = require('path');
 const VIEWER = path.join('/tmp/wt-bonsai', 'viewer');
@@ -52,7 +52,7 @@ const server = http.createServer((q, r) => {
 
   const assembled = x.inserting === true && x.pickedComponent === true && x.insertOps === 1;
   const oneSigned = x.signed === 1 && x.verify === true;
-  const lod200Box = x.lod200Tris === 12;                                  // bbox box proxy
+  const lod200Box = x.lod200Tris === x.componentFc && x.componentFc > 12; // §9 (SPEC_PALETTE_LIBRARY.md §9): the real mesh at once, never the 12-tri box proxy
   const lod300Mesh = x.lod300Tris === x.componentFc && x.componentFc > 12; // real extracted mesh (52 for Door)
   const sameRowRefined = x.lenBefore === 1 && x.lenAfter === 1 && x.tipUnchanged === true; // LOD = render override, row immutable
   const inOutliner = x.componentsCategory === true && /Door/.test(x.componentRow || '');

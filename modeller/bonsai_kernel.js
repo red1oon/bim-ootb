@@ -88,7 +88,16 @@
     // §LEVEL (SPEC_LEVELS_JOINS.md §1.3): a level edit can change a top-bound wall's height — an effective parameter, designer_param.js owns it
     _needsParams(ops) { return !window.DesignerParam && (ops || []).some(o => o && (o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE' || o.op_type === 'GEOM_LEVEL_SET')); },
     // the first-use loads a fold / query needs before it builds the worker batch (wall / slab / roof footprints, effective parameters)
-    async _needLibs(ops) { if (this._needsParams(ops)) await this.paramLib(); if (this._needsWallGeom(ops)) await this.wallGeom(); },
+    async _needLibs(ops) { if (this._needsParams(ops)) await this.paramLib(); if (this._needsWallGeom(ops)) await this.wallGeom(); await this._needCatalogMeshes(ops); },
+    // §9 NO LOD-200 BOX (prompts/SPEC_PALETTE_LIBRARY.md §9 — Witness: W-INSERT-NO-BOX): a catalog insert draws its real mesh at once, so the catalog's mesh
+    // store is loaded BEFORE a fold that holds one (it used to fold a box and refine later); a component with no mesh is refused per op by meshArrays
+    async _needCatalogMeshes(ops) {
+      const L = window.Bonsai && window.Bonsai.library; if (!L || !L.ensureMesh) return;
+      const h = (ops || []).find(o => o && o.op_type === 'GEOM_INSERT' && o.parameters && o.parameters.hash != null && !o.parameters.realGeomHash && (L.get(o.parameters.hash) || {}).gh);
+      if (h) { try { await L.ensureMesh(h.parameters.hash); } catch (e) { console.warn(TAG + ' §INSERT-MESH load fail ' + (e && e.message)); } }
+      const no = (ops || []).filter(o => o && o.op_type === 'GEOM_INSERT' && o.parameters && o.parameters.hash != null && !o.parameters.realGeomHash && L.get(o.parameters.hash) && !L.hasMesh(o.parameters.hash));
+      if (no.length) console.log('§INSERT-NO-MESH n=' + no.length + ' first=#' + no[0].id + ' hash=' + no[0].parameters.hash + ' — refused at fold, never a box');
+    },
     // the worker copy of a GEOM_WALL row: its parameters + the footprint wall_geom.js resolves (P._fp). §SLAB/§ROOF: a GEOM_SLAB gets its ring and
     // z-range, a GEOM_ROOF its planar faces, from roof_geom.js (SPEC_DESIGNER_PARITY.md §2). Every other row passes as it is.
     _resolveWall(o) {

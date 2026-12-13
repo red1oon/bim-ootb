@@ -235,7 +235,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=4ab16113" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=6a13bd1f" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=45d72d5c" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -323,7 +323,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../viewer/lib/room_walker.js?v=ec1b5507" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
 <script src="str_walker_outliner.js?v=b09a93ee" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
-<script src="bonsai_library.js?v=bd204db9" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
+<script src="bonsai_library.js?v=01a19fbb" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
      identity) over the one signed op-log; surfaces stay separate, only context crosses. Opt-in toggle. -->
 <script src="../viewer/connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
@@ -4398,8 +4398,7 @@ function isSolid(id) { const o = window.Bonsai.oplog._geomOps().find(o => o.id =
 function lodTargetId() { return (selectedId != null && isInsert(selectedId)) ? selectedId : lastInsertId; }
 function paintLod() {
   const id = lodTargetId();
-  const lod = id != null ? window.Bonsai.library.lodFor(id, '200') : '200';
-  bLod.querySelector('span').textContent = 'LOD ' + lod; bLod.classList.toggle('on', lod === '300');
+  if (id == null || !bLod) return;   // §9: retired (the control stays hidden)
 }
 function clearGhost() { if (ghostMesh) { scene.remove(ghostMesh); ghostMesh.geometry.dispose(); ghostMesh.material.dispose(); ghostMesh = null; } ghostXY = null; _asmGhost = null; }
 // After a drop, DISARM the pending pick so the ghost stops sticking to the pointer (user: "shake off once Insert
@@ -4601,7 +4600,7 @@ async function placeAssembly(x, y) {
   const gres = await O.commitSeedGroup(asmOps, 'asm-' + insertHash + '-' + O.length);
   const placed = gres.ids.map((id, i) => ({ id: id, hash: leaves[i].hash }));
   console.log('§MODELLER assembly-drop-group gid=asm-' + insertHash + ' leaves=' + placed.length + ' (1 signed group)');
-  lastInsertId = placed[placed.length - 1].id; bLod.style.display = ''; bLod.disabled = false; paintLod();
+  lastInsertId = placed[placed.length - 1].id;
   setStat('assembled ' + (asm ? asm.name : insertHash) + ' → ' + placed.length + ' parts placed (signed)'); audioCue('commit'); syncHistory();
   console.log('§MODELLER assembly-drop ' + insertHash + ' parts=' + placed.length);
   try { L.geoSummary(insertHash); } catch (e) { console.warn('§GEO_SUMMARY failed ' + e); }  // runtime self-proof (LAST_MILE §7)
@@ -4633,23 +4632,14 @@ async function placeAssembly(x, y) {
 async function placeComponent(x, y) {
   if (!insertHash) { setStat('pick a component first'); return null; }
   if (window.Bonsai.library.isAssembly(insertHash)) return placeAssembly(x, y);
-  const res = await window.Bonsai.oplog.commit({ op_type: 'GEOM_INSERT', parameters: { hash: insertHash, placement: { x, y, z: insElev, rot: insRot }, lod: '200' } });
-  lastInsertId = res.id; bLod.style.display = ''; bLod.disabled = false; paintLod();
+  // §9 NO LOD-200 BOX (prompts/SPEC_PALETTE_LIBRARY.md §9 — Witness: W-INSERT-NO-BOX): the real mesh first; a component without one is refused, nothing written
+  { const L = window.Bonsai.library; try { await L.ensureMesh(insertHash); } catch (e) { /* hasMesh below decides */ }
+    if (!L.hasMesh(insertHash)) { const c0 = L.get(insertHash); console.log('§INSERT-REFUSE reason=entry-no-real-mesh hash=' + insertHash + ' (' + ((c0 && (c0.name || c0.id)) || '?') + ') — the component has no real mesh, never a box (nothing committed)');
+      setStat('⛔ ' + ((c0 && c0.name) || insertHash) + ' has no real mesh: not inserted (never a box)'); toast('⛔ ' + ((c0 && c0.name) || insertHash) + ' has no real mesh', 'error'); return null; } }
+  const res = await window.Bonsai.oplog.commit({ op_type: 'GEOM_INSERT', parameters: { hash: insertHash, placement: { x, y, z: insElev, rot: insRot } } });
+  lastInsertId = res.id;
   setStat('inserted ' + window.Bonsai.library.get(insertHash).ifc_class + ' #' + res.id + ' @' + insRot + '°' + (insElev ? ' elev ' + insElev : '') + '  tris=' + res.triangleCount); audioCue('commit'); syncHistory();
-  // LAST MILE: the box proxy lands instantly (LOD-200); LAZILY fetch the real library mesh (LOD-300/400) and
-  // refine THIS signed row in place — op_hash/chain unchanged, just a richer render override (W-BOM-MESH).
-  const _hash = insertHash, _c = window.Bonsai.library.get(_hash), _id = res.id;   // capture hash (disarmPick nulls insertHash)
-  if (_c && _c.gh) {
-    window.Bonsai.library.ensureMesh(_hash).then(ok => {
-      if (!ok) return;
-      window.Bonsai.library.setLod(_id, '300');
-      window.Bonsai.oplog.scrubTo(window.Bonsai.oplog.length);   // re-fold the chain → real mesh swaps in
-      if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();   // badge reflects the real mesh (LOD 300)
-      if (_id === lastInsertId) paintLod();
-      const t = (window.Bonsai.library.meshArrays(_hash).indices.length / 3) | 0;
-      setStat('refined #' + _id + ' to real library mesh  tris=' + t); console.log('§MODELLER mesh-upgrade #' + _id + ' tris=' + t);
-    }).catch(() => {});
-  }
+  // §9: the real mesh was drawn at once (no box, no refine pass)
   disarmPick();                                                  // detach the ghost from the pointer after the drop
   return res;
 }
@@ -4769,16 +4759,12 @@ function buildInsertPanel() {
   window.Bonsai.library.ready().then(renderCatalog);   // populate once the BOM catalog JSON has loaded
   return p;
 }
-function enterInsert() { inserting = true; buildInsertPanel().style.display = 'block'; renderCatalog(); applyModeCursor(); bInsert.classList.add('on'); bLod.style.display = ''; bLod.disabled = (lastInsertId == null); paintLod(); setStat('insert: pick from the BOM catalog, aim on the grid (R rotates), click to place'); }
+function enterInsert() { inserting = true; buildInsertPanel().style.display = 'block'; renderCatalog();
+  { const L = window.Bonsai.library; L.ready().then(() => { const c = L.catalog().find(x => x.gh); if (c) L.ensureMesh(c.hash); }).catch(() => {}); }   // §9: the real meshes are fetched as the panel opens, so a click places a real mesh at once
+  applyModeCursor(); bInsert.classList.add('on'); setStat('insert: pick from the BOM catalog, aim on the grid (R rotates), click to place'); }
 function exitInsert() { inserting = false; clearGhost(); applyModeCursor(); if (insertPanel) insertPanel.style.display = 'none'; bInsert.classList.remove('on'); setStat('ready'); }
 bInsert.onclick = () => inserting ? exitInsert() : enterInsert();
-bLod.onclick = async () => {
-  const id = lodTargetId(); if (id == null) return;
-  const next = window.Bonsai.library.lodFor(id, '200') === '300' ? '200' : '300';
-  window.Bonsai.library.setLod(id, next);
-  await window.Bonsai.oplog.scrubTo(window.Bonsai.oplog.length);   // re-fold full chain at the new LOD — signed row untouched
-  paintLod(); window.Bonsai.outliner.refresh(); audioCue('tick'); setStat('component #' + id + ' refined to LOD ' + next);
-};
+// §9: the LOD 200 ⇄ 300 toggle (#b-lod) is retired — every catalog insert shows its real mesh
 canvas.addEventListener('pointerdown', async (e) => {
   if (!inserting || e.button !== 0 || e.shiftKey) return;
   const r = canvas.getBoundingClientRect();
@@ -5888,7 +5874,7 @@ window.setDrawnOnlyView = function (on) { return window.DiscWalker.setDrawnOnlyV
 function _renderDrawnMains(disc) {
   var root = _dwRoot(); if (!root) return;
   root.children.slice().forEach(function (o) { if (o.userData && o.userData.dwDrawn === disc) root.remove(o); });
-  var d = window.__dwDrawn && window.__dwDrawn[disc], eq = (d && d.equip && d.equip.placed) || []; if (!d || !(d.known.length + eq.length)) return;   // §8: FP equipment is a vertical tick (bottom to top), never a solid
+  var d = window.__dwDrawn && window.__dwDrawn[disc], eq = (d && d.equip && d.equip.placed) || []; if (!d || !(d.known.length + eq.length)) return;   // §9: FP equipment is a vertical tick (bottom to top), never a solid
   var pos = new Float32Array((d.known.length + eq.length) * 6);
   d.known.forEach(function (p, i) { pos.set([p.x0, p.y0, p.z, p.x1, p.y1, p.z], i * 6); });
   eq.forEach(function (e, i) { pos.set([e.x, e.y, e.anchor, e.x, e.y, e.anchor + 0.01], (d.known.length + i) * 6); });
@@ -7801,12 +7787,12 @@ if (qs.get('insert') === 'demo') {
       canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: rect.left + (v.x + 1) / 2 * rect.width, clientY: rect.top + (1 - v.y) / 2 * rect.height, bubbles: true }));
       for (let i = 0; i < 40 && window.Bonsai.oplog.length === 0; i++) await new Promise(r => setTimeout(r, 50));   // await async commit + first sql.js init
       out.insertOps = window.Bonsai.oplog._geomOps().filter(o => o.op_type === 'GEOM_INSERT').length;
-      out.lod200Tris = g_tris();                                  // box proxy = 12
+      out.lod200Tris = g_tris();                                  // §9 (SPEC_PALETTE_LIBRARY.md §9): the real mesh at once (was the 12-tri box proxy)
       out.signed = window.Bonsai.oplog.db.exec("SELECT COUNT(*) FROM kernel_ops WHERE sig IS NOT NULL")[0].values[0][0];
       const v1 = await window.Bonsai.oplog.verify(); out.verify = v1.ok; out.tipBefore = (v1.tip || '').slice(0, 12); out.lenBefore = window.Bonsai.oplog.length;
       out.componentsCategory = Array.from(document.querySelectorAll('#bonsai-outliner [data-grp]')).some(d => d.getAttribute('data-grp') === 'components');
       out.componentRow = Array.from(document.querySelectorAll('#bonsai-outliner #bo-tree [data-fid]')).map(d => d.textContent.replace(/\s+/g, ' ').trim()).find(r => /Door/.test(r)) || null;
-      await bLod.onclick();                                       // REFINE LOD 200 -> 300 on the SAME row (LOD button)
+      await window.Bonsai.oplog.scrubTo(window.Bonsai.oplog.length);   // §9: a re-fold of the SAME row (the retired LOD button's step) keeps the real mesh
       out.lod300Tris = g_tris();                                  // real mesh = componentFc (52)
       out.lenAfter = window.Bonsai.oplog.length;                  // unchanged = same row refined
       const v2 = await window.Bonsai.oplog.verify(); out.tipAfter = (v2.tip || '').slice(0, 12); out.tipUnchanged = out.tipBefore === out.tipAfter;
