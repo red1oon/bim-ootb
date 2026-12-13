@@ -296,6 +296,49 @@ written to IFC stays the row's (the Body is the joined footprint).
 - **Then build only the missing ones,** each as a signed op on the existing op-log, through the shipped gizmo handles (MODELLER_MASTER
   §VISION-REVIEW R1: generalise, do not add a second handle system). Copy / paste of drawn walls is the Part IV builder's.
 
+### §3 step 0 RESULT + the build, refined 2026-12-13 (read before §3's RESULT)
+**Census — W-EDIT-TOOLS-CENSUS** (`modeller/tests/witness_edit_tools_census.js`; Duplex, a drawn wall, floor and hip roof; move / rotate / scale through the
+gizmo's own commits — `window.__commitMove`, and two test hooks added beside it, `__commitRotate` / `__commitScale`, the ring and cube commits; the
+other four looked for as page controls). One `§EDIT-CENSUS cell` line each; the table:
+| tool | wall | slab (floor) | roof |
+|---|---|---|---|
+| move (gizmo / M) | ✅ GEOM_MOVE, mesh +1 m, export Δ 3.8e-7 m, undo byte-exact | ✅ same (5.8e-7) | ✅ same (5.8e-7) |
+| rotate (ring / T, `#dim-rot`) | ✅ GEOM_ROTATE, box turned about its centre, export Δ 3.8e-7, undo byte-exact | ✅ same (2.8e-7) | ✅ same (2.8e-7) |
+| scale (cubes / S) | ❌ a GEOM_SCALE row that changes NOTHING (mesh unchanged: the worker's GEOM_SCALE is a no-op on a solid), undo fine | ❌ same | ❌ same |
+| mirror | no control (no button, no gizmo handle, no command) | no control | no control |
+| offset | no control | no control | no control |
+| split | no control | no control | no control |
+| trim / extend | no control | no control | no control |
+Logs `~/.cache/author_feas/edit_tools/`: `census_run1.log` (move, scale and the wall's rotate, on main + the two hooks) and `census_final.log` (4 × 2
+floor and roof, so a rotation shows in a box; on this branch the scale cells read "refused"). Found on the way: a census that undoes after a
+REFUSED tool takes the previous gesture with it (run 2 lost its roof that way) — the census now undoes only a step that wrote a row.
+**Built (each a signed op on the existing log, through what is shipped; no second handle system):**
+- **Trim / Extend to corner** — key **J** with two straight drawn walls selected (shift-click) writes ONE `GEOM_JOIN {a, b}`: §2's join derivation
+  (`deriveJoins(list, explicit)`) joins, at that row, their ends nearest the crossing of their axes as an L — each wall is extended or trimmed to the
+  corner, the joined pair stays joined when either moves. A relation row (the fold drops it; its touch set = the two walls). Refusals
+  `§CORNER-REFUSE`: `not-two-walls`, `arc-wall`, `parallel`, `corner-leaves-no-wall`.
+- **Offset** — `o=0.5` (or `offset=`) in the dimension field on a straight drawn wall: the shipped Move (`commitMove`: one row, its doors ride, its
+  joins follow) by the typed distance along the wall's own left normal. Refusals `§OFFSET-REFUSE`: `value-out-of-range`, `not-a-straight-wall`,
+  `rotated-wall` (its normal is no longer its row's: not done here).
+- **Scale on a drawn element** — refused (`§SCALE-REFUSE reason=drawn-element`, nothing written): the row it wrote changed nothing; a drawn element
+  changes by its dimensions (h= / t=).
+- **Not built (said):** mirror, split; offset as a COPY (copy / paste of drawn walls is the Part IV builder's); offset of slabs / roofs.
+**Witness W-EDIT-TOOLS** (`modeller/tests/witness_edit_tools.js`): E1 corner (one row; union = Σ = the closed L from the axes' crossing), E2 offset
+(one GEOM_MOVE along the normal; the corner follows), E3 two Ctrl+Z byte-exact, E1b trim (a wall past the other is cut back), E1c refusals, E4 scale
+refused, E5 IfcOpenShell volumes = screen; parity with a cold replay after each step.
+
+### §3 RESULT 2026-12-14 — Trim/Extend to corner, Offset, scale refused on drawn elements (bim-ootb `feat/edit-tools`)
+**Witness W-EDIT-TOOLS** (`modeller/tests/witness_edit_tools.js`, Duplex; logs `~/.cache/author_feas/edit_tools/`): **main `56166fdc` (levels only):
+2 PASS / 11 FAIL** (`main_red2.log`: J writes nothing, `o=` refused `path-not-editable`, no scale hook) → **this branch: 14 PASS / 0 FAIL**
+(`fleet/edit_tools.log`): E1 J = one GEOM_JOIN, union = Σ = 6.0000000 = t·h·(LA + LB); E2 `o=0.5` = one GEOM_MOVE, A +0.5 m on its normal, the corner
+follows (5.7000000); E3 two Ctrl+Z byte-exact; E1b trim back to the corner; E1c `parallel`, `not-two-walls`; E4 scale refused `drawn-element`; E5
+IfcOpenShell = screen; parity with a cold replay after each step. One harness note: the first wall of E1c twice found the Wall tool off between its
+two clicks (after J + Escape); the witness retries that wall once, logged (`§ET wall P1 (no §WALL line) … state={active:false}`) — not chased.
+**Re-runs on the PR branch (main `edb94879` = levels + joins; `fleet/`):** W-FOLD-INCR-PARITY Duplex 115/0, SampleCastle 115/0 · W-FOLD-INCR-COST
+Terminal 65/0 · W-LINK-RIDE 7/1 (L2, pre-existing) · W-LINK-ROWS 13/0 · W-DELETE-HOST 8/0 · W-RELOAD-FOLD 6/0 · W-E2E-INSERT-OPENING 7/0 ·
+W-CLIPBOARD 6/0 · W-BOOT-WEIGHT 24/0 · W-DESIGNER-CHAIN 21/0 · 27/0 · 13/0 · W-WALL-JOINS 19/0 · W-LEVELS 35/0 · W-EDIT-TOOLS-CENSUS 2/0.
+**Not built (said):** mirror, split, offset as a copy, offset of slabs / roofs, trim/extend of a wall to a T (J makes an L).
+
 ## §4 Order
 | step | section | depends on |
 |---|---|---|

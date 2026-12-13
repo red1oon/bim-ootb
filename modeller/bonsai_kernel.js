@@ -62,7 +62,7 @@
         s.onload = () => { console.log(TAG + ' §WALL ' + f.replace(/\?.*$/, '') + ' loaded on first use'); res(); };
         s.onerror = () => { console.warn(TAG + ' LOAD_FAIL ' + f.replace(/\?.*$/, '')); rej(new Error('load failed ' + f.replace(/\?.*$/, ''))); }; document.head.appendChild(s); });
       // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS): level_geom.js (what the level rows mean over a log) comes in the same promise
-      this._wgP = Promise.all([one('wall_geom.js?v=fd7dc442', 'WallGeom'), one('roof_geom.js?v=94f94879', 'RoofGeom'), one('level_geom.js?v=47aa4ec8', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
+      this._wgP = Promise.all([one('wall_geom.js?v=cbd27206', 'WallGeom'), one('roof_geom.js?v=94f94879', 'RoofGeom'), one('level_geom.js?v=47aa4ec8', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
       return this._wgP;
     },
     _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
@@ -110,8 +110,9 @@
       if (this._wjMemo && this._wjMemo.ops === ops) return this._wjMemo.J;
       if (!ops.some(o => o.op_type === 'GEOM_WALL')) { this._wjMemo = { ops, J: null }; return null; }
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0, par = (o) => (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {}));
-      const ex = this._rideExpand(ops), DP = window.DesignerParam, pi = DP ? DP.index(ops) : null, walls = new Map(), skip = new Set();
+      const ex = this._rideExpand(ops), DP = window.DesignerParam, pi = DP ? DP.index(ops) : null, walls = new Map(), skip = new Set(), corners = [];
       ex.forEach((o, i) => {
+        if (o.op_type === 'GEOM_JOIN') { const P = par(o); corners.push({ at: i, a: P.a, b: P.b }); return; }   // §3 Trim/Extend to corner (SPEC_LEVELS_JOINS.md §3)
         if (o.op_type === 'GEOM_WALL') { walls.set(String(o.id), { id: o.id, at: i, P: pi && (pi.size || pi.typed || pi.topBound) ? DP.resolve(o, ops).parameters : par(o), moves: [] }); return; }
         const P = par(o);
         if (o.op_type === 'GEOM_MOVE') { const w = walls.get(String(P.parent)); if (w) w.moves.push({ at: i, dx: +P.dx || 0, dy: +P.dy || 0, dz: +P.dz || 0 }); }
@@ -120,7 +121,7 @@
         else if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (m && m.featureId != null) skip.add(String(m.featureId)); });
       });
       const list = [...walls.values()].map(w => Object.assign(w, { skip: skip.has(String(w.id)) || !(w.P.axis && w.P.axis.line) }));
-      const J = WG.deriveJoins(list), ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - t0;
+      const J = WG.deriveJoins(list, corners), ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - t0;
       if (J.stats.joined || J.stats.derived || J.notes.length) console.log(TAG + ' §WALL-JOINS fold walls=' + J.stats.walls + ' joined=' + J.stats.joined + ' L=' + J.pairs.filter(p => p[2] === 'L').length + ' T=' + J.pairs.filter(p => p[2] === 'T').length +
         ' derived=' + J.stats.derived + ' keptStored=' + J.stats.keptStored + ' broken=' + J.stats.broken + ' skipped=' + list.filter(w => w.skip).length + ' ms=' + Math.round(ms) + (J.notes.length ? ' notes=' + JSON.stringify(J.notes.slice(0, 6)) : ''));
       this._wjMemo = { ops, J };
@@ -519,7 +520,7 @@
       const DP = window.DesignerParam, pi = DP ? DP.index(ops) : null;
       if (!pi && this._needsParams(ops)) throw new Error('GEOM_PARAM / type rows reached the fold before designer_param.js loaded (await Bonsai.paramLib() first)');
       // §LEVEL: level rows are definitions too (they draw nothing; their edits reached the batch as virtual moves above)
-      const TY = { GEOM_PARAM: 1, GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1, GEOM_LEVEL: 1, GEOM_LEVEL_SET: 1 };
+      const TY = { GEOM_PARAM: 1, GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1, GEOM_LEVEL: 1, GEOM_LEVEL_SET: 1, GEOM_JOIN: 1 };   // §3: a corner row is a relation (its walls go with their caps)
       const WJ = this.wallJoins(ops);   // §WALL-JOINS: a wall whose derived join differs from its stored one goes with it (P._jc, keyed)
       return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && !TY[o.op_type])
         .map(o => { let r = pi && (pi.size || pi.typed || pi.topBound) ? DP.resolve(o, ops) : o; if (WJ && o.op_type === 'GEOM_WALL' && o.rideOf == null && WJ.byId[String(o.id)]) r = this._withJoin(r, WJ.byId[String(o.id)]); return this._resolveWall(r); });
@@ -702,6 +703,7 @@
         // §LEVEL (SPEC_LEVELS_JOINS.md §1.3): a level row is a definition (touches nothing); a height edit touches what stands on the level, each
         // one's riders (the relation index, as a derived host move) and the walls whose top is up to it. level_geom.js not loaded → the full replay
         case 'GEOM_LEVEL': return [];
+        case 'GEOM_JOIN': return [P.a, P.b].filter(f => f != null);   // §3 Trim/Extend to corner (SPEC_LEVELS_JOINS.md §3): its two walls (worker solids: their caps change)
         case 'GEOM_LEVEL_SET': {
           if (!window.LevelGeom || !ops) return null;
           const t = window.LevelGeom.touchOf(o, ops), R = window.Bonsai && window.Bonsai.relations, idx = R && R.index ? R.index() : this._rideIndex(), out = new Set();
