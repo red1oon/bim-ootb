@@ -252,7 +252,8 @@
       const THREE = this.ctx.THREE, cv = this.ctx.canvas, r = cv.getBoundingClientRect(), rc = new THREE.Raycaster();
       rc.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.ctx.camera);
       const g = window.Bonsai && window.Bonsai.group ? window.Bonsai.group() : null; if (!g) return null;
-      const h = rc.intersectObjects(g.children.filter(o => o.isMesh && o.visible && !(o.userData && o.userData.anchor)), false)[0];
+      const SP = window.SectionPlane && window.SectionPlane.plane ? window.SectionPlane : null;   // §SECTION (§9a): what the cut hides is never picked
+      const h = rc.intersectObjects(g.children.filter(o => o.isMesh && o.visible && !(o.userData && o.userData.anchor)), false).find(x => !SP || SP.kept(x.point));
       return h && h.object.userData ? h.object.userData.featureId : null;
     },
     clickAt(cx, cy) {
