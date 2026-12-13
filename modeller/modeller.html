@@ -3480,6 +3480,10 @@ function applyArmDim() {
 function armSubMode(kind) {
   if (sketching || routing || edgePicking || gridMoving || inserting) return;
   if (selectedId == null && !moving) { setStat((kind === 'rot' ? 'rotate' : 'scale') + ': select an object first'); return; }
+  if (kind === 'scale') {   // §9e.c: S on a drawn element = the gizmo commit's own refusal, with its reason (nothing armed, nothing written)
+    const drawn = _drawnIds(selectedIds.size ? Array.from(selectedIds) : [selectedId]);
+    if (drawn.length) { if (armedSub === 'scale') { armedSub = null; applyArmDim(); } _refuseScaleDrawn(drawn, 'S'); return; }
+  }
   if (!moving) enterMove();
   if (!moving || !moveGizmo) return;                            // enterMove refused (no selection / no gizmo)
   if (armedSub === kind) {
@@ -4091,14 +4095,19 @@ async function commitRotate(drot) {
 // GEOM_SCALE per target (fx/fy/fz, the dragged axis ≠1). Solids: the worker stretches the B-rep about the min-edge
 // (gp_GTrsf); inserts: bonsai_library folds the local geometry edge-anchored (PATH B). Single-selection only for now
 // (group non-uniform scale = a future leg). Reversible (undo) + composes (net factor multiplies) like move/rotate.
+// §3 (SPEC_LEVELS_JOINS.md §3) + §9e.c (SPEC_DESIGNER_PARITY.md §9e.c — Witness: W-SCALE-DRAWN-KEY): the ONE refusal of a stretch on a drawn wall / slab /
+// roof, reached by the gizmo's commit AND by the S key (which before answered "cubes only on a single catalog component" and never named the reason)
+function _drawnIds(ids) { const ops = window.Bonsai.oplog._geomOps(); return ids.filter(f => { const o = ops.find(x => x.id === f); return o && (o.op_type === 'GEOM_WALL' || o.op_type === 'GEOM_SLAB' || o.op_type === 'GEOM_ROOF'); }); }
+function _refuseScaleDrawn(drawn, via) {
+  console.log('§SCALE-REFUSE reason=drawn-element ids=' + drawn.join(',') + ' via=' + via + ' — a drawn element changes by its dimensions (h= / t= in the dimension field), not by a stretch (nothing committed)');
+  setStat('scale refused: a drawn element changes by its dimensions (h= / t= in the field)'); toast('⛔ a drawn wall, slab or roof changes by its dimensions (h= / t=), not by a stretch', 'error');
+}
 async function commitScale(ax, f) {
   const ids = selectedIds.size ? Array.from(selectedIds) : (selectedId != null ? [selectedId] : []);
   if (!ids.length) return;
   // §3 (prompts/SPEC_LEVELS_JOINS.md §3 step 0, W-EDIT-TOOLS-CENSUS): a GEOM_SCALE on a drawn wall / slab / roof is a no-op in the worker (measured: a row
   // that changes nothing). A drawn element changes by its dimensions — refused, named, nothing written
-  { const ops = window.Bonsai.oplog._geomOps(), drawn = ids.filter(f => { const o = ops.find(x => x.id === f); return o && (o.op_type === 'GEOM_WALL' || o.op_type === 'GEOM_SLAB' || o.op_type === 'GEOM_ROOF'); });
-    if (drawn.length) { console.log('§SCALE-REFUSE reason=drawn-element ids=' + drawn.join(',') + ' — a drawn element changes by its dimensions (h= / t= in the dimension field), not by a stretch (nothing committed)');
-      setStat('scale refused: a drawn element changes by its dimensions (h= / t= in the field)'); toast('⛔ a drawn wall, slab or roof changes by its dimensions (h= / t=), not by a stretch', 'error'); clearMoveGhost(); buildMoveGizmo(); return; } }
+  { const drawn = _drawnIds(ids); if (drawn.length) { _refuseScaleDrawn(drawn, 'gizmo'); clearMoveGhost(); buildMoveGizmo(); return; } }
   setStat('scaling…');
   try {
     const P = { fx: 1, fy: 1, fz: 1 }; P['f' + ax] = f;
