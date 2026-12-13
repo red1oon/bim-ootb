@@ -1435,3 +1435,22 @@ ledger over `#dim-type` and `#dim-param`) → **branch 8 / 0**: the ledger at bo
 (2 + 5 others in the Wall tool) clear at 1920 × 1080 and 1280 × 860; pin, ledger and fields overlap nowhere. Re-run: W-S8-EDIT-DELTA 10 / 0 ·
 W-E2E-SKETCH-DIMS 20 / 0 · W-S10-LEDGER 0 / 1 on BOTH builds (its harness stops after K0 on a puppeteer click, "detached" / "not clickable": pre-existing,
 not this change). Logs: `~/.cache/author_feas/designer/yellow/logs/ledger_*.log`, `rerun_b_*.log`.
+
+### §9e.c Scale on a drawn element has a user gesture — the S key gives the refusal and its reason
+**Measured (take D, beat 21 cut):** S on a selected drawn wall answers "scale: cubes only on a single catalog component" (`§RSARM refuse=scale`):
+the `drawn-element` refusal (SPEC_LEVELS_JOINS §3, `commitScale`) is reachable only through `window.__commitScale` (the gizmo's commit hook).
+**Cause (code):** `modeller.html` `armSubMode('scale')` asks only whether the gizmo built scale cubes (it builds none for a drawn element) and
+says so; it never asks why. **Rule (one refusal, two gestures):** `_drawnIds(ids)` + `_refuseScaleDrawn(drawn, via)` own the refusal; `commitScale`
+calls them (`via=gizmo`) as before, and `armSubMode('scale')` calls them FIRST when the selection holds a drawn wall / slab / roof (`via=S`):
+`§SCALE-REFUSE reason=drawn-element ids=… via=S`, the same status line and toast, nothing armed, nothing written. A catalog component arms as before.
+**Witness W-SCALE-DRAWN-KEY** (`modeller/tests/witness_scale_drawn_key.js`; issue: *"scale on a drawn wall has no user gesture: S answers 'cubes only on a
+single catalog component', so the drawn-element refusal is reachable only through window.__commitScale"*), Duplex opened:
+- **K2** control: the largest catalog component picked by a real click, S → `§RSARM armed=scale` (both builds).
+- **K1** a drawn wall (Wall tool, 2 clicks) selected by a real click (`§PROPS fid=` names it), S → `§SCALE-REFUSE reason=drawn-element` naming it, the
+  status line gives the reason ("dimensions"), 0 rows, scale not armed. RED on main: `§RSARM refuse=scale`, "cubes only on a single catalog component".
+**§9e.c RESULT 2026-12-14 (bim-ootb `fix/yl-scale-key`):** `_drawnIds` + `_refuseScaleDrawn` (modeller.html) own the refusal; `commitScale` (`via=gizmo`)
+and `armSubMode('scale')` (`via=S`) call them. **W-SCALE-DRAWN-KEY main: 2 / 1** (K1: `§RSARM refuse=scale`, "scale: cubes only on a single catalog
+component") → **branch 3 / 0**: the wall #233 clicked (`§PROPS fid=233`), S → `§SCALE-REFUSE reason=drawn-element ids=233 via=S`, the status line "scale
+refused: a drawn element changes by its dimensions", 0 rows, nothing armed; K2 a catalog component still arms. Re-run: W-EDIT-TOOLS 14 / 0 (its E4 hook
+path, now `via=gizmo`) · W-E2E-RSARM 7 / 1 on BOTH builds (A5 DRAG-ROT reads a GEOM_SCALE where it expects a rotate: pre-existing on main 6ace1e54a).
+Logs: `~/.cache/author_feas/designer/yellow/logs/scale_key_*.log`, `rerun_c_*.log`.
