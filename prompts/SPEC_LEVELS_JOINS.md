@@ -282,6 +282,9 @@ each joined wall at its B-rep volume, 0 statements; J7 a one-gesture rectangle k
 | J5 control: a crossing (no join) still overlaps (t·t·h) and Save names it | ✅ | ✅ `clash(239,240)` only |
 | J6 IfcOpenShell volumes = screen (≤1e-4), 0 statements on these walls | ✅ | ✅ |
 | J7 a one-gesture rectangle keeps its stored mitres (no derived join sent) | ✅ | ✅ derivedSent=0, union = band 2t(a+b)h |
+**Re-runs on the PR branch (main `56166fdc` + this change; logs `~/.cache/author_feas/joins/fleet/`):** W-WALL-JOINS 19/0 · W-FOLD-INCR-PARITY Duplex 115/0,
+SampleCastle 115/0 · W-FOLD-INCR-COST Terminal 65/0 · W-LINK-RIDE 7/1 (L2, the same pre-existing failure as on main) · W-LINK-ROWS 13/0 · W-DELETE-HOST 8/0 ·
+W-RELOAD-FOLD 6/0 · W-E2E-INSERT-OPENING 7/0 · W-CLIPBOARD 6/0 · W-BOOT-WEIGHT 24/0 · W-DESIGNER-CHAIN PART=1/2/3 21/0 · 27/0 · 13/0 · W-LEVELS 35/0.
 **Open (said):** Pick walls (floor / roof) over walls joined from separate gestures still follows end → start of the rows and refuses an L whose second
 wall starts on the first one's face (not built); rotated / grid-moved walls keep their stored join; three-way corners keep the first L; the Axis
 written to IFC stays the row's (the Body is the joined footprint).
