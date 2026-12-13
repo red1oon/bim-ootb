@@ -1172,3 +1172,123 @@ under the Outliner panel (x < 252), so the click selected the Outliner's row #11
    slabs and roofs first-class elements (a real IFC class, not `placeholder:true`), with types extracted from the user's
    models. Proposed amendment: "Drawing is in scope when it draws WITH a type taken from an authored model, or with values
    the user typed. The lifebelt sketch (GEOM_EXTRUDE_POLY) stays a placeholder." Yes, or film-only?
+
+## §9 Part IV fruits — four cheap Revit layers on mechanisms already proven (owner 2026-12-13, BIMCompiler MODELLER_MASTER §ROADMAP-LAYERS)
+Each subsection: behaviour, op design, refusals, witness (RED on untouched main, numbers off app state, never pixels), its own PR. Spec written
+2026-12-13 before any of the four is built. Every one reuses a mechanism that already exists; where a second implementation would be needed, the
+section says why not.
+
+### §9a Section cut inside the Modeller — a VIEW, not an edit (no row)
+**User-visible.** A toolbar button **Section** (`#b-section`) cycles Off → **Plan** (a horizontal cut) → **Section X** (a vertical cut across x)
+→ **Section Y** → Off. A field `#dim-section` (m) shows and takes the plane's position; Enter moves it. Plan starts at the scene's lowest
+the floor + 1.0 m (the Viewer's own offset, `viewer/section_cut.js` DEFAULT_CUT_OFFSET); the floor = the level most elements stand on (the
+commonest element base z in 1 cm bins, a tie → the lower), read off the drawn meshes — the lowest z would cut through the footings and the
+Modeller has no active level yet (Part V); a vertical cut starts at the scene's centre on its axis. Everything beyond the plane is not drawn; a click never selects what is not drawn (the ray goes through to what is). Turning it off
+restores the view exactly. The status line names the plane: `section: plan at z = 1.000 m (beyond: z > 1.000 hidden)`.
+**Mechanism — the Viewer's, not a second one.** `viewer/grid_views.js` `applyFloorClip` (:196) cuts with ONE `THREE.Plane` and THREE's own
+clipping (`renderer.localClippingEnabled` + `material.clippingPlanes`), kept side = below. The Modeller uses the same THREE clipping with ONE
+plane, set renderer-wide (`renderer.clippingPlanes = [plane]`) instead of per material: the Viewer re-applies per material because it fades and
+hides some classes; the Modeller clips everything, and a renderer-wide plane also covers every mesh an edit, an undo or a paste builds after
+the cut (no re-apply hook to forget). Kept side = `plane.distanceToPoint(p) ≥ 0` (THREE's convention): plan normal (0, 0, −1) constant z;
+Section X normal (−1, 0, 0) constant x; Section Y normal (0, −1, 0) constant y. Picking: `pickAt` (every hover / click / shift-click path)
+and the Wall / Slab tool's own `_pickFid` skip a hit whose point is beyond the plane (one predicate, `Bonsai.section.kept(point)`); the
+marquee skips an element whose box lies wholly beyond. One owner: `modeller/section_plane.js` (new, lazy on the first click of `#b-section`,
+precached: one visit = whole Modeller offline). No op-log row (a view), so no undo entry; Save / export are untouched.
+**Refusals:** `section-no-scene` (nothing on screen to cut: the button says so, nothing set); a typed position that is not a number.
+**Witness W-SECTION-CUT** (`modeller/tests/witness_section_cut.js`; issue: *"the Modeller has no clipping plane: a user cannot see inside a
+building, and a click lands on whatever is in front"*), Duplex opened:
+- **S1** Section ▸ Plan: `renderer.clippingPlanes` = one plane, normal (0, 0, −1), constant = the floor (by the rule, recomputed in the witness) + 1.0 (≤ 1e-6); every Bonsai mesh is
+  drawn through that renderer (the plane is renderer-wide: no material opts out — `material.clipping !== false` on every one). RED on main:
+  no `#b-section`.
+- **S2 clipped, numerically:** the triangles of the scene's meshes are split by the plane: kept = triangles with a vertex on the kept side;
+  the count of elements WHOLLY beyond (every vertex beyond) > 0 and is exactly the set the plane removes (logged per class); an element wholly
+  below is untouched.
+- **S3 picking respects it:** a real click at a pixel where, with the cut off, the first ray hit is an element above the cut (a roof / upper
+  slab, picked by rule: the first hit at the building's plan centre) → with the cut on, the same click selects an element BELOW the cut (the
+  ray's first kept hit), never the one above; Section X likewise on a wall beyond x.
+- **S4** typed position (`#dim-section` 2.5 + Enter) moves the plane (constant 2.5); a drawn wall made WHILE the cut is on is clipped too
+  (it is drawn by the same renderer; its triangles beyond counted); Off → `renderer.clippingPlanes` empty and the same click selects the
+  element above again. 0 op-log rows across the whole run.
+- **S5** no regression of selection paint: the selection tint and outline still show on a kept element (W-E2E-SELOUTLINE re-run).
+
+### §9b Rooms from a closed drawn wall chain — `GEOM_SLAB kind:'room'` → IfcSpace with its area
+**User-visible.** The Slab tool's kind button gains **Room** (Floor → Ceiling → Flat roof → Room). Room ▸ Pick walls ▸ click a wall of a
+closed drawn chain: the room's outline is the chain's INNER face line — the same outline "floor by pick walls" uses (§2,
+`RoofGeom.wallChainRing(…, 'inner')`). Its height: the typed `t` field (titled "room height" for a room), else the LOWEST height of the picked
+walls (read from them, logged `height from walls`); an Outline / Rectangle room with no typed height is refused `no-thickness`. The room is
+drawn as a light translucent volume (it does not hide the walls), named "Room <id>", and its area shows in the status line.
+**Op design — no new op type (§2's rule: the op type follows the parameter shape; a room is a boundary + a height at a level).**
+`GEOM_SLAB {boundary, thickness: height, base:{z:0}, kind:'room', ifc_class:'IfcSpace', predefined_type:'INTERNAL', boundaryFrom?}`.
+`RoofGeom.KINDS.room = {ifc_class:'IfcSpace', predefined_type:'INTERNAL'}`; `RoofGeom.slab()` extrudes it UP from the level (z0 = base.z,
+z1 = base.z + height: the room stands on the floor's top). One row, one Ctrl+Z. GEOM_PARAM `t=` (height) applies as on any slab.
+**IFC export.** An `IfcSpace` (GlobalId, Name "Room <id>", ObjectPlacement, Body = the extruded outline, LongName null, CompositionType
+ELEMENT, PredefinedType INTERNAL), AGGREGATED into the building by `IfcRelAggregates` (a space is a spatial element: never in an
+IfcRelContainedInSpatialStructure), plus `IfcElementQuantity` "Qto_SpaceBaseQuantities" with `IfcQuantityArea` **NetFloorArea** = the outline's
+area (and `IfcQuantityLength` Height) through `IfcRelDefinesByProperties`. Rooms are written in the same pass as slabs (`drawnProduct`).
+**Refusals:** §2's (`pick-walls-not-closed`, `boundary-open`, `boundary-self-intersecting`, `no-thickness`).
+**Witness W-ROOM-AREA** (`modeller/tests/witness_room_area.js`; issue: *"a closed drawn wall chain makes no room: nothing in the Modeller
+writes an IfcSpace, so the export has no rooms and no areas"*), an empty model:
+- **R1** walls: a 6 × 4 rectangle, t = 0.2 (Wall tool, rect) → Slab ▸ Room ▸ Pick walls, a click on one wall → ONE GEOM_SLAB {kind:'room',
+  ifc_class:'IfcSpace'}; its area (RoofGeom.area of the row's boundary) = (6 − 0.2)(4 − 0.2) = 22.04 (≤ 1e-9) — the polygon inside the wall
+  faces, computed in the witness from the rectangle and t; its height = the walls' (3.0, from the walls) — RED on main: there is no Room kind.
+- **R2** an L-shaped closed chain (polyline, 6 walls) → its room's area = the L's inner polygon area computed in the witness (shoelace on
+  the inner offset corners) ≤ 1e-9.
+- **R3** export → the file holds 2 IfcSpace, each aggregated (IfcRelAggregates) under the building, each with Qto_SpaceBaseQuantities
+  NetFloorArea = R1 / R2's area (≤ 1e-6), PredefinedType INTERNAL; IfcOpenShell (`ifc_types.py` pattern) reads it with 0 schema statements on
+  ours. **Re-opened**: the shared extractor (`ifc_open_db.js` `open`, the Modeller's own Open path, in node) → `ifc_spaces` holds the 2 rooms
+  by name, their world box = the outline's box (≤ 1e-4).
+- **R4** Ctrl+Z → the room gone (1 row undone); Ctrl+Y back. A non-closed chain → `pick-walls-not-closed`, 0 rows.
+- **PAR** incremental = cold replay after each step.
+
+### §9c Copy / paste of drawn walls — a pasted wall keeps its type, its doors and their holes
+**User-visible.** Select drawn walls (one, or a whole chain by shift-click / marquee), Ctrl+C, Ctrl+V, click where they go (the existing paste
+placement, a ghost following the pointer, snapped). The copies are walls of the SAME type (or the same typed t / h), with copies of the doors
+and windows they host and those doors' holes; ONE gesture, one Ctrl+Z.
+**Op design — the ONE copy path (`clipboard.js` `build`), extended, no second copier.** Today `build` copies creating rows of type
+`GEOM_INSERT` only (`clipboard.js:26`). It gains `GEOM_WALL` as a copyable creating row: the copy = the row with its axis shifted (`axis.line`
+points + shift; `axis.arc` centre + shift), `base.z` + shift z, `join` kept (a mitre is a direction, shift-invariant), `typeRef` kept (the
+same type: an Edit type later moves the copies too), `provenance:'derived:user-edit'`, `copyOf`. Its per-parent rows travel as for inserts
+(PER_PARENT: GEOM_PARAM, GEOM_RETYPE, GEOM_MOVE, GEOM_CUT …), re-pointed. **Riders:** a drawn wall's doors are related by signed GEOM_LINK
+rows (§5.3), not the extracted fills set; so the page's cascade gives `build` the relation index (`Bonsai.relations`) even when no building
+was opened (today `_copyCascade` returns null without `swXEdges`, so an empty model's paste could never find a hosted door). Each copied
+(wall, door) pair gets ONE new GEOM_LINK (the existing `opts.links` path) and the door's hole (`GEOM_CUT` on the wall, `slide.fillingFid`)
+is copied re-pointed and shifted (the existing cut path). `GEOM_SLAB / GEOM_ROOF` are not in this step (their boundaryFrom names walls).
+**Refusals:** `build`'s own (an op on a copied element it does not know how to carry; a cut naming an uncopied cut).
+**Witness W-WALL-COPY** (`modeller/tests/witness_wall_copy.js`; issue: *"drawn walls cannot be copied: the clipboard copies inserts only, so a
+wall, its type and its doors must be drawn again"*), an empty model + Duplex's palette-free path (a typed new type):
+- **W1** Duplex opened (it holds the doors; an empty model has none to copy). Beside the building: a rectangle of 4 walls with a NEW type
+  "Ext 250" (layers 0.1, 0.05, 0.1; h 3); a Duplex door Copied into the south wall (INSERT + CUT + LINK). Select the 4 walls (shift-click),
+  Ctrl+C, Ctrl+V, a click 12 m east → ONE gesture: 4 GEOM_WALL (each `typeRef` = the source's), 1 GEOM_INSERT (the door), 1 GEOM_CUT (its
+  hole, parent = the copied south wall, `slide.fillingFid` = the copied door), 1 GEOM_LINK (door → copied wall); one gid. RED on main:
+  `build` refuses "nothing to copy" (walls are not inserts).
+- **W2** geometry: every copied wall's mesh box = its source's + (12, 0, 0) (≤ 1e-6); the copied door's box likewise; the copied hole is open
+  (a horizontal ray through its centre across the copied wall misses the wall mesh).
+- **W3** type follows: `layer1=0.15` on ONE source wall (an Edit type) → all 8 walls (4 + 4 copies) 0.30 thick; Ctrl+Z → 0.25.
+- **W4** the copy rides: moving the copied south wall 1 m north (a real drag or the move gizmo) carries the copied door (the LINK row), the
+  source door stays.
+- **W5** one undo: Ctrl+Z after the paste removes the 7 rows (walls, door, hole, link) at once; Ctrl+Y brings them back.
+- **PAR** incremental = cold replay after each step.
+
+### §9d Editable schedule — a table of doors, windows and walls whose cells ARE the one edit path
+**User-visible.** A toolbar button **Schedule** (`#b-schedule`) opens a panel: one row per door, window (a placed component with its own
+mesh, i.e. a family) and drawn wall of the model, sorted by class then id. Columns: id, class, type (name), w, h (doors / windows: the family
+sizes; walls: t and h). A cell is edited in place: Enter writes; Esc cancels. The type cell is a dropdown of the types of the same kind
+(`DesignerParam.typesFor`, as `#dim-retype`). The table refreshes after every committed change (an edit, an undo) and selects the row's
+element on a click (the model selection follows the table, and back).
+**No second edit path — decided.** A size cell's Enter calls `DesignerParam.commitTyped(fid, '<path>=<value>', ui)` — the very call the
+`#dim-param` field makes on Enter (`modeller.html` dimParam keydown); the type cell calls `DesignerParam.retype([fid], key, ui)` — the
+`#dim-retype` change handler's call. So a schedule edit is the SAME row: GEOM_PARAM (or GEOM_RETYPE), checked by the same refusals.
+One owner: `modeller/schedule_panel.js` (new, lazy on the first click of `#b-schedule`, precached); it reads values only through
+`DesignerParam.rows(fid)` / `familyOf` / `typeOf` (the Properties panel's own source), never from the mesh.
+**Witness W-SCHEDULE-EDIT** (`modeller/tests/witness_schedule_edit.js`; issue: *"there is no schedule: sizes can only be read and changed one
+selected element at a time"*), Duplex opened, a rectangle of typed walls drawn and two Duplex doors copied into it:
+- **E1** the panel lists every door / window (component with its own mesh) and drawn wall of the model: the row count = the model's count of
+  those (from the op-log, by rule) — RED on main: no `#b-schedule`.
+- **E2 byte-identical row:** on door D, type `w=<w+0.1>` in `#dim-param` → row R1; Ctrl+Z; then the SAME edit in the schedule's w cell →
+  row R2: `JSON(R1.parameters) === JSON(R2.parameters)` and the same op_type; the door's mesh after R2 = after R1 (position hash).
+- **E3** the model changed: the cell value read back from the table after the edit = the door's measured overall width (≤ 1e-4); a wall's h
+  cell edit → its mesh top = typed.
+- **E4** undo: Ctrl+Z after the cell edit → the mesh byte-identical to before and the table shows the old value.
+- **E5** a refused value in a cell (w = 0.1 on the door) → the same `§PARAM-REFUSE reason=family-too-small` line the field gives, 0 rows,
+  the cell shows the old value.
+- **E6** the type cell: choose another wall type → ONE GEOM_RETYPE row, identical in parameters to `#dim-retype`'s (same comparison as E2).
