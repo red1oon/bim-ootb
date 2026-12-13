@@ -462,6 +462,21 @@
             indices: realMesh.f instanceof Uint32Array ? realMesh.f : new Uint32Array(b64ToBuf(realMesh.f)),
             bbox: realMesh.bbox }
         : (c && lod === '300') ? this.meshArrays(P.hash) : boxArrays(c ? c.bbox : rawBox);
+      // §FAMILY (prompts/SPEC_PARAMETRIC_FAMILY.md §0.1 — Witness: W-FAMILY-FLEX): a resolved parameters.flex = {w, h} (designer_param.js resolve)
+      // flexes the LOCAL real mesh by its stretch planes (family_flex.js, the one owner of the rule) BEFORE placement: w grows about the centre and h
+      // from the base, so the bbox centre and zmin the seat / yaw / moves below read are unchanged. Never drawn unflexed: a refusal throws (per op).
+      if (realMesh && P.flex && (P.flex.w != null || P.flex.h != null)) {
+        const FF = typeof window !== 'undefined' ? window.FamilyFlex : null;
+        if (!FF) throw new Error('§FAMILY-REFUSE family_flex.js not loaded — a flexed insert is never drawn unflexed');
+        const plan = FF.planFor(P.realGeomHash, base.positions, base.indices), fb = (base.bbox || realMesh.bbox).slice();
+        for (const r of ['w', 'h']) {
+          if (P.flex[r] == null) continue;
+          const bad = FF.check(plan, r, P.flex[r]); if (bad) throw new Error('§FAMILY-REFUSE ' + bad.reason + ' ' + bad.why);
+          const ax = plan.axes[r], dd = P.flex[r] - ax.ext;
+          if (r === 'w') { fb[2 * ax.k] -= dd / 2; fb[2 * ax.k + 1] += dd / 2; } else fb[5] += dd;
+        }
+        base = { positions: FF.flex(base.positions, plan, { w: P.flex.w, h: P.flex.h }).positions, indices: base.indices, bbox: fb };
+      }
       // §REAL-GEOM RE-SEAT + §ARC-ANCHOR: P.placement.z was computed at SEED TIME assuming the box/catalog seat
       // half-height (arc_editable.js buildSeedOps deliberately does NOT know whether real geometry will actually
       // be registered by fold time — registration is browser-side/optional). Recover the measured anchor z from

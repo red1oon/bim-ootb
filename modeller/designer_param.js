@@ -45,6 +45,12 @@
   var LABEL = { height: 'Height', thickness: 'Thickness', 'base.z': 'Base z', justify: 'Justification', depth: 'Height (depth)', offset: 'Offset', pitchDeg: 'Pitch', overhang: 'Overhang', gable: 'Gable edges' };
   var POSITIVE = { height: 1, thickness: 1, depth: 1 }, NUMERIC = { height: 1, thickness: 1, 'base.z': 1, depth: 1, offset: 1, pitchDeg: 1, overhang: 1 };
   var JUSTIFY = { centre: 'centre', center: 'centre', left: 'left', right: 'right' };
+  // §FAMILY (prompts/SPEC_PARAMETRIC_FAMILY.md §0.1 — Witness: W-FAMILY-FLEX): a GEOM_INSERT with a registered real mesh takes w= / h= (its OVERALL
+  // local size) when family_flex.js finds a stretch plane on that axis. The row carries the measurement it was made against (mesh: {k, ext, s}),
+  // so the opening's map is read off the log alone (pure, replayable). Class-blind: no class name is read anywhere on this path.
+  var FAMILY_PATHS = ['w', 'h'], FAMILY_ALIAS = { w: 'w', width: 'w', h: 'h', height: 'h' };
+  LABEL.w = 'Width (overall)'; LABEL.h = 'Height (overall)';
+  function FF() { return (typeof window !== 'undefined' && window.FamilyFlex) || (typeof require === 'function' ? require('./family_flex.js') : null); }
   // §TYPE: the rows that are type data (never sent to the worker, never a product), the type classes, what an instance takes from its type
   // (defaults; a value the instance's own row states wins, except a layered type's thickness), and what an "Edit type" may change.
   // base.z and justify are INSTANCE placement (set per element with GEOM_PARAM): on a type they are refused `type-param-not-editable` (decided).
@@ -78,7 +84,7 @@
       if (t === 'GEOM_PARAM') {
         var P = par(o); if (P.parent == null || !P.path) continue;
         var k = String(P.parent), a = by.get(k); if (!a) by.set(k, a = []);
-        a.push({ id: o.id, path: P.path, value: P.value }); rows++; continue;
+        a.push({ id: o.id, path: P.path, value: P.value, mesh: P.mesh || null }); rows++; continue;
       }
       if (t === 'GEOM_TYPE') { defs.set(String(o.id), o); typeRows++; continue; }
       if (t === 'GEOM_TYPE_OVERRIDE') { var Q = par(o); if (Q.parent == null || !Q.path) continue; var kk = String(Q.parent), b = tov.get(kk); if (!b) tov.set(kk, b = []); b.push({ id: o.id, path: Q.path, value: Q.value }); typeRows++; continue; }
@@ -101,6 +107,37 @@
     return _live.ops;
   }
   function rowOf(fid, ops) { return index(ops).byId.get(String(fid)) || null; }
+  // §FAMILY: the active w / h rows of an insert, latest per path: {w: {value, mesh, id}, h: …} | null
+  function familyOf(fid, ops) {
+    var a = index(ops).by.get(String(fid)), out = null;
+    if (a) a.forEach(function (r) { if (FAMILY_PATHS.indexOf(r.path) >= 0 && r.mesh) { out = out || {}; out[r.path] = { value: +r.value, mesh: r.mesh, id: r.id }; } });
+    return out;
+  }
+  // an insert's yaw in degrees: its placement.rot + every active GEOM_ROTATE on it
+  function yawOf(o, ops) {
+    var y = +((par(o).placement || {}).rot || 0);
+    for (var i = 0; i < ops.length; i++) { var r = ops[i]; if (r.op_type !== 'GEOM_ROTATE') continue; var R = par(r); if (String(R.parent) === String(o.id)) y += +(R.drot != null ? R.drot : (R.deg || 0)); }
+    return y;
+  }
+  // §FAMILY: the world box of an opening tied to a flexed filling (slide.fillingFid) — null when nothing changes or the yaw is oblique
+  function familyVoid(P, ops) {
+    var s = P.slide; if (!s || s.fillingFid == null || !P.void || !P.void.c1 || !P.void.c2) return null;
+    var fam = familyOf(s.fillingFid, ops); if (!fam) return null;
+    var door = rowOf(s.fillingFid, ops); if (!door) return null;
+    var yaw = yawOf(door, ops), q = Math.round(yaw / 90); if (Math.abs(yaw - q * 90) > 1e-6) return null;
+    var dw = fam.w ? fam.w.value - fam.w.mesh.ext : 0, dh = fam.h ? fam.h.value - fam.h.mesh.ext : 0;
+    var kw = fam.w ? (fam.w.mesh.k + ((q % 2) + 2) % 2) % 2 : 0;
+    var a = P.void.c1, b = P.void.c2, box = [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[2], b[2])];
+    var nb = FF().flexBox(box, kw, dw, dh);
+    return { c1: [nb[0], nb[2], nb[4]], c2: [nb[1], nb[3], nb[5]], kw: kw, dw: dw, dh: dh, pk: fnv(JSON.stringify([fam.w ? fam.w.value : null, fam.h ? fam.h.value : null])) };
+  }
+  // §FAMILY touch set: a w / h row touches its insert + the host of every opening tied to it (the host solid is re-cut); else its parent
+  function paramTouch(o, ops) {
+    var P = par(o); if (P.parent == null) return null;
+    var t = rowOf(P.parent, ops), out = [P.parent];
+    if (t && t.op_type === 'GEOM_INSERT') ops.forEach(function (c) { if (c.op_type !== 'GEOM_CUT') return; var C = par(c); if (C.slide && String(C.slide.fillingFid) === String(P.parent) && C.parent != null && out.indexOf(C.parent) < 0) out.push(C.parent); });
+    return out;
+  }
 
   // overrides of one fid: path → {value, id} (the latest active row per path wins)
   function overridesOf(fid, ops) {
@@ -171,11 +208,28 @@
   function shaped(I, fid) { var k = String(fid); return I.by.has(k) || (I.of.has(k) && I.defs.has(I.of.get(k))); }
   function resolve(o, ops) {
     var I = index(ops); if ((!I.size && !I.typed) || !o) return o;
+    if (o.op_type === 'GEOM_INSERT') {   // §FAMILY: the fold reads parameters.flex = {w, h} (bonsai_library.js foldInsert)
+      var fam = I.by.has(String(o.id)) ? familyOf(o.id, ops) : null; if (!fam) return o;
+      var IP = clone(par(o)); IP.flex = { w: fam.w ? fam.w.value : null, h: fam.h ? fam.h.value : null };
+      IP._pk = fnv(JSON.stringify([IP.flex.w, IP.flex.h]));
+      return Object.assign({}, o, { parameters: IP });
+    }
+    if (o.op_type === 'GEOM_CUT' && I.size) {   // §FAMILY: an opening tied to a flexed filling follows it (the same map, world box); _pk re-keys its host
+      var CP = par(o), fv = familyVoid(CP, ops);
+      if (fv) {
+        var nv = Object.assign({}, CP.void, { c1: fv.c1, c2: fv.c2 }), o2 = Object.assign({}, o, { parameters: Object.assign({}, CP, { void: nv, _pk: fv.pk }) });
+        var r2 = resolveThrough(o2, ops, I); return r2 || o2;
+      }
+    }
     if (WHITELIST[o.op_type] && shaped(I, o.id)) {
       var e = effectiveOf(o, ops), p = e.params; p._pk = e.digest;
       return Object.assign({}, o, { parameters: p });
     }
-    if (o.op_type === 'GEOM_CUT') {
+    if (o.op_type === 'GEOM_CUT') { var rt = resolveThrough(o, ops, I); if (rt) return rt; }
+    return o;
+  }
+  function resolveThrough(o, ops, I) {
+    {
       var P = par(o);
       if (P.void && P.void.through === 'host' && shaped(I, P.parent)) {
         var host = rowOf(P.parent, ops); if (!host || host.op_type !== 'GEOM_WALL') return o;
@@ -209,6 +263,15 @@
   // ── the Properties panel's rows: each editable value with its SOURCE (row / override #id); null = this element has none ──
   function fmt(v) { return typeof v === 'number' ? (Math.round(v * 1e6) / 1e6).toString() : String(v); }
   function rows(fid, ops) {
+    ops = ops || liveOps();
+    var io = rowOf(fid, ops);
+    if (io && io.op_type === 'GEOM_INSERT') {   // §FAMILY: an insert's w / h with their source (mesh = its own measured size)
+      var pl = familyPlanOf(io); if (!pl.ok) return null;
+      var fam = familyOf(fid, ops) || {}, out = FAMILY_PATHS.filter(function (p) { return pl.plan.axes[p].ok; }).map(function (p) {
+        return { path: p, label: LABEL[p], value: fmt(fam[p] ? fam[p].value : Math.round(pl.plan.axes[p].ext * 1e6) / 1e6), source: fam[p] ? 'override #' + fam[p].id : 'mesh' };
+      });
+      return out.length ? out : null;
+    }
     var e = effective(fid, ops); if (!e || !WHITELIST[e.op_type]) return null;
     return WHITELIST[e.op_type].filter(function (p) { return getPath(e.params, p) !== undefined || p === 'justify'; }).map(function (p) {
       var v = getPath(e.params, p); if (p === 'justify' && v == null) v = 'centre';
@@ -235,7 +298,9 @@
   function parseTyped(text, opType) {
     var m = /^\s*([A-Za-z_.]+)\s*=\s*(\S+)\s*$/.exec(String(text || ''));
     if (!m) return { reason: 'malformed', why: 'type name=value, e.g. h=3.2, t=0.25, z=0.1, j=left' };
-    var al = ALIAS[opType] || {}, path = al[m[1].toLowerCase()] || (WHITELIST[opType] && WHITELIST[opType].indexOf(m[1]) >= 0 ? m[1] : null);
+    var al = opType === 'GEOM_INSERT' ? FAMILY_ALIAS : (ALIAS[opType] || {}), path = al[m[1].toLowerCase()] || (WHITELIST[opType] && WHITELIST[opType].indexOf(m[1]) >= 0 ? m[1] : null);
+    if (!path && opType === 'GEOM_INSERT') return { reason: 'target-crafted', why: '"' + m[1] + '" is not a parameter of an inserted component (w= and h= only: its overall width and height)' };
+    if (FAMILY_PATHS.indexOf(path) >= 0 && opType === 'GEOM_INSERT') { var fv = Number(m[2]); return isFinite(fv) ? { path: path, value: fv } : { reason: 'value-out-of-range', why: path + ' must be a number (typed ' + m[2] + ')', path: path }; }
     if (!path) return { reason: 'path-not-editable', why: '"' + m[1] + '" is not an editable dimension of a ' + String(opType).replace(/^GEOM_/, '').toLowerCase() + (WHITELIST[opType] ? ' (editable: ' + WHITELIST[opType].join(', ') + ')' : '') };
     var raw = m[2], value;
     if (path === 'justify') { value = JUSTIFY[raw.toLowerCase()]; if (!value) return { reason: 'value-out-of-range', why: 'justify is centre, left or right (typed ' + raw + ')', path: path }; }
@@ -255,7 +320,7 @@
     opt = opt || {};
     var B = window.Bonsai, ops = opt.ops || liveOps(), o = rowOf(fid, ops), viaType = opt.via === 'type';
     if (!o) return refuse('no-target', 'element #' + fid + ' is not an active element of this model');
-    if (o.op_type === 'GEOM_INSERT') return refuse('target-crafted', '#' + fid + ' is an inserted component: its mesh is authored — swap its type instead (a crafted object is never stretched)');
+    if (o.op_type === 'GEOM_INSERT') return checkFamily(fid, o, path, value, ops);
     if (!WHITELIST[o.op_type] || WHITELIST[o.op_type].indexOf(path) < 0)
       return refuse('path-not-editable', '"' + path + '" is not an editable dimension of ' + o.op_type + (WHITELIST[o.op_type] ? ' (editable: ' + WHITELIST[o.op_type].join(', ') + ')' : ' (it has none)'));
     if (path === 'justify' ? !JUSTIFY[String(value).toLowerCase()] : (NUMERIC[path] && !isFinite(value))) return refuse('value-out-of-range', path + ' = ' + value + ' is not a value it can take');
@@ -313,6 +378,70 @@
     return { ok: true, cur: cur, next: next, eff: e, path: path, value: value, cuts: cuts.length, fillings: fills.size };
   }
 
+  // §FAMILY: the plan of an insert's registered real mesh (family_flex.js, memoised per mesh hash) | {reason, why}
+  function familyPlanOf(o) {
+    var P = par(o), B = typeof window !== 'undefined' ? window.Bonsai : null;
+    if (!P.realGeomHash || P.anchorOnly) return refuse('target-crafted', '#' + o.id + ' has no real mesh of its own to take parameters from (swap its type instead)');
+    var e = B && B.library && B.library.realGeometryEntry ? B.library.realGeometryEntry(P.realGeomHash) : null;
+    if (!e) return refuse('target-crafted', '#' + o.id + ': its real mesh is not loaded on this page');
+    return { ok: true, plan: FF().planFor(P.realGeomHash, e.v, e.f), hash: P.realGeomHash };
+  }
+  function boxOfVoid(v) { var a = v.c1, b = v.c2; return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[2], b[2])]; }
+  function boxOverlap(a, b, e) { return a[0] < b[1] - e && b[0] < a[1] - e && a[2] < b[3] - e && b[2] < a[3] - e && a[4] < b[5] - e && b[4] < a[5] - e; }
+  // §FAMILY check (spec §0.1 refusals): the rule's own (no-plane / oblique-band / too-small), then the opening's (oblique, baked, cut-edited, misfit,
+  // off-wall, overlaps-opening, opening-above-top). ok → {ok, cur, value, path, mesh: {k, ext, s}, cuts, plan}
+  async function checkFamily(fid, o, path, value, ops) {
+    var B = window.Bonsai, F = FF();
+    if (FAMILY_PATHS.indexOf(path) < 0) return refuse('target-crafted', '#' + fid + ' is an inserted component: only its overall w= and h= are parameters (a crafted object is never stretched)');
+    if (!F) return refuse('target-crafted', 'family_flex.js is not loaded');
+    var pl = familyPlanOf(o); if (!pl.ok) return pl;
+    var plan = pl.plan, ax = plan.axes[path];
+    var bad = F.check(plan, path, +value); if (bad) return refuse(bad.reason, bad.why);
+    value = +value;
+    var fam = familyOf(fid, ops) || {}, cur = fam[path] ? fam[path].value : ax.ext;
+    if (Math.abs(cur - value) < 1e-9) return refuse('value-unchanged', path + ' is already ' + fmt(cur));
+    var P = par(o); if (P.placement && (P.placement.rotX || P.placement.rotY)) return refuse('family-oblique', '#' + fid + ' is tilted: its opening is a world box and cannot follow');
+    var yaw = yawOf(o, ops), q = Math.round(yaw / 90); if (Math.abs(yaw - q * 90) > 1e-6) return refuse('family-oblique', '#' + fid + ' turns ' + fmt(yaw) + '°: its opening is a world box and follows only at multiples of 90°');
+    var cuts = ops.filter(function (c) { if (c.op_type !== 'GEOM_CUT') return false; var C = par(c); return C.slide && String(C.slide.fillingFid) === String(fid); });
+    var host = null; try { host = B.relations && B.relations.hostOf ? B.relations.hostOf(fid) : null; } catch (e) { host = null; }
+    if (!cuts.length && host != null) return refuse('family-opening-baked', '#' + fid + ' fills #' + host + ' through an opening baked into that host (no opening row): the hole would stay behind');
+    var resized = cuts.filter(function (c) { return ops.some(function (r) { return r.op_type === 'GEOM_CUT_RESIZE' && String(par(r).cutId) === String(c.id); }); });
+    if (resized.length) return refuse('family-cut-edited', 'the opening #' + resized[0].id + ' of #' + fid + ' was resized by hand: resize the door or the opening, not both');
+    var mesh = { k: ax.k, ext: ax.ext, s: ax.s - ax.mn };
+    if (cuts.length) {
+      var db = aabb(B.meshFor(fid)); if (!db) return refuse('no-target', '#' + fid + ' has no mesh on screen to measure');
+      var CM = window.CutMove, net = CM ? CM.netOverrides(ops) : null;
+      var probe = ops.concat([{ id: -1, op_type: 'GEOM_PARAM', parameters: { parent: fid, path: path, value: value, mesh: mesh } }]);
+      for (var i = 0; i < cuts.length; i++) {
+        var c = cuts[i], C = par(c), hb = aabb(B.meshFor(C.parent));
+        var cv = net && net.byCut[String(c.id)] ? CM.applyOverrides(C.void, net.byCut[String(c.id)]) : C.void, oldB = boxOfVoid(cv);
+        var fv = familyVoid(C, probe); if (!fv) return refuse('family-oblique', 'the opening #' + c.id + ' cannot follow #' + fid);
+        var newB = FF().flexBox(oldB, fv.kw, fv.dw, fv.dh);
+        // the opening must straddle the door's stretch planes (else the map moves the wrong faces)
+        var dwc = (db[fv.kw] + db[3 + fv.kw]) / 2, sz = db[2] + (plan.axes.h.ok ? plan.axes.h.s - plan.axes.h.mn : 0);
+        if (!(oldB[2 * fv.kw] < dwc && oldB[2 * fv.kw + 1] > dwc) || (fv.dh && !(oldB[4] < sz && oldB[5] > sz)))
+          return refuse('family-opening-misfit', 'the opening #' + c.id + ' does not span the stretch plane of #' + fid + ': it cannot follow by the same rule');
+        if (hb) {
+          if ((newB[2 * fv.kw] < hb[fv.kw] - 1e-6 && newB[2 * fv.kw] < oldB[2 * fv.kw] - 1e-9) || (newB[2 * fv.kw + 1] > hb[3 + fv.kw] + 1e-6 && newB[2 * fv.kw + 1] > oldB[2 * fv.kw + 1] + 1e-9))
+            return refuse('off-wall', 'the opening #' + c.id + ' would run past the end of #' + C.parent);
+          if (newB[5] > hb[5] + 1e-6 && newB[5] > oldB[5] + 1e-9) return refuse('opening-above-top', 'the opening #' + c.id + ' would reach z = ' + newB[5].toFixed(3) + ', above the top of #' + C.parent + ' (' + hb[5].toFixed(3) + ')');
+        }
+        for (var j = 0; j < ops.length; j++) {
+          var d = ops[j]; if (d.op_type !== 'GEOM_CUT' || d.id === c.id) continue; var D = par(d); if (String(D.parent) !== String(C.parent) || !D.void || !D.void.c1) continue;
+          var dv = boxOfVoid(net && net.byCut[String(d.id)] ? CM.applyOverrides(D.void, net.byCut[String(d.id)]) : D.void);
+          if (boxOverlap(newB, dv, 1e-6) && !boxOverlap(oldB, dv, 1e-6)) return refuse('overlaps-opening', 'the opening #' + c.id + ' would overlap opening #' + d.id + ' in #' + C.parent);
+        }
+        // the door itself (its frame is wider than its hole) against every other filling of the same host — Copy into wall's own rule (overlaps-filling)
+        var dB0 = [db[0], db[3], db[1], db[4], db[2], db[5]], dB1 = FF().flexBox(dB0, fv.kw, fv.dw, fv.dh), others = new Set();
+        ops.forEach(function (x) { if (x.op_type !== 'GEOM_CUT') return; var X = par(x); if (String(X.parent) === String(C.parent) && X.slide && X.slide.fillingFid != null && String(X.slide.fillingFid) !== String(fid)) others.add(String(X.slide.fillingFid)); });
+        try { (B.relations && B.relations.childrenOf ? B.relations.childrenOf(C.parent) : []).forEach(function (k) { if (String(k) !== String(fid)) others.add(String(k)); }); } catch (err) { /* no relation index */ }
+        var hitF = null; others.forEach(function (k) { if (hitF || !rowOf(k, ops)) return; var ob = aabb(B.meshFor(+k) || B.meshFor(k)); if (!ob) return; var oB = [ob[0], ob[3], ob[1], ob[4], ob[2], ob[5]];
+          if (boxOverlap(dB1, oB, 1e-6) && !boxOverlap(dB0, oB, 1e-6)) hitF = k; });
+        if (hitF) return refuse('overlaps-filling', '#' + fid + ' would run into door/window #' + hitF + ' in #' + C.parent);
+      }
+    }
+    return { ok: true, family: true, cur: cur, value: value, path: path, mesh: mesh, cuts: cuts.length, fillings: 0 };
+  }
   // commit(fid, path, value, ui) — the ONE gesture: check, then ONE signed GEOM_PARAM row (one Ctrl+Z); ui = {setStat, toast, syncHistory}
   async function commit(fid, path, value, ui) {
     ui = ui || {};
@@ -322,17 +451,18 @@
       if (ui.setStat) ui.setStat('⛔ ' + c.why); if (ui.toast) ui.toast('⛔ ' + c.why, 'error');
       return c;
     }
-    var r = await B.oplog.commit({ op_type: 'GEOM_PARAM', parameters: { parent: fid, path: c.path, value: c.value } }, {});
+    var row = { parent: fid, path: c.path, value: c.value }; if (c.family) row.mesh = c.mesh;   // §FAMILY: the measurement the row was made against
+    var r = await B.oplog.commit({ op_type: 'GEOM_PARAM', parameters: row }, {});
     var ms = performance.now() - t0, touched = r && r.touched ? r.touched.length : (r && r.incremental ? 0 : 'full');
     console.log(TAG + ' commit row=' + r.id + ' fid=' + fid + ' path=' + c.path + ' ' + fmt(c.cur) + '→' + fmt(c.value) + ' ms=' + Math.round(ms) + ' touched=' + touched +
       ' incremental=' + !!(r && r.incremental) + ' openings=' + c.cuts + ' fillings=' + c.fillings);
+    if (c.family) console.log('§FAMILY commit row=' + r.id + ' fid=' + fid + ' ' + c.path + '=' + fmt(c.value) + ' (was ' + fmt(c.cur) + ', mesh ext ' + fmt(c.mesh.ext) + ' k=' + c.mesh.k + ' s=' + fmt(c.mesh.s) + ') ms=' + Math.round(ms) + ' touched=' + touched + ' openings=' + c.cuts);
     if (ui.syncHistory) ui.syncHistory();
     if (ui.setStat) ui.setStat((LABEL[c.path] || c.path) + ' of #' + fid + ': ' + fmt(c.cur) + ' → ' + fmt(c.value) + ' (one signed row, Ctrl+Z undoes it)');
     return Object.assign({ ok: true, row: r.id, ms: ms, touched: touched }, c);
   }
   async function commitTyped(fid, text, ui) {
     var o = rowOf(fid, liveOps());
-    if (o && o.op_type === 'GEOM_INSERT') return commit(fid, 'height', NaN, ui);   // the refusal names the reason (target-crafted)
     var p = parseTyped(text, o ? o.op_type : null);
     if (p.reason) {
       console.log(TAG + '-REFUSE reason=' + p.reason + ' fid=' + fid + ' typed=' + JSON.stringify(String(text)) + ' why=' + p.why + ' (nothing committed)');
@@ -501,13 +631,13 @@
     TAG: TAG, WHITELIST: WHITELIST, ALIAS: ALIAS, LABEL: LABEL, POSITIVE: POSITIVE, JUSTIFY: JUSTIFY,
     par: par, getPath: getPath, setPath: setPath, index: index, liveOps: liveOps, rowOf: rowOf, overridesOf: overridesOf,
     effective: effective, effectiveOf: effectiveOf, thinAxis: thinAxis, resolve: resolve, resolveAll: resolveAll, rows: rows, parseTyped: parseTyped,
-    check: check, commit: commit, commitTyped: commitTyped,
+    check: check, commit: commit, commitTyped: commitTyped, familyOf: familyOf, familyVoid: familyVoid, paramTouch: paramTouch, checkFamily: checkFamily, FAMILY_PATHS: FAMILY_PATHS,
     TYPE_OPS: TYPE_OPS, TYPE_CLS: TYPE_CLS, INHERIT: INHERIT, TYPE_EDIT: TYPE_EDIT, typeEffective: typeEffective, typeOf: typeOf, typesFor: typesFor, touchOf: touchOf,
     parseTypeTyped: parseTypeTyped, checkType: checkType, commitType: commitType, commitTypeTyped: commitTypeTyped, checkRetype: checkRetype, retype: retype,
     newTypeRow: newTypeRow, parseLayers: parseLayers, sumLayers: sumLayers
   };
   if (typeof window !== 'undefined' && window.Bonsai) {
-    window.Bonsai.params = { effective: effective, rows: rows, index: index, editable: function (fid) { var o = rowOf(fid, liveOps()); return !!(o && WHITELIST[o.op_type]); } };
+    window.Bonsai.params = { effective: effective, rows: rows, index: index, editable: function (fid) { var o = rowOf(fid, liveOps()); return !!(o && (WHITELIST[o.op_type] || (o.op_type === 'GEOM_INSERT' && rows(fid)))); } };
     // §TYPE (spec §4): the types' own index — key → instances, fid → key — one source per question (rides ask Bonsai.relations, types ask this)
     window.Bonsai.types = { index: function (ops) { var I = index(ops || liveOps()); return { defs: I.defs, of: I.of, inst: I.inst }; },
       instancesOf: function (key, ops) { return (index(ops || liveOps()).inst.get(String(key)) || []).slice(); }, typeOf: typeOf, effective: typeEffective, list: typesFor };

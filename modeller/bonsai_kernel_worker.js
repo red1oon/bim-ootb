@@ -546,7 +546,9 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
   // leaf's key gains ':p' + _pk and so does every later row that writes the same feature (its cuts, moves, rotations: they read the edited solid).
   // No GEOM_PARAM in play → no '_pk' anywhere → keys byte-identical to before. pKeyDrop = the RED control (the suffix ignored → stale cache).
   const pSuf = new Map();
-  if (!pKeyDrop) for (const op of ops) { const P = typeof op.parameters === 'string' ? null : op.parameters; if (P && P._pk) pSuf.set(String(op.id), ':p' + P._pk); }
+  // §FAMILY (SPEC_PARAMETRIC_FAMILY.md §0.1): a CUT resolved with _pk (its opening follows a flexed filling) re-keys the feature it writes (its host)
+  if (!pKeyDrop) for (const op of ops) { const P = typeof op.parameters === 'string' ? null : op.parameters; if (!P || !P._pk) continue;
+    const tgt = op.op_type === 'GEOM_CUT' && op.parent != null ? String(op.parent) : String(op.id); pSuf.set(tgt, (pSuf.get(tgt) || '') + ':p' + P._pk); }
   const sufOf = (fid) => (cmSuf.get(String(fid)) || '') + (pSuf.get(String(fid)) || '');
   const cutMoves = cmSuf.net;
   for (const op of ops) {

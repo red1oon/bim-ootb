@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=08ccf447', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=2bafbb5c', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -72,9 +72,13 @@
     paramLib() {
       if (window.DesignerParam) return Promise.resolve(window.DesignerParam);
       if (this._dpP) return this._dpP;
-      this._dpP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=f55268e2', _self).href;
+      // §FAMILY (SPEC_PARAMETRIC_FAMILY.md §0.1): family_flex.js (the stretch-plane rule) arrives with it — the same first use, never at page open
+      const ff = window.FamilyFlex ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('family_flex.js?v=29595863', _self).href;
+        s.onload = () => res(); s.onerror = () => rej(new Error('load failed family_flex.js')); document.head.appendChild(s); });
+      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=67bea8fd', _self).href;
         s.onload = () => res(window.DesignerParam);
-        s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); });
+        s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); }))
+        .catch(e => { this._dpP = null; throw e; });
       return this._dpP;
     },
     // §TYPE (SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT): type rows (GEOM_TYPE / _OVERRIDE / GEOM_RETYPE) resolve through the same owner
@@ -531,7 +535,7 @@
       if (window.Bonsai.library) {
         const buildOne = (op) => {
           refused.delete(op.id);
-          const md = this._foldInsertNoting(op, moveBy.get(op.id), gridBy.get(op.id), refused);
+          const md = this._foldInsertNoting(op, moveBy.get(op.id), gridBy.get(op.id), refused, ops);
           meshes.push(md);
           const m = this._hostMesh(md, opts);
           if (md.anchor) anchorN++; else totalTris += md.triangleCount;   // §ANCHOR: excluded from every count
@@ -580,7 +584,11 @@
     },
     // §RELOAD-FOLD (§6.2 item 3): foldInsert, noting an insert refused because the real mesh it names is not registered (yet) — that refusal is
     // a fact about the PAGE, not the log, so the projection must not keep it once the mesh arrives
-    _foldInsertNoting(op, mv, grid, refused) {
+    // §FAMILY (SPEC_PARAMETRIC_FAMILY.md §0.1 — W-FAMILY-FLEX F2): an insert with w / h rows folds RESOLVED (parameters.flex), the one owner's view
+    //   (designer_param.js resolve) — measured before this: the hole followed (worker path) while the door mesh stayed its source size
+    _foldInsertNoting(op, mv, grid, refused, ops) {
+      const DP = window.DesignerParam;
+      if (DP && ops) { const I = DP.index(ops); if (I.size && I.by.has(String(op.id))) op = DP.resolve(op, ops); }
       try { return window.Bonsai.library.foldInsert(op, mv, grid); }
       catch (e) {
         const P = typeof op.parameters === 'string' ? JSON.parse(op.parameters) : op.parameters;
@@ -627,7 +635,7 @@
           return [P.child].concat(idx && window.SdgCascade ? window.SdgCascade.rideClosure(idx, P.child) : []);
         }
         case 'GEOM_ROOM_MOVE': return (P.members || []).map(m => m && m.featureId).filter(f => f != null);
-        case 'GEOM_PARAM': return P.parent != null ? [P.parent] : null;   // §PARAM (SPEC_DESIGNER_PARITY.md §3): the edited element (a worker leaf: its key gains ':p'+digest; its through-host cuts re-key with it)
+        case 'GEOM_PARAM': return P.parent == null ? null : (window.DesignerParam && ops && (P.path === 'w' || P.path === 'h') ? window.DesignerParam.paramTouch(o, ops) : [P.parent]);   // §FAMILY: + the host of each opening tied to a flexed insert   // §PARAM (SPEC_DESIGNER_PARITY.md §3): the edited element (a worker leaf: its key gains ':p'+digest; its through-host cuts re-key with it)
         // §TYPE (SPEC_DESIGNER_PARITY.md §4): a type row touches every instance of its type (Bonsai.types — the types' own index, never a ride);
         // a retype touches its element. Read by designer_param.js touchOf; not loaded → null → the full replay (§3.1 fallback rule)
         case 'GEOM_TYPE': case 'GEOM_TYPE_OVERRIDE': case 'GEOM_RETYPE': return window.DesignerParam && ops ? window.DesignerParam.touchOf(o, ops) : null;
@@ -719,7 +727,7 @@
         if (!op || promoted.has(f) || !window.Bonsai.library) continue;                 // no longer active (undone / deleted), or now the worker's
         try {
           refused.delete(f);
-          const md = this._foldInsertNoting(op, moveBy.get(f), gridBy.get(f), refused);
+          const md = this._foldInsertNoting(op, moveBy.get(f), gridBy.get(f), refused, ops);
           const m = this._hostMesh(md, opts);
           g.add(m); if (this._byFid) this._byFid.delete(f); this._fidNote(m); rebuilt++; replaced.add(f);
         } catch (e) { console.warn(TAG + ' insert fold fail ' + e); }
