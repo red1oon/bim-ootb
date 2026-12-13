@@ -156,6 +156,7 @@
   <button id="b-slab" title="Slab: draw a floor, a ceiling or a flat roof by outline, rectangle or picked walls, with a typed thickness (one outline, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15l10 5 10-5"/><path d="M2 12l10 5 10-5-10-5z"/></svg><span>Slab</span></button>
   <button id="b-roof" title="Roof: a pitched roof from a convex outline and one pitch; click an edge to make it a gable, Enter to place (one outline, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13 12 4l10 9"/><path d="M5 11v9h14v-9"/></svg><span>Roof</span></button>
   <button id="b-palette" title="Palette: the types of your own models — add the open model's wall types and door / window types (real meshes), then draw or place with them, offline too"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Palette</span></button>
+  <button id="b-schedule" title="Schedule: a table of the model's doors, windows and drawn walls with their type and sizes — edit a cell: it is the same one-row change as typing it on the element (one Ctrl+Z)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg><span>Schedule</span></button>
   <button id="b-extrude" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L12 2L16 6"/><path d="M12 2V22"/></svg><span>Extrude</span></button>
   <button id="b-constrain" disabled style="display:none" title="Constraint intent the solver enforces on the sketch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg><span>Axis</span></button>
   <button id="b-cut" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg><span>Cut</span></button>
@@ -1122,6 +1123,16 @@ const _drawTool = (tool, label) => async () => {
 bWall.onclick = _drawTool('wall', 'Wall');
 bSlab.onclick = _drawTool('slab', 'Slab');
 bRoof.onclick = _drawTool('roof', 'Roof');
+// §SCHEDULE (prompts/SPEC_DESIGNER_PARITY.md §9d — Witness: W-SCHEDULE-EDIT): the editable schedule is schedule_panel.js, loaded on the first click (BROWSER_BOOT_WEIGHT
+// rule 4). Its cells call DesignerParam.commitTyped / retype — the #dim-param / #dim-retype calls below: no second edit path.
+const bSchedule = document.getElementById('b-schedule');
+let _schP = null;
+window.Bonsai.scheduleLib = function () {
+  if (window.SchedulePanel && window.SchedulePanel.ctx) return Promise.resolve(window.SchedulePanel);
+  if (!_schP) _schP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'schedule_panel.js?v=17777639'; s.onload = () => res(window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f) })); s.onerror = () => { _schP = null; rej(new Error('schedule_panel.js did not load')); }; document.head.appendChild(s); });
+  return _schP;
+};
+if (bSchedule) bSchedule.onclick = () => window.Bonsai.scheduleLib().then(S => S.toggle()).catch(e => setStat('Schedule did not load: ' + e.message));
 // §PALETTE (prompts/SPEC_DESIGNER_PARITY.md §5 — Witness: W-PALETTE): designer_palette.js loads on first use (the Palette button, or the Wall tool's
 // type list), the _wallTool loader copied. The page hands it its own pick, id and status helpers once.
 const bPalette = document.getElementById('b-palette');
