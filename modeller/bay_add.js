@@ -1,7 +1,7 @@
 // bay_add.js — §D89 ADD A BAY to a repeating-bay building (prompts/DXF2BIM_FOUNDATION_LANE.md §D89 / §D90, W-DXF-ADD-BAY). Read the log after every run.
 // PURE planner (no DOM / THREE): the rule comes from the building type's own row (element_defaults.json building_types[<type>].edits.bay_repeat); the page
 // (dxf_import_ui.js) supplies the op rows, every insert's measured world box and the grid, and commits the plan as ONE gesture (modeller.html Bonsai.commitBay).
-// Nothing is invented: a copy is the source op's own parameters one pitch on; a stretch is (L + pitch) / L of a measured length; a bay is "typical" by its class counts.
+// Nothing is invented: a copy is the source op's own parameters one REPEAT step on; a stretch is SPAN's new length over a measured length; a bay is "typical" by its class counts.
 // Log tags: §DXF-BAY.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -9,6 +9,20 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var PARENT_MUTATING = { GEOM_CUT: 1, GEOM_FILLET: 1, GEOM_SHELL: 1, GEOM_OFFSET: 1, GEOM_FILLET_VARIABLE: 1, GEOM_CHAMFER_DIST_ANGLE: 1, GEOM_DRAFT: 1 };   // the ops that promote an insert to a worker solid (bonsai_kernel.js _computeSeeds)
+  // §2.9 (prompts/SPEC_PARAMETRIC_FAMILY.md §2.9 one engine: bay and baluster — Witnesses: W-DXF-ADD-BAY, W-BOM-ONE-ENGINE): the building is a BOM — its bay set a
+  // REPEAT line at the measured pitch, its full-length members / coverings SPAN lines, its frames and hosted fillings FIXED (riding). The sizing CALLS the shared
+  // engine (viewer/bom_engine/bom_strategies.js, the railing's count calls the same functions): no repeat / stretch arithmetic is kept here. mm in, m out.
+  var MM = 1000;
+  function BS() {
+    var g = typeof self !== 'undefined' && self.BomStrategies ? self.BomStrategies : null;
+    if (!g && typeof require === 'function') g = require('../viewer/bom_engine/bom_strategies.js');
+    if (!g) throw new Error('§DXF-BAY bom_strategies.js (viewer/bom_engine) not loaded');
+    return g;
+  }
+  // n bays at the pitch, one more laid by REPEAT (the template = one bay): the bay count after and the step the new bay sits on (0.1 mm = the §1 tolerance)
+  function bayRepeat(pitch, nBays) { var r = BS().REPEAT({ available: (nBays + 1) * pitch * MM + 0.1, templateSize: pitch * MM, buffer: 0, edgeOffset: 0, minCount: 0, maxCount: null }); return { n: r.count, step: (r.positions[1] - r.positions[0]) / MM }; }
+  // a full-length member is a SPAN: its new length = what SPAN fills when the bay set grows one step; the GEOM_SCALE factor is that over its current length
+  function spanFactor(Lm, step) { return BS().SPAN({ available: (Lm + step) * MM, edgeOffset: 0 }).size / MM / Lm; }
   var TAG = '§DXF-BAY', ON_LINE = 0.3;   // ON_LINE: an element whose centre is this close (m) to a grid line belongs to that line's frame (the §D88 bay probe's tolerance)
 
   function sig(counts) { return Object.keys(counts).sort().map(function (k) { return k + ':' + counts[k]; }).join(','); }
@@ -64,7 +78,7 @@
     var bk = end === 'min' ? typ[0] : typ[typ.length - 1], pitch = L[bk + 1] - L[bk];
     if (typ.some(function (i) { return Math.abs((L[i + 1] - L[i]) - pitch) > 1e-6; })) { out.why = 'the identical bays do not share one pitch'; return out; }
     // insert after bay bk (end max) or before it (end min): the hinge line, the side that moves, the direction
-    var hinge = end === 'min' ? bk : bk + 1, dir = end === 'min' ? -1 : 1, d = dir * pitch, X = L[hinge];
+    var rep = bayRepeat(pitch, L.length - 1), hinge = end === 'min' ? bk : bk + 1, dir = end === 'min' ? -1 : 1, d = dir * rep.step, X = L[hinge];
     var beyond = function (r) { var c = (r.box[k] + r.box[k + 3]) / 2; return dir > 0 ? c > X + ON_LINE : c < X - ON_LINE; };
     var badSpan = span.filter(function (r) { return strC.indexOf(r.cls) < 0 || Math.abs(((r.params.placement || {}).rot || 0) % 180) > 1e-6; });
     if (badSpan.length) { out.why = badSpan.length + ' full-length element(s) the rule does not stretch or that are yawed (first: #' + badSpan[0].id + ' ' + badSpan[0].cls + ')'; return out; }
@@ -72,7 +86,7 @@
     var onSpan = Object.keys(hostOf).filter(function (f) { return span.some(function (r) { return r.id === hostOf[f]; }); });
     if (onSpan.length) { out.why = onSpan.length + ' filling(s) hosted by a full-length element that the bay stretches (first: #' + onSpan[0] + ' in #' + hostOf[onSpan[0]] + '): a stretch rides proportionally, not one pitch on'; return out; }
     var id = 'bay-' + axis + hinge + '-' + Date.now().toString(36), mv = { dx: 0, dy: 0, dz: 0 }; mv['d' + axis] = d;
-    var tag = { id: id, axis: axis, index: end === 'min' ? hinge : hinge + 1, pos: X + d, pitch: pitch, dir: dir, from: bk };
+    var tag = { id: id, axis: axis, index: end === 'min' ? hinge : hinge + 1, pos: X + d, pitch: pitch, dir: dir, shift: d, from: bk };   // shift = the REPEAT step, signed (the gate reads it)
     // 1 move the hosts + free elements beyond the hinge; their fillings ride
     rows.forEach(function (r) { if (span.indexOf(r) >= 0 || !beyond(r) || hostOf[r.id] != null) return; out.ops.push({ op_type: 'GEOM_MOVE', params: Object.assign({ parent: r.id, induced: 'bay-add' }, mv) }); out.moved.push(r.id); });
     rideOps(C, out.moved, mv, out);
@@ -87,13 +101,17 @@
     out.copy = { edges: cp.edges, guidOf: cp.guidOf, copyOf: cp.copyOf, riders: cp.riders, cuts: cp.cuts, firstId: copier.firstId };
     // 3 stretch the full-length members / coverings by one pitch (local axis = the longest of the op's CURRENT local size = its bbox x the product of the GEOM_SCALEs already on it,
     //   as the fold multiplies them; GEOM_SCALE is anchored at the local min edge). Before: the insert's own bbox, so a second bay over-stretched what the first had stretched.
-    span.forEach(function (r) { var ld = dimsOf(r), lk = ld.indexOf(Math.max.apply(null, ld)), Lm = ld[lk], f = (Lm + pitch) / Lm;
+    span.forEach(function (r) { var ld = dimsOf(r), lk = ld.indexOf(Math.max.apply(null, ld)), Lm = ld[lk], f = spanFactor(Lm, rep.step);
       out.ops.push(scaleOp(r.id, lk, f, 'bay-add'));
       if (dir < 0) out.ops.push({ op_type: 'GEOM_MOVE', params: Object.assign({ parent: r.id, induced: 'bay-add' }, mv) });
       out.stretched.push({ id: r.id, cls: r.cls, length: Lm, factor: f, dims: ld }); });
     out.ok = true; out.tag = tag; out.pitch = pitch; out.hingeLabel = labs[hinge] || String(hinge);
     out.counts = out.copied.reduce(function (a, c) { a[c.cls] = (a[c.cls] || 0) + 1; return a; }, {});
     out.never = Object.keys(never).map(function (c) { return { cls: c, why: never[c], inBay: bays[bk].counts[c] || 0 }; });
+    // §2.9 the building as a BOM (derived, nothing stored): the bay set REPEAT (CONVENTION: the type row's bay_repeat), full-length SPAN, frames / fillings FIXED
+    out.bom = { parent: 'building', lines: [{ child: 'bay ' + best, strategy: 'REPEAT', qty: rep.n, pitch: pitch, provenance: 'CONVENTION (the building type row edits.bay_repeat)' },
+      { child: 'full-length members / coverings', strategy: 'SPAN', qty: span.length, provenance: 'SHAPE (longer than 1.5 pitches)' },
+      { child: 'frames + hosted fillings', strategy: 'FIXED', qty: lines.reduce(function (a, l) { return a + l.rows.length; }, 0) + Object.keys(hostOf).length, provenance: 'SHAPE (on a grid line / hosted)' }] };
     return out;
   }
 
@@ -147,5 +165,5 @@
     return { added: added.toString(), changed: changed.toString(), total: added.add(changed).toString(), lines: lines };
   }
 
-  return { plan: plan, shift: shift, cost: cost, TAG: TAG, ON_LINE: ON_LINE };
+  return { plan: plan, shift: shift, cost: cost, TAG: TAG, ON_LINE: ON_LINE , bayRepeat: bayRepeat, spanFactor: spanFactor };
 });

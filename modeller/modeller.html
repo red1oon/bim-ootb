@@ -282,7 +282,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=cc54bfb0" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
 <script src="viewer_db_export.js?v=573b0e6b" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
-<script src="dxf_import_ui.js?v=bcea4116" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
+<script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
 <script src="bonsai_grid.js?v=e4d92c05" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
 <!-- Grid Kinematics engine (§S270, pure recompose math) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
@@ -2797,7 +2797,7 @@ function _shiftRows(axis, th) {
 let _bayAddP = null;
 function _ensureBayAdd() {
   if (window.BayAdd) return Promise.resolve(true);
-  if (!_bayAddP) _bayAddP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'bay_add.js?v=3675c1a1'; s.onload = () => { console.log('§BLOCK-SHIFT bay_add.js loaded on first use'); res(true); }; s.onerror = () => { _bayAddP = null; rej(new Error('bay_add.js did not load')); }; document.head.appendChild(s); });
+  if (!_bayAddP) _bayAddP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'bay_add.js?v=15afe07f'; s.onload = () => { console.log('§BLOCK-SHIFT bay_add.js loaded on first use'); res(true); }; s.onerror = () => { _bayAddP = null; rej(new Error('bay_add.js did not load')); }; document.head.appendChild(s); });
   return _bayAddP;
 }
 window.__gridShift = async (id, delta) => {
@@ -2962,7 +2962,7 @@ window.Bonsai.commitBay = async (ops, changedIds, label, copy) => {
   const r = await _commitUserGesture(ops);
   if (copy) { const pub = await _publishCopies(copy, r); if (!pub.ok) { setStat('add a bay refused: ' + pub.why); return { verify: false, ids: [], gate: 'refused: ' + pub.why, refused: pub.why }; } }
   // the copies are new feature ids: the gate checks them too, each inheriting its source's relations (sdg_gate opts.copies)
-  const copies = {}; ops.forEach((o, i) => { const bc = o.params && o.params.bayCopy; if (o.op_type === 'GEOM_INSERT' && bc && r.ids && r.ids[i] != null) { const sh = [0, 0, 0]; sh[bc.axis === 'x' ? 0 : 1] = bc.dir * bc.pitch; copies[r.ids[i]] = { src: bc.src, shift: sh }; } });
+  const copies = {}; ops.forEach((o, i) => { const bc = o.params && o.params.bayCopy; if (o.op_type === 'GEOM_INSERT' && bc && r.ids && r.ids[i] != null) { const sh = [0, 0, 0]; sh[bc.axis === 'x' ? 0 : 1] = bc.shift;   /* §2.9 the planner's REPEAT step (bay_add.js), not a second product here */ copies[r.ids[i]] = { src: bc.src, shift: sh }; } });
   const gateMsg = _runGate(before, (changedIds || []).concat(r.ids || []), { copies }); window.__lastGate = gateMsg;
   if (window.Bonsai.grid.foldFromOplog) window.Bonsai.grid.foldFromOplog();
   setStat((label || 'bay added') + '  verify=' + r.verify + (gateMsg ? '  ' + gateMsg : '')); audioCue('commit'); syncHistory();

@@ -1104,6 +1104,9 @@ B5 one Ctrl+Z restores all 445; B6 a non-repeating set (the Duplex) refuses with
 `TM_4D5D_VARIANCE_LANE.md` §S8-QTY). W-S8-PURE 9 / 0: P7 a grid SCALE y ×1.5 = 3906 = the same GEOM_SCALE's independent SQL recompute; P7b a 30° yaw named `GEOM_GRID_MOVE(oblique)`, 0; P7c a grid
 TRANSLATE 0. On main: P7 / P7b / P7c FAIL (`unsupported=["GEOM_GRID_MOVE"]`, 0). Next: step 2, the bay copies + long-member stretch in `extra.ops`, priced as ADDED / CHANGED.
 
+**§D89 → one engine (2026-12-14):** the add-bay sizing now calls the shared BOM engine's REPEAT / SPAN (`viewer/bom_engine/bom_strategies.js`), the same functions
+as a railing's baluster count: bim-ootb `prompts/SPEC_PARAMETRIC_FAMILY.md` §2.9 (W-BOM-ONE-ENGINE; W-DXF-ADD-BAY unchanged).
+
 ## §D90 RULES BY BUILDING TYPE LIVE IN THE ONE TYPE ROW, NOT IN CODE (owner 2026-10-28: "think out if some rules abstraction needed by type or category of building" -> "agree")
 **Measured (2026-10-28):** the abstraction already exists — `modeller/element_defaults.json` `building_types` (`General`, `Farming Shed`) with cited `overrides`, `expect`ed classes and
 `typical` ranges; the type in force is the `building.type` setting (`@DEFAULT=building.type,<type>` or the editor's dropdown; `dxf2defaults.js:18`), read by `dxf2defaults`, `dxf2typology`
