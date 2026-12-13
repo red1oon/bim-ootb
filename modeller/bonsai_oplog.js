@@ -36,21 +36,29 @@
           this.db = new SQL.Database(restored.bytes);
           console.log(TAG + ' restored saved model bytes=' + restored.bytes.length + ' source=' + restored.source);
           if (restored.source === 'idb') console.log(TAG + ' §AUTOSAVE_FIX path=idb_fallback bytes=' + restored.bytes.length + ' reload_restore=true');
-        } catch (e) { console.warn(TAG + ' restore failed ' + e); this.db = new SQL.Database(); }
-      } else this.db = new SQL.Database();
-      window.KernelOps.ensureTable(this.db);
-      // W-SIGN: install an edge signer so every committed op carries a verifiable signature over its op_hash.
-      window.KernelOps.setSigner({
-        sign: async (h) => sha256hex(SECRET + '|' + h),
-        verify: async (h, s) => s === await sha256hex(SECRET + '|' + h)
-      });
-      this._signed = true;
+        } catch (e) { console.warn(TAG + ' restore failed ' + e); this.db = null; }
+      }
+      this._freshDb(SQL, this.db);
       // restore the group counter so new commits mint fresh gids (max existing group ordinal). §P8: scan BOTH
       // minted prefixes — a reloaded session whose max ordinal lives on a gesture-grp gid would otherwise
       // re-mint that ordinal and commitGroup's idempotency would SILENTLY return the old group instead of
       // committing the new gesture.
       try { const r = this.db.exec("SELECT gid FROM kernel_ops WHERE gid LIKE 'geom-grp-%' OR gid LIKE 'gesture-grp-%'"); if (r.length) this._n = r[0].values.reduce((m, v) => Math.max(m, parseInt(String(v[0]).replace(/^(geom|gesture)-grp-/, '')) || 0), 0); } catch (e) { }
       console.log(TAG + ' signed DB ready (kernel_ops chain + edge signer) groups=' + this._n);
+      return this.db;
+    },
+
+    // §6b D1 (prompts/SPEC_DESIGNER_PARITY.md — Witness: W-OPLOG-CLEAR): the ONE fresh-DB step — the given (restored) DB or a new empty one, its
+    // kernel_ops table, the edge signer (W-SIGN: every committed op carries a verifiable signature over its op_hash). _ensureDb and clear() both call it.
+    _freshDb(SQL, db) {
+      this._SQL = SQL;
+      this.db = db || new SQL.Database();
+      window.KernelOps.ensureTable(this.db);
+      window.KernelOps.setSigner({
+        sign: async (h) => sha256hex(SECRET + '|' + h),
+        verify: async (h, s) => s === await sha256hex(SECRET + '|' + h)
+      });
+      this._signed = true;
       return this.db;
     },
 
@@ -354,7 +362,10 @@
     // RESURRECTED from the stale IDB entry on the next open of the same key). The IDB purge is fire-and-forget —
     // same style as _save()'s _idbPut — because no clear() call site awaits it; the synchronous localStorage
     // removal + in-memory reset semantics stay exactly as before. Witness: W-E2E-OPLOG-CLEAR-IDB.
-    clear() { if (this.db) { try { this.db.close(); } catch (e) { } } this.db = null; this._rows = null; this._opsCache = null; this._n = 0; this._cursor = 0; this._dropVerified('clear'); try { localStorage.removeItem(this._KEY); } catch (e) { } this._idbDelete(this._KEY); if (window.Bonsai && window.Bonsai.clearKernelCache) window.Bonsai.clearKernelCache(); this._emit(); },
+    // §6b D1: Clear leaves an EMPTY signed op-log (not none), so every reader answers 0 rows until the next commit; nothing is saved for it.
+    clear() { if (this.db) { try { this.db.close(); } catch (e) { } } this.db = null; this._rows = null; this._opsCache = null; this._n = 0; this._cursor = 0; this._dropVerified('clear'); try { localStorage.removeItem(this._KEY); } catch (e) { } this._idbDelete(this._KEY);
+      if (this._SQL) { this._freshDb(this._SQL); console.log(TAG + ' clear → empty signed DB rows=0'); }
+      if (window.Bonsai && window.Bonsai.clearKernelCache) window.Bonsai.clearKernelCache(); this._emit(); },
 
     // Read the live GEOM ops out of the signed log, mapped to fold-op shape (parent rides in parameters).
     // §OUTLINER-STALL: memoized — before, a FRESH SQL scan+JSON.parse of every GEOM row on EVERY call; the Outliner's "Components"
