@@ -1277,7 +1277,7 @@ copied hole became a fixed box and a later type thickness edit was refused `thic
 the door + its hole (parent = the copied south wall, fillingFid = the copied door) + 1 GEOM_LINK; every box = source + shift (max error 1.9e-6:
 Float32 meshes at ~30 m, judged to 1e-5); the copied hole open; one Edit type → 8 walls 0.30, Ctrl+Z 0.25; the copied wall nudged 1 m carries the
 copied door (`§LINK-RIDE derived`), the source door stays; one Ctrl+Z removes the 7 rows, Ctrl+Y restores; PAR 0 differ. Re-run: W-CLIPBOARD (node)
-6 / 0; W-CLIPBOARD-KEYS 1 / 1 with K1 ("no empty ground point in view") the same red as on main (MODELLER_MASTER's carried list). Logs:
+6 / 0; W-LINK-ROWS 13 / 0; W-CLIPBOARD-KEYS 1 / 1 with K1 ("no empty ground point in view") the same red as on main (MODELLER_MASTER's carried list). Logs:
 `~/.cache/author_feas/designer/family/logs/copy_*.log`.
 
 ### §9d Editable schedule — a table of doors, windows and walls whose cells ARE the one edit path
