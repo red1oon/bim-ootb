@@ -156,6 +156,7 @@
   <button id="b-slab" title="Slab: draw a floor, a ceiling or a flat roof by outline, rectangle or picked walls, with a typed thickness (one outline, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15l10 5 10-5"/><path d="M2 12l10 5 10-5-10-5z"/></svg><span>Slab</span></button>
   <button id="b-roof" title="Roof: a pitched roof from a convex outline and one pitch; click an edge to make it a gable, Enter to place (one outline, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13 12 4l10 9"/><path d="M5 11v9h14v-9"/></svg><span>Roof</span></button>
   <button id="b-palette" title="Palette: the types of your own models — add the open model's wall types and door / window types (real meshes), then draw or place with them, offline too"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Palette</span></button>
+  <button id="b-section" title="Section: cut the view — Plan (a horizontal cut 1 m above the floor), Section X, Section Y, Off (click to change); type the plane's position (m) + Enter. A view, not an edit: nothing is written"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M5 12V6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v6"/><path d="M5 16v2"/><path d="M19 16v2"/><path d="M9 18h6"/></svg><span>Section</span></button>
   <button id="b-extrude" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L12 2L16 6"/><path d="M12 2V22"/></svg><span>Extrude</span></button>
   <button id="b-constrain" disabled style="display:none" title="Constraint intent the solver enforces on the sketch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg><span>Axis</span></button>
   <button id="b-cut" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg><span>Cut</span></button>
@@ -198,6 +199,7 @@
   <input id="dim-rad" type="number" step="0.05" min="0.01" value="0.1" title="Fillet / chamfer radius (m)" style="display:none;pointer-events:auto;width:50px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
   <input id="dim-type" placeholder="type: layer1=0.12" title="Edit the TYPE of the selected element: every element of that type follows (one signed change, one Ctrl+Z). layerN=0.12 (a layer's thickness), t=0.25 (a type without layers), h=3.2 (its default height), name=Ext 300" style="display:none;pointer-events:auto;width:112px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
   <select id="dim-retype" title="Change type: move the selected element(s) to another type of this model (one gesture, one Ctrl+Z)" style="display:none;pointer-events:auto;width:112px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none"></select>
+  <input id="dim-section" type="number" step="0.1" placeholder="cut m" title="Section: the cutting plane's position (m) — Enter moves it (a view, nothing is written)" style="display:none;pointer-events:auto;width:64px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
   <input id="dim-param" placeholder="h=3.2" title="Change a dimension of the selected element after placing it: h=3.2 (height), t=0.25 (thickness), z=0.1 (base), j=left|centre|right (a wall's justification). Enter writes one signed change (one Ctrl+Z); doors stay in their holes" style="display:none;pointer-events:auto;width:70px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
 </div>
 <div id="hist" style="position:fixed;bottom:36px;left:252px;right:10px;display:flex;align-items:center;gap:10px;z-index:10;color:#6b7488;font-size:11px;font-family:ui-monospace,monospace">
@@ -1107,7 +1109,7 @@ const bWall = document.getElementById('b-wall');
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=d42f52b1'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=7867bb6a'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,
@@ -1122,6 +1124,21 @@ const _drawTool = (tool, label) => async () => {
 bWall.onclick = _drawTool('wall', 'Wall');
 bSlab.onclick = _drawTool('slab', 'Slab');
 bRoof.onclick = _drawTool('roof', 'Roof');
+// §SECTION (prompts/SPEC_DESIGNER_PARITY.md §9a — Witness: W-SECTION-CUT): the section cut is section_plane.js, loaded on the first click (BROWSER_BOOT_WEIGHT
+// rule 4). A view, not an edit: no row. #b-section cycles Off → Plan → Section X → Section Y; #dim-section + Enter moves the plane.
+const bSection = document.getElementById('b-section'), dimSection = document.getElementById('dim-section');
+let _secP = null;
+window.Bonsai.sectionLib = function () {
+  if (window.SectionPlane && window.SectionPlane.ctx) return Promise.resolve(window.SectionPlane);
+  if (!_secP) _secP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'section_plane.js?v=7a27f36a'; s.onload = () => res(window.SectionPlane.init({ THREE, renderer, setStat, btn: bSection, field: dimSection, requestRender: () => { if (window.A && A.requestRender) A.requestRender(); } })); s.onerror = () => { _secP = null; rej(new Error('section_plane.js did not load')); }; document.head.appendChild(s); });
+  return _secP;
+};
+if (bSection) bSection.onclick = () => window.Bonsai.sectionLib().then(S => S.cycle()).catch(e => setStat('Section did not load: ' + e.message));
+if (dimSection) dimSection.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation();
+  const S = window.SectionPlane; if (!S || S.mode === 'off') return;
+  S.set(S.mode, dimSection.value === '' ? NaN : +dimSection.value); dimSection.blur();
+});
 // §PALETTE (prompts/SPEC_DESIGNER_PARITY.md §5 — Witness: W-PALETTE): designer_palette.js loads on first use (the Palette button, or the Wall tool's
 // type list), the _wallTool loader copied. The page hands it its own pick, id and status helpers once.
 const bPalette = document.getElementById('b-palette');
@@ -1829,8 +1846,10 @@ function pickAt(clientX, clientY, opts) {
   // the object behind (or nothing). §V1's bucket-level filter stays in _dwPickables; this is the per-instance
   // leg, and it covers EVERY hover/click/shift-click path (they all raycast through here).
   const hits = raycaster.intersectObjects(list, false);   // sorted by distance — nearest SURVIVING hit wins
+  const SP = window.SectionPlane && window.SectionPlane.plane ? window.SectionPlane : null;   // §SECTION (SPEC_DESIGNER_PARITY §9a): what the cut hides is never picked
   for (let k = 0; k < hits.length; k++) {
     if (hits[k].object.isInstancedMesh && window.Bonsai.isInstanceHidden(hits[k].object, hits[k].instanceId)) continue;
+    if (SP && !SP.kept(hits[k].point)) continue;
     return hits[k];
   }
   return null;
@@ -1850,12 +1869,14 @@ function featuresInRect(x0, y0, x1, y1) {                  // features whose pro
   g.children.forEach(o => {
     if (!o.isMesh || o.userData.featureId == null || !o.visible || o.userData.anchor) return;   // §V1: hidden = not marquee-selectable either; §ANCHOR never marquee-selectable
     o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox;
+    if (window.SectionPlane && window.SectionPlane.beyond(bb)) return;   // §SECTION: wholly beyond the cut = not drawn, not marquee-selectable
     const c = new THREE.Vector3((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2).project(camera);
     const sx = r.left + (c.x + 1) / 2 * r.width, sy = r.top + (1 - c.y) / 2 * r.height;
     if (c.z < 1 && sx >= lo.x && sx <= hi.x && sy >= lo.y && sy <= hi.y) out.push(o.userData.featureId);
   });
   return out;
 }
+window.__featuresInRect = featuresInRect;   // test hook (W-SECTION-CUT S2: the marquee's own set)
 canvas.addEventListener('pointerdown', (e) => {           // CAPTURE — freeze controls before OrbitControls sees the shift-drag
   if (!inSelectCtx() || e.button !== 0 || !e.shiftKey) return;
   marquee = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false };
