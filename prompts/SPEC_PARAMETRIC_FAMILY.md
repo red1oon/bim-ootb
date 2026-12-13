@@ -367,3 +367,142 @@ opened scene on main either (fids 1963–1966 differ: the last gesture's rows), 
 13 / 0, PART=4 8 / 1 (A4 SECTION, known). **Deletion budget (app code):** family_flex.js +48 / −8, bonsai_kernel.js +5 / −3, bonsai_library.js +1, designer_param.js +4
 (the BOM extraction is the new part; every stretch / count line it replaced is gone). Logs: `~/.cache/author_feas/designer/yellow/logs/family_bom_*`,
 `bomreplay_*`, `A_*`.
+### §2.0b The owner's policy this implements (2026-12-09)
+ a value or kind that is not stated is inferred in a fixed order and shown yellow — (1) evidence
+(measured geometry, printed sizes, the model's own data); (2) a stated method that turns that evidence into a value (a written rule with its falsifier,
+logged with its basis); (3) the type's convention (a cited standard) where the evidence stops; (4) the result arrives as a YELLOW default the user
+accepts or switches. No Revit, no add-in, no Revit-as-oracle (MODELLER_MASTER §REVIT-VAULT-STUDY route (c) is NOT taken: its licence question stays open).
+
+### §2.0a Census first — what the public residents' IFCs carry (`modeller/tools/family_ifc_census.py`, IfcOpenShell 0.8.4, 2026-12-14)
+| resident (schema) | doors: n · OverallWidth/Height stated · Pset_DoorCommon values | windows: n · Overall stated | lining / panel entities (via the type) · with any value |
+|---|---|---|---|
+| Duplex (IFC2X3, Revit) | 14 · 14/14 · Reference, IsExternal, FireRating | 24 · 24/24 | 6 door + 6 window lining · **0** |
+| SampleHouse (IFC4, Revit) | 3 · 3/3 · Reference, IsExternal, ThermalTransmittance | 4 · 4/4 | 3 lining + 3 panel + 1 window lining · **0** |
+| HHS (IFC2X3) | 133 · 133/133 · Reference, IsExternal | 0 | 24 lining · **0** |
+| Clinic (IFC2X3, Revit) | 254 · 254/254 · Reference, IsExternal, FireRating | 58 · 58/58 | 19 + 1 lining · **0** |
+| HospitalGarage (IFC4, Revit) | 9 · 9/9 | 28 · 28/28 | 5 lining + 5 panel + 4 window lining · **0** |
+| Hospital (IFC4, Revit) | 440 · 440/440 | 131 · 131/131 | 40 lining + 40 panel + 17 window lining · **0** |
+| SampleCastle (IFC2X3, ArchiCAD) | 205 · 104/104 · IsExternal, GlazingAreaFraction, ThermalTransmittance, FireRating | 259 · 67/67 | 12 door lining · **12**, 16 panel · **16**, 4 + 5 window · **4 + 4** |
+So: OverallWidth / OverallHeight are stated almost everywhere (the w / h a user types); the lining facts that would name a KEPT BAND (LiningThickness
+= the jamb / head width, ThresholdThickness = the sill) are filled only in the ArchiCAD resident (SampleCastle: LiningThickness 90 mm, LiningDepth 114,
+ThresholdThickness 67; window FrameThickness 78). Revit's exporter writes them only from family parameters with those names (§REVIT-VAULT-STUDY f3):
+every Revit resident has them EMPTY. Pset_*Common holds no size. Terminal is left out (its source is not a public file).
+
+### §2.1 The rules of a part, and the evidence level of each (`family_ladder.js`, new, pure; geometry stays in `family_flex.js`)
+A part's resize rules, per role `w` / `h` (§0 / §1), each with ONE evidence level and its logged basis (`§FAMILY-RULE fid= role= kind= level= basis=`):
+| kind | what it says | levels it can reach |
+|---|---|---|
+| `stretch` | which band of the axis holds the BOM's SPAN (§0 rule 2: the vertex-free gap through the centre) | SIBLING · IFC · SHAPE · DEFAULT · CHOSEN |
+| `kept` | the bands either side keep their size (frame, stiles, sill: the BOM's FIXED lines) | SIBLING · IFC · SHAPE |
+| `count` | a run of repeated pieces is laid again (§1) by a strategy: keep pitch = REPEAT / fixed number = FIXED / max gap = CENTERED at a convention's count | SIBLING · SHAPE · CONVENTION · CHOSEN |
+| `slope` (§2.4) | a part whose crossing faces all run along ONE sloped direction grows along it | SIBLING · DEFAULT · CHOSEN |
+| `refused` | the axis is not a parameter, with the §0 / §1 reason | SHAPE (the measured reason) |
+**The ladder, best first (a stated method each, with its falsifier):**
+- **SIBLING** (confirmed, not yellow): the model's OWN other size of the same design. *Design* = the model's name for it: the IFC class + the text
+  before the first `:` of the element name (Revit writes `Family:Type:Id`), else the whole name (ArchiCAD names the object). The rule on axis `r` is
+  confirmed when this mesh flexed to the sibling's extent on `r` has the sibling's planes on `r` (≤ 1e-4 from the min face: §0.1 F6's metric); a
+  count rule when the sibling's run has the same piece and pitch and the count `countOf` predicts. *Falsifier:* a sibling whose planes differ — the
+  rule is then NOT sibling-confirmed and its basis says `sibling <hash> disagrees by Δ` (it keeps its lower level).
+- **IFC**: the part's IFC lining data, when the file fills it: a `kept` band on `w` equal to LiningThickness on both sides (≤ 1 mm), on `h` the top
+  band = LiningThickness and the bottom band = ThresholdThickness (or 0 when none is stated) → `kept` and the `stretch` it implies are IFC. OverallWidth
+  / OverallHeight equal to the mesh extents (≤ 1 mm) are logged in the basis (the typed value IS the IFC value), not a level on their own.
+  *Falsifier:* a stated thickness that differs from the measured band → logged `ifc disagrees`, no IFC level.
+- **SHAPE**: the mesh alone leaves no alternative. `stretch`: the axis has exactly ONE interior candidate band (a gap between two planes, neither of
+  them the outermost, whose crossing faces pass the §0 prismatic check). `kept`: the measured bands. `count` in keep-pitch mode: the pitch measured
+  on exact copies (§1). *Falsifier:* the census §2.3 (a SHAPE rule that a held-out sibling refutes counts against SHAPE).
+- **CONVENTION** (yellow): a row of `modeller/family_conventions.json` for the part's IFC class, each row citing a published standard (clause +
+  source URL + what was read). **No citation, no row:** a row without `source.standard`, `source.clause`, `source.url` and `source.quote` is REFUSED
+  at load (`§FAMILY-CONVENTION refused row=…`) and never applies.
+- **DEFAULT** (yellow): the class-blind rule's own choice where nothing above decides it: `stretch` with SEVERAL interior candidates (the centre one
+  is chosen), and `slope` (§2.4).
+- **CHOSEN** (the user's, blue "you", the 2D editor's look): a switch the user made (§2.2).
+A part's rules are computed once per mesh (memoised by hash, as `planFor`) plus once per sibling set.
+
+### §2.2 Shown and switchable — the 2D yellow-marker look and model, reused
+**The model** (one implementation): the rows go through `Dxf2Prep.Defaults()` — the 2D importer's register: SIBLING / IFC / SHAPE rows are
+`stated(key, value, evidence)`, DEFAULT / CONVENTION rows are `assume(key, value, why, options)`, a switch is `override(key, value)` → `chosen`.
+**The look:** the Properties panel's new group **"How it resizes"** (props_panel.js) uses the 2D editor's classes and colours (dxf_meta_editor.js):
+a yellow row background (`dm-defrow`, rgba(245,217,10,.16)) and a yellow `default` chip (`dm-src default`, #f5d90a) for DEFAULT and CONVENTION; a blue
+`you` chip (`dm-src user`) for CHOSEN; the level word in grey for SIBLING / IFC / SHAPE. Each row's title (hover) is its basis.
+**The switches** (a `<select>` on the row; changing it = ONE signed row, one Ctrl+Z):
+- `stretch` → any candidate band of that axis (`rule.w.band` / `rule.h.band`, value `[lo, hi]` from the min face, 1e-6 m). "Keep a band" (e.g. a
+  sill) is choosing another band to stretch: the sill then keeps its size.
+- `count` → `pitch` (default, the engine's REPEAT) · `fixed` (FIXED: the source number, re-positioned in proportion between the mapped first and
+  last piece) · `maxgap` (only when a convention row gives a sphere for the class: the fewest pieces whose clear gap is < the sphere, placed by
+  CENTERED; the engine clamps a MAX count and a sphere asks a MIN, so that count is the adapter's, the one mismatch with the engine logged here)
+  — `rule.w.count` / `rule.h.count`. **BOM view:** a switch changes ONE line's strategy (which line holds SPAN; a run's REPEAT / FIXED / CENTERED).
+- value `null` = back to the default (the §0.2 reset pattern).
+**The row:** an element WITH a component type → `GEOM_TYPE_OVERRIDE {parent: typeKey, path: 'rule.w.band' | …, value}` (the rule is the design's:
+every element of the type follows); an untyped element → `GEOM_PARAM {parent: fid, path, value}`. Precedence = §0.2's (type < type override <
+instance). Duplicate type (§0.2) copies the effective rule with the size. The fold reads `parameters.flex.rule` (designer_param `resolve`), family_flex
+`withRule(plan, rule)` re-derives the plan (memoised), the opening map is unchanged (w still grows about the centre, h from the base).
+**Refusals** (`§PARAM-REFUSE`, 0 rows): `rule-not-a-candidate` (a band that is not a candidate of the axis), `rule-no-convention` (maxgap with no
+convention row), `rule-unchanged`.
+
+### §2.3 A score without Revit, from the residents' own data (the accuracy of the rule, and the evidence for which DEFAULTs to trust)
+For every design (§2.1's key) with ≥ 2 sizes in a resident (size = the mesh's w × h extent to 1 mm), every ordered pair (A → B): flex A to B's
+extents on the axes where they differ, with A's rule as the ladder would give it WITHOUT sibling evidence, and compare with B's real mesh by
+F6's metric (planes per axis from the min face, ≤ 1e-4; a different plane count is a mismatch). Verdict per pair MATCH / MISMATCH / REFUSED, per
+design HOLDS (every pair matches). Reported per resident and class AND per the level A's rule had (SHAPE vs DEFAULT), printed from
+`§FAMILY-SCORE` lines by W-FAMILY-YELLOW. Residents: Duplex, Clinic, Hospital, HHS, SampleCastle (buildings / modeller `*_extracted.db`).
+
+### §2.4 Coverage extended as YELLOW where §0 refuses — only where a method exists
+- **Slope rule (a stair / ramp rail):** on an axis refused `family-oblique-band`, when EVERY face crossing the stretch plane (pieces of a sloped
+  run set aside) runs along ONE direction v (|n·v̂| ≤ 1e-3 of |n|; v̂ = the normalised cross product of the two least-parallel crossing normals),
+  the part grows ALONG v: the side of the plane that holds the HIGH end moves by Δ·v̂/|v̂ₖ| (Δ = typed − extent on the axis), the low end stays (so
+  its floor contact and the seat are unchanged), every sloped member stays one straight member (its faces stay on their planes). A **sloped run**
+  (≥ 3 exact copies with one constant 3-D step whose axis component ≠ 0, the step ∥ v̂ within 1e-3) is laid again from its mapped first piece at
+  the SOURCE 3-D step: n' = ⌊span'ₖ / Pₖ⌋ + 1 (§1 rule 5 along the slope). Level DEFAULT (yellow; SIBLING when a sibling confirms it).
+  Faces crossing in TWO directions (the Duplex 1100 mm guard rail: a sloped flight rail and a level landing rail in one piece) stay refused
+  `family-oblique-band`, the reason naming both directions: one map cannot keep both.
+- **Round parts** (a diameter rule): not built in this section — a method needs the profile (DXF2BIM `parametric(profile, params)`), ⛔ not decided here.
+
+### §2.5 Witness W-FAMILY-YELLOW (issue: *"a part's resize rule is guessed from its shape and shown as a fact: the user cannot see which part of it is
+evidence and which is a guess, nor switch a guess"*)
+Node part `modeller/tests/witness_family_yellow.js` (the residents' own meshes; `FF_PATH` / `FL_PATH` judge another build):
+- **Y1** every rule of every door / window / railing / furniture design carries a level from the five and a non-empty basis (count printed; VACUOUS
+  if 0 parts judged).
+- **Y2** regression: the §0.1 F6 pair (Duplex 0762 → 0864) is SIBLING-confirmed on w (their h is the same: a sibling says nothing on h), and the
+  rule equals today's (the flexed planes = F6's [0, 0.076, 0.940, 1.016]).
+- **Y3** levels decide what is yellow: the Duplex 0813 glass door's `w` stretch has 3 interior candidates → DEFAULT; the 0762 flush door's `w`
+  → SIBLING (its 0864 sibling), and WITHOUT siblings → SHAPE (one interior candidate).
+- **Y4** IFC rung: a SampleCastle door whose type states LiningThickness: its `w` kept bands vs the stated value (agree → IFC; disagree → logged).
+- **Y5** switch maths (pure, no page): `withRule` on the glass door, band = the left stile → flexed w: the glass and right stile keep their size,
+  the left stile grows by Δ; count `fixed` on Clinic's level rail → 13 pieces, evenly spaced; `maxgap` with the guard convention → clear gap < 0.100.
+- **Y6** conventions: every row of `family_conventions.json` loads with its citation; **falsifier:** the same file with one row's `source` removed →
+  that row refused at load, the others load.
+- **Y7** the census §2.3, printed per resident / class / level from `§FAMILY-SCORE` lines (a measurement, judged only as "non-empty").
+- **Y8** slope (§2.4): Clinic's ramp guard rail (8 posts at a 3-D step + 2 end posts, 5 sloped pipes) w + 1.0 → posts on the slope at the source
+  step (every step = the source step ≤ 1e-4), count = ⌊span'/P⌋ + 1, each pipe still ONE straight member (its vertices collinear in pairs along v
+  ≤ 1e-4); the low end unchanged; the Duplex 1100 mm guard rail still refused `family-oblique-band` naming two directions.
+Page part (`witness_family_yellow_page.js`, W-FAMILY-TYPE's setup, the door picked by RULE: the opened model's first door whose w stretch is
+DEFAULT): **P1** D1 selected → "How it resizes", the w stretch row DEFAULT with the yellow chip (#f5d90a) and row tint; **P2** w = +0.2 typed, then the
+band left of the centre chosen in the row's select → ONE GEOM_PARAM `rule.w.band`; that band +0.2 and the centre band back to its source size; Ctrl+Z
+byte-exact, Ctrl+Y; **P4** re-selected → CHOSEN with the blue "you" chip; **P3** a typed door (D2, `new=`; D3 retyped to it) switched → ONE
+GEOM_TYPE_OVERRIDE, D2 AND D3 take it, D1 untouched; PAR after each committing step. RED on main: no ladder.
+**Not built here (said):** the IFC rung in the PAGE (it needs the lining facts in the opened DB: an extractor table + resident patches); the page's
+SIBLING rung reads the opened model's element names (a palette door has none: no sibling there). **Found:** on SampleCastle 4 of 13 doors' IFC lining
+disagrees with the band the centre rule picks — the IFC names another candidate band; using it as the default is a behaviour change, left for after
+the page has the IFC facts.
+Re-run: W-FAMILY-FLEX node + page, W-FAMILY-TYPE, W-FAMILY-COUNT node + page, W-DESIGNER-CHAIN PART=3 / 4 (known red: PART=4 A4 SECTION on Clinic).
+**§2 (B) RESULT 2026-12-14 (bim-ootb `feat/yl-ladder`):** `family_ladder.js` (new, pure: the ladder, `loadConventions` (no citation, no row), `designKey`,
+`siblingCheck` (F6's metric), `ruleOf`; rows through `Dxf2Prep.Defaults()`), `family_conventions.json` (2 cited rows: Approved Document K 2013 ¶1.39 a / 3.3 a,
+100 mm sphere; IBC 2024 1015.4, 4 in / 102 mm), `family_flex.js` (`candidates`, `withRule`; count strategies REPEAT / FIXED / CENTERED; the §2.4 slope
+rule and sloped runs), `designer_param.js` (`chosenOf`, `ruleFor`, `familyRules`, `commitRule`, `ladderLib`, the page's siblings by the opened model's
+names; `resolve` hands `flex.rule` to the fold), `bonsai_library.js` (the fold applies `withRule`), `props_panel.js` ("How it resizes", the 2D yellow look,
+the switch select), `modeller.html` (`ctx.familyRules` / `switchRule`, the names reader), `tools/family_ifc_census.py` (§2.0a + `--json`).
+**W-FAMILY-YELLOW node: main 0 / 0 / 1 INCONCLUSIVE (no ladder) → branch 12 / 0** — Y1 675 rules on 178 Duplex / Clinic parts, each a level + basis (SHAPE 392,
+DEFAULT 283); Y2 0762 → 0864 SIBLING on w, flexed planes [0, 0.076, 0.94, 1.016]; Y3 glass door w DEFAULT (5 bands to switch to), 0762 SHAPE alone;
+Y4 SampleCastle: 9 of 13 doors IFC-confirmed (kept bands = LiningThickness), 4 logged as disagreeing; Y5 left stile as SPAN → +0.2 there, the rest kept;
+`fixed` 13 at 0.1617; `maxgap` (ADK 0.100 governs) → 14 pieces, clear gap 0.091 (the source's 0.1002 does not satisfy ADK; it does IBC's 0.102);
+Y6 2 rows load, the falsifier refuses the row without a source; Y7 36 census rows; Y8 Clinic ramp rail 8 → 9 posts on the 3-D step, 5 / 5 pipes straight, low
+end kept; the Duplex 1100 mm guard rail refused naming (0, 0.790, 0.613) and (0, 1, 0).
+**W-FAMILY-YELLOW page: main 1 / 1 (no ladder) → branch 8 / 0** — P1 the glass door's w row DEFAULT, row tint + chip rgb(245, 217, 10); P2 w 0.965 → 1.165 then
+the left stile chosen → ONE GEOM_PARAM `rule.w.band` = [0.076, 0.178], bands [0.076, 0.102, 0.809, 0.102, 0.076] → [0.076, 0.302, 0.609, 0.102, 0.076], Ctrl+Z /
+Ctrl+Y byte-exact, PAR 0 / 200; P4 CHOSEN "you"; P3 `new=Yellow ladder` on D2, D3 retyped → ONE GEOM_TYPE_OVERRIDE, D2 AND D3 switched, D1 untouched, PAR 0 / 200.
+**W-FAMILY-BOM (node) with this build:** 4 / 0 — byte-for-byte = main on 636 flexes, 12 flexes newly accepted by the slope rule (main refused them oblique:
+the Duplex 900 mm handrails, Clinic's pipe guard rails).
+**Re-run (this build):** W-FAMILY-FLEX node 30 / 0 + page 24 / 0 (F5: the 6 round fittings still refused — the slope rule does not take them) · W-FAMILY-TYPE
+26 / 0 · W-FAMILY-COUNT node 13 / 0 + page 13 / 0 · **W-FAMILY-BOM-REPLAY 13 / 0 against main's saved models (the ladder changes no old model)** ·
+W-DESIGNER-CHAIN PART=3 13 / 0, PART=4 8 / 1 (A4 SECTION, known) · W-PROPS-PANEL 6 / 2 here vs 5 / 3 on main (P4 falsifier + P6 opened .db red on both:
+pre-existing). Cache v416. **Deletion budget (app code):** +≈420 / −34 — new rules, no code superseded: the old default rule stays the DEFAULT rung.

@@ -14,6 +14,10 @@
 // §2.0 (SPEC_PARAMETRIC_FAMILY.md §2.0 — Witnesses: W-FAMILY-BOM, W-FAMILY-BOM-REPLAY): the family IS a BOM. This file is its EXTRACTOR (the HOW):
 // bomOf(plan, size) = parent + its pieces as lines {strategy per axis, qty}; the sizing CALLS the shared BOM engine (viewer/bom_engine/bom_strategies.js):
 // SPAN gives the stretch band its new size, REPEAT gives a run its count and its copies' offsets. No stretch / count arithmetic is kept here.
+// §2 (SPEC_PARAMETRIC_FAMILY.md §2 THE YELLOW LADDER — Witness: W-FAMILY-YELLOW): candidates(plan, role) = every band that could hold the SPAN (each
+// gap between consecutive planes passing the prismatic check); withRule(plan, rule) = the plan with another SPAN band and / or another count strategy
+// (pitch = REPEAT, fixed = FIXED, maxgap = CENTERED at a convention's count); the SLOPE rule (§2.4): an axis refused oblique whose crossing faces all
+// run along ONE direction v grows along v (high end moves, low end stays), its sloped runs laid again at the source 3-D step. Levels: family_ladder.js.
 // Pure: no THREE, no DOM. TRIPLE-EXPORT, the wall_geom.js pattern.
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) module.exports = factory();
@@ -124,6 +128,117 @@
     });
     return runs;
   }
+  // ── §2.4 sloped runs and the slope plan ────────────────────────────────────────────────────────────────────────────────────────────────────
+  function unit(v) { var L = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); return L > 0 ? [v[0] / L, v[1] / L, v[2] / L] : null; }
+  function crs(a, c) { return [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]]; }
+  function dot(a, c) { return a[0] * c[0] + a[1] * c[1] + a[2] * c[2]; }
+  // ≥ MIN_RUN exact copies (shape string equal) whose min corners step by ONE constant 3-D vector with a non-zero k component AND another non-zero one
+  function slopedRunsOn(p, pcs, k, taken) {
+    var groups = new Map(), runs = [];
+    pcs.forEach(function (P, n) {
+      if (taken[n] || P.verts.length < 3) return;
+      var key = P.verts.length + '|' + P.tris + '|' + [0, 1, 2].map(function (a) { return q(P.b[2 * a + 1] - P.b[2 * a]); }).join(',');
+      var L = groups.get(key); if (!L) groups.set(key, L = []); L.push(n);
+    });
+    groups.forEach(function (L) {
+      if (L.length < MIN_RUN) return;
+      L.sort(function (a, c) { return pcs[a].b[2 * k] - pcs[c].b[2 * k]; });
+      var st = function (a, c) { return [0, 1, 2].map(function (x) { return pcs[c].b[2 * x] - pcs[a].b[2 * x]; }); };
+      var same = function (u, w) { return Math.abs(u[0] - w[0]) <= PLANE_TOL && Math.abs(u[1] - w[1]) <= PLANE_TOL && Math.abs(u[2] - w[2]) <= PLANE_TOL; };
+      var i = 0;
+      while (i < L.length - 2) {
+        var s0 = st(L[i], L[i + 1]), j = i + 1;
+        if (!(s0[k] > PLANE_TOL) || [0, 1, 2].every(function (x) { return x === k || Math.abs(s0[x]) <= PLANE_TOL; }) || shapeOf(p, pcs[L[i]]) !== shapeOf(p, pcs[L[j]])) { i++; continue; }
+        while (j + 1 < L.length && same(st(L[j], L[j + 1]), s0) && shapeOf(p, pcs[L[j + 1]]) === shapeOf(p, pcs[L[i]])) j++;
+        if (j - i + 1 >= MIN_RUN) {
+          var mem = L.slice(i, j + 1), f = pcs[mem[0]], l = pcs[mem[mem.length - 1]];
+          runs.push({ k: k, n: mem.length, members: mem, tpl: mem[0], first: f.b[2 * k], last: l.b[2 * k], P: s0[k], step: s0, corner: [f.b[0], f.b[2], f.b[4]],
+            e: f.b[2 * k + 1] - f.b[2 * k], piece: [0, 1, 2].map(function (a) { return Math.round((f.b[2 * a + 1] - f.b[2 * a]) * 1e6) / 1e6; }), verts: f.verts.length });
+          i = j + 1;
+        } else i++;
+      }
+    });
+    return runs;
+  }
+  // the axis k of a part refused oblique: its sloped runs set aside, the gap through the centre of the rest, the faces crossing it — all along ONE
+  // direction v (|n·v̂| ≤ NORMAL_TOL) → ok, the high end (v̂ climbs in z) moves along v, the low end stays; else {ok:false, why} naming the directions
+  function slopePlan(p, ix, k, b, pcs, taken) {
+    var runs = slopedRunsOn(p, pcs, k, taken), nv = p.length / 3, skip = null;
+    if (runs.length) {   // bounded by the rest, as §1 rule 3
+      var restB = [Infinity, -Infinity], inRun = new Uint8Array(pcs.length); runs.forEach(function (R) { R.members.forEach(function (n) { inRun[n] = 1; }); });
+      pcs.forEach(function (P, n) { if (taken[n] || inRun[n]) return; restB[0] = Math.min(restB[0], P.b[2 * k]); restB[1] = Math.max(restB[1], P.b[2 * k + 1]); });
+      runs = runs.filter(function (R) { var lp = pcs[R.members[R.n - 1]]; return restB[0] <= R.first + PLANE_TOL && restB[1] >= lp.b[2 * k + 1] - PLANE_TOL; });
+      if (runs.length) { skip = new Int32Array(nv).fill(-1); runs.forEach(function (R, ri) { R.members.forEach(function (n) { pcs[n].verts.forEach(function (v) { skip[v] = ri; }); }); }); }
+    }
+    var A = axisPlan(p, ix, k, b, skip); if (A.reason === 'family-no-plane') return null;
+    var N = [];
+    for (var t = 0; t < ix.length; t += 3) {
+      if (skip && skip[ix[t]] >= 0) continue;
+      var a = ix[t] * 3, bb = ix[t + 1] * 3, cc = ix[t + 2] * 3, za = p[a + k], zb = p[bb + k], zc = p[cc + k];
+      if (!(Math.min(za, zb, zc) < A.s && Math.max(za, zb, zc) > A.s)) continue;
+      var n = unit(crs([p[bb] - p[a], p[bb + 1] - p[a + 1], p[bb + 2] - p[a + 2]], [p[cc] - p[a], p[cc + 1] - p[a + 1], p[cc + 2] - p[a + 2]])); if (n) N.push(n);
+    }
+    var dirOf = function (L) { var best = null, bm = 0; for (var i = 0; i < L.length; i++) for (var j = i + 1; j < L.length; j++) { var c = crs(L[i], L[j]), m = Math.sqrt(dot(c, c)); if (m > bm) { bm = m; best = c; } } return bm > 1e-3 ? unit(best) : null; };
+    var v = dirOf(N); if (!v) return null;
+    if (v[k] < 0) v = [-v[0], -v[1], -v[2]];
+    var off = N.filter(function (n) { return Math.abs(dot(n, v)) > NORMAL_TOL; });
+    var fmt = function (x) { return '(' + x.map(function (c) { return c.toFixed(3); }).join(', ') + ')'; };
+    if (off.length) { var v2 = dirOf(off); return { ok: false, why: N.length - off.length + ' of the ' + N.length + ' crossing faces run along ' + fmt(v) + ', ' + off.length + ' along ' + (v2 ? fmt(v2[k] < 0 ? v2.map(function (c) { return -c; }) : v2) : 'other directions') + ': one map cannot keep both directions' }; }
+    if (!(v[k] > 0.05)) return { ok: false, why: 'the crossing faces run along ' + fmt(v) + ', almost across the axis' };
+    var bad = runs.filter(function (R) { var c = crs(R.step, v); return Math.sqrt(dot(c, c)) > 1e-3 * Math.sqrt(dot(R.step, R.step)); });
+    if (bad.length) return { ok: false, why: 'a sloped run steps ' + fmt(bad[0].step) + ', not along the members ' + fmt(v) };
+    var high = v[2] > 1e-6 ? 1 : v[2] < -1e-6 ? -1 : 0, u = [v[0] / v[k], v[1] / v[k], v[2] / v[k]];
+    var out = Object.assign(A, { ok: true, oblique: 0, reason: undefined, why: undefined, slope: { v: v, u: u, high: high, crossing: N.length } });
+    if (runs.length) { out.runs = runs.map(function (R) { return { n: R.n, P: R.P, step: R.step, corner: R.corner, first: R.first, last: R.last, e: R.e, piece: R.piece, verts: R.verts, tplVerts: pcs[R.tpl].verts, members: R.members }; }); out.skip = skip; }
+    return out;
+  }
+  // ── §2 candidates (every band that could take the change) and withRule (a switched band / count mode) ──────────────────────────────────────────
+  // candidates(plan, role) → [{lo, hi (from the min face), ok (prismatic), crossing, oblique, interior (neither plane the outermost), current}]
+  function candidates(plan, role) {
+    var ax = plan.axes[role]; if (!ax || !plan._p) return [];
+    if (ax._cand) return ax._cand;
+    var p = plan._p, ix = plan._ix, k = ax.k, skip = ax.skip || null, mn = plan.bbox[2 * k], planes = planesOf(p, k, skip), out = [];
+    if (ax.slope) { ax._cand = [{ lo: r6(ax.lo - mn), hi: r6(ax.hi - mn), ok: true, crossing: ax.crossing, oblique: 0, interior: true, current: true }]; return ax._cand; }
+    var T = [];   // per triangle: its range on k and whether it runs along the axis
+    for (var t = 0; t < ix.length; t += 3) {
+      if (skip && skip[ix[t]] >= 0) continue;
+      var a = ix[t] * 3, bb = ix[t + 1] * 3, cc = ix[t + 2] * 3, za = p[a + k], zb = p[bb + k], zc = p[cc + k];
+      var n = crs([p[bb] - p[a], p[bb + 1] - p[a + 1], p[bb + 2] - p[a + 2]], [p[cc] - p[a], p[cc + 1] - p[a + 1], p[cc + 2] - p[a + 2]]), L = Math.sqrt(dot(n, n)) || 1;
+      T.push(Math.min(za, zb, zc), Math.max(za, zb, zc), Math.abs(n[k]) / L > NORMAL_TOL ? 1 : 0);
+    }
+    for (var i = 0; i + 1 < planes.length; i++) {
+      var lo = planes[i], hi = planes[i + 1]; if (!(hi - lo > MIN_GAP)) continue;
+      var s = (lo + hi) / 2, cr = 0, ob = 0;
+      for (var j = 0; j < T.length; j += 3) if (T[j] < s && T[j + 1] > s) { cr++; ob += T[j + 2]; }
+      out.push({ lo: r6(lo - mn), hi: r6(hi - mn), ok: ob === 0, crossing: cr, oblique: ob, interior: i > 0 && i + 2 < planes.length, current: ax.ok && Math.abs(lo - ax.lo) <= PLANE_TOL && Math.abs(hi - ax.hi) <= PLANE_TOL });
+    }
+    ax._cand = out; return out;
+  }
+  function r6(v) { return Math.round(v * 1e6) / 1e6; }
+  // withRule(plan, rule) → the plan with rule = {w: {band: [lo, hi], count: 'pitch'|'fixed'|'maxgap', G}, h: {…}} applied | {error, why}. Memoised per plan.
+  var _ruleMemo = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  function withRule(plan, rule) {
+    if (!rule) return plan;
+    var key = JSON.stringify(rule), M = _ruleMemo && _ruleMemo.get(plan); if (M && M.has(key)) return M.get(key);
+    var out = Object.assign({}, plan, { axes: Object.assign({}, plan.axes), rule: rule });
+    for (var r in rule) {
+      var R = rule[r], ax = plan.axes[r]; if (!R || !ax) continue;
+      var nax = ax;
+      if (R.band) {
+        var c = candidates(plan, r).filter(function (x) { return Math.abs(x.lo - R.band[0]) <= 1e-5 && Math.abs(x.hi - R.band[1]) <= 1e-5; })[0];
+        if (!c || !c.ok) return { error: 'rule-not-a-candidate', why: r + ' band ' + JSON.stringify(R.band) + ' is not a band of this part that can stretch' + (c ? ' (' + c.oblique + ' of its ' + c.crossing + ' crossing faces are sloped)' : '') };
+        var mn = plan.bbox[2 * ax.k], lo = mn + c.lo, hi = mn + c.hi;
+        nax = Object.assign({}, ax, { ok: true, reason: undefined, why: undefined, lo: lo, hi: hi, s: (lo + hi) / 2, gap: hi - lo, kept: (lo - ax.mn) + (ax.mx - hi), crossing: c.crossing, oblique: 0, band: [c.lo, c.hi], _cand: ax._cand });
+      }
+      if (R.count && nax.runs) {
+        if (R.count === 'maxgap' && !(R.G > 0)) return { error: 'rule-no-convention', why: r + ': max gap needs a convention row that states one' };
+        nax = Object.assign({}, nax, { runs: nax.runs.map(function (x) { return Object.assign({}, x, { mode: R.count, G: R.G }); }) });
+      }
+      out.axes[r] = nax;
+    }
+    if (_ruleMemo) { if (!M) _ruleMemo.set(plan, M = new Map()); M.set(key, out); }
+    return out;
+  }
   // analyse(positions, indices) → {bbox, roles:{w,h,d}: axis index, axes:{w,h,d}: axisPlan (+ .runs on that axis, §1), pieces, dropped}
   function analyse(positions, indices) {
     var b = bboxOf(positions), ex = b[1] - b[0], ey = b[3] - b[2];
@@ -147,14 +262,29 @@
       axes[r] = axisPlan(positions, indices, roles[r], b, skip);
       if (runs.length) { axes[r].runs = runs.map(function (R) { return { n: R.n, P: R.P, first: R.first, last: R.last, e: R.e, piece: R.piece, verts: R.verts, tplVerts: pcs[R.tpl].verts, members: R.members }; }); axes[r].skip = skip; }
     });
-    return { bbox: b, roles: roles, axes: axes, pieces: pcs.length, dropped: dropped, _ix: indices, _pcs: pcs };
+    // §2.4 the SLOPE rule: w refused oblique → try a growth along one sloped direction
+    if (axes.w && !axes.w.ok && axes.w.reason === 'family-oblique-band') {
+      var SL = slopePlan(positions, indices, roles.w, b, pcs, taken);
+      if (SL && SL.ok && byRole.w && byRole.w.length) axes.w.why += ' — it also holds a level run of ' + byRole.w[0].n + ' repeated pieces beside the slope: one map cannot keep both';
+      else if (SL && SL.ok) axes.w = SL;
+      else if (SL && SL.why) axes.w.why += ' — ' + SL.why;
+    }
+    return { bbox: b, roles: roles, axes: axes, pieces: pcs.length, dropped: dropped, _ix: indices, _pcs: pcs, _p: positions };
   }
   // §1: how many copies of a run's piece fit at the source pitch once its role takes `size` (null = unchanged): from the mapped first piece to the
   // mapped place of the last; n' = ⌊span'/P⌋ + 1
+  // §2.2 the count MODE = the BOM line's strategy: 'pitch' → REPEAT (§1, the default) · 'fixed' → FIXED (the source number, re-positioned in proportion
+  // between the mapped first and last piece) · 'maxgap' → CENTERED with the count a cited convention's sphere asks for (R.G: the fewest pieces whose
+  // clear gap P' − e is < G; the engine clamps a MAX, a sphere needs a MIN: that count is the adapter's, logged in the spec). {n, first, span, off, P}
   function countOf(ax, role, R, size) {
-    var f = mapper(ax, role, size); if (!f) return { n: R.n, first: R.first, span: R.last - R.first };
-    var a = f(R.first), z = f(R.last), span = z - a, rp = repeatRun(R, span), p0 = rp.positions[0];
-    return { n: rp.count, first: a, span: span, off: rp.positions.map(function (x) { return (x - p0) / MM; }) };   // off: each copy's offset from the first (REPEAT's centres)
+    var f = mapper(ax, role, size), mode = R.mode || 'pitch', E = BS();
+    var a = f ? f(R.first) : R.first, z = f ? f(R.last) : R.last, span = z - a, rp;
+    if (mode === 'fixed') rp = E.FIXED({ available: span * MM, origAvailable: (R.last - R.first) * MM, origPositions: R.members.map(function (m, i) { return i * R.P * MM; }) });
+    else if (mode === 'maxgap' && R.G > 0) { var n = Math.max(2, Math.floor(span / (R.G + R.e) + 1e-9) + 2); rp = E.CENTERED({ available: (span + R.e) * MM, childSize: R.e * MM, spacing: span / (n - 1) * MM, count: n }); }
+    else if (!f) return { n: R.n, first: R.first, span: R.last - R.first, P: R.P };
+    else rp = repeatRun(R, span);
+    var p0 = rp.positions[0], off = rp.positions.map(function (x) { return (x - p0) / MM; });
+    return { n: rp.count, first: a, span: span, off: off, P: off.length > 1 ? off[1] : R.P };   // off: each copy's offset from the first (the engine's positions)
   }
   // the 1-D map of one role: v → v' for a new overall size `size` (null = unchanged)
   function mapper(ax, role, size) {
@@ -162,6 +292,8 @@
     var d = spanGrowth(ax, size);
     if (Math.abs(d) < 1e-12) return null;
     if (role === 'h') return function (v) { return v > ax.s ? v + d : v; };
+    if (ax.slope && ax.slope.high > 0) return function (v) { return v > ax.s ? v + d : v; };    // §2.4: the high end is beyond s, the low end stays
+    if (ax.slope && ax.slope.high < 0) return function (v) { return v < ax.s ? v - d : v; };    // §2.4: the high end is before s
     return function (v) { return v > ax.s ? v + d / 2 : v - d / 2; };
   }
   // check(plan, role, size) → null | {reason, why}
@@ -183,12 +315,21 @@
   // carries its own `indices` (the topology changed); otherwise the indices are the caller's (same vertex count as before).
   function flex(positions, plan, size, indices) {
     var Ctor = positions.constructor === Array ? Array : positions.constructor, relay = [];
-    ['w', 'h'].forEach(function (r) { var ax = plan.axes[r]; if (ax && ax.runs && mapper(ax, r, size[r])) ax.runs.forEach(function (R, ri) { relay.push({ r: r, ax: ax, R: R, ri: ri, c: countOf(ax, r, R, size[r]) }); }); });
-    var maps = ['w', 'h'].map(function (r) { return { k: plan.roles[r], f: mapper(plan.axes[r], r, size[r]) }; }).filter(function (m) { return m.f; });
+    // §2.2: a run in 'maxgap' mode is laid again even at the source size (the convention re-spaces it); every other run only when its role changes size
+    ['w', 'h'].forEach(function (r) { var ax = plan.axes[r]; if (ax && ax.ok && ax.runs && (mapper(ax, r, size[r]) || ax.runs.some(function (R) { return R.mode === 'maxgap' && R.G > 0; }))) ax.runs.forEach(function (R, ri) { relay.push({ r: r, ax: ax, R: R, ri: ri, c: countOf(ax, r, R, size[r]) }); }); });
+    var maps = ['w', 'h'].map(function (r) { var ax = plan.axes[r]; return { k: plan.roles[r], f: mapper(ax, r, size[r]), u: ax && ax.slope ? ax.slope.u : null }; }).filter(function (m) { return m.f; });
+    // one vertex through every role's map: an axis map moves its own coordinate; a SLOPE map (§2.4) moves the vertex along its direction u (u_k = 1)
+    function mapAt(A, i) {
+      maps.forEach(function (m) {
+        if (!m.u) { A[i + m.k] = m.f(A[i + m.k]); return; }
+        var d = m.f(A[i + m.k]) - A[i + m.k]; if (d) { A[i] += d * m.u[0]; A[i + 1] += d * m.u[1]; A[i + 2] += d * m.u[2]; }
+      });
+    }
     if (!relay.length) {
       var out = new Ctor(positions.length);
       for (var i = 0; i < positions.length; i++) out[i] = positions[i];
-      maps.forEach(function (m) { for (var i = m.k; i < out.length; i += 3) out[i] = m.f(out[i]); });
+      if (maps.every(function (m) { return !m.u; })) maps.forEach(function (m) { for (var i = m.k; i < out.length; i += 3) out[i] = m.f(out[i]); });   // byte-for-byte §0 (axis by axis)
+      else for (var q = 0; q < out.length; q += 3) mapAt(out, q);
       return { positions: out, bbox: bboxOf(out) };
     }
     var ix = indices || plan._ix, nv = positions.length / 3, gone = new Uint8Array(nv), keep = new Int32Array(nv).fill(-1), nk = 0, extra = 0, v;
@@ -196,26 +337,30 @@
     for (v = 0; v < nv; v++) if (!gone[v]) keep[v] = nk++;
     var P = new Ctor((nk + extra) * 3), o = 0;
     for (v = 0; v < nv; v++) if (!gone[v]) { P[o++] = positions[3 * v]; P[o++] = positions[3 * v + 1]; P[o++] = positions[3 * v + 2]; }
-    maps.forEach(function (m) { for (var i = m.k; i < nk * 3; i += 3) P[i] = m.f(P[i]); });
+    if (maps.every(function (m) { return !m.u; })) maps.forEach(function (m) { for (var i = m.k; i < nk * 3; i += 3) P[i] = m.f(P[i]); });
+    else for (var q2 = 0; q2 < nk * 3; q2 += 3) mapAt(P, q2);
     // the template piece's triangles (local to its vertex list)
     var tris = [], counts = [];
     for (var t = 0; t < ix.length; t += 3) if (!gone[ix[t]]) tris.push(keep[ix[t]], keep[ix[t + 1]], keep[ix[t + 2]]);
     relay.forEach(function (x) {
       var R = x.R, k = plan.roles[x.r], loc = new Map(); R.tplVerts.forEach(function (tv, j) { loc.set(tv, j); });
       var tt = []; for (var t = 0; t < ix.length; t += 3) if (loc.has(ix[t])) tt.push(loc.get(ix[t]), loc.get(ix[t + 1]), loc.get(ix[t + 2]));
+      // §2.4 a SLOPED run: copies of its first piece along the source 3-D step (the engine's offset on k, scaled by step / P), from the first piece moved by the slope map
+      var sl = R.step && x.ax.slope ? x.ax.slope : null, d0 = sl ? x.c.first - R.first : 0;
       for (var c = 0; c < x.c.n; c++) {
-        var base = o / 3;
+        var base = o / 3, oc = x.c.off[c];
         R.tplVerts.forEach(function (tv) {
           for (var a = 0; a < 3; a++) {
             var val = positions[3 * tv + a];
-            if (a === k) val = val - R.first + x.c.first + x.c.off[c];
-            else maps.forEach(function (m) { if (m.k === a) val = m.f(val); });
+            if (sl) val = val + d0 * sl.u[a] + oc * (R.step[a] / R.P);
+            else if (a === k) val = val - R.first + x.c.first + oc;
+            else maps.forEach(function (m) { if (m.k === a && !m.u) val = m.f(val); });
             P[o++] = val;
           }
         });
         for (var j = 0; j < tt.length; j++) tris.push(base + tt[j]);
       }
-      counts.push({ role: x.r, n0: R.n, n: x.c.n, P: R.P, first: x.c.first });
+      counts.push({ role: x.r, n0: R.n, n: x.c.n, P: R.mode && R.mode !== 'pitch' ? x.c.P : R.P, P0: R.P, mode: R.mode || 'pitch', first: x.c.first, slope: !!sl });
     });
     return { positions: P, indices: Uint32Array.from(tris), bbox: bboxOf(P), counts: counts };
   }
@@ -259,5 +404,5 @@
     if (hash != null && _memo.has(hash)) return _memo.get(hash);
     var p = analyse(positions, indices); if (hash != null) _memo.set(hash, p); return p;
   }
-  return { analyse: analyse, planFor: planFor, check: check, flex: flex, bomOf: bomOf, bomLine: bomLine, flexBox: flexBox, mapper: mapper, bboxOf: bboxOf, countOf: countOf, piecesOf: piecesOf, PLANE_TOL: PLANE_TOL, NORMAL_TOL: NORMAL_TOL };
+  return { analyse: analyse, planFor: planFor, check: check, flex: flex, bomOf: bomOf, bomLine: bomLine, candidates: candidates, withRule: withRule, flexBox: flexBox, mapper: mapper, bboxOf: bboxOf, countOf: countOf, piecesOf: piecesOf, PLANE_TOL: PLANE_TOL, NORMAL_TOL: NORMAL_TOL };
 });
