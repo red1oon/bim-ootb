@@ -62,6 +62,11 @@
           const lv = Number(m[4]) + ',' + Number(m[5]);
           marks.push({ text: '@LANDING=' + lv, x: Number(at[1]), y: Number(at[2]) }); say('  LANDING=' + lv + ' at (' + at[1] + ',' + at[2] + ')  [FROM_SOURCE_MODEL: the slab ' + m[1] + ', §STAIR_LANDING]');
         });
+        R.log.forEach(l => {   // §OPENING_EMPTY (SPEC_SHEETS §10.24, G8.4): one positioned @VOID per empty opening the plan cuts, at its box centre, FROM the model
+          const m = /^§OPENING_EMPTY guid=(\S+) storey='([^']*)' box=\(([-\d.]+),([-\d.]+)\)-\(([-\d.]+),([-\d.]+)\) width=([\d.]+) z=([-\d.]+)\.\.([-\d.]+)/.exec(l); if (!m || m[2] !== st.name) return;
+          const x = Number(((Number(m[3]) + Number(m[5])) / 2).toFixed(2)), y = Number(((Number(m[4]) + Number(m[6])) / 2).toFixed(2)), v = Number(m[7]) + ',' + Number(m[8]) + ',' + Number(m[9]);
+          marks.push({ text: '@VOID=' + v, x, y }); say('  VOID=' + v + ' at (' + x + ',' + y + ')  [FROM_SOURCE_MODEL: the opening ' + m[1] + ', §OPENING_EMPTY]');
+        });
         if (st.foundation) {   // §FDN_PLAN (SPEC_SHEETS §ROUND-TRIP-CLOSING G5): the footings' depth, FROM the model; one range per sheet (@BODYZ is one per kind), else said and not marked
           const ft = M.els.filter(e => e.cls === 'IfcFooting' && e.storey === st.name), z0s = Array.from(new Set(ft.map(e => r3(e.z0)))), z1s = Array.from(new Set(ft.map(e => r3(e.z1))));
           if (ft.length && z0s.length === 1 && z1s.length === 1) { marks.push({ text: '@BODYZ=footing,' + z0s[0] + ',' + z1s[0] }); say('  BODYZ=footing,' + z0s[0] + ',' + z1s[0] + '  [FROM_SOURCE_MODEL: ' + ft.length + ' footings]'); }
