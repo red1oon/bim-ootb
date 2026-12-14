@@ -71,6 +71,7 @@
       } else if (kind === 'ROOF') {
         const rs = R.views.roof; marks.push({ text: '@LEVEL=' + r3(rs.elev) }); say('  LEVEL=' + r3(rs.elev));
         if (M.roof_top === null) say('  §MARK_GAP no @ROOF (no IfcRoof / IfcSlab)'); else marks.push({ text: '@ROOF=' + r3(M.roof_top) });
+        roofWindows(M, rs, marks, say, R.log);   // SPEC_SHEETS §10.16 (G4): the skylights' sizes, positioned
       } else {
         if (kind === 'SECTION') {
           const xs = grid.x.map(g => g[1]), X = R.model && Number.isFinite(R.model.sectionX) ? R.model.sectionX : Number(((xs[0] + xs[1]) / 2).toFixed(6)); marks.push({ text: '@CUT=X,' + Number((X * 1000).toFixed(2)) });
@@ -193,6 +194,20 @@
     pend.forEach(t => { if (finalAt[t.fk].size > 1) { if (!said['f' + t.fk]) { said['f' + t.fk] = 1; say('  §MARK_GAP TAG door at (' + t.p[0] + ',' + t.p[1] + '): moved tags ' + Array.from(finalAt[t.fk]).sort().join(' / ') + ' meet, not tagged'); } return; } marks.push({ text: '@TAG=door,' + t.l, x: t.p[0], y: t.p[1] }); });
   }
   // §F8 D24: the window schedule + tags. Size from what the writer drew: w = the gap cut along the wall (§OPENING along), h = the window's own z extent, sill = z0 minus the
+  // SPEC_SHEETS §10.16 (G4): each skylight the roof plan draws (§SKYLIGHT) gets its size FROM the model: @SCHEDULE=<label>,window,<w>,<h>,<sill> (mm; w = the longer plan
+  // side, h = its z extent, sill = z0 above the roof sheet's level) and @TAG=window,<label> at its centre. Labels as planWindows (a type with two sizes: "<type> [WxH S<sill>]").
+  function roofWindows(M, rs, marks, say, rlog) {
+    const gs = rlog.map(l => /^§SKYLIGHT guid=(\S+)/.exec(l)).filter(Boolean).map(m => m[1]), here = gs.map(g => M.els.find(e => e.guid === g && e.cls === 'IfcWindow')).filter(x => x && Number.isFinite(x.z0) && Number.isFinite(x.z1));
+    if (!here.length) return;
+    const szOf = x => (Math.max(x.x1 - x.x0, x.y1 - x.y0) * 1000).toFixed(1) + 'x' + ((x.z1 - x.z0) * 1000).toFixed(1) + ' S' + ((x.z0 - rs.elev) * 1000).toFixed(1), sizes = {};
+    here.forEach(x => { (sizes[x.etype] = sizes[x.etype] || new Set()).add(szOf(x)); });
+    const labelOf = x => /[,\[\]]/.test(x.etype || '') || !x.etype ? null : sizes[x.etype].size === 1 ? x.etype : x.etype + ' [' + szOf(x) + ']';
+    here.filter(x => labelOf(x) === null).forEach(x => say('  §MARK_GAP roof window ' + x.guid + ': no type name, or it has , [ ] (not marked: the reader takes its height as a YELLOW default)'));
+    const done = {};
+    here.forEach(x => { const l = labelOf(x); if (l === null) return; const m = /^([\d.]+)x([\d.]+) S(-?[\d.]+)$/.exec(szOf(x));
+      if (!done[l]) { done[l] = 1; marks.push({ text: '@SCHEDULE=' + l + ',window,' + Number(m[1]) + ',' + Number(m[2]) + ',' + Number(m[3]) }); say('  SCHEDULE=' + l + ',window,' + m[1] + ',' + m[2] + ',' + m[3] + '  [FROM_SOURCE_MODEL: roof window ' + x.guid + ']'); }
+      const p = [Number(((x.x0 + x.x1) / 2 * 1000).toFixed(3)), Number(((x.y0 + x.y1) / 2 * 1000).toFixed(3))]; marks.push({ text: '@TAG=window,' + l, x: p[0], y: p[1] }); say('  TAG=window,' + l + ' at (' + p[0] + ',' + p[1] + ')'); });
+  }
   // storey elevation (mm, 0.1). A type with one size keeps its name as the label, else "<type> [WxH S<sill>]" (as doors D5). A window with no gap, or a type name with , [ ] is refused, stated.
   function planWindows(M, st, marks, say, rlog) {
     const along = {};
