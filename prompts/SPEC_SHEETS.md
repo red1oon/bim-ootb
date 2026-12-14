@@ -984,6 +984,46 @@ row and every Duplex row PASS. Modeller sw v437 live. Residuals, each with its m
 
 ## §11 Sheet polish (2026-12-14, carry list of BIMCompiler MODELLER_MASTER "▶ STATE 2026-12-14": items 11.1-11.6, one PR each)
 
+### §11.1 SPEC — dimension values that overlap (the Duplex plans' left side, every scale)
+**Measured on main `18e488a78`** (std2d set of Duplex_ARC.ifc through the browser extractor; each dimension value's printed box = PDFKit's
+`widthOfString` in Liberation Sans at the sheet PDF's size (height / cap 0.688) x its cap height, turned by its rotation): every plan and the roof
+plan have 2 overlapping value pairs at 1:50, 1:100 and 1:200 (`2143` over `17800`: the W and E strings), the foundation plan 4; at 1:200
+FLOOR_LEVEL_1 4 and FLOOR_LEVEL_2 10 (narrow values too). Elevations and section: 0.
+**Cause (read, std2d_dxf.js `dimension`):** the JS writer puts every value horizontal and centred ON its dimension line. A vertical string's value is
+then a 10 mm wide horizontal word on a line 8 mm from the next tier's line. The oracle does not: `std2d.py` `_new_doc` dimstyle STD100 states
+`dimtad = 1` (value above the line), `dimgap = 0.6`, `dimtih = 0` / `dimtoh = 0` (value aligned with the line); ezdxf renders a value centred at
+the line midpoint + (0.6 + 2.5 / 2) mm x scale along the text's up vector (-sin a, cos a), rotated by the dimension angle (measured with ezdxf
+1.4.3: a W-side 17600 at x = -2600 -> MTEXT centre (-2785, 8800), rotation 90). So this is a JS-vs-oracle placement defect, not a missing rule.
+**Second cause (at 1:200, both writers):** R7 moves a narrow value (`meas < (chars x 0.9 x 2.5 + 1) mm x scale`) outward by `DIM_NARROW` 4.5 mm,
+centred on its own segment. Two neighbouring narrow segments then print over each other, and on the S / E sides (where "above" points at the
+building) a moved T3 value meets the T2 value above its line.
+**Rule (both writers, W-STD2D-SET parity):**
+1. JS: the value is written as the oracle writes it: centre = line midpoint + (DIM_GAP 0.6 + TXT_DIM / 2) x scale along (-sin a, cos a), TEXT
+   rotation = the dimension angle (group 50), DIMSTYLE carries DIMTAD 1 / DIMGAP 0.6 / DIMTIH 0 / DIMTOH 0. The oracle already does it.
+2. Both: **a narrow value slides along its dimension line, out of the way (a STATED METHOD of this writer — no cited standard fixes where a
+   value that does not fit goes; ISO 128 / 5455 / 5457 / 7200 are silent on dimension values):** per view, every value's box is estimated the
+   way R7 already estimates a value (width = chars x 0.9 x TXT_DIM, height = TXT_DIM, paper mm x scale). The values that fit are fixed (above
+   their line). Narrow values, in string order, start at the R7 spot; if the box meets a box already placed (with DIM_GAP clearance), the value
+   moves along its line to the nearest free spot (candidates: just before / just after each box it meets; least shift wins, a tie goes to +).
+   Log, the same line in std2d.js and std2d.py: `§DIM_TEXT_SLID <tag> value=<v> along=<shift paper mm>` (falsifier: the witness below).
+**Witness (W-SHEET-GRADE arm `O1 DIM-TEXT`, issue: a printed dimension value overlaps another one):** every value of every std2d view of the
+Duplex set at 1:50, 1:100 and 1:200, boxes from the font the PDF prints (PDFKit widthOfString, not the writer's estimate): overlapping pairs = 0
+per scale; and on the composed witness sheet (every A-ANNO-DIMS text of the sheet list) = 0. INCONCLUSIVE when no value is read. Main: RED (the
+counts above). Regressions: W-SHEET-GRADE (D1 reads each value back within 4 mm of its text point), W-STD2D-SET difference list = §0 at
+1:100 and 1:50 (the new `§DIM_TEXT_SLID` family must agree), W-L5-ROUNDTRIP, W-ROUNDTRIP-CLOSED, W-E2E-DXF-EXPORT, W-E2E-SHEET.
+
+### §11.1a RESULT (2026-12-14)
+- Built: `std2d_dxf.js` writes a value as the oracle's STD100 does (centre = line midpoint + 1.85 mm paper x scale along the text's up vector, TEXT
+  rotation = the dimension angle; DIMSTYLE DIMGAP 0.6 / DIMTAD 1 / DIMTIH 0 / DIMTOH 0). Checked with ezdxf: a W-side 17600 at x = -2600 -> block TEXT
+  (-2785, 8800) rot 90, the same point ezdxf renders for std2d.py. `dimRun` (std2d.js) = `_dim_run` (std2d.py, BIMCompiler PR): every plan side, the
+  roof plan and the elevation / section height chains place their values before writing; narrow values slide (`§DIM_TEXT_SLID`).
+- W-SHEET-GRADE **main 20/21 (O1 FAIL: 1:50 = 10, 1:100 = 10, 1:200 = 20, sheet = 4 overlapping value pairs) → branch 21/21 (O1 0 / 0 / 0 / 0, 387
+  values)**. The Python oracle's own output, the same font boxes: DXARC 1:200 15 → 0, 1:100 0 → 0.
+- W-STD2D-SET (DXARC.db, bim-ootb std2d.js vs std2d.py): the difference list = main's at 1:100, 1:50 and 1:200 (§WALL, §GRID_DRAWN, §STAIR_STEPS,
+  §SLAB_PIECE_LEVEL, §SLAB_EDGE, §SLAB_LEVELS, §SECTION_CUT_CHOICE; W-ENT the same lines); the new `§DIM_TEXT_SLID` family is equal JS = Python (5 lines at
+  1:100, 23 at 1:200; JS alone against master's Python showed `py=0 js=5` / `py=0 js=23`).
+- Kept: W-L5-ROUNDTRIP all PASS; W-ROUNDTRIP-CLOSED `judged=18 fails=2` = main (Duplex all PASS; Clinic walls 989/1012, doors 243/250 as §10.39);
+  browser W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0.
 ### §11.2 SPEC — the SLAB EDGE note widens every plan view (the 4-view witness sheet needs A0)
 **Measured on main `e79e51f5b`** (Duplex set; a text's extent as the composer counts it, 0.8 x height per character): the plan's drawing (every
 entity but text) is 258.0 mm wide at 1:50 and 170.0 mm at 1:100; the one-line note `SLAB EDGE (A-FLOR-OTLN): JOINTS UNDER 50 MM CLOSED, …` (153
@@ -1006,3 +1046,16 @@ view's box is its drawing + 2 x PAD wide (the note adds nothing). The 4-view she
 cause**: the auto paper and, for the next size down, the column the auto fit leaves right of the two 1:50 plans against the view that must go there
 (`§N1_SIZE`). INCONCLUSIVE when no view carries a note. Main: RED (note overrun 31.9 mm right of each 1:50 plan, printed width). Regressions:
 W-SHEET-GRADE all arms, W-E2E-SHEET, W-E2E-SHEET-REGEN, W-E2E-DXF-EXPORT, W-L5-ROUNDTRIP, W-ROUNDTRIP-CLOSED, W-STD2D-SET as above.
+
+### §11.2a RESULT (2026-12-14)
+- Built: `noteLines` (std2d.js): the SLAB EDGE note wraps into the plan's own width right of E[0] (Duplex: 2 lines at 1:50, 3 at 1:100), first line in
+  place, then 1.4 x TXT_NOTE down. No writer § family added: W-STD2D-SET (DXARC.db, master std2d.py) gives main's family list at 1:100 and 1:50; the one
+  W-ENT line that moves is the JS-only `TEXT:A-ANNO-NOTE` of the two plans, 1 → 3 (1:100) / 1 → 2 (1:50), as §11.2 states.
+- W-SHEET-GRADE **main N1 FAIL (the note's printed box 31.9 mm right of each 1:50 plan's drawing) → PASS** (4 note lines inside; each plan box =
+  its drawing + 2 x 5 mm: FLOOR_LEVEL_1 295.8 → 268.0 mm wide). Whole witness 22/22 with §11.1.
+- **The size class, measured: still A0**, now for another, named reason: `§N1_SIZE paper=A0 next_down=A1 its_column_right_of_the_plans=250.0 mm
+  widest_other_view=SECTION 268.3 mm short=18.3 mm` — the SECTION at 1:100 (its drawing 229.3 mm + its level labels, written right of their datum
+  lines, 29 mm) does not fit the column A1 leaves right of two 1:50 plans. Not changed here (the level labels are the drawing, not a note); a user
+  picking A1 gets `§SHEET_FIT none` as before. Carried: §11.2b if the owner wants the 4-view witness sheet on A1 (e.g. SECTION at 1:200 or below the plans).
+- Kept: W-L5-ROUNDTRIP all PASS; W-ROUNDTRIP-CLOSED `judged=18 fails=2` = main (Duplex all PASS; Clinic walls 989/1012, doors 243/250); browser
+  W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0, W-E2E-DXF-EXPORT 14/0.

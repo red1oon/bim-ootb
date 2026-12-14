@@ -15,7 +15,7 @@
   let SCALE = 100; const DIM_T3 = 10, DIM_T2 = 18, DIM_T1 = 26, GRID_END = 33, BUBBLE_C = 37, BUBBLE_R = 4.0;
   const TXT_DIM = 2.5, TXT_BUBBLE = 3.5, TXT_NOTE = 2.0, TXT_TITLE = 5.0, TXT_LEVEL = 2.5, ELEV_GRID_END = 12, ELEV_BUBBLE_C = 16, ELEV_DIM_CHAIN = 10, ELEV_DIM_OVERALL = 18;
   let BUBBLE_MIN_SPACING = 840, GRID_STAGGER = 900;   // §L1.10 mm model (at 1:100; = 8.4 / 9 mm paper x SCALE, prompts/SPEC_SHEETS.md §3.1): lines closer than 1.05 x bubble diameter get staggered bubbles; tier t extends line + bubble outward by t x GRID_STAGGER
-  const DIM_NARROW = 4.5, LEVEL_EXT = 6, ROMAN_SKIP = ['I', 'O'];
+  const DIM_NARROW = 4.5, DIM_GAP = 0.6, LEVEL_EXT = 6, ROMAN_SKIP = ['I', 'O'];
   const WALLS = ['IfcWall', 'IfcWallStandardCase'], OPENINGS = ['IfcDoor', 'IfcWindow'];
   const PLAN_CUT_CLASSES = WALLS.concat(OPENINGS, ['IfcColumn', 'IfcStair', 'IfcStairFlight']);
   const CURTAIN_MAX_THICK = 0.6;   // m, §L1.14: a curtain-wall band is thinner than this and at least 2 x its thickness long
@@ -586,15 +586,40 @@
   }
 
   // ───────────────────────── drawing ─────────────────────────
-  const newDoc = () => new DXF.Doc({ layers: LAYERS, scale: SCALE, dim: { txt: TXT_DIM, asz: 1.2 } });
+  const newDoc = () => new DXF.Doc({ layers: LAYERS, scale: SCALE, dim: { txt: TXT_DIM, asz: 1.2, gap: DIM_GAP } });
   function bubble(doc, cx, cy, label, g) { doc.circle('A-GRID', [cx, cy], BUBBLE_R * SCALE, { linetype: 'Continuous', grid: g }); doc.text('A-GRID', label, [cx, cy], TXT_BUBBLE * SCALE, { align: 'MIDDLE_CENTER', grid: g }); }
-  function dim(doc, p1, p2, base, angle, log, tag, outward) {
+  function dim(doc, p1, p2, base, angle, log, tag, outward, at) {   // at: the value's place from dimRun (null = above its line); undefined = R7 alone
     const meas = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), need = (String(Math.round(meas)).length * 0.9 * TXT_DIM + 1.0) * SCALE;
     let loc = null;
-    if (meas < need) loc = angle === 0 ? [(p1[0] + p2[0]) / 2, base[1] + outward[1] * DIM_NARROW * SCALE] : [base[0] + outward[0] * DIM_NARROW * SCALE, (p1[1] + p2[1]) / 2];
+    if (at !== undefined) loc = at;
+    else if (meas < need) loc = angle === 0 ? [(p1[0] + p2[0]) / 2, base[1] + outward[1] * DIM_NARROW * SCALE] : [base[0] + outward[0] * DIM_NARROW * SCALE, (p1[1] + p2[1]) / 2];
     doc.dimension('A-ANNO-DIMS', base, p1, p2, angle, loc);
     log.add(`§DIM ${tag} p1=(${fx(p1[0], 2)},${fx(p1[1], 2)}) p2=(${fx(p2[0], 2)},${fx(p2[1], 2)}) value=${fx(meas, 2)}`);
     return meas;
+  }
+  // SPEC_SHEETS §11.1: the values of one view's dimensions are placed before any is written (jobs = [p1, p2, base, angle, tag, outward]). A value that fits stands
+  // above its line (the oracle's STD100: dimtad 1, dimgap); a narrow one (R7) starts DIM_NARROW outward and, if its box meets a value already placed (DIM_GAP clear),
+  // slides along its line to the nearest free spot (just before / after each box it meets; least shift, a tie to +). STATED METHOD; the box is R7's own estimate.
+  function dimRun(doc, jobs, log) {
+    const cl = DIM_GAP * SCALE, ht = TXT_DIM * SCALE / 2, up = (DIM_GAP + TXT_DIM / 2) * SCALE, placed = [];
+    const boxAt = (c, j) => j.ax === 0 ? [c[0] - j.hw, c[1] - ht, c[0] + j.hw, c[1] + ht] : [c[0] - ht, c[1] - j.hw, c[0] + ht, c[1] + j.hw];
+    const hits = (a, b) => b[0] < a[2] + cl - 1e-6 && a[0] < b[2] + cl - 1e-6 && b[1] < a[3] + cl - 1e-6 && a[1] < b[3] + cl - 1e-6;
+    const J = jobs.map(([p1, p2, base, angle, tag, outward]) => {
+      const meas = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), v = String(Math.round(meas)), ax = angle === 0 ? 0 : 1, j = { p1, p2, base, angle, tag, outward, v, ax, hw: v.length * 0.9 * TXT_DIM * SCALE / 2 };
+      j.narrow = meas < (v.length * 0.9 * TXT_DIM + 1.0) * SCALE;
+      if (!j.narrow) { const m = ax === 0 ? [(p1[0] + p2[0]) / 2, base[1] + up] : [base[0] - up, (p1[1] + p2[1]) / 2]; placed.push(boxAt(m, j)); j.at = null; }
+      return j;
+    });
+    J.filter(j => j.narrow).forEach(j => {
+      const c0 = j.ax === 0 ? [(j.p1[0] + j.p2[0]) / 2, j.base[1] + j.outward[1] * DIM_NARROW * SCALE] : [j.base[0] + j.outward[0] * DIM_NARROW * SCALE, (j.p1[1] + j.p2[1]) / 2];
+      const b0 = boxAt(c0, j), cr = 1 - j.ax, sh = [0];
+      placed.forEach(b => { if (b[cr] < b0[cr + 2] + cl && b0[cr] < b[cr + 2] + cl) sh.push(b[j.ax] - cl - j.hw - c0[j.ax], b[j.ax + 2] + cl + j.hw - c0[j.ax]); });
+      sh.sort((a, b) => Math.abs(a) - Math.abs(b) || b - a);
+      const at = c => j.ax === 0 ? [c0[0] + c, c0[1]] : [c0[0], c0[1] + c], s = sh.find(c => !placed.some(b => hits(boxAt(at(c), j), b)));
+      j.at = at(s); placed.push(boxAt(j.at, j));
+      if (s !== 0) log.add(`§DIM_TEXT_SLID ${j.tag} value=${j.v} along=${fx(s / SCALE, 2)}`);
+    });
+    J.forEach(j => dim(doc, j.p1, j.p2, j.base, j.angle, log, j.tag, j.outward, j.at));
   }
   function runEnds(runs, envEnds) {
     const merged = [];
@@ -621,7 +646,7 @@
   function planDims(doc, E0, grid, log, view, faceRuns, F) {
     const E = F || E0;   // D10: the drawn extents when given (the reader's envelope), else the model envelope
     const gx = grid.x.map(g => mm(g[1])), gy = grid.y.map(g => mm(g[1]));
-    const sides = { S: [E[2], -1, true], N: [E[3], 1, true], W: [E[0], -1, false], E: [E[1], 1, false] };
+    const sides = { S: [E[2], -1, true], N: [E[3], 1, true], W: [E[0], -1, false], E: [E[1], 1, false] }, jobs = [];
     for (const side of Object.keys(sides)) {
       const [fc, sg, horiz] = sides[side], strings = [];
       if (faceRuns) strings.push(['T3', DIM_T3, runEnds(faceRuns[side], horiz ? [E[0], E[1]] : [E[2], E[3]])]);
@@ -630,11 +655,12 @@
         const baseC = fc + sg * off * SCALE;
         for (let i = 0; i + 1 < pts.length; i++) {
           const a = pts[i], b = pts[i + 1];
-          if (horiz) dim(doc, [a, fc], [b, fc], [a, baseC], 0, log, `${view}/${side}/${tier}`, [0, sg]);
-          else dim(doc, [fc, a], [fc, b], [baseC, a], 90, log, `${view}/${side}/${tier}`, [sg, 0]);
+          if (horiz) jobs.push([[a, fc], [b, fc], [a, baseC], 0, `${view}/${side}/${tier}`, [0, sg]]);
+          else jobs.push([[fc, a], [fc, b], [baseC, a], 90, `${view}/${side}/${tier}`, [sg, 0]]);
         }
       }
     }
+    dimRun(doc, jobs, log);
   }
   const tag = guid => ({ guid });
   // SPEC_SHEETS §11.2: a general note wrapped at word boundaries into lines no wider than `room` (model mm; a line's width estimated as R7 estimates a value:
@@ -1242,8 +1268,9 @@
     const levels = levelsStated(model, log, face);   // D26
     levelsDrawn(doc, log, face, levels, H0 - LEVEL_EXT * SCALE, H1 + LEVEL_EXT * SCALE);
     const zs = levels.map(l => mm(l[1]));
-    for (let i = 0; i + 1 < zs.length; i++) dim(doc, [H0, zs[i]], [H0, zs[i + 1]], [H0 - ELEV_DIM_CHAIN * SCALE, zs[i]], 90, log, `${face}/H/chain`, [-1, 0]);
-    if (zs.length > 1) dim(doc, [H0, zs[0]], [H0, zs[zs.length - 1]], [H0 - ELEV_DIM_OVERALL * SCALE, zs[0]], 90, log, `${face}/H/overall`, [-1, 0]);
+    const hj = []; for (let i = 0; i + 1 < zs.length; i++) hj.push([[H0, zs[i]], [H0, zs[i + 1]], [H0 - ELEV_DIM_CHAIN * SCALE, zs[i]], 90, `${face}/H/chain`, [-1, 0]]);
+    if (zs.length > 1) hj.push([[H0, zs[0]], [H0, zs[zs.length - 1]], [H0 - ELEV_DIM_OVERALL * SCALE, zs[0]], 90, `${face}/H/overall`, [-1, 0]]);
+    dimRun(doc, hj, log);
     const ax = (face === 'FRONT' || face === 'REAR') ? 'x' : 'y', zb = zs[0], zt = zs[zs.length - 1] + LEVEL_EXT * SCALE;
     const hs = grid[ax].map(g => mm(ax === 'x' ? hp(g[1], 0) : hp(0, g[1]))), te = tiersOf(hs);   // §L1.10
     grid[ax].forEach(([lab, p], i) => { const h = hs[i], o = te[i] * GRID_STAGGER; doc.line('A-GRID', [h, zb - ELEV_GRID_END * SCALE - o], [h, zt]); bubble(doc, h, zb - ELEV_BUBBLE_C * SCALE - o, lab); });
@@ -1348,8 +1375,9 @@
     const env = buildingEnv(model, model.grid_storey, gEl), H0 = mm(env[2]), H1 = mm(env[3]);   // C3
     levelsDrawn(doc, log, 'SECTION', levels, H0 - LEVEL_EXT * SCALE, H1 + LEVEL_EXT * SCALE);
     const zs = levels.map(l => mm(l[1]));
-    for (let i = 0; i + 1 < zs.length; i++) dim(doc, [H0, zs[i]], [H0, zs[i + 1]], [H0 - ELEV_DIM_CHAIN * SCALE, zs[i]], 90, log, 'SECTION/H/chain', [-1, 0]);
-    if (zs.length > 1) dim(doc, [H0, zs[0]], [H0, zs[zs.length - 1]], [H0 - ELEV_DIM_OVERALL * SCALE, zs[0]], 90, log, 'SECTION/H/overall', [-1, 0]);
+    const hj = []; for (let i = 0; i + 1 < zs.length; i++) hj.push([[H0, zs[i]], [H0, zs[i + 1]], [H0 - ELEV_DIM_CHAIN * SCALE, zs[i]], 90, 'SECTION/H/chain', [-1, 0]]);
+    if (zs.length > 1) hj.push([[H0, zs[0]], [H0, zs[zs.length - 1]], [H0 - ELEV_DIM_OVERALL * SCALE, zs[0]], 90, 'SECTION/H/overall', [-1, 0]]);
+    dimRun(doc, hj, log);
     const zb = Math.min(...zs.concat(zlo)), zt = Math.max(...zs.concat(zhi)) + LEVEL_EXT * SCALE;
     const hy = grid.y.map(g => mm(g[1])), ts = tiersOf(hy);   // §L1.10
     grid.y.forEach(([lab, p], i) => { const h = hy[i], o = ts[i] * GRID_STAGGER; doc.line('A-GRID', [h, zb - ELEV_GRID_END * SCALE - o], [h, zt]); bubble(doc, h, zb - ELEV_BUBBLE_C * SCALE - o, lab); });
