@@ -551,7 +551,7 @@
       var q = o.params;
       var z0, z1;
       if (q.kind === 'window' || q.kind === 'void') { if (typeof q.sill !== 'number' || typeof q.height !== 'number') { note('GAP:no_height', o); return; } z0 = level + q.sill; z1 = z0 + q.height; }
-      else { if (typeof q.height !== 'number') { note('GAP:no_height', o); return; } z0 = level; z1 = level + q.height; }
+      else { if (typeof q.height !== 'number') { note('GAP:no_height', o); return; } z0 = level + (typeof q.sill === 'number' ? q.sill : 0); z1 = z0 + q.height; }   // SPEC_SHEETS §10.36: a door on a sill (the wall under it is infill)
       var ai, ci, cr, c;
       if (q.kind === 'window' || q.kind === 'void') {                                            // window (and §10.24 void): its own drawn box gives axis and strip (a square corner host has no direction)
         var hz = (q.bbox[2] - q.bbox[0]) >= (q.bbox[3] - q.bbox[1]); ai = hz ? 0 : 1; ci = 1 - ai; cr = [q.bbox[ci], q.bbox[ci + 2]]; c = (q.bbox[ai] + q.bbox[ai + 2]) / 2;
@@ -680,7 +680,7 @@
       if (!cands.length) { g('GAP:lod400_orientation', { element_ref: m.ref, along: alongX ? 'x' : 'y' }); return; }
       var G = cands[0];
       if (G.faces.length <= 12) { g('GAP:lod400_envelope', { element_ref: m.ref, geometry_hash: G.geometry_hash, triangles: G.faces.length }); return; }
-      var sill = q.kind === 'window' ? q.sill : 0;
+      var sill = q.kind === 'window' ? q.sill : typeof q.sill === 'number' ? q.sill : 0;   // SPEC_SHEETS §10.36: a door's body stands on its sill
       if (typeof sill !== 'number' || typeof q.height !== 'number') { g('GAP:no_height'); return; }
       var cx, cy;
       if (q.kind === 'window') { cx = (q.bbox[0] + q.bbox[2]) / 2; cy = (q.bbox[1] + q.bbox[3]) / 2; }

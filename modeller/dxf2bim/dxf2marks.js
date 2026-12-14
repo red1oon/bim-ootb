@@ -137,10 +137,10 @@
         if (d.allowance[ac] && (d.allowance[ac].w !== an[0] || d.allowance[ac].h !== an[1])) { errors.push(err('MARK:conflict', '@ALLOWANCE ' + ac + ' has two values', { handle: m.handle })); return; }
         d.allowance[ac] = { w: an[0], h: an[1] };
       } else if (key === 'SCHEDULE') {
-        var sp = val.split(','), sc = sp[1], sn = sp.slice(2).map(Number), sok = (sc === 'wall' && sp.length === 3) || ((sc === 'door' || sc === 'window') && sp.length === 4) || (sc === 'window' && sp.length === 5);   // §F8 D24: a window's optional 5th value = its sill above the level
+        var sp = val.split(','), sc = sp[1], sn = sp.slice(2).map(Number), sok = (sc === 'wall' && sp.length === 3) || ((sc === 'door' || sc === 'window') && sp.length === 4) || (sc === 'window' && sp.length === 5) || (sc === 'door' && (sp.length === 5 || sp.length === 6));   // §F8 D24: a window's optional 5th value = its sill above the level; SPEC_SHEETS §10.36: a door's 5th = its sill, 6th = its own frame
         var sillOnly = sc === 'window' && sp.length === 5 && sp[3].trim() === '' && sp[4].trim() !== '' && !noSillOnly();   // §L56: a window entry may leave its height empty when it states a sill (window.height yellow)
-        if (!sok || sp[0].trim() === '' || sn.some(function (n, i) { return !(sillOnly && i === 1) && (!isFinite(n) || sp[i + 2].trim() === ''); })) { errors.push(err('MARK:malformed', '@SCHEDULE needs text,door|window,w,h (window: [,sill]; w,,sill = no height) or text,wall,t: ' + val, { handle: m.handle })); return; }
-        var sent = sc === 'wall' ? { text: sp[0], class: sc, t: sn[0] } : sillOnly ? { text: sp[0], class: sc, w: sn[0] } : { text: sp[0], class: sc, w: sn[0], h: sn[1] }; if (sp.length === 5) sent.sill = sn[2];
+        if (!sok || sp[0].trim() === '' || sn.some(function (n, i) { return !(sillOnly && i === 1) && (!isFinite(n) || sp[i + 2].trim() === ''); })) { errors.push(err('MARK:malformed', '@SCHEDULE needs text,door|window,w,h (window: [,sill]; w,,sill = no height; door: [,sill[,frame]]) or text,wall,t: ' + val, { handle: m.handle })); return; }
+        var sent = sc === 'wall' ? { text: sp[0], class: sc, t: sn[0] } : sillOnly ? { text: sp[0], class: sc, w: sn[0] } : { text: sp[0], class: sc, w: sn[0], h: sn[1] }; if (sp.length >= 5) sent.sill = sn[2]; if (sp.length === 6) sent.frame = sn[3];
         var sdup = d.schedule.find(function (q) { return q.text === sent.text && q.class === sent.class; });
         if (sdup && JSON.stringify(Object.assign({}, sdup, { by: undefined })) !== JSON.stringify(sent)) { errors.push(err('MARK:conflict', '@SCHEDULE ' + sent.text + ' (' + sc + ') has two sizes', { handle: m.handle })); return; }
         if (!sdup) { sent.by = by; d.schedule.push(sent); }
