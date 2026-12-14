@@ -221,7 +221,7 @@
     if (order.length < 3) return no('a closed chain needs 3 walls (' + order.length + ')');
     order.forEach(function (x) { if (!x.f) how.reversed++; if (par(x.w.P)._jc) how.derived++; else how.stored++; });
     // the corner where the chain enters / leaves a wall, on its left (l) or right (r) as the chain runs
-    var at = function (x, enter, left) { var r = placed(x.w).ring; if (x.f) return enter ? (left ? r[3] : r[0]) : (left ? r[2] : r[1]); return enter ? (left ? r[1] : r[2]) : (left ? r[0] : r[3]); };
+    var at = function (x, enter, left) { var r = placed(x.w).ring; if (x.w.xf && x.w.xf.m === -1) left = !left;   // §3b.1: a mirrored wall's row-left lies on its world right if (x.f) return enter ? (left ? r[3] : r[0]) : (left ? r[2] : r[1]); return enter ? (left ? r[1] : r[2]) : (left ? r[0] : r[3]); };
     var axis = order.map(function (x) { return x.f ? placed(x.w).A : placed(x.w).B; }), left = area(axis) > 0;   // CCW chain: the faces on its left are inside
     var useLeft = (side === 'inner') === left;
     var ring = order.map(function (x) { return at(x, true, useLeft); });
