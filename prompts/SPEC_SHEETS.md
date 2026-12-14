@@ -310,3 +310,48 @@ W-E2E-DXF-EXPORT, W-L5-ROUNDTRIP, W-SHEET-FRAME, W-STD2D-SET (difference list = 
   refuses with that reason. **Gap, not chased (IFC-export lane):** a Modeller edit to an OPENED building reaches the sheets only once
   Export ▸ IFC writes the opened building's storey structure (ModellerGuide "IFC": "Not in the file yet … their storey structure").
   A building drawn in the Modeller does carry its storeys.
+
+### §10.6 RESULT item 6 (2026-12-14) — W-ROUNDTRIP-CLOSED (`modeller/tests/witness_roundtrip_closed.js`)
+Main (no comparison existed): `§FAIL RT comparison` (run on origin/main after item 1: no PDF pens) → branch: the comparison runs; its verdict is
+**FAIL, 8 of 16 class rows differ**, and every difference is named in the log (`§RT_DIFF`, `§RT_OUT`, `§RT_OUT_OF_SET`). Loop: IFC / model DB → std2d
+set (plans 1:50, the rest 1:100, with markings) → `dxf2bim_import.js` readSheets / gate / convert (node: the OCI door / window library is not
+reachable, so doors and windows are compared from the importer's DXF_OPENING ops, i.e. what it would place) → compared by position.
+Tolerance: plan 0.00625 m (½ x 0.25 mm x 50), heights 0.0125 m (½ x 0.25 mm x 100). Door width = the door body along the wall incl. its frame
+(`opening_box.along`) vs the IfcDoor's own box; wall thickness = the solid width across the axis at 3 stations of the mesh cut (cavity walls = 2 solids).
+
+**Duplex_ARC** (convert 139 ms; importer verdict blocked = 36, all `lod400_library_unreachable` in node)
+| class | original | re-imported | matched | max dev (m) | OUT-OF-SET | YELLOW | differences |
+|---|---|---|---|---|---|---|---|
+| walls | 57 (36 on the set) | 120 pieces | 34 | 0.114 | 21 | 0 | 3: two party walls (`…FKRH`, `…FKau`) 0.114 m thinner than the original's solid; one 1 mm sliver piece `AB` with no original |
+| doors | 14 | 14 | 14 | 0.000 | 0 | 0 | 0 |
+| windows | 24 | 22 | 22 | 0.000 | 0 | 0 | 2: the two roof-storey windows, drawn on the ROOF plan as A-GLAZ; the importer makes no opening from a roof plan |
+| slabs | 20 | 6 bodies | 4 | 0.000 | 0 | 0 | 16: floor slabs whose top is 13-19 mm above the storey level are re-imported with the top AT the level (0.000 / 3.100) |
+| roofs | 1 | 1 | 1 | 0.000 | 0 | 0 | 0 |
+| grid lines | 7 | 7 | 7 | 0.000 | 0 | 0 | 0 |
+| levels | 2 | 2 | 2 | 0.000 | 0 | 0 | 0 |
+| stairs | 2 | 0 | 0 | - | 0 | 0 | 1: both stairs are drawn on the plans (A-FLOR-STRS) and not re-imported as stairs |
+OUT-OF-SET walls (21, the writer's own reasons): 7 on the foundation storey T/FDN and 4 on the Roof storey (no wall plan: drawn only where the
+SECTION cuts them); 10 thin walls (furring 54 mm, a 124 mm partition) that lie above their plan's cut plane (std2d §PLAN_CUT). OUT-OF-SET classes
+(std2d loadModel never reads them): IfcBeam x8, IfcCovering x13, IfcFurnishingElement x61, IfcRailing x4, IfcSpace x21. YELLOW: 0 (every door /
+window height came from an elevation or a tag, no default door).
+**Second lap PASS:** the re-imported Duplex → IFC (our `dxf2ifc.js`, 127 bodies, 72,579 bytes) → extracted again → sheet; one wall +0.5 m → its
+2 entities move 10.00 mm at 1:50, 544 others identical, PDF 1 path out / 1 in. Found on the way: the round-tripped model derives ANOTHER grid
+(x 1,2,3,4,5 at 0.208 / 4.106 / 4.400 / 4.694 / 8.591; y 2 lines) than the original (x 3, y 4): the re-imported walls carry no LoadBearing /
+exterior facts, so std2d's grid rules (R4) pick other walls.
+
+**Clinic** (public sample; Node-schema DB `~/.cache/dxf2bim/db/CLINIC2.db`, not in the repo: INCONCLUSIVE where absent; convert 3.6 s; importer verdict blocked = 359)
+| class | original | re-imported | matched | max dev (m) | OUT-OF-SET | YELLOW | differences |
+|---|---|---|---|---|---|---|---|
+| walls | 1080 (1004 on the set) | 1721 pieces | 953 | 5.180 | 76 | 0 | 56: 24 gaps in a run, 15 thickness not measurable (the cut misses the mesh), ends early / late, 2 tops |
+| doors | 254 | 228 | 216 | 0.152 | 0 | 0 | 54: 22 missing on the floors, 4 on 'TOF Footing' (no plan), 7 base / head, 3 width, 9 re-imported doors without a position |
+| windows | 58 | 58 | 58 | 0.000 | 0 | 0 | 0 |
+| slabs | 3 | 1 body | 0 | 0.000 | 0 | 0 | 3: three 2.6-3.0 m² slabs at 2.109 m, nearest re-imported slab top 4.570 |
+| roofs | 0 | 0 | - | - | 0 | 0 | INCONCLUSIVE (vacuous) |
+| grid lines | 52 | 52 | 52 | 0.000 | 0 | 0 | 0 |
+| levels | 3 | 3 | 3 | 0.000 | 0 | 0 | 0 |
+| stairs | 6 | 0 | 0 | - | 0 | 0 | 1: 6 stair elements drawn, none re-imported |
+OUT-OF-SET walls 76 (above / below their plan's cut plane); classes IfcCovering x250, IfcFlowTerminal x102, IfcFurnishingElement x118, IfcRailing x9,
+IfcSpace x269. PDF lap: INCONCLUSIVE (the PDF2BIM reader has rules for its own house types only, and the lane is paused).
+**Not chased (reading side, paused lane; the writer draws them):** stairs are not re-imported; roof-plan glazing makes no opening; slab tops are
+put at the storey level; party-wall cavities lose a leaf; Clinic's missing doors and run gaps. **Writer side:** foundation and roof-storey walls
+have no plan (by the std2d rules, drawn only in the section).
