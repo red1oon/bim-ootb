@@ -34,6 +34,8 @@
   // opts: { nonce, tag(params, srcFid) -> extra params, at }
   function build(srcFids, shift, ops, firstId, cascade, opts) {
     opts = opts || {}; shift = shift || [0, 0, 0];
+    // §3b.2 SPLIT (prompts/SPEC_LEVELS_JOINS.md §3b.2): the holes a split moved belong to its new piece — read the log as the fold does
+    if (typeof window !== 'undefined' && window.Bonsai && window.Bonsai.splitReorder) ops = window.Bonsai.splitReorder(ops);
     var out = { ok: false, why: null, ops: [], items: [], riders: [], cuts: 0, edges: [] }, at = opts.at || 0, nonce = opts.nonce || 'c';
     var ins = {}; ops.forEach(function (o) { if (CREATING[o.op_type]) ins[o.id] = o; });
     var set = {}, order = [];
@@ -65,6 +67,8 @@
         return;
       }
       if (o.op_type === 'GEOM_ROOM_MOVE') { (p.members || []).forEach(function (m) { if (m && set[m.featureId]) plan.push({ src: o, kind: 'room', el: m.featureId }); }); return; }
+      // §3b.1 MIRROR: a mirrored drawn element is not carried (the copy would be the unmirrored row) — refused, named (copy first, then mirror the copy)
+      if (o.op_type === 'GEOM_MIRROR') { var mm = (p.members || []).concat((p.riders || []).map(function (r) { return r && r.fid; })).filter(function (f) { return set[f]; }); if (mm.length) refuse = 'element #' + mm[0] + ' was mirrored (op #' + o.id + '): the copy does not carry a mirror — copy first, then mirror the copy'; return; }
       if (o.op_type === 'GEOM_GRID_MOVE') { var cm = (p.commands || []).filter(function (c) { return c && set[c.featureId]; }); if (cm.length) plan.push({ src: o, kind: 'grid', cmds: cm }); return; }
       if (p.parent != null && set[p.parent]) { if (!PER_PARENT[o.op_type]) { refuse = 'element #' + p.parent + ' carries a ' + o.op_type + ' (op #' + o.id + ') the copy does not know how to carry'; return; } plan.push({ src: o, kind: 'parent', el: p.parent }); }
     });
@@ -84,7 +88,12 @@
       var p = clone(P_(x.src));
       if (x.kind === 'insert') {
         DROP.forEach(function (k) { delete p[k]; });
-        if (x.src.op_type === 'GEOM_WALL') shiftWall(p, shift);
+        if (x.src.op_type === 'GEOM_WALL') {
+          // §3b.2 SPLIT (prompts/SPEC_LEVELS_JOINS.md §3b.2): a copy is a wall of its own (never a second split of the source), at the source's effective length
+          delete p.split; var DPw = typeof window !== 'undefined' ? window.DesignerParam : null, Ew = DPw && DPw.index(ops).splitOf && DPw.index(ops).splitOf.has(String(x.src.id)) ? DPw.effectiveOf(x.src, ops) : null;
+          if (Ew) { p.axis = clone(Ew.params.axis); p.join = Ew.params.join ? clone(Ew.params.join) : p.join; }
+          shiftWall(p, shift);
+        }
         else { p.placement = Object.assign({}, p.placement); ['x', 'y', 'z'].forEach(function (a, k) { p.placement[a] = +(((p.placement[a] || 0) + shift[k]).toFixed(6)); }); }
         p.provenance = 'derived:user-edit'; p.copyOf = x.el; if (opts.tag) Object.assign(p, opts.tag(p, x.el) || {});
         var g = (gOf(x.el) || ('fid' + x.el)) + '~' + nonce + '.' + i; guidOf[copyOf[x.el]] = g;

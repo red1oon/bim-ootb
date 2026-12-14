@@ -235,7 +235,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=4ab16113" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=bd343c83" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=5d1e29fe" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -277,7 +277,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="props_panel.js?v=727cd348" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=7f289538" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=b5529eeb" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=fd491537" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="../common/bcf_write.js?v=413ca62b" onerror="console.warn('§BCF LOAD_FAIL bcf_write.js')"></script>
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
@@ -300,8 +300,8 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      Loaded BEFORE arc_editable.js (its factory takes window.RealGeometry as a dependency). -->
 <script src="real_geometry.js?v=d0fc48a7" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
 <script src="arc_editable.js?v=bf17fa1b" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
-<script src="sdg_cascade.js?v=a644f2f1" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
-<script src="clipboard.js?v=d6d5096c" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
+<script src="sdg_cascade.js?v=b9a31803" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
+<script src="clipboard.js?v=8d95817b" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=277371c5" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
 <script src="dagevu_engine.js?v=7af76f04" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
@@ -1610,6 +1610,63 @@ async function commitMirror(ids, L) {
   return { ok: true, row: row.id };
 }
 window.__commitMirror = commitMirror;
+// §3b.2 SPLIT (prompts/SPEC_LEVELS_JOINS.md §3b.2 — Witness: W-SPLIT): Shift+S with ONE straight drawn wall selected, then a click on it → ONE row: the
+// second piece's own GEOM_WALL row (its wall's values, world coordinates at the split) carrying split {of, s, cuts, riders}; the wall's end is derived
+// from it (designer_param.js effectiveOf), the holes past the point are cut from the new piece and their doors re-hosted to it. One Ctrl+Z.
+var _split = null;   // var: read by inSelectCtx / modeCursor (no TDZ)
+function _splitRefuse(reason, why, fid) { console.log('§SPLIT-REFUSE reason=' + reason + ' fid=' + fid + ' — ' + why + ' (nothing committed)'); setStat('split refused: ' + why); toast('⛔ ' + why, 'error'); _split = null; applyModeCursor(); return { ok: false, reason }; }
+function splitArm() {
+  const ids = Array.from(selectedIds), ops = window.Bonsai.oplog._geomOps(), o = ids.length === 1 ? ops.find(x => x.id === ids[0]) : null;
+  if (!o || o.op_type !== 'GEOM_WALL') return _splitRefuse('not-one-wall', 'select ONE drawn wall, then Shift+S (a wall of the opened model is not split)', ids.join(','));
+  if (window.DesignerWall && window.DesignerWall.active) window.DesignerWall.toggle(false);
+  _split = { fid: o.id }; applyModeCursor();
+  console.log('§SPLIT armed fid=' + o.id + ' — click the point on the wall (Escape cancels)'); setStat('split wall #' + o.id + ': click the point on it (Escape cancels)');
+  return { ok: true };
+}
+async function commitSplit(fid, pt) {
+  const O = window.Bonsai.oplog, ops = O._geomOps(), o = ops.find(x => x.id === fid);
+  if (!o || o.op_type !== 'GEOM_WALL') return _splitRefuse('not-one-wall', 'select ONE drawn wall, then Shift+S', fid);
+  if (!(o.parameters.axis && o.parameters.axis.line)) return _splitRefuse('not-a-straight-wall', 'an arc wall is not split here', fid);
+  const tf = ops.find(x => ((x.op_type === 'GEOM_ROTATE' || x.op_type === 'GEOM_SCALE') && x.parameters.parent === fid) || (x.op_type === 'GEOM_MIRROR' && (x.parameters.members || []).includes(fid)) ||
+    (x.op_type === 'GEOM_GRID_MOVE' && (x.parameters.commands || []).some(c => c && c.featureId === fid)) || (x.op_type === 'GEOM_ROOM_MOVE' && (x.parameters.members || []).some(m => m && m.featureId === fid)));
+  if (tf) return _splitRefuse('transformed-wall', 'wall #' + fid + ' was turned, mirrored or grid-moved (op #' + tf.id + '): its row frame is not the world\'s (not done here)', fid);
+  const DP = await window.Bonsai.paramLib(); await window.Bonsai.wallGeom(); if (window.Bonsai._needLibs) await window.Bonsai._needLibs(ops);
+  const E = DP.effectiveOf(o, ops), ax = E.params.axis.line, ex = window.Bonsai._rideExpand(ops), at = (row) => ex.indexOf(row);
+  const dAt = (idx) => { const d = [0, 0, 0]; ex.forEach((x, i) => { if (i < idx && x.op_type === 'GEOM_MOVE' && x.parameters && x.parameters.parent === fid) { d[0] += +x.parameters.dx || 0; d[1] += +x.parameters.dy || 0; d[2] += +x.parameters.dz || 0; } }); return d; };
+  const d = dAt(Infinity), ux0 = ax[1][0] - ax[0][0], uy0 = ax[1][1] - ax[0][1], len = Math.hypot(ux0, uy0), u = [ux0 / len, uy0 / len];
+  const s = (pt[0] - (ax[0][0] + d[0])) * u[0] + (pt[1] - (ax[0][1] + d[1])) * u[1];
+  if (!(s >= 0.01 && s <= len - 0.01)) return _splitRefuse('at-end', 'the point is within 1 cm of an end of the wall (s=' + (+s).toFixed(4) + ' of ' + len.toFixed(4) + ' m)', fid);
+  // the wall's holes as they stand (the fold's own order: a hole an earlier split moved is not this wall's), each as an extent along the row axis
+  const CM = window.CutMove, cov = CM ? CM.netOverrides(ops) : null, R = window.Bonsai.relations, idx = R && R.index ? R.index() : null, cuts = [], riders = [];
+  for (const c of window.Bonsai.splitReorder(ops)) {
+    if (c.op_type !== 'GEOM_CUT' || (c.parent != null ? c.parent : c.parameters.parent) !== fid) continue;
+    const v = cov && cov.byCut[String(c.id)] ? CM.applyOverrides(c.parameters.void, cov.byCut[String(c.id)]) : c.parameters.void, dc = dAt(at(ops.find(x => x.id === c.id) || c));
+    const proj = [[v.c1[0], v.c1[1]], [v.c2[0], v.c1[1]], [v.c2[0], v.c2[1]], [v.c1[0], v.c2[1]]].map(q => (q[0] - dc[0] - ax[0][0]) * u[0] + (q[1] - dc[1] - ax[0][1]) * u[1]);
+    const lo = Math.min(...proj), hi = Math.max(...proj);
+    if (s > lo - 1e-6 && s < hi + 1e-6) return _splitRefuse('through-opening', 'the point is inside hole #' + c.id + ' (from ' + lo.toFixed(3) + ' to ' + hi.toFixed(3) + ' m along the wall): a door is never cut in two', fid);
+    if ((lo + hi) / 2 > s) { cuts.push(c.id); const fill = c.parameters.slide && c.parameters.slide.fillingFid; if (fill != null && idx && idx.hostOf[fill] === fid) riders.push({ fid: fill, via: c.id }); }
+  }
+  const P = JSON.parse(JSON.stringify(o.parameters));
+  delete P.split; delete P.copyOf; delete P.join;
+  Object.keys(E.overrides || {}).forEach(k => { if (k !== 'axis' && k !== 'join') DP.setPath(P, k, E.overrides[k]); });   // instance overrides become the piece's own values
+  P.axis = { line: [[+(ax[0][0] + u[0] * s + d[0]).toFixed(9), +(ax[0][1] + u[1] * s + d[1]).toFixed(9)], [+(ax[1][0] + d[0]).toFixed(9), +(ax[1][1] + d[1]).toFixed(9)]] };
+  if (d[2]) P.base = Object.assign({}, P.base || {}, { z: +(((P.base && +P.base.z) || 0) + d[2]).toFixed(9) });
+  if (E.params.join && E.params.join.end) P.join = { end: JSON.parse(JSON.stringify(E.params.join.end)) };
+  P.provenance = 'derived:user-edit'; P.split = { of: fid, s: +s.toFixed(9), cuts, riders };
+  // one gesture of one row (commitGesture, as the Wall tool commits a wall: the fold reads it RESOLVED — a typed piece states no thickness in its row)
+  const t0 = performance.now(), g = await O.commitGesture([{ op_type: 'GEOM_WALL', params: P }]), row = { id: g.ids[0], verify: g.verify };
+  console.log('§SPLIT commit row=' + row.id + ' of=' + fid + ' s=' + s.toFixed(6) + ' len=' + len.toFixed(6) + ' cuts=' + cuts.join(',') + ' riders=' + riders.map(r => r.fid).join(',') + ' typeRef=' + (P.typeRef != null ? P.typeRef : '-') + ' level=' + (P.level != null ? P.level : '-') + ' ms=' + Math.round(performance.now() - t0) + ' verify=' + row.verify);
+  syncHistory(); audioCue('commit'); setStat('split wall #' + fid + ' into #' + fid + ' and #' + row.id + ' (Ctrl+Z undoes it)');
+  return { ok: true, row: row.id };
+}
+window.__commitSplit = commitSplit;
+canvas.addEventListener('pointerdown', (e) => {
+  if (!_split || e.button !== 0) return; e.stopImmediatePropagation(); e.preventDefault();
+  const p = _mirrorGround(e.clientX, e.clientY); if (!p) { setStat('split: click on the wall'); return; }
+  const S = _split; _split = null; applyModeCursor(); console.log('§SPLIT point at ' + p[0].toFixed(4) + ',' + p[1].toFixed(4));
+  commitSplit(S.fid, p).catch(err => { setStat('FAIL ' + (err && err.message || err)); console.warn('§SPLIT fail ' + (err && err.message || err)); });
+}, true);
+window.addEventListener('keydown', (e) => { if (_split && e.key === 'Escape') { _split = null; applyModeCursor(); console.log('§SPLIT cancelled (nothing committed)'); setStat('split cancelled'); } }, true);
 canvas.addEventListener('pointerdown', (e) => {
   if (!_mirror || e.button !== 0) return; e.stopImmediatePropagation(); e.preventDefault();
   const p = _mirrorGround(e.clientX, e.clientY); if (!p) { setStat('mirror: click on the work plane'); return; }
@@ -1944,7 +2001,7 @@ window.Bonsai.selectByGuid = (guid) => {
   if (fid != null && !anchor) { const sel = window.Bonsai.select(fid); if (window.Bonsai.frameFeature) window.Bonsai.frameFeature(fid); window.__lastGuidSelect = { guid, fid, sel, via: 'feature' }; return true; }
   const ok = !!window.Bonsai.frameElementByGuid(guid); window.__lastGuidSelect = { guid, fid: null, via: ok ? 'frame' : 'none' }; return ok;
 };
-function inSelectCtx() { return !(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting || insOpening || _mirror || (window.DesignerWall && window.DesignerWall.active) || (window.DesignerPalette && window.DesignerPalette.placing)); }
+function inSelectCtx() { return !(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting || insOpening || _mirror || _split || (window.DesignerWall && window.DesignerWall.active) || (window.DesignerPalette && window.DesignerPalette.placing)); }
 // §Q2 (RESUME_MODELLER_POLISH2.md — Witness: W-E2E-INSTPICK): walked fixtures live as InstancedMesh buckets
 // under dwRoot (NOT direct children of g), so the old non-recursive intersect never even raycast them — a
 // canvas click on a walked fixture was a silent miss, instanceId or not. Include the buckets; THREE populates
@@ -2048,7 +2105,7 @@ canvas.addEventListener('pointerdown', (e) => {           // bare (no-shift) pic
 // object still shows 'pointer'. One mode is active at a time, but the order is defensive. Pure CSS cursor, no deps.
 function modeCursor() {
   if (inserting || pasting || insOpening || (window.DesignerPalette && window.DesignerPalette.placing)) return 'copy';   // … / a palette door into a wall   // dropping a new component / a pasted copy / a door copy into a wall
-  if (sketching || routing || _mirror || (window.DesignerWall && window.DesignerWall.active)) return 'crosshair'; // drawing sketch points / a route / walls / §3b.1 the mirror line
+  if (sketching || routing || _mirror || _split || (window.DesignerWall && window.DesignerWall.active)) return 'crosshair'; // drawing sketch points / a route / walls / §3b.1 the mirror line
   if (edgePicking) return 'crosshair';          // picking edges to fillet
   if (gridMoving) return 'grab';                // grabbing a gridline to drag
   if (roomMoving) return 'grab';                // room armed via the Outliner — drag anywhere on canvas
@@ -4230,7 +4287,9 @@ window.addEventListener('keydown', (e) => {
   // §V8 (RESUME_MODELLER_POLISH3.md §V8 — Witness: W-E2E-RSARM): T arms the rotate ring ("turn"), S arms the
   // scale cubes — Move-gizmo sub-mode arming only; R stays Insert (decided 2026-07-03). Ctrl/Meta/Alt skipped
   // so Ctrl+S stays the browser's save and no chord ever arms by accident.
-  if ((e.key === 't' || e.key === 'T' || e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && !e.altKey &&
+  // §3b.2 (SPEC_LEVELS_JOINS.md): Shift+S = Split the selected drawn wall at a picked point; plain S stays scale
+  if ((e.key === 's' || e.key === 'S') && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !sketching && !routing && !edgePicking && !gridMoving && !inserting && !moving) { e.preventDefault(); splitArm(); return; }
+  if ((e.key === 't' || e.key === 'T' || ((e.key === 's' || e.key === 'S') && !e.shiftKey)) && !e.ctrlKey && !e.metaKey && !e.altKey &&
       !sketching && !routing && !edgePicking && !gridMoving && !inserting) {
     if (selectedId != null || moving) { e.preventDefault(); armSubMode((e.key === 't' || e.key === 'T') ? 'rot' : 'scale'); }
   }
