@@ -53,7 +53,7 @@
   // wing (§L1.16): null | {angle, name}: the set is ONE wing drawn in its own frame (markings carry @FRAME; the importer turns it back)
   // §F7: `north` = { angle, source } from the georef, or null = not stated (undefined = not asked)
   function make(q, prefix, scopes, step, wing, north, extra) {
-    var wo = {}; if (extra && extra.scaleBar === true) wo.scaleBar = true; if (extra && extra.sectionAt !== undefined) wo.sectionAt = extra.sectionAt; if (extra && extra.extent) wo.extent = extra.extent; if (extra && typeof extra.depth === 'number') wo.depth = extra.depth; if (extra && Array.isArray(extra.rooms)) { wo.rooms = extra.rooms; wo.roomsSource = extra.roomsSource; } if (north !== undefined) wo.north = north; if (scopes && scopes.length > 1) wo.scopes = scopes; if (wing) { wo.wing = { angle: wing.angle, name: wing.name }; if (typeof wing.turn === 'number') wo.wing.turn = wing.turn; if (wing.pivot) wo.wing.pivot = wing.pivot; }   // §F7: the 2D wand's full-circle turn and stated pivot
+    var wo = {}; if (extra && extra.scaleBar === true) wo.scaleBar = true; if (extra && extra.sectionAt !== undefined) wo.sectionAt = extra.sectionAt; if (extra && extra.extent) wo.extent = extra.extent; if (extra && typeof extra.depth === 'number') wo.depth = extra.depth; if (extra && typeof extra.fdnCutAbove === 'number') wo.fdnCutAbove = extra.fdnCutAbove; if (extra && Array.isArray(extra.rooms)) { wo.rooms = extra.rooms; wo.roomsSource = extra.roomsSource; } if (north !== undefined) wo.north = north; if (scopes && scopes.length > 1) wo.scopes = scopes; if (wing) { wo.wing = { angle: wing.angle, name: wing.name }; if (typeof wing.turn === 'number') wo.wing.turn = wing.turn; if (wing.pivot) wo.wing.pivot = wing.pivot; }   // §F7: the 2D wand's full-circle turn and stated pivot
     var dref = window.DxfImportUI && window.DxfImportUI.state && window.DxfImportUI.state.defaultsRef, dd = dref && dref.defaults;   // §D70.1 the slab edge's two values from the page's element_defaults.json
     if (dd && dd['slab.edge_joint_close'] && dd['slab.edge_void_min_area']) wo.slabEdge = { joint_close: Number(dd['slab.edge_joint_close'].value), void_min_area: Number(dd['slab.edge_void_min_area'].value) }; if (dd && dd['slab.level_step_min']) wo.slabEdge.level_step_min = Number(dd['slab.level_step_min'].value);
     var R = window.Std2d.writeStdSet(q, prefix, wo), report = window.Std2d.drawableReport(R), D = null, lazy = !!(extra && extra.lazyMarks === true);
@@ -99,7 +99,11 @@
     return Object.assign({ prefix: prefix, extras: (extras || []).map(function (f) { return f.name; }), q: q, scopes: null, exLog: exLog, project: project }, Mi);
   }
   // §L6 scope operations on the current partition (always a partition of the building: split cuts one rectangle at a grid line, merge unites two that share a full edge)
-  function rebuild(B, scopes) { var keep = B.wings; B.scopes = scopes && scopes.length > 1 ? scopes : null; Object.assign(B, make(B.q, B.prefix, B.scopes, null, B.wing)); if (!B.wings) B.wings = keep; return B; }
+  function rebuild(B, scopes) { var keep = B.wings; B.scopes = scopes && scopes.length > 1 ? scopes : null; Object.assign(B, make(B.q, B.prefix, B.scopes, null, B.wing, undefined, typeof B.fdnCut === 'number' ? { fdnCutAbove: B.fdnCut } : undefined)); if (!B.wings) B.wings = keep; return B; }
+  // SPEC_SHEETS §11.5: the foundation plan's cut (the writer's §FDN_PLAN line: elev, cut_z, by, walls_cut; the falsifier line if any)
+  function fdnOf(B) { var l = (B.R.log || []).filter(function (x) { return /^§FDN_PLAN storey=/.test(x); })[0]; if (!l) return null;
+    var g = function (k) { var m = new RegExp(k + '=(\\S+)').exec(l); return m ? m[1] : null; }, f = (B.R.log || []).filter(function (x) { return /^§FDN_PLAN_FALSIFIED/.test(x); })[0] || null;
+    return { line: l, above: Number(g('cut_z')) - Number(g('elev')), by: g('by'), wallsCut: g('walls_cut'), falsified: f }; }
   function setWing(B, deg) { B.wing = deg === null || deg === '' || deg === undefined ? null : { angle: Number(deg), name: 'W' + Number(deg) }; return rebuild(B, null); }
   function suggestScopes(B, budget) { var sc = window.Std2dScopes.suggest(B.R, budget); return rebuild(B, sc); }
   function nameAll(B, list) { var used = new Set(); return list.map(function (s) { return { name: window.Std2dScopes.nameOf(B.R.grid, s.rect, used), rect: s.rect }; }); }
@@ -195,6 +199,9 @@
       h += '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">Draw <select id="dxfexp-wing" style="' + sel + '"><option value="">the whole building</option>' + (B.wings || []).map(function (w) { return '<option value="' + w.deg + '"' + (B.wing && B.wing.angle === w.deg ? ' selected' : '') + '>wing at ' + w.deg + '\u00b0 (' + w.n + ' walls)</option>'; }).join('') + '</select></div>';
       h += '<div style="color:#5b6473;font-size:10.5px">' + (B.R.wing ? 'Wing at ' + B.R.wing.angle + '\u00b0: ' + B.R.wing.framed + ' of ' + B.R.wing.total + ' framed elements drawn straight; the rest is left out and counted, never snapped. Every sheet carries @FRAME so the importer turns the wing back into place.' : 'The walls of this building are not on X/Y. Pick a wing to draw it straight in its own frame.') + '</div></div>';
     }
+    var fd = fdnOf(B);   // SPEC_SHEETS §11.5: ONE control, only when the set has a foundation plan; yellow = the writer's stated method (§10.12)
+    if (fd) h += '<div id="dxfexp-fdn" style="display:flex;gap:6px;align-items:center;margin-top:10px">Foundation plan cut <input id="dxfexp-fdncut" type="number" step="0.05" min="0.01" value="' + fd.above.toFixed(3) + '" title="Height of the foundation plan\'s cut above its level. Yellow = the writer\'s stated method (half the lowest foundation wall top, under the 1.2 m plan cut); type a value to set it, empty it to go back" style="width:70px;' + sel + (fd.by === 'method' ? ';border-color:#facc15;color:#facc15' : '') + '"> m above its level' +
+      (fd.falsified ? ' <span style="color:#f59e0b;font-size:10.5px">walls cut ' + esc(fd.wallsCut) + ': a foundation wall is not cut at this height</span>' : '') + '</div>';
     if (r.drawable) h += sheetHtml(B);   // prompts/SPEC_SHEETS.md §3.2: N views at ISO scales on one ISO sheet
     h += tbl;   // the sheets section first (the decision), the model facts below
     var p = show(h); bindX(p);
@@ -202,6 +209,8 @@
     var redo = function (fn, label) { var t0 = performance.now(); try { fn(); } catch (e) { console.error(TAG + ' ' + (e && e.stack || e)); } TM.last = { label: label || 'Update', ms: performance.now() - t0 }; renderReport(B, file, extras); };
     p.querySelector('#dxfexp-suggest').onclick = function () { B.budget = Number(p.querySelector('#dxfexp-budget').value) || window.Std2dScopes.BUDGET; renderBusy('Suggesting a split'); setTimeout(function () { redo(function () { suggestScopes(B, B.budget); }, 'Suggest a split + redraw'); }, 20); };
     var wsel = p.querySelector('#dxfexp-wing'); if (wsel) wsel.onchange = function () { var v = wsel.value; redo(function () { setWing(B, v === '' ? null : Number(v)); }, v === '' ? 'Whole building + redraw' : 'Wing ' + v + ' + redraw'); };
+    var fc = p.querySelector('#dxfexp-fdncut'); if (fc) fc.onchange = function () { var v = fc.value.trim(), n = Number(v);
+      redo(function () { B.fdnCut = v !== '' && n > 0 ? n : null; rebuild(B, B.scopes); var d = fdnOf(B); console.log('§FDN_CUT_UI by=' + (d ? d.by : '-') + ' above=' + (d ? d.above.toFixed(3) : '-')); if (d) { console.log(d.line); if (d.falsified) console.log(d.falsified); } }, 'Foundation plan cut + redraw'); };
     var ns = p.querySelector('#dxfexp-nosplit'); if (ns) ns.onclick = function () { redo(function () { rebuild(B, null); }, 'One sheet per storey + redraw'); };
     p.querySelectorAll('#dxfexp-scopes select').forEach(function (el) {
       el.onchange = function () {
@@ -288,7 +297,7 @@
   function composeSheet(B) {
     var st = sheetState(B), sets = {}, views = [];
     Object.keys(st.views).forEach(function (id) { var v = st.views[id]; if (!v.on) return;
-      var R = v.scale === 100 && !B.wing ? B.R : (sets[v.scale] = sets[v.scale] || window.Std2d.writeStdSet(B.q, B.prefix, { scale: v.scale }));
+      var R = v.scale === 100 && !B.wing ? B.R : (sets[v.scale] = sets[v.scale] || window.Std2d.writeStdSet(B.q, B.prefix, typeof B.fdnCut === 'number' ? { scale: v.scale, fdnCutAbove: B.fdnCut } : { scale: v.scale }));
       var t = R.files[B.prefix + '_' + id + '_std.dxf']; if (t) views.push({ id: id, scale: v.scale, text: t }); });
     var rows = {}; Object.keys(st.rows).forEach(function (id) { if (st.views[id] && st.views[id].on) rows[id] = st.rows[id]; });
     var reg = st.register ? { rows: st.register, sha256: B.fileShas || [], states: B.regStates || [] } : null;
