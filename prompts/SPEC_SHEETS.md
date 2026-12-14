@@ -410,6 +410,21 @@ IfcSpace x269. PDF lap: INCONCLUSIVE (the PDF2BIM reader has rules for its own h
 put at the storey level; party-wall cavities lose a leaf; Clinic's missing doors and run gaps. **Writer side:** foundation and roof-storey walls
 have no plan (by the std2d rules, drawn only in the section).
 
+### §10.7 RESULT G7 (2026-12-14) — the opened building's IFC carries its storeys; "Redraw from the current model" draws it
+- Built: `bonsai_ifc.js` §RT-STOREYS (one IfcBuildingStorey per storey `storey_elevation` of the open model declares, its own GlobalId / Name / z / Elevation; each
+  seed contained in the storey `elements_meta.storey` names; 'Unknown' / undeclared / a name with two heights → the building; a GEOM_LEVEL made from a model
+  storey is that storey; written only when the open model's own elements are in the export). `dxf_export_ui.js` runCurrent: the Modeller's model + the opened
+  building's non-ARC rest (`Bonsai.carryRest`, the §M3B-CARRY rows of Export ▸ Viewer database: Duplex 7 footings, 8 beams, 4 members, the roof, 2 stairs).
+  Log: `§IFC §RT-STOREYS declared=4 written=4 viaLevel=0 contained=128 notDeclared=68`.
+- W-E2E-SHEET-REGEN (browser, Duplex): main `ea09aa8bf` **3 PASS / 1 FAIL** (M0 FAIL: IfcOpenShell reads 0 storeys; M1 INCONCLUSIVE, refused) → branch **5 PASS / 0
+  FAIL**: M0 4/4 storeys = the declared (T/FDN −1.25, Level 1 0, Level 2 3.1, Roof 6.0), contained T/FDN 7 / Level 1 46 / Level 2 69 / Roof 6 = the open
+  model's counts; M1 drawable 8 views; M2 SAME-MODEL: same views, grid (x 3 / y 4) and storeys as the opened IFC. Without the carried rest M2 read x 5 / y 6
+  and a T/FDN plan (no footings → the no-footing grid regime): measured, then fixed by the carry.
+- Regressions, branch vs main (browser, alone): W-EXPORT-ROUNDTRIP PASS 14 / GAP 47 → **PASS 20 / GAP 41** (C3a storeys Duplex 0/4 → 4/4, SampleHouse 0/2 → 2/2;
+  C3b contained 0/146 → 128/146: the 18 left are the non-ARC elements the Modeller does not seed); W-LEVELS **35/0** (L8: the GEOM_LEVEL "Level 2" is the model's
+  storey, one entity); W-IFC-EXPORT-SEED 7/0; W-E2E-ANCHOR-SAVE-ROUNDTRIP 6/0; W-INSERT-NO-BOX 5/0; W-IFC-VALID PASS; W-E2E-EXPORT-DB 4/2 = main 4/2 (E1 menu
+  rows, E4: pre-existing); W-IFC-SPATIAL times out at `?ifc=demo` on main and branch alike (pre-existing).
+
 ### §10.8 RESULT G3 (2026-12-14) — wall identity in W-ROUNDTRIP-CLOSED (the party walls were never thinner)
 - Built: the witness's wall identity (§ROUND-TRIP-CLOSING G3): a re-imported piece is a wall's when it overlaps the wall along its axis and in z and its cross
   extent lies within the wall's own cross range (± 6.25 mm). No writer or reader change: measured, both were right (original solid width 0.436 at the 3 stations
@@ -429,3 +444,29 @@ have no plan (by the std2d rules, drawn only in the section).
 - Regressions (node): W-SHEET-GRADE 20/20 PASS (19/19 + the L4 class); W-L5-ROUNDTRIP 7 PASS / 0 FAIL (= main); second lap PASS (546 unchanged, the moved wall's 2
   entities 10.00 mm). W-STD2D-SET on Duplex: the difference list = main's + `§SLAB_PIECE_LEVEL py=0 js=2` (inside the JS-only §D70/§D75 slab edge, like
   `§SLAB_EDGE` / `§SLAB_LEVELS` already); `§SLAB_FINISH` py=14 js=14 equal.
+
+### §10.10 STATUS after G7 + G3 + G2 (2026-12-14) — W-ROUNDTRIP-CLOSED is NOT green yet: 2 Duplex classes stay red, named
+Run of the three branches together (`witness_roundtrip_closed.js`, `§RESULT judged=16 fails=6 inconclusive=2 FAIL`; main: fails=8):
+| Duplex class | original | re-imported | matched | max dev | OUT-OF-SET | YELLOW | verdict |
+|---|---|---|---|---|---|---|---|
+| walls | 57 (36 on the set) | 120 pieces | 36 | 0.000 | 21 | 0 | **PASS** (was FAIL, G3) |
+| doors | 14 | 14 | 14 | 0.000 | 0 | 0 | PASS |
+| windows | 24 | 22 | 22 | 0.000 | 0 | 0 | **FAIL**: the 2 roof skylights (G4 ⛔) |
+| slabs | 20 (6 on the set) | 6 | 6 | 0.000 | 14 | 0 | **PASS** (was FAIL, G2) |
+| roofs / grid lines / levels | 1 / 7 / 2 | 1 / 7 / 2 | all | 0.000 | 0 | 0 | PASS |
+| stairs | 2 | 0 | 0 | – | 0 | 0 | **FAIL** (G1 ⛔) |
+Second lap PASS (546 unchanged, the moved wall's 2 entities 10.00 mm); its grid still differs (x 5 / y 2 vs x 3 / y 4: G5 + G6 ⛔). PDF lap INCONCLUSIVE (G9).
+Clinic (`~/.cache/dxf2bim/db/CLINIC2.db`, the lane's own extract of the public Clinic IFC; absent → INCONCLUSIVE): walls 952/1004 FAIL (60), doors 216/254 FAIL
+(54), windows 58/58 PASS, slabs 0/3 FAIL, roofs VACUOUS, grid 52/52 PASS, levels 3/3 PASS, stairs 0/6 FAIL — G8 not started (Duplex first).
+OUT-OF-SET Duplex, each with the writer's own rule: walls 21 = 7 on T/FDN + 4 Roof parapets (no wall plan; the parapets 6.000–6.609 lie under any 1.2 m cut plane)
++ 10 thin walls above their plan's cut plane (std2d §PLAN_CUT); slabs 14 floor finishes (§SLAB_FINISH, < SLAB_MIN_THICK 0.05 m); classes std2d never reads
+(IfcBeam 8, IfcCovering 13, IfcFurnishingElement 61, IfcRailing 4, IfcSpace 21).
+**⛔ not closed in this pass (each needs a reader feature of the PAUSED lane, or a writer rule in both std2d versions):**
+- **G1 stairs**: the reader builds ONE IfcStairFlight per plan from a SINGLE `@STAIR` mark (§L43); the Duplex Level 1 plan draws two stairs and the writer
+  writes no `@STAIR`. Needs: a per-stair mark (risers / rise / going from the IfcStairFlight) and a reader that builds one flight per outline.
+- **G4 skylights**: the roof plan's A-GLAZ rectangles are read as nothing; the DXF_OPENING path is wall-hosted (dxf2mesh cuts walls). Needs a roof-hosted opening
+  (roof body cut + window body) and a roof-plan size marking for the height (else YELLOW).
+- **G5 + G6 (together)**: the grid differs because the re-imported model has no footings and no foundation walls (std2d's footing regime R4a decides Duplex's
+  grid; the source's own LoadBearing is FALSE on the party walls that carry line 2, so carrying psets would NOT give the same grid). A foundation plan alone
+  would make it worse (T/FDN walls without footings → LB2 continuity picks more lines). Needs: std2d (JS + std2d.py) draws the foundation storey's plan with
+  its footings (seen, below the cut) + a marking of the footing depth, and the reader makes IfcFooting from it; then the same facts re-derive the same grid.
