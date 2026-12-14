@@ -647,3 +647,38 @@ Kept: W-SHEET-GRADE 20/20, W-L5-ROUNDTRIP 7/0; the door witnesses as on main (do
 route_pattern_bridge 10/0); W-DOOR-ELEV (BASE = main, 5 residents) all PASS, importer blocking 359 → 347 on Clinic, 184 → 182 on one other resident, never
 higher; W-BRIDGE-LONG B1 PASS on all, its B2 "every non-slab element byte-identical to BASE" now differs on Clinic (+12) and two other residents (+2 each):
 these are the new door infills (headers over the doors that now bridge), the intended change.
+
+### §10.20 SPEC + RESULT G8.2 — one drawn door repeated (the Clinic's coincident curtain-wall doors) (2026-12-14)
+Probe: at 3 places the source holds TWO identical IfcDoor (same box to 1 mm: a curtain-wall door part, storey Unknown, and a First Floor door of the same
+type, e.g. `0bpfx…v4q` + `3Ljua…rQS` at -37.85,34.28). The writer draws both (two identical arcs) and one `@TAG` (`§L1.25`: one label at one point).
+The reader read two door ops, and the tag hit both: `GAP:label_ambiguous`, then no height (`GAP:no_elevation_height`), so both doors were dropped (6 MISSING).
+Rule (dxf2types.js applyTags): when every hit is the same drawn door (same hinge, width and swing within the snap tolerance), the tag names each of them;
+anything else stays ambiguous. Log `§DXF-TAG-COINCIDENT text= doors= handles=`.
+Result: Clinic doors re-imported 244 → 250; the 6 are no longer MISSING, they are now measured differences (matched stays 229/254): centre off 0.040–0.045 m
+(they stand in the curtain-wall band; the reader's box takes the bounding wall piece's band), base 0.000 vs 0.050 and head 2.401 vs 2.375 (the leaf
+2.325 sits on a 50 mm sill; the schedule states w × h, no door sill, and the reader adds the sheet's head frame 0.076). Kept: as §10.19 (door suite as on
+main, W-DOOR-ELEV PASS on 5 residents, Clinic blocking 347 → 341, height gaps 8 → 2), W-SHEET-GRADE 20/20, W-L5-ROUNDTRIP 7/0, Duplex all PASS.
+
+### §10.21 STATUS G8 Clinic after G8.1 + G8.2 — where it stands (2026-12-14, for the next builder)
+`§RESULT judged=18 fails=3` (Clinic walls / doors / slabs); Duplex all PASS. Clinic **doors 229/254**, **walls 963/1012**, **slabs 0/3**. Every residual, measured:
+- **Doors (25):**
+  - 13: the door BASE is above the floor (6 coincident curtain-wall doors with a 50 mm sill, §10.20; 4 First + 3 Second Floor
+    `3qpE7f…` 250 mm, toilet-cubicle doors). The door schedule form (`@SCHEDULE=t,door,w,h`) has no sill, and a door is cut and checked from its level.
+    Fix candidate (writer + reader + bridge + dxf2mesh): an optional 5th value = door sill, as the window form (§F8 D24). Not built.
+  - 5: width 1.830 vs 1.982 (double doors: the reader's along = the leaves; the IFC box holds a wider frame; no frame line touches only that door).
+  - 2: head 6.146 vs 6.070 (the head frame default).
+  - 1 (`1qc5…`): a 1.73 m double door whose hinge lies inside a layered wall (centre 0.183 off).
+  - 4: on storey `TOF Footing` (no plan in the set): not probed. The plan's cut-plane rule (§L1.5 P1) may still draw them; check before calling them OUT-OF-SET.
+- **Walls (50):**
+  - 15: "gap ≈0.9 m in the run", including the 4 left after G8.1: these are EMPTY openings (an IfcOpeningElement with no filling, e.g. `2j55…N2p`
+    z 0..2.13 in `3Egy…bfms`). The plan draws the gap, the set states no head height, so no header is re-imported. Fix candidate: a positioned opening-head
+    marking from the opening element (writer), and the bridge making the header. Not built.
+  - 12: "thickness not measurable" (the witness's mesh cut misses the original).
+  - 9: thickness off; ends / starts off on several Second Floor walls.
+  - 4: Roof - Main parapets, top 10.601 vs 12.670.
+  - 2: MISSING.
+  - 1: a re-imported piece over the 1.73 m door above (500).
+- **Slabs (3):** the stair half-landings (IfcSlab, storey Unknown, top 2.109 = 12 × 175.77). Decision NOT taken in this pass. The two honest routes:
+  - (a) the writer draws each landing with its stair (on `A-FLOR-STRS-OVHD`, the slab whose top lies in a §STAIR_FLIGHT's z range and touches its
+    footprint) with a positioned `@BODYZ=landing,z0,z1`, and the reader makes the IfcSlab;
+  - (b) OUT-OF-SET by a stated method + a YELLOW `@DEFAULT` marking, as §10.12. No published drafting rule was checked for (b).

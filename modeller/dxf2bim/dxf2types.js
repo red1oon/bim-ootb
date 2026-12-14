@@ -156,6 +156,16 @@
     if (typeof tol !== 'number') { gp('GAP:no_dimension', { need: 'snap_tol' }); return { ops: out.concat(gaps), gaps: gaps, labelled: 0 }; }
     function assign(hit, tag, text, where) {
       if (!hit.length) { gp('GAP:label_unmatched', { class: tag.class, text: text, tag: where }); return; }
+      // SPEC_SHEETS §10.20 (G8): the hits are ONE drawn door repeated (coincident arcs: same hinge, width and swing within the snap tolerance, e.g. a model holding two
+      // identical doors at one place): the tag names each of them; anything else stays ambiguous
+      var same = function (a, b) { var p = a.params, q = b.params; return p.kind === q.kind && p.hinge && q.hinge && Math.abs(p.hinge[0] - q.hinge[0]) <= tol && Math.abs(p.hinge[1] - q.hinge[1]) <= tol &&
+        Math.abs(p.width - q.width) <= tol && p.swing_start_deg === q.swing_start_deg && p.swing_end_deg === q.swing_end_deg; };
+      if (hit.length > 1 && tag.class === 'door' && hit.every(function (o) { return same(o, hit[0]); })) {
+        if (hit.some(function (o) { return o.params.label !== undefined && o.params.label !== text; })) { gp('GAP:label_conflict', { class: tag.class, text: text, guids: hit.map(function (o) { return o.output_guid; }).sort() }); return; }
+        hit.forEach(function (o) { o.params.label = text; o.params.label_source = 'tag'; o.params.coincident = hit.length; n++; });
+        if (typeof console !== 'undefined') console.log('§DXF-TAG-COINCIDENT text=' + text + ' doors=' + hit.length + ' handles=' + hit.map(function (o) { return o.params.handle; }).join(',') + ' (one drawn door repeated: the tag names each)');
+        return;
+      }
       if (hit.length > 1) { gp('GAP:label_ambiguous', { class: tag.class, text: text, tag: where, guids: hit.map(function (o) { return o.output_guid; }).sort() }); return; }
       var o = hit[0];
       if (o.params.label !== undefined && o.params.label !== text) { gp('GAP:label_conflict', { class: tag.class, text: text, existing: o.params.label, guid: o.output_guid, handle: o.params.handle }); return; }
