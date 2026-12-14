@@ -466,6 +466,7 @@
   "lod/rules/gusset_defaults.json",
   "lod/rules/beambar_defaults.json",
   "dxf_export_ui.js",
+  "sheet_compose.js",
   "viewer_db_export.js",
   "dxf2bim/ifc_extract_core.js",
   "dxf2bim/std2d.js",
