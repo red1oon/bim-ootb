@@ -944,3 +944,24 @@ span (`opening_box.along` = `s`, no frame line on the plan widened it), the IfcD
   1.800 vs 1.800 − 2 × (−0.002) = 1.804 (their own frame −2 mm: box height 2.3249 vs OverallHeight 2.3269), inside the 6.25 mm tolerance.
   Left in the doors row (7), each with its measured reason: 6 curtain-wall glass doors `centre off 0.040 / 0.045 m` (§10.36a: no fact on the set places a door
   off its band's centre) and `1qc5…VC` `centre off 0.183 m` (§10.32: its host is the wall over the door only, not cut by the plan).
+
+### §10.38 SPEC + RESULT — the walls row: "thickness not measurable" measured, and every wall difference with the writer's own reason (2026-12-14)
+RED on main `485c4487c`: Clinic walls 979/1012, 15 of 34 differences read `thickness not measurable (the cut misses its mesh)`. Probe (the witness's `solidWidth` on
+`0tIh…4Ci`, a 0.969 m wall z 0..4.468, mesh vertex levels 0 / 2.134 / 4.468): at the plan's cut (1.2) every station (25 / 50 / 75 %) lies in its door opening, so
+the original has no solid there to measure; at 2.234 / 4.021 it is solid, 0.124 wide.
+- **Witness rule (thickness):** at a station where the cut meets no solid of the original, the thickness is measured at the middle of the LONGEST band between two
+  consecutive vertex levels of the original's mesh where it is solid (never near an opening's edge: a first try at 50 % of the height landed 4 mm under a Duplex
+  window head inside the 12.5 mm height tolerance and read 4 false `thickness off`), both models at that same station and height; logged `§RT_THICK_AT <name>
+  <guid> cut z … meets no solid … measured at <station>@<z>`. A wall with no solid at any band stays "not measurable".
+- **Witness rule (reasons, nothing re-derived):** every wall difference is matched with the plan writer's own § lines (the 1:50 plans' log): `§GRID_DRAWN_WALL
+  drawn= ≠ bbox=` (the plan draws less than the wall, D25), `§OPENING_EMPTY_END host=` / `§OPENING_EMPTY_CLOSED` (an empty opening it hosts is not marked,
+  §10.34), `§PLAN_CUT … other-storey walls` (drawn on another storey's plan). Printed `§RT_REASON <name> <guid>: <difference> <- <reasons>`, and one count line
+  `§RT_REASONED <name> walls: <k> of <n> differences carry a writer-log reason; not by the writer's log: <guids>`. The verdict is unchanged: a reasoned
+  difference is still a difference.
+- **Result:** main → branch **Clinic walls 979 → 989/1012** (10 walls whose thickness is now measured and matches; 149 `§RT_THICK_AT` lines over both residents),
+  Duplex walls 43/43 PASS (every row PASS), doors 243/250 unchanged. `§RT_REASONED Clinic walls: 14 of 23 differences carry a writer-log reason`. The 6 walls
+  that now read `thickness off <their full thickness>` beside a gap / late start / early end are the same missing run measured at one more station (no new
+  defect). **Not reasoned by the writer's log (9):** `0ayGa9…xNk` (Roof - Main parapet, gap 7.916 m: only `§COLLINEAR_DROP` lines name it), `3LbNSB…BEp` (gap
+  1.000 m; of its 3 openings 2 are filled and the empty one, `3eM8…sfL` 0.298 m, is marked `§OPENING_EMPTY`: cause not probed), and 7 walls `thickness off` 0.019..0.700 m (`3Egy…gtU`, `…qUb`,
+  `…qVN` 0.751 × 0.751 box, `…t0o` 0.603 × 0.603 box, `3LbNSB…FXR`, `…FjP`, `…Fks`: square or L boxes whose solid across the axis at a station includes a return
+  leg; not probed).
