@@ -1120,6 +1120,19 @@ async function initViewer() {
   }
   APP.init().then(async function() {
     _openFromStoreParam();
+    // SPEC_COORDINATION.md §C2: a model with a stored clash run of ANOTHER version is re-run and classified on open; one IndexedDB count when it has none, nothing loads
+    (function _clashVersionCheck() {
+      if (!window.indexedDB || !APP.db) return;
+      var model; try { model = (APP.dbQuery("SELECT value FROM project_metadata WHERE key = 'building_name'")[0] || [])[0] || APP.activeBuilding; } catch (e) { model = APP.activeBuilding; }
+      if (!model) return;
+      var rq = indexedDB.open('bim_ootb_clash_runs', 1);
+      rq.onupgradeneeded = function () { rq.transaction.abort(); };   // no store yet = no run stored on this device: nothing to compare
+      rq.onsuccess = function () {
+        var db = rq.result, c = db.transaction('runs').objectStore('runs').index('model').count(model);
+        c.onsuccess = function () { db.close(); if (!c.result) return; console.log('§CLASH-DIFF stored runs for model=' + model + ' n=' + c.result + ': re-run when the model has streamed');
+          var n = 0, t = setInterval(function () { if (APP.streaming === false || ++n > 300) { clearInterval(t); APP.lazy('clashver').then(function () { return APP.clashVersionOnOpen(); }).catch(function (e) { console.warn('§CLASH-DIFF fail ' + (e && e.message)); }); } }, 1000); };
+      };
+    })();
     // S223: Load diff DB if ?diffdb= param present (variation comparison)
     const diffDbUrl = new URLSearchParams(location.search).get('diffdb');
     console.log('[S223] §DIFF_PARAM diffdb=' + (diffDbUrl || 'none') + ' db_ready=' + !!APP.db + ' computeDiff=' + (typeof APP.computeDiff));
@@ -1568,6 +1581,8 @@ async function initViewer() {
   // prompts/BCF_IMPORT.md: BCF IMPORT into the Issue Log - the zip reader (erp/ad_attachment.js, shared with `reply`), the one XML reader (pdf/invoice_xml.js), the BCF reader, the glue; loaded when a file is picked or an imported issue is clicked
   _LAZY.bcfimport = { src: ['../erp/ad_attachment.js?v=cd62a79b', '../pdf/invoice_xml.js?v=59ef5e59', '../common/bcf_read.js?v=7d7b2dd6', 'bcf_import.js?v=9c9ef894'],
     init: function() { window.setupBcfImport(APP); }, ready: function() { return !!(APP.importBcfBytes && window.BcfRead && window.InvoiceXml && window.AdAttachment); } };
+  // prompts/SPEC_COORDINATION.md §C2: the clash matrix re-run on a new version of a model (NEW / RESOLVED / STILL OPEN); loaded by the open of a model with a stored run of another version, or by "Re-run clashes"
+  _LAZY.clashver = { src: ['clash_versions.js?v=545f73eb'], init: function() { window.setupClashVersions(APP); }, ready: function() { return !!APP.clashVersionRerun; } };
   _LAZY.nlcontrols = { src: ['panel_controls_port.js?v=b416ea3e'], ready: function() { return !!window.NlControls; } };   // G17 (B)
   var _lazyP = {};
   APP.lazy = function(name) {

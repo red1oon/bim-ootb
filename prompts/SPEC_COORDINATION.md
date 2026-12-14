@@ -160,6 +160,20 @@ the solids interpenetrate; if the narrow phase says CLEAR the arm is INCONCLUSIV
 diff re-read by `bcf_read.js` gives one topic per classified pair with the right status. RED on main: no `§CLASH-DIFF` line (the feature is
 absent). Controls: v2 = v1 (no change) → new=0 resolved=0 (a classifier that calls everything NEW fails).
 
+### C2 RESULT 2026-12-14 (W-CLASH-DIFF, log `viewer/tests/logs/w_clash_diff.log`)
+- **Built:** `viewer/clash_versions.js` (lazy row `clashver`): `clashRunAll` (every rule: `_queryClashesPairAll` + `clashNarrow.qualifyRows`), `clashClassify`,
+  `clashVersionRerun`, `clashVersionOnOpen`, `clashDiffBcf` (through `common/bcf_write.js`), the `#clash-diff-panel`; **↻ Re-run** in the clash matrix title bar; `main.js`
+  checks IndexedDB once on open and loads nothing for a model with no stored run. Version = SHA-256 of the clash-relevant rows (transforms, boxes, geometry hash).
+- **main (RED):** `D0 FAIL` — no clash re-run per version exists. **branch:** `VERDICT PASS pass=6 fail=0`: v1 run 528 box rows, 373 open, 18 unjudged (geometry not
+  resident: counted apart, never NEW/RESOLVED); v2 (X = an ELEC terminal moved into a wall, A = a beam with one open clash moved 200 m) re-ran BY ITSELF on open:
+  **NEW = {X|Y}, RESOLVED = {A|B}, STILL OPEN = 372 = v1's open minus A|B — set-equal to the expectation computed from the v1 run**; X|Y's narrow verdict CLASH; the
+  panel shows the counts; the BCF export re-read gives 374 topics, the RESOLVED one with TopicStatus Resolved. Control: v1 against itself new=0 resolved=0.
+- **Found while building (fixed in the harness, not in the app):** a witness server that maps only `/buildings/<db>` lets the Viewer's self-heal fetch the LIVE copy of
+  the resident instead (its request is `/viewer/buildings/<db>`): measured, a different Duplex (1,119 transform rows against the repo's 1,193). The first runs compared
+  that live copy with a local v2 and showed 2 extra NEW / 2 extra RESOLVED pairs that were not clashes of the moves. The same mapping is used by W-BCF-IMPORT and
+  W-BCF-ROUNDTRIP (their claims do not depend on which Duplex is loaded, but their "Duplex" is the live one): not chased here.
+- Cost measured on Duplex: a whole run 1.0-1.3 s (528 box rows); whole-model time on larger residents not measured in this lane.
+
 ---
 
 ## C3 — Check a user's IDS file in the app (2026-12-14 SPEC)

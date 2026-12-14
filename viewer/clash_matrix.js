@@ -232,10 +232,13 @@ function setupClashMatrix(A) {
         '<b style="color:#4fc3f7;font-size:12px">Clash Matrix \u2014 ' + scopeLabel + '</b>' +
         '<span style="display:flex;gap:8px;align-items:center">' +
         '<span id="clash-matrix-export" style="cursor:pointer;font-size:16px" title="Clash Report">\ud83d\udcca</span>' +
+        '<span id="clash-matrix-rerun" style="cursor:pointer;font-size:15px" title="Re-run clashes and compare with the last version (NEW / RESOLVED / STILL OPEN)">\u21bb</span>' +
         '<span id="clash-matrix-close" style="cursor:pointer;color:#aaa;font-size:22px;line-height:1;padding:6px">\u2715</span></span></div>' +
         '<hr style="border:none;border-top:1px solid rgba(255,255,255,0.15);margin:4px 0">' + html;
     }
     document.body.appendChild(matDiv);
+    var _rr = matDiv.querySelector('#clash-matrix-rerun');   // SPEC_COORDINATION §C2 (W-CLASH-DIFF): the run is stored; the next version of this model is compared with it
+    if (_rr) _rr.onclick = function() { if (A.status) A.status.textContent = 'Re-running every clash rule…'; A.lazy('clashver').then(function() { return A.clashVersionRerun(); }).then(function(r) { if (A.status) A.status.textContent = r && r.diff ? ('Clashes since the last version: NEW ' + r.diff.new.length + ' · RESOLVED ' + r.diff.resolved.length + ' · STILL OPEN ' + r.diff.still.length) : 'Clash run stored: the next version of this model will be compared with it'; }).catch(function(e) { console.warn('§CLASH-DIFF fail ' + (e && e.message)); }); };
     // Adjust vertical to fit (desktop only — mobile uses bottom:6px)
     if (!window._isMobile) {
       var matH = matDiv.offsetHeight;
