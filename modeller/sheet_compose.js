@@ -36,6 +36,11 @@
       const lt = gv(e, '6') || (layerTable[e.layer] ? layerTable[e.layer][2] : 'Continuous'), guid = bimguid(e);
       one.forEach(d => { d.ent = ei; d.etype = e.type; d.lt = d.k === 'text' || d.k === 'fill' ? null : lt; d.guid = guid; if (e.type === 'DIMENSION') d.dim = ei; items.push(d); });
     });
+    // a cut hatch written without its own BIMGUID (std2d writes the SOLID hatch before the wall's outline) belongs to the closed outline with the SAME boundary
+    // points: identity by geometry, not by order (SPEC_SHEETS §7: the edited element's hatch moves with it)
+    const pk = pts => pts.map(p => p[0].toFixed(6) + ',' + p[1].toFixed(6)).sort().join(';'), byPts = new Map();
+    items.forEach(d => { if (d.k === 'poly' && d.closed && d.guid) byPts.set(pk(d.pts), d.guid); });
+    items.forEach(d => { if (d.k === 'fill' && !d.guid) { const g = byPts.get(pk(d.pts)); if (g) d.guid = g; } });
     const b = DSV.bounds(items);
     // a text's extent, not only its insertion point (our reader's bounds take the point): width ~ 0.8 x height per character (Liberation Sans: mean advance
     // ~0.55 em, em = h / 0.688), so a level text written to the right of its mark stays inside the view's box
