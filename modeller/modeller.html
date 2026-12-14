@@ -1658,7 +1658,8 @@ async function commitSplit(fid, pt) {
   if (d[2]) P.base = Object.assign({}, P.base || {}, { z: +(((P.base && +P.base.z) || 0) + d[2]).toFixed(9) });
   if (E.params.join && E.params.join.end) P.join = { end: JSON.parse(JSON.stringify(E.params.join.end)) };
   P.provenance = 'derived:user-edit'; P.split = { of: fid, s: +s.toFixed(9), cuts, riders };
-  const t0 = performance.now(), row = await O.commit({ op_type: 'GEOM_WALL', parameters: P });
+  // one gesture of one row (commitGesture, as the Wall tool commits a wall: the fold reads it RESOLVED — a typed piece states no thickness in its row)
+  const t0 = performance.now(), g = await O.commitGesture([{ op_type: 'GEOM_WALL', params: P }]), row = { id: g.ids[0], verify: g.verify };
   console.log('§SPLIT commit row=' + row.id + ' of=' + fid + ' s=' + s.toFixed(6) + ' len=' + len.toFixed(6) + ' cuts=' + cuts.join(',') + ' riders=' + riders.map(r => r.fid).join(',') + ' typeRef=' + (P.typeRef != null ? P.typeRef : '-') + ' level=' + (P.level != null ? P.level : '-') + ' ms=' + Math.round(performance.now() - t0) + ' verify=' + row.verify);
   syncHistory(); audioCue('commit'); setStat('split wall #' + fid + ' into #' + fid + ' and #' + row.id + ' (Ctrl+Z undoes it)');
   return { ok: true, row: row.id };
