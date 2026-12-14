@@ -298,6 +298,15 @@ async function extractToDb(ctx) {
     try {
       const proj = ifcApi.GetLine(modelID, projIds.get(0));
       if (proj.Name && proj.Name.value) projectName = proj.Name.value;
+      // bim-ootb prompts/SPEC_SHEETS.md §4: the title block's model facts, handed to an optional caller hook (no table changes): IfcProject Name / LongName / Phase,
+      // IfcOwnerHistory.OwningUser -> IfcPersonAndOrganization -> IfcPerson (given + family name) and IfcOrganization.Name. Empty strings are not stated (null).
+      if (typeof ctx.projectInfo === 'function') {
+        const sv = v => { const x = v && typeof v === 'object' && 'value' in v ? v.value : v; return typeof x === 'string' && x.trim() ? x.trim() : null; };
+        const line = r => { const id = r && typeof r === 'object' && 'value' in r ? r.value : r; try { return typeof id === 'number' ? ifcApi.GetLine(modelID, id) : null; } catch (e) { return null; } };
+        const oh = line(proj.OwnerHistory), pao = oh && line(oh.OwningUser), per = pao && line(pao.ThePerson), org = pao && line(pao.TheOrganization);
+        const person = per ? [sv(per.GivenName), sv(per.FamilyName)].filter(Boolean).join(' ') || null : null;
+        ctx.projectInfo({ name: sv(proj.Name), longName: sv(proj.LongName), phase: sv(proj.Phase), person, organization: org ? sv(org.Name) : null });
+      }
     } catch(e) {}
   }
 

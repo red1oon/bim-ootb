@@ -20,7 +20,7 @@
   const BORDER_LEFT = 20, BORDER = 10, FRAME_W = 0.7;   // ISO 5457 §4.2 (filing margin 20 mm incl. the frame; others 10 mm; frame 0.7 mm)
   const TB_W = 180, TB_ROW = 7, TB_ROWS = 8, TB_H = TB_ROW * TB_ROWS;   // ISO 7200 §6: total width 180 mm (the row height and count are this layout's, stated)
   const GAP = 10, PAD = 5;   // between views / around a view's drawn box (mm paper): layout spacing, stated
-  const SHEET_LAYERS = { 'SHEET-FRAME': [7, 70, 'Continuous'], 'SHEET-TTLB': [7, 25, 'Continuous'] };
+  const SHEET_LAYERS = { 'SHEET-FRAME': [7, 70, 'Continuous'], 'SHEET-TTLB': [7, 25, 'Continuous'], 'SHEET-TTLB-YELLOW': [2, 25, 'Continuous'] };   // YELLOW = a title-block value the model does not state (SPEC_SHEETS §4)
   const ISO_SCALES = (STD && STD.ISO_SCALES) || [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
 
   const f2 = v => Number(v).toFixed(2);
@@ -96,7 +96,7 @@
       });
       log.push(`§SHEET_VIEW id=${v.id} scale=1:${s} box=${f2(v.box.x0)},${f2(v.box.y0)},${f2(v.box.x1)},${f2(v.box.y1)} anchor=${f2(v.row.x)},${f2(v.row.y)} by=${v.row.by} items=${v.items.length} title="${v.title || '-'}"`);
     });
-    const tb = titleBlock(S, paper, views, main, opts.fields || {}), frame = frameItems(S, paper);
+    const tb = titleBlock(S, paper, views, main, opts), frame = frameItems(S, paper);
     frame.concat(tb.items).forEach(d => list.push(d));
     log.unshift(`§SHEET paper=${paper} by=${paperBy} mm=${S.W}x${S.H} views=${views.length} main_scale=1:${main.scale} (ISO 5455 §4.2: ${main.id})`);
     tb.log.forEach(l => log.push(l));
@@ -108,21 +108,45 @@
     return [Object.assign(R(0, 0, S.W, S.H), { trim: true }), R(S.x0, S.y0, S.x1, S.y1),
       { k: 'text', layer: L, p: [S.W - BORDER - 8, BORDER / 2], h: 3.5, s: paper, rot: 0, mid: true }];   // ISO 5457 §3: the size designation in the bottom border, right corner
   }
-  // ISO 7200 title block, 180 mm wide, bottom right of the drawing space (ISO 5457 §4.1). Rows: [label, value, src]; item 2 adds the model / user fields.
-  function titleBlock(S, paper, views, main, fields) {
-    const L = 'SHEET-TTLB', tb = S.tb, items = [], log = [];
-    const rows = [['Title', views.map(v => (v.title || v.id).replace(/\s+1:\d+$/, '').trim()).join(', '), 'derived'],
-      ['Scale', '1:' + main.scale, 'derived'], ['Paper size', paper, 'derived'], ['Sheet', '1 / 1', 'derived']];
-    Object.keys(fields).forEach(k => rows.push([k, fields[k].value, fields[k].src]));
+  // ── SPEC_SHEETS §4: the ISO 7200 fields, each with its value AND its source (model | derived | user | yellow). Nothing is invented: a field the model does not
+  // state is a YELLOW placeholder ending in '?' until the user fills it. A model value equal to its own field's label ('Project Name' in IfcProject.LongName,
+  // seen in SampleHouse_ARC.ifc) is the authoring tool's unfilled default, so it counts as not stated.
+  const PLACEHOLDER_OF = { 'project name': 1, 'project number': 1, 'project status': 1 };
+  const stated = v => (v === null || v === undefined || String(v).trim() === '' || PLACEHOLDER_OF[String(v).trim().toLowerCase()]) ? null : String(v).trim();
+  // the ISO 7200 fields in title-block order: [key, ISO label, clause, obligation]
+  const TB_FIELDS = [['title', 'Title', '5.2.2', 'M'], ['project', 'Supplementary title (project)', '5.2.3', 'O'], ['number', 'Identification number', '5.1.3', 'M'], ['revision', 'Revision index', '5.1.4', 'O'],
+    ['date', 'Date of issue', '5.1.5', 'M'], ['sheet', 'Sheet', '5.1.6/5.1.7', 'M'], ['scale', 'Scale', 'ISO 5455 4.1', 'M'], ['paper', 'Paper size', '5.3.11', 'O'],
+    ['creator', 'Creator', '5.3.5', 'M'], ['approval', 'Approval person', '5.3.4', 'M'], ['owner', 'Legal owner', '5.1.2', 'M'], ['doctype', 'Document type', '5.3.6', 'M'], ['status', 'Document status', '5.3.8', 'O']];
+  const YELLOW_TEXT = { project: 'Project name', number: 'Drawing no.', revision: 'Rev.', date: 'Date of issue', creator: 'Creator', approval: 'Approved by', owner: 'Legal owner' };
+  // project: {name, longName, person, organization} from the extractor hook (or {name: project_metadata.project_name, building} from a .db); user: {key: text}
+  function titleFields(views, main, paper, project, user, sheetNo) {
+    project = project || {}; user = user || {}; const out = {};
+    const put = (k, v, src) => { out[k] = { value: v, src }; };
+    put('title', views.map(v => (v.title || v.id).replace(/\s+1:\d+$/, '').trim()).join(', '), 'derived');
+    const pn = stated(project.longName) || stated(project.name) || stated(project.building);
+    if (pn) put('project', pn, 'model:' + (stated(project.longName) ? 'IfcProject.LongName' : stated(project.name) ? 'IfcProject.Name' : 'IfcBuilding.Name'));
+    put('sheet', (sheetNo || [1, 1]).join(' / '), 'derived'); put('scale', '1:' + main.scale, 'derived:ISO 5455 4.2'); put('paper', paper, 'derived');
+    if (stated(project.person)) put('creator', stated(project.person), 'model:IfcOwnerHistory.OwningUser.ThePerson');
+    if (stated(project.organization)) put('owner', stated(project.organization), 'model:IfcOwnerHistory.OwningUser.TheOrganization');
+    put('doctype', 'Drawing', 'convention'); put('status', 'In preparation', 'convention:ISO 7200 5.3.8');
+    Object.keys(user).forEach(k => { const v = stated(user[k]); if (v && TB_FIELDS.some(f => f[0] === k) && k !== 'title' && k !== 'scale' && k !== 'paper' && k !== 'sheet') put(k, v, 'user'); });
+    return TB_FIELDS.map(f => { const o = out[f[0]] || { value: YELLOW_TEXT[f[0]] + ' ?', src: 'yellow' }; return { key: f[0], field: f[1], clause: f[2], ob: f[3], value: o.value, src: o.src, yellow: o.src === 'yellow' }; });
+  }
+  // the block: 180 x 56 mm, bottom right of the drawing space (ISO 5457 4.1, ISO 7200 6): two full-width rows (title, project), then two columns of six fields
+  function titleBlock(S, paper, views, main, opts) {
+    const L = 'SHEET-TTLB', tb = S.tb, items = [], log = [], F = titleFields(views, main, paper, opts.project, opts.fields, opts.sheetNo), H = TB_ROW;
+    const ln = (a, b) => items.push({ k: 'line', layer: L, a, b, lt: 'Continuous', cls: 'tb' });
     items.push({ k: 'poly', layer: L, pts: [[tb.x0, tb.y0], [tb.x1, tb.y0], [tb.x1, tb.y1], [tb.x0, tb.y1]], closed: true, lt: 'Continuous', cls: 'tb' });
-    for (let i = 1; i < TB_ROWS; i++) items.push({ k: 'line', layer: L, a: [tb.x0, tb.y0 + i * TB_ROW], b: [tb.x1, tb.y0 + i * TB_ROW], lt: 'Continuous', cls: 'tb' });
-    rows.slice(0, TB_ROWS).forEach((r, i) => {
-      const y = tb.y1 - (i + 1) * TB_ROW + 2.2;
-      items.push({ k: 'text', layer: L, p: [tb.x0 + 2, y], h: 2.5, s: r[0], rot: 0, mid: false, tb: r[0] });
-      items.push({ k: 'text', layer: L, p: [tb.x0 + 34, y], h: 2.5, s: String(r[1]), rot: 0, mid: false, tb: r[0], val: true, src: r[2] });
-      log.push(`§SHEET_TB field="${r[0]}" value="${r[1]}" src=${r[2]}`);
-    });
-    return { items, log, fields: rows.map(r => ({ field: r[0], value: r[1], src: r[2] })) };
+    for (let i = 1; i < TB_ROWS; i++) ln([tb.x0, tb.y1 - i * H], [tb.x1, tb.y1 - i * H]);
+    ln([tb.x0 + TB_W / 2, tb.y0], [tb.x0 + TB_W / 2, tb.y1 - 2 * H]);
+    const cell = (f, x, row) => { const y0 = tb.y1 - (row + 1) * H;
+      items.push({ k: 'text', layer: L, p: [x + 1.5, y0 + H - 2.3], h: 1.8, s: f.field, rot: 0, mid: false, tb: f.key });
+      items.push({ k: 'text', layer: f.yellow ? 'SHEET-TTLB-YELLOW' : L, p: [x + 1.5, y0 + 1.2], h: 2.5, s: String(f.value), rot: 0, mid: false, tb: f.key, val: true, src: f.src, yellow: f.yellow });
+      log.push(`§SHEET_TB field="${f.field}" iso=${f.clause} ${f.ob} value="${f.value}" src=${f.src}`); };
+    cell(F[0], tb.x0, 0); cell(F[1], tb.x0, 1);
+    F.slice(2).forEach((f, i) => cell(f, tb.x0 + (i < 6 ? 0 : TB_W / 2), 2 + (i % 6)));
+    log.push(`§SHEET_TB_SUMMARY fields=${F.length} yellow=${F.filter(f => f.yellow).length} model=${F.filter(f => /^model/.test(f.src)).length} user=${F.filter(f => f.src === 'user').length}`);
+    return { items, log, fields: F };
   }
 
   // the sheet DXF: one drawing in paper mm, std2d's writer, layers = std2d's + the sheet's (weights: the writer's own until SPEC_SHEETS §6)
@@ -140,5 +164,5 @@
     return doc.toString();
   }
 
-  return { PAPERS, PAPER_ORDER, ISO_SCALES, BORDER_LEFT, BORDER, FRAME_W, TB_W, TB_H, GAP, PAD, readView, autoFit, compose, toDxf, space, rowToBox };
+  return { PAPERS, PAPER_ORDER, ISO_SCALES, BORDER_LEFT, BORDER, FRAME_W, TB_W, TB_H, GAP, PAD, readView, autoFit, compose, toDxf, space, rowToBox, titleFields, TB_FIELDS };
 });

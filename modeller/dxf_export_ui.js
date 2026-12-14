@@ -76,14 +76,15 @@
       step('Drawing the standard set'); closeDb(); _db = ddb;
       var Md = make(qd, prefix, null, step);
       console.log(TAG + ' built (.db) file=' + file.name + ' sheets=' + Object.keys(Md.R.files).length + ' drawable=' + Md.report.drawable);
-      return Object.assign({ prefix: prefix, extras: [], q: qd, scopes: null, exLog: [] }, Md);
+      var pm = {}; qd('SELECT key, value FROM project_metadata').forEach(function (r) { pm[r.key] = r.value; });   // SPEC_SHEETS §4: a .db states only these two
+      return Object.assign({ prefix: prefix, extras: [], q: qd, scopes: null, exLog: [], project: { name: pm.project_name || null, building: pm.building_name || null } }, Md);
     }
     if (!window.WebIFC) await window.Bonsai.ifc.lib();   // §BOOT-WEIGHT move 1: web-ifc loads on first use (bonsai_ifc.js, the one loader; the Viewer's 2D wing loads this file but never this IFC path)
     var api = new window.WebIFC.IfcAPI(); await api.Init(function (p) { return new URL((p === 'web-ifc.wasm' ? '../common/lib/' : 'lib/') + p, _base).href; });
-    var Core = window.IfcExtractCore, sdb = new window.SQL.Database(), exLog = [];
+    var Core = window.IfcExtractCore, sdb = new window.SQL.Database(), exLog = [], project = null;
     step('Extracting the model (web-ifc)');
     var ex0 = await Core.extractToDb({ WebIFC: window.WebIFC, ifcApi: api, ifcData: data, db: Core.sqljsDb(sdb), Buf: Core.browserBuf, buildingName: prefix, sourceName: file.name,
-      log: function (m) { exLog.push(m); }, progress: function (m) { step(m); } });
+      log: function (m) { exLog.push(m); }, progress: function (m) { step(m); }, projectInfo: function (i) { project = i; console.log('§SHEET_PROJECT ' + JSON.stringify(i)); } });   // SPEC_SHEETS §4 title block facts
     var qOf = function (db) { return function (sql) { var r = db.exec(sql); if (!r.length) return []; return r[0].values.map(function (v) { var o = {}; r[0].columns.forEach(function (c, i) { o[c] = v[i]; }); return o; }); }; };
     for (var xi = 0; xi < (extras || []).length; xi++) {
       step('Reading ' + extras[xi].name + ' (columns for the grid)');
@@ -95,7 +96,7 @@
     step('Drawing the standard set'); closeDb(); _db = sdb;
     var Mi = make(q, prefix, null, step);
     console.log(TAG + ' built file=' + file.name + ' sheets=' + Object.keys(Mi.R.files).length + ' drawable=' + Mi.report.drawable + ' gaps=' + Mi.R.gaps.length);
-    return Object.assign({ prefix: prefix, extras: (extras || []).map(function (f) { return f.name; }), q: q, scopes: null, exLog: exLog }, Mi);
+    return Object.assign({ prefix: prefix, extras: (extras || []).map(function (f) { return f.name; }), q: q, scopes: null, exLog: exLog, project: project }, Mi);
   }
   // §L6 scope operations on the current partition (always a partition of the building: split cuts one rectangle at a grid line, merge unites two that share a full edge)
   function rebuild(B, scopes) { var keep = B.wings; B.scopes = scopes && scopes.length > 1 ? scopes : null; Object.assign(B, make(B.q, B.prefix, B.scopes, null, B.wing)); if (!B.wings) B.wings = keep; return B; }
@@ -232,7 +233,7 @@
   }
   function sheetViewIds(B) { var pre = B.prefix + '_'; return Object.keys(B.R.files).filter(function (n) { return n.indexOf('__') < 0 && n.indexOf(pre) === 0; }).map(function (n) { return n.slice(pre.length).replace(/_std\.dxf$/, ''); }); }
   function sheetState(B) {
-    if (!B.sheet) { B.sheet = { paper: '', views: {}, rows: {}, out: null }; sheetViewIds(B).forEach(function (id) { B.sheet.views[id] = { on: /^FLOOR_/.test(id), scale: 100 }; }); }
+    if (!B.sheet) { B.sheet = { paper: '', views: {}, rows: {}, fields: {}, out: null }; sheetViewIds(B).forEach(function (id) { B.sheet.views[id] = { on: /^FLOOR_/.test(id), scale: 100 }; }); }
     return B.sheet;
   }
   function sheetHtml(B) {
@@ -250,7 +251,13 @@
       o.views.forEach(function (v) { var c = v.row.by === 'auto' ? yl : '#e5e7eb';
         h += '<div style="display:flex;gap:6px;align-items:center;padding:2px 0"><span style="min-width:150px;color:' + c + '">' + esc(v.id.replace(/_/g, ' ')) + ' 1:' + v.scale + '</span>x <input data-rx="' + esc(v.id) + '" type="number" step="1" value="' + v.row.x.toFixed(1) + '" style="width:70px;' + sel + '"> y <input data-ry="' + esc(v.id) + '" type="number" step="1" value="' + v.row.y.toFixed(1) + '" style="width:70px;' + sel + '"></div>'; });
       o.log.filter(function (l) { return /refused/.test(l); }).forEach(function (l) { h += '<div style="color:#f59e0b;font-size:10.5px">' + esc(l) + '</div>'; });
-      h += '<div style="display:flex;gap:6px;margin-top:6px"><button id="dxfexp-place" style="' + btn + '">Apply view rows</button><button id="dxfexp-auto" style="' + btn + '">Auto layout</button><button id="dxfexp-sheetdxf" style="background:#2563eb;color:#fff;border:0;border-radius:6px;padding:3px 9px;cursor:pointer;font-size:11px">Download sheet DXF</button></div>';
+      // SPEC_SHEETS §4 the ISO 7200 title block: every field with its source; a yellow field is not stated by the model and waits for the user
+      h += '<div style="color:#8b94a5;letter-spacing:.12em;font-size:10px;margin:8px 0 4px">TITLE BLOCK (ISO 7200)</div>';
+      o.fields.forEach(function (f) { var edit = ['title', 'scale', 'paper', 'sheet'].indexOf(f.key) < 0, val = f.yellow ? '' : f.value;
+        h += '<div style="display:flex;gap:6px;align-items:center;padding:1px 0"><span style="min-width:150px;color:' + (f.yellow ? yl : '#c7cdd8') + '">' + esc(f.field) + (f.ob === 'M' ? ' *' : '') + '</span>' +
+          (edit ? '<input data-tb="' + f.key + '" value="' + esc(val) + '" placeholder="' + esc(f.yellow ? f.value : '') + '" style="flex:1;' + sel + (f.yellow ? ';border-color:' + yl : '') + '">' : '<span style="flex:1;color:#e5e7eb">' + esc(f.value) + '</span>') +
+          '<span style="color:#5b6473;font-size:10px;min-width:70px">' + esc(f.src.split(':')[0]) + '</span></div>'; });
+      h += '<div style="display:flex;gap:6px;margin-top:6px"><button id="dxfexp-place" style="' + btn + '">Apply rows + title block</button><button id="dxfexp-auto" style="' + btn + '">Auto layout</button><button id="dxfexp-sheetdxf" style="background:#2563eb;color:#fff;border:0;border-radius:6px;padding:3px 9px;cursor:pointer;font-size:11px">Download sheet DXF</button></div>';
     }
     return h + '</div>';
   }
@@ -260,7 +267,7 @@
       var R = v.scale === 100 && !B.wing ? B.R : (sets[v.scale] = sets[v.scale] || window.Std2d.writeStdSet(B.q, B.prefix, { scale: v.scale }));
       var t = R.files[B.prefix + '_' + id + '_std.dxf']; if (t) views.push({ id: id, scale: v.scale, text: t }); });
     var rows = {}; Object.keys(st.rows).forEach(function (id) { if (st.views[id] && st.views[id].on) rows[id] = st.rows[id]; });
-    st.out = window.SheetCompose.compose(views, { paper: st.paper || null, rows: rows }); st.out.log.forEach(function (l) { console.log(l); });
+    st.out = window.SheetCompose.compose(views, { paper: st.paper || null, rows: rows, project: B.project || null, fields: st.fields }); st.out.log.forEach(function (l) { console.log(l); });
     return st.out;
   }
   function bindSheet(p, B, redraw) {
@@ -270,6 +277,7 @@
     var pp = p.querySelector('#dxfexp-paper'); if (pp) pp.onchange = function () { st.paper = pp.value; };
     var c = p.querySelector('#dxfexp-compose'); if (c) c.onclick = function () { go(function () { }); };
     var pl = p.querySelector('#dxfexp-place'); if (pl) pl.onclick = function () { go(function () {
+      p.querySelectorAll('#dxfexp-sheet [data-tb]').forEach(function (el) { var k = el.getAttribute('data-tb'), v = el.value.trim(), f = st.out.fields.filter(function (x) { return x.key === k; })[0]; if (v && (!f || f.yellow || v !== f.value)) st.fields[k] = v; else if (!v) delete st.fields[k]; });
       p.querySelectorAll('#dxfexp-sheet [data-rx]').forEach(function (el) { var id = el.getAttribute('data-rx'), y = p.querySelector('#dxfexp-sheet [data-ry="' + id + '"]'), old = st.out && st.out.views.filter(function (v) { return v.id === id; })[0];
         if (old && (Math.abs(Number(el.value) - old.row.x) > 0.05 || Math.abs(Number(y.value) - old.row.y) > 0.05)) st.rows[id] = { x: Number(el.value), y: Number(y.value) }; }); }); };
     var au = p.querySelector('#dxfexp-auto'); if (au) au.onclick = function () { go(function () { st.rows = {}; }); };
