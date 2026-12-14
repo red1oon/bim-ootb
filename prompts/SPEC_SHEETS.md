@@ -577,3 +577,54 @@ Kept green: W-SHEET-GRADE 20/20 (G6 READERS layers 34 → 35, entities +4: the t
 (`witness_dxf_stair.js`) all PASS as on main; W-F7 stairs (`witness_dxf_stairs.js`) S2–S5 PASS as on main; scan set S1 PASS (S2/S3 SKIP, private);
 browser W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. W-STD2D-SET (BIMCompiler, DXARC.db, bim-ootb's std2d.js against std2d.py):
 the difference list equals main's at 1:100 and at 1:50 (`§STAIR_FLIGHT` JS = Python line for line; no layer difference for `A-FLOR-STRS-OVHD`).
+
+### §10.16 SPEC G4 as built (2026-12-14, refines §10.13 G4 with what exists)
+Measured: the roof plan's skylight rectangles (A-GLAZ, `§SKYLIGHT`) ALREADY cut the roof body: `Dxf2Shell.roofPlan` reads every closed glazing rectangle
+of the roof sheet as a roof hole and the roof prism is built with those holes (§L2.3). What the set loses is the WINDOW: no opening record is made, so
+the re-imported model has 22 of 24 windows. One implementation per responsibility: the roof hole stays the roof body's cut; G4 adds the opening record.
+- **Marks (std2d_marks.js, ROOF sheet; marks are JS-only, no std2d.py change):** per `§SKYLIGHT guid=`, FROM the model: `@SCHEDULE=<type>,window,<w mm>,
+  <h mm>,<sill mm>` (w = the window's longer plan side, h = its z extent, sill = its z0 above the roof sheet's `@LEVEL`; one entry per type, a type with
+  two sizes is labelled `<type> [WxH S<sill>]` as planWindows does) and `@TAG=window,<label>` at the skylight's centre. A type name holding `, [ ]`
+  or none: `§MARK_GAP`, not marked.
+- **Reader (dxf2bim_import.js):** for each roof hole (`R.roofPlan.holes`), the `@TAG=window` inside it binds its `@SCHEDULE` entry → ONE `DXF_OPENING`
+  op `{kind:'window', host_kind:'roof', handle, centre, width, depth, angle_deg, bbox, sill, height, height_source:'schedule'}` (the plan window's
+  own params; centre/depth from the drawn rectangle, width = the schedule's w), appended to the TOP plan storey's ops AFTER the wall bridge and the
+  fills (the wall bridge never sees it: its void is the roof hole), sill re-based to that storey's level. No tag: height = `window.height` default
+  (YELLOW, `height_source:'default'`), sill = the roof underside (`R.roofZ.bottom`, stated method). Log `§DXF-ROOF-WINDOW handle= centre= w= sill= h= src=`.
+  Not placed: the LOD400 window body (placeFills takes the wall voids only; on Node every window is `GAP:lod400_library_unreachable` anyway): named.
+- **Witness:** the windows row (centre, width, sill, head) matches the two skylights; RED on main (22/24).
+
+### §10.17 RESULT G4 skylights (2026-12-14) — W-ROUNDTRIP-CLOSED is GREEN on Duplex
+Main (G1 merged) → branch: **RT Duplex windows FAIL 22/24 → PASS 24/24** (dev 0.000): `§DXF-ROOF-WINDOW handle=A1 centre=1.376,-10.665 w=1.2245
+sill=3.357 (above the top plan storey, 3.100) h=0.1778 src=schedule` and `A2 centre=7.409,-7.135`, i.e. sill 6.457, head 6.635 = the original
+`M_Skylight` boxes. Roof sheet marks: `@SCHEDULE=<type>,window,1224.5,177.8,457` + one `@TAG=window` per skylight (FROM_SOURCE_MODEL).
+`§RESULT judged=18 fails=3 inconclusive=3` (the 3 = Clinic walls / doors / slabs, G8). Importer verdict unchanged (Duplex blocking 36 = the Node
+`GAP:lod400_library_unreachable`, as main).
+
+| Duplex class | original | re-imported | matched | max dev | OUT-OF-SET | YELLOW | verdict |
+|---|---|---|---|---|---|---|---|
+| walls | 57 (43 on the set) | 127 pieces | 43 | 0.000 | 14 | 7 | PASS |
+| doors | 14 | 14 | 14 | 0.000 | 0 | 0 | PASS |
+| windows | 24 | 24 | 24 | 0.000 | 0 | 0 | PASS |
+| slabs | 20 (6 on the set) | 6 | 6 | 0.000 | 14 | 0 | PASS |
+| roofs / grid lines / footings / levels | 1 / 7 / 7 / 3 | 1 / 7 / 7 / 3 | all | 0.000 | 0 | 0 | PASS |
+| stairs | 2 | 2 | 2 | 0.000 | 0 | 0 | PASS |
+Second lap PASS (735 unchanged, the moved wall's 2 entities 10.00 mm), lap-2 grid PASS. PDF lap INCONCLUSIVE (the PDF2BIM lane is paused, G9).
+OUT-OF-SET stays as named in §10.11 (4 Roof parapets, 10 thin walls above their cut, 14 floor finishes; classes std2d never reads); the 7 YELLOW walls
+are the T/FDN walls cut at the foundation plan's stated-method height (§10.12). Not placed: the skylights' LOD400 window bodies (named in §10.16).
+Kept green: W-SHEET-GRADE 20/20, W-L5-ROUNDTRIP 7/0, W-L43 + W-F7 stairs as on main, W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0;
+no std2d.js / std2d.py change (W-STD2D-SET untouched).
+
+### §10.18 STATUS G8 Clinic (2026-12-14) — NOT built; where it stands, measured, for the next builder
+After G1 + G4 (`witness_roundtrip_closed.js` on CLINIC2.db): stairs **6/6 PASS** (G1), windows 58/58 PASS, grid 52/52, levels 3/3; roofs / footings
+VACUOUS (INCONCLUSIVE). Still FAIL, each residual named from the log (no fix attempted in this pass):
+- **doors 216/254** (54 differences): 22 First / Second Floor doors MISSING in the re-import — 3 are curtain-wall door parts (`host_source=ifc_part`,
+  `§STOREY_BY_Z … (curtain-wall door part)`), 4 have no `§OPENING` (writer `GAP:opening_no_host` ×5), 15 are wall-hosted single / double doors the
+  writer draws with an arc (`§DOOR_ARC … basis=ifc_convention`) and the reader does not re-import: cause NOT yet probed; 4 `TOF Footing` doors (no plan
+  of that storey in the set); 11 base / head off (4 First, 7 Second Floor); 2 widths off; 3 re-imported doors with no position (CA3, CA7, C6D).
+- **walls 953/1012** (59): 29 "gap ≈0.9 m in the run" — the run's hole where a MISSING door stands (door width 0.865–0.915 m: these follow the doors
+  above); 13 "thickness not measurable" (the cut misses the original's mesh); 9 thickness off; 4 Roof - Main parapets top 10.601 vs 12.670; 2 MISSING;
+  ends / starts off on a few Second Floor walls.
+- **slabs 0/3**: the three are the stair half-landings (`IfcSlab`, storey Unknown, top 2.109 = 12 × 175.77 mm, the landing the 12-riser flights reach);
+  the set draws no plan at 2.109, so no slab is re-imported there. Candidate rule (not decided): landings belong with the stair (the §STAIR_FLIGHT
+  footprint of a landing slab), or OUT-OF-SET by a named writer rule.

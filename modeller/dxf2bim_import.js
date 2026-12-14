@@ -711,6 +711,22 @@
       var rpm = S.prismRect(R.roofPlan.overhang ? [[R.roofPlan.rect[0], R.roofPlan.rect[1]], [R.roofPlan.rect[2], R.roofPlan.rect[1]], [R.roofPlan.rect[2], R.roofPlan.rect[3]], [R.roofPlan.rect[0], R.roofPlan.rect[3]]] : TOP.ring.outline, R.roofPlan.holes.map(function (h) { return h.ring; }), R.roofZ.bottom, R.roofZ.top);   // §L51 an overhang: the prism takes the roof rectangle
       if (rpm) els.push(_trace('dxf2bim_import:roof', { guid: hashHex('roof|' + J(TOP.ring.outline)).slice(0, 32), class: 'IfcRoof', handle: R.roofPlan.roof_handle, layer: 'A-ROOF', piece: 0, vertices: rpm.vertices, faces: rpm.faces, storey: 'Roof', sheet: roofSh.name }));
     }
+    // SPEC_SHEETS §10.16 (G4): a roof hole (the skylight's drawn rectangle, already cut from the roof body by roofPlan) is a WINDOW: one DXF_OPENING op, host_kind 'roof',
+    // on the top plan storey's ops AFTER the wall bridge and the fills (its void is the roof hole). Size: the @TAG=window inside the hole binds its @SCHEDULE entry; none = YELLOW.
+    R.roofWindows = [];
+    if (R.roofPlan && R.roofPlan.ok && R.roofPlan.holes.length && TOP) {
+      var rd = roofSh.desc || {}, rk = roofSh.factor, rLevel = typeof rd.level === 'number' ? rd.level : null;
+      R.roofPlan.holes.forEach(function (h) {
+        var r = h.rect, cx = r6((r[0] + r[2]) / 2), cy = r6((r[1] + r[3]) / 2), alongX = (r[2] - r[0]) >= (r[3] - r[1]);
+        var tg = (rd.tags || []).filter(function (t) { return t.class === 'window' && t.x * rk >= r[0] - CFG.snap_tol && t.x * rk <= r[2] + CFG.snap_tol && t.y * rk >= r[1] - CFG.snap_tol && t.y * rk <= r[3] + CFG.snap_tol; });
+        var se = tg.length === 1 ? (rd.schedule || []).find(function (q) { return q.class === 'window' && q.text === tg[0].text && typeof q.h === 'number' && typeof q.sill === 'number'; }) : null;
+        var p = { kind: 'window', host_kind: 'roof', handle: h.handle, layer: 'A-GLAZ', centre: [cx, cy], angle_deg: alongX ? 0 : 90, bbox: r.map(r6), depth: r6(alongX ? r[3] - r[1] : r[2] - r[0]) };
+        if (se && rLevel !== null) { p.width = r6(se.w * rk); p.sill = r6(rLevel + se.sill * rk - TOP.level); p.height = r6(se.h * rk); p.height_source = 'schedule'; p.label = se.text; }
+        else { var dh = Number(settingOf(sheets, opts, 'window.height', NaN)); p.width = r6(Math.max(r[2] - r[0], r[3] - r[1])); p.sill = typeof R.roofZ.bottom === 'number' ? r6(R.roofZ.bottom - TOP.level) : null; p.height = isFinite(dh) ? dh : null; p.height_source = 'default'; }   // YELLOW: window.height default, sill = the roof underside (stated method)
+        TOP.after.push({ op_type: 'DXF_OPENING', params: p }); R.roofWindows.push(p);
+        console.log('§DXF-ROOF-WINDOW handle=' + h.handle + ' centre=' + cx + ',' + cy + ' w=' + p.width + ' sill=' + p.sill + ' (above ' + TOP.name + ' ' + TOP.level + ') h=' + p.height + ' src=' + p.height_source + (tg.length > 1 ? ' tags=' + tg.length + ' (two tags in one hole: YELLOW)' : '') + ' (SPEC_SHEETS §10.16; body not placed: fills take wall voids)');
+      });
+    }
     els.forEach(function (e) { if (e.volume === undefined) { e.volume = r6(M.volume(e)); e.watertight = M.watertight(e); } });
     applyMaterials(els, opts);   // §D53 best-effort materials (reference by class, a firm catalogue by thickness)
     R.els = els;
