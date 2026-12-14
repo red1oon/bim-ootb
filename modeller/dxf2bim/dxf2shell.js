@@ -602,6 +602,10 @@
       if (g.s1 - g.s0 > cfg.opening.gap_max + tol && !stated) { g.items.forEach(function (it) { note('GAP:opening_gap_unbounded', it.o, { c: it.c, gap: r6(g.s1 - g.s0), gap_max: cfg.opening.gap_max, reason: 'the gap between the wall pieces is longer than an opening gap: no wall is bridged over it (D52)' }); }); return; }   // §D52
       if (Math.abs(zbA - zbB) > ztol || Math.abs(ztA - ztB) > ztol) { g.items.forEach(function (it) { note('GAP:gap_height_conflict', it.o, { a: [r6(zbA), r6(ztA)], b: [r6(zbB), r6(ztB)] }); }); return; }
       var zb = r6(Math.min(zbA, zbB)), zt = r6(Math.max(ztA, ztB));
+      g.items.forEach(function (it) {   // SPEC_SHEETS §10.34: an EMPTY opening is the absence of wall: the part of it outside the jambs' wall range has no wall to cut (JKR2: a void from 81.092 in a run re-imported from 81.2)
+        if (it.o.params.kind !== 'void' || (it.z0 >= zb - ztol && it.z1 <= zt + ztol)) return;
+        var c0 = r6(Math.max(it.z0, zb)), c1 = r6(Math.min(it.z1, zt)); if (!(c1 > c0 + ztol)) return;
+        console.log('§DXF-VOID-CLAMP handle=' + it.o.params.handle + ' z=' + it.z0 + '..' + it.z1 + ' wall=' + zb + '..' + zt + ' -> ' + c0 + '..' + c1); it.z0 = c0; it.z1 = c1; });
       var bad = g.items.filter(function (it) { return it.z0 < zb - ztol || it.z1 > zt + ztol; });
       if (bad.length) { bad.forEach(function (it) { note('GAP:opening_outside_wall', it.o, { z: [it.z0, it.z1], wall: [zb, zt] }); }); return; }
       var iv = g.items.map(function (it) { return [Math.max(zb, it.z0), Math.min(zt, it.z1)]; }).sort(function (p, q) { return p[0] - q[0]; });

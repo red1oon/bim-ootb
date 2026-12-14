@@ -835,3 +835,28 @@ an element BASE has that the change alters ON PURPOSE is printed `§B2_CHANGED <
 named in `B2_ALLOW` (a LOST element always fails); this change names its 9 (the 8 parapet pieces 9.25..10.601 → their own tops, and `8AE` 0..5.027 → 0..3.950,
 its own `@WALLTOP`) in `modeller/tests/b2_allow/rt_parapet.json`: B2[CLINIC2] PASS (changed 9, unnamed 0), B2[DXARC] PASS. B3[DXARC] FAILS as on main
 (§10.29). W-STD2D-SET: no writer change (std2d.js / std2d.py untouched).
+
+### §10.34 SPEC item 2 — empty openings, marked only where the plan draws the gap (refines §10.24-10.25) (2026-12-14)
+Measured on `feat/rt-voids` rebased on item 6 (§10.30): Clinic walls 967 → 976, blocking 339 → 349: 7 `GAP:void_no_gap` (a curtain band `A-WALL-CURT` or a
+wall drawn through the mark, e.g. `7FD` at (−25990.5, 28628.2); two 13.866 m openings that run past their host's end, `2j55…G5c` / `…Nqh`, where the plan draws
+no wall at all), 2 more whose jambs are two walls of different heights (the parapet openings that start at their host's very end, x0 = −38.826 both), and one
+reader slip (two jamb pieces 0.5 mm apart in band were taken as two bands).
+- **Writer rule (std2d.js AND std2d.py, the same lines):** an empty opening the cut crosses is marked (`§OPENING_EMPTY`) only when (a) its box centre lies in
+  no wall or curtain-band contour the plan draws (`§OPENING_EMPTY_CLOSED guid= storey= at= wall=` otherwise), and (b) its host extends beyond it by more than
+  2 mm at both ends along its long plan axis, i.e. the gap has a host jamb on each side (`§OPENING_EMPTY_END guid= storey= host=` otherwise). Not marked =
+  the plan's gap stays as on main.
+- **Reader (dxf2bim_import.js):** the void's jamb pieces form one band when their cross ranges agree within the snap tolerance (as gapOpenings groups them).
+- **Bridge (dxf2shell.js):** a `void` reaching outside its jambs' wall range is clamped to it (`§DXF-VOID-CLAMP handle= z= wall= -> `): an empty opening is
+  the absence of wall, and outside the re-imported wall there is none to cut (JKR2: a void from 81.092 in a run re-imported from 81.200 → blocking +1).
+- **Witness:** W-ROUNDTRIP-CLOSED walls row; W-DOOR-ELEV D5 (blocking ≤ main on every resident); W-STD2D-SET (the `§OPENING_EMPTY*` family JS = Python).
+
+### §10.34a RESULT item 2 (2026-12-14)
+W-ROUNDTRIP-CLOSED, main + item 6 → branch: **Clinic walls 967 → 975/1012** (gone: 8 "gap in the run" walls whose empty opening now bridges; 37 `§OPENING_EMPTY`
+marked, 8 `§OPENING_EMPTY_CLOSED`, 5 `§OPENING_EMPTY_END`; no `GAP:void_*` left); Clinic blocking 339 = 339; Duplex every row PASS (its empty openings are in
+furniture: none marked). Left from the voids: the two 18.536 m parapets "start 5.180 m late" — their first opening starts at the host's very end
+(`§OPENING_EMPTY_END … 3eM8…6gC host=2j55…G5t`), its left jamb is another wall (`0ayG…wjk`, 9.37..12.278 vs the host 9.25..12.65), so no void is marked and
+the gap stays open as on main. Kept: W-DOOR-ELEV D5 PASS on all 6 residents (CLINIC2 341 → 339, every other = BASE), D7 PASS; W-SHEET-GRADE 20/20; W-L5-ROUNDTRIP
+7/0; W-L43 7/0; W-KINDS 5/0; W-HEADFRAME 5/0; door witnesses as item 6. W-BRIDGE-LONG: B1 PASS; B2[CLINIC2] **INCONCLUSIVE** (new, honest): main's reader
+refuses a set carrying `@VOID` (`MARK:unknown_key`), so there is nothing to compare against (BASE's own set is no help: every guid hashes the set's text); the
+witness used to crash there. B2[DXARC] PASS. W-STD2D-SET (BIMCompiler std2d.py, the same `§OPENING_EMPTY` / `_CLOSED` / `_END` lines): the `§OPENING_EMPTY*`
+family is identical JS = Python (50 lines, CLINIC2 1:100), and the difference list equals main's on CLINIC2 and DXARC at 1:100 and 1:50.

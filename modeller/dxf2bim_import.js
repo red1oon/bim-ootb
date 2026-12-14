@@ -534,7 +534,7 @@
       vs.forEach(function (vm) {
         var p = [vm.x * k, vm.y * k], best = null;
         [0, 1].forEach(function (ai) { var ci = 1 - ai, cand = ws.filter(function (w) { var r = w.params.rect; return r[ci] - tol <= p[ci] && p[ci] <= r[ci + 2] + tol; }), bands = {};
-          cand.forEach(function (w) { var r = w.params.rect, key = r6(r[ci]) + ',' + r6(r[ci + 2]); (bands[key] = bands[key] || []).push(w); });   // per band: a crossing wall in the gap is not a jamb
+          cand.forEach(function (w) { var r = w.params.rect, key = Object.keys(bands).find(function (b) { var c = b.split(',').map(Number); return Math.abs(c[0] - r[ci]) <= tol && Math.abs(c[1] - r[ci + 2]) <= tol; }) || (r6(r[ci]) + ',' + r6(r[ci + 2])); (bands[key] = bands[key] || []).push(w); });   // per band (equal within the snap tolerance, as gapOpenings): a crossing wall in the gap is not a jamb
           Object.keys(bands).sort().forEach(function (key) { var bw = bands[key];
             if (bw.some(function (w) { var r = w.params.rect; return r[ai] < p[ai] - tol && r[ai + 2] > p[ai] + tol; })) return;
             var A = null, B = null; bw.forEach(function (w) { var r = w.params.rect; if (r[ai + 2] <= p[ai] + tol && (!A || r[ai + 2] > A.params.rect[ai + 2])) A = w; if (r[ai] >= p[ai] - tol && (!B || r[ai] < B.params.rect[ai])) B = w; });

@@ -25,9 +25,12 @@ dbs.forEach(db => {
   const o = I.convert(I.readSheets(files), {}); if (!o.ST) { check('B0[' + name + ']', 'converts', false, JSON.stringify(o.refused).slice(0, 200)); return; }
   const long = [], listed = o.verdict.blocking.filter(b => b.code === 'GAP:opening_gap_unbounded' && b.detail && b.detail.gap > GMAX);
   o.ST.forEach(st => (st.bridge.infill || []).forEach(b => { if (b.params.length > GMAX + 1e-6 && !b.params.gap_stated_by) long.push(st.name + ':' + b.params.length); }));
-  let b0 = null; if (BASE) { const ob = BASE.convert(BASE.readSheets(files), {}); b0 = []; ob.ST.forEach(st => (st.bridge.infill || []).forEach(b => { if (b.params.length > GMAX + 1e-6) b0.push(b.params.length); })); }
+  // SPEC_SHEETS §10.34: a set carrying a marking BASE's reader does not know (e.g. @VOID) is REFUSED by BASE: nothing to compare against (BASE's own set is no help, every
+  // guid hashes the set's text), so B1's baseline and B2 are INCONCLUSIVE with that reason, never a crash or a PASS
+  const baseOut = () => { const ob = BASE.convert(BASE.readSheets(files), {}); if (ob.ST) return ob; say(`INCONCLUSIVE B2[${name}] | BASE refuses this set, nothing to compare against | ${JSON.stringify(ob.refused || null).slice(0, 160)}`); return null; };
+  let b0 = null, obC = null; if (BASE) { const ob = obC = baseOut(); if (ob) { b0 = []; ob.ST.forEach(st => (st.bridge.infill || []).forEach(b => { if (b.params.length > GMAX + 1e-6) b0.push(b.params.length); })); } }
   check('B1[' + name + ']', 'no bridge longer than gap_max; a longer gap\'s openings are listed with its length', !long.length && (b0 === null || listed.length >= b0.length), `long=${long.length} listed=${listed.length} base_long=${b0 === null ? '-' : b0.length + ' ' + JSON.stringify(b0.map(v => +v.toFixed(2)))}`);
-  if (BASE && b0 && !b0.length) { const ob = BASE.convert(BASE.readSheets(files), {}); const k = e => [e.guid, e.class, e.vertices], nb = a => JSON.stringify(a.filter(e => e.class !== 'IfcSlab').map(k));   // slabs: §D51's own business (W-SLAB-ESTIMATE)
+  if (BASE && b0 && !b0.length) { const ob = obC; const k = e => [e.guid, e.class, e.vertices], nb = a => JSON.stringify(a.filter(e => e.class !== 'IfcSlab').map(k));   // slabs: §D51's own business (W-SLAB-ESTIMATE)
     // SPEC_SHEETS §10.29 (G8 item 7): the claim was "every non-slab element byte-identical to BASE", red by design on a change that ADDS elements (the §10.19 door headers).
     // Restated: nothing of BASE lost or changed; each addition named (guid class handle) and allowed only by name (B2_ALLOW, the change's own list), anything else still FAILS
     // SPEC_SHEETS §10.30: a change that corrects an element ON PURPOSE (a wall's height) names it too: §B2_CHANGED, allowed only by guid in B2_ALLOW; a LOST element always fails
