@@ -58,9 +58,12 @@ async function resident(name, src) {
   const row = (cls, o) => { rows.push(Object.assign({ cls }, o)); };
   // WALLS: each original wall (its bbox: axis = the longer plan side) vs the re-imported pieces overlapping it (the importer splits a wall at its openings and makes the
   // corner a piece of its own: coverage is measured CLIPPED to the original's box). A wall the set does not draw is OUT-OF-SET with the writer's own reason (§ lines).
-  const planNames = new Set(S.planStoreys(model).map(s => s.name)), cutOf = {}; R100.log.forEach(l => { const m = /^§PLAN_CUT view=FLOOR_(\S+) cut_z=([\d.-]+)/.exec(l); if (m) cutOf[m[1]] = +m[2]; });
+  // the writer's own plans (§ROUND-TRIP-CLOSING G5: incl. the foundation plan, §FDN_PLAN) and each plan's cut plane as it logs it
+  const planNames = new Set(R100.views.plan.map(v => v.storey.name)), cutOf = {}; R100.log.forEach(l => { const m = /^§PLAN_CUT view=(FLOOR_\S+) cut_z=([\d.-]+)/.exec(l); if (m) cutOf[m[1]] = +m[2]; });
+  const cutByStorey = {}; R100.views.plan.forEach(v => { if (v.view in cutOf) cutByStorey[v.storey.name] = cutOf[v.view]; });
   const drawn = new Set(); R100.log.forEach(l => { const m = /^§WALL guid=(\S+) storey='([^']+)'(?: plan='([^']+)')?/.exec(l); if (m) drawn.add(m[1]); });
-  const elevOf = {}; model.storeys.forEach(x => { elevOf[x.name] = x.elev; }); const cutZ = w => (w.storey in elevOf && elevOf[w.storey] !== null) ? elevOf[w.storey] + 1.2 : null;   // std2d CUT_OFFSET 1.2 m above the storey
+  model.walls.forEach(w => { if (Object.values(cutOf).some(z => w.z0 < z && z < w.z1)) drawn.add(w.guid); });   // a wall a plan's cut plane crosses is drawn on it (std2d writePlan's own rule; the foundation plan logs no §WALL)
+  const elevOf = {}; model.storeys.forEach(x => { elevOf[x.name] = x.elev; }); const cutZ = w => w.storey in cutByStorey ? cutByStorey[w.storey] : (w.storey in elevOf && elevOf[w.storey] !== null) ? elevOf[w.storey] + 1.2 : null;   // the plan's logged cut, else std2d CUT_OFFSET 1.2 m
   const W0 = model.walls.filter(w => w.cls !== 'IfcCurtainWall'), pieces = out.els.filter(e => e.class === 'IfcWall').map((e, i) => Object.assign(bboxOf(e.vertices), { i, h: e.handle, storey: e.storey }));
   const used = new Set(), wd = [], wOut = []; let wMatch = 0, wDev = 0, wIn = 0;
   W0.forEach(w => { const ax = (w.x1 - w.x0) >= (w.y1 - w.y0) ? 'x' : 'y', cr = ax === 'x' ? 'y' : 'x', t = w[cr + '1'] - w[cr + '0'], L = w[ax + '1'] - w[ax + '0'], tag = `${w.guid} (${w.storey}, ${ax}-wall ${f3(L)} x ${f3(t)} m)`;
@@ -123,8 +126,16 @@ async function resident(name, src) {
   const gd = []; let gmn = 0, gdev = 0; ['x', 'y'].forEach(a => R100.grid[a].forEach(([lab, pos]) => { const v = gm[a + ':' + lab]; if (!v) { gd.push(`${a} ${lab}@${f3(pos)}: no mark`); return; } const d = Math.max(...v.map(u => Math.abs(u - pos))); gdev = Math.max(gdev, d); if (d > TOL_PLAN) gd.push(`${a} ${lab}: ${v.map(f3)} vs ${f3(pos)}`); else gmn++; }));
   const ng = R100.grid.x.length + R100.grid.y.length; Object.keys(gm).forEach(k => { const [a, lab] = k.split(':'); if (!R100.grid[a].some(g => g[0] === lab)) gd.push(`mark ${k} is not a grid line of the model`); });
   row('grid lines', { orig: ng, n: ng, back: Object.keys(gm).length, matched: gmn, dev: gdev, diffs: gd });
+  // FOOTINGS (§ROUND-TRIP-CLOSING G5): each original IfcFooting vs the re-imported ones: plan box (each side within the plan tolerance) and z range (heights tolerance)
+  const F0 = model.els.filter(e => e.cls === 'IfcFooting'), fBack = out.els.filter(e => e.class === 'IfcFooting').map(e => bboxOf(e.vertices)), fTaken = new Set(), fd = []; let fm = 0, fdev = 0;
+  F0.forEach(e => { const c = fBack.map((b, i) => ({ b, i, d: Math.max(Math.abs(b.x0 - e.x0), Math.abs(b.x1 - e.x1), Math.abs(b.y0 - e.y0), Math.abs(b.y1 - e.y1)), dz: Math.max(Math.abs(b.z0 - e.z0), Math.abs(b.z1 - e.z1)) })).filter(x => !fTaken.has(x.i)).sort((a, b) => a.d - b.d)[0];
+    if (!c || c.d > 0.5) { fd.push(`${e.guid} (${e.storey}, ${f3(e.x0)},${f3(e.y0)}..${f3(e.x1)},${f3(e.y1)} z ${f3(e.z0)}..${f3(e.z1)}): MISSING`); return; }
+    fTaken.add(c.i); fdev = Math.max(fdev, c.d, c.dz);
+    if (c.d > TOL_PLAN || c.dz > TOL_H) fd.push(`${e.guid}: plan off ${f3(c.d)} m, z off ${f3(c.dz)} m`); else fm++; });
+  fBack.forEach((b, i) => { if (!fTaken.has(i)) fd.push(`re-imported footing at ${f3(b.x0)},${f3(b.y0)}..${f3(b.x1)},${f3(b.y1)} matches no original`); });
+  row('footings', { orig: F0.length, n: F0.length, back: fBack.length, matched: fm, dev: fdev, diffs: fd });
   // LEVELS: plan storeys (the writer's) vs the importer's storey levels
-  const st0 = S.planStoreys(model), ld = []; let lm = 0, ldev = 0;
+  const st0 = R100.views.plan.map(v => v.storey), ld = []; let lm = 0, ldev = 0;
   st0.forEach(s => { const b = out.ST.find(t => Math.abs(t.level - s.elev) <= TOL_H); if (!b) ld.push(`${s.name} ${f3(s.elev)}: no re-imported storey`); else { lm++; ldev = Math.max(ldev, Math.abs(b.level - s.elev)); } });
   row('levels', { orig: st0.length, n: st0.length, back: out.ST.length, matched: lm, dev: ldev, diffs: ld });
   const sts = model.els.filter(e => e.cls === 'IfcStair' || e.cls === 'IfcStairFlight'), stb = (out.stairs || []).length;
@@ -154,6 +165,9 @@ async function secondLap(r) {
   await Core.extractToDb({ WebIFC, ifcApi: api2, ifcData: built.bytes, db: Core.sqljsDb(db2), Buf: Core.browserBuf, buildingName: r.name.toUpperCase(), sourceName: r.name + '_reimported.ifc', log: () => {} });
   const q2 = sql => { const x = db2.exec(sql); return x.length ? x[0].values.map(v => Object.fromEntries(x[0].columns.map((c, i) => [c, v[i]]))) : []; };
   const R2 = r.S.writeStdSet(q2, r.name.toUpperCase()), g0 = r.R100.grid, g2 = R2.grid, gs = a => a.map(g => g[0] + '@' + Number(g[1]).toFixed(3)).join(',');
+  // §ROUND-TRIP-CLOSING G6: the round-tripped model's grid re-derives the original's (labels and positions within the plan tolerance)
+  const gEq = ['x', 'y'].every(a => g0[a].length === g2[a].length && g0[a].every((g, i) => g[0] === g2[a][i][0] && Math.abs(g[1] - g2[a][i][1]) <= TOL_PLAN));
+  ok(`RT ${r.name} lap-2 grid`, 'the round-tripped model derives another grid than the original (the sheets lose the facts the grid rule reads)', gEq, `original x=[${gs(g0.x)}] y=[${gs(g0.y)}] round-tripped x=[${gs(g2.x)}] y=[${gs(g2.y)}]`);
   say(`§RT_LAP2 ${r.name} ifc_bytes=${built.bytes.length} seeded=${built.seeded} elements=${q2('SELECT count(*) n FROM elements_meta')[0].n} views=${Object.keys(R2.files).length} grid_x=[${gs(g2.x)}] grid_y=[${gs(g2.y)}] (original x=[${gs(g0.x)}] y=[${gs(g0.y)}])`);
   // the sheet of the round-tripped model, then the move (the same claim and code as W-SHEET-GRADE R1, here on the round-tripped model)
   const W = require(path.join(__dirname, 'witness_sheet_grade_lib.js'));

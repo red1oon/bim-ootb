@@ -28,7 +28,8 @@ runE2E('W-E2E-SHEET', async (t) => {
   t.assert('E1 LAZY (no SheetCompose before the first compose, present after)', before === 'undefined' && after === 'object', `before=${before} after=${after}`);
   const sl = t.slog.filter(l => /^§SHEET/.test(l)), head = sl.filter(l => /^§SHEET paper=/.test(l)).pop() || '';
   const rowsShown = await t.pg.evaluate(() => [...document.querySelectorAll('#dxfexp-sheet [data-rx]')].map(e => e.getAttribute('data-rx')));
-  t.assert('E2 COMPOSE (§SHEET names the paper, plan 1 at 1:50, every view has a row)', /§SHEET paper=A\d/.test(head) && sl.some(l => /§SHEET_VIEW id=FLOOR_LEVEL_1 scale=1:50/.test(l)) && rowsShown.length === 2, head + ' rows=' + rowsShown.join(','));
+  const planIds = await t.pg.evaluate(() => { const B = window.__dxfexpLastB; return B && B.R ? B.R.views.plan.map(v => v.view) : []; });   // every plan of the set (SPEC_SHEETS §ROUND-TRIP-CLOSING G5: + FLOOR_T_FDN on Duplex)
+  t.assert('E2 COMPOSE (§SHEET names the paper, plan 1 at 1:50, every view has a row)', /§SHEET paper=A\d/.test(head) && sl.some(l => /§SHEET_VIEW id=FLOOR_LEVEL_1 scale=1:50/.test(l)) && planIds.length >= 2 && rowsShown.slice().sort().join() === planIds.slice().sort().join(), head + ' rows=' + rowsShown.join(',') + ' plans=' + planIds.join(','));
   const x0 = await t.pg.evaluate(() => Number(document.querySelector('#dxfexp-sheet [data-rx="FLOOR_LEVEL_2"]').value));
   await t.pg.evaluate((x) => { const e = document.querySelector('#dxfexp-sheet [data-rx="FLOOR_LEVEL_2"]'); e.value = String(x); }, x0 + 25);
   const n0 = t.slog.length; await t.pg.click('#dxfexp-place');
@@ -44,8 +45,13 @@ runE2E('W-E2E-SHEET', async (t) => {
   await Core.extractToDb({ WebIFC, ifcApi: api, ifcData: new Uint8Array(fs.readFileSync(IFC)), db: Core.sqljsDb(sdb), Buf: Core.browserBuf, buildingName: 'DUPLEX', sourceName: 'Duplex_ARC.ifc' });
   const q = sql => { const r = sdb.exec(sql); return r.length ? r[0].values.map(v => Object.fromEntries(r[0].columns.map((c, i) => [c, v[i]]))) : []; };
   const R50 = S.writeStdSet(q, 'DUPLEX', { scale: 50 }), R100 = S.writeStdSet(q, 'DUPLEX');
-  const views = [{ id: 'FLOOR_LEVEL_1', scale: 50, text: R50.files['DUPLEX_FLOOR_LEVEL_1_std.dxf'] }, { id: 'FLOOR_LEVEL_2', scale: 100, text: R100.files['DUPLEX_FLOOR_LEVEL_2_std.dxf'] }];
+  const views = R100.views.plan.map(v => v.view).map(id => id === 'FLOOR_LEVEL_1' ? { id, scale: 50, text: R50.files['DUPLEX_' + id + '_std.dxf'] } : { id, scale: 100, text: R100.files['DUPLEX_' + id + '_std.dxf'] });
   const yRow = Number((/anchor=[-\d.]+,([-\d.]+)/.exec(vl) || [])[1]);
-  const sh = SC.compose(views, { paper: null, rows: { FLOOR_LEVEL_2: { x: x0 + 25, y: yRow } } }), want = sh.ok ? SC.toDxf(sh) : null;
+  // every view's anchor as the page placed it after the typed row (a third plan, the foundation plan, keeps the place its first compose gave it), on the page's paper
+  // the page's own composed sheet (paper + every view's row) is the input to node, so a third plan (the foundation plan, §ROUND-TRIP-CLOSING G5) sits where the page put it
+  const pgOut = await t.pg.evaluate(() => { const o = window.__dxfexpLastB && window.__dxfexpLastB.sheet && window.__dxfexpLastB.sheet.out; return o ? { project: window.__dxfexpLastB.project || null, paper: o.paper, rows: Object.fromEntries(o.views.map(v => [v.id, { x: v.row.x, y: v.row.y }])) } : null; });
+  const rowsAll = views.length > 2 && pgOut ? pgOut.rows : { FLOOR_LEVEL_2: { x: x0 + 25, y: yRow } }, pp = views.length > 2 && pgOut ? pgOut.paper : null;
+  const sh = SC.compose(views, { paper: pp, rows: rowsAll, project: pgOut ? pgOut.project : null }), want = sh.ok ? SC.toDxf(sh) : null;
+  if (process.env.E4_DUMP) { fs.writeFileSync(process.env.E4_DUMP + '.page', txt || ''); fs.writeFileSync(process.env.E4_DUMP + '.node', want || ''); }
   t.assert('E4 PARITY (downloaded sheet DXF == node compose, byte for byte)', !!txt && txt === want, `page=${txt ? txt.length : 'none'} node=${want ? want.length : 'none'} paper=${sh.paper}`);
 });
