@@ -422,6 +422,27 @@ gestures), two Duplex doors copied into W (one each side of the middle), Shift+S
 - **S8** refused, 0 rows: a click inside the first door's hole (`through-opening`); nothing selected (`not-one-wall`); an opened Duplex wall
   (`not-one-wall`).
 
+### §3b.3 OFFSET AS A COPY — `oc=0.5` (spec 2026-12-14, before the build)
+**Issue (measured, §3 RESULT "Not built: offset as a copy"):** `o=` moves the wall; a parallel wall at a typed distance needs Ctrl+C, Ctrl+V and a
+click that lands only on the grid.
+**User-visible.** A straight drawn wall selected, `oc=0.5` (or `oc=-0.5`) + Enter in the dimension field: a copy of the wall at that distance along
+its own left normal, with its doors and their holes, the same type. ONE gesture, one Ctrl+Z.
+**Op design — the clipboard path, not a new one:** the page's paste is split into `clipboard.pasteFids(fids, shift)` (Ctrl+V's placement calls it
+with the held fids; `oc=` calls it with the selected wall and `shift = d·n`). The rows are exactly a paste's (`clipboard.js build`: GEOM_WALL with
+its typeRef, the doors' GEOM_INSERT + GEOM_CUT + GEOM_LINK), so everything a paste guarantees holds (W-WALL-COPY).
+**Refusals** (`§OFFSET-COPY-REFUSE reason=…`): those of `o=` (`value-out-of-range`, `not-a-straight-wall`, `rotated-wall` — now also a MIRRORED
+wall, whose normal is not its row's either: found writing this step, applies to `o=` too) and `copy-refused` (the clipboard's own refusal, named:
+e.g. a mirrored element, §3b.1).
+**Witness W-OFFSET-COPY** (`modeller/tests/witness_offset_copy.js`; issue: *"offset only moves a wall: a parallel copy at a typed distance needs a
+grid-snapped paste"*), Duplex opened, a typed wall W (new 3-layer type) with a Duplex door Copied into it:
+- **O1** `oc=1.5` → ONE gesture: 1 GEOM_WALL (typeRef = W's) + 1 GEOM_INSERT + 1 GEOM_CUT (on the copy) + 1 GEOM_LINK. RED on main: `oc=` is not
+  an offset (refused by the dimension parser), 0 rows.
+- **O2** the copy's box = W's + 1.5·n and its door's = the door's + 1.5·n (≤1e-5); the copied hole is open; W and its door unchanged.
+- **O3** the copy nudged 1 m carries its door; the source door stays.
+- **O4** one Ctrl+Z removes the 4 rows; Ctrl+Y restores them.
+- **O5** incremental = cold full replay after the copy.
+- **O6** refused, 0 rows: `oc=0` (`value-out-of-range`); `oc=1` on a drawn floor (`not-a-straight-wall`).
+
 ## §4 Order
 | step | section | depends on |
 |---|---|---|
