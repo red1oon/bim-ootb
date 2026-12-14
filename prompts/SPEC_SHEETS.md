@@ -1110,3 +1110,42 @@ W-E2E-SHEET, W-E2E-SHEET-REGEN.
 - Found while building: treating a view's whole box (with its 5 mm PAD) as the marks' obstacle left W-ROUNDTRIP-CLOSED's three 1:50 round-trip plans
   with no A0 layout (`§SHEET_FIT none`); the rule is the view's drawing (box less PAD), §11.3 rule 5.
 - Kept: W-ROUNDTRIP-CLOSED `judged=18 fails=2` = main; browser W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. std2d untouched (W-STD2D-SET not concerned).
+### §11.4 SPEC — the title block from the BIM Document register (read only)
+**What exists (read 2026-12-14):** the ERP plugin `erp/plugins/bim_document.mjs` keeps a project's deliverables (BIM_Document: DeliverableNo, Revision,
+Name = title, DocStatus DR / IP / CO / RE, FileKind) and offers, read only, **Export Register (JSON)** (`registerRows` + `registerDigests`: per row
+`{no, rev, status, discipline, filekind, sha256, name}`, sha256 = the attached file's own digest, null when nothing is attached). The same JSON is
+already the register input of `modeller/tools/project_inputs.js` (DISC_WALK_DRAWN_INTEGRATION §12): ONE interface. "Open in Modeller / Viewer"
+opens the app at `?open=store:<sha256>&name=<file>` (W-BIMDOC O-1 asserts that URL exactly). The export path has no other link to the ERP.
+**Decision (read only, no ERP code or data touched, the ERP twin rule untouched):** the SHEET section takes the project's register (that JSON) once
+("Register (JSON)…", kept with the sheet of the model, §7). The row that belongs to THIS model is found by its file, never by guess: the row whose
+`sha256` equals the sha256 of the file the export reads (the `open=store:<sha256>` the Modeller was opened with, else the SHA-256 of the opened IFC
+bytes); several rows (revisions of one file) -> the highest `rev`. No row -> nothing is filled, `§SHEET_TB_REGISTER … matched=0 reason=…`.
+**Fields from the matched row** (each `src=register:BIM_Document.<column>`; a typed user value still wins, §4):
+| ISO 7200 field | from | |
+|---|---|---|
+| Identification number (5.1.3) | `no` (DeliverableNo) | |
+| Revision index (5.1.4) | `rev` (Revision) | |
+| Document status (5.3.8) | `status`, written as the plugin's own display name of that code (`STATES` exported by bim_document.mjs: CO -> "Published - A Authorized and accepted"), not mapped to another vocabulary | code not in STATES -> stays the §4 convention |
+Not in the register, so they stay as §4 says (YELLOW where §4 says YELLOW): date of issue, approval person, legal owner, creator, project.
+Log `§SHEET_TB_REGISTER rows=<n> matched=<no>/<rev>|0 by=sha256 sha=<first 12> status=<code>` (+ the usual `§SHEET_TB … src=register:…`).
+**Witness (W-SHEET-GRADE arm `T3 REGISTER`, issue: a register value does not reach the title block, reaches it for the wrong file, or an unstated
+field is filled):** a register in the export's own shape (rows written with the keys `registerRows` / Export Register writes; STATES imported from
+bim_document.mjs) holding: the model's file (sha256 of IFC/Duplex_ARC.ifc) at rev 1 (RE) and rev 2 (CO), and another deliverable with another sha.
+Read back from the sheet DXF's title block: number / revision / status = the rev-2 row; date, approval, legal owner still `?` YELLOW; yellow count 5
+-> 3. Control: the same register with the model's sha changed by one hex digit -> nothing filled (yellow 5), `matched=0`. Browser: W-E2E-SHEET arm
+`E5 REGISTER` (the real file input, then Compose: the §SHEET_TB_REGISTER line matched, the DXF title block carries the number). Main: RED (no register
+input). Regressions: W-SHEET-GRADE, W-E2E-SHEET, W-E2E-SHEET-REGEN; nothing under erp/ changes (P6).
+
+### §11.4a RESULT (2026-12-14)
+- Built: `SheetCompose.registerMatch` + `titleFields(…, rm)` (number / revision / status from the matched row, `src=register:BIM_Document.*`); the SHEET
+  section's **Register (JSON)** input (kept with the model's sheet); the file's sha256 from `open=store:` or the opened IFC's bytes; the state names
+  imported from `erp/plugins/bim_document.mjs` STATES (read; if the import fails offline, status stays the §4 convention, logged). Nothing under `erp/`
+  changes (W-SHEET-GRADE P6 `changed=[]`).
+- W-SHEET-GRADE **T3 REGISTER main FAIL (no §SHEET_TB_REGISTER, yellow 5) → PASS**: `matched=A-201/2 by=sha256 sha=b347a2c8aa8f status=CO`; the DXF title
+  block reads number A-201, revision 2, status "Published - A Authorized and accepted"; date / approval / legal owner still `?`; yellow 5 → 3; control
+  (another file's sha) `matched=0 reason=no register row carries this file`, yellow 5. Whole witness 25/25.
+- W-E2E-SHEET **E5 REGISTER (new; main: no input) PASS** — real file upload, page sha `b347a2c8aa8f` = node's, the number input shows A-201, the downloaded
+  DXF carries it; W-E2E-SHEET 6/0 (with NO-ERROR), W-E2E-SHEET-REGEN 5/0.
+- **Found + fixed on the way (pre-existing):** with Paper = Auto and every view's row kept (any recompose after a download), compose took A4 (autoFit
+  never checks kept rows against the paper), refused every row and ended `§SHEET_FIT none view=FLOOR_LEVEL_1`. Now a paper whose space refuses a kept
+  row is skipped first (fallback = the old loop).
