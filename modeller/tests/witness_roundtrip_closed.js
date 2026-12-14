@@ -85,7 +85,10 @@ async function resident(name, src) {
     const bad = [e0 > TOL_PLAN && `starts ${f3(e0)} m late`, e1 > TOL_PLAN && `ends ${f3(e1)} m early`, gap > TOL_PLAN && `gap ${f3(gap)} m in the run`, tt !== null && tt > TOL_PLAN && `thickness off ${f3(tt)} m`, tt === null && `thickness not measurable (the cut misses its mesh)`, zb > TOL_H && `base ${f3(w.z0 + zb)} vs ${f3(w.z0)}`, zt > TOL_H && `top ${f3(w.z1 - zt)} vs ${f3(w.z1)}`].filter(Boolean);
     if (bad.length) wd.push(`${tag}: ${bad.join(', ')}`); else wMatch++; });
   const extra = pieces.filter(p => !used.has(p.i));
-  row('walls', { orig: `${W0.length} (${wIn} on the set)`, n: wIn, back: `${pieces.length} pieces`, matched: wMatch, dev: wDev, out: wOut, diffs: wd.concat(extra.map(p => `re-imported piece ${p.h} (${p.storey}) ${f3(p.x0)},${f3(p.y0)}..${f3(p.x1)},${f3(p.y1)} z ${f3(p.z0)}..${f3(p.z1)} overlaps no original wall`)) });
+  // §10.12: a plan whose cut height is the writer's YELLOW default (@DEFAULT=plan.foundation_cut, the stated method): its storey's walls are in the set by that default
+  const yCut = new Set(); files.forEach(f => { if (/@DEFAULT=plan\.foundation_cut,/.test(f.text)) R100.views.plan.forEach(v => { if (f.name.indexOf('_' + v.view + '_std') > 0) yCut.add(v.storey.name); }); });
+  const wYel = W0.filter(w => drawn.has(w.guid) && yCut.has(w.storey)).length;
+  row('walls', { orig: `${W0.length} (${wIn} on the set)`, n: wIn, yellow: wYel, back: `${pieces.length} pieces`, matched: wMatch, dev: wDev, out: wOut, diffs: wd.concat(extra.map(p => `re-imported piece ${p.h} (${p.storey}) ${f3(p.x0)},${f3(p.y0)}..${f3(p.x1)},${f3(p.y1)} z ${f3(p.z0)}..${f3(p.z1)} overlaps no original wall`)) });
   // DOORS / WINDOWS: original filling (its opening element's box when the model states one) vs the importer's DXF_OPENING ops (door: opening_box; window: centre / width / sill / height)
   const fills = {}; q('SELECT opening_guid o, host_guid h, filling_guid f FROM rel_fills_host').forEach(r => { if (r.f) fills[r.f] = r; });
   const ops = []; out.ST.forEach(st => (st.after || []).forEach(o => { if (o.op_type === 'DXF_OPENING') ops.push({ st, p: o.params }); }));

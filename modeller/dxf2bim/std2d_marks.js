@@ -50,6 +50,7 @@
       if (kind === 'PLAN') {
         const st = R.views.plan.find(v => v.view === view).storey, lv3 = r3(st.elev);
         marks.push({ text: '@LEVEL=' + lv3 }); say('  LEVEL=' + lv3 + '  [FROM_SOURCE_MODEL: storey placement of ' + st.name + ']');
+        if (st.foundation && st.by === 'method') { marks.push({ text: '@DEFAULT=plan.foundation_cut,' + r3(st.above) }); say('  DEFAULT=plan.foundation_cut,' + r3(st.above) + '  [YELLOW: the stated method (half the lowest foundation wall top), SPEC_SHEETS §10.12]'); }
         if (st.foundation) {   // §FDN_PLAN (SPEC_SHEETS §ROUND-TRIP-CLOSING G5): the footings' depth, FROM the model; one range per sheet (@BODYZ is one per kind), else said and not marked
           const ft = M.els.filter(e => e.cls === 'IfcFooting' && e.storey === st.name), z0s = Array.from(new Set(ft.map(e => r3(e.z0)))), z1s = Array.from(new Set(ft.map(e => r3(e.z1))));
           if (ft.length && z0s.length === 1 && z1s.length === 1) { marks.push({ text: '@BODYZ=footing,' + z0s[0] + ',' + z1s[0] }); say('  BODYZ=footing,' + z0s[0] + ',' + z1s[0] + '  [FROM_SOURCE_MODEL: ' + ft.length + ' footings]'); }

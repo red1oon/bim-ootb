@@ -498,3 +498,39 @@ Results (Duplex): main `21c7af63d` → branch
   foundation plan); W-E2E-DXF-EXPORT 14/0 (D7d now expects one KEY per plan of the set: 3); W-E2E-SHEET main 4/1 → 5/0 (E2 lists every plan; E4
   parity now gives node the page's own paper, rows and project: on main E4 already failed by the title block's project name, `Project name ?` vs
   `Duplex Apartment`). 43 node witnesses that load std2d / std2d_marks: the same exit on main and branch (most need a DB argument and exit 2 on both).
+
+### §10.12 The foundation plan's cut height is a STATED METHOD, not a cited convention (2026-12-14, coordinator correction)
+**Choice: STATED METHOD.** No published drafting rule for a foundation plan's cut height was found and checked, so none is cited. §10.11's
+"half the lowest foundation wall top above the level, under the 1.2 m cut" is restated as a method of this writer:
+- **Basis:** every foundation wall reads as cut (std2d's plan rule: a wall is drawn when the cut plane crosses it). The 1.2 m plan cut (R7) would miss
+  one: measured on Duplex, `fdnCutAbove: 1.2` → `§FDN_PLAN … cut_z=-0.050 by=user walls_cut=6/7` + `§FDN_PLAN_FALSIFIED … walls_cut=6/7` (wall `…FK1b`,
+  top −0.127, carries grid line 2's party wall).
+- **Falsifier:** `walls_cut < walls` → `§FDN_PLAN_FALSIFIED storey= walls_cut=n/m` (std2d.js and std2d.py, the same line).
+- **Log:** `§FDN_PLAN storey= elev= cut_z= by=method|user walls_cut=n/m (STATED METHOD …; basis …; YELLOW default)` (JS = Python: W-STD2D-SET's list
+  unchanged).
+- **YELLOW on the sheet:** the foundation plan carries `@DEFAULT=plan.foundation_cut,<m above its level>` (Duplex `0.562`) when the method chose it;
+  `writeStdSet(q, prefix, { fdnCutAbove: m })` switches it (`by=user`, no default marking). W-ROUNDTRIP-CLOSED counts the 7 T/FDN walls as YELLOW
+  (walls row: 43 matched, 14 OUT-OF-SET, **7 YELLOW**).
+- Regressions: W-SHEET-GRADE 20/20, W-L5-ROUNDTRIP 7/0, W-ROUNDTRIP-CLOSED unchanged except the YELLOW column; browser W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET-REGEN 5/0, W-E2E-SHEET 5/0.
+
+### §10.13 NEXT (spec for G1 stairs and G4 skylights, not built yet — a fresh builder starts here)
+**G1 stairs** (Duplex 0/2, Clinic 0/6). Measured: the plan draws only the steps below its cut (`§STAIR_STEPS … steps=12 z=0.144..1.162` of a stair
+z 0..3.05), its closed `A-FLOR-STRS` ring is the stair's SECTION at the cut (not the flight's footprint), and the reader (`dxf2stair.js` build) takes
+ONE flight per plan from a SINGLE `@STAIR` (the largest closed ring = outline, exactly one open polyline = walk line; any other closed ring inside
+= a hole, so the arrowhead / cut ring would be holes).
+- Writer (std2d.js AND std2d.py, parity): per IfcStair / IfcStairFlight starting on the plan's storey, draw its full plan footprint and its full walk line
+  (the up-facing faces of the WHOLE flight: `stairSteps(e, z0, z1)` over its own z range) on a layer of their own, DASHED above the cut (e.g.
+  `A-FLOR-STRS-OVHD`, classed HIDDEN 02.1.3 in sheet_compose), and one positioned marking per stair at the walk line's start:
+  `@STAIR=<risers>,<rise mm>,<going mm>` FROM the model (risers = distinct tread heights + 1, rise = its z span / risers, going = the mean step
+  spacing along the walk line); a value the model does not give → YELLOW by the evidence → method → convention order.
+- Marks (dxf2marks.js): `@STAIR` becomes MULTI when each carries a position (two at one point with different values = conflict); `desc.stair` stays
+  the single-mark form (§L43 witnesses unchanged).
+- Reader (dxf2bim_import.js §L43 block): one flight per positioned mark: its own entity subset (the footprint ring containing the mark + the walk line
+  starting in it), `Dxf2Stair.build` per subset; storey and top from the plan levels as now.
+- Witness: a stair row per flight: plan box (≤ 6.25 mm per side) and z range (≤ 12.5 mm) vs the original IfcStair / IfcStairFlight; RED on main.
+**G4 skylights** (Duplex 2 roof windows, `M_Skylight 1180 x 1170`, hosted by the IfcRoof, z 6.457..6.635).
+- Writer (both versions): the roof plan's skylight (A-GLAZ, `§SKYLIGHT`) gets a positioned size marking FROM the model (`@SCHEDULE`/`@TAG` window form:
+  width, height, sill = its z0); absent → height YELLOW.
+- Reader: the ONE opening path (`DXF_OPENING`, dxf2mesh cut) takes a host-kind parameter `roof`: the roof body is cut and the window body placed;
+  no second opener.
+- Witness: windows row matches the two skylights (centre, width, sill, head); RED on main.
