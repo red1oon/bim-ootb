@@ -822,17 +822,23 @@
   }
   // model: the loaded model; drawn: [ring m] the contours of the columns and walls this plan draws. Returns { pieces: [[outer, ...holes]] (closed rings, m), report } or null (no slab in the window)
   function slabEdge(model, storey, drawn, log) {
-    const t0 = Date.now(), sl = slabsAt(model, storey); if (!sl.length) return null;
+    const t0 = Date.now(), sl = slabsAt(model, storey);
+    // SPEC_SHEETS §ROUND-TRIP-CLOSING G2: a slab in the storey's window thinner than SLAB_MIN_THICK is a floor finish, not drawn on the plan (the section draws its band
+    // where it cuts it): said by name, so a reader of this set knows it is off the plan by this rule and not lost
+    const roofG0 = new Set(model.roofs.map(r => r.guid));
+    model.els.filter(e => e.cls === 'IfcSlab' && !roofG0.has(e.guid) && e.v.length && e.f.length && e.z1 >= storey.elev - SLAB_TOP_BELOW && e.z1 <= storey.elev + SLAB_TOP_ABOVE && e.z1 - e.z0 < SLAB_MIN_THICK)
+      .sort((a, b) => (a.guid < b.guid ? -1 : 1)).forEach(e => log.add(`§SLAB_FINISH storey='${storey.name}' guid=${e.guid} thick=${fx(e.z1 - e.z0, 3)} top=${fx(e.z1, 3)} (thinner than SLAB_MIN_THICK ${SLAB_MIN_THICK} m: a finish, not drawn on the plan, §D70)`));
+    if (!sl.length) return null;
     const o = Object.assign({}, SLAB_EDGE, model.slabEdge || {});
     // §D75 level groups: slabs whose tops lie closer than level_step_min are one group (finishes); each group is drawn as its own pieces carrying its top and thickness
     const byTop = sl.slice().sort((a, b) => a.z1 - b.z1 || (a.guid < b.guid ? -1 : 1)), groups = [];
     byTop.forEach(e => { const g = groups[groups.length - 1]; if (g && e.z1 - g.last < o.level_step_min - 1e-9) { g.els.push(e); g.last = e.z1; } else groups.push({ els: [e], last: e.z1 }); });
     let bad = 0;
     groups.forEach(g => {
-      g.U = [];
+      g.U = []; g.P = new Map();
       g.els.forEach(e => {   // even-odd per element: the slicer's ring orientation is arbitrary (§D70.1 correction), its parity is not
         const cs = G.elementContours(e.v, e.f, e.c, (e.z0 + e.z1) / 2); if (!cs.length) { bad++; return; }
-        try { const P = PC.xor(...cs.map(c => [[closeRing(c.points)]])); g.U = g.U.length ? PC.union(g.U, P) : P; } catch (x) { bad++; }
+        try { const P = PC.xor(...cs.map(c => [[closeRing(c.points)]])); g.P.set(e, P); g.U = g.U.length ? PC.union(g.U, P) : P; } catch (x) { bad++; }
       });
       g.area = mpArea(g.U);
       const rep0 = g.els.slice().sort((a, b) => ((b.x1 - b.x0) * (b.y1 - b.y0)) - ((a.x1 - a.x0) * (a.y1 - a.y0)) || (a.guid < b.guid ? -1 : 1))[0];   // the group's largest slab states its level
@@ -857,7 +863,13 @@
         });
         const pa = Math.abs(ringArea(p[0])) - holes.reduce((t, h) => t + Math.abs(ringArea(h)), 0);
         if (pa < o.void_min_area) { rep.pieces_dropped++; rep.dropped_m2 += pa; return; }
-        pieces.push([p[0]].concat(holes)); levels.push({ top: g.top, thick: g.thick, group: groups.indexOf(g) });
+        // G2 (§D75 per piece): a drawn piece states the top and thickness of the largest slab of its group that lies in it (by plan area, then guid, the group's own
+        // rule); a piece holding only a porch slab 13 mm above the floor says so instead of the group's floor top. Same values as before when the group's largest is in it.
+        const pb = ringBox(p[0]), own = g.els.filter(e => e.x0 < pb[2] && e.x1 > pb[0] && e.y0 < pb[3] && e.y1 > pb[1] && g.P.has(e) && (() => { try { return mpArea(PC.intersection([p], g.P.get(e))) > 1e-6; } catch (x) { return false; } })())
+          .sort((a, b) => ((b.x1 - b.x0) * (b.y1 - b.y0)) - ((a.x1 - a.x0) * (a.y1 - a.y0)) || (a.guid < b.guid ? -1 : 1))[0];
+        const lt = own ? own.z1 : g.top, lk = own ? own.z1 - own.z0 : g.thick;
+        if (own && (Math.abs(lt - g.top) > 1e-9 || Math.abs(lk - g.thick) > 1e-9)) log.add(`§SLAB_PIECE_LEVEL storey='${storey.name}' piece=${pieces.length} guid=${own.guid} top=${fx(lt, 3)} thick=${fx(lk, 3)} group_top=${fx(g.top, 3)} group_thick=${fx(g.thick, 3)} (§D75 per piece)`);
+        pieces.push([p[0]].concat(holes)); levels.push({ top: lt, thick: lk, group: groups.indexOf(g) });
       });
       prev = prev ? PC.union(prev, C) : C;
     });

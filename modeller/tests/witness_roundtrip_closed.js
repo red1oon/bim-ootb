@@ -103,14 +103,17 @@ async function resident(name, src) {
   }
   // SLABS: each original slab vs the re-imported slab bodies (plan overlap + top within tolerance)
   const roofKids = new Set(q("SELECT child_guid c FROM rel_aggregates WHERE parent_guid IN (SELECT guid FROM elements_meta WHERE ifc_class = 'IfcRoof')").map(r => r.c));
-  const S0 = model.els.filter(e => e.cls === 'IfcSlab' && !roofKids.has(e.guid)),   // a slab that is a part of an IfcRoof is compared under roofs
+  // §ROUND-TRIP-CLOSING G2: a slab the writer reports as a finish (§SLAB_FINISH: thinner than its SLAB_MIN_THICK, not drawn on the plan) is OUT-OF-SET with that rule
+  const finish = {}; R100.log.forEach(l => { const m = /^§SLAB_FINISH storey='([^']*)' guid=(\S+) thick=([\d.-]+)/.exec(l); if (m) finish[m[2]] = m[3]; });
+  const S0all = model.els.filter(e => e.cls === 'IfcSlab' && !roofKids.has(e.guid)), S0 = S0all.filter(e => !(e.guid in finish)),   // a slab that is a part of an IfcRoof is compared under roofs
+  sOut = S0all.filter(e => e.guid in finish).map(e => `${e.guid} (${e.storey}, ${f3((e.x1 - e.x0) * (e.y1 - e.y0))} m2, ${finish[e.guid]} m thick, top ${f3(e.z1)}): a floor finish thinner than std2d SLAB_MIN_THICK 0.05 m, not drawn on the plan (std2d §D70 §SLAB_FINISH; the section draws its band where it cuts it, no plan outline)`),
  slabsBack = out.els.filter(e => e.class === 'IfcSlab').map(e => bboxOf(e.vertices)), sd = []; let sm = 0, sdev = 0;
   S0.forEach(e => { const hit = slabsBack.map(b => ({ b, ov: Math.max(0, Math.min(b.x1, e.x1) - Math.max(b.x0, e.x0)) * Math.max(0, Math.min(b.y1, e.y1) - Math.max(b.y0, e.y0)), dz: Math.abs(b.z1 - e.z1) })).filter(x => x.ov > 0).sort((a, b) => a.dz - b.dz)[0];
     const area = (e.x1 - e.x0) * (e.y1 - e.y0);
     if (!hit) sd.push(`${e.guid} (${e.storey}, ${f3(e.x1 - e.x0)} x ${f3(e.y1 - e.y0)} m, top ${f3(e.z1)}): MISSING, no re-imported slab over it`);
     else if (hit.dz > TOL_H) sd.push(`${e.guid} (${e.storey}, ${f3(area)} m2, top ${f3(e.z1)}): nearest re-imported slab top ${f3(hit.b.z1)}`);
     else { sm++; sdev = Math.max(sdev, hit.dz); } });
-  row('slabs', { orig: S0.length, n: S0.length, back: `${slabsBack.length} bodies`, matched: sm, dev: sdev, diffs: sd });
+  row('slabs', { orig: `${S0all.length} (${S0.length} on the set)`, n: S0.length, out: sOut, back: `${slabsBack.length} bodies`, matched: sm, dev: sdev, diffs: sd });
   const roofG = q("SELECT guid FROM elements_meta WHERE ifc_class = 'IfcRoof'").map(r => r.guid), kids = roofG.length ? q('SELECT child_guid c FROM rel_aggregates WHERE parent_guid IN (' + roofG.map(g => "'" + g + "'").join(',') + ')').map(r => r.c) : [];
   const RF = roofG.map(g => { const ks = [g].concat(kids).filter(k => bb[k]); if (!ks.length) return null; const B = ks.map(k => bb[k]); return { guid: g, z1: Math.max(...B.map(b => b.z1)), parts: ks.length }; }).filter(Boolean), rfBack = out.els.filter(e => e.class === 'IfcRoof'), rTop = out.roofZ ? out.roofZ.top : null, rd = [];
   RF.forEach(e => { if (rTop === null || Math.abs(rTop - e.z1) > TOL_H) rd.push(`${e.guid} top ${f3(e.z1)} vs re-imported ${f3(rTop)}`); });

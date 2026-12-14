@@ -418,3 +418,14 @@ have no plan (by the std2d rules, drawn only in the section).
 - Arm **RT Duplex walls**: main `ea09aa8bf` **FAIL 34/36, max dev 0.114, 3 differences** → branch **PASS 36/36, max dev 0.000, 0 differences** (21 OUT-OF-SET,
   unchanged, G5). Clinic walls (already FAIL): 953 → 952 matched, 56 → 60 differences: the stricter identity now names 3 re-imported pieces WIDER than the wall they
   stand on (e.g. `9BA` 0.340 m across vs 0.267) that the box rule had hidden; listed in the log, left for G8.
+### §10.9 RESULT G2 (2026-12-14) — slab tops: the porch slab per piece, the finishes named
+- Built (writer, `std2d.js` §D75): a drawn slab piece states the top / thickness of the LARGEST slab of its group that lies in it (plan area, then guid: the group's
+  own rule, per piece); `§SLAB_PIECE_LEVEL` names a piece that differs from its group (Duplex Level 1: the two 150 mm slabs on grade, top 0.013 / 0.150, drawn on
+  `A-FLOR-LEVL` as a level change, std2d's existing rule). `§SLAB_FINISH storey= guid= thick= top=` for every slab of the storey's window left off the plan as
+  thinner than `SLAB_MIN_THICK` 0.05 m (Duplex: 14 finishes, 13 / 19 mm). The same `§SLAB_FINISH` line in the oracle `std2d.py` (BIMCompiler PR, Python
+  reference). `sheet_compose.js` CLASS: `A-FLOR-LEVL` = SEEN 01.1.11 (a slab outline in view, as `A-FLOR-OTLN`; W-SHEET-GRADE L4 refused an unclassed layer).
+- Witness: a slab the writer names `§SLAB_FINISH` is OUT-OF-SET with that rule. Arm **RT Duplex slabs**: main **FAIL 4/20, 16 differences** → branch **PASS 6/6,
+  0 differences, 14 OUT-OF-SET** (the finishes, by name). Clinic slabs unchanged (FAIL 0/3: three 2.6–3.0 m² slabs at 2.109, G8).
+- Regressions (node): W-SHEET-GRADE 20/20 PASS (19/19 + the L4 class); W-L5-ROUNDTRIP 7 PASS / 0 FAIL (= main); second lap PASS (546 unchanged, the moved wall's 2
+  entities 10.00 mm). W-STD2D-SET on Duplex: the difference list = main's + `§SLAB_PIECE_LEVEL py=0 js=2` (inside the JS-only §D70/§D75 slab edge, like
+  `§SLAB_EDGE` / `§SLAB_LEVELS` already); `§SLAB_FINISH` py=14 js=14 equal.
