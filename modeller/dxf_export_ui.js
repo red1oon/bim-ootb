@@ -322,6 +322,10 @@
     if (!(window.Bonsai && window.Bonsai.ifc && window.Bonsai.ifc.exportModel)) { console.warn(TAG + ' current model: no IFC writer on this page'); return null; }
     var r = await window.Bonsai.ifc.exportModel({ download: false }), base = ((window.__lastIfcFile && window.__lastIfcFile.name) || 'MODEL.ifc').replace(/\.ifc$/i, '');
     console.log(TAG + ' current model ifc bytes=' + r.bytes.length + ' walls=' + r.walls + ' openings=' + r.openings + ' seeded=' + r.seeded);
+    // measured 2026-12-14 (SPEC_SHEETS §10.5): the Modeller's IFC of an OPENED building carries no IfcBuildingStorey for its own elements (ModellerGuide: "Not in the
+    // file yet ... their storey structure"), and the standard set is drawn per storey: say so instead of failing inside the writer
+    var txt = new TextDecoder('latin1').decode(r.bytes), storeys = (txt.match(/IFCBUILDINGSTOREY\(/g) || []).length;
+    if (!storeys) { console.warn(TAG + ' current model refused: its IFC has no IfcBuildingStorey'); var p = show(headHtml() + '<div style="color:#f59e0b">The current model cannot be drawn yet: the Modeller\'s IFC of an opened building does not carry its storeys (Export ▸ IFC, "Not in the file yet"), and the 2D set is drawn storey by storey. The drawings above come from the IFC you opened.</div>'); bindX(p); return null; }
     return run(new File([r.bytes], base + '_current.ifc'));
   }
   async function run(file, extras) {

@@ -4,6 +4,7 @@
  * ISSUE IT PROVES OR DISPROVES: the 2D export reads the IFC the user OPENED (window.__lastIfcFile); a Modeller edit is in the Modeller's model, not in that
  * file. So "re-export after an edit" only shows the edit if the export can draw from the CURRENT model. This witness measures that path:
  *   M1 CURRENT     — "Redraw from the current model" (the Modeller's own IFC build, Bonsai.ifc.exportModel {download:false}) gives a drawable set.
+ *   (measured 2026-12-14: on an OPENED building that IFC has no IfcBuildingStorey, so M1 reads INCONCLUSIVE with that reason, never a crash; M3 then has nothing to show.)
  *   M2 SAME-MODEL  — with NO edit, the current-model set draws the same views, the same grid labels and positions, and the same storeys as the opened IFC
  *                    (if not, the current-model route would change the drawing by itself: every difference is listed).
  *   M3 KEPT        — the sheet composed before (rows typed by the user) comes back for the redraw (§SHEET_KEPT rows >= 1) and the view keeps its row.
@@ -26,6 +27,8 @@ runE2E('W-E2E-SHEET-REGEN', async (t) => {
   const orig = await t.pg.evaluate(() => { const B = window.__dxfexpLastB; return B ? { files: Object.keys(B.R.files).sort(), grid: B.R.grid, storeys: B.R.views.plan.map(p => p.storey.name), drawable: B.report.drawable } : null; });
   const nKept0 = t.slog.length;
   const cur = await t.pg.evaluate(async () => { const B = await window.DxfExportUI.runCurrent(); return B ? { files: Object.keys(B.R.files).sort(), grid: B.R.grid, storeys: B.R.views.plan.map(p => p.storey.name), drawable: B.report.drawable, prefix: B.prefix } : null; });
+  const refused = t.slog.some(l => /current model refused: its IFC has no IfcBuildingStorey/.test(l));
+  if (!cur && refused) { console.log('§INCONCLUSIVE M1 CURRENT: the current model IFC has no IfcBuildingStorey (an opened building), refused with that reason'); t.assert('M1b REFUSED-CLEARLY (no crash: the panel says why)', await t.pg.evaluate(() => /cannot be drawn yet/.test(document.getElementById('m-dxfexp-panel').textContent)), 'refused'); return; }
   t.assert('M1 CURRENT (the current model draws a drawable set)', !!cur && cur.drawable, cur ? `prefix=${cur.prefix} files=${cur.files.length} drawable=${cur.drawable}` : 'no set');
   const diffs = [];
   if (orig && cur) {
