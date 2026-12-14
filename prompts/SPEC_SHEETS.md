@@ -1011,3 +1011,16 @@ Duplex set at 1:50, 1:100 and 1:200, boxes from the font the PDF prints (PDFKit 
 per scale; and on the composed witness sheet (every A-ANNO-DIMS text of the sheet list) = 0. INCONCLUSIVE when no value is read. Main: RED (the
 counts above). Regressions: W-SHEET-GRADE (D1 reads each value back within 4 mm of its text point), W-STD2D-SET difference list = §0 at
 1:100 and 1:50 (the new `§DIM_TEXT_SLID` family must agree), W-L5-ROUNDTRIP, W-ROUNDTRIP-CLOSED, W-E2E-DXF-EXPORT, W-E2E-SHEET.
+
+### §11.1a RESULT (2026-12-14)
+- Built: `std2d_dxf.js` writes a value as the oracle's STD100 does (centre = line midpoint + 1.85 mm paper x scale along the text's up vector, TEXT
+  rotation = the dimension angle; DIMSTYLE DIMGAP 0.6 / DIMTAD 1 / DIMTIH 0 / DIMTOH 0). Checked with ezdxf: a W-side 17600 at x = -2600 -> block TEXT
+  (-2785, 8800) rot 90, the same point ezdxf renders for std2d.py. `dimRun` (std2d.js) = `_dim_run` (std2d.py, BIMCompiler PR): every plan side, the
+  roof plan and the elevation / section height chains place their values before writing; narrow values slide (`§DIM_TEXT_SLID`).
+- W-SHEET-GRADE **main 20/21 (O1 FAIL: 1:50 = 10, 1:100 = 10, 1:200 = 20, sheet = 4 overlapping value pairs) → branch 21/21 (O1 0 / 0 / 0 / 0, 387
+  values)**. The Python oracle's own output, the same font boxes: DXARC 1:200 15 → 0, 1:100 0 → 0.
+- W-STD2D-SET (DXARC.db, bim-ootb std2d.js vs std2d.py): the difference list = main's at 1:100, 1:50 and 1:200 (§WALL, §GRID_DRAWN, §STAIR_STEPS,
+  §SLAB_PIECE_LEVEL, §SLAB_EDGE, §SLAB_LEVELS, §SECTION_CUT_CHOICE; W-ENT the same lines); the new `§DIM_TEXT_SLID` family is equal JS = Python (5 lines at
+  1:100, 23 at 1:200; JS alone against master's Python showed `py=0 js=5` / `py=0 js=23`).
+- Kept: W-L5-ROUNDTRIP all PASS; W-ROUNDTRIP-CLOSED `judged=18 fails=2` = main (Duplex all PASS; Clinic walls 989/1012, doors 243/250 as §10.39);
+  browser W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0.
