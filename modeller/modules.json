@@ -20,6 +20,7 @@
   "common/help/help_query.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/VOCAB_MESSAGE_CATALOG.md","prompts/HELP_QUERY_CORE_DESIGN.md"]},
   "common/history_bar.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["common/whole_history.js"],"notDeps":[],"owner":""},
   "common/i18n/lang_choice.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TRL_TRILOGY_STANDARD.md"},
+  "common/ids_check.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_COORDINATION.md"},
   "common/lib/sql-wasm.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "common/lib/web-ifc-api-iife.js": {"load":"lazy","lazyGroup":"modeller/bonsai_ifc.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "common/settings_editor.js": {"load":"lazy","lazyGroup":"modeller/rules_editor.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -67,6 +68,7 @@
   "modeller/family_flex.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":["viewer/bom_engine/bom_strategies.js"],"notDeps":[],"owner":"prompts/SPEC_PARAMETRIC_FAMILY.md"},
   "modeller/grid_kinematics.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/grid_span_gate.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MODELLER_MASTER.md"},
+  "modeller/ids_check_ui.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["common/ids_check.js","modeller/bonsai_ifc.js","modeller/bonsai_oplog.js","modeller/str_walker_outliner.js","pdf/invoice_xml.js"],"notDeps":[],"owner":"prompts/SPEC_COORDINATION.md"},
   "modeller/ifc_open_worker.js": {"load":"lazy","lazyGroup":"modeller/str_walker_outliner.js","precache":true,"deps":[],"uses":["common/georef_frame.js","common/ifc_grid_read.js","common/lib/sql-wasm.js","common/lib/web-ifc-api-iife.js","modeller/dxf2bim/ifc_extract_core.js","modeller/ifc_open_db.js","modeller/source_shape.js"],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
   "modeller/kernel_ops.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/level_geom.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_LEVELS_JOINS.md"},
@@ -107,6 +109,7 @@
   "modeller/viewer_db_export.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/arc_editable.js","modeller/bonsai_ifc.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/dxf2bim/ifc_extract_core.js","modeller/dxf_import_ui.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/DXF2BIM_FOUNDATION_LANE.md"},
   "modeller/walker_confidence.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/WALKER_GUARDS_ROSETTASTONE_SPEC.md"},
   "modeller/wall_geom.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
+  "pdf/invoice_xml.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SHEET_FRONT_DOOR.md"},
   "viewer/bom_engine/bom_strategies.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/change_ledger.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":[],"uses":["viewer/edit_delta.js","viewer/proj_order_state.js"],"notDeps":[],"owner":"prompts/TM_4D5D_VARIANCE_LANE.md"},
   "viewer/clash_narrow.js": {"load":"lazy","lazyGroup":"modeller/edit_shapes.js","precache":false,"deps":[],"uses":["modeller/edit_shapes.js"],"notDeps":[],"owner":"prompts/CLASH_GATE_OBB_NARROWPHASE.md"},
@@ -129,7 +132,7 @@
   "modeller/modeller.html#inline2": {"deps":["common/whole_history.js"],"uses":[],"notDeps":[]},
   "modeller/modeller.html#inline4": {"deps":["modeller/teams_embed.js"],"uses":[],"notDeps":[]},
   "modeller/modeller.html#inline7": {"deps":[],"uses":["common/comm/team_panel.js","modeller/team_sync.js"],"notDeps":[]},
-  "modeller/modeller.html#inline9": {"deps":["common/drag.js","modeller/bom_tree_outliner.js","modeller/bonsai_grid.js","modeller/bonsai_gridmove.js","modeller/bonsai_ifc.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_outliner.js","modeller/bonsai_sketch.js","modeller/building_parts_outliner.js","modeller/dw_instances_outliner.js","modeller/dxf_import_ui.js","modeller/routewalker.js","modeller/str_walker_outliner.js","viewer/connect_scene.js"],"uses":["common/file_store.js","common/help/help_panel.js","common/lib/OrbitControls.module.js","common/walk_rules.js","modeller/arc_editable.js","modeller/bay_add.js","modeller/bcf_export.js","modeller/bonsai_itemdrag.js","modeller/bonsai_roommove.js","modeller/clipboard.js","modeller/designer_palette.js","modeller/designer_param.js","modeller/designer_wall.js","modeller/dxf2analytical.js","modeller/dxf2ifc.js","modeller/dxf_export_ui.js","modeller/edit_report.js","modeller/edit_report_panel.js","modeller/edit_shapes.js","modeller/grid_kinematics.js","modeller/grid_span_gate.js","modeller/kernel_ops.js","modeller/lib/three.module.min.js","modeller/load_summary.js","modeller/lod/lod_ui.js","modeller/modeller_history.js","modeller/open_building_db.js","modeller/props_panel.js","modeller/real_geometry.js","modeller/reg_report_ui.js","modeller/rules_editor.js","modeller/save_catalog.js","modeller/schedule_panel.js","modeller/sdg_cascade.js","modeller/sdg_gate.js","modeller/sdg_save.js","modeller/section_plane.js","modeller/seed_trunk.js","modeller/str_walker.js","modeller/viewer_db_export.js","modeller/wall_geom.js","viewer/locale_loader.js"],"notDeps":[]}
+  "modeller/modeller.html#inline9": {"deps":["common/drag.js","modeller/bom_tree_outliner.js","modeller/bonsai_grid.js","modeller/bonsai_gridmove.js","modeller/bonsai_ifc.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_outliner.js","modeller/bonsai_sketch.js","modeller/building_parts_outliner.js","modeller/dw_instances_outliner.js","modeller/dxf_import_ui.js","modeller/routewalker.js","modeller/str_walker_outliner.js","viewer/connect_scene.js"],"uses":["common/file_store.js","common/help/help_panel.js","common/lib/OrbitControls.module.js","common/walk_rules.js","modeller/arc_editable.js","modeller/bay_add.js","modeller/bcf_export.js","modeller/bonsai_itemdrag.js","modeller/bonsai_roommove.js","modeller/clipboard.js","modeller/designer_palette.js","modeller/designer_param.js","modeller/designer_wall.js","modeller/dxf2analytical.js","modeller/dxf2ifc.js","modeller/dxf_export_ui.js","modeller/edit_report.js","modeller/edit_report_panel.js","modeller/edit_shapes.js","modeller/grid_kinematics.js","modeller/grid_span_gate.js","modeller/ids_check_ui.js","modeller/kernel_ops.js","modeller/lib/three.module.min.js","modeller/load_summary.js","modeller/lod/lod_ui.js","modeller/modeller_history.js","modeller/open_building_db.js","modeller/props_panel.js","modeller/real_geometry.js","modeller/reg_report_ui.js","modeller/rules_editor.js","modeller/save_catalog.js","modeller/schedule_panel.js","modeller/sdg_cascade.js","modeller/sdg_gate.js","modeller/sdg_save.js","modeller/section_plane.js","modeller/seed_trunk.js","modeller/str_walker.js","modeller/viewer_db_export.js","modeller/wall_geom.js","pdf/invoice_xml.js","viewer/locale_loader.js"],"notDeps":[]}
  },
  "order": {
   "modeller/bonsai_ifc.js": [
@@ -266,6 +269,9 @@
    {"kind":"inline","as":"reg_report_ui.js"},
    {"kind":"inline","as":"reg_report_ui.js"},
    {"kind":"inline","as":"dxf2analytical.js"},
+   {"kind":"inline","as":"../pdf/invoice_xml.js"},
+   {"kind":"inline","as":"../common/ids_check.js"},
+   {"kind":"inline","as":"ids_check_ui.js"},
    {"kind":"inline","as":"../common/file_store.js"}
   ],
   "modeller/proj_order_ui.js": [
@@ -397,6 +403,9 @@
   "dxf2analytical.js",
   "reg_report.js",
   "reg_report_ui.js",
+  "ids_check_ui.js",
+  "../common/ids_check.js",
+  "../pdf/invoice_xml.js",
   "dxf2impact.js",
   "load_summary.html",
   "dxf2hatch.js",

@@ -4253,6 +4253,19 @@ async function doAnalytical() {
     setStat('Analytical model (STAAD) downloaded  members=' + m.members.length + '  joints=' + m.nodes.length + '  supports=' + m.supports.length + '  dangling ends=' + m.dangling.length + '  findings=' + m.findings.length + ' — a starting model, not a design');
   } catch (err) { setStat('FAIL ' + (err && err.message || err)); console.warn('§ANALYTICAL fail ' + err); }
 }
+// §C3 Export ▸ Check against IDS… (prompts/SPEC_COORDINATION.md §C3, W-IDS-APP): a client's IDS 1.0 file vs the opened model. Lazy: nothing loads until the row is clicked.
+let _idsLoading = null;
+async function doIdsCheck(opts) {
+  try {
+    const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load failed ' + src)); document.head.appendChild(s); });
+    if (!window.IdsCheckUI) _idsLoading = _idsLoading || (window.InvoiceXml ? Promise.resolve() : load('../pdf/invoice_xml.js?v=59ef5e59'))
+      .then(() => load('../common/ids_check.js?v=4b199c68')).then(() => load('ids_check_ui.js?v=b3accf7e')).catch(e => { _idsLoading = null; throw e; });
+    await _idsLoading;
+    await window.Bonsai.ifc.lib();
+    return await window.IdsCheckUI.run(opts);
+  } catch (err) { setStat('FAIL ' + (err && err.message || err)); console.warn('§IDS-CHECK fail ' + err); return null; }
+}
+window.Bonsai.checkIds = doIdsCheck;   // the menu row's function, for W-IDS-APP (it passes the IDS text and, for a file it has not opened, the IFC bytes)
 async function doViewerDbExport() {   // §D43: the Viewer's own database from the model (IFC4 -> the shared extractor core), not the signed op-log
   if (window.Bonsai.oplog.length === 0) { setStat('author or convert something first'); return; }
   setStat('Viewer database: building the IFC, then extracting it…');
@@ -4337,6 +4350,7 @@ async function doDbExport() {
     { key: 'load', icon: '⚖', label: 'Load Summary…', sub: 'own weight by part and per footing, for the structural engineer (opens a report)', run: doLoadSummary },
     { key: 'regrep', icon: '§', label: 'Regulatory Report…', sub: 'facts of the model for a submission: checks, loads, bill, assumptions (a page to attach)', run: doRegReport },
     { key: 'analytical', icon: '∑', label: 'Analytical model (STAAD)…', sub: 'from the converted set (via its IFC) or any .ifc: nodes, members, sections, supports, self-weight as a .std — a starting model, not a design', run: doAnalytical },
+    { key: 'ids', icon: '✓', label: 'Check against IDS…', sub: 'a client\'s IDS 1.0 file vs the opened model: pass / fail / not checked per requirement', run: () => doIdsCheck() },
     { key: 'bcf', icon: '⚑', label: 'BCF issue (.bcfzip)', sub: 'current view + selection', run: doBcfExport },
     { key: 'dxf', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>', label: '2D drawings (DXF)', sub: 'plans, elevations, roof, section + markings', run: doDxfExport }
   ];

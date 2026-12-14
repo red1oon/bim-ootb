@@ -188,6 +188,20 @@ Claim: of the N requirements ifctester judged, X have the SAME verdict and the S
 marks "not checked" is listed (never counted as agreement). RED on main: no IDS check exists (INCONCLUSIVE→FAIL: entry absent). Controls:
 one property value edited in a copy of the IFC so one requirement fails for one element — both tools must flip that requirement.
 
+### C3 RESULT 2026-12-14 (W-IDS-APP, log `modeller/tests/logs/w_ids_app.log`; oracle ifctester 0.9.0 / IfcOpenShell 0.9.0.post1)
+- **Built:** `common/ids_check.js` (pure; facets entity, attribute, property, classification, material, partOf for IFCRELAGGREGATES / IFCRELCONTAINEDINSPATIALSTRUCTURE;
+  `ifcVersion` is not filtered, as ifctester's default) + `modeller/ids_check_ui.js` (lazy) + Export ▸ **Check against IDS…**. The model checked is the opened `.ifc`
+  (`window.__lastIfcFile`), else the current model as it exports. The second pair is **IDS_wooden-windows** (+ its IFC), buildingSMART `IDS` commit 870f9c4e, committed
+  verbatim under `modeller/tests/fixtures/ids/` with NOTICE.md (CC BY-ND 4.0). Pair 1 runs on `IFC/Duplex_ARC.ifc` (the private shed IFC W-IDS uses is not public).
+- **main 18198cc7 (RED):** `VERDICT FAIL pass=1 fail=2` (N0 no checker; P1 `window.Bonsai.checkIds` absent).
+- **branch:** `VERDICT PASS pass=7 fail=0 inconclusive=0`. N1 Duplex **11 of 11** requirements same verdict + same failing GlobalIds as ifctester, applicable sets 7 of 7;
+  N2 wooden windows **27 of 28** same, **1 not checked** (Paneel: `Pset_PlateCommon.ThermalTransmittance` bounds — a value ifctester converts by unit; listed, never a pass),
+  0 different, applicable 6 of 6; C1 control (one door's Draairichting edited in a temp copy): both tools flip "Deur" req 1 to fail for the same 1 element. PAGE: P1 the real
+  Open ▸ Duplex · ARC.ifc + the real menu row + the real file chooser: 11 of 11 (`§IDS-CHECK … source=opened … ms=170`); P2 wooden windows on the page 27 of 28 + 1 not
+  checked; P3 clicking the failing "material" row selected 39 of its 50 failing elements (11 have no mesh in the Modeller: counted in `§IDS-SELECT`).
+- **Not checked by design (v1):** unit conversion of measure values, IfcPropertyBounded/List/Table values, partOf without a relation or by group / nest / voids,
+  applicability without an entity facet; each is reported per requirement with its reason.
+
 ---
 
 ## C4 — An author on every change (2026-12-14 SPEC)

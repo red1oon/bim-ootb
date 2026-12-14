@@ -164,6 +164,9 @@ const PRECACHE_ASSETS = [
   'load_summary.js',
   'dxf2analytical.js',   // §D103 Export ▸ Analytical model (STAAD)… (lazy)
   'reg_report.js', 'reg_report_ui.js',   // RR.6 Export ▸ Regulatory Report…
+  'ids_check_ui.js',
+  '../common/ids_check.js',
+  '../pdf/invoice_xml.js',
   'dxf2impact.js',   // §D99 P2 Element defaults ▸ Measure impact (lazy)
   'load_summary.html',
   'dxf2hatch.js',
