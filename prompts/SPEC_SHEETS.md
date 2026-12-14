@@ -682,3 +682,35 @@ main, W-DOOR-ELEV PASS on 5 residents, Clinic blocking 347 → 341, height gaps 
   - (a) the writer draws each landing with its stair (on `A-FLOR-STRS-OVHD`, the slab whose top lies in a §STAIR_FLIGHT's z range and touches its
     footprint) with a positioned `@BODYZ=landing,z0,z1`, and the reader makes the IfcSlab;
   - (b) OUT-OF-SET by a stated method + a YELLOW `@DEFAULT` marking, as §10.12. No published drafting rule was checked for (b).
+
+### §10.22 SPEC G8.3 — the stair half-landings (Clinic slabs 0/3), route (a) decided by the coordinator (2026-12-14)
+Measured (CLINIC2.db): the three `IfcSlab` of storey `Unknown` are 50 mm plates, z 2.059..2.109, each touching two flights edge to edge (e.g. `0ZGcf…`
+y 54.834..55.984 against `1Qj_…` y 51.182..54.834, z 2.059..4.520, and `33Cz…` z 0..2.059). No plan's §D70 slab window (storey elev −0.5 / +0.3 m) holds
+a top of 2.109, so no plan draws them, and the importer makes no slab there. `@BODYZ` is one range per kind per sheet and its kinds are the body-layer
+kinds (W-KINDS: dxf2prep BODY_KINDS = dxf2marks LAYER_TYPES.BODY, each with a builder); a landing is not a typed layer, so route (a) uses a positioned
+mark of its own, as `@STAIR` is (§10.14).
+- **§STAIR_LANDING (writer, std2d.js AND std2d.py, the same line):** on the plan that draws the flights (§STAIR_FLIGHT), every `IfcSlab` that no plan's
+  slab window takes (its top outside [elev − SLAB_TOP_BELOW, elev + SLAB_TOP_ABOVE] of every storey), that is not part of a roof, whose top lies in a
+  flight's z range (z0 < top ≤ z1 + 2 mm) and whose plan box touches that flight's box (gap ≤ 2 mm on both axes): drawn as its footprint (the union of its
+  face projections, the outer ring, collinear vertices dropped, as the flight's) on `A-FLOR-STRS-OVHD` (closed), once per plan. Log
+  `§STAIR_LANDING guid= storey= flight= box=(x0,y0)-(x1,y1) at=(x,y) z=z0..z1`; `at` = the box centre when it lies inside the ring, else `none`.
+- **Mark (std2d_marks.js, FROM_SOURCE_MODEL):** one `@LANDING=<z0 m>,<z1 m>` per §STAIR_LANDING AT its `at` point; `at=none` → `§MARK_GAP`, not marked.
+- **dxf2marks.js:** `@LANDING` is a positioned MULTI key: `desc.landings = [{z0, z1, x, y, by}]`; two values / z0 ≥ z1 → `MARK:malformed`; two marks at one
+  point with different ranges → `MARK:conflict`.
+- **Reader (dxf2bim_import.js, the §10.14 positioned stair path):** for each `@LANDING` on a plan, the smallest closed `A-FLOR-STRS-OVHD` ring that holds the
+  mark strictly → ONE `IfcSlab` (prism of the ring, z0..z1 from the mark); none → `GAP:landing_outline`. A ring that holds a landing mark is never a flight's
+  ring (an upper flight's mark stands on the edge it shares with its landing). Log `§DXF-LANDING storey= mark=(x,y) ring= z= area_m2=`.
+- **Witness:** the existing slabs row (plan overlap + top within 12.5 mm). RED on main: Clinic slabs 0/3. Duplex has no landing (its flights reach
+  Level 2's slab window): unchanged.
+- **Measured while building:** Clinic has no `IfcRoof`, so R11's roof (the highest `IfcSlab`) IS the three landings (`§VIEW ROOF storey='ROOF' elev=2.0592`);
+  the landing rule therefore does not exclude R11's fallback roof. The landing's top must lie strictly inside the flight's z range (z0 < top < z1 − 2 mm): a
+  slab at a flight's top is the floor it reaches. The ROOF view at 2.059 is R11's reading, not changed here (roofs row VACUOUS: no IfcRoof); named for item 6.
+
+### §10.23 RESULT G8.3 landings (2026-12-14)
+W-ROUNDTRIP-CLOSED main `969dc8999` → branch: **RT Clinic slabs FAIL 0/3 → PASS 3/3** (dev 0.000; re-imported bodies 1 → 4). Writer:
+`§STAIR_LANDING guid=0ZGcf… storey='First Floor' flight=1Qj_… box=(-38110.00,54834.44)-(-35790.00,55984.44) at=(-36950.00,55409.44) z=2.059..2.109` (and
+`04RQ…`, `1Yhb…`); reader `§DXF-LANDING storey=Level 1 mark=(-36950,55409.44) ring=B68 z=2.059..2.109 area_m2=2.668` (×3). `§RESULT judged=18 fails=3 → 2`
+(Clinic walls / doors). Clinic stairs 6/6 and every Duplex row unchanged (all PASS).
+Kept: W-SHEET-GRADE 20/20, W-L5-ROUNDTRIP 7/0, W-L43 7/0, W-F7 stairs PASS on Clinic, W-KINDS PASS (no body kind added), W-HEADFRAME 5/0, browser
+W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. W-STD2D-SET (BIMCompiler, std2d.py `stair_landings`): the difference list equals main's on
+DXARC.db and CLINIC2.db at 1:100 and 1:50 (`§STAIR_LANDING` 3 = 3 lines JS = Python, no A-FLOR-STRS-OVHD layer difference).

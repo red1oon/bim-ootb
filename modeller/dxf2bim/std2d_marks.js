@@ -56,6 +56,12 @@
           const sv = m[3] + ',' + Number(m[4]) + ',' + Number(m[5]) + ',' + Number(m[8]) + ',' + Number(m[9]);   // risers, rise mm, going mm, the flight's base and top (m, absolute as @BODYZ)
           marks.push({ text: '@STAIR=' + sv, x: Number(m[6]), y: Number(m[7]) }); say('  STAIR=' + sv + ' at (' + m[6] + ',' + m[7] + ')  [FROM_SOURCE_MODEL: the mesh of ' + m[1] + ', §STAIR_FLIGHT]');
         });
+        R.log.forEach(l => {   // §STAIR_LANDING (SPEC_SHEETS §10.22, G8.3): one positioned @LANDING per half landing drawn with its flight, inside its outline, FROM the model
+          const m = /^§STAIR_LANDING guid=(\S+) storey='([^']*)' flight=\S+ box=\S+ at=(\S+) z=([-\d.]+)\.\.([-\d.]+)/.exec(l); if (!m || m[2] !== st.name) return;
+          const at = /^\(([-\d.]+),([-\d.]+)\)$/.exec(m[3]); if (!at) { say('  §MARK_GAP landing ' + m[1] + ': its outline holds no box centre, not marked'); return; }
+          const lv = Number(m[4]) + ',' + Number(m[5]);
+          marks.push({ text: '@LANDING=' + lv, x: Number(at[1]), y: Number(at[2]) }); say('  LANDING=' + lv + ' at (' + at[1] + ',' + at[2] + ')  [FROM_SOURCE_MODEL: the slab ' + m[1] + ', §STAIR_LANDING]');
+        });
         if (st.foundation) {   // §FDN_PLAN (SPEC_SHEETS §ROUND-TRIP-CLOSING G5): the footings' depth, FROM the model; one range per sheet (@BODYZ is one per kind), else said and not marked
           const ft = M.els.filter(e => e.cls === 'IfcFooting' && e.storey === st.name), z0s = Array.from(new Set(ft.map(e => r3(e.z0)))), z1s = Array.from(new Set(ft.map(e => r3(e.z1))));
           if (ft.length && z0s.length === 1 && z1s.length === 1) { marks.push({ text: '@BODYZ=footing,' + z0s[0] + ',' + z1s[0] }); say('  BODYZ=footing,' + z0s[0] + ',' + z1s[0] + '  [FROM_SOURCE_MODEL: ' + ft.length + ' footings]'); }
