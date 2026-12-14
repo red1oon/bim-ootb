@@ -1173,3 +1173,16 @@ W-E2E-DXF-EXPORT, W-SHEET-GRADE.
   elev=-1.2500 cut_z=-0.050 by=user walls_cut=6/7` + `§FDN_PLAN_FALSIFIED … walls_cut=6/7` (= §10.12's API numbers), no @DEFAULT, not yellow; emptied →
   `cut_z=-0.688 by=method walls_cut=7/7`, @DEFAULT back, yellow. Kept: W-E2E-SHEET 7/0 with E5 after the merge, W-E2E-DXF-EXPORT 14/0 (std2d untouched: W-SHEET-GRADE,
   W-STD2D-SET not concerned). Modeller sw v445, viewer v2012.
+
+### §11.6 ⛔ BLOCKED — "sealed ×2 (ECDSA + SLH-DSA)" on the closed accounting periods (display only; read 2026-12-14, nothing built)
+Read: BIMCompiler `prompts/ERPSecurity.md` §34 (the hybrid seal: one `PERIOD_SEAL` op per closed period, valid only if BOTH signatures verify AND the SLH-DSA key is
+pinned from outside the books; no pin -> `UNANCHORED`, never OK), `docs/PostQuantumSecurity.md`, bim-ootb `erp/erp_pq_seal.js`, `erp/period_close_ui.js`, SPEC_COORDINATION §C6.
+Two facts stop a display-only build:
+1. **There is no closed-period LIST.** The only closed-period display is glassbowl's one-line readout under "Close period" (`period_close_ui.js` `paint`: "Period N carried
+   forward — K accounts (Σ=…)"), and §34 kept that page unchanged on purpose ("No screen changes (twin rule: nothing the user sees differs)").
+2. **"Verifies" needs keys read, and the only readers write.** `verifySeals` says OK only with `opts.pin` (the device's SLH-DSA public key) and `opts.ecdsaVerify` (the edge
+   signer). The only loaders are `ErpPqSeal.loadOrMintKey()` and `ErpSigner.loadOrMint()`, and both MINT a key when the device has none (a key write); a read-only getter
+   would be a change inside the crypto module, which this display slice may not touch.
+**The one question for the owner:** may the closed-period readout on the period-close panel carry " · sealed ×2 (ECDSA + SLH-DSA)" (a visible change on a page §34 kept
+twin-identical), and may `erp_pq_seal.js` / `erp_signer.js` gain a read-only key getter (no mint) for it? With both yes: the line shows only when `verifySeals` returns OK
+for that period under the device's own pin; witness = a sealed period shows it, the same books with `slh_sig` stripped (or `ecdsa_sig` stripped) do not.
