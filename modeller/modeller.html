@@ -1512,20 +1512,25 @@ if (dimParam) dimParam.addEventListener('keydown', (e) => {
   if (fid == null) { setStat('select an element first, then type e.g. h=3.2'); return; }
   // §3 OFFSET (prompts/SPEC_LEVELS_JOINS.md §3 — Witness: W-EDIT-TOOLS): o=0.5 moves a straight drawn wall along its own normal — the shipped Move
   // (commitMove: one row, its doors ride, its joins follow), with the distance typed instead of dragged
+  // §3b.3 (SPEC_LEVELS_JOINS.md): oc=0.5 = the same offset as a COPY (the clipboard's own paste, shifted along the normal: its doors come along)
+  const oc = /^\s*oc\s*=\s*(\S+)\s*$/i.exec(text || '');
+  if (oc) { offsetWall(fid, oc[1], { copy: true }).then(r => { if (r && r.ok) { dimParam.value = ''; _propsPanel(); } }); return; }
   const om = /^\s*o(?:ffset)?\s*=\s*(\S+)\s*$/i.exec(text || '');
   if (om) { offsetWall(fid, om[1]).then(r => { if (r && r.ok) { dimParam.value = ''; _propsPanel(); } }); return; }
   window.Bonsai.paramLib().then(DP => DP.commitTyped(fid, text, { setStat, toast, syncHistory })).then(r => {
     if (r && r.ok) { dimParam.value = ''; _propsPanel(); }
   }).catch(err => { setStat('FAIL ' + (err && err.message || err)); console.warn('§PARAM fail ' + (err && err.message || err)); });
 });
-async function offsetWall(fid, raw) {
-  const refuse = (reason, why) => { console.log('§OFFSET-REFUSE reason=' + reason + ' fid=' + fid + ' — ' + why + ' (nothing committed)'); setStat('offset refused: ' + why); toast('⛔ ' + why, 'error'); return { ok: false, reason }; };
+async function offsetWall(fid, raw, opt) {
+  const copy = !!(opt && opt.copy), TG = copy ? '§OFFSET-COPY' : '§OFFSET';
+  const refuse = (reason, why) => { console.log(TG + '-REFUSE reason=' + reason + ' fid=' + fid + ' — ' + why + ' (nothing committed)'); setStat('offset refused: ' + why); toast('⛔ ' + why, 'error'); return { ok: false, reason }; };
   const d = Number(raw); if (!isFinite(d) || Math.abs(d) < 1e-6) return refuse('value-out-of-range', 'type a distance, e.g. o=0.5 (to the wall\'s left) or o=-0.5');
   const ops = window.Bonsai.oplog._geomOps(), o = ops.find(x => x.id === fid), P = o && o.parameters;
   if (!o || o.op_type !== 'GEOM_WALL' || !(P.axis && P.axis.line)) return refuse('not-a-straight-wall', 'offset moves a straight drawn wall along its own normal (#' + fid + ' is not one)');
-  if (ops.some(x => (x.op_type === 'GEOM_ROTATE' || x.op_type === 'GEOM_SCALE') && x.parameters && x.parameters.parent === fid)) return refuse('rotated-wall', 'wall #' + fid + ' was rotated: its normal is not its row\'s (not done here)');
+  if (ops.some(x => ((x.op_type === 'GEOM_ROTATE' || x.op_type === 'GEOM_SCALE') && x.parameters && x.parameters.parent === fid) || (x.op_type === 'GEOM_MIRROR' && (x.parameters.members || []).includes(fid)))) return refuse('rotated-wall', 'wall #' + fid + ' was rotated or mirrored: its normal is not its row\'s (not done here)');   // §3b.1: a mirror turns the normal too
   const L = P.axis.line, ux = L[1][0] - L[0][0], uy = L[1][1] - L[0][1], len = Math.hypot(ux, uy), dx = -uy / len * d, dy = ux / len * d;
-  console.log('§OFFSET commit fid=' + fid + ' d=' + d + ' along normal=(' + (-uy / len).toFixed(6) + ',' + (ux / len).toFixed(6) + ') → move dx=' + dx.toFixed(6) + ' dy=' + dy.toFixed(6));
+  console.log(TG + ' commit fid=' + fid + ' d=' + d + ' along normal=(' + (-uy / len).toFixed(6) + ',' + (ux / len).toFixed(6) + ') → ' + (copy ? 'paste' : 'move') + ' dx=' + dx.toFixed(6) + ' dy=' + dy.toFixed(6));
+  if (copy) { const r = await window.Bonsai.clipboard.pasteFids([fid], [+dx.toFixed(9), +dy.toFixed(9), 0]); if (!r || !r.ok) return refuse('copy-refused', (r && r.why) || 'the copy was refused'); return Object.assign({ ok: true, dx, dy }, r); }
   await commitMove(dx, dy, 0);
   return { ok: true, dx, dy };
 }
@@ -3079,8 +3084,13 @@ window.Bonsai.clipboard = {
   async paste(shift) {
     if (!_clip || !window.Clipboard) { setStat('paste: nothing copied'); return { ok: false, why: 'nothing copied' }; }
     if (!shift) return { ok: false, why: 'no shift: Ctrl+V places with the pointer (place())' };
+    return this.pasteFids(_clip.fids, shift);
+  },
+  // the ONE paste: these elements (+ what they host) copied by `shift` as one gesture — Ctrl+V's placement and §3b.3 offset-as-copy (oc=) both call it
+  async pasteFids(fids, shift) {
+    if (!window.Clipboard) return { ok: false, why: 'clipboard.js not loaded' };
     const before = _gateBoxes();
-    const firstId = await _nextOpId(), B = window.Clipboard.build(_clip.fids, shift, _activeOps(), firstId, _copyCascade(), { nonce: 'p' + firstId, links: true });
+    const firstId = await _nextOpId(), B = window.Clipboard.build(fids, shift, _activeOps(), firstId, _copyCascade(), { nonce: 'p' + firstId, links: true });
     if (!B.ok) { console.log('§CLIPBOARD paste refused: ' + B.why); setStat('paste refused: ' + B.why); return B; }
     setStat('pasting ' + B.items.length + '…');
     const r = await window.Bonsai.oplog.commitGesture(B.ops), pub = await _publishCopies(Object.assign({ firstId }, B), r);
