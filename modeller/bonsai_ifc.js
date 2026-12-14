@@ -114,11 +114,12 @@
       // §TYPE (SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT T4): a typed element is written from the same effective parameters (its type's values),
       // and its type leaves as one IfcWallType (+ layer set) per USED type, related to its instances by one IfcRelDefinesByType (written after the products)
       let _types = null;
-      if (ops.some(o => o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE' || o.op_type === 'GEOM_LEVEL_SET')) {   // §LEVEL: a wall up to a level is written at its effective height
+      if (ops.some(o => o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE' || o.op_type === 'GEOM_LEVEL_SET' || window.Bonsai._isSplit(o))) {   // §LEVEL: a wall up to a level is written at its effective height · §3b.2: a split wall at its effective end
         const DP = await window.Bonsai.paramLib(), n0 = ops.length, all = ops, I = DP.index(all);
         if (I.typed) _types = { DP, ops: all, I };
         ops = DP.resolveAll(ops); console.log(TAG + ' §PARAM export rows=' + (n0 - ops.length) + ' (written from the effective parameters; type rows ' + I.typeRows + ', typed elements ' + I.typed + ')');
       }
+      ops = window.Bonsai.splitReorder(ops);   // §3b.2 SPLIT (SPEC_LEVELS_JOINS.md §3b.2): a hole a split moved is written on its new piece, after it (the worker's own order)
       // §WALL-XF (prompts/SPEC_DESIGNER_PARITY.md §1 IFC export, X0): the placement the fold applied to each worker solid (moves / rotations after
       // its row) and each cut's host placement at the cut, read from the worker's own fold (Bonsai.queryFeatures) — never re-derived here.
       // A solid with no entry was never moved: it is written exactly as before. A query that fails is logged and the rows are written raw (as before).

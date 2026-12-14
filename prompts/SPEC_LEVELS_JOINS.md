@@ -383,6 +383,45 @@ two clicks:
 - **M7** export: IfcOpenShell reads each mirrored wall / slab / roof at its on-screen volume and world box (≤1e-4), 0 statements on them.
 - **M8** refused, 0 rows: nothing selected; an opened Duplex wall (`not-drawn`); two clicks on one point (`line-too-short`).
 
+### §3b.2 SPLIT — a drawn wall into two at a picked point (spec 2026-12-14, before the build)
+**Issue (measured, §3 step 0 "Not built"):** no control splits a drawn wall; to break a wall the user deletes it and draws two again, losing its
+doors and its joins.
+**User-visible.** Select ONE straight drawn wall, **Shift+S**, click the point on it (projected onto the wall's axis; Escape cancels). The wall
+becomes two walls meeting at that point, both of the same type, level and height. A door stays with the piece that holds its centre. ONE row, one
+Ctrl+Z.
+**Op design — the ONE row is the second piece's own creating row: `GEOM_WALL {…the wall's row values, axis: [P, B], split: {of, s, cuts,
+riders}}`.** It is a drawn wall like any other for every reader (selection, schedule, copy, export, joins). What it does to the wall it was split
+from is DERIVED by the one owner of effective parameters (`designer_param.js` effectiveOf): the wall `of` ends at `s` along its own row axis (its
+stored chain mitre at that end moves to the new piece; the cut end is a butt). The new row is written in world coordinates at the split's place in
+the log (the wall's translations before it folded in, its level kept, its base z as it stands, its instance overrides copied as row values), so
+nothing before it applies to it twice.
+- **Doors and holes:** `split.cuts` = the wall's holes whose centre lies in the new piece, `split.riders` = the doors / windows filling them (the
+  ONE relation index). At the fold those cuts are cut from the new piece instead (placed right after its row: the worker batch and the IFC writer
+  read the same re-parenting, `Bonsai.splitParents(ops)`), and the riders are re-hosted by the row (read as link rows by `SdgCascade.linkRows`:
+  `_rideExpand` and `Bonsai.relations` apply them in op order) — so moving the new piece carries its door. A hole the split point passes through
+  is refused (`through-opening`): a door is never cut in two.
+- **Joins re-derive** ("as drawn", op order): the shortened wall keeps what joins its start; the new piece, drawn last, joins what met the old end
+  (L) and takes the T of a wall whose end lies in its band; the two pieces are collinear: a butt.
+**Refusals** (`§SPLIT-REFUSE reason=… (nothing committed)`): `not-one-wall` (no selection / more than one / not a drawn wall: a mesh of the opened
+model is not split); `not-a-straight-wall` (arc); `transformed-wall` (rotated, mirrored or grid-moved: its row frame is not the world's, not done
+here); `at-end` (a piece shorter than 1 cm); `through-opening` (the point inside a hole's extent along the wall).
+**Not in this step (said):** split of slabs / roofs; split by a line through several walls; a split that leaves a gap (Revit "Split with gap").
+**Witness W-SPLIT** (`modeller/tests/witness_split.js` + `mirror_ifc.py`; issue: *"a drawn wall cannot be split: it is deleted and drawn again,
+losing its doors and joins"*), Duplex opened, a wall W of a NEW type (3 layers) on the default level, a wall C drawn on W's end corner (an L of two
+gestures), two Duplex doors copied into W (one each side of the middle), Shift+S + a click at W's middle:
+- **S1** ONE row: GEOM_WALL with `split.of = W`, the same `typeRef`, `level`, `base`; `split.riders` = the second door. RED on main: Shift+S arms
+  scale, no row.
+- **S2** the pieces: W ends at P, the new piece spans P → B (AABBs ≤1e-5); vol(W') + vol(N) = vol(W before) (≤1e-6 rel) and Σ = union over
+  {W', N, C} (no overlap) and the union = the union before (no gap at the split or at the corner).
+- **S3** the doors: the second door's hole is open in N (a ray through it misses N) and its host is N (`Bonsai.relations.hostOf`); moving N 1 m
+  (the Move commit) carries the second door (Δ = 1) and the first door stays; moving W' carries the first door.
+- **S4** the type follows: an Edit type `layer1=…` → both pieces take the new thickness; Ctrl+Z → back.
+- **S5** one Ctrl+Z after the split → every fid identical to before; Ctrl+Y → identical to after.
+- **S6** incremental = cold full replay after the split (per fid).
+- **S7** export: IfcOpenShell reads W', N and C at their on-screen volumes and boxes (≤1e-4), 0 statements on them.
+- **S8** refused, 0 rows: a click inside the first door's hole (`through-opening`); nothing selected (`not-one-wall`); an opened Duplex wall
+  (`not-one-wall`).
+
 ## §4 Order
 | step | section | depends on |
 |---|---|---|

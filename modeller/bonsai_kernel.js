@@ -78,7 +78,7 @@
       const lib = (have, src, name) => have ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL(src, _self).href;
         s.onload = () => res(); s.onerror = () => rej(new Error('load failed ' + name)); document.head.appendChild(s); });
       const ff = lib(window.BomStrategies, '../viewer/bom_engine/bom_strategies.js?v=b50e5862', 'bom_strategies.js').then(() => lib(window.FamilyFlex, 'family_flex.js?v=475a0c7b', 'family_flex.js'));
-      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=8577217d', _self).href;
+      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=4b23c0a7', _self).href;
         s.onload = () => res(window.DesignerParam);
         s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); }))
         .catch(e => { this._dpP = null; throw e; });
@@ -86,7 +86,25 @@
     },
     // §TYPE (SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT): type rows (GEOM_TYPE / _OVERRIDE / GEOM_RETYPE) resolve through the same owner
     // §LEVEL (SPEC_LEVELS_JOINS.md §1.3): a level edit can change a top-bound wall's height — an effective parameter, designer_param.js owns it
-    _needsParams(ops) { return !window.DesignerParam && (ops || []).some(o => o && (o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE' || o.op_type === 'GEOM_LEVEL_SET')); },
+    _needsParams(ops) { return !window.DesignerParam && (ops || []).some(o => o && (o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE' || o.op_type === 'GEOM_LEVEL_SET' || this._isSplit(o))); },
+    // §3b.2 SPLIT (prompts/SPEC_LEVELS_JOINS.md §3b.2 — Witness: W-SPLIT): a wall row that is the second piece of a split (its wall's end is an effective parameter)
+    _isSplit(o) { if (!o || o.op_type !== 'GEOM_WALL') return false; const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {}); return !!(P.split && P.split.of != null); },
+    // §3b.2: the holes a split moved to its new piece are cut from that piece, right after its row (it does not exist before) — the ONE re-parenting
+    // the worker batch and the IFC writer read. Returns ops unchanged when the log holds no split with cuts.
+    splitReorder(ops) {
+      const moved = new Map(), par = (o) => (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {}));
+      for (const o of ops) { if (!this._isSplit(o)) continue; for (const c of (par(o).split.cuts || [])) moved.set(String(c), o.id); }
+      if (!moved.size) return ops;
+      const cuts = new Map(), out = [];
+      for (const o of ops) if (o.op_type === 'GEOM_CUT' && moved.has(String(o.id))) cuts.set(String(o.id), o);
+      for (const o of ops) {
+        if (o.op_type === 'GEOM_CUT' && moved.has(String(o.id))) continue;
+        out.push(o);
+        if (!this._isSplit(o)) continue;
+        for (const c of (par(o).split.cuts || [])) { const k = cuts.get(String(c)); if (!k) continue; const P = Object.assign({}, par(k), { parent: o.id }); out.push(Object.assign({}, k, { parent: o.id, parameters: P, splitOf: par(o).split.of })); }
+      }
+      return out;
+    },
     // the first-use loads a fold / query needs before it builds the worker batch (wall / slab / roof footprints, effective parameters)
     async _needLibs(ops) { if (this._needsParams(ops)) await this.paramLib(); if (this._needsWallGeom(ops)) await this.wallGeom(); await this._needCatalogMeshes(ops); },
     // §9 NO LOD-200 BOX (prompts/SPEC_PALETTE_LIBRARY.md §9 — Witness: W-INSERT-NO-BOX): a catalog insert draws its real mesh at once, so the catalog's mesh
@@ -124,7 +142,7 @@
       const ex = this._rideExpand(ops), DP = window.DesignerParam, pi = DP ? DP.index(ops) : null, walls = new Map(), skip = new Set(), corners = [];
       ex.forEach((o, i) => {
         if (o.op_type === 'GEOM_JOIN') { const P = par(o); corners.push({ at: i, a: P.a, b: P.b }); return; }   // §3 Trim/Extend to corner (SPEC_LEVELS_JOINS.md §3)
-        if (o.op_type === 'GEOM_WALL') { walls.set(String(o.id), { id: o.id, at: i, P: pi && (pi.size || pi.typed || pi.topBound) ? DP.resolve(o, ops).parameters : par(o), moves: [] }); return; }
+        if (o.op_type === 'GEOM_WALL') { walls.set(String(o.id), { id: o.id, at: i, P: pi && (pi.size || pi.typed || pi.topBound || pi.splits) ? DP.resolve(o, ops).parameters : par(o), moves: [] }); return; }
         const P = par(o);
         if (o.op_type === 'GEOM_MOVE') { const w = walls.get(String(P.parent)); if (w) w.moves.push({ at: i, dx: +P.dx || 0, dy: +P.dy || 0, dz: +P.dz || 0 }); }
         else if (o.op_type === 'GEOM_MIRROR') { const M = this._mirrorOf(P); if (M) (P.members || []).forEach(f => { const w = walls.get(String(f)); if (w) w.moves.push({ at: i, mirror: M }); }); }   // §3b.1 MIRROR: a reflection in op order (deriveJoins composes it)
@@ -499,8 +517,8 @@
         const links = new Map(); let here = idx, dirty = false;
         for (const o of ops) {
           out.push(o);
-          const L = SC && SC.linkRow ? SC.linkRow(o) : null;
-          if (L) { links.set(L.child, L); dirty = true; continue; }
+          const Ls = SC && SC.linkRows ? SC.linkRows(o) : (SC && SC.linkRow && SC.linkRow(o) ? [SC.linkRow(o)] : null);   // §3b.2: a split's re-hosted riders are links too
+          if (Ls) { Ls.forEach(L => links.set(L.child, L)); dirty = true; if (o.op_type === 'GEOM_LINK' || o.op_type === 'GEOM_UNLINK') continue; }
           if (o.op_type === 'GEOM_LEVEL_SET') {
             const mv = TL.moveAt.get(String(o.id)); if (!mv) continue;
             lrows++;
@@ -536,8 +554,8 @@
       // §LEVEL: level rows are definitions too (they draw nothing; their edits reached the batch as virtual moves above)
       const TY = { GEOM_PARAM: 1, GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1, GEOM_LEVEL: 1, GEOM_LEVEL_SET: 1, GEOM_JOIN: 1 };   // §3: a corner row is a relation (its walls go with their caps)
       const WJ = this.wallJoins(ops);   // §WALL-JOINS: a wall whose derived join differs from its stored one goes with it (P._jc, keyed)
-      return this._rideExpand(ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && !TY[o.op_type])
-        .map(o => { let r = pi && (pi.size || pi.typed || pi.topBound) ? DP.resolve(o, ops) : o; if (WJ && o.op_type === 'GEOM_WALL' && o.rideOf == null && WJ.byId[String(o.id)]) r = this._withJoin(r, WJ.byId[String(o.id)]); return this._resolveWall(r); });
+      return this.splitReorder(this._rideExpand(ops)).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && !TY[o.op_type])
+        .map(o => { let r = pi && (pi.size || pi.typed || pi.topBound || pi.splits) ? DP.resolve(o, ops) : o; if (WJ && o.op_type === 'GEOM_WALL' && o.rideOf == null && WJ.byId[String(o.id)]) r = this._withJoin(r, WJ.byId[String(o.id)]); return this._resolveWall(r); });
     },
 
     // §FOLD-INCR: the net per-feature transforms of a chain — ONE definition shared by the full and the incremental fold.

@@ -80,7 +80,7 @@
   var _memo = { ops: null, idx: null };
   function index(ops) {
     if (_memo.ops === ops && _memo.idx) return _memo.idx;
-    var by = new Map(), byId = new Map(), defs = new Map(), tov = new Map(), of = new Map(), rows = 0, typeRows = 0, topBound = 0, topIds = new Set();
+    var by = new Map(), byId = new Map(), defs = new Map(), tov = new Map(), of = new Map(), rows = 0, typeRows = 0, topBound = 0, topIds = new Set(), splitOf = new Map(), splits = 0;
     for (var i = 0; i < ops.length; i++) {
       var o = ops[i]; if (!o) continue;
       byId.set(String(o.id), o);
@@ -95,10 +95,12 @@
       if (t === 'GEOM_RETYPE') { var R = par(o); typeRows++; if (R.parent != null && byId.has(String(R.parent))) { if (R.typeRef == null) of.delete(String(R.parent)); else of.set(String(R.parent), String(R.typeRef)); } continue; }
       var C = o.parameters; if (C && typeof C === 'object' && C.typeRef != null) of.set(String(o.id), String(C.typeRef));
       if (t === 'GEOM_WALL' && C && typeof C === 'object' && C.top && C.top.level != null) { topBound++; topIds.add(String(o.id)); }   // §LEVEL: a wall whose top is up to a level
+      // §3b.2 SPLIT (SPEC_LEVELS_JOINS.md §3b.2 — Witness: W-SPLIT): a wall row with split.of is the second piece of that wall: the wall ends at split.s
+      if (t === 'GEOM_WALL' && C && typeof C === 'object' && C.split && C.split.of != null && isFinite(+C.split.s)) { splits++; var sk = String(C.split.of), sl = splitOf.get(sk); if (!sl) splitOf.set(sk, sl = []); sl.push({ id: o.id, s: +C.split.s }); }
     }
     var inst = new Map(), typed = 0;
     of.forEach(function (key, fid) { var l = inst.get(key); if (!l) inst.set(key, l = []); l.push(fid); if (defs.has(key)) typed++; });
-    var idx = { by: by, byId: byId, rows: rows, size: by.size, defs: defs, tov: tov, of: of, inst: inst, typed: typed, typeRows: typeRows, topBound: topBound, topIds: topIds };
+    var idx = { by: by, byId: byId, rows: rows, size: by.size, defs: defs, tov: tov, of: of, inst: inst, typed: typed, typeRows: typeRows, topBound: topBound, topIds: topIds, splitOf: splitOf, splits: splits };
     _memo = { ops: ops, idx: idx };
     return idx;
   }
@@ -212,6 +214,15 @@
         if (Math.abs(th - (+params.height)) > 1e-12) { params.height = th; diff.height = th; }
       }
     }
+    // §3b.2 SPLIT: a wall split later ends at the nearest split point along its own row axis (each split was inside the wall as it then stood); its
+    // stored chain mitre at that end went to the new piece (the cut end is a butt)
+    if (o.op_type === 'GEOM_WALL' && I.splitOf && I.splitOf.has(String(o.id)) && params.axis && params.axis.line) {
+      var sp = I.splitOf.get(String(o.id)).reduce(function (a, b) { return b.s < a.s ? b : a; }), Lw = params.axis.line, ux = Lw[1][0] - Lw[0][0], uy = Lw[1][1] - Lw[0][1], lw = Math.hypot(ux, uy);
+      if (lw > 0 && sp.s > 0 && sp.s < lw) {
+        params.axis = { line: [[Lw[0][0], Lw[0][1]], [Lw[0][0] + ux / lw * sp.s, Lw[0][1] + uy / lw * sp.s]] }; diff.axis = params.axis; src.axis = { source: 'split', id: sp.id };
+        if (params.join && params.join.end) { params.join = Object.assign({}, params.join); delete params.join.end; diff.join = params.join; }
+      }
+    }
     // the digest: everything that differs from the row (inherited + overridden), sorted — the worker key's ':p' suffix
     // W-TYPE-EDIT RED control only (window.__typeKeyDrop): the type's part is left out of the digest → a type edit keeps a stale cache key
     var dropT = typeof window !== 'undefined' && window.__typeKeyDrop === true;
@@ -236,9 +247,9 @@
   }
 
   // ── the fold's view of a row: resolved parameters (+ _pk) for an edited or TYPED leaf, the thin axis for a through-host cut on such a wall ──
-  function shaped(I, fid) { var k = String(fid); return I.by.has(k) || (I.of.has(k) && I.defs.has(I.of.get(k))) || (I.topIds && I.topIds.has(k)); }
+  function shaped(I, fid) { var k = String(fid); return I.by.has(k) || (I.of.has(k) && I.defs.has(I.of.get(k))) || (I.topIds && I.topIds.has(k)) || (I.splitOf && I.splitOf.has(k)); }
   function resolve(o, ops) {
-    var I = index(ops); if ((!I.size && !I.typed && !I.topBound) || !o) return o;
+    var I = index(ops); if ((!I.size && !I.typed && !I.topBound && !I.splits) || !o) return o;
     if (o.op_type === 'GEOM_INSERT') {   // §FAMILY: the fold reads parameters.flex = {w, h} (bonsai_library.js foldInsert)
       var fam = (I.by.has(String(o.id)) || I.of.has(String(o.id))) ? familyOf(o.id, ops) : null, rl = (I.by.has(String(o.id)) || I.of.has(String(o.id))) ? ruleFor(o.id, ops) : null; if (!fam && !rl) return o;
       fam = fam || {};
@@ -276,8 +287,8 @@
   // every row the fold / writer sees: GEOM_PARAM and type rows dropped (folded INTO their leaf / definitions, never a solid), the rest resolved
   function resolveAll(ops) {
     var I = index(ops);
-    if (!I.rows && !I.typeRows && !I.topBound) return ops;
-    var out = []; for (var i = 0; i < ops.length; i++) { var o = ops[i]; if (o.op_type === 'GEOM_PARAM' || TYPE_OPS[o.op_type]) continue; out.push((I.size || I.typed || I.topBound) ? resolve(o, ops) : o); }
+    if (!I.rows && !I.typeRows && !I.topBound && !I.splits) return ops;
+    var out = []; for (var i = 0; i < ops.length; i++) { var o = ops[i]; if (o.op_type === 'GEOM_PARAM' || TYPE_OPS[o.op_type]) continue; out.push((I.size || I.typed || I.topBound || I.splits) ? resolve(o, ops) : o); }
     return out;
   }
   // §TYPE touch set (SPEC_INCREMENTAL_FOLD §3.1): the fids a type row re-derives. null = cannot read it (→ the full replay).

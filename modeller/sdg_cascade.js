@@ -123,10 +123,19 @@
     return o.op_type === 'GEOM_LINK' ? { child: P.child, host: P.host, kind: P.kind || null, via: P.via != null ? P.via : null, id: o.id }
       : { child: P.child, host: null, kind: null, via: null, id: o.id };
   }
+  // linkRows(o) → the links ONE row makes: a GEOM_LINK / GEOM_UNLINK row its one; §3b.2 SPLIT (prompts/SPEC_LEVELS_JOINS.md §3b.2): a wall row that
+  // is the second piece of a split re-hosts the doors / windows of the holes it took (split.riders, via = their cut) — the same link state, in op order
+  function linkRows(o) {
+    var L = linkRow(o); if (L) return [L];
+    if (!o || o.op_type !== 'GEOM_WALL') return null;
+    var P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || o.params || {}), S = P.split;
+    if (!S || !Array.isArray(S.riders) || !S.riders.length) return null;
+    return S.riders.map(function (r) { return { child: r.fid, host: o.id, kind: 'fills-opening', via: r.via != null ? r.via : null, id: o.id }; });
+  }
   // linksFrom(ops) → Map child → link state, the rows applied in op order (the latest row for a child wins; an UNLINK leaves host null)
   function linksFrom(ops) {
     var m = new Map();
-    for (var i = 0; i < (ops || []).length; i++) { var L = linkRow(ops[i]); if (L) m.set(L.child, L); }
+    for (var i = 0; i < (ops || []).length; i++) { var Ls = linkRows(ops[i]); if (Ls) Ls.forEach(function (L) { m.set(L.child, L); }); }
     return m;
   }
   // withLinks(ext, links) → the index with the link rows applied over the extracted one (§5.2: extracted first, link rows over it).
@@ -213,5 +222,5 @@
   }
 
   return { ridersFor: ridersFor, stretchRide: stretchRide, relationIndex: relationIndex, rideClosure: rideClosure,
-    LINK_KINDS: LINK_KINDS, linkRow: linkRow, linksFrom: linksFrom, withLinks: withLinks, linkRefusal: linkRefusal };
+    LINK_KINDS: LINK_KINDS, linkRow: linkRow, linkRows: linkRows, linksFrom: linksFrom, withLinks: withLinks, linkRefusal: linkRefusal };
 });
