@@ -443,6 +443,14 @@ function _cutMoveSuffixes(ops, drop) {
 // placement its parent had when the cut was made. A GRID SCALE is not rigid: the feature is marked nonRigid. The IFC writer reads this,
 // so an exported solid stands where the fold put it, never at its row's raw coordinates.
 function _xfOf(track, fid) { let x = track.xf.get(String(fid)); if (!x) { x = { c: 1, s: 0, tx: 0, ty: 0, tz: 0 }; track.xf.set(String(fid), x); } return x; }
+// §3b.1 MIRROR (prompts/SPEC_LEVELS_JOINS.md §3b.1): a reflection about the vertical plane through the plan line (p, unit u) — the placement becomes
+// world = Rot(c, s)·diag(1, m)·row + t with m = −1 (absent m = +1: every placement before this reads as it did). Reflection L = Rot(2θ)·diag(1, −1):
+// L·Rot(θ0)·diag(1, m) = Rot(2θ − θ0)·diag(1, −m); t' = p + L(t − p).
+function _xfMirror(track, fid, p, u) {
+  const x = _xfOf(track, fid), th = Math.atan2(u[1], u[0]), c2 = Math.cos(2 * th), s2 = Math.sin(2 * th), qx = x.tx - p[0], qy = x.ty - p[1];
+  const c = c2 * x.c + s2 * x.s, s = s2 * x.c - c2 * x.s;   // cos / sin of (2θ − θ0)
+  x.tx = p[0] + c2 * qx + s2 * qy; x.ty = p[1] + s2 * qx - c2 * qy; x.c = c; x.s = s; x.m = -(x.m || 1);
+}
 function _xfMove(track, fid, dx, dy, dz) { const x = _xfOf(track, fid); x.tx += dx || 0; x.ty += dy || 0; x.tz += dz || 0; }
 function _xfRot(track, fid, cx, cy, rad) {
   const x = _xfOf(track, fid), C = Math.cos(rad), S = Math.sin(rad);
@@ -790,6 +798,20 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
         _stats.rebuilt++;
         const out = kernel.translate(pe.shape, dx, dy, dz);   // SAME primitive as GEOM_MOVE / GRID_MOVE TRANSLATE
         shapeCache.set(ckey, out); solids.set(m.featureId, { shape: out, hash: ckey });
+      }
+    } else if (op.op_type === 'GEOM_MIRROR') {         // §3b.1 MIRROR (prompts/SPEC_LEVELS_JOINS.md §3b.1 — Witness: W-MIRROR): one row reflects N drawn solids
+      // about the vertical plane through its plan line, IN OP ORDER (the GEOM_ROOM_MOVE shape: cache per (row, member)); a hole cut before is part
+      // of the solid, so it is reflected with it. TOLERANT like GEOM_MOVE: a member not in this worker's solids map is a no-op here (its riders —
+      // hosted doors, meshes — are moved host-side by the rigid motion the row carries, bonsai_kernel.js _netMaps).
+      const L = P.line, ux = L[1][0] - L[0][0], uy = L[1][1] - L[0][1], ul = Math.hypot(ux, uy);
+      for (const f of (P.members || [])) {
+        const pe = solids.get(f); if (!pe || !(ul > 1e-9)) continue;
+        if (track) _xfMirror(track, f, L[0], [ux / ul, uy / ul]);
+        const ckey = key0 + sufOf(f) + ':' + f;
+        if (shapeCache.has(ckey)) { _stats.hits++; solids.set(f, { shape: shapeCache.get(ckey), hash: ckey }); continue; }
+        _stats.rebuilt++;
+        const out = kernel.mirror(pe.shape, { x: L[0][0], y: L[0][1], z: 0 }, { x: -uy / ul, y: ux / ul, z: 0 });
+        shapeCache.set(ckey, out); solids.set(f, { shape: out, hash: ckey });   // parent cached → NOT released
       }
     } else if (op.op_type === 'GEOM_ARRAY') {          // N real independent solids from ONE signed op (W-BONSAI-ARRAY).
       // Unlike GEOM_CUT/FILLET/MOVE/ROTATE (which mutate the parent's SINGLE solid in place), an array REPLACES

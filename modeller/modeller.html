@@ -235,7 +235,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=4ab16113" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=45d72d5c" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=bd343c83" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -271,13 +271,13 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=6cd56540" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=2ca05c7b" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="props_panel.js?v=727cd348" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=7f289538" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=e02545b1" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=b5529eeb" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="../common/bcf_write.js?v=413ca62b" onerror="console.warn('§BCF LOAD_FAIL bcf_write.js')"></script>
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
@@ -1549,6 +1549,75 @@ async function cornerJoin() {
   return { ok: true, row: r.id };
 }
 window.__cornerJoin = cornerJoin;
+// §3b.1 MIRROR (prompts/SPEC_LEVELS_JOINS.md §3b.1 — Witness: W-MIRROR): Shift+M with drawn walls / slabs / roofs selected, then two clicks on the work
+// plane = the mirror line → ONE GEOM_MIRROR row: the worker reflects each member's solid (its holes with it); its hosted doors / windows (the ONE relation
+// index's ride closure) take the rigid motion that puts them into the mirrored hole with their swing side kept (a mesh is never reflected). One Ctrl+Z.
+var _mirror = null;   // var: read by inSelectCtx / modeCursor, which may run before this line on a slow boot (no TDZ)
+const _DRAWN_T = { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1 };
+function _mirrorRefuse(reason, why, ids) { console.log('§MIRROR-REFUSE reason=' + reason + ' ids=' + (ids || []).join(',') + ' — ' + why + ' (nothing committed)'); setStat('mirror refused: ' + why); toast('⛔ ' + why, 'error'); _mirror = null; applyModeCursor(); return { ok: false, reason }; }
+function mirrorArm() {
+  const ids = Array.from(selectedIds), ops = window.Bonsai.oplog._geomOps(), byId = new Map(ops.map(o => [o.id, o]));
+  if (!ids.length) return _mirrorRefuse('nothing-selected', 'select the drawn walls, floors or roofs to mirror, then Shift+M', ids);
+  const bad = ids.filter(f => !(byId.get(f) && _DRAWN_T[byId.get(f).op_type]));
+  if (bad.length) return _mirrorRefuse('not-drawn', '#' + bad[0] + ' is not a drawn wall, slab or roof (a mesh of the opened model is never mirrored)', ids);
+  if (window.DesignerWall && window.DesignerWall.active) window.DesignerWall.toggle(false);   // its clicks would take the line's points
+  _mirror = { ids, pts: [] }; applyModeCursor();
+  console.log('§MIRROR armed ids=' + ids.join(',') + ' — click two points of the mirror line (Escape cancels)');
+  setStat('mirror ' + ids.length + ' element(s): click two points of the mirror line (Escape cancels)');
+  return { ok: true };
+}
+function _mirrorGround(cx, cy) {
+  const W = window.DesignerWall; if (W && W.ctx && W._ground) return W._ground(cx, cy);   // the Wall tool's plane (the active level) and snap
+  const r = canvas.getBoundingClientRect(), rc = new THREE.Raycaster(), hit = new THREE.Vector3();
+  rc.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
+  if (!rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit)) return null;
+  const G = window.Bonsai && window.Bonsai.grid, sn = G && G.snap ? G.snap(hit.x, hit.y) : { x: hit.x, y: hit.y }; return [sn.x, sn.y];
+}
+// the rigid motion of a hosted mesh: Q = R∘S (R the reflection about the line, S the reflection across its wall through its own centre c, the point
+// foldInsert yaws about) — drot = 2θ − 2ψ + 180°, (dx, dy) = R(c) − c
+function _mirrorRider(fid, hostFid, L, ops, net) {
+  const o = ops.find(x => x.id === fid), P = o && o.parameters, m = window.Bonsai.meshFor(fid), hm = window.Bonsai.meshFor(hostFid);
+  if (!o || o.op_type !== 'GEOM_INSERT' || !P || !P.placement || !m || !hm) return { error: 'rider-not-insert', why: 'hosted #' + fid + ' is not a placed part' };
+  if (P.placement.rotX || P.placement.rotY) return { error: 'rider-tilted', why: 'hosted #' + fid + ' is placed with a tilt: its yaw cannot carry it' };
+  const rot = ((P.placement.rot || 0) + ((net.get(fid) || {}).drot || 0)) * Math.PI / 180, c0 = Math.cos(rot), s0 = Math.sin(rot);
+  const pos = m.geometry.attributes.position; m.updateMatrixWorld(true); const v = new THREE.Vector3(); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); const lx = c0 * v.x + s0 * v.y, ly = -s0 * v.x + c0 * v.y; if (lx < x0) x0 = lx; if (lx > x1) x1 = lx; if (ly < y0) y0 = ly; if (ly > y1) y1 = ly; }
+  const lcx = (x0 + x1) / 2, lcy = (y0 + y1) / 2, wc = [c0 * lcx - s0 * lcy, s0 * lcx + c0 * lcy];
+  const hp = hm.geometry.attributes.position, hv = []; hm.updateMatrixWorld(true); for (let i = 0; i < hp.count; i++) { v.fromBufferAttribute(hp, i).applyMatrix4(hm.matrixWorld); hv.push([v.x, v.y]); }
+  const H = window.WallGeom.planHull(hv); let best = null; for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!best || l > best.l) best = { l, a, b }; }
+  const psi = Math.atan2(best.b[1] - best.a[1], best.b[0] - best.a[0]), th = Math.atan2(L[1][1] - L[0][1], L[1][0] - L[0][0]);
+  const ux = Math.cos(th), uy = Math.sin(th), k = (wc[0] - L[0][0]) * ux + (wc[1] - L[0][1]) * uy, Rc = [2 * (L[0][0] + k * ux) - wc[0], 2 * (L[0][1] + k * uy) - wc[1]];
+  let drot = ((2 * th - 2 * psi) * 180 / Math.PI + 180) % 360; if (drot > 180) drot -= 360; if (drot <= -180) drot += 360;
+  return { fid, host: hostFid, dx: Rc[0] - wc[0], dy: Rc[1] - wc[1], drot: Math.abs(drot) < 1e-9 ? 0 : drot };
+}
+async function commitMirror(ids, L) {
+  const O = window.Bonsai.oplog, ops = O._geomOps(), byId = new Map(ops.map(o => [o.id, o]));
+  if (!ids || !ids.length) return _mirrorRefuse('nothing-selected', 'select the drawn walls, floors or roofs to mirror, then Shift+M', ids);
+  const bad = ids.filter(f => !(byId.get(f) && _DRAWN_T[byId.get(f).op_type]));
+  if (bad.length) return _mirrorRefuse('not-drawn', '#' + bad[0] + ' is not a drawn wall, slab or roof (a mesh of the opened model is never mirrored)', ids);
+  if (!L || Math.hypot(L[1][0] - L[0][0], L[1][1] - L[0][1]) < 1e-3) return _mirrorRefuse('line-too-short', 'the two points of the mirror line are closer than 1 mm', ids);
+  await window.Bonsai.wallGeom(); if (window.Bonsai._needLibs) await window.Bonsai._needLibs(ops);
+  const members = ids.slice(), riders = [], R = window.Bonsai.relations, net = window.Bonsai._netMaps(ops).moveBy;
+  for (const h of ids) for (const f of (R && R.rideClosure ? R.rideClosure(h) : [])) {
+    const fo = byId.get(f); if (!fo || members.includes(f) || riders.some(r => r.fid === f)) continue;
+    if (_DRAWN_T[fo.op_type]) { members.push(f); continue; }
+    const r = _mirrorRider(f, h, L, ops, net); if (r.error) return _mirrorRefuse(r.error, r.why, ids);
+    riders.push(r);
+  }
+  const t0 = performance.now(), row = await O.commit({ op_type: 'GEOM_MIRROR', parameters: { line: [[+L[0][0], +L[0][1]], [+L[1][0], +L[1][1]]], members, riders } });
+  console.log('§MIRROR commit row=' + row.id + ' members=' + members.join(',') + ' riders=' + JSON.stringify(riders.map(r => [r.fid, +r.dx.toFixed(6), +r.dy.toFixed(6), +r.drot.toFixed(6)])) + ' line=' + JSON.stringify(L) + ' ms=' + Math.round(performance.now() - t0) + ' verify=' + row.verify);
+  syncHistory(); audioCue('commit'); setStat('mirrored ' + members.length + ' element(s)' + (riders.length ? ' and ' + riders.length + ' hosted part(s)' : '') + ' (Ctrl+Z undoes it)');
+  return { ok: true, row: row.id };
+}
+window.__commitMirror = commitMirror;
+canvas.addEventListener('pointerdown', (e) => {
+  if (!_mirror || e.button !== 0) return; e.stopImmediatePropagation(); e.preventDefault();
+  const p = _mirrorGround(e.clientX, e.clientY); if (!p) { setStat('mirror: click on the work plane'); return; }
+  _mirror.pts.push(p); console.log('§MIRROR point ' + _mirror.pts.length + ' at ' + p[0].toFixed(4) + ',' + p[1].toFixed(4));
+  if (_mirror.pts.length < 2) { setStat('mirror: click the second point of the line'); return; }
+  const M = _mirror; _mirror = null; applyModeCursor(); commitMirror(M.ids, M.pts).catch(err => { setStat('FAIL ' + (err && err.message || err)); console.warn('§MIRROR fail ' + (err && err.message || err)); });
+}, true);
+window.addEventListener('keydown', (e) => { if (_mirror && e.key === 'Escape') { _mirror = null; applyModeCursor(); console.log('§MIRROR cancelled (nothing committed)'); setStat('mirror cancelled'); } }, true);
 function highlight(mesh) { setSelectionIds(mesh ? [mesh.userData.featureId] : [], mesh ? mesh.userData.featureId : null); }   // REPLACE-select (single)
 function toggleSelect(mesh) {                             // shift-click: add/remove the hit object
   const fid = mesh.userData.featureId; const ids = new Set(selectedIds);
@@ -1875,7 +1944,7 @@ window.Bonsai.selectByGuid = (guid) => {
   if (fid != null && !anchor) { const sel = window.Bonsai.select(fid); if (window.Bonsai.frameFeature) window.Bonsai.frameFeature(fid); window.__lastGuidSelect = { guid, fid, sel, via: 'feature' }; return true; }
   const ok = !!window.Bonsai.frameElementByGuid(guid); window.__lastGuidSelect = { guid, fid: null, via: ok ? 'frame' : 'none' }; return ok;
 };
-function inSelectCtx() { return !(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting || insOpening || (window.DesignerWall && window.DesignerWall.active) || (window.DesignerPalette && window.DesignerPalette.placing)); }
+function inSelectCtx() { return !(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting || insOpening || _mirror || (window.DesignerWall && window.DesignerWall.active) || (window.DesignerPalette && window.DesignerPalette.placing)); }
 // §Q2 (RESUME_MODELLER_POLISH2.md — Witness: W-E2E-INSTPICK): walked fixtures live as InstancedMesh buckets
 // under dwRoot (NOT direct children of g), so the old non-recursive intersect never even raycast them — a
 // canvas click on a walked fixture was a silent miss, instanceId or not. Include the buckets; THREE populates
@@ -1979,7 +2048,7 @@ canvas.addEventListener('pointerdown', (e) => {           // bare (no-shift) pic
 // object still shows 'pointer'. One mode is active at a time, but the order is defensive. Pure CSS cursor, no deps.
 function modeCursor() {
   if (inserting || pasting || insOpening || (window.DesignerPalette && window.DesignerPalette.placing)) return 'copy';   // … / a palette door into a wall   // dropping a new component / a pasted copy / a door copy into a wall
-  if (sketching || routing || (window.DesignerWall && window.DesignerWall.active)) return 'crosshair'; // drawing sketch points / a route / walls
+  if (sketching || routing || _mirror || (window.DesignerWall && window.DesignerWall.active)) return 'crosshair'; // drawing sketch points / a route / walls / §3b.1 the mirror line
   if (edgePicking) return 'crosshair';          // picking edges to fillet
   if (gridMoving) return 'grab';                // grabbing a gridline to drag
   if (roomMoving) return 'grab';                // room armed via the Outliner — drag anywhere on canvas
@@ -4151,7 +4220,9 @@ window.addEventListener('keydown', (e) => {
 // M toggles Move mode on the selection (skip when another mode is active or typing).
 window.addEventListener('keydown', (e) => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
-  if ((e.key === 'm' || e.key === 'M') && !sketching && !routing && !edgePicking && !gridMoving && !inserting) {
+  // §3b.1 (SPEC_LEVELS_JOINS.md): Shift+M = Mirror the selected drawn elements about a picked line (Move's sibling); plain M stays Move
+  if ((e.key === 'm' || e.key === 'M') && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !sketching && !routing && !edgePicking && !gridMoving && !inserting && !moving) { e.preventDefault(); mirrorArm(); return; }
+  if ((e.key === 'm' || e.key === 'M') && !e.shiftKey && !sketching && !routing && !edgePicking && !gridMoving && !inserting) {
     if (selectedId != null || moving) { e.preventDefault(); bMove.onclick(); }
   }
   // §3 (SPEC_LEVELS_JOINS.md): J = Trim / Extend the two selected drawn walls to a corner

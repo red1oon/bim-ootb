@@ -339,6 +339,50 @@ Terminal 65/0 · W-LINK-RIDE 7/1 (L2, pre-existing) · W-LINK-ROWS 13/0 · W-DEL
 W-CLIPBOARD 6/0 · W-BOOT-WEIGHT 24/0 · W-DESIGNER-CHAIN 21/0 · 27/0 · 13/0 · W-WALL-JOINS 19/0 · W-LEVELS 35/0 · W-EDIT-TOOLS-CENSUS 2/0.
 **Not built (said):** mirror, split, offset as a copy, offset of slabs / roofs, trim/extend of a wall to a T (J makes an L).
 
+### §3b.1 MIRROR — drawn walls, slabs and roofs about a picked line (spec 2026-12-14, before the build; owner 2026-12-14: "pursue more easy targets")
+**Issue (measured, §3 step 0 table + RESULT "Not built"):** no control mirrors a drawn element; a design that is symmetric must be drawn twice.
+**User-visible.** Select drawn walls / floors / ceilings / roofs (click, shift-click), **Shift+M**, click two points of the mirror line on the work
+plane (the Wall tool's own snap: wall corners, faces, the grid; Escape cancels). The elements are mirrored in place (Revit's Mirror with "Copy" off;
+a copy is Ctrl+C / Ctrl+V first). ONE signed row, one Ctrl+Z.
+**Op design — `GEOM_MIRROR {line: [[x0,y0],[x1,y1]], members: [fid…], riders: [{fid, host, dx, dy, drot}]}`, one row, the GEOM_ROOM_MOVE shape
+(one row naming N members, folded per member):**
+- **Members** (walls, slabs, roofs, the drawn rows the user selected): the worker reflects each member's solid IN OP ORDER about the vertical plane
+  through the line (`kernel.mirror`, OCCT `gp_Trsf` mirror) — the GEOM_MOVE / GEOM_ROTATE pattern (a solid op on the parent, cached per (row,
+  member)). Its holes are part of its solid, so they are mirrored with it; its layers are mirrored (a true mirror image: the exterior layer stays on
+  the reflected exterior side).
+- **Riders** (the doors / windows hosted by a member: the ONE relation index, `Bonsai.relations` ride closure, the same set a derived move carries)
+  are meshes and are never reflected (an IFC door keeps its handedness): each gets the rigid motion that puts it into the mirrored hole with its
+  SWING SIDE kept — the reflection R composed with the reflection S across its wall through its own centre (`Q = R∘S`, a rotation): `drot =
+  2θ − 2ψ + 180°` (θ the line's angle, ψ its host wall's) and `(dx, dy) = R(c) − c` (c = its centre, the point foldInsert yaws about). Resolved
+  ONCE at commit from the rows before (immutable) and stored on the row — as GEOM_ROOM_MOVE stores its member list. Said: Revit flips the door's
+  hand; ours keeps the hand and the swing side.
+- **Joins re-derive** (`wall_geom.js deriveJoins`, the one owner): a wall's transforms become affine (translations AND reflections, in op order);
+  "who joins whom" and the caps are computed as before on the transformed axes; caps go back to the row frame through the inverse. A mirrored
+  L / chain stays joined; a mirrored wall joined to one that was not mirrored is BROKEN (named in `§WALL-JOINS … notes=`), as a move apart is.
+- **Export** (`§WALL-XF`): the tracked placement gains `m = ±1` (world = Rot·diag(1, m)·row + t). A mirrored wall / slab / roof is written with a
+  right-handed placement and its row-frame profile pre-flipped (y → −y, ring reversed); an opening placed through a mirrored host is flipped about
+  its own centre line (a box is symmetric). Axis + SweptSolid stay (no tessellation fallback).
+**Refusals** (`§MIRROR-REFUSE reason=… (nothing committed)`): `nothing-selected`; `not-drawn` (an element that is not a drawn wall / slab / roof,
+e.g. a wall of the opened model: a mesh is never reflected); `line-too-short` (the two points closer than 1 mm); `rider-tilted` (a hosted part
+placed with a tilt: its yaw cannot carry it).
+**Not in this step (said):** mirror as a copy in one gesture (Ctrl+C / Ctrl+V, then mirror the copy); mirroring opened-model elements or catalog
+inserts on their own; a hole slid (GEOM_CUT_MOVE) AFTER its wall was mirrored moves the other way (the slide's world delta applies at the cut's
+place in the fold, before the mirror — the same class as a slide after a rotation, pre-existing).
+**Witness W-MIRROR** (`modeller/tests/witness_mirror.js` + `mirror_ifc.py`; issue: *"drawn walls, slabs and roofs cannot be mirrored: a symmetric
+design is drawn twice"*), Duplex opened (it holds the doors), the real Wall / Slab / Roof tools, a Duplex door Copied into a drawn wall, Shift+M +
+two clicks:
+- **M1** two walls of separate gestures meeting as an L (a derived join), a door in the first, a floor and a hip roof → selected, Shift+M, two
+  clicks on a line x = X → ONE GEOM_MIRROR row (members = the 4, riders = the door), one gesture. RED on main: Shift+M arms Move, no row.
+- **M2** every member's mesh = the reflection of its mesh before (its vertex set reflected about x = X, ≤1e-5; B-rep volume equal ≤1e-9 rel).
+- **M3** the door: its box = the reflected box (≤1e-5); it sits in the mirrored hole (a ray through the hole centre misses the wall); its swing
+  side kept: the across-wall offset of its vertex centroid from its centre is the reflected one (≤1e-4), the along-wall offset keeps its hand
+  (INCONCLUSIVE when the door is symmetric along the wall, |offset| < 1e-4).
+- **M4** the L stays joined after the mirror: union = Σ = the closed L from the axes' crossing (≤1e-6 rel), `§WALL-JOINS` names no broken join of it.
+- **M5** one Ctrl+Z → every fid identical to before the mirror; Ctrl+Y → identical to after.
+- **M6** incremental = cold full replay after the mirror (per fid).
+- **M7** export: IfcOpenShell reads each mirrored wall / slab / roof at its on-screen volume and world box (≤1e-4), 0 statements on them.
+- **M8** refused, 0 rows: nothing selected; an opened Duplex wall (`not-drawn`); two clicks on one point (`line-too-short`).
+
 ## §4 Order
 | step | section | depends on |
 |---|---|---|

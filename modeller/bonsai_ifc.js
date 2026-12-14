@@ -245,14 +245,24 @@
       };
 
       // §WALL-XF: a rigid plan placement {c, s, tx, ty, tz} as an IfcLocalPlacement (z0 = the row's own base height, added to tz)
-      const _isMoved = (x) => !!x && (Math.abs(x.c - 1) > 1e-12 || Math.abs(x.s) > 1e-12 || Math.abs(x.tx) > 1e-12 || Math.abs(x.ty) > 1e-12 || Math.abs(x.tz) > 1e-12);
+      const _isMoved = (x) => !!x && (x.m === -1 || Math.abs(x.c - 1) > 1e-12 || Math.abs(x.s) > 1e-12 || Math.abs(x.tx) > 1e-12 || Math.abs(x.ty) > 1e-12 || Math.abs(x.tz) > 1e-12);
+      // §3b.1 MIRROR (SPEC_LEVELS_JOINS.md §3b.1 — Witness: W-MIRROR): a mirrored placement (m = −1: world = Rot·diag(1, −1)·row + t) is written as its
+      // right-handed part (Rot, t) with the row-frame geometry pre-flipped (y → −y); a ring is reversed so it keeps its turn
+      const _flip = (x) => !!x && x.m === -1, flipPt = (x, p) => (_flip(x) ? [p[0], -p[1]] : p), flipRing = (x, r) => (_flip(x) ? r.map(p => [p[0], -p[1]]).reverse() : r);
       const xfPlacement = (x, z0) => api.CreateIfcEntity(mID, T.IFCLOCALPLACEMENT, null, api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT3D,
         api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(x ? x.tx : 0), len(x ? x.ty : 0), len((x ? x.tz : 0) + (z0 || 0))]), z3(),
         api.CreateIfcEntity(mID, T.IFCDIRECTION, [real(x ? x.c : 1), real(x ? x.s : 0), real(0)])));
       const xfCompose = (F, A) => {   // F ∘ A⁻¹: where a void cut at the host placement A stands once the host is at F
-        const c = F.c * A.c + F.s * A.s, s = F.s * A.c - F.c * A.s;
-        return { c, s, tx: F.tx - (c * A.tx - s * A.ty), ty: F.ty - (s * A.tx + c * A.ty), tz: F.tz - A.tz };
+        const mF = F.m === -1 ? -1 : 1, mA = A.m === -1 ? -1 : 1;
+        if (mF * mA === 1) { const c = F.c * A.c + F.s * A.s, s = F.s * A.c - F.c * A.s, m = 1;
+          // §3b.1: both mirrored (the cut came after the mirror) → Rot(θF)·Rot(−θA) as before; the translation through the same linear part
+          return { c, s, m, tx: F.tx - (c * A.tx - s * A.ty), ty: F.ty - (s * A.tx + c * A.ty), tz: F.tz - A.tz }; }
+        // §3b.1: one of them mirrored → Rot(θF)·diag(1, −1)·Rot(−θA) = Rot(θF + θA)·diag(1, −1)
+        const c = F.c * A.c - F.s * A.s, s = F.s * A.c + F.c * A.s, lin = (p) => [c * p[0] + s * p[1], s * p[0] - c * p[1]], q = lin([A.tx, A.ty]);
+        return { c, s, m: -1, tx: F.tx - q[0], ty: F.ty - q[1], tz: F.tz - A.tz };
       };
+      // §3b.1: a box void under a mirrored placement = the same box under the right-handed placement M∘Flip (Flip about the box's own centre line y = cy)
+      const xfBoxProper = (M, cy) => (M.m === -1 ? { c: M.c, s: M.s, m: 1, tx: M.tx + 2 * cy * M.s, ty: M.ty - 2 * cy * M.c, tz: M.tz } : M);
       const pt2 = (p) => api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(p[0]), len(p[1])]);
       const polyPatch = [];   // §WALL-ARC: IfcIndexedPolyCurve segments web-ifc cannot serialise (IfcArcIndex / IfcLineIndex), written into the file text after SaveModel
       const _WJ = window.Bonsai.wallJoins ? window.Bonsai.wallJoins(ops) : null;
@@ -269,13 +279,15 @@
           return productFromRep(rep, T.IFCWALL, 'Wall ' + op.id, gn++, [PDT]);
         }
         let axisCurve, profCurve;
+        if (_flip(x)) wallStat.mirrored = (wallStat.mirrored || 0) + 1;
         if (fp.kind === 'line') {
-          axisCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, [pt2(fp.frame.A), pt2(fp.frame.B)]);
-          const cp = fp.ring.map(pt2); cp.push(cp[0]); profCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, cp); wallStat.line++;
+          axisCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, [pt2(flipPt(x, fp.frame.A)), pt2(flipPt(x, fp.frame.B))]);
+          const cp = flipRing(x, fp.ring).map(pt2); cp.push(cp[0]); profCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, cp); wallStat.line++;
         } else {
-          const f = fp.frame, at = (r, a) => [f.c[0] + r * Math.cos(a), f.c[1] + r * Math.sin(a)], am = (f.a0 + f.a1) / 2;
-          const circ = api.CreateIfcEntity(mID, T.IFCCIRCLE, api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT2D, pt2(f.c), null), plm(f.r));
-          axisCurve = api.CreateIfcEntity(mID, T.IFCTRIMMEDCURVE, circ, [pt2(at(f.r, f.a0))], [pt2(at(f.r, f.a1))], api.CreateIfcType(mID, T.IFCBOOLEAN, true), enumOf('IfcTrimmingPreference', 'CARTESIAN'));
+          const f = fp.frame, at = (r, a) => flipPt(x, [f.c[0] + r * Math.cos(a), f.c[1] + r * Math.sin(a)]), am = (f.a0 + f.a1) / 2;
+          const circ = api.CreateIfcEntity(mID, T.IFCCIRCLE, api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT2D, pt2(flipPt(x, f.c)), null), plm(f.r));
+          // §3b.1: a mirrored arc runs clockwise from the same (flipped) trims — SenseAgreement false
+          axisCurve = api.CreateIfcEntity(mID, T.IFCTRIMMEDCURVE, circ, [pt2(at(f.r, f.a0))], [pt2(at(f.r, f.a1))], api.CreateIfcType(mID, T.IFCBOOLEAN, !_flip(x)), enumOf('IfcTrimmingPreference', 'CARTESIAN'));
           // the band as a real curve: outer arc (start, mid, end) → line → inner arc back → line (IfcArcIndex takes 3 points ON the arc)
           const pts = [at(f.ro, f.a0), at(f.ro, am), at(f.ro, f.a1), at(f.ri, f.a1), at(f.ri, am), at(f.ri, f.a0)];
           const pl = api.CreateIfcEntity(mID, T.IFCCARTESIANPOINTLIST2D, pts.map(p => [len(p[0]), len(p[1])]), null);
@@ -311,10 +323,13 @@
           slabStat.tess++; console.log(TAG + ' §SLAB-EXPORT fid=' + op.id + ' tessellated reason=non-rigid-edit');
           rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]); pl = worldPl;
         } else if (roofOp) {
-          const r = RG.roof(P), fs = triFaceSet(_arrMesh(r.tris.positions, r.tris.indices)); if (!fs) return null;
+          const r = RG.roof(P);
+          let rp = r.tris.positions, ri = r.tris.indices;
+          if (_flip(x)) { rp = Array.from(rp); for (let i = 1; i < rp.length; i += 3) rp[i] = -rp[i]; ri = Array.from(ri); for (let i = 0; i + 2 < ri.length; i += 3) { const k = ri[i + 1]; ri[i + 1] = ri[i + 2]; ri[i + 2] = k; } }   // §3b.1: flipped, each triangle's turn kept
+          const fs = triFaceSet(_arrMesh(rp, ri)); if (!fs) return null;
           rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]); pl = xfPlacement(x, 0);
         } else {
-          const sb = RG.slab(P), cp = sb.ring.map(pt2); cp.push(cp[0]);
+          const sb = RG.slab(P), cp = flipRing(x, sb.ring).map(pt2); cp.push(cp[0]);
           const prof = api.CreateIfcEntity(mID, T.IFCARBITRARYCLOSEDPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label(name.split(' ')[0]), api.CreateIfcEntity(mID, T.IFCPOLYLINE, cp));
           const solid = api.CreateIfcEntity(mID, T.IFCEXTRUDEDAREASOLID, prof, place3([0, 0, 0]), z3(), plm(sb.z1 - sb.z0));
           rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [solid]); pl = xfPlacement(x, sb.z0);
@@ -538,7 +553,7 @@
           // §WALL-XF: a host moved / rotated AFTER its cut carries the hole with it in the fold; the opening's placement is that same motion
           const _at = op.carried ? null : _CUTAT[String(op.id)], _hx = _at ? _XF[String(_at.parent)] : null;
           let _opl = null;
-          if (_at && _hx) { if (_hx.nonRigid || _at.nonRigid) xfStat.openingsNonRigid++; else { const M = xfCompose(_hx, _at); if (_isMoved(M)) { _opl = xfPlacement(M, 0); xfStat.openingsMoved++; } } }
+          if (_at && _hx) { if (_hx.nonRigid || _at.nonRigid) xfStat.openingsNonRigid++; else { const M = xfBoxProper(xfCompose(_hx, _at), cy); if (_isMoved(M)) { _opl = xfPlacement(M, 0); xfStat.openingsMoved++; } } }
           const opening = _opl ? productFromRep(api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [voidSolid]), T.IFCOPENINGELEMENT, 'Opening ' + op.id, gn++, [null, null], null, _opl)
             : product(voidSolid, T.IFCOPENINGELEMENT, op.carried ? (op.carried.name || 'Opening') : 'Opening ' + op.id, op.carried ? op.carried.guid : gn++, [null, null]);
           if (op.carried) { carriedCuts++; if (!(wallByFeature.get(op.parent) || productByFeature.get(op.parent))) carriedCutNoHost++; }
@@ -705,7 +720,7 @@
         bytes = Uint8Array.from(txt, ch => ch.charCodeAt(0));
         console.log(TAG + ' §WALL-ARC indexed-poly-curves=' + polyPatch.length + ' segments-written=' + patched);
       }
-      if (wallStat.line || wallStat.arc || wallStat.tess) console.log(TAG + ' §WALL-EXPORT walls line=' + wallStat.line + ' arc=' + wallStat.arc + ' moved=' + wallStat.moved + ' tessellated=' + wallStat.tess + ' joined=' + wallStat.joined + ' (Axis + SweptSolid Body each)');
+      if (wallStat.line || wallStat.arc || wallStat.tess) console.log(TAG + ' §WALL-EXPORT walls line=' + wallStat.line + ' arc=' + wallStat.arc + ' moved=' + wallStat.moved + ' tessellated=' + wallStat.tess + ' joined=' + wallStat.joined + (wallStat.mirrored ? ' mirrored=' + wallStat.mirrored : '') + ' (Axis + SweptSolid Body each)');
       if (slabStat.floor || slabStat.ceiling || slabStat.flatroof || slabStat.room || slabStat.roof || slabStat.tess) console.log(TAG + ' §SLAB-EXPORT floor=' + slabStat.floor + ' ceiling=' + slabStat.ceiling +
         ' flatroof=' + slabStat.flatroof + ' room=' + slabStat.room + ' roof=' + slabStat.roof + ' moved=' + slabStat.moved + ' tessellated=' + slabStat.tess + ' classes=' + JSON.stringify(slabCls));
       console.log(TAG + ' §WALL-XF placed sketchSolidsMoved=' + xfStat.polyMoved + ' sketchSolidsTessellated=' + xfStat.polyTess + ' openingsMoved=' + xfStat.openingsMoved + ' openingsNonRigid=' + xfStat.openingsNonRigid + (_xfWhy ? ' QUERY-FAILED=' + _xfWhy : ''));
