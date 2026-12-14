@@ -511,7 +511,7 @@ Results (Duplex): main `21c7af63d` → branch
 - **YELLOW on the sheet:** the foundation plan carries `@DEFAULT=plan.foundation_cut,<m above its level>` (Duplex `0.562`) when the method chose it;
   `writeStdSet(q, prefix, { fdnCutAbove: m })` switches it (`by=user`, no default marking). W-ROUNDTRIP-CLOSED counts the 7 T/FDN walls as YELLOW
   (walls row: 43 matched, 14 OUT-OF-SET, **7 YELLOW**).
-- Regressions: W-SHEET-GRADE 20/20, W-L5-ROUNDTRIP 7/0, W-ROUNDTRIP-CLOSED unchanged except the YELLOW column; browser runs in the PR.
+- Regressions: W-SHEET-GRADE 20/20, W-L5-ROUNDTRIP 7/0, W-ROUNDTRIP-CLOSED unchanged except the YELLOW column; browser W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET-REGEN 5/0, W-E2E-SHEET 5/0.
 
 ### §10.13 NEXT (spec for G1 stairs and G4 skylights, not built yet — a fresh builder starts here)
 **G1 stairs** (Duplex 0/2, Clinic 0/6). Measured: the plan draws only the steps below its cut (`§STAIR_STEPS … steps=12 z=0.144..1.162` of a stair
