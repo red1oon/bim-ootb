@@ -296,3 +296,17 @@ W-E2E-DXF-EXPORT, W-L5-ROUNDTRIP, W-SHEET-FRAME, W-STD2D-SET (difference list = 
 - ERP pdf witness (`erp/tests/witness_ninja_pdf.js`), run on origin/main after items 1-2 AND on bea946c45 (before this lane): the same verdict both times,
   `N3=FAIL` (the one-page PDF editor reads 274.80 back at C6 and three other cells changed) and everything else PASS / N4 INCONCLUSIVE. N3 is
   pre-existing and outside this lane (`pdf/`); `common/pdfwriter`, `erp/` and `pdf/` are byte-identical between the two runs and on every branch here.
+
+### §10.5 RESULT item 5 (2026-12-14) — regenerate on edit
+- Built: the sheet of a model is kept (`localStorage['m-sheet:' + prefix]`: paper, line group, views + scales, rows, title fields; every row
+  becomes kept on download); a cut hatch written without its own BIMGUID takes its outline's (same boundary points); **Redraw from the current
+  model** (the Modeller's own IFC build, `Bonsai.ifc.exportModel({download:false})`). The R1 arm lives in `witness_sheet_grade_lib.js`
+  (shared with W-ROUNDTRIP-CLOSED).
+- W-SHEET-GRADE R1 MOVE: item-4 base FAIL (the wall's hatch changed with no identity) → PASS: wall `0iEHWY1$XA8eQeeULq4jDb` (Level 1, interior,
+  not gridded, hosts nothing) +0.5 m → its 2 entities move 10.00 mm at 1:50, 1013 others identical, PDF 1 path removed / 1 added.
+- W-E2E-SHEET-REGEN (browser): **M3 KEPT PASS** (Export again → `§SHEET_KEPT model=DUPLEX rows=1`, the typed FLOOR_LEVEL_1 row x = 86.0 comes back);
+  **M1 CURRENT INCONCLUSIVE, M1b PASS**: the Modeller's own IFC of the opened Duplex (1,229,373 bytes, saved by a page probe) holds **0
+  IfcBuildingStorey** (57 walls, 36 IfcRelFillsElement), so std2d cannot draw it storey by storey (it threw in `planStoreys`); the button now
+  refuses with that reason. **Gap, not chased (IFC-export lane):** a Modeller edit to an OPENED building reaches the sheets only once
+  Export ▸ IFC writes the opened building's storey structure (ModellerGuide "IFC": "Not in the file yet … their storey structure").
+  A building drawn in the Modeller does carry its storeys.
