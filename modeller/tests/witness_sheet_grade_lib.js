@@ -47,4 +47,27 @@ async function moveArm(c) {
   db1.close();
 }
 
-module.exports = { moveArm };
+// ── SPEC_SHEETS §11.1: O1 DIM-TEXT — a printed dimension value overlaps another one. Boxes from the font the sheet PDF prints (PDFKit widthOfString,
+// Liberation Sans at height / cap 0.688; cap height tall), turned by the text's rotation; NOT the writer's own 0.9 x height estimate. Judged on every
+// std2d view at 1:50, 1:100, 1:200 (paper = model / scale) and on the composed sheet's list.
+function dimTextArm(c) {
+  const { q, S, sheet, prefix, say, ok, na, ROOT } = c, DSV = require(path.join(ROOT, 'viewer/dxf_sheet_view.js')), id = 'O1 DIM-TEXT';
+  let PD = require(path.join(ROOT, 'common/pdfwriter/pdfkit.standalone.js')); if (PD.default) PD = PD.default;
+  const pdoc = new PD({ autoFirstPage: false }); pdoc.registerFont('LS', fs.readFileSync(path.join(ROOT, 'common/pdfwriter/fonts/LiberationSans-Regular.ttf'))); pdoc.font('LS');
+  const CAP = 0.688, MM = 72 / 25.4, wid = (s, h) => { pdoc.fontSize(h / CAP * MM); return pdoc.widthOfString(String(s)) / MM; };
+  const box = (d, k) => { const h = d.h / k, w = wid(d.s, h), px = d.p[0] / k, py = d.p[1] / k, x0 = d.mid ? -w / 2 : 0, y0 = d.mid ? -h / 2 : 0, r = (d.rot || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
+    const P = [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]].map(([x, y]) => [px + x * cs - y * sn, py + x * sn + y * cs]);
+    return [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]; };
+  const pairs = (T, k) => { const B = T.map(d => box(d, k)), out = []; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j];
+    if (Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1e-6 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1e-6) out.push(`${T[i].s}/${T[j].s}@${a[0].toFixed(1)},${a[1].toFixed(1)}`); } return out; };
+  let n = 0, bad = 0; const per = [];
+  for (const sc of [50, 100, 200]) { const R = S.writeStdSet(q, prefix, { scale: sc }); let tot = 0; const ex = [];
+    Object.keys(R.files).sort().forEach(f => { const T = DSV.toDrawList(DSV.parse(R.files[f])).list.filter(d => d.k === 'text' && d.layer === 'A-ANNO-DIMS'); n += T.length; const o = pairs(T, sc); tot += o.length; if (o.length) ex.push(f.replace(prefix + '_', '').replace('_std.dxf', '') + ':' + o.length + '[' + o.slice(0, 2) + ']'); });
+    bad += tot; per.push(`1:${sc}=${tot}`); say(`  §O1 1:${sc} overlapping_value_pairs=${tot} ${ex.join(' ')}`); }
+  const ST = sheet.list.filter(d => d.k === 'text' && d.layer === 'A-ANNO-DIMS'), so = []; ['view'].forEach(() => { const byV = {}; ST.forEach(d => (byV[d.view] = byV[d.view] || []).push(d)); Object.keys(byV).forEach(v => pairs(byV[v], 1).forEach(p => so.push(v + ':' + p))); });
+  say(`  §O1 sheet values=${ST.length} overlapping_value_pairs=${so.length} ${so.slice(0, 4).join(' ')}`);
+  if (!n || !ST.length) { na(id, `VACUOUS: values read set=${n} sheet=${ST.length}`); return; }
+  ok(id, 'a printed dimension value overlaps another one (font boxes, every view, 1:50 / 1:100 / 1:200, and the composed sheet)', !bad && !so.length, `values=${n} ${per.join(' ')} sheet=${so.length}`);
+}
+
+module.exports = { moveArm, dimTextArm };
