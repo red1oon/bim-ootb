@@ -714,3 +714,39 @@ W-ROUNDTRIP-CLOSED main `969dc8999` → branch: **RT Clinic slabs FAIL 0/3 → P
 Kept: W-SHEET-GRADE 20/20, W-L5-ROUNDTRIP 7/0, W-L43 7/0, W-F7 stairs PASS on Clinic, W-KINDS PASS (no body kind added), W-HEADFRAME 5/0, browser
 W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. W-STD2D-SET (BIMCompiler, std2d.py `stair_landings`): the difference list equals main's on
 DXARC.db and CLINIC2.db at 1:100 and 1:50 (`§STAIR_LANDING` 3 = 3 lines JS = Python, no A-FLOR-STRS-OVHD layer difference).
+
+### §10.24 SPEC G8.4 — empty openings (the Clinic walls "gap in the run" with no door or window in it) (2026-12-14)
+Measured (CLINIC2.db, `rel_fills_host` rows with no filling): 99 `IfcOpeningElement` with no filling; those the plans' cut planes cross are drawn as
+gaps (the wall mesh is cut there) and nothing in the set states their sill or head, so the reader leaves the gap open full height (e.g. `2j55…N2p`,
+0.914 m, z 0..2.134 in `3Egy…bq6o` whose top is 4.468: 2.334 m of wall above it is lost). Some are door-height (sill 0), some window-like (z 1.0..2.0,
+0.36..1.722), some full height of their wall.
+- **§OPENING_EMPTY (writer, std2d.js AND std2d.py, the same line):** on a plan, every `IfcOpeningElement` that no filling's row names (`opening_of`) and
+  that the plan's cut plane crosses (z0 < cut_z < z1). Log `§OPENING_EMPTY guid= storey= box=(x0,y0)-(x1,y1) width= z=z0..z1` (box mm, width = the
+  longer plan side, m). Nothing is drawn: the gap is already the wall's cut.
+- **Mark (std2d_marks.js, FROM_SOURCE_MODEL):** one `@VOID=<width m>,<z0 m>,<z1 m>` per §OPENING_EMPTY AT the box centre.
+- **dxf2marks.js:** `@VOID` is a positioned MULTI key: `desc.voids = [{width, z0, z1, x, y, handle, by}]`; three numbers, width > 0, z0 < z1, else
+  `MARK:malformed`; two at one point with different values → `MARK:conflict`.
+- **Reader (dxf2bim_import.js, after the wall bases, before the first bridge):** per `@VOID`, the gap it stands in: on each axis, the wall pieces whose
+  band holds the mark (± snap tol), the nearest ending before it (A) and starting after it (B), both of one band, and no piece holding the mark; of the
+  two axes the shorter gap. Gap length ≠ the mark's width (± snap tol) → `GAP:void_gap_mismatch`; no gap → `GAP:void_no_gap`. Else ONE
+  `DXF_OPENING {kind:'void', handle, bbox (the gap × the band), centre, width, sill = z0 − level, height = z1 − z0, height_source:'void_mark'}`.
+  Log `§DXF-VOID storey= mark=(x,y) gap= sill= h= (A,B)`.
+- **Bridge (dxf2shell.js bridgeOpenings):** a `void` op is bridged as a window is (its bbox, sill, height): the header above it and the wall below it
+  are infill; it has no filling (placeFills, bindTypes and the witness's door / window rows take only `door` / `window`).
+- **Witness:** the walls row. RED on main: the Clinic walls whose diff is a gap at an empty opening.
+- **As built (branch `feat/rt-voids`, NOT merged):** the reader takes the gap per BAND (a wall crossing the gap is not a jamb) and the gap must lie within
+  the opening's own extent (mark ± width/2); a gap under half the width = `GAP:void_gap_mismatch`. A `void` op needs no fill (the Node fills-stopped path
+  and placeFills skip it). The writer marks only openings hosted by a WALL (`void_host`: Duplex's 8 empty openings are in furniture).
+
+### §10.25 STATUS G8.4 (2026-12-14) — built on a branch, NOT merged: W-DOOR-ELEV D5 would go red
+Measured on `feat/rt-voids` (bim-ootb) + `feat/std2d-voids` (BIMCompiler std2d.py, same `§OPENING_EMPTY` line): **Clinic walls 963 → 972/1012** (diffs
+50 → 41; 38 voids bridged, `§DXF-VOID … gap= sill= h=`), Duplex all PASS, Duplex blocking 36 = 36. But **Clinic blocking 341 → 355** (W-DOOR-ELEV D5
+"blocking does not rise" FAILS), named:
+- 7 `GAP:void_no_gap`: the plan draws NO gap at the mark (a wall piece of the mark's band runs through it, e.g. `7FD` −31.486..−20.495 × 28.553..28.703
+  at mark (−25990.5, 28628.2)): the opening is not cut out of the wall's plan contour. Next: the writer emits `§OPENING_EMPTY` only where its host's
+  cut contour is open at the box centre (both writers), so a void the plan does not show is not marked.
+- 6 `GAP:opening_outside_wall` on Roof - Main: the parapet voids z 10.317..12.117 stand above the RE-IMPORTED parapet top 10.601 (original 12.650):
+  item 6's parapet-top defect, not the void rule. Fix item 6 first, then these bridge.
+- Not touched by voids: the 4 cubicle partitions (gap 0.865, the 250 mm door sill = item 3), the 2 full-height layered openings (5.13 m, z 0..3.0 in a
+  4.468 m wall), the parapets (item 6).
+Merge only when D5 holds (blocking ≤ main) with every other row as §10.23.

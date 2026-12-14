@@ -526,6 +526,29 @@
         lowerPieces: lower ? lower.before.filter(function (o) { return o.op_type === 'DXF_WALL' && o.params.rect; }).map(function (o) { return o.params.rect; }) : [], section: sec, tol: CFG.snap_tol });
       st.after = wb.ops; st.baseAdv = wb.advisories; st.baseRep = wb.report;
     });
+    // SPEC_SHEETS §10.24 (G8.4): each @VOID (an empty opening the writer marks at its box centre) becomes ONE DXF_OPENING kind 'void' in the wall gap it stands in, bridged
+    // as a window is (the wall above and below it); the gap: on each axis the pieces whose band holds the mark, the nearest before / after it (one band), the shorter of the two axes
+    ST.forEach(function (st) {
+      st.voidGaps = []; var vs = (st.sh.desc && st.sh.desc.voids) || []; if (!vs.length) return;
+      var k = st.sh.factor, tol = CFG.snap_tol, ws = st.after.filter(function (o) { return o.op_type === 'DXF_WALL' && o.params.rect && !o.params.infill; });
+      vs.forEach(function (vm) {
+        var p = [vm.x * k, vm.y * k], best = null;
+        [0, 1].forEach(function (ai) { var ci = 1 - ai, cand = ws.filter(function (w) { var r = w.params.rect; return r[ci] - tol <= p[ci] && p[ci] <= r[ci + 2] + tol; }), bands = {};
+          cand.forEach(function (w) { var r = w.params.rect, key = r6(r[ci]) + ',' + r6(r[ci + 2]); (bands[key] = bands[key] || []).push(w); });   // per band: a crossing wall in the gap is not a jamb
+          Object.keys(bands).sort().forEach(function (key) { var bw = bands[key];
+            if (bw.some(function (w) { var r = w.params.rect; return r[ai] < p[ai] - tol && r[ai + 2] > p[ai] + tol; })) return;
+            var A = null, B = null; bw.forEach(function (w) { var r = w.params.rect; if (r[ai + 2] <= p[ai] + tol && (!A || r[ai + 2] > A.params.rect[ai + 2])) A = w; if (r[ai] >= p[ai] - tol && (!B || r[ai] < B.params.rect[ai])) B = w; });
+            if (!A || !B) return; var ra = A.params.rect, rb = B.params.rect, g = rb[ai] - ra[ai + 2];
+            if (ra[ai + 2] < p[ai] - vm.width / 2 - tol || rb[ai] > p[ai] + vm.width / 2 + tol) return;   // the gap lies within the opening's own extent along the wall
+            if (!best || Math.abs(g - vm.width) < Math.abs(best.g - vm.width)) best = { g: g, ai: ai, A: A, B: B, bbox: ai === 0 ? [ra[2], ra[1], rb[0], ra[3]] : [ra[0], ra[3], ra[2], rb[1]] }; }); });
+        if (!best) { st.voidGaps.push({ code: 'GAP:void_no_gap', handle: vm.handle, reason: 'no wall gap holds the @VOID mark at (' + vm.x + ',' + vm.y + ')' }); console.log('§DXF-VOID storey=' + st.name + ' mark=(' + vm.x + ',' + vm.y + ') none (GAP:void_no_gap)'); return; }
+        if (best.g < vm.width / 2 - tol) { st.voidGaps.push({ code: 'GAP:void_gap_mismatch', handle: vm.handle, gap: r6(best.g), width: vm.width, reason: 'the wall gap at the @VOID mark is ' + r6(best.g) + ' m, under half the ' + vm.width + ' m the mark states' }); console.log('§DXF-VOID storey=' + st.name + ' mark=(' + vm.x + ',' + vm.y + ') gap=' + r6(best.g) + ' width=' + vm.width + ' (GAP:void_gap_mismatch)'); return; }
+        var bb = best.bbox.map(r6), q = { kind: 'void', handle: vm.handle, layer: 'DXF2BIM-MARK', bbox: bb, centre: [r6((bb[0] + bb[2]) / 2), r6((bb[1] + bb[3]) / 2)], width: r6(best.g), depth: r6(best.ai === 0 ? bb[3] - bb[1] : bb[2] - bb[0]),
+          angle_deg: best.ai === 0 ? 0 : 90, sill: r6(vm.z0 - st.level), height: r6(vm.z1 - vm.z0), height_source: 'void_mark', members: [] };
+        st.after.push({ op_type: 'DXF_OPENING', params: q, input_guids: [], output_guid: 'dxf-' + hashHex('void|' + st.name + '|' + J(bb) + '|' + vm.z0).slice(0, 32) });
+        console.log('§DXF-VOID storey=' + st.name + ' mark=(' + vm.x + ',' + vm.y + ') gap=' + q.width + ' sill=' + q.sill + ' h=' + q.height + ' (' + best.A.params.handle + ',' + best.B.params.handle + ') (@VOID, §10.24)');
+      });
+    });
     ST.forEach(function (st) { st.ringBridges = S.bridgeOpenings(st.after, CFG, { level: st.level, hashHex: hashHex }).infill; st.ring = S.innerRing(st.after, CFG, { bridges: st.ringBridges }); });   // §D44 the bridges count as face cover
     // §D70.1 the plan's drawn slab edge (A-FLOR-OTLN) is READ: it supersedes the §D44 rectangle and the §D51 estimate on that storey; a plan without it behaves as before
     ST.forEach(function (st) {
@@ -611,7 +634,8 @@
     } else {
       // §L3 fills STOPPED: the Modeller has no reachable LOD400 library rows. Every cut opening needs a fill → one hard GAP each, no box.
       ST.forEach(function (st) {
-        var need = [].concat.apply([], st.bridge.voids.map(function (v) { return v.openings; }));
+        var vk = {}; st.after.forEach(function (o) { if (o.op_type === 'DXF_OPENING' && o.params.kind === 'void') vk[o.params.handle] = 1; });   // §10.24 an empty opening needs no fill
+        var need = [].concat.apply([], st.bridge.voids.map(function (v) { return v.openings; })).filter(function (h) { return !vk[h]; });
         st.fills = { elements: [], gaps: need.map(function (h) { return { code: 'GAP:lod400_library_unreachable', handle: h, storey: st.name }; }) };
         st.hard = need.length ? 'GAP:lod400_library_unreachable x' + need.length : null;
         if (need.length) R.fillHard.push(st.name + ': ' + st.hard);
@@ -791,7 +815,8 @@
       var sheet = st.sheet, sz = R.slabZ[st.name];
       st.after.filter(function (o) { return o.op_type === 'DXF_GAP'; }).forEach(function (o) { qg.push(Object.assign({ sheet: sheet }, pick(o.params))); });
       (st.ring.gaps || []).concat(sz.gaps || [], st.edge.gaps).forEach(function (x) { qg.push(Object.assign({ sheet: sheet, shape: 'slabs' }, pick(x))); });
-      (st.stairGaps || []).forEach(function (x) { qg.push(Object.assign({ sheet: sheet, shape: 'slabs' }, pick(x))); });   // §L43 a stated stair that cannot be built blocks
+      (st.stairGaps || []).forEach(function (x) { qg.push(Object.assign({ sheet: sheet, shape: 'slabs' }, pick(x))); });
+      (st.voidGaps || []).forEach(function (x) { qg.push(Object.assign({ sheet: sheet, shape: 'openings' }, pick(x))); });   // §10.24 a marked empty opening with no wall gap   // §L43 a stated stair that cannot be built blocks
       if (st.exRep && (st.exRep.excluded || st.exRep.exclude_straddle)) qg.push({ sheet: sheet, shape: 'walls', code: 'GAP:excluded_by_user', count: st.exRep.excluded, straddle: st.exRep.exclude_straddle, reason: st.exRep.excluded + ' entit(ies) wholly inside the plan\'s @EXCLUDE area(s) left out' + (st.exRep.exclude_straddle ? '; ' + st.exRep.exclude_straddle + ' only partly inside kept' : '') + ' (the user\'s choice; remove the @EXCLUDE to read them)' });   // §D58
       if (st.wallTopRep && st.wallTopRep.defaulted) qg.push({ sheet: sheet, shape: 'walls', code: 'GAP:wall_top_defaulted', count: st.wallTopRep.defaulted, setting: WALLTOP_KEY, reason: st.wallTopRep.defaulted + ' wall(s) no elevation shows run to the slab underside above (a default, amber): state a top with @WALLTOP, or turn it off with @DEFAULT=' + WALLTOP_KEY + ',none / element_defaults.json' });   // §D54
       st.bridge.gaps.concat(st.fills.gaps).forEach(function (x) { qg.push(Object.assign({ sheet: sheet, shape: 'openings' }, pick(x))); });

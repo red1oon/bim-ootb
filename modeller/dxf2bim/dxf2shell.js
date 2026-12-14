@@ -545,15 +545,15 @@
     var ws = walls(ops).filter(function (o) { return o.params.rect && !o.params.infill && typeof o.params.height === 'number'; });
     var gaps = [], notes = [], infill = [], voids = [], groups = {};
     function note(code, o, extra) { gaps.push(Object.assign({ code: code, handle: o.params.handle, kind: o.params.kind }, extra || {})); }
-    var opens = ops.filter(function (o) { return o.op_type === 'DXF_OPENING' && (o.params.kind === 'window' || o.params.kind === 'door'); })
+    var opens = ops.filter(function (o) { return o.op_type === 'DXF_OPENING' && (o.params.kind === 'window' || o.params.kind === 'door' || o.params.kind === 'void'); })   // SPEC_SHEETS §10.24: an empty opening is bridged as a window
       .slice().sort(function (a, b) { return hnum(a.params.handle) - hnum(b.params.handle) || (a.params.sill || 0) - (b.params.sill || 0); });
     opens.forEach(function (o) {
       var q = o.params;
       var z0, z1;
-      if (q.kind === 'window') { if (typeof q.sill !== 'number' || typeof q.height !== 'number') { note('GAP:no_height', o); return; } z0 = level + q.sill; z1 = z0 + q.height; }
+      if (q.kind === 'window' || q.kind === 'void') { if (typeof q.sill !== 'number' || typeof q.height !== 'number') { note('GAP:no_height', o); return; } z0 = level + q.sill; z1 = z0 + q.height; }
       else { if (typeof q.height !== 'number') { note('GAP:no_height', o); return; } z0 = level; z1 = level + q.height; }
       var ai, ci, cr, c;
-      if (q.kind === 'window') {                                                                 // window: its own drawn box gives axis and strip (a square corner host has no direction)
+      if (q.kind === 'window' || q.kind === 'void') {                                            // window (and §10.24 void): its own drawn box gives axis and strip (a square corner host has no direction)
         var hz = (q.bbox[2] - q.bbox[0]) >= (q.bbox[3] - q.bbox[1]); ai = hz ? 0 : 1; ci = 1 - ai; cr = [q.bbox[ci], q.bbox[ci + 2]]; c = (q.bbox[ai] + q.bbox[ai + 2]) / 2;
       } else {                                                                                   // door: OP-1b, the strip the closed leaf lies in (not the nearest piece to the hinge)
         var dsx = doorStrip(o, ws, tol); if (dsx.gap) { note(dsx.gap, o); return; }
