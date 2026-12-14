@@ -1,0 +1,253 @@
+# ⚠ DO NOT REMOVE — SPEC_SHEETS: sheet-grade drawings out of the Modeller (views at ISO scales on one sheet, title block, vector PDF, line weights, regenerate, the closed round trip)
+
+```
+SCOPE: the OUTPUT side of the 2D lane only: model -> sheets. The std2d writer (modeller/dxf2bim/std2d*.js, oracle BIMCompiler
+2D_Layout/python/std2d.py) already draws the views; this spec puts N of them on ONE ISO sheet at chosen ISO 5455 scales, fills an
+ISO 7200 title block from the model, writes the sheet as DXF and as a vector PDF (common/pdfwriter), checks the ISO 128 line-weight
+hierarchy and the dimension strings, keeps the layout when the model changes, and closes the round trip (model -> sheets -> our
+importer -> model, compared). The PDF/DXF -> BIM READING side is PAUSED (prompts/PDF2BIM_VECTOR_PROBE.md ⏸ block): it is only REUSED
+here, as the oracle that reads our own output back. Spec first; every test names its issue; witnesses can say NO-OP / VACUOUS /
+INCONCLUSIVE; numbers from § lines; NEVER a screenshot as proof (a drawing is asserted numerically: scale, positions, weights read back).
+Read the log after every run (Log Mandate).
+Owner go: 2026-12-14 "Printable is an ok to go now" (lifts BIMCompiler prompts/MODELLER_MASTER.md §2D-AND-PDF "⛔ not an objective").
+Item 6 (closed round trip) added 2026-12-14 by the coordinator for the owner: "Such superior round trip makes a good Allied enclosing the
+target territory … just complete any gaps to showcase".
+Private data: the German house scan (DE-1) and the private shed sheets are never committed, shown or named here. Public residents only
+(Duplex_ARC.ifc in IFC/, and the public extracted DBs).
+Pointer: prompts/DXF2BIM_MODELLER_LANE.md §L5 points here.
+```
+
+## §0 What exists (measured on bim-ootb origin/main bea946c45, 2026-12-14)
+
+- `modeller/dxf2bim/std2d.js` writes the standard set: one DXF per view (plans per storey, FRONT/REAR/LEFT/RIGHT elevations, roof plan,
+  section A-A), **model space, 1 unit = 1 model mm, `$INSUNITS` 4**, every annotation sized `paper mm x SCALE` with `const SCALE = 100`
+  (std2d.js:15). Each view already carries its own title with its scale (`LEVEL 1 PLAN (FFL +0.000)  1:100`, A-ANNO-TTLB, std2d.js:1019,
+  1129, 1186, 1235) and running dimension strings on plans (T3 face runs, T2 grid, T1 overall, four sides: `planDims`, std2d.js:608) and
+  height chains on elevations / section (std2d.js:1124, 1230).
+- Layer weights in the DXF layer table (std2d.js:24-31): A-WALL-FULL 0.50, A-WALL-PRTN 0.35, A-DOOR 0.25, A-GLAZ 0.18, A-GRID 0.18 CENTER,
+  A-ANNO-DIMS 0.18, A-WALL-PATT 0.13, … (lineweights in 1/100 mm).
+- Export ▸ 2D drawings (`modeller/dxf_export_ui.js`) zips the per-view DXF files. No sheet, no PDF, no title block on the export.
+  `modeller/dxf_sheet_frame.js` (W-SHEET-FRAME) draws a frame + ISO 7200 box around ONE IMPORTED sheet for viewing; it is not the export.
+- `common/pdfwriter/` = PDFKit 0.15.2 + Liberation Sans / Noto fonts, today used only by the ERP NinjaExcel report (`erp/overlay/ninja/`).
+- The PDF2BIM lane's own vector reader in this repo: `modeller/pdf2dxf/pdf_reader.js` (pdf.js; stroked paths in page points with their pen
+  width `sw`, and words with boxes), measured against the Python chain's poppler reader by W-PD2 (`modeller/tests/witness_pdf2dxf_reader.js`).
+- Parity baseline (BIMCompiler `tests/dxf2bim/witness_std2d_set.js`, Duplex DXARC.db, prefix DXARC.DB, on master 2bfe88129 with the current
+  bim-ootb std2d.js copy): **W-LOG FAIL and W-ENT FAIL already on main** — the JS gained rules after 2026-10-23 (bim-ootb is the source,
+  `dxf2bim/SOURCE.md`) that the Python oracle does not have: `§WALL drawn_len/pieces`, `§GRID_DRAWN`, `§STAIR_STEPS`, `§SLAB_EDGE`,
+  `§SLAB_LEVELS`, `§SECTION_CUT_CHOICE`; entities A-FLOR-STRS, A-FLOR-OTLN, one A-ANNO-NOTE per plan. **"Keep parity" here means: the
+  difference list stays exactly this list** (no new family, no new layer difference), at 1:100 and at any new scale.
+
+## §1 The cited conventions (verified 2026-12-14 from the public text; the clause is quoted where it decides a value)
+
+| Standard | Clause | What it fixes here | Source read |
+|---|---|---|---|
+| ISO 5455:1979 Technical drawings — Scales | §3 Designation: "SCALE 1:X for reduction scales"; "SCALE" may be omitted | the scale text `1:50` | iTeh sample PDF `cdn.standards.iteh.ai/samples/11500/…/ISO-5455-1979.pdf` (scanned; OCR'd locally) |
+| | §4.1 "The designation of the scale used on the drawing shall be inscribed in the title block" | title block `Scale` field | same |
+| | §4.2 "Where it is necessary to use more than one scale on a drawing, the main scale only shall be inscribed in the title block, and all other scales adjacent to the … reference letter of a detail view (or section)" | main scale = the scale of the largest view by paper area; every view keeps its own scale in its view title (std2d already writes it) | same |
+| | §5.1 table: enlargement 50:1 20:1 10:1 5:1 2:1; full size 1:1; reduction 1:2 1:5 1:10 1:20 1:50 1:100 1:200 1:500 1:1000 1:2000 1:5000 1:10000; range extendable by powers of 10 | the scale list offered (reductions only: a building is never enlarged) | same |
+| ISO 128-2:2020 Basic conventions for lines | §5.1 widths "0,13 mm; 0,18 mm; 0,25 mm; 0,35 mm; 0,5 mm; 0,7 mm; 1 mm; 1,4 mm; 2 mm" … "extra wide, wide and narrow lines are in the ratio 4:2:1"; §5.2 deviation ≤ ±0,1d | the only widths written; the witness tolerance on a read-back width | iTeh sample `…/69129/…/ISO-128-2-2020.pdf` (Annex B "Lines on construction technical drawings" is normative but NOT in the sample) |
+| ISO 128-23:1999 Lines on construction drawings (withdrawn 2020-07-08, its content moved to ISO 128-2 Annex B) | Table 1: 01.2.1 continuous WIDE = "visible outlines of parts in cut and section when hatching is used"; 01.3.1 extra-wide = the same "when hatching is not used"; 01.1.11 narrow = "visible outlines of parts in view"; 01.1.12 narrow = "simplified representation of doors, windows, stairs, fittings"; 01.1.7 / 01.1.8 narrow = extension lines, "dimension lines and their terminators"; 01.1.2 narrow = hatching; 01.1.4 narrow = "arrow lines in stairs"; 01.1.5 narrow = "modular grid lines, first stage"; 02.1.3 dashed narrow = hidden outlines | the class of every std2d layer (§6) | iTeh sample `…/22292/…/ISO-128-23-1999.pdf` (Table 1 + Table 2 in the sample) |
+| | §5 "three line widths, narrow, wide and extra-wide … proportions 1:2:4. A special line width is used for … graphical symbols … between the narrow and the wide line"; Table 2 line groups 0.25 / 0.35 / 0.5 / 0.7 / 1 (group 0.5: narrow 0.25, wide 0.5, extra-wide 1, symbols 0.35) | the line group (§6) | same |
+| ISO 5457:1999 Sizes and layout of drawing sheets (via IS 10711:2001, "identical with ISO 5457:1999", law.resource.org) | Table 1 trimmed sizes A0 841x1189, A1 594x841, A2 420x594, A3 297x420, A4 210x297; drawing space A0 821x1159 … A4 180x277 | paper | `law.resource.org/pub/in/bis/S01/is.10711.2001.pdf` |
+| | §4.1 title block "in the bottom right hand corner of the drawing space"; A0–A3 horizontal only, A4 vertical only | orientation + title block place | same |
+| | §4.2 "The border shall be 20 mm wide on the left edge, including the frame … All other borders are 10 mm wide"; "frame … continuous lines of 0,7 mm width" | frame | same |
+| | §3 "The size designation shall be placed in the bottom border at the right corner" | `A1` text | same |
+| ISO 7200:2004 Data fields in title blocks (via IS 11665:2009, "identical with ISO 7200 : 2004") | Table 1 identifying: Legal owner M, Identification number M (16), Revision index O (2), Date of issue M (10), Segment/sheet number M (4), Number of segments/sheets O, Language code O; Table 2: Title M (25/30), Supplementary title O; Table 3: Responsible department O, Technical reference O, Approval person M, Creator M, Document type M, Classification O, Document status O ("In preparation", "Under approval", "Released", "Withdrawn"), Page number O, Number of pages O, Paper size O; §6 "The total width is 180 mm" | the fields and the 180 mm width (§4) | `law.resource.org/pub/in/bis/S01/is.11665.2010.pdf`; iTeh sample of ISO 7200:2004 confirms Table 1 |
+| ISO 13567 (layer names) | — | NOT applied: std2d keeps its AIA/NCS-style names (A-WALL-FULL …); the importer reads them. Stated, not changed. | — |
+
+Not checked and not claimed: ISO 3098 lettering heights (std2d's TXT_NOTE 2.0 mm is written as it is); ISO 5457 §4.3 centring marks and
+§4.4 grid reference system (not drawn in this slice: a known gap, listed in §9).
+
+## §2 Output choice (item 1): views composed at scale in ONE drawing, in paper millimetres, with the frame — not paper-space viewports
+
+Tested 2026-12-14 against the readers this product ships and the dev reader:
+- our reader `viewer/dxf_sheet_view.js` (`parse` / `toDrawList`): reads every entity of ENTITIES flat; it ignores group 67 (paper-space flag)
+  and has no VIEWPORT handler (grep: no `VIEWPORT`, no `67`). A paper-space layout would be drawn overlaid on model space, wrong.
+- `modeller/lib/dxf-parser.js` (gdsestimating dxf-parser, what the importer uses): reads `inPaperSpace` but has no VIEWPORT entity handler
+  ("Unhandled entity VIEWPORT"), no OBJECTS / LAYOUT section. Viewports would be lost.
+- ezdxf 1.4.3 (dev time) reads layouts, but it is not in the page.
+So a paper-space sheet would read correctly only in desktop CAD. **Decision: the sheet DXF is ONE drawing in paper millimetres
+(`$INSUNITS` 4, 1 unit = 1 mm on paper), every view transformed `paper = anchor + model / scale`, the ISO 5457 frame and the ISO 7200 title
+block drawn in it.** Every web reader above draws it right, and a CAD user prints it 1:1. The per-view model-space DXF set (1 unit = 1 model
+mm) is still written next to it, unchanged, for CAD reuse and for the importer (round trip, §8). Dimensions in the sheet DXF are written as
+their drawn parts (lines + text, the *D block content), not as DIMENSION entities: a DIMENSION in a paper-mm drawing would measure paper mm.
+
+## §3 Item 1 — views at a chosen scale on one sheet
+
+**3.1 Scale in the writer.** `writeStdSet(q, prefix, {scale})` (JS) and `std2d.py --scale` (oracle): `scale` ∈ the ISO 5455 §5.1 reduction
+list (anything else: refused, `§GAP:scale_not_iso`, the set is not written). Default 100 = today, byte-identical output at 100. Every
+annotation that is a paper size becomes `paper mm x scale`: SCALE itself, BUBBLE_MIN_SPACING = 8.4 mm paper (written `84 * SCALE / 10`, exact
+840 at 100), GRID_STAGGER = 9 mm paper (`9 * SCALE`), and the JS-only marks (north arrow 15 / 5 / 8 / 4.5 mm paper, stair arrow 2.5 mm,
+scale bar height 2 / label 3.5 / inset 15 mm; the bar itself stays 5 x 1 m of model). The view title says `1:<scale>`. Scoped sets (§L6 KEY /
+wing sheets, `std2d_scopes.js` 2 x 100 / 5 x 100 texts) stay 1:100 only: a sheet takes unscoped views (stated).
+Parity: the oracle takes the same `--scale`; W-STD2D-SET's difference list must equal §0's at 1:100 AND at 1:50.
+
+**3.2 The sheet.** New pure module `modeller/sheet_compose.js` (UMD, no DOM, `window.SheetCompose`):
+- `ISO` constants from §1 (papers, scales, line groups, title block fields, borders).
+- A sheet = `{paper, lineGroup, views: [{id, scale, row: {x, y}}], fields}`. A **view** is one std2d view DXF at its scale. Its **anchor** is
+  the model point (0, 0) of that view's DXF; the layout row `{x, y}` is where the anchor lands on paper (mm from the sheet's lower-left
+  corner). Paper = row + model / scale. The anchor is a model point, not the drawn extent, so an edit that changes a view's extent does not
+  move the view (§7).
+- **Auto first fit (YELLOW default).** Views in set order (plans by storey, elevations F/R/L/Ri, roof, section), each as its drawn paper box
+  (our reader's bounds / scale + 5 mm), packed in shelves from the top-left of the drawing space, 10 mm apart, never over the title block
+  (180 mm wide, bottom right). Paper: the user's, or (YELLOW) the smallest ISO size in which every chosen view fits at its scale; none fits
+  -> `§SHEET_FIT none` with the overflow in mm and nothing is placed by guess. Each auto row is logged `§SHEET_ROW view=… x=… y=… by=auto`.
+- **Place-view edit row.** The user moves one view: `{view, x, y}` (mm). `by=user`. A user row is never recomputed by the auto fit; it is
+  refused if the view's box leaves the drawing space or overlaps the title block (`§SHEET_ROW refused …`), and the old row stays.
+- Main scale (ISO 5455 §4.2) = the scale of the view with the largest paper area; written in the title block Scale field. Each view keeps
+  its own scale in its own title.
+- **Sheet DXF** (§2): `Std2dDxf.Doc` (the same writer), layers = the std2d layers + `SHEET-FRAME`, `SHEET-TTLB`, with the ISO 128 weights of
+  §6; the frame per ISO 5457 §4.2; the size designation (`A1`) in the bottom border at the right corner (§3 of ISO 5457).
+- Log: `§SHEET paper=A1 mm=841x594 views=4 main_scale=1:50 lineGroup=0.5`, one `§SHEET_VIEW id=… scale=… box=x0,y0,x1,y1 anchor=x,y by=auto|user`
+  per view, `§SHEET_FIT …`.
+- **UI** (`dxf_export_ui.js`, after the drawable report): a SHEET section: each view a row (include ✓, scale select from the ISO list), paper
+  select (Auto = smallest that fits, yellow), the view rows with x / y inputs (yellow while auto), "Download sheet (DXF + PDF)". Scripts
+  lazy (loaded on first use of the section), as the rest of the export.
+
+**3.3 Witness W-SHEET-GRADE, item 1 arms** (`modeller/tests/witness_sheet_grade.js`, node; Duplex_ARC.ifc through the browser extractor
+path, as W-L5-ROUNDTRIP). Witness sheet: A1, FLOOR_LEVEL_1 + FLOOR_LEVEL_2 at 1:50, FRONT + SECTION at 1:100 (two scales on one sheet).
+- `G1 PAPER` (issue: the sheet is not the ISO size): the outer frame line = 841 x 594 mm; the drawing frame = 20 / 10 / 10 / 10 mm in.
+- `G2 SCALE` (issue: a view is not at its stated scale): for every view, every grid line pair's distance on the sheet (read back by OUR
+  reader AND ezdxf) = the model grid spacing (from `R.grid`) / that view's scale, |Δ| ≤ 0.1 mm; and its title text ends with `1:<scale>`.
+- `G3 ANNOTATION` (issue: annotation sized for another scale): every grid bubble on the sheet has radius 4.0 mm (BUBBLE_R) ± 0.01 in every view.
+- `G4 LAYOUT` (issue: views overlap / leave the space / sit on the title block): the view boxes are pairwise disjoint, inside the drawing
+  space, outside the title block.
+- `G5 PLACE-ROW` (issue: moving one view disturbs others): a user row (+30, −20 mm) on FRONT moves every FRONT entity by exactly that and
+  leaves every other entity's coordinates identical; a row that would overlap the title block is refused.
+- `G6 READERS` (issue: one reader sees a different sheet): our reader and ezdxf give the same entity count per layer.
+- `G7 PARITY-ORACLE`: W-STD2D-SET difference list at 1:50 = at 1:100 = §0 (run in BIMCompiler).
+Every arm reads INCONCLUSIVE when its population is empty (no grid pair, no view). On untouched main: the module does not exist -> RED.
+
+## §4 Item 2 — title block fields from project data
+
+ISO 7200 fields (§1) in a 180 mm block, bottom right of the drawing space. Each field has a value AND a source; nothing is invented:
+
+| Field (ISO 7200) | Value from | When the model does not state it |
+|---|---|---|
+| Title (5.2.2, M) | the sheet's views: the view titles joined (`LEVEL 1 PLAN, LEVEL 2 PLAN, FRONT ELEVATION, SECTION A-A`) | — (always derived) |
+| Supplementary title (5.2.3) = project name | IfcProject.LongName, else IfcProject.Name, else IfcBuilding.Name | YELLOW placeholder `Project name` |
+| Identification number (5.1.3, M) = drawing number | — (no model field holds a drawing number) | YELLOW placeholder `Drawing no.` |
+| Revision index (5.1.4) | — | YELLOW placeholder `Rev.` |
+| Date of issue (5.1.5, M) | — (the IFC's dates are the model's, not this drawing's release) | YELLOW placeholder `Date of issue` |
+| Segment/sheet number (5.1.6, M) / Number of sheets (5.1.7) | the sheet's number in this export (1 / 1) | — |
+| Creator (5.3.5, M) = author | IfcOwnerHistory.OwningUser → IfcPerson (given + family name) | YELLOW placeholder `Creator` |
+| Legal owner (5.1.2, M) | IfcOwnerHistory.OwningUser → IfcOrganization.Name (non-empty) | YELLOW placeholder `Legal owner` |
+| Approval person (5.3.4, M) | — | YELLOW placeholder `Approved by` |
+| Document type (5.3.6, M) | `Drawing` (convention: what this is) | — |
+| Document status (5.3.8) | `In preparation` (ISO 7200 5.3.8's first term) until the user changes it | — |
+| Scale | ISO 5455 §4.2 main scale | — |
+| Paper size (5.3.11) | the sheet's ISO size | — |
+
+- The model values come from the IFC through the extractor core: an optional `ctx.projectInfo` callback in `extractToDb` receives
+  `{name, longName, phase, person, organization}` read with web-ifc from IfcProject / IfcOwnerHistory (no DB table changes; the core's
+  tables stay row-for-row the same). A `.db` input (§L5.9) has only `project_metadata.project_name / building_name`: those are used.
+- The BIM Document register (`modeller/tools/project_inputs.js`: no / rev / status per sheet) is not reachable from the export path today:
+  stated, not wired (§9).
+- A YELLOW field is drawn in the title block as its placeholder in yellow-marker style on screen, and in the files as the placeholder text with
+  `?` (e.g. `Drawing no. ?`) so a printed sheet shows it is not filled; the user fills it in the SHEET section (one text input per field).
+  Filled values persist with the layout rows (§7). Log `§SHEET_TB field=… value=… src=model|user|derived|yellow`.
+- Witness arms: `T1 FIELDS` (issue: a field is missing or invented): every ISO 7200 M field is present; each value equals its source
+  (Duplex: project name `Duplex Apartment` = IfcProject.LongName; creator `cskender` = IfcPerson.GivenName; legal owner: the IFC's
+  organization name is empty -> YELLOW); every unstated field is a placeholder with `?`. `T2 USER` (issue: a user value does not reach the
+  files): a filled drawing number appears in the DXF and the PDF and the yellow count drops by one. Read back from BOTH files.
+
+## §5 Item 3 — vector PDF
+
+- New `modeller/sheet_pdf.js` (UMD, pure; PDFKit and the font bytes are injected): the sheet draw list (paper mm) -> PDF. Page = the ISO size
+  in points (mm x 72 / 25.4), no margins. Lines and polylines as stroked paths with the §6 width, dashed linetypes as dash arrays (CENTER /
+  DASHED pattern lengths from the DXF LTYPE table x the sheet's LTSCALE), arcs as arcs, SOLID hatches as fills; text as TEXT (Liberation
+  Sans embedded, the same font file the ERP uses), font size = DXF text height / cap height ratio of the font (Liberation Sans capHeight
+  1409 / 2048 em) so a 2.5 mm text has 2.5 mm capitals; alignment and rotation as the DXF says. Coordinates with PDFKit's 6 decimals.
+- **One writer:** `common/pdfwriter/pdfkit.standalone.js` is used as it is (no fork, no copy, the file is not edited), loaded lazily from
+  `../common/pdfwriter/` the first time a sheet PDF is asked for; fonts fetched then. Not precached (the ERP does not precache it either):
+  the first PDF needs the network once, then the browser cache. ERP PDFs stay byte-identical because nothing under `common/pdfwriter/` or
+  `erp/overlay/ninja/` changes; `erp/tests/witness_ninja_pdf.js` is run before and after to show it.
+- Deterministic: CreationDate = the export's date (witness: fixed), no random id beyond PDFKit's own.
+- Log `§SHEET_PDF bytes=… paths=… texts=… fonts=1 page_pt=2383.94x1683.78`.
+- Witness arms (read with `modeller/pdf2dxf/pdf_reader.js`, the PDF2BIM lane's reader; page size also with poppler `pdfinfo`, words also
+  with poppler `pdftotext -bbox`): `P1 PAGE` (paper = ISO size ± 0.01 pt), `P2 SCALE` (every view's grid-pair distance on the PDF = model /
+  scale ± 0.1 mm), `P3 TEXT` (every view title, every dimension value, every title-block value is a WORD in both readers, within 1 mm of its
+  DXF insertion), `P4 WEIGHTS` (§6 per class), `P5 SAME-AS-DXF` (every DXF line of the sheet has a PDF path segment at the same place ±0.05 mm),
+  `P6 ERP-UNCHANGED` (ninja PDF witness same result as main, `common/pdfwriter` files unchanged).
+
+## §6 Item 4 — line-weight hierarchy and dimension strings (ISO 128)
+
+**Classes (ISO 128-23 Table 1) per std2d layer**, widths from ONE line group (Table 2; YELLOW default group 0.5, because its WIDE line
+(0.5 mm) is the cut-wall weight the writer already states (A-WALL-FULL 0.50); the user may pick 0.35 or 0.7):
+| class | width (group 0.5) | layers | ISO 128-23 |
+|---|---|---|---|
+| CUT (hatched) | wide 0.5 | A-WALL-FULL, A-WALL-PRTN, A-WALL-CURT, A-COLS, S-COLS, S-SLAB, A-SECT | 01.2.1 (std2d hatches the cut solid: A-WALL-PATT) |
+| SEEN | narrow 0.25 | A-WALL (elevation outlines), A-ROOF, A-FLOR-OTLN, A-DOOR, A-GLAZ, A-GLAZ-SILL, A-FLOR-STRS | 01.1.11, 01.1.12, 01.1.4 |
+| HIDDEN / overhead | narrow 0.25, dashed | A-GLAZ-OVHD, A-DOOR-OVHD | 02.1.3 |
+| DIM | narrow 0.25 | A-ANNO-DIMS | 01.1.7, 01.1.8 |
+| GRID | narrow 0.25, long-dash-dot | A-GRID lines | 01.1.5 (std2d draws it CENTER) |
+| SYMBOL | 0.35 | grid bubbles, A-ANNO-LEVL, A-ANNO-TTLB marks (north arrow, scale bar) | §5 "graphical symbols" |
+| HATCH | fill (no stroke) | A-WALL-PATT | 01.1.2 |
+| FRAME | 0.7 | SHEET-FRAME | ISO 5457 §4.2 |
+| TB | narrow 0.25 | SHEET-TTLB lines | (ISO 7200 states no width: the group's narrow line, stated) |
+Text is text (glyphs filled), not a stroked width.
+- Rule checked: every width ∈ ISO 128-2 §5.1; WIDE = 2 x NARROW (Table 2 1:2); in every plan and the section: min(CUT) > max(SEEN ∪ DIM ∪
+  GRID ∪ HIDDEN); DIM and GRID = NARROW. A layer with no class -> `§SHEET_LW unclassified layer=…` and the witness FAILS (a new std2d layer
+  must be classed here first).
+- The per-view model-space DXF set keeps the writer's own layer weights (parity with the oracle); the SHEET DXF and the PDF carry §6.
+- **Dimension strings:** the plans' running strings are std2d's (T3 / T2 / T1, unchanged, oracle = std2d.py `_dim`). On the sheet each
+  dimension's printed value must equal its own measured paper length x the view's scale (the value is model mm, rounded as the writer
+  writes it), and each string's parts must add up to its overall. Arms: `L1 SERIES`, `L2 RATIO`, `L3 HIERARCHY` (per view), `L4 DIM-THIN`,
+  `D1 DIM-VALUES` (every DIMENSION of every view on the sheet: text = round(paper length x scale), |Δ| ≤ 0.5 mm model + rounding),
+  `D2 CHAINS` (per side, T3 parts sum = T1 and T2 parts sum = grid extent), read from the PDF AND the sheet DXF.
+
+## §7 Item 5 — regenerate on edit
+
+- The sheet state (paper, line group, views + scales, layout rows, filled title fields) is saved as ONE JSON row per model in
+  `localStorage['m-sheet:' + prefix]` and reused on the next export of that model; a re-export re-runs std2d on the edited model and composes
+  with the KEPT rows. Auto rows are kept too once a sheet was downloaded (they become the sheet's layout; "Auto layout" re-fits on request).
+- Witness `R1 MOVE` (issue: an edit changes more than the edited element, or the layout drifts): on the extracted Duplex model, one interior
+  wall is moved +0.5 m in X (its bbox + its vertex buffer, the model edit), the set re-written, the sheet composed with the same rows. On paper:
+  every entity carrying that wall's BIMGUID moved by exactly 500 / scale mm (±0.01) in x and 0 in y; every entity not carrying it and not a
+  dimension or grid derived from it is at identical coordinates; the dimensions / grid lines that DID change are listed by name with the
+  model reason (a face-run dimension of that wall). Read from the PDF (the wall's cut outline segments) and the sheet DXF. The wall is chosen
+  so the derived grid does not change (not exterior, not gridded: from `§WALL … ext=False gridded=False`); `INCONCLUSIVE` if none exists.
+- In the browser, the export re-reads the user's IFC (`window.__lastIfcFile`); a Modeller edit reaches the 2D export only through the IFC the
+  Modeller saves. Checked in item 5's PR: if the edited model does not reach the export, that is the gap and it is closed (or ⛔ if it needs
+  a direction decision).
+
+## §ROUND-TRIP-CLOSED (item 6) — W-ROUNDTRIP-CLOSED
+
+**Issue:** W-L5-ROUNDTRIP proves the exported set re-imports and "qualifies"; it never compares the re-imported building with the original.
+**Loop:** model (IFC) -> the sheet-grade set (the per-view DXF set at the sheet's scales, with its markings, the set that ships next to the
+sheet; the composed sheet DXF is a print in paper mm and is not an importer input, §2) -> our importer (`dxf2bim_import.js` readSheets /
+gate / convert, as the Modeller runs it) -> BIM -> compare with the original extracted model.
+**PDF lap:** the PDF2BIM lane reads PDFs of the house types it has rules for (`pdf2dxf/types/*`); a std2d sheet is not one of them, and the lane
+is paused. The PDF arm therefore reads INCONCLUSIVE with that reason (it is not dropped and not faked).
+**Residents:** Duplex_ARC (2 storeys) and one more std2d draws (a public multi-storey resident from the cached DBs; named in the RESULT).
+**Comparison, per class (walls, doors, windows, slabs, roofs, grid lines, levels):** counts; walls: axis (start/end) and thickness; doors /
+windows: insertion position (centre in plan), width, height, sill; levels: elevation. Matching is by position (nearest within tolerance, one
+to one), not by GUID (the drawing does not carry GUIDs as identity for the importer).
+**Tolerance basis (from the drawing):** a line on the sheet is as precise as its own width: positions within HALF the narrow line width on
+paper x the scale (group 0.5: 0.125 mm x 100 = 12.5 mm at 1:100; 6.25 mm at 1:50); sizes (thickness, width, height) the same; levels the
+same. The measured max deviation is printed beside every row, so an exact match reads as exact.
+**Every difference is reported by name** (class, original id/name, the value each side). A difference the 2D cannot carry by nature is
+`OUT-OF-SET` with its reason (furniture / MEP / spaces not drawn on the architectural set; a curtain wall's panels; an element the writer
+reports as `§GAP`), never silently dropped. A value the drawing leaves unstated and the importer fills with a YELLOW default (e.g. a wall
+height from the storey band) is `YELLOW` in the table, with the importer's own source.
+**Second lap:** the re-imported model's wall moved 0.5 m, sheets regenerated: the moved line is the only change on paper (§7's arm, on the
+round-tripped model).
+Output: one table per resident `class | original | re-imported | matched | max dev | OUT-OF-SET | YELLOW | differences`. RED / INCONCLUSIVE
+on main (the comparison does not exist).
+
+## §8 Witness W-SHEET-GRADE — the whole list and how it is run
+
+`NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_sheet_grade.js [IFC]` (default `IFC/Duplex_ARC.ifc`); writes
+`modeller/tests/logs/witness_sheet_grade.log`; prints `§RESULT judged=N fails=F PASS|FAIL|INCONCLUSIVE`. ezdxf / poppler arms run when
+`python3 -c "import ezdxf"` / `pdfinfo` exist, else that arm is INCONCLUSIVE (named). Regressions kept green (or at their main status):
+W-E2E-DXF-EXPORT, W-L5-ROUNDTRIP, W-SHEET-FRAME, W-STD2D-SET (difference list = §0), `erp/tests/witness_ninja_pdf.js`.
+
+## §9 Not in these items / ⛔
+
+- ISO 5457 §4.3 centring marks and §4.4 grid reference system: not drawn (a "shall" of ISO 5457; next slice).
+- BIM Document register -> title block (number / rev / status): the register lives in the ERP; the export has no link to it.
+- Scoped (wing / KEY) sheets on a composed sheet: 1:100 only, not composed.
+- Several sheets in one export: one sheet per download; the user repeats.
+- Editable annotation (moving a dimension or a tag on the sheet): not in scope (only whole views move).
+
+## §10 RESULTS (appended per item, newest last)

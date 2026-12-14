@@ -1500,6 +1500,7 @@ Why: BIMCompiler #195 (§14 LF-4) moved the std set's twelve 819 x 759 window pr
 - Regression: `witness_dxf_convert.js` local 17/17 and `DXF_LIB=oci` 17/17 (C1 FILLS 36/36; load average 23, no crash this run); `witness_dxf_import_node.js` old + std fail=0; `witness_dxf_lib_oci_node.js` O1-O4; W-IFC-SPATIAL 4/4, W-IFC-EXPORT-SEED 7/7, W-BONSAI-IFC PASS.
 
 ## L5. BIM → 2D export inside the Modeller (2026-10-17, spec before code)
+> **2026-12-14: sheet grade (views at ISO scales on one sheet, ISO 7200 title block, vector PDF, ISO 128 weights, regenerate, the closed round trip) is specified in `prompts/SPEC_SHEETS.md`** (owner go: "Printable is an ok to go now").
 User flow (user, 2026-10-17): open the user's BIM in the Modeller so the user and the code can check all is proper and markings auto-derive; then Export → choose DXF.
 
 ### L5.1 Steps
