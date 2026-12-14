@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=2bafbb5c', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=6aedf97b', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -62,7 +62,7 @@
         s.onload = () => { console.log(TAG + ' §WALL ' + f.replace(/\?.*$/, '') + ' loaded on first use'); res(); };
         s.onerror = () => { console.warn(TAG + ' LOAD_FAIL ' + f.replace(/\?.*$/, '')); rej(new Error('load failed ' + f.replace(/\?.*$/, ''))); }; document.head.appendChild(s); });
       // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS): level_geom.js (what the level rows mean over a log) comes in the same promise
-      this._wgP = Promise.all([one('wall_geom.js?v=cbd27206', 'WallGeom'), one('roof_geom.js?v=94f94879', 'RoofGeom'), one('level_geom.js?v=47aa4ec8', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
+      this._wgP = Promise.all([one('wall_geom.js?v=40824617', 'WallGeom'), one('roof_geom.js?v=94f94879', 'RoofGeom'), one('level_geom.js?v=47aa4ec8', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
       return this._wgP;
     },
     _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
@@ -127,6 +127,7 @@
         if (o.op_type === 'GEOM_WALL') { walls.set(String(o.id), { id: o.id, at: i, P: pi && (pi.size || pi.typed || pi.topBound) ? DP.resolve(o, ops).parameters : par(o), moves: [] }); return; }
         const P = par(o);
         if (o.op_type === 'GEOM_MOVE') { const w = walls.get(String(P.parent)); if (w) w.moves.push({ at: i, dx: +P.dx || 0, dy: +P.dy || 0, dz: +P.dz || 0 }); }
+        else if (o.op_type === 'GEOM_MIRROR') { const M = this._mirrorOf(P); if (M) (P.members || []).forEach(f => { const w = walls.get(String(f)); if (w) w.moves.push({ at: i, mirror: M }); }); }   // §3b.1 MIRROR: a reflection in op order (deriveJoins composes it)
         else if (o.op_type === 'GEOM_ROTATE' || o.op_type === 'GEOM_SCALE') skip.add(String(P.parent));
         else if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => { if (c && c.featureId != null) skip.add(String(c.featureId)); });
         else if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (m && m.featureId != null) skip.add(String(m.featureId)); });
@@ -138,6 +139,8 @@
       this._wjMemo = { ops, J };
       return J;
     },
+    // §3b.1 MIRROR (prompts/SPEC_LEVELS_JOINS.md §3b.1 — Witness: W-MIRROR): a GEOM_MIRROR row's line as {p, u} (a point on it, its direction); null = no line
+    _mirrorOf(P) { const L = P && P.line; if (!L || !L[0] || !L[1]) return null; const ux = L[1][0] - L[0][0], uy = L[1][1] - L[0][1]; return Math.hypot(ux, uy) > 1e-9 ? { p: [+L[0][0], +L[0][1]], u: [ux, uy] } : null; },
     // a wall row with its derived join (P._jc) and a key part for it (the worker keys the leaf op_hash + ':p' + _pk: §PARAM's mechanism)
     _withJoin(o, jc) {
       const P = Object.assign({}, typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters), s = JSON.stringify(jc, (k, v) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 : v));
@@ -565,6 +568,13 @@
         if (!RM || !RM.accumulate) { console.warn(TAG + ' §ROOMMOVE bonsai_roommove.js not loaded — GEOM_ROOM_MOVE rows NOT folded (refusing to half-apply)'); break; }
         RM.accumulate(typeof op.parameters === 'string' ? JSON.parse(op.parameters) : op.parameters, moveBy);
       }
+      // §3b.1 MIRROR (SPEC_LEVELS_JOINS.md §3b.1): a mirror's riders (hosted doors / windows: meshes, never reflected) take the rigid motion the row
+      // resolved at commit (into the mirrored hole, swing side kept) — the same net map, so foldInsert's own move / yaw-about-centre path applies it
+      for (const op of ops) {
+        if (op.op_type !== 'GEOM_MIRROR') continue;
+        const P = typeof op.parameters === 'string' ? JSON.parse(op.parameters) : op.parameters;
+        for (const r of (P.riders || [])) { if (!r || r.fid == null) continue; const a = moveBy.get(r.fid) || { dx: 0, dy: 0, dz: 0, drot: 0, fx: 1, fy: 1, fz: 1 }; a.dx += +r.dx || 0; a.dy += +r.dy || 0; a.drot += +r.drot || 0; moveBy.set(r.fid, a); }
+      }
       // §STRETCH-1: GEOM_GRID_MOVE makes inserts grid-STRETCHABLE host-side. Collect each op's per-feature commands
       // IN OP ORDER (the worker folds B-rep solids; inserts are skipped there → host-side here, NO double-apply).
       const gridBy = new Map();                                          // featureId -> [command,…] (ordered)
@@ -707,6 +717,7 @@
           return [P.child].concat(idx && window.SdgCascade ? window.SdgCascade.rideClosure(idx, P.child) : []);
         }
         case 'GEOM_ROOM_MOVE': return (P.members || []).map(m => m && m.featureId).filter(f => f != null);
+        case 'GEOM_MIRROR': return (P.members || []).concat((P.riders || []).map(r => r && r.fid)).filter(f => f != null);   // §3b.1 MIRROR: its members (worker solids) + its riders (host meshes)
         case 'GEOM_PARAM': return P.parent == null ? null : (window.DesignerParam && ops && (P.path === 'w' || P.path === 'h') ? window.DesignerParam.paramTouch(o, ops) : [P.parent]);   // §FAMILY: + the host of each opening tied to a flexed insert   // §PARAM (SPEC_DESIGNER_PARITY.md §3): the edited element (a worker leaf: its key gains ':p'+digest; its through-host cuts re-key with it)
         // §TYPE (SPEC_DESIGNER_PARITY.md §4): a type row touches every instance of its type (Bonsai.types — the types' own index, never a ride);
         // a retype touches its element. Read by designer_param.js touchOf; not loaded → null → the full replay (§3.1 fallback rule)

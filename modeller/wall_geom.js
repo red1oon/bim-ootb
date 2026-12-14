@@ -36,6 +36,8 @@
   }
   function unit(v) { var l = Math.hypot(v[0], v[1]); return l > EPS ? [v[0] / l, v[1] / l] : null; }
   function cross(a, b) { return a[0] * b[1] - a[1] * b[0]; }
+  // §3b.1 MIRROR (prompts/SPEC_LEVELS_JOINS.md §3b.1): the linear part of the reflection about a line through p along u ({p, u}) — x' = a·x + b·y …
+  function reflOf(M) { var ux = +M.u[0], uy = +M.u[1], l2 = ux * ux + uy * uy; return { a: (ux * ux - uy * uy) / l2, b: 2 * ux * uy / l2, c: 2 * ux * uy / l2, d: (uy * uy - ux * ux) / l2 }; }
 
   // the band's two radii of an arc wall (left of a CCW axis = towards the centre = the smaller radius)
   function radii(r, t, justify) { var o = offsets(t, justify); return { ri: r - o[1], ro: r - o[0] }; }
@@ -184,7 +186,7 @@
   }
 
   // ── §WALL-JOINS (prompts/SPEC_LEVELS_JOINS.md §2): joins DERIVED from the walls' axes, never stored as geometry ──
-  // deriveJoins(list) — list = [{id, at, P (effective row), moves:[{at, dx, dy, dz}], skip?}] in any order; at = the row's place in the (expanded) op
+  // deriveJoins(list) — list = [{id, at, P (effective row), moves:[{at, dx, dy, dz} | {at, mirror: {p, u}}], skip?}] in any order; at = the row's place in the (expanded) op
   // list, moves = the translations the fold applies to that wall (its own GEOM_MOVE rows, derived rides, level edits). skip = not a pure translation
   // (rotated / grid-scaled) or not straight: it keeps its stored join and takes none.
   // TOPOLOGY (op order, "as drawn"): a wall A joins an EARLIER wall B when, with B where it stood when A was drawn and their heights overlapping:
@@ -202,9 +204,21 @@
     var EPS = 1e-9, W = [], byId = {}, pairs = [], notes = [];
     (list || []).forEach(function (w) { var P = par(w.P), ax = P.axis && P.axis.line; if (!w.skip && ax && +P.thickness > 0) W.push({ id: w.id, at: w.at, P: P, ax: ax, t: +P.thickness, moves: w.moves || [] }); });
     W.sort(function (a, b) { return a.at - b.at; });
-    var pos = function (w, at) { var d = [0, 0, 0]; for (var i = 0; i < w.moves.length; i++) { var m = w.moves[i]; if (m.at < at) { d[0] += +m.dx || 0; d[1] += +m.dy || 0; d[2] += +m.dz || 0; } } return d; };
-    var axis = function (w, d) { return [[w.ax[0][0] + d[0], w.ax[0][1] + d[1]], [w.ax[1][0] + d[0], w.ax[1][1] + d[1]]]; };
-    var zr = function (w, d) { var z = (w.P.base && +w.P.base.z) || 0; return [z + d[2], z + d[2] + (+w.P.height || 0)]; };
+    // a wall's transform at a place in the log = its moves AND (§3b.1 MIRROR) its reflections, composed in op order: an affine plan map
+    // {a, b, c, d, tx, ty} (x' = a·x + b·y + tx, y' = c·x + d·y + ty) + tz. Translations only → a = d = 1, b = c = 0: the arithmetic below is the old one.
+    var pos = function (w, at) {
+      var A = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0, tz: 0, m: 1 };
+      for (var i = 0; i < w.moves.length; i++) {
+        var m = w.moves[i]; if (!(m.at < at)) continue;
+        if (m.mirror) { var R = reflOf(m.mirror), na = R.a * A.a + R.b * A.c, nb = R.a * A.b + R.b * A.d, nc = R.c * A.a + R.d * A.c, nd = R.c * A.b + R.d * A.d, p = m.mirror.p;
+          var qx = A.tx - p[0], qy = A.ty - p[1]; A = { a: na, b: nb, c: nc, d: nd, tx: p[0] + R.a * qx + R.b * qy, ty: p[1] + R.c * qx + R.d * qy, tz: A.tz, m: -A.m }; }
+        else { A.tx += +m.dx || 0; A.ty += +m.dy || 0; A.tz += +m.dz || 0; }
+      }
+      return A;
+    };
+    var ap = function (A, p) { return A.m === 1 && A.a === 1 && A.b === 0 && A.c === 0 && A.d === 1 ? [p[0] + A.tx, p[1] + A.ty] : [A.a * p[0] + A.b * p[1] + A.tx, A.c * p[0] + A.d * p[1] + A.ty]; };
+    var axis = function (w, A) { return [ap(A, w.ax[0]), ap(A, w.ax[1])]; };
+    var zr = function (w, A) { var z = (w.P.base && +w.P.base.z) || 0; return [z + A.tz, z + A.tz + (+w.P.height || 0)]; };
     var zOver = function (a, b) { return Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1e-6; };
     var cross2 = function (p, q, r) { return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); };
     var meet = function (a, b) {   // crossing of two infinite lines a, b ([[x,y],[x,y]]) → [x,y] | null (parallel)
@@ -216,7 +230,7 @@
     // ── topology ──
     var joinOf = {}, takenL = {};   // 'id:e' → {kind, other, oe}
     for (var i = 0; i < W.length; i++) {
-      var A = W[i], a = A.ax, zA = zr(A, [0, 0, 0]);
+      var A = W[i], a = A.ax, zA = zr(A, pos(A, -Infinity));
       for (var e = 0; e < 2; e++) {
         var best = null;
         for (var j = 0; j < i; j++) {
@@ -268,7 +282,11 @@
     var finAx = function (w) { return axis(w, fin[w.id]); };
     var caps = {}, broken = 0, joined = 0, kept = 0;
     var setCap = function (w, e, cap) { (caps[w.id] = caps[w.id] || {})[e === 0 ? 'start' : 'end'] = cap; };
-    var toRow = function (w, p) { return [p[0] - fin[w.id][0], p[1] - fin[w.id][1]]; };
+    // world → the wall's row frame (the inverse of its final transform); a cap's direction goes back through the linear part only
+    var toRow = function (w, p) { var A = fin[w.id]; if (A.m === 1 && A.a === 1 && A.b === 0 && A.c === 0 && A.d === 1) return [p[0] - A.tx, p[1] - A.ty];
+      var x = p[0] - A.tx, y = p[1] - A.ty, det = A.a * A.d - A.b * A.c; return [(A.d * x - A.b * y) / det, (-A.c * x + A.a * y) / det]; };
+    var dirRow = function (w, v) { var A = fin[w.id]; if (A.m === 1 && A.a === 1 && A.b === 0 && A.c === 0 && A.d === 1) return v;
+      var det = A.a * A.d - A.b * A.c; return [(A.d * v[0] - A.b * v[1]) / det, (-A.c * v[0] + A.a * v[1]) / det]; };
     var seenPair = {};
     Object.keys(joinOf).forEach(function (k) {
       var id = k.slice(0, k.lastIndexOf(':')), e = +k.slice(k.lastIndexOf(':') + 1), J = joinOf[k], A = W2[id], B = W2[J.other];
@@ -283,18 +301,19 @@
         var X = meet(aF, bF); if (!X) return brk('parallel');
         var uB = unit([bF[1][0] - bF[0][0], bF[1][1] - bF[0][1]]), awayB = J.oe === 0 ? uB : [-uB[0], -uB[1]];
         var m = [awayA[0] + awayB[0], awayA[1] + awayB[1]]; if (Math.hypot(m[0], m[1]) < 1e-9) m = [-uA[1], uA[0]];
-        setCap(A, e, { c: toRow(A, X), m: m }); setCap(B, J.oe, { c: toRow(B, X), m: m });
+        setCap(A, e, { c: toRow(A, X), m: dirRow(A, m) }); setCap(B, J.oe, { c: toRow(B, X), m: dirRow(B, m) });
         if (!seenPair[pk]) { seenPair[pk] = 1; pairs.push([isNaN(+A.id) ? A.id : +A.id, isNaN(+B.id) ? B.id : +B.id, 'L']); joined++; }
         return;
       }
       // T: A's end on B's near face (the face on the side of A's body)
       var uBt = unit([bF[1][0] - bF[0][0], bF[1][1] - bF[0][1]]), nB = [-uBt[1], uBt[0]], oB = offsets(B.t, B.P.justify);
+      if (fin[B.id].m === -1) oB = [-oB[1], -oB[0]];   // §3b.1: a mirrored wall's band lies on the other side of its world axis' left normal
       var side = (aF[1 - e][0] - bF[0][0]) * nB[0] + (aF[1 - e][1] - bF[0][1]) * nB[1], on = side > 0 ? oB[1] : oB[0];
       var c0 = [bF[0][0] + on * nB[0], bF[0][1] + on * nB[1]], face = [c0, [c0[0] + uBt[0], c0[1] + uBt[1]]];
       var Xt = meet(aF, face); if (!Xt) return brk('parallel');
       var LB = dist(bF[0], bF[1]), st = (Xt[0] - c0[0]) * uBt[0] + (Xt[1] - c0[1]) * uBt[1];
       if (st < -B.t / 2 || st > LB + B.t / 2) return brk('T-outside-host');
-      setCap(A, e, { c: toRow(A, c0), m: uBt });
+      setCap(A, e, { c: toRow(A, c0), m: dirRow(A, uBt) });
       pairs.push([isNaN(+A.id) ? A.id : +A.id, isNaN(+B.id) ? B.id : +B.id, 'T']); joined++;
     });
     // each wall: its derived caps (an end with no join = a butt). A cap that would leave no wall (its ends cross on a face) breaks that wall's joins.
