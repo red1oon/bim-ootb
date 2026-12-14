@@ -714,3 +714,12 @@ W-ROUNDTRIP-CLOSED main `969dc8999` → branch: **RT Clinic slabs FAIL 0/3 → P
 Kept: W-SHEET-GRADE 20/20, W-L5-ROUNDTRIP 7/0, W-L43 7/0, W-F7 stairs PASS on Clinic, W-KINDS PASS (no body kind added), W-HEADFRAME 5/0, browser
 W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. W-STD2D-SET (BIMCompiler, std2d.py `stair_landings`): the difference list equals main's on
 DXARC.db and CLINIC2.db at 1:100 and 1:50 (`§STAIR_LANDING` 3 = 3 lines JS = Python, no A-FLOR-STRS-OVHD layer difference).
+
+### §10.29 SPEC + RESULT item 7 — W-BRIDGE-LONG B2 restated (2026-12-14)
+B2 said "every non-slab element byte-identical to BASE": any change that ADDS elements on purpose (the §10.19 door headers: Clinic +12, two residents +2)
+is red by design, and stays red against every older BASE. Restated: (a) no non-slab element of BASE is lost or changed (guid, class, vertices), and
+(b) every element BASE does not have is printed `§B2_ADDED <db> guid= class= handle= named|NOT NAMED` and passes only when the change names it by guid
+in `B2_ALLOW` (a JSON file the change ships with its PR); anything else still FAILS. Result vs BASE = origin/main `f7217fd73`: **B2[CLINIC2] PASS**
+(1775 = 1775, lost_or_changed 0, added 0), **B2[DXARC] PASS** (143, 0, 0); B1 PASS on both. B3[DXARC] FAILS on main with main's own witness
+(`long=0 listed=`, unchanged here, not this item). Not run: a falsifier with a real addition (the §10.24 branch's marks are unknown to main's reader,
+so BASE refuses that set); the next change that adds elements is its first run.
