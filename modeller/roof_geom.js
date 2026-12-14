@@ -184,9 +184,12 @@
   }
 
   // ── PICK WALLS (spec §2: "click a closed chain of drawn walls and the boundary is that chain's inner or outer face line") ──
-  // walls = [{id, P (the GEOM_WALL row), xf (its §WALL-XF placement or null)}], startId = the picked wall, side = 'inner' | 'outer', WG = WallGeom.
-  // Follows straight walls end → start (≤1e-6 m, placed) from the picked one back to it; the face line is each wall's start corner on that side —
-  // exact only where consecutive walls are mitred (one drawn chain), so a corner that does not close is refused, never patched.
+  // walls = [{id, P (the GEOM_WALL row, its derived join as P._jc when it has one), xf (its §WALL-XF placement or null)}], startId = the picked wall,
+  // side = 'inner' | 'outer', WG = WallGeom.
+  // §2b (prompts/SPEC_LEVELS_JOINS.md §2b — Witness: W-PICK-JOINED): the chain follows the walls' JOINED corners, not their rows' ends: from the picked
+  // wall's end, the next wall is the one whose end has the same two corners (the mitre of an L — a one-gesture chain's stored join or a derived join of
+  // walls drawn in separate gestures, wall_geom.js deriveJoins), entered at that end — so a wall may run either way along the chain. The face line is
+  // each wall's corner on that side where the chain enters it; a corner that does not close is refused, never patched.
   function wallChainRing(walls, startId, side, WG) {
     var byId = {}; walls.forEach(function (w) { byId[String(w.id)] = w; });
     var no = function (why) { return { ok: false, reason: 'pick-walls-not-closed', why: why }; };
@@ -197,26 +200,36 @@
       w._pl = { A: pl(P.axis.line[0]), B: pl(P.axis.line[1]), ring: fp.ring.map(pl) };
       return w._pl;
     };
+    // the corners of a wall's end e (0 = its row start, 1 = its row end): the ring is [A right, B right, B left, A left] in the row frame
+    var ends = function (w, e) { var r = placed(w).ring; return e === 0 ? [r[0], r[3]] : [r[1], r[2]]; };
+    var near = function (p, q) { return Math.hypot(p[0] - q[0], p[1] - q[1]) <= 1e-6; };
+    var same = function (a, b) { return (near(a[0], b[0]) && near(a[1], b[1])) || (near(a[0], b[1]) && near(a[1], b[0])); };
     var w0 = byId[String(startId)]; if (!w0) return no('#' + startId + ' is not a drawn wall');
     if (!placed(w0)) return no('#' + startId + ' is an arc wall (a slab boundary follows straight walls only)');
-    var order = [w0], cur = w0, guard = 0;
+    var order = [{ w: w0, f: true }], cur = order[0], guard = 0, how = { stored: 0, derived: 0, reversed: 0 };
     while (guard++ < walls.length + 1) {
-      var e = placed(cur).B, nx = null;
-      for (var i = 0; i < walls.length; i++) { var w = walls[i]; if (w === cur || !placed(w)) continue; var a = placed(w).A; if (Math.hypot(a[0] - e[0], a[1] - e[1]) <= 1e-6) { nx = w; break; } }
-      if (!nx) return no('no drawn wall starts where #' + cur.id + ' ends — the chain is open');
-      if (nx === w0) break;
-      if (order.indexOf(nx) >= 0) return no('the chain from #' + startId + ' loops without returning to it');
+      var ex = ends(cur.w, cur.f ? 1 : 0), nx = null;
+      for (var i = 0; i < walls.length && !nx; i++) {
+        var w = walls[i]; if (w === cur.w || !placed(w)) continue;
+        for (var e = 0; e < 2; e++) if (same(ex, ends(w, e))) { nx = { w: w, f: e === 0 }; break; }
+      }
+      if (!nx) return no('no drawn wall is joined where #' + cur.w.id + ' ends — the chain is open (walls that merely butt are not joined: draw against the wall, or J)');
+      if (nx.w === w0) { if (!nx.f) return no('the chain returns to #' + startId + ' at its own end'); break; }
+      if (order.some(function (x) { return x.w === nx.w; })) return no('the chain from #' + startId + ' loops without returning to it');
       order.push(nx); cur = nx;
     }
     if (order.length < 3) return no('a closed chain needs 3 walls (' + order.length + ')');
-    var axis = order.map(function (w) { return placed(w).A; }), left = area(axis) > 0;   // CCW chain: the left (o[1]) faces are inside
+    order.forEach(function (x) { if (!x.f) how.reversed++; if (par(x.w.P)._jc) how.derived++; else how.stored++; });
+    // the corner where the chain enters / leaves a wall, on its left (l) or right (r) as the chain runs
+    var at = function (x, enter, left) { var r = placed(x.w).ring; if (x.f) return enter ? (left ? r[3] : r[0]) : (left ? r[2] : r[1]); return enter ? (left ? r[1] : r[2]) : (left ? r[0] : r[3]); };
+    var axis = order.map(function (x) { return x.f ? placed(x.w).A : placed(x.w).B; }), left = area(axis) > 0;   // CCW chain: the faces on its left are inside
     var useLeft = (side === 'inner') === left;
-    var ring = order.map(function (w) { var r = placed(w).ring; return useLeft ? r[3] : r[0]; });
-    for (var k = 0; k < order.length; k++) {   // the corner closes: this wall's end corner on that side = the next wall's start corner
-      var r1 = placed(order[k]).ring, r2 = placed(order[(k + 1) % order.length]).ring, endC = useLeft ? r1[2] : r1[1], startC = useLeft ? r2[3] : r2[0];
-      if (Math.hypot(endC[0] - startC[0], endC[1] - startC[1]) > 1e-6) return no('the corner between #' + order[k].id + ' and #' + order[(k + 1) % order.length].id + ' is not joined (walls of different gestures butt; draw the chain in one gesture)');
+    var ring = order.map(function (x) { return at(x, true, useLeft); });
+    for (var k = 0; k < order.length; k++) {   // the corner closes: where the chain leaves this wall on that side = where it enters the next
+      var a = at(order[k], false, useLeft), b = at(order[(k + 1) % order.length], true, useLeft);
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-6) return no('the corner between #' + order[k].w.id + ' and #' + order[(k + 1) % order.length].w.id + ' does not close on that side');
     }
-    return { ok: true, ring: ccw(ring), ids: order.map(function (w) { return w.id; }), side: side };
+    return { ok: true, ring: ccw(ring), ids: order.map(function (x) { return x.w.id; }), side: side, how: how };
   }
 
   return { TAG: TAG, KINDS: KINDS, PITCH_MAX: PITCH_MAX, area: area, ccw: ccw, checkRing: checkRing, checkSlab: checkSlab, slabZ: slabZ, slab: slab,
