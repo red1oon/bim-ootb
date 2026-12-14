@@ -965,3 +965,19 @@ the original has no solid there to measure; at 2.234 / 4.021 it is solid, 0.124 
   1.000 m; of its 3 openings 2 are filled and the empty one, `3eM8…sfL` 0.298 m, is marked `§OPENING_EMPTY`: cause not probed), and 7 walls `thickness off` 0.019..0.700 m (`3Egy…gtU`, `…qUb`,
   `…qVN` 0.751 × 0.751 box, `…t0o` 0.603 × 0.603 box, `3LbNSB…FXR`, `…FjP`, `…Fks`: square or L boxes whose solid across the axis at a station includes a return
   leg; not probed).
+
+### §10.39 STATUS after items 3 + 4 + §10.38 (2026-12-14, for the next builder)
+W-ROUNDTRIP-CLOSED on main `ed2dc30b9`: `§RESULT judged=18 fails=2` — Clinic walls **989/1012** (23 differences), Clinic doors **243/250** (7); every other Clinic
+row and every Duplex row PASS. Modeller sw v437 live. Residuals, each with its measured reason:
+- **Doors (7):** 6 curtain-wall glass doors `centre off 0.040 / 0.045 m` (§10.36a: the set states no door depth inside its curtain band); `1qc5…VC` `centre off
+  0.183 m` (§10.32: its host is the wall over the door only, not cut by the plan).
+- **Walls, writer-log reason (14, `§RT_REASON`):** the plan draws less than the wall (`§GRID_DRAWN_WALL drawn ≠ bbox`, D25) and/or an empty opening it hosts is not
+  marked (`§OPENING_EMPTY_END`: no host jamb on one side, the two 18.536 m parapets' "starts 5.180 m late" among them; `§OPENING_EMPTY_CLOSED`: the plan draws
+  another wall through it) and/or it is drawn on another storey's plan. Next for these: a void whose one jamb is ANOTHER wall of a different height (the bridge
+  answers `GAP:gap_height_conflict` today) — a bridge rule, watch W-DOOR-ELEV D5.
+- **Walls, thickness (7), probed (`solidWidth` per station vs the re-imported pieces):** the original is not a rectangle in plan at the cut, the re-imported piece is
+  its box: `3Egy…qVN` solid 0.175 inside a 0.751 box (piece 17.563..18.314 = the whole box), `3LbNSB…FjP` 0.124 inside 0.339 (piece = the box), `3Egy…gtU` 0.124
+  at 25 / 50 % but 0.066 at 75 % (the outline narrows), `3LbNSB…FXR` 0.054 / 0.054 / 0.035 (same); `…t0o`, `…Fks`, `…qUb` the same family (not printed one by
+  one). Next: the plan writer's outline of a non-rectangular wall vs the reader's rect piece (a reader rule, the `polygon_footprint` path).
+- **Walls, not probed (2):** `0ayGa9…xNk` (Roof - Main parapet, gap 7.916 m; only `§COLLINEAR_DROP` names it) and `3LbNSB…BEp` (gap 1.000 m; its empty opening
+  `3eM8…sfL` is marked). Piece `500` (no original wall): §10.32.
