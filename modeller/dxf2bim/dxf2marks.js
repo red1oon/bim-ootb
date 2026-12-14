@@ -12,7 +12,7 @@
   // §L56 falsifier switch: DXF_NO_SCHED_SILL_ONLY=1 (env / page global) = a window schedule entry without a height is malformed, as before
   function noKind() { return (typeof process === 'object' && process.env && process.env.DXF_NO_KIND === '1') || (typeof self !== 'undefined' && !!self.DXF_NO_KIND); }   // §L58 falsifier switch
   function noSillOnly() { return (typeof process === 'object' && process.env && process.env.DXF_NO_SCHED_SILL_ONLY === '1') || (typeof self !== 'undefined' && !!self.DXF_NO_SCHED_SILL_ONLY); }
-  var SINGLE = ['SET', 'VIEW', 'NAME', 'UNITS', 'LEVEL', 'FACE', 'HAXIS', 'REGION', 'ROOF', 'PITCH', 'HEADFRAME', 'CUT', 'SCOPE', 'FRAME', 'WALLMIN', 'PLANE', 'SHEETNO', 'STAIR', 'GABLEWINDOW'], MULTI = ['GRIDX', 'GRIDY', 'GRIDH', 'GRIDA', 'Z', 'EXCLUDE', 'OPENING', 'LABEL', 'SCHEDULE', 'TAG', 'ALLOWANCE', 'WALLTOP', 'LAYER', 'BODYZ', 'SIZE', 'DEFAULT', 'ACCEPT', 'FIXTURE', 'KIND', 'LANDING'];
+  var SINGLE = ['SET', 'VIEW', 'NAME', 'UNITS', 'LEVEL', 'FACE', 'HAXIS', 'REGION', 'ROOF', 'PITCH', 'HEADFRAME', 'CUT', 'SCOPE', 'FRAME', 'WALLMIN', 'PLANE', 'SHEETNO', 'STAIR', 'GABLEWINDOW'], MULTI = ['GRIDX', 'GRIDY', 'GRIDH', 'GRIDA', 'Z', 'EXCLUDE', 'OPENING', 'LABEL', 'SCHEDULE', 'TAG', 'ALLOWANCE', 'WALLTOP', 'LAYER', 'BODYZ', 'SIZE', 'DEFAULT', 'ACCEPT', 'FIXTURE', 'KIND', 'LANDING', 'VOID'];
   var NEED = { DRAWING: ['SET', 'VIEW', 'UNITS'], PLAN: ['SET', 'VIEW', 'LEVEL', 'UNITS'], ELEV: ['SET', 'VIEW', 'FACE', 'HAXIS', 'UNITS'], ROOF: ['SET', 'VIEW', 'LEVEL', 'UNITS', 'ROOF'], SECTION: ['SET', 'VIEW', 'UNITS', 'HAXIS', 'CUT'] };   // ROOF view: lane spec L2.3 D1; SECTION: L1.4 F5
 
   // bim-ootb lane spec L4.2: @LAYER=<name>,<type> - the rule types the reader of each view accepts (+ dims / grid: qualify settings, 'ignore' for the readers)
@@ -137,10 +137,10 @@
         if (d.allowance[ac] && (d.allowance[ac].w !== an[0] || d.allowance[ac].h !== an[1])) { errors.push(err('MARK:conflict', '@ALLOWANCE ' + ac + ' has two values', { handle: m.handle })); return; }
         d.allowance[ac] = { w: an[0], h: an[1] };
       } else if (key === 'SCHEDULE') {
-        var sp = val.split(','), sc = sp[1], sn = sp.slice(2).map(Number), sok = (sc === 'wall' && sp.length === 3) || ((sc === 'door' || sc === 'window') && sp.length === 4) || (sc === 'window' && sp.length === 5);   // §F8 D24: a window's optional 5th value = its sill above the level
+        var sp = val.split(','), sc = sp[1], sn = sp.slice(2).map(Number), sok = (sc === 'wall' && sp.length === 3) || ((sc === 'door' || sc === 'window') && sp.length === 4) || (sc === 'window' && sp.length === 5) || (sc === 'door' && (sp.length === 5 || sp.length === 6));   // §F8 D24: a window's optional 5th value = its sill above the level; SPEC_SHEETS §10.36: a door's 5th = its sill, 6th = its own frame
         var sillOnly = sc === 'window' && sp.length === 5 && sp[3].trim() === '' && sp[4].trim() !== '' && !noSillOnly();   // §L56: a window entry may leave its height empty when it states a sill (window.height yellow)
-        if (!sok || sp[0].trim() === '' || sn.some(function (n, i) { return !(sillOnly && i === 1) && (!isFinite(n) || sp[i + 2].trim() === ''); })) { errors.push(err('MARK:malformed', '@SCHEDULE needs text,door|window,w,h (window: [,sill]; w,,sill = no height) or text,wall,t: ' + val, { handle: m.handle })); return; }
-        var sent = sc === 'wall' ? { text: sp[0], class: sc, t: sn[0] } : sillOnly ? { text: sp[0], class: sc, w: sn[0] } : { text: sp[0], class: sc, w: sn[0], h: sn[1] }; if (sp.length === 5) sent.sill = sn[2];
+        if (!sok || sp[0].trim() === '' || sn.some(function (n, i) { return !(sillOnly && i === 1) && (!isFinite(n) || sp[i + 2].trim() === ''); })) { errors.push(err('MARK:malformed', '@SCHEDULE needs text,door|window,w,h (window: [,sill]; w,,sill = no height; door: [,sill[,frame]]) or text,wall,t: ' + val, { handle: m.handle })); return; }
+        var sent = sc === 'wall' ? { text: sp[0], class: sc, t: sn[0] } : sillOnly ? { text: sp[0], class: sc, w: sn[0] } : { text: sp[0], class: sc, w: sn[0], h: sn[1] }; if (sp.length >= 5) sent.sill = sn[2]; if (sp.length === 6) sent.frame = sn[3];
         var sdup = d.schedule.find(function (q) { return q.text === sent.text && q.class === sent.class; });
         if (sdup && JSON.stringify(Object.assign({}, sdup, { by: undefined })) !== JSON.stringify(sent)) { errors.push(err('MARK:conflict', '@SCHEDULE ' + sent.text + ' (' + sc + ') has two sizes', { handle: m.handle })); return; }
         if (!sdup) { sent.by = by; d.schedule.push(sent); }
@@ -148,6 +148,12 @@
         var ap = val.split(','), aw = (ap[1] || '').trim(), ad = (ap[2] || '').trim(), ar = ap.slice(3).join(',').trim(), ac0 = (ap[0] || '').trim();
         if (!ac0 || !aw || !/^\d{4}-\d{2}-\d{2}$/.test(ad) || !ar) { errors.push(err('MARK:malformed', '@ACCEPT needs <code>,<who>,<YYYY-MM-DD>,<reason>: ' + val, { handle: m.handle })); return; }
         (d.accept = d.accept || []).push({ code: ac0, who: aw, date: ad, reason: ar, by: by, handle: m.handle });
+      } else if (key === 'VOID') {                                                           // SPEC_SHEETS §10.24 (G8.4): an empty opening (no door, no window) in the wall gap at this point: width, z0, z1 (m, absolute)
+        var vp = val.split(','), vn = vp.map(Number);
+        if (vp.length !== 3 || vp.some(function (t) { return t.trim() === ''; }) || vn.some(function (q) { return !isFinite(q); }) || !(vn[0] > 0) || !(vn[1] < vn[2])) { errors.push(err('MARK:malformed', '@VOID needs <width m>,<z0 m>,<z1 m> with width > 0 and z0 < z1: ' + val, { handle: m.handle })); return; }
+        d.voids = d.voids || []; var vAt = d.voids.find(function (q) { return q.x === m.x && q.y === m.y; });
+        if (vAt && (vAt.width !== vn[0] || vAt.z0 !== vn[1] || vAt.z1 !== vn[2])) { errors.push(err('MARK:conflict', '@VOID at (' + m.x + ',' + m.y + ') has two values', { handle: m.handle })); return; }
+        if (!vAt) d.voids.push({ width: vn[0], z0: vn[1], z1: vn[2], x: m.x, y: m.y, handle: m.handle, by: by });
       } else if (key === 'LANDING') {                                                        // SPEC_SHEETS §10.22 (G8.3): a half landing's z range (m, absolute), AT a point inside its A-FLOR-STRS-OVHD outline
         var lp = val.split(','), ln = lp.map(Number);
         if (lp.length !== 2 || lp.some(function (t) { return t.trim() === ''; }) || ln.some(function (q) { return !isFinite(q); }) || !(ln[0] < ln[1])) { errors.push(err('MARK:malformed', '@LANDING needs <z0 m>,<z1 m> with z0 < z1: ' + val, { handle: m.handle })); return; }
@@ -255,6 +261,7 @@
     d.walltop.sort(function (p, q) { return p.level - q.level; });
     d.walltop_walls.sort(function (p, q) { return parseInt(p.wall, 16) - parseInt(q.wall, 16); });
     if (d.layers) d.layers.sort(function (p, q) { return p.layer < q.layer ? -1 : p.layer > q.layer ? 1 : 0; });   // present only when the sheet states @LAYER
+    if (d.voids) d.voids.sort(function (p, q) { return p.x - q.x || p.y - q.y; });
     if (d.landings) d.landings.sort(function (p, q) { return p.x - q.x || p.y - q.y; });
     if (d.stairs && d.stairs.length > 1) { delete d.stair; delete d.by.STAIR; d.stairs.sort(function (p, q) { return p.x - q.x || p.y - q.y; }); }   // §10.14: no single stair
     return { desc: d, errors: errors };

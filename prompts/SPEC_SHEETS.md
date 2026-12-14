@@ -786,3 +786,198 @@ in `B2_ALLOW` (a JSON file the change ships with its PR); anything else still FA
 (1775 = 1775, lost_or_changed 0, added 0), **B2[DXARC] PASS** (143, 0, 0); B1 PASS on both. B3[DXARC] FAILS on main with main's own witness
 (`long=0 listed=`, unchanged here, not this item). Not run: a falsifier with a real addition (the §10.24 branch's marks are unknown to main's reader,
 so BASE refuses that set); the next change that adds elements is its first run.
+
+### §10.30 SPEC item 6a — the Roof - Main parapet tops (10.601 vs 12.650 / 12.670) (2026-12-14)
+Probe (CLINIC2.db, the reader's wall-height pass on `FLOOR_ROOF_MAIN`): the parapet pieces `A0`, `B6`, `B8`, `BA` (walls `0ayGa9…whM`, `2$JMvr…sd8v`, `2j55…G5t`)
+carry the writer's own `@WALLTOP=handle:B6,12.65` (etc.), but `applyWallHeights` (dxf2elev.js) gave them `base 0, height 1.351, height_source=elevation,
+elev_members=[A1]`: `A1` is the RIGHT (maxX) elevation's rectangle y 35.717..35.984 z 9.25..10.601, the END of the low wall `2cDwFt…` (x −20.42..−13.62, top
+10.601) that stands nearest that face in the same band. The "exact span" path takes a rectangle whose span equals the wall's span on ANY face the wall does not
+touch: seen end-on, every wall of the band has that span, and only the nearest one is drawn. The marking never applies (applyWallTops only takes walls the
+elevation left with `GAP:no_elevation_height`).
+- **Rule (reader, dxf2elev.js applyWallHeights):** a wall NOT on the face whose top the plan states per handle (`@WALLTOP=handle:`) takes an exact-span
+  rectangle only when the face SEES it: the plan's wall pieces whose near side lies nearer that face (by more than tol), taken together, do not cover its span.
+  Else the rectangle is not its own: logged `§DXF-WALL-BEHIND handle= part= face= span= rect=`, and the wall takes its own `@WALLTOP` IN that pass (the one
+  `markedWall` of applyWallTops; a wall left pending there loses its openings' host for the door / window passes that follow). A wall ON the face is
+  unchanged (nothing is nearer). A marking whose base lies BELOW the plan's level is not taken this way: it states a wall running up through the storey
+  (measured: HHSM2's curtain band `2C5`, marked 0.094..10.6 on Level 2, took it and one opening at its end went `GAP:gap_height_conflict`, blocking 166 → 167). A wall with NO per-handle marking keeps the end rectangle: measured, applying the rule to every wall hid 64 pieces (most are the
+  pieces of ONE run split at its openings, seen end-on: the same wall, the same top) and one Clinic run lost its height (`3LbNSB…BWM` gap 1.000 m, blocking
+  341 → 342), so the rule is bounded to the walls the sheet states per handle. Reader only: no writer rule changes, W-STD2D-SET parity untouched.
+- **Witness:** W-ROUNDTRIP-CLOSED walls row. RED on main: `RT_DIFF … (Roof - Main …): top 10.601 vs 12.670` (4 walls). Expected: those tops match; Duplex unchanged.
+
+### §10.31 SPEC item 6b — the 2 MISSING Second Floor walls (2026-12-14)
+Probe: `3MOO…N7` (partition, z 4.57..6.642) and `2d8H…NxT` (furring, z 4.57..6.675) ARE drawn (pieces `69F`, `28E` on `A-WALL-PRTN`); no elevation shows
+them, and the writer logged `WALLTOP piece 69F: matches walls with different tops, no marking (gap stays)`: the piece also lies inside the box of `2j55…HL7`
+(exterior panel, z 6.761..9.176, the band y 28.493..28.760 over both), a wall standing ABOVE the plan's cut (5.770) that the plan does not draw. The reader
+then has no height (`GAP:no_elevation_height`), the wall is MISSING.
+- **Rule (std2d_marks.js planWallTop, a marking rule; std2d.py writes no markings, as §10.22's marks):** a wall the plan's cut plane does not cross
+  (`§PLAN_CUT … cut_z`, std2d §L1.5 P1: drawn when z0 < cut_z < z1) owns no drawn piece (nor "covers" one for the other-storey rule), UNLESS it stands ON a
+  wall the cut crosses that holds the same piece (its z0 = that wall's top within ELEV_TOL: one wall split in height, the drawn piece is the stack). Measured:
+  without the stack clause JKR2's `2Iu5…tT` (84.5..85.8, cut) got its own top 85.8 while its window (85.5..87.0) stands in `1qfd…pe` (85.8..87.8, stacked
+  on it, not drawn): 7 openings outside the wall, blocking 182 → 184. The marks it adds are logged as before (`WALLTOP=handle:…`).
+- **Witness:** W-ROUNDTRIP-CLOSED walls row (RED on main: the 2 MISSING).
+
+### §10.32 MEASURED item 6c — piece `500` and the 1.73 m door `1qc5…VC` (one cause, not fixed: a measured reason) (2026-12-14)
+The door's host `3LbNSB…DUC` is the wall OVER the door only (z 2.134..4.468, x −38.720..−38.596); the First Floor cut (1.200) does not cross it, so the plan
+does not draw it (writer `§GAP GAP:opening_host_not_cut guid=1qc5… host=3LbNSB…DUC z=(2.134,4.468) cut_z=1.200`). What the plan draws around the door: the
+furring `…Bw`/`…OJ` (x −38.720..−38.666) and two returns `…39q`/`…Ow` (x −38.666..−38.284, 54 mm deep) whose ends are exactly the 1.73 m gap; the hinge
+(x −38.658, the door's own centre line) lies 8 mm outside the furring band, so the §10.19 layered rule takes the returns' band −38.666..−38.284: the door's
+centre is 0.183 m off and the bridge's header over it is piece `500` (z 2.210..4.468), which overlaps no original wall. Both close only when the set states
+the wall the cut does not cross (an overhead header line), which the plan's cut rule does not draw: no fix in this pass; the reason stands in the row.
+
+### §10.33a RESULT item 6 (§10.30 + §10.31; §10.32 measured, not fixed) (2026-12-14)
+W-ROUNDTRIP-CLOSED main `8a16a130e` → branch: **Clinic walls 963 → 967/1012** (gone: the 4 `top 10.601 vs 12.6xx` parapet tops, the 2 MISSING Second Floor
+walls; reader `§DXF-WALL-BEHIND handle=B6 … face=maxX … rect=A1@9.25..10.60083` ×9 on Clinic, 1 on First Floor, 0 on Duplex); Clinic blocking 341 → 339;
+Clinic doors 229/250 unchanged; Duplex every row PASS; `§RESULT judged=18 fails=2`. The two 18.536 m parapets still read "starts 5.180 m late, gap 6.905 m
+in the run": their empty openings (item 2, §10.24). Kept: W-DOOR-ELEV D5 PASS on all 6 residents (CLINIC2 341 → 339, DXARC 36, HHSM2 166, JKR2 / JKR3 182,
+SCASTLE 468 = BASE), D7 PASS; W-SHEET-GRADE 20/20; W-L5-ROUNDTRIP 7/0; W-L43 7/0; W-KINDS 5/0; W-HEADFRAME 5/0; doors 11/0, door_dflt_row 4/0, door_cut,
+door_swings 5/0, door_tag 3/0 ×2; browser W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. W-BRIDGE-LONG: B1 PASS; **B2 restated once more**:
+an element BASE has that the change alters ON PURPOSE is printed `§B2_CHANGED <db> guid= class= handle= z a..b -> c..d named|NOT NAMED` and passes only when
+named in `B2_ALLOW` (a LOST element always fails); this change names its 9 (the 8 parapet pieces 9.25..10.601 → their own tops, and `8AE` 0..5.027 → 0..3.950,
+its own `@WALLTOP`) in `modeller/tests/b2_allow/rt_parapet.json`: B2[CLINIC2] PASS (changed 9, unnamed 0), B2[DXARC] PASS. B3[DXARC] FAILS as on main
+(§10.29). W-STD2D-SET: no writer change (std2d.js / std2d.py untouched).
+
+### §10.34 SPEC item 2 — empty openings, marked only where the plan draws the gap (refines §10.24-10.25) (2026-12-14)
+Measured on `feat/rt-voids` rebased on item 6 (§10.30): Clinic walls 967 → 976, blocking 339 → 349: 7 `GAP:void_no_gap` (a curtain band `A-WALL-CURT` or a
+wall drawn through the mark, e.g. `7FD` at (−25990.5, 28628.2); two 13.866 m openings that run past their host's end, `2j55…G5c` / `…Nqh`, where the plan draws
+no wall at all), 2 more whose jambs are two walls of different heights (the parapet openings that start at their host's very end, x0 = −38.826 both), and one
+reader slip (two jamb pieces 0.5 mm apart in band were taken as two bands).
+- **Writer rule (std2d.js AND std2d.py, the same lines):** an empty opening the cut crosses is marked (`§OPENING_EMPTY`) only when (a) its box centre lies in
+  no wall or curtain-band contour the plan draws (`§OPENING_EMPTY_CLOSED guid= storey= at= wall=` otherwise), and (b) its host extends beyond it by more than
+  2 mm at both ends along its long plan axis, i.e. the gap has a host jamb on each side (`§OPENING_EMPTY_END guid= storey= host=` otherwise). Not marked =
+  the plan's gap stays as on main.
+- **Reader (dxf2bim_import.js):** the void's jamb pieces form one band when their cross ranges agree within the snap tolerance (as gapOpenings groups them).
+- **Bridge (dxf2shell.js):** a `void` reaching outside its jambs' wall range is clamped to it (`§DXF-VOID-CLAMP handle= z= wall= -> `): an empty opening is
+  the absence of wall, and outside the re-imported wall there is none to cut (JKR2: a void from 81.092 in a run re-imported from 81.200 → blocking +1).
+- **Witness:** W-ROUNDTRIP-CLOSED walls row; W-DOOR-ELEV D5 (blocking ≤ main on every resident); W-STD2D-SET (the `§OPENING_EMPTY*` family JS = Python).
+
+### §10.34a RESULT item 2 (2026-12-14)
+W-ROUNDTRIP-CLOSED, main + item 6 → branch: **Clinic walls 967 → 975/1012** (gone: 8 "gap in the run" walls whose empty opening now bridges; 37 `§OPENING_EMPTY`
+marked, 8 `§OPENING_EMPTY_CLOSED`, 5 `§OPENING_EMPTY_END`; no `GAP:void_*` left); Clinic blocking 339 = 339; Duplex every row PASS (its empty openings are in
+furniture: none marked). Left from the voids: the two 18.536 m parapets "start 5.180 m late" — their first opening starts at the host's very end
+(`§OPENING_EMPTY_END … 3eM8…6gC host=2j55…G5t`), its left jamb is another wall (`0ayG…wjk`, 9.37..12.278 vs the host 9.25..12.65), so no void is marked and
+the gap stays open as on main. Kept: W-DOOR-ELEV D5 PASS on all 6 residents (CLINIC2 341 → 339, every other = BASE), D7 PASS; W-SHEET-GRADE 20/20; W-L5-ROUNDTRIP
+7/0; W-L43 7/0; W-KINDS 5/0; W-HEADFRAME 5/0; door witnesses as item 6. W-BRIDGE-LONG: B1 PASS; B2[CLINIC2] **INCONCLUSIVE** (new, honest): main's reader
+refuses a set carrying `@VOID` (`MARK:unknown_key`), so there is nothing to compare against (BASE's own set is no help: every guid hashes the set's text); the
+witness used to crash there. B2[DXARC] PASS. W-STD2D-SET (BIMCompiler std2d.py, the same `§OPENING_EMPTY` / `_CLOSED` / `_END` lines): the `§OPENING_EMPTY*`
+family is identical JS = Python (50 lines, CLINIC2 1:100), and the difference list equals main's on CLINIC2 and DXARC at 1:100 and 1:50.
+
+### §10.35 MEASURED items 3 + 4 — door sill AND the door's own frame (2026-12-14, NOT built: context; the next builder starts here)
+Measured on CLINIC2.db (`door_operation.overall_height` vs the IfcDoor box, sill = box z0 − storey placement): 235 doors have frame = box height − OverallHeight
+= **0.076** and sill 0; the **toilet-partition doors** (`M_Toilet Partition:0865 x 1500mm`, 6 at sill 0.250, 2 at 0) and the **curtain-wall glass doors**
+(`M_Curtain Wall Sgl/Dbl Glass`, sill 0.050) have frame **0.000** (−0.002); one `M_Single-Flush 0915 x 2134mm Rated` has sill 0.250 and frame 0.076. So a sill
+alone does NOT close item 3: with sill 0.250 the cubicle head becomes 0.250 + 1.500 + 0.076 = 1.826 vs 1.750 (the reader adds the sheet head frame, §L2.7 (2)).
+- **Item 3 spec (to build):** the door schedule entry takes the window form's 5th value and a 6th: `@SCHEDULE=<label>,door,<w>,<h>[,<sill>[,<frame>]]` (mm),
+  written (std2d_marks.js planDoors) when the door's sill (z0 − level) ≠ 0 or its own frame (box height − OverallHeight) differs from the set's head frame
+  (`@HEADFRAME`, else `CASING` 0.076) by more than 2 mm; both enter the size key so doors that differ get their own label (as planWindows' `S<sill>`).
+  dxf2marks.js: a door entry with 5 or 6 values (`sill`, `frame`). dxf2elev.js applyDoorHeights (schedule path): `head_frame` = the entry's frame when stated,
+  `sill` = the entry's sill; dxf2shell.js bridgeOpenings: a door's z0 = level + sill (the wall below it is infill, as a window's); dxf2mesh.js: the door body
+  on its sill; W-ROUNDTRIP-CLOSED: a door's z0 = level + sill. Marks only (std2d.py writes no markings: W-STD2D-SET untouched). Expected: the 13 sill doors and
+  the 4 cubicle partitions' 0.865 m gap.
+- **Item 4 depends on it.** Built on a scratch branch and measured: comparing the leaf span with box − 2 × `head_frame` whenever no frame line widened the box
+  (`opening_box.along` = `s`) closes the 5 double doors (`§RT_LEAF … leaf 1.830 vs box 1.982 - 2 x 0.076 = 1.830`) but turns 15 frameless doors red (the
+  partitions and curtain-wall doors: `leaf 0.865 vs box 0.865 - 2 x 0.076 = 0.713`), because the reader's `head_frame` is the SHEET's 0.076 for every door.
+  Once item 3 states each door's own frame (0 for those), the same comparison is like for like: build item 4 after item 3, on `head_frame`.
+
+### §10.36 SPEC item 3 — the door's sill AND its own frame on the schedule entry (builds §10.35) (2026-12-14)
+RED on main `2d30df7ac` (W-ROUNDTRIP-CLOSED, Clinic doors 229/250, 21 diffs): 6 curtain-wall glass doors `base 0.000 vs 0.050, head 2.401 vs 2.375` (+ `centre off
+0.040..0.045`), 6 cubicle doors `base 0.000 vs 0.250, head 1.576 vs 1.750` (and 4.570 / 6.146 on Second Floor), 2 cubicle doors at sill 0 `head 6.146 vs 6.070`,
+the Rated door `1eHJ…BAY` `base 0.000 vs 0.250, head 2.210 vs 2.460`; walls: the 4 cubicle partitions `gap 0.865 m in the run`. The probe (`§PROBE` on the reader's
+op) shows each takes `height_source=schedule, head_frame=0.076`, z0 = the level: the entry has no way to say the sill or that the door has no frame.
+- **Writer (std2d_marks.js planDoors, marks only):** per door, sill = box z0 − the storey's elevation, frame = box height − OverallHeight (mm, 0.1). When |sill| > 2 mm
+  or |frame − CASING| > 2 mm (CASING = `dxf2shell_config.js` 0.076, the head frame the reader adds when the set states no `@HEADFRAME`; the writer writes none), the
+  door's size key gains ` S<sill> F<frame>` and its entry is `@SCHEDULE=<label>,door,<w>,<h>,<sill>,<frame>`; every other door keeps the 4-value entry and its old
+  key (so a type whose doors all sit on the floor with the standard frame keeps its plain label). Labels as before: a type with one key keeps its name, else
+  `<type> [<key>]`. std2d.py writes no markings: W-STD2D-SET untouched.
+- **dxf2marks.js:** a DOOR entry takes 4, 5 or 6 values: `w,h[,sill[,frame]]`, each a finite number (a window keeps 4 or 5; 6 values on a window = `MARK:malformed`).
+  Parsed `sill`, `frame`. dxf2types.js scheduleFromDesc carries `frame` (m) beside `sill`.
+- **Reader (dxf2elev.js applyDoorHeights, the schedule path only):** head frame = the entry's `frame` when stated, else the set's (`@HEADFRAME`, else CASING);
+  sill = the entry's `sill` when stated (op param `sill`, m above the level); height = leaf + head frame, as before (measured from the sill). The elevation path is
+  unchanged (it pairs only a door drawn from the level).
+- **Bridge / body / cut (dxf2shell.js bridgeOpenings + placeFills, dxf2mesh.js):** a door's z0 = level + (its `sill`, 0 when absent): the wall under it is infill,
+  as a window's; its body stands on the sill.
+- **Witness:** W-ROUNDTRIP-CLOSED doors row: the door's z0 = level + sill. W-HEADFRAME gains H6..H9 (the 5- and 6-value forms through the real import, the entry's
+  frame beats the sheet's `@HEADFRAME`, malformed forms, and the wall under a sill door is infill). Expected: the 13 sill doors and the 2 sill-0 cubicle heads close,
+  and the 4 cubicle partitions' 0.865 m gap; the curtain-wall doors' `centre off` is NOT a sill/frame fact (the reader takes the curtain band's centre, the door
+  box sits 45 mm off it): measured, its own reason in the result. Duplex: every door sits on its floor with the standard frame (no entry changes): all PASS.
+- **Measured on the build (partitions):** with the sill read, the 4 cubicle partitions (`3qpE…tU4` etc., z 0.25..1.75) still read `gap 0.865 m in the run`: their
+  door (`3qpE…tWA`, z 0.25..1.75) fills the partition's WHOLE height, so the bridge leaves no infill (nothing above, nothing below) and the original wall has no
+  solid there either (its own full-height hole). The walls row compared "pieces cover the run" with no regard to whether the ORIGINAL is solid there. **Witness rule
+  (W-ROUNDTRIP-CLOSED walls row):** a gap in the re-imported run is a difference only where the original wall's own mesh is solid in it: at the gap's 25 / 50 / 75 %
+  stations and at 5 heights (5 / 25 / 50 / 75 / 95 % of the wall's z), `solidWidth` (the mesh cut) finds no solid at all → the gap is the original's own
+  (`§RT_OWN_GAP <wall> gap=a..b`), not counted. A gap where the original is solid at any sample stays a difference. Tolerances unchanged.
+- **Measured on the build (below the floor):** JKR2 has 4 doors whose box starts 50 mm BELOW Level 2 (84.45 vs 84.5, frame 0) and a Bilco floor hatch 297 mm
+  below its floor: stating that sill put each door under its host wall's base (`GAP:opening_outside_wall wall=[84.5,87.65] z=[84.45,86.6]`, D5 blocking 182 → 186).
+  **Writer rule:** a door whose box starts more than 2 mm below its floor states NO sill / frame (its 4-value entry as on main, logged `§MARK_GAP SCHEDULE door
+  <guid>: its box starts <d> mm below its floor`): the plan's storey holds no wall under its floor to cut. Also: the sill / frame text never reads `-0.0` (two
+  keys for one size split a type's label and untagged JKR2 doors).
+- **Keep:** W-DOOR-ELEV D5 (blocking ≤ BASE on every resident), W-BRIDGE-LONG B2 (any changed element named in `B2_ALLOW`).
+
+### §10.36a RESULT item 3 (2026-12-14)
+W-ROUNDTRIP-CLOSED main `2d30df7ac` → branch: **Clinic doors 229 → 238/250**, **Clinic walls 975 → 979/1012**; Duplex every row PASS; `§RESULT judged=18 fails=2`.
+Writer: 7 new entries on Clinic (`0865 x 1500mm [865.0x1500.0 S250.0 F0.0],door,865,1500,250,0`, `… [865.0x1500.0 S0.0 F0.0],…,0,0`, `0915 x 2134mm Rated [915.0x2134.0
+S250.0 F76.0],…,250,76`, the curtain-wall `Sgl Glass` ×2 sizes and `Dbl Glass,door,1800,2326.9,50,-1.9`); Duplex none. Gone: the 13 sill doors' base / head and
+the 2 sill-0 cubicle heads; the 4 cubicle partitions (`§RT_OWN_GAP Clinic 3qpE…tU4 gap=47.244..48.109` ×6 gaps on 4 walls: the original is not solid there either).
+Left in the doors row (12): the 5 double doors `width 1.830 vs 1.982` (item 4), `1qc5…VC` (item 4 + §10.32), and **6 curtain-wall doors `centre off 0.040 / 0.045 m`
+— measured reason:** the reader takes a door's cross position from its host band (`opening_box.band` −37.88..−37.73 on `0bpfx…v4q`, centre −37.805), the IfcDoor's
+box is −37.907..−37.793 (centre −37.850): the glass door stands 45 mm off its curtain band's centre, 27 mm proud of its face; the plan draws the curtain band and
+the swing (hinge at the door's own centre line, x −37.850, std2d doorHingeIfc), and nothing that states a door's depth inside its band, so the reader has no fact
+to place it off the band's centre (a hinge-based rule is not general: the placement path, doorHinge, puts the hinge on a face, e.g. `1eHJ…BAY` hinge −25.776 =
+the band's face, its box centred on the band).
+Kept: W-DOOR-ELEV D5 PASS on all 6 residents (BASE = main: CLINIC2 blocking 339 → 333, DXARC 36 = 36, HHSM2 166 → 152, JKR2 / JKR3 182 = 182, SCASTLE 468 → 460;
+the drops are doors that now bridge, then meet `GAP:lod400_library_unreachable` offline), D7 PASS ×6; W-SHEET-GRADE 20/0; W-L5-ROUNDTRIP 7/0; W-KINDS PASS;
+W-HEADFRAME 12/0 (H1b, H6–H9 new: RED on main, a 5/6-value door entry is `MARK:malformed` there); doors, door_dflt_row 4/0, door_cut, door_swings, door_tag ×2,
+stairs ×2, W-F7 stair: PASS; browser W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. W-BRIDGE-LONG: B1 PASS ×2, B2[DXARC] PASS, B2[CLINIC2]
+INCONCLUSIVE (main's reader refuses a 6-value door entry: nothing to compare against, as §10.34a), B3[DXARC] FAILS as on main (§10.29). W-STD2D-SET untouched
+(marks only). Modeller sw v437.
+
+### §10.37 SPEC + RESULT item 4 — a door's width compared like with like (builds §10.27, §10.35) (2026-12-14)
+RED on main `05d21d8b6`: Clinic doors 238/250, 5 double doors `width 1.830 vs 1.982` and `1qc5…VC` `width 1.730 vs 1.882`: the reader's box for these is the LEAF
+span (`opening_box.along` = `s`, no frame line on the plan widened it), the IfcDoor's box holds the frame (the type names state the leaf: `1830 x 2134mm Exterior`;
+1.982 = 1.830 + 2 × 0.076).
+- **Witness rule (W-ROUNDTRIP-CLOSED doors row, nothing else changes):** when the matched op's box has no frame span (`along` absent or equal to `s`) and the op
+  states its `head_frame` (item 3: the door's own frame, else the set's), the width compared is the leaf span vs the original box − 2 × that head frame, printed
+  `§RT_LEAF <name> <guid> leaf <w> vs box <W> - 2 x <hf> = <W'>`; else the drawn box (frame included) vs the box, as before. One line per resident states how
+  many of each: `§RT_WIDTH <name> doors: <n> compared as the LEAF span …, <m> as the drawn box …`. Tolerance unchanged (6.25 mm). Matching (nearest centre)
+  still uses the box width.
+- **Result:** main → branch **Clinic doors 238 → 243/250** (`§RT_LEAF … leaf 1.830 vs box 1.982 - 2 x 0.076 = 1.830` ×5, `1qc5…` 1.730 = 1.882 − 0.152;
+  `§RT_WIDTH Clinic doors: 20 … LEAF …, 230 … drawn box`); Duplex `0 … LEAF, 14 … drawn box`, every row PASS. The 2 `M_Curtain Wall Dbl Glass` doors compare
+  1.800 vs 1.800 − 2 × (−0.002) = 1.804 (their own frame −2 mm: box height 2.3249 vs OverallHeight 2.3269), inside the 6.25 mm tolerance.
+  Left in the doors row (7), each with its measured reason: 6 curtain-wall glass doors `centre off 0.040 / 0.045 m` (§10.36a: no fact on the set places a door
+  off its band's centre) and `1qc5…VC` `centre off 0.183 m` (§10.32: its host is the wall over the door only, not cut by the plan).
+
+### §10.38 SPEC + RESULT — the walls row: "thickness not measurable" measured, and every wall difference with the writer's own reason (2026-12-14)
+RED on main `485c4487c`: Clinic walls 979/1012, 15 of 34 differences read `thickness not measurable (the cut misses its mesh)`. Probe (the witness's `solidWidth` on
+`0tIh…4Ci`, a 0.969 m wall z 0..4.468, mesh vertex levels 0 / 2.134 / 4.468): at the plan's cut (1.2) every station (25 / 50 / 75 %) lies in its door opening, so
+the original has no solid there to measure; at 2.234 / 4.021 it is solid, 0.124 wide.
+- **Witness rule (thickness):** at a station where the cut meets no solid of the original, the thickness is measured at the middle of the LONGEST band between two
+  consecutive vertex levels of the original's mesh where it is solid (never near an opening's edge: a first try at 50 % of the height landed 4 mm under a Duplex
+  window head inside the 12.5 mm height tolerance and read 4 false `thickness off`), both models at that same station and height; logged `§RT_THICK_AT <name>
+  <guid> cut z … meets no solid … measured at <station>@<z>`. A wall with no solid at any band stays "not measurable".
+- **Witness rule (reasons, nothing re-derived):** every wall difference is matched with the plan writer's own § lines (the 1:50 plans' log): `§GRID_DRAWN_WALL
+  drawn= ≠ bbox=` (the plan draws less than the wall, D25), `§OPENING_EMPTY_END host=` / `§OPENING_EMPTY_CLOSED` (an empty opening it hosts is not marked,
+  §10.34), `§PLAN_CUT … other-storey walls` (drawn on another storey's plan). Printed `§RT_REASON <name> <guid>: <difference> <- <reasons>`, and one count line
+  `§RT_REASONED <name> walls: <k> of <n> differences carry a writer-log reason; not by the writer's log: <guids>`. The verdict is unchanged: a reasoned
+  difference is still a difference.
+- **Result:** main → branch **Clinic walls 979 → 989/1012** (10 walls whose thickness is now measured and matches; 149 `§RT_THICK_AT` lines over both residents),
+  Duplex walls 43/43 PASS (every row PASS), doors 243/250 unchanged. `§RT_REASONED Clinic walls: 14 of 23 differences carry a writer-log reason`. The 6 walls
+  that now read `thickness off <their full thickness>` beside a gap / late start / early end are the same missing run measured at one more station (no new
+  defect). **Not reasoned by the writer's log (9):** `0ayGa9…xNk` (Roof - Main parapet, gap 7.916 m: only `§COLLINEAR_DROP` lines name it), `3LbNSB…BEp` (gap
+  1.000 m; of its 3 openings 2 are filled and the empty one, `3eM8…sfL` 0.298 m, is marked `§OPENING_EMPTY`: cause not probed), and 7 walls `thickness off` 0.019..0.700 m (`3Egy…gtU`, `…qUb`,
+  `…qVN` 0.751 × 0.751 box, `…t0o` 0.603 × 0.603 box, `3LbNSB…FXR`, `…FjP`, `…Fks`: square or L boxes whose solid across the axis at a station includes a return
+  leg; not probed).
+
+### §10.39 STATUS after items 3 + 4 + §10.38 (2026-12-14, for the next builder)
+W-ROUNDTRIP-CLOSED on main `ed2dc30b9`: `§RESULT judged=18 fails=2` — Clinic walls **989/1012** (23 differences), Clinic doors **243/250** (7); every other Clinic
+row and every Duplex row PASS. Modeller sw v437 live. Residuals, each with its measured reason:
+- **Doors (7):** 6 curtain-wall glass doors `centre off 0.040 / 0.045 m` (§10.36a: the set states no door depth inside its curtain band); `1qc5…VC` `centre off
+  0.183 m` (§10.32: its host is the wall over the door only, not cut by the plan).
+- **Walls, writer-log reason (14, `§RT_REASON`):** the plan draws less than the wall (`§GRID_DRAWN_WALL drawn ≠ bbox`, D25) and/or an empty opening it hosts is not
+  marked (`§OPENING_EMPTY_END`: no host jamb on one side, the two 18.536 m parapets' "starts 5.180 m late" among them; `§OPENING_EMPTY_CLOSED`: the plan draws
+  another wall through it) and/or it is drawn on another storey's plan. Next for these: a void whose one jamb is ANOTHER wall of a different height (the bridge
+  answers `GAP:gap_height_conflict` today) — a bridge rule, watch W-DOOR-ELEV D5.
+- **Walls, thickness (7), probed (`solidWidth` per station vs the re-imported pieces):** the original is not a rectangle in plan at the cut, the re-imported piece is
+  its box: `3Egy…qVN` solid 0.175 inside a 0.751 box (piece 17.563..18.314 = the whole box), `3LbNSB…FjP` 0.124 inside 0.339 (piece = the box), `3Egy…gtU` 0.124
+  at 25 / 50 % but 0.066 at 75 % (the outline narrows), `3LbNSB…FXR` 0.054 / 0.054 / 0.035 (same); `…t0o`, `…Fks`, `…qUb` the same family (not printed one by
+  one). Next: the plan writer's outline of a non-rectangular wall vs the reader's rect piece (a reader rule, the `polygon_footprint` path).
+- **Walls, not probed (2):** `0ayGa9…xNk` (Roof - Main parapet, gap 7.916 m; only `§COLLINEAR_DROP` names it) and `3LbNSB…BEp` (gap 1.000 m; its empty opening
+  `3eM8…sfL` is marked). Piece `500` (no original wall): §10.32.

@@ -545,15 +545,15 @@
     var ws = walls(ops).filter(function (o) { return o.params.rect && !o.params.infill && typeof o.params.height === 'number'; });
     var gaps = [], notes = [], infill = [], voids = [], groups = {};
     function note(code, o, extra) { gaps.push(Object.assign({ code: code, handle: o.params.handle, kind: o.params.kind }, extra || {})); }
-    var opens = ops.filter(function (o) { return o.op_type === 'DXF_OPENING' && (o.params.kind === 'window' || o.params.kind === 'door'); })
+    var opens = ops.filter(function (o) { return o.op_type === 'DXF_OPENING' && (o.params.kind === 'window' || o.params.kind === 'door' || o.params.kind === 'void'); })   // SPEC_SHEETS §10.24: an empty opening is bridged as a window
       .slice().sort(function (a, b) { return hnum(a.params.handle) - hnum(b.params.handle) || (a.params.sill || 0) - (b.params.sill || 0); });
     opens.forEach(function (o) {
       var q = o.params;
       var z0, z1;
-      if (q.kind === 'window') { if (typeof q.sill !== 'number' || typeof q.height !== 'number') { note('GAP:no_height', o); return; } z0 = level + q.sill; z1 = z0 + q.height; }
-      else { if (typeof q.height !== 'number') { note('GAP:no_height', o); return; } z0 = level; z1 = level + q.height; }
+      if (q.kind === 'window' || q.kind === 'void') { if (typeof q.sill !== 'number' || typeof q.height !== 'number') { note('GAP:no_height', o); return; } z0 = level + q.sill; z1 = z0 + q.height; }
+      else { if (typeof q.height !== 'number') { note('GAP:no_height', o); return; } z0 = level + (typeof q.sill === 'number' ? q.sill : 0); z1 = z0 + q.height; }   // SPEC_SHEETS §10.36: a door on a sill (the wall under it is infill)
       var ai, ci, cr, c;
-      if (q.kind === 'window') {                                                                 // window: its own drawn box gives axis and strip (a square corner host has no direction)
+      if (q.kind === 'window' || q.kind === 'void') {                                            // window (and §10.24 void): its own drawn box gives axis and strip (a square corner host has no direction)
         var hz = (q.bbox[2] - q.bbox[0]) >= (q.bbox[3] - q.bbox[1]); ai = hz ? 0 : 1; ci = 1 - ai; cr = [q.bbox[ci], q.bbox[ci + 2]]; c = (q.bbox[ai] + q.bbox[ai + 2]) / 2;
       } else {                                                                                   // door: OP-1b, the strip the closed leaf lies in (not the nearest piece to the hinge)
         var dsx = doorStrip(o, ws, tol); if (dsx.gap) { note(dsx.gap, o); return; }
@@ -602,6 +602,10 @@
       if (g.s1 - g.s0 > cfg.opening.gap_max + tol && !stated) { g.items.forEach(function (it) { note('GAP:opening_gap_unbounded', it.o, { c: it.c, gap: r6(g.s1 - g.s0), gap_max: cfg.opening.gap_max, reason: 'the gap between the wall pieces is longer than an opening gap: no wall is bridged over it (D52)' }); }); return; }   // §D52
       if (Math.abs(zbA - zbB) > ztol || Math.abs(ztA - ztB) > ztol) { g.items.forEach(function (it) { note('GAP:gap_height_conflict', it.o, { a: [r6(zbA), r6(ztA)], b: [r6(zbB), r6(ztB)] }); }); return; }
       var zb = r6(Math.min(zbA, zbB)), zt = r6(Math.max(ztA, ztB));
+      g.items.forEach(function (it) {   // SPEC_SHEETS §10.34: an EMPTY opening is the absence of wall: the part of it outside the jambs' wall range has no wall to cut (JKR2: a void from 81.092 in a run re-imported from 81.2)
+        if (it.o.params.kind !== 'void' || (it.z0 >= zb - ztol && it.z1 <= zt + ztol)) return;
+        var c0 = r6(Math.max(it.z0, zb)), c1 = r6(Math.min(it.z1, zt)); if (!(c1 > c0 + ztol)) return;
+        console.log('§DXF-VOID-CLAMP handle=' + it.o.params.handle + ' z=' + it.z0 + '..' + it.z1 + ' wall=' + zb + '..' + zt + ' -> ' + c0 + '..' + c1); it.z0 = c0; it.z1 = c1; });
       var bad = g.items.filter(function (it) { return it.z0 < zb - ztol || it.z1 > zt + ztol; });
       if (bad.length) { bad.forEach(function (it) { note('GAP:opening_outside_wall', it.o, { z: [it.z0, it.z1], wall: [zb, zt] }); }); return; }
       var iv = g.items.map(function (it) { return [Math.max(zb, it.z0), Math.min(zt, it.z1)]; }).sort(function (p, q) { return p[0] - q[0]; });
@@ -676,7 +680,7 @@
       if (!cands.length) { g('GAP:lod400_orientation', { element_ref: m.ref, along: alongX ? 'x' : 'y' }); return; }
       var G = cands[0];
       if (G.faces.length <= 12) { g('GAP:lod400_envelope', { element_ref: m.ref, geometry_hash: G.geometry_hash, triangles: G.faces.length }); return; }
-      var sill = q.kind === 'window' ? q.sill : 0;
+      var sill = q.kind === 'window' ? q.sill : typeof q.sill === 'number' ? q.sill : 0;   // SPEC_SHEETS §10.36: a door's body stands on its sill
       if (typeof sill !== 'number' || typeof q.height !== 'number') { g('GAP:no_height'); return; }
       var cx, cy;
       if (q.kind === 'window') { cx = (q.bbox[0] + q.bbox[2]) / 2; cy = (q.bbox[1] + q.bbox[3]) / 2; }

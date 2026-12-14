@@ -65,7 +65,7 @@ async function resident(name, src) {
   model.walls.forEach(w => { if (Object.values(cutOf).some(z => w.z0 < z && z < w.z1)) drawn.add(w.guid); });   // a wall a plan's cut plane crosses is drawn on it (std2d writePlan's own rule; the foundation plan logs no §WALL)
   const elevOf = {}; model.storeys.forEach(x => { elevOf[x.name] = x.elev; }); const cutZ = w => w.storey in cutByStorey ? cutByStorey[w.storey] : (w.storey in elevOf && elevOf[w.storey] !== null) ? elevOf[w.storey] + 1.2 : null;   // the plan's logged cut, else std2d CUT_OFFSET 1.2 m
   const W0 = model.walls.filter(w => w.cls !== 'IfcCurtainWall'), pieces = out.els.filter(e => e.class === 'IfcWall').map((e, i) => Object.assign(bboxOf(e.vertices), { i, h: e.handle, storey: e.storey }));
-  const used = new Set(), wd = [], wOut = []; let wMatch = 0, wDev = 0, wIn = 0;
+  const used = new Set(), wd = [], wOut = [], wBad = []; let wMatch = 0, wDev = 0, wIn = 0;
   W0.forEach(w => { const ax = (w.x1 - w.x0) >= (w.y1 - w.y0) ? 'x' : 'y', cr = ax === 'x' ? 'y' : 'x', t = w[cr + '1'] - w[cr + '0'], L = w[ax + '1'] - w[ax + '0'], tag = `${w.guid} (${w.storey}, ${ax}-wall ${f3(L)} x ${f3(t)} m)`;
     if (!drawn.has(w.guid)) { const why = !planNames.has(w.storey) ? `storey '${w.storey}' has no wall plan in the set (std2d: §STOREY / roof storey; it is drawn only where the SECTION cuts it)` : `not cut by its plan's cut plane (std2d §PLAN_CUT; the wall spans z ${f3(w.z0)}..${f3(w.z1)})`; wOut.push(`${tag}: ${why}`); return; }
     wIn++;
@@ -75,15 +75,36 @@ async function resident(name, src) {
     const ps = pieces.filter(p => Math.min(p[ax + '1'], w[ax + '1']) - Math.max(p[ax + '0'], w[ax + '0']) > 0 && p[cr + '0'] >= w[cr + '0'] - TOL_PLAN && p[cr + '1'] <= w[cr + '1'] + TOL_PLAN && Math.min(p.z1, w.z1) - Math.max(p.z0, w.z0) > TOL_H);
     if (!ps.length) { wd.push(`${tag}: MISSING, no re-imported piece`); return; }
     ps.forEach(p => used.add(p.i));
-    const iv = ps.map(p => [Math.max(p[ax + '0'], w[ax + '0']), Math.min(p[ax + '1'], w[ax + '1'])]).sort((a, b) => a[0] - b[0]); let end = null, gap = 0; iv.forEach(([a, b]) => { if (end !== null && a > end + TOL_PLAN) gap = Math.max(gap, a - end); end = end === null ? b : Math.max(end, b); });
+    const iv = ps.map(p => [Math.max(p[ax + '0'], w[ax + '0']), Math.min(p[ax + '1'], w[ax + '1'])]).sort((a, b) => a[0] - b[0]); let end = null, gap = 0; iv.forEach(([a, b]) => { if (end !== null && a > end + TOL_PLAN) { const g0 = end, g1 = a;
+      // SPEC_SHEETS §10.36: a gap is a difference only where the ORIGINAL is solid in it (a door filling its wall's whole height leaves no wall in either model)
+      const solid = [0.25, 0.5, 0.75].some(f => [0.05, 0.25, 0.5, 0.75, 0.95].some(h => (solidWidth(w, ax, g0 + f * (g1 - g0), w.z0 + h * (w.z1 - w.z0)) || 0) > 1e-6));
+      if (solid) gap = Math.max(gap, a - end); else say(`§RT_OWN_GAP ${name} ${w.guid} gap=${f3(g0)}..${f3(g1)} (the original's mesh is not solid there at any of 3 stations x 5 heights)`); } end = end === null ? b : Math.max(end, b); });
     // thickness: the original's solid width across its axis (mesh cut at the plan's cut height, or mid-height) vs the re-imported pieces' widths at the SAME stations
-    const zc = (w.z0 < (cutZ(w) || -1e9) && (cutZ(w) || 1e9) < w.z1) ? cutZ(w) : (w.z0 + w.z1) / 2, st3 = [0.25, 0.5, 0.75].map(f => w[ax + '0'] + f * L);
-    let tt = null; st3.forEach(sv => { const o = solidWidth(w, ax, sv, zc); if (o === null) return; const at = ps.filter(p => p[ax + '0'] <= sv && sv <= p[ax + '1'] && p.z0 <= zc && zc <= p.z1).map(p => [Math.max(p[cr + '0'], w[cr + '0']), Math.min(p[cr + '1'], w[cr + '1'])]).sort((a, b) => a[0] - b[0]);
+    const zc0 = (w.z0 < (cutZ(w) || -1e9) && (cutZ(w) || 1e9) < w.z1) ? cutZ(w) : (w.z0 + w.z1) / 2, st3 = [0.25, 0.5, 0.75].map(f => w[ax + '0'] + f * L);
+    // SPEC_SHEETS §10.38: at a station where the cut meets no solid of the original (an opening under the cut), the middle of the longest band between two of its mesh's vertex levels where it is solid (never near an opening's edge); both models at that SAME station and height
+    const zMids = ww => { const zs = []; for (let i = 2; i < ww.v.length; i += 3) zs.push(Math.round((ww.v[i] + ww.c[2]) * 1e4) / 1e4); const u = [...new Set(zs)].sort((a, b) => a - b), m = []; for (let i = 0; i + 1 < u.length; i++) m.push([u[i + 1] - u[i], (u[i] + u[i + 1]) / 2]); return m.sort((a, b) => b[0] - a[0]).map(x => x[1]); };
+    let tt = null, moved = []; st3.forEach(sv => { let zc = zc0, o = solidWidth(w, ax, sv, zc); if (o === null) { const alt = zMids(w).find(z => solidWidth(w, ax, sv, z) !== null); if (alt === undefined) return; zc = alt; o = solidWidth(w, ax, sv, zc); moved.push(`${f3(sv)}@${f3(zc)}`); }
+      const at = ps.filter(p => p[ax + '0'] <= sv && sv <= p[ax + '1'] && p.z0 <= zc && zc <= p.z1).map(p => [Math.max(p[cr + '0'], w[cr + '0']), Math.min(p[cr + '1'], w[cr + '1'])]).sort((a, b) => a[0] - b[0]);
       let sum = 0, e = -1e9; at.forEach(([a, b]) => { if (b > e) { sum += b - Math.max(a, e); e = b; } }); tt = Math.max(tt || 0, Math.abs(sum - o)); });
+    if (moved.length) say(`§RT_THICK_AT ${name} ${w.guid} cut z ${f3(zc0)} meets no solid of the original at station(s) ${moved.map(m => m.split('@')[0]).join(',')} (an opening): measured at ${moved.join(', ')} (station@z), both models`);
     const e0 = Math.abs(iv[0][0] - w[ax + '0']), e1 = Math.abs(end - w[ax + '1']), zb = Math.max(w.z0, Math.min(...ps.map(p => p.z0))) - w.z0, zt = w.z1 - Math.min(w.z1, Math.max(...ps.map(p => p.z1)));
     const dev = Math.max(e0, e1, tt || 0); wDev = Math.max(wDev, dev);
     const bad = [e0 > TOL_PLAN && `starts ${f3(e0)} m late`, e1 > TOL_PLAN && `ends ${f3(e1)} m early`, gap > TOL_PLAN && `gap ${f3(gap)} m in the run`, tt !== null && tt > TOL_PLAN && `thickness off ${f3(tt)} m`, tt === null && `thickness not measurable (the cut misses its mesh)`, zb > TOL_H && `base ${f3(w.z0 + zb)} vs ${f3(w.z0)}`, zt > TOL_H && `top ${f3(w.z1 - zt)} vs ${f3(w.z1)}`].filter(Boolean);
-    if (bad.length) wd.push(`${tag}: ${bad.join(', ')}`); else wMatch++; });
+    if (bad.length) { wd.push(`${tag}: ${bad.join(', ')}`); wBad.push({ w, bad }); } else wMatch++; });
+  // SPEC_SHEETS §10.38: each wall difference with its WRITER's own reason, from the plan writer's § log (nothing re-derived): the extent the plan draws
+  // (§GRID_DRAWN_WALL drawn= vs bbox=, D25), the empty openings it hosts that are not marked (§OPENING_EMPTY_END: no host jamb on one side; §OPENING_EMPTY_CLOSED:
+  // the plan draws a wall through it), a wall drawn on another storey's plan (§PLAN_CUT other-storey walls)
+  const pl = R50.log, hostOf = {}; q('SELECT opening_guid o, host_guid h FROM rel_fills_host').forEach(r => { hostOf[r.o] = r.h; });
+  const drawnBox = {}, endOf = {}, closedOf = {}, otherSt = new Set();
+  pl.forEach(l => { let m = /^§GRID_DRAWN_WALL guid=(\S+) cut_z=\S+ bbox=(\S+) drawn=(\S+)/.exec(l); if (m && m[2] !== m[3]) drawnBox[m[1]] = `the plan draws ${m[3]} of its box ${m[2]} (§GRID_DRAWN_WALL, D25)`;
+    m = /^§OPENING_EMPTY_END guid=(\S+) .*host=(\S+)/.exec(l); if (m) (endOf[m[2]] = endOf[m[2]] || new Set()).add(m[1]);
+    m = /^§OPENING_EMPTY_CLOSED guid=(\S+) .*wall=(\S+)/.exec(l); if (m && hostOf[m[1]]) (closedOf[hostOf[m[1]]] = closedOf[hostOf[m[1]]] || new Set()).add(`${m[1]} (the plan draws ${m[2]} through it)`);
+    m = /^§PLAN_CUT view=\S+ .*other-storey walls=\d+: (.*)\)$/.exec(l); if (m) m[1].split(' ').forEach(t => otherSt.add(t.split('@')[0])); });
+  const unreasoned = [];
+  wBad.forEach(({ w, bad }) => { const why = [drawnBox[w.guid], endOf[w.guid] && `empty opening(s) not marked, no host jamb on one side: ${[...endOf[w.guid]].join(' ')} (§OPENING_EMPTY_END)`,
+    closedOf[w.guid] && `empty opening(s) not marked: ${[...closedOf[w.guid]].join(' ')} (§OPENING_EMPTY_CLOSED)`, otherSt.has(w.guid) && `drawn on another storey's plan (§PLAN_CUT other-storey)`].filter(Boolean);
+    if (why.length) say(`§RT_REASON ${name} ${w.guid}: ${bad.join(', ')} <- ${why.join('; ')}`); else unreasoned.push(w.guid); });
+  if (wBad.length) say(`§RT_REASONED ${name} walls: ${wBad.length - unreasoned.length} of ${wBad.length} differences carry a writer-log reason; not by the writer's log: ${unreasoned.join(' ') || '-'}`);
   const extra = pieces.filter(p => !used.has(p.i));
   // §10.12: a plan whose cut height is the writer's YELLOW default (@DEFAULT=plan.foundation_cut, the stated method): its storey's walls are in the set by that default
   const yCut = new Set(); files.forEach(f => { if (/@DEFAULT=plan\.foundation_cut,/.test(f.text)) R100.views.plan.forEach(v => { if (f.name.indexOf('_' + v.view + '_std') > 0) yCut.add(v.storey.name); }); });
@@ -92,21 +113,25 @@ async function resident(name, src) {
   // DOORS / WINDOWS: original filling (its opening element's box when the model states one) vs the importer's DXF_OPENING ops (door: opening_box; window: centre / width / sill / height)
   const fills = {}; q('SELECT opening_guid o, host_guid h, filling_guid f FROM rel_fills_host').forEach(r => { if (r.f) fills[r.f] = r; });
   const ops = []; out.ST.forEach(st => (st.after || []).forEach(o => { if (o.op_type === 'DXF_OPENING') ops.push({ st, p: o.params }); }));
-  const opBox = ({ st, p }) => { if (!p.opening_box && !p.centre) return null; if (p.opening_box) { const ob = p.opening_box, s = ob.s, c = ob.band, isX = ob.axis === 'x'; const al = ob.along || s; return { cx: isX ? (s[0] + s[1]) / 2 : (c[0] + c[1]) / 2, cy: isX ? (c[0] + c[1]) / 2 : (s[0] + s[1]) / 2, w: al[1] - al[0], z0: st.level, z1: st.level + p.height }; }   // a door's width = its body along the wall, frame included (opening_box.along), as the IfcDoor's own box
+  const opBox = ({ st, p }) => { if (!p.opening_box && !p.centre) return null; if (p.opening_box) { const ob = p.opening_box, s = ob.s, c = ob.band, isX = ob.axis === 'x'; const al = ob.along || s; return { cx: isX ? (s[0] + s[1]) / 2 : (c[0] + c[1]) / 2, cy: isX ? (c[0] + c[1]) / 2 : (s[0] + s[1]) / 2, w: al[1] - al[0], z0: st.level + (typeof p.sill === 'number' ? p.sill : 0), z1: st.level + (typeof p.sill === 'number' ? p.sill : 0) + p.height }; }   // SPEC_SHEETS §10.36: a door on its sill   // a door's width = its body along the wall, frame included (opening_box.along), as the IfcDoor's own box
     return { cx: p.centre[0], cy: p.centre[1], w: p.width, z0: st.level + (p.sill || 0), z1: st.level + (p.sill || 0) + p.height }; };
   for (const [cls, kind] of [['IfcDoor', 'door'], ['IfcWindow', 'window']]) {
-    const O = model.els.filter(e => e.cls === cls), noPos = ops.filter(o => o.p.kind === kind && !opBox(o)), mine = ops.filter(o => o.p.kind === kind && opBox(o)).map(o => Object.assign(opBox(o), { o })), taken = new Set(), dd = [], oo = []; let m = 0, dev = 0, yellow = 0;
+    let nLeaf = 0, nBox = 0; const O = model.els.filter(e => e.cls === cls), noPos = ops.filter(o => o.p.kind === kind && !opBox(o)), mine = ops.filter(o => o.p.kind === kind && opBox(o)).map(o => Object.assign(opBox(o), { o })), taken = new Set(), dd = [], oo = []; let m = 0, dev = 0, yellow = 0;
     const cuts = Object.values(cutOf).sort((a, b) => a - b), cutsNone = e => kind === 'door' && !cuts.some(z => e.z0 < z && z < e.z1);   // SPEC_SHEETS §10.26: a door no plan's cut plane crosses is on no plan (std2d §L1.5 P1)
     O.forEach(e => { const ob = { x0: e.x0, x1: e.x1, y0: e.y0, y1: e.y1, z0: e.z0, z1: e.z1 }, cx = (ob.x0 + ob.x1) / 2, cy = (ob.y0 + ob.y1) / 2, w = Math.max(ob.x1 - ob.x0, ob.y1 - ob.y0);
       const zc = (ob.z0 + ob.z1) / 2, c = mine.map((b, i) => ({ b, i, d: Math.hypot(b.cx - cx, b.cy - cy), dz: Math.abs((b.z0 + b.z1) / 2 - zc) })).filter(x => !taken.has(x.i)).sort((a, b) => (a.d + a.dz) - (b.d + b.dz))[0];   // nearest in 3D: windows stack above one another
       if ((!c || c.d > Math.max(TOL_PLAN, 0.6 * w)) && cutsNone(e)) { oo.push(`${e.guid} (${e.storey}, ${f3(w)} m wide at ${f3(cx)},${f3(cy)}, z ${f3(e.z0)}..${f3(e.z1)}): no plan's cut plane crosses it (plan cuts at ${cuts.map(f3).join(', ')}; std2d §L1.5 P1 cuts an element only where minZ < cut_z < maxZ; §PLAN_CUT)`); return; }
       if (!c || c.d > Math.max(TOL_PLAN, 0.6 * w)) { dd.push(`${e.guid} (${e.storey}, ${f3(w)} m wide at ${f3(cx)},${f3(cy)}): MISSING${!planNames.has(e.storey) ? (kind === 'window' && /roof/i.test(e.storey) ? ' (drawn on the ROOF plan as A-GLAZ, no roof window re-imported at it)' : ` (storey '${e.storey}' has no plan in the set)`) : ''}`); return; }
-      taken.add(c.i); const b = c.b, dw = Math.abs(b.w - w), d0 = Math.abs(b.z0 - ob.z0), d1 = Math.abs(b.z1 - ob.z1); dev = Math.max(dev, c.d, dw);
+      taken.add(c.i); const b = c.b, P4 = c.b.o.p, leafOnly = kind === 'door' && P4.opening_box && (!P4.opening_box.along || (Math.abs(P4.opening_box.along[0] - P4.opening_box.s[0]) < 1e-9 && Math.abs(P4.opening_box.along[1] - P4.opening_box.s[1]) < 1e-9)) && typeof P4.head_frame === 'number';
+      // SPEC_SHEETS §10.37 (item 4): no frame line widened the reader's box, so its width is the LEAF span; the IfcDoor's box holds the frame (one head frame a side): like for like = box - 2 x the door's head frame
+      const wCmp = leafOnly ? w - 2 * P4.head_frame : w; if (leafOnly) { nLeaf++; if (Math.abs(w - wCmp) > 1e-9) say(`§RT_LEAF ${name} ${e.guid} leaf ${f3(b.w)} vs box ${f3(w)} - 2 x ${f3(P4.head_frame)} = ${f3(wCmp)}`); } else nBox++;
+      const dw = Math.abs(b.w - wCmp), d0 = Math.abs(b.z0 - ob.z0), d1 = Math.abs(b.z1 - ob.z1); dev = Math.max(dev, c.d, dw);
       const hs = c.b.o.p.height_source || (c.b.o.p.from_elevation ? 'elevation' : null); if (hs && !/elevation|tag|schedule/.test(hs)) yellow++;
-      const bad = [c.d > TOL_PLAN && `centre off ${f3(c.d)} m`, dw > TOL_PLAN && `width ${f3(b.w)} vs ${f3(w)}`, d0 > TOL_H && `${kind === 'door' ? 'base' : 'sill'} ${f3(b.z0)} vs ${f3(ob.z0)}`, d1 > TOL_H && `head ${f3(b.z1)} vs ${f3(ob.z1)}`].filter(Boolean);
+      const bad = [c.d > TOL_PLAN && `centre off ${f3(c.d)} m`, dw > TOL_PLAN && `width ${f3(b.w)} vs ${f3(wCmp)}${leafOnly ? ` (leaf vs box ${f3(w)} - 2 x ${f3(P4.head_frame)})` : ''}`, d0 > TOL_H && `${kind === 'door' ? 'base' : 'sill'} ${f3(b.z0)} vs ${f3(ob.z0)}`, d1 > TOL_H && `head ${f3(b.z1)} vs ${f3(ob.z1)}`].filter(Boolean);
       if (bad.length) dd.push(`${e.guid} (${e.storey}): ${bad.join(', ')}`); else m++; });
     mine.forEach((b, i) => { if (!taken.has(i)) dd.push(`re-imported ${kind} ${b.o.p.handle} at ${f3(b.cx)},${f3(b.cy)} matches no original`); });
     noPos.forEach(o => dd.push(`re-imported ${kind} ${o.p.handle} has no position (no opening_box / centre)`));
+    if (kind === 'door') say(`§RT_WIDTH ${name} ${kind}s: ${nLeaf} compared as the LEAF span vs the box - 2 x the door's head frame (no frame line on the plan), ${nBox} as the drawn box (frame included) vs the box`);
     row(kind + 's', { orig: `${O.length} (${O.length - oo.length} on the set)`, n: O.length - oo.length, out: oo, back: mine.length, matched: m, dev, yellow, diffs: dd });
   }
   // SLABS: each original slab vs the re-imported slab bodies (plan overlap + top within tolerance)

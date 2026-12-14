@@ -163,22 +163,40 @@
 
   /** ops: plan ops with pending walls. elevs: [{face, walls:[rect...]}]. cfg {snap_tol, elev_tol?}. opts {level}. Returns {ops, report}. */
   function applyWallHeights(ops, elevs, cfg, opts) {
-    var tol = typeof cfg.elev_tol === 'number' ? cfg.elev_tol : cfg.snap_tol, level = opts.level || 0, env = envelope(ops), out = [], rep = { elevation: 0, config: 0, conflict: 0, none: 0 };
+    var tol = typeof cfg.elev_tol === 'number' ? cfg.elev_tol : cfg.snap_tol, level = opts.level || 0, env = envelope(ops), out = [], rep = { elevation: 0, config: 0, conflict: 0, none: 0, behind: 0 };
     function gapOp(w, code, extra) { return { op_type: 'DXF_GAP', params: Object.assign({ run_id: w.params.run_id, handle: w.params.handle, layer: w.params.layer, part: w.params.part, code: code }, extra || {}), input_guids: [], output_guid: null }; }
+    // SPEC_SHEETS §10.30: a wall NOT on the face whose top the plan states per handle (@WALLTOP=handle:, opts.marked) takes an exact-span rectangle only when
+    // the face SEES it: the plan's pieces whose near side lies nearer that face (by > tol), taken together, do not cover its span. Seen end-on, every wall of a
+    // band has that span and only the nearest is drawn (the Clinic parapets took the low wall's end, 9.25..10.601, instead of their own @WALLTOP 12.65).
+    var marked = {}; (opts.marked || []).forEach(function (w) { marked[String(w.wall)] = w; });
+    // a marking whose base lies below this plan's level states a wall running up THROUGH the storey (HHSM2's curtain band 0.094..10.6 drawn on each plan it crosses):
+    // the storey's own reading keeps the rectangle there; only a wall standing on this level (or above it) is taken from its marking
+    function ownMark(h) { var mk = marked[String(h)]; return !!mk && (mk.base === undefined || mk.base >= level - tol); }
+    var WR = ops.filter(function (w) { return w.op_type === 'DXF_WALL'; }).map(function (w) { return { o: w, r: wallRect(w.params) }; });
+    function behind(o, f, r, I) {
+      var n0 = NEAR[f](r)[0], ax = FACE_AXIS[f] === 'X', iv = [];
+      WR.forEach(function (q) { if (q.o === o || NEAR[f](q.r)[0] >= n0 - tol) return; var a = Math.max(I[0], ax ? q.r[0] : q.r[1]), b = Math.min(I[1], ax ? q.r[2] : q.r[3]); if (b > a) iv.push([a, b]); });
+      iv.sort(function (p, q) { return p[0] - q[0]; }); var reach = I[0];
+      for (var k = 0; k < iv.length && iv[k][0] <= reach + tol; k++) reach = Math.max(reach, iv[k][1]);
+      return reach >= I[1] - tol;
+    }
     ops.forEach(function (o) {
       if (!(o.op_type === 'DXF_WALL' && o.params.pending_elevation)) { out.push(o); return; }
-      var P = o.params, r = wallRect(P), cands = [];
+      var P = o.params, r = wallRect(P), cands = [], hid = false;
       elevs.forEach(function (E, ei) {
         var axis = FACE_AXIS[E.face], I = axis === 'X' ? [r[0], r[2]] : [r[1], r[3]];
         var onFace = touches(env, E.face, r, tol), hidden = touches(env, OPPOSITE[E.face], r, tol);
         var ok = function (R) { return Math.abs(R.z0 - level) <= tol; };
         var exact = hidden ? [] : E.walls.filter(function (R) { return ok(R) && Math.abs(R.p0 - I[0]) <= tol && Math.abs(R.p1 - I[1]) <= tol; });
+        if (exact.length && !onFace && ownMark(P.handle) && behind(o, E.face, r, I)) { rep.behind++; console.log('§DXF-WALL-BEHIND handle=' + P.handle + ' part=' + P.part + ' face=' + E.face + ' span=' + r6(I[0]) + '..' + r6(I[1]) + ' rect=' + exact.map(function (R) { return R.handle + '@' + r6(R.z0) + '..' + r6(R.z1); }).join(',') + ' (a nearer piece covers its span: not its rectangle)'); exact = []; hid = true; }
         var pick = exact.length ? exact : (onFace ? E.walls.filter(function (R) { return ok(R) && R.p0 <= I[0] + tol && R.p1 >= I[1] - tol; }) : []);
         pick.forEach(function (R) { cands.push({ z0: R.z0, z1: R.z1, handle: R.handle, face: E.face }); });
       });
       var distinct = [];
       cands.forEach(function (c) { if (!distinct.some(function (d) { return Math.abs(d.z0 - c.z0) <= tol && Math.abs(d.z1 - c.z1) <= tol; })) distinct.push(c); });
-      if (distinct.length === 1) {
+      if (!distinct.length && hid) {   // §10.30: the face showed a nearer wall's end, not this one: its own per-handle top now (a wall still pending here loses its openings' host)
+        rep.marking = (rep.marking || 0) + 1; var mk = marked[String(P.handle)]; out.push(markedWall(o, mk.z, mk.base, level));
+      } else if (distinct.length === 1) {
         rep.elevation++; out.push(Object.assign({}, o, { params: Object.assign({}, P, { base: r6(distinct[0].z0 - level), height: r6(distinct[0].z1 - distinct[0].z0), pending_elevation: false, height_source: 'elevation', elev_members: cands.map(function (c) { return c.handle; }) }) }));
       } else if (distinct.length > 1) {
         rep.conflict++; out.push(gapOp(o, 'GAP:elevation_height_conflict', { candidates: distinct.map(function (d) { return [d.z0, d.z1, d.face]; }) }));
@@ -235,8 +253,8 @@
       else if (opts.defaultDoor && !(sched && P.label !== undefined && sched[P.label] && sched[P.label].class === 'door' && typeof sched[P.label].height === 'number')) { rep.dflt = (rep.dflt || 0) + 1; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: opts.defaultDoor, pending_elevation: false, height_source: 'default' }) })); }   // §L55 a plan-only set: door.height, yellow
       else if (P.height_fallback !== null && P.height_fallback !== undefined) { rep.config++; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: P.height_fallback, pending_elevation: false, height_source: 'config' }) })); }
       else if (sched && P.label !== undefined && sched[P.label] && sched[P.label].class === 'door' && typeof sched[P.label].height === 'number') {   // L2.6 C: the door schedule via the door's tag/label
-        rep.schedule = (rep.schedule || 0) + 1; var hf = typeof opts.schedule_head_frame === 'number' ? opts.schedule_head_frame : 0;   // L2.7 (2): opening = schedule leaf + the head frame the drawings do not draw (caller's CASING)
-        out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: r6(sched[P.label].height + hf), leaf_height: sched[P.label].height, head_frame: hf, pending_elevation: false, height_source: 'schedule', schedule_label: P.label }) }));
+        var SE = sched[P.label]; rep.schedule = (rep.schedule || 0) + 1; var hf = typeof SE.frame === 'number' ? SE.frame : typeof opts.schedule_head_frame === 'number' ? opts.schedule_head_frame : 0;   // L2.7 (2): opening = schedule leaf + the head frame the drawings do not draw (caller's CASING); SPEC_SHEETS §10.36: the entry's own frame first
+        out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: r6(SE.height + hf), leaf_height: SE.height, head_frame: hf, pending_elevation: false, height_source: 'schedule', schedule_label: P.label }, typeof SE.sill === 'number' ? { sill: SE.sill } : {}) }));   // §10.36: the door stands on the entry's sill
       }
       else { rep.none++; out.push(gapOp(o, 'GAP:no_elevation_height')); }
     });
@@ -245,6 +263,10 @@
 
   // L2.6 A: wall heights the plan's markings state (@WALLTOP); never a default. desc: the plan's described markings; U: slab underside above (m) for the storey rule.
   // Per-wall (handle:<h>,<z>) wins; the storey rule <level>,slab_above covers the other wall-height gaps of this plan. Only walls whose gap is GAP:no_elevation_height.
+  // L2.6 A / §L1.24: a wall op with the plan's per-handle @WALLTOP (top z, optional base z; absolute m) — ONE implementation, used by applyWallTops and (§10.30) applyWallHeights
+  function markedWall(w, z, base, level) {
+    return Object.assign({}, w, { params: Object.assign({}, w.params, base !== undefined ? { base: r6(base - level), height: r6(z - base), pending_elevation: false, height_source: 'marking' } : { base: 0, height: r6(z - level), pending_elevation: false, height_source: 'marking' }) });
+  }
   function applyWallTops(opsAfter, opsBefore, desc, level, U, opts) {   // §D54 opts.defaultSlabAbove: the convention as a stated DEFAULT when the plan states no wall top rule
     var per = {}, perBase = {}, storey = (desc.walltop || []).some(function (w) { return Math.abs(w.level - level) <= 1e-9 && w.rule === 'slab_above'; }), pend = {}, out = [], rep = { marking: 0, slab_above: 0, defaulted: 0 };
     var dflt = !storey && !!(opts && opts.defaultSlabAbove);
@@ -252,7 +274,7 @@
     opsBefore.forEach(function (o) { if (o.op_type === 'DXF_WALL') pend[o.params.handle + '|' + o.params.part] = o; });
     opsAfter.forEach(function (o) {
       var w = o.op_type === 'DXF_GAP' && o.params.code === 'GAP:no_elevation_height' ? pend[o.params.handle + '|' + o.params.part] : null;
-      if (w && per[w.params.handle] !== undefined) { rep.marking++; out.push(Object.assign({}, w, { params: Object.assign({}, w.params, perBase[w.params.handle] !== undefined ? { base: r6(perBase[w.params.handle] - level), height: r6(per[w.params.handle] - perBase[w.params.handle]), pending_elevation: false, height_source: 'marking' } : { base: 0, height: r6(per[w.params.handle] - level), pending_elevation: false, height_source: 'marking' }) })); return; }
+      if (w && per[w.params.handle] !== undefined) { rep.marking++; out.push(markedWall(w, per[w.params.handle], perBase[w.params.handle], level)); return; }
       if (w && storey && typeof U === 'number') { rep.slab_above++; out.push(Object.assign({}, w, { params: Object.assign({}, w.params, { base: 0, height: r6(U - level), pending_elevation: false, height_source: 'slab_above_marking' }) })); return; }
       if (w && dflt && typeof U === 'number' && U > level) { rep.defaulted++; out.push(Object.assign({}, w, { params: Object.assign({}, w.params, { base: 0, height: r6(U - level), pending_elevation: false, height_source: 'slab_above_default' }) })); return; }   // §D54
       out.push(o);
