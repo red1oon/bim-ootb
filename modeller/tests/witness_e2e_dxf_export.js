@@ -88,7 +88,8 @@ runE2E('W-E2E-DXF-EXPORT', async (t) => {
   let ok2 = false; try { execSync('unzip -t ' + JSON.stringify(zp2) + ' 2>&1'); ok2 = true; } catch (e) { ok2 = false; }
   const names2 = execSync('unzip -Z1 ' + JSON.stringify(zp2)).toString().trim().split('\n').sort(); execSync('cd ' + JSON.stringify(dir2) + ' && unzip -o -q s.zip');
   const keysN = names2.filter(n => /__KEY_std\.dxf$/.test(n)).length, wingN = names2.filter(n => /__(?!KEY)[A-Z0-9_]+_std\.dxf$/.test(n)).length;
-  t.assert('D7d ZIP (valid; KEY + wing sheets; no sidecar)', ok2 && keysN === 2 && wingN >= 2 && names2.every(n => /\.dxf$/.test(n)), names2.length + ' files, ' + keysN + ' KEY, ' + wingN + ' wing sheets');
+  const planN = await t.pg.evaluate(() => { const B = window.__dxfexpLastB; return B && B.R && B.R.views ? B.R.views.plan.length : null; });   // one KEY per plan of the set (SPEC_SHEETS §ROUND-TRIP-CLOSING G5: Duplex has 3, the foundation plan included)
+  t.assert('D7d ZIP (valid; KEY + wing sheets; no sidecar)', ok2 && planN !== null && keysN === planN && wingN >= 2 && names2.every(n => /\.dxf$/.test(n)), names2.length + ' files, ' + keysN + ' KEY (plans ' + planN + '), ' + wingN + ' wing sheets');
   const f2 = names2.map(n => ({ name: n, text: fs.readFileSync(path.join(dir2, n), 'utf8') })), f0 = Object.keys(Dm.files).map(n => ({ name: n, text: Dm.files[n] }));
   const s2 = I.readSheets(f2), s0 = I.readSheets(f0), g2 = I.gate(s2, {}), c2 = I.convert(s2, {}), c0 = I.convert(s0, {});
   const norm = c => (c.ST || []).map(st => st.name + ':' + (st.after || []).map(o => JSON.stringify(o, (k, v) => (k === 'run_id' ? undefined : typeof v === 'string' && /^[0-9a-f]{32,64}$/.test(v) ? '#' : typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v))).sort().join('|'));

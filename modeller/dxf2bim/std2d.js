@@ -25,7 +25,7 @@
     'A-DOOR': [3, 25, 'Continuous'], 'A-GLAZ': [4, 18, 'Continuous'], 'A-GLAZ-SILL': [4, 25, 'Continuous'], 'A-GRID': [1, 18, 'CENTER'],
     'A-ANNO-DIMS': [7, 18, 'Continuous'], 'A-ANNO-LEVL': [6, 18, 'Continuous'], 'A-ANNO-NOTE': [1, 18, 'Continuous'], 'A-ANNO-TTLB': [7, 25, 'Continuous'],
     'A-ROOF': [5, 35, 'Continuous'], 'A-SECT': [7, 50, 'Continuous'], 'S-SLAB': [2, 50, 'Continuous'], 'S-COLS': [2, 50, 'Continuous'], 'A-COLS': [7, 50, 'Continuous'],
-    'A-GLAZ-OVHD': [4, 18, 'DASHED'], 'A-DOOR-OVHD': [3, 18, 'DASHED'], 'A-FLOR-STRS': [7, 18, 'Continuous'],
+    'A-GLAZ-OVHD': [4, 18, 'DASHED'], 'A-DOOR-OVHD': [3, 18, 'DASHED'], 'A-FLOR-STRS': [7, 18, 'Continuous'], 'S-FNDN': [2, 18, 'DASHED'],   // §FDN_PLAN footings, below the cut (hidden)
     'A-FLOR-OTLN': [7, 25, 'Continuous']   // §D70.1 the floor (slab) outline, NCS / AIA "Floor or building outline": a visible edge below the cut, lighter than the cut walls
   };
   // §D70.1 the drafted slab edge. Window as §D70 measured (slabs >= 50 mm whose top is within -0.5 / +0.3 m of the storey); the two values are best-effort defaults (amber) that equal
@@ -215,6 +215,16 @@
       if (nx && s.elev + CUT_OFFSET > nx.elev + 1e-9) { nx.absorbs = nx.absorbs || []; if (nx.absorbs.indexOf(s.name) < 0) { nx.absorbs.push(s.name); if (model._log) model._log.add(`§STOREY_ABSORBED storey='${s.name}' elev=${fx(s.elev, 4)} into='${nx.name}' elev=${fx(nx.elev, 4)}: its cut ${fx(s.elev + CUT_OFFSET, 3)} lies above the next level (D50)`); } return; }
       out.push(s); });
     return out;
+  }
+  // §FDN_PLAN (bim-ootb SPEC_SHEETS §ROUND-TRIP-CLOSING G5): the FOUNDATION storey (R2: the one storey holding IfcFooting) gets a plan of its own when it has walls. A foundation
+  // wall is usually lower than the 1.2 m cut (Duplex: 1.123 m), so this plan cuts at the storey level + HALF its lowest wall top above it when that is below 1.2 m: every wall it
+  // stands on is drawn cut. Its footings, below the cut plane, are drawn as hidden outlines (S-FNDN, DASHED) with their depth marked (@BODYZ=footing). Never on the grid storey.
+  function fdnPlan(model) {
+    const fnd = model.foundation, st = fnd !== null && fnd !== undefined ? model.storeys.find(s => s.name === fnd) : null; if (!st || fnd === model.grid_storey) return null;
+    const fw = model.walls.filter(w => w.storey === fnd && w.z1 > st.elev); if (!fw.length) return null;
+    const top = Math.min(...fw.map(w => w.z1)), cut = st.elev + Math.min(CUT_OFFSET, (top - st.elev) / 2);
+    if (!fw.some(w => w.z0 < cut && cut < w.z1)) return null;
+    return Object.assign({}, st, { cut, foundation: true });
   }
   function ofPlan(storey, e) { return e.storey === storey.name || !!(storey.absorbs && storey.absorbs.indexOf(e.storey) >= 0); }   // §D50 the plan's own storey and the storeys it absorbs
   function roofStorey(model) {   // §L1.4 F4 + §L1.9 (a roof storey without walls takes the roof plan when the model states a roof element)
@@ -881,7 +891,8 @@
 
   function writePlan(model, grid, storey, view, log) {
     log.add(`§VIEW ${view} storey='${storey.name}' elev=${fx(storey.elev, 4)}`);
-    const doc = newDoc(), cutZ = storey.elev + CUT_OFFSET;
+    const doc = newDoc(), cutZ = storey.cut !== undefined ? storey.cut : storey.elev + CUT_OFFSET;
+    if (storey.foundation) log.add(`§FDN_PLAN storey='${storey.name}' elev=${fx(storey.elev, 4)} cut_z=${fx(cutZ, 3)} (half the lowest foundation wall top above the level, under the ${CUT_OFFSET} m cut)`);
     const cut = model.els.filter(e => PLAN_CUT_CLASSES.indexOf(e.cls) >= 0 && e.v.length && e.f.length && e.z0 < cutZ && cutZ < e.z1).sort((a, b) => (a.guid < b.guid ? -1 : 1));
     const sw = model.walls.filter(w => w.z0 < cutZ && cutZ < w.z1), other = sw.filter(w => w.storey !== storey.name).map(w => w.guid + '@' + w.storey).sort();
     log.add(`§PLAN_CUT view=${view} cut_z=${fx(cutZ, 3)} walls=${sw.length} (other-storey walls=${other.length}: ${other.join(' ')})`);
@@ -1043,6 +1054,13 @@
       doc.text('A-ANNO-NOTE', `YELLOW = UNCHECKED: ${conf.length} DOOR(S) WHOSE LEAF IN THE MODEL LIES ON THE OTHER SIDE THAN THE STATED SWING, DRAWN AS THE IFC STATES`, [E[0], E[2] - (BUBBLE_C + (dflt.length ? 26 : 20)) * SCALE], TXT_NOTE * SCALE, { align: 'BOTTOM_LEFT' });
       log.add(`§DOOR_CONFLICTS storey='${storey.name}' drawn_yellow=${conf.length} (D19)`);
     }
+    if (storey.foundation) {   // §FDN_PLAN: the footings of this storey, below the cut plane: their outline at mid-height, hidden
+      model.els.filter(e => e.cls === 'IfcFooting' && e.storey === storey.name && e.v.length && e.f.length).sort((a, b) => (a.guid < b.guid ? -1 : 1)).forEach(e => {
+        const cs = G.elementContours(e.v, e.f, e.c, (e.z0 + e.z1) / 2).filter(ct => ct.points.length >= 3);
+        cs.forEach(ct => doc.lwpoly('S-FNDN', ct.points.map(q => [mm(q[0]), mm(q[1])]), true, tag(e.guid)));
+        log.add(`§FOOTING guid=${e.guid} storey='${storey.name}' z=${fx(e.z0, 3)}..${fx(e.z1, 3)} outlines=${cs.length}`);
+      });
+    }
     doc.E = E;   // storey envelope (mm), for the scoped split (§L6)
     return doc;
   }
@@ -1052,6 +1070,7 @@
     const gEl = model.storeys.find(s => s.name === model.grid_storey).elev, ps = planStoreys(model), rs = roofStorey(model), names = new Set(ps.map(s => s.name));
     const levels = ps.map(s => [s.name.toUpperCase(), s.elev]);
     if (rs && !names.has(rs.name)) { levels.push([rs.name.toUpperCase(), rs.elev]); names.add(rs.name); }
+    const fp = fdnPlan(model); if (fp && !names.has(fp.name)) { levels.push([fp.name.toUpperCase(), fp.elev]); names.add(fp.name); }   // §FDN_PLAN: the foundation plan's @LEVEL is stated too
     if (model.roof_top !== null) levels.push(['T/ROOF', model.roof_top]);
     model.storeys.filter(s => s.elev >= gEl && !names.has(s.name)).forEach(s => log.add(`§LEVEL_UNSTATED ${tagName} storey='${s.name}' elev=${fx(s.elev, 4)}: no plan of this set states it, not drawn (D26)`));
     return levels.sort((a, b) => a[1] - b[1]);
@@ -1322,7 +1341,8 @@
       log.add(`§SCOPE_SUGGEST budget=${opts.budget || SCOPES.BUDGET} scopes=${scopes.length} ` + scopes.map(s => `${s.name}[${s.rect.map(v => Number.isFinite(v) ? Math.round(v) : v).join(',')}]`).join(' '));
     }
     const put = (name, doc) => { files[name] = doc.toString(); log.add(`§WRITE ${name}`); };
-    for (const s of planStoreys(model)) {
+    const fdn = fdnPlan(model), plans = planStoreys(model).concat(fdn ? [fdn] : []);
+    for (const s of plans) {
       const view = planView(s.name), doc = writePlan(model, grid, s, view, log);
       whole[view] = doc.toString();
       const sp = scopes && scopes.length > 1 ? SCOPES.split(doc, { model, grid, storey: s, view, E: doc.E, scopes }) : null;
@@ -1340,7 +1360,7 @@
     const codes = {}; log.gaps.forEach(g => { codes[g[0]] = (codes[g[0]] || 0) + 1; });
     log.add(`§SUMMARY views=${Object.keys(files).length} grid_x=${pyList(grid.x.map(g => g[0]))} grid_y=${pyList(grid.y.map(g => g[0]))} gaps=${log.gaps.length}`);
     log.add('§GAP_SUMMARY {' + Object.keys(codes).map(k => `'${k}': ${codes[k]}`).join(', ') + '}');
-    return { files, whole, scoped, scopes, wing, log: log.lines, gaps: log.gaps, grid, model, views: { plan: planStoreys(model).map(st => ({ view: planView(st.name), storey: st })), roof: rs } };
+    return { files, whole, scoped, scopes, wing, log: log.lines, gaps: log.gaps, grid, model, views: { plan: plans.map(st => ({ view: planView(st.name), storey: st })), roof: rs } };
   }
 
   // ───────────────────────── §L1.16 per-wing frame ─────────────────────────
@@ -1525,5 +1545,5 @@
     log.add(`§SUMMARY wing=${name} views=${Object.keys(files).length} grid_x=${pyList(grid.x.map(g => g[0]))} grid_y=${pyList(grid.y.map(g => g[0]))} gaps=${log.gaps.length}`);
     return { files, log: log.lines, gaps: log.gaps, grid, model, wing: { name, angle, ox, oy, framed: wl.length, unframed: fr.unframed, total: fr.total } };
   }
-  return { ISO_SCALES, primaryClusters, drawableReport, ELEV_FACES, ELEV_HP: ELEV_FACES, columnAxis, writeStdSet, writeWingSet, wingAngles, dropCollinear, elementAngle, rotateModel, frameModel, wingDominant, loadModel, deriveGrid, resolveHosts, planStoreys, LAYERS, PLAN_CUT_CLASSES, SLAB_EDGE, slabEdge, slabsAt };
+  return { ISO_SCALES, primaryClusters, drawableReport, ELEV_FACES, ELEV_HP: ELEV_FACES, columnAxis, writeStdSet, writeWingSet, wingAngles, dropCollinear, elementAngle, rotateModel, frameModel, wingDominant, loadModel, deriveGrid, resolveHosts, planStoreys, fdnPlan, LAYERS, PLAN_CUT_CLASSES, SLAB_EDGE, slabEdge, slabsAt };
 });

@@ -637,6 +637,16 @@
       console.log('§DXF-VOID storey=' + st.name + ' rings=' + vr.length + ' area_m2=' + Math.round(a_ * 1e6) / 1e6 + ' (closed rings on A-FLOR-VOID: holes in this storey\'s slab, §L49)');
     });
     var holesIn = function (st, outer) { return (st.stairHoles || []).filter(function (h) { var c = h.reduce(function (m, p) { return [m[0] + p[0] / h.length, m[1] + p[1] / h.length]; }, [0, 0]); var ins = false; for (var i = 0, j = outer.length - 1; i < outer.length; j = i++) { var a = outer[i], b = outer[j]; if (((a[1] > c[1]) !== (b[1] > c[1])) && (c[0] < (b[0] - a[0]) * (c[1] - a[1]) / (b[1] - a[1]) + a[0])) ins = !ins; } return ins; }); };   // the hole's centre inside the slab outline
+    // §FDN_PLAN (SPEC_SHEETS §ROUND-TRIP-CLOSING G5): a plan that states its footings (@BODYZ=footing) and draws no slab edge is a FOUNDATION plan: there is no floor slab at its
+    // level, and the drawing says so twice (no slab edge on the plan, no slab at that level in the section). The slab derivation gaps of that storey leave the verdict, named.
+    ST.forEach(function (st) {
+      if (!(st.sh.desc.bodyz || []).some(function (q) { return q.kind === 'footing'; }) || (st.edge && st.edge.pieces.length)) return;
+      var codes = [], keep = function (x) { var drop = /^GAP:slab_(no_top|no_underside|outline_)/.test(x.code); if (drop) codes.push(x.code); return !drop; };
+      st.ring = Object.assign({}, st.ring, { gaps: (st.ring.gaps || []).filter(keep) });
+      if (R.slabZ[st.name]) R.slabZ[st.name] = Object.assign({}, R.slabZ[st.name], { gaps: (R.slabZ[st.name].gaps || []).filter(keep) });
+      if (R.section && R.section.gaps) R.section.gaps = R.section.gaps.filter(function (x) { var drop = x.code === 'GAP:section_no_slab' && Math.abs(x.level - st.level) <= CFG.elev_tol; if (drop) codes.push(x.code); return !drop; });
+      console.log('§DXF-FDN storey=' + st.name + ' level=' + st.level + ' no floor slab (a foundation plan: @BODYZ=footing, no slab edge, no section slab at the level) gaps_dropped=[' + codes.join(',') + ']');
+    });
     var els = [];
     ST.forEach(function (st) {
       var wallOps = st.meshWalls.concat(st.infill);
@@ -672,6 +682,12 @@
     ST.forEach(function (st) { var bz = (st.sh.desc.bodyz || []).filter(function (q) { return q.kind === 'column'; })[0]; if (!bz) return; ((st.sh.dxf && st.sh.dxf.entities) || []).forEach(function (e) {
       if ((e.layer !== 'A-COLS' && e.layer !== 'S-COLS') || e.type !== 'LWPOLYLINE' || !e.shape) return; var k = st.sh.factor, xs = e.vertices.map(function (v) { return v.x * k; }), ys = e.vertices.map(function (v) { return v.y * k; }), a0 = Math.min.apply(null, xs), a1 = Math.max.apply(null, xs), b0 = Math.min.apply(null, ys), b1 = Math.max.apply(null, ys);
       var pc = S.prismRect([[a0, b0], [a1, b0], [a1, b1], [a0, b1]], [], bz.z0, bz.z1); if (pc) els.push(_trace('dxf2bim_import:column', { guid: hashHex('column|' + J([a0, b0, a1, b1, bz.z0])).slice(0, 32), class: 'IfcColumn', handle: e.handle, layer: e.layer, piece: 0, vertices: pc.vertices, faces: pc.faces, storey: st.name, sheet: st.sheet })); }); });
+    // §FDN_PLAN (SPEC_SHEETS §ROUND-TRIP-CLOSING G5): @BODYZ=footing,z0,z1 on a plan: its closed outlines on S-FNDN are footings (IfcFooting, the outline as drawn, z from the mark).
+    // Without the mark they stay unread, as before (the same rule as §L36 columns)
+    ST.forEach(function (st) { var bz = (st.sh.desc.bodyz || []).filter(function (q) { return q.kind === 'footing'; })[0]; if (!bz) return; var nF = 0; ((st.sh.dxf && st.sh.dxf.entities) || []).forEach(function (e) {
+      if (e.layer !== 'S-FNDN' || e.type !== 'LWPOLYLINE' || !e.shape || e.vertices.length < 3) return; var k = st.sh.factor, ring = e.vertices.map(function (v) { return [r6(v.x * k), r6(v.y * k)]; });
+      var pf = S.prismPoly(ring, [], bz.z0, bz.z1); if (pf) { nF++; els.push(_trace('dxf2bim_import:footing', { guid: hashHex('footing|' + J(ring) + '|' + bz.z0).slice(0, 32), class: 'IfcFooting', handle: e.handle, layer: e.layer, piece: 0, vertices: pf.vertices, faces: pf.faces, storey: st.name, sheet: st.sheet })); } });
+      console.log('§DXF-FOOTING storey=' + st.name + ' footings=' + nF + ' z=' + bz.z0 + '..' + bz.z1 + ' (@BODYZ=footing, S-FNDN outlines)'); });
     R.roofForm = null;
     if (typeof roofSh.desc.pitch === 'number' && R.roofPlan.ok) {   // §L36 the sheet states a pitched roof: the highest plane at every point; no @PITCH = the prism below, exactly as before
       var rT = Number(settingOf(sheets, opts, 'synth.roof.sheet_thickness', 0.05));

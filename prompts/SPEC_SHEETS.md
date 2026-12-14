@@ -470,3 +470,31 @@ OUT-OF-SET Duplex, each with the writer's own rule: walls 21 = 7 on T/FDN + 4 Ro
   grid; the source's own LoadBearing is FALSE on the party walls that carry line 2, so carrying psets would NOT give the same grid). A foundation plan alone
   would make it worse (T/FDN walls without footings → LB2 continuity picks more lines). Needs: std2d (JS + std2d.py) draws the foundation storey's plan with
   its footings (seen, below the cut) + a marking of the footing depth, and the reader makes IfcFooting from it; then the same facts re-derive the same grid.
+
+### §10.11 RESULT G5 + G6 (2026-12-14) — the foundation plan with its footings; the round-tripped grid re-derives the original
+Spec (refines §ROUND-TRIP-CLOSING G5 / G6, coordinator 2026-12-14: the ⛔ items are build work):
+- **§FDN_PLAN (writer, std2d.js + std2d.py):** the foundation storey (R2: the one storey holding IfcFooting; never the grid storey) gets its own plan
+  `FLOOR_<storey>` when it has walls. A foundation wall is usually lower than the 1.2 m cut (Duplex: the lowest top is −0.127, 1.123 m above
+  T/FDN), so this plan cuts at the level + HALF its lowest wall top above it when that is under 1.2 m (Duplex −0.688): every foundation wall is
+  drawn cut. Its footings, below the cut plane, are hidden outlines (`S-FNDN`, DASHED, the mesh outline at mid-height). Logs `§FDN_PLAN`,
+  `§FOOTING guid= z= outlines=`. The elevations / section state its level line (D26: the levels the set states; R11 keeps its walls off the
+  elevations). The grid derivation is unchanged (the foundation plan is not grid evidence): the original grid stays x 3 / y 4.
+- **Marks (std2d_marks.js):** the foundation plan states `@BODYZ=footing,z0,z1` FROM the model (one range per sheet; footings at several depths →
+  `§MARK_GAP`, not marked) and every exterior wall's top / base per piece (no elevation draws a below-grade wall).
+- **Reader (dxf2bim_import.js):** `@BODYZ=footing` + the closed `S-FNDN` outlines → IfcFooting (the outline as drawn, z from the mark; §L36's column
+  rule for footings, `§DXF-FOOTING`). A plan that states its footings and draws no slab edge is a foundation plan: no floor slab at its level, so
+  its slab-derivation gaps and the section's `GAP:section_no_slab` at that level leave the verdict, named (`§DXF-FDN … gaps_dropped=[…]`).
+  `S-FNDN` is an excluded plan layer for the wall reader (dxf2shell_config STD MAP_PLAN); sheet_compose classes it HIDDEN 02.1.3 (as the overhead outlines).
+- **Witness:** a footings row (plan box per side ≤ 6.25 mm, z ≤ 12.5 mm); `RT Duplex lap-2 grid` (the round-tripped grid = the original's, labels +
+  positions ≤ 6.25 mm); a wall a plan's cut plane crosses is drawn (std2d writePlan's own rule: the foundation plan logs no §WALL); levels = the
+  writer's own plans (`R.views.plan`).
+
+Results (Duplex): main `21c7af63d` → branch
+- **RT Duplex footings FAIL 0/7 → PASS 7/7** (dev 0.000); **RT Duplex lap-2 grid FAIL (x 5 / y 2) → PASS (x 1@0.208 2@4.400 3@8.591, y A..D = the
+  original)**; walls 36/36 (21 OUT-OF-SET) → **43/43, 14 OUT-OF-SET** (the 7 T/FDN walls in the set, matched; left out: 4 Roof parapets 6.000–6.609
+  under any 1.2 m cut, 10 thin walls above their cut); levels 2/2 → 3/3. Second lap PASS (675 unchanged, the moved wall's 2 entities 10.00 mm).
+- W-STD2D-SET (Duplex): JS 9 files = Python 9 files; the § family difference list = main's (`§FDN_PLAN`, `§FOOTING`, the foundation plan's
+  `§PLAN_CUT` / hosts / dims all equal). W-SHEET-GRADE 20/20; W-L5-ROUNDTRIP 7/0; W-E2E-SHEET-REGEN 5/0 (M2: the current model draws the same
+  foundation plan); W-E2E-DXF-EXPORT 14/0 (D7d now expects one KEY per plan of the set: 3); W-E2E-SHEET main 4/1 → 5/0 (E2 lists every plan; E4
+  parity now gives node the page's own paper, rows and project: on main E4 already failed by the title block's project name, `Project name ?` vs
+  `Duplex Apartment`). 43 node witnesses that load std2d / std2d_marks: the same exit on main and branch (most need a DB argument and exit 2 on both).

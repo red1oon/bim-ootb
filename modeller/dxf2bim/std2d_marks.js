@@ -50,6 +50,11 @@
       if (kind === 'PLAN') {
         const st = R.views.plan.find(v => v.view === view).storey, lv3 = r3(st.elev);
         marks.push({ text: '@LEVEL=' + lv3 }); say('  LEVEL=' + lv3 + '  [FROM_SOURCE_MODEL: storey placement of ' + st.name + ']');
+        if (st.foundation) {   // §FDN_PLAN (SPEC_SHEETS §ROUND-TRIP-CLOSING G5): the footings' depth, FROM the model; one range per sheet (@BODYZ is one per kind), else said and not marked
+          const ft = M.els.filter(e => e.cls === 'IfcFooting' && e.storey === st.name), z0s = Array.from(new Set(ft.map(e => r3(e.z0)))), z1s = Array.from(new Set(ft.map(e => r3(e.z1))));
+          if (ft.length && z0s.length === 1 && z1s.length === 1) { marks.push({ text: '@BODYZ=footing,' + z0s[0] + ',' + z1s[0] }); say('  BODYZ=footing,' + z0s[0] + ',' + z1s[0] + '  [FROM_SOURCE_MODEL: ' + ft.length + ' footings]'); }
+          else if (ft.length) say('  §MARK_GAP footings at ' + z0s.length + ' bottoms / ' + z1s.length + ' tops: one @BODYZ per sheet cannot state them, not marked');
+        }
         planWallMin(txt, marks, deps, say);
         planWallTop(M, st, lv3, txt, marks, deps, say);
         planDoors(M, st, marks, say, txt, deps);
@@ -135,11 +140,11 @@
       marks.push({ text: '@WALLTOP=handle:' + h + ',' + perX[h].t + bs }); say('  WALLTOP=handle:' + h + ',' + perX[h].t + bs + '  [FROM_SOURCE_MODEL: wall crossed by the cut plane, labelled another storey]');
     });
     // §3d F6 D8: an EXTERIOR wall whose base is not the storey level cannot take its height from an elevation rectangle (the reader accepts only rectangles that start at the level): state its top and base FROM the model per drawn piece, as L1.24 does for interior walls; a piece shared by walls with different tops or bases is left alone
-    const perE = {};
-    W.filter(ext).concat(X.filter(extX)).filter(w => Math.abs(w.z0 - lv3) > ELEV_TOL).forEach(w => { pieces.filter(o => inW(o.params.rect, w)).forEach(o => { const h = o.params.handle, b = r3(w.z0), t = r3(w.top); if (perE[h] !== undefined && (perE[h] === null || perE[h].t !== t || perE[h].b !== b)) perE[h] = null; else perE[h] = { t, b }; }); });
+    const perE = {};   // §FDN_PLAN: no elevation draws a below-grade wall, so a foundation plan states every exterior wall's top and base per piece too
+    W.filter(ext).concat(X.filter(extX)).filter(w => Math.abs(w.z0 - lv3) > ELEV_TOL || st.foundation).forEach(w => { pieces.filter(o => inW(o.params.rect, w)).forEach(o => { const h = o.params.handle, b = r3(w.z0), t = r3(w.top); if (perE[h] !== undefined && (perE[h] === null || perE[h].t !== t || perE[h].b !== b)) perE[h] = null; else perE[h] = { t, b }; }); });
     Object.keys(perE).sort((a, b) => parseInt(a, 16) - parseInt(b, 16)).forEach(h => {
       if (perE[h] === null || marks.some(m => m.text.indexOf('@WALLTOP=handle:' + h + ',') === 0)) { say('  WALLTOP exterior piece ' + h + ': walls with different tops or bases, or already stated, no marking (gap stays)'); return; }
-      marks.push({ text: '@WALLTOP=handle:' + h + ',' + perE[h].t + ',' + perE[h].b }); say('  WALLTOP=handle:' + h + ',' + perE[h].t + ',' + perE[h].b + '  [FROM_SOURCE_MODEL: exterior wall base differs from the storey level]');
+      marks.push({ text: '@WALLTOP=handle:' + h + ',' + perE[h].t + ',' + perE[h].b }); say('  WALLTOP=handle:' + h + ',' + perE[h].t + ',' + perE[h].b + (st.foundation ? '  [FROM_SOURCE_MODEL: exterior wall of the foundation plan]' : '  [FROM_SOURCE_MODEL: exterior wall base differs from the storey level]'));
     });
     // §3d F6 D4: interior curtain bands are on no elevation and the storey rule covers wall layers only: state each band's top (and base) FROM the model's own curtain extent
     const CW = (M.curtains || []).filter(c => c.z0 < cutZ && cutZ < c.z1).map(c => ({ a: r6(c.x0), b: r6(c.y0), c: r6(c.x1), d: r6(c.y1), z0: r6(c.z0), top: r6(c.z1) }));
