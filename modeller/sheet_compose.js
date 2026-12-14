@@ -1,0 +1,144 @@
+/**
+ * BIM OOTB — Frictionless BIM. Two DBs. One browser. Zero install.
+ * Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+ * SPDX-License-Identifier: MIT
+ */
+// ⚠ DO NOT REMOVE — the SHEET: N std2d views at ISO 5455 scales on ONE ISO 5457 sheet (prompts/SPEC_SHEETS.md §2-§3, witness W-SHEET-GRADE
+// modeller/tests/witness_sheet_grade.js). Read the log after every run (§SHEET lines).
+// Pure (no DOM): views = std2d view DXF texts (model space, 1 unit = 1 model mm), each at its own scale; a layout row puts the view's model
+// point (0,0) (its ANCHOR) at paper (x, y) mm, so paper = row + model / scale. Output = one draw list in paper mm (our reader's shapes:
+// viewer/dxf_sheet_view.js toDrawList) + the sheet DXF (std2d's own DXF writer, 1 unit = 1 paper mm, §2: no paper-space viewports, because
+// our reader and dxf-parser do not read them). Every convention is cited in SPEC_SHEETS §1; nothing here is a guess: an auto row is YELLOW
+// (by=auto) until the user moves the view (by=user).
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('../viewer/dxf_sheet_view.js'), require('./dxf2bim/std2d_dxf.js'), require('./dxf2bim/std2d.js'));
+  else root.SheetCompose = factory(root.DxfSheetView, root.Std2dDxf, root.Std2d);
+})(typeof self !== 'undefined' ? self : this, function (DSV, DXF, STD) {
+  'use strict';
+  // ISO 5457:1999 Table 1 trimmed sizes (mm); §4.1 A0-A3 horizontal, A4 vertical (width x height as drawn)
+  const PAPERS = { A4: [210, 297], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] }, PAPER_ORDER = ['A4', 'A3', 'A2', 'A1', 'A0'];
+  const BORDER_LEFT = 20, BORDER = 10, FRAME_W = 0.7;   // ISO 5457 §4.2 (filing margin 20 mm incl. the frame; others 10 mm; frame 0.7 mm)
+  const TB_W = 180, TB_ROW = 7, TB_ROWS = 8, TB_H = TB_ROW * TB_ROWS;   // ISO 7200 §6: total width 180 mm (the row height and count are this layout's, stated)
+  const GAP = 10, PAD = 5;   // between views / around a view's drawn box (mm paper): layout spacing, stated
+  const SHEET_LAYERS = { 'SHEET-FRAME': [7, 70, 'Continuous'], 'SHEET-TTLB': [7, 25, 'Continuous'] };
+  const ISO_SCALES = (STD && STD.ISO_SCALES) || [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+
+  const f2 = v => Number(v).toFixed(2);
+  function bimguid(e) { for (let i = 0; i + 1 < e.g.length; i++) if (e.g[i][0] === '1001' && e.g[i][1] === 'BIMGUID' && e.g[i + 1][0] === '1000') return e.g[i + 1][1]; return null; }
+  function gv(e, c) { const p = e.g.find(q => q[0] === c); return p ? p[1] : undefined; }
+
+  // one view: its DXF read by OUR reader, entity by entity, so every drawn shape keeps the entity it came from (type, linetype, BIMGUID, dimension)
+  function readView(id, text, scale, layerTable) {
+    if (ISO_SCALES.indexOf(scale) < 0) throw new Error('§SHEET refused view=' + id + ' scale=' + scale + ' not ISO 5455 §5.1');
+    const P = DSV.parse(text), items = [];
+    P.ents.forEach((e, ei) => {
+      const one = DSV.toDrawList({ layers: P.layers, ents: [e], blocks: P.blocks, header: P.header, dimstyles: P.dimstyles, blockBase: P.blockBase }).list;
+      const lt = gv(e, '6') || (layerTable[e.layer] ? layerTable[e.layer][2] : 'Continuous'), guid = bimguid(e);
+      one.forEach(d => { d.ent = ei; d.etype = e.type; d.lt = d.k === 'text' || d.k === 'fill' ? null : lt; d.guid = guid; if (e.type === 'DIMENSION') d.dim = ei; items.push(d); });
+    });
+    const b = DSV.bounds(items);
+    const title = items.filter(d => d.k === 'text' && d.layer === 'A-ANNO-TTLB' && / 1:\d+$/.test(d.s)).map(d => d.s)[0] || null;
+    return { id, scale, items, model: b, title };
+  }
+  function paperBox(v) { const b = v.model; return { w: (b.x1 - b.x0) / v.scale + 2 * PAD, h: (b.y1 - b.y0) / v.scale + 2 * PAD }; }
+  function rowToBox(v, row) { const b = v.model; return { x0: row.x + b.x0 / v.scale - PAD, y0: row.y + b.y0 / v.scale - PAD, x1: row.x + b.x1 / v.scale + PAD, y1: row.y + b.y1 / v.scale + PAD }; }
+  function space(paper) { const P = PAPERS[paper]; return { W: P[0], H: P[1], x0: BORDER_LEFT, y0: BORDER, x1: P[0] - BORDER, y1: P[1] - BORDER, tb: { x0: P[0] - BORDER - TB_W, y0: BORDER, x1: P[0] - BORDER, y1: BORDER + TB_H } }; }
+  const overlap = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const inside = (a, S) => a.x0 >= S.x0 - 1e-9 && a.y0 >= S.y0 - 1e-9 && a.x1 <= S.x1 + 1e-9 && a.y1 <= S.y1 + 1e-9;
+  function boxOk(box, S, others) { return inside(box, S) && !overlap(box, S.tb) && !others.some(o => overlap(box, o)); }
+
+  // auto first fit (YELLOW): each view in set order takes the highest, then left-most free spot; candidate spots = the drawing space's top-left
+  // corner and the corners next to / below the views already placed (GAP apart); never over the title block. Rows only for views without a user row.
+  function autoFit(views, paper, fixed) {
+    const S = space(paper), rows = {}, taken = Object.keys(fixed || {}).map(id => rowToBox(views.find(v => v.id === id), fixed[id]));
+    for (const v of views) {
+      if (fixed && fixed[v.id]) continue;
+      const pb = paperBox(v), xs = [S.x0 + GAP / 2].concat(taken.map(b => b.x1 + GAP)), tops = [S.y1 - GAP / 2].concat(taken.map(b => b.y0 - GAP));
+      const cand = []; tops.forEach(t => xs.forEach(x => cand.push({ x0: x, y0: t - pb.h, x1: x + pb.w, y1: t })));
+      cand.sort((a, b) => b.y1 - a.y1 || a.x0 - b.x0);
+      const box = cand.find(c => boxOk(c, S, taken)); if (!box) return null;
+      rows[v.id] = { x: box.x0 + PAD - v.model.x0 / v.scale, y: box.y0 + PAD - v.model.y0 / v.scale, by: 'auto' }; taken.push(box);
+    }
+    return rows;
+  }
+
+  // views: [{id, text, scale}] (set order); opts: {paper: 'A1'|null (auto), rows: {id: {x, y}} user rows, fields: {...} (item 2), lineGroup}
+  function compose(viewsIn, opts) {
+    opts = opts || {}; const log = [], layerTable = (STD && STD.LAYERS) || {};
+    const views = viewsIn.map(v => readView(v.id, v.text, v.scale, layerTable));
+    const user = {}; Object.keys(opts.rows || {}).forEach(id => { if (views.some(v => v.id === id)) user[id] = { x: Number(opts.rows[id].x), y: Number(opts.rows[id].y), by: 'user' }; });
+    let paper = opts.paper || null, rows = null, paperBy = 'user';
+    if (paper) rows = autoFit(views, paper, user);
+    else { paperBy = 'auto'; for (const p of PAPER_ORDER) { rows = autoFit(views, p, user); if (rows) { paper = p; break; } } }
+    if (!rows) { const need = views.reduce((a, v) => a + paperBox(v).w * paperBox(v).h, 0); log.push(`§SHEET_FIT none paper=${paper || 'any'} views=${views.length} view_area_mm2=${Math.round(need)}`); return { ok: false, log, views }; }
+    const S = space(paper); Object.assign(rows, user);
+    // a user row that leaves the space / meets the title block or another view is refused (its view goes back to its auto row)
+    const placed = [];
+    for (const v of views) {
+      let r = rows[v.id], box = rowToBox(v, r);
+      if (r.by === 'user' && !boxOk(box, S, placed)) {
+        log.push(`§SHEET_ROW refused view=${v.id} x=${f2(r.x)} y=${f2(r.y)} (outside the drawing space, on the title block or on another view)`);
+        const alt = autoFit(views, paper, Object.fromEntries(views.filter(w => w !== v && rows[w.id]).map(w => [w.id, rows[w.id]])));
+        if (!alt) { log.push(`§SHEET_FIT none view=${v.id}`); return { ok: false, log, views }; }
+        r = rows[v.id] = alt[v.id]; box = rowToBox(v, r);
+      }
+      placed.push(box); v.row = r; v.box = box;
+    }
+    // ISO 5455 §4.2: the main scale (title block) = the scale of the view with the largest paper area
+    const main = views.slice().sort((a, b) => (b.box.x1 - b.box.x0) * (b.box.y1 - b.box.y0) - (a.box.x1 - a.box.x0) * (a.box.y1 - a.box.y0))[0];
+    const list = [];
+    views.forEach(v => {
+      const s = v.scale, T = p => [v.row.x + p[0] / s, v.row.y + p[1] / s];
+      v.items.forEach(d => {
+        const o = Object.assign({}, d, { view: v.id });
+        if (d.a) { o.a = T(d.a); o.b = T(d.b); } if (d.pts) o.pts = d.pts.map(T); if (d.o) { o.o = T(d.o); o.r = d.r / s; } if (d.p) { o.p = T(d.p); o.h = d.h / s; }
+        list.push(o);
+      });
+      log.push(`§SHEET_VIEW id=${v.id} scale=1:${s} box=${f2(v.box.x0)},${f2(v.box.y0)},${f2(v.box.x1)},${f2(v.box.y1)} anchor=${f2(v.row.x)},${f2(v.row.y)} by=${v.row.by} items=${v.items.length} title="${v.title || '-'}"`);
+    });
+    const tb = titleBlock(S, paper, views, main, opts.fields || {}), frame = frameItems(S, paper);
+    frame.concat(tb.items).forEach(d => list.push(d));
+    log.unshift(`§SHEET paper=${paper} by=${paperBy} mm=${S.W}x${S.H} views=${views.length} main_scale=1:${main.scale} (ISO 5455 §4.2: ${main.id})`);
+    tb.log.forEach(l => log.push(l));
+    return { ok: true, paper, mm: [S.W, S.H], space: S, views: views.map(v => ({ id: v.id, scale: v.scale, row: v.row, box: v.box, model: v.model, title: v.title })), mainScale: main.scale, list, fields: tb.fields, log };
+  }
+
+  function frameItems(S, paper) {
+    const L = 'SHEET-FRAME', R = (x0, y0, x1, y1) => ({ k: 'poly', layer: L, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], closed: true, lt: 'Continuous', cls: 'frame' });
+    return [Object.assign(R(0, 0, S.W, S.H), { trim: true }), R(S.x0, S.y0, S.x1, S.y1),
+      { k: 'text', layer: L, p: [S.W - BORDER - 8, BORDER / 2], h: 3.5, s: paper, rot: 0, mid: true }];   // ISO 5457 §3: the size designation in the bottom border, right corner
+  }
+  // ISO 7200 title block, 180 mm wide, bottom right of the drawing space (ISO 5457 §4.1). Rows: [label, value, src]; item 2 adds the model / user fields.
+  function titleBlock(S, paper, views, main, fields) {
+    const L = 'SHEET-TTLB', tb = S.tb, items = [], log = [];
+    const rows = [['Title', views.map(v => (v.title || v.id).replace(/\s+1:\d+$/, '').trim()).join(', '), 'derived'],
+      ['Scale', '1:' + main.scale, 'derived'], ['Paper size', paper, 'derived'], ['Sheet', '1 / 1', 'derived']];
+    Object.keys(fields).forEach(k => rows.push([k, fields[k].value, fields[k].src]));
+    items.push({ k: 'poly', layer: L, pts: [[tb.x0, tb.y0], [tb.x1, tb.y0], [tb.x1, tb.y1], [tb.x0, tb.y1]], closed: true, lt: 'Continuous', cls: 'tb' });
+    for (let i = 1; i < TB_ROWS; i++) items.push({ k: 'line', layer: L, a: [tb.x0, tb.y0 + i * TB_ROW], b: [tb.x1, tb.y0 + i * TB_ROW], lt: 'Continuous', cls: 'tb' });
+    rows.slice(0, TB_ROWS).forEach((r, i) => {
+      const y = tb.y1 - (i + 1) * TB_ROW + 2.2;
+      items.push({ k: 'text', layer: L, p: [tb.x0 + 2, y], h: 2.5, s: r[0], rot: 0, mid: false, tb: r[0] });
+      items.push({ k: 'text', layer: L, p: [tb.x0 + 34, y], h: 2.5, s: String(r[1]), rot: 0, mid: false, tb: r[0], val: true, src: r[2] });
+      log.push(`§SHEET_TB field="${r[0]}" value="${r[1]}" src=${r[2]}`);
+    });
+    return { items, log, fields: rows.map(r => ({ field: r[0], value: r[1], src: r[2] })) };
+  }
+
+  // the sheet DXF: one drawing in paper mm, std2d's writer, layers = std2d's + the sheet's (weights: the writer's own until SPEC_SHEETS §6)
+  function toDxf(sheet) {
+    const layers = Object.assign({}, (STD && STD.LAYERS) || {}, SHEET_LAYERS), doc = new DXF.Doc({ layers, scale: 1, dim: { txt: 2.5, asz: 1.2 } });
+    sheet.list.forEach(d => {
+      const o = { linetype: d.lt && layers[d.layer] && d.lt !== layers[d.layer][2] ? d.lt : undefined, guid: d.guid || undefined };
+      if (d.k === 'line') doc.line(d.layer, d.a, d.b, o);
+      else if (d.k === 'poly') doc.lwpoly(d.layer, d.pts, !!d.closed, o);
+      else if (d.k === 'circle') doc.circle(d.layer, d.o, d.r, o);
+      else if (d.k === 'arc') doc.arc(d.layer, d.o, d.r, d.a0, d.a1, o);
+      else if (d.k === 'fill') doc.hatch(d.layer, 256, d.pts, o);
+      else if (d.k === 'text') doc.text(d.layer, d.s, d.p, d.h, { align: d.mid ? 'MIDDLE_CENTER' : 'BOTTOM_LEFT', rot: d.rot || 0, guid: o.guid });
+    });
+    return doc.toString();
+  }
+
+  return { PAPERS, PAPER_ORDER, ISO_SCALES, BORDER_LEFT, BORDER, FRAME_W, TB_W, TB_H, GAP, PAD, readView, autoFit, compose, toDxf, space, rowToBox };
+});
