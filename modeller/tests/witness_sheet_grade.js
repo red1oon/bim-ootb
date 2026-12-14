@@ -9,6 +9,8 @@
 //   G4 LAYOUT      views overlap, leave the drawing space or sit on the title block
 //   G5 PLACE-ROW   moving one view (a user row) disturbs another view, or a row onto the title block is accepted
 //   G6 READERS     our reader and ezdxf see different sheets (entity count per layer)
+//   T1 FIELDS      (§4) an ISO 7200 mandatory field is missing, a value differs from its source, or an unstated field is filled (not a '?' placeholder)
+//   T2 USER        (§4) a value the user types does not reach the file, or the yellow count does not drop
 // Model: IFC/Duplex_ARC.ifc (public) through the browser extractor path (as W-L5-ROUNDTRIP). Sheet: A1, both plans 1:50, FRONT + SECTION 1:100.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_sheet_grade.js [ifc]
 'use strict';
@@ -30,18 +32,19 @@ const tryReq = p => { try { return require(p); } catch (e) { return null; } };
   const SC = tryReq(path.join(M, 'sheet_compose.js'));
   const ifc = process.argv[2] || path.join(ROOT, 'IFC', 'Duplex_ARC.ifc'), prefix = 'DUPLEX';
   const SQL = await initSqlJs(), api = new WebIFC.IfcAPI(); await api.Init();
-  const sdb = new SQL.Database();
-  await Core.extractToDb({ WebIFC, ifcApi: api, ifcData: new Uint8Array(fs.readFileSync(ifc)), db: Core.sqljsDb(sdb), Buf: Core.browserBuf, buildingName: prefix, sourceName: path.basename(ifc), log: () => {} });
+  const sdb = new SQL.Database(); let project = null;
+  await Core.extractToDb({ WebIFC, ifcApi: api, ifcData: new Uint8Array(fs.readFileSync(ifc)), db: Core.sqljsDb(sdb), Buf: Core.browserBuf, buildingName: prefix, sourceName: path.basename(ifc), log: () => {}, projectInfo: i => { project = i; } });
+  say('§PROJECT ' + JSON.stringify(project));
   const q = sql => { const r = sdb.exec(sql); if (!r.length) return []; return r[0].values.map(v => Object.fromEntries(r[0].columns.map((c, i) => [c, v[i]]))); };
   const set = {}; const at = sc => (set[sc] = set[sc] || (S.ISO_SCALES ? S.writeStdSet(q, prefix, { scale: sc }) : null));
   const R100 = S.writeStdSet(q, prefix), grid = R100.grid;
   say(`§MODEL ifc=${path.basename(ifc)} grid_x=${grid.x.map(g => g[0] + '@' + g[1]).join(',')} grid_y=${grid.y.map(g => g[0] + '@' + g[1]).join(',')} views=${Object.keys(R100.files).length}`);
   const PLAN = { FLOOR_LEVEL_1: 50, FLOOR_LEVEL_2: 50, FRONT: 100, SECTION: 100 };
-  const ARMS = ['G1 PAPER', 'G2 SCALE', 'G3 ANNOTATION', 'G4 LAYOUT', 'G5 PLACE-ROW', 'G6 READERS'];
+  const ARMS = ['G1 PAPER', 'G2 SCALE', 'G3 ANNOTATION', 'G4 LAYOUT', 'G5 PLACE-ROW', 'G6 READERS', 'T1 FIELDS', 'T2 USER'];
   if (!SC || !S.ISO_SCALES) { ARMS.forEach(a => ok(a, 'no sheet composer / no scale option in the writer', false, `sheet_compose.js ${SC ? 'present' : 'MISSING'}; std2d opts.scale ${S.ISO_SCALES ? 'present' : 'MISSING'}`)); return finish(); }
   const viewsOf = () => Object.keys(PLAN).map(id => ({ id, scale: PLAN[id], text: at(PLAN[id]).files[`${prefix}_${id}_std.dxf`] }));
   const V = viewsOf(); V.forEach(v => { if (!v.text) say('§MISSING view ' + v.id); });
-  const sheet = SC.compose(V, { paper: 'A1' }); sheet.log.forEach(say);
+  const sheet = SC.compose(V, { paper: 'A1', project }); sheet.log.forEach(say);
   if (!sheet.ok) { ARMS.forEach(a => ok(a, 'the sheet was not composed', false, 'compose ok=false')); return finish(); }
   const dxf = SC.toDxf(sheet), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wsg_')), dxfPath = path.join(tmp, 'sheet.dxf'); fs.writeFileSync(dxfPath, dxf);
   say(`§SHEET_DXF bytes=${dxf.length} path=${dxfPath}`);
@@ -116,6 +119,26 @@ const tryReq = p => { try { return require(p); } catch (e) { return null; } };
   if (!EZ) na('G6 READERS', 'ezdxf not available (dev-time reader)');
   else { const ours = {}; ents.forEach(e => { const k = e.type + ':' + e.layer; ours[k] = (ours[k] || 0) + 1; }); const keys = [...new Set(Object.keys(ours).concat(Object.keys(EZ.count)))], diff = keys.filter(k => ours[k] !== EZ.count[k]);
     ok('G6 READERS', 'our reader and ezdxf see different sheets', !diff.length && keys.length > 0, `layers=${keys.length} entities=${ents.length} diff=[${diff.map(k => k + ' ours=' + ours[k] + ' ezdxf=' + EZ.count[k])}]`); }
+  // T1 FIELDS: the title block read back from the DXF (label row + value row per cell); the oracle for the model values is the IFC text itself (IFCPROJECT LongName, IFCPERSON GivenName),
+  // read here with a regex, not by the extractor that fed the composer
+  const tbRead = text => { const Q = DSV.parse(text), T = Q.ents.filter(e => e.type === 'TEXT' && /^SHEET-TTLB/.test(e.layer)).map(e => ({ s: (e.g.find(x => x[0] === '1') || [])[1], x: +(e.g.find(x => x[0] === '10') || [])[1], y: +(e.g.find(x => x[0] === '20') || [])[1], h: +(e.g.find(x => x[0] === '40') || [])[1], yl: e.layer === 'SHEET-TTLB-YELLOW' }));
+    const labels = T.filter(t => Math.abs(t.h - 1.8) < 1e-9), vals = T.filter(t => Math.abs(t.h - 2.5) < 1e-9), out = {};
+    labels.forEach(l => { const v = vals.find(w => Math.abs(w.x - l.x) < 1e-6 && l.y - w.y > 2 && l.y - w.y < 5); out[l.s] = v ? { value: v.s, yellow: v.yl } : null; }); return out; };
+  if (!SC.TB_FIELDS) { ok('T1 FIELDS', 'the title block has no ISO 7200 fields', false, 'SheetCompose.TB_FIELDS missing'); ok('T2 USER', 'user title-block values are not taken', false, 'SheetCompose.TB_FIELDS missing'); return finish(); }
+  const ifcText = fs.readFileSync(ifc, 'latin1'), pj = /IFCPROJECT\('[^']*',#\d+,(\$|'[^']*'),(\$|'[^']*'),(\$|'[^']*'),(\$|'[^']*'),/.exec(ifcText), pr = /IFCPERSON\((\$|'[^']*'),(\$|'[^']*'),(\$|'[^']*'),/.exec(ifcText);
+  const un = v => !v || v === '$' ? null : v.slice(1, -1) || null, longName = pj ? un(pj[4]) : null, given = pr ? un(pr[3]) : null;
+  const TB = tbRead(dxf), lab = f => SC.TB_FIELDS.find(x => x[0] === f)[1], miss = SC.TB_FIELDS.filter(f => f[3] === 'M' && !TB[f[1]]).map(f => f[1]);
+  const t1 = [];
+  if (longName && (!TB[lab('project')] || TB[lab('project')].value !== longName)) t1.push(`project=${JSON.stringify(TB[lab('project')])} want ${longName} (IFCPROJECT LongName)`);
+  if (given && (!TB[lab('creator')] || TB[lab('creator')].value !== given)) t1.push(`creator=${JSON.stringify(TB[lab('creator')])} want ${given} (IFCPERSON GivenName)`);
+  ['number', 'date', 'approval', 'revision'].forEach(k => { const v = TB[lab(k)]; if (!v || !v.yellow || !/\?$/.test(v.value)) t1.push(`${k} not a yellow placeholder: ${JSON.stringify(v)}`); });
+  if (TB[lab('scale')] && TB[lab('scale')].value !== '1:' + sheet.mainScale) t1.push('scale ' + TB[lab('scale')].value);
+  const yl0 = Object.values(TB).filter(v => v && v.yellow).length;
+  ok('T1 FIELDS', 'an ISO 7200 mandatory field is missing, a value differs from its model source, or an unstated field is filled', !miss.length && !t1.length && Object.keys(TB).length >= 13,
+    `fields=${Object.keys(TB).length} yellow=${yl0} project=${JSON.stringify(TB[lab('project')])} creator=${JSON.stringify(TB[lab('creator')])} owner=${JSON.stringify(TB[lab('owner')])} missing=[${miss}] ${t1.join('; ')}`);
+  const s3 = SC.compose(V, { paper: 'A1', project, fields: { number: 'A-101', date: '2026-12-14' } }), TB3 = tbRead(SC.toDxf(s3)), yl3 = Object.values(TB3).filter(v => v && v.yellow).length;
+  ok('T2 USER', 'a typed title-block value does not reach the file, or the yellow count does not drop', TB3[lab('number')] && TB3[lab('number')].value === 'A-101' && !TB3[lab('number')].yellow && TB3[lab('date')].value === '2026-12-14' && yl3 === yl0 - 2,
+    `number=${JSON.stringify(TB3[lab('number')])} date=${JSON.stringify(TB3[lab('date')])} yellow ${yl0} -> ${yl3}`);
   finish();
 })().catch(e => { console.error('FATAL', e); fails++; say('§FATAL ' + (e && e.stack || e)); finish(); });
 function f2(v) { return Number(v).toFixed(2); }

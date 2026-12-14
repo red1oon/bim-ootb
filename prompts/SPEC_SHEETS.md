@@ -265,3 +265,11 @@ W-E2E-DXF-EXPORT, W-L5-ROUNDTRIP, W-SHEET-FRAME, W-STD2D-SET (difference list = 
 - W-STD2D-SET (G7): the difference list on master (pre-existing JS-only rules) is identical at 1:100 and 1:50. W-L5-ROUNDTRIP 7/0 unchanged.
 - Found, not chased: std2d's left-side T1/T2 dimension texts overlap on the Duplex plans (`17600` over `2143`) at any scale (the offsets are paper
   mm); the plan view's extent includes a long `SLAB EDGE` note (240 mm at 2 mm text), which widens every plan view on a sheet.
+
+### §10.2 RESULT item 2 (2026-12-14) — the ISO 7200 title block from the model
+- Built: the extractor core's optional `ctx.projectInfo` hook (IfcProject Name / LongName / Phase, IfcOwnerHistory.OwningUser person + organization; no
+  table change), `SheetCompose.titleFields` (13 ISO 7200 fields, each with value + source: derived / model / convention / user / YELLOW), the block
+  (180 x 56 mm: two full rows, two columns of six), the TITLE BLOCK rows in the SHEET section (typed values persist with the sheet). A model value equal to
+  its own field's label (`Project Name` in SampleHouse's IfcProject.LongName) counts as not stated.
+- W-SHEET-GRADE T1/T2: item-1 base 6/8 → 8/8 (Duplex: project `Duplex Apartment` = IFCPROJECT LongName read from the IFC text, creator = IFCPERSON
+  GivenName, legal owner / number / date / approval / revision YELLOW `?`; typed number + date reach the DXF, yellow 5 → 3).
