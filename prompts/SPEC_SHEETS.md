@@ -410,6 +410,14 @@ IfcSpace x269. PDF lap: INCONCLUSIVE (the PDF2BIM reader has rules for its own h
 put at the storey level; party-wall cavities lose a leaf; Clinic's missing doors and run gaps. **Writer side:** foundation and roof-storey walls
 have no plan (by the std2d rules, drawn only in the section).
 
+### §10.8 RESULT G3 (2026-12-14) — wall identity in W-ROUNDTRIP-CLOSED (the party walls were never thinner)
+- Built: the witness's wall identity (§ROUND-TRIP-CLOSING G3): a re-imported piece is a wall's when it overlaps the wall along its axis and in z and its cross
+  extent lies within the wall's own cross range (± 6.25 mm). No writer or reader change: measured, both were right (original solid width 0.436 at the 3 stations
+  of `…FKRH` and `…FKau`, the re-imported piece 0.436; the 0.114 was 2 x 0.057 of the furring walls `…q4j_U` / `…q4jDb` inside the party wall's end-flange box;
+  piece `AB` = the original's own 0.6 mm jamb, mesh cut at z 4.0 `4.7700 5.5314 6.2934 6.2940`).
+- Arm **RT Duplex walls**: main `ea09aa8bf` **FAIL 34/36, max dev 0.114, 3 differences** → branch **PASS 36/36, max dev 0.000, 0 differences** (21 OUT-OF-SET,
+  unchanged, G5). Clinic walls (already FAIL): 953 → 952 matched, 56 → 60 differences: the stricter identity now names 3 re-imported pieces WIDER than the wall they
+  stand on (e.g. `9BA` 0.340 m across vs 0.267) that the box rule had hidden; listed in the log, left for G8.
 ### §10.9 RESULT G2 (2026-12-14) — slab tops: the porch slab per piece, the finishes named
 - Built (writer, `std2d.js` §D75): a drawn slab piece states the top / thickness of the LARGEST slab of its group that lies in it (plan area, then guid: the group's
   own rule, per piece); `§SLAB_PIECE_LEVEL` names a piece that differs from its group (Duplex Level 1: the two 150 mm slabs on grade, top 0.013 / 0.150, drawn on

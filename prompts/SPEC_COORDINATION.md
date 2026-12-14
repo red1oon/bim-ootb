@@ -160,6 +160,20 @@ the solids interpenetrate; if the narrow phase says CLEAR the arm is INCONCLUSIV
 diff re-read by `bcf_read.js` gives one topic per classified pair with the right status. RED on main: no `§CLASH-DIFF` line (the feature is
 absent). Controls: v2 = v1 (no change) → new=0 resolved=0 (a classifier that calls everything NEW fails).
 
+### C2 RESULT 2026-12-14 (W-CLASH-DIFF, log `viewer/tests/logs/w_clash_diff.log`)
+- **Built:** `viewer/clash_versions.js` (lazy row `clashver`): `clashRunAll` (every rule: `_queryClashesPairAll` + `clashNarrow.qualifyRows`), `clashClassify`,
+  `clashVersionRerun`, `clashVersionOnOpen`, `clashDiffBcf` (through `common/bcf_write.js`), the `#clash-diff-panel`; **↻ Re-run** in the clash matrix title bar; `main.js`
+  checks IndexedDB once on open and loads nothing for a model with no stored run. Version = SHA-256 of the clash-relevant rows (transforms, boxes, geometry hash).
+- **main (RED):** `D0 FAIL` — no clash re-run per version exists. **branch:** `VERDICT PASS pass=6 fail=0`: v1 run 528 box rows, 373 open, 18 unjudged (geometry not
+  resident: counted apart, never NEW/RESOLVED); v2 (X = an ELEC terminal moved into a wall, A = a beam with one open clash moved 200 m) re-ran BY ITSELF on open:
+  **NEW = {X|Y}, RESOLVED = {A|B}, STILL OPEN = 372 = v1's open minus A|B — set-equal to the expectation computed from the v1 run**; X|Y's narrow verdict CLASH; the
+  panel shows the counts; the BCF export re-read gives 374 topics, the RESOLVED one with TopicStatus Resolved. Control: v1 against itself new=0 resolved=0.
+- **Found while building (fixed in the harness, not in the app):** a witness server that maps only `/buildings/<db>` lets the Viewer's self-heal fetch the LIVE copy of
+  the resident instead (its request is `/viewer/buildings/<db>`): measured, a different Duplex (1,119 transform rows against the repo's 1,193). The first runs compared
+  that live copy with a local v2 and showed 2 extra NEW / 2 extra RESOLVED pairs that were not clashes of the moves. The same mapping is used by W-BCF-IMPORT and
+  W-BCF-ROUNDTRIP (their claims do not depend on which Duplex is loaded, but their "Duplex" is the live one): not chased here.
+- Cost measured on Duplex: a whole run 1.0-1.3 s (528 box rows); whole-model time on larger residents not measured in this lane.
+
 ---
 
 ## C3 — Check a user's IDS file in the app (2026-12-14 SPEC)
@@ -269,3 +283,30 @@ W-BIMDOC (the live page) is re-run: B-2's chip shows the new names and the trans
 - Display only: `erp/plugins/bim_document.mjs` STATES carries [code, ISO display, old word]; the AD_Ref_List Name is the display, its Description the old word; the
   reference's own Description names the source. `erp/sw.js` CACHE_VERSION v1238 -> v1239.
 
+
+---
+
+## C6 — A "two locks" badge per device in the team list (owner 2026-12-14 "Yes put that 2 badge in"; queued by the coordinator after C1–C5)
+Lane: the post-quantum thread is bim-compiler `prompts/ERPSecurity.md` §31–§35 (that file is the lane's own log; this bim-ootb spec holds the display slice, pointer there).
+### The issue
+Keys are never shown (bim-compiler `docs/PostQuantumSecurity.md`: "Nothing changes on screen"), so a user cannot see that a device's key grant is locked twice
+(ML-KEM + ECDH, §31/§35) or still classical (a device enrolled before §31; a key period granted before its KEMKEY, the guide's limit 2).
+### Rule — DISPLAY ONLY
+- `common/comm/team_locks.js` (new, pure): `locksOf(roster, {selfKid})` reads the roster the store ALREADY folded (`devices[kid].kem`, `grants[]` of the current
+  `epoch`, `revokes`, `holdersAll`, `persons[].hist` for the admin flag) and, per device, the lock structure of its CURRENT key period grant as stored:
+  ML-KEM ciphertext of the device key's size -> "2 locks · ML-KEM-1024 + ECDH" / "2 locks · ML-KEM-768"; no ciphertext -> "1 lock (classical) — upgrades on next
+  visit" (no ML-KEM key) or "1 lock (classical) — … a new key period locks it twice" (key published after the grant); a size that does not match, or no grant -> "not checked"
+  with the reason. Admin only: "start a new key period to lock new data twice" when the current period has a classical grant to a device that has a key.
+- The hosts' `pairState()` (erp/team_sync.js, modeller/team_sync.js) attach `st.locks` + `§PQ_BADGE` (logged on change); `common/comm/team_panel.js` lists the devices.
+- NOT touched: key generation, grants, signing, the relay, the trust list, any `comm_*` file or crypto path. Wording: "2 locks", never "quantum-safe" (ERPSecurity Limits).
+- Not in this slice: the closed-books line "sealed ×2 (ECDSA + SLH-DSA)" on the period list (`erp/erp_pq_seal.js verifySeals` needs a pinned key to say OK; open item).
+### Witness W-PQ-BADGE (`common/tests/witness_pq_badge.js`, log `common/tests/logs/w_pq_badge.log`)
+Real engine, 5 devices (founder + new ML-KEM-1024 + old ML-KEM-768 + none + one that publishes its key after its grant). Oracle = the KEYGRANT envelopes read from the
+store's op table, not the roster. B1 badge == stored grant for X of N; B3 admin note to the admin only; F1 falsifier: the ML-KEM part stripped from one grant -> 1 lock;
+B4 after `pqRotate` the upgraded device's new grant is 1024 and its badge says 2 locks.
+### C6 RESULT 2026-12-14
+- main (RED): `§PQB-VERDICT FAIL judged=1 fails=1` (no badge module). branch: **`§PQB-VERDICT PASS judged=4 fails=0`**: B1 **5 of 5** devices (founder 1024, new 1024,
+  old 768, none -> classical, key-after-grant -> classical with the admin note), F1 the stripped grant drops to 1 lock, B4 epoch 2 -> 2 locks.
+- Unchanged and green afterwards (logs read): W-PQ-KEMKEY PASS judged=5 mutants 2/2; W-PQ (keygrant) PASS judged=11 mutants 2/2; join 12/0; opaque 17/0; rotation 6/0;
+  relay_metadata FAIL 3 of 7 = its documented expected FAILs (C1, C2, C4 "are what D-1 must fix"), same rows as the lane log.
+- Not witnessed: the panel rendering in a live team-mode page (the display reads `st.locks`; a page bench with two paired devices was not run here).

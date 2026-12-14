@@ -6,6 +6,7 @@
 // nearest within tolerance; the drawing carries no GUID identity). Every difference is named; a class the architectural set does not draw is OUT-OF-SET with its
 // reason; a value the importer fills from a default is YELLOW with the importer's own source. Then the SECOND LAP: the re-imported model, written to IFC by our own
 // writer (dxf2ifc.js) and extracted again, has one wall moved 0.5 m, the sheet is regenerated with the kept rows, and the moved line must be the only change.
+// Wall identity (§ROUND-TRIP-CLOSING G3): a re-imported piece belongs to an original wall it overlaps along the axis and in z whose cross range holds it (± plan tolerance).
 // Tolerance (from the drawing): a line is as precise as its own width: HALF the ISO 128 narrow line (group 0.5: 0.25 mm) on paper x the view's scale:
 //   plan values (axes, thickness, opening position / width) 0.125 mm x 50 = 6.25 mm; heights (sills, heads, levels, slab and roof tops) 0.125 mm x 100 = 12.5 mm.
 // PDF lap: the PDF2BIM lane reads only the house types it has rules for (pdf2dxf/types/*) and is paused: that arm is INCONCLUSIVE with that reason.
@@ -65,7 +66,10 @@ async function resident(name, src) {
   W0.forEach(w => { const ax = (w.x1 - w.x0) >= (w.y1 - w.y0) ? 'x' : 'y', cr = ax === 'x' ? 'y' : 'x', t = w[cr + '1'] - w[cr + '0'], L = w[ax + '1'] - w[ax + '0'], tag = `${w.guid} (${w.storey}, ${ax}-wall ${f3(L)} x ${f3(t)} m)`;
     if (!drawn.has(w.guid)) { const why = !planNames.has(w.storey) ? `storey '${w.storey}' has no wall plan in the set (std2d: §STOREY / roof storey; it is drawn only where the SECTION cuts it)` : `not cut by its plan's cut plane (std2d §PLAN_CUT; the wall spans z ${f3(w.z0)}..${f3(w.z1)})`; wOut.push(`${tag}: ${why}`); return; }
     wIn++;
-    const ps = pieces.filter(p => Math.min(p.x1, w.x1) - Math.max(p.x0, w.x0) > TOL_PLAN && Math.min(p.y1, w.y1) - Math.max(p.y0, w.y0) > TOL_PLAN && Math.min(p.z1, w.z1) - Math.max(p.z0, w.z0) > TOL_H);
+    // SPEC_SHEETS §ROUND-TRIP-CLOSING G3: a piece is THIS wall's when it overlaps the wall along its axis and in z, and its cross extent lies within the wall's own cross
+    // range (± the plan tolerance). Until 2026-12-14 every piece overlapping the box counted: a furring wall standing inside a party wall's end-flange box was summed into
+    // the party wall's thickness (0.436 + 2 x 0.057), and a 0.6 mm jamb the original has (door opening 0.6 mm short of the wall end) was "a piece with no original".
+    const ps = pieces.filter(p => Math.min(p[ax + '1'], w[ax + '1']) - Math.max(p[ax + '0'], w[ax + '0']) > 0 && p[cr + '0'] >= w[cr + '0'] - TOL_PLAN && p[cr + '1'] <= w[cr + '1'] + TOL_PLAN && Math.min(p.z1, w.z1) - Math.max(p.z0, w.z0) > TOL_H);
     if (!ps.length) { wd.push(`${tag}: MISSING, no re-imported piece`); return; }
     ps.forEach(p => used.add(p.i));
     const iv = ps.map(p => [Math.max(p[ax + '0'], w[ax + '0']), Math.min(p[ax + '1'], w[ax + '1'])]).sort((a, b) => a[0] - b[0]); let end = null, gap = 0; iv.forEach(([a, b]) => { if (end !== null && a > end + TOL_PLAN) gap = Math.max(gap, a - end); end = end === null ? b : Math.max(end, b); });
