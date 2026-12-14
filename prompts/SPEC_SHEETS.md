@@ -929,3 +929,18 @@ W-HEADFRAME 12/0 (H1b, H6–H9 new: RED on main, a 5/6-value door entry is `MARK
 stairs ×2, W-F7 stair: PASS; browser W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. W-BRIDGE-LONG: B1 PASS ×2, B2[DXARC] PASS, B2[CLINIC2]
 INCONCLUSIVE (main's reader refuses a 6-value door entry: nothing to compare against, as §10.34a), B3[DXARC] FAILS as on main (§10.29). W-STD2D-SET untouched
 (marks only). Modeller sw v437.
+
+### §10.37 SPEC + RESULT item 4 — a door's width compared like with like (builds §10.27, §10.35) (2026-12-14)
+RED on main `05d21d8b6`: Clinic doors 238/250, 5 double doors `width 1.830 vs 1.982` and `1qc5…VC` `width 1.730 vs 1.882`: the reader's box for these is the LEAF
+span (`opening_box.along` = `s`, no frame line on the plan widened it), the IfcDoor's box holds the frame (the type names state the leaf: `1830 x 2134mm Exterior`;
+1.982 = 1.830 + 2 × 0.076).
+- **Witness rule (W-ROUNDTRIP-CLOSED doors row, nothing else changes):** when the matched op's box has no frame span (`along` absent or equal to `s`) and the op
+  states its `head_frame` (item 3: the door's own frame, else the set's), the width compared is the leaf span vs the original box − 2 × that head frame, printed
+  `§RT_LEAF <name> <guid> leaf <w> vs box <W> - 2 x <hf> = <W'>`; else the drawn box (frame included) vs the box, as before. One line per resident states how
+  many of each: `§RT_WIDTH <name> doors: <n> compared as the LEAF span …, <m> as the drawn box …`. Tolerance unchanged (6.25 mm). Matching (nearest centre)
+  still uses the box width.
+- **Result:** main → branch **Clinic doors 238 → 243/250** (`§RT_LEAF … leaf 1.830 vs box 1.982 - 2 x 0.076 = 1.830` ×5, `1qc5…` 1.730 = 1.882 − 0.152;
+  `§RT_WIDTH Clinic doors: 20 … LEAF …, 230 … drawn box`); Duplex `0 … LEAF, 14 … drawn box`, every row PASS. The 2 `M_Curtain Wall Dbl Glass` doors compare
+  1.800 vs 1.800 − 2 × (−0.002) = 1.804 (their own frame −2 mm: box height 2.3249 vs OverallHeight 2.3269), inside the 6.25 mm tolerance.
+  Left in the doors row (7), each with its measured reason: 6 curtain-wall glass doors `centre off 0.040 / 0.045 m` (§10.36a: no fact on the set places a door
+  off its band's centre) and `1qc5…VC` `centre off 0.183 m` (§10.32: its host is the wall over the door only, not cut by the plan).
