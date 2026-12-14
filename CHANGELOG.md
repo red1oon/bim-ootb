@@ -4,6 +4,18 @@ All notable, user-facing changes are batched here by [release-please](https://gi
 from our conventional-commit prefixes (`feat` → minor, `fix`/`docs` → patch, `feat!`/`BREAKING CHANGE` → major).
 The per-deploy build id (`erp/sw.js` `CACHE_VERSION` = `vNNN`) is separate — a cache-bust id, not a release.
 
+## [1.99.2](https://github.com/red1oon/bim-ootb/compare/v1.99.1...v1.99.2) (2026-12-14)
+
+
+### 🐛 Fixes
+
+* a room is not a clash partner - the Save gate no longer judges a door in a room's own wall against the room (SPEC_DESIGNER_PARITY §9e.a, W-ROOM-SAVE main 2/3 -&gt; 5/0) ([#3998](https://github.com/red1oon/bim-ootb/issues/3998)) ([6ace1e5](https://github.com/red1oon/bim-ootb/commit/6ace1e54af88d8cd53657334d344c23bd7c30b06))
+* an insert shows its real mesh or is refused - the LOD-200 box is retired (SPEC_PALETTE_LIBRARY §9) ([#4004](https://github.com/red1oon/bim-ootb/issues/4004)) ([bea946c](https://github.com/red1oon/bim-ootb/commit/bea946c459011b63d79baee27d6f65b2591c1fc1))
+* one owner of the bottom-left stack - the cost ledger and the delta pin sit above the typed dimension row (SPEC_DESIGNER_PARITY §9e.b, W-LEDGER-CLEAR main 3/5 -&gt; 8/0) ([#3999](https://github.com/red1oon/bim-ootb/issues/3999)) ([20d312b](https://github.com/red1oon/bim-ootb/commit/20d312ba8e5dd8eb7b8b5373008b2f95eb373eef))
+* S on a drawn wall gives the drawn-element refusal and its reason - one refusal, two gestures (SPEC_DESIGNER_PARITY §9e.c, W-SCALE-DRAWN-KEY main 2/1 -&gt; 3/0) ([#4000](https://github.com/red1oon/bim-ootb/issues/4000)) ([34c0419](https://github.com/red1oon/bim-ootb/commit/34c0419638cec46eb4c9a071756b532ae6c6db1a))
+* the schedule panel clears the toolbar's top row and right rail (W-SCHEDULE-EDIT E7 main 7/2 -&gt; 9/0) ([#3993](https://github.com/red1oon/bim-ootb/issues/3993)) ([5b0995b](https://github.com/red1oon/bim-ootb/commit/5b0995b5e8cfd9972beb0439134b119ae6f41704))
+* the schedule panel sits below the toolbar and has its own close (SPEC_DESIGNER_PARITY §9d FIX, W-SCHEDULE-EDIT E7) ([#3991](https://github.com/red1oon/bim-ootb/issues/3991)) ([d3de9ac](https://github.com/red1oon/bim-ootb/commit/d3de9ac50e53123915cb12753a20fa151c511037))
+
 ## [1.99.1](https://github.com/red1oon/bim-ootb/compare/v1.99.0...v1.99.1) (2026-12-12)
 
 
