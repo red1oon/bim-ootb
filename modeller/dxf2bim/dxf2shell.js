@@ -583,6 +583,13 @@
             A = ea[0]; B = eb[0]; cr = [pa[ci], pa[ci + 2]]; o.params.in_wall_band = cr.map(r6); o.params.embedded = [r6(pa[ai + 2] - w0), r6(w1 - pb[ai])]; c = (pa[ai + 2] + pb[ai]) / 2;
           } }
       }
+      if ((!A || !B) && q.kind === 'door' && q.opening_box && q.opening_box.layered) {   // SPEC_SHEETS §10.19 (G8): a door in a LAYERED wall (the reader's box spans every layer): its jambs
+        // are the thickest pieces inside the box's band that end at / start from its gap; the void and its infill take the whole band (every layer above the door)
+        var lb = q.opening_box, inB = ws.filter(function (w) { var r = w.params.rect; return r[ci] >= lb.band[0] - tol && r[ci + 2] <= lb.band[1] + tol; }), th = function (w) { return w.params.rect[ci + 2] - w.params.rect[ci]; };
+        A = inB.filter(function (w) { return Math.abs(w.params.rect[ai + 2] - lb.s[0]) <= tol; }).sort(function (p, r) { return th(r) - th(p) || hnum(p.params.handle) - hnum(r.params.handle); })[0] || null;
+        B = inB.filter(function (w) { return Math.abs(w.params.rect[ai] - lb.s[1]) <= tol; }).sort(function (p, r) { return th(r) - th(p) || hnum(p.params.handle) - hnum(r.params.handle); })[0] || null;
+        cr = [lb.band[0], lb.band[1]];
+      }
       if (!A || !B) { note('GAP:opening_gap_unbounded', o, { c: r6(c), before: A && A.params.handle, after: B && B.params.handle }); return; }
       var key = A.output_guid + '|' + B.output_guid;
       (groups[key] = groups[key] || { A: A, B: B, ai: ai, ci: ci, cr: cr, s0: A.params.rect[ai + 2], s1: B.params.rect[ai], items: [] }).items.push({ o: o, z0: r6(z0), z1: r6(z1), c: r6(c), w: q.kind === 'door' ? q.width : (q.bbox ? q.bbox[ai + 2] - q.bbox[ai] : null) });

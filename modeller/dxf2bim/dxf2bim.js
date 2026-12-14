@@ -495,6 +495,28 @@
             found.push({ axis: ai === 0 ? 'x' : 'y', s: [r6(s0), r6(s1)], along: [r6(along[0]), r6(along[1])], band: [r6(bd[0]), r6(bd[1])] });
           });
         });
+        // SPEC_SHEETS §10.19 (G8): a LAYERED wall (its layers drawn as pieces of different bands, e.g. a 89 mm leaf + a 35 mm lining on one side of the door, one full-thickness
+        // piece on the other): no one band holds both jambs. Then the jambs are the nearest pieces whose band holds the hinge line, one ending at the closed leaf's start and one
+        // starting at its end, the gap = the door's width (snap tolerance); the box spans both jambs' layers (the whole wall). Only when the equal-band rule found nothing.
+        if (!found.length) [q.swing_start_deg, q.swing_end_deg].forEach(function (a) {
+          var E = [H[0] + q.width * Math.cos(a * Math.PI / 180), H[1] + q.width * Math.sin(a * Math.PI / 180)];
+          var ai = Math.abs(E[1] - H[1]) <= tolS ? 0 : Math.abs(E[0] - H[0]) <= tolS ? 1 : -1; if (ai < 0) return;
+          var ci = 1 - ai, lo = Math.min(H[ai], E[ai]), hi = Math.max(H[ai], E[ai]);
+          var on = wallEls.filter(function (w) { var r = w.params.rect; return r[ci] <= H[ci] + tolS && r[ci + 2] >= H[ci] - tolS && r[ai + 2] - r[ai] > tolS; });
+          if (on.some(function (w) { var r = w.params.rect; return r[ai] < hi - tolS && r[ai + 2] > lo + tolS; })) return;
+          var A = on.filter(function (w) { return Math.abs(w.params.rect[ai + 2] - lo) <= tolS; }), B = on.filter(function (w) { return Math.abs(w.params.rect[ai] - hi) <= tolS; });
+          if (!A.length || !B.length) return;
+          var AB = A.concat(B), bd = [Math.min.apply(null, AB.map(function (w) { return w.params.rect[ci]; })), Math.max.apply(null, AB.map(function (w) { return w.params.rect[ci + 2]; }))];   // the door stands in the whole wall: both jambs' layers
+          if (!(bd[1] > bd[0] + tolS)) return;
+          var along = [lo, hi]; entOrder.forEach(function (h) { if (touch[h].length === 1 && touch[h][0] === door) { var e2 = ext(byEnt[h], ai); along = [Math.min(along[0], e2[0]), Math.max(along[1], e2[1])]; } });   // the drawn frame, as the equal-band rule
+          found.push({ axis: ai === 0 ? 'x' : 'y', s: [r6(lo), r6(hi)], along: [r6(along[0]), r6(along[1])], band: [r6(bd[0]), r6(bd[1])], layered: true });
+          console.log('§DXF-DOOR-BOX door=' + door.e.handle + ' layered wall: jambs ' + A.length + '/' + B.length + ' pieces, gap ' + r6(hi - lo) + ' = width ' + q.width + ' band ' + r6(bd[0]) + '..' + r6(bd[1]));
+        });
+        // SPEC_SHEETS §10.19 (G8): two wall lines can hold the closed leaf (a door at a corner, a curtain-wall band beside the wall, a furring piece): the opening is the one
+        // whose gap the closed leaf spans (gap = the door's width within the snap tolerance); one such = that box, else none as before. Logged per door.
+        if (found.length > 1) { var fit = found.filter(function (b) { return Math.abs((b.s[1] - b.s[0]) - q.width) <= tolS; });
+          console.log('§DXF-DOOR-BOX door=' + door.e.handle + ' candidates=' + found.length + ' gaps=' + found.map(function (b) { return b.axis + ':' + r6(b.s[1] - b.s[0]); }).join(',') + ' width=' + q.width + ' fit=' + fit.length + (fit.length === 1 ? ' (the gap the closed leaf spans)' : ' (ambiguous: no box)'));
+          if (fit.length === 1) found = fit; }
         if (found.length === 1) q.opening_box = found[0];
       });
       var inBox = function (segs, b) {
