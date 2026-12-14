@@ -289,6 +289,34 @@ W-RELOAD-FOLD 6/0 · W-E2E-INSERT-OPENING 7/0 · W-CLIPBOARD 6/0 · W-BOOT-WEIGH
 wall starts on the first one's face (not built); rotated / grid-moved walls keep their stored join; three-way corners keep the first L; the Axis
 written to IFC stays the row's (the Body is the joined footprint).
 
+### §2b PICK WALLS OVER JOINED WALLS + joins of walls moved together (spec 2026-12-14, before the build; §2 RESULT "Open")
+**Issue (measured, §2 RESULT "Open (said)"):** Pick walls (floor / roof) follows the rows' axes end → start (≤1e-6 m), so walls drawn in separate
+gestures — whose axes never meet (the second starts on the first one's FACE corner) — are refused `pick-walls-not-closed` although the screen shows
+the corner closed by §2's derived join; a wall drawn the other way round is refused too. Walls moved by a room move or a grid TRANSLATE are skipped
+by the join derivation (they keep their stored join: a separate-gesture corner opens).
+**Rule:**
+- **Pick walls follows the JOINED corners** (`roof_geom.js wallChainRing`, the one owner): each wall's footprint WITH its derived join (`Bonsai.wallJoins`,
+  the fold's own, as the IFC writer reads it); from the picked wall's end, the next wall is the one whose end has the same two corners (≤1e-6), entered
+  at that end — a wall may run either way along the chain. The face line takes, per wall, its corner on the chosen side where the chain enters it.
+  A one-gesture chain (stored mitres) is found exactly as before. A corner that does not close (e.g. two thicknesses: the bisector does not hold
+  both faces) stays refused; walls that merely butt are not joined and stay refused. Placements read through `WallGeom.place`, which now honours a
+  mirrored placement (§3b.1, `m = −1`).
+- **Joins of walls moved together:** a GEOM_ROOM_MOVE member and a GEOM_GRID_MOVE `TRANSLATE` command are translations — the same moves the
+  derivation composes (a grid SCALE stretches: still skipped). **Residual, said: a ROTATED wall keeps its stored join** — the worker turns a solid
+  about its own bbox centre, which the derived caps themselves move (the pivot depends on the join it would decide), so the derivation cannot
+  take it without changing what a rotation means.
+**Witness W-PICK-JOINED** (`modeller/tests/witness_pick_joined.js`; issue: *"Pick walls refuses walls drawn in separate gestures and walls drawn the
+other way round, and a room move opens a separate-gesture corner"*), Duplex opened:
+- **P1** four walls in four gestures, each starting on the previous one's end corner (the Wall tool's own snap), the fourth drawn BACKWARDS (from the
+  first wall's start corner to the third one's end) → Slab ▸ floor ▸ Pick walls on wall 1 → ONE GEOM_SLAB; its ring area = the inner rectangle
+  (Lx − t)(Ly − t) from the axes (≤1e-6 rel); `§… pick … reversed=1`. RED on main: refused `pick-walls-not-closed`.
+- **P2** an open L of two gestures → Pick walls refused `pick-walls-not-closed`, 0 rows (control).
+- **P3** the L moved by one GEOM_ROOM_MOVE row (the row the room drag writes, through `oplog.commit`) stays joined: union = Σ = the closed L
+  (≤1e-6 rel). RED on main: the corner opens.
+- **P4** a one-gesture rectangle mirrored (Shift+M) → Pick walls (floor) → its ring = the mirrored inner rectangle (area equal, box ≤1e-6).
+  INCONCLUSIVE where the page has no mirror.
+- **P5** incremental = cold full replay after P1.
+
 ## §3 EDIT TOOLS ON DRAWN ELEMENTS — size S–M · order 3 (step 0 first)
 - **Step 0 (measure, log the table):** for GEOM_WALL / GEOM_SLAB / GEOM_ROOF, each of move, rotate, mirror, offset (copy at a distance),
   split, trim / extend: does the shipped UI do it, what row does it write, does the result fold, export and undo correctly. One table row each,
