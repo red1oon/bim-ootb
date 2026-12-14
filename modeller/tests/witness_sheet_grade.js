@@ -26,6 +26,7 @@
 //   N1 NOTE-FIT    (§11.2) a general note widens its view (its printed box leaves the view's drawing), or a plan box is wider than its drawing
 //   C1 CENTRING    (§11.3) an ISO 5457 §4.3 centring mark is missing / off its axis / not 0.7 mm / under a view (every paper A4 … A0)
 //   C2 GRID-REF    (§11.3) the ISO 5457 §4.4 grid reference system is missing or wrong (Table 2 fields, 50 mm from the axes, labels, 0.35 mm)
+//   T3 REGISTER    (§11.4) a BIM Document register value (number / revision / status) does not reach the title block, or reaches it for another file
 //   P6 ERP         (§5) the one PDF writer or the ERP report engine changed (common/pdfwriter, erp/overlay/ninja differ from origin/main)
 // Model: IFC/Duplex_ARC.ifc (public) through the browser extractor path (as W-L5-ROUNDTRIP). Sheet: paper Auto (smallest ISO size that holds them), both plans 1:50, FRONT + SECTION 1:100.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_sheet_grade.js [ifc]
@@ -164,6 +165,7 @@ const tryReq = p => { try { return require(p); } catch (e) { return null; } };
   require('./witness_sheet_grade_lib.js').dimTextArm({ q, S, sheet, prefix, say, ok, na, ROOT });
   require('./witness_sheet_grade_lib.js').noteFitArm({ sheet, SC, say, ok, na, ROOT });
   require('./witness_sheet_grade_lib.js').gridArm({ SC, sheet, front200: at(200).files[`${prefix}_FRONT_std.dxf`], say, ok, na, ROOT });
+  await require('./witness_sheet_grade_lib.js').registerArm({ SC, V, project, ifc, say, ok, na, ROOT });
   finish();
 })().catch(e => { console.error('FATAL', e); fails++; say('§FATAL ' + (e && e.stack || e)); finish(); });
 function f2(v) { return Number(v).toFixed(2); }

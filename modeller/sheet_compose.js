@@ -87,7 +87,9 @@
     const user = {}; Object.keys(opts.rows || {}).forEach(id => { if (views.some(v => v.id === id)) user[id] = { x: Number(opts.rows[id].x), y: Number(opts.rows[id].y), by: 'user' }; });
     let paper = opts.paper || null, rows = null, paperBy = 'user';
     if (paper) rows = autoFit(views, paper, user);
-    else { paperBy = 'auto'; for (const p of PAPER_ORDER) { rows = autoFit(views, p, user); if (rows) { paper = p; break; } } }
+    else { paperBy = 'auto';   // §11.4 (found): a paper whose space refuses a kept user row is not "a paper that fits" (else every view kept -> A4 -> every row refused -> §SHEET_FIT none)
+      const userFit = p => { const S0 = space(p); return Object.keys(user).every(id => { const b = rowToBox(views.find(v => v.id === id), user[id]); return inside(b, S0) && !overlap(b, S0.tb); }); };
+      for (const pass of [true, false]) { for (const p of PAPER_ORDER) { if (pass && !userFit(p)) continue; rows = autoFit(views, p, user); if (rows) { paper = p; break; } } if (rows) break; } }
     if (!rows) { const need = views.reduce((a, v) => a + paperBox(v).w * paperBox(v).h, 0); log.push(`§SHEET_FIT none paper=${paper || 'any'} views=${views.length} view_area_mm2=${Math.round(need)}`); return { ok: false, log, views }; }
     const S = space(paper); Object.assign(rows, user);
     // a user row that leaves the space / meets the title block or another view is refused (its view goes back to its auto row)
@@ -162,7 +164,15 @@
     ['creator', 'Creator', '5.3.5', 'M'], ['approval', 'Approval person', '5.3.4', 'M'], ['owner', 'Legal owner', '5.1.2', 'M'], ['doctype', 'Document type', '5.3.6', 'M'], ['status', 'Document status', '5.3.8', 'O']];
   const YELLOW_TEXT = { project: 'Project name', number: 'Drawing no.', revision: 'Rev.', date: 'Date of issue', creator: 'Creator', approval: 'Approved by', owner: 'Legal owner' };
   // project: {name, longName, person, organization} from the extractor hook (or {name: project_metadata.project_name, building} from a .db); user: {key: text}
-  function titleFields(views, main, paper, project, user, sheetNo) {
+  // SPEC_SHEETS §11.4: the BIM Document register (the ERP's Export Register JSON, read only): the row of THIS model's file = the row whose sha256 is one of the
+  // file's (several revisions of one file -> the highest rev); never matched by name or guess. -> { row, statusName, line }
+  function registerMatch(reg) {
+    if (!reg || !Array.isArray(reg.rows)) return null;
+    const shas = (reg.sha256 || []).filter(Boolean).map(h => String(h).toLowerCase()), hits = reg.rows.filter(r => r && r.sha256 && shas.indexOf(String(r.sha256).toLowerCase()) >= 0).sort((a, b) => Number(b.rev) - Number(a.rev));
+    const row = hits[0] || null, st = row && (reg.states || []).find(s => s[0] === String(row.status)), sh = shas.length ? shas[0].slice(0, 12) : '-';
+    return { row, statusName: st ? st[1] : null, line: `§SHEET_TB_REGISTER rows=${reg.rows.length} matched=${row ? row.no + '/' + row.rev : 0} by=sha256 sha=${sh}` + (row ? ` status=${row.status}${st ? '' : ' (code not in the plugin STATES: status stays the convention)'}` : ` reason=${shas.length ? 'no register row carries this file' : 'the model file has no sha256'}`) };
+  }
+  function titleFields(views, main, paper, project, user, sheetNo, rm) {
     project = project || {}; user = user || {}; const out = {};
     const put = (k, v, src) => { out[k] = { value: v, src }; };
     put('title', views.map(v => (v.title || v.id).replace(/\s+1:\d+$/, '').replace(/\s*\(FFL [^)]*\)/, '').replace(/\s+AT X=.*$/, '').trim()).join(', '), 'derived');   // the view names, without the level / cut position each view title already carries
@@ -172,12 +182,14 @@
     if (stated(project.person)) put('creator', stated(project.person), 'model:IfcOwnerHistory.OwningUser.ThePerson');
     if (stated(project.organization)) put('owner', stated(project.organization), 'model:IfcOwnerHistory.OwningUser.TheOrganization');
     put('doctype', 'Drawing', 'convention'); put('status', 'In preparation', 'convention:ISO 7200 5.3.8');
+    if (rm && rm.row) { const r = rm.row; if (stated(r.no)) put('number', stated(r.no), 'register:BIM_Document.DeliverableNo'); if (stated(r.rev)) put('revision', stated(r.rev), 'register:BIM_Document.Revision');
+      if (rm.statusName) put('status', rm.statusName, 'register:BIM_Document.DocStatus'); }
     Object.keys(user).forEach(k => { const v = stated(user[k]); if (v && TB_FIELDS.some(f => f[0] === k) && k !== 'title' && k !== 'scale' && k !== 'paper' && k !== 'sheet') put(k, v, 'user'); });
     return TB_FIELDS.map(f => { const o = out[f[0]] || { value: YELLOW_TEXT[f[0]] + ' ?', src: 'yellow' }; return { key: f[0], field: f[1], clause: f[2], ob: f[3], value: o.value, src: o.src, yellow: o.src === 'yellow' }; });
   }
   // the block: 180 x 56 mm, bottom right of the drawing space (ISO 5457 4.1, ISO 7200 6): two full-width rows (title, project), then two columns of six fields
   function titleBlock(S, paper, views, main, opts) {
-    const L = 'SHEET-TTLB', tb = S.tb, items = [], log = [], F = titleFields(views, main, paper, opts.project, opts.fields, opts.sheetNo), H = TB_ROW;
+    const rm = registerMatch(opts.register), L = 'SHEET-TTLB', tb = S.tb, items = [], log = rm ? [rm.line] : [], F = titleFields(views, main, paper, opts.project, opts.fields, opts.sheetNo, rm), H = TB_ROW;
     const ln = (a, b) => items.push({ k: 'line', layer: L, a, b, lt: 'Continuous', cls: 'tb' });
     items.push({ k: 'poly', layer: L, pts: [[tb.x0, tb.y0], [tb.x1, tb.y0], [tb.x1, tb.y1], [tb.x0, tb.y1]], closed: true, lt: 'Continuous', cls: 'tb' });
     for (let i = 1; i < TB_ROWS; i++) ln([tb.x0, tb.y1 - i * H], [tb.x1, tb.y1 - i * H]);
@@ -189,7 +201,7 @@
       log.push(`§SHEET_TB field="${f.field}" iso=${f.clause} ${f.ob} value="${f.value}" src=${f.src}`); };
     cell(F[0], tb.x0, 0); cell(F[1], tb.x0, 1);
     F.slice(2).forEach((f, i) => cell(f, tb.x0 + (i < 6 ? 0 : TB_W / 2), 2 + (i % 6)));
-    log.push(`§SHEET_TB_SUMMARY fields=${F.length} yellow=${F.filter(f => f.yellow).length} model=${F.filter(f => /^model/.test(f.src)).length} user=${F.filter(f => f.src === 'user').length}`);
+    log.push(`§SHEET_TB_SUMMARY fields=${F.length} yellow=${F.filter(f => f.yellow).length} model=${F.filter(f => /^model/.test(f.src)).length} user=${F.filter(f => f.src === 'user').length} register=${F.filter(f => /^register/.test(f.src)).length}`);
     return { items, log, fields: F };
   }
 
@@ -232,5 +244,5 @@
     return doc.toString();
   }
 
-  return { PAPERS, PAPER_ORDER, ISO_SCALES, BORDER_LEFT, BORDER, FRAME_W, TB_W, TB_H, GAP, PAD, readView, autoFit, compose, toDxf, space, rowToBox, titleFields, TB_FIELDS, penOf, widthOf, LINE_GROUPS, ISO_WIDTHS, CLASS };
+  return { PAPERS, PAPER_ORDER, ISO_SCALES, BORDER_LEFT, BORDER, FRAME_W, TB_W, TB_H, GAP, PAD, readView, autoFit, compose, toDxf, space, rowToBox, titleFields, registerMatch, TB_FIELDS, penOf, widthOf, LINE_GROUPS, ISO_WIDTHS, CLASS };
 });

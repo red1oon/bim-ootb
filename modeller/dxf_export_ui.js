@@ -255,13 +255,13 @@
   }
   function sheetViewIds(B) { var pre = B.prefix + '_'; return Object.keys(B.R.files).filter(function (n) { return n.indexOf('__') < 0 && n.indexOf(pre) === 0; }).map(function (n) { return n.slice(pre.length).replace(/_std\.dxf$/, ''); }); }
   var SHEET_KEY = 'm-sheet:';
-  function saveSheet(B) { var st = B.sheet; try { localStorage.setItem(SHEET_KEY + B.prefix, JSON.stringify({ paper: st.paper, lineGroup: st.lineGroup, views: st.views, rows: st.rows, fields: st.fields })); } catch (e) { console.warn('§SHEET_KEPT not saved ' + e.message); } }
+  function saveSheet(B) { var st = B.sheet; try { localStorage.setItem(SHEET_KEY + B.prefix, JSON.stringify({ paper: st.paper, lineGroup: st.lineGroup, views: st.views, rows: st.rows, fields: st.fields, register: st.register || null })); } catch (e) { console.warn('§SHEET_KEPT not saved ' + e.message); } }
   // a downloaded sheet's layout is the sheet's: every view's row becomes a kept row (re-fit only on "Auto layout")
   function keepRows(B) { var st = B.sheet; if (st.out && st.out.ok) st.out.views.forEach(function (v) { st.rows[v.id] = { x: v.row.x, y: v.row.y }; }); saveSheet(B); }
   function sheetState(B) {
     if (!B.sheet) { B.sheet = { paper: '', views: {}, rows: {}, fields: {}, out: null }; sheetViewIds(B).forEach(function (id) { B.sheet.views[id] = { on: /^FLOOR_/.test(id), scale: 100 }; });
       // SPEC_SHEETS §7: the sheet of this model as last composed (paper, line group, views + scales, kept rows, title fields) comes back, so a re-export after an edit keeps the layout
-      try { var kept = JSON.parse(localStorage.getItem(SHEET_KEY + B.prefix) || 'null'); if (kept) { ['paper', 'lineGroup', 'rows', 'fields'].forEach(function (k) { if (kept[k] !== undefined) B.sheet[k] = kept[k]; });
+      try { var kept = JSON.parse(localStorage.getItem(SHEET_KEY + B.prefix) || 'null'); if (kept) { ['paper', 'lineGroup', 'rows', 'fields', 'register'].forEach(function (k) { if (kept[k] !== undefined) B.sheet[k] = kept[k]; });
         Object.keys(kept.views || {}).forEach(function (id) { if (B.sheet.views[id]) B.sheet.views[id] = kept.views[id]; }); console.log('§SHEET_KEPT model=' + B.prefix + ' rows=' + Object.keys(B.sheet.rows).length + ' fields=' + Object.keys(B.sheet.fields).length); } } catch (e) { console.warn('§SHEET_KEPT unreadable ' + e.message); } }
     return B.sheet;
   }
@@ -273,7 +273,10 @@
         '<select data-ss="' + esc(id) + '" style="' + sel + '">' + SHEET_SCALES.map(function (k) { return '<option value="' + k + '"' + (k === v.scale ? ' selected' : '') + '>1:' + k + '</option>'; }).join('') + '</select></div>'; });
     h += '<div style="display:flex;gap:6px;align-items:center;margin:6px 0">Paper <select id="dxfexp-paper" style="' + sel + '"><option value="">Auto (smallest that fits)</option>' + ['A4', 'A3', 'A2', 'A1', 'A0'].map(function (k) { return '<option' + (st.paper === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>' +
       ' Lines <select id="dxfexp-lg" title="ISO 128-23 line group: narrow / wide (cut) / extra-wide; 0.5 = the cut-wall weight the writer states" style="' + sel + '">' + [0.35, 0.5, 0.7].map(function (g) { return '<option value="' + g + '"' + ((st.lineGroup || 0.5) === g ? ' selected' : '') + '>' + g + (g === 0.5 ? ' (default)' : '') + '</option>'; }).join('') + '</select>' +
-      ' <button id="dxfexp-compose" style="' + btn + '">Compose sheet</button></div>';
+      ' <button id="dxfexp-compose" style="' + btn + '">Compose sheet</button></div>' +
+      // SPEC_SHEETS §11.4: the project's BIM Document register (the ERP's Export Register JSON, read only) fills number / revision / status for THIS model's file
+      '<div style="display:flex;gap:6px;align-items:center;margin:0 0 6px">Register <input type="file" id="dxfexp-reg" accept=".json,application/json" style="font-size:10.5px;max-width:190px"><span id="dxfexp-reg-n" style="color:#5b6473;font-size:10.5px">' +
+      esc(st.register ? st.register.length + ' rows (BIM Document register)' : 'none: ERP BIM Document > Export Register (JSON)') + '</span></div>';
     var o = st.out;
     if (o && !o.ok) h += '<div style="color:#f59e0b">' + esc(o.log.filter(function (l) { return /§SHEET_FIT/.test(l); }).join(' ')) + ' : pick a larger paper or smaller scales.</div>';
     if (o && o.ok) {
@@ -297,12 +300,26 @@
       var R = v.scale === 100 && !B.wing ? B.R : (sets[v.scale] = sets[v.scale] || window.Std2d.writeStdSet(B.q, B.prefix, typeof B.fdnCut === 'number' ? { scale: v.scale, fdnCutAbove: B.fdnCut } : { scale: v.scale }));
       var t = R.files[B.prefix + '_' + id + '_std.dxf']; if (t) views.push({ id: id, scale: v.scale, text: t }); });
     var rows = {}; Object.keys(st.rows).forEach(function (id) { if (st.views[id] && st.views[id].on) rows[id] = st.rows[id]; });
-    st.out = window.SheetCompose.compose(views, { paper: st.paper || null, rows: rows, project: B.project || null, fields: st.fields, lineGroup: st.lineGroup || 0.5 }); st.out.log.forEach(function (l) { console.log(l); });
+    var reg = st.register ? { rows: st.register, sha256: B.fileShas || [], states: B.regStates || [] } : null;
+    st.out = window.SheetCompose.compose(views, { paper: st.paper || null, rows: rows, project: B.project || null, fields: st.fields, lineGroup: st.lineGroup || 0.5, register: reg }); st.out.log.forEach(function (l) { console.log(l); });
     saveSheet(B);
     return st.out;
   }
+  // SPEC_SHEETS §11.4: what the register is matched against — the sha256 of the file the export reads (the BIM Document's open=store:<sha256>, else the opened IFC's bytes) —
+  // and the register's state names from the ERP plugin's own STATES (bim_document.mjs; read, never written). Computed once per export, only when a register is loaded.
+  function regPrep(B) {
+    var st = sheetState(B); if (!st.register || B.fileShas) return Promise.resolve();
+    var shas = [], m = /[?&]open=store:([0-9a-f]{64})/i.exec(location.search); if (m) shas.push(m[1].toLowerCase());
+    var f = window.__lastIfcFile, dig = f && f.arrayBuffer && window.crypto && crypto.subtle ? f.arrayBuffer().then(function (b) { return crypto.subtle.digest('SHA-256', b); }).then(function (h) { shas.push(Array.prototype.map.call(new Uint8Array(h), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('')); }) : Promise.resolve();
+    var states = import(new URL('../erp/plugins/bim_document.mjs', _base).href).then(function (mod) { B.regStates = mod.STATES || []; }).catch(function (e) { B.regStates = []; console.warn('§SHEET_TB_REGISTER state names not loaded (' + e.message + '): status stays the convention'); });
+    return Promise.all([dig, states]).then(function () { B.fileShas = shas; console.log('§SHEET_TB_REGISTER file_sha=' + shas.map(function (h) { return h.slice(0, 12); }).join(',') + ' states=' + (B.regStates || []).length); });
+  }
   function bindSheet(p, B, redraw) {
-    var st = sheetState(B), go = function (fn) { loadSheet().then(function () { fn(); composeSheet(B); redraw(); }).catch(function (e) { console.error('§SHEET ' + (e && e.stack || e)); }); };
+    var st = sheetState(B), go = function (fn) { loadSheet().then(function () { fn(); return regPrep(B); }).then(function () { composeSheet(B); redraw(); }).catch(function (e) { console.error('§SHEET ' + (e && e.stack || e)); }); };
+    var rg = p.querySelector('#dxfexp-reg'); if (rg) rg.onchange = function () { var f = rg.files && rg.files[0]; if (!f) return;
+      f.text().then(function (t) { var rows = JSON.parse(t); if (!Array.isArray(rows) || !rows.every(function (r) { return r && r.no !== undefined && r.rev !== undefined; })) throw new Error('not a BIM Document register (rows of {no, rev, status, sha256, ...})');
+        st.register = rows; console.log('§SHEET_TB_REGISTER loaded file=' + f.name + ' rows=' + rows.length); go(function () { }); })
+        .catch(function (e) { console.warn('§SHEET_TB_REGISTER refused ' + e.message); var n = p.querySelector('#dxfexp-reg-n'); if (n) n.textContent = 'Not a register: ' + e.message; }); };
     p.querySelectorAll('#dxfexp-sheet [data-sv]').forEach(function (el) { el.onchange = function () { st.views[el.getAttribute('data-sv')].on = el.checked; }; });
     p.querySelectorAll('#dxfexp-sheet [data-ss]').forEach(function (el) { el.onchange = function () { st.views[el.getAttribute('data-ss')].scale = Number(el.value); }; });
     var pp = p.querySelector('#dxfexp-paper'); if (pp) pp.onchange = function () { st.paper = pp.value; };
