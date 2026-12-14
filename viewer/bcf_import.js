@@ -5,7 +5,7 @@
 // READ THE LOG: §BCF_IMPORT (counts, resolved / unresolved GUIDs), §BCF_IMPORT_UNRESOLVED, §BCF_IMPORT_PROBLEM, §BCF_RESTORE (the camera / selection / visibility a click applied).
 // Owners reused, none re-implemented: unzip = erp/ad_attachment.js zipParse · XML + topics = common/bcf_read.js (on pdf/invoice_xml.js xmlTree) · the store = viewer/issues.js
 // (IndexedDB bim_ootb_issues/issues) · camera = HistoryTap field 'cam' (viewer/universal_history.js) · selection = A.focusElement / A.clearFocusElement (nf_panel_search.js)
-// · visibility = A.filterByGuids (panels.js) · IFC <-> three.js = A.ifc2three (scene.js). A GUID resolves only by exact equality with elements_meta.guid; the rest is counted, never matched.
+// · visibility = A.filterByGuids (panels.js) · IFC <-> three.js = A.ifc2three (scene.js) · clipping = renderer.clippingPlanes · colouring = A.showRuleModeTint (rule_checklist.js) (SPEC_COORDINATION §C1). A GUID resolves only by exact equality with elements_meta.guid; the rest is counted, never matched.
 function setupBcfImport(A) {
   var TAG = '§BCF_IMPORT', MAX_BYTES = 64 * 1048576;   // PERF BUDGET (CLAUDE.md): the whole archive is held in memory while it is read
 
@@ -85,6 +85,39 @@ function setupBcfImport(A) {
     return out;
   };
 
+  // ClippingPlanes (SPEC_COORDINATION §C1): BCF 3.0 README "The Direction vector points in the invisible direction meaning the half-space that is clipped"; three.js keeps the side where
+  // normal.p + constant >= 0, so the scene plane's normal is -Direction (axis swap only: A.ifc2threeDir) through ifc2three(Location). Global renderer.clippingPlanes (the section owner the
+  // Viewer's own tools use); the previous BCF set is replaced or cleared on the next restore, never left behind.
+  function _applyClipping(list) {
+    var R = A.renderer; if (!R || typeof THREE === 'undefined' || !A.ifc2three || !A.ifc2threeDir) return 0;
+    if (A._bcfClip && R.clippingPlanes === A._bcfClip) R.clippingPlanes = [];
+    A._bcfClip = null;
+    if (!list.length) return 0;
+    var planes = list.map(function (c) {
+      var d = A.ifc2threeDir(c.direction[0], c.direction[1], c.direction[2]), L = A.ifc2three(c.location[0], c.location[1], c.location[2]);
+      var n = new THREE.Vector3(-d.x, -d.y, -d.z).normalize();
+      return new THREE.Plane().setFromNormalAndCoplanarPoint(n, new THREE.Vector3(L.x, L.y, L.z));
+    });
+    R.clippingPlanes = planes; A._bcfClip = planes; if (A.markDirty) A.markDirty();
+    return planes.length;
+  }
+  // Coloring (BCF README: "The color is given in ARGB format ... If 8 digits are present, the first two represent the alpha"): resolved GUIDs are tinted through the Viewer's ONE
+  // generic tint (rule_checklist.js A.showRuleModeTint, {guid: key} + {key: colour}); unresolved GUIDs are counted, never matched; alpha is not representable there and is counted.
+  function _applyColoring(groups) {
+    var out = { groups: 0, resolved: 0, total: 0, alpha: 0, why: null };
+    if (A._bcfTintOn && A.exitRuleModeTint) { A.exitRuleModeTint(); A._bcfTintOn = false; }
+    if (!groups.length) return out;
+    var all = []; groups.forEach(function (g) { out.total += g.guids.length; all = all.concat(g.guids); });
+    var have = _guidsIn(all.filter(function (g, i, a) { return a.indexOf(g) === i; })), map = {}, colors = {};
+    groups.forEach(function (g) { var hex = g.color.length === 8 ? g.color.slice(2) : g.color; if (g.color.length === 8) out.alpha++; colors[hex] = '#' + hex.toLowerCase(); var n = 0;
+      g.guids.forEach(function (x) { if (have.has(x)) { map[x] = hex; n++; } }); out.resolved += n; if (n) out.groups++; });
+    if (out.total > 1000 && A.status) A.status.textContent = 'This BCF view colours ' + out.total + ' elements (over 1000)';   // BCF README "Optimization Rules"
+    if (!out.resolved) { out.why = 'none_resolved'; return out; }
+    if (!A.showRuleModeTint) { out.why = 'no_tint_owner'; return out; }
+    A.showRuleModeTint(map, colors); A._bcfTintOn = true;
+    return out;
+  }
+
   // A CLICK on an imported issue: visibility, then selection, then the camera, each through its owner
   A.bcfRestoreIssue = async function (iss) {
     var t = iss && iss.bcf, pv = t && t.primary >= 0 ? t.viewpoints[t.primary] : null;
@@ -101,8 +134,10 @@ function setupBcfImport(A) {
       if (!A.focusElement && A.loadNavigate) await A.loadNavigate();
       if (A.focusElement) A.focusElement(sel.resolved, { item: sel.resolved.length === 1, frame: false });
     } else if (A.clearFocusElement && A.focusedGuids && A.focusedGuids.length) A.clearFocusElement();
+    var clip = _applyClipping(pv.clipping || []), color = _applyColoring(pv.coloring || []);
     var cam = pv.camera, line = '§BCF_RESTORE topic=' + t.guid + ' sel=' + sel.resolved.length + '/' + pv.selection.length +
-      ' vis=' + pv.visibility.defaultVisible + ':' + exc.resolved.length + '/' + pv.visibility.exceptions.length + ':' + vis;
+      ' vis=' + pv.visibility.defaultVisible + ':' + exc.resolved.length + '/' + pv.visibility.exceptions.length + ':' + vis +
+      ' clip=' + (pv.clipping || []).length + ' clipApplied=' + clip + ' color=' + color.groups + ':' + color.resolved + '/' + color.total + (color.alpha ? ' alphaIgnored=' + color.alpha : '') + (color.why ? ' colorSkip=' + color.why : '');
     if (!cam || !A.ifc2three || !window.HistoryTap) { console.log(line + ' cam=none' + (cam ? ' skip=no-frame-or-tap' : '')); return { sel: sel, vis: vis, cam: null }; }
     var P = cam.pos, D = cam.dir, dl = Math.hypot(D[0], D[1], D[2]) || 1, u = [D[0] / dl, D[1] / dl, D[2] / dl];
     var p3 = A.ifc2three(P[0], P[1], P[2]), q3 = A.ifc2three(P[0] + u[0], P[1] + u[1], P[2] + u[2]);

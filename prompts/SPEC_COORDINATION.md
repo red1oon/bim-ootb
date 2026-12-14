@@ -107,6 +107,26 @@ Node arms run the REAL modules (bcf_read, bcf_write, the Viewer glue's `_issueTo
 - **RED controls**: one comment dropped from a re-export (RT-TP turns red); the CameraViewPoint X moved 2 mm (FRAME red); a clipping plane's
   direction NOT negated (CLIP red).
 
+### C1 RESULT 2026-12-14 (W-BCF-ROUNDTRIP, log `viewer/tests/logs/w_bcf_roundtrip.log`; W-BCF-IMPORT, poc_bcf_export, W-E2E-BCF re-run)
+- **main 18198cc7 (RED):** `VERDICT FAIL pass=1 fail=8` (node arms): ONE-0 no shared writer; RT-TP **0 of 265** leaves come back (the re-export mints NEW Topic Guids
+  and drops everything else); RT-EDIT 0 of 260; CLIP-R reader planes/colours `none` on 3 of 3 viewpoints; RT-OWN 0 of 69 (new Guids each pass); **XSD 4 of 6 files valid:
+  the Viewer's own markup.bcf fails `markup.xsd` on `<Labels>`** (it wrote the 3.0 `<Labels><Label>` form and a `<ReferenceLinks>` wrapper of element GUIDs, neither valid
+  BCF 2.1); ONE writer code in 3 files.
+- **branch:** `VERDICT PASS pass=12 fail=0 inconclusive=0`. RT-TP **265 of 265** leaves (every attribute, leaf text and file of both topic folders, incl. BimSnippet,
+  DocumentReference, RelatedTopic, bitmaps) equal to the original, read by Python's zipfile + xml.etree; RT-EDIT marked Fixed -> exactly TopicStatus=Resolved +
+  ModifiedDate + ModifiedAuthor differ (257 of 260 equal); RT-OWN 66 of 66; XSD 7 of 7 (Viewer, Modeller, the edited third-party markup); CLIP-R 3 of 3 viewpoints;
+  ONE writer = `common/bcf_write.js`; PAGE P1 import through the real input, **P2 two clipping planes applied, normal = -Direction in the scene frame, <= 1e-9**, P3 the
+  colour groups through the tint owner (ff0000 x2, 00ff00 x1 with alpha 80 dropped and counted, the unresolved GUID not matched). REDs R1/R2/R3 each turned red.
+- Regressions on the branch: W-BCF-IMPORT `PASS pass=15 fail=0` (its R2 regex follows the writer's multi-line numbers; `t.status` replaces the old `t.bcfStatus`);
+  poc_bcf_export 20/20 (its "ReferenceLinks carry the GUIDs" claims are corrected to "the viewpoint <Selection> carries the GUIDs": the old claim asserted the invalid form).
+- **The Modeller frame, MEASURED (W-E2E-BCF B4 restated, the issue kept in its header):** on main 18198cc7, 12 of 12 sampled Duplex elements: the Modeller scene AABB equals
+  the IfcOpenShell world AABB of the same GlobalId in `IFC/Duplex_ARC.ifc` (`ifcopenshell.geom`, `use-world-coords`) to **4.1e-7 m**; a camera put at an IfcOpenShell-derived
+  point is written to the file at **2.1e-13 m**, direction 1.7e-5 deg. So the Modeller's scene IS the model frame (Z up, metres, IFC world, no offset) and its export already
+  wrote model coordinates: the 2026-12-11 follow-up "the Modeller's BCF export writes three.js coordinates" is RETRACTED as an output defect — what was wrong was the old B4,
+  which compared the file with the camera that wrote it (a copy, not a frame). The restated B4 is green on main AND on the branch; it now fails if the frame ever drifts.
+- Not carried (stated): archive-level files of an imported BCF (bcf.version, project.bcfp, extensions.xsd, files outside a topic folder) are not kept per issue; a
+  DocumentReference to `../markup.xsd` therefore dangles in a re-export. Lines and Bitmaps of a viewpoint are carried verbatim (in the topic folder) but not shown.
+
 ---
 
 ## C2 — Clash re-run on a new model version (2026-12-14 SPEC)

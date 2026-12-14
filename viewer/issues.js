@@ -238,7 +238,7 @@ function setupIssues(A) {
     statusBtn.style.background = status === 'fixed' ? '#2e7d32' : '#c62828';
     statusBtn.onclick = async () => {
       const newStatus = (iss.status || 'open') === 'open' ? 'fixed' : 'open';
-      iss.status = newStatus;
+      iss.status = newStatus; iss.status_changed_at = new Date().toISOString();   // the BCF re-export writes it as ModifiedDate (bcf_export.js _importedToTopic, SPEC_COORDINATION §C1)
       try {
         const db = await A._openIssuesDB();
         const tx = db.transaction('issues', 'readwrite');

@@ -1566,7 +1566,7 @@ async function initViewer() {
       init: function() { window.setupClashReply(APP); window.setupClashOpenRequest(APP); }, ready: function() { return !!APP.openClashReply && !!APP.clashOpenRequest && !!window.AdAttachment; } }
   };
   // prompts/BCF_IMPORT.md: BCF IMPORT into the Issue Log - the zip reader (erp/ad_attachment.js, shared with `reply`), the one XML reader (pdf/invoice_xml.js), the BCF reader, the glue; loaded when a file is picked or an imported issue is clicked
-  _LAZY.bcfimport = { src: ['../erp/ad_attachment.js?v=cd62a79b', '../pdf/invoice_xml.js?v=59ef5e59', '../common/bcf_read.js?v=b397e26a', 'bcf_import.js?v=139be5c0'],
+  _LAZY.bcfimport = { src: ['../erp/ad_attachment.js?v=cd62a79b', '../pdf/invoice_xml.js?v=59ef5e59', '../common/bcf_read.js?v=7d7b2dd6', 'bcf_import.js?v=9c9ef894'],
     init: function() { window.setupBcfImport(APP); }, ready: function() { return !!(APP.importBcfBytes && window.BcfRead && window.InvoiceXml && window.AdAttachment); } };
   _LAZY.nlcontrols = { src: ['panel_controls_port.js?v=b416ea3e'], ready: function() { return !!window.NlControls; } };   // G17 (B)
   var _lazyP = {};
