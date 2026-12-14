@@ -284,3 +284,15 @@ W-E2E-DXF-EXPORT, W-L5-ROUNDTRIP, W-SHEET-FRAME, W-STD2D-SET (difference list = 
 - W-SHEET-GRADE P1-P6, read with `modeller/pdf2dxf/pdf_reader.js` (the PDF2BIM lane's reader) and poppler: item-2 base 8/13 → 13/13 (P1 page
   3370.39 x 2383.94 pt = A0 in pdf.js and pdfinfo; P2 15 grid pairs worst 0.00000 mm; P3 158 texts / 264 words in both readers, 0 off place, 13
   title-block values; P5 1874 DXF segments all on a PDF segment with their pen width; P6 `common/pdfwriter` + `erp/overlay/ninja` unchanged).
+
+### §10.4 RESULT item 4 (2026-12-14) — ISO 128 line weights and dimension strings
+- Built: `SheetCompose.CLASS` (every std2d layer → its ISO 128-23 Table 1 class), `LINE_GROUPS` (Table 2), `penOf(d, group)`; the sheet DXF's layer
+  table carries the same widths; grid bubbles and labels on `A-GRID-IDEN` (graphical symbols); a Lines select (0.35 / 0.5 default / 0.7).
+- W-SHEET-GRADE on the PDF read back: item-3 base 15/19 (L1-L4 RED; D1 / D2 were already true of std2d's strings) → 19/19. Measured widths
+  {0.25, 0.35, 0.5, 0.7}; per view (mode of the carrying segments) CUT 0.5 > SEEN / HIDDEN / DIM / GRID 0.25; 80 dimensions: printed value =
+  paper length x scale within the writer's rounding; 18 running strings tile their span.
+- D2 checks that each string's parts touch and add up to its span; "the face-run string reaches the overall" is not asserted separately (std2d
+  builds T3 from the same envelope ends as T1).
+- ERP pdf witness (`erp/tests/witness_ninja_pdf.js`), run on origin/main after items 1-2 AND on bea946c45 (before this lane): the same verdict both times,
+  `N3=FAIL` (the one-page PDF editor reads 274.80 back at C6 and three other cells changed) and everything else PASS / N4 INCONCLUSIVE. N3 is
+  pre-existing and outside this lane (`pdf/`); `common/pdfwriter`, `erp/` and `pdf/` are byte-identical between the two runs and on every branch here.

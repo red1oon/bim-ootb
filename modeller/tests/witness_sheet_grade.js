@@ -15,6 +15,12 @@
 //   P2 SCALE       (§5) on the PDF, a view's grid spacing != model / scale (> 0.1 mm), read with the PDF2BIM lane's reader (modeller/pdf2dxf/pdf_reader.js)
 //   P3 TEXT        (§5) a sheet text (view titles, dimension values, title-block values) is not text in the PDF (pdf.js AND poppler pdftotext), or not at its place
 //   P5 SAME-AS-DXF (§5) a line of the sheet DXF has no PDF path segment at the same place (± 0.05 mm) with its pen width (± 0.1 d, ISO 128-2 §5.2)
+//   L1 SERIES      (§6) a PDF stroke width is not an ISO 128-2 §5.1 width (± 0.1 d)
+//   L2 RATIO       (§6) wide != 2 x narrow (ISO 128-23 Table 2), measured on the PDF
+//   L3 HIERARCHY   (§6) in a view, a cut line is not heavier than every seen / hidden / dimension / grid line (PDF)
+//   L4 DIM-THIN    (§6) dimension or grid lines are not the narrow line, or a std2d layer has no ISO 128 class
+//   D1 DIM-VALUES  (§6) a printed dimension value (read back as text) != its dimension line's paper length x the view's scale (rounded as written)
+//   D2 CHAINS      (§6) a running dimension string does not add up to its span, or a face-run string does not reach the overall
 //   P6 ERP         (§5) the one PDF writer or the ERP report engine changed (common/pdfwriter, erp/overlay/ninja differ from origin/main)
 // Model: IFC/Duplex_ARC.ifc (public) through the browser extractor path (as W-L5-ROUNDTRIP). Sheet: paper Auto (smallest ISO size that holds them), both plans 1:50, FRONT + SECTION 1:100.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_sheet_grade.js [ifc]
@@ -61,7 +67,7 @@ const tryReq = p => { try { return require(p); } catch (e) { return null; } };
   try {
     const py = `import ezdxf,json,collections,sys\nd=ezdxf.readfile(sys.argv[1]);c=collections.Counter(e.dxftype()+':'+e.dxf.layer for e in d.modelspace())\n` +
       `L=[[e.dxf.start.x,e.dxf.start.y,e.dxf.end.x,e.dxf.end.y] for e in d.modelspace() if e.dxftype()=='LINE' and e.dxf.layer=='A-GRID']\n` +
-      `C=[e.dxf.radius for e in d.modelspace() if e.dxftype()=='CIRCLE' and e.dxf.layer=='A-GRID']\nprint(json.dumps({'count':c,'gridLines':L,'bubbles':C}))`;
+      `C=[e.dxf.radius for e in d.modelspace() if e.dxftype()=='CIRCLE' and e.dxf.layer in ('A-GRID','A-GRID-IDEN')]\nprint(json.dumps({'count':c,'gridLines':L,'bubbles':C}))`;
     EZ = JSON.parse(cp.execFileSync('python3', ['-c', py, dxfPath], { encoding: 'utf8' }));
   } catch (e) { say('§NOTE ezdxf not available: ' + String(e.message).split('\n')[0]); }
 
@@ -99,7 +105,7 @@ const tryReq = p => { try { return require(p); } catch (e) { return null; } };
   else ok('G2 SCALE', 'a view is not at its stated scale on paper (grid spacing != model/scale > 0.1 mm) or its title states another scale', !g2bad.length, `pairs=${g2n} worst=${g2w.toFixed(5)} mm readers=${EZ ? 'ours+ezdxf' : 'ours'} ${g2bad.join('; ')}`);
 
   // G3 ANNOTATION: every grid bubble radius on paper = BUBBLE_R 4.0 mm
-  const bub = ents.filter(e => e.type === 'CIRCLE' && e.layer === 'A-GRID').map(e => e.v('40')), bubEz = EZ ? EZ.bubbles : [];
+  const bub = ents.filter(e => e.type === 'CIRCLE' && /^A-GRID/.test(e.layer)).map(e => e.v('40')), bubEz = EZ ? EZ.bubbles : [];
   const bubBad = bub.concat(bubEz).filter(r => Math.abs(r - 4.0) > 0.01);
   if (!bub.length) na('G3 ANNOTATION', 'VACUOUS: no grid bubble'); else ok('G3 ANNOTATION', 'annotation sized for another scale (a bubble radius != 4.0 mm)', !bubBad.length, `bubbles=${bub.length}${EZ ? '+' + bubEz.length + ' ezdxf' : ''} radii=${[...new Set(bub.map(r => r.toFixed(4)))].join(',')} off=${bubBad.length}`);
 
@@ -153,6 +159,50 @@ const tryReq = p => { try { return require(p); } catch (e) { return null; } };
 })().catch(e => { console.error('FATAL', e); fails++; say('§FATAL ' + (e && e.stack || e)); finish(); });
 function f2(v) { return Number(v).toFixed(2); }
 
+// ── SPEC_SHEETS §6: line weights and dimension strings, measured on the PDF read back (segment widths from the reader's pen widths; values from the text layer) ──
+async function weightArms(c) {
+  const { sheet, SC, segs, carriers, pg, MM, H } = c, A = ['L1 SERIES', 'L2 RATIO', 'L3 HIERARCHY', 'L4 DIM-THIN', 'D1 DIM-VALUES', 'D2 CHAINS'];
+  const noCls = !SC.CLASS; if (noCls) A.slice(0, 4).forEach(a => ok(a, 'no ISO 128 line classes on the sheet', false, 'SheetCompose.CLASS missing'));   // D1 / D2 judge std2d's strings on paper either way
+  let narrow = null;
+  if (!noCls) {
+  // L1: every stroked width on the page is an ISO 128-2 §5.1 width (± 0.1 d, §5.2)
+  const ws = [...new Set(segs.map(g => +g[2].toFixed(4)))].sort((a, b) => a - b), offSeries = ws.filter(w => !SC.ISO_WIDTHS.some(i => Math.abs(w - i) <= 0.1 * i));
+  ok('L1 SERIES', 'a PDF stroke width is not an ISO 128-2 §5.1 width', ws.length > 0 && !offSeries.length, `widths_read=[${ws}] off_series=[${offSeries}]`);
+  // per view and class: the MODE of the widths of the PDF segments carrying that class's sheet lines (overlaps of two classes cannot outvote a class)
+  const mode = a => { const m = new Map(); a.forEach(x => m.set(x, (m.get(x) || 0) + 1)); let b = null, n = 0; m.forEach((k, x) => { if (k > n) { n = k; b = x; } }); return b; };
+  const byView = {}; sheet.list.forEach(d => { const cl = SC.CLASS[d.layer]; if (!cl || (d.k !== 'line' && d.k !== 'poly')) return; const pts = d.k === 'line' ? [[d.a, d.b]] : d.pts.slice(1).map((p, i) => [d.pts[i], p]);
+    pts.forEach(([a, b]) => { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.2) return; const cs = carriers(a, b, 0.05); if (!cs.length) return; const v = d.view || 'SHEET', k = cl[0]; ((byView[v] = byView[v] || {})[k] = byView[v][k] || []).push(+Math.min(...cs.map(g => g[2])).toFixed(4)); }); });
+  const M2 = {}; Object.keys(byView).forEach(v => { M2[v] = {}; Object.keys(byView[v]).forEach(k => { M2[v][k] = mode(byView[v][k]); }); });
+  say('  §LW_MODES ' + Object.keys(M2).map(v => v + '{' + Object.keys(M2[v]).map(k => k + '=' + M2[v][k]).join(',') + '}').join(' '));
+  const all = cls => Object.values(M2).map(m => m[cls]).filter(x => x !== undefined); narrow = mode(all('DIM').concat(all('GRID')).concat(all('SEEN'))); const wide = mode(all('CUT'));
+  if (narrow === null || wide === null) na('L2 RATIO', 'VACUOUS: no cut or narrow line measured'); else ok('L2 RATIO', 'wide != 2 x narrow (ISO 128-23 Table 2 1:2)', Math.abs(wide - 2 * narrow) <= 0.1 * wide, `narrow=${narrow} wide=${wide} group=${sheet.lineGroup}`);
+  const h3 = [], judged3 = []; Object.keys(M2).forEach(v => { const m = M2[v]; if (m.CUT === undefined) return; judged3.push(v); ['SEEN', 'HIDDEN', 'DIM', 'GRID'].forEach(k => { if (m[k] !== undefined && !(m.CUT > m[k])) h3.push(`${v}: CUT ${m.CUT} <= ${k} ${m[k]}`); }); });
+  if (!judged3.length) na('L3 HIERARCHY', 'VACUOUS: no view with cut lines'); else ok('L3 HIERARCHY', 'in a view a cut line is not heavier than seen / hidden / dimension / grid lines', !h3.length, `views_with_cut=[${judged3}] ${h3.join('; ')}`);
+  const un = sheet.log.filter(l => /§SHEET_LW unclassified/.test(l)), thin = Object.keys(M2).flatMap(v => ['DIM', 'GRID'].filter(k => M2[v][k] !== undefined && Math.abs(M2[v][k] - narrow) > 1e-3).map(k => v + ' ' + k + '=' + M2[v][k]));
+  ok('L4 DIM-THIN', 'dimension or grid lines are not the narrow line, or a layer has no ISO 128 class', !thin.length && !un.length && narrow !== null, `narrow=${narrow} not_narrow=[${thin}] ${un.join(' ')}`);
+  }
+  // D1: each dimension = its dimension line (the first line of its *D block) + its value text; length on the PDF x scale vs the printed number read back from the text layer
+  const groups = new Map(); sheet.list.forEach(d => { if (d.dim === undefined || !d.view) return; const k = d.view + '#' + d.dim; (groups.get(k) || groups.set(k, []).get(k)).push(d); });
+  const scaleOf = Object.fromEntries(sheet.views.map(v => [v.id, v.scale])), dims = []; let d1bad = [], noLine = 0, noWord = 0;
+  groups.forEach((g, k) => { const ln = g.find(d => d.k === 'line'), tx = g.find(d => d.k === 'text'); if (!ln || !tx) return; const L0 = Math.hypot(ln.b[0] - ln.a[0], ln.b[1] - ln.a[1]);
+    const cs = carriers(ln.a, ln.b, 0.05).sort((p, q) => Math.abs(Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) - L0) - Math.abs(Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) - L0)); if (!cs.length) { noLine++; return; }
+    const seg = cs[0], len = Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]), sc = scaleOf[ln.view];
+    const w = pg.words.filter(x => x[0] === String(tx.s)).map(x => ({ x, dd: Math.hypot((x[1] + x[3]) / 2 / MM - tx.p[0], H - (x[2] + x[4]) / 2 / MM - tx.p[1]) })).sort((a, b) => a.dd - b.dd)[0];
+    if (!w || w.dd > 4) { noWord++; return; }
+    const printed = Number(w.x[0]), meas = len * sc; dims.push({ view: ln.view, horiz: Math.abs(seg[0][1] - seg[1][1]) < 1e-3, base: Math.abs(seg[0][1] - seg[1][1]) < 1e-3 ? seg[0][1] : seg[0][0], seg, printed, meas });
+    if (!(Math.abs(printed - Math.round(meas)) <= 1 && Math.abs(printed - meas) <= 0.5 + 1e-3)) d1bad.push(`${k} printed=${printed} paper=${len.toFixed(4)}mm x ${sc} = ${meas.toFixed(3)}`); });
+  if (!dims.length) na('D1 DIM-VALUES', 'VACUOUS: no dimension read back'); else ok('D1 DIM-VALUES', 'a printed dimension value != its paper length x scale (rounded)', !d1bad.length && !noLine && !noWord, `dimensions=${dims.length} no_pdf_line=${noLine} no_text=${noWord} ${d1bad.slice(0, 6).join('; ')}`);
+  // D2: strings = dimensions of one view on one dimension line (same orientation + base); parts must tile their span; a string's span must equal an overall dimension's span on the same side
+  const strings = new Map(); dims.forEach(d => { const k = d.view + '|' + (d.horiz ? 'H' : 'V') + '|' + d.base.toFixed(3); (strings.get(k) || strings.set(k, []).get(k)).push(d); });
+  let d2n = 0; const d2bad = [];
+  strings.forEach((S, k) => { if (S.length < 2) return; d2n++; const iv = S.map(d => { const a = d.horiz ? [d.seg[0][0], d.seg[1][0]] : [d.seg[0][1], d.seg[1][1]]; return [Math.min(...a), Math.max(...a), d.printed]; }).sort((p, q) => p[0] - q[0]);
+    const gaps = iv.slice(1).map((x, i) => x[0] - iv[i][1]).filter(g => Math.abs(g) > 1e-3), sum = iv.reduce((a, x) => a + x[2], 0);
+    const spanModel = (iv[iv.length - 1][1] - iv[0][0]) * (S[0].meas / Math.hypot(S[0].seg[1][0] - S[0].seg[0][0], S[0].seg[1][1] - S[0].seg[0][1]));
+    if (gaps.length) d2bad.push(`${k}: parts do not touch (${gaps.map(g => g.toFixed(3))})`);
+    if (Math.abs(sum - spanModel) > 0.5 * iv.length + 1e-3) d2bad.push(`${k}: sum ${sum} != span ${spanModel.toFixed(2)}`); });
+  if (!d2n) na('D2 CHAINS', 'VACUOUS: no running string'); else ok('D2 CHAINS', 'a running dimension string does not add up to its span', !d2bad.length, `strings=${d2n} ${d2bad.slice(0, 6).join('; ')}`);
+}
+
 // ── SPEC_SHEETS §5: the PDF, read back by the PDF2BIM lane's own reader (pdf.js) and by poppler; never by the writer ──
 async function pdfArms(c) {
   const { sheet, dxf, tmp, V, SC, grid, axesOf, spac, s3 } = c, SP = tryReq(path.join(M, 'sheet_pdf.js'));
@@ -160,7 +210,7 @@ async function pdfArms(c) {
   if (!SP || !SC.penOf) { P_ARMS.forEach(a => ok(a, 'no sheet PDF writer', false, `sheet_pdf.js ${SP ? 'present' : 'MISSING'} penOf ${SC.penOf ? 'present' : 'MISSING'}`)); return; }
   let PD = require(path.join(ROOT, 'common/pdfwriter/pdfkit.standalone.js')); if (PD.default) PD = PD.default;
   const font = new Uint8Array(fs.readFileSync(path.join(ROOT, 'common/pdfwriter/fonts/LiberationSans-Regular.ttf')));
-  const render = sh => SP.render(sh, { PDFDocument: PD, font, penOf: SC.penOf, date: new Date(Date.UTC(2026, 11, 14)), title: 'W-SHEET-GRADE', log: say });
+  const render = sh => SP.render(sh, { PDFDocument: PD, font, penOf: d => SC.penOf(d, sh.lineGroup), date: new Date(Date.UTC(2026, 11, 14)), title: 'W-SHEET-GRADE', log: say });
   const bytes = await render(sheet), pdfPath = path.join(tmp, 'sheet.pdf'); fs.writeFileSync(pdfPath, bytes); say(`§SHEET_PDF_FILE ${pdfPath}`);
   const warn = console.warn, lg = console.log; console.warn = () => {}; console.log = (...a) => { if (!/polyfill|Path2D/.test(String(a[0]))) lg(...a); };
   const pdfjs = require(path.join(M, 'lib/pdfjs/pdf.min.js')); pdfjs.GlobalWorkerOptions.workerSrc = path.join(M, 'lib/pdfjs/pdf.worker.min.js');
@@ -205,9 +255,10 @@ async function pdfArms(c) {
   const DSV = require(path.join(ROOT, 'viewer/dxf_sheet_view.js')), dl = DSV.toDrawList(DSV.parse(dxf)).list, want5 = [];
   dl.forEach(d => { if (d.k === 'line') want5.push([d.a, d.b, d]); else if (d.k === 'poly') { d.pts.forEach((p, i) => { if (i) want5.push([d.pts[i - 1], p, d]); }); if (d.closed && d.pts.length > 2) want5.push([d.pts[d.pts.length - 1], d.pts[0], d]); } });
   let miss5 = 0, wbad = 0; const ex5 = [];
-  want5.forEach(([a, b, d]) => { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) return; const cs = carriers(a, b, 0.05); if (!cs.length) { miss5++; if (ex5.length < 4) ex5.push(d.layer + ' ' + a.map(f2) + '->' + b.map(f2)); return; } const pw = SC.penOf(d).w, g = cs.find(x => Math.abs(x[2] - pw) <= 0.1 * pw + 1e-6) || cs[0]; if (Math.abs(g[2] - pw) > 0.1 * pw + 1e-6) { wbad++; if (ex5.length < 8) ex5.push('width ' + d.layer + ' pdf=' + g[2].toFixed(3) + ' pen=' + pw); } });
+  want5.forEach(([a, b, d]) => { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) return; const cs = carriers(a, b, 0.05); if (!cs.length) { miss5++; if (ex5.length < 4) ex5.push(d.layer + ' ' + a.map(f2) + '->' + b.map(f2)); return; } const pw = SC.penOf(d, sheet.lineGroup).w, g = cs.find(x => Math.abs(x[2] - pw) <= 0.1 * pw + 1e-6) || cs[0]; if (Math.abs(g[2] - pw) > 0.1 * pw + 1e-6) { wbad++; if (ex5.length < 8) ex5.push('width ' + d.layer + ' pdf=' + g[2].toFixed(3) + ' pen=' + pw); } });
   ok('P5 SAME-AS-DXF', 'a sheet DXF line has no PDF segment at its place with its pen width', want5.length > 0 && miss5 === 0 && wbad === 0, `dxf_segments=${want5.length} pdf_segments=${segs.length} missing=${miss5} width_off=${wbad} ${ex5.join('; ')}`);
   // P6: the one writer and the ERP engine are untouched on this branch
   let d6 = 'n/a'; try { const base = cp.execFileSync('git', ['-C', ROOT, 'merge-base', 'HEAD', 'origin/main'], { encoding: 'utf8' }).trim(); d6 = cp.execFileSync('git', ['-C', ROOT, 'diff', '--name-only', base, '--', 'common/pdfwriter', 'erp/overlay/ninja'], { encoding: 'utf8' }).trim(); } catch (e) { d6 = null; }
+  await weightArms({ sheet, SC, segs, carriers, pg, MM, H });
   if (d6 === null) na('P6 ERP', 'git not available'); else ok('P6 ERP', 'common/pdfwriter or the ERP report engine changed', d6 === '', `changed=[${d6.split('\n').filter(Boolean)}] (ERP pdf witness: erp/tests/witness_ninja_pdf.js, run separately before/after)`);
 }

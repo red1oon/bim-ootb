@@ -253,6 +253,7 @@
       h += '<div style="display:flex;gap:6px;align-items:center;padding:2px 0"><label style="min-width:150px"><input type="checkbox" data-sv="' + esc(id) + '"' + (v.on ? ' checked' : '') + '> ' + esc(id.replace(/_/g, ' ')) + '</label>' +
         '<select data-ss="' + esc(id) + '" style="' + sel + '">' + SHEET_SCALES.map(function (k) { return '<option value="' + k + '"' + (k === v.scale ? ' selected' : '') + '>1:' + k + '</option>'; }).join('') + '</select></div>'; });
     h += '<div style="display:flex;gap:6px;align-items:center;margin:6px 0">Paper <select id="dxfexp-paper" style="' + sel + '"><option value="">Auto (smallest that fits)</option>' + ['A4', 'A3', 'A2', 'A1', 'A0'].map(function (k) { return '<option' + (st.paper === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>' +
+      ' Lines <select id="dxfexp-lg" title="ISO 128-23 line group: narrow / wide (cut) / extra-wide; 0.5 = the cut-wall weight the writer states" style="' + sel + '">' + [0.35, 0.5, 0.7].map(function (g) { return '<option value="' + g + '"' + ((st.lineGroup || 0.5) === g ? ' selected' : '') + '>' + g + (g === 0.5 ? ' (default)' : '') + '</option>'; }).join('') + '</select>' +
       ' <button id="dxfexp-compose" style="' + btn + '">Compose sheet</button></div>';
     var o = st.out;
     if (o && !o.ok) h += '<div style="color:#f59e0b">' + esc(o.log.filter(function (l) { return /§SHEET_FIT/.test(l); }).join(' ')) + ' : pick a larger paper or smaller scales.</div>';
@@ -277,7 +278,7 @@
       var R = v.scale === 100 && !B.wing ? B.R : (sets[v.scale] = sets[v.scale] || window.Std2d.writeStdSet(B.q, B.prefix, { scale: v.scale }));
       var t = R.files[B.prefix + '_' + id + '_std.dxf']; if (t) views.push({ id: id, scale: v.scale, text: t }); });
     var rows = {}; Object.keys(st.rows).forEach(function (id) { if (st.views[id] && st.views[id].on) rows[id] = st.rows[id]; });
-    st.out = window.SheetCompose.compose(views, { paper: st.paper || null, rows: rows, project: B.project || null, fields: st.fields }); st.out.log.forEach(function (l) { console.log(l); });
+    st.out = window.SheetCompose.compose(views, { paper: st.paper || null, rows: rows, project: B.project || null, fields: st.fields, lineGroup: st.lineGroup || 0.5 }); st.out.log.forEach(function (l) { console.log(l); });
     return st.out;
   }
   function bindSheet(p, B, redraw) {
@@ -285,6 +286,7 @@
     p.querySelectorAll('#dxfexp-sheet [data-sv]').forEach(function (el) { el.onchange = function () { st.views[el.getAttribute('data-sv')].on = el.checked; }; });
     p.querySelectorAll('#dxfexp-sheet [data-ss]').forEach(function (el) { el.onchange = function () { st.views[el.getAttribute('data-ss')].scale = Number(el.value); }; });
     var pp = p.querySelector('#dxfexp-paper'); if (pp) pp.onchange = function () { st.paper = pp.value; };
+    var lgs = p.querySelector('#dxfexp-lg'); if (lgs) lgs.onchange = function () { st.lineGroup = Number(lgs.value); };
     var c = p.querySelector('#dxfexp-compose'); if (c) c.onclick = function () { go(function () { }); };
     var pl = p.querySelector('#dxfexp-place'); if (pl) pl.onclick = function () { go(function () {
       p.querySelectorAll('#dxfexp-sheet [data-tb]').forEach(function (el) { var k = el.getAttribute('data-tb'), v = el.value.trim(), f = st.out.fields.filter(function (x) { return x.key === k; })[0]; if (v && (!f || f.yellow || v !== f.value)) st.fields[k] = v; else if (!v) delete st.fields[k]; });
@@ -296,7 +298,7 @@
       document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); console.log('§SHEET downloaded ' + a.download + ' bytes=' + text.length);
     };
     var dp = p.querySelector('#dxfexp-sheetpdf'); if (dp) dp.onclick = function () {
-      loadPdf().then(function (font) { return window.SheetPdf.render(st.out, { PDFDocument: window.PDFDocument, font: font, penOf: window.SheetCompose.penOf, date: new Date(), title: B.prefix + ' ' + st.out.paper, log: function (l) { console.log(l); } }); })
+      loadPdf().then(function (font) { return window.SheetPdf.render(st.out, { PDFDocument: window.PDFDocument, font: font, penOf: function (d) { return window.SheetCompose.penOf(d, st.out.lineGroup); }, date: new Date(), title: B.prefix + ' ' + st.out.paper, log: function (l) { console.log(l); } }); })
         .then(function (bytes) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = B.prefix + '_SHEET_' + st.out.paper + '.pdf';
           document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); console.log('§SHEET downloaded ' + a.download + ' bytes=' + bytes.length); })
         .catch(function (e) { console.error('§SHEET_PDF ' + (e && e.stack || e)); });
