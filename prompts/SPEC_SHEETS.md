@@ -860,3 +860,20 @@ the gap stays open as on main. Kept: W-DOOR-ELEV D5 PASS on all 6 residents (CLI
 refuses a set carrying `@VOID` (`MARK:unknown_key`), so there is nothing to compare against (BASE's own set is no help: every guid hashes the set's text); the
 witness used to crash there. B2[DXARC] PASS. W-STD2D-SET (BIMCompiler std2d.py, the same `§OPENING_EMPTY` / `_CLOSED` / `_END` lines): the `§OPENING_EMPTY*`
 family is identical JS = Python (50 lines, CLINIC2 1:100), and the difference list equals main's on CLINIC2 and DXARC at 1:100 and 1:50.
+
+### §10.35 MEASURED items 3 + 4 — door sill AND the door's own frame (2026-12-14, NOT built: context; the next builder starts here)
+Measured on CLINIC2.db (`door_operation.overall_height` vs the IfcDoor box, sill = box z0 − storey placement): 235 doors have frame = box height − OverallHeight
+= **0.076** and sill 0; the **toilet-partition doors** (`M_Toilet Partition:0865 x 1500mm`, 6 at sill 0.250, 2 at 0) and the **curtain-wall glass doors**
+(`M_Curtain Wall Sgl/Dbl Glass`, sill 0.050) have frame **0.000** (−0.002); one `M_Single-Flush 0915 x 2134mm Rated` has sill 0.250 and frame 0.076. So a sill
+alone does NOT close item 3: with sill 0.250 the cubicle head becomes 0.250 + 1.500 + 0.076 = 1.826 vs 1.750 (the reader adds the sheet head frame, §L2.7 (2)).
+- **Item 3 spec (to build):** the door schedule entry takes the window form's 5th value and a 6th: `@SCHEDULE=<label>,door,<w>,<h>[,<sill>[,<frame>]]` (mm),
+  written (std2d_marks.js planDoors) when the door's sill (z0 − level) ≠ 0 or its own frame (box height − OverallHeight) differs from the set's head frame
+  (`@HEADFRAME`, else `CASING` 0.076) by more than 2 mm; both enter the size key so doors that differ get their own label (as planWindows' `S<sill>`).
+  dxf2marks.js: a door entry with 5 or 6 values (`sill`, `frame`). dxf2elev.js applyDoorHeights (schedule path): `head_frame` = the entry's frame when stated,
+  `sill` = the entry's sill; dxf2shell.js bridgeOpenings: a door's z0 = level + sill (the wall below it is infill, as a window's); dxf2mesh.js: the door body
+  on its sill; W-ROUNDTRIP-CLOSED: a door's z0 = level + sill. Marks only (std2d.py writes no markings: W-STD2D-SET untouched). Expected: the 13 sill doors and
+  the 4 cubicle partitions' 0.865 m gap.
+- **Item 4 depends on it.** Built on a scratch branch and measured: comparing the leaf span with box − 2 × `head_frame` whenever no frame line widened the box
+  (`opening_box.along` = `s`) closes the 5 double doors (`§RT_LEAF … leaf 1.830 vs box 1.982 - 2 x 0.076 = 1.830`) but turns 15 frameless doors red (the
+  partitions and curtain-wall doors: `leaf 0.865 vs box 0.865 - 2 x 0.076 = 0.713`), because the reader's `head_frame` is the SHEET's 0.076 for every door.
+  Once item 3 states each door's own frame (0 for those), the same comparison is like for like: build item 4 after item 3, on `head_frame`.
