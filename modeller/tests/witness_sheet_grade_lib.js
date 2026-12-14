@@ -70,4 +70,47 @@ function dimTextArm(c) {
   ok(id, 'a printed dimension value overlaps another one (font boxes, every view, 1:50 / 1:100 / 1:200, and the composed sheet)', !bad && !so.length, `values=${n} ${per.join(' ')} sheet=${so.length}`);
 }
 
-module.exports = { moveArm, dimTextArm };
+// ── SPEC_SHEETS §11.3: C1 CENTRING (ISO 5457 §4.3) and C2 GRID-REF (§4.4, Table 2), read back from the sheet DXF by our reader (viewer/dxf_sheet_view.js);
+// the widths from the DXF's own LAYER table (group 370). Every ISO paper A4 … A0 (FRONT at 1:200 composed on each) and the witness sheet.
+function gridArm(c) {
+  const { SC, sheet, front200, say, ok, na, ROOT } = c, DSV = require(path.join(ROOT, 'viewer/dxf_sheet_view.js'));
+  const TABLE2 = { A0: [24, 16], A1: [16, 12], A2: [12, 8], A3: [8, 6], A4: [6, 4] }, LET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lw = (dxf, n) => { const m = new RegExp('\\nLAYER\\n *2\\n' + n + '\\n(?:[\\s\\S]*?)\\n370\\n(-?\\d+)').exec(dxf.replace(/\r/g, '')); return m ? Number(m[1]) / 100 : null; };
+  const c1 = [], c2 = [], judged = [];
+  const sheets = SC.PAPER_ORDER.map(p => ({ p, sh: SC.compose([{ id: 'FRONT', scale: 200, text: front200 }], { paper: p }) })).concat([{ p: 'witness ' + sheet.paper, sh: sheet }]);
+  sheets.forEach(({ p, sh }) => {
+    if (!sh.ok) { c1.push(p + ': not composed'); return; } judged.push(p);
+    const dxf = SC.toDxf(sh), E = DSV.parse(dxf).ents, W = sh.mm[0], H = sh.mm[1], S = sh.space, num = (e, k) => { const g = e.g.find(x => x[0] === k); return g ? Number(g[1]) : undefined; };
+    const fl = E.filter(e => e.type === 'LINE' && e.layer === 'SHEET-FRAME').map(e => [num(e, '10'), num(e, '20'), num(e, '11'), num(e, '21')]);
+    const want = [['top', [W / 2, S.y1 + 5, W / 2, S.y1 - 10]], ['bottom', [W / 2, S.y0 - 5, W / 2, S.y0 + 10]], ['left', [S.x0 - 5, H / 2, S.x0 + 10, H / 2]], ['right', [S.x1 + 5, H / 2, S.x1 - 10, H / 2]]];
+    want.forEach(([n, w]) => { const hit = fl.find(l => (Math.abs(l[0] - w[0]) <= 1e-6 && Math.abs(l[1] - w[1]) <= 1e-6 && Math.abs(l[2] - w[2]) <= 1e-6 && Math.abs(l[3] - w[3]) <= 1e-6) || (Math.abs(l[2] - w[0]) <= 1e-6 && Math.abs(l[3] - w[1]) <= 1e-6 && Math.abs(l[0] - w[2]) <= 1e-6 && Math.abs(l[1] - w[3]) <= 1e-6)); if (!hit) c1.push(`${p}: no ${n} centring mark ${w.map(v => v.toFixed(1))}`); });
+    if (lw(dxf, 'SHEET-FRAME') !== 0.7) c1.push(`${p}: SHEET-FRAME width ${lw(dxf, 'SHEET-FRAME')}`);
+    if (/^witness/.test(p)) sh.views.forEach(v => want.forEach(([n, w]) => { const bx = [Math.min(w[0], w[2]) - 0.35, Math.min(w[1], w[3]) - 0.35, Math.max(w[0], w[2]) + 0.35, Math.max(w[1], w[3]) + 0.35]; const ib = [v.box.x0 + SC.PAD, v.box.y0 + SC.PAD, v.box.x1 - SC.PAD, v.box.y1 - SC.PAD]; if (ib[0] < bx[2] - 0.35 && bx[0] + 0.35 < ib[2] && ib[1] < bx[3] - 0.35 && bx[1] + 0.35 < ib[3]) c1.push(`${p}: view ${v.id} on the ${n} mark`); }));
+    // C2: border rectangle, division lines, labels
+    const paper = /^witness/.test(p) ? sh.paper : p, [nl, ns] = TABLE2[paper], portrait = paper === 'A4', nH = portrait ? ns : nl, nV = portrait ? nl : ns;
+    const rect = E.filter(e => e.type === 'LWPOLYLINE' && e.layer === 'SHEET-GRID').map(e => { const xs = e.g.filter(q => q[0] === '10').map(q => +q[1]), ys = e.g.filter(q => q[0] === '20').map(q => +q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; });
+    if (!rect.some(r => Math.abs(r[0] - (S.x0 - 5)) < 1e-6 && Math.abs(r[1] - (S.y0 - 5)) < 1e-6 && Math.abs(r[2] - (S.x1 + 5)) < 1e-6 && Math.abs(r[3] - (S.y1 + 5)) < 1e-6)) c2.push(`${p}: no grid reference border 5 mm outside the frame [${rect.map(r => r.map(v => v.toFixed(1)))}]`);
+    if (lw(dxf, 'SHEET-GRID') !== 0.35) c2.push(`${p}: SHEET-GRID width ${lw(dxf, 'SHEET-GRID')}`);
+    const gl = E.filter(e => e.type === 'LINE' && e.layer === 'SHEET-GRID').map(e => [num(e, '10'), num(e, '20'), num(e, '11'), num(e, '21')]);
+    const tx = E.filter(e => e.type === 'TEXT' && e.layer === 'SHEET-GRID').map(e => ({ s: (e.g.find(q => q[0] === '1') || [])[1], x: num(e, '10'), y: num(e, '20'), h: num(e, '40'), r: num(e, '50') || 0 }));
+    const edge = (name, horiz, inBand, n, lab) => {   // division positions along the edge (from the axis), and the labels in the band
+      const ls = gl.filter(l => inBand(l)).map(l => horiz ? l[0] : l[1]).sort((a, b) => a - b), ax = horiz ? W / 2 : H / 2, all = [horiz ? S.x0 : S.y0].concat(ls, [ax]).concat([horiz ? S.x1 : S.y1]).sort((a, b) => a - b);
+      const fields = all.length - 1, inner = all.slice(1).map((v, i) => v - all[i]).slice(1, -1).filter(d => Math.abs(d - 50) > 0.01);
+      if (fields !== n) c2.push(`${p} ${name}: ${fields} fields, Table 2 says ${n}`); if (inner.length) c2.push(`${p} ${name}: interior field not 50 mm [${inner.map(v => v.toFixed(2))}]`);
+      const lb = tx.filter(t => inBand([t.x, t.y, t.x, t.y])).sort((a, b) => horiz ? a.x - b.x : b.y - a.y).map(t => t);
+      const seq = lb.map(t => t.s).join(','), wantSeq = Array.from({ length: n }, (_, i) => lab(i)).join(',');
+      if (seq !== wantSeq) c2.push(`${p} ${name}: labels [${seq}] want [${wantSeq}]`); if (lb.some(t => Math.abs(t.h - 3.5) > 1e-9 || t.r)) c2.push(`${p} ${name}: a label not 3.5 mm upright`);
+      return `${name}=${fields}`; };
+    const top = l => Math.min(l[1], l[3]) >= S.y1 - 1e-6 && Math.max(l[1], l[3]) <= S.y1 + 5 + 1e-6, bot = l => Math.min(l[1], l[3]) >= S.y0 - 5 - 1e-6 && Math.max(l[1], l[3]) <= S.y0 + 1e-6;
+    const lef = l => Math.min(l[0], l[2]) >= S.x0 - 5 - 1e-6 && Math.max(l[0], l[2]) <= S.x0 + 1e-6, rig = l => Math.min(l[0], l[2]) >= S.x1 - 1e-6 && Math.max(l[0], l[2]) <= S.x1 + 5 + 1e-6;
+    const numL = i => String(i + 1), letL = i => LET[i], out = [edge('top', true, top, nH, numL), edge('right', false, rig, nV, letL)];
+    if (!portrait) out.push(edge('bottom', true, bot, nH, numL), edge('left', false, lef, nV, letL));
+    else { const extra = tx.filter(t => bot([t.x, t.y, t.x, t.y]) || lef([t.x, t.y, t.x, t.y])).filter(t => t.s !== paper); if (extra.length) c2.push(`${p}: A4 labels on the bottom / left [${extra.map(t => t.s)}]`); }
+    say(`  §C ${p} marks=${fl.length} grid_lines=${gl.length} labels=${tx.length} ${out.join(' ')}`);
+  });
+  if (!judged.length) { na('C1 CENTRING', 'no paper composed'); na('C2 GRID-REF', 'no paper composed'); return; }
+  ok('C1 CENTRING', 'an ISO 5457 §4.3 centring mark is missing, off the axis, not 0.7 mm, not grid-border to 10 mm past the frame, or a view sits on one', !c1.length, `papers=[${judged}] ${c1.slice(0, 6).join('; ')}`);
+  ok('C2 GRID-REF', 'the ISO 5457 §4.4 grid reference system is missing or wrong (border 5 mm out, Table 2 field counts, 50 mm fields from the axes, labels, 0.35 mm)', !c2.length, `papers=[${judged}] ${c2.slice(0, 6).join('; ')}`);
+}
+
+module.exports = { moveArm, dimTextArm, gridArm };
