@@ -51,6 +51,11 @@
         const st = R.views.plan.find(v => v.view === view).storey, lv3 = r3(st.elev);
         marks.push({ text: '@LEVEL=' + lv3 }); say('  LEVEL=' + lv3 + '  [FROM_SOURCE_MODEL: storey placement of ' + st.name + ']');
         if (st.foundation && st.by === 'method') { marks.push({ text: '@DEFAULT=plan.foundation_cut,' + r3(st.above) }); say('  DEFAULT=plan.foundation_cut,' + r3(st.above) + '  [YELLOW: the stated method (half the lowest foundation wall top), SPEC_SHEETS §10.12]'); }
+        R.log.forEach(l => {   // §STAIR_FLIGHT (SPEC_SHEETS §10.14, G1): one positioned @STAIR per flight starting on this storey, at its walk line's start, FROM the model's mesh
+          const m = /^§STAIR_FLIGHT guid=(\S+) storey='([^']*)' risers=(\d+) rise_mm=([\d.]+) going_mm=([\d.]+) .* start=\(([-\d.]+),([-\d.]+)\) walk_m=\S+ z=([-\d.]+)\.\.([-\d.]+)/.exec(l); if (!m || m[2] !== st.name) return;
+          const sv = m[3] + ',' + Number(m[4]) + ',' + Number(m[5]) + ',' + Number(m[8]) + ',' + Number(m[9]);   // risers, rise mm, going mm, the flight's base and top (m, absolute as @BODYZ)
+          marks.push({ text: '@STAIR=' + sv, x: Number(m[6]), y: Number(m[7]) }); say('  STAIR=' + sv + ' at (' + m[6] + ',' + m[7] + ')  [FROM_SOURCE_MODEL: the mesh of ' + m[1] + ', §STAIR_FLIGHT]');
+        });
         if (st.foundation) {   // §FDN_PLAN (SPEC_SHEETS §ROUND-TRIP-CLOSING G5): the footings' depth, FROM the model; one range per sheet (@BODYZ is one per kind), else said and not marked
           const ft = M.els.filter(e => e.cls === 'IfcFooting' && e.storey === st.name), z0s = Array.from(new Set(ft.map(e => r3(e.z0)))), z1s = Array.from(new Set(ft.map(e => r3(e.z1))));
           if (ft.length && z0s.length === 1 && z1s.length === 1) { marks.push({ text: '@BODYZ=footing,' + z0s[0] + ',' + z1s[0] }); say('  BODYZ=footing,' + z0s[0] + ',' + z1s[0] + '  [FROM_SOURCE_MODEL: ' + ft.length + ' footings]'); }

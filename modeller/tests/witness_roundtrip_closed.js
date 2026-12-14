@@ -141,8 +141,18 @@ async function resident(name, src) {
   const st0 = R100.views.plan.map(v => v.storey), ld = []; let lm = 0, ldev = 0;
   st0.forEach(s => { const b = out.ST.find(t => Math.abs(t.level - s.elev) <= TOL_H); if (!b) ld.push(`${s.name} ${f3(s.elev)}: no re-imported storey`); else { lm++; ldev = Math.max(ldev, Math.abs(b.level - s.elev)); } });
   row('levels', { orig: st0.length, n: st0.length, back: out.ST.length, matched: lm, dev: ldev, diffs: ld });
-  const sts = model.els.filter(e => e.cls === 'IfcStair' || e.cls === 'IfcStairFlight'), stb = (out.stairs || []).length;
-  row('stairs', { orig: sts.length, n: sts.length, back: stb, matched: Math.min(sts.length, stb), dev: null, diffs: stb < sts.length ? [`${sts.length - stb} stair element(s) drawn on the plans (A-FLOR-STRS outline + steps) not re-imported as stairs`] : [] });
+  // STAIRS (SPEC_SHEETS §10.14, G1): one row entry per original flight vs the re-imported IfcStairFlight bodies, one to one, nearest plan centre: plan box (each side within the
+  // plan tolerance) and z range (base and top within the heights tolerance). Until 2026-12-14 this row only counted (re-imported 0).
+  const sts = model.els.filter(e => e.cls === 'IfcStair' || e.cls === 'IfcStairFlight'), stB = out.els.filter(e => e.class === 'IfcStairFlight' || e.class === 'IfcStair').map(e => Object.assign(bboxOf(e.vertices), { h: e.handle })), stT = new Set(), std = []; let stm = 0, stdev = 0;
+  sts.forEach(e => { const cx = (e.x0 + e.x1) / 2, cy = (e.y0 + e.y1) / 2, c = stB.map((b, i) => ({ b, i, d: Math.hypot((b.x0 + b.x1) / 2 - cx, (b.y0 + b.y1) / 2 - cy) })).filter(x => !stT.has(x.i)).sort((a, b) => a.d - b.d)[0];
+    const tag = `${e.guid} (${e.cls}, ${f3(e.x0)},${f3(e.y0)}..${f3(e.x1)},${f3(e.y1)} z ${f3(e.z0)}..${f3(e.z1)})`;
+    if (!c || c.d > Math.max(e.x1 - e.x0, e.y1 - e.y0) / 2) { std.push(`${tag}: MISSING, no re-imported flight over it`); return; }
+    stT.add(c.i); const b = c.b, dp = Math.max(Math.abs(b.x0 - e.x0), Math.abs(b.x1 - e.x1), Math.abs(b.y0 - e.y0), Math.abs(b.y1 - e.y1)), d0 = Math.abs(b.z0 - e.z0), d1 = Math.abs(b.z1 - e.z1); stdev = Math.max(stdev, dp, d0, d1);
+    say(`§RT_STAIR ${name} ${e.guid} plan_box_dev=${f3(dp)} base ${f3(b.z0)} vs ${f3(e.z0)} top ${f3(b.z1)} vs ${f3(e.z1)} re-imported ${f3(b.x0)},${f3(b.y0)}..${f3(b.x1)},${f3(b.y1)} (handle ${b.h})`);
+    const bad = [dp > TOL_PLAN && `plan box off ${f3(dp)} m (${f3(b.x0)},${f3(b.y0)}..${f3(b.x1)},${f3(b.y1)})`, d0 > TOL_H && `base ${f3(b.z0)} vs ${f3(e.z0)}`, d1 > TOL_H && `top ${f3(b.z1)} vs ${f3(e.z1)}`].filter(Boolean);
+    if (bad.length) std.push(`${tag}: ${bad.join(', ')}`); else stm++; });
+  stB.forEach((b, i) => { if (!stT.has(i)) std.push(`re-imported flight ${b.h} at ${f3(b.x0)},${f3(b.y0)}..${f3(b.x1)},${f3(b.y1)} matches no original`); });
+  row('stairs', { orig: sts.length, n: sts.length, back: stB.length, matched: stm, dev: stB.length ? stdev : null, diffs: std });
   // OUT-OF-SET: classes the architectural set does not draw (std2d.js loadModel's class list)
   const oos = Object.keys(census).filter(c => STD2D_CLASSES.indexOf(c) < 0 && c !== 'IfcCurtainWall').map(c => `${c} x${census[c]}`);
   // ── the table ──

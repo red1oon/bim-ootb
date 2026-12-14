@@ -621,10 +621,12 @@
     // L2.8 (2): one wall per footprint across consecutive plans, on the final element set
     var msk = S.mergeStacked(ST.map(function (st) { return { name: st.name, level: st.level, ops: st.after.filter(function (o) { return o.op_type === 'DXF_WALL'; }) }; }), CFG.snap_tol, CFG.elev_tol);
     msk.storeys.forEach(function (x, i) { ST[i].meshWalls = x.ops; }); R.merged = msk.merged;
+    // SPEC_SHEETS §10.14: a plan whose @STAIR marks carry positions and that draws A-FLOR-STRS-OVHD is read per flight (the writer's slab edge already holds the stairwell)
+    var positioned = function (st) { return !!(L.STR && st.sh.desc && st.sh.desc.stairs && st.sh.desc.stairs.length && st.sh.dxf && (st.sh.dxf.entities || []).some(function (e) { return e.layer === 'A-FLOR-STRS-OVHD'; })); };
     // §L44 the stairwell: a storey whose LOWER storey states a stair gets that stair's drawn outline as a hole in its slab
     ST.forEach(function (st, si) {
       st.stairHoles = [];
-      var lo = ST[si - 1]; if (!lo || !(lo.sh.desc && lo.sh.desc.stair) || !L.STR || !L.STR.outline) return;
+      var lo = ST[si - 1]; if (!lo || !(lo.sh.desc && lo.sh.desc.stair) || positioned(lo) || !L.STR || !L.STR.outline) return;
       var ring = L.STR.outline(lo.sh.dxf && lo.sh.dxf.entities, lo.sh.factor);
       if (ring) { st.stairHoles.push(ring); st.stairFrom = lo.name; var a_ = 0; for (var i = 0; i < ring.length; i++) { var p = ring[i], q = ring[(i + 1) % ring.length]; a_ += p[0] * q[1] - q[0] * p[1]; }
         console.log('§DXF-STAIRWELL storey=' + st.name + ' from=' + lo.name + ' area_m2=' + Math.round(Math.abs(a_ / 2) * 1e6) / 1e6 + ' (the stair outline of the storey below, a hole in this storey\'s slab, §L44)'); }
@@ -716,8 +718,31 @@
     // infill identity: the mesh guid meshFromOps gives each infill op (asked of the module, not re-derived)
     // §L43 a stair the plan states (@STAIR + its outline, holes and walk line on A-FLOR-STRS): one IfcStairFlight on this storey, rising to the next; a plan without the mark: nothing (as before)
     R.stairs = [];
+    var OVHD_STRS = 'A-FLOR-STRS-OVHD', STAIR_AT = 0.00625;   // §10.14: a walk line starts AT its mark within the plan tolerance (0.125 mm x 1:50)
+    var inPoly = function (pt, r, tol) { var c = false; for (var i = 0, j = r.length - 1; i < r.length; j = i++) { var a = r[i], b = r[j]; if (((a[1] > pt[1]) !== (b[1] > pt[1])) && (pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0])) c = !c; } if (c) return true;
+      for (var q = 0, w = r.length - 1; q < r.length; w = q++) { var A = r[w], B = r[q], dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((pt[0] - A[0]) * dx + (pt[1] - A[1]) * dy) / L2)) : 0; if (Math.hypot(A[0] + t * dx - pt[0], A[1] + t * dy - pt[1]) <= tol) return true; } return false; };   // on the edge counts: the mark stands where the walk line meets the outline
     ST.forEach(function (st, si) {
       var sd = st.sh.desc && st.sh.desc.stair; st.stairGaps = [];
+      if (positioned(st)) {   // SPEC_SHEETS §10.14 (G1): one flight per positioned @STAIR, each from its own subset of A-FLOR-STRS-OVHD (the ring holding the mark + the walk line starting at it)
+        var k_ = st.sh.factor, ov = (st.sh.dxf.entities || []).filter(function (e) { return e.layer === OVHD_STRS && (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && e.vertices && e.vertices.length >= 2; }), up_ = ST[si + 1];
+        st.sh.desc.stairs.forEach(function (mk) {
+          var ring = ov.filter(function (e) { return e.shape && inPoly([mk.x, mk.y], e.vertices.map(function (v) { return [v.x, v.y]; }), STAIR_AT / k_); })[0];
+          var walk = ov.filter(function (e) { return !e.shape && Math.hypot(e.vertices[0].x - mk.x, e.vertices[0].y - mk.y) * k_ <= STAIR_AT; });
+          var sub = (ring ? [ring] : []).concat(walk).map(function (e) { return Object.assign({}, e, { layer: 'A-FLOR-STRS' }); });
+          var zr = typeof mk.z0 === 'number', b0 = zr ? mk.z0 : st.level, b1 = zr ? mk.z0 + mk.risers * mk.rise_mm / 1000 : (up_ ? up_.level : st.level);   // the flight's stated z range, else this storey to the next (§L43)
+          var r = L.STR.build(sub, k_, mk, b0, b1, { sagitta: Number(settingOf(sheets, opts, 'slab.edge_arc_sagitta', 0.005)), fill: true, top: zr ? mk.z1 : undefined });
+          if (!ring) r.gaps.push({ code: 'GAP:stair_outline', reason: 'no closed ' + OVHD_STRS + ' ring holds the @STAIR mark at (' + mk.x + ',' + mk.y + ')' });
+          st.stairGaps = st.stairGaps.concat(r.gaps);
+          console.log('§DXF-STAIR storey=' + st.name + ' mark=(' + mk.x + ',' + mk.y + ') risers=' + mk.risers + ' rise_label=' + mk.rise_mm + ' going=' + mk.going_mm + (r.info ? ' rise_model=' + r.info.rise_model_mm + ' walk_m=' + r.info.walk_m + ' start_m=' + r.info.start_m : '') +
+            ' z=' + b0 + '..' + (zr ? mk.z1 : b1) + ' treads=' + r.treads + ' top_riser=' + !!r.top_riser + ' verts=' + (r.body ? r.body.vertices.length : 0) + (r.gaps.length ? ' gaps=' + r.gaps.map(function (g) { return g.code; }).join(',') : '') + ' (§10.14 positioned, fill)');
+          if (r.body) {
+            els.push(_trace('dxf2bim_import:stair', { guid: hashHex('stair|' + st.name + '|' + JSON.stringify(mk) + '|' + r.info.outline_handle).slice(0, 32), class: 'IfcStairFlight', ifc: { PredefinedType: r.info.turns ? 'WINDER' : 'STRAIGHT' }, handle: String(r.info.outline_handle), layer: OVHD_STRS, piece: 0,
+              vertices: r.body.vertices, faces: r.body.faces, storey: st.name, sheet: st.sheet, stair: r.info }));
+            R.stairs.push({ storey: st.name, info: r.info, treads: r.tread_list, mark: [mk.x, mk.y] });
+          }
+        });
+        return;
+      }
       if (!sd) return;
       if (!L.STR) { st.stairGaps.push({ code: 'GAP:stair_builder_unloaded', reason: 'dxf2stair.js is not loaded' }); return; }
       var up = ST[si + 1], r = L.STR.build(st.sh.dxf && st.sh.dxf.entities, st.sh.factor, sd, st.level, up ? up.level : st.level, { sagitta: Number(settingOf(sheets, opts, 'slab.edge_arc_sagitta', 0.005)) });

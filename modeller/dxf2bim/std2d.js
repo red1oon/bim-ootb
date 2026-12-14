@@ -25,7 +25,7 @@
     'A-DOOR': [3, 25, 'Continuous'], 'A-GLAZ': [4, 18, 'Continuous'], 'A-GLAZ-SILL': [4, 25, 'Continuous'], 'A-GRID': [1, 18, 'CENTER'],
     'A-ANNO-DIMS': [7, 18, 'Continuous'], 'A-ANNO-LEVL': [6, 18, 'Continuous'], 'A-ANNO-NOTE': [1, 18, 'Continuous'], 'A-ANNO-TTLB': [7, 25, 'Continuous'],
     'A-ROOF': [5, 35, 'Continuous'], 'A-SECT': [7, 50, 'Continuous'], 'S-SLAB': [2, 50, 'Continuous'], 'S-COLS': [2, 50, 'Continuous'], 'A-COLS': [7, 50, 'Continuous'],
-    'A-GLAZ-OVHD': [4, 18, 'DASHED'], 'A-DOOR-OVHD': [3, 18, 'DASHED'], 'A-FLOR-STRS': [7, 18, 'Continuous'], 'S-FNDN': [2, 18, 'DASHED'],   // §FDN_PLAN footings, below the cut (hidden)
+    'A-GLAZ-OVHD': [4, 18, 'DASHED'], 'A-DOOR-OVHD': [3, 18, 'DASHED'], 'A-FLOR-STRS': [7, 18, 'Continuous'], 'A-FLOR-STRS-OVHD': [7, 18, 'DASHED'], 'S-FNDN': [2, 18, 'DASHED'],   // §FDN_PLAN footings, below the cut (hidden)
     'A-FLOR-OTLN': [7, 25, 'Continuous']   // §D70.1 the floor (slab) outline, NCS / AIA "Floor or building outline": a visible edge below the cut, lighter than the cut walls
   };
   // §D70.1 the drafted slab edge. Window as §D70 measured (slabs >= 50 mm whose top is within -0.5 / +0.3 m of the storey); the two values are best-effort defaults (amber) that equal
@@ -724,6 +724,42 @@
     }
     log.add(`§STAIR_STEPS guid=${e.guid} steps=${R.steps.length} z=${fx(R.steps[0].z, 3)}..${fx(R.steps[R.steps.length - 1].z, 3)}`); return R.steps.length;
   }
+  // §STAIR_FLIGHT (SPEC_SHEETS §10.14, G1; std2d.py writes the same line): the WHOLE flight in plan, from its own mesh: steps = up-faces grouped by height (mm); a step is
+  // SEEN when its area centroid lies in no up-face of a higher step (a riser board's top under its tread is hidden). rise = median spacing of the seen heights, risers =
+  // round(z span / rise), going = median plan distance between consecutive seen centroids. Footprint = the union of the up-face projections (outer ring); walk line = the
+  // seen centroids (collinear vertices dropped), both ends extended along the line to the footprint's edge. Returns { ring, walk, risers, rise, going, seen } (mm) or null.
+  function stairFlight(e) {
+    const V = e.v, F = e.f, byZ = new Map(), tris = [], proj = [];
+    for (let t = 0; t + 2 < F.length; t += 3) {
+      const P = [F[t], F[t + 1], F[t + 2]].map(i => [V[i * 3] + e.c[0], V[i * 3 + 1] + e.c[1], V[i * 3 + 2] + e.c[2]]);
+      const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], w = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
+      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(n[0], n[1], n[2]);
+      if (!(l > 1e-12) || Math.abs(n[2]) / l < 1e-6) continue;
+      const T = P.map(p => [mm(p[0]), mm(p[1])]); proj.push(T); if (n[2] / l < 0.99) continue;   // every face with a plan area is in the footprint; only the up-faces are steps
+      const zc = (P[0][2] + P[1][2] + P[2][2]) / 3, k = Math.round(zc * 1000); tris.push({ k, T });
+      const o = byZ.get(k) || byZ.set(k, { a: 0, x: 0, y: 0, z: 0 }).get(k), ar = Math.abs(n[2]) / 2; o.a += ar; o.x += ar * (T[0][0] + T[1][0] + T[2][0]) / 3; o.y += ar * (T[0][1] + T[1][1] + T[2][1]) / 3; o.z += ar * zc * 1000;
+    }
+    if (!tris.length) return null;
+    const inTri = (p, T) => { const d = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); const s1 = d(T[0], T[1], p), s2 = d(T[1], T[2], p), s3 = d(T[2], T[0], p); return !((s1 < 0 || s2 < 0 || s3 < 0) && (s1 > 0 || s2 > 0 || s3 > 0)); };
+    const seen = [...byZ.keys()].sort((a, b) => a - b).map(k => { const o = byZ.get(k); return { k, z: o.z / o.a, c: [o.x / o.a, o.y / o.a] }; }).filter(s => !tris.some(t => t.k > s.k && inTri(s.c, t.T)));
+    const med = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.floor((b.length - 1) / 2)] : null; };
+    const rise = med(seen.slice(1).map((s, i) => s.z - seen[i].z)), going = med(seen.slice(1).map((s, i) => Math.hypot(s.c[0] - seen[i].c[0], s.c[1] - seen[i].c[1])));
+    let U = []; try { U = PC.union(...proj.map(T => [[T[0], T[1], T[2], T[0]]])); } catch (x) { U = []; }
+    const big = U.map(pg => pg[0]).sort((a, b) => Math.abs(shoelace(b)) - Math.abs(shoelace(a)))[0];
+    if (!big || seen.length < 2 || !(rise > 0)) return null;
+    const ring = dropCollinear(big.slice(0, -1));
+    const walk = [seen[0].c]; seen.slice(1).forEach(s => { const q = walk[walk.length - 1]; if (Math.hypot(s.c[0] - q[0], s.c[1] - q[1]) > 1e-6) walk.push(s.c); });
+    const W = dropCollinearOpen(walk);
+    const reach = (a, b) => { const d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(d[0], d[1]) || 1, u = [d[0] / L, d[1] / L]; let best = 0;   // the farthest footprint edge along a -> b beyond b
+      for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length], e2 = [q[0] - p[0], q[1] - p[1]], den = u[0] * e2[1] - u[1] * e2[0]; if (Math.abs(den) < 1e-12) continue;
+        const t = ((p[0] - b[0]) * e2[1] - (p[1] - b[1]) * e2[0]) / den, s = ((p[0] - b[0]) * u[1] - (p[1] - b[1]) * u[0]) / den; if (t > 1e-9 && s >= -1e-9 && s <= 1 + 1e-9) best = Math.max(best, t); }
+      return [Number((b[0] + u[0] * best).toFixed(2)), Number((b[1] + u[1] * best).toFixed(2))]; };
+    if (W.length >= 2) { W[0] = reach(W[1], W[0]); W[W.length - 1] = reach(W[W.length - 2], W[W.length - 1]); }
+    const span = mm(e.z1 - e.z0);
+    return { ring, walk: W, rise: Number(rise.toFixed(2)), going: Number(going.toFixed(2)), risers: Math.round(span / rise), seen: seen.length };
+  }
+  function shoelace(r) { let a = 0; for (let i = 0; i + 1 < r.length; i++) a += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; return a / 2; }
+  function dropCollinearOpen(pl) { const out = [pl[0]]; for (let i = 1; i + 1 < pl.length; i++) { const a = out[out.length - 1], b = pl[i], c = pl[i + 1], cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; if (Math.abs(cr) / L > COLLINEAR_TOL) out.push(b); } out.push(pl[pl.length - 1]); return out; }
   // §F7 scale bar (opt-in: opts.scaleBar === true): a 5 m bar in five 1 m segments (alternate segments filled), labelled 0 and 5 m, at the lower left level with the sheet title; drawn at the sheet's own
   // scale (1:SCALE, sheet units = model mm), so it is a derivation, not a value.
   function scaleBarMark(doc, E) {
@@ -959,6 +995,13 @@
       else doc.lwpoly(c.cls === 'IfcDoor' ? 'A-DOOR' : 'A-GLAZ', pts, true, tag(c.guid));
     }
     if (model.stairSymbol !== false) cut.filter(c => c.cls === 'IfcStair' || c.cls === 'IfcStairFlight').forEach(c => stairMark(doc, c, storey.elev, cutZ, log));   // §F7: treads + up arrow from the mesh
+    { const up = model.storeys.filter(s => s.elev > storey.elev + 0.002).map(s => s.elev).sort((a, b) => a - b)[0], top = up === undefined ? Infinity : up;   // §STAIR_FLIGHT (SPEC_SHEETS §10.14): the whole flight starting on this storey
+      model.els.filter(e => (e.cls === 'IfcStair' || e.cls === 'IfcStairFlight') && e.v.length && e.f.length && e.z0 >= storey.elev - 0.002 && e.z0 < top).sort((a, b) => (a.guid < b.guid ? -1 : 1)).forEach(e => {
+        const f = stairFlight(e); if (!f) { log.add(`§STAIR_FLIGHT guid=${e.guid} storey='${storey.name}' none (no seen steps in its mesh)`); return; }
+        doc.lwpoly('A-FLOR-STRS-OVHD', f.ring, true, tag(e.guid)); doc.lwpoly('A-FLOR-STRS-OVHD', f.walk, false, tag(e.guid));
+        const xs = f.ring.map(p => p[0]), ys = f.ring.map(p => p[1]); let wl = 0; for (let i = 1; i < f.walk.length; i++) wl += Math.hypot(f.walk[i][0] - f.walk[i - 1][0], f.walk[i][1] - f.walk[i - 1][1]);
+        log.add(`§STAIR_FLIGHT guid=${e.guid} storey='${storey.name}' risers=${f.risers} rise_mm=${fx(f.rise, 2)} going_mm=${fx(f.going, 2)} seen=${f.seen} box=(${fx(Math.min(...xs), 2)},${fx(Math.min(...ys), 2)})-(${fx(Math.max(...xs), 2)},${fx(Math.max(...ys), 2)}) start=(${fx(f.walk[0][0], 2)},${fx(f.walk[0][1], 2)}) walk_m=${fx(wl / 1000, 3)} z=${fx(e.z0, 3)}..${fx(e.z1, 3)}`);
+      }); }
     // §D70.1 the slab edge: the floor outline with its real openings (no plank joints), from the slabs at this level; the columns and walls this plan draws fill the holes they stand in
     const se = slabEdge(model, storey, [].concat(...cut.filter(c => WALLS.indexOf(c.cls) >= 0 || c.cls === 'IfcColumn').map(c => (polys[c.guid] || []).map(pl => closeRing(pl.map(q => [q[0] / 1000, q[1] / 1000]))))), log);
     if (se) se.pieces.forEach((p, i) => { const L = se.levels[i], lv = { elevation: mm(L.top), thickness: mm(L.thick) };   // §D75 the piece's own top level and thickness (DXF groups 38 / 39)
