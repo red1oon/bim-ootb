@@ -210,6 +210,15 @@ each make one op; after both visit, each page's history lists the two ops with a
 read from the comm log (oracle = the comm store's own records, not the history). Solo page: every entry says "not recorded" (VACUOUS for
 the author claim, stated). RED on main: authors absent.
 
+### C4 RESULT 2026-12-14 — ⛔ solo mode; team mode already carries the author (no code change)
+Read before building (code, cited): in TEAM mode every op that crosses the relay is an envelope whose `author` is the signer's key id (`common/comm/comm_envelope.js:88`
+`body.author = body.author || signer.kid`); the roster maps key -> person -> name (`common/comm/comm_roster.js:265-266`), and the Modeller's People panel already lists
+WHO did WHAT per person from those authors (`modeller/team_sync.js:357` `history(person)` -> `common/comm/team_people.js:124` `historyOf`). So "an author on every change"
+is already true for every op a team shares. The gap TOP-STUDY row A8 names is the SOLO op (`kernel_ops` has no author column; `user_tag` is `'local'`; the solo signer is a
+demo key, `bonsai_oplog.js:12`). Reading an existing identity cannot close it: a solo device has none. **⛔ the one question for the team-relay security lane: which identity
+signs (and so names) a solo op?** Nothing was built for C4; no file of `common/comm/`, the relay or the trust list was opened for writing. W-AUTHOR is not written (it would
+judge only the team path, which the People panel already serves: VACUOUS for the gap).
+
 ---
 
 ## C5 — ISO 19650 status names on BIM Document (2026-12-14 SPEC)
@@ -235,3 +244,14 @@ Superseded); a client working to ISO 19650 asks for CDE states and the UK suitab
 Node, the plugin module itself: of the 4 status rows, X carry the display name in the table above, and X of 4 stored values are unchanged
 (DR/IP/CO/RE); the FSM `allow` map is byte-identical to main's; every `DocStatus='..'` literal in the plugin is one of the 4 codes. Then
 W-BIMDOC (the live page) is re-run: B-2's chip shows the new names and the transitions still persist. RED on main: 0 of 4 ISO names.
+
+### C5 RESULT 2026-12-14 (W-BIMDOC-ISO, log `erp/tests/logs/w_bimdoc_iso.log`)
+- main bea946c4 (RED): `S1 NAMES FAIL 0 of 4`, `S3 OLDWORDS FAIL 0 of 4`, S2 / S4 / S5 / R1 PASS -> VERDICT FAIL pass=4 fail=2.
+- branch: `VERDICT PASS pass=6 fail=0`: S1 4 of 4 ISO names, S2 4 of 4 stored values unchanged (DR/IP/CO/RE), S3 4 of 4 old words kept in the Description, S4 the FSM
+  `allow` map unchanged and `FAMILY.labels.status` = the list names, S5 9 `DocStatus` literals, all within the 4 codes; R1 the judge fed the old names says FAIL.
+- W-BIMDOC (live page) re-run on the branch: its chip checks now read the names from the plugin's `STATES` (no literal). B-2 shows the chips `Work in progress (S0)`,
+  `Shared - S3 Suitable for review and comment`, `Published - A Authorized and accepted`; C-1 `Archive (superseded)`. Its other non-PASS arms are the SAME on main bea946c4
+  (run 2026-12-14, before any change): B-2 "phase Generate Order" FAIL, B-3 INCONCLUSIVE, R-9 FAIL, FILM order FAIL / NOT-BUILT — pre-existing, not touched by C5.
+- Display only: `erp/plugins/bim_document.mjs` STATES carries [code, ISO display, old word]; the AD_Ref_List Name is the display, its Description the old word; the
+  reference's own Description names the source. `erp/sw.js` CACHE_VERSION v1238 -> v1239.
+
