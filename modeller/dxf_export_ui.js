@@ -231,6 +231,16 @@
     })).then(function () { console.log('§SHEET modules loaded'); return true; }).catch(function (e) { _sheetLoaded = null; console.error('§SHEET ' + e.message); throw e; });
     return _sheetLoaded;
   }
+  // SPEC_SHEETS §5: the PDF writer is the ONE writer, common/pdfwriter (PDFKit + Liberation Sans), fetched on the first "Download sheet PDF" only (not precached: the ERP does not either)
+  var _pdfLoaded = null;
+  function loadPdf() {
+    if (_pdfLoaded) return _pdfLoaded;
+    var js = function (src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.async = false; s.src = new URL(src, _base).href; s.onload = res; s.onerror = function () { rej(new Error('load failed ' + src)); }; document.head.appendChild(s); }); };
+    _pdfLoaded = Promise.all([window.PDFDocument ? null : js('../common/pdfwriter/pdfkit.standalone.js'), window.SheetPdf ? null : js('sheet_pdf.js?v=' + V),
+      fetch(new URL('../common/pdfwriter/fonts/LiberationSans-Regular.ttf', _base).href).then(function (r) { if (!r.ok) throw new Error('font ' + r.status); return r.arrayBuffer(); })])
+      .then(function (a) { console.log('§SHEET_PDF writer loaded font_bytes=' + a[2].byteLength); return new Uint8Array(a[2]); }).catch(function (e) { _pdfLoaded = null; console.error('§SHEET_PDF ' + e.message); throw e; });
+    return _pdfLoaded;
+  }
   function sheetViewIds(B) { var pre = B.prefix + '_'; return Object.keys(B.R.files).filter(function (n) { return n.indexOf('__') < 0 && n.indexOf(pre) === 0; }).map(function (n) { return n.slice(pre.length).replace(/_std\.dxf$/, ''); }); }
   function sheetState(B) {
     if (!B.sheet) { B.sheet = { paper: '', views: {}, rows: {}, fields: {}, out: null }; sheetViewIds(B).forEach(function (id) { B.sheet.views[id] = { on: /^FLOOR_/.test(id), scale: 100 }; }); }
@@ -257,7 +267,7 @@
         h += '<div style="display:flex;gap:6px;align-items:center;padding:1px 0"><span style="min-width:150px;color:' + (f.yellow ? yl : '#c7cdd8') + '">' + esc(f.field) + (f.ob === 'M' ? ' *' : '') + '</span>' +
           (edit ? '<input data-tb="' + f.key + '" value="' + esc(val) + '" placeholder="' + esc(f.yellow ? f.value : '') + '" style="flex:1;' + sel + (f.yellow ? ';border-color:' + yl : '') + '">' : '<span style="flex:1;color:#e5e7eb">' + esc(f.value) + '</span>') +
           '<span style="color:#5b6473;font-size:10px;min-width:70px">' + esc(f.src.split(':')[0]) + '</span></div>'; });
-      h += '<div style="display:flex;gap:6px;margin-top:6px"><button id="dxfexp-place" style="' + btn + '">Apply rows + title block</button><button id="dxfexp-auto" style="' + btn + '">Auto layout</button><button id="dxfexp-sheetdxf" style="background:#2563eb;color:#fff;border:0;border-radius:6px;padding:3px 9px;cursor:pointer;font-size:11px">Download sheet DXF</button></div>';
+      h += '<div style="display:flex;gap:6px;margin-top:6px"><button id="dxfexp-place" style="' + btn + '">Apply rows + title block</button><button id="dxfexp-auto" style="' + btn + '">Auto layout</button><button id="dxfexp-sheetdxf" style="background:#2563eb;color:#fff;border:0;border-radius:6px;padding:3px 9px;cursor:pointer;font-size:11px">Download sheet DXF</button><button id="dxfexp-sheetpdf" style="background:#2563eb;color:#fff;border:0;border-radius:6px;padding:3px 9px;cursor:pointer;font-size:11px">Download sheet PDF</button></div>';
     }
     return h + '</div>';
   }
@@ -284,6 +294,12 @@
     var dd = p.querySelector('#dxfexp-sheetdxf'); if (dd) dd.onclick = function () {
       var text = window.SheetCompose.toDxf(st.out), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/dxf' })); a.download = B.prefix + '_SHEET_' + st.out.paper + '.dxf';
       document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); console.log('§SHEET downloaded ' + a.download + ' bytes=' + text.length);
+    };
+    var dp = p.querySelector('#dxfexp-sheetpdf'); if (dp) dp.onclick = function () {
+      loadPdf().then(function (font) { return window.SheetPdf.render(st.out, { PDFDocument: window.PDFDocument, font: font, penOf: window.SheetCompose.penOf, date: new Date(), title: B.prefix + ' ' + st.out.paper, log: function (l) { console.log(l); } }); })
+        .then(function (bytes) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = B.prefix + '_SHEET_' + st.out.paper + '.pdf';
+          document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); console.log('§SHEET downloaded ' + a.download + ' bytes=' + bytes.length); })
+        .catch(function (e) { console.error('§SHEET_PDF ' + (e && e.stack || e)); });
     };
   }
 

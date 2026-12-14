@@ -37,6 +37,10 @@
       one.forEach(d => { d.ent = ei; d.etype = e.type; d.lt = d.k === 'text' || d.k === 'fill' ? null : lt; d.guid = guid; if (e.type === 'DIMENSION') d.dim = ei; items.push(d); });
     });
     const b = DSV.bounds(items);
+    // a text's extent, not only its insertion point (our reader's bounds take the point): width ~ 0.8 x height per character (Liberation Sans: mean advance
+    // ~0.55 em, em = h / 0.688), so a level text written to the right of its mark stays inside the view's box
+    items.forEach(d => { if (d.k !== 'text' || !b) return; const w = 0.8 * d.h * String(d.s).length, c = Math.cos((d.rot || 0) * Math.PI / 180), sn = Math.sin((d.rot || 0) * Math.PI / 180), x0 = d.mid ? -w / 2 : 0;
+      [[x0, -d.h / 2], [x0 + w, -d.h / 2], [x0, d.h], [x0 + w, d.h]].forEach(q => { const x = d.p[0] + q[0] * c - q[1] * sn, y = d.p[1] + q[0] * sn + q[1] * c; b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); }); });
     const title = items.filter(d => d.k === 'text' && d.layer === 'A-ANNO-TTLB' && / 1:\d+$/.test(d.s)).map(d => d.s)[0] || null;
     return { id, scale, items, model: b, title };
   }
@@ -122,7 +126,7 @@
   function titleFields(views, main, paper, project, user, sheetNo) {
     project = project || {}; user = user || {}; const out = {};
     const put = (k, v, src) => { out[k] = { value: v, src }; };
-    put('title', views.map(v => (v.title || v.id).replace(/\s+1:\d+$/, '').trim()).join(', '), 'derived');
+    put('title', views.map(v => (v.title || v.id).replace(/\s+1:\d+$/, '').replace(/\s*\(FFL [^)]*\)/, '').replace(/\s+AT X=.*$/, '').trim()).join(', '), 'derived');   // the view names, without the level / cut position each view title already carries
     const pn = stated(project.longName) || stated(project.name) || stated(project.building);
     if (pn) put('project', pn, 'model:' + (stated(project.longName) ? 'IfcProject.LongName' : stated(project.name) ? 'IfcProject.Name' : 'IfcBuilding.Name'));
     put('sheet', (sheetNo || [1, 1]).join(' / '), 'derived'); put('scale', '1:' + main.scale, 'derived:ISO 5455 4.2'); put('paper', paper, 'derived');
@@ -141,12 +145,21 @@
     ln([tb.x0 + TB_W / 2, tb.y0], [tb.x0 + TB_W / 2, tb.y1 - 2 * H]);
     const cell = (f, x, row) => { const y0 = tb.y1 - (row + 1) * H;
       items.push({ k: 'text', layer: L, p: [x + 1.5, y0 + H - 2.3], h: 1.8, s: f.field, rot: 0, mid: false, tb: f.key });
-      items.push({ k: 'text', layer: f.yellow ? 'SHEET-TTLB-YELLOW' : L, p: [x + 1.5, y0 + 1.2], h: 2.5, s: String(f.value), rot: 0, mid: false, tb: f.key, val: true, src: f.src, yellow: f.yellow });
+      const cw = (x === tb.x0 && row < 2 ? TB_W : TB_W / 2) - 3, hv = Math.max(1.8, Math.min(2.5, cw / (0.8 * Math.max(1, String(f.value).length))));   // shrink a long value to its cell (not below 1.8 mm)
+      items.push({ k: 'text', layer: f.yellow ? 'SHEET-TTLB-YELLOW' : L, p: [x + 1.5, y0 + 1.2], h: hv, s: String(f.value), rot: 0, mid: false, tb: f.key, val: true, src: f.src, yellow: f.yellow });
       log.push(`§SHEET_TB field="${f.field}" iso=${f.clause} ${f.ob} value="${f.value}" src=${f.src}`); };
     cell(F[0], tb.x0, 0); cell(F[1], tb.x0, 1);
     F.slice(2).forEach((f, i) => cell(f, tb.x0 + (i < 6 ? 0 : TB_W / 2), 2 + (i % 6)));
     log.push(`§SHEET_TB_SUMMARY fields=${F.length} yellow=${F.filter(f => f.yellow).length} model=${F.filter(f => /^model/.test(f.src)).length} user=${F.filter(f => f.src === 'user').length}`);
     return { items, log, fields: F };
+  }
+
+  // the pen of a drawn shape on the sheet (DXF + PDF): width in paper mm and the dash pattern. Width = the layer's DXF lineweight (the writer's own, std2d LAYERS)
+  // until SPEC_SHEETS §6 classes it; dash = the DXF LTYPE pattern (std2d_dxf.js: DASHED 12.7/-6.35, CENTER 31.75/-6.35/6.35/-6.35) x the sheet's $LTSCALE 0.5 (Doc scale 1)
+  const LT_PAT = { DASHED: [12.7, 6.35], CENTER: [31.75, 6.35, 6.35, 6.35] }, LTSCALE = 0.5;
+  function penOf(d) {
+    const layers = Object.assign({}, (STD && STD.LAYERS) || {}, SHEET_LAYERS), L = layers[d.layer], lt = String(d.lt || (L && L[2]) || 'Continuous').toUpperCase(), pat = LT_PAT[lt];
+    return { w: L ? L[1] / 100 : 0.25, dash: pat ? pat.map(v => v * LTSCALE) : null, layer: d.layer };
   }
 
   // the sheet DXF: one drawing in paper mm, std2d's writer, layers = std2d's + the sheet's (weights: the writer's own until SPEC_SHEETS §6)
@@ -164,5 +177,5 @@
     return doc.toString();
   }
 
-  return { PAPERS, PAPER_ORDER, ISO_SCALES, BORDER_LEFT, BORDER, FRAME_W, TB_W, TB_H, GAP, PAD, readView, autoFit, compose, toDxf, space, rowToBox, titleFields, TB_FIELDS };
+  return { PAPERS, PAPER_ORDER, ISO_SCALES, BORDER_LEFT, BORDER, FRAME_W, TB_W, TB_H, GAP, PAD, readView, autoFit, compose, toDxf, space, rowToBox, titleFields, TB_FIELDS, penOf };
 });
