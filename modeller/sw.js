@@ -44,7 +44,7 @@
 // v303 (2026-11-18) LOD Upgrade P8 (v302 was taken by a concurrent main change) (prompts/MODELLER_LOD_UPGRADE_PILL.md §P8 SPEC): lod/lod_schedule.js + lod/rules/schedule_formats.json; beambar_pack join from the format; lod_ui.js?v=7 (Formats link, Load schedule reads a .dxf), lod_registry.js?v=5
 // v304 (2026-11-18) LOD Upgrade EXPORT NAME (prompts/MODELLER_LOD_UPGRADE_PILL.md): lod_ui.js?v=8, the button is "Export (IFC)" with the tip "Exports out what was added from this upgrade"; file <model>_upgrade_<schema>.ifc
 // v316 (2026-11-23) B4-HASH (bim-compiler CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC"; bim-ootb #3397): every ?v= is now the first 8 hex of the file's SHA-256, written by scripts/bump.js from the app's modules.json.
-const CACHE_VERSION = 'v421';   // §MANIFEST cacheVersion (written by gen_manifest.js; edit modeller/modules.json)
+const CACHE_VERSION = 'v422';   // §MANIFEST cacheVersion (written by gen_manifest.js; edit modeller/modules.json)
 const CACHE_PREFIX = 'bim-modeller-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
@@ -129,6 +129,7 @@ const PRECACHE_ASSETS = [
   '../common/comm/team_people.js',    // TEAMWORK_FRAMEWORK §13.12.G.1 — the people strip's pure maths
   '../common/comm/team_focus.js',     // §13.12.G.1 — the signed focus board over the pipe
   '../common/comm/team_people_ui.js', // §13.12.G.1 — the people strip DOM shared with the ERP Team panel
+  '../common/comm/team_locks.js',
   '../common/comm/team_avatars.js',   // §15.15.2 — the built-in avatar set
   '../common/comm/team_panel.js',     // §15.15.1 — the Team panel (shared with the ERP pill), opened by the ONE Team icon
   '../common/comm/team_defaults.js',  // the system-default setup the panel offers

@@ -443,9 +443,12 @@
     await S.addPerson({ person_uu: rq.person_uu, name: rq.name, ad_role_id: Number(roleId), comm_admin: false }); await S.enroll(rq.kid, rq.jwk, rq.person_uu, rq.dh_jwk, rq.kem_pk);
     log('§TEAM_PAIR approved ' + codeOf(rq.kid) + ' as role ' + roleId); await visit(); await render();
   }
+  // SPEC_COORDINATION §C6 (W-PQ-BADGE): the locks badge of each device, DISPLAY ONLY — read from the roster the store already folded (common/comm/team_locks.js); nothing is generated or sent
+  function locksOf(st, L) { var TL = global.TeamLocks; if (!TL || !L || !L.roster) return; var r = TL.locksOf(L.roster, { selfKid: dev && dev.kid }); r.devices.forEach(function (d) { d.code = codeOf(d.kid); d.self = !!(dev && d.kid === dev.kid); }); st.locks = r;
+    var line = '§PQ_BADGE epoch=' + r.epoch + ' ' + r.devices.map(function (d) { return d.code + '=' + (d.locks == null ? 'none' : d.locks) + (d.grantBits ? '@' + d.grantBits : ''); }).join(' ') + (r.adminNote ? ' adminNote=1' : ''); if (line !== locksOf.last) { locksOf.last = line; log(line); } }
   async function pairState() {
     await ready; var st = { device: dev ? dev.kid : null, code: dev ? codeOf(dev.kid) : null, space: cfg && cfg.space || null, founder: !!(cfg && cfg.founder), enrolled: false, devices: 0 };
-    if (S) { var L = await S.order(); st.devices = Object.keys(L.roster.devices).length; st.enrolled = !!L.roster.devices[dev.kid]; } return st;
+    if (S) { var L = await S.order(); st.devices = Object.keys(L.roster.devices).length; st.enrolled = !!L.roster.devices[dev.kid]; locksOf(st, L); } return st;
   }
 
   global.TeamSyncModeller = { publishUpcasters: async function (sets) { await ready; var op = await global.TeamVersions.publish(S, sets); await visit(); return op; },
