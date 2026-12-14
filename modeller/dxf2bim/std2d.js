@@ -222,9 +222,11 @@
   function fdnPlan(model) {
     const fnd = model.foundation, st = fnd !== null && fnd !== undefined ? model.storeys.find(s => s.name === fnd) : null; if (!st || fnd === model.grid_storey) return null;
     const fw = model.walls.filter(w => w.storey === fnd && w.z1 > st.elev); if (!fw.length) return null;
-    const top = Math.min(...fw.map(w => w.z1)), cut = st.elev + Math.min(CUT_OFFSET, (top - st.elev) / 2);
-    if (!fw.some(w => w.z0 < cut && cut < w.z1)) return null;
-    return Object.assign({}, st, { cut, foundation: true });
+    // the cut height is a STATED METHOD, not a cited convention (SPEC_SHEETS §10.12): basis "every foundation wall reads as cut"; falsifier: a foundation wall the cut misses
+    // (walls_cut < walls, §FDN_PLAN_FALSIFIED). It is a YELLOW default on the sheet (@DEFAULT=plan.foundation_cut,<m above the level>); model.fdnCutAbove (opts.fdnCutAbove) switches it.
+    const top = Math.min(...fw.map(w => w.z1)), user = typeof model.fdnCutAbove === 'number' && model.fdnCutAbove > 0, above = user ? model.fdnCutAbove : Math.min(CUT_OFFSET, (top - st.elev) / 2), cut = st.elev + above;
+    const nCut = fw.filter(w => w.z0 < cut && cut < w.z1).length; if (!nCut) return null;
+    return Object.assign({}, st, { cut, above, by: user ? 'user' : 'method', walls_cut: nCut, walls: fw.length, foundation: true });
   }
   function ofPlan(storey, e) { return e.storey === storey.name || !!(storey.absorbs && storey.absorbs.indexOf(e.storey) >= 0); }   // §D50 the plan's own storey and the storeys it absorbs
   function roofStorey(model) {   // §L1.4 F4 + §L1.9 (a roof storey without walls takes the roof plan when the model states a roof element)
@@ -892,7 +894,10 @@
   function writePlan(model, grid, storey, view, log) {
     log.add(`§VIEW ${view} storey='${storey.name}' elev=${fx(storey.elev, 4)}`);
     const doc = newDoc(), cutZ = storey.cut !== undefined ? storey.cut : storey.elev + CUT_OFFSET;
-    if (storey.foundation) log.add(`§FDN_PLAN storey='${storey.name}' elev=${fx(storey.elev, 4)} cut_z=${fx(cutZ, 3)} (half the lowest foundation wall top above the level, under the ${CUT_OFFSET} m cut)`);
+    if (storey.foundation) {
+      log.add(`§FDN_PLAN storey='${storey.name}' elev=${fx(storey.elev, 4)} cut_z=${fx(cutZ, 3)} by=${storey.by} walls_cut=${storey.walls_cut}/${storey.walls} (${storey.by === 'user' ? 'the cut height stated by the user' : `STATED METHOD half the lowest foundation wall top above the level, under the ${CUT_OFFSET} m cut; basis: every foundation wall reads as cut; YELLOW default`})`);
+      if (storey.walls_cut < storey.walls) log.add(`§FDN_PLAN_FALSIFIED storey='${storey.name}' walls_cut=${storey.walls_cut}/${storey.walls}: a foundation wall is not cut at ${fx(cutZ, 3)}`);
+    }
     const cut = model.els.filter(e => PLAN_CUT_CLASSES.indexOf(e.cls) >= 0 && e.v.length && e.f.length && e.z0 < cutZ && cutZ < e.z1).sort((a, b) => (a.guid < b.guid ? -1 : 1));
     const sw = model.walls.filter(w => w.z0 < cutZ && cutZ < w.z1), other = sw.filter(w => w.storey !== storey.name).map(w => w.guid + '@' + w.storey).sort();
     log.add(`§PLAN_CUT view=${view} cut_z=${fx(cutZ, 3)} walls=${sw.length} (other-storey walls=${other.length}: ${other.join(' ')})`);
@@ -1341,6 +1346,7 @@
       log.add(`§SCOPE_SUGGEST budget=${opts.budget || SCOPES.BUDGET} scopes=${scopes.length} ` + scopes.map(s => `${s.name}[${s.rect.map(v => Number.isFinite(v) ? Math.round(v) : v).join(',')}]`).join(' '));
     }
     const put = (name, doc) => { files[name] = doc.toString(); log.add(`§WRITE ${name}`); };
+    if (typeof opts.fdnCutAbove === 'number') model.fdnCutAbove = opts.fdnCutAbove;   // §10.12 the user's foundation plan cut height (m above its level)
     const fdn = fdnPlan(model), plans = planStoreys(model).concat(fdn ? [fdn] : []);
     for (const s of plans) {
       const view = planView(s.name), doc = writePlan(model, grid, s, view, log);
