@@ -7,6 +7,7 @@
  *   E2 COMPOSE  — real clicks: plan 1 at 1:50 (select), Compose → the §SHEET line names the paper and 1:50; every view row is listed.
  *   E3 PLACE    — a typed view row (x + 25) → "Apply view rows" → the §SHEET_VIEW line of that view says by=user at the typed x.
  *   E4 PARITY   — the downloaded sheet DXF == SheetCompose.toDxf of the same views / scales / rows in node, byte for byte.
+ *   E6 FDN-CUT  — (SPEC_SHEETS §11.5) the foundation plan's YELLOW cut height switched by typing in the panel (1.2 -> by=user, falsified 6/7), and back.
  * usage: NODE_PATH=~/bim-compiler/node_modules flock /tmp/claude-1000/browser.lock node modeller/tests/witness_e2e_sheet.js
  */
 'use strict';
@@ -54,4 +55,14 @@ runE2E('W-E2E-SHEET', async (t) => {
   const sh = SC.compose(views, { paper: pp, rows: rowsAll, project: pgOut ? pgOut.project : null }), want = sh.ok ? SC.toDxf(sh) : null;
   if (process.env.E4_DUMP) { fs.writeFileSync(process.env.E4_DUMP + '.page', txt || ''); fs.writeFileSync(process.env.E4_DUMP + '.node', want || ''); }
   t.assert('E4 PARITY (downloaded sheet DXF == node compose, byte for byte)', !!txt && txt === want, `page=${txt ? txt.length : 'none'} node=${want ? want.length : 'none'} paper=${sh.paper}`);
+  // E6 FDN-CUT (SPEC_SHEETS §11.5): the foundation plan's YELLOW cut height switched from the panel by typing, and back
+  const fdnState = async () => t.pg.evaluate(() => { const e = document.querySelector('#dxfexp-fdncut'), B = window.__dxfexpLastB, m = B && B.marked ? Object.keys(B.marked).filter(n => /_FLOOR_T_FDN_std\.dxf$/.test(n)).map(n => B.marked[n])[0] : null;
+    return { has: !!e, value: e ? e.value : null, yellow: e ? /250, 204, 21|facc15/i.test(e.getAttribute('style') || '') : null, dflt: m ? /@DEFAULT=plan\.foundation_cut/.test(m) : null }; });
+  const f0 = await fdnState(), typeCut = async v => { const n = t.slog.length; await t.pg.evaluate((x) => { const e = document.querySelector('#dxfexp-fdncut'); if (!e) return; e.value = x; e.dispatchEvent(new Event('change', { bubbles: true })); }, v); await t.sleep(2500); return t.slog.slice(n); };
+  const l1 = f0.has ? await typeCut('1.2') : [], f1 = await fdnState(), l2 = f0.has ? await typeCut('') : [], f2 = await fdnState();
+  const fp = (ls, re) => ls.filter(l => re.test(l)).pop() || '';
+  const u = fp(l1, /^§FDN_PLAN storey/), uf = fp(l1, /^§FDN_PLAN_FALSIFIED/), m = fp(l2, /^§FDN_PLAN storey/);
+  t.assert('E6 FDN-CUT (the foundation plan cut: 0.562 yellow by method; typed 1.2 -> by=user cut_z=-0.050 walls_cut=6/7, falsified, no @DEFAULT; emptied -> by=method cut_z=-0.688, @DEFAULT back)',
+    f0.has && f0.value === '0.562' && f0.yellow && f0.dflt === true && /cut_z=-0\.050 by=user walls_cut=6\/7/.test(u) && /walls_cut=6\/7/.test(uf) && f1.dflt === false && !f1.yellow && /cut_z=-0\.688 by=method/.test(m) && f2.dflt === true && f2.yellow,
+    `before=${JSON.stringify(f0)} typed: ${u.slice(0, 90)} | ${uf.slice(0, 70)} after=${JSON.stringify(f1)} emptied: ${m.slice(0, 90)} after=${JSON.stringify(f2)}`);
 });

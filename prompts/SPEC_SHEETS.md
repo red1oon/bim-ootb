@@ -1110,3 +1110,27 @@ W-E2E-SHEET, W-E2E-SHEET-REGEN.
 - Found while building: treating a view's whole box (with its 5 mm PAD) as the marks' obstacle left W-ROUNDTRIP-CLOSED's three 1:50 round-trip plans
   with no A0 layout (`§SHEET_FIT none`); the rule is the view's drawing (box less PAD), §11.3 rule 5.
 - Kept: W-ROUNDTRIP-CLOSED `judged=18 fails=2` = main; browser W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. std2d untouched (W-STD2D-SET not concerned).
+
+### §11.5 SPEC — a UI switch for the foundation plan's cut (the §10.12 YELLOW default)
+**What exists:** `writeStdSet(q, prefix, { fdnCutAbove: m })` switches the foundation plan's cut height (`by=user`, no `@DEFAULT=plan.foundation_cut`);
+without it the writer's STATED METHOD chooses it (`by=method`, YELLOW, Duplex 0.562 m above T/FDN). The 2D export panel (`dxf_export_ui.js`) has no way
+to pass it (measured: `make()` builds `wo` from scaleBar / sectionAt / extent / depth / rooms / north / slabEdge only).
+**Rule:** ONE control in the 2D export panel, shown only when the set has a foundation plan (a `§FDN_PLAN` line): "Foundation plan cut [m] above its
+level", its value = the cut the writer used (`cut_z - elev` of that line), yellow while `by=method`. A typed value > 0 redraws the set with
+`fdnCutAbove` (the panel's set AND every scale the SHEET section writes); an emptied field goes back to the method. A `§FDN_PLAN_FALSIFIED` line
+(a foundation wall not cut at that height) is shown beside it in amber, with its `walls_cut=n/m`. The value lives with the export run (B), not in the
+model. Log `§FDN_CUT_UI by=user|method above=<m>` on each change.
+**Witness (W-E2E-SHEET arm `E6 FDN-CUT`, real typing in the panel; issue: the YELLOW default cannot be switched from the UI, or the switch does not
+reach the drawing):** Duplex: the control shows 0.562 (yellow, by=method). Type 1.2 → `§FDN_PLAN … cut_z=-0.050 by=user walls_cut=6/7` +
+`§FDN_PLAN_FALSIFIED … walls_cut=6/7` (the numbers §10.12 measured with the API) and the marked FLOOR_T_FDN sheet carries no
+`@DEFAULT=plan.foundation_cut`; empty it → `by=method cut_z=-0.688` and the marking is back. Main: RED (no control). Regressions: W-E2E-SHEET E1-E5,
+W-E2E-DXF-EXPORT, W-SHEET-GRADE.
+
+### §11.5a RESULT (2026-12-14)
+- Built (`dxf_export_ui.js`): `fdnOf(B)` reads the writer's own `§FDN_PLAN` / `§FDN_PLAN_FALSIFIED` lines; the panel shows ONE input "Foundation plan cut … m
+  above its level" (yellow while `by=method`), only when the set has a foundation plan; a change sets `B.fdnCut` and redraws the set (`make(…, { fdnCutAbove })`,
+  the markings re-derived) and every scale the SHEET section writes; empty = the method again. `§FDN_CUT_UI by= above=` + the writer's lines on the console.
+- W-E2E-SHEET **E6 FDN-CUT main FAIL (no control) → PASS**: shows 0.562 yellow, `@DEFAULT=plan.foundation_cut` on FLOOR_T_FDN; typed 1.2 → `§FDN_PLAN storey='T/FDN'
+  elev=-1.2500 cut_z=-0.050 by=user walls_cut=6/7` + `§FDN_PLAN_FALSIFIED … walls_cut=6/7` (= §10.12's API numbers), no @DEFAULT, not yellow; emptied →
+  `cut_z=-0.688 by=method walls_cut=7/7`, @DEFAULT back, yellow. Kept: W-E2E-SHEET E1-E4 PASS, W-E2E-DXF-EXPORT 14/0 (std2d untouched: W-SHEET-GRADE,
+  W-STD2D-SET not concerned).
