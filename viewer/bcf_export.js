@@ -1,58 +1,18 @@
-// bcf_export.js — real BCF 2.1 EXPORT (its import is viewer/bcf_import.js + common/bcf_read.js, prompts/BCF_IMPORT.md) (bcf.version + {topicGuid}/markup.bcf + viewpoint.bcfv +
-// snapshot.png per topic), openable by Navisworks/Solibri/BIMcollab. One BCF Topic per saved Issue
-// (A._getAllIssues(), viewer/issues.js) — clashes AND freeform notes both export, not just clashes.
-//
-// EXTRACTED, not invented: the zip-writer (STORE method, CRC32) and XML templates are ported verbatim
-// from modeller/bcf_export.js's exportBcf (same repo, already-shipped BCF 2.1 writer — Q3/W-E2E-BCF).
-// The per-clash domain mapping (status→BCF-status, severity→BCF-priority, description/title shape) is
-// ported from ~/IfcOpenShell/src/bonsai/bonsai/bim/module/federation/bcf/bcf_generator.py's
-// BCFGenerator (the real "old IfcOpenShell/Federation python" BCF exporter, user-cited 2026-07-06),
-// re-sourced from the Viewer's OWN real fields instead of that module's SQLite clash_status schema:
-//   status   ← A._clashStatuses[A._clashPairKey(guid_a,guid_b)] (viewer/measure.js's real lifecycle:
-//              '' / 'Reviewed' / 'Resolved' / 'Accepted' — not the Python's NEW/ACTIVE/REVIEWED/RESOLVED)
-//   priority ← the issue's own stored `severity` label ('Hard clash'/'Soft clash'/'Clearance violation',
-//              viewer/clash_rules.json) — not the Python's discipline-pair guess, since the Viewer
-//              already computes a precise overlap-based severity per clash.
-//   viewpoint← the issue's own REAL captured camera_pos/camera_target (viewer/clash_snag.js already
-//              stores these per issue) — falls back to the Python's isometric-from-bbox-center math
-//              (viewpoint_manager.generate_clash_viewpoint) only when a stored camera is missing.
-//   snapshot ← the issue's own REAL stored PNG blob (issues.js `jpeg_blob` field — actually PNG bytes
-//              despite the name, confirmed via its `canvas.toBlob(..., 'image/png')` call) — never
-//              synthesized; topics with no stored snapshot simply omit <Snapshot> (BCF-valid, optional).
+// bcf_export.js — the Viewer's BCF 2.1 EXPORT GLUE (its import is viewer/bcf_import.js + common/bcf_read.js, prompts/BCF_IMPORT.md): which issues, which camera, which selection.
+// The bytes are written by the ONE writer common/bcf_write.js (window.BcfWrite, prompts/SPEC_COORDINATION.md §C1 — Witness: W-BCF-ROUNDTRIP); this file carries no zip / CRC / XML code.
+// One BCF Topic per saved Issue (A._getAllIssues(), viewer/issues.js) — clashes AND freeform notes both export, not just clashes.
+// An IMPORTED topic (kind:'bcf', viewer/bcf_import.js) goes back AS READ (its folder verbatim: same Topic Guid, title, author, dates, every comment and viewpoint); only a status the
+// user changed here is written into it (TopicStatus + ModifiedDate/ModifiedAuthor), so the consultant's tool sees its own topic come back, not a new one.
+// The per-clash domain mapping (status→BCF-status, severity→BCF-priority, description/title shape) is ported from ~/IfcOpenShell/src/bonsai/bonsai/bim/module/federation/bcf/bcf_generator.py's
+// BCFGenerator, re-sourced from the Viewer's OWN real fields:
+//   status   ← A._clashStatuses[A._clashPairKey(guid_a,guid_b)] (viewer/measure.js's lifecycle: '' / 'Reviewed' / 'Resolved' / 'Accepted')
+//   priority ← the issue's own stored `severity` label ('Hard clash'/'Soft clash'/'Clearance violation', viewer/clash_rules.json)
+//   viewpoint← the issue's own captured camera_pos/camera_target (clash_snag.js), converted to the MODEL frame (A.three2ifc); the isometric-from-bbox fallback
+//              (viewpoint_manager.generate_clash_viewpoint) only when no camera was stored
+//   snapshot ← the issue's own stored PNG blob (issues.js `jpeg_blob`, PNG bytes despite the name); none → no <Snapshot> (BCF-valid, optional)
+//   GUIDs    ← <Selection> of the viewpoint (markup.xsd: ReferenceLink is a URL, so element GUIDs are not written there)
 function setupBcfExport(A) {
-
-  // ── CRC32 + minimal STORE-method zip — verbatim port of modeller/bcf_export.js (no zip lib is
-  // exposed anywhere in this codebase; ExcelJS/SheetJS bundle theirs privately). ──────────────────
-  var CRC_T = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
-  function crc32(u8) { var c = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
-  function zipStore(files) {                 // files: [{name:String, bytes:Uint8Array}] → Uint8Array
-    var enc = new TextEncoder(), parts = [], cd = [], off = 0;
-    files.forEach(function (f) {
-      var nb = enc.encode(f.name), b = f.bytes, crc = crc32(b);
-      var lh = new DataView(new ArrayBuffer(30));
-      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true);
-      lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true);
-      lh.setUint32(14, crc, true); lh.setUint32(18, b.length, true); lh.setUint32(22, b.length, true);
-      lh.setUint16(26, nb.length, true);
-      parts.push(new Uint8Array(lh.buffer), nb, b);
-      var ch = new DataView(new ArrayBuffer(46));
-      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
-      ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true);
-      ch.setUint32(16, crc, true); ch.setUint32(20, b.length, true); ch.setUint32(24, b.length, true);
-      ch.setUint16(28, nb.length, true); ch.setUint32(42, off, true);
-      cd.push(new Uint8Array(ch.buffer), nb);
-      off += 30 + nb.length + b.length;
-    });
-    var cdLen = cd.reduce(function (s, a) { return s + a.length; }, 0);
-    var eo = new DataView(new ArrayBuffer(22));
-    eo.setUint32(0, 0x06054b50, true); eo.setUint16(8, files.length, true); eo.setUint16(10, files.length, true);
-    eo.setUint32(12, cdLen, true); eo.setUint32(16, off, true);
-    var out = new Uint8Array(off + cdLen + 22), p = 0;
-    parts.concat(cd, [new Uint8Array(eo.buffer)]).forEach(function (a) { out.set(a, p); p += a.length; });
-    return out;
-  }
-  function xmlEsc(s) { return String(s == null ? '' : s).replace(/[<>&"']/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]; }); }
-  function n6(v) { return (+v).toFixed(6); }
+  function W() { var w = (typeof self !== 'undefined' && self.BcfWrite) || (typeof BcfWrite !== 'undefined' ? BcfWrite : null); if (!w) throw new Error('the BCF writer (common/bcf_write.js) is not loaded'); return w; }   // eslint-disable-line no-undef
   function _uuid() {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
     var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
@@ -86,41 +46,6 @@ function setupBcfExport(A) {
     var d = [center[0] - pos[0], center[1] - pos[1], center[2] - pos[2]];
     var dl = Math.hypot(d[0], d[1], d[2]) || 1;
     return { pos: pos, dir: [d[0] / dl, d[1] / dl, d[2] / dl], up: [0, 0, 1] };
-  }
-
-  // ── pure builder: one topic's markup.bcf + viewpoint.bcfv XML, given already-resolved fields. ────
-  function _buildTopicXml(t) {
-    var markup = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
-      '<Markup xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n' +
-      '  <Header>\n    <File>\n      <Filename>' + xmlEsc(t.filename) + '</Filename>\n      <Date>' + xmlEsc(t.dateIso) + '</Date>\n    </File>\n  </Header>\n' +
-      '  <Topic Guid="' + xmlEsc(t.topicGuid) + '" TopicType="' + xmlEsc(t.topicType) + '" TopicStatus="' + xmlEsc(t.bcfStatus) + '">\n' +
-      '    <ReferenceLinks>\n' + t.refGuids.map(function (g) { return '      <ReferenceLink>' + xmlEsc(g) + '</ReferenceLink>'; }).join('\n') + '\n    </ReferenceLinks>\n' +
-      '    <Title>' + xmlEsc(t.title) + '</Title>\n' +
-      '    <Priority>' + xmlEsc(t.priority) + '</Priority>\n' +
-      '    <CreationDate>' + xmlEsc(t.dateIso) + '</CreationDate>\n' +
-      '    <CreationAuthor>' + xmlEsc(t.author) + '</CreationAuthor>\n' +
-      '    <Description>' + xmlEsc(t.description) + '</Description>\n' +
-      '    <Labels>\n' + t.labels.map(function (l) { return '      <Label>' + xmlEsc(l) + '</Label>'; }).join('\n') + '\n    </Labels>\n' +
-      '  </Topic>\n' +
-      (t.comment ? '  <Comment Guid="' + xmlEsc(_uuid()) + '">\n    <Date>' + xmlEsc(t.dateIso) + '</Date>\n    <Author>' + xmlEsc(t.author) + '</Author>\n    <Comment>' + xmlEsc(t.comment) + '</Comment>\n  </Comment>\n' : '') +
-      '  <Viewpoints Guid="' + xmlEsc(t.vpGuid) + '">\n' +
-      '    <Viewpoint>viewpoint.bcfv</Viewpoint>\n' + (t.hasSnapshot ? '    <Snapshot>snapshot.png</Snapshot>\n' : '') + '  </Viewpoints>\n' +
-      '</Markup>\n';
-    var cam = t.camera;
-    var vp = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
-      '<VisualizationInfo Guid="' + xmlEsc(t.vpGuid) + '" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n' +
-      '  <Components>\n' +
-      '    <Selection>\n' + t.refGuids.map(function (g) { return '      <Component IfcGuid="' + xmlEsc(g) + '" />'; }).join('\n') + '\n    </Selection>\n' +
-      '    <Visibility DefaultVisibility="true" />\n' +
-      '  </Components>\n' +
-      '  <PerspectiveCamera>\n' +
-      '    <CameraViewPoint><X>' + n6(cam.pos[0]) + '</X><Y>' + n6(cam.pos[1]) + '</Y><Z>' + n6(cam.pos[2]) + '</Z></CameraViewPoint>\n' +
-      '    <CameraDirection><X>' + n6(cam.dir[0]) + '</X><Y>' + n6(cam.dir[1]) + '</Y><Z>' + n6(cam.dir[2]) + '</Z></CameraDirection>\n' +
-      '    <CameraUpVector><X>' + n6(cam.up[0]) + '</X><Y>' + n6(cam.up[1]) + '</Y><Z>' + n6(cam.up[2]) + '</Z></CameraUpVector>\n' +
-      '    <FieldOfView>' + n6(cam.fov || 60) + '</FieldOfView>\n' +
-      '  </PerspectiveCamera>\n' +
-      '</VisualizationInfo>\n';
-    return { markup: markup, vp: vp };
   }
 
   // ── one Issue record (viewer/issues.js schema) → one resolved topic-fields object. ────────────────
@@ -176,45 +101,46 @@ function setupBcfExport(A) {
       camera = { pos: iso.pos, dir: iso.dir, up: iso.up, fov: 60 };
     }
 
-    return {
-      topicGuid: _uuid(), vpGuid: _uuid(),
-      topicType: isClash ? 'Clash' : 'Comment',
-      bcfStatus: _statusToBcf(status),
-      priority: isClash ? _priorityFromSeverity(issue.severity) : 'Normal',
-      title: title, description: description, labels: labels,
-      comment: issue.notes && isClash ? issue.notes : null,
-      refGuids: refGuids, camera: camera,
-      dateIso: dateIso, author: 'BIM OOTB Viewer', filename: (A.activeBuilding || 'model') + '.ifc',
-      hasSnapshot: !!(issue.jpeg_blob && issue.jpeg_blob.size)
+    var topicGuid = _uuid(), vpGuid = _uuid(), author = A._bcfAuthor ? A._bcfAuthor() : 'BIM OOTB Viewer';   // A._bcfAuthor: the team identity when one is known (SPEC_COORDINATION §C4), else the app
+    return {   // the bcf_read.js Topic shape (common/bcf_write.js writes it)
+      guid: topicGuid, folder: topicGuid, type: isClash ? 'Clash' : 'Comment', status: _statusToBcf(status),
+      priority: isClash ? _priorityFromSeverity(issue.severity) : 'Normal', index: null,
+      title: title, description: description, labels: labels, date: dateIso, author: author,
+      modifiedDate: null, modifiedAuthor: null, dueDate: null, assignedTo: null, stage: null, referenceLinks: [],
+      header: { filename: (A.activeBuilding || 'model') + '.ifc', date: dateIso, ifcProject: null },
+      comments: issue.notes && isClash ? [{ guid: _uuid(), date: dateIso, author: author, text: issue.notes, viewpointGuid: null, modifiedDate: null, modifiedAuthor: null }] : [],
+      viewpoints: [{ guid: vpGuid, file: 'viewpoint.bcfv', snapshotName: issue.jpeg_blob && issue.jpeg_blob.size ? 'snapshot.png' : null, index: null,
+        camera: { kind: 'perspective', pos: camera.pos, dir: camera.dir, up: camera.up, fov: camera.fov }, selection: refGuids, visibility: { defaultVisible: true, exceptions: [] }, coloring: [], clipping: [] }],
+      primary: 0
     };
   }
 
-  // ── browser side: collect real Issues → build multi-topic .bcfzip → download. ────────────────────
+  // an IMPORTED row (kind:'bcf') -> its topic as read + the one edit the Viewer can make (the status: viewer/issues.js 'open' | 'fixed')
+  function _importedToTopic(issue) {
+    var b = issue.bcf, t = {}; Object.keys(b).forEach(function (k) { t[k] = b[k]; });
+    var wasDone = /^(closed|resolved)$/i.test(String(b.status || '')), isDone = issue.status === 'fixed';
+    if (wasDone !== isDone) t.edit = { status: isDone ? 'Resolved' : 'Open', modifiedDate: issue.status_changed_at || new Date().toISOString(), modifiedAuthor: A._bcfAuthor ? A._bcfAuthor() : 'BIM OOTB Viewer' };
+    return t;
+  }
+
+  // ── browser side: collect real Issues → topics → common/bcf_write.js → download. ────────────────────
   A.exportBcf = async function (opts) {
     opts = opts || {};
     var allIssues = await A._getAllIssues();
     var issues = opts.ids ? allIssues.filter(function (i) { return opts.ids.indexOf(i.id) !== -1; }) : allIssues;
     if (!issues.length) { console.log('§BCF export skipped — no saved issues'); if (A.status) A.status.textContent = 'No issues to export as BCF'; return null; }
-
-    var enc = new TextEncoder();
-    var files = [{
-      name: 'bcf.version',
-      bytes: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Version VersionId="2.1" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n  <DetailedVersion>2.1</DetailedVersion>\n</Version>\n')
-    }];
-    var withSnapshot = 0;
+    var topics = issues.map(function (i) { return i.kind === 'bcf' && i.bcf && i.bcf.raw ? _importedToTopic(i) : _issueToTopic(i); });
+    if (topics.some(function (t) { return t.edit; }) && !(typeof self !== 'undefined' && self.InvoiceXml) && A.lazy) await A.lazy('bcfimport');   // an edited imported topic is re-read by the ONE XML reader
+    var xmlTree = typeof self !== 'undefined' && self.InvoiceXml ? self.InvoiceXml.xmlTree : opts.xmlTree;
+    var entries = [], withSnapshot = 0, verbatim = 0, edited = 0;
     for (var i = 0; i < issues.length; i++) {
-      var t = _issueToTopic(issues[i]);
-      var xml = _buildTopicXml(t);
-      files.push({ name: t.topicGuid + '/markup.bcf', bytes: enc.encode(xml.markup) });
-      files.push({ name: t.topicGuid + '/viewpoint.bcfv', bytes: enc.encode(xml.vp) });
-      if (t.hasSnapshot) {
-        var buf = await issues[i].jpeg_blob.arrayBuffer();
-        files.push({ name: t.topicGuid + '/snapshot.png', bytes: new Uint8Array(buf) });
-        withSnapshot++;
-      }
+      var t = topics[i];
+      if (!t.raw && t.viewpoints[0].snapshotName) { t.viewpoints[0].snapshotBytes = new Uint8Array(await issues[i].jpeg_blob.arrayBuffer()); withSnapshot++; }
+      if (t.raw) { if (t.edit) edited++; else verbatim++; }
+      entries = entries.concat(W().topicEntries(t, { xmlTree: xmlTree }));
     }
-    var bytes = zipStore(files);
-    console.log('§BCF export topics=' + issues.length + ' withSnapshot=' + withSnapshot + ' zipB=' + bytes.length);
+    var bytes = W().build(entries);
+    console.log('§BCF export topics=' + issues.length + ' withSnapshot=' + withSnapshot + ' imported_verbatim=' + verbatim + ' imported_edited=' + edited + ' zipB=' + bytes.length);
 
     if (opts.download !== false) {
       var blob = new Blob([bytes], { type: 'application/octet-stream' });
@@ -227,6 +153,6 @@ function setupBcfExport(A) {
   };
 
   // Exposed for node witnesses (pure builders only — no DOM/IDB dependency).
-  A._bcf = { zipStore: zipStore, crc32: crc32, xmlEsc: xmlEsc, _statusToBcf: _statusToBcf, _priorityFromSeverity: _priorityFromSeverity, _issueToTopic: _issueToTopic, _buildTopicXml: _buildTopicXml };
+  A._bcf = { zipStore: function (f) { return W().zipStore(f); }, _statusToBcf: _statusToBcf, _priorityFromSeverity: _priorityFromSeverity, _issueToTopic: _issueToTopic, _importedToTopic: _importedToTopic };
   console.log('§BCF_EXPORT_MODULE loaded');
 }

@@ -87,7 +87,8 @@ function judgeRT(parsed, expected) {   // -> {ok, eq, n, lines}; topics matched 
   if (walls.length < 2 || !door) { incon('ALL', 'Duplex has no 2 walls + 1 door with transforms'); return finish(); }
 
   // ───────────────────────────── RT: our own writers -> the reader ─────────────────────────────
-  const ctx = { console: { log: (m) => out('  [export] ' + m), warn: () => {} }, TextEncoder, crypto: crypto.webcrypto, Blob, Uint8Array, Uint32Array, DataView, ArrayBuffer, Math, JSON, Date, Array, String, Object };
+  const ctx = { console: { log: (m) => out('  [export] ' + m), warn: () => {} }, TextEncoder, crypto: crypto.webcrypto, Blob, Uint8Array, Uint32Array, DataView, ArrayBuffer, Math, JSON, Date, Array, String, Object,
+    BcfWrite: require(path.join(ROOT, 'common', 'bcf_write.js')) };   // the ONE writer (SPEC_COORDINATION §C1): the page loads it beside bcf_export.js
   vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'viewer', 'bcf_export.js'), 'utf8'), ctx);
   const ISS = [
     { id: 1, type: 'clash', element_guid: walls[0][0], element_b_guid: walls[1][0], element_name: 'Wall <A> & "1"', element_b_name: walls[1][1], element_class: 'IfcWallStandardCase', element_b_class: 'IfcWallStandardCase',
@@ -114,7 +115,7 @@ function judgeRT(parsed, expected) {   // -> {ok, eq, n, lines}; topics matched 
   const vTopics = vParsed.topics.slice().sort((a, b) => (a.date < b.date ? -1 : 1));   // the 3 issues have distinct dates: match topic <- issue by date order
   const vExp = ISS.map((iss, i) => {
     const t = ctx.setupBcfExport && A._bcf._issueToTopic(iss), clash = iss.type === 'clash';
-    return { label: 'viewer#' + iss.id, guid: vTopics[i] && vTopics[i].guid, title: t.title, status: t.bcfStatus, author: 'BIM OOTB Viewer', date: iss.timestamp,
+    return { label: 'viewer#' + iss.id, guid: vTopics[i] && vTopics[i].guid, title: t.title, status: t.status, author: 'BIM OOTB Viewer', date: iss.timestamp,
       comments: clash && iss.notes ? [{ text: iss.notes, author: 'BIM OOTB Viewer', date: iss.timestamp }] : [], cam: camOf(iss), guids: clash ? [iss.element_guid, iss.element_b_guid] : [iss.element_guid] };
   });
   S('RT viewer export bytes=' + vx.bytes.length + ' topics=' + vParsed.topics.length + ' version=' + vParsed.version + ' problems=' + vParsed.problems.length + ' statuses=' + vExp.map(e => e.status).join(','));
@@ -137,7 +138,7 @@ function judgeRT(parsed, expected) {   // -> {ok, eq, n, lines}; topics matched 
   const r1 = rezip(vEntries, (n, d) => n === withComment.folder + '/markup.bcf' ? enc.encode(dec.decode(d).replace(/ {2}<Comment Guid="[^"]+">[\s\S]*?\n {2}<\/Comment>\n/, '')) : null);
   const r1j = judgeRT(BR.read(await AA.zipParse(r1), { xmlTree: XML.xmlTree }), vExp);
   chk('R1 RED one <Comment> dropped -> RT turns red (' + r1j.eq + ' of ' + r1j.n + ', bad: ' + r1j.lines.filter(l => l.bad.length).map(l => l.id + ':' + l.bad.map(b => b.split('(')[0]).join('+')).join(' ') + ')', !r1j.ok && r1j.lines.some(l => l.bad.some(b => /^comments/.test(b))));
-  const r2 = rezip(vEntries, (n, d) => n === vParsed.topics[0].folder + '/viewpoint.bcfv' ? enc.encode(dec.decode(d).replace(/<CameraViewPoint><X>([-\d.]+)<\/X>/, (m, x) => '<CameraViewPoint><X>' + (Number(x) + 0.002).toFixed(6) + '</X>')) : null);
+  const r2 = rezip(vEntries, (n, d) => n === vParsed.topics[0].folder + '/viewpoint.bcfv' ? enc.encode(dec.decode(d).replace(/(<CameraViewPoint>\s*<X>)([-\d.eE+]+)(<\/X>)/, (m, a, x, b) => a + (Number(x) + 0.002) + b)) : null);
   const r2j = judgeRT(BR.read(await AA.zipParse(r2), { xmlTree: XML.xmlTree }), vExp);
   chk('R2 RED CameraViewPoint X moved 2 mm -> RT turns red (' + r2j.eq + ' of ' + r2j.n + ', bad: ' + r2j.lines.filter(l => l.bad.length).map(l => l.id + ':' + l.bad.join('+')).join(' ') + ')', !r2j.ok && r2j.lines.some(l => l.bad.some(b => /^camera/.test(b))));
 

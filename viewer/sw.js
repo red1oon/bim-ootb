@@ -1160,6 +1160,7 @@ const PRECACHE_ASSETS = [
   '../erp/ad_attachment.js',
   '../pdf/invoice_xml.js',
   '../common/bcf_read.js',
+  '../common/bcf_write.js',
   'bcf_import.js',
   'cpe_walk.js',
   'cpe_xr.js',
