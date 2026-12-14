@@ -23,6 +23,7 @@
 //   D2 CHAINS      (§6) a running dimension string does not add up to its span, or a face-run string does not reach the overall
 //   R1 MOVE        (§7) one interior wall moved +0.5 m in the model: on the re-composed sheet (same rows) its entities move exactly 500 / scale mm and NOTHING else changes (DXF entity by entity, PDF segment multiset)
 //   O1 DIM-TEXT    (§11.1) a printed dimension value overlaps another one (font boxes; every std2d view at 1:50 / 1:100 / 1:200, and the composed sheet)
+//   N1 NOTE-FIT    (§11.2) a general note widens its view (its printed box leaves the view's drawing), or a plan box is wider than its drawing
 //   C1 CENTRING    (§11.3) an ISO 5457 §4.3 centring mark is missing / off its axis / not 0.7 mm / under a view (every paper A4 … A0)
 //   C2 GRID-REF    (§11.3) the ISO 5457 §4.4 grid reference system is missing or wrong (Table 2 fields, 50 mm from the axes, labels, 0.35 mm)
 //   P6 ERP         (§5) the one PDF writer or the ERP report engine changed (common/pdfwriter, erp/overlay/ninja differ from origin/main)
@@ -161,6 +162,7 @@ const tryReq = p => { try { return require(p); } catch (e) { return null; } };
   await pdfArms({ sheet, dxf, tmp, V, SC, grid, axesOf, spac, s3 });
   await require('./witness_sheet_grade_lib.js').moveArm({ sdb, SQL, S, SC, sheet, prefix, PLAN, project, say, ok, na, M, ROOT });
   require('./witness_sheet_grade_lib.js').dimTextArm({ q, S, sheet, prefix, say, ok, na, ROOT });
+  require('./witness_sheet_grade_lib.js').noteFitArm({ sheet, SC, say, ok, na, ROOT });
   require('./witness_sheet_grade_lib.js').gridArm({ SC, sheet, front200: at(200).files[`${prefix}_FRONT_std.dxf`], say, ok, na, ROOT });
   finish();
 })().catch(e => { console.error('FATAL', e); fails++; say('§FATAL ' + (e && e.stack || e)); finish(); });
