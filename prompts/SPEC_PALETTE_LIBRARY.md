@@ -101,6 +101,20 @@ held only for the harvest, then `addModelTypes()` reads it. Two product-file rea
 it is absent) → 1 entry `origin:'imported'`, mesh vertex count = the file's occurrence mesh, opening YELLOW frame-box; placed into a drawn wall →
 TYPE + INSERT + CUT + LINK; the open model unchanged; nothing sent out (outside requests 0).
 
+### §3a L2 MEASURED 2026-12-14 — public sample files for "Add types from a file…" (not built yet; read before the build)
+IfcOpenShell (the dev venv, `pyenv.js`) on three public files (licences read from each repository's LICENSE):
+| file | licence | what it states |
+|---|---|---|
+| buildingSMART Sample-Test-Files `IFC 4.0.2.1/Simple-Scene/Building-Architecture.ifc` (142 KB) | CC BY 4.0 (repo LICENSE) | IfcWallType 4, IfcSlabType 3, IfcRoofType 1, each with 1 occurrence; NO material layer set on any type; no door / window |
+| buildingSMART Sample-Test-Files `IFC 4.0.2.1/ISO Spec - ReferenceView_V1.2/wall-with-opening-and-window.ifc` (12 KB) | CC BY 4.0 | IfcWindowType 1 with 1 occurrence filling an authored IfcOpeningElement (so: an AUTHORED opening, not the frame-box case) |
+| IfcOpenShell `src/bonsai/bonsai/bim/data/libraries/IFC4 Demo Library.ifc` (85 KB, tag v0.9.0) | LGPL-3.0 (repo) | IfcDoorType 1 + IfcWindowType 1 with geometry on the TYPE (RepresentationMaps) and NO occurrence; wall / slab / covering types with layer sets, no occurrence |
+**Consequences for the build:** (1) the extractor takes meshes from OCCURRENCES (`element_instances.geometry_hash`): a type-only library file
+(Bonsai's) yields no door mesh — either the extractor learns RepresentationMaps or such an entry is refused `entry-no-real-mesh` (said, never a
+box); (2) `componentEntries` reads the OPENED scene (fids, `itemdrag.sourceRecordAt`, registered meshes): an imported file needs a DB-only twin
+(mesh from `component_geometries`, the opening as the frame box of that mesh, YELLOW, `opening.method:'frame-box'`) and a placement record the
+planner (`itemdrag.planInsertWithOpeningFrom`) accepts; (3) a file's licence is rarely stated inside it (none of the three does): the entry's
+licence field stays empty and the panel says "the terms you accepted where you downloaded it" — never filled in by us.
+
 ## §4 L3 — online when needed (optional, link-out first)
 
 **L3a Link-out (no account handling by us):** Palette ▸ "Find on…" opens the provider's own search page in a new tab with the user's query (kind +

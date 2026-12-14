@@ -543,13 +543,16 @@
       // a typed wall's row states no thickness, and an Edit type / GEOM_PARAM changes it — the raw row would give NaN face lines
       const ops = O._geomOps(); try { await B._needLibs(ops); } catch (e) { return this._refuse('pick-walls-not-closed', 'the wall types could not be read (' + e.message + ')'); }
       const DP = window.DesignerParam;
-      const walls = ops.filter(o => o.op_type === 'GEOM_WALL').map(o => ({ id: o.id, P: DP ? DP.resolve(o, ops).parameters : o.parameters, xf: null }));
+      // §2b (SPEC_LEVELS_JOINS.md §2b — Witness: W-PICK-JOINED): each wall's footprint WITH its derived join (Bonsai.wallJoins, the fold's own), so an L
+      // of separate gestures closes as the screen shows it
+      const WJ = B.wallJoins ? B.wallJoins(ops) : null;
+      const walls = ops.filter(o => o.op_type === 'GEOM_WALL').map(o => { let P = DP ? DP.resolve(o, ops).parameters : o.parameters; const jc = WJ && WJ.byId[String(o.id)]; if (jc) P = Object.assign({}, P, { _jc: jc }); return { id: o.id, P, xf: null }; });
       if (fid == null || !walls.some(w => String(w.id) === String(fid))) return this._refuse('pick-walls-not-closed', 'no drawn wall under the click' + (fid != null ? ' (#' + fid + ' is not a drawn wall)' : ''));
       try { const q = await B.queryFeatures(walls.map(w => w.id), { xf: true }); walls.forEach(w => { w.xf = (q.xf || {})[String(w.id)] || null; }); }
       catch (e) { return this._refuse('pick-walls-not-closed', 'the walls\' placements could not be read (' + e.message + ')'); }
       const r = this.RG.wallChainRing(walls, fid, side, this.WG);
       if (!r.ok) return this._refuse(r.reason, r.why);
-      console.log(this.TAG + ' pick walls=' + r.ids.join(',') + ' side=' + side + ' corners=' + r.ring.length + ' area=' + this.RG.area(r.ring).toFixed(6));
+      console.log(this.TAG + ' pick walls=' + r.ids.join(',') + ' side=' + side + ' corners=' + r.ring.length + ' area=' + this.RG.area(r.ring).toFixed(6) + (r.how ? ' joins stored=' + r.how.stored + ' derived=' + r.how.derived + ' reversed=' + r.how.reversed : ''));
       // §ROOM (§9b): a room's height, when none is typed, is read from the walls it is picked from (the lowest of them): evidence, never a guess
       const hs = r.ids.map(id => { const w = walls.find(x => String(x.id) === String(id)); return w && w.P ? +w.P.height : NaN; }).filter(h => h > 0);
       return this._boundary(r.ring, 'pick', { walls: r.ids, side }, hs.length === r.ids.length ? Math.min.apply(null, hs) : null);

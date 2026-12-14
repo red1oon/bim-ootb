@@ -62,7 +62,7 @@
         s.onload = () => { console.log(TAG + ' §WALL ' + f.replace(/\?.*$/, '') + ' loaded on first use'); res(); };
         s.onerror = () => { console.warn(TAG + ' LOAD_FAIL ' + f.replace(/\?.*$/, '')); rej(new Error('load failed ' + f.replace(/\?.*$/, ''))); }; document.head.appendChild(s); });
       // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS): level_geom.js (what the level rows mean over a log) comes in the same promise
-      this._wgP = Promise.all([one('wall_geom.js?v=40824617', 'WallGeom'), one('roof_geom.js?v=94f94879', 'RoofGeom'), one('level_geom.js?v=47aa4ec8', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
+      this._wgP = Promise.all([one('wall_geom.js?v=7ce5fbf0', 'WallGeom'), one('roof_geom.js?v=49acf724', 'RoofGeom'), one('level_geom.js?v=47aa4ec8', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
       return this._wgP;
     },
     _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
@@ -149,8 +149,9 @@
         if (o.op_type === 'GEOM_MOVE') { const w = walls.get(String(P.parent)); if (w) w.moves.push({ at: i, dx: +P.dx || 0, dy: +P.dy || 0, dz: +P.dz || 0 }); }
         else if (o.op_type === 'GEOM_MIRROR') { const M = this._mirrorOf(P); if (M) (P.members || []).forEach(f => { const w = walls.get(String(f)); if (w) w.moves.push({ at: i, mirror: M }); }); }   // §3b.1 MIRROR: a reflection in op order (deriveJoins composes it)
         else if (o.op_type === 'GEOM_ROTATE' || o.op_type === 'GEOM_SCALE') skip.add(String(P.parent));
-        else if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => { if (c && c.featureId != null) skip.add(String(c.featureId)); });
-        else if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (m && m.featureId != null) skip.add(String(m.featureId)); });
+        // §2b (SPEC_LEVELS_JOINS.md §2b): a grid move's TRANSLATE and a room move are translations — the same moves (a grid SCALE stretches: skipped)
+        else if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => { if (!c || c.featureId == null) return; const w = walls.get(String(c.featureId)); if (c.action === 'TRANSLATE' && w) { const dd = +c.delta || 0; w.moves.push({ at: i, dx: c.axis === 'x' ? dd : 0, dy: c.axis === 'y' ? dd : 0, dz: c.axis === 'z' ? dd : 0 }); } else skip.add(String(c.featureId)); });
+        else if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (!m || m.featureId == null) return; const w = walls.get(String(m.featureId)); if (w) w.moves.push({ at: i, dx: +P.dx || 0, dy: +P.dy || 0, dz: +P.dz || 0 }); });
       });
       const list = [...walls.values()].map(w => Object.assign(w, { skip: skip.has(String(w.id)) || !(w.P.axis && w.P.axis.line) }));
       const J = WG.deriveJoins(list, corners), ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - t0;

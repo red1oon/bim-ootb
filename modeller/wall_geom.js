@@ -345,7 +345,8 @@
   function volume(P0) { var P = par(P0); return footprint(P).area * (+P.height); }
 
   // A rigid plan placement {c, s, tx, ty, tz} (rotation about +Z by atan2(s, c), then translation) applied to a point.
-  function place(xf, p) { return xf ? [xf.c * p[0] - xf.s * p[1] + xf.tx, xf.s * p[0] + xf.c * p[1] + xf.ty] : [p[0], p[1]]; }
+  // §3b.1 MIRROR: a mirrored placement (m = −1) flips the row frame first (world = Rot·diag(1, m)·p + t)
+  function place(xf, p) { if (!xf) return [p[0], p[1]]; var y = xf.m === -1 ? -p[1] : p[1]; return [xf.c * p[0] - xf.s * y + xf.tx, xf.s * p[0] + xf.c * y + xf.ty]; }
 
   // §1b WALL-SNAP (SPEC_DESIGNER_PARITY.md — Witness: W-WALL-SNAP): a wall's outline in plan = the convex hull of its mesh's vertices (x, y),
   // exact for a straight wall at any angle (Hospital's outline walls are diagonal: a bounding box corner there is empty space). Andrew's
