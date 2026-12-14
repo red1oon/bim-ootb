@@ -484,7 +484,7 @@ Spec (refines §ROUND-TRIP-CLOSING G5 / G6, coordinator 2026-12-14: the ⛔ item
 - **Reader (dxf2bim_import.js):** `@BODYZ=footing` + the closed `S-FNDN` outlines → IfcFooting (the outline as drawn, z from the mark; §L36's column
   rule for footings, `§DXF-FOOTING`). A plan that states its footings and draws no slab edge is a foundation plan: no floor slab at its level, so
   its slab-derivation gaps and the section's `GAP:section_no_slab` at that level leave the verdict, named (`§DXF-FDN … gaps_dropped=[…]`).
-  `S-FNDN` is an excluded plan layer for the wall reader (dxf2shell_config STD MAP_PLAN).
+  `S-FNDN` is an excluded plan layer for the wall reader (dxf2shell_config STD MAP_PLAN); sheet_compose classes it HIDDEN 02.1.3 (as the overhead outlines).
 - **Witness:** a footings row (plan box per side ≤ 6.25 mm, z ≤ 12.5 mm); `RT Duplex lap-2 grid` (the round-tripped grid = the original's, labels +
   positions ≤ 6.25 mm); a wall a plan's cut plane crosses is drawn (std2d writePlan's own rule: the foundation plan logs no §WALL); levels = the
   writer's own plans (`R.views.plan`).
